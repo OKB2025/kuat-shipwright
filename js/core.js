@@ -22928,6 +22928,12 @@ const MOTION=Object.freeze({
  // ★ By eye: tip and lift, how deep it walks (crouch) and how far it leans ahead (pitch), how near above its knees it goes (over), how soon it comes over its feet again (settle: cycles), how far out a foot may go round the other (wide) and how soon after its toe has left the ground (aside: 1 / share of its way).
  pair:Object.freeze({stride:.78,period:2/Math.sqrt(5.89),swing:.24,swingLegs:.48,lift:.03,flex:24,hold:.38,surge:.35,roll:4.2,pitch:5,start:1.4,stop:.35,slow:.55,turn:3.6,near:.02,margin:.004,wide:.09,aside:4,toe:.36,tip:40,tipped:.5,flat:.92,over:.85,crouch:.06,bob:.036,high:.62,falls:.37,sway:.045,after:.12,settle:.3}),
  leg:Object.freeze({ankle:.35/* a last joint lower than this share of the leg's height is the foot's */,parallel:.984/* cos 10.3°: the side a hip is set on may slope a little */,one:.02/* hinges nearer to each other than this share of the leg's height are one */,play:8/* ★ a hinge gives this many degrees sideways: legs that swing only fore and aft can still turn the vehicle */,ground:.03/* what comes this near the lowest point, in shares of the joints' height, stands on the ground */}),
+ // 2026-12-26 (user「ウォーカーの地形走破力はもっと高くしてほしい。どの惑星、衛星、の重要拠点(宇宙港や軌道砲施設、シールド施設)のどのような地形でも無理矢理走破」「遅くなる、のではなくそのように脚を動かす。足首の接地を変えたり重心を変えたり」): how a walker
+ // stands on ground that is not level (Motion.hill). ★ all by hand. lean: ° the body goes over with the slope before it is held back toward the level; ease: ° over which that and the shift of its weight come in; low: how far it may crouch, in shares of its height
+ // (.3 on the level); steps: the strides it tries, in shares of the full one; hold: how far inside the feet that stand its weight is kept (by the height; pad: the share of a sole that counts as footing); sway: how far it goes over from step to step for that;
+ // wide: how much further out it sets its feet on a side slope; sole: ° an ankle gives sideways; most: tan of the steepest slope looked at, grid: how finely; clear: what stays free under the body, knee: under the knees; settle: cycles it takes to come over;
+ // seek: how far off its place a foot looks for even ground, even: how uneven that may be, press: how deep a sole digs into a rise (all by the height); dip: the share of the way from the feet up to the underside of its body that may stand under water.
+ hill:Object.freeze({lean:10,ease:6,low:.52,steps:Object.freeze([1,.8,.6,.45,.3]),hold:.02,pad:.5,sway:.14,wide:.12,sole:25,most:1.8,grid:.1,clear:.08,knee:.03,settle:.18,seek:.16,even:.008,press:.012,dip:.9}),
  // A barrel that runs back at each shot (f.fire.recoil), measured from the recording's heavy guns: by about .35 of its length, and out again within .43 s (sooner when the next shot comes sooner).
  kick:Object.freeze({back:.35,time:.43,curve:.7}),
  // ★ A walker shot down (Motion.fall, sink) and the pieces of a wreck (tumble). load: the body with all that is in it, to its plating's share of the mass; the torque a joint's brake bears, as a share of the vehicle's weight times
@@ -23029,6 +23035,8 @@ const Motion=(()=>{
     const half=(Math.abs(a[0])*(b[3]-b[0])+Math.abs(a[1])*(b[4]-b[1])+Math.abs(a[2])*(b[5]-b[2]))/2;return half<=.15*L&&x-half<=.55*L&&x-half>=.25*L;});for(const id of on)back.add(id);
    links.push({id:f.id,kind:'gun',parent:i,o:mid,parts:on,fits:[f.id],how:'fire',f:a,kick:MOTION.kick.back*L});if(i>=0){links[i].fits=links[i].fits.filter(id=>id!==f.id);links[i].parts=links[i].parts.filter(id=>!on.includes(id));}}
   const out={links,ground:Infinity,legs:[],why:''};for(const p of ship.parts)if(!p.surfaceUnplaced)out.ground=Math.min(out.ground,box(p)[1]);
+  // 2026-12-26 mid: about where its weight lies (by the outer faces of its parts, for its plating is most of it, as in fall), for how it stands on a slope (hill).
+  {const m=[0,0,0];let n=0;for(const p of ship.parts){if(p.surfaceUnplaced||!isShapePart(p))continue;const b=box(p),e=[b[3]-b[0],b[4]-b[1],b[5]-b[2]],a=e[0]*e[1]+e[1]*e[2]+e[0]*e[2];if(!(a>0))continue;n+=a;for(let i=0;i<3;i++)m[i]+=a*(b[i]+b[i+3])/2;}if(n>0)out.mid=m.map(v=>v/n);}
   for(const q of rolls){if(q.parts.some(id=>own.part.has(id)||own.next.has(id)))continue;/* one on a leg or a mount goes with that */links.push({id:q.id,kind:'wheel',parent:-1,o:q.o,a:q.a,r:q.r,parts:q.parts,fits:[],how:'roll',...(q.hoop?{hoop:true}:{}),...(q.in!=null?{in:q.in}:{})});}
   const joints=links.filter(l=>l.kind==='joint');if(!joints.length){out.why='joints';if(rolls.length)rollOf(ship,out,box);return out;}
   const tol=Math.max(.02,MOTION.leg.ground*(Math.max(...joints.map(l=>l.o[1]))-out.ground)),floor=out.ground+tol,legParts=new Set();let flat=0;
@@ -23039,6 +23047,8 @@ const Motion=(()=>{
   chains.forEach(ids=>{const l={parts:beyond(ids[ids.length-1]).flatMap(j=>links[j].parts)};
    const e=[Infinity,-Infinity,Infinity,-Infinity],rim=[];let low=Infinity;for(const id of l.parts){const p=byId.get(id);if(!isShapePart(p)||box(p)[1]>floor)continue;let T;try{T=structTriangles(p);}catch(err){continue;}for(let k=0;k<T.length;k+=3)if(T[k+1]<=floor){low=Math.min(low,T[k+1]);e[0]=Math.min(e[0],T[k]);e[1]=Math.max(e[1],T[k]);e[2]=Math.min(e[2],T[k+2]);e[3]=Math.max(e[3],T[k+2]);rim.push([T[k],T[k+2]]);}}
    if(!(low<=floor))return;const leg=legOf(out,ids,{c:[(e[0]+e[1])/2,low,(e[2]+e[3])/2],r:Math.max(e[1]-e[0],e[3]-e[2])/2,toe:(e[1]-e[0])/2,rim:outline(rim,(e[0]+e[1])/2,(e[2]+e[3])/2)});if(!leg){flat++;return;}out.legs.push(leg);for(const id of l.parts)legParts.add(id);for(const j of ids){links[j].leg=true;for(const id of links[j].parts)legParts.add(id);}});
+  // keel: the underside of all that no leg moves, bow to stern: [x, the lowest y there] at the middles of eight equal lengths, and at both ends.
+  {const B=ship.parts.filter(p=>!legParts.has(p.id)&&!p.surfaceUnplaced&&isShapePart(p)).map(box);if(B.length){const a=Math.min(...B.map(b=>b[0])),e=Math.max(...B.map(b=>b[3])),d=(e-a)/8,k=[];for(let i=0;i<8;i++){const l=B.filter(b=>b[3]>a+i*d+1e-6&&b[0]<a+(i+1)*d-1e-6);if(l.length)k.push([a+(i+.5)*d,Math.min(...l.map(b=>b[1]))]);}out.keel=[[a,k[0][1]],...k,[e,k[k.length-1][1]]];}}
   if(out.legs.length<2)out.why=flat?'axis':out.legs.length?'one':'ground';else if(ship.parts.some(p=>!legParts.has(p.id)&&!p.surfaceUnplaced&&box(p)[1]<=floor))out.why='other';
   if(out.why&&rolls.length)rollOf(ship,out,box);return out;
  }
@@ -23223,13 +23233,13 @@ const Motion=(()=>{
   const W=w.law,u=clamp(go||0,-.5,1),r=clamp(turning||0,-1,1),want=Math.abs(u)>.02||Math.abs(r)>.02,out={ahead:0,side:0,turn:0,falls:[]};if(!(dt>0))return out;
   if(!w.on){if(!want){for(const f of w.feet)f.bend=Math.max(0,f.bend-dt/w.period/W.hold);w.amp=Math.max(0,w.amp-dt/w.period*3);posture(w,dt,0);return out;}w.on=true;if(w.feet.every((f,i)=>atHome(w,f,i))){w.phi=phaseOf(Math.min(...w.phase)-w.swing-.01);for(const f of w.feet)f.late=false;}else if(w.amp<.2/* else the body's lean would jump with the clock */)resume(w,u,r);}
   const toward=(x,to)=>{const k=dt/w.period/(Math.abs(to)>Math.abs(x)&&to*x>=0?W.start:W.stop);return x+clamp(to-x,-k,k);};w.go=toward(w.go,u);w.om=toward(w.om,r);
-  const v=w.go*w.speed,om=w.om*w.turn,rate=clamp(Math.sqrt(Math.max(Math.abs(w.go),Math.abs(w.om))),W.slow,1)/w.period,d=dt*rate,a=W.surge*Math.min(1,4/w.feet.length)*Math.min(1,Math.abs(w.go)),S=x=>Math.sin(4*Math.PI*(x-w.surge)),run=(p,q)=>v/rate*(q-p+a/(4*Math.PI)*(S(q)-S(p)));
-  const held=w.two?clamp(1-Math.max(0,...w.feet.map(f=>f.p<0&&f.off||0))/(.001*w.h),0,1):1;/* 2026-12-26 two legs: one that only just reaches its foot, after a change of way, holds the body back until the other foot is down */
+  const v=w.go*w.speed*(w.hill?w.hill.k:1)/* 2026-12-26 on a slope as long a stride as it can take there */,om=w.om*w.turn,rate=clamp(Math.sqrt(Math.max(Math.abs(w.go),Math.abs(w.om))),W.slow,1)/w.period,d=dt*rate,a=W.surge*Math.min(1,4/w.feet.length)*Math.min(1,Math.abs(w.go)),S=x=>Math.sin(4*Math.PI*(x-w.surge)),run=(p,q)=>v/rate*(q-p+a/(4*Math.PI)*(S(q)-S(p)));
+  const held=w.two?clamp(1-Math.max(0,Math.max(0,...w.feet.map(f=>f.p<0&&f.off||0))-(w.hill?tight(w):0))/(.001*w.h),w.hill?.3:0/* on uneven ground it may wait for that foot, but it never stands there for good */,1):1;/* 2026-12-26 two legs: one that only just reaches its foot, after a change of way, holds the body back until the other foot is down */
   const turned=om*dt*held,mid=spin(turned/2,run(w.phi,w.phi+d)*held,0),move=f=>{const q=spin(-turned,f.x-mid[0],f.z-mid[1]);f.x=q[0];f.z=q[1];f.yaw-=turned;};out.ahead=mid[0];out.side=mid[1];out.turn=turned;const k=1+a*Math.cos(4*Math.PI*(w.phi-w.surge));if(want||!w.feet.some(f=>f.late)||w.feet.some(f=>f.p>=0))w.phi=phaseOf(w.phi+d);let air=0;const free=want&&w.feet.every(f=>f.p<0);
   w.feet.forEach((f,i)=>{move(f);if(f.from)move(f.from);let since=phaseOf(w.phi-(f.p>=0?f.at:w.phase[i]-w.swing));/* share of the cycle since this foot's turn to swing began (at: where its swing did); it lands where its place under the body will be half its stand later */
-   const land=left=>{const m=left+(1-w.swing)/2,t=m/rate,g=spin(om*t/2,run(w.phi,w.phi+m),0),q=spin(om*t,w.home[i][0],w.home[i][1]);return {x:g[0]+q[0],z:g[1]+q[1],yaw:om*t};};
-   const mine=since<d+1e-12;if(f.p<0&&(mine||f.late||free&&!air&&f.off>1e-3/* after a change of way its leg may not reach it any longer (pose), long before its turn */)){if(!want&&runsOut(w,i,v*k,om)||w.feet.every((o,j)=>j===i||o.p>=0)/* one foot always stands */)f.late=true;else{if(!mine)since=0;f.at=w.phi-since;f.late=false;f.from={x:f.x,z:f.z,yaw:f.yaw};f.p=0;}}
-   if(f.p>=0){const p=since/w.swing;if(p>=1||p<f.p){Object.assign(f,land(0),{up:0,p:-1,from:null},w.two?{tip:0}:null);if(w.two)past(w,f);out.falls.push(i);}else{const q=land(w.swing-since),a=w.two?clamp((p-W.toe)/(1-W.toe),0,1)/* its toe has yet to leave the ground */:p,e=ease(a);f.p=p;f.x=f.from.x+(q.x-f.from.x)*e;f.z=f.from.z+(q.z-f.from.z)*e;f.yaw=f.from.yaw+(q.yaw-f.from.yaw)*e;f.up=Math.sin(Math.PI*a)**2;if(w.two)f.tip=W.tip*RAD*(.4+.6*w.fore*clamp(w.go*3,0,1))/* a short step, a turn or a way back raises the heel less */*ease(p<W.tipped?p/W.tipped:clamp((W.flat-p)/(W.flat-W.tipped),0,1));if(w.two&&a>0)past(w,f,ease(clamp(a*W.aside,0,1)));air++;}}
+   const land=left=>{const m=left+(1-w.swing)/2,t=m/rate,g=spin(om*t/2,run(w.phi,w.phi+m),0),q=spin(om*t,w.home[i][0],w.home[i][1]+(w.hill?w.hill.wide*Math.sign(w.home[i][1]):0));return {x:g[0]+q[0]+(f.dx||0),z:g[1]+q[1]+(f.dz||0)/* 2026-12-26 to the footing found for it (footing) */,yaw:om*t};};
+   const mine=since<d+1e-12;if(f.p<0&&(mine||f.late||free&&!air&&f.off>1e-3/* after a change of way its leg may not reach it any longer (pose), long before its turn */)){if(!want&&runsOut(w,i,v*k,om)||w.feet.reduce((n,o,j)=>n+(j!==i&&o.p<0?1:0),0)<(w.feet.length>3?3:1)/* one foot always stands; of four legs or more three do (2026-12-27, user「AT-ATは3本ついてないと無理」): a foot whose turn comes sooner waits until another is down */)f.late=true;else{if(!mine)since=0;f.at=w.phi-since;f.late=false;f.from={x:f.x,z:f.z,yaw:f.yaw};f.p=0;}}
+   if(f.p>=0){const p=since/w.swing;if(p>=1||p<f.p){Object.assign(f,land(0),{up:0,p:-1,from:null},w.two?{tip:0}:null);if(w.two)past(w,f);out.falls.push(i);}else{const q=land(w.swing-since);f.to=[q.x-(f.dx||0),q.z-(f.dz||0)];const a=w.two?clamp((p-W.toe)/(1-W.toe),0,1)/* its toe has yet to leave the ground */:p,e=ease(a);f.p=p;f.x=f.from.x+(q.x-f.from.x)*e;f.z=f.from.z+(q.z-f.from.z)*e;f.yaw=f.from.yaw+(q.yaw-f.from.yaw)*e;f.up=Math.sin(Math.PI*a)**2;if(w.two)f.tip=W.tip*RAD*(.4+.6*w.fore*clamp(w.go*3,0,1))/* a short step, a turn or a way back raises the heel less */*ease(p<W.tipped?p/W.tipped:clamp((W.flat-p)/(W.flat-W.tipped),0,1));if(w.two&&a>0)past(w,f,ease(clamp(a*W.aside,0,1)));air++;}}
    f.bend=f.p>=0?ease(Math.min(1,f.p*2)):Math.max(0,f.bend-d/W.hold);});
   w.amp+=clamp((want?1:0)-w.amp,-dt/w.period*3,dt/w.period*2);
   if(!want&&!air&&Math.abs(w.go)<.01&&Math.abs(w.om)<.01){w.on=false;w.go=w.om=0;}
@@ -23242,17 +23252,124 @@ const Motion=(()=>{
   if(w.two){const k=1-Math.exp(-dt/w.period/W.settle);const y=Math.max(...w.feet.map(f=>Math.abs(f.y||0)));w.full+=(w.lean*(y>w.even?clamp((w.rough-y)/(w.rough-w.even),0,1):1)-w.full)*k;w.sway+=((1-Math.abs(w.om))*clamp(1-2*(Math.abs(w.feet[0].z-w.feet[1].z)-Math.abs(w.home[0][1]-w.home[1][1]))/(W.wide*w.h),0,1)-w.sway)*k;/* from side to side it goes less in a turn and on feet that stand wide, where its legs lean sideways as it is */
    w.lead+=(Math.sqrt(Math.abs(w.go))*w.amp-w.lead)*k;w.fore+=(w.lead-w.fore)*k;if(!w.on&&w.fore<1e-4)w.lead=w.fore=0;
    {const q=phaseOf(2*(w.phi-w.phase[0]+(1-W.high)*w.swing));w.bob=-W.bob*w.h*at*w.full*(q<W.falls?Math.cos(Math.PI*q/W.falls):-Math.cos(Math.PI*(q-W.falls)/(1-W.falls)));}w.side=W.sway*w.h*at*w.full*w.sway*w.rig.legs.reduce((a,l,i)=>a+l.side*Math.cos(2*Math.PI*(w.phi-w.phase[i]-W.after)),0)/2;}
-  const want=(w.two?Math.max(needAt(w,off)+W.bob*w.h*at*w.full,W.crouch*w.h*at*w.full):needAt(w,off))+(off>1e-3*w.h?W.margin*w.h:0)-Math.min(0,...w.feet.map(f=>f.y||0))/* 2026-12-25 uneven ground: y is how high the ground under a foot lies over the plane the vehicle goes by */,n=w.feet.length/2;w.drop+=(want-w.drop)*(1-Math.exp(-dt*3/Math.sqrt(w.h/13.6)));if(w.two){const q=2*phaseOf(w.phi-w.phase[0]+w.swing),s=w.rig.legs[0].side*(q<1?1:-1)*(2*ease(Math.min(1,q%1/2/w.swing))-1);w.roll=W.roll*RAD*w.full*w.sway*at*clamp(w.go*2,-1,1)*s;w.pitch=-W.pitch*RAD*w.full*w.fore;return;}w.roll=-W.roll*RAD*w.amp*w.lean*roll/n;w.pitch=-W.pitch*RAD*w.amp*w.lean*pitch/n;
+  const low0=(w.two?Math.max(needAt(w,off)+W.bob*w.h*at*w.full,W.crouch*w.h*at*w.full):needAt(w,off))+(off>1e-3*w.h?W.margin*w.h:0),want=low0-Math.min(0,...w.feet.map(f=>f.y||0))/* 2026-12-25 uneven ground: y is how high the ground under a foot lies over the plane the vehicle goes by */,n=w.feet.length/2;w.drop+=((w.hill?low0+(w.hill.drop-low0)*w.hill.w:want)-w.drop)*(1-Math.exp(-dt*3/Math.sqrt(w.h/13.6)));if(w.two){const q=2*phaseOf(w.phi-w.phase[0]+w.swing),s=w.rig.legs[0].side*(q<1?1:-1)*(2*ease(Math.min(1,q%1/2/w.swing))-1);w.roll=W.roll*RAD*w.full*w.sway*at*clamp(w.go*2,-1,1)*s;w.pitch=-W.pitch*RAD*w.full*w.fore;return;}w.roll=-W.roll*RAD*w.amp*w.lean*roll/n;w.pitch=-W.pitch*RAD*w.amp*w.lean*pitch/n;
  }
  // {body, links, ang, err}: the body's own lean and height over the ground, every link's placement in the body's frame, the joints' angles in degrees, and how far a standing sole is off its place (m).
  function pose(w){
   if(w.wheels)return rollPose(w);
-  const W=w.law,ahead=w.two?w.fore*w.shift:0,aside=w.two?w.side:0,rise=w.two?w.bob:0,rig=w.rig,T=new Array(rig.links.length).fill(null),ang=new Array(rig.links.length).fill(0),over=[w.c[0],w.c[1]+w.h,w.c[2]],R=mat(turn([0,0,1],w.pitch),turn([1,0,0],w.roll)),Ri=inv(R);let drop=w.drop+rise,err,body;
-  for(let pass=0;pass<6;pass++){body={R,t:add(sub(over,ap(R,over)),[ahead,-drop,aside])};err=0;let short=0;
-   rig.legs.forEach((leg,i)=>{const f=w.feet[i],s=[w.c[0]+f.x,w.c[1]+(f.y||0)+f.up*W.lift*w.h,w.c[2]+f.z],F={R:mat(Ri,turn([0,1,0],f.yaw)),s:ap(Ri,sub(s,body.t))},bend=ease(f.bend)*w.flex*RAD,e=w.two?tread(rig,leg,F,f.tip||0,T,ang,bend,f.p>=0):legSolve(rig,leg,F,T,ang,bend,f.p>=0);f.off=f.p<0?e.err:0;if(f.p<0){err=Math.max(err,e.err);short=Math.max(short,e.short);}});
-   if(short<1e-3||drop>.3*w.h)break;drop+=short*1.05+1e-4;}
-  w.drop=Math.max(w.drop,Math.min(drop-rise,.3*w.h));if(w.two&&w.roll)T.level=turn([1,0,0],-w.roll);for(let i=0;i<T.length;i++)if(!T[i])T[i]=stand(rig.links[i],T);return {body,links:T,ang,err};
+  const W=w.law,H=w.hill,ahead=(w.two?w.fore*w.shift:0)*(H?1-H.e:1)+(H?H.x:0),aside=(w.two?w.side:0)*(H?1-H.e:1)+(H?H.z:0),rise=(w.two?w.bob:0)*(H?1-H.e:1),low=(.3+(H?(MOTION.hill.low-.3)*H.w:0))*w.h/* 2026-12-26 on a slope it crouches lower */,rig=w.rig,T=new Array(rig.links.length).fill(null),ang=new Array(rig.links.length).fill(0),over=[w.c[0],w.c[1]+w.h,w.c[2]],R=H?mat(turn([0,0,1],w.pitch*(1-H.e)+H.pitch),turn([1,0,0],w.roll*(1-H.e)+H.roll)):mat(turn([0,0,1],w.pitch),turn([1,0,0],w.roll)),Ri=inv(R);let drop=w.drop+rise,err,body;
+  for(let pass=0;pass<6;pass++){body={R,t:add(sub(over,ap(R,over)),[ahead,(H?H.up:0)-drop,aside])};err=0;let short=0;
+   rig.legs.forEach((leg,i)=>{const f=w.feet[i],s=[w.c[0]+f.x,w.c[1]+(f.y||0)+f.up*W.lift*w.h,w.c[2]+f.z],s0=ap(Ri,sub(s,body.t)),bend=ease(f.bend)*w.flex*RAD,on=(Q,rise,q=bend)=>{const F={R:mat(Ri,Q),s:rise?add(s0,ap(Ri,[0,rise,0])):s0};return w.two?tread(rig,leg,F,f.tip||0,T,ang,q,f.p>=0):legSolve(rig,leg,F,T,ang,q,f.p>=0);},yaw=turn([0,1,0],f.yaw),stood=q=>lay(f.n,(Q,rise)=>on(mat(Q,yaw),rise,q),tight(w),leg.foot.r||0);let e=f.n&&f.p>=0?on(mat(soleTurn(f.n),yaw),0):f.n?stood(bend):on(yaw,0);
+    // A knee still bent from its step straightens as far as the leg needs it to reach the ground there.
+    if(H&&f.n&&f.p<0&&bend>1e-3&&e.err>tight(w)&&stood(0).err<=tight(w)){let a=0,b=1;for(let n=0;n<4;n++){const m=(a+b)/2;if(stood(bend*m).err<=tight(w))a=m;else b=m;}e=stood(bend*a);}f.off=f.p<0?e.err:0;if(f.p<0){err=Math.max(err,e.err);short=Math.max(short,e.short);}});
+   if(short<1e-3||drop>low)break;drop+=short*1.05+1e-4;}
+  w.drop=Math.max(w.drop,Math.min(drop-rise,low));if(w.two&&w.roll)T.level=turn([1,0,0],-w.roll);for(let i=0;i<T.length;i++)if(!T[i])T[i]=stand(rig.links[i],T);return {body,links:T,ang,err};
  }
+ // ---- on a slope ----
+ // 2026-12-26 (docs/walker-any-terrain-2026-12-26.md) The vehicle goes by the plane of the ground under its feet (its frame: x ahead, y off the ground, z to starboard); gx, gz: how steeply that rises ahead and to starboard (tangents). How it stands there is worked out
+ // from its own joints and weight, and so is the slope at which it stops (short of MOTION.hill.most, the steepest that is looked at: 61°). hill: that stance for one slope, or null where none holds — the longest stride, and with it the most level body and the least crouch, with which every foot that stands is reached all
+ // through the stride (joints within their stops, knees off the ground) and the weight lies over the feet that stand. Kept for each rig on a grid of slopes (some ms each).
+ const hills=new WeakMap(),LEVEL=Object.freeze({e:0,k:1,pitch:0,roll:0,x:0,z:0,drop:0,wide:0,sway:null});
+ function hill(w,gx,gz){
+  const H=MOTION.hill,q=v=>Math.sign(v)*Math.ceil(Math.abs(v)/H.grid-.05),near=v=>Math.sign(v)*Math.ceil(Math.abs(v)/H.grid-.3),i=q(gx),j=q(gz);if(Math.hypot(i,j)*H.grid<=Math.tan(H.lean*RAD)+1e-9||Math.hypot(gx,gz)<=Math.tan(H.lean*RAD))return LEVEL;
+  let m=hills.get(w.rig);if(!m)hills.set(w.rig,m=new Map());const node=(i,j)=>{const key=i*4096+j;let p=m.get(key);if(p===undefined)m.set(key,p=hillAt(w,i*H.grid,j*H.grid));return p;};let p=node(i,j);if(!p){const a=near(gx),b=near(gz);if((a!==i||b!==j)&&(p=node(a,b)))return p;}/* at the edge of what it takes a hair's breadth across the way must not count as a whole step of the grid */return p||(Math.hypot(gx,gz)<=Math.tan(H.lean*RAD)+w.rough/(Math.max(w.h*.3,...w.home.map(q=>Math.abs(q[0])))+w.far)?LEVEL/* what any walker was let go on before there were stances, some 17°, it still takes: its legs may have no play sideways at all */:null);
+ }
+ // The turn that lays a level sole on ground whose upward normal is n.
+ const soleTurn=n=>{const s=Math.hypot(n[0],n[2]);return s<1e-9?I3:turn([n[2]/s,0,-n[0]/s],Math.atan2(s,n[1]));};
+ // A foot set down on ground that faces n. The sole turns with it about its ankle; where that has come to its stop, or the leg could not lean over so far sideways, it turns less and stands on that edge, its middle so much higher.
+ // solve(R, rise) → the leg on a sole turned by R and raised by rise (m); r: the foot's half width, tight: how far off its place it may stay (m).
+ function lay(n,solve,tight,r){
+  const go=(a,c)=>solve(soleTurn(a<1||c<1?norm([n[0]*a,n[1],n[2]*c]):n),r*Math.hypot(n[0]*(1-a),n[2]*(1-c))/n[1]),good=q=>q.err<=tight&&!(q.over>1e-6),most=f=>{let a=0,b=1;for(let i=0;i<5;i++){const m=(a+b)/2;if(good(f(m)))a=m;else b=m;}return a;};
+  const q=go(1,1);if(good(q)||Math.abs(n[0])+Math.abs(n[2])<1e-4)return q;if(good(go(1,0)))return go(1,most(c=>go(1,c)));if(good(go(0,1)))return go(most(a=>go(a,1)),1);if(good(go(0,0)))return go(most(a=>go(a,a)),most(a=>go(a,a)));
+  const flat=go(0,0);return flat.err<q.err?flat:go(1,1);
+ }
+ // The least move of p [x, z] that brings it at least m inside the outline of the points (m below 0: no further than that outside), and what is left of that after it.
+ function inside(pts,p,m){
+  const P=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]),cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),half=l=>{const h=[];for(const q of l){while(h.length>1&&cr(h[h.length-2],h[h.length-1],q)<=1e-12)h.pop();h.push(q);}h.pop();return h;},O=[...half(P),...half(P.slice().reverse())];
+  let x=p[0],z=p[1],left=0;for(let n=0;n<24;n++){left=0;let bx=0,bz=0;for(let i=0;i<O.length;i++){const a=O[i],b=O[(i+1)%O.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(!(l>1e-9))continue;const d=m-cr(a,b,[x,z])/l;if(d>left){left=d;bx=-(b[1]-a[1])/l;bz=(b[0]-a[0])/l;}}if(!(left>1e-6))break;x+=bx*left;z+=bz*left;}
+  return {x:x-p[0],z:z-p[1],left};
+ }
+ // The strides and levels in the order they are tried: a fifth of the stride is given up as readily as some half of the way back to the level.
+ const STANCES=MOTION.hill.steps.flatMap(k=>[1,.7,.4,0].map(l=>[k,l])).sort((a,b)=>1-a[0]+.35*(1-a[1])-(1-b[0]+.35*(1-b[1])));
+ // How the body stands for a stance: turned by pitch and roll about its hips, moved by x, z and down by D.
+ const stance=(w,pitch,roll)=>{const R=mat(turn([0,0,1],pitch),turn([1,0,0],roll)),over=[w.c[0],w.c[1]+w.h,w.c[2]];return {R,Ri:inv(R),t:sub(over,ap(R,over))};};
+ // Whether a leg reaches a foot at x, y, z (from the middle of the feet) with the body so.
+ const hillT=[],hillA=[],tight=w=>.003*w.h;
+ function reaches(w,leg,B,t,x,y,z,least,n=null){
+  const s=[w.c[0]+x,w.c[1]+y,w.c[2]+z],go=(R,rise)=>{const F={R:R===I3?B.Ri:mat(B.Ri,R),s:ap(B.Ri,sub(rise?add(s,[0,rise,0]):s,t))};return w.two?tread(w.rig,leg,F,0,hillT,hillA):legSolve(w.rig,leg,F,hillT,hillA);},r=n?lay(n,go,tight(w),leg.foot.r||0):go(I3,0);if(!(r.err<=(n?tight(w):1e-3))||r.over>1e-6)return false;
+  for(let i=1;i<leg.hinges.length;i++)if(ap(B.R,at(hillT[leg.hinges[i]],leg.P[i]))[1]+t[1]-w.c[1]-Math.min(0,y)<least)return false;return true;
+ }
+ function hillAt(w,gx,gz){
+  const H=MOTION.hill,h=w.h,legs=w.rig.legs,g=Math.hypot(gx,gz),th=Math.atan(g)/RAD,mid=w.rig.mid||[w.c[0],w.c[1]+h,w.c[2]],keel=w.rig.keel||[],two=!!w.two,half=(1-w.swing)/2,X=Math.min(...w.home.map(p=>Math.abs(p[0]))),Z=Math.min(...w.home.map(p=>Math.abs(p[1]))),toe=Math.min(...legs.map(l=>l.foot.toe||l.foot.r||0)),pad=H.pad*Math.min(...legs.map(l=>l.foot.r||0)),at=[...w.phase.flatMap(p=>[p+1e-6,p+1-w.swing-1e-6]).map(phaseOf),...two?[.25,.75].map(q=>phaseOf(w.phase[0]+q*(1-w.swing))):[]]/* the moments looked at: as each foot comes down and as it leaves, when it is farthest out */,x0=two?w.shift:0;
+  if(g>H.most)return null;
+  for(const [k,level] of STANCES)for(const full of Math.abs(gz)>.05?[0,1]:[0])/* across a slope its legs hang straight down when the body is quite level */for(const wide of two||!(Math.abs(gz)>.15)?[0]:[0,H.wide*h]){
+   const a=level*(th-H.lean)*RAD,roll=full?Math.atan(gz):a*gz/g;if(Math.abs(roll)>(H.sole+MOTION.leg.play)*RAD)continue;const pitch=-a*gx/g,B=stance(w,pitch,roll),m=sub(add(ap(B.R,mid),B.t),w.c),hs=k*w.stride*half,feet=w.home.map(p=>[p[0],p[1]+wide*Math.sign(p[1])]),px=two?[-.5*toe,.8*toe]:[-.3*X,.3*X],pz=two?.8*Z:.3*(Z+wide);let over=null;
+   for(let n=0;n<=16;n++){
+    const D=H.low*h*n/16,y=m[1]-D,nx=m[0]+x0-y*gx,nz=m[2]-y*gz,p=[clamp(nx,px[0],px[1]),clamp(nz,-pz,pz)],x=x0+p[0]-nx,z=p[1]-nz;
+    // From step to step it goes over to the feet that stand, as far as its weight needs it.
+    let sway=null,ok=true;
+    if(!two){if(over&&over.p[0]===p[0]&&over.p[1]===p[1]){({sway,ok}=over);if(!ok)continue;}else{const l=[];for(let j=0;j<16&&ok;j++){const at0=j/16,up=[];feet.forEach((f,i)=>{const s=phaseOf(at0-w.phase[i]+w.swing);if(s>=w.swing)up.push([f[0]+hs*(1-2*(s-w.swing)/(1-w.swing)),f[1]]);});const q=inside(up,p,H.hold*h-pad);if(q.left>1e-3||Math.hypot(q.x,q.z)>H.sway*h)ok=false;l.push([q.x,q.z]);}if(ok&&l.some(q=>q[0]||q[1]))sway=l.map((q,j)=>{const a=l[(j+15)%16],b=l[(j+1)%16];return [(a[0]+2*q[0]+b[0])/4,(a[1]+2*q[1]+b[1])/4];});over={p,sway,ok};if(!ok)continue;}}
+    const stands=D=>{const Y=m[1]-D,X1=x+(y-Y)*-gx,Z1=z+(y-Y)*-gz,t0=add(B.t,[X1,-D,Z1]);if(keel.some(q=>ap(B.R,[q[0],q[1],w.c[2]])[1]+t0[1]-w.c[1]<H.clear*h))return false;
+     for(const c of at){const s0=sway?sway[Math.floor(c*16)]:null,t=s0?add(t0,[s0[0],0,s0[1]]):t0;for(let i=0;i<legs.length;i++){const s=phaseOf(c-w.phase[i]+w.swing);if(s<w.swing)continue;if(!reaches(w,legs[i],B,t,feet[i][0]+hs*(1-2*(s-w.swing)/(1-w.swing)),0,feet[i][1],H.knee*h))return false;}}return true;};
+    if(!stands(D))continue;const more=.03*h,y1=D+more<=H.low*h&&stands(D+more)?D+more:D/* some way left to go down for uneven ground */;
+    return Object.freeze({e:clamp((th-H.lean)/H.ease,0,1),k,pitch,roll,x:x-(y1-D)*gx,z:z-(y1-D)*gz,drop:y1,wide,sway});}}
+  return null;
+ }
+ // The plane through feet that do not stand on the one the vehicle goes by, [x, y, z] each: m: how high it lies in the middle, gx, gz: how it rises, rest: how far the lowest foot lies under it. The body pitches with it (settle), so the legs take up only what is left.
+ function bed(P){
+  const n=P.length;let x=0,y=0,z=0,xx=0,zz=0,xz=0,xy=0,zy=0;for(const p of P){x+=p[0]/n;y+=p[1]/n;z+=p[2]/n;}for(const p of P){const a=p[0]-x,b=p[1]-y,c=p[2]-z;xx+=a*a;zz+=c*c;xz+=a*c;xy+=a*b;zy+=c*b;}
+  const r=.02*(xx+zz)+1e-9,d=(xx+r)*(zz+r)-xz*xz,gx=(xy*(zz+r)-zy*xz)/d,gz=(zy*(xx+r)-xy*xz)/d,m=y-gx*x-gz*z;return {m,gx,gz,rest:Math.max(0,...P.map(p=>m+gx*p[0]+gz*p[2]-p[1]))};
+ }
+ // How the body gets its legs onto feet that lie on no one plane ([leg, x, y, z, n] each), in the stance p moved by x0 (and aside): {pitch: how much more it pitches, up: how much higher it stands, drop: how low it is over that, side: how far it moves over to starboard besides, where a leg leans no further, looked for with over}, or null. near: the pitch to look about first.
+ function onto(w,p,F,x0,near=0,aside=0,over=false){
+  const H=MOTION.hill,low=H.low*w.h,b=bed(F.length>1?F.map(f=>f.slice(1,4)):[[0,F[0][2],0]]),e=p.e,d0=e>0?p.drop:low/12,z=p.z*e+aside,turns=[near,...[1,-1,2,-2,3,-3,4,-4].map(i=>near+i*7*RAD)];
+  for(const side of over?[0,.05,-.05,.1,-.1]:[0])for(const pitch of side?turns.slice(0,3):turns){if(Math.abs(pitch)>32*RAD)continue;const B=stance(w,p.pitch*e+pitch,p.roll*e);for(let i=0;i<=12;i++)for(const d of i?[d0+i*low/12,d0-i*low/12]:[d0]){if(d<0||d>low+1e-9)continue;const t=add(B.t,[x0,b.m-d,z+side*w.h]);if(F.every(f=>reaches(w,w.rig.legs[f[0]],B,t,f[1],f[2],f[3],0,f[4])))return {pitch,up:b.m,drop:d,side:side*w.h};}}
+  return null;
+ }
+ // The walker comes over to the stance p (null: it keeps the one it has) in dt (Infinity: at once). rear: how far its bow is held up besides (radians), to clear what lies ahead of its feet. w.hill: how far it has come: e, k … as in the stance, x and z with the sway from
+ // step to step (sx, sz); up, drop: how high the middle of its feet lies over the plane it goes by, and how low it stands over that, as far (w) as this and not the walk on the level says it; none on level ground, where it goes exactly as it did before there were slopes.
+ function settle(w,p,dt,rear=0){
+  const flat=bed(w.feet.map(f=>[f.x,f.y||0,f.z])),rough=Math.abs(flat.gx)>.05||Math.abs(flat.gz)>.05||flat.rest>.03*w.h;let s=w.hill;
+  if(!s){if((!p||p===LEVEL)&&!rear&&!rough)return;s=w.hill={plan:LEVEL,e:0,w:0,k:1,x:0,z:0,pitch:0,roll:0,up:0,drop:w.drop,wide:0,bx:0,bz:0,sx:0,sz:0,bp:0,tp:0,rear:0,tz:0,miss:0,sway:null};}
+  if(p)s.plan=p;p=s.plan;const e=p.e,q=dt/(w.period*MOTION.hill.settle),a=1-Math.exp(-q),b=1-Math.exp(-2.5*q),c=!w.two&&w.feet.some(f=>f.p<0&&f.off>tight(w))?1-Math.exp(-8*q):b/* a foot that stands and is not reached calls it lower and aside sooner; it does not pitch any faster, which would jerk */,j=phaseOf(w.phi)*16,i=Math.floor(j)%16,f=j-Math.floor(j),sw=s.sway||=Array.from({length:16},()=>[0,0]);/* the whole round of its sway comes over to that of the stance, so that it keeps step with the feet */
+  for(let n=0;n<16;n++)for(const m of [0,1])sw[n][m]+=((p.sway?p.sway[n][m]*e:0)-sw[n][m])*a;s.sx=sw[i][0]*(1-f)+sw[(i+1)%16][0]*f;s.sz=sw[i][1]*(1-f)+sw[(i+1)%16][1]*f;
+  // Where the ground bends under it (a crest, the foot of a wall) the body pitches, rises and crouches as its legs need it for the feet that stand, and if they can for the one that is about to as well (land).
+  let fit=null;if(rough||e>0&&!w.two/* in a turn its feet come to stand aside of their places */||w.feet.some(f=>Math.abs(f.dx||0)+Math.abs(f.dz||0)>.02*w.h)){const x0=(w.two?w.fore*w.shift*(1-e):0)+p.x*e+s.sx,ahead=w.two?0:.05*w.period,go=w.go*w.speed*s.k*ahead,om=w.om*w.turn*ahead,on=w.feet.map((f,i)=>{const q=spin(-om,f.x-go,f.z);return [i,q[0],f.y||0,q[1],f.n||null];})/* where they will be under it a moment on, for it takes that long to come over */.filter(f=>w.feet[f[0]].p<0),next=w.feet.flatMap((f,i)=>f.p>=0&&f.land?[[i,...f.land]]:[]),over=!w.two;if(s.miss>0)s.miss--;else if(next.length){fit=onto(w,p,[...on,...next],x0,0,s.sz,over);if(!fit&&over)s.miss=10;/* no way to reach them all: not looked for again for ten steps, for that is the longest look */}fit||=on.length?onto(w,p,on,x0,0,s.sz,over):null;}
+  s.e+=(e-s.e)*a;s.w+=((fit?1:e)-s.w)*b;s.k+=((1-(1-p.k)*e)-s.k)*a;s.bx+=(p.x*e-s.bx)*a;s.bz+=(p.z*e-s.bz)*a;s.bp+=(p.pitch*e-s.bp)*a;s.roll+=(p.roll*e-s.roll)*a;s.wide+=(p.wide*e-s.wide)*a;s.rear+=(rear-s.rear)*a;
+  s.tp+=((fit?fit.pitch:0)-s.tp)*b;s.up+=((fit?fit.up:flat.m)-s.up)*b;if(fit)s.drop+=(fit.drop-s.drop)*c;else if(e>0)s.drop+=(p.drop+flat.rest-s.drop)*a;
+  s.tz+=((fit?.side||0)-s.tz)*c;s.x=s.bx+s.sx;s.z=s.bz+s.sz+s.tz;s.pitch=s.bp+s.tp+s.rear;if(p===LEVEL&&!rear&&!rough&&s.w<1e-4&&s.e<1e-4&&s.rear<1e-4&&Math.abs(s.x)+Math.abs(s.z)+Math.abs(s.up)<1e-3*w.h&&Math.abs(s.pitch)+Math.abs(s.roll)<1e-3)w.hill=null;
+ }
+ // Whether it can stride over ground that is not even, in the stance p: as each foot comes down its legs reach the feet that stand then, with the body at some one height over them. at(x, z): how high the ground lies there over the plane it goes by.
+ function strides(w,p,at){
+  const H=MOTION.hill,at0=w.phase.flatMap(p=>w.two?[p+1e-6,p+1-w.swing-1e-6]:[p+1e-6]).map(phaseOf),low=H.low*w.h,k=1-(1-p.k)*p.e,hs=k*w.stride*(1-w.swing)/2,x0=w.two?w.shift*(1-p.e)+p.x*p.e:p.x*p.e,d0=p.e>0?Math.round(p.drop/low*12):1;
+  for(const c of at0){const F=[];w.home.forEach((q,i)=>{const s=phaseOf(c-w.phase[i]+w.swing);if(s<w.swing)return;const x=q[0]+hs*(1-2*(s-w.swing)/(1-w.swing)),z=q[1]+p.wide*p.e*Math.sign(q[1]),f=footing(w,i,at,x,z),g=sole(w,i,at,x+f.dx,z+f.dz);F.push([i,x+f.dx,g.y,z+f.dz,g.n]);});
+   if(!onto(w,p,F,x0))return false;}
+  return true;
+ }
+ // The ground under the sole of foot i set down at x, z. at(x, z): how high the ground lies there over the plane the vehicle goes by. {y: how high the sole comes to lie, n: the way the ground faces (what an ankle cannot give sideways is left out: it stands on that edge), off: how uneven it is}.
+ // Over a hollow it rests on its rim; it presses no deeper into a rise under it than MOTION.hill.press.
+ function sole(w,i,at,x,z){
+  const r=Math.max(.05,(w.rig.legs[i].foot.r||0)*.8),y=at(x,z),a=at(x+r,z),b=at(x-r,z),c=at(x,z+r),d=at(x,z-r),H=MOTION.hill,most=Math.tan(H.sole*RAD),gx=(a-b)/(2*r),gz=clamp((c-d)/(2*r),-most,most),up=Math.max((a+b)/2,Math.max(c-gz*r,d+gz*r))-y;
+  return {y:y+Math.max(0,up-H.press*w.h),n:norm([-gx,1,-gz]),off:Math.max(Math.abs((a+b)/2-y),Math.abs((c+d)/2-y))};
+ }
+ // A foot on its way to x, z looks for even ground near there: {dx, dz} from it.
+ function footing(w,i,at,x,z){
+  const H=MOTION.hill,most=.22*w.h;let q=sole(w,i,at,x,z),back=0;
+  // Over an edge (or before a wall higher than a step) it sets the foot down on this side of it.
+  if(Math.abs(q.y)>most){const far=x-w.home[i][0];for(const k of [.25,.5,.75,1,1.3]){const o=sole(w,i,at,x-far*k,z);if(Math.abs(o.y)<Math.abs(q.y)-.02*w.h){q=o;back=-far*k;}if(Math.abs(q.y)<=most)break;}}
+  const x0=x+back,here=q.off;let best={dx:back,dz:0,c:here};if(here<=H.even*w.h)return best;const y0=Math.abs(q.y);
+  for(const k of [.5,1])for(let j=0;j<8;j+=w.two?4:1){const dx=Math.cos(j*Math.PI/4)*H.seek*w.h*k,dz=Math.sin(j*Math.PI/4)*H.seek*w.h*k*(w.two?0:.25)/* its legs lean over only a little to the side, two of them not at all under a body that leans itself */;const o=sole(w,i,at,x0+dx,z+dz),c=o.off+.06*Math.hypot(dx,dz)+.3*Math.max(0,Math.abs(o.y)-Math.max(y0,.1*w.h));if(c<best.c)best={dx:back+dx,dz,c};}
+  return best;
+ }
+ // How steep a slope it takes (tangents): up and down: straight up and straight down it, side: across it; and pace {up, down, side}: the share of its speed on level ground it makes over the map going so on slopes of 0, 5, 10 … °.
+ // (Slopes over MOTION.hill.most are not looked at, whatever its joints could do there.)
+ function limits(w){
+  const H=MOTION.hill,n=Math.floor(H.most/H.grid+1e-9),far=f=>{let i=0;while(i<n&&f((i+1)*H.grid))i++;return Math.max(i*H.grid,Math.tan(H.lean*RAD));},up=far(g=>hill(w,g,0)),down=far(g=>hill(w,-g,0)),side=far(g=>hill(w,0,g)&&hill(w,0,-g)),
+   list=(top,f)=>{const l=[];for(let d=0;d<=60;d+=5){const g=Math.tan(d*RAD);if(g>top+1e-9)break;l.push(f(g,d));}return l;},k=(x,z)=>{const p=hill(w,x,z);return p?1-(1-p.k)*p.e:0;};
+  return {up,down,side,pace:{up:list(up,(g,d)=>Math.cos(d*RAD)*k(g,0)),down:list(down,(g,d)=>Math.cos(d*RAD)*k(-g,0)),side:list(side,g=>Math.min(k(0,g),k(0,-g)))}};
+ }
+ // How deep it wades (m): the underside of its body stays dry.
+ const wade=w=>{const k=w.rig.keel;return k?.length?Math.max(0,Math.min(...k.map(q=>q[1]))-w.c[1])*MOTION.hill.dip:.45*w.h;};
  // ---- mounts ----
  const mountTurn=(l,s)=>mat(turn(l.a,s.yaw),turn(l.b,s.el));
  // Places every link beyond the legs (those keep what the walk gave them). T: the placements so far; state: [{yaw,el}] (radians) for mounts, or a joint's angle in degrees (the editor's trial of one joint).
@@ -23280,8 +23397,8 @@ const Motion=(()=>{
  const qOf=R=>{const t=R[0]+R[4]+R[8];let q;if(t>0){const s=2*Math.sqrt(1+t);q=[(R[5]-R[7])/s,(R[6]-R[2])/s,(R[1]-R[3])/s,s/4];}else if(R[0]>R[4]&&R[0]>R[8]){const s=2*Math.sqrt(1+R[0]-R[4]-R[8]);q=[s/4,(R[3]+R[1])/s,(R[6]+R[2])/s,(R[5]-R[7])/s];}
   else if(R[4]>R[8]){const s=2*Math.sqrt(1+R[4]-R[0]-R[8]);q=[(R[3]+R[1])/s,s/4,(R[7]+R[5])/s,(R[6]-R[2])/s];}else{const s=2*Math.sqrt(1+R[8]-R[0]-R[4]);q=[(R[6]+R[2])/s,(R[7]+R[5])/s,s/4,(R[1]-R[3])/s];}const n=Math.hypot(...q);return q.map(v=>v/n);};
  // links: where every link stands on the body now (none: as the walk has them); box, keel: the body and its underside; boxes, areas: those of the links, the body's own area last (the plating is most of the mass).
- // hurt: {legs: the numbers of the legs that were shot through, power: false when its power is gone, kick: [x, y, z] the way the shot went}. speed: m/s it walks at. No chance in it but seed.
- function fall(w,{links=null,box,keel=null,boxes=[],areas=null,hurt={},seed=0,speed=0}){
+ // hurt: {legs: the numbers of the legs that were shot through, power: false when its power is gone, kick: [x, y, z] the way the shot went}. speed: m/s it walks at; up: which way is up in its frame (2026-12-26: on a slope that lies aslant). No chance in it but seed.
+ function fall(w,{links=null,box,keel=null,boxes=[],areas=null,hurt={},seed=0,speed=0,up=[0,1,0]}){
   const rig=w.rig,F=MOTION.fall,L=rig.links,now=pose(w),k=Math.sqrt(w.h/13.6),ground=w.c[1],T=place(rig,links?links.slice():now.links,links?L.map(()=>null):[]),all=links||T,mid=b=>[0,1,2].map(j=>(b[j]+b[j+3])/2),half=(b,least)=>[0,1,2].map(j=>Math.max(least,(b[j+3]-b[j])/2)),corners=(b,low=1,top=1)=>{const c=mid(b),e=half(b,0);return Array.from({length:8},(_,i)=>{const s=i&2?top:low;return [c[0]+(i&1?1:-1)*e[0]*s,c[1]+(i&2?1:-1)*e[1],c[2]+(i&4?1:-1)*e[2]*s];});};
   const world=i=>i<0?now.body:{R:mat(now.body.R,all[i].R),t:at(now.body,all[i].t)},area=b=>{const e=half(b,.01*w.h);return 8*(e[0]*e[1]+e[1]*e[2]+e[0]*e[2]);},bodies=[],of=new Array(L.length).fill(0),rel=new Array(L.length).fill(null);
   const make=(i,b,pts,m)=>{const W=world(i),c=mid(b),e=half(b,.03*w.h).map((v,j)=>Math.max(v,...L.filter(l=>l.parent===i&&(l.leg||l.kind==='mount')).map(l=>.45*Math.abs(l.o[j]-c[j]))))/* turns no lighter than what hangs on it */,x=at(W,c);bodies.push({i,c,x,q:qOf(W.R),v:[speed,0,0],o:[0,0,0],m,j:[(e[1]**2+e[2]**2)/3,(e[0]**2+e[2]**2)/3,(e[0]**2+e[1]**2)/3].map(v=>1/(m*v)),e,far:Math.max(...pts.map(p=>len(sub(p,c)))),pts:pts.map(p=>({r:sub(p,c),low:Math.min(0,at(W,p)[1]-ground)})),hit:false});return bodies.length-1;};
@@ -23299,13 +23416,13 @@ const Motion=(()=>{
   // What of a leg may not go through the body: the corners of its segments, against the body's box a little drawn in.
   const inner=half(box,0).map(v=>v*.92),centre=mid(box),press=[];joints.forEach(j=>{if(j.leg<0)return;const b=bodies[j.B];b.pts.forEach(p=>{const q=back(now.body.R,sub(add(b.x,ap(qMat(b.q),p.r)),now.body.t));press.push({b:j.B,r:p.r,at:p,free:[0,1,2].some(i=>Math.abs(q[i]-centre[i])>inner[i])});});});
   const N=bodies.length,flat=f=>Float64Array.from(bodies.flatMap(f)),sim={x:flat(b=>b.x),q:flat(b=>b.q),v:flat(b=>b.v),o:new Float64Array(3*N),R:flat(b=>qMat(b.q)),x0:new Float64Array(3*N),q0:new Float64Array(4*N),R0:new Float64Array(9*N),I:new Float64Array(6*N),j:flat(b=>b.j),im:flat(b=>1/b.m)};
-  return {w,k,M,bodies,sim,joints,press,inner,centre:sub(centre,bodies[0].c),of,rel,t:0,power:hurt.power===false?0:null/* when its power went */,high:bodies[0].x[1],still:false,rest:0,slam:0,hit:null,down:null,struck:[],pitch:w.pitch,body:now.body,links:all};
+  return {w,k,M,up,bodies,sim,joints,press,inner,centre:sub(centre,bodies[0].c),of,rel,t:0,power:hurt.power===false?0:null/* when its power went */,high:bodies[0].x[1],still:false,rest:0,slam:0,hit:null,down:null,struck:[],pitch:w.pitch,body:now.body,links:all};
  }
  // One step of it. slam: the speed (m/s) at which the body or the head struck the ground for the first time in this step (0: neither did), hit: where that was (in the frame the walker stands in), down: when the first of these
  // blows was; struck: which of them have come down (0 the body, 1 … the head); rest: how long it has lain still (s). Worked in flat arrays without a new object: some 600 small steps a second for 19 bodies, on a phone.
  function sink(s,dt){
   if(!(dt>0))return s;
-  const {w,bodies,joints,sim}=s,{x,q,v,o,R,x0,q0,R0,I,j:J,im}=sim,F=MOTION.fall,g=9.8,ground=w.c[1],n=Math.max(1,Math.ceil(dt*F.steps/s.k)),h=dt/n,hh=h*h,soft=F.soft*w.h/(s.M*g)/hh,N=bodies.length;s.slam=0;if(s.down!==null&&s.t-s.down>F.end*s.k){s.rest+=dt;return s;}/* it lies there */if(s.down===null){if(s.t>F.last*s.k)s.power??=s.t;/* what still stands on the legs it has left does not for long */if(s.power!==null&&(s.still&&x[1]<s.high-.1*w.h||s.t-s.power>F.sag*s.k))s.down=s.t;/* its body came down on its legs */}
+  const {w,bodies,joints,sim}=s,[W0,W1,W2]=s.up,{x,q,v,o,R,x0,q0,R0,I,j:J,im}=sim,F=MOTION.fall,g=9.8,ground=w.c[1],n=Math.max(1,Math.ceil(dt*F.steps/s.k)),h=dt/n,hh=h*h,soft=F.soft*w.h/(s.M*g)/hh,N=bodies.length;s.slam=0;if(s.down!==null&&s.t-s.down>F.end*s.k){s.rest+=dt;return s;}/* it lies there */if(s.down===null){if(s.t>F.last*s.k)s.power??=s.t;/* what still stands on the legs it has left does not for long */if(s.power!==null&&(s.still&&x[1]<s.high-.1*w.h||s.t-s.power>F.sag*s.k))s.down=s.t;/* its body came down on its legs */}
   const U=new Float64Array(3);/* what rot and wide give back */
   const rot=(i,r)=>{const k=i*9,a=r[0],b=r[1],c=r[2];U[0]=R[k]*a+R[k+3]*b+R[k+6]*c;U[1]=R[k+1]*a+R[k+4]*b+R[k+7]*c;U[2]=R[k+2]*a+R[k+5]*b+R[k+8]*c;};
   const wide=(i,a,b,c)=>{const k=i*6;U[0]=I[k]*a+I[k+1]*b+I[k+2]*c;U[1]=I[k+1]*a+I[k+3]*b+I[k+4]*c;U[2]=I[k+2]*a+I[k+4]*b+I[k+5]*c;};
@@ -23318,7 +23435,7 @@ const Motion=(()=>{
   for(let step=0;step<n;step++){
    s.t+=h;const slack=s.power===null?1:F.slack+(1-F.slack)*Math.exp(-(s.t-s.power)/(F.fade*s.k));
    x0.set(x);q0.set(q);R0.set(R);
-   for(let i=0;i<N;i++){const k=i*3,r=i*9,a=J[k],b=J[k+1],c=J[k+2],m=i*6;v[k+1]-=g*h;x[k]+=v[k]*h;x[k+1]+=v[k+1]*h;x[k+2]+=v[k+2]*h;
+   for(let i=0;i<N;i++){const k=i*3,r=i*9,a=J[k],b=J[k+1],c=J[k+2],m=i*6;v[k]-=g*h*W0;v[k+1]-=g*h*W1;v[k+2]-=g*h*W2;x[k]+=v[k]*h;x[k+1]+=v[k+1]*h;x[k+2]+=v[k+2]*h;
     I[m]=R[r]*R[r]*a+R[r+3]*R[r+3]*b+R[r+6]*R[r+6]*c;I[m+1]=R[r]*R[r+1]*a+R[r+3]*R[r+4]*b+R[r+6]*R[r+7]*c;I[m+2]=R[r]*R[r+2]*a+R[r+3]*R[r+5]*b+R[r+6]*R[r+8]*c;I[m+3]=R[r+1]*R[r+1]*a+R[r+4]*R[r+4]*b+R[r+7]*R[r+7]*c;I[m+4]=R[r+1]*R[r+2]*a+R[r+4]*R[r+5]*b+R[r+7]*R[r+8]*c;I[m+5]=R[r+2]*R[r+2]*a+R[r+5]*R[r+5]*b+R[r+8]*R[r+8]*c;
     spin(i,o[k]*h,o[k+1]*h,o[k+2]*h);bodies[i].on=false;}
    for(const j of joints){const A=j.A,B=j.B;
@@ -23361,7 +23478,7 @@ const Motion=(()=>{
  }
  // Why no walker comes of a rig (WALK_WHY): what the rig says itself, a leg with a single hinge, or joints that turn too little.
  const whyNot=rig=>rig?.why||(rig?.legs?.some(l=>l.hinges.length<2)?'knee':'range');
- return Object.freeze({RAD,REST,turn,mat,ap,back,inv,at,hinge,owners,rig,walker,whyNot,step,rolled,pose,place,aim,kick,fall,sink,tumble});
+ return Object.freeze({RAD,REST,turn,mat,ap,back,inv,at,hinge,owners,rig,walker,whyNot,step,rolled,pose,hill,settle,strides,footing,sole,limits,wade,place,aim,kick,fall,sink,tumble});
 })();
 // What the joints and mounts among src ({parts, fits}: some of the design's, or copies under their numbers) move by way of the edit group they stand in, as lists to write down where that group does not come along
 // (whole: it does, if all of it is there): a Map from the number of the joint to {parts, fits}.
@@ -23388,7 +23505,7 @@ function rollFigures(ship){
 // penetration is the thickness ONE bolt bores through by the battle's own rule (armorNeed: 20 cm × the cube root of its kilotonnes), and a face counts the thickness its plating shows a shot, so 70 cm means the same on both
 // sides. A fighter's laser cannon (118 kt) bores 98 cm, the AT-AT's heavy guns (522 kt) 161 cm, a 1 Mt bolt 200 cm; the 17 cm that stood here for the fighter's cannon belonged to no plate a design has. Damage is that of the whole
 // volley, by the cube root of its energy, 14 for a fighter's cannon as before.
-const GROUND_FIRE=Object.freeze({dmg:14/* ★ of a fighter's laser cannon */,thin:40/* cm */,rays:30,slew:30/* degrees */,lean:10/* degrees */,wade:.45});
+const GROUND_FIRE=Object.freeze({dmg:14/* ★ of a fighter's laser cannon */,thin:40/* cm */,rays:30,slew:30/* degrees */});
 function groundBolt(boltTT,bolts=1){const e=Math.cbrt(Math.max(0,boltTT*bolts)*KT_PER_TT/CRAFT_LASER_UNIT_KT);return {pen:clamp(Math.round(100*armorNeed(boltTT)/ARMOR_DENSITY.max),1,400),dmg:Math.max(1,Math.round(GROUND_FIRE.dmg*e)),e};}
 // A missile or torpedo goes by its launcher's bore (m) and stays a light anti-tank weapon against the scale above (★): by the energy of the game's warheads (153 Mt and more) one round would destroy any vehicle.
 function groundRound(bore){const pen=clamp(Math.round(190*bore),5,150);return {pen,dmg:Math.round(pen*.9),range:clamp(Math.round(6000*bore),600,3000),cycle:10};}
@@ -23409,7 +23526,8 @@ function groundPlating(p,dirs){
 }
 // What the ground battle needs of a vehicle design, worked out once (a design's figures take some 16 s) and kept beside it (scripts/refresh-examples.cjs, data/fleet.js blueprints[key].ground): sizes, how it walks, what it stands and what
 // it fires, all by the rules the trial and the battles use. null for a design that is no vehicle. S and p: its figures and battle profile, when they are at hand.
-// climb and wade are where the trial stops a walker (10° of lean, and what the legs take up over the ground they reach; water to .45 of the hips' height). hp goes by the volume as a vehicle type's does.
+// climb, side, pace and wade are the trial's own answers for a walker (Motion.limits, wade; 2026-12-26 docs/walker-any-terrain-2026-12-26.md): the slope it takes both up and down, and across it (degrees); the share of its speed it makes over the map going up, down and
+// across slopes of 0, 5, 10 … °; the water that leaves the underside of its body dry. hp goes by the volume as a vehicle type's does.
 // rows: a list that takes, for each of the record's guns, the modules of the profile p they are (vehicleBattleRecord).
 function groundRecord(ship,S=null,p=null,rows=null){
  if(!ship?.hull||!isVehicle(ship))return null;S=S||computeStats(ship);p=p||fleetProfile(S,ship.name,ship);const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100,G=GROUND_FIRE,walk=S.walk?.legs?S.walk:null,roll=!walk&&S.roll?.wheels&&!(p?.accel>0&&p.maxSpeed>0)?S.roll:null/* 2026-12-26 */,w=walk?Motion.walker(Motion.rig(ship._surfaceSource||ship)):null,D=Math.PI/180,turned=(d,a)=>[d[0]*Math.cos(a)-d[2]*Math.sin(a),d[1],d[0]*Math.sin(a)+d[2]*Math.cos(a)],fan=(...ds)=>ds.flatMap(d=>[-G.slew,0,G.slew].map(a=>turned(d,a*D)));
@@ -23417,8 +23535,8 @@ function groundRecord(ship,S=null,p=null,rows=null){
  const put=(q,m)=>{const same=guns.find(x=>['name','kt','cycle','range','pen','dmg','ammo'].every(k=>x[k]===q[k]));if(same){same.n+=q.n;mods.get(same).push(m);}else{guns.push(q);mods.set(q,[m]);}};
  for(const m of p?.surface?.mounts||[]){if(m.missile||!(m.boltTT>0||m.ion>0))continue;const bolts=Math.max(1,m.barrels||1),ion=!(m.boltTT>0),b=groundBolt(ion?m.ion/bolts:m.boltTT,bolts);put({name:m.name,kt:r1((ion?m.ion/bolts:m.boltTT)*KT_PER_TT),cycle:Math.round((m.cycle||1)*1000)/1000,range:Math.round(m.rule?.rangeM||0),n:1,pen:ion?0:b.pen,dmg:b.dmg,...(ion?{ion:true}:{}),...(bolts>1?{bolts}:{})},m.module);}
  for(const f of ship.fits){const s=FITS[f.k]?.store;if(!s||f.surfaceUnplaced||f.float||S.info?.[f.id]?.overlap)continue;const q=groundRound((s.bore||.3)*(f.scale||1));put({name:FITS[f.k].name,kt:0,cycle:q.cycle,range:q.range,n:1,pen:q.pen,dmg:q.dmg,ammo:s.slots||6},(p?.modules||[]).findIndex(m=>m.fit===f.id));}
- guns.sort((a,b)=>b.dmg*b.n-a.dmg*a.n||b.pen-a.pen);rows?.push(...guns.map(g=>mods.get(g)));const X=w?Math.max(w.h*.3,...w.home.map(q=>Math.abs(q[0]))):0;
- return {v:1,dims:(S.dims||[ship.hull.L,ship.hull.W,ship.hull.H]).map(r2),mass:r1(S.mass),crew:Math.round(S.crew||0),seats:Math.round(S.seatTroops||0),legs:walk?walk.legs:0,speed:walk?r2(walk.speedMps):roll?r2(roll.speedMps):0,turn:walk?r1(walk.turnDegS):roll?r1(roll.turnDegS):0,climb:roll?roll.climbDeg:w?r1(Math.atan(Math.tan(G.lean*D)+w.rough/(X+w.far))/D):0,wade:roll?r1(roll.wadeM):w?r1(G.wade*w.h):0,
+ guns.sort((a,b)=>b.dmg*b.n-a.dmg*a.n||b.pen-a.pen);rows?.push(...guns.map(g=>mods.get(g)));const go=w?Motion.limits(w):null,deg=t=>Math.floor(Math.atan(t)/D*10)/10;
+ return {v:1,dims:(S.dims||[ship.hull.L,ship.hull.W,ship.hull.H]).map(r2),mass:r1(S.mass),crew:Math.round(S.crew||0),seats:Math.round(S.seatTroops||0),legs:walk?walk.legs:0,speed:walk?r2(walk.speedMps):roll?r2(roll.speedMps):0,turn:walk?r1(walk.turnDegS):roll?r1(roll.turnDegS):0,climb:roll?roll.climbDeg:w?deg(Math.min(go.up,go.down)):0,...(w?{side:deg(go.side),pace:Object.fromEntries(Object.entries(go.pace).map(([k,l])=>[k,l.map(r2)]))}:{}),wade:roll?r1(roll.wadeM):w?r1(Motion.wade(w)):0,
   hp:Math.round(20+8*Math.pow(Math.max(0,S.volume||0),2/3)),armor,guns,...(S.runningGear?.wheel>0&&!walk?{wheels:true}:{}),...(S.shieldCapacity>0?{shield:true}:{})};
 }
 // ---------- a vehicle that is struck in the ground battle ----------
@@ -29188,15 +29306,17 @@ function standsFor(key) {
  const off = x => Math.abs(x.ground.dims[2] - t.dims[2]) / t.dims[2], best = Object.values(R.VEHICLES).filter(x => x.ground && x.side === v.side && x.ground.legs === legs && off(x) <= .15).sort((a, b) => off(a) - off(b) || (a.ref < b.ref ? -1 : 1))[0];
  return best ? {ref: best.ref, name: best.name, g: best.ground} : null;
 }
-// How a vehicle without a design turns (degrees a second), climbs (degrees) and wades (m), by its drive (★; the walkers' about as the bundled ones', a repulsor craft goes over water).
-const HANDLING = Object.freeze({legs2: [16, 18], legs4: [5, 21], legs6: [6, 25], tracks: [30, 30, 1.2], wheels: [25, 22, .8], repulsor: [45, 30, 1000]});
+// How a vehicle without a design turns (degrees a second), climbs (degrees) and wades (m), by its drive (★; the walkers' about as the bundled ones', a repulsor craft goes over water). A walker (2026-12-26, docs/walker-any-terrain-2026-12-26.md): the slope it takes up and
+// down, how deep it wades in shares of the height of its legs, and the slope it takes across; its speed on a slope is WALK_PACE.
+const WALK_PACE = Object.freeze({up: Object.freeze([1, 1, .98, .97, .94, .91, .87, .82, .77, .6, .4]), down: Object.freeze([1, 1, .98, .97, .94, .91, .87, .8, .5, .25, .2]), side: Object.freeze([1, 1, 1, 1, .9, .7, .5])});
+const HANDLING = Object.freeze({legs2: [16, 45, .8, 35], legs4: [5, 50, .8, 30], legs6: [6, 50, .8, 35], tracks: [30, 30, 1.2], wheels: [25, 22, .8], repulsor: [45, 30, 1000]});
 // The type's profile with the design's own figures in it: its guns, plating, size and gait (Core.groundRecord). A gun's rate goes by its cycle as a type's does (.25 a second at one shot a second, .5 at the most).
 function designProfile(s, m) {
  const g = m.g, D = DRIVES[s.drive], cap = 1.4;
  const weapons = g.guns.map(q => { const b = {pen: q.pen, e: q.kt > 0 ? Math.cbrt(q.kt * (q.bolts || 1) / 118.28) : 0};return {k: q.ammo ? 'store' : q.ion ? 'ion' : 'claser', scale: 1, name: q.name, short: q.name, tt: q.ion ? 0 : (q.kt || 0) / 1e9, bolts: q.bolts || 1, pen: q.pen, dmg: q.dmg, range: q.range, rof: r2(q.ammo ? .1 : clamp(.25 / q.cycle, .05, .5)), ai: r2(q.ion ? .1 : q.ammo ? .8 : gunOnMen(b)), aa: q.ammo ? 0 : C.FITS.claser.aa, ion: !!q.ion, ammo: q.ammo || 0, mw: 0, mass: 0, cost: 0, count: q.n, mount: 'turret'}; });
  const sum = f => r1(weapons.reduce((n, w) => n + w.count * f(w), 0)), speedMs = g.speed > 0 ? g.speed : s.speedMs, [L, W, H] = g.dims;
  return {...s, dims: g.dims.slice(), mass: g.mass, armor: {...g.armor}, hp: g.hp, speed: r1(speedMs * 3.6), speedMs, weapons, firepower: {at: sum(w => w.dmg * w.rof * Math.min(1, w.pen / 30) * cap), ai: sum(w => w.rof * w.ai * cap), aa: sum(w => w.aa)}, range: Math.max(0, ...weapons.map(w => w.range)),
-  sight: Math.round(clamp(600 + H * 45, 600, 2500)), profile: r2(clamp(Math.cbrt(L * W * H) / 4, .35, 3)), crew: g.crew, troops: g.seats, shield: g.shield ? 1 : 0, ref: m.ref, legs: g.legs, turn: g.turn || HANDLING[s.drive][0], climb: g.climb || HANDLING[s.drive][1], wade: g.wade || (D.legs ? .45 * H * .6 : HANDLING[s.drive][2])};
+  sight: Math.round(clamp(600 + H * 45, 600, 2500)), profile: r2(clamp(Math.cbrt(L * W * H) / 4, .35, 3)), crew: g.crew, troops: g.seats, shield: g.shield ? 1 : 0, ref: m.ref, legs: g.legs, turn: g.turn || HANDLING[s.drive][0], climb: g.climb || HANDLING[s.drive][1], ...(D.legs ? {side: g.side || HANDLING[s.drive][3], pace: g.pace || WALK_PACE} : {}), wade: g.wade || (D.legs ? HANDLING[s.drive][2] * H * .6 : HANDLING[s.drive][2])};
 }
 // ---------- vehicles struck one by one (2026-12-26 stage B, docs/ground-damage-2026-12-26.md; user「むしろ交戦もグループ化、モジュール貫通式は単体で出して撃破させる。」) ----------
 // A platoon is still what is aimed at, and whether a shot hits goes by the platoon as before. But a hit on a vehicle whose design's battle record is here (ref → Core.vehicleBody) is worked out as a ship's in the fleet battle: on one of its
@@ -29256,13 +29376,13 @@ function leaveBehind(b, u, q) {
  }
  Object.assign(v, {fixed: true, order: {type: 'hold'}, byHand: false, join: null, path: null, goal: null, face: null, moving: false, noway: false});
 }
-// The ground profile of a vehicle type (built-in, or a registered design). ref: the design that stands for it, or null; legs; turn (degrees a second), climb (degrees), wade (m).
+// The ground profile of a vehicle type (built-in, or a registered design). ref: the design that stands for it, or null; legs; turn (degrees a second), climb (degrees), wade (m); a walker's side and pace as well (Core.groundRecord).
 function vehicleProfile(key) {
  if (PROFILE_CACHE.has(key)) return PROFILE_CACHE.get(key);
  const v = R.VEHICLES[key], m = standsFor(key);let s = v?.design ? vehicleStats(v.design) : exampleDesign(key) ? vehicleStats(exampleDesign(key)) : null;
  if (!s && v?.ground) { const g = v.ground, legs = g.legs, H = g.dims[2];s = vehicleStats({platform: legs ? 'walker' : 'vehicle', drive: legs ? legs < 4 ? 'legs2' : legs < 6 ? 'legs4' : 'legs6' : g.wheels ? 'wheels' : 'repulsor', name: v.name, faction: v.side, body: {L: g.dims[0], W: g.dims[1], H: legs ? H * .4 : H - .5}, legH: H * .6, crew: g.crew, troops: g.seats}); }
  if (!s && (v || C.VEHICLE_TYPES[key])) { const dims = v?.dims || C.VEHICLE_TYPES[key].dims;s = vehicleStats({platform: 'vehicle', drive: 'tracks', name: v?.name || key, body: {L: dims[0], W: dims[1], H: Math.max(.6, dims[2] - .5)}, crew: v?.crew || 2, weapons: [{k: 'cturret', count: 1}]}); }
- if (s) { const h = HANDLING[s.drive], legs = DRIVES[s.drive].legs || 0;s = m ? designProfile(s, m) : {...s, ref: null, legs, turn: h[0], climb: h[1], wade: legs ? r1(.45 * s.design.legH) : h[2]}; }
+ if (s) { const h = HANDLING[s.drive], legs = DRIVES[s.drive].legs || 0;s = m ? designProfile(s, m) : {...s, ref: null, legs, turn: h[0], climb: h[1], ...(legs ? {side: h[3], pace: WALK_PACE} : {}), wade: legs ? r1(h[2] * s.design.legH) : h[2]}; }
  if (s) s.key = key;PROFILE_CACHE.set(key, s);return s;
 }
 // A design registered later (Rts.registerDesignVehicle) may stand for a type: the profiles are worked out anew. A type a design stands for is the one to choose in the lists (serves).
@@ -29335,36 +29455,46 @@ const NC = MAP.W / LAND.step, NR = MAP.H / LAND.step, NN = NC * NR, RAD = Math.P
 const navOf = (x, y) => clamp(Math.floor(y / LAND.step), 0, NR - 1) * NC + clamp(Math.floor(x / LAND.step), 0, NC - 1);
 const navMid = c => [(c % NC + .5) * LAND.step, (Math.floor(c / NC) + .5) * LAND.step];
 function landMap(seed, kind, land) {
- const m = makeMap(seed, kind), s = LAND.step, X = NC + 1, H = new Float32Array(X * (NR + 1)), W = new Float32Array(H.length).fill(-Infinity), slope = new Float32Array(NN), deep = new Float32Array(NN), mid = new Float32Array(NN);
+ const m = makeMap(seed, kind), s = LAND.step, X = NC + 1, H = new Float32Array(X * (NR + 1)), W = new Float32Array(H.length).fill(-Infinity), slope = new Float32Array(NN), deep = new Float32Array(NN), mid = new Float32Array(NN), fall = new Float32Array(NN * 2)/* the way it rises, a unit vector */;
  for (let j = 0; j <= NR; j++) for (let i = 0; i <= NC; i++) { const q = land.at(i * s, j * s) || [0, null], k = j * X + i;H[k] = Number.isFinite(q[0]) ? q[0] : 0;if (q[1] != null && q[1] > H[k]) W[k] = q[1]; }
  const spot = (x, y) => { const fx = clamp(x / s, 0, NC - 1e-6), fy = clamp(y / s, 0, NR - 1e-6), i = Math.floor(fx), j = Math.floor(fy);return [j * X + i, fx - i, fy - j]; };
  const height = (x, y) => { const [k, u, v] = spot(x, y);return (H[k] * (1 - u) + H[k + 1] * u) * (1 - v) + (H[k + X] * (1 - u) + H[k + X + 1] * u) * v; };
  const water = (x, y) => { const [k, u, v] = spot(x, y);let n = 0, l = 0;for (const [q, f] of [[k, (1 - u) * (1 - v)], [k + 1, u * (1 - v)], [k + X, (1 - u) * v], [k + X + 1, u * v]]) if (W[q] > -Infinity) { n += f + 1e-9; l += W[q] * (f + 1e-9); }return n > 0 && l / n > height(x, y) ? l / n : null; };
  // A square of 50 m is as steep as its steepest corner and as wet as its wettest one, so a unit that may be in it may be anywhere in it.
  for (let c = 0; c < NN; c++) { const k = Math.floor(c / NC) * X + c % NC, a = H[k], b = H[k + 1], d = H[k + X], e = H[k + X + 1];
-  slope[c] = Math.atan(hyp(Math.max(Math.abs(b - a), Math.abs(e - d)), Math.max(Math.abs(d - a), Math.abs(e - b))) / s) / RAD;deep[c] = Math.max(0, W[k] - a, W[k + 1] - b, W[k + X] - d, W[k + X + 1] - e);mid[c] = (a + b + d + e) / 4; }
+  slope[c] = Math.atan(hyp(Math.max(Math.abs(b - a), Math.abs(e - d)), Math.max(Math.abs(d - a), Math.abs(e - b))) / s) / RAD;deep[c] = Math.max(0, W[k] - a, W[k + 1] - b, W[k + X] - d, W[k + X + 1] - e);mid[c] = (a + b + d + e) / 4;const gx = b + e - a - d, gy = d + e - a - b, g = hyp(gx, gy);if (g > 0) { fall[2 * c] = gx / g; fall[2 * c + 1] = gy / g; } }
  // The codes of the 100 m cells: 3 where a man cannot wade, 2 where the ground is steep or broken, 1 woods or blocks.
  for (let r = 0; r < m.rows; r++) for (let c = 0; c < m.cols; c++) { const n = 2 * r * NC + 2 * c, q = [n, n + 1, n + NC, n + NC + 1], wood = land.cover ? !!land.cover((c + .5) * m.cell, (r + .5) * m.cell) : m.t[r * m.cols + c] === 1;
   m.t[r * m.cols + c] = q.filter(k => deep[k] > LAND.manWade).length > 1 ? 3 : q.filter(k => slope[k] > LAND.climb).length > 1 ? 2 : wood ? 1 : 0; }
- Object.assign(m, {land: true, poor: false, height, water, slope, deep, mid, goers: new Map()});landPlaces(m, seed);return m;
+ Object.assign(m, {land: true, poor: false, height, water, slope, deep, mid, fall, goers: new Map()});landPlaces(m, seed);return m;
 }
 // Where a unit of this climb and wade can be, and how fast it goes in each square of 50 m (v: the share of its speed on open level ground, 0: not there at all); comp: the number of the
 // connected country a square belongs to, size: the squares each has; nb: the squares one can step to from each (four straight, four across a corner that is not barred; −1 none). Units alike
-// share one table.
-function goTable(m, climb, wade, rough, wet) {
- const key = [climb, wade, rough, wet].join();let K = m.goers.get(key);if (K) return K;
- const v = new Float32Array(NN), comp = new Int16Array(NN), size = [0], q = [], nb = new Int16Array(NN * 8).fill(-1);
- for (let c = 0; c < NN; c++) if (m.slope[c] <= climb && m.deep[c] <= wade) { const [x, y] = navMid(c);v[c] = Math.max(.1, (1 - .6 * m.slope[c] / climb) * (terrainAt(m, x, y) === 1 ? rough : 1) * (m.deep[c] > .1 ? wet : 1)); }
- for (let y = 0; y < NR; y++) for (let x = 0; x < NC; x++) { const a = y * NC + x;if (v[a] > 0) [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([dx, dy], i) => { const X = x + dx, Y = y + dy, z = Y * NC + X;if (X >= 0 && Y >= 0 && X < NC && Y < NR && v[z] > 0 && (i < 4 || v[y * NC + X] > 0 && v[Y * NC + x] > 0)) nb[a * 8 + i] = z; }); }
- K = {key, climb, wade, v, comp, size, nb, flows: new Map()};
+// share one table. 2026-12-26 walk {side, pace}: a walker's (Core.groundRecord). It slows on a slope only by what its strides lose there on the way it goes (up, down, side: speedOn), and on one steeper than `side` it goes up or down but not across: lean, the sine of the most it may turn off the way the square rises (0: any way).
+function goTable(m, climb, wade, rough, wet, walk = null) {
+ const key = [climb, wade, rough, wet, ...(walk ? [walk.side, JSON.stringify(walk.pace)] : [])].join();let K = m.goers.get(key);if (K) return K;
+ const v = new Float32Array(NN), comp = new Int16Array(NN), size = [0], q = [], nb = new Int16Array(NN * 8).fill(-1), [lean, up, down, side] = [0, 0, 0, 0].map(() => walk ? new Float32Array(NN) : null), fall = m.fall;
+ for (let c = 0; c < NN; c++) if (m.slope[c] <= climb && m.deep[c] <= wade) { const [x, y] = navMid(c);if (lean && m.slope[c] > walk.side) { const s = Math.tan(m.slope[c] * RAD) ** 2, A = s / Math.tan(climb * RAD) ** 2;lean[c] = Math.max(1e-3, Math.sqrt(Math.max(0, 1 - A) / Math.max(1e-9, s / Math.tan(walk.side * RAD) ** 2 - A))); }/* the slopes it stands on, ahead and across, fill about an ellipse */const ease = (terrainAt(m, x, y) === 1 ? rough : 1) * (m.deep[c] > .1 ? wet : 1);if (walk) { for (const [l, p] of [[up, walk.pace.up], [down, walk.pace.down], [side, walk.pace.side]]) l[c] = Math.max(.1, paceAt(p, m.slope[c]) * ease);v[c] = 2 / (1 / up[c] + 1 / down[c]); }else v[c] = Math.max(.1, (1 - .6 * m.slope[c] / climb) * ease); }
+ K = {lean, up, down, side, fall};
+ for (let y = 0; y < NR; y++) for (let x = 0; x < NC; x++) { const a = y * NC + x;if (v[a] > 0) [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([dx, dy], i) => { const X = x + dx, Y = y + dy, z = Y * NC + X;if (X >= 0 && Y >= 0 && X < NC && Y < NR && v[z] > 0 && (i < 4 || v[y * NC + X] > 0 && v[Y * NC + x] > 0) && along(K, a, dx, dy) && along(K, z, dx, dy)) nb[a * 8 + i] = z; }); }
+ Object.assign(K, {key, climb, wade, v, comp, size, nb, flows: new Map()});
  for (let c = 0; c < NN; c++) { if (!(v[c] > 0) || comp[c]) continue;const id = size.length;let n = 0;comp[c] = id;q.push(c);while (q.length) { const a = q.pop();n++;for (let i = a * 8; i < a * 8 + 8; i++) if (nb[i] >= 0 && !comp[nb[i]]) { comp[nb[i]] = id; q.push(nb[i]); } }size.push(n); }
  m.goers.set(key, K);return K;
 }
+const paceAt = (pace, deg) => { const x = clamp(deg / 5, 0, pace.length - 1), i = Math.min(pace.length - 2, Math.floor(x));return i < 0 ? pace[0] : pace[i] + (pace[i + 1] - pace[i]) * (x - i); };
+// The share of its speed a unit of the table K makes over the square c on the way dx, dy: a walker's own up, down or across the way the square rises, and between these by the angle; any other's is K.v.
+const speedOn = (K, c, dx, dy) => { if (!K.up || !(K.v[c] > 0)) return K.v[c];const l = dx * dx + dy * dy, q = dx * K.fall[2 * c] + dy * K.fall[2 * c + 1], a = l > 0 ? q * q / l : 0;return a * (q > 0 ? K.up : K.down)[c] + (1 - a) * K.side[c]; };
+// Whether a unit of the table K may go the way dx, dy over the square c (goTable: lean); and whether it may be at x, y having come there by the way a.
+const along = (K, c, dx, dy) => { const l = K.lean?.[c];return !l || Math.abs(dx * K.fall[2 * c + 1] - dy * K.fall[2 * c]) <= l * hyp(dx, dy) + 1e-9; };
+const goes = (K, x, y, a) => { const c = navOf(x, y);return K.v[c] > 0 && (!K.lean?.[c] || along(K, c, Math.cos(a), Math.sin(a))); };
+// The ways a unit tries in turn, h: ahead, way: to where it is going, wide: how far off it turns at last. free: over ground that lies too steeply across for its strides (off the middle of a square the next one may lie so): there it works its way over
+// slowly, before it turns far off or stands there for good.
+const waysOn = (K, h, way, wide) => K.lean ? [[h, false], [way, false], [h + .5, false], [h - .5, false], [h, true], [way, true], ...wide.map(d => [h + d, false]), ...wide.map(d => [h + d, true])] : [h, way, h + .5, h - .5, ...wide.map(d => h + d)].map(a => [a, false]);
 // The table of a unit. A vehicle's own figures (prof.climb, wade, turn: Ground.vehicleProfile), or what its drive makes likely where the profile has none.
 function goer(b, u) {
  if (u.go) return u.go;const p = u.prof;
  return u.go = u.kind === 'inf' ? goTable(b.map, LAND.manClimb, LAND.manWade, .7, .5)
-  : goTable(b.map, p.climb > 0 ? p.climb : 25, Number.isFinite(p.wade) ? p.wade : p.water > 0 ? DRIVES[p.drive]?.hover ? 1e4 : .2 * p.dims[2] : 0, p.rough || 1, p.water || .5);
+  : goTable(b.map, p.climb > 0 ? p.climb : 25, Number.isFinite(p.wade) ? p.wade : p.water > 0 ? DRIVES[p.drive]?.hover ? 1e4 : .2 * p.dims[2] : 0, p.rough || 1, p.water || .5, p.legs && p.pace?.up ? p : null);
 }
 const turnRate = u => (u.kind === 'inf' ? 120 : u.prof.turn > 0 ? u.prof.turn : 30) * RAD;
 // The way of every square to the square g, for units of one table: next, the square to go to; dist, the way (m, longer where one is slower). Kept: many units make for one place.
@@ -29374,7 +29504,7 @@ function flowTo(K, g) {
  const push = (k, c) => { let i = hk.length;hk.push(k);hv.push(c);while (i > 0) { const p = (i - 1) >> 1;if (hk[p] <= k) break;hk[i] = hk[p];hv[i] = hv[p];i = p; }hk[i] = k;hv[i] = c; };
  const pop = () => { const c = hv[0], k = hk.pop(), q = hv.pop(), n = hk.length;if (n) { let i = 0;for (;;) { let l = 2 * i + 1;if (l >= n) break;if (l + 1 < n && hk[l + 1] < hk[l]) l++;if (hk[l] >= k) break;hk[i] = hk[l];hv[i] = hv[l];i = l; }hk[i] = k;hv[i] = q; }return c; };
  dist[g] = 0;push(0, g);const done = new Uint8Array(NN);
- while (hk.length) { const c = pop();if (done[c]) continue;done[c] = 1;const w = 1 / (v[c] || 1);for (let i = 0; i < 8; i++) { const z = nb[c * 8 + i];if (z < 0 || done[z]) continue;const n = dist[c] + (i < 4 ? S : S * 1.41421) * (w + 1 / v[z]);if (n < dist[z]) { dist[z] = n; next[z] = c; push(n, z); } } }
+ while (hk.length) { const c = pop();if (done[c]) continue;done[c] = 1;const w = 1 / (v[c] || 1);for (let i = 0; i < 8; i++) { const z = nb[c * 8 + i];if (z < 0 || done[z]) continue;const dx = c % NC - z % NC, dy = (c - c % NC - z + z % NC) / NC/* the way it is gone: from z on to c */, n = dist[c] + (i < 4 ? S : S * 1.41421) * (K.up ? 1 / (speedOn(K, c, dx, dy) || 1) + 1 / speedOn(K, z, dx, dy) : w + 1 / v[z]);if (n < dist[z]) { dist[z] = n; next[z] = c; push(n, z); } } }
  f = {dist, next};K.flows.set(g, f);return f;
 }
 // The nearest place to p where a unit of this table can stand; near: a place it must be able to go to from there.
@@ -29384,7 +29514,7 @@ function fitTo(K, p, near = null) {
  return best || [x, y];
 }
 // What a straight line costs (m, as flowTo counts), Infinity where it leaves the ground the unit can be on.
-function lineCost(K, a, z) { const d = hyp(z[0] - a[0], z[1] - a[1]), n = Math.max(1, Math.ceil(d / 10));let t = 0;for (let i = 0; i <= n; i++) { const v = K.v[navOf(a[0] + (z[0] - a[0]) * i / n, a[1] + (z[1] - a[1]) * i / n)];if (!(v > 0)) return Infinity;t += 1 / v; }return t / (n + 1) * d; }
+function lineCost(K, a, z) { const d = hyp(z[0] - a[0], z[1] - a[1]), n = Math.max(1, Math.ceil(d / 10));let t = 0;for (let i = 0; i <= n; i++) { const c = navOf(a[0] + (z[0] - a[0]) * i / n, a[1] + (z[1] - a[1]) * i / n), v = speedOn(K, c, z[0] - a[0], z[1] - a[1]);if (!(v > 0) || !along(K, c, z[0] - a[0], z[1] - a[1])) return Infinity;t += 1 / v; }return t / (n + 1) * d; }
 // The waypoints of a unit to a place (null: no way there): square by square, and straight across wherever that costs no more. exact: every square's middle, for one that got stuck on a corner.
 function wayTo(b, u, to, exact = false) {
  const K = goer(b, u), s = navOf(u.pos[0], u.pos[1]), g = navOf(to[0], to[1]);if (s === g || !exact && lineCost(K, u.pos, to) <= hyp(to[0] - u.pos[0], to[1] - u.pos[1]) * 1.3/* nearly level all the way */) return [[...to]];
@@ -29470,9 +29600,9 @@ function stepLand(b, u, K, sp, dt, veh) {
  if (u.kind === 'inf') u.shy = side !== 0;
  for (const L of hull) round(L.at, wu + hyp(L.dims[0], L.dims[1]) / 2, true);
  const to = way + clamp(side, -1, 1), left = turnTo(u, to, dt);u.moving = true;if (veh && Math.abs(left) > .9) return true/* it turns on the spot first */;
- const st = Math.min(d, sp * dt * (K.v[navOf(u.pos[0], u.pos[1])] || .2) * (veh ? Math.max(.3, Math.cos(left)) : 1)), h = veh ? u.heading + clamp(left, -.45, .45) : to;
- for (const a of [h, way, h + .5, h - .5, h + 1, h - 1, h + 1.6, h - 1.6]) {
-  if (veh && Math.abs(angleOff(a - u.heading)) > 1.05) continue;const q = [u.pos[0] + Math.cos(a) * st, u.pos[1] + Math.sin(a) * st];if (q[0] < 5 || q[1] < 5 || q[0] > MAP.W - 5 || q[1] > MAP.H - 5 || !(K.v[navOf(q[0], q[1])] > 0)) continue;
+ const st = Math.min(d, sp * dt * (speedOn(K, navOf(u.pos[0], u.pos[1]), dx, dy) || .2) * (veh ? Math.max(.3, Math.cos(left)) : 1)), h = veh ? u.heading + clamp(left, -.45, .45) : to;
+ for (const [a, free] of waysOn(K, h, way, [1, -1, 1.6, -1.6])) {
+  if (veh && Math.abs(angleOff(a - u.heading)) > 1.05) continue;const sf = free ? st * .4 : st, q = [u.pos[0] + Math.cos(a) * sf, u.pos[1] + Math.sin(a) * sf];if (q[0] < 5 || q[1] < 5 || q[0] > MAP.W - 5 || q[1] > MAP.H - 5 || !(free ? K.v[navOf(q[0], q[1])] > 0 : goes(K, q[0], q[1], a))) continue;
   if (hull.some(L => { const r = hyp(L.dims[0], L.dims[1]) * .42, e = hyp(q[0] - L.at[0], q[1] - L.at[1]);return e < r && e < hyp(u.pos[0] - L.at[0], u.pos[1] - L.at[1]); })) continue;
   if (one && barred(b, one, body, q[0], q[1], hulls)) { if (d < 3 * body + 20 && u.path.length < 2 && u.order.type === 'move') { u.order = {type: 'hold'};return false; }continue; }/* as near as it gets: another one stands there */
   if (Math.abs(angleOff(a - way)) > .8 && ++u.stuck > 3) { u.stuck = 0; u.path = wayTo(b, u, u.goal, true) || []; }u.pos = q;if (one) { one.x = q[0];one.y = q[1]; }return true; }
@@ -29546,8 +29676,8 @@ function joinUp(b, u) {
 }
 // How fast the platoon goes: `pace` of what its slowest vehicle can where it is just now, less while one is behind or the formation wheels.
 function formPace(u, K, sp) {
- const f = u.form;if (u.line.length < 2) return sp;let slow = 1;for (const q of u.line) if (q.ok) slow = Math.min(slow, K.v[navOf(q.x, q.y)] || .1);
- const own = K.v[navOf(u.pos[0], u.pos[1])] || .2, wheel = f.kind === 'column' || f.dir == null ? 0 : Math.min(1, Math.abs(angleOff(f.dir - f.h)) / .1);
+ const f = u.form;if (u.line.length < 2) return sp;let slow = 1;for (const q of u.line) if (q.ok) slow = Math.min(slow, speedOn(K, navOf(q.x, q.y), Math.cos(q.h), Math.sin(q.h)) || .1);
+ const own = speedOn(K, navOf(u.pos[0], u.pos[1]), Math.cos(u.heading), Math.sin(u.heading)) || .2, wheel = f.kind === 'column' || f.dir == null ? 0 : Math.min(1, Math.abs(angleOff(f.dir - f.h)) / .1);
  return Math.min(sp, (FORM.pace - (FORM.pace - .5) * wheel) * u.prof.speedMs) * Math.min(1, slow / own) * Math.max(FORM.least, 1 - f.lag / FORM.lag);
 }
 // The way before it: the point d metres on, and the farthest of the next FORM.ahead metres at which the formation it is told to keep has a place no vehicle of it can be at (-1: none).
@@ -29593,12 +29723,12 @@ function goCar(b, u, q, K, p, v, dt, hulls) {
   if (d > 20 && lineCost(K, [q.x, q.y], T) === Infinity) { const g = navOf(T[0], T[1]);if (q.to !== g || !q.path?.length) { q.to = g;q.path = wayTo(b, {go: K, pos: [q.x, q.y]}, T) || [T]; }while (q.path.length > 1 && hyp(q.path[0][0] - q.x, q.path[0][1] - q.y) < 8) q.path.shift();way = Math.atan2(q.path[0][1] - q.y, q.path[0][0] - q.x);near = hyp(q.path[0][1] - q.y, q.path[0][0] - q.x); }
   else { q.path = null;const x = v[0] + dx / FORM.tau, y = v[1] + dy / FORM.tau;go = hyp(x, y);way = Math.atan2(y, x);if (rest) go = Math.max(go, .35 * V);else if (d < 30 && x * v[0] + y * v[1] < .15 * (v[0] * v[0] + v[1] * v[1])) { turn(Math.atan2(v[1], v[0]));continue; }/* it is ahead of its place, and waits for it */ }
   // Shut in behind others for some seconds, it goes off to the side that is open, and tries again from there.
-  if (q.jam > FORM.jam) { q.jam = 0;q.round = null;for (let k = 1; k < 15 && !q.round; k++) { const a = way + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .35;if ([r * .5, r, r * 2, r * 3].every(e => { const x = q.x + Math.cos(a) * e, y = q.y + Math.sin(a) * e;return x > 5 && y > 5 && x < MAP.W - 5 && y < MAP.H - 5 && K.v[navOf(x, y)] > 0 && !barred(b, q, r, x, y, hulls); })) q.round = {h: a, t: b.time + Math.max(4, 3 * r / V)}; } }
+  if (q.jam > FORM.jam) { q.jam = 0;q.round = null;for (let k = 1; k < 15 && !q.round; k++) { const a = way + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .35;if ([r * .5, r, r * 2, r * 3].every(e => { const x = q.x + Math.cos(a) * e, y = q.y + Math.sin(a) * e;return x > 5 && y > 5 && x < MAP.W - 5 && y < MAP.H - 5 && goes(K, x, y, a) && !barred(b, q, r, x, y, hulls); })) q.round = {h: a, t: b.time + Math.max(4, 3 * r / V)}; } }
   if (q.round) { if (b.time > q.round.t) q.round = null;else { way = q.round.h;go = Math.min(V, 3 * r / 4);near = 3 * r; } }
   let side = 0;for (const o of bodies(b)) { if (o.q === q) continue;const ex = o.q.x - q.x, ey = o.q.y - q.y, R0 = r + o.r + Math.max(8, r * .6), e2 = ex * ex + ey * ey;if (e2 >= R0 * R0) continue;const e = Math.sqrt(e2);if (e > near + R0 / 2) continue;const a = angleOff(Math.atan2(ey, ex) - way);if (Math.abs(a) < 1.6) side += (a > 0 ? -1 : 1) * (1 - e / R0) * 1.6; }
   const to = way + clamp(side, -1, 1), left = turn(to);if (Math.abs(left) > .9) continue;shut = true;
-  const st = Math.min(rest ? near : Infinity, Math.min(go, V * (K.v[navOf(q.x, q.y)] || .1)) * s * Math.max(.3, Math.cos(left))), h = q.h + clamp(left, -.45, .45);
-  for (const a of [h, way, h + .5, h - .5, h + 1, h - 1]) { if (Math.abs(angleOff(a - q.h)) > 1.05) continue;const x = q.x + Math.cos(a) * st, y = q.y + Math.sin(a) * st;if (x < 5 || y < 5 || x > MAP.W - 5 || y > MAP.H - 5 || !(K.v[navOf(x, y)] > 0) || barred(b, q, r, x, y, hulls)) continue;q.x = x;q.y = y;shut = false;break; }
+  const st = Math.min(rest ? near : Infinity, Math.min(go, V * (speedOn(K, navOf(q.x, q.y), Math.cos(way), Math.sin(way)) || .1)) * s * Math.max(.3, Math.cos(left))), h = q.h + clamp(left, -.45, .45);
+  for (const [a, free] of waysOn(K, h, way, [1, -1])) { if (Math.abs(angleOff(a - q.h)) > 1.05) continue;const sf = free ? st * .4 : st, x = q.x + Math.cos(a) * sf, y = q.y + Math.sin(a) * sf;if (x < 5 || y < 5 || x > MAP.W - 5 || y > MAP.H - 5 || !(free ? K.v[navOf(x, y)] > 0 : goes(K, x, y, a)) || barred(b, q, r, x, y, hulls)) continue;q.x = x;q.y = y;shut = false;break; }
  }
  q.jam = shut ? (q.jam || 0) + dt : 0;
 }
