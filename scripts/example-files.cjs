@@ -17,6 +17,9 @@
 //   data/examples/<key>/ground.json     vehicles only (2026-12-26): what the ground battle needs of the design (Core.groundRecord),
 //                                       bound to design.json.gz by blueprintSha256; data/fleet.js carries it (blueprints[key].ground)
 //                                       since working a design's figures out takes too long at the game's start
+//   data/examples/<key>/battle.json.gz  vehicles only (2026-12-26): what a strike on the design is worked out with in the ground battle (Core.vehicleBattleRecord: its
+//                                       faces, plates, modules, legs and guns), bound to design.json.gz by blueprintSha256; the game fetches it when a ground battle
+//                                       comes up (data/fleet.js names it: blueprints[key].battle)
 //   data/examples/manifest.json         per example and per side: the SHA-256 of the file bytes (and of
 //                                       the design JSON). No source-file hashes: an example does not depend
 //                                       on the bytes of js/core.js, only on its own content.
@@ -32,7 +35,7 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const DIRECTORY='data/examples',MANIFEST=DIRECTORY+'/manifest.json',FLEET='data/fleet.js';
 const sha=value=>crypto.createHash('sha256').update(value).digest('hex');
 const stable=value=>JSON.stringify(value,(key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(name=>[name,item[name]])):item);
-const designPath=key=>DIRECTORY+'/'+key+'/design.json.gz',combatPath=key=>DIRECTORY+'/'+key+'/combat.json',preparedPath=key=>DIRECTORY+'/'+key+'/prepared.json.gz',craftPath=key=>DIRECTORY+'/'+key+'/craft.json',groundPath=key=>DIRECTORY+'/'+key+'/ground.json';
+const designPath=key=>DIRECTORY+'/'+key+'/design.json.gz',combatPath=key=>DIRECTORY+'/'+key+'/combat.json',preparedPath=key=>DIRECTORY+'/'+key+'/prepared.json.gz',craftPath=key=>DIRECTORY+'/'+key+'/craft.json',groundPath=key=>DIRECTORY+'/'+key+'/ground.json',battlePath=key=>DIRECTORY+'/'+key+'/battle.json.gz';
 // The combat file holds the row without the design's location (the manifest and the assembly add it).
 // sourceSha256 is dropped as well: rows are not tied to source-file hashes.
 function combatRow(row){const {sourceSha256,preparedBlueprint,preparedFigures,...model}=row.model||{};return {...row,model};}
@@ -44,7 +47,7 @@ function writeManifest(root,manifest){const ships=Object.fromEntries(Object.keys
 function writeIfChanged(file,bytes){const old=fs.existsSync(file)?fs.readFileSync(file):null;if(old&&Buffer.compare(old,Buffer.from(bytes))===0)return false;fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);return true;}
 // Store one example's freshly generated results. Returns which sides changed; an unchanged side is
 // left exactly as it is (file and manifest entry).
-function storeShip(root,manifest,key,{row,blueprintRaw,preparedRaw,listing,craftRaw,groundRaw}){
+function storeShip(root,manifest,key,{row,blueprintRaw,preparedRaw,listing,craftRaw,groundRaw,battleRaw}){
  const result={design:null,combat:null,prepared:null},entry=manifest.ships[key]||(manifest.ships[key]={});
  if(row){const bytes=combatBytes(row);result.combat=writeIfChanged(path.join(root,combatPath(key)),bytes)?'updated':'unchanged';entry.combat={sha256:sha(bytes)};}
  if(blueprintRaw){const raw=Buffer.isBuffer(blueprintRaw)?blueprintRaw:Buffer.from(blueprintRaw),jsonSha256=sha(raw),file=path.join(root,designPath(key));
@@ -67,6 +70,10 @@ function storeShip(root,manifest,key,{row,blueprintRaw,preparedRaw,listing,craft
  // 2026-12-26 a vehicle's ground record, in the same way.
  if(groundRaw){const text=String(groundRaw).trimEnd()+'\n';result.ground=writeIfChanged(path.join(root,groundPath(key)),text)?'updated':'unchanged';entry.ground={sha256:sha(text)};}
  else if(blueprintRaw&&listing&&!listing.vehicle&&entry.ground){const file=path.join(root,groundPath(key));if(fs.existsSync(file)){fs.rmSync(file);result.ground='removed';}delete entry.ground;}
+ // 2026-12-26 a vehicle's battle record, in the same way.
+ if(battleRaw){const raw=Buffer.from(battleRaw),jsonSha256=sha(raw),file=path.join(root,battlePath(key));let same=false;if(fs.existsSync(file)){try{same=sha(zlib.gunzipSync(fs.readFileSync(file)))===jsonSha256;}catch{}}
+  if(!same){fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,designBytes(raw));}result.battle=same?'unchanged':'updated';entry.battle={sha256:sha(fs.readFileSync(file)),jsonSha256};}
+ else if(blueprintRaw&&listing&&!listing.vehicle&&entry.battle){const file=path.join(root,battlePath(key));if(fs.existsSync(file)){fs.rmSync(file);result.battle='removed';}delete entry.battle;}
  return result;
 }
 function loadFleet(root){const cx=vm.createContext({});vm.runInContext(fs.readFileSync(path.join(root,FLEET),'utf8'),cx);return vm.runInContext('YardFleetData',cx);}
@@ -78,7 +85,8 @@ function assembled(root){
   if(m.design){const gz=fs.readFileSync(path.join(root,designPath(key)));if(sha(gz)!==m.design.sha256)throw Error('Design file does not match the manifest: '+key);
    asset={url:designPath(key),sha256:m.design.sha256,jsonSha256:m.design.jsonSha256,blueprintSha256:m.design.blueprintSha256};blueprints[key]=m.listing?{...asset,listing:m.listing}:asset;
    if(m.craft){const bytes=fs.readFileSync(path.join(root,craftPath(key)));if(sha(bytes)!==m.craft.sha256)throw Error('Craft figures do not match the manifest: '+key);const craft=JSON.parse(bytes);if(craft.blueprintSha256!==m.design.blueprintSha256)throw Error('Craft figures are not of this design: '+key);blueprints[key]={...blueprints[key],craft};}
-   if(m.ground){const bytes=fs.readFileSync(path.join(root,groundPath(key)));if(sha(bytes)!==m.ground.sha256)throw Error('Ground record does not match the manifest: '+key);const {blueprintSha256,...ground}=JSON.parse(bytes);if(blueprintSha256!==m.design.blueprintSha256)throw Error('Ground record is not of this design: '+key);blueprints[key]={...blueprints[key],ground};}}
+   if(m.ground){const bytes=fs.readFileSync(path.join(root,groundPath(key)));if(sha(bytes)!==m.ground.sha256)throw Error('Ground record does not match the manifest: '+key);const {blueprintSha256,...ground}=JSON.parse(bytes);if(blueprintSha256!==m.design.blueprintSha256)throw Error('Ground record is not of this design: '+key);blueprints[key]={...blueprints[key],ground};}
+   if(m.battle){const gz=fs.readFileSync(path.join(root,battlePath(key)));if(sha(gz)!==m.battle.sha256)throw Error('Battle record does not match the manifest: '+key);if(JSON.parse(zlib.gunzipSync(gz)).blueprintSha256!==m.design.blueprintSha256)throw Error('Battle record is not of this design: '+key);blueprints[key]={...blueprints[key],battle:{url:battlePath(key),sha256:m.battle.sha256,jsonSha256:m.battle.jsonSha256}};}}
   if(!m.combat)continue;
   const bytes=fs.readFileSync(path.join(root,combatPath(key))),row=JSON.parse(bytes);
   if(sha(bytes)!==m.combat.sha256)throw Error('Combat file does not match the manifest: '+key);
@@ -90,7 +98,7 @@ function assembled(root){
 function fleetSource(data){return '// Fleet profiles and saved designs of the examples, assembled by scripts/example-files.cjs from data/examples.\nconst YardFleetData='+JSON.stringify(data)+';\n';}
 function assemble(root){const data=assembled(root),bytes=fleetSource(data);return writeIfChanged(path.join(root,FLEET),bytes);}
 function check(root){const data=assembled(root),current=fs.readFileSync(path.join(root,FLEET),'utf8');return current===fleetSource(data);}
-module.exports={DIRECTORY,MANIFEST,FLEET,sha,stable,designPath,combatPath,preparedPath,craftPath,groundPath,combatRow,readManifest,writeManifest,storeShip,assembled,assemble,check,loadFleet};
+module.exports={DIRECTORY,MANIFEST,FLEET,sha,stable,designPath,combatPath,preparedPath,craftPath,groundPath,battlePath,combatRow,readManifest,writeManifest,storeShip,assembled,assemble,check,loadFleet};
 if(require.main===module){
  const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),arg=process.argv[2];
  try{
