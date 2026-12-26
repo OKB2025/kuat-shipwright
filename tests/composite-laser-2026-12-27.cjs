@@ -13,6 +13,8 @@ const unmarked=j=>{for(const f of j.fits)if(f.fire)delete f.fire.merge;};
 test('four marked guns and a hyperdrive make one beam: a hundredth of the drive\'s full charge, by a laser\'s rule of reach',()=>{
  const {s,S,p}=craft(),A=C.CRAFT_COMPOSITE,b=p.composite,marked=s.fits.filter(C.mergesBeam);assert.equal(marked.length,4);assert.equal(b.guns.length,4);rel(b.burnTT*TT,A.share*S.jumpChargeJ);assert.equal(b.packets,6);assert.equal(b.burnS,A.burnS);assert.equal(b.warmS,A.warmS);
  rel(b.rangeM,C.craftLaserRangeM(b.burnTT*C.KT_PER_TT,Math.max(...marked.map(f=>f.barrelM))),1e-9);rel(b.boreM,Math.sqrt(marked.reduce((n,f)=>n+f.boreM**2,0)),1e-3);
+ // For a craft alone: the same mark on a ship would spend a drive's charge a thousand times as large.
+ const big=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/munificent/design.json.gz')))));big.fits.push(...plain(marked.map(({_geom,...f})=>f)));assert.ok(!C.isCraft(big)&&C.isCraft(s));assert.equal(C.compositeBeam(big,{jumpChargeJ:S.jumpChargeJ,info:{}}),null);
  // The meeting point stands ahead of every muzzle, on the line of the engines.
  for(const g of b.guns)assert.ok(C.dot(C.sub(b.focus,g.pos),b.dir)>0);assert.ok(Math.abs(b.focus[2])<.05);assert.ok(C.dot(b.dir,[1,0,0])>.999);
 });
@@ -42,6 +44,10 @@ test('in the trial the second trigger charges it and burns it once: no other gun
  assert.equal(shots.length,b.packets,shots.join());assert.ok(shots[0]-from>=b.warmS-.05&&shots[0]-from<b.warmS+.1,`${shots[0]-from}`);rel(shots.at(-1)-shots[0],b.burnS-.25,.05);assert.ok(glow>=8&&lines>glow,'it glows at the guns, then burns');
  assert.deepEqual(heard[0],quiet,'the other guns hold');assert.equal(heard[1],0);assert.ok(flight.notes.some(n=>n.includes('使い切りました')));
  t.fire=t.fire2=false;step(6);const n=a.shotAt;t.fire2=true;step(5);assert.equal(a.shotAt,n,'no second burn without a charge');assert.ok(flight.notes.some(n=>n.includes('電力がないため')));flight.stop();
+});
+test('no missile leaves while it burns, and a restart in the middle of a burn begins afresh',async()=>{
+ const {t,a}=await flown(),b=craft().p.composite;step(1);t.fire2=true;step(b.warmS+.6,{dt:1/60});assert.ok(a.cartridge<a.cartridgeFull);assert.ok(call('trialBeamBars',a).length>0);t.mslOrder=false;call('trialCommand','missile');assert.ok(!t.mslOrder);assert.ok(flight.notes.some(n=>n.includes('ミサイルを撃てません')));
+ t.fire2=false;flight.run('trialReset()');assert.equal(a.cartridge,a.cartridgeFull);assert.equal(call('trialBeamBars',a).length,0);const last=a.shotAt;step(1,{dt:1/60});assert.equal(call('trialBeamBars',a).length,0);assert.equal(a.shotAt,last,'nothing of it fires on');flight.stop();
 });
 test('once lit it burns out, though the trigger is let go; and a craft without the mark has no such weapon',async()=>{
  {const {t,a}=await flown(),b=craft().p.composite;step(1);t.fire2=true;step(b.warmS+.3,{dt:1/60});assert.ok(a.cartridge<a.cartridgeFull);t.fire2=false;let n=0,last=a.shotAt;step(b.burnS+.5,{dt:1/60,each:()=>{if(a.shotAt!==last){last=a.shotAt;n++;}}});assert.ok(n>=4,`${n}`);assert.equal(a.cartridge,a.cartridgeFull);flight.stop();}
@@ -77,6 +83,9 @@ test('in the computed battle it glows, burns for its time along its nose, spends
  const t=C.fleetUnit(2,'munificent',design('munificent'),1);Object.assign(u,{pos:[3000,0,0],yaw:Math.PI,velocity:[-400,0,0],att:{f:[-1,0,0],u:[0,1,0]},hyperE:C.hyperUnitNeedJ(u),order:{type:'attack',target:2}});Object.assign(t,{pos:[0,0,0],yaw:0,velocity:[0,0,0]});const inc={direct:0,sf:0},seen=[];let spent=0;
  assert.ok(C.compositeReady(u));for(let i=0;i<40;i++){const s=C.compositeStep(u,.25,{unit:id=>id===2?t:null,inc:()=>null,damage:1});if(!s){if(seen.length)break;continue;}seen.push(s.mode);if(s.mode==='burn')spent+=s.energyTT;}
  const c=a.composite;assert.equal(seen.filter(m=>m==='burn').length,c.packets);assert.equal(seen.filter(m=>m==='warm').length,Math.ceil(c.warmS/.25)-1);rel(spent,c.burnTT,1e-9);assert.equal(u.hyperE,0);assert.ok(!C.compositeReady(u));
+ // While it only glows it can be called off, at no cost: another order, or a target that is gone; and it does not begin through a ship of its own side.
+ const again=()=>Object.assign(u,{comp:undefined,hyperE:C.hyperUnitNeedJ(u),order:{type:'attack',target:2}}),o={unit:id=>id===2?t:null,inc:()=>null,damage:1};again();assert.equal(C.compositeStep(u,.25,o).mode,'warm');u.order={type:'hold'};assert.equal(C.compositeStep(u,.25,o),null);assert.ok(C.compositeReady(u));
+ again();C.compositeStep(u,.25,o);t.dead=true;assert.equal(C.compositeStep(u,.25,o),null);assert.ok(C.compositeReady(u));t.dead=false;again();assert.equal(C.compositeStep(u,.25,{...o,blocked:()=>true}),null);assert.ok(C.compositeReady(C.fleetUnit(3,'blade',a,0)),'it starts charged');
 });
 
 // ---- what is drawn ----
@@ -84,7 +93,7 @@ test('the beams of craft that fly themselves are drawn in both battles, from the
  const cut=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,a);return app.slice(i,j);},y=vm.createContext({C,Math,Number,assert});
  vm.runInContext(`const trial={t:0,P:[0,0,0],craftBeams:[],battle:{E:null}},SPACE_RULES={step:.25},heard=[],R={CRAFT:{bw:{composite:given_}}};const tv={add:(a,b,k=1)=>C.add(a,C.mul(b,k)),sub:C.sub,norm:C.norm,len:C.len,cross:C.cross,scale:C.mul,dot:C.dot},trialApply=(M,v)=>[0,1,2].map(i=>M[0][i]*v[0]+M[1][i]*v[1]+M[2][i]*v[2]),trialFrame=(h,u)=>[h,u,C.cross(h,u)],spaceWorld=u=>u.pos,spaceRotU=(E,u)=>u.R,craftBoltHullHit=(u,a,b)=>C.add(a,C.mul(C.sub(b,a),.5)),sndAt=(...a)=>heard.push(a),sndPick=a=>a;`.replace('given_','C_'),Object.assign(y,{C_:plain(craft().p.composite)}));
  vm.runInContext(cut('function compositeBars(','function trialCompositeBars(')+cut('function compositeBeamAdd(','function trialBeamBars(')+cut('function compositeShotFx(','function swShotFx(')+cut('function voyCompositeFx(','function voyCraftFire('),y);
- vm.runInContext(`const ship={id:9,pos:[3000,0,0],p:{len:800}},me={id:1,pos:[0,0,0],R:[[1,0,0],[0,1,0],[0,0,1]],p:{composite:C_}},by=new Map([[1,me],[9,ship]]),tick=dt=>{trial.t+=dt;compositeBeamsStep();return compositeBeamBars().length;};
+ vm.runInContext(`const ship={id:9,pos:[3000,0,0],p:{len:800}},me={id:1,pos:[0,0,0],R:[[1,0,0],[0,1,0],[0,0,1]],p:{composite:C_}},by=new Map([[1,me],[9,ship]]),tick=dt=>{compositeBeamsStep(dt);/* by the picture's time: a battle that is only watched has no trial time */return compositeBeamBars().length;};
   // the computed battle: an event a step
   compositeShotFx({from:1,mode:'warm'},by);const warm=tick(.1);compositeShotFx({from:1,mode:'burn',to:[9]},by);assert.equal(trial.craftBeams.length,1);const lit=tick(.1);assert.ok(lit>warm&&warm>0);assert.equal(heard.length,1);tick(.4);tick(.1);assert.equal(trial.craftBeams.length,0,'it goes out');
   // the menu's battle: a record of a whole burn

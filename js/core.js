@@ -474,7 +474,7 @@ function arcFire(w){if(w?.mode!=='beam'&&w?.mode!=='rail')return null;const n=no
 // glow before it burns, its look). What it pours out comes from the charge of the craft's hyperdrive and not from the guns' supply, and it takes the whole charge: one burn, then no jump and no second burn until the drive is
 // charged again (a carrier's hangar does that, or hours of the craft's own spare power). No other gun or launcher fires while it glows and burns. Half of it goes through a ship's field, as of a ship's composite beam (swBeamStep).
 // It reaches as far as a laser shot of its size from the longest of its barrels (craftLaserRangeM: a few kilometres, inside a ship's point defence) and keeps its strength over that. share is ours (★), set by the film: one burn breaks a light cruiser about 325 m long through its field. The rest of the charge is lost with the drive's field.
-const CRAFT_COMPOSITE=Object.freeze({minGuns:2,maxGuns:8,burnS:1.5/* ★ */,warmS:2.5/* ★ */,share:.01/* ★ of the drive's full charge */,pierce:.5,aheadK:.2/* ★ the meeting point stands this share of the guns' spread ahead of the foremost muzzle */,coneDeg:20/* the guns must look the same way */,coolS:4});
+const CRAFT_COMPOSITE=Object.freeze({minGuns:2,maxGuns:8,burnS:1.5/* ★ */,warmS:2.5/* ★ */,share:.01/* ★ of the drive's full charge */,pierce:.5,aheadK:.2/* ★ the meeting point stands this share of the guns' spread ahead of the foremost muzzle */,coneDeg:20/* the guns must look the same way */,fullAt:.99/* ★ a charge slows as it nears its full, and this counts as full */,coolS:4});
 function mergesBeam(f){return f?.fire?.merge===true&&f.fire.mode!=='rail'/* a slug is no light */&&!!CRAFT_LASER_GEOMETRY[canonicalWeaponKind(f.k)]&&!!FITS[canonicalWeaponKind(f.k)]?.fixed;}
 function craftLaserRule(src){const r=craftLaserRuleBase(src);return r?craftModeRule(r,src):null;}
 function craftLaserRuleBase(src){const b=craftLaserBarrel(src);if(!b)return null;const kt=craftLaserKt(b.bore),length=Math.max(1,b.length),rangeM=craftLaserRangeM(kt,length);return {kind:'laser',boreM:b.bore,barrelM:b.length,rateHz:b.rate,shotKt:kt,holdM:0,rangeM,fadeM:rangeM/Math.log(Math.max(1.0001,kt)),cycle:1/b.rate,heatFrac:null,hitK:craftLaserHitK(b.rate,b.nozzle),...(b.nozzle?{nozzle:b.nozzle,trackDeg:CRAFT_LASER_NOZZLE.trackDeg}:{})};}
@@ -12839,7 +12839,9 @@ function fleetUnit(id,key,p,team=0){
  p=referenceSpeedProfile(p,key);
  if(!p.propulsion){const propulsion=legacyPropulsionProfile(p,p.mass);if(propulsion)p={...p,propulsion};}
  const shield=Math.max(0,p.shieldBuffer??p.D*K.bufferS)/* 2026-11-29 the field is ten seconds of the plant's output (computeStats); the generator-size curve (fieldScale) no longer scales it */,bank=Math.max(0,p.reserve||0)*fieldScale(p),mods=p.modules||[];
- return combatInit({id,key,name:p.name,team,p,pos:[0,0,0],yaw:0,velocity:[0,0,0],shield,shieldMax:shield,bank,bankMax:bank,armor:1,energy:p.wCap||0,load:0,engF:0,crew:p.crewMax??p.crewNeed??0,mods:mods.map(()=>1),ammo:mods.map(m=>m.stock||0),hitAcc:0,out:null,fate:null,air:0,launched:0,lost:0,hatchOpen:0,hatchTarget:0,queue:[],order:{type:'hold',fire:true,launch:false,power:'auto',aim:'auto',autoPointDefense:true},dead:false});
+ const u=combatInit({id,key,name:p.name,team,p,pos:[0,0,0],yaw:0,velocity:[0,0,0],shield,shieldMax:shield,bank,bankMax:bank,armor:1,energy:p.wCap||0,load:0,engF:0,crew:p.crewMax??p.crewNeed??0,mods:mods.map(()=>1),ammo:mods.map(m=>m.stock||0),hitAcc:0,out:null,fate:null,air:0,launched:0,lost:0,hatchOpen:0,hatchTarget:0,queue:[],order:{type:'hold',fire:true,launch:false,power:'auto',aim:'auto',autoPointDefense:true},dead:false});
+ if(p.composite){u.hyperE=hyperUnitNeedJ(u);u.driveFull=true;}/* 2026-12-27 a craft with a composite beam (CRAFT_COMPOSITE) leaves its hangar with its hyperdrive charged, as on the strategic map (squadPropulsion) */
+ return u;
 }
 // Ranges belong to the round/launcher, including old profiles without the new metadata.
 function missileRange(value){
@@ -14041,7 +14043,7 @@ function swBeamStep(u,w,x,i,dt,o,started=false){const C=SW_COMBAT[w.k],slice=Mat
  const shot=physical>0||started?{from:u.id,k:w.k,mode:'beam',to:trace.hit?[trace.hit.id]:[],i,dur:slice,free:!trace.hit,axis:trace.axis,origin:trace.origin,at:trace.end,end:trace.end,distance:trace.distance,energyTT:physical,started}:null;
  if(x.t<=1e-12||x.beamRemainingTT<=Math.max(1e-12,(x.beamEnergyTT||0)*1e-12)||slice>0&&!(physical>0))swBeamFinish(u,w,x);return shot;}
 // 2026-12-27 A craft's composite beam (CRAFT_COMPOSITE) as a battle fires it. Ready: the drive's charge is whole and the craft has power.
-function compositeReady(u){return !!u?.p?.composite&&!u.dead&&!u.out&&hyperUnitNeedJ(u)>0&&hyperCharged(u)>=1-1e-6&&powerFactor(u,'hyper')>0;}
+function compositeReady(u){return !!u?.p?.composite&&!u.dead&&!u.out&&hyperUnitNeedJ(u)>0&&hyperCharged(u)>=CRAFT_COMPOSITE.fullAt&&powerFactor(u,'hyper')>0;}
 // It still has its composite beam to give, or is giving it.
 function beamArmed(u){return !!u?.comp||compositeReady(u);}
 // What `tt` of it does to ship t from the place `from`, as one shot: from outside a standing field half meets the field and half goes through it, as of a ship's composite beam; from inside one, or with none up, all of it strikes the ship.
@@ -14052,7 +14054,8 @@ function compositeReach(u,t,from=u.pos,dir=u.att?.f&&len(u.att.f)>1e-9?norm(u.at
 function compositeStep(u,dt,o){
  const c=u?.p?.composite;if(!c||!(dt>0))return null;let x=u.comp;const stop=()=>{delete u.comp;return null;};
  if(u.dead||u.out)return stop();const id=x?.to??u.order?.target,t=o.unit(id);
- if(!x){if(!t||t.dead||craftUnit(t)||t.team===u.team||u.order?.type!=='attack'&&!u.sortie?.bomber||!compositeReady(u))return null;const v=Math.max(0,dot(sub(u.velocity||[0,0,0],t.velocity||[0,0,0]),norm(sub(t.pos,u.pos))));if(compositeReach(u,t,u.pos,undefined,c.rangeM+v*c.warmS)==null)return null;x=u.comp={to:t.id,warm:c.warmS,left:c.burnTT,t:0};}
+ if(!x){if(!t||t.dead||craftUnit(t)||t.team===u.team||u.order?.type!=='attack'&&!u.sortie?.bomber||!compositeReady(u)||o.blocked?.(u,t)/* a ship of its own side stands in the way */)return null;const v=Math.max(0,dot(sub(u.velocity||[0,0,0],t.velocity||[0,0,0]),norm(sub(t.pos,u.pos))));if(compositeReach(u,t,u.pos,undefined,c.rangeM+v*c.warmS)==null)return null;x=u.comp={to:t.id,warm:c.warmS,left:c.burnTT,t:0};}
+ if(x.warm>0&&(!t||t.dead||(u.sortie?.bomber?(u.sortie.tgt??x.to)!==x.to:u.order?.type!=='attack'||u.order.target!==x.to)))return stop();/* nothing is lost while it only glows */
  if(x.warm>0){x.warm-=dt;if(x.warm>0)return {from:u.id,k:'composite',mode:'warm',share:1-x.warm/c.warmS};}
  const need=hyperUnitNeedJ(u),tt=Math.min(x.left,c.burnTT*dt/c.burnS),at=t&&!t.dead?compositeReach(u,t):null;x.left-=tt;x.t+=dt;u.hyperE=Math.max(0,(u.hyperE||0)-need*tt/c.burnTT);
  const f=u.att?.f&&len(u.att.f)>1e-9?norm(u.att.f):[Math.cos(u.yaw||0),0,Math.sin(u.yaw||0)],end=add(u.pos,mul(f,at??c.rangeM));if(at!=null){const inc=o.inc?.(t.id);if(inc)combatAdd(inc,t,u.pos,{...compositeAmount(t,u.pos,tt*(o.damage??1),c)},o.aim?.(u,t)||null,u.id);u.dmgDone=(u.dmgDone||0)+tt;}
@@ -15853,7 +15856,6 @@ function fleetAirCraft(b,q,home,pos,vel,yaw,x){
  // other fighter of a squadron goes up for sensor suppression; the rest for air superiority. Within the craft's spare lift.
  const mission=x.bomber?'strike':air.posture?.[home.team]?.strike&&i%2===0&&unitHasSensor({p:P.p})?'sead':'air',spec=k=>FLEET_AIR.kinds[isTorpedoRound(k)?0:/bomb/i.test(k)?2:1],src=Array.isArray(P.p?.stations)&&P.p.stations.length?{stations:P.p.stations,reference:x.key}:x.key/* the craft's stations as its profile holds them (no example is built at run time) */,stores=fleetAirStationRounds(P,x.key,mission).map(k=>({kind:k,ion:!!ORDNANCE[k]?.ion,release:spec(k).release,range:spec(k).range}))/* 2026-11-26 what its bays and launchers hold for the mission, within its spare lift; none without them (it was a load by the lift alone) */;
  c.sortie={home:home.id,type:x.type,key:x.key,bomber:x.bomber,mission,stores,aimAt:FLEET_AIR.aims[(bombers+i)%FLEET_AIR.aims.length],routeN:(bombers+i)%FLEET_AIR.axes,job:null,sead:false};c.sortie.carried=c.sortie.stores.length;
- if(c.p.composite){c.hyperE=hyperUnitNeedJ(c);c.driveFull=true;}/* 2026-12-27 craft leave the hangar with their drives charged, as on the strategic map (squadPropulsion) */
  c.order={...c.order,type:'hold',fire:!x.bomber};b.units.push(c);q.members.push(c.id);air.log.launched[home.team]++;if(typeof fleetPrepareCollision==='function')fleetPrepareCollision([c]);return c;
 }
 // Which side strikes first by faction (user decision 2026-11-19: the Republic against the Separatists, the Rebels against the Empire).
@@ -15928,7 +15930,7 @@ function fleetAirStep(b,dt,opts={}){
   // 「跳躍前から偵察で敵艦隊がいることを認識してるなら…前の星系から発艦させておいて艦隊と一緒に跳躍させてついた瞬間に攻撃開始」: with
   // opts.arrive[team] the squadrons whose craft carry a hyperdrive are in the air beside their ships when the battle opens, and
   // the fleet strikes at once. (The battle is told so by whoever sets it up; the strategic map's scouting is not wired to it yet.)
-  const st=air.posture[team],foeT=1-team,foeBombers=craft[foeT].filter(e=>e.sortie.bomber&&e.sortie.stores.length>0).length+air.squadrons.filter(q=>q.team===foeT&&q.bomber&&q.out&&q.pending>0).reduce((n,q)=>n+q.pending,0);
+  const st=air.posture[team],foeT=1-team,foeBombers=craft[foeT].filter(e=>e.sortie.bomber&&(e.sortie.stores.length>0||beamArmed(e))).length+air.squadrons.filter(q=>q.team===foeT&&q.bomber&&q.out&&q.pending>0).reduce((n,q)=>n+q.pending,0);
   if(!st.started){st.started=true;if(air.arrive?.[team]){st.strike=true;st.why='arrived';for(const q of mine){const home=byId.get(q.home);if(up(home))fleetAirArrive(b,q,home);}for(const q of mine)for(const id of q.members){const k=b.units.find(x=>x.id===id);if(k&&!byId.has(id)){byId.set(id,k);craft[team].push(k);(k.sortie.bomber?bombers:fighters)[team].push(k);}}}}
   if(foeBombers>0)st.seen=true;if(st.first==null)st.first=air.first?.[team]!=null?!!air.first[team]:(()=>{const mineW=fleetAirStrikeWeight(air,team),theirs=fleetAirStrikeWeight(air,foeT);return mineW>0&&mineW>theirs;})();
   if(!st.strike&&(st.first||st.seen&&foeBombers===0)){st.strike=true;st.why=st.first?'first':'counter';st.at=t;}
@@ -15944,7 +15946,7 @@ function fleetAirStep(b,dt,opts={}){
  for(const l of craft)for(const u of l)if(u.dockCorridor){const home=byId.get(u.sortie.home);if(!up(home)||t>=(u.sortie.clearAt||0)&&dist(u,home)>home.p.len*.5+200||t>=(u.sortie.clearAt||0)+60)u.dockCorridor=false;}
  for(const team of [0,1])for(const u of ships[team])for(const c of fleetAirEmerge(b,u,dt)){byId.set(c.id,c);craft[team].push(c);(c.sortie.bomber?bombers:fighters)[team].push(c);}
  for(const team of [0,1]){
-  const foe=1-team,own=ships[team],F=fighters[team].filter(up),OB=bombers[team].filter(u=>up(u)&&u.sortie.stores.length),EB=bombers[foe].filter(u=>up(u)&&u.sortie.stores.length),EF=fighters[foe].filter(up);
+  const foe=1-team,own=ships[team],F=fighters[team].filter(up),OB=bombers[team].filter(u=>up(u)&&(u.sortie.stores.length||beamArmed(u))),EB=bombers[foe].filter(u=>up(u)&&(u.sortie.stores.length||beamArmed(u))),EF=fighters[foe].filter(up);
   // The bombers' target, and how the fleet goes at it.
   const able=ships[foe].filter(eff),fit=able.filter(s=>!fleetLoss(s).neutral),targets=fit.length?fit:able/* 2026-12-26 a ship already without its main guns and engines is left for one that can still fight */,big=targets.filter(s=>s.p.len>=FLEET_AIR.capital),pool=big.length?big:targets,cen=(()=>{const xs=bombers[team].filter(up);return xs.length?mul(xs.reduce((a,u)=>add(a,u.pos),[0,0,0]),1/xs.length):null;})();
   let T=byId.get(air.commit[team]?.target);if(cen&&(!T||!eff(T)||!targets.includes(T))){T=pool.slice().sort((a,z)=>len(sub(a.pos,cen))-len(sub(z.pos,cen)))[0]||null;air.commit[team]=T?{target:T.id,go:false,at:null}:null;if(T)for(const y of bombers[team])if(up(y)){y.sortie.tgt=T.id;y.sortie.phase='approach';y.sortie.dive=null;const base=Math.atan2(cen[2]-T.pos[2],cen[0]-T.pos[0]);y.sortie.routeA=base+(FLEET_AIR.axes>1?(y.sortie.routeN-(FLEET_AIR.axes-1)/2)*FLEET_AIR.spread/(FLEET_AIR.axes-1):0);}}
@@ -16278,7 +16280,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
  for(const u of alive)swDecay(u,dt,ctx);
  b.ionBolts=b.ionBolts||[];
  if(b.combat)for(const u of alive){if(!u.sw?.length)continue;for(const x of superweaponStep(u,dt,{foes:alive.filter(v=>v.team!==u.team),all:alive,bolts:b.ionBolts,inc:id=>incoming.get(id),ctx,time,damage:DMG,sys:sys.get(u.id)}))shots.push({...x,team:u.team,sw:true});}
- if(b.combat)for(const u of alive)if(u.p.composite&&!u.manual){const x=compositeStep(u,dt,{unit:id=>alive.find(v=>v.id===id),inc:id=>incoming.get(id),damage:DMG,aim:(y,t)=>b.air&&y.sortie?fleetAirAim(b,y,t,y.sortie.aimAt):null});if(x)shots.push({...x,team:u.team,composite:true});}/* 2026-12-27 a craft's composite beam (CRAFT_COMPOSITE) */
+ if(b.combat)for(const u of alive)if(u.p.composite&&!u.manual){const x=compositeStep(u,dt,{unit:id=>alive.find(v=>v.id===id),inc:id=>incoming.get(id),damage:DMG,blocked:(y,t)=>!!fireBlocker(alive,y,t),aim:(y,t)=>b.air&&y.sortie?fleetAirAim(b,y,t,y.sortie.aimAt):null});if(x)shots.push({...x,team:u.team,composite:true});}/* 2026-12-27 a craft's composite beam (CRAFT_COMPOSITE) */
  // v21.2 Hyper-ion bolts in flight sweep whatever they pass.
  if(b.ionBolts.length)ionBoltsStep(b.ionBolts,alive,dt,ctx,new Map(b.units.map(u=>[u.id,u])));
  for(const u of alive)combatResolve(ctx,u,incoming.get(u.id),dt,fleetSystems(u));
@@ -19804,7 +19806,7 @@ function cleanCraftFireArcs(raw){
 // The composite beam of a design (CRAFT_COMPOSITE): the muzzles that take part, where their beams meet and the way it goes on, in blueprint coordinates; what one burn carries. null without two such
 // guns or without a hyperdrive. The meeting point lies on the engines' line (their middle, seen from ahead), so that what it throws ahead does not turn the craft.
 function compositeBeam(ship,S={}){
- const A=CRAFT_COMPOSITE,list=(ship?.fits||[]).filter(f=>mergesBeam(f)&&!f.float&&!S.info?.[f.id]?.overlap);if(list.length<A.minGuns||!(S.jumpChargeJ>0))return null;
+ const A=CRAFT_COMPOSITE,list=(ship?.fits||[]).filter(f=>mergesBeam(f)&&!f.float&&!S.info?.[f.id]?.overlap);if(list.length<A.minGuns||!isCraft(ship)/* a hundredth of a large ship's charge would sink one of its own size */||!(S.jumpChargeJ>0))return null;
  const rows=list.slice(0,A.maxGuns).map(f=>{const d=fitSpec(f),fr=fitFrameOf(f),dir=norm(fr.fw);return {id:f.id,pos:add(fitOrigin(f),add(mul(fr.up,d.hm*.55),mul(dir,d.fm*.5))),dir,boreM:f.boreM||d.gunRule?.boreM||.1,barrelM:f.barrelM||d.fm||1};}).filter(g=>g.pos.every(Number.isFinite));if(rows.length<A.minGuns)return null;
  const dir=norm(rows.reduce((n,g)=>add(n,g.dir),[0,0,0]));if(!(len(dir)>.5)||rows.some(g=>dot(g.dir,dir)<Math.cos(A.coneDeg*Math.PI/180)))return null;
  const eng=(ship.parts||[]).filter(p=>p.k==='engine'&&Array.isArray(p.c)),base=(eng.length?eng.map(p=>p.c):rows.map(g=>g.pos)).reduce((n,c,i,l)=>add(n,mul(c,1/l.length)),[0,0,0]),on=q=>dot(sub(q,base),dir),off=q=>len(sub(sub(q,base),mul(dir,on(q)))),ahead=Math.max(...rows.map(g=>on(g.pos)))+A.aheadK*Math.max(...rows.map(g=>off(g.pos)));
@@ -27026,7 +27028,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
      if(len(sub(entry,c))<1500||w.time>=r.until){r.lineReady=true;r.lineAt=w.time/* C-2: its aim settles from here (runAim) */;r.late=!(len(sub(entry,c))<1500);/* 2026-12-03 out of time before it reached its entry: not lined up, so it stays one formation (stage 3 b-2) */r.until=w.time+Math.max(12,(r.extent+r.clear*2)/Math.max(100,speed)*3)+(under?C.AIR_LEAD.level:0)/* a wing comes off the turn slowly; the ship meanwhile moves on */;goal=onWay(runGoal(t,ap,r.side,r));}
     }
     // 2026-12-27 A wing whose composite beam waits lays its nose on the ship itself: the beam burns along it. Once it is spent, or too near to turn on, the run goes on over the hull.
-    if(r.lineReady&&len(sub(t.pos,c))>C.hullShape(t.p).hx+900&&out.some(s=>(s.ind&&s.indRun===t.id?s.ind.some(q=>!q.shot&&!q.ran):!s.runShot)&&compositeWaits(w,s,t))){goal=onWay(t.pos);for(const s of out)s.compAim=true;if(!r.beam){r.beam=true;r.until+=COMPOSITE_TURN_S;}}
+    if(r.lineReady&&len(sub(t.pos,c))>C.hullShape(t.p).hx+900&&out.some(s=>(s.ind&&s.indRun===t.id?s.ind.some(q=>!q.shot&&!q.ran):!s.runShot)&&compositeWaits(w,s,t))){goal=onWay(t.pos);for(const s of out)if(CRAFT[s.craft]?.composite)s.compAim=true;if(!r.beam){r.beam=true;r.until+=COMPOSITE_TURN_S;}}
     // Attack run: torpedoes and missiles leave at stand-off range (v22: stores, as missiles the target's point
     // defence can engage), then each squadron strafes with its guns and bombers drop their bombs as it passes.
     // v23 The run goes over (or under) the hull from the bearing ordered to its far side, skimming the plating.

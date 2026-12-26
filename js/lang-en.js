@@ -12991,6 +12991,7 @@ Object.assign(root.KS_EN.terms,{
  "ハイパードライブがないため撃てません。": "Cannot fire: no hyperdrive.",
  "合成レーザーがハイパードライブの電力を使い切りました。充電し直すまで、ジャンプと次の照射はできません。": "The composite laser has used all of the hyperdrive's power. No jump or further burn until it recharges.",
  "ハイパードライブの電力がないため、合成レーザーを撃てません。": "Cannot fire the composite laser: the hyperdrive has no power stored.",
+ "合成レーザーを撃っている間は、ミサイルを撃てません。": "Missiles cannot be fired while the composite laser is firing.",
  "合成レーザーは今は撃てません。": "The composite laser cannot fire right now.",
  "ハイパードライブの電力がありません（充電 {0}%）": "Hyperdrive Not Charged ({0}%)",
  "照射中": "Burning",

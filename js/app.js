@@ -6327,7 +6327,7 @@ function gunModeEditor(f,w){
 }
 // 2026-12-27 The composite beam (Core CRAFT_COMPOSITE; docs/composite-laser-2026-12-27.md): whether this gun burns together with the others so marked, and what the whole of them makes.
 function mergeEditor(f,w){
- if(!C.FITS[f.k]?.fixed||w.mode==='rail')return '';const A=C.CRAFT_COMPOSITE,n=(ship?.fits||[]).filter(C.mergesBeam).length,b=n?C.compositeBeam(ship,S||{}):null,on=w.merge===true;
+ if(!C.FITS[f.k]?.fixed||w.mode==='rail'||!C.isCraft(ship))return '';const A=C.CRAFT_COMPOSITE,n=(ship?.fits||[]).filter(C.mergesBeam).length,b=n?C.compositeBeam(ship,S||{}):null,on=w.merge===true;
  const say=b?`1回の照射 ${gunYieldText(b.burnTT*C.KT_PER_TT)} · ${num(b.warmS,1)} 秒溜めて ${num(b.burnS,1)} 秒照射 · 射程 ${gunReachText(b.rangeM)} · 砲 ${b.guns.length} 門`:n&&n<A.minGuns?`あと ${A.minGuns-n} 門以上の砲を加えると撃てます。`:n?(S?.jumpChargeJ>0?'砲の向きがそろっていないため撃てません。':'ハイパードライブがないため撃てません。'):'';
  return `<p class="motion-head2">合成レーザー</p>${fireSwitch('merge',[['0','加えない'],['1','束ねる']],on?'1':'0','合成レーザー')}<p class="note">束ねる砲を ${A.minGuns} 門以上にすると、細い光線が機体の前の 1 点で合わさり、1 本の強い光線になります。公試では引き金 2 で撃ちます。どの砲も、ふだんはこれまでどおり撃てます。</p>${on||n?`<p class="note">ハイパードライブに溜めた電力を 1 回で使い切ります。母艦で充電し直すまで、ジャンプも次の照射もできません。</p>`:''}${say?`<p class="note" data-merge-summary>${esc(say)}</p>`:''}`;
 }
@@ -9292,7 +9292,7 @@ function trialReset(){
  // The charging banks start full; their size is one volley per gun (more where a gun stores extra salvos).
  const bank=trial.p.wCap||trial.turrets.reduce((n,t)=>n+t.power*t.cycle*t.charge/TT_J,0);trial.energy={E:bank,cap:bank};trial.engF=0;trial.thrustWant=0;trial.mainThrustShare=0;trial.steeringWant=0;trial.turnUse=0;trial.power=null;trial.propulsion=null;
  const L=trial.p.len;trialDust();
- trial.landLines=trial.landQueue=null;for(const t of trial.turrets){t.yaw=0;t.el=0;t.reload=Math.random()*t.cycle;t.clear=false;t.clearDir=null;t.aimed=false;t.arc=true;t.dead=false;t.autoFoe=t.autoShut=null;t.autoWait=t.autoHeldS=0;t.rot=trialAxisMatrix(t.axis,0,t.rot);}trialPilotFiringOrder();for(const l of trial.launchers)l.dead=false;
+ trial.landLines=trial.landQueue=null;trial.compSaid=false;for(const t of trial.turrets){if(t.beam){t.beamAt=undefined;t.warm=0;t.beamLen=0;t.beamHit=null;t.rechargeT=0;if(t.cartridgeFull>0)t.cartridge=t.cartridgeFull;}/* a beam does not outlive the restart */t.yaw=0;t.el=0;t.reload=Math.random()*t.cycle;t.clear=false;t.clearDir=null;t.aimed=false;t.arc=true;t.dead=false;t.autoFoe=t.autoShut=null;t.autoWait=t.autoHeldS=0;t.rot=trialAxisMatrix(t.axis,0,t.rot);}trialPilotFiringOrder();for(const l of trial.launchers)l.dead=false;
  trial.targets=[];trial.battle=null;trial.wing=null;trial.deck=null;if(trial.rts)voyPilotInit();else if(trial.mode==='battle'&&trial.battlePlan){spaceBattleInit(trial.battlePlan);if(trial.battlePlan.targets)trialTargetsBattle();}else if(trial.returnTo==='title')patrolReset();else{trial.mode='trial';trial.battlePlan=null;trialTargetsBattle();}
  escortsInit();
  trial.swSelect='all';trial.swSolo=null;trial.systemsUnit=null;trial.surfaceTurretPoses=new Map();trial.swfx=[];trial.craftBeams=[];trial.swPend=[];
@@ -9662,8 +9662,8 @@ const trialCompositePart=t=>t.cartridge<t.cartridgeFull-1e-9;
 // The composite beam that glows or burns now (nothing else fires then), or null.
 const trialCompositeOn=()=>(trial.turrets||[]).find(t=>t.composite&&!t.dead&&(t.warm>0||trialCompositePart(t)))||null;
 function trialCompositeReady(t,me){return trialCompositePart(t)||C.compositeReady(me)&&!trial.turrets.some(q=>q!==t&&q.pilot&&q.fire?.merge&&q.dead&&trial.turrets.filter(x=>x.pilot&&x.fire?.merge&&!x.dead).length<C.CRAFT_COMPOSITE.minGuns);}
-function trialCompositeSpend(t,me){const c=t.composite;if(!me)return;me.hyperE=t.rechargeT>0?0/* the last of it */:Math.max(0,(me.hyperE||0)-C.hyperUnitNeedJ(me)/c.packets);if(t.rechargeT>0){me.compShots=(me.compShots||0)+1;toast('合成レーザーがハイパードライブの電力を使い切りました。充電し直すまで、ジャンプと次の照射はできません。');}}
-function trialCompositeNote(t){const me=trialSystemsUnit(),k=C.hyperCharged(me);return trialCompositePart(t)?'照射中':t.warm>0?'溜めています':k>=1-1e-6?`射撃可 · ${gunYieldText(t.composite.burnTT*C.KT_PER_TT)} · 1 回分`:`ハイパードライブの電力がありません（充電 ${num(k*100,0)}%）`;}
+function trialCompositeSpend(t,me){const c=t.composite;if(!me)return;me.hyperE=t.rechargeT>0?0/* the last of it */:Math.max(0,(me.hyperE||0)-C.hyperUnitNeedJ(me)/c.packets);if(t.rechargeT>0){me.compShots=(me.compShots||0)+1;trial.compSaid=true;toast('合成レーザーがハイパードライブの電力を使い切りました。充電し直すまで、ジャンプと次の照射はできません。');}}
+function trialCompositeNote(t){const me=trialSystemsUnit(),k=C.hyperCharged(me);return trialCompositePart(t)?'照射中':t.warm>0?'溜めています':k>=C.CRAFT_COMPOSITE.fullAt?`射撃可 · ${gunYieldText(t.composite.burnTT*C.KT_PER_TT)} · 1 回分`:`ハイパードライブの電力がありません（充電 ${num(k*100,0)}%）`;}
 async function trialStart(opts={}){
  if(trial.on||trial.busy||!view||fleet.mode!=='design')return;if(!opts.design&&!ship)return;
  const ground=!opts.design&&!opts.battle&&!opts.rts&&!opts.patrol&&trialVehicle();/* #181 */
@@ -10090,7 +10090,7 @@ function trialGunnery(dt){
   // Point defence slews fast after small targets, so it accepts an older line-of-fire check.
   const bd=trialBarrel(t,t.yaw,t.el),ok=t.clear&&t.clearDir&&tv.dot(bd,t.clearDir)>(t.pd?.995:.9986),gasReady=trialCraftGasReady(t,!t.pilot&&!t.trenchAggregate&&t.barrels>1&&(t.pd||trial.volley!=='salvo')?t.barrels:1)/* rapid fire: one barrel's gas; a salvo: the whole volley's (high review 2026-11-15) */,unit=me||trial.systemsUnit||trial.swSolo,mi=trial.battle?.modIndex?.get(t.id)??unit?.p?.modules?.findIndex(m=>m.fit===t.id),online=!unit||!unit.dead&&!unit.out&&(typeof C.powerFactor!=='function'||C.powerFactor(unit,'weapon',mi)>0)&&(typeof C.heatLim!=='function'||C.heatLim(unit,'weapon')>0);t.gasStarved=!gasReady;t.ready=(t.pd?t.arc&&Math.max(Math.abs(trialWrap(ty-t.yaw)),Math.abs(te-t.el))<.03:t.aimed&&!t.far)&&ok&&t.charge>0&&!t.dead&&gasReady&&online&&(!t.composite||trialCompositeReady(t,me))&&!(t.rechargeT>0)/* 2026-11-25 a point-defence gun that emptied its store waits out its recharge */;if(t.rechargeT>0)t.rechargeT=Math.max(0,t.rechargeT-dt);
   // Point defence fires on its own at the threat it is tracking.
-  t.feedWant=!t.pd&&!t.dead&&trialGunSwitchOn(t)&&(auto(t)?t.autoFire:pulled(t))&&!!ok/* 2026-12-19 #156 the automatic feed: the gun is ordered to fire and bears, ready or not (an empty bank is what the feed fills) */;t.firing=(!t.pd&&!trialGunSwitchOn(t)?false:t.pd?!!t.pdTarget&&!committed&&!me?.dead&&!me?.out&&!(trial.battle?.result):auto(t)?!!t.autoFire:pulled(t)||!!t.composite&&trialCompositePart(t)/* once lit it burns out */)&&t.ready;if(t.composite&&!t.ready&&!(t.rechargeT>0)&&pulled(t)&&!(trial.t<trial.compSaid)){trial.compSaid=trial.t+4;toast(C.hyperCharged(me)<1-1e-6?'ハイパードライブの電力がないため、合成レーザーを撃てません。':'合成レーザーは今は撃てません。');}if(merged&&t!==merged&&t.pilot)t.firing=false;if(t.firing&&!t.composite)demand+=trialShotEnergyTT(t)*TT_J/Math.max(1e-9,t.cycle)*(t.costK??1);t.bd=bd;t.oW=oW;
+  t.feedWant=!t.pd&&!t.dead&&trialGunSwitchOn(t)&&(auto(t)?t.autoFire:pulled(t))&&!!ok/* 2026-12-19 #156 the automatic feed: the gun is ordered to fire and bears, ready or not (an empty bank is what the feed fills) */;t.firing=(!t.pd&&!trialGunSwitchOn(t)?false:t.pd?!!t.pdTarget&&!committed&&!me?.dead&&!me?.out&&!(trial.battle?.result):auto(t)?!!t.autoFire:pulled(t)||!!t.composite&&trialCompositePart(t)/* once lit it burns out */)&&t.ready;if(t.composite&&!pulled(t))trial.compSaid=false;else if(t.composite&&!t.ready&&!(t.rechargeT>0)&&!trial.compSaid){trial.compSaid=true;/* once a pull */toast(C.hyperCharged(me)<C.CRAFT_COMPOSITE.fullAt?'ハイパードライブの電力がないため、合成レーザーを撃てません。':'合成レーザーは今は撃てません。');}if(merged&&t!==merged&&t.pilot)t.firing=false;if(t.firing&&!t.composite)demand+=trialShotEnergyTT(t)*TT_J/Math.max(1e-9,t.cycle)*(t.costK??1);t.bd=bd;t.oW=oW;
  }
  trialPowerStep(dt,demand);const en=trial.energy;let held=0,actualFireW=0;
  for(const t of trial.turrets){
@@ -10280,10 +10280,10 @@ function trialCompositeBars(t){
  return compositeBars(c.guns.map(g=>at(g.pos)),at(c.focus),tv.norm(trialApply(trial.R,c.dir)),t.beamLen||c.rangeM,c,C.BOLT_COLORS[t.fire?.color]?.rgb||[255,70,50],Math.min(1,(t.warm||0)/t.beam.warmS),burn,t.beamHit);
 }
 // The composite beams of the craft that fly themselves, in both battles (trial.craftBeams, compositeBeamAdd): {c: Core's composite, place(): the craft's {pos, h, up or R}, or null once it is gone, u: the ship it burns on, vel, warm, left, len, hit}. A beam is drawn from where the craft is drawn; one that burns on a ship
-// is turned onto it, as the battle has it strike, and ends at its hull. They run by the trial's own time.
-function compositeBeamAdd(e){const l=trial.craftBeams||(trial.craftBeams=[]);if(l.length<24)l.push({t:trial.t,warm:0,left:e.c.burnS,...e});return e;}
-function compositeBeamsStep(){
- const l=trial.craftBeams;if(!l?.length)return;for(const e of l){const dt=Math.max(0,trial.t-e.t);e.t=trial.t;if(e.glow>0){e.warm=Math.min(1,e.warm+dt/e.glow);if(e.warm>=1)e.glow=0;}else e.left-=dt;}
+// is turned onto it, as the battle has it strike, and ends at its hull. They run by the picture's time: a battle that is only watched has no trial time.
+function compositeBeamAdd(e){const l=trial.craftBeams||(trial.craftBeams=[]);if(l.length<24)l.push({warm:0,left:e.c.burnS,...e});return e;}
+function compositeBeamsStep(dt){
+ const l=trial.craftBeams;if(!l?.length)return;for(const e of l){if(e.glow>0){e.warm=Math.min(1,e.warm+dt/e.glow);if(e.warm>=1)e.glow=0;}else e.left-=dt;}
  trial.craftBeams=l.filter(e=>e.left>0);
 }
 function compositeBeamBars(){
@@ -10304,7 +10304,7 @@ function trialRenderSets(){
  bs.forEach((q,i)=>{const d=tv.norm(q.vel);for(let k=0;k<K;k++){const j=i*K+k,s=k/(K-1),p=tv.add(tv.sub(q.pos,P),d,-q.len*s);pos.set(p,j*3);col.set([q.col[0],q.col[1],q.col[2],Math.round(235*(1-s*.7))],j*4);size[j]=q.size*(1-s*.55);}});
  view.setPoints('trialBolts',pos,col,size);
  const solid=b.filter(q=>q.solid),glow=trial.fx.filter(e=>e.solid);const beams=(trial.turrets||[]).filter(t=>t.beam&&!t.dead&&(t.warm>0||trial.t-(t.beamAt??-9)<1.2/C.CRAFT_BEAM.perS));if(solid.length||glow.length||beams.length||trial.standing?.length||trial.craftBeams?.length||trial.solidOn)trialSolidBars(solid,glow,beams,trial.standing);
- compositeBeamsStep();const now=performance.now()/1000,swDt=trial.swAt?Math.min(.1,now-trial.swAt):0;trial.swAt=now;
+ const now=performance.now()/1000,swDt=trial.swAt?Math.min(.1,now-trial.swAt):0;trial.swAt=now;compositeBeamsStep(trial.paused?0:swDt);
  const fires=[...(trial.battle?spaceFires(now):[]),...(trial.air0>0?trialEntryGlow(now):[]),...swFxPoints(trial.paused?0:swDt),...trialSwArcPoints(),...(trial.cord?.length?craftOrdPoints(P):[])],f=trial.ground||glow.length?trial.fx.filter(e=>!e.puff&&!e.solid):trial.fx,ms0=trial.battle?[...trial.missiles,...spaceMissileView()]:trial.missiles,nf=f.length+ms0.length*2+fires.length,fp=new Float32Array(nf*3),fc=new Uint8Array(nf*4),fs=new Float32Array(nf);
  fires.forEach((q,j)=>{const i=f.length+ms0.length*2+j;fp.set(q[0],i*3);fc.set(q[1],i*4);fs[i]=q[2];});
  f.forEach((e,i)=>{const k=e.life/e.max;fp.set(tv.sub(e.pos,P),i*3);fc.set([e.col[0],e.col[1],e.col[2],Math.round(255*Math.min(1,k*1.4)*(e.col[0]===150?.45:1))],i*4);fs[i]=e.size*(e.max>1?1.4-k*.6:e.col[0]===150?1.6-k*.8:1);});
@@ -10859,7 +10859,7 @@ function trialCommand(cmd){
  else if(cmd==='shot'){shotSet(!shot.on);return;}
  else if(cmd==='mute'){sndToggle();return;}
  else if(cmd==='pause'){trialPause();return;}
- else if(cmd==='missile'){if(!trial.launchers.length){toast('ミサイル発射管がありません');return;}trial.mslOrder=true;trial.mslAgain=false;}
+ else if(cmd==='missile'){if(!trial.launchers.length){toast('ミサイル発射管がありません');return;}if(trialCompositeOn()){toast('合成レーザーを撃っている間は、ミサイルを撃てません。');return;}trial.mslOrder=true;trial.mslAgain=false;}
  else if(cmd==='mslaim'){const i=(TRIAL_MSL_AIM.indexOf(trial.mslAim||'auto')+1)%TRIAL_MSL_AIM.length;trial.mslAim=TRIAL_MSL_AIM[i];toast('ミサイルの照準：'+TRIAL_MSL_AIM_NAME[trial.mslAim]);const b=$('#trialHud [data-th="mslaim"]');if(b)b.textContent=TRIAL_MSL_AIM_NAME[trial.mslAim];}
  else if(cmd==='sw')trialSwFire();
  else if(cmd==='swmode'||cmd==='swnext')trialSwMode();
@@ -12589,7 +12589,7 @@ function trialSwBeamCheck(){trialSwSyncFrame();}
 // A craft's composite beam in the computed battle (Core compositeStep): one event a step while it glows and while it burns. What is drawn runs on between the steps.
 function compositeShotFx(s,byId){
  const a=byId.get(s.from),c=a?.p?.composite;if(!c||a.manual)return;const l=trial.craftBeams||(trial.craftBeams=[]);let e=l.find(e=>e.from===a.id);
- if(!e){e={c,from:a.id,glow:s.mode==='warm'?c.warmS:0,warm:s.mode==='warm'?0:1,place:()=>a.dead?null:{pos:spaceWorld(a),R:spaceRotU(trial.battle.E,a)}};e=l[l.push({t:trial.t,left:SPACE_RULES.step*1.6,...e})-1];}
+ if(!e){e={c,from:a.id,glow:s.mode==='warm'?c.warmS:0,warm:s.mode==='warm'?0:1,place:()=>a.dead?null:{pos:spaceWorld(a),R:spaceRotU(trial.battle.E,a)}};e=l[l.push({left:SPACE_RULES.step*1.6,...e})-1];}
  if(s.mode==='warm')return;if(e.glow>0||!e.lit){e.lit=true;const at=spaceWorld(a);sndAt(sndPick('superlaser','turbolaser_heavy'),at,{gain:.9,pitch:1.5,near:900,far:24000});}
  e.glow=0;e.warm=1;e.left=SPACE_RULES.step*1.6;e.u=s.to?.length?byId.get(s.to[0])||null:null;
 }
@@ -18988,7 +18988,7 @@ function patrolBattleDissolve() {
  if (left.length) toast(`随伴艦 ${left.join('・')} は戦闘不能のため隊列を離れました`);
 }
 function patrolBattleClose(B) {
- const P = trial.pat, armed = typeof trialWeaponHold === 'function' && trialWeaponHold();P.me = B.me;trial.battle = null;if (typeof trialWeaponKeep === 'function') trialWeaponKeep(armed);trial.targets = [];trial.vbolts = [];trial.swfx = [];trial.gunTarget = trial.gunSighted = null;trial.heldLock = null;trial.hitcam = null;
+ const P = trial.pat, armed = typeof trialWeaponHold === 'function' && trialWeaponHold();P.me = B.me;trial.battle = null;if (typeof trialWeaponKeep === 'function') trialWeaponKeep(armed);trial.targets = [];trial.vbolts = [];trial.swfx = [];trial.craftBeams = [];trial.gunTarget = trial.gunSighted = null;trial.heldLock = null;trial.hitcam = null;
  const hud = $('#trialHud'), hc = hud?.querySelector('[data-th="hitcam"]');if (hc) hc.hidden = true;hud?.classList.remove('hc-on', 'cine');
  P.encAt = trial.t + (PATROL.again + patrolExp(PATROL.mean)) * (P.encK || 1);P.nextCiv = trial.t + 6 + Math.random() * 6;
 }
