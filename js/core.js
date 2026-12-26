@@ -327,7 +327,7 @@ function isAeroPart(p){return p?.k==='wing'||p?.k==='solarPanel';}
 // One provisional engineering price model applies to every hull, irrespective of its origin or class.
 // Equipment costs its installation plus its volume; fittings cost their mount plus their hardware.
 // The installation covers controls, connections, testing and manufacture that do not vanish on a small hull.
-const COST_CATS = {hull: '船体', armor: '装甲', power: '動力', drive: '推進・超空間', defense: 'シールド・防御', hangar: '格納・搭載', command: '指揮・艦橋', weapons: '武装', systems: 'その他の設備', crew: '乗員'};
+const COST_CATS = {hull: '船体', armor: '装甲', power: '動力', drive: '推進・ハイパードライブ', defense: 'シールド・防御', hangar: '格納・搭載', command: '指揮・艦橋', weapons: '武装', systems: 'その他の設備', crew: '乗員'};
 const COST_KIND = {gen: 'power', shield: 'defense', hyper: 'drive', engine: 'drive', hangar: 'hangar', struct: 'hull', actuator: 'hull', wheel: 'hull', traverse: 'hull', vls: 'weapons', capacitor: 'weapons', gunTrunk: 'weapons', localShield: 'defense', localField: 'defense', integrity: 'defense', firecontrol: 'command', scanner: 'command', sensor: 'command',lifeSupport:'systems',ejectSeat:'defense',navComputer:'command',targetComputer:'command',maneuver:'drive',laserGas:'weapons',landingGear:'systems',habitat:'systems'};
 const COST_GROUP = {power: 'power', air: 'hangar', command: 'command', craft: 'command', appearance:'command', weapons:'weapons', superweapon: 'weapons', support: 'systems'};
 function costCategory(k) { return COST_KIND[k] || COST_GROUP[PARTS[k]?.group] || 'systems'; }
@@ -559,8 +559,8 @@ const SHIP_CLASSES = Object.freeze([
   {id: 'smallcraft', name: '小型艇（シャトル・揚陸艇）', min: 10, max: 60/* 2026-12-05 parts consolidation phase B (P-10: one rule for ships and craft): craft or ship goes by length alone. It was 100, overlapping the corvette (60 m up), so a design of 60-100 m was a craft or a ship by the class it kept */, def: 25, craft: true, note: 'ラムダ級 20 m・LAAT/i 17.7 m・センチネル級 38 m'},
   {id: 'corvette', name: 'コルベット', min: 60, max: 200, def: 150, note: 'CR90 150 m・レイダー級 150 m'},
   {id: 'frigate', name: 'フリゲート', min: 200, max: 400, def: 300, note: 'ネビュロンB 300 m'},
-  {id: 'cruiser', name: 'クルーザー', min: 400, max: 600, def: 500, note: '軽巡洋艦の大きさ'},
-  {id: 'heavyCruiser', name: '重クルーザー', min: 600, max: 1200, def: 800, note: 'ドレッドノート級重巡洋艦 600 m'},
+  {id: 'cruiser', name: 'クルーザー', min: 400, max: 600, def: 500, note: '軽クルーザーの大きさ'},
+  {id: 'heavyCruiser', name: '重クルーザー', min: 600, max: 1200, def: 800, note: 'ドレッドノート級重クルーザー 600 m'},
   {id: 'destroyer', name: 'デストロイヤー', min: 900, max: 2200, def: 1600, note: 'ヴェネター級 1,137 m・インペリアル級 1,600 m'},
   {id: 'battlecruiser', name: 'バトルクルーザー', min: 2000, max: 5000, def: 3000, note: 'アリージャンス級 2,200 m'},
   {id: 'dreadnought', name: 'ドレッドノート', min: 5000, max: 30000, def: 8000, note: 'エグゼクター級 19,000 m'},
@@ -2614,7 +2614,7 @@ function baseComputeStats(ship,options={}) {let structuralRecordOut=null;
   return S;
 }
 const CLASSES = [[0, 'コルベット'], [150, 'スター・フリゲート'], [760, '軽スター・デストロイヤー'], [2500, 'スター・デストロイヤー'],
-  [5500, '重スター・デストロイヤー'], [12000, '巡洋戦艦'], [40000, 'スター・クルーザー'], [200000, 'スター・ドレッドノート']];
+  [5500, '重スター・デストロイヤー'], [12000, 'バトルクルーザー'], [40000, 'スター・クルーザー'], [200000, 'スター・ドレッドノート']];
 function classify(S) {
   // v18 Ion cannons count at a third of their rating toward the firepower class
   // (their connected-equipment overload role differs from direct hull damage), and a ship whose ion rating
@@ -2653,7 +2653,7 @@ function warnings(S) {
   else if(powered&&S.rc<.999)add2('info',`兵装の充電速度は機械的な最大連射の ${Math.round(S.rc*100)}%。余剰電力に応じて再充電します。`);
   if (S.storeRun) {if (S.Vsh > 0) add2('warn', '反応炉がないため、シールドは張れません（強さは反応炉の出力の 10 秒分です）。');/* #192: so no generator is asked for either */}
   else if (S.Vsh <= 0) add2('warn', 'シールド発生器がありません。');/* 2026-12-11 (user「シールドについては固定の強度なのでシールドジェネレーターの警告文が違う」「シールドはサイズによらずシールド発生時の熱量がサイズにより変わるはずだ」): the field is ten seconds of the plant's output whatever the generators (shieldCapacity), so the old warning (「シールドが目標強度の n% です。発生器の容量と給電を確認してください」, from the retired area × target power model) is gone. What the generators' size changes is the refill heat: shieldRefillHeatStats warns when it is too much. */
-  if (S.Vhyp <= 0) add2('info', 'ハイパードライブがありません（星系内専用艦）。'); else if (!S.jumpOK) add2('warn', '跳躍に必要な電力が足りません。');
+  if (S.Vhyp <= 0) add2('info', 'ハイパードライブがありません（星系内専用艦）。'); else if (!S.jumpOK) add2('warn', 'ジャンプに必要な電力が足りません。');
   if (S.genExpFrac > 0.02) add2(S.armorCit > 0 ? 'info' : 'warn', `ジェネレーターの表面の ${Math.round(S.genExpFrac * 100)}% が露出しています。構造物で覆うか集中防御で守れます。`);
   if (S.Vhang > S.Vacc + 1) add2('warn', 'ハッチに通じていない格納庫があります。');
   if (S.deadHatch) add2('info', '航空区画につながっていないハッチがあります。');
@@ -2795,7 +2795,7 @@ const DESIGNS = {
     gunsDeck(s, 'ion', [0.36], [0.3], null, false, 3);
     gunsSide(s, 'pd', [0.2, 0.32, 0.44, 0.56, 0.68], 0.25);
   }},
-  bc: {name: '巡洋戦艦', hull: {plan: 'arrow', sec: 'roof', L: 2880, W: 1350, H: 480, bowW: 0, bowH: 0.5, stern: 0.7}, build(s) {
+  bc: {name: 'バトルクルーザー', hull: {plan: 'arrow', sec: 'roof', L: 2880, W: 1350, H: 480, bowW: 0, bowH: 0.5, stern: 0.7}, build(s) {
     sternEngines(s, [[0, 0.5, 220], [0.4, 0.5, 180], [0.72, 0.45, 120]]);
     placePart(s, 'gen', [s.hull.L * 0.25, 260, 0], 520, {}, false);
     const st = superstructure(s, 0.12, 0.38, 0.24, 220, 0.25);
@@ -8944,36 +8944,36 @@ function aircraftFitsBay(p,size,needDims=null){
 // a fighter or bomber is a design (the bundled craft, data/examples, or the player's own). RETIRED_CRAFT_TYPES lists the types taken out.
 const CRAFT_TYPES=Object.freeze({
  lambda:{name:'ラムダ級 T-4a シャトル',side:'empire',role:'shuttle',dims:[20,17.6,10],stow:[20,8.6,21.5],crew:2,carry:{troops:20}},
- sentinel:{name:'センチネル級揚陸艇',side:'empire',role:'lander',dims:[38,20,13],crew:5,carry:{troops:75,holds:{speeder:6}}},
- barge:{name:'歩行機降下バージ（単機用）',side:'empire',role:'lander',dims:[26,12,26],crew:2,carry:{holds:{atat:1}},approx:true},
+ sentinel:{name:'センチネル級上陸艇',side:'empire',role:'lander',dims:[38,20,13],crew:5,carry:{troops:75,holds:{speeder:6}}},
+ barge:{name:'ウォーカー降下バージ（単機用）',side:'empire',role:'lander',dims:[26,12,26],crew:2,carry:{holds:{atat:1}},approx:true},
  laat:{name:'LAAT/i ガンシップ',side:'republic',role:'gunship',dims:[17.69,17,6.94],crew:2,carry:{troops:30,holds:{barc:4}}},
  laatc:{name:'LAAT/c 輸送機',side:'republic',role:'lander',dims:[28.82,17,8],crew:3,carry:{holds:{atte:1}}},
  c9979:{name:'C-9979 上陸艇',side:'cis',role:'lander',dims:[210,370,24.5],crew:88,carry:{troops:2500,holds:{aat:114,mtt:11}}},
 });
 const VEHICLE_TYPES=Object.freeze({
- atat:{name:'AT-AT 全地形装甲トランスポート',side:'empire',dims:[20,7.3,22.5],crew:5,troops:40},
- atst:{name:'AT-ST 全地形偵察トランスポート',side:'empire',dims:[6.4,4.5,9.04],crew:2},
- speeder:{name:'74-Z スピーダーバイク',side:'empire',dims:[3.3,1.5,1.5],crew:1},
+ atat:{name:'AT-AT 全地形対応装甲トランスポート',side:'empire',dims:[20,7.3,22.5],crew:5,troops:40},
+ atst:{name:'AT-ST 全地形対応偵察トランスポート',side:'empire',dims:[6.4,4.5,9.04],crew:2},
+ speeder:{name:'74-Z スピーダー・バイク',side:'empire',dims:[3.3,1.5,1.5],crew:1},
  itt:{name:'帝国軍兵員輸送車（ITT）',side:'empire',dims:[8.77,4.5,3.5],crew:2,troops:10},
  apc:{name:'装甲兵員輸送車',side:'neutral',dims:[10,5,4],crew:2,troops:12},
- atte:{name:'AT-TE 全地形戦術攻撃トランスポート',side:'republic',dims:[22.02,5.7,9.57],crew:8,troops:20},
+ atte:{name:'AT-TE 全地形対応戦術攻撃兵器',side:'republic',dims:[22.02,5.7,9.57],crew:8,troops:20},
  spha:{name:'SPHA 自走式重砲',side:'republic',dims:[140.2,20,20],crew:30},
- atrt:{name:'AT-RT 全地形偵察トランスポート',side:'republic',dims:[2.9,2,3.45],crew:1},
+ atrt:{name:'AT-RT 全地形対応偵察トランスポート',side:'republic',dims:[2.9,2,3.45],crew:1},
  barc:{name:'BARC スピーダー',side:'republic',dims:[4.57,1.5,1.5],crew:1},
  mtt:{name:'MTT 大型兵員輸送車',side:'cis',dims:[31,14,10.54],crew:5,troops:112},
  aat:{name:'AAT 装甲強襲戦車',side:'cis',dims:[9.75,6.1,4.3],crew:4},
- ig227:{name:'IG-227 ヘイルファイア級ドロイド戦車',side:'cis',dims:[8.5,6,8.5],crew:0},
- og9:{name:'OG-9 ホームワールド・スパイダー・ドロイド',side:'cis',dims:[15,15,7.32],crew:0},
+ ig227:{name:'IG-227 ヘイルファイア級ドロイド・タンク',side:'cis',dims:[8.5,6,8.5],crew:0},
+ og9:{name:'OG-9 ホーミング・スパイダー・ドロイド',side:'cis',dims:[15,15,7.32],crew:0},
  lm432:{name:'LM-432 クラブ・ドロイド',side:'cis',dims:[4.5,4.5,3],crew:0},
  // Types the fleet battle's regiments use; their sizes are estimates.
  tx130:{name:'TX-130 ファイター・タンク',side:'republic',dims:[9,6.5,3],crew:2,approx:true},
  juggernaut:{name:'A6 ジャガーノート',side:'republic',dims:[49.4,13.5,30.6],crew:2,troops:50,approx:true},
  t47:{name:'T-47 エアスピーダー',side:'rebel',dims:[5.3,4.4,2.3],crew:2,approx:true},
- t2b:{name:'T2-B 反重力戦車',side:'rebel',dims:[7.5,6,3.4],crew:2,approx:true}
+ t2b:{name:'T2-B リパルサー・タンク',side:'rebel',dims:[7.5,6,3.4],crew:2,approx:true}
 });
 // Old rows carry only a name and a size; the name usually tells the type.
 const CRAFT_HINTS=[[/ラムダ/,'lambda'],[/センチネル/,'sentinel'],[/降下バージ/,'barge'],[/LAAT\/c/i,'laatc'],[/LAAT/i,'laat'],[/C-9979/i,'c9979']];
-const VEHICLE_HINTS=[[/AT-AT/i,'atat'],[/AT-TE/i,'atte'],[/AT-ST/i,'atst'],[/SPHA/i,'spha'],[/MTT/i,'mtt'],[/AAT/i,'aat'],[/ヘイルファイア|IG-227/i,'ig227'],[/スパイダー|OG-9/i,'og9'],[/クラブ|LM-432/i,'lm432'],[/スピーダーバイク|74-Z/i,'speeder'],[/BARC/i,'barc'],[/AT-RT/i,'atrt'],[/ITT|帝国軍兵員輸送車/,'itt'],[/TX-130/i,'tx130'],[/ジャガーノート/,'juggernaut'],[/T-47|エアスピーダー|スノースピーダー/,'t47'],[/T2-B/i,'t2b'],[/装甲兵員輸送車/,'apc']];
+const VEHICLE_HINTS=[[/AT-AT/i,'atat'],[/AT-TE/i,'atte'],[/AT-ST/i,'atst'],[/SPHA/i,'spha'],[/MTT/i,'mtt'],[/AAT/i,'aat'],[/ヘイルファイア|IG-227/i,'ig227'],[/スパイダー|OG-9/i,'og9'],[/クラブ|LM-432/i,'lm432'],[/スピーダー・?バイク|74-Z/i,'speeder'],[/BARC/i,'barc'],[/AT-RT/i,'atrt'],[/ITT|帝国軍兵員輸送車/,'itt'],[/TX-130/i,'tx130'],[/ジャガーノート/,'juggernaut'],[/T-47|エアスピーダー|スノースピーダー/,'t47'],[/T2-B/i,'t2b'],[/装甲兵員輸送車/,'apc']];
 const hintType=(hints,name)=>{for(const [re,k] of hints)if(re.test(name||''))return k;return null;};
 const cleanDims=d=>Array.isArray(d)&&d.length===3&&d.every(v=>Number.isFinite(+v)&&+v>0)?d.map(v=>Math.round(clamp(+v,.1,DESIGN_LIMITS.length)*100)/100):null;
 // An old size-only aircraft row keeps its size and the old clear box (12 × 10 × 5 m at size 1).
@@ -9096,12 +9096,12 @@ function aviationStatus(ship,info,opts){
 // LAAT/c carriers; the Executor's army of four corps lands with four destroyers' transports.
 // 2026-12-20 #163 C the fighter and bomber rows are gone with their types (the landing craft stay).
 const BUILTIN_COMPLEMENTS={
- imperial:{air:[['ラムダ級シャトル','lambda',8],['センチネル級揚陸艇','sentinel',6],['歩行機降下バージ','barge',6]],
-  ground:[['ストームトルーパー軍団（4個連隊）','troops',9216],['プレハブ駐屯基地の支援要員','troops',484],['AT-AT 全地形装甲トランスポート','atat',20],['AT-ST 全地形偵察トランスポート','atst',30],['帝国軍兵員輸送車（ITT）','itt',15]]},
- venator:{air:[['LAAT/i ガンシップ隊','laat',40],['LAAT/c 歩行機輸送隊','laatc',10]],
-  ground:[['クローン・トルーパー連隊','troops',2304],['AT-TE 全地形戦術攻撃トランスポート','atte',20]]},
- executor:{air:[['ラムダ級シャトル','lambda',32],['センチネル級揚陸艇','sentinel',24],['歩行機降下バージ','barge',24]],
-  ground:[['ストームトルーパー兵団（4個軍団）','troops',36864],['プレハブ駐屯基地4基の支援要員','troops',1936],['AT-AT 全地形装甲トランスポート','atat',80],['AT-ST 全地形偵察トランスポート','atst',120],['帝国軍兵員輸送車（ITT）','itt',60]]}
+ imperial:{air:[['ラムダ級シャトル','lambda',8],['センチネル級上陸艇','sentinel',6],['ウォーカー降下バージ','barge',6]],
+  ground:[['ストームトルーパー軍団（4個連隊）','troops',9216],['プレハブ駐屯基地の支援要員','troops',484],['AT-AT 全地形対応装甲トランスポート','atat',20],['AT-ST 全地形対応偵察トランスポート','atst',30],['帝国軍兵員輸送車（ITT）','itt',15]]},
+ venator:{air:[['LAAT/i ガンシップ隊','laat',40],['LAAT/c ウォーカー輸送隊','laatc',10]],
+  ground:[['クローン・トルーパー連隊','troops',2304],['AT-TE 全地形対応戦術攻撃兵器','atte',20]]},
+ executor:{air:[['ラムダ級シャトル','lambda',32],['センチネル級上陸艇','sentinel',24],['ウォーカー降下バージ','barge',24]],
+  ground:[['ストームトルーパー兵団（4個軍団）','troops',36864],['プレハブ駐屯基地4基の支援要員','troops',1936],['AT-AT 全地形対応装甲トランスポート','atat',80],['AT-ST 全地形対応偵察トランスポート','atst',120],['帝国軍兵員輸送車（ITT）','itt',60]]}
 };
 BUILTIN_COMPLEMENTS.imperial2=JSON.parse(JSON.stringify(BUILTIN_COMPLEMENTS.imperial));
 function builtinComplement(key){
@@ -19356,7 +19356,7 @@ function craftSystemsStats(ship,S){
  // v24 A droid-flown craft (a droid brain and no crew seat) cannot use a hyperdrive.
  const droidOnly=has('droidbrain')&&!parts.some(p=>cockpitSeatFits(p));S.droidOnly=droidOnly;
  if(droidOnly&&(S.Vhyp||0)>0){S.jumpOK=false;S.jumpChargeS=null;S.warnings=(S.warnings||[]).filter(w=>w.code!=='droid-hyperdrive');S.warnings.push({lv:'warn',code:'droid-hyperdrive',text:'ドロイドだけで飛ぶ機体はハイパードライブを使えません。乗員の座席を置くか、ハイパードライブを外してください。',targets:parts.filter(p=>p.k==='hyper').map(p=>({list:'parts',id:p.id}))});}
- if(navDemand>0&&!systems.navReady){S.jumpOK=false;S.jumpChargeS=null;S.warnings=(S.warnings||[]).filter(w=>w.code!=='navigation');const ids=parts.filter(p=>!p._zone&&['navComputer','firecontrol','astromech'].includes(p.k)).map(p=>p.id);S.warnings.push({lv:'warn',code:'navigation',text:`ハイパードライブの航法計算能力が不足しています（${+navCapacity.toFixed(2)}／等級 ${+S.hyperClass.toFixed(2)} に必要 ${+navDemand.toFixed(2)}）。跳躍できません。制御システム区画、アストロメクまたは指揮設備を追加してください。`,targets:ids.length?ids.map(id=>({list:'parts',id})):[{tab:'mod',group:PARTS.firecontrol.group,part:'firecontrol'}]});}
+ if(navDemand>0&&!systems.navReady){S.jumpOK=false;S.jumpChargeS=null;S.warnings=(S.warnings||[]).filter(w=>w.code!=='navigation');const ids=parts.filter(p=>!p._zone&&['navComputer','firecontrol','astromech'].includes(p.k)).map(p=>p.id);S.warnings.push({lv:'warn',code:'navigation',text:`ハイパードライブの航法計算能力が不足しています（${+navCapacity.toFixed(2)}／等級 ${+S.hyperClass.toFixed(2)} に必要 ${+navDemand.toFixed(2)}）。ジャンプできません。制御システム区画、アストロメクまたは指揮設備を追加してください。`,targets:ids.length?ids.map(id=>({list:'parts',id})):[{tab:'mod',group:PARTS.firecontrol.group,part:'firecontrol'}]});}
  if(!managed)return S;
  // Calling the exported stage again is safe: factors always apply to the original derived accuracy.
  if(S._systemsAccuracy==null)S._systemsAccuracy=S.accuracy;S.accuracy=S._systemsAccuracy*systems.fireK;
@@ -20058,7 +20058,7 @@ function inspectionTargets(ship,S,w){
  if(w.code==='store-run'||/ジェネレーターがありません|電源は充電区画/.test(txt))return powerParts();
  if(/給電/.test(txt))return powerParts();
  if(/シールド/.test(txt))return [...parts(p=>p.k==='shield'||p.k==='localShield','shield'),{tab:'armor'}];
- if(/ハイパードライブ|跳躍/.test(txt))return parts(p=>p.k==='hyper','hyper');
+ if(/ハイパードライブ|跳躍|ジャンプに必要/.test(txt))return parts(p=>p.k==='hyper','hyper');
  if(/露出/.test(txt))return [...parts(isReactor,'gen'),{part:'struct'},{tab:'armor'}];
  if(/射界|兵装の充電/.test(txt))return [{tab:'arm'},...ship.fits.filter(f=>FITS[f.k].cat==='w').map(f=>({list:'fits',id:f.id}))];
  if(/ジェネレーター|給電/.test(txt))return powerParts();
@@ -23471,7 +23471,7 @@ const REGIONS = {
  outer: {name: 'アウター・リム', short: 'アウター・リム', band: 6, traffic: .7, threat: 1.3},
  hutt: {name: 'ハット・スペース', short: 'ハット・スペース', band: 5, traffic: .8, threat: 1.45},
  bothan: {name: 'ボサン・スペース', short: 'ボサン・スペース', band: 5, traffic: .9, threat: .9},
- corporate: {name: 'コーポレート・セクター', short: '企業宙域', band: 6, traffic: 1.1, threat: .8},
+ corporate: {name: 'コーポレート・セクター', short: '企業セクター', band: 6, traffic: 1.1, threat: .8},
  unknown: {name: '未知領域', short: '未知領域', band: 7, traffic: .25, threat: 1.2},
  wild: {name: 'ワイルド・スペース', short: 'ワイルド・スペース', band: 7, traffic: .35, threat: 1}
 };
@@ -23551,7 +23551,7 @@ const SYS = [
  {key: 'scarif', name: 'スカリフ', at: [16.44, 14.43], region: 'outer', short: '熱帯の海の惑星', note: '熱帯の島々が連なる海の惑星。帝国の機密保管施設がある', sk: 'outpost', pop: 2, tier: 1, lab: 'r', v: {k: 7, r: 5.6e6, look: [43.8, .55, .3, 1]}},
  {key: 'felucia', name: 'フェルーシア', at: [15.83, 5.17], region: 'outer', short: '菌類の森', note: '巨大な菌類の森に覆われた湿った惑星', sk: 'habitable', pop: 2, tier: 2, lab: 'l', v: {k: 8, r: 5.4e6, look: [44.9, 1, .6, 1]}},
  {key: 'saleucami', name: 'サルーカマイ', at: [16.37, 7.31], region: 'outer', short: '荒れ地の惑星', note: 'アウター・リムの湿った荒れ地の惑星', sk: 'habitable', pop: 2, tier: 3, lab: 'r', v: {k: 2, r: 6.0e6, look: [45.1, -.05, .2, 1]}},
- {key: 'mygeeto', name: 'マイギートー', at: [8.49, 4.02], region: 'outer', short: '結晶都市', note: '結晶の都市が建つ氷の惑星。ムーニリンスト金融連合の拠点', sk: 'industrial', pop: 3, tier: 2, lab: 'l', v: {k: 4, r: 5.3e6, look: [46.2, .6, 1, 1]}},
+ {key: 'mygeeto', name: 'マイギートー', at: [8.49, 4.02], region: 'outer', short: '結晶都市', note: '結晶の都市が建つ氷の惑星。インターギャラクティック銀行グループの拠点', sk: 'industrial', pop: 3, tier: 2, lab: 'l', v: {k: 4, r: 5.3e6, look: [46.2, .6, 1, 1]}},
  {key: 'dantooine', name: 'ダントゥイーン', at: [9.01, 3.32], region: 'outer', short: '草原の惑星', note: '草原の広がる辺境の惑星。かつて反乱同盟の基地が置かれた', sk: 'outpost', pop: 1, tier: 2, lab: 'r', v: {k: 2, r: 4.9e6, look: [47.3, -.04, .1, 1]}},
  {key: 'malachor', name: 'マラコア', at: [16.13, 3.78], region: 'outer', short: 'シスの遺跡', note: 'シスの古い神殿が残る暗い惑星', sk: 'barren', pop: 0, tier: 3, lab: 'l', v: {k: 5, r: 4.6e6, look: [48.4, 2, 0, 1]}},
  {key: 'lianna', name: 'リアナ', at: [16.06, 5.2], region: 'outer', short: 'シーナーの本拠', note: 'パーレミアン交易ルート沿いの工業惑星。シーナー・フリート・システムズの本拠', sk: 'industrial', pop: 4, tier: 3, lab: 'r', v: {k: 2, r: 5.9e6, look: [49.5, 0, 1.1, 1]}},
@@ -23561,7 +23561,7 @@ const SYS = [
  {key: 'crait', name: 'クレイト', at: [11.5, 16.48], region: 'outer', short: '塩の惑星', note: '赤い土を白い塩の地殻が覆う惑星。反乱同盟の古い基地がある', sk: 'barren', pop: 0, tier: 3, lab: 'r', v: {k: 6, r: 5.0e6, look: [53.9, 3, 0, 1]}},
  {key: 'dqar', name: 'ディカー', at: [12.28, 16.83], region: 'outer', short: 'レジスタンスの基地', note: '緑に覆われた惑星。レジスタンスの基地が置かれた', sk: 'outpost', pop: 1, tier: 3, lab: 'r', v: {k: 8, r: 5.5e6, look: [54.1, 0, .5, 1]}},
  {key: 'terminus', name: 'ターミナス', at: [8.25, 19.96], region: 'outer', short: '交易路の終点', note: 'ハイディアン・ウェイとコレリアン交易スパインの終点', sk: 'outpost', pop: 2, tier: 2, lab: 'r', v: {k: 2, r: 5.2e6, look: [55.2, .02, .6, 1]}},
- {key: 'bonadan', name: 'ボナダン', at: [16.46, 2.92], region: 'corporate', short: '企業宙域の工業惑星', note: 'コーポレート・セクターの工業惑星。ハイディアン・ウェイの起点', sk: 'industrial', pop: 4, tier: 2, lab: 'r', v: {k: 6, r: 5.9e6, look: [56.3, 2, .2, 1]}},
+ {key: 'bonadan', name: 'ボナダン', at: [16.46, 2.92], region: 'corporate', short: '企業セクターの工業惑星', note: 'コーポレート・セクターの工業惑星。ハイディアン・ウェイの起点', sk: 'industrial', pop: 4, tier: 2, lab: 'r', v: {k: 6, r: 5.9e6, look: [56.3, 2, .2, 1]}},
  {key: 'ferrix', name: 'フェリックス', at: [14.47, 2.98], region: 'outer', short: '廃品回収の惑星', note: 'ハイディアン・ウェイ沿いの廃品回収と造船の惑星', sk: 'industrial', pop: 2, tier: 3, lab: 'b', v: {k: 6, r: 5.3e6, look: [57.4, 1, .3, 1]}},
  {key: 'ajankloss', name: 'エイジャン・クロス', at: [9.71, 4.86], region: 'outer', short: 'ジャングルの月', note: 'ジャングルに覆われた月。レジスタンスの秘密基地が置かれた', sk: 'outpost', pop: 0, tier: 3, lab: 'r', v: {k: 8, r: 4.6e6, look: [58.5, 1, .6, 1]}},
  {key: 'exegol', name: 'エクセゴル', at: [3.2, 6.71], region: 'unknown', short: 'シスの隠れた世界', note: '未知領域の奥の嵐の惑星。シス・エターナルの本拠', sk: 'barren', pop: 1, tier: 1, lab: 'r', v: {k: 5, r: 5.9e6, look: [59.6, 2, 0, 1]}},
@@ -23571,10 +23571,10 @@ const SYS = [
  {key: 'batuu', name: 'バトゥー', at: [4.92, 14.7], region: 'outer', short: '辺境の森', note: '未知領域の手前にある辺境の森の惑星。ブラック・スパイア・アウトポストがある', sk: 'outpost', pop: 1, tier: 3, lab: 'r', v: {k: 8, r: 5.0e6, look: [63.1, 0, .4, 1]}},
  {key: 'bakura', name: 'バクラ', at: [4.48, 15.73], region: 'outer', short: '辺縁の惑星', note: '銀河の辺縁にある温和な惑星', sk: 'habitable', pop: 2, tier: 3, lab: 'l', v: {k: 2, r: 5.5e6, look: [64.2, .06, .4, 1]}},
  {key: 'muunilinst', name: 'ムーニリンスト', at: [8.18, 3.46], region: 'outer', short: '銀行グループの本拠', note: 'インターギャラクティック銀行グループの本拠。分離主義勢力に資金を出した金融の惑星', sk: 'capital', pop: 4, tier: 2, lab: 'l', v: {k: 2, r: 5.6e6, look: [66.4, -.05, 1.5, 1]}},
- {key: 'serenno', name: 'セレノー', at: [13.06, 4.35], region: 'outer', short: 'ドゥークー伯爵の故郷', note: '森と貴族の館の惑星。ドゥークー伯爵の故郷で、分離主義勢力の拠点のひとつ', sk: 'capital', pop: 3, tier: 2, lab: 'l', v: {k: 8, r: 5.7e6, look: [67.5, 0, .5, 1]}},
+ {key: 'serenno', name: 'セレノ', at: [13.06, 4.35], region: 'outer', short: 'ドゥークー伯爵の故郷', note: '森と貴族の館の惑星。ドゥークー伯爵の故郷で、分離主義勢力の拠点のひとつ', sk: 'capital', pop: 3, tier: 2, lab: 'l', v: {k: 8, r: 5.7e6, look: [67.5, 0, .5, 1]}},
  {key: 'quell', name: 'クェル', at: [14.87, 5.63], region: 'outer', short: '艦隊戦の星系', note: 'アウター・リムの星系。クローン戦争でスカイウォーカーの艦隊が分離主義艦隊の待ち伏せを受けた', sk: 'habitable', pop: 2, tier: 3, lab: 'l', v: {k: 2, r: 5.4e6, look: [68.6, .04, .5, 1]}},
  {key: 'ringovinda', name: 'リンゴ・ヴィンダ', at: [15.04, 6.79], region: 'mid', short: '軌道ステーション', note: 'パーレミアン交易ルート沿いの星系。巨大な軌道ステーションをめぐって長い攻防戦が続いた', sk: 'industrial', pop: 3, tier: 3, lab: 'l', v: {k: 5, r: 4.4e6, ring: [1.14, 1.22], ringName: '軌道ステーション', look: [69.7, 1, 0, 1]}},
- {key: 'jabiim', name: 'ジャビイム', at: [16.59, 6.73], region: 'outer', short: '雨の惑星', note: '雨と泥の降りやまない惑星。クローン戦争で長い包囲戦が続いた', sk: 'mining', pop: 2, tier: 3, lab: 'r', v: {k: 8, r: 5.3e6, look: [70.8, 2, 1, 1]}},
+ {key: 'jabiim', name: 'ジャビム', at: [16.59, 6.73], region: 'outer', short: '雨の惑星', note: '雨と泥の降りやまない惑星。クローン戦争で長い包囲戦が続いた', sk: 'mining', pop: 2, tier: 3, lab: 'r', v: {k: 8, r: 5.3e6, look: [70.8, 2, 1, 1]}},
  {key: 'florrum', name: 'フローラム', at: [15.95, 4.36], region: 'outer', short: '海賊の根城', note: '硫黄の間欠泉が噴く乾いた惑星。ホンドー・オナカーの海賊団が根城にした', sk: 'outpost', pop: 1, tier: 3, lab: 'l', v: {k: 6, r: 5.0e6, look: [71.9, 2, .3, 1]}},
  {key: 'zygerria', name: 'ザイゲリア', at: [16.09, 3.475], region: 'outer', short: '奴隷商人の惑星', note: 'ザイゲリア人の奴隷帝国の本拠。宮殿都市で奴隷の競りが開かれた', sk: 'capital', pop: 3, tier: 3, lab: 'l', v: {k: 6, r: 5.6e6, look: [72.1, 1, .2, 1]}},
  {key: 'raxus', name: 'ラクサス', at: [16.75, 4.55], region: 'outer', approx: true, short: '分離主義勢力の首都', note: '独立星系連合の首都。分離主義議会が置かれた（参考の銀河図には載っていない。位置はグリッド S-5 からの推定）', sk: 'capital', pop: 4, tier: 1, lab: 'r', v: {k: 2, r: 5.9e6, look: [73.2, -.06, 1.8, 1]}},
@@ -23582,7 +23582,7 @@ const SYS = [
  {key: 'kaliida', name: 'カリーダ星雲', at: [12.91, 16.42], region: 'mid', short: '星雲と医療施設', note: 'ニーブレイ・マンタが棲む星雲。近くの浅瀬に共和国のカリーダ浅瀬医療センターがある', sk: 'nebula', pop: 1, tier: 2, lab: 'r', v: {k: 5, r: 3.1e6, look: [75.4, 3, 0, 1]}},
  {key: 'rishi', name: 'リシ', at: [16.23, 14.23], region: 'outer', short: '監視基地の月', note: 'リシの月に共和国のクローン監視基地が置かれ、カミーノへの道を見張った', sk: 'outpost', pop: 1, tier: 2, lab: 'l', v: {k: 5, r: 3.4e6, look: [76.5, 1, 0, 1]}},
  {key: 'hypori', name: 'ハイポリ', at: [16.26, 15.43], region: 'outer', short: 'ドロイド工場の惑星', note: 'バクトイド社のドロイド工場がある荒れた惑星。グリーヴァス将軍がジェダイを破った', sk: 'industrial', pop: 2, tier: 3, lab: 'r', v: {k: 5, r: 5.0e6, look: [77.6, 0, 0, 1]}},
- {key: 'kamino', name: 'カミーノ', at: [18.55, 14.95], region: 'wild', approx: true, short: 'クローンの故郷', note: '嵐の海に覆われた惑星。クローン兵が造られた（銀河図の外。位置は推定）', sk: 'industrial', pop: 2, tier: 1, lab: 'l', v: {k: 7, r: 9.8e6, look: [65.3, 0, 1, 1]}}];
+ {key: 'kamino', name: 'カミーノ', at: [18.55, 14.95], region: 'wild', approx: true, short: 'クローンの故郷', note: '嵐の海に覆われた惑星。クローン・トルーパーが造られた（銀河図の外。位置は推定）', sk: 'industrial', pop: 2, tier: 1, lab: 'l', v: {k: 7, r: 9.8e6, look: [65.3, 0, 1, 1]}}];
 const BY = {};for (const s of SYS) BY[s.key] = s;
 // The five major trade routes: the path (systems on it, and the turns between them) from one end to the other.
 const ROUTES = [
@@ -23614,7 +23614,7 @@ const BATTLES = {
  utapau: {name: 'ウータパウの戦い', era: 'クローン戦争', own: 'republic', foe: 'cis'}, rishi: {name: 'リシの月の戦い', era: 'クローン戦争', own: 'republic', foe: 'cis'},
  quell: {name: 'クェルの戦い', era: 'クローン戦争', own: 'republic', foe: 'cis'}, kaliida: {name: 'カリーダ星雲の戦い', era: 'クローン戦争', own: 'republic', foe: 'cis'},
  ringovinda: {name: 'リンゴ・ヴィンダの戦い', era: 'クローン戦争', own: 'republic', foe: 'cis'}, muunilinst: {name: 'ムーニリンストの戦い', era: 'クローン戦争', own: 'republic', foe: 'cis'},
- hypori: {name: 'ハイポリの戦い', era: 'クローン戦争', own: 'cis', foe: 'republic'}, jabiim: {name: 'ジャビイムの戦い', era: 'クローン戦争', own: 'republic', foe: 'cis'},
+ hypori: {name: 'ハイポリの戦い', era: 'クローン戦争', own: 'cis', foe: 'republic'}, jabiim: {name: 'ジャビムの戦い', era: 'クローン戦争', own: 'republic', foe: 'cis'},
  lothal: {name: 'ロザルの戦い', era: '銀河内戦', own: 'rebel', foe: 'empire'}, scarif: {name: 'スカリフの戦い', era: '銀河内戦', own: 'rebel', foe: 'empire'},
  yavin: {name: 'ヤヴィンの戦い', era: '銀河内戦', own: 'rebel', foe: 'empire'}, hoth: {name: 'ホスの戦い', era: '銀河内戦', own: 'empire', foe: 'rebel'},
  endor: {name: 'エンドアの戦い', era: '銀河内戦', own: 'rebel', foe: 'empire'}, jakku: {name: 'ジャクーの戦い', era: '銀河内戦', own: 'rebel', foe: 'empire'}};
@@ -23826,7 +23826,7 @@ const THEATERS = [
  {key: 'th_ryloth', era: 'cw', name: 'ライロス・クリストフシス戦域', battle: 'クリストフシスの戦い・ライロスの戦い', own: 'republic', foe: 'cis', sys: ['christophsis', 'ryloth', 'tatooine', 'geonosis', 'rodia'], starts: {republic: 'christophsis', cis: 'ryloth'},
   note: 'コレリアン・ランの外れ、クリストフシスからライロスまでのアウター・リム。分離主義勢力に封鎖された星系を共和国艦隊が解放に向かう'},
  {key: 'th_kaliida', era: 'cw', name: 'カリーダ・ボサウイ戦域', battle: 'カリーダ星雲の戦い', own: 'republic', foe: 'cis', sys: ['kaliida', 'naboo', 'bothawui', 'christophsis'], size: 900, starts: {republic: 'bothawui', cis: '>ryloth'},
-  note: 'ボサウイの共和国艦隊と、カリーダ浅瀬の医療センターを狙う分離主義の戦艦。星雲を抜ける近道がある'},
+  note: 'ボサウイの共和国艦隊と、カリーダ浅瀬の医療センターを狙う分離主義の重クルーザー。星雲を抜ける近道がある'},
  {key: 'th_umbara', era: 'cw', name: 'アンバラ戦域', battle: 'アンバラの戦い', own: 'republic', foe: 'cis', sys: ['umbara', 'onderon', 'kashyyyk', 'ruusan'], chain: {name: 'オンダロン–キャッシーク航路', path: ['kuat', 'onderon', 'umbara', 'kashyyyk', 'toydaria']}, starts: {republic: '>kuat', cis: 'umbara'},
   note: 'エクスパンション・リージョンの影の惑星アンバラと、その両隣のオンダロン、キャッシーク。共和国艦隊がアンバラの封鎖線を破りに向かう'},
  {key: 'th_anaxes', era: 'cw', name: 'アナクセス戦域', battle: 'アナクセスの戦い', own: 'republic', foe: 'cis', sys: ['anaxes', 'ringovinda', 'quell', 'kijimi', 'felucia'], starts: {republic: 'anaxes'},
@@ -23964,8 +23964,8 @@ const CRAFT = {
  lambda:   {name: 'ラムダ級シャトル', short: 'ラムダ', side: 'empire', role: 'transport', speed: 1080, aa: .2, strike: 0, armor: 1.4, size: 3, crew: 6},
  laat:     {name: 'LAAT/i ガンシップ', short: 'LAAT', side: 'republic', role: 'transport', speed: 830, aa: .4, strike: 12, armor: 1.6, size: 2.5, crew: 4},
  // v20 Landing craft: they carry the ground forces down and stay aboard in a fleet battle.
- sentinel: {name: 'センチネル級揚陸艇', short: 'センチネル', side: 'empire', role: 'transport', speed: 1400, aa: .3, strike: 20, armor: 1.8, size: 10, crew: 5, stay: true},
- barge:    {name: '歩行機降下バージ', short: 'バージ', side: 'empire', role: 'transport', speed: 900, aa: 0, strike: 0, armor: 2.2, size: 12, crew: 2, stay: true},
+ sentinel: {name: 'センチネル級上陸艇', short: 'センチネル', side: 'empire', role: 'transport', speed: 1400, aa: .3, strike: 20, armor: 1.8, size: 10, crew: 5, stay: true},
+ barge:    {name: 'ウォーカー降下バージ', short: 'バージ', side: 'empire', role: 'transport', speed: 900, aa: 0, strike: 0, armor: 2.2, size: 12, crew: 2, stay: true},
  laatc:    {name: 'LAAT/c 輸送機', short: 'LAAT/c', side: 'republic', role: 'transport', speed: 830, aa: .2, strike: 0, armor: 1.8, size: 6, crew: 3, stay: true},
  c9979:    {name: 'C-9979 上陸艇', short: 'C-9979', side: 'cis', role: 'transport', speed: 780, aa: .4, strike: 30, armor: 6, size: 476, crew: 0, stay: true}   // droid-crewed, like the other Separatist craft
 };
@@ -24435,16 +24435,16 @@ const shieldFrac = t => t && t.shieldMax > 0 ? Math.max(0, t.shield) / t.shieldM
 // held by companies; v20 they ride in the transports' holds or the hangars by size and shape
 // (dims and size from the vehicle types).
 const VEHICLES = {
- atat: {name: 'AT-AT', side: 'empire', size: 8, crew: 5, note: '全地形装甲トランスポート'},
- atst: {name: 'AT-ST', side: 'empire', size: 1, crew: 2, note: '全地形偵察トランスポート'},
- tx130: {name: 'TX-130 ホバータンク', side: 'republic', size: 1.5, crew: 2, note: 'ファイター・タンク'},
- atte: {name: 'AT-TE', side: 'republic', size: 2, crew: 7, note: '全地形戦術攻撃トランスポート'},
+ atat: {name: 'AT-AT', side: 'empire', size: 8, crew: 5, note: '全地形対応装甲トランスポート'},
+ atst: {name: 'AT-ST', side: 'empire', size: 1, crew: 2, note: '全地形対応偵察トランスポート'},
+ tx130: {name: 'TX-130 ファイター・タンク', side: 'republic', size: 1.5, crew: 2, note: 'リパルサー式の戦車'},
+ atte: {name: 'AT-TE', side: 'republic', size: 2, crew: 7, note: '全地形対応戦術攻撃兵器'},
  juggernaut: {name: 'A6 ジャガーノート', side: 'republic', size: 6, crew: 2, note: 'ターボ・タンク'},
  t47: {name: 'T-47 エアスピーダー', side: 'rebel', size: .6, crew: 2, note: 'スノースピーダー'},
- t2b: {name: 'T2-B 反重力戦車', side: 'rebel', size: 1.4, crew: 2, note: 'リパルサー戦車'},
+ t2b: {name: 'T2-B リパルサー・タンク', side: 'rebel', size: 1.4, crew: 2, note: 'リパルサー式の戦車'},
  aat: {name: 'AAT 装甲強襲戦車', side: 'cis', size: 2, crew: 4, note: '装甲強襲戦車'},
  mtt: {name: 'MTT 兵員輸送車', side: 'cis', size: 6, crew: 2, note: '大型兵員輸送車'},
- speeder: {name: '74-Z スピーダーバイク', side: 'any', size: .1, crew: 1, note: '偵察用'},
+ speeder: {name: '74-Z スピーダー・バイク', side: 'any', size: .1, crew: 1, note: '偵察用'},
  apc: {name: '装甲兵員輸送車', side: 'any', size: 1, crew: 2, note: '汎用'}
 };
 // v21.2 Every vehicle type the designs carry in the films can be embarked (the classes' own complements use them).
@@ -24458,7 +24458,7 @@ function registerDesignVehicle(d) {
  groundHooks.vehicles?.();return key;
 }
 const COMPANY_TROOPS = 144, BATTALION_COMPANIES = 4, REGIMENT_BATTALIONS = 4;
-const COMPANY_TYPES = {infantry: '歩兵中隊', armor: '機甲中隊', walker: '歩行機中隊', recon: '偵察中隊', support: '支援中隊'};
+const COMPANY_TYPES = {infantry: '歩兵中隊', armor: '機甲中隊', walker: 'ウォーカー中隊', recon: '偵察中隊', support: '支援中隊'};
 // Regiment templates: company types and vehicles per company type, by faction.
 const REGIMENT_TEMPLATES = {
  empire: {name: 'ストームトルーパー連隊', companies: ['infantry', 'infantry', 'walker', 'recon'], vehicles: {walker: {atat: 1, atst: 1}, recon: {speeder: 6, atst: 1}}},
@@ -24864,7 +24864,7 @@ const frameVec = (fw, o) => { const f = norm([fw[0], 0, fw[2]]), r = [-f[2], 0, 
 // fits a corvette squadron and a line of star destroyers), each with a role, a preferred size, a priority (0–9:
 // with fewer ships than slots the highest are filled) and a resting heading (degrees off the formation's course).
 // The UI keeps templates in localStorage and JSON; a battle keeps its own copies (w.formTpls).
-const SLOT_ROLES = {flag: '旗艦', line: '主力', escort: '護衛', aa: '防空', carrier: '空母', supply: '補給', any: '任意'};
+const SLOT_ROLES = {flag: '旗艦', line: '主力', escort: '護衛', aa: '防空', carrier: 'キャリア', supply: '補給', any: '任意'};
 const SLOT_SIZES = {any: '任意', large: '大型', medium: '中型', small: '小型'};
 const FORM_TPL_MAX = 64;
 function normalizeFormation(t) {
@@ -25914,7 +25914,7 @@ function taskForceInfo(w, gid) {
 // enemy ship whose shields are down, which boarders take after a while.
 const tractorReach = (u, t) => 2500 + (u.p.len + t.p.len) * .5;
 function tractorOk(u, t, mode) { if (!u || !t || u === t || !alive(u) || !alive(t) || u.out || !(u.p.trac > 0)) return false; if (mode === 'tow') return t.side === u.side && !!t.out; return boardOk(u, t); }
-function releaseTractor(w, u, why) { const tr = u.tractor;if (!tr) return;const t = w.units.get(tr.target);if (tr.mode === 'capture') boardRelease(w, u, tr, t);if (t && t.towedBy === u.id) t.towedBy = null;u.tractor = null;if (why && u.sys != null) blog(w, u.sys, `${u.name}：牽引ビームを解除（${why}）`, u); }
+function releaseTractor(w, u, why) { const tr = u.tractor;if (!tr) return;const t = w.units.get(tr.target);if (tr.mode === 'capture') boardRelease(w, u, tr, t);if (t && t.towedBy === u.id) t.towedBy = null;u.tractor = null;if (why && u.sys != null) blog(w, u.sys, `${u.name}：トラクター・ビームを解除（${why}）`, u); }
 function captureShip(w, u, t) {
  const old = t.side, g = w.groups.get(u.group), og = w.groups.get(t.group);
  if (og) og.units = og.units.filter(x => x !== t.id);t.origSide = t.origSide ?? old;t.side = u.side;t.team = u.team;t.captured = true;t.order = {type: 'group', fire: false, power: 'auto', aim: 'auto', autoPointDefense:C.automaticPointDefenseEnabled(t)};
@@ -25926,10 +25926,10 @@ function captureShip(w, u, t) {
 function tractorTick(w, u, dt) {
  const tr = u.tractor, t = w.units.get(tr?.target);if (!tr) return;
  if (!t || t.dead || u.dead || u.out || t.sys !== u.sys || u.sys == null) { releaseTractor(w, u, !t || t.dead ? '目標を失った' : '牽引艦が損傷'); return; }
- if (!(tracShare(u)>0)) { releaseTractor(w,u,'トラクター・ビーム投射機の給電停止'); return; }
+ if (!(tracShare(u)>0)) { releaseTractor(w,u,'トラクター・ビーム投射装置の給電停止'); return; }
  if (!tr.lock) {
   if (!tractorOk(u, t, tr.mode)) { releaseTractor(w, u, '条件を満たさない'); return; }
-  if (!w.battles.has(u.sys) || len(sub(t.pos, u.pos)) <= (tr.mode === 'capture' ? boardReach(u, t) : tractorReach(u, t))) { if (t.towedBy && t.towedBy !== u.id) { releaseTractor(w, u, '他艦が牽引中'); return; } tr.lock = true; t.towedBy = u.id; const c = Math.cos(-u.yaw), s = Math.sin(-u.yaw), d = sub(t.pos, u.pos); tr.off = [d[0] * c - d[2] * s, d[1], d[0] * s + d[2] * c]; if (!w.battles.has(u.sys)) tr.off = [-(u.p.len + t.p.len) * .45, 0, (u.p.width || u.p.len * .4) + 300]; tr.dyaw = t.yaw - u.yaw; blog(w, u.sys, `${u.name}：${t.name}を牽引ビームで捕捉`, u); }
+  if (!w.battles.has(u.sys) || len(sub(t.pos, u.pos)) <= (tr.mode === 'capture' ? boardReach(u, t) : tractorReach(u, t))) { if (t.towedBy && t.towedBy !== u.id) { releaseTractor(w, u, '他艦が牽引中'); return; } tr.lock = true; t.towedBy = u.id; const c = Math.cos(-u.yaw), s = Math.sin(-u.yaw), d = sub(t.pos, u.pos); tr.off = [d[0] * c - d[2] * s, d[1], d[0] * s + d[2] * c]; if (!w.battles.has(u.sys)) tr.off = [-(u.p.len + t.p.len) * .45, 0, (u.p.width || u.p.len * .4) + 300]; tr.dyaw = t.yaw - u.yaw; blog(w, u.sys, `${u.name}：${t.name}をトラクター・ビームで捕捉`, u); }
   return;
  }
  t.pos = add(u.pos, frameVec([Math.cos(u.yaw), 0, Math.sin(u.yaw)], tr.off));t.velocity = [...u.velocity];t.yaw = u.yaw + (tr.dyaw || 0);
@@ -26012,10 +26012,10 @@ function boardGoalSec(t, kinds) { const ms = t.p.modules || [];for (const k of k
 // Orders: send n troops (default boardDefault) with goal capture|sabotage; craft: use boarding craft if any.
 function orderBoard(w, id, target, opts = {}) {
  const u = w.units.get(id), t = w.units.get(target);if (!u || w.sides[u.side].ai && !opts.ai) return {ok: false, why: '命令できません'};
- if (!(u.p.trac > 0)) return {ok: false, why: 'トラクター・ビーム投射機がありません'};
+ if (!(u.p.trac > 0)) return {ok: false, why: 'トラクター・ビーム投射装置がありません'};
  if (!t || t.sys !== u.sys) return {ok: false, why: '目標が同じ星系にいません'};
  if (t.side === u.side) return {ok: false, why: '移乗攻撃できるのは敵艦です'};
- if (!boardOk(u, t)) return {ok: false, why: t.boarding && t.boarding.by !== u.id || t.towedBy && t.towedBy !== u.id ? 'ほかの艦が移乗攻撃・牽引しています' : !(tracShare(u) > 0) ? 'トラクター・ビーム投射機が損傷しています' : u.out ? '戦闘不能の艦は移乗攻撃できません' : `接舷できるのはシールドが ${Math.round(BOARD.shieldMax * 100)}% 以下の敵艦です`};
+ if (!boardOk(u, t)) return {ok: false, why: t.boarding && t.boarding.by !== u.id || t.towedBy && t.towedBy !== u.id ? 'ほかの艦が移乗攻撃・牽引しています' : !(tracShare(u) > 0) ? 'トラクター・ビーム投射装置が損傷しています' : u.out ? '戦闘不能の艦は移乗攻撃できません' : `接舷できるのはシールドが ${Math.round(BOARD.shieldMax * 100)}% 以下の敵艦です`};
  const p = boardParty(w, u), n = Math.min(p.n, Math.max(1, Math.floor(opts.n || boardDefault(w, u, t))));if (!(p.n > 0)) return {ok: false, why: '移乗させる兵員がいません'};
  if (u.tractor?.mode === 'capture' && u.tractor.target === t.id) return {ok: false, why: 'すでに移乗攻撃中です'};
  releaseTractor(w, u);
@@ -26045,7 +26045,7 @@ function boardTractor(w, u, t, tr, dt) {
  if (!tr.phase || tr.phase === 'close') boardLocked(w, u, t, tr);
  tr.t += dt;
  // Projectors gone, or the enemy's engines overpower them long enough: the lock breaks.
- const k = boardStrain(u, t);if (!(tracShare(u) > 0)) { releaseTractor(w, u, 'トラクター・ビーム投射機を喪失'); return; }
+ const k = boardStrain(u, t);if (!(tracShare(u) > 0)) { releaseTractor(w, u, 'トラクター・ビーム投射装置を喪失'); return; }
  tr.strain = clamp((tr.strain || 0) + (k > 1 ? (k - 1) * dt / BOARD.breakSec : -dt / BOARD.breakSec), 0, 1);
  if (tr.strain >= 1 || !Number.isFinite(k)) { releaseTractor(w, u, `${t.name}の推力で振り切られた`); return; }
  if (tr.phase === 'reel') {
@@ -27148,7 +27148,7 @@ function squadRecover(w, s, u, gate, dt) {
  const uv = u.velocity || [0, 0, 0];
  if (s.recoverTow) { if (s.recoverTow.by !== u.id || !(w.time - (s.recoverTow.at ?? s.recoverTow.t) <= Math.max(1, 3 * dt))/* (regression review) a tow left over from an earlier return, not this one */ || !(tracShare(u) > 0) || u.tractor?.lock) { s.recoverTow = null;blog(w, u.sys, `${u.name}：${s.name || '中隊'}の牽引回収を中断`, u); } else { const d = sub(gate, add(s.pos, uv, dt))/* (physics review) carried with the carrier this step; the gate has its step already */, l = len(d), step = Math.min(l, RULES.hatchV * dt), dir = l > 0 ? scale(d, 1 / l) : s.h; s.pos = add(add(s.pos, uv, dt), dir, step);s.vel = add(uv, scale(dir, l > step ? RULES.hatchV : 0));s.recoverTow.at = w.time;squadPropulsion(s, 0, dt);return; } }
  const len0 = CRAFT[s.craft]?.dims?.[0] || 10, reach = tractorReach(u, {p: {len: len0}}), beam = recoverBeamFree(w, u, s), off = sub(add(s.pos, uv, dt), u.pos)/* (physics review) as the gate: where the carrier carries it this step */, r = len(off);
- if (beam && r <= reach && len(sub(s.vel || [0, 0, 0], uv)) <= RECOVER.captureV) { s.recoverTow = {by: u.id, t: w.time, at: w.time};blog(w, u.sys, `${u.name}：牽引ビームで${s.name || '中隊'}を捕捉、ハッチへ回収`, u);return; }
+ if (beam && r <= reach && len(sub(s.vel || [0, 0, 0], uv)) <= RECOVER.captureV) { s.recoverTow = {by: u.id, t: w.time, at: w.time};blog(w, u.sys, `${u.name}：トラクター・ビームで${s.name || '中隊'}を捕捉、ハッチへ回収`, u);return; }
  if (r <= 3 * reach && len(sub(s.vel || [0, 0, 0], uv)) > RECOVER.missV) s.recoverNear = (s.recoverNear || 0) + dt;const waitBeam = beam && !((s.recoverNear || 0) > RECOVER.beamWait)/* ★ (physics review, moving carrier) near the carrier but still running fast against it for RECOVER.beamWait s (it overshoots to and fro, as against a carrier at the controlled speed): it goes in under its own power, as with no beam */;
  const gOff = sub(gate, u.pos), gl = len(gOff), goal = waitBeam ? add(u.pos, scale(gl > 0 ? scale(gOff, 1 / gl) : r > 0 ? scale(off, 1 / r) : [1, 0, 0], reach * RECOVER.stopK))/* (regression review) it waits for the beam out along its hatch's gate, so the haul in to the gate runs clear of the hull */ : gate;
  steer(s, sub(goal, scale(uv, dt))/* (physics review) the goal has the carrier's step already; the squad's frame velocity carries it there */, s.drive && C.cruising(s.drive) ? sqHomeSpeed(s) : Math.min(CRAFT[s.craft].speed, sqHomeSpeed(s)), dt, false, .08, {frame: uv});
@@ -27353,7 +27353,7 @@ function orderScuttle(w, id) {
 function recoverCheck(w, u) {
  if (!u || !alive(u) || u.sys == null) return '回収できません';
  if (!u.out) return '回収できるのは航行不能艦だけです';
- if (w.battles.has(u.sys)) return '戦闘中の星系からは後送できません（牽引ビームでの回収はできます）';
+ if (w.battles.has(u.sys)) return '戦闘中の星系からは後送できません（トラクター・ビームでの回収はできます）';
  if (!(supplyAt(w, u.side, u.sys) > 0)) return '補給線が届いていないため後送できません';
  return null;
 }
@@ -28175,7 +28175,7 @@ function orderTractor(w, id, mode, target, opts) {
  if (mode === 'release') { releaseTractor(w, u, '命令'); return {ok: true}; }
  // v26 拿捕 is a boarding action (orderBoard: lock, reel in, dock, fight inside)
  if (mode === 'capture') return orderBoard(w, id, target, opts);
- if (!(u.p.trac > 0)) return {ok: false, why: 'トラクター・ビーム投射機がありません'};
+ if (!(u.p.trac > 0)) return {ok: false, why: 'トラクター・ビーム投射装置がありません'};
  if (!t || t.sys !== u.sys) return {ok: false, why: '目標が同じ星系にいません'};
  if (!tractorOk(u, t, mode)) return {ok: false, why: mode === 'tow' ? '牽引できるのは戦闘不能の味方艦です' : '拿捕できるのは、戦闘不能・イオン被弾から再起動中・艦橋を失った敵艦か、シールドを失った敵艦です'};
  if (t.towedBy && t.towedBy !== u.id) return {ok: false, why: 'ほかの艦が牽引しています'};

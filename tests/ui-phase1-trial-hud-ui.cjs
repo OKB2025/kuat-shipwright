@@ -18,7 +18,8 @@ test('4a the rudder gauge sits in its own bar under the helm pad, in the left he
  assert.ok(padMarkup.indexOf('<div class="th-card th-rudderbar"')>0,'the bar follows the pad');
  assert.doesNotMatch(padMarkup.slice(0,padMarkup.indexOf('<div class="th-card th-rudderbar"')),/data-th-row="rudder"|data-trial-cmd="rudder[+-]"/,'no gauge or arrows left in the pad');
  assert.match(bar,/data-trial-cmd="rudder-"[^]*data-th-row="rudder"[^]*data-trial-cmd="rudder\+"/,'arrows on both sides of the gauge');assert.match(bar,/data-th="rudder">\$\{trialRudderText\(\)\}</);
- assert.match(hudSource,/<button type="button" class="th-btn th-level" data-trial-cmd="neutral"[^\n]*>\$\{G\?'水平・直進':'水平・舵中央'\}<\/button>/);
+ // 2026-12-26 changed (user「地上兵器はスロットル、ブレーキ、ハンドルにした方がいいかも」): on the ground there is no stick and no such button any more, so it carries a ship's words alone.
+ assert.match(hudSource,/<button type="button" class="th-btn th-level" data-trial-cmd="neutral"[^\n]*>水平・舵中央<\/button>/);
  const css=fs.readFileSync(path.join(root,'js/design-ui.css'),'utf8');
  assert.match(css,/#trialHud \.th-left\{position:absolute;left:var\(--th-gl\);top:50%;transform:translateY\(-50%\)/,'left edge, vertically centred');
 });
@@ -26,7 +27,7 @@ test('4a the rudder gauge sits in its own bar under the helm pad, in the left he
 test('4a the X key and the gamepad keep the centre command; the merged button centres the rudder and levels',()=>{
  assert.match(app,/else if\(cmd==='center'\)\{trial\.rudder=0;trial\.level=false;\}/);assert.match(app,/else if\(cmd==='neutral'\)\{trial\.rudder=0;trial\.level=true;\}/);assert.match(app,/KeyX:'center'/);assert.match(app,/down: 'center'/);
  // The fire-control status sits along the bottom edge, beside the helm column only where they meet.
- assert.match(extract('trialGunsLayout'),/lo=\(left&&left\.bottom>hr\.bottom-edge-band\?left\.right:hr\.left\)\+10/);
+ assert.match(extract('trialGunsLayout'),/lo=\(handle\?handle\.right:left&&left\.bottom>hr\.bottom-edge-band\?left\.right:hr\.left\)\+10/);/* 2026-12-26 a vehicle's wheel stands at the lower left: beside it */
 });
 
 test('4a the gauge still follows the ordered and actual rudder',()=>{
