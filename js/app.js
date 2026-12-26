@@ -9412,6 +9412,10 @@ function trialAutoFoes(lock){
  const out=live.length?live:all;if(lock?.alive&&!lock.ally&&lock.kind!=='missile'&&!trial.targets?.includes(lock)){d.set(lock,0);out.push(lock);}/* a practice drone the player has locked is among no ships */
  return out.sort((a,b)=>(b===lock)-(a===lock)||d.get(a)-d.get(b));
 }
+// 2026-12-25 (user「狙い定めるシルエットから1番大きい位置を狙う」) Where guns that stand at `from` are laid on a ship: the middle of the largest circle that fits into its outline as it is seen from there (Core hullAim, as in the
+// computed battle), not the middle of its box. u: the ship, pos and rot: where and how it lies. Anything else (a craft, a missile, a drone) has its own place.
+function hullAimAt(u,pos,rot,from){return u?.p?.hf&&rot&&C.hullAim?tv.add(pos,trialApply(rot,C.hullAim(u.p,trialApplyT(rot,tv.sub(from,pos))))):pos;}
+function trialAimAt(t,from){return t.unit&&t.kind!=='missile'?hullAimAt(t.unit,t.pos,t.rot,from):t.pos;}
 const trialEyeM=me=>(me&&C.shipEyeM?.(me))??C.FIRE_CONTROL.visualM;
 // The gun lock of the guns that fire by themselves, one for each ship they are on (user 2026-11-25「主砲管制砲撃にはロックが必要」「ロックを行うと『どこからロックされてるか』が敵にバレる」, Core gunLockStep): beyond our
 // sight they wait GUN_LOCK.acquireS from the moment one of them turns to that ship, and it is warned from then on. What the player aims and fires stays the player's own lock, as before. Whether they may fire at it now.
@@ -9434,7 +9438,7 @@ function trialLandNear(){if(trial.low)return true;const Y=typeof trialYardOf==='
 function trialAutoHid(t,a,oW){
  if(!trial.landNear)return false;const m=trial.landLines||(trial.landLines=new WeakMap()),now=trial.t||0,k=t.origin.map(v=>Math.round(v/AUTO_LINE.landM)).join();let by=m.get(a.foe);if(!by)m.set(a.foe,by=new Map());
  let h=by.get(k);if(!h)by.set(k,h={at:-Infinity,v:true,line:null});if(!h.line&&Math.abs(now-h.at)<AUTO_LINE.landS)return h.v;
- if(!h.line)(trial.landQueue||(trial.landQueue=[])).push(h);h.line=[tv.add(trial.P,oW),tv.norm(a.line),tv.len(a.line)-(a.foe.radius||0)-2/* m: not the ground that a small one is close over */];return h.v;
+ if(!h.line)(trial.landQueue||(trial.landQueue=[])).push(h);h.line=[tv.add(trial.P,oW),tv.norm(a.line),tv.len(tv.sub(tv.sub(a.foe.pos,trial.P),oW))-(a.foe.radius||0)-2/* m: not the ground that a small one is close over */];return h.v;
 }
 function trialLandAsk(){const q=trial.landQueue;for(let n=0;n<AUTO_LINE.landN&&q?.length;n++){const h=q.shift(),[p,d,r]=h.line;h.line=null;h.at=trial.t||0;h.v=trialGroundOnLine(p,d,r);}}
 function trialAutoAim(t,oW,foes,lock,spdT,dt){
@@ -9442,7 +9446,7 @@ function trialAutoAim(t,oW,foes,lock,spdT,dt){
  if(was&&t.aimed&&t.clearDir&&(t.clear||t.laid)){const d=trialBarrel(t,t.yaw,t.el);if(tv.dot(d,t.clearDir)>(t.clear?.9986:AUTO_LINE.now)/* the answer comes a little late: a blocked line of a moment ago is not this one (review 2026-12-25) */){if(t.clear){if(t.autoShut?.length)t.autoShut=t.autoShut.filter(x=>tv.dot(x,d)<AUTO_LINE.open);}else if(!t.autoShut?.some(x=>tv.dot(x,d)>AUTO_LINE.open))(t.autoShut||(t.autoShut=[])).push(d);}}
  t.autoHeldS=was&&t.held?(t.autoHeldS||0)+dt:0;t.autoWait=Math.max(0,(t.autoWait||0)-dt);
  const lay=q=>{if(t.ionOnly&&!(q.unit?C.gunSwitchOn(me,'ion',q.unit):me?.order?.ion==='on'))return null;
-  const rel=tv.sub(q.pos,trial.P),line=tv.sub(rel,oW);if(tv.len(line)>(t.reach||TRIAL_GUN.range)+(q.radius||0))return null;const uv=tv.sub(q.vel,trial.V),tt=trialIntercept(line,uv,spdT),aimW=tt?tv.add(rel,uv,tt):rel,dl=trialApplyT(trial.R,tv.norm(tv.sub(aimW,oW)));
+  const rel=tv.sub(trialAimAt(q,trial.P),trial.P),line=tv.sub(rel,oW);if(tv.len(tv.sub(tv.sub(q.pos,trial.P),oW))>(t.reach||TRIAL_GUN.range)+(q.radius||0))return null;const uv=tv.sub(q.vel,trial.V),tt=trialIntercept(line,uv,spdT),aimW=tt?tv.add(rel,uv,tt):rel,dl=trialApplyT(trial.R,tv.norm(tv.sub(aimW,oW)));
   const [ty,te]=t.authored?C.authoredTurretAngles(t.authored,t._foilTransform?trialApplyT(t._foilTransform.rot,dl):dl):[Math.atan2(tv.dot(dl,t.e2),tv.dot(dl,t.fw)),Math.asin(C.clamp(tv.dot(dl,t.axis),-1,1))];
   return lim.yaw!=null&&Math.abs(ty)>lim.yaw||te<lim.lo||te>lim.hi?null:{foe:q,ty,te,line};};
  const free=(q,shut=AUTO_LINE.shut)=>{const a=lay(q);if(!a)return null;if(t.autoShut?.length){const d=trialBarrel(t,a.ty,a.te);if(t.autoShut.some(x=>tv.dot(x,d)>shut))return null;}
@@ -9981,8 +9985,8 @@ function trialGunnery(dt){
  // 2026-12-04 (docs/judgment-audit-2026-12-04.md S-11) the flown ship's main field turns towards what its player has locked (Core shieldFaceStep:
  // the tracked target); it kept the bearing it started with
  if(trial.battle?.me)trial.battle.me.trackId=a.lock?.alive&&a.lock.unit?.id!=null?a.lock.unit.id:null;
- const u=lock?tv.sub(lock.vel,trial.V):null,lockRel=lock?tv.sub(lock.pos,trial.P):null;
- // Lead for the ship's centre (HUD marker); each turret solves its own below.
+ const u=lock?tv.sub(lock.vel,trial.V):null,lockRel=lock?tv.sub(trialAimAt(lock,trial.P),trial.P):null;
+ // Lead for the ship itself (HUD marker); each turret solves its own below.
  trial.lead=null;if(lock){const t=trialIntercept(lockRel,u,spd);if(t)trial.lead=tv.add(lockRel,u,t);}
  if(trial.rig)trialRigAim(me?.out||me?.dead?0:dt,home?null:lock?trial.lead||lockRel:a.point);/* 2026-12-24 the mounts, before the guns that stand on them */
  let demand=0;trial.landNear=typeof trialLandNear==='function'&&typeof trialGroundOnLine==='function'&&trialLandNear();if(trial.landNear)trialLandAsk();else trial.landLines=trial.landQueue=null;const threats=trialThreats(),auto=t=>typeof trialGunAuto==='function'&&trialGunAuto(t),autoFree=free&&!home&&!trial.battle?.result&&me?.order?.fire!==false&&(trial.turrets||[]).some(auto),foes=autoFree?trialAutoFoes(autoLock):[];/* 2026-12-25 the guns that fire by themselves; the gun mode 初期位置固定 rests them too */
@@ -9992,7 +9996,7 @@ function trialGunnery(dt){
   else if(!t.pilot&&!home){let aimW=a.point;const own=autoFree&&auto(t)&&!t.dead&&trialGunSwitchOn(t)?trialAutoAim(t,oW,foes,autoLock,spdT,dt):null;t.autoFire=!!own&&!own.hid&&trialAutoLock(own.foe);if(!own){t.autoFoe=null;
    if(lock){const tt=trialIntercept(tv.sub(lockRel,oW),u,spdT);if(tt)aimW=tv.add(lockRel,u,tt);
     // A gun does not fire on a target beyond its reach (user decision 2026-11-15).
-    t.far=tv.len(tv.sub(lockRel,oW))>(t.reach||TRIAL_GUN.range)+(lock.radius||0);}
+    t.far=tv.len(tv.sub(tv.sub(lock.pos,trial.P),oW))>(t.reach||TRIAL_GUN.range)+(lock.radius||0);}
    const dl=trialApplyT(R,tv.norm(tv.sub(aimW,oW)));[ty,te]=t.authored?C.authoredTurretAngles(t.authored,t._foilTransform?trialApplyT(t._foilTransform.rot,dl):dl):[Math.atan2(tv.dot(dl,t.e2),tv.dot(dl,t.fw)),Math.asin(C.clamp(tv.dot(dl,t.axis),-1,1))];}else{ty=own.ty;te=own.te;}}else{t.autoFoe=null;t.autoFire=false;}
   if(lim.yaw!=null&&Math.abs(ty)>lim.yaw){ty=Math.sign(ty)*lim.yaw;t.arc=false;}if(te<lim.lo||te>lim.hi){te=C.clamp(te,lim.lo,lim.hi);t.arc=false;}
   if(t.pd&&!t.pdTarget)t.arc=false;
@@ -11148,7 +11152,7 @@ function escortsDraw(){const es=trial.escorts||[],tun=trial.jump?.phase==='tunne
 // Supporting fire: while the flagship fires at a target, each escort in range sends a burst at it.
 function escortsFire(dt,lock,firing){
  const es=trial.escorts;if(!es?.length)return;
- for(const e of es){const unit=escortSystemsUnit(e);C.syncPowerLossDisabled(unit);e.gun-=dt;if(unit.out||unit.dead||!firing||!lock||!lock.alive||e.gun>0||trialJumpCommitted())continue;const rel=tv.sub(lock.pos,e.pos),d=tv.len(rel);if(d>C.fleetReach(e.p)){e.gun=.5;continue;}
+ for(const e of es){const unit=escortSystemsUnit(e);C.syncPowerLossDisabled(unit);e.gun-=dt;if(unit.out||unit.dead||!firing||!lock||!lock.alive||e.gun>0||trialJumpCommitted())continue;if(tv.len(tv.sub(lock.pos,e.pos))>C.fleetReach(e.p)){e.gun=.5;continue;}const rel=tv.sub(trialAimAt(lock,e.pos),e.pos),d=tv.len(rel);
   if(C.cruising(unit)){e.gun=.25;continue;}/* 2026-12-22 #184 no holding force: its turbolasers do not fire */
   const me={pos:trial.P,rot:trial.R,radius:trial.p.len*.5,semi:[trial.p.len*.5,(trial.p.height||trial.p.len*.2)*.5,(trial.p.width||trial.p.len*.5)*.5]};if(trialBoxOnLine(me,e.pos,tv.scale(rel,1/d),d)){e.gun=.4;continue;}
   e.gun=1.1+Math.random()*.9;const spd=C.fleetBoltMps?.(e.p)||TRIAL_GUN.boltSpeed/* 2026-12-17 R24: the escort's bolts fly at its guns' own speed (Core fleetBoltMps) */,t=trialIntercept(rel,tv.sub(lock.vel,e.V),spd)||d/spd,own=C.fleetReach(e.p,{spread:true})/* the guns' own reach for the spread and the bolt's flight; the eye range (Q-9) only ends where it fires (physics review of J12-a) */,aim=C.gunScatter(tv.norm(tv.add(rel,tv.sub(lock.vel,e.V),t)),e.p,C.gunSpreadRange(own,'close'));
@@ -12688,11 +12692,11 @@ function spaceSurfaceTurretPose(a,target,rest,mount,asset){
  const cache=trial.surfaceTurretPoses||(trial.surfaceTurretPoses=new Map()),key=a.id+':'+rest.id;let aim=mount.fixed?I:cache.get(key)?.aim||I;
  if(rest.authored){
   let [yaw,elevation]=cache.get(key)?.angles||[0,0];
-  if(!mount.fixed&&target&&C.powerFactor(a,'weapon',mount.module)>0&&(a.mods?.[mount.module]??1)>0){const R=spaceRotU(trial.battle.E,a),wp=tv.add(spaceWorld(a),trialApply(R,tv.sub(pivot,asset.geometry.center))),shipWant=tv.norm(trialApplyT(R,tv.sub(spaceWorld(target),wp))),want=X?trialApplyT(X.rot,shipWant):shipWant,limits=rest.authored.limits||C.AUTHORED_TURRET_LIMITS;[yaw,elevation]=C.authoredTurretAngles(rest.authored,want);if(limits.yaw!=null)yaw=C.clamp(yaw,-limits.yaw,limits.yaw);elevation=C.clamp(elevation,limits.lo,limits.hi);}
+  if(!mount.fixed&&target&&C.powerFactor(a,'weapon',mount.module)>0&&(a.mods?.[mount.module]??1)>0){const R=spaceRotU(trial.battle.E,a),wp=tv.add(spaceWorld(a),trialApply(R,tv.sub(pivot,asset.geometry.center))),shipWant=tv.norm(trialApplyT(R,tv.sub(spaceAimWorld(a,target),wp))),want=X?trialApplyT(X.rot,shipWant):shipWant,limits=rest.authored.limits||C.AUTHORED_TURRET_LIMITS;[yaw,elevation]=C.authoredTurretAngles(rest.authored,want);if(limits.yaw!=null)yaw=C.clamp(yaw,-limits.yaw,limits.yaw);elevation=C.clamp(elevation,limits.lo,limits.hi);}
   const p=authoredTurretPose(rest.authored,yaw,elevation,X),pose={mesh:rest.mesh,pivot:p.elevationPivot,restPivot:rest.authored.elevationPivot,rot:p.rotation,bodyMesh:rest.bodyMesh,bodyPivot:p.bodyPivot,bodyRestPivot:rest.authored.yawPivot,bodyRot:p.bodyRotation,...(rest.baseMesh?{baseMesh:rest.baseMesh,basePivot:p.basePivot||p.bodyPivot,baseRot:p.baseRotation||[1,0,0,0,1,0,0,0,1]}:{}),muzzles:p.muzzles,fw:p.fw,angles:[yaw,elevation],fit:mount.id};cache.set(key,pose);return pose;
  }
  if(!mount.fixed&&target&&C.powerFactor(a,'weapon',mount.module)>0&&(a.mods?.[mount.module]??1)>0){
-  const R=spaceRotU(trial.battle.E,a),wp=tv.add(spaceWorld(a),trialApply(R,tv.sub(pivot,asset.geometry.center))),shipWant=tv.norm(trialApplyT(R,tv.sub(spaceWorld(target),wp))),want=X?trialApplyT(X.rot,shipWant):shipWant,cross=C.cross(base,want),sin=tv.len(cross),cos=C.clamp(C.dot(base,want),-1,1);let axis=sin>1e-9?tv.scale(cross,1/sin):null;
+  const R=spaceRotU(trial.battle.E,a),wp=tv.add(spaceWorld(a),trialApply(R,tv.sub(pivot,asset.geometry.center))),shipWant=tv.norm(trialApplyT(R,tv.sub(spaceAimWorld(a,target),wp))),want=X?trialApplyT(X.rot,shipWant):shipWant,cross=C.cross(base,want),sin=tv.len(cross),cos=C.clamp(C.dot(base,want),-1,1);let axis=sin>1e-9?tv.scale(cross,1/sin):null;
   if(!axis&&cos<0)axis=tv.norm(C.cross(base,Math.abs(base[1])<.9?[0,1,0]:[0,0,1]));aim=axis?trialAxisMatrix(axis,Math.atan2(sin,cos)):I;
  }
  const rot=X?m3Mul(X.rot,aim):aim,pose={mesh:rest.mesh,pivot:pivot.slice(),rot,aim,fit:mount.id};cache.set(key,pose);return pose;
@@ -12708,7 +12712,7 @@ function spaceMountPose(a){
 function spaceMountStep(a,dt){
  const q=spaceMountPose(a);if(!q)return;const B=trial.battle,t=a.firingAt!=null&&!a.out?B.b.units.find(t=>t.id===a.firingAt&&!t.dead):null;q.t+=dt;
  q.rig.links.forEach((l,i)=>{if(l.kind!=='gun')return;const s=q.shots.get(l.id);q.state[i]=s&&q.t>=s.t?C.Motion.kick(l,q.t-s.t,s.cycle):0;});
- C.Motion.aim(q.rig,q.T,q.state,t?tv.add(trialApplyT(spaceRotU(B.E,a),tv.sub(spaceWorld(t),spaceWorld(a))),q.center):null,a.out?0:dt);
+ C.Motion.aim(q.rig,q.T,q.state,t?tv.add(trialApplyT(spaceRotU(B.E,a),tv.sub(spaceAimWorld(a,t),spaceWorld(a))),q.center):null,a.out?0:dt);
 }
 // The placement of the part a gun stands on (Gfx.linkTransform), null when that does not turn.
 function spaceGunLink(a,id){const q=spaceMountPose(a),i=q?q.rig.links.findIndex(l=>l.fits.includes(id)):-1;return i>=0&&typeof Gfx!=='undefined'?Gfx.linkTransform(q.T[i]):null;}
@@ -12716,6 +12720,9 @@ function spaceGunLink(a,id){const q=spaceMountPose(a),i=q?q.rig.links.findIndex(
 // by id once (the first mount with an id, as find() returned).
 const spaceMountIndex=new WeakMap();
 function spaceMountById(mounts,id){let x=spaceMountIndex.get(mounts);if(!x||x.length!==mounts.length){const at=new Map();for(const m of mounts)if(!at.has(m.id))at.set(m.id,m);x={length:mounts.length,at};spaceMountIndex.set(mounts,x);}return x.at.get(id);}
+// Where ship a's guns are laid on ship t (hullAimAt), in the world, from where both stand now. (2026-12-25 review: it was kept for the moment by the trial's clock, which stands still while a battle is watched and
+// at the end of a jump: the place then stayed where the first shot had found it while the ships turned. Core keeps the place on the hull for each direction, so little is left to save.)
+function spaceAimWorld(a,t){const w=spaceWorld(t);return t.p?.hf&&C.hullAim?hullAimAt(t,w,t.manual&&trial.R||spaceRotU(trial.battle.E,t),spaceWorld(a)):w;}
 function spaceSurfaceTurrets(a,target){
  if(!a.p?.surface)return undefined;const asset=a.key===trial.asset?.key?trial.asset:(typeof flightAsset==='function'?flightAsset(a.key):fleet.assets.get(a.key));if(!asset?.geometry?.turrets)return undefined;
  return asset.geometry.turrets.filter(t=>t.mesh).flatMap(rest=>{const mount=spaceMountById(a.p.surface.mounts,rest.id),p=mount?spaceSurfaceTurretPose(a,target,rest,mount,asset):rest.authored?{mesh:rest.mesh,pivot:rest.pivot,restPivot:rest.authored.elevationPivot,rot:[1,0,0,0,1,0,0,0,1],bodyMesh:rest.bodyMesh,bodyPivot:rest.bodyPivot,bodyRestPivot:rest.authored.yawPivot,bodyRot:[1,0,0,0,1,0,0,0,1],...(rest.baseMesh?{baseMesh:rest.baseMesh,basePivot:rest.basePivot,baseRot:[1,0,0,0,1,0,0,0,1]}:{})}:{mesh:rest.mesh,pivot:rest.pivot,rot:[1,0,0,0,1,0,0,0,1]};return p.authored||p.bodyMesh||p.baseMesh||rest.authored?[...(p.baseMesh?[{mesh:p.baseMesh,pivot:p.basePivot,restPivot:p.bodyRestPivot,rot:p.baseRot}]:[]),...(p.bodyMesh?[{mesh:p.bodyMesh,pivot:p.bodyPivot,restPivot:p.bodyRestPivot,rot:p.bodyRot}]:[]),{mesh:p.mesh,pivot:p.pivot,restPivot:p.restPivot,rot:p.rot}]:[p];});
@@ -12727,10 +12734,10 @@ function spaceShotEmitter(a,t,index,ion=false,sourceFit,sourceMuzzle){
  const asset=a.key===trial.asset?.key?trial.asset:typeof fleet!=='undefined'?(typeof flightAsset==='function'?flightAsset(a.key):fleet.assets.get(a.key)):null,g=asset?.geometry,turret=g?.turrets?.find(q=>q.id===mount.id),foil=turret?.foilId!=null?g.foils?.find(f=>f.id===turret.foilId):null,offset=a.p.surface.offset||g?.center||[0,0,0];
  if(!mount.broadsideBattery&&!turret?.broadsideBattery&&!mount.fixed&&turret?.mesh&&(!mount.authored||turret.authored)){const pose=spaceSurfaceTurretPose(a,t,turret,mount,asset),R=spaceRotU(trial.battle.E,a),relative=tv.add(tv.sub(turret.origin,turret.pivot),turret.fw,mount.barrelLength||0),muzzle=pose.muzzles?.[index%pose.muzzles.length]||tv.add(pose.pivot,trialApply(pose.rot,relative));return {pos:tv.add(spaceWorld(a),trialApply(R,tv.sub(muzzle,g.center))),dir:tv.norm(trialApply(R,pose.fw||trialApply(pose.rot,turret.fw))),fixed:false,fit:mount.id,cell:mount.cell,unit:a.id};}
  let posePoint=p=>p,poseDirection=v=>v;const X=foil&&typeof Gfx!=='undefined'&&Gfx.foilTransform?Gfx.foilTransform(foil,unitFoilDeployments(a)?.[foil.id]??1):spaceGunLink(a,mount.id);if(X){posePoint=p=>tv.sub(X.point(tv.add(p,offset)),offset);poseDirection=v=>X.direction(v);}
- const R=spaceRotU(trial.battle.E,a),origin=spaceWorld(a),renderOffset=tv.sub(offset,g?.center||offset),world=p=>tv.add(origin,trialApply(R,tv.add(posePoint(p),renderOffset))),pivot=world(mount.pivot||mount.center),direction=mount.fixed?tv.norm(trialApply(R,poseDirection(mount.dir||[1,0,0]))):tv.norm(tv.sub(spaceWorld(t),pivot)),pos=mount.fixed?world(mount.muzzle||mount.center):tv.add(pivot,direction,mount.barrelLength||0);
+ const R=spaceRotU(trial.battle.E,a),origin=spaceWorld(a),renderOffset=tv.sub(offset,g?.center||offset),world=p=>tv.add(origin,trialApply(R,tv.add(posePoint(p),renderOffset))),pivot=world(mount.pivot||mount.center),direction=mount.fixed?tv.norm(trialApply(R,poseDirection(mount.dir||[1,0,0]))):tv.norm(tv.sub(spaceAimWorld(a,t),pivot)),pos=mount.fixed?world(mount.muzzle||mount.center):tv.add(pivot,direction,mount.barrelLength||0);
  if(mount.broadsideBattery||mount.trenchAggregate||turret?.broadsideBattery){const mouths=mount.muzzles?.length?mount.muzzles:turret?.muzzles?.map(p=>tv.sub(p,offset));if(!mouths?.length)return null;const explicit=sourceFit===mount.id&&Array.isArray(sourceMuzzle)&&sourceMuzzle.length===3&&sourceMuzzle.every(Number.isFinite)?sourceMuzzle:null;return {pos:world(explicit||mouths[index%mouths.length]),dir:direction,fixed:!!mount.fixed,fit:mount.id,cell:mount.cell,unit:a.id};}
  if(mount.authored){let want=trialApplyT(R,direction);if(foil&&Gfx.foilTransform)want=trialApplyT(Gfx.foilTransform(foil,unitFoilDeployments(a)?.[foil.id]??1).rot,want);const [yaw,elevation]=mount.fixed?[0,0]:C.authoredTurretAngles(mount.authored,want),limits=mount.authored.limits||C.AUTHORED_TURRET_LIMITS,p=C.aimAuthoredTurret(mount.authored,limits.yaw!=null?C.clamp(yaw,-limits.yaw,limits.yaw):yaw,C.clamp(elevation,limits.lo,limits.hi));return {pos:world(p.muzzles[index%p.muzzles.length]),dir:tv.norm(trialApply(R,poseDirection(p.fw))),fixed:!!mount.fixed,fit:mount.id,cell:mount.cell,unit:a.id};}
- const at=X&&mount.trav!=null?tv.norm(tv.sub(spaceWorld(t),pos)):null;return {pos,dir:at&&C.dot(direction,at)<Math.cos(12*Math.PI/180)/* its picture is still turning; the computed fight has it there already */?at:direction,fixed:!!mount.fixed,fit:mount.id,cell:mount.cell,unit:a.id};
+ const at=X&&mount.trav!=null?tv.norm(tv.sub(spaceAimWorld(a,t),pos)):null;return {pos,dir:at&&C.dot(direction,at)<Math.cos(12*Math.PI/180)/* its picture is still turning; the computed fight has it there already */?at:direction,fixed:!!mount.fixed,fit:mount.id,cell:mount.cell,unit:a.id};
 }
 function spaceShots(shots){
  shots=shots.flatMap(s=>s.packets?.length?s.packets.map(p=>({...s,...p,packets:undefined})):s);
@@ -12743,9 +12750,9 @@ function spaceShots(shots){
   // bolt draws its band by the fire each band brings to bear; ion bolts use the long band (high review 2026-11-17: with the
   // longest band for every bolt, a short-band ship hit up to three times Core's expectation).
   const bandOf=s.bolt?spaceBoltBands(a,t):null;
-  const made=[];for(let i=0;i<n;i++){const ionBolt=!!s.bolt&&(s.bolt.ion>0&&(s.bolt.gun<=0||i<Math.max(1,Math.round(n*s.bolt.ion/(s.bolt.gun+s.bolt.ion))))),emitter=spaceShotEmitter(a,t,i,s.bolt?ionBolt:!!s.ion,s.sourceFit,s.sourceMuzzle)/* #75 physics review (2026-12-07): a damage-carrying bolt comes from a cell of its own kind (a gun bolt from a gun, an ion bolt from an ion gun), so it flies that mount's rule; before, every bolt of an ion-led volley came from ion cells and every bolt of a gun-led one from gun cells */;if(!emitter)continue;const from=emitter.pos,tw=spaceWorld(t),delay=sv?Math.random()*.12:Math.random()*SPACE_RULES.step,tof=(()=>{let x=C.len(C.sub(tw,from))/(C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed);if(s.bolt)for(let k=0;k<3;k++)x=tv.len(tv.sub(tv.add(tw,spaceVel(t),x+delay),from))/(C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed);return x+(s.bolt?delay:0);})()/* a damage-carrying bolt leads the target over its launch delay and its real flight time (three fixed-point steps; physics review 2026-11-17) */,to=tv.add(tw,spaceVel(t),tof),d=tv.sub(to,from),dist=tv.len(d),mount=a.p.surface?.mounts.find(m=>m.id===emitter.fit),own=s.bolt&&(ionBolt||C.GUN_BANDS[mount?.band]?.range&&mount.gun>0)?spaceMountBoltReach(a,mount,ionBolt):null/* #75 (2026-12-07): a mounted bolt flies its mount's own rule reach and spreads as surfaceFleetFire's hit chance for that mount; a gun bolt only from a mount that carries guns (physics review) */,picked=s.bolt&&!own?bandOf():null/* the same draw as before: a gun bolt with no mount band (or no gun on its mount) draws its band */,reach=s.bolt?(own?own.life:picked.life)+spaceBoltLifeMargin(from,spaceWorld(a),spaceVel(t),tof)/* #75 physics review: Core fires to the reach from the shooter's centre to the target's hull at the moment of fire; the bolt starts at the muzzle and meets a target that moves over its flight */:s.ion?C.GUN_BANDS.long.range:C.GUN_BANDS[mount?.band]?.range||C.fleetReach(a.p),direction=s.bolt?C.gunScatter(tv.norm(d),a.p,own?own.spread:picked.spread,own?own.fire:C.fleetSystems(a).fire,Math.random,Number.isFinite(s.bolt.aim)?s.bolt.aim:Number.isFinite(a.aim)?a.aim:undefined)/* v27 a damage-carrying bolt flies at the lead point with the ship's aim convergence, as Core's hit chance assumes (physics review 2026-11-17) */:C.gunScatter(emitter.dir||tv.norm(d),a.p,reach,C.fleetSystems(a).fire);if(dist<1)continue;
+  const made=[];for(let i=0;i<n;i++){const ionBolt=!!s.bolt&&(s.bolt.ion>0&&(s.bolt.gun<=0||i<Math.max(1,Math.round(n*s.bolt.ion/(s.bolt.gun+s.bolt.ion))))),emitter=spaceShotEmitter(a,t,i,s.bolt?ionBolt:!!s.ion,s.sourceFit,s.sourceMuzzle)/* #75 physics review (2026-12-07): a damage-carrying bolt comes from a cell of its own kind (a gun bolt from a gun, an ion bolt from an ion gun), so it flies that mount's rule; before, every bolt of an ion-led volley came from ion cells and every bolt of a gun-led one from gun cells */;if(!emitter)continue;const from=emitter.pos,tw=spaceAimWorld(a,t),delay=sv?Math.random()*.12:Math.random()*SPACE_RULES.step,tof=(()=>{let x=C.len(C.sub(tw,from))/(C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed);if(s.bolt)for(let k=0;k<3;k++)x=tv.len(tv.sub(tv.add(tw,spaceVel(t),x+delay),from))/(C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed);return x+(s.bolt?delay:0);})()/* a damage-carrying bolt leads the target over its launch delay and its real flight time (three fixed-point steps; physics review 2026-11-17) */,to=tv.add(tw,spaceVel(t),tof),d=tv.sub(to,from),dist=tv.len(d),mount=a.p.surface?.mounts.find(m=>m.id===emitter.fit),own=s.bolt&&(ionBolt||C.GUN_BANDS[mount?.band]?.range&&mount.gun>0)?spaceMountBoltReach(a,mount,ionBolt):null/* #75 (2026-12-07): a mounted bolt flies its mount's own rule reach and spreads as surfaceFleetFire's hit chance for that mount; a gun bolt only from a mount that carries guns (physics review) */,picked=s.bolt&&!own?bandOf():null/* the same draw as before: a gun bolt with no mount band (or no gun on its mount) draws its band */,reach=s.bolt?(own?own.life:picked.life)+spaceBoltLifeMargin(from,spaceWorld(a),spaceVel(t),tof)+Math.max(0,tv.len(tv.sub(tw,from))-tv.len(tv.sub(spaceWorld(t),from)))/* 2026-12-25 the place it is laid on lies that much farther off than the target's middle *//* #75 physics review: Core fires to the reach from the shooter's centre to the target's hull at the moment of fire; the bolt starts at the muzzle and meets a target that moves over its flight */:s.ion?C.GUN_BANDS.long.range:C.GUN_BANDS[mount?.band]?.range||C.fleetReach(a.p),direction=s.bolt?C.gunScatter(tv.norm(d),a.p,own?own.spread:picked.spread,own?own.fire:C.fleetSystems(a).fire,Math.random,Number.isFinite(s.bolt.aim)?s.bolt.aim:Number.isFinite(a.aim)?a.aim:undefined)/* v27 a damage-carrying bolt flies at the lead point with the ship's aim convergence, with the spread that Core's hit chance takes (physics review 2026-11-17; since 2026-12-25 the bolt goes for the largest place of the outline, while Core's chance is still that of an ellipsoid about the middle, docs/gunnery-accuracy.md) */:C.gunScatter(emitter.dir||tv.norm(d),a.p,reach,C.fleetSystems(a).fire);if(dist<1)continue;
    const boltMps=C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed/* 2026-12-17 R24: the ship's bolts fly at its guns' own speed */;trial.vbolts.push({pos:from,vel:tv.scale(direction,boltMps),life:reach/boltMps,delay,len:Math.max(80,a.p.len*.06),size:Math.max(6,a.p.len*.007),col:s.ion?[170,215,255]:a.team?[255,95,70]:[110,255,140],ion:s.bolt?ionBolt:!!s.ion,target:t,from:a.pos.slice()/* the shooter's place in the battle's frame: the bearing its bolt meets the field at */,tt:(s.gun||0)/n/* 2026-12-25 what one drawn bolt stands for */,sourceFit:emitter.fit,sourceCell:emitter.cell,sourceUnit:emitter.unit,dmg:null});made.push(trial.vbolts[trial.vbolts.length-1]);const turned=typeof spaceMountPose==='function'?spaceMountPose(a):null;if(turned)turned.shots.set(emitter.fit,{t:turned.t+delay,cycle:mount?.cycle});/* 2026-12-24 its barrel runs back */}
-  if(s.bolt&&!made.length){/* no emitter could be drawn: one bolt from the hull still carries the fired energy */const from=spaceHullPoint(a,.4),tw=spaceWorld(t),tof=C.len(C.sub(tw,from))/(C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed),d=tv.sub(tv.add(tw,spaceVel(t),tof),from),picked=bandOf()/* 2026-12-07 its band drawn as the other bolts': it flies the band's reach and spreads as fleetFire (physics re-review of J12-a) */;if(tv.len(d)>1){trial.vbolts.push({pos:from,vel:tv.scale(C.gunScatter(tv.norm(d),a.p,picked.spread,C.fleetSystems(a).fire,Math.random,Number.isFinite(s.bolt.aim)?s.bolt.aim:undefined),(C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed)),life:(picked.life+spaceBoltLifeMargin(from,spaceWorld(a),spaceVel(t),tof)/* #75 physics review: as the drawn bolts */)/(C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed),delay:0,len:Math.max(80,a.p.len*.06),size:Math.max(6,a.p.len*.007),col:s.ion?[170,215,255]:[255,95,70],ion:!!s.ion,target:t,from:a.pos.slice(),dmg:null});made.push(trial.vbolts[trial.vbolts.length-1]);}}
+  if(s.bolt&&!made.length){/* no emitter could be drawn: one bolt from the hull still carries the fired energy */const from=spaceHullPoint(a,.4),tw=spaceAimWorld(a,t),tof=C.len(C.sub(tw,from))/(C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed),d=tv.sub(tv.add(tw,spaceVel(t),tof),from),picked=bandOf()/* 2026-12-07 its band drawn as the other bolts': it flies the band's reach and spreads as fleetFire (physics re-review of J12-a) */;if(tv.len(d)>1){trial.vbolts.push({pos:from,vel:tv.scale(C.gunScatter(tv.norm(d),a.p,picked.spread,C.fleetSystems(a).fire,Math.random,Number.isFinite(s.bolt.aim)?s.bolt.aim:undefined),(C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed)),life:(picked.life+spaceBoltLifeMargin(from,spaceWorld(a),spaceVel(t),tof)+Math.max(0,tv.len(tv.sub(tw,from))-tv.len(tv.sub(spaceWorld(t),from)))/* 2026-12-25 the place it is laid on lies that much farther off than the target's middle *//* #75 physics review: as the drawn bolts */)/(C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed),delay:0,len:Math.max(80,a.p.len*.06),size:Math.max(6,a.p.len*.007),col:s.ion?[170,215,255]:[255,95,70],ion:!!s.ion,target:t,from:a.pos.slice(),dmg:null});made.push(trial.vbolts[trial.vbolts.length-1]);}}
   if(s.bolt&&made.length){/* the fired energy is shared over the bolts actually drawn: the guns' over the gun bolts, the ion guns' over the ion bolts */let gb=made.filter(q=>!q.ion),ib=made.filter(q=>q.ion);if(!gb.length&&s.bolt.gun>0)gb=made;if(!ib.length&&s.bolt.ion>0)ib=made;for(const q of made)q.dmg={gun:gb.includes(q)?s.bolt.gun/gb.length:0,ion:ib.includes(q)?s.bolt.ion/ib.length:0,shot:s.bolt.shot,src:s.bolt.src,from:s.bolt.from};}
   if(s.launches?.length)sndAt(sndPick('missile_salvo','missile'),spaceWorld(a),{gain:.6,near:Math.max(1500,a.p.len*1.5),far:Math.max(30000,a.p.len*20)})/* the battle's rounds are drawn where they fly (spaceMissileView); since 2026-12-05 (M-5) those at the flown ship too */;
   else if(s.msl>0&&Math.random()<.5&&(sndAt(sndPick('missile_salvo','missile'),spaceWorld(a),{gain:.6,near:Math.max(1500,a.p.len*1.5),far:Math.max(30000,a.p.len*20)}),true))for(let k=0;k<2;k++){const from=spaceHullPoint(a,.3);trial.fx.push({pos:from,vel:tv.add(spaceVel(a),tv.norm(tv.sub(spaceWorld(t),from)),2600),life:2.5,max:2.5,size:9,col:[255,210,150]});}
@@ -14847,7 +14854,8 @@ function voyOrbatJSON(data){
  const designs={},factions={};
  const squad=q=>{
   const design=q.design||R.CRAFT[q.craft]?.snapshot,key=design&&R.registerDesignCraft(design);if(!key)return q;
-  designs[key]=R.CRAFT[key].snapshot;const row={...q,craft:key,designRef:key};delete row.design;return row;
+  const own=!R.CRAFT[key].example/* 2026-12-25 #225 a craft bundled with the game is kept by its key and name (Rts.storedDesignsOut) */;if(own)designs[key]=R.CRAFT[key].snapshot;
+  const row={...q,craft:key,...(own?{designRef:key,craftRef:undefined/* a name left by a craft that this version does not have */}:{craftRef:R.CRAFT[key].example})};delete row.design;return row;
  };
  for(const [f,ob] of Object.entries(data.factions||{})){
   const ctgs=(ob.ctgs||[]).map(c=>{
@@ -14859,6 +14867,7 @@ function voyOrbatJSON(data){
  return JSON.stringify({...data,factions,embarkedDesigns:designs});
 }
 function voyRestoreEmbarked(data){
+ R.storedDesignsIn(data);
  for(const ob of Object.values(data.factions||{}))for(const c of ob.ctgs||[])for(const t of c.tgs||[])for(const sh of t.ships||[]){
   sh.ground=R.fleetGroundRows(sh);delete sh.troops;
   for(const q of sh.air||[]){
@@ -14967,6 +14976,7 @@ function voyPlannedLoad(d, faction) {
 }
 function voyDefaultCarried(d) { const out = []; for (const r of d.loadPreset?.air || []) { if (r.kind !== 'ship') continue; const d2 = voyDesign(r.ref); if (!d2 || !voyCarryFit(d, d2).ok) continue; for (let i = 0; i < Math.min(12, r.count || 0); i++) out.push({src: d2.key, key: d2.key, name: `${voyShort(d2.name)} ${out.length + 1}`}); } return out; }
 async function voyEnsureDesigns(ob) {
+ if (!ob) return;/* 2026-12-25 #225 a side left to お任せ has no order of battle yet (a draft read at the start) */
  voyRefreshFleetPrices(ob);
  const miss = voyObShips(ob).flatMap(sh=>[sh,...(sh.carried||[])]).filter(sh => !voyShipDesign(sh)||voyProfileStale(voyShipDesign(sh)));if (!miss.length) return;
  const source=sh=>voyShipDesign(sh)?.key||sh.src||sh.key;
@@ -15173,10 +15183,10 @@ function voyApplyScenario(sc, s = voy.setup, keep = true) {
 // Local saves (draft, scenario and fleet libraries) are kept deflated (pack → 'z1:'): a Separatist ship's embarked
 // droid armies alone run to tens of kB of JSON, a matched Separatist navy to megabytes. Read once into voy.store.
 voy.store = {};const voyStoreN = {};
-async function voyStoreLoad(key) { const raw = LS.get(key);if (raw == null) return null;try { return /^(z1|j1):/.test(raw) ? await unpack(raw) : JSON.parse(raw); } catch (e) { return null; } }
+async function voyStoreLoad(key) { const raw = LS.get(key);if (raw == null) return null;try { return R.storedDesignsIn(/^(z1|j1):/.test(raw) ? await unpack(raw) : JSON.parse(raw)); } catch (e) { return null; } }
 function voyStoreSave(key, obj, warn) {
  voy.store[key] = obj;const n = voyStoreN[key] = (voyStoreN[key] || 0) + 1;
- return pack(obj).then(z => { if (voyStoreN[key] !== n) return true; const ok = LS.set(key, z); if (!ok && warn) toast('このブラウザでは保存できません。JSON の書き出しを使ってください'); return ok; });
+ return pack(R.storedDesignsOut(obj)).then(z => { if (voyStoreN[key] !== n) return true; const ok = LS.set(key, z); if (!ok && warn) toast('このブラウザでは保存できません。JSON の書き出しを使ってください'); return ok; });
 }
 async function voyStorePrime() { for (const k of [SCN_KEY, FLEETLIB_KEY]) if (!(k in voy.store)) { const v = await voyStoreLoad(k); if (!(k in voy.store)) voy.store[k] = v || {version: 1, list: []}; } }
 // The draft: the setup as it stands, kept on every change (the player's own fleet stays in its faction's order of battle unless a scenario brought one).
@@ -15351,10 +15361,10 @@ function voyScenarioHTML(s) {
 // JSON out: the scenario, with the player's saved designs it uses (so that it opens on another device).
 function voyScenarioExport(s) {
  const sc = voyScenarioOf(s), ids = new Set(sc.sides.flatMap(sd => sd.fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.flatMap(sh => [sh, ...(sh.carried || [])])))).map(x => x.src).filter(x => /^save:/.test(x)).map(x => x.slice(5)));
- const designs = (voy.saves || []).filter(r => ids.has(r.id));return JSON.stringify({...sc, designs}, null, 1);
+ const designs = (voy.saves || []).filter(r => ids.has(r.id));return JSON.stringify(R.storedDesignsOut({...sc, designs}), null, 1);
 }
 async function voyScenarioImport(text) {
- let raw;try { raw = JSON.parse(String(text)); } catch (e) { toast('JSON を読めません'); return false; }
+ let raw;try { raw = R.storedDesignsIn(JSON.parse(String(text))); } catch (e) { toast('JSON を読めません'); return false; }
  let sc;try { sc = R.normalizeScenario(raw); } catch (e) { toast(esc(e.message)); return false; }
  // Saved designs carried in the file are added to the designs on this device when missing.
  const recs = Array.isArray(raw.designs) ? raw.designs.filter(r => r && typeof r.id === 'string' && r.kind === 'ship' && typeof r.data === 'string') : [];
@@ -16722,7 +16732,7 @@ function voyStowHTML(list){let h='';
   const nh=ships.filter(u=>C.holdingState?.(u)==='holding').length,ns=ships.filter(u=>C.holdingState?.(u)==='braking').length,nc=ships.length-nh-ns;
   h+=`<p class="vs-sub">停止力</p><p class="note"><span data-vholding-state>${nh===ships.length?'今：入':nc===ships.length?'今：切（巡航）':ns===ships.length?'今：減速中（減速してから入ります）':`今：入 ${nh} 隻／減速中 ${ns} 隻／切 ${nc} 隻`}</span><br><span>ターボレーザーとイオン砲の射撃の反動を抑える力です。戦闘に入ると働き、巨大な抵抗で艦を大きく減速させます（1 MGLT あたり 20 m/s）。通常航行と跳躍の間は切れ、艦は MGLT の値（1 MGLT＝光速の 100 万分の 1）まで出せますが、そのあいだターボレーザーとイオン砲は撃てません。</span></p>`;}}/* 2026-12-22 #184 */
  return h;}
-function voyPowerAimHTML(list) { const autoPD = voyCommon(list, u => C.automaticPointDefenseEnabled(u)), aim = voyCommon(list, u => u.order.aim || 'auto'), vol = voyCommon(list, u => C.volleyMode(u)); return `<p class="vs-sub">射撃</p><div class="vs-acts">${VOY_VOLLEY.map(([k, n]) => `<button type="button" class="btn sm${vol === k ? ' on' : ''}" data-vvol="${k}">${n}</button>`).join('')}</div><p class="note">${vol === 'salvo' ? '斉射：同じ種類の砲がそろって撃ちます。装甲を貫けるかは1発ごとに決まるので、そろえて撃っても貫きやすくはなりません。最初の斉射は目標が射程に入った瞬間に撃てます。待つぶん発射数はわずかに減り、斉射の合間は敵が射撃を受けません。' : vol === 'stream' ? '連続射撃：各砲が装填しだい撃ち続けます。発射数がいちばん多く、敵を絶えず射撃下に置きます。' : '艦によって射撃の型が違います。'}</p><p class="vs-sub">給電優先順</p><p class="note">シールド・艦内設備 → 兵装 → 航行</p><p class="vs-sub">点防御の自動迎撃</p><div class="vs-acts">${[[true,'自動迎撃 ON'],[false,'自動迎撃 OFF']].map(([enabled,label])=>`<button type="button" class="btn sm${autoPD===enabled?' on':''}" data-vpd="${enabled?1:0}" aria-pressed="${autoPD===enabled}">${label}</button>`).join('')}</div>${voyGunSwitchHTML(list)}${voyStowHTML(list)}${voyMainFeedHTML(list)}<p class="vs-sub">照準部位</p><div class="vs-acts">${VOY_AIM.map(([k, n]) => `<button type="button" class="btn sm${aim === k ? ' on' : ''}" data-vaim="${k}">${n}</button>`).join('')}</div><p class="note">${aim === 'auto' ? '自動：ふだんは艦全体を撃ちます。自艦の2.5倍以上の大きさの艦はシールドが弱まると艦橋を狙います。' : aim === 'bridge' || aim === 'weapon' ? '艦橋・砲塔は装甲の外にあります。シールドが弱まると、狙いを保てた分（近いほど・的が大きいほど多い）が装甲を通さず直撃します。' : '狙った部位のある区画に被弾が集まります。'}</p>`; }
+function voyPowerAimHTML(list) { const autoPD = voyCommon(list, u => C.automaticPointDefenseEnabled(u)), aim = voyCommon(list, u => u.order.aim || 'auto'), vol = voyCommon(list, u => C.volleyMode(u)); return `<p class="vs-sub">射撃</p><div class="vs-acts">${VOY_VOLLEY.map(([k, n]) => `<button type="button" class="btn sm${vol === k ? ' on' : ''}" data-vvol="${k}">${n}</button>`).join('')}</div><p class="note">${vol === 'salvo' ? '斉射：同じ種類の砲がそろって撃ちます。装甲を貫けるかは1発ごとに決まるので、そろえて撃っても貫きやすくはなりません。最初の斉射は目標が射程に入った瞬間に撃てます。待つぶん発射数はわずかに減り、斉射の合間は敵が射撃を受けません。' : vol === 'stream' ? '連続射撃：各砲が装填しだい撃ち続けます。発射数がいちばん多く、敵を絶えず射撃下に置きます。' : '艦によって射撃の型が違います。'}</p><p class="vs-sub">給電優先順</p><p class="note">シールド・艦内設備 → 兵装 → 航行</p><p class="vs-sub">点防御の自動迎撃</p><div class="vs-acts">${[[true,'自動迎撃 ON'],[false,'自動迎撃 OFF']].map(([enabled,label])=>`<button type="button" class="btn sm${autoPD===enabled?' on':''}" data-vpd="${enabled?1:0}" aria-pressed="${autoPD===enabled}">${label}</button>`).join('')}</div>${voyGunSwitchHTML(list)}${voyStowHTML(list)}${voyMainFeedHTML(list)}<p class="vs-sub">照準部位</p><div class="vs-acts">${VOY_AIM.map(([k, n]) => `<button type="button" class="btn sm${aim === k ? ' on' : ''}" data-vaim="${k}">${n}</button>`).join('')}</div><p class="note">${aim === 'auto' ? '自動：ふだんは艦全体を撃ちます（撃つ艦から見える形の、いちばん大きい所を狙います）。自艦の2.5倍以上の大きさの艦はシールドが弱まると艦橋を狙います。' : aim === 'bridge' || aim === 'weapon' ? '艦橋・砲塔は装甲の外にあります。シールドが弱まると、狙いを保てた分（近いほど・的が大きいほど多い）が装甲を通さず直撃します。' : '狙った部位のある区画に被弾が集まります。'}</p>`; }
 // v25 Emission management and S-foils of the ships chosen (SENS-005, WING-003/004), and what they radiate now.
 const VOY_EMIT = [['normal', '通常'], ['low', '低放射'], ['high', '高出力'], ['emerg', '緊急散逸']], VOY_FOIL = [['auto', '自動'], ['open', '展開'], ['close', '収納']];
 const VOY_EMIT_NOTE = {normal: '通常：散逸装置を通常に運転し、能動センサーを使います。', low: '低放射：散逸装置を絞って出力を抑え、能動センサーを止めます。廃熱は蓄熱され、蓄熱が限界に近づくと通常運転に戻ります。', high: '高出力：炉を過負荷気味に回し、能動センサーを強めます。廃熱と放射が増えます。', emerg: '緊急散逸：散逸装置を過駆動して蓄熱を一気に放出します。最も目立ちます。蓄熱が抜けると通常に戻ります。'};
@@ -18804,7 +18814,7 @@ let msLoading = null;
 function msLoad() { if (msLoaded) return MS; if (!msLoading) msLoading = msLoadAsync(); return null; }
 async function msLoadAsync() {
  let st = null;
- try { const raw = LS.get(MS_KEY); if (raw) st = /^[zj]1:/.test(raw) ? await unpack(raw) : JSON.parse(raw); } catch (e) { console.warn('mission: cannot read the saved mission', e); st = null; }
+ try { const raw = LS.get(MS_KEY); if (raw) st = R.storedDesignsIn(/^[zj]1:/.test(raw) ? await unpack(raw) : JSON.parse(raw)); } catch (e) { console.warn('mission: cannot read the saved mission', e); st = null; }
  let gone = 0;
  if (!msLoaded) { if (msValid(st)){MS = st;voyCraftNow(MS.ob);msNavigationNormalize(MS);gone=voyDropRetiredAir(MS.ob);voyRetiredAirNotice(gone);}/* 2026-12-20 #163 C */
   if (MS?.active) { msLog(MS, MS.active.kind === 'battle' ? '前回の艦隊戦は中断されました（出撃した艦は損傷なしで戦域に残っています）' : '前回のパトロールは中断されました（任務群は出発した星系にいます）'); MS.active = null; }
@@ -18841,15 +18851,15 @@ function msSave() {
 }
 async function msWrite() {
  msSaveT = 0;const st = MS;if (!st) return;let ok = false;const gen = ++msWriteGen;msWriting++;
- try { const data = await pack(st); ok = gen === msWriteGen && gen > msFlushedGen ? LS.set(MS_KEY, data) : true; } catch (e) { ok = false; } finally { msWriting = Math.max(0, msWriting - 1); }
+ try { const data = await pack(R.storedDesignsOut(st)); ok = gen === msWriteGen && gen > msFlushedGen ? LS.set(MS_KEY, data) : true; } catch (e) { ok = false; } finally { msWriting = Math.max(0, msWriting - 1); }
  if (!ok && !msUI.warned) { msUI.warned = true; toast('この端末では任務を保存できません（このページを開いているあいだは続けられます）'); }
 }
 // Leaving the page with a write still to come: written at once, uncompressed.
-function msFlush() { if (!MS || !msSaveT && !msWriting) return; clearTimeout(msSaveT); msSaveT = 0; msFlushedGen = msWriteGen; try { LS.set(MS_KEY, JSON.stringify(MS)); } catch (e) {} }
+function msFlush() { if (!MS || !msSaveT && !msWriting) return; clearTimeout(msSaveT); msSaveT = 0; msFlushedGen = msWriteGen; try { LS.set(MS_KEY, JSON.stringify(R.storedDesignsOut(MS))); } catch (e) {} }
 // The artifact's own store (when the viewer gives it one) keeps a copy, so a cleared browser does not lose the mission.
 function msCloudPush() {
  clearTimeout(msUI.cloud.timer);
- msUI.cloud.timer = setTimeout(async () => { try { await Store.init(); if (!Store.db || !MS) return; const data = await pack(MS); if (data.length > 240000) return; await Store.col().doc(MS_CLOUD).set({kind: 'mission', savedAt: MS.savedAt, name: msSummary(MS), data}); } catch (e) { console.warn('mission: cloud save', e); } }, 1500);
+ msUI.cloud.timer = setTimeout(async () => { try { await Store.init(); if (!Store.db || !MS) return; const data = await pack(R.storedDesignsOut(MS)); if (data.length > 240000) return; await Store.col().doc(MS_CLOUD).set({kind: 'mission', savedAt: MS.savedAt, name: msSummary(MS), data}); } catch (e) { console.warn('mission: cloud save', e); } }, 1500);
 }
 function msCloudPull() {
  if (msUI.cloud.pulled) return;msUI.cloud.pulled = true;
@@ -18857,7 +18867,7 @@ function msCloudPull() {
   if (!Store.db) return;
   try { const snap = await Store.col().doc(MS_CLOUD).get(); if (!snap?.exists) return; const d = snap.data();if (!d || d.kind !== 'mission' || typeof d.data !== 'string') return;
    msLoad();const cur = await msLoading || MS;if (cur && (cur.savedAt || 0) >= (d.savedAt || 0) || trial.msnPatrol || msUI.battle || !titleVisible()) return;
-   const st = await unpack(d.data);if (!msValid(st)) return;st.active = null;voyCraftNow(st.ob);msNavigationNormalize(st);MS = st;{const gone=voyDropRetiredAir(st.ob);voyRetiredAirNotice(gone);if(gone){msSave();}else LS.set(MS_KEY, d.data);}/* 2026-12-20 #163 C */if (titleVisible()) renderTitle();
+   const st = R.storedDesignsIn(await unpack(d.data));if (!msValid(st)) return;st.active = null;voyCraftNow(st.ob);msNavigationNormalize(st);MS = st;{const gone=voyDropRetiredAir(st.ob);voyRetiredAirNotice(gone);if(gone){msSave();}else LS.set(MS_KEY, d.data);}/* 2026-12-20 #163 C */if (titleVisible()) renderTitle();
   } catch (e) { console.warn('mission: cloud load', e); }
  });
 }

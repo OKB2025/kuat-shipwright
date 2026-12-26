@@ -17,6 +17,7 @@ function setup(eye){
   const p={len:300,height:60,width:150,fireTable:1,gunBands:{long:[1,1,1,1,1,1],mid:[0,0,0,0,0,0],close:[0,0,0,0,0,0]},
    gunBandRules:{long:[{kind:'turbolaser',holdM:12000,rangeM:${RANGE},${eye?'eyeM:2000,':''}w:1}],mid:[],close:[]},gunArcs:[1,1,1,1,1,1]};
   const escort=()=>({key:'fixture',p,pos:[0,0,-2000],V:[0,0,0],R:[1,0,0,0,1,0,0,0,1],gun:0,unit:{p:{},out:false,dead:false}});`);
+ for(const n of ['hullAimAt','trialAimAt'])run(fn(n));/* 2026-12-25 fixture changed (no expectation changed): guns are laid on the place js/app.js trialAimAt gives (user「シルエットから1番大きい位置を狙う」); a target without a ship's profile is its own place */
  run(fn('escortsFire'));return run;
 }
 test('Q-9: an escort with a gun fired by eye fires within 2 km, and its bolt spreads and flies by the gun\'s own reach',()=>{
