@@ -4775,6 +4775,8 @@ root.KS_EN={
   "ハッチの{0} 1 両を失う（残り {1} 両）": "One {0} lost in the hatch ({1} left)",
   "格納庫に地上兵器が並んでいて発進できません": "Ground vehicles stand in the hangar: they cannot launch",
   "{0}の格納庫には地上兵器が並んでいて、{1}は入れません：ハッチの地上兵器を撤収してください": "Ground vehicles stand in {0}'s hangar, so {1} cannot dock: withdraw them first",
+  "光線シールドで守られています": "Behind a ray shield",
+  "光線シールドで守られます": "Behind a ray shield there",
   "その場所に艦が入渠しています": "A ship is docking there",
   "{0}の格納庫には地上兵器が並んでいて、{1}は入れません": "Ground vehicles stand in {0}'s hangar: {1} cannot dock",
   "{0}：入渠を中止（格納庫に地上兵器が並んでいる）": "{0}: docking called off (ground vehicles stand in the hangar)",
