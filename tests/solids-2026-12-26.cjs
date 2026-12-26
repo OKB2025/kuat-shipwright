@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),cryp
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),read=f=>fs.readFileSync(path.join(root,f),'utf8'),MARK='surfaceCopyIdentity, surfaceCaptureConfig,';
 function load(before=''){
  const cx=vm.createContext({console});if(before)vm.runInContext(before,cx);for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js'])vm.runInContext(read(f),cx,{filename:f});
- const src=read('js/core.js');assert.equal(src.split(MARK).length,2);vm.runInContext(src.replace(MARK,MARK+' SOLIDS:{solidMesh,SOLID_NONE,solidCommon,solidJoined,solidLeft,structuralAdded,meshVolume,structuralMaterial,engineSupportMaterial,surfacePatches,solidMeshArea,hullStructureGeometry},'),cx,{filename:'js/core.js'});
+ const src=read('js/core.js');assert.equal(src.split(MARK).length,2);vm.runInContext(src.replace(MARK,MARK+' SOLIDS:{solidMesh,SOLID_NONE,solidSound,zoneHostVolume,podUnionScale,REFERENCE_ASSETS,solidCommon,solidJoined,solidLeft,structuralAdded,meshVolume,structuralMaterial,engineSupportMaterial,surfacePatches,solidMeshArea,hullStructureGeometry},'),cx,{filename:'js/core.js'});
  return {C:vm.runInContext('Core',cx),cx,...vm.runInContext('Core.SOLIDS',cx)};
 }
 const K=load(),near=(a,b,why='',e=1e-6)=>assert.ok(Math.abs(a-b)<=Math.max(e,Math.abs(b)*e),`${why}: ${a} against ${b}`);
@@ -29,7 +29,39 @@ test('a body made of bodies: their common room counts once, one turned inside ou
  near(v([box([0,0,0],[10,10,10]),box([20,0,0],[30,10,10],true)]),2000,'the second is turned inside out');
  near(v([box([0,0,0],[10,10,10]),box([2,2,2],[8,8,8],true)]),1000-216,'a hollow');
  near(v([box([0,0,0],[10,10,10]),box([10,0,0],[20,10,10])]),2000,'two side by side');
- near(v([box([0,0,0],[10,10,10]).slice(9)]),1000,'a face with a triangle missing is closed');assert.equal(K.solidMesh(own(K,SHEET)),K.SOLID_NONE,'a sheet is no body');
+ near(v([box([0,0,0],[10,10,10]),box([2,2,2],[8,8,8],true),box([4,4,4],[6,6,6])]),1000-216+8,'a body that stands in the hollow');
+ near(v([box([0,0,0],[10,10,10]),box([2,2,2],[8,8,8],true),box([5,4,4],[15,6,6])]),1000-216+3*4+5*4,'one that reaches into it');
+});
+// Recusant, structures 270 to 273 and 295 to 298: folded plates drawn over themselves. Beyond the crossing the surface looks inwards, and that part was taken off instead of counted (13,080 for 14,465 m³).
+test('a body whose surface goes through itself: what lies beyond the crossing counts too',()=>{
+ // A prism over an outline whose sides cross in (2, 2): on one side of the crossing a triangle of 4 m², on the other one of 1 m² the other way round.
+ const prism=(P,h)=>{const T=[],n=P.length;for(let i=1;i+1<n;i++){T.push(...P[0],h,...P[i],h,...P[i+1],h);T.push(...P[0],0,...P[i+1],0,...P[i],0);}for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];T.push(...a,0,...b,0,...b,h,...a,0,...b,h,...a,h);}return T;};
+ const bow=prism([[0,0],[3,3],[3,1],[0,4]],5),turned=[];for(let i=0;i<bow.length;i+=9)turned.push(...bow.slice(i,i+3),...bow.slice(i+6,i+9),...bow.slice(i+3,i+6));
+ for(const [T,why] of [[bow,'as drawn'],[turned,'turned inside out']]){const m=K.solidMesh(own(K,T));near(m.volume,(4+1)*5,why);assert.equal(m.crossed,1);}
+ near(K.solidMesh(own(K,bow,box([10,0,0],[12,2,2]))).volume,33,'beside another body');near(K.solidMesh(own(K,box([-1,-1,-1],[5,5,6]),turned)).volume,252,'within another body of the mesh');
+ const far=bow.map((v,i)=>v+[1000,0,0][i%3]);near(K.solidMesh(vm.runInContext('(t=>Float32Array.from(t))',K.cx)(far)).volume,25,'a kilometre away, with corners of 32 bits',1e-3);
+ near(added(K,[own(K,bow)],[{T:own(K,box([0,0,0],[3,4,5])),V:60}])[0],60-25,'what a box around it adds after it');
+ // A turn and a half round the same corner: the part that lies over itself the same way round (w = 2) is no other solid, and the body stays as it is.
+ const ring=K.solidMesh(own(K,prism([[4,0],[1.2360679,3.8042261],[-3.2360679,2.351141],[-3.2360679,-2.351141],[1.2360679,-3.8042261]].map((_,i,P)=>P[i*2%5]),1)));assert.ok(!ring.crossed,'a five-pointed star drawn in one line');
+ assert.ok(!K.solidMesh(own(K,box([0,0,0],[10,10,10]),box([5,0,0],[15,10,10]))).crossed,'two bodies that lie in one another do not cross themselves');
+});
+// 2026-12-26 (physics review 1): the first version put a lid on a hole of any size, so that an open body silently became another one.
+test('a slit no wider than the rounding of the corners is closed; a body with a real hole has no solid, and the older calculation stays for it',()=>{
+ // The face y=0 of the box has one more corner, h above its lower edge: between that edge and the two triangles that end in it a sliver is missing.
+ const slit=h=>{const T=[],rows=box([0,0,0],[10,10,10]);for(let i=0;i<rows.length;i+=9){const t=rows.slice(i,i+9);if(![1,4,7].every(j=>t[j]===0))T.push(...t);}const A=[0,0,0],B=[10,0,0],C=[10,0,10],D=[0,0,10],P=[5,0,h];for(const t of [[A,P,D],[P,C,D],[P,B,C]])T.push(...t.flat());return own(K,T);};
+ const m=K.solidMesh(slit(1.5e-4));assert.equal(m.holes?.length,1,'on the average 0.75e-4 m wide, in a body of 10 m whose corners are taken for one within 1e-4 m');near(m.volume,1000,'closed');
+ for(const [T,why] of [[slit(1e-3),'a millimetre'],[own(K,box([0,0,0],[10,10,10]).slice(9)),'half of a face missing'],[own(K,box([0,0,0],[10,10,10]).slice(18)),'a face missing'],[own(K,SHEET),'a sheet']])assert.equal(K.solidMesh(T),K.SOLID_NONE,why);
+ // Side by side with a closed one the figures are the older calculation's.
+ const old=load(NO_WASM),open=box([0,0,0],[10,10,10]).slice(18),run=k=>added(k,[own(k,box([5,2,2],[15,8,8]))],[{T:own(k,open),V:900},{T:own(k,box([8,3,3],[20,7,7])),V:192}]);const a=run(K),b=run(old);a.forEach((x,i)=>near(x,b[i],'body '+i,1e-9));
+});
+test('faces of two bodies that lie in one another and look the same way: the hull keeps them, then the structure with the lower number; a wing keeps its own beside a structure',()=>{
+ const area=s=>{const o={};for(const p of K.surfacePatches(s))o[p.host]=(o[p.host]||0)+p.exposedArea;return o;},put=(s,kind,c,z)=>{const p=K.C.placePart(s,kind,c,z,{form:'box'},false);assert.ok(p?.id);return 'p'+p.id;};
+ for(const [c,d] of [[100,110],[110,100]]){const s=design(K),a=put(s,'struct',[c,100,0],[20,20,20]),b=put(s,'struct',[d,100,0],[20,20,20]),A=area(s);near(A[a],2000,'the first keeps all of its top, bottom and sides');near(A[b],1200,'the second the rest');}
+ {const s=design(K,false),bare=area(s).hull,a=put(s,'struct',[150,150,50],[40,40,20]),A=area(s);near(A.hull,bare,'a structure in the hull, its top in the hull\'s: the hull keeps the face');assert.ok(!(A[a]>1e-6),'and the structure shows nothing: '+A[a]);
+  const t=put(s,'struct',[150,155,-50],[40,40,30]),B=area(s);near(B.hull,bare-1600,'one that stands out of the top by 10 m covers 40 x 40 m of it');near(B[t],1600+4*400,'and shows its top and 10 m of its sides');}
+ for(const first of ['wing','struct']){const s=design(K),at={wing:[110,100,0],struct:[100,100,0]},ids={};ids[first]=put(s,first,at[first],[20,20,20]);const other=first==='wing'?'struct':'wing';ids[other]=put(s,other,at[other],[20,20,20]);
+  const rows=K.surfacePatches(s),flat=k=>rows.filter(p=>p.host===ids[k]).reduce((n,p)=>n+(Math.abs(p.normal[2])>.999?p.exposedArea:0),0);const alone=design(K),w=put(alone,'wing',at.wing,[20,20,20]),W=K.surfacePatches(alone).filter(p=>p.host===w&&Math.abs(p.normal[2])>.999).reduce((n,p)=>n+p.exposedArea,0);
+  near(flat('struct'),800,first+' first: the structure\'s two sides');assert.ok(W>0);near(flat('wing'),W,first+' first: the wing\'s two ends, which lie in them');}
 });
 test('bodies of one mesh that touch, side by side with the edges of their ends in common, have no wall between them',()=>{
  const area=T=>{const m=K.solidMesh(own(K,...T));let s=0;for(let i=0;i<m.F.length;i+=3){const [a,b,c]=[0,1,2].map(j=>[0,1,2].map(k=>m.V[m.F[i+j]*3+k])),e=b.map((v,k)=>v-a[k]),f=c.map((v,k)=>v-a[k]);s+=Math.hypot(e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0])/2;}return s;};
@@ -50,7 +82,7 @@ test('a gun house: its room inside the ship is what the bodies around it hold to
  assert.equal(K.solidCommon(house,L([own(K,box([9,9,9],[10,10,10]))])).length,0);assert.equal(K.solidCommon(house,L([own(K,SHEET)])),null,'a body without a solid: the older way is asked for');
 });
 const outside=(k,s)=>k.surfacePatches(s).reduce((a,p)=>a+p.exposedArea,0);
-function design(k){const s=k.C.newShip({L:300,W:200,H:160,assembly:true,plan:'rect',sec:'rect'},'Solids');s.parts=[];s.fits=[];s.nextId=1;s.armor={hull:0,cit:0};s.detail=0;return s;}
+function design(k,assembly=true){const s=k.C.newShip({L:300,W:200,H:160,assembly,plan:'rect',sec:'rect'},'Solids');s.parts=[];s.fits=[];s.nextId=1;s.armor={hull:0,cit:0};s.detail=0;return s;}
 function mesh(k,s,c,size,bodies){const p=k.C.placePart(s,'struct',c,size,{form:'box'},false);assert.ok(p?.id);const v=[],f=[];for(const [lo,hi,turned] of bodies){const at=v.length,V=corners(lo,hi);v.push(...V);const T=box(lo,hi,turned);for(let i=0;i<T.length;i+=9)f.push([0,3,6].map(j=>at+V.findIndex(q=>q.every((x,n)=>x===T[i+j+n]))));}
  p.form='mesh';p.mesh=vm.runInContext('('+JSON.stringify({v,f})+')',k.cx);delete p._shape;return p;}
 test('a structure of overlapping bodies weighs and shows its one outside; faces inside its own bodies or against another structure are not outside',()=>{
@@ -63,23 +95,60 @@ test('the bundled Dreadnaught: two structures that were counted as nothing, and 
  const s=K.C.deserialize(vm.runInContext('('+JSON.stringify(d)+')',K.cx));K.C.remount(s);const M=K.structuralMaterial(s);for(const id of [487,493])near(M.envelopeVolumes.get(id),548.16,'structure '+id,1e-4);
  const E=K.engineSupportMaterial(s);assert.equal(E.length,5);for(const e of E)near(e.volume,e.geometry.volume,'support '+e.part.id,1e-7);near(E.reduce((n,e)=>n+e.volume,0),111554.38,'together',1e-6);
 });
-test('faces that lie on one another but for the rounding of their corners are not outside either; with a gap that can be seen they are',()=>{
- // Turned boxes, each written in its own box: the corners they share differ in the last digits of a 32-bit number (as the TIE/in's panels and their frames do, 11 % of its outside).
- const turn=([x,y,z])=>{const a=.7,b=.4,u=x*Math.cos(a)-y*Math.sin(a),v=x*Math.sin(a)+y*Math.cos(a);return [u*Math.cos(b)+z*Math.sin(b)+103.7,v+97.3,z*Math.cos(b)-u*Math.sin(b)+11.9];};
- const put=(s,lo,hi)=>{const W=corners(lo,hi).map(turn),l=[0,1,2].map(k=>Math.min(...W.map(w=>w[k]))),h=[0,1,2].map(k=>Math.max(...W.map(w=>w[k]))),c=l.map((v,k)=>(v+h[k])/2),z=l.map((v,k)=>h[k]-v),p=mesh(K,s,c,[z[0],z[2],z[1]],[[[-.5,-.5,-.5],[.5,.5,.5]]]),C=corners(lo,hi),T=box(lo,hi),f=[];
+// Turned boxes, each written in its own box: the corners they share differ in the last digits of a 32-bit number (as the TIE/in's panels and their frames do, 11 % of its outside).
+const turn=([x,y,z])=>{const a=.7,b=.4,u=x*Math.cos(a)-y*Math.sin(a),v=x*Math.sin(a)+y*Math.cos(a);return [u*Math.cos(b)+z*Math.sin(b)+103.7,v+97.3,z*Math.cos(b)-u*Math.sin(b)+11.9];};
+const put=(s,lo,hi)=>{const W=corners(lo,hi).map(turn),l=[0,1,2].map(k=>Math.min(...W.map(w=>w[k]))),h=[0,1,2].map(k=>Math.max(...W.map(w=>w[k]))),c=l.map((v,k)=>(v+h[k])/2),z=l.map((v,k)=>h[k]-v),p=mesh(K,s,c,[z[0],z[2],z[1]],[[[-.5,-.5,-.5],[.5,.5,.5]]]),C=corners(lo,hi),T=box(lo,hi),f=[];
   for(let i=0;i<T.length;i+=9)f.push([0,3,6].map(j=>C.findIndex(q=>q.every((x,n)=>x===T[i+j+n]))));p.mesh=vm.runInContext('('+JSON.stringify({v:W.map(w=>w.map((v,k)=>(v-c[k])/z[k])),f})+')',K.cx);delete p._shape;return p;};
+test('faces that lie on one another but for the rounding of their corners are not outside either; with a gap that can be seen they are',()=>{
  const seen=list=>{const s=design(K);for(const [lo,hi] of list)put(s,lo,hi);K.C.computeStats(s);return outside(K,s);};
  near(seen([[[0,0,0],[7,11,13]]]),622,'one',1e-5);near(seen([[[0,0,0],[7,11,13]],[[7,0,0],[16,11,13]]]),622+2*(9*11+9*13),'side by side',1e-5);
  near(seen([[[0,0,0],[7,11,13]],[[7,3,4],[16,8,9]]]),622+4*9*5,'a smaller one on a side: the rest of the side stays outside',1e-5);
  near(seen([[[0,0,0],[7,11,13]],[[7.001,0,0],[16.001,11,13]]]),2*(7*11+7*13+11*13)+2*(9*11+9*13+11*13),'a millimetre apart',1e-5);
+});
+test('faces in one plane that look the same way belong to the first body, also where their corners differ by rounding and other bodies have cut them',()=>{
+ // Dreadnaught, structures 100 and 437: both end at x = 53 m; 224 of the 343 m² they have in common went to the later one, whose plates are others.
+ const s=design(K),of=(lo,hi)=>'p'+put(s,lo,hi).id,A=of([0,0,0],[30,20,10]),B=of([5,5,5],[12,15,14]),D=of([15,-5,4],[25,25,10]),E=of([26,2,3],[40,9,10]),o={};for(const p of K.surfacePatches(s))o[p.host]=(o[p.host]||0)+p.exposedArea;
+ near(o[A],2200-7*10-2*10*6-7*7,'the first: without the places where the others stand on it or come out of its sides',1e-5);near(o[B],70+2*17*4,'the second, out of its top',1e-5);near(o[D],2*(2*10*5+10*6+2*5*6),'the third, flush with its top',1e-5);near(o[E],2*10*7+7*7+2*10*7,'the fourth, flush with it too',1e-5);
 });
 test("a small hull's door has walls: the U-wing's hull is closed, and its solid holds what its sections do",()=>{
  // The mouth is one face of 3.0 x 2.6 m whose corners all lie outside the hull; its walls were left out, and the hull stood open there by 7.7 m².
  const zlib=require('node:zlib'),d=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/u_wing/design.json.gz'))));delete d.structuralMaterial;const s=K.C.deserialize(vm.runInContext('('+JSON.stringify(d)+')',K.cx));K.C.remount(s);
  const p=s.parts.find(q=>q.primaryHull),g=K.hullStructureGeometry(s,p),m=K.solidMesh(g.materialTris);assert.equal(p.hullData.hatches.length,1);assert.ok(m.holes.every(h=>h.area<1e-6),'no lid worth the name');near(m.volume,g.volume,'solid against sections',1e-4);near(g.volume,85.42,'the hull less the mouth',1e-4);
 });
+// The library of k fails: at the calls to union, difference and intersection for which when(n) is true (n: their number from now on). made: every solid it hands out.
+function faulty(k,when=()=>false){const made=[],state={calls:0,libraries:0,made};k.cx.__f={when:n=>when(n),state};vm.runInContext(`{const F=__f,get=SolidLibrary.get;let last=null;SolidLibrary.get=function(){const m=get.call(SolidLibrary);if(m===last)return m;last=m;F.state.libraries++;
+  for(const n of ['union','difference','intersection']){const f=m.Manifold[n];m.Manifold[n]=function(...a){if(F.when(F.state.calls++))throw new WebAssembly.RuntimeError('unreachable');const r=f.apply(this,a);F.state.made.push(r);return r;};}
+  const split=m.Manifold.prototype.splitByPlane;m.Manifold.prototype.splitByPlane=function(...a){const r=split.apply(this,a);F.state.made.push(...r);return r;};
+  m.Manifold=new Proxy(m.Manifold,{construct(t,a){const r=new t(...a);F.state.made.push(r);return r;}});return m;};}`,k.cx);return state;}
+const NO_WASM='delete globalThis.WebAssembly;',figures=(k,s)=>{const st=k.C.computeStats(s);return [st.volume,st.mass,st.hullArea,outside(k,s)];};
+const several=k=>{const s=design(k);for(const [c,z] of [[[100,100,0],[20,20,20]],[[110,104,3],[20,20,20]],[[140,100,0],[20,20,20]],[[122,97,-4],[24,12,12]],[[133,106,6],[14,18,9]]])assert.ok(k.C.placePart(s,'struct',c,z,{form:'box'},false)?.id);return s;};
+test('the library fails in the middle: made anew once it gives the same figures; where it fails for good the older calculation does, nothing is recorded with the design, and no solid is left behind',()=>{
+ const A=several(K),a=figures(K,A);assert.ok(K.C.serialize(A).structuralMaterial?.key,'a record');
+ let calls=0;{const k=load(),f=faulty(k),s=several(k),b=figures(k,s);assert.deepEqual(b,a);assert.equal(f.libraries,1);calls=f.calls;assert.ok(calls>=5,'calls: '+calls);assert.ok(f.made.length>5&&f.made.every(m=>m.isDeleted()),'every solid of a calculation is deleted');}
+ for(let at=0;at<calls;at++){const k=load(),f=faulty(k,n=>n===at),s=several(k),b=figures(k,s);assert.ok(f.calls>at&&f.libraries===2,'failed once, at call '+at);assert.deepEqual(b,a);assert.ok(k.solidSound());assert.equal(k.C.serialize(s).structuralMaterial?.key,K.C.serialize(A).structuralMaterial.key);assert.ok(f.made.every(m=>m.isDeleted()));}
+ for(let from=0;from<calls;from++){const said=[],k=load();k.cx.console.warn=(...x)=>said.push(x.join(' '));const f=faulty(k,n=>n>=from),s=several(k),b=figures(k,s);k.cx.console=console;b.forEach((v,i)=>near(v,a[i],`failing from call ${from}, figure ${i}`,1e-5));
+  assert.ok(!k.solidSound());assert.equal(said.length,1,'said once');const r=k.C.serialize(s).structuralMaterial;if(!from)assert.equal(r,undefined,'no record');else assert.ok(!r||JSON.stringify(r)===JSON.stringify(K.C.serialize(A).structuralMaterial),'none, or the one made before the failure');assert.ok(f.made.every(m=>m.isDeleted()));}
+});
+test('records of the design: one worked out with the library is used where it cannot run; there none is made; one of an earlier version is worked out again',()=>{
+ const s=several(K),a=figures(K,s),state=JSON.parse(JSON.stringify(K.C.serialize(s))),old=load(NO_WASM),open=(k,d)=>{const q=k.C.deserialize(vm.runInContext('('+JSON.stringify(d)+')',k.cx));k.C.remount(q);return q;};assert.equal(state.structuralMaterial.v,3);
+ const steps=state.structuralMaterial.steps;{const q=open(old,state),b=figures(old,q);near(b[0],a[0],'volume');assert.deepEqual([...old.structuralMaterial(q).envelopeVolumes.values()],steps);assert.ok(old.structuralMaterial(q).fromRecord);}
+ {const d={...state};delete d.structuralMaterial;const q=open(old,d);figures(old,q);assert.equal(old.C.serialize(q).structuralMaterial,undefined);assert.ok(!old.solidSound());}
+ for(const v of [1,2]){const q=open(K,{...state,structuralMaterial:{...state.structuralMaterial,v,key:state.structuralMaterial.key.replace(/^3:/,v+':'),steps:steps.map(()=>1)},armoredMaterial:{v:3,key:'3:0:0',area:1}});assert.deepEqual(figures(K,q),a);assert.equal(K.C.serialize(q).structuralMaterial.v,3);}
+});
+test('after each edit the figures are those of the same design worked out afresh: moving, resizing, removing and putting back, and a hatch in the hull',()=>{
+ const zlib=require('node:zlib'),fresh=s=>{const d=JSON.parse(JSON.stringify(K.C.serialize(s)));delete d.structuralMaterial;delete d.armoredMaterial;const q=K.C.deserialize(vm.runInContext('('+JSON.stringify(d)+')',K.cx));K.C.remount(q);return q;},same=(s,why)=>figures(K,s).forEach((v,i)=>near(v,figures(K,fresh(s))[i],why+', figure '+i,1e-9));
+ {const s=several(K),first=figures(K,s),p=s.parts[1];same(s,'as placed');p.c[0]+=3;delete p._geom;same(s,'moved');p.s[2]=31;same(s,'taller');const gone=s.parts.splice(0,1)[0];same(s,'without the first');s.parts.unshift(gone);p.c[0]-=3;p.s[2]=20;same(s,'put back');assert.deepEqual(figures(K,s),first);}
+ const d=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/u_wing/design.json.gz'))));delete d.structuralMaterial;const s=K.C.deserialize(vm.runInContext('('+JSON.stringify(d)+')',K.cx));K.C.remount(s);same(s,'U-wing');
+ const p=s.parts.find(q=>q.k==='struct'&&!q.primaryHull);assert.ok(p);p.c[1]+=.05;same(s,'U-wing, a structure moved');
+});
+test('what a mesh of overlapping bodies really holds is the mesh\'s own share, whichever of its uses comes first; a Mon Cal pod has its measured share alone',()=>{
+ const body=k=>mesh(k,design(k),[100,100,0],[20,20,20],[[[-.5,-.5,-.5],[.1,.5,.5]],[[-.1,-.5,-.5],[.5,.5,.5]]]);
+ {const k=load(),p=body(k);near(k.zoneHostVolume(p),8000,'its room');near(k.C.partVolume(p),8000,'its volume',1e-5);const q=body(k);near(k.C.partVolume(q),8000,'its volume first',1e-5);near(k.zoneHostVolume(q),8000,'then its room');q.s=[40,10,5];near(k.zoneHostVolume(q),2000,'in another size');}
+ const pod=Object.keys(K.REFERENCE_ASSETS).find(n=>/^moncal_pod_/.test(n)&&K.REFERENCE_ASSETS[n].unionVolume>0),a=K.REFERENCE_ASSETS[pod],s=design(K),p=K.C.placePart(s,'struct',[100,100,0],[20,20,20],{form:'box'},false);assert.ok(p?.id);Object.assign(p,{form:'reference',skinAsset:pod,s:[...a.size].map(v=>v*50)});delete p._shape;delete p._geom;
+ assert.ok(K.podUnionScale(p)!==1);near(K.zoneHostVolume(p),a.unionVolume*p.s[0]*p.s[1]*p.s[2],'the room of a pod is its measured union',1e-4);
+});
 test('where WebAssembly cannot run, the older calculation stands in with the same figures',()=>{
- const old=load('delete globalThis.WebAssembly;');const A=own(old,box([0,0,0],[10,10,10]));assert.equal(old.solidMesh(A),old.SOLID_NONE);
+ const old=load(NO_WASM);const A=own(old,box([0,0,0],[10,10,10]));assert.equal(old.solidMesh(A),old.SOLID_NONE);
  const f=k=>{const s=design(k);for(const [c,z] of [[[100,100,0],[20,20,20]],[[110,104,3],[20,20,20]],[[140,100,0],[20,20,20]]])assert.ok(k.C.placePart(s,'struct',c,z,{form:'box'},false)?.id);const st=k.C.computeStats(s);return [st.volume,st.mass,st.hullArea,outside(k,s)];},a=f(K),b=f(old);
  assert.ok(a.every(Number.isFinite)&&a[0]>16000&&a[0]<24000);a.forEach((v,i)=>near(b[i],v,'figure '+i,1e-5));
 });
