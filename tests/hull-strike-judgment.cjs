@@ -30,7 +30,8 @@ test('fleet battle and strategic map judge a ship strike by the hull; craft keep
     body); it kept the 300 m sphere here (was: C.craftUnit(t) ? d < Math.max(300, t.p.len * .4) : ...), and the fleet battle's inline
     torpedo/fuse choice moved into craftRoundReach (was: craftUnit(t)?d<((m.torp||isTorpedoRound(m.kind))?proxBodyRadius(t)...).
     tests/map-craft-missile-fuse.cjs checks the craft rule itself. */
- assert.match(core,/C\.craftUnit\(t\) \? d < C\.craftRoundReach\(t, m\)\/\*[^*]*\*\/ : \(strikeAt = C\.hullStrikeAt\(t, from, m\.pos\)\) != null/);
+ /* 2026-12-26 test code changed (#231): the path is taken past the ship from where it stood at the step's start (C.hullWas), as in the fleet battle. */
+ assert.match(core,/C\.craftUnit\(t\) \? d < C\.craftRoundReach\(t, m\)\/\*[^*]*\*\/ : \(strikeAt = C\.hullStrikeAt\(t, from, m\.pos, C\.hullWas\(t, dt\)\)\) != null/);
  assert.match(core,/craftUnit\(t\)\?d<craftRoundReach\(t,m\)/);assert.match(core,/function craftRoundReach\(t,m\)\{return \(m\?\.torp\|\|isTorpedoRound\(m\?\.kind\)\)\?proxBodyRadius\(t\):craftFuseRadius\(t\);\}/);
 });
 // 2026-12-04 (user「古い判定、誤った判定を全て作り直して」, docs/judgment-audit-2026-12-04.md M-9): a warhead bursts on the section where its path
@@ -70,16 +71,17 @@ test('M-8 a proximity burst that comes through carries the damage scale',()=>{
 
 // physics review 2026-12-04: the path was clipped to the hull's box (the parts' bounds) before the radial map was sampled, so a part of the
 // drawn model standing beyond that box (a turret's barrels, a fitting) could never be struck.
-test('a ship with a radial map is struck on its surface beyond the hull\'s box (the box clipped the path first)',()=>{
- const nLon=360,nLat=180,r=new Float32Array(nLon*nLat).fill(30),key='radial-probe-'+process.pid,t={key,p:{len:100,height:20,width:35},pos:[0,0,0],yaw:0},h=C.hullHalf(t.p);
- assert.ok(h[1]<25&&h[2]<25,'the box is lower and narrower than the surface: '+h);
- C.setHullRadial(key,{nLon,nLat,R:31,r});
- try{
-  const k=C.roundMeetsHull(t,[-100,25,0],[100,25,0]);assert.ok(k!=null,'25 m up, through the 30 m surface');
-  const x=-100+200*k;assert.ok(Math.abs(Math.abs(x)-Math.sqrt(30*30-25*25))<2,'where it meets the surface: '+x);
-  assert.ok(C.roundMeetsHull(t,[-100,0,27],[100,0,27])!=null,'27 m beside it');
-  assert.equal(C.roundMeetsHull(t,[-100,32,0],[100,32,0]),null,'2 m clear of the surface: a miss');
-  assert.ok(Math.abs(C.hullStrikeAt(t,[-100,25,0],[100,25,0])[1]-25)<1e-9,'the strike point');
- }finally{C.setHullRadial(key,null);}
- assert.equal(C.roundMeetsHull(t,[-100,25,0],[100,25,0]),null,'without the map: the box, as before');
+// 2026-12-26 expectation changed (#231, 「ミサイルなどの当たり判定を、方向ごとの距離の表やだ円体から、砲と同じ外面の三角形にそろえる」): the case before asked that a ship with a table of distances (C.setHullRadial) be struck on that surface.
+// The table no longer has a say in what a round strikes: the faces the guns' shots and the damage go by do. (It is still what two hulls touch by.)
+test('a ship is struck on the faces of its profile, whatever its box, its ellipsoid or the table of its distances say',()=>{
+ const s=C.newShip({L:300,W:120,H:80,assembly:true},'wedge');s.parts=[];s.fits=[];s.nextId=1;s.hullStructureVersion=1;s.armor={hull:0,cit:0,hullDens:4990,citDens:4990};s.zoning='decks';s.zoningVersion=1;C.placePart(s,'struct',[150,25,0],[300,120,50],{form:'wedge'},false);for(const f of ['top','bottom','fore','aft','port','stbd'])C.setPartFaceArmor(s,1,f,1,4990);
+ const p=C.fleetProfile(C.computeStats(s),s.name,s),key='faces-probe-'+process.pid,t={key,p,pos:[0,0,0],yaw:0},T=C.surfaceShell(p.surface),h=C.hullHalf(p);assert.ok(T.length>0);
+ // where a line meets those triangles first, worked out on its own
+ const first=(a,b)=>{const d=b.map((v,i)=>v-a[i]);let k=Infinity;for(let i=0;i<T.length;i+=9){const A=[T[i],T[i+1],T[i+2]],e=[0,1,2].map(j=>T[i+3+j]-A[j]),f=[0,1,2].map(j=>T[i+6+j]-A[j]),q=C.cross(d,f),D=C.dot(e,q);if(Math.abs(D)<1e-12)continue;const o=a.map((v,j)=>v-A[j]),u=C.dot(o,q)/D,w=C.cross(o,e),v=C.dot(d,w)/D,r=C.dot(f,w)/D;if(u>=-1e-9&&v>=-1e-9&&u+v<=1+1e-9&&r>=0&&r<=1)k=Math.min(k,r);}return k<Infinity?k:null;};
+ let seed=5,met=0,missed=0,boxOnly=0;const rnd=()=>(seed=(seed*1103515245+12345)&0x7fffffff)/0x7fffffff,check=()=>{for(let i=0;i<500;i++){const z=2*rnd()-1,g=6.283*rnd(),w=Math.sqrt(1-z*z),d=[w*Math.cos(g),z,w*Math.sin(g)],aim=h.map(v=>(2*rnd()-1)*v*1.25),a=aim.map((v,j)=>v-d[j]*900),b=aim.map((v,j)=>v+d[j]*900),k=first(a,b),q=C.roundMeetsHull(t,a,b);
+   if(k==null){assert.equal(q,null,'past the faces');missed++;if(aim.every((v,j)=>Math.abs(v)<h[j]))boxOnly++;}else{assert.ok(q!=null&&Math.abs(q-k)<1e-7,`${q} for ${k}`);const at=C.hullStrikeAt(t,a,b);assert.ok(at.every((v,j)=>Math.abs(v-(a[j]+(b[j]-a[j])*k))<1e-3));met++;}}};
+ check();assert.ok(met>100&&missed>100&&boxOnly>20,`${met} strike, ${missed} pass, ${boxOnly} of these through the box`);
+ C.setHullRadial(key,{nLon:360,nLat:180,R:201,r:new Float32Array(360*180).fill(200)});try{check();}finally{C.setHullRadial(key,null);}
+ // the place it moved from within the step counts: a round that hangs in space is struck by the hull that sweeps over it
+ const over=[0,h[1]+30,0];assert.equal(C.roundMeetsHull({...t,pos:[0,200,0]},over,over),null,'it lies below the hull now');assert.ok(C.roundMeetsHull({...t,pos:[0,200,0]},over,over,[0,0,0])!=null,'and the hull went through its place');
 });
