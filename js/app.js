@@ -19581,6 +19581,7 @@ function gsCount() {
   g.per = per; g.lost = lost;
  }
  for (const [id, f] of gs.cars) if (f.car.gone != null) { gs.cars.delete(id); gs.downed.set(id, f); gsFall(f.g, f); }
+ for (const [id, f] of gs.downed) if (trial.t - f.gone > GS.lie) gs.downed.delete(id);/* the shots that were on their way to it have come */
  for (const id of Object.keys(b.merged || {})) { gs.figs.delete(id); if (gs.follow === id) gs.follow = b.merged[id]; }
 }
 // 2026-12-26 The vehicles of a platoon are drawn where Core has each of them (Ground: u.line), one figure to a vehicle: it stays the same one when its platoon closes up, or takes in those that came down elsewhere, and the one that is lost is the one that falls.
@@ -19897,12 +19898,12 @@ function gdClose() {
 // vehicle whose record has not come is struck by hit points. What failed is asked for again the next time.
 const gdBuilt = new Set(), gdUnbuilt = () => Object.entries(YardFleetData.blueprints || {}).filter(([k, e]) => e.battle && !gdBuilt.has(k));let gdBuilding = null;
 const gdBodies = () => gdBuilding ||= (async () => {
- for (const [key, {battle: q}] of gdUnbuilt()) {
+ await Promise.all(gdUnbuilt().map(async ([key, {battle: q}]) => {
   try {
    const blob = await KSAssetCache.getBlob(new URL(q.url, document.baseURI).href, q.sha256), rec = JSON.parse(await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text());
-   if (rec.format !== 'ks-vehicle-battle' || rec.v !== 1 || rec.key !== key) throw Error('no battle record of this design');GD.body(key, rec);gdBuilt.add(key);
+   if (rec.format !== 'ks-vehicle-battle' || rec.v !== 1 || rec.key !== key) throw Error('no battle record of this design');await new Promise(k => setTimeout(k));/* a picture between: to read it and to make it ready take a while each */ GD.body(key, rec);gdBuilt.add(key);
   } catch (e) { console.warn('ground battle: no battle record', key, e?.message || e); }
- }
+ }));
  gdBuilding = null;
 })();
 // go() at once where all of it is there, else when it has come, or after four seconds without it.
@@ -20276,7 +20277,7 @@ function msLandingForces(st, L) {
   for (const q of sh.air || []) { const c = R.CRAFT[q.craft]; if (c && (c.role === 'bomber' || c.role === 'gunship' || c.role === 'transport' && c.strike >= 12)) air += q.n || 0; } }
  return {forces, lift, craft, air: Math.min(12, Math.ceil(air / 4))};
 }
-function msLandingStart(sys, auto) { const st = MS;if (st) gdWhenBuilt(() => { if (MS === st && titleState.panel === 'msn' && !GV.mode) msLandingGo(sys, auto); }); }
+function msLandingStart(sys, auto) { const st = MS, at = titleState.panel;if (st) gdWhenBuilt(() => { if (MS === st && titleState.panel === at && !GV.mode) msLandingGo(sys, auto); }); }
 function msLandingGo(sys, auto) {
  const st = MS;if (!st) return;const L = msLandingInfo(st, sys);if (!L.can) { toast(esc(L.why || '揚陸できません')); return; }
  const F = msLandingForces(st, L), g = Galaxy.BY[sys], foe = L.owner && R.FACTIONS[L.owner] ? L.owner : 'neutral';

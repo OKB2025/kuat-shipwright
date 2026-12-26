@@ -29085,7 +29085,7 @@ function body(ref, rec) {
  if (h) strike(C.fleetUnit('', ref, p, 0), h, 5e-7/* 500 kt: it goes in */, 1, rand, 0);BODIES.set(ref, p);return p;
 }
 // The guns of a platoon's weapon that can still fire, and the sum of f over all its guns.
-const upOf = (q, g) => q.v ? g.reduce((n, m) => n + (q.v.mods[m] > 0 ? 1 : 0), 0) : g.length;
+const upOf = (q, g) => q.v ? g.reduce((n, m) => n + (m < 0 || q.v.mods[m] > 0 ? 1 : 0), 0) : g.length;/* m: the module a gun is; one that is none (-1) is not shot away */
 const gunsUp = (u, i) => u.body ? u.line.reduce((n, q) => n + upOf(q, u.body.guns[i]), 0) : u.prof.weapons[i].count * u.n;
 const armsOf = (u, f) => u.body ? u.prof.weapons.reduce((n, w, i) => n + f(w) * gunsUp(u, i), 0) : u.prof.weapons.reduce((n, w) => n + f(w) * w.count, 0) * u.n;
 // The guns of the vehicles that are there: those that can still fire, and all; and how many vehicles' worth of them is lost.
