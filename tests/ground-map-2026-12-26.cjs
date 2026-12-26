@@ -26,8 +26,8 @@ test('a battalion is its companies and the platoons that go with it; what goes w
  // Before the start a platoon goes with another battalion, or none; not once its first vehicle is down.
  const u = all.find(u => u.line);assert.equal(G.attach(b, u.id, 2), true);assert.ok(G.groups(b, 0).find(q => q.bi === 2).units.includes(u));assert.equal(G.attach(b, u.id, null), true);assert.ok(G.groups(b, 0).find(q => q.bi == null).units.includes(u));assert.equal(G.attach(b, u.id, 9), false);
  G.attach(b, u.id, 1);G.start(b);assert.equal(G.attach(b, u.id, 0), false);assert.equal(u.bn, 1);
- // Those of no regiment are one group.
- const d = G.createBattle({seed: 3, planet: {kind: 2}, land: flat, sides: [{faction: 'empire', role: 'attack', forces: [{kind: 'inf', name: 'x', troops: 20}], lift: null}, {faction: 'cis', role: 'defend', forces: G.garrison('cis', 2, {fort: 2})}]});assert.deepEqual(plain(G.groups(d, 1).map(q => q.name)), ['守備隊', '防御陣地']);assert.equal(G.groups(d, 0)[0].name, 'その他の部隊');
+ // Those of no regiment go by the objective they hold: one tap does not take the garrisons of all three.
+ const d = G.createBattle({seed: 3, planet: {kind: 2}, land: flat, sides: [{faction: 'empire', role: 'attack', forces: [{kind: 'inf', name: 'x', troops: 20}], lift: null}, {faction: 'cis', role: 'defend', forces: G.garrison('cis', 2, {fort: 2})}]});const h = G.groups(d, 1);assert.deepEqual(plain(h.map(q => q.name)), ['守備隊（目標A）', '守備隊（目標B）', '守備隊（目標C）', '防御陣地']);for (const q of h.slice(0, 3)) assert.ok(q.units.length && q.units.every(u => u.home === q.home && u.kind !== 'fort'));assert.equal(G.groups(d, 0)[0].name, 'その他の部隊');
 });
 test('a battalion sent to a place keeps its order: nobody in another’s place, nobody where its kind cannot be, twice the same', () => {
  for (const [land, kind] of [[flat, 2], [landOf(8), 8], [landOf(4), 4]]) {
@@ -68,7 +68,7 @@ test('a finger takes the nearest sign within 22 pixels; a second tap takes its w
  const us = own(b);us.forEach((u, i) => u.pos = [200 + (i % 8) * 200, 500 + Math.floor(i / 8) * 200]);const draw = () => run('GV.marks=gdMarks(B,(u,p)=>[p[0],p[1]])'), sel = () => [...run('[...GV.sel]')];draw();
  const u = us.find(u => u.kind === 'inf'), [x, y] = u.pos;run(`gdTap(${x + 21},${y - 21})`);assert.deepEqual(sel(), [u.id]);assert.equal(u.order.type, 'hold');run(`gdTap(${x + 3},${y})`);const g = G.groups(b, 0).find(q => q.units.includes(u));assert.deepEqual(sel().sort(), plain(g.units.map(u => u.id)).sort());run(`gdTap(${x},${y})`);assert.deepEqual(sel(), [u.id], 'a third the unit again');run(`gdTap(${x},${y})`);
  run('gdTap(1100,1500)');for (const v of g.units) assert.equal(v.order.type, 'move', v.name);assert.ok(us.filter(v => !g.units.includes(v)).every(v => v.order.type === 'hold'));
- assert.equal(run(`gdPickMark(${x + 23},${y})`), null);
+ for (const [dx, dy, on] of [[21, 0, 1], [0, 21, 1], [0, -21, 1], [-21, 21, 1], [23, 0, 0], [0, 23, 0], [0, -23, 0]]) assert.equal(!!run(`gdPickMark(${x + dx},${y + dy})`), !!on, `${dx}, ${dy}`);
  // Two signs within reach of the finger: the nearer.
  us[1].pos = [x + 40, y];draw();const q = run(`gdPickMark(${x + 24},${y})`);assert.equal(q?.us[0].id, us[1].id);
 });
@@ -129,13 +129,76 @@ test('the ground of the map: contour lines at their heights, water where it is w
 });
 test('every text of the map and its list reads in English, and every state of a unit has a word', () => {
  const jp = /[぀-ヿ㐀-鿿]/, english = s => { const e = t(s);assert.doesNotMatch(e, jp, `${s} => ${e}`);assert.doesNotMatch(e, /Medium|Squadron/, `${s} => ${e}`);return e; };
- const states = [...new Set([...fs.readFileSync(path.join(root, 'js/core.js'), 'utf8').match(/\nfunction doing\(b, u\) \{[\s\S]*?\n\}/)[0].matchAll(/'(\w+)'/g)].map(m => m[1]))].filter(k => !['attack', 'capture'].includes(k)), words = run('GD_DOING');for (const k of states) assert.ok(words[k], k);
+ const states = [...new Set([...fs.readFileSync(path.join(root, 'js/core.js'), 'utf8').match(/\nfunction doing\(b, u\) \{[\s\S]*?\n\}/)[0].matchAll(/['"`](\w+)['"`]/g)].map(m => m[1]))].filter(k => !['attack', 'capture'].includes(k)), words = run('GD_DOING');assert.ok(states.length >= 9, `${states}`);for (const k of states) assert.ok(words[k], k);
  for (const w of Object.values(words)) for (const n of ['144 名', '4 両', '9 部隊を選択中']) english(`${n} · ${w}`);
  const b = regiment();for (const g of G.groups(b, 0)) { english(g.name);english(`${g.reg} · ${g.units.length} 部隊`);for (const u of g.units) english(run(`gdShortName`)(u)); }
- for (const f of Object.values(G.FORMS)) { english(f);english(`隊形：${f}`); }
- for (const s of ['等高線 25 m', '縦向き', '横向き', '付ける大隊', '隊形', '防御陣地', '守備隊', 'その他の部隊', ...[...app.slice(from, to).matchAll(/T\('([^']*(?:大隊|手前まで)[^']*)'\)/g)].map(m => m[1])]) english(s);
+ for (const f of Object.values(G.FORMS)) english(f);
+ const said = [...app.slice(from, to).matchAll(/T\((['`])((?:(?!\1).)*(?:大隊|手前まで|届いて)(?:(?!\1).)*)\1\)/g)].map(m => m[2].replace(/\$\{[^}]*\}/g, '3'));assert.ok(said.length >= 5, `${said}`);
+ for (const s of ['等高線 25 m', '縦向き', '横向き', '付ける大隊', '隊形', '防御陣地', '守備隊', '守備隊（目標B）', 'その他の部隊', ...said]) english(s);
 });
 test('a phone held upright has the ground battle upright, unless its player turned it', () => {
  run('gdTurn()');assert.ok(body.has('gnd-up'));run('gdTurn(true)');assert.ok(!body.has('gnd-up'));run('gdTurn()');assert.ok(!body.has('gnd-up'), 'kept');run('gdTurn(false)');assert.ok(body.has('gnd-up'));
  assert.match(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /classList\.contains\('gnd-up'\)/);assert.match(app, /classList\.remove\('gnd-on', 'gnd-up'\)/, 'the rest of the game as it was');
+});
+// ---------- 2026-12-26, what the second look at this change found ----------
+const depth = us => { let d = 0;for (const a of us) for (const z of us) d = Math.max(d, hyp(a.pos[0] - z.pos[0], a.pos[1] - z.pos[1]));return d; };
+test('several under one order go at the pace of the slowest, one by itself at its own', () => {
+ const b = regiment();G.start(b);const all = own(b), g = G.groups(b, 0).find(q => q.units.some(u => u.key === 'speeder') && q.units.some(u => u.kind === 'inf')), ids = g.units.map(u => u.id), got = () => ids.map(i => b.units.find(u => u.id === i));
+ G.order(b, ids, {type: 'move', to: [1500, 1000]});b.go(1200);assert.ok(got().every(u => !u.moving));const rest = depth(got()), mid = [0, 1].map(k => got().reduce((n, u) => n + u.pos[k], 0) / ids.length);
+ G.order(b, ids, {type: 'move', to: [mid[0], mid[1] - 700]});assert.equal(new Set(got().map(u => u.order.pace)).size, 1);let most = 0;for (let i = 0; i < 25; i++) { b.go(10);most = Math.max(most, depth(got())); }assert.ok(most < rest * 1.5 + 60, `${most} m deep on its way, ${rest} m at rest`);assert.ok(got().every(u => hyp(u.pos[0] - u.order.to?.[0], u.pos[1] - u.order.to?.[1]) > 20 || !u.moving), 'none of them long there before the others');
+ const u = all.find(u => u.key === 'speeder');G.order(b, [u.id], {type: 'move', to: [u.pos[0], u.pos[1] + 400]});assert.equal(u.order.pace, undefined);const at = [...u.pos];b.go(20);assert.ok(hyp(u.pos[0] - at[0], u.pos[1] - at[1]) > 200, 'a platoon by itself is fast');
+ // The way it goes for the objective, too; and the AI's own force does not change with it.
+ G.order(b, ids, {type: 'capture', obj: 1});assert.ok(got().every(u => u.order.pace > 0));
+});
+test('a short move, and one to the rear, leave the battalion facing as it does; a long one turns it', () => {
+ const b = regiment();G.start(b);const us = G.groups(b, 0)[0].units, ids = us.map(u => u.id);G.order(b, ids, {type: 'move', to: [1500, 1000]});b.go(1200);const h = us.reduce((n, u) => [n[0] + Math.cos(u.heading), n[1] + Math.sin(u.heading)], [0, 0]), a = Math.atan2(h[1], h[0]), mid = [0, 1].map(k => us.reduce((n, u) => n + u.pos[k], 0) / us.length), go = (d, off) => { const to = [mid[0] + Math.cos(a + off) * d, mid[1] + Math.sin(a + off) * d];return G.arrange(b, us, to).map((p, i) => hyp(p[0] - us[i].pos[0], p[1] - us[i].pos[1])); };
+ for (const [d, off] of [[80, Math.PI / 2], [80, Math.PI], [300, Math.PI], [80, 0]]) for (const m of go(d, off)) assert.ok(Math.abs(m - d) < 40, `${d} m at ${off}: one of them goes ${m} m`);
+ assert.ok(Math.max(...go(600, Math.PI / 2)) - Math.min(...go(600, Math.PI / 2)) > 60, 'to the side it wheels');
+});
+test('vehicles that go after their platoon stay part of it when the battalion gets an order, and when the AI takes it back', () => {
+ for (const o of [{type: 'capture', obj: 1}, {type: 'move', to: [1500, 600]}, {type: 'hold'}]) {
+  const b = regiment();G.start(b);b.sides[0].assist = true;const [p, q] = own(b).filter(u => u.key === 'atst');q.join = p.id;q.order = {type: 'join'};const bn = G.groups(b, 0).find(g => g.units.includes(p)).units.map(u => u.id), n = p.n + q.n, at = hyp(p.pos[0] - q.pos[0], p.pos[1] - q.pos[1]);
+  G.order(b, [...new Set([...bn, q.id])], o);assert.equal(q.order.type, 'join', o.type);assert.equal(p.order.type, o.type);assert.equal(q.byHand, true);for (let i = 0; i < 900 && b.units.includes(q); i++) b.go(1);assert.ok(!b.units.includes(q), `${o.type}: still by itself, ${at} m at first`);assert.equal(p.n, n);
+ }
+ // By itself it goes where it is told; given back, it goes after its platoon again.
+ const b = regiment();G.start(b);b.sides[0].assist = true;const [p, q] = own(b).filter(u => u.key === 'atst');q.pos = [300, 300];G.lineUp(b, true);q.join = p.id;G.order(b, [q.id], {type: 'capture', obj: 1});assert.equal(q.order.type, 'capture');G.order(b, [q.id], {type: 'auto'});assert.equal(q.order.type, 'join');
+});
+test('a platoon that has stood for minutes takes the formation it is told to', () => {
+ const b = regiment();G.start(b);for (const [i, key] of ['speeder', 'atst', 'atat'].entries()) own(b).find(u => u.key === key).pos = [500 + i * 900, 700];/* clear of the others, */for (const u of own(b)) u.sight = 300;/* and nothing to fire on */G.lineUp(b, true);b.go(90);assert.ok(!b.result);for (const key of ['speeder', 'atst', 'atat']) { const u = own(b).find(u => u.key === key);for (const kind of ['column', 'abreast']) { assert.equal(G.formation(b, [u.id], kind), 1);b.go(300);assert.ok(u.form.lag <= G.FORM.near, `${key} ${kind}: ${u.form.lag} m from its place`);assert.equal(G.doing(b, u), 'hold'); } }
+});
+test('at an objective: later ones stand behind those that are there, each says that it is there, and where water shuts it off that there is no way', () => {
+ const b = regiment();G.start(b);const g = G.groups(b, 0).filter(q => q.bi != null).slice(0, 3);for (const q of g) G.order(b, q.units.map(u => u.id), {type: 'capture', obj: 1});const us = g.flatMap(q => q.units), at = us.map(u => u.order.off), men = us.filter(u => u.kind === 'inf').map(u => u.order.off), cars = us.filter(u => u.line).map(u => u.order.off);
+ assert.equal(new Set(men.map(String)).size, men.length, 'every company a place of its own');assert.equal(new Set(cars.map(String)).size, cars.length);assert.ok(at.every(Boolean));G.order(b, g[0].units.map(u => u.id), {type: 'capture', obj: 1});assert.deepEqual(plain(us.map(u => u.order.off)), plain(at), 'the same order again: the same places');
+ // Two regiments at one objective: those far out are at their places.
+ const two = G.createBattle({seed: 5, planet: {kind: 2}, land: flat, sides: [{faction: 'empire', role: 'attack', forces: G.forcesFromRegiments([R.makeRegiment('empire', '第1連隊'), R.makeRegiment('empire', '第2連隊')], 'empire', 'A'), lift: null}, {faction: 'cis', role: 'defend', forces: [{kind: 'inf', name: '守備', troops: 10}]}]}), foe = two.units.find(u => u.side === 1);
+ G.start(two);const ids = own(two).map(u => u.id);G.order(two, ids, {type: 'capture', obj: 1});for (let i = 0; i < 3000 && !two.result; i++) { foe.pos = [2995, 5];foe.sight = 1;foe.sup = 1;G.step(two, 1); }const says = {};for (const u of own(two)) if (!u.moving && u.path?.length < 2 && hyp(u.goal[0] - u.pos[0], u.goal[1] - u.pos[1]) <= 15) says[G.doing(two, u)] = (says[G.doing(two, u)] || 0) + 1;assert.ok(says.take > 30, JSON.stringify(says));assert.ok(!says.shut && !says.noway, JSON.stringify(says));
+ // An island in deep water.
+ const ring = {at: (x, y) => { const d = hyp(x - 1500, y - 900);return d > 200 && d < 420 ? [60, 100] : [100, null]; }}, c = regiment(ring);c.map.objectives[0].pos = [1500, 900];G.start(c);c.go(2);const few = own(c).filter(u => u.kind === 'inf').slice(0, 4);G.order(c, few.map(u => u.id), {type: 'capture', obj: 0});c.go(1200);for (const u of few) assert.equal(G.doing(c, u), 'noway', u.name);
+});
+test('at the edge of water and cliffs they stand beside one another too', () => {
+ for (const [name, at, to] of [['a lake', (x, y) => hyp(x - 1500, y - 1000) < 400 ? [60, 100] : [100, null], [1500, 1000]], ['a pond', (x, y) => hyp(x - 1500, y - 1000) < 120 ? [60, 100] : [100, null], [1480, 1010]]]) {
+  const b = regiment({at});G.start(b);b.go(2);const us = G.groups(b, 0)[0].units;G.order(b, us.map(u => u.id), {type: 'move', to});for (let i = 0; i < us.length; i++) { const c = cellAt(...us[i].order.to);assert.ok(!(b.map.deep[c] > (us[i].prof?.wade ?? 1.2)), `${name}: ${us[i].name} in the water`);for (let j = 0; j < i; j++) assert.ok(hyp(us[i].order.to[0] - us[j].order.to[0], us[i].order.to[1] - us[j].order.to[1]) >= 65, `${name}: ${us[i].name} and ${us[j].name}`); }
+ }
+});
+test('a second tap on the same place takes the battalion even where the map has moved; an objective is its ring, whoever stands there; a word where an order does not arrive', () => {
+ const b = regiment();G.start(b);b.go(2);context.B = b;run('GV.b=B;GV.mode="battle";GV.sel=new Set();GV.near=new Map();GV.multi=false;GV.cmd="move";GV.hit=null;GV.spectate=false;DY=0;GV.v={k:1,p:(x,y)=>[x,y+DY],w:(x,y)=>[x,y-DY]};');
+ const us = own(b), draw = () => run('GV.marks=gdMarks(B,(u,p)=>GV.v.p(p[0],p[1]))'), sel = () => [...run('[...GV.sel]')];us.forEach((u, i) => u.pos = [200 + (i % 8) * 200, 500 + Math.floor(i / 8) * 200]);draw();const u = us.find(u => u.kind === 'inf'), [x, y] = u.pos, g = G.groups(b, 0).find(q => q.units.includes(u));
+ run(`gdTap(${x},${y})`);assert.deepEqual(sel(), [u.id]);run('DY=43');draw();run(`gdTap(${x + 3},${y - 4})`);assert.deepEqual(sel().sort(), plain(g.units.map(u => u.id)).sort(), 'the row under the map came and went');assert.ok(us.every(v => v.order.type === 'hold'));
+ // Later, or beside it, a tap is what it is.
+ run('DY=0');draw();run(`gdTap(${x},${y})`);assert.deepEqual(sel(), [u.id]);run('GV.hit.t-=2000;DY=60');draw();run(`gdTap(${x},${y})`);assert.equal(u.order.type, 'move');
+ // The ring of an objective with a company and a gun position of the enemy in it.
+ run('DY=0');const o = b.map.objectives[1], foe = b.units.find(u => u.side === 1);us[1].pos = [...o.pos];foe.pos = [o.pos[0] + 40, o.pos[1]];b.sides[0].vis.add(foe.id);draw();for (const p of [o.pos, foe.pos, [o.pos[0], o.pos[1] + 100]]) { u.order = {type: 'hold'};run(`GV.sel=new Set(['${u.id}']);GV.cmd='capture';gdTap(${p[0]},${p[1]})`);assert.equal(u.order.type, 'capture');assert.equal(u.order.obj, o.id);assert.equal(run('GV.cmd'), 'move'); }run(`gdTap(${us[1].pos[0]},${us[1].pos[1]})`);assert.deepEqual(sel(), [us[1].id], 'else the sign');
+ // One that has not landed.
+ const late = us[2];late.n = 0;late.pending = 100;late.landed = false;run(`said.length=0;GV.sel=new Set(['${u.id}','${late.id}']);GV.hit=null;gdTap(2300,1500)`);assert.equal(u.order.type, 'move');assert.equal(late.order.type, 'hold');assert.match(run('said.join()'), /1 unit/);
+});
+test('the signs: ours a blue box, the enemy’s a red diamond, both of the size a finger’s place is laid about; an enemy last seen as strong as it was then', () => {
+ const b = regiment();G.start(b);b.go(2);context.B = b;run('GV.b=B;GV.sel=new Set();GV.near=new Map();GV.spectate=false;');
+ const rec = () => { const l = [], s = {};return {l, ctx: new Proxy(s, {get: (o, k) => k in o ? o[k] : (...a) => { l.push([k, ...a, {fill: s.fillStyle, stroke: s.strokeStyle, alpha: s.globalAlpha}]);return {width: 30}; }})}; }, draw = (q, f = 'gdMark') => { const r = rec();context.Q = q;context.CTX = r.ctx;run(`${f}(CTX,Q)`);return r.l; }, S = run('GD_SIGN'), col = run('GD_COL');
+ const u = own(b).find(u => u.kind === 'inf'), foe = b.units.find(u => u.side === 1), a = draw({x: 100, y: 100, side: 0, us: [u]}), box = a.find(c => c[0] === 'rect');assert.deepEqual(box.slice(1, 5), [100 - S.w / 2, 100 - S.h / 2, S.w, S.h]);assert.ok(S.w >= 20 && S.h >= 12);assert.ok(a.some(c => c[0] === 'stroke' && c.at(-1).stroke === col.own));
+ const z = draw({x: 100, y: 100, side: 1, us: [foe]});assert.ok(!z.some(c => c[0] === 'rect'));const i = z.findIndex(c => c[0] === 'moveTo'), pts = z.slice(i, i + 4);assert.deepEqual(pts.map(c => c[0]), ['moveTo', 'lineTo', 'lineTo', 'lineTo']);assert.equal(z[i + 4][0], 'closePath');assert.deepEqual(pts.map(c => [Math.sign(c[1] - 100), Math.sign(c[2] - 100)]), [[0, -1], [1, 0], [0, 1], [-1, 0]]);assert.ok(pts.every(c => hyp(c[1] - 100, c[2] - 100) >= 12));assert.ok(z.some(c => c[0] === 'stroke' && c.at(-1).stroke === col.foe));assert.notEqual(col.own, col.foe);
+ // How many: after all of the signs. Why it stands: under its sign, not where that is off the screen.
+ const car = own(b).find(u => u.line && u.n > 1);assert.ok(draw({x: 100, y: 100, side: 0, us: [car]}, 'gdTally').some(c => c[0] === 'fillText' && c[1] === '×' + car.n));assert.equal(draw({x: 100, y: 100, side: 0, us: [u]}, 'gdTally').length, 0);car.form.lag = 50;run(`GV.sel=new Set(['${car.id}']);GV.v={W:374,H:500}`);assert.ok(draw({x: 370, y: 100, side: 0, us: [car]}, 'gdWhy').some(c => c[0] === 'fillText'));assert.equal(draw({x: 390, y: 100, side: 0, us: [car]}, 'gdWhy').length, 0);
+ // The enemy goes out of sight with ten men; what befalls it there is not shown, that it falls where it is seen is.
+ const sd = b.sides[0], faint = () => run('gdMarks(B,(u,p)=>p)').find(q => q.faint);foe.pos = [u.pos[0], u.pos[1] - 100];foe.sight = 1;foe.n = foe.n0 = 5000;/* it is not shot down in these few seconds */for (const v of own(b)) v.sight = 600;G.step(b, 1);assert.ok(sd.vis.has(foe.id));for (let i = 0; i < 8; i++) { foe.pos = [2995, 5];foe.sup = 1;G.step(b, 1); }assert.ok(!b.result && !sd.vis.has(foe.id));/* what has fired is known of for 6 s */let q = faint();const n = q.n;assert.ok(n > 4000 && n <= 5000);assert.ok(Math.abs(q.f - n / foe.n0) < 1e-9);foe.n = 1;q = faint();assert.equal(q.n, n);assert.ok(Math.abs(q.f - n / foe.n0) < 1e-9);
+ const other = Object.assign(structuredClone(plain(foe)), {id: 'uX', n: 5000, n0: 5000, landed: true, pos: [u.pos[0], u.pos[1] - 100]});b.units.push(other);foe.n = 0;assert.ok(faint(), 'lost where nobody saw it');foe.n = 5000;b.go(2);/* they look about every 2 s */assert.ok(sd.vis.has('uX'));other.n = 0;b.go(2);assert.ok(!b.result);assert.equal(sd.seen.get('uX').over, true);assert.ok(!run('gdMarks(B,(u,p)=>p)').some(q => q.faint && q.us[0].id === 'uX'), 'seen to fall');
 });
