@@ -875,7 +875,7 @@ async function handleBuild(job) {
   ship = b; shipGen++; stateGen = null; hullKey = ''; lastInfo = null; lastOverlap = '';
   const state = settledState = C.publicJSON(ship);
   post({type: 'built', id: job.id, key: job.key, state, ms: now() - t0, src});
-  if (src === 'built') diskPut({id: 'k:' + job.key, state});
+  if (src === 'built' && !C.solidFault()) diskPut({id: 'k:' + job.key, state});
 }
 
 let trialHold = null;
@@ -967,7 +967,7 @@ const recShip = (rec) => rec.d || (rec.d = rehydrate(rec.state, rec.paint, rec.c
 // worked out for it (they take some 40 s for an AT-AT, its model 5). Its middle is the ship's own, so the model is kept apart (|p) from the others.
 function handleCraftPrice(job){
  const d=C.deserialize(job.design);C.remount(d, {keepFitPose: true}); C.syncCompartments(d);/* 2026-11-25 (user「区画より先に砲を乗せる形にして」): the guns are mounted first and the compartments derived once; deriving them before as well gave the same ship in every example checked (docs/benchmarks/build-profile-2026-11-25/order-21-examples.md) */
- const stats=C.computeStats(d);post({type:'craftPrice',id:job.id,price:{...C.designCost(stats),costBy:stats.costBy,crewCount:stats.crew,version:C.COST_MODEL.version}});
+ const stats=C.computeStats(d);post({type:'craftPrice',id:job.id,price:{...C.designCost(stats),costBy:stats.costBy,crewCount:stats.crew,version:C.COST_MODEL.version,...(stats.olderSolids?{olderSolids:true}:{})}});
 }
 // (A plain function: the fleet job itself waits on the disk cache.)
 function handleFleet(job) { return fleetJob(job); }
@@ -1045,7 +1045,9 @@ async function fleetJob(job) {
   let displayStats = null, geometry = null, stored = null, gid = null;
   const transfer = [], records = [], identity = JSON.stringify(serial);
   if (!lite && (stats || rec.displayStats)) { if (!rec.displayStats) { rec.displayStats = statsOut(stats, recShip(rec)); save = true; } displayStats = rec.displayStats; }
-  if (derived && displayStats && profile) await derivedPut(derived, profile, displayStats);
+  // 2026-12-26 #191 Where the library for solids cannot be used, the figures come from the older calculation. They serve this session and are stored nowhere: neither store's key tells them from the others.
+  const keep = !C.solidFault();
+  if (derived && displayStats && profile && keep) await derivedPut(derived, profile, displayStats);
   if (!job.statsOnly) {
     gid = 'g|' + rec.cacheId + (job.trial ? '|t' : job.picture ? '|p' : '|m');
     stored = await diskGet(gid) || (job.picture ? await diskGet('g|' + rec.cacheId + '|m') : null);
@@ -1080,7 +1082,7 @@ async function fleetJob(job) {
     records.push(main);
     if (rec.alias !== rec.cacheId) records.push({id: rec.alias, alias: rec.cacheId});
   }
-  const cacheSaved = records.length ? await diskPutMany(records) : !!stored || src === 'disk';
+  const cacheSaved = records.length ? keep && !C.solidFault()/* the model as well: it is asked for in between */ && await diskPutMany(records) : !!stored || src === 'disk';
   if (job.prepareOnly && job.silent) post({type:'fleet',id:job.id,src,cacheSaved,geoCached:!!stored,ms:now()-t0,profileSrc});
   // profileKnown/statsKnown: the page already holds this design's profile or figures (same design, same engine).
   else if (job.statsOnly) post({type: 'fleet', id: job.id, stats: inSpace?.displayStats || displayStats, profile: job.profileKnown ? null : inSpace?.profile || profile, design: serial, ms: now() - t0, src, cacheSaved, profileSrc});

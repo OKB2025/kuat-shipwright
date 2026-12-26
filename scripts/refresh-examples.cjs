@@ -97,6 +97,7 @@ function worker(root,key,out){
   fs.writeFileSync(path.join(out,key+'.craft.json'),JSON.stringify({...figures,blueprintSha256:F.sha(F.stable(blueprint))}));}
  if(vehicle){fs.writeFileSync(path.join(out,key+'.ground.json'),groundRaw(C,blueprint,loadedStats()));fs.writeFileSync(path.join(out,key+'.battle.json'),battleRaw(C,key,blueprint,loadedStats()));}
  if(G.stable(sources)!==G.stable(G.sourceHashes(root)))throw Error('Model sources changed while building '+key);
+ if(C.solidFault())throw Error('The library for solids failed while building '+key+': its figures come from the older calculation');
  fs.writeFileSync(path.join(out,key+'.blueprint.json'),JSON.stringify(blueprint));
  fs.writeFileSync(path.join(out,key+'.row.json'),JSON.stringify({entry,sources}));
  if(prepared)fs.writeFileSync(path.join(out,key+'.prepared.json'),JSON.stringify(prepared,E.preparedReplacer));

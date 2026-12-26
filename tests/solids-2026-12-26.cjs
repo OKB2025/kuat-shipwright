@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),cryp
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),read=f=>fs.readFileSync(path.join(root,f),'utf8'),MARK='surfaceCopyIdentity, surfaceCaptureConfig,';
 function load(before=''){
  const cx=vm.createContext({console});if(before)vm.runInContext(before,cx);for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js'])vm.runInContext(read(f),cx,{filename:f});
- const src=read('js/core.js');assert.equal(src.split(MARK).length,2);vm.runInContext(src.replace(MARK,MARK+' SOLIDS:{solidMesh,solidSkin,SOLID_NONE,solidSound,zoneHostVolume,podUnionScale,REFERENCE_ASSETS,solidCommon,solidJoined,solidLeft,structuralAdded,meshVolume,structuralMaterial,engineSupportMaterial,surfacePatches,solidMeshArea,hullStructureGeometry},'),cx,{filename:'js/core.js'});
+ const src=read('js/core.js');assert.equal(src.split(MARK).length,2);vm.runInContext(src.replace(MARK,MARK+' SOLIDS:{solidMesh,solidSkin,SOLID_NONE,solidSound,zoneHostVolume,podUnionScale,REFERENCE_ASSETS,solidCommon,solidJoined,solidLeft,structuralAdded,meshVolume,structuralMaterial,engineSupportMaterial,surfacePatches,solidMeshArea,hullStructureGeometry,solidRemains},'),cx,{filename:'js/core.js'});
  return {C:vm.runInContext('Core',cx),cx,...vm.runInContext('Core.SOLIDS',cx)};
 }
 const K=load(),near=(a,b,why='',e=1e-6)=>assert.ok(Math.abs(a-b)<=Math.max(e,Math.abs(b)*e),`${why}: ${a} against ${b}`);
@@ -161,6 +161,20 @@ test('without the library neither the engine mounts\' supports nor the armour be
  const added=()=>[...old.engineSupportMaterial(s)].map(e=>e.volume),kept=added();assert.deepEqual(kept,JSON.parse(before).steps,'the stored volumes are used');const mount=s.parts.find(p=>p.engineMountSupport);mount.c[0]-=1;
  const moved=added();assert.notDeepEqual(moved,kept,'worked out again for the engine in its new place');const after=old.C.serialize(s).structuralMaterial?.supports;assert.ok(!after||JSON.stringify(after)===before,'as stored, or none');assert.ok(!old.solidSound());
  const t=bundled(old,'walker_landing_craft'),h=t.hatches.find(q=>old.C.isSlidingHatch(t,q));assert.ok(h);h.open=1;delete t._armoredRecord;const area=old.C.armoredMaterialArea(t,0);assert.ok(area>0);assert.equal(old.C.serialize(t).armoredMaterial,undefined,'worked out, not recorded');
+});
+test('the record of a craft taken aboard says that its figures were worked out without the library; where there is one they are worked out again, once',()=>{
+ const old=load(NO_WASM),warn=console.warn;console.warn=()=>{};try{const of=k=>{const s=bundled(k,'tie_in_remodel');delete s._structuralRecord;delete s.structuralMaterial;return JSON.parse(JSON.stringify(k.C.designCraftSnapshot(k.C.serialize(s),k.C.computeStats(s),'x')));},into=(k,r)=>JSON.parse(JSON.stringify(k.C.cleanDesignCraft(vm.runInContext('('+JSON.stringify(r)+')',k.cx))));
+  const there=of(old),here=of(K);assert.equal(there.craft.olderSolids,true);assert.equal('olderSolids' in here.craft,false);
+  assert.deepEqual(into(old,there),there,'kept as it is, with its mark, where it was made');const again=into(K,there);assert.deepEqual(again.craft,into(K,here).craft,'the figures of the library');assert.equal('olderSolids' in again.craft,false);
+  // The power figures of a record are worked out from its design wherever it is read, so one made with the library that is read (and may be saved) without it is marked as well, and comes out as it was.
+  const read=into(old,again);assert.equal(read.craft.olderSolids,true);assert.equal(read.craft.mass,again.craft.mass);assert.deepEqual(into(K,read),again);
+ }finally{console.warn=warn;}
+});
+test('a body that the library refuses is worked out the older way alone; those after it are not',()=>{
+ const k=load(),boxes=[box([0,0,0],[10,10,10]),box([5,0,0],[15,10,10]),box([12,0,0],[20,10,10]),box([18,0,0],[30,10,10])].map(T=>own(k,T)),want=[0,1,2,3].map((_,i)=>[1000,500,500,1000][i]);
+ vm.runInContext(`{const m=SolidLibrary.get(),f=m.Manifold.difference;globalThis.__n=[];m.Manifold.difference=function(...a){__n.push(1);if(__n.length===1){const e=Error('refused');e.name='ManifoldError';throw e;}return f.apply(this,a);};}`,k.cx);
+ const list=vm.runInContext('(a=>Array.from(a))',k.cx)(boxes.map((T,i)=>vm.runInContext('((T,under)=>({T,under:Array.from(under)}))',k.cx)(T,boxes.slice(0,i)))),out=[...k.solidRemains(list)];
+ assert.equal(out[0],1000);assert.equal(out[1],null,'refused');near(out[2],want[2],'after it');near(out[3],want[3],'after it');assert.ok(k.solidSound());assert.equal(k.cx.__n.length,3);
 });
 test("a hangar's end flush with the hull's shut door is the door's face, not a second one (Walker Landing Craft)",()=>{
  // Its fore face of 514.80 m2 stood 509.03 m2 open behind the 489.06 m2 of the door: the sheets of a door are no part of the hull's solid.
