@@ -12346,9 +12346,9 @@ Object.assign(root.KS_EN.messages,{
  "アクチュエーターの大きさ": "Actuator Size",
  "車輪の大きさ": "Wheel Size",
  "円形の関節。構造物とつないで脚を組む。向きは回転で変える（自分では動かない）。支えられる重さ・使う電力・地上での速さはまだ計算しない。": "A round joint. Join it with structures to build a leg. Turn it with the rotate tool (it does not move by itself). The weight it carries, its power use and speed on the ground are not calculated yet.",
- "車体や脚の先に付ける車輪。車軸は常に車体の左右方向。支えられる重さ・使う電力・地上での速さはまだ計算しない。": "A wheel for the body or the end of a leg. Its axle always runs across the vehicle. The weight it carries, its power use and speed on the ground are not calculated yet.",
+ "車体や脚の先に付ける車輪。車軸は常に車体の左右方向。ノズルも歩ける脚もない車両は、3 つ以上の車輪か、左右 1 つずつの車輪で走る。速さは車輪の大きさで決まる。支えられる重さと使う電力はまだ計算しない。": "A wheel for the body or the end of a leg. Its axle always runs across the vehicle. A vehicle without nozzles or legs that walk drives on three or more wheels, or on one on each side. The size of the wheels sets its speed. The weight they carry and the power they use are not worked out yet.",
  "タップした面に半分沈めて据える円形の関節です。外側の面に構造物を置き、その先にまた置いて脚を組みます。向きは置いた後に回転で変えます。支えられる重さ・使う電力・地上での速さはまだ計算しません。": "A round joint, set half sunk into the tapped surface. Place a structure on its outer face, then another joint at the far end, to build a leg. Turn it with the rotate tool once placed. The weight it carries, its power use and speed on the ground are not calculated yet.",
- "タップした面に据える車輪です。車軸は常に車体の左右方向になります。支えられる重さ・使う電力・地上での速さはまだ計算しません。": "A wheel set on the tapped surface. Its axle always runs across the vehicle. The weight it carries, its power use and speed on the ground are not calculated yet.",
+ "タップした面に据える車輪です。車軸は常に車体の左右方向になります。地面に届く車輪が 3 つ以上か、左右に 1 つずつある車両は、地上の公試で走ります（ノズルがある時と、脚で歩ける時を除く）。大きな輪の内側に置いた車輪は、その輪を回します。車輪が大きいほど速くなります。同じグループの部品のうち、車軸を中心に置いたものは一緒に回ります。支えられる重さと使う電力はまだ計算しません。": "A wheel set on the tapped surface. Its axle always runs across the vehicle. A vehicle with three or more wheels on the ground, or one on each side, drives in its trial on the ground (unless it has nozzles or legs that walk). A wheel placed inside a large ring turns that ring. Larger wheels are faster. Parts of the same group that are centred on the axle turn with the wheel. The weight it carries and its power use are not calculated yet.",
  "ウォーカー・装輪": "Walker / Wheeled",
  "リパルサー": "Repulsor",
  "ノズルがありません。車輪・脚での走行はまだ計算しないため、加速と速力は 0 です。": "No nozzles. Driving on wheels or legs is not calculated yet, so acceleration and speed are 0.",
@@ -12456,9 +12456,9 @@ Object.assign(root.KS_EN.terms,{"充電区画の最大出力": "Charging Zones F
  "足を前へ出せません。関節の可動角を広げるか、折りたたんだ脚では、ひざを股の真上や真下から前か後ろへずらしてください。": "It cannot bring its feet forward. Let the joints turn further or, for folded legs, move the knee forward or back from straight above or below the hip.",
  "脚が曲がらないため、歩けません。股とひざに 1 つずつ、軸が同じ向き（ずれは 10° まで）の関節を付けてください。": "It cannot walk because its legs do not bend. Give each leg one joint at the hip and one at the knee whose axes point the same way (up to 10° apart).",
  "{0} 停止したまま試験します": "{0} The vehicle stands still in this trial",
- "車輪での走行はまだ計算しないため、停止したまま試験します": "Driving on wheels is not calculated yet, so the vehicle stands still in this trial",
- "車輪での走行はまだ計算しないため、速度は表示しません。": "Driving on wheels is not calculated yet, so no speed is shown.",
- "車輪での走行はまだ計算しません。表示する速度はノズルによるものです。": "Driving on wheels is not calculated yet. The speeds shown come from the nozzles.",
+ "ノズルも、地面に届く脚や車輪もないため、動けません。 停止したまま試験します": "It has no nozzles and no legs or wheels that reach the ground, so it cannot move. It stands still in this trial",
+ "車輪で走るには、地面に届く車輪が 3 つ以上（前後と左右に離す）か、左右に 1 つずつ必要です。": "To drive on wheels it needs three or more wheels on the ground (apart both along and across), or one on each side.",
+ "ノズルがあるため、車輪ではなく、ノズルで進みます。": "It has nozzles, so it moves by them and not on its wheels.",
  "設計した車両を地上で歩かせ、歩く速さ・旋回と武装の射界を確かめます。脚は設計した関節で動きます。": "Walk your vehicle on the ground and check its walking speed, turning and firing arcs. Its legs move by the joints you designed.",
  "黄": "Yellow",
  "歩く速さ": "Walking Speed",
@@ -12560,7 +12560,7 @@ Object.assign(root.KS_EN.terms,{"充電区画の最大出力": "Charging Zones F
  "選択した区画・構造物・装備は、3D画面で枠ごとドラッグして動かせる。甲板に載った構造物は甲板に沿い、装備は面に沿って動く。「新規配置」で選んだ部品は、配置を終了するまで同じ設定で続けて置ける。": "Selected zones, structures and equipment can be dragged by their frame in the 3D view. Structures on a deck follow the deck, and equipment moves along its surface. A part chosen in New Placement can be placed again and again with the same settings until you end the placement.",
  // the help of the page
  "上部の「公試」でコルサント低軌道を操艦する。左のレバーでスロットル（0〜100%）、その下の◀▶で取舵・面舵（命令は保持）。右のスティックでピッチとロール（離すと中立）、右下の「射撃」で砲撃、その左の「ミサイル」で全発射管から発射する（1回に撃つ数と再装填の時間は発射管による）。砲塔は視点の中心（照準）へ旋回し、大きな砲塔ほど遅い。射線が船体・構造物・他の砲塔に掛かる砲は撃てない。標的に照準を重ねるとロックし、ターボレーザーとイオン砲は見越し位置（◇）へ撃ち、ミサイルは追尾する。砲は溜めた電力で撃ち、撃つたびに溜め直す。電力は、シールドと艦内設備、兵装、推進の順に回る（順番は固定）ので、撃ち続けると推進が弱まることがある。最高速度は、通常航行では設計の MGLT 値（1 MGLT は光速の100万分の1、約300 m/s）、停止力が入っている間は 1 MGLT につき 20 m/s。僚艦がいる時の通常航行は、いちばん遅い僚艦が付いてこられる速さまで。ターボレーザーとイオン砲は停止力が入っている間だけ撃てる（レーザー砲と点防御はいつでも撃てる）。停止力は、敵がいる間と、ターボレーザーかイオン砲の引き金を引いた時に入り、撃ち終えて30秒で切れる。「停止力」のボタンで入れたままにもできる。噴射は実際の推進出力に従う。キーボードは W/S スロットル、A/D 舵、R/F・Q/E を押している間ピッチ・ロール、Space 射撃、Y 武装を選ぶ、M ミサイル、Z 水平復帰、X 舵中央、V 視点": "Start a Trial using Flight Trial in the top bar to pilot in low Coruscant orbit. The lever on the left sets the throttle (0–100%); ◀▶ below it controls the rudder, retaining its order. The right stick controls pitch and roll, returning to neutral when released. Fire uses the guns; Missiles, to its left, launches from every tube (how many at once, and how long they reload, depends on the launcher). Turrets track the center reticle, with larger turrets turning more slowly. Hulls, structures, and other turrets block shots. Aim at a target to lock it: turbolasers and ion guns lead toward ◇ while missiles home. Guns fire on stored power and store it again after every shot. Power goes to the shields and onboard services first, then to the weapons, then to propulsion (the order is fixed), so propulsion can weaken while you keep firing. Top speed in normal travel is the design's MGLT rating (1 MGLT is a millionth of the speed of light, about 300 m/s); while the holding force is on it is 20 m/s per MGLT. With escorts, normal travel goes no faster than the slowest of them can keep up with. Turbolasers and ion cannons fire only while the holding force is on (laser cannons and point defense always can). It is on while an enemy is about, and comes on when you pull the trigger of a turbolaser or an ion cannon, going off 30 seconds after the last shot. The Holding Force button keeps it on. Exhaust follows actual supplied engine output. Keys: W/S throttle, A/D rudder, R/F pitch, Q/E roll, Space guns, Y choose weapon, M missiles, Z level, X center rudder, V camera.",
- "車両として始めた設計は、コルサントの地上で試験する。ノズルのある車両は地上から走る。関節（アクチュエーター）で組んだ脚が 2 本以上地面に届く車両は、脚で歩く。左のレバーが歩く速さ（0% に戻すと止まる）、その下の◀▶が左右の向き。歩けない時は、理由を画面に出す。車輪での走行はまだ計算しないため、車輪だけの車両は停止したまま砲塔と射撃を試す。標的は同じ車両 4 両。電源は充電区画（または反応炉）で、蓄えた電力を使い切ると砲も機関も脚も止まる。": "A design begun as a vehicle is tried on the ground of Coruscant. A vehicle with nozzles runs from the ground. A vehicle with two or more legs of joints (Actuators) that reach the ground walks on them: the lever on the left is its walking speed (0% stops it), ◀▶ below it turns it left and right. If it cannot walk, the screen says why. Driving on wheels is not calculated yet, so a vehicle with wheels alone stands still while you try its turrets and guns. The targets are four copies of the vehicle. Its power comes from charging zones (or a reactor); once the stored power is used up, guns, engines and legs stop.",
+ "車両として始めた設計は、コルサントの地上で試験する。動ける車両は、右のアクセルとブレーキ、左下のハンドルで運転する。アクセルを離すとゆっくり止まる。ブレーキは、止まってからもう一度押すと後退。ハンドルは左右に動かし、離すと直進に戻る。ノズルのある車両は地上から走り、水平は自動で保つ。関節（アクチュエーター）で組んだ脚が 2 本以上地面に届く車両は、脚で歩く。車輪が 3 つ以上、または左右に 1 つずつ地面に届く車両は、車輪で走る（3 つ以上なら、向きは走っている間だけ変えられ、速いほど大きく回る）。どれでも動けない車両は、理由を画面に出し、停止したまま砲塔と射撃を試す。標的は同じ車両 4 両。電源は充電区画（または反応炉）で、蓄えた電力を使い切ると砲も機関も脚も止まる。": "A design begun as a vehicle is tried on the ground of Coruscant. One that can move is driven with the accelerator and the brake on the right and the wheel at the lower left. Let the accelerator go and it slowly comes to a stand. The brake, pressed again once it stands, drives it backwards. Move the wheel left or right; let go, it returns to straight ahead. A vehicle with nozzles runs from the ground and keeps itself level. One with two or more legs of joints (Actuators) that reach the ground walks on them. One with three or more wheels on the ground, or one on each side, drives on them (with three or more it turns only while it moves, and in wider bends the faster it goes). If it can do none of these, the screen says why, and it stands still while you try its turrets and guns. The targets are four copies of the vehicle. Its power comes from charging zones (or a reactor); once the stored power is used up, guns, engines and legs stop.",
  "円形の「アクチュエーター」は、置いた面の向きを軸に回る関節。体から足まで 2 つ以上つなぎ、足だけを地面に付けた脚が 2 本以上あると、公試で歩く。歩く速さ、または歩けない理由は「点検」に出る。「旋回台」は、その上の首や砲を左右と上下へ向け、公試では照準の方を向く。関節や旋回台は、同じグループにまとめた部品と、その上に置いた部品を動かす。動かす部品と動く範囲は、編集の「関節の動き」「旋回台の動き」で変えられる。「歩く」のボタンで、歩く動きをその場で見られる": "The round Actuator is a joint: it turns about the direction it faces. Two or more legs, each with at least two joints in a row from the body down and only their feet on the ground, let the vehicle walk in its trial. Its walking speed, or the reason why it cannot walk, is shown under Inspection. A Traverse Mount turns the neck or the gun on it left, right, up and down; in the trial it follows your aim. A joint or a mount moves the parts in the same group and the parts placed on it. What it moves and how far it turns can be changed while editing it, under Joint Motion or Mount Motion. The Walk button shows the walk on the spot",
  "武装が 2 種類以上ある設計では、公試と操艦の画面に「武装」のボタンが出る。押すと一覧が開き、選んだ武装を「射撃」で撃つ。艦の砲は、1 発の威力（TT）が同じものが 1 組になる（ターボレーザーとイオン砲は別の組）。選んでいない組の砲は自動射撃で、射程と射界に入った敵艦を自分で狙って撃つ（主砲照準の「敵方固定」で固定した敵艦に向けられる砲は、その艦を先に狙う。小型機は点防御に任せる）。目視の距離（1〜2 km）より遠い敵艦は、ロックして 2 秒後に撃ち、相手に警告が出る。始めは、スイッチの入っている組のうち威力がいちばん大きい組が選ばれている。「すべて」を選ぶと、全部の砲を「射撃」で撃ち、自動射撃はしない。艦首砲とイオン砲は、自動射撃でもそれぞれのスイッチに従う（イオン砲の「自動」は、相手のシールドが破れているときなどだけ撃つ）。小型機と車両では、選んでいない武装は撃たない。撃てる砲の数や、ミサイルの準備の状態も一覧で分かる。キーは Y で次の武装、0〜9 で一覧の上から順。砲の編集の「撃ち方」で引き金 2 にした砲は、何を選んでいても「射撃2」（U キー）で撃てる。ミサイルを選んだ時は、「射撃」を押すたびに発射する。点防御と超兵器は一覧に入らず、今までの操作のまま。ゲームパッドは A が射撃、B が射撃2、Back が次の武装": "In a design with two or more kinds of weapon, the trial and flight screens show a Weapons button. It opens a list; Fire then fires the weapon you choose. A ship's guns form one group for each yield of a single shot (TT), turbolasers apart from ion cannons. The groups you have not chosen fire automatically at enemy ships within their range and arc (guns that bear on the enemy fixed with Target Lock take it first; small craft are left to point defense). At enemies beyond visual range (1–2 km) they fire after a 2 s lock, and the enemy is warned. At the start, the group with the greatest yield among those switched on is chosen. With All chosen, Fire fires every gun and nothing fires automatically. The bow gun and the ion cannons keep to their own switches when they fire automatically (ion cannons on Auto fire only when, for example, the target's shield is down). On small craft and vehicles, weapons you have not chosen do not fire. The list also shows how many guns can fire and how ready the missiles are. Keys: Y for the next weapon, 0–9 for the rows of the list from the top. Guns put on Trigger 2 (under How It Fires, while editing the gun) always fire with Fire 2 (U key), whatever is chosen. With missiles chosen, each press of Fire launches. Point defense and superweapons are not in the list and work as before. Gamepad: A fires, B is Fire 2, Back is the next weapon",
  "動く脚・首・砲": "Legs, Necks & Guns",
@@ -12672,15 +12672,56 @@ Object.assign(root.KS_EN.terms,{"充電区画の最大出力": "Charging Zones F
   "正面（機首方向）に向けて取り付けます。旋回台に載せると、台と一緒に左右・上下へ向きます。1発は口径（内径）で、射程は長さで決まります。砲身の外径は口径 ÷ 0.75 です。追尾ノズルはロックオンした標的へ数度だけ向きを変えて当てますが、毎秒1発より速く撃てません。そのままのノズルは連射できますが、速くするほど命中が下がり、電力・ガス・発熱が増えます。": "It is mounted facing forward. On a traverse mount it turns with the mount, left and right, up and down. The bore (inside diameter) sets the shot and the length sets the range; the tube is the bore ÷ 0.75 across. A tracking nozzle turns the bolt a few degrees onto a locked target but cannot fire faster than once a second. A plain nozzle can fire faster, but the faster it fires the less it hits and the more power, gas and heat it takes.",
   "ノズルがあるため、脚では歩かず、ノズルで進みます。": "It has nozzles, so it moves on them and does not walk.",
   "ノズルがないため公試には出られません。脚で歩く公試は、「車両」として作った設計で行えます。": "No nozzles, so no trial. A trial on legs is open to designs begun as a \"Vehicle\".",
-  "ノズルがないため公試には出られません。車輪での走行はまだ計算しません。": "No nozzles, so no trial. Driving on wheels is not calculated yet.",
+  "ノズルがないため公試には出られません。車輪で走る公試は、「車両」として作った設計で行えます。": "No nozzles, so no trial. A trial on wheels is open to designs begun as a \"Vehicle\".",
   "ノズルがないため公試を行えません。脚で歩く公試は、「車両」として作った設計で行えます。": "No nozzles, so no trial can be run. A trial on legs is open to designs begun as a \"Vehicle\".",
-  "ノズルがないため公試を行えません。車輪での走行はまだ計算しません。": "No nozzles, so no trial can be run. Driving on wheels is not calculated yet.",
+  "ノズルがないため公試を行えません。車輪で走る公試は、「車両」として作った設計で行えます。": "No nozzles, so no trial can be run. A trial on wheels is open to designs begun as a \"Vehicle\".",
   "ノズルがなく、脚でも歩けないため、加速と速力は 0 です。": "It has no nozzles and cannot walk, so acceleration and speed are 0.",
   "ノズルがありません。脚で歩くのは「車両」として作った設計だけなので、加速と速力は 0 です。": "No nozzles. Only designs begun as a \"Vehicle\" walk on their legs, so acceleration and speed are 0.",
-  "ノズルがありません。車輪での走行はまだ計算しないため、加速と速力は 0 です。": "No nozzles. Driving on wheels is not calculated yet, so acceleration and speed are 0."
+  "車輪のほかにも地面に触れている部品があるため、車輪では走れません。": "Something other than its wheels touches the ground, so it cannot drive on them.",
+  "車輪で走るには、地面に届く車輪が 3 つ以上（前後と左右に離す）か、左右に 1 つずつ必要です。 停止したまま試験します": "To drive on wheels it needs three or more wheels on the ground (apart both along and across), or one on each side. It stands still in this trial",
+  "車輪のほかにも地面に触れている部品があるため、車輪では走れません。 停止したまま試験します": "Something other than its wheels touches the ground, so it cannot drive on them. It stands still in this trial",
+  "ノズルはありません。車輪 {0} 個で走ります（時速 {1} km、いちばん小さい旋回の直径 {2} m）。宇宙での加速と速力は 0 です。": "No nozzles. It drives on {0} wheels ({1} km/h, tightest turning circle {2} m across). In space its acceleration and speed are 0.",
+  "設計した車両を車輪で走らせ、速度・加速・旋回と武装の射界を確かめます。向きは走っている間だけ変えられます。": "Drives the vehicle on its wheels to check its speed, acceleration, turning and the arcs of its weapons. It turns only while it moves.",
+  "最小旋回径": "Tightest turning circle",
+  "走る速さ": "Driving speed",
+  "走る速さ（0%から100%）": "Driving speed (0% to 100%)",
+  "ノズルがなく、車輪でも走れないため、加速と速力は 0 です。": "It has no nozzles and cannot drive on its wheels, so acceleration and speed are 0."
  });
 })(typeof window==="undefined"?globalThis:window);
 // </joints-and-mounts-editor-2026-12-24>
+// <ground-controls-2026-12-26> a vehicle's accelerator, brake and wheel (user: 地上兵器はスロットル、ブレーキ、ハンドルにした方がいいかも / スロットルではなくアクセル), and two wheels side by side
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "左右の 2 輪で立つには、車体の中心を車軸の近くに、低く置いてください。": "To stand on two wheels side by side, its body must have its middle near the axle, and low.",
+ "左右の 2 輪で立つには、車体の中心を車軸の近くに、低く置いてください。 停止したまま試験します": "To stand on two wheels side by side, its body must have its middle near the axle, and low. It stands still in this trial",
+ "ノズルはありません。車輪 {0} 個で走ります（時速 {1} km、その場で旋回できる）。宇宙での加速と速力は 0 です。": "No nozzles. It drives on {0} wheels ({1} km/h, turns on the spot). In space its acceleration and speed are 0.",
+ "設計した車両を車輪で走らせ、速度・加速・旋回と武装の射界を確かめます。その場でも向きを変えられます。": "Drives the vehicle on its wheels to check its speed, acceleration, turning and the arcs of its weapons. It also turns where it stands.",
+ "その場": "On the spot",
+ "アクセル": "Accelerator",
+ "ブレーキ": "Brake",
+ "ハンドル": "Steering",
+ "停止中に押すと後退": "Press at a stand to reverse",
+ "後退中": "Reversing",
+ "ブレーキ（止まってからもう一度押すと後退）": "Brake (press again at a stand to reverse)",
+ "止まってからもう一度押すと後退（S）": "Press again at a stand to reverse (S)",
+ "アクセル（W）": "Accelerator (W)",
+ "左右に動かすと曲がり、離すと直進に戻る。": "Move it left or right to turn; let go to run straight ahead.",
+ "左右に動かすと曲がり、離すと直進に戻る（A・D）": "Move it left or right to turn; let go to run straight ahead (A, D)",
+ "W アクセル": "W Accelerator",
+ "S ブレーキ（止まってから押すと後退）": "S Brake (at a stand: reverse)",
+ "A/D ハンドル": "A/D Steering",
+ "制動": "Braking",
+ "車体や脚の先に付ける車輪。車軸は常に車体の左右方向。支えられる重さ・使う電力・地上での速さはまだ計算しない。": "A wheel for the body or the end of a leg. Its axle always runs across the vehicle. The weight it carries, its power use and speed on the ground are not calculated yet.",
+ "傾き": "Slope",
+ "地面から": "Off ground",
+ "上り {0}°": "Up {0}°",
+ "下り {0}°": "Down {0}°",
+ "後退": "Reverse",
+ "推力 {0}%": "Thrust {0}%",
+ "左 {0}%": "Left {0}%",
+ "右 {0}%": "Right {0}%"
+ });
+})(typeof window==="undefined"?globalThis:window);
+// </ground-controls-2026-12-26>
 // <armor-plates-battle-2026-12-24> #205 (user: 装甲は実際にモジュール扱いで): the armour plates in battle, their names, losses and what is left of them
 (function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
  "{0} · 残存 {1}%": "{0} · {1}% remaining",
