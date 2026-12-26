@@ -920,7 +920,7 @@ function trialRayPose(t,requested){
  const result={ship:posed,ctx:C.turretRayContext(posed),fits:new Map(posed.fits.map(f=>[f.id,f]))};poses.set(key,result);while(poses.size>3)poses.delete(poses.keys().next().value);return result;
 }
 function trialPosedRays(t,links){
- if(t.rays===undefined){const rig=C.Motion.rig(t.ship);t.rays=rig?.links.length?{n:rig.links.length,rays:C.posedRayContext(t.ship,rig)}:null;}
+ if(t.rays===undefined){const rig=C.Motion.rig(t.ship,true);t.rays=rig?.links.length?{n:rig.links.length,rays:C.posedRayContext(t.ship,rig)}:null;}
  const ok=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);return t.rays&&links.length===t.rays.n&&links.every(l=>ok(l?.R,9)&&ok(l.t,3))?{rays:t.rays.rays,T:links}:null;
 }
 function handleTrialRays(job) {
