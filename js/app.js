@@ -9691,7 +9691,7 @@ async function trialStart(opts={}){
  if(typeof trialPlaceSet==='function')trialPlaceSet();
 
  if(trial.rts){SYSTEMS.rts=voySysDesc(trial.rts.w,trial.rts.sys);trial.sysKey='rts';}
- trial.asset=a;trial.p=a.p;trial.craft=!!a.geometry.eyes?.craft;trial.turrets=(a.geometry.turrets||[]).map(trialTurretState).concat(trialCompositeTurret(a));for(const t of trial.turrets)t.charge=t.cap?C.clamp(a.stats?.chargeInfo?.[t.id]?.ratio??0,0,1):1;trial.launchers=(a.geometry.launchers||[]).map(l=>({...l,reload:0,queue:0,next:0}));trial.designCamera={cam:JSON.parse(JSON.stringify(view.cam)),off:[...view.off]};
+ trial.asset=a;trial.p=a.p;trial.craft=!!a.geometry.eyes?.craft;trial.turrets=(a.geometry.turrets||[]).map(trialTurretState).concat(typeof trialCompositeTurret==='function'?trialCompositeTurret(a):[]);for(const t of trial.turrets)t.charge=t.cap?C.clamp(a.stats?.chargeInfo?.[t.id]?.ratio??0,0,1):1;trial.launchers=(a.geometry.launchers||[]).map(l=>({...l,reload:0,queue:0,next:0}));trial.designCamera={cam:JSON.parse(JSON.stringify(view.cam)),off:[...view.off]};
  closeSheet();hideInspect();clearHover();if(dragSnap)endDrag();
  view.off=[0,0,0];view.cam={...view.cam,target:[0,0,0],ortho:false};trialReset();
  trial.on=true;trial.startedAt=performance.now();trial.shotAt=0;document.body.classList.add('trial-on');const hud=$('#trialHud');hud.hidden=false;hud.classList.toggle('spectate',!!trial.spectate);if(trial.spectate){hud.innerHTML=voySpectateHudHTML();voySpectateHudUpdate(true);}else{hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);}
@@ -10060,9 +10060,9 @@ function trialShotGeometry(t,bw){
 }
 function trialGunnery(dt){
  if(!(dt>0))return;
- const me=trialSystemsUnit();if(me)C.syncPowerLossDisabled(me);trialFireControlRefresh();trialCompositeCharge(me);
+ const me=trialSystemsUnit();if(me)C.syncPowerLossDisabled(me);trialFireControlRefresh();if(typeof trialCompositeCharge==='function')trialCompositeCharge(me);
  const committed=typeof trialJumpCommitted==='function'?trialJumpCommitted():!!trial.jump,autoPD=C.automaticPointDefenseEnabled?.(me)??me?.order?.autoPointDefense!==false;
- const a=trial.aim=trialAim();if(!a){for(const t of trial.turrets||[])t.feedWant=false;trialPowerStep(dt,0);return;}trialDronesStep(dt);const R=trial.R,center=trial.asset.geometry.center,free=!committed&&!me?.dead&&!me?.out&&!C.hyperspaceCommitted(me?.jump),first=(trial.fire||trial.fireKey||trial.fireTap>0)&&free,second=!!(trial.fire2||trial.fireKey2)&&free,wantFire=first||second,pulled=t=>typeof trialGunPulled==='function'?trialGunPulled(t,first,second):wantFire/* 2026-12-24 two triggers, and the weapon chosen for the first */;trial.fireTap=Math.max(0,trial.fireTap-dt);const merged=trialCompositeOn();if(typeof trialWeaponLaunch==='function')trialWeaponLaunch(first&&!merged);
+ const a=trial.aim=trialAim();if(!a){for(const t of trial.turrets||[])t.feedWant=false;trialPowerStep(dt,0);return;}trialDronesStep(dt);const R=trial.R,center=trial.asset.geometry.center,free=!committed&&!me?.dead&&!me?.out&&!C.hyperspaceCommitted(me?.jump),first=(trial.fire||trial.fireKey||trial.fireTap>0)&&free,second=!!(trial.fire2||trial.fireKey2)&&free,wantFire=first||second,pulled=t=>typeof trialGunPulled==='function'?trialGunPulled(t,first,second):wantFire/* 2026-12-24 two triggers, and the weapon chosen for the first */;trial.fireTap=Math.max(0,trial.fireTap-dt);const merged=typeof trialCompositeOn==='function'?trialCompositeOn():null;if(typeof trialWeaponLaunch==='function')trialWeaponLaunch(first&&!merged);
  const color=trial.asset.geometry.reference==='venator'||trial.asset.geometry.paint==='republic'?[120,175,255]:[95,255,120],spd=TRIAL_GUN.boltSpeed;
  // Main batteries follow the gun mode; point defence alone chooses close threats.
  const mode=trial.gunMode||'free',home=mode==='home',lock=home?null:mode==='enemy'?trialGunTarget(a.lock):a.lock;trial.heldLock=mode==='enemy'?lock:null;const fixedFoe=trial.heldLock,autoLock=fixedFoe?.unit&&C.craftUnit(fixedFoe.unit)?fixedFoe!==trial.gunSighted?null:trial.targets.find(t=>t.unit===fixedFoe.unit)||fixedFoe:fixedFoe;/* 2026-12-25 a small craft that the page took by itself, the nearest target, is no order of the player's to the automatic guns; the reticle may hold the point defence's record of a craft (spaceCraftThreats), theirs is the one among the targets */
@@ -10304,7 +10304,7 @@ function trialRenderSets(){
  bs.forEach((q,i)=>{const d=tv.norm(q.vel);for(let k=0;k<K;k++){const j=i*K+k,s=k/(K-1),p=tv.add(tv.sub(q.pos,P),d,-q.len*s);pos.set(p,j*3);col.set([q.col[0],q.col[1],q.col[2],Math.round(235*(1-s*.7))],j*4);size[j]=q.size*(1-s*.55);}});
  view.setPoints('trialBolts',pos,col,size);
  const solid=b.filter(q=>q.solid),glow=trial.fx.filter(e=>e.solid);const beams=(trial.turrets||[]).filter(t=>t.beam&&!t.dead&&(t.warm>0||trial.t-(t.beamAt??-9)<1.2/C.CRAFT_BEAM.perS));if(solid.length||glow.length||beams.length||trial.standing?.length||trial.craftBeams?.length||trial.solidOn)trialSolidBars(solid,glow,beams,trial.standing);
- const now=performance.now()/1000,swDt=trial.swAt?Math.min(.1,now-trial.swAt):0;trial.swAt=now;compositeBeamsStep(trial.paused?0:swDt);
+ const now=performance.now()/1000,swDt=trial.swAt?Math.min(.1,now-trial.swAt):0;trial.swAt=now;if(trial.craftBeams?.length)compositeBeamsStep(trial.paused?0:swDt);
  const fires=[...(trial.battle?spaceFires(now):[]),...(trial.air0>0?trialEntryGlow(now):[]),...swFxPoints(trial.paused?0:swDt),...trialSwArcPoints(),...(trial.cord?.length?craftOrdPoints(P):[])],f=trial.ground||glow.length?trial.fx.filter(e=>!e.puff&&!e.solid):trial.fx,ms0=trial.battle?[...trial.missiles,...spaceMissileView()]:trial.missiles,nf=f.length+ms0.length*2+fires.length,fp=new Float32Array(nf*3),fc=new Uint8Array(nf*4),fs=new Float32Array(nf);
  fires.forEach((q,j)=>{const i=f.length+ms0.length*2+j;fp.set(q[0],i*3);fc.set(q[1],i*4);fs[i]=q[2];});
  f.forEach((e,i)=>{const k=e.life/e.max;fp.set(tv.sub(e.pos,P),i*3);fc.set([e.col[0],e.col[1],e.col[2],Math.round(255*Math.min(1,k*1.4)*(e.col[0]===150?.45:1))],i*4);fs[i]=e.size*(e.max>1?1.4-k*.6:e.col[0]===150?1.6-k*.8:1);});
@@ -10859,7 +10859,7 @@ function trialCommand(cmd){
  else if(cmd==='shot'){shotSet(!shot.on);return;}
  else if(cmd==='mute'){sndToggle();return;}
  else if(cmd==='pause'){trialPause();return;}
- else if(cmd==='missile'){if(!trial.launchers.length){toast('ミサイル発射管がありません');return;}if(trialCompositeOn()){toast('合成レーザーを撃っている間は、ミサイルを撃てません。');return;}trial.mslOrder=true;trial.mslAgain=false;}
+ else if(cmd==='missile'){if(!trial.launchers.length){toast('ミサイル発射管がありません');return;}if(typeof trialCompositeOn==='function'&&trialCompositeOn()){toast('合成レーザーを撃っている間は、ミサイルを撃てません。');return;}trial.mslOrder=true;trial.mslAgain=false;}
  else if(cmd==='mslaim'){const i=(TRIAL_MSL_AIM.indexOf(trial.mslAim||'auto')+1)%TRIAL_MSL_AIM.length;trial.mslAim=TRIAL_MSL_AIM[i];toast('ミサイルの照準：'+TRIAL_MSL_AIM_NAME[trial.mslAim]);const b=$('#trialHud [data-th="mslaim"]');if(b)b.textContent=TRIAL_MSL_AIM_NAME[trial.mslAim];}
  else if(cmd==='sw')trialSwFire();
  else if(cmd==='swmode'||cmd==='swnext')trialSwMode();
@@ -11897,7 +11897,7 @@ function trialFlyHomeUnit(){const B=trial.battle,F=trial.fly;return B&&F?.home!=
 function trialFlyAdopt(a,u,kept=null){
  const B=trial.battle,L=a.p.len;trial.asset=a;trial.p=a.p;trial.craft=!!a.geometry.eyes?.craft;
  if(kept?.turrets){trial.turrets=kept.turrets;trial.launchers=kept.launchers||[];for(const l of trial.launchers){l.queue=0;l.pendingCells=[];}}
- else{trial.turrets=(a.geometry.turrets||[]).map(trialTurretState).concat(trialCompositeTurret(a));for(const t of trial.turrets){t.charge=t.cap?C.clamp(a.stats?.chargeInfo?.[t.id]?.ratio??0,0,1):1;t.reload=Math.random()*t.cycle;}trialPilotFiringOrder();
+ else{trial.turrets=(a.geometry.turrets||[]).map(trialTurretState).concat(typeof trialCompositeTurret==='function'?trialCompositeTurret(a):[]);for(const t of trial.turrets){t.charge=t.cap?C.clamp(a.stats?.chargeInfo?.[t.id]?.ratio??0,0,1):1;t.reload=Math.random()*t.cycle;}trialPilotFiringOrder();
   trial.launchers=(a.geometry.launchers||[]).map(l=>({...l,reload:0,queue:0,next:0}));}
  if(view)view.loadFleet(a.key,a.geometry);/* a redraw rebuild keeps only the flown ship's model */
  const bank=a.p.wCap||trial.turrets.reduce((n,t)=>n+t.power*t.cycle*t.charge/TT_J,0);
@@ -11940,7 +11940,7 @@ async function trialFly(id){
 // The flown craft is lost or out of action while its ship lives: the player is back aboard the ship.
 function trialFlyLost(){const F=trial.fly,B=trial.battle;if(!F||F.lostFailed||trial.jump||!B?.me?.wing)return false;const h=trialFlyHomeUnit();if(!h||C.outOfAction(h))return false;if(!F.busy){if(!F.lostToast){F.lostToast=true;toast('操縦していた機体を失いました。母艦に戻ります');}trialFly(h.id).then(done=>{if(done)F.lostToast=false;else if(F.error)F.lostFailed=true;/* the engine could not give the ship's model: the flight ends as lost */}).catch(e=>{console.error(e);F.lostFailed=true;});}return true;}
 // A restart or the end of the flight puts the flown ship back to the one the trial started with.
-function trialFlyRestore(){const F=trial.fly;trial.fly=null;const a=F?.homeAsset;if(!a||trial.asset===a||!trial.asset)return false;trial.battle=null;/* 2026-12-25 the ship's own unit stands for it again, not the craft that was flown: its guns kept neither the ion nor the bow gun switch (review of #215) */trial.asset=a;trial.p=a.p;trial.craft=!!a.geometry.eyes?.craft;trial.turrets=(a.geometry.turrets||[]).map(trialTurretState).concat(trialCompositeTurret(a));for(const t of trial.turrets)t.charge=t.cap?C.clamp(a.stats?.chargeInfo?.[t.id]?.ratio??0,0,1):1;trial.launchers=(a.geometry.launchers||[]).map(l=>({...l,reload:0,queue:0,next:0}));trialModelAsk(a.design,{profileKnown:true,statsKnown:!!a.stats}).catch(e=>console.warn('trial model',e));return true;}
+function trialFlyRestore(){const F=trial.fly;trial.fly=null;const a=F?.homeAsset;if(!a||trial.asset===a||!trial.asset)return false;trial.battle=null;/* 2026-12-25 the ship's own unit stands for it again, not the craft that was flown: its guns kept neither the ion nor the bow gun switch (review of #215) */trial.asset=a;trial.p=a.p;trial.craft=!!a.geometry.eyes?.craft;trial.turrets=(a.geometry.turrets||[]).map(trialTurretState).concat(typeof trialCompositeTurret==='function'?trialCompositeTurret(a):[]);for(const t of trial.turrets)t.charge=t.cap?C.clamp(a.stats?.chargeInfo?.[t.id]?.ratio??0,0,1):1;trial.launchers=(a.geometry.launchers||[]).map(l=>({...l,reload:0,queue:0,next:0}));trialModelAsk(a.design,{profileKnown:true,statsKnown:!!a.stats}).catch(e=>console.warn('trial model',e));return true;}
 // After each model step: a craft clear of the mouth meets hulls again; one that has landed on a recall is aboard (off the field,
 // resupplied when it next goes out).
 function trialWingStep(dt){
@@ -17992,7 +17992,7 @@ function voyCraftFire(B, w, sys, cf, fdt, eye) {
  for (const x of w.craftRuns || []) if (x.sys === sys && x.t > since) { cf.runs.push({sq: x.sq, to: x.to, left: 1.6, first: true, noOrd: Array.isArray(x.ord) || 'ord' in x}); cf.runT = Math.max(cf.runT, x.t); }
  for (const r of cf.runs) { r.left -= fdt;const s = w.squads.get(r.sq), u = w.units.get(r.to), m = cf.sq.get(r.sq)?.list;if (!s || !u || !m?.length || r.left <= 0) { r.left = 0; continue; } jobs.runs.push({s, r, m, u, fire: false, c: R.CRAFT[s.craft], key: s.craft, col: voyBoltCol(w, s.side), gun: craftGun(w, s)}); }
  cf.runs = cf.runs.filter(r => r.left > 0);
- voyCompositeFx(B, w, sys, cf);
+ if (w.craftBeams?.length) voyCompositeFx(B, w, sys, cf);
  // point defence at craft from every ship firing it (the flown ship's own batteries are its turrets)
  for (const u of R.systemUnits(w, sys)) { if (u.manual || !R.alive(u) || u.out || w.time - (u.pdAt ?? -99) > 1 || !u.pdOn) continue; const m = cf.sq.get(u.pdOn)?.list;if (m?.length) jobs.pd.push({u, m, col: voyBoltCol(w, u.side)}); }
  craftFx(B, cf, fdt, eye, jobs);
