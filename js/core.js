@@ -2633,7 +2633,7 @@ function warnings(S) {
   const w = [], add2 = (lv, text) => w.push({lv, text}), powered = S.Vgen > 0 || S.storeRun === true, bare = !(S.Vgen > 0) && !S.invalidReactorIds?.length/* 2026-12-23 #192 (user「反応炉は基本車両には搭載しない方針で」): no reactor aboard */;
   if (S.storeRun) w.push({lv: 'info', code: 'store-run', text: `電源は充電区画です。全出力で ${STORE_RUN.fullPowerS / 3600} 時間分の電力を蓄え、使い切ると何も動きません。ドックに入ると充電されます。`});
   else if (S.Vgen <= 0) add2('bad', S.invalidReactorIds?.length ? '反応炉 '+S.invalidReactorIds.map(id=>'#'+id).join('、')+' は配置が無効（船内に収まらない、または他の設備と重なる）なため出力に数えていません。配置の問題を解消してください。出力ゼロでは何も動きません。' : 'ジェネレーターがありません。充電区画（バッテリー）か反応炉を置いてください。出力ゼロでは何も動きません。');
-  if (S.engN === 0) { if (S.walk?.legs) add2('info', `ノズルはありません。脚 ${S.walk.legs} 本で歩きます（歩幅 ${S.walk.strideM.toFixed(1)} m、${S.walk.periodS.toFixed(1)} 秒で一巡り、時速 ${(S.walk.speedMps * 3.6).toFixed(1)} km）。宇宙での加速と速力は 0 です。`); else if (S.roll?.wheels) add2('info', `ノズルはありません。車輪 ${S.roll.wheels} 個で走ります（時速 ${(S.roll.speedMps * 3.6).toFixed(0)} km、いちばん小さい旋回の直径 ${S.roll.circleM.toFixed(0)} m）。宇宙での加速と速力は 0 です。`); else if (S.runningGear) add2('info', S.walk ? 'ノズルがなく、脚でも歩けないため、加速と速力は 0 です。' : S.runningGear.actuator ? 'ノズルがありません。脚で歩くのは「車両」として作った設計だけなので、加速と速力は 0 です。' : 'ノズルがなく、車輪でも走れないため、加速と速力は 0 です。')/* 2026-12-24 legs walk now (walkFigures); why these do not follows (WALK_WHY) */; else add2('bad', 'エンジンがありません。'); if (WALK_WHY[S.walk?.why]) add2('info', WALK_WHY[S.walk.why]);if (ROLL_WHY[S.roll?.why]) add2('info', ROLL_WHY[S.roll.why]); }
+  if (S.engN === 0) { if (S.walk?.legs) add2('info', `ノズルはありません。脚 ${S.walk.legs} 本で歩きます（歩幅 ${S.walk.strideM.toFixed(1)} m、${S.walk.periodS.toFixed(1)} 秒で一巡り、時速 ${(S.walk.speedMps * 3.6).toFixed(1)} km）。宇宙での加速と速力は 0 です。`); else if (S.roll?.wheels) add2('info', `ノズルはありません。車輪 ${S.roll.wheels} 個で走ります（時速 ${(S.roll.speedMps * 3.6).toFixed(0)} km、${S.roll.circleM > 0 ? `いちばん小さい旋回の直径 ${S.roll.circleM.toFixed(0)} m` : 'その場で旋回できる'}）。宇宙での加速と速力は 0 です。`); else if (S.runningGear) add2('info', S.walk ? 'ノズルがなく、脚でも歩けないため、加速と速力は 0 です。' : S.runningGear.actuator ? 'ノズルがありません。脚で歩くのは「車両」として作った設計だけなので、加速と速力は 0 です。' : 'ノズルがなく、車輪でも走れないため、加速と速力は 0 です。')/* 2026-12-24 legs walk now (walkFigures); why these do not follows (WALK_WHY) */; else add2('bad', 'エンジンがありません。'); if (WALK_WHY[S.walk?.why]) add2('info', WALK_WHY[S.walk.why]);if (ROLL_WHY[S.roll?.why]) add2('info', ROLL_WHY[S.roll.why]); }
   else if (bare && S.engNoSource > 0 && S.engNoSource >= S.engN) add2('bad', `電源に接続されていないエンジンが ${S.engNoSource} 基あります（推力に寄与しません）。「接続する電源」を選び直してください。`);/* #192: the nozzles are open; nothing feeds them */
   else if (S.ventEng <= 0) add2('bad', 'どのエンジンも噴射口が船内に埋まっています。後端を船外に出してください。');
   else if (S.ventEng < S.Veng * 0.999) add2('warn', S.engNoSource > 0 ? /* 2026-11-25 the engine's nozzle is open; it has no reactor (the message named the nozzle for this too) */(bare ? `電源に接続されていないエンジンが ${S.engNoSource} 基あります（推力に寄与しません）。「接続する電源」を選び直してください。` : `反応炉に接続されていないエンジンが ${S.engNoSource} 基あります（推力に寄与しません）。「接続する炉」を選び直してください。`) : '噴射口が塞がったエンジンがあります（推力に寄与しません）。');
@@ -2936,7 +2936,7 @@ function turnKOf(ratio){return Number.isFinite(ratio)?Math.max(.2,Math.sqrt(Math
 // 2026-12-22 #178 (user「脚は円形のアクチュエーターパーツと構造物パーツで作られ、車輪は車輪パーツを作る」): two round parts of the structure's material (all four figures are PARTS.struct's), [diameter, diameter, thickness or width].
 // They are structure: they carry other parts, take armour and weigh as a cylinder of the same size. What they bear, draw and give on the ground is not worked out yet (no rule given).
 addComp('actuator','アクチュエーター','box',PARTS.struct.dens,[150,158,168],'shape','円形の関節。構造物とつないで脚を組み、公試では軸を中心に回って歩く。向きは回転で変える。支えられる重さ・使う電力はまだ計算しない。',{min:.02,max:4000,def:1,crew:PARTS.struct.crew,cost:PARTS.struct.cost,hp:PARTS.struct.hp});
-addComp('wheel','車輪','box',PARTS.struct.dens,[86,90,96],'shape','車体や脚の先に付ける車輪。車軸は常に車体の左右方向。地面に届く車輪が 3 つ以上あり、ノズルも歩ける脚もない車両は、車輪で走る。速さは車輪の大きさで決まる。支えられる重さと使う電力はまだ計算しない。',{min:.02,max:4000,def:1,crew:PARTS.struct.crew,cost:PARTS.struct.cost,hp:PARTS.struct.hp});
+addComp('wheel','車輪','box',PARTS.struct.dens,[86,90,96],'shape','車体や脚の先に付ける車輪。車軸は常に車体の左右方向。ノズルも歩ける脚もない車両は、3 つ以上の車輪か、左右 1 つずつの車輪で走る。速さは車輪の大きさで決まる。支えられる重さと使う電力はまだ計算しない。',{min:.02,max:4000,def:1,crew:PARTS.struct.crew,cost:PARTS.struct.cost,hp:PARTS.struct.hp});
 // 2026-12-24 (user「砲旋回用のパーツを作って」): the mount guns, necks and heads turn on, of the structure's material as the two above.
 addComp('traverse','旋回台','box',PARTS.struct.dens,[164,156,140],'shape','載せた砲・首・頭を、左右と上下に振って狙う円形の台。別の旋回台や関節の上にも置ける。載せられる重さ・使う電力はまだ計算しない。',{min:.02,max:4000,def:1,crew:PARTS.struct.crew,cost:PARTS.struct.cost,hp:PARTS.struct.hp});
 const ROUND_PARTS=Object.freeze({actuator:Object.freeze({defaultSize:Object.freeze([1,1,.6])}),wheel:Object.freeze({defaultSize:Object.freeze([1,1,.4])}),traverse:Object.freeze({defaultSize:Object.freeze([1,1,.3])})});
@@ -22860,7 +22860,9 @@ const MOTION=Object.freeze({
  // is one vehicle's: the ten-wheeled HAVw A6 Juggernaut is given as 160 km/h and stands on wheels of 3.8 m radius, so speed · √r (m/s) = 22.8 · √r; 58 km/h on wheels of .5 m. accel, brake (m/s²); steer: ° the first and the last axle turn against each other;
  // side: the most it is pushed sideways in a bend (m/s²), so a fast vehicle turns wide; back: share of the speed astern; lean: ° of ground it goes up or across; play: how far a wheel goes up and down under the body, wade: the depth of water, both in shares of the radius;
  // ground: a wheel this near the lowest point, in shares of its radius, carries; lag: s to turn the wheels over; hub: what of the wheel's edit group turns with it has its middle this near the axle, in shares of the diameter.
- roll:Object.freeze({speed:22.8,accel:2.5,brake:5,steer:20,side:3,back:.3,lean:22,play:.5,wade:.9,ground:.1,lag:.6,hub:.05}),
+ // Two wheels side by side carry a vehicle too, held upright as by a gyro (★ rule: poise), and turn it by running against each other: pivot, as a share of the top speed, and no faster than spot °/s. hoop: a ring this many times as large as the wheels that run inside it is a wheel of its own (the Hailfire droid
+ // tank): it turns with them and carries, while the top speed stays that of the wheels that drive it. poise: how far the middle of the body may lie fore or aft of the axle or over it, in shares of the radius.
+ roll:Object.freeze({speed:22.8,accel:2.5,brake:5,steer:20,side:3,back:.3,lean:22,play:.5,wade:.9,ground:.1,lag:.6,hub:.05,pivot:.2,spot:45,hoop:3,poise:.5}),
  fall:Object.freeze({load:2.2,hold:.04,ankle:.015,neck:.5,broken:.02,slack:.01,fade:.2,last:2.4,sag:5,stop:4,kick:.6,soft:.0006,rub:.9,plough:.3,calm:.2,settle:9,end:2,steps:600,bounce:.18,scrape:.6}),
 });
 // The settings a joint or a mount keeps (p.motion): members, what it moves (a list left empty on purpose moves nothing; no list: what Motion.owners works out), and how far it turns (without them:
@@ -22949,7 +22951,7 @@ const Motion=(()=>{
     const half=(Math.abs(a[0])*(b[3]-b[0])+Math.abs(a[1])*(b[4]-b[1])+Math.abs(a[2])*(b[5]-b[2]))/2;return half<=.15*L&&x-half<=.55*L&&x-half>=.25*L;});for(const id of on)back.add(id);
    links.push({id:f.id,kind:'gun',parent:i,o:mid,parts:on,fits:[f.id],how:'fire',f:a,kick:MOTION.kick.back*L});if(i>=0){links[i].fits=links[i].fits.filter(id=>id!==f.id);links[i].parts=links[i].parts.filter(id=>!on.includes(id));}}
   const out={links,ground:Infinity,legs:[],why:''};for(const p of ship.parts)if(!p.surfaceUnplaced)out.ground=Math.min(out.ground,box(p)[1]);
-  for(const q of rolls){if(q.parts.some(id=>own.part.has(id)||own.next.has(id)))continue;/* one on a leg or a mount goes with that */links.push({id:q.id,kind:'wheel',parent:-1,o:q.o,a:q.a,r:q.r,parts:q.parts,fits:[],how:'roll'});}
+  for(const q of rolls){if(q.parts.some(id=>own.part.has(id)||own.next.has(id)))continue;/* one on a leg or a mount goes with that */links.push({id:q.id,kind:'wheel',parent:-1,o:q.o,a:q.a,r:q.r,parts:q.parts,fits:[],how:'roll',...(q.hoop?{hoop:true}:{}),...(q.in!=null?{in:q.in}:{})});}
   const joints=links.filter(l=>l.kind==='joint');if(!joints.length){out.why='joints';if(rolls.length)rollOf(ship,out,box);return out;}
   const tol=Math.max(.02,MOTION.leg.ground*(Math.max(...joints.map(l=>l.o[1]))-out.ground)),floor=out.ground+tol,legParts=new Set();let flat=0;
   // From each joint on the body down the only way to the ground, to the first joint that stands on it itself. Where the way parts, each branch of two joints or more is a leg of its own (what they share, a waist or a
@@ -22971,30 +22973,38 @@ const Motion=(()=>{
    for(const g of ship.groups||[]){if(g.assembly||!(g.parts||[]).includes(w.id))continue;const others=g.parts.filter(id=>id!==w.id&&byId.get(id)?.k==='wheel').map(id=>byId.get(id));for(const id of g.parts){const p=byId.get(id);if(!solid(p)||taken.has(id)||off(p)>MOTION.roll.hub*w.s[0]||others.some(o=>len(sub(p.c,o.c))<=len(sub(p.c,w.c))))continue;taken.add(id);parts.push(id);}}
    out.push({id:w.id,o:w.c.slice(),a,parts});}
   for(let more=true;more;){more=false;for(const p of ship.parts)if(solid(p)&&!taken.has(p.id)){const on=seat(p),q=on==null?null:out.find(q=>q.parts.includes(on));if(q){q.parts.push(p.id);taken.add(p.id);more=true;}}}
-  for(const q of out)q.r=q.o[1]-Math.min(...q.parts.map(id=>partAABB(byId.get(id))[1]));return out;
+  for(const q of out)q.r=q.o[1]-Math.min(...q.parts.map(id=>partAABB(byId.get(id))[1]));
+  // A large ring round wheels that run inside it: every part in the ring's own width that is at least half as large from the side turns with it.
+  if(out.length){const list=ship.parts.filter(p=>p.k==='struct'&&solid(p)&&!taken.has(p.id)).map(p=>({p,b:partAABB(p)}));
+   for(const q of [...out]){if(q.in!=null)continue;const d=2*q.r,z=q.o[2],wide=b=>Math.max(b[3]-b[0],b[4]-b[1]),beside=b=>b[2]<=z&&b[5]>=z,round=({p,b})=>{const D=wide(b),x=(b[0]+b[3])/2,y=(b[1]+b[4])/2;if(D<MOTION.roll.hoop*d||Math.min(b[3]-b[0],b[4]-b[1])<.96*D||!beside(b)||Math.hypot(q.o[0]-x,q.o[1]-y)+q.r>D/2)return false;let T;try{T=structTriangles(p);}catch(e){return false;}for(let i=0;i<T.length;i+=3)if(Math.hypot(T[i]-x,T[i+1]-y)>.53*D)return false;return true;};
+    const core=list.filter(round).sort((a,b)=>wide(b.b)-wide(a.b))[0];if(!core)continue;const B=core.b,D=wide(B),t=B[5]-B[2],hoop={id:core.p.id,hoop:true,o:[(B[0]+B[3])/2,(B[1]+B[4])/2,(B[2]+B[5])/2],a:[0,0,z<0?-1:1],r:D/2,parts:[]};
+    for(const e of list)if(!taken.has(e.p.id)&&e.b[2]>=B[2]-t&&e.b[5]<=B[5]+t&&e.b[0]>=B[0]-.02*D&&e.b[3]<=B[3]+.02*D&&e.b[1]>=B[1]-.02*D&&e.b[4]<=B[4]+.02*D&&Math.min(e.b[3]-e.b[0],e.b[4]-e.b[1])>=D/2){taken.add(e.p.id);hoop.parts.push(e.p.id);}
+    for(const w of out)if(!w.hoop&&w.in==null&&w.o[2]>=B[2]-t&&w.o[2]<=B[5]+t&&Math.hypot(w.o[0]-hoop.o[0],w.o[1]-hoop.o[1])+w.r<=D/2)w.in=hoop.id;out.push(hoop);}}
+  return out;
  }
- // Whether it stands on its wheels: out.roll {wheels: the links that carry, base, track (m), r: the smallest radius}, or out.rollWhy (ROLL_WHY).
+ // Whether it stands on its wheels: out.roll {wheels: the links that carry, base, track (m), r: the smallest radius, drive: that of the wheels that drive, two: it stands on two side by side}, or out.rollWhy (ROLL_WHY).
  function rollOf(ship,out,box){
   const L=out.links,on=L.map((l,i)=>i).filter(i=>L[i].kind==='wheel'&&L[i].o[1]-L[i].r<=out.ground+MOTION.roll.ground*L[i].r),x=on.map(i=>L[i].o[0]),z=on.map(i=>L[i].o[2]),r=Math.min(...on.map(i=>L[i].r)),base=Math.max(...x)-Math.min(...x),track=Math.max(...z)-Math.min(...z);
-  if(on.length<3||!(base>=r*.5&&track>=r*.5)){out.rollWhy='few';return;}const own=new Set(L.filter(l=>l.kind==='wheel').flatMap(l=>l.parts));
+  const two=on.length>1&&track>=r*.5&&base<r*.5;if(!two&&(on.length<3||!(base>=r*.5&&track>=r*.5))){out.rollWhy='few';return;}const own=new Set(L.filter(l=>l.kind==='wheel').flatMap(l=>l.parts));
   if(ship.parts.some(p=>!own.has(p.id)&&!p.surfaceUnplaced&&box(p)[1]<=out.ground+.02*r)){out.rollWhy='other';return;}
-  out.roll={wheels:on,base,track,r};for(const i of on)L[i].leg=true;/* it stands as the drive puts it (place, aim) */
+  if(two){let m=0,cx=0,cy=0;for(const p of ship.parts)if(!own.has(p.id)&&!p.surfaceUnplaced){const b=box(p),v=Math.max(1e-6,(b[3]-b[0])*(b[4]-b[1])*(b[5]-b[2]));m+=v;cx+=v*(b[0]+b[3])/2;cy+=v*(b[1]+b[4])/2;}const y=on.reduce((n,i)=>n+L[i].o[1],0)/on.length,far=MOTION.roll.poise*r;if(!(m>0)||Math.abs(cx/m-(Math.max(...x)+Math.min(...x))/2)>far||cy/m-y>far){out.rollWhy='poise';return;}}
+  const ids=new Set(on.map(i=>L[i].id)),inner=L.filter(l=>l.kind==='wheel'&&ids.has(l.in));out.roll={wheels:on,base,track,r,drive:Math.min(...on.filter(i=>!L[i].hoop).map(i=>L[i].r),...inner.map(l=>l.r)),two};for(const l of [...on.map(i=>L[i]),...inner])l.leg=true;/* it stands as the drive puts it (place, aim) */
  }
  // What drives on wheels, in the place of a walker (walker below): the trial and the ground battle lead both the same way (step, pose). home: where its wheels stand, about c; feet: the same with the height of the ground under each (y); go, om: its pace and its turning as shares
  // of speed and turn; bend: 1/m, the tightest bend; steer: how far its wheels are turned over; spun: how far each wheel has turned (radians).
  function roller(rig){
-  const q=rig.roll,W=MOTION.roll,P=q.wheels.map(i=>rig.links[i]),mid=a=>(Math.max(...P.map(l=>l.o[a]))+Math.min(...P.map(l=>l.o[a])))/2,c=[mid(0),rig.ground,mid(2)],home=P.map(l=>[l.o[0]-c[0],l.o[2]-c[2]]),speed=W.speed*Math.sqrt(q.r),bend=2*Math.tan(W.steer*RAD)/q.base;
-  return {rig,wheels:true,law:W,h:2*q.r,c,home,far:0,speed,bend,turn:Math.min(speed*bend,Math.sqrt(W.side*bend)),climb:Math.tan(W.lean*RAD),rough:W.play*q.r,wade:W.wade*q.r,period:1,phi:0,on:false,go:0,om:0,amp:0,steer:0,spun:rig.links.map(()=>0),feet:home.map(p=>({x:p[0],z:p[1],yaw:0,up:0,bend:0,p:-1,from:null}))};
+  const q=rig.roll,W=MOTION.roll,P=q.wheels.map(i=>rig.links[i]),mid=a=>(Math.max(...P.map(l=>l.o[a]))+Math.min(...P.map(l=>l.o[a])))/2,c=[mid(0),rig.ground,mid(2)],home=P.map(l=>[l.o[0]-c[0],l.o[2]-c[2]]),speed=W.speed*Math.sqrt(q.drive),spot=q.two?Math.min(W.spot*RAD,2*W.pivot*speed/q.track):0,bend=q.two?0:2*Math.tan(W.steer*RAD)/q.base,hoop=P.some(l=>l.hoop);
+  return {rig,wheels:true,law:W,h:2*q.r,c,home,far:0,speed,bend,spot,turn:spot||Math.min(speed*bend,Math.sqrt(W.side*bend)),climb:Math.tan(W.lean*RAD),rough:W.play*q.r,wade:(hoop?.5/* the body hangs low in its rings */:W.wade)*q.r,period:1,phi:0,on:false,go:0,om:0,amp:0,steer:0,spun:rig.links.map(()=>0),feet:home.map(p=>({x:p[0],z:p[1],yaw:0,up:0,bend:0,p:-1,from:null}))};
  }
  function rollStep(w,dt,go,turning){
   const W=w.law,out={ahead:0,side:0,turn:0,falls:[]};if(!(dt>0))return out;const u=Math.abs(go||0)>.02?clamp(go,-W.back,1):0,r=Math.abs(turning||0)>.02?clamp(turning,-1,1):0,v0=w.go*w.speed,to=u*w.speed,a=(Math.abs(to)>Math.abs(v0)&&to*v0>=0?W.accel:W.brake)*dt,v1=v0+clamp(to-v0,-a,a),v=(v0+v1)/2;
-  w.steer+=clamp(r-w.steer,-dt/W.lag,dt/W.lag);const most=W.side/Math.max(1e-6,v*v),k=clamp(w.steer*w.bend,-most,most),t=v*k*dt;w.go=v1/w.speed;w.om=v*k/w.turn;w.on=v1!==0||v0!==0;
-  out.turn=t;out.ahead=v*dt*Math.cos(t/2);out.side=-v*dt*Math.sin(t/2);w.bent=k;for(const [i,l]of w.rig.links.entries())if(l.kind==='wheel')w.spun[i]=wrap(w.spun[i]+(v*dt+t*(l.o[2]-w.c[2]))/l.r);
+  w.steer+=clamp(r-w.steer,-dt/W.lag,dt/W.lag);const most=W.side/Math.max(1e-6,v*v),k=clamp(w.steer*w.bend,-most,most),om=w.spot?w.steer*Math.min(w.spot,W.side/Math.max(1e-6,Math.abs(v))):v*k,t=om*dt;w.go=v1/w.speed;w.om=om/w.turn;w.on=v1!==0||v0!==0||om!==0;
+  out.turn=t;out.ahead=v*dt*Math.cos(t/2);out.side=-v*dt*Math.sin(t/2);w.bent=w.spot?0:k;for(const [i,l]of w.rig.links.entries())if(l.kind==='wheel')w.spun[i]=wrap(w.spun[i]+(v*dt+t*(l.o[2]-w.c[2]))/l.r);
   if(!w.on&&!r)w.steer=Math.abs(w.steer)<1e-3?0:w.steer;return out;
  }
  // Every wheel turned over for the bend and round its axle, and as far up or down as the ground under it lies off the plane the vehicle goes by.
  function rollPose(w){
-  const T=new Array(w.rig.links.length).fill(null),y=new Map(w.rig.roll.wheels.map((i,j)=>[i,clamp(w.feet[j].y||0,-w.rough,w.rough)]));
+  const L=w.rig.links,T=new Array(L.length).fill(null),y=new Map(w.rig.roll.wheels.map((i,j)=>[i,clamp(w.feet[j].y||0,-w.rough,w.rough)]));L.forEach((l,i)=>{if(l.in!=null)y.set(i,y.get(L.findIndex(q=>q.kind==='wheel'&&q.id===l.in))||0);});
   w.rig.links.forEach((l,i)=>{if(l.kind!=='wheel'){T[i]=stand(l,T);return;}const over=Math.atan((w.go||w.on?w.bent||0:w.steer*w.bend)*(l.o[0]-w.c[0])),Q=mat(turn([0,1,0],over),turn(l.a,l.a[2]>0?-w.spun[i]:w.spun[i]));T[i]=hinge({R:I3,t:[0,y.get(i)||0,0]},l.o,Q);});
   return {body:{R:I3.slice(),t:[0,0,0]},links:T,ang:[],err:0};
  }
@@ -23285,10 +23295,10 @@ function walkFigures(ship){
  if(!ship?.parts?.some(isMoverPart))return null;const r=Motion.rig(ship);if(!r)return null;const w=Motion.walker(r);return w?{legs:r.legs.length,strideM:w.stride,periodS:w.period,speedMps:w.speed,turnDegS:w.turn/Motion.RAD}:{why:Motion.whyNot(r)};
 }
 // Why a vehicle with wheels does not drive on them (Motion.rig: rollWhy), and how it does: {wheels, speedMps, turnDegS, circleM: the tightest circle's diameter, accelS: to full speed, climbDeg, wadeM}; {why}; null without a wheel.
-const ROLL_WHY=Object.freeze({few:'車輪で走るには、地面に届く車輪が 3 つ以上、前後と左右に離れて必要です。',other:'車輪のほかにも地面に触れている部品があるため、車輪では走れません。'});
+const ROLL_WHY=Object.freeze({few:'車輪で走るには、地面に届く車輪が 3 つ以上（前後と左右に離す）か、左右に 1 つずつ必要です。',poise:'左右の 2 輪で立つには、車体の中心を車軸の近くに、低く置いてください。',other:'車輪のほかにも地面に触れている部品があるため、車輪では走れません。'});
 function rollFigures(ship){
  if(!isVehicle(ship)||!ship?.parts?.some(p=>p.k==='wheel'&&!p.surfaceUnplaced))return null;const r=Motion.rig(ship,true);if(!r)return null;const w=r.roll?Motion.walker(r):null;if(!w?.wheels)return r.rollWhy?{why:r.rollWhy}:null;const W=MOTION.roll;
- return {wheels:r.roll.wheels.length,speedMps:w.speed,turnDegS:w.turn/Motion.RAD,circleM:2/w.bend,accelS:w.speed/W.accel,climbDeg:W.lean,wadeM:w.wade};
+ return {wheels:r.roll.wheels.length,speedMps:w.speed,turnDegS:w.turn/Motion.RAD,circleM:w.spot?0:2/w.bend,accelS:w.speed/W.accel,climbDeg:W.lean,wadeM:w.wade};
 }
 // ---------- a vehicle design in the ground battle ----------
 // 2026-12-26 (user「AT-ATと合わせて作例として実装させてみて」「だいぶ重装甲」) One scale for every gun and every plate of the ground battle: centimetres of the densest armour a design can have (ARMOR_DENSITY.max). A bolt's
