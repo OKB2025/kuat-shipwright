@@ -163,6 +163,20 @@ test('bombs and shells find the vehicles where they stand, as often as they did 
  const last = u.line.reduce((p, q) => hyp(q.x - u.pos[0], q.y - u.pos[1]) > hyp(p.x - u.pos[0], p.y - u.pos[1]) ? q : p), full = shell([1500, 1000], true);assert.ok(shell([last.x, last.y], false) >= full * .999, 'the one it falls on');assert.equal(shell([1500, 1400], false), 0);
  const at = [u.line[0].x + 25, u.line[0].y], want = u.line.reduce((n, q) => n + Math.max(0, 1 - Math.max(0, hyp(q.x - at[0], q.y - at[1]) - 13.5) / G.SUPPORT.blast), 0);assert.ok(Math.abs(shell(at, false) / full - want) < 1e-6);
 });
+test('without a regiment the vehicles count as they were entered; without land what falls to a bomb is noted as it was', () => {
+ // Entries of 2, 1 and 1 AATs form one platoon: what falls on it strikes once for each entry, by its nearest vehicle.
+ const b = battle({seed: 8, land: flat, sides: [{faction: 'cis', role: 'attack', forces: [veh('aat', 2), veh('aat', 1), veh('aat', 1)], lift: null}, {faction: 'empire', role: 'defend', forces: inf(1, '守備')}]}, {aat: {weapons: [], hp: 1e6}}), u = b.units[0];
+ assert.equal(b.units.filter(u => u.side === 0).length, 1);assert.equal(u.n0, 4);u.hpEach = u.hp = 1e6;put(b, u, [1500, 1000], 0);G.start(b);b.units[1].pos = [2995, 5];
+ const mid = [0, 1].map(k => u.line.reduce((n, q) => n + (k ? q.y : q.x), 0) / 4), entries = new Set(u.line.map(q => q.e));assert.equal(entries.size, 3);
+ const at = [mid[0] + 20, mid[1]], far = e => Math.min(...u.line.filter(q => q.e === e).map(q => hyp(q.x - at[0], q.y - at[1]))), half = Math.max(u.prof.dims[0], u.prof.dims[1]) / 2, one = v => Math.max(0, 1 - Math.max(0, v - half) / G.SUPPORT.blast);
+ const shell = at => { const was = u.hp;b.units[1].sup = 1;b.shells = [{side: 1, ship: 's', dir: 1, at, t0: b.time - 5, t: b.time}];const line = u.line.map(q => ({...q}));G.step(b, 1);return {lost: was - u.hp, line}; };
+ const full = shell([u.line[0].x, u.line[0].y]).lost;assert.ok(full > 0);const want = [...entries].reduce((n, e) => n + one(far(e)), 0), got = shell(at).lost;
+ const first = [...entries].reduce((n, e) => n + one(Math.min(...u.line.filter(q => q.e === e).map(q => hyp(q.x - u.line[0].x, q.y - u.line[0].y)))), 0);assert.ok(Math.abs(got / full - want / first) < .02, `${got / full} against ${want / first}`);
+ // Without land: from just before it, as before platoons (the place of the bomb only says which vehicle of a platoon is lost).
+ const f = battle({seed: 5, sides: [{faction: 'empire', role: 'attack', forces: [veh('atst', 2)], lift: null}, {faction: 'cis', role: 'defend', forces: inf(1, '守備'), air: {sorties: 99}}]}), v = f.units[0];G.start(f);v.pos = [1500, 1000];
+ for (let i = 0; i < 200 && !f.falls.length; i++) { f.airs = [{side: 1, at: [1530, 1010], t: f.time}];f.units[1].sup = 1;G.step(f, 1); }
+ const q = f.falls.find(q => q.k === 'veh');assert.ok(q);assert.equal(v.line, undefined);assert.deepEqual([...q.from], [q.pos[0], q.pos[1] - 1]);
+});
 test('sixty vehicles cost less than a millisecond for each second of the battle', () => {
  const b = battle({seed: 9, planet: {kind: 8}, land: landOf(8), sides: [{faction: 'empire', ai: true, role: 'attack', forces: [...inf(6), veh('atat', 8), veh('atst', 24)], lift: null}, {faction: 'cis', ai: true, role: 'defend', forces: [...inf(6, '守備'), veh('aat', 28)]}]});assert.equal(cars(b).length, 60);G.start(b);
  for (let i = 0; i < 30; i++) G.step(b, 1);const t = performance.now(), from = b.time;while (!b.result && b.time < from + 600) G.step(b, 1);const ms = (performance.now() - t) / (b.time - from);console.log('ms a second:', ms.toFixed(3), 'over', b.time - from);assert.ok(ms < 1 || process.env.CI/* a shared machine is no measure */ && ms < 4, ms + ' ms');

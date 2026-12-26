@@ -29392,12 +29392,12 @@ const PLATOON = 4;
 // Those without a regiment (a garrison, an exercise's own) go together by type, and by the objective they are given.
 function platoons(specs, here = []) {
  const out = [], open = new Map(), all = new Map();
- for (const q of specs || []) {
+ for (const [e, q] of (specs || []).entries()) {
   if (q?.kind !== 'veh' || !(q.n > 0)) { out.push(q); continue; }
   const s = q.src || null, key = [s ? `${s.tag}/${s.ri}` : '', q.key, s ? '' : q.obj ?? ''].join('|');
   for (const src of q.srcs || Array(Math.floor(q.n)).fill(s)) {
-   let p = open.get(key);if (!p || p.n >= PLATOON) { p = {...q, n: 0, srcs: [], names: []};open.set(key, p);out.push(p);const l = s ? `${s.tag}/${s.ri}|${q.key}` : q.key;if (!all.has(l)) all.set(l, []);all.get(l).push(p); }
-   p.n++;p.srcs.push(src);if (q.name && !p.names.includes(q.name)) p.names.push(q.name);
+   let p = open.get(key);if (!p || p.n >= PLATOON) { p = {...q, n: 0, srcs: [], ents: [], names: []};open.set(key, p);out.push(p);const l = s ? `${s.tag}/${s.ri}|${q.key}` : q.key;if (!all.has(l)) all.set(l, []);all.get(l).push(p); }
+   p.n++;p.srcs.push(src);p.ents.push(e);if (q.name && !p.names.includes(q.name)) p.names.push(q.name);
   }
  }
  for (const l of all.values()) { const old = here.filter(u => u.line && u.key === l[0].key && (u.src ? `${u.src.tag}/${u.src.ri}` : '') === (l[0].srcs[0] ? `${l[0].srcs[0].tag}/${l[0].srcs[0].ri}` : '')).map(u => +/第(\d+)小隊$/.exec(u.name)?.[1] || 1), from = old.length ? Math.max(...old) : 0;/* 2026-12-26 those that come later are numbered on */l.forEach((p, i) => {
@@ -29502,7 +29502,7 @@ function makeUnit(b, sd, spec) {
  else if (spec.kind === 'fort') { const keep = spec.key === 'keep'/* 2026-12-26 the fortress of a siege */, F = keep ? SIEGE.keep : FORT, weapons = F.weapons.map(([k, s, c]) => ({...groundWeapon(k, s), count: c})), dims = (F.dims || [12, 12, 4]).slice(), prof = {hp: F.hp, armor: F.armor, weapons, dims, speedMs: 0, profile: F.profile || 1.2, sight: F.sight, rough: 0, slope: 0, water: 0};
   u = {...base, kind: 'fort', key: keep ? 'keep' : 'fort', prof, n: 0, n0: 1, pending: 1, hpEach: F.hp, hp: spec.hp > 0 ? Math.min(spec.hp, F.hp) : F.hp, eye: dims[2], sight: F.sight, cd: weapons.map(() => 0), ammo: weapons.map(() => Infinity), name: base.name || F.name};if (F.worth) u.worth = F.worth;if (spec.ring > 0) u.ring = spec.ring; }
  else return null;
- if (b.map.land && u.kind === 'veh') { u.wait = Array.from({length: u.n0}, (_, i) => ({id: 'c' + (b.nextCar = (b.nextCar || 0) + 1), src: spec.srcs ? spec.srcs[i] : u.src, x: null, y: null, h: 0, ok: true, l: null}));u.line = [];u.gone = [];u.form = newForm();if (spec.bn !== undefined) u.bn = spec.bn; }
+ if (b.map.land && u.kind === 'veh') { u.wait = Array.from({length: u.n0}, (_, i) => ({id: 'c' + (b.nextCar = (b.nextCar || 0) + 1), src: spec.srcs ? spec.srcs[i] : u.src, e: spec.ents?.[i], x: null, y: null, h: 0, ok: true, l: null}));u.line = [];u.gone = [];u.form = newForm();if (spec.bn !== undefined) u.bn = spec.bn; }
  if (sd.role === 'defend' || !sd.lift) { u.n = u.n0; u.pending = 0; if (u.line) u.line.push(...u.wait.splice(0)); }
  b.units.push(u);return u;
 }
@@ -29676,7 +29676,7 @@ const KEEP_DOWN = (b, at, r, most = 1) => { for (const t of b.units) if (onField
 // 2026-12-26 How far a unit is from a place that is bombed. The vehicles of a platoon are where they stand, and count as they did before they went together: once for each company they are of (docs/ground-platoon-2026-12-26.md).
 function fromPlace(t, at) {
  const far = p => hyp(p[0] - at[0], p[1] - at[1]);if (!t.line || t.line.some(q => q.x == null)) return [far(t.pos)];
- const m = new Map();for (const q of t.line) { const s = q.src, k = s ? [s.ri, s.bi, s.ci].join('/') : '', d = far([q.x, q.y]);if (!(m.get(k) <= d)) m.set(k, d); }return [...m.values()];
+ const m = new Map();for (const q of t.line) { const s = q.src, k = s ? [s.ri, s.bi, s.ci].join('/') : q.e/* no regiment: as it was entered */, d = far([q.x, q.y]);if (!(m.get(k) <= d)) m.set(k, d); }return [...m.values()];
 }
 function burst(b, s) {
  const K = SUPPORT, shot = {...C.groundBolt(K.shotTT), ion: false};b.fx.push({t: b.time, at: [...s.at], k: 'n', side: s.side});
@@ -29953,7 +29953,7 @@ function airTick(b) {
   const bomb = {pen: 60, dmg: 50, ion: false};
   for (const t of b.units) { if (!onField(t)) continue; const d = hyp(t.pos[0] - a.at[0], t.pos[1] - a.at[1]);
    if (t.kind === 'inf') { if (d > RULES.airRadius + 60) continue; fell(b, t, killInf(b, t, sround(b, 12 * k * coverOf(b, t) * (1 - d / (RULES.airRadius + 60)))), [t.pos[0], t.pos[1] - 1]); t.sup = 1; }
-   else { let hits = 0; for (const v of fromPlace(t, a.at)) if (v <= RULES.airRadius) for (let s = 0; s < 4; s++) if (b.rand() < .5 * k) hits++; if (hits) hitVehicle(b, t, bomb, [t.pos[0], t.pos[1] - 1], hits, a.at); } }
+   else { let hits = 0; for (const v of fromPlace(t, a.at)) if (v <= RULES.airRadius) for (let s = 0; s < 4; s++) if (b.rand() < .5 * k) hits++; if (hits) hitVehicle(b, t, bomb, [t.pos[0], t.pos[1] - 1], hits, t.line ? a.at : undefined); } }
   b.fx.push({t: b.time, at: [...a.at], k: 'air', side: a.side});
  }
 }
