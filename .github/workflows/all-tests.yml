@@ -1,0 +1,95 @@
+# 全試験（tests/*.cjs）を分担して走らせ、台帳（tests/known-failures.json）に無い失敗だけを赤にする。
+# 説明：docs/ci-all-tests.md
+name: 全試験
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths-ignore: ['**.md', 'docs/images/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: # 同じブランチに続けて push したら、古いほうは止める
+  group: all-tests-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  BASELINE: main-results/baseline.json
+jobs:
+  plan:
+    name: 分担
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            tests
+      - uses: actions/cache/restore@v6 # main の最後の結果（所要時間と、成功・失敗の一覧）
+        with:
+          path: main-results
+          key: all-tests-main-${{ github.run_id }}
+          restore-keys: all-tests-main-
+      - run: mkdir -p main-results && node scripts/ci-tests.cjs plan --shards 16 --baseline "$BASELINE" --out main-results/plan.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plan
+          path: main-results
+  shard:
+    name: 試験 ${{ matrix.n }}
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: # 台数を変えるときは、上の --shards も合わせる。公開（Pages）と同じ20台の枠を使うので16台にしている
+        n: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - run: node scripts/ci-tests.cjs run --plan "$RUNNER_TEMP/plan/plan.json" --shard ${{ matrix.n }} --out "$RUNNER_TEMP/result-${{ matrix.n }}.json"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: result-${{ matrix.n }}
+          path: ${{ runner.temp }}/result-${{ matrix.n }}.json
+  report:
+    name: 結果
+    needs: [plan, shard]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            tests
+      - uses: actions/download-artifact@v8
+        with:
+          path: all
+          merge-multiple: true
+      - name: 台帳と比べる
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ON_MAIN: ${{ github.ref == 'refs/heads/main' }}
+        run: |
+          contains=false
+          if [ -f all/baseline.json ]; then
+            base=$(jq -r .sha all/baseline.json)
+            status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$GITHUB_SHA" --jq .status || true)
+            case "$status" in ahead|identical) contains=true ;; esac
+          fi
+          node scripts/ci-tests.cjs report --results all --baseline all/baseline.json --contains "$contains" --main "$ON_MAIN" --out main-results
+      - name: main の結果を次の比較のために残す
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && hashFiles('main-results/baseline.json') != '' }}
+        uses: actions/cache/save@v6
+        with:
+          path: main-results
+          key: all-tests-main-${{ github.run_id }}

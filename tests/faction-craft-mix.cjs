@@ -6,13 +6,20 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..'));
 function load(){const cx=vm.createContext({console});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
  return vm.runInContext('({C:Core,R:Rts,F:YardFleetData})',cx);}
 const {C,R,F}=load();
-const bundled=Object.entries(F.blueprints).filter(([,b])=>b.listing?.craft);
+// 2026-12-26 (user「AT-ATと合わせて作例として実装させてみて」): the AT-AT and the AT-ST are bundled as well. By their length the rules count them as craft (listing.craft), but they are vehicles
+// (listing.vehicle) and do not fly: they are left out here, and the test below asks that no air wing knows them.
+const bundled=Object.entries(F.blueprints).filter(([,b])=>b.listing?.craft&&!b.listing.vehicle);
 
 test('every bundled craft design is registered under its design key, with its faction and name',()=>{
  assert.ok(bundled.length>=17,'bundled craft: '+bundled.length);
  for(const [ex,b] of bundled){const k=R.exampleCraftKeys[ex];assert.ok(k&&R.CRAFT[k],ex+' registered');const c=R.CRAFT[k];
   assert.equal(c.design,true);assert.equal(c.example,ex);assert.equal(c.faction,b.listing.faction);assert.equal(c.name,b.listing.name);
   assert.equal(c.snapshot.ref,ex);assert.equal(R.craftPrice(k).source,'snapshot');}
+});
+
+test('a bundled vehicle is no aircraft: it has no squadron figures, no craft key and no place in an air wing',()=>{
+ const vehicles=Object.entries(F.blueprints).filter(([,b])=>b.listing?.vehicle);assert.deepEqual(vehicles.map(([k])=>k).sort(),['at_at','at_st']);
+ for(const [ex,b] of vehicles){assert.equal(b.craft,undefined,ex);assert.equal(R.exampleCraftKeys[ex],undefined,ex);assert.ok(!Object.values(R.CRAFT).some(c=>c.example===ex||c.name===b.listing.name),ex);}
 });
 
 test('a built-in faction flies six squadrons of its own bundled craft: four fighters and two strike craft',()=>{
