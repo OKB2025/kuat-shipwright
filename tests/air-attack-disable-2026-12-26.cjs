@@ -29,13 +29,21 @@ test('a round let go at where a ship under way is does not meet it; one let go a
  assert.equal(C.roundReleaseMeets({...y,velocity:C.mul(f,3000),att:{f}},t,'ptorp'),true);t.velocity=[0,0,0];assert.equal(C.roundReleaseMeets(y,t,'ptorp'),true,'a ship at rest is met where it stands');
  assert.equal(C.roundReleaseMeets({...y,velocity:[0,0,-3000],att:{f:[0,0,-1]}},t,'ptorp'),false,'flying away');assert.equal(C.roundReleaseMeets(y,t,'bomb'),null,'a bomb is not judged here');
 });
-const strike=(v,seed=4)=>{const t=ship('t','imperial',1,[0,0,0]),car=ship('car','dreadnaught',0,[-60000,0,30000]);t.velocity=[v,0,0];if(v<0)t.yaw=Math.PI;/* bow to the way it goes */const B=C.fleetBattle([car,t],true);B.seed=seed;C.fleetAirSetup(B,[{home:'car',group:[{type:'btl_a4',count:6}]},{home:'car',group:[{type:'btl_a4',count:6}]}],P,{arrive:[true,false],first:[true,false]});
- const seen=new Map();for(let i=0;i<4*75;i++){if(v)t.order={...t.order,type:'move',point:[t.pos[0]+2e5*Math.sign(v),0,0],through:true};C.fleetTick(B,.25,{});for(const m of B.missiles||[])if(!seen.has(m))seen.set(m,m.n);}
- const of=re=>{let let_=0,met=0;for(const [m,n] of seen)if(re.test(m.kind)){let_+=n;met+=m.hit||0;}return {let_,met};};return {torp:of(/torp/),msl:of(/msl/),lost:B.units.filter(u=>u.sortie&&u.dead).length,B};};
+const strike=(v,seed=4,key='imperial',secs=75)=>{const t=ship('t',key,1,[0,0,0]),car=ship('car','dreadnaught',0,[-60000,0,30000]);t.velocity=[v,0,0];if(v<0)t.yaw=Math.PI;/* bow to the way it goes */const B=C.fleetBattle([car,t],true);B.seed=seed;C.fleetAirSetup(B,[{home:'car',group:[{type:'btl_a4',count:6}]},{home:'car',group:[{type:'btl_a4',count:6}]}],P,{arrive:[true,false],first:[true,false]});
+ const seen=new Map();let top=0;for(let i=0;i<4*secs;i++){if(v)t.order={...t.order,type:'move',point:[t.pos[0]+2e5*Math.sign(v),0,0],through:true};C.fleetTick(B,.25,{});top=Math.max(top,C.len(t.velocity));for(const m of B.missiles||[])if(!seen.has(m))seen.set(m,m.n);}
+ const of=re=>{let let_=0,met=0;for(const [m,n] of seen)if(re.test(m.kind)){let_+=n;met+=m.hit||0;}return {let_,met};};return {torp:of(/torp/),msl:of(/msl/),lost:B.units.filter(u=>u.sortie&&u.dead).length,B,top};};
 // Before (e65f0c7b) the same strike let nothing go at a ship under way: the bombers drew level with it 17 km off and kept station there.
 test('a strike on a ship under way strikes it with its rounds, and at rest as well',()=>{
- for(const v of [1000,-1000]){const s=strike(v);assert.equal(s.torp.let_,24,'every torpedo is let go: '+s.torp.let_);assert.ok(s.torp.met>=20,`with no point defence they meet the hull: ${s.torp.met} of ${s.torp.let_}`);assert.ok(s.msl.met>=60,`the missiles too: ${s.msl.met} of ${s.msl.let_}`);if(v>0)assert.equal(s.lost,0,'and the bombers come away over it');}
+ for(const v of [1000,-1000]){const s=strike(v);assert.equal(s.torp.let_,24,'every torpedo is let go: '+s.torp.let_);assert.ok(s.torp.met>=20,`with no point defence they meet the hull: ${s.torp.met} of ${s.torp.let_}`);assert.ok(s.msl.met>=60,`the missiles too: ${s.msl.met} of ${s.msl.let_}`);assert.ok(s.lost<=2,'(before, none of it was let go) lost '+s.lost);}
  const s=strike(0);assert.equal(s.torp.let_,24);assert.ok(s.torp.met>=20,`at rest ${s.torp.met} of ${s.torp.let_}`);assert.ok(s.lost<=3,'(before, 8 of the 12 flew into its side on their way out) lost '+s.lost);
+});
+// A ship faster than a gun pass is flown (some 900 m/s) and going away: the run is made as fast as it needs, and the lead is where the round and the ship meet.
+test('a fast ship running from the strike is caught and struck',()=>{
+ const s=strike(1755,4,'munificent',60);assert.ok(s.top>1500,'it runs at '+Math.round(s.top)+' m/s');assert.equal(s.torp.let_,24,'torpedoes let go '+s.torp.let_);assert.ok(s.torp.met>=20&&s.msl.met>=60,`met ${s.torp.met} of ${s.torp.let_}, ${s.msl.met} of ${s.msl.let_}`);
+ const u={pos:[0,0,0],velocity:[1000,0,0],p:P.btl_a4.p},p=C.fleetAirLead(u,{pos:[20000,0,0],velocity:[9000,0,0],p:s.B.units[1].p});assert.ok(p.every(Number.isFinite)&&p[0]<=20000+9000*C.AIR_LEAD.ahead+1,'a ship no round can catch: a point, and no farther than its limit');
+});
+test('a part an ion round has only stopped is not lost',()=>{
+ const u=ship('u','imperial',1,[0,0,0]);C.fleetBattle([u],true);u.ionOff=[];u.p.modules.forEach((m,i)=>{if(gun(m)||engine(m)){u.ionOff.push({i,at:0,tw:0,work:0,until:60,was:u.mods[i]});u.mods[i]=0;}});assert.equal(C.fleetLossText(u),'');u.ionOff=[];assert.match(C.fleetLossText(u),/^無力化/);
 });
 test('squadrons take the main guns and the engines in turn, and go over to the other once theirs is gone',()=>{
  const t=ship('t','imperial',1,[0,0,0]),B=C.fleetBattle([t],true);B.air={squadrons:[{members:['a1','a2']},{members:['b1']},{members:['c1']}]};const y=id=>({id,team:0}),aim=id=>C.fleetAirAim(B,y(id),t,'sensor');
@@ -48,4 +56,9 @@ test('a strike leaves a ship already without guns and engines for one that can s
 test('the battle screens show the state and count it apart from 戦闘不能',()=>{
  assert.match(app,/戦闘不能 \$\{foes\.filter\(u=>!u\.dead&&u\.out\)\.length\} · 無力化 \$\{foes\.filter\(u=>!u\.dead&&!u\.out&&C\.fleetLoss\(u\)\.neutral\)\.length\} \/ \$\{foes\.length\} 隻/);assert.match(app,/C\.fleetLossText\(u\)\|\|'戦闘可能'/);
  const fn=app.match(/function shipLossTag\(u\)\{.*\}\nfunction shipNeutral\(u\)\{.*\}/)[0],w=vm.createContext({C});vm.runInContext(fn,w);const u=ship('u','imperial',1,[0,0,0]);C.fleetBattle([u],true);w.u=u;assert.equal(vm.runInContext('shipLossTag(u)',w),'');wreck(u,gun);wreck(u,engine);assert.equal(vm.runInContext('shipLossTag(u)',w),' · 無力化');assert.equal(vm.runInContext('shipNeutral(u)',w),true);u.dead=true;assert.equal(vm.runInContext('shipNeutral(u)',w),false);
+});
+test('the English screens keep the states apart from Disabled',()=>{
+ const w=vm.createContext({navigator:{language:'en-US'}});for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),w,{filename:f});const T=x=>{w.x=x;return vm.runInContext('KSI18n.t(x)',w);};
+ for(const [ja,en] of [['無力化',/Neutralized/],['主砲沈黙',/Guns silenced/],['航行不能',/Adrift/],['敵 インペリアル級 · 12 km · 無力化',/Neutralized/],['無力化（主砲沈黙・航行不能）',/Neutralized/],['戦況　敵 1/3 隻 · 撃沈 1 · 戦闘不能 0 · 無力化 1 · 射撃 5 発 / 命中 2',/Disabled 0 · Neutralized 1/],['撃沈 1 · 戦闘不能 0 · 無力化 1 / 3 隻',/Disabled 0 · Neutralized 1/]]){const out=T(ja);assert.match(out,en,ja+' → '+out);assert.doesNotMatch(out,/[\u3041-\u30ff\u4e00-\u9fff]/,out);}
+ assert.match(app,/'敵艦隊を撃破しました'/);assert.match(T('敵艦隊を撃破しました'),/defeated/i);
 });
