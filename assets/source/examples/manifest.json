@@ -199,6 +199,12 @@
    "source_sha256": "8ada227721dd6b87efff09e95df740e310ab6467aac16f9cc4c75a8ea45ce71f",
    "source_bytes": 36170
   },
+  "walker_landing_craft": {
+   "file": "assets/source/examples/walker_landing_craft.json.gz",
+   "gzip_sha256": "ff70030807bf18245c7888a396921b31c04f14b5b642a13ad640b8aa0dae82e1",
+   "source_sha256": "dc5e7e5010f27dfd794bbd3eef00c19a7fe679111e8997d0a9f9c65e95cfe143",
+   "source_bytes": 21189
+  },
   "x_wing_remodel": {
    "file": "assets/source/examples/x_wing_remodel.json.gz",
    "gzip_sha256": "dc96caa9cb2178fa6e5fc9a8f5fdd88666d4e3b9017d64051c90fde043bcb89f",
