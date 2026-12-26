@@ -40,6 +40,11 @@ test('recalled while it goes out, a squadron finishes its way and turns back: no
 test('recalled at any moment of a whole wing\'s launch: a squadron already out takes a gate its own ship does not hide from it',()=>{
  for(const [craft,times] of [[VULTURE,[6.5,8.5,9,10.5]],[TRI,[8,9,11]]])for(const at of times){const {w,S}=world('lucrehulk',Array.from({length:12},(_,i)=>({craft,n:12,wingNo:1+i})));go(w);for(let t=0;t<at;t+=.25)R.tick(w,.25);recall(w);assert.ok(until(w,()=>S.every(s=>s.state==='docked'),300),`${at}`);assert.equal(flown(S),144,`recalled ${at} s after the order`);}
 });
+test('two Lucrehulks side by side in one fleet put their wings out without losing a craft to their own hulls',()=>{
+ for(const ctl of [null,999]){const d=J(data.designs.lucrehulk),e=J(data.designs.imperial);d.key='A';e.key='B';const w=R.createWorld({mode:'test',region:'kuat',seed:13,sensors:false,designs:[d,e],sides:[{faction:'empire',ai:false},{faction:'rebel',ai:false}],fleets:[[{design:'A',air:wing(VULTURE,12)},{design:'A',air:wing(VULTURE,12)}],[{design:'B',air:[]}]]});
+  const U=[...w.units.values()],us=U.filter(u=>u.side===0),t=U.find(u=>u.side===1);w.groups.get(t.group).sys=us[0].sys;t.sys=us[0].sys;t.pos=C.add(us[0].pos,C.mul([Math.cos(us[0].yaw),0,Math.sin(us[0].yaw)],400000));for(const u of U)R.orderGroup(w,u.group,{type:'hold'});if(ctl)for(const u of us)u.p={...u.p,airCtl:ctl};
+  go(w);for(let i=0;i<25;i+=.25)R.tick(w,.25);const S=[...w.squads.values()].filter(s=>s.side===0);assert.ok(S.filter(s=>s.state==='out').length>=(ctl?24:6),'they are out');assert.equal(flown(S),288);}
+});
 test('the craft drawn follow the same way out and in as the squadron, through the gap and not through the hull',()=>{
  const src=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),cut=(a,b)=>{const i=src.indexOf(a);assert.ok(i>=0,a);return src.slice(i,src.indexOf(b,i));};
  const cx=vm.createContext({Core:C,C,R,Math,Object,trialApply:(M,v)=>v.slice(),craftShip:()=>({c:[0,0,0],R:null}),smoothstep:x=>x<=0?0:x>=1?1:x*x*(3-2*x),tv:{add:(a,b,k=1)=>a.map((v,i)=>v+b[i]*k),sub:(a,b)=>a.map((v,i)=>v-b[i]),scale:(a,k)=>a.map(v=>v*k),len:a=>Math.hypot(...a),norm:a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l);},dot:(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0),cross:C.cross}});

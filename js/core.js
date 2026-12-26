@@ -27631,7 +27631,8 @@ function deckLaunch(w, u, s, k) {
  const t0 = Math.max(w.time + lead, q[best] || 0);q[best] = t0 + s.n * per;for (let i = sp.length; o && i < s.n; i++) sp.push(mine.length ? sp[(i - mine.length) % mine.length] : [...near.map(v => +v.toFixed(1)), o.turn ? 1 : 0]);
  s.lift = {k: 'launch', u: u.id, m: best, t0, per, n: s.n, at: w.time, bay: bi, up: mine.length, feed: rest / hand, ...(sp.length === s.n ? {sp} : {})/* too tall to stand there: it comes up and goes straight out */};s.wait = 'lift';return false;
 }
-function launchStep(w, s, u) { if (!u || !alive(u) || u.sys !== s.sys) { s.ops = null; return; } opsPlace(w, s, u); if (w.time >= s.ops.t1) s.ops = null; }
+function launchStep(w, s, u) { if (!u || !alive(u) || u.sys !== s.sys) { s.ops = null; return; } opsPlace(w, s, u); if (w.time < s.ops?.t1) return;
+ const m = s.ops && mouthsOf(u)[s.ops.m], way = m && mouthWay(u, m);s.ops = null;if (way) { s.h = shipToWorld(u, way.out);s.vel = add(s.vel, s.h, RULES.hatchV); }/* 2026-12-27 let go still on its way out of the gap, not at rest facing the far wall */ }
 // Where a squadron on a mouth's rails is, in its carrier's frame (it moves and turns with it): launching, out along the
 // mouth's normal to where it forms (RULES.exitD; where that is inside the hull, launchRail); holding, at the gate (stacked out behind others holding there);
 // landing, on the line in, at the middle of the craft still outside.
