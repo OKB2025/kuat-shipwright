@@ -610,8 +610,7 @@
   "a designed vehicle registers as a vehicle type, rides in companies and survives a reload": "Cannot read properties of undefined (reading 'info')",
   "a fleet battle landing needs space superiority and takes the world when won": "\"undefined\" is not valid JSON",
   "landing craft that stay aboard in a fleet battle still carry its landings": "\"undefined\" is not valid JSON",
-  "landings still under way when the fleet battle ends are fought out at once": "\"undefined\" is not valid JSON",
-  "vehicle stats follow the design: armour, power, drive and weapon scale": "the fittings scale through Core.fitSpec"
+  "landings still under way when the fleet battle ends are fought out at once": "\"undefined\" is not valid JSON"
  },
  "gun-feed-physics-review.cjs": {
   "a gunhouse holds its share of the charge at the compartment's own density, never more than the whole": "ENOENT: no such file or directory, open 'data/examples/cr90/design.json.gz'",

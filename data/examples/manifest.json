@@ -87,6 +87,9 @@
     "cls": "車両",
     "craft": true,
     "vehicle": true
+   },
+   "ground": {
+    "sha256": "51e0dd7418ed7ebcf68372c34ce72c49c4db8b885dfd050b5f68f81b43489f32"
    }
   },
   "at_st": {
@@ -102,6 +105,9 @@
     "cls": "車両",
     "craft": true,
     "vehicle": true
+   },
+   "ground": {
+    "sha256": "8bbc8e4cee42bf57d103807a3361d705d56bcac521a77c2369229ac3e42e5eb8"
    }
   },
   "btl_a4": {
@@ -613,6 +619,23 @@
    },
    "craft": {
     "sha256": "79be391f753118e04d67fe21695a6f0fa9df403e33aee1798f351647fd1fd9b8"
+   }
+  },
+  "walker_landing_craft": {
+   "design": {
+    "sha256": "15f8ffbed1c23e2397799c3bdcffea9b1c143aa3bbc848e7398e461ae0f72d77",
+    "jsonSha256": "b0d95be1a49c5862de9b8127ee9558bc87b93cc716aefaf18e6f74c4021825bc",
+    "blueprintSha256": "ed51977258d176683ecbd634950fce50749fde6f43a2f145eb2760cda4d41fe1"
+   },
+   "listing": {
+    "name": "Walker Landing Craft",
+    "faction": "any",
+    "len": 46.852,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "24451c9fec522ea9f7c71b44c4db890a3fc240f2824ec86581fe47cf4feff633"
    }
   },
   "x_wing_remodel": {
