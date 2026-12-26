@@ -29243,7 +29243,7 @@ const atPlace = (u, h, o) => { const c = Math.cos(h), s = Math.sin(h);return [u.
 function refit(u) {
  const f = u.form, n = u.line.length;f.busy = n > 1;f.slots = null;f.offs = n > 1 ? R.formationOffsets(f.kind, u.line, false, gapsOf(u)) : [[0, 0, 0]];f.r = Math.max(...f.offs.map(o => hyp(o[0], o[2])));if (n < 2) { f.lag = 0;return; }
  const c = Math.cos(f.h), s = Math.sin(f.h), cur = u.line.map(q => { const dx = q.x - u.pos[0], dy = q.y - u.pos[1];return [dx * c + dy * s, 0, dy * c - dx * s]; }), a = R.assignSlots(f.offs.map((p, i) => ({p, role: i ? 'any' : 'flag', size: 'any', prio: 0})), u.line, cur, 1), l = [];
- u.line.forEach((q, i) => { l[a[i]] = q; });u.line = l;
+ u.line.forEach((q, i) => { l[a[i]] = q;q.best = null;/* a new place: one that stood where it had got to tries again (goCar) */ });u.line = l;
 }
 // The way behind the platoon before it has come one: straight back.
 const trailBack = u => { const f = u.form, D = PLATOON * gapsOf(u).gx + 40, c = Math.cos(f.h), s = Math.sin(f.h);f.trail = [];for (let d = D; d >= 0; d -= 4) f.trail.push([u.pos[0] - c * d, u.pos[1] - s * d]);f.at = [...u.pos]; };
@@ -29400,7 +29400,7 @@ function canGo(b, u) { const K = goer(b, u), z = K.comp[navOf(u.pos[0], u.pos[1]
 // The battalion a platoon goes with (u.bn), changed until its first vehicle is down: one of its regiment that is here, or null for the regiment itself.
 function attach(b, id, bn) { const u = b.units.find(x => x.id === id), s = u?.src;if (!u?.line || !s || b.phase !== 'deploy' && (u.landed || u.n > 0) || bn !== null && !b.units.some(x => x.side === u.side && x.src?.tag === s.tag && x.src.ri === s.ri && x.src.bi === bn)) return false;u.bn = bn;return true; }
 // The formation these platoons are to keep (FORMS).
-function formation(b, ids, kind) { if (!Object.hasOwn(FORMS, kind)) return 0;let k = 0;for (const id of Array.isArray(ids) ? ids : [ids]) { const u = b.units.find(x => x.id === id), f = u?.form;if (!f || !(u.n + u.pending > 0)) continue;k++;if (f.want === kind) continue;f.want = kind;f.clear = 0;if (f.kind !== kind) { f.kind = kind;if (u.line.length && u.line[0].x != null && b.phase !== 'deploy') { refit(u);for (const q of u.line) q.best = null;/* new places: those that stood where they had got to try again (goCar) */ } } }if (k && b.phase === 'deploy') lineUp(b, true);if (k) b.orders.form = (b.orders.form || 0) + 1;return k; }
+function formation(b, ids, kind) { if (!Object.hasOwn(FORMS, kind)) return 0;let k = 0;for (const id of Array.isArray(ids) ? ids : [ids]) { const u = b.units.find(x => x.id === id), f = u?.form;if (!f || !(u.n + u.pending > 0)) continue;k++;if (f.want === kind) continue;f.want = kind;f.clear = 0;if (f.kind !== kind) { f.kind = kind;if (u.line.length && u.line[0].x != null && b.phase !== 'deploy') refit(u); } }if (k && b.phase === 'deploy') lineUp(b, true);if (k) b.orders.form = (b.orders.form || 0) + 1;return k; }
 // A shot on the real land needs its own clear line to the target (a comrade's sight is not enough), and a gun that does not turn all the way round (MOUNTS; a walker's are before it) the
 // target before it: a unit that stands turns to it first (u.face), one on the move takes what it has before it. A design's record does not say where its guns turn to: a walker's are before it.
 const arcOf = (u, w) => { if (u.kind !== 'veh') return 360;const a = MOUNTS[w?.mount]?.arc;return (u.prof.ref || !a) && (u.prof.legs || DRIVES[u.prof.drive]?.legs) ? MOUNTS.chin.arc : a === 180/* one to each side */ ? 360 : a || 360; };
