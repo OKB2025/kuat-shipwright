@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),cryp
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),read=f=>fs.readFileSync(path.join(root,f),'utf8'),MARK='surfaceCopyIdentity, surfaceCaptureConfig,';
 function load(before=''){
  const cx=vm.createContext({console});if(before)vm.runInContext(before,cx);for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js'])vm.runInContext(read(f),cx,{filename:f});
- const src=read('js/core.js');assert.equal(src.split(MARK).length,2);vm.runInContext(src.replace(MARK,MARK+' SOLIDS:{solidMesh,SOLID_NONE,solidSound,zoneHostVolume,podUnionScale,REFERENCE_ASSETS,solidCommon,solidJoined,solidLeft,structuralAdded,meshVolume,structuralMaterial,engineSupportMaterial,surfacePatches,solidMeshArea,hullStructureGeometry},'),cx,{filename:'js/core.js'});
+ const src=read('js/core.js');assert.equal(src.split(MARK).length,2);vm.runInContext(src.replace(MARK,MARK+' SOLIDS:{solidMesh,solidSkin,SOLID_NONE,solidSound,zoneHostVolume,podUnionScale,REFERENCE_ASSETS,solidCommon,solidJoined,solidLeft,structuralAdded,meshVolume,structuralMaterial,engineSupportMaterial,surfacePatches,solidMeshArea,hullStructureGeometry},'),cx,{filename:'js/core.js'});
  return {C:vm.runInContext('Core',cx),cx,...vm.runInContext('Core.SOLIDS',cx)};
 }
 const K=load(),near=(a,b,why='',e=1e-6)=>assert.ok(Math.abs(a-b)<=Math.max(e,Math.abs(b)*e),`${why}: ${a} against ${b}`);
@@ -109,6 +109,17 @@ test('faces in one plane that look the same way belong to the first body, also w
  // Dreadnaught, structures 100 and 437: both end at x = 53 m; 224 of the 343 m² they have in common went to the later one, whose plates are others.
  const s=design(K),of=(lo,hi)=>'p'+put(s,lo,hi).id,A=of([0,0,0],[30,20,10]),B=of([5,5,5],[12,15,14]),D=of([15,-5,4],[25,25,10]),E=of([26,2,3],[40,9,10]),o={};for(const p of K.surfacePatches(s))o[p.host]=(o[p.host]||0)+p.exposedArea;
  near(o[A],2200-7*10-2*10*6-7*7,'the first: without the places where the others stand on it or come out of its sides',1e-5);near(o[B],70+2*17*4,'the second, out of its top',1e-5);near(o[D],2*(2*10*5+10*6+2*5*6),'the third, flush with its top',1e-5);near(o[E],2*10*7+7*7+2*10*7,'the fourth, flush with it too',1e-5);
+});
+// 2026-12-26: the end plates of three structures of the Recusant (519, 552, 585) are drawn as a fan from a corner that does not see the whole outline, so that triangles lie on one another and look at each other. Each was counted, 1,458 m² of outside where
+// there are 971.
+const drawn=(s,T)=>{const id=new Map(),V=[],f=[];for(let i=0;i<T.length;i+=9)f.push([0,3,6].map(j=>{const q=T.slice(i+j,i+j+3),k=q.join();if(!id.has(k)){id.set(k,V.length);V.push(q);}return id.get(k);}));const l=[0,1,2].map(k=>Math.min(...V.map(v=>v[k]))),h=[0,1,2].map(k=>Math.max(...V.map(v=>v[k]))),c=l.map((v,k)=>(v+h[k])/2),z=l.map((v,k)=>h[k]-v);
+ const p=K.C.placePart(s,'struct',c,[z[0],z[2],z[1]],{form:'box'},false);assert.ok(p?.id);p.form='mesh';p.mesh=vm.runInContext('('+JSON.stringify({v:V.map(v=>v.map((x,k)=>(x-c[k])/z[k])),f})+')',K.cx);delete p._shape;return p;};
+test('a flat face that is drawn in folds is outside once, where the body is, and touches nothing where the body is not',()=>{
+ const prism=(P,h)=>{const T=[],n=P.length;for(let i=1;i+1<n;i++){T.push(...P[0],h,...P[i],h,...P[i+1],h);T.push(...P[0],0,...P[i+1],0,...P[i],0);}for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];T.push(...a,0,...b,0,...b,h,...a,0,...b,h,...a,h);}return T;};
+ // An L of 20 m², 5 m high. From its first corner the fan covers it without folds; from the others it runs out over the 16 m² that the L leaves free, and back.
+ const L=[[0,0],[6,0],[6,2],[2,2],[2,6],[0,6]],seen=(from,...boxes)=>{const s=design(K),at=T=>T.map((v,i)=>v+[100,100,0][i%3]);drawn(s,at(prism(L.map((_,i)=>L[(i+from)%6]),5)));for(const [lo,hi] of boxes)drawn(s,at(box(lo,hi)));near(K.C.computeStats(s).volume,100+boxes.reduce((n,[l,h])=>n+(h[0]-l[0])*(h[1]-l[1])*(h[2]-l[2]),0),'volume',1e-5);return outside(K,s);};
+ const folds=from=>{const m=own(K,prism(L.map((_,i)=>L[(i+from)%6]),5));return !!K.solidSkin(K.solidMesh(m),m).fold;};assert.equal(folds(0),false);assert.equal(folds(1),true);
+ for(const from of [0,1,2,4,5]){near(seen(from),2*20+24*5,'alone, from corner '+from,1e-5);near(seen(from,[[0,0,5],[2,2,8]]),160+4*2*3,'something on it, from corner '+from,1e-5);near(seen(from,[[3,3,5],[5,5,8]]),160+2*4+4*2*3,'something that only a fold would touch, from corner '+from,1e-5);}
 });
 test("a small hull's door has walls: the U-wing's hull is closed, and its solid holds what its sections do",()=>{
  // The mouth is one face of 3.0 x 2.6 m whose corners all lie outside the hull; its walls were left out, and the hull stood open there by 7.7 m².
