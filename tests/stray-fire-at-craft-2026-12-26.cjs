@@ -52,8 +52,8 @@ test('with two craft in reach the guns take the one whose line is clear, though 
  const r=fight([6500,0,0],[[4000,0,0],[5000,0,3000]]);assert.ok(r.flak>0);assert.deepEqual(r.firingAt,['x1']);assert.equal(r.ff,0);
 });
 test('a ship whose guns are held still launches its missiles at the craft',()=>{
- const key=Object.keys(F.designs).find(k=>C.missileMaxRange(C.fleetUnit('q',k,plain(F.designs[k].p),1))>6000&&!F.designs[k].p.cls?.craft&&(F.designs[k].p.msl||0)>0);if(!key)return;const r=fight([6500,0,0],[[4000,0,0]],{key,seconds:30}),c=fight([4000,0,2500],[[4000,0,0]],{key,seconds:30});
- assert.equal(r.flak,0);assert.equal(r.missiles>0,c.missiles>0,`${key}: ${r.missiles} rounds held, ${c.missiles} with a clear line`);
+ const key=Object.keys(F.designs).find(k=>C.missileMaxRange(C.fleetUnit('q',k,plain(F.designs[k].p),1))>6000&&!F.designs[k].p.cls?.craft&&(F.designs[k].p.msl||0)>0);assert.ok(key,'a design with ship missiles');const r=fight([6500,0,0],[[4000,0,0]],{key,seconds:30}),c=fight([4000,0,2500],[[4000,0,0]],{key,seconds:30});
+ assert.equal(r.flak,0);assert.ok(c.missiles>0);assert.ok(r.missiles>0,`${key}: ${r.missiles} rounds held, ${c.missiles} with a clear line`);
 });
 test('on the strategic map the same: held with a friend on the line, and the ship does not dodge for it; fired with the line clear, and the friend beside it takes none',()=>{
  const design=(key,p)=>({key,name:key,p:plain(p),info:{capital:false,sensor:1}}),row=design=>({design,air:[],ground:[],troops:0}),run=mateAt=>{
