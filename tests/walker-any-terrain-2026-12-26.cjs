@@ -58,9 +58,9 @@ test('on two legs up and down 35 degrees at its full stride, the weight between 
 // 2026-12-27 (user「脚の構造で耐荷重量を決める。AT-ATは3本ついてないと無理」): a walker of four legs never has fewer than three on the ground, whatever it is told to do on whatever ground.
 test('four legs: three of them stand at every moment, in hard turns, stops and astern on slopes, ridges, steps and rough ground too, and hold it',async()=>{
  const made=[['level',()=>300],['up 35',a=>300+a*.7],['down 35',a=>600-a*.7],['ridge',a=>300-Math.abs(a-8)*.6],['valley',a=>300+Math.abs(a-8)*.6],['steps',a=>300+.9*Math.floor(a/5)],['rough',(a,b)=>300+.8*Math.sin(a/3)*Math.cos(b/2.4)+.4*Math.sin(a/1.4+b/1.7)]];let all=0,held=0;
- for(const [name,high] of made){let n=0,few=9,T=0;const orders=[[1,0,4],[1,1,3],[1,-2,3],[0,2,3],[0,0,2],[null,0,3],[1,0,2],[.3,.5,3],[0,-2,2],[1,0,3]];
-  await over(high,28,{each:(t,w)=>{T+=1/30;let u=0;const [lever,rudder]=(orders.find(o=>(u+=o[2])>T)||orders[orders.length-1]);t.throttle=lever;if(lever===null)t.tele=run('TRIAL_TELEGRAPH.findIndex(q=>q[1]<0)');t.rudder=rudder;M.pose(w);n++;const on=w.feet.filter(f=>f.p<0);few=Math.min(few,on.length);all++;if(on.filter(f=>!(f.off>.05)).length>=3)held++;}});
-  assert.ok(n>800,name);assert.ok(few>=3,`${name}: only ${few} feet on the ground`);
+ for(const [name,high] of made){let n=0,few=9,T=0,was=null,jerk=0;const orders=[[1,0,4],[1,1,3],[1,-2,3],[0,2,3],[0,0,2],[null,0,3],[1,0,2],[.3,.5,3],[0,-2,2],[1,0,3]];
+  await over(high,28,{each:(t,w)=>{T+=1/30;let u=0;const [lever,rudder]=(orders.find(o=>(u+=o[2])>T)||orders[orders.length-1]);t.throttle=lever;if(lever===null)t.tele=run('TRIAL_TELEGRAPH.findIndex(q=>q[1]<0)');t.rudder=rudder;M.pose(w);n++;const on=w.feet.filter(f=>f.p<0);few=Math.min(few,on.length);all++;const R=[...t.R];if(was&&T>.2)jerk=Math.max(jerk,Math.acos(Math.min(1,(R.reduce((a,v,i)=>a+v*was[i],0)-1)/2))*DEG);was=R;if(on.filter(f=>!(f.off>.05)).length>=3)held++;}});
+  assert.ok(n>800,name);assert.ok(few>=3,`${name}: only ${few} feet on the ground`);if(name!=='steps')/* no land has a sheer edge like these: the ground it goes by changes at once there, as it did before */assert.ok(jerk<2.5,`${name}: the body turned ${jerk.toFixed(1)}° in 1/30 s`);
  }
  assert.ok(held/all>.97,`three soles or more within 5 cm of their ground ${(100*held/all).toFixed(1)} % of the time`);
 });
