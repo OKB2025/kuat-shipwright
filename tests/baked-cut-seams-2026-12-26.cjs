@@ -20,8 +20,8 @@ function turret(){
  assert.equal(r.ok,true,r.error);ship.parts.push(r.part);assert.ok(refresh(ship).ok);return ship;
 }
 function drill(ship,tilt=4){const y=get(ship,2).c[1];ship.solidCuts=[-2.5,0,2.5].map((z,i)=>C.normalizeSolidCut({id:90+i,shape:'cylinder',c:[X+4.5,y-.1,z],s:[.8,.8,6],rotation:[0,0,90-tilt-i*1.3],structures:true}));const r=C.bakeAllCuts(ship);assert.ok(r.ok);assert.equal(ship.solidCuts.length,0);refresh(ship);return ship;}
-// The same mesh as an older bake left it: each face with corners of its own, up to a fifth of a millimetre from its neighbours'.
-function seams(m,size=.1e-3){let n=1;const rnd=()=>((n=n*16807%2147483647)/2147483647-.5)*2*size/Math.sqrt(3),sc=[SIZE[0],SIZE[2],SIZE[1]],v=[],f=m.f.map(face=>face.map(k=>v.push(m.v[k].map((x,a)=>Math.max(-.5,Math.min(.5,x+rnd()/sc[a]))))-1));return {v,f};}
+// The same mesh as an older bake left it: each face with corners of its own, up to a fifth of a millimetre from its neighbours' (every: only each so many faces).
+function seams(m,size=.1e-3,every=1){let n=1;const rnd=()=>((n=n*16807%2147483647)/2147483647-.5)*2*size/Math.sqrt(3),sc=[SIZE[0],SIZE[2],SIZE[1]],v=every>1?copy(m.v):[],f=m.f.map((face,n)=>n%every?face.slice():face.map(k=>v.push(m.v[k].map((x,a)=>Math.max(-.5,Math.min(.5,x+rnd()/sc[a]))))-1));return {v,f};}
 function saved(ship,mesh,mark='geometry-open'){const raw=save(ship),p=raw.parts.find(q=>q.id===2);p.mesh=copy(mesh);Object.assign(p.placement.requestedGeometry,{form:'mesh',mesh:copy(mesh)});if(mark)Object.assign(p.placement,{repairRequired:true,repairReason:mark});return raw;}
 const warned=(s,code)=>C.computeStats(s).warnings.some(w=>w.code===code);
 
@@ -67,4 +67,24 @@ test('a closed mesh of more faces than the exact check takes is not refused for 
  assert.ok(f.length>4000&&C.meshTopology(f).closed);const ship=turret(),raw=saved(ship,{v,f},'geometry-complex'),p=raw.parts.find(q=>q.id===2);p.form='mesh';const L=C.deserialize(raw),q=get(L,2);
  assert.equal(q.placement.repairRequired,undefined);q.c=[q.c[0]-1,q.c[1]-.3,q.c[2]];assert.deepEqual(copy(refresh(L).failed),[]);assert.deepEqual(ungrounded(L),[]);
  q.c=[q.c[0],q.c[1]+30,q.c[2]];refresh(L);assert.deepEqual(ungrounded(L),[2],'and it floats when nothing carries it');
+});
+
+// Regression review 2026-12-26.
+test('a refusal about the shape that no other warning tells of is shown in the check',()=>{
+ const ship=turret(),p=get(ship,2);p.placement.repairRequired=true;p.placement.repairReason='geometry-invalid';p._placementError='geometry-invalid';const S={warnings:[]};C.groundingStats(ship,S);
+ assert.deepEqual([...S.ungrounded.parts],[]);const w=S.warnings.find(x=>x.code==='structure-shape');assert.ok(w);assert.deepEqual(copy(w.targets),[{list:'parts',id:2}]);
+ delete p._placementError;const T={warnings:[]};C.groundingStats(ship,T);assert.ok(!T.warnings.some(x=>x.code==='structure-shape'));
+});
+test('armour set on a face of a turret saved with open seams stays on that face; the turret is grounded all the same',()=>{
+ const ship=drill(turret()),open=seams(get(ship,2).mesh,.1e-3,100),L=C.deserialize(saved(ship,open,null),{history:true});/* as an older build held it: Undo does not join seams */assert.equal(C.meshTopology(get(L,2).mesh.f).closed,false);
+ const size=x=>{let n=0;const T=x.triangles,d=(i,j,k)=>T[i+j]-T[i+k];for(let i=0;i<T.length;i+=9){const u=[d(i,3,0),d(i,4,1),d(i,5,2)],w=[d(i,6,0),d(i,7,1),d(i,8,2)];n+=Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])/2;}return n;};
+ const face=C.surfacePatches(L).filter(x=>x.host==='p2'&&x.face==='fore').sort((a,b)=>size(b)-size(a))[0];assert.ok(size(face)>1);assert.ok(face);assert.equal(C.setSurfaceConfig(L,face.id,{armor:{thickness:3}}).ok,true);
+ const raw=save(L),r=raw.parts.find(q=>q.id===2);Object.assign(r.placement,{repairRequired:true,repairReason:'geometry-open'});r.placement.requestedGeometry.mesh=copy(r.mesh);
+ const M=C.deserialize(raw),now=C.surfacePatches(M).find(x=>x.id===face.id);assert.ok(now,'the face keeps its id');assert.equal(now.config.armor.thickness,3);assert.ok(Math.abs(size(now)-size(face))<1e-4*size(face));assert.ok(!warned(M,'surface-orphan'));assert.ok(!warned(M,'ungrounded'));
+});
+test('a small bar and a thin plate that are cut and baked keep their size and volume',()=>{
+ for(const [form,s] of [['cylinder',[.02,.02,.4]],['box',[.6,.3,.02]]]){
+  const ship=turret(),base=get(ship,2),c=[X,base.c[1]+SIZE[2]/2+s[2]/2-.005,0];ship.parts.push({id:3,k:'struct',form,c,s,yaw:0});ship.nextId=4;refresh(ship);const V=C.partVolume(get(ship,3));
+  ship.solidCuts=[C.normalizeSolidCut({id:90,shape:'cylinder',c:[c[0]+s[0]/2+.02,c[1]+(form==='box'?0:.1),0]/* bites 5 mm into the side */,s:[.05,.05,.05],rotation:[0,0,0],structures:true})];assert.ok(C.bakeAllCuts(ship).ok);
+  const p=get(ship,3),left=C.partVolume(p);assert.equal(p.form,'mesh');assert.ok(left>.6*V&&left<V,form+' '+left+' of '+V);assert.ok(Math.abs(p.s[2]-s[2])<2e-3,form+' height '+p.s);}
 });
