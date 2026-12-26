@@ -3489,7 +3489,7 @@ function structuralCoplanarSection(T,n,d,u,v,origin,eps){
  for(const i of coplanarRuns(T,n,d,tolerance)){
   if(Math.abs(n0*T[i]+n1*T[i+1]+n2*T[i+2]-d)>tolerance||Math.abs(n0*T[i+3]+n1*T[i+4]+n2*T[i+5]-d)>tolerance||Math.abs(n0*T[i+6]+n1*T[i+7]+n2*T[i+8]-d)>tolerance)continue;
   const ax=T[i+3]-T[i],ay=T[i+4]-T[i+1],az=T[i+5]-T[i+2],bx=T[i+6]-T[i],by=T[i+7]-T[i+1],bz=T[i+8]-T[i+2],raw=[ay*bz-az*by,az*bx-ax*bz,ax*by-ay*bx];
-  if(len(raw)<1e-12||dot(norm(raw),n)<1-1e-7)continue;
+  if(!(len(raw)>=1e-12)||!(dot(norm(raw),n)>=1-1e-7))continue;/* 2026-12-26 written so that a triangle that is no number stays out, as the index by normals left it out (review) */
   const Q=[0,3,6].map(j=>{const p=[T[i+j]-origin[0],T[i+j+1]-origin[1],T[i+j+2]-origin[2]];return [dot(p,u),dot(p,v)];});
   for(let j=0;j<3;j++){const a=Q[j],b=Q[(j+1)%3],ka=pointKey(a),kb=pointKey(b),key=ka<kb?ka+'|'+kb:kb+'|'+ka;if(edges.has(key))edges.delete(key);else edges.set(key,[a,b]);}
  }
