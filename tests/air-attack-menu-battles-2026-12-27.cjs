@@ -26,6 +26,10 @@ for(const [v,approach,from,secs,off] of [[1200,'stern','astern',60,30],[1200,'st
   const s=scene({v:[v,0,0],approach,from:FROM[from],steady:true}),r=s.run(secs);assert.ok(r.let_>=40,'rounds let go '+r.let_);assert.ok(r.hit>=r.let_*.9,`${r.hit} of ${r.let_} meet the hull`);if(off!=null)assert.ok(s.first<=off,'let go '+Math.round(s.first)+' degrees off the side ordered');
  });
 test('the second pass reaches the ship too, and the wing goes home once its rounds are gone',()=>{for(const [v,approach,from] of [[1200,'stern','beam'],[60,'stern','astern']]){const s=scene({v:[v,0,0],approach,from:FROM[from],steady:true}),r=s.run(182);assert.ok(r.let_>=90,v+' m/s: '+r.let_);assert.equal(s.wings[0].phase==='return'||s.wings[0].phase==='docked',true,s.wings[0].phase);}});
+test('a strike broken off and ordered again takes the side ordered afresh',()=>{
+ const s=scene({v:[800,0,0],approach:'stern',from:[21000,0,0],steady:true}),x=s.wings[0];s.run(2);R.orderWing(s.w,x.id,{type:'cap',point:C.add(s.t.pos,[60000,0,0]),radius:1});s.run(68);
+ for(const id of x.squads){const q=s.w.squads.get(id);q.pos=C.add(s.t.pos,[24000,0,0]);q.h=[-1,0,0];q.vel=[-3000,0,0];q.ind=null;}R.orderWing(s.w,x.id,{type:'strike',target:s.t.id,approach:'stern'});s.run(100);assert.ok(s.first<=60,'let go '+Math.round(s.first)+' degrees off its stern');
+});
 test('no round is let go that the ship outruns',()=>{const s=scene({ships:['munificent'],v:[1700,0,0],approach:'stern'});const r=s.run(75);assert.ok(r.let_>0,'let go '+r.let_);for(const m of s.seen.keys())assert.ok(m.hit>0||m.n>0&&m.life>0,'a round is lost: '+JSON.stringify({n:m.n,life:m.life,hit:m.hit}));});
 test('a strike on a ship at rest lets go as many as before',()=>{const r=scene({from:[45000,0,0]}).run(60);assert.ok(r.let_>=48,'let go '+r.let_);assert.ok(r.hit>=r.let_*.9);});
 test('the squadrons on one ship take its main guns and its engines in turn, through the one rule both engines use',()=>{

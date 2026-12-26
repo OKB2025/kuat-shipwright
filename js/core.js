@@ -26790,8 +26790,9 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
     // while the wing turns at it: there the wing turns in at the ship as soon as it is on the side ordered (too close, it flies on out first), and after
     // .patience s times how many times faster than the ship it is, counted within .from, it goes in from the side it is on: it cannot get round.
     const near = len(sub(t.pos, c)), meet = norm(sub(onWay(t.pos), c)), nose = dot(hd, meet), chase = under && len(V) > cruise * C.AIR_LEAD.chase, mk = t.id + '/' + (o.approach || 'bow');
-    if (!chase || wing.goAt && wing.goAt.mark !== mk) wing.goAt = null;if (chase && !wing.goAt && near < C.AIR_LEAD.from) wing.goAt = {mark: mk, t: w.time};
-    const closing = under && near < C.AIR_LEAD.from && (dot(norm(sub(c, t.pos)), shipToWorld(t, ap)) > C.AIR_LEAD.side || chase && w.time - wing.goAt.t > C.AIR_LEAD.patience * cruise / len(V)), direct = closing && near > C.AIR_LEAD.room && nose > C.AIR_LEAD.nose;
+    // wing.goAt: the seconds it has made at this ship from this side within .from; afresh after any step spent on something else (another order, a recall, a run).
+    const g = chase ? wing.goAt?.mark === mk && w.time - wing.goAt.at <= dt * 1.5 ? wing.goAt : {mark: mk, s: 0} : null;if (g) { g.at = w.time;if (near < C.AIR_LEAD.from) g.s += dt; }wing.goAt = g;
+    const closing = under && near < C.AIR_LEAD.from && (dot(norm(sub(c, t.pos)), shipToWorld(t, ap)) > C.AIR_LEAD.side || chase && g.s > C.AIR_LEAD.patience * cruise / len(V)), direct = closing && near > C.AIR_LEAD.room && nose > C.AIR_LEAD.nose;
     // Sent in from above or below at a fast ship, it climbs (or dives) to 45° on the side it comes from and goes in from there: the level start before the bow had moved on.
     if (chase && ap[1]) { const l = hyp(c[0] - t.pos[0], c[2] - t.pos[2]) || 1, k = C.AIR_LEAD.room * 1.2 + t.p.len * .6;goal = onWay([t.pos[0] + (c[0] - t.pos[0]) / l * k, t.pos[1] + ap[1] * k, t.pos[2] + (c[2] - t.pos[2]) / l * k]); }
     if (closing && chase) goal = near < C.AIR_LEAD.room * 1.5 && nose < C.AIR_LEAD.nose ? add(c, hd, 8000) : onWay(t.pos);
@@ -26821,10 +26822,10 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
     // Attack run: torpedoes and missiles leave at stand-off range (v22: stores, as missiles the target's point
     // defence can engage), then each squadron strafes with its guns and bombers drop their bombs as it passes.
     // v23 The run goes over (or under) the hull from the bearing ordered to its far side, skimming the plating.
-    const aimW = o.aim && o.aim !== 'auto' ? o.aim : C.fleetAim({p: {len: 20}, order: {aim: 'auto'}}, t, true);
+    const aimW = o.aim && o.aim !== 'auto' ? o.aim : C.fleetAim({p: {len: 20}, order: {aim: 'auto'}}, t, true);r.gunAim = aimW;
     for (const s of out) { const aimK = o.aim && o.aim !== 'auto' || !s.ldg?.length ? aimW : C.airFocus(w, s.side + ':' + t.id, s.id, t, aimW)/* 2026-12-27 a squadron with stores: the main guns or the engines, in turn, as in the fleet battle */, dd = len(sub(t.pos, s.pos)),gate=r.lineReady&&dd<Math.max(3000,t.p.len*.6+2200)?squadFireArc(s,t,'gun'):0;
      if (r.lineReady && !r.late && (!s.ind || s.indJoin != null) && alive(t) && dd < Math.max(3000, t.p.len * .6 + 2200) * RULES.runBreakK && sq.reduce((n, q) => n + (q.ind && q !== s ? q.ind.length : 0), 0) + s.n <= RULES.airFightMax) squadBreak(w, s, t.id);/* 2026-12-03 stage 3 b-2: lined up on its run, craft by craft (indFly) until it has broken away */
-     if (s.ind && s.indRun === t.id) { runCraft(w, sys, s, t, r, aimK, inc, dt, aimW); continue; }/* 2026-12-03 stage 3 b-3: each craft releases, strafes and drops by itself */
+     if (s.ind && s.indRun === t.id) { runCraft(w, sys, s, t, r, aimK, inc, dt); continue; }/* 2026-12-03 stage 3 b-3: each craft releases, strafes and drops by itself */
      const releaseRange=Math.min(Math.max(3000,t.p.len*.6),...(s.ldg||[]).filter((x,i)=>!x.bomb&&(s.ammo[i]||0)>0).map(x=>C.ORDNANCE[x.kind]?.range||Infinity));
      if (!s.fired && dd <= releaseRange && roundsCatch(s, t, s.pos, s.vel)) { s.fired = true; squadRelease(w, sys, s, t, false, aimK); }
      if(!(gate>0))s.strafeT=null;
@@ -27001,14 +27002,14 @@ function craftRelease(w, sys, s, q, t, bombs, aim) {
 // 2026-12-05 C-2 (physics review): a craft's aim as it opens its strafe. As the fleet battle's craft, it starts at AIM_MODEL.start and settles
 // while it holds its fire on a straight course (C.aimAfter); on the map its run is straight from the moment its wing lined up (r.lineAt).
 function runAim(w, s, r) { const sys = CRAFT[s.craft]?.systems; return C.aimAfter(C.AIM_MODEL.start, Number.isFinite(sys?.targetCapacity) ? {aimRatio: C.aimRatioOfSystems(sys)/* 2026-12-16 J12-c-0 第3弾 (user「あればとりあえず1、そのあとは容積による」) */} : Number.isFinite(sys?.targetRatio) ? {aimRatio: sys.targetRatio} : {}, Number.isFinite(r?.lineAt) ? Math.max(0, w.time - r.lineAt) : 0, 0, 0); }
-function runCraft(w, sys, s, t, r, aimK, inc, dt = 1, aimW = aimK) {
+function runCraft(w, sys, s, t, r, aimK, inc, dt = 1) {
  const near = Math.max(3000, t.p.len * .6 + 2200), releaseRange = Math.min(Math.max(3000, t.p.len * .6), ...(s.ldg || []).filter((x, i) => !x.bomb && ((s.ammo[i] || 0) > 0 || s.indM?.[i] > 0)).map(x => C.ORDNANCE[x.kind]?.range || Infinity));let bears = false;
  for (const q of s.ind) { const dd = len(sub(t.pos, q.pos));
   if (!q.rel && dd <= releaseRange && roundsCatch(s, t, q.pos, q.vel)) { q.rel = true; s.fired = true; craftRelease(w, sys, s, q, t, false, aimK); }
   if (r.lineReady && dd < near) { const v = Object.create(s);v.pos = q.pos;v.h = q.f;v.vel = q.vel;
    if (squadFireArc(v, t, 'gun') > 0) { bears = true;
     if (!q.shot) { const energy = squadWeaponEnergy(v, t, C.CRAFT_HEAT.strafeS, {aim: runAim(w, s, r)}), factor = RULES.damage * C.squadFireK(s) * (s.drive?.pw ? 1 : 0), gun = energy.gun * factor, ion = energy.ion * factor, tt = gun + ion, x = inc.get(t.id);
-     if (tt > 0 && !(energy.lead >= dt)) { q.shot = true;q.shotT = w.time + C.CRAFT_HEAT.strafeS;q.fireK = energy.fire ?? 1;s.strafeT = w.time + C.CRAFT_HEAT.strafeS;if (x) C.combatAdd(x, t, q.pos, strafeAmount(t, q.pos, gun, ion, energy), aimW, s.home);s.dmg = (s.dmg || 0) + tt;
+     if (tt > 0 && !(energy.lead >= dt)) { q.shot = true;q.shotT = w.time + C.CRAFT_HEAT.strafeS;q.fireK = energy.fire ?? 1;s.strafeT = w.time + C.CRAFT_HEAT.strafeS;if (x) C.combatAdd(x, t, q.pos, strafeAmount(t, q.pos, gun, ion, energy), r.gunAim ?? aimK, s.home);s.dmg = (s.dmg || 0) + tt;
       if (!s.runShot) { s.runShot = true;(w.craftRuns || (w.craftRuns = [])).push({sys, t: w.time, sq: s.id, to: t.id, n: s.n, ord: [...(s.relG || [])]});s.relG = null; } } } } }
   if (r.lineReady && !q.ran && (dd < Math.max(900, t.p.len * .45) || dd < Math.max(1800, t.p.len * .6) && dot(sub(q.pos, t.pos), r.dir) > 0 || w.time >= r.until)) { q.ran = true; craftRelease(w, sys, s, q, t, true, aimK); }
  }
