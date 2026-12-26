@@ -16,7 +16,7 @@ function largest(p,n,N=56){const o=outline(p,n),g=2*Math.max(o.eu,o.ev)/N,W=Math
  for(let a=-1;a<=W;a++)for(let b=-1;b<=H;b++){const q=at(a,b);(a>=0&&b>=0&&a<W&&b<H&&o.there(...q)?on:off).push(q);}const room=q=>{let d=Infinity;for(const e of off)d=Math.min(d,Math.hypot(e[0]-q[0],e[1]-q[1]));return d;};
  let best=0;for(const q of on)best=Math.max(best,room(q));return {o,g,best,room};}
 test('the aim lies in the hull, in the middle of the largest circle within the outline, on every bundled ship and from every side',()=>{
- assert.equal(ships.length,14);
+ assert.equal(ships.length,15);/* 2026-12-26 the Gozanti */
  for(const k of ships)for(const n of [way(3),way(47),way(91),way(200),way(270,25),way(130,-20),way(0,90),way(20,84),way(250,-83)]){
   const p=D[k].p,a=C.hullAim(p,n),s=C.hullShape(p),tb=C.hullTB(s,a);assert.ok(tb&&a[1]<=tb[0]+1e-6&&a[1]>=tb[1]-1e-6,k+' '+n.map(v=>v.toFixed(2))+': in the hull');
   const L=largest(p,n,40),mine=L.room(L.o.uv(a));assert.ok(mine>=L.best-2*L.g,`${k} ${n.map(v=>v.toFixed(2))}: a circle of ${mine.toFixed(0)} m, the largest ${L.best.toFixed(0)} m (cells of ${L.g.toFixed(0)} m)`);}

@@ -222,19 +222,19 @@
   },
   "gozanti": {
    "combat": {
-    "sha256": "5e1de430c1f9df41f83e4ce03c10d81508b267de9c603ca51b39bca26ce33ca9"
+    "sha256": "4747a7ab7171b226d6bc0e918a40875c4d261f36c427cdcecaf3ec36f3d64d22"
    },
    "design": {
-    "sha256": "7b99113156e325380eeedd98ba6b0293146d602a36ed1149f6c104ecd539972a",
-    "jsonSha256": "912a49ade14c706344d08c35959fc561ef96196dc1490e31e106dcb0ad3a27e8",
-    "blueprintSha256": "573d30f8d9681bc6b3e503ebd629edd91227219c6f2116ecb6b2fc6ca27b12ff"
+    "sha256": "3db84713682723291ced227c20b88f3bd18ebace1888a9c7748beecd038ed43c",
+    "jsonSha256": "b09f8e3f6c7eea68954866b1062a87f55fbe1e65b35b03351cc793153ede7163",
+    "blueprintSha256": "b40b81dd7b8efd482d6a6be272e91141f947dee7e10f661355e66d788423a7e3"
    },
    "prepared": {
-    "sha256": "85168ac351449fb81933a0ecf5db9002e4f7c200919dad1b64fd624b4a3ec763",
-    "jsonSha256": "73aa8fd3fd4ce42e863bc814195b87e334334614cea5858335932a13cd13446a"
+    "sha256": "574ae4883e700fe668618695fd91800ed983b7065d6e067bfc952b35a9b817dc",
+    "jsonSha256": "d20980ecb0b3c8e497d5b737325872e4e817ea5ccaa8b224ad719111af61e15a"
    },
    "listing": {
-    "name": "ゴザンティ級クルーザー（帝国仕様）",
+    "name": "ゴザンティ級クルーザー｜帝国仕様",
     "faction": "empire",
     "len": 63.964,
     "cls": "コルベット",
