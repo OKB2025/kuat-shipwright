@@ -29250,7 +29250,7 @@ const trailBack = u => { const f = u.form, D = PLATOON * gapsOf(u).gx + 40, c = 
 function alone(u) { const q = u.line[0], f = u.form;u.pos = [q.x, q.y];u.heading = f.h = q.h;u.path = null;trailBack(u);f.kind = f.want;refit(u); }
 // Vehicles that have come down, at `at`: they are part of the platoon from now on, and take the places that are free.
 function comeOut(b, u, cars, at, h, foot = false) {
- const first = !u.line.length;for (const q of cars) { const p = roomAt(b, u, at, foot);q.x = q.px = p[0];q.y = q.py = p[1];q.h = q.ph = h;q.off = 0;q.l = null;u.line.push(q);b.bodies = null; }
+ const first = !u.line.length;for (const q of cars) { const p = roomAt(b, u, at, foot);q.x = q.px = p[0];q.y = q.py = p[1];q.h = q.ph = h;q.off = 0;q.l = null;q.out = b.time;u.line.push(q);b.bodies = null; }
  if (!cars.length) return;if (first) { u.form.h = h;u.pos = [cars[0].x, cars[0].y];trailBack(u); }refit(u);
 }
 // Before a battle starts, those that are there stand in formation (anew: where their platoons are now).
@@ -29273,7 +29273,7 @@ function joinUp(b, u) {
  if (u.order.type === 'hold' && !(u.aboard > 0)) u.order = {type: 'join'};if (u.order.type !== 'join' || u.pending > 0 || hyp(p.pos[0] - u.pos[0], p.pos[1] - u.pos[1]) > FORM.join) return false;
  for (const k of ['n', 'n0', 'kills']) p[k] += u[k];p.ammo = p.ammo.map((a, i) => a + u.ammo[i]);p.worn = (p.worn || 0) + (u.worn || 0) + p.hpEach - Math.max(p.hp, u.hp);p.hp = Math.min(p.hp, u.hp);
  p.wait.push(...u.wait);p.gone.push(...u.gone);p.line.push(...u.line);refit(p);for (const L of b.landers) for (const c of L.cargo) if (c.u === u.id) c.u = p.id;
- for (const x of b.units) { if (x.order.type === 'attack' && x.order.target === u.id) x.order.target = p.id;if (x.join === u.id) x.join = p.id; }u.n = u.n0 = u.pending = 0;u.line = [];u.into = p.id;b.units = b.units.filter(x => x !== u);b.bodies = null;return true;
+ for (const x of b.units) { if (x.order.type === 'attack' && x.order.target === u.id) x.order.target = p.id;if (x.join === u.id) x.join = p.id; }u.n = u.n0 = u.pending = 0;u.line = [];(b.merged ||= {})[u.id] = p.id;b.units = b.units.filter(x => x !== u);b.bodies = null;return true;
 }
 // How fast the platoon goes: `pace` of what its slowest vehicle can where it is just now, less while one is behind or the formation wheels.
 function formPace(u, K, sp) {
@@ -30051,8 +30051,10 @@ function drillCraft(faction, forces) {
 function drillConfig(opt = {}) {
  const faction = Object.hasOwn(R.FACTIONS, opt.faction) ? opt.faction : 'republic', foe = R.factionBase(faction) === 'cis' ? 'republic' : 'cis';
  const reg = R.makeRegiment(faction, `第1${R.REGIMENT_TEMPLATES[faction].name}（演習）`);reg.battalions = reg.battalions.slice(0, 1);
+ const more = Object.entries(opt.extra || {}).filter(([k, n]) => R.VEHICLES[k] && n > 0), own = opt.land && reg.battalions[0].companies.find(c => Object.keys(c.vehicles).length);
+ if (own) for (const [k, n] of more) own.vehicles[k] = (own.vehicles[k] || 0) + Math.min(8, Math.floor(n));/* 2026-12-26 on the real land they are the regiment's, and form platoons with its own (platoons) */
  const forces = forcesFromRegiments([reg], faction, 'drill');
- for (const [k, n] of Object.entries(opt.extra || {})) if (R.VEHICLES[k] && n > 0) forces.push({kind: 'veh', key: k, n: Math.min(8, Math.floor(n)), name: R.VEHICLES[k].name});
+ if (!own) for (const [k, n] of more) forces.push({kind: 'veh', key: k, n: Math.min(8, Math.floor(n)), name: R.VEHICLES[k].name});
  // 2026-12-26 opt.land: the exercise is held on real land, with the landing craft opt.craft ([[type, n], ...]) flying.
  const list = opt.craft || (opt.land ? drillCraft(faction, forces) : [['laat', 12], ['laatc', 2]]), lift = liftOf(list);if (opt.land) lift.craft = liftCraft(list);
  const droid = foe === 'cis', tank = foe === 'cis' ? 'aat' : 'tx130', opfor = [0, 1, 2].map(i => ({kind: 'inf', name: `仮想敵 第${i + 1}中隊`, troops: R.COMPANY_TROOPS, droid, obj: i}));
