@@ -4871,7 +4871,7 @@ Renderer.prototype.prepareFleet=function(key,ship){
 // The same transform is used by the renderers and by the trial's weapon aiming code.
 function foilTransform(foil,d){
  const fraction=Number.isFinite(d)?C.clamp(d,0,1):1,a=((foil.stow??0)-(foil.open??15))*(1-fraction)*(foil.sg??1)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),axis=foil.axis||'x';
- const rot=axis==='y'?[c,0,-s,0,1,0,s,0,c]:axis==='z'?[c,s,0,-s,c,0,0,0,1]:[1,0,0,0,c,s,0,-s,c],pivot=foil.pivot||[0,0,0];
+ const rot=Array.isArray(axis)?[[1,0,0],[0,1,0],[0,0,1]].flatMap(e=>C.rotAxis(axis,a,e)):axis==='y'?[c,0,-s,0,1,0,s,0,c]:axis==='z'?[c,s,0,-s,c,0,0,0,1]:[1,0,0,0,c,s,0,-s,c],pivot=foil.pivot||[0,0,0];
  const direction=v=>mat3Point(rot,v),point=v=>C.add(pivot,direction(C.sub(v,pivot)));
  return {rot,point,direction};
 }

@@ -7318,7 +7318,7 @@ function bindWing(){
       },'parts');refreshFoilEditor();renderPanel();return;
     }
     if(d.foiluse){mutate('可動翼の使い方',()=>editSel(p=>{if(C.isFoil(p)){if(d.foiluse==='land')p.wing.land=true;else delete p.wing.land;}}),'parts');refreshFoilEditor();renderPanel();return;}
-    if(d.foilaxis){mutate('Sフォイルの回転軸',()=>editSel(p=>{if(C.isFoil(p))p.wing.axis=d.foilaxis;}),'parts');refreshFoilEditor();renderPanel();return;}
+    if(d.foilaxis){mutate('Sフォイルの回転軸',()=>editSel(p=>{if(C.isFoil(p)){p.wing.axis=d.foilaxis;delete p.wing.along;}}),'parts');refreshFoilEditor();renderPanel();return;}
     if(d.foilview){foilPreview(d.foilview==='stow');renderPanel();return;}
     if(d.sensuse){mutate('センサーの働き',()=>editSel(p=>{if((p.k==='sensor'||p.k==='scanner')&&!C.isTractorControl(p)){if(d.sensuse==='comms')p.comms=true;else delete p.comms;}}),'parts');renderPanel();return;}
     if(d.cmdrole){mutate('指揮区画の働き',()=>editSel(p=>{if(p.k==='command'){if(d.cmdrole==='droid')p.droidControl=true;else delete p.droidControl;}}),'parts');renderPanel();return;}
@@ -9312,7 +9312,7 @@ const trialReactorOn=()=>(trialProfile()?.grid?.P??S?.power??0)>0;/* W, of the r
 // How far the lowest corner of the model's box lies below its centre (trial.P), along the local vertical, for the attitude given.
 function trialGroundClear(R=trial.R,up=tv.norm(trial.P)){
  const g=trial.asset?.geometry,b=g?.bounds,c=g?.center||[0,0,0];if(!b)return 0;const u=trialApplyT(R,up);let low=0;
- for(let j=0;j<3;j++)low+=Math.min((b[j]-c[j])*u[j],(b[j+3]-c[j])*u[j]);return Math.max(0,-low-trialFoilRise()*Math.max(0,u[1]));
+ for(let j=0;j<3;j++)low+=Math.min((b[j]-c[j])*u[j],(b[j+3]-c[j])*u[j]);return Math.max(0,-low-(typeof trialFoilRise==='function'?trialFoilRise():0)*Math.max(0,u[1]));
 }
 // The height of that lowest corner over the ground.
 const trialGroundHeight=()=>Math.max(0,tv.len(trial.P)-trialSys().planet.radius-trialGroundClear()-(trial.landUV?trialLandAt(trial.P):0));
