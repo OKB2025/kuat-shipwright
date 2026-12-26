@@ -13050,6 +13050,7 @@ Object.assign(root.KS_EN.terms,{
  "溜めています": "Charging",
  "射撃可 · {0} · 1 回分": "Ready · {0} · One Burn",
  "{0}が{1}へ合成レーザーを照射": "{0} fired composite lasers at {1}",
- "ブレードウィング": "Blade Wing"
+ "ブレードウィング": "Blade Wing",
+  "ブレードウィング（爆撃）": "Blade Wing (Bomber)"
  });
 })(typeof window!=='undefined'?window:globalThis);
