@@ -18,7 +18,7 @@ test('every bundled craft design is registered under its design key, with its fa
 });
 
 test('a bundled vehicle is no aircraft: it has no squadron figures, no craft key and no place in an air wing',()=>{
- const vehicles=Object.entries(F.blueprints).filter(([,b])=>b.listing?.vehicle);assert.deepEqual(vehicles.map(([k])=>k).sort(),['at_at','at_st']);
+ const vehicles=Object.entries(F.blueprints).filter(([,b])=>b.listing?.vehicle);assert.deepEqual(vehicles.map(([k])=>k).sort(),['at_at','at_st','spha_t']);
  for(const [ex,b] of vehicles){assert.equal(b.craft,undefined,ex);assert.equal(R.exampleCraftKeys[ex],undefined,ex);assert.ok(!Object.values(R.CRAFT).some(c=>c.example===ex||c.name===b.listing.name),ex);}
 });
 

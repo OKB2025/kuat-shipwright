@@ -23702,7 +23702,8 @@ function groundRecord(ship,S=null,p=null,rows=null){
  if(!ship?.hull||!isVehicle(ship))return null;S=S||computeStats(ship);p=p||fleetProfile(S,ship.name,ship);const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100,G=GROUND_FIRE,walk=S.walk?.legs?S.walk:null,roll=!walk&&S.roll?.wheels&&!(p?.accel>0&&p.maxSpeed>0)?S.roll:null/* 2026-12-26 */,w=walk?Motion.walker(Motion.rig(ship._surfaceSource||ship)):null,D=Math.PI/180,turned=(d,a)=>[d[0]*Math.cos(a)-d[2]*Math.sin(a),d[1],d[0]*Math.sin(a)+d[2]*Math.cos(a)],fan=(...ds)=>ds.flatMap(d=>[-G.slew,0,G.slew].map(a=>turned(d,a*D)));
  const faces={front:fan([-1,0,0]),side:fan([0,0,-1],[0,0,1]),rear:fan([1,0,0]),top:[[0,-1,0]]},plated=p?.surface?.patches?.length>0,armor=Object.fromEntries(Object.entries(faces).map(([k,ds])=>[k,plated?groundPlating(p,ds):r1(100*(ship.armor?.hull||0))])),guns=[],mods=new Map();
  const put=(q,m)=>{const same=guns.find(x=>['name','kt','cycle','range','pen','dmg','ammo'].every(k=>x[k]===q[k]));if(same){same.n+=q.n;if(q.at)(same.at||(same.at=[])).push(...q.at);mods.get(same).push(m);}else{guns.push(q);mods.set(q,[m]);}},turns=gunMounts(ship),at=m=>gunPlace(ship,m,turns)/* 2026-12-27 where it is and how far it turns: a vehicle in a ship's hatch (hatchLine) */;
- for(const m of p?.surface?.mounts||[]){if(m.missile||!(m.boltTT>0||m.ion>0))continue;const bolts=Math.max(1,m.barrels||1),ion=!(m.boltTT>0),b=groundBolt(ion?m.ion/bolts:m.boltTT,bolts);put({name:m.name,kt:r1((ion?m.ion/bolts:m.boltTT)*KT_PER_TT),cycle:Math.round((m.cycle||1)*1000)/1000,range:Math.round(m.rule?.rangeM||0),n:1,pen:ion?0:b.pen,dmg:b.dmg,...(ion?{ion:true}:{}),...(bolts>1?{bolts}:{}),...(m.rule?.fadeM>0?{fade:Math.round(m.rule.fadeM)}:{}),...(m.rule?.beam?.feed?{beam:{n:m.rule.beam.packets,burnS:m.rule.beam.burnS,tt:r2(m.rule.beam.feed.tt),chargeS:r1(m.rule.beam.feed.chargeS),bore:m.rule.boreM,...(m.fire?.color?{color:m.fire.color}:{}),...beamDish(ship,m.id)}}:{}),at:[at(m)]},m.module);}
+ syncBeamFeed(ship);const fedOf=m=>{const f=ship.fits.find(q=>q.id===m.id),R=f&&fitSpec(f).gunRule,B=R?.beam;return B?.feed?{beam:{n:B.packets,burnS:B.burnS,tt:r2(B.feed.tt),chargeS:r1(B.feed.chargeS),bore:R.boreM,...(f.fire?.color?{color:f.fire.color}:{}),...beamDish(ship,m.id)}}:{};};/* 2026-12-27 a beam its own reactors charge: what a full charge holds, and how long it takes to fill (hatchBeams) */
+ for(const m of p?.surface?.mounts||[]){if(m.missile||!(m.boltTT>0||m.ion>0))continue;const bolts=Math.max(1,m.barrels||1),ion=!(m.boltTT>0),b=groundBolt(ion?m.ion/bolts:m.boltTT,bolts);put({name:m.name,kt:r1((ion?m.ion/bolts:m.boltTT)*KT_PER_TT),cycle:Math.round((m.cycle||1)*1000)/1000,range:Math.round(m.rule?.rangeM||0),n:1,pen:ion?0:b.pen,dmg:b.dmg,...(ion?{ion:true}:{}),...(bolts>1?{bolts}:{}),...(m.rule?.fadeM>0?{fade:Math.round(m.rule.fadeM)}:{}),...fedOf(m),at:[at(m)]},m.module);}
  for(const f of ship.fits){const s=FITS[f.k]?.store;if(!s||f.surfaceUnplaced||f.float||S.info?.[f.id]?.overlap)continue;const q=groundRound((s.bore||.3)*(f.scale||1));put({name:FITS[f.k].name,kt:0,cycle:q.cycle,range:q.range,n:1,pen:q.pen,dmg:q.dmg,ammo:s.slots||6},(p?.modules||[]).findIndex(m=>m.fit===f.id));}
  guns.sort((a,b)=>b.dmg*b.n-a.dmg*a.n||b.pen-a.pen);rows?.push(...guns.map(g=>mods.get(g)));const go=w?Motion.limits(w):null,deg=t=>Math.floor(Math.atan(t)/D*10)/10;
  return {v:1,dims:(S.dims||[ship.hull.L,ship.hull.W,ship.hull.H]).map(r2),mass:r1(S.mass),crew:Math.round(S.crew||0),seats:Math.round(S.seatTroops||0),legs:walk?walk.legs:0,speed:walk?r2(walk.speedMps):roll?r2(roll.speedMps):0,turn:walk?r1(walk.turnDegS):roll?r1(roll.turnDegS):0,climb:roll?roll.climbDeg:w?deg(Math.min(go.up,go.down)):0,...(w?{side:deg(go.side),pace:Object.fromEntries(Object.entries(go.pace).map(([k,l])=>[k,l.map(r2)]))}:{}),wade:roll?r1(roll.wadeM):w?r1(Motion.wade(w)):0,...(w?gunJut(ship,w,S.dims?.[0]||ship.hull.L):{}),
@@ -23822,7 +23823,7 @@ function deriveAntiAir(){for(const d of new Set(Object.values(FITS))){if(d.cat!=
 for(const table of [SHIP_EXAMPLES,EXAMPLE_COMPLEMENTS,EXAMPLE_RAW_BUILDERS,DESIGNS,DREADNOUGHT_EXAMPLES])for(const key of Object.keys(table))delete table[key];
 deriveAntiAir();
 initializePlacementCapabilities();
-return {HATCH_GUN,gunPlace,hatchBay,hatchRoom,hatchSpot,hatchBack,hatchPast,hatchGap,hatchFoot,gunJut,beamDish,hatchLine,hatchMuzzle,hatchClear,hatchGunFire,DECK_OPS,deckBays,deckRows,deckPlace,deckWay,deckOver,vehicleBattleRecord,vehicleBody,outlineHit,legFrames,armorStopTT,ARMOR_DENSITY,exampleSourceKeys,hullLights,windowless,worksInAir,spaceStats,solidCutsReach,BROADSIDE_BATTERY_CALIBERS,MAIN_FEED,mainFeedFire,mainGunEligible,isMainGun,mainChargeTotals,STORE_RUN,storePlant,electricalSourcePower,adoptStorePlant,partDescription,storeRunProfile,plantFor,mainStoreCapTT,mainStoreSync,mainFeedMode,setMainFeed,mainFeedOn,mainStoreChargeStep,mainFeedBankStep,mainFeedHeatK,mainFeedHeatRoomTT,mainGunInputW,designMainGunInputW,automaticPointDefenseEnabled,setAutomaticPointDefense,fundAutomaticPointDefense,dualIdle,pdMount,pdFacing,fleetFireTable,ionFieldDown,AA_MODEL,weaponTraverseDegS,antiAirRating,antiAirTier,isBroadsideBattery,broadsideBatteryConfig,setBroadsideBattery,broadsideBatteryGeometry,broadsideBatteryMuzzles,allocateConnectedPower,solveShipPropulsion,allocateShipPower,attachShipPowerProfile,propulsionPreview,canPlaceSponson,sponsonPreview,surfaceRenderClone,surfaceWorkingShip,surfaceDerivedFits,surfaceRenderFaces,surfaceRenderKey,navigationItinerary,isSurfaceBattery,surfaceBatteryGeometry,SURFACE_VERSION,SURFACE_MATERIALS,surfaceAllocation,surfaceAutoCandidates,autoConfigureSurfaces,surfaceSymmetryIds,surfaceInwardDepth,surfaceAllocationPlan,normalizeSurfaces,surfacePatches,surfaceConfig,setSurfaceConfig,enableSurfaceMode,surfaceReport,surfaceSync,surfacePick,surfaceSplit,surfaceMerge,surfaceProfile,ENERGY_MODEL,SHIELD_MODEL,ION_MODEL,weaponEnergy,weaponInputFactor,ionShieldEnergyJ,shieldPacketEnergyJ,ionPulseInteractionJ,shieldTransientTick,shieldReceive,shieldDebitK,shieldRechargeStep,shieldStatus,ionOverloadJ,ionOverload,powerDomainProfile,powerFactor,powerStatus,powerTick,heatAccrue,heatLim,heatTick,superweaponCharge,SURFACE_LIMITS,SURFACE_MAX,SURFACE_PARTITION_MAX,CITADEL_KINDS,setPartFaceArmor,setPartSolidArmor,solidArmorOf,solidArmorDepths,setStructureFacePlating,clearStructurePlating,shipFaceArmor,setShipFaceArmor,partFaceArmorClean,surfaceBatteryStatus,surfaceFleetFire,surfacePowerStep,surfaceRayHit,surfaceLineHit,surfaceHit,surfaceShell,fleetPrepareCollision,surfaceRemoveConfig,surfaceCarve,surfaceManualCharge,surfaceSpend,surfaceMountEnergy,armorLayerStep,surfacePatchAt,powerDomainWatts,superweaponDischarge,surfaceArmorStatus,surfaceArmorSync,surfaceArmorTick,combatPlates,plateMendArea,hurtPlates,lostPlates,platesRepair,coolingPowerReserve,
+return {HATCH_GUN,gunPlace,hatchBay,hatchRoom,hatchSpot,hatchBack,hatchPast,hatchGap,hatchFoot,gunJut,beamDish,surfaceRayHitDir,hatchLine,hatchMuzzle,hatchClear,hatchGunFire,DECK_OPS,deckBays,deckRows,deckPlace,deckWay,deckOver,vehicleBattleRecord,vehicleBody,outlineHit,legFrames,armorStopTT,ARMOR_DENSITY,exampleSourceKeys,hullLights,windowless,worksInAir,spaceStats,solidCutsReach,BROADSIDE_BATTERY_CALIBERS,MAIN_FEED,mainFeedFire,mainGunEligible,isMainGun,mainChargeTotals,STORE_RUN,storePlant,electricalSourcePower,adoptStorePlant,partDescription,storeRunProfile,plantFor,mainStoreCapTT,mainStoreSync,mainFeedMode,setMainFeed,mainFeedOn,mainStoreChargeStep,mainFeedBankStep,mainFeedHeatK,mainFeedHeatRoomTT,mainGunInputW,designMainGunInputW,automaticPointDefenseEnabled,setAutomaticPointDefense,fundAutomaticPointDefense,dualIdle,pdMount,pdFacing,fleetFireTable,ionFieldDown,AA_MODEL,weaponTraverseDegS,antiAirRating,antiAirTier,isBroadsideBattery,broadsideBatteryConfig,setBroadsideBattery,broadsideBatteryGeometry,broadsideBatteryMuzzles,allocateConnectedPower,solveShipPropulsion,allocateShipPower,attachShipPowerProfile,propulsionPreview,canPlaceSponson,sponsonPreview,surfaceRenderClone,surfaceWorkingShip,surfaceDerivedFits,surfaceRenderFaces,surfaceRenderKey,navigationItinerary,isSurfaceBattery,surfaceBatteryGeometry,SURFACE_VERSION,SURFACE_MATERIALS,surfaceAllocation,surfaceAutoCandidates,autoConfigureSurfaces,surfaceSymmetryIds,surfaceInwardDepth,surfaceAllocationPlan,normalizeSurfaces,surfacePatches,surfaceConfig,setSurfaceConfig,enableSurfaceMode,surfaceReport,surfaceSync,surfacePick,surfaceSplit,surfaceMerge,surfaceProfile,ENERGY_MODEL,SHIELD_MODEL,ION_MODEL,weaponEnergy,weaponInputFactor,ionShieldEnergyJ,shieldPacketEnergyJ,ionPulseInteractionJ,shieldTransientTick,shieldReceive,shieldDebitK,shieldRechargeStep,shieldStatus,ionOverloadJ,ionOverload,powerDomainProfile,powerFactor,powerStatus,powerTick,heatAccrue,heatLim,heatTick,superweaponCharge,SURFACE_LIMITS,SURFACE_MAX,SURFACE_PARTITION_MAX,CITADEL_KINDS,setPartFaceArmor,setPartSolidArmor,solidArmorOf,solidArmorDepths,setStructureFacePlating,clearStructurePlating,shipFaceArmor,setShipFaceArmor,partFaceArmorClean,surfaceBatteryStatus,surfaceFleetFire,surfacePowerStep,surfaceRayHit,surfaceLineHit,surfaceHit,surfaceShell,fleetPrepareCollision,surfaceRemoveConfig,surfaceCarve,surfaceManualCharge,surfaceSpend,surfaceMountEnergy,armorLayerStep,surfacePatchAt,powerDomainWatts,superweaponDischarge,surfaceArmorStatus,surfaceArmorSync,surfaceArmorTick,combatPlates,plateMendArea,hurtPlates,lostPlates,platesRepair,coolingPowerReserve,
  PROPULSION_MODEL_VERSION,ENGINE_INPUT_MODEL_VERSION,ENGINE_CONVERSION_MODEL_VERSION,ENGINE_CONVERSION,engineConversionCoefficient,enginePowerPerKgG,reactorSupplyProfile,shipElectricalAvailableW,syncPowerLossDisabled,PROPULSION,DRIVE_PROFILES,PROPULSION_PROFILES,MACHINERY_GRADES,engineDensityModel,engineOperatingPoint,engineInputForUsefulPower,engineHeatForInput,propulsionForceLimit,limitPropulsionRequests,resolveEngineSpec,updateEngineSpec,migratePropulsionDistribution,migrateLegacyPropulsion,getEngineInputLimit,buildPropulsionRequests,resolvePropulsion,propulsionProfile,
  BRIDGE_OUTLINE_PIECES,bridgeOutlineShare,bridgeCommandVolume,migrateBridgeFits,BRIDGE_POST_FILL, laserGasStart,laserGasRateTTs,spendLaserGas,laserGasNeedT,laserGasRefill,fitSeatRadius,gunRoomless,gunBaseless,surfaceWeaponDepth,REACTOR_GRADES,REACTOR_GRADE_DEFAULT,reactorGradeKey,reactorGradeOf,HYPERMATTER,CONSOLIDATED_PARTS,CONSOLIDATED_REMOVED_FITS,migrateConsolidatedParts,
  FLEET_LOSS,fleetLoss,fleetLossText,AIR_LEAD,fleetAirLead,meetTime,airFocus,fleetLossNews,roundReleaseMeets,fleetAirAim,
@@ -26704,6 +26705,8 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
   }
   // v21 A ready composite beam takes the helm: the bow turns onto its target (the beam is fixed dead ahead).
   let swAim = false;if (!peace && !u.out) { const sy = C.swHeading(u, us.filter(x => x.side !== u.side && !x.warp && !x.dead && known(w, u.side, x, 2)/* X-4 */)); if (sy != null) { swAim = true; head = sy; if (!dest) dest = [...u.pos]; } }
+  // 2026-12-27 So do charged beams in the hatches (hatchHelm): the ship lies with that side to its target, somewhat below it. Not on a course or to a place it is ordered to, nor in a jump or a tow.
+  if (!swAim && !peace && !u.out && !u.jump && !u.tractor && !fleeDir && u.hatchGuns?.some(e => e.beams?.length) && !['move', 'dock', 'course', 'escort'].includes(effectiveOrder(u, w).type)) { const h = hatchHelm(w, u, us);if (h) { swAim = true;head = h.yaw;steer = null;attack = false;dest = [u.pos[0], h.y, u.pos[2]]; } }
   // 2026-12-03 Stage 2 of taking the strategic map's own movement away (handoff 2026-11-24「体当たりと通り抜けはそのとき戦略マップにも入る」): a ship
   // ordered onto a target moves as it does in the fleet battle (fleetTick's moveFleet). One that judges it should ram (C.fleetRamJudge, from the two
   // hulls' plating and mass and what its guns can do) runs in bow on at full speed without steering clear of its target, and after the blow runs out
@@ -27779,6 +27782,8 @@ const HATCH_WHY = Object.freeze({floor: '床や天井に開いたハッチには
 const HATCH_NEAR = 15000/* ★ m beyond the vehicles' reach at which the doors open for a coming enemy */, HATCH_AI = {near: 30000/* ★ m: enemy craft this near bring them up */};
 function hatchDesign(key) { const d = groundHooks.design?.(key), g = d?.g;return g && Array.isArray(g.dims) && g.guns?.some(q => q.kt > 0 && !q.ammo && q.at?.length) ? {...d, dims: g.dims, guns: g.guns.filter(q => q.kt > 0 && !q.ammo && q.at?.length), reach: Math.max(...g.guns.filter(q => q.kt > 0 && !q.ammo && q.at?.length).map(q => q.range))} : null; }
 function hatchAboard(u) { const out = {};for (const r of u?.ground || []) for (const [k, n] of Object.entries(regimentTotals(r).vehicles)) out[k] = (out[k] || 0) + n;return out; }
+// How far (m) the front of a vehicle in this opening stands out of it (C.gunJut); the doors stay open as long as one is there.
+const hatchOut = (b, d) => b && !b.why ? Math.max(0, -C.hatchBack(b, d.dims, false)) : 0;
 const hatchLanded = (w, u) => !!w.landings?.some(L => !L.done && L.units.includes(u.id));
 const hatchN = e => Math.max(e.n, e.t != null ? e.to : 0);
 const hatchSig = u => u.hatchGuns.map(e => e.m + e.key + (e.back ? 'b' : 'f') + hatchN(e)).join();
@@ -27812,15 +27817,15 @@ function hatchShut(u, craft) { if (!u.hatchGuns?.length) return false;const c = 
 function hatchTime(key, m) { const d = hatchDesign(key);return d ? C.HATCH_GUN.ready + (C.hatchBay(m).depth || 0) / (d.g.speed > 0 ? d.g.speed : C.HATCH_GUN.pace) : 0; }
 // The vehicle types aboard: [{key, name, aboard, out (in the hatches), can: a design with guns}], and for one of them what each opening takes: [{m, room, why, n, share}] (n: there now, share: of its launches one of them costs).
 function hatchKinds(u) { const a = hatchAboard(u);return Object.keys(a).filter(k => a[k] > 0).map(k => ({key: k, name: VEHICLES[k]?.name || k, aboard: a[k], out: (u.hatchGuns || []).reduce((n, e) => n + (e.key === k ? hatchN(e) : 0), 0), can: !!hatchDesign(k)})); }
-function hatchOpenings(u, key) { const d = hatchDesign(key);return builtMouths(u).map((m, i) => { const r = d ? C.hatchRoom(m, d.dims) : {n: 0, why: 'guns'}, e = u.hatchGuns?.find(e => e.m === i), b = C.hatchBay(m);return {m: i, ray: C.hatchRay(m), room: r.n, why: r.why, by: e?.key ?? null, n: e ? hatchN(e) : 0, one: r.n > 0 ? 1 - C.hatchGap(m, d.dims, 1).gap : 0, all: r.n > 0 ? 1 - C.hatchGap(m, d.dims, r.n).gap : 0, back: r.n > 0 && C.hatchBack(b, d.dims, true) > C.hatchBack(b, d.dims, false) + 3/* there is room to set them back */}; }); }
-function hatchInfo(w, u) { return (u.hatchGuns || []).map(e => { const m = builtMouths(u)[e.m], d = hatchDesign(e.key), gap = d && !e.back ? C.hatchGap(m, d.dims, hatchN(e)).gap ?? 1 : 1;return {...e, ray: C.hatchRay(m), name: VEHICLES[e.key]?.name || e.key, left: e.t != null ? Math.max(0, e.t - w.time) : 0, gap, room: d ? C.hatchRoom(m, d.dims).n : 0}; }); }
+function hatchOpenings(u, key) { const d = hatchDesign(key);return builtMouths(u).map((m, i) => { const r = d ? C.hatchRoom(m, d.dims, d.g.jut) : {n: 0, why: 'guns'}, e = u.hatchGuns?.find(e => e.m === i), b = C.hatchBay(m);return {m: i, ray: C.hatchRay(m), room: r.n, why: r.why, by: e?.key ?? null, n: e ? hatchN(e) : 0, one: r.n > 0 ? 1 - C.hatchGap(m, d.dims, 1).gap : 0, all: r.n > 0 ? 1 - C.hatchGap(m, d.dims, r.n).gap : 0, back: r.n > 0 && C.hatchBack(b, d.dims, true) > C.hatchBack(b, d.dims, false) + 3/* there is room to set them back */, ...(r.n > 0 && hatchOut(b, d) > 0 ? {out: hatchOut(b, d)} : {})}; }); }
+function hatchInfo(w, u) { return (u.hatchGuns || []).map(e => { const m = builtMouths(u)[e.m], d = hatchDesign(e.key), gap = d && !e.back ? C.hatchGap(m, d.dims, hatchN(e)).gap ?? 1 : 1;return {...e, ray: C.hatchRay(m), name: VEHICLES[e.key]?.name || e.key, left: e.t != null ? Math.max(0, e.t - w.time) : 0, gap, room: d ? C.hatchRoom(m, d.dims, d.g.jut).n : 0, ...(d && hatchOut(C.hatchBay(m), d) > 0 ? {out: hatchOut(C.hatchBay(m), d)} : {}), ...(d && fedGuns(d).length ? {fed: hatchCharge(w, u, e)} : {})}; }); }
 // n vehicles of a type into an opening (0: back into the hangar), at its lip or set back. {ok, why, t: seconds, n, below: craft taken below for them}. ai: the computer's own order.
 function orderHatch(w, id, i, key, n, back = false, ai = false) {
  const u = w.units.get(id), m = u && builtMouths(u)[i], no = why => ({ok: false, why: HATCH_WHY[why] || why});if (!u || !alive(u) || !m || w.sides[u.side].ai && !ai) return no('down');
  const e = u.hatchGuns?.find(e => e.m === i);n = Math.max(0, Math.floor(+n || 0));if (e && n > 0) { key = e.key;back = !!e.back; }
  if (e?.t != null) return no('busy');if (!n && !e) return {ok: true, t: 0, n: 0};const d = hatchDesign(e?.key ?? key);
  if (n > 0) {
-  if (u.out) return no('down');if (u.sys == null) return no('far');if (hatchLanded(w, u)) return no('landing');if (!d) return no('guns');const r = C.hatchRoom(m, d.dims);if (!(r.n > 0)) return no(r.why);
+  if (u.out) return no('down');if (u.sys == null) return no('far');if (hatchLanded(w, u)) return no('landing');if (!d) return no('guns');const r = C.hatchRoom(m, d.dims, d.g.jut);if (!(r.n > 0)) return no(r.why);
   const free = (hatchAboard(u)[key] || 0) - (u.hatchGuns || []).reduce((s, q) => s + (q.key === key && q !== e ? hatchN(q) : 0), 0);n = Math.min(n, r.n, free);if (!(n > 0)) return no('none');
  }
  if (e && e.n === n) return {ok: true, t: 0, n};
@@ -27839,10 +27844,10 @@ function hatchMoves(w) {
  for (const u of w.units.values()) {
   const H = u.hatchGuns;if (!H?.length) continue;const sig = hatchSig(u), built = builtMouths(u), aboard = hatchAboard(u), gone = hatchLanded(w, u);
   for (const e of H.slice()) {
-   e.open = false;e.hold = null;e.shot = null;if (gone || u.dead || !built[e.m] || !hatchDesign(e.key)) { H.splice(H.indexOf(e), 1); continue; }/* its vehicles go down with the landing craft */
+   e.open = false;e.hold = null;e.shot = null;if (hatchDesign(e.key) && built[e.m] && hatchOut(C.hatchBay(built[e.m]), hatchDesign(e.key)) > 0) requestHatch(w, u, built[e.m], e.m);if (gone || u.dead || !built[e.m] || !hatchDesign(e.key)) { e.n = 0;fedSync(u, e);H.splice(H.indexOf(e), 1); continue; }/* its vehicles go down with the landing craft */
    const have = Math.max(0, aboard[e.key] || 0);aboard[e.key] = have - Math.min(have, hatchN(e));if (hatchN(e) > have) { e.n = Math.min(e.n, have);if (e.t != null) e.to = Math.min(e.to, have); }
    if (e.t != null) { if (w.time < e.t) { e.hold = 'move'; continue; } const was = e.n;e.n = e.to;e.t = null;delete e.to;if (e.n !== was) blog(w, u.sys, e.n > was ? `${u.name}：${VEHICLES[e.key].name} ${e.n} 両がハッチに展開` : `${u.name}：${VEHICLES[e.key].name}${e.n > 0 ? `をハッチに ${e.n} 両残して撤収` : 'がハッチから撤収'}`, u); }
-   if (!(e.n > 0)) H.splice(H.indexOf(e), 1);
+   fedSync(u, e);if (!(e.n > 0)) H.splice(H.indexOf(e), 1);
   }
   hatchKept(w, u, sig);
  }
@@ -27853,16 +27858,17 @@ function hatchGunTick(w, sys, us, inc, dt) {
   const H = u.hatchGuns;if (!H?.length || u.dead) continue;const built = builtMouths(u);
   for (const e of H) {
    const m = built[e.m], d = hatchDesign(e.key);if (!m || !d || e.t != null || !(e.n > 0)) continue;e.open = false;e.hold = null;e.shot = null;
-   if (u.out || u.warp || C.hyperspaceCommitted(u.jump) || u.order?.fire === false) { e.hold = 'fire'; continue; }
+   const fed = fedGuns(d).length > 0;if (u.out || u.warp || C.hyperspaceCommitted(u.jump) || u.order?.fire === false) { e.hold = 'fire';if (fed) fedStop(w, e, d); continue; }
    const b = C.hatchBay(m), at = add(u.pos, shipToWorld(u, m.p)), n = shipToWorld(u, b.n), far = d.reach + b.w, ahead = p => dot(sub(p, at), n) > 0, set = C.hatchBack(b, d.dims, e.back);
    // who is there: the enemy's craft (one by one where they fly so) and ships that its side has located
    const craft = [], ships = [];let near = false;
    for (const s of w.squads.values()) { if (s.sys !== sys || s.side === u.side || !(s.n > 0) || !(s.state === 'out' || s.state === 'return') || !Array.isArray(s.pos)) continue;const r = len(sub(s.pos, at));if (r > far + HATCH_NEAR) continue;if (ahead(s.pos)) near = true;for (const q of s.ind?.length ? s.ind : [s]) { const l = len(sub(q.pos, at));if (l <= far && ahead(q.pos)) craft.push({s, id: q === s ? null : q.id, pos: q.pos, vel: q.vel || s.vel || [0, 0, 0], l}); } }
    for (const x of us) { if (x.side === u.side || x.warp || !known(w, u.side, x, 3)) continue;const l = C.fleetFireDistance({pos: at}, x);if (l > far + HATCH_NEAR) continue;near = true;if (l <= far) ships.push({x, l}); }
-   if (!near) { e.hold = 'none'; continue; }
-   requestHatch(w, u, m, e.m);if (m.sl && mouthOpen(u, m, e.m) < .999) { e.hold = 'door'; continue; }e.open = true;
-   if ([...w.squads.values()].some(s => s.home === u.id && (s.ops?.u === u.id && s.ops.m === e.m && s.ops.k !== 'hold' || lifting(w, s) && s.lift.m === e.m))) { e.hold = 'air'; continue; }/* craft are passing */
-   if (!craft.length && !ships.length) { e.hold = 'none'; e.aim = C.aimAfter(e.aim, null, dt, 0, 0); continue; }
+   if (!near) { e.hold = 'none';if (fed) fedStop(w, e, d); continue; }
+   requestHatch(w, u, m, e.m);if (m.sl && mouthOpen(u, m, e.m) < .999) { e.hold = 'door';if (fed) fedStop(w, e, d); continue; }e.open = true;
+   if ([...w.squads.values()].some(s => s.home === u.id && (s.ops?.u === u.id && s.ops.m === e.m && s.ops.k !== 'hold' || lifting(w, s) && s.lift.m === e.m))) { e.hold = 'air';if (fed) fedStop(w, e, d); continue; }/* craft are passing */
+   const burning = fed && hatchBeams(w, u, e, d, b, set, at, us, inc);/* 2026-12-27 the beams their own reactors charge */
+   if (!craft.length && !ships.length) { e.hold = burning ? null : 'none'; e.aim = C.aimAfter(e.aim, null, dt, 0, 0); continue; }
    craft.sort((a, z) => a.l - z.l);ships.sort((a, z) => a.l - z.l);craft.length = Math.min(craft.length, 8);
    const own = [...w.squads.values()].filter(s => s.side === u.side && s.sys === sys && s.n > 0 && s.state === 'out' && !s.ops && Array.isArray(s.pos) && len(sub(s.pos, at)) < far + 500), mates = us.filter(x => x !== u && x.side === u.side && !x.warp && len(sub(x.pos, at)) < far + (x.p.len || 0)), body = v => C.dockWorldToLocal ? C.worldToBody(u, v) : v;
    // set back, they fire over the craft that stand between them and the opening, or not at all
@@ -27872,7 +27878,7 @@ function hatchGunTick(w, sys, us, inc, dt) {
    const shots = [], hits = new Map();let fired = false;
    for (let k = 0; k < e.n; k++) {
     const lat = C.hatchSpot(b, d.dims[1], k);let done = false;
-    const lay = (pos, use) => { let any = false, ok = null;for (const q of d.guns) for (const g of q.at) { const M = C.hatchMuzzle(b, d.dims, lat, g, set);if (low > 1 && M[1] - b.floor < low) continue;const W = add(u.pos, shipToWorld(u, M)), v = sub(pos, W), l = len(v);if (!(l > 1) || l > q.range + 4000) continue;const dir = body(scale(v, 1 / l)), Q = C.hatchLine(b, d.dims, lat, g, dir, set);if (!Q) continue;if (ok == null) ok = free(Q, W, dir, l);if (!ok) return false;if (use(q, W, l)) any = true; } return any; };
+    const lay = (pos, use) => { let any = false, ok = null;for (const q of d.guns) if (!q.beam) for (const g of q.at) { const M = C.hatchMuzzle(b, d.dims, lat, g, set);if (low > 1 && M[1] - b.floor < low) continue;const W = add(u.pos, shipToWorld(u, M)), v = sub(pos, W), l = len(v);if (!(l > 1) || l > q.range + 4000) continue;const dir = body(scale(v, 1 / l)), Q = C.hatchLine(b, d.dims, lat, g, dir, set);if (!Q) continue;if (ok == null) ok = free(Q, W, dir, l);if (!ok) return false;if (use(q, W, l)) any = true; } return any; };
     for (const t of craft) { const c = CRAFT[t.s.craft], D = c?.dims || [10, 8, 3], body0 = {pos: t.pos, velocity: t.vel, yaw: len(t.vel) > 1 ? Math.atan2(t.vel[2], t.vel[0]) : 0/* it flies nose first */, p: {len: D[0], width: D[1], height: D[2], cls: {craft: true}}};let cannon = 0;const duel = C.pointDefenseHitChance({pos: t.pos.map((v, i) => i === 0 ? v - C.HATCH_GUN.duel : v)}, {...body0, yaw: 0}, C.HATCH_GUN.duel, C.HATCH_GUN.duel * 4);
      if (lay(t.pos, (q, W, l) => { const f = C.hatchGunFire(q, l);if (!f) return false;cannon += f.cannon * Math.min(1, C.pointDefenseHitChance({pos: W}, body0, l, q.range) / Math.max(1e-9, duel));return true; }) && cannon > 0) { const x = hits.get(t) || 0;hits.set(t, x + cannon);shots.push({k, sq: t.s.id, id: t.id});done = true;break; } }
     if (done) { fired = true; continue; }
@@ -27883,9 +27889,80 @@ function hatchGunTick(w, sys, us, inc, dt) {
    // craft are lost whole (v21.2): what a squadron takes adds up. The map's own rate in a fight between craft (RULES.dogfight) for as many cannon as were laid on it and hit.
    for (const [t, cannon] of hits) { const s = t.s;if (!(s.n > 0)) continue;s.hurt = (s.hurt || 0) + RULES.dogfight * cannon / C.HATCH_GUN.guns / (CRAFT[s.craft]?.armor || 1) * dt * (1 + (w.rand() - .5) * .5);
     while (s.hurt >= 1 && s.n > 0) { s.hurt -= 1;if (craftDown(w, sys, s, t.id != null && squadSlots(s).includes(t.id) ? t.id : null, 'pd', u.id)) e.kills = (e.kills || 0) + 1; } }
-   e.aim = C.aimAfter(e.aim, null, dt, fired ? dt / C.VOLLEY.T : 0, 0);e.shot = fired ? {t: w.time, list: shots} : null;if (!fired) e.hold = 'arc';
+   e.aim = C.aimAfter(e.aim, null, dt, fired ? dt / C.VOLLEY.T : 0, 0);e.shot = fired ? {t: w.time, list: shots} : null;if (!fired && !burning) e.hold = fed && e.fed?.why && e.fed.why !== 'none' ? e.fed.why : 'arc';
   }
  }
+}
+// ---------- beams that a vehicle's own reactors charge ----------
+// 2026-12-27 (user「シスの復讐、冒頭シーンのようにヴェネターの腹のにSPHAを配置してミュニファスントを撃沈する」「SPHAは内部に反応炉搭載してレーザー出力はそのチャージに合わせて」): docs/spha-venator-2026-12-27.md. A gun of the
+// ground record with beam {n: pulses, burnS, tt: what its full store puts into one burn, chargeS: its reactors' time to fill it, bore, color, dish} fires from its own store and at ships only. e.beams: one row a vehicle, {full: when its
+// store is full again, b: the burn under way}. The store is the vehicle's: one that goes back into the hangar goes on charging there (u.fedStore).
+//  - The burn holds one place on the hull, pulse by pulse. A store that is not full gives a beam as much weaker (level: how full it has to be before it fires, 1 unless ordered otherwise).
+//  - The target: the ship ordered to be attacked, or the one its own guns are on, else the nearest. They wait until its field is down or no more than what stands charged can break (★ FED.shieldK), unless ordered to fire at once (quick).
+//  - The helm: a gun that cannot be laid on the target from where the ship is has the ship turn that side to it and take a place somewhat lower or higher (hatchHelm), unless ordered otherwise (helm: false) or the ship is under way by order.
+const FED = Object.freeze({shieldK: .8, spread: .25/* ★ of the hull's half sizes: how far from its middle each burn is laid, as the crews pick their places */, helmS: 20/* ★ s before the store is full from which the ship makes ready */, easy: 1.5/* ° inside the edge of the arc */, low: 15000/* m: no farther out of the battle plane than a ship that clears a line of fire */});
+const fedGuns = d => d.guns.flatMap(q => q.beam ? q.at.map(g => ({q, g})) : []), fedS = d => Math.max(...d.guns.map(q => q.beam?.chargeS || 0)), fedLevel = (w, d, x) => clamp(1 - (x.full - w.time) / Math.max(1e-9, fedS(d)), 0, 1);
+// As many rows as vehicles stand there: those that come up bring what they hold, those that go back keep it.
+function fedSync(u, e) {
+ const d = hatchDesign(e.key);if (!d || !fedGuns(d).length) return;const B = e.beams || (e.beams = []), S = (u.fedStore || (u.fedStore = {}))[e.key] || (u.fedStore[e.key] = []);
+ while (B.length > e.n) { const x = B.pop();S.push(x.full); }if (B.length < e.n) S.sort((a, z) => z - a);while (B.length < e.n) B.push({full: S.length ? S.pop() : 0, b: null});
+}
+// A burn that is cut short leaves the rest in the store.
+function fedCut(w, d, x) { const b = x.b;if (!b) return;const left = b.level * (1 - b.n / b.of);x.full = w.time + fedS(d) * (1 - left);x.b = null; }
+function fedStop(w, e, d) { for (const x of e.beams || []) fedCut(w, d, x);if (e.fed) e.fed.why = null; }
+// What the card and the picture need: how many stand charged, what they hold together (TT), the seconds to the next, how many burn, and why none does (charge, shield, arc, none).
+function hatchCharge(w, u, e) { const d = hatchDesign(e.key), tt = fedGuns(d).reduce((n, {q}) => n + q.beam.tt, 0), L = (e.beams || []).map(x => fedLevel(w, d, x)), need = e.level || 1;return {tt, each: L, ready: L.filter(v => v >= need - 1e-9).length, burning: (e.beams || []).filter(x => x.b).length, left: L.length ? Math.max(0, Math.min(...e.beams.map(x => x.full - fedS(d) * (1 - need) - w.time))) : 0, chargeS: fedS(d), quick: !!e.quick, helm: e.helm !== false, level: need, why: e.fed?.why || null}; }
+// The orders of the beams in one opening: quick, helm, level.
+function orderHatchFire(w, id, i, o) { const u = w.units.get(id), e = u?.hatchGuns?.find(e => e.m === i);if (!e || w.sides[u.side].ai) return false;for (const k of ['quick', 'helm']) if (typeof o[k] === 'boolean') e[k] = o[k];if (o.level != null) { if (!(o.level > 0 && o.level <= 1)) return false;e.level = o.level; }return true; }
+// The ship they are to burn: {x, open: they may fire}. tt: what stands charged.
+function fedMark(w, u, us, reach, tt, quick) {
+ const own = commandedTarget(w, u, effectiveOrder(u, w))?.id, aimed = u.firingAt, rows = [];for (const x of us) { if (x.side === u.side || x.warp || x.dead || x.out || !alive(x) || C.craftUnit(x) || !known(w, u.side, x, 3)) continue;const l = C.fleetFireDistance(u, x);if (l > reach) continue;const field = x.shield > 0 && !C.shieldShellInside(x, u.pos);rows.push({x, l, open: quick || !field || x.shield <= tt * FED.shieldK}); }
+ const rank = r => (r.open ? 0 : 4) + (r.x.id === own ? 0 : r.x.id === aimed ? 1 : 2);return rows.sort((a, z) => rank(a) - rank(z) || a.l - z.l)[0] || null;
+}
+// The line of one gun of vehicle k to a point: {W: the muzzle, l} or null when it does not bear, its own hull or another ship is in the way.
+function fedLine(u, x, us, b, d, set, k, {q, g}, pos) {
+ const lat = C.hatchSpot(b, d.dims[1], k), M = C.hatchMuzzle(b, d.dims, lat, g, set), W = add(u.pos, shipToWorld(u, M)), v = sub(pos, W), l = len(v);if (!(l > 1) || l > q.range) return null;const wd = scale(v, 1 / l), dir = C.worldToBody(u, wd), Q = C.hatchLine(b, d.dims, lat, g, dir, set);
+ if (!Q || !C.hatchClear(u.p, b, Q, dir, l) || us.some(y => y !== u && y !== x && !y.warp && !y.dead && C.hullSegment(y, W, pos))) return null;return {W, l};
+}
+// One step of them. Whether any burns.
+function hatchBeams(w, u, e, d, b, set, at, us, inc) {
+ fedSync(u, e);const G = fedGuns(d), n = G[0].q.beam.n, burnS = G[0].q.beam.burnS, need = e.level || 1, full = G.reduce((s, {q}) => s + q.beam.tt, 0), ready = e.beams.filter(x => !x.b && fedLevel(w, d, x) >= need - 1e-9);e.fed = {why: null};let lit = 0;
+ if (ready.length) {
+  const T = fedMark(w, u, us, Math.max(...G.map(v => v.q.range)), ready.reduce((s, x) => s + full * fedLevel(w, d, x), 0), e.quick), x = T?.x;e.fed.why = !T ? 'none' : !T.open ? 'shield' : 'arc';
+  if (T?.open) { const h = C.hullHalf(x.p), mid = C.aimPoint(x, null, at);
+   for (const v of ready) { const k = e.beams.indexOf(v), guns = G.map((s, i) => ({i, r: fedLine(u, x, us, b, d, set, k, s, mid)})).filter(s => s.r);if (!guns.length) continue;
+    const spot = C.worldToBody(x, sub(mid, x.pos)).map((c, i) => c + (w.rand() - .5) * 2 * FED.spread * h[i]), lead = guns[0], q = G[lead.i].q, hit = w.rand() < C.gunHitChance({pos: lead.r.W, p: {fireControl: true}, aim: e.aim}, x, lead.r.l, q.range, 1, C.gunSpreadRange(q.range, 'close'), q.range / 5/* the speed its reach is worked out from (GUN_RULES.r24: five seconds) */);
+    v.b = {x: x.id, spot, hit, t0: w.time, n: 0, of: n, guns: guns.map(s => s.i), level: fedLevel(w, d, v)};lit++; }
+   if (lit) blog(w, u.sys, `${u.name}：ハッチの${VEHICLES[e.key].name} ${lit} 両が${x.name}に照射（${fmtTT(full * ready.filter(v => v.b).reduce((s, v) => s + v.b.level, 0))} TT）`, u); }
+ } else e.fed.why = 'charge';
+ // the burns under way
+ let burning = false;
+ e.beams.forEach((v, k) => { const B = v.b;if (!B) return;const x = us.find(y => y.id === B.x);if (!x || x.dead || x.warp) return fedCut(w, d, v);const P = add(x.pos, C.bodyToWorld(x, B.spot));B.lines = [];
+  for (const i of B.guns) { const r = fedLine(u, x, us, b, d, set, k, G[i], P);if (r) B.lines.push({i, ...r}); }if (!B.lines.length) return fedCut(w, d, v);burning = true;
+  while (B.n < B.of && w.time - B.t0 >= B.n * burnS / B.of - 1e-6) { B.n++;const I = inc.get(x.id);
+   for (const {i, W, l} of B.lines) { const q = G[i].q, tt = q.kt / C.KT_PER_TT * B.level * (q.fade > 0 ? Math.exp(-l / q.fade) : 1) * RULES.damage;e.tt = (e.tt || 0) + (B.hit ? tt : 0);if (!B.hit || !I) continue;const ray = C.surfaceRayHitDir(x, W, P);C.combatAdd(I, x, W, {...strafeAmount(x, W, tt, 0, {gun: tt, gunShots: 1}), ...(ray ? {hit: ray} : {})}, null, u.id);u.dmgDone += tt; } }
+  if (B.n >= B.of && w.time - B.t0 >= burnS - 1e-6) { v.full = w.time + fedS(d) * B.level;v.b = null; } });
+ return burning;
+}
+const fmtTT = v => v >= 10 ? Math.round(v) : Math.round(v * 10) / 10;
+// Where to lay an opening's beams: the middle of what they see to the side and just inside the lower edge of what they see upwards (degrees from the opening's way out), or null. Worked out once for a profile.
+const FED_ARCS = new WeakMap();
+function fedArc(u, e, d, b, set) {
+ let c = FED_ARCS.get(u.p);if (!c) FED_ARCS.set(u.p, c = new Map());const id = e.m + '|' + e.key + '|' + (e.back ? 1 : 0);if (c.has(id)) return c.get(id);
+ const {g} = fedGuns(d)[0], lat = C.hatchSpot(b, d.dims[1], 0), RAD = Math.PI / 180, sees = (az, el) => { const x = Math.cos(el * RAD), dir = add(add(scale(b.n, Math.cos(az * RAD) * x), scale(b.z, Math.sin(az * RAD) * x)), [0, Math.sin(el * RAD), 0]), Q = C.hatchLine(b, d.dims, lat, g, dir, set);return !!Q && C.hatchClear(u.p, b, Q, dir, 3000); };
+ let best = null;const lo = Math.ceil((g[8] || 0) - g[6]), hi = Math.floor((g[8] || 0) + g[5]);
+ for (let el = lo; el <= hi; el++) { const A = [];for (let az = -60; az <= 60; az += 2) if (sees(az, el)) A.push(az);if (A.length < 3) continue;const r = {az: A[A.length >> 1], el, w: A.length};if (!best || Math.abs(el) < Math.abs(best.el) || el <= 0) best = r;if (el >= 0) break; }
+ if (best && !sees(best.az, best.el - FED.easy)) { const up = best.el + FED.easy;if (sees(best.az, up)) best.el = up; }
+ c.set(id, best);return best;
+}
+// The heading and the height (y) from which the charged beams bear on their target; null when none is about to fire, or they bear already from where the ship is and as it lies.
+function hatchHelm(w, u, us) {
+ let best = null;for (const e of u.hatchGuns || []) {
+  const d = e.t == null && e.n > 0 && e.helm !== false && hatchDesign(e.key), G = d && fedGuns(d);if (!G?.length || !e.beams?.length) continue;const need = e.level || 1, soon = e.beams.filter(x => x.b || x.full - fedS(d) * (1 - need) - w.time <= FED.helmS);if (!soon.length) continue;
+  const b = C.hatchBay(builtMouths(u)[e.m]), set = C.hatchBack(b, d.dims, e.back), T = fedMark(w, u, us, Math.max(...G.map(v => v.q.range)), soon.length * need * G.reduce((s, {q}) => s + q.beam.tt, 0), e.quick), A = T && (T.open || T.x.id === u.firingAt || T.l <= C.fleetFightRange(u, T.x) * 1.1/* its field still stands: the ship fights on from there, with that side to it */) && fedArc(u, e, d, b, set);if (!A) continue;
+  const r = Math.PI / 180, v = add(scale(b.n, Math.cos(A.az * r)), scale(b.z, Math.sin(A.az * r))), p = sub(T.x.pos, u.pos), D = hyp(p[0], p[2]), yaw = Math.atan2(p[2], p[0]) - Math.atan2(v[2], v[0]), y = T.x.pos[1] - b.p[1] - Math.tan(A.el * r) * D, turn = Math.abs(angle(yaw - u.yaw)), score = turn - (u.fedHelm === e.m ? .5 : 0) - soon.length * .1;
+  if (!best || score < best.score) best = {m: e.m, yaw, y: clamp(y, -FED.low, FED.low), score}; }
+ if (best) u.fedHelm = best.m;else if (u.fedHelm != null) delete u.fedHelm;return best;
 }
 // After vehicles have gone from a hatch: their places are open again.
 function hatchKept(w, u, sig) { const now = u.hatchGuns;if (!now) return;if (!now.length) { delete u.hatchGuns;deckReshut(w, u); } else if (hatchSig(u) !== sig) deckReshut(w, u); }
@@ -27901,8 +27978,8 @@ function hatchFaces(u, o) {
 function hatchStruck(w, sys, list) {
  for (const {u, o} of list) {
   if (!alive(u) || !u.hatchGuns) continue;const sig = hatchSig(u), hit = hatchFaces(u, o), h = C.hullHalf(u.p);
-  for (const e of u.hatchGuns.slice()) { const d = hatchDesign(e.key), m = builtMouths(u)[e.m];if (!e.open || !(e.n > 0) || !d || !m || C.hatchRay(m)) continue;const b = C.hatchBay(m), fore = Math.abs(b.n[0]) >= Math.abs(b.n[2]), f = fore ? b.n[0] > 0 ? 0 : 1 : b.n[2] > 0 ? 2 : 3, side = Math.PI * h[1] * (fore ? h[2] : h[0]);
-   for (let k = hit[f] * Math.min(1, b.w * b.h / side) * Math.min(1, e.n * d.dims[1] / b.w); k > 0 && e.n > 0; k--) { if (!(w.rand() < Math.min(1, k))) continue;e.n--;if (e.t != null) e.to = Math.min(e.to, e.n);e.lost = (e.lost || 0) + 1;hatchDrop(u, e.key);blog(w, sys, `${u.name}：ハッチの${VEHICLES[e.key].name} 1 両を失う（残り ${e.n} 両）`, u); }
+  for (const e of u.hatchGuns.slice()) { const d = hatchDesign(e.key), m = builtMouths(u)[e.m];if (!e.open || !(e.n > 0) || !d || !m) continue;const b = C.hatchBay(m), out = hatchOut(b, d) / d.dims[0]/* ★ what stands out of a ray shield, as a share of its length, is struck outside it */;if (C.hatchRay(m) && !(out > 0)) continue;const fore = Math.abs(b.n[0]) >= Math.abs(b.n[2]), f = fore ? b.n[0] > 0 ? 0 : 1 : b.n[2] > 0 ? 2 : 3, side = Math.PI * h[1] * (fore ? h[2] : h[0]);
+   for (let k = hit[f] * Math.min(1, b.w * b.h / side) * Math.min(1, e.n * d.dims[1] / b.w) * (C.hatchRay(m) ? out : 1); k > 0 && e.n > 0; k--) { if (!(w.rand() < Math.min(1, k))) continue;e.n--;e.beams?.splice(Math.floor(w.rand() * e.beams.length), 1);if (e.t != null) e.to = Math.min(e.to, e.n);e.lost = (e.lost || 0) + 1;hatchDrop(u, e.key);blog(w, sys, `${u.name}：ハッチの${VEHICLES[e.key].name} 1 両を失う（残り ${e.n} 両）`, u); }
    if (!(e.n > 0)) u.hatchGuns.splice(u.hatchGuns.indexOf(e), 1); }
   hatchKept(w, u, sig);
  }
@@ -29600,7 +29677,7 @@ return {exampleCraftKeys, registerDesignVehicle, landingCraftFor, craftKeyNow, s
  orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, registerPlannedCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
  squadFireArc,sceneOf,squadLaserEnergy,squadWeaponEnergy,strafeLand,STRAFE_LAND,strafeGasShare,runAim,craftLaserArcs,ctgFormationInfo,steer,squadPropulsion,craftPowerOf,
  craftFormation, AIR_FIGHT, squadPlaces, launchRail, defaultAir, troopRoom, defaultGround, makeRegiment, regimentTotals, fleetGroundRows, airTotals, airWingPeople, battleTick, sectorGal, sideBearing, sideStarts,
- squadPlaces, JOIN, sysPlanet, wingHyper, raidCheck, orderRaid, recallRaid, raidMapPos, followMapPos, CRAFT_HYPER, wingOrder, airCtlOf, airCtlCap, airCtlUsed, deckStand, launchSquad, deckBoard, deckBaysOf, deckCount, deckParked, lifting, builtMouths, hatchKinds, hatchOpenings, hatchInfo, hatchDesign, orderHatch, hatchTime, hatchMoves, hatchGunTick, hatchStruck, hatchBefore, hatchFaces, hatchDrop, aiHatch, HATCH_WHY, squadHome, shipToWorld, mouthOpen, opsDone, mouthsOf, opsDone, runGoal, groundHooks, logEvent: event, SIEGE, SIEGE_REASONS, normalizeSiege, siegeInfo, seenStrength};
+ squadPlaces, JOIN, sysPlanet, wingHyper, raidCheck, orderRaid, recallRaid, raidMapPos, followMapPos, CRAFT_HYPER, wingOrder, airCtlOf, airCtlCap, airCtlUsed, deckStand, launchSquad, deckBoard, deckBaysOf, deckCount, deckParked, lifting, builtMouths, hatchKinds, hatchOpenings, hatchInfo, hatchDesign, orderHatch, orderHatchFire, hatchCharge, hatchHelm, hatchOut, fedGuns, FED, hatchTime, hatchMoves, hatchGunTick, hatchStruck, hatchBefore, hatchFaces, hatchDrop, aiHatch, HATCH_WHY, squadHome, shipToWorld, mouthOpen, opsDone, mouthsOf, opsDone, runGoal, groundHooks, logEvent: event, SIEGE, SIEGE_REASONS, normalizeSiege, siegeInfo, seenStrength};
 })();
 
 /* ============================================================

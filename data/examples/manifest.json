@@ -413,6 +413,28 @@
     "jsonSha256": "6f691b3ca470793e3d55138c68f0743daa3dfd2aa0e2d5f35fee78964a1508a9"
    }
   },
+  "spha_t": {
+   "design": {
+    "sha256": "e7293fb8a77bc50cf2c67616524441475f7e03091355e0264521e6fe0013aada",
+    "jsonSha256": "36b46a99efe699c8c03ca85d93ee2a84c9ba64acaa2c16b207485e28ade01908",
+    "blueprintSha256": "cca0e5a435e649022e0cf33712ac494bea6fe00f06a77a8b28779bb15bfaaac0"
+   },
+   "listing": {
+    "name": "SPHA-T自走式重砲",
+    "faction": "republic",
+    "len": 59.457,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "9db45edf38cbca62b1c5da42285f341d654a8f9f4777e4d8c5cded1aa3ab736b"
+   },
+   "battle": {
+    "sha256": "3c1ca961ab277e1cb4f93f9cd5ec36e63d7e943d961307b5c89f406cbb578921",
+    "jsonSha256": "80d6a40f8e5f2e6d58e58a60e93abc1b131f4d8e5f168d0d4bc2b551e63a591f"
+   }
+  },
   "tector": {
    "combat": {
     "sha256": "f179d35a390f6173c4c72c6b4aaac906bf9c5846417583fba62a819f5cd36518"

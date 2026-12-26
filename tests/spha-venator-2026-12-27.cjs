@@ -1,0 +1,91 @@
+'use strict';
+// 2026-12-27 (user「シスの復讐、冒頭シーンのようにヴェネターの腹のにSPHAを配置してミュニファスントを撃沈する」「SPHAは内部に反応炉搭載してレーザー出力はそのチャージに合わせて」「4〜5本ほどでルクレハルクのコアシップを撃沈してるのでその火力に合わせて」):
+// docs/spha-venator-2026-12-27.md. A beam that a vehicle's own reactors and cells feed (Core beamFed), the SPHA-T that carries one, its place in a Venator's docking bays with its barrel out of the opening (gunJut), and its fire there in a fleet battle (Rts hatchBeams, hatchHelm).
+const path=require('node:path'),fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test'),{smallWalker,settled}=require('./helpers/small-walker.cjs'),trialOf=require('./helpers/walker-trial.cjs');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,R,data}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root),flight=trialOf(root),J=v=>JSON.parse(JSON.stringify(v)),TT=4.184e21,KEY='dv_spha_t',near=(a,b,e,m)=>assert.ok(Math.abs(a-b)<=e,`${m||''} ${a} vs ${b}`);
+const gun=(feed,more={})=>C.fitSpec({k:'claser',a:2,boreM:.6,barrelM:40,fire:{mode:'beam',burnS:3,everyS:50,feed:true},...(feed?{_feed:feed}:{}),...more});
+// What one burn holds, how long it takes to fill, and what of it counts in a battle on the strategic map (every weapon's share there).
+const B0=R.VEHICLES[KEY].ground.guns.find(q=>q.beam).beam,FULL=B0.tt,FILL=B0.chargeS,K=R.RULES.damage;
+const WEAPONLESS={gunBest:0,gunMean:0,gunRateBest:0,gunRateMean:0,msl:0,aa:0,allGunVolleyTT:0,gunArcs:[0,0,0,0,0,0],aaArcs:[0,0,0,0,0,0],ionArcs:[0,0,0,0,0,0],gunBands:{long:[0,0,0,0,0,0],mid:[0,0,0,0,0,0],close:[0,0,0,0,0,0]}};
+// A battle of the menu's kind: a Venator with SPHA-Ts aboard and a Munificent km ahead. only: neither ship's own guns fire.
+function world({seed=13,km=8,n=12,only=true,foe='munificent',order=true}={}){
+ const d=J(data.designs.venator),e=J(data.designs[foe]);d.key='A';e.key='B';const w=R.createWorld({mode:'test',region:'kuat',seed,sensors:false,designs:[d,e],sides:[{faction:'republic',ai:false},{faction:'cis',ai:false}],fleets:[[{design:'A',air:[],ground:R.canonGround([{kind:'vehicle',type:KEY,count:n}],'republic')}],[{design:'B',air:[]}]]});
+ const u=[...w.units.values()].find(u=>u.side===0),t=[...w.units.values()].find(u=>u.side===1);w.groups.get(t.group).sys=u.sys;t.sys=u.sys;t.pos=C.add(u.pos,[km*1000,0,1000]);if(only)for(const x of [u,t])x.p={...x.p,...WEAPONLESS};
+ if(order){R.orderGroup(w,u.group,{type:'attack',target:t.id});}R.orderGroup(w,t.group,{type:'hold',fire:false});return {w,u,t};
+}
+const run=(w,s,f,dt=.25)=>{for(let t=0;t<s;t+=dt){if(f?.()===false)return t;R.tick(w,dt);}return s;};
+const bays=u=>R.hatchOpenings(u,KEY).filter(o=>o.room).map(o=>o.m);
+
+test('what the cells hold goes into one burn, and the reactors set how long they take to fill it',()=>{
+ const a=gun({tt:10,W:3.2e20}),b=a.gunRule.beam;near(b.burnKt/1e9,10,1e-9);assert.equal(b.packets,12);near(b.packets*a.tt,10,1e-9);near(b.coolS,10*TT*1.03/3.2e20,.2,'its loss is made up too');near(gun({tt:5,W:3.2e20}).gunRule.beam.burnKt/b.burnKt,.5,1e-9);near(gun({tt:10,W:6.4e20}).gunRule.beam.coolS/b.coolS,.5,1e-9);
+ assert.ok(a.gunRule.rangeM>1e6,'a ship gun\'s bore reaches as far as one');const own=gun(null).gunRule,plain=C.fitSpec({k:'claser',a:2,boreM:.6,barrelM:40,fire:{mode:'beam',burnS:3,everyS:50}}).gunRule;assert.ok(!own.beam.feed);assert.deepEqual(J(own),J(plain),'without reactors and cells it is the beam it was');
+ assert.deepEqual(J(C.normalizeFire('claser',{mode:'beam',feed:true})),{mode:'beam',feed:true});assert.equal(C.normalizeFire('claser',{mode:'rail',feed:true})?.feed,undefined);
+});
+
+test('in a design: from its own parts, not saved, no gas; two guns share by their bore',()=>{
+ const w=smallWalker(C),f=w.s.fits.find(f=>f.id===w.low[0]),at=(w.s.parts.find(p=>p.k==='struct')||{c:[0,2,0]}).c.slice();f.fire={mode:'beam',burnS:2,feed:true};C.placePart(w.s,'chargeStore',at,.5,{allowOverlap:true,autoFit:false});if(!w.s.parts.some(p=>p.k==='gen'))C.placePart(w.s,'gen',at,.5,{allowOverlap:true,autoFit:false});settled(C,w.s);
+ const S=C.computeStats(w.s),q=C.syncBeamFeed(w.s);assert.ok(q.tt>0&&q.W>0);near(C.fitSpec(f).gunRule.beam.feed.tt/q.tt,1,1e-9);assert.ok(!JSON.stringify(C.serialize(w.s)).includes('_feed'));const back=C.deserialize(J(C.serialize(w.s)));assert.equal(back.fits.find(x=>x.fire?.feed)?.fire.feed,true);
+ const g=w.s.fits.find(x=>x.id===w.low[1]);g.fire={mode:'beam',burnS:2,feed:true};C.syncBeamFeed(w.s);near(f._feed.tt/q.tt,.5,1e-9);delete g.fire;C.syncBeamFeed(w.s);assert.equal(g._feed,undefined);
+ const others=w.s.fits.filter(x=>x!==f&&C.FITS[x.k].cat==='w').reduce((n,x)=>{const d=C.fitSpec(x);return n+(d.tt||0)/d.cycle*(d.barrels||1)/(d.barrels||1);},0);assert.ok(S.craftSystems.gasTTs<=others*1.2,'the fed beam is not among what burns gas');
+});
+
+test('the bundled SPHA-T: about 14.3 TT from its cells, about four minutes to fill them; other vehicles\' records have neither',()=>{
+ const V=R.VEHICLES[KEY],g=V.ground,b=g.guns.find(q=>q.beam);assert.equal(V.side,'republic');assert.equal(g.legs,12);near(b.beam.tt,14.3,.05);near(b.beam.chargeS,236,3);near(b.beam.tt*K,10,.1,'of which 10 count: what sinks a core ship without its field in four or five (docs/spha-venator-2026-12-27.md)');assert.equal(b.beam.n,12);assert.equal(b.beam.color,'cyan');assert.ok(b.beam.dish[0]>3);near(b.kt*b.beam.n/C.KT_PER_TT,b.beam.tt,.01);near(g.jut[0],20.1,.2);near(g.jut[1],2.2,.2);
+ for(const k of ['at_at','at_st']){const o=data.blueprints?.[k]?.ground||R.hatchDesign(k==='at_at'?'atat':'atst').g;assert.equal(o.jut,undefined);assert.ok(o.guns.every(q=>!q.beam));}
+});
+
+test('it stands in the Venator\'s two docking bays, three abreast, with the barrel out of the opening; not behind the sill of the ventral hatch',()=>{
+ const {w,u}=world({order:false}),o=R.hatchOpenings(u,KEY);assert.deepEqual(J(o.map(x=>x.room)),[0,0,3,3]);near(o[2].out,19.6,.2);assert.equal(o[2].back,false);const m=R.builtMouths(u)[2],d=R.hatchDesign(KEY);assert.equal(C.hatchRoom(m,d.dims).why,'deep','only with its barrel out');assert.equal(C.hatchRoom({...m,p:[m.p[0],m.p[1]+3,m.p[2]]},d.dims,d.g.jut).why,'deep','not over a sill higher than its underside');
+ for(const i of bays(u)){const r=R.orderHatch(w,u.id,i,KEY,3);assert.equal(r.ok,true);}run(w,70);assert.deepEqual(J(u.hatchGuns.map(e=>e.n)),[3,3]);
+ // the doors stay open while they are there, battle or none, and close when they are gone
+ const open=()=>[2,3].map(i=>R.mouthOpen(u,R.builtMouths(u)[i],i));assert.deepEqual(J(open()),[1,1]);for(const i of [2,3])R.orderHatch(w,u.id,i,KEY,0);run(w,120);assert.equal(u.hatchGuns,undefined);assert.ok(open().every(v=>v<1));
+});
+
+test('with its field down a Munificent is put out of the fight by a side\'s volley or two; every burn is what its store held, and it takes the reactors their time to give another',()=>{
+ for(const seed of [3,8]){const {w,u,t}=world({seed});for(const i of bays(u))R.orderHatch(w,u.id,i,KEY,3);let burns=0,first=null;const seen=new WeakSet();
+  run(w,420,()=>{t.shield=0;for(const e of u.hatchGuns)for(const x of e.beams||[])if(x.b&&!seen.has(x.b)){seen.add(x.b);burns++;first??=w.time;assert.equal(x.b.level,1);}return !(t.dead||t.out);});
+  assert.ok(t.dead||t.out,`seed ${seed}: ${burns} burns`);assert.ok(burns>=1&&burns<=9,`${burns} burns`);assert.ok(first>60&&first<220,'made ready, turned and lowered: '+first);const tt=u.hatchGuns.reduce((n,e)=>n+(e.tt||0),0);assert.ok(tt<=burns*FULL*K*1.001&&tt>=1,`${tt} TT from ${burns}`);near(u.dmgDone,tt,1e-6,'nothing but the beams');}
+});
+
+test('a burn: its pulses, its energy, its rest and its recharging; a store half full gives half',()=>{
+ for(const level of [1,.5]){const {w,u,t}=world({seed:5,n:1,foe:'providence'});R.orderHatch(w,u.id,2,KEY,1);run(w,60,()=>{t.shield=0;});const e=u.hatchGuns[0];if(level<1){R.orderHatchFire(w,u.id,2,{level});e.beams[0].full=w.time+FILL*(1-level);}
+  let lit=null,off=null;run(w,300,()=>{t.shield=0;const b=e.beams?.[0]?.b;if(b&&lit==null)lit=w.time;if(lit!=null&&!b&&off==null){off=w.time;return false;}});assert.ok(lit!=null&&off!=null,'it fired');near(off-lit,3,.51);const q=R.hatchCharge(w,u,e);
+  const spent=(e.beams[0].full-w.time)/FILL;assert.ok(spent>=level-.02&&spent<=1.001,`${spent}`);if(level===1)near(spent,1,.01,'all of it');else assert.ok(spent<.95,'less than all of it');if(e.tt>0)near(e.tt,FULL*K*spent,.2,'what it held');assert.equal(q.burning,0);}
+});
+
+test('they wait for the shield to fall unless told otherwise, and what they hold may break the last of it',()=>{
+ const at=(shield,quick)=>{const {w,u,t}=world({seed:4});for(const i of bays(u))R.orderHatch(w,u.id,i,KEY,3);let fired=false,why=new Set();run(w,200,()=>{t.shield=shield;if(quick)for(const i of [2,3])R.orderHatchFire(w,u.id,i,{quick:true});for(const e of u.hatchGuns){if(e.fed?.why)why.add(e.fed.why);if(e.beams?.some(x=>x.b))fired=true;}return !fired;});return {fired,why};};
+ const a=at(400,false);assert.equal(a.fired,false);assert.ok(a.why.has('shield'));assert.equal(at(400,true).fired,true);assert.equal(at(20,false).fired,true);
+});
+
+test('the ship turns the bay to its target and lies below it; not when told to leave it or on its way to a place',()=>{
+ const {w,u,t}=world({seed:2,km:12});for(const i of bays(u))R.orderHatch(w,u.id,i,KEY,3);run(w,56,()=>{t.shield=300;t.velocity=[0,0,0];});let h=null;run(w,40,()=>{t.shield=0;h=R.hatchHelm(w,u,[u,t])||h;return !h;});assert.ok(h);
+ const e=u.hatchGuns.find(e=>e.m===h.m),b=C.hatchBay(R.builtMouths(u)[e.m]),way=R.shipToWorld({yaw:h.yaw},b.n),to=C.sub(t.pos,u.pos),side=C.dot(way,to)/Math.hypot(to[0],to[2]);assert.ok(side>.9,`the bay looks at it: ${side}`);assert.ok(h.y+b.p[1]<t.pos[1],'below it');
+ for(const e of u.hatchGuns)R.orderHatchFire(w,u.id,e.m,{helm:false});assert.equal(R.hatchHelm(w,u,[u,t]),null);assert.equal(R.orderHatchFire(w,t.id,2,{helm:true}),false);assert.equal(R.orderHatchFire(w,u.id,2,{level:0}),false);
+});
+
+test('taken back in it keeps what it holds and charges on; one lost takes its own along; told to cease fire a burn stops and the rest stays in the store',()=>{
+ const {w,u,t}=world({seed:6,n:3});t.pos=C.add(t.pos,[3e6,0,0]);R.orderHatch(w,u.id,2,KEY,3);run(w,60);const e=u.hatchGuns[0];e.beams.forEach((x,i)=>{x.full=w.time+100*(i+1);});R.orderHatch(w,u.id,2,KEY,1);run(w,60);assert.equal(u.hatchGuns[0].beams.length,1);assert.equal(u.fedStore[KEY].length,2);
+ R.orderHatch(w,u.id,2,KEY,3);run(w,60);assert.equal(u.hatchGuns[0].beams.length,3);assert.equal(u.fedStore[KEY].length,0);const f=u.hatchGuns[0].beams.map(x=>x.full).sort((a,b)=>a-b);near(f[2]-f[0],200,1e-6);
+ const x=u.hatchGuns[0].beams[0];x.full=0;x.b={x:t.id,spot:[0,0,0],hit:true,t0:w.time,n:3,of:12,guns:[0],level:1};u.order.fire=false;R.hatchGunTick(w,u.sys,[u,t],new Map(),.25);assert.equal(x.b,null);near(x.full-w.time,FILL*.25,1);
+});
+
+test('behind the ray shield only what stands out of it is struck',()=>{
+ const lost=n=>{const {w,u}=world({seed:n,order:false});R.orderHatch(w,u.id,3,KEY,3);run(w,60);const e=u.hatchGuns[0];let k=0;for(let i=0;i<400&&u.hatchGuns;i++){e.open=true;R.hatchStruck(w,u.sys,[{u,o:{through:{shots:[0,0,6,0,0,0]}}}]);k=e.lost||0;if(k)break;}return k?1:0;};assert.ok(lost(1)+lost(2)>0);
+ const {w,u}=world({order:false});R.orderHatch(w,u.id,3,KEY,3);run(w,60);u.hatchGuns[0].open=true;for(let i=0;i<200;i++)R.hatchStruck(w,u.sys,[{u,o:{through:{shots:[0,0,0,9,0,0]}}}]);assert.equal(u.hatchGuns[0].n,3,'from the other side nothing');
+});
+
+test('in the trial it burns off its own store: nothing from the ship\'s bank, no gas, and then it charges',async()=>{
+ const w=smallWalker(C),f=w.s.fits.find(f=>f.id===w.low[0]),at=(w.s.parts.find(p=>p.k==='struct')||{c:[0,2,0]}).c.slice();f.fire={mode:'beam',burnS:1,feed:true};C.placePart(w.s,'chargeStore',at,.5,{allowOverlap:true,autoFit:false});if(!w.s.parts.some(p=>p.k==='gen'))C.placePart(w.s,'gen',at,.5,{allowOverlap:true,autoFit:false});settled(C,w.s);
+ const t=await flight.start(w.s);flight.look([1,0,0]);flight.step(2);const g=t.turrets.find(q=>q.id===f.id);for(const q of t.turrets){q.reload=0;if(q!==g)q.dead=true;}assert.ok(g.rule.beam.feed,'fed in the trial too');assert.equal(flight.call('trialCraftGasNeed',g),0);const E=t.energy.E;let shots=0,last=null;t.fire=true;flight.step(2.5,{dt:1/60,each:()=>{if(g.shotAt!=null&&g.shotAt!==last){last=g.shotAt;shots++;}}});t.fire=false;
+ assert.equal(shots,4,'one burn, then it waits');assert.ok(t.energy.E>=E-1e-12);assert.ok(g.rechargeT>0||g.rule.beam.feed.chargeS<1.5);flight.stop();
+});
+
+test('the look: a cone from the plate to a point ahead, sparks behind it, and the card reads in both languages',()=>{
+ const a=[0,0,0],d=[1,0,0],bars=flight.call('beamRig',a,d,.3,C.BOLT_COLORS.cyan.rgb,[3.4,2],1,0);assert.ok(bars.length>40&&bars.length<140);assert.ok(bars.every(b=>[b.ra,b.rb,b.ka,b.kb,...b.a,...b.b].every(Number.isFinite)&&b.ra>0));const ahead=bars.filter(b=>b.b[0]>8);assert.ok(ahead.length>=20,'threads to the point');assert.ok(bars.some(b=>b.b[0]<-6),'sparks along the barrel');
+ const src=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),cut=(a,b)=>{const i=src.indexOf(a);assert.ok(i>=0,a);return src.slice(i,src.indexOf(b,i));},{w,u,t}=world({order:false}),voy={w},cx=vm.createContext({console,navigator:{language:'en-US'},Core:C,C,R,Math,voy,esc:v=>String(v)});for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx);vm.runInContext(cut('const HATCH_HOLD','function voyFoeCard(')+';this.html=voyHatchHTML;',cx);
+ const words=h=>h.split(/<[^>]*>/).map(v=>v.trim()).filter(v=>v&&v!=='·'),en=h=>{for(const x of words(h))assert.doesNotMatch(cx.KSI18n.t(x),/[\u3040-\u30ff\u3400-\u9fff]/,x+' => '+cx.KSI18n.t(x));};
+ const h0=cx.html(u);assert.match(h0,/砲身が開口から 20 m 出ます/);en(h0);R.orderHatch(w,u.id,2,KEY,3);run(w,70,()=>{t.shield=0;});const h=cx.html(u);assert.match(h,/ビーム砲の充電 \d+%・\d+%・\d+%/);assert.match(h,/data-vhfire="[^"]+:2:quick:1"/);en(h);u.hatchGuns[0].beams.forEach(x=>{x.full=w.time+60;x.b=null;});assert.match(cx.html(u),/次まで 60 秒/);en(cx.html(u));
+ for(const s of ['敵のシールドが落ちるのを待っています','充電中','2 両が照射中'])assert.doesNotMatch(cx.KSI18n.t(s),/[\u3040-\u30ff\u3400-\u9fff]/);
+ assert.doesNotMatch(cx.KSI18n.t('Venator-class Star Destroyer：ハッチのSPHA-T自走式重砲 3 両がMunificent-class Star Frigateに照射（43 TT）'),/[\u3040-\u30ff\u3400-\u9fff]/);
+});

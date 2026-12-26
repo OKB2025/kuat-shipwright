@@ -14,7 +14,7 @@ const hits=(w,prof,face)=>{const a=prof.armor[face],d=w.pen>=a?w.dmg:w.dmg*Math.
 
 test('every bundled vehicle has its record, of its present design and by the present rules',()=>{
  const ships=F.readManifest(root).ships,vehicles=Object.keys(ships).filter(k=>ships[k].listing?.vehicle);assert.ok(vehicles.length>=2);
- for(const k of vehicles){const file=JSON.parse(read(F.groundPath(k)));assert.equal(file.blueprintSha256,ships[k].design.blueprintSha256,k);const {blueprintSha256,...record}=file;assert.deepEqual(plain(bundled(k)),record);assert.ok(JSON.stringify(record).length<1024,k);}
+ for(const k of vehicles){const file=JSON.parse(read(F.groundPath(k)));assert.equal(file.blueprintSha256,ships[k].design.blueprintSha256,k);const {blueprintSha256,...record}=file;assert.deepEqual(plain(bundled(k)),record);assert.ok(JSON.stringify(record).length<1536/* 2026-12-27 was 1,024: the SPHA-T has five kinds of guns in ten places, and the beam that its reactors charge */,k);}
  for(const k of Object.keys(ships))if(!ships[k].listing?.vehicle)assert.equal(Y.blueprints[k].ground,undefined,k);
  const load=k=>{const d=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,F.designPath(k))))));C.remount(d,{keepFitPose:true});C.syncCompartments(d);return d;};
  assert.deepEqual(plain(C.groundRecord(load('at_st'))),plain(bundled('at_st')));assert.equal(C.groundRecord(load('u_wing')),null,'a craft is no vehicle');
