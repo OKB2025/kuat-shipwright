@@ -17726,24 +17726,30 @@ function deckDraw(w, hulls, eye, focal, cand) {
  }
 }
 // 2026-12-27 The vehicles that stand in the hatches (u.hatchGuns), as they are built, on the deck behind the opening; on the move they walk between their place and the back of the deck. Where each stands is the battle's (Core.hatchSpot, hatchBack).
-const HATCH_DRAW = 40/* ★ models */;
-function hatchModel(ref) { const M = voy.hatchModels || (voy.hatchModels = new Map()), q = M.get(ref);if (q === undefined) { M.set(ref, null);gsModel(ref).then(a => M.set(ref, a.key)).catch(e => { M.set(ref, '');console.warn('hatch vehicle model', ref, e?.message || e); }); } return q || null; }
+const hatchBudget = () => voyCraftBudget().deck ?? 0/* as many as the craft standing on the decks */;
+// The renderer drops these models when a ground battle closes, when it is made anew (a lost context) or when the fleet is put away: they are asked for again; after a failure not before 20 s.
+function hatchModel(ref) {
+ const M = voy.hatchModels || (voy.hatchModels = new Map()), q = M.get(ref), has = k => !!view?.fleetCache?.has(k);if (q?.key && has(q.key)) return q.key;
+ if (!view || q?.asking || q && performance.now() < q.again) return null;const e = {asking: true, again: 0};M.set(ref, e);
+ gsModel(ref).then(a => { if (view && a.geometry && !has(a.key)) view.loadFleet(a.key, a.geometry);e.key = a.key;e.again = 0; }).catch(x => { e.again = performance.now() + 20000;console.warn('hatch vehicle model', ref, x?.message || x); }).finally(() => { e.asking = false; });return null;
+}
 function hatchPlaces(u, e, t) {
  const m = R.builtMouths(u)[e.m], d = R.hatchDesign(e.key), b = m && Core.hatchBay(m);if (!d || !b || b.why) return null;const far = Math.max(0, b.depth - d.dims[0]), at = Core.hatchBack(b, d.dims, e.back), go = Math.max(1, b.depth / (d.g.speed || Core.HATCH_GUN.pace)), k = e.t == null ? 1 : e.to > e.n ? 1 - Math.min(1, Math.max(0, e.t - t) / go) : Math.min(1, Math.max(0, e.t - t) / go), out = [];
  for (let i = 0, n = Math.max(e.n, e.t != null ? e.to : 0); i < n; i++) { const moves = e.t != null && i >= Math.min(e.n, e.to), set = moves ? far + (at - far) * k : at, p = tv.add(b.p, tv.add(tv.scale(b.n, -(set + d.dims[0] / 2)), tv.scale(b.z, Core.hatchSpot(b, d.dims[1], i))));p[1] = b.floor + d.dims[2] / 2;if (!moves || e.t == null || !(e.to > e.n && k <= 0)) out.push({i, p}); }
  return {ref: d.ref, b, d, list: out};
 }
 function hatchDraw(w, hulls, eye, B) {
- let left = HATCH_DRAW;const t = w.time + (w.acc || 0);
- for (const x of hulls) { const u = x.u;if (!u.hatchGuns?.length || Math.hypot(x.c[0] - eye[0], x.c[1] - eye[1], x.c[2] - eye[2]) > x.H.R + 9000) continue;
+ let left = hatchBudget();const t = w.time + (w.acc || 0);
+ for (const x of hulls) { const u = x.u;if (!u.hatchGuns?.length || !voy3DSeen(u) || Math.hypot(x.c[0] - eye[0], x.c[1] - eye[1], x.c[2] - eye[2]) > x.H.R + 9000) continue;
   for (const e of u.hatchGuns) { const m = R.builtMouths(u)[e.m];if (!m || !(R.mouthOpen(u, m, e.m) > .02)) continue;const q = hatchPlaces(u, e, t), mk = q && hatchModel(q.ref);if (!mk) continue;const h = trialApply(x.R, q.b.n), up = trialApply(x.R, [0, 1, 0]);
    for (const v of q.list) { if (left-- <= 0) return;B.cfDraw.push({key: mk, pos: tv.sub(tv.add(x.c, trialApply(x.R, v.p)), trial.P), rot: trialFrame(h, up), glow: 0, hatchOpen: 0, dead: false}); } } }
 }
 // Their fire as the battle has it (e.shot: who fired at what in its last step), a bolt now and then from one of their guns.
 function hatchFire(B, w, hulls, cf, fdt, eye) {
- for (const x of hulls) { const u = x.u;if (!u.hatchGuns?.length || Math.hypot(x.c[0] - eye[0], x.c[1] - eye[1], x.c[2] - eye[2]) > x.H.R + 15000) continue;
+ if (B.result || w.time !== cf.hatchAt) { cf.hatchAt = w.time;cf.hatchFor = 0; }cf.hatchFor += fdt;if (B.result || w.result || cf.hatchFor > .6/* the battle's clock stands still */) return;
+ for (const x of hulls) { const u = x.u;if (!u.hatchGuns?.length || !voy3DSeen(u) || Math.hypot(x.c[0] - eye[0], x.c[1] - eye[1], x.c[2] - eye[2]) > x.H.R + 15000) continue;
   for (const e of u.hatchGuns) { if (!e.shot || w.time - e.shot.t > .6) continue;const q = hatchPlaces(u, e, w.time);if (!q) continue;const set = Core.hatchBack(q.b, q.d.dims, e.back), col = voyBoltCol(w, u.side);
-   for (const s of e.shot.list) { if (Math.random() > fdt * 4) continue;const g = q.d.guns[Math.floor(Math.random() * q.d.guns.length)], a = g.at[Math.floor(Math.random() * g.at.length)], from = tv.add(x.c, trialApply(x.R, Core.hatchMuzzle(q.b, q.d.dims, Core.hatchSpot(q.b, q.d.dims[1], s.k), a, set)));
+   for (const s of e.shot.list) { if ((trial.cbolts?.length || 0) >= 1100) return;if (Math.random() > fdt * 4) continue;const g = q.d.guns[Math.floor(Math.random() * q.d.guns.length)], a = g.at[Math.floor(Math.random() * g.at.length)], from = tv.add(x.c, trialApply(x.R, Core.hatchMuzzle(q.b, q.d.dims, Core.hatchSpot(q.b, q.d.dims[1], s.k), a, set)));
     let to = null, vel = [0, 0, 0];if (s.unit) { const t = w.units.get(s.unit);if (t) to = spaceHullPoint(t, .3); } else { const l = cf.sq.get(s.sq)?.list, c = l?.find(c => c.cid === s.id) || l?.[Math.floor(Math.random() * l.length)] || cf.leads.get(s.sq);if (c) { to = c.pos;vel = c.vel || vel; } }if (!to) continue;
     const miss = s.unit ? 0 : 12, d = tv.sub(tv.add(to, [(Math.random() - .5) * miss, (Math.random() - .5) * miss, (Math.random() - .5) * miss]), from), L = tv.len(d);if (!(L > 1)) continue;const tof = Math.min(1.4, L / 3400);(trial.cbolts || (trial.cbolts = [])).push({pos: from, vel: tv.add(vel, tv.scale(d, 1 / Math.max(.05, tof))), life: tof, len: 22, size: 2.4, col}); } } }
 }
@@ -19617,6 +19623,7 @@ function msBattleDone(w, how) {
   const drop = e.carried.filter(c => { const x = w.units.get(c.uid); return !x || x.dead || x.side !== 0 || x.out && !win && enemyIn(x.sys); }).map(c => c.idx).sort((p, q) => q - p);
   for (const i of drop) { const x = sh.carried?.[i]; if (x) { sunk.push(x.name); sh.carried.splice(i, 1); } }
   // v26 troops that did not come back from a boarding (killed, taken, or left aboard a prize) leave its regiments
+  if (u?.groundOwn) sh.ground = u.ground;/* 2026-12-27 vehicles lost in its hatches (core.js hatchDrop) */
   if (u?.troopsSpent > 0 && sh.ground?.length) { R.groundTrim(sh.ground, u.troopsSpent); spent += Math.round(u.troopsSpent); }
   const secs = msRepairSecs(u, fate !== 'ok');if (secs > 0) { msDockShip(st, sh, secs); dock.push(`${sh.name}（${msDur(secs)}）`); }
  }
