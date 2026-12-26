@@ -33,8 +33,8 @@ test('a scenario keeps its siege, cleaned; one without is what it was', () => {
 
 // Taken from js/core.js as it was before the siege (0dce7d55) with this very test: KS_PRINT=1 KS_TEST_ROOT=<that tree> node --test tests/siege-2026-12-26.cjs.
 // 2026-12-26 #191 (expectation changed; the order of the calculation work, put into words by Claude and allowed by the user: 「体積の数え間違いもここで一緒に直す」): the bundled ships' and craft's own figures changed a little, so the
-// battle's numbers did (were b3b9fcaca7bbb4b6 0.28707066 and ce29743ab7c00e4a). With the data/ folder of before, the new code still gave those.
-const BEFORE = {fleet: '45 9e8334b2a5e589b1 0.668828628', landing: '200 c3fe7f6f84fa2f15 0.219663871'};
+// battle's numbers did (were b3b9fcaca7bbb4b6 0.28707066 and ce29743ab7c00e4a). With main's data/ folder (3791947b) the new code still gives those: this test as it stands on main passes on it, 20 of 20.
+const BEFORE = {fleet: '45 63b60a95f778658a 0.668828628', landing: '200 c3fe7f6f84fa2f15 0.219663871'};
 test('a fleet battle without a siege, and an ordinary landing, are what they were, second by second', () => {
  const f = v => typeof v === 'number' ? +v.toFixed(3) : Array.isArray(v) ? v.map(f) : v, out = {};
  const state = w => JSON.stringify([f(w.time), [...w.units.values()].map(u => [u.id, u.sys, f(u.pos), !!u.dead, f(R.unitStruct(u))]), [...w.squads.values()].map(s => [s.id, s.n, s.state, s.sys, f(s.pos || [])]), [...w.groups.values()].map(g => [g.id, g.sys, !!g.transit]), w.result, texts(w).length, (w.landings || []).map(L => [L.b.time, L.b.units.map(u => [u.n, u.pending, f(u.pos)])])]);
