@@ -6630,6 +6630,7 @@ function bindTitle() {
     if (d.titleMode === 'design' || d.titleMode === 'voyage') landscapeTry(false);
     if ('titleCredits' in d) { titleState.panel = 'credits'; renderTitle(); return; }
     if ('titleSound' in d) { titleState.panel = 'sound'; renderTitle(); return; }
+    if (d.titleLook) { const on = !lookSettings()[d.titleLook];lookSet(d.titleLook, on);e.target.closest('[data-title-look]')?.setAttribute('aria-pressed', String(on));return; }
     if ('titleBack' in d) { titleState.panel = null; renderTitle(); return; }
     if (d.camp) { titleState.panel = titleState.panel === 'campaign' ? null : 'campaign'; renderTitle(); return; }
     if (d.titleMode) { titleState.mode = d.titleMode; titleState.panel = null; renderTitle(); setTimeout(() => t.querySelector(`[data-tgroup="${d.titleMode}"] .tmenu:not([disabled]):not(.tback)`)?.focus?.({preventScroll: true}), 20); return; }
@@ -12569,7 +12570,7 @@ function fxWoundsQ(dt){
 }
 // A point of the unit's skin (world) with its outward direction: over a part (its place in the hull, brought out to the skin) or somewhere in a section.
 function woundPoint(u,si,m){
- const B=trial.battle,R=u.manual?trial.R:spaceRotU(B.E,u),c=spaceWorld(u),h=C.hullHalf(u.p),map=C.hullRadialOf?.(u);let l=null;
+ const B=trial.battle,R=u.manual?trial.R:spaceRotU(B.E,u),c=u.manual?trial.P:spaceWorld(u),h=C.hullHalf(u.p),map=C.hullRadialOf?.(u);let l=null;
  if(m){l=[((m.at??.5)-.5)*2*h[0],(m.y||0)*h[1],(m.z||0)*h[2]];const out=tv.norm([0,l[1]||h[1]*.3,l[2]]);if(map){let k=0,s=Math.max(...h)*.02;for(;k<90;k++){const r=tv.len(l),d=tv.norm(l);if(r>=C.hullRadialAt(map,d))break;l=tv.add(l,out,s);}}else{const e=Math.sqrt(Math.max(0,1-(l[0]/h[0])**2)),s=Math.hypot(l[1]/h[1],l[2]/h[2])||1e-9;l=[l[0],l[1]*e/s,l[2]*e/s];}}
  else{const A=fireAnchors(u.manual?trial.asset?.key:u.key,u.p)?.[si];if(A?.length)l=A[Math.floor(Math.random()*A.length)];}
  return l?{pos:tv.add(c,trialApply(R,l)),n:tv.norm(trialApply(R,[0,l[1],l[2]]))}:null;
@@ -15007,7 +15008,8 @@ function sndTick() {
 // Mute from the top bar or the 3D view; the buttons show the state (pressed = sound off).
 function sndToggle() { const A = snd();if (!A) { toast('この端末では音を鳴らせません'); return; } A.settings.set({muted: !A.settings.get().muted}); sndButtons(); }
 function sndButtons() { const A = snd(), m = !A || !!A.settings.get().muted; for (const b of document.querySelectorAll('[data-sound-toggle]')) { b.setAttribute('aria-pressed', String(m)); b.setAttribute('aria-label', m ? '音を出す' : '音を切る'); } document.documentElement.classList.toggle('ks-muted', m); }
-function soundSettingsHTML() { return `<div class="tpanel-head"><h2>音の設定</h2><button type="button" class="btn ghost sm" data-title-back>戻る</button></div><div id="soundSettings"></div><p class="note">${window.KS_FILES ? 'BGM は「録音」でプレイヤー提供の楽曲（Gemini で制作）を継ぎ目なくループして、「合成」でこの場で合成する音楽を流します。効果音はすべて合成です。' : '音楽と効果音はすべてこの場で合成しています（この単一ファイル版には録音の楽曲は入っていません）。'}最初に画面に触れたときに鳴り始めます。</p>`; }
+function lookSettingsHTML() { const q = lookSettings();return `<h3>艦隊戦と公試の見え方</h3><div class="chips">${LOOK_ITEMS.map(([k, n]) => `<button type="button" class="chip" data-title-look="${k}" aria-pressed="${q[k]}">${n}</button>`).join('')}</div><p class="note">押すと入り切りします。動作が重いときは切ってください。</p>`; }
+function soundSettingsHTML() { return `<div class="tpanel-head"><h2>音と画面の設定</h2><button type="button" class="btn ghost sm" data-title-back>戻る</button></div><h3>音</h3><div id="soundSettings"></div><p class="note">${window.KS_FILES ? 'BGM は「録音」でプレイヤー提供の楽曲（Gemini で制作）を継ぎ目なくループして、「合成」でこの場で合成する音楽を流します。効果音はすべて合成です。' : '音楽と効果音はすべてこの場で合成しています（この単一ファイル版には録音の楽曲は入っていません）。'}最初に画面に触れたときに鳴り始めます。</p>`; }
 // Recorded BGM: the player's own tracks made with Gemini (2026-11-05; they replace the v20.5 classical recordings).
 // scripts/pack-bgm.py packs them as data/bgm_<id>.js with baked loop seams (docs/audio.md); published next to the page,
 // never in the single-file build, which keeps the synthesized score. Scene choice by mood (provisional): Stellar Meridian

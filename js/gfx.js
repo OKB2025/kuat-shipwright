@@ -3079,8 +3079,9 @@ precision mediump float;
 #endif
 varying vec2 vP;uniform sampler2D uT;uniform vec2 uPx;
 `;
-// The bright parts at a quarter of the size, four samples of four pixels each. A lit hull (alpha over 0) has to be brighter than the lights and fires to count.
-const FS_BRIGHT = POST_HEAD + `vec3 lit(vec2 o){vec4 s=texture2D(uT,vP+o*uPx);vec3 c=s.rgb*s.rgb;float m=max(c.r,max(c.g,c.b)),t=mix(0.22,0.80,step(0.002,s.a));return c*smoothstep(t,t+0.50,m);}
+// The bright parts at a quarter of the size, four samples of four pixels each. uLow: how bright a light has to be; more by day, when the sky itself is bright. A lit hull (alpha over 0) has to be brighter than the lights and fires to count.
+const FS_BRIGHT = POST_HEAD + `uniform float uLow;
+vec3 lit(vec2 o){vec4 s=texture2D(uT,vP+o*uPx);vec3 c=s.rgb*s.rgb;float m=max(c.r,max(c.g,c.b)),t=mix(uLow,0.80,step(0.002,s.a));return c*smoothstep(t,t+0.50,m);}
 void main(){gl_FragColor=vec4(sqrt(0.25*(lit(vec2(-1.0,-1.0))+lit(vec2(1.0,-1.0))+lit(vec2(-1.0,1.0))+lit(vec2(1.0,1.0)))),1.0);}`;
 const FS_SPREAD = POST_HEAD + `vec3 q(vec2 o){vec3 c=texture2D(uT,vP+o).rgb;return c*c;}
 void main(){vec2 a=uPx*1.3846154,b=uPx*3.2307692;gl_FragColor=vec4(sqrt(0.2270270*q(vec2(0.0))+0.3162162*(q(a)+q(-a))+0.0702703*(q(b)+q(-b))),1.0);}`;
@@ -3140,14 +3141,13 @@ Renderer.prototype.postMotion = function (m, opt) {
   this.motion = {V: q.V || [0, 0, 0], T: T * (q.rate ?? 1), VPo: Float32Array.from(VPo), turn, back: Float32Array.from(M4.mul(VPo, inv)), view: [this.canvas.width / 2 / most, h / 2 / most], most: [most / this.canvas.width, most / h], near: Math.max(this.cam.near || 0, 5)};
 };
 Renderer.prototype.postEnd = function (m, opt) {
-  const S = this._post; if (!S) return; const gl = this.gl, X = this.motion, glow = !!this.fx.bloom; this._post = null; this.motion = null; gl.colorMask(true, true, true, true); gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.POLYGON_OFFSET_FILL);
+  const S = this._post; if (!S) return; const gl = this.gl, X = this.motion, glow = !!this.fx.bloom, air = opt.ground ? Math.max(0, Math.min(1, opt.ground.air ?? Math.exp(-110 * Math.max(0, Math.hypot(...opt.ground.P) / opt.ground.R - 1)))) : 0, day = 1 - .4 * air; this._post = null; this.motion = null; gl.colorMask(true, true, true, true); gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.POLYGON_OFFSET_FILL);
   const pass = (k, to, set) => { const p = this.postProgram(k); gl.bindFramebuffer(gl.FRAMEBUFFER, to?.fb || null); gl.viewport(0, 0, to?.w || this.canvas.width, to?.h || this.canvas.height); gl.useProgram(p.p); set(p.u); gl.uniform1i(p.u.uT, 0); gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(p.a.aP); };
   const tex = (i, q) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, q.t); }, [a, b, c, d] = S.small;
   if (glow) {
-    const o = S.f / 4;/* four samples of 2×2 pixels fill the 4×4 under a small one */ pass('bright', a, u => { tex(0, S); gl.uniform2f(u.uPx, o / S.w, o / S.h); });
+    const o = S.f / 4;/* four samples of 2×2 pixels fill the 4×4 under a small one */ pass('bright', a, u => { tex(0, S); gl.uniform2f(u.uPx, o / S.w, o / S.h); gl.uniform1f(u.uLow, .22 + .63 * air); });
     const spread = (from, to, x, y) => pass('spread', to, u => { tex(0, from); gl.uniform2f(u.uPx, x / from.w, y / from.h); }); spread(a, b, 1, 0); spread(b, a, 0, 1); spread(a, d, 2, 0); spread(d, c, 0, 1); spread(c, d, 1, 0); spread(d, c, 0, 1);
   }
-  const day = opt.ground ? 1 - .6 * Math.max(0, Math.min(1, opt.ground.air ?? 1)) : 1;/* by day the sky itself is bright */
   pass('last', null, u => { tex(1, a); tex(2, c); tex(0, S); gl.uniform1i(u.uA, 1); gl.uniform2f(u.uPx, 1 / S.w, 1 / S.h); gl.uniform1i(u.uB, 2); gl.uniform3f(u.uK, glow ? POST.near * day : 0, glow ? POST.wide * day : 0, X ? 1 : 0); if (X) { gl.uniformMatrix4fv(u.uBack, false, X.back); gl.uniform2fv(u.uView, X.view); gl.uniform2fv(u.uMost, X.most); } });
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
 };
