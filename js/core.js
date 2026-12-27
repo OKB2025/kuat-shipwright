@@ -31155,7 +31155,7 @@ function createBattle(cfg) {
  });
  const M = b.mission ? MISSIONS[b.mission] : null;if (M) { b.open = !!M.open;b.surprise = M.surprise || 0;const S = M.site ? Object.hasOwn(SITES, cfg.site) ? cfg.site : M.site : null, goal = S ? SITES[S].goal : M.goal;if (goal) b.goal = {kind: goal, obj: map.objectives.length - 1, ...(S ? {site: S} : {})};
   if (S) { b.dome = true;for (const u of b.units) if (u.key === 'site') u.sealed = true;for (const sd of b.sides) if (sd.role === 'attack') sd.air.sorties = 0; }/* under its shield */
-  if (byAir(M) && cfg.air) { const q = b.cond = airOf(cfg.air), K = AIR.sky[q.sky], N = AIR.alert[q.alert].need;for (const sd of b.sides) if (sd.role === 'attack' && sd.lift?.craft) { b.sky = {side: sd.id, craft: K.craft, guns: 0};sd.air.sorties = Math.floor(sd.air.sorties * K.strike);sd.sead = Math.ceil(sd.air.sorties / 2); }if (N != null) { b.surprise = N;b.alarm = 0; } } }
+  if (byAir(M) && cfg.air) { const q = b.cond = airOf(cfg.air), K = AIR.sky[q.sky], N = AIR.alert[q.alert].need;for (const sd of b.sides) if (sd.role === 'attack' && sd.lift?.craft) { b.sky = {side: sd.id, craft: K.craft, guns: 0};sd.air.sorties = Math.floor(sd.air.sorties * K.strike);sd.sead = Math.ceil(sd.air.sorties / 2); }if (!b.goal) b.surprise = 0;/* nothing in particular is struck, each fights for the place he holds: how many are there is all that surprise changes */else if (N != null) { b.surprise = N;b.alarm = 0; } } }
  for (const u of b.units) if (u.key === 'site') u.at = sitePlace(b, map.objectives[b.goal.obj], SITES[u.site]);
  // Defenders stand round the objectives (strongpoints on them); a side without lift starts in its landing zone.
  for (const sd of b.sides) {
