@@ -507,9 +507,9 @@
   },
   "republic_sd": {
    "file": "assets/source/examples/republic_sd.json.gz",
-   "gzip_sha256": "212f0eeffadc0c0c9a05a76b023bf03b265ddf2c52b54cbba9886264da4abfaf",
-   "source_sha256": "4150c8d37d436e1bc59ef56e1b748079b14e38199a1d5657cd21c5678f0b9187",
-   "source_bytes": 318731
+   "gzip_sha256": "f94955790d690cd1f5cbe618ea4a0e24e1b32572a9e82f067ca6c25c4bb269ab",
+   "source_sha256": "aa489a8699d3e19951c15c23a83c24c3e69a1ba37bd997cfba3e43c251d8134d",
+   "source_bytes": 340125
   },
   "rho_shuttle": {
    "file": "assets/source/examples/rho_shuttle.json.gz",

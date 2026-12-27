@@ -52,3 +52,8 @@ test('the two that the user made the Republic\'s carry its craft and troops, all
   const empire=J(run("[...VOY_FLEET_DOCTRINE.empire.caps,...VOY_FLEET_DOCTRINE.empire.escorts,...Object.values(VOY_ROLE_TF.empire).flat(),...PATROL_FOES.empire]"));assert.ok(!empire.includes(k),k);assert.equal(run(`voyServes(voyDesign('${k}'),'empire')`),false,k);
   const p=C.deserialize(d);C.remount(p,{keepFitPose:true});C.syncCompartments(p);const a=C.computeStats(p).plannedAviation;assert.equal(a.embarkedCount,56,k);assert.equal(a.combatDeployable,56,k);}
 });
+test('no plate stands on the Republic-class\'s deck edge at the stern: outboard of the superstructure the hull there is no higher than the deck just forward of it',()=>{
+ const d=stored('republic_sd'),h=d.hull,S=h.stations,edge=(s)=>h.H/2+(s[3]*h.H);
+ assert.deepEqual(d.parts.find(p=>p.primaryHull).hullProfile.stations,S,'the drawn hull and the hull are one');
+ for(let i=1;i<S.length;i++)if((S[i][0]-S[i-1][0])*h.L<20&&Math.min(S[i][1],S[i-1][1])>.5)assert.ok(Math.abs(edge(S[i])-edge(S[i-1]))<10,`stations ${i-1}, ${i}: the side edge jumps from ${edge(S[i-1])} to ${edge(S[i])} m`);
+});
