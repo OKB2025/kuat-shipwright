@@ -67,5 +67,5 @@ test('the hyperdrive classes the user set hold on the bundled designs as they we
 test('the Venator holds the vehicles of its nine air assault battle groups',()=>{
  // user 2026-12-27「共和国の主要な戦力投射はアクラメイターとヴェネター」; a battle group is 10 TX-130, 2 AT-TE, 4 AV-7, 4 BARC and 4 AT-RT.
  const S=read('venator/prepared.json.gz').displayStats,v=S.plannedAviation.vehicles;
- assert.deepEqual(plain(v.map(r=>[r.count,r.embarked])),[[90,90],[18,18],[36,36],[36,36],[36,36]]);assert.deepEqual(plain(S.planned.short),{});near(S.planned.vehicleT,132197.4,1,'vehicles');
+ assert.deepEqual(plain(v.map(r=>[r.count,r.embarked])),[[90,90],[18,18],[36,36],[36,36],[36,36]]);assert.deepEqual(plain(S.planned.short),{});near(S.planned.vehicleT,115810.2,1,'vehicles');/* 2026-12-27 (expectation changed): the vehicles with the solids of #191, the AT-TE 3,640.3 t (was 4,379.8); was 132,197.4 */
 });
