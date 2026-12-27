@@ -109,10 +109,11 @@ HAG-M の門数（軍団砲がまだ仮の値の時。帝国 4+6+6+2、正面、
 
 ## 試験
 
-`tests/ground-deep-fires-2026-12-27.cjs`（8 件）。期待値を変えた試験は 3 つ。
+`tests/ground-deep-fires-2026-12-27.cjs`（8 件）。期待値を変えた試験は次のとおり。
 
 - `cis-republic-vehicles-2026-12-27.cjs`：戦いが読み込む車両の記録の一覧に、組み直した編成（#319）の車両と HAG-M を足した。
 - `ground-indirect-2026-12-27.cjs`：砲兵の枠を見る試験の相手を、砲を持つ帝国から共和国に替えた。
+- `three-armies-2026-12-26.cjs`：帝国陸軍の支援 8 両の内訳に、重砲型 4 両を足した（合計は同じ 32 両）。
 - 車両の一覧を持つ試験（`faction-craft-mix`、`ground-damage-2026-12-26`、`ground-vehicles-2026-12-27`）に、新しい車両の名前を足した。
 
 3D の画面と iPhone は未確認。
