@@ -54,9 +54,9 @@ test('tanks are lost one by one, and what is left of a platoon goes on with the 
  assert.ok(guns > 0 && falls > 6, `${guns} guns, ${falls} lost`);
 });
 
-test('a finely built design is kept coarser, and a shot meets the same plates', () => {
- for (const [k, e] of Object.entries(F.blueprints)) if (e.ground) assert.ok(size(k) < 2e6, `${k}: ${size(k)} bytes`);
- const raw = parse(gz('tx_130/battle.json.gz'));assert.ok(raw.profile.surface.patches.every(q => !q.exposed || q.T.length >= 3 && q.T.length % 3 === 0));
+test('the record of a finely built design is light, and a shot meets the same plates', () => {/* 2026-12-28 was: is kept coarser. No design was built finely enough for that, and the lighter form (docs/ground-records-2026-12-27.md) keeps every corner as built */
+ for (const [k, e] of Object.entries(F.blueprints)) if (e.ground) assert.ok(size(k) <= 1e6/* 2026-12-28 (old: 2e6) stage C, ★ a record 1 MB */, `${k}: ${size(k)} bytes`);
+ const raw = parse(gz('tx_130/battle.json.gz'));{ const s = raw.profile.surface;assert.ok([...s.patches.filter(q => q.T), ...s.shells.filter(q => q.T), ...s.skins].every(q => q.T.length >= 3 && q.T.length % 3 === 0)); }/* 2026-12-28 the form of the records, v 2 */
  // Its plating, measured again on the record as the ground record measured it on the design.
  const p = C.vehicleBody(raw), g = F.blueprints.tx_130.ground, face = (d, a) => { const l = [-30, 0, 30].map(t => { const r = t * Math.PI / 180;return [d[0] * Math.cos(r) - d[2] * Math.sin(r), d[1], d[0] * Math.sin(r) + d[2] * Math.cos(r)]; }), v = C.groundPlating(p, l);assert.ok(Math.abs(v - a) <= Math.max(1, a * .06), `${v} and ${a} cm`); };
  face([-1, 0, 0], g.armor.front);face([1, 0, 0], g.armor.rear);
