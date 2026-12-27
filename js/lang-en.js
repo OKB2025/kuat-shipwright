@@ -10026,6 +10026,11 @@ Object.assign(root.KS_EN.terms,{
 "Sフォイルを収納": "Stow S-foils",
 "Sフォイルを展開": "Deploy S-foils",
 "この艦にはSフォイルがありません": "This ship has no S-foils",
+"翼を広げます": "Wings unfolding",
+"着陸に備えて翼を畳みます": "Folding the wings to land",
+"戦闘で開く": "Opens in Battle",
+"着陸で畳む": "Folds to Land",
+"可動翼の使い方": "Movable Wing Use",
 "Sフォイル：展開を指示": "S-foils: deploy ordered",
 "Sフォイル：収納を指示": "S-foils: stow ordered",
 "O キーでも展開・収納表示を切り替えられます。": "Press O to switch between deployed and stowed views.",
@@ -12914,6 +12919,26 @@ Object.assign(root.KS_EN.terms,{
  for(const u of ['PT','TT','GT','MT','kt'])for(const [k,[one,many]] of Object.entries(KIND)){const ja=`{0}${u} ${k}`,en=`{0} ${u} ${many}`;M[ja]??=en;M[`${ja} {1}`]??=`{0} ${u} ${one} {1}`;for(const [a,b] of Object.entries(PLACE))M[a+ja]??=b+' '+en;}
 })(typeof window==="undefined"?globalThis:window);
 // </weapon-by-yield-2026-12-25>
+
+// <docking-clamps-2026-12-26>
+(function(root){if(!root.KS_EN)return;const M=root.KS_EN.messages;Object.assign(M,{
+"ドッキング・クランプ":"Docking Clamp","シータ級AT-AT降下バージ":"Theta-class AT-AT Barge","デルタ級JV-7シャトル":"Delta-class JV-7 Shuttle","ガンマ級強襲輸送艇":"Gamma-class Assault Transport","シータ級AT-AT降下バージ（輸送）":"Theta-class AT-AT Barge (Transport)","ゼータ級戦術輸送艇（輸送）":"Zeta-class Tactical Transport (Transport)","カイ級重降下艇（輸送）":"Chi-class Heavy Dropship (Transport)","LAAV/i 軽大気圏強襲艇（輸送）":"LAAV/i Light Atmospheric Assault Vehicle (Transport)","ラムダ級T-4aシャトル（輸送）":"Lambda-class T-4a Shuttle (Transport)","デルタ級JV-7シャトル（輸送）":"Delta-class JV-7 Shuttle (Transport)","ガンマ級強襲輸送艇（輸送）":"Gamma-class Assault Transport (Transport)","ゼータ級戦術輸送艇":"Zeta-class Tactical Transport","カイ級重降下艇":"Chi-class Heavy Dropship","LAAV/i 軽大気圏強襲艇":"LAAV/i Light Atmospheric Assault Vehicle","ラムダ級T-4aシャトル":"Lambda-class T-4a Shuttle","ゴザンティ級クルーザー":"Gozanti-class Cruiser","帝国仕様":"Imperial fit","この構造物の下に機体や歩行兵器を吊る":"Hang craft or walkers under this structure",
+"いちばん低い面の下に、空き（長さ・幅・高さ）に入る大きさのものを横に並べて吊ります。公試の「吊り荷」で吊り、飛びながら放せます。":"What fits the free room (length, width, height) hangs side by side under its lowest face. Hang it with Slung Load in the trial, and let it go in flight.",
+"つかみの数":"Jaws","空きの長さ（m）":"Free length (m)","空きの幅（m）":"Free width (m)","空きの高さ（m）":"Free height (m)","空きを前へずらす（m）":"Room set forward (m)",
+"支えられる重さ：{0} t":"Can hold {0} t","船体につながっていないため使えません。":"Not joined to the hull, so it cannot be used.","この構造物はドッキング・クランプにできません":"This structure cannot be a docking clamp",
+"吊り荷":"Slung Load","吊るもの":"Load","場所":"Place","すべてのクランプ":"All clamps","吊れるだけ吊る":"Hang as Many as Fit","空き":"free","1つ放す":"Let One Go","すべて放す":"Let All Go",
+"着地しました。船が上がると、歩いて離れます":"It is down. It walks clear once the ship has risen","吊り荷がありません":"Nothing hangs under the ship","この艦には使えるドッキング・クランプがありません":"This ship has no docking clamp in use","ハイパースペースへのジャンプ中は吊れません":"Nothing can be hung during a hyperspace jump","ハイパースペースへのジャンプ中は放せません":"Nothing can be let go during a hyperspace jump",
+"クランプに空きがありません":"The clamps are full","クランプの下の空きに入らない大きさです":"Too large for the room under the clamps","吊れるクランプがありません":"No clamp takes it","ここには降ろせる地面がありません":"There is no ground here to set it down on","降下が速すぎます":"Coming down too fast",
+"艦が傾いています（水平に戻してください）":"The ship is tilted (bring it level)","下の水が深すぎます":"The water below is too deep","下の斜面が急すぎます":"The slope below is too steep",
+"重すぎます（クランプ1つの限度は {0} t）":"Too heavy (a clamp holds {0} t)","{0} を {1} つ吊りました（{2} t）":"Hung {1} × {0} ({2} t)","{0} を放しました":"Let go {0}","{0} つ を放しました":"Let go {0}","結果が出たあとは放せません。再開始してください":"The battle is over: restart to let loads go","結果が出たあとは吊れません。再開始してください":"The battle is over: restart to hang loads","この設計は性能表だけのため吊れません":"This design has only a table of figures and cannot be hung","吊れません：{0}":"Cannot hang it: {0}","{0} がクランプに戻りました":"{0} is back on its clamp",
+"リパルサーリフトが支えられません（全体で {0} t、限度 {1} t）。設計の想定搭載に加えると、その重さまで支えられます":"The repulsorlift cannot bear it ({0} t in all, limit {1} t). Add it to the design's planned load and the ship carries lift for it",
+"高すぎます：足から地面まで {0}（{1} m 以内まで降りてください）":"Too high: {0} from its feet to the ground (come down within {1} m)","高すぎます：足から地面まで {0}（{1} m 以内まで降りてください。ここは起伏が大きいので、平らな場所へ動いてください）":"Too high: {0} from its feet to the ground (come down within {1} m; the ground is too uneven here, move to flatter land)",
+"速すぎます：対地速度 {0} m/s（{1} m/s 以下に落としてください）":"Too fast: {0} m/s over the ground (slow to {1} m/s or less)",
+"小型機は飛行中に放せます。歩行兵器は、足が地面から {0} m 以内、対地速度 {1} m/s 以下で水平のときに降ろせます。":"Craft can be let go in flight. Walkers can be set down with their feet within {0} m of the ground, at {1} m/s or less over it, and the ship level.",
+"吊り荷 {0} t · 全体 {1} / {2} t（リパルサーリフトが支えられる重さ） · 加速 {3} G":"Load {0} t · total {1} / {2} t (what the repulsorlift bears) · {3} G"
+});})(typeof window==="undefined"?globalThis:window);
+// </docking-clamps-2026-12-26>
+
 // <three-armies-2026-12-26> The armies of three factions (docs/three-armies-2026-12-26.md).
 (function(root){
  Object.assign(root.KS_EN.messages,{
