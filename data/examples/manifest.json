@@ -904,12 +904,12 @@
   },
   "gladiator": {
    "combat": {
-    "sha256": "c299ec5465e904cd5c52923c34680b54fcb10917c7b7a1c3f427ea7a17790cb3"
+    "sha256": "626975a7ae440fd29df49d0018db39ab7724ac5f125fca84d9b3819342323024"
    },
    "design": {
-    "sha256": "c60c65a34b4caffe5e2b797c3eb119036a30f3e388e1fc222c328bcdf876599f",
-    "jsonSha256": "55eb1482fc0750e97142b074cb26b285ee00f6c10fb61c60fae467018ad11807",
-    "blueprintSha256": "e2ccf86237c50a3eb6c765933a680d48091200a5e285fa710dd2dc8dbdf51a1b"
+    "sha256": "0732f6b8f670ac5f3aac5ffb3519838baefaa28ad631a117e75f3fdccbb4c634",
+    "jsonSha256": "9297a4fe44ba6d5d5b5a099b836a0d4413d8b09dafc234603c810883a0b232e9",
+    "blueprintSha256": "4ada62803f636a63305e09629c9a5e45b52a328d4ff97cabf0553895073f47bc"
    },
    "listing": {
     "name": "Gladiator-class Star Destroyer",

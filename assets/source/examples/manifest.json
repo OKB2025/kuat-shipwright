@@ -273,9 +273,9 @@
   },
   "gladiator": {
    "file": "assets/source/examples/gladiator.json.gz",
-   "gzip_sha256": "f37ba60fdb918fae6428814497c35a9d5798198e4312ecb78d766fdb79741bd0",
-   "source_sha256": "1f3c1e35ffc330bc9d285dcaf032149722aacbd189df32f5c541dc96b4947f26",
-   "source_bytes": 354579
+   "gzip_sha256": "e9943db2cd2303c585d76dde59d34be398f17516173091fe0fead9fef85712d0",
+   "source_sha256": "89250242ff9f86a1a8908f2052050ff5f054543d5caa9af22050ace33eb2e21c",
+   "source_bytes": 400580
   },
   "gozanti": {
    "file": "assets/source/examples/gozanti.json.gz",
