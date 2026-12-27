@@ -1,0 +1,32 @@
+# 一時的な撮影（設計の一覧を畳む変更の画面の確認）。マージ前に消す。
+name: 一覧の撮影（一時）
+on:
+  push:
+    branches: ['claude/fold-design-lists-2026-12-27']
+permissions:
+  contents: read
+concurrency:
+  group: fold-shots-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps webkit
+      - run: |
+          (python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          sleep 1
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" BROWSER=webkit node scripts/browser-design-folds.cjs http://127.0.0.1:8765/ "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: fold-shots
+          path: ${{ runner.temp }}/shots

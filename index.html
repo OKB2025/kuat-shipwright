@@ -314,6 +314,34 @@ input[type=range] { width: 100%; accent-color: var(--accent); min-width: 0; }
 .saves li > div { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .saves li b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .saves li span { font-size: 11.5px; color: var(--muted); }
+/* 2026-12-27 the design lists fold by kind and faction (js/app.js foldHTML) */
+.fold { border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); margin: 6px 0 0; }
+.fold > summary { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 4px 12px; cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before { content: ""; flex: 0 0 auto; width: 7px; height: 7px; margin: 0 4px 0 2px; border: solid var(--cyan); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.fold[open] > summary::before { transform: rotate(45deg) translate(-2px, -2px); }
+.fold > summary b { font-size: 14px; flex: 0 1 auto; }
+.fold > summary small { font-size: 11.5px; color: var(--muted); flex: 0 0 auto; }
+.fold-n { flex: 0 0 auto; margin-left: auto; min-width: 26px; padding: 2px 7px; border-radius: 10px; text-align: center; font: 12px var(--font-mono); color: var(--muted); background: var(--raise); }
+.fold-on { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--accent); }
+.fold-on i { font-style: normal; margin-right: 5px; }
+.fold-on + .fold-n { margin-left: 0; }
+.fold[open] > summary .fold-on { display: none; }
+.fold-in { padding: 0 8px 9px; }
+.fold-in > .fold { background: var(--panel); }
+.fold-in .ref-grid { margin: 4px 0 0; }
+.fold-in .saves { margin-top: 4px; }
+.ref-grid .btn[aria-current="true"], .saves li[aria-current="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.fold-pick { position: relative; display: inline-block; max-width: 100%; min-width: 0; }
+.fold-pick > select { max-width: 100%; }
+.fold-hit { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; }
+select:disabled + .fold-hit { cursor: default; }
+.fold-sheet { position: fixed; inset: 0; z-index: 390; }
+.fold-back { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); }
+.fold-sheet > section { position: absolute; left: 0; right: 0; bottom: 0; max-height: 88%; display: flex; flex-direction: column; outline: none; color: var(--fg); background: var(--panel); border: 1px solid var(--line-2); border-radius: 14px 14px 0 0; padding: 12px max(14px, var(--sa-right, 0px)) calc(12px + var(--sa-bottom, 0px)) max(14px, var(--sa-left, 0px)); }
+.fold-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-top: 8px; }
+.fold-list .btn { min-height: 44px; }
+@container ks (min-width: 760px) { .fold-sheet > section { left: 50%; right: auto; bottom: auto; top: 50%; transform: translate(-50%, -50%); width: 560px; max-height: 86%; border-radius: 14px; } }
 .saves li.muted { justify-content: center; font-size: 12.5px; }
 .iorow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .file-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
@@ -1579,12 +1607,12 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
       <h3>艦名</h3>
       <div class="namefield"><input id="nameInput" maxlength="40" autocomplete="off"><button type="button" class="btn primary" id="btnSave">保存</button></div>
       <p class="note" id="saveWhere">保存先を確認中…</p>
-      <ul class="saves" id="saves"></ul>
+      <div id="saves"></div>
     </section>
     <section>
       <h3>作例艦</h3>
       <p class="note" id="exampleWhere">この端末に保存済み 0</p>
-      <ul class="saves" id="exampleSaves"></ul>
+      <div id="exampleSaves"></div>
     </section>
     <section>
       <h3>書き出しと読み込み</h3>
@@ -1671,9 +1699,9 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
 
 <style>.ks-language{display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 0;color:#b7c9d2}.ks-language select{font:inherit;color:#eef4f7;background:#14232c;border:1px solid #34505e;border-radius:6px;padding:6px}.brand,.brand-txt{min-width:0}.brand-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html[lang=en] #tabs button{font-size:11px}.title-foot{flex-wrap:wrap}</style>
 <script>/* The English catalog (~0.9 MB) is loaded only when the page starts in English (same rule as js/i18n.js); a Japanese start goes on without it, and switching language fetches it then. */
-window.KS_EN_SRC="js/lang-en.js?v=957a13351c";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
+window.KS_EN_SRC="js/lang-en.js?v=ddb136c9e1";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
 <script src="js/i18n.js?v=48a70fa876"></script>
-<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8300,"data/reference.js":12217759,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":4381704,"js/core.js":4815772,"js/gfx.js":768734,"js/engine.js":102224,"js/app.js":2794492},"hashes":{"js/asset-cache.js":"eff56e2979d1777e0d7801724e2656b69e3fc15ad11cce8776ff7b4afa3c5a20","data/reference.js":"4efcef423266e095d25177c6b3be4dfe631fcae1259a900b7f55d1a1a9de92bb","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"fbef78df1d8bb508fb0e737eb98f8848a9b3016fce221cd4511e0a9841dd9abd","js/core.js":"8bfd8e8acbea7b864ac1b0107cef461485f87093afe216b321396835367b2a3d","js/gfx.js":"279a82639ef42232b1891f383ca8e413dfda6b3fec1697e526076e7eaaa910e6","js/engine.js":"bc47d808d4971db7d512b7876f4cb936ff210bfde62187c14a42115f2285d838","js/app.js":"341a0760e13e39a900af88a413c27bf670093434496cef8767c53860a37e8089"},"preload":"js/asset-cache.js"};</script>
+<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8300,"data/reference.js":12217759,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":4381704,"js/core.js":4815772,"js/gfx.js":768734,"js/engine.js":102224,"js/app.js":2805087},"hashes":{"js/asset-cache.js":"eff56e2979d1777e0d7801724e2656b69e3fc15ad11cce8776ff7b4afa3c5a20","data/reference.js":"4efcef423266e095d25177c6b3be4dfe631fcae1259a900b7f55d1a1a9de92bb","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"fbef78df1d8bb508fb0e737eb98f8848a9b3016fce221cd4511e0a9841dd9abd","js/core.js":"8bfd8e8acbea7b864ac1b0107cef461485f87093afe216b321396835367b2a3d","js/gfx.js":"279a82639ef42232b1891f383ca8e413dfda6b3fec1697e526076e7eaaa910e6","js/engine.js":"bc47d808d4971db7d512b7876f4cb936ff210bfde62187c14a42115f2285d838","js/app.js":"88f417895ac78685b72aec9ea61e824f930dca3f41866b331b0901b0eb5e2579"},"preload":"js/asset-cache.js"};</script>
 <script src="js/asset-cache.js?v=eff56e2979d1"></script>
 <script>
 /* ============================================================
