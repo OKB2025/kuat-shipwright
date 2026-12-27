@@ -1238,16 +1238,16 @@
   },
   "raider_ii": {
    "combat": {
-    "sha256": "bb1688782e5c41275689379c03f243fb475b1e6f3088426f84d19be18aaef23f"
+    "sha256": "f4ea179c887517df4c8d3cdc589f28069a4a21bfd8db5ac474e1be2468548b16"
    },
    "design": {
-    "sha256": "644c3f51ede1aa55bdbbf871cbda38c00f86515e6317b1e864302a9e1fc10c24",
-    "jsonSha256": "b51209518f9320731285250e824e5badfb12ff0b5fd22a4f036e3c782bec9d60",
-    "blueprintSha256": "484719452e4e78bcfb5ded609ecb307eb9280a2f1e30a77c391b2629177cbb1b"
+    "sha256": "d7714e43ef2482afa54a7be2525f67fcbe9d8c53bb4db9e85674a76e6774101b",
+    "jsonSha256": "a8600a93f42beb05798e3726cb1ca56aad306f7cebfcfd0ddeb3d7fe9849f5c6",
+    "blueprintSha256": "0e84253e524101fee2e26e841362ade7d70d79ec6d9fe1712f1191c5d6ba568a"
    },
    "prepared": {
-    "sha256": "fe8cea06e4be24e91b947b8377dfe616cf96026b3341228e914ef90f56fb26e0",
-    "jsonSha256": "a5b921683258374a3e44fcfec30289bf11c50a4c01203564aad771cb645a106f"
+    "sha256": "fa0c125b18417edacbddda04f1f2600236e7a33853ce313383ee1849ed49b18b",
+    "jsonSha256": "4022d1ed9f367b1c1cf68a2de06246e0d75e550a910a0a03dd37f28edfaff3a7"
    },
    "listing": {
     "name": "Raider II-class Corvette",

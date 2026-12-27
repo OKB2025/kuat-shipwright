@@ -369,9 +369,9 @@
   },
   "raider_ii": {
    "file": "assets/source/examples/raider_ii.json.gz",
-   "gzip_sha256": "c424512a635e4e4a8f9234bdc535a625c656ebb5fde17268e23728eeae13cb7a",
-   "source_sha256": "c47d07b957bb62019bff69cebbe4d85c59e11ff0b9bb93d01517d923131c343b",
-   "source_bytes": 912869
+   "gzip_sha256": "8cef583c0dfe7cd7997a206ab693b74a644e0f8f9b8c6d3afa23b6ae81108e76",
+   "source_sha256": "462f9ff6357c9edb85cb49ad59fcbf94c44b561ee75cf6713b73a28d14470eb0",
+   "source_bytes": 885578
   },
   "recusant": {
    "file": "assets/source/examples/recusant.json.gz",
