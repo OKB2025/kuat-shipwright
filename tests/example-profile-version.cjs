@@ -32,6 +32,8 @@ for(const key of keys)test(`${key}: the stored row equals a recomputation from i
  const stored=plain(JSON.parse(fs.readFileSync(path.join(root,F.combatPath(key)),'utf8'))),now=recomputed(key),m=stored.model||{};
  const sameModel=m.profileVersion===C.FLEET_PROFILE_VERSION&&m.costVersion===C.COST_MODEL.version&&m.costSignature===C.costModelSignature(C.storedKinds(m))/* 2026-12-23 #178 over the part kinds the row was made with: a part added later leaves the row good */&&m.exampleProfileVersion===C.EXAMPLE_PROFILE_VERSION;
  assert.ok(sameModel,`${key}: the stored row was computed under another model key (profile ${m.profileVersion}/${C.FLEET_PROFILE_VERSION}, cost ${m.costVersion}/${C.COST_MODEL.version}, example ${m.exampleProfileVersion}/${C.EXAMPLE_PROFILE_VERSION}); regenerate it with scripts/refresh-examples.cjs`);
+ // 2026-12-27 A part kind made since changes the list of kinds and the two marks worked out over it, no figure: they are compared over the stored row's own kinds, as sameModel is above.
+ const kinds=C.storedKinds(m);if(kinds!==now.model.kinds){assert.ok(kinds.split(',').every(k=>now.model.kinds.split(',').includes(k)));Object.assign(now.model,{kinds:m.kinds,costSignature:C.costModelSignature(kinds),modelKey:C.profileModelKey(kinds)});}
  const diff=differences(stored,now);
  assert.deepEqual(diff,[],`${key}: figures changed while the model key did not. Bump Core.EXAMPLE_PROFILE_VERSION (or FLEET_PROFILE_VERSION / COST_MODEL.version) and regenerate the rows (docs/prepared-examples.md):\n `+diff.join('\n '));
 });
