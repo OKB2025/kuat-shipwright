@@ -259,6 +259,12 @@
    "source_sha256": "11ea1960454ce9caf58b16a23a6a87b9d8fe1692651a40b0d3f316a6e261dd2c",
    "source_bytes": 414146
   },
+  "enforcer": {
+   "file": "assets/source/examples/enforcer.json.gz",
+   "gzip_sha256": "b0d2b8a3faa0823c478c7e754a1e44fedce9e8edc1fadfd3a34a5549f34d57e8",
+   "source_sha256": "fab8d5f3b91008b29955fe41708e4e6e061652bc5aab5d951211cc7392f3a993",
+   "source_bytes": 960618
+  },
   "firespray31": {
    "file": "assets/source/examples/firespray31.json.gz",
    "gzip_sha256": "489791c7f94a1626590bd5acd15d701280d50b287749889d24f1da026ff22c19",
@@ -684,6 +690,12 @@
    "gzip_sha256": "8489b11da6232f4fbe79372e75d61a2b8460590ae0786023b82fdbdcaea7ae0b",
    "source_sha256": "fe163431158fed47973dc5ab567964f30940fb5a4521b1ffcdbb4da473446274",
    "source_bytes": 1134111
+  },
+  "vindicator": {
+   "file": "assets/source/examples/vindicator.json.gz",
+   "gzip_sha256": "bdc5d2392925b6a301f1e29e808b7d268c1f1a8378d3ee53ed799be328c8e4ec",
+   "source_sha256": "10ab7492db3f63b1c6df261a2fb40157fc8bcb7abdbf232f1deaee7a00dd05e6",
+   "source_bytes": 1002114
   },
   "vulture_droid_remodel": {
    "file": "assets/source/examples/vulture_droid_remodel.json.gz",

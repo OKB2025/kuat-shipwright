@@ -554,6 +554,9 @@ root.KS_EN={
  "R24 45。低い砲室に2門×20 TT。": "R24 sheet 45. A low gunhouse with 2 × 20 TT.",
  "25TT 3連装ターボレーザー": "25 TT Triple Turbolaser",
  "25TT 3連装": "25 TT Triple",
+ "25TT 3連装ターボレーザー（フリゲート用）": "25 TT Triple Turbolaser (frigate size)",
+ "25TT 3連装（フリゲート用）": "25 TT Triple (frigate)",
+ "25TT 3連装と同じ形を、長さ34 mに縮めた砲塔。3門×25 TT。1発の威力は同じで、連射は遅い。600 m級の艦の主砲。": "The 25 TT triple turret's shape at a length of 34 m. 3 barrels x 25 TT. The same power per shot, but a slower rate of fire. A main gun for ships of about 600 m.",
  "R24 54。3門×25 TT。": "R24 sheet 54. 3 × 25 TT.",
 // 2026-12-17 the R24 launchers and linkage parts (user「JSONに入ってる装備は全て実装して」)
 "艦縁ミサイル発射装置": "Edge Missile Launcher",
@@ -6351,6 +6354,7 @@ root.KS_EN={
   "地上車両と艦の設計の参考：": "Ground vehicle and ship designs based on: ",
   "艦の設計の参考：": "Ship designs based on: ",
   "作例の Immobilizer 418（インターディクター級）は、作者の許可を得て、サイトに掲載された画像をもとに作っています。": "The Immobilizer 418 (Interdictor class) example is modelled from pictures on the site, with the author's permission.",
+  "ヴィンディケイター級とエンフォーサー級の作例も、作者の許可を得て、サイトに掲載された画像をもとに作っています。": "The Vindicator-class and Enforcer-class examples are also modelled from pictures on the site, with the author's permission.",
   "車両モード用に配布する地上車両の設計（MAVr A7 ブロードソード、HAVw A6 ジャガーノート、AT-SP など）は、作者の許可を得て、サイトに掲載された画像をもとに作っています。": "The ground vehicle designs distributed for the game's vehicle mode (MAVr A7 Broadsword, HAVw A6 Juggernaut, AT-SP and others) are modelled from pictures on the site, with the author's permission.",
   "レイダー II 級、ヴィジル級、マローダー級のコルベット、ネビュロンB護衛フリゲート（帝国版）と、シータ級など一部のシャトルとガンシップの設計も、作者の許可を得て、サイトに掲載された画像をもとに作っています。": "The Raider II-class, Vigil-class and Marauder-class corvettes, the Imperial Nebulon-B escort frigate and some of the shuttles and gunships (Theta-class and others) are also modelled from pictures on the site, with the author's permission.",
   "サイトの画像や3Dモデルは含みません。": "No picture or 3D model from the site is included.",
