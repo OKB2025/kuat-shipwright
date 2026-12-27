@@ -15416,7 +15416,7 @@ function padClose(e) { e.hidden = true; document.querySelector(`[aria-controls="
 const PAD_HOST = {
   context: padContext, scope: padScope, toast: m => toast(esc(m)),
   press(a, ctx, P, repeat) {
-    if (ctx === 'pilot' || ctx === 'spectate') helpOperate(P.cursorOver() || document.activeElement);/* elsewhere the pad's cursor and keys are heard as the touches and keys they stand for */
+    if ((ctx === 'pilot' || ctx === 'spectate') && typeof helpOperate === 'function') helpOperate(P.cursorOver() || document.activeElement);/* elsewhere the pad's cursor and keys are heard as the touches and keys they stand for */
     // Title: B closes an open panel (as Esc does), else steps back out of a sub-menu with its ← button.
     if (ctx === 'title' && a === 'cancel' && !document.getElementById('splash')) { if (repeat) return true; if (titleState.panel) { P.tapKey('Escape', 'Escape'); return true; } const back = $$('#titleMenu .tback').find(padVis); if (back) back.click(); return true; }
     if (ctx === 'pilot') {
@@ -15481,7 +15481,7 @@ const PAD_HOST = {
     return false;
   },
   analog(ax, btn, dt, ctx, P) {
-    if (Math.max(Math.abs(ax.lookX || 0), Math.abs(ax.lookY || 0), ...(ctx === 'pilot' ? [Math.abs(ax.moveX || 0), Math.abs(ax.moveY || 0)] : [])/* elsewhere this stick moves the cursor, to the help too */) > .3 && ['pilot', 'spectate', 'design', 'voymap'].includes(ctx)) helpOperate();
+    if (Math.max(Math.abs(ax.lookX || 0), Math.abs(ax.lookY || 0), ...(ctx === 'pilot' ? [Math.abs(ax.moveX || 0), Math.abs(ax.moveY || 0)] : [])/* elsewhere this stick moves the cursor, to the help too */) > .3 && ['pilot', 'spectate', 'design', 'voymap'].includes(ctx) && typeof helpOperate === 'function') helpOperate();
     if (ctx === 'pilot') {
       // Left stick = the touch stick (roll and pitch, same command); the pad lets go of it at rest so touch still works.
       const x = ax.moveX, y = -ax.moveY;
