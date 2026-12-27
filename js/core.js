@@ -14948,10 +14948,10 @@ function hullRunInto(c,Pa,Pz,joins,now,Va=c.a.velocity){
 // The damage one hull takes in a collision (TT, as direct hits on the armour
 // zone where it was struck): closing speed times the other's share of the
 // mass, so a corvette that rams a star destroyer breaks and barely marks it.
-// 2026-12-27: two ships are crushed by density (hullCrush); this older share of the structure stands for a craft and what it touches only.
+// 2026-12-27: two ships are crushed by density (hullCrush); this older share of the structure stands for a craft and what it touches, and for a ship and a rock.
 function hullImpact(inc,u,other,c){
  if(!(c.vn>HULL_HIT.min))return 0;
- if(!craftUnit(u)&&!craftUnit(other)){const K=c.crush!==undefined?c.crush:(c.crush=hullCrush(c.a,c.z,c.n||hullLine(c.a,c.z),c.vn)),r=K&&(u===c.a?K.a:K.z);if(!(r?.tt>0))return 0;(inc.crush||(inc.crush=[])).push(r);inc.by[other.id]=(inc.by[other.id]||0)+r.tt;return r.tt;}
+ if(!craftUnit(u)&&!craftUnit(other)&&!u.rock&&!other.rock/* 2026-12-27 a rock of an asteroid field (Rocks.unit) keeps the older share, as it was tested: by density a hull's plating goes into the stone unharmed up to 200 m/s, and the ship was to be hurt (docs/asteroid-field-2026-12-27.md) */){const K=c.crush!==undefined?c.crush:(c.crush=hullCrush(c.a,c.z,c.n||hullLine(c.a,c.z),c.vn)),r=K&&(u===c.a?K.a:K.z);if(!(r?.tt>0))return 0;(inc.crush||(inc.crush=[])).push(r);inc.by[other.id]=(inc.by[other.id]||0)+r.tt;return r.tt;}
  const mu=u===c.a?c.ma:c.mz,mo=u===c.a?c.mz:c.ma,frac=Math.min(HULL_HIT.max,HULL_HIT.k*(c.vn-HULL_HIT.min)*2*mo/(mu+mo)),z=combatZoneAt(u.p,hullLocal(u,c.point),hullHalf(u.p)),Zc=combatZones(u.p,u.sec.length),plate=Math.max(0,(Zc.T[z]||0)*(u.zi?.[z]??1)),tt=frac*hullBreakTT(u.p)*HULL_HIT.bare/(1+plate/HULL_HIT.plate);/* v30 user decision 2026-11-18「接触のダメージは装甲により決まる形で」: the plating where they touch takes the blow; with HULL_HIT.plate metres of it the damage is halved, and bare hull takes HULL_HIT.bare of the earlier figure */if(!(tt>0))return 0;
  combatAdd(inc,u,c.point,{direct:tt,shot:tt,touch:true},null,other.id);
  const n=(u.sec?.length||HULL_SECTIONS)*6;if(!inc.zw)inc.zw=new Array(n).fill(0);if(z<n)inc.zw[z]+=tt;return tt;
