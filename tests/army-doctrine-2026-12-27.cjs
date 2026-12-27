@@ -53,3 +53,14 @@ test('its installation and guns have pictures, and the words are there in Englis
  for (const s of Object.values(G.SITES)) { ok(s.name);ok(`壊す：${s.name}`);ok(`壊す：${s.name}（シールドの中。先に要塞を落とす）`); }for (const t of ['攻める施設', '制圧作戦', '要塞攻略', G.REASONS.razed]) ok(t);
  for (const [a, d, m] of [['empire', 'cis', 'stronghold'], ['republic', 'empire', 'sweep']]) for (const l of play(clash(a, d, m)).log) ok(l.text);
 });
+
+test('an installation stands beside its fortress on ground that nobody crosses, with the way to every objective open; near by it is drawn as its design', () => {
+ for (const site of ['gun', 'shield']) for (const [s, k] of [[15, 2], [18, 5], [3, 6]]) {
+  const b = clash('empire', 'cis', 'stronghold', s, k, {site}), S = G.SITES[site], u = b.units.find(q => q.key === 'site'), keep = b.units.find(q => q.key === 'keep'), d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  assert.ok(Math.abs(d(u.pos, keep.pos) - S.ring) < 30, `${site} ${s}: ${d(u.pos, keep.pos)}`);for (const q of b.units) if (q !== u && q.landed) assert.ok(d(q.pos, u.pos) > S.r - 40, q.name);
+  G.start(b);for (let i = 0; i < 600 && !b.result; i++) { G.step(b, 1);for (const q of b.units) if (q !== u && q.n > 0 && q.landed && !q.in) assert.ok(d(q.pos, u.pos) > S.r - 40, `${q.name} at ${b.time}`); }
+ }
+ const zlib = require('node:zlib'), sha = b => require('node:crypto').createHash('sha256').update(b).digest('hex'), models = vm.runInNewContext('(' + /const GS_SITE_MODELS = (\{.*?\}), gsSiteKept/.exec(app)[1] + ')'), C = vm.runInContext('Core', x);
+ for (const [k, q] of Object.entries(models)) { const bytes = fs.readFileSync(path.join(root, q.url));assert.equal(sha(bytes), q.sha256, k);const ship = C.deserialize(vm.runInContext('JSON.parse', x)(zlib.gunzipSync(bytes).toString()));assert.ok(ship.parts.every(p => p.k === 'struct') && !ship.fits.length);
+  let hi = 0, n = 0;for (const m of Object.values(X.fleetGeometry(ship).meshes)) if (m.geo?.ni) { n += m.geo.ni / 3;for (let i = 1; i < m.geo.pos.length; i += 3) hi = Math.max(hi, m.geo.pos[i]); }assert.ok(n > 5000 && n < 60000, `${k}: ${n} triangles`);assert.ok(Math.abs(hi - {gun: 202, shield: 276}[k]) < 3, `${k}: ${hi} m high`); }
+});

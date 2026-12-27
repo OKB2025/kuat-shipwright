@@ -5679,13 +5679,14 @@ const FIGURE_MAKERS = {
     K.both(s => { K.stack(12, [-20, 20, s * 62, s * 84], 58, [-13, 13, s * 64, s * 78], T, '2'); K.round([0, 42, s * 60], [0, 42, s * 82], 13, 11, 10, D, s > 0 ? 2 : 2); }); K.round(at(50), at(82), 30, 23, 12, S); K.round(at(80), at(178), 15, 13, 10, T, 0); K.round(at(172), at(188), 19, 19, 10, D); for (const l of [104, 128, 152]) K.round(at(l), at(l + 6), 18, 18, 10, S);
     K.shadow(-84, 0, -84, 84, 16, 84); K.shadow(-46, 16, -60, 46, 98, 60); K.shadow(40, 100, -14, 72, 150, 14); K.shadow(66, 150, -14, 96, 200, 14); return K.out({mid: true});
   },
-  // The planetary shield generator: a wide dish that looks up, on a round house with its power stores about it.
+  // The planetary shield generator from far off: a dish 240 m across on two arms, tilted by 28°, on a round fort with four masts and a tower (data/ground-sites/shield_generator.json.gz).
   shielddish(K) { K = smaller(K, .1);
-    const W = [1, 1], S = [.82, 1], T = [.6, 1], D = [.12, .05];
-    K.round([0, 0, 0], [0, 12, 0], 44, 38, 12, S); K.round([0, 12, 0], [0, 15, 0], 34, 34, 12, D, 2); K.round([0, 15, 0], [0, 30, 0], 24, 13, 12, W, 0); K.round([0, 30, 0], [0, 37, 0], 12, 12, 10, D, 0);
-    K.round([0, 36, 0], [0, 42, 0], 15, 32, 16, T, 1); K.round([0, 42, 0], [0, 52, 0], 32, 49, 16, S, 0); K.round([0, 52, 0], [0, 64, 0], 49, 60, 16, W, 0); K.round([0, 63.9, 0], [0, 54, 0], 60, 44, 16, [.75, 1], 0, true); K.round([0, 54, 0], [0, 45, 0], 44, 22, 16, [.62, 1], 0, true); K.round([0, 44.9, 0], [0, 45, 0], 22, 22, 16, [.5, 1], 2); K.round([0, 48, 0], [0, 78, 0], 2.4, 1.2, 6, T, 2); K.round([0, 76, 0], [0, 80, 0], 5, 5, 8, D);
-    for (let i = 0; i < 4; i++) { const a = (i + .5) * Math.PI / 2, x = 48 * Math.cos(a), z = 48 * Math.sin(a); K.round([x, 0, z], [x, 17, z], 10, 10, 10, T, 1); K.round([x, 17, z], [x, 21, z], 10, 5, 10, S, 2); }
-    K.shadow(-38, 0, -38, 38, 14, 38); K.shadow(-16, 14, -16, 16, 40, 16); K.shadow(-32, 42, -44, 32, 60, 44); K.shadow(-58, 54, -24, 58, 63, 24); return K.out({mid: true});
+    const W = [1, 1], S = [.82, 1], T = [.6, 1], D = [.2, .2], at = t => [.46947 * t, 156 + .88295 * t, 0];
+    K.round([0, 0, 0], [0, 34, 0], 112, 98, 16, S); K.round([0, 34, 0], [0, 58, 0], 92, 80, 16, W, 2); K.round([0, 58, 0], [0, 88, 0], 58, 50, 12, S, 2);
+    K.both(s => K.stack(70, [-22, 22, s * 40, s * 58], 168, [-11, 11, s * 44, s * 56], T)); K.round(at(-20), at(16), 20, 26, 10, T);
+    K.round(at(14), at(27.5), 26, 60, 16, S, 1); K.round(at(27.5), at(68), 60, 120, 16, W, 0); K.round(at(67.9), at(30), 120, 60, 16, [.8, 1], 0, true); K.round(at(30), at(17), 60, 22, 16, [.68, 1], 0, true); K.round(at(15.5), at(17), 22, 22, 16, [.4, 1], 2); K.round(at(17), at(122), 3, 3, 6, D, 2); K.round(at(82), at(108), 10, 10, 8, T);
+    for (let i = 0; i < 4; i++) { const a = (i + .5) * Math.PI / 2, x = 118 * Math.cos(a), z = 118 * Math.sin(a); K.round([x, 0, z], [x, 118, z], 13, 7, 6, T); } K.round([-47, 0, 113], [-47, 116, 113], 9, 9, 8, S, 1); K.round([-47, 104, 113], [-47, 130, 113], 20, 12, 10, W);
+    K.shadow(-104, 0, -104, 104, 34, 104); K.shadow(-60, 34, -60, 60, 88, 60); K.shadow(-22, 80, -58, 22, 170, 58); K.shadow(-60, 170, -110, 100, 215, 110); K.shadow(-66, 0, 95, -28, 130, 132); return K.out({mid: true});
   },
   // An anti-vehicle battery: a turret with two long barrels on a sloping ring of armour.
   battery(K) {
