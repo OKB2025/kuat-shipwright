@@ -49,6 +49,12 @@
    "source_sha256": "f39577bda7292211c449fe4f9c13e5879fa9815465e37bd594747a879d3ed070",
    "source_bytes": 531506
   },
+  "c9979_lander": {
+   "file": "assets/source/examples/c9979_lander.json.gz",
+   "gzip_sha256": "b54bbf6651c5b03b7569367622e8d8aac464bdb647ce44147f8389179441e1b3",
+   "source_sha256": "497dbfd56081ef9a4c310c93177d4333a74a9015aad64d5b4641753d5fd736e5",
+   "source_bytes": 473399
+  },
   "chi_dropship": {
    "file": "assets/source/examples/chi_dropship.json.gz",
    "gzip_sha256": "b0641e04fc5d76aced9303a1ad84f80befb4025aa49ab39a810e42fac1777c81",
@@ -91,6 +97,12 @@
    "source_sha256": "c06a506ab3753b51d8d4f49e74861214d98292a9b3cb3ef6c2b9e2e3a96fa73b",
    "source_bytes": 537848
   },
+  "hmp_gunship": {
+   "file": "assets/source/examples/hmp_gunship.json.gz",
+   "gzip_sha256": "f3da1632666078118564d5813639f28a8b66e88f9125c1159d25c85c2bc8cfad",
+   "source_sha256": "49ca945f8f972503fe485a45e1845f8cf9c9cd4470949677d22b328d6cdda130",
+   "source_bytes": 1174476
+  },
   "hyena_bomber_remodel": {
    "file": "assets/source/examples/hyena_bomber_remodel.json.gz",
    "gzip_sha256": "b601c14cd392b4953649b706ae37595d492ca1f7001b8c6df0139ca2441e47fb",
@@ -121,6 +133,18 @@
    "source_sha256": "1a3675beffacbe38641bb4f84e38e9febb430014563e3a4cc30e54a73483a4ad",
    "source_bytes": 883960
   },
+  "laat_c_carrier": {
+   "file": "assets/source/examples/laat_c_carrier.json.gz",
+   "gzip_sha256": "5f3b2972e974d57319fb74a61d2c27f61380a921dde36b9f7bccdbf504100dfc",
+   "source_sha256": "ceec6c0868a713ae5d02e080f85dedb028e91aa5ae2527ece62dc81882b00182",
+   "source_bytes": 817761
+  },
+  "laat_i_gunship": {
+   "file": "assets/source/examples/laat_i_gunship.json.gz",
+   "gzip_sha256": "597a9f21c22846387227dce96ca93c3fc10a2092d5adc9ac202908e0df4b160f",
+   "source_sha256": "3ca55d238d5f2156b24f9f5cda3060f726842e3a7be2cd947d972f8a173c1ae7",
+   "source_bytes": 1042965
+  },
   "laav_i": {
    "file": "assets/source/examples/laav_i.json.gz",
    "gzip_sha256": "993c16ccd009f32148ef419806b9d18b61a0c0518ffdad71463f1aa3620e3729",
@@ -145,6 +169,12 @@
    "source_sha256": "af875eab63403cc5c5385904a7e3b7374745c7db5b9e1118048fb35e4eaa8bb3",
    "source_bytes": 1172028
   },
+  "nu_shuttle": {
+   "file": "assets/source/examples/nu_shuttle.json.gz",
+   "gzip_sha256": "c2e3562b59564da24d541bf7a91fae052c937f3a5d9cbe225b313c14161b4ec3",
+   "source_sha256": "feaa57f8058ce5dc0bb114f29a52e653289da7d4194a564936a70508ca9d4634",
+   "source_bytes": 573268
+  },
   "procursator": {
    "file": "assets/source/examples/procursator.json.gz",
    "gzip_sha256": "ab8059e7484f750c98582e6d28bdeeabbc49509e7e7593bfb86eb9bab465a83e",
@@ -162,6 +192,12 @@
    "gzip_sha256": "e8fe98edee825511d8962c56439f690a69b7835aa2cda1e0dd256e185b7c8e4a",
    "source_sha256": "5bf70a2dee373b24ecfdacb493d907a7dc50758586c73374d9977ed50059fa06",
    "source_bytes": 1075767
+  },
+  "rho_shuttle": {
+   "file": "assets/source/examples/rho_shuttle.json.gz",
+   "gzip_sha256": "8493e779850ba4e33bf243038e5df723e01c8f20db2bce1d2a20090f848283a4",
+   "source_sha256": "6ca33484bdba5e21e2e7d6e4e7cf277ec0914c145743da361fa121b4f662e2d1",
+   "source_bytes": 673405
   },
   "sentinel_lander": {
    "file": "assets/source/examples/sentinel_lander.json.gz",
