@@ -260,7 +260,7 @@
     "name": "AT-RT All Terrain Recon Transport",
     "faction": "republic",
     "len": 2.526,
-    "cls": "スターファイター",
+    "cls": "車両",
     "craft": true,
     "vehicle": true
    },
@@ -436,7 +436,7 @@
     "name": "BARC Speeder",
     "faction": "republic",
     "len": 4.078,
-    "cls": "スターファイター",
+    "cls": "車両",
     "craft": true,
     "vehicle": true
    },
@@ -808,7 +808,7 @@
     "name": "ドロッホ級移乗艇",
     "faction": "cis",
     "len": 18.512,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -842,7 +842,7 @@
     "name": "DSD1 Dwarf Spider Droid",
     "faction": "cis",
     "len": 3.961,
-    "cls": "スターファイター",
+    "cls": "車両",
     "craft": true,
     "vehicle": true
    },
@@ -968,7 +968,7 @@
     "name": "HMPドロイド・ガンシップ",
     "faction": "cis",
     "len": 14.237,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -1105,7 +1105,7 @@
     "name": "デルタ級JV-7シャトル",
     "faction": "empire",
     "len": 19.246,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -1157,7 +1157,7 @@
     "name": "LAAT/c 低空強襲輸送艇・車両型",
     "faction": "republic",
     "len": 28.78,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -1174,7 +1174,7 @@
     "name": "LAAT/i 低空強襲輸送艇",
     "faction": "republic",
     "len": 17.98,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -1208,7 +1208,7 @@
     "name": "ラムダ級T-4aシャトル",
     "faction": "empire",
     "len": 20.168,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -1225,7 +1225,7 @@
     "name": "LM-432 Crab Droid",
     "faction": "cis",
     "len": 3.332,
-    "cls": "スターファイター",
+    "cls": "車両",
     "craft": true,
     "vehicle": true
    },
@@ -1303,21 +1303,21 @@
   },
   "munificent_container": {
    "combat": {
-    "sha256": "677963e45325c890555d93f8671783d7a678d9039d53e7aff12273b86c8ec4e8"
+    "sha256": "4a42e3f1c7915212dfdec2968d877856eaf52b75bc5da4300b95269ca0482eb5"
    },
    "design": {
-    "sha256": "933b541e1e40b69a6b4ce2bc0e177bfa4bd9a87be96e9b0e8731e2fd7254cd6c",
-    "jsonSha256": "c3ab22f94015f83f56bd5b21da9e6b80bf916b04da253fa45dc1f57d991fc969",
-    "blueprintSha256": "9389d8d811d1018ec7b26e1cb74792cc5257d780e4881a542434a5a83368ca7c"
+    "sha256": "922185902fc2206338937b5afc25a359099a54619466ae903d524ecf779a026e",
+    "jsonSha256": "df00222f3188c2f467beeec048911c163ffc6872468becbae342836bc61f85b8",
+    "blueprintSha256": "1038f7d27552cec6ec85e8f8302203ca3a933ddb9653f4339a771f258ab63b04"
    },
    "prepared": {
-    "sha256": "922814ed22324079831174c099d6c3fd7bc10e27bd5a4d2b01acb91eda4a1995",
-    "jsonSha256": "a1c14f201631855b6036ec48c44b9312ed1c73445585663dd9da62bcb3378af2"
+    "sha256": "5c031379966c9636433bf0ef494ee6cab4700785bb4c53fe58f850ced8591412",
+    "jsonSha256": "05a74af5d1248bc6bfc42bf1515454934938fb24b6a7d81684cb17daaca795b2"
    },
    "listing": {
     "name": "Munificent-class Container Conversion",
     "faction": "civil",
-    "len": 691,
+    "len": 669,
     "cls": "コルベット",
     "craft": false,
     "civil": "container"
@@ -1350,7 +1350,7 @@
     "name": "OG-9 Homing Spider Droid",
     "faction": "cis",
     "len": 5.244,
-    "cls": "スターファイター",
+    "cls": "車両",
     "craft": true,
     "vehicle": true
    },
@@ -1535,7 +1535,7 @@
     "name": "シーシピード級輸送シャトル",
     "faction": "cis",
     "len": 14.34,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -1613,7 +1613,7 @@
     "name": "シータ級AT-AT降下バージ",
     "faction": "empire",
     "len": 54.046,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {

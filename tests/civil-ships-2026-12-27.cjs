@@ -20,11 +20,11 @@ test('the civilian examples are listed as such, and are no fighting side\'s own'
 });
 
 test('the containers are real holds, part by part, made of nothing special',()=>{
- for(const [k,n] of [['container_transport',158],['munificent_container',288],['bulk_freighter',4],['cargo_spaceship',10],['freighter_spacecraft',5],['aril_freighter',64]]){const d=design(k),h=holds(d);assert.equal(h.length,n,k);assert.ok(h.every(p=>p.k==='struct'&&p.zoneFill==='storage'));assert.ok(h.every(p=>d.zoneContents[C.ZONE_STRUCT_BASE+p.id]?.supply===.5),'half full');assert.ok(d.parts.every(p=>C.PARTS[p.k]),'kinds of the parts list only');}
+ for(const [k,n] of [['container_transport',158],['munificent_container',288],['bulk_freighter',4],['cargo_spaceship',10],['freighter_spacecraft',5],['aril_freighter',64]]){const d=design(k),h=holds(d);assert.equal(h.length,n,k);assert.ok(h.every(p=>p.k==='struct'&&p.zoneFill==='storage'));assert.ok(h.every(p=>{const z=d.zoneContents[C.ZONE_STRUCT_BASE+p.id];return k==='munificent_container'?z?.gas===1&&z.compress===4/* full of compressed gas (user「貨物は圧縮で大量積載して結構遅めでいい」) */:z?.supply===.5;}),'loaded');assert.ok(d.parts.every(p=>C.PARTS[p.k]),'kinds of the parts list only');}
 });
 
-test('the converted Munificent has no gun and no plating, and is faster than the warship with its load',()=>{
+test('the converted Munificent has no gun, no plating and no antenna, and is slow under its load of compressed gas',()=>{
  const d=design('munificent_container'),a=data.designs.munificent,b=data.designs.munificent_container;assert.equal(d.fits.length,0);assert.ok(d.parts.every(p=>!p.solidArmor&&!p.faceArmor));assert.equal(d.armor.cit,0);assert.equal(d.armor.hull,0);
- assert.ok(b.p.accel>a.p.accel*1.2,`${b.p.accel} / ${a.p.accel}`);assert.ok(b.info.crew<a.info.crew*.3);assert.ok(b.info.cargo>5e5);
+ assert.ok(b.p.accel<a.p.accel*.3,`${b.p.accel} / ${a.p.accel}`);assert.ok(!d.parts.some(p=>/送信翼|アンテナ|通信用マスト|主機覆い/.test(p.label)));assert.ok(d.parts.filter(p=>p.k==='sensor').every(p=>p.d<=1.5));assert.ok(b.info.crew<a.info.crew*.3);
  const w=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/munificent/design.json.gz'))));assert.ok(w.fits.length>30&&w.faction==='cis','the warship itself is as it was');
 });
