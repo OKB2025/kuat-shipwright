@@ -31,7 +31,7 @@ test('every design the game offers as an example is a saved design file listed i
  assert.deepEqual(offered.sort(),[...C.exampleSourceKeys()].sort(),'the list is the handed-over designs');assert.equal(Object.keys(C.DESIGNS).length,0,'Core keeps no example list');
  for(const key of offered){const d=C.buildDesign(key),l=fleet.blueprints[key].listing;assert.equal(l.name,d.name||key,key);assert.equal(l.craft,C.isCraft(d),key);const row=fleet.designs[key];
   // a ship lists its catalogue row's faction and class; a craft (no row) its own faction (全陣営 if none) and its design's class
-  if(l.craft||l.vehicle/* 2026-12-27 a ground vehicle of 60 m and more (AT-SP) has no row either: docs/ground-vehicles-2026-12-27.md */){assert.equal(row,undefined,key);assert.equal(l.faction,Object.hasOwn(C.DESIGN_FACTIONS,d.faction)?d.faction:'any',key);}else{assert.equal(l.faction,row.faction,key);assert.equal(l.cls,row.cls,key);}
+  if(l.craft||l.vehicle||l.facility/* 2026-12-27 a building on the ground (docs/shield-gate-2026-12-27.md) *//* 2026-12-27 a ground vehicle of 60 m and more (AT-SP) has no row either: docs/ground-vehicles-2026-12-27.md */){assert.equal(row,undefined,key);assert.equal(l.faction,Object.hasOwn(C.DESIGN_FACTIONS,d.faction)?d.faction:'any',key);}else{assert.equal(l.faction,row.faction,key);assert.equal(l.cls,row.cls,key);}
   assert.ok(l.len>0&&typeof l.cls==='string'&&l.cls,key);}
  for(const key of offered){const a=fleet.blueprints[key];assert.ok(a,key+' has a saved design');assert.equal(a.url,F.designPath(key));assert.equal(F.sha(fs.readFileSync(path.join(root,a.url))),a.sha256,key);assert.ok(m.ships[key]?.design,key);}
 });
