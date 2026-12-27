@@ -14884,7 +14884,11 @@ function craftShotOn(ctx,u,o,hit,L,E,shot,Q){
  const p=u.p,e=shot>0?shot:L.energy||E,A=holeArea(e),PT=combatPlates(p),sec=u.sec[L.section],mods=p.modules||[],FR=p.partitions?.frame||[Math.max(1,p.len||1),hullHalf(p)[1],hullHalf(p)[2]],back=Math.max(.03,Math.max(p.len||1,p.width||1)*1e-6);
  const at=L.point/* a thin plate that lies on a thicker one may end within it: both are met from the struck point on */,d=norm(Array.isArray(hit.dir)?hit.dir:L.before?.dir||mul(p.surface.patches.find(q=>q.id===L.patch)?.normal||L.point,-1)/* not known: square on */),line=[],path=[],plates=[];let n=L.shots>0?L.shots:E/e,left=E/n,frame=0,armor=0,armorLeft=1,chance=null,fire=false,boom=null;const shots=(L.energy||E)/e;
  const skin=surfacePlatedSkin(p.surface.patches),solids=surfaceSolids(p),legs=p.legs?legsOnWay(p,surfaceAdd(at,d,-back),d,line):null;for(const x of line)x.t-=back;/* from the struck point on, like the rest */
- if(skin.bvh){let from=L.before?0:back,k=0;for(;k<64;k++){const h=rayBVH(skin.bvh,surfaceAdd(at,d,from),d);if(!h)break;const t=from+h.t,g=skin.rows[skin.own[h.i]][0];from=t+1e-3;const cos=-dot(h.n,d);if(g.body||!(cos>1e-9))continue;const open=g.open?plateOpeningAt(g.open,h.p):null,row=PT.byPatch.get(g);if(row)line.push({t,row,l:g.armor.thickness*(1-(open?.k||0))/cos});}}
+ const plate=(t,g,n,at)=>{const cos=-dot(n,d);if(g.body||!(cos>1e-9))return;const open=g.open?plateOpeningAt(g.open,at):null,row=PT.byPatch.get(g);if(row)line.push({t,row,l:g.armor.thickness*(1-(open?.k||0))/cos});};
+ if(skin.bvh&&!legs){let from=L.before?0:back,k=0;for(;k<64;k++){const h=rayBVH(skin.bvh,surfaceAdd(at,d,from),d);if(!h)break;const t=from+h.t,g=skin.rows[skin.own[h.i]][0];from=t+1e-3;plate(t,g,h.n,h.p);}}
+ // 2026-12-27 A vehicle's plates are all met, also those that lie on one another: the walk above goes on 1 mm behind the plate it met, and which of two plates in one place that was hung on the order of the triangles in the record.
+ if(skin.bvh&&legs){const from=L.before?0:back,o=surfaceAdd(at,d,from),T=skin.bvh.T,met=[],last=new Map();rayBVHEach(skin.bvh,o,d,(t,i,s)=>{if(s>0)met.push([t,i]);});
+  for(const [t,i] of met.sort((a,b)=>a[0]-b[0])){const g=skin.rows[skin.own[i]][0],c=i*9;if(t-last.get(g.host)<1e-3)continue;/* on the edge between two triangles of its plating */last.set(g.host,t);plate(from+t,g,norm(cross([T[c+3]-T[c],T[c+4]-T[c+1],T[c+5]-T[c+2]],[T[c+6]-T[c],T[c+7]-T[c+1],T[c+8]-T[c+2]])),surfaceAdd(o,d,t));}}
  if(solids)for(const x of surfaceSolidWays(solids,at,d,Infinity)){if(x.host===L.before?.own&&!(x.from>back))continue;/* bored as the struck skin */const row=PT.byId.get(x.host+':body');if(row)line.push({t:x.from,row,l:(x.to-x.from)*(1-(surfaceSolidOpening(solids,x.i,surfaceAdd(at,d,x.from),surfaceAdd(at,d,x.to))?.k||0))});}
  const outside=new Set((p.surface.devices||[]).filter(q=>q.external).map(q=>q.module));mods.forEach((m,i)=>{if(m.k==='weapon'||m.k==='sensor')outside.add(i);});if(L.via>=0)line.push({t:0,i:L.via})/* the struck part itself */;let body=(!legs||legs.body)&&!(L.via>=0&&L.patch==null&&outside.has(L.via))/* not a dome that stands clear of the skin; a shot into a gun's opening is in the hull */;
  mods.forEach((m,i)=>{if(m.k==='hull'||i===L.via)return;const c=[((m.at??.5)-.5)*FR[0],(m.y??0)*FR[1],(m.z??0)*FR[2]],h=Math.cbrt(modVol(p,m))/2;let a=0,b=Infinity;for(let k=0;k<3;k++){const q=c[k]-at[k];if(Math.abs(d[k])<1e-9){if(Math.abs(q)>h)return;continue;}const s=(q-h)/d[k],r=(q+h)/d[k];a=Math.max(a,Math.min(s,r));b=Math.min(b,Math.max(s,r));}if(a<b)line.push({t:a,i});});
@@ -25365,8 +25369,37 @@ function groundRecord(ship,S=null,p=null,rows=null){
 //   legs   [{hosts: the bodies of the leg, mass: t}], [] for a design without legs, and secMass, the sections' mass without them (hullStructure). 2026-12-27 (stage C) For one on wheels they are the wheels that carry it, and wheels says so.
 //   guns   for each gun of the ground record (groundRecord) the modules they are
 //   crew   on the seats' modules: who sits there
-// Faces as they were built, but plates that stop a tenth of a kilotonne and more as they are cut where another body covers them. Triangles as numbers of corners (T: 0 the next new corner, k the k-th last), corners in tenths of a
-// millimetre, each as the difference from the one before (V: x, y, z). A tenth of the size of the profile as it is.
+// Of its surface:
+//   patches  the faces that carry plating (T: their triangles as they were built, but plates that stop a tenth of a kilotonne and more as they are cut where another body covers them; plated: the same as their plating covers them),
+//            and those of a body that is armor itself where something stands across it
+//   solid    the shapes of the bodies that are armor themselves
+//   shells   the other faces of such bodies, one row a body (at: its middle, armor.vol: all of it): the way through one goes by its shape, so the faces only say where it is struck
+//   skins    the faces without plating, one row a body
+// In shells and skins the triangles come plane by plane (n: how many each plane has), the largest of a plane first. Triangles as numbers of corners (T: 0 the next new corner, k the k-th last), corners in tenths of a millimetre, each as
+// the difference from the one before (V: x, y, z).
+// 2026-12-27 (user, stage C: a battle's records 5 MB, a record 1 MB) What no strike on a vehicle reads is left out: the plating of a body that is armor itself (every reader passes over it), an unplated face beneath another body, a face's
+// length along the vehicle. No corner and no triangle that is struck is changed. Record v 2; the reader takes v 1 (all faces in patches) too.
+function vehicleBattleRecord(ship,S=null,p=null){
+ if(!ship?.hull||!isVehicle(ship))return null;S=S||computeStats(ship);p=p||fleetProfile(S,ship.name,ship);const surface=p.surface;if(!surface?.patches?.length)return null;
+ const guns=[],g=groundRecord(ship,S,p,guns),rep=surfaceReport(ship),off=surface.offset||[0,0,0],built=new Map(rep.patches.map(q=>[q.id,q])),kinds=new Map(ship.parts.map(q=>[q.id,q])),rig=g.legs?Motion.rig(ship._surfaceSource||ship):null,wheels=g.wheels?groundWheels(ship._surfaceSource||ship):[];
+ const legs=(rig?rig.legs.map(l=>l.ids.flatMap(i=>rig.links[i].parts)):wheels).map(parts=>{const hosts=parts.map(i=>'p'+i),own=new Set(hosts);return {hosts,mass:parts.reduce((n,i)=>n+(S.info?.[i]?.materialMass||0),0)+rep.patches.reduce((n,q)=>n+(own.has(q.host)&&!q.body?q.armorMass||0:0),0)};});
+ const H=hullStructure(p),all=H.sec.reduce((n,s)=>n+s.mass,0),share=1-Math.min(1,legs.reduce((n,l)=>n+l.mass,0)/Math.max(1e-9,all)),C=[],numbers=new Map(),V=[],seen=new Map(),round=o=>JSON.parse(JSON.stringify(o,(k,v)=>typeof v==='number'?+v.toPrecision(7):v));
+ const ids=T=>{const out=[];for(let i=0;i<T.length;i+=3){const c=[0,1,2].map(k=>Math.round(T[i+k]*1e4)),s=c.join();let j=numbers.get(s);if(j===undefined){numbers.set(s,j=C.length);C.push(c);}out.push(j);}return out;};
+ const list=I=>I.map(i=>{const j=seen.get(i);if(j!==undefined)return V.length-j;seen.set(i,V.length);V.push(C[i]);return 0;})/* asked for in the order in which the reader opens them */,planes=I=>{const P=planeByPlane(C,I);return {n:P.map(q=>q.length/3),T:list(P.flat())};};
+ const strong=a=>a?.thickness>0&&armorStopTT(a.thickness*(a.dens??p.armorDens??PEN.armorDens))>.1*PEN.eps,craft=!!p.cls?.craft/* else combatPenetrate asks whether an unplated face of a plated body is met first */,solids=new Set((surface.solid||[]).map(b=>b.host)),shells=new Map(),skins=new Map(),patches=[];
+ const drawn=q=>ids(strong(q.armor)&&!q.plated||!built.has(q.id)?q.triangles:Array.from(built.get(q.id).triangles,(v,i)=>v-off[i%3])),keep=['host','face','body','center','normal','armor','lost','open'];
+ for(const q of surface.patches){const plate=q.armor?.thickness>0||!!(q.body&&q.open)/* a face with an opening has a row of its own */,T=q.exposed?drawn(q):[];
+  if(q.body&&solids.has(q.host)&&!q.open){const {vol,...armor}=round(q.armor),key=JSON.stringify([q.host,armor])/* its faces apart by their thickness; those without any have no plate (combatPlates) */,A=Math.max(0,platingOf(q)?.area||0),v=A>0?vol||0:0;let b=shells.get(key);if(!b)shells.set(key,b={host:q.host,body:q.body,at:[0,0,0],vol:0,armor,some:false,T:[]});
+   b.vol+=v;b.at=b.at.map((c,i)=>c+v*q.center[i]);if(A>0)b.some=true;for(const i of T)b.T.push(i);continue;}
+  if(!plate&&q.exposed){if(!skins.has(q.host))skins.set(q.host,[]);const l=skins.get(q.host);for(const i of T)l.push(i);}
+  if(plate?q.exposed||q.plated:!craft&&q.plated)patches.push({...round(Object.fromEntries(keep.filter(k=>q[k]!==undefined).map(k=>[k,q[k]]))),...(plate&&q.exposed?{area:round(q.area),T:list(T)}:{}),...(q.plated?{plated:{area:round(q.plated.area),...(q.body?{}:{T:list(ids(q.plated.triangles))})}}:{})});}
+ const bodies=[...shells.values()].filter(b=>b.some)/* one that is covered on every side has no face to strike: its plate comes with its shape (combatPlates) */,plated=new Set([...patches,...bodies].filter(q=>q.armor.thickness>0).map(q=>q.host));
+ for(const q of surface.patches)if(q.armor?.thickness>0&&!plated.has(q.host)){plated.add(q.host);patches.push(round({host:q.host,armor:{material:q.armor.material,thickness:q.armor.thickness}}));}/* all the plating of the body is covered: that it has some counts where a shot gets in by another face of it (surfaceBefore) */
+ const solid=(surface.solid||[]).map(({T,...q})=>({...round(q),T:list(ids(T))}));
+ const {mounts,devices,rig:turned,patches:_p,solid:_s,...rest}=surface,profile={...p,secMass:H.sec.map(s=>s.mass*share),legs,...(wheels.length?{wheels:true}:{}),guns,modules:p.modules.map(m=>{const k=kinds.get(m.part);return k?.k==='cockpit'?{...m,crew:k.seats||1}:m;}),surface:{...rest,devices:[],patches,solid,
+  shells:bodies.map(b=>({host:b.host,body:b.body,at:round(b.at.map(v=>v/(b.vol||1))),armor:round({...b.armor,vol:b.vol}),...(b.T.length?planes(b.T):{})})),skins:[...skins].map(([host,T])=>({host,...planes(T)})).filter(b=>b.T.length)}};
+ return {profile,V:[0,1,2].map(a=>V.map((c,i)=>c[a]-(i?V[i-1][a]:0)))};
+}
 // The wheels that carry it (Motion.rig: roll), each as the ids of the bodies that turn with it (a large ring with what runs inside it is one); none for one that its wheels do not carry.
 function groundWheels(ship){
  const r=Motion.rig(ship,true),L=(r?.links||[]);return r?.roll?r.roll.wheels.map(i=>[...L[i].parts,...L.filter(q=>q.kind==='wheel'&&q.in===L[i].id).flatMap(q=>q.parts)]):[];
@@ -25376,26 +25409,22 @@ function runningGearLeft(u){
  const p=u.p,F=legFrames(u);if(F.length)return {kind:p.wheels?'wheels':'legs',all:F.length,left:F.filter(l=>l.s>0).length};
  const of=new Map();p.modules.forEach((m,i)=>{if(m.k!=='engine'||m.part==null)return;const k=Math.abs(m.part);of.set(k,(of.get(k)??true)&&u.mods[i]>0);});return {kind:'drive',all:of.size,left:[...of.values()].filter(Boolean).length};
 }
-const VEHICLE_FINE=75000;/* ★ corners of a record (the AT-AT has 67,000) */
-function vehicleBattleRecord(ship,S=null,p=null){
- if(!ship?.hull||!isVehicle(ship))return null;S=S||computeStats(ship);p=p||fleetProfile(S,ship.name,ship);const surface=p.surface;if(!surface?.patches?.length)return null;
- const guns=[],g=groundRecord(ship,S,p,guns),rep=surfaceReport(ship),off=surface.offset||[0,0,0],built=new Map(rep.patches.map(q=>[q.id,q])),kinds=new Map(ship.parts.map(q=>[q.id,q])),rig=g.legs?Motion.rig(ship._surfaceSource||ship):null,wheels=g.wheels?groundWheels(ship._surfaceSource||ship):[];
- const legs=(rig?rig.legs.map(l=>l.ids.flatMap(i=>rig.links[i].parts)):wheels).map(parts=>{const hosts=parts.map(i=>'p'+i),own=new Set(hosts);return {hosts,mass:parts.reduce((n,i)=>n+(S.info?.[i]?.materialMass||0),0)+rep.patches.reduce((n,q)=>n+(own.has(q.host)&&!q.body?q.armorMass||0:0),0)};});
- const H=hullStructure(p),all=H.sec.reduce((n,s)=>n+s.mass,0),share=1-Math.min(1,legs.reduce((n,l)=>n+l.mass,0)/Math.max(1e-9,all));let V,seen;
- // u: the corners go to multiples of this many tenths of a millimetre, and a triangle that shrinks to a line is left out (all of a body never).
- const list=(T,u=1)=>{const out=[];for(let i=0;i<T.length;i+=9){const c=[0,3,6].map(k=>[0,1,2].map(a=>Math.round(T[i+k+a]*1e4/u)*u)),s=c.map(q=>q.join());if(u>1&&(s[0]===s[1]||s[1]===s[2]||s[0]===s[2]))continue;s.forEach((q,k)=>{const j=seen.get(q);if(j===undefined){seen.set(q,V.length);V.push(c[k]);out.push(0);}else out.push(V.length-j);});}return out.length||u===1?out:list(T);},round=(o,n)=>JSON.parse(JSON.stringify(o,(k,v)=>typeof v==='number'?+v.toPrecision(n):v)),keep=['id','host','face','area','center','normal','xRange','exposed','body','lost','armor','open'];
- const strong=a=>a?.thickness>0&&armorStopTT(a.thickness*(a.dens??p.armorDens??PEN.armorDens))>.1*PEN.eps;
- const pack=([skin,plate,solid,n])=>{V=[];seen=new Map();const patches=surface.patches.map(q=>{const o=round(Object.fromEntries(keep.filter(k=>q[k]!==undefined).map(k=>[k,q[k]])),n);if(q.exposed)o.T=list(strong(q.armor)&&!q.plated||!built.has(q.id)?q.triangles:Array.from(built.get(q.id).triangles,(v,i)=>v-off[i%3]),skin);if(q.plated)o.plated={...round({area:q.plated.area,xRange:q.plated.xRange},n),T:list(q.plated.triangles,plate)};return o;});
-  return {patches,solid:(surface.solid||[]).map(({T,...q})=>({...round(q,7),T:list(T,q.side?1/* a mark for each of its triangles */:solid)}))};};
- // 2026-12-27 (stage C) A finely built design is kept coarser, so that a battle of many kinds does not take too long to load: its skin to a millimetre, its plates to two, the bodies that are armor to a thousandth of its length, 10 mm at the most ★.
- let {patches,solid}=pack([1,1,1,7]);if(V.length>VEHICLE_FINE)({patches,solid}=pack([10,20,clamp(Math.round(p.len),2,10)*10,5]));
- const {mounts,devices,rig:turned,patches:_p,solid:_s,...rest}=surface,profile={...p,secMass:H.sec.map(s=>s.mass*share),legs,...(wheels.length?{wheels:true}:{}),guns,modules:p.modules.map(m=>{const k=kinds.get(m.part);return k?.k==='cockpit'?{...m,crew:k.seats||1}:m;}),surface:{...rest,devices:[],patches,solid}};
- return {profile,V:[0,1,2].map(a=>V.map((c,i)=>c[a]-(i?V[i-1][a]:0)))};
+// The triangles T (numbers of the corners C, in tenths of a millimetre) as a list of planes, each the numbers of those that lie in it (corners at most 0.2 mm off, looking the same way), the largest first.
+function planeByPlane(C,T){
+ const tris=[],out=[];for(let i=0;i<T.length;i+=3){const t=[T[i],T[i+1],T[i+2]],n=cross(sub(C[t[1]],C[t[0]]),sub(C[t[2]],C[t[0]])),l=len(n);if(l>0)tris.push({t,i,n:mul(n,1/l),l});}
+ for(let left=tris.sort((a,b)=>b.l-a.l);left.length;){const s=left[0],d=dot(s.n,C[s.t[0]]),mine=[],rest=[];for(const q of left)(q===s||dot(q.n,s.n)>0&&q.t.every(i=>Math.abs(dot(s.n,C[i])-d)<=2)?mine:rest).push(q);left=rest;
+  out.push({at:mine.reduce((n,q)=>Math.min(n,q.i),Infinity),T:[s,...mine.slice(1).sort((a,b)=>a.i-b.i)].flatMap(q=>q.t)});}
+ return out.sort((a,b)=>a.at-b.at).map(q=>q.T);
 }
-// That record, read from its file, as the profile a vehicle is made of (fleetUnit). It is changed in place: a record serves once.
+// That record, read from its file, as the profile a vehicle is made of (fleetUnit). It is changed in place: a record serves once. All its triangles stand in one block of memory, and each face has its part of it.
 function vehicleBody(rec){
- const [X,Y,Z]=rec.V.map(a=>{let s=0;return a.map(v=>(s+=v)/1e4);}),p=rec.profile,S=p.surface;let h=0;const open=T=>{const o=new Array(T.length*3);for(let k=0,j=0;k<T.length;k++){const i=T[k]?h-T[k]:h++;o[j++]=X[i];o[j++]=Y[i];o[j++]=Z[i];}return o;};
- for(const q of S.patches){if(q.T){q.triangles=open(q.T);delete q.T;}if(q.plated){q.plated.triangles=open(q.plated.T);delete q.plated.T;}}for(const q of S.solid)q.T=open(q.T);if(!S.solid.length)delete S.solid;
+ const [X,Y,Z]=rec.V.map(a=>{let s=0;return Float64Array.from(a,v=>(s+=v)/1e4);}),p=rec.profile,S=p.surface,faces=S.patches;let h=0,n=0;const open=T=>{const o=new Float32Array(T.length*3);for(let k=0,j=0;k<T.length;k++){const i=T[k]?h-T[k]:h++;o[j++]=X[i];o[j++]=Y[i];o[j++]=Z[i];}return o;};
+ for(const q of faces){if(q.T){q.triangles=open(q.T);q.exposed=true;delete q.T;}if(q.plated?.T){q.plated.triangles=open(q.plated.T);delete q.plated.T;}}for(const q of S.solid)q.T=open(q.T);
+ // The planes of a body, each a face of its own: a strike looks up the face by the place that it met (surfacePatchAt).
+ const planes=({n,T},face)=>{const all=open(T);let at=0;for(const k of n){const t=all.subarray(at,at+=k*9),way=i=>cross([t[i+3]-t[i],t[i+4]-t[i+1],t[i+5]-t[i+2]],[t[i+6]-t[i],t[i+7]-t[i+1],t[i+8]-t[i+2]]);let area=0;for(let i=0;i<t.length;i+=9)area+=len(way(i))/2;faces.push({...face(area),normal:norm(way(0)),area,exposed:true,triangles:t});}};
+ for(const b of S.shells||[]){const {host,body,at:center,armor}=b;if(b.n?.length){armor.vol/=b.n.length;planes(b,area=>({host,body,center,armor,plated:{area}}));}else faces.push({host,body,center,armor,normal:[0,1,0],plated:{area:1}});}for(const b of S.skins||[])planes(b,()=>({host:b.host,armor:{material:'standard',thickness:0}}));
+ faces.forEach((q,i)=>{q.id=i;n+=q.triangles?.length||0;});const shell=new Float32Array(n);n=0;for(const q of faces)if(q.triangles){shell.set(q.triangles,n);q.triangles=shell.subarray(n,n+=q.triangles.length);}surfaceShellCache.set(S,{patches:faces,count:faces.length,shell});
+ delete S.shells;delete S.skins;if(!S.solid.length)delete S.solid;const K=surfacePlatedSkin(faces);if(!K.bvh&&K.hosts.size)K.bvh=buildBVH([]);/* where all the plating is bodies that are armor themselves there is a plated skin, with nothing in it */
  for(const m of p.modules)if(m.hits===null)m.hits=Infinity;/* JSON has no infinity */p.profileVersion=FLEET_PROFILE_VERSION;return p;
 }
 // Where a shot at several bodies of one form strikes one of them, evenly over all of their outlines that can be seen from S, or along `way` (a direction, for what comes from above). rows: [{pos: the middle, yaw, cut: the height in its own frame
