@@ -199,6 +199,10 @@ Fractalsponge の完成画像から作った 20 種。`at_at` は、このとき
 
 `vigil` も、同じ指示で、Fractalsponge の完成画像からこちらが設計した。詳しくは [vigil-corvette-2026-12-27.md](vigil-corvette-2026-12-27.md)。
 
+## マローダー級（2026-12-27）
+
+`marauder` も、同じ指示で、Fractalsponge の完成画像からこちらが設計した。詳しくは [marauder-corvette-2026-12-27.md](marauder-corvette-2026-12-27.md)。
+
 ## テストへの影響
 
 作例のキー（`cr90`・`imperial` など）や `YardFleetData` を使うテストは、作例が来るまで失敗する。失敗は作例が 0 隻であることによるもので、テストは飛ばさず、そのまま記録する（記録は PR #139 の説明と `/tmp/ks-verify/20261205-empty-examples/` の全テストの結果）。

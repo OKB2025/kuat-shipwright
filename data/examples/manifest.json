@@ -1112,6 +1112,27 @@
     "jsonSha256": "5d220c23f3d3c2336e6f26063892e3e7a3d08f3e2f05775a28cbaf868708034f"
    }
   },
+  "marauder": {
+   "combat": {
+    "sha256": "303f31847a0e3e11a3a9865f909c5f2927e62bda053fe90bcab4bfabf2fa595f"
+   },
+   "design": {
+    "sha256": "065bbb8b0511b6cd91e0ae9f959b9e8271a153b42ce675245afaa4545870e7d3",
+    "jsonSha256": "821311a70aaffae31e222b15e55f99f2614fbfa31b53a0bca888f0b055acbbcd",
+    "blueprintSha256": "92e6d2e789cfc01cf1153049b2db8f268ef55c1c467d38a0929cc5596eabf9de"
+   },
+   "prepared": {
+    "sha256": "e339f384ff7edf2399e6b2137a144757b295a427d17f149d75a272c2f763b042",
+    "jsonSha256": "960601b72ddcd69f315e67a34e1be8e15688d6b56f2643aee1fa8aaffeb0c8b0"
+   },
+   "listing": {
+    "name": "Marauder-class Corvette",
+    "faction": "empire",
+    "len": 195.284,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
   "mtt": {
    "design": {
     "sha256": "8c75bd94c7849d92d64f3bc78993bbd3cedfbc9532d94724b6c384d8802cc894",

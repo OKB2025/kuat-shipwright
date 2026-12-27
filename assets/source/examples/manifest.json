@@ -331,6 +331,12 @@
    "source_sha256": "c3ba3b9d8607437a1bf1cf2b0ce79fdf6d18d7ac42bf47ab2f32878862b07db5",
    "source_bytes": 981822
   },
+  "marauder": {
+   "file": "assets/source/examples/marauder.json.gz",
+   "gzip_sha256": "aa76fde2d321cb46b596c288e700af9f10d780dba0ae74bf7991d4c0b355a06c",
+   "source_sha256": "ad7ffe6c79c81618b487fc2bd4dc72b16e11c390844cdcdb290ffac9467e7467",
+   "source_bytes": 843885
+  },
   "mtt": {
    "file": "assets/source/examples/mtt.json.gz",
    "gzip_sha256": "381098a2b4b141bbd75557d4f0aa745945afcc6e4000e9d3b6e880b8bbca406f",
