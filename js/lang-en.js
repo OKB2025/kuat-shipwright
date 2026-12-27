@@ -7474,6 +7474,8 @@ root.KS_EN={
   "砲を取り付け面に据え直す": "Seat the gun on its mounting surface",
   "部品の色を標準に戻す": "Reset Part Color",
   "砲の色を標準に戻す": "Reset Gun Color",
+  "扉の色": "Door Color",
+  "扉の色を標準に戻す": "Reset Door Color",
   "装甲板": "Armor Plate",
   "整備機器": "Maintenance Equipment",
   "追加模様なし": "No Additional Pattern",
@@ -12949,6 +12951,27 @@ Object.assign(root.KS_EN.terms,{
 "吊り荷 {0} t · 全体 {1} / {2} t（リパルサーリフトが支えられる重さ） · 加速 {3} G":"Load {0} t · total {1} / {2} t (what the repulsorlift bears) · {3} G"
 });})(typeof window==="undefined"?globalThis:window);
 // </docking-clamps-2026-12-26>
+
+// <more-shuttles-2026-12-27>
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+"LAAT/i 低空強襲輸送艇":"LAAT/i Low Altitude Assault Transport",
+"LAAT/i 低空強襲輸送艇（輸送）":"LAAT/i Low Altitude Assault Transport (Transport)",
+"LAAT/c 低空強襲輸送艇・車両型":"LAAT/c Low Altitude Assault Transport (Carrier)",
+"LAAT/c 低空強襲輸送艇・車両型（輸送）":"LAAT/c Low Altitude Assault Transport (Carrier) (Transport)",
+"ニュー級攻撃シャトル":"Nu-class Attack Shuttle",
+"ニュー級攻撃シャトル（輸送）":"Nu-class Attack Shuttle (Transport)",
+"ロー級輸送シャトル":"Rho-class Transport Shuttle",
+"ロー級輸送シャトル（輸送）":"Rho-class Transport Shuttle (Transport)",
+"HMPドロイド・ガンシップ":"HMP Droid Gunship",
+"HMPドロイド・ガンシップ（戦闘）":"HMP Droid Gunship (Fighter)",
+"カッパ級シャトル":"Kappa-class Shuttle",
+"カッパ級シャトル（輸送）":"Kappa-class Shuttle (Transport)",
+"ドロッホ級移乗艇":"Droch-class Boarding Ship",
+"ドロッホ級移乗艇（輸送）":"Droch-class Boarding Ship (Transport)",
+"シーシピード級輸送シャトル":"Sheathipede-class Transport Shuttle",
+"シーシピード級輸送シャトル（輸送）":"Sheathipede-class Transport Shuttle (Transport)"
+});})(typeof window==="undefined"?globalThis:window);
+// </more-shuttles-2026-12-27>
 
 // <three-armies-2026-12-26> The armies of three factions (docs/three-armies-2026-12-26.md).
 (function(root){
