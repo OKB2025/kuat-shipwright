@@ -21,7 +21,7 @@ test('the walkers storm fortresses and the Army\'s repulsors fight the rest, unl
 test('a stronghold: what it guards is out of reach until the keep falls, nobody comes by air, and then it is destroyed or held', () => {
  let won = 0;for (const [site, s, k] of [['gun', 15, 2], ['shield', 28, 2], ['gun', 18, 5], ['port', 15, 2]]) {
   const b = clash('empire', 'republic', 'stronghold', s, k, {site}), at = () => b.units.find(u => u.key === 'site'), keep = b.units.find(u => u.key === 'keep'), raze = G.SITES[site].goal === 'raze';
-  assert.ok(keep && !b.sides[0].lift && b.sides[0].air.sorties === 0);assert.equal(b.goal.kind, G.SITES[site].goal);assert.equal(!!at(), raze, site);assert.equal(b.units.filter(u => u.key === 'battery').length, 12);
+  assert.ok(keep && !b.sides[0].lift && b.sides[0].air.sorties === 0);assert.equal(b.goal.kind, G.SITES[site].goal);assert.equal(!!at(), raze, site);assert.equal(b.units.filter(u => u.key === 'battery').length, 4);
   play(b, () => { if (raze && keep.n > 0) { assert.ok(at().sealed && !at().landed);assert.equal(at().hp, G.SITES[site].hp, 'nothing gets through its shield'); } });
   if (b.result.winner === 0) { won++;if (b.result.reason === 'razed') assert.ok(keep.n <= 0 && !(at()?.n > 0)); }
  }
@@ -36,7 +36,7 @@ test('the Separatists come on regiment behind regiment: all count from the begin
 
 test('the Republic comes by gunship, and those who have done their work are flown on to the next objective', () => {
  let hops = 0;for (const [s, k] of [[15, 2], [41, 2], [18, 5]]) {
-  const b = clash('republic', 'cis', 'sweep', s, k), all = heads(b, 0), names = new Set(b.sides[0].lift.craft.map(c => c.ref)), picks = new Map();assert.deepEqual([...names].sort(), ['laat_c_carrier', 'laat_i_gunship']);assert.ok(b.sides[0].lift.craft.length > 10, 'a swarm, not one hold');
+  const b = clash('republic', 'cis', 'sweep', s, k), all = heads(b, 0), names = new Set(b.sides[0].lift.craft.map(c => c.ref)), picks = new Map();assert.deepEqual([...names].sort(), ['laat_c_carrier', 'laat_i_gunship']);assert.ok(b.sides[0].lift.craft.length > 10, 'a swarm, not one hold');assert.equal(b.sides[0].stranded.length, 0, 'its guns too go under a LAAT/c');
   play(b, () => { for (const L of b.landers) if (L.pick) for (const q of L.pick) if (q.up) picks.set(L.id + q.u, q.u); });
   if (picks.size) hops++;const left = heads(b, 0), [t, v] = fell(b.result.sides[0]);assert.equal(left.inf + t, all.inf, `${s}: every man is accounted for`);assert.equal(left.veh + v, all.veh, `${s}: every vehicle`);for (const u of b.units) assert.ok(!u.lift || b.landers.some(L => L.id === u.lift), 'nobody waits for a craft that is gone');
  }
