@@ -163,3 +163,9 @@ test('nobody stands beyond the plate, a small gun shoots from its own muzzle, an
  const s=C.newShip({L:200,W:60,H:40,plan:'rect',sec:'rect',bowW:1,bowH:1,stern:1},'t');s.autoHabitation=false;C.ensurePrimaryHull?.(s);const H=s.parts.find(p=>p.form==='hull').id,q=C.commitPlacement(s,{id:-1,k:'struct',form:'box',c:[0,-24.5,0],s:[40,30,10]},{mode:'horizontal',parentStructureId:H,hit:{p:[0,-20,0],n:[0,-1,0]}});assert.ok(q.ok,q.code);
  const x=()=>s.parts.find(y=>y.id===q.part.id);s.parts.push({id:s.nextId++,k:'sensor',c:x().c.slice(),d:8});C.refreshPlacementGeometry(s);const was=J([x().c,x().placement.geometryRevision]);C.setPartFooting(s,x().id,{});C.refreshPlacementGeometry(s);assert.deepEqual(J([x().c,x().placement.geometryRevision]),was);assert.ok(!x()._placementError);assert.ok(C.footingOf(C.deserialize(J(C.serialize(s))).parts.find(y=>y.id===x().id)));
 });
+
+test('what stands beside an opening covers the stretch it stands on, once',()=>{
+ const b=C.hatchBay({foot:1,p:[29,0,0],n:[1,0,0],box:[60,80,26]}),dims=[56,25,24],set=C.hatchBack(b,dims,false),mid=29-set-28,open=x=>({p:[x,-10,-60],n:[0,0,1],o:[40,60],ax:[1,0,0],r:1}),gap=(x,n)=>C.footingGap(open(x),b,dims,n).gap??1;
+ assert.ok(gap(mid,1)<.6);near(gap(mid,1),gap(mid,2),.35);assert.equal(gap(mid+56,1),1);assert.ok(gap(mid+28,1)>gap(mid,1)&&gap(mid+28,1)<1);near(gap(mid+28,1),gap(mid-28,1),.02);
+ assert.match(fs.readFileSync(path.join(root,'js/core.js'),'utf8'),/if \(!Q \|\| !free\(Q, W, dir, l\)\) continue;/);
+});
