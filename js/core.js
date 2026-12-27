@@ -12857,8 +12857,8 @@ function planetShieldHold(W,q,half=0,r=0,vel=q.velocity,side=1){
  q.pos=[q.pos[0],W.y+s*half,q.pos[2]];if(vel&&vel[1]*s<0)vel[1]=0;return true;
 }
 // ---------- lying at a station (2026-12-27, docs/golan-gate-2026-12-27.md) ----------
-// ★ gap: m kept between the hulls; step: m the way in is tried by; speed, slow: m/s it is drawn in and let go by, and m/s it may have as it is taken; reach: m from the way in at which it is taken; turn: rad/s it is brought round by; need: how much a ship of the other side has to have lost to come in by itself.
-const MOOR=Object.freeze({gap:15,step:10,speed:45,slow:60,reach:600,turn:.05,need:.35});
+// ★ gap: m kept between the hulls; step: m the way in is tried by; speed, slow: m/s it is drawn in and let go by, and m/s it may have as it is taken; reach: m from the way in at which it is taken; turn: rad/s it is brought round by; need: how much one of the computer's ships has to have lost to come in by itself; craftT: t/s of craft made ready from the station's stores (a squadron of TIE fighters in ten minutes).
+const MOOR=Object.freeze({gap:15,step:10,speed:45,slow:60,reach:600,turn:.05,need:.35,craftT:.25});
 // A design's berths, from its ship's centre: [{id, p: the device's middle, n: the way it looks, level}].
 function mooringList(ship,S){
  const c=shipCenter(ship,S);return (ship?.parts||[]).filter(p=>p.k==='mooring'&&!p.surfaceUnplaced&&!S?.info?.[p.id]?.overlap).map(p=>{const a=(p.yaw||0)*Math.PI/180;return {id:p.id,p:p.c.map((v,i)=>+(v-c[i]).toFixed(1)),n:[+Math.cos(a).toFixed(4),0,+Math.sin(a).toFixed(4)]};});
@@ -25965,7 +25965,7 @@ function orderJump(w, gid, dest) {
  // and jumps on its own drive, or is left behind like any ship without one.
  { const docking = [];for (const id of [...g.units]) { const c = w.units.get(id);if (!alive(c) || c.out || c.sys == null) continue;
    for (const x of carriedOf(w, c, false)) { if (!alive(x) || x.out || x.sys !== c.sys || x.towedBy || x.jump || x.warp || x.manual/* on its own jump or warp, or flown by the player: not called back (physics review 2026-12-07) */) continue;const already = dockingAt(w, x, c);
-    if (!already) { if (len(sub(x.pos, c.pos)) > RULES.carryRange || !dockInside(w, x.id, c.id).ok) continue; dockRelease(w, x); x.order = {...x.order, type: 'dock', target: c.id, recall: true, resume: x.order?.type === 'dock' ? x.order.resume : x.order?.type/* the order it goes back to if the docking is given up (review 2026-12-09) */}; delete x.order.point; delete x.order.dockSince; }
+    if (!already) { if (len(sub(x.pos, c.pos)) > RULES.carryRange || !dockInside(w, x.id, c.id).ok) continue; dockRelease(w, x); x.order = {...x.order, berth: undefined, held: undefined, type: 'dock', target: c.id, recall: true, resume: x.order?.type === 'dock' ? x.order.resume : x.order?.type/* the order it goes back to if the docking is given up (review 2026-12-09) */}; delete x.order.point; delete x.order.dockSince; }
     docking.push(x); } }
   const wait = dockWaitLive(w, g) ? g.dockWait : null, t0 = wait ? wait.t0 : w.time/* a wait still going on keeps its start whatever the destination (physics review 2026-12-07: orders that change it must not stretch it past DOCK_GIVE_UP_S) */;
   if (docking.length && w.time - t0 < DOCK_GIVE_UP_S) { if (!wait || wait.dest !== dest) event(w, `${g.name}：搭載艦 ${docking.length} 隻の着艦を待って出発`, {side: g.side, sys: g.sys}); g.dockWait = {dest, t0, at: w.time}; g.waitJump = {dest, at: w.time + RULES.dockWaitStep}; stir(w, g.sys); return {ok: true, eta: (etaTo(w, g.id, dest) ?? 0) + RULES.dockWaitStep, deferred: true, docking: docking.map(x => x.id)}; }
@@ -26866,7 +26866,7 @@ const boardHW = u => (u.p.width || u.p.len * .4) / 2;
 function boardGoalSec(t, kinds) { const ms = t.p.modules || [];for (const k of kinds) { const m = ms.filter(x => x.k === k && x.at != null).sort((a, b) => b.share - a.share)[0]; if (m) return clamp(Math.floor(m.at * C.HULL_SECTIONS), 0, C.HULL_SECTIONS - 1); } return C.HULL_SECTIONS - 1; }
 // Orders: send n troops (default boardDefault) with goal capture|sabotage; craft: use boarding craft if any.
 function orderBoard(w, id, target, opts = {}) {
- const u = w.units.get(id), t = w.units.get(target);if (!u || w.sides[u.side].ai && !opts.ai) return {ok: false, why: '命令できません'};
+ const u = w.units.get(id), t = w.units.get(target);if (!u || w.sides[u.side].ai && !opts.ai) return {ok: false, why: '命令できません'};if (u.moored) return {ok: false, why: '係留中です。離れてから命令してください'};
  if (!(u.p.trac > 0)) return {ok: false, why: 'トラクター・ビーム投射装置がありません'};
  if (!t || t.sys !== u.sys) return {ok: false, why: '目標が同じ星系にいません'};
  if (t.side === u.side) return {ok: false, why: '移乗攻撃できるのは敵艦です'};
@@ -27031,7 +27031,7 @@ function aiPress(w, sys, us) {
 function aiBoarding(w, sys, us) {
  if (w.exercise) return;
  for (const u of us) {
-  if (!w.sides[u.side]?.ai || !fighting(u) || u.manual || u.jump || u.tractor || !(u.p.trac > 0) || (u.troops || 0) < BOARD.aiMin) continue;
+  if (!w.sides[u.side]?.ai || !fighting(u) || u.manual || u.moored || u.jump || u.tractor || !(u.p.trac > 0) || (u.troops || 0) < BOARD.aiMin) continue;
   let best = null, bd = Infinity;
   for (const t of us) { if (t.side === u.side || !boardOk(u, t) || !(t.out || boardHelpless(t))/* v30 the AI boards a ship that is disabled, restarting after ion fire, or without its bridge */ || t.boarding || t.towedBy) continue; const d = len(sub(t.pos, u.pos)); if (d > tractorReach(u, t) * 4 || d >= bd) continue; const o = boardOdds(w, u, t); if (o.strain > BOARD.aiStrain || o.odds < BOARD.aiOdds) continue; best = t; bd = d; }
   if (best) { const r = orderBoard(w, u.id, best.id, {ai: true}); if (r.ok) blog(w, sys, `${u.name}：${best.name}に移乗攻撃を開始`, u); }
@@ -27142,7 +27142,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
      if (len(sub(dest, u.pos)) < Math.max(600, u.p.len * .6)) { const a = th || add(t.pos, [Math.cos(t.yaw) * 1e4, 0, Math.sin(t.yaw) * 1e4]), hb = Math.atan2(a[2] - u.pos[2], a[0] - u.pos[0]); head = hb + (Math.abs(angle(u.yaw - hb - Math.PI / 2)) < Math.abs(angle(u.yaw - hb + Math.PI / 2)) ? Math.PI / 2 : -Math.PI / 2); }
     }
     // v28 Dock: make for the point outside the mouth, wait there for the lane, then for the berth inside (the fleet battle's rule).
-    if (o.type === 'dock' && u.order.berth != null && t && t.side === u.side && alive(t)) { const m = t.p.berths?.[u.order.berth], seat = m && C.mooringSeat(t.p, m, u.p);if (seat) { dest = mooringWay(w, t, u, m, seat);speedCap = Math.max(0, u.p.maxSpeed || 0);attack = false;if (len(sub(dest, u.pos)) < MOOR.reach * 2) { const f = C.bodyToWorld(t, seat.f);head = Math.atan2(f[2], f[0]); } } }/* 2026-12-27 to the end of its berth's way in */
+    if (o.type === 'dock' && u.order.berth != null && t && t.side === u.side && alive(t)) { const m = t.p.berths?.[u.order.berth], seat = m && C.mooringSeat(t.p, m, u.p);if (seat) { dest = mooringWay(w, t, u, m, seat);speedCap = Math.max(0, u.p.maxSpeed || 0);attack = false;if (len(sub(dest, u.pos)) < MOOR.reach/* before that it turns to its mark: abeam of it it would stand still */) { const f = C.bodyToWorld(t, seat.f);head = Math.atan2(f[2], f[0]); } } }/* 2026-12-27 to the end of its berth's way in */
     else if (o.type === 'dock' && t && t.side === u.side && alive(t) && !t.warp) { const ds = C.dockState(t, u); if (ds) { const mine = dockLane(w, t, u, ds), close = ds.inside || ds.through || len(sub(ds.local, ds.approach)) < (u.p.len || 10) * C.DOCK.margin + 200; dest = mine ? (close ? ds.berthWorld : ds.approachWorld) : C.dockLocalToWorld(t, add(ds.approach, scale(ds.mouth.n, 800 + (u.p.len || 10) * 3)))/* waiting its turn: well clear of the mouth */; speedCap = Math.max(0, u.p.maxSpeed || 0); attack = false; } }
    }
   }
@@ -29510,6 +29510,7 @@ function orderCtgJump(w, cid, dest, together = true) {
 function orderTractor(w, id, mode, target, opts) {
  const u = w.units.get(id), t = w.units.get(target);if (!u || w.sides[u.side].ai) return {ok: false, why: '命令できません'};
  if (mode === 'release') { releaseTractor(w, u, '命令'); return {ok: true}; }
+ if (u.moored) return {ok: false, why: '係留中です。離れてから命令してください'};
  // v26 拿捕 is a boarding action (orderBoard: lock, reel in, dock, fight inside)
  if (mode === 'capture') return orderBoard(w, id, target, opts);
  if (!(u.p.trac > 0)) return {ok: false, why: 'トラクター・ビーム投射装置がありません'};
@@ -29862,7 +29863,7 @@ function stowRoom(w, host, except = null) { return Math.max(0, host.info?.hangar
 // ---------- lying at a station (2026-12-27, docs/golan-gate-2026-12-27.md) ----------
 // A ship ordered to dock at a station whose hangars it does not go into lies at one of its berths (the profile's berths, C.mooringSeat): order.berth, the berth it is given; u.moored: {host, i, phase: 'in' | 'held' | 'out'} from the moment it is taken in tow until it is let go clear of the station.
 // Held, it is mended and supplied as a ship aboard is (C.dockResupplyStep), and the station's stores make good the craft it has lost. It stays in its group, sees, and fires.
-const MOOR = C.MOOR, unmoored = u => { const h = u.moored?.host;delete u.moored;if (u.order?.berth != null && (h == null || u.order.target === h)/* not the berth of another station it is ordered to next */) { u.order = {...u.order};delete u.order.berth;delete u.order.held; } };
+const MOOR = C.MOOR, unmoored = u => { const h = u.moored?.host;delete u.moored;if (u.order && !(u.order.type === 'dock' && h != null && u.order.target !== h)/* not the berth of another station it is ordered to next */) { u.order = {...u.order};delete u.order.berth;delete u.order.held; } };
 const mooringWorks = (h, i) => { const b = h.p.berths?.[i], k = (h.p.modules || []).findIndex(m => m.k === 'mooring' && m.part === b?.id);return !!b && (k < 0 || (h.mods?.[k] ?? 1) >= C.GATE.need); };
 // Where a ship on its way to a berth steers: the outer end of the way in; from behind the station, round it on a circle clear of the ships that lie there, each berth's at a height of its own.
 function mooringWay(w, h, u, m, seat) {
@@ -29871,7 +29872,7 @@ function mooringWay(w, h, u, m, seat) {
  const to = Math.abs(d) > .45 && near < Math.hypot(end[0], end[2]) * .97 ? (b => [Math.cos(b) * R, end[1] + up, Math.sin(b) * R])(a + Math.sign(d) * Math.min(Math.abs(d), wide > R * 1.6 ? Math.acos(R / wide) : .6)) : [end[0], end[1] + (L > 2500 ? up : 0), end[2]];
  const q = [to[0] - at[0], to[2] - at[2]], far = Math.hypot(...q), lane = end[1] + up;let c = far > 4000 ? 4000 / far : 1;
  // Of ships that set out together, the one nearest to its berth goes first; the next stands until it is out of the way.
- if (L > 2500) for (const {x, i: j} of mooringTaken(w, h, u)) { if (x.moored || len(sub(x.pos, u.pos)) > (x.p.len + u.p.len) * .75 + 2000 || Math.abs(x.pos[1] - u.pos[1]) > 500) continue;const s = C.mooringSeat(h.p, h.p.berths[j], x.p), l = s && len(sub(C.dockLocalToWorld(h, add(s.at, scale(h.p.berths[j].n, s.out))), x.pos));if (s && (l < L - 1 || l <= L + 1 && String(x.id) < String(u.id))) { c = 0;break; } }
+ if (L > 2500) for (const {x, i: j} of mooringTaken(w, h, u)) { if (x.moored || x.manual || x.out || x.towedBy || len(sub(x.pos, u.pos)) > (x.p.len + u.p.len) * .75 + 2000 || Math.abs(x.pos[1] - u.pos[1]) > 500) continue;const s = C.mooringSeat(h.p, h.p.berths[j], x.p), l = s && len(sub(C.dockLocalToWorld(h, add(s.at, scale(h.p.berths[j].n, s.out))), x.pos));if (s && (l < L - 1 || l <= L + 1 && String(x.id) < String(u.id))) { c = 0;break; } }
  return C.dockLocalToWorld(h, [at[0] + q[0] * c, to[1], at[2] + q[1] * c]);
 }
 // The ships that hold a berth of h or are on their way to one.
@@ -29883,39 +29884,47 @@ function mooringFor(w, h, u) {
   const d = len(sub(C.dockLocalToWorld(h, add(seat.at, scale(m.n, seat.out))), u.pos));if (!best || d < best.d) best = {i, seat, d}; });
  return best;
 }
+// The way out of a berth climbs (or sinks) to where the ship clears the shield that its station keeps up over the planet: m at the outer end.
+function mooringLift(w, h, u, seat) { const s = w.skyShields?.[h.sys];if (!s || s.down || !s.sources.some(q => q.id === h.id)) return 0;const y = s.y ?? -C.GATE.below, half = (u.p.height || u.p.len * .2) / 2 + 2, at = h.pos[1] + seat.at[1];return u.skySide < 0 ? Math.min(0, y - half - at) : Math.max(0, y + half - at); }
+const mooringEnd = (w, h, u, m, seat) => add(C.dockLocalToWorld(h, add(seat.at, scale(m.n, seat.out))), [0, mooringLift(w, h, u, seat), 0]);
 // One step of a ship at its berth: drawn in along the berth's line, held, or let out by it.
 function mooringStep(w, u, dt) {
  const q = u.moored, h = w.units.get(q.host), m = h?.p.berths?.[q.i], seat = m && C.mooringSeat(h.p, m, u.p);
  if (!alive(u) || u.manual || u.towedBy || u.warp || !h || !alive(h) || h.sys !== u.sys || h.side !== u.side || !seat || !mooringWorks(h, q.i)) { if (alive(u) && u.sys != null && !u.manual) event(w, `${u.name}：係留が外れた（${h ? h.name : 'ステーション'}）`, {side: u.side, sys: u.sys});unmoored(u);if (u.order?.type === 'dock') { u.order = {...u.order, type: 'group'};delete u.order.target; }stir(w, u.sys);return; }
  const stay = u.order?.type === 'dock' && u.order.target === h.id && !u.jump;if (!stay) q.phase = 'out';else if (q.phase === 'out') q.phase = 'in';
- const at = C.dockWorldToLocal(h, u.pos), rel = sub(at, seat.at), along = dot(rel, m.n), side = sub(rel, scale(m.n, along)), off = len(side), f = C.bodyToWorld(h, seat.f), want = Math.atan2(f[2], f[0]), turn = angle(want - u.yaw);let left = MOOR.speed * dt, to = along;
+ const lift = mooringLift(w, h, u, seat), rise = a => [0, lift * clamp(a / seat.out, 0, 1), 0], at = C.dockWorldToLocal(h, u.pos), rel = sub(at, seat.at), along = dot(rel, m.n), side = sub(sub(rel, scale(m.n, along)), rise(along)), off = len(side), f = C.bodyToWorld(h, seat.f), want = Math.atan2(f[2], f[0]), turn = angle(want - u.yaw);let left = MOOR.speed * dt, to = along;
  u.yaw += clamp(turn, -MOOR.turn * dt, MOOR.turn * dt);const aim = Math.abs(angle(want - u.yaw)) < .03;
  const fix = Math.min(off, left), s2 = off > 1e-9 ? scale(side, (off - fix) / off) : [0, 0, 0];left -= fix;
  if (q.phase === 'out') to = along + left;else if (off - fix < 1 && (aim || along > seat.out * .8)) to = Math.max(0, along - Math.min(left, (MOOR.speed * .1 + along * .15) * dt));
- const was = u.pos;u.pos = C.dockLocalToWorld(h, add(seat.at, add(s2, scale(m.n, to))));u.velocity = add(h.velocity || [0, 0, 0], scale(sub(u.pos, was), 1 / Math.max(1e-6, dt)));u.maneuver = 0;u.turnUse = 0;u.turnK = 0;
+ const was = u.pos;u.pos = C.dockLocalToWorld(h, add(add(seat.at, rise(to)), add(s2, scale(m.n, to))));u.velocity = add(h.velocity || [0, 0, 0], scale(sub(u.pos, was), 1 / Math.max(1e-6, dt)));u.maneuver = 0;u.turnUse = 0;u.turnK = 0;
  if (q.phase === 'out') { if (to >= seat.out) { u.velocity = add(h.velocity || [0, 0, 0], scale(C.bodyToWorld(h, m.n), MOOR.speed));unmoored(u);event(w, `${u.name}：${h.name}を離れた`, {side: u.side, sys: u.sys});stir(w, u.sys); }return; }
  if (q.phase === 'in' && to < .5 && off - fix < .5 && aim) { q.phase = 'held';u.order = {...u.order, held: true};event(w, `${u.name}：${h.name}に係留。修理と補給を受ける`, {side: u.side, sys: u.sys}); }
+ if (h.out && !q.cut) { q.cut = true;event(w, `${u.name}：${h.name}が行動不能になり、修理と補給が止まった`, {side: u.side, sys: u.sys}); } else if (!h.out) delete q.cut;
  if (q.phase === 'held' && !h.out) { u.velocity = [...(h.velocity || [0, 0, 0])];C.dockResupplyStep(u, dt);depotCraft(w, h, u, dt); }
 }
-// The stores of a station (its storage zones: info.cargo, t) make good the craft that it and the ships at its berths have lost, a squadron aboard at a time, whether or not a convoy comes; its share of a convoy fills them again.
-const depotStart = h => h.depotT ?? (h.depotT = Math.max(0, h.info?.cargo || 0));
+// The stores of a station (its storage zones: info.cargo, m³, by CONVOY.tPerM3) make good the craft that it and the ships at its berths have lost, whether or not a convoy comes: a squadron aboard at a time for each ship, MOOR.craftT t a second. What is used up does not come back in the battle.
+const depotStart = h => h.depotT ?? (h.depotT = Math.max(0, h.info?.cargo || 0) * CONVOY.tPerM3);
 function depotCraft(w, h, u, dt) {
- if (!(depotStart(h) > 0) || !u.squads.length) return;const craft = supplyNeeds(w, u, null).craft;if (!(craft > 0)) return;const t = Math.min(craft, h.depotT, Math.max(5, unitSupplyOf(h) * SUPPLY.intake) * dt);h.depotT -= t;supplyGive(w, u, {total: t, gas: 0, crew: 0, stores: 0, ammo: 0, craft, mods: 0, thermal: 0, hull: 0, plate: 0, parts: 0, plateLost: 0}, t);
+ if (!(depotStart(h) > 0)) return;
+ for (const id of u.squads) {
+  const q = w.squads.get(id);if (!q || !(q.n < q.n0) || q.state !== 'docked' && q.state !== 'lost') continue;const one = Object.assign(Object.create(u), {squads: [id]}), craft = supplyNeeds(w, one, null).craft;if (!(craft > 0)) continue;
+  const t = Math.min(craft, h.depotT, MOOR.craftT * dt);h.depotT -= t;supplyGive(w, one, {total: t, gas: 0, crew: 0, stores: 0, ammo: 0, craft, mods: 0, thermal: 0, hull: 0, plate: 0, parts: 0, plateLost: 0}, t);return;
+ }
 }
 // The stations' own craft, and the computer's hurt ships: they come in by themselves and go when they are whole.
 function mooringTick(w, dt) {
- const hosts = [];for (const h of w.units.values()) if (alive(h) && !h.out && h.p.berths?.length && h.sys != null) hosts.push(h);if (!hosts.length) return;for (const h of hosts) depotCraft(w, h, h, dt);
+ const all = [];for (const h of w.units.values()) if (alive(h) && h.p.berths?.length && h.sys != null) all.push(h);if (!all.length) return;const hosts = all.filter(h => !h.out);for (const h of hosts) depotCraft(w, h, h, dt);
  if ((w.timers.moor = (w.timers.moor ?? 0) - dt) > 0) return;w.timers.moor = 5;
  for (const u of w.units.values()) {
   if (!alive(u) || u.out || u.sys == null || !w.sides[u.side].ai) continue;
-  if (u.order?.type === 'dock' && u.order.berth != null) { if (C.dockNeed(u) <= C.DOCK.full) { u.order = {...u.order, type: 'group'};delete u.order.target;if (!u.moored) delete u.order.berth; }continue; }
-  if (u.moored || u.jump || u.warp || u.towedBy || u.order?.type !== 'group' || w.groups.get(u.group)?.spool || C.dockNeed(u) < MOOR.need) continue;
-  for (const h of hosts) { if (h.side !== u.side || h.sys !== u.sys || h === u) continue;const b = mooringFor(w, h, u);if (!b) continue;u.order = {...u.order, type: 'dock', target: h.id, berth: b.i, dockSince: w.time};stir(w, u.sys);event(w, `${u.name}：修理のため${h.name}へ`, {side: u.side, sys: u.sys});break; }
+  if (u.order?.type === 'dock' && u.order.berth != null) { const h = w.units.get(u.order.target);if (C.dockNeed(u) <= C.DOCK.full || !h || h.out) { u.order = {...u.order, type: 'group'};delete u.order.target; }continue; }
+  const g = w.groups.get(u.group);if (u.moored || u.jump || u.warp || u.towedBy || u.tractor || u.boarding || u.order?.type !== 'group' || g?.spool || g?.waitJump/* its group is leaving */ || C.dockNeed(u) < MOOR.need) continue;
+  for (const h of hosts) { if (h.side !== u.side || h.sys !== u.sys || h === u || dockInside(w, u.id, h.id).ok/* small enough for the hangar: the berths are for the great ships */) continue;const b = mooringFor(w, h, u);if (!b) continue;u.order = {...u.order, type: 'dock', target: h.id, berth: b.i, resume: 'group', dockSince: w.time};stir(w, u.sys);event(w, `${u.name}：修理のため${h.name}へ`, {side: u.side, sys: u.sys});break; }
  }
 }
 // Whether u can come in at hostId: into a hangar, or else to a berth ({ok, berth}).
 function dockCheck(w, id, hostId) {
- const r = dockInside(w, id, hostId), u = w.units.get(id), h = w.units.get(hostId);if (r.ok || r.base || !h.p.berths?.length) return r;if (u.moored?.host === h.id) return {ok: true, berth: u.moored.i};const b = mooringFor(w, h, u);if (b) return {ok: true, berth: b.i};
+ const r = dockInside(w, id, hostId), u = w.units.get(id), h = w.units.get(hostId);if (r.base) return r;if (u.moored?.host === h.id) return {ok: true, berth: u.moored.i};if (r.ok || !h.p.berths?.length) return r;const b = mooringFor(w, h, u);if (b) return {ok: true, berth: b.i};
  return {ok: false, why: u.p.len > h.p.len * 1.05 ? `${u.name}は大きすぎて${h.name}に係留できません` : `${h.name}の係留場所は空いていません`};
 }
 function dockInside(w, id, hostId) {
@@ -29947,6 +29956,7 @@ function dockLane(w, h, u, ds) {
 function dockTick(w, dt) {
  for (const u of w.units.values()) {
   if (u.moored) { mooringStep(w, u, dt); continue; }
+  if (u.order?.berth != null && u.order.type !== 'dock') unmoored(u);
   if (u.order?.type !== 'dock') { if (u.dockLane) dockRelease(w, u); continue; }
   if (!alive(u)) { dockRelease(w, u); if (!u.dead && u.status !== 'carried') { u.order = {...u.order, type: 'hold'}; delete u.order.target; delete u.order.resume; } continue; }/* withdrawn or sent to the rear: the order ends */
   const h = w.units.get(u.order.target), stop = why => { dockRelease(w, u); u.order = {...u.order, type: u.order.resume === 'group' ? 'group' : 'hold'/* 2026-12-09 (review of J12-b): a ship called back for its group's jump (orderJump) that was following the group follows it again; it stood still at the arrival otherwise */}; delete u.order.target; delete u.order.recall; delete u.order.resume; delete u.order.dockSince; event(w, `${u.name}：入渠を中止（${why}）`, {side: u.side, sys: u.sys}); };
@@ -29959,7 +29969,7 @@ function dockTick(w, dt) {
   if (u.order.berth != null) {/* 2026-12-27 to a berth: taken near the end of its way in, no faster than MOOR.slow */
    const m = h.p.berths?.[u.order.berth], seat = m && C.mooringSeat(h.p, m, u.p);if (!seat || !mooringWorks(h, u.order.berth)) { stop('係留場所が失われた');delete u.order.berth;continue; }
    if (!(u.order.dockSince <= w.time)) u.order = {...u.order, dockSince: w.time};else if (w.time - u.order.dockSince > DOCK_GIVE_UP_S) { stop('時間内に着けない');delete u.order.berth;continue; }
-   const end = C.dockLocalToWorld(h, add(seat.at, scale(m.n, seat.out)));if (len(sub(u.pos, end)) <= MOOR.reach && len(sub(u.velocity || [0, 0, 0], h.velocity || [0, 0, 0])) <= MOOR.slow) u.moored = {host: h.id, i: u.order.berth, phase: 'in'};continue;
+   const end = mooringEnd(w, h, u, m, seat);if (len(sub(u.pos, end)) <= MOOR.reach && len(sub(u.velocity || [0, 0, 0], h.velocity || [0, 0, 0])) <= MOOR.slow) u.moored = {host: h.id, i: u.order.berth, phase: 'in'};continue;
   }
   const ds = C.dockState(h, u);if (!ds) { stop(h.hatchGuns?.length ? '格納庫に地上兵器が並んでいる' : '通れる開口がない'); continue; }
   // A docking that does not complete is given up and reported (the order would otherwise keep its system awake for ever).
@@ -29978,7 +29988,7 @@ function orderDock(w, id, hostId) { const r = dockCheck(w, id, hostId); if (!r.o
 // The carrier calls its ships in: each makes for the hangar and docks as above (it was "within 5 km, at once" until v28).
 function recallCarried(w, id) {
  const c = w.units.get(id);if (!c || !alive(c) || c.out) return 0;let n = 0;
- for (const x of carriedOf(w, c, false)) { if (!alive(x) || x.out || x.sys !== c.sys || x.towedBy || !dockInside(w, x.id, c.id).ok) continue; dockRelease(w, x); x.order = {...x.order, type: 'dock', target: c.id, recall: true}; delete x.order.point; delete x.order.dockSince; n++; }
+ for (const x of carriedOf(w, c, false)) { if (!alive(x) || x.out || x.sys !== c.sys || x.towedBy || !dockInside(w, x.id, c.id).ok) continue; dockRelease(w, x); x.order = {...x.order, berth: undefined, held: undefined, type: 'dock', target: c.id, recall: true}; delete x.order.point; delete x.order.dockSince; n++; }
  if (n) { stir(w, c.sys); event(w, `${c.name} が搭載艦 ${n} 隻を呼び戻す`, {side: c.side, sys: c.sys}); }
  return n;
 }

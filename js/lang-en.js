@@ -13324,6 +13324,8 @@ Object.assign(root.KS_EN.terms,{
  "{0}は大きすぎて{1}に係留できません": "{0} is too large to moor at {1}",
  "{0}の係留場所は空いていません": "No free berth at {0}",
  "係留場所が失われた": "the berth was lost",
+ "係留中です。離れてから命令してください": "The ship is moored. Order it away first",
+ "{0}：{1}が行動不能になり、修理と補給が止まった": "{0}: {1} is disabled; repair and resupply have stopped",
  "時間内に着けない": "it cannot get there in time",
  "係留：{0} / {1} 隻": "Moored: {0} / {1} ships",
  "係留：{0} / {1} 隻（{2}）": "Moored: {0} / {1} ships ({2})",

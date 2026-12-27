@@ -17473,7 +17473,7 @@ function voyShipCard(sel) {
 function voyCarriedTacHTML(u) { return voyMooringHTML(u) + voyCarriedShipsHTML(u) + voyHatchHTML(u); }
 // 2026-12-27 The ships at a station's berths, and its stores of craft and parts.
 function voyMooringHTML(u) {
- const n = u.p.berths?.length;if (!n || u.side !== 0 || !R.alive(u)) return '';const at = R.mooringTaken(voy.w, u);
+ const n = u.p.berths?.length;if (!n || u.side !== 0 || !R.alive(u)) return '';const at = R.mooringTaken(voy.w, u).filter(q => q.x.moored);
  return `<p class="vs-sub">係留：${at.length} / ${n} 隻${at.length ? '（' + at.map(q => esc(q.x.name)).join('・') + '）' : ''}${u.info?.cargo > 0 ? ` · 予備の艦載機と部品 ${num(Math.round(R.depotStart(u)))} t` : ''}</p>`;
 }
 function voyCarriedShipsHTML(u) {

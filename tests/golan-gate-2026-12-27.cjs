@@ -46,8 +46,23 @@ test('each berth takes one ship, a broken device none; small ships still go into
  const s = base([['gozanti', 'G', [5000, 0, 0]]]), r = R.dockCheck(s.w, s.u[0].id, s.g.id);assert.deepEqual([r.ok, r.berth], [true, undefined]);
  const big = base([['lucrehulk', 'L', [9000, 0, 0]]]), no = R.dockCheck(big.w, big.u[0].id, big.g.id);assert.equal(no.ok, false);assert.match(no.why, /大きすぎて/);
 });
+test('from every side and any distance it comes in; one the player flies does not hold up the rest', () => {
+ for (const [x, z] of [[2500, 0], [-2500, 0], [2200, 1800], [0, 900], [0, -3500]]) { const {w, g, u} = base([['imperial2', 'A', [x, 400, z]]]);assert.ok(R.orderDock(w, u[0].id, g.id).ok);for (let i = 0; i < 420 && !u[0].moored; i++) R.step(w, 1);assert.ok(u[0].moored, `${x} ${z}`); }
+ const {w, g, u} = base([['imperial2', 'A', [8000, 0, 0]], ['imperial2', 'B', [10500, 0, 0]]]);for (const x of u) R.orderDock(w, x.id, g.id);u[0].manual = true;for (let i = 0; i < 500 && !u[1].moored; i++) R.step(w, 1);assert.ok(u[1].moored);
+});
+test('the computer: a hurt ship comes by itself, goes with its group, is not left at a station out of action', () => {
+ const go = () => { const b = base([['imperial2', 'A', [6000, 0, 0], .5]], {ai: true});b.w.timers.ai = 1e9;for (let i = 0; i < 500 && b.u[0].moored?.phase !== 'held'; i++) { R.step(b.w, 1);b.w.timers.ai = 1e9; }assert.equal(b.u[0].moored?.phase, 'held');for (const s of b.u[0].sec) s.s = s.max * .5;return b; };
+ {const {w, g, u} = go(), A = u[0];g.out = 'x';for (let i = 0; i < 80; i++) { g.out = 'x';w.timers.ai = 1e9;R.step(w, 1); }assert.equal(A.moored, undefined);assert.equal(A.order.type, 'group');assert.equal(A.order.berth, undefined);assert.equal(A.order.held, undefined);assert.ok(said(w, /修理と補給が止まった/)); }
+ {const {w, u} = go(), A = u[0], G = w.groups.get(A.group), to = (A.sys + 2) % w.sector.systems.length;R.orderJump(w, G.id, to);let gone = false;for (let i = 0; i < 400 && !gone; i++) { for (const s of A.sec) s.s = Math.min(s.s, s.max * .5);w.timers.ai = 1e9;R.step(w, 1);gone = !!(G.spool || G.transit || A.jump || A.hyperBurst); }assert.ok(gone, 'its group leaves');assert.equal(A.moored, undefined); }
+ // small enough for the hangar: it does not take a berth
+ const s = base([['gozanti', 'G', [5000, 0, 0], .3]], {ai: true});s.w.timers.ai = 1e9;for (let i = 0; i < 10; i++) R.mooringTick(s.w, 1);assert.equal(s.u[0].order.berth, undefined);
+});
+test('let go beside a shield it climbs clear on the way: no leap; at its berth it takes no order to board', () => {
+ const {w, g, u} = base([['imperial2', 'A', [6000, 0, 0]]]), A = u[0];R.orderDock(w, A.id, g.id);for (let i = 0; i < 500 && A.moored?.phase !== 'held'; i++) R.step(w, 1);assert.equal(A.moored?.phase, 'held');assert.ok(w.skyShields[g.sys] && !w.skyShields[g.sys].down);
+ assert.equal(R.orderTractor(w, A.id, 'tow', unit(w, '遠く').id).ok, false);R.orderUnit(w, A.id, {type: 'hold'});let far = 0;for (let i = 0; i < 400; i++) { const p = [...A.pos];R.step(w, .25);far = Math.max(far, Math.hypot(...p.map((v, k) => v - A.pos[k]))); }assert.equal(A.moored, undefined);assert.ok(far < 40, `${far}`);
+});
 test('the stores of the station make good the craft it has lost, and run down by their mass', () => {
- const {w, g} = base([], {air: [{craft: TIE, n: 12}]}), q = w.squads.get(g.squads[0]), t0 = R.depotStart(g);assert.equal(q.state, 'docked');assert.ok(t0 > 1000);q.n = 5;for (let i = 0; i < 600 && q.n < 12; i++) R.mooringTick(w, 1)/* alone: no convoy */;assert.equal(q.n, 12);assert.ok(g.depotT < t0);
+ const {w, g} = base([], {air: [{craft: TIE, n: 12}]}), q = w.squads.get(g.squads[0]), t0 = R.depotStart(g);assert.equal(q.state, 'docked');assert.ok(t0 > 1000);near(t0, g.info.cargo * .35, 1, 'm³ of stores in t');q.n = 5;R.mooringTick(w, 1)/* alone: no convoy */;assert.equal(q.n, 5, 'not in a moment');let s = 0;for (; s < 1000 && q.n < 12; s++) R.mooringTick(w, 1);assert.equal(q.n, 12);assert.ok(s > 200, `${s}`);assert.ok(t0 - g.depotT > 50);
  const e = base([], {air: [{craft: TIE, n: 12}]}), z = e.w.squads.get(e.g.squads[0]);e.g.depotT = 0;z.n = 5;for (let i = 0; i < 60; i++) R.mooringTick(e.w, 1);assert.equal(z.n, 5);
 });
 test('the user\'s Golan: its outline as handed over, the gate through its opening, four berths, no warning', () => {
