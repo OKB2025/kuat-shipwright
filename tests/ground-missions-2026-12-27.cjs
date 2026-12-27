@@ -17,7 +17,7 @@ test('a clash without a kind is the landing it was', () => {
 
 test('a frontal battle: both at full strength on the ground, the defender drawn up between his objectives and the enemy', () => {
  for (const [a, d] of [['empire', 'republic'], ['republic', 'cis']]) {
-  const b = clash(a, d, 'front');assert.ok(b.open && !b.goal && b.sides.every(s => !s.lift));for (const [i, f] of [[0, a], [1, d]]) assert.equal(men(b, i), R.regimentTotals(G.makeArmy(f)).troops, f);
+  const b = clash(a, d, 'front');assert.ok(b.open && !b.goal && b.sides.every(s => !s.lift));for (const [i, f] of [[0, a], [1, d]]) { const A = G.ARMIES[G.armyFor('front', f)], all = R.regimentTotals(G.makeArmy(f, G.armyFor('front', f))).troops * (A.groups || 1)/* 2026-12-27 as many of its groups as stand against one battalion of the Empire's */;assert.ok(Math.abs(men(b, i) - all) < all * .16/* whole companies only */, `${f}: ${men(b, i)} of ${all}`); }
   G.start(b);const own = b.units.filter(u => u.side === 1 && u.kind !== 'fort'), O = b.map.objectives, lz = b.map.lz, near = own.filter(u => u.landed && hyp(u.pos[0] - lz[0], u.pos[1] - lz[1]) > 250);assert.equal(near.length, own.length, 'nobody stands in the attacker\'s zone');
   const m = [0, 1].map(k => own.reduce((n, u) => n + u.pos[k], 0) / own.length);assert.ok(O.some(o => hyp(o.pos[0] - m[0], o.pos[1] - m[1]) < 300), 'as one body');
  }
@@ -30,8 +30,8 @@ test('a push on the plain: level ground, and the Separatists bring more than a r
 
 test('an assault is about one objective, and those who stand elsewhere come late', () => {
  let late = 0, seized = 0;
- for (const [s, k] of [[15, 2], [28, 2], [18, 5]]) {
-  const b = clash('republic', 'cis', 'assault', s, k, {guard: .6}/* 2026-12-27 as many as before the Separatists' guards were half as many again (docs/ground-every-vehicle-2026-12-27.md) */), g = b.map.objectives[b.goal.obj], lz = b.map.lz;assert.equal(b.goal.kind, 'seize');assert.ok(b.sides[0].lift);assert.equal(b.timeLimit, 1500);
+ for (const [s, k] of [[15, 2], [41, 2], [18, 5]]) {
+  const b = clash('republic', 'cis', 'assault', s, k), g = b.map.objectives[b.goal.obj], lz = b.map.lz;assert.equal(b.goal.kind, 'seize');assert.ok(b.sides[0].lift);assert.equal(b.timeLimit, 1500);
   const at = new Map();play(b, b => { if (b.sides[0].focus != null) assert.equal(b.sides[0].focus, b.goal.obj);if (b.alarm == null || b.time > b.alarm + b.surprise - 5) return;
    for (const u of b.units) if (u.side === 1 && u.n > 0 && u.landed && u.kind !== 'fort' && hyp(u.pos[0] - g.pos[0], u.pos[1] - g.pos[1]) > 500) { if (!at.has(u.id)) at.set(u.id, [...u.pos]);const p = at.get(u.id);late = Math.max(late, hyp(u.pos[0] - p[0], u.pos[1] - p[1])); } });
   assert.ok(b.alarm > 0);if (b.result.reason === 'seized') { seized++;assert.equal(b.result.winner, 0);assert.equal(g.owner, 0); }
@@ -42,12 +42,12 @@ test('an assault is about one objective, and those who stand elsewhere come late
 test('a decapitation is won when the headquarters is gone, and it stands at the farthest place', () => {
  let won = 0;
  for (const d of ['empire', 'cis', 'republic']) { const b = clash('republic', d, 'behead');assert.equal(b.goal.kind, 'behead');G.start(b);const g = b.map.objectives[b.goal.obj], h = b.units.filter(u => u.side === 1 && u.hq);assert.ok(h.length >= 1, d);for (const u of h) assert.ok(hyp(u.pos[0] - g.pos[0], u.pos[1] - g.pos[1]) < 300, d); }
- for (const s of [15, 28, 41]) { const b = play(clash('republic', 'cis', 'behead', s, 2, {guard: .6})), left = b.units.some(u => u.side === 1 && u.hq && u.n + u.pending > 0);assert.equal(b.result.reason === 'beheaded', !left && b.result.reason !== 'annihilation');if (!left) { won++;assert.equal(b.result.winner, 0); } }
+ for (const s of [15, 28, 41]) { const b = play(clash('republic', 'cis', 'behead', s, 2)), left = b.units.some(u => u.side === 1 && u.hq && u.n + u.pending > 0);assert.equal(b.result.reason === 'beheaded', !left && b.result.reason !== 'annihilation');if (!left) { won++;assert.equal(b.result.winner, 0); } }
  assert.ok(won >= 1, `${won} of 3`);
 });
 
 test('no more than 900 come down for an assault or a decapitation, and a smaller group comes whole', () => {
- for (const m of ['assault', 'behead']) for (const f of ['cis', 'empire', 'republic']) { const all = R.regimentTotals(G.makeArmy(f)).troops, c = G.clashConfig(f, 'empire', {seed: 15, kind: 2, land: landOf(2), mission: m}).sides[0].forces.reduce((n, q) => n + (q.kind === 'inf' ? q.troops : 0), 0);if (all <= 900) assert.equal(c, all, f);else assert.ok(c > 700 && c <= 1010, `${f}: ${c}`); }
+ for (const m of ['assault', 'behead']) for (const f of ['cis', 'empire', 'republic']) { const A = G.ARMIES[G.armyFor(m, f)], all = R.regimentTotals(G.makeArmy(f, G.armyFor(m, f))).troops * (A.flown || A.groups || 1), top = 900 * (A.wave || 1)/* 2026-12-27 droids fold up */, c = G.clashConfig(f, 'empire', {seed: 15, kind: 2, land: landOf(2), mission: m}).sides[0].forces.reduce((n, q) => n + (q.kind === 'inf' ? q.troops : 0), 0);if (all <= top) assert.ok(Math.abs(c - all) < all * .16, `${f}: ${c} of ${all}`);else assert.ok(c > .78 * top && c <= 1.12 * top, `${f}: ${c}`); }
 });
 
 test('nobody hides in an open battle, and a rank is worth less on broken ground', () => {

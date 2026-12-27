@@ -5572,8 +5572,8 @@ function figureKit() {
   const stack = (y0, a, y1, b, o, skip) => hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const q = k & 2 ? b : a; return [q[k & 1], k & 2 ? y1 : y0, q[k & 4 ? 3 : 2]]; }), o, skip);
   const run = (x0, a, x1, b, o, skip) => hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const q = k & 1 ? b : a; return [k & 1 ? x1 : x0, q[k & 2 ? 1 : 0], q[k & 4 ? 3 : 2]]; }), o, skip);
   // A round between two points, n sides; ends: which are closed (1 the first, 2 the second).
-  const round = (a, b, ra, rb, n, o, ends = 3) => { const w = C.norm(C.sub(b, a)), u = C.norm(C.cross(w, Math.abs(w[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), v = C.cross(w, u), at = (c, r, i) => C.add(c, C.add(C.mul(u, r * Math.cos((i + .5) * 2 * Math.PI / n)), C.mul(v, r * Math.sin((i + .5) * 2 * Math.PI / n)))), m = C.mul(C.add(a, b), .5);
-    for (let i = 0; i < n; i++) { const p = at(a, ra, i), q = at(a, ra, i + 1), r = at(b, rb, i + 1), s = at(b, rb, i); tri(p, q, r, o, m); tri(p, r, s, o, m); if (i > 1) { if (ends & 1) tri(at(a, ra, 0), at(a, ra, i - 1), at(a, ra, i), o, m); if (ends & 2) tri(at(b, rb, 0), at(b, rb, i - 1), at(b, rb, i), o, m); } } };
+  const round = (a, b, ra, rb, n, o, ends = 3, bowl = false/* its inside is seen, not its outside */) => { const w = C.norm(C.sub(b, a)), u = C.norm(C.cross(w, Math.abs(w[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), v = C.cross(w, u), at = (c, r, i) => C.add(c, C.add(C.mul(u, r * Math.cos((i + .5) * 2 * Math.PI / n)), C.mul(v, r * Math.sin((i + .5) * 2 * Math.PI / n)))), m = C.mul(C.add(a, b), .5);
+    for (let i = 0; i < n; i++) { const p = at(a, ra, i), q = at(a, ra, i + 1), r = at(b, rb, i + 1), s = at(b, rb, i), c = bowl ? C.add(m, C.mul(C.sub(C.mul(C.add(p, r), .5), m), 4)) : m; tri(p, q, r, o, c); tri(p, r, s, o, c); if (i > 1) { if (ends & 1) tri(at(a, ra, 0), at(a, ra, i - 1), at(a, ra, i), o, m); if (ends & 2) tri(at(b, rb, 0), at(b, rb, i - 1), at(b, rb, i), o, m); } } };
   // A limb between two joints, three-sided, without ends.
   const arm = (a, b, ra, rb, o) => { const w = C.norm(C.sub(b, a)), u = C.norm(C.cross(w, [0, 0, 1])), v = C.cross(u, w), m = C.mul(C.add(a, b), .5), at = (c, r, i) => C.add(c, C.add(C.mul(u, 1.3 * r * Math.sin(i * Math.PI / 1.5)), C.mul(v, 1.3 * r * Math.cos(i * Math.PI / 1.5)))); for (let i = 0; i < 3; i++) { tri(at(a, ra, i), at(a, ra, i + 1), at(b, rb, i + 1), o, m); tri(at(a, ra, i), at(b, rb, i + 1), at(b, rb, i), o, m); } };
   const swung = (l, f) => { leg = l; legs.push(l); f(); leg = null; };
@@ -5584,6 +5584,8 @@ function figureKit() {
     const near = new Float32Array(24), far = new Float32Array(24), away = new Float32Array(32); under.slice(0, 8).forEach((q, i) => { near.set([0, 1, 2].map(k => (q[k] - mid[k]) / S[k]), i * 3); far.set([0, 1, 2].map(k => (q[k + 3] - mid[k]) / S[k]), i * 3); const l = legs[q[6]], h = l ? l.hip : 0, k = q[7] || 0; near[i * 3] -= k * (h - (q[1] + q[4]) / 2) / S[0]; far[i * 3] -= k * (h - (q[1] + q[4]) / 2) / S[0]; away.set([l ? l.off : Math.PI / 2, l ? l.amp : 0, h / S[1], k], i * 4); });
     return {size: S, hip: hip / S[1], legs: legs.map(l => ({x: (l.x - mid[0]) / S[0], z: (l.z - mid[2]) / S[2], hip: l.hip / S[1], off: l.off, amp: l.amp})), n: V.length / FIGURE_VERTEX, tris: V.length / FIGURE_VERTEX / 3, data, lo: near, hi: far, away, lift: o.lift || 0, drop: (o.drop || 0) / S[1], bob: (o.bob || 0) / S[1], lean: o.lean || 0, lie: [(o.lie?.[0] ?? S[0] * .35) / S[0], (o.lie?.[1] ?? S[2] * .4) / S[2]], back: !!o.back}; }};
 }
+// A kit that draws in other units (f: how large one of them is).
+const smaller = (K, f) => { const m = a => a.map(v => v * f); return {...K, round: (a, b, ra, rb, ...o) => K.round(m(a), m(b), ra * f, rb * f, ...o), stack: (y, a, z, b, ...o) => K.stack(y * f, m(a), z * f, m(b), ...o), run: (y, a, z, b, ...o) => K.run(y * f, m(a), z * f, m(b), ...o), shadow: (...q) => K.shadow(...m(q))}; };
 const FIGURE_MAKERS = {
   // A soldier in a helmet, the rifle held before him.
   trooper(K) {
@@ -5669,6 +5671,27 @@ const FIGURE_MAKERS = {
     K.round([-1, 6.9, 0], [-1, 9, 0], 2.7, 1.9, 8, T); K.both(s => K.round([.6, 8, s * .75], [8, 8.3, s * .75], .32, .24, 6, D)); K.run(13.3, [0, 2.6, -2, 2], 14.6, [0, 2.2, -1.7, 1.7], D);
     K.shadow(-14, 0, -14, 14, 3.9, 14); K.shadow(-7, 4, -6, 5, 6.9, 6); K.shadow(-13, 3.9, -13, -8, 5.6, -8); K.shadow(8, 3.9, -13, 13, 5.6, -8); K.shadow(-13, 3.9, 8, -8, 5.6, 13); K.shadow(8, 3.9, 8, 13, 5.6, 13); K.shadow(-3, 6.9, -2, 1, 9, 2);
     return K.out({mid: true});
+  },
+  // 2026-12-27 (docs/army-doctrine-2026-12-27.md) What a fortress is stormed for, in metres. The orbital gun: the ball ion gun of the armament list at 3.5 times its size (a ball of 130 m, one barrel), sunk to its belt in a round pit.
+  orbitgun(K) { K = smaller(K, .1);
+    const W = [1, 1], S = [.82, 1], T = [.6, 1], D = [.09, 0], ring = [[-52, 39], [-26, 59.6], [0, 65], [26, 59.6], [45, 47], [58, 29.3], [65, 4]], c = 40, u = [.5, .8660254, 0], at = (l, q = 0, z = 0) => [u[0] * l - u[1] * q, c + u[1] * l + u[0] * q, z];
+    K.round([0, 0, 0], [0, 16, 0], 92, 84, 16, S); K.round([0, 16, 0], [0, 18, 0], 80, 80, 16, D, 2); for (let i = 0; i < 6; i++) { const [y0, r0] = ring[i], [y1, r1] = ring[i + 1]; if (c + y1 > 14) K.round([0, Math.max(10, c + y0), 0], [0, c + y1, 0], r0, r1, 16, i % 2 ? W : [.94, 1], i === 5 ? 2 : c + y0 < 15 ? 1 : 0); }
+    K.both(s => { K.stack(12, [-20, 20, s * 62, s * 84], 58, [-13, 13, s * 64, s * 78], T, '2'); K.round([0, 42, s * 60], [0, 42, s * 82], 13, 11, 10, D, s > 0 ? 2 : 2); }); K.round(at(50), at(82), 30, 23, 12, S); K.round(at(80), at(178), 15, 13, 10, T, 0); K.round(at(172), at(188), 19, 19, 10, D); for (const l of [104, 128, 152]) K.round(at(l), at(l + 6), 18, 18, 10, S);
+    K.shadow(-84, 0, -84, 84, 16, 84); K.shadow(-46, 16, -60, 46, 98, 60); K.shadow(40, 100, -14, 72, 150, 14); K.shadow(66, 150, -14, 96, 200, 14); return K.out({mid: true});
+  },
+  // The planetary shield generator: a wide dish that looks up, on a round house with its power stores about it.
+  shielddish(K) { K = smaller(K, .1);
+    const W = [1, 1], S = [.82, 1], T = [.6, 1], D = [.12, .05];
+    K.round([0, 0, 0], [0, 12, 0], 44, 38, 12, S); K.round([0, 12, 0], [0, 15, 0], 34, 34, 12, D, 2); K.round([0, 15, 0], [0, 30, 0], 24, 13, 12, W, 0); K.round([0, 30, 0], [0, 37, 0], 12, 12, 10, D, 0);
+    K.round([0, 36, 0], [0, 42, 0], 15, 32, 16, T, 1); K.round([0, 42, 0], [0, 52, 0], 32, 49, 16, S, 0); K.round([0, 52, 0], [0, 64, 0], 49, 60, 16, W, 0); K.round([0, 63.9, 0], [0, 54, 0], 60, 44, 16, [.75, 1], 0, true); K.round([0, 54, 0], [0, 45, 0], 44, 22, 16, [.62, 1], 0, true); K.round([0, 44.9, 0], [0, 45, 0], 22, 22, 16, [.5, 1], 2); K.round([0, 48, 0], [0, 78, 0], 2.4, 1.2, 6, T, 2); K.round([0, 76, 0], [0, 80, 0], 5, 5, 8, D);
+    for (let i = 0; i < 4; i++) { const a = (i + .5) * Math.PI / 2, x = 48 * Math.cos(a), z = 48 * Math.sin(a); K.round([x, 0, z], [x, 17, z], 10, 10, 10, T, 1); K.round([x, 17, z], [x, 21, z], 10, 5, 10, S, 2); }
+    K.shadow(-38, 0, -38, 38, 14, 38); K.shadow(-16, 14, -16, 16, 40, 16); K.shadow(-32, 42, -44, 32, 60, 44); K.shadow(-58, 54, -24, 58, 63, 24); return K.out({mid: true});
+  },
+  // An anti-vehicle battery: a turret with two long barrels on a sloping ring of armour.
+  battery(K) {
+    const W = [1, 1], S = [.82, 1], T = [.6, 1], D = [.09, 0];
+    K.round([0, 0, 0], [0, 2.2, 0], 8, 6.6, 10, S, 1); K.round([0, 2.2, 0], [0, 2.5, 0], 6.4, 6.4, 10, D, 2); K.run(-4, [2.5, 5.6, -3.4, 3.4], 2, [2.5, 6.6, -3.6, 3.6], W); K.run(2, [2.5, 6.6, -3.6, 3.6], 4.6, [2.8, 4.6, -2.8, 2.8], S, '0'); K.run(-5.6, [3, 5, -2.4, 2.4], -4, [2.7, 5.4, -3, 3], T, '1');
+    K.both(s => { K.round([3, 4.3, s * 1.4], [6.4, 4.4, s * 1.4], .62, .55, 8, T, 2); K.round([6.2, 4.4, s * 1.4], [11.6, 4.6, s * 1.4], .36, .3, 6, D, 2); }); K.shadow(-6.6, 0, -6.6, 6.6, 2.3, 6.6); K.shadow(-4, 2.3, -3.5, 3.6, 6.2, 3.5); K.shadow(3.6, 4, -1.8, 11.6, 4.9, 1.8); return K.out({mid: true});
   },
   fort(K) {
     const W = [1, 1], S = [.82, 1], T = [.6, 1], D = [.07, 0];
