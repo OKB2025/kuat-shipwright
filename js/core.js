@@ -13845,7 +13845,7 @@ function craftPlatingMet(ctx,u,o,hits,hullHit,shot,Q,face){
 function combatResolve(ctx,u,o,dt,s){
  const p=u.p,DMG=ctx.damage??1,N=u.sec.length,Z=combatZones(p,N),Q=hullBreakTT(p)*COMBAT.quantum;
  heatTick(ctx,u,dt);
- if(!(o.sf>0||o.ion>0||o.direct>0||o.ionDirect>0||o.blasts?.length||o.proxBlasts?.length)/* never automatically into the step's fire (regression review 2026-11-29) */&&shieldRefillWanted(u,ctx?.time,typeof ctx?.scene==='function'?ctx.scene:null/* called only when the rest holds */))shieldRefillStart(u,ctx);
+ if(!(o.sf>0||o.ion>0||o.direct>0||o.ionDirect>0||o.crush?.length||o.blasts?.length||o.proxBlasts?.length)/* never automatically into the step's fire (regression review 2026-11-29) */&&shieldRefillWanted(u,ctx?.time,typeof ctx?.scene==='function'?ctx.scene:null/* called only when the rest holds */))shieldRefillStart(u,ctx);
  const {had}=shieldRechargeStep(u,s,dt,{damage:DMG,incomingShieldTT:o.sf,ctx});if(u.dead)return;
  // Defence credit, own operating power and received enemy energy have separate
  // books. A blocked ion packet mostly leaves the ship rather than becoming heat.
@@ -14527,11 +14527,11 @@ function hullTouch(joins,c,now){
 function hullJoin(joins,c,now,over=0){
  if(!(c.vn>HULL_HIT.min)||craftUnit(c.a)||craftUnit(c.z))return false;const K=c.crush!==undefined?c.crush:(c.crush=hullCrush(c.a,c.z,c.n,c.vn));if(!(K?.s>=CRUSH.join))return false;
  const dv=sub(c.z.velocity||[0,0,0],c.a.velocity||[0,0,0]);if(!c.hyper&&len(sub(dv,mul(c.n,dot(dv,c.n))))>c.vn)return false;/* ★ aslant, more along the face than into it: they slide off (user「斜めは滑り」) */
- const wall=4*Math.sqrt(K.area)*Math.min(K.a.depth,K.z.depth)/* the walls of the hole */,soft=Math.min(...hullCrushShape(c.a.p).dens,...hullCrushShape(c.z.p).dens)*1000*CRUSH.q;
+ const wall=4*Math.sqrt(K.area)*Math.max(K.a.depth,K.z.depth)/* the walls of the hole: the deeper of the two (a dense bow goes in whole, its own depth is none) */,soft=Math.min(...hullCrushShape(c.a.p).dens,...hullCrushShape(c.z.p).dens)*1000*CRUSH.q;
  joins[hullJoinKey(c.a,c.z)]={a:c.a.id,n:c.n.slice(),from:dot(sub(c.z.pos,c.a.pos),c.n)+Math.min(over,K.s),s:K.s,v:c.vn,t:now,past:K.through?c.vn*Math.sqrt(K.left):0/* nothing stands before either any more: they go on past each other */,grip:wall*soft,free:[K.a,K.z].some(r=>r.broken.some(b=>b.main))};return true;
 }
 function hullHold(r,p,q,now,opts,give){
- const [a,z]=p.id===r.a?[p,q]:[q,p],n=r.n,dt=opts.dt>0?opts.dt:.25,ia=opts.fixed?.(a)?0:1/hullMass(a),iz=opts.fixed?.(z)?0:1/hullMass(z),sum=ia+iz;if(!(sum>0)||!hullOverlap(a,z)&&dot(sub(z.pos,a.pos),n)>r.from)return;
+ const [a,z]=p.id===r.a?[p,q]:[q,p],n=r.n,dt=opts.dt>0?opts.dt:.25,ia=opts.fixed?.(a)?0:1/hullMass(a),iz=opts.fixed?.(z)?0:1/hullMass(z),sum=ia+iz;if(!(sum>0)||!hullOverlap(a,z))return;/* apart, whichever way they went: the record runs out (CRUSH.keep) */
  r.t=now;const dv=sub(z.velocity||[0,0,0],a.velocity||[0,0,0]),vn=dot(dv,n),sunk=r.from-dot(sub(z.pos,a.pos),n),turn=v=>{give(a,[0,0,0],mul(v,-ia/sum));give(z,[0,0,0],mul(v,iz/sum));};
  const going=!r.still&&sunk<r.s*.98;if(going){const want=-Math.max(r.past||0,r.v*Math.sqrt(Math.max(.0004,1-Math.max(0,sunk)/r.s)));turn(sub(mul(n,r.past?want:Math.max(want,-(r.s-sunk)/dt)),dv));if(!(now-(r.since??=now)<Math.max(2,4*r.s/r.v)))r.still=true;return;}
  r.still=true;if(r.past)return;if(r.free){turn(mul(n,Math.max(0,CRUSH.part-vn)));return;}
@@ -14542,7 +14542,9 @@ function hullCollide(list,opts={}){
  const out=[],give=(u,dp,dv)=>{if(u.manual){const b=u.bump||(u.bump={dp:[0,0,0],dv:[0,0,0],vn:0});for(let i=0;i<3;i++){b.dp[i]+=dp[i];b.dv[i]+=dv[i];}return;}u.pos=add(u.pos,dp);u.velocity=add(u.velocity||[0,0,0],dv);};
  // (pad: the pushes of earlier pairs move ships a little within the same call)
  const n=list.length,swept=new Set(),moved=new Set();
- const joins=opts.joins||null,now=opts.time||0,held=(a,z)=>{const r=joins?.[hullJoinKey(a,z)];return r&&!r.touch&&now-r.t<=CRUSH.keep?r:null;};if(joins)for(const k in joins)if(!(now-joins[k].t<=CRUSH.keep))delete joins[k];
+ const joins=opts.joins||null,now=opts.time||0,held=(a,z)=>{const r=joins?.[hullJoinKey(a,z)];return r&&!r.touch&&now-r.t<=CRUSH.keep?r:null;};if(joins){const by=new Map(list.map(u=>[String(u.id),u]));for(const k in joins){const r=joins[k];if(now-r.t<=CRUSH.keep)continue;const [a,z]=k.split('|').map(i=>by.get(i));
+  // (a system at rest is not ticked while the clock runs on: two that still lie in each other hold on; a pair of another system is none of this call's)
+  if(!a&&!z&&!r.touch)continue;if(a&&z&&!r.touch&&hullOverlap(a,z))r.t=now;else delete joins[k];}}
  for(const h of hullSweepHits(list,joins?{...opts,skip:(a,z)=>!!opts.skip?.(a,z)||!!held(a,z)}:opts)){const a=list[h.i],z=list[h.j];if(moved.has(a)||moved.has(z))continue;moved.add(a);moved.add(z);swept.add(h.i*n+h.j);
   // put both back where they met (a ship the trial flies: through its bump, as the pushes are; a held ship stays), then answer it there
   const c=h.c,ma=hullMass(a),mz=hullMass(z),ia=opts.fixed?.(a)?0:1/ma,iz=opts.fixed?.(z)?0:1/mz,sum=ia+iz;if(!(sum>0))continue;
@@ -14680,7 +14682,7 @@ function hullCrushApply(ctx,u,r){
   const s=plateState(u,id,ctx.time),was=s.integrity;s.integrity=plateWorn(ctx,u,T.byId.get(id),was,Math.max(0,was-f));s.at=ctx.time||0;}
  if(face)surfaceArmorSync(u);
  for(const {i,f} of r.mods)if(u.mods[i]>0)combatModuleDamage(ctx,u,i,f/PEN.destroyed*modBreakTT(p,p.modules[i]),0,'crush');
- r.sec.forEach((f,k)=>{const s=u.sec[k];if(f>0&&s?.s>0){const was=s.s;s.s-=s.max*f/PEN.destroyed;u.crew-=(p.crewNeed||0)*Math.min(was,s.max*f/PEN.destroyed)/Math.max(1e-30,hullBreakTT(p))*.7/* as a section's collapse counts them (combatSectionLost) */;}});
+ r.sec.forEach((f,k)=>{const s=u.sec[k];if(f>0&&s?.s>0){const was=s.s;s.s-=s.max*f/PEN.destroyed;if(s.s>0)u.crew-=(p.crewNeed||0)*(was-s.s)/Math.max(1e-30,hullBreakTT(p))*.7/* as a section's collapse counts them (combatSectionLost, which counts the whole of a section that goes) */;}});
  if(r.depth>=1)ctx.ev(u,`${SECTION_NAMES[r.sec.indexOf(Math.max(...r.sec))]||'区画'}が衝突で ${Math.round(r.depth)} m 潰れた`);
  for(const b of r.broken)if(u.sec[b.k]&&!u.secLost.includes(b.k)){const s=u.sec[b.k];s.s-=s.max*b.share/PEN.destroyed;
   if(!b.main){/* a structure that breaks off takes what stands in it along */const q=hullCrushShape(p).hosts.get(b.host);for(const m of hullCrushShape(p).mods)if(u.mods[m.i]>0&&q&&m.c.every((v,k)=>v>=q.lo[k]&&v<=q.hi[k]))u.mods[m.i]=0;if(b.share>=.02)ctx.ev(u,'構造物が折れて脱落');}
@@ -14692,7 +14694,9 @@ function hullCrushApply(ctx,u,r){
 function hullRunInto(c,Pa,Pz,joins,now,Va=c.a.velocity){
  const a=c.a,z=c.z,d=len(Va||[0,0,0])>1?norm(Va):[Math.cos(a.yaw||0),0,Math.sin(a.yaw||0)];if(craftUnit(a)||craftUnit(z))return;
  c.n=d;c.crush=hullCrush(a,z,d,c.vn,Pa,Pz);if(!c.crush)return;if(joins)delete joins[hullJoinKey(a,z)];
- c.point=add(Pa,mul(d,c.crush.front));if(!a.manual)a.pos=add(add(z.pos,sub(Pa,Pz)),mul(d,c.crush.gap));if(joins)hullJoin(joins,c,now);
+ c.point=add(Pa,mul(d,c.crush.front));if(!a.manual)a.pos=add(add(z.pos,sub(Pa,Pz)),mul(d,c.crush.gap));if(!joins||!hullJoin(joins,c,now))return;
+ // It goes in at the speed it struck at (its own is by now what the drop-out leaves it: the ship struck was pulled toward it to make up the rest).
+ const go=add(z.velocity||[0,0,0],mul(d,c.vn));if(a.manual){const b=a.bump||(a.bump={dp:[0,0,0],dv:[0,0,0],vn:0}),v=add(a.velocity||[0,0,0],b.dv);for(let i=0;i<3;i++)b.dv[i]+=go[i]-v[i];}else a.velocity=go;
 }
 // The damage one hull takes in a collision (TT, as direct hits on the armour
 // zone where it was struck): closing speed times the other's share of the
@@ -14716,10 +14720,11 @@ function hullImpact(inc,u,other,c){
 // RAM.run metres to come in again. ★ The figures are ours.
 const RAM=Object.freeze({margin:3,ownMax:.03,least:.05/* ★ 2026-12-27 and it costs the target at least this share: a hole that hardly hurts is no reason to run into a ship */,run:2500,near:.75,leadS:20});
 // 2026-12-27 What it would cost is worked out as the blow itself is (hullCrush, in coarser columns): bow on, at the ship's top speed, into the target's side. The share of its frames each would
-// lose; all of them when the hull itself would break. Kept by the two types and by how worn the ship's bow plating is (tenths).
+// lose; all of them when the hull itself would break. Kept by the two types and by what has changed since: mass, wear of the plating (tenths), sections lost.
 const ramCosts=new WeakMap();
+function ramWear(u){const z=u.zi;return z?.length?Math.round(z.reduce((n,x)=>n+clamp(x??1,0,1),0)/z.length*10):10;}
 function ramCost(u,t){
- const ku=u.p.surface||u.p,kt=t.p.surface||t.p,bow=combatZoneAt(u.p,[hullHalf(u.p)[0],0,0],hullHalf(u.p)),key=[Math.round(clamp(u.zi?.[bow]??1,0,1)*10),u.secLost?.length||0,t.secLost?.length||0,Math.round(u.p.maxSpeed||0)].join('|');
+ const ku=u.p.surface||u.p,kt=t.p.surface||t.p,bow=combatZoneAt(u.p,[hullHalf(u.p)[0],0,0],hullHalf(u.p)),key=[Math.round(clamp(u.zi?.[bow]??1,0,1)*10),ramWear(u),ramWear(t),(u.secLost||[]).join(),(t.secLost||[]).join(),hullMass(u).toPrecision(2),hullMass(t).toPrecision(2),Math.round(u.p.maxSpeed||0)].join('|');
  let A=ramCosts.get(ku);if(!A)ramCosts.set(ku,A=new WeakMap());let B=A.get(kt);if(!B)A.set(kt,B=new Map());if(B.has(key))return B.get(key);
  const hu=hullHalf(u.p),ht=hullHalf(t.p),as=(q,pos,yaw)=>({p:q.p,info:q.info,sec:q.sec,zi:q.zi,surfaceArmor:q.surfaceArmor,pos,yaw}),K=hullCrush(as(u,[0,0,0],0),as(t,[hu[0]+ht[2],0,0],Math.PI/2),[1,0,0],u.p.maxSpeed,undefined,undefined,10),
   loss=(r,q)=>{if(!r)return 0;if(r.broken.some(b=>b.main))return 1;let n=0,m=0;r.sec.forEach((f,k)=>{const x=q.sec?.[k]?.max??1;m+=x;n+=x*Math.min(1,f/PEN.destroyed);});return m>0?n/m:0;},out={own:loss(K?.a,u),theirs:loss(K?.z,t)};
@@ -16719,9 +16724,9 @@ function fleetCommit(b){
  const seconds=clamp(Number(b.seconds)||FLEET_RULES.seconds,5,30),work={...b,...(b.joins?{joins:JSON.parse(JSON.stringify(b.joins))}:{}),units:b.units.map(u=>({...u,pos:[...u.pos],velocity:[...u.velocity],order:JSON.parse(JSON.stringify(u.order)),queue:u.queue.map(q=>[...q]),mods:(u.mods||[]).slice(),ammo:(u.ammo||[]).slice(),...combatClone(u)})),events:[]};
  if(b.air)work.air={...JSON.parse(JSON.stringify({...b.air,profiles:null})),profiles:b.air.profiles};work.ionBolts=JSON.parse(JSON.stringify(b.ionBolts||[]));work.missiles=JSON.parse(JSON.stringify(b.missiles||[]));if(b.missileLog)work.missileLog={...b.missileLog};fleetAiOrders(work);
  const frames=[fleetFrame(work)];for(let t=0;t<seconds;t+=FLEET_RULES.step){const shots=fleetTick(work,FLEET_RULES.step);frames.push(fleetFrame(work,shots));if(b.combat){const teams=[0,1].map(k=>work.units.some(u=>u.team===k&&fleetEffective(u)));if(!teams[0]||!teams[1]){work.winner=teams[0]?0:teams[1]?1:-1;break;}/* both sides present but none can act (all without power): a stand-off */if(!work.units.some(fleetActs)){work.winner=-1;break;}}}
- b.phase='execute';b.last={air:work.air||null,aiPress:!!work.aiPress,frames,units:work.units,events:work.events,winner:work.winner,time:work.time,duration:work.time-b.time,seed:work.seed,ionBolts:work.ionBolts,missiles:work.missiles,missileN:work.missileN,missileLog:work.missileLog};return b.last;
+ b.phase='execute';b.last={air:work.air||null,aiPress:!!work.aiPress,frames,units:work.units,events:work.events,winner:work.winner,time:work.time,duration:work.time-b.time,seed:work.seed,ionBolts:work.ionBolts,missiles:work.missiles,missileN:work.missileN,missileLog:work.missileLog,...(work.joins?{joins:work.joins}:{})};return b.last;
 }
-function fleetFinish(b){if(b.phase!=='execute'||!b.last)return false;b.aiPress=!!b.last.aiPress;if(b.last.air)b.air=b.last.air;/* regression review 2026-11-19: it was not carried over, so each turn judged afresh */b.units=b.last.units;b.time=b.last.time;b.winner=b.last.winner;if(b.last.seed!=null)b.seed=b.last.seed;b.ionBolts=b.last.ionBolts||[];b.missiles=b.last.missiles||[];if(b.last.missileN!=null)b.missileN=b.last.missileN;if(b.last.missileLog)b.missileLog=b.last.missileLog;b.events.push(...b.last.events);b.events=b.events.slice(-80);b.turn++;b.phase=b.winner!==null?'finished':'plan';return true;}
+function fleetFinish(b){if(b.phase!=='execute'||!b.last)return false;b.aiPress=!!b.last.aiPress;if(b.last.air)b.air=b.last.air;/* regression review 2026-11-19: it was not carried over, so each turn judged afresh */b.units=b.last.units;b.time=b.last.time;b.winner=b.last.winner;if(b.last.seed!=null)b.seed=b.last.seed;b.ionBolts=b.last.ionBolts||[];b.missiles=b.last.missiles||[];if(b.last.joins)b.joins=b.last.joins;/* 2026-12-27 the hulls that lie in each other (hullJoin) */if(b.last.missileN!=null)b.missileN=b.last.missileN;if(b.last.missileLog)b.missileLog=b.last.missileLog;b.events.push(...b.last.events);b.events=b.events.slice(-80);b.turn++;b.phase=b.winner!==null?'finished':'plan';return true;}
 function fleetSample(result,elapsed){const fs=result.frames,t=fs[0].time+clamp(elapsed,0,result.duration);let i=Math.min(fs.length-2,Math.max(0,Math.floor((t-fs[0].time)/FLEET_RULES.step))),a=fs[i],b=fs[i+1]||a,q=clamp((t-a.time)/Math.max(1e-9,b.time-a.time),0,1),L=(x,y)=>lerp(x??0,y??x??0,q);return {time:t,shots:b.shots,units:a.units.map((u,k)=>{const v=b.units[k],w=q>=1?v:u;return {...u,pos:u.pos.map((x,j)=>lerp(x,v.pos[j],q)),velocity:u.velocity.map((x,j)=>lerp(x,v.velocity[j],q)),yaw:u.yaw+fleetAngle(v.yaw-u.yaw)*q,hull:L(u.hull,v.hull),shield:L(u.shield,v.shield),shieldMax:L(u.shieldMax,v.shieldMax),bank:L(u.bank,v.bank),bankMax:L(u.bankMax,v.bankMax),armor:L(u.armor,v.armor),energy:L(u.energy,v.energy),load:L(u.load,v.load),crew:L(u.crew,v.crew),air:L(u.air,v.air),launched:L(u.launched,v.launched),hatchOpen:L(u.hatchOpen,v.hatchOpen),hatchTarget:q>0?v.hatchTarget:u.hatchTarget,dead:w.dead,out:w.out,fate:w.fate,mode:w.mode,mods:w.mods,ammo:w.ammo,fire:w.fire,sec:w.sec};})};}
 
 // A structure's local +Y may follow any contacted face, including the underside.

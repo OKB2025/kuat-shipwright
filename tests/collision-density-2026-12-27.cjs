@@ -11,7 +11,7 @@ const six=v=>[v,v,v,v,v,v],box=({len=300,massT=3e6,plate=0,bow=plate}={})=>({nam
  propulsion:{massKg:massT*1000},zA:Array(30).fill(100),zT:Array.from({length:30},(_,z)=>z===24?bow:plate),gunArcs:six(0),ionArcs:six(0),gunBands:{long:six(0),mid:six(0),close:six(0)},gunBandRules:{long:[],mid:[],close:[]},ionRules:[],energyModel:{version:1,eta:.95},weaponCharge:1,modules:[],grid:{P:1e30}});
 const unit=(id,p,team,massT)=>{const u=C.fleetUnit(id,id,p,team);u.info={mass:massT};return u;};
 const pair=(pa,pz,yaw=Math.PI/2)=>{const a=unit('a',pa,0,pa.propulsion.massKg/1000),z=unit('z',pz,1,pz.propulsion.massKg/1000);a.pos=[0,0,0];a.yaw=0;z.yaw=yaw;const ha=C.hullHalf(a.p),hz=C.hullHalf(z.p);z.pos=[ha[0]+(yaw===Math.PI/2?hz[2]:hz[0]),0,0];return {a,z};};
-const X=[1,0,0],crush=(o,v)=>C.hullCrush(o.a,o.z,X,v);
+const plain=v=>JSON.parse(JSON.stringify(v)),X=[1,0,0],crush=(o,v)=>C.hullCrush(o.a,o.z,X,v);
 const left=u=>u.sec.reduce((n,s)=>n+Math.max(0,s.s),0)/u.sec.reduce((n,s)=>n+s.max,0),resolve=(u,inc,log=[])=>{C.combatResolve({ev:(x,t)=>log.push(t),rand:()=>.5,time:0,damage:1,sunk:(x,w)=>log.push('撃沈 '+w),out(){},hit(){}},u,inc,.25,C.fleetSystems(u));return log;};
 
 test('two hulls of the same density give way alike, and the energy of motion is what the crushing takes',()=>{
@@ -55,6 +55,19 @@ test('hulls that broke let go, and do not strike again as they part; what is cut
  for(const v of [180,300]){const o=pair(box({bow:2}),box());o.a.velocity=[v,0,0];o.z.velocity=[0,0,0];const d0=o.z.pos[0]-o.a.pos[0],r=run(o,12),K=r.hits[0].crush;assert.equal(r.hits.length,1,'one blow at '+v);assert.ok(K.z.broken.some(b=>b.main));assert.equal(K.through,v===300);
   const d=o.z.pos[0]-o.a.pos[0];if(K.through)assert.ok(d<-d0,'out on the far side: '+d);else assert.ok(d>d0,'apart again: '+d);}
 });
+test('hulls that have come apart sideways are free of each other, and meet again as anyone; two that rest in each other hold on however long nobody ticks them',()=>{
+ const o=pair(box({bow:2}),box());o.a.velocity=[60,0,0];o.z.velocity=[0,0,0];const r=run(o,6);assert.ok(Object.values(r.joins).some(j=>!j.touch));const together=o.z.pos[0]-o.a.pos[0];
+ // nobody ticks them for a minute: still in each other, no push apart and no blow
+ C.hullCollide([o.a,o.z],{joins:r.joins,time:70,dt:.05});assert.ok(Math.abs(o.z.pos[0]-o.a.pos[0]-together)<1,'no jump apart');
+ // a pair of another system is none of this call's
+ const n=Object.keys(r.joins).length;C.hullCollide([unit('q',box(),0,3e6)],{joins:r.joins,time:90,dt:.05});assert.equal(Object.keys(r.joins).length,n);
+ o.z.pos=C.add(o.z.pos,[0,0,900]);o.z.velocity=[0,0,30];o.a.velocity=[0,0,0];for(let t=90;t<93;t+=.05)C.hullCollide([o.a,o.z],{joins:r.joins,time:t,dt:.05});
+ assert.deepEqual(plain(o.z.velocity),[0,0,30],'nothing holds it');assert.equal(Object.keys(r.joins).length,0);
+});
+test('the crew of a section that is lost is counted once',()=>{
+ const o=pair(box({bow:2}),box()),inc=C.combatIncoming();o.z.p={...o.z.p,crewNeed:1000};o.z.crew=1000;C.hullImpact(inc,o.z,o.a,{a:o.a,z:o.z,point:[150,0,0],n:X,vn:300,ma:3e6,mz:3e6});const r=inc.crush[0];resolve(o.z,inc);
+ const share=o.z.sec.reduce((n,s,k)=>n+(o.z.secLost.includes(k)?.2:.2*Math.min(1,r.sec[k]/.5)),0);assert.ok(1000-o.z.crew<=1000*share*.7*1.02+1,`${1000-o.z.crew} of ${(1000*share*.7).toFixed(0)}`);assert.ok(o.z.crew<1000);
+});
 test('a craft that touches a ship keeps the earlier rule',()=>{
  const p={...box({len:12,massT:10}),cls:{craft:true}},a=unit('a',p,0,10),z=unit('z',box(),1,3e6),inc=C.combatIncoming();a.pos=[0,0,0];z.pos=[0,0,40];const tt=C.hullImpact(inc,a,z,{a,z,point:[0,0,1],n:[0,0,1],vn:100,ma:10,mz:3e6});assert.ok(tt>0);assert.equal(inc.crush,null);assert.equal(inc.direct,tt);
 });
@@ -72,4 +85,12 @@ test('out of hyperspace into a ship: it runs in along its own heading at HYPER_S
  const {w,u,e}=world('dreadnaught','munificent');u.yaw=0;e.yaw=Math.PI/2;e.pos=[5000,0,0];u.pos=[5000,0,0];u.velocity=[R.HYPER_SPACE.residual,0,0];e.velocity=[0,0,0];u.hyperImpact={by:e.id};const blows=[],hit=C.hullImpact;C.hullImpact=function(inc,a,b,c){const tt=hit.apply(this,arguments);blows.push({id:a.id,tt,c});return tt;};
  try{R.tick(w,.25);}finally{C.hullImpact=hit;}
  assert.equal(blows.length,2);assert.equal(blows[0].c.vn,R.HYPER_SPACE.impact);assert.ok(Math.abs(blows[0].c.n[0]-1)<1e-6,'along its heading');assert.ok(blows.every(b=>b.tt>0));assert.ok(u.pos[0]<e.pos[0],'it stands before the ship it ran into, not in its middle');assert.ok(left(e)<1);
+});
+test('a ship out of hyperspace goes in at the speed it struck at: the ship struck is pushed on, not pulled toward it, and momentum is kept',()=>{
+ const o=pair(box({bow:2}),box()),joins={},c={a:o.a,z:o.z,vn:100,ma:3e6,mz:3e6,hyper:true};o.a.velocity=[40,0,0]/* what the drop-out leaves it */;o.z.velocity=[0,0,0];C.hullRunInto(c,o.a.pos,o.z.pos,joins,0);assert.ok(Object.keys(joins).length);
+ const at=o.z.pos[0];for(let t=.05;t<4;t+=.05){for(const u of [o.a,o.z])u.pos=C.add(u.pos,C.mul(u.velocity,.05));C.hullCollide([o.a,o.z],{joins,time:t,dt:.05});assert.ok(o.z.velocity[0]>=-1e-9,`${t}: ${o.z.velocity[0]}`);}
+ assert.ok(o.z.pos[0]>at);assert.ok(Math.abs(o.a.velocity[0]+o.z.velocity[0]-100)<1e-6);
+});
+test('two that lie in each other when a turn of the fleet battle ends still do in the next',()=>{
+ const work={phase:'execute',units:[],events:[],turn:0,last:{units:[],events:[],time:5,winner:null,joins:{'a|z':{n:[1,0,0],t:5}}}};assert.equal(C.fleetFinish(work),true);assert.deepEqual(Object.keys(work.joins),['a|z']);
 });

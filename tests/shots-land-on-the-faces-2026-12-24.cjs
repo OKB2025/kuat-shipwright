@@ -79,6 +79,11 @@ test('a blow whose place lies in the open behind a shell, or within a nozzle, me
  // the shell stands 13 m off the hull (z 43…47)
  const o=q.surface.offset;for(const z of [34,40,44.5,49]){const r=blow([10,0,z-o[2]],[10,0,90],[0,0,1],30);assert.deepEqual(r.worn,['p2:body'],`z ${z}`);}
  const r=blow([-120,0,0],[-320,0,0],[-1,0,0],60);assert.ok(r.mods[engine]<1,'the engine takes it');assert.ok(!r.worn.includes('p2:body'));
+ // a craft is still met at the place told: behind the shell, or within the nozzle
+ const touch=(at,from)=>{const a=C.fleetUnit('a','a',q,0),z=C.fleetUnit('z','z',{...q,cls:{...q.cls,craft:true}},1);for(const u of [a,z]){u.shield=0;u.shieldMax=0;u.yaw=0;}a.pos=[0,0,0];z.pos=from;const inc=C.combatIncoming();assert.ok(C.hullImpact(inc,a,z,{a,z,point:at,vn:60,ma:1,mz:1})>0);
+   C.combatResolve({ev(){},rand:()=>.5,time:0,damage:1,sunk(){},out(){},hit(){}},a,inc,.25,C.fleetSystems(a));return {worn:Object.entries(a.surfaceArmor||{}).filter(([,v])=>v.integrity<1).map(([k])=>k),hit:a.surfaceLastHit,point:inc.hits?.[0]?.point};};
+ for(const z of [34,40,44.5,49]){const t=touch([10,0,z-o[2]],[10,0,90]);assert.ok(t.worn.includes('p2:body'),`z ${z}: ${t.worn}`);assert.ok(Math.abs(t.point[2]+o[2]-47)<.01,`z ${z}: struck at ${t.point}`);}
+ const nozzle=[-12-o[0],20-o[1],2-o[2]];for(const dx of [-6,0,4]){const t=touch([nozzle[0]+dx,nozzle[1],nozzle[2]],[-320,0,0]);assert.equal(t.hit.via,engine,`${dx} m: the nozzle first`);assert.ok(!t.worn.includes('p2:body'));}
 });
 // A step of a bolt's flight can begin within the ship, where the coarse map had not told it had struck: it is taken to have come in behind that place, not to strike what lies ahead of it.
 test('a flight that begins within the ship has struck where it came in: the skin behind it, or a part that stands out of the skin',()=>{
