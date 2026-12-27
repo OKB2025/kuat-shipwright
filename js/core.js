@@ -12343,7 +12343,7 @@ function fleetFire(u,t,d,control,lite){
   if(mc>0)main={gun:mg,ion:mi,gunLanded:ml,ionLanded:mil,cost:mc};}
  // 2026-12-27 a record without mounts: whichever guns bear pour out all the plant leaves, as the mounts do; the arcs' figures are means over a sixth of the sky, and a gun that bears on a third of
  // it (one column of the arc's nine directions) is taken to bear on the target.
- if(p.gunTap===1&&!lite){const raw=rawGun+rawIon,top=rawGun>0?p.gunRateBest:p.ionRateBest;if(raw>0&&top>raw){const k=Math.min(top,3*raw)/raw;gun*=k;ion*=k;gunLanded*=k;ionLanded*=k;cost*=k;}}
+ if(p.gunTap===1){const raw=rawGun+rawIon,dp=p.fireTable?null:p.dualPurpose?.gunArcs,arcs=p.gunArcs||[],best=Math.max(0,...arcs),top=!(rawGun>0)?p.ionRateBest:dp&&!(p.gunRateBest>best*(1+1e-9))?Math.max(0,...arcs.map((x,k)=>x-(dp[k]||0)))/* the best of the arcs holds the dual-purpose battery, which does not fire at ships (Q-3) */:p.gunRateBest;if(raw>0&&top>raw){const k=Math.min(top,3*raw)/raw;gun*=k;ion*=k;gunLanded*=k;ionLanded*=k;cost*=k;}}
  return {gun,ion,cost,gunHit:gun>0?gunLanded/gun:0,ionHit:ion>0?ionLanded/ion:0,fall:gun+ion>0?(gunLanded+ionLanded)/(gun+ion):0,...(main?{main}:{})};
 }
 // Fire control is independent of the course being steered. An assigned target
