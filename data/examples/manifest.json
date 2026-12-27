@@ -415,9 +415,9 @@
   },
   "spha_t": {
    "design": {
-    "sha256": "e7293fb8a77bc50cf2c67616524441475f7e03091355e0264521e6fe0013aada",
-    "jsonSha256": "36b46a99efe699c8c03ca85d93ee2a84c9ba64acaa2c16b207485e28ade01908",
-    "blueprintSha256": "cca0e5a435e649022e0cf33712ac494bea6fe00f06a77a8b28779bb15bfaaac0"
+    "sha256": "a74446a0f750f1ffa3c9072605653e860e5085f2deaf556173e3a9c7261e774f",
+    "jsonSha256": "b1e7f3c9fd90cbbd5df262b460f0a8779ed43a6f9881333e65690e05e55bf25c",
+    "blueprintSha256": "4002f402f367c24b499c4978d4f337ec758e7f1de29307c75103cc2b4f2cb0b5"
    },
    "listing": {
     "name": "SPHA-T自走式重砲",
@@ -428,11 +428,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "9db45edf38cbca62b1c5da42285f341d654a8f9f4777e4d8c5cded1aa3ab736b"
+    "sha256": "71f67f573bf0554ecdc7d064205d893fcf08e870b608e2bee92bc6b8dec1e9e4"
    },
    "battle": {
-    "sha256": "3c1ca961ab277e1cb4f93f9cd5ec36e63d7e943d961307b5c89f406cbb578921",
-    "jsonSha256": "80d6a40f8e5f2e6d58e58a60e93abc1b131f4d8e5f168d0d4bc2b551e63a591f"
+    "sha256": "1f9202e581da10272257004ab08c9c82f890e35afdd23601f12a1378e8118ef3",
+    "jsonSha256": "840cdbe93b449157f667709e9343eccaaf089b671c927d6167431db4308734c0"
    }
   },
   "tector": {

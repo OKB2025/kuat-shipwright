@@ -129,9 +129,9 @@
   },
   "spha_t": {
    "file": "assets/source/examples/spha_t.json.gz",
-   "gzip_sha256": "2c584e8720c6a387f78947bcbc1f3264b868eca9595827b27a2cd43dc5ea9391",
-   "source_sha256": "b46748bb5991cacc9ca97d75c3a65dd3749afed68a20fe5642267e91a10b583d",
-   "source_bytes": 1023654
+   "gzip_sha256": "30ad6a0334fc77528f32205c7510f35663f7ff26594d42e7ea716ba6286e8270",
+   "source_sha256": "95c20c8ffe314fda1336bdbb537ba9dd70594b8da62b4139993294e402126852",
+   "source_bytes": 1023652
   },
   "tector": {
    "file": "assets/source/examples/tector.json.gz",

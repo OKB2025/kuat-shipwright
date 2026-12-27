@@ -6336,7 +6336,7 @@ function fireSet(key,value,ids){
 }
 // The guns by trigger, for システム設計: a gun and its mirror images in one row; rows of one name are told apart by where they stand, in the words of the trial's weapon list (WEAPON_PLACE).
 function fireRows(){
- const seen=new Set(),rows=[];for(const f of ship?.fits||[]){if(!FIRE_KINDS(f.k)||seen.has(f.id))continue;const fits=[f,...fitLinks(f).map(l=>l.fit)];for(const q of fits)seen.add(q.id);rows.push({fits,name:f.ionBoxM3>0?'イオン砲':C.GUN_MODE_NAMES[C.gunModeOf(f)]?.short||C.FITS[f.k].short||C.FITS[f.k].name,bore:C.craftLaserRule(f)?.boreM||0,group:f.fire?.group===2?2:1,together:!!f.fire?.together,hz:f.ionBoxM3>0?1:C.craftLaserHz(f.fire)});}
+ const seen=new Set(),rows=[];for(const f of ship?.fits||[]){if(!FIRE_KINDS(f.k)||seen.has(f.id))continue;const fits=[f,...fitLinks(f).map(l=>l.fit)];for(const q of fits)seen.add(q.id);rows.push({fits,name:f.ionBoxM3>0?'イオン砲':C.GUN_MODE_NAMES[C.gunModeOf(f)]?.short||C.FITS[f.k].short||C.FITS[f.k].name,bore:C.craftLaserRule(f)?.boreM||0,group:f.fire?.group===2?2:1,together:!!f.fire?.together,hz:f.ionBoxM3>0?1:f._feed?C.fitSpec(f).gunRule.rateHz:C.craftLaserHz(f.fire)});}
  const at=(r,i)=>r.fits.reduce((n,f)=>n+(f.p?.[i]||0),0)/r.fits.length,least=Math.max(.3,(S?.dims?.[0]||0)*.03),names=new Map();for(const r of rows)names.set(r.name,[...(names.get(r.name)||[]),r]);
  for(const g of names.values()){const way=g.length<2||g.length>3||typeof WEAPON_PLACE==='undefined'?null:WEAPON_PLACE.map(([i,two,three])=>[[...g].sort((a,b)=>at(a,i)-at(b,i)),i,g.length===2?two:three]).find(([o,i])=>o.every((r,j)=>!j||at(r,i)-at(o[j-1],i)>=least));if(way)way[0].forEach((r,j)=>{r.name=way[2][j]+r.name;});}
  return rows;

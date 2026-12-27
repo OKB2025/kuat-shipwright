@@ -20,7 +20,7 @@ const bays=u=>R.hatchOpenings(u,KEY).filter(o=>o.room).map(o=>o.m);
 
 test('what the cells hold goes into one burn, and the reactors set how long they take to fill it',()=>{
  const a=gun({tt:10,W:3.2e20}),b=a.gunRule.beam;near(b.burnKt/1e9,10,1e-9);assert.equal(b.packets,12);near(b.packets*a.tt,10,1e-9);near(b.coolS,10*TT*1.03/3.2e20,.2,'its loss is made up too');near(gun({tt:5,W:3.2e20}).gunRule.beam.burnKt/b.burnKt,.5,1e-9);near(gun({tt:10,W:6.4e20}).gunRule.beam.coolS/b.coolS,.5,1e-9);
- assert.ok(a.gunRule.rangeM>1e6,'a ship gun\'s bore reaches as far as one');const own=gun(null).gunRule,plain=C.fitSpec({k:'claser',a:2,boreM:.6,barrelM:40,fire:{mode:'beam',burnS:3,everyS:50}}).gunRule;assert.ok(!own.beam.feed);assert.deepEqual(J(own),J(plain),'without reactors and cells it is the beam it was');
+ near(a.gunRule.rangeM,C.r24GunBolt(null,false,40).halfM,1e-6,'a ship gun\'s bore reaches as far as one of its length does');near(a.gunRule.rangeM,14500,100);const own=gun(null).gunRule,plain=C.fitSpec({k:'claser',a:2,boreM:.6,barrelM:40,fire:{mode:'beam',burnS:3,everyS:50}}).gunRule;assert.ok(!own.beam.feed);assert.deepEqual(J(own),J(plain),'without reactors and cells it is the beam it was');
  assert.deepEqual(J(C.normalizeFire('claser',{mode:'beam',feed:true})),{mode:'beam',feed:true});assert.equal(C.normalizeFire('claser',{mode:'rail',feed:true})?.feed,undefined);
 });
 
@@ -32,8 +32,8 @@ test('in a design: from its own parts, not saved, no gas; two guns share by thei
  const others=w.s.fits.filter(x=>x!==f&&C.FITS[x.k].cat==='w').reduce((n,x)=>{const d=C.fitSpec(x);return n+(d.tt||0)/d.cycle*(d.barrels||1)/(d.barrels||1);},0);assert.ok(S.craftSystems.gasTTs<=others*1.2,'the fed beam is not among what burns gas');
 });
 
-test('the bundled SPHA-T: about 14.3 TT from its cells, about four minutes to fill them; other vehicles\' records have neither',()=>{
- const V=R.VEHICLES[KEY],g=V.ground,b=g.guns.find(q=>q.beam);assert.equal(V.side,'republic');assert.equal(g.legs,12);near(b.beam.tt,14.3,.05);near(b.beam.chargeS,236,3);near(b.beam.tt*K,10,.1,'of which 10 count: what sinks a core ship without its field in four or five (docs/spha-venator-2026-12-27.md)');assert.equal(b.beam.n,12);assert.equal(b.beam.color,'cyan');assert.ok(b.beam.dish[0]>3);near(b.kt*b.beam.n/C.KT_PER_TT,b.beam.tt,.01);near(g.jut[0],20.1,.2);near(g.jut[1],2.2,.2);
+test('the bundled SPHA-T: about 15.8 TT from its cells, about four minutes to fill them; other vehicles\' records have neither',()=>{
+ const V=R.VEHICLES[KEY],g=V.ground,b=g.guns.find(q=>q.beam);assert.equal(V.side,'republic');assert.equal(g.legs,12);near(b.beam.tt,15.8,.05);near(b.beam.chargeS,261,3);near(b.beam.tt*K*Math.exp(-2000/b.fade),10,.1,'of which 10 arrive at 2 km: what sinks a core ship without its field in four or five (docs/spha-venator-2026-12-27.md)');assert.equal(b.beam.n,12);assert.equal(b.beam.color,'cyan');assert.ok(b.beam.dish[0]>3);near(b.kt*b.beam.n/C.KT_PER_TT,b.beam.tt,.01);near(g.jut[0],20.1,.2);near(g.jut[1],2.2,.2);
  for(const k of ['at_at','at_st']){const o=data.blueprints?.[k]?.ground||R.hatchDesign(k==='at_at'?'atat':'atst').g;assert.equal(o.jut,undefined);assert.ok(o.guns.every(q=>!q.beam));}
 });
 
@@ -64,6 +64,18 @@ test('a burn ends with the battle, and with an order to the opening; what it has
  {const {w,u,e}=start();assert.equal(R.orderHatch(w,u.id,2,KEY,1).ok,true);const at=w.time;R.tick(w,.25);assert.ok(e.beams.every(x=>!x.b));run(w,60);assert.equal(u.fedStore[KEY].length,2);for(const f of u.fedStore[KEY])near(f-at,FILL/2,1,'no store is given back');}
 });
 
+test('when the fleet battle is over the burns are too, and its clock',()=>{
+ const {w,u,t}=world({seed:5});t.pos=C.add(u.pos,[3000,0,0]);R.orderHatch(w,u.id,2,KEY,3);run(w,60);const e=u.hatchGuns[0];for(const x of e.beams){x.full=0;x.b={x:t.id,spot:[0,0,0],hit:true,t0:w.time-1.5,level:1,rows:[{i:0,n:6,of:12}],lines:[{}]};}
+ w.mode='fleet';w.result={winner:0,time:w.time,reason:'x'};R.step(w,.25);assert.ok(e.beams.every(x=>!x.b));for(const x of e.beams)near(x.full-w.time,FILL/2,1);
+});
+
+test('a reactor or cell out of use, or one without fuel, counts in no path: statistics, trial and the row of a fire table',()=>{
+ const w=smallWalker(C),f=w.s.fits.find(f=>f.id===w.low[0]);f.fire={mode:'beam',burnS:2,feed:true};powered(w);const gens=w.s.parts.filter(p=>p.k==='gen');C.placePart(w.s,'gen',J(gens[0].c),.5,{allowOverlap:true,autoFit:false});C.placePart(w.s,'gen',J(gens[0].c),.5,{allowOverlap:true,autoFit:false});settled(C,w.s);
+ const S=C.computeStats(w.s),raw=C.deserialize(J(C.serialize(w.s)));C.syncBeamFeed(raw,{beamFeed:S.beamFeed});assert.deepEqual(J(raw.fits.find(x=>x.fire?.feed)._feed||{tt:0,W:0}),J(f._feed||{tt:0,W:0}));
+ const v=J(C.serialize(w.s));v.parts=v.parts.filter(p=>p.k!=='fuel');const dry=C.deserialize(v);C.syncBeamFeed(dry);assert.equal(dry.fits.find(x=>x.fire?.feed)._feed,undefined,'before any statistics too');
+ for(const [file,want] of [['js/gfx.js',/trialTurrets\(model,put,ranges,opts\)/],['js/engine.js',/beamFeed: \(stats \|\| displayStats\)\.beamFeed/]])assert.match(fs.readFileSync(path.join(root,file),'utf8'),want);
+});
+
 test('two barrels, two guns, one that does not bear: together never more than the store',()=>{
  const one=gun({tt:10,W:3.2e20}),two=C.fitSpec({k:'cturret',a:2,boreM:.6,barrelM:40,fire:{mode:'beam',burnS:3,feed:true},_feed:{tt:10,W:3.2e20}});if(C.FITS.cturret.barrels>1)near(two.tt*two.gunRule.beam.packets,10,1e-9);near(one.tt*one.gunRule.beam.packets,10,1e-9);
  const V=R.VEHICLES[KEY],g=J(V.ground),b=g.guns.find(q=>q.beam),half=J(b);half.kt/=2;half.beam.tt/=2;half.beam.n=6;half.beam.burnS=1.5;half.kt*=2;b.kt/=2;b.beam.tt/=2;half.at[0][7]=170;g.guns.push(half);const k=R.registerDesignVehicle({ref:'spha_two',name:'two guns',faction:'republic',ground:g});assert.ok(k);
@@ -71,7 +83,7 @@ test('two barrels, two guns, one that does not bear: together never more than th
  let was=false;run(w,300,()=>{t.shield=0;const x=u.hatchGuns[0].beams?.[0];if(x?.b)was=true;return !(was&&!x.b);});assert.ok(was);const x=u.hatchGuns[0].beams[0];near(x.full-w.time,FILL/2,1.5,'the gun that looks away kept its half');assert.ok((u.hatchGuns[0].tt||0)<=FULL/2*K*1.01);delete R.VEHICLES[k];
 });
 
-test('they wait for the shield to fall unless told otherwise, and a field worn down to a tenth is down',()=>{
+test('they wait for the shield to fall unless told otherwise, and a field worn down to a twentieth is down',()=>{
  const at=(shield,quick)=>{const {w,u,t}=world({seed:4});for(const i of bays(u))R.orderHatch(w,u.id,i,KEY,3);let fired=false,why=new Set();run(w,200,()=>{t.shield=shield;if(quick)for(const i of [2,3])R.orderHatchFire(w,u.id,i,{quick:true});for(const e of u.hatchGuns){if(e.fed?.why)why.add(e.fed.why);if(e.beams?.some(x=>x.b))fired=true;}return !fired;});return {fired,why};};
  const a=at(400,false);assert.equal(a.fired,false);assert.ok(a.why.has('shield'));assert.equal(at(400,true).fired,true);assert.equal(at(20,false).fired,true);
 });
