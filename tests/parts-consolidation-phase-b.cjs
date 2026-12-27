@@ -76,7 +76,7 @@ test('craft or ship goes by length alone: 60 m and up is a ship whatever class t
  assert.equal(C.shipClassFor(59,'smallcraft').craft,true);assert.equal(C.shipClassFor(59).craft,true);
  for(const L of [60,70,99])for(const keep of [undefined,'smallcraft','starfighter','corvette']){const c=C.shipClassFor(L,keep);assert.equal(c.id,'corvette',L+' '+keep);assert.ok(!c.craft);}
  const s=mk(70,30,20,[60,15,20]);s.shipClass='smallcraft';assert.equal(C.isCraft(s),false);assert.equal(C.computeStats(s).craft,undefined);
- const below=Math.max(...C.SHIP_CLASSES.filter(c=>c.craft).map(c=>c.max)),ships=Math.min(...C.SHIP_CLASSES.filter(c=>!c.craft).map(c=>c.min));
+ const below=Math.max(...C.SHIP_CLASSES.filter(c=>c.craft).map(c=>c.max)),ships=Math.min(...C.SHIP_CLASSES.filter(c=>!c.craft&&!c.ground/* 2026-12-27 地上施設 (min 20 m) stands on the ground: chosen by name, never by a length */).map(c=>c.min));
  assert.equal(below,ships,'no length is both a craft and a ship');
 });
 test('a design of 60-100 m saved as a small craft loads as a ship and keeps its parts',()=>{
