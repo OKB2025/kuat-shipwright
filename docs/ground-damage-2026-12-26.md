@@ -47,7 +47,7 @@
 
 設計から戦闘用のデータを作るには 1 両で 25 秒ほどかかるので、先に作って同梱する。
 
-- `data/examples/<key>/battle.json.gz`：`{format:'ks-vehicle-battle', v:1, key, modelKey, kinds, blueprintSha256, profile, V}`。AT-AT 406 KB、AT-ST 254 KB。
+- `data/examples/<key>/battle.json.gz`：`{format:'ks-vehicle-battle', v:2, key, modelKey, kinds, blueprintSha256, profile, V}`。1 個 0.08〜0.74 MB（2026-12-27 に軽くした。中身と測った結果は [ground-records-2026-12-27.md](ground-records-2026-12-27.md)。版 1 も読める）。
 - 作るのは `Core.vehicleBattleRecord(ship)`。作り直しは `node scripts/refresh-examples.cjs --battle-records [--keys a,b]`（ほかのファイルは変わらない）。**設計・部品の体積や質量・貫通の規則を変えたら作り直す。** 古いままだと `tests/ground-damage-2026-12-26.cjs` が失敗する。
 - 地上戦が渡される形は `Ground.body(key, 記録)`。登録した時点より後に始まる戦闘だけが使う。
 - 画面（`gdBodies`）は、演習の準備画面を開いたとき、攻略戦や陸戦部隊のある艦隊戦を始めるとき、任務の揚陸を押したときに読み込む。演習と任務の揚陸は、まだなら最大 4 秒 ★ 待ち、だめならこれまでの耐久の計算で始める。攻略戦と艦隊戦の揚陸は艦隊戦の時計で始まるので待たず、その時までに読めた記録を使う。待つ間に別の画面や艦隊戦へ移ったら、揚陸も演習も始めない。30 秒 ★ 応答がない取得はあきらめる。読めなかったもの、今の設計のものでない記録は、次の機会にもう一度読む。どの戦闘も、始まったときの規則のまま終わりまで進む。
