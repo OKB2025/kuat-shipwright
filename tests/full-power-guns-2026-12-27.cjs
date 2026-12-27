@@ -38,3 +38,23 @@ test('where the cooling cannot follow, the store pours out slower, the ship does
  fire(p,60,{each:(u,t)=>{sum+=u.surfaceLastFire?.spent||0;if(++k===20){if(t>5)rates.push(sum/5);sum=0;k=0;}top=Math.max(top,u.ht?.qJ/u.ht?.capacityJ);}});
  const say=JSON.stringify({alone,flow,rates,top});assert.ok(rates.reduce((a,b)=>a+b)/rates.length>.8*alone&&Math.min(...rates)>.5*alone,'a hot ship loses some of its fire (user 2026-11-28「熱が溜まるごとの損失率の上昇」), not most of it '+say);assert.ok(rates.some(x=>x<.9*flow),'slower than the store could '+say);assert.ok(top<C.HEAT.gunStart+.08,'the heat store stays near where the guns\' losses begin '+say);
 });
+test('a salvo ship lays up the plant\'s output between its volleys, and guns shot away leave the rest all of it (physics review 2026-12-27)',()=>{
+ const {s,S,p}=made(3),all=C.gunSustained(s,S).tt,salvo=fire(p,45,{order:{volley:'salvo'}}).rate;near(salvo,all,.08,'salvo');
+ const half=fire(p,20,{each:u=>{for(const m of p.surface.mounts.slice(1))u.mods[m.module]=0;}}).rate;near(half,all,.05,'one gun of three left');
+});
+test('nothing but an ordered jump heats a firing ship past gunStart, and its engines leave the guns their rated fire\'s heat (physics review 2026-12-27)',()=>{
+ const {p}=made(3);p.heat={...p.heat,dis:p.heat.dis.map(d=>({...d,cap:d.cap*.2}))};let top=0;const late=[];const r=fire(p,60,{each:(u,t)=>{top=Math.max(top,u.ht.qJ/u.ht.capacityJ);if(t>40)late.push(u.surfaceLastFire?.spent||0);}});
+ const say=JSON.stringify({top,rate:r.rate,late:late.reduce((a,b)=>a+b,0)/late.length*4});assert.ok(top<C.HEAT.gunStart+.05,say);assert.ok(late.reduce((a,b)=>a+b,0)/late.length*4>.8*r.rate,'the fire does not fade '+say);
+});
+test('a flown ship\'s guns ask for what they can pour out whichever weapon is chosen, light guns too (regression review 2026-12-27)',()=>{
+ const {p}=made(2,{kind:'triple40'}),u=C.fleetUnit('me','taps',plain(p),0);u.manual=true;u._tapGuns=new Set(p.surface.mounts.map(m=>m.id));u.surfaceBanks=Object.fromEntries(p.surface.mounts.map(m=>[m.id,m.capacity]));
+ const ask=first=>{u._gunsFirst=first;return C.shipCombatPowerDemand(u,{throttle:0,shields:0,weapons:p.grid.P,weaponFireW:p.grid.Dw},1/60).weapons;};
+ const none=ask(null),chosen=ask(new Set(p.surface.mounts.map(m=>m.id)));near(none,chosen,1e-6,'all weapons or one chosen');assert.ok(none>.95*p.grid.P,'the whole plant past full stores '+none/p.grid.P);
+});
+test('a design without surface settings pours out its plant in battle as one with them, and the design figures stay finite in odd designs',()=>{
+ const s=ship(4);s.surfaces=undefined;const S=C.computeStats(s),p=C.fleetProfile(S,'record',s);assert.equal(p.surface?.mounts,undefined);assert.equal(p.gunTap,1);
+ const u=C.fleetUnit('me','r',plain(p),0),t=C.fleetUnit('t','r',plain(p),1);u.pos=[0,0,0];t.pos=[0,1200,3000];const b=C.fleetBattle([u,t],true);b.seed=7;let n=0;for(let i=0;i<80;i++){u.order={...u.order,type:'hold',fire:true};t.order={...t.order,type:'hold',fire:false};C.fleetTick(b,.25);t.shield=t.shieldMax;t.hp=t.hpMax??t.hp;t.dead=t.out=false;t.mods=t.mods.map(()=>1);if(i>=20)n+=u.gunFiredTT||0;}
+ near(n/15,C.gunSustained(s,S).tt,.08,'a record without mounts');
+ const none=C.newShip({L:300,W:120,H:80},'No plant');none.parts=[];none.fits=[{id:3,k:'triple40',p:[100,80,0],a:2,ped:0,base:0,low:0,float:false,gunRole:'main'}];none.nextId=4;const N=C.computeStats(none);assert.equal(C.gunSustained(none,N).tt,0);assert.equal(C.gunBurst(none,N),null);
+ const ion=ship(2,{kind:'ion'}),I=C.computeStats(ion);near(C.gunSustained(ion,I).tt,C.gunSustained(s,S).tt,.1,'ion cannons alone are outlets too');
+});
