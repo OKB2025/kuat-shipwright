@@ -30,10 +30,10 @@ test('a ship resists by its field\'s multiple of the reference field, with no ca
 // 2026-12-21 #170 expectation changed: was "every one faster than the Imperial-class". With the Imperial's nozzles at 99 % of its plant
 // (user「ISDの大きさで99%出ると考える(原作サイズのため)」) the Imperial's own thrust doubled, so the others fall against it; the user then set
 // the order:「ヴェネターはISDより早くていい」「ドレッドノートはインペリアルより遅いはずだ」(old-type engines,「7 割」).
-test('the bundled ships keep their order: Dreadnaught below the Imperial-class, Venator above, none without a top speed',()=>{
+test('the bundled ships keep their order: Dreadnaught and Venator below the Imperial-class, none without a top speed',()=>{
  const isd=data.designs.imperial.p.mglt;for(const k of ['venator','dreadnaught','recusant','munificent','lucrehulk']){const m=data.designs[k].p.mglt;assert.ok(Number.isFinite(m)&&m>0,`${k} ${m}`);near(data.designs[k].p.maxSpeed,m*C.MGLT.ms,1e-9);}
- assert.ok(data.designs.venator.p.mglt>isd,'venator');assert.ok(data.designs.dreadnaught.p.mglt<isd,'dreadnaught');assert.ok(data.designs.dreadnaught_vwing.p.mglt<isd,'dreadnaught_vwing');
- near(data.designs.imperial2.p.mglt,60,1e-3);
+ /* 2026-12-27 (expectation changed, user「加速も変える」, 「世代のまま遅くする」, docs/ship-generations-2026-12-27.md): the Venator was above the Imperial-class (62 MGLT); its engines are generation 3 now: 53.7, published 50 */assert.ok(data.designs.venator.p.mglt<isd&&data.designs.venator.p.mglt>data.designs.dreadnaught.p.mglt,'venator');assert.ok(data.designs.dreadnaught.p.mglt<isd,'dreadnaught');assert.ok(data.designs.dreadnaught_vwing.p.mglt<isd,'dreadnaught_vwing');
+ near(data.designs.imperial2.p.mglt,61.86,1e-3);/* 2026-12-27 (expectation changed, user「加速も変える」, docs/ship-generations-2026-12-27.md): was 60; its engines are generation 5 now, thrust x1.03 */
 });
 test('guns: the sheet\'s bolt speed and reach shrink by the battle scale and a further tenth',()=>{
  const g=C.r24GunBolt({},false,20),S=C.MGLT.ms/C.MGLT.nominalMs*.1;near(g.boltMps,g.nominalBoltMps*S);near(g.halfM,g.boltMps*C.GUN_RULES.r24.tlHalfS);
