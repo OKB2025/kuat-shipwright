@@ -20009,20 +20009,23 @@ const gsOn = () => gs.on;
 // Places of 3 × 2 km that are dry, nearly all of it walkable, with some relief, on the land of each kind of world (looked for once on a grid of 150 m, 2026-12-26).
 const GS_SITES = {1: [[22400, -26800], [10100, -20200], [-5100, -6800], [5300, -7400], [-7700, 24200], [-12600, 25400]], 2: [[16600, -15600], [18300, -20900], [29100, -5400], [1000, -7300], [8600, -19600]], 4: [[-5100, -6800], [8800, 20300], [8900, -11900], [12000, 35500], [31400, 6000]], 5: [[-11300, 4400], [7200, -10800], [2300, -8300], [-6000, -2800]],
  6: [[-7300, 9900], [-12000, 5900], [-2600, -13400], [-8500, -8100], [6400, -2000], [6000, 7300]], 7: [[-73500, 32200], [-56800, 44800], [-40200, 80200], [-30800, 50900], [50300, 21000]], 8: [[1400, 22300], [1300, -11800], [7800, 17100], [-4700, -8400], [16600, -15600], [8700, -21600]], 9: [[9100, -10300], [-15800, 12900], [6500, 24600], [-1600, 11000], [4900, 33100]]};
+// The same on level open ground, for a battle of the kind that is fought there (Ground.MISSIONS, flat): median slope 1–2.5°, looked for in the same way (2026-12-27).
+const GS_FLATS = {2: [[15000, -19500], [-10500, 28500], [27000, -28500], [9000, -10500], [-4500, -6000]], 6: [[6000, 7300], [-12000, 5900]]};
 const GS = Object.freeze({lean: 5/* degrees by which a walker stands bent over the legs it has lost (gsLean) */, step: 16/* m: the grid the ground is drawn on next to the eye (Gfx LAND) */, prey: 350/* m around a place in which a shot counts as aimed at it (gsPrey) */, full: [6, 10]/* vehicles drawn as their designs: on a phone, else */, men: [4, 5]/* soldiers a figure stands for: else, on a phone */, most: [260, 170], trees: [1500, 800],
  r: [14, 2600]/* m: how near and far the eye goes */, bolt: 900/* m/s, a vehicle's bolt as drawn */, shot: 420, lie: 45/* s the fallen lie */, near: 40, fly: 9000, high: 4200});
 const gsPhone = () => document.body.classList.contains('touch') || Math.min(innerWidth, innerHeight) < 600;
 const gsWrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a <= -Math.PI) a += 2 * Math.PI; return a; };
 const gsRnd = (a, b) => a + Math.random() * (b - a);
 // Where a battle on this kind of world is fought: {kind, uv: the land under the middle of its map} (uv null: the city's level deck); null: no such ground is drawn (a gas giant, or no 3D view).
-function gsSite(kind, seed) {
+function gsSite(kind, seed, flat = false) {
  if (!view?.gl || typeof Gfx.landAt !== 'function' || typeof view.setFigures !== 'function' || view.canFigures?.() === false) return null; if (kind === 0) return {kind, uv: null};
- const l = GS_SITES[kind]; return l && Gfx.LAND.kinds[kind] && trialPlaceCan() ? {kind, uv: l[(seed >>> 0) % l.length]} : null;
+ const l = flat && GS_FLATS[kind] || GS_SITES[kind]; return l && Gfx.LAND.kinds[kind] && trialPlaceCan() ? {kind, uv: l[(seed >>> 0) % l.length]} : null;
 }
 // The ground as Core asks for it (cfg.land): [height of the ground, of the water over it or null] at a place of the battle's map. What was worked out for a site is kept.
 const gsLands = new Map();
-function gsLand(kind, seed) {
- const s = gsSite(kind, seed); if (!s) return null; const key = kind + '|' + s.uv; let g = gsLands.get(key); if (!g) gsLands.set(key, g = {site: s, cells: new Map(), at: (x, y) => s.uv ? gsFloor(g, x, y) : [0, null]}); return g;
+const gsFlat = b => !!GD.MISSIONS[b?.mission]?.flat;
+function gsLand(kind, seed, flat = false) {
+ const s = gsSite(kind, seed, flat); if (!s) return null; const key = kind + '|' + s.uv; let g = gsLands.get(key); if (!g) gsLands.set(key, g = {site: s, cells: new Map(), at: (x, y) => s.uv ? gsFloor(g, x, y) : [0, null]}); return g;
 }
 // One point of the grid the ground is drawn on, and the ground between four of them.
 function gsCorner(g, a, b) {
@@ -20043,7 +20046,7 @@ function gsGround(x, y, far) { if (!gs.land?.site.uv) return 0; const s = gs.lan
 const GS_BORROWS = ['ground', 'landUV', 'sysKey', 'P', 't', 'fx', 'puffs', 'dying', 'wrecks', 'blasts', 'shocks', 'bolts', 'vbolts', 'cbolts', 'missiles', 'battle', 'asset', 'field', 'ruins', 'air0', 'low', 'turrets', 'booms', 'wounds', 'chart', 'foeCraft', 'ownCraft', 'foeMissiles', 'craftGhosts', 'cord', 'targets', 'drones', 'camF'];
 // b: the battle; o.sys: the description of the world for the 3D views (voySysDesc), without it a world of its kind. true: the scene is on.
 function gsOpen(b, o = {}) {
- if (gs.on) gsClose(); const kind = b?.map?.kind; if (trial.on || !view || renderHealth.lost || renderRetryTimer) return false; const land = gsLand(kind, b.seed); if (!land) return false;
+ if (gs.on) gsClose(); const kind = b?.map?.kind; if (trial.on || !view || renderHealth.lost || renderRetryTimer) return false; const land = gsLand(kind, b.seed, gsFlat(b)); if (!land) return false;
  const was = {cam: JSON.parse(JSON.stringify(view.cam)), off: [...view.off], scale: view.renderScale, sys: SYSTEMS.gs, trial: Object.fromEntries(GS_BORROWS.map(k => [k, trial[k]]))}, like = Object.values(SYSTEMS).find(s => s.key !== 'gs' && !s.noBody && s.planet?.kind === kind && !s.planet.ring);
  const S = o.sys || like || SYSTEMS.coruscant, sun = tv.norm(Array.isArray(S.sun) ? S.sun : S.sun?.dir || [-.384, .5, .776]);
  SYSTEMS.gs = {...S, key: 'gs', noBody: false, planet: {...S.planet, kind, look: S.planet.kind === kind ? S.planet.look : null}, sun: sun[1] > .25 ? sun : tv.norm([sun[0], .42, sun[2]])/* a battle is fought by day */};
@@ -20524,7 +20527,7 @@ function gdBattle(cfg, opt = {}) {
 // 2026-12-26 The battle in 3D on its world's land (gsOpen), or on the flat map: where there is no such view, or by the button.
 const gd3 = () => typeof gsOn === 'function' && gsOn();
 function gd3D(on) {
- const b = GV.b, el = GV.el;if (typeof gsOpen !== 'function' || !b || !el) return;let can = !!gsSite(b.map.kind, b.seed);
+ const b = GV.b, el = GV.el;if (typeof gsOpen !== 'function' || !b || !el) return;let can = !!gsSite(b.map.kind, b.seed, gsFlat(b));
  if (on && can && !gd3()) { try { can = gsOpen(b, {sys: GV.sys}); } catch (e) { console.error(e); gsClose(); can = false; }/* what it borrowed goes back */ if (can && !b.time) GV.speed = 1; else if (can) { const s = gdChosen(b);if (s.length && gs) { const m = [0, 1].map(k => s.reduce((n, u) => n + u.pos[k], 0) / s.length), d = u => Math.hypot(u.pos[0] - m[0], u.pos[1] - m[1]);gs.focus = [...s.reduce((p, u) => d(u) < d(p) ? u : p).pos];gs.h = null;gs.touched = 1; } } } else if (!on) gsClose();
  const t = el.querySelector('[data-gv="view3d"]'), z = el.querySelector('[data-gv="zoom"]');t.hidden = !can;t.textContent = T(gd3() ? '地図' : '3D');z.hidden = gd3();GV.z = 1;GV.pan = [0, 0];
 }
@@ -20705,13 +20708,18 @@ function gdMore(b, sel) {
  const l = sel.filter(u => u.form && u.line), host = sel.length === 1 ? gdHosts(b, sel[0]) : [];
  return `${GV.forms && (l.length || b.phase !== 'deploy')/* it stays open, whatever is chosen: the map keeps its size under the finger */ ? `<div class="gnd-more" role="group" aria-label="隊形"><span>隊形</span>${Object.entries(GD.FORMS).map(([k, t]) => `<button type="button" class="gnd-b" data-gv="form:${k}" aria-pressed="${l.length > 0 && l.every(u => u.form.want === k)}" ${l.length ? '' : 'disabled'}>${t}</button>`).join('')}</div>` : ''}${host.length ? `<div class="gnd-more" role="group" aria-label="付ける大隊"><span>付ける大隊</span>${host.map(([bi, t]) => `<button type="button" class="gnd-b" data-gv="host:${bi ?? ''}" aria-pressed="${(sel[0].bn ?? null) === bi}">${esc(t)}</button>`).join('')}</div>` : ''}`;
 }
+// What the battle is about, in the line over it: the three objectives, or the one that decides it (Ground.MISSIONS).
+function gdGoal(b) {
+ const o = b.goal && b.map.objectives[b.goal.obj];if (!o) return `目標 ${b.map.objectives.map(q => q.owner === 0 ? '■' : q.owner === 1 ? '□' : '－').join('')}`;
+ return b.goal.kind === 'behead' ? `司令部を狙う：${o.name}` : `奪う：${o.name} ${o.owner === 0 ? '■' : o.owner === 1 ? '□' : '－'}`;
+}
 function gdHud(full) {
  const b = GV.b, el = GV.el;if (!b || !el) return;const own = b.sides[0], foe = b.sides[1], q = s => el.querySelector(`[data-gv="${s}"]`);
  q('title').textContent = GV.title || `${b.planet.name || '惑星'}の地上戦`;
- q('sub').textContent = `自軍 ${gdF(own.faction)} · 敵軍 ${gdF(foe.faction)} · ${gdT(b.time)} / ${gdT(b.timeLimit)} · 目標 ${b.map.objectives.map(o => o.owner === 0 ? '■' : o.owner === 1 ? '□' : '－').join('')}${own.air.sorties ? ` · 航空支援 残り ${own.air.sorties - own.air.used}` : ''}`;
+ q('sub').textContent = `自軍 ${gdF(own.faction)} · 敵軍 ${gdF(foe.faction)} · ${gdT(b.time)} / ${gdT(b.timeLimit)} · ${gdGoal(b)}${own.air.sorties ? ` · 航空支援 残り ${own.air.sorties - own.air.used}` : ''}`;
  const sp = q('speed');if (sp && !GV.spectate && (full || sp.dataset.k !== `${GV.paused}${GV.speed}`)) { sp.dataset.k = `${GV.paused}${GV.speed}`; sp.innerHTML = `<button type="button" class="gnd-b" data-gv="pause" aria-pressed="${GV.paused}" aria-label="一時停止">${GV.paused ? '▶' : 'Ⅱ'}</button>${GD_SPEEDS.map(v => `<button type="button" class="gnd-b" data-gv="spd:${v}" aria-pressed="${!GV.paused && GV.speed === v}">${v}×</button>`).join('')}`; }
  const ban = q('banner'), att = b.sides.find(s => s.role === 'attack'), mineAttack = att?.id === 0 && !GV.spectate;
- if (b.phase === 'deploy' && mineAttack) { ban.hidden = false; ban.innerHTML = `${esc(T('降下地点：破線の帯（揚陸帯）沿いをタップして位置を決め、「作戦開始」を押します。'))}`; }
+ if (b.phase === 'deploy' && mineAttack) { ban.hidden = false; ban.innerHTML = `${esc(T(own.lift ? '降下地点：破線の帯（揚陸帯）沿いをタップして位置を決め、「作戦開始」を押します。' : '部隊は地上に並んでいます。「作戦開始」を押します。'))}`; }
  else if (GV.cmd === 'air' && !GV.spectate) { ban.hidden = false; ban.textContent = T('航空攻撃の地点をタップ（味方も巻き込みます）'); }
  else if (GV.cmd === 'guns' && !GV.spectate) { ban.hidden = false; ban.textContent = T('艦砲射撃の地点をタップ（味方も巻き込みます）'); }
  else if (GV.cmd === 'attack' && !GV.spectate) { ban.hidden = false; ban.textContent = T('攻撃する敵部隊をタップ'); }
@@ -20822,22 +20830,27 @@ document.addEventListener('click', e => {
 
 // ---------- the drill and the sandbox ground battle (PLAN-025 stage 7) ----------
 function gdDrillSetup(opt = {}) {
- const el = gdOpen('setup');if (!el) return;GV.setup = {game: opt.game || GV.setup?.game || 'drill', foe: GV.setup?.foe || 'cis', army: GV.setup?.army || '', foeArmy: GV.setup?.foeArmy || '', guard: GV.setup?.guard || 60, lead: GV.setup?.lead || 'assist', faction: opt.faction || GV.setup?.faction || 'republic', kind: opt.kind ?? GV.setup?.kind ?? 2, seed: GV.setup?.seed ?? 24, extra: {...(GV.setup?.extra || {}), ...(opt.extra || {})}};
+ const el = gdOpen('setup');if (!el) return;GV.setup = {game: opt.game || GV.setup?.game || 'drill', foe: GV.setup?.foe || 'cis', army: GV.setup?.army || '', foeArmy: GV.setup?.foeArmy || '', guard: GV.setup?.guard || 60, lead: GV.setup?.lead || 'assist', mission: GV.setup?.mission || '', faction: opt.faction || GV.setup?.faction || 'republic', kind: opt.kind ?? GV.setup?.kind ?? 2, seed: GV.setup?.seed ?? 24, extra: {...(GV.setup?.extra || {}), ...(opt.extra || {})}};
  gdSetupRender();
 }
 const GD_KINDS = {2: '温帯（草原と森）', 8: '密林', 6: '砂漠', 4: '氷原', 5: '岩石', 0: '都市惑星', 7: '海と島', 9: '火山'}/* 2026-12-26 the two were the wrong way round: Kamino and Scarif are 7, Mustafar is 9 */;
+// 2026-12-27 The kinds of battle between two battle groups (Ground.MISSIONS; '' is the landing for the three objectives), what each is about, and the lands a level field is found on.
+const GD_MISSIONS = {front: '両軍が全力で地上に並び、正面からぶつかる。隠れて近づくことはできない。', push: '平らな野原で、出せるだけの戦闘団をぶつけ合う。分離主義は、ほかの勢力より多くの兵を出す。', assault: '攻撃側が揚陸艇で降り、いちばん奥の目標を25分以内に奪って守る。一度に降ろせる兵は900名まで。ほかの場所の守備隊は、しばらく駆けつけない。', behead: '攻撃側が揚陸艇で降り、いちばん奥にいる敵の司令部を25分以内に倒す。一度に降ろせる兵は900名まで。ほかの場所の守備隊は、しばらく駆けつけない。'};
+const gdClashOpt = s => ({seed: s.seed, kind: s.kind, armies: [s.army, s.foeArmy], ...(s.mission ? {mission: s.mission} : {guard: s.guard / 100})});
+const gdKinds = s => s.game === 'clash' && GD.MISSIONS[s.mission]?.flat ? Object.keys(GD_KINDS).filter(k => GS_FLATS[k]) : Object.keys(GD_KINDS);
 // The designs whose battle records the exercise as it is set up needs; what an earlier choice brought in is let go.
-const gdNeeds = s => GD.recordsFor((s.game === 'clash' ? GD.clashConfig(s.faction, s.foe, {seed: s.seed, kind: s.kind, armies: [s.army, s.foeArmy], guard: s.guard / 100}) : GD.drillConfig({faction: s.faction, kind: s.kind, seed: s.seed, extra: s.extra})).sides.flatMap(q => q.forces));
+const gdNeeds = s => GD.recordsFor((s.game === 'clash' ? GD.clashConfig(s.faction, s.foe, gdClashOpt(s)) : GD.drillConfig({faction: s.faction, kind: s.kind, seed: s.seed, extra: s.extra})).sides.flatMap(q => q.forces));
 function gdSetupRender() {
  const el = GV.el, s = GV.setup;if (!el || GV.mode !== 'setup') return;
  for (const k of Object.keys(s.extra)) if (!R.VEHICLES[k]) delete s.extra[k];
+ if (!GD.MISSIONS[s.mission]) s.mission = '';{ const l = gdKinds(s);if (!l.includes(String(s.kind))) s.kind = +l[0]; }
  const clash = s.game === 'clash', opts = (list, at) => list.map(([k, n]) => `<option value="${esc(String(k))}" ${String(k) === String(at) ? 'selected' : ''}>${esc(n)}</option>`).join(''), facs = Object.entries(R.FACTIONS).map(([k, f]) => [k, f.name]);
  // 2026-12-26 Two battle groups against each other, each with its faction's way of war (Ground.ARMIES; docs/three-armies-2026-12-26.md).
  const groups = f => GD.armiesOf(f).map(k => [k, `${GD.ARMIES[k].name}（${GD.wayName(GD.ARMIES[k].way)}）`]), pick = (f, k) => GD.ARMIES[k] ? k : GD.armiesOf(f)[0];if (clash) { s.army = pick(s.faction, s.army);s.foeArmy = pick(s.foe, s.foeArmy); }
  const tell = k => { const r = GD.makeArmy('empire', k), n = {};let men = 0;for (const b of r.battalions) for (const c of b.companies) { men += c.troops;for (const [v, m] of Object.entries(c.vehicles)) n[v] = (n[v] || 0) + m; }return `<b>${esc(GD.ARMIES[k].name)}</b><br>${esc(GD_WAYS[GD.ARMIES[k].way])}<br>${esc(`兵員 ${num(men)} 名 · 車両 · ${Object.entries(n).map(([v, m]) => `${R.VEHICLES[v]?.name || v} ${m}`).join(' · ')}`)}`; };
- el.innerHTML = `<header class="gnd-top"><div class="gnd-t"><h2>地上戦演習</h2><small>${clash ? '戦闘団どうしの戦い。攻撃側が揚陸艇で降り、3つの目標を奪う' : '大隊を揚陸艇で降ろし、仮想敵が守る3つの目標を奪う'}</small></div><button type="button" class="gnd-b" data-gdsx="close">閉じる</button></header>
-  <div class="gnd-body"><div class="gnd-grid"><label>演習の種類<select data-gds="game">${opts([['drill', '基本の演習'], ['clash', '戦闘団どうしの戦い']], s.game)}</select></label><label>${clash ? '攻撃側の陣営' : '陣営'}<select data-gds="faction">${opts(facs, s.faction)}</select></label>${clash ? `<label>攻撃側の戦闘団<select data-gds="army">${opts(groups(s.faction), s.army)}</select></label><label>防御側の陣営<select data-gds="foe">${opts(facs, s.foe)}</select></label><label>防御側の戦闘団<select data-gds="foeArmy">${opts(groups(s.foe), s.foeArmy)}</select></label><label>防御側の規模<select data-gds="guard">${opts([[40, '4割'], [60, '6割'], [100, '全部']], s.guard)}</select></label><label>自軍の指揮<select data-gds="lead">${opts([['assist', '命じない部隊はAIが動かす'], ['ai', 'すべてAIに任せる'], ['hand', 'すべて自分で命じる']], s.lead)}</select></label>` : ''}<label>地形<select data-gds="kind">${opts(Object.entries(GD_KINDS), s.kind)}</select></label><label>乱数シード<input type="number" data-gds="seed" value="${s.seed}" min="1" max="999999"></label></div>
-  ${clash ? `<p class="note">${tell(s.army)}</p><p class="note">${tell(s.foeArmy)}</p>` : `<p class="note">演習部隊：${esc(R.REGIMENT_TEMPLATES[s.faction].name)}の1個大隊（4個中隊と所属車両）。LAAT/i 12機・LAAT/c 2機で降下し、航空支援は3回。仮想敵は3個中隊・戦車2両・陣地1か所。手順（展開・移動・攻撃・車両への命令・航空支援・目標奪取）を順に試します。</p>`}
+ el.innerHTML = `<header class="gnd-top"><div class="gnd-t"><h2>地上戦演習</h2><small>${clash ? s.mission ? '戦闘団どうしの戦い' : '戦闘団どうしの戦い。攻撃側が揚陸艇で降り、3つの目標を奪う' : '大隊を揚陸艇で降ろし、仮想敵が守る3つの目標を奪う'}</small></div><button type="button" class="gnd-b" data-gdsx="close">閉じる</button></header>
+  <div class="gnd-body"><div class="gnd-grid"><label>演習の種類<select data-gds="game">${opts([['drill', '基本の演習'], ['clash', '戦闘団どうしの戦い']], s.game)}</select></label><label>${clash ? '攻撃側の陣営' : '陣営'}<select data-gds="faction">${opts(facs, s.faction)}</select></label>${clash ? `<label>戦い方<select data-gds="mission">${opts([['', '上陸（3つの目標）'], ...Object.entries(GD.MISSIONS).map(([k, m]) => [k, m.name])], s.mission)}</select></label><label>攻撃側の戦闘団<select data-gds="army">${opts(groups(s.faction), s.army)}</select></label><label>防御側の陣営<select data-gds="foe">${opts(facs, s.foe)}</select></label><label>防御側の戦闘団<select data-gds="foeArmy">${opts(groups(s.foe), s.foeArmy)}</select></label>${s.mission ? '' : `<label>防御側の規模<select data-gds="guard">${opts([[40, '4割'], [60, '6割'], [100, '全部']], s.guard)}</select></label>`}<label>自軍の指揮<select data-gds="lead">${opts([['assist', '命じない部隊はAIが動かす'], ['ai', 'すべてAIに任せる'], ['hand', 'すべて自分で命じる']], s.lead)}</select></label>` : ''}<label>地形<select data-gds="kind">${opts(Object.entries(GD_KINDS).filter(([k]) => gdKinds(s).includes(k)), s.kind)}</select></label><label>乱数シード<input type="number" data-gds="seed" value="${s.seed}" min="1" max="999999"></label></div>
+  ${clash ? `${s.mission ? `<p class="note">${esc(GD_MISSIONS[s.mission])}</p>` : ''}<p class="note">${tell(s.army)}</p><p class="note">${tell(s.foeArmy)}</p>` : `<p class="note">演習部隊：${esc(R.REGIMENT_TEMPLATES[s.faction].name)}の1個大隊（4個中隊と所属車両）。LAAT/i 12機・LAAT/c 2機で降下し、航空支援は3回。仮想敵は3個中隊・戦車2両・陣地1か所。手順（展開・移動・攻撃・車両への命令・航空支援・目標奪取）を順に試します。</p>`}
   <div class="gnd-acts"><button type="button" class="gnd-b pri" data-gdsx="play">演習を始める</button><button type="button" class="gnd-b" data-gdsx="auto">自動で決着</button></div></div>`;
  const need = gdNeeds(s);gdLetGo(need);gdBodies(need);
 }
@@ -20851,10 +20864,10 @@ document.addEventListener('click', e => {
  if (a === 'close') { gdClose(); return; }
  const need = gdNeeds(s);gdLetGo(need);
  gdWhenBuilt(() => {
- const land = typeof gsLand === 'function' ? gsLand(+s.kind, s.seed) : null, cfg = GD.drillConfig({faction: s.faction, kind: s.kind, seed: s.seed, extra: s.extra, planetName: GD_KINDS[s.kind] + 'の演習場', ...(land ? {land} : {})});
+ const land = typeof gsLand === 'function' ? gsLand(+s.kind, s.seed, s.game === 'clash' && !!GD.MISSIONS[s.mission]?.flat) : null, cfg = GD.drillConfig({faction: s.faction, kind: s.kind, seed: s.seed, extra: s.extra, planetName: GD_KINDS[s.kind] + 'の演習場', ...(land ? {land} : {})});
   if (s.game === 'clash') {
-  const c = GD.clashConfig(s.faction, s.foe, {seed: s.seed, kind: s.kind, armies: [s.army, s.foeArmy], guard: s.guard / 100, planetName: GD_KINDS[s.kind] + 'の演習場', land}), me = c.sides[0];me.ai = s.lead === 'ai';me.assist = s.lead === 'assist';
-  const b = gdBattle(c, {title: '戦闘団どうしの戦い'});if (b && a === 'auto') GD.autoResolve(b);return;
+  const c = GD.clashConfig(s.faction, s.foe, {...gdClashOpt(s), planetName: GD_KINDS[s.kind] + 'の演習場', land}), me = c.sides[0];me.ai = s.lead === 'ai';me.assist = s.lead === 'assist';
+  const b = gdBattle(c, {title: s.mission ? GD.MISSIONS[s.mission].name : '戦闘団どうしの戦い'});if (b && a === 'auto') GD.autoResolve(b);return;
  }
  const b = gdBattle(cfg, {drill: true, title: '地上戦演習'});if (b && a === 'auto') { GD.autoResolve(b); }
  }, () => GV.mode === 'setup' && GV.setup === s, need);
