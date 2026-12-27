@@ -20,6 +20,9 @@ test('the main hangar opens aft and down in the end of the keel, and one hangar 
  for(const h of d.hatches){const bay=d.parts.find(q=>q.id===h.bay);assert.equal(bay.k,'hangar');assert.equal(bay.airRole,'flight');}
  assert.equal(p.mouths.length,3);const u={p,pos:[0,0,0],yaw:0};for(const q of p.mouths){assert.equal(R.mouthWay(u,q)||null,null,'a clear way out');assert.equal(R.gateDist(u,q),700);}
 });
+test('the after guns look outboard, each to its own side, and the forward ones ahead',()=>{
+ for(const f of d.fits.filter(f=>f.k==='triple70'||f.k==='twin40Dome')){const side=Math.sign(f.p[2]),aft=f.k==='triple70'?f.p[0]<300:f.n[1]>0,yaw=f.assetYaw||0;if(aft)assert.ok(yaw*side>=75,`${f.k} at ${f.p.map(Math.round)}: ${yaw}`);else assert.equal(yaw,0);assert.equal(f.float,false);}
+});
 test('five main nozzles in a row and one pod under each wing, all driven, and the masses balance the pictures\' hull',()=>{
  const E=d.parts.filter(q=>q.k==='engine');assert.equal(E.length,7);const main=E.filter(q=>/主機/.test(q.label)).sort((a,b)=>a.c[2]-b.c[2]);main.forEach((q,i)=>near(q.c[2],[-140.3,-70.8,0,70.8,140.3][i],.5,'main nozzle '+i));
  for(const q of E)assert.equal(d.parts.find(o=>o.id===q.machineryId)?.k,'engineCore',q.label);
