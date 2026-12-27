@@ -36,6 +36,14 @@ test('a shell shot down bursts in the air and not on the ground; one that comes 
  }
 });
 
+test('a shell whose end the battle never tells comes down by itself, and one of a ship goes by its own time', () => {
+ // The battle was decided while it was on its way: the battle's clock stands still, the picture's goes on.
+ const b = small(), T0 = b.time;x.sh = {side: 0, by: 'u1', dir: 0, at: [2400, 700], t0: T0, t: T0 + 19.4, wide: 1.5, lob: {a: [600, 700], th: 1, v: 120}};b.shells = [x.sh];b.fx = [];trial.bolts = [];run('gs.time=sh.t0;gsShells()');b.time = T0 + 10;b.result = {winner: 0};
+ run('gs.time=sh.t0+20.1');assert.equal(run('gsShell(trial.bolts[0])'), false);assert.equal(run('fxCount.fxBlast'), 1);assert.equal(run('fxCount.fxHit'), 1);
+ // A bolt of a ship overhead (no lob) strikes at s.t itself, as before.
+ trial.bolts = [];x.sh = {side: 0, ship: 's', dir: 1, at: [1400, 700], t0: T0, t: T0 + 6.4};b.shells = [x.sh];run('gs.time=sh.t0;gsShells();gs.time=sh.t-.01');assert.equal(run('gsShell(trial.bolts[0])'), true);run('gs.time=sh.t+.01');assert.equal(run('gsShell(trial.bolts[0])'), false);assert.equal(run('fxCount.fxBlast'), 2);trial.bolts = [];b.shells = [];run('gsClose()');
+});
+
 test('the battle says of a thrown shell that it was shot down, and it does no harm', () => {
  const b = clash('empire', 'cis'), all = new Set();let marks = 0;for (let i = 0; i < 60; i++) { G.step(b, 1);for (const s of b.shells || []) all.add(s);marks += b.fx.filter(f => f.k === 'x' && f.t === b.time).length; }
  const down = [...all].filter(s => s.down);assert.ok(marks > 0);assert.equal(down.length, marks);assert.equal(down.length, b.shotDown[0][1] + b.shotDown[1][1]);
