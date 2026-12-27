@@ -22,7 +22,8 @@ test('the designs are whole: vehicles of their side, with no riders in them', ()
 });
 test('a battle asks for the records of its own vehicles only', () => {
  const of = (a, d, i) => plain(G.recordsFor(G.clashConfig(a, d, {armies: i || []}).sides.flatMap(s => s.forces))).sort();
- assert.deepEqual(of('empire', 'cis'), ['aat', 'at_at', 'at_st', 'dsd1', 'ig_227', 'mtt', 'og_9']);assert.deepEqual(of('republic', 'cis'), ['aat', 'at_rt', 'at_te', 'barc_speeder', 'dsd1', 'ig_227', 'mtt', 'og_9', 'tx_130']);
+ // 2026-12-27 each army's own companies (docs/army-doctrine-2026-12-27.md): the walkers' regiment has AT-ACTs, AT-ST/As and AT-SWs, the Republic's battalion AV-7s
+ assert.deepEqual(of('empire', 'cis'), ['aat', 'at_act', 'at_at', 'at_st', 'at_st_a', 'at_sw', 'dsd1', 'ig_227', 'mtt', 'og_9']);assert.deepEqual(of('republic', 'cis'), ['aat', 'at_rt', 'at_te', 'av_7', 'barc_speeder', 'dsd1', 'ig_227', 'mtt', 'og_9', 'tx_130']);
  assert.deepEqual(plain(G.recordsFor(['t2b', 'atst', 'atst', 'none', {kind: 'inf'}])), ['at_st']);assert.deepEqual(plain(G.recordsFor(['dv_aat'])), ['aat']);
 });
 test('the page fetches what is asked for once, and lets go of what the next battle does not need', async () => {
