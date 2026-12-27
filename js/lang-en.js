@@ -13159,3 +13159,10 @@ Object.assign(root.KS_EN.terms,{
  "撃ち方の細かい設定（照射の長さ、撃つ間隔、弾の重さ）は、設置した砲を選んで「撃ち方」で変えられます。": "To change how it fires (burn time, time between shots, slug mass), select the placed gun and open “How It Fires”."
  });
 })(typeof window==="undefined"?globalThis:window);
+// <storage-box-height-2026-12-27> A zone's box that stands out of the ship (docs/storage-box-height-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "甲板の高さに伸ばすと船体の外へ出るので、置いたままの高さにしています。": "Raised to the decks' height it would stand out of the hull, so it keeps the height it was placed with.",
+ "区画の箱が船体の外へはみ出しています：{0}。はみ出した分は容積に入りません。箱を小さくするか、内側へ動かしてください。": "Zone boxes stand out of the hull: {0}. The part outside adds no room. Make the box smaller or move it inward."
+ });
+})(typeof window==="undefined"?globalThis:window);
