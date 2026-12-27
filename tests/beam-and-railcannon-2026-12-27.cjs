@@ -16,11 +16,11 @@ test('a beam pours out what the tube saves up, in packets of a shot each',()=>{
 });
 
 test('a railcannon: speed and energy by bore, barrel and slug, more of it lost the faster it is',()=>{
- const ref=C.railFigures(.3,8),r=gun(.3,8,{mode:'rail'}),q=r.gunRule;assert.equal(r.name,'レールキャノン');rel(q.shotKt,8000,1e-9);near([ref.mps/1000],[6],.05);rel(ref.joules,ref.slugKg*ref.mps**2/2);
+ const ref=C.railFigures(.3,8),r=gun(.3,8,{mode:'rail'}),q=r.gunRule;assert.equal(r.name,'レールキャノン');rel(q.rail.moveKt,8000,1e-9);rel(q.shotKt,8000+q.rail.shell.warKt,1e-9);/* 2026-12-27 docs/railcannon-shells-2026-12-27.md: its motion is what it was, the proton warhead comes on top */near([ref.mps/1000],[6],.05);rel(ref.joules,ref.slugKg*ref.mps**2/2);
  // The work of the magnetic pressure along the barrel is the energy of motion and what is lost.
  rel(ref.joules/ref.eff,4.94e9*Math.PI/4*.09*8,1e-9);
  const light=gun(.3,8,{mode:'rail',slugK:.4}).gunRule,heavy=gun(.3,8,{mode:'rail',slugK:3}).gunRule,long=gun(.3,16,{mode:'rail'}).gunRule;
- assert.ok(light.rail.mps>q.rail.mps&&q.rail.mps>heavy.rail.mps);assert.ok(light.rangeM>q.rangeM&&q.rangeM>heavy.rangeM);assert.ok(light.shotKt<q.shotKt&&q.shotKt<heavy.shotKt);assert.ok(light.heatFrac>q.heatFrac&&q.heatFrac>heavy.heatFrac);assert.ok(long.shotKt>q.shotKt&&long.rail.mps>q.rail.mps);
+ assert.ok(light.rail.mps>q.rail.mps&&q.rail.mps>heavy.rail.mps);assert.ok(light.rangeM>q.rangeM&&q.rangeM>heavy.rangeM);assert.ok(light.rail.moveKt<q.rail.moveKt&&q.rail.moveKt<heavy.rail.moveKt);assert.ok(light.heatFrac>q.heatFrac&&q.heatFrac>heavy.heatFrac);assert.ok(long.rail.moveKt>q.rail.moveKt&&long.rail.mps>q.rail.mps);
  rel(r.power,8000/1e9*TT/ref.eff/6);rel(q.heatFrac,1-ref.eff);near([C.gunShotShare(q,q.rangeM*.99)],[1],1e-6,'a slug keeps its energy');assert.equal(C.gunShotShare(q,q.rangeM),0);
 });
 
@@ -28,8 +28,8 @@ test('a gun without a mode is what it was; an ion gun stays one; the settings ar
  for(const fire of [undefined,{},{hz:1.5,color:'red'}]){const s=gun(.3,3,fire);assert.equal(s.gunMode,undefined);assert.equal(s.name,C.FITS.claser.name);assert.ok(!('mode' in s.gunRule));}
  assert.ok(gun(.2,2,{mode:'beam'},{ionBoxM3:.5}).ion>0);
  const n=w=>{const v=C.normalizeFire('claser',w);return v&&plain(v);};
- assert.deepEqual(n({mode:'beam',burnS:99,everyS:1e9,slugK:2,hz:2,color:'blue',group:2}),{group:2,color:'blue',mode:'beam',burnS:6,everyS:60});assert.deepEqual(n({mode:'rail',slugK:.01,burnS:2,everyS:.1}),{mode:'rail',everyS:2,slugK:.4});assert.equal(n({mode:'x'}),undefined);assert.deepEqual(n({mode:'beam',burnS:NaN}),{mode:'beam'});
- const w=smallWalker(C),f=w.s.fits.find(f=>f.id===w.low[0]);f.fire={mode:'rail',slugK:2,everyS:4};settled(C,w.s);const back=C.deserialize(JSON.parse(JSON.stringify(C.serialize(w.s)))),g=back.fits.find(q=>q.fire?.mode==='rail');assert.ok(g);assert.deepEqual(plain(g.fire),{mode:'rail',everyS:4,slugK:2});
+ assert.deepEqual(n({mode:'beam',burnS:99,everyS:1e9,slugK:2,hz:2,color:'blue',group:2}),{group:2,color:'blue',mode:'beam',burnS:6,everyS:60});assert.deepEqual(n({mode:'rail',slugK:.01,burnS:2,everyS:.1}),{mode:'rail',everyS:2,slugK:.4,shell:'proton'}/* the shell is always written out */);assert.equal(n({mode:'x'}),undefined);assert.deepEqual(n({mode:'beam',burnS:NaN}),{mode:'beam'});
+ const w=smallWalker(C),f=w.s.fits.find(f=>f.id===w.low[0]);f.fire={mode:'rail',slugK:2,everyS:4};settled(C,w.s);const back=C.deserialize(JSON.parse(JSON.stringify(C.serialize(w.s)))),g=back.fits.find(q=>q.fire?.mode==='rail');assert.ok(g);assert.deepEqual(plain(g.fire),{mode:'rail',everyS:4,slugK:2,shell:'proton'});
  // Built in at a slant it looks along its own line; a laser still looks ahead.
  const at=fire=>C.fitFrameOf({k:'claser',a:2,n:[0,1,0],frameForward:[.8,.6,0],fire});near(at({mode:'beam'}).fw,[.8,.6,0],1e-9);near(at({mode:'beam'}).up,[-.6,.8,0],1e-9);near(at(undefined).fw,[1,0,0],1e-9);
 });
@@ -88,6 +88,6 @@ test('every new text reads in English',()=>{
  const x=vm.createContext({console,navigator:{language:'en-US'}});for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),x,{filename:f});const I=x.KSI18n,jp=/[぀-ヿ㐀-鿿]/,ok=s=>{const o=I.t(s);assert.doesNotMatch(o,jp,s+' => '+o);};
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),cut=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i);assert.ok(i>=0&&j>i,a);return app.slice(i,j);},a=vm.createContext({C,num:(v,d=0)=>v.toLocaleString('en-US',{maximumFractionDigits:d}),esc:String,slider:(id,label,v,lo,hi,st,out)=>`<i>${label}</i><i>${out}</i>`,fireSwitch:(k,rows,cur,name)=>`<i>${name}</i>`+rows.map(r=>`<i>${r[1]}</i>`).join('')});
  vm.runInContext(cut('const gunYieldText=','function craftLaserSummary(')+cut('function gunModeEditor(','function fireEditorHTML('),a);
- for(const [boreM,barrelM,fire]of [[.1,1.6,{mode:'beam'}],[.675,40,{mode:'beam',burnS:3,everyS:15}],[.28,8,{mode:'rail'}],[.07,2,{mode:'rail',slugK:2.5}],[.2,2,{}]]){a.f={k:'claser',a:2,boreM,barrelM,fire};for(const t of vm.runInContext('gunModeEditor(f,f.fire)',a).split(/<[^>]*>/))if(t.trim())ok(t.trim());}
+ for(const [boreM,barrelM,fire]of [[.1,1.6,{mode:'beam'}],[.675,40,{mode:'beam',burnS:3,everyS:15}],[.28,8,{mode:'rail'}],[.07,2,{mode:'rail',slugK:2.5}],[.28,8,{mode:'rail',shell:'solid'}],[.5,5,{mode:'howitzer'}],[.2,2,{}]]){a.f={k:'claser',a:2,boreM,barrelM,fire};for(const t of vm.runInContext('gunModeEditor(f,f.fire)',a).split(/<[^>]*>/))if(t.trim())ok(t.trim());}
  for(const m of Object.values(C.GUN_MODE_NAMES)){ok(m.name);ok(m.short);}ok(C.PARTS.droidbrain.desc);ok('ドロイド制御中枢が標準（一辺 0.34 m）より小さいため、命中が 35% に下がります。');ok('標準は一辺 0.34 m です。大きいほど、よく見え、砲の照準も受け持ち、電力を多く使います。小さいと命中が落ちます。');
 });
