@@ -16924,7 +16924,7 @@ function voyForceTree(sys) {
 // Disabled ships holding a group: recovered — sent back to the yards by the
 // fleet train, or taken in tow — or scuttled (a second tap confirms).
 function voyDisabledHTML(list, head) {
- const w = voy.w;if (!list.length) return '';const armed = id => voy.scuttleArm === id && performance.now() < (voy.scuttleAt || 0);
+ const w = voy.w;list = list.filter(u => !u.judged);if (!list.length) return '';const armed = id => voy.scuttleArm === id && performance.now() < (voy.scuttleAt || 0);
  return `<div class="vs-dis">${head !== false ? `<p class="vs-sub bad">航行不能艦 ${list.length} 隻：回収か自沈をするまで、この任務群はジャンプできません</p>` : ''}${list.map(u => { const why = R.recoverCheck(w, u), tw = u.towedBy ? [] : voyTowers(u).filter(x => !x.tractor?.lock); return `<div class="vs-disrow"><p><b>${esc(u.name)}</b><small>${esc(u.out || '')}${u.fall ? ` · 落下中（−${(Math.max(0, -u.pos[1]) / 1000).toFixed(1)} km）` : ''}${u.towedBy ? ' · 牽引中' : ''}</small></p><div class="vs-acts"><button type="button" class="btn sm" data-vrec="${u.id}" ${why ? 'disabled' : ''}>後方へ回収</button>${tw.length ? `<button type="button" class="btn sm" data-vtrq="tow:${u.id}">牽引で回収（${esc(tw[0].name)}）</button>` : ''}<button type="button" class="btn sm ${armed(u.id) ? 'warn' : 'ghost'}" data-vscuttle="${u.id}">${armed(u.id) ? '自沈を確定' : '自沈'}</button></div><p class="note">${why ? esc(why) : `後方へ回収すると約 ${Math.round(R.rearSeconds(u) / 60)} 分で修理を終え、母港で戦列に復帰します。`}${u.fall && !u.towedBy ? ' 放置すると大気圏に落下して失われます。' : ''}</p></div>`; }).join('')}</div>`;
 }
 // 2026-12-10 #97 g (user「自沈か分離どちらかを選ぶ」): a ship that cannot come about to the jump vector (its engines can no longer turn it)
@@ -17793,6 +17793,7 @@ function voyOrdersClose() {
 // missiles and squadrons come back at it. The rest of the world keeps running
 // on the same clock, at real speed while flying.
 async function voyPilot(id) {
+ if (voy.camp && camp.stage === 'mock' && !voy.w.exercise) { toast('操艦は演習が始まってからできます'); return; }
  const w = voy.w, u = w.units.get(id);if (!u || !R.alive(u) || u.out || u.sys == null) { toast('この艦は操艦できません'); return; }
  if(u.jump||u.hyperBurst){toast('発進準備中の艦は操艦できません。準備を取り消すか、3D視点で追尾してください。');return;}
  voyStop3D();voy.orders = false, voyOver3D(false);$('#voyage').hidden = false;voyToast(true);
@@ -18700,6 +18701,7 @@ function voySpectateCmd(c) {
 // Keys in the 3D view: Space pauses, 1–5 set the clock, M (or Esc) opens the
 // maps, ←/→ step through the ships, V switches the camera, H takes a picture.
 function voySpectateKey(e) {
+ if (voy.camp && (camp.fly || !$('#campSheet')?.hidden && $('#campSheet'))) return false;
  const k = e.code;
  if (k === 'Space') { voySpectateCmd('speed:' + (voy.speed ? 0 : voy.lastSpeed || 1)); return true; }
  if (/^Digit[1-7]$/.test(k)) { voySpectateCmd('speed:' + VOY_SPEEDS[+k.slice(5) - 1]); return true; }
@@ -19654,8 +19656,10 @@ function msEditDone() {
 const CAMP_KEY = 'yard.campaign.v1', CAMP_STAGES = {assign: campAssign, helm: campHelm, mock: campMock};
 const camp = {on: false, slot: null, st: null, stage: null, fly: null, talk: null, timer: 0, ready: false, busy: false, sure: null, note: '', yaw: 0, record: null};
 function campSlots() { try { const d = R.storedDesignsIn(JSON.parse(LS.get(CAMP_KEY) || 'null')); return Array.from({length: R.CAMPAIGN_SLOTS}, (_, i) => { try { return d?.slots?.[i] ? R.normalizeCampaign(d.slots[i]) : null; } catch (e) { return null; } }); } catch (e) { return Array(R.CAMPAIGN_SLOTS).fill(null); } }
+// A slot that cannot be read (damaged, or from a newer version) is kept as it is and written over only after the same second press as any other.
+function campRaw() { try { const d = R.storedDesignsIn(JSON.parse(LS.get(CAMP_KEY) || 'null')), a = Array.isArray(d?.slots) ? d.slots : [];return Array.from({length: R.CAMPAIGN_SLOTS}, (_, i) => a[i] && typeof a[i] === 'object' ? a[i] : null); } catch (e) { return Array(R.CAMPAIGN_SLOTS).fill(null); } }
 function campWrite(slots) { return LS.set(CAMP_KEY, JSON.stringify(R.storedDesignsOut({version: 1, slots}))); }
-function campSave(slot, st) { const all = campSlots();all[slot] = {...st, saved: Date.now()};const ok = campWrite(all);if (!ok) toast('このブラウザではキャンペーンを保存できませんでした');return ok; }
+function campSave(slot, st) { const all = campRaw();all[slot] = {...st, saved: Date.now()};const ok = campWrite(all);if (!ok) toast('このブラウザではキャンペーンを保存できませんでした');return ok; }
 const campStageName = k => R.CAMPAIGN_STAGE_INFO[k]?.name || '', campReady = k => !!R.CAMPAIGN_STAGE_INFO[k]?.ready;
 const campWhen = t => t ? new Date(t).toLocaleString(I18N?.locale || 'ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
 
@@ -19665,10 +19669,10 @@ function campTitleRender() {
  if (c) { c.disabled = !any; const t = $('#campSaved'); if (t) t.textContent = any ? '保存したところから再開する' : '保存されたキャンペーンはありません'; }
 }
 function campPanelHTML() {
- const cont = camp.page === 'continue', slots = campSlots(), next = campStageName(R.CAMPAIGN_STAGES.find(k => !campReady(k)));
+ const cont = camp.page === 'continue', slots = campSlots(), raw = campRaw(), next = campStageName(R.CAMPAIGN_STAGES.find(k => !campReady(k)));
  const row = (st, i) => {
   const n = `記録 ${i + 1}`, play = st && campReady(st.stage), sure = camp.sure;
-  if (!cont) return `<li><div><b>${n}</b><small>${st ? `${esc(campStageName(st.stage))} · ${campWhen(st.saved)}` : '空き'}</small></div><button type="button" class="btn sm${st ? '' : ' primary'}" data-camp="start:${i}">${st ? sure === 'start:' + i ? 'もう一度押すと上書き' : '上書きして始める' : 'ここで始める'}</button></li>`;
+  if (!cont) return `<li><div><b>${n}</b><small>${st ? `${esc(campStageName(st.stage))} · ${campWhen(st.saved)}` : raw[i] ? '読み込めない記録' : '空き'}</small></div><button type="button" class="btn sm${raw[i] ? '' : ' primary'}" data-camp="start:${i}">${raw[i] ? sure === 'start:' + i ? 'もう一度押すと上書き' : '上書きして始める' : 'ここで始める'}</button></li>`;
   if (!st) return '';
   return `<li><div><b>${n}</b><small>${play ? `次は ${esc(campStageName(st.stage))}` : '用意されている段階を終えています'} · ${campWhen(st.saved)}</small></div><div class="camp-acts">${play ? `<button type="button" class="btn sm primary" data-camp="load:${i}">再開</button>` : ''}<button type="button" class="btn sm ghost" data-camp="del:${i}">${sure === 'del:' + i ? 'もう一度押すと消去' : '消去'}</button></div>
    ${st.done.filter(campReady).length ? `<div class="camp-again"><span>もう一度遊ぶ</span>${st.done.filter(campReady).map(k => `<button type="button" class="btn sm ghost" data-camp="play:${i}:${k}">${esc(campStageName(k))}</button>`).join('')}</div>` : ''}${st.flags.mock ? `<p class="note">${esc(campRecordText(st.flags.mock))}</p>` : ''}</li>`;
@@ -19682,8 +19686,8 @@ function campPanelHTML() {
 function campTitleAct(a, b) {
  const [k, i, stage] = a.split(':'), slot = +i, st = i != null ? campSlots()[slot] : null, was = camp.sure;camp.sure = null;
  if (k === 'new' || k === 'continue') { const same = titleState.panel === 'campaign' && camp.page === k; camp.page = k; titleState.panel = same ? null : 'campaign'; renderTitle(); return; }
- if ((k === 'start' && st || k === 'del') && was !== a) { camp.sure = a; renderTitle(); return; }
- if (k === 'del') { const all = campSlots(); all[slot] = null; campWrite(all); if (!all.some(Boolean)) titleState.panel = null; renderTitle(); return; }
+ if ((k === 'start' && campRaw()[slot] || k === 'del') && was !== a) { camp.sure = a; renderTitle(); return; }
+ if (k === 'del') { const all = campRaw(); all[slot] = null; campWrite(all); if (!campSlots().some(Boolean)) titleState.panel = null; renderTitle(); return; }
  if (k === 'start') { const s = R.campaignNew(Date.now()); s.log.push({t: Date.now(), text: 'キャンペーン開始'}); campSave(slot, s); campOpen(slot, s, s.stage); return; }
  if (!st) return;if (k === 'load') campOpen(slot, st, st.stage);else if (k === 'play') campOpen(slot, st, stage);
 }
@@ -19704,7 +19708,7 @@ async function campOpen(slot, st, stage) {
   Object.assign(camp, {on: true, slot, st, stage, fly: null, talk: null, ready: false, note: '', record: null, field: false});
   if (st.stage === stage) campSave(slot, st);
   const w = R.campaignWorld(st, stage, campDesign);w.onHit = voyOnHit;
-  voy.setup = voy.setup || voyNewSetup();voy.w = w;voy.speed = 1;voy.seenEv = 0;voy.notes = [];voy.sel = {group: null, ctg: null, sys: null, dest: null, units: [], wing: null, foe: null};voy.cmd = null;voy.ops.fitted = false;voy.tac = {sys: null, c: [0, 0], mpp: 300, fitted: false};voy.result = null;voy.resultDismissed = false;
+  voy.w = w;voy.speed = 1;voy.seenEv = 0;voy.notes = [];voy.sel = {group: null, ctg: null, sys: null, dest: null, units: [], wing: null, foe: null};voy.cmd = null;voy.ops.fitted = false;voy.tac = {sys: null, c: [0, 0], mpp: 300, fitted: false};voy.result = null;voy.resultDismissed = false;
   voyOpen('ops');voy.camp = camp;voyShow('ops');vtut.foeSys = w.campaign.field;
   clearInterval(camp.timer);camp.timer = setInterval(campTick, 200);
   if (voyCan3D()) await voyEnter3D();if (voy.w !== w) return;
@@ -19713,7 +19717,7 @@ async function campOpen(slot, st, stage) {
  finally { if (camp.runs === run) camp.busy = false; }
 }
 function campLeave(title = true) {
- clearInterval(camp.timer);camp.timer = 0;camp.fly = null;campHush();campSheet(null);vtutStop();document.body.classList.remove('camp-fly');
+ clearInterval(camp.timer);camp.timer = 0;camp.fly = null;campHush();campSheet(null);vtutStop();document.body.classList.remove('camp-fly', 'camp-dark');
  if (voy.w) { voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; }voy.result = null;voy.camp = null;camp.on = false;$('#voySheet').hidden = true;voyClose();if (title) campTitle();
 }
 // The stage is done: the campaign moves on and is saved; one that has been played again leaves the campaign where it stands.
@@ -19762,17 +19766,17 @@ function campCamera(c, dt) {
  c.target = tv.sub(look, trial.P);c.r = r;c.ph = Math.acos(C.clamp(loc[1], -1, 1));c.th = Math.atan2(loc[2], loc[0]);c.near = Math.min(4, r * .02);c.far = 90000;
 }
 async function campAssign(w) {
- if (!voy3D()) { await campSay(CAMP_LINES.arrive); campDone('assign', '共同実験任務群に着任'); campNext('helm'); return; }
+ if (!voy3D()) { await campSay(CAMP_LINES.arrive); if (voy.w !== w) return; campDone('assign', '共同実験任務群に着任'); campNext('helm'); return; }
  const flag = campFlag();camp.fly = {k: 0, t: 0, dur: 0, from: null, now: null};document.body.classList.add('camp-fly');
  await campSay(CAMP_LINES.arrive, i => { campFlyTo(Math.min(i, CAMP_RIDE.length - 2)); if (i >= 4) flag.hatchHeld = true; }, '着艦へ');if (voy.w !== w || !camp.fly) return;flag.hatchHeld = true;
  campFlyTo(CAMP_RIDE.length - 1, 4);camp.fly.land = true;await campUntil(() => voy.w !== w || !camp.fly || camp.fly.t > 3.4, 9000);if (voy.w !== w || !camp.fly) return;
  document.body.classList.add('camp-dark');await new Promise(r => setTimeout(r, 900));
- flag.hatchHeld = false;camp.fly = null;if (view) { delete view.cam.near; delete view.cam.far; view.cam.r = trialCamRange(trial.camLen * 1.7 + 320); view.cam.ph = TRIAL_CAM_PH; view.cam.th = Math.PI; }document.body.classList.remove('camp-fly', 'camp-dark');if (voy.w !== w) return;
+ flag.hatchHeld = false;if (voy.w !== w || !camp.fly) return;camp.fly = null;if (view) { delete view.cam.near; delete view.cam.far; view.cam.r = trialCamRange(trial.camLen * 1.7 + 320); view.cam.ph = TRIAL_CAM_PH; view.cam.th = Math.PI; }document.body.classList.remove('camp-fly', 'camp-dark');
  campDone('assign', '共同実験任務群に着任');await campNext('helm');
 }
 function campUntil(f, most) { const t0 = Date.now();return new Promise(done => { const t = setInterval(() => { if (f() || Date.now() - t0 > most) { clearInterval(t); done(); } }, 60); }); }
 // On to the next stage in the world as it stands (the ships are where the last stage left them).
-async function campNext(stage) { camp.stage = stage;if (voy.w) voy.w.campaign.stage = stage;await CAMP_STAGES[stage](voy.w); }
+async function campNext(stage) { if (!voy.w?.campaign) return;camp.stage = stage;voy.w.campaign.stage = stage;await CAMP_STAGES[stage](voy.w); }
 
 // ---- the guide's box with a stage's own steps ----
 function campGuide(kicker, steps) { vtutStop();Object.assign(vtut, {on: true, steps, kicker, min: false, armed: true, pos: '', foeSys: voy.w.campaign.field});vtutGo(0);clearInterval(vtut.timer);vtut.timer = setInterval(vtutTick, 300);vtutHiStart(); }
@@ -19814,6 +19818,7 @@ const CAMP_HELM_STEPS = (stop, field) => [
 // The two groups are in the same system: a few seconds for the sensors to hold the other side, then the clock is stopped for the briefing and the first orders.
 // The exercise begins as the clock is started again.
 async function campMock(w) {
+ if (campHelming()) voyStop3D();
  const settled = () => voy.w !== w || (!voy.loading && !trial.jump && (w.time - camp.at > 6) && [...w.units.values()].filter(u => u.side === 1).every(u => voyStage(u) >= 4)) || w.time - camp.at > 40;
  camp.at = w.time;voy.speed = 1;if (voyCan3D() && !voy3D() && !voy.loading) await voyEnter3D(w.campaign.field, campFlag()?.id);if (voy.w !== w) return;if (voy3D() && voy.orders) voyOrdersClose();
  await new Promise(r => { const t = setInterval(() => { if (settled()) { clearInterval(t); r(); } }, 150); });if (voy.w !== w) return;
@@ -19849,8 +19854,10 @@ const campJudged = i => [...(voy.w?.units.values() || [])].filter(u => u.side ==
 // ---- what goes on beside the guide ----
 function campTick() {
  const w = voy.w;if (!voy.camp || !w) return;
+ if (w.result && !voy.result && campHelming()) { voyStop3D(); voyShowResult(); return; }/* the world stands still at the end: the ship flown is let go for the result */
  if (camp.stage === 'mock') { if (camp.ready && camp.talk && !w.exercise) voy.speed = 0; else if (camp.ready && voy.speed > 0 && !w.exercise && !w.result) { R.campaignBegin(w); voyNote('模擬戦を開始'); } return; }
  if (camp.stage !== 'helm' || camp.field) return;
+ if ([...w.units.values()].some(u => u.side === 0 && u.dead)) { campLost(); return; }
  if (campIdle()) R.campaignCharge(w);
  if (campAtField()) { camp.field = true; R.campaignStand(w); voy.speed = 1; vtutStop(); campDone('helm', '演習宙域に到着'); campNext('mock').catch(e => console.error(e)); return; }
  if (![...w.sides[0].contacts.values()].some(c => c.sys === w.campaign.field)) R.campaignReported(w);
@@ -19865,8 +19872,11 @@ function campMenu() {
  camp.held = voy.speed;if (voy.speed) { voy.speed = 0; if (voy3D()) voySpectateHudUpdate(true); }if (campHelming()) { camp.paused = trial.paused; trial.paused = true; }
  campSheet(`<h3>キャンペーン</h3><p class="note">${esc(campStageName(camp.stage))}。中断するとこの段階の始めから再開します。</p><div class="vs-acts"><button type="button" class="btn primary" data-camp-act="back">続ける</button><button type="button" class="btn" data-camp-act="again">この段階をやり直す</button><button type="button" class="btn ghost" data-camp-act="quit">タイトルへ</button></div>`, 'キャンペーンのメニュー');
 }
-function campRecordText(r) { const [a, b] = r.sides || [], s = Math.round(r.time || 0);return !a || !b ? '' : `模擬戦の記録：${r.winner === 0 ? '勝利' : r.winner === 1 ? '敗北' : '引き分け'} · ${Math.floor(s / 60)}分${s % 60}秒 · 撃破認定 自軍 ${a.judged}/${a.ships} 隻 相手 ${b.judged}/${b.ships} 隻`; }
+function campRecordText(r) { const [a, b] = Array.isArray(r?.sides) ? r.sides : [], s = Math.round(+r?.time || 0);return !a || !b ? '' : `模擬戦の記録：${r.winner === 0 ? '勝利' : r.winner === 1 ? '敗北' : '引き分け'} · ${Math.floor(s / 60)}分${s % 60}秒 · 撃破認定 自軍 ${a.judged}/${a.ships} 隻 相手 ${b.judged}/${b.ships} 隻`; }
+// A ship of the group lost on the way (rammed at the helm): there is no exercise yet to make it whole, so the stage is begun again.
+function campLost() { voy.resultDismissed = true;clearInterval(camp.timer);campHush();vtutStop();if (campHelming()) voyStop3D();voy.speed = 0;campSheet('<h3>任務群の艦を失いました</h3><p class="note">この段階の始めからやり直してください。</p><div class="vs-acts"><button type="button" class="btn primary" data-camp-act="again">この段階をやり直す</button><button type="button" class="btn ghost" data-camp-act="quit">タイトルへ</button></div>', '任務群の艦を失いました'); }
 function campResult() {
+ if (camp.stage !== 'mock' || !voy.w.exercise) { campLost(); return; }
  const w = voy.w, r = R.campaignRecord(w), win = r.winner === 0, row = i => { const s = r.sides[i]; return `<dt>${esc(w.sides[i].name)}</dt><dd>${s.ships} 隻中 撃破認定 ${s.judged} · 艦載機 ${s.left} / ${s.craft} 機（撃墜認定 ${s.kills}）</dd>`; };
  voy.resultDismissed = true;camp.record = r;vtutStop();if (camp.st.stage === 'mock') { camp.st.flags.mock = r; campDone('mock', `第55任務群との模擬戦：${win ? '勝利' : r.winner === 1 ? '敗北' : '引き分け'}`); } else if (camp.st.done.includes('mock')) { camp.st.flags.mock = r; campSave(camp.slot, camp.st); }
  campSheet(`<b class="vr-big ${win ? 'win' : 'lose'}">${win ? '勝利' : r.winner === 1 ? '敗北' : '引き分け'}</b><p class="note">${r.reason === 'time' ? '制限時間に達したので残った戦闘力で判定しました。' : win ? '第55任務群の戦闘力を4分の1まで減らしました。' : '自軍の戦闘力が4分の1まで減りました。'} 経過 ${voyClock(r.time)}。演習なので艦にも乗員にも損害はありません。</p><dl class="vr-dl">${row(0)}${row(1)}</dl><p class="note">いま遊べるのはここまでです。続きの「${esc(campStageName('dock'))}」は準備中です。</p><div class="vs-acts"><button type="button" class="btn primary" data-camp-act="quit">記録して終える</button><button type="button" class="btn" data-camp-act="again">もう一度戦う</button><button type="button" class="btn ghost" data-camp-act="look">戦場を見る</button></div>`, '模擬戦の結果');
@@ -19874,7 +19884,7 @@ function campResult() {
 document.addEventListener('click', e => {
  const b = e.target.closest('[data-camp-act]');if (!b || !voy.camp) return;const a = b.dataset.campAct;
  if (a === 'next') campTalkNext();else if (a === 'skip') campTalkNext(true);else if (a === 'menu') campMenu();
- else if (a === 'back') { campSheet(null); if (campHelming()) trial.paused = !!camp.paused; else if (!voy.w?.result && !(camp.ready && !voy.w?.exercise)) voy.speed = camp.held ?? 1; if (voy3D()) voySpectateHudUpdate(true); }
+ else if (a === 'back') { campSheet(null); if (campHelming()) trial.paused = !!camp.paused; if (!voy.w?.result && !(camp.ready && !voy.w?.exercise)) voy.speed = camp.held ?? 1; if (voy3D()) voySpectateHudUpdate(true); }
  else if (a === 'look') { campSheet(null); if (voy3D()) voyOrdersClose(); campBar(); }
  else if (a === 'quit') campLeave();
  else if (a === 'again') { const {slot, st, stage} = camp; campLeave(false); campOpen(slot, st, stage); }

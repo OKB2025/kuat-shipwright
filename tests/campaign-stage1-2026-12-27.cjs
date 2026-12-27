@@ -33,6 +33,10 @@ test('the exercise: a ship judged out stops whole, is fired on no more, and the 
  assert.equal([...w.units.values()].some(u=>u.dead),false,'no ship is lost');const r=R.campaignRecord(w);assert.equal(r.sides[0].ships,4);assert.equal(r.sides[1].ships,4);assert.ok(r.sides[1].judged>=1);assert.ok([0,1,null].includes(r.winner??null));
  assert.match(said(w),/撃破認定/);assert.doesNotMatch(said(w),/轟沈|撃沈/);
 });
+test('the exercise is ten minutes from its own beginning, however late, and a ship judged out cannot be scuttled',()=>{
+ const w=R.campaignWorld(R.campaignNew(1),'mock',ship);until(w,()=>false,12);w.time=90000;R.campaignBegin(w);assert.equal(w.victory.timeLimit,90600);
+ R.step(w,1,100);assert.equal(w.result??null,null);const t=foe(w)[1];t.out='電源喪失';R.step(w,.25,100);assert.equal(t.judged?true:false,true);assert.equal(R.orderScuttle(w,t.id).ok,false);assert.equal(!!t.dead,false);
+});
 test('a battle that is no exercise is as it was: nothing of it is asked of an ordinary world',()=>{
  const core=read('js/core.js');assert.match(core,/w\.exercise \? Object\.assign\(ctx, exerciseCtx\(w, sys\)\) : ctx/);
  const w=R.campaignWorld(R.campaignNew(1),'mock',ship);assert.equal(own(w).concat(foe(w)).some(u=>u.judged),false);
@@ -49,7 +53,14 @@ test('the pages: a campaign starts in a slot, is taken up from it, asks twice be
  run(`{const s=campSlots()[0];camp.st=s;campDone('assign','もう一度');}`);assert.equal(run('campSlots()[0].stage'),'helm','a stage played again leaves the campaign where it stands');
  run(`opened.length=0;campTitleAct('start:0')`);assert.equal(run('opened.length'),0);run(`campTitleAct('start:0')`);assert.equal(run('opened.length'),1);
  run(`campTitleAct('del:0')`);assert.ok(run('!!campSlots()[0]'));run(`campTitleAct('del:0')`);assert.equal(run('campSlots().some(Boolean)'),false);
- run(`kept[CAMP_KEY]='{"slots":[{"format":"x"},5]}'`);assert.equal(run('campSlots().some(Boolean)'),false,'a save that cannot be read is an empty slot');run('delete kept[CAMP_KEY]');
+ run(`kept[CAMP_KEY]='{"slots":[{"format":"x"},5]}'`);assert.equal(run('campSlots().some(Boolean)'),false,'a save that cannot be read is an empty slot');
+ assert.match(run(`camp.page='new';campPanelHTML()`),/読み込めない記録/);run(`opened.length=0;campTitleAct('start:0')`);assert.equal(run('opened.length'),0,'and is not written over by one press');
+ run(`campSave(1,R.campaignNew(2))`);assert.equal(run(`JSON.parse(kept[CAMP_KEY]).slots[0].format`),'x','nor lost when another slot is saved');run('delete kept[CAMP_KEY]');
+ assert.equal(run(`campRecordText({sides:{}})`),'');
+});
+test('leaving a stage while its lines are up goes no further: neither the save nor the next stage',async()=>{
+ run(`globalThis.done=[];campDone=(s)=>done.push(s);voy.w={campaign:{stage:'assign'}};camp.stage='assign';globalThis.p0=campAssign(voy.w);voy.w=null;campHush();`);
+ await run('p0');assert.deepEqual(plain(run('done')),[]);assert.equal(run('camp.stage'),'assign');
 });
 test('the guide: every step has its words, its way of being done and its place; the fleet battle\'s tutorial keeps its own steps',()=>{
  for(const l of ["CAMP_HELM_STEPS('トーロン','M10-325')",'CAMP_MOCK_STEPS'])assert.equal(run(`${l}.every(s=>s.title&&s.text&&typeof s.done==='function'&&(s.focus||s.done()===true))&&${l}.at(-1).last===true`),true,l);

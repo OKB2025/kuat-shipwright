@@ -28410,7 +28410,7 @@ function orderDetach(w, id) {
  return {ok: true, group: h.id};
 }
 function orderScuttle(w, id) {
- const u = w.units.get(id);if (!u || !alive(u) || u.sys == null) return {ok: false, why: '自沈させられません'};
+ const u = w.units.get(id);if (!u || !alive(u) || u.sys == null || u.judged) return {ok: false, why: '自沈させられません'};
  if (!u.out && !comeAboutStuck(w, u)) return {ok: false, why: '自沈させられるのは航行不能艦と、針路を合わせられない艦だけです'};
  const sys = u.sys;u.dead = true;u.fate = 'scuttle';u.fire = u.fire.map(() => 0);
  shipLost(w, sys, u, `${u.name}：乗員を退艦させて自沈`, `${u.name} 自沈`);
@@ -30015,7 +30015,7 @@ function campaignCharge(w) { for (const g of campaignOwn(w)) if (g.sys != null &
 // The exercise begins: guns free, wings at their commanders' word, the 55th under the computer, both sides judged (w.exercise).
 function campaignBegin(w) {
  if (w.exercise) return false;const at = w.campaign.field;
- w.exercise = {sys: at, t0: w.time};w.victory = normalizeVictory({...w.victory, timeLimit: w.time + CAMPAIGN_OPENING.limit});
+ w.exercise = {sys: at, t0: w.time};w.victory = {...normalizeVictory(w.victory), timeLimit: w.time + CAMPAIGN_OPENING.limit}/* from now, whatever the clock says (a setting stops at a day) */;
  for (const u of w.units.values()) { const o = {...u.order};delete o.fire;u.order = {...o, fire: true}; }
  for (const x of w.wings.values()) if (x.order?.type === 'standby') x.order = {type: 'auto'};
  w.sides[1].ai = true;event(w, `${w.sides[0].name}と${w.sides[1].name}の模擬戦を開始`, {sys: at});return true;

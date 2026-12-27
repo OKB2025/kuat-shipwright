@@ -13225,6 +13225,10 @@ Object.assign(root.KS_EN.terms,{
   "ミュニフィセント級の拿捕": "Capture of a Munificent-class frigate",
   "新造艦の設計と予算要求": "A new ship's design and the budget request",
   "兵装・エンジン・地上車両の設計": "Designing weapons, engines and ground vehicles",
-  "バトルステーションと3D設計": "The battle station and 3D design"
+  "バトルステーションと3D設計": "The battle station and 3D design",
+  "読み込めない記録": "Unreadable record",
+  "操艦は演習が始まってからできます": "You can take the helm once the exercise has begun",
+  "任務群の艦を失いました": "A ship of the task force was lost",
+  "この段階の始めからやり直してください。": "Please restart from the beginning of this stage."
  });
 })(typeof window!=='undefined'?window:globalThis);
