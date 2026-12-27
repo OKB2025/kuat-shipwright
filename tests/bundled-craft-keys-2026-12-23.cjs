@@ -8,6 +8,7 @@ const {C,R,data}=require(path.join(root,'scripts/update-ship-examples.cjs')).loa
 // The keys of the published versions: the figures of 2026-12-20 (calculation version 82) and of 2026-12-22 (version 84).
 const FORMER={
  v82:{a_sf_01_b_wing:'dsnf90h8t_14t129q',a_wing_remodel:'dsn1bhzexj_1i1r31i',tie_d:'dsnlq6fxr_wtzy6a',tie_ln_remodel:'dsn1yogry_6z6zf9',u_wing:'dsntirtto_10btl5t',x_wing_remodel:'dsn10g3g3e_smzdvn'},
+ v86:{a_sf_01_b_wing:'dsn1kq7ytx_b15flm',a_wing_remodel:'dsng1vayd_uslvuc',tie_d:'dsn1pq9gtg_zi7lyb',tie_ln_remodel:'dsn19xv0uh_1ipilgu',u_wing:'dsn190ggmd_170isy4',x_wing_remodel:'dsn1uebt7m_1ogyh9p'}/* 2026-12-27: the version published until then */,
  v84:{a_sf_01_b_wing:'dsn1ew6o23_35czak',a_wing_remodel:'dsnh3l5dy_4zzzgz',tie_d:'dsn17sf4cj_1kn52xe',tie_ln_remodel:'dsntmpbws_1chdtgt',u_wing:'dsn1jhz9ub_1q8lgvw',x_wing_remodel:'dsn1b4frpl_1gixqug'}};
 const WING=['tie_d','tie_d','u_wing','x_wing_remodel','a_wing_remodel','a_sf_01_b_wing'];
 // A bundled craft's record as an earlier version wrote it into a save: its figures of that version, its name (ref), no blueprint.
@@ -28,9 +29,9 @@ test('a faction made by an earlier version keeps the craft chosen for it; a defi
 });
 test('every key that the published versions gave the eighteen bundled craft leads to the same craft of today',()=>{
  const src=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),m=/const FORMER_CRAFT_KEYS = Object\.freeze\((\{[^}]*\})\)/.exec(src);assert.ok(m);const table=plain(vm.runInNewContext('('+m[1]+')')),names=Object.keys(NOW).filter(k=>!['walker_landing_craft','blade_wing'/* 2026-12-27 the Blade Wing, new as well */,'theta_barge','zeta_carryall','laav_i','sentinel_lander','lambda_shuttle','jv7_shuttle','gamma_transport','laat_i_gunship','laat_c_carrier','nu_shuttle','rho_shuttle','hmp_gunship','kappa_shuttle','droch_boarder','sheathipede_shuttle'/* 2026-12-27 the shuttles and gunships, new as well */].includes(k))/* 2026-12-26 (user「軽く降下用の輸送艇を生成してみて」): the nineteenth bundled craft; no published version gave it a key before */,count={};
- assert.equal(names.length,18);assert.equal(Object.keys(table).length,2*18,'versions 82 and 84');
+ assert.equal(names.length,18);assert.equal(Object.keys(table).length,3*18+14,'versions 82, 84 and 86, and the fourteen craft that came with 86');
  for(const [k,name] of Object.entries(table)){assert.match(k,/^dsn[0-9a-z]+_[0-9a-z]+$/);assert.ok(Object.hasOwn(NOW,name),name);assert.equal(R.CRAFT[k],undefined,k+' is a key of an earlier version');assert.equal(R.craftKeyNow(k),NOW[name],k);count[name]=(count[name]||0)+1;}
- assert.deepEqual(count,Object.fromEntries(names.map(n=>[n,2])),'two for each craft');for(const keys of Object.values(FORMER))for(const [name,k] of Object.entries(keys))assert.equal(table[k],name);
+ assert.deepEqual(Object.fromEntries(names.map(n=>[n,count[n]])),Object.fromEntries(names.map(n=>[n,3])),'three for each craft');assert.ok(Object.entries(count).every(([n,c])=>names.includes(n)||c===1));/* 2026-12-27 (expectation changed; user「基準を決め直す」: the hyperdrive figures and so the keys changed), was two each */for(const keys of Object.values(FORMER))for(const [name,k] of Object.entries(keys))assert.equal(table[k],name);
 });
 test('a scenario brings such a faction with its wing',()=>{
  const sc=R.normalizeScenario({sides:[{faction:'u_sc'},{faction:'empire'}],factions:[{id:'u_sc',name:'S',base:'rebel',craft:WING.map(k=>FORMER.v84[k])}]});
