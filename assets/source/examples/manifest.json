@@ -501,9 +501,9 @@
   },
   "vigil": {
    "file": "assets/source/examples/vigil.json.gz",
-   "gzip_sha256": "fac41b0aef0a7e5aed81236d4cd8b67abae470f4533b5bf92948076f8abc8269",
-   "source_sha256": "1b0e529fc275a9681aea0be627efc2ef7eabad9427a148c59666fb7b2253e691",
-   "source_bytes": 1096292
+   "gzip_sha256": "8cb1920103540f6deefef00aa63756dc7fda1ff9f4198af5d2efde8a449b95eb",
+   "source_sha256": "1039b8fb2ee98a4a6bbb30580b2cb18e46421f3f0fc77dc8610580005aac5e7f",
+   "source_bytes": 1134105
   },
   "vulture_droid_remodel": {
    "file": "assets/source/examples/vulture_droid_remodel.json.gz",
