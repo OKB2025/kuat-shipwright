@@ -48,6 +48,10 @@ test('civil traffic on patrol is struck the same way, as it lies: on its faces, 
    trial={pat:{civ:[c]},bolts:[],missiles:[]};trial.${what}.push(m);for(let k=0;k*dt<1&&!hit;k++){const half=dt/2;m.prev=tv.add(m.pos,m.vel,half);m.pos=tv.add(m.pos,m.vel,dt);c.pos=tv.add(c.pos,c.vel,dt);patrolShots(dt);}return JSON.stringify(hit);})()`));
   assert.equal(!!got,want,`${what}, frame ${dt.toFixed(3)}, from ${at}`);if(want){hits++;at.map((v,j)=>v+r[j]*a).forEach((v,j)=>assert.ok(Math.abs(v-got[j])<1e-6,`${what} from ${at}: ${got}`));}else passed++;}
  assert.ok(hits>=20&&passed>=20,`${hits} strikes, ${passed} pass by`);
+ // A beam (its line is kept for one frame, trial.beamSegs) meets the civil ship where it was when the beam was fired: at the beginning of the frame.
+ let met=0;for(const dt of [1/60,1/25])for(let i=0;i<30;i++){const X=-500+i*37+.5,want=Math.abs(X)<=200;const got=JSON.parse(run(`(()=>{const c={kind:'civ',vis:true,p:boxed.p,pos:[${V[0]}*${dt},0,0],vel:${JSON.stringify(V)},R:[1,0,0,0,1,0,0,0,1]};let hit=null;patrolCivHit=(c,q)=>{hit=tv.sub(q,c.pos);};trial={pat:{civ:[c]},bolts:[],missiles:[],beamSegs:[[[${X},0,-3000],[${X},0,3000],1]]};patrolShots(${dt});return JSON.stringify(hit);})()`));
+  assert.equal(!!got,want,`a beam, frame ${dt.toFixed(3)}, at x = ${X}`);if(want){met++;assert.ok(Math.abs(got[0]-X)<1e-6&&Math.abs(got[2]+100)<1e-6,`${got}`);}}
+ assert.ok(met>=20);
 });
 // 2026-12-27 test changed (#231, first review): it looked for the two calls in the source text, and the first of them took the ship's place for the one at the end of the step, while it is the one at its beginning
 // (spaceRefresh runs after the guns): a ship under way was struck where it would have been one step earlier. Now a ship that crosses the bolts is fired at, by the page's own steps.
@@ -67,6 +71,14 @@ test('a ship under way is struck where it is: the flown ship\'s bolts and the bo
    for(let k=0;k*frame<1&&!struck.length;k++){if(own)for(let n=0,N=frame>.025?2:1;n<N;n++){trialGunnery(frame/N);trial.t+=frame/N;}u.pos=C.add(u.pos,V.map(v=>v*frame));place();if(!own)spaceBolts(frame);}struck.filter(q=>q.at);}`);
   const who=`${own?'own':'the battle\'s'} bolt${shield?' at a shield':''}, frame ${frame.toFixed(3)}, from ${at}`;assert.equal(got.length,want?1:0,who+(want?' passes by':' strikes')+' wrongly');if(want){hits++;assert.ok(want.every((v,j)=>Math.abs(v-got[0].at[j])<1e-6),`${who}: ${[...got[0].at].map(v=>v.toFixed(2))} instead of ${want.map(v=>v.toFixed(2))}`);}else passed++;}
  assert.ok(hits>=40&&passed>=40,`${hits} strikes, ${passed} pass by`);
+ // 2026-12-27 a beam (docs/beam-and-railcannon-2026-12-27.md) goes its whole way at once: it meets the ship where it is at the beginning of the step it is fired in, in the first and in the second half of a slow frame.
+ page(cut('function trialBeamCut(','\n}\n')+'\n}');let met=0,missed=0;
+ for(const shield of [0,1])for(const frame of [1/60,1/25])for(const late of [0,1])for(const V2 of [[4000,0,0],[0,0,4000],[0,0,-4000]]/* across the beam, away from the gun, towards it */)for(let i=0;i<30;i++){if(late&&frame<.03)continue;
+  const X=-520+i*37,z0=-3000,since=late*frame/2,now=V2[0]*since,near=-100+V2[2]*since/* its near face, now */,want=Math.abs(X-now)<=200;x.args={X,z0,V2,frame,late,shield};
+  const got=page(`{const {X,z0,V2,frame,late,shield}=args,u={id:'s',p:boxed,pos:[0,0,0],velocity:V2,shield,shieldMax:shield};struck.length=0;trial.t=10+late*frame/2;trial.battle={O:[0,0,0],E:[1,0,0,0,1,0,0,0,1],acc:0,b:{units:[u]}};trial.vbolts=[];
+   trial.targets=[{id:'s',ship:true,unit:u,alive:true,ally:false,hits:0,at:10,pos:[0,0,0],vel:V2,rot:[1,0,0,0,1,0,0,0,1],radius:200,semi:[200,50,100]}];const dt=frame>.025?frame/2:frame,gun={};trial.bolts=[{pos:[X,0,z0],vel:[0,0,9000/dt],life:dt*1.001,tt:1,weight:1,beam:gun}];trialGunnery(dt);({at:struck.filter(q=>q.at).map(q=>q.at),long:gun.beamLen,hit:gun.beamHit});}`);
+  const who=`a beam${shield?' at a shield':''}, frame ${frame.toFixed(3)}, half ${late+1}, ship at ${V2} m/s, at x = ${X}`;if(!shield||want)assert.equal(got.at.length,want?1:0,who);if(want){met++;assert.ok(Math.abs(got.at[0][0]-(X-now))<1e-6&&Math.abs(got.at[0][2]+100)<1e-6,`${who}: ${[...got.at[0]]}`);if(!shield)assert.ok(Math.abs(got.long-(near-z0))<1e-6,`${who}: ${got.long} m long`);assert.equal(got.hit,true);}else if(!shield)missed++;}
+ assert.ok(met>=150&&missed>=100,`${met} beams meet it, ${missed} pass by`);
  // A ship that comes towards the bolts: none slips through its shield between two steps.
  for(let i=0;i<25;i++){x.args={from:900+i*7.3};const got=page(`{const u={id:'s',p:boxed,pos:[0,0,0],velocity:[9000,0,0],shield:1,shieldMax:1};struck.length=0;trial.battle={O:[0,0,0],E:[1,0,0,0,1,0,0,0,1],acc:0,b:{units:[u]}};trial.vbolts=[{pos:[args.from,0,0],vel:[-5000,0,0],life:5,tt:1,weight:1,target:u,dmg:{from:[1e5,0,0]}}];for(let k=0;k<30&&trial.vbolts.length;k++){u.pos=[u.pos[0]+9000/60,0,0];spaceBolts(1/60);}struck.map(q=>q.shield?'shield':'hull').join();}`);assert.equal(got,'hull,shield','the damage at the hull below, the picture on the shield: '+x.args.from);}
 });
