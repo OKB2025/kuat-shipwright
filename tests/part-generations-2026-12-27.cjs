@@ -125,7 +125,7 @@ test('a gun row has its own switch, and says so when its guns differ; a mirrored
  st.sel.item=s.parts[0];U.techGenSet('edit',5);assert.deepEqual(s.parts.map(p=>p.techGen),[5,5]);st.mirror=false;U.techGenSet('edit',6);assert.deepEqual(s.parts.map(p=>[p.techGen,p.tw]),[[6,2],[5,1]]);
 });
 test('the first generation is chosen with a new design, and every screen has its place for it',()=>{
- assert.match(app,/data-title-gen=/);assert.match(app,/if \(C\.techGenValid\(t\.gen\)\) s\.techGen = t\.gen;/);assert.match(app,/data-design-metric="generation"/);assert.match(app,/panel\.innerHTML=techGenShipHTML\(\)/);
+ assert.match(app,/data-title-gen=/);assert.match(app,/if \(C\.techGenValid\(t\.gen\)\) s\.techGen = t\.gen;/);assert.match(app,/data-design-metric="generation"/);assert.match(app,/\?techGenShipHTML\(\):/);
  for(const name of ['FIT_SYNC_KEYS','FIT_TEMPLATE_KEYS'])assert.ok(app.match(new RegExp(`const ${name} = \\[[^\\]]*\\]`))[0].includes("'techGen'"),name);
  assert.match(read('index.html'),/\.tech-gens/);
 });
