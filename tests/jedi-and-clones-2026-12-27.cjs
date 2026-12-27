@@ -11,7 +11,7 @@ test('one Jedi goes with the Republic\'s battle group, and the same group can be
  const of = k => G.forcesFromRegiments([G.makeArmy('republic', k)], 'republic', 't'), full = of('republic'), bare = of('republicClones');
  assert.equal(full.filter(f => f.men === 'jedi').length, 1);assert.equal(full.find(f => f.men === 'jedi').troops, 1);assert.equal(bare.filter(f => f.men === 'jedi').length, 0);assert.equal(full.length, bare.length + 1);assert.equal(G.armiesOf('republic')[0], 'republic');
  assert.deepEqual(plain(R.regimentTotals(G.makeArmy('republic', 'republicClones')).vehicles), plain(R.regimentTotals(G.makeArmy('republic')).vehicles));
- for (const s of ['ジェダイ指揮官', '特殊作戦任務部隊（ジェダイなし）', '銀河共和国：ジェダイ指揮官が倒れた', 'ジェダイ指揮官がAT-AT 第1小隊に斬り込んだ']) assert.doesNotMatch(I.t(s), /[぀-ヿ㐀-鿿]/, I.t(s));
+ for (const s of ['ジェダイ指揮官', '空中強襲大隊戦闘団（ジェダイなし）', '銀河共和国：ジェダイ指揮官が倒れた', 'ジェダイ指揮官がAT-AT 第1小隊に斬り込んだ']) assert.doesNotMatch(I.t(s), /[぀-ヿ㐀-鿿]/, I.t(s));
 });
 test('the blade turns away as many bolts as it can keep up with, and no more', () => {
  const lives = n => { let k = 0;for (let s = 1; s <= 12; s++) { const b = battle([jedi], Array.from({length: n}, (_, i) => men(120, null, 'e' + i)), s), j = find(b, 'j');at(j, 1500, 1000);b.units.filter(u => u !== j).forEach((u, i) => at(u, 1500 + 120 * Math.cos(i), 1000 + 120 * Math.sin(i)));for (let t = 0; t < 30 && j.n > 0; t++) G.step(b, 1);if (j.n > 0) { k++;assert.ok(j.parried > 0); } }return k; };
