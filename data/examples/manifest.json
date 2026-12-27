@@ -1505,6 +1505,27 @@
     "craft": false
    }
   },
+  "nebulon_b": {
+   "combat": {
+    "sha256": "411652766ae33275496669f63a249ddc99c8a9564b7e0fef5e41970191781a50"
+   },
+   "design": {
+    "sha256": "ec277e59763d65a135beb06021d5734ef26baef2e7475b80a20953507cf07894",
+    "jsonSha256": "44d6f277aaabf8fbac4a201c486ffa10fadf49e9205739a3b41c362c1a3dfec3",
+    "blueprintSha256": "a44d169bc8076c9a2badd4b1a33c5600402317d129cca2ee4de818f1a66a4e2a"
+   },
+   "prepared": {
+    "sha256": "600490faf21746cc30f782aa103d574b9a29fce4322a64ceaa30a16bf9ec905e",
+    "jsonSha256": "cf8d104a71e9adfc7f2070a5ab22a8273db092c5c5a962873a8a6108e56d4a63"
+   },
+   "listing": {
+    "name": "Nebulon-B Escort Frigate (Rebel)",
+    "faction": "rebel",
+    "len": 299.871,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
   "nebulon_b_imperial": {
    "combat": {
     "sha256": "9cb23af84387e2290c063129068bba3cb5983435b865a1502f7da0408acebc9f"
