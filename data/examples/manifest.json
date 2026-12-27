@@ -1,6 +1,6 @@
 {
  "schemaVersion": 2,
- "built": "2026-12-26",
+ "built": "2026-12-27",
  "ships": {
   "a_sf_01_b_wing": {
    "design": {
@@ -755,16 +755,16 @@
   },
   "venator": {
    "combat": {
-    "sha256": "856023c9006949721595daba3965835fe589c98038d2d80711bf9f0e4ebbaf74"
+    "sha256": "d5e4428815ea534ae8488a9e7b1415f718d08e386ebce60f25b9d568fcf9822f"
    },
    "design": {
-    "sha256": "5460c300f586a65cbe8314c1545600a4f92a2fa900ddcc814afba33c0791ee45",
-    "jsonSha256": "6b7fa9870bae95b8f9ffb23a7dc725c78a7cf88cbb41b5ebe5bfefc8a11dba1b",
-    "blueprintSha256": "630017ffbdccc20fd331e62ad5fd01cc343697c23ce292c3e015872252a85b8e"
+    "sha256": "7c9f336e27b8219d4e3bb191c674074c4eea8847a8b7bbe949a096c8abd86de1",
+    "jsonSha256": "d19bf74dff837398e7bb6a7e2d74bb2903af38defff100fd6f2fc165dd297d54",
+    "blueprintSha256": "bd9f8e21bcdc441c217960825b5e394d8d35669afbbab1a665da90e79530eed8"
    },
    "prepared": {
-    "sha256": "c04a3a43eb071924cdd6793e34bf4de5c14491825d0341947b3062af0fc66fe4",
-    "jsonSha256": "6bd2a999de81ba0760148793ffc1adcc5248e074b804a26c58965805fa48fdf8"
+    "sha256": "95cd9d0da3796c5ee1b9bc60954b2e26f6dbf1fbe0ab4ffc8f321717c0d62e41",
+    "jsonSha256": "6c579cd1d85dafeb06e5fd45473e9d553085287c9c980326f67272ef2e0a6521"
    },
    "listing": {
     "name": "Venator-class Star Destroyer",

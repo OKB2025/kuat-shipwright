@@ -16,7 +16,7 @@ function world({seed=13,km=8,n=12,only=true,foe='munificent',order=true}={}){
 // The small walker has cells; a reactor and fuel beside them.
 const powered=w=>{C.placePart(w.s,'gen',[4.2,5.9,-1],.5,{allowOverlap:true,autoFit:false});C.placePart(w.s,'fuel',[4.2,5.9,1],.5,{allowOverlap:true,autoFit:false});settled(C,w.s);};
 const run=(w,s,f,dt=.25)=>{for(let t=0;t<s;t+=dt){if(f?.()===false)return t;R.tick(w,dt);}return s;};
-const bays=u=>R.hatchOpenings(u,KEY).filter(o=>o.room).map(o=>o.m);
+const bays=u=>R.hatchOpenings(u,KEY).filter(o=>o.room&&!o.foot).map(o=>o.m),footing=u=>R.hatchOpenings(u,KEY).find(o=>o.foot)?.m;
 
 test('what the cells hold goes into one burn, and the reactors set how long they take to fill it',()=>{
  const a=gun({tt:10,W:3.2e20}),b=a.gunRule.beam;near(b.burnKt/1e9,10,1e-9);assert.equal(b.packets,12);near(b.packets*a.tt,10,1e-9);near(b.coolS,10*TT*1.03/3.2e20,.2,'its loss is made up too');near(gun({tt:5,W:3.2e20}).gunRule.beam.burnKt/b.burnKt,.5,1e-9);near(gun({tt:10,W:6.4e20}).gunRule.beam.coolS/b.coolS,.5,1e-9);
@@ -38,7 +38,7 @@ test('the bundled SPHA-T: about 15.8 TT from its cells, about four minutes to fi
 });
 
 test('it stands in the Venator\'s two docking bays, three abreast, with the barrel out of the opening; not behind the sill of the ventral hatch',()=>{
- const {w,u}=world({order:false}),o=R.hatchOpenings(u,KEY);assert.deepEqual(J(o.map(x=>x.room)),[0,0,3,3]);near(o[2].out,19.6,.2);assert.equal(o[2].back,false);const m=R.builtMouths(u)[2],d=R.hatchDesign(KEY);assert.equal(C.hatchRoom(m,d.dims).why,'deep','only with its barrel out');assert.equal(C.hatchRoom({...m,p:[m.p[0],m.p[1]+3,m.p[2]]},d.dims,d.g.jut).why,'deep','not over a sill higher than its underside');
+ const {w,u}=world({order:false}),o=R.hatchOpenings(u,KEY);assert.deepEqual(J(o.filter(x=>!x.foot).map(x=>x.room)),[0,0,3,3]);near(o[2].out,19.6,.2);assert.equal(o[2].back,false);const m=R.builtMouths(u)[2],d=R.hatchDesign(KEY);assert.equal(C.hatchRoom(m,d.dims).why,'deep','only with its barrel out');assert.equal(C.hatchRoom({...m,p:[m.p[0],m.p[1]+3,m.p[2]]},d.dims,d.g.jut).why,'deep','not over a sill higher than its underside');
  for(const i of bays(u)){const r=R.orderHatch(w,u.id,i,KEY,3);assert.equal(r.ok,true);}run(w,70);assert.deepEqual(J(u.hatchGuns.map(e=>e.n)),[3,3]);
  // the doors stay open while they are there, battle or none, and close when they are gone
  const open=()=>[2,3].map(i=>R.mouthOpen(u,R.builtMouths(u)[i],i));assert.deepEqual(J(open()),[1,1]);for(const i of [2,3])R.orderHatch(w,u.id,i,KEY,0);run(w,120);assert.equal(u.hatchGuns,undefined);assert.ok(open().every(v=>v<1));
@@ -119,4 +119,47 @@ test('the look: a cone from the plate to a point ahead, sparks behind it, and th
  const h0=cx.html(u);assert.match(h0,/砲身が開口から 20 m 出ます/);en(h0);R.orderHatch(w,u.id,2,KEY,3);run(w,70,()=>{t.shield=0;});const h=cx.html(u);assert.match(h,/ビーム砲の充電 \d+%・\d+%・\d+%/);assert.match(h,/data-vhfire="[^"]+:2:quick:1"/);en(h);assert.equal(cx.KSI18n.t('充電中'),'Charging');assert.match(h.replace(/目標が射界の外です|充電中|[^<>]*待っています/,'充電中'),/<span>充電中<\/span>/);u.hatchGuns[0].beams.forEach(x=>{x.full=w.time+60;x.b=null;});assert.match(cx.html(u),/次まで 60 秒/);en(cx.html(u));
  for(const s of ['敵のシールドが落ちるのを待っています','充電中','2 両が照射中'])assert.doesNotMatch(cx.KSI18n.t(s),/[\u3040-\u30ff\u3400-\u9fff]/);
  assert.doesNotMatch(cx.KSI18n.t('Venator-class Star Destroyer：ハッチのSPHA-T自走式重砲 3 両がMunificent-class Star Frigateに照射（43 TT）'),/[\u3040-\u30ff\u3400-\u9fff]/);
+});
+
+// User「下の格納庫からマイナス俯角で打てない？」「逆さまに立てる」
+test('a structure becomes a footing for walkers upside down: kept in the save, one use of its underside at a time, nothing but structure',()=>{
+ const w=smallWalker(C),p=w.s.parts.find(p=>C.canClamp(p));assert.ok(p);assert.equal(C.footingOf(p),null);
+ assert.equal(C.setPartFooting(w.s,p.id,{box:[60,70,25],off:3}).ok,true);assert.deepEqual(J(C.footingOf(p)),{box:[60,70,25],off:3});const back=C.deserialize(J(C.serialize(w.s))).parts.find(q=>q.id===p.id);assert.deepEqual(J(back.footing),J(p.footing));
+ C.setPartClamp(w.s,p.id,{});assert.equal(C.footingOf(p),null);C.setPartFooting(w.s,p.id,{});assert.equal(C.clampOf(p),null);const row=C.footingList(w.s)[0];assert.ok(row.limitT>0);C.setPartFooting(w.s,p.id,null);assert.equal(C.footingList(w.s).length,0);
+ assert.equal(C.setPartFooting(w.s,w.s.parts.find(p=>p.k==='gen'||p.k==='zone'||!C.canClamp(p)).id,{}).ok,false);
+});
+
+test('upside down under the ceiling of the Venator\'s belly recess: three abreast, feet on the plate, inside the room and the walls',()=>{
+ const p=data.designs.venator.p,[m]=p.footings;assert.equal(p.footings.length,1);assert.deepEqual(J(m.n),[1,0,0]);assert.ok(m.limitT>3*45371);assert.ok(m.rim.every(Boolean),'walls on four sides');const b=C.hatchBay(m),d=R.hatchDesign(KEY),r=R.hatchHolds(m,d);assert.equal(r.n,3);assert.deepEqual(J(b.up),[0,-1,0]);
+ const g=d.guns.find(q=>q.beam).at[0],set=C.hatchBack(b,d.dims,false),L=[0,1,2].map(k=>C.hatchSpot(b,d.dims[1],k)),M=L.map(l=>C.hatchMuzzle(b,d.dims,l,g,set));for(const q of M){assert.ok(q[1]<m.p[1]-d.dims[2]/2&&q[1]>m.p[1]-d.dims[2]-3,'the gun, on top of it, hangs lowest: '+q[1]);assert.ok(q[0]<m.p[0]&&q[0]>m.p[0]-m.box[0]);}
+ const s=L.slice().sort((x,y)=>x-y);assert.ok(s[1]-s[0]>=d.dims[1]&&s[2]-s[1]>=d.dims[1]);assert.ok(m.p[1]-d.dims[2]>Math.max(...m.rim.map(w=>w[1])),'nothing of it below the belly');
+ const stand=R.hatchHolds(m,{...d,g:{...d.g,legs:0}});assert.equal(stand.n,0);assert.equal(stand.why,'feet');assert.equal(R.hatchHolds(m,{...d,g:{...d.g,mass:9e9}}).why,'load');for(const k of ['feet','load'])assert.ok(R.HATCH_WHY[k]);
+ for(const k of Object.keys(data.designs))if(k!=='venator')assert.equal(data.designs[k].p.footings,undefined,k);
+});
+
+test('from there the gun sees what is below and ahead, about 12 to 40 degrees down, by the skin and by the walls it keeps for a battle without one',()=>{
+ const zlib=require('node:zlib'),full=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/venator/prepared.json.gz')))).profile,d=R.hatchDesign(KEY),g=d.guns.find(q=>q.beam).at[0];
+ const sees=(p,k,el,az=0)=>{const b=C.hatchBay(p.footings[0]),lat=C.hatchSpot(b,d.dims[1],k),set=C.hatchBack(b,d.dims,false),r=Math.PI/180,dir=[Math.cos(el*r)*Math.cos(az*r),Math.sin(el*r),Math.cos(el*r)*Math.sin(az*r)],Q=C.hatchLine(b,d.dims,lat,g,dir,set,d.g.jut[2]);return !!Q&&C.hatchClear(p,b,Q,dir,8000,d.g.jut[2]);};
+ assert.ok(full.surface);for(const p of [full,data.designs.venator.p])for(const k of [0,1,2]){for(const el of [-14,-20,-30,-39])assert.equal(sees(p,k,el),true,`${p===full?'skin':'walls'} ${k} ${el}`);for(const el of [10,0,-3,-8,-45])assert.equal(sees(p,k,el),false,`${p===full?'skin':'walls'} ${k} ${el}`);}
+ let same=0,n=0;for(let el=-40;el<0;el++)for(let az=-20;az<=20;az+=4)for(const k of [0,1,2]){n++;if(sees(full,k,el,az)===sees(data.designs.venator.p,k,el,az))same++;}assert.ok(same/n>.93,`they agree: ${same}/${n}`);
+});
+
+test('ordered there the ship climbs above its target, lays them on it and sinks it; the side bays still go below',()=>{
+ for(const km of [2,8]){const {w,u,t}=world({seed:3,km});const f=footing(u);assert.ok(f>3);const o=R.orderHatch(w,u.id,f,KEY,3);assert.equal(o.ok,true);assert.ok(o.t>C.HATCH_GUN.ready+C.FOOTING.turnS);let el=null,burns=0,seen=new Set();run(w,400,()=>{t.shield=0;for(const e of u.hatchGuns||[])for(const x of e.beams||[])if(x.b&&!seen.has(x.b)){seen.add(x.b);burns++;el??=Math.asin(C.worldToBody(u,C.norm(C.sub(t.pos,u.pos)))[1])*180/Math.PI;}return !(t.dead||t.out);});
+  assert.ok(t.dead||t.out,`${km} km: it is out`);assert.ok(burns>=1&&burns<=6,burns);assert.ok(el<-10&&el>-42,'below: '+el);assert.ok(u.pos[1]>t.pos[1]+200);}
+ const {w,u,t}=world({seed:3});R.orderHatch(w,u.id,2,KEY,3);let y=null;run(w,300,()=>{t.shield=0;if(u.hatchGuns?.some(e=>e.beams?.some(x=>x.b)))y??=u.pos[1]-t.pos[1];return y==null;});assert.ok(y<0);
+});
+
+test('they cost the opening behind them a little of its craft, are struck from below only, and leave the other openings alone',()=>{
+ const {w,u}=world({order:false}),f=footing(u),o=R.hatchOpenings(u,KEY).find(o=>o.m===f);assert.ok(o.all>0&&o.all<.2&&o.one<=o.all);const was=J(R.mouthsOf(u).map(m=>m.r));R.orderHatch(w,u.id,f,KEY,3);run(w,150);const now=R.mouthsOf(u).map(m=>m.r),less=now.filter((r,i)=>r<was[i]-1e-9);assert.equal(now.length,was.length);assert.equal(less.length,1);
+ const e=u.hatchGuns[0],hit=face=>{const s=[0,0,0,0,0,0];s[face]=40;e.open=true;e.n=3;for(let i=0;i<60&&e.n===3;i++)R.hatchStruck(w,u.sys,[{u,o:{through:{shots:s}}}]);return e.n<3;};for(const face of [0,1,2,3,4])assert.equal(hit(face),false,'face '+face);assert.equal(hit(5),true);
+});
+
+test('nobody stands beyond the plate, a small gun shoots from its own muzzle, and a footing is no part of a structure\'s shape',()=>{
+ const w=smallWalker(C),p=w.s.parts.find(p=>C.canClamp(p));C.setPartFooting(w.s,p.id,{box:[150,150,30]});const a=C.partAABB(p),m=C.airFootings(w.s,C.computeStats(w.s))[0];near(m.box[0],a[3]-a[0],.02);near(m.box[1],a[5]-a[2],.02);
+ const f=data.designs.venator.p.footings[0],b=C.hatchBay(f),d=R.hatchDesign(KEY),set=C.hatchBack(b,d.dims,false),g=d.guns.filter(q=>!q.beam).flatMap(q=>q.at).find(g=>g[0]>15),r=Math.PI/180,dir=[Math.cos(20*r),-Math.sin(20*r),0],M=C.hatchMuzzle(b,d.dims,0,g,set),Q=C.hatchLine(b,d.dims,0,g,dir,set);assert.ok(Q);for(let i=0;i<3;i++)near(Q[i],M[i],1e-9);
+ assert.match(fs.readFileSync(path.join(root,'js/core.js'),'utf8'),/dir = body\(scale\(v, 1 \/ l\)\), Q = C\.hatchLine\(b, d\.dims, lat, g, dir, set\)/);
+ // a sensor stands in its room: a placed structure is not solved again, nor refused, for being a footing
+ const s=C.newShip({L:200,W:60,H:40,plan:'rect',sec:'rect',bowW:1,bowH:1,stern:1},'t');s.autoHabitation=false;C.ensurePrimaryHull?.(s);const H=s.parts.find(p=>p.form==='hull').id,q=C.commitPlacement(s,{id:-1,k:'struct',form:'box',c:[0,-24.5,0],s:[40,30,10]},{mode:'horizontal',parentStructureId:H,hit:{p:[0,-20,0],n:[0,-1,0]}});assert.ok(q.ok,q.code);
+ const x=()=>s.parts.find(y=>y.id===q.part.id);s.parts.push({id:s.nextId++,k:'sensor',c:x().c.slice(),d:8});C.refreshPlacementGeometry(s);const was=J([x().c,x().placement.geometryRevision]);C.setPartFooting(s,x().id,{});C.refreshPlacementGeometry(s);assert.deepEqual(J([x().c,x().placement.geometryRevision]),was);assert.ok(!x()._placementError);assert.ok(C.footingOf(C.deserialize(J(C.serialize(s))).parts.find(y=>y.id===x().id)));
 });
