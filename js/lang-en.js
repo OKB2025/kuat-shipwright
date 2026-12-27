@@ -12392,9 +12392,9 @@ Object.assign(root.KS_EN.messages,{
 // <vehicle-design-2026-12-22> #178 the vehicle design mode: the menu entry, the actuator and the wheel
 (function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
  "車両設計": "Vehicle Design",
- "リパルサー・ウォーカー・装輪の車両を構造物と内装で組む（全長 1.5〜300 m）": "Build repulsor, walker or wheeled vehicles from structures and interior parts (1.5–300 m long)",
+ "リパルサー・ウォーカー・装輪の車両を構造物と内装で組む（全長 1.5〜600 m）": "Build repulsor, walker or wheeled vehicles from structures and interior parts (1.5–600 m long)",
  "1 · 大きさの目安": "1 · Size as a Starting Point",
- "AT-ST 級 6.4 m・AAT 級 9.75 m・AT-AT 級 20 m・SPHA 級 140 m。脚（アクチュエーター）・車輪・ノズルと構造物で組む。全長 1.5 m〜300 m。": "AT-ST size 6.4 m, AAT size 9.75 m, AT-AT size 20 m, SPHA size 140 m. Built from legs (actuators), wheels, nozzles and structures. Overall length 1.5–300 m.",
+ "AT-ST 級 6.4 m・AAT 級 9.75 m・AT-AT 級 20 m・SPHA 級 140 m。脚（アクチュエーター）・車輪・ノズルと構造物で組む。全長 1.5 m〜600 m。": "AT-ST size 6.4 m, AAT size 9.75 m, AT-AT size 20 m, SPHA size 140 m. Built from legs (actuators), wheels, nozzles and structures. Overall length 1.5–600 m.",
  "AT-ST 級 6.4 m・AAT 級 9.75 m・AT-AT 級 20 m・SPHA 級 140 m。脚（アクチュエーター）・車輪・ノズルと構造物で組む": "AT-ST size 6.4 m, AAT size 9.75 m, AT-AT size 20 m, SPHA size 140 m. Built from legs (actuators), wheels, nozzles and structures",
  "2 · 車体の型": "2 · Body Type",
  "3 · 完成した車両の予定寸法": "3 · Planned Size of the Finished Vehicle",
