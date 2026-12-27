@@ -51,11 +51,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "cae7a26895315ec24c9564041b015250e0e8a296ad8cfb7ac97d1e20c54906b7"
+    "sha256": "0248a3253178684f4a23fff4fefc94de65c543765a820d21f43f16ef34496716"
    },
    "battle": {
-    "sha256": "252801aa42fda6185d12ce2a1b8a2bde7730cf5415218c55cb5c375e5021b478",
-    "jsonSha256": "7a723dc21edb94715dbc5ce948ade051049e2ab9bc3729bde07cc4fa4f1dfce6"
+    "sha256": "3543401975de94fb70d23586ea9c9f1c2b44442a61fd48b815b5ad66f59fa7c1",
+    "jsonSha256": "936aa5c7e4c56b37dacfec556704683d363d7056142886689e53cc3540785109"
    }
   },
   "acclamator": {
@@ -167,11 +167,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "f50ecce121297d7c7a5ddeb255b044abbd68e567dacccf38c78edbca57de8d58"
+    "sha256": "0b9859c096d1146192b65736e1b7f43b2ffe979d09575b26d6605ab9fbda312f"
    },
    "battle": {
-    "sha256": "0a08d65169fc8015c116541351ba6943835b3346c6361d4b360bb81995210f73",
-    "jsonSha256": "7a74ce9e80177289a263dcd37fa6841f2b4a5efef9ef0a43cb81c14241972baa"
+    "sha256": "8fe1e786ef5b65dd59fe7cd04d323b0e158530a6871b643bbb24d0942df10e94",
+    "jsonSha256": "79d3d6f0d0651810c023a5ebe05756de8edbfed1dc9b679cb7a4514758760b4e"
    }
   },
   "at_ap": {
@@ -189,7 +189,7 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "ebe031ad256cae2101a315c47302906309db21f4b6d0c5dc1bd3dae7f1ceb5ba"
+    "sha256": "a2dd3b43110ffc4b130e23a3324d97ce3a616a6eee60ee2c7bca668b6f1c5341"
    },
    "battle": {
     "sha256": "444595c1b537b0f994335f38de4f7fc2a47cc9d904fdebbc11c88f7373f78798",
@@ -211,11 +211,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "556516977065e287ffa0e90eae752c56a6fea7b968690ebf894179020b3da669"
+    "sha256": "f41ba84dda5868efa1a6c403fe8d9c5eb228f45ebaa1fed11d913b29f0e469d8"
    },
    "battle": {
-    "sha256": "ceb77b178357238925169ee21a46bcbd02fdd54bd60a408a8bd31bdbead73c1f",
-    "jsonSha256": "ff2216e839905a2af93d5e5f0e711923dff01a27f84d6af97b18adeeca62918c"
+    "sha256": "3e3b21418f593569aefd540eef515d75fd398bf20ab2329fef652ae1ee455f0b",
+    "jsonSha256": "21cb38de7b676b6d8f1b1e2f28405c017d5db57931f014fe51fe7e4094427012"
    }
   },
   "at_at": {
@@ -233,11 +233,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "d5c5afb540d843f0105029f9e0c23dde04616bcfae33394e92c0056a8cb09507"
+    "sha256": "44b6cda9a3f333dc81e127f0dbb79ca5a334299db819803bba761ccb091d8dfb"
    },
    "battle": {
-    "sha256": "f83ee1a178a1189bd359f6d06d8082a86bfadcc046ea52bab31ce56b7e2b8a17",
-    "jsonSha256": "1530d1e6d29eac089ff00b33670cd77f9cbc981b507cb02a2f7c9605f1e27ce8"
+    "sha256": "17a2414d5a72c04870c83e5f0706b79c4349f5761cb9b3a40a2e697cdd33d30e",
+    "jsonSha256": "13e6d456a368358353cd0674b42080ad04f7f9a59330ad3010017686e22731a5"
    }
   },
   "at_ha": {
@@ -255,11 +255,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "f4c7a0a7ee56a045b00ce1e878ccf34460a7173be7f53890975690640b7c7143"
+    "sha256": "d4e6ec518ec8cb1af1de4a562bade0ee6c8bbaea2cbf770ab5e78a2d140630c9"
    },
    "battle": {
-    "sha256": "3b8972a4ace2dc7b76ee60b4cf7bc3f3cde5d01894682d4ebffdf6e158ff6cc7",
-    "jsonSha256": "bf713633d611ea0624a6376d3908c7cdb5233fba54639322115dfa70b0f36279"
+    "sha256": "f2581e05d251694d67938ab46e05423df4338f2f6487e1941e9693dffd6e9c28",
+    "jsonSha256": "2cdc7acf098357937f1b0201ff6babc30ef6061d128271a471ece44b60c1e4ad"
    }
   },
   "at_pt": {
@@ -277,11 +277,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "9c572f8898474e06f19fc097adf78ce2588680b1aa2b4dadd10e0bf87ae02b26"
+    "sha256": "b5b554e9eb4351143a59690735f85c320b01622afff3f20e17c245c003661d2e"
    },
    "battle": {
-    "sha256": "ce1b30a482a93cb0edf656e4869d3274f93643c3f474430a7c20283eb61a85b3",
-    "jsonSha256": "02ba736d71f273e687010033bf4418e9cc330fdaba5d6b13a8ec2ed3bf40e748"
+    "sha256": "4a21e8bcb72cb1841ff0c7e3d836e3f94273c1ae75226aa9a08225188ae708df",
+    "jsonSha256": "4bfbc062a7eb706adee23fb5bf655577cf06770677e9ef1c25f1392fe49df99f"
    }
   },
   "at_rt": {
@@ -299,11 +299,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "d1708ed1780b2a87e6234b8f8b157a4656607f731f8e2e3837a01ded9ad5802c"
+    "sha256": "a46dafbf3e0712195de7e6e4d6caaf3db18f002b15b4a33df1b30405434c9572"
    },
    "battle": {
-    "sha256": "953c16cd3dd477bcb9b1a2d465f05c4bafa1dd62f616b17efd7ab9900ddcfb4d",
-    "jsonSha256": "ac671be93777c65d90f1082a850dc24d5fe2bfa06f1222441672b94a0159bdbe"
+    "sha256": "d032879353a233bdbae42c4425c01a825e6e8e569fd255421c2f8053cdcd20f2",
+    "jsonSha256": "b636f5a468765aa9eee7838abef91d76c4e333bf40459890b844b526345d17d5"
    }
   },
   "at_se": {
@@ -321,11 +321,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "6b4b13f975d0efe99ac2ee75b9e8818804f5083932b20de46527674d3761affd"
+    "sha256": "1836ed62a13da15488875cfa4e66ba2d0c337fec2c35b31b4f4c964e273574b3"
    },
    "battle": {
-    "sha256": "3d17f26eebef82d866fe7b4feefb0c2c1b7ae85727e19de4b7fef7be3c3fe2f9",
-    "jsonSha256": "8b7c6b5d2aead6fd303b67b8eb57713f93af5787014f282bce44e17f4827410a"
+    "sha256": "4cd7755f20b0bd5b722f72e948b6ff3d236086b56a89fa306323bde006058377",
+    "jsonSha256": "ea098b39c5071fdf38d8622e3122e9ebf5a1a7cc3eb06431dce40bef4ec7729c"
    }
   },
   "at_sp": {
@@ -343,11 +343,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "c98827a5150091570287efc903e3636ecf2fdec570936e9ca3774c697e01feda"
+    "sha256": "eee26f0bf78579302d1c99ec7bbc83e80d671ac56707ccf280af9529cc6c2f80"
    },
    "battle": {
-    "sha256": "06dfc91e4e54bec69a0ec6b8d41d460597569c2e443677e66c91c5b518f8a9dd",
-    "jsonSha256": "9a5943a30692371859d28d90a7f60b61cff9de72791c661ac2fc33f67bf75c5f"
+    "sha256": "1c1f13074a8f66204a528f7d1f9939476d4da46ddd10b82423c49f876d7552f0",
+    "jsonSha256": "2e9dab7a3dc6019a5426f6ec43f487b96bcb242059be571a2f288f8907f6a247"
    }
   },
   "at_st": {
@@ -365,11 +365,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "d69eb414baca03f5dc395c972884673dcb7613085ffbe3555ced76ff4e6571a4"
+    "sha256": "53a4bfc2f028a6f5a090c98780ab051bf1236f9397366dea53d326adcd1c4bcd"
    },
    "battle": {
-    "sha256": "dae9f0ee5c216935cbbf0954a9ae97f7f4ebd1dee6c82588facadc1e0760a5f4",
-    "jsonSha256": "48c9cba2a2b7b589c142375bf6afeaf686638025ad649dd12554d10b1e731d4c"
+    "sha256": "efa5112e357b53109aaadffb6d91fd84dc067088595f2c39d1026e06988c83cc",
+    "jsonSha256": "5c00011960954c9c8f29396e4674a9e00c0b100e0d14721d8108ec1c7003f601"
    }
   },
   "at_st_a": {
@@ -387,11 +387,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "6ca2b7129be544a6b093106d8f59f1940186e6d3594764a370ea3dd3b7620439"
+    "sha256": "83a0bbdf3972d9bf55b0cb11585c5791e7807befcea558f1503549b1079ad97a"
    },
    "battle": {
-    "sha256": "e020e06694b94dcad37ff6348abb35dde0ad98b012c85782f4914ed16c84a5cd",
-    "jsonSha256": "73da0ff4b7d26bee36cd219c901f4e419529626848297da4f4b71527d0781f06"
+    "sha256": "018fd8a288d08f889e08e4ea9c67043efafc2263da16297145a4674ad55c45ae",
+    "jsonSha256": "5c4a356d5844fffd454d14763980d0b9e979c90157a5c4d3157024bc3e8ec805"
    }
   },
   "at_sw": {
@@ -409,11 +409,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "a44dc78a72f27ca2667c5f4c6533894f09bf612a8fbff5e53c9d7628da7178bf"
+    "sha256": "8d2a6715fd8ce756193bf9bb8440943a2f4c028c75b657a75b94515e043c4e04"
    },
    "battle": {
-    "sha256": "f7b40b11d21d1f4966a5df3abf708846d89c5b0869daf6830e961668cb16e820",
-    "jsonSha256": "4c1a1c0beed72259ae9374fb739eede0a61a2a61e8be234c5a922a36b8b5bb52"
+    "sha256": "2fa677601ccbed108a11d52bae1f40873f9f1df877406702bfc06221ba69b56a",
+    "jsonSha256": "d52866a59f41da62ecdecff218c925a4892a203f7b8cc61706b6f0824ff047bc"
    }
   },
   "at_te": {
@@ -431,7 +431,7 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "a4c1eb49487ed62e69b36c73c23ef1eba69bab9b6c7c7cf64d93a1cbf38343ce"
+    "sha256": "bf5f4e327a396b9d2f46cf7b859a6a912336e8e3bc41ab21ab1177bf63604d98"
    },
    "battle": {
     "sha256": "3cb9d57a7a3a29cff5fbbd20a50fe0c32ee8171ee72509d87ae87b4cf69553ff",
@@ -453,11 +453,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "c2330019915b78c5c516e8df1f01b09183f5c77fc4b669f113b639b9fbaaef30"
+    "sha256": "147bb4cfb7ec6c72dec4622e4979c446d27af66403da5c82f11d210c6f30b9a9"
    },
    "battle": {
-    "sha256": "3e6a1772a8c1e542dc15414bbdfb1d942a40e6927d7b07c6064e11d8ae277794",
-    "jsonSha256": "79116778def7f30ef2b1230186014e075ddddc24e1fc36c434ae9954a91af98d"
+    "sha256": "d101fa8edb68f71d7c0f702467e1f2829165b143ac1f068756a3b8c9ffd0c78c",
+    "jsonSha256": "0dfeb7098aacfd6ef1876a7e2712449918dcdb942bdd854683fa3fb75a2c7f62"
    }
   },
   "barc_speeder": {
@@ -475,11 +475,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "5134772ec45f21f3ee5036dd00370236fe5a591f70512a2bad9eb3f0de144db1"
+    "sha256": "776d70c6bee3dd13da36792e9efb14ce623221309081d6213711dc56e0da184a"
    },
    "battle": {
-    "sha256": "8766cc39ef5537d22d004a49bbcbf8b7b62466af522233d7b76842c035ee0a38",
-    "jsonSha256": "72c70841d0d0edc35f055e7f4fe4854fec2d4cae1006473f3e2168b1d0c88301"
+    "sha256": "e74ac63bf4e3b59e5751ee40c725088e4ffe150456c736bb3d3331777d2a9db6",
+    "jsonSha256": "535a65f313ec9867923d0fb9b2cebf555c51e3ae404bc08e0dc01946cf385e5b"
    }
   },
   "blade_wing": {
@@ -531,11 +531,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "66bf55b76cad4583d964dd6eb4ab39b30ffd01b6f4b9dbcc2dda505d8aa4abe6"
+    "sha256": "1860ee44b2196f65e5138bba40d4d9ee5d7ab31be7344167b5be23c13e0c92e1"
    },
    "battle": {
-    "sha256": "4020e0af7c03a3d217939619d5fa76564af1eca79512331e1e8601c82055fcb5",
-    "jsonSha256": "f94645050613c74766ae99a93d819b7fdbb23510c65ad418affc3a7fea339473"
+    "sha256": "7cada07b5db0e122d11f79b6c43240ed09c4596fd9b261f7cda77ef909d73d50",
+    "jsonSha256": "5454c2cd203e6c11805e45a4237ad1057733553b106c0518f249e65e18bcbb59"
    }
   },
   "broadsword_mavr_aa": {
@@ -553,11 +553,33 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "bed1dd06463113e04e78924afb062e0fe2b22ae78f0b4046bae216d415a30c22"
+    "sha256": "fe2d6ab1344593580d7479cd36de33589ff46c8d199105e0c5b029f74b83ef8f"
    },
    "battle": {
-    "sha256": "e2d4142018f7fc34696f26cde9bb7aaa11fc7dbdb9674ca7d9727d8244d0cb29",
-    "jsonSha256": "71dd6348a9d4d89d72f46341b34d88b8557d51cf841aceb43cf3c053afa8a8e4"
+    "sha256": "b986687f5028760360d7c35fb4a483bdca59cdc05660298e96e4aa3c0402c596",
+    "jsonSha256": "b9bae09af23e189da22dcdbe6ecc06fab26b3da9d704ee07dee37069aae2a782"
+   }
+  },
+  "broadsword_mavr_howitzer": {
+   "design": {
+    "sha256": "3a9efd9583eb10c9bf4903267d40fb97a93ce421fdf81544c821b58544e7b4ee",
+    "jsonSha256": "adcd4644e2c91278836149320f3dc56bfcd7c16ef1b385fc88f43e6b35c92e8f",
+    "blueprintSha256": "3d4e8322b60742adbd0cdc8af1053a6796158e7d5d05ebcfaf05d98af9791108"
+   },
+   "listing": {
+    "name": "MAVr A7 Broadsword (Howitzer)",
+    "faction": "empire",
+    "len": 16.514,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "49edd45a58d2eedd0d9423659b7e785cf649bc24f0d10e77cebc4be50cd2a27e"
+   },
+   "battle": {
+    "sha256": "e05c707c31c745a40b1d1ff9ca0e8a211eafd61fd631a6ff30a30b5a1606b70c",
+    "jsonSha256": "89d3259acde2f6a5043050240e02a331c105678667ea4a0d4e5aea0c027a1109"
    }
   },
   "broadsword_mavr_missile": {
@@ -575,11 +597,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "ae87931b1963b75302d7dc40e75a70b9df2a62f692572bb6b17d52fc0eef8fcc"
+    "sha256": "f932ee3583232dd0ce521961d5a678cc3191175cd32019eda4d395b594eaa219"
    },
    "battle": {
-    "sha256": "fb4358234294318c11a97d53279b60591a1c544b83fc042e0016c7842b1e419b",
-    "jsonSha256": "3d4e4f236f679893b80844443384c86288addf82a7306a8be788cef80bb9d4ad"
+    "sha256": "00c89c04785f9d69a19224672cf1291fe9bb105703174e83c4a97cb6d71cf399",
+    "jsonSha256": "fa61176dd03ac65de513cb711dd5c92a427ca3c08db7c3fcda0f85a5b965a39d"
    }
   },
   "broadsword_mavr_rail": {
@@ -597,7 +619,7 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "7f40598406313716beac4ec617e8ac580cb5e7726f5388c8fd91a8ebb912a52b"
+    "sha256": "466dc9ac9ec5ae2a93ffb162f9bf7e70307e64e637e8864df4b53b51886b224c"
    },
    "battle": {
     "sha256": "1d4bc098ff95033c2c658f5049774a25ceead66814e134534fc5ceebb17c90c6",
@@ -735,11 +757,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "1a01a76dc0012dae3fc3425585f88a9a4adf56d665fe7693362a4596a46c743e"
+    "sha256": "ee3471414d0a2ce779702342c8a21d22ec4c9ecd410ac7f66753e69c09584cd4"
    },
    "battle": {
-    "sha256": "740c6593eb6c51ce1089cb14409c55c474cbab1da830b14a0c4885f42b92598e",
-    "jsonSha256": "55dfbe6f72a189fd037cfb2bb3750fe895849046d53faca572b31f6c88f8dcad"
+    "sha256": "472b5607d14fec53a4cd819f392227be718ae7d7e25eef2b2f221ee32a149e6e",
+    "jsonSha256": "bc0a2580739118e8e3d677b570a9499977bce097e69920cca7af1ad13598a2cf"
    }
   },
   "chariot_lavr_turret": {
@@ -757,11 +779,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "4665aeefc959de6e354d8e3bd331a99b9393b4f1130acbeda70fd9b5788db41f"
+    "sha256": "43f9777e222b4adce9f0a5b0cb17223e54f7cca21eafa6bedf3b52c1102a6e5e"
    },
    "battle": {
-    "sha256": "bf5f7ed989fca1712eb356383a9558a23740c1606e8ef2805d6fd5beccbe0b86",
-    "jsonSha256": "ba8cfa99d5e7107253dd3d35a7dd1e8c22f4166e42e984bd7d85c3f9b1e37118"
+    "sha256": "1fae1f3864cb7e1c6157a6780b6834ac5d4de6b852574b132b66ecea99fe325f",
+    "jsonSha256": "63c0c015c67900d5eb2f7ef77d72e0f5d03f5b374f4a327d324763cef4ad7a42"
    }
   },
   "chi_dropship": {
@@ -966,11 +988,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "b3b924465c609f3db7e4ffd6b4c85975ccb32def5cce593d3c2ae7bd76bf7d46"
+    "sha256": "14ed5df0cd8c3a0be2925376c5a59f6f7056c9ceb63bb396884a0bb8f6ede48a"
    },
    "battle": {
-    "sha256": "f7657824800846518e7684396f52f427b2e7fc2a3876347f97bbe30974720ba1",
-    "jsonSha256": "a44d4f40d20c6b3eb66bd20904f4a905ab9d21ded0bddf78cfbb44ff71bf26ca"
+    "sha256": "c91399570041008ae2064fc93ed4537c01a96fdb4d109d054445ec36bdf2e3a9",
+    "jsonSha256": "f6bc0a69704902b333fc954fb14067ca827ba920b8bda6a30007f8e48e66ce63"
    }
   },
   "firespray31": {
@@ -1116,6 +1138,50 @@
     "facility": true
    }
   },
+  "hag": {
+   "design": {
+    "sha256": "7482a115c9daadb5d60e49c08ef320a08ce75a0232af36a7e6e6e53bf2a93c57",
+    "jsonSha256": "2af39ab14ecd969ae8239200e5b7515c103b7a4c8e14b020187f447250729807",
+    "blueprintSha256": "b29f96480d35ff570753c8e2e83bd5fa4b9efc49b7314052e053cf5b61781b77"
+   },
+   "listing": {
+    "name": "HAG Heavy Artillery Gun",
+    "faction": "cis",
+    "len": 31.053,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "b9a28762d1c197be4731e4ad6a71e5e49f4be4b0a392700d466795e2e121959f"
+   },
+   "battle": {
+    "sha256": "299ef2d5b64cde25e0172046dd4b59e1554894777ec9b26b955407b0a2e32f76",
+    "jsonSha256": "bad7868d9bec9136ad69a0414f2475ad80d540b302b275e4d69adc09b91f5e42"
+   }
+  },
+  "hag_m": {
+   "design": {
+    "sha256": "35ee02da3fc258ad0e6171a5753831388bbc2935eb31939790bf3dc560ce72bd",
+    "jsonSha256": "66c1c9918455ccd23cad6fa20f61b8fcf6dcd01deaf1ea9d00f1fc40a1dce8ab",
+    "blueprintSha256": "66d2010a3ac17daf3288e8c9b6f556fb17fa20635f8f2e428ee5844a4ad8c932"
+   },
+   "listing": {
+    "name": "HAG-M Mobile Heavy Artillery Gun",
+    "faction": "cis",
+    "len": 10.385,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "d7abbab90bbbbb390dcdf9a3122b16a6c11b8cdeb5f3bf42d670cfabe00e2dc0"
+   },
+   "battle": {
+    "sha256": "737144a1382b6b809274f0f055ee16c62325c668a385163594221fe474d370c5",
+    "jsonSha256": "652e734966c8dbd514b5bb06aa4111fd437cb715b5ccfed604040c61e3ace547"
+   }
+  },
   "hammerhead": {
    "combat": {
     "sha256": "773775ad281abef0dd13e2ce7c1e6c3cc21b9c963020510d45a4df174bf5cfee"
@@ -1148,11 +1214,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "bc5a84eb1bd71aedc7c494f2b63a1fdcc3bd4f74618e4bf22e94983324bad94e"
+    "sha256": "36d42ed774a86c3009b6aa65f08ebe06d2294fc940cf751d908ab93e12569e74"
    },
    "battle": {
-    "sha256": "e810842189d0559798a8f147616d34c823844a7587ec679305b8c8c17e26cd67",
-    "jsonSha256": "bf727ccda4bd5b0d1fe94dfaf824344a7b5e277d15bfc301271abe80ed25caca"
+    "sha256": "b6bb0e7217a2dfcb3ca75e55e7263f7a5eb59d6a197ac7e07211029a23564d2f",
+    "jsonSha256": "6c7a1e8d832a8c521249657b76b8fda6809b05029a04741d40a694b6d8824840"
    }
   },
   "hcvw_a6": {
@@ -1170,11 +1236,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "b144e0d8e125341d3b08401b8a2900d80f5e318ace008e33e7f60e6abb28be93"
+    "sha256": "858556c5d673c6e7ae9594d5b6455c184a52285bb5bf5b49123df85a442f2b4f"
    },
    "battle": {
-    "sha256": "8edcbe2e8902c7fb489e0dac9637e87d482fa60c797a36269d9100d45a2cf035",
-    "jsonSha256": "3c02305193722469685f8d73dfc24b403c14ba53895ec2792da4e006493605f7"
+    "sha256": "9d18968a3624b09e778aab821b091b8072c4be7dc617832cb49b70e4250f62be",
+    "jsonSha256": "47e45c477ea0a20948771d7959ee5285ae70acb06ef0c3c56e714a9346c68e68"
    }
   },
   "hmp_gunship": {
@@ -1243,11 +1309,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "13117ead8d1b8e17f77d6d5b28fa990d9bd77fb625b560eb55f5f7f78172f2f6"
+    "sha256": "39da921466abec480e5505c8f2d1b9fc819213a0e61af4516a0675e1fee07722"
    },
    "battle": {
-    "sha256": "7d9a947fd91e7f8de69b836d2d42c439aa29265bc9c45fdb38ee0a07f697da0f",
-    "jsonSha256": "6285095dc7bf38008ea5bb647359af0b355e326d99c472ea79bf244be9fa40f0"
+    "sha256": "a67f4e2d2a1cd6e71eb611de897758db93f722276258079192cb745dd6d4c32a",
+    "jsonSha256": "8bc16894a116028259f2b250c4c733837d7474bd6b31e981f26dbb561b866352"
    }
   },
   "immobilizer418": {
@@ -1352,6 +1418,28 @@
     "craft": false
    }
   },
+  "j_1": {
+   "design": {
+    "sha256": "0ec61827b6333c7a8ff9ef330bd4091c44bc59cf26e81b41e2b08abecd5e1eaa",
+    "jsonSha256": "27d7dcf954bb1a75be9174e448f8b984f09172e90306069333a395c3ad5a2ea6",
+    "blueprintSha256": "0cb9b5973a469cff74ad69f9974658930ac127c9718feb426ca4793add592097"
+   },
+   "listing": {
+    "name": "J-1 Semi-autonomous Proton Cannon",
+    "faction": "cis",
+    "len": 13.458,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "8a2b82fd58997b08efb2f2a0c09af88bb1c26e61b3a605773ca537f6803ef788"
+   },
+   "battle": {
+    "sha256": "38c2a88b176a778cc9b1e51c873eed5a730284293dd7196c4e73145583660f90",
+    "jsonSha256": "3d765ccd1eef6ec322965832e4167bb1843ab77c9e2bef37d4761cb09000053b"
+   }
+  },
   "jtype327": {
    "combat": {
     "sha256": "bff69d6ca35a191043005ef60095ee88f5f08080a43ec775325c3f9289fdb93f"
@@ -1452,7 +1540,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "77ef3ee1d8ef4f78df6b74afa9cade860f187952815370ac358ac167459c2098"
+    "sha256": "230798ebefbdb4afd3e825eef63d7705c04c1efca4cc48f1725efa9903458eed"
    }
   },
   "laat_i_gunship": {
@@ -1521,11 +1609,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "ee797a1d10d0baadde8c74de62e3c52a5b736770de5e4ca60d51061f724df190"
+    "sha256": "97047ad8f5878677e3c76203494b7eecc4439673d6251016120e2ae4db197953"
    },
    "battle": {
-    "sha256": "adb77c47f3f57845121f45d297df10fb749dde7b462a07a9391fccabe026c365",
-    "jsonSha256": "3e786f94a14917b219f954554e64b273d573a78c7acc65ff1e6cd465e694dfff"
+    "sha256": "37ae0a0d73920ffa582885c8e213f09f7cb9a5ad5603be8bb5f4e970a14e54b4",
+    "jsonSha256": "55a4cf1b7e095bcdfe62127b6d3cfb69543cc85adb4daeabb5c378791fad9f23"
    }
   },
   "lucrehulk": {
@@ -1606,11 +1694,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "1c13e924f2250056a51fa2d0e772a3edf420e6a4baf68ef662fb92be03ce53f4"
+    "sha256": "b87662947920ed2e1aeb3bc6a3e27b84b3163b8054cfb40875d46aed85060b44"
    },
    "battle": {
-    "sha256": "9abd5233b1bd98aa8f52340984ba1b859c6704f2437bb5b200710460dbdb2a6b",
-    "jsonSha256": "50d4712b472a082c48f954e1f481c3789a991888c37cb8758221c6b4d5968713"
+    "sha256": "d76c4b3e644884661124b9009e551ea42b79e10e346c5bfb8a8842f3f2ee7463",
+    "jsonSha256": "7d8d8b8d0db423474deda2ba15f72cace4c67ee3fb08bbe395e809e21b9487a3"
    }
   },
   "munificent": {
@@ -1747,11 +1835,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "85065780312543157b4d851d4441afdb3a1aa23e190799b57270ba1dfbf5429b"
+    "sha256": "3aa84377615d6b83423f627af78949df78cf0d9233dc8adf94fe318675b1c138"
    },
    "battle": {
-    "sha256": "18655d57dbde1d91711abded74a8cc3b08ef574f7db38e7371263200efd05403",
-    "jsonSha256": "f58d9bdcc68262321b8c75a00dd15412ee8376296e0ff6e45857794426010da7"
+    "sha256": "b0861f78e9773cf2919131db3587daa66060c65f5bdde2a01420b81a456e4282",
+    "jsonSha256": "e64b4efda53e8cb972cad7b6f44d81e99f49e26122051b630bb505ad43a017c8"
    }
   },
   "orbital_spaceport": {
@@ -1938,11 +2026,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "4f0e529a3fef5eef686ae623d3090a8cb04ee111bdc4e7362c99d191643185c2"
+    "sha256": "d22c601cb703fde85df67b489546bda4fd14a84636e998020a172e2d88620180"
    },
    "battle": {
-    "sha256": "3cad249fba948dceb7f873cdfa0c5fe12623c5c13205c4bc3cfbfe767edb0df2",
-    "jsonSha256": "95d41a12f73e2b53da52309336cfd27c50f20356b35384b843d204500807278b"
+    "sha256": "656a995e4fb94ce964da236599d89146ac2e7dfbaae34c89e373494cbd54a7bc",
+    "jsonSha256": "141fc5721342ad130edf439984e92fbb481729e1f294fa2f2c5aa0339eb66bed"
    }
   },
   "scythe_havr": {
@@ -1960,11 +2048,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "8731d0d0b8d0dc753a8599929900061f0df424fd2a3653e9f82a582c10187cab"
+    "sha256": "706822eb9a979d5c96645b683a724cdab721b10a1ac40780665ad3ff24ad40a0"
    },
    "battle": {
-    "sha256": "14c76800509eb52d7d1bc9b7f6e7f96493c7b1ef04a59d836091d636cce4eabe",
-    "jsonSha256": "d9b9bc687cd3c27146f3a7a17de269957d929d63ef4d67fbd4104f32388336f1"
+    "sha256": "7054c43c5e52e06b321e4593cf3df189e05d8086e27ba47d99b8ad7316c24ea6",
+    "jsonSha256": "13d8be0c2165da9ce79d841a69231f56d701e2d89f364f5427efe8fefaff832c"
    }
   },
   "scythe_havr_rail": {
@@ -1982,7 +2070,7 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "b843a8c1ef4b89afc0d7bda0dca92b5aa18e140b09480a5167659bc103810868"
+    "sha256": "76f97651606318c34bd7e086ffc8898fc701b84fafe9527ec27ad95ef7180009"
    },
    "battle": {
     "sha256": "a9fbfeef6987d9e8bb52d6de0f7e546e719e799a4e1606bbd671a2fa029cda08",
@@ -2094,7 +2182,7 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "cc0b9f750f441763f07bcb1b7522f44ad60ec7a0fddca4f455f3f257d0bce272"
+    "sha256": "332df5ef973f27b19ce4c9b859f917e805171ded519bd09fa9a70eef802f0bd5"
    },
    "battle": {
     "sha256": "4ade37c4a705ad1387817119fe1bf4b976d556fdb57cd59ab0d1b9167c04822f",
@@ -2116,11 +2204,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "521ded449eb3150b1d5de9acff0e88ed823ad01aae31e18e938acfa79da67285"
+    "sha256": "0c51e064196253bb474af84effd342ba84885cbc8dc70b344dab63f4a33b9918"
    },
    "battle": {
-    "sha256": "f7eac58931e40d94990adb72f947d2f83daba2d6c7a32f9338ab8db2438b45aa",
-    "jsonSha256": "aafd70e003e5abd11a30b67efa7effa7c7f8afe5ba34e64931181f368396ae62"
+    "sha256": "fbd461949c11b66be743635162dcfd1d33d3376fcd2f3a3b9313c791ad9915d4",
+    "jsonSha256": "432d0488db5035ee822feff6b8b200d311f68761ff4d65f917508c90ee623a6c"
    }
   },
   "st70": {
@@ -2211,7 +2299,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "0e4f4f1b9b98e5143870fd222e419592ac7b5b91c792f4a31dd2e091d7dfed83"
+    "sha256": "cc336d9efe78b0be66c497d0aa35a3452239a617ad0363aaa990cc83cb7ade91"
    }
   },
   "tie_avenger_prototype": {
@@ -2349,11 +2437,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "41038df958e3a913cab0136ad9af6eda3edb9f3f6ecc6f6decd62b8ddb0d436c"
+    "sha256": "1b2ba9b852272d3a606b73b569b5ec97d63a1a09a8c8cfb073f02d539c83d62a"
    },
    "battle": {
-    "sha256": "e1d01143601f45ac03bc8a5e6645ca6e898152618a9891b96f6b1e3da429418b",
-    "jsonSha256": "880ccac8af6e901ebcf433e7d159661bd38fe89fde78632b641e4cd7cd5b9da2"
+    "sha256": "3aeeb59f4c33b927864845fb332027208b2d042bb9d6aa045587fe5a3ad73273",
+    "jsonSha256": "c913a512f2caddb070fc05b4c8e5c6c831a8c49cf04d41899be52690a31a4273"
    }
   },
   "u_wing": {
@@ -2606,7 +2694,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "4560a06722854bf87f18e19798fcb0e04398241357145e39d8e50ea8f39f68d2"
+    "sha256": "ac0da60a156b18b18a48c2c25de837e6bc379314cee342d07943d5d1cef614ef"
    }
   }
  },

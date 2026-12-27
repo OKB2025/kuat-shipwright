@@ -5,7 +5,7 @@ const {test} = require('node:test'), assert = require('node:assert/strict'), fs 
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), context = vm.createContext({console, structuredClone, performance, navigator: {language: 'en-US'}});
 for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js', 'js/gfx.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, {filename: f});
 const {C, R, G, D, X} = vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData.designs,X:Gfx})', context), plain = v => JSON.parse(JSON.stringify(v)), hyp = Math.hypot, RAD = Math.PI / 180;
-const gun = (o) => ({k: 'claser', scale: 1, name: '砲', short: '砲', pen: 60, dmg: 20, range: 1500, rof: .4, ai: 1, aa: 2, ion: false, ammo: 0, mw: 0, mass: 1, cost: 1, count: 2, mount: 'chin', ...o});
+const gun = (o) => ({k: 'claser', scale: 1, name: '砲', short: '砲', pen: 60, dmg: 20, range: 1500, rof: .4, ai: 1, ion: false, ammo: 0, mw: 0, mass: 1, cost: 1, count: 2, mount: 'chin', row: {kt: 118, bolts: 1, cycle: 1, range: 1500}/* 2026-12-27 as its design's record has it: what it fires at the sky by (docs/dual-use-guns-2026-12-27.md) */, ...o}), skyGun = kt => gun({range: 1/* nothing on the ground */, mount: 'turret', row: {kt, bolts: 1, cycle: 1, range: kt > 1e6 ? 9000 : 1500}});
 const PROFILE = {
  atat: {dims: [27, 10, 22], drive: 'legs4', legs: 4, hp: 850, armor: {front: 70, side: 38, rear: 38}, speedMs: 2.05, turn: 5.3, climb: 17, wade: 6, rough: 1, slope: .9, water: .5, profile: 3, sight: 1600, troops: 40, shield: 0, weapons: [gun({range: 2900}), gun({pen: 20, dmg: 12, range: 1800})]},
  atst: {dims: [6, 5, 9], drive: 'legs2', legs: 2, hp: 100, armor: {front: 12, side: 8, rear: 6}, speedMs: 2.3, turn: 16.6, climb: 20, wade: 2, rough: 1, slope: .95, water: .4, profile: 1.6, sight: 1000, troops: 0, shield: 0, weapons: [gun({pen: 20, dmg: 12})]},
@@ -44,9 +44,10 @@ const plans = {
  byHand: s => ({seed: s, planet: {kind: 8}, sides: [{faction: 'empire', role: 'attack', forces: [...inf(4), veh('atat', 1)], lift: null}, {faction: 'rebel', ai: true, role: 'defend', forces: foes.slice(0, 5)}]})
 };
 // Taken from js/core.js as it was before this work (origin/main 332daa7d) with this very test: KS_TEST_ROOT=<that tree> node --test tests/ground-land-2026-12-26.cjs.
+// 2026-12-27 (docs/dual-use-guns-2026-12-27.md) The six with aircraft over them taken anew: they are fired at on their way in by every gun that bears, and no longer have one chance in the last second. The three without are what they were.
 const BEFORE = {
- landed3: '1271 0 annihilation 504cbb5dfc79aadb 0.391706294', landed11: '2757 0 annihilation 784f97bea779e028 0.675606446', landed24: '2069 0 annihilation 60242c7b415d839f 0.075191963',
- lift3: '1600 0 annihilation 75e4549cc8252e1c 0.097486673', lift11: '2045 0 annihilation a1c1fefa5ec776de 0.512937382', lift24: '2159 0 annihilation 02b6ea6492b053c0 0.428329648',
+ landed3: '1304 0 annihilation c0c1328280d53395 0.540292662', landed11: '2801 0 annihilation 2dfa12eba0abc6ec 0.028785778', landed24: '1963 0 annihilation e4f616825440f44a 0.99608808',
+ lift3: '1567 0 annihilation d1d8bd6b76a9eb60 0.468530171', lift11: '2083 0 annihilation 5e11f22235ad180e 0.090947637', lift24: '2105 0 annihilation a5091f39d928e1de 0.120468108',
  byHand3: '2107 0 annihilation bd41a85f0a8a3547 0.064149003', byHand11: '2580 0 annihilation 3e2282b26e07c05b 0.169996642', byHand24: '2102 0 annihilation 0b6749151114c974 0.078349163'
 };
 test('without land, landing craft and assist a battle is what it was, second by second', () => {
@@ -106,7 +107,7 @@ test('no unit goes where it cannot, a vehicle turns at its own rate and goes the
      was.set(car.id, [car.x, car.y, car.h]);
     }
    }
-   for (const f of b.fx) if (f.t === b.time && f.k !== 'air') { shots++;const u = b.units.find(x => x.id === f.u), v = b.units.find(x => x.id === f.v);assert.ok(u && v && u.side === f.side && v.side !== f.side && f.n > 0 && typeof f.hit === 'boolean' && Number.isInteger(f.w) && f.w >= -2, JSON.stringify(f)); }
+   for (const f of b.fx) if (f.t === b.time && f.k !== 'air' && f.k !== 'y'/* 2026-12-27 at what flies: it has no unit there */) { shots++;const u = b.units.find(x => x.id === f.u), v = b.units.find(x => x.id === f.v);assert.ok(u && v && u.side === f.side && v.side !== f.side && f.n > 0 && typeof f.hit === 'boolean' && Number.isInteger(f.w) && f.w >= -2, JSON.stringify(f)); }
    for (const f of b.falls) assert.ok(['veh', 'inf', 'fort', 'lander'].includes(f.k) && f.n > 0 && f.pos.length === 2 && f.from.length === 2 && b.time - f.t <= 30);
   }
   const lost = b.sides[0].lost;assert.equal(b.units.filter(u => u.side === 0).reduce((n, u) => n + u.n + u.pending, 0) + lost.troops + Object.values(lost.vehicles).reduce((n, v) => n + v, 0), all, 'nobody is lost sight of');assert.ok(walked > 200 && shots > 100);if (b.result.winner === 0) won++;assert.ok(b.time <= 3600);
@@ -139,9 +140,9 @@ test('craft land on level dry ground only, and what none of them can carry stays
  const b = battle({seed: 3, land: flat, sides: [{faction: 'empire', role: 'attack', forces: [...inf(1), veh('atat', 1), veh('atst', 1)], lift: {craft: [SHUTTLE]}}, {faction: 'cis', role: 'defend', forces: inf(1)}]});assert.deepEqual(plain(b.sides[0].stranded.map(s => [s.key, s.n])), [['atat', 1]]);assert.deepEqual(plain(b.units.filter(u => u.side === 0).map(u => u.key || 'inf')), ['inf', 'atst']);
 });
 test('anti-air may bring a craft down, with everybody still aboard; one or two guns seldom do', () => {
- const run = (aa, seed) => { const b = battle({seed, land: flat, sides: [{faction: 'empire', role: 'attack', forces: [...inf(4), veh('atst', 2)], lift: {craft: [{...SHUTTLE, n: 5}]}}, {faction: 'cis', role: 'defend', forces: [veh('aat', 2), ...inf(1, '守備')]}]}, {aat: {weapons: [gun({range: 1, aa})]}});G.start(b);let fell = null;while (!b.result && b.time < 900) { G.step(b, 1);fell ||= b.falls.find(f => f.k === 'lander'); }return {b, fell}; };
- const {b, fell} = run(1e4, 1), S = b.sides[0];assert.ok(fell && fell.n === 1 && fell.pos.length === 2);assert.equal(S.lift.craft.filter(c => c.lost != null).length, 5);assert.equal(S.lost.troops, 576 - b.units.filter(u => u.side === 0 && u.kind === 'inf').reduce((n, u) => n + u.n + u.pending, 0));assert.ok(b.result && b.result.winner === 1 && b.result.sides[0].landersLost === 5, 'without craft nobody else comes');assert.ok(b.log.some(l => l.text.includes('撃墜された')));
- let lost = 0;for (let s = 1; s <= 12; s++) lost += run(3, s).b.sides[0].lift.craft.filter(c => c.lost != null).length;assert.ok(lost <= 6, `of 60 craft on some 150 flights ${lost} were lost to two tanks`);
+ const run = (kt, seed) => { const b = battle({seed, land: flat, sides: [{faction: 'empire', role: 'attack', forces: [...inf(4), veh('atst', 2)], lift: {craft: [{...SHUTTLE, n: 5}]}}, {faction: 'cis', role: 'defend', forces: [veh('aat', 2), ...inf(1, '守備')]}]}, {aat: {weapons: [skyGun(kt)]}});G.start(b);let fell = null;while (!b.result && b.time < 900) { G.step(b, 1);fell ||= b.falls.find(f => f.k === 'lander'); }return {b, fell}; };
+ const {b, fell} = run(1e11, 1), S = b.sides[0];assert.ok(fell && fell.n === 1 && fell.pos.length === 2);assert.equal(S.lift.craft.filter(c => c.lost != null).length, 5);assert.equal(S.lost.troops, 576 - b.units.filter(u => u.side === 0 && u.kind === 'inf').reduce((n, u) => n + u.n + u.pending, 0));assert.ok(b.result && b.result.winner === 1 && b.result.sides[0].landersLost === 5, 'without craft nobody else comes');assert.ok(b.log.some(l => l.text.includes('撃墜された')));
+ let lost = 0;for (let s = 1; s <= 12; s++) lost += run(118, s).b.sides[0].lift.craft.filter(c => c.lost != null).length;assert.ok(lost <= 6, `of 60 craft on some 150 flights ${lost} were lost to two tanks`);
 });
 
 // ---------- who leads ----------
@@ -201,7 +202,7 @@ test('men without a deck of their own come down in the seats of the vehicles, th
 });
 
 test('those without a seat count once when room comes for them: not again for the part of a company that came down elsewhere, not at all when they went down with their ship', () => {
- const src = ci => ({tag: 's1', ri: 0, bi: 0, ci}), mk = craft => G.createBattle({seed: 3, planet: {kind: 2}, land: flat, sides: [{faction: 'empire', ai: false, role: 'attack', forces: [{...inf(1)[0], src: src(0)}, {...veh('atat', 2), src: src(1)}], lift: {craft: G.liftCraft(craft)}}, {faction: 'cis', ai: true, role: 'defend', forces: foes}]});
+ const src = ci => ({tag: 's1', ri: 0, bi: 0, ci}), mk = craft => G.createBattle({seed: 3, planet: {kind: 2}, land: flat, sides: [{faction: 'empire', ai: false, role: 'attack', forces: [{...inf(1)[0], src: src(0)}, {...veh('atat', 2), src: src(1)}], lift: {craft: G.liftCraft(craft)}}, {faction: 'cis', ai: true, role: 'defend', forces: foes.filter(q => q.kind === 'inf')/* 2026-12-27 nobody who fires at craft: guns of vehicles and positions do now (docs/dual-use-guns-2026-12-27.md) */}]});
  const men = b => b.units.filter(u => u.side === 0 && u.kind === 'inf'), all = mk([['barge', 2], ['lambda', 10]]).sides[0].initial;
  const down = b => { G.start(b);let sent = false;for (let i = 0; i < 1500 && men(b).length < 2; i++) { G.step(b, 1);const u = men(b)[0];if (!sent && u.landed && u.n > 0) { sent = true;G.order(b, [u.id], {type: 'move', to: [u.pos[0] + 350, u.pos[1]]}); } }return b; };
  const a = down(mk([['barge', 1]])), off = all - a.sides[0].initial;assert.equal(men(a).length, 2, 'the second flight comes down away from the first');assert.ok(off > 0);
