@@ -8526,7 +8526,7 @@ function trenchArmamentWall(scope,t,x,side,yoff=0){const y=trenchArmamentCenter(
 // Filling a smaller type splits at most one run, so the ledger stays bounded
 // by the number of types even when an authored count is very large.
 function trenchArmamentPacking(width,height,counts){
- const shelves=[],placements=new Map();let usedHeight=0;const types=counts.map(q=>({...q,w:FITS[q.kind].fm,h:FITS[q.kind].wm})).sort((a,b)=>b.h-a.h||b.w-a.w||a.kind.localeCompare(b.kind));
+ const shelves=[],placements=new Map();let usedHeight=0;const types=counts.map(q=>{const d=FITS[q.kind];return {...q,...(d.wallBack?{w:d.wm,h:d.hm}/* 2026-12-27 a side battery stands on its back: along the wall it is as wide as it is, and its x is its depth */:{w:d.fm,h:d.wm})};}).sort((a,b)=>b.h-a.h||b.w-a.w||a.kind.localeCompare(b.kind));
  const fail=()=>({ok:false,error:'砲座の幅と高さを保った列をトレンチ開口に収容できません',usedHeight,placements});
  for(const q of types){if(!(q.w>0&&q.h>0&&q.w<=width+1e-8&&q.h<=height+1e-8))return fail();let remaining=q.count;const rows=[];placements.set(q.kind,rows);
   for(const shelf of shelves.slice()){if(!remaining)break;if(q.h>shelf.height+1e-8)continue;const columns=Math.floor((shelf.freeWidth+1e-8)/q.w);if(!columns)continue;const n=Math.min(remaining,columns*shelf.rows),full=Math.floor(n/columns),partial=n%columns,x=width-shelf.freeWidth,index=shelves.indexOf(shelf),replacement=[];
@@ -9497,10 +9497,10 @@ const R24_NEW_GUN_KEYS=Object.freeze(R24_NEW_GUN_MODELS.map(r=>r[0]));
 // fill the steps the catalogue lacked between 1 MT and 320 TT (docs/ship-weapons-2026-12-27.md).
 const STRUCTURE_GUN_MODELS=[
  // key, asset, name, short, base gun, kind ('' a turbolaser, 'ion', 'pd' also on guard against craft and missiles, 'wall' set on a wall), description
- ['quadL200MT','sw_quad200mt','200MT 4連装 対空軽ターボレーザー','200MT 4連装 対空','twin200MT','pd','塔型の砲室の左右に、上下2門ずつの砲架を持つ小型砲塔。艦載機とミサイルを自動で迎撃する。4門×200 MT。'],
+ ['quadL200MT','sw_quad200mt','200MT 4連装 対空軽ターボレーザー','200MT 4連装 対空','pdQuad01','pd','塔型の砲室の左右に、上下2門ずつの砲架を持つ小型砲塔。艦載機とミサイルを自動で迎撃する。4門×200 MT。'],
  ['ciws8','sw_ciws8','1MT 8連装近接防御軽ターボレーザー','1MT 近接防御8連装','pdQuad01','pd','短い砲身を4門ずつ束ねた砲を左右に持つ近接防御砲。上に捜索器を載せる。8門×1 MT。'],
- ['singleL500MT','sw_single500mt','500MT 単装軽ターボレーザー','500MT 単装','twin200MT','','2枚の側板の間に砲を載せた、コルベットの舷側向けの小型砲塔。1門×500 MT。'],
- ['twinL500MT','sw_twin500mt','500MT 2連装軽ターボレーザー','500MT 2連装','twin200MT','','低い円形の防盾に長い砲身を2門並べた、コルベットの主砲。2門×500 MT。'],
+ ['singleL500MT','sw_single500mt','500MT 単装軽ターボレーザー','500MT 単装','twin200','','2枚の側板の間に砲を載せた、コルベットの舷側向けの小型砲塔。1門×500 MT。'],
+ ['twinL500MT','sw_twin500mt','500MT 2連装軽ターボレーザー','500MT 2連装','twin200','','低い円形の防盾に長い砲身を2門並べた、コルベットの主砲。2門×500 MT。'],
  ['twinL20GT','sw_twin20gt','20GT 2連装軽ターボレーザー','20GT 2連装','twin200','','後ろの開いた傾斜防盾の中に砲を2門並べた、大型コルベットとフリゲート向けの砲塔。2門×20 GT。'],
  ['twin1','sw_twin1','1TT 2連装ターボレーザー','1TT 2連装','quad500','','八角の砲室の両外側に砲を1門ずつ持つ中型砲塔。2門×1 TT。'],
  ['triple10','sw_triple10','10TT 3連装ターボレーザー','10TT 3連装','twin40','','低い楔形の砲室に3門を並べた砲塔。クルーザーの主砲、大型艦の副砲。3門×10 TT。'],
@@ -9512,7 +9512,7 @@ const STRUCTURE_GUN_MODELS=[
  ['ionM200GT','sw_ion200gt','200GT 2連装イオン砲','200GT イオン2連装','quad40Ion','ion','丸みのある砲室の両外側に、線輪を巻いた砲身を1門ずつ持つイオン砲。2門×200 GT 相当。'],
  ['ionH70','sw_ion70','70TT 2連装重イオン砲','70TT イオン2連装','quad40Ion','ion','二段の砲室の後ろに蓄電筒を並べた重イオン砲。2門×70 TT 相当。'],
  ['side200x4','sw_side200','200GT 4門 舷側砲列','200GT 舷側4門','quad200','wall','庇の付いた横長の砲郭に4門を並べた舷側砲。左右40度、上下20度まで動く。壁にだけ置ける。4門×200 GT。'],
- ['side5x3','sw_side5','5TT 3門 舷側砲列','5TT 舷側3門','twin5','wall','庇の付いた横長の砲郭に3門を並べた舷側砲。左右40度、上下20度まで動く。壁にだけ置ける。3門×5 TT。']
+ ['side5x3','sw_side5','5TT 3門 舷側砲列','5TT 舷側3門','venSide70','wall','庇の付いた横長の砲郭に3門を並べた舷側砲。左右40度、上下20度まで動く。壁にだけ置ける。3門×5 TT。']
 ];
 const STRUCTURE_GUN_KEYS=Object.freeze(STRUCTURE_GUN_MODELS.map(r=>r[0]));
 {
