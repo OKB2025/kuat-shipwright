@@ -83,12 +83,12 @@ function worker(root,key,out){
  // from one table; a design with no parts measures its length by its hull.
  const listed=C.deserialize(JSON.parse(JSON.stringify(blueprint))),lb=C.shipBounds(listed,{simple:true}),span=lb[3]-lb[0],len=Number.isFinite(span)&&span>0?span:+listed.hull?.L||0;
  let loaded=null;const loadedStats=()=>{if(!loaded){const d=C.deserialize(JSON.parse(JSON.stringify(blueprint)));C.remount(d,{keepFitPose:true});C.syncCompartments(d);loaded={d,S:C.computeStats(d)};}return loaded;};
- const cls=listed.shipClass==='vehicle'||C.isCraft(listed)?C.shipClassOf(listed).name/* 2026-12-27 a vehicle whatever its length; a craft by the class it was started as and its whole length (its hull alone made a 54 m barge a starfighter) */:entry?.cls||loadedStats().S.cls?.name||'';
+ const facility=listed.shipClass==='facility'/* 2026-12-27 a building on the ground: a saved design only, under a heading of its own */,cls=listed.shipClass==='vehicle'||facility||C.isCraft(listed)?C.shipClassOf(listed).name/* 2026-12-27 a vehicle whatever its length; a craft by the class it was started as and its whole length (its hull alone made a 54 m barge a starfighter) */:entry?.cls||loadedStats().S.cls?.name||'';
  // A ship's faction is its catalogue row's (G.rowSeed: a ship with none, or 全陣営, serves the Empire); a craft keeps its own, 全陣営 if none.
- const craft=C.isCraft(listed),own=Object.hasOwn(C.DESIGN_FACTIONS,listed.faction)?listed.faction:'any',faction=craft?own:entry?.faction||(own!=='any'?own:'empire');
+ const craft=C.isCraft(listed),own=Object.hasOwn(C.DESIGN_FACTIONS,listed.faction)?listed.faction:'any',faction=craft||facility?own:entry?.faction||(own!=='any'?own:'empire');
  // 2026-12-26 (user「AT-ATと合わせて作例として実装させてみて」): a design started as a vehicle says so. The rules that go by length count one under 60 m as a craft (craft, as Core.isCraft), but it
  // does not fly: it gets no squadron figures (craft.json), so no carrier and no faction's air wing takes it, and the game lists it under its own heading.
- const vehicle=listed.shipClass==='vehicle',listing={name:listed.name||key,faction,len:Math.round(len*1000)/1000,cls,craft,...(vehicle?{vehicle:true}:{})};
+ const vehicle=listed.shipClass==='vehicle',listing={name:listed.name||key,faction,len:Math.round(len*1000)/1000,cls,craft,...(vehicle?{vehicle:true}:{}),...(facility?{facility:true}:{})};
  fs.writeFileSync(path.join(out,key+'.listing.json'),JSON.stringify(listing));
  // 2026-12-20 (user: a faction's standard air wing is assigned「航空機の役割から各陣営の機体をコストや使用リソースを見て自動で割り振る」): a craft's
  // figures as a carrier's squadron row keeps them (Core.designCraftSnapshot of the design as the game loads it, less the design itself, which
