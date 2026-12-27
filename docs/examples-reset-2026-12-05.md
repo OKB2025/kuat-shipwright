@@ -179,6 +179,10 @@ Providence と Invisible Hand のファイルに入っている原作モデル�
 
 ユーザー「シャトルやガンシップなども製作して」「フラクタルの船があれば追加して」。`theta_barge`・`zeta_carryall`・`chi_dropship`・`laav_i`・`sentinel_lander`・`lambda_shuttle`・`jv7_shuttle`・`gamma_transport` の 8 隻は、ユーザーの指示でこちらが設計した。詳しくは [shuttles-gunships-2026-12-27.md](shuttles-gunships-2026-12-27.md)。
 
+## Fractalsponge に無いシャトルと上陸艇（2026-12-27）
+
+ユーザー「シャトルはフラクタルにないものも調べて作って」。`laat_i_gunship`・`laat_c_carrier`・`c9979_lander`・`nu_shuttle`・`rho_shuttle`・`hmp_gunship`・`kappa_shuttle`・`droch_boarder`・`sheathipede_shuttle` の 9 隻は、ユーザーの指示でこちらが設計した。詳しくは [more-shuttles-2026-12-27.md](more-shuttles-2026-12-27.md)。
+
 ## ブレードウィング（2026-12-27）
 
 ユーザー「ブレードウィングの合成レーザーも実装して」「ブレードウィングはBウィングの試作機」。`blade_wing` は、ユーザーの指示でこちらが設計した。詳しくは [composite-laser-2026-12-27.md](composite-laser-2026-12-27.md)。
