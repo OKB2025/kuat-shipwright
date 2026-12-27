@@ -17039,9 +17039,9 @@ const FLEET_AIR=Object.freeze({squad:12,every:3,interceptPer:2,escortShare:.5,re
 //  the hull's own clearance it goes over at (aimed over the middle, it came in through the near edge); .clear and .clearS how far, or for how long, it does so
 //  after its last round; .climb over how many metres it climbs clear when it can turn for home before the ship instead.
 // 2026-12-27 The strategic map's wing (Rts strikeLine): .turn the share of a craft's turn it is taken to hold through a whole turn; .gate how many times .room off the ship its turn onto it
-//  ends; .cone how near the side ordered it comes in (the cosine: 40°); .brake the share of its thrust it slows by on the way; .chase the share of its cruise from which a ship is too fast to
+//  ends; .cone how near the side ordered it comes in (the cosine: 40°); .brake the share of its thrust it slows by on the way; .settle the seconds within .from after which it goes in from whatever side it can; .chase the share of its cruise from which a ship is too fast to
 //  get round (it turns at CRAFT_PASS.slow, .3 of its cruise: .15 until then, when it came round to one point off the ship and then ran out of time as at a ship at rest).
-const AIR_LEAD=Object.freeze({fly:15,run:.6,past:2500,steady:8000,clear:6000,clearS:20,climb:3000,ahead:60,under:50,turnIn:6000,from:22000,closeS:1.5,aligned:.2,hull:.6,high:3,room:9000,nose:.9,side:.5,patience:10,chase:.25,level:20,turn:.8,gate:1.25,cone:.77,brake:.5});
+const AIR_LEAD=Object.freeze({fly:15,run:.6,past:2500,steady:8000,clear:6000,clearS:20,climb:3000,ahead:60,under:50,turnIn:6000,from:22000,closeS:1.5,aligned:.2,hull:.6,high:3,room:9000,nose:.9,side:.5,patience:10,chase:.25,level:20,turn:.8,gate:1.25,cone:.77,brake:.5,settle:90});
 // mates: the bombers running in on the same ship close by. Each makes for its own place across the hull's outline, in the order they fly in: steering all for
 // one point they flew into each other.
 function fleetAirMark(u,t,mates,beam=false/* 2026-12-27 for its composite beam: the ship itself, not where a round would meet it */){const p=beam?add(t.pos,mul(t.velocity||[0,0,0],.5)):fleetAirLead(u,t),L=norm(sub(p,u.pos)),h=hullHalf(t.p),side=norm([-L[2],0,L[0]]),up=norm(cross(side,L)),near=mates.filter(m=>len(sub(m.pos,u.pos))<2000);if(!near.some(m=>m.id!==u.id))return p;
@@ -26046,7 +26046,8 @@ const SQUAD_POWER_TICKS=new WeakMap();
 function squadStowDetected(w,s){const wing=w.wings?.get(s.wing);return !!(s.ind||wing?.engaged||wing?.phase==='run'||s.weaponDemand===true||(s.dogfight!=null&&s.dogfight>=w.time-1)||(s.strafeT>w.time)||s.sys!=null&&sideSeenSystems(w,s.side).has(s.sys));}
 // 2026-12-27 On an attack run the guns draw their power from the distance at which the squadron breaks into its craft for it, not from the start of the run some 15 km out: a craft whose reactor
 // cannot feed both lost way for the whole run and never came to the ship (the Firespray).
-function runGuns(w,s,wing){const t=w.units?.get(wing.attackRun?.target);return !t||C.len(C.sub(t.pos,s.pos))<Math.max(3000,t.p.len*.6+2200)*RULES.runBreakK;}
+// With enemy craft within twice the range of an air fight they are powered too: the squadron fires back as before.
+function runGuns(w,s,wing){const t=w.units?.get(wing.attackRun?.target);if(!t||C.len(C.sub(t.pos,s.pos))<Math.max(3000,t.p.len*.6+2200)*RULES.runBreakK)return true;for(const e of w.squads.values())if(e.side!==s.side&&e.sys===s.sys&&e.state==='out'&&e.n>0&&Array.isArray(e.pos)&&C.len(C.sub(e.pos,s.pos))<2*C.CRAFT_PASS.fightRange)return true;return false;}
 function squadPropulsion(s,throttle,dt,prepare=false){
  const craft=CRAFT[s.craft],profile=craftPowerOf(craft);if(!profile){s.propulsion=null;s.weaponPowerK=0;return {acc:0,acc0:0,turn:0};}
  let u=s.drive;if(!u||u._profile!==profile){u=s.drive=C.fleetUnit(s.id+':drive',s.craft,{...profile,craftShield:true/* 2026-11-24 the generator-size shield rule (fieldScale) for a strategic-map squad's craft; its catalogue profile carries no class (high-effort review) */},s.side);u._profile=profile;}u.hyperClass=Number(craft?.hyper)||0;/* v27 a drive known by class charges too */
@@ -28983,7 +28984,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
    if (s.ops?.k === 'launch') launchStep(w, s, byId.get(s.ops.u));
   }
   const all = list.filter(s => s.state === 'out' && s.n > 0);
-  if (!active) { for (const s of all) { sendHome(s);s.strafeT=null; } for (const s of list) s.wait = null;wing.attackRun=null; wing.phase = list.some(s => s.state === 'return') ? 'return' : 'docked'; continue; }
+  if (!active) { for (const s of all) { sendHome(s);s.strafeT=null; } for (const s of list) s.wait = null;wing.attackRun=null;wing.lineTo=null; wing.phase = list.some(s => s.state === 'return') ? 'return' : 'docked'; continue; }
   // v23 Launch: the wing's rearmed squadrons go out through the carrier's hatch mouths (launchSquad), as many as its
   // air control has room for; the rest wait aboard (管制容量待ち) until squadrons come home or are lost. Transports
   // (shuttles, landing craft) stay aboard in a fleet battle, as the order of battle says.
@@ -28999,7 +29000,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
   if (wing.phase === 'docked' || wing.phase === 'return') wing.phase = o.type === 'strike' ? 'go' : 'on';
   let goal = null, engageR = 0, tight = 1, runOn = null, fast = false, pace = null;
   if (o.type === 'strike') {
-   const t = byId.get(o.target);if (!t || t.dead || t.side === wing.side) { for (const s of all) { sendHome(s);s.strafeT=null; } wing.phase='return';wing.attackRun=null;continue; }
+   const t = byId.get(o.target);if (!t || t.dead || t.side === wing.side) { for (const s of all) { sendHome(s);s.strafeT=null; } wing.phase='return';wing.attackRun=null;wing.lineTo=null;continue; }
    if (wing.phase === 'on') wing.phase = 'go';
    for (const s of out) if (s.compAim) s.compAim = false;
    const ap = APPROACH[o.approach] || APPROACH.bow, ip = add(t.pos, shipToWorld(t, scale(ap, 12000 + t.p.len * .6))), c = wing.c || lead.pos;
@@ -29011,11 +29012,11 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
     // At a ship slower than .chase of the wing's speed the wing lays its turn onto the ship itself, as at one at rest (strikeLine). A faster ship outruns the wing
     // while it turns: there the wing turns in at the ship as soon as it is on the side ordered (too close, it flies on out first), and after
     // .patience s times how many times faster than the ship it is, counted within .from, it goes in from the side it is on: it cannot get round.
-    const near = len(sub(t.pos, c)), meet = norm(sub(onWay(t.pos), c)), nose = dot(hd, meet), chase = under && len(V) > cruise * C.AIR_LEAD.chase, mk = t.id + '/' + (o.approach || 'bow');
+    const near = len(sub(t.pos, c)), meet = norm(sub(onWay(t.pos), c)), chase = under && len(V) > cruise * C.AIR_LEAD.chase, nose = dot(chase ? hd : norm(lead.h), meet), mk = t.id + '/' + (o.approach || 'bow');
     // wing.goAt: the seconds it has made at this ship from this side within .from; afresh after any step spent on something else (another order, a recall, a run).
     const g = chase ? wing.goAt?.mark === mk && w.time - wing.goAt.at <= dt * 1.5 ? wing.goAt : {mark: mk, s: 0} : null;if (g) { g.at = w.time;if (near < C.AIR_LEAD.from) g.s += dt; }wing.goAt = g;
-    if (chase || wing.lineTo !== mk) { wing.lineBy = null;wing.lineTo = mk; }
-    const closing = chase && near < C.AIR_LEAD.from && (dot(norm(sub(c, t.pos)), shipToWorld(t, ap)) > C.AIR_LEAD.side || g.s > C.AIR_LEAD.patience * cruise / len(V)), line = chase ? null : strikeLine(out, c, norm(lead.h), t.pos, shipToWorld(t, ap), cruise, under ? V : null, wing), direct = chase ? closing && near > C.AIR_LEAD.room && nose > C.AIR_LEAD.nose : line.run;
+    if (chase || wing.lineTo !== mk) { wing.lineBy = null;wing.lineTo = mk;wing.lineT = null;wing.lineOut = false; }
+    const closing = chase && near < C.AIR_LEAD.from && (dot(norm(sub(c, t.pos)), shipToWorld(t, ap)) > C.AIR_LEAD.side || g.s > C.AIR_LEAD.patience * cruise / len(V)), line = chase ? null : strikeLine(out, c, norm(lead.h), t, shipToWorld(t, ap), cruise, under ? V : null, wing, w.time), direct = chase ? closing && near > C.AIR_LEAD.room && nose > C.AIR_LEAD.nose : line.run;
     // Sent in from above or below at a fast ship, it climbs (or dives) to 45° on the side it comes from and goes in from there: the level start before the bow had moved on.
     if (chase && ap[1]) { const l = hyp(c[0] - t.pos[0], c[2] - t.pos[2]) || 1, k = C.AIR_LEAD.room * 1.2 + t.p.len * .6;goal = onWay([t.pos[0] + (c[0] - t.pos[0]) / l * k, t.pos[1] + ap[1] * k, t.pos[2] + (c[2] - t.pos[2]) / l * k]); }
     if (closing) goal = near < C.AIR_LEAD.room * 1.5 && nose < C.AIR_LEAD.nose ? add(c, hd, 8000) : onWay(t.pos);
@@ -29024,7 +29025,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
     if (line && !line.run) { goal = line.goal;pace = line.speed; }
     if (direct) {
     const across=(()=>{const d=sub(onWay(t.pos),c),l=hyp(d[0],d[2])||1,q=[d[0]/l*cruise-V[0],0,d[2]/l*cruise-V[2]];return len(q)>1?shipFrame(t,norm(q)):null;})()/* over it the way the wing comes at it, seen from the ship (a run laid along or across the hull needed a turn a Y-wing at 3 km/s takes 20 s over, and the ship was gone) */,sh=C.hullShape(t.p),v=across||(ap[1]?[-1,0,0]:[-ap[0],0,-ap[2]]),side=ap[1]?Math.sign(ap[1]):c[1]<t.pos[1]-40?-1:1,speed=Math.min(...out.map(sqCruise));
-    wing.phase = 'run';wing.lineBy=null;wing.goAt=null;wing.attackRun={target:t.id,...(across?{across:true,dive:!chase&&!!ap[1]}:null),dir:shipToWorld(t,v),side,extent:Math.abs(v[0])*sh.hx+Math.abs(v[2])*sh.hz,clear:Math.max(4500,speed*2.5),lineReady:!!across||!ap[1],until:0};wing.attackRun.until=w.time+(ap[1]&&!across?Math.max(RULES.runLineMinS,(len(sub(t.pos,c))+wing.attackRun.extent+wing.attackRun.clear)/Math.max(100,speed)*3+6):Math.max(12,(under?Math.min(C.AIR_LEAD.ahead,C.meetTime(sub(t.pos,c),V,cruise)):len(sub(t.pos,c))/Math.max(100,speed))*3+6+Math.acos(clamp(nose,-1,1))/.07/* the turn onto it: some 4 degrees a second */)/* a level run is lined up from the start: this is the limit of the run itself, as before (physics review 2026-12-04) */);/* 2026-12-04 the time to line up from above or below. It was len/speed*3+6, least 12 s, as a level run's limit still is: a squadron slows to turn onto its entry, so the time it needs does not fall with its cruise speed (measured about 45 s against an Imperial I for craft of 880 to 1,740 m/s), and X-wings, A-wings and TIE/ln ran out of time on every such run and stayed one formation (docs/benchmarks/strategic-movement-2026-12-03/README.md) */
+    wing.phase = 'run';wing.lineBy=wing.lineTo=null;wing.lineOut=false;wing.goAt=null;wing.attackRun={target:t.id,...(across?{across:true,aim:!chase,dive:!chase&&!!ap[1]}:null),dir:shipToWorld(t,v),side,extent:Math.abs(v[0])*sh.hx+Math.abs(v[2])*sh.hz,clear:Math.max(4500,speed*2.5),lineReady:!!across||!ap[1],until:0};wing.attackRun.until=w.time+(ap[1]&&!across?Math.max(RULES.runLineMinS,(len(sub(t.pos,c))+wing.attackRun.extent+wing.attackRun.clear)/Math.max(100,speed)*3+6):Math.max(12,(under?Math.min(C.AIR_LEAD.ahead,C.meetTime(sub(t.pos,c),V,cruise)):len(sub(t.pos,c))/Math.max(100,speed))*3+6+Math.acos(clamp(nose,-1,1))/.07/* the turn onto it: some 4 degrees a second */)/* a level run is lined up from the start: this is the limit of the run itself, as before (physics review 2026-12-04) */);/* 2026-12-04 the time to line up from above or below. It was len/speed*3+6, least 12 s, as a level run's limit still is: a squadron slows to turn onto its entry, so the time it needs does not fall with its cruise speed (measured about 45 s against an Imperial I for craft of 880 to 1,740 m/s), and X-wings, A-wings and TIE/ln ran out of time on every such run and stayed one formation (docs/benchmarks/strategic-movement-2026-12-03/README.md) */
     for (const s of out) { s.ran = false; s.fired = false;s.runShot=false;s.strafeT=null;s.indM=null;s.indB=null;s.relB=null;s.runNo=(s.runNo||0)+1; }
    } }
    if (wing.phase === 'run') { const r=wing.attackRun;if(!r||r.target!==t.id){wing.phase='go';continue;}goal=onWay(runGoal(t,ap,r.side,r));tight=.45;runOn=t;
@@ -29035,8 +29036,10 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
     }
     // 2026-12-27 A wing whose composite beam waits lays its nose on the ship itself: the beam burns along it. Once it is spent, or too near to turn on, the run goes on over the hull.
     if(r.lineReady&&len(sub(t.pos,c))>C.hullShape(t.p).hx+900&&out.some(s=>(s.ind&&s.indRun===t.id?s.ind.some(q=>!q.shot&&!q.ran):!s.runShot)&&compositeWaits(w,s,t))){goal=onWay(t.pos);for(const s of out)if(CRAFT[s.craft]?.composite)s.compAim=true;if(!r.beam){r.beam=true;r.until+=COMPOSITE_TURN_S;}}
-    // A wing that dives (or climbs) at the ship lays its guns on it the same way: aimed at the far side of the hull from the start of the dive, none of its barrels bore on the ship.
-    else if(r.dive&&len(sub(t.pos,c))>C.hullShape(t.p).hx+900&&out.some(s=>s.ind&&s.indRun===t.id?s.ind.some(q=>!q.shot):!s.runShot))goal=onWay(t.pos);
+    // Its guns are laid the same way: aimed over the far side of the hull from the start, the barrels of many never bore on the ship, and in a dive none did.
+    else if(r.aim&&len(sub(t.pos,c))>C.hullShape(t.p).hx+900&&out.some(s=>s.ind&&s.indRun===t.id?s.ind.some(q=>!q.shot):!s.runShot))goal=onWay(t.pos);
+    // It dives no faster than it can pull out of from where its guns reach the ship: it went in at its cruise speed and was stopped dead at the hull's height.
+    if(r.dive&&dot(sub(c,t.pos),r.dir)<0&&(c[1]-t.pos[1])*r.side>C.hullShape(t.p).hy+RULES.hullM){const e=norm(sub(c,t.pos)),k=1-hyp(e[0],e[2]),h=Math.max(300,Math.max(3000,t.p.len*.6+2200)*Math.abs(e[1])-C.hullShape(t.p).hy-RULES.hullM);pace=Math.max(cruise*C.CRAFT_PASS.slow,Math.min(...out.map(s=>Math.sqrt(C.AIR_LEAD.turn*(s.drive?C.propulsionMotion(s.drive).acc0:0)*h/Math.max(1e-3,k)))));}
     // Attack run: torpedoes and missiles leave at stand-off range (v22: stores, as missiles the target's point
     // defence can engage), then each squadron strafes with its guns and bombers drop their bombs as it passes.
     // v23 The run goes over (or under) the hull from the bearing ordered to its far side, skimming the plating.
@@ -29336,19 +29339,25 @@ function airFight(w, sys, sq, dt) {
 // to one point off the side ordered at its cruise speed and began the run there whichever way it headed: a wing that turns over some 7 km was still coming about when the run's time was up.
 // It turns in at once when the turn it can make now ends on the ship, on the side ordered (.side) and with .room left. Otherwise it makes for where such a turn begins:
 // the tangent to its turning circle laid against the line of attack at .gate times .room, on the bearing nearest its own within .cone of the side ordered, and slows for it on the way.
-function strikeLine(out, c, head, T, axis, cruise, V, wing) {
+function strikeLine(out, c, head, t, axis, cruise, V, wing, time) {
+ const T = t.pos, hull = C.hullShape(t.p), reach = d => { const q = shipFrame(t, d);return Math.abs(q[0]) * hull.hx + Math.abs(q[1]) * hull.hy + Math.abs(q[2]) * hull.hz; }/* how far its hull comes out that way: every distance here is from there */;
+ out = out.filter(s => s.drive && C.propulsionMotion(s.drive).acc0 > 0);if (!out.length) return {goal: T, speed: cruise};
  const thrust = out.map(s => s.drive ? C.propulsionMotion(s.drive).acc0 : 0)/* what its engines give at full thrust: what they give now follows the throttle */, R0 = v => (1 + (V ? len(V) / v : 0)) * Math.max(...out.map((s, i) => v / Math.max(1e-6, C.AIR_LEAD.turn * Math.min(sqTurnRate(s), C.turnRateAt(thrust[i], v))))), acc = Math.min(...thrust);
  const slow = cruise * C.CRAFT_PASS.slow, now = Math.max(slow, len(out[0].vel || [0, 0, 0])), hd = V ? norm(sub(scale(head, now), V)) : head/* a ship under way: all of it is seen from the ship */, ahead = p => V ? add(p, V, Math.min(C.AIR_LEAD.ahead, C.meetTime(sub(p, c), V, now))) : p, room = C.AIR_LEAD.room, to = sub(T, c), dist = len(to) || 1, perp = (a, b) => { const p = add(a, b, -dot(a, b));return len(p) > 1e-6 * Math.max(1, len(a)) ? norm(p) : null; }, flat = b => norm(len(C.cross(b, [0, 1, 0])) > 1e-3 ? C.cross(b, [0, 1, 0]) : [1, 0, 0]);
- const from = scale(to, -1 / dist);if (dist > room && dist < C.AIR_LEAD.from && dot(from, axis) > C.AIR_LEAD.side && -dot(from, hd) > C.AIR_LEAD.nose) return {run: true};
+ const from = scale(to, -1 / dist), off = reach(from), any = wing.lineT != null && time - wing.lineT > C.AIR_LEAD.settle/* it has been about it too long (a ship that turns, a way round something): from whatever side it can */;if (dist - off < C.AIR_LEAD.from) wing.lineT ??= time;
+ if (dist - off > room && dist - off < C.AIR_LEAD.from && (any || dot(from, axis) > C.AIR_LEAD.side) && -dot(from, hd) > C.AIR_LEAD.nose) return {run: true};
  // the turn from here
  const R = R0(Math.max(slow, now * .6)), side = perp(to, hd);
  if (side) { const O = add(c, side, R), q = sub(T, O), l = len(q);
   if (l > R) { const left = Math.sqrt(l * l - R * R), u = scale(q, 1 / l), v = perp(hd, u) || side, ends = [1, -1].map(k => add(add(O, u, R * R / l), v, k * R * left / l)).filter(e => { const r = sub(e, O), d = sub(T, e);return dot(C.cross(sub(c, O), hd), C.cross(r, d)) > 0; });
-   if (left >= room && ends.some(e => dot(norm(sub(e, T)), axis) > (C.AIR_LEAD.side + C.AIR_LEAD.cone) / 2)) { const on = -dot(from, hd);return {goal: ahead(T), speed: on > C.AIR_LEAD.nose ? cruise : Math.min(cruise, Math.max(slow, now * .6) / Math.max(C.CRAFT_PASS.slow, on))/* the turn is made at the speed it was laid out for (steer flies this times how far its nose is on) */}; } } }
+   if (ends.some(e => left >= room + reach(norm(sub(e, T))) && (any || dot(norm(sub(e, T)), axis) > (C.AIR_LEAD.side + C.AIR_LEAD.cone) / 2))) { const on = -dot(from, hd);return {goal: ahead(T), speed: on > C.AIR_LEAD.nose ? cruise : Math.min(cruise, Math.max(slow, now * .6) / Math.max(C.CRAFT_PASS.slow, on))/* the turn is made at the speed it was laid out for (steer flies this times how far its nose is on) */}; } } }
+ // too near the ship to come about: straight on out first, to 1.5 times .room (turned about in there, it went round and round under the ship's guns)
+ wing.lineOut = dist - off < room * (wing.lineOut ? 1.5 : 1);if (wing.lineOut) return {goal: add(c, head, 8000), speed: cruise};
  // the way to where it begins
- const b0 = from, k = dot(b0, axis), cone = C.AIR_LEAD.cone, B = k >= cone ? b0 : add(scale(axis, cone), perp(b0, axis) || flat(axis), Math.sqrt(1 - cone * cone)), E = add(T, B, room * C.AIR_LEAD.gate), r1 = R0(slow) * 1.1, near = perp(sub(c, E), B) || perp(hd, B) || flat(B);
- // the circle on its own side, or, well inside that one, the other: chosen once for each run (wing.lineBy), or it changed its mind on the edge of the circle and went round between the two
- const n = wing.lineBy ? dot(near, wing.lineBy) < 0 ? scale(near, -1) : near : len(sub(c, add(E, near, r1))) < r1 * .7 ? scale(near, -1) : near, O = add(E, n, r1), q = sub(c, O);wing.lineBy = n;
+ const b0 = from, k = dot(b0, axis), cone = C.AIR_LEAD.cone, B = k >= cone ? b0 : add(scale(axis, cone), perp(b0, axis) || flat(axis), Math.sqrt(1 - cone * cone)), E = add(T, B, reach(B) + room * C.AIR_LEAD.gate), r1 = R0(slow) * 1.1, near = perp(sub(c, E), B) || perp(hd, B) || flat(B);
+ // the circle on its own side, kept once chosen (wing.lineBy: changing on the edge of the circle, it went round between the two); well inside that one it cannot come onto it, and takes the other
+ let n = wing.lineBy && dot(near, wing.lineBy) < 0 ? scale(near, -1) : near;if (len(sub(c, add(E, n, r1))) < r1 * .7) n = scale(n, -1);
+ const O = add(E, n, r1), q = sub(c, O);wing.lineBy = n;
  const l = len(q);if (l < r1 * 1.02) return {goal: add(c, head, 8000), speed: slow};
  const left = Math.sqrt(l * l - r1 * r1), u = scale(q, 1 / l), v = perp(scale(n, -1), u) || perp(B, u) || flat(u), turn = C.cross(scale(n, -r1), scale(B, -1)), ends = [1, -1].map(k => add(add(O, u, r1 * r1 / l), v, k * r1 * left / l)), goal = ends.find(e => dot(C.cross(sub(e, O), sub(e, c)), turn) > 0) || ends[0];
  return {goal: left < 1500 ? add(c, head, 8000) : ahead(goal), speed: Math.min(cruise, Math.sqrt(slow * slow + 2 * acc * C.AIR_LEAD.brake * left))};
