@@ -78,7 +78,8 @@ test('the same battle from the same seed comes out the same, step by step',()=>{
 
 test('the code keeps the lighter paths (a regression to a per-target look-up would undo P0)',()=>{
  assert.match(core,/function fleetFire\(u,t,d,control,lite\)/);
- assert.match(core,/get F\(\)\{return full\|\|\(full=fleetFire\(u,target,fire,control\)\);\}/);
+ // 2026-12-26 (user「軽量化のマージ後に内部計算へ」, #228): the ships with a surface read their fire late as well (before, only the others did), under the prospect of the sorting; the look-up for the others is as it was.
+ assert.match(core,/get F\(\)\{return full\|\|\(full=surface\?withGunProspect\(prospect,\(\)=>fleetFire\(u,target,fire,control\)\):fleetFire\(u,target,fire,control\)\);\}/);
  assert.match(core,/threatReach=new Map\(defenseThreats\.map/);
  assert.doesNotMatch(core,/const list=mods\.map\(\(m,i\)=>\(\{m,i\}\)\)\.filter\(x=>x\.m\.k===kind\)/);
 });

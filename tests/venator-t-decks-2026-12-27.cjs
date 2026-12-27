@@ -12,6 +12,6 @@ test('seen from above the side decks and the central one make a T: a bar of one 
 
 test('every deck reaches all four openings, none is held by a zone, and the planned wing still goes aboard',()=>{
  const S=C.computeStats(ship);for(const p of ship.parts.filter(p=>p.k==='hangar')){const i=S.info[p.id];assert.equal(i.overlap,false,p.label);assert.equal(i.acc,true);assert.equal(i.doors.length,4,p.label);assert.equal(S.decks[p.id].area>0,true);}
- assert.equal(S.plannedAviation.embarkedCount,420);assert.equal(S.plannedAviation.deployableCount,420);assert.equal(S.deckReady,635);near(S.deckFeed,16.17,.01);assert.ok(S.supplyDays>85);assert.ok(!(S.warnings||[]).some(w=>/働きません|足りません/.test(w.text||'')));
+ assert.equal(S.plannedAviation.embarkedCount,432);assert.equal(S.plannedAviation.deployableCount,432);/* 2026-12-27 (expectation changed; user「各艦の搭載部隊数はこれを参考に」, docs/planned-vehicle-supplies-2026-12-27.md): the planned load by the user's table; was 420 */assert.equal(S.deckReady,635);near(S.deckFeed,16.17,.01);assert.ok(S.supplyDays>85);assert.ok(!(S.warnings||[]).some(w=>/働きません|足りません/.test(w.text||'')));
  const m=data.designs.venator.p.mouths;assert.equal(m.length,4);assert.deepEqual(JSON.parse(JSON.stringify(m[2].bs)),[93,60.2,39.9]);
 });
