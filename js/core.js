@@ -31247,7 +31247,7 @@ function waveTick(b, sd) {
 }
 // 2026-12-27 (user「共和国グランドアーミーはウォーカーやリパルサー関係なく空中機動で強襲しまくり制圧していく」) Those who fight by raids do not march from one objective to the next: a free craft comes down by whoever has done his work, takes him up, men and vehicles, and sets him
 // down by the next. ★ done: m from every objective still to be taken, by: m about the one that is; calm: m free of enemies; local: s the craft needs over there before it can be let down again.
-const HOP = Object.freeze({done: 900, by: 650, calm: 500, near: 260, local: 30});
+const HOP = Object.freeze({done: 600, by: 900, calm: 320, near: 320, local: 30});
 function hopTick(b, sd, free, busy) {
  const O = b.map.objectives, todo = O.filter(o => o.owner !== sd.id), won = O.filter(o => o.owner === sd.id);if (b.goal || !todo.length || !won.length) return;const far = (u, o) => hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]);
  const foes = b.units.filter(e => sd.vis.has(e.id) && onField(e)), left = b.units.filter(u => u.side === sd.id && onField(u) && !u.fixed && !u.lift && !u.join && (sd.ai || !u.byHand) && !(u.pending > 0) && todo.every(o => far(u, o) > HOP.done) && won.some(o => far(u, o) < HOP.by) && !foes.some(e => gap(u, e) < HOP.calm));
@@ -31262,11 +31262,11 @@ function hopTick(b, sd, free, busy) {
 }
 // A craft that takes up: who is by it goes aboard in his turn; it leaves with those it has, and is let down again with them (flightTick loads whoever is aloft).
 function pickUp(b, sd, L, foot) {
- const c = sd.lift.craft[L.craft];
- for (const q of L.pick) { const u = b.units.find(x => x.id === q.u);if (!u || q.up || !(u.n > 0) || u.fixed) { if (u && !q.up) u.lift = null;continue; }
+ const c = sd.lift.craft[L.craft];if (L.left) return;/* it has left */
+ for (const q of L.pick) { const u = b.units.find(x => x.id === q.u);if (!u || q.up || u.lift !== L.id || !(u.n > 0) || u.pending > 0 || u.fixed) { if (u && !q.up && u.lift === L.id) u.lift = null;continue; }
   const far = hyp(u.pos[0] - foot[0], u.pos[1] - foot[1]);if (far > 45 + (u.kind === 'veh' ? widthOf(u) : 0) && b.time < L.t3 + 60) { if (u.order.type !== 'move' || b.time % 10 < 1) goAt(u, fitTo(goer(b, u), foot, u.pos));if (b.time >= q.a) { const d = 5;for (const z of L.pick) if (!z.up && z.e >= q.e) { z.a += d;z.e += d; }L.t3 += d;L.t4 += d; }continue; }
-  if (b.time < q.e) continue;q.up = true;u.lift = null;u.kept = u.hp;u.pending = u.n;u.n = 0;u.landed = false;u.path = null;u.pathTo = null;u.moving = false;u.order = {type: 'hold'};if (u.line) { u.wait = u.line.splice(0);for (const z of u.wait) { z.x = null;z.l = null; } } }
- if (b.time >= L.t3 && c.back === Infinity) { c.back = L.t4 + HOP.local;for (const q of L.pick) { const u = b.units.find(x => x.id === q.u);if (u && !q.up) u.lift = null; }if (L.pick.some(q => q.up)) logB(b, `${sd.name}：${c.name}が部隊を乗せて次の目標へ飛ぶ`, sd.id); }
+  if (b.time < q.e) continue;q.up = true;q.m = u.n;u.lift = null;u.kept = u.hp;u.pending = u.n;u.aboard = u.n/* of this one, till it leaves */;u.n = 0;u.landed = false;u.path = null;u.pathTo = null;u.moving = false;u.order = {type: 'hold'};if (u.line) { u.wait = u.line.splice(0);for (const z of u.wait) { z.x = null;z.l = null; } } }
+ if (b.time >= L.t3) { L.left = true;c.back = L.t4 + HOP.local;for (const q of L.pick) { const u = b.units.find(x => x.id === q.u);if (u && q.up) u.aboard = Math.max(0, u.aboard - q.m);else if (u && u.lift === L.id) u.lift = null; }if (L.pick.some(q => q.up)) logB(b, `${sd.name}：${c.name}が部隊を乗せて次の目標へ飛ぶ`, sd.id); }
 }
 // Sorties of the landing craft: each brings down as many troops and vehicles (by hangar size units) as its lift
 // carries, in the order of the force list; a company or platoon appears with its first men or vehicles and grows.
@@ -31477,7 +31477,7 @@ function flightHit(b, sd, L) {
 // A landing craft is lost with everybody still aboard.
 function landerLost(b, sd, L, pos, from, text) {
  L.lost = b.time;sd.lift.craft[L.craft].lost = b.time;b.falls.push({t: b.time, u: L.id, k: 'lander', n: 1, pos, from});logB(b, `${sd.name}：${text}`, sd.id);
- cargoLost(b, sd, L);if (L.pick) for (const q of L.pick) { const u = b.units.find(x => x.id === q.u);if (!u) continue;u.lift = null;if (q.up && u.pending > 0) { const n = u.pending;u.pending = 0;lose(sd, u, n);if (u.wait) gone(b, u, u.wait.splice(0)); } }flightLeft(b, sd);
+ cargoLost(b, sd, L);if (L.pick) for (const q of L.pick) { const u = b.units.find(x => x.id === q.u);if (!u) continue;if (u.lift === L.id) u.lift = null;if (q.up && !L.left && u.pending > 0) { const n = u.pending;u.pending = 0;u.aboard = 0;lose(sd, u, n);if (u.wait) gone(b, u, u.wait.splice(0)); } }flightLeft(b, sd);
 }
 const lose = (sd, u, n) => { if (u.kind === 'inf') sd.lost.troops += n;else sd.lost.vehicles[u.key] = (sd.lost.vehicles[u.key] || 0) + n; };
 function cargoLost(b, sd, L) { for (const q of L.cargo) { const u = b.units.find(x => x.id === q.u), n = q.m - q.out;if (!u || n <= 0) continue;u.pending -= n;u.aboard -= n;lose(sd, u, n);if (q.cars) gone(b, u, q.cars.splice(0)); } }
