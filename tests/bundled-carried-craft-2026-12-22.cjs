@@ -8,7 +8,7 @@ const read=f=>JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,f))).toS
 const craftOf=ref=>JSON.parse(fs.readFileSync(path.join(root,'data/examples',ref,'craft.json'),'utf8'));
 test('the bundled ships carry the present figures of the bundled craft',()=>{
  let seen=0;
- for(const key of Object.keys(data.designs))for(const [where,file] of [['source',`assets/source/examples/${key}.json.gz`],['bundled',`data/examples/${key}/design.json.gz`]]){
+ for(const key of Object.keys(data.designs).filter(k=>!data.designs[k].variantOf)/* 2026-12-27 a ship in another navy's colours has no files of its own */)for(const [where,file] of [['source',`assets/source/examples/${key}.json.gz`],['bundled',`data/examples/${key}/design.json.gz`]]){
   const raw=read(file),d=raw.design||raw;
   for(const row of d.plannedAir||[]){if(!row.design?.ref)continue;seen++;const at=`${key} ${where} ${row.design.ref}`,own=craftOf(row.design.ref);
    assert.equal(row.design.requiresBlueprint,undefined,at+': figures of an older version (run build-user-examples.cjs --carried)');
