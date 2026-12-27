@@ -1535,16 +1535,16 @@
   },
   "proclamator": {
    "combat": {
-    "sha256": "4d5cfd379518a3803c924c530a625512fcb50b227e4501f5fcc32b2a3e93ac2a"
+    "sha256": "61f24e28a2258dfdfefa0cd2ac1f1c51fe42d333cb2fb9a470810d5abe990868"
    },
    "design": {
-    "sha256": "5bd37d9fa0c922a2f417d944bd748be0bcac8b3f4ed9074c855c9b0e6817253c",
-    "jsonSha256": "c62af44ea010979c30780e31fa2da68d98a03ba170e32bb0af74dd9cd80b8f31",
-    "blueprintSha256": "e093325315d3c0420d6eea3b34838afc4734d928efc876d024f711abd27dfe77"
+    "sha256": "91996246ca03aa19bc18a80bd7eaa0534cecc943cda35427bc1ee9d6e258194e",
+    "jsonSha256": "16020743166c0cb41e25a96c01999006c73f079b957da98b857361a92251cbbb",
+    "blueprintSha256": "f49c36422a31138c977ed48e8d36109157b82e881b57fc592d3bdf2d39a9f860"
    },
    "listing": {
     "name": "Proclamator-class Star Frigate",
-    "faction": "empire",
+    "faction": "republic",
     "len": 889.6,
     "cls": "スター・フリゲート",
     "craft": false
@@ -1594,12 +1594,12 @@
   },
   "provocator": {
    "combat": {
-    "sha256": "e667b45551e863c5d1f426d087a78cc9858fb6f91da93926bf9bf5bb2092e3eb"
+    "sha256": "ebf46ebeccc93c72655404d320446198c0b38fe10a4639b5463534c0c06d2e00"
    },
    "design": {
-    "sha256": "808d6c456b489daeb4882e4d9e7fc51fd1266739f3202da537f5f3c521511ae0",
-    "jsonSha256": "3d922e385c0861072b70f915375c918881187240b4ffd4455025d5584cafc1e9",
-    "blueprintSha256": "8a90775808caf611531a0959689bc1bbd429206556c0112970731727a4e18e6d"
+    "sha256": "8c4655fbe5a8f6203f7ebf6b0ce1b63abb450289dc8c73b18460f80009946a85",
+    "jsonSha256": "5ae06b01e81638f17dde80ec7deddc94c293dac3c7f9613ff541c6282bae05e2",
+    "blueprintSha256": "4a14798176f2e9a24ff1e6739a01ebd02363c8f591a4d759c8bdfa9807fde95e"
    },
    "listing": {
     "name": "Provocator-class Star Destroyer",

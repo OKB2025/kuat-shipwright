@@ -6,7 +6,7 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{ru
 const gz=f=>JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,f)))),given=k=>gz(`assets/source/examples/${k}.json.gz`),stored=k=>gz(`data/examples/${k}/design.json.gz`);
 // key: name, faction, whole length (m), parts, guns and launchers, hatches: as in the files received
 const NINE={arquitens_546:['Arquitens-class Command Cruiser (Type 546)','empire',399,559,16,3],gladiator:['Gladiator-class Star Destroyer','empire',614.947,556,25,3],kontos:['Kontos-class Star Frigate','empire',546.2,131,25,2],
- nebula:['Nebula-class Star Destroyer','rebel',1275,470,13,1],proclamator:['Proclamator-class Star Frigate','empire',889.6,547,45,4],provocator:['Provocator-class Star Destroyer','republic',883.999,603,63,2],
+ nebula:['Nebula-class Star Destroyer','rebel',1275,470,13,1],proclamator:['Proclamator-class Star Frigate','republic'/* 2026-12-28 user「プロクラメイターは共和国艦」; it came as the Empire's */,889.6,547,45,4],provocator:['Provocator-class Star Destroyer','republic',883.999,603,63,2],
  republic_sd:['Republic-class Star Destroyer','rebel',1436,389,50,1],secutor:['Secutor-class Star Destroyer','empire',2200,667,356,6],ton_falk:['Ton-Falk-class Escort Carrier','empire',553,301,14,4]},KEYS=Object.keys(NINE);
 
 test('the nine are listed with their names, sides and lengths, and nothing of the design moved between the file received and the one the game opens',()=>{
@@ -45,4 +45,10 @@ test('craft come home to the Nebula and the Republic-class: the place they line 
    const until=(f,most)=>{const t0=w.time;while(!f()&&w.time-t0<most)R.tick(w,.25);return f();};
    for(const q of w.wings.values())R.orderWing(w,q.id,{type:'auto'});assert.ok(until(()=>S.every(s=>s.state==='out'&&!s.ops),200),k+': all out');until(()=>false,15);for(const q of w.wings.values())q.recall=true;
    assert.ok(until(()=>S.every(s=>s.state==='docked'),300),`${k} ${type} ${turn}: all home: ${S.map(s=>s.state)}`);assert.equal(S.reduce((a,s)=>a+s.n,0),n,k+': none lost');}}
+});
+test('the two that the user made the Republic\'s carry its craft and troops, all of them aboard, and no list of the Empire\'s names them',()=>{
+ for(const k of ['proclamator','provocator']){const d=stored(k),refs=[...new Set(d.plannedAir.map(r=>r.design?.ref||r.group))].sort();assert.deepEqual(refs,['laat','v_wing_remodel'],k);assert.equal(d.plannedAir.reduce((n,r)=>n+r.count,0),56,k);
+  assert.ok(d.plannedGround.every(g=>/^クローン・トルーパー/.test(g.name)),k);assert.equal(d.plannedGround[0].count,k==='proclamator'?1728:576);
+  const empire=J(run("[...VOY_FLEET_DOCTRINE.empire.caps,...VOY_FLEET_DOCTRINE.empire.escorts,...Object.values(VOY_ROLE_TF.empire).flat(),...PATROL_FOES.empire]"));assert.ok(!empire.includes(k),k);assert.equal(run(`voyServes(voyDesign('${k}'),'empire')`),false,k);
+  const p=C.deserialize(d);C.remount(p,{keepFitPose:true});C.syncCompartments(p);const a=C.computeStats(p).plannedAviation;assert.equal(a.embarkedCount,56,k);assert.equal(a.combatDeployable,56,k);}
 });
