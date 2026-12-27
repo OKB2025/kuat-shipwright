@@ -133,6 +133,10 @@ test('the station stays in the shield, is hit there, and its own missiles go out
  const p = settle(world([ship('munificent', '遠く')], [ship('gate', '門'), ship('munificent', 'M')], {siege: null})), M = unit(p, 'M'), far = unit(p, '遠く');far.sys = (M.sys + 1) % p.sector.systems.length;p.groups.get(far.group).sys = far.sys;R.orderGate(p, unit(p, '門').id, 'shut');
  for (let i = 0; i < 15; i++) R.step(p, 1);M.pos = [9000, -5000, 0];M.velocity = [0, -200, 0];for (let i = 0; i < 20; i++) { R.step(p, 1);assert.ok(M.pos[1] >= -C.GATE.below, `${M.pos[1]}`); }
 });
+test('the devices have generations as other parts have: a projector of the first takes more power, costs less and needs more hands, one with none is as before', () => {
+ const make = g => { const s = plate([150]);device(s, 'planetProj', [900, 100, 300]);if (g) s.parts[s.parts.length - 1].techGen = g;return s; }, W = g => { const s = make(g);return gate(s).powerW; };
+ assert.equal(W(1) / W(0), 1.35);assert.equal(W(4), W(0));assert.equal(W(0), C.GATE.planetW);const p = {k: 'planetProj', techGen: 1};assert.deepEqual([C.techGenK(p, 'cost'), C.techGenK(p, 'crew') === C.techGenK({...p, k: 'shield'}, 'crew')], [.6, true]);assert.deepEqual(plain(C.techGenUses({k: 'gateProj'})), {crew: true, power: true});
+});
 test('the rocks of an asteroid field lie on it or above it, a shoved one is held by it, and without a shield they stay where they were', () => {
  const make = (st, rocks = {where: 'all', density: 'dense'}) => R.createWorld({region: 'kuat', seed: 7, designs: [design('procursator'), st], rocks, siege: {attacker: 0, fort: 1}, sides: [{faction: 'empire', ai: false}, {faction: 'cis', ai: false}], fleets: [{ctgs: [{name: '甲', tgs: [{name: '甲群', ships: [ship('procursator', 'A')]}]}]}, {ctgs: [{name: '乙', tgs: [{name: '乙群', ships: [ship('gate', 'G')]}]}]}]});
  // put out with the ships: all of it above

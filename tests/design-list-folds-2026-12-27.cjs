@@ -20,7 +20,7 @@ function pathsOf(html,attr){
 test('every bundled design is listed once, under the kind and faction its own file gives',()=>{
  reset();const at=pathsOf(run('titleLoadHTML()'),'data-title-example');assert.deepEqual(Object.keys(at).sort(),Object.keys(L).sort());
  for(const [k,l] of Object.entries(L)){assert.equal(at[k].length,1,k+' listed once');assert.match(at[k][0],l.facility?/^地上施設/:l.vehicle?/^地上兵器/:l.craft?/^(スターファイター|シャトル・輸送艇)/:/^艦艇/,k);assert.ok(at[k][0].endsWith(run(`foldFaction(${JSON.stringify(l.faction)})`)),k+' '+at[k][0]);}
- assert.match(at.at_te[0],/地上兵器 > 銀河共和国/,'a vehicle two armies used is under the faction of its design');assert.match(at.lambda_shuttle[0],/^シャトル・輸送艇/);assert.match(at.x_wing_remodel[0],/^スターファイター > 反乱同盟/);assert.match(at.at_rt[0],/^地上兵器/,'a small vehicle whose class reads スターファイター');
+ assert.match(at.at_te[0],/地上兵器 > 銀河共和国/,'a vehicle two armies used is under the faction of its design');assert.match(at.lambda_shuttle[0],/^シャトル・輸送艇/);assert.match(at.x_wing_remodel[0],/^スターファイター > 新共和国/);assert.match(at.at_rt[0],/^地上兵器/,'a small vehicle whose class reads スターファイター');
 });
 // 2026-12-27 (user's report by way of the channel: DSD1, LM-432, OG-9, AT-RT and BARC read スターファイター): the class went by the length of the hull alone.
 test('the class shown beside a vehicle or a small craft is the one its design was started as',()=>{
@@ -30,7 +30,7 @@ test('the class shown beside a vehicle or a small craft is the one its design wa
 });
 test('a design added later goes under its heading by its listing alone',()=>{
  const rows=JSON.parse(run(`JSON.stringify(foldRows([{kind:'ground',faction:'empire',html:'a'},{kind:'ship',faction:'u_guard',html:'b'},{kind:'ship',faction:'rebel',html:'c'},{kind:'ship',faction:'any',html:'d'},{kind:'ship',faction:'empire',html:'e'}]).map(r=>[r.html,...r.path]))`));
- assert.deepEqual(rows,[['e','艦艇','銀河帝国'],['c','艦艇','反乱同盟'],['b','艦艇','全陣営'],['d','艦艇','全陣営'],['a','地上兵器','銀河帝国']]);
+ assert.deepEqual(rows,[['e','艦艇','銀河帝国'],['c','艦艇','新共和国'],['b','艦艇','全陣営'],['d','艦艇','全陣営'],['a','地上兵器','銀河帝国']]);
  assert.deepEqual(plain(run(`foldRows([{kind:'ship',faction:'cis',html:''},{kind:'ship',faction:'empire',html:''}],{first:'cis'}).map(r=>r.path)`)),[['独立星系連合'],['銀河帝国']],'one kind alone needs no heading for it, and the asked faction leads');
 });
 test('headings count their designs, start closed, show the chosen one, and keep what the player opened',()=>{
