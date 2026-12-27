@@ -13715,6 +13715,7 @@ Object.assign(root.KS_EN.terms,{
  "地帯を並べています…": "Setting out the districts…",
  "変更は適用するまで入りません。": "Changes take effect when you apply them.",
  "まだ地帯はありません。": "No districts yet.",
+ "設計が変更されました。もう一度適用してください。": "The design has changed. Please apply again.",
  "地帯を作成": "Create districts",
  "地帯を変更": "Change districts",
  "地帯を撤去": "Remove districts",

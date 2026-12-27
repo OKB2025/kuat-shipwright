@@ -45,16 +45,27 @@ test('in battle only the regions that see the enemy fire, and a hurt region fire
 test('a ship without districts has none in its save, its picture or its figures',()=>{
  const s=hull();assert.ok(!('districts'in plain(C.serialize(s))));assert.equal(C.districtDraw(s),null);assert.equal(C.districtMap(s),null);
 });
-test('the picture: the bodies of a square are the same each time, none stands on a gun, and a lost gun is a black mark',()=>{
+test('the picture: the bodies of a square are the same each time, and every gun is in it',()=>{
  const s=hull();assert.ok(set(s,{counts:COUNTS}).ok);const D=G.districtsOf(s),E=G.districtsOf(s),cells=G.districtLevels(D),q=D.squares.filter(x=>x.guns.length).sort((a,b)=>b.used-a.used)[0]||D.squares.find(x=>x.guns.length);
- const of=(D,left)=>{const g=G.districtPiece(D,q.side,0,q.i,q.j,D.cuts,cells,D.col,1,left);return [g.n,g.ni,Buffer.from(g.pos.slice(0,g.n*3).buffer).toString('base64'),g.gunAt?.size||0];};
- const a=of(D),b=of(E);assert.ok(a[1]>0);assert.deepEqual(a,b);let drawn=0;for(const x of D.squares)if(x.guns.length)drawn+=G.districtPiece(D,x.side,0,x.i,x.j,D.cuts,cells,D.col,1,null).gunAt?.size||0;assert.equal(drawn,1781,'every gun is in the picture');assert.equal(a[3],q.guns.reduce((n,g)=>n+g.n,0));
- const lost=Object.fromEntries(Object.values(D.ids).map(id=>[id,0]));assert.equal(of(D,lost)[3],0,'every gun gone');
+ const of=D=>{const g=G.districtPiece(D,q.side,0,q.i,q.j,D.cuts,cells,D.col,1);return [g.n,g.ni,Buffer.from(g.pos.slice(0,g.n*3).buffer).toString('base64'),g.gunAt?.size||0];};
+ const a=of(D),b=of(E);assert.ok(a[1]>0);assert.deepEqual(a,b);let drawn=0;for(const x of D.squares)if(x.guns.length)drawn+=G.districtPiece(D,x.side,0,x.i,x.j,D.cuts,cells,D.col,1).gunAt?.size||0;assert.equal(drawn,1781,'every gun is in the picture');assert.equal(a[3],q.guns.reduce((n,g)=>n+g.n,0));
+});
+test('two ships of one design each show their own loss: the block of a lost gun goes, a mark takes its place, and nothing is built anew',()=>{
+ const s=hull();assert.ok(set(s,{counts:[{kind:'oct70',count:600}]}).ok);const D=G.districtsOf(s),P=G.Renderer.prototype;let built=0,bound=null;
+ const gl={UNSIGNED_INT:1,ELEMENT_ARRAY_BUFFER:2,CULL_FACE:3,bindBuffer(t,b){bound=b;},bufferSubData(t,at,A){bound.set(A,at/4);},deleteBuffer(){},enable(){},disable(){}},r=Object.assign(Object.create(P),{gl,meshes:{},off:[0,0,0],upload(n,g){built++;this.meshes[n]={type:1,idx:Uint32Array.from(g.idx.subarray(0,g.ni))};},drawMesh(){},districtGunModel:()=>null});
+ const H={},m={eye:[10000,60000,0]},draw=(unit,left)=>{for(let i=0;i<4000;i++)if(!r.drawDistricts(m,D,H,{unit,left}))return;assert.fail('never finished');};
+ const shown=unit=>{const Q=H.districtSets.get(unit);let block=0,mark=0,all=0;for(const [k,e] of Q.made)if(k[0]==='0'&&e.guns)for(const [,at] of e.guns){const I=r.meshes[e.name].idx,some=(a,n)=>I.subarray(a,a+n).some(v=>v>0);all++;if(some(at[0],at[1]))block++;if(some(at[0]+at[1],at[2]))mark++;}return [all,block,mark];};
+ draw('a',null);draw('b',null);assert.deepEqual(shown('a'),[600,600,0]);const n=built,left=Object.fromEntries(Object.values(D.ids).map(id=>[id,.5])),gone=Object.values(D.counts).reduce((a,N)=>a+Math.round(N*.5),0);
+ draw('b',left);draw('a',null);assert.deepEqual(shown('a'),[600,600,0]);assert.deepEqual(shown('b'),[600,600-gone,gone]);assert.equal(built,n);draw('b',null);assert.deepEqual(shown('b'),[600,600,0]);r.dropDistricts(H);assert.equal(Object.keys(r.meshes).length,0);
+});
+test('a hit breaks one gun of a district at the most, however strong it is',()=>{
+ const s=hull();assert.ok(set(s,{counts:[{kind:'oct70',count:600}]}).ok);const p=plain(C.fleetProfile(C.computeStats(s),'F',s)),m=p.modules.map((q,i)=>[q,i]).filter(([q])=>q.guns>1);assert.equal(m.reduce((n,[q])=>n+q.guns,0)+p.modules.filter(q=>q.guns===1).length,600);
+ const u=C.fleetUnit('a','a',p,0),[q,i]=m[0];C.combatModuleDamage({rand:()=>.99,ev(){}},u,i,1e6,{},'',0,1);assert.ok(Math.abs(u.mods[i]-(1-1/q.guns))<1e-12);
 });
 test('the edit screen: what is typed is what is asked of the Worker, and what comes back is shown',async()=>{
  const src=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),a=src.indexOf('const districtUI='),b=src.indexOf('function cutterActive()');assert.ok(a>0&&b>a);const s=hull();s.saveId='q';let asked=null;const said=[];
  const c=vm.createContext({C,ship:s,T:x=>x,esc:x=>String(x),num:x=>String(x),eng:{gen:1},st:{},toast:t=>said.push(t),renderPanel(){},requestDraw(){},mutate(l,f){f();return true;},meshStore:{},YardEngineClient:{request(type,q){asked=q.request;const d=JSON.parse(q.state),r=C.configureTrenchArmament(d,q.request);return Promise.resolve({result:r,state:r.ok?C.publicJSON(d):null});}}});
  vm.runInContext(src.slice(a,b).replace('const districtUI=','globalThis.districtUI='),c);const html=()=>vm.runInContext('districtPanelHTML()',c),go=async op=>{vm.runInContext(`districtSubmit('${op}')`,c);await new Promise(r=>setTimeout(r,5));};
  assert.match(html(),/地帯を作成/);for(const k of C.DISTRICT_KINDS)assert.ok(html().includes(k.name));c.districtUI.rows=[{kind:'oct70',count:'500'}];c.districtUI.areas[0].share='60';await go('set');assert.deepEqual(plain(asked.districts.counts),[{kind:'oct70',count:500}]);assert.equal(s.districts.areas[0].share,60);assert.equal(sum(s),500);
- c.meshStore.districts={report:C.districtReport(s)};assert.match(html(),/砲 \d+ 基/);c.districtUI.rows=[{kind:'oct70',count:'1.5'}];await go('set');assert.equal(said.length,1);assert.equal(sum(s),500);await go('delete');assert.equal(s.districts,undefined);assert.equal(s.fits.length,0);
+ c.meshStore.districts={report:C.districtReport(s)};assert.match(html(),/砲 \d+ 基/);c.districtUI.rows=[{kind:'oct70',count:'1.5'}];await go('set');assert.equal(said.length,1);assert.equal(sum(s),500);c.districtUI.rows=[];await go('set');assert.equal(sum(s),0);c.districtUI.areas[1].share='5';html();await go('set');assert.equal(sum(s),0,'none is added that was not asked for');await go('delete');assert.equal(s.districts,undefined);assert.equal(s.fits.length,0);
 });

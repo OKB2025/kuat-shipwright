@@ -2379,7 +2379,7 @@ function refreshDerivedPanel() {
   const a = document.activeElement;
   if (a && a.closest && a.closest('#panel') && a.matches('input, select, textarea')) return;
   const it = selItem();
-  if (st.tab === 'systems' || ((st.tab === 'mod' || st.tab === 'edit' && selSingle()) && it && st.sel?.list === 'parts' && (C.isStructuralPart(it) || it.k === 'hangar' || it._packingGroup || C.isInternal(it))) || ((armMode() || st.tab === 'edit' && selSingle()) && st.sel?.list === 'fits')) renderPanel();
+  if (st.tab === 'systems' || st.tab === 'battery' && ship?.districts || ((st.tab === 'mod' || st.tab === 'edit' && selSingle()) && it && st.sel?.list === 'parts' && (C.isStructuralPart(it) || it.k === 'hangar' || it._packingGroup || C.isInternal(it))) || ((armMode() || st.tab === 'edit' && selSingle()) && st.sel?.list === 'fits')) renderPanel();
 }
 function engineHello(mode) {
   eng.mode = mode; eng.ready = true;
@@ -2664,8 +2664,8 @@ function loop(now=performance.now()) {
       if(typeof motionTick==='function')motionTick(now);
       if (dirty.draw || (renderHealth.mode==='webgl' && now-renderHealth.lastFrame>1500)) {
         if(meshStore.glow&&view.glowKey!==(ship.engineGlow||'')){view.glowKey=ship.engineGlow||'';view.setGlow(meshStore.glow,C.engineGlowRGB(ship.engineGlow));}
-        const drawn=view.draw({mode: st.view, clip: null, paint:ship.paint,lights:C.hullLights(ship),engineGlow:ship.engineGlow,hullLength:ship.hull.L,reference:ship.reference, hidden: liveHidden(), meshScale: liveScale(),districts:meshStore.districts||null,...(typeof motionDraw==='function'?motionDraw():null)});
-        if(drawn!==false){dirty.draw=false;renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
+        dirty.draw=false;/* the picture itself may ask for the next one (districts still to be made) */let drawn=false;try{drawn=view.draw({mode: st.view, clip: null, paint:ship.paint,lights:C.hullLights(ship),engineGlow:ship.engineGlow,hullLength:ship.hull.L,reference:ship.reference, hidden: liveHidden(), meshScale: liveScale(),districts:meshStore.districts||null,districtsHold:!!meshStore.districts&&!!liveScale(),...(typeof motionDraw==='function'?motionDraw():null)});}finally{if(drawn===false)dirty.draw=true;}
+        if(drawn!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
       }
     } catch (e) { renderingFailed(e); }
   }
@@ -2725,7 +2725,7 @@ function setShip(s, opts) {
   eng.profile = null; eng.profileGen = -1;
   // Loading another design remains undoable. The engine starts from scratch.
   eng.designGen = eng.gen + 1; eng.reset = true; eng.fitOnGeometry = true; eng.keepCam = !!(opts && opts.keepCam);
-  meshStore.geos = {}; meshStore.ranges = null; meshStore.bounds = null; meshStore.dims = null; meshStore.pendingGeometry = null; meshStore.pendingSurfaceGeometry = null; meshStore.plates = null; if (view) { if (view.lines?.armorPlates) view.lines.armorPlates.count = 0; for (const k of Object.keys(view.meshes || {})) if (view.meshes[k]) view.meshes[k].count = 0; }
+  meshStore.geos = {}; meshStore.ranges = null; meshStore.bounds = null; meshStore.dims = null; meshStore.districts = null; view?.dropDistricts?.(view); meshStore.pendingGeometry = null; meshStore.pendingSurfaceGeometry = null; meshStore.plates = null; if (view) { if (view.lines?.armorPlates) view.lines.armorPlates.count = 0; for (const k of Object.keys(view.meshes || {})) if (view.meshes[k]) view.meshes[k].count = 0; }
   if(!s._deferredPreparation){showBusyOverlay(opts?.busyText,true);touch('all');if(view)previewDraft();}
   else requestDraw();
   hideInspect(); updateName(); renderPanel(); if(!s._deferredPreparation)scheduleStats(0); updateUndo(); autosave();
@@ -13802,7 +13802,7 @@ const fleet={mode:'design',review:[],battle:null,assets:new Map(),saves:[],selec
 // The friendly ship the player flies in a space battle (the first one unless chosen).
 function fleetFlag(){const fr=(fleet.battle?.units||[]).filter(u=>u.team===0);return fr.find(u=>u.id===fleet.flagship)||fr[0]||null;}
 const fleetUnits=()=>fleet.mode==='review'?fleet.review:fleet.battle?.units||[];
-const fleetDisplay=()=>{const us=fleetUnits().map(u=>{const l=districtsLeftOf(u);return l?{...u,districtsLeft:l}:u;});return fleet.frame?us.map(u=>({...u,...fleet.frame.units.find(f=>f.id===u.id)})):us;};
+const fleetDisplay=()=>{const us=fleetUnits();return fleet.frame?us.map(u=>({...u,...fleet.frame.units.find(f=>f.id===u.id)})):us;};
 const fleetSelected=()=>fleetDisplay().find(u=>u.id===fleet.selected);
 const fleetEditable=()=>fleet.mode==='review'||fleet.battle?.phase==='plan'&&!fleet.replay;
 const fleetCanRefit=()=>fleet.mode==='review'||fleet.battle?.phase==='plan'&&fleet.battle.time===0;
@@ -13949,7 +13949,7 @@ function fleetLoop(now){
  const dt=fleet.lastClock?Math.min(.1,(now-fleet.lastClock)/1000):0;fleet.lastClock=now;
  if(fleet.mode==='tactical'&&fleet.playing&&fleet.battle.last){fleet.elapsed=Math.min(fleet.battle.last.duration,fleet.elapsed+dt*fleet.speed);fleet.frame=C.fleetSample(fleet.battle.last,fleet.elapsed);dirty.draw=true;if(fleet.elapsed>=fleet.battle.last.duration){fleet.playing=false;if(!fleet.replay)C.fleetFinish(fleet.battle);fleet.replay=false;fleet.frame=null;fleetRender();}else if(Math.floor(now/250)!==fleet.lastHud){fleet.lastHud=Math.floor(now/250);const clock=$('#fleetHud .fleet-hud-title b');if(clock)clock.textContent='TURN '+fleet.battle.turn+' · T+'+Math.floor(fleet.frame.time)+'s';const p=$('#fleetProgress');if(p)p.value=fleet.elapsed/fleet.battle.last.duration;$('#specSide').innerHTML=fleetDetailsHTML();fleetMapRefreshTools();}}
  if(fleet.mode==='review'&&fleet.orbit&&view){view.cam.th+=dt*.10;dirty.draw=true;}
- if(dirty.draw||(fleet.mode==='review'&&renderHealth.mode==='webgl'&&now-renderHealth.lastFrame>1500)){const us=fleetDisplay();if(fleet.mode==='tactical'){fleetMapDraw(us);dirty.draw=false;}else{fleetDrawLines(us);if(view&&view.draw({fleet:us,mode:'review'})!==false){dirty.draw=false;renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}fleetRenderLabels(us);}}
+ if(dirty.draw||(fleet.mode==='review'&&renderHealth.mode==='webgl'&&now-renderHealth.lastFrame>1500)){const us=fleetDisplay();if(fleet.mode==='tactical'){fleetMapDraw(us);dirty.draw=false;}else{fleetDrawLines(us);dirty.draw=false;let drawn=false;try{drawn=!!view&&view.draw({fleet:us.map(u=>{const l=districtsLeftOf(u);return l?{...u,districtsLeft:l}:u;}),mode:'review'});}finally{if(drawn===false)dirty.draw=true;}if(drawn!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}fleetRenderLabels(us);}}
 }
 async function fleetSaveReview(){const data={version:1,form:fleet.form,gap:fleet.gap,assets:Object.fromEntries([...new Set(fleet.review.map(u=>u.key))].map(k=>[k,fleet.assets.get(k).design])),ships:fleet.review.map(u=>({key:u.key,name:u.name,pos:u.pos,yaw:u.yaw})),camera:view?.cam};if(LS.set('yard.review1',JSON.stringify(data)))toast('観閲式の配置を保存しました');else toast('配置を保存できませんでした。端末の空き容量を確認してください。');}
 async function fleetLoadReview(){if(fleet.busy)return;const raw=LS.get('yard.review1');if(!raw){toast('保存した観閲式はまだありません');return;}fleet.busy=true;fleetRender();await new Promise(r=>setTimeout(r,25));try{const d=JSON.parse(raw);if(d.version!==1||!Array.isArray(d.ships)||d.ships.length>12)throw new Error('形式が違います');const next=[];for(const u of d.ships){if(!u.pos?.every(Number.isFinite)||u.pos.length!==3||!Number.isFinite(u.yaw))throw new Error('配置が不正です');const data=d.assets[u.key],key='review-'+fleetHash(JSON.stringify(data));let a=fleet.assets.get(key);if(!a){const r=await YardEngineClient.request('fleet',{design:data});a={key,design:r.design,stats:r.stats,p:r.profile,geometry:r.geometry};view?.loadFleet(key,r.geometry);fleet.assets.set(key,a);}next.push({...C.fleetUnit('fleet-'+fleet.next++,key,a.p),pos:[...u.pos],yaw:u.yaw});}fleet.review=next;fleet.form=d.form||'line';fleet.gap=C.clamp(Number(d.gap)||0,0,5000);fleet.selected=next[0]?.id||null;fleetPrune();fleetFit();toast('観閲式の配置を開きました');}catch(e){toast('配置を開けません：'+esc(e.message));}finally{fleet.busy=false;fleetRender();}}
@@ -14510,10 +14510,10 @@ function bindBatteryPanel(panel){
 // The whole numbers of guns, how much of the skin each kind of district takes and how thick its guns stand are set here; where everything stands follows from the seed. The Worker checks it as it does a battery.
 const districtUI={source:null,rows:[],areas:[],seed:'1',pending:null,error:'',sequence:0};
 function districtRoom(){if(!ship)return false;const b=C.shipBounds({...ship,fits:[],hatches:[],parts:ship.parts.filter(p=>C.isShapePart(p))});return Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])>=C.DISTRICTS.least;}
-function districtUISync(force){const q=districtUI,saved=ship?.districts,key=(ship?.saveId??'')+JSON.stringify(saved||null);if(!force&&q.source===ship&&q.key===key)return q;const D=saved||C.districtDefaults();q.source=ship;q.key=key;q.rows=D.counts.map(r=>({kind:r.kind,count:String(r.count)}));if(!q.rows.length)q.rows=[{kind:'oct70',count:'1000'}].filter(r=>(C.trenchArmamentKinds?.()||[]).some(k=>k.kind===r.kind));if(!q.rows.length)q.rows=[{kind:C.trenchArmamentKinds()[0]?.kind,count:'1000'}];q.areas=D.areas.map(a=>({id:a.id,share:String(a.share),guns:String(a.guns)}));q.seed=String(D.seed);if(!q.pending)q.error='';return q;}
+function districtUISync(force){const q=districtUI,saved=ship?.districts,key=(ship?.saveId??'')+JSON.stringify(saved||null);if(!force&&q.source===ship&&q.key===key)return q;const D=saved||C.districtDefaults();q.source=ship;q.key=key;q.rows=D.counts.map(r=>({kind:r.kind,count:String(r.count)}));if(!saved&&!q.rows.length)q.rows=[{kind:'oct70',count:'1000'}].filter(r=>(C.trenchArmamentKinds?.()||[]).some(k=>k.kind===r.kind));if(!saved&&!q.rows.length)q.rows=[{kind:C.trenchArmamentKinds()[0]?.kind,count:'1000'}];q.areas=D.areas.map(a=>({id:a.id,share:String(a.share),guns:String(a.guns)}));q.seed=String(D.seed);if(!q.pending)q.error='';return q;}
 function districtPanelHTML(){
  if(!ship)return '';const saved=ship.districts;if(!saved&&!districtRoom())return `<div class="pgroup" data-district-panel><h4>地帯</h4><p class="note">表面を砲台やトレンチなどの地帯に分け、決めた総数の砲を場所ごとに並べます。全長 5 km 以上の船体で使えます。</p></div>`;
- const q=districtUISync(),kinds=C.trenchArmamentKinds?.()||[],report=saved&&typeof meshStore!=='undefined'&&meshStore.districts?.report||null;
+ const q=districtUISync(),kinds=C.trenchArmamentKinds?.()||[],report=saved&&(q.reportOf===q.key?q.report:typeof meshStore!=='undefined'&&meshStore.districts?.report)||null;
  const rows=q.rows.map((row,i)=>`<div class="row2"><label><span class="field-label">砲種</span><select data-district-kind="${i}">${kinds.map(d=>`<option value="${esc(d.kind)}" ${d.kind===row.kind?'selected':''}>${esc(T(d.name||d.short||d.kind))}</option>`).join('')}</select></label><label><span class="field-label">総数</span><input type="number" min="0" step="1" inputmode="numeric" data-district-count="${i}" value="${esc(row.count)}"></label><button type="button" class="btn sm ghost" data-district-row-remove="${i}">この砲種を外す</button></div>`).join('');
  const areas=q.areas.map((a,i)=>{const k=C.DISTRICT_KINDS.find(k=>k.id===a.id),r=report?.kinds.find(k=>k.id===a.id);return `<div class="row2" data-district-area="${a.id}"><b>${esc(T(k.name))}</b><label><span class="field-label">広さの割合</span><input type="number" min="0" max="100" step="any" inputmode="decimal" data-district-share="${i}" value="${esc(a.share)}"></label><label><span class="field-label">砲の濃さ</span><input type="number" min="0" max="100" step="any" inputmode="decimal" data-district-guns="${i}" value="${esc(a.guns)}"></label>${r?`<small>${esc(T(`${num(Math.round(r.share*1000)/10)}% · 砲 ${num(r.guns)} 基`))}</small>`:''}</div>`;}).join('');
  return `<div class="pgroup" data-district-panel><h4>地帯</h4><p class="note">表面を砲台やトレンチなどの地帯に分け、決めた総数の砲を場所ごとに並べます。並びは番号で決まり、同じ番号ならいつも同じです。手で置いた砲はそのまま残ります。</p>
@@ -14539,7 +14539,7 @@ function districtSubmit(op){
   if(ship!==source||ship.saveId!==designId||eng.gen!==gen||C.publicJSON(ship)!==sourceState||packet.stale||packet.cancelled){q.error='設計が変更されました。もう一度適用してください。';renderPanel();return;}
   if(!packet.result?.ok||!packet.state){q.error=packet.result?.error||'地帯を並べられませんでした';toast(T(q.error));renderPanel();return;}
   const state=typeof packet.state==='string'?JSON.parse(packet.state):packet.state;state.saveId=designId;
-  if(mutate(op==='delete'?'地帯を撤去':'地帯を変更',()=>{C.patchShip(ship,state);if(!state.districts)delete ship.districts;ship._client=true;},'all'))districtUISync(true);renderPanel();requestDraw();
+  if(mutate(op==='delete'?'地帯を撤去':'地帯を変更',()=>{C.patchShip(ship,state);if(!state.districts)delete ship.districts;ship._client=true;},'all')){districtUISync(true);q.report=packet.result.report||null;q.reportOf=q.report?q.key:null;}renderPanel();requestDraw();
  }).catch(error=>{if(q.pending!==pending)return;q.pending=null;q.error=String(error.message||error);toast(T(q.error));renderPanel();});
 }
 function bindDistrictPanel(panel){
@@ -14553,8 +14553,8 @@ function bindDistrictPanel(panel){
  panel.addEventListener('change',e=>{const t=e.target,q=districtUI,d=t.dataset;if(!t.closest?.('[data-district-panel]'))return;
   if(d.districtKind!=null)q.rows[+d.districtKind].kind=t.value;else if(d.districtCount!=null)q.rows[+d.districtCount].count=t.value;else if(d.districtShare!=null)q.areas[+d.districtShare].share=t.value;else if(d.districtGuns!=null)q.areas[+d.districtGuns].guns=t.value;else if('districtSeed'in d)q.seed=t.value;});
 }
-// The guns of the districts that a unit still has, for its picture: {fitting: its health, 0 … 1}; null while none is lost.
-function districtsLeftOf(u){const l=u?.p?.surface?.mounts;if(!l||!u.mods)return null;let out=null;for(const m of l)if(m.open&&(u.mods[m.module]??1)<1)(out||={})[m.id]=Math.max(0,u.mods[m.module]);return out;}
+// A unit with districts, for its picture: {unit, left}; left: what remains of each group of guns that is hurt ({fitting: 0 … 1}), null while none is. Null for a ship without districts.
+function districtsLeftOf(u){const l=u?.p?.surface?.mounts;if(!l)return null;let some=false,left=null;for(const m of l)if(m.open){some=true;if(u.mods&&(u.mods[m.module]??1)<1)(left||={})[m.id]=Math.max(0,u.mods[m.module]);}return some?{unit:u.id??'own',left}:null;}
 function cutterActive(){return !!ship&&st.tab==='carve'&&st.carveTool==='solid'&&fleet.mode==='design';}
 function cutterNumber(v){return Number(v.toFixed(6));}
 function cutterInputs(field,labels,unit){
