@@ -3584,7 +3584,7 @@ function partInfoHTML(pt) {
   if (pt.k === 'battery') { const ci = S && S.feedCellInfo && S.feedCellInfo[pt.id], cap = ci ? ci[0] : V * C.CELL_ENERGY_DENSITY / C.CELL_DISCHARGE_S; h += `<div class="ins-row" data-cell-output>蓄電量 ${sci(V * C.CELL_ENERGY_DENSITY)} J · 武装へ出せる電力 ${fW(cap)}${ci ? `<br>近くの武装へ給電中 ${fW(ci[1])}（${fPct(ci[1] / Math.max(1, cap))}）` : ''}</div>`; }
   if (['shield','localShield'].includes(pt.k)) h += `<div class="ins-row" data-equipment-performance>シールド出力（体積換算） ${fW(V * C.K.shieldW)}<br>蓄積容量 ${sci(C.shieldLoad(pt))} J${Number.isFinite(pt.shieldDissipationW)?`<br>シールド散逸（一時蓄積の外部放出） ${fW(pt.shieldDissipationW)}`:''}</div>`;
   if (pt.k === 'hyper') h += `<div class="ins-row" data-equipment-performance>有効容量 ${ja(C.hyperCapacity(pt))} m³・ジャンプ消費 ${fW(C.hyperCapacity(pt) * C.K.hyperW * C.techGenK(pt, 'power'))}</div>${S ? `<div class="ins-row">艦全体の主機クラス ${S.hyperClass == null ? 'なし' : num(S.hyperClass, 1)}</div>` : ''}`;
-  if (C.gravityWellKind(pt.k)) h += `<div class="ins-row" data-equipment-performance>井戸の半径 ${num(C.gravityWellReach(V, 1, pt.k) / 1000)} km（この装置だけ）<br>働いている間の電力 ${fW(C.gravityWellPowerW(pt, V))}</div>${S?.gravityWell ? `<div class="ins-row" data-well-total>艦全体 ${S.gravityWell.n} 基で半径 ${num(S.gravityWell.radiusM / 1000)} km・${fW(S.gravityWell.powerW)}（反応炉の ${fPct(S.gravityWell.powerW / Math.max(1, S.power || 0))}）</div>` : ''}<div class="ins-row">展開に ${C.GRAVITY_WELL.riseS} 秒かかり、範囲の中では敵も味方もジャンプできません。</div>`;/* 2026-12-27 */
+  if (C.gravityWellKind(pt.k)) h += `<div class="ins-row" data-equipment-performance>井戸の半径 ${num(C.gravityWellReach(V, 1, pt.k) / 1000)} km（この装置だけ）<br>働いている間の電力 ${fW(C.gravityWellPowerW(pt, V))}</div>${S?.gravityWell ? `<div class="ins-row" data-well-total>艦全体 ${S.gravityWell.n} 基で半径 ${num(S.gravityWell.radiusM / 1000)} km・${fW(S.gravityWell.powerW)}（反応炉の ${fPct(S.gravityWell.powerW / Math.max(1, S.power || 0))}）</div>` : ''}<div class="ins-row">艦から井戸の半径の ${C.GRAVITY_WELL.castK} 倍（${num(C.gravityWellReach(V, 1, pt.k) * C.GRAVITY_WELL.castK / 1000)} km）先まで投射できます。展開に ${C.GRAVITY_WELL.riseS} 秒かかり、範囲の中では敵も味方もジャンプできません。</div>`;/* 2026-12-27 */
   if (['engine','engineCore'].includes(pt.k)) h += `<div class="ins-row" data-equipment-performance>${enginePerformance(pt)}</div>`;
   if (pt.k === 'hangar') h += `<div class="ins-row">${esc(C.AVIATION_ROLES[pt.airRole]||'格納・発着兼用')} · 容量 ${C.hangarCapacity(pt).toFixed(2)} サイズ${inf ? (inf.acc ? '・発着路接続' : '・発着路未接続') : ''}</div>`;
   if (pt.k === 'hangar' && !pt._zone) h += `<label class="field-label"><input type="checkbox" data-troop-seats="${pt.id}" ${pt.troopSeats ? 'checked' : ''}> 兵員を乗せる（船体内の ${C.TROOP_SEAT_M3} m³ に 1 名 · ${num(Math.floor(V / C.TROOP_SEAT_M3 + 1e-9))} 名）</label>${pt.troopSeats ? `<div class="ins-row">${S && S.troopRamp ? 'フラップドアのハッチから兵員と車両を降ろせます' : 'フラップドアのハッチが無いと、兵員と車両を自分で降ろせません'}</div>` : ''}`;
@@ -17346,6 +17346,22 @@ function voyTacSwArcs(ctx, P, us, sel, shipSel, label, font) {
  }
  return labs;
 }
+// 2026-12-28 (user「星系の中にハイパースペースレーンのリアルスペース上の通り道を作りそこに重力井戸を投射する形に」): what the tactical map and the 3D layer both draw of the lanes' ways
+// (R.systemLanes) and of the wells: each way as a line from the ring round the body out to the edge, named by the system it leads to; for a chosen ship with a projector, how far
+// it can project and where it is told to; for a well that stands, the line from its ship. text(p, t, colour) writes at a screen point.
+const VOY_LANE = {trunk: 'rgba(120,200,255,.55)', branch: 'rgba(120,170,200,.4)', name: 'rgba(150,210,245,.9)', well: 'rgba(196,170,255,.8)', cast: 'rgba(176,140,255,.45)', bad: 'rgba(255,170,120,.85)'};
+function voyLaneLayer(ctx, P, w, sys, ships, ring, text) {
+ const ok = q => Number.isFinite(q[0]) && Number.isFinite(q[1]) && Math.abs(q[0]) < 1e5 && Math.abs(q[1]) < 1e5, seg = (a, b, stroke, dash = [], lw = 1) => { const p = P(a), q = P(b);if (!ok(p) || !ok(q)) return;ctx.strokeStyle = stroke;ctx.lineWidth = lw;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(p[0], p[1]);ctx.lineTo(q[0], q[1]);ctx.stroke();ctx.setLineDash([]);ctx.lineWidth = 1; };
+ for (const l of R.systemLanes(w, sys)) { const a = R.lanePoint(w, l, l.near), b = R.lanePoint(w, l, l.far);/* in pieces: a long line may start behind the eye */for (let i = 0; i < 8; i++) seg(a.map((v, k) => v + (b[k] - v) * i / 8), a.map((v, k) => v + (b[k] - v) * (i + 1) / 8), VOY_LANE[l.kind] || VOY_LANE.branch, l.kind === 'trunk' ? [] : [7, 5], l.kind === 'trunk' ? 2 : 1.3);
+  text(P(R.lanePoint(w, l, l.near + (l.far - l.near) * .62)), `→ ${l.name}`, VOY_LANE.name); }
+ for (const u of ships) { const R0 = C.wellReach(u);if (!(R0 > 0)) continue;ring([u.pos[0], 0, u.pos[2]], R0 * C.GRAVITY_WELL.castK, VOY_LANE.cast, [2, 7]);
+  const want = u.order?.well === 'on' ? R.wellAimOf(u) : null;if (!want || C.wellRadius(u) > 0 && !(u.well.why)) continue;const l = want.pos ? null : R.systemLane(w, sys, want.lane), at = want.pos || (l && R.lanePoint(w, l, l.near + R0));if (at) seg(u.pos, at, u.well?.why === 'range' ? VOY_LANE.bad : VOY_LANE.cast, [3, 5]); }
+ for (const u of R.systemUnits(w, sys)) if (C.wellRadius(u) > 0 && (u.side === 0 || voyContactFix(u))) seg(u.pos, u.well.at, VOY_LANE.well, [6, 4], 1.4);
+}
+// The first system on a group's way to dest.
+const voyNextStop = (g, dest) => R.routeItinerary(voy.w.sector, g.sys, dest)?.segments?.[0]?.path?.[1] ?? dest;
+// The chosen ships that carry a projector.
+const voyWellShips = ts => voySelUnits(ts).filter(u => u.p?.gravityWell && R.alive(u));
 function voyDrawTac(ctx, W, H) {
  const w = voy.w, sys = voy.tac.sys, t = voy.tac;if (sys == null) return;if (!t.fitted || voyFitStale(t, W, H)) voyTacFit(W, H);const label = voyLabeler(ctx, W);
  const P = p => tacP(p, W, H), font = getComputedStyle(document.body).fontFamily, ts = voyTacSel(), sel = new Set(voySelUnits(ts).map(u => u.id)), shipSel = ts.kind === 'ship';
@@ -17366,6 +17382,7 @@ function voyDrawTac(ctx, W, H) {
   ring(scene.radius, 'rgba(240,170,70,.5)', [10, 6], '宙域の端');
   // 2026-12-09 #97 the jump-exclusion zone on the battle plane (C.jumpExclusionRings): no jump begins inside it, and a stowed ship keeps to the controlled speed there
   for (const z of C.jumpExclusionRings(scene, 0)) { if (z.kind === 'body') { ring(z.radius, 'rgba(235,120,120,.5)', [3, 5], 'ジャンプ禁止圏'); continue; } const well = z.kind === 'well', q = P([z.center[0], 0, z.center[1]]), rr = z.radius * k; if (rr < 3 || rr > 8 * Math.max(W, H)) continue; ctx.strokeStyle = well ? 'rgba(176,140,255,.75)' : 'rgba(235,120,120,.5)'; ctx.setLineDash(well ? [8, 5] : [3, 5]); ctx.beginPath(); ctx.arc(q[0], q[1], rr, 0, Math.PI * 2); if (well) { ctx.fillStyle = 'rgba(150,110,255,.06)'; ctx.fill(); } ctx.stroke(); ctx.setLineDash([]); if (well && rr > 24) { const x = q[0] + rr * .7071, y = q[1] - rr * .7071; if (x > 0 && x < W && y > 12 && y < H) { ctx.fillStyle = 'rgba(196,170,255,.9)'; ctx.font = `600 ${(10 * voy.fz).toFixed(1)}px ` + font; ctx.fillText(z.side === 0 ? '重力井戸' : '敵の重力井戸', x + 4, y - 3); } } }/* 2026-12-27 a gravity well: its pull is felt by every ship there, so it is drawn whoever makes it */
+  voyLaneLayer(ctx, P, w, sys, voyWellShips(ts), (cen, r, stroke, dash) => { const q = P(cen), rr = r * k;if (rr < 3 || rr > 8 * Math.max(W, H)) return;ctx.strokeStyle = stroke;ctx.setLineDash(dash);ctx.beginPath();ctx.arc(q[0], q[1], rr, 0, Math.PI * 2);ctx.stroke();ctx.setLineDash([]); }, (q, s, col) => { if (q[0] < 0 || q[0] > W || q[1] < 0 || q[1] > H) return;ctx.fillStyle = col;ctx.font = `600 ${(11 * voy.fz).toFixed(1)}px ` + font;ctx.fillText(s, q[0] + 6, q[1] - 4); });
   for (const m of scene.moons) { const q = P(m.pos), rr = Math.max(3, m.radius * k); if (q[0] < -rr || q[0] > W + rr || q[1] < -rr || q[1] > H + rr) continue; ctx.fillStyle = 'rgba(170,185,200,.5)'; ctx.beginPath(); ctx.arc(q[0], q[1], rr, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(190,210,225,.8)'; ctx.font = `600 ${(10 * voy.fz).toFixed(1)}px ` + font; ctx.fillText(m.name, q[0] + rr + 4, q[1] + 4); }
   const field = R.rocksOf?.(w, sys); if (field) { ctx.fillStyle = 'rgba(176,158,134,.5)'; for (const l of field.grid.values()) for (const u of l) { const q = P(u.pos), rr = u.r * k; if (q[0] < -rr || q[0] > W + rr || q[1] < -rr || q[1] > H + rr) continue; if (rr < 1.2) { ctx.fillRect(q[0] - .7, q[1] - .7, 1.4, 1.4); continue; } ctx.beginPath(); ctx.arc(q[0], q[1], rr, 0, Math.PI * 2); ctx.fill(); } }/* 2026-12-27 */ }
  const fr = voyFree(W, H), sc = `1目盛 ${kmText(step / 1000)} km`;ctx.fillStyle = 'rgba(160,200,220,.55)';ctx.font = `600 ${(11 * voy.fz).toFixed(1)}px ` + font;ctx.fillText(sc, 10, fr.y0 + 16 * voy.fz);label.block(8, fr.y0 + 2, 14 + ctx.measureText(sc).width, fr.y0 + 20 * voy.fz);
@@ -17471,7 +17488,7 @@ const VOY_AIM = [['auto', '自動'], ['reactor', '反応炉'], ['bridge', '艦�
 // v20.6 How the guns fire: continuously (each gun as it is ready) or in salvos (all together).
 const VOY_VOLLEY = [['stream', '連続射撃'], ['salvo', '斉射']];
 const VOY_ORDER = {group: '任務群に従う', auto: '自動交戦', hold: '待機', move: '移動', attack: '攻撃', escort: '護衛', course: '進路'};
-const VOY_CMD_HINT = {move: '移動先を地図でタップ', attack: '攻撃する敵艦をタップ', strike: '攻撃する敵艦をタップ', cap: '制空する地点をタップ', escort: '直掩する味方艦をタップ', dock: '入渠する味方艦をタップ（通れる格納庫の開口と空きがある艦。入ると補給・修理を受け、その艦と一緒に動きます。出すときは母艦の「搭載艦を発進」。格納庫に入らない大きな艦は、係留装置のあるステーションに船首を付けて留まり、同じく補給と修理を受けます）', guard: '護衛する味方艦をタップ（その艦と脅威のあいだに位置取り、狙ってくる敵を優先して撃ち、射線をふさぎます）', tow: '牽引する戦闘不能の味方艦をタップ', capture: '移乗攻撃する敵艦をタップ（シールドが落ちた艦か戦闘不能の艦）', jump: 'ジャンプ先の星系を地図でタップ'};
+const VOY_CMD_HINT = {move: '移動先を地図でタップ', attack: '攻撃する敵艦をタップ', strike: '攻撃する敵艦をタップ', cap: '制空する地点をタップ', escort: '直掩する味方艦をタップ', dock: '入渠する味方艦をタップ（通れる格納庫の開口と空きがある艦。入ると補給・修理を受け、その艦と一緒に動きます。出すときは母艦の「搭載艦を発進」。格納庫に入らない大きな艦は、係留装置のあるステーションに船首を付けて留まり、同じく補給と修理を受けます）', guard: '護衛する味方艦をタップ（その艦と脅威のあいだに位置取り、狙ってくる敵を優先して撃ち、射線をふさぎます）', tow: '牽引する戦闘不能の味方艦をタップ', capture: '移乗攻撃する敵艦をタップ（シールドが落ちた艦か戦闘不能の艦）', jump: 'ジャンプ先の星系を地図でタップ', well: '重力井戸を投射する所をタップ'};
 const voyCommon = (list, f) => { if (!list.length) return null; const v = f(list[0]); return list.every(x => f(x) === v) ? v : null; };
 // v22.3 Damage falls on modules, so no ship carries a hull bar, ours or the enemy's. Ours show instead the share of
 // the crew that sailed still aboard and alive (u.crew against the crew it put to sea, p.crewMax): it falls as hits
@@ -17650,7 +17667,7 @@ function voyTgOpsCard(g) {
   ${voyConvoyHTML(g)}
   ${voyDisabledHTML(held)}${voyStuckHTML(g)}
   <ul class="vs-ships">${us.map(u => `<li><label>${voy.split ? `<input type="checkbox" data-vsplit="${u.id}" ${voy.splitSel?.has(u.id) ? 'checked' : ''}>` : ''}<b>${u.id === g.flag ? '旗 ' : ''}${esc(u.name)}</b></label>${voyCrewHTML(u)}<small>${voyUnitState(u,true)}</small></li>`).join('')}</ul>
-  ${dest != null ? `<div class="vs-jump"><p>→ <b>${esc(S.systems[dest].name)}</b>　今回の停止まで <b>${eta == null ? '—' : voyClock(eta)}</b></p><div class="vs-route">${voyRouteHTML(from, dest)}</div>${free && R.departureWarning(w, g.id, dest) ? '<p class="note warn">離脱の進路上に、発見済みの艦隊がいます。このまま突入すると、その艦隊の中で緊急停止します（充電を失い、蓄熱 85%）。進路からずらしてから発進してください。</p>' : ''}${free ? voyArrivalHTML(g, dest) : ''}<div class="vs-acts"><button type="button" class="btn sm primary" data-vact="jump" ${eta == null || !free ? 'disabled' : ''}>ジャンプ</button><button type="button" class="btn sm ghost" data-vact="nodest">取消</button></div></div>` : ''}
+  ${dest != null ? `<div class="vs-jump"><p>→ <b>${esc(S.systems[dest].name)}</b>　今回の停止まで <b>${eta == null ? '—' : voyClock(eta)}</b></p><div class="vs-route">${voyRouteHTML(from, dest)}</div>${free && R.departureWarning(w, g.id, dest) ? '<p class="note warn">離脱の進路上に、発見済みの艦隊がいます。このまま突入すると、その艦隊の中で緊急停止します（充電を失い、蓄熱 85%）。進路からずらしてから発進してください。</p>' : ''}${free && R.jumpOffLane(w, g, {route: {path: [g.sys, voyNextStop(g, dest)]}, dest}) ? `<p class="note">レーンの通り道から外れているため、最初のジャンプに ${num(R.LANE_WAY.offK)} 倍の時間がかかります。</p>` : ''}${free && R.departureWellWarning(w, g.id, dest) ? '<p class="note warn">離脱の進路上に、発見済みの重力井戸があります。このまま突入すると、井戸の縁で通常空間に引き戻されます（充電を失います）。進路からずらしてから発進してください。</p>' : ''}${free ? voyArrivalHTML(g, dest) : ''}<div class="vs-acts"><button type="button" class="btn sm primary" data-vact="jump" ${eta == null || !free ? 'disabled' : ''}>ジャンプ</button><button type="button" class="btn sm ghost" data-vact="nodest">取消</button></div></div>` : ''}
   <div class="vs-acts">${free ? `<button type="button" class="btn sm" data-vact="pickdest" aria-pressed="${voy.cmd?.type === 'jump'}">ジャンプ先を選ぶ</button>` : ''}${g.spool || g.waitJump ? '<button type="button" class="btn sm ghost" data-vact="cancel">発進を取り消す</button>' : ''}${free && us.length > 1 ? `<button type="button" class="btn sm ghost" data-vact="split" aria-pressed="${!!voy.split}">${voy.split ? '分割を確定' : '任務群を分割'}</button>` : ''}${voyMergeButtons(g)}${g.sys != null && w.battles.has(g.sys) ? `<button type="button" class="btn sm warn" data-vgo="tac:${g.sys}">${voyCan3D() ? '艦隊指揮' : '戦術図'}</button>` : ''}</div>
   ${voyLandingHTML(g)}
   ${g.spool ? '<p class="note">ハイパードライブを余剰電力で満充電すると、ドライブが自動で光速の50%まで加速してから突入します。通常航行の速度は問いません。準備中も砲撃でき、被弾だけで準備が止まることはありません。突入前の加速中は操縦と射撃を固定します。</p>' : ''}</div>`;
@@ -17904,8 +17921,11 @@ function voyGunSwitchHTML(list){const has=(u,f)=>!!u.p?.surface?.mounts?.some(f)
 // (regression review: inside the gun switches it showed for ships with no switch at all, and broke the tests that cut those out).
 const VOY_STOW=[['auto','自動'],['stow','収納'],['deploy','展開']];
 const VOY_WELL=[['auto','自動'],['on','入れる'],['off','切る']];/* 2026-12-27 the gravity well */
-function voyWellHTML(list){const ships=list.filter(u=>u.p?.gravityWell);if(!ships.length)return '';const v=voyCommon(ships,u=>C.wellMode(u)),up=ships.filter(u=>C.wellRadius(u)>0),short=ships.some(u=>u.well?.short),R0=up.length?Math.max(...up.map(u=>C.wellRadius(u))):0;
- return `<p class="vs-sub">重力井戸</p><div class="vs-acts">${VOY_WELL.map(([k,t])=>`<button type="button" class="btn sm${v===k?' on':''}" data-vwell="${k}" aria-pressed="${v===k}">${t}</button>`).join('')}</div><p class="note"><span data-vwell-state>${up.length?`今：展開中（半径 ${num(Math.round(R0/1000))} km）`:short?'今：電力が足りず張れません':'今：切れています'}</span><br><span>範囲の中では敵も味方もジャンプできません。自動：近くの敵か、この星系を通る敵を見つけると入れ、味方が発進するときや着くときは切ります。</span></p>`;}
+function voyWellHTML(list){const ships=list.filter(u=>u.p?.gravityWell);if(!ships.length)return '';const w=voy.w,v=voyCommon(ships,u=>C.wellMode(u)),up=ships.filter(u=>C.wellRadius(u)>0),short=ships.some(u=>u.well?.short),R0=up.length?Math.max(...up.map(u=>C.wellRadius(u))):0,km=m=>num(Math.round(m/1000));
+ const why=ships.find(u=>u.well?.why)?.well.why,full=Math.max(...ships.map(u=>C.wellReach(u))),sys=ships[0].sys,lanes=v==='on'&&sys!=null&&ships.every(u=>u.sys===sys)?R.systemLanes(w,sys):[],aimOf=u=>{const o=R.wellAimOf(u);return o?o.pos?'pos':'l'+o.lane:'';},aim=voyCommon(ships,aimOf);
+ const at=(k,t,on)=>`<button type="button" class="btn sm${on?' on':''}" data-vwellat="${k}" aria-pressed="${!!on}">${t}</button>`,place=v==='on'&&sys!=null?`<p class="vs-sub">投射する所</p><div class="vs-acts">${at('auto','おまかせ',aim==='')}${lanes.map(l=>at('l'+l.to,esc(l.name)+'への道',aim==='l'+l.to)).join('')}${at('pick','地図で選ぶ',aim==='pos'||voy.cmd?.type==='well')}</div>`:'';
+ const state=short?'今：電力が足りず張れません':up.length?`今：展開中（半径 ${km(R0)} km）`:why==='range'?'今：投射する所が遠すぎます。艦を近づけてください':why==='own'?'今：味方の発進か到着の邪魔になるため切っています':'今：切れています';
+ return `<p class="vs-sub">重力井戸</p><div class="vs-acts">${VOY_WELL.map(([k,t])=>`<button type="button" class="btn sm${v===k?' on':''}" data-vwell="${k}" aria-pressed="${v===k}">${t}</button>`).join('')}</div>${place}<p class="note"><span data-vwell-state>${state}</span>${full>0?`<br><span>半径 ${km(full)} km の井戸を ${km(full*C.GRAVITY_WELL.castK)} km 先まで投射できます</span>`:''}<br><span>範囲の中では敵も味方もジャンプできず、通り道で重なった艦隊は通常空間に出ます。所を変えると、今の井戸を消してから張り直します。自動：近くの敵か、この星系へ来る敵を見つけると張り、味方が通るときは切ります。</span></p>`;}
 // 2026-12-19 #156 (user「任意の種類の砲を「主砲」として任意のタイミングにあらかじめ充電された分の給電を開始できる」「プレイヤーの命令＋AI」):
 // the charging zones' feed to the main guns, for the ships chosen that have a charging zone.
 const VOY_FEED=[['auto','自動'],['on','給電'],['hold','保留']];
@@ -18243,7 +18263,8 @@ function voySidebarClick(e) {
  if (d.vheavy) { voyApply({heavy: d.vheavy}); voyRenderSide(); return; }
  if (d.vshield) { voyApply({shield: d.vshield}); voyRenderSide(); return; }
  if (d.vstow) { voyApply({stow: d.vstow}); voyRenderSide(); return; }
- if (d.vwell) { voyApply({well: d.vwell}); voyRenderSide(); return; }
+ if (d.vwell) { voyApply({well: d.vwell}); if (voy.cmd?.type === 'well') voy.cmd = null; voyRenderSide(); return; }
+ if (d.vwellat) { const k = d.vwellat;if (k === 'pick') voy.cmd = voy.cmd?.type === 'well' ? null : {type: 'well'};else { voy.cmd = null;voyApply({well: 'on', wellAim: k === 'auto' ? null : {lane: +k.slice(1)}}); }voyRenderSide(); return; }/* 2026-12-28 */
  if (d.vfeed) { voyApply({mainFeed: d.vfeed}); voyRenderSide(); return; }/* 2026-12-19 #156 */
  if (d.vpow) { toast('給電優先順：シールド・艦内設備 → 兵装 → 航行'); return; }
  if (d.vemit) { voyApply({emit: d.vemit}); voyRenderSide(); return; }
@@ -18307,9 +18328,10 @@ function voyMapTap(x, y) {
  for (const u of us) { const at = voyContactPos(u); if (!at) continue; const p = tacP(at, W, H), L = voyContactFix(u) ? Math.max(9, u.p.len / voy.tac.mpp) : 10, dd = Math.hypot(p[0] - x, p[1] - y) - L * .5; if (dd < hd) { hd = dd; hit = u; } }
  let wing = null, wd = 16;if (!voy.cmd || voy.cmd.type === 'strike' || voy.cmd.type === 'cap' || voy.cmd.type === 'escort') for (const m of voy.tacWings || []) { const dd = Math.hypot(m.x - x, m.y - y); if (dd < wd) { wd = dd; wing = m.id; } }
  if (wing && !voy.cmd && (!hit || wd < 7 || wd < hd)) { voy.sel.wing = wing; voy.tab = 'wings'; voyRenderSide(); return; }
- if (hit && voyTapUnit(hit)) return;
+ if (hit && voy.cmd?.type !== 'well' && voyTapUnit(hit)) return;
  const pt = [voy.tac.c[0] + (x - W / 2) * voy.tac.mpp, 0, voy.tac.c[1] + (y - H / 2) * voy.tac.mpp];
  if (voy.cmd?.type === 'move') { voyApplyMove(pt); voy.cmd = null; voyRenderSide(); return; }
+ if (voy.cmd?.type === 'well') { voyApply({well: 'on', wellAim: {pos: pt}}); voy.cmd = null; voyRenderSide(); return; }
  if (voy.cmd?.type === 'cap' && voy.sel.wing) { R.orderWing(w, voy.sel.wing, {type: 'cap', point: pt, radius: 15000}); voy.cmd = null; voyRenderSide(); return; }
  if (hit || voy.cmd) return;
  // An empty spot: from ships back to their task group, then nothing.
@@ -18399,12 +18421,12 @@ function voy3DTapUnit(u) { if (!u || !R.alive(u) || u.sys !== voy.tac.sys || u.s
 function voy3DTap(px, py) {
  const B = trial.battle, w = voy.w;if (!B?.spectate || !view || !w || voy.screen !== 'tac' || trial.jump?.follow || voy.tac.sys !== trial.rts?.sys) return;
  let hit = null, hd = Infinity;for (const u of R.systemUnits(w, voy.tac.sys)) { if (!R.alive(u) || R.pendingWarp(u) || (u.side !== 0 && !voyContactPos(u))) continue; const c = tv.sub(voy3DSeen(u) ? spaceWorld(u) : spaceWorldPos(voyContactPos(u)), trial.P)/* a contact without a fix is tapped where its mark stands */, p = view.project(c), q = view.project(tv.add(c, trialApply(B.E, [u.p.len * .5, 0, 0]))), r = Math.max(22, Math.min(90, Math.hypot(q[0] - p[0], q[1] - p[1]))), d = Math.hypot(px - p[0], py - p[1]); if (p[2] >= -1 && p[2] <= 1 && d < r && d < hd) { hd = d; hit = u; } }
- if (hit && voy3DTapUnit(hit)) return;
- if (voy.cmd?.type === 'move' || (voy.cmd?.type === 'cap' && voy.sel.wing)) {
+ if (hit && voy.cmd?.type !== 'well' && voy3DTapUnit(hit)) return;
+ if (voy.cmd?.type === 'move' || voy.cmd?.type === 'well' || (voy.cmd?.type === 'cap' && voy.sel.wing)) {
   const r = view.ray(px, py);if (!r) return;const o = trialApplyT(B.E, tv.sub(tv.add(trial.P, r.o), B.O)), d = trialApplyT(B.E, r.d);
   if (Math.abs(d[1]) < .03 || -o[1] / d[1] <= 0) { toast('上から見下ろす向きで、移動先をタップしてください'); return; }
   const t = -o[1] / d[1], pt = [o[0] + d[0] * t, 0, o[2] + d[2] * t];
-  if (voy.cmd.type === 'move') voyApplyMove(pt);else R.orderWing(w, voy.sel.wing, {type: 'cap', point: pt, radius: 15000});
+  if (voy.cmd.type === 'move') voyApplyMove(pt);else if (voy.cmd.type === 'well') voyApply({well: 'on', wellAim: {pos: pt}});else R.orderWing(w, voy.sel.wing, {type: 'cap', point: pt, radius: 15000});
   voy.cmd = null;voyRenderSide();return;
  }
  if (hit || voy.cmd) return;
@@ -18434,7 +18456,8 @@ function voy3DOrderLayer() {
  const line = (a, b, stroke) => { const p = P(a), q = P(b); if (Number.isNaN(p[0]) || Number.isNaN(q[0])) return; ctx.strokeStyle = stroke; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); };
  const sel = new Set(voySelUnits(ts).map(u => u.id));ctx.lineWidth = 1;
  // the edge of the system's space and its moons (the tactical map's rings)
- { const scene = R.systemScene(w, trial.rts.sys); ring([scene.center[0], 0, scene.center[2]], scene.radius, 'rgba(240,170,70,.45)', [10, 6]); for (const z of C.jumpExclusionRings(scene, 0)) ring([z.center[0], 0, z.center[1]], z.radius, z.kind === 'well' ? 'rgba(176,140,255,.7)' : 'rgba(235,120,120,.45)', z.kind === 'well' ? [8, 5] : [3, 5]);/* 2026-12-09 #97 the jump-exclusion zone */ ctx.fillStyle = 'rgba(190,210,225,.8)'; ctx.font = '600 11px ' + (voy3DOrderLayer.font || (voy3DOrderLayer.font = getComputedStyle(document.body).fontFamily)); for (const m of scene.moons) { const q = P(m.pos); if (!Number.isNaN(q[0])) ctx.fillText('◦ ' + m.name, q[0] + 6, q[1] + 4); } }
+ { const scene = R.systemScene(w, trial.rts.sys); ring([scene.center[0], 0, scene.center[2]], scene.radius, 'rgba(240,170,70,.45)', [10, 6]); for (const z of C.jumpExclusionRings(scene, 0)) ring([z.center[0], 0, z.center[1]], z.radius, z.kind === 'well' ? 'rgba(176,140,255,.7)' : 'rgba(235,120,120,.45)', z.kind === 'well' ? [8, 5] : [3, 5]);/* 2026-12-09 #97 the jump-exclusion zone */ ctx.fillStyle = 'rgba(190,210,225,.8)'; ctx.font = '600 11px ' + (voy3DOrderLayer.font || (voy3DOrderLayer.font = getComputedStyle(document.body).fontFamily)); for (const m of scene.moons) { const q = P(m.pos); if (!Number.isNaN(q[0])) ctx.fillText('◦ ' + m.name, q[0] + 6, q[1] + 4); }
+  voyLaneLayer(ctx, P, w, trial.rts.sys, voyWellShips(ts), ring, (q, s, col) => { if (Number.isNaN(q[0])) return;ctx.fillStyle = col;ctx.fillText(s, q[0] + 6, q[1] - 4); }); }
  // task groups: a faint line from each ship to its group's guide (the player's; an enemy's among the ships it holds a fix on)
  { const tgs = new Map(); for (const u of us) { const g = w.groups.get(u.group); if (!g || !R.alive(u) || (u.side !== 0 && !voyContactFix(u))) continue; let a = tgs.get(g.id); if (!a) tgs.set(g.id, a = {g, m: []}); a.m.push(u); }
   for (const {g, m} of tgs.values()) { if (m.length < 2) continue; const guide = m.find(u => u.id === g.flag) || m[0], own = g.side === 0, hot = own && m.some(u => sel.has(u.id)); for (const u of m) if (u !== guide && !u.towedBy) line(guide.pos, u.pos, own ? (hot ? 'rgba(200,240,255,.42)' : 'rgba(127,211,255,.15)') : 'rgba(255,138,112,.13)'); } }
