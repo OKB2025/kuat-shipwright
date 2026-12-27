@@ -71,6 +71,7 @@ test('the exercise\'s form offers them: no size of the defender with a kind, onl
  const lands = h => [.../<select data-gds="kind">(.*?)<\/select>/.exec(h)[1].matchAll(/value="(\d+)"/g)].map(m => m[1]).sort();
  const old = show({});assert.match(old, /data-gds="mission"/);assert.match(old, /data-gds="guard"/);assert.equal(lands(old).length, 8);assert.equal(run('gdClashOpt(GV.setup)').mission, undefined);
  for (const k of Object.keys(G.MISSIONS)) { const h = show({mission: k});assert.doesNotMatch(h, /data-gds="guard"/, k);assert.deepEqual(lands(h), G.MISSIONS[k].flat ? ['2', '6'] : ['0', '2', '4', '5', '6', '7', '8', '9'], k);const o = run('gdClashOpt(GV.setup)');assert.equal(o.mission, k);assert.equal(o.guard, undefined);if (k === 'push') assert.ok([2, 6].includes(o.kind));for (const q of ['sky', 'flak', 'alert']) assert.equal(h.includes(`data-gds="${q}"`), G.byAir(G.MISSIONS[k]), k + q);assert.equal(!!o.air, G.byAir(G.MISSIONS[k]));/* 2026-12-27 docs/air-assault-2026-12-27.md */
+ { const h = show({mission: 'assault', faction: 'empire', sky: 'torn', over: 'ship'});for (const q of ['sky', 'over']) assert.equal(h.split(`data-gds="${q}"`).length, 2, q);assert.equal(run('gdClashOpt(GV.setup)').air.sky, 'torn'); }/* 2026-12-28 who has the sky and the ship over the field are two questions */
   for (const t of h.replace(/<[^>]*>/g, '\n').split('\n')) if (t.trim()) assert.doesNotMatch(I.t(t.trim()), /[぀-ヿ㐀-鿿]/, t); }
  assert.doesNotMatch(show({game: 'drill', mission: 'push'}), /data-gds="mission"/);
 });
