@@ -35,7 +35,8 @@ test('the captions fold too, but not in the ride, where nothing is operated; the
  run(`camp.fly=null;helpOperate(at('#campBox'))`);assert.equal(run('!!camp.talk.min'),false);run('helpOperate(at(null))');assert.equal(run('camp.talk.min'),true);
  const h=run(`boxes['#campBox'].html`);assert.match(h,/data-camp-act="talk"/);assert.match(h,/data-camp-act="next"/);assert.doesNotMatch(h,/一/);
  run(`globalThis.told=[];camp.talk.at=i=>told.push(i);camp.talk.told=0;camp.talk.min=false;campTalkShow()`);assert.deepEqual(plain(run('told')),[],'opening it again tells the view of no new line');
- run('camp.folded=true;campHush()');run(`campGuide('K',[{title:'題',text:'文',done:()=>false,last:true}])`);assert.equal(run('vtut.min'),true);
+ run('helpOperate(at(null));campTalkNext()');assert.equal(run('camp.talk.min||camp.folded'),false,'the next line is shown whole');
+ run('helpOperate(at(null));campTalkNext()');assert.equal(run('camp.talk'),null);run(`campGuide('K',[{title:'題',text:'文',done:()=>false,last:true}])`);assert.equal(run('vtut.min'),true);
  run(`campSay([['副官','一']]);campHush();campGuide('K',[{title:'題',text:'文',done:()=>false,last:true}])`);assert.equal(run('vtut.min'),false);run('vtut.on=false');
 });
 test('a countdown in the box changes its words in place: the button under the finger is not taken away',()=>{
@@ -43,7 +44,18 @@ test('a countdown in the box changes its words in place: the button under the fi
  assert.equal(run(`boxes['#vtut'].sets`),run('b0'));assert.equal(run(`boxes['#vtut'].words`),'あと 8');
  run('vtut.min=false;vtutRender();b0=boxes["#vtut"].sets;n=7;vtutTick()');assert.equal(run(`boxes['#vtut'].sets`),run('b0'));assert.equal(run(`boxes['#vtut'].words`),'あと 7');run('vtut.on=false');
 });
+test('a touch while the view is still loading does not fold a help that has not been seen',()=>{
+ run(`open([{title:'題',text:'文',done:()=>false,last:true}]);voy.loading=true;helpOperate(at(null))`);assert.equal(run('vtut.min'),false);run('voy.loading=false;helpOperate(at(null))');assert.equal(run('vtut.min'),true);run('vtut.on=false');
+});
+test('the clock pressed while the folded captions hold it: they are opened, so that the player sees what it waits for',()=>{
+ run(`voy.camp=camp;camp.stage='mock';camp.ready=true;campSay([['副官','一'],['副官','二']]);helpOperate(at(null));voy.w={units:new Map(),campaign:{field:0}};voy.speed=0;campTick()`);assert.equal(run('camp.talk.min'),true);
+ run('voy.speed=1;campTick()');assert.equal(run('camp.talk.min'),false);assert.equal(run('voy.speed'),0);run('campHush();voy.camp=null;camp.stage=null;camp.ready=false');
+});
+test('a pad folds it by flying and looking about, not by moving its cursor to the help',()=>{
+ const go=(ctx,ax)=>run(`tut.on=true;tut.min=false;tut.i=0;globalThis.c0=padContext;padContext=()=>${JSON.stringify(ctx)};try{PAD_HOST.analog({moveX:0,moveY:0,lookX:0,lookY:0,...${JSON.stringify(ax)}},{},.016,${JSON.stringify(ctx)},{})}catch(e){};padContext=c0;tut.min`);
+ assert.equal(go('design',{moveX:1}),false);assert.equal(go('design',{lookX:1}),true);assert.equal(go('pilot',{moveX:1}),true);assert.equal(go('title',{lookX:1}),false);run('tut.on=false;tut.min=false');
+});
 test('touch, wheel, keys and the pad are all listened to, before the screens\' own handlers',()=>{
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(app,/for \(const k of \['pointerdown', 'wheel'\]\) document\.addEventListener\(k, e => helpOperate\(e\.target\), \{capture: true, passive: true\}\);/);
- assert.match(app,/document\.addEventListener\('keydown', e => \{[^\n]*helpOperate\(e\.target\); \}, true\);/);assert.match(app,/press\(a, ctx, P, repeat\) \{\n    if \(ctx !== 'title'\) helpOperate\(document\.activeElement\);/);
+ assert.match(app,/document\.addEventListener\('keydown', e => \{[^\n]*helpOperate\(e\.target\); \}, true\);/);assert.match(app,/if \(ctx === 'pilot' \|\| ctx === 'spectate'\) helpOperate\(P\.cursorOver\(\) \|\| document\.activeElement\);/);
 });
