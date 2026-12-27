@@ -75,3 +75,6 @@ test('with the orders window over the view the line keeps clear of the ship\'s c
  const place=(orders,over3d,opsWin)=>run(`(()=>{const el={hidden:false,style:{top:''},classList:{contains:()=>false},getBoundingClientRect:()=>({left:60,right:300,height:36})},bar={left:60,right:400,top:6,bottom:84,width:340,height:78},q0=document.querySelector;try{document.querySelector=s=>s==='#vtut'?el:/th-bar/.test(s)?{getBoundingClientRect:()=>bar}:null;vtut.min=true;trial.on=true;Object.assign(voy,{orders:${orders},over3d:${over3d},opsWin:${opsWin}});helpPlace();}finally{document.querySelector=q0;vtut.min=trial.on=voy.orders=voy.over3d=voy.opsWin=false;}return el.style.top;})()`);
  assert.equal(place(false,false,false),'90px');assert.equal(place(true,true,false),'90px');assert.equal(place(true,true,true),'');assert.equal(place(true,false,false),'');
 });
+test('a long line of what to do now takes a second row in the pill: its end is the countdown',()=>{
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');assert.match(html,/\.tut-pill em\{[^}]*white-space:normal[^}]*-webkit-line-clamp:2/);
+});
