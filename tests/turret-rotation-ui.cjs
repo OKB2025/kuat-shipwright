@@ -8,7 +8,7 @@ function setup(){
  let ship=C.newShip({L:500,W:300,H:120,plan:'rect',sec:'rect'},'Turret orientation');ship.parts=[];ship.fits=[];ship.nextId=1;
  const st={tab:'arm',fit:'refVen',fitTool:'place',weaponMount:'auto',gunYaw:0,ped:0,pedShape:'round',pedSize:1,mirror:false,vmirror:false,fitPairEdit:true,sel:null,template:null,alignment:'none'},listeners={},undoStack=[],redoStack=[],outputs=new Map(),meshStore={};
  let dragSnap=null,dragLabel='',lastOp='',hoverLines=null,S=null,prevS=null,editorPartsRevision=0;const view=null,eng={gen:0,adoptedGen:0,geoGen:0,statsGen:0,ready:false};
- const num=(v,d=0)=>Number(v).toFixed(d),esc=String,fmtM=v=>v+' m',deg=v=>v+'°',I18N=null;
+ const num=(v,d=0)=>Number(v).toFixed(d),fTT=v=>v+' TT',esc=String,fmtM=v=>v+' m',deg=v=>v+'°',I18N=null;
  const panel={addEventListener:(type,fn)=>(listeners[type]||=[]).push(fn)},$=s=>s==='#panel'?panel:s.startsWith('#out-')?(outputs.has(s)||outputs.set(s,{}),outputs.get(s)):null;
  const activeEquipment=()=>null,findSel=s=>ship[s.list]?.find(q=>q.id===s.id),selItem=()=>st.sel?findSel(st.sel):null,twinOfItem=(list,p)=>ship[list].find(q=>q.id===p.tw);
  const sndEdit=()=>{},sndUI=()=>{},touch=()=>{},kickEngine=()=>{},scheduleStats=()=>{},updateUndo=()=>{},autosave=()=>{},renderPanel=()=>{},renderPanelInfo=()=>{},updateHint=()=>{},queuePreview=()=>{},showPreview=()=>{},refreshOverlay=()=>{},hideInspect=()=>{},updateName=()=>{},reconcileSolidCutter=()=>{},requestDraw=()=>{};
