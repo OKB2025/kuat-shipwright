@@ -38,6 +38,18 @@ test('what a side makes of an enemy ship follows the stage of its contact', () =
  w.sensors = false;w.sides[0].tc.clear();assert.equal(R.seenAt(w, 0, u), u.pos, 'with the sensor rules off everything is known');near(R.seenForce(w, 0, u), R.unitStrength(u));
 });
 
+test('a hunter and a ship that keeps to the rear go by what their side knows of the enemy, too', () => {
+ const w = world([6e4, 0, 0], {ai: false}), [F, u] = units(w, 0), [r, m, v] = units(w, 1), us = [...w.units.values()];w.sides[0].tc = new Map();const pick = () => R.huntTarget(w, us, u, F);
+ assert.equal(pick(), null, 'nobody found, nobody hunted');
+ for (const x of [r, m, v]) hold(w, 0, x, 3);const first = pick();assert.ok(first);
+ for (const x of [r, m, v]) if (x !== first) { x.shield = 0;for (const q of x.sec) q.s = q.max * .4; }
+ assert.equal(pick(), first, 'the damage of a ship not identified does not show');first.out = 'power';assert.equal(pick(), first, 'nor that it is out of action');first.out = null;
+ const hurt = [r, m, v].find(x => x !== first);for (const x of [r, m, v]) { hold(w, 0, x, 5);x.pos = [6e4, 0, 0];x.shield = x === hurt ? 0 : x.shieldMax;for (const q of x.sec) q.s = q.max * (x === hurt ? .1 : 1); }assert.equal(pick(), hurt, 'once identified it shows');
+ // The rear is away from where the enemy is held, not from where he is.
+ u.info = R.withDoctrine(u.info, {roles: ['carrier']});u.order = {type: 'group'};w.groups.get(u.group).order = {type: 'auto'};for (const x of [r, m, v]) hold(w, 0, x, 3, -2e5);R.dutyPosts(w, us);assert.ok(u.post?.rear);assert.ok(u.post.point[0] > F.pos[0], 'held on the other side of the flagship');
+ for (const x of [r, m, v]) hold(w, 0, x, 4);R.dutyPosts(w, us);assert.ok(u.post.point[0] < F.pos[0]);
+});
+
 test('a squadron is seen by radar or by eye, and lost again', () => {
  const w = world([4e6, 0, 0], {ai: false}), s = [...w.squads.values()].find(q => q.side === 1), [me] = units(w, 0);s.state = 'out';s.sys = me.sys;s.n = 12;s.vel = [0, 0, 0];
  s.pos = [me.pos[0] + 3e6, 0, 0];assert.equal(R.squadSeen(w, 0, s), 0);assert.equal(R.squadSeen(w, 1, s), 2, 'its own side');
