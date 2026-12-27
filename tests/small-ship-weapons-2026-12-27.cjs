@@ -46,3 +46,26 @@ test('the rack holds one seismic charge, that round goes on nothing else, and a 
  for(const st of [C.FITS.ctorp.store,C.FITS.cpylon.store,{mount:'bay',box:[6,6,6]}])assert.equal(C.storeCapacity(st,'sbomb'),0);
  const x={stations:[{fit:'ssSeismic',mount:'rack',count:1}]};assert.deepEqual(plain(C.missionLoad(x,'strike',true)),[{k:'sbomb',n:1}]);assert.deepEqual(plain(C.missionLoad(x,'air',true)),[{k:'sbomb',n:0}]);const o=C.craftOrdnance(x);assert.equal(o[0].n,1);assert.ok(o[0].bomb);near(o[0].tt,.015,1e-12);
 });
+
+// Found by the reviews of 2026-12-27, before the merge.
+test('the weapon panel builds a button for every weapon, the rack of one charge included',()=>{
+ const {run}=require('./helpers/trial-page.cjs')(root);
+ assert.deepEqual(plain(run(`weaponKeys().filter(k=>{try{return !(fitBtn(k).length>0);}catch(e){return true;}})`)),[]);assert.match(run(`fitBtn('ssSeismic')`),/サイズミック・チャージ 1 発・無誘導/);
+});
+test('the fixed ion gun looks ahead from whatever face it stands on; sunk, its muzzle must be free',()=>{
+ for(let a=0;a<6;a++)assert.deepEqual(plain(C.fitFrameOf({k:'ssIon50',p:[0,0,0],a}).fw).map(v=>v+0),[1,0,0],'face '+a);
+ for(const [p,n] of [[[45,20,0],[0,1,0]],[[45,10,20],[0,0,1]],[[45,0,0],[0,-1,0]]]){const s=hull(),r=C.placeFit(s,'ssIon50',p,n,0,false);assert.ok(r.fit,r.err);assert.equal(C.fitFrameOf(r.fit).fw[0],1);}
+ near(C.craftGunSinkMax({k:'ssIon50',scale:.62}),C.FITS.ssIon50.hm*.62,1e-9);
+});
+test('the small tractor pulls by its watts and moves only what it can hold; a whole projector as before',()=>{
+ const R=vm.runInContext('Rts',cx),s=hull(),f=place(s,'ssTractor').fit;f.scale=.5;const d=C.fitSpec(f);near(d.trac/C.FITS.ssTractor.trac,.125,1e-12);near(d.power/C.FITS.ssTractor.power,.125,1e-12);
+ const u=(trac,name)=>({side:0,p:{trac,modules:[]},mods:[]}),t=mass=>({side:0,out:true,p:{mass}});
+ assert.equal(R.tracMoves(u(C.FITS.ssTractor.trac),1500),true);assert.equal(R.tracMoves(u(C.FITS.ssTractor.trac),4e7),false);assert.equal(R.tracMoves(u(1),4e7),true);assert.equal(R.tracMoves(u(0),1),false);
+});
+test('a craft with a seismic charge is a bomber, and lets the charge fall in a dive over a planet',()=>{
+ const D=vm.runInContext('YardFleetData',cx).designs,x=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/firespray31/design.json.gz')))));C.remount(x,{keepFitPose:true});C.syncCompartments(x);const S=C.computeStats(x);assert.equal(S.cls.role,'爆撃機');
+ const profiles={fs:{p:C.fleetProfile(S,x.name,x),liftSpare:1e4}},a=C.fleetUnit('a','venator',plain(D.venator.p),0),t=C.fleetUnit('t','consular',plain(D.consular.p),1);a.pos=[-20000,0,0];t.pos=[20000,0,0];for(const u of [a,t])u.order={...u.order,type:'hold',fire:false};
+ const b=C.fleetBattle([a,t],true),planet={center:[0,-6430000,0],radius:6400000,air:false},kinds=new Set();b.seed=5;C.fleetAirSetup(b,[{home:'a',type:'fs',count:4}],profiles,{});b.air.posture[0].strike=true;
+ for(let s=0;s<220&&!(kinds.has('sbomb')&&b.air.log.dives[0]>0);s+=.25){C.fleetTick(b,.25,{planet});for(const m of b.missiles||[])kinds.add(m.kind);}
+ assert.ok(b.air.log.dives[0]>0,'it dives');assert.ok(kinds.has('sbomb'),'the charge is let go: '+[...kinds]);
+});

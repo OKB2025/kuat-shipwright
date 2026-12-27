@@ -5272,6 +5272,8 @@ root.KS_EN={
   "・装甲外板 {0} m²（装甲 {1}）": "· Armor Plating {0} m² (Armor {1})",
   "内寸 {0} m": "Internal Dimensions {0} m",
   "懸架 {0} 発まで・{1} kg まで": "Up to {0} Rounds / {1} kg",
+  "小型の投射機で牽引するには重すぎます": "Too heavy for a small projector to tow",
+  "{0} {1} 発・無誘導": "{0} ×{1} · Unguided",
   "弾倉 {0} 発・口径 {1} m": "Magazine {0} Rounds · Caliber {1} m",
   "弾": "Ammunition",
   "入る数": "Capacity",
