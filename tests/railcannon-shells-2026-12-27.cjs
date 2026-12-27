@@ -97,6 +97,11 @@ test('in the trial a howitzer is laid high on the ground and its shell comes dow
  for(const way of [[1,-.004,0],[1,-.02,0]]){const s=fire(way);assert.ok(s.ground&&s.kick<0,'it comes down, and it kicks');assert.ok(s.miss<.06*s.far+15/* a flat shot at a place on the ground */,`${s.miss} m from the place, ${s.far} m off, at ${s.el}°`);}flight.stop();
 });
 
+test('the warhead comes with the shell: the gun that throws it is no dearer, no larger and takes no more power for it',()=>{
+ for(const [bore,barrel]of [[.36,7.2],[.75,14.5]])for(const k of ['claser','ctwin']){const q=C.FITS[k];if(!q?.outputClass)continue;const spec=shell=>C.fitSpec({k,boreM:bore,barrelM:barrel,fire:C.normalizeFire(k,{mode:'rail',everyS:8,shell})}),solid=spec('solid'),proton=spec('proton');
+  assert.ok(proton.tt>100*solid.tt,`${k}: the shell does more`);for(const f of ['mass','wm','hm','power'])near([proton[f]/solid[f]],[1],1e-9,f);assert.ok(proton.cost<=solid.cost&&proton.cost>.8*solid.cost,`${k}: ${proton.cost} and ${solid.cost}, by the motion each is given`);}
+});
+
 test('every new text reads in English',()=>{
  const x=vm.createContext({console,navigator:{language:'en-US'}});for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),x,{filename:f});const jp=/[぀-ヿ㐀-鿿]/,ok=s=>{const o=x.KSI18n.t(s);assert.doesNotMatch(o,jp,s+' => '+o);};
  for(const q of C.LIST_PRESETS){ok(q.name);ok(q.sub);}ok(C.PARTS.shellMag.name);ok(C.PARTS.shellMag.desc);for(const k of Object.values(Q.kinds))ok(k.name);
