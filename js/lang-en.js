@@ -13104,3 +13104,10 @@ Object.assign(root.KS_EN.terms,{
   "ブレードウィング（爆撃）": "Blade Wing (Bomber)"
  });
 })(typeof window!=='undefined'?window:globalThis);
+// <storage-box-height-2026-12-27> A zone's box that stands out of the ship (docs/storage-box-height-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "甲板の高さに伸ばすと船体の外へ出るので、置いたままの高さにしています。": "Raised to the decks' height it would stand out of the hull, so it keeps the height it was placed with.",
+ "区画の箱が船体の外へはみ出しています：{0}。はみ出した分は容積に入りません。箱を小さくするか、内側へ動かしてください。": "Zone boxes stand out of the hull: {0}. The part outside adds no room. Make the box smaller or move it inward."
+ });
+})(typeof window==="undefined"?globalThis:window);
