@@ -13150,7 +13150,10 @@ Object.assign(root.KS_EN.terms,{
  "射撃可 · {0} · 1 回分": "Ready · {0} · One Burn",
  "{0}が{1}へ合成レーザーを照射": "{0} fired composite lasers at {1}",
  "ブレードウィング": "Blade Wing",
-  "ブレードウィング（爆撃）": "Blade Wing (Bomber)"
+  "ブレードウィング（爆撃）": "Blade Wing (Bomber)",
+ // 2026-12-27 folded design lists
+ "地上兵器": "Ground Weapons",
+ "設計を選ぶ": "Choose a Design"
  });
 })(typeof window!=='undefined'?window:globalThis);
 // <parts-list-presets-2026-12-27> Entries of the parts list that are a part with its settings made (docs/parts-list-presets-2026-12-27.md).
