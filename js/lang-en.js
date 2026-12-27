@@ -13410,6 +13410,7 @@ Object.assign(root.KS_EN.terms,{
  "人員": "Crew",
  "エネルギー消費": "Energy Use",
  "燃料の消費": "Fuel Use",
+ "第1世代の自動の対空砲は人が付く。第2世代からは遠隔操作で、1基5名まで": "Automated anti-air guns of generation 1 have hands on the mount. From generation 2 they are remote-controlled, 5 a mount at most.",
  "世代の指定がない装備と比べた差です。出力と大きさは変わりません。": "Differences from equipment with no generation set. Output and size stay the same.",
  "世代の指定がない装備と比べた差です。1発の威力と射程は変わりません。消費が多い砲は熱も多く出し、長く撃ち続けるほど撃てる量が減ります。": "Differences from equipment with no generation set. The power and range of a shot stay the same. Guns that use more energy also run hotter, so in a long fight they fire less.",
  "世代の指定がない装備と比べた差です。エンジンはその世代の機関に替わります。反応炉の出力を使い切るので、消費の差がそのまま推力の差になります。": "Differences from equipment with no generation set. The engine becomes that generation's drive. Engines use all the power the reactor can spare, so a difference in energy use is a difference in thrust.",
