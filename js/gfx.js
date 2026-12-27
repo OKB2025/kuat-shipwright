@@ -679,7 +679,12 @@ function craftWeaponMesh(g,f,ship){
  if(k==='claser'||k==='claserL'||k==='claserH'){
   /* 2026-11-24 (user「航空レーザーは円柱部品で」): a straight cylinder of the gun's bore and length. */
   if(d.ionBoxM3>0){/* 2026-11-26 an ion gun's charging compartment (the SW-7a kind): a cylinder behind the barrel on the barrel's line (user「充電区画は円筒になるようにして」), 2.5 times as long as it is across (★ ours), of the compartment's volume, with a collar at each end */const dia=Math.cbrt(4*d.ionBoxM3/(2.5*Math.PI)),len=2.5*dia,r=dia/2,cx=-L*.4-len*.5;cyl(g,M,o,cx,h*.5,0,r,r,len,0,Bd,16);for(const q of [-.46,.46])cyl(g,M,o,cx+len*q,h*.5,0,r*1.06,r*1.06,len*.06,0,R,16);}
-  const bore=d.gunRule?.boreM;if(bore>0){const rm=W*(d.laserTube&&d.fixed?.5/* 2026-11-26 the gun's body is the tube itself (bore ÷ 0.75 across) */:.42)/* the gun's own box (fitAABB) is 0.84 of its width: the drawn tube stays inside it, at any scale */,ro=Math.min(bore*(C.CRAFT_LASER_YIELD?.outerK||1/.75)/2,rm)/* 2026-11-25 (user「外径＝口径 ÷ 0.75で」): the bore is the inside diameter, the tube bore ÷ 0.75 across (it was bore ÷ 0.6, then the bore itself) */,rc=Math.min(rm,ro*1.3)/* the three collars, a little proud of the tube */,rb=Math.min(bore/2,ro*.9)/* the muzzle's hole: the bore */;cyl(g,M,o,L*.065,h*.5,0,ro,ro,L*.93,0,B,10);for(const q of [-.3,.02,.24])cyl(g,M,o,L*q,h*.5,0,rc,rc,L*.05,0,R,10);cyl(g,M,o,L*.5,h*.5,0,rb,rb,L*.06,0,D,10);if(d.gunRule.nozzle==='track'){/* 2026-11-27 the tracking nozzle part: the user's X-wing nozzle (collar, suppressor, antenna) at this bore (C.trackNozzlePieces), drawn as the structures it was made of, carried into the gun's frame */const fr=C.fitFrameOf(f),lean=ship?C.trackNozzleLean(ship,f):0;for(const q of C.trackNozzlePieces(f,lean)){let T;try{T=C.structTriangles(q);}catch(e){continue;}if(!T?.length)continue;const W2=new Float32Array(T.length);for(let i=0;i<T.length;i+=3){const x=T[i],y=T[i+1],z=T[i+2];for(let a=0;a<3;a++)W2[i+a]=o[a]+fr.fw[a]*x+fr.up[a]*y+fr.rt[a]*z;}triangleMesh(g,W2,q.paint?hex(q.paint):R);}}return;}
+  const bore=d.gunRule?.boreM;if(bore>0){const rm=W*(d.laserTube&&d.fixed?.5/* 2026-11-26 the gun's body is the tube itself (bore ÷ 0.75 across) */:.42)/* the gun's own box (fitAABB) is 0.84 of its width: the drawn tube stays inside it, at any scale */,ro=Math.min(bore*(C.CRAFT_LASER_YIELD?.outerK||1/.75)/2,rm)/* 2026-11-25 (user「外径＝口径 ÷ 0.75で」): the bore is the inside diameter, the tube bore ÷ 0.75 across (it was bore ÷ 0.6, then the bore itself) */,rc=Math.min(rm,ro*1.3)/* the three collars, a little proud of the tube */,rb=Math.min(bore/2,ro*.9)/* the muzzle's hole: the bore */;
+   /* 2026-12-27 a railcannon: two square rails with the slug's way open between them, held by frames, and a breech block; it stays inside the tube a laser of this bore has */
+   if(d.gunMode==='rail'){const a=ro*.7,t=a*.62;for(const z of [-1,1])box(g,M,o,L*.03,h*.5,z*(a-t*.5),L*.94,a*1.7,t,B);for(const y of [-1,1])box(g,M,o,L*.02,h*.5+y*(a*.92),0,L*.9,a*.16,a*.9,D);const n=Math.max(4,Math.min(12,Math.round(L/Math.max(.2,bore*4))));for(let i=0;i<n;i++)box(g,M,o,-L*.36+L*.82*i/(n-1),h*.5,0,Math.min(L*.03,bore*.5),ro*1.38,ro*1.38,R);box(g,M,o,-L*.45,h*.5,0,L*.1,ro*1.4,ro*1.4,Bd);return;}
+   /* a sustained beam: the tube, with a ring of lenses standing round the mouth */
+   if(d.gunMode==='beam')for(let i=0;i<6;i++){const q=i*Math.PI/3,c=rc*.86;box(g,M,o,L*.44,h*.5+Math.sin(q)*c,Math.cos(q)*c,L*.09,ro*.24,ro*.24,R);}
+   cyl(g,M,o,L*.065,h*.5,0,ro,ro,L*.93,0,B,10);for(const q of [-.3,.02,.24])cyl(g,M,o,L*q,h*.5,0,rc,rc,L*.05,0,R,10);cyl(g,M,o,L*.5,h*.5,0,rb,rb,L*.06,0,D,10);if(d.gunRule.nozzle==='track'){/* 2026-11-27 the tracking nozzle part: the user's X-wing nozzle (collar, suppressor, antenna) at this bore (C.trackNozzlePieces), drawn as the structures it was made of, carried into the gun's frame */const fr=C.fitFrameOf(f),lean=ship?C.trackNozzleLean(ship,f):0;for(const q of C.trackNozzlePieces(f,lean)){let T;try{T=C.structTriangles(q);}catch(e){continue;}if(!T?.length)continue;const W2=new Float32Array(T.length);for(let i=0;i<T.length;i+=3){const x=T[i],y=T[i+1],z=T[i+2];for(let a=0;a<3;a++)W2[i+a]=o[a]+fr.fw[a]*x+fr.up[a]*y+fr.rt[a]*z;}triangleMesh(g,W2,q.paint?hex(q.paint):R);}}return;}
   cyl(g,M,o,L*.065,h*.5,0,W*.34,W*.24,L*.93,0,B,8);for(const q of [-.3,.02,.24])cyl(g,M,o,L*q,h*.5,0,W*.42,W*.42,L*.05,0,R,8);cyl(g,M,o,L*.5,h*.5,0,W*.34,W*.34,L*.06,0,D,8);return;}
  if(k==='cion'){box(g,M,o,-L*.18,h*.5,0,L*.5,h,W,Bd);ionBarrel(g,M,o,-L*.03,L*.47,h*.5,0,W*.21,B);return;}
  if(k==='cturret'&&d.ionBoxM3>0){/* 2026-11-26 an ion turret's feed compartment under the mount (the SW-4 kind): an upright cylinder as tall as it is across (★ ours), of the compartment's volume */const dia=Math.cbrt(4*d.ionBoxM3/Math.PI),r=dia/2;cyl(g,M,o,0,-dia*.5,0,r,r,dia,1,Bd,16);}
@@ -2308,7 +2313,7 @@ class Renderer {
     for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,this.pyard,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck])if(p?.p)gl.deleteProgram(p.p);
     for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);
     if(this.sky)for(const k of ['dir','cor','col','idx'])gl.deleteBuffer(this.sky[k]);
-    this.dropWorld();
+    this.dropWorld();for(const p of [this.pfig,this.pfigShade])if(p?.p)gl.deleteProgram(p.p);for(const p of [this.pman,this.pmanShade])if(p?.p)gl.deleteProgram(p.p);
     if(this.sh){gl.deleteFramebuffer(this.sh.fb);gl.deleteRenderbuffer(this.sh.rb);if(this.sh.prog?.p)gl.deleteProgram(this.sh.prog.p);}
     // 2026-11-24 The context itself is let go at once instead of when the canvas is collected: browsers keep only a few
     // (16 on desktop Chrome, fewer on phones) and lose the oldest, the 3D view's, past that.
@@ -2803,6 +2808,7 @@ class Renderer {
     const wrap = x => ((x % GROUND_PERIOD) + GROUND_PERIOD) % GROUND_PERIOD, S = this.sh, M = new Float32Array(16 * GROUND_SHADOWS), T = new Float32Array(4 * GROUND_SHADOWS), K = new Float32Array(2 * GROUND_SHADOWS); let n = 0;
     if (S && shadows) for (const [u, t] of shadows) { if (n >= GROUND_SHADOWS) break; if (!t?.M) continue; const c = u.center || this.fleetCache?.get(u.key)?.center || [0, 0, 0];
       M.set(groundShadowMatrix(t.M, u.rot || yawMatrix(u.yaw || 0), [0, 1, 2].map(i => u.pos[i] - eye[i]), c), 16 * n); T.set(t.uv, 4 * n); K.set([1 / S.size, t.bias * 1.5], 2 * n); n++; }
+    this.figShade = [M, T, K];/* for the figures that stand there (drawFigures) */
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(p.p);
     gl.uniformMatrix4fv(p.u.uInv, false, inv); gl.uniform3fv(p.u.uUp, E.map(x => x / r)); gl.uniform1f(p.u.uH, h); gl.uniform1f(p.u.uR, ground.R); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height));
     const W = WORLD_GROUND[ground.kind || 0] || WORLD_GROUND[0], A = ground.a || [1, 0, 0], B = ground.b || [0, 0, 1], on = city ? [city.u, city.v] : [A, B].map((a, i) => ground.uv ? ground.uv[i] + a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2] : a[0] * E[0] + a[1] * E[1] + a[2] * E[2]);
@@ -2943,7 +2949,7 @@ class Renderer {
     for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) { const t = townIn(ground.kind, i, j); if (!t) continue; const d = Math.hypot(t.u - u, t.v - v) - t.r; if (d < TOWN.see) near.push([d, t]); } near.sort((p, q) => p[0] - q[0]);
     return {on: true, u, v, a, b, eye, h, low: 1 - Math.max(0, Math.min(1, (h - 6000) / 2500)), high: 1 - Math.max(0, Math.min(1, (h - 11000) / 5000)), clear: [0, 0, 0], near: near.map(q => q[1])};
   }
-  dropWorld() { this.dropCity(); this.dropLand(); this.dropYard(); cityWorld(0); }
+  dropWorld() { this.dropCity(); this.dropLand(); this.dropFigures(); this.dropSoldiers(); this.dropYard(); cityWorld(0); }
   dropLand() { const Q = this.land, gl = this.gl; if (!Q) return; for (const t of Q.tiles.values()) gl.deleteBuffer(t.b); if (Q.grid) { gl.deleteBuffer(Q.grid); gl.deleteBuffer(Q.index); } this.land = null; }
   // The lights of the traffic, over what is drawn already.
   drawCars(m, ground) {
@@ -4937,6 +4943,11 @@ function fleetFoilPose(asset,unit,foil,center=asset.center){
  const offset=mat3Point(R,[p[0]*sx-center[0],p[1]-center[1],p[2]-center[2]]);
  return {off:C.add(unit.pos,offset),center:p,rot:mat3Mul(R,mat3Mul(S,T.rot))};
 }
+// 2026-12-26 A flap door's leaf at an opening of 0 … 1, as Core.flapPoint turns its points: its normals turn with it. T: the same as a matrix in the model's own frame, for the light's map.
+function flapPose(place,flap,opening){
+ const at=v=>C.flapPoint(v,{...flap,u0:0,ax0:0},opening),D=[...at([1,0,0]),...at([0,1,0]),...at([0,0,1])],p=[0,0,0];p[flap.u]=flap.u0;p[flap.ax]=flap.ax0;const t=C.sub(p,mat3Point(D,p));
+ return {off:C.add(place.off,mat3Point(place.rot,C.sub(p,place.center))),center:p,rot:mat3Mul(place.rot,D),T:[D[0],D[1],D[2],0,D[3],D[4],D[5],0,D[6],D[7],D[8],0,...t,1]};
+}
 function fleetFoilMoving(asset,unit){return (asset.foils||[]).some(f=>Math.abs(((f.stow??0)-(f.open??15)))*(1-(Number.isFinite(unit.foils?.[f.id])?C.clamp(unit.foils[f.id],0,1):1))>1e-8);}
 // The box of what no link moves, as built (the body a walker's legs carry): null when every part of the model moves.
 function bodyBox(geometry){
@@ -5069,7 +5080,7 @@ function fleetGeometry(ship,opts){
  if(model.surfaces?.patches?.length&&typeof C.surfacePatches==='function'){const patches=new Map(C.surfacePatches(model).map(p=>[p.id,p]));for(const [kind,list]of [['part',model.parts],['fit',surfaceRenderFits(model)]])for(const q of list){const host=patches.get(q.surfacePatch)?.host,owner=/^p\d+$/.test(host||'')?owners.get(+host.slice(1)):null;if(owner==null||owners.has(q.id))continue;owners.set(q.id,owner);foils[owner][kind==='part'?'partIds':'fitIds'].push(q.id);}}
  for(const row of surfaceVisualPlan(model)){const owner=/^p\d+$/.test(row.host)?owners.get(+row.host.slice(1)):null;if(owner==null)continue;for(const item of row.devices){if(owners.has(item.id))continue;owners.set(item.id,owner);foils[owner].partIds.push(item.id);}}
  // 2026-12-24 what each joint and traverse mount moves (Core.Motion.rig), with the devices that stand on it. A part of an S-foil stays with its foil.
- const rig=C.Motion?.rig?.(ship)||null,links=rig?.links.length?rig.links.map(()=>({spans:{},box:null,glow:[]})):null,carried=new Map(),decalRanges={};
+ const rig=C.Motion?.rig?.(ship,true)||null,links=rig?.links.length?rig.links.map(()=>({spans:{},box:null,glow:[]})):null,carried=new Map(),decalRanges={};
  if(links){rig.links.forEach((l,i)=>{for(const id of [...l.parts,...l.fits])if(!owners.has(id)||l.kind==='gun'&&l.parent<0)carried.set(id,i);});for(const row of surfaceVisualPlan(model)){const l=/^p\d+$/.test(row.host)?carried.get(+row.host.slice(1)):null;if(l!=null)for(const item of row.devices)if(!owners.has(item.id)&&!carried.has(item.id))carried.set(item.id,l);}}
  put('hull',meshHull(model));const parts=meshParts(model,{coded:false});for(const name of ['struct','plate','surfaceArmor','surfaceDevices','surfaceDetail','refStruct','gen','shield','hyper','engine','refEngine','nozzle','hangar'])if(parts.g[name]&&(!name.startsWith('surface')||parts.g[name].ni))put(name,parts.g[name]);
  if(model.decals?.length)put('decals',meshDecals(model,null,decalRanges),'decals');const h=meshHatches(model);put('hatchOpen',h.open);put('hatchRay',h.ray);put('refHatches',meshReferenceHatches(model));put('refHull',meshReferenceHull(model));
@@ -5078,7 +5089,7 @@ function fleetGeometry(ship,opts){
   if(hatch.k==='ray'){const name='slideRay_'+hatch.id;put(name,meshHatches({...model,hatches:[{...hatch,_rayOnly:true,_rayInset:5}]}).ray,'ray',1);rays.push({name,hatchId:hatch.id});}
   if(hatch.skinAsset){for(const side of [-1,1]){const name='refSlideDoor_'+hatch.id+'_'+(side<0?'l':'r'),rest={open:0,_doorDetached:false,_slideSide:side},owner=hatch.hullOwner&&model.parts.find(p=>p.id===hatch.hullOwner),local=owner?.hullData?.hatches?.find(h=>h.id===hatch.hullHatch),source={...model,_referenceDoorOnly:true,hatches:[{...hatch,...rest}],...(local?{parts:[{...owner,hullData:{...owner.hullData,hatches:[{...local,...rest}]}}]}:{})};
    put(name,meshReferenceHatches(source),'reference',0);doors.push({name,hatchId:hatch.id,axis:spec.slideAxis,side,travel:spec.travel});}}
-  else for(const panel of C.slidingHatchPanels(model,hatch)){if(panel.flap){/* #87 the flap turns: the fleet view draws it at one of four set angles for the opening it is at */const N=4;for(let k=0;k<N;k++){const name='slideDoor_'+hatch.id+'_f'+k;put(name,meshSlidingHatchPanel(model,hatch,panel,k/(N-1)),null,0);doors.push({name,hatchId:hatch.id,axis:0,side:0,travel:0,from:k/N,to:k===N-1?2:(k+1)/N});}continue;}const name='slideDoor_'+hatch.id+'_'+(panel.side<0?'l':'r');put(name,meshSlidingHatchPanel(model,hatch,panel),null,0);doors.push({name,hatchId:hatch.id,axis:panel.axis,side:panel.side,travel:panel.travel});}
+  else for(const panel of C.slidingHatchPanels(model,hatch)){if(panel.flap){/* #87 the flap turns: one leaf, shut as it is built, which the fleet view turns about its hinge (flapPose; until 2026-12-26 one of four at set angles) */const name='slideDoor_'+hatch.id+'_f';put(name,meshSlidingHatchPanel(model,hatch,panel),null,0);doors.push({name,hatchId:hatch.id,axis:0,side:0,travel:0,flap:{...panel.flap}});continue;}const name='slideDoor_'+hatch.id+'_'+(panel.side<0?'l':'r');put(name,meshSlidingHatchPanel(model,hatch,panel),null,0);doors.push({name,hatchId:hatch.id,axis:panel.axis,side:panel.side,travel:panel.travel});}
  }
  for(const launcher of launchers||[]){const owner=owners.get(launcher.id);if(owner!=null)launcher.foilId=foils[owner].id;else if(carried.has(launcher.id))launcher.link=carried.get(launcher.id);}
  if(links)linkSpans(decalRanges,carried,linkSpans(ranges,carried,links));
@@ -5287,7 +5298,7 @@ Renderer.prototype.drawFleet=function(m,opt){
    this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;this.unitScl=scale;this.linkSet=K;
   }
   if(lod||u.wreck){if(u.wreck&&!lod){gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);this.linkSet=null;this.piece=null;/* 2026-12-25 the turrets that stood on this piece go with it */for(const t of u.turrets||[]){const q=rv([t.pivot[0]-center[0],t.pivot[1]-center[1],t.pivot[2]-center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-eye[0],this.off[1]-eye[1],this.off[2]-eye[2]),focal),m,1);}this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}this.linkSet=null;this.piece=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;gl.enable(gl.CULL_FACE);continue;}
-  for(const door of a.doors||[]){const delta=[0,0,0],opening=fleetHatchOpening(u,door,opt.mode);if(door.from!=null&&(opening<door.from||opening>=door.to))continue;delta[door.axis]=door.side*door.travel*opening;const q=rv(delta);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.drawMesh(door.name,m,1,0);}this.off=u.pos;
+  for(const door of a.doors||[]){const delta=[0,0,0],opening=fleetHatchOpening(u,door,opt.mode);if(door.flap&&opening>0){const F=flapPose({rot:R,off:u.pos,center},door.flap,opening),tile=this.shTile;this.off=F.off;this.modelCenter=F.center;this.modelRot=F.rot;if(tile?.M)this.shTile={...tile,M:M4.mul(tile.M,F.T)};this.drawMesh(door.name,m,1,0);this.shTile=tile;this.modelCenter=center;this.modelRot=u.rot||null;continue;}delta[door.axis]=door.side*door.travel*opening;const q=rv(delta);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.drawMesh(door.name,m,1,0);}this.off=u.pos;
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);this.drawMesh('hatchOpen',m,1);gl.disable(gl.POLYGON_OFFSET_FILL);shields.push({u,a,names:['hatchRay',...(a.rays||[]).filter(r=>fleetHatchOpening(u,r,opt.mode)>0).map(r=>r.name)]});gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);
   this.linkSet=null;/* a turret comes with its whole pose */
   if(!lod&&sx<1.02){const tile=this.shTile,linkOf=n=>(a.turrets||[]).find(r=>r.mesh===n||r.bodyMesh===n||r.baseMesh===n)?.link,fe=this.eye(),ff=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2));for(const t of fleetTurretList(a,u)){const q=rv([t.pivot[0]-a.center[0],t.pivot[1]-a.center[1],t.pivot[2]-a.center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);if(tile?.linkM){const M=tile.linkM[linkOf(t.mesh)];this.shTile=M?{...tile,M}:tile;}this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-fe[0],this.off[1]-fe[1],this.off[2]-fe[2]),ff),m,1);}this.shTile=tile;this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}
@@ -5298,6 +5309,7 @@ Renderer.prototype.drawFleet=function(m,opt){
  // Shields go on after every hull so a translucent field never hides a ship behind it.
  for(const {u,a,names} of shields){if((u.stretch||1)!==1)continue;this.meshes=a.meshes;this.off=u.pos;this.modelCenter=a.center;this.modelYaw=u.yaw||0;this.modelRot=u.rot||null;this.drawRays(m,names,1);}
  }finally{this.piece=null;this.blast=null;this.linkSet=null;this.shTile=null;this.meshes=old;this.off=off;this.modelCenter=null;this.modelYaw=0;this.modelRot=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.engineTint=null;this.engineK=1;}
+ {const T=this.figShade;this.figShade=null;/* of this picture only */if(this.figs?.n)this.drawFigures(m,opt,T);/* 2026-12-26 */if(this.men?.n)this.drawSoldiers(m,opt,T);/* 2026-12-27 */}
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.disable(gl.CULL_FACE);if(!opt.planet){this.drawLines('fleetGrid',m,.65);gl.disable(gl.DEPTH_TEST);this.drawLines('fleetOrders',m,.8);gl.enable(gl.DEPTH_TEST);this.drawLines('fleetShots',m,1);}
  // Drive glow and the aft plume rise continuously from zero with actual
  // output. Removing idle floors also extinguishes a just-stopped drive.
@@ -5403,6 +5415,8 @@ class CompatRenderer {
  setPoints(name,pos,col,size){this.points[name]={pos,col,size};}
  setBars(){}
  setPuffs(){}
+ setFigures(){}
+ setSoldiers(){}
  setGlow(list,rgb){const c=rgb||[110,185,255],pos=[],col=[],size=[];for(let i=0;i<list.length;i+=4){pos.push(...list.slice(i,i+3));col.push(c[0],c[1],c[2],150);size.push(list[i+3]);}this.setPoints('glow',pos,col,size);}
  captureSize(scale=2){return captureDimensions(this.canvas.clientWidth,this.canvas.clientHeight,scale,typeof window!=='undefined'?window.devicePixelRatio:1,{maxPixels:4000000});}
  capture(scale=2){return rendererCapture(this,scale);}
@@ -5447,7 +5461,7 @@ class CompatRenderer {
    const K=sx===1?linkSet(a,unit.links,{rot:R,off:unit.pos,center},unit.only):null;
    if(unit.piece){const {B,i}=unit.piece;for(const name of names){const l=B.lists[name],q=l?.runs[i],g=a.meshes[name]?.geo;if(q&&g)for(const [s,n,cell]of [[q[0],q[1],null],[q[2],q[3],{B,i}]])if(n)this.rasterMesh({...g,idx:l.idx.subarray(s,s+n),ni:n},name,1,null,{...base,both:true,cell});}continue;}/* 2026-12-25 a piece of a wreck: straight tears, no glow */
    for(const name of names)this.rasterLinks(K,a.meshes[name]?.geo,name,name==='hatchRay'?.5:1,null,base);
-   if(!lod)for(const e of a.extra||[]){const door=a.doors.find(d=>d.name===e.name),delta=[0,0,0];if(door){const opening=fleetHatchOpening(unit,door,opt.mode);if(door.from!=null&&(opening<door.from||opening>=door.to))continue;delta[door.axis]=door.side*door.travel*opening;}this.rasterMesh(e.geo,e.name.startsWith('ref')?'refFits':'hull',1,null,{...base,off:C.add(unit.pos,mat3Point(R,delta))});}
+   if(!lod)for(const e of a.extra||[]){const door=a.doors.find(d=>d.name===e.name),delta=[0,0,0];if(door){const opening=fleetHatchOpening(unit,door,opt.mode);if(door.flap&&opening>0){this.rasterMesh(e.geo,'hull',1,null,flapPose(base,door.flap,opening));continue;}delta[door.axis]=door.side*door.travel*opening;}this.rasterMesh(e.geo,e.name.startsWith('ref')?'refFits':'hull',1,null,{...base,off:C.add(unit.pos,mat3Point(R,delta))});}
    if(!lod)for(const ray of a.rays||[])if(fleetHatchOpening(unit,ray,opt.mode)>0)this.rasterMesh(a.meshes[ray.name]?.geo,'hatchRay',.5,null,base);
    for(const foil of a.foils||[]){const pose=fleetFoilPose(a,unit,foil,center);for(const name of foil.meshes){const source=foil.kinds?.[name]||name;if(names.includes(source))this.rasterLinks(K&&linkSet(a,unit.links,pose,unit.only),a.meshes[name]?.geo,source,1,null,pose,name);}}
    if(!lod)for(const t of fleetTurretList(a,unit)){const v=C.sub(t.pivot,a.center),rest=t.restPivot||(a.turrets||[]).find(q=>q.mesh===t.mesh)?.pivot||t.pivot;
@@ -5525,6 +5539,566 @@ class CompatRenderer {
  }
 }
 
-return {linkSpans, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges};
+// ---------- light figures of the ground battle ----------
+// 2026-12-26 (user「抽象的な地上作戦を実際の地上での動きに繋げて、AT-ATとAT-STを使い、兵員は軽く描写」): soldiers, vehicles and works as low solids of our own, all of a kind in one instanced draw, with the light of the fleet's
+// models (pickLook), the ships' shadows and the haze of the land. view.setFigures([{m: name, n: count, d: Float32Array}]); [] clears.
+// d holds FIGURE_STRIDE numbers for each: 0–2 the place under it (from the view's origin, as a fleet unit's pos), 3–5 forward, 6–8 up (the ground's normal; need not be square to forward), 9–11 length, height, width (m;
+// FIGURES[m].size is the natural one), 12–14 colour (0…1), 15 phase (rad: figureStep says how far a round of it takes the figure), 16 swing (0 stands … 1 runs), 17 pose (1 kneels; a walker is let down on its legs),
+// 18 fall (1 lies on the ground; the way it falls follows from its phase: leave that as it is), 19 fade (1 there … 0 gone, grain by grain).
+// FIGURES[m]: {size, hip (its height, in shares of the figure's), legs: [{x, z, hip, off, amp}], n (points), tris, data: FIGURE_VERTEX numbers a point: x, y, z, shade, normal, how much of the colour it takes, then for a
+// leg: its place in the step (rad), how far it swings (rad; 0: no leg), its hip's height, how far its knee bends}, made when first asked for. The model stands in x −.5…+.5 (forward), y 0…1, z −.5…+.5 (right).
+const FIGURE_STRIDE = 20, FIGURE_VERTEX = 12, FIGURE_PIXELS = 2.6/* ★ no figure is drawn lower than this many pixels (up to 2.5 times its size), or soldiers far off would flicker away */;
+// The solids are given in metres. o: [shade, share of the colour]; swung: the leg what follows belongs to; shadow: a box that stands for a part in the figure's shadow (up to eight: x0, y0, z0, x1, y1, z1, the leg, how far it leans back for each metre up).
+function figureKit() {
+  const V = [], legs = [], under = []; let leg = null, hip = 0;
+  const tri = (a, b, c, o, from) => { const u = C.sub(b, a), v = C.sub(c, a), n = C.cross(u, v), l = C.len(n); if (!(l > 1e-9)) return; const m = C.mul(C.add(C.add(a, b), c), 1 / 3), out = C.dot(n, C.sub(m, from)) >= 0; for (const p of out ? [a, b, c] : [a, c, b]) V.push(p[0], p[1], p[2], o[0], ...C.mul(n, (out ? 1 : -1) / l), o[1], leg ? leg.off : 0, leg ? leg.amp : 0, leg ? leg.hip : hip, leg ? leg.bend : 0); };
+  // Eight corners, numbered x + 2y + 4z; skip: the sides left out (0 −x, 1 +x, 2 −y, 3 +y, 4 −z, 5 +z).
+  const hex = (P, o, skip = '') => { const m = C.mul(P.reduce(C.add), 1 / 8); [[0, 2, 6, 4], [1, 3, 7, 5], [0, 1, 5, 4], [2, 3, 7, 6], [0, 1, 3, 2], [4, 5, 7, 6]].forEach((f, i) => { if (skip.includes(i)) return; const [a, b, c, d] = f.map(k => P[k]); tri(a, b, c, o, m); tri(a, c, d, o, m); }); };
+  // Between two rectangles [x0, x1, z0, z1] at two heights; between two [y0, y1, z0, z1] at two places along.
+  const stack = (y0, a, y1, b, o, skip) => hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const q = k & 2 ? b : a; return [q[k & 1], k & 2 ? y1 : y0, q[k & 4 ? 3 : 2]]; }), o, skip);
+  const run = (x0, a, x1, b, o, skip) => hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const q = k & 1 ? b : a; return [k & 1 ? x1 : x0, q[k & 2 ? 1 : 0], q[k & 4 ? 3 : 2]]; }), o, skip);
+  // A round between two points, n sides; ends: which are closed (1 the first, 2 the second).
+  const round = (a, b, ra, rb, n, o, ends = 3) => { const w = C.norm(C.sub(b, a)), u = C.norm(C.cross(w, Math.abs(w[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), v = C.cross(w, u), at = (c, r, i) => C.add(c, C.add(C.mul(u, r * Math.cos((i + .5) * 2 * Math.PI / n)), C.mul(v, r * Math.sin((i + .5) * 2 * Math.PI / n)))), m = C.mul(C.add(a, b), .5);
+    for (let i = 0; i < n; i++) { const p = at(a, ra, i), q = at(a, ra, i + 1), r = at(b, rb, i + 1), s = at(b, rb, i); tri(p, q, r, o, m); tri(p, r, s, o, m); if (i > 1) { if (ends & 1) tri(at(a, ra, 0), at(a, ra, i - 1), at(a, ra, i), o, m); if (ends & 2) tri(at(b, rb, 0), at(b, rb, i - 1), at(b, rb, i), o, m); } } };
+  // A limb between two joints, three-sided, without ends.
+  const arm = (a, b, ra, rb, o) => { const w = C.norm(C.sub(b, a)), u = C.norm(C.cross(w, [0, 0, 1])), v = C.cross(u, w), m = C.mul(C.add(a, b), .5), at = (c, r, i) => C.add(c, C.add(C.mul(u, 1.3 * r * Math.sin(i * Math.PI / 1.5)), C.mul(v, 1.3 * r * Math.cos(i * Math.PI / 1.5)))); for (let i = 0; i < 3; i++) { tri(at(a, ra, i), at(a, ra, i + 1), at(b, rb, i + 1), o, m); tri(at(a, ra, i), at(b, rb, i + 1), at(b, rb, i), o, m); } };
+  const swung = (l, f) => { leg = l; legs.push(l); f(); leg = null; };
+  return {hex, stack, run, round, arm, swung, both: f => { f(1); f(-1); }, hips: h => { hip = h; }, shadow: (...q) => under.push(q), out: o => {
+    const lo = [Infinity, 0, Infinity], hi = [-Infinity, 0, -Infinity]; for (let i = 0; i < V.length; i += FIGURE_VERTEX) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], V[i + k]); hi[k] = Math.max(hi[k], V[i + k]); }
+    if (o.mid) for (const k of [0, 2]) { hi[k] = Math.max(hi[k], -lo[k]); lo[k] = -hi[k]; } const S = [0, 1, 2].map(k => hi[k] - (k === 1 ? 0 : lo[k])), mid = [(lo[0] + hi[0]) / 2, 0, (lo[2] + hi[2]) / 2], data = new Float32Array(V);
+    for (let i = 0; i < V.length; i += FIGURE_VERTEX) { const n = [0, 1, 2].map(k => V[i + 4 + k] * S[k]), l = C.len(n); for (let k = 0; k < 3; k++) { data[i + k] = Math.max(k === 1 ? 0 : -.5, Math.min(k === 1 ? 1 : .5, (V[i + k] - mid[k]) / S[k])); data[i + 4 + k] = n[k] / l; } data[i + 10] = V[i + 10] / S[1]; }
+    const near = new Float32Array(24), far = new Float32Array(24), away = new Float32Array(32); under.slice(0, 8).forEach((q, i) => { near.set([0, 1, 2].map(k => (q[k] - mid[k]) / S[k]), i * 3); far.set([0, 1, 2].map(k => (q[k + 3] - mid[k]) / S[k]), i * 3); const l = legs[q[6]], h = l ? l.hip : 0, k = q[7] || 0; near[i * 3] -= k * (h - (q[1] + q[4]) / 2) / S[0]; far[i * 3] -= k * (h - (q[1] + q[4]) / 2) / S[0]; away.set([l ? l.off : Math.PI / 2, l ? l.amp : 0, h / S[1], k], i * 4); });
+    return {size: S, hip: hip / S[1], legs: legs.map(l => ({x: (l.x - mid[0]) / S[0], z: (l.z - mid[2]) / S[2], hip: l.hip / S[1], off: l.off, amp: l.amp})), n: V.length / FIGURE_VERTEX, tris: V.length / FIGURE_VERTEX / 3, data, lo: near, hi: far, away, lift: o.lift || 0, drop: (o.drop || 0) / S[1], bob: (o.bob || 0) / S[1], lean: o.lean || 0, lie: [(o.lie?.[0] ?? S[0] * .35) / S[0], (o.lie?.[1] ?? S[2] * .4) / S[2]], back: !!o.back}; }};
+}
+const FIGURE_MAKERS = {
+  // A soldier in a helmet, the rifle held before him.
+  trooper(K) {
+    const W = [1, 1], S = [.86, 1], D = [.14, .05], P = Math.PI; K.hips(.93);
+    K.both(s => K.swung({x: 0, z: .11 * s, hip: .93, off: s > 0 ? 0 : P, amp: .56, bend: .20}, () => { K.stack(.50, [-.065, .075, s * .045, s * .165], .95, [-.095, .095, s * .012, s * .19], W, '23'); K.stack(.05, [-.075, .045, s * .05, s * .155], .52, [-.075, .085, s * .04, s * .17], S, '23'); K.run(-.10, [0, .12, s * .045, s * .165], .19, [0, .02, s * .045, s * .165], [.55, .8], '012'); K.shadow(-.09, 0, s * .1 - .07, .11, .93, s * .1 + .07, s > 0 ? 0 : 1); }));
+    K.stack(.89, [-.115, .12, -.185, .185], 1.10, [-.10, .10, -.15, .15], D, '23'); K.stack(1.08, [-.115, .125, -.165, .165], 1.50, [-.10, .10, -.225, .225], W, '2'); K.stack(1.16, [-.24, -.10, -.13, .13], 1.46, [-.21, -.09, -.12, .12], [.5, .75], '12');
+    K.stack(1.49, [-.085, .095, -.085, .085], 1.60, [-.135, .15, -.12, .12], D, '23'); K.stack(1.59, [-.14, .155, -.125, .125], 1.73, [-.145, .14, -.135, .135], W, '23'); K.stack(1.73, [-.145, .14, -.135, .135], 1.85, [-.08, .06, -.075, .075], W, '2'); K.run(.10, [1.655, 1.715, -.105, .105], .160, [1.66, 1.71, -.095, .095], D, '023');
+    // The right hand at the grip, the left under the barrel.
+    K.both(s => { const E = [s > 0 ? .01 : .10, 1.17, s * .27], H = s > 0 ? [.20, 1.23, .10] : [.40, 1.27, .05]; K.arm([-.02, 1.46, s * .25], E, .062, .052, W); K.arm(E, H, .052, .042, S); });
+    K.run(-.12, [1.20, 1.33, .045, .10], .36, [1.26, 1.35, .045, .105], D, '012'); K.arm([.34, 1.31, .075], [.70, 1.31, .075], .026, .022, D); K.shadow(-.2, .88, -.24, .12, 1.52, .24); K.shadow(-.14, 1.5, -.13, .15, 1.85, .13); K.shadow(.1, 1.2, .0, .7, 1.34, .12);
+    return K.out({mid: true, lift: .34, drop: .34, bob: .035, lean: .16, lie: [.13, .2], back: true});
+  },
+  // A thin machine of a soldier: a long bent head, a narrow chest, a pack.
+  droid(K) {
+    const W = [.95, 1], S = [.78, 1], D = [.16, .1], P = Math.PI; K.hips(.98);
+    K.both(s => K.swung({x: 0, z: .10 * s, hip: .98, off: s > 0 ? 0 : P, amp: .5, bend: .16}, () => { K.stack(.50, [-.045, .05, s * .065, s * .135], .98, [-.055, .055, s * .06, s * .145], S, '23'); K.stack(.04, [-.05, .02, s * .07, s * .13], .52, [-.05, .055, s * .06, s * .14], W, '23'); K.run(-.09, [0, .08, s * .055, s * .145], .19, [0, .015, s * .05, s * .15], S, '012'); K.shadow(-.05, 0, s * .1 - .05, .06, .98, s * .1 + .05, s > 0 ? 0 : 1); }));
+    K.stack(.93, [-.07, .07, -.155, .155], 1.06, [-.06, .06, -.09, .09], S, '2'); K.stack(1.05, [-.04, .04, -.05, .05], 1.20, [-.04, .04, -.05, .05], D, '23'); K.stack(1.18, [-.08, .09, -.10, .10], 1.50, [-.09, .11, -.19, .19], W); K.stack(1.20, [-.24, -.085, -.12, .12], 1.60, [-.22, -.085, -.10, .10], S, '1');
+    K.stack(1.49, [-.02, .05, -.03, .03], 1.70, [0, .07, -.03, .03], D, '23'); K.hex([[-.05, 1.70, -.055], [.30, 1.52, -.05], [-.03, 1.90, -.045], [.28, 1.60, -.035], [-.05, 1.70, .055], [.30, 1.52, .05], [-.03, 1.90, .045], [.28, 1.60, .035]], W);
+    K.both(s => { const E = [s > 0 ? -.02 : .08, 1.17, s * .24], H = s > 0 ? [.18, 1.23, .08] : [.40, 1.26, .04]; K.arm([-.01, 1.46, s * .21], E, .035, .032, W); K.arm(E, H, .032, .028, S); });
+    K.run(-.06, [1.21, 1.31, .035, .085], .33, [1.24, 1.33, .035, .085], D, '012'); K.arm([.32, 1.29, .06], [.68, 1.29, .06], .022, .018, D); K.shadow(-.2, .92, -.18, .1, 1.5, .18); K.shadow(-.04, 1.5, -.05, .3, 1.9, .05); K.shadow(.1, 1.22, .02, .68, 1.32, .1);
+    return K.out({mid: true, lift: .28, drop: .36, bob: .03, lean: .10, lie: [.12, .18], back: true});
+  },
+  // The heavy walker on four legs: a high long body, a short neck, a head that hangs before it.
+  walker4(K) {
+    const W = [1, 1], S = [.82, 1], T = [.62, 1], D = [.10, .1], J = [.5, .9], P = Math.PI; K.hips(13.4);
+    [[14.5, 1, P * .5], [14.5, -1, P * 1.5], [3.2, 1, 0], [3.2, -1, P]].forEach(([x, s, off], i) => K.swung({x, z: 2.7 * s, hip: 13.4, off, amp: .23, bend: .05}, () => { const z = 2.75 * s, w = (a, b) => [x - a, x + a, z - b, z + b];
+      K.stack(8.2, w(.9, .6), 14.4, w(1.2, .75), S, '23'); K.stack(6.4, w(1.3, .95), 8.5, w(1.3, .95), J, '23'); K.stack(2.0, w(1.05, .7), 6.6, w(.85, .55), W, '23'); K.stack(0, w(2.6, 2.61), 2.3, w(1.35, 1.2), T, '2'); K.shadow(x - 1.3, 0, z - .9, x + 1.3, 13.4, z + .9, i); }));
+    K.run(0, [14.4, 20.2, -2.5, 2.5], 4.8, [13.5, 22.3, -3.5, 3.5], S, '1'); K.run(4.8, [13.5, 22.3, -3.5, 3.5], 12.6, [13.5, 22.7, -3.5, 3.5], W, '01'); K.run(12.6, [13.5, 22.7, -3.5, 3.5], 17.4, [14.6, 20.2, -2.5, 2.5], S, '0'); K.run(1.4, [12.0, 14.6, -2.5, 2.5], 15.9, [12.0, 14.6, -2.5, 2.5], [.34, 1], '3');
+    K.run(17.4, [15.7, 18.9, -1.5, 1.5], 19.6, [15.7, 18.6, -1.5, 1.5], D, '01'); K.run(19.4, [15.0, 19.3, -2.1, 2.1], 23.2, [14.9, 19.2, -2.1, 2.1], W, '1'); K.run(23.2, [14.9, 19.2, -2.1, 2.1], 26, [14.7, 17.2, -1.55, 1.55], W, '0'); K.hex([[23.6, 18.15, -1.5], [25.6, 17.0, -1.3], [23.9, 18.85, -1.5], [25.9, 17.5, -1.3], [23.6, 18.15, 1.5], [25.6, 17.0, 1.3], [23.9, 18.85, 1.5], [25.9, 17.5, 1.3]], D, '02');
+    K.both(s => { K.run(21.2, [15.9, 17.3, s * 2.05, s * 2.85], 23.4, [16.1, 17.1, s * 2.05, s * 2.75], T, s > 0 ? '04' : '05'); K.run(23.4, [16.45, 16.8, s * 2.2, s * 2.6], 26.4, [16.5, 16.75, s * 2.25, s * 2.55], D, '01'); K.run(23.2, [14.0, 14.8, s * .5, s * 1.2], 27.4, [14.25, 14.6, s * .7, s * 1.0], D, '03'); }); K.shadow(0, 13, -3.3, 17.4, 22.3, 3.3); K.shadow(17.4, 14.8, -2.1, 26, 19.2, 2.1);
+    return K.out({lift: .10, drop: 5.5, lie: [4, 3.6]});
+  },
+  // A low walker on six legs with a cannon on its back.
+  walker6(K) {
+    const W = [1, 1], S = [.80, 1], T = [.6, 1], D = [.12, .1], P = Math.PI; K.hips(2.5);
+    [-4.3, 0, 4.3].forEach((x, i) => K.both(s => K.swung({x, z: 2 * s, hip: 2.5, off: (i + (s > 0 ? 0 : 1)) % 2 ? P : 0, amp: .30, bend: 0}, () => { K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const h = k & 2, a = k & 1 ? 1 : -1, o = k & 4 ? 1 : 0; return h ? [x + .55 * a, 3.0, s * (1.4 + .7 * o)] : [x + .38 * a, .5, s * (2.25 + .5 * o)]; }), S, '23'); K.stack(0, [x - .85, x + .85, s * 1.95, s * 3.05], .55, [x - .5, x + .5, s * 2.15, s * 2.85], T, '2'); K.shadow(x - .45, 0, s * 2.3 - .4, x + .45, 2.8, s * 2.3 + .4, i * 2 + (s > 0 ? 0 : 1)); })));
+    K.run(-6.2, [2.2, 3.7, -1.5, 1.5], -4.2, [1.7, 4.2, -1.9, 1.9], S, '1'); K.run(-4.2, [1.7, 4.2, -1.9, 1.9], 3.4, [1.7, 4.2, -1.9, 1.9], W, '01'); K.run(3.4, [1.7, 4.2, -1.9, 1.9], 6.2, [2.0, 3.1, -1.3, 1.3], W, '0'); K.hex([[3.9, 3.62, -1.35], [5.5, 3.0, -1.1], [3.9, 4.02, -1.35], [5.6, 3.35, -1.1], [3.9, 3.62, 1.35], [5.5, 3.0, 1.1], [3.9, 4.02, 1.35], [5.6, 3.35, 1.1]], D);
+    K.both(s => K.run(-3.6, [2.6, 3.3, s * 1.85, s * 2.0], 2.8, [2.6, 3.3, s * 1.85, s * 2.0], T)); K.stack(4.2, [-2.1, .5, -1.0, 1.0], 4.9, [-1.7, 0, -.7, .7], T, '2'); K.round([-1.6, 5.15, 0], [3.9, 5.35, 0], .32, .20, 6, S); K.both(s => K.round([5.4, 2.7, s * .9], [6.8, 2.7, s * .9], .12, .10, 4, D, 2)); K.shadow(-6.2, 1.8, -1.8, 6.0, 4.4, 1.8); K.shadow(-1.6, 4.8, -.4, 3.9, 5.4, .4);
+    return K.out({lift: .14, drop: 1.2, bob: .04});
+  },
+  // The scout on two legs that bend backward: a head on hips.
+  walker2(K) {
+    const W = [1, 1], S = [.80, 1], T = [.6, 1], D = [.10, .1], P = Math.PI; K.hips(5.3);
+    K.both(s => K.swung({x: 2.2, z: 1.2 * s, hip: 5.3, off: s > 0 ? 0 : P, amp: .33, bend: 0}, () => { const z = 1.2 * s;
+      K.run(1.55, [4.6, 5.9, z - .32, z + .32], 2.95, [4.5, 6.0, z - .32, z + .32], T); K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const h = k & 2, a = k & 1, o = k & 4 ? .26 : -.26; return h ? [a ? 2.75 : 1.85, 5.2, z + o] : [a ? 1.65 : .75, 2.55, z + o * .85]; }), S, '23'); K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const h = k & 2, a = k & 1, o = k & 4 ? .22 : -.22; return h ? [a ? 1.75 : .70, 2.75, z + o] : [a ? 3.0 : 2.3, .75, z + o]; }), W, '23');
+      K.stack(.42, [1.9, 3.3, z - .5, z + .5], .95, [2.25, 3.0, z - .32, z + .32], T, '2'); K.stack(0, [1.35, 4.35, z - .95, z + .95], .45, [1.65, 3.95, z - .75, z + .75], S, '2'); const l = s > 0 ? 0 : 1; K.shadow(1.3, 2.5, z - .26, 2.2, 5.6, z + .26, l, -.415); K.shadow(1.55, .5, z - .24, 2.4, 2.8, z + .24, l, .71); K.shadow(1.6, 0, z - .8, 4.1, .6, z + .8, l); }));
+    K.stack(5.0, [1.5, 3.1, -.95, .95], 6.3, [1.6, 3.3, -.75, .75], D); K.run(1.6, [6.5, 8.5, -1.15, 1.15], 2.5, [6.1, 9.0, -1.35, 1.35], S, '1'); K.run(2.5, [6.1, 9.0, -1.35, 1.35], 3.9, [6.1, 9.1, -1.35, 1.35], W, '01'); K.run(3.9, [6.1, 9.1, -1.35, 1.35], 4.9, [6.35, 7.7, -1.0, 1.0], W, '0'); K.both(s => K.hex([[4.12, 8.12, s * .28], [4.62, 7.55, s * .26], [4.22, 8.58, s * .28], [4.72, 7.95, s * .26], [4.12, 8.12, s * .92], [4.62, 7.55, s * .82], [4.22, 8.58, s * .92], [4.72, 7.95, s * .82]], D));
+    K.both(s => { K.run(2.6, [7.1, 7.9, s * 1.3, s * 1.75], 4.0, [7.2, 7.8, s * 1.3, s * 1.68], T); K.run(4.0, [7.4, 7.6, s * 1.4, s * 1.58], 4.9, [7.42, 7.58, s * 1.42, s * 1.56], D, '0'); }); K.run(4.3, [6.15, 6.75, -.35, .35], 5.0, [6.25, 6.7, -.28, .28], T, '0'); K.both(s => K.run(5.0, [6.42, 6.6, s * .08, s * .24], 5.9, [6.44, 6.58, s * .09, s * .23], D, '0')); K.shadow(1.6, 6.2, -1.3, 4.7, 8.9, 1.3); K.shadow(1.5, 5, -1.4, 3, 6.2, 1.4);
+    return K.out({lift: .20, drop: 1.7, bob: .12, lie: [1.5, 1.6]});
+  },
+  // A flat hull that floats over the ground, a turret on it.
+  tank(K) {
+    const W = [1, 1], S = [.78, 1], T = [.58, 1], D = [.12, .1];
+    K.run(-3.5, [.75, 1.55, -1.25, 1.25], -2.6, [.45, 1.75, -1.35, 1.35], S, '1'); K.run(-2.6, [.45, 1.75, -1.35, 1.35], 1.3, [.45, 1.65, -1.35, 1.35], W, '01'); K.run(1.3, [.45, 1.65, -1.35, 1.35], 3.6, [.55, .85, -1.0, 1.0], W, '0');
+    K.both(s => { K.run(-3.3, [.35, 1.15, s * 1.3, s * 1.95], 1.9, [.35, 1.15, s * 1.3, s * 1.95], S, '1'); K.run(1.9, [.35, 1.15, s * 1.3, s * 1.95], 3.4, [.45, .75, s * 1.35, s * 1.75], S, '0'); K.run(-3.0, [.22, .37, s * 1.4, s * 1.85], 1.7, [.22, .37, s * 1.4, s * 1.85], D, '3'); });
+    K.round([-.7, 1.7, 0], [-.7, 2.35, 0], 1.15, .8, 8, W, 2); K.stack(2.33, [-1.2, -.6, -.35, .35], 2.6, [-1.1, -.7, -.25, .25], T, '2'); K.run(.0, [1.85, 2.2, -.3, .3], .6, [1.9, 2.15, -.22, .22], T, '0'); K.round([.55, 2.03, 0], [3.2, 2.03, 0], .13, .10, 6, D, 2); K.round([3.1, 2.03, 0], [3.5, 2.03, 0], .16, .16, 6, S);
+    K.shadow(-3.5, .4, -1.95, 1.9, 1.3, 1.95); K.shadow(1.9, .5, -1.7, 3.5, .9, 1.7); K.shadow(-1.6, 1.3, -.95, .4, 2.4, .95); K.shadow(.4, 1.9, -.13, 3.5, 2.16, .13);
+    return K.out({lie: [2, 1.3]});
+  },
+  // Six wheels, a wedge of a hull, a small turret.
+  wheeled(K) {
+    const W = [1, 1], S = [.8, 1], T = [.58, 1], D = [.10, .05];
+    for (const x of [-2.5, -.2, 2.2]) K.both(s => { K.round([x, .68, s * 1.05], [x, .68, s * 1.60], .68, .68, 8, D, 3); K.round([x, .68, s * 1.60], [x, .68, s * 1.66], .34, .28, 6, T, 2); });
+    K.run(-3.6, [1.0, 2.1, -1.15, 1.15], -2.9, [.85, 2.35, -1.3, 1.3], S, '1'); K.run(-2.9, [.85, 2.35, -1.3, 1.3], 1.4, [.8, 2.25, -1.3, 1.3], W, '01'); K.run(1.4, [.8, 2.25, -1.3, 1.3], 3.6, [.95, 1.4, -1.0, 1.0], W, '0'); K.hex([[2.0, 1.98, -.8], [2.75, 1.68, -.75], [2.0, 2.14, -.8], [2.8, 1.82, -.75], [2.0, 1.98, .8], [2.75, 1.68, .75], [2.0, 2.14, .8], [2.8, 1.82, .75]], D);
+    K.round([-.9, 2.25, 0], [-.9, 2.8, 0], .85, .6, 8, W, 2); K.round([-.3, 2.52, 0], [2.0, 2.56, 0], .10, .08, 6, D, 2); K.shadow(-3.4, .8, -1.3, 1.6, 2.3, 1.3); K.shadow(1.6, .8, -1.15, 3.5, 1.7, 1.15); K.shadow(-3.1, 0, 1.0, 2.8, 1.0, 1.6); K.shadow(-3.1, 0, -1.6, 2.8, 1.0, -1.0); K.shadow(-1.6, 2.2, -.7, -.2, 2.8, .7); K.shadow(-.3, 2.44, -.1, 2, 2.64, .1);
+    return K.out({lie: [2, 1.2]});
+  },
+  // One that rides a long thin craft close over the ground.
+  speeder(K) {
+    const W = [1, 1], S = [.8, 1], T = [.5, .8], D = [.12, .05];
+    K.run(-1.35, [.55, .85, -.22, .22], -.5, [.45, .92, -.26, .26], T, '1'); K.run(-.5, [.45, .92, -.26, .26], .45, [.45, .8, -.17, .17], T, '0'); K.run(.45, [.52, .7, -.12, .12], .95, [.55, .68, -.1, .1], T, '0'); K.both(s => { K.run(.75, [.57, .65, s * .1, s * .17], 1.65, [.57, .64, s * .19, s * .25], S); K.run(1.2, [.35, .85, s * .17, s * .21], 1.62, [.42, .8, s * .21, s * .25], T); K.stack(.45, [-.2, .05, s * .2, s * .36], .62, [-.2, .05, s * .16, s * .3], D); });
+    K.both(s => { K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const f = k & 1, u = k & 2 ? 1 : 0, o = k & 4 ? 1 : 0; return f ? [.18, .72 + .17 * u, s * (.16 + .14 * o)] : [-.42, .88 + .2 * u, s * (.05 + .16 * o)]; }), W); K.stack(.45, [-.02, .12, s * .17, s * .29], .82, [.02, .2, s * .16, s * .29], W, '3'); K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const f = k & 1, u = k & 2 ? 1 : 0, o = k & 4 ? 1 : 0; return f ? [.46, .86 + .08 * u, s * (.17 + .08 * o)] : [-.02, 1.28 + .13 * u, s * (.17 + .1 * o)]; }), S, '01'); K.run(.36, [.8, .95, s * .12, s * .3], .42, [.8, .95, s * .12, s * .3], D); });
+    K.hex([[-.45, .92, -.17], [-.2, .9, -.17], [-.17, 1.42, -.22], [.07, 1.36, -.22], [-.45, .92, .17], [-.2, .9, .17], [-.17, 1.42, .22], [.07, 1.36, .22]], W); K.stack(1.42, [-.1, .16, -.125, .125], 1.57, [-.12, .15, -.135, .135], W, '3'); K.stack(1.57, [-.12, .15, -.135, .135], 1.69, [-.06, .07, -.075, .075], W, '2'); K.run(.12, [1.49, 1.55, -.1, .1], .168, [1.495, 1.545, -.09, .09], D, '0');
+    K.shadow(-1.35, .45, -.24, .45, .9, .24); K.shadow(.45, .5, -.22, 1.65, .75, .22); K.shadow(-.45, .9, -.2, .1, 1.4, .2); K.shadow(-.12, 1.4, -.13, .16, 1.69, .13);
+    return K.out({lie: [.5, .3]});
+  },
+  // A low work of eight sides with a slit about it and a turret with two barrels.
+  // 2026-12-26 The fortress a siege is fought for (user「惑星の要塞を守っていて」): a square bastion with sloping walls and four corner towers, the keep in the middle and its gun. Drawn at half its size (60 m square).
+  keep(K) {
+    const W = [1, 1], S = [.82, 1], T = [.6, 1], D = [.09, 0];
+    K.stack(0, [-14.5, 14.5, -14.5, 14.5], 3.3, [-12.4, 12.4, -12.4, 12.4], S); K.stack(3.3, [-12.6, 12.6, -12.6, 12.6], 4, [-12.6, 12.6, -12.6, 12.6], W); K.stack(4, [-7, 5, -6, 6], 5, [-6.6, 4.6, -5.6, 5.6], D); K.stack(5, [-7.6, 5.6, -6.6, 6.6], 6.9, [-5.8, 3.8, -4.8, 4.8], W);
+    for (const x of [-10.4, 10.4]) K.both(s => { K.stack(3.6, [x - 2.7, x + 2.7, s * 10.4 - 2.7, s * 10.4 + 2.7], 5.6, [x - 2.1, x + 2.1, s * 10.4 - 2.1, s * 10.4 + 2.1], T); });
+    K.round([-1, 6.9, 0], [-1, 9, 0], 2.7, 1.9, 8, T); K.both(s => K.round([.6, 8, s * .75], [8, 8.3, s * .75], .32, .24, 6, D)); K.run(13.3, [0, 2.6, -2, 2], 14.6, [0, 2.2, -1.7, 1.7], D);
+    K.shadow(-14, 0, -14, 14, 3.9, 14); K.shadow(-7, 4, -6, 5, 6.9, 6); K.shadow(-13, 3.9, -13, -8, 5.6, -8); K.shadow(8, 3.9, -13, 13, 5.6, -8); K.shadow(-13, 3.9, 8, -8, 5.6, 13); K.shadow(8, 3.9, 8, 13, 5.6, 13); K.shadow(-3, 6.9, -2, 1, 9, 2);
+    return K.out({mid: true});
+  },
+  fort(K) {
+    const W = [1, 1], S = [.82, 1], T = [.6, 1], D = [.07, 0];
+    K.round([0, 0, 0], [0, 1.35, 0], 4.75, 4.1, 8, S, 0); K.round([0, 1.35, 0], [0, 1.68, 0], 3.75, 3.75, 8, D, 0); K.round([0, 1.68, 0], [0, 2.3, 0], 4.25, 3.3, 8, W); K.round([0, 2.3, 0], [0, 2.55, 0], 1.9, 1.8, 8, T, 0); K.round([0, 2.55, 0], [0, 3.6, 0], 1.65, 1.15, 8, W);
+    K.both(s => { K.run(.9, [2.85, 3.3, s * .3, s * .85], 1.8, [2.9, 3.22, s * .35, s * .78], T, '0'); K.round([1.7, 3.06, s * .56], [4.2, 3.12, s * .56], .16, .13, 6, D, 2); }); K.run(3.2, [0, 1.3, -.75, .75], 4.5, [0, 1.2, -.75, .75], T, '02');
+    K.shadow(-4.1, 0, -2, 4.1, 2.2, 2); K.shadow(-2, 0, -4.1, 2, 2.2, 4.1); K.shadow(-3.1, 0, -3.1, 3.1, 2.2, 3.1); K.shadow(-1.3, 2.2, -1.3, 1.3, 3.55, 1.3); K.shadow(1.3, 2.9, .4, 4.2, 3.25, .72); K.shadow(1.3, 2.9, -.72, 4.2, 3.25, -.4);
+    return K.out({mid: true});
+  },
+  // A landing craft: a box of a hold, a sloped bow with its windows, an engine on either side, four short legs.
+  shuttle(K) {
+    const W = [1, 1], S = [.8, 1], T = [.58, 1], D = [.09, .05], B = [.35, .2];
+    K.run(-6.2, [1.5, 4.4, -2.0, 2.0], -5.2, [1.1, 4.9, -2.3, 2.3], S, '1'); K.run(-5.2, [1.1, 4.9, -2.3, 2.3], 3.0, [1.1, 4.9, -2.3, 2.3], W, '01'); K.run(3.0, [1.1, 4.9, -2.3, 2.3], 7.4, [1.5, 2.5, -1.5, 1.5], W, '0'); K.hex([[3.6, 4.1, -1.7], [5.4, 3.15, -1.55], [3.6, 4.68, -1.7], [5.6, 3.65, -1.55], [3.6, 4.1, 1.7], [5.4, 3.15, 1.55], [3.6, 4.68, 1.7], [5.6, 3.65, 1.55]], D);
+    K.both(s => { K.run(-5.6, [2.6, 4.3, s * 2.9, s * 4.5], -1.8, [2.5, 4.5, s * 2.8, s * 4.6], S, '1'); K.run(-1.8, [2.5, 4.5, s * 2.8, s * 4.6], .8, [2.8, 4.1, s * 3.0, s * 4.3], S, '0'); K.run(.78, [2.9, 4.0, s * 3.1, s * 4.2], .86, [2.9, 4.0, s * 3.1, s * 4.2], D, '0'); K.run(-6.1, [2.8, 4.1, s * 3.1, s * 4.3], -5.6, [2.7, 4.2, s * 3.0, s * 4.4], B, '1'); K.run(-4.2, [3.1, 3.7, s * 2.2, s * 3.0], -1.2, [3.1, 3.7, s * 2.2, s * 3.0], T, '45');
+      for (const x of [-4.2, 3.0]) { K.stack(.18, [x - .16, x + .16, s * 1.75, s * 2.05], 1.3, [x - .25, x + .25, s * 1.5, s * 2.0], T, '23'); K.stack(0, [x - .6, x + .6, s * 1.45, s * 2.35], .2, [x - .45, x + .45, s * 1.55, s * 2.25], T, '2'); } K.shadow(-6.1, 2.6, s > 0 ? 2.8 : -4.6, .8, 4.4, s > 0 ? 4.6 : -2.8); });
+    K.stack(4.9, [-4.6, 1.8, -1.2, 1.2], 5.4, [-4.2, 1.0, -.8, .8], T, '2'); K.shadow(-6.1, 1.2, -2.3, 3.2, 4.9, 2.3); K.shadow(3.2, 1.4, -1.9, 5.4, 3.9, 1.9); K.shadow(5.4, 1.5, -1.6, 7.4, 2.8, 1.6); for (const x of [-4.2, 3.0]) K.shadow(x - .5, 0, -2.2, x + .5, .9, 2.2);
+    return K.out({lie: [3, 3]});
+  },
+  // 2026-12-27 The machines of the Clone Wars armies, each at the size of its design (the two longest at half of it): from afar a platoon is told by its outline, the designs themselves are drawn close by.
+  // The droids' tank: a broad shovel of a foot, a body that leans back from it, a round turret behind with a long gun, a gun on either arm.
+  aat(K) {
+    const W = [1, 1], S = [.82, 1], T = [.6, 1], D = [.12, .1];
+    K.both(s => { const cut = [[0, .5, 4.88, .5, 1.85, 1.0], [2.3, .45, 4.15, .5, 1.6, .95], [3.9, .45, 1.9, .6, 1.25, .9]], at = i => { const [z, x0, x1, lo, back, nose] = cut[i]; return [[x0, lo, s * z], [x1, lo, s * z], [x0, back, s * z], [x1 - .25, nose, s * z]]; }; K.hex([...at(0), ...at(1)], S, '45'); K.hex([...at(1), ...at(2)], S, '4'); });
+    K.run(-2.5, [2.85, 3.9, -1.0, 1.0], 1.2, [1.2, 3.9, -1.2, 1.2], W, '01'); K.run(1.2, [1.2, 3.9, -1.2, 1.2], 3.4, [1.2, 1.7, -.6, .6], W, '0'); K.hex([[1.9, 3.1, -.5], [2.7, 2.25, -.45], [1.9, 3.5, -.5], [2.85, 2.5, -.45], [1.9, 3.1, .5], [2.7, 2.25, .45], [1.9, 3.5, .5], [2.85, 2.5, .45]], T, '02'); K.stack(3.88, [-1.6, 1.1, -1.0, 1.0], 4.25, [-1.2, .5, -.6, .6], S, '2');
+    K.run(-4.5, [3.0, 3.8, -.95, .95], -2.4, [2.75, 3.95, -1.2, 1.2], T, '1'); K.round([-3.35, 3.92, 0], [-3.35, 4.68, 0], 1.62, 1.4, 8, W, 1); K.round([-3.35, 4.68, 0], [-3.35, 5.13, 0], 1.4, .6, 8, S, 2);
+    K.run(-2.1, [4.1, 4.8, -.55, .55], -.1, [4.3, 4.7, -.28, .28], W, '0'); K.round([-.15, 4.5, 0], [3.95, 4.5, 0], .15, .13, 5, D, 2);
+    K.both(s => { K.arm([-2.2, 3.4, s * 1.35], [.7, 1.65, s * 1.75], .42, .36, T); K.round([-.6, 3.45, s * 1.0], [-.6, 3.47, s * 2.5], .42, .28, 5, S, 0); K.run(-1.1, [3.2, 3.75, s * 2.4, s * 2.95], .2, [3.3, 3.7, s * 2.45, s * 2.9], W); K.arm([.2, 3.5, s * 2.68], [1.6, 3.5, s * 2.68], .11, .08, D); });
+    K.shadow(.4, .5, -3.8, 2.4, 1.4, 3.8); K.shadow(2.4, .5, -2.3, 4.5, 1.2, 2.3); K.shadow(-1.2, 1.8, -1.1, 2, 3.9, 1.1); K.shadow(-4.6, 2.9, -1.4, -2, 4.9, 1.4); K.shadow(-2, 4.3, -.2, 3.9, 4.7, .2); K.shadow(-1.1, 3.2, -2.95, .4, 3.75, 2.95);
+    return K.out({lie: [3, 2.6]});
+  },
+  // The droids' carrier, at half its size: broad flanks behind, a high rounded back over the front, a round hatch in its face and a gun on either side of it.
+  mtt(K) {
+    const W = [1, 1], S = [.84, 1], T = [.62, 1], D = [.12, .1];
+    K.stack(.36, [-7.75, 1.7, -2.66, 2.66], 1.2, [-7.5, .9, -2.6, 2.6], T, '3'); K.stack(1.2, [-7.5, .9, -2.6, 2.6], 3.6, [-6.2, -2.1, -1.6, 1.6], S, '2'); K.stack(3.55, [-6.1, -.8, -1.45, 1.45], 4.45, [-5.6, -.8, -1.1, 1.1], T, '2');
+    K.stack(.5, [-1.5, 4.3, -1.2, 1.2], 4.5, [-1.2, 4.7, -1.4, 1.4], W, '3'); K.stack(4.5, [-1.2, 4.7, -1.4, 1.4], 5.55, [-.7, 4.3, -1.15, 1.15], W, '23'); K.stack(5.55, [-.7, 4.3, -1.15, 1.15], 6.17, [-.1, 3.4, -.55, .55], W, '2'); K.stack(4.25, [4.4, 4.95, -1.2, 1.2], 4.55, [4.4, 4.85, -1.2, 1.2], D, '0');
+    K.round([4.2, 2.85, 0], [5.2, 2.7, 0], 1.6, 1.55, 8, D, 2); K.round([5.2, 2.7, 0], [6.0, 2.6, 0], 1.38, .75, 8, W, 2); K.stack(.4, [3.6, 5.6, -1.0, 1.0], 1.4, [3.6, 5.2, -1.2, 1.2], S, '3');
+    K.both(s => { K.round([4.0, 2.2, s * 1.5], [6.4, .88, s * 2.12], .4, .5, 6, S); K.arm([6.3, .95, s * 2.12], [7.75, .95, s * 2.12], .16, .1, D); K.stack(.55, [1.2, 3.9, s * 1.1, s * 1.95], 1.55, [1.2, 3.9, s * 1.1, s * 1.8], D, '2'); });
+    K.shadow(-7.6, .4, -2.6, 1.2, 1.7, 2.6); K.shadow(-6.8, 1.7, -2, -1, 3.3, 2); K.shadow(-6, 3.3, -1.3, -.8, 4.4, 1.3); K.shadow(-1.2, .5, -1.35, 4.9, 5, 1.35); K.shadow(-.6, 5, -.9, 4, 6.1, .9); K.shadow(4.9, 1, -1.2, 5.7, 3.6, 1.2); K.shadow(4.3, .5, 1.5, 6.6, 1.7, 2.4); K.shadow(4.3, .5, -2.4, 6.6, 1.7, -1.5);
+    return K.out({lie: [3, 1.9]});
+  },
+  // Two hoops of wheels that lean apart, their cases, and a small body slung between them under two racks of missiles.
+  hoop(K) {
+    const W = [1, 1], S = [.8, 1], T = [.55, .9], D = [.14, .1], B = [.42, .6], n = 12, R = 4.322, Y = R * Math.cos(Math.PI / n);
+    K.both(s => { const z = y => 3.45 + .19 * y; for (let i = 0; i < n; i++) K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const a = (i + (k & 1) + .5) * 2 * Math.PI / n, r = k & 2 ? R : R - .72, y = Y - r * Math.cos(a); return [r * Math.sin(a), y, s * (z(y) + (k & 2 ? k & 4 ? .3 : -.3 : 0))]; }), B, '01');
+      for (const f of [1, -1]) K.run(f * 4.47, [1.35, 2.75, s * 3.4, s * 4.4], f * 2.7, [.75, 2.9, s * 3.2, s * 4.6], S, '1'); K.run(-2.7, [.75, 2.9, s * 3.2, s * 4.6], 2.7, [.75, 2.9, s * 3.2, s * 4.6], W, '01'); K.arm([-.3, 2.2, s * .7], [-.3, 1.9, s * 3.4], .22, .22, D);
+      K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const u = k & 2 ? .55 : -.55, v = k & 4 ? .55 : -.55; return [k & 1 ? -.7 : -2.2, 4.2 + (u + v) * .72, s * (1.35 + (u - v) * .72)]; }), T); });
+    K.run(-2.6, [2.6, 3.0, -.35, .35], -.6, [1.8, 3.7, -.95, .95], W, '1'); K.run(-.6, [1.8, 3.7, -.95, .95], 1.1, [1.7, 2.7, -.5, .5], W, '0');
+    K.shadow(-4.2, .8, 3.3, 4.2, 2.8, 4.5); K.shadow(-4.2, .8, -4.5, 4.2, 2.8, -3.3); K.shadow(-2.2, 1.8, -.9, 1, 3.5, .9); K.shadow(-2.2, 3.7, -2.1, -.7, 5, 2.1); K.shadow(-2.6, 7.4, 4.6, 2.6, 8.3, 5.2); K.shadow(-2.6, 7.4, -5.2, 2.6, 8.3, -4.6); K.shadow(-.6, 1.8, -3.4, 0, 2.2, 3.4);
+    return K.out({lie: [2.6, 3.6]});
+  },
+  // A ball on four legs, two large eyes, a gun beneath them.
+  orb4(K) {
+    const W = [1, 1], S = [.8, 1], T = [.55, .9], D = [.12, .1], P = Math.PI, Q = [1, 1.62]; K.hips(1.62);
+    [[1, 1, 0], [1, -1, P], [-1, 1, P], [-1, -1, 0]].forEach(([f, s, off], i) => { const at = (r, y) => [f * r * .74, y, s * r * .72]; K.arm(at(.45, 1.25), at(1.05, .98), .12, .13, T); K.arm(at(1.05, .98), at(1.72, 1.55), .12, .1, T);
+      K.swung({x: f * 1.27, z: s * 1.24, hip: 1.62, off, amp: .3, bend: 0}, () => { const x = f * 1.3, z = s * 1.27; K.stack(.72, [x - .1, x + .1, z - .1, z + .1], 1.7, [x - .15, x + .15, z - .15, z + .15], S, '2'); K.stack(.2, [x - .15, x + .15, z - .13, z + .13], .74, [x - .1, x + .1, z - .1, z + .1], T, '23'); K.stack(0, [x - .2, x + .36, z - .24, z + .24], .22, [x - .12, x + .15, z - .12, z + .12], T, '2'); K.shadow(x - .13, 0, z - .13, x + .13, 1.65, z + .13, i); }); });
+    K.round([0, 1.0, 0], [0, 1.35, 0], .42, .7, 7, D, 1); K.round([0, 1.35, 0], [0, 1.8, 0], .74, .72, 7, W, 0); K.round([0, 1.8, 0], [0, 2.25, 0], .72, .3, 7, W, 2);
+    K.both(s => K.run(.45, [1.62, 1.98, s * .12, s * .5], .82, [1.64, 1.92, s * .16, s * .46], D, '0')); K.run(.5, [1.22, 1.5, -.14, .14], 1.35, [1.28, 1.44, -.09, .09], T, '01'); K.arm([1.3, 1.36, 0], [2.35, 1.36, 0], .06, .045, D); K.arm([-.1, 2.2, 0], [-.45, 3.4, 0], .035, .02, D);
+    K.shadow(-.65, 1.2, -.65, .65, 2.1, .65); K.shadow(.6, 1.28, -.08, 2.3, 1.44, .08);
+    return K.out({lift: .14, drop: .5, bob: .02, lie: [1, 1.1]});
+  },
+  // A low shell between four high bent legs.
+  crab(K) {
+    const W = [1, 1], S = [.82, 1], T = [.55, .4], D = [.12, .1], P = Math.PI; K.hips(1.95);
+    [[1, 1, 0], [1, -1, P], [-1, 1, P], [-1, -1, 0]].forEach(([f, s, off], i) => { K.arm([f * .45, 1.15, s * .4], [f * .72, .82, s * .85], .11, .13, T); K.arm([f * .72, .82, s * .85], [f * .95, 1.72, s * 1.3], .13, .11, T);
+      K.swung({x: f * 1, z: s * 1.4, hip: 1.95, off, amp: .2, bend: 0}, () => { const seg = (a, b, c, o, skip) => K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const [x, y, z, w, d] = k & 2 ? a : b; return [f * x + (k & 1 ? w : -w), y - (k & 4 ? c : 0), s * (z + (k & 4 ? d : -d))]; }), o, skip); seg([.96, 1.99, 1.28, .12, .12], [1.2, 1.2, 1.85, .27, .3], .1, W, ''); seg([1.24, 1.32, 1.92, .2, .17], [1.44, .12, 2.1, .09, .1], 0, S, '3'); K.stack(0, [f * 1.46 - .17, f * 1.46 + .17, s * 1.9, s * 2.23], .3, [f * 1.42 - .08, f * 1.42 + .08, s * 1.96, s * 2.16], T, '2'); K.shadow(f * 1.2 - .2, 0, s * 1.85 - .25, f * 1.2 + .2, 1.85, s * 1.85 + .25, i); }); });
+    K.round([-.05, 1.0, 0], [-.05, 1.24, 0], .45, .84, 8, T, 1); K.round([-.05, 1.24, 0], [-.05, 1.5, 0], .84, .6, 8, W, 0); K.round([-.05, 1.5, 0], [-.05, 1.64, 0], .6, .25, 8, W, 2); K.run(.55, [1.0, 1.42, -.28, .28], .86, [1.1, 1.38, -.2, .2], D, '0'); K.both(s => { K.arm([.3, .96, s * .2], [1.05, .92, s * .2], .06, .045, D); });
+    K.shadow(-.75, 1, -.75, .7, 1.55, .75); K.shadow(-1, .85, -1.3, 1, 1.1, 1.3);
+    return K.out({lift: .12, drop: .55, bob: .01, lie: [1, 1.5]});
+  },
+  // A gun machine on three legs: a slim body under a square hood, a gun on each side.
+  tridroid(K) {
+    const W = [1, 1], S = [.8, 1], T = [.58, 1], D = [.12, .1], P = Math.PI; K.hips(.92);
+    [[.78, 0, 0], [-.5, .62, P * 2 / 3], [-.5, -.62, P * 4 / 3]].forEach(([x, z, off], i) => { const hx = x * .32, hz = z * .32, kx = x * .82, kz = z * .82; K.arm([hx, .82, hz], [kx, .92, kz], .085, .075, T); K.swung({x: kx, z: kz, hip: .92, off, amp: .34, bend: 0}, () => { const w = (a, c, b) => [a - b, a + b, c - b, c + b]; K.stack(.08, w(x, z, .05), 1.0, w(kx, kz, .085), S, '2'); K.stack(0, [x - .13, x + .17, z - .11, z + .11], .12, [x - .06, x + .06, z - .06, z + .06], T, '2'); K.shadow((x + kx) / 2 - .08, 0, (z + kz) / 2 - .08, (x + kx) / 2 + .08, .95, (z + kz) / 2 + .08, i); }); });
+    K.stack(.68, [-.24, .22, -.2, .2], .98, [-.28, .28, -.28, .28], D); K.stack(.98, [-.2, .22, -.2, .2], 1.6, [-.36, .1, -.26, .26], W, '2'); K.run(.1, [1.32, 1.52, -.13, .13], .3, [1.34, 1.46, -.1, .1], D, '0');
+    K.run(-.62, [1.15, 1.62, -.3, .3], -.3, [1.45, 1.92, -.42, .42], S, '1'); K.run(-.3, [1.6, 1.92, -.42, .42], .3, [1.66, 1.78, -.3, .3], W, '0');
+    K.both(s => { K.arm([-.1, 1.36, s * .22], [.02, 1.2, s * .56], .075, .075, T); K.run(-.12, [1.08, 1.32, s * .5, s * .74], .5, [1.12, 1.28, s * .53, s * .71], S); K.arm([.5, 1.2, s * .62], [1.0, 1.2, s * .62], .05, .04, D); });
+    K.shadow(-.28, .7, -.26, .25, 1.5, .26); K.shadow(-.6, 1.45, -.4, .3, 1.88, .4); K.shadow(-.1, 1.1, .52, .95, 1.3, .72); K.shadow(-.1, 1.1, -.72, .95, 1.3, -.52);
+    return K.out({lift: .16, drop: .3, bob: .02, lie: [.4, .5]});
+  },
+  // A tank with two long prongs, a cabin between them, a long gun on either side of it and an open hatch.
+  tx130(K) {
+    const W = [1, 1], S = [.82, 1], T = [.5, 1], D = [.12, .1];
+    K.both(s => { K.run(-4.18, [.4, .75, s * 1.75, s * 2.8], -3.0, [.2, 1.15, s * 1.6, s * 2.95], T, '1'); K.run(-3.0, [.2, 1.15, s * 1.6, s * 2.95], -1.0, [.2, 1.15, s * 1.6, s * 3.02], W, '0'); K.run(-1.0, [.25, .85, s * 1.6, s * 2.85], 1.6, [.25, .85, s * 1.6, s * 2.8], S, '01'); K.run(1.6, [.25, .85, s * 1.6, s * 2.8], 4.18, [.35, .6, s * 2.05, s * 2.55], W, '0');
+      K.run(-3.0, [1.4, 2.0, s * 1.3, s * 1.8], -1.85, [1.45, 1.95, s * 1.3, s * 1.8], T); K.arm([-1.9, 1.7, s * 1.55], [-.6, 1.7, s * 1.55], .19, .12, D); K.arm([-.6, 1.7, s * 1.55], [1.6, 1.7, s * 1.55], .1, .09, D); });
+    K.run(-3.1, [.45, 1.1, -1.65, 1.65], 2.3, [.6, .95, -1.0, 1.0], T); K.run(-3.2, [.7, 2.2, -.9, .9], -.9, [.9, 2.35, -1.05, 1.05], W, '1'); K.hex([[-.9, .9, -1.05], [2.1, .9, -.5], [-.9, 2.35, -1.05], [-.3, 1.95, -.95], [-.9, .9, 1.05], [2.1, .9, .5], [-.9, 2.35, 1.05], [-.3, 1.95, .95]], S, '0'); K.hex([[-.62, 1.95, -.8], [-.2, 1.7, -.75], [-.55, 2.22, -.8], [-.1, 1.92, -.75], [-.62, 1.95, .8], [-.2, 1.7, .75], [-.55, 2.22, .8], [-.1, 1.92, .75]], D, '02');
+    K.round([-2, 2.25, 0], [-2, 2.5, 0], .65, .6, 6, S, 2); K.hex([[-2.75, 2.45, -.35], [-2.62, 2.45, -.35], [-3.05, 3.28, -.35], [-2.92, 3.28, -.35], [-2.75, 2.45, .35], [-2.62, 2.45, .35], [-3.05, 3.28, .35], [-2.92, 3.28, .35]], T); K.run(-1.7, [2.5, 2.8, -.2, .2], -.7, [2.58, 2.72, -.07, .07], D);
+    K.shadow(-4.1, .25, 1.6, 2.2, 1, 2.95); K.shadow(-4.1, .25, -2.95, 2.2, 1, -1.6); K.shadow(2.2, .3, 1.8, 4.1, .75, 2.7); K.shadow(2.2, .3, -2.7, 4.1, .75, -1.8); K.shadow(-3.1, .5, -1.6, 1.4, 1.1, 1.6); K.shadow(-3.2, 1.1, -1, -.3, 2.3, 1); K.shadow(-3, 1.45, -1.8, -1.8, 1.95, 1.8); K.shadow(-3.05, 2.4, -.35, -2.6, 3.28, .35);
+    return K.out({lie: [2.6, 2.1]});
+  },
+  // The open scout on two legs, one astride it behind a tall shield.
+  scout2(K) {
+    const W = [1, 1], S = [.8, 1], T = [.55, 1], D = [.12, .1], P = Math.PI, H = [1, .35]; K.hips(1.86);
+    K.both(s => K.swung({x: -.26, z: .5 * s, hip: 1.86, off: s > 0 ? 0 : P, amp: .35, bend: 0}, () => { const z = .55 * s, seg = (a, b, r, o) => K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const p = k & 2 ? a : b; return [p[0] + (k & 1 ? p[2] : -p[2]), p[1], z + (k & 4 ? r : -r)]; }), o, '23'); seg([-.22, 1.98, .15], [-.86, 1.5, .12], .11, T); seg([-.86, 1.6, .13], [-1.12, .74, .1], .085, S); seg([-1.12, .82, .11], [-.74, .12, .09], .08, S); K.stack(0, [-.95, .2, z - .19, z + .19], .22, [-.85, -.5, z - .1, z + .1], T, '2'); K.shadow(-1.05, 0, z - .1, -.75, 1.9, z + .1, s > 0 ? 0 : 1); }));
+    K.run(-.45, [1.7, 2.0, -.5, .5], -.05, [1.7, 2.0, -.5, .5], T); K.run(-1.14, [1.95, 2.6, -.22, .22], -.5, [1.95, 2.5, -.28, .28], S); K.run(-.5, [2.0, 2.4, -.2, .2], .1, [1.95, 2.3, -.2, .2], T, '01'); K.hex([[.0, 1.95, -.25], [.6, 1.8, -.16], [-.12, 3.02, -.2], [.05, 3.08, -.1], [.0, 1.95, .25], [.6, 1.8, .16], [-.12, 3.02, .2], [.05, 3.08, .1]], S); K.run(.1, [2.1, 2.7, -.34, .34], .62, [2.0, 2.45, -.18, .18], S, '0'); K.arm([.1, 1.78, 0], [1.38, 1.78, 0], .08, .04, D);
+    K.both(s => { K.arm([-.6, 2.6, s * .12], [-.1, 2.5, s * .28], .11, .09, H); K.arm([-.1, 2.5, s * .28], [.05, 1.98, s * .28], .085, .06, H); K.arm([-.52, 3.2, s * .24], [-.02, 2.98, s * .2], .07, .05, H); }); K.stack(2.5, [-.78, -.46, -.17, .17], 3.32, [-.72, -.44, -.25, .25], H, '2'); K.stack(3.32, [-.72, -.42, -.14, .14], 3.62, [-.73, -.42, -.15, .15], H, '23'); K.stack(3.62, [-.73, -.42, -.15, .15], 3.79, [-.65, -.5, -.08, .08], H, '2'); K.run(-.43, [3.45, 3.54, -.12, .12], -.4, [3.45, 3.54, -.11, .11], D, '0');
+    K.shadow(-1.1, 1.75, -.3, .55, 2.6, .3); K.shadow(-.1, 2.6, -.2, .15, 3.05, .2); K.shadow(-.75, 2.6, -.22, -.45, 3.35, .22); K.shadow(-.72, 3.3, -.15, -.42, 3.79, .15);
+    return K.out({lift: .16, drop: .55, bob: .05, lie: [.7, .6]});
+  },
+  // A long heavy bike close over the ground, an engine on either side behind the rider.
+  bike(K) {
+    const W = [1, 1], S = [.82, 1], T = [.55, .9], D = [.12, .05], H = [1, .3];
+    K.run(-2.04, [.52, .66, -.12, .12], -1.45, [.36, .98, -.24, .24], S); K.run(-1.45, [.36, .98, -.24, .24], -.85, [.3, .9, -.24, .24], W, '0'); K.run(-.85, [.3, .62, -.2, .2], .0, [.34, .7, -.18, .18], T, '01'); K.run(.0, [.34, .76, -.2, .2], .9, [.32, .68, -.19, .19], W, '1'); K.run(.9, [.32, .68, -.19, .19], 1.95, [.24, .46, -.15, .15], S, '0'); K.run(1.94, [.27, .43, -.12, .12], 2.04, [.24, .4, -.12, .12], D, '0');
+    K.both(s => { K.round([-1.75, .6, s * .42], [-.9, .58, s * .46], .07, .16, 5, S); K.run(-1.4, [.52, .66, s * .2, s * .4], -1.05, [.5, .64, s * .2, s * .4], T, '45'); K.arm([-1.3, .8, s * .48], [-.55, .74, s * .52], .035, .03, D); K.arm([.95, .4, s * .24], [1.7, .28, s * .24], .09, .05, T); });
+    K.both(s => { K.arm([-.68, .84, s * .1], [-.2, .72, s * .25], .1, .08, H); K.arm([-.2, .72, s * .25], [-.12, .16, s * .27], .08, .055, H); K.arm([-.6, 1.16, s * .22], [-.05, 1.05, s * .22], .06, .045, H); }); K.stack(.62, [-.84, -.52, -.16, .16], 1.24, [-.72, -.46, -.22, .22], H, '2'); K.stack(1.23, [-.72, -.44, -.12, .12], 1.4, [-.73, -.43, -.13, .13], H, '23'); K.stack(1.4, [-.73, -.43, -.13, .13], 1.5, [-.66, -.5, -.07, .07], H, '2'); K.run(-.44, [1.29, 1.36, -.1, .1], -.41, [1.295, 1.355, -.09, .09], D, '0');
+    K.shadow(-2, .35, -.22, -.8, .9, .22); K.shadow(-.8, .32, -.2, .95, .7, .2); K.shadow(.95, .25, -.18, 2, .55, .18); K.shadow(-.8, .65, -.2, -.45, 1.22, .2); K.shadow(-.72, 1.22, -.13, -.43, 1.5, .13); K.shadow(-1.7, .45, -.6, -.9, .72, .6);
+    return K.out({lie: [.6, .3]});
+  },
+  // The low walker on six legs: two blocks of a hull with a joint between them, ball guns fore and aft, a long gun on top.
+  atte(K) {
+    const W = [1, 1], S = [.82, 1], T = [.55, 1], D = [.12, .1], P = Math.PI; K.hips(5.4);
+    [[-7.9, 4.75, 4.3], [-2.2, 5.35, 5.4], [4.3, 4.75, 4.3]].forEach(([x, z, h], i) => K.both(s => K.swung({x, z: z * s, hip: 5.4, off: (i + (s > 0 ? 0 : 1)) % 2 ? P : 0, amp: .28, bend: 0}, () => { const u = s * (z - 1.05), v = s * z; K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const a = k & 1 ? 1 : -1, o = k & 4 ? s : -s; return k & 2 ? [x + .85 * a, h + .75, u + .42 * o] : [x + .5 * a, 1.3, v + .42 * o]; }), S, '2'); K.stack(0, [x - 1.3, x + 1.3, v - 1.1, v + 1.1], 1.5, [x - .85, x + .85, v - .75, v + .75], T, '2'); K.shadow(x - .85, 0, v - s * .3 - .7, x + .85, 5.4, v - s * .3 + .7, i * 2 + (s > 0 ? 0 : 1)); })));
+    K.run(-11.05, [5.3, 6.8, -2.7, 2.7], -8.8, [4.8, 8.1, -3.4, 3.4], S, '1'); K.run(-8.8, [4.8, 8.1, -3.4, 3.4], -3.9, [4.6, 8.7, -3.7, 3.7], W, '0'); K.run(-3.9, [4.4, 8.3, -3.1, 3.1], -1.5, [4.4, 8.3, -3.1, 3.1], D, '01'); K.run(-1.5, [3.7, 8.7, -3.8, 3.8], 2.6, [3.9, 8.5, -3.7, 3.7], W, '1'); K.run(2.6, [3.9, 8.5, -3.7, 3.7], 6.9, [4.6, 5.7, -2.7, 2.7], W, '0'); K.run(3.4, [5.2, 8.4, -1.0, 1.0], 7.3, [5.0, 7.9, -.85, .85], [.45, 1], '0');
+    K.run(-1.4, [8.6, 9.9, -.7, .7], 2.0, [8.5, 10.2, -.95, .95], S); K.run(2.0, [8.5, 10.2, -.95, .95], 3.7, [9.1, 9.7, -.45, .45], S, '0'); K.round([3.5, 9.42, 0], [11.05, 9.42, 0], .34, .26, 5, D, 2);
+    K.both(s => { K.run(4.6, [6.0, 7.6, s * 1.1, s * 2.7], 6.2, [6.3, 7.3, s * 1.4, s * 2.4], T, '0'); K.arm([6.2, 6.8, s * 1.9], [8.4, 6.8, s * 1.9], .17, .12, D); K.arm([6.4, 4.7, s * 1.9], [8.4, 4.6, s * 1.9], .24, .12, D); });
+    K.shadow(-10.6, 4.4, -3.4, 6, 8.4, 3.4); K.shadow(-1.3, 9, -.6, 11, 9.9, .6);
+    return K.out({lift: .14, drop: 2.4, bob: .1, lie: [6, 3.8]});
+  },
+  // Three legs, two behind and one before, under a leaning hull with a long gun in its bow and another in the turret.
+  atap(K) {
+    const W = [1, 1], S = [.82, 1], T = [.55, 1], D = [.12, .1], P = Math.PI; K.hips(7.4);
+    [[-6.4, -4.3, 3.55, 3.15, 2.0, 0], [-6.4, -4.3, -3.55, -3.15, 2.0, P * 2 / 3], [-2.0, -.5, 0, 0, 1.35, P * 4 / 3]].forEach(([x, fx, hz, z, r, off], i) => K.swung({x, z: hz, hip: 7.4, off, amp: .27, bend: 0}, () => { const front = i > 1, top = front ? 6.4 : 7.5, kx = front ? -.7 : -5.6, sz = z + (hz - z) * .6; const seg = (a, ya, za, b, yb, zb, w, v, d, o, skip) => K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => k & 2 ? [a + (k & 1 ? w : -w), ya, za + (k & 4 ? d : -d)] : [b + (k & 1 ? v : -v), yb, zb + (k & 4 ? d : -d)]), o, skip);
+      seg(x, top, hz, kx, 3.3, sz, .75, .6, .45, S, '23'); seg(kx, 3.35, sz, fx, 1.3, z, .5, .45, .36, T, '23'); K.stack(0, [fx - r, fx + r, z - r, z + r], 1.4, [fx - r * .5, fx + r * .5, z - r * .5, z + r * .5], T, '2'); K.shadow(kx - .7, 0, sz - .5, kx + .7, 7, sz + .5, i); }));
+    K.both(s => K.round([-6.5, 7.5, s * 2.7], [-6.5, 7.5, s * 4.1], 1.05, 1.05, 6, T, 2)); K.run(-6.9, [6.3, 8.9, -1.9, 1.9], -5.2, [6.0, 9.2, -2.2, 2.2], T, '1'); K.run(-5.3, [6.0, 9.6, -2.5, 2.5], -1.6, [6.3, 9.4, -2.9, 2.9], W); K.run(-1.6, [6.3, 9.4, -2.9, 2.9], 1.9, [6.5, 7.2, -2.0, 2.0], W, '0'); K.both(s => K.stack(5.0, [-4.0, -2.9, s * 2.4, s * 2.8], 6.8, [-4.6, -1.9, s * 2.5, s * 2.95], S, '3'));
+    K.run(-5.2, [9.75, 10.4, -.8, .8], -2.7, [9.75, 11.3, -.95, .95], S); K.run(-2.7, [9.75, 11.3, -.95, .95], -.6, [9.8, 10.4, -.45, .45], S, '0'); K.round([-.7, 10.1, 0], [3.6, 10.1, 0], .3, .2, 5, D, 2); K.round([-1.0, 8.5, 0], [7.64, 8.5, 0], .55, .28, 6, D, 2); K.arm([.2, 5.9, 0], [2.4, 5.9, 0], .16, .1, D);
+    K.shadow(-6.8, 6.2, -2.6, 0, 9.4, 2.6); K.shadow(0, 6.5, -2.2, 1.8, 7.8, 2.2); K.shadow(-5, 9.6, -.8, -.8, 11, .8); K.shadow(-.8, 9.9, -.2, 3.5, 10.3, .2); K.shadow(0, 8.15, -.4, 7.6, 8.85, .4);
+    return K.out({lift: .12, drop: 2.6, bob: .15, lie: [3.2, 3.4]});
+  },
+  // A great gun on a drum between four legs.
+  gun4(K) {
+    const W = [1, 1], S = [.8, 1], T = [.55, 1], D = [.12, .1], P = Math.PI; K.hips(3.5);
+    [[-1.95, -.55, 1, 0], [-1.95, -.55, -1, P], [-5.15, -6.55, 1, P], [-5.15, -6.55, -1, 0]].forEach(([x, fx, s, off], i) => K.swung({x, z: 2.0 * s, hip: 3.5, off, amp: .24, bend: 0}, () => { const f = fx > x ? 1 : -1; K.hex([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const a = k & 1 ? .5 : -.5, o = s * (k & 4 ? .42 : -.42); return k & 2 ? [x + a, 3.75, 1.7 * s + o] : [fx - f * .15 + a * .9, 1.0, 3.35 * s + o * .9]; }), S, '2'); K.stack(0, [fx - .72, fx + .72, s * 2.95, s * 4.05], 1.25, [fx - .3, fx + .3, s * 3.05, s * 3.55], T, '2'); K.shadow((x + fx) / 2 - .45, 0, s * 2.8 - .7, (x + fx) / 2 + .45, 3.6, s * 2.8 + .7, i); }));
+    K.run(-5.6, [2.5, 3.6, -1.7, 1.7], -1.5, [2.5, 3.6, -1.7, 1.7], T); K.round([-3.55, 3.75, -1.3], [-3.55, 3.75, 1.3], 1.75, 1.75, 10, W); K.stack(5.3, [-4.2, -2.6, -.6, .6], 5.7, [-4.2, -2.6, -.6, .6], D, '23');
+    K.run(-7.5, [5.5, 6.9, -.7, .7], -6.7, [5.35, 7.4, -.8, .8], S, '1'); K.run(-6.7, [5.35, 7.4, -.8, .8], -2.5, [5.5, 7.48, -.8, .8], S, '0'); K.round([-2.5, 6.8, 0], [3.9, 6.8, 0], .62, .5, 7, W, 0); K.round([3.9, 6.8, 0], [6.4, 6.8, 0], .46, .36, 7, D, 1); K.round([6.4, 6.8, 0], [8.14, 6.8, 0], .3, .28, 6, T, 2); K.arm([-1.9, 4.3, .2], [-.6, 3.9, .2], .16, .16, D);
+    K.shadow(-5.5, 2.5, -1.5, -1.6, 4.6, 1.5); K.shadow(-4.9, 4.5, -1.3, -2.2, 5.5, 1.3); K.shadow(-7.4, 5.4, -.8, -2.5, 7.45, .8); K.shadow(-2.5, 6.35, -.45, 8.1, 7.25, .45);
+    return K.out({lift: .16, drop: 1.3, bob: .03, lie: [2.6, 2.4]});
+  },
+  // The great gun that goes on twelve legs, at half its size: a hull, a deck with the bridge, and the raised gun with its shield.
+  spha(K) {
+    const W = [1, 1], S = [.82, 1], T = [.58, 1], D = [.14, .1], P = Math.PI, up = (x, d = 0) => 8.62 + .165 * x + d; K.hips(2.1);
+    [-9.4, -6.6, -3.8, -1.0, 1.8, 4.6].forEach((x, i) => K.both(s => K.swung({x, z: 4.9 * s, hip: 2.1, off: (i + (s > 0 ? 0 : 3)) % 6 * P / 3, amp: .24, bend: 0}, () => K.stack(0, [x - .95, x + .95, s * 4.35, s * 6.29], 2.2, [x - .45, x + .45, s * 4.3, s * 5.0], T, '23'))));
+    K.stack(1.7, [-12, 7.6, -5.0, 5.0], 2.7, [-12, 8.1, -5.0, 5.0], T, '3'); K.stack(2.7, [-12, 8.1, -5.0, 5.0], 3.9, [-11, 6.6, -3.6, 3.6], W, '23'); K.stack(3.9, [-10, 6.9, -3.0, 3.0], 5.3, [-10.6, 7.4, -3.2, 3.2], S, '23'); K.hex([[-14.86, 5.35, -2.2], [2.5, 5.0, -4.3], [-14.86, 5.65, -2.2], [2.5, 5.35, -4.3], [-14.86, 5.35, 2.2], [2.5, 5.0, 4.3], [-14.86, 5.65, 2.2], [2.5, 5.35, 4.3]], T);
+    K.run(-.8, [5.2, 7.9, -2.9, 2.9], 3.6, [5.2, 7.7, -2.9, 2.9], W, '1'); K.run(3.6, [5.2, 7.7, -2.9, 2.9], 7.9, [5.2, 6.7, -1.5, 1.5], W, '0'); K.run(4.2, [5.3, 6.1, -2.75, 2.75], 8.0, [5.3, 6.1, -1.55, 1.55], D, '0');
+    K.stack(5.3, [-7.4, -3.4, -1.5, 1.5], 7.7, [-6.4, -4.4, -1.0, 1.0], D, '23'); K.round([-13, up(-13), 0], [-6.5, up(-6.5), 0], .3, 1.1, 6, S, 0); K.round([-6.5, up(-6.5), 0], [4.2, up(4.2), 0], 1.1, .85, 6, W, 0); K.run(4.1, [up(4.1, -1.4), up(4.1, 1.4), -1.4, 1.4], 9.1, [up(9.1, -1.4), up(9.1, 1.4), -1.4, 1.4], S); K.round([9.1, up(9.1), 0], [12.6, up(12.6), 0], .42, .42, 5, D, 0); K.round([12.3, up(12.3), 0], [12.95, up(12.95), 0], .7, 1.8, 8, S); K.round([12.9, up(12.9), 0], [14.8, up(14.8), 0], .4, .34, 5, D, 2);
+    K.shadow(-11.8, 1.7, -4.9, 7.6, 3.4, 4.9); K.shadow(-9.4, 0, 4.4, 5, 1.7, 5.8); K.shadow(-9.4, 0, -5.8, 5, 1.7, -4.4); K.shadow(-14.5, 3.4, -3.3, 6.8, 5.6, 3.3); K.shadow(-.8, 5.6, -2.7, 6.5, 7.6, 2.7); K.shadow(-12, 6.4, -.9, 4, 8.8, .9); K.shadow(4.1, 8.2, -1.4, 9.1, 11.2, 1.4); K.shadow(12.4, 9, -1.7, 12.9, 12.2, 1.7);
+    return K.out({lift: .3, drop: 1.0, bob: .02, lie: [8, 4.6]});
+  },
+  // A pole with a plate for a flag, where something is to be held.
+  mast(K) {
+    const D = [.55, 0], T = [.4, 0], F = [1, 1];
+    K.round([0, 0, 0], [0, .35, 0], .55, .35, 6, T, 2); K.round([0, .3, 0], [0, 8, 0], .085, .05, 5, D, 2); K.run(.04, [5.7, 7.8, -.035, .035], 1.5, [5.85, 7.75, .02, .08], F, '1'); K.run(1.5, [5.85, 7.75, .02, .08], 3.1, [6.05, 7.55, -.06, -.02], [.9, 1], '0'); K.shadow(-.08, 0, -.08, .08, 8, .08); K.shadow(0, 5.8, -.05, 3.1, 7.7, .07); K.shadow(-.45, 0, -.45, .45, .3, .45);
+    return K.out({mid: true, lie: [.1, .1]});
+  },
+  // What stands about on the field: a tree, a rock, a house (2026-12-26).
+  tree(K) { K.hips(0); K.round([0, 0, 0], [0, 4.5, 0], .32, .22, 5, [.5, .15], 0); K.round([0, 2.6, 0], [.1, 6.2, .1], 1.5, 3.1, 7, [.62, .95], 1); K.round([.1, 6.2, .1], [-.1, 9.2, 0], 3.1, 2.3, 7, [.86, 1], 0); K.round([-.1, 9.2, 0], [0, 12, 0], 2.3, .35, 7, [1, 1], 2); K.shadow(-.3, 0, -.3, .3, 4, .3); K.shadow(-2.2, 3, -2.2, 2.2, 10.4, 2.2); K.shadow(-3, 4.6, -2, 3, 8.6, 2); K.shadow(-2, 4.6, -3, 2, 8.6, 3); K.shadow(-1, 10, -1, 1, 11.8, 1); return K.out({mid: true}); },
+  rock(K) { K.hips(0); K.round([0, 0, 0], [0, 1.5, 0], 2.6, 2.2, 6, [.8, 1], 1); K.round([0, 1.5, 0], [.3, 2.7, -.2], 2.2, 1.0, 6, [1, 1], 2); K.round([-1.9, 0, 1.2], [-1.9, 1.1, 1.2], 1.2, .6, 5, [.86, 1]); K.shadow(-2.1, 0, -2.1, 2.3, 1.5, 2.1); K.shadow(-1.1, 1.4, -1.5, 1.7, 2.6, 1.2); return K.out({mid: true}); },
+  block(K) { K.hips(0); const W = [1, 1], D = [.42, .5]; K.stack(0, [-7, 7, -6, 6], 7.4, [-7, 7, -6, 6], W); K.stack(7.4, [-7.25, 7.25, -6.25, 6.25], 7.9, [-7.25, 7.25, -6.25, 6.25], [.8, 1]); K.stack(7.9, [-4, 1.5, -3.5, 2.5], 9.6, [-3.8, 1.3, -3.3, 2.3], [.9, 1], '2'); for (const y of [1.4, 4.4]) { K.stack(y, [-6.2, 6.2, -6.06, 6.06], y + 1.3, [-6.2, 6.2, -6.06, 6.06], D, '23'); K.stack(y, [-7.06, 7.06, -5.2, 5.2], y + 1.3, [-7.06, 7.06, -5.2, 5.2], D, '23'); } K.shadow(-7, 0, -6, 7, 7.9, 6); K.shadow(-4, 7.9, -3.5, 1.5, 9.6, 2.5); return K.out({mid: true}); }
+};
+const FIGURES = {}; for (const k of Object.keys(FIGURE_MAKERS)) { let made = null; Object.defineProperty(FIGURES, k, {enumerable: true, get: () => made || (made = Object.freeze(FIGURE_MAKERS[k](figureKit())))}); } Object.freeze(FIGURES);
+// How far (m) a figure of height H goes while its phase makes one round, when its feet are not to slide; 0: it has no legs.
+function figureStep(m, H = FIGURES[m]?.size[1], swing = 1) { const l = FIGURES[m]?.legs[0]; return l ? 4 * l.hip * H * Math.tan(l.amp * swing) : 0; }
+const GLSL_FIGURE = `attribute vec4 aI;attribute vec4 aJ;attribute vec4 aK;attribute vec4 aM;attribute vec4 aN;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uUp;uniform vec3 uSun;uniform float uPix;uniform float uH;uniform float uR;uniform float uMist;uniform vec4 uGait;uniform vec4 uLie;
+// How it stands: its own ways (forward, up, right) and its size, a little larger where it would be lower than a few pixels.
+mat3 ways(){vec3 u=normalize(vec3(aJ.zw,aK.x)),f=vec3(aI.w,aJ.xy);f=normalize(f-u*dot(f,u));return mat3(f,u,cross(f,u));}
+vec3 size(){return aK.yzw*clamp(${FIGURE_PIXELS.toFixed(2)}*uPix*length(aI.xyz-uEye)/aK.z,1.0,2.5);}
+// The way it falls: a soldier on his back or side, a machine on one of its sides; t: the angle it has come to.
+vec3 fallen(){float t=fract(aM.w*0.7548777),a=uLie.z>0.5?3.14159+(t*2.0-1.0)*1.9:t<0.5?1.5708:-1.5708;return vec3(cos(a),sin(a),aN.z*1.5708);}
+float edge(vec3 S,vec3 w){return length(w.xy*uLie.xy*S.xz)*sin(w.z);}
+vec3 tip(vec3 p,vec3 w){float a=dot(p.xz,w.xy),c=cos(w.z),s=sin(w.z);return vec3(p.xz+w.xy*(a*c+p.y*s-a),p.y*c-a*s).xzy;}
+float swings(vec4 l){return tan(l.y*aN.x*sin(aM.w+l.x))+cos(l.x)*uLie.w*(aN.y+0.5*aN.z);}
+// The share of a place (from the eye) that the haze has taken, as the land has it.
+float hazed(vec3 w){float d=length(w),y=max(0.0,uH+dot(w,uUp)+dot(w,w)/(2.0*uR)),x=(uH-y)/8000.0;return uMist>0.0?1.0-exp(-d*exp(-y/8000.0)*(abs(x)<0.01?1.0-x*0.5:(1.0-exp(-x))/x)/uMist):0.0;}`;
+const VS_FIGURE = `attribute vec4 aPos;attribute vec4 aNor;attribute vec4 aLeg;${GLSL_FIGURE}
+uniform vec3 uL1;uniform vec3 uL2;uniform vec3 uC1;uniform vec3 uC2;uniform vec3 uSky;uniform vec3 uGnd;uniform vec3 uSunCol;uniform vec3 uHaze;uniform vec2 uDay;varying vec3 vA;varying vec3 vS;varying vec4 vH;varying vec4 vW;
+${GLSL_LOWSKY}
+void main(){vec3 S=size(),p=aPos.xyz*S,n=aNor.xyz/S;float h=aLeg.z*S.y,drop=uGait.y*S.y*aN.y;
+ // A leg swings about its hip, its foot level and at the ground while it goes back, lifted with a bent knee while it comes forward; the rest goes along, leaning into a run.
+ if(aLeg.y>0.0){float w=clamp(1.0-p.y/h,0.0,1.0),up=max(0.0,cos(aM.w+aLeg.x))*aN.x,k=swings(aLeg);p.x+=k*(h-p.y)+aLeg.w*(up+1.5*aN.y)*h*4.0*w*(1.0-w);n.y+=k*n.x;p.y+=uGait.x*h*up*w-drop*p.y/h;}
+ else{p.x+=uGait.w*aN.x*max(0.0,p.y-h);p.y-=drop+uGait.z*S.y*aN.x*(0.5-0.5*cos(2.0*aM.w));}
+ if(aN.z>0.0){vec3 w=fallen();p=tip(p,w);p.y+=edge(S,w);n=tip(n,w);}
+ mat3 B=ways();vec3 at=aI.xyz+B*p,N=normalize(B*n),b=mix(vec3(1.0),aM.rgb,aNor.w)*aPos.w;b*=b;vW=vec4(at-uEye,aN.w);
+ vA=b*(mix(uGnd,uSky,dot(N,uUp)*0.5+0.5)*uDay.x+uC2*max(dot(N,uL2),0.0));vS=b*uC1*max(dot(N,uL1),0.0)*uDay.y;
+ vH=uMist>0.0?vec4(hazeAt(normalize(vW.xyz),uUp,uSun,uSunCol,uHaze,dayOf(uUp,uSun)),hazed(vW.xyz)):vec4(0.0);gl_Position=uVP*vec4(at,1.0);}`;
+const GLSL_FIGURE_F = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D uShadow;uniform mat4 uSM[${GROUND_SHADOWS}];uniform vec4 uST[${GROUND_SHADOWS}];uniform vec2 uSK[${GROUND_SHADOWS}];varying vec4 vW;
+float unpackD(vec4 v){return dot(v,(255.0/256.0)/vec4(16777216.0,65536.0,256.0,1.0));}
+// The ships' shadows, as they lie on the land.
+float shade(mat4 M,vec4 T,vec2 K,vec3 p){if(K.x<=0.0)return 1.0;vec3 s=(M*vec4(p,1.0)).xyz*0.5+0.5;if(s.x<0.0||s.x>1.0||s.y<0.0||s.y>1.0||s.z<0.0)return 1.0;return step(min(s.z,0.999)-K.y,unpackD(texture2D(uShadow,T.xy+s.xy*T.zw)));}
+float ships(){float s=1.0;for(int i=0;i<${GROUND_SHADOWS};i++)s*=shade(uSM[i],uST[i],uSK[i],vW.xyz);return s;}
+float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}`;
+const FS_FIGURE = GLSL_FIGURE_F + `varying vec3 vA;varying vec3 vS;varying vec4 vH;
+void main(){if(vW.w<0.999&&h2(floor(gl_FragCoord.xy))>=vW.w)discard;vec3 c=vA+vS*ships();c=sqrt((c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14));gl_FragColor=vec4(mix(c,vH.rgb,vH.a),1.0);}`;
+// The shadow of a figure on the plane through its feet: one square, large enough, on which each point looks towards the sun for the few boxes that stand for the figure (nothing is darkened twice, whatever lies over what).
+const VS_FIGURE_SHADE = `attribute vec2 aC;${GLSL_FIGURE}
+uniform vec4 uAway[8];varying vec4 vW;varying vec3 vO;varying vec3 vD;varying vec4 vK;varying vec4 vL;varying float vS;
+void main(){vec3 S=size(),s=uSun*ways(),w=fallen();float q=1.0-uGait.y*aN.y,e=edge(S,w),on=smoothstep(0.0,0.10,s.y);s.y=max(s.y,0.27*length(s.xz));s=normalize(s);/* never longer than some four times its height */
+ vec2 a=length(s.xz)>0.001?-normalize(s.xz):vec2(1.0,0.0),b=vec2(-a.y,a.x),lo=vec2(1e9),hi=vec2(-1e9);
+ for(int i=0;i<8;i++){float j=float(i);vec3 c=tip(vec3(mod(j,2.0)-0.5,mod(floor(j*0.5),2.0)*q,floor(j*0.25)-0.5)*S*vec3(1.1,1.0,1.1),w);c.y+=e;vec2 g=c.xz-s.xz*(max(0.0,c.y)/s.y);g=vec2(dot(g,a),dot(g,b));lo=min(lo,g);hi=max(hi,g);}
+ vec2 m=mix(lo-0.05*S.y,hi+0.05*S.y,aC*0.5+0.5);vec3 p=vec3(a*m.x+b*m.y,0.0).xzy,to=aI.xyz-uEye;
+ vW=vec4(to+ways()*p,aN.w);vS=0.045*S.y;vW.w*=on*(1.0-hazed(vW.xyz));
+ w.z=-w.z;vO=tip(p-vec3(0.0,e,0.0),w)/(S*vec3(1.0,q,1.0));vD=tip(s,w)/(S*vec3(1.0,q,1.0));float k=S.y/S.x;
+ vK=vec4(swings(uAway[0])+uAway[0].w,swings(uAway[1])+uAway[1].w,swings(uAway[2])+uAway[2].w,swings(uAway[3])+uAway[3].w)*k;vL=vec4(swings(uAway[4])+uAway[4].w,swings(uAway[5])+uAway[5].w,swings(uAway[6])+uAway[6].w,swings(uAway[7])+uAway[7].w)*k;
+ // Drawn a little nearer to the eye than it lies, on the same line of sight, so that the ground's own unevenness does not cover it.
+ gl_Position=uVP*vec4(uEye+vW.xyz*(1.0-min(0.25,0.22*S.y/length(to)+0.002)),1.0);}`;
+const FS_FIGURE_SHADE = GLSL_FIGURE_F + `uniform vec3 uDark;uniform vec3 uLo[8];uniform vec3 uHi[8];uniform vec4 uAway[8];varying vec3 vO;varying vec3 vD;varying vec4 vK;varying vec4 vL;varying float vS;
+float through(vec3 lo,vec3 hi,float k,float hip){if(hi.y<=lo.y)return 0.0;vec3 o=vO,d=vD+vec3(1e-6);o.x-=k*(hip-o.y);d.x+=k*d.y;vec3 a=(lo-o)/d,b=(hi-o)/d,n=min(a,b),f=max(a,b);return min(f.x,min(f.y,f.z))-max(max(n.x,n.y),max(n.z,0.0));}
+void main(){float t=max(max(max(through(uLo[0],uHi[0],vK.x,uAway[0].z),through(uLo[1],uHi[1],vK.y,uAway[1].z)),max(through(uLo[2],uHi[2],vK.z,uAway[2].z),through(uLo[3],uHi[3],vK.w,uAway[3].z))),max(max(through(uLo[4],uHi[4],vL.x,uAway[4].z),through(uLo[5],uHi[5],vL.y,uAway[5].z)),max(through(uLo[6],uHi[6],vL.z,uAway[6].z),through(uLo[7],uHi[7],vL.w,uAway[7].z))));
+ if(t<=0.0)discard;gl_FragColor=vec4(mix(vec3(1.0),uDark,vW.w*smoothstep(0.0,vS,t)*ships()),1.0);}`;
+const FIGURE_WAYS = ['aI', 'aJ', 'aK', 'aM', 'aN'];
+Renderer.prototype.setFigures = function (list) {
+  const gl = this.gl, Q = this.figs; if (!gl || this.disposed || gl.isContextLost()) return; if (!list?.length) { if (Q) Q.n = 0; return; }
+  if (this.inst === undefined) this.inst = gl.getExtension?.('ANGLE_instanced_arrays') || null; if (!this.inst) return;
+  const F = Q || (this.figs = {n: 0, sets: [], mesh: {}, quad: null}); F.n = 0;
+  for (const {m, n, d} of list) { const k = Math.min(n | 0, Math.floor((d?.length || 0) / FIGURE_STRIDE)); if (!(k > 0) || !FIGURES[m]) continue; const S = F.sets[F.n] || (F.sets[F.n] = {b: gl.createBuffer()}); S.m = m; S.n = k; F.n++; gl.bindBuffer(gl.ARRAY_BUFFER, S.b); gl.bufferData(gl.ARRAY_BUFFER, d.length === k * FIGURE_STRIDE ? d : d.subarray(0, k * FIGURE_STRIDE), gl.DYNAMIC_DRAW); }
+};
+// Can this device draw figures? (instanced drawing and the two programs; asked once)
+Renderer.prototype.canFigures = function () {
+  const gl = this.gl; if (!gl || this.disposed || gl.isContextLost()) return false; if (this.inst === undefined) this.inst = gl.getExtension?.('ANGLE_instanced_arrays') || null; if (!this.inst) return false;
+  if (this.pfig === undefined) { try { this.pfig = compile(gl, VS_FIGURE, FS_FIGURE); } catch (e) { console.error(e); this.pfig = null; } } return !!this.pfig;
+};
+Renderer.prototype.dropFigures = function () { const F = this.figs, gl = this.gl; if (!F) return; for (const S of F.sets) gl.deleteBuffer(S.b); for (const M of Object.values(F.mesh)) gl.deleteBuffer(M); if (F.quad) gl.deleteBuffer(F.quad); this.figs = null; };
+// What drawing the figures and the soldiers has in common: the light and the haze of the place, and the state for their shadows (under), for themselves (over) and after (end). T: the ships' shadows of this picture (figShade).
+function figureScene(r0, m, opt, T) {
+  const gl = r0.gl, X = r0.inst, program = (k, vs, fs) => { if (r0[k] === undefined) { try { r0[k] = compile(gl, vs, fs); } catch (e) { console.error(e); r0[k] = null; } } return r0[k]; };
+  const g = opt.ground || null, lk = r0.look || LOOKS.studio, W = g && (WORLD_GROUND[g.kind || 0] || WORLD_GROUND[0]), E = g && [0, 1, 2].map(i => g.P[i] + m.eye[i]), r = g ? Math.hypot(...E) : 1, up = g ? E.map(x => x / r) : [0, 1, 0], sun = g?.sun || lk.L1, high = g ? C.dot(up, sun) : 1, ramp = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, day = g ? ramp(-.10, .25, high) : 1, shine = ramp(-.02, .06, high);
+  const at = (q, k, f, ...v) => { const u = q.u[k] || q.u[k + '[0]']; if (u) gl[f](u, ...v); };
+  const begin = q => { gl.useProgram(q.p); at(q, 'uVP', 'uniformMatrix4fv', false, m.VP); at(q, 'uEye', 'uniform3fv', m.eye); at(q, 'uUp', 'uniform3fv', up); at(q, 'uSun', 'uniform3fv', sun); at(q, 'uPix', 'uniform1f', 2 * Math.tan((r0.cam.fov || .72) / 2) / Math.max(1, r0.canvas.height)); at(q, 'uH', 'uniform1f', g ? r - g.R : 0); at(q, 'uR', 'uniform1f', g ? g.R : 1e7); at(q, 'uMist', 'uniform1f', g ? g.air == null ? 9000 : W.mist || 9000 : 0);
+    if (g && T && r0.sh) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, r0.sh.t); gl.activeTexture(gl.TEXTURE0); at(q, 'uSM', 'uniformMatrix4fv', false, T[0]); at(q, 'uST', 'uniform4fv', T[1]); at(q, 'uSK', 'uniform2fv', T[2]); } else at(q, 'uSK', 'uniform2fv', new Float32Array(2 * GROUND_SHADOWS)); at(q, 'uShadow', 'uniform1i', 2); for (const k of FIGURE_WAYS) if (q.a[k] >= 0) { gl.enableVertexAttribArray(q.a[k]); X.vertexAttribDivisorANGLE(q.a[k], 1); } };
+  // What is left of a bright ground's light without the sun, as the land's picture has it (FS_LAND).
+  const dark = [[.31, 1.72], [.36, 1.62], [.46, 1.46]].map(([a, b]) => { a *= .06 + .94 * day; return (1 - Math.exp(-.7 * a)) / (1 - Math.exp(-.7 * (a + b * shine * Math.max(0, high)))); }); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  return {at, program, shadows: !!g && dark[0] < .97 && !r0.noShadow, under: q => { gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.SRC_COLOR); gl.depthMask(false); gl.disable(gl.CULL_FACE); begin(q); at(q, 'uDark', 'uniform3fv', dark); },
+    over: q => { gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); begin(q); for (const [k, v] of [['uL1', g ? sun : lk.L1], ['uL2', lk.L2], ['uC1', lk.C1], ['uC2', lk.C2], ['uSky', lk.sky], ['uGnd', lk.gnd], ['uSunCol', g ? stellarLightColor(g) : [1, 1, 1]], ['uHaze', W?.haze || [.60, .72, .86]], ['uGlow', [0, 0, 0]]]) at(q, k, 'uniform3fv', v); at(q, 'uDay', 'uniform2f', .14 + .86 * day, shine); },
+    end: (q, own) => { for (const k of FIGURE_WAYS) if (q.a[k] >= 0) { X.vertexAttribDivisorANGLE(q.a[k], 0); gl.disableVertexAttribArray(q.a[k]); } for (const k of own) gl.disableVertexAttribArray(q.a[k]); }};
+}
+// After the fleet's models and before what is seen through (drawFleet): first the shadows, then the figures, each kind in one draw.
+Renderer.prototype.drawFigures = function (m, opt, shade) {
+  const F = this.figs, X = this.inst; if (!F?.n || !X) return; const gl = this.gl, Q = figureScene(this, m, opt, shade), {at} = Q, p = Q.program('pfig', VS_FIGURE, FS_FIGURE); if (!p) return;
+  const each = (q, f) => { for (let i = 0; i < F.n; i++) { const S = F.sets[i], M = FIGURES[S.m]; at(q, 'uGait', 'uniform4f', M.lift, M.drop, M.bob, M.lean); at(q, 'uLie', 'uniform4f', M.lie[0], M.lie[1], M.back ? 1 : 0, M.back ? .42 : 0); gl.bindBuffer(gl.ARRAY_BUFFER, S.b); FIGURE_WAYS.forEach((k, j) => gl.vertexAttribPointer(q.a[k], 4, gl.FLOAT, false, FIGURE_STRIDE * 4, j * 16)); f(S, M); } };
+  const s = Q.shadows ? Q.program('pfigShade', VS_FIGURE_SHADE, FS_FIGURE_SHADE) : null;
+  if (s) { if (!F.quad) { F.quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, F.quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW); } Q.under(s); gl.enableVertexAttribArray(s.a.aC); gl.bindBuffer(gl.ARRAY_BUFFER, F.quad); gl.vertexAttribPointer(s.a.aC, 2, gl.FLOAT, false, 0, 0);
+    each(s, (S, M) => { at(s, 'uLo', 'uniform3fv', M.lo); at(s, 'uHi', 'uniform3fv', M.hi); at(s, 'uAway', 'uniform4fv', M.away); X.drawArraysInstancedANGLE(gl.TRIANGLES, 0, 6, S.n); }); Q.end(s, ['aC']); }
+  const own = ['aPos', 'aNor', 'aLeg']; Q.over(p); for (const k of own) gl.enableVertexAttribArray(p.a[k]); this.figsDrawn = 0;
+  each(p, (S, M) => { let b = F.mesh[S.m]; if (!b) { b = F.mesh[S.m] = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, M.data, gl.STATIC_DRAW); } gl.bindBuffer(gl.ARRAY_BUFFER, b); own.forEach((k, j) => gl.vertexAttribPointer(p.a[k], 4, gl.FLOAT, false, FIGURE_VERTEX * 4, j * 16)); X.drawArraysInstancedANGLE(gl.TRIANGLES, 0, M.n, S.n); this.figsDrawn += M.tris * S.n; }); Q.end(p, own);
+};
+// ---------- soldiers ----------
+// 2026-12-27 (user「遠距離や普通の戦闘ではしっかり数百描写できるように簡略化も車両と同様の式で行う」「では歩兵の姿は遠くから見た航空機のような感じで省略してそれっぽくみえるモデリングで」; docs/ground-soldiers-2026-12-27.md):
+// foot soldiers as simple solids of our own, one figure to a man, hundreds of them. Every kind hangs on the same 14 bones; how they stand, run, kneel, lie, fire and fall is worked out once and kept in a small texture
+// (a row a pose, three texels a bone), so a crowd costs one instanced draw for each kind and level. The kinds are told apart by build, kit, weapon and carriage. The light figures above stay for what cannot draw these.
+const MAN = {bones: ['pelvis', 'chest', 'head', 'armR', 'foreR', 'armL', 'foreL', 'legR', 'shinR', 'footR', 'legL', 'shinL', 'footL', 'gun'],
+  // Where each joint is as the solids are modelled: standing, arms down; x forward, y up, z right (m). A man of 1.83 m with his helmet.
+  at: [[0, .97, 0], [0, 1.14, 0], [0, 1.52, 0], [0, 1.45, .195], [0, 1.17, .205], [0, 1.45, -.195], [0, 1.17, -.205], [0, .94, .095], [0, .51, .100], [0, .09, .105], [0, .94, -.095], [0, .51, -.100], [0, .09, -.105], [0, 1.2, 0]], hand: .33/* elbow to the middle of the fist */, fore: .29/* the left hand before the right on a weapon */, H: 1.83};
+const manV = {turn: (y, p, r) => { // columns forward, up, right of what is turned by y to the right, leans p forward (rad) and r to its right
+    const cy = Math.cos(y), sy = Math.sin(y), cp = Math.cos(p), sp = Math.sin(p), cr = Math.cos(r), sr = Math.sin(r), f = [cy * cp, -sp, sy * cp], u0 = [cy * sp, cp, sy * sp], z0 = [-sy, 0, cy]; return [f, C.add(C.mul(u0, cr), C.mul(z0, sr)), C.add(C.mul(z0, cr), C.mul(u0, -sr))]; },
+  go: (m, v) => [0, 1, 2].map(i => m[0][i] * v[0] + m[1][i] * v[1] + m[2][i] * v[2]), axes: (up, front) => { const u = C.norm(up); let f = C.sub(front, C.mul(u, C.dot(front, u))); if (C.len(f) < 1e-6) f = Math.abs(u[1]) < .9 ? [0, 1, 0] : [1, 0, 0]; f = C.norm(C.sub(f, C.mul(u, C.dot(f, u)))); return [f, u, C.cross(f, u)]; }};
+// A posture in words of its own: p the hips' place; r, c, h: how hips, chest and head are turned [right, forward, to the right side] (in the figure's own frame, degrees); fR, fL: a foot's place on the ground [x, height of its lowest point, z, toe down, toe out];
+// kR, kL: the way a knee points; g: the weapon's grip [x, y, z] and its way [right, up, roll]; R, L: true: the hand is on the weapon, else its place; eR, eL: the way an elbow points.
+const MAN_STAND = {p: [0, .93, 0], r: [0, 0, 0], c: [0, 3, 0], h: [0, 2, 0], fR: [-.04, 0, .13, 0, 10], fL: [.10, 0, -.13, 0, -8], kR: [1, 0, .18], kL: [1, 0, -.14], g: [.20, 1.10, .13, -34, -22, 0], R: true, L: true, eR: [-.5, -.8, .5], eL: [-.2, -.9, -.5]};
+// Where a hand of a posture is; one that lets go of the weapon, or takes it, starts from there.
+const manHand = (P, k) => { if (P[k] !== true) return P[k]; const D = Math.PI / 180, g = manV.turn(P.g[3] * D, -P.g[4] * D, P.g[5] * D); return C.add(P.g.slice(0, 3), manV.go(g, k === 'R' ? [0, -.03, .012] : [MAN.fore, -.035, -.012])); };
+const manWith = (a, b) => ({...a, ...b}), manMix = (a, b, t) => { const o = {}; for (const k in a) { let p = a[k], q = b[k]; if ((p === true) !== (q === true)) { p = manHand(a, k); q = manHand(b, k); } o[k] = Array.isArray(p) && Array.isArray(q) ? p.map((v, i) => v + (q[i] - v) * t) : t < .5 ? p : q; } return o; };
+// The bones of a posture: a matrix each (forward, up, right, place), and how far a hand or foot is from where it was asked to be.
+function manBones(P) {
+  const D = Math.PI / 180, A = MAN.at, T = q => manV.turn(q[0] * D, q[1] * D, q[2] * D), rel = (i, j) => C.sub(A[i], A[j]), M = [], put = (i, m, at) => { M[i] = [...m, at]; return at; }, on = (i, v) => C.add(M[i][3], manV.go(M[i], v)); let miss = 0;
+  put(0, T(P.r), P.p); put(1, T(P.c), on(0, rel(1, 0))); put(2, T(P.h), on(1, rel(2, 1))); const g = manV.turn(P.g[3] * D, -P.g[4] * D, P.g[5] * D); put(13, g, [P.g[0], P.g[1], P.g[2]]);
+  // Two limbs from one joint to a place, bent the way they are told; a place out of reach is pointed at.
+  const limb = (i, root, to, a, b, way, front) => { const w = C.sub(to, root), l = C.len(w), d = Math.max(Math.abs(a - b) + 1e-4, Math.min(l, (a + b) * .9995)), u = C.mul(w, 1 / Math.max(l, 1e-9)); miss = Math.max(miss, l - d); let q = C.sub(way, C.mul(u, C.dot(way, u))); q = C.len(q) < 1e-6 ? [0, 0, 1] : C.norm(q); const x = (a * a - b * b + d * d) / (2 * d), y = Math.sqrt(Math.max(0, a * a - x * x)), mid = C.add(root, C.add(C.mul(u, x), C.mul(q, y))), end = C.add(root, C.mul(u, d)), f = C.mul(q, front);
+    put(i, manV.axes(C.sub(root, mid), f), root); put(i + 1, manV.axes(C.sub(mid, end), f), mid); return end; };
+  for (const [i, s, hand, way, z] of [[3, 1, P.R, P.eR, .012], [5, -1, P.L, P.eL, -.012]]) { const to = hand === true ? on(13, s > 0 ? [0, -.03, z] : [MAN.fore, -.035, z]) : hand; limb(i, on(1, rel(i, 1)), to, .28, MAN.hand, way, -1); }
+  for (const [i, f, way] of [[7, P.fR, P.kR], [10, P.fL, P.kL]]) { const t = f[3] * D, y = -f[4] * D, m = manV.turn(-y, t, 0), low = Math.max(.09 * Math.cos(t) + .15 * Math.sin(t), .09 * Math.cos(t) - .07 * Math.sin(t)), to = [f[0], f[1] + low, f[2]], end = limb(i, on(0, rel(i, 0)), to, .43, .42, way, 1); put(i + 2, m, end); }
+  M.miss = miss; return M;
+}
+// Its places from the posture's joints to those it is modelled at: three rows a bone.
+const manRows = M => { const o = new Float32Array(MAN.at.length * 12); MAN.at.forEach((a, i) => { const [f, u, r, p] = M[i]; for (let k = 0; k < 3; k++) { o[i * 12 + k * 4] = f[k]; o[i * 12 + k * 4 + 1] = u[k]; o[i * 12 + k * 4 + 2] = r[k]; o[i * 12 + k * 4 + 3] = p[k] - f[k] * a[0] - u[k] * a[1] - r[k] * a[2]; } }); return o; };
+// A round of steps. L: how far it goes in one (m), on: the share of it a foot is down, up: how high it is lifted; the rest: how it carries itself.
+function manGait(o) {
+  const {L, on, up, low, bob, sway, lean, head, arms, heel, toe, wide, base} = o, roll = a => { const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180); return a > 0 ? .15 * (1 - c) + .09 * s : .09 * s - .07 * (1 - c); }/* it rolls over its ball or heel, and what is on the ground stays where it is */, foot = (t, s) => { t -= Math.floor(t); const w = L * on / 2; if (t < on) { const q = t / on, a = q < .18 ? -heel * (1 - q / .18) : q > .62 ? toe * ((q - .62) / .38) ** 1.4 : 0, x = w - 2 * w * q; return [x + roll(a), 0, wide * s, a, 6 * s]; } const q = (t - on) / (1 - on), e = q * q * (3 - 2 * q); { const a = toe * (1 - q) ** 1.6 - heel * q ** 3; return [-w + 2 * w * e + roll(a), up * Math.sin(Math.PI * q) ** 1.2, wide * s * (1 - .15 * Math.sin(Math.PI * q)), a, 6 * s]; } };
+  return t => { const a = t * 2 * Math.PI, m = a - on * Math.PI, s = Math.cos(m), y = Math.cos(2 * m); return {...base, p: [0, low + bob * y, sway * s], r: [-7 * Math.cos(a) * arms, lean * .5, -3 * s], c: [5 * Math.cos(a) * arms, lean, 2 * s], h: [0, head, 0], fR: foot(t, 1), fL: foot(t + .5, -1), kR: [1, 0, .10], kL: [1, 0, -.10], g: base.g.map((v, i) => i === 0 ? v + .02 * Math.cos(2 * a) * arms : i === 1 ? v + bob * y * 1.2 + .01 * Math.sin(2 * a) * arms : i === 2 ? v + sway * s : i === 3 ? v + 4 * Math.cos(a) * arms : v)}; };
+}
+// Through several postures: [when 0…1, posture]…; it starts and stops gently at each.
+const manKeys = l => t => { let i = 0; while (i + 2 < l.length && t > l[i + 1][0]) i++; const [a, p] = l[i], [b, q] = l[i + 1], u = Math.max(0, Math.min(1, (t - a) / (b - a))); return manMix(p, q, l[i + 1][2] ? u * u : u * u * (3 - 2 * u)); };
+const manClips = () => {
+  const stand = MAN_STAND, aim = manWith(stand, {p: [-.02, .915, 0], r: [32, 2, 0], c: [36, 9, 0], h: [3, 9, 8], fR: [-.24, 0, .15, 0, 38], fL: [.20, 0, -.10, 0, -2], kR: [.8, 0, .5], kL: [1, 0, -.1], g: [.265, 1.415, .115, 0, 0, 0], eR: [-.35, -.6, .8], eL: [.1, -1, -.15]});
+  const kneel = manWith(aim, {p: [-.10, .535, .02], r: [30, 4, 0], c: [32, 10, 0], h: [2, 10, 8], fR: [-.40, .0, .17, 58, 8], fL: [.27, 0, -.12, 0, -4], kR: [.55, -.85, .35], kL: [1, .3, -.12], g: [.195, 1.015, .125, 0, 0, 0], eL: [.35, -.9, -.2]});
+  const prone = manWith(aim, {p: [-.60, .150, .10], r: [-6, 86, 0], c: [-5, 72, 0], h: [0, 2, 6], fR: [-1.44, .0, .36, 82, 40], fL: [-1.46, .0, -.10, 82, -34], kR: [0, -.2, 1], kL: [0, -.2, -1], g: [.105, .335, .085, 0, 0, 0], eR: [-.2, -.5, .85], eL: [.2, -.9, -.45]});
+  const crouch = manWith(stand, {p: [-.03, .76, 0], r: [6, 24, 0], c: [6, 34, 0], h: [0, 12, 0], fR: [-.24, 0, .15, 12, 12], fL: [.20, 0, -.13, 0, -4], g: [.30, 1.02, .12, -18, -8, 0]});
+  const kick = (p, k, up = 1.6) => manWith(p, {g: p.g.map((v, i) => i === 0 ? v - .035 * k : i === 4 ? v + up * k : v), c: [p.c[0], p.c[1] - 2.2 * k, p.c[2]], h: [p.h[0], p.h[1] - 1.2 * k, p.h[2]]}), fire = p => t => kick(p, t < .12 ? t / .12 : Math.max(0, 1 - (t - .12) / .6) ** 2), breathe = (p, k = 1) => t => { const s = Math.sin(t * 2 * Math.PI) * k; return manWith(p, {p: [p.p[0], p.p[1] - .004 * s, p.p[2]], c: [p.c[0], p.c[1] - .9 * s, p.c[2]], g: p.g.map((v, i) => i === 1 ? v + .005 * s : v)}); };
+  const low = {g: [.17, 1.10, .13, -38, -24, 0], R: true, L: true, eR: [-.5, -.8, .5], eL: [-.1, -.9, -.5]}, ready = {g: [.21, 1.22, .13, -22, -10, 0], R: true, L: true, eR: [-.45, -.8, .5], eL: [0, -.95, -.35]};
+  // Down: a hand's breadth off the ground as he lies, on his back, his face, his side, or folded over his knees.
+  const fell = {R: [-.35, .06, .55], L: [-.30, .06, -.60], eR: [-.4, .2, .9], eL: [-.4, .2, -.9]}, slid = (p, d) => { const o = {...p}; for (const k of ['p', 'fR', 'fL', 'g', 'R', 'L']) if (Array.isArray(o[k])) o[k] = o[k].map((v, i) => i ? v : v + d); return o; }, back = slid(manWith(stand, {...fell, p: [-.28, .13, 0], r: [6, -88, 4], c: [10, -90, 0], h: [24, -80, 0], fR: [.52, .0, .24, -52, 40], fL: [.56, 0, -.16, -56, -30], kR: [.2, 1, .4], kL: [.3, 1, -.3], g: [.10, .05, .72, -70, 0, 84], R: [-.70, .07, .62], L: [-.25, .07, -.55]}), -.52);
+  const face = slid(manWith(stand, {...fell, p: [.30, .13, .02], r: [-8, 88, 0], c: [-12, 90, 0], h: [30, 82, 0], fR: [-.52, 0, .22, 78, 30], fL: [-.50, 0, -.20, 78, -26], kR: [0, -1, .4], kL: [0, -1, -.4], g: [.86, .05, .36, 24, 0, 84], R: [.98, .07, .30], L: [.60, .07, -.52], eR: [0, .2, 1], eL: [0, .2, -1]}), .42);
+  const side = manWith(stand, {...fell, p: [-.05, .19, .72], r: [20, 6, 86], c: [24, 14, 88], h: [30, 14, 70], fR: [.34, .02, .10, 6, 60], fL: [.06, .10, -.02, 10, 70], kR: [1, .1, 0], kL: [1, .3, 0], g: [.52, .05, 1.10, -40, 0, 84], R: [.44, .07, 1.04], L: [.34, .10, .86], eR: [1, .1, 0], eL: [1, .4, 0]});
+  const reel = (x, lean, side1 = 0) => manWith(stand, {p: [x, .84, side1 * .10], r: [10, lean * .6, side1 * 12], c: [16, lean, side1 * 22], h: [10, lean * 1.3, side1 * 26], fR: [-.10, 0, .16, 6, 14], fL: [.12, 0, -.13, 0, -8], g: [.34, 1.16, .22, 20, 14, 30], R: true, L: [.36, 1.25, -.32], eL: [-.2, -.5, -.9]});
+  const knees = slid(manWith(stand, {p: [.05, .47, 0], r: [4, 10, 0], c: [8, 24, 4], h: [6, 42, 0], fR: [-.40, .0, .15, 78, 8], fL: [-.38, 0, -.15, 78, -8], kR: [1, -.6, .12], kL: [1, -.6, -.12], g: [.42, .56, .24, 24, -46, 40], R: true, L: [.12, .62, -.32], eL: [-.4, .2, -.9]}), .26);
+  const halfBack = slid(manWith(back, {p: [-.26, .40, 0], r: [8, -48, 4], c: [12, -56, 0], h: [18, -36, 0], fR: [.22, .0, .20, -14, 26], fL: [.34, 0, -.15, -26, -18], kR: [.8, .6, .3], kL: [.8, .6, -.2], g: [.10, .62, .56, -10, 20, 50], R: [-.30, .56, .60], L: [-.10, .62, -.66]}), -.26), halfSide = manWith(side, {p: [0, .52, .40], r: [14, 8, 42], c: [18, 14, 54], h: [22, 14, 66], fR: [.04, 0, .18, 4, 34], fL: [.10, 0, -.06, 10, 20], g: [.46, .62, .66, -14, -10, 50], R: [.38, .58, .78], L: [.36, .70, .34]});
+  const point = manWith(stand, {g: [.12, 1.02, .22, -10, -52, 0], L: [.44, 1.56, -.30], eL: [.1, -.6, -.8], h: [-10, 0, 0], c: [-8, 0, 0]}), drop = manWith(crouch, {p: [0, .62, 0], c: [4, 44, 0], r: [4, 30, 0], fR: [-.12, 0, .17, 14, 14], fL: [.12, 0, -.16, 0, -8], g: [.34, .80, .12, -20, -12, 0]}), air = manWith(stand, {p: [0, 1.02, 0], c: [0, 10, 0], fR: [-.10, .14, .15, 30, 8], fL: [.16, .16, -.13, 14, -6], g: [.24, 1.22, .12, -26, -8, 0]});
+  // name: [poses, loops, posture at 0…1, seconds].
+  return {idle: [8, 1, t => { const a = 2 * Math.PI * t; return manWith(breathe(stand)(t), {h: [16 * Math.sin(a), 2 + 2 * Math.cos(a), 0], p: [0, .93, .014 * Math.sin(a)]}); }, 5],
+    walk: [16, 1, manGait({L: 1.34, on: .60, up: .055, low: .895, bob: .014, sway: .016, lean: 4, head: 2, arms: 1, heel: 14, toe: 34, wide: .085, base: manWith(stand, low)}), 0], march: [16, 1, manGait({L: 1.62, on: .56, up: .085, low: .872, bob: .012, sway: .006, lean: -1, head: 0, arms: .5, heel: 8, toe: 30, wide: .085, base: manWith(stand, {...ready, g: [.20, 1.20, .10, -46, 34, 0]})}), 0],
+    run: [16, 1, manGait({L: 1.96, on: .42, up: .19, low: .855, bob: .030, sway: .012, lean: 15, head: 4, arms: 1.7, heel: 10, toe: 48, wide: .070, base: manWith(stand, ready)}), 0], creep: [16, 1, manGait({L: 1.50, on: .52, up: .12, low: .735, bob: .016, sway: .012, lean: 38, head: 10, arms: 1.2, heel: 8, toe: 40, wide: .095, base: manWith(stand, {g: [.36, .98, .12, -14, -6, 0], R: true, L: true, eR: [-.5, -.7, .6], eL: [0, -.95, -.4]})}), 0],
+    aim: [4, 1, breathe(aim, .6), 4], shoot: [8, 0, fire(aim), .42], kneel: [9, 0, manKeys([[0, stand], [.45, manWith(crouch, {p: [-.06, .72, .01]})], [1, kneel]]), .75], low: [4, 1, breathe(kneel, .6), 4], lowShoot: [8, 0, fire(kneel), .42], prone: [12, 0, manKeys([[0, kneel], [.45, manWith(prone, {p: [-.34, .40, .06], r: [6, 54, 0], c: [6, 50, 0], h: [0, 8, 0], fR: [-1.02, 0, .24, 66, 16], fL: [-.92, 0, -.13, 66, -10], kR: [.6, -.8, .3], kL: [.6, -.8, -.2], g: [.24, .56, .11, -4, -4, 0], L: [.36, .06, -.24], eL: [-.3, .1, -.9]})], [1, prone]]), 1.0], lie: [4, 1, breathe(prone, .5), 4], lieShoot: [8, 0, fire(prone), .42],
+    back: [14, 0, manKeys([[0, stand], [.22, reel(-.08, -16)], [.62, halfBack, 1], [.86, back, 1], [1, back]]), 1.0], face: [14, 0, manKeys([[0, stand], [.25, reel(.06, 24)], [.60, knees, 1], [.88, face, 1], [1, face]]), 1.3], side: [14, 0, manKeys([[0, stand], [.24, reel(.02, 10, 1)], [.62, halfSide, 1], [.88, side, 1], [1, side]]), 1.1], sink: [14, 0, manKeys([[0, stand], [.20, reel(.03, 16)], [.48, knees, 1], [.62, knees], [.90, slid(face, .06), 1], [1, slid(face, .06)]]), 1.7],
+    point: [10, 0, manKeys([[0, stand], [.25, point], [.45, manWith(point, {L: [.46, 1.48, -.26]})], [.70, point], [1, stand]]), 2.2], hop: [10, 0, manKeys([[0, crouch], [.22, air], [.50, manWith(air, {p: [0, .94, 0], fR: [-.05, 0, .15, 20, 8], fL: [.12, 0, -.13, 8, -6]})], [.70, drop, 1], [1, stand]]), .9]};
+};
+// The poses, all in one table: at: each clip's {row, n, loop, s, L: metres a round}; data: rows of 3 texels a bone. A looping clip has its first pose once more at its end.
+let manTable = null;
+function soldierPoses() {
+  if (manTable) return manTable; const rows = [], at = {}, B = MAN.at.length, go = {walk: 1.34, march: 1.62, run: 1.96, creep: 1.50};
+  for (const [k, [n, loop, f, s]] of Object.entries(manClips())) { at[k] = Object.freeze({row: rows.length, n: loop ? n : n - 1, loop: !!loop, s, L: go[k] || 0}); for (let i = 0; i < n + (loop ? 1 : 0); i++) { const M = manBones(f(loop ? (i % n) / n : i / (n - 1))), up = manLift(M); if (up) for (const q of M) q[3] = C.add(q[3], [0, up, 0]); rows.push(manRows(M)); } }
+  const W = 64, H = 256; if (B * 3 > W || rows.length > H) throw Error('soldiers: too many poses'); const data = new Float32Array(W * H * 4); rows.forEach((r, i) => data.set(r, i * W * 4)); return manTable = Object.freeze({at: Object.freeze(at), data, W, H, rows: rows.length});
+}
+// How far a posture is to be raised so that nothing of the thickest of them is in the ground (a fall is given in words, not to the centimetre).
+const MAN_THICK = [[[0, .10, 0], .15], [[0, .22, 0], .155], [[0, .15, 0], .13], [[0, -.05, 0], .075], [[0, -.10, 0], .055], [[0, -.05, 0], .075], [[0, -.10, 0], .055], [[0, 0, 0], .06], [[0, 0, 0], .06], null, [[0, 0, 0], .06], [[0, 0, 0], .06], null, null];
+const manLift = M => { let low = 0; M.forEach((q, i) => { const t = MAN_THICK[i]; if (t) low = Math.min(low, q[3][1] + manV.go(q, t[0])[1] - t[1]); }); return -low; };
+
+// The solids of a kind, for a level: 0 near … 3 far off. Each part belongs to one bone; its sides are flat.
+function soldierKit(d) {
+  const V = []; let bone = 0; const thin = d > 1; const tri = (a, b, c, o, from) => { const n = C.cross(C.sub(b, a), C.sub(c, a)), l = C.len(n); if (!(l > 1e-9)) return; const out = C.dot(n, C.sub(C.mul(C.add(C.add(a, b), c), 1 / 3), from)) >= 0; for (const p of out ? [a, b, c] : [a, c, b]) V.push(p[0], p[1], p[2], bone, ...C.mul(n, (out ? 1 : -1) / l), 0, o[0], o[1], o[2], o[3] || 0); };
+  // Rings [y, x, z, half its depth, half its width, how much of the depth lies behind (1)] one over the other, n-sided, a flat side foremost; ends: 1 the first closed, 2 the last.
+  const stack = (l, n, o, ends = 3) => { if (thin && l.length > 2) l = [l[0], ...(l.length > 3 ? [l[2]] : []), l[l.length - 1]]; const at = (q, i) => { const a = (i + .5) * 2 * Math.PI / n, k = 1 / Math.cos(Math.PI / n) ** .7, c = Math.cos(a) * k, s = Math.sin(a) * k; return [q[1] + c * q[3] * (c < 0 ? q[5] ?? 1 : 1), q[0], q[2] + s * q[4]]; }, mid = q => [q[1], q[0], q[2]];
+    for (let j = 0; j + 1 < l.length; j++) { const m = C.mul(C.add(mid(l[j]), mid(l[j + 1])), .5); for (let i = 0; i < n; i++) { const a = at(l[j], i), b = at(l[j], i + 1), c = at(l[j + 1], i + 1), d = at(l[j + 1], i); tri(a, b, c, o, m); tri(a, c, d, o, m); } } [[0, 1], [l.length - 1, 2]].forEach(([j, e]) => { if (ends & e) for (let i = 1; i + 1 < n; i++) tri(at(l[j], 0), at(l[j], i), at(l[j], i + 1), o, mid(l[j ? j - 1 : 1])); }); };
+  // Between two rectangles [y0, y1, z0, z1] at two places along; skip: the sides left out (0 behind, 1 before, 2 under, 3 over, 4 left, 5 right).
+  const run = (x0, a, x1, b, o, skip = '') => { const P = [0, 1, 2, 3, 4, 5, 6, 7].map(k => { const q = k & 1 ? b : a; return [k & 1 ? x1 : x0, q[k & 2 ? 1 : 0], q[k & 4 ? 3 : 2]]; }), m = C.mul(P.reduce(C.add), 1 / 8); [[0, 2, 6, 4], [1, 3, 7, 5], [0, 1, 5, 4], [2, 3, 7, 6], [0, 1, 3, 2], [4, 5, 7, 6]].forEach((f, i) => { if (skip.includes(i)) return; const [p, q, r, s] = f.map(k => P[k]); tri(p, q, r, o, m); tri(p, r, s, o, m); }); };
+  const both = f => { f(1); f(-1); }; return {stack, run, both, on: (name, f) => { bone = MAN.bones.indexOf(name); f(); bone = 0; }, out: () => new Float32Array(V)};
+}
+// Weapons, the grip at the bone, the barrel forward: [how long before the grip, behind it, half its height, half its width, a drum or box under it, a sight].
+const MAN_ARMS = {carbine: [.40, .26, .034, .022, .07, 1], rifle: [.66, .34, .028, .020, .05, 0], short: [.32, .22, .034, .024, .09, 1], heavy: [.82, .30, .055, .045, .16, 1], pistol: [.20, .03, .026, .016, 0, 0]};
+function manWeapon(K, k, d, o) {
+  const [L, S, h, w, box, eye] = MAN_ARMS[k], y = 1.2, D = o.metal, E = o.dark; K.on('gun', () => {
+    if (d >= 2) { K.run(-S, [y - h, y + h, -w, w], L, [y - h * .2, y + h * .6, -w * .7, w * .7], D, d > 2 ? '01' : '0'); return; }
+    K.run(-.02, [y - h, y + h, -w, w], L * .62, [y - h * .8, y + h, -w, w], D, '0'); K.run(L * .62, [y - h * .05, y + h * .55, -w * .5, w * .5], L, [y, y + h * .5, -w * .45, w * .45], E, '0'); if (S > .1) K.run(-S, [y - h * 1.7, y + h * .5, -w * .8, w * .8], -.02, [y - h * .7, y + h * .7, -w * .8, w * .8], E, '1');
+    if (d) return; K.run(-.030, [y - h - .085, y - h, -w * .7, w * .7], .012, [y - h - .080, y - h, -w * .7, w * .7], E, '3'); if (box) K.run(.07, [y - h - box, y - h, -w * .8, w * .8], .07 + box * .75, [y - h - box * .85, y - h, -w * .8, w * .8], D, '3'); if (eye) K.run(.0, [y + h, y + h + .030, -.012, .012], .10, [y + h, y + h + .030, -.012, .012], E, '2'); });
+}
+// A man: o.big: how broad he is; o.helm: 'shut' (no face), 'brim', 'high' (cut away over the ears, goggles pushed up), 'cap', 'peak' (an officer's); plate: how much armour he wears (0 … 2); coat: its skirt; pack: 'box', 'roll', 'tall', 'ammo', 'cape' or none.
+function manSolid(K, d, o) {
+  const {c, big = 1, plate = 0} = o, n = [7, 5, 4, 4][d], m = [5, 3, 3, 3][d], T = c.cloth, P = c.plate || c.cloth, M = [...P.slice(0, 3), .85], X = c.dark, w = q => q * big;
+  if (d === 3) { K.on('chest', () => K.stack([[.92, 0, 0, .12, w(.17)], [1.46, -.02, 0, .13, w(.22)]], 4, plate ? P : T, 0)); K.on('head', () => K.stack([[1.48, 0, 0, .10, .10], [1.83, 0, 0, .09, .09]], 4, c.helm, 2)); K.both(s => { const R = s > 0 ? 'R' : 'L'; K.on('leg' + R, () => K.stack([[.98, 0, .095 * s, .09, .08], [.51, .01, .1 * s, .06, .06]], 3, T, 0)); K.on('shin' + R, () => K.stack([[.53, .01, .1 * s, .06, .06], [0, .03, .105 * s, .07, .05]], 3, plate ? P : X, 0)); }); manWeapon(K, o.gun, d, {metal: X, dark: X}); return; }
+  K.on('pelvis', () => { if (o.coat) K.stack([[1.12, 0, 0, .125, w(.165)], [.98, 0, 0, .145, w(.185)], [.70, -.01, 0, .185, w(.225)]], n, T, d ? 0 : 2); else K.stack([[1.12, 0, 0, .115, w(.155)], [1.0, 0, 0, .13, w(.175)], [.86, 0, 0, .09, w(.12)]], n, T, 2); if (d < 2) K.stack([[1.035, 0, 0, .140, w(.182)], [1.095, 0, 0, .138, w(.180)]], n, X, d ? 0 : 3); if (!d) for (const z of o.pouch || [-.10, .10]) K.run(.10, [.985, 1.075, z - .035, z + .035], .175, [.99, 1.07, z - .032, z + .032], c.kit || X, '0'); });
+  K.on('chest', () => { K.stack(plate ? [[1.10, 0, 0, .118, w(.150)], [1.20, .005, 0, .145, w(.178)], [1.38, .005, 0, .162, w(.212)], [1.49, -.02, 0, .10, w(.135)]] : [[1.10, 0, 0, .112, w(.148)], [1.36, 0, 0, .138, w(.190)], [1.49, -.02, 0, .085, w(.120)]], n, plate ? P : T, 3);
+    if (plate === 1 && d < 2) K.run(.10, [1.16, 1.40, w(-.13), w(.13)], .175, [1.18, 1.38, w(-.11), w(.11)], P, '0'); if (!d && plate) K.run(.14, [1.31, 1.37, w(.03), w(.10)], .190, [1.315, 1.365, w(.035), w(.095)], M, '0'); if (!d && !plate) K.both(s => K.run(.04, [1.14, 1.47, w(.07) * s, w(.105) * s], .146, [1.14, 1.42, w(.07) * s, w(.105) * s], X, '0'));
+    if (o.pack === 'box') K.run(-.27, [1.20, 1.42, w(-.12), w(.12)], -.10, [1.16, 1.47, w(-.14), w(.14)], c.pack || X); if (o.pack === 'tall') { K.run(-.31, [1.12, 1.54, -.13, .13], -.10, [1.10, 1.56, -.15, .15], c.pack || X); if (d < 2) K.stack([[1.52, -.24, -.11, .008, .008], [2.05, -.29, -.12, .005, .005]], 3, X, 0); } if (o.pack === 'ammo') { K.run(-.30, [1.02, 1.46, w(-.15), w(.15)], -.10, [1.04, 1.48, w(-.16), w(.16)], c.pack || X); if (d < 2) K.both(s => K.stack([[1.06, -.20, w(.17) * s, .055, .055], [1.36, -.20, w(.17) * s, .055, .055]], m, X)); }
+    if (o.pack === 'roll') { K.run(-.24, [1.14, 1.40, -.13, .13], -.10, [1.12, 1.42, -.14, .14], c.pack || X); K.run(-.26, [1.41, 1.52, -.20, .20], -.13, [1.41, 1.52, -.20, .20], c.kit || T); }
+    if (o.cape) K.run(-.21, [.62, 1.46, w(.02), w(.27)], -.13, [.64, 1.50, w(.0), w(.25)], M, '3'); });
+  K.on('head', () => { const h = c.helm, f = c.face || X; if (d < 2) K.stack([[1.44, -.01, 0, .062, .062], [1.60, 0, 0, .058, .058]], 4, o.helm === 'shut' ? X : c.scarf || f, 0);
+    if (o.helm === 'shut') { K.stack([[1.555, .015, 0, .098, .088], [1.66, .010, 0, .125, .108], [1.76, -.005, 0, .115, .104], [1.835, -.015, 0, .060, .062]], n, h); if (d < 2) { K.run(.08, [1.672, 1.690, -.092, .092], .143, [1.673, 1.689, -.058, .058], X, '0'); K.stack([[1.46, -.01, 0, .150, .165], [1.60, .005, 0, .158, .150]], n, P, 2); } if (!d) { for (const z of [-.040, .022, .046]) K.run(.12, [1.700, 1.720, z - .008, z + .008], .150, [1.702, 1.718, z - .007, z + .007], c.eye, '0'); K.run(-.02, [1.72, 1.80, .100, .128], .05, [1.73, 1.79, .100, .126], X); } }
+    else { K.stack([[1.555, .02, 0, .075, .062], [1.70, .008, 0, .096, .080]], d ? 4 : 6, f, 1); if (o.helm === 'brim') { K.stack([[1.675, -.005, 0, .165, .150], [1.705, -.005, 0, .125, .112], [1.775, -.01, 0, .112, .102], [1.825, -.015, 0, .055, .055]], n, h, 3); }
+      if (o.helm === 'high') { K.stack([[1.685, -.01, 0, .118, .098], [1.765, -.01, 0, .116, .100], [1.828, -.015, 0, .062, .062]], n, h); if (d < 2) K.run(.07, [1.715, 1.765, -.062, .062], .155, [1.72, 1.76, -.055, .055], X, '0'); if (!d) K.both(s => K.run(-.05, [1.60, 1.69, .072 * s, .105 * s], .035, [1.60, 1.69, .072 * s, .105 * s], X, '')); }
+      if (o.helm === 'cap') K.stack([[1.68, -.005, 0, .108, .092], [1.77, -.02, 0, .100, .088], [1.80, -.03, 0, .06, .06]], n, h); if (o.helm === 'peak') { K.stack([[1.69, -.005, 0, .100, .086], [1.735, -.01, 0, .104, .090], [1.795, .0, 0, .128, .112]], n, h); if (d < 2) K.run(.07, [1.69, 1.705, -.075, .075], .165, [1.675, 1.685, -.05, .05], X); if (!d) K.run(.09, [1.735, 1.775, -.02, .02], .135, [1.74, 1.785, -.018, .018], M, '0'); } } });
+  K.both(s => { const R = s > 0 ? 'R' : 'L', a = .200 * s * (1 + (big - 1) * .5), g = (big - 1) * .4 + 1;
+    K.on('arm' + R, () => { K.stack([[1.50, -.005, a, .052 * g, .048 * g], [1.17, 0, .205 * s, .044 * g, .042 * g]], m, T, 1); if (plate > 1 && d < 2) K.stack([[1.335, -.005, a + .010 * s, .080, .068], [1.43, -.005, a + .012 * s, .092, .080], [1.525, -.005, a - .010 * s, .058, .048]], n, P, 3); if (plate > 1 && !d) K.run(-.050, [1.345, 1.385, a + .070 * s, a + .098 * s], .050, [1.345, 1.385, a + .070 * s, a + .098 * s], M); else if (plate && d < 2) K.stack([[1.37, -.005, a + .010 * s, .070, .060], [1.51, -.005, a, .062, .052]], m, P, 3); if (!plate && !d) K.run(-.045, [1.36, 1.43, a + .042 * s, a + .052 * s], .045, [1.36, 1.43, a + .042 * s, a + .052 * s], M, ''); });
+    K.on('fore' + R, () => { K.stack([[1.20, 0, .205 * s, .044 * g, .042 * g], [.93, 0, .210 * s, .034 * g, .034 * g]], m, plate > 1 ? P : T, 1); if (d < 2) K.stack([[.935, 0, .210 * s, .036, .032], [.80, .008, .205 * s, .040, .030]], 4, c.glove || X, 3); });
+    K.on('leg' + R, () => { K.stack([[.99, 0, .090 * s, .095, .082], [.75, .004, .098 * s, .083 * g, .076 * g], [.49, .010, .100 * s, .060, .058]], m, T, d ? 0 : 2); if (plate > 1 && d < 2) K.stack([[.60, .018, .102 * s, .072, .068, .8], [.86, .012, .104 * s, .096, .086, .8]], m, P, 0); });
+    K.on('shin' + R, () => { K.stack([[.53, .010, .100 * s, .060, .057], [.36, -.002, .102 * s, .058, .056, 1.15], [.10, -.004, .105 * s, .043, .042]], m, plate > 1 ? P : o.boots ? X : T, d ? 0 : 1); if (plate && d < 2) K.run(.03, [.455, .575, .058 * s, .142 * s], .085, [.475, .555, .070 * s, .130 * s], plate > 1 ? M : P, '0'); });
+    K.on('foot' + R, () => { if (d < 2) { K.run(-.075, [0, .13, .062 * s, .148 * s], .06, [0, .115, .058 * s, .154 * s], X, d ? '1' : ''); K.run(.06, [0, .095, .058 * s, .154 * s], .19, [0, .042, .070 * s, .148 * s], X, '0'); } else K.run(-.075, [0, .12, .06 * s, .15 * s], .19, [0, .04, .07 * s, .145 * s], X, '2'); }); });
+  manWeapon(K, o.gun, d, {metal: c.gun || X, dark: X});
+}
+// A walking machine that bears arms: thin and long-limbed, or (o.heavy) a barrel of a chest on short legs with guns for forearms.
+function droidSolid(K, d, o) {
+  const {c, heavy} = o, B = c.plate, J = c.dark, M = [...B.slice(0, 3), .85], n = [6, 5, 4, 4][d], m = [4, 4, 3, 3][d];
+  if (d === 3) { K.on('chest', () => K.stack(heavy ? [[1.05, 0, 0, .16, .20], [1.42, 0, 0, .22, .29], [1.75, 0, 0, .09, .10]] : [[1.0, 0, 0, .06, .08], [1.47, -.02, 0, .11, .16]], 4, B, 2)); if (!heavy) K.on('head', () => K.stack([[1.60, .03, 0, .07, .05], [1.83, .0, 0, .08, .06]], 4, B, 3)); K.both(s => { const R = s > 0 ? 'R' : 'L', w = heavy ? .085 : .042; K.on('leg' + R, () => K.stack([[.98, 0, .1 * s, w, w], [.51, .01, .1 * s, w, w]], 3, B, 0)); K.on('shin' + R, () => K.stack([[.53, .01, .1 * s, w, w], [0, .03, .105 * s, w * 1.3, w]], 3, B, 0)); }); if (!heavy) manWeapon(K, o.gun, d, {metal: J, dark: J}); else { K.on('foreR', () => K.stack([[1.22, 0, .21, .07, .07], [.70, 0, .21, .05, .05]], 3, B, 0)); K.on('foreL', () => K.run(-.22, [.76, 1.36, -.315, -.285], .22, [.76, 1.36, -.315, -.285], B)); } return; }
+  K.on('pelvis', () => heavy ? K.stack([[1.14, 0, 0, .13, .15], [.98, 0, 0, .14, .19], [.86, 0, 0, .09, .13]], n, B, 2) : (K.stack([[1.02, 0, 0, .070, .115], [.90, 0, 0, .060, .135]], n, B, 3), d < 2 && K.stack([[1.02, 0, 0, .030, .034], [1.18, 0, 0, .030, .034]], 4, J, 0)));
+  K.on('chest', () => { if (heavy) { K.stack([[1.10, 0, 0, .13, .15], [1.24, .01, 0, .21, .25], [1.42, .01, 0, .235, .285], [1.56, -.01, 0, .17, .21], [1.63, -.02, 0, .08, .10]], n, B, 2); if (!d) { K.both(s => K.run(-.26, [1.22, 1.52, .05 * s, .16 * s], -.17, [1.20, 1.54, .04 * s, .17 * s], J, '1')); K.run(.20, [1.27, 1.36, .08, .17], .262, [1.28, 1.35, .09, .16], M, '0'); } }
+    else { K.stack([[1.16, 0, 0, .060, .075], [1.24, .01, 0, .100, .120], [1.44, -.005, 0, .110, .165], [1.50, -.02, 0, .060, .11]], n, B, 3); if (d < 2) K.stack([[1.49, -.01, 0, .024, .024], [1.62, .0, 0, .022, .022]], 4, J, 0); if (!d) { K.run(-.20, [1.20, 1.44, -.095, .095], -.08, [1.18, 1.46, -.105, .105], J, '1'); K.run(.08, [1.34, 1.40, .03, .10], .125, [1.345, 1.395, .035, .095], M, '0'); } } });
+  if (heavy) K.on('head', () => { K.stack([[1.56, .03, 0, .095, .095], [1.70, .03, 0, .098, .098], [1.765, .01, 0, .055, .060]], n, M); if (d < 2) K.run(.09, [1.640, 1.675, -.070, .070], .135, [1.642, 1.673, -.055, .055], c.eye, '0'); });
+  // The head of the thin one: a drum lying across, a bar of an eye round its front, an ear on one side.
+  if (!heavy) K.on('head', () => { K.stack([[1.600, .02, 0, .060, .055], [1.660, .02, 0, .085, .078], [1.770, .01, 0, .085, .080], [1.835, 0, 0, .050, .050]], n, B); if (d < 2) K.run(.06, [1.695, 1.735, -.060, .060], .112, [1.697, 1.733, -.050, .050], c.eye, '0'); if (!d) K.run(-.04, [1.67, 1.90, -.105, -.080], .02, [1.67, 1.78, -.105, -.080], M); });
+  K.both(s => { const R = s > 0 ? 'R' : 'L', q = heavy ? 1.9 : 1, z = s * (heavy ? .245 : .2);
+    K.on('arm' + R, () => { if (d < 2) K.stack([[1.40, 0, z, .050 * q ** .6, .042 * q ** .6], [1.51, 0, z, .052 * q ** .6, .044 * q ** .6]], n, M, 3); K.stack([[1.47, 0, z, .026 * q, .024 * q], [1.17, 0, .205 * s, .024 * q, .023 * q]], m, B, 0); });
+    K.on('fore' + R, () => { if (heavy && s > 0) { K.stack([[1.24, 0, .205, .060, .058], [1.06, 0, .207, .082, .074], [.88, 0, .210, .070, .064]], n, B); if (d < 2) K.stack([[.90, 0, .21, .036, .036], [.62, 0, .21, .030, .030]], 5, J, 2); } else if (heavy) { K.stack([[1.24, 0, -.205, .056, .054], [.88, 0, -.210, .046, .044]], m, B, 3); K.run(-.22, [.76, 1.36, -.315, -.285], .22, [.76, 1.36, -.315, -.285], d ? B : M); if (!d) K.run(-.16, [.83, 1.29, -.335, -.310], .16, [.83, 1.29, -.335, -.310], B); } else { K.stack([[1.19, 0, .205 * s, .030, .028], [.94, 0, .210 * s, .022, .021]], m, B, 1); if (d < 2) K.run(-.022, [.82, .94, .195 * s, .222 * s], .030, [.80, .93, .195 * s, .222 * s], J, ''); } });
+    const w = heavy ? .066 : .036; K.on('leg' + R, () => { if (d < 2) K.stack([[.89, 0, .098 * s, w * 1.35, w * 1.2], [.99, 0, .098 * s, w * 1.35, w * 1.2]], n, J, 3); K.stack([[.95, 0, .098 * s, w * .9, w * .9], [.78, .006, .1 * s, w * 1.25, w * 1.1], [.51, .010, .100 * s, w * .8, w * .8]], m, B, 0); });
+    K.on('shin' + R, () => { if (d < 2) K.stack([[.47, .010, .1 * s, w * 1.1, w * 1.1], [.55, .010, .1 * s, w * 1.1, w * 1.1]], n, J, 3); K.stack([[.51, .010, .1 * s, w * .8, w * .8], [.36, .0, .102 * s, w * 1.25, w * 1.1], [.08, -.004, .105 * s, w * .7, w * .7]], m, B, 0); });
+    K.on('foot' + R, () => { const f = heavy ? .062 : .042; K.run(-.085, [0, .09, .105 * s - f, .105 * s + f], .16, [0, .035, .105 * s - f, .105 * s + f], J, d ? '2' : ''); }); });
+  if (!heavy) manWeapon(K, o.gun, d, {metal: J, dark: J});
+}
+const MC = {moss: [.30, .34, .28], coal: [.15, .16, .18], iron: [.33, .37, .41], ash: [.47, .51, .54], olive: [.33, .34, .27], drab: [.26, .26, .20], sand: [.52, .46, .36], pale: [.80, .80, .77], khaki: [.50, .44, .33], brown: [.34, .27, .20], blue: [.26, .33, .44], skin: [.68, .52, .42], cloth: [.42, .35, .27], glass: [.95, .62, .25], black: [.10, .11, .12], rust: [.50, .40, .30], slate: [.30, .33, .38]};
+const SHOCK = {helm: 'shut', plate: 2, big: 1.14, coat: 1, c: {cloth: MC.coal, plate: MC.iron, helm: MC.iron, dark: MC.black, eye: MC.glass, pack: MC.coal}}, LINE = {helm: 'brim', coat: 1, boots: 1, c: {cloth: MC.olive, helm: MC.drab, dark: MC.coal, face: MC.skin, scarf: MC.drab, pack: MC.brown, kit: MC.brown}}, RANGER = {helm: 'high', plate: 1, big: .98, pouch: [-.13, -.04, .05, .14], c: {cloth: MC.sand, plate: MC.moss, helm: MC.sand, dark: MC.coal, face: MC.skin, scarf: MC.blue, pack: MC.khaki, kit: MC.brown}}, PARTISAN = {helm: 'cap', c: {cloth: MC.cloth, helm: MC.brown, dark: MC.coal, face: MC.skin, scarf: MC.khaki, pack: MC.brown, kit: MC.brown}}, THIN = {c: {plate: MC.rust, dark: MC.coal, eye: MC.glass}};
+// The kinds, by name: what builds them, how tall they stand (m). The third of each army carries its heavy weapon, the second leads.
+const MAN_KINDS = {shock: [manSolid, {...SHOCK, pack: 'box', gun: 'carbine'}, 1.86], shockLead: [manSolid, {...SHOCK, cape: 1, gun: 'pistol'}, 1.90], shockGun: [manSolid, {...SHOCK, big: 1.2, pack: 'ammo', gun: 'heavy'}, 1.90],
+  line: [manSolid, {...LINE, pack: 'roll', gun: 'rifle'}, 1.80], lineLead: [manSolid, {...LINE, helm: 'peak', c: {...LINE.c, helm: MC.olive}, gun: 'pistol'}, 1.82], lineGun: [manSolid, {...LINE, pack: 'ammo', gun: 'heavy'}, 1.82],
+  ranger: [manSolid, {...RANGER, pack: 'box', gun: 'short'}, 1.82], rangerLead: [manSolid, {...RANGER, pack: 'tall', gun: 'short'}, 1.82], rangerGun: [manSolid, {...RANGER, big: 1.04, pack: 'ammo', gun: 'heavy'}, 1.84],
+  partisan: [manSolid, {...PARTISAN, pack: 'roll', gun: 'rifle'}, 1.78], partisanLead: [manSolid, {...PARTISAN, coat: 1, gun: 'pistol'}, 1.80], partisanGun: [manSolid, {...PARTISAN, pack: 'ammo', gun: 'heavy'}, 1.80],
+  droid: [droidSolid, {...THIN, gun: 'carbine'}, 1.90], droidLead: [droidSolid, {...THIN, c: {...THIN.c, plate: MC.sand}, gun: 'pistol'}, 1.96], droidHeavy: [droidSolid, {heavy: 1, c: {plate: MC.slate, dark: MC.black, eye: MC.glass}}, 1.95]};
+// How far a level's surface is from the near one's, in metres (nine corners of ten lie nearer; measured in tests/ground-soldiers-2026-12-27.cjs).
+const MAN_ERROR = [0, .022, .045, .09];
+// SOLDIERS[kind]: {size: height, levels: [{data: FIGURE_VERTEX numbers a point (x, y, z, bone, normal, 0, colour, how much of it is the army's), n: points, tris, errorM}]}, made when first asked for.
+const SOLDIERS = {}; for (const [k, [make, o, H]] of Object.entries(MAN_KINDS)) { let made = null; Object.defineProperty(SOLDIERS, k, {enumerable: true, get: () => made || (made = (() => { const levels = []; for (let d = 0; d < MAN_ERROR.length; d++) { const K = soldierKit(d); make(K, d, o); const data = K.out(); levels.push({data, n: data.length / FIGURE_VERTEX, tris: data.length / FIGURE_VERTEX / 3, errorM: MAN_ERROR[d]}); } return Object.freeze({size: H, levels}); })())}); } Object.freeze(SOLDIERS);
+// The level a soldier is drawn at from so far (m), by the vehicles' rule (turretFarMesh): the coarsest that is less than LOD_SWITCH_PX off on the screen. was: the one it has, kept a little longer; k: how many times more may be off where a device is short of time.
+function soldierLevel(kind, dist, focal, was = -1, k = 1) { const l = SOLDIERS[kind].levels; for (let i = l.length - 1; i > 0; i--) if (l[i].errorM * focal / Math.max(1, dist) < LOD_SWITCH_PX * k * (was >= i ? 1.12 : 1)) return i; return 0; }
+// d of a list for setSoldiers holds FIGURE_STRIDE numbers for each man: 0–2 the place under him (from the view's origin), 3–5 forward (level), 6–8 the ground's normal there (his feet, or all of him when he lies, follow it), 9 his height (m), 10 how far his aim is
+// raised (rad), 11 –, 12–14 his army's colour, 15 and 16 two poses (rows of soldierPoses, with the way to the next), 17 how much of the second, 18 –, 19 fade (1 there … 0 gone).
+const GLSL_MAN = `attribute vec4 aI;attribute vec4 aJ;attribute vec4 aK;attribute vec4 aM;attribute vec4 aN;uniform highp sampler2D uPose;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uUp;uniform vec3 uSun;uniform float uPix;uniform float uH;uniform float uR;uniform float uMist;
+vec4 bone1(float b,float k,float row){return texture2D(uPose,vec2((b*3.0+k+0.5)/64.0,(row+0.5)/256.0));}
+vec4 bone2(float b,float k,float f){float r=floor(f),t=f-r;vec4 v=bone1(b,k,r);return t>0.002?mix(v,bone1(b,k,r+1.0),t):v;}
+vec4 bone(float b,float k){vec4 v=bone2(b,k,aM.w);return aN.y>0.002?mix(v,bone2(b,k,aN.x),aN.y):v;}
+vec3 posed(vec4 a,float b,float k){vec4 x=bone(b,0.0),y=bone(b,1.0),z=bone(b,2.0);return vec3(dot(x,a),dot(y,a),dot(z,a));}
+// All above the waist, and what is held, is raised with the aim about the joint of the chest.
+vec3 aimed(vec3 p,vec3 at){float c=cos(aK.z),s=sin(aK.z);vec3 q=p-at;return at+vec3(q.x*c-q.y*s,q.x*s+q.y*c,q.z);}
+float high(){return aK.y*clamp(${FIGURE_PIXELS.toFixed(2)}*uPix*length(aI.xyz-uEye)/aK.y,1.0,2.5);}
+mat3 ways(){vec3 f=normalize(vec3(aI.w,aJ.xy));return mat3(f,uUp,cross(f,uUp));}
+// How much higher the ground is at a place beside him, by its slope.
+float slope(vec3 way){vec3 n=vec3(aJ.zw,aK.x);return clamp(-dot(n,way)/max(0.3,dot(n,uUp)),-1.2*length(way),1.2*length(way));}
+float hazed(vec3 w){float d=length(w),y=max(0.0,uH+dot(w,uUp)+dot(w,w)/(2.0*uR)),x=(uH-y)/8000.0;return uMist>0.0?1.0-exp(-d*exp(-y/8000.0)*(abs(x)<0.01?1.0-x*0.5:(1.0-exp(-x))/x)/uMist):0.0;}`;
+const VS_MAN = `attribute vec4 aPos;attribute vec4 aNor;attribute vec4 aTint;${GLSL_MAN}
+uniform vec3 uL1;uniform vec3 uL2;uniform vec3 uC1;uniform vec3 uC2;uniform vec3 uSky;uniform vec3 uGnd;uniform vec3 uSunCol;uniform vec3 uHaze;uniform vec2 uDay;varying vec3 vA;varying vec3 vS;varying vec4 vH;varying vec4 vW;
+${GLSL_LOWSKY}
+void main(){float b=aPos.w;vec3 p=posed(vec4(aPos.xyz,1.0),b,0.0),n=posed(vec4(aNor.xyz,0.0),b,0.0);if(aK.z!=0.0&&(b>0.5&&b<6.5||b>12.5)){p=aimed(p,posed(vec4(0.0,${(1.14).toFixed(2)},0.0,1.0),1.0,0.0));n=aimed(n,vec3(0.0));}
+ float k=high()/${MAN.H.toFixed(2)},low=1.0-smoothstep(0.30,0.95,p.y);mat3 B=ways();p*=k;vec3 side=B*vec3(p.x,0.0,p.z),at=aI.xyz+side+uUp*(p.y+slope(side)*low),N=normalize(B*n),c=mix(aTint.rgb,aM.rgb,aTint.a);c*=c;vW=vec4(at-uEye,aN.w);
+ vA=c*(mix(uGnd,uSky,dot(N,uUp)*0.5+0.5)*uDay.x*(0.72+0.28*smoothstep(0.0,1.1,p.y))+uC2*max(dot(N,uL2),0.0));vS=c*uC1*max(dot(N,uL1),0.0)*uDay.y;
+ vH=uMist>0.0?vec4(hazeAt(normalize(vW.xyz),uUp,uSun,uSunCol,uHaze,dayOf(uUp,uSun)),hazed(vW.xyz)):vec4(0.0);gl_Position=uVP*vec4(at,1.0);}`;
+// His shadow: six rounded bars (trunk and head, thighs, shins, weapon) seen along the sun's light on the ground at his feet, in one square; nothing is darkened twice.
+const MAN_BARS = [[0, [0, .80, 0], 2, [0, 1.72, 0], .15], [7, [0, .90, .095], 7, [.01, .51, .1], .070], [8, [.01, .51, .1], 9, [.05, .05, .105], .052], [10, [0, .90, -.095], 10, [.01, .51, -.1], .070], [11, [.01, .51, -.1], 12, [.05, .05, -.105], .052], [13, [-.15, 1.2, 0], 13, [.45, 1.22, 0], .035]];
+const VS_MAN_SHADE = `attribute vec2 aC;${GLSL_MAN}
+varying vec4 vB0;varying vec4 vB1;varying vec4 vB2;varying vec4 vB3;varying vec4 vB4;varying vec4 vB5;varying vec4 vW;varying vec3 vG;
+vec2 lies(float b,vec3 p,vec3 s,float k){vec3 q=posed(vec4(p,1.0),b,0.0)*k;vec2 g=q.xz-s.xz*(max(0.0,q.y)/s.y),a=length(s.xz)>0.001?normalize(s.xz):vec2(1.0,0.0);return vec2(dot(g,a)*s.y,dot(g,vec2(-a.y,a.x)));}
+void main(){float k=high()/${MAN.H.toFixed(2)};vec3 s=uSun*ways();float on=smoothstep(0.0,0.10,s.y);s.y=max(s.y,0.27*length(s.xz));s=normalize(s);/* never longer than some four times his height */
+ ${MAN_BARS.map(([a, p, b, q], i) => `vB${i}=vec4(lies(${a.toFixed(1)},vec3(${p.map(v => v.toFixed(3))}),s,k),lies(${b.toFixed(1)},vec3(${q.map(v => v.toFixed(3))}),s,k));`).join('')}
+ vec2 lo=min(min(min(vB0.xy,vB0.zw),min(vB2.xy,vB2.zw)),min(min(vB4.xy,vB4.zw),min(vB5.xy,vB5.zw))),hi=max(max(max(vB0.xy,vB0.zw),max(vB2.xy,vB2.zw)),max(max(vB4.xy,vB4.zw),max(vB5.xy,vB5.zw)));vec2 m=mix(lo-0.2*k,hi+0.2*k,aC*0.5+0.5),a=length(s.xz)>0.001?normalize(s.xz):vec2(1.0,0.0);
+ vG=vec3(m,k);m.x/=s.y;vec3 side=ways()*vec3(a*m.x+vec2(-a.y,a.x)*m.y,0.0).xzy,to=aI.xyz+side+uUp*slope(side)-uEye;vW=vec4(to,aN.w*on*(1.0-hazed(to)));
+ // A little nearer to the eye than it lies, on the same line of sight, so that the ground's own unevenness does not cover it.
+ gl_Position=uVP*vec4(uEye+to*(1.0-min(0.25,0.3/length(to)+0.002)),1.0);}`;
+const FS_MAN_SHADE = GLSL_FIGURE_F + `uniform vec3 uDark;varying vec4 vB0;varying vec4 vB1;varying vec4 vB2;varying vec4 vB3;varying vec4 vB4;varying vec4 vB5;varying vec3 vG;
+float bar(vec4 b,float r){vec2 p=vG.xy-b.xy,d=b.zw-b.xy;return length(p-d*clamp(dot(p,d)/max(1e-6,dot(d,d)),0.0,1.0))-r*vG.z;}
+void main(){float d=${MAN_BARS.map((q, i) => `bar(vB${i},${q[4].toFixed(3)})`).reduce((p, q) => `min(${p},${q})`)};if(d>0.03)discard;gl_FragColor=vec4(mix(vec3(1.0),uDark,vW.w*(1.0-smoothstep(-0.03,0.03,d))*ships()),1.0);}`;
+// [{m: kind, l: level, n: how many, d}]: what drawSoldiers puts into every picture from now on; [] clears.
+Renderer.prototype.setSoldiers = function (list) {
+  const gl = this.gl, F = this.men || (this.men = {n: 0, sets: [], mesh: {}, quad: null, pose: null}); F.n = 0; if (!list?.length || !gl || this.disposed || gl.isContextLost() || !this.canSoldiers()) return;
+  for (const {m, l, n, d} of list) { const k = Math.min(n | 0, Math.floor((d?.length || 0) / FIGURE_STRIDE)); if (!(k > 0) || !SOLDIERS[m]?.levels[l]) continue; const S = F.sets[F.n] || (F.sets[F.n] = {b: gl.createBuffer()}); S.m = m; S.l = l; S.n = k; F.n++; gl.bindBuffer(gl.ARRAY_BUFFER, S.b); gl.bufferData(gl.ARRAY_BUFFER, d.length === k * FIGURE_STRIDE ? d : d.subarray(0, k * FIGURE_STRIDE), gl.DYNAMIC_DRAW); }
+};
+// Can this device draw them? (instanced drawing, a texture of plain numbers read where the corners are placed, the program; asked once)
+Renderer.prototype.canSoldiers = function () {
+  const gl = this.gl; if (!gl || this.disposed || gl.isContextLost() || !this.canFigures()) return false; if (this.pman === undefined) { this.pman = null; try { if (gl.getExtension('OES_texture_float') && gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS) > 0) this.pman = compile(gl, VS_MAN, FS_FIGURE); } catch (e) { console.error(e); } } return !!this.pman;
+};
+Renderer.prototype.dropSoldiers = function () { const F = this.men, gl = this.gl; if (!F) return; for (const S of F.sets) gl.deleteBuffer(S.b); for (const M of Object.values(F.mesh)) gl.deleteBuffer(M); if (F.quad) gl.deleteBuffer(F.quad); if (F.pose) gl.deleteTexture(F.pose); this.men = null; };
+Renderer.prototype.drawSoldiers = function (m, opt, shade) {
+  const F = this.men, X = this.inst, gl = this.gl; if (!F?.n || !X || !this.canSoldiers()) return; const Q = figureScene(this, m, opt, shade), T = soldierPoses();
+  gl.activeTexture(gl.TEXTURE3); if (!F.pose) { F.pose = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, F.pose); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, T.W, T.H, 0, gl.RGBA, gl.FLOAT, T.data); for (const k of ['TEXTURE_MIN_FILTER', 'TEXTURE_MAG_FILTER']) gl.texParameteri(gl.TEXTURE_2D, gl[k], gl.NEAREST); for (const k of ['TEXTURE_WRAP_S', 'TEXTURE_WRAP_T']) gl.texParameteri(gl.TEXTURE_2D, gl[k], gl.CLAMP_TO_EDGE); } else gl.bindTexture(gl.TEXTURE_2D, F.pose); gl.activeTexture(gl.TEXTURE0);
+  const each = (q, f) => { Q.at(q, 'uPose', 'uniform1i', 3); for (let i = 0; i < F.n; i++) { const S = F.sets[i]; gl.bindBuffer(gl.ARRAY_BUFFER, S.b); FIGURE_WAYS.forEach((k, j) => { if (q.a[k] >= 0) gl.vertexAttribPointer(q.a[k], 4, gl.FLOAT, false, FIGURE_STRIDE * 4, j * 16); }); f(S); } };
+  const s = Q.shadows && Q.program('pmanShade', VS_MAN_SHADE, FS_MAN_SHADE); if (s) { if (!F.quad) { F.quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, F.quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW); } Q.under(s); gl.enableVertexAttribArray(s.a.aC); gl.bindBuffer(gl.ARRAY_BUFFER, F.quad); gl.vertexAttribPointer(s.a.aC, 2, gl.FLOAT, false, 0, 0); each(s, S => X.drawArraysInstancedANGLE(gl.TRIANGLES, 0, 6, S.n)); Q.end(s, ['aC']); }
+  const p = this.pman, own = ['aPos', 'aNor', 'aTint']; Q.over(p); for (const k of own) gl.enableVertexAttribArray(p.a[k]); this.menDrawn = 0;
+  each(p, S => { const M = SOLDIERS[S.m].levels[S.l], key = S.m + S.l; let b = F.mesh[key]; if (!b) { b = F.mesh[key] = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, M.data, gl.STATIC_DRAW); } gl.bindBuffer(gl.ARRAY_BUFFER, b); own.forEach((k, j) => gl.vertexAttribPointer(p.a[k], 4, gl.FLOAT, false, FIGURE_VERTEX * 4, j * 16)); X.drawArraysInstancedANGLE(gl.TRIANGLES, 0, M.n, S.n); this.menDrawn += M.tris * S.n; }); Q.end(p, own);
+};
+// ---------- end of soldiers ----------
+
+return {linkSpans, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, flapPose};
 })();
 

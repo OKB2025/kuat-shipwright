@@ -1,6 +1,11 @@
 # Recusant and Munificent model-cut guns
 
-The guns described here are cut from the supplied 3D models that the two examples are measured from:
+> **2026-12-27: none of these shapes is in the game any more.** On 2026-12-17 the user's R24 turret sheet
+> (`assets/source/turrets-r24/KUAT_73_R24.json.gz`, groups 41 to 44) replaced the models of `munBow`, `munTwin`, `recKeel`
+> and `recProw`, and `recTwin` was removed ([r24-turret-models-2026-12-17.md](r24-turret-models-2026-12-17.md)). See
+> [Where the shapes come from now](#where-the-shapes-come-from-now-2026-12-27). What follows records how the guns were first made.
+
+The guns described here were cut from the supplied 3D models that the two examples were then measured from:
 
 - The Recusant: "Star Wars: The Clone Wars Recusant (S3E2 style)" by lolqeeeeeeeeee, CC BY-NC 4.0.
 - The Munificent: "Munificent Class Star Frigate" by SomeGuyUsingBlender, CC BY 4.0.
@@ -62,12 +67,15 @@ between the turrets. Plates take no fittings, so the turrets hang from small mou
 ## Rebuilding
 
 ```sh
-python3 scripts/build-recusant-guns.py --check      # source: assets/source/recusant-s3e2/
+python3 scripts/build-recusant-guns.py --check      # source: assets/source/recusant-s3e2/ (deleted on 2026-12-26: no longer runs)
 python3 scripts/build-munificent-guns.py --check    # source: assets/source/munificent/ (place the supplied model there)
 node --test tests/recusant-munificent-guns.cjs
 ```
 
 The Munificent source model (19 MB) is not kept in the repository. The registered asset records its SHA-256.
+The Recusant source model (`assets/source/recusant-s3e2/`) was deleted on 2026-12-26 at the user's word: the bundled
+Recusant is the user's own rebuild from official pictures, and the guns cut from the model have since been replaced by
+the shapes of the R24 sheets. It can still be found in the repository's history.
 
 ## Bow guns without a room, and the Munificent's bow bulkhead (2026-12-22)
 
@@ -80,3 +88,31 @@ User: 「円柱のない艦首砲などは内部区画は無しにして、ミ�
   request; every other part is as in the user's file. No structure comes loose.
   The user's R68 design, which took its place on 2026-12-24 ([examples-reset-2026-12-05.md](examples-reset-2026-12-05.md)), has the
   same part again; it was taken out in the same way.
+
+## Where the shapes come from now (2026-12-27)
+
+Checked before the old model's name is taken off anything, because its licence (CC BY-NC 4.0) asks for the author's name
+wherever something of the model is used.
+
+- **Registered models** (`data/reference.js`): the `source` of `rec_prow_heavy`, `rec_keel_twin`, `mun_bow_twin` and
+  `mun_ventral_twin50` is "User-supplied R24 turret sheet KUAT_73_R24.json", groups 44, 43, 41 and 42.
+  The shapes are others than before (`assets/source/turrets-r24/replaced-models.json` has the old ones):
+
+  | Model | Before: size (m), triangles | Now: size (m), triangles |
+  | --- | --- | --- |
+  | `rec_prow_heavy` | 160.6 × 14.3 × 33.7, 760 | 158.0 × 16.7 × 30.1, 1,214 |
+  | `rec_keel_twin` | 31.6 × 2.0 × 7.6, 312 | 77.3 × 28.4 × 22.1, 1,295 |
+  | `mun_bow_twin` | 86.3 × 31.7 × 31.3, 4,678 | 125.5 × 44.5 × 49.3, 3,575 |
+  | `mun_ventral_twin50` | 20.5 × 18.8 × 14.3, 1,645 | 26.1 × 9.6 × 15.5, 1,158 |
+
+- **The Recusant's parts against the old model**: the model was taken out of the repository's history, and the points of each of its
+  412 connected pieces (12 points or more) were compared with those of each part, scaled to its own box, mirrored and
+  turned in every way. Of the 13 parts of sheets 43 and 44 and the 313 such mesh parts of the bundled Recusant, none
+  matches a piece of the model. As a control, 80 pieces of the model itself, stretched, mirrored, turned and
+  disturbed by 0.01 %: 71 were found.
+- **The Munificent's source model** is not kept, so its guns could only be compared by the records above.
+- **The author's name on the design screen** (`SEPARATIST_EXAMPLES`) shows only on a design that carries `reference`. The
+  bundled Recusant carries none. Older saved designs that do were measured on the model, so the name stays for them.
+- **Not changed**: the `evidence` words of `recProw` and `recKeel` ("shape from the supplied Recusant-class model"). They are shown
+  nowhere, and the rows of `FITS` are part of the key of the examples' stored figures: a changed word puts the figures of all
+  bundled designs out of use. They are to be put right with the next change that has those rows made again (a new gun does).

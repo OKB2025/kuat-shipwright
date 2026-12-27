@@ -72,7 +72,7 @@ test('the design\'s cruise figure is held to the lane\'s 140 km/s, with the rang
  /* a design whose fuel-best cruise is under the control is not marked */
  const lo=C.designCruise(design().profile,{capacityKnown:true,capacityJ:S.fuel.capacityJ*1e-4});if(lo&&lo.freeSpeedMps<=T.laneSpeedMps){assert.equal(lo.controlled,false);assert.equal(lo.speedMps,lo.freeSpeedMps);}
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),en=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8');
- for(const k of ['巡航速度（停止力なし・管制）','跳躍禁止圏','管制速度まで減速中']){assert.ok(app.includes(k),'app.js: '+k);assert.ok(en.includes(k),'lang-en.js: '+k);}
+ for(const k of ['巡航速度（停止力なし・管制）','ジャンプ禁止圏','管制速度まで減速中']){assert.ok(app.includes(k),'app.js: '+k);assert.ok(en.includes(k),'lang-en.js: '+k);}
  assert.match(app,/C\.jumpExclusionRings\(/,'the maps draw the zone from the Core\'s rings');
 });
 
@@ -383,8 +383,8 @@ test('B: outside the zone a ship that is not lifted is under the control too: ov
 
 test('B: the screens name the reason, and the trial\'s control is lifted only once the drive is charged',()=>{
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),en=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8');
- assert.match(app,/'jump-exclusion':'跳躍禁止圏から離脱中'/);assert.match(app,/rd\?\.reason === 'jump-exclusion'\) return `発進準備 · 跳躍禁止圏から離脱中 → \$\{to\}`/);assert.match(app,/u\.barred && u\.barred !== 'jump-exclusion'/,'leaving the zone is not shown as a refusal');
- assert.match(en,/"跳躍禁止圏から離脱中": "Leaving the jump-exclusion zone"/);assert.match(app,/sp\.readiness\?\.reason === 'jump-exclusion'\) return \{phase: 'spool', text: `跳躍禁止圏から離脱中 · /,'the follow view names it too (regression review: it said 充填中 · あと 0 秒)');assert.match(en,/"跳躍禁止圏から離脱中 · \{0\}へ"/);assert.match(en,/"発進準備 · 跳躍禁止圏から離脱中 → \{0\}"/);
+ assert.match(app,/'jump-exclusion':'ジャンプ禁止圏から離脱中'/);assert.match(app,/rd\?\.reason === 'jump-exclusion'\) return `発進準備 · ジャンプ禁止圏から離脱中 → \$\{to\}`/);assert.match(app,/u\.barred && u\.barred !== 'jump-exclusion'/,'leaving the zone is not shown as a refusal');
+ assert.match(en,/"ジャンプ禁止圏から離脱中": "Leaving the jump-exclusion zone"/);assert.match(app,/sp\.readiness\?\.reason === 'jump-exclusion'\) return \{phase: 'spool', text: `ジャンプ禁止圏から離脱中 · /,'the follow view names it too (regression review: it said 充填中 · あと 0 秒)');assert.match(en,/"ジャンプ禁止圏から離脱中 · \{0\}へ"/);assert.match(en,/"発進準備 · ジャンプ禁止圏から離脱中 → \{0\}"/);
  assert.match(app,/trial\.jump&&\(trial\.jump\.phase!=='spool'\|\|C\.hyperCharged\(unit\)>=1\)/);
 });
 
