@@ -5,7 +5,7 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),rea
 for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(read(f),cx,{filename:f});
 const {C,R,F}=vm.runInContext('({C:Core,R:Rts,F:YardFleetData})',cx),near=(a,b,e,what)=>assert.ok(Math.abs(a-b)<=e,`${what} ${a} != ${b}`),copy=v=>JSON.parse(JSON.stringify(v));
 const source=k=>JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/examples/'+k+'.json.gz')))),prepared=k=>{cx.raw=zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',k,'prepared.json.gz'))).toString();return vm.runInContext('JSON.parse(raw).profile',cx);};
-const SHIPS={vindicator:{fits:{single40:4,quad200:11,pd:20},engines:5,gen:4,air:72,TT:120},enforcer:{fits:{triple25F:4,quad500:3,ionL500MT:6,pd:14},engines:6,gen:5,air:36,TT:191}};
+const SHIPS={vindicator:{fits:{single40:4,quad200:11,pd:14},engines:5,gen:4,air:72,TT:120},enforcer:{fits:{triple25F:4,quad500:3,ionL500MT:6,pd:10},engines:6,gen:5,air:36,TT:191}};
 
 test('the frigate-size triple turret is the listed 25 TT triple at .63 of its size, offered to every design',()=>{
  const line=read('js/app.js').split('\n').find(l=>l.startsWith('const WEAPONS = [')),en=read('js/lang-en.js'),a=C.FITS.triple25,b=C.FITS.triple25F,A=C.REFERENCE_ASSETS[a.asset],B=C.REFERENCE_ASSETS[b.asset],k=.63;
@@ -13,7 +13,7 @@ test('the frigate-size triple turret is the listed 25 TT triple at .63 of its si
  for(const t of [b.name,b.short,b.desc])assert.ok(en.includes(JSON.stringify(t)+':'),'in English: '+t);
  A.size.forEach((v,i)=>near(B.size[i],v*k,1e-9,'size '+i));near(b.fm,33.6,.1,'length');assert.ok(b.mass<a.mass*k,'lighter');near(b.cost/a.cost,k**3,1e-3,'price');near(b.crew,a.crew*k**3,.5,'crew');
  A.barrelCenters.forEach((q,i)=>{near(B.barrelCenters[i].boreRadiusM,q.boreRadiusM*k,1e-9,'bore');q.muzzle.forEach((v,j)=>near(B.barrelCenters[i].muzzle[j],v*k,1e-9,'muzzle'));});
- assert.equal(b.tt,a.tt,'the same shot');assert.ok(b.gunRule.rangeM<a.gunRule.rangeM,'a shorter barrel reaches less far');assert.equal(B.v,A.v,'the mesh is the listed gun\'s own');
+ assert.equal(b.tt,a.tt,'the same shot');assert.ok(b.gunRule.rangeM<a.gunRule.rangeM,'a shorter barrel reaches less far');assert.ok(A.data&&B.data===A.data,'the mesh is the listed gun\'s own');
 });
 
 for(const [key,want] of Object.entries(SHIPS))test(key+': guns of the weapon list, engines, generation, craft and troops of the notes, on the hull the Immobilizer 418 has',()=>{
@@ -23,7 +23,7 @@ for(const [key,want] of Object.entries(SHIPS))test(key+': guns of the weapon lis
  assert.deepEqual(n,want.fits);assert.equal(d.parts.filter(p=>p.k==='engine').length,want.engines);
  for(const list of ['parts','fits'])for(const p of d[list])if(C.techGenCarrier(list,p))assert.equal(p.techGen,want.gen,p.label||p.k);
  assert.equal(d.plannedAir.reduce((t,w)=>t+w.count,0),want.air);assert.equal(d.plannedGround.reduce((t,w)=>t+w.count,0),576);
- near(row.p.len,o.p.len,.5,'length');near(row.p.width,o.p.width,4,'width');near(row.p.accel/9.80665*100/* the battle's metres are a hundredth */,3000,300,'acceleration (G)');
+ assert.equal(row.model.modelKey,C.profileModelKey(C.storedKinds(row.model)),'its stored figures are in use');near(row.p.len,o.p.len,.5,'length');near(row.p.width,o.p.width,4,'width');near(row.p.accel/9.80665*100/* the battle's metres are a hundredth */,3000,300,'acceleration (G)');
  const P=prepared(key);near(P.grid.P/4.184e21,want.TT,6,'reactor output, TT/s');
  assert.deepEqual(copy(C.EXAMPLE_DOCTRINES[key]),{type:'heavyFrigate',roles:['utility']});assert.deepEqual(copy(C.EXAMPLE_DOCTRINES.immobilizer418),{type:'heavyFrigate',roles:['interdictor']});
 });

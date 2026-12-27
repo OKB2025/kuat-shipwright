@@ -870,16 +870,16 @@
   },
   "enforcer": {
    "combat": {
-    "sha256": "e556f7599d7b85a12c2a61204977bd3aebb447e2ae7156379ddc0a25deb6eff5"
+    "sha256": "0526ef5c7c27e6ab469ce50a29c03362dbf5e3eaeea1bb3ebfbe1b29eb5498b5"
    },
    "design": {
-    "sha256": "47247b8eaa1bc51b417891c903741787b18e007be38c32a030740c6f10b4c627",
-    "jsonSha256": "5864b05bbbf4cb54db99c1fd5c36a4f28abfad80ae1bc3fc67067640e611ad8c",
-    "blueprintSha256": "7ed20c016bcf42f2cc9dd7d8633c5be7df02c2f036c2b740934c3d81cf1131cd"
+    "sha256": "0a4d3ac782e3b202229027d7ea8d55142dcb78aab2cef61886a36422dc8c4e31",
+    "jsonSha256": "cbe5354e794120717fae9fa71278d8eed6a11f4646f445a295075e3c1f78dec1",
+    "blueprintSha256": "12b4037ccad618095f9caf2cfee69bf446ea149148e2348ffc53a7e4c6aaae91"
    },
    "prepared": {
-    "sha256": "3fb11cb42e56935cfb14063d5f396631bbabd24e733c313e90f694a5f08f13ea",
-    "jsonSha256": "b6f8f769440f78efb2b398a10c799d96c789f04c185f16c6475e2859fa618e48"
+    "sha256": "287cf0ac2919db176cbfae841cf42eb8fc3be6fe272fea1233672f1861e13d69",
+    "jsonSha256": "acd281d550e1ff0dae0edc187330028d534c0b0b57119f47a73bacf9f0b50c6d"
    },
    "listing": {
     "name": "Enforcer-class Picket Cruiser",
@@ -2234,16 +2234,16 @@
   },
   "vindicator": {
    "combat": {
-    "sha256": "9ea6d9456de237168954f9f5c399a81b89d233c817779d71494ce4da768d9ad0"
+    "sha256": "c607713ac79d695441d93c8d3f0ac2794b95b4913944befecf7c558597591771"
    },
    "design": {
-    "sha256": "6893f1f83b969455db534b220f9c9d714cd2c7e3bab2b0959acf59f8aede4b56",
-    "jsonSha256": "c3304928c00c488d757d23351a690a598b94d596f1633f8f58214bf49180cf67",
-    "blueprintSha256": "f797014e3315526e2e6ab23dfe418cfedab831076ba93ebd2fc22d33ceaf07d4"
+    "sha256": "e28e1d383fa72f5a45ce9c9dc97b7ffbfe7fb0a4792b0adbdabeb6ad6f285048",
+    "jsonSha256": "3013585a326c156417016a25c8b35a1c08efddff28bb4c6f9127d10cbf66f0ed",
+    "blueprintSha256": "1b7be0a3c0c973de0440ffd3e0887542f06e1cdb882966e3475a9675f2088a69"
    },
    "prepared": {
-    "sha256": "da3d60db502eb93f7d1bfbd391a4e89ce96e60fd05c1801cbbcdb1ddfac5009f",
-    "jsonSha256": "3c62a0753626b434abb0d65e21b347d6535ffb77b9d371fdff108ecfad5a07a3"
+    "sha256": "9ceb71656463e86fffd8c5b3ddfbf0d977bd9a3c437730a708b3d9f5419eae58",
+    "jsonSha256": "fc1b227cc6e13a93f1f0fa2d548585d4a823e6181481c6c2d866697fbaf8e61b"
    },
    "listing": {
     "name": "Vindicator-class Heavy Cruiser",

@@ -10220,9 +10220,10 @@ const R24_LAUNCHER_KEYS=Object.freeze(R24_LAUNCHERS.map(r=>r[0]));
 // size, the barrels and the gunhouse follow the scale, and with them speed and reach, rate and heat (applyGunRules), mass, crew and price (by the cube); the shot stays.
 // triple25F: sheet 54 stands 53 m long; the same turret on Fractalsponge's Enforcer, whose commissioner gives it 25 TT a barrel, measures 34 m
 // (docs/vindicator-enforcer-2026-12-27.md).
+// It takes the R24 sheets' turrets (barrels and a turret room of their own); a gun whose barrels are lengthened after loading (reshapeGunBarrels) needs that done to its copy too.
 function scaledGunAsset(a,k){
  const len=v=>Array.isArray(v)?v.map(len):Number.isFinite(v)?v*k:v,pick=(o,keys)=>Object.fromEntries(keys.filter(q=>o[q]!=null).map(q=>[q,len(o[q])]));
- return {...a,...pick(a,['c','size','bounds','mount','muzzlePoints','elevationPivot','drivePivots','supportStandHeightM','maxQuantizationErrorM']),meshVolumeM3:a.meshVolumeM3*k**3,
+ return {...a,...pick(a,['c','size','bounds','mount','muzzlePoints','elevationPivot','drivePivots','supportStandHeightM','maxQuantizationErrorM','sphereCenterM','sphereRadiusM','traversePivot']),meshVolumeM3:a.meshVolumeM3*k**3,
   ...(a.lod?{lod:{...a.lod,...pick(a.lod,['errorM'])}}:{}),
   barrelCenters:a.barrelCenters.map(b=>({...b,...pick(b,['root','muzzle','centerM','outerRadiusM','boreRadiusM','muzzleRecessM','exposedStartX','fullLengthM','measuredTubeLengthM','photoVisibleReachM'])})),
   turretCompartment:{...a.turretCompartment,volumeM3:a.turretCompartment.volumeM3*k**3,convexes:a.turretCompartment.convexes.map(c=>({...c,verticesM:len(c.verticesM),volumeM3:c.volumeM3*k**3}))}};
