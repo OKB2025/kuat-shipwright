@@ -13146,3 +13146,25 @@ Object.assign(root.KS_EN.terms,{
   "ブレードウィング（爆撃）": "Blade Wing (Bomber)"
  });
 })(typeof window!=='undefined'?window:globalThis);
+// <army-doctrine-2026-12-27> Fortresses, sweeps by air, waves of the line (docs/army-doctrine-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "要塞攻略": "Fortress Assault",
+ "制圧作戦": "Sweep",
+ "軌道砲": "Orbital Gun",
+ "惑星シールド発生装置": "Planetary Shield Generator",
+ "宇宙港": "Spaceport",
+ "攻める施設": "Installation to Take",
+ "壊す：{0}": "To destroy: {0}",
+ "目標の施設を破壊": "Installation destroyed",
+ "対車両砲台": "Anti-Vehicle Battery",
+ "対車両砲台（目標{0}）": "Anti-Vehicle Battery (Objective {0})",
+ "ストームトルーパー・ウォーカー大隊": "Stormtrooper Walker Battalion",
+ "帝国陸軍リパルサー大隊": "Imperial Army Repulsor Battalion",
+ "{0}：第{1}波の戦列が前進": "{0}: wave {1} of the line advances",
+ "{0}：{1}が部隊を乗せて次の目標へ飛ぶ": "{0}: {1} lifts its troops to the next objective",
+ "要塞が落ち、{0}を守るシールドが消えた": "The fortress has fallen, and the shield over the {0} is down",
+ "対車両砲台を並べた要塞が、地上の施設を守っている。施設はそれだけを覆うシールドの下にあり、揚陸艇も航空機も近づけない。攻撃側は地上を進んで要塞を落とし、施設を壊すか奪う。制限時間は45分。": "A fortress ringed with anti-vehicle batteries guards an installation under a shield of its own, where neither landing craft nor aircraft can come near. The attacker crosses the ground, takes the fortress, and destroys or seizes the installation within 45 minutes.",
+ "攻撃側が揚陸艇で降り、3つの目標を40分以内に次々と奪う。空中機動の部隊は、1つ片づくたびに揚陸艇へ乗って次の目標へ飛ぶ。": "The attacker lands from its craft and takes three objectives in turn within 40 minutes. Air-mobile troops board their craft again after each one and fly on to the next."
+ });
+})(typeof window==="undefined"?globalThis:window);
