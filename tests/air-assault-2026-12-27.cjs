@@ -11,8 +11,8 @@ const play = (b, see, end = 2000) => { G.start(b);while (!b.result && b.time < e
 
 test('only an attack that comes by air has the three, whoever leads it, and what is not chosen is as usual', () => {
  for (const m of Object.keys(G.MISSIONS)) { const b = clash('cis', 'empire', m, {});assert.equal(!!b.cond, G.byAir(G.MISSIONS[m]), m);if (b.cond) assert.deepEqual({...b.cond}, {...G.AIR.usual});else assert.equal(flak(b).length, 0); }
- for (const f of ['empire', 'cis', 'republic']) assert.equal(flak(clash(f, 'republic', 'assault', {flak: 'full'})).length, G.FLAK.many, f);
- assert.deepEqual({...G.airOf({sky: 'nothing', flak: 'none', alert: 'toString'})}, {sky: G.AIR.usual.sky, flak: 'none', alert: G.AIR.usual.alert, beam: 'none'});assert.equal(clash('republic', 'cis', null, {}).cond, undefined);
+ for (const f of ['empire', 'cis', 'republic']) assert.equal(flak(clash(f, 'republic', 'assault', {flak: 'full'})).length, 3/* 2026-12-27 (6 before) of a division's battalion against aircraft, what falls to so many of its men (docs/dual-use-guns-2026-12-27.md) */, f);
+ assert.deepEqual({...G.airOf({sky: 'nothing', flak: 'none', alert: 'toString'})}, {sky: G.AIR.usual.sky, post: 'division', flak: 'none', alert: G.AIR.usual.alert, beam: 'post'});assert.equal(clash('republic', 'cis', null, {}).cond, undefined);
 });
 
 test('the sky: with it lost, craft are shot down on their way and no aircraft strike', () => {
@@ -22,7 +22,7 @@ test('the sky: with it lost, craft are shot down on their way and no aircraft st
 });
 
 test('the anti-air positions are struck before the craft come down, and what is left of them costs craft', () => {
- const b = clash('republic', 'empire', 'assault', {flak: 'full', alert: 'seen'}), n = flak(b).length;let first = null, struck = 0;assert.equal(n, G.FLAK.many);
+ const b = clash('republic', 'empire', 'assault', {flak: 'full', alert: 'seen'}), n = flak(b).length;let first = null, struck = 0;assert.equal(n, 3);
  play(b, b => { if (first == null && b.landers.length) first = b.time;if (first == null && b.airs.some(a => a.side === 0)) struck++;/* 2026-12-27 on their way: they may be shot down before they drop */return first != null; });
  assert.ok(struck >= 1, 'an air strike came first');assert.ok(first > 40 && first <= G.AIR.prep + 1, `the craft waited until ${first}`);assert.ok(b.log.some(l => /防空網の制圧を開始/.test(l.text)));
  const c = clash('republic', 'empire', 'assault', {flak: 'none'});c.units = c.units.filter(u => !(u.side === 1 && u.kind === 'veh'))/* 2026-12-27 nor vehicles with missiles, which the aircraft go for too (docs/dual-use-guns-2026-12-27.md) */;let at = null;play(c, c => { if (c.landers.length) at = c.time;return at != null; });assert.ok(at < 5, 'with none there they come at once');
