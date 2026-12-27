@@ -13089,12 +13089,10 @@ Object.assign(root.KS_EN.terms,{
  "照射の長さ": "Burn Time",
  "照射の間隔": "Time Between Burns",
  "撃つ間隔": "Time Between Shots",
- "弾の重さ": "Slug Mass",
  "制御中枢の大きさ": "Control Center Size",
  "大きさ": "Size",
  "間隔のあいだに溜めた電力を、照射のあいだに 1 本の光線として流し続けます。当たっている間ずっと削ります。間隔を長くすると、1 回の照射が強くなります。": "The power saved up between burns pours out as one beam for as long as it burns. It keeps cutting for as long as it is on the target. A longer time between burns makes each burn stronger.",
  "口径 0.45 m 以上で砲身が 10 m より長いと、その先が充電室になり、艦の砲と同じ割合で威力が増えます（19 m まで）。": "With a bore of 0.45 m or more and a barrel longer than 10 m, the rest of the barrel (up to 19 m) is a charging chamber, which adds yield at the same rate as a ship's gun.",
- "実体弾なので、艦のシールドを通り、距離で弱まらず、ガスも使いません。撃つ時の電力の損失は、レーザーより大きな熱になります。軽い弾は速く遠くへ届き、重い弾は威力が増えます。": "Its solid slugs pass a ship's shields, do not weaken with distance and take no gas. The power lost in firing makes more heat than a laser does. A light slug is faster and reaches farther; a heavy one hits harder.",
  "1回の照射 {0}": "{0} per Burn",
  "{0} 秒照射・{1} 秒冷却": "Burns {0} s, cools {1} s",
  "{0} 秒照射・{1} 秒充電": "Burns {0} s, charges {1} s",
@@ -13292,5 +13290,125 @@ Object.assign(root.KS_EN.terms,{
  "要塞が落ち、{0}を守るシールドが消えた": "The fortress has fallen, and the shield over the {0} is down",
  "対車両砲台を並べた要塞が、地上の施設を守っている。施設はそれだけを覆うシールドの下にあり、揚陸艇も航空機も近づけない。攻撃側は地上を進んで要塞を落とし、施設を壊すか奪う。制限時間は45分。": "A fortress ringed with anti-vehicle batteries guards an installation under a shield of its own, where neither landing craft nor aircraft can come near. The attacker crosses the ground, takes the fortress, and destroys or seizes the installation within 45 minutes.",
  "攻撃側が揚陸艇で降り、3つの目標を40分以内に次々と奪う。空中機動の部隊は、1つ片づくたびに揚陸艇へ乗って次の目標へ飛ぶ。": "The attacker lands from its craft and takes three objectives in turn within 40 minutes. Air-mobile troops board their craft again after each one and fly on to the next."
+ });
+})(typeof window==="undefined"?globalThis:window);
+// <parts-list-presets-2026-12-27> Entries of the parts list that are a part with its settings made (docs/parts-list-presets-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "追尾レーザー砲": "Tracking Laser Cannon",
+ "標的へ数度だけ向く。口径 0.12 m・砲身 3.5 m": "Turns a few degrees toward its target. Bore 0.12 m, barrel 3.5 m",
+ "反応炉つきビーム砲": "Reactor-Fed Beam Cannon",
+ "車内の反応炉と充電槽で撃つ。口径 0.6 m・砲身 40 m": "Fires from its vehicle's own reactor and cells. Bore 0.6 m, barrel 40 m",
+ "下に歩行兵器を逆さまに立てる構造物": "A structure that walkers stand under, upside down",
+ "合成レーザー砲": "Composite Laser Cannon",
+ "2門以上を1本の強い光線に束ねる。口径 0.12 m・砲身 1.9 m": "Two or more join into one strong beam. Bore 0.12 m, barrel 1.9 m",
+ "小型ビーム砲": "Light Beam Cannon",
+ "2秒照射・6秒冷却。口径 0.07 m・砲身 2.1 m": "Burns 2 s, cools 6 s. Bore 0.07 m, barrel 2.1 m",
+ "大型ビーム砲": "Heavy Beam Cannon",
+ "3秒照射・42秒冷却。口径 0.45 m・砲身 33.2 m": "Burns 3 s, cools 42 s. Bore 0.45 m, barrel 33.2 m",
+ "自走砲用ビーム砲": "Siege Beam Cannon",
+ "3秒照射・47秒冷却。口径 0.6 m・砲身 40 m": "Burns 3 s, cools 47 s. Bore 0.6 m, barrel 40 m",
+ "小口径レールキャノン": "Light Railcannon",
+ "陽子弾頭。口径 0.2 m・砲身 7.6 m": "Proton shells. Bore 0.2 m, barrel 7.6 m",
+ "陽子弾頭。口径 0.28 m・砲身 8 m": "Proton shells. Bore 0.28 m, barrel 8 m",
+ "長砲身レールキャノン": "Long-Barreled Railcannon",
+ "陽子弾頭。口径 0.28 m・砲身 12.9 m": "Proton shells. Bore 0.28 m, barrel 12.9 m",
+ "大口径レールキャノン": "Heavy Railcannon",
+ "陽子弾頭。口径 0.3 m・砲身 6.6 m": "Proton shells. Bore 0.3 m, barrel 6.6 m",
+ "充電区画 0.3 m³。口径 0.1 m・砲身 3.5 m": "Charging chamber 0.3 m³. Bore 0.1 m, barrel 3.5 m",
+ "小型旋回イオン砲": "Light Ion Turret",
+ "充電区画 0.1 m³。旋回砲塔": "Charging chamber 0.1 m³. Rotating turret",
+ "下に艦載機や歩行兵器を吊る構造物": "A structure that carries craft or walkers under it",
+ "円筒型爆弾倉": "Ring Bomb Bay",
+ "外壁の爆弾投下装置から落とし続ける": "Drops without a pause from the drop devices on the outer wall",
+ "撃ち方の細かい設定（照射の長さ、撃つ間隔、砲弾）は、設置した砲を選んで「撃ち方」で変えられます。": "To change how it fires (burn time, time between shots, shells), select the placed gun and open “How It Fires”."
+ });
+})(typeof window==="undefined"?globalThis:window);
+// <storage-box-height-2026-12-27> A zone's box that stands out of the ship (docs/storage-box-height-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "甲板の高さに伸ばすと船体の外へ出るので、置いたままの高さにしています。": "Raised to the decks' height it would stand out of the hull, so it keeps the height it was placed with.",
+ "区画の箱が船体の外へはみ出しています：{0}。はみ出した分は容積に入りません。箱を小さくするか、内側へ動かしてください。": "Zone boxes stand out of the hull: {0}. The part outside adds no room. Make the box smaller or move it inward."
+ });
+})(typeof window==="undefined"?globalThis:window);
+// <railcannon-shells-2026-12-27> Shells with a mass and a warhead, the howitzer and the shell magazine (docs/railcannon-shells-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "重砲": "Howitzer",
+ "大口径重砲": "Heavy Howitzer",
+ "陽子弾頭を山なりに撃つ。口径 0.3 m・砲身 6.6 m": "Lobs proton shells. Bore 0.3 m, barrel 6.6 m",
+ "陽子弾頭を山なりに撃つ。口径 0.5 m・砲身 5 m": "Lobs proton shells. Bore 0.5 m, barrel 5 m",
+ "大型レールガン": "Heavy Railgun",
+ "24 t の陽子弾頭を山なりに連射する。口径 1.2 m・砲身 40 m": "Lobs 24 t proton shells in quick succession. Bore 1.2 m, barrel 40 m",
+ "砲弾": "Shells",
+ "陽子弾頭": "Proton Warhead",
+ "徹甲弾": "Armor-Piercing",
+ "弾の長さ": "Shell Length",
+ "砲が持つ弾": "Rounds on the Gun",
+ "{0} 発": "{0} rounds",
+ "鉄のかたまりの弾です。爆発せず、当たった勢いだけで装甲を抜きます。同じ大きさの陽子弾頭より重く、遅くなります。": "A solid iron shell. It does not explode and goes through armor by its speed alone. It is heavier and slower than a proton shell of the same size.",
+ "鉄の殻に陽子弾頭を詰めた弾です。威力のほとんどは弾頭の爆発で、弾の重さに比例します。": "An iron case filled with a proton warhead. Nearly all of its power is the warhead's blast, in proportion to the shell's mass.",
+ "弾の重さは口径と長さで決まり、積んだ弾の重さは設計の質量に入ります。": "A shell's mass follows from its bore and length, and the shells carried count toward the design's mass.",
+ "弾倉と合わせて {0} 発・{1} t": "{0} rounds with the magazines, {1} t",
+ "もっと積むには、パーツ一覧の「砲弾の弾倉」を構造物の中に置きます。": "To carry more, place a “Shell Magazine” from the parts list inside the structure.",
+ "電力を抑えてゆっくり撃ち出し、地上では山なりに落とします。遮る物の向こうへ届きます。近い所へは低く撃ちます。重力の無い所ではまっすぐ飛びます。": "It fires slowly on little power and drops its shells from high up on the ground. It reaches behind cover, and fires low at what is near. Without gravity the shells fly straight.",
+ "実体弾なので、艦のシールドを通り、距離で弱まらず、ガスも使いません。撃つ時の電力の損失は、レーザーより大きな熱になります。短い弾は速く遠くへ届き、長い弾は威力が増えます。": "Its solid shells pass a ship's shields, do not weaken with distance and take no gas. The power lost in firing makes more heat than a laser does. A short shell is faster and reaches farther; a long one hits harder.",
+ "飛んでいる弾は、魚雷と同じように敵の点防御で撃ち落とされます。遅い弾ほど、遠くから撃つほど落とされます。": "Enemy point defense can shoot the shells down in flight, as it does torpedoes. The slower the shell and the longer its way, the more are lost.",
+ "弾頭 {0}": "Warhead {0}",
+ "弾 {0}": "Shell {0}",
+ "長さ {0} m": "Length {0} m",
+ "初速 {0}": "Muzzle velocity {0}",
+ "地上の射程 {0}": "Ground range {0}",
+ "宇宙の射程 {0}": "Range in space {0}",
+ "反動 {0} t·m/s": "Recoil {0} t·m/s",
+ "砲弾の弾倉": "Shell Magazine",
+ "レールキャノンと重砲の砲弾を積む箱。構造物の中に置きます。積める数は容積と砲弾の大きさで決まり、設計にあるすべてのレールキャノンと重砲へ、撃つ速さに合わせて分けます。積んだ砲弾の重さは設計の質量に入ります。壊れると中の砲弾を失い、火災が起きやすい区画です。": "A box of shells for railcannons and howitzers. It goes inside the structure. Its volume and the size of the shells set how many it holds; they are shared among all railcannons and howitzers of the design by how fast each fires. The shells count toward the design's mass. When it is destroyed its shells are lost, and it catches fire easily.",
+ "積んでいる砲弾": "Shells Carried",
+ "合計 {0} 発・{1} t": "{0} rounds in all, {1} t",
+ "{0} {1} m：{2} 発（1発 {3}）": "{0} {1} m: {2} rounds ({3} each)",
+ "砲弾が 1 発も入りません。箱を大きくしてください。": "Not a single shell fits. Make the box larger.",
+ "この設計にはレールキャノンも重砲もありません。": "This design has neither a railcannon nor a howitzer.",
+ "砲弾の入っていない弾倉が {0} 区画あります。{1}": "{0} shell magazines are empty. {1}",
+ "ほかの部品と重なっているか、箱が砲弾より小さすぎます。": "They overlap another part, or the box is too small for a shell.",
+ "レールキャノンか重砲を取り付けてください。": "Mount a railcannon or a howitzer.",
+ "砲が持つ弾が {0} m³ を占め、車体の容積の {1}% になります。砲が持つ弾を減らすか、「砲弾の弾倉」へ移してください。": "The rounds on the guns take up {0} m³, {1}% of the vehicle's volume. Carry fewer on the guns, or move them to a “Shell Magazine”.",
+ "弾切れです。格納庫へ戻すと積み直します": "Out of shells. They are reloaded in the hangar",
+ "砲弾の誘爆": "Shell Magazine Explosion",
+ "弾切れ": "Out of Shells",
+ "弾 {0} t": "Shell {0} t",
+ "弾の無いレールキャノンか重砲が {0} 門あります。砲が持つ弾を増やすか、「砲弾の弾倉」を置いてください。": "{0} railcannons or howitzers have no shells. Carry more on the guns, or place a “Shell Magazine”."
+ });
+})(typeof window==="undefined"?globalThis:window);
+// <ground-deep-fires-2026-12-27> Fire in depth (docs/ground-deep-fires-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "全縦深射撃": "Deep Fires",
+ "後方の砲": "Rear Guns",
+ "攻撃側の後方の砲": "Attacker's Rear Guns",
+ "防御側の後方の砲": "Defender's Rear Guns",
+ "攻撃側の上空の艦": "Ship over the Attacker",
+ "軍団砲まで": "Up to corps guns",
+ "師団砲まで": "Up to division guns",
+ "連隊砲まで": "Up to regiment guns",
+ "大隊砲だけ": "Battalion guns only",
+ "主力艦 1 隻": "One capital ship",
+ "連隊砲": "Regiment guns",
+ "師団砲": "Division guns",
+ "軍団砲": "Corps guns",
+ "全縦深への同時射撃を始めました": "Fire in depth has opened, all levels at once",
+ "後方の砲の目標を指定しました（約1分間、ここを撃ちます）": "Target set for the rear guns (they fire here for about a minute)",
+ "{0}：後方の砲の目標を指定": "{0}: target set for the rear guns",
+ "{0}：全縦深への同時射撃を開始（{1}）": "{0}: fire in depth opens, all at once ({1})",
+ "後方の砲の目標をタップ（味方も巻き込みます）。残り {0}": "Tap a target for the rear guns (they hit friends too). Left: {0}",
+ "連隊砲、師団砲、軍団砲": "regiment, division and corps guns",
+ "連隊砲、師団砲": "regiment and division guns",
+ "師団砲、軍団砲": "division and corps guns",
+ "連隊砲、軍団砲": "regiment and corps guns",
+ "連隊砲 {0}門×{1}回": "Regiment {0} guns × {1}",
+ "師団砲 {0}門×{1}回": "Division {0} guns × {1}",
+ "軍団砲 {0}門×{1}回": "Corps {0} guns × {1}",
+ "連隊砲 {0}門×{1}回、師団砲 {2}門×{3}回": "Regiment {0} guns × {1}, division {2} guns × {3}",
+ "連隊砲 {0}門×{1}回、軍団砲 {2}門×{3}回": "Regiment {0} guns × {1}, corps {2} guns × {3}",
+ "連隊砲 {0}門×{1}回、師団砲 {2}門×{3}回、軍団砲 {4}門×{5}回": "Regiment {0} guns × {1}, division {2} guns × {3}, corps {4} guns × {5}"
  });
 })(typeof window==="undefined"?globalThis:window);

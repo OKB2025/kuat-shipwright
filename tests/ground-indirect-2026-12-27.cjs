@@ -40,5 +40,5 @@ test('the line of the Separatists has a place for artillery: empty while there i
 
 test('without a gun that throws a battle goes on as before: no shells, no draw of chance', () => {
  for (const k of Object.keys(R.VEHICLES)) if (/^dv_t_/.test(k)) delete R.VEHICLES[k];R.groundHooks.vehicles();
- const b = G.createBattle(G.clashConfig('empire', 'cis', {seed: 4, kind: 6, land: FLAT, mission: 'front'}));G.start(b);G.step(b, 200);if (!G.artilleryOf('cis').length) assert.ok(!(b.shells || []).some(s => s.lob));
+ const b = G.createBattle(G.clashConfig('republic', 'cis'/* 2026-12-27 the Empire has howitzers of its own now (ground-deep-fires) */, {seed: 4, kind: 6, land: FLAT, mission: 'front'}));G.start(b);G.step(b, 200);if (!G.artilleryOf('cis').length) assert.ok(!(b.shells || []).some(s => s.lob));
 });

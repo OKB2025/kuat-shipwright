@@ -208,3 +208,7 @@ Fractalsponge の完成画像から作った 20 種。`at_at` は、このとき
 ## 分離主義と共和国の地上車両 13 両（2026-12-27）
 
 ユーザー「分離主義側の戦闘車両や共和国側も検索して作って」「PRを作る」。`aat`、`ig_227`、`mtt`、`dsd1`、`og_9`、`lm_432`、`at_te`、`tx_130`、`at_rt`、`barc_speeder`、`at_ap`、`av_7`、`spha_t` は、ユーザーの指示でこちらが設計した。詳しくは [cis-republic-vehicles-2026-12-27.md](cis-republic-vehicles-2026-12-27.md)。
+
+## 大型レールガンを載せた SPHA の車台（2026-12-27）
+
+ユーザー「SPHAと同じエネルギーを使うレールガンも作ればいい」。`spha_rail` は `spha_t` を写して砲と車内を替えた設計で、ユーザーの指示でこちらが作った。詳しくは [heavy-railgun-2026-12-27.md](heavy-railgun-2026-12-27.md)。
