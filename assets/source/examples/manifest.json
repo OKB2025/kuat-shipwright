@@ -37,6 +37,12 @@
    "source_sha256": "f6b413dc547e2da1b81d9690b40a4787d5f11999d2d849038444891c4388a262",
    "source_bytes": 1017532
   },
+  "blade_wing": {
+   "file": "assets/source/examples/blade_wing.json.gz",
+   "gzip_sha256": "89d46aaa7edd95a24e2fa1bef57cb37ec66166f1384416ce9564313d21c656a0",
+   "source_sha256": "00a1e9cd43bf5df39a72d86ee14d377d7d2016e5137a306e441997a9f64419f8",
+   "source_bytes": 632153
+  },
   "btl_a4": {
    "file": "assets/source/examples/btl_a4.json.gz",
    "gzip_sha256": "3b948765d7dd6baa9dadd0ebe8585dab8b3953f77b6fccd7c751a28d53536ef0",
@@ -78,6 +84,12 @@
    "gzip_sha256": "e5070ba91f9fc3a0585f4859de992d15ed7ab1bdeea6cd3e96adf42933a660db",
    "source_sha256": "cca2afdc0f5573350319ba8ef5101844cf3215b5a075039964cedca68dd55403",
    "source_bytes": 404283
+  },
+  "droch_boarder": {
+   "file": "assets/source/examples/droch_boarder.json.gz",
+   "gzip_sha256": "be00675839348d115d7302af8d1a16100d38a93746fee7a6c17698dff075aa1a",
+   "source_sha256": "86f029f7c3fb841c479817af9ddd5d0d3392cadf5214f9342d17c4d449ed4648",
+   "source_bytes": 1123383
   },
   "droid_tri_fighter": {
    "file": "assets/source/examples/droid_tri_fighter.json.gz",
@@ -132,6 +144,12 @@
    "gzip_sha256": "06872cae37ad94eb8ae9a58b9355980a02a108060e3ac502b195580a506d03f8",
    "source_sha256": "1a3675beffacbe38641bb4f84e38e9febb430014563e3a4cc30e54a73483a4ad",
    "source_bytes": 883960
+  },
+  "kappa_shuttle": {
+   "file": "assets/source/examples/kappa_shuttle.json.gz",
+   "gzip_sha256": "871cdb3abb0da7e7c5161a591020ef0aee64894047a0694d088100515a8cdac9",
+   "source_sha256": "d5c8f9fcef28d088ad8559cf0f9c5a942ce1188da6209ea8ec11ccd2b84aa763",
+   "source_bytes": 659889
   },
   "laat_c_carrier": {
    "file": "assets/source/examples/laat_c_carrier.json.gz",
@@ -204,6 +222,12 @@
    "gzip_sha256": "ad94d444717ee1aad9b2e12f751f0fad8023091bf00fa8ae001510d815acfbdf",
    "source_sha256": "373fd8fdfb0667bd73c3d9e4779eea1877f3a0cf0da11400b145d797c0ceb1ee",
    "source_bytes": 940859
+  },
+  "sheathipede_shuttle": {
+   "file": "assets/source/examples/sheathipede_shuttle.json.gz",
+   "gzip_sha256": "31bf217a649adfc06f640b465b0215f6211e304037bb2fb6026b589e5a48ed1e",
+   "source_sha256": "db80a598f98a8e7942f4dd7b8096957b2ea87f22ae895a7aea203fc3717774e0",
+   "source_bytes": 833343
   },
   "tector": {
    "file": "assets/source/examples/tector.json.gz",
