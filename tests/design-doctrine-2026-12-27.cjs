@@ -30,8 +30,9 @@ test('a doctrine is kept with the design, cleaned, and changes none of its figur
  assert.deepEqual(plain(run('s2.doctrine')),{type:'heavyFrigate',roles:['escort','line']});
  run("var s3=C.newShip(C.HULLS.wedge,'t');",c);assert.equal(run("'doctrine' in C.serialize(s3)"),false,'a design with none is written as before');
  assert.equal(run("JSON.stringify(R.withDoctrine(D.imperial.info,null))===JSON.stringify(D.imperial.info)"),true,'no doctrine: the info as it was');
- assert.equal(run("R.withDoctrine(D.imperial.info,{type:'heavyFrigate'}).capital"),false);assert.equal(run("R.withDoctrine(D.dreadnaught.info,{type:'lightCruiser'}).capital"),true);
- assert.equal(run("R.withDoctrine(R.withDoctrine(D.imperial.info,{type:'heavyFrigate'}),null).capital"),true,'taken off again: by its length');
+ // its own side uses it by its type; the enemy goes on seeing the ship there is
+ assert.equal(run("R.servesCapital(R.withDoctrine(D.imperial.info,{type:'heavyFrigate'}))"),false);assert.equal(run("R.servesCapital(R.withDoctrine(D.dreadnaught.info,{type:'lightCruiser'}))"),true);assert.equal(run("R.servesCapital(D.imperial.info)"),true);
+ assert.equal(run("R.withDoctrine(D.imperial.info,{type:'gunboat'}).capital"),true);
 });
 test('the names are the ten roles of the sheet in katakana, and the faction is the New Republic',()=>{
  assert.deepEqual(plain(run('Object.values(C.SHIP_ROLES)')),['ハンター','ウイング','ライン','シージ','キャリア','エスコート','ユーティリティ','インターディクター','トランスポート','サポート']);
@@ -64,6 +65,11 @@ test('an order the player gives comes before the role',()=>{
  for(const i of [1,2])assert.equal(run(`R.effectiveOrder(a[${i}],w).type`),'attack');
  run("g.order={type:'auto'};",c);step(12,c);assert.equal(run('R.effectiveOrder(a[1],w).type'),'escort');
 });
+test('a transport of the player\'s runs while left to itself and attacks when told to',()=>{
+ const c=load();battle(c,['imperial','victory'],['munificent'],{1:{roles:['transport']}},false);
+ run("var g=w.groups.get(a[0].group);g.order={type:'auto'};",c);step(12,c);assert.equal(run('!!a[1].fleeing'),true);
+ run("g.order={type:'attack',target:b[0].id};",c);step(12,c);assert.equal(run('!!a[1].fleeing'),false);
+});
 test('a ship without a doctrine is given no place of its own',()=>{
  const c=load();battle(c,['imperial','victory','dreadnaught'],['munificent','recusant'],{});step(400,c);
  assert.equal(run('a.every(u=>!u.post&&!u.info.doctrine)'),true);
@@ -75,13 +81,36 @@ test('craft and vehicles are used as what was chosen; a transport stays one',()=
  assert.equal(run("R.setCraftDuty(R.exampleCraftKeys.lambda_shuttle,'bomber')",c),false);assert.equal(run("R.CRAFT[R.exampleCraftKeys.lambda_shuttle].role",c),'transport');
  assert.equal(run("R.setVehicleDuty('dv_at_te','artillery')&&R.VEHICLES.dv_at_te.duty",c),'artillery');assert.equal(run("R.setVehicleDuty('dv_at_te','x');'duty' in R.VEHICLES.dv_at_te",c),false);
 });
+test('a craft of the player\'s own design flies as what was chosen in it',()=>{
+ const c=load(true),zlib=require('node:zlib');c.raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/tie_ln_remodel/design.json.gz'))));
+ const role=duty=>run(`(()=>{const s=C.deserialize(JSON.parse(JSON.stringify(raw)));${duty?`s.doctrine={duty:'${duty}'};`:''}C.syncCompartments(s);const d=C.designCraftSnapshot(s,C.computeStats(s)),k=R.registerDesignCraft(d);return [R.CRAFT[k].role,R.CRAFT[k].duty||''].join();})()`,c);
+ assert.equal(role(null).split(',')[1],'');assert.equal(role('bomber'),'bomber,bomber');assert.equal(role('interceptor'),'interceptor,interceptor');
+});
+// ---- on the ground: the attackers' vehicles only, on gentle open land ----
+function ground(c,duties,faction,seed,men=false){
+ run(`for(const k of Object.keys(R.VEHICLES))if(k.startsWith('dv_'))R.setVehicleDuty(k,(${JSON.stringify(duties)})[k]||null);
+  var cfg=Ground.clashConfig('${faction}',${faction==='cis'?"'republic'":"'cis'"},{seed:${seed},kind:2,land:{at:(x,y)=>[Math.sin(x/400)*6+Math.cos(y/300)*5,null]}});${men?'':"cfg.sides[0].forces=cfg.sides[0].forces.filter(f=>f.kind==='veh');"}
+  var gb=Ground.createBattle(cfg);Ground.start(gb);var mine=()=>gb.units.filter(u=>u.side===0&&u.n>0);`,c);
+}
+const REST={atat:'dv_at_at',atst:'dv_at_st'};
+test('vehicles that were all chosen for the rear still go forward when nobody else does',()=>{
+ const c=load(true);ground(c,Object.fromEntries(plain(run("Object.keys(R.VEHICLES).filter(k=>k.startsWith('dv_'))",c)).map(k=>[k,'artillery'])),'empire',5);
+ run('var p0=new Map(),far=0;for(let i=0;i<1500&&!gb.result&&far<=300;i++){Ground.step(gb,1);for(const u of mine())if(u.landed){if(!p0.has(u.id))p0.set(u.id,[...u.pos]);far=Math.max(far,Math.hypot(u.pos[0]-p0.get(u.id)[0],u.pos[1]-p0.get(u.id)[1]));}}',c);
+ assert.ok(run('p0.size>0',c));assert.ok(run('far',c)>300,'they went '+run('far',c)+' m');
+});
+test('in the deep battle those of the rear are in neither echelon and keep behind the one in front',()=>{
+ const c=load(true);ground(c,{[REST.atat]:'artillery',[REST.atst]:'assault'},'empire',5,true);run('for(let i=0;i<500&&!gb.result;i++)Ground.step(gb,1);',c);
+ assert.deepEqual(plain(run("[...new Set(gb.units.filter(u=>u.side===0&&u.key==='atat').map(u=>u.ech))]",c)),['back']);
+ assert.deepEqual(plain(run("[...new Set(gb.units.filter(u=>u.side===0&&u.key==='atst').map(u=>u.ech))]",c)),[0]);
+});
 test('お任せ編成 places a design where its doctrine says, and one without as before',()=>{
- const at=app.indexOf('function voyDoctrinePlace('),src=app.slice(at,app.indexOf('\n}\n',at)+3),c=vm.createContext({});vm.runInContext(src,c);
+ const at=app.indexOf('function voyDoctrinePlace('),src=app.slice(at,app.indexOf('\n}\n',at)+3),c=load();vm.runInContext(src,c);
  const place=(info,set=true)=>vm.runInContext(`voyDoctrinePlace(${JSON.stringify({doctrineSet:set,info})})`,c);
  assert.equal(place({capital:true},true),null);assert.equal(place({capital:false,doctrine:{roles:['line']}},false),null);
  assert.equal(place({capital:false,doctrine:{roles:['line']}}),'line');assert.equal(place({capital:true,doctrine:{roles:['escort','line']}}),'escort');
  assert.equal(place({capital:true,doctrine:{roles:['hunter','wing']}}),'line');assert.equal(place({capital:false,doctrine:{roles:['hunter','wing']}}),'escort');
  assert.equal(place({capital:false,doctrine:{roles:['transport']}}),'aux');assert.equal(place({capital:true,doctrine:{type:'lineDestroyer'}}),'line');
+ assert.equal(place({capital:true,doctrine:{roles:['utility']}}),'line');assert.equal(place({capital:true,doctrine:{type:'gunboat',roles:['utility']}}),'escort');
 });
 // ---- the screen (voyDoctrineHTML and what its buttons do), run on the bundled designs ----
 function screen(){
@@ -113,4 +142,14 @@ test('in English no Japanese is left on the screen but the names of designs',()=
  for(const [kind,key] of [['ship','victory'],['craft','tie_ln_remodel'],['vehicle','at_te']]){run(`voyDoctrineClick({voy:'dockind:${kind}'});voyDoctrineClick({voy:'docpick:${key}'});`,c);
   for(const k of plain(run(kind==='ship'?'Object.keys(C.SHIP_ROLES)':kind==='craft'?'Object.keys(C.CRAFT_DUTIES)':'Object.keys(C.VEHICLE_DUTIES)',c))){run(`voyDoctrineClick(${JSON.stringify({docset:kind==='ship'?'role':'duty',dock:k})});`,c);
    for(const text of run('voyDoctrineHTML()',c).replace(/<b[^>]*>[^<]*<\/b><small>/g,'<small>').split(/<[^>]*>/))if(text.trim())assert.doesNotMatch(T(text),jp,text+' => '+T(text));}}
+});
+test('お任せ編成 of a navy whose ships were all chosen as escorts still fills a fleet, and by default is as the faction\'s lists have it',()=>{
+ const c=screen(),end=app.indexOf('\n}\n',app.indexOf('\nfunction voyAutoOrbat('))+3,cut=(a,b)=>app.slice(app.indexOf(a),b<0?undefined:app.indexOf(b,app.indexOf(a)));
+ run(cut('const VOY_SHARED','const voySaveKey')+'const voyPool=()=>voyExampleDesigns(),voyMoves=()=>true;'+cut('const VOY_SCALES','const VOY_SHARED')+cut('const VOY_FLEET_DOCTRINE','const VOY_ROLE_TF')+cut('const VOY_ROLE_TF','function voyAutoOrbat(')+cut('function voyDoctrinePlace(','\n}\n')+'\n}\n'+app.slice(app.indexOf('\nfunction voyAutoOrbat('),end)+`
+  const TG_MIN=4,TG_MAX=8,voyUid=o=>'o'+o.next++,voyNextName=(f,u)=>'n'+u.size,voyAutoLoad=()=>({air:[],ground:[]}),voyShipDemand=sh=>({people:D[sh.key].info.crew,supply:0}),voyFactionDesign=d=>d,voyDesign=k=>voyExampleDesigns().find(d=>d.key===k);
+  const keys=(f,s)=>voyAutoOrbat(f,s,()=>.5,{cap:48}).ctgs.flatMap(x=>x.tgs.flatMap(t=>t.ships.map(q=>q.key)));`,c);
+ const was=plain(run("keys('empire','decisive')",c));assert.ok(was.length>8);assert.ok(was.some(k=>/^imperial/.test(k)),String(was));
+ run("for(const d of voyExampleDesigns())if(d.faction==='empire')voyDoctrineSet(d.key,{roles:['escort']});",c);assert.ok(run("keys('empire','decisive').length",c)>4);
+ run("for(const d of voyExampleDesigns())voyDoctrineSet(d.key,undefined);voyDoctrineSet('imperial',{roles:['transport']});voyDoctrineSet('imperial2',{roles:['transport']});",c);const now=plain(run("keys('empire','decisive')",c));assert.ok(now.length>4&&!now.some(k=>/^imperial/.test(k)),String(now));
+ run("voyDoctrineSet('imperial',undefined);voyDoctrineSet('imperial2',undefined);",c);assert.deepEqual(plain(run("keys('empire','decisive')",c)),was);
 });
