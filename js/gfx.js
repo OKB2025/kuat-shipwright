@@ -969,8 +969,24 @@ uniform sampler2D uTex;uniform sampler2D uEmiTex;uniform sampler2D uArmorTex;uni
 uniform vec3 uSky;uniform vec3 uGnd;uniform vec3 uEye;uniform float uAlpha;uniform float uEmi;uniform vec3 uClip;uniform vec3 uClipLo;uniform float uClipOn;uniform vec4 uSeam;uniform float uChar;uniform float uBack;uniform float uReference;uniform float uPaint;uniform float uRefHull;uniform float uHullLength;uniform float uFlash;uniform vec4 uEmiTint;
 uniform vec3 uLightCol;uniform float uLightK;uniform float uPortK;uniform vec2 uPix;uniform float uSkinScale;uniform vec4 uBlast;uniform vec3 uBlastC;
 uniform sampler2D uShadow;uniform mat4 uShM;uniform vec4 uShTile;uniform vec4 uShK;uniform vec2 uLook;uniform vec4 uStation;
+// 2026-12-27 Where a unit still fighting was struck (up to 8 places): uBurn: the place in the model's own frame and how far the soot reaches; uBurnK: how black it is, how hot it still is.
+uniform float uBurnN;uniform vec4 uBurn[8];uniform vec2 uBurnK[8];
 varying vec3 vN;varying vec2 vUv;varying vec4 vCol;varying vec3 vW;varying vec3 vS;varying vec3 vNS;varying vec3 vSD;
 float hash12(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+float sootHash(vec3 p){p=fract(p*0.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+float sootNoise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
+ return mix(mix(mix(sootHash(i),sootHash(i+vec3(1,0,0)),f.x),mix(sootHash(i+vec3(0,1,0)),sootHash(i+vec3(1,1,0)),f.x),f.y),mix(mix(sootHash(i+vec3(0,0,1)),sootHash(i+vec3(1,0,1)),f.x),mix(sootHash(i+vec3(0,1,1)),sootHash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+// x: soot, y: glow. Each mark is thrown out in rays of uneven length from a blackened middle, broken up by patches.
+vec2 burnt(vec3 p){vec2 o=vec2(0.0);for(int i=0;i<8;i++){vec4 b=uBurn[i];if(b.w<=0.0)continue;vec3 d=p-b.xyz;float q=length(d)/b.w;if(q>=1.0)continue;
+ float ray=sootNoise(d/max(length(d),1e-4)*3.4+b.xyz*0.37+7.0),bit=sootNoise(d/b.w*7.0+b.xyz+19.0),e=q/(0.50+0.50*ray);
+ o.x=max(o.x,uBurnK[i].x*(1.0-smoothstep(0.30,1.0,e+0.45*(bit-0.5))));o.y+=uBurnK[i].y*(1.0-smoothstep(0.02,0.26,q+0.24*(bit-0.5)));}return o;}
+// How far this place runs across the picture while the shutter is open, against the unit the camera follows (uMove: the way it goes in that time, w: 0 it need not be looked at; uVPn, uVPo: the view now and then;
+// uView: half the picture over the longest streak): kept in the picture's alpha for the last pass. 1: stands still; 2…241: one of 16 ways and 15 lengths; 0 is left for what is no unit.
+uniform vec4 uMove;uniform mat4 uVPn;uniform mat4 uVPo;uniform vec2 uView;
+float streak(){vec4 a=uVPn*vec4(vW,1.0),b=uVPo*vec4(vW-uMove.xyz,1.0);if(a.w<=0.0||b.w<=0.0)return 1.0/255.0;vec2 v=(a.xy/a.w-b.xy/b.w)*uView;float l=length(v);if(l<0.034)return 1.0/255.0;
+ return (2.0+mod(floor(fract(atan(v.y,v.x)/3.14159265+1.0)*16.0+0.5),16.0)*15.0+floor(min(l,1.0)*14.0+0.5))/255.0;}
+#endif
 // The battle-station skin (paint 'station'; uStation: the sphere's centre and radius in the ship's frame). Rows of
 // plating blocks run round the sphere between lighter lanes, nine degrees of latitude to a row, each row with its own
 // count of blocks; a block is darker than the lanes and is divided again into panels. Windows light some blocks.
@@ -1092,6 +1108,10 @@ if(surfacePort&&uPortK<=0.0)discard;
 if(equipmentPlain||surfacePort)tx=vec3(1.0);
 bool decalSurface=vCol.a>247.5/255.0&&vCol.a<248.5/255.0;if(decalSurface){vec4 dt=texture2D(uTex,vUv);if(dt.a<0.5)discard;tx=dt.rgb;}
 vec3 vc=uReference>0.5&&!equipmentPlain&&!equipmentSkin?vCol.rgb*2.0:vCol.rgb;vec3 base=vc*vc*tx*tx;
+vec2 soot=vec2(0.0);
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+if(uBurnN>0.5){soot=burnt(vS);base=mix(base,base*0.05+vec3(0.0022,0.0019,0.0017),soot.x);}
+#endif
 // The station's outer skin (from 0.8% of the sphere's radius below it to 0.4% above it): the plating
 // pattern, and the sphere's own normal in place of the facets'.
 float stGlow=0.0;
@@ -1103,9 +1123,12 @@ float ef=1.0;
 if(!gl_FrontFacing){n=-n;ef=0.0;if(uBack<0.5){base=vec3(0.085,0.092,0.10);}else{base*=0.62;}}
 vec3 amb=mix(uGnd,uSky,n.y*0.5+0.5)*ao;float d1=max(dot(n,uL1),0.0);float d2=max(dot(n,uL2),0.0);
 float sh=1.0;if(uShK.x>0.5&&d1>0.0)sh=shadowK(normalize(vNS)*(gl_FrontFacing?1.0:-1.0),d1);d1*=sh;
-vec3 V=normalize(uEye-vW);vec3 H=normalize(uL1+V);float sp=pow(max(dot(n,H),0.0),40.0)*0.22*ao*ef*sh;
+vec3 V=normalize(uEye-vW);vec3 H=normalize(uL1+V);float sp=pow(max(dot(n,H),0.0),40.0)*0.22;
+// 2026-12-27 In the sharp sun of space (uLook.x 2): a tighter, stronger glint, uneven from plate to plate, and far brighter where the light skims the hull toward the eye (Fresnel).
+if(uLook.x>1.0){float nh=max(dot(n,H),0.0),lu=dot(tx,vec3(0.333)),f=1.0-max(dot(V,H),0.0),f2=f*f;sp=mix(sp,(0.50*pow(nh,110.0)+0.10*pow(nh,16.0))*(0.35+1.3*lu*lu)*(1.0+14.0*f2*f2*f)*step(0.001,d1),uLook.x-1.0);}
+sp*=ao*ef*sh*(1.0-0.9*soot.x);
 vec3 c=base*(amb+uC1*d1*(0.6+0.4*ao)+uC2*d2*ao)+uC1*sp;vec3 e=texture2D(uEmiTex,materialUV).rgb;if(uEmiTint.w>0.5){float l=dot(e,vec3(0.3,0.5,0.2));e=mix(uEmiTint.rgb*min(1.0,l*1.3),vec3(l),smoothstep(0.86,1.0,l)*0.7);}if(!noWindow)c+=e*e*uEmi*ef;
-if(uLightK>0.0&&ef>0.5&&!solarSurface&&!noWindow){vec2 pl=shipLights(normalize(vNS));c*=1.0-0.5*pl.y;float lk=uLightK*pl.x;c=mix(c,uLightCol,clamp(lk,0.0,1.0))+uLightCol*(max(0.0,lk-1.0)*0.25);}
+if(uLightK>0.0&&ef>0.5&&!solarSurface&&!noWindow){vec2 pl=shipLights(normalize(vNS));c*=1.0-0.5*pl.y;float lk=uLightK*pl.x*(1.0-soot.x);c=mix(c,uLightCol,clamp(lk,0.0,1.0))+uLightCol*(max(0.0,lk-1.0)*0.25);}
 if(stGlow>0.0)c+=vec3(1.0,0.95,0.82)*stGlow*(1.0-min(1.0,d1*3.0))*0.9;
 // Installed ports and thin-armor light points share one emissive mesh batch.
 if(surfacePort&&ef>0.5)c+=vc*vc*uLightCol*uPortK*1.5;
@@ -1122,10 +1145,15 @@ if(cellE<9.0){float w=uCell.z,k=wn(vQ*47.0).x+0.5,e=cellE/w-0.5*k;c*=0.12+0.88*s
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 if(uBlast.w>0.0){vec3 bl=uBlast.xyz-vW;float b2=dot(bl,bl);c+=base*uBlastC*(0.18+0.82*max(dot(n,bl)/sqrt(b2+1.0),0.0))*uBlast.w/(b2+0.06*uBlast.w);}/* 2026-12-25 the light of a blast: as strong as the sun at the distance √w */
 #endif
+c+=vec3(1.0,0.30,0.06)*min(soot.y,1.0)*0.7;
 c=mix(c,vec3(0.72,0.86,1.0),clamp(uFlash,0.0,1.0));
 // v20.2 The lit looks roll the highlights off like film (ACES fit) so a strong key light keeps its whites.
 if(uLook.x>0.5){c*=uLook.y;c=(c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14);}
-gl_FragColor=vec4(sqrt(max(c,vec3(0.0))),uAlpha);}`;
+float alpha=uAlpha;
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+if(uMove.w>0.5)alpha=streak();
+#endif
+gl_FragColor=vec4(sqrt(max(c,vec3(0.0))),alpha);}`;
 // v20.2 The shadow pass: depth seen from the key light, packed into RGBA (WebGL 1 everywhere).
 const VS_SHADOW = `attribute vec3 aPos;uniform mat4 uSM;varying float vZ;void main(){vec4 p=uSM*vec4(aPos,1.0);vZ=clamp(p.z*0.5+0.5,0.0,0.99999);gl_Position=p;}`;
 const FS_SHADOW = `#ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -1879,9 +1907,11 @@ function landAt(kind, u, v, fine = 6, raw = false) {
 // The height of what a hull or a round meets: the ground, or the water over it.
 function landHeight(kind, u, v, fine) { const h = landAt(kind, u, v, fine); return Math.max(h, LAND.kinds[kind]?.sea > -5 ? 0 : -1e4, Math.abs(landAt.river) < 1 ? landAt.water : -1e4); }
 // The bare ground under a foot, and what stands over it (its water, else the ground itself), always as finely as the ground is drawn next to the eye.
+// 2026-12-27 landFelt: what was worked out where no such tile is drawn. A vehicle of 600 m is looked at from a kilometre off, where the ground under it is drawn coarser, and has dozens of wheels that ask at every step.
+const landFelt = new Map();
 function landFloor(kind, u, v, land) {
   const n = LAND.cells, c = LAND.tile / n, x = u / c, z = v / c, a = Math.floor(x), b = Math.floor(z), p = x - a, q = z - b, i = Math.floor(a / n), j = Math.floor(b / n), t = land?.kind === kind ? land.tiles.get(landKey(0, i, j)) : null, sea = LAND.kinds[kind].sea > -5 ? 0 : -1e4;
-  const at = (k, l) => { if (t) { const e = a - i * n + k, f = b - j * n + l; return [t.H[(f + 1) * (n + 3) + e + 1], t.Y[f * (n + 1) + e]]; } const h = landAt(kind, (a + k) * c, (b + l) * c, c * .8); return [h, Math.max(h, sea, Math.abs(landAt.river) < 1.4 ? landAt.water : -1e4)]; }, A = at(0, 0), B = at(1, 0), C = at(0, 1), D = at(1, 1);
+  const at = (k, l) => { if (t) { const e = a - i * n + k, f = b - j * n + l; return [t.H[(f + 1) * (n + 3) + e + 1], t.Y[f * (n + 1) + e]]; } const e = ((kind * 8388608) + a + k + 4194304) * 8388608 + b + l + 4194304/* points 16 m apart: more of them than landKey counts */, m = landFelt.get(e); if (m) return m; const h = landAt(kind, (a + k) * c, (b + l) * c, c * .8), w = [h, Math.max(h, sea, Math.abs(landAt.river) < 1.4 ? landAt.water : -1e4)]; if (landFelt.size >= 32768) landFelt.clear(); landFelt.set(e, w); return w; }, A = at(0, 0), B = at(1, 0), C = at(0, 1), D = at(1, 1);
   return [0, 1].map(e => (A[e] * (1 - p) + B[e] * p) * (1 - q) + (C[e] * (1 - p) + D[e] * p) * q);
 }
 // Where a straight path from [u, v, height] to another first goes into the land, `clear` m over it: its share of the way, or null. The steps are the longer the higher it is over the ground.
@@ -2358,10 +2388,10 @@ class Renderer {
     this.disposed=true;const gl=this.gl;if(!gl||gl.isContextLost())return;
     for(const B of [...(this.breaks?.keys()||[])])this.dropBreak(B);const sets=[this.meshes,this.lines,this.points,this.bars,this.puffs,this.shocks,...Array.from(this.fleetCache?.values()||[],a=>a.meshes)];
     for(const set of sets)for(const item of Object.values(set||{}))for(const k of ['pos','nor','uv','col','idx','size'])if(item[k])gl.deleteBuffer(item[k]);
-    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,this.pyard,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck,this.pskyshield])if(p?.p)gl.deleteProgram(p.p);
+    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,this.pyard,this.prock,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck,this.pskyshield])if(p?.p)gl.deleteProgram(p.p);
     for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);
     if(this.sky)for(const k of ['dir','cor','col','idx'])gl.deleteBuffer(this.sky[k]);
-    this.dropWorld();for(const p of [this.pfig,this.pfigShade])if(p?.p)gl.deleteProgram(p.p);for(const p of [this.pman,this.pmanShade])if(p?.p)gl.deleteProgram(p.p);
+    this.postDrop();for(const p of Object.values(this.ppost||{}))if(p?.p)gl.deleteProgram(p.p);this.dropWorld();for(const p of [this.pfig,this.pfigShade])if(p?.p)gl.deleteProgram(p.p);for(const p of [this.pman,this.pmanShade])if(p?.p)gl.deleteProgram(p.p);
     if(this.sh){gl.deleteFramebuffer(this.sh.fb);gl.deleteRenderbuffer(this.sh.rb);if(this.sh.prog?.p)gl.deleteProgram(this.sh.prog.p);}
     // 2026-11-24 The context itself is let go at once instead of when the canvas is collected: browsers keep only a few
     // (16 on desktop Chrome, fewer on phones) and lose the oldest, the 3D view's, past that.
@@ -2549,7 +2579,7 @@ class Renderer {
       gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(gen.a.aP);
       this.skyTex = t;
     } catch (e) { console.error(e); }
-    finally { gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (fb) gl.deleteFramebuffer(fb); if (gen) gl.deleteProgram(gen.p); gl.viewport(0, 0, this.canvas.width, this.canvas.height); }
+    finally { gl.bindFramebuffer(gl.FRAMEBUFFER, this._post?.fb || null); if (fb) gl.deleteFramebuffer(fb); if (gen) gl.deleteProgram(gen.p); gl.viewport(0, 0, this.canvas.width, this.canvas.height); }
     return this.skyTex;
   }
   // The galactic band and nebulae behind everything (sky.k dims them).
@@ -2638,6 +2668,7 @@ class Renderer {
     const gl = this.gl;if(this.disposed||gl.isContextLost())return false;this.resize();
     if(this._surfaceSelection!==this.surfaceSelection)this.setSurfaceSelection(this.surfaceShip,this.surfaceSelection||[]);
     gl.colorMask(true,true,true,true);gl.depthMask(true);gl.disable(gl.SCISSOR_TEST);
+    this.postBegin(opt);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0.02, 0.03, 0.045, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     this._fleetFar = opt.fleet ? fleetFarPlane(this, opt.fleet) : 0;
@@ -2665,7 +2696,7 @@ class Renderer {
     this.planetLight = !!opt.planet; if (opt.planet || opt.bodies?.length) { const eye = m.eye, far = q => Math.hypot(q.center[0] - eye[0], q.center[1] - eye[1], q.center[2] - eye[2]) - q.radius; for (const q of [...(opt.planet ? [opt.planet] : []), ...(opt.bodies || [])].sort((a, b) => far(b) - far(a))) this.drawPlanet(m, q, !!opt.skyShield && q === opt.planet); if (opt.planet?.yard) this.drawYard(m, opt.planet); }/* 2026-12-04 the scene's moons and a moon's primary drawn as the planet is, the farthest first */ if (opt.skyShield) this.drawSkyShield(m, opt.skyShield);/* 2026-12-27 */ if (opt.hyper) this.drawHyper(m, opt.hyper);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    if(opt.fleet){this.drawFleet(m,opt);this.shTile=null;if(gl.isContextLost())return false;this._lastDrawOptions=opt;return true;}
+    if(opt.fleet){this.postMotion(m,opt);this.drawFleet(m,opt);this.shTile=null;this.postEnd(m,opt);if(gl.isContextLost())return false;this._lastDrawOptions=opt;return true;}
     if (this.look.shadow && !this.noShadow && !this.linkSet) this.shTile = this.shadowDesign(opt);
     this.drawLines('grid', m, 1);
     gl.disable(gl.BLEND); gl.depthMask(true);
@@ -2792,7 +2823,9 @@ class Renderer {
     const lk = this.look || LOOKS.flat; gl.uniform3fv(p.u.uL1, lk.L1); gl.uniform3fv(p.u.uL2, lk.L2);
     gl.uniform3fv(p.u.uC1, lk.C1); gl.uniform3fv(p.u.uC2, lk.C2); gl.uniform3fv(p.u.uSky, lk.sky); gl.uniform3fv(p.u.uGnd, lk.gnd); gl.uniform2f(p.u.uLook, lk.tone, lk.exp);
     const sht = this.shTile, SH = this.sh; if (sht && SH && sht.M && !this.unitScl) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, SH.t); gl.uniform1i(p.u.uShadow, 2); gl.uniformMatrix4fv(p.u.uShM, false, sht.M); gl.uniform4fv(p.u.uShTile, sht.uv); gl.uniform4f(p.u.uShK, 1, 1 / SH.size, sht.bias, sht.noff); } else gl.uniform4f(p.u.uShK, 0, 0, 0, 0);
-    gl.uniform3fv(p.u.uEye, m.eye); gl.uniform1f(p.u.uAlpha, alpha);
+    gl.uniform3fv(p.u.uEye, m.eye); const X = this.motion, go = X && this.unitMove; gl.uniform1f(p.u.uAlpha, this._post && alpha === 1 ? 1 / 255 : alpha);
+    if (p.u.uMove) { gl.uniform4f(p.u.uMove, go ? go[0] : 0, go ? go[1] : 0, go ? go[2] : 0, go ? 1 : 0); if (go) { gl.uniformMatrix4fv(p.u.uVPn, false, m.VP); gl.uniformMatrix4fv(p.u.uVPo, false, X.VPo); gl.uniform2fv(p.u.uView, X.view); } }
+    if (p.u.uBurnN) { const B = this.burns; gl.uniform1f(p.u.uBurnN, B ? 1 : 0); if (B) { gl.uniform4fv(p.u.uBurn || p.u['uBurn[0]'], B.at); gl.uniform2fv(p.u.uBurnK || p.u['uBurnK[0]'], B.k); } }
     gl.uniform1f(p.u.uPaint,this.paint==='dark'?2:this.paint==='republic'?1:0);{const hl=this.hullLength||1600;if(this.paint==='station')gl.uniform4f(p.u.uStation,hl/2,hl/2,0,hl/2);else gl.uniform4f(p.u.uStation,0,0,0,0);}gl.uniform1f(p.u.uRefHull,name==='refHull'&&!this.sourceRed?1:0);gl.uniform1f(p.u.uHullLength,this.hullLength||1600);
     gl.uniform1f(p.u.uReference, REFERENCE_SHADED.has(source)||source.startsWith('refTur_')||source.startsWith('refTurBody_')||source.startsWith('refTurBase_')?1:source==='refEngine'?2:0);
     gl.uniform1f(p.u.uSkinScale,source==='surfaceArmor'?30:source==='struct'||source==='hull'||source==='preview'||source==='plate'?48:0);
@@ -3008,7 +3041,7 @@ class Renderer {
     for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) { const t = townIn(ground.kind, i, j); if (!t) continue; const d = Math.hypot(t.u - u, t.v - v) - t.r; if (d < TOWN.see) near.push([d, t]); } near.sort((p, q) => p[0] - q[0]);
     return {on: true, u, v, a, b, eye, h, low: 1 - Math.max(0, Math.min(1, (h - 6000) / 2500)), high: 1 - Math.max(0, Math.min(1, (h - 11000) / 5000)), clear: [0, 0, 0], near: near.map(q => q[1])};
   }
-  dropWorld() { this.dropCity(); this.dropLand(); this.dropFigures(); this.dropSoldiers(); this.dropYard(); cityWorld(0); }
+  dropWorld() { this.dropCity(); this.dropLand(); this.dropFigures(); this.dropSoldiers(); this.dropRocks(); this.dropYard(); cityWorld(0); }
   dropLand() { const Q = this.land, gl = this.gl; if (!Q) return; for (const t of Q.tiles.values()) gl.deleteBuffer(t.b); if (Q.grid) { gl.deleteBuffer(Q.grid); gl.deleteBuffer(Q.index); } this.land = null; }
   // The lights of the traffic, over what is drawn already.
   drawCars(m, ground) {
@@ -3071,6 +3104,8 @@ function groundShadowMatrix(M, R, pos, c) {
 }
 const LOOKS = {
  flat: {L1, L2, C1: [1.05, 1.0, 0.94], C2: [0.22, 0.30, 0.42], sky: [0.30, 0.34, 0.40], gnd: [0.10, 0.11, 0.13], tone: 0, exp: 1, shadow: false},
+ // 2026-12-27 (docs/handoff-2026-11-20/visual-look-request-2026-11-24.md) 'space' with the sharp sun (renderer.fx.sun): more key light, less of every other, tone 2: the glint and the lit edge of FS_MESH.
+ sun: {C1: [2.02, 1.94, 1.8], C2: [0.026, 0.033, 0.045], sky: [0.022, 0.026, 0.034], gnd: [0.014, 0.014, 0.018], tone: 2, exp: 1, shadow: true},
  studio: {L1: C.norm([0.5, 0.7, -0.5]), L2: C.norm([-0.35, -0.3, 0.88]), C1: [1.8, 1.73, 1.62], C2: [0.07, 0.085, 0.11], sky: [0.065, 0.072, 0.086], gnd: [0.028, 0.03, 0.034], tone: 1, exp: 1, shadow: true},
  space: {C1: [1.95, 1.88, 1.76], C2: [0.04, 0.05, 0.065], sky: [0.035, 0.04, 0.05], gnd: [0.025, 0.025, 0.03], tone: 1, exp: 1, shadow: true},
  // On the ground by day (a vehicle's trial, #181): the space key light, with the light of the sky and of the lit ground, thinning with the air.
@@ -3088,9 +3123,94 @@ Renderer.prototype.pickLook = function (opt) {
  if (this.keyOverride && !(opt.fleet && (opt.planet || opt.sky || opt.hyper)) && opt.mode !== 'xray' && opt.mode !== 'cut') { const k = this.keyOverride.join(); if (this._kov?.k !== k) this._kov = {...LOOKS.studio, k, L1: C.norm(this.keyOverride)}; return this._kov; }
  if (!opt.fleet) return opt.mode === 'xray' || opt.mode === 'cut' ? LOOKS.flat : LOOKS.studio;
  if (!(opt.planet || opt.sky || opt.hyper)) return LOOKS.studio;
- const hk = opt.hyper ? (opt.hyper.k ?? 1) : 0, air = opt.ground && hk < 1 ? Math.round(20 * (opt.ground.air ?? Math.exp(-110 * Math.max(0, Math.hypot(...opt.ground.P) / opt.ground.R - 1)))) / 20 : 0, base = hk >= 1 ? LOOKS.tunnel : LOOKS.space, L = hk < 1 && opt.planet?.sun ? C.norm(opt.planet.sun) : LOOKS.studio.L1, sunColor=hk>=1?[1,1,1]:stellarLightColor(opt.planet),key = (base === LOOKS.tunnel ? 't' : L.map(v => v.toFixed(5)).join())+'|'+sunColor.join()+(air ? '|ground' + air : '');
+ const hk = opt.hyper ? (opt.hyper.k ?? 1) : 0, air = opt.ground && hk < 1 ? Math.round(20 * (opt.ground.air ?? Math.exp(-110 * Math.max(0, Math.hypot(...opt.ground.P) / opt.ground.R - 1)))) / 20 : 0, sharp = !!this.fx?.sun && hk < 1, soft = sharp ? Object.fromEntries(['C1', 'C2'].map(k => [k, LOOKS.sun[k].map((v, i) => v + (LOOKS.ground[k][i] - v) * air)])) : null, base = hk >= 1 ? LOOKS.tunnel : sharp ? {...LOOKS.sun, ...soft, tone: 2 - air} : LOOKS.space, L = hk < 1 && opt.planet?.sun ? C.norm(opt.planet.sun) : LOOKS.studio.L1, sunColor=hk>=1?[1,1,1]:stellarLightColor(opt.planet),key = (base === LOOKS.tunnel ? 't' : L.map(v => v.toFixed(5)).join())+'|'+sunColor.join()+(air ? '|ground' + air : '')+(sharp ? '|sun' : '');
  if (this._look?.key !== key) {const tint=a=>a.map((v,i)=>v*sunColor[i]);this._look = {...base,key,sunColor,L1:L,L2:C.norm([-L[0],-L[1]-.5,-L[2]]),C1:tint(base.C1),C2:tint(base.C2),...Object.fromEntries(['sky','gnd'].map(k=>[k,tint(base[k].map((v,i)=>v+(LOOKS.ground[k][i]-v)*air))]))};}
  return this._look;
+};
+// ---------- the last passes over a battle's or a flight's picture (2026-12-27) ----------
+// The user's wishes: docs/handoff-2026-11-20/visual-look-request-2026-11-24.md; how it is done: docs/battle-look-2026-12-27.md. renderer.fx = {bloom, blur, sun} (the app's settings; none: the picture goes
+// straight to the canvas as before). bloom: what is bright (drives, bolts, blasts, the sun) spreads a little light about it. blur: what moves against the unit the camera follows (opt.motion) streams
+// past, the followed unit itself stays sharp. Both work on one picture kept beside the canvas and end in one pass (FS_POST). They are for the views in motion (mode 'trial'), not for the design screen.
+const POST = {shutter: 1 / 60/* s it is open: half of a film's 1/30 */, reach: .018/* the longest streak, as a share of the picture's height */, near: .9, wide: 1.5/* how strong the narrow and the wide glow are */, pixels: 9e6, slow: .7/* below this renderScale there is no time for streaks */};
+const VS_POST = `attribute vec2 aP;varying vec2 vP;void main(){vP=aP*0.5+0.5;gl_Position=vec4(aP,0.0,1.0);}`;
+const POST_HEAD = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 vP;uniform sampler2D uT;uniform vec2 uPx;
+`;
+// The bright parts at a quarter of the size, four samples of four pixels each. uLow: how bright a light has to be; more by day, when the sky itself is bright. A lit hull (alpha over 0) has to be brighter than the lights and fires to count.
+const FS_BRIGHT = POST_HEAD + `uniform float uLow;
+vec3 lit(vec2 o){vec4 s=texture2D(uT,vP+o*uPx);vec3 c=s.rgb*s.rgb;float m=max(c.r,max(c.g,c.b)),t=mix(uLow,0.80,step(0.002,s.a));return c*smoothstep(t,t+0.50,m);}
+void main(){gl_FragColor=vec4(sqrt(0.25*(lit(vec2(-1.0,-1.0))+lit(vec2(1.0,-1.0))+lit(vec2(-1.0,1.0))+lit(vec2(1.0,1.0)))),1.0);}`;
+const FS_SPREAD = POST_HEAD + `vec3 q(vec2 o){vec3 c=texture2D(uT,vP+o).rgb;return c*c;}
+void main(){vec2 a=uPx*1.3846154,b=uPx*3.2307692;gl_FragColor=vec4(sqrt(0.2270270*q(vec2(0.0))+0.3162162*(q(a)+q(-a))+0.0702703*(q(b)+q(-b))),1.0);}`;
+// uBack: a place far behind now → where it stood; uView: half the picture over the longest streak; uMost: that streak as a share of the picture.
+const FS_POST = POST_HEAD + `uniform sampler2D uA;uniform sampler2D uB;uniform vec3 uK;uniform mat4 uBack;uniform vec2 uView;uniform vec2 uMost;
+float code(vec2 o){return floor(texture2D(uT,vP+o*uPx).a*255.0+0.5);}
+float n1(vec2 p){return fract(52.9829189*fract(dot(p,vec2(0.06711056,0.00583715))));}
+void main(){vec4 s=texture2D(uT,vP);vec3 c=s.rgb*s.rgb;float r=n1(gl_FragCoord.xy);
+ if(uK.z>0.5){float k=floor(s.a*255.0+0.5);vec2 v=vec2(0.0);
+  if(k<0.5){float g=code(vec2(2.0,1.0)),h=code(vec2(-2.0,-1.0));if(g<1.5||h<1.5){g=code(vec2(-1.0,2.0));h=code(vec2(1.0,-2.0));}if(g>1.5&&h>1.5)k=g;}/* the sky through a crack of a hull that streams goes with it */
+  if(k<0.5){vec2 p=vP*2.0-1.0;vec4 q=uBack*vec4(p,1.0,1.0);if(q.w>0.0){v=(p-q.xy/q.w)*uView;float l=length(v);v*=min(1.0,1.0/max(l,1e-5));}}
+  else if(k>1.5){float w=floor((k-2.0)/15.0),l=k-2.0-w*15.0;v=vec2(cos(w*0.19634954),sin(w*0.19634954))*max(l,0.5)/14.0;}
+  if(dot(v,v)>0.0012){float n=1.0;for(int i=0;i<TAPS;i++){vec2 o=v*uMost*((float(i)+r)/float(TAPS)-0.5);vec4 t=texture2D(uT,vP+o);float g=floor(t.a*255.0+0.5)==1.0?0.0:1.0;c+=t.rgb*t.rgb*g;n+=g;}c/=n;}}
+ vec3 a=texture2D(uA,vP).rgb,b=texture2D(uB,vP).rgb;c+=(a*a*uK.x+b*b*uK.y)*(1.0-min(c,vec3(1.0)));
+ gl_FragColor=vec4(sqrt(c)+(r-0.5)/255.0,1.0);}`;
+// Rotation as a 4×4 matrix (column-major 3×3 in).
+const mat4Of = R => [R[0], R[1], R[2], 0, R[3], R[4], R[5], 0, R[6], R[7], R[8], 0, 0, 0, 0, 1];
+// The marks of a unit ({p, r, k, heat} on the model as built) as the shader takes them.
+const BURN_AT = new Float32Array(32), BURN_K = new Float32Array(16), BURNS = {at: BURN_AT, k: BURN_K};
+function burnUniforms(list) { if (!list?.length) return null; BURN_AT.fill(0); BURN_K.fill(0); for (let i = 0; i < Math.min(8, list.length); i++) { const b = list[i]; BURN_AT.set(b.p, i * 4); BURN_AT[i * 4 + 3] = b.r; BURN_K[i * 2] = b.k; BURN_K[i * 2 + 1] = b.heat || 0; } return BURNS; }
+// How far a unit goes against the followed one while the shutter is open, or null when that is under half a pixel (or not known: u.vel).
+function unitStreak(X, u, L, dist, focal) {
+  if (!u.vel || (u.stretch || 1) !== 1) return null; const v = [0, 1, 2].map(i => (u.vel[i] - X.V[i]) * X.T), near = Math.max(dist - L * .5, X.near);
+  return Number.isFinite(v[0] + v[1] + v[2]) && Math.hypot(...v) / near * focal > .5 || X.turn > .5 ? v : null;
+}
+Renderer.prototype.postDrop = function () { const S = this.post, gl = this.gl; if (!S) return; for (const q of [S, ...S.small]) { gl.deleteFramebuffer(q.fb); gl.deleteTexture(q.t); this.ownedTextures.delete(q.t); } gl.deleteRenderbuffer(S.rb); this.post = null; };
+Renderer.prototype.postProgram = function (k) {
+  const all = this.ppost || (this.ppost = {}); if (all[k] === undefined) { try { all[k] = compile(this.gl, VS_POST, (k === 'last' ? `#define TAPS ${typeof matchMedia === 'function' && matchMedia('(pointer:coarse)')?.matches ? 6 : 10}\n` : '') + {bright: FS_BRIGHT, spread: FS_SPREAD, last: FS_POST}[k]); } catch (e) { console.warn('glow and streaks off', e); all[k] = null; } } return all[k];
+};
+// The picture beside the canvas, of the canvas's size, with the four small ones for the glow; null where it cannot be had (then for good at that size).
+Renderer.prototype.postTargets = function () {
+  const gl = this.gl, w = this.canvas.width, h = this.canvas.height; if (this.post?.w === w && this.post.h === h) return this.post; if (w * h > POST.pixels || this._postNo === w + 'x' + h) return null; this.postDrop();
+  const f = 4 * Math.max(1, Math.round(h / 1300)), make = (W, H, rb) => {
+    const t = gl.createTexture(); this.ownedTextures.add(t); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); if (rb) gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, rb);
+    return {t, fb, w: W, h: H, ok: gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE};
+  };
+  const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_STENCIL, w, h); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+  const S = make(w, h, rb), by = n => [Math.max(1, Math.ceil(w / n)), Math.max(1, Math.ceil(h / n))]; S.rb = rb; S.f = f; S.small = [make(...by(f)), make(...by(f)), make(...by(f * 4)), make(...by(f * 4))]; this.post = S;
+  if (![S, ...S.small].every(q => q.ok) || gl.getError() === gl.OUT_OF_MEMORY) { this.postDrop(); this._postNo = w + 'x' + h; gl.bindFramebuffer(gl.FRAMEBUFFER, null); return null; }
+  return S;
+};
+// Before anything is drawn: where it goes. (A picture broken off by an error leaves its target bound: the canvas is bound anew.)
+Renderer.prototype.postBegin = function (opt) {
+  const gl = this.gl, X = this.fx, on = !!(X && opt.fleet && opt.mode === 'trial' && (X.bloom || X.blur && opt.motion)); this.motion = null; if (this._post || this.post) gl.bindFramebuffer(gl.FRAMEBUFFER, null); this._post = null;
+  if (!on) { if (this.post && !(opt.fleet && opt.mode === 'trial')) this.postDrop(); return; }
+  if (!['bright', 'spread', 'last'].every(k => this.postProgram(k))) return; const S = this.postTargets(); if (!S) return; this._post = S; gl.bindFramebuffer(gl.FRAMEBUFFER, S.fb);
+};
+// opt.motion: {V: the followed unit's velocity, F: the camera's frame, F0: the one it had dt before, dt, rate: how much faster than the clock on the wall the world runs}. A turn of the frame is the followed unit's own; the
+// player's hand on the camera (its angles) is not in it and streaks nothing.
+Renderer.prototype.postMotion = function (m, opt) {
+  const q = opt.motion; if (!this._post || !this.fx?.blur || !q || opt.hyper || (this.renderScale || 1) < POST.slow) return; const T = POST.shutter, h = this.canvas.height, most = POST.reach * h; let turn = 0, VPo = m.VP;
+  if (q.F && q.F0 && q.dt > 0) { const D = mat3Mul(q.F, [q.F0[0], q.F0[3], q.F0[6], q.F0[1], q.F0[4], q.F0[7], q.F0[2], q.F0[5], q.F0[8]]), w = [(D[5] - D[7]) / 2, (D[6] - D[2]) / 2, (D[1] - D[3]) / 2], s = Math.hypot(...w), a = Math.asin(Math.min(1, s)) * T / q.dt;
+    if (a > 1e-6 && a < .5) { const c = Math.cos(a), n = Math.sin(a), k = w.map(x => x / s), R = []; for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const l = 3 - i - j; R.push(i === j ? c + k[i] * k[i] * (1 - c) : k[i] * k[j] * (1 - c) + ((i - j + 3) % 3 === 1 ? n : -n) * k[l]); } VPo = M4.mul(m.VP, mat4Of(R)); turn = a * h / this.cam.fov; } }
+  const inv = M4.inv(m.VP); if (!inv) return;
+  this.motion = {V: q.V || [0, 0, 0], T: T * (q.rate ?? 1), VPo: Float32Array.from(VPo), turn, back: Float32Array.from(M4.mul(VPo, inv)), view: [this.canvas.width / 2 / most, h / 2 / most], most: [most / this.canvas.width, most / h], near: Math.max(this.cam.near || 0, 5)};
+};
+Renderer.prototype.postEnd = function (m, opt) {
+  const S = this._post; if (!S) return; const gl = this.gl, X = this.motion, glow = !!this.fx.bloom, air = opt.ground ? Math.max(0, Math.min(1, opt.ground.air ?? Math.exp(-110 * Math.max(0, Math.hypot(...opt.ground.P) / opt.ground.R - 1)))) : 0, day = 1 - .4 * air; this._post = null; this.motion = null; gl.colorMask(true, true, true, true); gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.POLYGON_OFFSET_FILL);
+  const pass = (k, to, set) => { const p = this.postProgram(k); gl.bindFramebuffer(gl.FRAMEBUFFER, to?.fb || null); gl.viewport(0, 0, to?.w || this.canvas.width, to?.h || this.canvas.height); gl.useProgram(p.p); set(p.u); gl.uniform1i(p.u.uT, 0); gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(p.a.aP); };
+  const tex = (i, q) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, q.t); }, [a, b, c, d] = S.small;
+  if (glow) {
+    const o = S.f / 4;/* four samples of 2×2 pixels fill the 4×4 under a small one */ pass('bright', a, u => { tex(0, S); gl.uniform2f(u.uPx, o / S.w, o / S.h); gl.uniform1f(u.uLow, .22 + .63 * air); });
+    const spread = (from, to, x, y) => pass('spread', to, u => { tex(0, from); gl.uniform2f(u.uPx, x / from.w, y / from.h); }); spread(a, b, 1, 0); spread(b, a, 0, 1); spread(a, d, 2, 0); spread(d, c, 0, 1); spread(c, d, 1, 0); spread(d, c, 0, 1);
+  }
+  pass('last', null, u => { tex(1, a); tex(2, c); tex(0, S); gl.uniform1i(u.uA, 1); gl.uniform2f(u.uPx, 1 / S.w, 1 / S.h); gl.uniform1i(u.uB, 2); gl.uniform3f(u.uK, glow ? POST.near * day : 0, glow ? POST.wide * day : 0, X ? 1 : 0); if (X) { gl.uniformMatrix4fv(u.uBack, false, X.back); gl.uniform2fv(u.uView, X.view); gl.uniform2fv(u.uMost, X.most); } });
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
 };
 // The shadow map: one RGBA texture (depth packed into its bytes) with a depth buffer, laid out as one
 // map for the design screen or four tiles for the fleet views. Off where the GPU lacks high precision.
@@ -3104,7 +3224,7 @@ Renderer.prototype.shadowInit = function () {
   gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
   const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, size, size); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
   const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
-  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, this._post?.fb || null);
   if (!ok) { gl.deleteFramebuffer(fb); gl.deleteRenderbuffer(rb); return null; }
   this.sh = {t, rb, fb, size, prog: compile(gl, VS_SHADOW, FS_SHADOW), tiles: [], layout: null, frame: 0};
  } catch (e) { console.warn('shadows off', e); this.sh = null; }
@@ -3139,7 +3259,7 @@ Renderer.prototype.shadowRender = function (tile, meshes, names, L, b, hidden, l
   gl.bindBuffer(gl.ARRAY_BUFFER, mm.pos); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mm.idx);
   const span = (st0, c) => { if (c <= 0) return; if (mm.flat) gl.drawArrays(gl.TRIANGLES, st0, c); else gl.drawElements(gl.TRIANGLES, c, mm.type, st0 * (mm.type === gl.UNSIGNED_INT ? 4 : 2)); };
   const hid = spanJoin(hidden?.[n], skip?.[n]); if (hid && hid.length) { let cur = 0; for (const [s0, k] of hid) { span(cur, s0 - cur); cur = Math.max(cur, s0 + k); } span(cur, mm.count - cur); } else span(0, mm.count); } }
- gl.disableVertexAttribArray(loc); gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+ gl.disableVertexAttribArray(loc); gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, this._post?.fb || null);
  gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(0.02, 0.03, 0.045, 1); gl.depthFunc(gl.LEQUAL);
  const tw = Math.max(hu, hv) * 2 / vs; tile.M = M; tile.uv = [(tile.x + g) / S.size, (tile.y + g) / S.size, vs / S.size, vs / S.size]; tile.bias = .75 * tw / zr; tile.noff = 1.25 * tw; tile.L = w;
 };
@@ -5343,20 +5463,89 @@ function fleetFarPlane(r,fleet){
   const need=(dist+L)*FLEET_SPECK.farMargin;if(Number.isFinite(need)&&(rx*d[0]+ry*d[1]+rz*d[2])/l>-L&&L/Math.max(1,dist)*focal>=FLEET_SPECK.modelPx)far=Math.max(far,need);}
  return far;
 }
+// ---------- Asteroids (2026-12-27, user「小惑星も始める」; docs/asteroid-field-2026-12-27.md) ----------
+// Where the rocks are is Core's (Rocks); here is how they look. Four shapes, each at five finenesses, drawn as many copies in one go; a rock gets the fineness its size on screen asks for.
+// px: a rock at least so many pixels across is drawn with so many cuts of the twenty-sided ball (20 · 4^cuts triangles).
+const ROCK_LOOK = Object.freeze({shapes: 4, px: Object.freeze([[340, 4], [120, 3], [34, 2], [9, 1], [0, 0]]), least: .7/* px: smaller ones are not drawn */, out: 1.35/* the most a shape stands out beyond its radius */});
+const VS_ROCK = `attribute vec3 aPos;attribute vec3 aNor;attribute vec4 aI;attribute vec4 aJ;attribute vec3 aK;uniform mat4 uVP;uniform vec3 uEye;varying vec3 vP;varying vec3 vN;varying vec3 vO;varying vec4 vJ;varying vec4 vK;
+vec3 spin(vec3 v,vec4 q){float c=cos(q.w),s=sin(q.w);return v*c+cross(q.xyz,v)*s+q.xyz*dot(q.xyz,v)*(1.0-c);}
+void main(){vN=aNor;vO=aPos*aI.w;vJ=aJ;vK=vec4(aK,length(aPos));vP=aI.xyz+spin(vO,aJ);gl_Position=uVP*vec4(uEye+vP,1.0);}`;
+const FS_ROCK = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec3 uSun;uniform vec3 uC1;uniform vec3 uSky;uniform vec3 uGnd;uniform float uPix;varying vec3 vP;varying vec3 vN;varying vec3 vO;varying vec4 vJ;varying vec4 vK;
+vec3 spin(vec3 v,vec4 q){float c=cos(q.w),s=sin(q.w);return v*c+cross(q.xyz,v)*s+q.xyz*dot(q.xyz,v)*(1.0-c);}
+float h3(vec3 p){p=fract(p*0.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+// Value noise and which way it rises (x: the value, yzw: the slope).
+vec4 nd(vec3 x){vec3 i=floor(x),w=x-i,u=w*w*(3.0-2.0*w),d=6.0*w*(1.0-w);float a=h3(i),b=h3(i+vec3(1,0,0)),c=h3(i+vec3(0,1,0)),e=h3(i+vec3(1,1,0)),f=h3(i+vec3(0,0,1)),g=h3(i+vec3(1,0,1)),h=h3(i+vec3(0,1,1)),k=h3(i+vec3(1,1,1));
+ float k1=b-a,k2=c-a,k3=f-a,k4=a-b-c+e,k5=a-c-f+h,k6=a-b-f+g,k7=-a+b+c-e+f-g-h+k;return vec4(a+k1*u.x+k2*u.y+k3*u.z+k4*u.x*u.y+k5*u.y*u.z+k6*u.z*u.x+k7*u.x*u.y*u.z,d*vec3(k1+k4*u.y+k6*u.z+k7*u.y*u.z,k2+k5*u.z+k4*u.x+k7*u.z*u.x,k3+k6*u.x+k5*u.y+k7*u.x*u.y));}
+void main(){
+ float foot=uPix*length(vP),v=0.0,amp=1.0,c=190.0;vec3 n=normalize(vN),g=vec3(0.0),q=vO+vK.x*917.0;
+ // roughness from boulders down to gravel (sizes in metres), each only while it is wider than the picture's points
+ for(int i=0;i<4;i++){float on=1.0-smoothstep(c*0.12,c*0.4,foot);if(on>0.0){vec4 r=nd(q/c);v+=(r.x-0.5)*amp*on;g+=r.yzw*amp*on;}c*=0.29;q=q.yzx+13.7;amp*=0.72;}
+ vec3 M=spin(n,vJ);g-=n*dot(g,n);vec3 N=spin(normalize(n-g*0.42),vJ);float low=smoothstep(0.66,1.10,vK.w)/* the hollows are darker */,sun=min(max(0.0,dot(N,uSun)),max(0.0,dot(M,uSun)+0.10)*4.0);
+ vec3 col=mix(mix(vec3(0.20,0.187,0.172),vec3(0.265,0.225,0.185),vK.y),vec3(0.165,0.17,0.18),step(0.72,vK.y))*(0.82+0.5*fract(vK.x*7.3))*(1.0+0.55*v)*(0.70+0.44*low);
+ vec3 lit=uC1*sun+mix(uGnd,uSky,0.5+0.5*N.y)*(0.5+0.5*low)*1.6;
+ gl_FragColor=vec4(1.0-exp(-(col*lit*1.25+vec3(4.2,1.35,0.32)*vK.z*(0.45+0.9*max(0.0,v+0.35)))),1.0);}`;
+// One shape: a ball pushed in and out by broad swells, flat broken faces and craters. The same surface at every fineness, its slope taken from the surface itself, so that a coarser copy is lit as the fine one.
+const rockMeshes = new Map();
+function rockRadius(shape) {
+ let a = 0x9E3779B9 * (shape + 3) >>> 0; const rand = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, dir = () => { const z = rand() * 2 - 1, f = rand() * 6.2832, r = Math.sqrt(1 - z * z); return [r * Math.cos(f), z, r * Math.sin(f)]; }, dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+ const waves = Array.from({length: 26}, (_, i) => ({d: dir(), f: 1.6 + i * .42, p: rand() * 6.28, a: .085 / (1 + i * .22)})), cuts = Array.from({length: 13}, () => ({d: dir(), h: .74 + rand() * .22})), pits = Array.from({length: 15}, (_, i) => ({d: dir(), w: i < 3 ? .42 + rand() * .22 : .09 + rand() * .2})), long = [1.14 + rand() * .12, .82 + rand() * .12, .9 + rand() * .12];
+ return n => { let r = 1 / Math.hypot(n[0] / long[0], n[1] / long[1], n[2] / long[2]); for (const w of waves) r += w.a * Math.sin(dot(n, w.d) * w.f * 2.1 + w.p);
+  for (const c of cuts) { const k = dot(n, c.d); if (k > .3) { const h = c.h / k, d = r - h; if (d > -.05) r = h - .012 + Math.max(0, .05 - Math.abs(d)) * .1 + Math.max(0, d) * .16; } }
+  for (const p of pits) { const e = Math.acos(Math.max(-1, Math.min(1, dot(n, p.d)))) / p.w; if (e < 1.5) r += p.w * (e < 1 ? .34 * (e * e - 1) + .05 : .05 * (1.5 - e) * 2); }
+  return Math.max(.5, Math.min(ROCK_LOOK.out, r)); };
+}
+function rockMesh(shape, cuts) {
+ const key = shape + ':' + cuts, have = rockMeshes.get(key); if (have) return have; let B = rockMeshes.get(shape); if (!B) { const t = (1 + Math.sqrt(5)) / 2; rockMeshes.set(shape, B = {R: rockRadius(shape), at: [], V: [], F: [[[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]]}); for (const p of [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]]) rockPoint(B, p); }
+ // each fineness halves the edges of the one before and keeps its points; the slope at a point is the mean of the faces about it, one fineness finer for the coarse ones
+ const cut = k => { if (B.F[k]) return; cut(k - 1); const mid = new Map(), m = (a, b) => { const q = a < b ? a * 65536 + b : b * 65536 + a; let i = mid.get(q); if (i == null) mid.set(q, i = rockPoint(B, [0, 1, 2].map(j => B.V[a][j] + B.V[b][j]))); return i; }, G = []; for (const [a, b, c] of B.F[k - 1]) { const x = m(a, b), y = m(b, c), z = m(c, a); G.push([a, x, z], [b, y, x], [c, z, y], [x, y, z]); } B.F[k] = G; };
+ const fine = Math.max(2, cuts); cut(fine); const F = B.F[cuts], n = 10 * 4 ** cuts + 2, D = new Float32Array(n * 6), N = new Float64Array(B.V.length * 3); for (const [a, b, c] of B.F[fine]) { const p = B.at[a], q = B.at[b], r = B.at[c], u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], v = [r[0] - p[0], r[1] - p[1], r[2] - p[2]], w = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; for (const i of [a, b, c]) for (let j = 0; j < 3; j++) N[i * 3 + j] += w[j]; }
+ for (let i = 0; i < n; i++) { const l = Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; for (let j = 0; j < 3; j++) { D[i * 6 + j] = B.at[i][j]; D[i * 6 + 3 + j] = N[i * 3 + j] / l; } }
+ const out = {D, I: new Uint16Array(F.flat())}; rockMeshes.set(key, out); return out;
+}
+function rockPoint(B, p) { const l = Math.hypot(...p), n = p.map(v => v / l), r = B.R(n); B.V.push(n); B.at.push(n.map(v => v * r)); return B.V.length - 1; }
+// R: {list: [{pos, r, shape, axis, spin, phase, tone, heat?}] in the battle's frame, O, E: where that frame lies about the picture's middle, t: its clock}. Those beyond the picture's far plane go first, with a depth
+// of their own, as the great ring of the yards does.
+Renderer.prototype.drawRocks = function (m, R) {
+ this.rocksDrawn = null; const gl = this.gl; if (!R?.list?.length) return; if (this.inst === undefined) this.inst = gl.getExtension?.('ANGLE_instanced_arrays') || null; const X = this.inst; if (!X) return; if (this.prock === undefined) { try { this.prock = compile(gl, VS_ROCK, FS_ROCK); } catch (e) { console.error(e); this.prock = null; } } const p = this.prock; if (!p) return;
+ const Q = this.rockSet || (this.rockSet = {mesh: new Map(), buf: gl.createBuffer(), F: new Float32Array(0)}), eye = m.eye, O = R.O, E = R.E, V = m.VP, focal = this.canvas.height / (2 * Math.tan(this.cam.fov / 2)), far = Math.max(this.cam.far || this.cam.r * 8 + 6000, this._fleetFar || 0) * .92;
+ const planes = [[1, 0], [-1, 0], [1, 1], [-1, 1]].map(([s, k]) => { const q = [0, 1, 2, 3].map(c => V[3 + 4 * c] + s * V[k + 4 * c]), l = Math.hypot(q[0], q[1], q[2]) || 1; return q.map(x => x / l); }), sets = new Map(), T = this.cam.target, tx = T[0] - eye[0], ty = T[1] - eye[1], tz = T[2] - eye[2], TL = tx * tx + ty * ty + tz * tz; let n = 0, near = Infinity, most = 0, built = false;
+ for (const k of R.list) { const a = k.pos, x = O[0] + E[0] * a[0] + E[3] * a[1] + E[6] * a[2] - eye[0], y = O[1] + E[1] * a[0] + E[4] * a[1] + E[7] * a[2] - eye[1], z = O[2] + E[2] * a[0] + E[5] * a[1] + E[8] * a[2] - eye[2], d = Math.hypot(x, y, z), r = k.r * ROCK_LOOK.out, px = 2 * k.r / Math.max(k.r * .3, d - k.r) * focal; if (px < ROCK_LOOK.least || d < k.r * 1.3/* the eye is in it */) continue;
+  if (d * d < TL) { const u = (x * tx + y * ty + z * tz) / TL; if (u > 0 && u < 1 && d * d - u * u * TL < k.r * k.r) continue; }/* between the eye and what it looks at: left out, so that a ship followed is never lost behind a rock */
+  const wx = x + eye[0], wy = y + eye[1], wz = z + eye[2]; if (planes.some(q => q[0] * wx + q[1] * wy + q[2] * wz + q[3] < -r)) continue; const back = d + r > far; if (back) { near = Math.min(near, d - r); most = Math.max(most, d + r); }
+  const cuts = ROCK_LOOK.px.find(q => px >= q[0])[1], key = (back ? 100 : 0) + (k.shape % ROCK_LOOK.shapes) * 10 + cuts; let l = sets.get(key); if (!l) sets.set(key, l = []); l.push(k, x, y, z); n++; }
+ if (!n) return; if (Q.F.length < n * 11) Q.F = new Float32Array(Math.ceil(n * 1.4) * 11); const F = Q.F, runs = []; let at = 0, tris = 0;
+ for (const [key, l] of [...sets].sort((a, b) => b[0] - a[0])) { runs.push([key, at, l.length / 4]); for (let i = 0; i < l.length; i += 4, at++) { const k = l[i], a = k.axis; F.set([l[i + 1], l[i + 2], l[i + 3], k.r, E[0] * a[0] + E[3] * a[1] + E[6] * a[2], E[1] * a[0] + E[4] * a[1] + E[7] * a[2], E[2] * a[0] + E[5] * a[1] + E[8] * a[2], (k.phase + k.spin * R.t) % 6.2831853, k.phase * .159, k.tone, k.heat || 0], at * 11); } }
+ gl.bindBuffer(gl.ARRAY_BUFFER, Q.buf); gl.bufferData(gl.ARRAY_BUFFER, F.subarray(0, n * 11), gl.DYNAMIC_DRAW);
+ const L = this.look || LOOKS.space, a = p.a, all = ['aPos', 'aNor', 'aI', 'aJ', 'aK'], many = [['aI', 4, 0], ['aJ', 4, 16], ['aK', 3, 32]]; gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); for (const k of all) gl.enableVertexAttribArray(a[k]); for (const [k] of many) X.vertexAttribDivisorANGLE(a[k], 1);
+ gl.uniform3fv(p.u.uEye, eye); gl.uniform3fv(p.u.uSun, L.L1); gl.uniform3fv(p.u.uC1, L.C1); gl.uniform3fv(p.u.uSky, L.sky); gl.uniform3fv(p.u.uGnd, L.gnd); gl.uniform1f(p.u.uPix, 1 / focal);
+ let deep = runs.length && runs[0][0] >= 100; if (deep) gl.uniformMatrix4fv(p.u.uVP, false, M4.mul(M4.persp(this.cam.fov, this.canvas.width / Math.max(1, this.canvas.height), Math.max(20, near * .9), most * 1.02), m.V)); else gl.uniformMatrix4fv(p.u.uVP, false, V);
+ for (const [key, first, count] of runs) { if (deep && key < 100) { deep = false; gl.clear(gl.DEPTH_BUFFER_BIT); gl.uniformMatrix4fv(p.u.uVP, false, V); } let id = key % 100; if (!Q.mesh.has(id) && id % 10 > 1) { let k = id - 1; while (k % 10 && !Q.mesh.has(k)) k--; if (!Q.mesh.has(k)) id += 1 - id % 10; else if (built) id = k; }/* one new fine mesh a picture; till it is there a coarser one of the same shape stands in, the first of which is quick to make */ let M = Q.mesh.get(id); if (!M) { built = built || id % 10 > 1; const g = rockMesh(Math.floor(id / 10), id % 10); M = {v: gl.createBuffer(), i: gl.createBuffer(), n: g.I.length}; gl.bindBuffer(gl.ARRAY_BUFFER, M.v); gl.bufferData(gl.ARRAY_BUFFER, g.D, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M.i); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.I, gl.STATIC_DRAW); Q.mesh.set(id, M); }
+  gl.bindBuffer(gl.ARRAY_BUFFER, M.v); gl.vertexAttribPointer(a.aPos, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(a.aNor, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ARRAY_BUFFER, Q.buf); for (const [k, w, o] of many) gl.vertexAttribPointer(a[k], w, gl.FLOAT, false, 44, first * 44 + o); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M.i); X.drawElementsInstancedANGLE(gl.TRIANGLES, M.n, gl.UNSIGNED_SHORT, 0, count); tris += M.n / 3 * count; }
+ if (deep) gl.clear(gl.DEPTH_BUFFER_BIT);
+ for (const [k] of many) X.vertexAttribDivisorANGLE(a[k], 0); for (const k of all) gl.disableVertexAttribArray(a[k]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); this.rocksDrawn = {rocks: n, tris, calls: runs.length};
+};
+Renderer.prototype.dropRocks = function () { const Q = this.rockSet, gl = this.gl; if (!Q) return; for (const M of Q.mesh.values()) { gl.deleteBuffer(M.v); gl.deleteBuffer(M.i); } gl.deleteBuffer(Q.buf); this.rockSet = null; };
 Renderer.prototype.drawFleet=function(m,opt){
  const gl=this.gl,old=this.meshes,off=this.off,shields=[],specks=[],farPlane=this._fleetFar>0?this._fleetFar:fleetFarPlane(this,opt.fleet)/* draw() has it for this frame; a direct call computes it */,speckFar=farPlane*.9;gl.disable(gl.BLEND);gl.depthMask(true);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);this.clip=null;
  // Distant ships draw only their outer shell, and specks or ships behind the eye are skipped.
  const eye=this.eye(),vd=(()=>{const t=this.cam.target||[0,0,0],d=[t[0]-eye[0],t[1]-eye[1],t[2]-eye[2]],l=Math.hypot(...d)||1;return [d[0]/l,d[1]/l,d[2]/l];})(),focal=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2)),SHELL=['hull','struct','plate','surfaceArmor','refHull','refStruct'],FULL=['hull','struct','plate','surfaceArmor','surfaceDevices','surfaceDetail','refHull','refStruct','refHatches','gen','shield','hyper','engine','refEngine','nozzle','hangar'],OUTER=FULL.filter(n=>!['gen','shield','hyper','hangar'].includes(n));this.lodSkipped=0;
  // v20.2 Key-light shadows for the ships largest on screen (not pieces of wrecks or ships in a jump).
  let shadows=null;if(this.look?.shadow&&!this.noShadow){const c=[];for(const u of opt.fleet){if(u.dead||u.hidden||u.clip||u.only||u.piece&&!u.piece.still||Math.abs((u.stretch||1)-1)>.02)continue;const a=this.fleetCache?.get(u.key);if(!a?.bounds||fleetFoilMoving(a,u))continue;const L=a.length||300,rx=u.pos[0]-eye[0],ry=u.pos[1]-eye[1],rz=u.pos[2]-eye[2],px=L/Math.max(1,Math.hypot(rx,ry,rz))*focal;if(px>=10&&rx*vd[0]+ry*vd[1]+rz*vd[2]>=-L)c.push({u,a,px,K:linkSet(a,u.links,{rot:u.rot||yawMatrix(u.yaw||0),off:u.pos,center:u.center||a.center})});}if(c.length)shadows=this.shadowFleet(c);}
+ if(opt.rocks)this.drawRocks(m,opt.rocks);/* 2026-12-27, before the hulls: the far ones clear the depth */
  if(opt.ground)this.drawGround(m,opt.ground,shadows);/* #181 */
+ if(this._post){gl.colorMask(false,false,false,true);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.colorMask(true,true,true,true);}
  this.blast=opt.blast||null;try{for(const u of opt.fleet){if(u.dead||u.hidden)continue;const a=this.fleetCache?.get(u.key);if(!a)continue;this.shTile=shadows?.get(u)||null;
   const L=(u.piece?u.piece.B.pieces[u.piece.i].len:a.length||300)*(u.stretch||1),rx=u.pos[0]-eye[0],ry=u.pos[1]-eye[1],rz=u.pos[2]-eye[2],dist=Math.hypot(rx,ry,rz),px=L/Math.max(1,dist)*focal,ahead=rx*vd[0]+ry*vd[1]+rz*vd[2];
   const beyond=dist>speckFar;if(opt.lod&&(px<2.2||ahead<-L||beyond)){this.lodSkipped++;if((px<2.2||beyond)&&ahead>0&&(px>=FLEET_SPECK.minPx||L>=FLEET_SPECK.alwaysL)&&!u.clip&&!(u.piece&&u.piece.i))specks.push(u.pos,L,px,dist,!!u.wreck);continue;}const lod=opt.lod&&px<44&&!u.piece/* a piece may be an engine alone */&&(!u.turrets||a.surfaceTurrets);
   this.meshes=a.meshes;this.off=u.pos;this.modelCenter=u.center||a.center;this.modelYaw=u.yaw||0;this.modelRot=u.rot||null;this.paint=a.paint||'neutral';
   this.engineTint=a.engine&&a.engine!=='blue'?C.engineGlowRGB(a.engine):null;this.engineK=1.25*fleetEngineOutput(u);
   // A piece of a broken ship: the part of the model inside its box, turned about its own centre, scorched, its torn edges glowing.
-  this.clip=u.clip?u.clip.hi:null;this.clipLo=u.clip?u.clip.lo:null;this.seam=u.seam||null;this.char=u.char||0;this.piece=u.piece?{...u.piece,asset:a}:null;if(u.clip||u.piece)gl.disable(gl.CULL_FACE);this.setLights(a.lights);this.sourceRed=a.reference==='venator';this.hullLength=a.length;const R=u.rot||yawMatrix(this.modelYaw),rv=v=>[R[0]*v[0]+R[3]*v[1]+R[6]*v[2],R[1]*v[0]+R[4]*v[1]+R[7]*v[2],R[2]*v[0]+R[5]*v[1]+R[8]*v[2]];
+  this.clip=u.clip?u.clip.hi:null;this.clipLo=u.clip?u.clip.lo:null;this.seam=u.seam||null;this.char=u.char||0;this.burns=lod&&px<14?null:burnUniforms(u.burns);this.unitMove=this.motion?unitStreak(this.motion,u,L,dist,focal):null;this.piece=u.piece?{...u.piece,asset:a}:null;if(u.clip||u.piece)gl.disable(gl.CULL_FACE);this.setLights(a.lights);this.sourceRed=a.reference==='venator';this.hullLength=a.length;const R=u.rot||yawMatrix(this.modelYaw),rv=v=>[R[0]*v[0]+R[3]*v[1]+R[6]*v[2],R[1]*v[0]+R[4]*v[1]+R[7]*v[2],R[2]*v[0]+R[5]*v[1]+R[8]*v[2]];
   // A ship dropping out of (or into) hyperspace is drawn stretched along its
   // own length with the bow held in place, and washed toward blue-white.
   const sx=u.stretch||1;this.unitScl=sx!==1?[sx,1,1]:null;this.unitFlash=u.flash||0;if(sx!==1&&a.bounds)this.modelCenter=[a.center[0]+a.bounds[3]*(sx-1),a.center[1],a.center[2]];const center=this.modelCenter;this.linkSet=sx===1&&!u.piece/* its lists hold what is drawn */?linkSet(a,u.links,{rot:R,off:u.pos,center},u.only):null;
@@ -5370,18 +5559,19 @@ Renderer.prototype.drawFleet=function(m,opt){
    if(!lod){gl.disable(gl.CULL_FACE);for(const name of foil.meshes)if(['fits','refFits'].includes(foil.kinds?.[name]||MESH_SOURCE[name]))this.drawMesh(name,m,1);gl.enable(gl.CULL_FACE);}
    this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;this.unitScl=scale;this.linkSet=K;
   }
-  if(lod||u.wreck){if(u.wreck&&!lod){gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);this.linkSet=null;this.piece=null;/* 2026-12-25 the turrets that stood on this piece go with it */for(const t of u.turrets||[]){const q=rv([t.pivot[0]-center[0],t.pivot[1]-center[1],t.pivot[2]-center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-eye[0],this.off[1]-eye[1],this.off[2]-eye[2]),focal),m,1);}this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}this.linkSet=null;this.piece=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;gl.enable(gl.CULL_FACE);continue;}
+  if(lod||u.wreck){if(u.wreck&&!lod){gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);this.linkSet=null;this.piece=null;/* 2026-12-25 the turrets that stood on this piece go with it */for(const t of u.turrets||[]){const q=rv([t.pivot[0]-center[0],t.pivot[1]-center[1],t.pivot[2]-center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-eye[0],this.off[1]-eye[1],this.off[2]-eye[2]),focal),m,1);}this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}this.linkSet=null;this.piece=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.unitMove=null;gl.enable(gl.CULL_FACE);continue;}
   for(const door of a.doors||[]){const delta=[0,0,0],opening=fleetHatchOpening(u,door,opt.mode);if(door.flap&&opening>0){const F=flapPose({rot:R,off:u.pos,center},door.flap,opening),tile=this.shTile;this.off=F.off;this.modelCenter=F.center;this.modelRot=F.rot;if(tile?.M)this.shTile={...tile,M:M4.mul(tile.M,F.T)};this.drawMesh(door.name,m,1,0);this.shTile=tile;this.modelCenter=center;this.modelRot=u.rot||null;continue;}delta[door.axis]=door.side*door.travel*opening;const q=rv(delta);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.drawMesh(door.name,m,1,0);}this.off=u.pos;
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);this.drawMesh('hatchOpen',m,1);gl.disable(gl.POLYGON_OFFSET_FILL);shields.push({u,a,names:['hatchRay',...(a.rays||[]).filter(r=>fleetHatchOpening(u,r,opt.mode)>0).map(r=>r.name)]});gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);
   this.linkSet=null;/* a turret comes with its whole pose */
   if(!lod&&sx<1.02){const tile=this.shTile,linkOf=n=>(a.turrets||[]).find(r=>r.mesh===n||r.bodyMesh===n||r.baseMesh===n)?.link,fe=this.eye(),ff=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2));for(const t of fleetTurretList(a,u)){const q=rv([t.pivot[0]-a.center[0],t.pivot[1]-a.center[1],t.pivot[2]-a.center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);if(tile?.linkM){const M=tile.linkM[linkOf(t.mesh)];this.shTile=M?{...tile,M}:tile;}this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-fe[0],this.off[1]-fe[1],this.off[2]-fe[2]),ff),m,1);}this.shTile=tile;this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}
-  this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;
+  this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.unitMove=null;
   this.shTile=null;for(const t of u.targets||[]){this.off=t.pos;this.modelCenter=[0,0,0];this.modelRot=t.rot||MAT3_I;this.drawMesh('trialTarget',m,1);}
   gl.enable(gl.CULL_FACE);
  }
+ if(this._post)gl.colorMask(true,true,true,false);/* 2026-12-27 what is laid over the hulls from here on keeps the mark (and the streaks) of the hull under it */
  // Shields go on after every hull so a translucent field never hides a ship behind it.
  for(const {u,a,names} of shields){if((u.stretch||1)!==1)continue;this.meshes=a.meshes;this.off=u.pos;this.modelCenter=a.center;this.modelYaw=u.yaw||0;this.modelRot=u.rot||null;this.drawRays(m,names,1);}
- }finally{this.piece=null;this.blast=null;this.linkSet=null;this.shTile=null;this.meshes=old;this.off=off;this.modelCenter=null;this.modelYaw=0;this.modelRot=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.engineTint=null;this.engineK=1;}
+ }finally{this.piece=null;this.blast=null;this.linkSet=null;this.shTile=null;this.meshes=old;this.off=off;this.modelCenter=null;this.modelYaw=0;this.modelRot=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.unitMove=null;this.engineTint=null;this.engineK=1;}
  {const T=this.figShade;this.figShade=null;/* of this picture only */if(this.figs?.n)this.drawFigures(m,opt,T);/* 2026-12-26 */if(this.men?.n)this.drawSoldiers(m,opt,T);/* 2026-12-27 */}
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.disable(gl.CULL_FACE);if(!opt.planet){this.drawLines('fleetGrid',m,.65);gl.disable(gl.DEPTH_TEST);this.drawLines('fleetOrders',m,.8);gl.enable(gl.DEPTH_TEST);this.drawLines('fleetShots',m,1);}
  // Drive glow and the aft plume rise continuously from zero with actual
@@ -6193,6 +6383,6 @@ Renderer.prototype.drawSoldiers = function (m, opt, shade) {
 };
 // ---------- end of soldiers ----------
 
-return {linkSpans, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, flapPose};
+return {linkSpans, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, flapPose};
 })();
 
