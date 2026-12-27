@@ -6779,7 +6779,7 @@ function bindTitle() {
     if ('titleCredits' in d) { titleState.panel = 'credits'; renderTitle(); return; }
     if ('titleSound' in d) { titleState.panel = 'sound'; renderTitle(); return; }
     if ('titleBack' in d) { titleState.panel = null; renderTitle(); return; }
-    if (d.camp) { titleState.panel = titleState.panel === 'campaign' ? null : 'campaign'; renderTitle(); return; }
+    if (d.camp) { campTitleAct(d.camp, b); return; }
     if (d.titleMode) { titleState.mode = d.titleMode; titleState.panel = null; renderTitle(); setTimeout(() => t.querySelector(`[data-tgroup="${d.titleMode}"] .tmenu:not([disabled]):not(.tback)`)?.focus?.({preventScroll: true}), 20); return; }
     if (d.title === 'patrol' || d.title === 'mission' || d.title === 'fleetbattle') { missionMapOpen(d.title === 'patrol' ? 'patrol' : d.title === 'fleetbattle' ? 'fleet' : null); return; }
     if (d.mmMode) { mm.mode = d.mmMode === 'fleet' ? 'fleet' : 'patrol'; mmSave(); missionMapRender(); gmCenter('mission', mmSel()); return; }
@@ -10586,6 +10586,7 @@ function trialCamera(dt){
  const c=view.cam;c.frame=trial.camF;c.ortho=false;
  // Joining a battle: the view turns once toward the nearest enemy.
  if(trial.lookAt){const t=trial.lookAt;trial.lookAt=null;const d=tv.norm(tv.sub(spaceWorld(t),trial.P)),loc=trialApplyT(trial.camF,d);c.ph=Math.acos(C.clamp(-loc[1],-1,1));c.th=Math.atan2(-loc[2],-loc[0]);}
+ if(typeof camp!=='undefined'&&camp.fly){campCamera(c,dt);return;}/* PLAN-019 the shuttle's window */
  // From the cockpit the eye stays put and a drag turns the head: the orbit centre is put ahead of the eye.
  if(eye){c.r=TRIAL_EYE_R;c.ph=C.clamp(c.ph,.12,2.9);c.near=eye.near;c.far=Math.max(90000,trial.p.len*30);const s=Math.sin(c.ph);c.target=tv.sub(eye.pos,trialApply(trial.camF,[c.r*s*Math.cos(c.th),c.r*Math.cos(c.ph),c.r*s*Math.sin(c.th)]));return;}
  if(c.near){delete c.near;if(c.r===TRIAL_EYE_R&&trial.chaseR)c.r=trial.chaseR;}
@@ -17078,7 +17079,7 @@ function voyForceTree(sys) {
 // Disabled ships holding a group: recovered — sent back to the yards by the
 // fleet train, or taken in tow — or scuttled (a second tap confirms).
 function voyDisabledHTML(list, head) {
- const w = voy.w;if (!list.length) return '';const armed = id => voy.scuttleArm === id && performance.now() < (voy.scuttleAt || 0);
+ const w = voy.w;list = list.filter(u => !u.judged);if (!list.length) return '';const armed = id => voy.scuttleArm === id && performance.now() < (voy.scuttleAt || 0);
  return `<div class="vs-dis">${head !== false ? `<p class="vs-sub bad">航行不能艦 ${list.length} 隻：回収か自沈をするまで、この任務群はジャンプできません</p>` : ''}${list.map(u => { const why = R.recoverCheck(w, u), tw = u.towedBy ? [] : voyTowers(u).filter(x => !x.tractor?.lock); return `<div class="vs-disrow"><p><b>${esc(u.name)}</b><small>${esc(u.out || '')}${u.fall ? ` · 落下中（−${(Math.max(0, -u.pos[1]) / 1000).toFixed(1)} km）` : ''}${u.towedBy ? ' · 牽引中' : ''}</small></p><div class="vs-acts"><button type="button" class="btn sm" data-vrec="${u.id}" ${why ? 'disabled' : ''}>後方へ回収</button>${tw.length ? `<button type="button" class="btn sm" data-vtrq="tow:${u.id}">牽引で回収（${esc(tw[0].name)}）</button>` : ''}<button type="button" class="btn sm ${armed(u.id) ? 'warn' : 'ghost'}" data-vscuttle="${u.id}">${armed(u.id) ? '自沈を確定' : '自沈'}</button></div><p class="note">${why ? esc(why) : `後方へ回収すると約 ${Math.round(R.rearSeconds(u) / 60)} 分で修理を終え、母港で戦列に復帰します。`}${u.fall && !u.towedBy ? ' 放置すると大気圏に落下して失われます。' : ''}</p></div>`; }).join('')}</div>`;
 }
 // 2026-12-10 #97 g (user「自沈か分離どちらかを選ぶ」): a ship that cannot come about to the jump vector (its engines can no longer turn it)
@@ -17606,6 +17607,7 @@ function voyGo(where) {
  }
 }
 function voyConfirmQuit() {
+ if (voy.camp) { campMenu(); return; }
  const el = $('#voySheet');el.hidden = false;
  el.innerHTML = `<div class="voy-sheet-card small" role="dialog" aria-label="艦隊戦を終える"><h3>艦隊戦を終えますか？</h3><p class="note">戦況は保存されません。</p><div class="vs-acts"><button type="button" class="btn" data-vq="setup">編成画面へ</button><button type="button" class="btn" data-vq="title">任務マップへ</button><button type="button" class="btn ghost" data-vq="no">続ける</button></div></div>`;
  if (voy.msn) msBattleSheet(el, false);
@@ -17812,6 +17814,7 @@ function voyBindMap() {
 // ---------- result ----------
 function voyShowResult() {
  const w = voy.w, r = w.result;voy.result = r;if (voy.resultDismissed) return;if (voy.over3d) { voyOver3D(false); voyShow('ops'); }/* 2026-12-02 (regression review) the result comes with the maps over the whole screen, also when the command window was open (its sheet could not be pressed) */
+if (voy.camp) { campResult(); return; }/* PLAN-020 */
 const win = r.winner === 0, el = $('#voySheet');
  // Over the 3D view the result comes with the maps.
  if (voy3D() && !voy.orders) voyOrdersOpen('ops');el.hidden = false;
@@ -17956,6 +17959,7 @@ function voyOrdersClose() {
 // missiles and squadrons come back at it. The rest of the world keeps running
 // on the same clock, at real speed while flying.
 async function voyPilot(id) {
+ if (voy.camp && camp.stage === 'mock' && !voy.w.exercise) { toast('操艦は演習が始まってからできます'); return; }
  const w = voy.w, u = w.units.get(id);if (!u || !R.alive(u) || u.out || u.sys == null) { toast('この艦は操艦できません'); return; }
  if(u.jump||u.hyperBurst){toast('発進準備中の艦は操艦できません。準備を取り消すか、3D視点で追尾してください。');return;}
  voyStop3D();voy.orders = false, voyOver3D(false);$('#voyage').hidden = false;voyToast(true);
@@ -18863,6 +18867,7 @@ function voySpectateCmd(c) {
 // Keys in the 3D view: Space pauses, 1–5 set the clock, M (or Esc) opens the
 // maps, ←/→ step through the ships, V switches the camera, H takes a picture.
 function voySpectateKey(e) {
+ if (voy.camp && (camp.fly || !$('#campSheet')?.hidden && $('#campSheet'))) return false;
  const k = e.code;
  if (k === 'Space') { voySpectateCmd('speed:' + (voy.speed ? 0 : voy.lastSpeed || 1)); return true; }
  if (/^Digit[1-7]$/.test(k)) { voySpectateCmd('speed:' + VOY_SPEEDS[+k.slice(5) - 1]); return true; }
@@ -18945,6 +18950,7 @@ function voyHitReplay(uid, idx) {
 // same in words; an action step moves on by itself once it is done (adv).
 const vtut = {on: false, i: 0, min: false, timer: 0, last: '', foeSys: null, armed: false, was: false, advAt: 0, raf: 0, hiKey: '', pos: ''};
 const vtutW = () => voy.w;
+const vtutList = () => vtut.steps || VTUT_STEPS;/* 2026-12-27 the campaign's stages use the same box, ring and arrow with steps of their own (campGuide) */
 function vtutOwnCtg() { const w = vtutW(); return w ? [...w.ctgs.values()].find(c => c.side === 0) : null; }
 function vtutOwnGroups() { const w = vtutW(); return w ? [...w.groups.values()].filter(g => g.side === 0 && voyLive(g)) : []; }
 function vtutFoes() { const w = vtutW(); return w ? [...w.units.values()].filter(u => u.side === 1 && R.alive(u)) : []; }
@@ -19061,30 +19067,30 @@ async function voyTutStart() {
  vtut.on = true;vtut.min = false;vtut.armed = false;vtut.pos = '';vtutGo(0);clearInterval(vtut.timer);vtut.timer = setInterval(vtutTick, 300);vtutHiStart();
  if (voyCan3D()) voyEnter3D().then(() => { voyWarm(need); vtutRender(); });else voyWarm(need);
 }
-function vtutStop() { vtut.on = false;clearInterval(vtut.timer);vtut.timer = 0;vtut.advAt = 0;const box = $('#vtut');if (box) box.hidden = true;vtutHiHide(); }
-function vtutGo(i) { vtut.full = false;vtut.i = C.clamp(i, 0, VTUT_STEPS.length - 1);const s = VTUT_STEPS[vtut.i];try { s.enter?.(); } catch (e) { console.error(e); }vtut.advAt = 0;try { vtut.was = !!s.done(); } catch (e) { vtut.was = true; }vtut.last = '';vtutRender(); }
+function vtutStop() { vtut.on = false;vtut.steps = vtut.kicker = null;clearInterval(vtut.timer);vtut.timer = 0;vtut.advAt = 0;const box = $('#vtut');if (box) box.hidden = true;vtutHiHide(); }
+function vtutGo(i) { vtut.full = false;vtut.i = C.clamp(i, 0, vtutList().length - 1);const s = vtutList()[vtut.i];try { s.enter?.(); } catch (e) { console.error(e); }vtut.advAt = 0;try { vtut.was = !!s.done(); } catch (e) { vtut.was = true; }vtut.last = '';vtutRender(); }
 // What to press now; nothing more once an action step is done (only what it points out for reading).
-function vtutFocusNow() { const s = VTUT_STEPS[vtut.i];if (!vtut.on || !voy.w || !s?.focus) return null;try { const f = s.focus() || null; return (s.adv || s.act) && s.done() && !f?.info ? null : f; } catch (e) { return null; } }
+function vtutFocusNow() { const s = vtutList()[vtut.i];if (!vtut.on || !voy.w || !s?.focus) return null;try { const f = s.focus() || null; return (s.adv || s.act) && s.done() && !f?.info ? null : f; } catch (e) { return null; } }
 function vtutRender() {
  let box = $('#vtut');if (!box) { box = document.createElement('section'); box.id = 'vtut'; box.className = 'tut vtut'; box.setAttribute('aria-label', '航行のチュートリアル'); document.body.appendChild(box); }
  if (!vtut.on || !voy.w) { box.hidden = true; return; }
- const s = VTUT_STEPS[vtut.i], done = !!s.done(), N = VTUT_STEPS.length, f = vtutFocusNow(), going = !!vtut.advAt;box.hidden = false;box.classList.toggle('min', vtut.min);
- if (vtut.min) { box.innerHTML = `<button type="button" class="tut-pill" data-vtut="max">チュートリアル ${vtut.i + 1}/${N}・${esc(s.title)}${done && (s.adv || s.act) ? ' ✓' : f?.hint ? ` ▶ ${esc(f.hint)}` : ''}</button>`; return; }
+ const s = vtutList()[vtut.i], done = !!s.done(), N = vtutList().length, f = vtutFocusNow(), going = !!vtut.advAt;box.hidden = false;box.classList.toggle('min', vtut.min);
+ if (vtut.min) { box.innerHTML = `<button type="button" class="tut-pill" data-vtut="max">${vtut.kicker ? '' : 'チュートリアル '}${vtut.i + 1}/${N}・${esc(s.title)}${done && (s.adv || s.act) ? ' ✓' : f?.hint ? ` ▶ ${esc(f.hint)}` : ''}</button>`; return; }
  // The line under the text: what to press now, what is awaited, or that it is done.
  const action = s.adv || s.act, state = action && done ? `<p class="tut-state ok">${going ? '✓ できました。次の手順へ進みます…' : '✓ できました。「次へ」で進みます。'}</p>` : f?.hint ? `<p class="tut-state go${f.info ? ' info' : ''}"><b>${esc(f.hint)}</b>${f.info ? '' : '（光っている所）'}</p>` : f?.wait ? `<p class="tut-state">${esc(f.wait)}</p>` : action ? '<p class="tut-state">画面で操作してください。</p>' : '';
  const nextOn = !action || done;
- box.innerHTML = `<div class="tut-head"><span class="tut-kicker">チュートリアル · 艦隊戦</span><span class="tut-no">${vtut.i + 1}/${N}</span><button type="button" class="tut-ic" data-vtut="min" aria-label="小さくする">－</button><button type="button" class="tut-ic" data-vtut="close" aria-label="チュートリアルを終える">×</button></div>
- <ol class="tut-dots" aria-hidden="true">${VTUT_STEPS.map((q, j) => `<li class="${j < vtut.i ? 'past' : j === vtut.i ? 'now' : ''}"></li>`).join('')}</ol>
+ box.innerHTML = `<div class="tut-head"><span class="tut-kicker">${esc(vtut.kicker || 'チュートリアル · 艦隊戦')}</span><span class="tut-no">${vtut.i + 1}/${N}</span><button type="button" class="tut-ic" data-vtut="min" aria-label="小さくする">－</button><button type="button" class="tut-ic" data-vtut="close" aria-label="${vtut.steps ? 'キャンペーンのメニュー' : 'チュートリアルを終える'}">×</button></div>
+ <ol class="tut-dots" aria-hidden="true">${vtutList().map((q, j) => `<li class="${j < vtut.i ? 'past' : j === vtut.i ? 'now' : ''}"></li>`).join('')}</ol>
  <h3>${esc(s.title)}</h3><p class="tut-text${vtut.full ? ' full' : ''}" data-vtut="text" title="タップで全文を表示">${T(s.text)}</p>
  ${state}
- <div class="tut-actions"><button type="button" class="btn sm ghost" data-vtut="prev" ${vtut.i === 0 ? 'disabled' : ''}>戻る</button>${s.auto && !(action && done) ? '<button type="button" class="btn sm" data-vtut="auto">おまかせで実行</button>' : ''}<button type="button" class="btn sm primary${nextOn && !going ? ' vtut-next' : ''}" data-vtut="${s.last ? 'close' : 'next'}">${s.last ? 'チュートリアルを終える' : '次へ'}</button></div>`;
+ <div class="tut-actions"><button type="button" class="btn sm ghost" data-vtut="prev" ${vtut.i === 0 ? 'disabled' : ''}>戻る</button>${s.auto && !(action && done) ? '<button type="button" class="btn sm" data-vtut="auto">おまかせで実行</button>' : ''}<button type="button" class="btn sm primary${nextOn && !going ? ' vtut-next' : ''}" data-vtut="${s.last ? 'close' : 'next'}"${s.last && vtut.steps ? ' hidden' : ''}>${s.last ? 'チュートリアルを終える' : '次へ'}</button></div>`;
 }
 // Re-drawn when the step, its state or what to press changes; an action step that has just been
 // done moves on a moment later (one done already when the step opened waits for 次へ).
 function vtutTick() {
  if (!vtut.on) { clearInterval(vtut.timer); return; } if (!voy.w) { vtutStop(); return; }
- const s = VTUT_STEPS[vtut.i], d = !!s.done();
- if (s.adv && d && !vtut.was && !vtut.advAt && vtut.i < VTUT_STEPS.length - 1) vtut.advAt = performance.now() + 1100;
+ const s = vtutList()[vtut.i], d = !!s.done();
+ if (s.adv && d && !vtut.was && !vtut.advAt && vtut.i < vtutList().length - 1) vtut.advAt = performance.now() + 1100;
  if (!d) { vtut.was = false; vtut.advAt = 0; }
  if (vtut.advAt && performance.now() >= vtut.advAt) { vtutGo(vtut.i + 1); return; }
  const f = vtutFocusNow(), key = [vtut.i, d, vtut.min, !!vtut.advAt, f?.hint || f?.wait || ''].join('|');
@@ -19175,10 +19181,10 @@ document.addEventListener('click', e => {
  const b = e.target.closest('[data-vtut]');if (!b) return;const a = b.dataset.vtut;
  if (a === 'start') { voyTutStart(); return; }
  if (!vtut.on) return;
- if (a === 'next') vtutGo(vtut.i + 1);else if (a === 'prev') vtutGo(vtut.i - 1);else if (a === 'close') vtutStop();
+ if (a === 'next') vtutGo(vtut.i + 1);else if (a === 'prev') vtutGo(vtut.i - 1);else if (a === 'close') { if (voy.camp) campMenu(); else vtutStop(); }
  else if (a === 'min') { vtut.min = true; vtutRender(); } else if (a === 'max') { vtut.min = false; vtutRender(); }
  else if (a === 'text') { vtut.full = !vtut.full; b.classList.toggle('full', vtut.full); }
- else if (a === 'auto') { try { VTUT_STEPS[vtut.i].auto?.(); } catch (err) { console.error(err); toast(String(err.message || err)); } vtut.last = ''; vtutRender(); }
+ else if (a === 'auto') { try { vtutList()[vtut.i].auto?.(); } catch (err) { console.error(err); toast(String(err.message || err)); } vtut.last = ''; vtutRender(); }
 });
 
 // ---------- patrol (one ship, the trial flight) ----------
@@ -19807,23 +19813,267 @@ function msEditDone() {
  msSave();$('#voySheet').hidden = true;voyClose();msUI.tab = 'fleet';showTitle('msn');
 }
 
-// ---------- PLAN-018 the campaign's menu shell (PLAN-011 itself comes later) ----------
-// キャンペーン → 初めから / 続きから. The campaign cannot be played yet: 初めから shows what is coming (準備中), and
-// 続きから opens only when a save exists. Saves go to CAMPAIGN_SLOTS slots under CAMP_KEY in R.normalizeCampaign's
-// form (the data interface the campaign's state machine will fill).
-const CAMP_KEY = 'yard.campaign.v1';
-function campSlots() { try { const d = JSON.parse(LS.get(CAMP_KEY) || 'null'); return Array.from({length: R.CAMPAIGN_SLOTS}, (_, i) => { try { return d?.slots?.[i] ? R.normalizeCampaign(d.slots[i]) : null; } catch (e) { return null; } }); } catch (e) { return Array(R.CAMPAIGN_SLOTS).fill(null); } }
-function campSave(slot, st) { const all = campSlots();all[slot] = {...st, saved: Date.now()};return LS.set(CAMP_KEY, JSON.stringify({version: 1, slots: all})); }
+// ---------- PLAN-011 / 018 to 020 the campaign ----------
+// キャンペーン → 初めから / 続きから. 2026-12-27 (user「またまだ行ってない部分など並列的に実装を進めて」) the first three of the twelve stages of the 24 BBY
+// opening can be played: the ride round the four ships and the landing (assign), the helm and the hyperdrive (helm), the four against four with the 55th (mock).
+// What is in this section is the telling: the captions, the shuttle's window, the guide's steps, the pages of the save. The worlds, the exercise and what counts
+// as judged are Core's (Rts.campaignWorld, campaignBegin, w.exercise), and every battle is the menu's fleet battle (R.step through voyTick).
+// Saves go to CAMPAIGN_SLOTS slots under CAMP_KEY in R.normalizeCampaign's form, at the start of each stage: 続きから takes up at the stage's beginning.
+const CAMP_KEY = 'yard.campaign.v1', CAMP_STAGES = {assign: campAssign, helm: campHelm, mock: campMock};
+const camp = {on: false, slot: null, st: null, stage: null, fly: null, talk: null, timer: 0, ready: false, busy: false, sure: null, note: '', yaw: 0, record: null};
+function campSlots() { try { const d = R.storedDesignsIn(JSON.parse(LS.get(CAMP_KEY) || 'null')); return Array.from({length: R.CAMPAIGN_SLOTS}, (_, i) => { try { return d?.slots?.[i] ? R.normalizeCampaign(d.slots[i]) : null; } catch (e) { return null; } }); } catch (e) { return Array(R.CAMPAIGN_SLOTS).fill(null); } }
+// A slot that cannot be read (damaged, or from a newer version) is kept as it is and written over only after the same second press as any other.
+function campRaw() { try { const d = R.storedDesignsIn(JSON.parse(LS.get(CAMP_KEY) || 'null')), a = Array.isArray(d?.slots) ? d.slots : [];return Array.from({length: R.CAMPAIGN_SLOTS}, (_, i) => a[i] && typeof a[i] === 'object' ? a[i] : null); } catch (e) { return Array(R.CAMPAIGN_SLOTS).fill(null); } }
+function campWrite(slots) { return LS.set(CAMP_KEY, JSON.stringify(R.storedDesignsOut({version: 1, slots}))); }
+function campSave(slot, st) { const all = campRaw();all[slot] = {...st, saved: Date.now()};const ok = campWrite(all);if (!ok) toast('このブラウザではキャンペーンを保存できませんでした');return ok; }
+const campStageName = k => R.CAMPAIGN_STAGE_INFO[k]?.name || '', campReady = k => !!R.CAMPAIGN_STAGE_INFO[k]?.ready;
+const campWhen = t => t ? new Date(t).toLocaleString(I18N?.locale || 'ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
+
+// ---- the title's pages ----
 function campTitleRender() {
  const menu = $('#titleMenu');if (!menu) return;const any = campSlots().some(Boolean), c = menu.querySelector('[data-camp="continue"]');
- if (c) { c.disabled = !any; const t = $('#campSaved'); if (t) t.textContent = any ? '保存したキャンペーンを読み込む（準備中）' : '保存されたキャンペーンはありません'; }
+ if (c) { c.disabled = !any; const t = $('#campSaved'); if (t) t.textContent = any ? '保存したところから再開する' : '保存されたキャンペーンはありません'; }
 }
 function campPanelHTML() {
- return `<div class="tpanel-head"><h2>キャンペーン（準備中）</h2><button type="button" class="btn ghost sm" data-title-back>戻る</button></div>
- <p class="note">キャンペーンはまだ遊べません。24 BBY、司法軍の実験任務群に着任するところから始まり、艦隊戦・地上戦・設計・編成・補給・予算要求までを序盤の物語で一巡する予定です。</p>
- <ol class="camp-plan"><li>司法軍実験任務群への着任と3D操艦</li><li>第55任務群との4対4模擬戦・艦載機</li><li>基地への入港・補給・演習の結果</li><li>議長特別予算によるドレッドノート改修</li><li>境界宙域の哨戒とミュニフィセント級の拿捕</li><li>新造艦の設計と予算査定</li></ol>
- <p class="note">それまでは「サンドボックス」の任務と設計をお使いください。</p>`;
+ const cont = camp.page === 'continue', slots = campSlots(), raw = campRaw(), next = campStageName(R.CAMPAIGN_STAGES.find(k => !campReady(k)));
+ const row = (st, i) => {
+  const n = `記録 ${i + 1}`, play = st && campReady(st.stage), sure = camp.sure;
+  if (!cont) return `<li><div><b>${n}</b><small>${st ? `${esc(campStageName(st.stage))} · ${campWhen(st.saved)}` : raw[i] ? '読み込めない記録' : '空き'}</small></div><button type="button" class="btn sm${raw[i] ? '' : ' primary'}" data-camp="start:${i}">${raw[i] ? sure === 'start:' + i ? 'もう一度押すと上書き' : '上書きして始める' : 'ここで始める'}</button></li>`;
+  if (!st) return '';
+  return `<li><div><b>${n}</b><small>${play ? `次は ${esc(campStageName(st.stage))}` : '用意されている段階を終えています'} · ${campWhen(st.saved)}</small></div><div class="camp-acts">${play ? `<button type="button" class="btn sm primary" data-camp="load:${i}">再開</button>` : ''}<button type="button" class="btn sm ghost" data-camp="del:${i}">${sure === 'del:' + i ? 'もう一度押すと消去' : '消去'}</button></div>
+   ${st.done.filter(campReady).length ? `<div class="camp-again"><span>もう一度遊ぶ</span>${st.done.filter(campReady).map(k => `<button type="button" class="btn sm ghost" data-camp="play:${i}:${k}">${esc(campStageName(k))}</button>`).join('')}</div>` : ''}${st.flags.mock ? `<p class="note">${esc(campRecordText(st.flags.mock))}</p>` : ''}</li>`;
+ };
+ return `<div class="tpanel-head"><h2>キャンペーン · ${cont ? '続きから' : '初めから'}</h2><button type="button" class="btn ghost sm" data-title-back>戻る</button></div>
+ <p class="note">24 BBY。分離主義の宣言で銀河に緊張が高まるなか司法軍とクワットの共同実験任務群に着任します。進み具合は段階が始まるたびに自動で保存されます。</p>
+ <ul class="camp-slots">${slots.map(row).join('')}</ul>
+ <ol class="camp-plan">${R.CAMPAIGN_STAGES.slice(0, 12).map(k => `<li class="${campReady(k) ? 'on' : ''}">${esc(campStageName(k))}${campReady(k) ? '' : '<small>準備中</small>'}</li>`).join('')}</ol>
+ <p class="note">いま遊べるのは最初の3段階です。「${esc(next)}」から先は準備中です。</p>`;
 }
+function campTitleAct(a, b) {
+ const [k, i, stage] = a.split(':'), slot = +i, st = i != null ? campSlots()[slot] : null, was = camp.sure;camp.sure = null;
+ if (k === 'new' || k === 'continue') { const same = titleState.panel === 'campaign' && camp.page === k; camp.page = k; titleState.panel = same ? null : 'campaign'; renderTitle(); return; }
+ if ((k === 'start' && campRaw()[slot] || k === 'del') && was !== a) { camp.sure = a; renderTitle(); return; }
+ if (k === 'del') { const all = campRaw(); all[slot] = null; campWrite(all); if (!campSlots().some(Boolean)) titleState.panel = null; renderTitle(); return; }
+ if (k === 'start') { const s = R.campaignNew(Date.now()); s.log.push({t: Date.now(), text: 'キャンペーン開始'}); campSave(slot, s); campOpen(slot, s, s.stage); return; }
+ if (!st) return;if (k === 'load') campOpen(slot, st, st.stage);else if (k === 'play') campOpen(slot, st, stage);
+}
+function campTitle() { showTitle(); Object.assign(titleState, {mode: 'campaign', panel: 'campaign'}); camp.page = 'continue'; renderTitle(); }
+
+// ---- a stage begins and ends ----
+// The ships of the fleet: the bundled Dreadnought under its class's own name (the list keeps its own row; the 3D model is the example's).
+function campDesign(row) {
+ const key = row.key || row.src, [base, paint] = key.split('#'), b = voy.designs.get(base);if (!b || b.p?.catalogOnly) return null;
+ const d = {...b, key, base, faction: 'republic', name: 'ドレッドノート級重巡洋艦'};return paint ? voyRegister({...d, paint}) : d;
+}
+async function campOpen(slot, st, stage) {
+ if (camp.busy || !CAMP_STAGES[stage]) return;const run = camp.runs = (camp.runs || 0) + 1;camp.busy = true;/* until the stage is on: from then on it may be left or begun again */
+ try {
+  hideTitle();voyEnsureExamples();const need = [...new Set(st.fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.map(sh => (sh.key || sh.src).split('#')[0]))).concat(R.CAMPAIGN_OPENING.design))];
+  if (need.some(k => !voyDesign(k))) { toast('作例の艦を準備できません'); campTitle(); return; }
+  if (voyProfilesStale(need) && !await voyRequireProfiles(need)) { campTitle(); return; }
+  Object.assign(camp, {on: true, slot, st, stage, fly: null, talk: null, ready: false, note: '', record: null, field: false});
+  if (st.stage === stage) campSave(slot, st);
+  const w = R.campaignWorld(st, stage, campDesign);w.onHit = voyOnHit;
+  voy.w = w;voy.speed = 1;voy.seenEv = 0;voy.notes = [];voy.sel = {group: null, ctg: null, sys: null, dest: null, units: [], wing: null, foe: null};voy.cmd = null;voy.ops.fitted = false;voy.tac = {sys: null, c: [0, 0], mpp: 300, fitted: false};voy.result = null;voy.resultDismissed = false;
+  voyOpen('ops');voy.camp = camp;voyShow('ops');vtut.foeSys = w.campaign.field;
+  clearInterval(camp.timer);camp.timer = setInterval(campTick, 200);
+  if (voyCan3D()) await voyEnter3D();if (voy.w !== w) return;
+  camp.busy = false;await CAMP_STAGES[stage](w);
+ } catch (e) { console.error(e); if (camp.runs === run) { toast('キャンペーンを始められません：' + esc(e.message || e)); campLeave(); } }
+ finally { if (camp.runs === run) camp.busy = false; }
+}
+function campLeave(title = true) {
+ clearInterval(camp.timer);camp.timer = 0;camp.fly = null;campHush();campSheet(null);vtutStop();document.body.classList.remove('camp-fly', 'camp-dark');
+ if (voy.w) { voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; }voy.result = null;voy.camp = null;camp.on = false;$('#voySheet').hidden = true;voyClose();if (title) campTitle();
+}
+// The stage is done: the campaign moves on and is saved; one that has been played again leaves the campaign where it stands.
+function campDone(stage, text) { const st = camp.st;if (stage !== st.stage) return;st.log.push({t: Date.now(), text});R.campaignAdvance(st, stage);st.system = stage === 'assign' ? st.system : voy.w?.sector.systems[voy.w.campaign.field]?.name || st.system;campSave(camp.slot, st); }
+const campOwnGroup = () => voy.w ? [...voy.w.groups.values()].find(g => g.side === 0 && voyLive(g)) : null, campFlag = () => { const g = campOwnGroup(); return g ? voy.w.units.get(g.flag) || voy.w.units.get(g.units[0]) : null; };
+const campHelming = () => !!(trial.on && trial.rts && !trial.rts.spectate);
+
+// ---- captions: who speaks, what is said, 次へ ----
+function campBox() {
+ let el = $('#campBox');if (el) return el;el = document.createElement('section');el.id = 'campBox';el.className = 'camp-box';el.hidden = true;el.setAttribute('aria-live', 'polite');document.body.appendChild(el);return el;
+}
+function campHush() { const q = camp.talk;camp.talk = null;const el = $('#campBox');if (el) el.hidden = true;q?.done(true);/* who waits for the lines goes on, and stops there if its world is gone */ }
+// Runs through the lines ([speaker, text]); at(i) is told of each as it comes up. Resolves when the last is closed or the rest is skipped.
+function campSay(lines, at, skip = 'とばす') {
+ return new Promise(done => { camp.talk = {lines, i: 0, at, done, skip};campTalkShow(); });
+}
+function campTalkShow() {
+ const q = camp.talk, el = campBox();if (!q) { el.hidden = true; return; }const [who, text] = q.lines[q.i];el.hidden = false;try { q.at?.(q.i); } catch (e) { console.error(e); }
+ el.innerHTML = `<p class="camp-who">${esc(who)}</p><p class="camp-line">${T(text)}</p><div class="camp-foot"><span>${q.i + 1}/${q.lines.length}</span><button type="button" class="btn sm ghost" data-camp-act="menu">メニュー</button>${q.i < q.lines.length - 1 ? `<button type="button" class="btn sm ghost" data-camp-act="skip">${q.skip}</button>` : ''}<button type="button" class="btn sm primary" data-camp-act="next">次へ</button></div>`;
+}
+function campTalkNext(all) { const q = camp.talk;if (!q) return;if (all || q.i >= q.lines.length - 1) { campHush(); q.done(!!all); return; }q.i++;campTalkShow(); }
+
+// ---- the shuttle's window (PLAN-019) ----
+// The eye runs from place to place as the captions go on; each place is metres along a ship's own axes (forward, up, starboard), so the ride fits however the ships
+// lie. The shuttle itself is not shown: the ride is seen from its window. The sideways figures are for the side away from the sun; the ride takes the lit one.
+const CAMP_RIDE = [
+ {ship: 0, eye: [-3600, 760, -2300], look: [500, 0, 500]},
+ {ship: 0, eye: [-1250, 330, -900], look: [150, -20, 420]},
+ {ship: 0, eye: [470, 95, -430], look: [-60, 0, 0]},
+ {ship: 0, eye: [70, 120, -270], look: [-60, 15, 0]},
+ {flag: true, eye: [980, 70, -330], look: [0, 0, 0]},
+ {flag: true, eye: [-640, -250, -150], mouth: [0, 0, 0]},
+ {flag: true, mouthEye: 55, mouth: [30, 0, 0]}];
+function campRidePoint(k) {
+ const B = trial.battle, w = voy.w, q = CAMP_RIDE[k];if (!B || !w) return null;const us = campOwnGroup()?.units.map(id => w.units.get(id)).filter(R.alive) || [];if (!us.length) return null;
+ const flag = campFlag(), lit = tv.dot(trialCol(spaceRot(B.E, flag.yaw), 2), trialSys().sun) > 0 ? -1 : 1, side = u => { const d = C.sub(u.pos, flag.pos); return lit * (d[2] * Math.cos(flag.yaw) - d[0] * Math.sin(flag.yaw)); }, outer = us.slice().sort((a, b) => side(a) - side(b))[0], u = q.flag ? flag : outer;
+ const rot = spaceRot(B.E, u.yaw), at = p => tv.add(spaceWorld(u), trialApply(rot, p)), put = p => at([p[0], p[1], p[2] * lit]), m = u.p.mouths?.[0], mp = m?.p || [0, 0, 0], n = m?.n || [-1, 0, 0];
+ return {eye: q.mouthEye ? at(mp.map((v, i) => v + n[i] * q.mouthEye)) : put(q.eye), look: q.mouth ? at(mp.map((v, i) => v - n[i] * q.mouth[0] + (i ? q.mouth[i] : 0))) : put(q.look), up: trialCol(B.E, 1)};
+}
+function campFlyTo(k, dur = 5) { const f = camp.fly;if (!f) return;f.from = f.now ? {eye: tv.sub(f.now.eye, trial.P), look: tv.sub(f.now.look, trial.P)} : null;f.k = k;f.t = 0;f.dur = f.from ? dur : 0; }
+function campCamera(c, dt) {
+ const f = camp.fly, q = campRidePoint(f.k);if (!q) return;f.t += dt;f.all = (f.all || 0) + dt;const s = f.dur > 0 ? Math.min(1, f.t / f.dur) : 1, e = s * s * (3 - 2 * s), mix = (a, b) => a.map((v, i) => v + (b[i] - v) * e);
+ let eye = q.eye, look = q.look;if (f.from) { eye = mix(tv.add(f.from.eye, trial.P), eye); look = mix(tv.add(f.from.look, trial.P), look); }
+ const drift = f.land ? 0 : Math.min(1, f.all) * 14;eye = tv.add(eye, q.up, Math.sin(f.all * .31) * drift * .6);f.now = {eye, look};
+ const d = tv.sub(eye, look), r = Math.max(2, tv.len(d)), loc = trialApplyT(trial.camF, tv.scale(d, 1 / r));
+ c.target = tv.sub(look, trial.P);c.r = r;c.ph = Math.acos(C.clamp(loc[1], -1, 1));c.th = Math.atan2(loc[2], loc[0]);c.near = Math.min(4, r * .02);c.far = 90000;
+}
+async function campAssign(w) {
+ if (!voy3D()) { await campSay(CAMP_LINES.arrive); if (voy.w !== w) return; campDone('assign', '共同実験任務群に着任'); campNext('helm'); return; }
+ const flag = campFlag();camp.fly = {k: 0, t: 0, dur: 0, from: null, now: null};document.body.classList.add('camp-fly');
+ await campSay(CAMP_LINES.arrive, i => { campFlyTo(Math.min(i, CAMP_RIDE.length - 2)); if (i >= 4) flag.hatchHeld = true; }, '着艦へ');if (voy.w !== w || !camp.fly) return;flag.hatchHeld = true;
+ campFlyTo(CAMP_RIDE.length - 1, 4);camp.fly.land = true;await campUntil(() => voy.w !== w || !camp.fly || camp.fly.t > 3.4, 9000);if (voy.w !== w || !camp.fly) return;
+ document.body.classList.add('camp-dark');await new Promise(r => setTimeout(r, 900));
+ flag.hatchHeld = false;if (voy.w !== w || !camp.fly) return;camp.fly = null;if (view) { delete view.cam.near; delete view.cam.far; view.cam.r = trialCamRange(trial.camLen * 1.7 + 320); view.cam.ph = TRIAL_CAM_PH; view.cam.th = Math.PI; }document.body.classList.remove('camp-fly', 'camp-dark');
+ campDone('assign', '共同実験任務群に着任');await campNext('helm');
+}
+function campUntil(f, most) { const t0 = Date.now();return new Promise(done => { const t = setInterval(() => { if (f() || Date.now() - t0 > most) { clearInterval(t); done(); } }, 60); }); }
+// On to the next stage in the world as it stands (the ships are where the last stage left them).
+async function campNext(stage) { if (!voy.w?.campaign) return;camp.stage = stage;voy.w.campaign.stage = stage;await CAMP_STAGES[stage](voy.w); }
+
+// ---- the guide's box with a stage's own steps ----
+function campGuide(kicker, steps) { vtutStop();Object.assign(vtut, {on: true, steps, kicker, min: false, armed: true, pos: '', foeSys: voy.w.campaign.field});vtutGo(0);clearInterval(vtut.timer);vtut.timer = setInterval(vtutTick, 300);vtutHiStart(); }
+
+// ---- 操艦とハイパードライブ (PLAN-019) ----
+async function campHelm(w) {
+ const flag = campFlag(), M = w.campaign, S = w.sector.systems;
+ if (voyCan3D() && !campHelming()) await voyPilot(flag.id);if (voy.w !== w) return;
+ await campSay(CAMP_LINES.helm);if (voy.w !== w) return;camp.yaw = flag.yaw;camp.turned = 0;
+ campGuide('キャンペーン · 操艦とハイパードライブ', [...CAMP_HELM_STEPS(S[M.stop].name, S[M.field].name)]);
+}
+const campIdle = () => { const g = campOwnGroup(); return !!g && g.sys != null && !g.transit && !g.spool && !g.waitJump; };
+const campAtField = () => { const g = campOwnGroup(), M = voy.w?.campaign; return !!g && g.sys === M?.field && !g.transit; };
+const campUnderWay = () => { const g = campOwnGroup(); return !!g && (g.spool || g.transit || g.waitJump || g.sys !== voy.w.campaign.home); };
+// What to press to send the group on to the exercise ground, from wherever it stands.
+function campJumpFocus() {
+ const field = voy.w.campaign.field, m = vtutMaps('ops');if (m) return m;const g = campOwnGroup();if (!voySelGroup()) return vtutSide(`#voySide [data-vgroup="${g.id}"]`, `「${g.name}」を押す`);
+ if (voy.sel.dest === field || (voy.sel.dest == null && g.navigation?.waiting && g.navigation.final === field)) return vtutSide('#voySide [data-vact=jump]', '「ジャンプ」を押す');
+ if (voy.cmd?.type !== 'jump' && voy.sel.dest == null) return vtutSide('#voySide [data-vact=pickdest]', '「ジャンプ先を選ぶ」を押す');
+ const pt = vtutSysPt(field);return pt ? {pt, r: 17, hint: `演習宙域「${voy.w.sector.systems[field].name}」をタップ`, map: true} : null;
+}
+function campJump() { const g = campOwnGroup();R.campaignCharge(voy.w);const r = R.orderJump(voy.w, g.id, voy.w.campaign.field);toast(r.ok ? '演習宙域へ発進します' : esc(r.why)); }
+const CAMP_HELM_STEPS = (stop, field) => [
+ {title: '速力を上げる', text: '左の<b>スロットル</b>を上げると艦が進みます。キーボードでは<b>W</b>で上げて<b>S</b>で下げます。大きな艦は止まるのにも時間がかかります。まず前へ進めてください。', done: () => !campHelming() || Math.abs(trial.vf || 0) > 120, auto: () => trialSetThrottle(1), adv: true,
+  focus: () => ({sel: '#trialHud [data-th-throttle]', hint: 'スロットルを上げる'})},
+ {title: '舵を切る', text: '<b>◀ ▶</b>（キーボードでは<b>A</b>と<b>D</b>）で舵を切ります。舵は切ったまま残るので曲がり終えたら<b>「水平・舵中央」</b>で戻します。ドレッドノート級は舷側にいちばん多くの砲を向けられます。', enter: () => { const u = campFlag(); camp.yaw = u?.yaw || 0; }, done: () => { const u = campFlag(); return !campHelming() || !u || Math.abs(Math.atan2(Math.sin(u.yaw - camp.yaw), Math.cos(u.yaw - camp.yaw))) > .25; }, auto: () => { trialCommand('rudder+'); trialCommand('rudder+'); }, adv: true,
+  focus: () => ({sel: '#trialHud [data-trial-cmd="rudder+"]', hint: '舵を切る'})},
+ {title: '艦橋から艦隊へ', text: '旗艦の動きはつかめました。<b>「操艦終了」</b>を押すと艦隊を見る視点に戻ります。操艦をやめた艦は任務群の命令で動きます。', done: () => !campHelming() && !voy.loading, auto: () => trialCommand('exit'), adv: true,
+  focus: () => campHelming() ? {sel: '#trialHud [data-trial-cmd=exit]', hint: '「操艦終了」を押す'} : null},
+ {title: '星系図を開く', text: '第55任務群との模擬戦が数時間後に控えています。<b>「命令」</b>を押して窓を開き<b>「作戦マップ」</b>で星系図に切り替えてください。', done: () => voy.screen === 'ops' && (!!voy.orders || !voy3D()), auto: () => { if (!voy.orders && voy3D()) voyOrdersOpen(); voyGo('ops'); }, adv: true,
+  focus: () => vtutMaps('ops')},
+ {title: '主要幹線と支線', text: `太い線が<b>主要幹線</b>です。速く飛べるうえ途中の星系に止まりません。細い線の<b>支線</b>は速さが半分で星系ごとに止まります。演習宙域の<b>${field}</b>へは幹線で<b>${stop}</b>まで行きそこから支線に入ります。`, done: () => true},
+ {title: '演習宙域へジャンプ', text: `任務群を選んで<b>「ジャンプ先を選ぶ」</b>を押し星系図の<b>${field}</b>をタップします。<b>「ジャンプ」</b>で発進します。ドライブは出航前に基地で充電してあります。`, done: () => campUnderWay(), auto: campJump, adv: true, focus: campJumpFocus},
+ {title: '時間を速める', text: `ハイパースペースの旅は長いので<b>「256×」</b>で時間を速めます。<b>${stop}</b>で一度止まるのでそこから<b>「ジャンプ」</b>をもう一度命じてください。`, done: () => campAtField(), last: true, auto: () => { if (campIdle() && !campAtField()) campJump(); voy.speed = 256; voyRenderHud(); if (voy3D()) voySpectateHudUpdate(true); },
+  focus: () => { if (campAtField()) return null; if (campIdle()) return campJumpFocus(); if (voy.speed >= 256) return {wait: 'ハイパースペースを航行中です。'}; return vtutHud3D() ? {sel: '#trialHud [data-spec="speed:256"]', hint: '「256×」を押す'} : {sel: '#voyHud [data-vspeed="256"]', hint: '「256×」を押す'}; }}
+];
+
+// ---- 第55任務群との模擬戦 (PLAN-020) ----
+// The two groups are in the same system: a few seconds for the sensors to hold the other side, then the clock is stopped for the briefing and the first orders.
+// The exercise begins as the clock is started again.
+async function campMock(w) {
+ if (campHelming()) voyStop3D();
+ const settled = () => voy.w !== w || (!voy.loading && !trial.jump && (w.time - camp.at > 6) && [...w.units.values()].filter(u => u.side === 1).every(u => voyStage(u) >= 4)) || w.time - camp.at > 40;
+ camp.at = w.time;voy.speed = 1;if (voyCan3D() && !voy3D() && !voy.loading) await voyEnter3D(w.campaign.field, campFlag()?.id);if (voy.w !== w) return;if (voy3D() && voy.orders) voyOrdersClose();
+ await new Promise(r => { const t = setInterval(() => { if (settled()) { clearInterval(t); r(); } }, 150); });if (voy.w !== w) return;
+ camp.ready = true;voy.speed = 0;voyRenderHud();if (voy3D()) { voy.specSide = 'all'; voyFleetCam(); voySpectateHudUpdate(true); }
+ await campSay(CAMP_LINES.mock);if (voy.w !== w) return;
+ campGuide('キャンペーン · 第55任務群との模擬戦', CAMP_MOCK_STEPS);
+}
+const campFoes = () => vtutFoes().filter(u => R.fighting(u) && !u.judged), campBegun = () => !!voy.w?.exercise;
+const campNearFoe = () => { const f = campFlag(), l = campFoes(); return f ? l.sort((a, b) => C.len(C.sub(a.pos, f.pos)) - C.len(C.sub(b.pos, f.pos)))[0] : l[0]; };
+const campFoeMark = hint => { const t = campNearFoe(), pt = vtutUnitPt(t);return pt ? {pt, r: vtutUnitR(t), hint, map: !voy.over3d, view: voy.over3d} : voy.over3d && t ? {wait: '視点を回して相手の艦（赤い印）を画面に入れてタップします。'} : null; };
+const campWings = () => [...(voy.w?.wings.values() || [])].filter(x => x.side === 0);
+const CAMP_MOCK_STEPS = [
+ {title: '止めたまま命令する', text: 'いまは時間を止めています。止めたままでも命令は出せます。<b>「命令」</b>を押して艦隊指揮の窓を開いてください。', done: () => !!voy.orders || !voy3D() || campBegun(), auto: () => voyOrdersOpen(), adv: true,
+  focus: () => vtutMaps(voy.w.campaign.field)},
+ {title: '攻撃目標を決める', text: '自分の艦を1回タップすると<b>任務群</b>を選べます。<b>「攻撃」</b>を押してから相手の艦をタップすると4隻がその艦を狙います。1隻ずつ集中して狙うと早く認定を取れます。', done: () => vtutOwnGroups().some(g => g.order.type === 'attack') || !campFoes().length, auto: () => { const t = campNearFoe(), g = campOwnGroup(); if (t && g) R.orderGroup(voy.w, g.id, {type: 'attack', target: t.id}); voyRenderSide(); }, adv: true,
+  focus: () => {
+   const m = vtutMaps(voy.w.campaign.field);if (m) return m;const s = voyTacSel();
+   if (!s.kind) { const pt = vtutUnitPt(campFlag()); return pt ? {pt, r: vtutUnitR(campFlag()), hint: '自軍の艦（青）をタップ', map: !voy.over3d, view: voy.over3d} : vtutSide('#voySide [data-vgroup]', '任務群を選ぶ'); }
+   return voy.cmd?.type !== 'attack' ? vtutSide('#voySide [data-vact="cmd:attack"]', '「攻撃」を押す') : campFoeMark('狙う相手をタップ');
+  }},
+ {title: '艦載機に命じる', text: '<b>「飛行隊」</b>タブで艦載機に命令します。各艦がZ-95を12機ずつ載せています。飛行隊の<b>「攻撃」</b>を押して相手の艦をタップしてください。命令しない飛行隊は自分で判断して飛びます。', done: () => campWings().some(x => ['strike', 'cap', 'escort'].includes(x.order?.type)) || !campFoes().length, auto: () => { const t = campNearFoe(), x = campWings()[0]; if (t && x) { R.orderWing(voy.w, x.id, {type: 'strike', target: t.id, approach: 'bow'}); voy.tab = 'wings'; voyRenderSide(); } }, adv: true,
+  focus: () => {
+   const m = vtutMaps(voy.w.campaign.field);if (m) return m;if (voy.tab !== 'wings') return vtutSide('#voySide [data-vtab=wings]', '「飛行隊」タブを押す', false, null);
+   return voy.cmd?.type === 'strike' ? campFoeMark('攻撃する相手をタップ') : vtutSide('#voySide [data-vwingorder=strike]', '飛行隊の「攻撃」を押す', false, 'wings');
+  }},
+ {title: '演習開始', text: '命令がそろいました。<b>「1×」</b>を押すと時間が動き演習が始まります。途中で<b>「❚❚」</b>を押せばいつでも止めて命令し直せます。', done: () => campBegun(), auto: () => { voy.speed = 1; voyRenderHud(); if (voy3D()) voySpectateHudUpdate(true); }, adv: true,
+  focus: () => { const e = vtutQ(['#trialHud [data-spec="speed:1"]', '#voyHud [data-vspeed="1"]', '#voySide [data-vspeed="1"]']); return e ? {el: e, hint: '「1×」を押す'} : {wait: 'スペースキーでも時間を動かせます。'}; }},
+ {title: '撃破認定を取る', text: '認定を受けた艦はその場で止まり撃たれなくなります。狙った艦が止まったら次の目標に<b>「攻撃」</b>を命じてください。相手の戦闘力を<b>4分の1</b>まで減らせば勝ちです。10分で決着しなければ残った戦闘力で判定します。', done: () => !!voy.w?.result, last: true,
+  focus: () => { const g = campOwnGroup(), t = g?.order.type === 'attack' && voy.w.units.get(g.order.target); if (voy.w.result) return null; if (!voy.speed) return CAMP_MOCK_STEPS[3].focus(); return !t || t.judged || !R.fighting(t) ? CAMP_MOCK_STEPS[1].focus() : {wait: `認定を受けた艦：自軍 ${campJudged(0)} 隻 · 相手 ${campJudged(1)} 隻`}; }}
+];
+const campJudged = i => [...(voy.w?.units.values() || [])].filter(u => u.side === i && u.judged).length;
+
+// ---- what goes on beside the guide ----
+function campTick() {
+ const w = voy.w;if (!voy.camp || !w) return;
+ if (w.result && !voy.result && campHelming()) { voyStop3D(); voyShowResult(); return; }/* the world stands still at the end: the ship flown is let go for the result */
+ if (camp.stage === 'mock') { if (camp.ready && camp.talk && !w.exercise) voy.speed = 0; else if (camp.ready && voy.speed > 0 && !w.exercise && !w.result) { R.campaignBegin(w); voyNote('模擬戦を開始'); } return; }
+ if (camp.stage !== 'helm' || camp.field) return;
+ if ([...w.units.values()].some(u => u.side === 0 && u.dead)) { campLost(); return; }
+ if (campIdle()) R.campaignCharge(w);
+ if (campAtField()) { camp.field = true; R.campaignStand(w); voy.speed = 1; vtutStop(); campDone('helm', '演習宙域に到着'); campNext('mock').catch(e => console.error(e)); return; }
+ if (![...w.sides[0].contacts.values()].some(c => c.sys === w.campaign.field)) R.campaignReported(w);
+}
+
+// ---- the result, and the menu of a campaign under way ----
+function campSheet(html, label = '') {
+ let el = $('#campSheet');if (!html) { if (el) el.hidden = true; return; }if (!el) { el = document.createElement('div'); el.id = 'campSheet'; el.className = 'voy-sheet camp-sheet'; document.body.appendChild(el); }
+ el.hidden = false;el.innerHTML = `<div class="voy-sheet-card small" role="dialog" aria-modal="true" aria-label="${esc(label)}">${html}</div>`;el.querySelector('.btn.primary')?.focus?.({preventScroll: true});
+}
+function campMenu() {
+ camp.held = voy.speed;if (voy.speed) { voy.speed = 0; if (voy3D()) voySpectateHudUpdate(true); }if (campHelming()) { camp.paused = trial.paused; trial.paused = true; }
+ campSheet(`<h3>キャンペーン</h3><p class="note">${esc(campStageName(camp.stage))}。中断するとこの段階の始めから再開します。</p><div class="vs-acts"><button type="button" class="btn primary" data-camp-act="back">続ける</button><button type="button" class="btn" data-camp-act="again">この段階をやり直す</button><button type="button" class="btn ghost" data-camp-act="quit">タイトルへ</button></div>`, 'キャンペーンのメニュー');
+}
+function campRecordText(r) { const [a, b] = Array.isArray(r?.sides) ? r.sides : [], s = Math.round(+r?.time || 0);return !a || !b ? '' : `模擬戦の記録：${r.winner === 0 ? '勝利' : r.winner === 1 ? '敗北' : '引き分け'} · ${Math.floor(s / 60)}分${s % 60}秒 · 撃破認定 自軍 ${a.judged}/${a.ships} 隻 相手 ${b.judged}/${b.ships} 隻`; }
+// A ship of the group lost on the way (rammed at the helm): there is no exercise yet to make it whole, so the stage is begun again.
+function campLost() { voy.resultDismissed = true;clearInterval(camp.timer);campHush();vtutStop();if (campHelming()) voyStop3D();voy.speed = 0;campSheet('<h3>任務群の艦を失いました</h3><p class="note">この段階の始めからやり直してください。</p><div class="vs-acts"><button type="button" class="btn primary" data-camp-act="again">この段階をやり直す</button><button type="button" class="btn ghost" data-camp-act="quit">タイトルへ</button></div>', '任務群の艦を失いました'); }
+function campResult() {
+ if (camp.stage !== 'mock' || !voy.w.exercise) { campLost(); return; }
+ const w = voy.w, r = R.campaignRecord(w), win = r.winner === 0, row = i => { const s = r.sides[i]; return `<dt>${esc(w.sides[i].name)}</dt><dd>${s.ships} 隻中 撃破認定 ${s.judged} · 艦載機 ${s.left} / ${s.craft} 機（撃墜認定 ${s.kills}）</dd>`; };
+ voy.resultDismissed = true;camp.record = r;vtutStop();if (camp.st.stage === 'mock') { camp.st.flags.mock = r; campDone('mock', `第55任務群との模擬戦：${win ? '勝利' : r.winner === 1 ? '敗北' : '引き分け'}`); } else if (camp.st.done.includes('mock')) { camp.st.flags.mock = r; campSave(camp.slot, camp.st); }
+ campSheet(`<b class="vr-big ${win ? 'win' : 'lose'}">${win ? '勝利' : r.winner === 1 ? '敗北' : '引き分け'}</b><p class="note">${r.reason === 'time' ? '制限時間に達したので残った戦闘力で判定しました。' : win ? '第55任務群の戦闘力を4分の1まで減らしました。' : '自軍の戦闘力が4分の1まで減りました。'} 経過 ${voyClock(r.time)}。演習なので艦にも乗員にも損害はありません。</p><dl class="vr-dl">${row(0)}${row(1)}</dl><p class="note">いま遊べるのはここまでです。続きの「${esc(campStageName('dock'))}」は準備中です。</p><div class="vs-acts"><button type="button" class="btn primary" data-camp-act="quit">記録して終える</button><button type="button" class="btn" data-camp-act="again">もう一度戦う</button><button type="button" class="btn ghost" data-camp-act="look">戦場を見る</button></div>`, '模擬戦の結果');
+}
+document.addEventListener('click', e => {
+ const b = e.target.closest('[data-camp-act]');if (!b || !voy.camp) return;const a = b.dataset.campAct;
+ if (a === 'next') campTalkNext();else if (a === 'skip') campTalkNext(true);else if (a === 'menu') campMenu();
+ else if (a === 'back') { campSheet(null); if (campHelming()) trial.paused = !!camp.paused; if (!voy.w?.result && !(camp.ready && !voy.w?.exercise)) voy.speed = camp.held ?? 1; if (voy3D()) voySpectateHudUpdate(true); }
+ else if (a === 'look') { campSheet(null); if (voy3D()) voyOrdersClose(); campBar(); }
+ else if (a === 'quit') campLeave();
+ else if (a === 'again') { const {slot, st, stage} = camp; campLeave(false); campOpen(slot, st, stage); }
+});
+// After the result, over the field: the way back to it.
+function campBar() { const el = campBox();el.hidden = false;el.innerHTML = '<div class="camp-foot"><span>演習は終わりました</span><button type="button" class="btn sm primary" data-camp-act="menu">メニュー</button></div>'; }
+// ---- the lines ----
+const CAMP_LINES = {
+ arrive: [
+  ['シャトル操縦士', 'クワットの軌道に入りました。前方に見える4隻があなたの任務群です。'],
+  ['副官', 'お待ちしていました、司令。分離主義の宣言から銀河の緊張は高まる一方です。司法軍とクワットはこの4隻で新しい艦隊運用を試します。'],
+  ['副官', 'ドレッドノート級重巡洋艦。全長600 mの古い艦ですが改修を重ねて今も現役です。4隻とも艦載機の運用設備を備えています。'],
+  ['副官', '主砲は両舷に並んでいます。艦首を向けるより舷側を向けたほうが多くの砲で撃てます。'],
+  ['副官', 'そしてこちらが旗艦 <b>インヴィクタ</b>です。'],
+  ['シャトル操縦士', '旗艦の格納庫に進入します。下面のハッチが開いています。']],
+ helm: [
+  ['副官', '艦橋へようこそ。まず旗艦を動かして艦の重さをつかんでください。'],
+  ['副官', '数時間後に第55任務群との模擬戦があります。操艦に慣れたら演習宙域へ向かいます。']],
+ mock: [
+  ['第55任務群司令', 'こちら第55任務群。実験任務群の腕前を見せてもらおう。'],
+  ['副官', 'すべての武装は<b>演習出力</b>です。当たった弾の効き目は計算で判定するので本物の損傷は出ません。'],
+  ['副官', '沈むか戦えなくなると判定された艦は<b>撃破認定</b>を受けてその場で止まります。画面では相手を「敵」と表示します。']]
+};
 
 // ---------- the galaxy map ----------
 function msScreenRender() {
