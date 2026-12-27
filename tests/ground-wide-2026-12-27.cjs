@@ -14,6 +14,7 @@ test('the war of maneuver is fought on 6 × 4 km, every other kind on 3 × 2 km;
 
 test('only what goes on no legs comes to it, and men', () => {
  for (const a of ['empire', 'republic', 'cis']) { const b = make(a, a === 'cis' ? 'empire' : 'cis', 'maneuver'), v = b.units.filter(u => u.kind === 'veh');assert.ok(v.length > 0 && b.units.some(u => u.kind === 'inf'), a);assert.ok(v.every(u => !(u.prof.legs > 0)), a); }
+ const w = G.createBattle(G.clashConfig('empire', 'cis', {seed: 7, kind: 6, land: FLAT, mission: 'maneuver', armies: ['empire', 'cis']})).units.filter(u => u.side === 0 && u.kind === 'veh');assert.ok(w.length > 0, 'a group of walkers alone, chosen by hand, comes as it is');
 });
 
 test('two battles on fields of different size that go on in turns come out as each does alone', () => {
