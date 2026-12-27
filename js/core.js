@@ -25673,6 +25673,7 @@ const inBattleGroup = (w, g) => g.units.some(id => { const u = w.units.get(id); 
 const AI_SIDESTEP = Object.freeze({margin: 5000/* ★ m */, retry: 30/* ★ s */, tries: 3/* ★ then it jumps (the emergency-stop rules stand) — 2026-12-04 physics review: a fleet it sees no better than an estimate must not hold it for ever */});
 function orderJump(w, gid, dest) {
  const g = w.groups.get(gid);if (!g || g.transit || g.sys == null || dest == null || dest === g.sys || !w.sector.systems[dest]) return {ok: false, why: '移動できません'};
+ if (w.exercise && w.battles.has(g.sys)) return {ok: false, why: '演習中は星系を離れられません'};/* PLAN-020 */
  if (g.spool?.left||g.spool?.burstStarted) return {ok: false, why: 'ハイパースペース突入中です'};
  if(g.units.some(id=>{const u=w.units.get(id);return alive(u)&&u.manual;}))return {ok:false,why:'操艦中の艦があります。操艦を終了してから任務群に発進を命じてください。'};
  const plan=routeItinerary(w.sector,g.sys,dest);if(!plan?.segments.length)return {ok:false,why:'航路がありません'};const route=plan.segments[0];
@@ -26765,6 +26766,7 @@ function aiPress(w, sys, us) {
  }
 }
 function aiBoarding(w, sys, us) {
+ if (w.exercise) return;
  for (const u of us) {
   if (!w.sides[u.side]?.ai || !fighting(u) || u.manual || u.jump || u.tractor || !(u.p.trac > 0) || (u.troops || 0) < BOARD.aiMin) continue;
   let best = null, bd = Infinity;
@@ -28000,7 +28002,7 @@ function runExit(t,r){const q=add(t.pos,r.dir,r.extent+r.clear);q[1]=t.pos[1]+r.
 function hatchTick(w, dt) { for (const u of w.units.values()) {
  if (!(u.p.slidingHatches > 0) || !alive(u)) continue;
  const opens={},targets={},ms=mouthsOf(u);let open=0,target=0,legacy=false;
- ms.forEach((m,i)=>{if(!m.sl)return;const key=hatchKey(m,i),want=u.sys!=null&&u.hatchRequests?.[key]===w.time,seconds=want?u.p.hatchOpenSeconds:u.p.hatchCloseSeconds;
+ ms.forEach((m,i)=>{if(!m.sl)return;const key=hatchKey(m,i),want=u.sys!=null&&(u.hatchRequests?.[key]===w.time||u.hatchHeld===true/* 2026-12-27 held open for a visitor (the campaign's shuttle) */),seconds=want?u.p.hatchOpenSeconds:u.p.hatchCloseSeconds;
   opens[key]=clamp(mouthOpen(u,m,i)+(want?1:-1)*dt/Math.max(.5,seconds||4),0,1);targets[key]=want?1:0;open=Math.max(open,opens[key]);target=Math.max(target,targets[key]);if(m.hatchId==null)legacy=true;
  });
  u.hatchOpenById=opens;u.hatchTargets=targets;u.hatchOpen=open;u.hatchTarget=target;u.hatchLegacy=legacy;
@@ -28259,12 +28261,36 @@ function sceneOf(w, sys) {
  let s = m.get(sys); if (!s) m.set(sys, s = {units: systemUnits(w, sys), missiles: w.missiles.filter(x => x.sys === sys), get squads() { return sceneSquads(w, sys); }}); return s;
 }
 function combatCtx(w, sys) {
- return {rand: () => w.rand(), time: w.time, damage: RULES.damage, scene: () => sceneOf(w, sys)/* S-15 what the automatic refill looks round at */,
+ const ctx = {rand: () => w.rand(), time: w.time, damage: RULES.damage, scene: () => sceneOf(w, sys)/* S-15 what the automatic refill looks round at */,
   ev: (u, text) => blog(w, sys, u.name + '：' + text, u),
   sunk: (u, why) => shipLost(w, sys, u, `${u.name}：撃沈（${why}）`, `${u.name} 撃沈（${why}）`),
   out: (u, why) => { blog(w, sys, `${u.name}：戦闘不能（${why}）`, u); event(w, `${u.name} 戦闘不能（${why}）`, {side: u.side, sys}); },
   hit: (u, rec) => { if (w.onHit) w.onHit(u, rec, sys); }};
+ return w.exercise ? Object.assign(ctx, exerciseCtx(w, sys)) : ctx;
 }
+// ---------- an exercise (PLAN-020, 2026-12-27: 「すべての武装は『演習出力』で、撃破認定を受けた艦は停止する（爆沈しない）」) ----------
+// w.exercise: the battle is worked out as any other (guns, shields, armour, modules, craft), but the shots carry no power: what they would have done is
+// only judged. A ship that would be lost or put out of action is 撃破認定 instead: whole again, stopped, its guns silent, and nothing is judged against it
+// any more. It counts as out of the fight in the result (checkResult), as any ship out of action. Nobody boards, and nobody leaves the system once the two
+// sides are in it. A battle without w.exercise is what it was.
+const JUDGED = '撃破認定';
+function exerciseJudge(w, sys, u, why) {
+ if (!u) return false;const first = !u.judged;/* the rest of the step's fire may still be worked out on one already judged: it is made whole again, and told once */
+ if (first) u.judged = {t: w.time, why: why || ''};
+ // (a ship that has lost its power has its plant back too: nothing of it was real)
+ u.dead = false;u.fate = null;delete u.fateHint;delete u.powerLossDisabled;u.fall = null;u.crash = null;u.noBridge = false;u.shieldRefill = null;
+ u.mods = u.mods.map(() => 1);u.crew = u.p.crewMax ?? u.p.crewNeed ?? u.crew;C.combatInit(u);u.shield = 0;u.extra = null;
+ u.out = JUDGED;u.order = {...u.order, type: 'hold', fire: false, launch: false};
+ if (!first) return false;
+ blog(w, sys, `${u.name}：撃破認定${why ? `（${why}の判定）` : ''}`, u);event(w, `${u.name} 撃破認定`, {side: u.side, sys, judged: u.id});
+ return true;
+}
+function exerciseCtx(w, sys) {
+ return {sunk: (u, why) => { exerciseJudge(w, sys, u, why); }, out: (u, why) => { exerciseJudge(w, sys, u, why); },
+  ev: (u, text) => { if (!u.judged) blog(w, sys, `${u.name}：${/破壊|崩壊|誘爆|喪失|停止|火災|延焼/.test(text) ? '判定 ' : ''}${text}`, u); }};
+}
+// Whatever put a ship out by another way than the battle's own (a power loss seen outside it, a fall): judged as well.
+function exerciseSweep(w) { for (const u of w.units.values()) if (u.sys != null && (u.dead || u.out && !u.judged)) exerciseJudge(w, u.sys, u, u.dead ? '' : u.out); }
 // A ship lost for good: logged, counted, and its craft aboard lost with it.
 function shipLost(w, sys, u, text, ev) {
  if (u.cargo > 0) { const sp = w.sides[u.side]?.supply; if (sp) sp.lostTotal += u.cargo; u.cargo = 0; }   // v26 a supply ship takes its cargo with it
@@ -28358,6 +28384,7 @@ function driftTick(w, dt) {
 function applyDamage(w, sys, u, o, dt, s, ctx) {
  // Damage dealt outside the battle model (the bolts of a piloted ship) arrives here.
  if (u.extra) { C.combatMerge(o, u, u.extra); u.extra = null; }
+ if (u.judged) o = C.combatIncoming();/* PLAN-020 */
  C.combatResolve(ctx || combatCtx(w, sys), u, o, dt, s);
 }
 // ---------- disabled ships: scuttle or recover (v17) ----------
@@ -28383,7 +28410,7 @@ function orderDetach(w, id) {
  return {ok: true, group: h.id};
 }
 function orderScuttle(w, id) {
- const u = w.units.get(id);if (!u || !alive(u) || u.sys == null) return {ok: false, why: '自沈させられません'};
+ const u = w.units.get(id);if (!u || !alive(u) || u.sys == null || u.judged) return {ok: false, why: '自沈させられません'};
  if (!u.out && !comeAboutStuck(w, u)) return {ok: false, why: '自沈させられるのは航行不能艦と、針路を合わせられない艦だけです'};
  const sys = u.sys;u.dead = true;u.fate = 'scuttle';u.fire = u.fire.map(() => 0);
  shipLost(w, sys, u, `${u.name}：乗員を退艦させて自沈`, `${u.name} 自沈`);
@@ -29116,6 +29143,7 @@ function tick(w, dt) {
  hatchTick(w, dt);
  // v26 PLAN-007 landings in progress are fought out on the fleet battle's clock (Ground.landingTick).
  if (w.landings?.length && groundHooks.landing) groundHooks.landing(w, dt);
+ if (w.exercise) exerciseSweep(w);
  checkResult(w);if (w.result) fedEnd(w);
  // (a fleet battle that ends leaves its landings to be fought out at once: the world's clock stops with it)
  if (w.result && w.landings?.length && groundHooks.landing) groundHooks.landing(w, Infinity);
@@ -29901,28 +29929,104 @@ function scenarioWorld(raw, designs, designOf, extra = {}) {
  return createWorld({seed: sc.seed, region: sc.region, sector, formations: [...(extra.formations || []), ...sc.formations], designs: list.filter(d => keys.has(d.key)), victory: sc.victory, ...(sc.siege ? {siege: sc.siege} : {}), sides: sides.map(sd => ({faction: sd.faction, name: sd.label || undefined, ai: sd.control === 'ai', strategy: sd.strategy, air: sd.air, start: sd.start})), fleets});
 }
 
-// ---------- PLAN-011 campaign: the data interface only (PLAN-018 gives it a menu shell) ----------
+// ---------- PLAN-011 campaign ----------
 // The campaign is one progress state machine (spec §1: PLAN-011/018/019..025). Its stages are the twelve steps of the
-// 24 BBY opening (spec §5); what happens in each comes later as scenario data, so for now only the save format and the
-// stage order exist. A save keeps (PLAN-018, proposed): the stage and its step, the star system the fleet is at, funds
+// 24 BBY opening (spec §5). 2026-12-27 the first three can be played (ready): their worlds are made here and run on the fleet battle's
+// own engine (createWorld, step), so nothing in the campaign has a rule or a figure of its own but the exercise (w.exercise, above).
+// A save keeps (PLAN-018, proposed): the stage and its step, the star system the fleet is at, funds
 // and approved budgets (the council's special budget apart from the ordinary requests, PLAN-024), the designs, the
 // yard's refit jobs, the ships and their order of battle (the same form as the sandbox's), flags and a log.
 const CAMPAIGN_FORMAT = 'ks-campaign', CAMPAIGN_VERSION = 1, CAMPAIGN_SLOTS = 3;
 const CAMPAIGN_STAGES = ['assign', 'helm', 'mock', 'dock', 'refit', 'yard', 'ground', 'patrol', 'capture', 'newbuild', 'arms', 'station', 'free'];
-function campaignNew(now = 0) { return {format: CAMPAIGN_FORMAT, version: CAMPAIGN_VERSION, created: now, saved: now, stage: CAMPAIGN_STAGES[0], step: 0, done: [], era: 'cw', year: -24, system: 'coruscant', funds: 0, budget: {approved: 0, special: 0, requests: []}, designs: [], yard: [], fleet: normalizeFleet(null), flags: {}, log: []}; }
+const CAMPAIGN_STAGE_INFO = Object.freeze({
+ assign: {name: '司法軍実験任務群への着任', note: 'シャトルから4隻を見て回り、旗艦に着艦する', ready: true},
+ helm: {name: '操艦とハイパードライブ', note: '旗艦を動かし、星系図で演習宙域へ向かう', ready: true},
+ mock: {name: '第55任務群との模擬戦', note: 'ドレッドノート級4対4。演習出力で戦い、撃破認定で止まる', ready: true},
+ dock: {name: '基地への入港と補給'}, refit: {name: '議長予算による改修設計'}, yard: {name: '2隻の工廠送りと交代艦の編入'}, ground: {name: '陸戦部隊の演習'}, patrol: {name: '境界宙域の哨戒'},
+ capture: {name: 'ミュニフィセント級の拿捕'}, newbuild: {name: '新造艦の設計と予算要求'}, arms: {name: '兵装・エンジン・地上車両の設計'}, station: {name: 'バトルステーションと3D設計'}, free: {name: '自由任務'}});
+// The opening (PLAN-019, 020). ★ ours: the ships' names, the fighters aboard (the spec asks for craft but names none: the Z-95, twelve a ship), how far apart the
+// two groups stand when the exercise begins (stand, m) and how long it may last (limit, s; then the side with more left wins: Rts.checkResult).
+const CAMPAIGN_OPENING = Object.freeze({region: 'kuat', seed: 13, design: 'dreadnaught_vwing', paint: '', wing: Object.freeze({example: 'clone_z_95_remodel', n: 12}), stand: 60000, limit: 600,
+ own: Object.freeze({name: '共同実験任務群', ships: Object.freeze(['インヴィクタ', 'フォルティス', 'アクィラ', 'ウィクトリクス'])}),
+ foe: Object.freeze({name: '第55任務群', ships: Object.freeze(['コンコルディア', 'ミネルウィア', 'イタリカ', 'パルティカ'])})});
+const campaignKey = O => O.paint ? O.design + '#' + O.paint : O.design;
+function campaignOrbat(side) {
+ const O = CAMPAIGN_OPENING, craft = exampleCraftKeys[O.wing.example], air = () => craft ? [{craft, n: O.wing.n, wingNo: 1, groupNo: 1}] : [];
+ return normalizeFleet({ctgs: [{name: side.name, tgs: [{name: side.name, formation: 'abreast', ships: side.ships.map(name => ({key: campaignKey(O), name, customName: true, air: air()}))}]}]});
+}
+// The map of the opening: the fleet's home, the exercise ground (a barren system at the end of one branch lane, past two or more legs of the trunk: both kinds of
+// lane are flown on the way) and the trunk station where the way turns off. By what they are, not by their names or numbers.
+function campaignMap() {
+ const O = CAMPAIGN_OPENING, S = makeSector(O.region, O.seed), home = S.systems.find(s => s.gal === O.region)?.id ?? 0;let best = null;
+ for (const s of S.systems) {
+  if (s.trunk || s.major || s.kind !== 'barren') continue;const r = routePath(S, home, s.id), n = r?.legs?.length || 0;
+  if (n < 3 || r.legs[n - 1].kind !== 'branch' || r.legs.slice(0, -1).some(e => e.kind !== 'trunk')) continue;
+  const cost = routeCost(S, home, s.id);if (!best || cost < best.cost) best = {cost, field: s.id, stop: r.path[r.path.length - 2]};
+ }
+ return {sector: S, home, stop: best?.stop ?? home, field: best?.field ?? S.systems.find(s => s.id !== home).id};
+}
+function campaignNew(now = 0) { return {format: CAMPAIGN_FORMAT, version: CAMPAIGN_VERSION, created: now, saved: now, stage: CAMPAIGN_STAGES[0], step: 0, done: [], era: 'cw', year: -24, system: CAMPAIGN_OPENING.region, funds: 0, budget: {approved: 0, special: 0, requests: []}, designs: [], yard: [], fleet: campaignOrbat(CAMPAIGN_OPENING.own), flags: {}, log: []}; }
 function normalizeCampaign(raw) {
  if (!raw || typeof raw !== 'object' || raw.format !== CAMPAIGN_FORMAT) throw new Error('キャンペーンの保存データではありません');
  if (!(+raw.version >= 1 && +raw.version <= CAMPAIGN_VERSION)) throw new Error('新しい版のキャンペーンです（読み込めません）');
- const st = campaignNew(+raw.created || 0), num = (v, d) => Number.isFinite(+v) ? +v : d;
+ const st = campaignNew(+raw.created || 0), num = (v, d) => Number.isFinite(+v) ? +v : d, fleet = normalizeFleet(raw.fleet);
  Object.assign(st, {saved: num(raw.saved, st.created), stage: CAMPAIGN_STAGES.includes(raw.stage) ? raw.stage : st.stage, step: Math.max(0, Math.round(num(raw.step, 0))), done: Array.isArray(raw.done) ? raw.done.filter(x => CAMPAIGN_STAGES.includes(x)) : [],
   system: str(raw.system, 40, st.system), funds: num(raw.funds, 0), budget: {approved: num(raw.budget?.approved, 0), special: num(raw.budget?.special, 0), requests: Array.isArray(raw.budget?.requests) ? raw.budget.requests.slice(0, 100) : []},
-  designs: Array.isArray(raw.designs) ? raw.designs.slice(0, 200) : [], yard: Array.isArray(raw.yard) ? raw.yard.slice(0, 100) : [], fleet: normalizeFleet(raw.fleet), flags: raw.flags && typeof raw.flags === 'object' ? {...raw.flags} : {}, log: Array.isArray(raw.log) ? raw.log.slice(-200) : []});
+  designs: Array.isArray(raw.designs) ? raw.designs.slice(0, 200) : [], yard: Array.isArray(raw.yard) ? raw.yard.slice(0, 100) : [], fleet: fleet.ctgs.some(c => c.tgs.some(t => t.ships.length)) ? fleet : st.fleet, flags: raw.flags && typeof raw.flags === 'object' ? {...raw.flags} : {}, log: Array.isArray(raw.log) ? raw.log.slice(-200) : []});
  return st;
 }
-// The one transition so far: a stage finished moves the campaign to the next (the events that finish them come with PLAN-019..025).
-function campaignAdvance(st) { const i = CAMPAIGN_STAGES.indexOf(st.stage);if (i < 0 || i >= CAMPAIGN_STAGES.length - 1) return st;if (!st.done.includes(st.stage)) st.done.push(st.stage);st.stage = CAMPAIGN_STAGES[i + 1];st.step = 0;return st; }
+// A stage finished moves the campaign to the next; one played again (behind where the campaign stands) leaves it where it is.
+function campaignAdvance(st, stage = st.stage) { if (stage !== st.stage) return st;const i = CAMPAIGN_STAGES.indexOf(st.stage);if (i < 0 || i >= CAMPAIGN_STAGES.length - 1) return st;if (!st.done.includes(st.stage)) st.done.push(st.stage);st.stage = CAMPAIGN_STAGES[i + 1];st.step = 0;return st; }
+// The world of a stage: our group in the home system (assign, helm) or on the exercise ground (mock), the 55th waiting on that ground, its commander idle and
+// every gun silent until the exercise begins (campaignBegin). designOf(row): the design of a ship of the fleet, {key, name, p, info}.
+function campaignWorld(st, stage, designOf) {
+ const O = CAMPAIGN_OPENING, M = campaignMap(), own = normalizeFleet(st.fleet), foe = campaignOrbat(O.foe), at = stage === 'mock' ? M.field : M.home, sides = [own, foe].map(ob => battleOrbat(ob, null, designOf));
+ sides.forEach((o, i) => { for (const c of o.ctgs) for (const t of c.tgs) t.deploy = {sys: i ? M.field : at}; });
+ const designs = new Map();for (const ob of [own, foe]) for (const c of ob.ctgs) for (const t of c.tgs) for (const sh of t.ships) { const d = designOf(sh); if (d) designs.set(d.key, {key: d.key, name: d.name, p: d.p, info: d.info}); }
+ const w = createWorld({seed: O.seed, region: O.region, sector: M.sector, convoyMode: false, designs: [...designs.values()], sides: [{faction: 'republic', name: O.own.name, ai: false, start: M.home}, {faction: 'republic', name: O.foe.name, ai: false, start: M.field}], fleets: sides});
+ w.campaign = {stage, home: M.home, stop: M.stop, field: M.field};
+ if (stage === 'mock') campaignStand(w);else campaignAway(w);
+ for (const u of w.units.values()) u.order = {...u.order, fire: false};
+ for (const x of w.wings.values()) x.order = {type: 'standby'};
+ w.sides[0].contacts.clear();campaignReported(w);supplyLines(w);
+ return w;
+}
+const campaignOwn = w => [...w.groups.values()].filter(g => g.side === 0), campaignFoe = w => [...w.groups.values()].filter(g => g.side === 1);
+// Until our group comes, the 55th is not worked out: four idle ships cost as much of the clock as the player's own (measured 2026-12-27: 6,400 ticks, 39 s with
+// them against 11 s without). Its ships are held as ships in the rear are (they count as standing, so nobody has won), and the map is told where it waits.
+function campaignAway(w) {
+ for (const g of campaignFoe(w)) {
+  for (const id of g.units) { const u = w.units.get(id);u.status = 'rear';u.rear = {from: g.sys, at: 0, back: Infinity, group: g.name};u.sys = null;for (const sid of u.squads) { const q = w.squads.get(sid); if (q) q.sys = null; } }
+ }
+}
+function campaignReported(w) {
+ for (const g of campaignFoe(w)) { const us = g.units.map(id => w.units.get(id));w.sides[0].contacts.set(g.id, {gid: g.id, sys: g.sys, time: w.time, ships: us.length, capital: 0, strength: us.reduce((n, u) => n + unitStrength(u), 0), exact: true, transit: false, eta: null, names: us.map(u => u.name)}); }
+}
+// The 55th drawn up opposite our group, facing it, O.stand away (the same for a group that came by itself and for one that starts here).
+function campaignStand(w) {
+ const g = campaignOwn(w).find(x => x.sys === w.campaign.field), f = campaignFoe(w)[0], a = g && w.units.get(g.flag), b = f && w.units.get(f.flag);if (!a || !b) return false;
+ for (const id of f.units) { const u = w.units.get(id); if (u.status !== 'rear') continue;u.status = 'ready';delete u.rear;u.sys = f.sys;for (const sid of u.squads) { const q = w.squads.get(sid); if (q) q.sys = f.sys; } }
+ const fw = [Math.cos(a.yaw), 0, Math.sin(a.yaw)], yaw = a.yaw + Math.PI, turn = yaw - b.yaw, c = Math.cos(turn), s = Math.sin(turn), base = b.pos.slice(), to = add(a.pos, scale(fw, CAMPAIGN_OPENING.stand));
+ for (const id of f.units) { const u = w.units.get(id), d = sub(u.pos, base);u.pos = add(to, [d[0] * c - d[2] * s, d[1], d[0] * s + d[2] * c]);u.yaw = yaw;u.velocity = [0, 0, 0]; }
+ return true;
+}
+// Between the jumps the drives are charged from the station's plant (★ ours: from their own reactors these ships need some 49 minutes each time).
+function campaignCharge(w) { for (const g of campaignOwn(w)) if (g.sys != null && !g.transit && !g.spool) for (const id of g.units) { const u = w.units.get(id); if (alive(u) && C.hyperCharged(u) < 1) u.hyperE = C.hyperUnitNeedJ(u); } }
+// The exercise begins: guns free, wings at their commanders' word, the 55th under the computer, both sides judged (w.exercise).
+function campaignBegin(w) {
+ if (w.exercise) return false;const at = w.campaign.field;
+ w.exercise = {sys: at, t0: w.time};w.victory = {...normalizeVictory(w.victory), timeLimit: w.time + CAMPAIGN_OPENING.limit}/* from now, whatever the clock says (a setting stops at a day) */;
+ for (const u of w.units.values()) { const o = {...u.order};delete o.fire;u.order = {...o, fire: true}; }
+ for (const x of w.wings.values()) if (x.order?.type === 'standby') x.order = {type: 'auto'};
+ w.sides[1].ai = true;event(w, `${w.sides[0].name}と${w.sides[1].name}の模擬戦を開始`, {sys: at});return true;
+}
+// What the exercise came to, for the save and the result page.
+function campaignRecord(w) {
+ const side = i => { const us = [...w.units.values()].filter(u => u.side === i), sq = [...w.squads.values()].filter(s => s.side === i); return {ships: us.length, judged: us.filter(u => u.judged || u.dead || u.out).length, craft: Math.round(sq.reduce((n, s) => n + s.n0, 0)), left: Math.round(sq.reduce((n, s) => n + s.n, 0)), kills: Math.round(sq.reduce((n, s) => n + (s.kills || 0), 0) + us.reduce((n, u) => n + (u.craftKills || 0), 0))}; };
+ return {winner: w.result ? w.result.winner : null, reason: w.result?.reason || null, time: Math.max(0, (w.result?.time ?? w.time) - (w.exercise?.t0 || 0)), sides: [side(0), side(1)]};
+}
 
-return {exampleCraftKeys, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, campaignNew, normalizeCampaign, campaignAdvance, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
+return {exampleCraftKeys, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, CAMPAIGN_STAGE_INFO, CAMPAIGN_OPENING, campaignMap, campaignNew, normalizeCampaign, campaignAdvance, campaignWorld, campaignReported, campaignStand, campaignCharge, campaignBegin, campaignRecord, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
  detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
  orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, registerPlannedCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
