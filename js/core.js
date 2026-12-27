@@ -34004,7 +34004,7 @@ function fallPast(b, s) {
  }
  return past;
 }
-function shotDownInFall(b, s) { if (!s.lob) return false;const past = fallPast(b, s), n = b.shotDown || (b.shotDown = [[0, 0], [0, 0]]), down = past < 1 && b.rand() >= past;n[1 - s.side][0]++;if (down) { n[1 - s.side][1]++;b.fx.push({t: b.time, at: [...s.at], k: 'x', side: s.side}); }return down; }
+function shotDownInFall(b, s) { if (!s.lob) return false;const past = fallPast(b, s), n = b.shotDown || (b.shotDown = [[0, 0], [0, 0]]), down = past < 1 && b.rand() >= past;n[1 - s.side][0]++;if (down) { s.down = true/* 2026-12-28 the picture's shell goes by it (gsShell) */;n[1 - s.side][1]++;b.fx.push({t: b.time, at: [...s.at], k: 'x', side: s.side}); }return down; }
 // ---------- fire in depth, all at once (2026-12-27, user「むしろ大隊砲や連隊砲、師団砲、軍団砲、航空攻撃、艦砲射撃で全縦深同時打撃できるように」, docs/ground-deep-fires-2026-12-27.md) ----------
 // The guns of the regiment, the division and the corps stand off the field, behind the edge their side came from, and throw their shells onto it as any gun that throws does (lobWay). The battalion's own are on the field (lobFire), the aircraft are the side's sorties (airStrike), the ships those of b.support.
 // They open together (prepare) and each has its own part of the enemy's depth: aim: which of what is known of him it goes for first; from: m beyond our own van where its part begins, so that the fire goes on ahead as the van does. behind: m from the edge ★. prep: s ★ for which their shells come down before the attack; call: s ★ until guns that did not expect a battle are laid.
@@ -34121,7 +34121,7 @@ function flightLeft(b, sd) {
 const outTime = (u, m) => u.kind === 'inf' ? Math.ceil(m / 4) * 4 * FLIGHT.file : m * Math.max(4, (u.prof.dims[0] + 4) / clamp(u.prof.speedMs, .5, 3));
 // A place for a craft of these dimensions: level and dry under all of it, in the country the objectives are in, clear of the other craft and of the men on the ground, near the middle of the
 // zone, and rather out of sight of the enemy's objectives (each that sees it counts as 200 m). Farther off, or on worse ground, only when there is no better.
-function landingSpot(b, sd, dims, busy, near = null/* 2026-12-26 a team is set down about this far from there: {at, lo, hi} */) {
+function landingSpot(b, sd, dims, busy, near = null/* 2026-12-26 a team is set down about this far from there: {at, lo, hi} */, memo = null) {
  const m = b.map, r = hyp(dims[0], dims[1]) / 2, ob = m.objectives.filter(o => o.owner !== sd.id), K = m.land ? goTable(m, LAND.climb, LAND.manWade, .8, .5) : null, z = K ? K.comp[navOf(m.objectives[0].pos[0], m.objectives[0].pos[1])] : 0, y0 = MAP.H - LZ_ROWS * MAP.cell;let best = null;
  const face = (x, y) => { let a = -Math.PI / 2, bd = Infinity;for (const o of ob.length ? ob : m.objectives) { const d = hyp(o.pos[0] - x, o.pos[1] - y);if (d < bd) { bd = d; a = Math.atan2(o.pos[1] - y, o.pos[0] - x); } }return a; };
  // The 70 m before a ramp stay free of other craft.
@@ -34131,11 +34131,18 @@ function landingSpot(b, sd, dims, busy, near = null/* 2026-12-26 a team is set d
    if (K) { const n = navOf(X, Y);if (m.slope[n] > steep || m.deep[n] > 0 || (z ? K.comp[n] !== z : !K.comp[n])) return false; } else if (terrainAt(m, X, Y) === 3 || terrainAt(m, X, Y) === 1) return false; }
   return true; };
  if (near) {
-  for (let y = 40; y <= MAP.H - 40; y += 25) for (let x = 40; x <= MAP.W - 40; x += 25) {
-   const d = hyp(x - near.at[0], y - near.at[1]);if (d < near.lo || d > near.hi || m.objectives.some(o => o.owner !== sd.id && hyp(o.pos[0] - x, o.pos[1] - y) < near.lo)) continue;let s = d * .3;if (best && s >= best.s) continue;
-   for (const o of ob) if (los(b, o.pos, [x, y], 22, 9)) s += 400;for (const id of sd.vis) { const e = b.units.find(q => q.id === id);if (e && hyp(e.pos[0] - x, e.pos[1] - y) < 500) s += 400; }if (best && s >= best.s || busy.some(q => hyp(q.at[0] - x, q.at[1] - y) < r + hyp(q.dims[0], q.dims[1]) / 2 + FLIGHT.margin)) continue;
-   const a = face(x, y);if (busy.some(q => ahead(q.at, q.heading, q.dims, [x, y], r) || ahead([x, y], a, dims, q.at, hyp(q.dims[0], q.dims[1]) / 2)) || !ground(x, y, a, LAND.level) || b.units.some(u => onField(u) && hyp(u.pos[0] - x, u.pos[1] - y) < r + 8)) continue;best = {s, at: [x, y], heading: a}; }
-  if (best) return best;
+  // 2026-12-28 The best places first (nearest, out of the enemy's sight), so that the first one that is free ends the search. The place is the one that going through all of them row by row gave (of two as good the first in that
+  // order, i); a wave of 54 craft took 1 to 3 s at one go. What a place is worth is the same for every craft of a wave (memo): only what stands on it changes.
+  const key = `${near.at},${near.lo},${near.hi}`;let cells = memo?.get(key);
+  if (!cells) { cells = [];const seen = [...sd.vis].map(id => b.units.find(q => q.id === id)).filter(Boolean);
+   for (let y = 40, i = 0; y <= MAP.H - 40; y += 25) for (let x = 40; x <= MAP.W - 40; x += 25, i++) { const d = hyp(x - near.at[0], y - near.at[1]);if (d < near.lo || d > near.hi || m.objectives.some(o => o.owner !== sd.id && hyp(o.pos[0] - x, o.pos[1] - y) < near.lo)) continue;let s = d * .3;for (const e of seen) if (hyp(e.pos[0] - x, e.pos[1] - y) < 500) s += 400;cells.push({x, y, i, least: s, s: null}); }
+   cells.sort((p, q) => p.least - q.least || p.i - q.i);memo?.set(key, cells); }
+  const worse = (s, i) => best && (s > best.s || s === best.s && i > best.i), taken = busy.map(q => [q.at[0], q.at[1], r + hyp(q.dims[0], q.dims[1]) / 2 + FLIGHT.margin]);
+  for (const q of cells) {
+   const {x, y, i} = q;if (best && q.least > best.s) break;if (worse(q.s ?? q.least, i) || taken.some(t => hyp(t[0] - x, t[1] - y) < t[2])) continue;
+   if (q.s == null) { q.s = q.least;for (const o of ob) if (los(b, o.pos, [x, y], 22, 9)) q.s += 400; }if (worse(q.s, i)) continue;const s = q.s;
+   const a = face(x, y);if (busy.some(q => ahead(q.at, q.heading, q.dims, [x, y], r) || ahead([x, y], a, dims, q.at, hyp(q.dims[0], q.dims[1]) / 2)) || !ground(x, y, a, LAND.level) || b.units.some(u => onField(u) && hyp(u.pos[0] - x, u.pos[1] - y) < r + 8)) continue;best = {s, i, at: [x, y], heading: a}; }
+  if (best) { delete best.i;return best; }
  }
  for (const [wide, high, steep] of [[350, y0 + 20, LAND.level], [900, y0 - 250, LAND.level], [3000, y0 - 250, LAND.climb], [3000, 0, LAND.climb]]) {
   for (let y = high; y <= MAP.H - 20; y += 25) for (let x = Math.max(20, sd.lz - wide); x <= Math.min(MAP.W - 20, sd.lz + wide); x += 25) {
@@ -34177,9 +34184,9 @@ function flightTick(b, sd) {
   if (f) while (aloft(f) > 0) { let h = null, r = 0;for (const x of holds) { const n = ownShip(x.c, f) ? room(x) : 0;if (n > 0 && (!h || Math.min(n, aloft(f)) > r || Math.min(n, aloft(f)) === r && x.run < h.run)) { h = x; r = Math.min(n, aloft(f)); } }if (!h) break;const inside = Math.min(r, h.V), d = r - inside;h.V -= inside;h.Q -= d;if (h.c.seat) h.S = Math.max(0, h.S - d * h.c.seat);put(h, f, r); }
   if (i === vs.length - 1 && is.length < vs.length) for (const f of is) while (aloft(f) > 0) { const h = holds.filter(x => x.V > 0 && ownShip(x.c, f)).sort((p, q) => q.V - p.V)[0];if (!h) break;const r = Math.min(h.V, aloft(f));h.V -= r;put(h, f, r); }/* and the seats of the vehicles loaded after the last company */
  }
- const busy = mine.filter(L => L.lost == null), go = holds.filter(h => h.cargo.size).sort((p, q) => q.c.dims[0] * q.c.dims[1] - p.c.dims[0] * p.c.dims[1]), wave = sd.waves && T - sd.sent < 90 ? sd.waves/* those free a little later belong to it */ : (sd.waves || 0) + 1;let k = 0;
+ const busy = mine.filter(L => L.lost == null), go = holds.filter(h => h.cargo.size).sort((p, q) => q.c.dims[0] * q.c.dims[1] - p.c.dims[0] * p.c.dims[1]), wave = sd.waves && T - sd.sent < 90 ? sd.waves/* those free a little later belong to it */ : (sd.waves || 0) + 1, memo = new Map();let k = 0;
  for (const h of go) {
-  const c = h.c, s = c.stand ? shipSpot(b, sd, c, busy) : landingSpot(b, sd, c.dims, busy, sd.way === 'raid' ? insertAt(b, sd, [...h.cargo.keys()], k) : null);if (!s) { for (const [u, m] of h.cargo) u.aboard -= m;c.back = T + FLIGHT.view + 10;if (c.stand) shipWaits(b, sd, c, busy);continue; }
+  const c = h.c, s = c.stand ? shipSpot(b, sd, c, busy) : landingSpot(b, sd, c.dims, busy, sd.way === 'raid' ? insertAt(b, sd, [...h.cargo.keys()], k) : null, memo);if (!s) { for (const [u, m] of h.cargo) u.aboard -= m;c.back = T + FLIGHT.view + 10;if (c.stand) shipWaits(b, sd, c, busy);continue; }
   if (s.exits) { const n = Math.max(1, Math.floor(s.exits.reduce((n, e) => n + e.wide, 0) / SHIP_DOWN.lane));h.run *= h.lanes / n;h.lanes = n; }/* only the ramps that lead somewhere there */
   const doors = c.doors > 1 ? c.doors : 0/* 2026-12-27 its men have doors of their own: they come out beside the vehicles, so many files at once */, t1 = Math.max(T + FLIGHT.view, c.trips ? c.back + h.run/* loading takes as long as letting out */ : 0) + (c.stand ? SHIP_DOWN.after : 0) + k * Math.min(4, 60 / go.length), t2 = t1 + FLIGHT.ramp * (c.stand ? 1.5 : 1);let t = t2, tm = t2;
   const cargo = [...h.cargo].sort((p, q) => (q[0].kind === 'veh') - (p[0].kind === 'veh')).map(([u, m]) => { if (doors && u.kind === 'inf') { const a = tm;tm += outTime(u, m) / doors;return {u: u.id, m, out: 0, a, e: tm}; }const a = t;t += outTime(u, m) / h.lanes;return {u: u.id, m, out: 0, a, e: t, ...(s.exits ? {x: h.x = ((h.x ?? -1) + 1) % s.exits.length} : {})}; });t = Math.max(t, tm);
