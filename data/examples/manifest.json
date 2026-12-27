@@ -532,9 +532,9 @@
   },
   "ig_227": {
    "design": {
-    "sha256": "550cf9a51f0e0156fa73f07d21e4b1f9e5363f542a2b822480f3c5f9de03d11d",
-    "jsonSha256": "0ba15e1bf21e5eb48d2c5573ad57e0f8ed272e8dd2d5b82cc4ec8c8b3b1d96d3",
-    "blueprintSha256": "37562ff3a2fb7da4066b9cda81118f803cbd5120245faf05708d7fed711691e5"
+    "sha256": "d88178c86f67736be5c434edcabf098267e0a0adb5be01fbd094560b1b654d38",
+    "jsonSha256": "8955d57c42bed3b3c07e4836b30f29fdc7c1320095406b9b088394e0c000f62c",
+    "blueprintSha256": "9e5fbdfaabf912f6f6a997cf966091de91eac37c8d31399ee7dc510fcf9feb64"
    },
    "listing": {
     "name": "IG-227 Hailfire-class Droid Tank",
@@ -545,11 +545,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "39c1fc8e62602228aeb7f7ad9e5d93c1ca82956d4e643704450c12604207ae84"
+    "sha256": "732eced30ac0111008fc430fe0fbb851c649bfdeee21fde3322526c3f2f6ef1d"
    },
    "battle": {
-    "sha256": "4a48befd0b36b40b40fe2bbf4c8debd81a7f760d88dcfdc20f5a68ee86e1a780",
-    "jsonSha256": "09ef158a819110cf09dee924e5b7c72048eff421c34fe9c6d01df729de17d944"
+    "sha256": "cfc8f485a9b6af3c51d3c09b0501a06cfe78d7a0d56490ee0585a85540001170",
+    "jsonSha256": "ff2578e0810fa22e0acb16bc0fdc8ef31dfc549aa01b43091005a1088b297578"
    }
   },
   "imperial": {

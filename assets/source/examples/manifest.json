@@ -279,9 +279,9 @@
   },
   "ig_227": {
    "file": "assets/source/examples/ig_227.json.gz",
-   "gzip_sha256": "99f65a1d29a9916fe2cec88868924c9adae62bd0397eb52fec4aca27895d56a2",
-   "source_sha256": "03855efe53d0988fa4ecd281a9d0cbd14080518b328ffd7dc5a0aa4e433c8e0d",
-   "source_bytes": 1051402
+   "gzip_sha256": "4b518a28c41c94a787b49c30dfc9397f0ab2bdd1e933a1aae7585c4f60fad007",
+   "source_sha256": "d5f010f33115f364f39892a7680d66a1cb7d56c5f215648b54433316ed2116af",
+   "source_bytes": 1017139
   },
   "mtt": {
    "file": "assets/source/examples/mtt.json.gz",
