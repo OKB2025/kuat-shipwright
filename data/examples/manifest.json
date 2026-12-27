@@ -995,6 +995,27 @@
     "jsonSha256": "f6bc0a69704902b333fc954fb14067ca827ba920b8bda6a30007f8e48e66ce63"
    }
   },
+  "enforcer": {
+   "combat": {
+    "sha256": "47b3bb7c61d91651287aa277644f80ac2dc442dcfbf32eb03f5a46c5d19c9f94"
+   },
+   "design": {
+    "sha256": "0a4d3ac782e3b202229027d7ea8d55142dcb78aab2cef61886a36422dc8c4e31",
+    "jsonSha256": "cbe5354e794120717fae9fa71278d8eed6a11f4646f445a295075e3c1f78dec1",
+    "blueprintSha256": "12b4037ccad618095f9caf2cfee69bf446ea149148e2348ffc53a7e4c6aaae91"
+   },
+   "prepared": {
+    "sha256": "76523aed8f66af50b09c4eb685b9dd1751987cff1b8890023a4d399f1b6a0255",
+    "jsonSha256": "2dfeb61ac86fb9c48f3cc592c9dfb8979d91967803295277619de537f90744a4"
+   },
+   "listing": {
+    "name": "Enforcer-class Picket Cruiser",
+    "faction": "empire",
+    "len": 637.511,
+    "cls": "スター・フリゲート",
+    "craft": false
+   }
+  },
   "firespray31": {
    "design": {
     "sha256": "d8d5e99b416b4347c01f53f481f94ad2927c4e71f4adcc89bf4bd25945bc8ae2",
@@ -2572,6 +2593,27 @@
     "faction": "empire",
     "len": 255.271,
     "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "vindicator": {
+   "combat": {
+    "sha256": "eba27ca15a338d159ce13795e6ef14515eed251fc954d27208c96a7b8349463c"
+   },
+   "design": {
+    "sha256": "e28e1d383fa72f5a45ce9c9dc97b7ffbfe7fb0a4792b0adbdabeb6ad6f285048",
+    "jsonSha256": "3013585a326c156417016a25c8b35a1c08efddff28bb4c6f9127d10cbf66f0ed",
+    "blueprintSha256": "1b7be0a3c0c973de0440ffd3e0887542f06e1cdb882966e3475a9675f2088a69"
+   },
+   "prepared": {
+    "sha256": "112bc17b003d98293a3bcf2e6a790ef44119cac4c02fd147c94ddeaa1a181f6f",
+    "jsonSha256": "a2887a8512d8ed61ca8c2b50e214468beceaf0c62b10c805c619fb0ae6b5b8e9"
+   },
+   "listing": {
+    "name": "Vindicator-class Heavy Cruiser",
+    "faction": "empire",
+    "len": 637.511,
+    "cls": "スター・フリゲート",
     "craft": false
    }
   },
