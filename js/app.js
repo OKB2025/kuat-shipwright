@@ -3489,7 +3489,7 @@ function techGenShipHTML() {
   return `<section class="pgroup tech-gen" data-tech-gen-ship><h4>${T('艦の世代')}</h4><p class="tech-gen-name"><b data-tech-gen-now>${esc(techGenName(typeof eng !== 'undefined' && S && eng.statsGen === eng.gen ? S.generation || 0 : C.shipGeneration(ship)))}</b> <small>${T('載せた装備の中で一番新しい世代')}</small></p>${items.length ? `<p class="note">${count.map((n, g) => n ? T(`${g ? `第${g}世代` : '指定なし'} ${num(n)} 個`) : '').filter(Boolean).join(' · ')}</p>` : ''}<h5>${T('これから置く装備の世代')}</h5>${techGenChips('base', own)}<h5>${T('載せた装備をすべて変える')}</h5>${techGenChips('all', one)}<p class="note">${T('「なし」は世代を入れる前と同じ計算です。')}</p><p class="note">${T(`区画が自動で作る指揮や制御などの部屋は、今は「${C.techGenOf(ship) ? `第${C.techGenOf(ship)}世代` : '世代の指定なし'}」です。「これから置く装備の世代」を選ぶと一緒に変わります。`)}</p></section>`;
 }
 // A gun row (a battery's or a trench's, both sides): its guns are made from the armament, so their generation is set in the row's editor.
-const techGenRow = key => ship.fits.filter(f => C.isTrenchBatteryGroup?.(f) && `${f.trenchRef?.hostId}:${f.trenchRef?.trenchId}` === key);
+const techGenRow = key => ship.fits.filter(f => C.isTrenchBatteryGroup?.(f) && `${f.trenchRef?.hostId}:${f.trenchRef?.hostId === 'district' ? 'all'/* the districts' guns are of one generation */ : f.trenchRef?.trenchId}` === key);
 function techGenRowHTML(hostId, id) {
   const key = `${hostId}:${id}`, guns = techGenRow(key), g = C.techGenOf(guns[0]); if (!guns.length) return '';
   const one = guns.every(f => C.techGenOf(f) === g) ? g : null;
@@ -4154,7 +4154,7 @@ function baseRenderPanel() {
       break;
     }
     case 'paint': h = liveryPanelHTML() + decalPanelHTML(); break;
-    case 'battery': h = batteryPanelHTML(); break;
+    case 'battery': h = batteryPanelHTML() + districtPanelHTML(); break;
     case 'spec':
       h = `<div class="spec-wrap">${specHTML(S)}${specExtrasHTML()}</div>`;
       break;
@@ -7257,7 +7257,7 @@ function trenchArmamentChoose(id){
 function trenchArmamentOpen(item){
   const ref=item?.trenchRef;if(!ref)return false;
   if(designUI.space!=='exterior'){designSpaceNotice();return false;}
-  if(ref.hostId==='battery'){if(typeof designUIEditSession==='function'&&designUIEditSession())designUIEditApply({close:true});designUICancel();st.sel=null;designUI.drawer=true;designUI.details=false;designUI.layout='edit';designUI.context='battery';st.tab='battery';st.dockCollapsed=false;$('#dock').classList.remove('collapsed');batterySelect(ref.trenchId);syncHud();refreshOverlay();requestDraw();return true;}
+  if(ref.hostId==='battery'||ref.hostId==='district'){if(typeof designUIEditSession==='function'&&designUIEditSession())designUIEditApply({close:true});designUICancel();st.sel=null;designUI.drawer=true;designUI.details=false;designUI.layout='edit';designUI.context='battery';st.tab='battery';st.dockCollapsed=false;$('#dock').classList.remove('collapsed');batterySelect(ref.hostId==='battery'?ref.trenchId:null);syncHud();refreshOverlay();requestDraw();return true;}
   if(typeof designUIEditSession==='function'&&designUIEditSession())designUIEditApply({close:true});
   designUICancel();designUI.drawer=true;designUI.details=false;designUI.layout='edit';designUI.context='trench';st.tab='hull';st.hullShapeTool='trench';st.dockCollapsed=false;$('#dock').classList.remove('collapsed');
   const parent=ship.parts.find(p=>p.id===ref.hostId&&C.isHullStructure?.(p));st.sel=parent?{list:'parts',id:parent.id}:null;
@@ -7812,6 +7812,7 @@ function bindRealism(){
   if(typeof bindDecalPanel==='function')bindDecalPanel($('#panel'));
   if(typeof bindLiveryPanel==='function')bindLiveryPanel($('#panel'));
   if(typeof bindBatteryPanel==='function')bindBatteryPanel($('#panel'));
+  if(typeof bindDistrictPanel==='function')bindDistrictPanel($('#panel'));
   $('#panel').addEventListener('input',e=>{if(blockedHullControl(e.target))return;if(e.target.dataset.tanklog!=null){const n=e.target.closest('.sl')?.querySelector('.sl-num');if(n){n.value=tankLogK(+e.target.value);n.dispatchEvent(new Event('input',{bubbles:true}));}return;}/* 2026-12-09 #98 the logarithmic slider sets the number box, which carries the value */const t=e.target,k=t.dataset.sl;if(t.value==='')return;const v=t.min!=null&&t.max!=null?C.clamp(+t.value,+t.min,+t.max):+t.value;if(!Number.isFinite(v))return;const out=$('#out-'+k);
     const live=(fn,what='parts')=>{beginDrag('形状・区画を調整');fn();touch(what);scheduleStats(350);};
     if(k?.startsWith('newRoom'))st.roomSize[+k.at(-1)]=v;
@@ -10153,7 +10154,7 @@ function trialTurretDrawParts(t){
 }
 const trialBarrel=(t,yaw,el)=>{if(t.authored)return authoredTurretPose(t.authored,yaw,el,t._foilTransform).fw;const c=Math.cos(el),h=tv.add(tv.scale(t.fw,Math.cos(yaw)),t.e2,Math.sin(yaw));return tv.norm(tv.add(tv.scale(h,c),t.axis,Math.sin(el)));};
 // Trench groups are flagged embedded and fixed (no turret model), but they traverse the trench arc: test them first.
-const trialLimits=t=>t.trenchAggregate&&!t.pilot?{yaw:(C.TRENCH_BATTERY_ARC?.yawDeg??65)*Math.PI/180,lo:-(C.TRENCH_BATTERY_ARC?.pitchDeg??20)*Math.PI/180,hi:(C.TRENCH_BATTERY_ARC?.pitchDeg??20)*Math.PI/180}:t.pilot||t.embedded&&t.fixed?{yaw:0,lo:0,hi:0}:t.authored?{yaw:null,...(t.authored.limits||C.AUTHORED_TURRET_LIMITS)}:t.casemate||t.embedded&&C.FITS[t.k]?.casemate?{yaw:65*Math.PI/180,lo:-20*Math.PI/180,hi:20*Math.PI/180}:t.embedded?{yaw:Math.PI/2,lo:-Math.PI/2,hi:Math.PI/2}:{yaw:null,lo:-10*Math.PI/180,hi:85*Math.PI/180};
+const trialLimits=t=>t.trenchOpen?{yaw:null,lo:-5*Math.PI/180,hi:85*Math.PI/180}/* 2026-12-27 a district's guns stand free on the skin */:t.trenchAggregate&&!t.pilot?{yaw:(C.TRENCH_BATTERY_ARC?.yawDeg??65)*Math.PI/180,lo:-(C.TRENCH_BATTERY_ARC?.pitchDeg??20)*Math.PI/180,hi:(C.TRENCH_BATTERY_ARC?.pitchDeg??20)*Math.PI/180}:t.pilot||t.embedded&&t.fixed?{yaw:0,lo:0,hi:0}:t.authored?{yaw:null,...(t.authored.limits||C.AUTHORED_TURRET_LIMITS)}:t.casemate||t.embedded&&C.FITS[t.k]?.casemate?{yaw:65*Math.PI/180,lo:-20*Math.PI/180,hi:20*Math.PI/180}:t.embedded?{yaw:Math.PI/2,lo:-Math.PI/2,hi:Math.PI/2}:{yaw:null,lo:-10*Math.PI/180,hi:85*Math.PI/180};
 // 2026-12-07 Q-4 (docs/judgment-audit-2026-12-04.md; user: カーソルが出てきてなく単に目を凝らせば見えるという話ならそのままで): flying a
 // ship in a strategic-map battle, an enemy ship the side holds no fix on (voy3DSeen) is still drawn where it is, so the eye may find it,
 // but the view gives it no bracket of its own (only the side's estimate, as when watching), no lock, and it is not a target to choose.
@@ -10738,7 +10739,7 @@ function trialLoop(now){
  trial.flash=Math.max(0,(trial.flash||0)-dt*2.2);trial.hitFlash=Math.max(0,(trial.hitFlash||0)-dt*1.6);
  trialPoseFoilMounts();
  const d=trial.dust;view.setPoints('trialDust',d.pos,d.col,d.size);trialRenderSets();
- const me=trial.battle?.me,unit={key:trial.asset.key,burns:me?hullBurns(me):null,...(trial.rig?{id:'me',links:trialRigLinks()}:{}),foils:trialFoilDeployments(),pos:[0,0,0],yaw:0,rot:trial.R,glow:trialMainOutput(),hatchOpen:me?.hatchOpen||0,hatchOpenById:me?.hatchOpenById,hatchLegacy:me?.hatchLegacy,dead:!!me?.dead,noInner:trial.camMode==='cockpit'&&!!trialCockpitEye(),
+ const me=trial.battle?.me,unit={key:trial.asset.key,burns:me?hullBurns(me):null,...(trial.rig?{id:'me',links:trialRigLinks()}:{}),foils:trialFoilDeployments(),pos:[0,0,0],yaw:0,rot:trial.R,glow:trialMainOutput(),hatchOpen:me?.hatchOpen||0,hatchOpenById:me?.hatchOpenById,hatchLegacy:me?.hatchLegacy,districtsLeft:districtsLeftOf(me),dead:!!me?.dead,noInner:trial.camMode==='cockpit'&&!!trialCockpitEye(),
   turrets:trial.turrets.flatMap(trialTurretDrawParts),targets:trial.targets.filter(t=>t.alive&&!t.ship).map(t=>({pos:tv.sub(t.pos,trial.P),rot:t.rot}))};
  // The stars stretch around the direction of travel; the tunnel covers them.
  const j=trial.jump,dir=j?.dir||trialCol(trial.R,0),hk=trialTunnelK(j);
@@ -13663,7 +13664,7 @@ function spaceDrawUnits(){
   else if(u.absent&&!u.depart)continue;
   if(u.hyperBurst){const k=C.clamp(tv.len(u.velocity||[0,0,0])/SUBLIGHT,0,1);stretch=1+12*k;flash=.35*k;}
   if(u.depart&&u.depart.t>0){const t=u.depart.t;w=tv.add(w,f,u.p.len*40*(t/.8)**3);stretch=1+25*t*t;flash=C.clamp((stretch-1)/16,0,.45);}
-  const turned=u.sling?.rig||(typeof spaceMountPose==='function'?spaceMountPose(u):null)/* 2026-12-26 a walker let down stands and walks on its own legs */;out.push({key:u.key,...(turned?{id:'b'+u.id,links:trialRigLinks(turned)}:{}),foils:unitFoilDeployments(u),turrets:spaceSurfaceTurrets(u,B.b.units.find(t=>t.id===u.firingAt)),pos:tv.sub(w,trial.P),rot:R,vel:B.follow===u.id&&B.followSq==null?null:spaceVel(u),burns:hullBurns(u),glow:u.depart?1:glowOf(u.id,C.engineLevel(u)),hatchOpen:u.hatchOpen||0,hatchOpenById:u.hatchOpenById,hatchLegacy:u.hatchLegacy,dead:false,stretch,flash});}   // Carriers use the actual launch/landing door state, including the piloted ship.
+  const turned=u.sling?.rig||(typeof spaceMountPose==='function'?spaceMountPose(u):null)/* 2026-12-26 a walker let down stands and walks on its own legs */;out.push({key:u.key,...(turned?{id:'b'+u.id,links:trialRigLinks(turned)}:{}),foils:unitFoilDeployments(u),turrets:spaceSurfaceTurrets(u,B.b.units.find(t=>t.id===u.firingAt)),pos:tv.sub(w,trial.P),rot:R,vel:B.follow===u.id&&B.followSq==null?null:spaceVel(u),burns:hullBurns(u),glow:u.depart?1:glowOf(u.id,C.engineLevel(u)),hatchOpen:u.hatchOpen||0,hatchOpenById:u.hatchOpenById,hatchLegacy:u.hatchLegacy,districtsLeft:districtsLeftOf(u),dead:false,stretch,flash});}   // Carriers use the actual launch/landing door state, including the piloted ship.
  // Ships that jumped out, seen from outside: stretched along their heading and gone.
  for(const g of B.ghosts||[]){const t=g.t,stretch=g.burstDone?13:1+25*t*t;out.push({key:g.key,pos:tv.sub(g.burstDone?g.w:tv.add(g.w,g.f,g.L*40*(t/.8)**3),trial.P),rot:g.rot,glow:.55,hatchOpen:0,dead:false,stretch,flash:C.clamp((stretch-1)/16,0,.45)});}
  out.push(...spaceWreckDraw());
@@ -13801,7 +13802,7 @@ const fleet={mode:'design',review:[],battle:null,assets:new Map(),saves:[],selec
 // The friendly ship the player flies in a space battle (the first one unless chosen).
 function fleetFlag(){const fr=(fleet.battle?.units||[]).filter(u=>u.team===0);return fr.find(u=>u.id===fleet.flagship)||fr[0]||null;}
 const fleetUnits=()=>fleet.mode==='review'?fleet.review:fleet.battle?.units||[];
-const fleetDisplay=()=>{const us=fleetUnits();return fleet.frame?us.map(u=>({...u,...fleet.frame.units.find(f=>f.id===u.id)})):us;};
+const fleetDisplay=()=>{const us=fleetUnits().map(u=>{const l=districtsLeftOf(u);return l?{...u,districtsLeft:l}:u;});return fleet.frame?us.map(u=>({...u,...fleet.frame.units.find(f=>f.id===u.id)})):us;};
 const fleetSelected=()=>fleetDisplay().find(u=>u.id===fleet.selected);
 const fleetEditable=()=>fleet.mode==='review'||fleet.battle?.phase==='plan'&&!fleet.replay;
 const fleetCanRefit=()=>fleet.mode==='review'||fleet.battle?.phase==='plan'&&fleet.battle.time===0;
@@ -14505,6 +14506,55 @@ function bindBatteryPanel(panel){
  panel.addEventListener('change',e=>{const t=e.target,q=batteryUI;if(!t.closest?.('[data-battery-panel]'))return;
   if(t.dataset.batteryKind!=null)q.rows[+t.dataset.batteryKind].kind=t.value;else if(t.dataset.batteryCount!=null)q.rows[+t.dataset.batteryCount].count=t.value;else if('batteryHeight'in t.dataset)q.height=t.value;else if('batteryDepth'in t.dataset)q.depth=t.value;});
 }
+// ---------- 2026-12-27 Districts of a great hull (Core configureDistricts; user「要塞は惑星と同じ仕組みを使えないか 全台の数はそのままに、場所場所にある数をバイオームとして生成させる」) ----------
+// The whole numbers of guns, how much of the skin each kind of district takes and how thick its guns stand are set here; where everything stands follows from the seed. The Worker checks it as it does a battery.
+const districtUI={source:null,rows:[],areas:[],seed:'1',pending:null,error:'',sequence:0};
+function districtRoom(){if(!ship)return false;const b=C.shipBounds({...ship,fits:[],hatches:[],parts:ship.parts.filter(p=>C.isShapePart(p))});return Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])>=C.DISTRICTS.least;}
+function districtUISync(force){const q=districtUI,saved=ship?.districts,key=(ship?.saveId??'')+JSON.stringify(saved||null);if(!force&&q.source===ship&&q.key===key)return q;const D=saved||C.districtDefaults();q.source=ship;q.key=key;q.rows=D.counts.map(r=>({kind:r.kind,count:String(r.count)}));if(!q.rows.length)q.rows=[{kind:'oct70',count:'1000'}].filter(r=>(C.trenchArmamentKinds?.()||[]).some(k=>k.kind===r.kind));if(!q.rows.length)q.rows=[{kind:C.trenchArmamentKinds()[0]?.kind,count:'1000'}];q.areas=D.areas.map(a=>({id:a.id,share:String(a.share),guns:String(a.guns)}));q.seed=String(D.seed);if(!q.pending)q.error='';return q;}
+function districtPanelHTML(){
+ if(!ship)return '';const saved=ship.districts;if(!saved&&!districtRoom())return `<div class="pgroup" data-district-panel><h4>地帯</h4><p class="note">表面を砲台やトレンチなどの地帯に分け、決めた総数の砲を場所ごとに並べます。全長 5 km 以上の船体で使えます。</p></div>`;
+ const q=districtUISync(),kinds=C.trenchArmamentKinds?.()||[],report=saved&&typeof meshStore!=='undefined'&&meshStore.districts?.report||null;
+ const rows=q.rows.map((row,i)=>`<div class="row2"><label><span class="field-label">砲種</span><select data-district-kind="${i}">${kinds.map(d=>`<option value="${esc(d.kind)}" ${d.kind===row.kind?'selected':''}>${esc(T(d.name||d.short||d.kind))}</option>`).join('')}</select></label><label><span class="field-label">総数</span><input type="number" min="0" step="1" inputmode="numeric" data-district-count="${i}" value="${esc(row.count)}"></label><button type="button" class="btn sm ghost" data-district-row-remove="${i}">この砲種を外す</button></div>`).join('');
+ const areas=q.areas.map((a,i)=>{const k=C.DISTRICT_KINDS.find(k=>k.id===a.id),r=report?.kinds.find(k=>k.id===a.id);return `<div class="row2" data-district-area="${a.id}"><b>${esc(T(k.name))}</b><label><span class="field-label">広さの割合</span><input type="number" min="0" max="100" step="any" inputmode="decimal" data-district-share="${i}" value="${esc(a.share)}"></label><label><span class="field-label">砲の濃さ</span><input type="number" min="0" max="100" step="any" inputmode="decimal" data-district-guns="${i}" value="${esc(a.guns)}"></label>${r?`<small>${esc(T(`${num(Math.round(r.share*1000)/10)}% · 砲 ${num(r.guns)} 基`))}</small>`:''}</div>`;}).join('');
+ return `<div class="pgroup" data-district-panel><h4>地帯</h4><p class="note">表面を砲台やトレンチなどの地帯に分け、決めた総数の砲を場所ごとに並べます。並びは番号で決まり、同じ番号ならいつも同じです。手で置いた砲はそのまま残ります。</p>
+ ${rows}<button type="button" class="btn sm" data-district-row-add ${q.rows.length>=Math.min(kinds.length,C.DISTRICTS.kinds)?'disabled':''}>砲種を追加</button>
+ <h5>地帯の種類</h5>${areas}
+ <div class="row2"><label><span class="field-label">並びの番号</span><input type="number" min="0" max="999999" step="1" inputmode="numeric" data-district-seed value="${esc(q.seed)}"></label><button type="button" class="btn sm" data-district-shuffle>別の並びにする</button></div>
+ <p class="note" role="status" aria-live="polite" data-district-status>${esc(T(q.pending?'地帯を並べています…':q.error||(saved?'変更は適用するまで入りません。':'まだ地帯はありません。')))}</p>
+ ${saved&&typeof techGenRowHTML==='function'?techGenRowHTML('district','all'):''}
+ <div class="row2"><button type="button" class="btn primary" data-district-apply ${q.pending?'disabled':''}>${saved?'地帯を変更':'地帯を作成'}</button>${saved?`<button type="button" class="btn danger" data-district-delete ${q.pending?'disabled':''}>地帯をすべて撤去</button>`:''}</div></div>`;
+}
+function districtRequest(){
+ const q=districtUI,allowed=new Set((C.trenchArmamentKinds?.()||[]).map(r=>r.kind)),seen=new Set(),counts=[],n=v=>String(v).trim()===''?NaN:Number(v);
+ for(const row of q.rows){const count=n(row.count);if(!allowed.has(row.kind)||seen.has(row.kind)||!Number.isSafeInteger(count)||count<0)throw Error('砲種を重複させず、総数を0以上の整数で指定してください');seen.add(row.kind);if(count)counts.push({kind:row.kind,count});}
+ const areas=q.areas.map(a=>({id:a.id,share:n(a.share),guns:n(a.guns)}));if(!areas.every(a=>[a.share,a.guns].every(v=>v>=0&&v<=100)))throw Error('広さの割合と砲の濃さは0から100の数で指定してください');
+ const seed=n(q.seed);if(!Number.isSafeInteger(seed)||seed<0||seed>999999)throw Error('並びの番号は0から999999の整数で指定してください');return {op:'set',counts,areas,seed};
+}
+function districtSubmit(op){
+ const q=districtUI;if(q.pending)return;if(typeof designUIEditDirty==='function'&&designUIEditDirty()){toast('部品の編集を適用するか取り消してから、地帯を適用してください');return;}
+ let districts;try{districts=op==='delete'?{op}:districtRequest();}catch(e){q.error=e.message;toast(T(q.error));renderPanel();return;}
+ const source=ship,gen=eng.gen,designId=ship.saveId,sourceState=C.publicJSON(ship),operationId='district-'+(++q.sequence),pending=q.pending={operationId};q.error='';renderPanel();
+ YardEngineClient.request('trenchArmament',{gen,state:sourceState,designId,operationId,request:{districts,...(typeof st!=='undefined'&&st.newTechGen!=null?{techGen:st.newTechGen}:{})}}).then(packet=>{
+  if(q.pending!==pending)return;q.pending=null;
+  if(ship!==source||ship.saveId!==designId||eng.gen!==gen||C.publicJSON(ship)!==sourceState||packet.stale||packet.cancelled){q.error='設計が変更されました。もう一度適用してください。';renderPanel();return;}
+  if(!packet.result?.ok||!packet.state){q.error=packet.result?.error||'地帯を並べられませんでした';toast(T(q.error));renderPanel();return;}
+  const state=typeof packet.state==='string'?JSON.parse(packet.state):packet.state;state.saveId=designId;
+  if(mutate(op==='delete'?'地帯を撤去':'地帯を変更',()=>{C.patchShip(ship,state);if(!state.districts)delete ship.districts;ship._client=true;},'all'))districtUISync(true);renderPanel();requestDraw();
+ }).catch(error=>{if(q.pending!==pending)return;q.pending=null;q.error=String(error.message||error);toast(T(q.error));renderPanel();});
+}
+function bindDistrictPanel(panel){
+ panel.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!b.closest('[data-district-panel]'))return;const d=b.dataset,q=districtUI;
+  if('districtRowAdd'in d){const used=new Set(q.rows.map(r=>r.kind)),k=(C.trenchArmamentKinds?.()||[]).find(r=>!used.has(r.kind));if(k)q.rows.push({kind:k.kind,count:'100'});renderPanel();}
+  else if(d.districtRowRemove!=null){q.rows.splice(+d.districtRowRemove,1);renderPanel();}
+  else if('districtShuffle'in d){q.seed=String(1+Math.floor(Math.random()*999998));renderPanel();}
+  else if('districtApply'in d)districtSubmit('set');
+  else if('districtDelete'in d)districtSubmit('delete');
+ });
+ panel.addEventListener('change',e=>{const t=e.target,q=districtUI,d=t.dataset;if(!t.closest?.('[data-district-panel]'))return;
+  if(d.districtKind!=null)q.rows[+d.districtKind].kind=t.value;else if(d.districtCount!=null)q.rows[+d.districtCount].count=t.value;else if(d.districtShare!=null)q.areas[+d.districtShare].share=t.value;else if(d.districtGuns!=null)q.areas[+d.districtGuns].guns=t.value;else if('districtSeed'in d)q.seed=t.value;});
+}
+// The guns of the districts that a unit still has, for its picture: {fitting: its health, 0 … 1}; null while none is lost.
+function districtsLeftOf(u){const l=u?.p?.surface?.mounts;if(!l||!u.mods)return null;let out=null;for(const m of l)if(m.open&&(u.mods[m.module]??1)<1)(out||={})[m.id]=Math.max(0,u.mods[m.module]);return out;}
 function cutterActive(){return !!ship&&st.tab==='carve'&&st.carveTool==='solid'&&fleet.mode==='design';}
 function cutterNumber(v){return Number(v.toFixed(6));}
 function cutterInputs(field,labels,unit){

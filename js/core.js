@@ -9327,13 +9327,13 @@ function districtDraw(ship){
 }
 // The group fittings of the regions, and a charge row for each (as batteryFitsAndRow).
 function districtFitsAndRows(ship,old,fits,key){
- const map=districtMap(ship,key);if(!map||!ship.districts.counts.length)return [];const rows=[],order=new Map(ship.districts.counts.map((c,i)=>[c.kind,i])),hard=[...ship.parts.filter(p=>!isShapePart(p)&&!p.exterior&&p.k!=='thruster'&&!flexibleCompartment(ship,p))];
+ const map=districtMap(ship,key);if(!map||!ship.districts.counts.length)return [];const like=ship.fits.find(f=>f.trenchRef?.hostId==='district')/* one generation for all of them: a region that gets its first gun takes the others' */,rows=[],order=new Map(ship.districts.counts.map((c,i)=>[c.kind,i])),hard=[...ship.parts.filter(p=>!isShapePart(p)&&!p.exterior&&p.k!=='thruster'&&!flexibleCompartment(ship,p))];
  if(!map.ok){for(const c of ship.districts.counts){const ref={hostId:'district',trenchId:0,side:'wall'},prior=old.get(trenchArmamentKey(ref)+':'+c.kind);fits.push({id:prior?.id||nid(ship),k:c.kind,p:[0,0,0],n:[0,1,0],tilt:[0,1,0],a:2,ped:0,base:0,low:0,slope:0,localMount:true,mountMode:'trench',float:true,noModel:true,trenchAggregate:true,aggregateCount:c.count,trenchRef:ref,trenchMuzzles:[],trenchPacking:[],trenchRowSpan:null,trenchValid:false,trenchOpen:true,trenchError:map.error,frameForward:[1,0,0]});}return rows;}
  for(const [region,squares] of [...map.regions].sort((a,b)=>a[0]-b[0])){
   const of=new Map();for(const s of squares)for(const g of s.guns){let e=of.get(g.kind);if(!e)of.set(g.kind,e={n:0,list:[]});e.list.push([e.n,s,g]);e.n+=g.n;}if(!of.size)continue;
   const ref={hostId:'district',trenchId:region,side:'wall'},rowKey=trenchArmamentKey(ref),mine=[];let volume=0;
   for(const [kind,e] of [...of].sort((a,b)=>order.get(a[0])-order.get(b[0]))){const N=Math.min(DISTRICTS.muzzles,e.n),muzzles=[];for(let i=0;i<N;i++){const first=Math.floor(i*e.n/N),last=Math.floor((i+1)*e.n/N),at=Math.floor((first+last-1)/2);let k=0;while(k+1<e.list.length&&e.list[k+1][0]<=at)k++;const [from,s,g]=e.list[k],q=districtGun(ship,map,s,g,at-from);muzzles.push({p:q.p,point:q.p.slice(),normal:q.n,n:q.n.slice(),weight:(last-first)/e.n});}
-   const mid=muzzles[Math.min(3,muzzles.length-1)],n=norm(muzzles.reduce((v,m)=>add(v,mul(m.normal,m.weight)),[0,0,0])),fr=frameAxis(n),prior=old.get(rowKey+':'+kind),f={id:prior?.id||nid(ship),k:kind,p:mid.p.slice(),n:n.slice(),tilt:n.slice(),a:region>>2,ped:0,base:0,low:0,slope:0,localMount:true,mountMode:'trench',float:false,noModel:true,trenchAggregate:true,aggregateCount:e.n,trenchRef:{...ref},trenchMuzzles:muzzles,trenchPacking:[],trenchRowSpan:null,trenchValid:true,trenchOpen:true,frameForward:fr.v.slice()};
+   const mid=muzzles[Math.min(3,muzzles.length-1)],n=norm(muzzles.reduce((v,m)=>add(v,mul(m.normal,m.weight)),[0,0,0])),fr=frameAxis(n),prior=old.get(rowKey+':'+kind),f={id:prior?.id||nid(ship),k:kind,p:mid.p.slice(),n:n.slice(),tilt:n.slice(),a:region>>2,ped:0,base:0,low:0,slope:0,localMount:true,mountMode:'trench',float:false,noModel:true,trenchAggregate:true,aggregateCount:e.n,trenchRef:{...ref},trenchMuzzles:muzzles,trenchPacking:[],trenchRowSpan:null,trenchValid:true,trenchOpen:true,frameForward:fr.v.slice()};trenchRowGen(ship,f,prior||like,rowKey+':'+kind);
    fits.push(f);mine.push(f);if(needsCapacitor(f))volume+=weaponChargeSpec(f).targetVolume;}
   if(!(volume>0))continue;
   // The room: half as deep as it is wide, under the square with the most guns whose skin leaves room for it, clear of the fixed compartments and the other rooms.
@@ -9346,11 +9346,11 @@ function districtFitsAndRows(ship,old,fits,key){
 }
 // Sets, changes or takes away the districts of a copy of the design, checks them, and on success patches the design. request.districts: {op: 'set' | 'delete', seed?, areas?, counts?}.
 function configureDistricts(ship,request){
- try{const r=request.districts||{},candidate=JSON.parse(publicJSON(ship));if(r.op==='delete')delete candidate.districts;
+ try{const r=request.districts||{},candidate=JSON.parse(publicJSON(ship));if(Number.isInteger(request.techGen))candidate._newRowGen=techGenOf(request);if(r.op==='delete')delete candidate.districts;
   else{const old=candidate.districts||districtDefaults(),b=shipBounds({...candidate,fits:[],parts:candidate.parts.filter(isShapePart),hatches:[]});if(!(Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])>=DISTRICTS.least))return {ok:false,code:'district-size',error:'地帯は全長 '+DISTRICTS.least/1000+' km 以上の船体で使えます'};candidate.districts=normalizeDistricts({version:1,seed:r.seed??old.seed,areas:r.areas??old.areas,counts:r.counts??old.counts});}
   delete candidate._trenchArmamentKey;syncTrenchArmament(candidate);const mine=f=>f.trenchRef?.hostId==='district',map=r.op==='delete'?null:districtMap(candidate);if(map&&!map.ok)return {ok:false,code:'district-room',error:map.error};
   if(map){const rows=trenchChargeCompartments(candidate).filter(mine);if(rows.some(p=>!p._trenchValid))return {ok:false,code:'trench-capacity',error:rows.find(p=>!p._trenchValid)._trenchError};syncCompartments(candidate);const all=allOccupied(candidate),caps=weaponCapacitors(candidate).filter(p=>p.trenchChargeRow&&mine(p));for(const p of caps)if(partVolume(p)<p.targetVolume*(1-1e-4)||all.some(q=>q.id!==p.id&&overlapParts(p,q)))return {ok:false,code:'trench-capacity',error:'地帯の砲の充電区画が船内に収まらないか、既存設備と干渉しています'};}
-  patchShip(ship,candidate);delete ship._trenchArmamentKey;syncTrenchArmament(ship);return {ok:true,districts:true,report:map?districtReport(ship):null};
+  patchShip(ship,candidate);delete ship._newRowGen;delete ship._trenchArmamentKey;syncTrenchArmament(ship);return {ok:true,districts:true,report:map?districtReport(ship):null};
  }catch(e){return {ok:false,code:'district',error:e.message};}
 }
 // The kinds of districts as they came out: how many squares, how much of the skin, how many guns.
