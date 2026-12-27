@@ -83,7 +83,7 @@ function worker(root,key,out){
  // from one table; a design with no parts measures its length by its hull.
  const listed=C.deserialize(JSON.parse(JSON.stringify(blueprint))),lb=C.shipBounds(listed,{simple:true}),span=lb[3]-lb[0],len=Number.isFinite(span)&&span>0?span:+listed.hull?.L||0;
  let loaded=null;const loadedStats=()=>{if(!loaded){const d=C.deserialize(JSON.parse(JSON.stringify(blueprint)));C.remount(d,{keepFitPose:true});C.syncCompartments(d);loaded={d,S:C.computeStats(d)};}return loaded;};
- const facility=listed.shipClass==='facility'/* 2026-12-27 a building on the ground: a saved design only, under a heading of its own */,cls=listed.shipClass==='vehicle'||facility?C.shipClassOf(listed).name/* 2026-12-27 a vehicle whatever its length */:entry?.cls||loadedStats().S.cls?.name||'';
+ const facility=listed.shipClass==='facility'/* 2026-12-27 a building on the ground: a saved design only, under a heading of its own */,cls=listed.shipClass==='vehicle'||facility||C.isCraft(listed)?C.shipClassOf(listed).name/* 2026-12-27 a vehicle whatever its length; a craft by the class it was started as and its whole length (its hull alone made a 54 m barge a starfighter) */:entry?.cls||loadedStats().S.cls?.name||'';
  // A ship's faction is its catalogue row's (G.rowSeed: a ship with none, or 全陣営, serves the Empire); a craft keeps its own, 全陣営 if none.
  const craft=C.isCraft(listed),own=Object.hasOwn(C.DESIGN_FACTIONS,listed.faction)?listed.faction:'any',faction=craft||facility?own:entry?.faction||(own!=='any'?own:'empire');
  // 2026-12-26 (user「AT-ATと合わせて作例として実装させてみて」): a design started as a vehicle says so. The rules that go by length count one under 60 m as a craft (craft, as Core.isCraft), but it

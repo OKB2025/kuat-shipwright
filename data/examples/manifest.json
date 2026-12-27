@@ -238,7 +238,7 @@
     "name": "AT-RT All Terrain Recon Transport",
     "faction": "republic",
     "len": 2.526,
-    "cls": "スターファイター",
+    "cls": "車両",
     "craft": true,
     "vehicle": true
    },
@@ -414,7 +414,7 @@
     "name": "BARC Speeder",
     "faction": "republic",
     "len": 4.078,
-    "cls": "スターファイター",
+    "cls": "車両",
     "craft": true,
     "vehicle": true
    },
@@ -720,7 +720,7 @@
     "name": "ドロッホ級移乗艇",
     "faction": "cis",
     "len": 18.512,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -754,7 +754,7 @@
     "name": "DSD1 Dwarf Spider Droid",
     "faction": "cis",
     "len": 3.961,
-    "cls": "スターファイター",
+    "cls": "車両",
     "craft": true,
     "vehicle": true
    },
@@ -873,7 +873,7 @@
     "name": "HMPドロイド・ガンシップ",
     "faction": "cis",
     "len": 14.237,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -992,7 +992,7 @@
     "name": "デルタ級JV-7シャトル",
     "faction": "empire",
     "len": 19.246,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -1026,7 +1026,7 @@
     "name": "LAAT/c 低空強襲輸送艇・車両型",
     "faction": "republic",
     "len": 28.78,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -1043,7 +1043,7 @@
     "name": "LAAT/i 低空強襲輸送艇",
     "faction": "republic",
     "len": 17.98,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -1077,7 +1077,7 @@
     "name": "ラムダ級T-4aシャトル",
     "faction": "empire",
     "len": 20.168,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -1094,7 +1094,7 @@
     "name": "LM-432 Crab Droid",
     "faction": "cis",
     "len": 3.332,
-    "cls": "スターファイター",
+    "cls": "車両",
     "craft": true,
     "vehicle": true
    },
@@ -1197,7 +1197,7 @@
     "name": "OG-9 Homing Spider Droid",
     "faction": "cis",
     "len": 5.244,
-    "cls": "スターファイター",
+    "cls": "車両",
     "craft": true,
     "vehicle": true
    },
@@ -1382,7 +1382,7 @@
     "name": "シーシピード級輸送シャトル",
     "faction": "cis",
     "len": 14.34,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -1442,7 +1442,7 @@
     "name": "シータ級AT-AT降下バージ",
     "faction": "empire",
     "len": 54.046,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
