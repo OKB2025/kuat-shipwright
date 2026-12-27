@@ -613,6 +613,7 @@ const LIST_PRESETS=Object.freeze([
  {id:'gunIonTurret',name:'小型旋回イオン砲',sub:'充電区画 0.1 m³。旋回砲塔',k:'cturret',type:'ion',fit:{ionBoxM3:.1}},
  {id:'dockingClamp',name:'ドッキング・クランプ',sub:'下に艦載機や歩行兵器を吊る構造物',k:'struct',part:{clamp:{jaws:1,box:[9,8,10]}}},
  {id:'walkerFooting',name:'逆さの足場',sub:'下に歩行兵器を逆さまに立てる構造物',k:'struct',part:{footing:{box:[30,30,20]}}},
+ {id:'landingPad',name:'離着陸場',sub:'上に艦や機体が降りる構造物',k:'struct',part:{pad:{mpa:100}}},
  {id:'ringBombBay',name:'円筒型爆弾倉',sub:'外壁の爆弾投下装置から落とし続ける',k:'bombBay',part:{bayRing:true}},
 ].map(q=>{for(const n of ['fit','part'])if(q[n]){for(const v of Object.values(q[n]))if(v&&typeof v==='object')Object.freeze(v);Object.freeze(q[n]);}return Object.freeze(q);}));
 const listPreset=id=>LIST_PRESETS.find(q=>q.id===id)||null;
@@ -2739,7 +2740,7 @@ function baseComputeStats(ship,options={}) {let structuralRecordOut=null;
     ...(storePower>0?{storeRun:true,storePower,storePlant:storeRooms.map(r=>({id:r.id,c:r.c.slice(),m3:partVolume(r),W:electricalSourcePower(r),label:partLabel(r)}))}:{})/* 2026-12-23 #192: present only when the design runs on its charging zones */,
   };
   S.cls = stationCls(classify(S), ship); S.trackSlots=designTrackSlots(ship,info)/* 2026-12-16 J12-c-0 第2弾 (user「まず小型機の出力制限等を無くすところなど設計上同じにするところから」): a craft has its tracking slots by the ships' rule too (was null). 2026-11-24 (physics review) the design screen shows a ship's anti-air channels as the fleet reads them (shipTrackSlots) */; /* a station is one by its design class, whatever it mounts */
-  S.warnings = warnings(S);
+  S.grounded=groundPort(ship);if(!S.grounded)delete S.grounded;S.warnings = warnings(S);
   return S;
 }
 const CLASSES = [[0, 'コルベット'], [150, 'スター・フリゲート'], [760, '軽スター・デストロイヤー'], [2500, 'スター・デストロイヤー'],
@@ -2762,7 +2763,7 @@ function warnings(S) {
   const w = [], add2 = (lv, text) => w.push({lv, text}), powered = S.Vgen > 0 || S.storeRun === true, bare = !(S.Vgen > 0) && !S.invalidReactorIds?.length/* 2026-12-23 #192 (user「反応炉は基本車両には搭載しない方針で」): no reactor aboard */;
   if (S.storeRun) w.push({lv: 'info', code: 'store-run', text: `電源は充電区画です。全出力で ${STORE_RUN.fullPowerS / 3600} 時間分の電力を蓄え、使い切ると何も動きません。ドックに入ると充電されます。`});
   else if (S.Vgen <= 0) add2('bad', S.invalidReactorIds?.length ? '反応炉 '+S.invalidReactorIds.map(id=>'#'+id).join('、')+' は配置が無効（船内に収まらない、または他の設備と重なる）なため出力に数えていません。配置の問題を解消してください。出力ゼロでは何も動きません。' : 'ジェネレーターがありません。充電区画（バッテリー）か反応炉を置いてください。出力ゼロでは何も動きません。');
-  if (S.engN === 0) { if (S.walk?.legs) add2('info', `ノズルはありません。脚 ${S.walk.legs} 本で歩きます（歩幅 ${S.walk.strideM.toFixed(1)} m、${S.walk.periodS.toFixed(1)} 秒で一巡り、時速 ${(S.walk.speedMps * 3.6).toFixed(1)} km）。宇宙での加速と速力は 0 です。`); else if (S.roll?.wheels) add2('info', `ノズルはありません。車輪 ${S.roll.wheels} 個で走ります（時速 ${(S.roll.speedMps * 3.6).toFixed(0)} km、${S.roll.circleM > 0 ? `いちばん小さい旋回の直径 ${S.roll.circleM.toFixed(0)} m` : 'その場で旋回できる'}）。宇宙での加速と速力は 0 です。`); else if (S.runningGear) add2('info', S.walk ? 'ノズルがなく、脚でも歩けないため、加速と速力は 0 です。' : S.runningGear.actuator ? 'ノズルがありません。脚で歩くのは「車両」として作った設計だけなので、加速と速力は 0 です。' : 'ノズルがなく、車輪でも走れないため、加速と速力は 0 です。')/* 2026-12-24 legs walk now (walkFigures); why these do not follows (WALK_WHY) */; else add2('bad', 'エンジンがありません。'); if (WALK_WHY[S.walk?.why]) add2('info', WALK_WHY[S.walk.why]);if (ROLL_WHY[S.roll?.why]) add2('info', ROLL_WHY[S.roll.why]); }
+  if (S.engN === 0) { if (S.grounded) add2('info', '地面に建つ宇宙港です。エンジンがないため動きません。'); else if (S.walk?.legs) add2('info', `ノズルはありません。脚 ${S.walk.legs} 本で歩きます（歩幅 ${S.walk.strideM.toFixed(1)} m、${S.walk.periodS.toFixed(1)} 秒で一巡り、時速 ${(S.walk.speedMps * 3.6).toFixed(1)} km）。宇宙での加速と速力は 0 です。`); else if (S.roll?.wheels) add2('info', `ノズルはありません。車輪 ${S.roll.wheels} 個で走ります（時速 ${(S.roll.speedMps * 3.6).toFixed(0)} km、${S.roll.circleM > 0 ? `いちばん小さい旋回の直径 ${S.roll.circleM.toFixed(0)} m` : 'その場で旋回できる'}）。宇宙での加速と速力は 0 です。`); else if (S.runningGear) add2('info', S.walk ? 'ノズルがなく、脚でも歩けないため、加速と速力は 0 です。' : S.runningGear.actuator ? 'ノズルがありません。脚で歩くのは「車両」として作った設計だけなので、加速と速力は 0 です。' : 'ノズルがなく、車輪でも走れないため、加速と速力は 0 です。')/* 2026-12-24 legs walk now (walkFigures); why these do not follows (WALK_WHY) */; else add2('bad', 'エンジンがありません。'); if (WALK_WHY[S.walk?.why]) add2('info', WALK_WHY[S.walk.why]);if (ROLL_WHY[S.roll?.why]) add2('info', ROLL_WHY[S.roll.why]); }
   else if (bare && S.engNoSource > 0 && S.engNoSource >= S.engN) add2('bad', `電源に接続されていないエンジンが ${S.engNoSource} 基あります（推力に寄与しません）。「接続する電源」を選び直してください。`);/* #192: the nozzles are open; nothing feeds them */
   else if (S.ventEng <= 0) add2('bad', 'どのエンジンも噴射口が船内に埋まっています。後端を船外に出してください。');
   else if (S.ventEng < S.Veng * 0.999) add2('warn', S.engNoSource > 0 ? /* 2026-11-25 the engine's nozzle is open; it has no reactor (the message named the nozzle for this too) */(bare ? `電源に接続されていないエンジンが ${S.engNoSource} 基あります（推力に寄与しません）。「接続する電源」を選び直してください。` : `反応炉に接続されていないエンジンが ${S.engNoSource} 基あります（推力に寄与しません）。「接続する炉」を選び直してください。`) : '噴射口が塞がったエンジンがあります（推力に寄与しません）。');
@@ -3053,7 +3054,9 @@ function builtInAttitudeW(massT){return Number.isFinite(massT)&&massT>0?massT*TH
 // control of its mass (#103) draws nothing there. Thrusters placed on it draw and count as anywhere.
 // 2026-12-24 (physics review): a vehicle on the ground alone — a small joint on a station took away the power it turns its whole mass with, and in space (IN_SPACE below) no wheel
 // turns anything — and only gear in use: a wheel that has come off its body (placementDisconnects) holds nothing up, and out(id) names the parts that overlap others; S.runningGear leaves out the same.
-function turnsOnGear(ship,out=null){if(!worksInAir(ship))return false;let gear=false;for(const p of ship.parts||[]){if(p.surfaceUnplaced)continue;if(p.k==='engine')return false;if(isGearPart(p)&&!placementDisconnects(p)&&!out?.(p.id))gear=true;}return gear;}
+// 2026-12-27 A port with landing pads and no engine stands on the ground: nothing turns it or holds it up either.
+const groundPort=ship=>ship?.shipClass==='port'&&!ship.parts.some(p=>p.k==='engine')&&ship.parts.some(p=>padOf(p)&&!p.surfaceUnplaced);
+function turnsOnGear(ship,out=null){if(groundPort(ship))return true;if(!worksInAir(ship))return false;let gear=false;for(const p of ship.parts||[]){if(p.surfaceUnplaced)continue;if(p.k==='engine')return false;if(isGearPart(p)&&!placementDisconnects(p)&&!out?.(p.id))gear=true;}return gear;}
 // 2026-12-23 #201 (user「大気圏内は生命維持に必要な電力や排熱もそこまで電力が必要にはならないはず」): a vehicle works inside an atmosphere. Air, pressure and temperature come from outside, so the power
 // for living space and electronics that a ship is charged by its volume (K.hotelW) and for each crew seat is not counted for it, nor the heat of that power; and a vehicle that stands on its legs or wheels
 // needs no repulsorlift power. Taken into space (a fleet, an air wing) it needs all of it, as any other design: spaceStats.
@@ -5109,7 +5112,7 @@ function solidArmorFace(p,faces){const D=solidArmorDepths(p),all=Object.keys(D),
 // dens: t/m³, null for an ordinary structure again
 function setPartSolidArmor(ship,id,dens){
  const p=(ship?.parts||[]).find(q=>q.id===id);if(!isStructuralPart(p)||isRoundPart(p)||p.form==='hull')return {ok:false,why:'船体のほかの構造物に設定できます'};if(dens!=null&&!(Number.isFinite(dens)&&dens>0))return {ok:false,why:'装甲の密度は正の数で指定してください'};
- if(dens==null)delete p.solidArmor;else{p.solidArmor=clamp(dens,ARMOR_DENSITY.min,ARMOR_DENSITY.max);delete p.clamp;delete p.footing;/* 2026-12-26 a solid body holds no clamp (canClamp) */}surfaceArmorOnly(ship);ensureArmorSurface(ship);surfaceInvalidate(ship);return {ok:true,dens:p.solidArmor??null};
+ if(dens==null)delete p.solidArmor;else{p.solidArmor=clamp(dens,ARMOR_DENSITY.min,ARMOR_DENSITY.max);delete p.clamp;delete p.footing;delete p.pad;/* 2026-12-26 a solid body holds no clamp (canClamp) */}surfaceArmorOnly(ship);ensureArmorSurface(ship);surfaceInvalidate(ship);return {ok:true,dens:p.solidArmor??null};
 }
 // The bodies that are armor themselves, by host: {id, dens, area: their plated faces (m²), k: m³ of the body for each m² of them, volume: what the body adds to the ship less what stands in it (m³), mass (t),
 // faces: how thick what it adds is behind each face (solidArmorDepths)}. The protection goes by the same body as the weight: of one sunk in the hull only what stands out of it.
@@ -6678,6 +6681,7 @@ function deserialize(o,internalOptions=null){let meshRetoken=null,sealedMeshes=n
     if(p.k==='hangar'&&Object.hasOwn(AVIATION_ROLES,q.airRole))p.airRole=q.airRole;else if(p.k==='hangar'&&q.k==='vehicle')p.airRole='storage';
     if(q.clamp&&canClamp(p)){const c=normalizeClamp(q.clamp);if(c)p.clamp=c;}/* 2026-12-26 a docking clamp */
     if(q.footing&&canClamp(p)&&!p.clamp){const c=normalizeFooting(q.footing);if(c)p.footing=c;}/* 2026-12-27 a footing for walkers upside down */
+    if(q.pad&&canClamp(p)){const c=normalizePad(q.pad);if(c)p.pad=c;}/* 2026-12-27 a landing pad: its top, whatever hangs under it */
     if(p.k==='hangar'&&(q.troopSeats===true||q.k==='troopbay'))p.troopSeats=true;/* 2026-12-16 #116 an operations deck that seats troops (a saved troop cabin is read as one: v3Deserialize) */
     if(p.k==='hangar'&&q.k==='troopbay'){p.airRole='mixed';if(!q.label||q.label==='兵員室')p.label='運用甲板（旧兵員室）';}
     if(Array.isArray(q.arcBands)&&q.arcBands.length<=12&&q.arcBands.every(a=>Array.isArray(a)&&a.length===2&&a.every(Number.isFinite)&&a[0]>=0&&a[1]<=1&&a[0]<a[1]))p.arcBands=q.arcBands.map(a=>a.slice());
@@ -9592,6 +9596,16 @@ function footingRim(prof,m){
  const bvh=surfaceShellBVH(prof),[L,W,H]=m.box,c=add(m.p,[-L/2,0,0]);if(!bvh)return null;
  return [[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]].map(d=>{const half=d[0]?L/2:W/2;let out=null;for(let y=.5;y<=3*H;y+=.5){const h=rayBVH(bvh,add(c,[0,-y,0]),d,half+3*Math.max(L,W));if(!(h&&h.t<half+2*Math.max(L,W)))break;out=[+Math.min(h.t,out?out[0]:Infinity).toFixed(1),+(c[1]-y-.5).toFixed(1)];}return out;});
 }
+// ---------- landing pads (2026-12-27) ----------
+// The ground port (docs/ground-spaceport-2026-12-27.md). A structure can be a landing pad: p.pad = {mpa}. What lands stands on its highest face with its bow ahead, one ship at a time, no longer and no wider than that face. mpa: the pressure (MPa) the
+// pad bears under a ship's soles, as LANDING.padMPa; limitT: the weight that goes with it, for a ship whose soles take PADS.sole of the pad and whose legs bear LANDING.steady of it, the lift the rest. No key and no name is looked at. ★ The figures are ours.
+const PADS=Object.freeze({mpa:100,least:20/* the ground of a field (LANDING.groundMPa) */,most:400,sole:.01});
+function normalizePad(q){if(!q||typeof q!=='object'||Array.isArray(q))return null;return {mpa:Math.round(clamp(Number.isFinite(q.mpa)?q.mpa:PADS.mpa,PADS.least,PADS.most)*10)/10};}
+const padOf=p=>canClamp(p)&&p.pad?normalizePad(p.pad):null;
+function setPartPad(ship,id,spec){const p=ship?.parts?.find(q=>q.id===id);if(!p||!canClamp(p))return {ok:false,why:'この構造物は離着陸場にできません'};if(spec==null)delete p.pad;else p.pad=normalizePad({...(padOf(p)||{}),...spec});ship._cache=null;return {ok:true};}
+function padList(ship){const out=[];for(const p of ship?.parts||[]){const c=padOf(p);if(!c||p.surfaceUnplaced||placementDisconnects(p))continue;const b=partAABB(p),plate=[b[3]-b[0],b[5]-b[2]];out.push({id:p.id,part:p,...c,at:[(b[0]+b[3])/2,b[4],(b[2]+b[5])/2],plate,limitT:Math.round(plate[0]*plate[1]*PADS.sole*c.mpa*1e6/1e3/LANDING.g/LANDING.steady)});}return out;}
+// The profile's: ship-centred, p the middle of the face.
+function padProfile(ship,S){const l=padList(ship);if(!l.length)return {};const c=shipCenter(ship,S);return {pads:l.map(q=>({id:q.id,p:sub(q.at,c).map(x=>+x.toFixed(2)),box:q.plate.map(x=>+x.toFixed(2)),mpa:q.mpa,limitT:q.limitT}))};}
 // As hangar bays, for the stowage (stowRows): open on every side, so whatever fits leaves at once.
 function clampBays(ship){return clampList(ship).map(c=>({id:c.id,hung:{jaws:c.jaws,limitT:c.limitT},capacity:Math.max(stowSize(c.box),vehicleStowSize(c.box),c.jaws),connected:true,dims:c.box.slice(),vol:0,doors:[[c.box[0]+1,c.box[1]+1]]}));}
 function aviationBays(ship,info){return ship.parts.concat(zoneRooms(ship)/* phase C: hangar zones are bays */).filter(p=>p.k==='hangar'&&!info?.[p.id]?.overlap).map(p=>({id:p.id,part:p,capacity:hangarCapacity(p),connected:!!info?.[p.id]?.acc,dims:roomShape(p).s.map(v=>Math.round(v*10)/10),vol:partVolume(p),doors:info?.[p.id]?.doors||[]})).filter(p=>p.capacity>0);}
@@ -13284,7 +13298,7 @@ function fleetProfile(S,name,ship){
   fleetFireTable(out,S)/* Q-9 */;
   try{out.outline=shipOutline(ship,S);}catch(e){out.outline=null;}
   // v23 The hull for craft to steer round and the mouths they launch from and land through.
-  try{out.hf=hullField(ship,S);}catch(e){out.hf=null;}try{out.mouths=airMouths(ship,S);}catch(e){out.mouths=[];}try{const l=airFootings(ship,S);if(l.length){for(const m of l)m.rim=footingRim(out,m);out.footings=l;}}catch(e){}/* 2026-12-27 */}
+  try{out.hf=hullField(ship,S);}catch(e){out.hf=null;}try{out.mouths=airMouths(ship,S);}catch(e){out.mouths=[];}try{const l=airFootings(ship,S);if(l.length){for(const m of l)m.rim=footingRim(out,m);out.footings=l;}}catch(e){}/* 2026-12-27 */try{Object.assign(out,padProfile(ship,S));}catch(e){}}
  out.airCtl=S.airCtl||AIR_CTL.base;
  // v21 Superweapons that can fire (muzzle open, a reactor feeding them), with the module that carries each.
  // The muzzle (centre of the face) relative to the ship's middle, for drawing the shots.
@@ -17384,8 +17398,8 @@ function initializePlacementCapabilities(){if(PARTS.vls)PARTS.vls.catalogHidden=
  d.placement=Object.freeze({space:outside?'exterior':'interior',kind:structure?'structure':['engine','engineCore'].includes(k)?'propulsion':['sbeam','hion'].includes(k)?'weapon':['sensor','scanner','command','firecontrol','targetComputer','navComputer'].includes(k)?'command':deformable?'compartment':'equipment',deformable,allowedModes:Object.freeze(k==='thruster'||isRoundPart({k})?['surface']/* 2026-12-08 #81: a thruster is always laid on the face under it */:structure?['horizontal','vertical','surface']:k==='obsolete'?['clip','preserve-volume','direct']/* 2026-12-06 the stand-in keeps whatever interior placement record the part it replaces was saved with */:deformable?['clip','preserve-volume']:['direct'])});
 }
 for(const d of Object.values(FITS))d.placement=Object.freeze({space:'exterior',kind:d.cat==='w'?'weapon':'command',deformable:false,allowedModes:Object.freeze(['direct'])});}
-function placementShape(p){const q=publicCopyOf(p);delete q.engineMountSupport;delete q.placement;delete q.tw;delete q.vt;delete q.motion;/* how far a joint turns and what it moves is no shape (keepMotion) */delete q.clamp;/* 2026-12-26 nor what hangs under it */delete q.footing;/* 2026-12-27 nor what stands there */return q;}
-function keepMotion(part,from){if(from?.motion)part.motion=publicCopyOf(from.motion);if(from?.clamp)part.clamp=publicCopyOf(from.clamp);if(from?.footing)part.footing=publicCopyOf(from.footing);return part;}
+function placementShape(p){const q=publicCopyOf(p);delete q.engineMountSupport;delete q.placement;delete q.tw;delete q.vt;delete q.motion;/* how far a joint turns and what it moves is no shape (keepMotion) */delete q.pad;/* 2026-12-27 nor what lands on it */delete q.clamp;/* 2026-12-26 nor what hangs under it */delete q.footing;/* 2026-12-27 nor what stands there */return q;}
+function keepMotion(part,from){if(from?.motion)part.motion=publicCopyOf(from.motion);if(from?.clamp)part.clamp=publicCopyOf(from.clamp);if(from?.footing)part.footing=publicCopyOf(from.footing);if(from?.pad)part.pad=publicCopyOf(from.pad);return part;}
 function placementShapeKey(p){return publicJSON(placementShape(p));}
 function resizeStructureHeightAtContact(part,height){
  if(!part||!isShapePart(part)||!Array.isArray(part.s)||part.s.length!==3||!Number.isFinite(height)||height<=0)return false;
@@ -24709,13 +24723,13 @@ function landingWorst(legs,bears,c,mass){
  const n=legs.length,m=[0,2].map(k=>legs.reduce((s,g)=>s+g.c[k],0)/n);let xx=0,zz=0,xz=0;for(const g of legs){const p=g.c[0]-m[0],q=g.c[2]-m[1];xx+=p*p;zz+=q*q;xz+=p*q;}const D=xx*zz-xz*xz,p=c[0]-m[0],q=c[1]-m[1];if(!(D>1e-6))return 0;const a=(p*zz-q*xz)/D,b=(q*xx-p*xz)/D;
  return Math.min(...legs.map((g,i)=>{const w=mass*(1/n+a*(g.c[0]-m[0])+b*(g.c[2]-m[1]));return w>0?bears[i]/w:Infinity;}));
 }
-// rig: Motion.rig's (its gear); mass (t); x, z: where its weight lies (m; rig.mid without them). pad: on a hard landing pad. {ok, why, legs, clearM, spareM: how much further its legs can go down, ext: how far each leg is out on level ground, holdT: what the
+// rig: Motion.rig's (its gear); mass (t); x, z: where its weight lies (m; rig.mid without them). pad: on a hard landing pad (or the MPa that it bears). {ok, why, legs, clearM, spareM: how much further its legs can go down, ext: how far each leg is out on level ground, holdT: what the
 // legs' structure bears, groundT: what the ground bears under their soles, bearT, share: what of its weight they take}.
 function landingFigures(rig,{mass,x=null,z=null,pad=false}={}){
  const G=rig?.gear;if(!G?.legs?.length)return null;const F=LANDING,L=rig.links,down=g=>Math.max(.05,g.down),clearAt=c=>G.legs.map(g=>Math.max(0,(g.low-(G.low-c))/down(g))),most=Math.min(...G.legs.map(g=>g.reach*down(g)-(g.low-G.low))),want=clamp(F.clear*(G.high-G.low),F.leastM,F.mostM),clearM=Math.max(0,Math.min(want,most/1.5)),ext=clearAt(clearM),stress=F.stressMPa*1e6*PARTS.struct.dens*STRUCTURE_MASS_FACTOR/1e3/F.g/* t a m² */;
  let holdT=0,groundT=0,bearT=0;const bears=[];G.legs.forEach((g,n)=>{const col=(i,inner,far)=>{const l=L[i],A=Math.PI/4*Math.max(0,l.d*l.d-inner*inner);return A*stress/(1+(far/l.d)**2/F.slender);},all=g.links.reduce((s,i)=>s+L[i].reach,0),out=g.links.map(i=>ext[n]*L[i].reach/Math.max(1e-9,all));
   let hold=Infinity;g.links.forEach((i,k)=>{const next=L[g.links[k+1]],inner=next&&len(sub(next.o,L[i].o))<L[i].L&&next.d<L[i].d?next.d:0;hold=Math.min(hold,col(i,inner,out.slice(k).reduce((a,b)=>a+b,0)));});for(const i of g.side)hold+=col(i,0,ext[n]);
-  const ground=g.area*(pad?F.padMPa:F.groundMPa)*1e6/1e3/F.g;holdT+=hold;groundT+=ground;bearT+=bears[n]=Math.min(hold,ground);});
+  const ground=g.area*(pad>1?pad:pad?F.padMPa:F.groundMPa)*1e6/1e3/F.g;holdT+=hold;groundT+=ground;bearT+=bears[n]=Math.min(hold,ground);});
  const c=[x??rig.mid?.[0]??0,z??rig.mid?.[2]??0],all=mass>0?bearT/mass:0,share=all<1?all:Math.min(1,landingWorst(G.legs,bears,c,mass))/* the lift evens out what the legs do not bear; legs that are to stand without it must bear their part each */,rim=Motion.gearHull(G.legs.flatMap(g=>g.rim));let inside=rim.length>2;rim.forEach((p,i)=>{const q=rim[(i+1)%rim.length];if((q[0]-p[0])*(c[1]-p[1])-(q[1]-p[1])*(c[0]-p[0])<0)inside=false;});
  const why=G.legs.some(g=>g.down<F.down)?'lean':G.legs.length<3?'few':!(most>F.leastM)?'short':!inside?'poise':!(share>=F.steady)?'weak':null;
  return {ok:!why,why,legs:G.legs.length,clearM,spareM:Math.max(0,most-clearM),ext,holdT,groundT,bearT,share,lowM:G.low};
@@ -24919,9 +24933,23 @@ function foilState(u){const s=u?.fo,F=u?.p?.foils;if(!s||!F?.length)return null;
 const PORT=Object.freeze({
  gap:6/* m under the clamp in which a ship moves clear of it */,margin:10/* m between a ship's way and whatever stands or moves beside it */,rise:22/* m/s, up and down on the repulsorlift */,glide:CLAMP_IN.speed/* m/s, the last metres */,near:60/* m, what the last metres are */,
  lane:240/* m/s, the most in the lanes */,open:700/* m/s, the most out on the way there */,brake:12/* m/s², the most it brakes or gathers way with here */,gate:1500/* m astern of the port, where the lanes begin */,wait:4200/* m astern, the waiting places */,exit:5200/* m ahead, where a ship is let go */,from:9000/* m astern of the waiting place, where it comes out of hyperspace */,
- slots:5,slotRise:200,slotAside:340/* m between waiting places, up and abeam: each has the upright plane through it to itself, so ships on their way there do not meet */,anchor:900/* m abeam of the port, where those that fit no berth lie */,anchors:4,dwell:[45,130]/* s at the berth */,look:90/* m kept to a ship that is not of the traffic */});
+ slots:5,slotRise:200,slotAside:340/* m between waiting places, up and abeam: each has the upright plane through it to itself, so ships on their way there do not meet */,anchor:900/* m abeam of the port, where those that fit no berth lie */,anchors:4,dwell:[45,130]/* s at the berth */,look:90/* m kept to a ship that is not of the traffic */,
+ // A port on the ground: over: m from the highest thing about it to the lane its ships come in by, apart: from that to the lane they leave by; rise: m/s down to a pad and up from it, touch, within: the last of it; stand: m under the keel of a ship without legs to stand on, which its repulsorlift holds; high, climb: m over the lanes from where they come and to where they leave.
+ ground:Object.freeze({over:160,apart:190,rise:70,touch:3,within:14,stand:.5,high:5200,climb:1700})});
 // The berths: m, the clamp's mouth; box, what it takes. The smallest first, so that a small ship does not take a large berth while there is another.
-function portBerths(p){return (Array.isArray(p?.mouths)?p.mouths:[]).filter(m=>m.clamp&&Array.isArray(m.box)).map(m=>({id:m.clamp,m,vol:m.box[0]*m.box[1]*m.box[2]})).sort((a,b)=>a.vol-b.vol||a.id-b.id);}
+// A design with landing pads (p.pads) is a port on the ground: its berths are the pads, and nothing is hung there.
+function portBerths(p){
+ if(p?.pads?.length)return p.pads.map(m=>({id:m.id,m,pad:true,vol:m.box[0]*m.box[1]})).sort((a,b)=>a.vol-b.vol||a.id-b.id);
+ return (Array.isArray(p?.mouths)?p.mouths:[]).filter(m=>m.clamp&&Array.isArray(m.box)).map(m=>({id:m.clamp,m,vol:m.box[0]*m.box[1]*m.box[2]})).sort((a,b)=>a.vol-b.vol||a.id-b.id);
+}
+// Down to a pad and up from it: level over all there is to the place above the pad, then upright. lane: how high (in the port's frame) its ships come in.
+const portLane=(p,over=0)=>Math.max(hullShape(p).hy,over)+PORT.ground.over;
+function padWay(p,b,u,lane){
+ const d=clampDims(u),m=b.m,G=PORT.ground,s=hullShape(p);if(d[0]>m.box[0]||d[1]>m.box[1]||m.limitT>0&&unitTonnes(u)>m.limitT)return null;
+ const h=[d[0]/2,d[2]/2,d[1]/2],stand=u.p?.landing?.ok?u.p.landing.clear||0:G.stand,seat=[m.p[0],m.p[1]+stand+h[1],m.p[2]],[x,y,z]=seat,far=-(s.hx+PORT.gate),end=s.hx+PORT.gate,inY=lane+h[1],outY=inY+G.apart+h[1]*2;
+ if(portSolid(s,[x-h[0],x+h[0],m.p[1]+Math.max(8,s.hy/12)/* the lamps at its edge, and how coarse the port's own field is */,outY+h[1],z-h[2],z+h[2]]))return null;
+ return {seat,h,way:[[far,inY,z],[x,inY,z],seat],out:[seat,[x,outY,z],[end,outY,z]]};
+}
 // Whether the port stands anywhere in a box [x0,x1,y0,y1,z0,z1] of its frame (from its height field: a column of it counts as solid from its lowest to its highest place).
 function portSolid(s,b){
  const i0=Math.max(0,Math.floor((b[0]+s.hx)/(2*s.hx)*s.nx)),i1=Math.min(s.nx-1,Math.floor((b[1]+s.hx)/(2*s.hx)*s.nx)),j0=Math.max(0,Math.floor((b[4]+s.hz)/(2*s.hz)*s.nz)),j1=Math.min(s.nz-1,Math.floor((b[5]+s.hz)/(2*s.hz)*s.nz));
@@ -24936,7 +24964,8 @@ function portUnder(s,berths,x0,x1,z0,z1){
 }
 // How a ship like u goes to a berth and leaves it: {seat, way: the places of its middle from the gate astern to the berth, out: from the berth to the exit ahead}; null when it does not fit, is too heavy, or the port stands in the way.
 // It moves level right under the clamp where that is open; where the port stands across, below everything there, and rises to the clamp on its repulsorlift.
-function portWay(p,b,u,berths=portBerths(p)){
+function portWay(p,b,u,berths=portBerths(p),lane=null){
+ if(b.pad)return padWay(p,b,u,lane??portLane(p));
  const d=clampDims(u),seat=clampSeat(b.m,u,0);if(!seat)return null;const t=unitTonnes(u);if(b.m.limitT>0&&t>b.m.limitT)return null;
  const s=hullShape(p),g=PORT.margin,up=clampHang(u.p),top=d[2]/2,h=[d[0]/2,d[2]/2,d[1]/2],[x,y,z]=seat,z0=z-h[2]-g/2,z1=z+h[2]+g/2;
  const free=(x0,x1,yc)=>!portSolid(s,[x0,x1,yc-h[1]-g/2,yc+h[1]+g/2,z0,z1])&&!berths.some(({m})=>m!==b.m&&m.p[0]-m.box[0]/2<x1&&m.p[0]+m.box[0]/2>x0&&m.p[2]-m.box[1]/2<z1&&m.p[2]+m.box[1]/2>z0&&m.p[1]<yc+h[1]&&m.p[1]+m.box[2]>yc-h[1]);
@@ -24958,25 +24987,26 @@ const portRest=c=>[c.pos,...c.path.slice(c.leg)];
 // Whether the way pts of ship c is clear of every other ship of the port: of the rest of its way when it moves, of its place when it lies at a berth or waits.
 function portClear(port,c,pts){const mine=portSweep(pts,c.h);for(const o of port.ships)if(o!==c&&portSweep(o.path?portRest(o):[o.pos],o.h).some(b=>mine.some(a=>portMeet(a,b))))return false;return true;}
 // A port with nobody at it. rand: the dice (tests give their own).
-function portNew(p,rand=Math.random){const s=hullShape(p);return {p,s,berths:portBerths(p),ships:[],uid:1,t:0,next:0,rand};}
-const portWaitAt=(port,i)=>[-(port.s.hx+PORT.wait),port.s.hy+400+i*PORT.slotRise,(i%2?1:-1)*Math.ceil(i/2)*PORT.slotAside],portAnchorAt=(port,i,h)=>[0,-port.s.hy*.2+(i>1?1:0)*(300+h[1]),(i%2?-1:1)*(port.s.hz+PORT.anchor)];
+// over: on the ground, how high (its frame) what stands about it reaches; held: berths that somebody else has.
+function portNew(p,rand=Math.random,{over=0}={}){const s=hullShape(p),berths=portBerths(p),ground=!!berths[0]?.pad;return {p,s,berths,ships:[],uid:1,t:0,next:0,rand,...(ground?{ground,lane:portLane(p,over)}:{}),held:new Set()};}
+const portWaitAt=(port,i)=>[-(port.s.hx+PORT.wait),(port.ground?port.lane+500:port.s.hy+400)+i*PORT.slotRise,(i%2?1:-1)*Math.ceil(i/2)*PORT.slotAside],portAnchorAt=(port,i,h)=>[0,-port.s.hy*.2+(i>1?1:0)*(300+h[1]),(i%2?-1:1)*(port.s.hz+PORT.anchor)];
 // A place for a ship like u: a free berth it fits (of the smallest that there are, any), else, for one that no berth takes at all, a free anchorage. null: none now.
 function portPlace(port,u){
- const taken=new Set(port.ships.map(c=>c.berth).filter(b=>b!=null)),fit=[];let any=false;for(const b of port.berths){const w=portWay(port.p,b,u,port.berths);if(!w)continue;any=true;if(!taken.has(b.id))fit.push({b,w});}
- if(fit.length){const v=fit[0].b.vol,same=fit.filter(q=>q.b.vol===v),q=same[Math.floor(port.rand()*same.length)];return {berth:q.b.id,...q.w};}if(any)return null;
+ const taken=new Set([...port.ships.map(c=>c.berth).filter(b=>b!=null),...(port.held||[])]),fit=[];let any=false;for(const b of port.berths){const w=portWay(port.p,b,u,port.berths,port.lane);if(!w)continue;any=true;if(!taken.has(b.id))fit.push({b,w});}
+ if(fit.length){const v=fit[0].b.vol,same=fit.filter(q=>q.b.vol===v),q=same[Math.floor(port.rand()*same.length)];return {berth:q.b.id,...q.w};}if(any||port.ground)return null;
  const d=clampDims(u),h=[d[0]/2,d[2]/2,d[1]/2];if(h[2]>PORT.anchor*.6||h[0]>PORT.gate)return null;for(let i=0;i<PORT.anchors;i++){if(taken.has('a'+i))continue;const at=portAnchorAt(port,i,h);if(port.ships.some(c=>typeof c.berth==='string'&&portSweep([c.pos],c.h).some(a=>portMeet(a,portSweep([at],h)[0]))))continue;return {berth:'a'+i,seat:at,h,way:[at],out:[at,[port.s.hx+PORT.gate,at[1],at[2]]],anchor:true};}
  return null;
 }
 // A new ship, on its way in from hyperspace (or, moored, already at its berth): null when there is no place for it, or no waiting place. u: {p, info}, as a fleet unit's.
 function portArrive(port,u,opt={}){
- const q=portPlace(port,u);if(!q)return null;const c={id:port.uid++,u,p:u.p,h:q.h,berth:q.berth,seat:q.seat,way:q.way,out:q.out,f:[1,0,0],v:0,vel:[0,0,0],t:0,path:null,leg:0,stay:PORT.dwell[0]+port.rand()*(PORT.dwell[1]-PORT.dwell[0])};
+ const q=portPlace(port,u);if(!q)return null;const c={id:port.uid++,u,p:u.p,h:q.h,berth:q.berth,seat:q.seat,way:q.way,out:q.out,f:[1,0,0],v:0,vel:[0,0,0],t:0,path:null,leg:0,stay:PORT.dwell[0]+port.rand()*(PORT.dwell[1]-PORT.dwell[0]),...(port.ground?{pad:true}:{})};
  if(opt.moored){c.st='berth';c.pos=q.seat.slice();c.stay*=port.rand();if(!portClear(port,c,[c.pos]))return null;port.ships.push(c);return c;}
  let to;if(q.anchor)to=q.seat;else{const used=new Set(port.ships.map(o=>o.slot).filter(i=>i!=null));let i=0;while(i<PORT.slots&&used.has(i))i++;if(i>=PORT.slots)return null;c.slot=i;to=portWaitAt(port,i);}
- c.pos=[to[0]-PORT.from*(.8+.4*port.rand()),to[1],to[2]];if(opt.below&&!q.anchor)c.pos[1]-=5200;/* (one bound for an anchorage would cross the lanes) */c.st='in';c.path=[to];c.v=portTop(c)*.8;c.vel=[c.v,0,0];if(opt.clear&&!opt.clear(c.pos,c)||!portClear(port,c,[c.pos,to]))return null;port.ships.push(c);return c;
+ c.pos=[to[0]-PORT.from*(.8+.4*port.rand()),to[1],to[2]];if(port.ground)c.pos[1]+=PORT.ground.high*(.7+.6*port.rand());else if(opt.below&&!q.anchor)c.pos[1]-=5200;/* (one bound for an anchorage would cross the lanes) */c.st='in';c.path=[to];c.v=portTop(c)*.8;c.vel=[c.v,0,0];if(opt.clear&&!opt.clear(c.pos,c)||!portClear(port,c,[c.pos,to]))return null;port.ships.push(c);return c;
 }
 const portTop=c=>Math.min(PORT.open,Math.max(40,(c.p.maxSpeed||300)*.5)),portAcc=c=>Math.max(2,Math.min(PORT.brake,(c.p.accel||10)*.5));
 // How fast it may be on a leg toward place b with the distance rest left to its next stop.
-function portSpeed(c,a,b,rest){const d=sub(b,a),l=len(d)||1,flat=Math.abs(d[0])/l>.5,inside=Math.abs(c.pos[0])<c.home,most=!flat?PORT.rise:inside?PORT.lane:portTop(c);return Math.min(most,Math.sqrt(2*portAcc(c)*Math.max(0,rest))+.5,!flat&&rest<PORT.near&&c.st==='go'&&c.leg===c.path.length-1?PORT.glide:Infinity);}
+function portSpeed(c,a,b,rest){const d=sub(b,a),l=len(d)||1,flat=Math.abs(d[0])/l>.5,inside=Math.abs(c.pos[0])<c.home,most=!flat?PORT.rise:inside?PORT.lane:portTop(c);if(c.pad&&!flat)return Math.min(PORT.ground.rise,Math.sqrt(2*portAcc(c)*Math.max(0,rest))+.5,c.st==='go'&&rest<PORT.ground.within?PORT.ground.touch:Infinity);return Math.min(most,Math.sqrt(2*portAcc(c)*Math.max(0,rest))+.5,!flat&&rest<PORT.near&&c.st==='go'&&c.leg===c.path.length-1?PORT.glide:Infinity);}
 // Whether something that is not of the traffic (env.others: {pos, R: its axes in the port's frame, h: its half sizes}) stands on the next stretch of its way.
 function portBlocked(c,others,ahead){
  if(!others?.length||!c.path)return false;const r=Math.max(c.h[1],c.h[2])+PORT.look;let at=c.pos,left=ahead+c.h[0];const pts=[at];
@@ -24989,7 +25019,7 @@ function portStep(port,dt,env={}){
  const ev=[];port.t+=dt;
  for(const c of port.ships){
   c.t+=dt;c.home=port.s.hx+PORT.gate*1.6;
-  if(c.st==='berth'){c.vel=[0,0,0];c.f=[1,0,0];if((c.stay-=dt)>0||env.alert||port.t<(c.ask||0))continue;c.ask=port.t+.6;const pts=c.out.concat([[port.s.hx+PORT.exit,c.out[c.out.length-1][1],c.out[c.out.length-1][2]]]);if(!portClear(port,c,pts)||portBlocked({...c,path:pts,leg:1},env.others,400))continue;c.st='out';c.path=pts;c.leg=1;ev.push({c,ev:'undock'});continue;}
+  if(c.st==='berth'){c.vel=[0,0,0];c.f=[1,0,0];if((c.stay-=dt)>0||env.alert||port.t<(c.ask||0))continue;c.ask=port.t+.6;const pts=c.out.concat([[port.s.hx+PORT.exit,c.out[c.out.length-1][1]+(port.ground?PORT.ground.climb:0),c.out[c.out.length-1][2]]]);if(!portClear(port,c,pts)||portBlocked({...c,path:pts,leg:1},env.others,400))continue;c.st='out';c.path=pts;c.leg=1;ev.push({c,ev:'undock'});continue;}
   // Near its waiting place, or at it, it asks for its way in; while it is refused it stops there.
   if(c.st==='in'&&!env.alert&&c.slot!=null&&port.t>=(c.ask||0)){const rest=len(sub(c.path[c.path.length-1],c.pos));if(rest<c.v*c.v/(2*portAcc(c))+400){c.ask=port.t+.6;const pts=rest>60?[c.path[c.path.length-1],...c.way]:c.way;if(portClear(port,c,[c.pos,...pts])){c.st='go';c.path=pts.slice();c.leg=0;ev.push({c,ev:'go'});}}}
   if(c.st==='go'&&c.slot!=null&&c.pos[0]>portWaitAt(port,c.slot)[0]+1200)delete c.slot;/* the next may come to its waiting place only when it is well ahead of it */
@@ -25056,7 +25086,7 @@ function deriveAntiAir(){for(const d of new Set(Object.values(FITS))){if(d.cat!=
 for(const table of [SHIP_EXAMPLES,EXAMPLE_COMPLEMENTS,EXAMPLE_RAW_BUILDERS,DESIGNS,DREADNOUGHT_EXAMPLES])for(const key of Object.keys(table))delete table[key];
 deriveAntiAir();
 initializePlacementCapabilities();
-return {PORT,portBerths,portWay,portSweep,portClear,portNew,portPlace,portArrive,portStep,portBreaks,portDrop,portPush,portStruck,HATCH_GUN,gunPlace,hatchBay,hatchRoom,hatchSpot,hatchBack,hatchPast,hatchGap,footingGap,hatchFoot,gunJut,beamDish,surfaceRayHitDir,hatchLine,hatchMuzzle,hatchClear,hatchGunFire,DECK_OPS,deckBays,deckRows,deckPlace,deckWay,deckOver,vehicleBattleRecord,vehicleBody,outlineHit,legFrames,armorStopTT,ARMOR_DENSITY,exampleSourceKeys,hullLights,windowless,worksInAir,spaceStats,solidCutsReach,BROADSIDE_BATTERY_CALIBERS,MAIN_FEED,mainFeedFire,mainGunEligible,isMainGun,mainChargeTotals,STORE_RUN,storePlant,electricalSourcePower,adoptStorePlant,partDescription,storeRunProfile,plantFor,mainStoreCapTT,mainStoreSync,mainFeedMode,setMainFeed,mainFeedOn,mainStoreChargeStep,mainFeedBankStep,mainFeedHeatK,mainFeedHeatRoomTT,mainGunInputW,designMainGunInputW,automaticPointDefenseEnabled,setAutomaticPointDefense,fundAutomaticPointDefense,dualIdle,pdMount,pdFacing,fleetFireTable,ionFieldDown,AA_MODEL,weaponTraverseDegS,antiAirRating,antiAirTier,isBroadsideBattery,broadsideBatteryConfig,setBroadsideBattery,broadsideBatteryGeometry,broadsideBatteryMuzzles,allocateConnectedPower,solveShipPropulsion,allocateShipPower,attachShipPowerProfile,propulsionPreview,canPlaceSponson,sponsonPreview,surfaceRenderClone,surfaceWorkingShip,surfaceDerivedFits,surfaceRenderFaces,surfaceRenderKey,navigationItinerary,isSurfaceBattery,surfaceBatteryGeometry,SURFACE_VERSION,SURFACE_MATERIALS,surfaceAllocation,surfaceAutoCandidates,autoConfigureSurfaces,surfaceSymmetryIds,surfaceInwardDepth,surfaceAllocationPlan,normalizeSurfaces,surfacePatches,surfaceConfig,setSurfaceConfig,enableSurfaceMode,surfaceReport,surfaceSync,surfacePick,surfaceSplit,surfaceMerge,surfaceProfile,ENERGY_MODEL,SHIELD_MODEL,ION_MODEL,weaponEnergy,weaponInputFactor,ionShieldEnergyJ,shieldPacketEnergyJ,ionPulseInteractionJ,shieldTransientTick,shieldReceive,shieldDebitK,shieldRechargeStep,shieldStatus,ionOverloadJ,ionOverload,powerDomainProfile,powerFactor,powerStatus,powerTick,heatAccrue,heatLim,heatTick,superweaponCharge,SURFACE_LIMITS,SURFACE_MAX,SURFACE_PARTITION_MAX,CITADEL_KINDS,setPartFaceArmor,setPartSolidArmor,solidArmorOf,solidArmorDepths,setStructureFacePlating,clearStructurePlating,shipFaceArmor,setShipFaceArmor,partFaceArmorClean,surfaceBatteryStatus,surfaceFleetFire,surfacePowerStep,surfaceRayHit,surfaceLineHit,surfaceHit,surfaceShell,fleetPrepareCollision,surfaceRemoveConfig,surfaceCarve,surfaceManualCharge,surfaceSpend,surfaceMountEnergy,armorLayerStep,surfacePatchAt,powerDomainWatts,superweaponDischarge,surfaceArmorStatus,surfaceArmorSync,surfaceArmorTick,combatPlates,plateMendArea,hurtPlates,lostPlates,platesRepair,coolingPowerReserve,
+return {PADS,groundPort,padOf,padList,setPartPad,PORT,portBerths,portLane,portWay,portSweep,portClear,portNew,portPlace,portArrive,portStep,portBreaks,portDrop,portPush,portStruck,HATCH_GUN,gunPlace,hatchBay,hatchRoom,hatchSpot,hatchBack,hatchPast,hatchGap,footingGap,hatchFoot,gunJut,beamDish,surfaceRayHitDir,hatchLine,hatchMuzzle,hatchClear,hatchGunFire,DECK_OPS,deckBays,deckRows,deckPlace,deckWay,deckOver,vehicleBattleRecord,vehicleBody,outlineHit,legFrames,armorStopTT,ARMOR_DENSITY,exampleSourceKeys,hullLights,windowless,worksInAir,spaceStats,solidCutsReach,BROADSIDE_BATTERY_CALIBERS,MAIN_FEED,mainFeedFire,mainGunEligible,isMainGun,mainChargeTotals,STORE_RUN,storePlant,electricalSourcePower,adoptStorePlant,partDescription,storeRunProfile,plantFor,mainStoreCapTT,mainStoreSync,mainFeedMode,setMainFeed,mainFeedOn,mainStoreChargeStep,mainFeedBankStep,mainFeedHeatK,mainFeedHeatRoomTT,mainGunInputW,designMainGunInputW,automaticPointDefenseEnabled,setAutomaticPointDefense,fundAutomaticPointDefense,dualIdle,pdMount,pdFacing,fleetFireTable,ionFieldDown,AA_MODEL,weaponTraverseDegS,antiAirRating,antiAirTier,isBroadsideBattery,broadsideBatteryConfig,setBroadsideBattery,broadsideBatteryGeometry,broadsideBatteryMuzzles,allocateConnectedPower,solveShipPropulsion,allocateShipPower,attachShipPowerProfile,propulsionPreview,canPlaceSponson,sponsonPreview,surfaceRenderClone,surfaceWorkingShip,surfaceDerivedFits,surfaceRenderFaces,surfaceRenderKey,navigationItinerary,isSurfaceBattery,surfaceBatteryGeometry,SURFACE_VERSION,SURFACE_MATERIALS,surfaceAllocation,surfaceAutoCandidates,autoConfigureSurfaces,surfaceSymmetryIds,surfaceInwardDepth,surfaceAllocationPlan,normalizeSurfaces,surfacePatches,surfaceConfig,setSurfaceConfig,enableSurfaceMode,surfaceReport,surfaceSync,surfacePick,surfaceSplit,surfaceMerge,surfaceProfile,ENERGY_MODEL,SHIELD_MODEL,ION_MODEL,weaponEnergy,weaponInputFactor,ionShieldEnergyJ,shieldPacketEnergyJ,ionPulseInteractionJ,shieldTransientTick,shieldReceive,shieldDebitK,shieldRechargeStep,shieldStatus,ionOverloadJ,ionOverload,powerDomainProfile,powerFactor,powerStatus,powerTick,heatAccrue,heatLim,heatTick,superweaponCharge,SURFACE_LIMITS,SURFACE_MAX,SURFACE_PARTITION_MAX,CITADEL_KINDS,setPartFaceArmor,setPartSolidArmor,solidArmorOf,solidArmorDepths,setStructureFacePlating,clearStructurePlating,shipFaceArmor,setShipFaceArmor,partFaceArmorClean,surfaceBatteryStatus,surfaceFleetFire,surfacePowerStep,surfaceRayHit,surfaceLineHit,surfaceHit,surfaceShell,fleetPrepareCollision,surfaceRemoveConfig,surfaceCarve,surfaceManualCharge,surfaceSpend,surfaceMountEnergy,armorLayerStep,surfacePatchAt,powerDomainWatts,superweaponDischarge,surfaceArmorStatus,surfaceArmorSync,surfaceArmorTick,combatPlates,plateMendArea,hurtPlates,lostPlates,platesRepair,coolingPowerReserve,
  PROPULSION_MODEL_VERSION,ENGINE_INPUT_MODEL_VERSION,ENGINE_CONVERSION_MODEL_VERSION,ENGINE_CONVERSION,engineConversionCoefficient,enginePowerPerKgG,reactorSupplyProfile,shipElectricalAvailableW,syncPowerLossDisabled,PROPULSION,DRIVE_PROFILES,PROPULSION_PROFILES,MACHINERY_GRADES,engineDensityModel,engineOperatingPoint,engineInputForUsefulPower,engineHeatForInput,propulsionForceLimit,limitPropulsionRequests,resolveEngineSpec,updateEngineSpec,migratePropulsionDistribution,migrateLegacyPropulsion,getEngineInputLimit,buildPropulsionRequests,resolvePropulsion,propulsionProfile,
  BRIDGE_OUTLINE_PIECES,bridgeOutlineShare,bridgeCommandVolume,migrateBridgeFits,BRIDGE_POST_FILL, laserGasStart,laserGasRateTTs,spendLaserGas,laserGasNeedT,laserGasRefill,fitSeatRadius,gunRoomless,gunBaseless,surfaceWeaponDepth,REACTOR_GRADES,REACTOR_GRADE_DEFAULT,reactorGradeKey,reactorGradeOf,HYPERMATTER,CONSOLIDATED_PARTS,CONSOLIDATED_REMOVED_FITS,migrateConsolidatedParts,
  hullLineMeets,hullWas,gunLockOf,gunLockDrop,gunLockWarn,FLEET_LOSS,fleetLoss,fleetLossText,AIR_LEAD,fleetAirLead,meetTime,airFocus,fleetLossNews,roundReleaseMeets,fleetAirAim,

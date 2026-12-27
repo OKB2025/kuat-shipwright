@@ -6662,12 +6662,17 @@ function titleLoadHTML() {
 // Patrol: one ship flown through a system — the design on the board, a saved
 // design or one of the examples.
 // The options are kept: the system to start in, and up to four escorts.
-const patrolOpt = (() => { try { const o = JSON.parse(LS.get('yard.patrol1') || 'null'); if (o && typeof o === 'object') return {sys: typeof o.sys === 'string' ? o.sys : 'kuat', escorts: Array.isArray(o.escorts) ? o.escorts.filter(k => typeof k === 'string').slice(0, 4) : [], ...([0, 1, 2, 3].includes(o.civ) ? {civ: o.civ} : {})}; } catch (e) {} return {sys: 'kuat', escorts: []}; })();
+const patrolOpt = (() => { try { const o = JSON.parse(LS.get('yard.patrol1') || 'null'); if (o && typeof o === 'object') return {sys: typeof o.sys === 'string' ? o.sys : 'kuat', escorts: Array.isArray(o.escorts) ? o.escorts.filter(k => typeof k === 'string').slice(0, 4) : [], ...([0, 1, 2, 3].includes(o.civ) ? {civ: o.civ} : {}), ...(o.port === 'ground' ? {port: 'ground'} : {})}; } catch (e) {} return {sys: 'kuat', escorts: []}; })();
 function patrolSave() { LS.set('yard.patrol1', JSON.stringify(patrolOpt)); }
 // How many civil ships are about (want: at once, in a system of ordinary traffic) and how many different models they are drawn with. A phone starts with few.
 const PATROL_CIV_LEVELS = [{name: 'なし', want: 0, kinds: 0}, {name: '少なめ', want: 5, kinds: 2}, {name: '標準', want: 9, kinds: 3}, {name: '多め', want: 14, kinds: 5}];
 function patrolCivLevel() { return [0, 1, 2, 3].includes(patrolOpt.civ) ? patrolOpt.civ : typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 1 : 2; }
 const PATROL_ESCORTS = 4;
+// 2026-12-27 (docs/ground-spaceport-2026-12-27.md) Which port the patrol begins at: the one in orbit, or one on the ground, where the system's planet has ground to stand on.
+function patrolPortChoice() {
+  if (!patrolCivLevel() || !patrolGroundKey()) return '';const can = patrolGroundSys(patrolOpt.sys), on = can && patrolOpt.port === 'ground';
+  return `<h3>宇宙港の場所</h3><div class="chips">${[['orbit', '軌道上'], ['ground', '地上']].map(([k, name]) => `<button type="button" class="chip" data-patrol-port="${k}" aria-pressed="${on === (k === 'ground')}"${k === 'ground' && !can ? ' disabled' : ''}>${name}</button>`).join('')}</div><p class="note">${can ? '「地上」では、惑星の上の宇宙港の近くを飛ぶ所から始まります。船は真上から離着陸場に降ります。着陸脚のある艦なら「着陸」で自分も降りられます。敵は、高度 30 km より上へ出るまで現れません。' : 'この星系の惑星には、降りられる地面がありません。'}</p>`;
+}
 // v22 The patrol's system is picked on the 任務マップ; below the map: the escorts, then the flagship (which starts it).
 function titlePatrolBody() {
   const ex = Object.values(YardFleetData?.designs || {}).filter(d => !C.exampleFleetHidden(d.key)).sort((a, b) => b.info.len - a.info.len);
@@ -6677,6 +6682,7 @@ function titlePatrolBody() {
   ${foldHTML('escort', foldRows(ex.map(d => { const n = count(d.key), name = String(d.name).split('｜')[0]; return {kind: exampleOf(d.key)?.kind || 'ship', faction: d.faction || 'any', name, on: n > 0, html: `<button type="button" class="btn${n ? ' on' : ''}" data-patrol-esc="${esc(d.key)}" aria-pressed="${n > 0}">${esc(name)}${n > 1 ? ` ×${n}` : ''}<small>${fLen(d.info.len)}</small>${n ? `<i class="tp-plus" data-patrol-more="${esc(d.key)}" role="button" aria-label="もう1隻">＋</i>` : ''}</button>`}; })), h => `<div class="ref-grid tp-escorts">${h}</div>`)}
   ${esc1.length ? '<button type="button" class="btn sm ghost" data-patrol-esc-clear>随伴艦をすべて外す</button>' : ''}
   <h3>民間船の数</h3><div class="chips">${PATROL_CIV_LEVELS.map((v, i) => `<button type="button" class="chip" data-patrol-civ="${i}" aria-pressed="${i === patrolCivLevel()}">${esc(v.name)}</button>`).join('')}</div><p class="note">宇宙港に着いて荷を扱い、また出ていく民間船の数です。描画が重いときは減らしてください。「なし」では宇宙港も出ません。</p>
+  ${patrolPortChoice()}
   <h3>旗艦を選んで出発</h3><p class="note">民間船がハイパースペースや惑星から宇宙港に着き、桟橋で荷を扱って、また出ていきます（民間船は照準の対象外です）。ときおり敵対勢力の艦艇が出現して交戦になり、撃退すればパトロールを続けます。</p>
   ${ship ? `<h4>設計中の艦</h4><div class="ref-grid"><button type="button" class="btn" data-title-patrol="current">${esc(ship.name)}<small>${fLen(actual[0])} · ${esc(C.shipClassFor(actual[0],ship.shipClass).name)}</small></button></div>` : ''}
   <h4>保存した設計</h4><div id="titlePatrolSaves"><p class="muted">一覧を確認中…</p></div>
@@ -6770,6 +6776,7 @@ function bindTitle() {
     if (d.titlePatrol) { voyPatrol(d.titlePatrol); return; }
     if (d.patrolSys) { if (SYSTEMS[d.patrolSys]) { patrolOpt.sys = d.patrolSys; patrolSave(); renderTitle(); } return; }
     if (d.patrolCiv != null) { patrolOpt.civ = +d.patrolCiv; patrolSave(); renderTitle(); return; }
+    if (d.patrolPort) { if (d.patrolPort === 'ground') patrolOpt.port = 'ground'; else delete patrolOpt.port; patrolSave(); renderTitle(); return; }
     if ('patrolEscClear' in d) { patrolOpt.escorts = []; patrolSave(); renderTitle(); return; }
     if (e.target.closest('[data-patrol-more]')) { const k = e.target.closest('[data-patrol-more]').dataset.patrolMore; if (patrolOpt.escorts.length < PATROL_ESCORTS) patrolOpt.escorts.push(k); else toast(`随伴艦は ${PATROL_ESCORTS} 隻までです`); patrolSave(); renderTitle(); return; }
     if (d.patrolEsc) { const k = d.patrolEsc, i = patrolOpt.escorts.indexOf(k); if (i >= 0) patrolOpt.escorts = patrolOpt.escorts.filter(x => x !== k); else if (patrolOpt.escorts.length < PATROL_ESCORTS) patrolOpt.escorts.push(k); else toast(`随伴艦は ${PATROL_ESCORTS} 隻までです`); patrolSave(); renderTitle(); return; }
@@ -7126,7 +7133,7 @@ function engineCoreControls(p,selected,multiple=false){
 }
 function v3PartEditor(){
   let h=basePartEditor(),p=selItem();if(!p||st.sel.list!=='parts')return h;
-  let extra=isAeroKind(p.k)?aeroShapeControls(p,true)+wingControls(p):C.isRoundPart?.(p)?(typeof motionEditorHTML==='function'?motionEditorHTML(p):'')/* 2026-12-24 */+structureFaceArmorControls(p):C.isStructuralPart(p)?structureControls(p,true)+structureZoneFillHTML(p)+structureFaceArmorControls(p)+(typeof clampControls==='function'?clampControls(p):'')+(typeof footingControls==='function'?footingControls(p):''):['engine','engineCore'].includes(p.k)?engineControls(p,true):sensorBandControls(p);
+  let extra=isAeroKind(p.k)?aeroShapeControls(p,true)+wingControls(p):C.isRoundPart?.(p)?(typeof motionEditorHTML==='function'?motionEditorHTML(p):'')/* 2026-12-24 */+structureFaceArmorControls(p):C.isStructuralPart(p)?structureControls(p,true)+structureZoneFillHTML(p)+structureFaceArmorControls(p)+(typeof clampControls==='function'?clampControls(p):'')+(typeof footingControls==='function'?footingControls(p):'')+(typeof padControls==='function'?padControls(p):''):['engine','engineCore'].includes(p.k)?engineControls(p,true):sensorBandControls(p);
   if(C.isSuperweapon(p))extra+=superweaponControls(p);
   else if(C.CAPSULE_KINDS.has(p.k)&&!p.room)extra+=`<div class="pgroup"><h4>カプセルの向き</h4>${seg('partaxis',[['x','前後'],['y','上下'],['z','左右']],Math.abs(p.dir?.[1]||0)>.9?'y':Math.abs(p.dir?.[2]||0)>.9?'z':'x')}</div>`;
   else if(C.PARTS[p.k].shape==='cyl')extra+=`<div class="pgroup"><h4>円筒の向き</h4>${seg('partaxis',[['x','前後'],['y','上下'],['z','左右']],Math.abs(p.dir?.[1]||0)>.9?'y':Math.abs(p.dir?.[2]||0)>.9?'z':'x')}</div>`;
@@ -8444,6 +8451,12 @@ function footingControls(p){
  if(!C.canClamp?.(p)||!C.footingOf)return '';const c=C.footingOf(p),l=c&&C.footingList(ship).find(q=>q.id===p.id),f=(k,name,v,lo,hi)=>`<label>${name}<input type="number" inputmode="decimal" data-footing-set="${k}" data-footing-host="${p.id}" value="${v}" min="${lo}" max="${hi}" step="any"></label>`;
  return `<div class="pgroup" data-footing-editor><h4>逆さの足場</h4><label class="check"><input type="checkbox" data-footing-on="${p.id}"${c?' checked':''}> <span>この構造物の下に、歩行兵器を逆さまに立てる</span></label>${c?`<p class="note">いちばん低い面が足場です。人工重力を天井へ向け、留め具で足を押さえます。空き（長さ・幅・高さ）に入る歩行兵器が艦首を向いて並び、艦隊戦で自艦より下の敵を撃ちます。</p><div class="plate-fields">${f('0','空きの長さ（m）',c.box[0],.5,C.FOOTING.maxBox)}${f('1','空きの幅（m）',c.box[1],.5,C.FOOTING.maxBox)}${f('2','空きの高さ（m）',c.box[2],.5,C.FOOTING.maxBox)}${f('off','空きを前へずらす（m）',c.off||0,-c.box[0]/2,c.box[0]/2)}</div><p class="note">${l?`支えられる重さ：${num(l.limitT)} t`:'船体につながっていないため使えません。'}</p>`:''}</div>`;
 }
+// 2026-12-27 (docs/ground-spaceport-2026-12-27.md): the switch that makes the structure's top a landing pad.
+function padControls(p){
+ if(!C.canClamp?.(p)||!C.padOf)return '';const c=C.padOf(p),l=c&&C.padList(ship).find(q=>q.id===p.id);
+ return `<div class="pgroup" data-pad-editor><h4>離着陸場</h4><label class="check"><input type="checkbox" data-pad-on="${p.id}"${c?' checked':''}> <span>この構造物の上に、艦や機体を降ろす</span></label>${c?`<p class="note">いちばん高い面が離着陸場です。面の長さと幅に入る艦や機体が、艦首を前へ向けて 1 隻ずつ降ります。船種を「宇宙港・宇宙ステーション」にしてエンジンを置かなければ、地面に建つ宇宙港になります。</p><div class="plate-fields"><label>面の強さ（MPa）<input type="number" inputmode="decimal" data-pad-set="mpa" data-pad-host="${p.id}" value="${c.mpa}" min="${C.PADS.least}" max="${C.PADS.most}" step="any"></label></div><p class="note">${l?`降りられる大きさ：${fmtM(l.plate[0])} × ${fmtM(l.plate[1])}・支えられる艦の重さ：${num(l.limitT)} t`:'船体につながっていないため使えません。'}</p>`:''}</div>`;
+}
+function setPad(p,spec){return mutate('離着陸場',()=>{for(const [q] of facePlatingLinks(p,'top')){const r=C.setPartPad(ship,q.id,spec);if(!r.ok)throw Error(r.why);}},'none');}
 function setFooting(p,spec){return mutate('逆さの足場',()=>{for(const [q] of facePlatingLinks(p,'top')){const r=C.setPartFooting(ship,q.id,spec);if(!r.ok)throw Error(r.why);}},'none');}
 function setClamp(p,spec){return mutate('ドッキング・クランプ',()=>{for(const [q] of facePlatingLinks(p,'top')){const r=C.setPartClamp(ship,q.id,spec);if(!r.ok)throw Error(r.why);}},'none');}
 function structureFaceArmorControls(p){
@@ -8487,6 +8500,8 @@ function bindStructureFaceArmor(){
  const panel=$('#panel');
  panel.addEventListener('change',e=>{const t=e.target,on=t.dataset.footingOn,key=t.dataset.footingSet;if(!on&&!key)return;const p=ship.parts.find(p=>p.id===+(on||t.dataset.footingHost)),v=Number(t.value);if(!p)return;if(key&&(t.value===''||!Number.isFinite(v))){t.reportValidity?.();return;}
   if(typeof designEntityEditable==='function'&&!designEntityEditable('parts',p)){renderPanel();return;}const c=C.footingOf(p);setFooting(p,on?t.checked?{}:null:key==='off'?{off:v}:{box:c.box.map((x,i)=>i===+key?v:x)});renderPanel();});
+ panel.addEventListener('change',e=>{const t=e.target,on=t.dataset.padOn,key=t.dataset.padSet;if(!on&&!key)return;const p=ship.parts.find(p=>p.id===+(on||t.dataset.padHost)),v=Number(t.value);if(!p)return;if(key&&(t.value===''||!Number.isFinite(v))){t.reportValidity?.();return;}
+  if(typeof designEntityEditable==='function'&&!designEntityEditable('parts',p)){renderPanel();return;}setPad(p,on?t.checked?{}:null:{[key]:v});renderPanel();});
  panel.addEventListener('change',e=>{const t=e.target,on=t.dataset.clampOn,key=t.dataset.clampSet;if(!on&&!key)return;const p=ship.parts.find(p=>p.id===+(on||t.dataset.clampHost)),v=Number(t.value);if(!p)return;if(key&&(t.value===''||!Number.isFinite(v))){t.reportValidity?.();return;}
   if(typeof designEntityEditable==='function'&&!designEntityEditable('parts',p)){renderPanel();return;}const c=C.clampOf(p);setClamp(p,on?t.checked?{}:null:key==='jaws'||key==='off'?{[key]:v}:{box:c.box.map((x,i)=>i===+key?v:x)});renderPanel();});
  panel.addEventListener('change',e=>{const t=e.target,on=t.dataset.solidArmor,dens=t.dataset.solidArmorDens;if(!on&&!dens)return;const p=ship.parts.find(p=>p.id===+(on||dens)),v=Number(t.value);if(!p)return;if(dens&&(t.value===''||!(v>0))){t.reportValidity?.();return;}
@@ -11504,6 +11519,7 @@ function trialLandGear(){
 }
 // The ground (m over the sea's level) and what stands on it at a place of the map; fine: as it is drawn next to the eye, else quickly. null: no place to stand (water, a building).
 function trialLandFeel(u,v,fine){
+ const pad=typeof patrolPadFeel==='function'?patrolPadFeel(u,v):undefined;if(pad!==undefined)return pad;/* 2026-12-27 the pads of a port on the ground */
  const kind=trialSys().planet.kind;if(trialLandCity()){const f=trial.field;return f&&Math.hypot(u-f.u,v-f.v)<f.r?0:null;}if(!Gfx.LAND?.kinds[kind])return null;let h;
  if(fine){const q=Gfx.landFloor(kind,u,v,view?.land);if(q[1]>q[0]+.05)return null;h=q[0];}else{h=Gfx.landAt(kind,u,v,24);if(Gfx.LAND.kinds[kind].sea>-5&&h<.5||Math.abs(Gfx.landAt.river)<1&&Gfx.landAt.water>h)return null;}
  return trialCityOn()&&Gfx.cityRoof(u,v,trial.field,trialRuins())>0?null:h;
@@ -11511,6 +11527,7 @@ function trialLandFeel(u,v,fine){
 // A world that is one city has fields kept free for ships, one in every TRIAL_LAND.pad: the nearest is trial.field, chosen while the city is too far off to be made out.
 const trialLandCity=()=>!Gfx.LAND?.kinds[trialSys().planet.kind]&&!trialGasWorld()&&!trialSys().noBody&&trialSys().planet.kind===0;
 function trialLandField(now=false/* the player wants to land: the nearest, wherever the last one was */){
+ if(typeof patrolGroundField==='function'&&patrolGroundField())return;/* 2026-12-27 the place kept free is the port's */
  if(trial.field&&trial.field.sys!==trialSys().key)trial.field=null;if(trial.ground||!trial.low||!trialLandCity()||!trialLandGear())return;const q=trialCityAt(trial.P),f=trial.field;if(f&&(!now&&Math.hypot(q[0]-f.u,q[1]-f.v)<3*TRIAL_LAND.pad||trial.land))return;if(f&&!now&&q[2]<16500)return;const D=TRIAL_LAND.pad,near=x=>(Math.floor(x/D)+.5)*D;trial.field={u:near(q[0]),v:near(q[1]),r:Math.max(500,trial.p.len*.85),sys:trialSys().key};
 }
 // How the ship would stand with the middle of its legs over a place of the map, its bow along a (rad from the map's first way): the plane through its feet, how high its hull must be over it, how far each leg is out. null: it cannot.
@@ -11525,6 +11542,7 @@ function trialLandPose(q){
 // The search, a little in every step: outward from under the ship, at each place the way it heads first. → a site, null (go on), or false (none).
 function trialLandSeek(L,ms=TRIAL_LAND.ms){
  const q=trialCityAt(trial.P),t0=performance.now(),m=trialChart(),f=trialCol(trial.R,0);if(!L.from){const V=tv.scale(trial.V,Math.min(20,tv.len(trial.V)/TRIAL_LAND.acc/2));L.from=[q[0]+tv.dot(V,m.a),q[1]+tv.dot(V,m.b)];L.a=Math.atan2(tv.dot(f,m.b),tv.dot(f,m.a));L.k=0;}
+ if(typeof patrolPadSeek==='function'&&!L.put){const z=patrolPadSeek();if(z)return z;}
  if(trialLandCity()){if(!trial.field)return null;const p=trialLandFit(trial.field.u,trial.field.v,L.a,false);return p?trialLandPose(p):false;}
  for(let n=0;;n++){const r=TRIAL_LAND.step*Math.sqrt(L.k),w=L.k*2.399963;if(r>TRIAL_LAND.near)return false;for(const a of [0,Math.PI/2,-Math.PI/2,Math.PI]){const p=trialLandFit(L.from[0]+r*Math.cos(w),L.from[1]+r*Math.sin(w),L.a+a,false),z=p&&trialLandFit(p.u,p.v,p.a,true);if(z){L.k++;return trialLandPose(z);}}L.k++;if(performance.now()-t0>ms&&n>0)return null;}
 }
@@ -11566,7 +11584,7 @@ function trialLandMove(dt,disabled){
   if(there&&L.y<=.01){trial.P=[...q.P];trial.V=[0,0,0];L.phase='stand';L.y=0;L.vy=0;L.t=0;trialLandDust2(q);trial.warn='';}
  }else if(L.phase==='stand'||L.phase==='close'){
   // On the ground: the lift holds what the legs do not. Without power for it the legs give way and the hull comes to lie on the ground; with it again the ship is raised.
-  L.t+=dt;const carried=Math.min(1,lift+g.f.share),bed=-(q.b-q.least);L.sag=carried<1;if(L.sag&&L.y>bed){L.vy-=C.LANDING.g*(1-carried)*dt;L.y=Math.max(bed,L.y+L.vy*dt);if(L.y<=bed){L.vy=0;trialLandDust2(q);}}else if(!L.sag&&L.y<0){L.vy=0;L.y=Math.min(0,L.y+.5*dt);}else L.vy=0;
+  L.t+=dt;const carried=Math.min(1,lift+(q.share??g.f.share)),bed=-(q.b-q.least);L.sag=carried<1;if(L.sag&&L.y>bed){L.vy-=C.LANDING.g*(1-carried)*dt;L.y=Math.max(bed,L.y+L.vy*dt);if(L.y<=bed){L.vy=0;trialLandDust2(q);}}else if(!L.sag&&L.y<0){L.vy=0;L.y=Math.min(0,L.y+.5*dt);}else L.vy=0;
   trial.P=tv.add(q.P,q.n,L.y);trial.V=[0,0,0];trial.R=[...q.R];L.out=trialLandLegs(q,L.y);const open=L.phase==='stand'&&L.t>K.settle&&!(unit?.out)?1:L.phase==='close'?0:L.leaf;L.leaf+=C.clamp(open-L.leaf,-dt/K.ramp,dt/K.ramp);trial.warn=L.sag?'電力不足：船体を支えきれません':'';if(L.phase==='close'&&L.leaf<=0&&!L.sag){L.phase='up';L.vy=0;trialLandDust2(q);}
  }else{
   if(disabled){trialLandOff();return false;}const top=Math.max(120,trial.p.len*.4);L.vy=Math.min(L.vy+K.acc*.25*dt,40,Math.sqrt(Math.max(0,2*K.acc*.25*(top-L.y)))+1);L.y+=L.vy*dt;trial.P=tv.add(q.P,q.n,L.y);trial.V=tv.scale(q.n,L.vy);trialLandRun(L,L.y<K.press?trialLandLegs(q,L.y):null,dt);trial.warn='離陸します';if(L.y>=top&&!L.out.some(x=>x>0)){trial.land=null;trial.V=[0,0,0];trial.warn='';}
@@ -11594,7 +11612,7 @@ function trialLandDust2(q){
 function trialInitialPose(s){
  if(trial.ground){const up=[0,1,0],R=trialFrame([0,0,-1],up);return {P:tv.scale(up,s.planet.radius+trialGroundClear(R,up)+(trial.landUV?trialLandAt(tv.scale(up,s.planet.radius)):0)),R};}/* #181 on the day side, the sun 24° up */
  if(trialStartFree()&&trialStartOpt().ring){const q=trialYardStart(s);if(q)return q;}
- const low=trialStartOpt().sun/* how high the sun stands (the sine, nearly) where one begins in the air */,far=trialStartFree()&&!(low!=null&&s.noBody)?trialStartAltitude(s):null;if(far&&low!=null){const sun=tv.norm(s.sun),base=Math.abs(sun[1])<.99?[0,1,0]:[0,0,1],up=tv.norm(tv.add(tv.norm(tv.add(base,sun,-tv.dot(base,sun))),sun,low));const ahead=tv.norm(tv.cross(sun,up)),at=typeof trialTownStart==='function'?trialTownStart(s,tv.scale(up,s.planet.radius+far),ahead):tv.scale(up,s.planet.radius+far),over=tv.norm(at);return {P:trialLandStart(s,at),R:trialFrame(tv.norm(tv.add(ahead,over,-tv.dot(ahead,over))),over)};}if(far)return trialStartOpt().k==='edge'?{P:[(s.noBody?0:s.planet.radius)+far,0,0],R:trialFrame([-1,0,0],[0,1,0])}/* 2026-12-04 the edge of the disc lies sideways (R.SPACE.half is only 20,000 km up) */:{P:[0,s.planet.radius+far,0],R:trialFrame([0,-1,0],[1,0,0])};
+ const port=typeof patrolGroundOn==='function'&&patrolGroundOn()?PATROL_GROUND.start:null/* 2026-12-27 a patrol that begins at a port on the ground */,low=(port||trialStartOpt()).sun/* how high the sun stands (the sine, nearly) where one begins in the air */,far=port?port.alt:trialStartFree()&&!(low!=null&&s.noBody)?trialStartAltitude(s):null;if(far&&low!=null){const sun=tv.norm(s.sun),base=Math.abs(sun[1])<.99?[0,1,0]:[0,0,1],up=tv.norm(tv.add(tv.norm(tv.add(base,sun,-tv.dot(base,sun))),sun,low));const ahead=tv.norm(tv.cross(sun,up)),at=typeof trialTownStart==='function'?trialTownStart(s,tv.scale(up,s.planet.radius+far),ahead):tv.scale(up,s.planet.radius+far),over=tv.norm(at);const level=tv.norm(tv.add(ahead,over,-tv.dot(ahead,over)));return {P:trialLandStart(s,at),R:trialFrame(port?.dip?tv.add(tv.scale(level,Math.cos(port.dip)),over,-Math.sin(port.dip)):level,over)};}if(far&&!port)return trialStartOpt().k==='edge'?{P:[(s.noBody?0:s.planet.radius)+far,0,0],R:trialFrame([-1,0,0],[0,1,0])}/* 2026-12-04 the edge of the disc lies sideways (R.SPACE.half is only 20,000 km up) */:{P:[0,s.planet.radius+far,0],R:trialFrame([0,-1,0],[1,0,0])};
  const radius=s.planet.radius+s.altitude;
  if(s.key!=='coruscant')return {P:[0,radius,0],R:[1,0,0,0,1,0,0,0,1]};
  // Begin above the evening/night side, with the sun four degrees below the
@@ -13871,7 +13889,7 @@ async function fleetAssetLoad(source,opts={}){
   const r=await YardEngineClient.request('fleet',payload);let profile=r.profile||(ex?.p?.catalogOnly?null:ex?.p);
   /* the engine had no current prepared profile for it (another model key, a surface design): its figures are computed */
   if(!profile&&ex){const full=await YardEngineClient.request('fleet',{...payload,lite:false,statsOnly:true});profile=full.profile;r.stats=full.stats;}
-  if(profile?.catalogOnly||ex?.p?.catalogOnly&&!r.profile)throw new Error('catalogue-only fleet profile');
+  if(!profile&&ex||profile?.catalogOnly/* 2026-12-27 (was: whenever the first answer had none, so the figures just worked out were refused and the trial had no targets) */)throw new Error('catalogue-only fleet profile');
   asset={key,design:r.design,stats:r.stats||null,p:profile,geometry:r.geometry,payload,radial:r.radial||null};C.setHullRadial?.(key,asset.radial);if(view)view.loadFleet(key,r.geometry);fleet.assets.set(key,asset);
  }else if(!asset.stats&&!opts.lite)await fleetAssetStats(asset);
  if(alias){fleet.assets.set(alias,asset);C.setHullRadial?.(alias,asset.radial);if(view)view.loadFleet(alias,asset.geometry);}
@@ -19436,8 +19454,15 @@ function patrolShips(era) {
 }
 // The designs that stand as a system's port, the first that there is (any design with docking clamps will do: Core portBerths).
 const PATROL_PORTS = ['orbital_spaceport'];
+// Those that stand on the ground (any design with landing pads will do). start: how the flight begins; ahead: m from there to the port; turn: rad its lanes run aside from the flight's way; about: m round it in which a place is looked for, step: between the places tried; deck: m from the highest ground under it up to its pads.
+const PATROL_GROUND = {ports: ['ground_spaceport'], start: {alt: 2600, sun: .45, dip: .26/* rad: the nose toward the port */}, ahead: 7000, turn: .5, about: 12000, step: 900, deck: 4, up: .62/* rad: how steeply its ships climb away */};
+const patrolGroundKey = () => PATROL_GROUND.ports.find(k => YardFleetData?.designs?.[k]) || null;
+// Whether a system's planet has ground that is drawn (Gfx LAND) or is one city.
+const patrolGroundSys = k => { const S = SYSTEMS[k], kind = S?.planet?.kind; return !!S && !S.noBody && typeof Gfx.landAt === 'function' && (kind === 0 || !!Gfx.LAND?.kinds[kind]); };
+// Whether the patrol that begins now begins at one.
+const patrolGroundOn = () => trial.returnTo === 'title' && patrolOpt.port === 'ground' && patrolCivLevel() > 0 && !!patrolGroundKey() && patrolGroundSys(trial.sysKey) && !trialBodyGone() && (!view?.gl || typeof trialPlaceCan !== 'function' || trialPlaceCan());
 // Whether a system has one: a planet to stand over, and traffic worth a port.
-function patrolPortKey(sys = trial.sysKey) { if (!patrolCivLevel() || SYSTEMS[sys]?.noBody || !((Galaxy.REGIONS[SYSTEMS[sys]?.region]?.traffic ?? 1) >= .4)) return null; return PATROL_PORTS.find(k => YardFleetData?.designs?.[k]) || null; }
+function patrolPortKey(sys = trial.sysKey) { if (trial.pat?.ground) return patrolGroundKey();if (!patrolCivLevel() || SYSTEMS[sys]?.noBody || !((Galaxy.REGIONS[SYSTEMS[sys]?.region]?.traffic ?? 1) >= .4)) return null; return PATROL_PORTS.find(k => YardFleetData?.designs?.[k]) || null; }
 // Who comes out of hyperspace against each side, and with what.
 const PATROL_ENEMY = {republic: 'cis', cis: 'republic', empire: 'rebel', rebel: 'empire'};
 // FACTION-001 A made faction met on patrol sails the example classes of its fleet doctrine lists, else its base's.
@@ -19456,8 +19481,8 @@ function patrolRegion() { const r = Galaxy.REGIONS[SYSTEMS[trial.sysKey]?.region
 // n of the kinds, each as often as its weight, no kind twice.
 function patrolPick(rows, n) { const left = rows.slice(), out = [];while (left.length && out.length < n) { let x = Math.random() * left.reduce((s, r) => s + (r.w || 1), 0), i = 0;while (i < left.length - 1 && (x -= left[i].w || 1) > 0) i++;out.push(left.splice(i, 1)[0]); } return out; }
 function patrolReset() {
- const fac = patrolFaction(), fb = R.factionBase(fac), lv = PATROL_CIV_LEVELS[patrolCivLevel()], ships = patrolPick(patrolShips(fb === 'republic' || fb === 'cis' ? 'old' : 'new'), lv.kinds), civ = ships.map(s => s.key), rg = patrolRegion();
- trial.pat = {fac, foe: (R.isCustomFaction(fac) ? voyRival(fac) : PATROL_ENEMY[fac]) || 'rebel', civKeys: civ, ships: new Map(ships.map(s => [s.key, s])), portKey: patrolPortKey(), port: null, portAt: patrolPortAt(), portGo: 0, moored: 0, queue: [patrolPortKey(), ...civ].filter(k => k && !fleet.assets.has(k))/* the port first, when it could not be made ready with the start */, loading: null, civ: [], uid: 1, names: new Set(), civNames: new Set(), failed: new Set(), seeded: false, nextCiv: 0, seen: 0, enc: 0, won: 0, sunk: 0, civHits: 0, civLost: 0, me: null, group: null, want: rg.want, encK: rg.encK, encAt: trial.t + (PATROL.first + patrolExp(PATROL.mean)) * rg.encK, alert: 0, alertText: ''};
+ trial.pat = {ground: patrolGroundOn()};/* (the port's place and key ask for it) */const ground = trial.pat.ground, fac = patrolFaction(), fb = R.factionBase(fac), lv = PATROL_CIV_LEVELS[patrolCivLevel()], ships = patrolPick(patrolShips(fb === 'republic' || fb === 'cis' ? 'old' : 'new'), lv.kinds), civ = ships.map(s => s.key), rg = patrolRegion();
+ const portAt = patrolPortAt();trial.pat = {ground, fac, foe: (R.isCustomFaction(fac) ? voyRival(fac) : PATROL_ENEMY[fac]) || 'rebel', civKeys: civ, ships: new Map(ships.map(s => [s.key, s])), portKey: patrolPortKey(), port: null, portAt, portGo: 0, moored: 0, queue: [patrolPortKey(), ...civ].filter(k => k && !fleet.assets.has(k))/* the port first, when it could not be made ready with the start */, loading: null, civ: [], uid: 1, names: new Set(), civNames: new Set(), failed: new Set(), seeded: false, nextCiv: 0, seen: 0, enc: 0, won: 0, sunk: 0, civHits: 0, civLost: 0, me: null, group: null, want: rg.want, encK: rg.encK, encAt: trial.t + (PATROL.first + patrolExp(PATROL.mean)) * rg.encK, alert: 0, alertText: ''};
 }
 // The ships' 3D models are prepared one at a time in the background (never while the guns are firing or
 // in a fight, when the engine is wanted for the line-of-fire checks).
@@ -19532,11 +19557,11 @@ function patrolCivStep(c, dt) {
  // Leaving: the drive spools up at full speed, then the ship is gone in a streak.
  if (c.spool != null) { if ((c.spool -= dt) <= 0) { c.jumpT = 0;c.vis = false;sndAt('hyperspace_out', c.pos, {gain: .4, far: 60000}); } }
  else if (c.flee && c.flee.t <= 0 || c.t >= c.life) c.spool = 1.6 + Math.random();
- const sy = trialSys();if (d > PATROL.range || (!sy.noBody && tv.len(c.pos) - sy.planet.radius < sy.floor + 8000)) c.gone = true;
+ const sy = trialSys();if (d > PATROL.range || (!sy.noBody && !trial.pat.ground && tv.len(c.pos) - sy.planet.radius < sy.floor + 8000)) c.gone = true;
 }
 function patrolTraffic(dt) {
  const P = trial.pat;patrolPortStep(dt);for (const c of P.civ) patrolCivStep(c, dt);for (const c of P.civ) if (c.gone && c.pc && P.port) C.portDrop(P.port, c.pc);P.civ = P.civ.filter(c => !c.gone);
- if (trial.battle || trial.jump || P.portKey && !P.failed.has(P.portKey)/* the traffic is the port's */ || !P.want) return;
+ if (trial.battle || trial.jump || P.ground || P.portKey && !P.failed.has(P.portKey)/* the traffic is the port's */ || !P.want) return;
  const keys = P.civKeys.filter(k => fleet.assets.has(k));if (!keys.length) return;
  const n = P.civ.filter(c => c.kind === 'civ').length;
  if (!P.seeded) { P.seeded = true;patrolCivSpawn(keys, 'lane', true);P.nextCiv = trial.t + 4 + Math.random() * 5;return; }
@@ -19546,8 +19571,52 @@ function patrolTraffic(dt) {
 // It stands ahead of where the flight begins and to starboard, its lanes running the flight's way, so that the ships bound for it pass at a distance. The traffic itself is Core's (portStep), in the port's own frame.
 const PATROL_PORT = {ahead: 9000, aside: 3300, below: 500, turn: -.2/* rad */, planet: .35/* the share that come from or go to the planet */, every: [5, 14]/* s between arrivals */};
 function patrolPortAt() {
+ if (trial.pat?.ground) return patrolGroundAt();
  const L = trial.p?.len || 0, up = tv.norm(trial.P), f0 = trialCol(trial.R, 0);let f = tv.add(f0, up, -tv.dot(f0, up));f = tv.len(f) > .1 ? tv.norm(f) : trialCol(trialFrame([1, 0, 0], up), 0);const r = tv.norm(tv.cross(f, up)), k = PATROL_PORT.turn;
  const O = tv.add(tv.add(tv.add(trial.P, f, PATROL_PORT.ahead + L * 1.5), r, PATROL_PORT.aside + L * 1.2), up, -PATROL_PORT.below);return {O, R: trialFrame(tv.add(tv.scale(f, Math.cos(k)), r, Math.sin(k)), up)};
+}
+// ---- a port on the ground ----
+// Where it stands: ahead of the flight on the evenest ground near there that is dry and not built on (a world that is one city keeps a field free for it), its foundation down in the ground and its pads a little over the highest place under it. The world's map (trialChart) holds the
+// place as {u, v: its middle, a: the way its lanes run, h: the height of its pads over the radius, deck: that height in its own frame}; over: how high, in its own frame, what stands about its lanes reaches.
+const patrolPortP = () => { const k = trial.pat?.portKey || patrolGroundKey();return fleet.assets.get(k)?.p || YardFleetData?.designs?.[k]?.p || null; };
+function patrolGroundAt() {
+ const p = patrolPortP(), s = trialSys(), kind = s.planet.kind, q = trialCityAt(trial.P), m = trialChart(), f = trialCol(trial.R, 0), w = Math.atan2(tv.dot(f, m.b), tv.dot(f, m.a)), K = PATROL_GROUND, L = trial.p?.len || 0, G = p && C.hullShape(p), hx = G?.hx || 800, hz = G?.hz || 600, deck = Math.min(...C.portBerths(p).map(b => b.m.p[1])), r = Math.hypot(hx, hz) + 60;
+ if (typeof Gfx.cityWorld === 'function') Gfx.cityWorld(kind);const at = [q[0] + Math.cos(w) * (K.ahead + L * 1.5), q[1] + Math.sin(w) * (K.ahead + L * 1.5)], a = w + K.turn, c = Math.cos(a), t = Math.sin(a), land = !!Gfx.LAND?.kinds[kind], put = (u, v, x, z) => [u + x * c - z * t, v + x * t + z * c];
+ // What the ground under it is like: [lowest, highest, wet places, built ones].
+ const look = (u, v, n) => { let lo = Infinity, hi = -Infinity, wet = 0, built = 0;for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const e = put(u, v, i / n * hx, j / n * hz), h = Gfx.landAt(kind, e[0], e[1], 24);if (Gfx.LAND.kinds[kind].sea > -5 && h < .5 || Math.abs(Gfx.landAt.river) < 1 && Gfx.landAt.water > h) wet++;if (typeof Gfx.cityRoof === 'function' && Gfx.LAND.kinds[kind].towns && Gfx.cityRoof(e[0], e[1], null, null) > 0) built++;lo = Math.min(lo, h);hi = Math.max(hi, h); } return [lo, hi, wet, built]; };
+ let u, v, h;
+ if (!land) { // In a city the free place with the lowest towers about it and toward the flight, so that it is seen.
+  const D = Gfx.CITY?.cell || 1024, n = 4, I = Math.floor(at[0] / D), J = Math.floor(at[1] / D), all = [];for (let i = -n - 4; i <= n + 4; i++) for (let j = -n - 4; j <= n + 4; j++) for (const o of Gfx.citySquare?.(I + i, J + j)?.towers || []) all.push(o);let best = null;
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const x = (I + i + .5) * D, y = (J + j + .5) * D, l = Math.hypot(x - q[0], y - q[1]);if (l < K.ahead * .75 || l > K.ahead * 1.7) continue;let cost = Math.hypot(i, j) * 40 + Math.abs(Math.atan2(Math.sin(Math.atan2(y - q[1], x - q[0]) - w), Math.cos(Math.atan2(y - q[1], x - q[0]) - w))) * 9000/* ahead, not beside the picture */;for (const o of all) { const e = Math.hypot(o.u - x, o.v - y);if (e < r + D * .5) continue;const g = ((o.u - x) * (q[0] - x) + (o.v - y) * (q[1] - y)) / l;if (e < 2600) cost += o.h * .15;if (g > 0 && g < l && Math.abs((o.u - x) * (q[1] - y) - (o.v - y) * (q[0] - x)) / l < 900) cost += o.h * (1 - g / l); }if (!best || cost < best.cost) best = {cost, x, y}; }
+  u = best?.x ?? (I + .5) * D;v = best?.y ?? (J + .5) * D;h = K.deck; }
+ else {
+  let best = null;for (let k = 0, n = Math.ceil((K.about / K.step) ** 2); k < n; k++) { const d = K.step * Math.sqrt(k), b = k * 2.399963, x = at[0] + d * Math.cos(b), y = at[1] + d * Math.sin(b);if (Math.hypot(x - q[0], y - q[1]) < K.ahead * .6) continue;const e = look(x, y, 3), cost = (e[1] - e[0]) + e[2] * 25 + e[3] * 40 + d * .004;if (!best || cost < best.cost) best = {cost, x, y};if (e[1] - e[0] < 25 && !e[2] && !e[3]) break; }
+  u = best.x;v = best.y;const e = look(u, v, 12);h = Math.max(0, e[1]) + K.deck;
+ }
+ const A = trialCityWorld(u, v, h - (typeof Gfx.cityBase === 'function' ? Gfx.cityBase(u, v) : 0)), up = tv.norm(A), flat = x => tv.norm(tv.add(x, up, -tv.dot(x, up))), x = flat(m.a), y = tv.cross(x, up), R = trialFrame(tv.add(tv.scale(x, c), y, t), up);
+ // The highest thing under its lanes.
+ let top = h;const X = hx + C.PORT.exit, Z = hz + 1100, field = {u, v, r};
+ if (typeof Gfx.citySquare === 'function' && (!land || Gfx.LAND.kinds[kind].towns)) { const D = Gfx.CITY.cell, seen = new Set();for (let i = -X; i <= X; i += D * .7) for (let j = -Z; j <= Z; j += D * .7) { const e = put(u, v, i, j), n = [Math.floor(e[0] / D), Math.floor(e[1] / D)], k = n.join();if (seen.has(k)) continue;seen.add(k);const sq = Gfx.citySquare(n[0], n[1]), base = typeof Gfx.cityBase === 'function' ? Gfx.cityBase(e[0], e[1]) : 0;for (const o of sq?.towers || []) if (Math.hypot(o.u - u, o.v - v) > r) top = Math.max(top, base + o.h);if (!land) top = Math.max(top, Gfx.CITY.roof * 2.2); } }
+ if (land) for (let i = -X; i <= X; i += 300) for (let j = -Z; j <= Z; j += 300) { const e = put(u, v, i, j);top = Math.max(top, Gfx.landAt(kind, e[0], e[1], 24)); }
+ return {O: tv.add(A, up, -deck), R, u, v, a, h, deck, sys: s.key, field: {...field, sys: s.key}, over: top - h + deck};
+}
+// The place kept free of the city is the port's as long as one is anywhere near it.
+function patrolGroundField() { const A = trial.pat?.ground && trial.pat.portAt;if (!A?.field || A.sys !== trialSys().key || tv.len(tv.sub(trial.P, A.O)) > 60000) return false;trial.field = A.field;return true; }
+// For a ship that lands (trialLandFeel): the height of the pad at a place of the map; null: some other place of the port, where nothing may stand; undefined: it is not the port's.
+function patrolPadFeel(u, v) {
+ const P = trial.pat, A = P?.ground && P.port && P.portAt;if (!A) return undefined;const dx = u - A.u, dz = v - A.v, c = Math.cos(A.a), s = Math.sin(A.a), x = dx * c + dz * s, z = -dx * s + dz * c, G = P.port.s;if (Math.abs(x) > G.hx || Math.abs(z) > G.hz) return undefined;
+ for (const {m} of P.port.berths) if (Math.abs(x - m.p[0]) <= m.box[0] / 2 && Math.abs(z - m.p[2]) <= m.box[1] / 2) return A.h + m.p[1] - A.deck;return null;
+}
+// The free pad next to a ship that wants to land, on which it stands: a site as trialLandPose has them, or null.
+function patrolPadSeek() {
+ const P = trial.pat, A = P?.ground && P.port && P.portAt, g = trialLandGear();if (!A || !g || tv.len(tv.sub(trial.P, A.O)) > 30000) return null;const taken = new Set(P.port.ships.map(c => c.berth)), c = Math.cos(A.a), s = Math.sin(A.a), t = trial.p.propulsion?.massKg / 1000 || 0;
+ const list = P.port.berths.filter(({id, m}) => !taken.has(id) && trial.p.len <= m.box[0] && (trial.p.width || 0) <= m.box[1] && !(t > m.limitT)).map(b => ({b, d: tv.len(tv.sub(portOut(A, b.m.p), trial.P))})).sort((x, y) => x.b.vol - y.b.vol || x.d - y.d);
+ for (const {b: {id, m}} of list) {
+  // The middle of its feet lies as far from the middle of its hull as its legs are set (g.at): the hull is to lie on the pad's middle.
+  const o = trial.asset.geometry.center, f = trialCol(trial.R, 0), way = tv.dot(f, trialCol(A.R, 0)) >= 0 ? 0 : Math.PI;
+  for (const turn of [way, Math.PI - way]) { const a = A.a + turn, k = turn ? -1 : 1, x = m.p[0] + k * (g.at[0] - o[0]), z = m.p[2] + k * (g.at[1] - o[2]), q = trialLandFit(A.u + x * c - z * s, A.v + x * s + z * c, a, true);if (q) return Object.assign(trialLandPose(q), {pad: id, share: C.landingFigures(trial.asset.geometry.rig, {mass: C.motionMassKg?.(trial.asset.p) / 1000 || 0, x: trial.asset.p.landing?.x ?? null, pad: m.mpa})?.share ?? undefined}); }
+ }
+ return null;
 }
 const portIn = (A, p) => trialApplyT(A.R, tv.sub(p, A.O)), portOut = (A, l) => tv.add(A.O, trialApply(A.R, l));
 const portAxes = (A, R) => [0, 1, 2].flatMap(i => trialApplyT(A.R, trialCol(R, i)));
@@ -19573,24 +19642,28 @@ function patrolPortCall(opt) {
 function patrolPortStep(dt) {
  const P = trial.pat, a = P.portKey && !P.failed.has(P.portKey) && fleet.assets.get(P.portKey);if (!a?.p || !P.want) return;
  if (!P.port) {
-  if (!C.portBerths(a.p).length) { P.portKey = null;return; }P.port = C.portNew(a.p);P.portGo = 0;
+  if (!C.portBerths(a.p).length) { P.portKey = null;return; }P.port = C.portNew(a.p, Math.random, P.ground ? {over: P.portAt.over} : {});P.portGo = 0;
  }
- const X = P.port, calm = !trial.battle, n = X.ships.length;
+ const X = P.port, calm = !trial.battle, n = X.ships.length;if (P.ground) X.held = new Set(trial.land?.site?.pad != null ? [trial.land.site.pad] : []);
  // The first ships whose models are ready lie at the berths already, and more come in.
  if (calm && !P.seeded && P.civKeys.some(k => fleet.assets.get(k)?.p)) { P.seeded = true;for (let i = 0; i < Math.ceil(P.want * .55); i++) { const pc = patrolPortCall({moored: true});if (pc) patrolPortNew(pc); } }
  if (calm && !trial.jump && P.seeded && n < P.want && X.t >= P.portGo) {
   P.portGo = X.t + PATROL_PORT.every[0] + Math.random() * (PATROL_PORT.every[1] - PATROL_PORT.every[0]);const below = Math.random() < PATROL_PORT.planet, pc = patrolPortCall({below});
-  if (pc) { const c = patrolPortNew(pc);if (!below) { c.warp = {t: 0, at: .1};c.vis = false;P.seen--;/* counted when it is seen */ } }
+  if (pc) { const c = patrolPortNew(pc);if (!below && !P.ground/* out of the sky, not out of hyperspace */) { c.warp = {t: 0, at: .1};c.vis = false;P.seen--;/* counted when it is seen */ } }
  }
  for (const {c: pc, ev} of C.portStep(X, dt, {others: patrolPortOthers(), alert: !calm})) if (ev === 'left' && pc.c) {
   // Out in the open: on to the planet, or away by hyperspace.
-  const c = pc.c;patrolPortShip(c);delete c.pc;c.spd = pc.v;if (calm && Math.random() < PATROL_PORT.planet) { const up = tv.norm(c.pos), th = (18 + Math.random() * 14) * Math.PI / 180;c.route = 'in';c.dir = tv.norm(tv.add(tv.scale(c.h, Math.cos(th)), up, -Math.sin(th))); } else { c.dir = c.h;c.spool = 1.6 + Math.random(); }
+  const c = pc.c;patrolPortShip(c);delete c.pc;c.spd = pc.v;if (P.ground) { const up = tv.norm(c.pos);c.route = 'up';c.dir = tv.norm(tv.add(tv.scale(c.h, Math.cos(PATROL_GROUND.up)), up, Math.sin(PATROL_GROUND.up)));c.life = c.t + 45 + Math.random() * 40; } else if (calm && Math.random() < PATROL_PORT.planet) { const up = tv.norm(c.pos), th = (18 + Math.random() * 14) * Math.PI / 180;c.route = 'in';c.dir = tv.norm(tv.add(tv.scale(c.h, Math.cos(th)), up, -Math.sin(th))); } else { c.dir = c.h;c.spool = 1.6 + Math.random(); }
  }
  P.moored = X.ships.filter(c => c.st === 'berth').length;
 }
 // Where the port's reckoning has it, in the world.
 function patrolPortShip(c) {
  const A = trial.pat.portAt, pc = c.pc;c.pos = portOut(A, pc.pos);c.h = trialApply(A.R, pc.f);c.vel = trialApply(A.R, pc.vel);c.spd = pc.v;c.R = trialFrame(c.h, trialCol(A.R, 1));c.glow = pc.st === 'berth' ? .1 : C.clamp(.25 + pc.v / 500, 0, .9);
+ if (!pc.pad) return;
+ // Down on a pad wings that fold for it are folded (geometry.foils, land), and the ship comes to stand on what is then lowest (landRise): it sinks by as much as that has risen.
+ const g = fleet.assets.get(c.key)?.geometry, F = (g?.foils || []).filter(f => f.land), over = pc.pos[1] - pc.seat[1];if (!F.length) return;const k = c.fold = C.clamp(1 - (over - 25) / 90, 0, 1), q = g.landRise?.y, a = Math.min(7, Math.floor(k * 8)), up = q ? q[a] + (q[a + 1] - q[a]) * (k * 8 - a) : 0;
+ c.foils = Object.fromEntries(F.map(f => [f.id, 1 - k]));if (up > 0) c.pos = tv.add(c.pos, trialCol(A.R, 1), -up * C.clamp(1 - over / 25, 0, 1));
 }
 // Frightened off: one still on its way to the waiting place turns away; one in the lanes or at a berth stays with the port.
 function patrolPortBreak(c) { const P = trial.pat;if (!P.port || !C.portBreaks(c.pc)) return false;C.portDrop(P.port, c.pc);delete c.pc;c.dir = c.h;return true; }
@@ -19644,7 +19717,7 @@ function patrolDraw() {
   if (c.warp) { const tt = c.warp.t - c.warp.at;if (tt < 0) continue;if (tt < .9) { const k = warpLook(tt, c.p.len);w = tv.add(w, c.h, -k.D);stretch = k.stretch;flash = k.tint; } }
   if (c.jumpT != null) { const t = c.jumpT;w = tv.add(w, c.h, c.p.len * 40 * (t / .8) ** 3);stretch = 1 + 25 * t * t;flash = C.clamp((stretch - 1) / 16, 0, .45); }
   const rel = tv.sub(w, trial.P);if (tv.len(rel) > 2.5e5) continue;
-  out.push({key: c.key, pos: rel, rot: c.R, glow: c.kind === 'hulk' ? 0 : glowOf('pc' + c.id, c.glow), hatchOpen: 0, dead: false, stretch, flash});
+  out.push({key: c.key, pos: rel, rot: c.R, glow: c.kind === 'hulk' ? 0 : glowOf('pc' + c.id, c.glow), ...(c.foils && c.pc ? {foils: c.foils} : {}), hatchOpen: 0, dead: false, stretch, flash});
  }
  return out;
 }
@@ -19679,6 +19752,7 @@ function patrolPickGroup() {
 // The group is chosen early so its models are ready when the time comes.
 function patrolClock() {
  const P = trial.pat;if (trial.battle || trial.jump || P.encAt == null || P.me?.dead || P.me?.out) return;
+ if (P.ground && trial.low) { P.encAt = Math.max(P.encAt, trial.t + 40);return; }/* nobody comes out of hyperspace into the air over a port */
  if (!P.group) { P.group = patrolPickGroup();for (const g of P.group) if (!fleet.assets.has(g.key) && !P.queue.includes(g.key)) P.queue.push(g.key); }
  // (a ship whose model cannot be prepared stays away; with none left, no one comes)
  if (P.group.some(g => P.failed.has(g.key))) { P.group = P.group.filter(g => !P.failed.has(g.key)); if (!P.group.length) { P.encAt = null; return; } }
@@ -19757,7 +19831,7 @@ function patrolBattleClose(B) {
 }
 // In a new system: fresh traffic; out of a fight by hyperspace, the escorts that jumped with the flagship rejoin.
 function patrolArrive() {
- const P = trial.pat, B = trial.battle, rg = patrolRegion();P.civ = [];P.seeded = false;P.nextCiv = trial.t + 2;P.port = null;P.portGo = 0;P.moored = 0;P.portKey = patrolPortKey();P.portAt = patrolPortAt();P.failed.delete(P.portKey);if (P.portKey && !fleet.assets.has(P.portKey) && !P.queue.includes(P.portKey)) P.queue.unshift(P.portKey);
+ const P = trial.pat, B = trial.battle, rg = patrolRegion();P.civ = [];P.seeded = false;P.nextCiv = trial.t + 2;P.port = null;P.portGo = 0;P.moored = 0;P.ground = false;/* it comes out of hyperspace in orbit */P.portKey = patrolPortKey();P.portAt = patrolPortAt();P.failed.delete(P.portKey);if (P.portKey && !fleet.assets.has(P.portKey) && !P.queue.includes(P.portKey)) P.queue.unshift(P.portKey);
  // The new system's traffic and danger; an enemy not yet due comes as soon (or as late) as the new region has it.
  if (P.encAt != null && P.encK) P.encAt = trial.t + Math.max(20, P.encAt - trial.t) * rg.encK / P.encK;P.want = rg.want;P.encK = rg.encK;
  if (B?.patrol) {

@@ -940,6 +940,23 @@
     "craft": false
    }
   },
+  "ground_spaceport": {
+   "combat": {
+    "sha256": "89c4fbab3f6b190fce6bdfd096f0e959f0858b24f707a650369c9d5d39c5ba00"
+   },
+   "design": {
+    "sha256": "f9ec237da2ffc0270dcac48e5bf675c80626e90c13a2c1523b9be6398f550d02",
+    "jsonSha256": "7f66970af0f2119cb674dc7d288483eca6a876c98e430962044e314c3370b733",
+    "blueprintSha256": "815e13dfc579f1b98c062a190c46cb227e3988511ec6d570b1e688bbd4ec9119"
+   },
+   "listing": {
+    "name": "地上宇宙港",
+    "faction": "empire",
+    "len": 1684,
+    "cls": "宇宙港・宇宙ステーション",
+    "craft": false
+   }
+  },
   "hammerhead": {
    "combat": {
     "sha256": "82bc73de2d7c40c4aa11f9419651c6245847edea7d5643ba37dc99af4a69620d"

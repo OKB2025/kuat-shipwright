@@ -27,7 +27,7 @@ test('what the bundled designs make of a gun, a clamp or a bay is in the list',(
  for(const key of fs.readdirSync(dir)){const file=path.join(dir,key,'design.json.gz');if(!fs.existsSync(file))continue;const j=JSON.parse(zlib.gunzipSync(fs.readFileSync(file)));
   for(const f of j.fits||[]){assert.ok(C.FITS[f.k]&&!C.FITS[f.k].catalogHidden,key+' '+f.k);if(!C.CRAFT_LASER_GEOMETRY[f.k])continue;const way=q=>[C.gunModeOf(q),q.ionBoxM3>0,!!q.fire?.merge,q.nozzle==='track'&&!(q.ionBoxM3>0)].join();if(way(f)===way({}))continue;n++;
    const has=k=>list.some(([,p])=>k(p));assert.ok(!C.gunModeOf(f)||has(p=>C.gunModeOf(p)===C.gunModeOf(f)),key);assert.ok(!f.fire?.feed||has(p=>p.fire?.feed),key);assert.ok(!(f.ionBoxM3>0)||has(p=>p.k===f.k&&p.ionBoxM3>0),key);assert.ok(!f.fire?.merge||has(p=>p.fire?.merge),key);assert.ok(f.nozzle!=='track'||has(p=>p.nozzle==='track'),key);}
-  for(const p of j.parts||[]){if(p.clamp)assert.ok(list.some(([q])=>q.part?.clamp),key);if(p.footing)assert.ok(list.some(([q])=>q.part?.footing),key);if(p.bayRing)assert.ok(list.some(([q])=>q.part?.bayRing),key);}}
+  for(const p of j.parts||[]){if(p.clamp)assert.ok(list.some(([q])=>q.part?.clamp),key);if(p.footing)assert.ok(list.some(([q])=>q.part?.footing),key);if(p.pad)assert.ok(list.some(([q])=>q.part?.pad),key);if(p.bayRing)assert.ok(list.some(([q])=>q.part?.bayRing),key);}}
  assert.ok(n>10);
 });
 

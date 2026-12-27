@@ -283,6 +283,12 @@
    "source_sha256": "16ecd018ff28a541a4e708e99e7fb5dfef6553897b037656dce4e811dc1062cd",
    "source_bytes": 230988
   },
+  "ground_spaceport": {
+   "file": "assets/source/examples/ground_spaceport.json.gz",
+   "gzip_sha256": "45e35092a691976605ca608d60c76cfe1daef1051b0b1a8128fb1cb8859b931c",
+   "source_sha256": "b8d450077aa1828b5c39c208f62815b8c2c071bca77c4641d37fd7d4bcf7a68b",
+   "source_bytes": 929023
+  },
   "hammerhead": {
    "file": "assets/source/examples/hammerhead.json.gz",
    "gzip_sha256": "78f429b78a2ad15ab1402f3cdc10b9d0744ed72effcc9eadf6f2117698fc157a",

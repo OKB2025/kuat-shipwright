@@ -13594,3 +13594,21 @@ Object.assign(root.KS_EN.terms,{
  "できません": "No"
  });
 })(typeof window!=='undefined'?window:globalThis);
+// <ground-spaceport-2026-12-27> A port on the ground and landing pads (docs/ground-spaceport-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "離着陸場": "Landing Pad",
+ "上に艦や機体が降りる構造物": "Structure that ships and craft land on",
+ "この構造物の上に、艦や機体を降ろす": "Ships and craft land on top of this structure",
+ "いちばん高い面が離着陸場です。面の長さと幅に入る艦や機体が、艦首を前へ向けて 1 隻ずつ降ります。船種を「宇宙港・宇宙ステーション」にしてエンジンを置かなければ、地面に建つ宇宙港になります。": "The highest face is the pad. Ships and craft that fit its length and width land one at a time, bow forward. With the class set to Spaceport / Space Station and no engine, the design is a spaceport that stands on the ground.",
+ "面の強さ（MPa）": "Surface Strength (MPa)",
+ "降りられる大きさ：{0} × {1}・支えられる艦の重さ：{2} t": "Takes ships up to {0} × {1} · Bears {2} t",
+ "この構造物は離着陸場にできません": "This structure cannot be a landing pad",
+ "地面に建つ宇宙港です。エンジンがないため動きません。": "A spaceport that stands on the ground. It has no engine and does not move.",
+ "地上宇宙港": "Ground Spaceport",
+ "宇宙港の場所": "Spaceport Location",
+ "軌道上": "In Orbit",
+ "「地上」では、惑星の上の宇宙港の近くを飛ぶ所から始まります。船は真上から離着陸場に降ります。着陸脚のある艦なら「着陸」で自分も降りられます。敵は、高度 30 km より上へ出るまで現れません。": "On the ground, the patrol begins in flight near a spaceport on the planet. Ships come straight down onto its pads, and a flagship with landing legs can land there too with Land. No enemy appears until you climb above 30 km.",
+ "この星系の惑星には、降りられる地面がありません。": "The planet of this system has no ground to land on."
+ });
+})(typeof window!=='undefined'?window:globalThis);
