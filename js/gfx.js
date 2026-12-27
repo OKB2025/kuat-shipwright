@@ -3165,7 +3165,7 @@ function lineSet() {
       if(pt._packing){for(const b of pt._packing.boxes||[])this.box(b,c);return;}
       if(pt._clip?.tris){this.triangles(pt._clip.tris,c);return;}
       if(pt.k==='sensor'&&pt.skinSize&&C.sensorShape?.(pt).form==='reference'){this.triangles(C.structTriangles(C.sensorShape(pt)),c);return;}/* 2026-12-04 (user「パーツの当たり判定は楕円形ではなく実際のパーツ形状に沿って」): the outline of a model sensor is its model's edges, as its hit shape is, not three rings of its largest size */
-      if(pt.k==='sensor'&&pt.skinSize&&pt.placement?.mode==='direct'&&pt.placement.parentStructureId!=null){const a=pt.skinSize,scale=pt.d/Math.max(...a),shape=C.sensorShape?C.sensorShape(pt)/* 2026-12-04 the model's own triangles */:{k:'struct',form:'ellipsoid',c:pt.c,s:[a[0]*scale,a[2]*scale,a[1]*scale],yaw:pt.yaw||0,pitch:pt.pitch||0,roll:pt.roll||0,surfaceNormal:pt.surfaceNormal};this.triangles(C.structTriangles(shape),c);return;}
+      if(pt.k==='sensor'&&pt.skinSize&&C.seatedOnBody(pt)){const a=pt.skinSize,scale=pt.d/Math.max(...a),shape=C.sensorShape?C.sensorShape(pt)/* 2026-12-04 the model's own triangles */:{k:'struct',form:'ellipsoid',c:pt.c,s:[a[0]*scale,a[2]*scale,a[1]*scale],yaw:pt.yaw||0,pitch:pt.pitch||0,roll:pt.roll||0,surfaceNormal:pt.surfaceNormal};this.triangles(C.structTriangles(shape),c);return;}
       const sh = C.PARTS[pt.k].shape;
       if(pt.k==='machinery'){for(const s of pt.segments||[pt.seg]){for(const [end,r] of [[s.a,s.r0],[s.b,s.r1]])this.circle(end,s.v,s.w,r,c,32);for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){const r=C.add(C.mul(s.v,Math.cos(a)),C.mul(s.w,Math.sin(a)));this.seg(C.add(s.a,C.mul(r,s.r0)),C.add(s.b,C.mul(r,s.r1)),c);}}return;}
       if (C.capsulePart(pt)) { /* 2026-12-05 the capsule: a ring at each end of the straight part, four lines along it, and the rounded ends */ const m = C.capsuleAxis(pt), f = C.frameAxis(m.u), r = m.r * 1.02; for (const e of [m.a, m.b]) { this.circle(e, f.v, f.w, r, c, 32); this.circle(e, f.u, f.v, r, c, 32); this.circle(e, f.u, f.w, r, c, 32); } for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) { const q = C.add(C.mul(f.v, Math.cos(a) * r), C.mul(f.w, Math.sin(a) * r)); this.seg(C.add(m.a, q), C.add(m.b, q), c); } return; }
@@ -4418,7 +4418,7 @@ function bulbDetail(p,g){
 }
 
 function sensorShell(g,p,color){
- const rigid=p.placement?.mode==='direct'&&p.placement.parentStructureId!=null,size=p.skinSize||[p.d,p.d,p.d],scale=p.d/Math.max(...size),point=q=>rigid?C.worldStruct(p,q.map((n,i)=>n*size[i]*scale/p.d)):C.add(p.c,q);
+ const rigid=C.seatedOnBody(p),size=p.skinSize||[p.d,p.d,p.d],scale=p.d/Math.max(...size),point=q=>rigid?C.worldStruct(p,q.map((n,i)=>n*size[i]*scale/p.d)):C.add(p.c,q);
  const phi=(1+Math.sqrt(5))/2,v=[[-1,phi,0],[1,phi,0],[-1,-phi,0],[1,-phi,0],[0,-1,phi],[0,1,phi],[0,-1,-phi],[0,1,-phi],[phi,0,-1],[phi,0,1],[-phi,0,-1],[-phi,0,1]].map(C.norm);
  const faces=[[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]];
  const draw=(a,b,c,depth)=>{if(depth){const ab=C.norm(C.add(a,b)),bc=C.norm(C.add(b,c)),ca=C.norm(C.add(c,a));draw(a,ab,ca,depth-1);draw(ab,b,bc,depth-1);draw(ca,bc,c,depth-1);draw(ab,bc,ca,depth-1);return;}const center=C.mul(C.add(C.add(a,b),c),1/3),f=.96,T=[a,b,c].flatMap(q=>point(C.mul(C.add(center,C.mul(C.sub(q,center),f)),p.d/2)));triangleMesh(g,T,color.map(x=>Math.round(x*(.92+Math.abs(center[1])*.07))),30);};
@@ -4734,7 +4734,7 @@ function meshReferenceParts(ship,ranges,only,opt={}){
   if(p.k==='engine'){if(opt.preview){const d=C.engineSkinMesh(p);if(d)indexedReference(refEngine,d,refTone(d.skinAsset));}else appendEngineSplit(refEngine,refPlant,ship,p);return;}
   if(isStructuralPart(p)&&!opt.preview&&ship.solidCuts?.some(c=>ship.hull.assembly||c.structures)){p._solidCutShip=ship;hullTriangleMesh(refStruct,equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p)),(p.paint?hex(p.paint):[205,211,216]).map(v=>Math.round(v/2)),40);return;}
   if(isStructuralPart(p)){const v0=refStruct.n;appendReference(refStruct,p.skinAsset,v=>C.referencePartPoint(p,v),null,p.paint?hex(p.paint):WHITE,opt.preview?[]:ship.hatches.filter(h=>h.portal&&!h.referenceMouth).map(h=>C.openingBounds(ship,h)).filter(Boolean),opt.preview?[]:equipmentSkinPatches(ship,'p'+p.id),opt.preview?null:ship,'p'+p.id);if(p.fireControl)noWindowRange(refStruct,v0);return;}
-  const size=p.skinSize||a.size,scale=p.d/Math.max(...size),r=(p.yaw||0)*Math.PI/180,rigid=p.placement?.mode==='direct'&&p.placement.parentStructureId!=null,v0=refStruct.n;
+  const size=p.skinSize||a.size,scale=p.d/Math.max(...size),r=(p.yaw||0)*Math.PI/180,rigid=C.seatedOnBody(p),v0=refStruct.n;
   appendReference(refStruct,p.skinAsset,v=>{const x=v[0]*size[0]*scale,y=v[1]*size[1]*scale,z=v[2]*size[2]*scale;return rigid?C.worldStruct(p,[x,y,z]):C.add(p.c,[x*Math.cos(r)-z*Math.sin(r),y,x*Math.sin(r)+z*Math.cos(r)]);});
   if(p.k==='sensor'||C.FITS[p.k]||p.fireControl)noWindowRange(refStruct,v0);
  };
