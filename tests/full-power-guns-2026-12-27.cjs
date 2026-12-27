@@ -5,11 +5,12 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),vm=require('node:vm');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root),TT=C.TT;
 const near=(a,b,e,m='')=>assert.ok(Math.abs(a-b)<=Math.abs(b)*e,`${m} ${a} vs ${b}`),plain=x=>JSON.parse(JSON.stringify(x));
-const {loadGas}=require('./helpers/store-gas.cjs');
-// A 500 m hull with a reactor and guns of one kind in a row on its deck; engines aft when asked for.
-function ship(guns,{kind='triple40',charge=0,main=false}={}){
- const s=C.newShip({L:500,W:300,H:160,plan:'rect',sec:'rect'},'Taps');s.parts=[{id:1,k:'gen',d:130,c:[250,80,0]},{id:3,k:'fuel',d:40,c:[100,80,0]}];if(charge)s.parts.push({id:4,k:'zoneCharge',c:[380,60,0],s:[charge,60,60]});
- s.fits=Array.from({length:guns},(_,i)=>({id:10+i,k:kind,p:[60+i*42,160,0],a:2,ped:0,base:0,low:0,float:false,...(main?{gunRole:'main'}:{})}));s.nextId=40;loadGas(C,s,64000);C.syncCompartments(s);assert.equal(C.enableSurfaceMode(s,true).ok,true);C.settleDeckHeat(s,6);return s;}
+// A 500 m hull with a reactor, converters for all its output and guns of one kind in a row on its deck; the first 12 m hold the charge when asked for, the space past x 330 m the laser gas.
+function ship(guns,{kind='triple40',charge=false,main=false}={}){
+ const s=C.newShip({L:500,W:300,H:160,plan:'rect',sec:'rect'},'Taps');s.parts=[{id:1,k:'gen',d:130,c:[250,80,0]},{id:3,k:'fuel',d:100,c:[125,80,0]}];
+ s.fits=Array.from({length:guns},(_,i)=>({id:10+i,k:kind,p:[60+i*42,160,0],a:2,ped:0,base:0,low:0,float:false,...(main?{gunRole:'main'}:{})}));s.nextId=40;
+ const a=C.zoneSplit(s,1,0,12);if(charge)C.zoneSetKind(s,a.ids[0],'charge');const t=C.zoneSplit(s,a.ids[1],0,330);C.zoneSetKind(s,t.ids[1],'storage');C.zoneSetContents(s,t.ids[1],{gas:1});
+ C.syncCompartments(s);assert.equal(C.enableSurfaceMode(s,true).ok,true);s.deckHeatM3=2.4e5;return s;}
 const made=(...a)=>{const s=ship(...a),S=C.computeStats(s);return {s,S,p:C.fleetProfile(S,'taps',s)};};
 // The ship lies still in the menu's battle and fires at one abeam that takes everything and does not fire back; what it fires (TT/s) after the first seconds.
 function fire(p,seconds,{order={},each=()=>{},from=5}={}){
@@ -21,12 +22,19 @@ test('the same plant gives the same sustained fire whatever the number of guns, 
  const say=JSON.stringify(got);assert.ok(got[0].rated<.5&&got[1].rated<1,'a few guns are rated for less than the plant '+say);
  for(const g of got){assert.ok(g.share>.9,'the guns take the plant '+say);near(g.rate,got[0].rate,.02,'the same fire '+say);near(g.rate,g.design,.05,'as the design screen says '+say);}
 });
-test('a ship under way fires at the guns\' rated power, its engines take what they are ordered, and the guns take the rest; an ordered jump is charged before the rest too',()=>{
- const {p}=made(1),g=p.grid,rated=p.surface.mounts.reduce((q,m)=>q+m.power,0),De=.5*g.P,u=C.fleetUnit('me','taps',{...plain(p),grid:{...plain(g),De}},0);u.pos=[0,0,0];const t={p:{len:100,width:100},pos:[0,1200,3000],yaw:0},s=C.fleetSystems(u);
- const ask=(throttle,jump)=>{u.jump=jump?{}:null;u.noJump=!jump;const d=C.shipCombatPowerDemand(u,{throttle,shields:0,weapons:g.P,weaponFireW:1e30,weaponTarget:t,weaponVolley:1},.25);return d;};
- assert.ok(rated<.3*g.P,'one gun');for(const x of [0,.5,1])assert.ok(ask(x,false),'a demand');
+test('under way the guns keep their rated power, the engines take what they are ordered and the guns take the rest; an ordered jump comes before that rest too',()=>{
+ const {p}=made(1),g=p.grid,rated=p.surface.mounts.reduce((q,m)=>q+m.power,0),De=.5*g.P;assert.ok(rated<.3*g.P,'one gun, rated for little of the plant');
+ const share=(throttle,jump)=>{const u=C.fleetUnit('me','taps',{...plain(p),grid:{...plain(g),De}},0);u.pos=[0,0,0];u.noJump=!jump;if(jump)u.hyperClass=1;const t=C.fleetUnit('t','taps',plain(p),1);t.pos=[0,1200,3000];u.surfaceBanks=Object.fromEntries(p.surface.mounts.map(m=>[m.id,0]));const got=C.shipCombatPowerDemand(u,{throttle,shields:0,weapons:g.P,weaponFireW:1e30,weaponTarget:t,weaponVolley:1},.25);return got.weapons/g.P;};
+ const still=share(0,false),half=share(.5,false),full=share(1,false),jump=share(0,true),say=JSON.stringify({still,half,full,jump,rated:rated/g.P});
+ assert.ok(still>.95,'at rest all of it '+say);near(half-full,.25,.02,'each half of the throttle takes its quarter '+say);assert.ok(half>=.95-.25&&half<=still-.25,'and no more '+say);near(jump,rated/g.P,.02,'a jump being charged leaves the rated power '+say);
 });
 test('the store pours out in burstS through the main guns, whatever their number, on top of the plant; then the plant alone fires',()=>{
- const got=[1,4].map(n=>{const {s,S,p}=made(n,{charge:40,main:true});let empty=null;const r=fire(p,C.MAIN_FEED.burstS+20,{order:{mainFeed:'auto'},each:(u,t)=>{if(empty==null&&!(u.mainStore>0))empty=t;}}),b=C.gunBurst(s,S);return {n,empty,b,tt:p.mainStore.tt};});
- console.log(got);
+ for(const n of [1,4]){const {s,S,p}=made(n,{charge:true,main:true}),b=C.gunBurst(s,S);let empty=null,first=null,burst=0,after=0,k=0;
+  const r=fire(p,C.MAIN_FEED.burstS+14,{each:(u,t)=>{const f=u.surfaceLastFire?.spent||0;if(first==null&&u.mainFeeding)first=t;if(first!=null&&empty==null&&u.mainStore<1e-6*p.mainStore.tt)empty=t;if(first!=null&&t>first+2&&empty==null)burst+=f;if(empty!=null&&t>empty+2){after+=f;k++;}}});
+  const say=JSON.stringify({n,first,empty,left:r.u.mainStore,gas:r.u.laserGas,burst:burst/(empty-first-2),after:after/(k*.25),b});near(empty-first,C.MAIN_FEED.burstS,.05,'emptied '+say);near(burst/(empty-first-2),b.tt,.06,'the design screen\'s figure '+say);near(after/(k*.25),b.sustained,.06,'afterwards the plant\'s '+say);assert.ok(r.u.ht.qJ/r.u.ht.capacityJ<=C.HEAT.gunStart+.02,'no overheating '+say);}
+});
+test('where the cooling cannot follow, the store pours out slower, the ship does not overheat and its fire does not collapse',()=>{
+ const {s,S,p}=made(4,{charge:true,main:true}),alone=C.gunSustained(s,S).tt,flow=C.gunBurst(s,S).tt;p.heat={...p.heat,capacityJ:p.heat.capacityJ*.1,dis:p.heat.dis.map(d=>({...d,cap:d.cap*.2}))};const rates=[];let top=0,sum=0,k=0;
+ fire(p,60,{each:(u,t)=>{sum+=u.surfaceLastFire?.spent||0;if(++k===20){if(t>5)rates.push(sum/5);sum=0;k=0;}top=Math.max(top,u.ht?.qJ/u.ht?.capacityJ);}});
+ const say=JSON.stringify({alone,flow,rates,top});assert.ok(rates.reduce((a,b)=>a+b)/rates.length>.8*alone&&Math.min(...rates)>.5*alone,'a hot ship loses some of its fire (user 2026-11-28「熱が溜まるごとの損失率の上昇」), not most of it '+say);assert.ok(rates.some(x=>x<.9*flow),'slower than the store could '+say);assert.ok(top<C.HEAT.gunStart+.08,'the heat store stays near where the guns\' losses begin '+say);
 });
