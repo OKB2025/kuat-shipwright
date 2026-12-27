@@ -974,6 +974,21 @@
     "craft": false
    }
   },
+  "ground_shield_gate": {
+   "design": {
+    "sha256": "5ff99be49c972d7cf634e8291c1ca416acbb85bfd336c159379c71eace400831",
+    "jsonSha256": "4fcabc3d93eb425a9286520b13c58e2294083e7c455697b3be0b605538b9d186",
+    "blueprintSha256": "ea2f983e5c601c08179804805ad4b9d0835659bf54a4f8172e769bb00a595c87"
+   },
+   "listing": {
+    "name": "地上シールドゲートステーション",
+    "faction": "any",
+    "len": 428,
+    "cls": "地上施設",
+    "craft": false,
+    "facility": true
+   }
+  },
   "hammerhead": {
    "combat": {
     "sha256": "82bc73de2d7c40c4aa11f9419651c6245847edea7d5643ba37dc99af4a69620d"

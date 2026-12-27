@@ -295,6 +295,12 @@
    "source_sha256": "16ecd018ff28a541a4e708e99e7fb5dfef6553897b037656dce4e811dc1062cd",
    "source_bytes": 230988
   },
+  "ground_shield_gate": {
+   "file": "assets/source/examples/ground_shield_gate.json.gz",
+   "gzip_sha256": "4331bc5a572be4047fb2012d875253a9b797e194bf1dc1972152c7393167c2a0",
+   "source_sha256": "f75398ae8543e1424fd014b6fdedf6846fa9de43fbfaa22759b5a6d758a7b031",
+   "source_bytes": 649508
+  },
   "hammerhead": {
    "file": "assets/source/examples/hammerhead.json.gz",
    "gzip_sha256": "78f429b78a2ad15ab1402f3cdc10b9d0744ed72effcc9eadf6f2117698fc157a",
