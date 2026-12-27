@@ -36,7 +36,7 @@ function walk(sq, from, climb, wade) { const ok = c => sq[c].slope <= climb && s
 // ---------- without land, landing craft and assist ----------
 // The whole course of a battle, second by second (positions to 0.1 mm).
 const f4 = v => typeof v === 'number' ? +v.toFixed(4) : Array.isArray(v) ? v.map(f4) : v;
-const state = b => JSON.stringify([b.time, b.holdT, b.result && [b.result.winner, b.result.reason], b.log.map(l => l.text), b.sides.map(s => [s.lz, s.sorties, s.air.used, s.air.lost, s.vis.size, s.lost]), b.map.objectives.map(o => [o.owner, f4(o.prog)]), b.units.map(u => [u.id, u.n, u.pending, f4(u.hp), f4(u.pos), f4(u.heading), u.order.type, f4(u.cd), f4(u.sup), u.kills, u.landed])]);
+const state = b => JSON.stringify([b.time, b.holdT, b.result && [b.result.winner, b.result.reason], b.log.map(l => l.text.replaceAll('新共和国', '反乱同盟')/* 2026-12-27 the faction's name of that time, which the log lines carry */), b.sides.map(s => [s.lz, s.sorties, s.air.used, s.air.lost, s.vis.size, s.lost]), b.map.objectives.map(o => [o.owner, f4(o.prog)]), b.units.map(u => [u.id, u.n, u.pending, f4(u.hp), f4(u.pos), f4(u.heading), u.order.type, f4(u.cd), f4(u.sup), u.kills, u.landed])]);
 const foes = [...inf(3, '守備'), veh('aat', 2), veh('atst', 1), {kind: 'fort', name: '陣地', obj: 1}];
 const plans = {
  landed: s => ({seed: s, planet: {kind: 2}, sides: [{faction: 'empire', ai: true, role: 'attack', forces: [...inf(5), veh('atat', 2), veh('atst', 3)], lift: null, air: {sorties: 2}}, {faction: 'cis', ai: true, role: 'defend', forces: foes}]}),
