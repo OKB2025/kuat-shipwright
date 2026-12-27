@@ -31,7 +31,7 @@ test('each base quantity works by its factor (Dreadnought parts)',()=>{
  {const p=pick('command'),V=C.partVolume(p),c=C.partCrewBase(s,p),a=C.partCrewBase(s,auto(p));assert.equal(c.role,'command');near(c.n,V*.08,1e-9);near(a.n,V*.04,1e-9);}
  {const p=pick('firecontrol'),V=C.partVolume(p),c=C.partCrewBase(s,p),a=C.partCrewBase(s,auto(p));assert.equal(c.role,'control');near(c.n,V*.08,1e-9);near(a.n,V*.06,1e-9);}
  {const p=pick('gen'),W=C.ratedReactorPower(p),c=C.partCrewBase(s,p),a=C.partCrewBase(s,auto(p));assert.equal(c.role,'engineering');near(c.transferW,W,W*1e-12);rel(c.n,100+W*1.5e-21,1e-12);rel(a.n,20+W*.2e-21,1e-12);}
- {const p=pick('hyper'),W=C.hyperCapacity(p)*C.K.hyperW,c=C.partCrewBase(s,p);rel(c.n,100+W*1.5e-21,1e-12,'hyperdrive: base + its charge');}
+ {const p=pick('hyper'),W=C.hyperCapacity(p)*1e18*.025/(2*57001.057106733206/63409314.81363409)/* 2026-12-27 (expectation changed; user「基準を決め直す」, docs/hyperdrive-baseline-2026-12-27.md): the crew goes by the drive's size, at the former power for it; was C.K.hyperW, 3.2 times that now, which would put the Dreadnought above its 16,000 */,c=C.partCrewBase(s,p);rel(c.n,100+W*1.5e-21,1e-12,'hyperdrive: base + its size');}
  {const p=pick('shield'),c=C.partCrewBase(s,p);assert.equal(c.transferW,0,'the shield generator passes no energy (user 2026-12-11)');assert.equal(c.n,100);}
  {const p=pick('engine'),sp=C.resolveEngineSpec(p,s),c=C.partCrewBase(s,p);rel(c.n,100+sp.ratedInputW*1.5e-21,1e-12,'nozzle: base + its rated input');
   const seen=new Set();C.partCrewBase(s,p,seen);assert.equal(C.partCrewBase(s,{...p},seen).transferW,0,'a drive\'s input is counted once');}

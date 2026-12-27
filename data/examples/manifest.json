@@ -1305,16 +1305,16 @@
   },
   "marauder": {
    "combat": {
-    "sha256": "3406d22b29403c358ecf47e3a3371d2ca61de0e3c6f7b331a744e7ff4d6befc4"
+    "sha256": "b4cbe26e24c6885f8768b1d8d3703125f6681595fb0d30acdf66e630eff8164f"
    },
    "design": {
-    "sha256": "08314437657568ed1278daf57060d1d021548d1f56c63018b1761eeb4f21c024",
-    "jsonSha256": "78baedc0e599891fcfcbdb5f5d275f37d9dc6a3b46b7e82c442e8ad4e9b86ee4",
-    "blueprintSha256": "9b7c1164a0862764cd287074ca9cd4a9b973a2841123d4758df1d62de7875fde"
+    "sha256": "679a6d895aa6dd9fc7f4f37f3d3155136f84d06eca432ca99f01f6733ffff689",
+    "jsonSha256": "b3e856826b567fd3733ef0f959680ef607cfba3a4b94fddf8a6e156740b082af",
+    "blueprintSha256": "2cb9967bd946965ee42e4dab61a41f4599f3bd674bdc6809b38f1698cdeee6e5"
    },
    "prepared": {
-    "sha256": "cd0f456755dd3591f153cf8814e76c2b4cea82cdb91e1c69cfeda7218b6512d6",
-    "jsonSha256": "4d7a7829956d65dd6c3f5e6416b40481fc5f501d965372c50d9183aeb02dab65"
+    "sha256": "cb950e1cf757b2c7ed4dbac90ed46dcdc8208d60836a930e46daa9a3f5f609a9",
+    "jsonSha256": "7056bedcdb7242b2f1778044f9b8b6a8eef03f36c82f834ab3b40c65bc0f1765"
    },
    "listing": {
     "name": "Marauder-class Corvette",
@@ -1390,16 +1390,16 @@
   },
   "nebulon_b_imperial": {
    "combat": {
-    "sha256": "63286d5a137af5b0762fa511941f2475a24761afff2736f97e5085418630dcda"
+    "sha256": "80e39cd034980a33780a39e4098af7165be3ac1153b671ff829d49339452f6ea"
    },
    "design": {
-    "sha256": "b56782d7f02f96a1784c6da3c2b63b623f37bf7d8ae11352495c68de2a477766",
-    "jsonSha256": "8dffd69011cf19e900f5d8e5151612004a88a79bfe093da17bbc037a92641ecd",
-    "blueprintSha256": "4e0ee86d4c4b5d5c504ea83744df2d084172a49423bcb3eeb152111977fc1959"
+    "sha256": "68a53b3d97b4c3f45d1b10fc05009c4e5cfda4a9c10d83ab78b695a194146f0a",
+    "jsonSha256": "b4fe80717222f403f65305645d6dcb796ef69e9c035b47869b73a29643ca106c",
+    "blueprintSha256": "87f43bef32a6b032d38c4803c99e9078348278957c5bc753c89db344f73742f2"
    },
    "prepared": {
-    "sha256": "96568dd74a49f1cbbf51514146ab3c2643cdac6a2861d8af43d687482b9bd2a8",
-    "jsonSha256": "215c62aa6d3d90626f2e83fdf8b20c3c54fa926dc8ca1664c4a336bbddec47bf"
+    "sha256": "6c97dde54e20a3628ea40ddfbe3f4ea505757f34ce7c3ab876d18ccf4571c5fb",
+    "jsonSha256": "2483649d85412c3aa16fc1d7da8849facf49742a25842032999bbfa85cd03875"
    },
    "listing": {
     "name": "Nebulon-B Escort Frigate (Imperial)",
@@ -1509,16 +1509,16 @@
   },
   "raider_ii": {
    "combat": {
-    "sha256": "b705b0e76c004fe0a8e395600a8e90d61a87a79543334b207528ae3c8fd0a429"
+    "sha256": "a9c81be08003837b64c825728b15fc7e3eed2960574290c052fb503c5bb04517"
    },
    "design": {
-    "sha256": "d7714e43ef2482afa54a7be2525f67fcbe9d8c53bb4db9e85674a76e6774101b",
-    "jsonSha256": "a8600a93f42beb05798e3726cb1ca56aad306f7cebfcfd0ddeb3d7fe9849f5c6",
-    "blueprintSha256": "0e84253e524101fee2e26e841362ade7d70d79ec6d9fe1712f1191c5d6ba568a"
+    "sha256": "97594521c0577d29dedca557a796a77529e8d38cbf9da040c999cc787b5782a7",
+    "jsonSha256": "4c8b117844126f783042e65e49a54cd3157bac5b65c289126c88539cbfacc6af",
+    "blueprintSha256": "83d72d49fa10be9f37979deb67138753ce63cc5cbc19b112dd9c56e60fb8cd38"
    },
    "prepared": {
-    "sha256": "4dbeaaabf3c4a70da1620504ae3bb2a733e6d081c8cf27915eb7564b47c3754b",
-    "jsonSha256": "42a0ea93fcd4b8ceff821e3754c9bb5389580981351518e101638b55b0efd544"
+    "sha256": "bfdb6e12131c8834693679463fff0774c2c6f082a0f4946a439f34799886aea2",
+    "jsonSha256": "ae7a15ce584a6d19c078bf9189c1a409f2d8b114efe21f8e0e2aacba03d69e8c"
    },
    "listing": {
     "name": "Raider II-class Corvette",
@@ -2013,16 +2013,16 @@
   },
   "vigil": {
    "combat": {
-    "sha256": "dd0e9059f0ebd8e6b7719afd4228524124ad35ab29f3eb03d8d7e8ef81ee7a75"
+    "sha256": "d5a2374eedf57a9492c1ffac7d32ab65c322cd29c36624f94df5bc471de86068"
    },
    "design": {
-    "sha256": "60e0eab6b997d3f15e178b209384eeef2ae5e607da7c3cef31bc9e7387bccca4",
-    "jsonSha256": "15fdb5dde9e75352d9840adfad1a58543dd619637b92beb44617de700c1e37bb",
-    "blueprintSha256": "6ce43f28e377fada0e0f05fc09f1cb0116bc5813aa3c388176ff788180393d79"
+    "sha256": "93116f91ad66baf94c6732d36638b2f2a56d661d98c5b3c82b579d869260c91a",
+    "jsonSha256": "3ae65f3d818b5cafdabc10cd34a21d7675fe2362c3244c9cceffb847f6bdd0ed",
+    "blueprintSha256": "365b975de9376845c4862d5fd8147e959336506a7311f40f847ea94ea7310046"
    },
    "prepared": {
-    "sha256": "a8d5a2550cb15b368e6761a28765d96fd5577120dc2b3096e4fea68574c90943",
-    "jsonSha256": "0a9ff803797b59c783903a65c1e247e15650b6051a278b283521f52c96d6672e"
+    "sha256": "7b26eea0ce786d1d0fe6d2276b101bc833eb262cefae0d30095e2364de84967a",
+    "jsonSha256": "a7530ad2f7800dfe7ccf01bd0bf3624b8aa4d65f6e2af29a711ca030261bc470"
    },
    "listing": {
     "name": "Vigil-class Corvette",
