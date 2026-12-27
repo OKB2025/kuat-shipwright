@@ -41,6 +41,13 @@ test('one part: its own price and hands only',()=>{
  rel(d1.power*(1-C.weaponWasteFrac(d1)),d0.power*(1-w0));f.techGen=6;const d6=C.fitSpec(f);assert.ok(C.weaponWasteFrac(d6)>=0&&C.weaponWasteFrac(d6)<w0);rel(d6.power*(1-C.weaponWasteFrac(d6)),d0.power*(1-w0));
 });
 
+test('the projectors of a planet\'s shield are machines like it: a generation changes their energy and hands; several share the draw, each by its own',()=>{
+ const F=C.TECH_FACTORS.field,put=(k,gs)=>({parts:gs.map((g,i)=>({id:i+1,k,c:[0,0,0],d:20,room:[20,20,20],...(g?{techGen:g}:{})})),fits:[]});
+ for(const [k,W] of [['gateProj',C.GATE.gateW],['planetProj',C.GATE.planetW]]){assert.equal(C.techGenKind({k}),'field');assert.deepEqual(plain(C.techGenUses(put(k,[0]).parts[0])),{crew:true,power:true});
+  assert.equal(C.gatePowerW(put(k,[0,0,0])),W,'without one the draw is what it was');rel(C.gatePowerW(put(k,[1])),W*F.power[0]);const two=put(k,[1,6]);rel(C.gatePowerW(two),W*(F.power[0]+F.power[5])/2);rel(two.parts.reduce((n,p)=>n+C.gateDeviceW(two,p),0),C.gatePowerW(two));
+  const a=put(k,[0]),b=put(k,[6]);rel(C.designPartCrew(b,b.parts[0],false)/C.designPartCrew(a,a.parts[0],false),F.crew[5]);}
+ assert.equal(C.techGenKind({k:'gateControl'}),'control');assert.deepEqual(plain(C.techGenUses({id:1,k:'mooring',c:[0,0,0],d:20})),{crew:true,power:false});
+});
 test('a gravity well projector is a machine like the shield: a generation changes its energy, its price and its hands, not its reach',()=>{
  for(const k of ['gravityWell','gravityWellNew']){const p={id:1,k,c:[0,0,0],d:20},own={parts:[p],fits:[]};assert.equal(C.techGenKind(p),'field');assert.deepEqual(plain(C.techGenUses(p)),{crew:true,power:true});
   for(const g of [1,6]){const q={...p,techGen:g},F=C.TECH_FACTORS.field;rel(C.gravityWellPowerW(q)/C.gravityWellPowerW(p),F.power[g-1]);rel(C.designPartCrew(own,q,false)/C.designPartCrew(own,p,false),F.crew[g-1]);assert.equal(C.gravityWellFigures({parts:[q]}).radiusM,C.gravityWellFigures(own).radiusM);}}

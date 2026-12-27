@@ -24,7 +24,7 @@ const sourceShips=new WeakMap();
 function exampleDesign(C,key){let m=sourceShips.get(C);if(!m)sourceShips.set(C,m=new Map());if(!m.has(key))m.set(key,C.buildDesign(key));return m.get(key);}
 const isExample=(C,key)=>C.exampleSourceKeys().includes(key);
 // 2026-12-27 A ground vehicle of 60 m and more (AT-SP) is no ship either: a saved design only, so no fleet is offered it and its figures as a ship are not shipped.
-const isCraftExample=(C,key)=>{const d=exampleDesign(C,key);return d.shipClass==='vehicle'||C.isCraft(d);};
+const isCraftExample=(C,key)=>{const d=exampleDesign(C,key);return d.shipClass==='vehicle'||d.shipClass==='facility'/* 2026-12-27 a building on the ground */||C.isCraft(d);};
 const isShipExample=(C,key)=>isExample(C,key)&&!isCraftExample(C,key);
 function exampleKeys(C,data){return C.exampleSourceKeys().filter(key=>!isCraftExample(C,key));}
 // The first catalogue row of a ship that has none yet: its name and faction as the design gives them.
