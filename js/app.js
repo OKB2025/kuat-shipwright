@@ -11622,7 +11622,7 @@ function trialHyperImpact(u,w,f,foe){
  const B=trial.battle;if(!u?.p||!foe||foe.dead||!B?.b)return 0;
  const p=trialApplyT(B.E,tv.sub(w,B.O)),h=trialApplyT(B.E,f),keep=u===B.me?null:{pos:u.pos,yaw:u.yaw};u.pos=p;u.yaw=Math.atan2(h[2],h[0]);
  if(!keep&&!B.result){u.hyperImpact={by:foe.id,vn:R.HYPER_SPACE.impact};return 0;}/* (after the battle's result spaceStep runs no fleetTick: then given here, as an escort's; physics review 2026-12-04) */
- const c={a:u,z:foe,point:tv.scale(tv.add(p,foe.pos),.5),vn:R.HYPER_SPACE.impact,ma:C.hullMass(u),mz:C.hullMass(foe)},iu=C.combatIncoming(),iz=C.combatIncoming(),tt=C.hullImpact(iu,u,foe,c)+C.hullImpact(iz,foe,u,c);
+ const c={a:u,z:foe,point:tv.scale(tv.add(p,foe.pos),.5),n:h.slice()/* 2026-12-27 it ran in along its own heading */,vn:R.HYPER_SPACE.impact,ma:C.hullMass(u),mz:C.hullMass(foe)},iu=C.combatIncoming(),iz=C.combatIncoming(),tt=C.hullImpact(iu,u,foe,c)+C.hullImpact(iz,foe,u,c);
  const ctx={time:B.b.time||0,damage:SPACE_RULES.damage??1,rand:Math.random,scene:()=>({units:B.b.units||[],missiles:B.b.missiles||[]}),ev:(x,text)=>spaceLog(text,x),sunk:(x,why)=>spaceLog(`撃沈（${why}）`,x),out:(x,why)=>spaceLog(`戦闘不能（${why}）`,x)};
  C.combatResolve(ctx,u,iu,0,C.fleetSystems(u));C.combatResolve(ctx,foe,iz,0,C.fleetSystems(foe));
  if(keep)Object.assign(u,keep);return tt;
