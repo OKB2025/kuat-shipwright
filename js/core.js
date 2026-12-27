@@ -29322,7 +29322,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
    u.maneuver=0;u.turnUse=0;u.turnK=0;continue;/* v27 the hyperdrive moves the ship; the engines idle */
   }
   // Disabled: the planet pulls it down until it burns up (C.hullFall), unless a beam holds it.
-  if (u.out) { u.engF=0;u.maneuver=0;u.turnUse=0;u._fallTime=w.time;if(u.towedBy||u.boarding){u.lift=Math.max(u.lift??1,1e-3);continue;}/* v30 held by a beam or with a ship fast alongside: it does not fall, and is not counted shot down while held (regression review 2026-11-19) */if(sysNoBody(w,sys)){{const motion=C.integratePropulsionMotion(u,u.velocity||[0,0,0],[0,0,0],dt);u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);}continue;}/* 2026-12-02 no body to fall to: it drifts on, slowed as a ship with its engines out is (physics review: it stood still, its speed kept) */if(C.planetFall(u,dt,sysPlanet(w,sys),w.rand)||u.lift<=0)lostToGravity(w,sys,u);continue; }
+  if (u.out) { u.engF=0;u.maneuver=0;u.turnUse=0;u._fallTime=w.time;if(u.towedBy||u.boarding||w.campaign?.stopped&&u.id===w.campaign.unknown/* the ship the campaign wants whole keeps its lifts */){u.lift=Math.max(u.lift??1,1e-3);continue;}/* v30 held by a beam or with a ship fast alongside: it does not fall, and is not counted shot down while held (regression review 2026-11-19) */if(sysNoBody(w,sys)){{const motion=C.integratePropulsionMotion(u,u.velocity||[0,0,0],[0,0,0],dt);u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);}continue;}/* 2026-12-02 no body to fall to: it drifts on, slowed as a ship with its engines out is (physics review: it stood still, its speed kept) */if(C.planetFall(u,dt,sysPlanet(w,sys),w.rand)||u.lift<=0)lostToGravity(w,sys,u);continue; }
   C.liftStep(u,dt);if(u.fall&&u.lift>=1)u.fall=null;
   if(C.powerFactor(u,'engine')<=0||C.powerFactor(u,'reactor')<=0){const motion=C.integratePropulsionMotion(u,u.velocity||[0,0,0],[0,0,0],dt);u.engF=0;u.maneuver=0;u.turnUse=0;u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);continue;}
   const load = u.tractor?.lock ? (() => { const t = byId.get(u.tractor.target); return t ? u.info.mass / Math.max(1, u.info.mass + (t.info?.mass || 0)) : 1; })() : 1;
@@ -29618,7 +29618,7 @@ function battleTick(w, sys, dt) {
  for (const u of us) if (u.tractor) tractorTick(w, u, dt);
  // --- missiles: launch, flight, point defence, impact
  for (const u of us) {
-  const eligible=!u.manual&&!u.out&&!u.warp&&!C.hyperspaceCommitted(u.jump)&&u.order.fire!==false&&(u.p.msl>0||u.p.imsl>0),mods=u.p.modules||[],total=mods.filter(m=>m.k==='launcher').length;
+  const eligible=!u.manual&&!u.out&&!u.warp&&!C.hyperspaceCommitted(u.jump)&&u.order.fire!==false&&(u.p.msl>0||u.p.imsl>0)&&!(w.campaign?.unknown&&u.side===0)/* the ship is wanted whole: ours keep their torpedoes in the tubes */,mods=u.p.modules||[],total=mods.filter(m=>m.k==='launcher').length;
   let t=null;
   if(eligible){const o=effectiveOrder(u,w),want=commandedTarget(w,u,o),reach=C.missileMaxRange(u),missileFoes=us.filter(x=>x.side!==u.side&&!x.warp&&C.fleetEffective(x)/* 2026-12-04 as the guns: a ship without power is still a target */&&known(w,u.side,x,4)&&len(sub(x.pos,u.pos))<=reach);
    t=want&&byId.has(want.id)&&want.side!==u.side&&!want.warp&&known(w,u.side,want,4)&&len(sub(want.pos,u.pos))<=reach?want:forwardTarget(missileFoes,u,u.firingAt);}
@@ -30916,7 +30916,7 @@ function sceneOf(w, sys) {
 function combatCtx(w, sys) {
  const ctx = {rand: () => w.rand(), time: w.time, damage: RULES.damage, scene: () => sceneOf(w, sys)/* S-15 what the automatic refill looks round at */,
   ev: (u, text) => blog(w, sys, u.name + '：' + text, u),
-  sunk: (u, why) => shipLost(w, sys, u, `${u.name}：撃沈（${why}）`, `${u.name} 撃沈（${why}）`),
+  sunk: (u, why) => campaignKeep(w, u) || shipLost(w, sys, u, `${u.name}：撃沈（${why}）`, `${u.name} 撃沈（${why}）`),
   out: (u, why) => { blog(w, sys, `${u.name}：戦闘不能（${why}）`, u); event(w, `${u.name} 戦闘不能（${why}）`, {side: u.side, sys}); },
   hit: (u, rec) => { if (w.onHit) w.onHit(u, rec, sys); }};
  return w.exercise ? Object.assign(ctx, exerciseCtx(w, sys)) : ctx;
@@ -31261,7 +31261,7 @@ function supplyTick(w, dt) {
   supplyHarass(w, sd, st);const memo = new Map();
   const asks = [];let want = 0, need = 0, got = 0, lost = 0;
   for (const u of w.units.values()) {
-   if (u.side !== sd.id) continue;if (!alive(u) || u.sys == null || u.jump) { u.supplyNeed = null; continue; }
+   if (u.side !== sd.id) continue;if (!alive(u) || u.sys == null || u.jump || w.campaign?.base && !u.moored/* the campaign's return: what the exercise used up is taken in at the base's berth */) { u.supplyNeed = null; continue; }
    const ln = sp.lines.get(u.sys), nd = supplyNeeds(w, u, ln);u.supplyNeed = nd;if (!nd.total) continue;need += nd.total;
    if (sp.convoy) { if (w.battles.has(u.sys) || u.convoy) continue; const pool = ln?.home ? 'store' : sp.dump.has(u.sys) ? u.sys : null; if (pool == null) continue; const take = Math.min(nd.total, Math.max(5, unitSupplyOf(u) * SUPPLY.intake) * st); asks.push({u, nd, take, pool}); want += take; continue; }
    if (!ln || w.battles.has(u.sys)) continue;
@@ -32708,8 +32708,10 @@ const CAMPAIGN_STAGE_INFO = Object.freeze({
  assign: {name: '司法軍実験任務群への着任', note: 'シャトルから4隻を見て回り、旗艦に着艦する', ready: true},
  helm: {name: '操艦とハイパードライブ', note: '旗艦を動かし、星系図で演習宙域へ向かう', ready: true},
  mock: {name: '第55任務群との模擬戦', note: 'ドレッドノート級4対4。演習出力で戦い、撃破認定で止まる', ready: true},
- dock: {name: '基地への入港と補給'}, refit: {name: '議長予算による改修設計'}, yard: {name: '2隻の工廠送りと交代艦の編入'}, ground: {name: '陸戦部隊の演習'}, patrol: {name: '境界宙域の哨戒'},
- capture: {name: 'ミュニフィセント級の拿捕'}, newbuild: {name: '新造艦の設計と予算要求'}, arms: {name: '兵装・エンジン・地上車両の設計'}, station: {name: 'バトルステーションと3D設計'}, free: {name: '自由任務'}});
+ dock: {name: '基地への入港と補給', note: '軌道基地に係留し、演習で使った分を補給する', ready: true},
+ refit: {name: '議長予算による改修設計', note: '議長の特別予算でドレッドノート級の格納庫と砲を増やし、トラクター・ビームを載せる', ready: true},
+ yard: {name: '2隻の工廠送りと交代艦の編入', note: '改修に出す2隻を選んで予算を承認し、交代の2隻を任務群に加える', ready: true}, ground: {name: '陸戦部隊の演習', note: '2個中隊とAT-TEを降ろし、航空支援を呼んで目標を奪う', ready: true}, patrol: {name: '境界宙域の哨戒', note: '星系図に引かれた道筋をたどり、経由点を1つずつ回る', ready: true},
+ capture: {name: 'ミュニフィセント級の拿捕', note: '警告に撃ち返してきた国籍不明艦を沈めずに止め、陸戦隊で奪って連れ帰る', ready: true}, newbuild: {name: '新造艦の設計と予算要求', note: 'ルーサン体制の制限の中で新しい艦を設計し、査定に合わせて直してから発注する', ready: true}, arms: {name: '兵装・エンジン・地上車両の設計', note: 'ウォーカーの砲身と装甲、新造艦のエンジンを自分で作り変えてみる', ready: true}, station: {name: 'バトルステーションと3D設計', note: '国境を守るステーションを組み、3Dデータの形を取り込む', ready: true}, free: {name: '自由任務', note: '新造艦を加えた任務群で好きな任務に出る', ready: true}});
 // The opening (PLAN-019, 020). ★ ours: the ships' names, the fighters aboard (the spec asks for craft but names none: the Z-95, twelve a ship), how far apart the
 // two groups stand when the exercise begins (stand, m) and how long it may last (limit, s; then the side with more left wins: Rts.checkResult).
 const CAMPAIGN_OPENING = Object.freeze({region: 'kuat', seed: 13, design: 'dreadnaught_vwing', paint: '', wing: Object.freeze({example: 'clone_z_95_remodel', n: 12}), stand: 60000, limit: 600,
@@ -32746,18 +32748,24 @@ function campaignAdvance(st, stage = st.stage) { if (stage !== st.stage) return 
 // The world of a stage: our group in the home system (assign, helm) or on the exercise ground (mock), the 55th waiting on that ground, its commander idle and
 // every gun silent until the exercise begins (campaignBegin). designOf(row): the design of a ship of the fleet, {key, name, p, info}.
 function campaignWorld(st, stage, designOf) {
- const O = CAMPAIGN_OPENING, M = campaignMap(), own = normalizeFleet(st.fleet), foe = campaignOrbat(O.foe), at = stage === 'mock' ? M.field : M.home, sides = [own, foe].map(ob => battleOrbat(ob, null, designOf));
+ const O = CAMPAIGN_OPENING, P = CAMPAIGN_PATROL, M = campaignMap(), patrol = stage === 'patrol' || stage === 'capture', route = patrol ? campaignRoute(M) : null;if (route) { M.field = route[route.length - 1]; M.stop = route[route.length - 2]; }
+ const own = normalizeFleet(st.fleet), foe = patrol ? normalizeFleet({ctgs: [{name: P.side, tgs: [{name: P.side, formation: 'abreast', ships: [{key: P.design, name: P.ship, customName: true, air: []}]}]}]}) : campaignOrbat(O.foe), at = stage === 'mock' || stage === 'capture' ? M.field : M.home, dock = stage === 'dock';
+ if (dock) { const B = CAMPAIGN_DOCK, q = normalizeFleet({ctgs: [{name: B.name, tgs: [{name: B.name, formation: 'abreast', ships: [{key: B.design, name: B.name, customName: true, air: []}]}]}]});own.ctgs.push(...q.ctgs.map(c => ({...c, id: 'base-' + c.id, tgs: c.tgs.map(t => ({...t, id: 'base-' + t.id, ships: t.ships.map(s => ({...s, id: 'base-' + s.id}))}))}))); }
+ const sides = [own, foe].map(ob => battleOrbat(ob, null, designOf));
  sides.forEach((o, i) => { for (const c of o.ctgs) for (const t of c.tgs) t.deploy = {sys: i ? M.field : at}; });
  const designs = new Map();for (const ob of [own, foe]) for (const c of ob.ctgs) for (const t of c.tgs) for (const sh of t.ships) { const d = designOf(sh); if (d) designs.set(d.key, {key: d.key, name: d.name, p: d.p, info: d.info}); }
- const w = createWorld({seed: O.seed, region: O.region, sector: M.sector, convoyMode: false, designs: [...designs.values()], sides: [{faction: 'republic', name: O.own.name, ai: false, start: M.home}, {faction: 'republic', name: O.foe.name, ai: false, start: M.field}], fleets: sides});
- w.campaign = {stage, home: M.home, stop: M.stop, field: M.field};
+ const w = createWorld({seed: O.seed, region: O.region, sector: M.sector, convoyMode: false, designs: [...designs.values()], sides: [{faction: 'republic', name: O.own.name, ai: false, start: M.home}, {faction: patrol ? 'cis' : 'republic', name: patrol ? P.side : O.foe.name, ai: false, start: M.field}], fleets: sides});
+ w.campaign = {stage, home: M.home, stop: M.stop, field: M.field, ...(route ? {route, unknown: campaignFoe(w)[0].units[0]} : {})};
+ if (patrol) { w.mode = 'campaign'/* one ship out of the fight is not the end of the stage (checkResult) */; for (const u of w.units.values()) if (u.side === 0) u.troops = Math.max(u.troops || 0, Math.min(P.troops, u.info?.troopCap || P.troops)); if (![...w.units.values()].some(u => u.side === 0 && u.p.trac > 0)) { const u = w.units.get(campaignOwn(w)[0].flag); u.p = {...u.p, trac: 1}; }/* a group without a refit in it: the flagship's docking beam has to do */ }
+ if (dock) { const b = [...w.units.values()].find(u => u.side === 0 && u.p.berths?.length);if (b) { w.campaign.base = b.id;campaignBerth(w); } }
+ if (patrol) campaignWorn(campaignUnknown(w));
  if (stage === 'mock') campaignStand(w);else campaignAway(w);
  for (const u of w.units.values()) u.order = {...u.order, fire: false};
  for (const x of w.wings.values()) x.order = {type: 'standby'};
- w.sides[0].contacts.clear();campaignReported(w);supplyLines(w);
+ w.sides[0].contacts.clear();if (!patrol) campaignReported(w);supplyLines(w);
  return w;
 }
-const campaignOwn = w => [...w.groups.values()].filter(g => g.side === 0), campaignFoe = w => [...w.groups.values()].filter(g => g.side === 1);
+const campaignOwn = w => [...w.groups.values()].filter(g => g.side === 0 && !(w.campaign?.base && g.units.includes(w.campaign.base))), campaignFoe = w => [...w.groups.values()].filter(g => g.side === 1);
 // Until our group comes, the 55th is not worked out: four idle ships cost as much of the clock as the player's own (measured 2026-12-27: 6,400 ticks, 39 s with
 // them against 11 s without). Its ships are held as ships in the rear are (they count as standing, so nobody has won), and the map is told where it waits.
 function campaignAway(w) {
@@ -32777,7 +32785,7 @@ function campaignStand(w) {
  return true;
 }
 // Between the jumps the drives are charged from the station's plant (★ ours: from their own reactors these ships need some 49 minutes each time).
-function campaignCharge(w) { for (const g of campaignOwn(w)) if (g.sys != null && !g.transit && !g.spool) for (const id of g.units) { const u = w.units.get(id); if (alive(u) && C.hyperCharged(u) < 1) u.hyperE = C.hyperUnitNeedJ(u); } }
+function campaignCharge(w) { for (const g of campaignOwn(w)) if (g.sys != null && !g.transit && !g.spool) for (const id of g.units) { const u = w.units.get(id); if (!alive(u)) continue;u.hyperTowKg = hyperTowMassKg(w, u)/* a ship in tow asks for more */;if (C.hyperCharged(u) < 1) u.hyperE = C.hyperUnitNeedJ(u); } }
 // The exercise begins: guns free, wings at their commanders' word, the 55th under the computer, both sides judged (w.exercise).
 function campaignBegin(w) {
  if (w.exercise) return false;const at = w.campaign.field;
@@ -32786,13 +32794,122 @@ function campaignBegin(w) {
  for (const x of w.wings.values()) if (x.order?.type === 'standby') x.order = {type: 'auto'};
  w.sides[1].ai = true;event(w, `${w.sides[0].name}と${w.sides[1].name}の模擬戦を開始`, {sys: at});return true;
 }
+// ---------- the return to the base (PLAN-021) ----------
+// ★ ours: the base (the station a great ship can lie at: docs/golan-gate-2026-12-27.md), how far before it the group comes to a stop (stand, m) and what the exercise has used up (rounds: the share of the missiles left).
+const CAMPAIGN_DOCK = Object.freeze({design: 'golan_m3185', name: 'クワット軌道基地', stand: 7000, rounds: .4});
+const campaignBase = w => w.campaign?.base ? w.units.get(w.campaign.base) : null;
+// The base before the group's bows, one of its berths toward them; the ships' tubes part empty.
+function campaignBerth(w) {
+ const b = campaignBase(w), g = campaignOwn(w)[0], a = g && w.units.get(g.flag);if (!b || !a) return;const c = Math.cos(a.yaw), s = Math.sin(a.yaw), n = b.p.berths[0].n, d = CAMPAIGN_DOCK.stand + b.p.len / 2;
+ b.pos = add(a.pos, [c * d, 0, s * d]);b.yaw = angle(a.yaw + Math.PI - Math.atan2(n[2], n[0]));b.velocity = [0, 0, 0];
+ for (const id of g.units) { const u = w.units.get(id);u.spare = 0/* the spare rounds went first */;(u.p.modules || []).forEach((m, i) => { if (m.k === 'launcher' && u.ammo?.[i] > 0) u.ammo[i] = Math.floor((m.stock || 0) * CAMPAIGN_DOCK.rounds); }); }
+}
+const campaignSupplied = (w, u) => u?.moored?.phase === 'held' && C.dockNeed(u) <= C.DOCK.full;
+// ---------- a new ship: the request, the assessment and the order (PLAN-024) ----------
+// ★ ours (the spec leaves the figures open): what the Ruusan Reformation allows a new warship here (length, m; all guns together in one volley, TT: the Dreadnought in service is 600 m), and how the
+// Senate assesses a request: the three answers' chances before the war (p), the share of the sum each grants, and what the record moves them by (win, lose: the exercise; prize: the ship brought home;
+// lost: a ship lost on the patrol). In war the Senate is freer (war).
+const CAMPAIGN_BUILD = Object.freeze({length: 700, volley: 260, guns: 4,
+ tiers: Object.freeze({full: Object.freeze({name: '満額承認', share: 1, p: .35}), slight: Object.freeze({name: 'やや減額', share: .92, p: .45}), heavy: Object.freeze({name: '大幅減額', share: .8, p: .2})}), win: .1, lose: -.1, prize: .15, lost: -.05, war: .2});
+function campaignOdds(st) {
+ const K = CAMPAIGN_BUILD, f = st.flags || {}, m = f.mock?.winner === 0 ? K.win : f.mock?.winner === 1 ? K.lose : 0, p = f.capture ? K.prize + K.lost * Math.max(0, f.capture.ships - f.capture.back) : 0, k = m + p + (st.war ? K.war : 0);
+ const full = clamp(K.tiers.full.p + k, .05, .9), heavy = clamp(K.tiers.heavy.p - k * .6, .02, .8);return {full, slight: Math.max(0, 1 - full - heavy), heavy};
+}
+// The answer is drawn once and kept with the project: a design changed afterwards is held against the same sum.
+function campaignAssess(st, d, build, rand = Math.random) {
+ if (!d || d.grant != null || !(build > 0)) return d || null;const o = campaignOdds(st), x = rand();d.tier = x < o.full ? 'full' : x < o.full + o.slight ? 'slight' : 'heavy';d.asked = build;d.grant = Math.round(build * CAMPAIGN_BUILD.tiers[d.tier].share);return d;
+}
+// What a design breaks of the law; it holds whatever sum is granted.
+const campaignBreaks = m => [...(m.length > CAMPAIGN_BUILD.length + 1e-6 ? ['length'] : []), ...(m.volley > CAMPAIGN_BUILD.volley + 1e-6 ? ['volley'] : [])];
+function campaignOrderBuild(st, d, m) {
+ if (!d?.done || d.grant == null) return {ok: false, why: '予算がまだ承認されていません'};if (d.ordered) return {ok: false, why: 'この設計はもう発注済みです'};
+ if (campaignBreaks(m).length) return {ok: false, why: 'ルーサン体制の制限を超えています'};if (m.build > d.grant) return {ok: false, why: '設計の建造費が承認額を超えています'};
+ d.ordered = true;d.cost = m.build;st.yard.push({kind: 'newbuild', id: 'newbuild', design: {key: d.key, name: d.name}, cost: m.build, back: 'free'});return {ok: true};
+}
+// The new ship is finished: it joins the first task group under a name of its own ★ ours. Nothing happens the second time.
+function campaignDeliver(st) {
+ const y = st.yard.find(y => y.kind === 'newbuild'), t = st.fleet.ctgs[0]?.tgs[0];if (!y || !t) return null;const b = campaignOrbat({name: '', ships: ['アウローラ']}).ctgs[0].tgs[0].ships[0];
+ t.ships.push({...b, id: 'newbuild1', src: y.design.key, key: y.design.key, air: []});st.yard = st.yard.filter(q => q !== y);return {name: b.name, design: y.design.name};
+}
+// ---------- the patrol and the ship without a flag (PLAN-023) ----------
+// ★ ours (the spec leaves them open): the way (three branch lanes out to a barren system, each a stop), how far off the unknown ship lies (stand, m), that it is a ship pressed into service, with a part of
+// its crew aboard (crew) and a part of its gun mounts in order, the heaviest being out (guns): whole it destroys two Dreadnoughts before it is beaten (measured 2026-12-27); the shield below which it is taken for disabled (shield, the boarding rule's own), and the marines aboard our ships (troops, a company for each 144).
+const CAMPAIGN_PATROL = Object.freeze({legs: 3, design: 'munificent', side: '国籍不明', ship: '国籍不明艦', stand: 14000, crew: .25, guns: .2, shield: .25, troops: 576});
+// The way of the patrol, from the home system: the systems to stop at, the last of them on the border. By what they are, not by their names or numbers.
+function campaignRoute(M = campaignMap()) {
+ const S = M.sector;let best = null;
+ for (const s of S.systems) { if (s.kind !== 'barren' || s.trunk || s.major || s.id === M.field) continue;const r = routePath(S, M.home, s.id);if (r?.legs?.length !== CAMPAIGN_PATROL.legs || r.legs.some(e => e.kind !== 'branch')) continue;const cost = routeCost(S, M.home, s.id);if (!best || cost < best.cost) best = {cost, path: r.path.slice(1)}; }
+ return best?.path || [M.stop, M.field];
+}
+const campaignUnknown = w => w.campaign?.unknown ? w.units.get(w.campaign.unknown) : null;
+// The heaviest guns out before anything is charged for them.
+function campaignWorn(t) { const guns = (t.p.modules || []).map((m, i) => ({m, i})).filter(q => q.m.k === 'weapon' && !q.m.pd).sort((a, b) => (b.m.weaponPowerW || b.m.share || 0) - (a.m.weaponPowerW || a.m.share || 0) || a.i - b.i);for (const q of guns.slice(0, guns.length - Math.max(1, Math.round(guns.length * CAMPAIGN_PATROL.guns)))) t.mods[q.i] = 0;const mounts = t.p.surface?.mounts || [], all = mounts.reduce((n, m) => n + m.capacity, 0), fill = all > 0 ? Math.min(1, (t.energy || 0) / all) : 0;if (mounts.length) { t.surfaceBanks = Object.fromEntries(mounts.map(m => [m.id, t.mods[m.module] === 0 ? 0 : m.capacity * fill]));t.energy = Object.values(t.surfaceBanks).reduce((n, v) => n + v, 0); }/* a gun that is out holds no charge (put out charged, it would all go into the ship as heat) */ }
+// Drawn up off our group's beam, silent, once the group is at the border.
+function campaignMeet(w) {
+ const g = campaignOwn(w).find(x => x.sys === w.campaign.field), t = campaignUnknown(w), a = g && w.units.get(g.flag);if (!a || !t || t.sys != null) return false;const f = w.groups.get(t.group);f.sys = w.campaign.field;t.status = 'ready';delete t.rear;t.sys = f.sys;
+ const c = Math.cos(a.yaw), s = Math.sin(a.yaw), d = CAMPAIGN_PATROL.stand;t.pos = add(a.pos, [c * d * .5 - s * d * .87, 0, s * d * .5 + c * d * .87]);t.yaw = a.yaw + Math.PI;t.velocity = [0, 0, 0];t.hyperE = C.hyperUnitNeedJ(t)/* its reactor is not at the jump charge */;for (const id of t.squads) { const q = w.squads.get(id); if (q) q.sys = t.sys; }
+ orderGroup(w, f.id, {type: 'hold'});t.order = {...t.order, fire: false};campaignShields(w);for (const g of campaignOwn(w)) orderGroup(w, g.id, {type: 'hold', fire: false});for (const u of w.units.values()) if (u.side === 0) u.order = {...u.order, fire: false};return true;
+}
+// Both sides are at battle stations when they meet: shields up and kept up. (Left to itself a ship raises its shield only when it finds an enemy, and one still under way has no power to spare for it for minutes.)
+function campaignShields(w) { for (const u of w.units.values()) { if (!alive(u) || u.sys !== w.campaign.field) continue;u.order = {...u.order, stow: 'deploy'};delete u.stowed;u.shieldRefill = null;if (u.shieldMax > 0) u.shield = u.shieldMax; } }
+// It answers the warning with its guns; ours are free from its first shot on (campaignAnswer).
+function campaignHail(w) { const t = campaignUnknown(w), g = campaignOwn(w)[0], a = g && w.units.get(g.flag);if (!t || !a) return false;w.campaign.hailed = w.time;
+ campaignShields(w);orderGroup(w, t.group, {type: 'attack', target: a.id, fire: true});t.order = {...t.order, fire: true, stow: 'deploy'};for (const x of w.wings.values()) if (x.side === t.side) x.order = {type: 'auto'};return true; }
+function campaignAnswer(w) { if (w.campaign.free) return;w.campaign.free = w.time;for (const g of campaignOwn(w)) { orderGroup(w, g.id, {type: 'hold', fire: true}); for (const id of g.units) { const u = w.units.get(id); u.order = {...u.order, fire: true}; } }for (const x of w.wings.values()) if (x.side === 0 && x.order?.type === 'standby') x.order = {type: 'auto'}; }
+// What is still on its way to a ship that has stopped is lost on it: torpedoes at the stop do not break it up.
+function campaignSpare(w, t) { t.dead = false;t.fate = null;delete t.fateHint;if (t.secLost) t.secLost = [];for (const s of t.sec || []) if (s && Number.isFinite(s.s)) s.s = Math.max(s.s, .3 * (s.max || s.s0 || 1));t.out = '航行不能'; }
+// The ship is wanted whole: what would destroy it, or leave it without engines or shields, puts it out of the fight where it is.
+function campaignStop(w, t) {
+ campaignSpare(w, t);if (w.campaign.stopped) return false;w.campaign.stopped = w.time;for (const m of w.missiles) if (m.sys === t.sys) m.n = 0;/* both sides break off: the torpedoes under way are blown up */t.crew = Math.min(t.crew, Math.round((t.p.crewNeed || t.crew) * CAMPAIGN_PATROL.crew));
+ orderGroup(w, t.group, {type: 'hold', fire: false});event(w, `${t.name} 航行不能`, {side: t.side, sys: t.sys});for (const g of campaignOwn(w)) orderGroup(w, g.id, {type: 'hold', fire: false});for (const u of w.units.values()) if (u.side === 0) u.order = {...u.order, fire: false};return true;
+}
+function campaignKeep(w, u) { if (!w.campaign?.unknown || u.id !== w.campaign.unknown) return false;u.out = null;campaignStop(w, u);return true; }
+function campaignWatch(w) { const t = campaignUnknown(w);if (!t || t.sys == null || t.captured || !w.campaign.free) return false;const l = C.fleetLoss(t);return t.out || l.adrift || l.guns === 0 || shieldFrac(t) <= CAMPAIGN_PATROL.shield ? campaignStop(w, t) : false; }
+
+// ---------- the campaign's base: refits and the yard (PLAN-022) ----------
+// The Chancellor's special budget is a fixed event of the opening and stays apart from the ordinary requests (budget.approved, budget.requests: PLAN-024).
+// ★ ours: the budget (special, credits for both ships), the yard's work on a ship (work, a share of what the ship cost to build), how much more craft room a
+// refit must have (craft, in the hangars' own unit) and the fighters it then carries (wing), the replacements' names, and that the refits are back for the patrol (back) and the replacements then leave.
+const CAMPAIGN_REFIT = Object.freeze({ships: 2, work: .2, special: 24e6, craft: 4, guns: 4, wing: 18, back: 'patrol', spare: Object.freeze(['アウダクス', 'ケレリタス'])});
+const campaignShips = st => st.fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships));
+// What one refit costs: what the new design costs to build beyond the old one, and the yard's work. Never less than the work: nothing is paid back for what comes off.
+function campaignRefitPrice(oldBuild, newBuild) { const work = Math.round(Math.max(0, oldBuild) * CAMPAIGN_REFIT.work), more = Math.max(0, Math.round(newBuild - oldBuild)); return {work, more, each: work + more, total: (work + more) * CAMPAIGN_REFIT.ships}; }
+// Two ships go to the yard under the design d {key, name} for price.total from the special budget; their places in the group are kept, and two replacements report.
+function campaignSendRefit(st, ids, d, price) {
+ const K = CAMPAIGN_REFIT, rows = campaignShips(st).filter(s => ids.includes(s.id));if (!d?.key) return {ok: false, why: '改修の設計図がありません'};
+ if (new Set(ids).size !== K.ships || rows.length !== K.ships) return {ok: false, why: `改修に出す艦を${K.ships}隻選んでください`};
+ if (st.yard.some(y => y.kind === 'refit')) return {ok: false, why: '工廠はもう2隻を受け取っています'};if (!(price?.total > 0) || price.total > st.budget.special) return {ok: false, why: '議長特別予算を超えています'};
+ st.budget.special -= price.total;st.yard = st.yard.filter(y => y.kind !== 'spare');let n = 0;
+ for (const c of st.fleet.ctgs) for (const t of c.tgs) for (const s of t.ships.slice()) if (ids.includes(s.id)) { st.yard.push({kind: 'refit', id: s.id, tg: t.id, at: t.ships.indexOf(s), ship: JSON.parse(JSON.stringify(s)), design: {key: d.key, name: d.name || ''}, cost: price.each, back: K.back}); }
+ for (const y of st.yard.filter(y => y.kind === 'refit')) { const t = st.fleet.ctgs.flatMap(c => c.tgs).find(t => t.id === y.tg); t.ships = t.ships.filter(s => s.id !== y.id); const b = campaignOrbat({name: '', ships: [K.spare[n]]}).ctgs[0].tgs[0].ships[0]; st.yard.push({kind: 'spare', id: 'spare' + ++n, tg: y.tg, ship: {...b, id: 'spare' + n}}); }
+ return {ok: true, price};
+}
+// A replacement joins the group it was sent for.
+function campaignJoin(st, id) { const y = st.yard.find(y => y.kind === 'spare' && y.id === id && !y.joined), t = y && (st.fleet.ctgs.flatMap(c => c.tgs).find(t => t.id === y.tg) || st.fleet.ctgs[0]?.tgs[0]);if (!t) return false;t.ships.push(JSON.parse(JSON.stringify(y.ship)));y.joined = true;return true; }
+const campaignYardDone = st => st.yard.filter(y => y.kind === 'refit').length === CAMPAIGN_REFIT.ships && st.yard.filter(y => y.kind === 'spare').every(y => y.joined);
+// The refits are back: each takes its old place under its new design, and the replacements go home. Nothing happens the second time.
+function campaignYardReturn(st) {
+ const back = st.yard.filter(y => y.kind === 'refit').sort((a, b) => a.at - b.at);if (!back.length) return [];const spares = new Set(st.yard.filter(y => y.kind === 'spare').map(y => y.ship.id)), tgs = st.fleet.ctgs.flatMap(c => c.tgs);
+ for (const t of tgs) t.ships = t.ships.filter(s => !spares.has(s.id));
+ for (const y of back) { const t = tgs.find(t => t.id === y.tg) || tgs[0]; t.ships.splice(Math.min(y.at, t.ships.length), 0, {...y.ship, src: y.design.key, key: y.design.key, air: y.ship.air.map(q => ({...q, n: Math.max(q.n, CAMPAIGN_REFIT.wing)}))}); }
+ st.yard = st.yard.filter(y => y.kind !== 'refit' && y.kind !== 'spare');return back.map(y => y.ship.name);
+}
+// The parts of a design that a refit leaves alone (hull, structures, reactors, engines, and the cuts in them), one short figure for each: what differs is named by campaignRootChange.
+const CAMPAIGN_ROOT_KINDS = Object.freeze(['struct', 'gen', 'engine']);
+function campaignRootMark(s) {
+ const num = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v, pick = o => JSON.stringify(o, (k, v) => k.startsWith('_') ? undefined : num(v)), h = x => { let n = 2166136261; for (let i = 0; i < x.length; i++) n = Math.imul(n ^ x.charCodeAt(i), 16777619); return (n >>> 0).toString(36); };
+ const out = {hull: h(pick([s.hull, s.cuts || [], s.trenches || [], s.subs || []]))};
+ for (const p of s.parts || []) if (CAMPAIGN_ROOT_KINDS.includes(p.k)) out[p.id] = h(pick([p.k, p.form, p.c, p.s, p.d, p.room, p.dir, p.angles, p.taper, p.offsetX, p.offsetZ, p.yaw, p.pitch, p.roll]));
+ return out;
+}
+function campaignRootChange(mark, s) { const now = campaignRootMark(s), out = [];for (const k of new Set([...Object.keys(mark), ...Object.keys(now)])) if (mark[k] !== now[k]) out.push(k === 'hull' ? 'hull' : !(k in now) ? 'gone' : !(k in mark) ? 'new' : 'part');return out; }
 // What the exercise came to, for the save and the result page.
 function campaignRecord(w) {
  const side = i => { const us = [...w.units.values()].filter(u => u.side === i), sq = [...w.squads.values()].filter(s => s.side === i); return {ships: us.length, judged: us.filter(u => u.judged || u.dead || u.out).length, craft: Math.round(sq.reduce((n, s) => n + s.n0, 0)), left: Math.round(sq.reduce((n, s) => n + s.n, 0)), kills: Math.round(sq.reduce((n, s) => n + (s.kills || 0), 0) + us.reduce((n, u) => n + (u.craftKills || 0), 0))}; };
  return {winner: w.result ? w.result.winner : null, reason: w.result?.reason || null, time: Math.max(0, (w.result?.time ?? w.time) - (w.exercise?.t0 || 0)), sides: [side(0), side(1)]};
 }
 
-return {tracMoves, huntTarget, dutyPosts, exampleCraftKeys, setVehicleDuty, rolesOf, DUTY, setCraftDuty, shipConduct, withDoctrine, shipDuty, servesCapital, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, CAMPAIGN_STAGE_INFO, CAMPAIGN_OPENING, campaignMap, campaignNew, normalizeCampaign, campaignAdvance, campaignWorld, campaignReported, campaignStand, campaignCharge, campaignBegin, campaignRecord, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
+return {tracMoves, huntTarget, dutyPosts, exampleCraftKeys, setVehicleDuty, rolesOf, DUTY, setCraftDuty, shipConduct, withDoctrine, shipDuty, servesCapital, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, CAMPAIGN_STAGE_INFO, CAMPAIGN_OPENING, campaignMap, campaignNew, normalizeCampaign, campaignAdvance, campaignWorld, campaignReported, campaignStand, campaignCharge, campaignBegin, campaignRecord, CAMPAIGN_BUILD, campaignOdds, campaignAssess, campaignBreaks, CAMPAIGN_DOCK, campaignBase, campaignSupplied, campaignOrderBuild, campaignDeliver, CAMPAIGN_PATROL, campaignRoute, campaignUnknown, campaignMeet, campaignHail, campaignAnswer, campaignWatch, CAMPAIGN_REFIT, campaignShips, campaignRefitPrice, campaignSendRefit, campaignJoin, campaignYardDone, campaignYardReturn, campaignRootMark, campaignRootChange, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
   rocksOf, rockCover, rockSystems, rockClear, rockCollide, rockSteer, craftSteer,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, isGateStation, gateGroups, gateRole, skyShieldInit, skyShieldGround, skyShieldLose, skyShieldTick, skyShieldPasses, skyShieldGate, skyShieldWall, skyShieldHold, skyShieldInfo, skyShieldY, orderGate, mooringFor, mooringTaken, mooringStep, mooringTick, depotStart, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
  detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, LANE_WAY, systemLanes, systemLane, lanePoint, lanePath, laneOff, pathEnters, wellWanted, wellAimOf, jumpOffLane, wellStation, wellCastLane, departureWell, departureWellWarning, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
@@ -35073,6 +35190,13 @@ function drillConfig(opt = {}) {
  return {seed: opt.seed ?? 24, planet: {kind: opt.kind ?? 2, name: opt.planetName || '演習場'}, timeLimit: opt.land ? RULES.timeLimit : 3000, ...(opt.land ? {land: opt.land} : {}),
   sides: [{faction, name: R.FACTIONS[faction].name + '（演習部隊）', ai: false, role: 'attack', forces, air: {sorties: 3}, lift}, {faction: foe, name: '仮想敵部隊', ai: true, role: 'defend', forces: opfor, air: {sorties: 0}}]};
 }
+// The campaign's ground exercise (PLAN-025, stage 7): two companies, two AT-TE and three TX-130 come down by gunship and carrier and take one position from two companies of training droids and a tank. Small and with one objective, so that
+// it is over in a few minutes (a side that has not won when the time is up has lost, and a foe spread over three objectives is hardly ever beaten by then).
+function campaignDrill(land = null, seed = 24) {
+ const inf = (name, troops, more) => ({kind: 'inf', name, troops, ...more}), veh = (key, n, name, more) => ({kind: 'veh', key, n, name, ...more});
+ const forces = [inf('第1中隊', 144), inf('第2中隊', 144), veh('dv_at_te', 2, 'AT-TE小隊'), veh('dv_tx_130', 3, 'TX-130小隊')], foes = [inf('仮想敵 第1中隊', 60, {droid: true, obj: 0}), inf('仮想敵 第2中隊', 60, {droid: true, obj: 0}), veh('dv_aat', 1, '仮想敵 戦車', {obj: 0})], craft = drillCraft('republic', forces), lift = liftOf(craft);if (land) lift.craft = liftCraft(craft);
+ return {seed, planet: {kind: 2, name: '演習場'}, timeLimit: 2400, ...(land ? {land} : {}), sides: [{faction: 'republic', name: '任務群陸戦隊', ai: false, role: 'attack', forces, air: {sorties: 3}, lift}, {faction: 'cis', name: '仮想敵部隊', ai: true, role: 'defend', forces: foes, air: {sorties: 0}}]};
+}
 // The lift of a set of transports [[craft type, count], ...]: troops and vehicle size per sortie, and the holds.
 function liftOf(list) {
  const out = {troops: 0, size: 0, boxes: []};
@@ -35225,7 +35349,7 @@ const landingAt = (w, sys) => (w.landings || []).filter(L => L.sys === sys).slic
 const onField_ = f => typeof f !== 'function' ? f : function (x, ...a) { const m = x?.map?.W ? x.map : x?.W && x?.t ? x : null;if (m) inField(m);return f(x, ...a); };
 const ALL = {VD_FORMAT, VD_VERSION, PLATFORMS, DRIVES, BODY_FORMS, MOUNTS, VWEAPONS, VD_LIMITS, VD_K, EXAMPLE_KEYS, normalizeVehicleDesign, groundWeapon, vehicleStats, exampleDesign, vehicleKey, registerVehicleDesign, vehicleProfile,
  recordsFor, FIRES, firesOf, prepare, fireAt, firesLeft, LOB, lobWay, artillery, artilleryOf, heaviest, landable, dutyOf, MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
- DRILL_STEPS, drillConfig, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, SWIFT, aside, FLIGHT, SHIP_DOWN, shipLift, shipCraft, shipSpot, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, makeArmy, clashConfig, armyFor, SITES, WAVE, HOP, MEN_NAME, MISSIONS, DEEP, RANK, RAID, JEDI, INFANTRY, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyOver, AIR, FLAK, CORPS, standby, groundAt, skyFree, airOf, byAir, SKYFIRE, SKY_GUARD, CRAFT_WAY, craftWay, skyGun, skyRole, skyMarks, skyRow, skyShot, skyRate, skyHeavy, fieldOf, skyView, skySweep, skyLine, skyMuzzle, garrisonLeft, SUPPORT, supportOver, supportShip, holdFor, landNow, bombard, shipGone, shipAway};
+ DRILL_STEPS, drillConfig, campaignDrill, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, SWIFT, aside, FLIGHT, SHIP_DOWN, shipLift, shipCraft, shipSpot, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, makeArmy, clashConfig, armyFor, SITES, WAVE, HOP, MEN_NAME, MISSIONS, DEEP, RANK, RAID, JEDI, INFANTRY, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyOver, AIR, FLAK, CORPS, standby, groundAt, skyFree, airOf, byAir, SKYFIRE, SKY_GUARD, CRAFT_WAY, craftWay, skyGun, skyRole, skyMarks, skyRow, skyShot, skyRate, skyHeavy, fieldOf, skyView, skySweep, skyLine, skyMuzzle, garrisonLeft, SUPPORT, supportOver, supportShip, holdFor, landNow, bombard, shipGone, shipAway};
 for (const k of Object.keys(ALL)) if (k !== 'makeMap' && k !== 'createBattle') ALL[k] = onField_(ALL[k]);
 ALL.makeMap = (seed, kind) => { inField(null);return makeMap(seed, kind); };ALL.FIELD = FIELD;return ALL;
 })();

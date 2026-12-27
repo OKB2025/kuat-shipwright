@@ -9,10 +9,10 @@ const plain=v=>JSON.parse(JSON.stringify(v)),own=w=>[...w.units.values()].filter
 const until=(w,f,max)=>{while(!f()&&w.time<max)R.step(w,1,100);return f();};
 const said=w=>w.events.map(e=>e.text).join('\n');
 
-test('a new campaign stands at the first of twelve stages, with four ships and their fighters, and only the first three can be played',()=>{
+test('a new campaign stands at the first of twelve stages, with four ships and their fighters,',()=>{
  const st=R.campaignNew(1);assert.equal(st.stage,'assign');assert.equal(st.year,-24);assert.equal(st.system,'kuat');
  const ships=st.fleet.ctgs.flatMap(c=>c.tgs.flatMap(t=>t.ships));assert.equal(ships.length,4);assert.equal(new Set(ships.map(s=>s.name)).size,4);
- assert.deepEqual(plain(R.CAMPAIGN_STAGES.slice(0,12).filter(k=>R.CAMPAIGN_STAGE_INFO[k]?.ready)),['assign','helm','mock']);
+ assert.equal(R.CAMPAIGN_STAGES.slice(0,12).length,12);/* 2026-12-28 all of them can be played: tests/campaign-stages-2026-12-28.cjs */
  const back=R.normalizeCampaign(plain(st));assert.equal(back.stage,'assign');assert.equal(back.fleet.ctgs[0].tgs[0].ships.length,4);
  R.campaignAdvance(back,'assign');assert.equal(back.stage,'helm');assert.deepEqual(plain(back.done),['assign']);R.campaignAdvance(back,'helm');R.campaignAdvance(back,'mock');assert.deepEqual(plain(back.done),['assign','helm','mock']);
  assert.equal(R.normalizeCampaign(plain(back)).stage,back.stage);
