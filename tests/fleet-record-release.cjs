@@ -11,7 +11,7 @@
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), zlib = require('node:zlib'), assert = require('node:assert/strict'), {test} = require('node:test'), {performance} = require('node:perf_hooks'), {createHash} = require('node:crypto');
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..'));
 const read = f => fs.readFileSync(path.join(root, f), 'utf8'), plain = x => JSON.parse(JSON.stringify(x));
-const SHIP = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root, 'data/examples/hammerhead/design.json.gz'))));
+const SHIP = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root, 'data/examples/gozanti/design.json.gz'))));
 
 function database() {
   const stores = new Map(), later = f => setTimeout(f, 0);
@@ -121,7 +121,7 @@ test('an older database record without packed caches derives its compartments ag
 });
 
 test('a non-surface design: lite then full, and its model and trial variants keep their own builds', async () => {
-  const flat = structuredClone(SHIP); delete flat.surfaces; flat.name = 'Flat fixture';
+  const flat = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root, 'data/examples/cr90/design.json.gz')))); delete flat.surfaces; flat.name = 'Flat fixture';
   const full = engine(database()), expected = await full.request({type: 'fleet', design: flat});
   assert.equal(expected.profile.surface, undefined);
   const e = engine(database()), lite = await e.request({type: 'fleet', design: flat, lite: true});

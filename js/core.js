@@ -10368,7 +10368,7 @@ const SMALL_GUN_KEYS=Object.freeze(SMALL_GUN_MODELS.map(r=>r[0])),SMALL_FIT_KEYS
   FITS[key]={...base(key,asset,name,short,desc),fixed,barrels:n,boltTT:bolt,tt:ion?0:volley,ion:ion?volley:0,cycle,fixedPerBarrelEnergy:true,dualPurpose:!fixed&&!ion,aa:fixed||ion?0:1.5,power:rule.ratedPowerW,gunRule:Object.freeze(rule)};
  }
  // S11: the ships' projector (FITS.trc) holds by its watts, so 1.3e20 W is 0.0065 of one.
- FITS.ssTractor={...base('ssTractor','ssw_s11','小型トラクター・ビーム投射機','小型牽引','小型艦の甲板に載せる牽引ビーム投射機。直径1.7 m、1.3e20 W。艦艇用の投射機の 0.0065 基ぶんの力で、小型機の収容と小さな相手の拘束に使う。'),trac:1.3e20/FITS.trc.pw,pw:1.3e20,power:1.3e20};
+ FITS.ssTractor={...base('ssTractor','ssw_s11','小型トラクター・ビーム投射機','小型牽引','小型艦の甲板に載せるトラクター・ビーム投射機。直径1.7 m、1.3e20 W。艦艇用の投射機の 0.0065 基ぶんの力で、小型機の収容と小さな相手の拘束に使う。'),trac:1.3e20/FITS.trc.pw,pw:1.3e20,power:1.3e20};
  // S09: a rack with one bomb in it (ORDNANCE.sbomb, 0.5 t: 0.015 TT by the warheads' 0.03 TT a tonne, the 15 GT of its name). The bomb's own mass is the load's.
  FITS.ssSeismic={...base('ssSeismic','ssw_s09','サイズミック・チャージ投下器','サイズミック・チャージ','サイズミック・チャージ1発を抱えて投下する装置。弾体0.5 t、15 GT、無誘導。搭載機として出撃したときに対艦攻撃で投下する。'),fixed:true,pw:1e15,power:1e15,store:{mount:'rack',only:'sbomb',slots:1}};
 }
@@ -15308,7 +15308,7 @@ function hullCrushApply(ctx,u,r){
 // two were when it stopped, before any push; Va: its velocity then), at c.vn. It is put where the hulls met and goes in from there. A ship the trial flies stays where the trial has it.
 function hullRunInto(c,Pa,Pz,joins,now,Va=c.a.velocity){
  const a=c.a,z=c.z,d=len(Va||[0,0,0])>1?norm(Va):[Math.cos(a.yaw||0),0,Math.sin(a.yaw||0)];if(craftUnit(a)||craftUnit(z))return;
- c.n=d;c.crush=hullCrush(a,z,d,c.vn,Pa,Pz);if(!c.crush)return;if(joins)delete joins[hullJoinKey(a,z)];
+ c.n=d;c.crush=hullCrush(a,z,d,c.vn,Pa,Pz)||hullCrush(a,z,d,c.vn,Pa,add(Pa,mul(d,dot(sub(Pz,Pa),d))))/* 2026-12-27 it was judged to stand on the line; a slim ship has moved off it by its own width while the other came to a stop (a CR90 took no harm at all): struck as it stood on the line */;if(!c.crush)return;if(joins)delete joins[hullJoinKey(a,z)];
  c.point=add(Pa,mul(d,c.crush.front));if(!a.manual)a.pos=add(add(z.pos,sub(Pa,Pz)),mul(d,c.crush.gap));if(!joins||!hullJoin(joins,c,now))return;
  // It goes in at the speed it struck at (its own is by now what the drop-out leaves it: the ship struck was pulled toward it to make up the rest).
  const go=add(z.velocity||[0,0,0],mul(d,c.vn));if(a.manual){const b=a.bump||(a.bump={dp:[0,0,0],dv:[0,0,0],vn:0}),v=add(a.velocity||[0,0,0],b.dv);for(let i=0;i<3;i++)b.dv[i]+=go[i]-v[i];}else a.velocity=go;

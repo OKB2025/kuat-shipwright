@@ -61,7 +61,7 @@ test('G-1 a strategic map ship\'s aim settles while it holds fire and is thrown 
 });
 
 test('M-7 the flown ship\'s missiles on the strategic map fly in the system\'s flight and keep their aim (they never left it)',()=>{
- const A=copy(vm.runInContext('YardFleetData.designs.arquitens',cx));
+ const A=copy(vm.runInContext('YardFleetData.designs.raider_ii',cx));
  const w=R.createWorld({region:'kuat',seed:5,sensors:false,designs:[{key:'a',name:'A',p:A.p,info:A.info},{key:'b',name:'B',p:copy(P),info:copy(INFO)}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'a',air:[],ground:[],troops:0}],[{design:'b',air:[],ground:[],troops:0}]]});
  const [u,e]=[...w.units.values()],home=w.sector.systems.findIndex(s=>s.gal==='kuat');
  for(const [U,pos] of [[u,[0,0,0]],[e,[5000,0,0]]]){const G=[...w.groups.values()].find(q=>q.units.includes(U.id));G.sys=home;G.transit=null;G.inbound=null;G.order={type:'hold'};Object.assign(U,{sys:home,pos,velocity:[0,0,0],warp:null,jump:null});}
@@ -81,7 +81,7 @@ test('M-7 the flown ship\'s missiles on the strategic map fly in the system\'s f
 // once, so a ship short of crew spent its magazine and nothing flew. (The fleet's examples carry ship missile launchers only, so the share is
 // made here as launchRound makes it: packet.n × fleetCrewEff.)
 test('M-2 a round the crew made short flies as its share; what interception leaves under half is gone',()=>{
- const A=copy(vm.runInContext('YardFleetData.designs.arquitens',cx));
+ const A=copy(vm.runInContext('YardFleetData.designs.raider_ii',cx));
  const w=R.createWorld({region:'kuat',seed:5,sensors:false,designs:[{key:'a',name:'A',p:A.p,info:A.info},{key:'b',name:'B',p:copy(P),info:copy(INFO)}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'a',air:[],ground:[],troops:0}],[{design:'b',air:[],ground:[],troops:0}]]});
  const [u,e]=[...w.units.values()],home=w.sector.systems.findIndex(s=>s.gal==='kuat');
  for(const [U,pos] of [[u,[0,0,0]],[e,[5000,0,0]]]){const G=[...w.groups.values()].find(q=>q.units.includes(U.id));G.sys=home;G.transit=null;G.inbound=null;G.order={type:'hold'};Object.assign(U,{sys:home,pos,velocity:[0,0,0],warp:null,jump:null});}
