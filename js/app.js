@@ -20206,7 +20206,7 @@ function gsSore(dt) {
  for (const f of gs.cars.values()) { const l = f.car.sore; if (!l || f.from || (f.burn = (f.burn || 0) - dt) > 0) continue; f.burn = gsRnd(.2, .45); const p = gsMark(f, l[Math.floor(Math.random() * l.length)]), L = Math.max(...f.g.dims); if (tv.len(tv.sub(p, trial.P)) > 1500) continue; fxPuff({pos: p, vel: tv.scale(tv.norm(p), 2.2), max: gsRnd(2.2, 3.6), r0: L * .035, r1: L * gsRnd(.12, .2), heat: .8, fire: .7, cool: .3, drag: .6, rise: 1.3, k: .55}); }
 }
 function gsFire(dt) {
- const b = gs.b; gsShells(); gsBombers(); gsSore(dt); for (const f of b.fx || []) { if (gs.seen.has(f)) continue; gs.seen.add(f); if (f.k === 'air') { gsStrike(f); continue; } if (f.k === 's') { gsFly(f.at, f.side, b.support?.craft?.cover, gs.time + 1.2, f.n); continue; } if (f.k === 'n') continue;/* its bolt brings it (gsShells) */
+ const b = gs.b; gsShells(); gsBombers(); gsSore(dt); for (const f of b.fx || []) { if (gs.seen.has(f)) continue; gs.seen.add(f); if (f.k === 'air') { gsStrike(f); continue; } if (f.k === 's') { gsFly(f.at, f.side, b.support?.craft?.cover, gs.time + 1.2, f.n); continue; } if (f.k === 'n') continue;/* its bolt brings it (gsShells) */ if (f.k === 'c') { gsCut(f); continue; }
   const A = gs.figs.get(f.u) || gsNear(f.a, f.side), Z = gs.figs.get(f.v) || gsNear(f.z, 1 - f.side), men = f.k === 'b' || f.k === 'r', n = men ? f.k === 'r' ? Math.min(2, f.n || 1) : Math.min(5, 1 + Math.round((A?.list.length || 4) / 6)) : Math.min(4, f.n || 1); if (gs.pend.length > 220) continue;
   for (let i = 0; i < n; i++) gs.pend.push({f, A, Z, i, men, on: f.on?.[i], t: gsRnd(0, .9)}); }
  if (trial.standing?.length) trial.standing = trial.standing.filter(q => (q.left -= dt) > 0);
@@ -20216,6 +20216,8 @@ function gsFire(dt) {
  trial.bolts = keep;
 }
 const gsNear = (p, side) => { let best = null, d = 1e9; for (const g of gs.figs.values()) if (g.u.side === side) { const e = Math.hypot(g.at[0] - p[0], g.at[1] - p[1]); if (e < d) { d = e; best = g; } } return d < 120 ? best : null; };
+// 2026-12-27 A Jedi's blade through a vehicle's leg or door (Ground saberUnit): sparks where the two stand.
+function gsCut(f) { const g = gs.figs.get(f.u), a = g?.list[0], x = a?.x ?? f.a[0], y = a?.y ?? f.a[1], w = Math.atan2(f.z[1] - y, f.z[0] - x), p = gsAt(x + Math.cos(w) * 1.6, y + Math.sin(w) * 1.6, gsGround(x, y) + 1.3), up = tv.norm(p); if (a) a.shot = trial.t; for (let i = 0; i < 3; i++) fxHit({pos: p, way: [Math.cos(w), 0, Math.sin(w)], n: up, E: 2e-9, L: 3, look: 'hull'}); fxLight(p, [0, 0, 0], 8, .5); }
 function gsShoot(q) {
  const f = q.f, A = q.A, Z = q.Z, a = A?.list.length ? A.list[(q.i + Math.floor(Math.random() * (q.men ? A.list.length : 1))) % A.list.length] : null, struck = q.on && (gs.cars.get(q.on.c) || gs.downed.get(q.on.c)), z = struck || (Z?.list.length ? Z.list[Math.floor(Math.random() * Z.list.length)] : null), side = gs.b.sides[f.side].faction, col = VOY_BOLT[gsFac(side)] || VOY_BOLT.neutral, gun = A?.u.prof?.weapons?.[f.w] || null; let from, turret = null;
  const war = f.k === 'r' || gun?.k === 'store';
@@ -20254,7 +20256,7 @@ function gsStrike(f) { for (let i = 0; i < 7; i++) { const a = Math.random() * 6
 // ---------- the soldiers ----------
 // 2026-12-27 (user「遠距離や普通の戦闘ではしっかり数百描写できるように簡略化も車両と同様の式で行う」; docs/ground-soldiers-2026-12-27.md) Where the device can draw them (Gfx SOLDIERS), every man of a company is a figure of his own; else the light figures above stand for four or five each.
 // All of this is the picture's own: where a man stands, kneels or lies has no part in the battle's reckoning. An army is known by what its men wear, how they are ranked and how they fight.
-const GS_ARMY = {shock: {rank: 'wedge', up: [.40, .92]}, line: {rank: 'files', up: [.22, .62]}, ranger: {rank: 'teams', up: [.10, .50]}, partisan: {rank: 'loose', up: [.30, .72]}, droid: {rank: 'line', up: [.88, 1.01], march: true, calm: true}}/* up: of men that fight on the spot, the share that stands, and that stands or kneels; the rest lie */;
+const GS_ARMY = {shock: {rank: 'wedge', up: [.40, .92]}, line: {rank: 'files', up: [.22, .62]}, ranger: {rank: 'teams', up: [.10, .50]}, jedi: {rank: 'teams', up: [1, 1.01], calm: true}/* 2026-12-27 one person with a blade */, partisan: {rank: 'loose', up: [.30, .72]}, droid: {rank: 'line', up: [.88, 1.01], march: true, calm: true}}/* up: of men that fight on the spot, the share that stands, and that stands or kneels; the rest lie */;
 const GS_MARK = {empire: [.62, .20, .16], republic: [.22, .45, .80], cis: [.25, .45, .62], rebel: [.82, .45, .16]}/* an army's colour on its men */;
 const GS_MEN = Object.freeze({cap: [1200, 600]/* figures at most: else, on a phone */, least: [260, 170]/* as many as there are light figures */, coarse: [1, 1.5]/* how many times half a pixel a level may be off */, turn: .20/* s from one bearing to the next */, look: 4.5/* s between two choices */, hide: 45/* m to a vehicle that gives cover */, high: .35});
 const gsAmple = () => { const k = gsPhone() ? 1 : 0; return {cap: GS_MEN.cap[k], coarse: GS_MEN.coarse[k], eased: 0}; };

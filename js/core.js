@@ -30066,9 +30066,16 @@ const INFANTRY = Object.freeze({trooper: {range: 450, acc: .012, sight: 800, spe
  // are made out while they have not fired for HIDE_S; first: how much better their fire is on those that do not see them.
  b1: {range: 400, acc: .008, sight: 700, speed: 2, calm: .4, at: {pen: 25, dmg: 24, range: 300, per: 48}},
  b2: {range: 380, acc: .015, sight: 650, speed: 1.8, hard: .5, calm: .25, at: {pen: 35, dmg: 30, range: 300, per: 28}},
- commando: {range: 600, acc: .034, sight: 1200, speed: 2.8, hard: .6, calm: .7, hide: .4, first: 1.8, at: {pen: 60, dmg: 60, range: 550, per: 6}, charge: {pen: 220, dmg: 160, range: 110}/* set by hand on a vehicle they get to */},
- ranger: {range: 500, acc: .018, sight: 950, speed: 2.5, hard: .9, calm: .8, hide: .6, first: 1.4, at: {pen: 45, dmg: 42, range: 420, per: 12}}});
-const MEN_NAME = Object.freeze({b1: 'B1バトル・ドロイド', b2: 'B2スーパー・バトル・ドロイド', commando: 'クローン・コマンドー', ranger: 'クローン・トルーパー'}), HIDE_S = 12;
+ // 2026-12-27 the clones' `at` was set so that the Republic wins about as often as before its vehicles fought by their designs (docs/jedi-and-clones-2026-12-27.md); rockets that go deep and do little about them, aimed at a walker's joints.
+ commando: {range: 600, acc: .034, sight: 1200, speed: 2.8, hard: .6, calm: .7, hide: .4, first: 1.8, at: {pen: 200, dmg: 30, range: 650, per: 3}, charge: {pen: 220, dmg: 160, range: 110}/* set by hand on a vehicle they get to */},
+ ranger: {range: 500, acc: .018, sight: 950, speed: 2.5, hard: .9, calm: .8, hide: .6, first: 1.4, at: {pen: 150, dmg: 22, range: 500, per: 6}},
+ // 2026-12-27 (docs/jedi-and-clones-2026-12-27.md) A Jedi who leads: one person with a blade and no gun (JEDI, saberUnit).
+ jedi: {range: 30, acc: 0, sight: 1000, speed: 6, calm: 0, hide: .5, blade: true, at: {pen: 0, dmg: 0, range: 30, per: 1}}});
+// 2026-12-27 (user「兵器よりもクローン兵やジェダイの強さを調整して共和国の勝率を改善して」) All ★. parry: blaster bolts a second that the blade turns away, hold: how many it can at once; dodge: the share of what guns, bombs and shells would do to one person that does it all the same; cuts: men a
+// second within `near` m; saw: s beside a vehicle to cut a leg or its door through, reach: m from it; lead: m round the Jedi in which the men are led: they get up `rally` times as fast and hold on till `stand` of them are left (RAID.hurt), grief: s for which they halt when the Jedi falls;
+// hunt, foe: m within which the Jedi leaves the men for a vehicle, for men; notice: m beyond which nobody fires at one person.
+const JEDI = Object.freeze({parry: 4, hold: 8, dodge: .03, cuts: .5, near: 30, saw: 10, reach: 30, half: .5, lead: 150, rally: 1.5, stand: .5, grief: 30, hunt: 650, foe: 150, notice: 200});
+const MEN_NAME = Object.freeze({jedi: 'ジェダイ指揮官', b1: 'B1バトル・ドロイド', b2: 'B2スーパー・バトル・ドロイド', commando: 'クローン・コマンドー', ranger: 'クローン・トルーパー'}), HIDE_S = 12;
 const FORT = Object.freeze({name: '防御陣地', hp: 400, armor: {front: 30, side: 30, rear: 30}, weapons: [['ltl', .3, 1], ['cturret', 1, 2]], sight: 1000});
 const ORDER_TYPES = Object.freeze({move: '移動', attack: '攻撃', hold: '待機・陣地構築', capture: '目標奪取'});/* (rank, mount: 2026-12-26, only by the lead of an army) */
 
@@ -30487,7 +30494,7 @@ const foesOf = (b, sd) => { if (sd.foesT !== b.time) { sd.foesT = b.time;sd.foes
 function pickLand(b, u, range, want, w = null) {
  const sd = b.sides[u.side], o = u.order.type === 'attack' ? u.order.target : null, arc = arcOf(u, w) * RAD / 2;let best = null, bs = -Infinity, ba = 0;
  for (const e of foesOf(b, sd)) {
-  if (!(e.n > 0)) continue;const dx = e.pos[0] - u.pos[0], dy = e.pos[1] - u.pos[1], d = Math.sqrt(dx * dx + dy * dy);if (d > range) continue;
+  if (!(e.n > 0)) continue;const dx = e.pos[0] - u.pos[0], dy = e.pos[1] - u.pos[1], d = Math.sqrt(dx * dx + dy * dy);if (d > range || e.P?.blade && d > JEDI.notice && e.id !== o) continue;
   let s = -d / 1000;if (e.id === o) s += 10;if (want === 'at') s += e.kind === 'inf' ? -3 : 2;else if (want === 'ai') s += e.kind === 'inf' ? 2 : -1;if (s <= bs) continue;
   const a = Math.atan2(dy, dx);if ((u.moving || u.fixed) && Math.abs(angleOff(a - u.heading)) > arc || !los(b, u.pos, e.pos, u.eye, e.eye)) continue;bs = s;best = e;ba = a;
  }
@@ -30528,7 +30535,7 @@ function thinkLand(b, sd, mine, vis) {
 const WAYS = Object.freeze({deep: '縦深作戦', line: '戦列', raid: '特殊作戦'}), wayName = w => WAYS[w] || '';
 // The battle groups: battalions of companies {name, troops, team (men to a unit), men (their kind: INFANTRY), vehicles, hq}. The Empire's after the user's 「銀河帝国軍 統合編制案」: a stormtrooper battalion of 500 (three combat companies of 120, fire and support 100,
 // headquarters 40) with 8 AT-ATs and 20 AT-STs; its 16 AT-SWs are infantry transports until there is a design of one. The other two ★.
-const ARMIES = Object.freeze({
+const ARMIES = {
  empire: {base: 'empire', way: 'deep', name: '機械化ストームトルーパー大隊', air: 3, battalions: [
   ['第1梯団', [['第1機械化中隊', 120, 40, null, {atat: 3, atst: 4, itt: 4}], ['第2機械化中隊', 120, 40, null, {atat: 1, atst: 4, itt: 4}]]],
   ['第2梯団', [['第3機械化中隊', 120, 40, null, {atat: 3, atst: 4, itt: 4}], ['火力・支援中隊', 100, 40, null, {atat: 1, atst: 8, itt: 4}]]],
@@ -30547,10 +30554,12 @@ const ARMIES = Object.freeze({
   ['連隊本部', [['戦術ドロイド本部', 0, 0, null, {mtt: 1}, true]]]]},
  republic: {base: 'republic', way: 'raid', name: '特殊作戦任務部隊', air: 12, battalions: [
   ['コマンドー隊', [['コマンドー分隊群', 96, 12, 'commando', {}]]],
-  ['第1襲撃中隊', [['襲撃小隊', 144, 36, 'ranger', {atrt: 4}], ['機動隊', 0, 0, null, {tx130: 6, barc: 4}]]],
+  ['第1襲撃中隊', [['ジェダイ指揮官', 1, 0, 'jedi', {}], ['襲撃小隊', 144, 36, 'ranger', {atrt: 4}], ['機動隊', 0, 0, null, {tx130: 6, barc: 4}]]],
   ['第2襲撃中隊', [['襲撃小隊', 144, 36, 'ranger', {atrt: 4}], ['機動隊', 0, 0, null, {tx130: 6, barc: 4}]]],
   ['任務部隊本部', [['指揮・火力支援隊', 24, 0, 'ranger', {}, true], ['重ウォーカー隊', 0, 0, null, {atte: 6}]]]]}
-});
+};
+// The same without its Jedi, for whoever would rather have the clones alone.
+ARMIES.republicClones = {...ARMIES.republic, name: '特殊作戦任務部隊（ジェダイなし）', battalions: ARMIES.republic.battalions.map(([n, cs]) => [n, cs.filter(c => c[3] !== 'jedi')])};Object.freeze(ARMIES);
 const teamsOf = c => { const n = Math.floor(c.troops), t = Math.floor(c.team || 0);if (!(t > 0) || n <= t) return [n];const out = [];for (let k = n; k > 0; k -= t) out.push(Math.min(t, k));return out; };
 // A battle group as a regiment (Rts.makeRegiment's form), so that it is carried, landed and written back like any other.
 // The groups a faction can raise, its own first; any side may lead one of another's.
@@ -30697,26 +30706,34 @@ function shade(b, sd, K) {
 }
 // Where a craft of the raiders comes down: teams that hide go in near an objective each, the rest where any force would.
 function insertAt(b, sd, us, k) { const todo = b.map.objectives.filter(o => o.owner !== sd.id), team = us.length && us.every(u => u.men === 'commando'), o = todo[team ? k % Math.max(1, todo.length) : 0];return o ? {at: o.pos, lo: RAID.insert[team ? 0 : 1], hi: RAID.insert[team ? 1 : 2]} : null; }
+// The Jedi goes at the head of a platoon, and leaves it for a vehicle or men close by.
+function leadJedi(b, sd, u, go, vis) {
+ const men = go.filter(q => q.kind === 'inf' && !q.P.blade), t = nearest(b, u, vis, JEDI.hunt, e => e.kind !== 'inf') || nearest(b, u, vis, JEDI.foe, e => e.kind === 'inf');if (t) { setOn(u, t);return; }
+ // The platoon that stands nearest to what is seen of the enemy (none seen: the nearest), kept for a minute.
+ let m = men.find(q => q.id === u.with && q.n > 6);if (!m || !(b.time < u.stay)) { const at = q => gap(u, q) * .5 + (q.men === 'ranger' && !q.hq ? 0 : 300) + Math.min(900, ...vis.map(e => gap(q, e)));m = men.filter(q => q.n > 6 && !(q.rest > b.time)).reduce((p, q) => !p || at(q) < at(p) ? q : p, null) || m;u.with = m?.id;u.stay = b.time + 60; }
+ if (!m) { halt(u);return; }const h = m.heading || 0, p = fitTo(goer(b, u), [m.pos[0] + Math.cos(h) * 14, m.pos[1] + Math.sin(h) * 14], m.pos);if (hyp(p[0] - u.pos[0], p[1] - u.pos[1]) > 15) goAt(u, p);else halt(u);
+}
 function leadRaid(b, sd, mine, vis) {
  const objs = b.map.objectives, attack = sd.role === 'attack', wait = attack ? gather(b, sd) : new Set();
  const know = [...sd.seen].filter(([, s]) => !s.over && b.time - s.t < 240).map(([id, s]) => ({e: b.units.find(x => x.id === id), p: s.pos, n: s.n})).filter(q => q.e && q.n > 0), held = o => know.reduce((n, q) => n + (hyp(q.p[0] - o.pos[0], q.p[1] - o.pos[1]) < 450 ? unitValue(q.e, q.n) : 0), 0);
  // Hurt since it last went in, a unit breaks off out of sight, rests, and comes back.
  const away = u => { const near = vis.reduce((p, e) => !p || gap(u, e) < gap(u, p) ? e : p, null);u.had ??= u.n;if (u.rest > b.time) { if (!near || gap(u, near) > 900) halt(u);return true; }if (u.rest) { u.rest = 0;u.had = u.n; }
-  const bad = u.kind === 'inf' ? u.n < u.had * RAID.hurt || u.sup > .85 : u.n < u.had || u.hp < u.hpEach * .35 && u.n === 1;if (!bad || !near || gap(u, near) > 900) return false;const a = Math.atan2(u.pos[1] - near.pos[1], u.pos[0] - near.pos[0]);let best = null, bs = -Infinity;
+  const led = ledNear(b, u), bad = u.kind === 'inf' ? u.n < u.had * (led ? JEDI.stand : RAID.hurt) || u.sup > (led ? .97 : .85) : u.n < u.had || u.hp < u.hpEach * .35 && u.n === 1;if (!bad || !near || gap(u, near) > 900) return false;const a = Math.atan2(u.pos[1] - near.pos[1], u.pos[0] - near.pos[0]);let best = null, bs = -Infinity;
   for (const d of [0, .5, -.5, 1, -1, 1.5, -1.5]) for (const r of [RAID.back, RAID.back * .6]) { const p = fitTo(goer(b, u), [u.pos[0] + Math.cos(a + d) * r, u.pos[1] + Math.sin(a + d) * r], u.pos), s = hyp(p[0] - near.pos[0], p[1] - near.pos[1]) + (los(b, near.pos, p, near.eye, u.eye) ? 0 : 400);if (s > bs) { bs = s;best = p; } }
   u.rest = b.time + RAID.rest;u.order = {type: 'move', to: best};u.dig = 0;return true; };
  const go = mine.filter(u => !wait.has(u.id) && !(u.join && u.order.type !== 'attack')), hide = u => u.P?.hide, pathed = (u, on) => { const S = on ? shade(b, sd, goer(b, u)) : null;if (S !== (u.shade || null)) { u.shade = S;u.pathTo = null; } };
+ for (const u of go) if (u.P?.blade) leadJedi(b, sd, u, go, vis);
  if (!attack) {
   // Defence by ambush: a platoon in each objective, the teams out before them, the vehicles together against whatever has come nearest.
   const hit = vis.filter(e => objs.some(o => hyp(e.pos[0] - o.pos[0], e.pos[1] - o.pos[1]) < 800)), prey = hit.reduce((p, e) => { const d = Math.min(...objs.map(o => hyp(e.pos[0] - o.pos[0], e.pos[1] - o.pos[1])));return !p || d < p.d ? {e, d} : p; }, null)?.e, from = [b.sides[1 - sd.id].lz, MAP.H];let k = 0;
-  for (const u of go) { if (away(u)) continue;const o = objs[u.home ?? 0], t = u.kind === 'veh' ? nearest(b, u, vis, 1200) || prey : null;if (t) { setOn(u, t);continue; }
+  for (const u of go) { if (u.P?.blade || away(u)) continue;const o = objs[u.home ?? 0], t = u.kind === 'veh' ? nearest(b, u, vis, 1200) || prey : null;if (t) { setOn(u, t);continue; }
    if (u.men === 'commando') { const h = Math.atan2(from[1] - o.pos[1], from[0] - o.pos[0]) + ((k++ % 3) - 1) * .7, p = fitTo(goer(b, u), [o.pos[0] + Math.cos(h) * RAID.watch * .8, o.pos[1] + Math.sin(h) * RAID.watch * .8], o.pos);if (hyp(p[0] - u.pos[0], p[1] - u.pos[1]) > 60) goAt(u, p);else halt(u); }else sendTo(u, o, [((k++ % 4) - 1.5) * 60, 40]); }
   return;
  }
  const todo = objs.filter(o => o.owner !== sd.id), list = todo.length ? todo : objs;
  // The next blow falls where the least is known to stand, not where the way is longest; it is kept while it goes on.
  let f = objs[sd.focus];if (!f || f.owner === sd.id && todo.length || b.time - (sd.since || 0) > 420) { const some = go.slice(0, 8);f = list.slice().sort((p, q) => held(p) + some.reduce((n, u) => n + Math.min(3000, leftTo(b, u, p.pos)), 0) / Math.max(1, some.length) * .15 - held(q) - some.reduce((n, u) => n + Math.min(3000, leftTo(b, u, q.pos)), 0) / Math.max(1, some.length) * .15)[0];sd.focus = f?.id;sd.since = b.time; }
- if (!f) return;const teams = go.filter(u => u.men === 'commando'), rest = go.filter(u => u.men !== 'commando'), foot = rest.filter(u => u.kind === 'inf');
+ if (!f) return;const teams = go.filter(u => u.men === 'commando'), rest = go.filter(u => u.men !== 'commando' && !u.P?.blade), foot = rest.filter(u => u.kind === 'inf');
  for (const u of mine) if (wait.has(u.id) && u.order.type !== 'move') halt(u);
  // The teams lie about the objectives, one or more to each, see, and lead the aircraft in; they shoot what comes near them, and go in with the others.
  teams.forEach((u, i) => { if (away(u)) return;const o = list[i % list.length], strike = o === f && sd.in;pathed(u, !strike);const t = nearest(b, u, vis, u.P.range * .95, e => e.kind === 'inf') || nearest(b, u, vis, RAID.hunt, e => bigGame(u, e)) || nearest(b, u, vis, u.P.at.range * .95);if (t) { setOn(u, t);return; }
@@ -30853,7 +30870,7 @@ function makeUnit(b, sd, spec) {
  if (!spec || typeof spec !== 'object') return null;let u;
  const base = {id: 'u' + b.nextId++, side: sd.id, src: spec.src || null, name: str(spec.name, 80, ''), pos: [0, 0], heading: sd.role === 'defend' ? Math.PI / 2 : -Math.PI / 2, order: {type: 'hold'}, cd: [0, 0], sup: 0, dig: 0, landed: false, moving: false, kills: 0, obj: spec.obj};
  if (spec.kind === 'inf') { const n = Math.max(0, Math.floor(spec.troops || 0));if (!n) return null; const P = Object.hasOwn(MEN_NAME, spec.men) ? INFANTRY[spec.men] : spec.droid ? INFANTRY.droid : INFANTRY.trooper;
-  u = {...base, kind: 'inf', droid: !!spec.droid, n: 0, n0: n, pending: n, hpEach: 1, hp: 1, P, eye: 2, sight: P.sight, name: base.name || (spec.droid ? 'バトル・ドロイド中隊' : '歩兵中隊')};if (Object.hasOwn(MEN_NAME, spec.men)) { u.men = spec.men;u.man = {b1: 'droid', b2: 'droid', commando: 'ranger', ranger: 'ranger'}[spec.men];/* the figure they are drawn as (docs/ground-soldiers-2026-12-27.md) */u.droid = u.droid || spec.men === 'b1' || spec.men === 'b2'; } }
+  u = {...base, kind: 'inf', droid: !!spec.droid, n: 0, n0: n, pending: n, hpEach: 1, hp: 1, P, eye: 2, sight: P.sight, name: base.name || (spec.droid ? 'バトル・ドロイド中隊' : '歩兵中隊')};if (Object.hasOwn(MEN_NAME, spec.men)) { u.men = spec.men;u.man = {b1: 'droid', b2: 'droid', commando: 'ranger', ranger: 'ranger', jedi: 'jedi'}[spec.men];/* the figure they are drawn as (docs/ground-soldiers-2026-12-27.md) */u.droid = u.droid || spec.men === 'b1' || spec.men === 'b2'; }if (P.blade) b.led = true; }
  else if (spec.kind === 'veh') { const prof = vehicleProfile(spec.key), n = Math.max(0, Math.floor(spec.n || 0));if (!prof || !n) return null;
   u = {...base, kind: 'veh', key: spec.key, prof, n: 0, n0: n, pending: n, hpEach: prof.hp, hp: prof.hp, eye: prof.dims[2], sight: prof.sight, cd: prof.weapons.map(() => 0), ammo: prof.weapons.map(w => w.ammo ? w.ammo * w.count * n : Infinity), name: base.name || R.VEHICLES[spec.key]?.name || spec.key}; }
  else if (spec.kind === 'fort') { const keep = spec.key === 'keep'/* 2026-12-26 the fortress of a siege */, F = keep ? SIEGE.keep : FORT, weapons = F.weapons.map(([k, s, c]) => ({...groundWeapon(k, s), count: c})), dims = (F.dims || [12, 12, 4]).slice(), prof = {hp: F.hp, armor: F.armor, weapons, dims, speedMs: 0, profile: F.profile || 1.2, sight: F.sight, rough: 0, slope: 0, water: 0};
@@ -30948,10 +30965,11 @@ function tick(b, dt) {
  if ((b.timers.vis -= dt) <= 0) { b.timers.vis = RULES.visEvery; visibility(b); }
  if ((b.timers.ai -= dt) <= 0) { b.timers.ai = RULES.aiEvery; for (const sd of b.sides) if (sd.ai || sd.assist) think(b, sd); }
  for (const sd of b.sides) if (sd.lines) rankTick(b, sd, dt);
- for (const u of b.units) if (onField(u)) moveUnit(b, u, dt);
+ if (b.led) for (const sd of b.sides) sd.heads = b.units.filter(u => u.side === sd.id && u.P?.blade && onField(u));
+ for (const u of b.units) if (onField(u)) { if (u.grief > b.time) u.moving = false;else moveUnit(b, u, dt); }
  for (const u of [...b.units]) if (onField(u)) fireUnit(b, u, dt);
  airTick(b);if (b.support || b.shells?.length) supportTick(b);if (b.rides) rideTick(b);
- for (const u of b.units) { if (u.sup > 0) u.sup = Math.max(0, u.sup - dt * .04); if (onField(u) && !u.moving && (u.order.type === 'hold' || u.order.type === 'capture')) u.dig = Math.min(1, u.dig + dt / 60); }
+ for (const u of b.units) { if (u.sup > 0) u.sup = Math.max(0, u.sup - dt * .04 * (ledNear(b, u) ? JEDI.rally : 1)); if (onField(u) && !u.moving && (u.order.type === 'hold' || u.order.type === 'capture')) u.dig = Math.min(1, u.dig + dt / 60); }
  objectivesTick(b, dt);
  b.fx = b.fx.filter(f => b.time - f.t < 3);if (b.falls.length) b.falls = b.falls.filter(f => b.time - f.t < 30);
  checkEnd(b);
@@ -31275,7 +31293,7 @@ function faceOf(t, from) { const a = Math.atan2(from[1] - t.pos[1], from[0] - t.
 function pickTarget(b, u, range, want) {
  const sd = b.sides[u.side], o = u.order.type === 'attack' ? u.order.target : null;let best = null, bs = -Infinity;
  for (const e of b.units) {
-  if (e.side === u.side || !onField(e) || !sd.vis.has(e.id)) continue;const d = hyp(e.pos[0] - u.pos[0], e.pos[1] - u.pos[1]);if (d > range) continue;
+  if (e.side === u.side || !onField(e) || !sd.vis.has(e.id)) continue;const d = hyp(e.pos[0] - u.pos[0], e.pos[1] - u.pos[1]);if (d > range || e.P?.blade && d > JEDI.notice && e.id !== o) continue;
   let s = -d / 1000;if (e.id === o) s += 10;
   if (want === 'at') s += e.kind === 'inf' ? -3 : 2;else if (want === 'ai') s += e.kind === 'inf' ? 2 : -1;
   if (s > bs) { bs = s; best = e; }
@@ -31293,9 +31311,33 @@ function hitVehicle(b, t, w, from, k = 1, at = from/* where it struck: who of a 
  if (was > t.n && b.rides) wrecked(b, t, was - t.n, was);fell(b, t, was - t.n, at);
 }
 const calmOf = t => t.P?.calm ?? 1;
-function killInf(b, t, kills) {
+// ---------- the Jedi (2026-12-27, docs/jedi-and-clones-2026-12-27.md) ----------
+// Whether a unit on foot has a Jedi of its side about it.
+const ledNear = (b, u) => !!b.led && u.kind === 'inf' && !u.P.blade && (b.sides[u.side].heads || []).some(j => j.n > 0 && gap(u, j) < JEDI.lead);
+// What of `kills` gets to a Jedi: bolts of small arms are turned away as long as the blade keeps up, the rest is mostly got out of the way of.
+function wardOff(b, t, kills, bolts) {
+ if (!(kills > 0)) return 0;if (!bolts) return b.rand() < JEDI.dodge ? 1 : 0;
+ t.ward = Math.min(JEDI.hold, (t.ward ?? JEDI.hold) + (b.time - (t.wardAt ?? b.time)) * JEDI.parry);t.wardAt = b.time;const k = Math.min(kills, Math.floor(t.ward));t.ward -= k;t.parried = (t.parried || 0) + k;return kills - k;
+}
+// The fall of one: the men about halt.
+function mourn(b, t) { logB(b, `${b.sides[t.side].name}：ジェダイ指揮官が倒れた`, t.side);for (const u of b.units) if (u.side === t.side && u.kind === 'inf' && u !== t && onField(u) && gap(u, t) < JEDI.lead) u.grief = b.time + JEDI.grief; }
+// The place of a unit's nearest vehicle to a point.
+const carNear = (t, p) => (t.line || []).filter(q => q.x != null).reduce((a, q) => !a || hyp(q.x - p[0], q.y - p[1]) < hyp(a.x - p[0], a.y - p[1]) ? q : a, null);
+// The blade: men within its reach; a vehicle it is beside for JEDI.saw seconds loses a leg, and one that has lost one its crew. Vehicles without a battle record lose JEDI.half of their hit points.
+function saberUnit(b, u, dt) {
+ const vis = b.sides[u.side].vis, foes = b.units.filter(e => e.side !== u.side && onField(e) && vis.has(e.id)), far = e => { const q = e.kind === 'veh' ? carNear(e, u.pos) : null;return q ? hyp(q.x - u.pos[0], q.y - u.pos[1]) - Math.max(0, e.prof.dims[1] / 2) : gap(u, e); }, by = (l, d) => l.map(e => [e, far(e)]).filter(q => q[1] < d).sort((p, q) => p[1] - q[1])[0]?.[0] || null;
+ const m = by(foes.filter(e => e.kind === 'inf'), JEDI.near);if (m) { const k = killInf(b, m, sround(b, JEDI.cuts * dt));u.kills += k;u.shot = b.time;b.sides[m.side].spot.set(u.id, b.time);fell(b, m, k, u.pos);m.sup = Math.min(1, m.sup + .05 * dt * calmOf(m)); }
+ const want = u.order.type === 'attack' ? foes.find(e => e.id === u.order.target && e.kind !== 'inf' && far(e) < JEDI.reach) : null, v = want || by(foes.filter(e => e.kind !== 'inf'), JEDI.reach);if (!v) { u.saw = null;return; }
+ if (u.saw?.id !== v.id) u.saw = {id: v.id, t: 0};u.saw.t += dt;if (u.saw.t < JEDI.saw) return;u.saw = null;u.shot = b.time;b.sides[v.side].spot.set(u.id, b.time);b.fx.push({t: b.time, a: [...u.pos], z: [...v.pos], k: 'c', side: u.side, u: u.id, v: v.id, w: -3, hit: true, n: 1});
+ const q = v.body ? carNear(v, u.pos) : null, n = v.n;logB(b, `ジェダイ指揮官が${v.name}に斬り込んだ`, u.side);
+ if (q) { q.v ||= C.fleetUnit(q.id, v.prof.ref, v.body, v.side);const l = C.legFrames(q.v), leg = v.fixed ? null : l.find(x => x.s > 0);if (leg) leg.s = 0;else q.v.out = true;wounds(b, v, q, [...u.pos, 1], [0, -v.body.height / 2, 0]); }
+ else hitVehicle(b, v, {pen: 1e4, dmg: v.hpEach * JEDI.half / (v.prof.shield > 0 ? .7 : 1)}, u.pos);
+ u.kills += n - v.n;
+}
+function killInf(b, t, kills, bolts = false) {
+ if (t.P?.blade) kills = wardOff(b, t, kills, bolts);
  if (t.P?.hard && kills > 0) kills = sround(b, kills * t.P.hard);if (!onField(t) || !(kills > 0)) return 0;const k = Math.min(t.n, kills);t.n -= k;b.sides[t.side].lost.troops += k;t.sup = Math.min(1, calmOf(t) === 1 ? t.sup + .05 + k / Math.max(10, t.n0) * 2 : t.sup + (.05 + k / Math.max(10, t.n0) * 2) * calmOf(t));
- if (t.n <= 0) logB(b, `${t.name}が壊滅`, t.side);return k;
+ if (t.n <= 0) { if (t.P?.blade) mourn(b, t);else logB(b, `${t.name}が壊滅`, t.side); }return k;
 }
 // Stochastic rounding from the battle's own generator.
 const sround = (b, x) => { const f = Math.floor(x);return f + (b.rand() < x - f ? 1 : 0); };
@@ -31305,9 +31347,10 @@ function fireUnit(b, u, dt) {
  for (let i = 0; i < u.cd.length; i++) u.cd[i] -= dt;
  const spot = t => b.sides[t.side].spot.set(u.id, b.time);
  const accMove = u.moving ? (u.kind === 'inf' ? .6 : .7) : 1, sup = (1 - u.sup * .6) * (b.sides[u.side].fog ?? 1), pick = b.map.land ? pickLand : pickTarget;
+ if (u.P?.blade) return saberUnit(b, u, dt);
  if (u.kind === 'inf') {
   if (u.cd[0] <= 0 && (!u.rank || volleyNow(b, u))) { const t = pick(b, u, u.rank ? RANK.fire + 30 : u.P.range, 'ai'); if (t) { u.cd[0] = 3; const d = hyp(t.pos[0] - u.pos[0], t.pos[1] - u.pos[1]), acc = u.P.acc * (1 - .6 * d / u.P.range) * accMove * sup * (u.rank ? RANK.volley : 1) * firstOf(b, u, t);
-    spot(t);if (u.P.hide) u.shot = b.time;if (t.kind === 'inf') { const k = killInf(b, t, sround(b, u.n * acc * coverOf(b, t))); u.kills += k; fell(b, t, k, u.pos); t.sup = Math.min(1, t.sup + (u.rank ? RANK.shock : .1) * Math.min(1, u.n / 72) * calmOf(t)); b.fx.push({t: b.time, a: [...u.pos], z: [...t.pos], k: 'b', side: u.side, u: u.id, v: t.id, w: -1, hit: k > 0, n: u.n}); }
+    spot(t);if (u.P.hide) u.shot = b.time;if (t.kind === 'inf') { const k = killInf(b, t, sround(b, u.n * acc * coverOf(b, t)), true); u.kills += k; fell(b, t, k, u.pos); t.sup = Math.min(1, t.sup + (u.rank ? RANK.shock : .1) * Math.min(1, u.n / 72) * calmOf(t)); b.fx.push({t: b.time, a: [...u.pos], z: [...t.pos], k: 'b', side: u.side, u: u.id, v: t.id, w: -1, hit: k > 0, n: u.n}); }
     else if (t.kind === 'veh' && t.prof.armor.side < 4) { const k = sround(b, u.n * acc * .5); hitVehicle(b, t, {pen: 3, dmg: 4}, u.pos, k); if (b.map.land) b.fx.push({t: b.time, a: [...u.pos], z: [...t.pos], k: 'b', side: u.side, u: u.id, v: t.id, w: -1, hit: k > 0, n: u.n}); } } }
   if (u.cd[1] <= 0) { const t = pick(b, u, u.P.at.range, 'at'); if (t && t.kind !== 'inf') { u.cd[1] = 8; const shots = sround(b, u.n / u.P.at.per), p = Math.min(.95, .45 * clamp(t.prof.profile, .3, 2) * accMove * sup * firstOf(b, u, t));if (u.P.hide) u.shot = b.time;const W = u.P.charge && gap(u, t) < u.P.charge.range ? u.P.charge : u.P.at;
     let hits = 0;const on = [];
@@ -31377,7 +31420,7 @@ function resultText(b) { const r = b.result;return r ? `${b.sides[r.winner].name
 // see on the way; defenders hold their objectives and counter-attack an enemy close to one with their vehicles.
 // Both call air strikes on the largest group of enemies they can see.
 function think(b, sd) {
- const mine = b.units.filter(u => u.side === sd.id && onField(u) && u.kind !== 'fort' && !u.fixed && (sd.ai || !u.byHand)), objs = b.map.objectives, vis = b.units.filter(e => sd.vis.has(e.id) && onField(e));
+ const mine = b.units.filter(u => u.side === sd.id && onField(u) && u.kind !== 'fort' && !u.fixed && (sd.ai || !u.byHand)), objs = b.map.objectives, vis = b.units.filter(e => sd.vis.has(e.id) && onField(e) && !e.P?.blade/* 2026-12-27 nobody is sent after one person */);
  if (b.map.land && sd.way) lead(b, sd, mine, vis);
  else if (b.map.land) thinkLand(b, sd, mine, vis);
  else if (sd.role === 'attack') {
@@ -31600,5 +31643,5 @@ const landingAt = (w, sys) => (w.landings || []).filter(L => L.sys === sys).slic
 
 return {VD_FORMAT, VD_VERSION, PLATFORMS, DRIVES, BODY_FORMS, MOUNTS, VWEAPONS, VD_LIMITS, VD_K, EXAMPLE_KEYS, normalizeVehicleDesign, groundWeapon, vehicleStats, exampleDesign, vehicleKey, registerVehicleDesign, vehicleProfile,
  recordsFor, MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
- DRILL_STEPS, drillConfig, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, FLIGHT, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, makeArmy, clashConfig, MEN_NAME, DEEP, RANK, RAID, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyOver, garrisonLeft, SUPPORT, supportOver, supportShip, holdFor, landNow, bombard, shipGone, shipAway};
+ DRILL_STEPS, drillConfig, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, FLIGHT, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, makeArmy, clashConfig, MEN_NAME, DEEP, RANK, RAID, JEDI, INFANTRY, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyOver, garrisonLeft, SUPPORT, supportOver, supportShip, holdFor, landNow, bombard, shipGone, shipAway};
 })();
