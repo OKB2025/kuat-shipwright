@@ -68,20 +68,29 @@ test('on automatic it is laid on the lane the found fleet comes by, before it is
  run(w,4000,()=>{see();if(!up&&C.wellRadius(e)>0){up=w.time;assert.ok(L.t1-w.time<=R.WELL.leadS+1);assert.ok(R.laneOff(w,R.systemLane(w,at,way[1]),e.well.at)<1||R.laneOff(w,R.systemLane(w,at,way[3]),e.well.at)<1);}return g.sys!=null;});assert.ok(up);assert.equal(g.sys,at);
  const y=world(),l=R.systemLanes(y.w,y.sys),mate=y.w.groups.get(y.e.group);assert.ok(l.length>=1&&mate);
 });
-test('a computed group goes round a well it knows of before it leaves',()=>{
- const x=world({ai:[true,false]}),{w,eg,u,e,sys,put}=x,l=R.systemLanes(w,sys)[0];run(w,1);const g=w.groups.get(u.group);put(g,u,sys,R.lanePoint(w,l,l.near*1.02));put(eg,e,sys,R.lanePoint(w,l,l.near*.55));e.order.well='on';e.order.wellAim={lane:l.to,t:l.near+1.3e7};
- // held apart: no battle
- for(let i=0;i<75*4;i++){u.pos=R.lanePoint(w,l,l.near*1.02);u.velocity=[0,0,0];R.wellTick(w,.25);w.time+=.25;e.well.k=Math.max(e.well.k,.0);C.wellStep(e,.25,{on:true,at:e.well.at||R.lanePoint(w,l,l.near+1.3e7)});}
- e.well={k:1,askW:0,at:R.lanePoint(w,l,l.near+1.3e7),key:'l'+l.to+':'+(l.near+1.3e7)};R.wellTick(w,.25);const o=R.departureWellWarning(w,g.id,l.to);assert.ok(o&&o.run>0);if(!w.battles.has(sys)){const r=R.orderJump(w,g.id,l.to);assert.equal(r.sidestep,true);assert.ok(R.laneOff(w,l,g.sidestep.point)>C.wellRadius(e),'to a line clear of it');}
+test('a computed group goes round an enemy well it knows of before it leaves, as long as it gets on; not round one of its own side',()=>{
+ const x=world({ai:[true,false]}),{w,eg,u,e,put}=x,sys=x.S.find(s=>s.links.length>1&&!R.systemScene(w,s.id).parentDir&&R.systemScene(w,s.id).radius<6e7).id,l=R.systemLanes(w,sys)[0];run(w,1);const g=w.groups.get(u.group);put(g,u,sys,R.lanePoint(w,l,l.near*1.02));put(eg,e,sys,R.lanePoint(w,l,l.near*.55));
+ w.timers.ai=1e9;g.order={type:'hold'};eg.order={type:'hold'};R.orderUnit(w,e.id,{well:'on',wellAim:{lane:l.to,t:l.near+1.3e7}});run(w,75);assert.equal(g.sys,sys);assert.ok(w.battles.has(sys),'a battle is open: both sides are there');g.spool=g.waitJump=null;put(w.groups.get(u.group),u,sys,R.lanePoint(w,l,l.near*1.02));assert.ok(C.wellRadius(e)>0,'it stands');
+ const o=R.departureWellWarning(w,g.id,l.to,true);assert.ok(o&&o.run>0);const r=R.orderJump(w,g.id,l.to);assert.equal(r.sidestep,true);assert.ok(R.laneOff(w,l,g.sidestep.point)>C.wellRadius(e),'to a line clear of it');const at0=g.wellStep.left;
+ w.time+=R.WELL.stepS/4;assert.notEqual(R.orderJump(w,g.id,l.to).sidestep,true,'it does not get on: it goes');assert.ok(at0>0);
+ g.spool=g.waitJump=g.sidestep=null;delete g.wellStep;e.side=0;R.wellTick(w,0);assert.equal(R.departureWellWarning(w,g.id,l.to,true),null);assert.ok(R.departureWellWarning(w,g.id,l.to),'the player is told of an own one too');e.side=1;
+});
+test('two groups brought out by the same well come out side by side',()=>{
+ const x=passing(),{w,g,u,e,way,at,put}=x,A=R.systemLane(w,at,way[1]),q=R.lanePoint(w,A,A.near+C.wellReach(e)),c=R.systemScene(w,at).center;e.pos=[q[0]*.3+c[0]*.7,0,q[2]*.3+c[2]*.7];R.orderUnit(w,e.id,{well:'on',wellAim:{lane:A.to}});run(w,75);x.go();const p0=u.pos.slice();assert.equal(g.sys,at);
+ const id='gx',v={...u,id:'ux',group:id,pos:u.pos.slice(),order:{...u.order}};w.units.set('ux',v);const h={...g,id,units:['ux'],flag:'ux',sys:at,pulled:{sys:at,by:e.id,pos:p0.slice(),dir:[-A.dir[0],0,-A.dir[2]]},order:{type:'hold'}};w.groups.set(id,h);R.deployGroup(w,h,way[1]);assert.ok(flat(v.pos,u.pos)>3000,'clear of the first: '+flat(v.pos,u.pos));assert.ok(flat(v.pos,p0)<1e5);
+});
+test('the place ordered is for the system it was ordered in; only the journey a side saw begin counts',()=>{
+ const x=passing(),{w,g,eg,e,u,way,at}=x,l=R.systemLanes(w,at)[0];R.orderUnit(w,e.id,{well:'on',wellAim:{lane:l.to}});assert.equal(R.wellAimOf(e).lane,l.to);e.sys=way[1];assert.equal(R.wellAimOf(e),null);e.sys=at;R.orderUnit(w,e.id,{well:'auto',wellAim:null});
+ charge(u);const eta0=R.etaTo(w,g.id,way.at(-1));R.orderJump(w,g.id,way.at(-1));run(w,3000,()=>!!g.transit);eg.order={type:'auto'};e.p.gravityWell.radiusM=2.2e6;const c={gid:g.id,sys:way.at(-1),time:w.time,transit:true,eta:g.transit.t1,strength:1,ships:1};w.sides[1].contacts.set(g.id,c);assert.ok(R.wellStation(w,eg));delete eg.wellGo;c.eta-=300;assert.equal(R.wellStation(w,eg),null,'an earlier one');assert.ok(eta0>0);
 });
 test('one left to itself goes to where its well reaches the lane the found fleet comes by, and stays short of it; what a small well can and cannot',()=>{
  const x=passing(),{w,g,eg,u,e,way,at}=x;for(const y of [e]){y.p.gravityWell={...y.p.gravityWell,radiusM:C.gravityWellReach(1.166e6)};}eg.order={type:'auto'};charge(u);R.orderJump(w,g.id,way.at(-1));run(w,3000,()=>!!g.transit);
  w.sides[1].contacts.set(g.id,{gid:g.id,sys:way.at(-1),time:w.time,transit:true,eta:g.transit.t1,strength:1,ships:1});const l=R.systemLane(w,at,way[1]);assert.ok(flat(e.pos,R.lanePoint(w,l,l.near+C.wellReach(e)))>C.wellReach(e)*W.castK,'out of its range at first');const st=R.wellStation(w,eg);assert.ok(st&&st.type==='move');
  const near0=flat(st.point,R.lanePoint(w,l,l.near+C.wellReach(e)));near(near0,C.wellReach(e)*W.castK*R.WELL.stationK,1e-6);assert.ok(near0>C.wellReach(e)+W.keepM);
- e.pos=st.point.slice();assert.equal(R.wellStation(w,eg),null,'there: it stops');w.sides[1].contacts.clear();e.pos=[1e4,0,5e4];assert.equal(R.wellStation(w,eg),null,'nobody known to come');
+ e.pos=st.point.slice();assert.equal(R.wellStation(w,eg).type,'hold','there: it stops, and is not taken in to the middle');w.sides[1].contacts.clear();e.pos=[1e4,0,5e4];assert.equal(R.wellStation(w,eg),null,'nobody known to come');
  // a computed side goes to its post on the lane of the enemy it found last, before anybody is on the way; a well that reaches the lane from the middle stays
  w.sides[1].contacts.set(g.id,{gid:g.id,sys:way[1],time:w.time,strength:1,ships:1});assert.equal(R.wellStation(w,eg),null,'the player is not moved for that');w.sides[1].ai=true;const p=R.wellStation(w,eg);assert.ok(p&&flat(p.point,st.point)<1,'on the same lane');e.pos=p.point.slice();delete eg.wellGo;const at0=R.wellWanted(w,e);assert.ok(at0.on&&R.laneOff(w,l,at0.at)<1,'there it keeps the lane closed');e.pos=[1e4,0,5e4];
- e.p.gravityWell.radiusM=9e6;delete eg.wellGo;assert.equal(R.wellStation(w,eg),null,'near enough already');
+ e.p.gravityWell.radiusM=9e6;delete eg.wellGo;delete eg.wellPost;assert.equal(R.wellStation(w,eg),null,'near enough already');
 });
 test('the screens: the ways and their names, the range, the line to the well; the places to choose; every new line in English',()=>{
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),en=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8'),cut=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i+1);assert.ok(i>=0&&j>i,a);return app.slice(i,j);};

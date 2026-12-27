@@ -26914,8 +26914,9 @@ function deployGroup(w, g, fromSys, slot = null) {
  // what bars the way, and a convoy in the way that the group did not stop short of stops it there in an emergency (HYPER_SPACE).
  let base = add(scale(dir, dist), side, shift), emergency = null, lineOf = null, arriveV = 0, arriveFoe = false, arriveDep = false, arriveBack = 0;const foes = [];
  if (fromSys != null) { const arr = g.arrive && (g.arrive.dest == null || g.arrive.dest === g.sys) ? g.arrive : {};/* 2026-12-02 (regression review) a choice made for another destination is not used here */if (arr.formation && formationKnown(w, arr.formation)) g.formation = arr.formation;
-  let line = arrivalLine(w, g.side, g.sys, dir, shift + (arr.offset || 0), width / 2);
-  if (pull) { const c = pull.pos, t = c[0] * dir[0] + c[2] * dir[2];line = {...line, lat: c[0] * line.right[0] + c[2] * line.right[2], edge: t, min: t, blocks: []}; }
+  let line = arrivalLine(w, g.side, g.sys, dir, shift + (arr.offset ?? (arr.stop == null && !pull ? systemLane(w, g.sys, fromSys)?.lat || 0/* 2026-12-28 on the lane's way, moved aside where that is */ : 0)), width / 2);
+  if (pull) { const c = pull.pos, t = c[0] * dir[0] + c[2] * dir[2];let n = 0;for (const h of w.groups.values()) if (h !== g && h.sys === g.sys && !h.transit && h.units.some(id => { const x = w.units.get(id);return alive(x) && Math.hypot(x.pos[0] - c[0], x.pos[2] - c[2]) < 1e5; })) n++;/* beside the groups of any side that came out there before it */
+   line = {...line, lat: c[0] * line.right[0] + c[2] * line.right[2] + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * (width + 3000), edge: t, min: t, blocks: []}; }
   // left to itself (no line or stop chosen) a group whose line a moon bars comes in beside the moon, not 35,000 km out behind it (physics review)
   if (!pull && arr.offset == null && arr.stop == null) { const moon = line.blocks.find(b => b.kind === 'moon'); if (moon && moon.t > dist/* the moon bars the near side of the line (not one beyond the usual stop) */) { const sc = systemScene(w, g.sys), m = sc.moons.find(q => q.id === moon.id), keep = m.radius * (1 + HYPER_SPACE.moonMargin) + width / 2 + 1000, off = (m.pos[0] - sc.center[0]) * line.right[0] + (m.pos[2] - sc.center[2]) * line.right[2]; for (const sg of shift < 0 ? [-1, 1] : [1, -1]) { const tryLine = arrivalLine(w, g.side, g.sys, dir, off + sg * (keep + Math.abs(shift))/* groups arriving together keep their places side by side (physics review) */, width / 2); if (!tryLine.blocks.some(b => b.kind === 'moon')) { line = tryLine; break; } } } }
   { const z = pull ? null : wellOnLine(w, g.sys, dir, line.lat), at = z ? Math.min(z.t, line.edge) : 0;if (z && at > (arr.stop ?? dist)) { if (at > line.min) line = {...line, min: at};if (z.side !== g.side) event(w, `${g.name}：重力井戸により手前で通常空間に出ました`, {side: g.side, sys: g.sys}); } }/* 2026-12-27 any well on its line, known to it or not */
@@ -27019,7 +27020,7 @@ function stowUrgent(w,u){if(!C.cruising(u)){delete u.arriveFast;return true;}con
  if(u.arriveFast||u.underFire||u.towedBy)return true;
  {const a=C.stowedUsableAccel(u,C.propulsionMotion(u).acc0);if(!(a>0)||(v-top)/a>C.SHIELD_STOW.brakeMaxS)return true;/* it cannot brake in time: the deployed field's resistance has to */}
  const R2=C.FLEET_RULES.engagementDistance**2;for(const e of w.units.values()){if(!alive(e)||e.sys!==u.sys||e.side===u.side||!(contactStage(w,u.side,e)>0)||trailOnly(w,u.side,e))continue;const q=seenAt(w,u.side,e);if(!q)continue;const d=sub(q,u.pos);if(dot(d,d)<=R2)return true;}return false;}
-function stowDetected(w,u){if(u.sys==null||wellRun(w,u)/* 2026-12-27 */)return false;const g=w.groups.get(u.group);return g&&g.sys===u.sys?groupCombat(w,g):sideSeenSystems(w,u.side).has(u.sys);}
+function stowDetected(w,u){if(u.sys==null||wellRun(w,u)/* 2026-12-27 */||wellRound(w,u))return false;const g=w.groups.get(u.group);return g&&g.sys===u.sys?groupCombat(w,g):sideSeenSystems(w,u.side).has(u.sys);}
 const inBattleGroup = (w, g) => g.units.some(id => { const u = w.units.get(id); return alive(u) && w.battles.has(u.sys); });
 // A jump is plotted along the lanes. Preparation keeps normal combat and power allocation active; departure requires a
 // full hyperdrive charge and the bow on the jump vector (v27, 2026-11-17): the drive itself takes the ship to 0.5c.
@@ -27040,10 +27041,12 @@ function orderJump(w, gid, dest) {
  // 2026-12-04 (docs/space-hyperspace-spec-2026-11-30.md「AI が、離脱の進路上の艦隊を避けて動くこと」) an AI group with a fleet it knows of on its
  // departure line first moves off the line, to the side it already leans to (AI_SIDESTEP.margin beyond the corridor), and tries
  // again AI_SIDESTEP.retry s later; a fleet it does not know of still stops it in an emergency.
- const sideHit = w.sides[g.side].ai ? departureWarning(w, gid, dest) : null, wellHit = w.sides[g.side].ai && !inBattleGroup(w, g) ? departureWellWarning(w, gid, dest) : null;if (!sideHit && !wellHit) g.sidestepTries = 0;
- // 2026-12-28 a well it knows of on its way out: out of battle it goes round it first, and leaves beside the lane
- if (wellHit && (g.sidestepTries || 0) < AI_SIDESTEP.tries) { const u = w.units.get(wellHit.unit), v = wellHit.v, right = [-v[2], 0, v[0]], my = dot(u.pos, right), mid = dot(wellHit.at, right), to = mid + (my >= mid ? 1 : -1) * (wellHit.R * 1.05 + AI_SIDESTEP.margin);
-  g.sidestepTries = (g.sidestepTries || 0) + 1;g.sidestep = {point: spaceClamp(systemScene(w, g.sys), add(u.pos, scale(right, to - my))), dir: v, sys: g.sys};g.waitJump = {dest, at: w.time + AI_SIDESTEP.retry};return {ok: true, eta: (etaTo(w, g.id, dest) ?? 0) + AI_SIDESTEP.retry, deferred: true, sidestep: true}; }
+ const sideHit = w.sides[g.side].ai ? departureWarning(w, gid, dest) : null, wellHit = w.sides[g.side].ai && !g.units.some(id => { const u = w.units.get(id);return alive(u) && u.sys != null && (u.underFire || wellFoeClose(w, u)); })/* a well means its ship is in the system, so a battle is open there: what counts is whether anybody is near */ ? departureWellWarning(w, gid, dest, true) : null;if (!wellHit) delete g.wellStep;if (!sideHit && !wellHit) g.sidestepTries = 0;
+ // 2026-12-28 an enemy's well it knows of on its way out: with nobody near it goes round it first, and leaves beside the lane. The way is thousands of km: it keeps at it as long
+ // as it gets on (a hundredth of the well's reach in a retry), at most WELL.stepS.
+ if (wellHit) { const u = w.units.get(wellHit.unit), v = wellHit.v, right = [-v[2], 0, v[0]], my = dot(u.pos, right), mid = dot(wellHit.at, right), was = g.wellStep?.id === wellHit.id ? g.wellStep : null, way = was?.way || (my >= mid ? 1 : -1), to = mid + way * (wellHit.R * 1.05 + AI_SIDESTEP.margin), left = Math.abs(to - my);
+  if (!was || w.time - was.t0 < WELL.stepS && (w.time - was.t0 < WELL.stepS / 5/* turning and gathering way */ || was.left - left > wellHit.R * .01)) { g.wellStep = {id: wellHit.id, way, t0: was?.t0 ?? w.time, left};
+   g.sidestep = {point: spaceClamp(systemScene(w, g.sys), add(u.pos, scale(right, to - my))), dir: v, sys: g.sys};g.waitJump = {dest, at: w.time + AI_SIDESTEP.retry};stir(w, g.sys);return {ok: true, eta: (etaTo(w, g.id, dest) ?? 0) + AI_SIDESTEP.retry, deferred: true, sidestep: true}; } }
  if (sideHit && (g.sidestepTries || 0) < AI_SIDESTEP.tries) { const hit = sideHit;{ const u = w.units.get(hit.unit), S = w.sector.systems, nx = plan.segments[0]?.path?.[1] ?? plan.next, a = S[g.sys].pos, b = S[nx].pos, v = norm([b[0] - a[0], 0, b[1] - a[1]]), right = [-v[2], 0, v[0]], e = w.units.get(hit.id);
    if (u && e) { const my = dot(u.pos, right), theirs = dot(hit.at || e.pos, right)/* 2026-12-04 the place it judged the fleet to be, not the true one */, to = theirs + (my >= theirs ? 1 : -1) * (HYPER_SPACE.corridor + AI_SIDESTEP.margin);g.sidestepTries = (g.sidestepTries || 0) + 1;g.sidestep = {point: spaceClamp(systemScene(w, g.sys), add(u.pos, scale(right, to - my)))/* inside the space */, dir: v, sys: g.sys};g.waitJump = {dest, at: w.time + AI_SIDESTEP.retry};return {ok: true, eta: (etaTo(w, g.id, dest) ?? 0) + AI_SIDESTEP.retry, deferred: true, sidestep: true}; } } }
  g.sidestep = null;/* it stands: the count of side-steps is kept while it waits for its docking ships (Opus review of J12-b: reset here, the
@@ -27101,7 +27104,7 @@ function jumpEstimate(w,gid,dest){
  const plan=routeItinerary(w.sector,from,dest);if(!plan?.segments.length)return null;const spool=inBattleGroup(w,g)?RULES.withdrawSpool:8,slow=towedIn(w,g).size?1.25:1,
   // v27 Each departure also waits for the hyperdrive charge: the first for what is left of it, every later stop for a full
   // recharge (nothing charges in hyperspace).
-  first=g.transit?groupFullChargeS(w,g):groupChargeLeftS(w,g),full=groupFullChargeS(w,g),times=plan.segments.map((r,i)=>pathSeconds(r,hc)*slow+Math.max(i?8:spool,i?full:first));
+  first=g.transit?groupFullChargeS(w,g):groupChargeLeftS(w,g),full=groupFullChargeS(w,g),times=plan.segments.map((r,i)=>pathSeconds(r,hc)*slow*(!i&&!g.transit&&jumpOffLane(w,g,{route:r,dest:plan.next})?LANE_WAY.offK:1)/* 2026-12-28 */+Math.max(i?8:spool,i?full:first));
  return {first:lead+times[0],total:lead+times.reduce((n,t)=>n+t,0),next:plan.next,final:dest,stops:plan.stops.slice()};
 }
 // v20.6 A group does not vanish all at once: over the last seconds of its spool its ships jump one
@@ -27144,8 +27147,8 @@ function departureFoe(w,u,v,side=null){
  return best;
 }
 // 2026-12-28 The first well that u's departure along v runs into, out to the edge of the space (with `side`, only one that side knows of).
-function departureWell(w, u, v, side = null) {
- const sc = systemScene(w, u.sys);let best = null;for (const z of sc.wells || []) { if (side != null && z.side !== side && !(contactStage(w, side, w.units.get(z.id)) > 0)) continue;const R = C.jumpExclusionRadius(z);if (len(sub(u.pos, z.center)) < R) continue;
+function departureWell(w, u, v, side = null, foes = false) {
+ const sc = systemScene(w, u.sys);let best = null;for (const z of sc.wells || []) { if (foes && z.side === side) continue;if (side != null && z.side !== side && !(contactStage(w, side, w.units.get(z.id)) > 0)) continue;const R = C.jumpExclusionRadius(z);if (len(sub(u.pos, z.center)) < R) continue;
   const h = pathEnters([u.pos, add(u.pos, scale(v, 4 * sc.radius))], z.center, R, R * WELL.inside);if (h && !sceneAtEdge(sc, h.pos) && (!best || h.run < best.run)) best = {run: h.run, t: h.run + R * WELL.inside, id: z.id, side: z.side, lat: Infinity, well: true, R, at: z.center}; }
  return best;
 }
@@ -27153,8 +27156,8 @@ function departureWell(w, u, v, side = null) {
 function departureWarning(w,gid,dest){const g=w.groups.get(gid),S=w.sector.systems;if(!g||g.sys==null||!S[dest])return null;const plan=routeItinerary(w.sector,g.sys,dest),next=plan?.segments?.[0]?.path?.[1]??dest,a=S[g.sys].pos,b=S[next]?.pos;if(!b)return null;const v=norm([b[0]-a[0],0,b[1]-a[1]]);
  let hit=null;for(const id of g.units){const u=w.units.get(id);if(!alive(u)||u.sys!==g.sys)continue;const f=departureFoe(w,u,v,g.side);if(f&&(!hit||f.t<hit.t))hit={...f,unit:u.id};}return hit;}
 // The same for a well its side knows of on that way.
-function departureWellWarning(w, gid, dest) { const g = w.groups.get(gid), S = w.sector.systems;if (!g || g.sys == null || !S[dest] || !systemScene(w, g.sys).wells?.length) return null;const next = routeItinerary(w.sector, g.sys, dest)?.segments?.[0]?.path?.[1] ?? dest, a = S[g.sys].pos, b = S[next]?.pos;if (!b) return null;const v = norm([b[0] - a[0], 0, b[1] - a[1]]);
- let hit = null;for (const id of g.units) { const u = w.units.get(id);if (!alive(u) || u.sys !== g.sys) continue;const f = departureWell(w, u, v, g.side);if (f && (!hit || f.run < hit.run)) hit = {...f, v, unit: u.id}; }return hit; }
+function departureWellWarning(w, gid, dest, foes = false/* only the wells of others: its own side's is let down for it (wellHoldsOwn) */) { const g = w.groups.get(gid), S = w.sector.systems;if (!g || g.sys == null || !S[dest] || !systemScene(w, g.sys).wells?.length) return null;const next = routeItinerary(w.sector, g.sys, dest)?.segments?.[0]?.path?.[1] ?? dest, a = S[g.sys].pos, b = S[next]?.pos;if (!b) return null;const v = norm([b[0] - a[0], 0, b[1] - a[1]]);
+ let hit = null;for (const id of g.units) { const u = w.units.get(id);if (!alive(u) || u.sys !== g.sys) continue;const f = departureWell(w, u, v, g.side, foes);if (f && (!hit || f.run < hit.run)) hit = {...f, v, unit: u.id}; }return hit; }
 // The burst is cut short: the ships with a fleet in their way stop among it (not short of it), their charge spent and their heat near
 // the limit; the others' bursts are undone and refunded. The jump is off; it has to be ordered again. ★ ours: the charge is lost.
 function emergencyDepartureStop(w,g){
@@ -27273,10 +27276,10 @@ function pathEnters(path, c, R, deeper = 0) {
 // ★ ours: on automatic it is raised for an enemy its side has found within reach (cast included), or for one it has found on its way to or through the system
 // (leadS before it is due), and it is kept down while a group of its own side is about to leave or is due within friendS, since it holds them too; the depth
 // inside the edge a group comes out at (inside); a computed group that cannot get out of a well under fire turns on the ship that makes it (trapS, trapHoldS).
-const WELL = Object.freeze({watchS: 60/* how often a computed side looks which lane to watch */, stationK: .5/* how far short of the lane a group goes, in its range of projection: nearer than it must, since what comes out there is to be fought */, leadS: 180, friendS: 120, contactS: 1800, pullK: .5, inside: .04, trapS: 120, trapHoldS: 600, worthOn: .7, worthHeld: .35, same: .5/* a well is not moved for less than this share of its reach */});
+const WELL = Object.freeze({watchKeepS: 600, watchFuel: .5/* such a well stands on a contact no older than this and above this share of the tank */, stepS: 600/* how long a computed group tries to get round a well */, watchS: 60/* how often a computed side looks which lane to watch */, stationK: .5/* how far short of the lane a group goes, in its range of projection: nearer than it must, since what comes out there is to be fought */, leadS: 180, friendS: 120, contactS: 1800, pullK: .5, inside: .04, trapS: 120, trapHoldS: 600, worthOn: .7, worthHeld: .35, same: .5/* a well is not moved for less than this share of its reach */});
 function wellNear(w, u, reach) { let best = null;for (const x of w.units.values()) { if (!alive(x) || x.side === u.side || x.sys !== u.sys || pendingWarp(x) || !(contactStage(w, u.side, x) > 0)) continue;const c = sensorsOn(w) ? contactOf(w, u.side, x.id) : null, q = c?.est || c?.pos || x.pos, d = len(sub(q, u.pos));if (d <= reach && (!best || d < best.d)) best = {d, at: q}; } return best; }
 // The found group in hyperspace that comes to (or through) a system next: when, and the lanes it comes in and goes out by; or null.
-function wellPrey(w, side, sys) { let best = null;for (const c of w.sides[side]?.contacts?.values() || []) { if (!c.transit/* 2026-12-28 it has to be known to be on the way, not only once seen */ || w.time - c.time > WELL.contactS) continue;const legs = w.groups.get(c.gid)?.transit?.legs || [], i = legs.findIndex(l => l.b === sys && !l.passed && l.t1 > w.time);if (i >= 0 && (!best || legs[i].t1 < best.t1)) best = {t1: legs[i].t1, from: legs[i].a, to: legs[i + 1]?.b ?? null}; } return best; }
+function wellPrey(w, side, sys) { let best = null;for (const c of w.sides[side]?.contacts?.values() || []) { if (!c.transit/* 2026-12-28 it has to be known to be on the way, not only once seen */ || w.time - c.time > WELL.contactS) continue;const tr = w.groups.get(c.gid)?.transit;if (!tr || !(Math.abs(c.eta - tr.t1) < 1)/* another journey than the one it saw begin */) continue;const legs = tr.legs || [], i = legs.findIndex(l => l.b === sys && !l.passed && l.t1 > w.time);if (i >= 0 && (!best || legs[i].t1 < best.t1)) best = {t1: legs[i].t1, from: legs[i].a, to: legs[i + 1]?.b ?? null}; } return best; }
 // Where a ship lays a well for a point q: q itself where it can; pushed out where the ship would stand in it, null where it is out of range.
 function wellCast(u, R, q, pull = false) {
  const far = R * C.GRAVITY_WELL.castK, near = R + C.GRAVITY_WELL.keepM, p = [q[0], 0, q[2]], d = [p[0] - u.pos[0], 0, p[2] - u.pos[2]], l = len(d);if (l > far) return pull ? add([u.pos[0], 0, u.pos[2]], scale(d, far / l)) : null;
@@ -27297,13 +27300,15 @@ function wellHoldsOwn(w, u, at, R) {
  return false;
 }
 const wellAimKey = o => o ? o.pos ? 'p' + o.pos.map(v => Math.round(v)).join() : 'l' + o.lane + ':' + (o.t ?? '') : '';
+// The place a ship was told to lay its well at, in the system it was told so in.
+function wellAimOf(u) { const o = u.order?.wellAim;return o && (o.sys == null || o.sys === u.sys) ? o : null; }
 function wellAimValid(w, sys, o) { return o === null || !!o && typeof o === 'object' && (Array.isArray(o.pos) ? o.pos.length === 3 && o.pos.every(Number.isFinite) : Number.isInteger(o.lane) && (sys == null || !!systemLane(w, sys, o.lane)) && (o.t == null || Number.isFinite(o.t))); }
 // What a ship's well is to do in this tick: {on, at, why}. why: 'range' where the place ordered is out of its reach, 'own' while a group of its own side is in the way.
 function wellWanted(w, u) {
  const mode = C.wellMode(u), g = w.groups.get(u.group), R = C.wellReach(u);if (!(R > 0) || mode === 'off' || u.jump || g?.spool || g?.waitJump) return {on: false};
  const up = u.well?.at && u.well.k > 0 ? u.well.at : null, far = R * C.GRAVITY_WELL.castK, D = p => Math.hypot(p[0] - u.pos[0], p[2] - u.pos[2]);
  if (up && D(up) > far * 1.05) return {on: false};/* it has left the well behind: that one falls, and the next is laid from where it is then */
- const aim = mode === 'on' && w.sector?.systems?.[u.sys] ? u.order.wellAim || null : null, key = wellAimKey(aim);
+ const aim = mode === 'on' && w.sector?.systems?.[u.sys] ? wellAimOf(u) : null, key = wellAimKey(aim);
  if (aim) { if (up && u.well.key === key) return {on: true, at: up, key};if (up) return {on: false};/* moved: it falls first */
   const at = aim.pos ? wellCast(u, R, aim.pos) : wellCastLane(w, u, R, aim.lane, aim.t);return at ? {on: true, at, key} : {on: false, why: 'range'}; }
  if (up && mode === 'on') return u.well.key === key ? {on: true, at: up, key} : {on: false};
@@ -27312,7 +27317,7 @@ function wellWanted(w, u) {
  // or has given its jump up because of a well (wellHold): to let the well fall then would only send it back to its jump, over and over.
  if (mode !== 'on' && foe && u.shieldRefill && ![...w.groups.values()].some(h => h.side !== u.side && h.sys === u.sys && (h.spool || h.wellTrap) && h.units.some(id => { const x = w.units.get(id);return alive(x) && contactStage(w, u.side, x) > 0; }))) return {on: false};
  let at = null;if (due) at = wellCastLane(w, u, R, prey.from) || (prey.to != null ? wellCastLane(w, u, R, prey.to) : null);if (!at && foe) at = wellCast(u, R, foe.at, true);
- if (!at && !foe && mode !== 'on' && g && !prey) { const to = wellWatch(w, g);if (to != null) at = wellCastLane(w, u, R, to); }/* 2026-12-28 a computed side at its post keeps the lane of the enemy it found last closed: who comes there may not be found first */
+ if (!at && !foe && mode !== 'on' && g && !prey) { const to = wellWatch(w, g), fuel = C.shipFuelGauge(u);if (to != null && w.time - g.wellWatch.seen <= WELL.watchKeepS && !(fuel && fuel.share < WELL.watchFuel)) at = wellCastLane(w, u, R, to); }/* 2026-12-28 a computed side at its post keeps the lane of the enemy it found last closed: who comes there may not be found first */
  // it stays where it stands while it serves there: on the way of what comes, or about the enemy it holds
  if (up && at && (len(sub(at, up)) < R * WELL.same || !due && foe && [...w.units.values()].some(x => alive(x) && x.side !== u.side && x.sys === u.sys && contactStage(w, u.side, x) > 0 && len(sub(x.pos, up)) < R))) at = up;
  if (!at && mode === 'on') { const c = systemScene(w, u.sys).center;/* nothing found: the lane of the enemy's start, or the nearest it reaches */const L = w.sector?.systems?.[u.sys] ? systemLanes(w, u.sys).map(l => ({l, at: wellCastLane(w, u, R, l.to)})).filter(x => x.at).sort((a, b) => D(a.at) - D(b.at))[0] : null;at = L?.at || wellCast(u, R, add(u.pos, scale(norm([u.pos[0] - c[0], 0, u.pos[2] - c[2]]), R * 1.1))); }
@@ -27326,22 +27331,27 @@ function wellWanted(w, u) {
 // null: its well reaches the lane from where it is, or nobody comes.
 function wellWatch(w, g) {
  if (!w.sides[g.side]?.ai) return null;if (g.wellWatch && w.time - g.wellWatch.t < WELL.watchS && g.wellWatch.sys === g.sys) return g.wellWatch.lane;
- let c = null;for (const x of w.sides[g.side].contacts?.values() || []) if (x.sys != null && x.sys !== g.sys && w.time - x.time <= WELL.contactS && (!c || x.time > c.time)) c = x;
- const hop = c ? routeItinerary(w.sector, g.sys, c.sys)?.segments?.[0]?.path?.[1] ?? null : null;g.wellWatch = {t: w.time, sys: g.sys, lane: hop};return hop;
+ const good = x => x && x.sys != null && x.sys !== g.sys && !x.transit && w.time - x.time <= WELL.contactS, C0 = w.sides[g.side].contacts;let c = g.wellWatch?.sys === g.sys ? C0?.get(g.wellWatch.gid) : null;/* the one it watches already, while it is known there: two seen in turn do not make it change lanes back and forth */
+ if (!good(c)) { c = null;for (const x of C0?.values() || []) if (good(x) && (!c || x.time > c.time)) c = x; }
+ const hop = c ? routeItinerary(w.sector, g.sys, c.sys)?.segments?.[0]?.path?.[1] ?? null : null;g.wellWatch = {t: w.time, sys: g.sys, lane: hop, gid: c?.gid, seen: c?.time};return hop;
 }
 function wellStation(w, g) {
  if (g.sys == null || !w.sector || g.transit || g.spool || g.waitJump || inBattleGroup(w, g)) return null;let u = null;for (const id of g.units) { const x = w.units.get(id);if (x?.p?.gravityWell && alive(x) && !x.out && C.wellMode(x) !== 'off' && C.wellReach(x) > (u ? C.wellReach(u) : 0)) u = x; }
- if (!u) return null;const prey = wellPrey(w, g.side, g.sys), to = prey ? prey.from : wellWatch(w, g), l = to == null ? null : systemLane(w, g.sys, to);if (!l) { delete g.wellGo;return null; }
+ if (!u) return null;const prey = wellPrey(w, g.side, g.sys), to = prey ? prey.from : wellWatch(w, g), l = to == null ? null : systemLane(w, g.sys, to);if (!l) { delete g.wellGo;delete g.wellPost;return null; }
  const R = C.wellReach(u), q = lanePoint(w, l, Math.min(l.near + R, l.far)), d = [u.pos[0] - q[0], 0, u.pos[2] - q[2]], n = len(d), far = R * C.GRAVITY_WELL.castK;if (n > far * .95) g.wellGo = to;
- if (g.wellGo !== to || n <= far * WELL.stationK * 1.05) { delete g.wellGo;return null; }
+ if (g.wellGo === to && n <= far * WELL.stationK * 1.05) { delete g.wellGo;g.wellPost = {sys: g.sys, to}; }
+ if (g.wellGo !== to) { delete g.wellGo;return g.wellPost?.sys === g.sys && g.wellPost.to === to ? {type: 'hold', wellStation: true}/* it stays there while the lane is watched: the way in to the middle would take it off again */ : null; }
  const v = scale(d, 1 / n);return {type: 'move', point: [q[0] + v[0] * far * WELL.stationK, 0, q[2] + v[2] * far * WELL.stationK], dir: scale(v, -1), wellStation: true};
 }
+// The same, reckoned once a tick for a group (every ship of it asks).
+const wellPosts = new WeakMap();
+function wellPostOrder(w, g) { const p = wellPosts.get(g);if (p && p.t === w.time && p.sys === g.sys) return p.st;const st = wellStation(w, g);wellPosts.set(g, {t: w.time, sys: g.sys, st});return st; }
 // Every ship's well, once a tick and before the power of the tick is shared out; the wells that stand are the systems' own (scene.wells).
 function wellTick(w, dt) {
  for (const s of w._wellSys || []) delete systemScene(w, s).wells;w._wellSys = [];
  for (const u of w.units.values()) {
   if (!u.p?.gravityWell) continue;if (!alive(u) || u.sys == null || u.warp) { if (u.well) delete u.well; continue; }
-  if (!w.battles.has(u.sys)) { const h = w.groups.get(u.group);if (h?.order.type === 'auto' && wellStation(w, h)) stir(w, u.sys); }/* a system at rest stands still until something in it is to move */
+  if (!w.battles.has(u.sys)) { const h = w.groups.get(u.group);if (h?.order.type === 'auto' && wellPostOrder(w, h)?.type === 'move') stir(w, u.sys); }/* a system at rest stands still until something in it is to move */
   const was = C.wellRadius(u) > 0, had = u.well?.k > 0, want = wellWanted(w, u), stands = C.wellStep(u, dt, want);if ((want.on || had) && !w.battles.has(u.sys)) stir(w, u.sys);/* 2026-12-28 at rest the ship's plant would not run, and the well would get nothing */if (u.well) { if (want.on) u.well.key = want.key;if (want.why) u.well.why = want.why;else delete u.well.why; }
   if (stands) { const sc = systemScene(w, u.sys);(sc.wells || (sc.wells = [])).push(C.wellSource(u));if (!w._wellSys.includes(u.sys)) w._wellSys.push(u.sys); }
   if (stands && !was && want.on) event(w, `${u.name}：重力井戸を展開`, {side: u.side, sys: u.sys});
@@ -27365,6 +27375,8 @@ function wellHold(w, g) {
 }
 function wellFoeClose(w, u) { const R2 = C.FLEET_RULES.engagementDistance ** 2;for (const e of w.units.values()) { if (!alive(e) || e.sys !== u.sys || e.side === u.side || !(contactStage(w, u.side, e) > 0)) continue;const c = sensorsOn(w) ? contactOf(w, u.side, e.id) : null, d = sub(c?.est || c?.pos || e.pos, u.pos);if (dot(d, d) <= R2) return true; } return false; }
 // A charged ship on its way out of a well, on automatic, runs stowed (its normal speed) unless an enemy is on it: deployed, 5,000 km take over an hour.
+// Going round an enemy's well before its jump, with nobody near (orderJump): with its field stowed, or the thousands of km would take an hour.
+function wellRound(w, u) { const g = w.groups.get(u.group);return !!(g?.wellStep && g.sidestep?.sys === u.sys && g.waitJump) && !u.underFire && !wellFoeClose(w, u); }
 function wellRun(w, u) { const sp = u.jump && w.groups.get(u.group)?.spool;return !!(sp?.wellRun && sp.lifted && !sp.burstStarted && !u.underFire && !wellFoeClose(w, u)); }
 // The way out of a well z from p in the battle plane: straight away from its middle, or, where that is the far side of the jump (v) and the line would lead
 // back through the well, to the rim abeam of the middle; from the middle itself, along the jump.
@@ -27909,7 +27921,7 @@ function groupOrder(w, g) {
  // (until it gets there, or finds something to fight there).
  if (g.sidestep && !g.waitJump) g.sidestep = null;/* 2026-12-04 only while the jump waits on it */
  if (g.sidestep && g.sidestep.sys === g.sys && w.sides[g.side]?.ai) return {type: 'move', point: g.sidestep.point, dir: g.sidestep.dir, sidestep: true};/* 2026-12-04 off a known fleet's line before jumping (orderJump) */
- if (g.order.type === 'auto' && (o.type === 'hold' || o.search)) { const st = wellStation(w, g);if (st) return st; }/* 2026-12-28 */
+ if (g.order.type === 'auto' && (o.type === 'hold' || o.search)) { const st = wellPostOrder(w, g);if (st) return st; }/* 2026-12-28 */
  if (g.inbound && g.inbound.sys === g.sys && g.order.type === 'auto') { const t = o.type === 'attack' ? w.units.get(o.target) : null; if (o.type === 'hold' || (o.type === 'attack' && (!t || t.sys !== g.sys))) return {type: 'move', point: g.inbound.point, dir: g.inbound.dir, inbound: true}; }
  return perceivedOrder(w,g.side,g.sys,o);
 }
@@ -31065,7 +31077,7 @@ function orderUnit(w, id, o) {
  // v28 Dock: enter a hangar of a ship of our own side (dockCheck: a mouth it fits, room in the hangar, the same system).
  if (o.type === 'dock' && !dockCheck(w, id, o.target).ok) return false;
  if (o.type && o.type !== 'dock') dockRelease(w, u);
- u.order = {...u.order, ...o};if (o.type) { delete u.order.recall; delete u.order.resume; delete u.order.dockSince; }if(Object.hasOwn(o,'autoPointDefense'))C.setAutomaticPointDefense(u,o.autoPointDefense);if (o.type && o.type !== 'attack' && o.type !== 'escort' && o.type !== 'dock') delete u.order.target;if (o.type && o.type !== 'move') delete u.order.point;stir(w, u.sys);return true;
+ u.order = {...u.order, ...o};if (o.wellAim) u.order.wellAim = {...o.wellAim, sys: u.sys};if (o.type) { delete u.order.recall; delete u.order.resume; delete u.order.dockSince; }if(Object.hasOwn(o,'autoPointDefense'))C.setAutomaticPointDefense(u,o.autoPointDefense);if (o.type && o.type !== 'attack' && o.type !== 'escort' && o.type !== 'dock') delete u.order.target;if (o.type && o.type !== 'move') delete u.order.point;stir(w, u.sys);return true;
 }
 // Task groups: 自動交戦 (auto), hold, move (point), attack (target); the formation;
 // power and aim for every ship of the group. Ships on orders of their own rejoin.
@@ -31092,7 +31104,7 @@ function orderGroup(w, gid, o) {
   for (const id of g.units) { const u = w.units.get(id);if(!u||!alive(u)||o.ctg&&u.order.type!=='group')continue;u.order = {...u.order, type: 'group'};delete u.order.target;delete u.order.point; }
  }
  if (o.emit != null && !EMIT_MODES.includes(o.emit) || o.foil != null && !FOIL_MODES.includes(o.foil)) return false;
- if (Object.hasOwn(o, 'wellAim')) for (const id of g.units) { const u = w.units.get(id); if (u && alive(u) && u.p?.gravityWell) u.order = {...u.order, wellAim: o.wellAim}; }/* 2026-12-28 where the well is laid; null: left to the ship */
+ if (Object.hasOwn(o, 'wellAim')) for (const id of g.units) { const u = w.units.get(id); if (u && alive(u) && u.p?.gravityWell) u.order = {...u.order, wellAim: o.wellAim && {...o.wellAim, sys: u.sys}}; }/* 2026-12-28 where the well is laid; null: left to the ship */
  for (const k of ['power', 'aim', 'fire', 'volley', 'emit', 'foil', 'autoPointDefense', 'ion', 'heavy', 'shield'/* 2026-11-29 the shield refill order */, 'stow'/* 2026-12-06 stowed / deployed */, 'well'/* 2026-12-27 the gravity well */, 'mainFeed'/* 2026-12-19 #156 the main gun feed */, 'laser'/* 2026-12-06 the turbolaser switch (regression review: a group's order did not reach them) */]/* 2026-11-29 gun stage 2: the ion guns and the switched guns (regression review: a group's order did not reach them) */) if (o[k] != null) for (const id of g.units) { const u = w.units.get(id); if (u && alive(u)) {if(k==='autoPointDefense')C.setAutomaticPointDefense(u,o[k]);else u.order[k] = o[k];} }
  stir(w, g.sys);return true;
 }
@@ -31925,7 +31937,7 @@ function campaignRecord(w) {
 return {tracMoves, huntTarget, dutyPosts, exampleCraftKeys, setVehicleDuty, rolesOf, DUTY, setCraftDuty, shipConduct, withDoctrine, shipDuty, servesCapital, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, CAMPAIGN_STAGE_INFO, CAMPAIGN_OPENING, campaignMap, campaignNew, normalizeCampaign, campaignAdvance, campaignWorld, campaignReported, campaignStand, campaignCharge, campaignBegin, campaignRecord, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
   rocksOf, rockCover, rockSystems, rockClear, rockCollide, rockSteer, craftSteer,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
- detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, LANE_WAY, systemLanes, systemLane, lanePoint, lanePath, laneOff, pathEnters, wellWanted, wellStation, wellCastLane, departureWell, departureWellWarning, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
+ detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, LANE_WAY, systemLanes, systemLane, lanePoint, lanePath, laneOff, pathEnters, wellWanted, wellAimOf, jumpOffLane, wellStation, wellCastLane, departureWell, departureWellWarning, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
  orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, registerPlannedCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
  squadFireArc,sceneOf,squadLaserEnergy,squadWeaponEnergy,strafeLand,STRAFE_LAND,strafeGasShare,runAim,craftLaserArcs,ctgFormationInfo,steer,squadPropulsion,craftPowerOf,
  craftFormation, AIR_FIGHT, squadPlaces, launchRail, mouthWay, wayAt, gateDist, defaultAir, troopRoom, defaultGround, makeRegiment, regimentTotals, fleetGroundRows, airTotals, airWingPeople, battleTick, sectorGal, sideBearing, sideStarts,

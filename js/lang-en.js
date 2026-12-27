@@ -11882,6 +11882,7 @@ Object.assign(root.KS_EN.messages,{
   "範囲の中では敵も味方もジャンプできず、通り道で重なった艦隊は通常空間に出ます。所を変えると、今の井戸を消してから張り直します。自動：近くの敵か、この星系へ来る敵を見つけると張り、味方が通るときは切ります。": "Neither side can jump within its reach, and a fleet whose way crosses it drops out of hyperspace. Moving it means letting the present well fall and raising a new one. Automatic: raised when an enemy is found nearby or on its way to this system, and dropped while friendly forces pass.",
   "半径 {0} km の井戸を {1} km 先まで投射できます": "Projects a well of {0} km radius up to {1} km away",
   "投射する所": "Where to project it",
+  "レーンの通り道から外れているため、最初のジャンプに {0} 倍の時間がかかります。": "Off the hyperspace lane's way: the first jump takes {0} times as long.",
   "おまかせ": "Automatic place",
   "{0}への道": "Way to {0}",
   "地図で選ぶ": "Pick on the map",
