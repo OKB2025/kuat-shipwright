@@ -343,6 +343,12 @@
    "source_sha256": "af875eab63403cc5c5385904a7e3b7374745c7db5b9e1118048fb35e4eaa8bb3",
    "source_bytes": 1172028
   },
+  "nebulon_b_imperial": {
+   "file": "assets/source/examples/nebulon_b_imperial.json.gz",
+   "gzip_sha256": "dc8fbed6258387ab63eca2907b73340cd71a63c39337fe172368fe0f9015be23",
+   "source_sha256": "0c9a0b032bbcc034cecd5770fe84bf5eb052f169b55ab3a3de2c20c392a92d25",
+   "source_bytes": 1457993
+  },
   "nu_shuttle": {
    "file": "assets/source/examples/nu_shuttle.json.gz",
    "gzip_sha256": "8a1f57fb014eb741611193cfda2ca579dd72083ffad2450bbd6cad66c4a018ae",
