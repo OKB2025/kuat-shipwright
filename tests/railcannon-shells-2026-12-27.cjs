@@ -59,6 +59,7 @@ test('a unit\'s own railcannons fire shells in the fleet battle: they are shot a
  const {S,g,p}=railWing(1),row=p.shellGuns[0];assert.equal(p.shellGuns.length,1);assert.equal(row.shells,40);rel(row.volleyTT,D.fitSpec(g[0]).tt);assert.equal(railWing(0).p.shellGuns,undefined);
  const u=D.fleetUnit('a','x',plain(p),0),t=D.fleetUnit('b','imperial',plain(data.designs.imperial.p),1);t.pos=[4900,0,0];const b=D.fleetBattle([u,t],true);b.seed=3;for(let i=0;i<160;i++)D.fleetTick(b,.25,{});
  assert.ok(t.shellsMet>1&&t.shellsDowned>0&&t.shellsDowned<=t.shellsMet,`${t.shellsMet} met`);assert.ok(D.shellsLeft(u,row)<39);near([40-D.shellsLeft(u,row)],[t.shellsMet],1.5);
+ for(const n of [1,4]){const q=railWing(n).p,v=D.fleetUnit('a','x',plain(q),0),o=D.fleetUnit('b','imperial',plain(data.designs.imperial.p),1);o.pos=[4900,0,0];const c=D.fleetBattle([v,o],true);c.seed=3;for(let i=0;i<160;i++)D.fleetTick(c,.25,{});const each=40-D.shellsLeft(v,q.shellGuns[0]);assert.ok(each>.8*40/6&&each<1.05*40/6,`${n} railcannons: ${each} shells each in 40 s`);}
  // Out of shells it fires no more of them, and what its other guns fire stays.
  const all=p.shellAll,k=row.w/all;D.shellsSpend(u,row,99);near([D.shellFeed(u,1,.25)],[1-k],1e-9);assert.equal(D.unitShells(u,.25),null);D.shellsRefill(u);assert.equal(D.shellFeed(u,1e-9,.25),1e-9);near([D.unitShells(u,.25).share],[k],1e-9);
  // The power it draws is for the shells' motion: with the plant it has, every gun fires at its own rate.
@@ -69,7 +70,9 @@ test('a unit\'s own railcannons fire shells in the fleet battle: they are shot a
 test('mounts say what they fire, and a magazine that is hit blows up by the warheads left in it',()=>{
  const m={id:7,shells:10,shellT:.1,volleyTT:.002,shell:{mps:6000,bore:.3,lengthM:1.2}},u={p:{surface:{mounts:[m,{id:8,volleyTT:1}]}},surfaceLastFire:{cells:[{fit:7,gun:.002},{fit:8,gun:.006}]}},q=C.unitShells(u,.25);
  near([q.share,q.mps,q.bore,q.lengthM,q.perS],[.25,6000,.3,1.2,1],1e-9);assert.equal(C.unitShells({...u,surfaceLastFire:{cells:[{fit:8,gun:1}]}},.25),null);
- const mag={rounds:{7:4},live:{7:.001}};rel(C.shellsLive(u,mag),.004);C.shellsSpend(u,m,5);rel(C.shellsLive(u,mag),.002);C.shellsLose(u,{7:4});near([C.shellsLeft(u,m)],[3],1e-9);C.shellsLose(u,{7:4});near([C.shellsLeft(u,m)],[1],1e-9);C.shellsSpend(u,m,9);assert.equal(C.shellsLive(u,mag),0,'an empty one does not');
+ const mag={k:'magazine',rounds:{7:4},live:{7:.001}},mag2={...mag};Object.assign(u.p,{modules:[mag,mag2]});u.mods=[1,1];rel(C.shellsLive(u,mag),.004);C.shellsSpend(u,m,5);rel(C.shellsLive(u,mag),.002);const wreck=i=>{u.mods[i]=0;C.shellsLose(u,u.p.modules[i]);};wreck(0);near([C.shellsLeft(u,m)],[3],1e-9);wreck(1);near([C.shellsLeft(u,m)],[1],1e-9);C.shellsSpend(u,m,9);assert.equal(C.shellsLive(u,mag),0,'an empty one does not');
+ // Repaired and filled again (little by little, as at a dock) it holds shells as before.
+ u.mods=[1,1];for(let i=0;i<60;i++)C.shellsRefill(u,.5);rel(C.shellsLive(u,mag),.004,1e-6);wreck(0);near([C.shellsLeft(u,m)],[6],1e-6);
 });
 
 test('a railcannon that lobs its shells keeps the shape it has',()=>{
