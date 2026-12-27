@@ -12763,6 +12763,7 @@ Object.assign(root.KS_EN.terms,{"充電区画の最大出力": "Charging Zones F
   "ノズルがないため公試を行えません。車輪で走る公試は、「車両」として作った設計で行えます。": "No nozzles, so no trial can be run. A trial on wheels is open to designs begun as a \"Vehicle\".",
   "ノズルがなく、脚でも歩けないため、加速と速力は 0 です。": "It has no nozzles and cannot walk, so acceleration and speed are 0.",
   "ノズルがありません。脚で歩くのは「車両」として作った設計だけなので、加速と速力は 0 です。": "No nozzles. Only designs begun as a \"Vehicle\" walk on their legs, so acceleration and speed are 0.",
+  "フープ・ホイールの車軸が車体の左右方向から 45° より大きく傾いているため、走れません。": "It cannot drive: the axle of a hoop wheel is turned more than 45° from the vehicle's side-to-side direction.",
   "車輪のほかにも地面に触れている部品があるため、車輪では走れません。": "Something other than its wheels touches the ground, so it cannot drive on them.",
   "車輪で走るには、地面に届く車輪が 3 つ以上（前後と左右に離す）か、左右に 1 つずつ必要です。構造物で組んだ輪は車輪に数えません。中心の空いた輪は、部品「車輪」の「フープ・ホイール」で作ってください。 停止したまま試験します": "To drive on wheels it needs three or more wheels on the ground (apart both along and across), or one on each side. A ring built from structures does not count as a wheel. Make a wheel that is open in the middle with the part Wheel, as a hoop wheel. It stands still in this trial",
   "車輪のほかにも地面に触れている部品があるため、車輪では走れません。 停止したまま試験します": "Something other than its wheels touches the ground, so it cannot drive on them. It stands still in this trial",

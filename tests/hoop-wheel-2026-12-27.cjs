@@ -32,6 +32,14 @@ test('two of them side by side carry and drive a vehicle, upright or leaning, by
   for(const m of made){assert.equal(on(m.plate).id,m.wheel);assert.equal(on(m.arm),undefined);assert.equal(on(m.drive).in,m.wheel,'the wheel that runs inside goes with it');}}
  assert.deepEqual(plain(C.rollFigures(vehicle({at:[4]}).s)).wheels,2);const four=C.rollFigures(vehicle({at:[1.5,6.5],d:4}).s);assert.equal(four.wheels,4);assert.ok(four.circleM>0,'two pairs steer as axles do');
 });
+test('one that lies on its side does not drive, and one that leans rolls in a turn by where it touches the ground',()=>{
+ const flat=vehicle({at:[1.5,6.5],d:4});for(const p of flat.s.parts)if(p.k==='wheel'){p.surfaceNormal=[0,1,0];p.c[1]=.25;}assert.equal(C.rollFigures(flat.s).why,'axle');assert.ok(C.ROLL_WHY.axle);
+ const {s}=vehicle({tilt:12,drive:true}),g=M.rig(s,true),w=M.walker(g),ring=g.links.map((l,i)=>i).filter(i=>g.links[i].rim),R=g.links[ring[0]].r,at=2.8-R*Math.sin(12*Math.PI/180);near([g.roll.track],[2*at],1e-6);M.rolled(w,1,0,.05);
+ for(const i of ring)near([Math.abs(w.spun[i])],[.05*at/R],1e-6);g.links.forEach((l,i)=>{if(l.in!=null){const h=g.links.findIndex(q=>q.id===l.in);near([w.spun[i]*l.r],[w.spun[h]*g.links[h].r],1e-9,'the wheel inside runs on its hoop');}});
+});
+test('a copied hoop set back to a wheel with an axle is placed as one',()=>{
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),i=app.indexOf('function partPreview(hit){');assert.match(app.slice(i,app.indexOf('\n',i)),/if\(p\.k==='wheel'&&!st\.wheelHoop\)delete p\.hoop;/);assert.match(app,/DESIGN_NEW_KEYS=\[[^\]]*'wheelHoop'/);
+});
 test('its weight counts in the figures, and the record of the ground battle carries the drive',()=>{
  const a=vehicle(),b=vehicle({hoop:.95}),A=C.computeStats(a.s),B=C.computeStats(b.s);assert.equal(A.floating,0,'held by the arm at its rim');assert.ok(A.mass>B.mass);assert.equal(A.roll.hoop,true);const g=C.groundRecord(a.s,A);assert.equal(g.wheels,true);near([g.speed],[A.roll.speedMps],.006);
  const V=vehicle(),w=V.s.parts.find(p=>p.id===V.made[0].wheel);before=C.rollFigures(V.s);assert.equal(before.wheels,2);w._placementError='support';const after=C.rollFigures(V.s);assert.ok(!after?.wheels||after.why,'a wheel refused where it stands carries nothing: '+JSON.stringify(after));
@@ -47,11 +55,11 @@ test('the drawing has no hub in it, and is in its own paint',()=>{
  const {s}=vehicle(),g=G.fleetGeometry(s),c=g.center;let seen=0;for(const m of Object.values(g.meshes)){const e=m.geo;if(!e?.ni)continue;for(let i=0;i<e.ni;i+=3){const P=[0,1,2].map(j=>[0,1,2].map(a=>e.pos[e.idx[i+j]*3+a]+(g.localCenter?c[a]:0))),x=P.reduce((n,p)=>n+p[0],0)/3-4,y=P.reduce((n,p)=>n+p[1],0)/3-3,z=Math.abs(P.reduce((n,p)=>n+p[2],0)/3);if(z>2.75&&z<3.1){seen++;assert.ok(Math.hypot(x,y)>2.4,'something in the opening '+[x,y,z]);}}}assert.ok(seen>300);
 });
 test('structures laid round in a ring are no wheel, and the reason names the part that is one',()=>{
- assert.match(C.ROLL_WHY.few,/フープ・ホイール/);assert.match(C.partDescription('wheel'),/フープ・ホイール/);const en=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');for(const t of [C.ROLL_WHY.few,C.partDescription('wheel'),app.match(/<p class="note">(中心に車軸の無い輪です。[^<]*)<\/p>/)[1],'車輪の形','車軸のある車輪','フープ・ホイール','内径（直径比）'])assert.ok(en.includes('"'+t+'": "'),t);
+ assert.match(C.ROLL_WHY.few,/フープ・ホイール/);assert.match(C.partDescription('wheel'),/フープ・ホイール/);const en=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');for(const t of [C.ROLL_WHY.few,C.ROLL_WHY.axle,C.partDescription('wheel'),app.match(/<p class="note">(中心に車軸の無い輪です。[^<]*)<\/p>/)[1],'車輪の形','車軸のある車輪','フープ・ホイール','内径（直径比）'])assert.ok(en.includes('"'+t+'": "'),t);
 });
 test('the bundled Hailfire stands on two hoops, drives, turns where it stands and stops',async()=>{
  const s=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/ig_227/design.json.gz'))))),hoops=s.parts.filter(p=>C.isHoopWheel(p));assert.equal(hoops.length,2);const t=await flight.start(s),k=t.walk?.w,L=t.rig.rig.links,ring=hoops.map(p=>L.findIndex(l=>l.id===p.id));assert.ok(k?.wheels);
- for(const p of s.parts)if(/^(輪|フープ)/.test(p.label||''))assert.ok(ring.some(i=>L[i].parts.includes(p.id)),p.label+' turns with its hoop');for(const p of s.parts)if(/^駆動部/.test(p.label||''))assert.ok(!ring.some(i=>L[i].parts.includes(p.id)),p.label+' does not');
+ for(const p of s.parts)if(/^(輪|フープ)/.test(p.label||''))assert.ok(ring.some(i=>L[i].parts.includes(p.id)),p.label+' turns with its hoop');assert.ok(!s.parts.some(p=>/^接地輪/.test(p.label||'')),'nothing of the old contact wheels is left');for(const p of s.parts)if(/^駆動部/.test(p.label||''))assert.ok(!ring.some(i=>L[i].parts.includes(p.id)),p.label+' does not');
  near([k.speed*3.6],[169.2],.1);look([1,0,0]);step(1);let p=[...t.P];t.throttle=1;const spun=ring.map(()=>0),was=ring.map(i=>k.spun[i]);step(4,{each:()=>ring.forEach((i,j)=>{let d=k.spun[i]-was[j];if(d<-Math.PI)d+=2*Math.PI;if(d>Math.PI)d-=2*Math.PI;spun[j]+=d;was[j]=k.spun[i];})});const way=C.len(C.sub(t.P,p));near(spun.map((a,j)=>a*L[ring[j]].r),[way,way],.02,'its hoops roll without slipping');near([t.vf],[W.accel*4],1e-6);
  t.throttle=0;step(4);assert.equal(t.vf,0);t.rudder=2;step(1.5);p=[...t.P];const h=call('trialAttitude').heading;step(1);near([(call('trialAttitude').heading-h+540)%360-180],[45],.5,'°/s');near(t.P,p,.1,'where it stands');flight.stop();
 });
