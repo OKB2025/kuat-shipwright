@@ -13104,3 +13104,31 @@ Object.assign(root.KS_EN.terms,{
   "ブレードウィング（爆撃）": "Blade Wing (Bomber)"
  });
 })(typeof window!=='undefined'?window:globalThis);
+// <planned-vehicle-supplies-2026-12-27> The ground vehicles of the planned load: what they weigh and what is stowed for them (docs/planned-vehicle-supplies-2026-12-27.md).
+(function(root){if(!root.KS_EN)return;
+ Object.assign(root.KS_EN.messages,{
+ "艦載機と車両の燃料": "Craft and vehicle fuel",
+ "地上部隊の物資と予備部品": "Ground force supplies and spare parts",
+ "車両とドロイドの予備部品（1 日、質量の）": "Vehicle and droid spare parts (a day, of their mass)",
+ "車両とドロイドの予備部品": "Vehicle and droid spare parts",
+ "出撃の回数は満タン何回分かです（機体や車両が積んでいる 1 回分とは別に艦に積みます）。予備弾 1 発の容積と質量は艦載機の弾のもので、車両の弾はその弾の質量で数えます。空欄は標準の値です。": "Sorties are full loads (stowed in the ship apart from the load the craft and vehicles carry themselves). The volume and mass of a spare round are for the craft's rounds; the vehicles' rounds are counted by the mass of the rounds themselves. An empty box keeps the standard value.",
+ "地上車両の重さと補給物資": "Ground vehicle weight and supplies",
+ "1 両の質量": "Mass each",
+ "質量のもと": "Source of the mass",
+ "ドロイド": "Droids",
+ "入力した値": "Entered",
+ "作例「{0}」": "Example \"{0}\"",
+ "推定（大きさの近い作例「{0}」の密度）": "Estimate (density of the example nearest in size, \"{0}\")",
+ "車両の補給物資": "Vehicle supplies",
+ "予備部品": "Spare parts",
+ "兵員の食料と水と酸素": "Food, water and oxygen for the troops",
+ "満タン {0} 回": "{0} full loads",
+ "{0} 日 · {1}（空き容積に積む）": "{0} days · {1} (in the free store volume)",
+ "質量を入れていない車両は、同じ車両の作例があればその質量と搭載量を使い、なければ大きさの近い作例から推定します（推定の車両は弾と燃料を数えません）。質量の欄に入れた値はそちらを使います。車両の乗員は部隊の兵員に含まれるものとします。": "A vehicle without an entered mass takes the mass and the load of the example of the same vehicle, or an estimate from the example nearest in size (rounds and fuel are not counted for an estimate). A mass entered in its box is used instead. Vehicle crews are taken to be among the unit's troops.",
+ "想定満載には機体・地上車両・ドロイド・人（兵員・航空隊・支援要員、1 名 {0} kg）・艦載機と車両の燃料・予備部品を足します。予備弾・ガス・物資は設計の質量にすでに入っています。質量の分からない航空機の規模は数えていません。": "Planned full adds the craft, the ground vehicles, the droids, the people (troops, air wing and support crew, {0} kg each), the craft and vehicle fuel and the spare parts. Spare rounds, gas and supplies are already in the design's mass. Craft scales without a mass are not counted.",
+ "想定搭載に貯蔵区画が足りません：{0} {1} m³ 不足。艦載機と車両の燃料は満タン {2} 回、レーザーガスは満タン {3} 回、爆弾は {4} 回、ミサイルは {5} 回、魚雷は {6} 回の出撃分、地上部隊の物資と予備部品は {7} 日分です。": "The store zones are too small for the planned load: {0} {1} m³ short. Craft and vehicle fuel is for {2} full loads, laser gas for {3}, bombs for {4} sorties, missiles for {5}, torpedoes for {6}, ground force supplies and spare parts for {7} days.",
+ "艦載機と車両の燃料（空き容積）": "Craft and vehicle fuel (free volume)",
+ "車両とドロイドの予備部品（空き容積）": "Vehicle and droid spare parts (free volume)"
+ });
+})(typeof window!=='undefined'?window:globalThis);
+// </planned-vehicle-supplies-2026-12-27>

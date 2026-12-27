@@ -73,7 +73,7 @@ test('the planned people are housed in the crew zones after the ship\'s crew; a 
 });
 
 test('the store zones: 10 sorties of fuel, laser gas, bombs and missiles, 2 of torpedoes, 15 days of ground supplies',()=>{
- assert.deepEqual(plain(C.PLANNED_STORES),{fuelSorties:10,gasSorties:10,bombSorties:10,missileSorties:10,torpedoSorties:2,groundDays:15,personT:.12});
+ assert.deepEqual(plain(C.PLANNED_STORES),{fuelSorties:10,gasSorties:10,bombSorties:10,missileSorties:10,torpedoSorties:2,groundDays:15,partsPct:.02,personT:.12,droidT:.065})/* 2026-12-27 (expectation changed; user「各艦の地上車両の重量やその補給物資も想定搭載で出させて」): spare parts and the mass of a droid. Was: neither */;
  // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the rows are designs, so their rounds are their own stations × load
  // (C.CRAFT_LOADOUT is gone). The bundled X-wing has 2 torpedo launchers of 3 rounds each: 6 a sortie. Was: craftOrdnance(r.type) and 24*4*2 (the catalogue's 4).
  const L=S1.planned;
