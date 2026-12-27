@@ -117,6 +117,8 @@ function parseArgs(args){
  if(options.blueprints&&options.merges.length)throw new Error('--blueprints requires physical generation');
  options.keys=[...new Set(options.keys)];return options;
 }
+// 2026-12-26 #191 Where the library for solids has failed (js/core.js solidFault), figures of this run may come from the older calculation: they are not stored with the bundled designs.
+function solidsSound(C,key){if(C.solidFault())throw Error('The library for solids failed while building '+key+': its figures come from the older calculation; nothing was written');}
 function main(args=process.argv.slice(2)){
  const options=parseArgs(args),root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),sources=sourceHashes(root),{C,R,data}=loadRuntime(root),all=exampleKeys(C,data);
  if(options.list){console.log(all.join('\n'));return;}
@@ -131,8 +133,8 @@ function main(args=process.argv.slice(2)){
   const merged=mergePatches(data,patches,C,sources);
   patch=createPatch(C,Object.fromEntries([...new Set(patches.flatMap(p=>Object.keys(p.entries)))].map(key=>[key,merged.designs[key]])),sources,baselineSha);
  }else{
-  const entries={};for(const key of keys){const started=performance.now();entries[key]=generateEntry(C,R,key,rowSeed(C,data,key),sources,{onBuilt:({ship,stats,profile,blueprint})=>{if(audit){audit.models.push(auditTools.auditBuilt(C,key,ship,stats,profile));checkpointAudit();}if(options.blueprints){const destination=path.resolve(options.blueprints,key+'.json');fs.mkdirSync(path.dirname(destination),{recursive:true});fs.writeFileSync(destination,JSON.stringify(blueprint)+'\n');}}});if(options.patch){const destination=path.resolve(options.patch);fs.mkdirSync(path.dirname(destination),{recursive:true});fs.writeFileSync(destination+'.tmp',JSON.stringify(createPatch(C,entries,sources,baselineSha))+'\n');fs.renameSync(destination+'.tmp',destination);}process.stderr.write(`Generated ${key} (${Math.round(performance.now()-started)} ms)\n`);}
-  patch=createPatch(C,entries,sources,baselineSha);
+  const entries={};for(const key of keys){const started=performance.now();entries[key]=generateEntry(C,R,key,rowSeed(C,data,key),sources,{onBuilt:({ship,stats,profile,blueprint})=>{solidsSound(C,key)/* before anything is written: the audit, a blueprint, a patch */;if(audit){audit.models.push(auditTools.auditBuilt(C,key,ship,stats,profile));checkpointAudit();}if(options.blueprints){const destination=path.resolve(options.blueprints,key+'.json');fs.mkdirSync(path.dirname(destination),{recursive:true});fs.writeFileSync(destination,JSON.stringify(blueprint)+'\n');}}});solidsSound(C,key);if(options.patch){const destination=path.resolve(options.patch);fs.mkdirSync(path.dirname(destination),{recursive:true});fs.writeFileSync(destination+'.tmp',JSON.stringify(createPatch(C,entries,sources,baselineSha))+'\n');fs.renameSync(destination+'.tmp',destination);}process.stderr.write(`Generated ${key} (${Math.round(performance.now()-started)} ms)\n`);}
+  solidsSound(C,keys.join(', '));patch=createPatch(C,entries,sources,baselineSha);
  }
  if(stable(sources)!==stable(sourceHashes(root)))throw new Error('Model sources changed during generation; rerun after the implementation is stable');
  if(audit){audit.sourceValidated=true;checkpointAudit();}
@@ -146,5 +148,5 @@ function main(args=process.argv.slice(2)){
  const destination=path.resolve(options.output||path.join(root,'data/fleet.js'));
  console.log(`Updated ${Object.keys(patch.entries).length} ship profiles (model ${C.FLEET_PROFILE_VERSION}) at ${destination}`);
 }
-module.exports={SOURCE_FILES,sourceHashes,loadRuntime,exampleKeys,rowSeed,designOnlyKeys,generateBlueprint,generateEntry,generateEntryFromShip,generateEntryFromBlueprint,createPatch,mergePatches,compactCatalogProfile,compactCatalogEntry,compactPatch,parseArgs,stable};
+module.exports={solidsSound,SOURCE_FILES,sourceHashes,loadRuntime,exampleKeys,rowSeed,designOnlyKeys,generateBlueprint,generateEntry,generateEntryFromShip,generateEntryFromBlueprint,createPatch,mergePatches,compactCatalogProfile,compactCatalogEntry,compactPatch,parseArgs,stable};
 if(require.main===module){try{main();}catch(error){console.error(error.message);process.exitCode=1;}}
