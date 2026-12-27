@@ -4,7 +4,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),zlib
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),F=require(path.join(root,'scripts/example-files.cjs'));
 test('data/fleet.js is exactly the assembly of the per-ship files',()=>{assert.equal(F.check(root),true);});
 test('every catalogue ship has its own design and combat file, matching the manifest and each other',()=>{
- const m=F.readManifest(root),fleet=F.loadFleet(root),ships=Object.keys(m.ships).filter(k=>m.ships[k].combat);assert.deepEqual(ships.sort(),Object.keys(fleet.designs).sort());
+ const m=F.readManifest(root),fleet=F.loadFleet(root),ships=Object.keys(m.ships).filter(k=>m.ships[k].combat);
+ // 2026-12-27 a ship in another navy's colours (manifest variants) has no file of its own: tests/republic-colors-2026-12-27.cjs
+ assert.deepEqual([...ships,...Object.keys(m.variants).filter(k=>m.variants[k].of)].sort(),Object.keys(fleet.designs).sort());
  for(const key of ships){const e=m.ships[key];
   const combat=fs.readFileSync(path.join(root,F.combatPath(key))),gz=fs.readFileSync(path.join(root,F.designPath(key))),raw=zlib.gunzipSync(gz),row=JSON.parse(combat);
   assert.equal(F.sha(combat),e.combat.sha256,key);assert.equal(F.sha(gz),e.design.sha256,key);assert.equal(F.sha(raw),e.design.jsonSha256,key);
@@ -13,7 +15,7 @@ test('every catalogue ship has its own design and combat file, matching the mani
   const asset=fleet.designs[key].model.preparedBlueprint;assert.deepEqual(JSON.parse(JSON.stringify(asset)),{url:F.designPath(key),sha256:e.design.sha256,jsonSha256:e.design.jsonSha256,blueprintSha256:e.design.blueprintSha256});
   // 2026-12-20 (user「同封する設計というだけの話」): the blueprint entry also carries the listing read from the design file
   // (name, faction, length, class, craft) for the game's example list; the design's location and hashes are the same.
-  const {listing,...where}=JSON.parse(JSON.stringify(fleet.blueprints[key]));assert.deepEqual(where,JSON.parse(JSON.stringify(asset)));assert.deepEqual(listing,e.listing,key);
+  const {listing,variant,...where}=JSON.parse(JSON.stringify(fleet.blueprints[key]));assert.deepEqual(where,JSON.parse(JSON.stringify(asset)));assert.deepEqual(listing,e.listing,key);
  }
 });
 test('no example file, manifest entry or catalogue row carries source-file hashes',()=>{
@@ -25,7 +27,7 @@ test('no example file, manifest entry or catalogue row carries source-file hashe
 // its listing taken from the design file itself.
 test('every design the game offers as an example is a saved design file listed in the catalogue',()=>{
  const vm=require('node:vm'),cx=vm.createContext({console});for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx);
- const C=vm.runInContext('Core',cx),fleet=F.loadFleet(root),m=F.readManifest(root),offered=Object.keys(fleet.blueprints).filter(k=>fleet.blueprints[k].listing);
+ const C=vm.runInContext('Core',cx),fleet=F.loadFleet(root),m=F.readManifest(root),offered=Object.keys(fleet.blueprints).filter(k=>fleet.blueprints[k].listing&&!fleet.blueprints[k].variant?.of/* 2026-12-27 those are made of an offered one */);
  assert.deepEqual(offered.sort(),[...C.exampleSourceKeys()].sort(),'the list is the handed-over designs');assert.equal(Object.keys(C.DESIGNS).length,0,'Core keeps no example list');
  for(const key of offered){const d=C.buildDesign(key),l=fleet.blueprints[key].listing;assert.equal(l.name,d.name||key,key);assert.equal(l.craft,C.isCraft(d),key);const row=fleet.designs[key];
   // a ship lists its catalogue row's faction and class; a craft (no row) its own faction (全陣営 if none) and its design's class

@@ -24,7 +24,7 @@ test('an attacker without troops is told so, and is given what its hangars take:
  const again=JSON.stringify(x.s.own_);run('voySiegeLoadUp(s)');assert.equal(JSON.stringify(x.s.own_),again,'a second press loads nothing twice');
 });
 test('a fleet that cannot carry a landing force is told which ships could',()=>{
- x.s=run(`({own:'empire',foe:'republic',siege:{attacker:0,sys:null,fort:2},own_:[],foe_:[]})`);x.s.own_=[ship('allegiance',1)];said.length=0;run('voySiegeLoadUp(s)');assert.equal(x.s.own_[0].ground.length,0);assert.match(said[0],/を加えてください$/);assert.match(said[0],/Imperial|Procursator|Victory|Tector/);assert.doesNotMatch(said[0],/ゴラン/);/* 2026-12-27 a station goes nowhere */
+ x.s=run(`({own:'empire',foe:'republic',siege:{attacker:0,sys:null,fort:2},own_:[],foe_:[]})`);x.s.own_=[ship('allegiance',1)];said.length=0;run('voySiegeLoadUp(s)');assert.equal(x.s.own_[0].ground.length,0);assert.match(said[0],/を加えてください$/);assert.match(said[0],/Imperial|Procursator|Victory|Tector|Gladiator|Immobilizer/)/* 2026-12-27 it names the first three that can: with the nine ships and the Immobilizer bundled, those come first */;assert.doesNotMatch(said[0],/ゴラン/);/* 2026-12-27 a station goes nowhere */
 });
 test('over the fleet’s views: what is left on both sides, a warning while enemy ships are overhead, and the button to the ground',()=>{
  const q={sys:0,name:'クワット',attacker:0,defender:1,own:'attack',state:'open',landing:null,garrison:{troops:1872,vehicles:14,forts:5,keep:true},aboard:{troops:2304,vehicles:36},ashore:{troops:0,vehicles:0},objectives:null,contested:true};x.q=q;
