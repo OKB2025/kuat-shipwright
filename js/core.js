@@ -4695,7 +4695,11 @@ function gunPlantSpare(S){return Math.max(0,(S.power||0)-(S.draw?.hotel||0)-(S.d
 // x: how many times their rated power the plant could give the guns of one direction; cov: the share of that direction the best placed of them bears on. Where the plant has more than they are rated
 // for, one gun that bears is enough for all of it, so the mean over the direction is all of it times that share; never below what they fire at their rated power.
 function tapShare(x,cov){return x<=1?x:Math.max(1,x*clamp(cov,0,1));}
-function gunTapSpare(S){return gunPlantSpare(S)+Math.max(0,Math.min(S.draw?.attitude||0,S.draw?.hotel||0));}
+// Where the cooling cannot carry all of it, no more than it can with the ship's heat store at HEAT.gunStart (the battle holds the guns there), but never less than the guns' rated power, as before.
+function gunTapSpare(S){
+ const idle=Math.max(0,Math.min(S.draw?.attitude||0,S.draw?.hotel||0)),all=gunPlantSpare(S)+idle,T=S.gunTap;if(!(T?.heatW>0)||!S.heat?.net||S.storeRun)return all;
+ const services=(Math.max(0,(S.draw?.hotel||0)-idle)*HEAT.waste.hotel+Math.max(0,S.dissipatorPower||0)),room=heatCoolW(S.heat.net.dis)*HEAT.balanceTarget-services*(1+HEAT.waste.reactor);
+ return Math.min(all,Math.max(Math.max(0,S.draw?.weapons||0),room/(HEAT.waste.reactor+turretHeatLoss(T.lossW/T.heatW,HEAT.gunStart))));}
 function gunPlantK(S,k=null){const W=k!=null&&Array.isArray(S?.gunPowerArc)?Math.max(0,S.gunPowerArc[k]||0):Math.max(0,S?.draw?.weapons||0);if(!(W>0)||!((S?.power||0)>0))return 1/* a design with no plant yet keeps its guns' own figures */;
  const T=S.gunTap,open=k!=null&&T&&!S.storeRun&&T.fedW[k]>0&&!(T.ownW[k]>0);return open?tapShare(gunTapSpare(S)/T.fedW[k],T.cov?.[k]??1):clamp(gunPlantSpare(S)/W,0,1);}
 // What of the power sent to each gun reaches it, by the length of its feeds (port → share): the feeds of all its reactors, each by what it carries.

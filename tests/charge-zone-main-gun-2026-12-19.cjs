@@ -26,9 +26,9 @@ test('a gun\'s role is saved with the design; a launcher or a point-defence gun 
  const back=C.deserialize(plain(C.serialize(s)));assert.equal(back.fits.find(f=>f.id===3).gunRole,'main');assert.equal(back.fits.find(f=>f.id===4).gunRole,undefined,'the launcher\'s role is dropped');
  const sub=mk();assert.equal(C.deserialize(plain(C.serialize(sub))).fits[0].gunRole,undefined,'secondary is the default');
 });
-test('the profile carries the store, the main guns\' rated input and their rated fire; with no charging zone it carries none',()=>{
+test('the profile carries the store, what it pours out, the main guns\' rated input and their rated fire; with no charging zone it carries none',()=>{
  const s=mk();charged(s);const S=C.computeStats(s),p=C.fleetProfile(S,'cz',s);
- near(p.mainStore.tt,S.mainCharge.tt,1e-12,'tt');near(p.mainStore.W,C.mainGunInputW(S.mainGunW,p),1e-12,'W: the reactor\'s input, as the mounts draw it (physics review D)');near(C.designMainGunInputW(s,S),p.mainStore.W,1e-12,'the design screen shows the same figure');assert.deepEqual(p.mainStore.fits,[3]);assert.ok(p.mainStore.parts.length>=1&&p.mainStore.parts.every(([mi,tt])=>mi>=0&&tt>0),'each room is a module');
+ near(p.mainStore.tt,S.mainCharge.tt,1e-12,'tt');/* 2026-12-27 expectation changed (user「砲はただの蛇口のようなもので実質的な火力は艦そのものの反応炉で基本決まる そしてその供給に任意の砲に対して蓄電が追加されることで短時間の高火力投射が可能になる」): the store pours all it holds into the main guns in MAIN_FEED.burstS; was: the main guns' rated input, now ratedW */near(p.mainStore.W,p.mainStore.tt*C.TT/C.MAIN_FEED.burstS,1e-12,'W: the whole store in burstS');near(p.mainStore.ratedW,C.mainGunInputW(S.mainGunW,p),1e-12,'ratedW: the reactor\'s input, as the mounts draw it (physics review D)');near(C.designMainGunInputW(s,S),p.mainStore.ratedW,1e-12,'the design\'s own figure');assert.deepEqual(p.mainStore.fits,[3]);assert.ok(p.mainStore.parts.length>=1&&p.mainStore.parts.every(([mi,tt])=>mi>=0&&tt>0),'each room is a module');
  assert.ok(['long','mid','close'].some(b=>(p.mainBands?.[b]||[]).some(v=>v>0)),'the main guns\' rated fire');
  const q=C.fleetProfile(C.computeStats(mk()),'none',mk());assert.equal(q.mainStore,undefined);
 });
@@ -92,9 +92,9 @@ test('a battle\'s mount without a heat store fires what the feed gave it on top 
     paid, and in balanced running the step's weapon heat budget bounds it below the rated input (40 TT in this 1 s step) */
  const fed=on.surfaceLastFire.spent-10,recharged=(on.pw.mainStore||0)*1/C.TT;assert.ok(fed>0&&fed<40,`fed ${fed}`);assert.equal(on.mainFeeding,true);
  assert.equal(recharged,0,'no charge while feeding');near(on.mainStore,500-fed,1e-9,'the store paid what fired on top of the rated fire');near(on.pw.mainFedHeatW,fed*C.TT*C.HEAT.waste.weapon,1e-9,'its firing heat, booked for the charge caps');
- // In full running (order heat 'full') there is no budget: the rated input fires in full. The store does not charge while it feeds (physics
- // review, 3rd: the plant's spare is not passed straight through it), so it pays the 40 TT.
- const full=mk2('on','full');near(full.surfaceLastFire.spent,50,1e-9,'full running: rated fire + the rated input');near(full.mainStore,460,1e-9,'full running: the store paid 40');assert.equal(full.pw.mainStore||0,0,'no charge while feeding');
+ // In full running (order heat 'full') there is no budget: the store's whole flow fires. The store does not charge while it feeds (physics
+ // review, 3rd: the plant's spare is not passed straight through it), so it pays that. 2026-12-27 expectation changed (user「砲はただの蛇口」): 500 TT in 60 s, was the gun's rated input of 40 TT.
+ const flow=500/C.MAIN_FEED.burstS,full=mk2('on','full');near(full.surfaceLastFire.spent,10+flow,1e-9,'full running: rated fire + what the store pours out');near(full.mainStore,500-flow,1e-9,'full running: the store paid it');assert.equal(full.pw.mainStore||0,0,'no charge while feeding');
 });
 // Physics review (2nd, 2026-12-19) item 1: on the shared bank the step's fire fraction is what fired over the whole fire asked (the main guns'
 // added fire in full), so a heat-cut feed (K < 1) is not reported as full fire while the store pays only K of it.
