@@ -31,7 +31,7 @@ test('a push on the plain: level ground, and the Separatists bring more than a r
 test('an assault is about one objective, and those who stand elsewhere come late', () => {
  let late = 0, seized = 0;
  for (const [s, k] of [[11, 5], [7, 5], [18, 5]]) {
-  const b = clash('republic', 'cis', 'assault', s, k), g = b.map.objectives[b.goal.obj], lz = b.map.lz;assert.equal(b.goal.kind, 'seize');assert.ok(b.sides[0].lift);assert.equal(b.timeLimit, 1500);
+  const b = clash('republic', 'cis', 'assault', s, k, {air: {alert: 'caught', flak: 'none'}/* 2026-12-27 taken by surprise is one of three states now (docs/air-assault-2026-12-27.md) */}), g = b.map.objectives[b.goal.obj], lz = b.map.lz;assert.equal(b.goal.kind, 'seize');assert.ok(b.sides[0].lift);assert.equal(b.timeLimit, 1500);
   const at = new Map();play(b, b => { if (b.sides[0].focus != null) assert.equal(b.sides[0].focus, b.goal.obj);if (b.alarm == null || b.time > b.alarm + b.surprise - 5) return;
    for (const u of b.units) if (u.side === 1 && u.n > 0 && u.landed && u.kind !== 'fort' && hyp(u.pos[0] - g.pos[0], u.pos[1] - g.pos[1]) > 500) { if (!at.has(u.id)) at.set(u.id, [...u.pos]);const p = at.get(u.id);late = Math.max(late, hyp(u.pos[0] - p[0], u.pos[1] - p[1])); } });
   assert.ok(b.alarm > 0);if (b.result.reason === 'seized') { seized++;assert.equal(b.result.winner, 0);assert.equal(g.owner, 0); }
@@ -70,7 +70,7 @@ test('the exercise\'s form offers them: no size of the defender with a kind, onl
  const show = s => { y.S = {game: 'clash', faction: 'republic', foe: 'cis', army: '', foeArmy: '', guard: 60, lead: 'assist', kind: 4, seed: 24, extra: {}, mission: '', ...s};run('GV.mode="setup";GV.el={innerHTML:""};GV.setup=S;gdSetupRender()');return run('GV.el.innerHTML'); };
  const lands = h => [.../<select data-gds="kind">(.*?)<\/select>/.exec(h)[1].matchAll(/value="(\d+)"/g)].map(m => m[1]).sort();
  const old = show({});assert.match(old, /data-gds="mission"/);assert.match(old, /data-gds="guard"/);assert.equal(lands(old).length, 8);assert.equal(run('gdClashOpt(GV.setup)').mission, undefined);
- for (const k of Object.keys(G.MISSIONS)) { const h = show({mission: k});assert.doesNotMatch(h, /data-gds="guard"/, k);assert.deepEqual(lands(h), G.MISSIONS[k].flat ? ['2', '6'] : ['0', '2', '4', '5', '6', '7', '8', '9'], k);const o = run('gdClashOpt(GV.setup)');assert.equal(o.mission, k);assert.equal(o.guard, undefined);if (k === 'push') assert.ok([2, 6].includes(o.kind));
+ for (const k of Object.keys(G.MISSIONS)) { const h = show({mission: k});assert.doesNotMatch(h, /data-gds="guard"/, k);assert.deepEqual(lands(h), G.MISSIONS[k].flat ? ['2', '6'] : ['0', '2', '4', '5', '6', '7', '8', '9'], k);const o = run('gdClashOpt(GV.setup)');assert.equal(o.mission, k);assert.equal(o.guard, undefined);if (k === 'push') assert.ok([2, 6].includes(o.kind));for (const q of ['sky', 'flak', 'alert']) assert.equal(h.includes(`data-gds="${q}"`), G.byAir(G.MISSIONS[k]), k + q);assert.equal(!!o.air, G.byAir(G.MISSIONS[k]));/* 2026-12-27 docs/air-assault-2026-12-27.md */
   for (const t of h.replace(/<[^>]*>/g, '\n').split('\n')) if (t.trim()) assert.doesNotMatch(I.t(t.trim()), /[぀-ヿ㐀-鿿]/, t); }
  assert.doesNotMatch(show({game: 'drill', mission: 'push'}), /data-gds="mission"/);
 });
