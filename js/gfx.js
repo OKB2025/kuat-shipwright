@@ -3328,8 +3328,8 @@ function meshOnePart(out,p,ship,opt,glow){
     if(k==='engine'){const support=C.engineMountSupportGeometry?.(ship,p),T=support?.triangles||support?.tris;if(T?.length)hullTriangleMesh(out.struct,T,opt.coded?C.PARTS.struct.col:p.paint?hex(p.paint):ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT,48);}
     // 2026-12-22 #178 a wheel: the part itself in a tyre's colour and a hub disc over both sides, drawn only (the hub is no part and weighs nothing).
     if(k==='wheel'&&!(p.surfacePatch&&p.surfaceUnplaced)){
-      const T=C.structTriangles(p),bad=opt.info?.[p.id]?.overlap;hullTriangleMesh(out.struct,opt.preview?T:equipmentSkinTriangles(ship,'p'+p.id,T),bad?[240,91,85]:opt.coded?d.col:WHEEL_TYRE,36,opt.preview?251:255);
-      if(!opt.coded&&!bad){const hub=Object.fromEntries(Object.entries(p).filter(([q])=>!q.startsWith('_')));hub.s=[p.s[0]*.55,p.s[1]*.55,p.s[2]*1.03];hullTriangleMesh(out.struct,C.structTriangles(hub),p.paint?hex(p.paint):WHEEL_HUB,24,251);}
+      const T=C.structTriangles(p),bad=opt.info?.[p.id]?.overlap,hoop=C.isHoopWheel?.(p)/* 2026-12-27 no hub: the rim alone, in its own paint */;hullTriangleMesh(out.struct,opt.preview?T:equipmentSkinTriangles(ship,'p'+p.id,T),bad?[240,91,85]:opt.coded?d.col:hoop&&p.paint?hex(p.paint):WHEEL_TYRE,hoop?undefined:36,opt.preview?251:255);
+      if(!opt.coded&&!bad&&!hoop){const hub=Object.fromEntries(Object.entries(p).filter(([q])=>!q.startsWith('_')));hub.s=[p.s[0]*.55,p.s[1]*.55,p.s[2]*1.03];hullTriangleMesh(out.struct,C.structTriangles(hub),p.paint?hex(p.paint):WHEEL_HUB,24,251);}
       return;
     }
     if(p._placementGeometry&&C.isShapePart(p)){
