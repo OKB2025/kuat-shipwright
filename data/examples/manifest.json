@@ -58,6 +58,23 @@
     "jsonSha256": "b471a30d8710eaee8d8712fbc07c9d1484a706922334306b6f5d5fda099a8673"
    }
   },
+  "acclamator": {
+   "combat": {
+    "sha256": "7a7bef9f9d642bc4ed40320a54e849680e0f10d362ead5a64078c8b0c6e343c5"
+   },
+   "design": {
+    "sha256": "85ccb6658558783006cc26d1a40a544db39b5be51cb88e522faa0c0efd3c6cc1",
+    "jsonSha256": "a5ca0ae56f22a395940160b14df871efbdabae65db8c71f597bff1e64f2df3f4",
+    "blueprintSha256": "e1a75bc7a2090d3f667ce8ca071df3a4bcade23502950157d1e89f3d53ca7922"
+   },
+   "listing": {
+    "name": "アクラメイターI級 強襲揚陸艦 R80",
+    "faction": "republic",
+    "len": 752,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
   "allegiance": {
    "combat": {
     "sha256": "ca83933c47684c81d1705333571d51aaa5e6578314ec3c9b79db01289109310c"
@@ -870,7 +887,7 @@
   },
   "enforcer": {
    "combat": {
-    "sha256": "0526ef5c7c27e6ab469ce50a29c03362dbf5e3eaeea1bb3ebfbe1b29eb5498b5"
+    "sha256": "47b3bb7c61d91651287aa277644f80ac2dc442dcfbf32eb03f5a46c5d19c9f94"
    },
    "design": {
     "sha256": "0a4d3ac782e3b202229027d7ea8d55142dcb78aab2cef61886a36422dc8c4e31",
@@ -878,8 +895,8 @@
     "blueprintSha256": "12b4037ccad618095f9caf2cfee69bf446ea149148e2348ffc53a7e4c6aaae91"
    },
    "prepared": {
-    "sha256": "287cf0ac2919db176cbfae841cf42eb8fc3be6fe272fea1233672f1861e13d69",
-    "jsonSha256": "acd281d550e1ff0dae0edc187330028d534c0b0b57119f47a73bacf9f0b50c6d"
+    "sha256": "76523aed8f66af50b09c4eb685b9dd1751987cff1b8890023a4d399f1b6a0255",
+    "jsonSha256": "2dfeb61ac86fb9c48f3cc592c9dfb8979d91967803295277619de537f90744a4"
    },
    "listing": {
     "name": "Enforcer-class Picket Cruiser",
@@ -925,18 +942,35 @@
   },
   "gladiator": {
    "combat": {
-    "sha256": "c299ec5465e904cd5c52923c34680b54fcb10917c7b7a1c3f427ea7a17790cb3"
+    "sha256": "626975a7ae440fd29df49d0018db39ab7724ac5f125fca84d9b3819342323024"
    },
    "design": {
-    "sha256": "c60c65a34b4caffe5e2b797c3eb119036a30f3e388e1fc222c328bcdf876599f",
-    "jsonSha256": "55eb1482fc0750e97142b074cb26b285ee00f6c10fb61c60fae467018ad11807",
-    "blueprintSha256": "e2ccf86237c50a3eb6c765933a680d48091200a5e285fa710dd2dc8dbdf51a1b"
+    "sha256": "0732f6b8f670ac5f3aac5ffb3519838baefaa28ad631a117e75f3fdccbb4c634",
+    "jsonSha256": "9297a4fe44ba6d5d5b5a099b836a0d4413d8b09dafc234603c810883a0b232e9",
+    "blueprintSha256": "4ada62803f636a63305e09629c9a5e45b52a328d4ff97cabf0553895073f47bc"
    },
    "listing": {
     "name": "Gladiator-class Star Destroyer",
     "faction": "empire",
     "len": 614.947,
     "cls": "スター・フリゲート",
+    "craft": false
+   }
+  },
+  "golan_m3185": {
+   "combat": {
+    "sha256": "4ed9c8d7fb5b2406574a9b33c5fda3b61ed16d0a3cbb9ab0cb0bffeba8bfa200"
+   },
+   "design": {
+    "sha256": "e2ffaff5a49b9a771d2d72e07296465734f28229b9d606fca73600daf1d56253",
+    "jsonSha256": "25ec3cf36aa23c962b2a6276053f94724bfc8e98fc66738dd35370862e2458cf",
+    "blueprintSha256": "201d997a973048aab01b10d87157a89daab8d686ec6faeab6ac4941ccc17c170"
+   },
+   "listing": {
+    "name": "ゴラン M3185 シールドゲート・ステーション R79",
+    "faction": "empire",
+    "len": 1934.038,
+    "cls": "バトルステーション",
     "craft": false
    }
   },
@@ -976,6 +1010,21 @@
     "len": 90.202,
     "cls": "コルベット",
     "craft": false
+   }
+  },
+  "ground_shield_gate": {
+   "design": {
+    "sha256": "5ff99be49c972d7cf634e8291c1ca416acbb85bfd336c159379c71eace400831",
+    "jsonSha256": "4fcabc3d93eb425a9286520b13c58e2294083e7c455697b3be0b605538b9d186",
+    "blueprintSha256": "ea2f983e5c601c08179804805ad4b9d0835659bf54a4f8172e769bb00a595c87"
+   },
+   "listing": {
+    "name": "地上シールドゲートステーション",
+    "faction": "any",
+    "len": 428,
+    "cls": "地上施設",
+    "craft": false,
+    "facility": true
    }
   },
   "hammerhead": {
@@ -1474,6 +1523,27 @@
     "faction": "rebel",
     "len": 1275,
     "cls": "軽スター・デストロイヤー",
+    "craft": false
+   }
+  },
+  "nebulon_b": {
+   "combat": {
+    "sha256": "411652766ae33275496669f63a249ddc99c8a9564b7e0fef5e41970191781a50"
+   },
+   "design": {
+    "sha256": "ec277e59763d65a135beb06021d5734ef26baef2e7475b80a20953507cf07894",
+    "jsonSha256": "44d6f277aaabf8fbac4a201c486ffa10fadf49e9205739a3b41c362c1a3dfec3",
+    "blueprintSha256": "a44d169bc8076c9a2badd4b1a33c5600402317d129cca2ee4de818f1a66a4e2a"
+   },
+   "prepared": {
+    "sha256": "600490faf21746cc30f782aa103d574b9a29fce4322a64ceaa30a16bf9ec905e",
+    "jsonSha256": "cf8d104a71e9adfc7f2070a5ab22a8273db092c5c5a962873a8a6108e56d4a63"
+   },
+   "listing": {
+    "name": "Nebulon-B Escort Frigate (Rebel)",
+    "faction": "rebel",
+    "len": 299.871,
+    "cls": "コルベット",
     "craft": false
    }
   },
@@ -2234,7 +2304,7 @@
   },
   "vindicator": {
    "combat": {
-    "sha256": "c607713ac79d695441d93c8d3f0ac2794b95b4913944befecf7c558597591771"
+    "sha256": "eba27ca15a338d159ce13795e6ef14515eed251fc954d27208c96a7b8349463c"
    },
    "design": {
     "sha256": "e28e1d383fa72f5a45ce9c9dc97b7ffbfe7fb0a4792b0adbdabeb6ad6f285048",
@@ -2242,8 +2312,8 @@
     "blueprintSha256": "1b7be0a3c0c973de0440ffd3e0887542f06e1cdb882966e3475a9675f2088a69"
    },
    "prepared": {
-    "sha256": "9ceb71656463e86fffd8c5b3ddfbf0d977bd9a3c437730a708b3d9f5419eae58",
-    "jsonSha256": "fc1b227cc6e13a93f1f0fa2d548585d4a823e6181481c6c2d866697fbaf8e61b"
+    "sha256": "112bc17b003d98293a3bcf2e6a790ef44119cac4c02fd147c94ddeaa1a181f6f",
+    "jsonSha256": "a2887a8512d8ed61ca8c2b50e214468beceaf0c62b10c805c619fb0ae6b5b8e9"
    },
    "listing": {
     "name": "Vindicator-class Heavy Cruiser",
