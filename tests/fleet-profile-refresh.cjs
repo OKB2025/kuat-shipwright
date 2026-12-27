@@ -12,7 +12,7 @@ function setup(realAsset=false){
  const showBusyOverlay=()=>busy++,hideBusyOverlay=()=>hidden++,voyRenderSetup=()=>rendered++,toast=s=>messages.push(s),showTitle=s=>titles.push(s),hideTitle=()=>titles.push('hidden');
  const example=(key,version)=>({key,name:key,faction:'empire',side:'Original navy',cls:'Original class',src:'example',p:{name:key,len:100,...(version?{profileVersion:version}:{})},info:{len:100},loadPreset:{air:[{craft:'tie',n:4}],ground:[]}});
  const ready=(key,version=2)=>({key,design:{faction:'empire'},stats:{name:key,cls:{name:'New class'}},p:{name:key,len:101,profileVersion:version}});
- for(const k of ['venator','dreadnaught','munificent','unused'])voy.designs.set(k,example(k));
+ for(const k of ['venator','dreadnaught','dreadnaught_vwing'/* 2026-12-27 the tutorial's Republic Dreadnought */,'munificent','unused'])voy.designs.set(k,example(k));
  voy.designs.set('manual',{key:'manual',src:'save',p:{name:'Manual'},info:{}});
  `);
  if(realAsset)run(section('async function fleetAsset(','async function fleetAdd('));
