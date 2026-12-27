@@ -6418,7 +6418,7 @@ function start(hot) {
     engineHello(mode); boot?.step('engine', 'done'); titleStatus();
     let downloads=null,preparation=null;
     const preparationStatus=()=>{const el=document.getElementById('preloadStatus');if(!el)return;const labels=[];if(downloads&&downloads.phase==='downloading')labels.push(`作例データを取得中 ${downloads.ready} / ${downloads.total}`);if(preparation?.phase==='held')labels.push('設計の自動準備は休止中です（前回、準備の途中でページが終了したため）');if(preparation&&!['unavailable','stopped'].includes(preparation.phase)&&preparation.total>0/* 2026-12-05 regression review: nothing to prepare (no saved design, no example) shows no「準備中 0 / 0」 */)labels.push(preparation.phase==='complete'&&!preparation.failed?'保存した設計と作例の準備が完了しました':preparation.phase==='complete'?`保存した設計と作例を準備しました ${preparation.ready} / ${preparation.total}`:`保存した設計と作例を準備中 ${preparation.ready} / ${preparation.total}`);el.hidden=!labels.length;el.replaceChildren(...labels.flatMap((label,i)=>{const span=document.createElement('span');span.textContent=label;return i?[document.createTextNode(' · '),span]:[span];}));};
-    if(window.KSAssetCache){window.KSAssetDownloads?.stop();window.KSAssetDownloads=KSAssetCache.preloadAssets({assets:[...Object.values(YardFleetData.blueprints||{}),...Object.values(YardFleetData.blueprints||{}).map(e=>e.battle)/* 2026-12-26 vehicles: gdBodies */,...Object.values(YardFleetData.designs).map(e=>e.model?.preparedBlueprint)].filter(Boolean),onProgress:s=>{downloads=s;window.dispatchEvent(new CustomEvent('ks-download-progress',{detail:s}));preparationStatus();}});window.KSAssetDownloads.done.then(()=>LocalExamples.seed()).catch(()=>{});}
+    if(window.KSAssetCache){window.KSAssetDownloads?.stop();window.KSAssetDownloads=KSAssetCache.preloadAssets({assets:[...Object.values(YardFleetData.blueprints||{})/* 2026-12-27 the vehicles' battle records (18 MB) are fetched for the battle that needs them: gdBodies */,...Object.values(YardFleetData.designs).map(e=>e.model?.preparedBlueprint)].filter(Boolean),onProgress:s=>{downloads=s;window.dispatchEvent(new CustomEvent('ks-download-progress',{detail:s}));preparationStatus();}});window.KSAssetDownloads.done.then(()=>LocalExamples.seed()).catch(()=>{});}
     // 2026-12-22 (user「タイトル画面から動かなくなったので確認」): preparing one of the large ships takes over 1 GB with the page. Where the browser ended the page
     // for it, the page came back, started the same ship and ended again. The mark is of this tab, stands only while a Worker is at it, and is taken
     // away when the page is left in the ordinary way; found at the start, it holds the preparation for this visit (a ship is then worked out when it is opened).
@@ -15793,7 +15793,7 @@ function voySiegeSaid(w, r) {
 }
 // The models of the vehicles and landing craft that may come down (a few seconds each) are fetched before anybody looks at the ground: in a siege ahead of the ships' own, which can take minutes, in another battle behind them (only what our ships could land).
 async function voyGroundWarm() {
- const w = voy.w, side = w?.siege ? w.siege.attacker : 0; if (w && (w.siege || [...w.units.values()].some(u => u.ground?.length))) gdBodies(); if (!w || typeof gsWarm !== 'function') return; const want = new Set();
+ const w = voy.w, side = w?.siege ? w.siege.attacker : 0; if (w && (w.siege || [...w.units.values()].some(u => u.ground?.length))) gdBodies(GD.recordsFor([...[...w.units.values()].flatMap(u => (u.ground || []).flatMap(r => Object.keys(R.regimentTotals(r).vehicles))), ...(w.siege?.force || []), ...w.sides.flatMap(q => Object.values(R.REGIMENT_TEMPLATES[R.factionBase(q.faction)]?.vehicles || {}).flatMap(m => Object.keys(m)))])); if (!w || typeof gsWarm !== 'function') return; const want = new Set();
  const veh = k => { const ref = GD.vehicleProfile(k)?.ref; if (ref) want.add(ref); }, boat = k => { const c = GD.liftCraft([[k, 1]])[0], ref = c && gsCraft(c); if (ref) want.add(ref); }, boats = new Set();
  for (const u of w.units.values()) if (u.side === side && u.ground?.length) { boats.add(u.id); for (const r of u.ground) Object.keys(R.regimentTotals(r).vehicles).forEach(veh); for (const q of u.landers || []) boat(q.craft); }
  for (const q of w.squads.values()) if (boats.has(q.home)) boat(q.craft);
@@ -20206,7 +20206,7 @@ function gsSore(dt) {
  for (const f of gs.cars.values()) { const l = f.car.sore; if (!l || f.from || (f.burn = (f.burn || 0) - dt) > 0) continue; f.burn = gsRnd(.2, .45); const p = gsMark(f, l[Math.floor(Math.random() * l.length)]), L = Math.max(...f.g.dims); if (tv.len(tv.sub(p, trial.P)) > 1500) continue; fxPuff({pos: p, vel: tv.scale(tv.norm(p), 2.2), max: gsRnd(2.2, 3.6), r0: L * .035, r1: L * gsRnd(.12, .2), heat: .8, fire: .7, cool: .3, drag: .6, rise: 1.3, k: .55}); }
 }
 function gsFire(dt) {
- const b = gs.b; gsShells(); gsBombers(); gsSore(dt); for (const f of b.fx || []) { if (gs.seen.has(f)) continue; gs.seen.add(f); if (f.k === 'air') { gsStrike(f); continue; } if (f.k === 's') { gsFly(f.at, f.side, b.support?.craft?.cover, gs.time + 1.2, f.n); continue; } if (f.k === 'n') continue;/* its bolt brings it (gsShells) */
+ const b = gs.b; gsShells(); gsBombers(); gsSore(dt); for (const f of b.fx || []) { if (gs.seen.has(f)) continue; gs.seen.add(f); if (f.k === 'air') { gsStrike(f); continue; } if (f.k === 's') { gsFly(f.at, f.side, b.support?.craft?.cover, gs.time + 1.2, f.n); continue; } if (f.k === 'n') continue;/* its bolt brings it (gsShells) */ if (f.k === 'c') { gsCut(f); continue; }
   const A = gs.figs.get(f.u) || gsNear(f.a, f.side), Z = gs.figs.get(f.v) || gsNear(f.z, 1 - f.side), men = f.k === 'b' || f.k === 'r', n = men ? f.k === 'r' ? Math.min(2, f.n || 1) : Math.min(5, 1 + Math.round((A?.list.length || 4) / 6)) : Math.min(4, f.n || 1); if (gs.pend.length > 220) continue;
   for (let i = 0; i < n; i++) gs.pend.push({f, A, Z, i, men, on: f.on?.[i], t: gsRnd(0, .9)}); }
  if (trial.standing?.length) trial.standing = trial.standing.filter(q => (q.left -= dt) > 0);
@@ -20216,6 +20216,8 @@ function gsFire(dt) {
  trial.bolts = keep;
 }
 const gsNear = (p, side) => { let best = null, d = 1e9; for (const g of gs.figs.values()) if (g.u.side === side) { const e = Math.hypot(g.at[0] - p[0], g.at[1] - p[1]); if (e < d) { d = e; best = g; } } return d < 120 ? best : null; };
+// 2026-12-27 A Jedi's blade through a vehicle's leg or door (Ground saberUnit): sparks where the two stand.
+function gsCut(f) { const g = gs.figs.get(f.u), a = g?.list[0], x = a?.x ?? f.a[0], y = a?.y ?? f.a[1], w = Math.atan2(f.z[1] - y, f.z[0] - x), p = gsAt(x + Math.cos(w) * 1.6, y + Math.sin(w) * 1.6, gsGround(x, y) + 1.3), up = tv.norm(p); if (a) a.shot = trial.t; for (let i = 0; i < 3; i++) fxHit({pos: p, way: [Math.cos(w), 0, Math.sin(w)], n: up, E: 2e-9, L: 3, look: 'hull'}); fxLight(p, [0, 0, 0], 8, .5); }
 function gsShoot(q) {
  const f = q.f, A = q.A, Z = q.Z, a = A?.list.length ? A.list[(q.i + Math.floor(Math.random() * (q.men ? A.list.length : 1))) % A.list.length] : null, struck = q.on && (gs.cars.get(q.on.c) || gs.downed.get(q.on.c)), z = struck || (Z?.list.length ? Z.list[Math.floor(Math.random() * Z.list.length)] : null), side = gs.b.sides[f.side].faction, col = VOY_BOLT[gsFac(side)] || VOY_BOLT.neutral, gun = A?.u.prof?.weapons?.[f.w] || null; let from, turret = null;
  const war = f.k === 'r' || gun?.k === 'store';
@@ -20254,7 +20256,7 @@ function gsStrike(f) { for (let i = 0; i < 7; i++) { const a = Math.random() * 6
 // ---------- the soldiers ----------
 // 2026-12-27 (user「遠距離や普通の戦闘ではしっかり数百描写できるように簡略化も車両と同様の式で行う」; docs/ground-soldiers-2026-12-27.md) Where the device can draw them (Gfx SOLDIERS), every man of a company is a figure of his own; else the light figures above stand for four or five each.
 // All of this is the picture's own: where a man stands, kneels or lies has no part in the battle's reckoning. An army is known by what its men wear, how they are ranked and how they fight.
-const GS_ARMY = {shock: {rank: 'wedge', up: [.40, .92]}, line: {rank: 'files', up: [.22, .62]}, ranger: {rank: 'teams', up: [.10, .50]}, partisan: {rank: 'loose', up: [.30, .72]}, droid: {rank: 'line', up: [.88, 1.01], march: true, calm: true}}/* up: of men that fight on the spot, the share that stands, and that stands or kneels; the rest lie */;
+const GS_ARMY = {shock: {rank: 'wedge', up: [.40, .92]}, line: {rank: 'files', up: [.22, .62]}, ranger: {rank: 'teams', up: [.10, .50]}, jedi: {rank: 'teams', up: [1, 1.01], calm: true}/* 2026-12-27 one person with a blade */, partisan: {rank: 'loose', up: [.30, .72]}, droid: {rank: 'line', up: [.88, 1.01], march: true, calm: true}}/* up: of men that fight on the spot, the share that stands, and that stands or kneels; the rest lie */;
 const GS_MARK = {empire: [.62, .20, .16], republic: [.22, .45, .80], cis: [.25, .45, .62], rebel: [.82, .45, .16]}/* an army's colour on its men */;
 const GS_MEN = Object.freeze({cap: [1200, 600]/* figures at most: else, on a phone */, least: [260, 170]/* as many as there are light figures */, coarse: [1, 1.5]/* how many times half a pixel a level may be off */, turn: .20/* s from one bearing to the next */, look: 4.5/* s between two choices */, hide: 45/* m to a vehicle that gives cover */, high: .35});
 const gsAmple = () => { const k = gsPhone() ? 1 : 0; return {cap: GS_MEN.cap[k], coarse: GS_MEN.coarse[k], eased: 0}; };
@@ -20444,18 +20446,20 @@ function gdClose() {
 }
 // 2026-12-26 (stage B) What a hit on a vehicle with a design is worked out with (data/examples/<key>/battle.json.gz: Core.vehicleBattleRecord). It is fetched before a ground battle comes up; a battle begins with what is there (Ground.body), and a
 // vehicle whose record has not come is struck by hit points. What failed is asked for again the next time.
-const gdBuilt = new Set(), gdUnbuilt = () => Object.entries(YardFleetData.blueprints || {}).filter(([k, e]) => e.battle && !gdBuilt.has(k));let gdBuilding = null;
-const gdBodies = () => gdBuilding ||= (async () => {
- await Promise.all(gdUnbuilt().map(async ([key, {battle: q, blueprintSha256: design}]) => {
-  try {
-   const blob = await Promise.race([KSAssetCache.getBlob(new URL(q.url, document.baseURI).href, q.sha256), new Promise((_, no) => setTimeout(() => no(Error('no answer')), 30000))/* else no later battle would ask again */]), rec = JSON.parse(await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text());
-   if (rec.format !== 'ks-vehicle-battle' || rec.v !== 1 || rec.key !== key || rec.blueprintSha256 !== design) throw Error('no battle record of this design');await new Promise(k => setTimeout(k));/* a picture between: to read it and to make it ready take a while each */ GD.body(key, rec);gdBuilt.add(key);
-  } catch (e) { console.warn('ground battle: no battle record', key, e?.message || e); }
- }));
- gdBuilding = null;
-})();
+// 2026-12-27 need: the designs that the battle at hand has (Ground.recordsFor); none given: all. A record takes 20 to 90 MB of memory once it is made ready, so no more than the battle's are.
+const gdBuilt = new Set(), gdAsked = new Map(), gdUnbuilt = need => Object.entries(YardFleetData.blueprints || {}).filter(([k, e]) => e.battle && !gdBuilt.has(k) && (!need || need.includes(k)));
+const gdBody = async (key, {battle: q, blueprintSha256: design}) => {
+ try {
+  const blob = await Promise.race([KSAssetCache.getBlob(new URL(q.url, document.baseURI).href, q.sha256), new Promise((_, no) => setTimeout(() => no(Error('no answer')), 30000))/* else no later battle would ask again */]), rec = JSON.parse(await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text());
+  if (rec.format !== 'ks-vehicle-battle' || rec.v !== 1 || rec.key !== key || rec.blueprintSha256 !== design) throw Error('no battle record of this design');await new Promise(k => setTimeout(k));/* a picture between: to read it and to make it ready take a while each */ GD.body(key, rec);gdBuilt.add(key);
+ } catch (e) { console.warn('ground battle: no battle record', key, e?.message || e); }
+ gdAsked.delete(key);
+};
+const gdBodies = need => Promise.all(gdUnbuilt(need).map(([key, e]) => { if (!gdAsked.has(key)) gdAsked.set(key, gdBody(key, e));return gdAsked.get(key); }));
+// Before a battle that nothing else goes on beside: the records it has no use for are let go.
+const gdLetGo = need => { for (const k of [...gdBuilt]) if (!need.includes(k)) { gdBuilt.delete(k);GD.body(k, null); } };
 // go() at once where all of it is there, else when it has come, or after four seconds without it; not at all where still() says no by then: the player has gone elsewhere meanwhile.
-const gdWhenBuilt = (go, still) => { if (!gdUnbuilt().length) return still() ? go() : undefined;let done = false;const once = () => { if (!done) { done = true; if (still()) go(); } };gdBodies().then(once);setTimeout(() => { if (!done && still()) toast(T('車両の設計を読み込んでいます')); }, 500);setTimeout(once, 4000); };
+const gdWhenBuilt = (go, still, need) => { if (!gdUnbuilt(need).length) return still() ? go() : undefined;let done = false;const once = () => { if (!done) { done = true; if (still()) go(); } };gdBodies(need).then(once);setTimeout(() => { if (!done && still()) toast(T('車両の設計を読み込んでいます')); }, 500);setTimeout(once, 4000); };
 const gdF = f => R.FACTIONS[f]?.name || '惑星防衛軍';
 const gdT = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
@@ -20777,10 +20781,12 @@ document.addEventListener('click', e => {
 
 // ---------- the drill and the sandbox ground battle (PLAN-025 stage 7) ----------
 function gdDrillSetup(opt = {}) {
- const el = gdOpen('setup');if (!el) return;gdBodies();GV.setup = {game: opt.game || GV.setup?.game || 'drill', foe: GV.setup?.foe || 'cis', army: GV.setup?.army || '', foeArmy: GV.setup?.foeArmy || '', guard: GV.setup?.guard || 60, lead: GV.setup?.lead || 'assist', faction: opt.faction || GV.setup?.faction || 'republic', kind: opt.kind ?? GV.setup?.kind ?? 2, seed: GV.setup?.seed ?? 24, extra: {...(GV.setup?.extra || {}), ...(opt.extra || {})}};
+ const el = gdOpen('setup');if (!el) return;GV.setup = {game: opt.game || GV.setup?.game || 'drill', foe: GV.setup?.foe || 'cis', army: GV.setup?.army || '', foeArmy: GV.setup?.foeArmy || '', guard: GV.setup?.guard || 60, lead: GV.setup?.lead || 'assist', faction: opt.faction || GV.setup?.faction || 'republic', kind: opt.kind ?? GV.setup?.kind ?? 2, seed: GV.setup?.seed ?? 24, extra: {...(GV.setup?.extra || {}), ...(opt.extra || {})}};
  gdSetupRender();
 }
 const GD_KINDS = {2: '温帯（草原と森）', 8: '密林', 6: '砂漠', 4: '氷原', 5: '岩石', 0: '都市惑星', 7: '海と島', 9: '火山'}/* 2026-12-26 the two were the wrong way round: Kamino and Scarif are 7, Mustafar is 9 */;
+// The designs whose battle records the exercise as it is set up needs; what an earlier choice brought in is let go.
+const gdNeeds = s => GD.recordsFor((s.game === 'clash' ? GD.clashConfig(s.faction, s.foe, {seed: s.seed, kind: s.kind, armies: [s.army, s.foeArmy], guard: s.guard / 100}) : GD.drillConfig({faction: s.faction, kind: s.kind, seed: s.seed, extra: s.extra})).sides.flatMap(q => q.forces));
 function gdSetupRender() {
  const el = GV.el, s = GV.setup;if (!el || GV.mode !== 'setup') return;
  for (const k of Object.keys(s.extra)) if (!R.VEHICLES[k]) delete s.extra[k];
@@ -20792,6 +20798,7 @@ function gdSetupRender() {
   <div class="gnd-body"><div class="gnd-grid"><label>演習の種類<select data-gds="game">${opts([['drill', '基本の演習'], ['clash', '戦闘団どうしの戦い']], s.game)}</select></label><label>${clash ? '攻撃側の陣営' : '陣営'}<select data-gds="faction">${opts(facs, s.faction)}</select></label>${clash ? `<label>攻撃側の戦闘団<select data-gds="army">${opts(groups(s.faction), s.army)}</select></label><label>防御側の陣営<select data-gds="foe">${opts(facs, s.foe)}</select></label><label>防御側の戦闘団<select data-gds="foeArmy">${opts(groups(s.foe), s.foeArmy)}</select></label><label>防御側の規模<select data-gds="guard">${opts([[40, '4割'], [60, '6割'], [100, '全部']], s.guard)}</select></label><label>自軍の指揮<select data-gds="lead">${opts([['assist', '命じない部隊はAIが動かす'], ['ai', 'すべてAIに任せる'], ['hand', 'すべて自分で命じる']], s.lead)}</select></label>` : ''}<label>地形<select data-gds="kind">${opts(Object.entries(GD_KINDS), s.kind)}</select></label><label>乱数シード<input type="number" data-gds="seed" value="${s.seed}" min="1" max="999999"></label></div>
   ${clash ? `<p class="note">${tell(s.army)}</p><p class="note">${tell(s.foeArmy)}</p>` : `<p class="note">演習部隊：${esc(R.REGIMENT_TEMPLATES[s.faction].name)}の1個大隊（4個中隊と所属車両）。LAAT/i 12機・LAAT/c 2機で降下し、航空支援は3回。仮想敵は3個中隊・戦車2両・陣地1か所。手順（展開・移動・攻撃・車両への命令・航空支援・目標奪取）を順に試します。</p>`}
   <div class="gnd-acts"><button type="button" class="gnd-b pri" data-gdsx="play">演習を始める</button><button type="button" class="gnd-b" data-gdsx="auto">自動で決着</button></div></div>`;
+ const need = gdNeeds(s);gdLetGo(need);gdBodies(need);
 }
 const GD_WAYS = {deep: '兵は車両に乗って進み、第1梯団が開けた所を第2梯団が通り抜けます。', line: '中隊が横隊を組んで進み、止まって一斉に撃ちます。数は多く、戦術ドロイドを失うと乱れます。', raid: '小さな部隊に分かれて隠れて近づき、航空攻撃を呼び、弱い所をそろって襲って、傷つくと離れます。'};
 document.addEventListener('change', e => {
@@ -20801,6 +20808,7 @@ document.addEventListener('change', e => {
 document.addEventListener('click', e => {
  const t = e.target.closest?.('[data-gdsx]');if (!t) return;const a = t.dataset.gdsx, s = GV.setup;
  if (a === 'close') { gdClose(); return; }
+ const need = gdNeeds(s);gdLetGo(need);
  gdWhenBuilt(() => {
  const land = typeof gsLand === 'function' ? gsLand(+s.kind, s.seed) : null, cfg = GD.drillConfig({faction: s.faction, kind: s.kind, seed: s.seed, extra: s.extra, planetName: GD_KINDS[s.kind] + 'の演習場', ...(land ? {land} : {})});
   if (s.game === 'clash') {
@@ -20808,7 +20816,7 @@ document.addEventListener('click', e => {
   const b = gdBattle(c, {title: '戦闘団どうしの戦い'});if (b && a === 'auto') GD.autoResolve(b);return;
  }
  const b = gdBattle(cfg, {drill: true, title: '地上戦演習'});if (b && a === 'auto') { GD.autoResolve(b); }
- }, () => GV.mode === 'setup' && GV.setup === s);
+ }, () => GV.mode === 'setup' && GV.setup === s, need);
 });
 
 // ---------- PLAN-007 landings in a mission ----------
@@ -20834,7 +20842,9 @@ function msLandingForces(st, L) {
   for (const q of sh.air || []) { const c = R.CRAFT[q.craft]; if (c && (c.role === 'bomber' || c.role === 'gunship' || c.role === 'transport' && c.strike >= 12)) air += q.n || 0; } }
  return {forces, lift, craft, air: Math.min(12, Math.ceil(air / 4))};
 }
-function msLandingStart(sys, auto) { const seen = () => [MS, titleState.panel, titleVisible(), voy.screen, voy.w]/* a fleet battle hides the title and leaves its panel as it was */, was = seen();if (MS) gdWhenBuilt(() => msLandingGo(sys, auto), () => !GV.mode && seen().every((q, i) => q === was[i])); }
+// The designs that may meet in a landing: the ships' troops' and the garrison's.
+function msLandingNeeds(sys) { const L = msLandingInfo(MS, sys);return GD.recordsFor([...(L.ships || []).flatMap(sh => GD.forcesFromRegiments(sh.ground, MS.faction, sh.id)), ...GD.garrison(R.FACTIONS[L.owner] ? L.owner : 'neutral', Galaxy.BY[sys]?.pop || 2)]); }
+function msLandingStart(sys, auto) { const seen = () => [MS, titleState.panel, titleVisible(), voy.screen, voy.w]/* a fleet battle hides the title and leaves its panel as it was */, was = seen();if (MS) gdWhenBuilt(() => msLandingGo(sys, auto), () => !GV.mode && seen().every((q, i) => q === was[i]), typeof msLandingNeeds === 'function' ? msLandingNeeds(sys) : undefined); }
 function msLandingGo(sys, auto) {
  const st = MS;if (!st) return;const L = msLandingInfo(st, sys);if (!L.can) { toast(esc(L.why || '揚陸できません')); return; }
  const F = msLandingForces(st, L), g = Galaxy.BY[sys], foe = L.owner && R.FACTIONS[L.owner] ? L.owner : 'neutral';
