@@ -58,6 +58,23 @@
     "jsonSha256": "b471a30d8710eaee8d8712fbc07c9d1484a706922334306b6f5d5fda099a8673"
    }
   },
+  "acclamator": {
+   "combat": {
+    "sha256": "4fcc746f5c9a8e67714a3931bdc5bb054819ae2a73a9f231e65bf06499ae6a2e"
+   },
+   "design": {
+    "sha256": "85ccb6658558783006cc26d1a40a544db39b5be51cb88e522faa0c0efd3c6cc1",
+    "jsonSha256": "a5ca0ae56f22a395940160b14df871efbdabae65db8c71f597bff1e64f2df3f4",
+    "blueprintSha256": "e1a75bc7a2090d3f667ce8ca071df3a4bcade23502950157d1e89f3d53ca7922"
+   },
+   "listing": {
+    "name": "アクラメイターI級 強襲揚陸艦 R80",
+    "faction": "republic",
+    "len": 752,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
   "allegiance": {
    "combat": {
     "sha256": "ca83933c47684c81d1705333571d51aaa5e6578314ec3c9b79db01289109310c"

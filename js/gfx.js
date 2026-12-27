@@ -3485,7 +3485,7 @@ function meshOnePart(out,p,ship,opt,glow){
     }
     if(p._placementGeometry&&C.isShapePart(p)){
       const T=opt.preview?C.structTriangles(p):equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p)),target=p.plate?out.plate:out.struct,tone=opt.coded?d.col:p.paint?hex(p.paint):p.plate?(ship.paint==='dark'?PLATE_DARK:ship.paint==='cis'?PLATE_CIS:PLATE_PAINT):(ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT);
-      hullTriangleMesh(target,T,tone,opt.preview?36:64,opt.preview?251:255);if(p.bands)structureBands(p,target,T);return;
+      const v0=target.n;hullTriangleMesh(target,T,tone,opt.preview?36:64,opt.preview?251:255);if(p.k==='strut'&&!opt.coded)bareRange(target,v0);if(p.bands)structureBands(p,target,T);return;
     }
     if(C.isHullStructure?.(p)&&p.hullData?.hullSkin?.enabled&&C.hullStructureGeometry(ship,p).referenceSkin)return;
     // Drag previews use the requested envelope only; full skin cuts and CSG
@@ -3514,7 +3514,7 @@ function meshOnePart(out,p,ship,opt,glow){
     // v24 Solids measured from the user's STL models (the CIS examples, ids from 100000) form the hull itself:
     // they take the hull structure's own plating (texture, tone and scale), without the per-plate structure detail.
     if(isStructuralPart(p)&&measuredHullSolid(ship,p)){const T=equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p));hullTriangleMesh(out.struct,T,opt.coded?d.col:ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT);return;}
-    if(isStructuralPart(p)){let T=equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p));T=C.isHullStructure?.(p)?renderHullTriangles(ship,T,p):renderStructureTriangles(ship,T);hullTriangleMesh(out.struct,T,p.paint?hex(p.paint):ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT);if(p.bands)structureBands(p,out.struct,T);if(p.stripes&&p.form==='shell')shellStripes(p,out.struct);if(p.arcBands&&!ship.solidCuts?.some(c=>ship.hull.assembly||c.structures))arcPaintBands(p,out.struct);return;}
+    if(isStructuralPart(p)){const v0=out.struct.n;let T=equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p));T=C.isHullStructure?.(p)?renderHullTriangles(ship,T,p):renderStructureTriangles(ship,T);hullTriangleMesh(out.struct,T,p.paint?hex(p.paint):ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT);if(k==='strut'&&!opt.coded)bareRange(out.struct,v0);if(p.bands)structureBands(p,out.struct,T);if(p.stripes&&p.form==='shell')shellStripes(p,out.struct);if(p.arcBands&&!ship.solidCuts?.some(c=>ship.hull.assembly||c.structures))arcPaintBands(p,out.struct);return;}
     const weaponBody=C.superweaponBodyTriangles?.(p);if(weaponBody){triangleMesh(out.hyper,weaponBody,color,36);return;}
     if(p._packing){triangleMesh(out.interior,p._packing.tris,color,36);return;}
     if(p._clip&&k!=='hangar'){triangleMesh(out.interior,p._clip.tris,color,36);return;}
@@ -4239,7 +4239,7 @@ function thinArmorLights(ship,key){
  if(baseline>.3&&!ship.surfaces?.patches?.some(p=>p.functionMode==='equipment'||thin(p.armor?.thickness))&&!ship.parts?.some(p=>p.faceArmor&&Object.values(p.faceArmor).some(v=>thin(v&&typeof v==='object'?v.t:v))/* 2026-12-22 #186 a structure keeps the plating of its faces itself */))return [];
  key=key||surfaceVisualKey(ship);const found=THIN_ARMOR_LIGHT_CACHE.get(key);if(found)return found;
  const out=[],parts=ship.parts||[],blockers=[],hostCounts=new Map(),hostFaces=new Map();
- const patches=C.surfacePatches(ship).filter(patch=>{const host=patch._part||parts.find(p=>'p'+p.id===patch.host),config=patch.config||C.surfaceConfig(ship,patch.id),t=config.functionMode==='equipment'?0:config.armor?.thickness??baseline,visible=(patch.host==='hull'||isStructuralPart(host))&&patch.exposed&&(patch.exposedArea??patch.area)>0&&t>=0&&t<=.3;if(visible){const id=host?.id??'hull';hostFaces.set(id,(hostFaces.get(id)||0)+1);}return visible;}).sort((a,b)=>a.id.localeCompare(b.id)),faceBudget=Math.max(1,Math.floor(640/Math.max(1,patches.length)));
+ const patches=C.surfacePatches(ship).filter(patch=>{const host=patch._part||parts.find(p=>'p'+p.id===patch.host),config=patch.config||C.surfaceConfig(ship,patch.id),t=config.functionMode==='equipment'?0:config.armor?.thickness??baseline,visible=(patch.host==='hull'||isStructuralPart(host)&&host.k!=='strut'/* 2026-12-27 nobody lives in a landing leg */)&&patch.exposed&&(patch.exposedArea??patch.area)>0&&t>=0&&t<=.3;if(visible){const id=host?.id??'hull';hostFaces.set(id,(hostFaces.get(id)||0)+1);}return visible;}).sort((a,b)=>a.id.localeCompare(b.id)),faceBudget=Math.max(1,Math.floor(640/Math.max(1,patches.length)));
  for(const p of parts)if(!C.isShapePart(p)&&!p.surfaceUnplaced&&!p.surfacePatch){const b=C.partAABB(p);if(b?.every(Number.isFinite))blockers.push({b});}
  for(const f of surfaceRenderFits(ship))if(!f.surfaceUnplaced){const b=C.fitAABB(f);if(b?.every(Number.isFinite))blockers.push({b});}
  for(const h of ship.hatches||[]){const b=C.openingBounds(ship,h);if(b?.every(Number.isFinite))blockers.push({b});}
@@ -4338,7 +4338,7 @@ function buildSurfaceLayers(ship,ranges,opt,key){
   if(item.port)for(let i=begin;i<g.n;i++)g.col[i*4+3]=253;
  };
  const record=(id,name,g,start,metadata)=>{if((Number.isFinite(id)||id==='hull'&&metadata?.projection)&&g.ni>start)(ranges[id]||(ranges[id]=[])).push(metadata?[name,start,g.ni-start,metadata]:[name,start,g.ni-start]);};
- for(const row of plans){const start=[armor.ni,devices.ni,detail.ni],{patch,config}=row,n=C.norm(patch.normal),thickness=config.functionMode==='equipment'?0:config.armor?.thickness||0,material=config.armor?.material,paint=row.paint||surfaceHostPaint(ship,patch),col=surfacePaintTone(paint,material==='dense'?.94:material==='light'?1.02:1);
+ const struts=new Set((ship.parts||[]).filter(p=>p.k==='strut').map(p=>'p'+p.id));for(const row of plans){const begin=armor.n,start=[armor.ni,devices.ni,detail.ni],{patch,config}=row,n=C.norm(patch.normal),thickness=config.functionMode==='equipment'?0:config.armor?.thickness||0,material=config.armor?.material,paint=row.paint||surfaceHostPaint(ship,patch),col=surfacePaintTone(paint,material==='dense'?.94:material==='light'?1.02:1);
   // Equipment is the opened structure itself: the selected outer skin is
   // replaced by an inward backing, with reveal walls under its armour caps.
   if(config.functionMode==='equipment'){
@@ -4356,6 +4356,7 @@ function buildSurfaceLayers(ship,ranges,opt,key){
   }
   for(const item of row.devices){addBox(devices,item,surfacePaintTone(paint,.92));const strips=Math.max(2,Math.min(12,Math.floor(item.size[1]/Math.max(.04,item.size[0]*.12))));for(let i=0;i<strips;i++){const c=C.add(item.center,C.add(C.mul(item.v,(i/(strips-1)-.5)*item.size[1]*.78),C.mul(item.normal,item.size[2]*.6)));addBox(devices,{...item,center:c,size:[item.size[0]*.8,item.size[1]/strips*.25,item.size[2]*.35]},surfacePaintTone(paint,.52));}}
   for(const item of row.boxes)if(item.rounded){const half=C.mul(item.u,item.size[0]/2);axisFrustum(detail,C.sub(item.center,half),C.add(item.center,half),item.size[2]/2,item.size[2]/2,item.color,true,false,8);}else addBox(detail,item);
+  if(!opt.coded&&struts.has(row.host))bareRange(armor,begin);
   if(/^p\d+$/.test(row.host)){const id=+row.host.slice(1);for(const [name,g,i]of [['surfaceArmor',armor,0],['surfaceDevices',devices,1],['surfaceDetail',detail,2]])if(g.ni>start[i])(ranges[id]||(ranges[id]=[])).push([name,start[i],g.ni-start[i]]);}
  }
  for(const lamp of thinArmorLights(ship,key)){const start=devices.ni;quad(devices,lamp.points,lamp.normal,UV_WHITE,WHITE,253);record(lamp.host,'surfaceDevices',devices,start);}
@@ -4823,6 +4824,8 @@ function appendReference(g,id,point,filter,color=WHITE,cuts=[],skinPatches=[],sh
 // player's paint changes; k: the model's palette[k-1], fixed). Skin vertices take the structures' plating (247), fixed ones their colour
 // (249); neither shows windows or lit ports, and both sample a plain spot of any atlas.
 // Equipment drawn among the structures (sensors, radar, fire control): its own texture and colours, but never ports or lit windows.
+// 2026-12-27 A landing leg: plated as the hull, in its own colour, without windows.
+function bareRange(g,start){for(let i=start;i<g.n;i++){g.uv[i*2]=TURRET_PAINT_UV[0];g.uv[i*2+1]=TURRET_PAINT_UV[1];g.col[i*4+3]=247;}}
 function noWindowRange(g,start){for(let i=start;i<g.n;i++){const k=i*4+3;if(g.col[k]!==247&&g.col[k]!==249)g.col[k]=250;}}
 function applyPaletteCodes(g,start,a,tone){
  const pal=(a.palette||[]).map(hex);
@@ -5118,6 +5121,14 @@ function bodyKeel(geometry,most=6){
   const rest=spanRest(links.flatMap(l=>l.spans[name]||[]).sort((p,q)=>p[0]-q[0]),g.ni);links.forEach((l,k)=>skin(l.spans[name]||[],k));skin(rest,links.length);
   for(const [s,c]of rest)for(let i=s;i<s+c;i++){const v=I[i]*3,x=P[v],y=P[v+1],z=P[v+2],k=Math.min(n-1,Math.floor((x-b[0])/Math.max(1e-9,b[3]-b[0])*n))*2+(z>mid?1:0);if(!low[k]||y<low[k][1])low[k]=[x,y,z];}}
  return geometry._bodyKeel={points:[...low.filter(Boolean),...[0,3].flatMap(i=>[2,5].map(j=>[b[i],b[4],b[j]]))],areas};
+}
+// 2026-12-27 The underside of a hull that is to stand on the ground: [x, lowest y, z] for each cell of a grid over its plan (n of them along its longer side), in the model's own frame; what moves on its own (legs, mounts, turrets) is left out.
+function bodyUnder(geometry,n=28){
+ if(geometry._bodyUnder)return geometry._bodyUnder;const b=bodyBox(geometry);if(!b)return [];const s=Math.max(.5,Math.max(b[3]-b[0],b[5]-b[2])/n),nx=Math.max(1,Math.ceil((b[3]-b[0])/s)),nz=Math.max(1,Math.ceil((b[5]-b[2])/s)),low=new Float64Array(nx*nz).fill(Infinity),put=(x,y,z)=>{const k=Math.min(nz-1,Math.max(0,Math.floor((z-b[2])/s)))*nx+Math.min(nx-1,Math.max(0,Math.floor((x-b[0])/s)));if(y<low[k])low[k]=y;};
+ for(const [name,m]of Object.entries(geometry.meshes||{})){const g=m?.geo;if(!g?.ni||!g.pos||/^(trialTarget|hatchRay|tur)/.test(name))continue;const taken=(geometry.links||[]).flatMap(l=>l.spans[name]||[]).sort((p,q)=>p[0]-q[0]),P=g.pos,I=g.idx;
+  for(const [a,c]of spanRest(taken,g.ni))for(let i=a;i+2<a+c;i+=3){const A=I[i]*3,B=I[i+1]*3,C=I[i+2]*3,k=Math.min(60,Math.ceil(Math.max(Math.abs(P[B]-P[A]),Math.abs(P[C]-P[A]),Math.abs(P[C]-P[B]),Math.abs(P[B+2]-P[A+2]),Math.abs(P[C+2]-P[A+2]),Math.abs(P[C+2]-P[B+2]))/s*1.5)||1);
+   for(let u=0;u<=k;u++)for(let v=0;v<=k-u;v++){const p=u/k,q=v/k,r=1-p-q;put(P[A]*r+P[B]*p+P[C]*q,P[A+1]*r+P[B+1]*p+P[C+1]*q,P[A+2]*r+P[B+2]*p+P[C+2]*q);}}}
+ const out=[];for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)if(low[j*nx+i]<Infinity)out.push([b[0]+(i+.5)*s,low[j*nx+i],b[2]+(j+.5)*s]);return geometry._bodyUnder=out;
 }
 // Points spread over a model's skin, as built, each with the link it moves with (-1: none): where flames stand and blasts break out.
 function skinPoints(geometry,most=360){
@@ -5419,7 +5430,7 @@ Renderer.prototype.pruneFleet=function(keys){if(!this.fleetCache)return;for(cons
 // Runtime drive effects represent delivered propulsion output, never an idle
 // brightness or an assumed command when the caller has no live result.
 function fleetEngineOutput(u){return !u.wreck&&Number.isFinite(u.glow)?C.clamp(u.glow,0,1):0;}
-function fleetHatchOpening(u,item,mode){const id=item.hatchId??/^(?:refSlideDoor|slideDoor|slideRay)_([^_]+)/.exec(item.name||'')?.[1],fallback=u.hatchOpenById&&!u.hatchLegacy?0:u.hatchOpen??0;return mode==='review'?0:C.clamp(u.hatchOpenById?.[id]??fallback,0,1);}
+function fleetHatchOpening(u,item,mode){const id=item.hatchId??/^(?:refSlideDoor|slideDoor|slideRay)_([^_]+)/.exec(item.name||'')?.[1],fallback=u.hatchOpenById&&!u.hatchLegacy?0:u.hatchOpen??0;return mode==='review'?0:C.clamp(u.hatchOpenById?.[id]??fallback,0,item.flap?C.FLAP_OPEN_MOST||1:1);}
 // User request 2026-11-17「普通にもっと遠くからでも確認できるようにして／大型艦であるほど遠くから見えるように、デススターサイズは
 // ほぼ惑星と同レベルで」: a speck lasts down to minPx of projected length (0.15 before, 7.5 times nearer), and a ship of
 // alwaysL or more (a battle station) never fades out, like a planet; its speck keeps at least floorAlpha.
@@ -6355,6 +6366,6 @@ Renderer.prototype.drawSoldiers = function (m, opt, shade) {
 };
 // ---------- end of soldiers ----------
 
-return {linkSpans, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, flapPose};
+return {linkSpans, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, flapPose};
 })();
 

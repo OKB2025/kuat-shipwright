@@ -19,6 +19,12 @@
    "source_sha256": "66ca10020f5da067b2c69e204271008bce2eb4e2cdec808b969f3fcc5fad9f75",
    "source_bytes": 1037596
   },
+  "acclamator": {
+   "file": "assets/source/examples/acclamator.json.gz",
+   "gzip_sha256": "8404155645c8271f6cadf45a465376e2f809a06430ad87c25b9e7259c66eff8d",
+   "source_sha256": "d95004e9cfb206d2f527f0143c40b4129cfa7c6bd6c9bf08f14de5d128f8b599",
+   "source_bytes": 219807
+  },
   "allegiance": {
    "file": "assets/source/examples/allegiance.json.gz",
    "gzip_sha256": "67715d7a9b43325c2710abd52b4b026e4d2cc415f29bc02b9019a548a253be5a",
