@@ -9472,7 +9472,7 @@ function trialReset(){
  trial.landLines=trial.landQueue=null;trial.compSaid=false;for(const t of trial.turrets){if(t.beam){t.beamAt=undefined;t.warm=0;t.beamLen=0;t.beamHit=null;t.rechargeT=0;if(t.cartridgeFull>0)t.cartridge=t.cartridgeFull;}/* a beam does not outlive the restart */t.yaw=0;t.el=0;t.reload=Math.random()*t.cycle;t.clear=false;t.clearDir=null;t.aimed=false;t.arc=true;t.dead=false;t.autoFoe=t.autoShut=null;t.autoWait=t.autoHeldS=0;t.rot=trialAxisMatrix(t.axis,0,t.rot);}trialPilotFiringOrder();for(const l of trial.launchers)l.dead=false;
  trial.targets=[];trial.battle=null;trial.wing=null;trial.deck=null;if(trial.p?.loadTonnes!=null&&trial.asset?.p)trial.p=trial.asset.p;/* 2026-12-26 nothing hangs under it any more */if(trial.rts)voyPilotInit();else if(trial.mode==='battle'&&trial.battlePlan){spaceBattleInit(trial.battlePlan);if(trial.battlePlan.targets)trialTargetsBattle();}else if(trial.returnTo==='title')patrolReset();else{trial.mode='trial';trial.battlePlan=null;trialTargetsBattle();}
  escortsInit();
- if(trialStartFree()&&trialStartOpt().landed)trial.land={phase:'search',put:true,out:trialLandGear().G.legs.map(()=>0),leaf:0,vy:0};/* 2026-12-27 it begins on the ground */
+ if(typeof trialLandBegin==='function')trialLandBegin();/* 2026-12-27 */
  trial.swSelect='all';trial.swSolo=null;trial.systemsUnit=null;trial.surfaceTurretPoses=new Map();trial.swfx=[];trial.craftBeams=[];trial.swPend=[];
  if(view){const asp=(view.canvas.clientWidth||900)/(view.canvas.clientHeight||600),r=trialCamRange((Math.max(L*1.35,(trial.walk?.w.h||0)*5)/* 2026-12-24 a walker's legs are in the picture too */+260*trialCamPad(L))*Math.max(1,.95/asp));view.cam.th=Math.PI;if(trial.camMode==='cockpit'){trial.chaseR=r;view.cam.ph=Math.PI/2;}else{view.cam.ph=TRIAL_CAM_PH;view.cam.r=r;}}
  trialFoilReset();trialCraftSystemsReset();if(typeof trialWeaponKeep==='function')trialWeaponKeep();
@@ -11541,6 +11541,8 @@ function trialLandCommand(){
  if(u?.out||u?.dead){toast('戦闘不能のため着陸できません');return;}if(trialSlingHeld().length){toast('吊り荷を下ろしてから着陸してください');return;}
  if(!trial.low){toast(`高度 ${TRIAL_AIR.low/1000} km まで下りると着陸できます`);return;}trialLandField();trial.land={phase:'search',out:g.G.legs.map(()=>0),leaf:0,vy:0};toast('降りられる場所を探しています');
 }
+// A trial that begins on the ground (TRIAL_STARTS): it is put on the first place that is found.
+function trialLandBegin(){if(typeof trialStartFree==='function'&&trialStartFree()&&trialStartOpt().landed)trial.land={phase:'search',put:true,out:trialLandGear().G.legs.map(()=>0),leaf:0,vy:0};}
 // The attitude turned toward another by no more than `most` (rad); → what is left to turn.
 function trialLandTurn(to,most){
  const R=trial.R,ax=[0,1,2].reduce((s,i)=>tv.add(s,tv.cross(trialCol(R,i),trialCol(to,i))),[0,0,0]),c=([0,1,2].reduce((s,i)=>s+tv.dot(trialCol(R,i),trialCol(to,i)),0)-1)/2,s=tv.len(ax)/2,ang=Math.atan2(s,c);if(!(ang>1e-6)){trial.R=[...to];return 0;}
