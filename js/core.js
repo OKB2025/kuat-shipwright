@@ -2705,7 +2705,7 @@ function warnings(S) {
   const w = [], add2 = (lv, text) => w.push({lv, text}), powered = S.Vgen > 0 || S.storeRun === true, bare = !(S.Vgen > 0) && !S.invalidReactorIds?.length/* 2026-12-23 #192 (user「反応炉は基本車両には搭載しない方針で」): no reactor aboard */;
   if (S.storeRun) w.push({lv: 'info', code: 'store-run', text: `電源は充電区画です。全出力で ${STORE_RUN.fullPowerS / 3600} 時間分の電力を蓄え、使い切ると何も動きません。ドックに入ると充電されます。`});
   else if (S.Vgen <= 0) add2('bad', S.invalidReactorIds?.length ? '反応炉 '+S.invalidReactorIds.map(id=>'#'+id).join('、')+' は配置が無効（船内に収まらない、または他の設備と重なる）なため出力に数えていません。配置の問題を解消してください。出力ゼロでは何も動きません。' : 'ジェネレーターがありません。充電区画（バッテリー）か反応炉を置いてください。出力ゼロでは何も動きません。');
-  if (S.engN === 0) { if (S.walk?.legs) add2('info', `ノズルはありません。脚 ${S.walk.legs} 本で歩きます（歩幅 ${S.walk.strideM.toFixed(1)} m、${S.walk.periodS.toFixed(1)} 秒で一巡り、時速 ${(S.walk.speedMps * 3.6).toFixed(1)} km）。宇宙での加速と速力は 0 です。`); else if (S.roll?.wheels) add2('info', `ノズルはありません。車輪 ${S.roll.wheels} 個で走ります（時速 ${(S.roll.speedMps * 3.6).toFixed(0)} km、${S.roll.circleM > 0 ? `いちばん小さい旋回の直径 ${S.roll.circleM.toFixed(0)} m` : 'その場で旋回できる'}）。宇宙での加速と速力は 0 です。`); else if (S.runningGear) add2('info', S.walk ? 'ノズルがなく、脚でも歩けないため、加速と速力は 0 です。' : S.runningGear.actuator ? 'ノズルがありません。脚で歩くのは「車両」として作った設計だけなので、加速と速力は 0 です。' : 'ノズルがなく、車輪でも走れないため、加速と速力は 0 です。')/* 2026-12-24 legs walk now (walkFigures); why these do not follows (WALK_WHY) */; else add2('bad', 'エンジンがありません。'); if (WALK_WHY[S.walk?.why]) add2('info', WALK_WHY[S.walk.why]);if (ROLL_WHY[S.roll?.why]) add2('info', ROLL_WHY[S.roll.why]); }
+  if (S.engN === 0) { if (S.walk?.legs) add2('info', `ノズルはありません。脚 ${S.walk.legs} 本で歩きます（歩幅 ${S.walk.strideM.toFixed(1)} m、${S.walk.periodS.toFixed(1)} 秒で一巡り、時速 ${(S.walk.speedMps * 3.6).toFixed(1)} km）。宇宙での加速と速力は 0 です。`); else if (S.roll?.wheels) add2('info', `ノズルはありません。車輪 ${S.roll.wheels} 個で走ります（時速 ${(S.roll.speedMps * 3.6).toFixed(0)} km、${S.roll.circleM > 0 ? `最小旋回直径 ${S.roll.circleM.toFixed(0)} m` : 'その場で旋回できる'}）。宇宙での加速と速力は 0 です。`); else if (S.runningGear) add2('info', S.walk ? 'ノズルがなく、脚でも歩けないため、加速と速力は 0 です。' : S.runningGear.actuator ? 'ノズルがありません。脚で歩くのは「車両」として作った設計だけなので、加速と速力は 0 です。' : 'ノズルがなく、車輪でも走れないため、加速と速力は 0 です。')/* 2026-12-24 legs walk now (walkFigures); why these do not follows (WALK_WHY) */; else add2('bad', 'エンジンがありません。'); if (WALK_WHY[S.walk?.why]) add2('info', WALK_WHY[S.walk.why]);if (ROLL_WHY[S.roll?.why]) add2('info', ROLL_WHY[S.roll.why]); }
   else if (bare && S.engNoSource > 0 && S.engNoSource >= S.engN) add2('bad', `電源に接続されていないエンジンが ${S.engNoSource} 基あります（推力に寄与しません）。「接続する電源」を選び直してください。`);/* #192: the nozzles are open; nothing feeds them */
   else if (S.ventEng <= 0) add2('bad', 'どのエンジンも噴射口が船内に埋まっています。後端を船外に出してください。');
   else if (S.ventEng < S.Veng * 0.999) add2('warn', S.engNoSource > 0 ? /* 2026-11-25 the engine's nozzle is open; it has no reactor (the message named the nozzle for this too) */(bare ? `電源に接続されていないエンジンが ${S.engNoSource} 基あります（推力に寄与しません）。「接続する電源」を選び直してください。` : `反応炉に接続されていないエンジンが ${S.engNoSource} 基あります（推力に寄与しません）。「接続する炉」を選び直してください。`) : '噴射口が塞がったエンジンがあります（推力に寄与しません）。');
@@ -3202,7 +3202,7 @@ function migrateCockpitSeats(ship){
 addComp('astromech','アストロメク・ソケット','cyl',0.5,[104,150,214],'craft','アストロメク・ドロイドの座席。ハイパースペースの航法計算と飛行中の応急修理を受け持ちます。',{def:.9,min:.5,max:1.6,crew:0,cost:3,ratio:1.1});
 addComp('droidbrain','ドロイド制御中枢','cube',0.6,[176,150,96],'craft','ドロイド戦闘機の頭脳（一辺0.34 m で固定）。乗員なしで操縦と射撃を行います。照準コンピューターと同じく電力を消費します（1 m³ あたり 8×10¹⁶ W）。ドロイドだけで飛ぶ機体はハイパードライブを使えません。',{def:.34,min:.34,max:.34,crew:0,cost:3});
 // 2026-12-27 its size is free (droidBrainK): what a design with the standard one gives has not changed, so the stored figures of the examples, whose key holds this table (profileModelKey), stay good.
-{const {min,max,desc}=PARTS.droidbrain;Object.assign(PARTS.droidbrain,{min:.1,max:2,desc:'ドロイド戦闘機の頭脳（標準は一辺0.34 m）。乗員なしで操縦と射撃を行います。能力と消費電力は大きさ（容積）で決まります。標準より大きいと砲の照準も受け持ち、小さいと見える範囲と命中が落ちます。電力は 1 m³ あたり 8×10¹⁶ W です。ドロイドだけで飛ぶ機体はハイパードライブを使えません。'});Object.defineProperty(PARTS.droidbrain,'toJSON',{enumerable:false,value(){return {...this,min,max,desc};}});}
+{const {min,max,desc}=PARTS.droidbrain;Object.assign(PARTS.droidbrain,{min:.1,max:2,desc:'ドロイド戦闘機の頭脳（標準は一辺0.34 m）。乗員なしで操縦と射撃を行います。能力と消費電力は大きさ（容積）で決まります。標準より大きいと砲の照準も受け持ち、標準より小さいと、探知範囲が狭くなり、命中率も下がります。電力は 1 m³ あたり 8×10¹⁶ W です。ドロイドだけで飛ぶ機体はハイパードライブを使えません。'});Object.defineProperty(PARTS.droidbrain,'toJSON',{enumerable:false,value(){return {...this,min,max,desc};}});}
 /* 2026-12-16 #116 (user「兵員室は運用甲板に統合して」): the troop cabin is retired; an operations deck with troopSeats seats the troops (seatCrew), and a saved cabin is read as one (deserialize: troopBays) */
 // v24 The bomb bay is an interior compartment whose floor is the craft's lower outer wall: it lies wholly inside
 // the structures (never cut) with its underside on the bottom skin. What it carries is chosen per squadron.
@@ -5056,7 +5056,7 @@ function setPartFaceArmor(ship,id,face,t,d){const p=(ship?.parts||[]).find(q=>q.
 function setStructureFacePlating(ship,part,face,change){
  const id=typeof part==='object'?part?.id:part,p=(ship?.parts||[]).find(q=>q.id===id),t=change?.t,d=change?.d;
  if(!isStructuralPart(p))return {ok:false,why:'構造物が見つかりません'};if(!Object.hasOwn(SURFACE_FACE,face))return {ok:false,why:'面の指定が不正です'};
- if(solidArmorOf(p)>0)return {ok:false,why:'この構造物はそのものが装甲です。密度は構造物全体で設定します'}/* #211 */;
+ if(solidArmorOf(p)>0)return {ok:false,why:'この構造物自体が装甲です。密度は構造物全体に対して設定してください'}/* #211 */;
  if(t==null&&d==null||t!=null&&!(Number.isFinite(t)&&t>=0&&t<=SURFACE_LIMITS.armorThickness))return {ok:false,why:'装甲厚は0以上で指定してください'};
  if(d!=null&&!(Number.isFinite(d)&&d>0))return {ok:false,why:'装甲の密度は正の数で指定してください'};
  surfaceArmorOnly(ship);const now=surfaceDefaultConfig(ship,`p${p.id}:${face}:0:0`).armor,dens=d!=null?clamp(d,ARMOR_DENSITY.min,ARMOR_DENSITY.max):now.dens,own={t:t??now.thickness,...(dens!=null?{d:dens}:{})};
@@ -8733,7 +8733,7 @@ const storeRunProfile=p=>p?.fuel?.basis==='charge-zone';
 // bundled figure out of use: what #192 adds stands here.
 const PART_NOTES=Object.freeze({chargeStore:'反応炉のない設計では電源（バッテリー）になり、全出力で 1 時間分の電力を全ての設備へ送ります。',zoneCharge:'反応炉のない設計では電源（バッテリー）になります。'});
 // 2026-12-26 A row's sentence that no longer holds is replaced here, for the same reason: vehicles now drive on their wheels.
-const PART_TEXTS=Object.freeze({wheel:'車体や脚の先に付ける車輪。車軸は常に車体の左右方向。ノズルも歩ける脚もない車両は、3 つ以上の車輪か、左右 1 つずつの車輪で走る。速さは車輪の大きさで決まる。支えられる重さと使う電力はまだ計算しない。'});
+const PART_TEXTS=Object.freeze({/* 2026-12-27 text review, 2nd edition */shield:'船内に設置するシールド発生器。主シールドの容量は、反応炉が10秒間に供給できるエネルギー量です。発生器の大きさでは変わりません。発生器が大きいほど、再充填時の発熱を抑えられます。実寸が内部空間に収まる位置へ配置します。',gen:'ハイパーマターを燃やす動力源。何基でも置け、どの炉にもノズルをつなげます。出力密度は3段階から選べます。出力密度が低いほど単位体積あたりの費用は下がりますが、同じ出力を得るには、より大きな反応炉が必要です。',fuel:'ハイパーマターを貯蔵し、反応炉へ送るカプセル形の貯蔵庫。1 m³ あたり 2.03×10²¹ J。圧縮率を2倍にすると、同じ容積に圧縮前の2倍の量を貯蔵できます。圧縮状態の維持には常に電力が必要で、その分の熱が発生します。燃料は反応炉が減速させない限り反応しないため、圧縮で点火することはありません。圧縮を上げるほど保持の熱が増え、熱変換装置と反応炉の容積を取ります。船体で切り取られず、船外にはみ出すとエラーになります。送り出す量に上限はなく、残っている限り炉を動かせます。',wheel:'車体や脚の先に付ける車輪。車軸は常に車体の左右方向。ノズルも歩ける脚もない車両は、3 つ以上の車輪か、左右 1 つずつの車輪で走る。速さは車輪の大きさで決まる。支えられる重さと使う電力はまだ計算しない。'});
 const partDescription=k=>(PART_TEXTS[k]??PARTS[k]?.desc??'')+(PART_NOTES[k]||'');
 function plantWasteK(p){return storeRunProfile(p)?0:HEAT.waste.reactor;}/* the heat of making one joule for the grid: a reactor's conversion loss; a store's discharge has none (#156) */
 function storeFuelParts(S,mods){return (S?.mainCharge?.rooms||[]).map(r=>[(mods||[]).findIndex(m=>m.part===r.id&&m.k==='capacitor')/* a box's room can have the number of a deck's heat converter room */,r.tt*TT]);}
@@ -8888,7 +8888,7 @@ function trenchPackedMuzzles(ship,scope,t,side,segments,count,normal){
 function trenchArmamentLayout(ship,scope,t,side){
  const L=scope.local.hull.L,x0=t.from*L,x1=t.to*L,span=x1-x0;if(!(span>0&&t.height>0&&t.depth>0))return {ok:false,code:'trench-opening',error:'砲列を配置できるトレンチ開口がありません'};
  const keys=[x0+span*1e-5,x1-span*1e-5];for(let i=1;i<8;i++)keys.push(lerp(x0,x1,i/8));for(const row of scope.local.hull.stations||[])if(row[0]*L>x0&&row[0]*L<x1)keys.push(row[0]*L);for(const q of scope.local.cuts||[])for(const at of [q.from,q.to])if(at*L>x0&&at*L<x1)keys.push(at*L);keys.sort((a,b)=>a-b);
- const points=[];for(const x of keys){const p=trenchArmamentWall(scope,t,x,side);if(!p)return {ok:false,code:'trench-opening',error:'トレンチ内壁を解決できません'};points.push(p);}
+ const points=[];for(const x of keys){const p=trenchArmamentWall(scope,t,x,side);if(!p)return {ok:false,code:'trench-opening',error:'トレンチの内壁が見つかりません'};points.push(p);}
  // The opening's actual section is authoritative. A cut face or a second
  // shell in the outward path blocks the battery rather than moving its mouth.
  const sg=side==='port'?-1:1,normal=trenchArmamentVector(scope,[0,0,sg]),muzzles=[];for(let i=0;i<4;i++)for(const vy of [-.25,.25]){const x=lerp(x0,x1,(i+.5)/4),p=trenchArmamentWall(scope,t,x,side,t.height*vy);if(!p)return {ok:false,code:'trench-opening',error:'砲列の開口が閉じています'};const world=trenchArmamentPoint(scope,p),start=add(world,mul(normal,.03)),hit=rayEnv(ship,start,normal,{maxT:Math.max(scope.local.hull.W,scope.local.hull.H)*2+10,structOnly:true});if(hit)return {ok:false,code:'trench-obstructed',error:'トレンチの外への射線が船体・構造物で塞がれています'};muzzles.push({p:world,point:world.slice(),normal:normal.slice(),n:normal.slice(),weight:1/8});}
@@ -13988,7 +13988,7 @@ function shieldRefillHeatStats(ship,S){
  // automatic heat-converter room (deckHeatSettle) covers the refill as well as the reactor's full output.
  const coolW=heatCoolW(S.heat.net?.dis),coolNeedW=S.power>0?Math.max(0,f.J/SHIELD_FIELD.refillHeatRoom-S.heat.capacityJ)*S.power/S.shieldCapacity*(1+1e-6):null;
  S.refillHeat={J:f.J,roomJ:f.room,ok:f.ok,share,coolW,coolNeedW};
- if(!f.ok)(S.warnings||(S.warnings=[])).push({lv:'warn',code:'refill-heat',text:`シールドの再充填の熱（充填の ${Math.round((share+HEAT.waste.reactor)*100)}%）が、冷えた状態の蓄熱の余裕と再充填中の冷却の ${(f.J/Math.max(1e-30,f.room)).toFixed(1)} 倍です。自動の再充填は始まりません。収納から展開すると（敵の探知での自動の展開を含む）0 から再充填するため、展開しただけで艦を失います。発生器を大きくするか、排熱を増やしてください。`});
+ if(!f.ok)(S.warnings||(S.warnings=[])).push({lv:'warn',code:'refill-heat',text:`シールドの再充填の熱（充填の ${Math.round((share+HEAT.waste.reactor)*100)}%）が、冷えた状態の蓄熱の余裕と再充填中の冷却の ${(f.J/Math.max(1e-30,f.room)).toFixed(1)} 倍です。再充填時の発熱が安全基準を超えるため、自動再充填は始まりません。ただし、収納したシールドは自動展開時もゼロから充填されます。過熱で発生器が爆発し、艦を失うおそれがあります。発生器を大きくするか、排熱を増やしてください。`});
 }
 function shieldRefillStart(u,ctx){if(u.dead||u.shieldRefill||!(u.shieldMax>0))return false;u.shieldRefill={J:0,t:0,heatJ:0};u.shield=0;ctx?.ev?.(u,'シールド再充填開始（シールド停止）');return true;}
 // 2026-12-04 S-15 (user「古い判定、誤った判定を全て作り直して」; docs/shield-redesign-spec-2026-11-29.md「誰が始めるか」): the automatic rule
@@ -17023,7 +17023,7 @@ function placementCachedGeometryCurrent(ship,part,seen=new Set()){
 }
 function placementAnchor(parent,metadata){const local=metadata.surfaceAnchor||metadata.parentLocalAnchor;if(!local)return null;const previous=metadata.anchorDimensions,current=parent.s?[parent.s[0],parent.s[2],parent.s[1]]:null;return worldStruct(parent,previous&&current?local.map((v,i)=>v*current[i]/previous[i]):local);}
 function placementValidateSolid(part){
- if(!Array.isArray(part.c)||part.c.length!==3||!part.c.every(Number.isFinite)||part.s&&(!Array.isArray(part.s)||part.s.length!==3||!part.s.every(v=>Number.isFinite(v)&&v>0)))return placementFailure('geometry-dimensions','形状の位置と寸法を有限の正しい値で指定してください');
+ if(!Array.isArray(part.c)||part.c.length!==3||!part.c.every(Number.isFinite)||part.s&&(!Array.isArray(part.s)||part.s.length!==3||!part.s.every(v=>Number.isFinite(v)&&v>0)))return placementFailure('geometry-dimensions','位置はX・Y・Zの各座標に数値を入力してください。長さ・幅・高さには0より大きい数値を指定してください');
  const T=placementTriangles(part);if(!T?.length||Array.from(T).some(v=>!Number.isFinite(v)))return placementFailure('geometry-invalid','形状の座標が不正です');
  const b=solidMeshBounds(T),eps=placementEpsilon(T),minimum=Math.max(eps*4,Math.max(...[0,1,2].map(i=>b[i+3]-b[i]))*PLACEMENT_TOLERANCES.minThicknessRelative);if([0,1,2].some(i=>b[i+3]-b[i]<minimum))return placementFailure('minimum-thickness','最小厚みを満たさない形状です',{minimumThickness:minimum});
  // 2026-11-27 user「接触バグが再発生」: a hull-form structure's solid is made by the hull builder and closed by construction; one of more faces
@@ -17417,7 +17417,7 @@ function solveExteriorEquipmentPlacement(ship,input,request,metadata,context){
  else if(!request.hit&&(request.keepTransform||kept)&&old.rigidPose)anchor=sub(part.c,placementRigidVector(parent,old.rigidPose.offset));
  const surface=placementEquipmentSurface(ship,parent,metadata,anchor,normal,keptReproject||!request.hit&&!!surfaceId);if(!surface.ok)return surface;anchor=surface.p;normal=surface.n;
  if(!request.hit&&!request.keepTransform&&!kept)part=placementApplyEquipmentPose(parent,part,old,anchor);
- if(!Array.isArray(part.c)||part.c.length!==3||!part.c.every(Number.isFinite))return placementFailure('placement-position','配置位置を有限の3座標で指定してください');
+ if(!Array.isArray(part.c)||part.c.length!==3||!part.c.every(Number.isFinite))return placementFailure('placement-position','位置はX・Y・Zの各座標に数値を入力してください');
  if(isShapePart(part)){const checked=placementValidateSolid(part);if(!checked.ok)return checked;}else if(!Number.isFinite(part.d)||part.d<=0)return placementFailure('geometry-dimensions','機器の実寸を正の値で指定してください');
  // Keep the established equipment constructor, real dimensions and engine
  // settings. Only the attachment relationship and rigid pose are new.
@@ -17448,7 +17448,7 @@ function preparePlacementDraft(ship,input,request={}){
   if(!FITS[canonicalWeaponKind(input.k)])return placementFailure('placement-fit','取り付ける装備が見つかりません');
   if(mode!=='direct')return placementFailure('placement-mode','この装備は通常取付だけを使用できます');if(request.contactFit!=null)return placementFailure('contact-fit','接触側の成形方法が不正です');
   const fit=publicCopyOf(input),requestedId=request.hostId??request.parentStructureId,parent=(()=>{if(requestedId!=null)return placementParent(ship,requestedId)||null;const named=placementParent(ship,fit.host);if(named)return named;const sp=request.hit?.p||fit.p,sn=request.hit?.n||fit.n||AXES[fit.a??2];try{return Array.isArray(sp)&&Array.isArray(sn)?placementBodyAtSeat(ship,null,sp,sn):null;}catch(e){return null;}})(),hostId=parent?.id;if(!parent||parent.plate)return requestedId!=null?placementFailure('parent-missing','取り付ける構造物を指定してください'):placementFailure('surface-missing','取り付ける面が見つかりません。構造物の面を選んでください');
-  const point=request.hit?.p||fit.p,normal=request.hit?.n||fit.n||AXES[fit.a??2];if(!vector(point)||!vector(normal,true))return placementFailure('surface-required','取付面上の有限の位置と法線を指定してください');
+  const point=request.hit?.p||fit.p,normal=request.hit?.n||fit.n||AXES[fit.a??2];if(!vector(point)||!vector(normal,true))return placementFailure('surface-required','取付面の位置と向きは、それぞれX・Y・Zの各座標に数値を入力してください');
   for(const key of ['width','height','scale','pedSize','commandDepth','commandHeight','chargeDepth','chargeScale'])if(input[key]!=null&&(!Number.isFinite(input[key])||input[key]<=0))return placementFailure('placement-dimensions','装備の実寸を正の有限値で指定してください');
   if(['ped','assetYaw','assetPitch','launchPitch','launchYaw','launchRoll','mountOffset','chargeSalvos'].some(key=>input[key]!=null&&!Number.isFinite(input[key])))return placementFailure('placement-position','装備の設定を有限値で指定してください');
   fit.k=canonicalWeaponKind(fit.k);fit.p=point.slice();fit.n=norm(normal);fit.a=fit.a??AXES.reduce((best,n,i)=>dot(n,fit.n)>dot(AXES[best],fit.n)?i:best,0);fit.ped=fit.ped??0;if(!Number.isFinite(fit.ped)||fit.ped<0||fit.ped>500||fit.frameForward!=null&&!vector(fit.frameForward,true))return placementFailure('placement-position','装備の姿勢と支持台を有限値で指定してください');fit.host=hostId;fit.local=fitAttachmentLocal(parent,fit.p);fit.localNormal=fitAttachmentNormal(parent,fit.n);fit.float=false;if(fit.tilt===true)fit.tilt=fit.n.slice();else if(fit.tilt===false)delete fit.tilt;else if(fit.tilt!=null&&!vector(fit.tilt,true))return placementFailure('placement-position','装備の取付姿勢が不正です');
@@ -17458,7 +17458,7 @@ function preparePlacementDraft(ship,input,request={}){
  if(!PARTS[input.k])return placementFailure('placement-part','配置する部品が見つかりません');
  const cap=placementCapability(input);if(!cap.allowedModes.includes(mode))return placementFailure('placement-mode','この部品では指定した配置方式を使用できません');
  if(request.contactFit!=null&&(cap.space!=='exterior'||cap.kind!=='structure'||!['horizontal','vertical'].includes(mode)))return placementFailure('contact-fit','接触側の成形方法が不正です');
- const part=keepMotion(placementShape(input),input),position=request.position??part.c;part.c=Array.isArray(position)?position.slice():position;if(!vector(part.c)||part.s&&(!Array.isArray(part.s)||part.s.length!==3||!part.s.every(x=>Number.isFinite(x)&&x>0&&x<=DESIGN_LIMITS.coordinate))||!part.s&&(!(part.d>0)||!Number.isFinite(part.d)))return placementFailure('geometry-dimensions','形状の位置と寸法を有限の正しい値で指定してください');
+ const part=keepMotion(placementShape(input),input),position=request.position??part.c;part.c=Array.isArray(position)?position.slice():position;if(!vector(part.c)||part.s&&(!Array.isArray(part.s)||part.s.length!==3||!part.s.every(x=>Number.isFinite(x)&&x>0&&x<=DESIGN_LIMITS.coordinate))||!part.s&&(!(part.d>0)||!Number.isFinite(part.d)))return placementFailure('geometry-dimensions','位置はX・Y・Zの各座標に数値を入力してください。長さ・幅・高さには0より大きい数値を指定してください');
  if(['yaw','pitch','roll','offsetX','offsetZ','deckSlope','ridge'].some(key=>input[key]!=null&&!Number.isFinite(input[key]))||['dir','surfaceNormal'].some(key=>input[key]!=null&&!vector(input[key],true)))return placementFailure('placement-position','配置の姿勢を有限値で指定してください');
  if(cap.space==='interior'){
   const hostId=request.hostId??old.hostId;if(hostId!=='hull'&&!placementParent(ship,hostId)||hostId==='hull'&&ship.hull.assembly)return placementFailure('host-missing','内装の配置先となる船体・構造物を選択してください');metadata.hostId=hostId;
@@ -17538,7 +17538,7 @@ function placementPendingSurface(ship,parent,point,normal,metadata){
  if(metadata.hostSurfaceId)return {ok:true,hit:{p:point,n:normal}};
  if(!parent||!point||!normal)return placementFailure('surface-required','取付先の面と接触側を選んでください');
  for(const patch of surfacePatches(ship,true,false,new Set(['p'+parent.id]))){const epsilon=placementEpsilon(patch.triangles)*4,n=norm(normal),reach=epsilon*8,hit=rayTris(patch.triangles,add(point,mul(n,reach)),mul(n,-1),reach*2);if(hit&&len(sub(hit.p,point))<=epsilon&&dot(hit.n,n)>.98)return {ok:true,hit,hostSurfaceId:patch.id};}
- return placementFailure('surface-missing','取付先の実形状で取付位置を解決できません。位置を調整してください');
+ return placementFailure('surface-missing','指定した位置に取り付けられる面が見つかりません。取り付ける位置を変えてください');
 }
 // User report 2026-11-14 (third design) and the high review of 2026-11-15: a structure whose tapped body is not in the
 // ship (a copy made without its body: no parentStructureId; or a body deleted later: an id that names nothing) has
@@ -17611,7 +17611,7 @@ function solvePlacement(ship,input,request={}){
  if(request.placementModelVersion!=null&&request.placementModelVersion!==PLACEMENT_MODEL_VERSION)return placementFailure('placement-version','配置モデルが更新されています。再検証してください');
  let part=keepMotion(placementShape(input),input);if(part.k==='struct'&&part.form==='hull'&&!part.hullProfile){if(!Array.isArray(part.s)||part.s.length!==3||!part.s.every(v=>Number.isFinite(v)&&v>0))return placementFailure('geometry-dimensions','船体の実寸を正の値で指定してください');const h={...publicCopyOf(ship.hull),L:part.s[0],W:part.s[1],H:part.s[2],assembly:false,bowFree:true};h.stations=[profileAt(h,0),profileAt(h,1)];part.hullProfile=h;part.hullData={cuts:[],trenches:[],solidCuts:[],subs:[],hatches:[]};}const old=input.placement||{},parentId=request.parentStructureId??old.parentStructureId,hostId=request.hostId??old.hostId,existing=ship.parts.find(p=>p.id===input.id),inputKey=placementShapeKey(existing||input);
  if(mode!=='surface'&&part.surfaceNormal&&isShapePart(part)&&input.placement?.mode===mode){const f=structFrame(part),a=placementFrameAngles(f.fw,f.up);delete part.surfaceNormal;delete part._frame;part.yaw=a.yaw;part.pitch=a.pitch;part.roll=a.roll;}
- if(request.position!=null){if(!Array.isArray(request.position)||request.position.length!==3||!request.position.every(v=>Number.isFinite(v)&&Math.abs(v)<=DESIGN_LIMITS.coordinate))return placementFailure('placement-position','配置位置を有限の3座標で指定してください');part.c=request.position.slice();}
+ if(request.position!=null){if(!Array.isArray(request.position)||request.position.length!==3||!request.position.every(v=>Number.isFinite(v)&&Math.abs(v)<=DESIGN_LIMITS.coordinate))return placementFailure('placement-position','位置はX・Y・Zの各座標に数値を入力してください');part.c=request.position.slice();}
  const metadata={...publicCopyOf(old),modelVersion:PLACEMENT_MODEL_VERSION,mode,geometryRevision:request.geometryRevision??old.geometryRevision??0,requestedGeometry:(q=>{delete q._geom;return q;})(placementShape(part))};/* the saved request never carries a geometry cache */for(const key of ['pendingGeometry','newPlacement','validationFailed','validationSourceKey','repairRequired','repairReason','severed'])delete metadata[key];
  if(cap.space==='interior'){
   delete metadata.hostSurfaceId;part.placement=metadata;const r=solveInteriorPlacement(ship,part,{...request,mode});if(!r.ok)return r;metadata.hostId=r.part.placement.hostId;r.part.placement=metadata;r.inputKey=inputKey;r.existingId=existing?input.id:null;return r;
@@ -18195,7 +18195,7 @@ function placementSurfacePatch(ship,parentId,surfaceId){const list=placementSurf
 function placementSurfaceIdStale(ship,parentId,surfaceId,storedId){return surfaceId!=null&&surfaceId!==storedId&&!placementSurfacePatches(ship,parentId,surfaceId).length;}
 function fitAttachmentSurface(ship,host,point,normal,surfaceId,storedSurfaceId){
  if(!host||!isShapePart(host)||host.plate)return placementFailure('parent-missing','取り付ける構造物が見つからないか、装甲外板です');
- if(!Array.isArray(point)||!Array.isArray(normal)||point.length!==3||normal.length!==3||![...point,...normal].every(Number.isFinite)||len(normal)<1e-8)return placementFailure('surface-required','取付面上の有限の位置と法線を指定してください');
+ if(!Array.isArray(point)||!Array.isArray(normal)||point.length!==3||normal.length!==3||![...point,...normal].every(Number.isFinite)||len(normal)<1e-8)return placementFailure('surface-required','取付面の位置と向きは、それぞれX・Y・Zの各座標に数値を入力してください');
  host._solidCutShip=ship;let T=structTriangles(host);
  // A lost or ambiguous face id is only a hint: the fitting is then checked
  // against the host's whole real shape, so a cut elsewhere never unseats it.
@@ -18272,7 +18272,7 @@ function solveFitPlacementRaw(ship,input,request={},contextOptions={}){
  for(const k of ['ped','assetYaw','assetPitch','launchPitch','launchYaw','launchRoll','mountOffset','chargeSalvos'])if(source[k]!=null&&!Number.isFinite(source[k]))return placementFailure('placement-position','装備の設定を有限値で指定してください');
  const metadata={modelVersion:PLACEMENT_MODEL_VERSION,mode:'direct',geometryRevision:request.geometryRevision??source.placement?.geometryRevision??0,parentGeometryRevision:revision,parentGeometryKey:placementDependencyKey(parent),...(surfaceId?{hostSurfaceId:surfaceId}:{})};
  if(source.ped!=null&&(source.ped<0||source.ped>500))return placementFailure('placement-dimensions','支持台の高さは既存の範囲内で指定してください');
- for(const k of ['n','frameForward'])if(source[k]!=null&&(!Array.isArray(source[k])||source[k].length!==3||!source[k].every(Number.isFinite)||len(source[k])<1e-9))return placementFailure('placement-position','装備の姿勢を有限の3方向で指定してください');
+ for(const k of ['n','frameForward'])if(source[k]!=null&&(!Array.isArray(source[k])||source[k].length!==3||!source[k].every(Number.isFinite)||len(source[k])<1e-9))return placementFailure('placement-position','装備の向きは、X・Y・Zの3成分で指定してください。少なくとも1つは0以外の値にしてください');
  if(Array.isArray(source.tilt)&&(source.tilt.length!==3||!source.tilt.every(Number.isFinite)||len(source.tilt)<1e-9))return placementFailure('placement-position','装備の取付姿勢が不正です');
  const fields={...source,host:hostId,local:fitAttachmentLocal(host,point),localNormal:fitAttachmentNormal(host,surface.hit.n),n:surface.hit.n.slice(),placement:metadata};
  for(const k of ['id','k','p','a','ped','tw','vt','_fit'])delete fields[k];delete fields.localForward;if(!Array.isArray(source.tilt))delete fields.tilt;
@@ -20639,8 +20639,8 @@ function layoutStats(ship,S){
  S.warnings=S.warnings.filter(w=>!w.text.startsWith('居住区')&&w.code!=='habitation'&&w.code!=='deck-heat'&&w.code!=='ground-troops'&&w.code!=='automation'&&w.code!=='ground-vehicles'&&w.code!=='ground-lift'&&w.code!=='planned-housing');
  if(S.plannedHousing&&S.plannedHousing.short>0&&S.plannedAirWing)S.warnings.push({lv:'warn',code:'planned-housing',text:decks?`想定搭載の航空隊 ${Math.round(S.plannedAirWing.total).toLocaleString()} 名と支援要員 ${Math.round(S.plannedAirWing.support).toLocaleString()} 名を合わせると、甲板の空きに ${Math.round(S.plannedHousing.short).toLocaleString()} 名分の居住区画が取れません。甲板の空きを増やす（部品・格納・貯蔵を減らす、船体を大きくする）か、想定搭載を減らしてください。`:`想定搭載の航空隊 ${Math.round(S.plannedAirWing.total).toLocaleString()} 名と支援要員 ${Math.round(S.plannedAirWing.support).toLocaleString()} 名を合わせると、座席に ${Math.round(S.plannedHousing.short).toLocaleString()} 名が乗れません。座席を増やすか、区画割で甲板を選ぶか、想定搭載を減らしてください。`});
  if(S.deckPlan&&S.deckPlan.heatShortM3>.5)S.warnings.push({lv:'warn',code:'deck-heat',text:`甲板の空きに熱変換室を ${Math.ceil(S.deckPlan.heatShortM3).toLocaleString()} m³ 取れません（必要 ${Math.ceil(S.deckPlan.heatTargetM3).toLocaleString()} m³）。甲板の空きを増やしてください。`})/* 2026-12-16 #135 */;
- if(S.habit<1||(S.crewHousing&&!S.seats&&S.crewHousing.officerShort>0)){const low=S.habit<FLEET_MIN_CREW;S.warnings.push({lv:'warn'/* 2026-12-06 no longer takes the ship out of battle (the needed crew is aboard); was 'bad' below FLEET_MIN_CREW */,code:'habitation',text:(S.crewHousing&&!S.seats&&decks/* 2026-12-16 #135 a craft without decks houses its crew in its seats only: the seat form below */?`甲板に割り当てた居住区画の容積から武装の配電路 ${Math.round(S.feedVolume).toLocaleString()} m³ を除いた居住容積に、必要な乗員 ${S.crew.toLocaleString()} 名（うち武装 ${(S.weaponCrew||0).toLocaleString()} 名）のうち ${(S.crewHousing.officers+S.crewHousing.ratings-S.crewHousing.aboard).toLocaleString()} 名が住めません（${Math.round(S.habit*100)}%）：士官 ${S.crewHousing.officers.toLocaleString()} 名（個室 ${S.crewHousing.officerRooms.toLocaleString()} 室、1 名 ${+officerVolume().toFixed(1)/* #117 92.5 (was rounded to 93) */} m³）のうち ${S.crewHousing.officerShort.toLocaleString()} 名、下士官兵 ${S.crewHousing.ratings.toLocaleString()} 名（2 人部屋 ${S.crewHousing.ratingRooms.toLocaleString()} 室、1 名 ${+K.toFixed(1)/* #117 47.5 */} m³）のうち ${S.crewHousing.ratingShort.toLocaleString()} 名が不足。`:decks?`甲板に割り当てた居住区画の容積から武装の配電路 ${Math.round(S.feedVolume).toLocaleString()} m³ を除いた居住容積と座席に乗れるのは ${S.crewCapacity.toLocaleString()} 名（1名あたり ${+K.toFixed(1)} m³）で、必要な乗員 ${S.crew.toLocaleString()} 名（うち武装 ${(S.weaponCrew||0).toLocaleString()} 名）に ${(S.crew-S.crewCapacity).toLocaleString()} 名足りません（${Math.round(S.habit*100)}%）。`:`座席に乗れるのは ${S.crewCapacity.toLocaleString()} 名で、必要な乗員 ${S.crew.toLocaleString()} 名（うち武装 ${(S.weaponCrew||0).toLocaleString()} 名）に ${(S.crew-S.crewCapacity).toLocaleString()} 名足りません（${Math.round(S.habit*100)}%）。`)+`${low?'乗員の大半に住む場所がありません。':''}戦闘では必要な乗員が各部品に乗りますが、住む場所の無い乗員の分だけ居住が足りません。武装を減らす・小さくするか、砲を反応炉の近くに置くと配電路が細く短くなります。${decks?'甲板の空きを増やす（部品・格納区画・貯蔵区画を減らす、船体を大きくする）か、座席を置くと乗れる人数が増えます。':'座席を置くと乗れる人数が増えます（区画化しない設計は座席にだけ乗ります。区画割で甲板を選ぶと、甲板の居住区画にも乗れます）。'}`})/* 2026-12-06 (physics re-review): the advice follows the new zone model — the living space is the crew zones, not the free interior. 2026-12-07 the crew are counted in the crew zones and the seats only (a living-quarters part houses nobody) */;}
- {const A=S.plannedAviation||S.aviation||{}/* 2026-12-11 #112 the planned load's vehicles */,vs=A.vehicles||[],out=vs.filter(r=>r.unembarked>0);if(out.length){const n=out.reduce((a,r)=>a+r.unembarked,0),big=out.filter(r=>r.tooLarge).map(r=>r.name);S.warnings.push({lv:'warn',code:'ground-vehicles',text:`地上部隊の車両 ${n.toLocaleString()} 両が格納庫に入りません${big.length?`（${big.slice(0,3).join('・')} は寸法の合う格納庫がありません）`:'（格納庫の容量か配置の不足）'}。車両は航空機と同じ格納庫に寸法で入るか、輸送機の積載区画に載ります。`});}
+ if(S.habit<1||(S.crewHousing&&!S.seats&&S.crewHousing.officerShort>0)){const low=S.habit<FLEET_MIN_CREW;S.warnings.push({lv:'warn'/* 2026-12-06 no longer takes the ship out of battle (the needed crew is aboard); was 'bad' below FLEET_MIN_CREW */,code:'habitation',text:(S.crewHousing&&!S.seats&&decks/* 2026-12-16 #135 a craft without decks houses its crew in its seats only: the seat form below */?`甲板に割り当てた居住区画の容積から武装の配電路 ${Math.round(S.feedVolume).toLocaleString()} m³ を除いた居住容積に、必要な乗員 ${S.crew.toLocaleString()} 名（うち武装 ${(S.weaponCrew||0).toLocaleString()} 名）のうち ${(S.crewHousing.officers+S.crewHousing.ratings-S.crewHousing.aboard).toLocaleString()} 名が住めません（${Math.round(S.habit*100)}%）：士官 ${S.crewHousing.officers.toLocaleString()} 名（個室 ${S.crewHousing.officerRooms.toLocaleString()} 室、1 名 ${+officerVolume().toFixed(1)/* #117 92.5 (was rounded to 93) */} m³）のうち ${S.crewHousing.officerShort.toLocaleString()} 名、下士官兵 ${S.crewHousing.ratings.toLocaleString()} 名（2 人部屋 ${S.crewHousing.ratingRooms.toLocaleString()} 室、1 名 ${+K.toFixed(1)/* #117 47.5 */} m³）のうち ${S.crewHousing.ratingShort.toLocaleString()} 名分の居住スペースが不足しています。`:decks?`甲板に割り当てた居住区画の容積から武装の配電路 ${Math.round(S.feedVolume).toLocaleString()} m³ を除いた居住容積と座席に乗れるのは ${S.crewCapacity.toLocaleString()} 名（1名あたり ${+K.toFixed(1)} m³）で、必要な乗員 ${S.crew.toLocaleString()} 名（うち武装 ${(S.weaponCrew||0).toLocaleString()} 名）に ${(S.crew-S.crewCapacity).toLocaleString()} 名足りません（${Math.round(S.habit*100)}%）。`:`座席に乗れるのは ${S.crewCapacity.toLocaleString()} 名で、必要な乗員 ${S.crew.toLocaleString()} 名（うち武装 ${(S.weaponCrew||0).toLocaleString()} 名）に ${(S.crew-S.crewCapacity).toLocaleString()} 名足りません（${Math.round(S.habit*100)}%）。`)+`${low?'乗員の大半に住む場所がありません。':''}戦闘時の要員は確保されていますが、全員分の${decks?'居住スペース':'座席'}がありません。武装を減らす・小さくするか、砲を反応炉の近くに置くと配電路が細く短くなります。${decks?'甲板の空きを増やす（部品・格納区画・貯蔵区画を減らす、船体を大きくする）か、座席を置くと乗れる人数が増えます。':'座席を置くと乗れる人数が増えます（区画化しない設計は座席にだけ乗ります。区画割で甲板を選ぶと、甲板の居住区画にも乗れます）。'}`})/* 2026-12-06 (physics re-review): the advice follows the new zone model — the living space is the crew zones, not the free interior. 2026-12-07 the crew are counted in the crew zones and the seats only (a living-quarters part houses nobody) */;}
+ {const A=S.plannedAviation||S.aviation||{}/* 2026-12-11 #112 the planned load's vehicles */,vs=A.vehicles||[],out=vs.filter(r=>r.unembarked>0);if(out.length){const n=out.reduce((a,r)=>a+r.unembarked,0),big=out.filter(r=>r.tooLarge).map(r=>r.name);S.warnings.push({lv:'warn',code:'ground-vehicles',text:`地上部隊の車両 ${n.toLocaleString()} 両が格納庫に入りません${big.length?`（${big.slice(0,3).join('・')} は寸法の合う格納庫がありません）`:'（格納庫の容量か配置の不足）'}。車両は、寸法に応じて輸送機の積載区画か、航空機と共用の格納庫に収容します。`});}
   // Ground forces go down in transports: a ship with hangars but no transport for them is told so.
   // A ship whose repulsorlifts bear its whole mass lands and unloads them itself (as the Acclamators did at Geonosis).
   S.canLand=REPULSORLIFT.shipsLand&&(S.repulsorSupport||0)>0&&(S.repulsorSupport||0)>=(S.mass||Infinity);
@@ -20756,8 +20756,8 @@ function groundingStatsRaw(ship,S){
   if(n)S.warnings.unshift({lv:'bad',text:`船体から離れて浮いている区画が ${n} 個あります。`,targets:floatingParts.map(p=>({list:'parts',id:p.id}))});}
  {const odd=parts.filter(p=>isShapePart(p)&&PLACEMENT_SHAPE_CODES.includes(p._placementError)&&!placementDisconnects(p)&&!(p.form==='mesh'&&p.mesh&&!meshTopology(p.mesh.f).closed&&!meshClosedAsSolid(p))/* that one has its own warning (mesh-open) */);/* 2026-12-26 a structure refused for its shape stays connected; the refusal is reported here */if(odd.length)S.warnings.push({lv:'warn',code:'structure-shape',text:`形に問題のある構造物が ${odd.length} 個あります（閉じていない・薄すぎる・面が交差しているなど）。接続には影響しません。寸法か頂点を直してください。`,targets:odd.map(p=>({list:'parts',id:p.id}))});}
  {const over=parts.filter(p=>isShapePart(p)&&p._placementError==='placement-interference').map(p=>({id:p.id,with:structureEquipmentClashes(ship,p)}));S.structureOverlaps=over;/* 2026-12-15 #113 a structure refused for running through equipment stays connected; the refusal is reported here */if(over.length)S.warnings.push({lv:'warn',code:'structure-equipment-overlap',text:`外側の装備に重なっている構造物が ${over.length} 個あります。接続には影響しませんが、装備が構造物に埋まっています。構造物か装備を動かしてください。`,targets:[...new Set(over.flatMap(o=>[o.id,...o.with]))].map(id=>({list:'parts',id}))});}
- if(loose.length)S.warnings.unshift({lv:'bad',code:'ungrounded',text:`接地していない部品が ${loose.length} 個あります。船体にも、船体につながる構造物・区画にも接していません。動かして接するようにしてください。`});
- if(looseFits.length)S.warnings.unshift({lv:'bad',code:'ungrounded',text:`接地していない構造物の上に取り付けた装備が ${looseFits.length} 基あります。`});
+ if(loose.length)S.warnings.unshift({lv:'bad',code:'ungrounded',text:`船体につながっていない部品が ${loose.length} 個あります。船体か、船体につながる構造物・区画に接するように移動してください。`});
+ if(looseFits.length)S.warnings.unshift({lv:'bad',code:'ungrounded',text:`船体につながっていない構造物の上に取り付けた装備が ${looseFits.length} 基あります。`});
  if(floatingFits.length)S.warnings.unshift({lv:'bad',code:'ungrounded',text:`どこにも取り付いていない（浮いている）装備が ${floatingFits.length} 基あります。船体・構造物・区画の表面に取り付けてください。`});
  const buried=buriedStructures(ship);S.buried=buried;if(buried.length)S.warnings.push({lv:'warn',code:'buried',text:`船体・構造物にほぼ埋まっている構造物が ${buried.length} 個あります。外に出ている部分は体積の${Math.round(BURIED_EXPOSED_RATIO*100)}%未満です。`,targets:buried.map(id=>({list:'parts',id}))});
  return S;
@@ -22196,7 +22196,7 @@ function placeArrayCopies(ship,ids,options,linear){
  if(!ship||!Array.isArray(ship.parts)||!Array.isArray(ship.fits))return fail('array-ship','配置先の設計が不正です');
  const count=options?.count;if(!Number.isInteger(count)||count<2||count>32)return fail('array-count','配置数は2〜32の整数にしてください');
  const axis=typeof options.axis==='string'?['x','y','z'].indexOf(options.axis):options.axis;
- if(linear){if(!vector(options.end)||options.start!=null&&!vector(options.start)||options.anchor!=null&&!vector(options.anchor))return fail('array-points','配置線の始点と終点を有限の3座標で指定してください');}
+ if(linear){if(!vector(options.end)||options.start!=null&&!vector(options.start)||options.anchor!=null&&!vector(options.anchor))return fail('array-points','配置線の始点と終点は、それぞれX・Y・Zの各座標に数値を入力してください');}
  else if(!Number.isInteger(axis)||axis<0||axis>2||!vector(options.center))return fail('array-axis','回転軸と中心の3座標を指定してください');
  const selected={parts:[],fits:[]};for(const kind of ['parts','fits']){if(ids?.[kind]!=null&&!Array.isArray(ids[kind]))return fail('array-selection','配置する部品IDの指定が不正です');for(const id of ids?.[kind]||[]){if(!Number.isSafeInteger(id)||id<=0||!ship[kind].some(q=>q.id===id))return fail('array-selection','配置する部品が見つかりません');if(!selected[kind].includes(id))selected[kind].push(id);}}
  if(!selected.parts.length&&!selected.fits.length)return fail('array-selection','配置する部品を選んでください');
@@ -24170,7 +24170,7 @@ function motionGroupLists(ship,src,whole=false){
  return out;
 }
 // Why a vehicle with joints does not walk (Motion.whyNot), for the inspection and the editor.
-const WALK_WHY=Object.freeze({ground:'脚で歩くには、関節と構造物でつないだ脚を 2 本以上、いちばん低い所まで伸ばしてください。',one:'地面に届く脚が 1 本だけです。歩くには 2 本以上いります。',axis:'足を持ち上げられる関節がありません。脚の関節は、軸が左右を向くように付けてください。',other:'脚のほかにも地面に触れている部品があるため、歩けません。',knee:'脚が曲がらないため、歩けません。股とひざに 1 つずつ、軸が同じ向き（ずれは 10° まで）の関節を付けてください。',range:'足を前へ出せません。関節の可動角を広げるか、折りたたんだ脚では、ひざを股の真上や真下から前か後ろへずらしてください。'});
+const WALK_WHY=Object.freeze({ground:'歩行するには、関節と構造物で組んだ脚を2本以上接地させてください。',one:'地面に届く脚が 1 本だけです。歩くには 2 本以上いります。',axis:'足を持ち上げられる関節がありません。脚の関節は、軸が左右を向くように付けてください。',other:'脚のほかにも地面に触れている部品があるため、歩けません。',knee:'脚が曲がらないため、歩けません。股とひざに 1 つずつ、軸が同じ向き（ずれは 10° まで）の関節を付けてください。',range:'脚を前に振り出せません。関節の可動域を広げてください。脚を折りたたんでいる場合は、膝関節が股関節の真上や真下に来ないよう、前後にずらしてください。'});
 // How a design walks, for its figures and the screens: {legs, strideM, periodS, speedMps, turnDegS}; {why} when it does not (Motion.whyNot); null without a joint or a mount.
 function walkFigures(ship){
  if(!ship?.parts?.some(isMoverPart))return null;const r=Motion.rig(ship);if(!r)return null;const w=Motion.walker(r);return w?{legs:r.legs.length,strideM:w.stride,periodS:w.period,speedMps:w.speed,turnDegS:w.turn/Motion.RAD}:{why:Motion.whyNot(r)};
@@ -24440,7 +24440,7 @@ const REGION_LABELS = [['deep', 8.95, 10.45], ['core', 7.4, 9.95], ['colonies', 
 // (an orbital shipyard ring, planet radii; ringName if it is something else), alt/fl arrival altitude and floor (m), sun. sk/pop: the system in a fleet battle.
 // tier: label priority on the map (1 shown first). lab: preferred label side.
 const SYS = [
- {key: 'coruscant', name: 'コルサント', at: [9.01, 8.97], region: 'core', short: '銀河の首都', note: '銀河の首都。全球を覆う都市惑星', sk: 'capital', pop: 5, tier: 1, lab: 'l', v: {k: 0, r: 6.12e6, alt: 160000, fl: 40000, sun: [.787, .407, .463]}},
+ {key: 'coruscant', name: 'コルサント', at: [9.01, 8.97], region: 'core', short: '銀河の首都', note: '銀河の首都。地表全体が都市に覆われている', sk: 'capital', pop: 5, tier: 1, lab: 'l', v: {k: 0, r: 6.12e6, alt: 160000, fl: 40000, sun: [.787, .407, .463]}},
  {key: 'chandrila', name: 'シャンドリラ', at: [9.545, 8.64], region: 'core', short: 'モン・モスマの故郷', note: 'なだらかな丘と海の惑星。モン・モスマの故郷で、のちに新共和国の首都が置かれた', sk: 'habitable', pop: 4, tier: 3, lab: 't', v: {k: 2, r: 6.0e6, look: [1.3, .05, .6, 1]}},
  {key: 'brentaal', name: 'ブレンタル', at: [9.6, 8.6], region: 'core', short: '二大交易路の交点', note: 'パーレミアン交易ルートとハイディアン・ウェイが交わる交易の要衝', sk: 'industrial', pop: 4, tier: 2, lab: 'r', v: {k: 2, r: 5.8e6, look: [2.1, -.03, 1.6, 1]}},
  {key: 'alderaan', name: 'オルデラン', at: [10.32, 9.07], region: 'core', short: '平和の惑星', note: 'オーガナ家が治める山と草原の平和な惑星。のちにデス・スターの最初の標的となった', sk: 'habitable', pop: 4, tier: 1, lab: 'r', v: {k: 2, r: 6.2e6, look: [3.7, 0, .5, 1]}},
@@ -24512,16 +24512,16 @@ const SYS = [
  {key: 'batuu', name: 'バトゥー', at: [4.92, 14.7], region: 'outer', short: '辺境の森', note: '未知領域の手前にある辺境の森の惑星。ブラック・スパイア・アウトポストがある', sk: 'outpost', pop: 1, tier: 3, lab: 'r', v: {k: 8, r: 5.0e6, look: [63.1, 0, .4, 1]}},
  {key: 'bakura', name: 'バクラ', at: [4.48, 15.73], region: 'outer', short: '辺縁の惑星', note: '銀河の辺縁にある温和な惑星', sk: 'habitable', pop: 2, tier: 3, lab: 'l', v: {k: 2, r: 5.5e6, look: [64.2, .06, .4, 1]}},
  {key: 'muunilinst', name: 'ムーニリンスト', at: [8.18, 3.46], region: 'outer', short: '銀行グループの本拠', note: 'インターギャラクティック銀行グループの本拠。分離主義勢力に資金を出した金融の惑星', sk: 'capital', pop: 4, tier: 2, lab: 'l', v: {k: 2, r: 5.6e6, look: [66.4, -.05, 1.5, 1]}},
- {key: 'serenno', name: 'セレノ', at: [13.06, 4.35], region: 'outer', short: 'ドゥークー伯爵の故郷', note: '森と貴族の館の惑星。ドゥークー伯爵の故郷で、分離主義勢力の拠点のひとつ', sk: 'capital', pop: 3, tier: 2, lab: 'l', v: {k: 8, r: 5.7e6, look: [67.5, 0, .5, 1]}},
+ {key: 'serenno', name: 'セレノ', at: [13.06, 4.35], region: 'outer', short: 'ドゥークー伯爵の故郷', note: '豊かな森と貴族の館で知られる惑星。ドゥークー伯爵の故郷で、分離主義勢力の拠点の一つ', sk: 'capital', pop: 3, tier: 2, lab: 'l', v: {k: 8, r: 5.7e6, look: [67.5, 0, .5, 1]}},
  {key: 'quell', name: 'クェル', at: [14.87, 5.63], region: 'outer', short: '艦隊戦の星系', note: 'アウター・リムの星系。クローン戦争でスカイウォーカーの艦隊が分離主義艦隊の待ち伏せを受けた', sk: 'habitable', pop: 2, tier: 3, lab: 'l', v: {k: 2, r: 5.4e6, look: [68.6, .04, .5, 1]}},
  {key: 'ringovinda', name: 'リンゴ・ヴィンダ', at: [15.04, 6.79], region: 'mid', short: '軌道ステーション', note: 'パーレミアン交易ルート沿いの星系。巨大な軌道ステーションをめぐって長い攻防戦が続いた', sk: 'industrial', pop: 3, tier: 3, lab: 'l', v: {k: 5, r: 4.4e6, ring: [1.14, 1.22], ringName: '軌道ステーション', look: [69.7, 1, 0, 1]}},
  {key: 'jabiim', name: 'ジャビム', at: [16.59, 6.73], region: 'outer', short: '雨の惑星', note: '雨と泥の降りやまない惑星。クローン戦争で長い包囲戦が続いた', sk: 'mining', pop: 2, tier: 3, lab: 'r', v: {k: 8, r: 5.3e6, look: [70.8, 2, 1, 1]}},
  {key: 'florrum', name: 'フローラム', at: [15.95, 4.36], region: 'outer', short: '海賊の根城', note: '硫黄の間欠泉が噴く乾いた惑星。ホンドー・オナカーの海賊団が根城にした', sk: 'outpost', pop: 1, tier: 3, lab: 'l', v: {k: 6, r: 5.0e6, look: [71.9, 2, .3, 1]}},
  {key: 'zygerria', name: 'ザイゲリア', at: [16.09, 3.475], region: 'outer', short: '奴隷商人の惑星', note: 'ザイゲリア人の奴隷帝国の本拠。宮殿都市で奴隷の競りが開かれた', sk: 'capital', pop: 3, tier: 3, lab: 'l', v: {k: 6, r: 5.6e6, look: [72.1, 1, .2, 1]}},
  {key: 'raxus', name: 'ラクサス', at: [16.75, 4.55], region: 'outer', approx: true, short: '分離主義勢力の首都', note: '独立星系連合の首都。分離主義議会が置かれた（参考の銀河図には載っていない。位置はグリッド S-5 からの推定）', sk: 'capital', pop: 4, tier: 1, lab: 'r', v: {k: 2, r: 5.9e6, look: [73.2, -.06, 1.8, 1]}},
- {key: 'ruusan', name: 'ルーサン', at: [13.96, 10.03], region: 'mid', short: '古戦場の惑星', note: '草原と森の惑星。かつてジェダイとシスが長い戦争の最後の戦いを繰り広げた', sk: 'habitable', pop: 2, tier: 3, lab: 'r', v: {k: 2, r: 5.5e6, look: [74.3, -.02, .3, 1]}},
+ {key: 'ruusan', name: 'ルーサン', at: [13.96, 10.03], region: 'mid', short: '古戦場の惑星', note: '草原と森の惑星。ジェダイとシスが長い戦争に決着をつけた地', sk: 'habitable', pop: 2, tier: 3, lab: 'r', v: {k: 2, r: 5.5e6, look: [74.3, -.02, .3, 1]}},
  {key: 'kaliida', name: 'カリーダ星雲', at: [12.91, 16.42], region: 'mid', short: '星雲と医療施設', note: 'ニーブレイ・マンタが棲む星雲。近くの浅瀬に共和国のカリーダ浅瀬医療センターがある', sk: 'nebula', pop: 1, tier: 2, lab: 'r', v: {k: 5, r: 3.1e6, look: [75.4, 3, 0, 1]}},
- {key: 'rishi', name: 'リシ', at: [16.23, 14.23], region: 'outer', short: '監視基地の月', note: 'リシの月に共和国のクローン監視基地が置かれ、カミーノへの道を見張った', sk: 'outpost', pop: 1, tier: 2, lab: 'l', v: {k: 5, r: 3.4e6, look: [76.5, 1, 0, 1]}},
+ {key: 'rishi', name: 'リシ', at: [16.23, 14.23], region: 'outer', short: '監視基地の月', note: '共和国はリシの月に監視基地を置き、クローン・トルーパーを配備してカミーノへの航路を監視した', sk: 'outpost', pop: 1, tier: 2, lab: 'l', v: {k: 5, r: 3.4e6, look: [76.5, 1, 0, 1]}},
  {key: 'hypori', name: 'ハイポリ', at: [16.26, 15.43], region: 'outer', short: 'ドロイド工場の惑星', note: 'バクトイド社のドロイド工場がある荒れた惑星。グリーヴァス将軍がジェダイを破った', sk: 'industrial', pop: 2, tier: 3, lab: 'r', v: {k: 5, r: 5.0e6, look: [77.6, 0, 0, 1]}},
  {key: 'kamino', name: 'カミーノ', at: [18.55, 14.95], region: 'wild', approx: true, short: 'クローンの故郷', note: '嵐の海に覆われた惑星。クローン・トルーパーが造られた（銀河図の外。位置は推定）', sk: 'industrial', pop: 2, tier: 1, lab: 'l', v: {k: 7, r: 9.8e6, look: [65.3, 0, 1, 1]}}];
 const BY = {};for (const s of SYS) BY[s.key] = s;
@@ -24765,7 +24765,7 @@ const THEATERS = [
  {key: 'th_coruscant', era: 'cw', name: 'コルサント戦域', battle: 'コルサントの戦い', own: 'republic', foe: 'cis', sys: ['coruscant', 'brentaal', 'alderaan', 'kuat', 'byss'], starts: {republic: 'kuat', cis: 'byss'},
   note: '銀河の首都コルサントと、そのまわりのコア・ワールド。分離主義艦隊はディープ・コアの隠れた航路から首都を突く'},
  {key: 'th_ryloth', era: 'cw', name: 'ライロス・クリストフシス戦域', battle: 'クリストフシスの戦い・ライロスの戦い', own: 'republic', foe: 'cis', sys: ['christophsis', 'ryloth', 'tatooine', 'geonosis', 'rodia'], starts: {republic: 'christophsis', cis: 'ryloth'},
-  note: 'コレリアン・ランの外れ、クリストフシスからライロスまでのアウター・リム。分離主義勢力に封鎖された星系を共和国艦隊が解放に向かう'},
+  note: 'コレリアン・ランの外れ、クリストフシスからライロスまでのアウター・リム。共和国艦隊は、分離主義勢力に封鎖された星系を解放するために出撃する'},
  {key: 'th_kaliida', era: 'cw', name: 'カリーダ・ボサウイ戦域', battle: 'カリーダ星雲の戦い', own: 'republic', foe: 'cis', sys: ['kaliida', 'naboo', 'bothawui', 'christophsis'], size: 900, starts: {republic: 'bothawui', cis: '>ryloth'},
   note: 'ボサウイの共和国艦隊と、カリーダ浅瀬の医療センターを狙う分離主義の重クルーザー。星雲を抜ける近道がある'},
  {key: 'th_umbara', era: 'cw', name: 'アンバラ戦域', battle: 'アンバラの戦い', own: 'republic', foe: 'cis', sys: ['umbara', 'onderon', 'kashyyyk', 'ruusan'], chain: {name: 'オンダロン–キャッシーク航路', path: ['kuat', 'onderon', 'umbara', 'kashyyyk', 'toydaria']}, starts: {republic: '>kuat', cis: 'umbara'},
@@ -25664,7 +25664,7 @@ const SIEGE = Object.freeze({
  keep: Object.freeze({name: '要塞', hp: 6000, armor: Object.freeze({front: 45, side: 45, rear: 45}), weapons: Object.freeze([['ltl', .3, 2], ['cturret', 1, 6]]), dims: Object.freeze([60, 60, 18]), profile: 2, sight: 1600, worth: 300}),
  sky: Object.freeze({hunt: 2.1e-4, guns: 3.6e-4, many: 60, ships: 20, leak: .1, busy: 3, craftM: Object.freeze([60000, 200000]), shipM: Object.freeze([20000, 60000]), pack: 10})
 });
-const SIEGE_REASONS = Object.freeze({taken: '惑星を攻略', break: '攻略艦隊が壊滅', spent: '攻略側の陸戦兵力が尽きた', held: '制限時間まで守り抜いた'});
+const SIEGE_REASONS = Object.freeze({taken: '惑星を攻略', break: '攻略艦隊が壊滅', spent: '攻略側が揚陸能力を失った', held: '制限時間まで守り抜いた'});
 // The siege of a scenario, cleaned: {attacker, sys, fort}, or null when it is none.
 function normalizeSiege(v) { if (!v || typeof v !== 'object' || ![0, 1].includes(v.attacker)) return null;const f = Math.round(+v.fort);return {attacker: v.attacker, sys: Number.isInteger(v.sys) && v.sys >= 0 ? v.sys : null, fort: v.fort != null && Number.isFinite(f) ? clamp(f, 1, 3) : 2}; }
 // A planet troops can land on (as Ground.landingCheck asks): people live there, and it is no gas giant.
@@ -25699,7 +25699,7 @@ function siegeResult(w, broken) {
  else if (!Z.unfit && w.time >= (Z.look ?? 0)) { Z.look = w.time + SIEGE.look;if (!groundHooks.canLand?.(w)) reason = 'spent'; }
  if (!reason) return;
  const win = reason === 'taken' ? A : D, safe = `${D.name}が${name}を守り抜いた`;w.result = {winner: win.id, time: w.time, reason};Z.state = reason === 'taken' ? 'taken' : 'held';
- event(w, reason === 'taken' ? `${A.name}が${name}を攻略した` : reason === 'held' ? `制限時間に達しました。${safe}` : reason === 'break' ? `${A.name}の艦隊が壊滅。${safe}` : `${A.name}の陸戦兵力が尽きた。${safe}`, {result: true, sys: Z.sys});
+ event(w, reason === 'taken' ? `${A.name}が${name}を攻略した` : reason === 'held' ? `制限時間に達しました。${safe}` : reason === 'break' ? `${A.name}の艦隊が壊滅。${safe}` : `${A.name}が揚陸能力を失った。${safe}`, {result: true, sys: Z.sys});
 }
 // The AI in a siege: its whole fleet goes to the planet and stays there, whoever has it; the attacker lands what he has (Ground.siegeLead). It does not break off, raid or look for anything else.
 function aiSiege(w, side) {
@@ -25965,7 +25965,7 @@ function deployGroup(w, g, fromSys, slot = null) {
    /* 2026-12-04 a ship whose own line runs through the ship it met (the hulls overlap across the line: within the two half widths) runs into it: both take the blow on the next step */const f = w.units.get(hit.id), lat = u.pos[0] * lineOf.right[0] + u.pos[2] * lineOf.right[2], half = q => (q.p.width || q.p.len * .4) / 2;if (f && Math.abs(hit.off - lat) <= half(f) + half(u)) u.hyperImpact = {by: f.id}; }
   for (const id of u.squads) { const s = w.squads.get(id); if (s && s.state === 'docked') { s.sys = g.sys; s.pos = [...u.pos]; } } });
  if (emergency && arriveV > 0) for (const u of us) if (u.emergencyStop !== w.time) { u.velocity = [0, 0, 0]; if (lineOf && arriveBack > 0) { u.pos = add(u.pos, scale(lineOf.dir, -arriveBack)); u.arriveRun = Math.max(0, lineOf.edge - (u.pos[0] * lineOf.dir[0] + u.pos[2] * lineOf.dir[2])); for (const id of u.squads) { const s = w.squads.get(id); if (s && s.state === 'docked') s.pos = [...u.pos]; } }/* review 2026-12-09 (third round): at rest it needs no way to run in — back at its stop, as before stage B (the way between was judged clear of convoys above) */ }/* physics review 2026-12-09 (#97 B): one ship stopped in an emergency: the group has no arrival way (no frame set out with it) — the others come out at rest where they are, not running on at the controlled speed past a frame that stands */
- if (emergency) { g.emergencyStop = {t: w.time, by: emergency.id}; event(w, `${g.name}：進路上の船団に当たり、ハイパースペースから緊急停止（蓄熱 ${Math.round(HYPER_SPACE.heat * 100)}%）`, {side: g.side, sys: g.sys}); }
+ if (emergency) { g.emergencyStop = {t: w.time, by: emergency.id}; event(w, `${g.name}：進路上に敵艦隊を確認。ハイパースペースを緊急離脱し、急減速（蓄熱 ${Math.round(HYPER_SPACE.heat * 100)}%）`, {side: g.side, sys: g.sys}); }
  g.holdPos = null;g.tf = null;if (arriveV > 0 && !emergency) g.arriveVel = arriveDep ? {sys: g.sys, t: w.time, v: [0, 0, 0], ahead: scale(fw, arriveBack)} : {sys: g.sys, t: w.time, v: scale(fw, arriveV), run: arriveBack};else delete g.arriveVel;/* #97 B: the formation's frame sets out with the way the ships come out with (tfInit) — from rest, the ships braked to wait for it. With an enemy there the ships are deployed and the resistance stops them: the frame stands where they come to rest (it could not slow as they do) */
 }
 // Events carry a running number, so readers keep their place while old ones are dropped.
@@ -26157,7 +26157,7 @@ function emergencyDepartureStop(w,g){
   else if(hb){C.hyperspaceBurstRefund(u,hb);u.velocity=hb.startVelocity.slice();if(hb.from)u.pos=hb.from.slice();delete u.hyperBurst;}
   u.jump=null;}
  g.spool=null;g.navigation=null;g.tf=null;delete g.arriveVel;/* #97 B: as cancelJump */for(const wing of w.wings.values())if(g.units.includes(wing.home))wing.recall=false;
- g.emergencyStop={t:w.time,by:first?.id,leaving:true};event(w,first?`${g.name}：離脱の進路上の艦隊に当たり、突入を中止して緊急停止（蓄熱 ${Math.round(HYPER_SPACE.heat*100)}%）`:`${g.name}：離脱の進路上に艦隊があり、突入を取り消し`/* 2026-12-02 (physics review) no ship had begun its burst: none was carried or heated */,{side:g.side,sys:g.sys});stir(w,g.sys);
+ g.emergencyStop={t:w.time,by:first?.id,leaving:true};event(w,first?`${g.name}：離脱の進路上に敵艦隊を確認。突入を中止し、急減速（蓄熱 ${Math.round(HYPER_SPACE.heat*100)}%）`:`${g.name}：離脱の進路上に艦隊があり、突入を取り消し`/* 2026-12-02 (physics review) no ship had begun its burst: none was carried or heated */,{side:g.side,sys:g.sys});stir(w,g.sys);
 }
 function abortGroupHyperspaceBurst(w,g){
  const sp=g.spool;if(!sp?.burstStarted)return;
@@ -26965,7 +26965,7 @@ function orderBoard(w, id, target, opts = {}) {
  if (!(u.p.trac > 0)) return {ok: false, why: 'トラクター・ビーム投射装置がありません'};
  if (!t || t.sys !== u.sys) return {ok: false, why: '目標が同じ星系にいません'};
  if (t.side === u.side) return {ok: false, why: '移乗攻撃できるのは敵艦です'};
- if (!boardOk(u, t)) return {ok: false, why: t.boarding && t.boarding.by !== u.id || t.towedBy && t.towedBy !== u.id ? 'ほかの艦が移乗攻撃・牽引しています' : !(tracShare(u) > 0) ? 'トラクター・ビーム投射装置が損傷しています' : u.out ? '戦闘不能の艦は移乗攻撃できません' : `接舷できるのはシールドが ${Math.round(BOARD.shieldMax * 100)}% 以下の敵艦です`};
+ if (!boardOk(u, t)) return {ok: false, why: t.boarding && t.boarding.by !== u.id || t.towedBy && t.towedBy !== u.id ? 'ほかの艦が移乗攻撃・牽引しています' : !(tracShare(u) > 0) ? 'トラクター・ビーム投射装置が損傷しています' : u.out ? '戦闘不能の艦は移乗攻撃できません' : `接舷できるのは、シールド残量が ${Math.round(BOARD.shieldMax * 100)}% 以下の敵艦か、戦闘不能・艦橋喪失・イオン被弾後の再起動中の敵艦です`};
  const p = boardParty(w, u), n = Math.min(p.n, Math.max(1, Math.floor(opts.n || boardDefault(w, u, t))));if (!(p.n > 0)) return {ok: false, why: '移乗させる兵員がいません'};
  if (u.tractor?.mode === 'capture' && u.tractor.target === t.id) return {ok: false, why: 'すでに移乗攻撃中です'};
  releaseTractor(w, u);
@@ -28376,7 +28376,7 @@ function hatchTick(w, dt) { for (const u of w.units.values()) {
 //  - Doors: sliding doors open while an enemy is near enough to be fired at soon, and stand open as long. A ray shield over the opening stays up: they fire out through it, and nothing comes in by it (user 2026-12-27「下ろさずに撃てる」).
 //  - What comes in: a shot that strikes the hull on that side may come in by the open part they stand in, and wrecks one (hatchStruck). A vehicle lost is lost to the regiment.
 //  - Launchers of missiles are not used, and a vehicle type without a design has no guns to go by: it cannot be placed.
-const HATCH_WHY = Object.freeze({feet: '逆さの足場には脚で歩く兵器だけが立てます', load: '足場が重さに耐えません', floor: '床や天井に開いたハッチには立てません', tall: '高さが入りません', wide: '幅が入りません', deep: '甲板の奥行きが足りません', guns: '撃てる砲の設計がありません', none: '積んでいません', landing: '揚陸作戦に出ています', down: 'この艦は行動不能です', far: '艦がこの星系にいません', busy: '移動中です', air: 'その場所で機体が発着しています', dock: 'その場所に艦が入渠しています'});
+const HATCH_WHY = Object.freeze({feet: '逆さの足場に配置できるのは、脚のある地上兵器だけです', load: '車両の質量が足場の耐荷重を超えています', floor: '床や天井に開いたハッチには立てません', tall: '車両が高すぎて、この位置には配置できません', wide: '車両の幅が広すぎて、この位置には配置できません', deep: '甲板の奥行きが足りません', guns: '撃てる砲の設計がありません', none: '積んでいません', landing: '揚陸作戦に出ています', down: 'この艦は行動不能です', far: '艦がこの星系にいません', busy: '移動中です', air: 'その場所で機体が発着しています', dock: 'その場所に艦が入渠しています'});
 const HATCH_NEAR = 15000/* ★ m beyond the vehicles' reach at which the doors open for a coming enemy */, HATCH_AI = {near: 30000/* ★ m: enemy craft this near bring them up */};
 function hatchDesign(key) { const d = groundHooks.design?.(key), g = d?.g;return g && Array.isArray(g.dims) && g.guns?.some(q => q.kt > 0 && !q.ammo && q.at?.length) ? {...d, dims: g.dims, guns: g.guns.filter(q => q.kt > 0 && !q.ammo && q.at?.length), reach: Math.max(...g.guns.filter(q => q.kt > 0 && !q.ammo && q.at?.length).map(q => q.range))} : null; }
 // How many of them stand there (C.hatchRoom). Under a ceiling only what has feet, and no more than the plate holds.
@@ -28942,7 +28942,7 @@ function shipStoresTick(w,dt){
  if(!(dt>0)||!Number.isFinite(dt))return;
  for(const u of w.units.values()){
   if(!alive(u)||!u.p)continue;shipStoresStart(u);const p=u.p,cm=p.crewMax??p.crewNeed??0;
-  if(Number.isFinite(u.supplyS)&&cm>0&&u.crew>0){u.supplyS=Math.max(0,u.supplyS-dt*Math.min(1,u.crew/cm));if(u.supplyS===0){const was=u.crew;u.crew=Math.max(0,u.crew-cm*dt/STORE_STARVE_S);if(!u.supplyOut){u.supplyOut=true;event(w,`${u.name}：乗員物資が尽きた。乗員が失われていく`,{side:u.side,sys:u.sys});}if(was>0&&u.crew===0)C.syncPowerLossDisabled?.(u);}else delete u.supplyOut;}
+  if(Number.isFinite(u.supplyS)&&cm>0&&u.crew>0){u.supplyS=Math.max(0,u.supplyS-dt*Math.min(1,u.crew/cm));if(u.supplyS===0){const was=u.crew;u.crew=Math.max(0,u.crew-cm*dt/STORE_STARVE_S);if(!u.supplyOut){u.supplyOut=true;event(w,`${u.name}：乗員用の物資が尽きました。補給を受けるまで乗員数が減少します`,{side:u.side,sys:u.sys});}if(was>0&&u.crew===0)C.syncPowerLossDisabled?.(u);}else delete u.supplyOut;}
   if(u.spare>0&&u.sys!=null&&!u.jump&&!w.battles.has(u.sys)){const mods=p.modules||[];for(let i=0;i<mods.length&&u.spare>0;i++){if(mods[i].k!=='launcher'||!(u.mods[i]>0))continue;const want=Math.max(0,(mods[i].stock||0)-(u.ammo[i]||0)),k=Math.floor(Math.min(want,u.spare)+1e-9)/* whole rounds */;if(k>0){u.ammo[i]=(u.ammo[i]||0)+k;u.spare-=k;}}}
  }
 }
@@ -29072,7 +29072,7 @@ function convoyTick(w, dt) {
   // The next jump: held short while a stronger enemy is known at its stop or the destination is cut off.
   const route = routePath(S, here, cv.sys), hop = route ? routeItinerary(S, here, cv.sys)?.next ?? null : null, es = us.filter(u => u.cargo == null/* 2026-12-03 a supply ship that has unloaded is still no escort (C.transportUnit) */).reduce((n, u) => n + unitStrength(u), 0);
   const blocked = !route || !sp.lines.has(cv.sys) || [...sd.contacts.values()].some(c => (c.sys === hop || c.sys === cv.sys) && c.strength > es);
-  if (blocked) { cv.hold += CONVOY.step; if (cv.hold > CONVOY.holdMax) { cv.phase = 'back'; orderJump(w, g.id, cv.home); event(w, `${g.name}：航路上の敵のため引き返す`, {side: cv.side, sys: here}); } continue; }
+  if (blocked) { cv.hold += CONVOY.step; if (cv.hold > CONVOY.holdMax) { cv.phase = 'back'; orderJump(w, g.id, cv.home); event(w, `${g.name}：補給航路を確保できず、母港へ引き返します`, {side: cv.side, sys: here}); } continue; }
   cv.hold = 0;if (w.time - (g.arrivedAt ?? -1e9) >= RULES.aiLaneWait) orderJump(w, g.id, cv.sys);
  }
  // Automatic requests: each side's groups (not convoys) whose system lacks more than CONVOY.autoNeed.
@@ -29524,9 +29524,9 @@ function checkResult(w) {
  if (w.siege) { siegeResult(w, broken);return; }/* 2026-12-26 */
  const standing = w.sides.filter((sd, i) => !broken[i]);let winner = null, reason = 'break';
  if (standing.length <= 1 && broken.some(Boolean)) winner = standing.length ? standing[0].id : -1;
- else if (V.timeLimit > 0 && w.time >= V.timeLimit) { reason = 'time'; const share = w.sides.map((sd, i) => broken[i] ? -1 : sd.initial > 0 ? now[i] / sd.initial : 0), best = Math.max(...share), lead = share.filter(x => x > best - .05).length; winner = lead > 1 ? -1 : share.indexOf(best); }
+ else if (V.timeLimit > 0 && w.time >= V.timeLimit) { reason = 'time'; const share = w.sides.map((sd, i) => broken[i] ? -1 : sd.initial > 0 ? now[i] / sd.initial : 0), best = Math.max(...share), lead = share.filter(x => x >= best - .05 - 1e-9/* 2026-12-27 exactly 5 points is a draw, as the screen says, whatever the rounding of the two shares */).length; winner = lead > 1 ? -1 : share.indexOf(best); }
  if (winner == null) return;
- w.result = {winner, time: w.time, reason}; event(w, winner < 0 ? (reason === 'time' ? '制限時間に達しました。引き分けです' : '両軍とも戦闘力を失いました') : reason === 'time' ? `制限時間に達しました。${w.sides[winner].name}の判定勝ち` : `${w.sides[winner].name}の勝利`, {result: true});
+ w.result = {winner, time: w.time, reason}; event(w, winner < 0 ? (reason === 'time' ? '制限時間に達しました。引き分けです' : '両軍が同時に敗北条件を満たしました。引き分けです') : reason === 'time' ? `制限時間に達しました。${w.sides[winner].name}の判定勝ち` : `${w.sides[winner].name}の勝利`, {result: true});
 }
 // ---------- player orders ----------
 // Ships: 'group' (follow the task group), or an order of their own.
@@ -29751,8 +29751,8 @@ function raidCheck(w, id, to, hyperOnly = false) {
  if (home.sys == null || home.jump || home.out) return {ok: false, why: home.out ? '母艦が航行不能です' : '母艦が移動中です', hc};
  if (to == null || !S[to] || to === home.sys) return {ok: false, why: '目標の星系を選んでください', hc};
  // 2026-12-02 The wing jumps from where its carrier stands, under the same bars as a ship (docs/space-hyperspace-spec-2026-11-30.md §5: 80 km and below; the primary's side of a moon's scene).
- { const bar = jumpBarred(w, home); if (bar && bar !== 'jump-exclusion'/* #97 B ★: a wing's strike leaves from beside its carrier inside the zone or not; since #132 (2026-12-18) its squadrons, like ships, burst and run on out of the zone before they enter (squadHyperspaceAdvance) */) return {ok: false, why: bar === 'low-altitude' ? '母艦が高度 80 km 以下にいます（ジャンプ不可）' : '母艦が主星の側の半分にいます（ジャンプ不可）', barred: bar, hc}; }
- if (sq.some(s => s.state !== 'docked')) return {ok: false, why: '発艦中の中隊があります（いったん帰還させてください）', hc};
+ { const bar = jumpBarred(w, home); if (bar && bar !== 'jump-exclusion'/* #97 B ★: a wing's strike leaves from beside its carrier inside the zone or not; since #132 (2026-12-18) its squadrons, like ships, burst and run on out of the zone before they enter (squadHyperspaceAdvance) */) return {ok: false, why: bar === 'low-altitude' ? '母艦が高度 80 km 以下にいます（ジャンプ不可）' : '母艦が主星側にいます（ジャンプ不可）', barred: bar, hc}; }
+ if (sq.some(s => s.state !== 'docked')) return {ok: false, why: '母艦に収容されていない中隊があります。全中隊を帰還させてから、星系間攻撃を指示してください', hc};
  // v23 The whole raid must be out and formed up together before it jumps: no more squadrons than the carrier (and its
  // flagship) can control at once.
  { const g = w.groups.get(home.group), f = g && g.flag !== home.id ? w.units.get(g.flag) : null, most = airCtlCap(w, home) + (f && f.sys === home.sys ? airCtlCap(w, f) : 0); if (sq.length > most) return {ok: false, why: `管制容量を超えます（${sq.length} 中隊・管制 ${most} 中隊）`, ctl: true, hc}; }
@@ -29821,7 +29821,7 @@ function raidArrive(w, wing) {
  const edge = systemScene(w, r.to).radius * HYPER_SPACE.edgeInset;let stopped = null;
  sq.forEach((s, i) => { s.sys = r.to; s.state = 'out';s.recoverTow = null;s.recoverNear = null; s.pos = add(add(scale(d, RULES.raidArrive), side, (i - (sq.length - 1) / 2) * 900), [0, 600 + 200 * (i % 2), 0]); s.h = [...fw]; s.vel = scale(fw, sqCruise(s));/* 2026-12-03 out of the jump at the speed it flies at */ s.nOut = s.n; s.warpIn = w.time; s.launched = w.time; s.ran = false; s.fired = false;
   /* 2026-12-04 coming in from the edge along its line, the first ship of the other side on that line stops it among that ship */const f = squadLineFoe(w, wing.side, r.to, s.pos, d, 0, edge - dot(s.pos, d), true);if (f) { s.pos = add(s.pos, scale(d, f.t)); s.vel = scale(fw, Math.min(HYPER_SPACE.residual, sqCruise(s))); s.emergencyStop = w.time; stopped = stopped || f; } });
- if (stopped) event(w, `${wing.name}：進路上の艦隊に当たり、ハイパースペースから緊急停止`, {side: wing.side, sys: r.to});
+ if (stopped) event(w, `${wing.name}：進路上に敵艦隊を確認。ハイパースペースを緊急離脱し、急減速`, {side: wing.side, sys: r.to});
  r.phase = 'strike';r.arrived = w.time;r.leaveAt = null;seeSystem(w, wing.side, r.to);stir(w, r.to);
  wing.c = sq.length ? sq[0].pos : null;r.order = r.recall ? null : raidOrder(w, wing, systemUnits(w, r.to), r.target);wing.phase = r.order ? 'go' : 'return';
  event(w, r.order ? `${wing.name} が ${sys.name} に出現：${w.units.get(r.order.target)?.name || '敵艦'}を攻撃` : `${wing.name} が ${sys.name} に到着：攻撃目標なし・帰還`, {side: wing.side, sys: r.to});
@@ -29832,7 +29832,7 @@ function raidDepart(w, wing, here, dt=TICK) {
  if (dest === r.to && home.sys === r.to) { for (const s of here) {finishSquadHyperspacePreparation(s); s.state = 'return'; s.raid = null; } wing.raid = null; wing.phase = 'return'; return; }
  const route=dest!=null&&dest!==r.to?routePath(w.sector,r.to,dest):null;if(!route)return;
  r.readiness=squadHyperspaceCohort(w,here,route,dt,true,()=>!!squadDepartureStop(w, wing.side, r.to, here, route.path?.[1] ?? dest)/* judged as the burst would begin (2026-12-04 physics review) */);
- if (r.readiness.some(x => x.stopped)) { for (const s of here) finishSquadHyperspacePreparation(s); r.leaveAt = w.time + RULES.raidLeave; event(w, `${wing.name}：帰還の進路上の艦隊に当たり、ジャンプを中止して緊急停止`, {side: wing.side, sys: r.to}); return; }
+ if (r.readiness.some(x => x.stopped)) { for (const s of here) finishSquadHyperspacePreparation(s); r.leaveAt = w.time + RULES.raidLeave; event(w, `${wing.name}：帰還の進路上に敵艦隊を確認。ジャンプを中止`, {side: wing.side, sys: r.to}); return; }
  if(!r.readiness.length||!r.readiness.every(x=>x.ready))return;
  for (const s of here) {finishSquadHyperspacePreparation(s,true); s.state = 'raid'; s.sys = null; s.hyperT = w.time; s.vel = [0, 0, 0]; }
  r.squads = here.map(s => s.id);r.from = r.to;r.order = null;
@@ -29880,7 +29880,7 @@ function raidTick(w, dt = TICK) {
    // last launch began: a wing that took longer than that on the rails was "formed" where it left them, beside its carrier).
    if(!r.readyToJump){if(free.length<sq.length)continue;r.freeT??=w.time;if(!(free.every(s=>len(sub(s.pos,rally))<3000)||w.time-r.freeT>RULES.raidForm*3))continue;r.readyToJump=true;}
    r.readiness=squadHyperspaceCohort(w,free,r.route,dt,w.time>=r.go,()=>!!squadDepartureStop(w, wing.side, r.from, free, r.route?.path?.[1] ?? r.to)/* judged as the burst would begin, from where they stand, once all are charged (2026-12-04 physics review) */);
-   if (r.readiness.some(x => x.stopped)) { raidAbort(w, wing, `${wing.name}：離脱の進路上の艦隊に当たり、星系間攻撃のジャンプを中止して緊急停止`); continue; }if(w.time<r.go||!r.readiness.length||!r.readiness.every(x=>x.ready))continue;
+   if (r.readiness.some(x => x.stopped)) { raidAbort(w, wing, `${wing.name}：進路上に敵艦隊を確認。星系間攻撃のジャンプを中止`); continue; }if(w.time<r.go||!r.readiness.length||!r.readiness.every(x=>x.ready))continue;
    for (const s of sq) {finishSquadHyperspacePreparation(s,true); s.t = 0; s.state = 'raid'; s.raid = wing.id; s.sys = null; s.hyperT = w.time; s.runs = 0; s.hurt = 0; s.vel = [0, 0, 0]; s.ops = null; s.wait = null; }
    r.squads = sq.map(s => s.id);raidLegs(w, r, r.route, r.trip);r.phase = 'out';wing.phase = 'hyper';
    event(w, `${wing.name} が ${S[r.from].name} からハイパースペースへ（${S[r.to].name}まで ${Math.max(1, Math.round(r.trip / 60))} 分）`, {side: wing.side, sys: r.from});
@@ -30238,7 +30238,7 @@ function normalizeSide(sd, i, sector) {
 function normalizeScenario(raw) {
  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('シナリオの形式ではありません');
  if (raw.format != null && raw.format !== SCENARIO_FORMAT) throw new Error('シナリオの形式ではありません');
- if (raw.version != null && !(+raw.version >= 1 && +raw.version <= SCENARIO_VERSION)) throw new Error('新しい版のシナリオです（読み込めません）');
+ if (raw.version != null && !(+raw.version >= 1 && +raw.version <= SCENARIO_VERSION)) throw new Error('このシナリオの保存形式には対応していないため、読み込めません');
  const region = REGIONS[raw.region] ? raw.region : 'kuat', seed = Number.isFinite(+raw.seed) ? Math.abs(Math.round(+raw.seed)) % 2147483647 : 1;
  const sides = (Array.isArray(raw.sides) ? raw.sides : []).slice(0, SCENARIO_SIDES[1]);while (sides.length < SCENARIO_SIDES[0]) sides.push({});
  const cl = raw.costLimit || {}, v = Math.round(+cl.value);
@@ -30327,7 +30327,7 @@ function campaignMap() {
 function campaignNew(now = 0) { return {format: CAMPAIGN_FORMAT, version: CAMPAIGN_VERSION, created: now, saved: now, stage: CAMPAIGN_STAGES[0], step: 0, done: [], era: 'cw', year: -24, system: CAMPAIGN_OPENING.region, funds: 0, budget: {approved: 0, special: 0, requests: []}, designs: [], yard: [], fleet: campaignOrbat(CAMPAIGN_OPENING.own), flags: {}, log: []}; }
 function normalizeCampaign(raw) {
  if (!raw || typeof raw !== 'object' || raw.format !== CAMPAIGN_FORMAT) throw new Error('キャンペーンの保存データではありません');
- if (!(+raw.version >= 1 && +raw.version <= CAMPAIGN_VERSION)) throw new Error('新しい版のキャンペーンです（読み込めません）');
+ if (!(+raw.version >= 1 && +raw.version <= CAMPAIGN_VERSION)) throw new Error('このキャンペーンの保存形式には対応していないため、読み込めません');
  const st = campaignNew(+raw.created || 0), num = (v, d) => Number.isFinite(+v) ? +v : d, fleet = normalizeFleet(raw.fleet);
  Object.assign(st, {saved: num(raw.saved, st.created), stage: CAMPAIGN_STAGES.includes(raw.stage) ? raw.stage : st.stage, step: Math.max(0, Math.round(num(raw.step, 0))), done: Array.isArray(raw.done) ? raw.done.filter(x => CAMPAIGN_STAGES.includes(x)) : [],
   system: str(raw.system, 40, st.system), funds: num(raw.funds, 0), budget: {approved: num(raw.budget?.approved, 0), special: num(raw.budget?.special, 0), requests: Array.isArray(raw.budget?.requests) ? raw.budget.requests.slice(0, 100) : []},
@@ -30514,7 +30514,7 @@ function vehicleStats(raw) {
  const q = C.quoteCostBOM({hullVolume: V, armorVolume: armorM3, parts, fits: [], crew: d.crew}), wCost = weapons.reduce((n, w) => n + w.cost * w.count, 0);/* 2026-12-02 (physics review) w.cost is already a build price (fitBuildCost x scale); it was scaled a second time */
  const cost = {build: q.build + wCost, crew: q.crew, total: q.total + wCost, by: {...q.by, weapons: (q.by.weapons || 0) + wCost}};
  const dims = [r2(L), r2(W), Htot], warnings = [];
- if (ratio < .999) warnings.push({lv: 'bad', text: `動力が不足しています（${r2(reactor)} MW／必要 ${r2(demand)} MW）。速度と射撃が落ちます。`});
+ if (ratio < .999) warnings.push({lv: 'bad', text: `動力が不足しています（${r2(reactor)} MW／必要 ${r2(demand)} MW）。移動速度が低下し、車両や歩兵に対する火力も低下します。`});
  if (!weapons.length) warnings.push({lv: 'warn', text: '武装がありません。輸送・偵察にしか使えません。'});
  if (!d.crew) warnings.push({lv: 'info', text: '乗員0：ドロイド制御の機体として扱います。'});
  if (walker && d.legH < H * .5) warnings.push({lv: 'warn', text: '脚が車体に比べて短く、歩幅が小さいため遅くなります。'});
@@ -30647,7 +30647,7 @@ function wounds(b, t, q, from, at) {
 }
 // A vehicle that cannot walk any more is a unit of its own where it stands (u.fixed): it takes no orders to move, does not turn, and fires at what comes into its arc. The platoon goes on without it.
 function leaveBehind(b, u, q) {
- logB(b, `${u.name}：1両が脚を失い、その場で撃ち続けます`, u.side);let v = u;
+ logB(b, `${u.name}：1両が脚部損傷で移動できなくなり、その場で射撃を続けます`, u.side);let v = u;
  if (u.n > 1 || u.pending > 0) {
   v = {...u, id: 'u' + b.nextId++, src: q.src || u.src, n: 1, n0: 1, pending: 0, aboard: 0, back: 0, off: 0, hp: u.hpEach, worn: 0, cd: [...u.cd], ammo: u.ammo.map((a, i) => Number.isFinite(a) ? Math.min(a, Math.ceil(a / (u.n + u.pending))/* those still to come have theirs */, u.prof.weapons[i].ammo * u.prof.weapons[i].count) : a), kills: 0, line: [q], wait: [], gone: [], form: {...newForm(), want: u.form.want}, heading: q.h};
   u.ammo = u.ammo.map((a, i) => Number.isFinite(a) ? a - v.ammo[i] : a);u.n--;u.n0--;u.line.splice(u.line.indexOf(q), 1);b.units.push(v);b.bodies = null;if (u.line.length === 1) alone(u);else if (u.line.length) refit(u);alone(v);

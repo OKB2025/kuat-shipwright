@@ -60,7 +60,7 @@ test('the shortage warning sends the user to the deck room and the seats, not to
     deck floor or place seats (was to make or enlarge a crew zone). */
  const s=mk(300),a=C.zoneSplit(s,1,0,240);C.zoneSetKind(s,a.ids[0],'storage');s.parts.push({id:s.nextId++,k:'gen',c:[265,0,0],d:20});const S=C.computeStats(s),w=S.warnings.find(w=>w.code==='habitation');
  assert.ok(S.crewCapacity<S.crew&&w,'short of crew');
- assert.match(w.text,/^甲板に割り当てた居住区画の容積から武装の配電路 .* m³ を除いた居住容積に、必要な乗員 .* 名.*のうち .* 名が住めません.*士官 .* 名（個室 .* 室、1 名 92.5 m³）のうち .* 名、下士官兵 .* 名（2 人部屋 .* 室、1 名 .* m³）のうち .* 名が不足。/);assert.match(w.text,/甲板の空きを増やす（部品・格納区画・貯蔵区画を減らす、船体を大きくする）か、座席を置くと乗れる人数が増えます。$/);
+ assert.match(w.text,/^甲板に割り当てた居住区画の容積から武装の配電路 .* m³ を除いた居住容積に、必要な乗員 .* 名.*のうち .* 名が住めません.*士官 .* 名（個室 .* 室、1 名 92.5 m³）のうち .* 名、下士官兵 .* 名（2 人部屋 .* 室、1 名 .* m³）のうち .* 名分の居住スペースが不足しています。/);assert.match(w.text,/甲板の空きを増やす（部品・格納区画・貯蔵区画を減らす、船体を大きくする）か、座席を置くと乗れる人数が増えます。$/);
  assert.doesNotMatch(w.text,/居住区（|乗員区画/);
  assert.deepEqual(JSON.parse(JSON.stringify(w.targets)),[{tab:'zones'},{part:'automation'}],'the zone editor and the automation part, no living-quarters part');
  const en=run('KSI18n').t(w.text);assert.match(en,/^The deck quarters, less .* m³ of weapon power conduits, cannot house .* of the .* crew needed .*: of .* officers \(single cabins .*, 92\.5 m³ each\) .* are short, of .* ratings \(two-berth rooms .*, .* m³ each\) .* are short\. /);assert.match(en,/Freeing up deck floor \(fewer parts, hangar or storage zones, or a larger hull\) or adding seats houses more\.$/);

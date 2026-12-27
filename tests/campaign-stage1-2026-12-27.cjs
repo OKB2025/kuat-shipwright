@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const cx=vm.createContext({console,performance});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(read(f),cx,{filename:f});
 const {C,R,D}=vm.runInContext('({C:Core,R:Rts,D:YardFleetData.designs})',cx),K=R.CAMPAIGN_OPENING.design;
-const p=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,`data/examples/${K}/prepared.json.gz`)))).profile,ship=()=>({key:K,name:'ドレッドノート級重巡洋艦',p,info:D[K].info});
+const p=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,`data/examples/${K}/prepared.json.gz`)))).profile,ship=()=>({key:K,name:'ドレッドノート級重クルーザー',p,info:D[K].info});
 const plain=v=>JSON.parse(JSON.stringify(v)),own=w=>[...w.units.values()].filter(u=>u.side===0),foe=w=>[...w.units.values()].filter(u=>u.side===1),group=w=>[...w.groups.values()].find(g=>g.side===0);
 const until=(w,f,max)=>{while(!f()&&w.time<max)R.step(w,1,100);return f();};
 const said=w=>w.events.map(e=>e.text).join('\n');
