@@ -13285,7 +13285,8 @@ Object.assign(root.KS_EN.terms,{
  "想定満載には機体・地上車両・ドロイド・人（兵員・航空隊・支援要員、1 名 {0} kg）・艦載機と車両の燃料・予備部品を足します。予備弾・ガス・物資は設計の質量にすでに入っています。質量の分からない航空機の規模は数えていません。": "Planned full adds the craft, the ground vehicles, the droids, the people (troops, air wing and support crew, {0} kg each), the craft and vehicle fuel and the spare parts. Spare rounds, gas and supplies are already in the design's mass. Craft scales without a mass are not counted.",
  "想定搭載に貯蔵区画が足りません：{0} {1} m³ 不足。艦載機と車両の燃料は満タン {2} 回、レーザーガスは満タン {3} 回、爆弾は {4} 回、ミサイルは {5} 回、魚雷は {6} 回の出撃分、地上部隊の物資と予備部品は {7} 日分です。": "The store zones are too small for the planned load: {0} {1} m³ short. Craft and vehicle fuel is for {2} full loads, laser gas for {3}, bombs for {4} sorties, missiles for {5}, torpedoes for {6}, ground force supplies and spare parts for {7} days.",
  "艦載機と車両の燃料（空き容積）": "Craft and vehicle fuel (free volume)",
- "車両とドロイドの予備部品（空き容積）": "Vehicle and droid spare parts (free volume)"
+ "車両とドロイドの予備部品（空き容積）": "Vehicle and droid spare parts (free volume)",
+ "空挺大隊戦闘団 9個の車両": "Vehicles of 9 Airborne Battalion Battlegroups"
  });
 })(typeof window!=='undefined'?window:globalThis);
 // </planned-vehicle-supplies-2026-12-27>
