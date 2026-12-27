@@ -13143,3 +13143,17 @@ Object.assign(root.KS_EN.terms,{
   "ブレードウィング（爆撃）": "Blade Wing (Bomber)"
  });
 })(typeof window!=='undefined'?window:globalThis);
+// <ball-gun-size-2026-12-27> A ball gun's size and the single ball ion cannon (docs/ball-gun-size-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "960TT 単装ボールイオン砲": "960 TT Single Ball Ion Cannon",
+ "960TT イオン単装球": "960 TT Single Ion Ball",
+ "960TT イオン単装球を設置": "Install 960 TT Single Ion Ball",
+ "240TT 4連装ボールイオン砲と同じ球状砲室に、4門分の口面積を1本にまとめた太く長い砲身を持つ960TTの単装イオン砲（2026-12-27）。固定台座の上で球体全体が旋回・俯仰する。大きくすると惑星から軌道の艦を撃つ軌道砲になる。": "A single 960 TT ion cannon: the ball gunhouse of the 240 TT quad with one long, thick barrel whose mouth has the area of all four. The whole ball turns and elevates on a fixed base. Made larger, it is an orbital gun that fires from a planet at ships above.",
+ "砲の大きさ": "Gun Size",
+ "球形砲の大きさ": "Ball Gun Size",
+ "{0} 倍 · 砲室の幅 {1} · 1 斉射 {2}": "{0}× · Gunhouse {1} Wide · {2} a Volley",
+ "球形砲は形を保ったまま大きくできます。威力・質量・費用と受けられる電力は大きさの3乗、乗員は2乗で増え、砲身が長くなる分だけ弾が速く遠くへ届きます。旋回は遅くなり、大きくした砲は全門を同時に撃ちます。": "A ball gun can be made larger with its shape as it is. Its shot, mass, cost and the power it can take grow with the cube of its size, its crew with the square, and its longer barrel throws the bolt faster and farther. It turns more slowly, and a gun made larger fires all its barrels at once."
+ });
+})(typeof window!=='undefined'?window:globalThis);
+// </ball-gun-size-2026-12-27>
