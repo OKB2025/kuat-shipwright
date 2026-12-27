@@ -28635,7 +28635,7 @@ function combatCtx(w, sys) {
 const JUDGED = '撃破認定';
 function exerciseJudge(w, sys, u, why) {
  if (!u) return false;const first = !u.judged;/* the rest of the step's fire may still be worked out on one already judged: it is made whole again, and told once */
- if (first) u.judged = {t: w.time, why: why || ''};
+ if (first) { u.judged = {t: w.time, why: why || ''}; if (w.exercise && w.victory?.timeLimit > 0) w.victory.timeLimit = Math.min(w.exercise.t0 + CAMPAIGN_OPENING.limit, w.time + EXERCISE.quiet); }
  // (a ship that has lost its power has its plant back too: nothing of it was real)
  u.dead = false;u.fate = null;delete u.fateHint;delete u.powerLossDisabled;u.fall = null;u.crash = null;u.noBridge = false;u.shieldRefill = null;
  u.mods = u.mods.map(() => 1);u.crew = u.p.crewMax ?? u.p.crewNeed ?? u.crew;C.combatInit(u);u.shield = 0;u.extra = null;
@@ -28649,7 +28649,17 @@ function exerciseCtx(w, sys) {
   ev: (u, text) => { if (!u.judged) blog(w, sys, `${u.name}：${/破壊|崩壊|誘爆|喪失|停止|火災|延焼/.test(text) ? '判定 ' : ''}${text}`, u); }};
 }
 // Whatever put a ship out by another way than the battle's own (a power loss seen outside it, a fall): judged as well.
-function exerciseSweep(w) { for (const u of w.units.values()) if (u.sys != null && (u.dead || u.out && !u.judged)) exerciseJudge(w, u.sys, u, u.dead ? '' : u.out); }
+// 2026-12-27 (user「キャンペーンにて、固まって動かない」) A ship without its engines or its main guns can no longer fight an exercise either: after EXERCISE.spent seconds so it is judged as well. The salvos
+// of the first minutes spend what the guns have stored, and what the reactor gives after that does not wear down a shield: two groups lay side by side until the time was up. For the same reason the time
+// runs out EXERCISE.quiet seconds after the last ship was judged; the strength left decides it (checkResult), as at the end of the whole time.
+const EXERCISE = Object.freeze({spent: 20, quiet: 120});
+function exerciseSweep(w) {
+ for (const u of w.units.values()) {
+  if (u.sys == null || u.judged && !u.dead) continue;if (u.dead || u.out) { exerciseJudge(w, u.sys, u, u.dead ? '' : u.out); continue; }
+  const L = C.fleetLoss(u), why = L.adrift ? '航行不能' : L.silent ? '主砲沈黙' : null;if (!why) { delete u.spentAt; continue; }
+  if (u.spentAt == null) u.spentAt = w.time;else if (w.time - u.spentAt >= EXERCISE.spent) exerciseJudge(w, u.sys, u, why);
+ }
+}
 // A ship lost for good: logged, counted, and its craft aboard lost with it.
 function shipLost(w, sys, u, text, ev) {
  if (u.cargo > 0) { const sp = w.sides[u.side]?.supply; if (sp) sp.lostTotal += u.cargo; u.cargo = 0; }   // v26 a supply ship takes its cargo with it
