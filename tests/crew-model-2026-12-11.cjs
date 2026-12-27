@@ -47,7 +47,9 @@ test('the hull\'s and the structures\' volume do not change the crew',()=>{
  assert.ok(S.crewRoles,'a ship has the role breakdown');
  // Larger structures draw more hotel power (K.hotelW per m³), so less is left for the guns: only the guns' charge (their share of the weapons'
  // budget, d.power × rc) changes, and the roles fed from it (damage control, support). Every other post is the same.
- for(const r of ['command','control','engineering','tanks','deckCrew','hatches'])near(G.crewRoles[r].n,S.crewRoles[r].n,1e-9,r);
+ for(const r of ['engineering','tanks','deckCrew','hatches'])near(G.crewRoles[r].n,S.crewRoles[r].n,1e-9,r);
+ // 2026-12-27 (expectation changed, user「乗員の数え方だけ直す」): command and control are 21% of the other posts now, so they follow the guns' charge too; was: the same.
+ for(const x of [G,S]){const R=x.crewRoles;rel(R.command.n+R.control.n,.21*['guns','engineering','tanks','deckCrew','hatches'].reduce((n,r)=>n+R[r].n,0),1e-9);}
  const mounts=x=>U.ship(C).fits.reduce((n,f)=>n+C.fitMountCrew(f),0);assert.equal(mounts(G),mounts(S));assert.ok(G.crewRoles.guns.n<=S.crewRoles.guns.n);
  const parts=sum(S.crewParts),fits=sum(S.crewFits),hatches=(U.ship(C).hatches.length)*M.hatch,b=parts+fits+hatches;
  rel(S.crewBase,Math.round(b*1.05*1.2),1e-4,'every person comes from a part, a fit or a hatch, with damage control and support');
@@ -63,6 +65,24 @@ test('the Dreadnought (all manual) needs 16,000 ±3%',()=>{
  /* the shipped example (assets/source/examples/dreadnaught), not the 12-10 test fixture. 2026-12-22 (expectation changed): it is the user's R37 file now (KUAT_Fleet_R37.zip), was the 12-11 version the 16,000 was given for; the total still holds (16,172), the posts follow the new parts. 2026-12-24 (expectation changed, #209, user「作例はこれを使って、統合艦橋も廃止。」): it is the user's R68 file of KUAT_Fleet_R69.zip now; 15,869 */
  const zlib=require('node:zlib'),fs=require('node:fs'),o=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/examples/dreadnaught.json.gz')))),S=C.computeStats(C.deserialize(o.design||o));assert.ok(S.crew>=16000*.97&&S.crew<=16000*1.03,`crew ${S.crew}`);
  const R=S.crewRoles;rel(R.command.n,1092,.01)/* 2026-12-24 #209: was 1249.86 (the R37 file); the R68 file has the 12-11 version's posts again */;rel(R.control.n,1098,.01);assert.ok(R.guns.n>0&&R.engineering.n>0&&R.tanks.n>0);rel(R.deckCrew.n,41.8,.02,'deck crew ≈42')/* was 56 (12-11 version) */;assert.equal(R.hatches.n,6,'one hatch, six controllers');assert.equal(ref().S.airWing,undefined,'a design carries no craft, so its crew holds no air wing');
+});
+
+// 2026-12-27 (user「乗員の数え方だけ直す」; docs/crew-command-share-2026-12-27.md): a ship's command and control posts are 21% of its other posts, divided by the
+// rooms' former figures; before, they grew with the rooms' volume (80 a 1,000 m³) and were three quarters of the crew of an Imperial I.
+const OTHERS=['guns','engineering','tanks','deckCrew','hatches'];
+test('a ship\'s command and control posts are 21% of its other posts, whatever the size of the rooms',()=>{
+ assert.equal(C.CREW_COMMAND_SHARE,.21);const {s,S}=ref(),R=S.crewRoles,others=R=>OTHERS.reduce((n,r)=>n+R[r].n,0);
+ assert.equal(C.isCraft(s),false);rel(R.command.n+R.control.n,others(R)*.21,1e-9);
+ // The rooms divide those posts by their former figures.
+ const cmd=s.parts.filter(p=>p.k==='command'&&S.crewParts[p.id]>0),w=p=>C.partCrewBase(s,p).n;assert.ok(cmd.length);for(const p of cmd)rel(S.crewParts[p.id]/w(p),S.crewParts[cmd[0].id]/w(cmd[0]),1e-9);
+ // All automated: the same share of the fewer other posts; one command room automated alone: the same total, more of it to the other rooms.
+ const a=U.ship(C);for(const x of [a,...a.parts,...a.fits,...a.hatches])x.crewProfile='automated';const A=C.computeStats(a).crewRoles;rel(A.command.n+A.control.n,others(A)*.21,1e-9);
+ const o=U.ship(C);o.parts.find(p=>p.id===cmd[0].id).crewProfile='automated';const O=C.computeStats(o);rel(O.crewRoles.command.n+O.crewRoles.control.n,R.command.n+R.control.n,1e-9);assert.ok(O.crewParts[cmd[0].id]<S.crewParts[cmd[0].id]);
+ // None without a room, a sensor or a fire-control room.
+ const none=U.ship(C);none.parts=none.parts.filter(p=>C.partCrewBase(none,p)?.role!=='command'&&C.partCrewBase(none,p)?.role!=='control');const N=C.computeStats(none).crewRoles;assert.equal(N.command.n+N.control.n,0);
+});
+test('a small craft\'s command and control posts stay by volume',()=>{
+ const s=C.newShip({L:20,W:8,H:4},'Craft');assert.equal(C.isCraft(s),true);s.parts.push({id:s.nextId++,k:'sensor',c:[10,2,0],d:3});const p=s.parts.at(-1),S=C.computeStats(s);near(S.crewParts[p.id],C.partCrewBase(s,p).n,1e-12);assert.ok(S.crewParts[p.id]>0);
 });
 
 test('the profile switch: every part automated takes fewer, and it is saved and read back',()=>{

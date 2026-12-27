@@ -92,9 +92,11 @@ test('in battle: shells on both sides: what gets through the near one is in the 
  const near2=only(profile(both({far:50})),4),outer=near2.surface.patches.find(r=>r.host==='p3'&&r.face==='stbd').center,c=shot(near2,outer,[0,0,-1],stop*1.5),d=shot(near2,outer,[0,0,-1],stop*4000);assert.ok(frame(c)<stop*1e-4,'nothing on the open way between them');assert.deepEqual(worn(c),['p2:body','p3:body']);assert.ok(left(d,4)<1);
 });
 
+// 2026-12-27 (setup changed; user「乗員の数え方だけ直す」): a tank stands amidships, as in the tests above. The control room was the ship's only post, and with the control
+// posts at 21% of the others it has no crew, so no quarters are made: nothing was left within the ship to stop the shot, and it came out through the far shell.
 test('in battle: the part that stands in the shell\'s opening is struck first, with more plating behind it as without',()=>{
  for(const behind of [false,true]){const s=ship({dens:RHO});C.placePart(s,'struct',[100,30,-40],[80,2,10],{form:'box'},false);C.setPartSolidArmor(s,3,RHO);if(behind)C.setPartFaceArmor(s,1,'stbd',3,RHO);
-  s.parts.push({id:4,k:'firecontrol',c:[100,30,39.5],d:4,room:[6,3,6],s:[6,3,6],placement:{mode:'direct'}});s.nextId=5;C.syncCompartments(s);const p=profile(s),q=p.surface.patches.find(r=>r.host==='p2'&&r.face==='stbd'),mi=p.modules.findIndex(m=>m.part===4);assert.ok(q.open?.some(o=>o.m===mi&&o.whole),'it goes through the whole shell');
+  s.parts.push({id:4,k:'firecontrol',c:[100,30,39.5],d:4,room:[6,3,6],s:[6,3,6],placement:{mode:'direct'}},{id:5,k:'fuel',c:[100,30,0],d:10});s.nextId=6;C.syncCompartments(s);const p=profile(s),q=p.surface.patches.find(r=>r.host==='p2'&&r.face==='stbd'),mi=p.modules.findIndex(m=>m.part===4);assert.ok(q.open?.some(o=>o.m===mi&&o.whole),'it goes through the whole shell');
   const e=C.armorStopTT(2*RHO)*.5,u=unit(p),got=C.surfaceHit(ctx({shot:e}),u,Array.from(q.center),e,'shot',false,[0,0,-1]);assert.equal(got,e);assert.equal(u.surfaceLastHit.via,mi);
   const v=shot(p,q.center,[0,0,-1],e);assert.ok(v.mods[mi]<1,'struck at half of what the shell stops, plating behind: '+behind);assert.ok(!worn(v).includes('p3:body'));}
 });
