@@ -5,7 +5,7 @@ const path=require('node:path'),assert=require('node:assert/strict'),{test}=requ
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{x,run}=require('./helpers/trial-page.cjs')(root),C=run('C'),D=run('YardFleetData'),J=v=>JSON.parse(JSON.stringify(v));
 const KEY='orbital_spaceport',port=D.designs[KEY]?.p,dice=seed=>()=>{seed=(seed*1664525+1013904223)>>>0;return seed/2**32;};
 const prof=k=>{if(D.designs[k])return D.designs[k].p;const c=D.blueprints[k].craft;return {name:c.name,len:c.dims[0],width:c.dims[1],height:c.dims[2],maxSpeed:c.craft.speed,accel:40,turnRate:.2,propulsion:{massKg:c.craft.mass*1000}};};
-const ships=['gozanti','chi_dropship','lambda_shuttle','zeta_carryall','sentinel_lander','munificent'].map(key=>({key,p:prof(key)}));
+const ships=['gozanti','chi_dropship','lambda_shuttle','zeta_carryall','sentinel_lander','munificent','rho_shuttle','kappa_shuttle','sheathipede_shuttle'].map(key=>({key,p:prof(key)}));
 
 test('the bundled port: a station by its class, sixteen berths, and no ship of a fleet',()=>{
  assert.ok(port,'bundled');assert.equal(port.cls.port,true);assert.equal(port.cls.station,true);assert.equal(C.portBerths(port).length,16);assert.equal(C.exampleFleetHidden(KEY),true);assert.equal(C.exampleFleetHidden('gozanti'),false);
@@ -79,6 +79,6 @@ test('hulls, rounds and the aim end at the port; the flown ship cannot go throug
  run('trial.P=args.A.O.slice();trial.V=[0,0,0];trial.warn="";for(let i=0;i<6;i++)trialPortHold(.05)');const by=run('trialPortPush(trial.P,trial.R,[800,200,450])');assert.ok(!by||C.len(by)<60,'pushed out');assert.equal(T.warn==='宇宙港に接触'||T.warn==='',true);assert.ok(C.len(C.sub(T.P,A.O))>200);
 });
 test('which designs fly: a table, by era, and every civil example without a row in it',()=>{
- const keys=e=>[...run(`patrolShips('${e}')`)].map(s=>s.key);assert.ok(keys('new').includes('civ:lambda_shuttle')&&keys('new').includes('gozanti'));assert.deepEqual(keys('old'),['gozanti']);
+ const keys=e=>[...run(`patrolShips('${e}')`)].map(s=>s.key);assert.ok(keys('new').includes('civ:lambda_shuttle')&&keys('new').includes('gozanti'));assert.ok(keys('old').includes('gozanti')&&keys('old').includes('civ:rho_shuttle')&&!keys('old').includes('civ:lambda_shuttle'));
  run(`YardFleetData.blueprints.t_civil={listing:{name:'Test Hauler｜x',faction:'civil',len:40,craft:true},craft:{dims:[40,20,10]}}`);try{assert.ok(keys('new').includes('civ:t_civil')&&keys('old').includes('civ:t_civil'));}finally{run('delete YardFleetData.blueprints.t_civil');}
 });

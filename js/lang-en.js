@@ -7461,6 +7461,8 @@ root.KS_EN={
   "砲を取り付け面に据え直す": "Seat the gun on its mounting surface",
   "部品の色を標準に戻す": "Reset Part Color",
   "砲の色を標準に戻す": "Reset Gun Color",
+  "扉の色": "Door Color",
+  "扉の色を標準に戻す": "Reset Door Color",
   "装甲板": "Armor Plate",
   "整備機器": "Maintenance Equipment",
   "追加模様なし": "No Additional Pattern",
@@ -12937,6 +12939,27 @@ Object.assign(root.KS_EN.terms,{
 });})(typeof window==="undefined"?globalThis:window);
 // </docking-clamps-2026-12-26>
 
+// <more-shuttles-2026-12-27>
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+"LAAT/i 低空強襲輸送艇":"LAAT/i Low Altitude Assault Transport",
+"LAAT/i 低空強襲輸送艇（輸送）":"LAAT/i Low Altitude Assault Transport (Transport)",
+"LAAT/c 低空強襲輸送艇・車両型":"LAAT/c Low Altitude Assault Transport (Carrier)",
+"LAAT/c 低空強襲輸送艇・車両型（輸送）":"LAAT/c Low Altitude Assault Transport (Carrier) (Transport)",
+"ニュー級攻撃シャトル":"Nu-class Attack Shuttle",
+"ニュー級攻撃シャトル（輸送）":"Nu-class Attack Shuttle (Transport)",
+"ロー級輸送シャトル":"Rho-class Transport Shuttle",
+"ロー級輸送シャトル（輸送）":"Rho-class Transport Shuttle (Transport)",
+"HMPドロイド・ガンシップ":"HMP Droid Gunship",
+"HMPドロイド・ガンシップ（戦闘）":"HMP Droid Gunship (Fighter)",
+"カッパ級シャトル":"Kappa-class Shuttle",
+"カッパ級シャトル（輸送）":"Kappa-class Shuttle (Transport)",
+"ドロッホ級移乗艇":"Droch-class Boarding Ship",
+"ドロッホ級移乗艇（輸送）":"Droch-class Boarding Ship (Transport)",
+"シーシピード級輸送シャトル":"Sheathipede-class Transport Shuttle",
+"シーシピード級輸送シャトル（輸送）":"Sheathipede-class Transport Shuttle (Transport)"
+});})(typeof window==="undefined"?globalThis:window);
+// </more-shuttles-2026-12-27>
+
 // <three-armies-2026-12-26> The armies of three factions (docs/three-armies-2026-12-26.md).
 (function(root){
  Object.assign(root.KS_EN.messages,{
@@ -13118,6 +13141,9 @@ Object.assign(root.KS_EN.terms,{
  "軌道宇宙港": "Orbital Spaceport",
  "宇宙港 · {0} km · 停泊 {1} 隻": "Spaceport · {0} km · {1} Berthed",
  "パトロール記録　民間船 {0} 隻（現在 {1} 隻、停泊 {2} 隻） · 交戦 {3} 回 · 撃退 {4} · 敵艦撃沈 {5} · 射撃 {6} 発 / 命中 {7}{8}": "Patrol Log: Civilian Vessels {0} ({1} Present, {2} Berthed) · Engagements {3} · Repelled {4} · Enemy Ships Destroyed {5} · Shots {6} / Hits {7}{8}",
+ "ロー級": "Rho-class",
+ "カッパ級": "Kappa-class",
+ "シーシピード級": "Sheathipede-class",
  "ラムダ級": "Lambda-class",
  "ゼータ級": "Zeta-class",
  "カイ級": "Chi-class",
