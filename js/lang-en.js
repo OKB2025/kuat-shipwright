@@ -12988,6 +12988,8 @@ Object.assign(root.KS_EN.terms,{
  "第2擲弾中隊": "2nd Grenadier Company",
  "随伴火器隊": "Escort Guns",
  "装甲大隊": "Armor Battalion",
+ "砲兵": "Artillery",
+ "連隊砲兵隊": "Regimental Artillery Battery",
  "装甲強襲戦車隊": "Assault Tank Troop",
  "ヘイルファイア隊": "Hailfire Troop",
  "ホーミング・スパイダー隊": "Homing Spider Troop",

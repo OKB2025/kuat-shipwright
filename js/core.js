@@ -30171,7 +30171,7 @@ const SKY_GUNS = Object.freeze({broadsword_mavr_aa: 2});
 // The type's profile with the design's own figures in it: its guns, plating, size and gait (Core.groundRecord). A gun's rate goes by its cycle as a type's does (.25 a second at one shot a second, .5 at the most).
 function designProfile(s, m) {
  const g = m.g, D = DRIVES[s.drive], cap = 1.4;
- const weapons = g.guns.map(q => { const b = {pen: q.pen, e: q.kt > 0 ? Math.cbrt(q.kt * (q.bolts || 1) / 118.28) : 0};return {k: q.ammo ? 'store' : q.ion ? 'ion' : 'claser', scale: 1, name: q.name, short: q.name, tt: q.ion ? 0 : (q.kt || 0) / 1e9, bolts: q.bolts || 1, pen: q.pen, dmg: q.dmg, range: q.range, rof: r2(q.ammo ? .1 : clamp(.25 / q.cycle, q.cycle > 5 ? .004 : .05/* 2026-12-27 a beam or a railcannon may take a minute */, .5)), ai: r2(q.ion ? .1 : q.ammo ? .8 : gunOnMen(b)), aa: q.ammo ? 0 : C.FITS.claser.aa, ion: !!q.ion, ammo: q.ammo || 0, mw: 0, mass: 0, cost: 0, count: q.n, mount: 'turret'}; });
+ const weapons = g.guns.map(q => { const b = {pen: q.pen, e: q.kt > 0 ? Math.cbrt(q.kt * (q.bolts || 1) / 118.28) : 0};return {k: q.ammo ? 'store' : q.ion ? 'ion' : 'claser', scale: 1, name: q.name, short: q.name, tt: q.ion ? 0 : (q.kt || 0) / 1e9, bolts: q.bolts || 1, pen: q.pen, dmg: q.dmg, range: q.range, rof: r2(q.ammo ? .1 : clamp(.25 / q.cycle, q.cycle > 5 ? .004 : .05/* 2026-12-27 a beam or a railcannon may take a minute */, .5)), ai: r2(q.ion ? .1 : q.ammo ? .8 : gunOnMen(b)), aa: q.ammo ? 0 : C.FITS.claser.aa, ion: !!q.ion, ammo: q.ammo || 0, mw: 0, mass: 0, cost: 0, count: q.n, mount: 'turret', ...(q.lob?.[0] > 0 && q.mps > 0 ? {lob: q.lob, mps: q.mps, ...(q.elev > 0 ? {elev: q.elev} : {})} : {})/* 2026-12-27 it can throw its shells over what is in the way (LOB) */}; });
  // 2026-12-27 (stage C) Against aircraft a vehicle without legs stays what its type was, shared out over the guns of the design: a gun fixed in a hull does not point at the sky, and its record does not say which one turns up (a speeder with four barrels counted for more than a tank).
  // 2026-12-27 (docs/army-doctrine-2026-12-27.md) One without a type in the table: about what the types have of theirs (★ the AAT's, MTT's, TX-130's and the Hailfire's come to half of their guns), and a turret made for the purpose twice its guns.
  const sky = weapons.reduce((n, w) => n + w.count * w.aa, 0), aim = s.firepower?.aa > 0 ? s.firepower.aa : sky * (SKY_GUNS[m.ref] ?? .5);if (!D.legs && sky > 0) for (const w of weapons) w.aa *= aim / sky;
@@ -30486,6 +30486,7 @@ function moveLand(b, u, dt) {
  else if (o.type === 'capture') { const ob = b.map.objectives[o.obj];if (ob) to = [ob.pos[0] + (o.off?.[0] || 0), ob.pos[1] + (o.off?.[1] || 0)];stop = 15; }
  else if (o.type === 'attack') { const t = b.units.find(x => x.id === o.target);if (!t || !onField(t)) { u.order = {type: 'hold'};if (sd.assist) u.byHand = false;return; }
   const seen = sd.vis.has(t.id), d = hyp(t.pos[0] - u.pos[0], t.pos[1] - u.pos[1]);
+  if (seen && u.kind === 'veh' && lobGuns(u).some(i => lobWay(u.prof.weapons[i], d))) return;/* 2026-12-27 it reaches it from where it stands (lobFire) */
   if (seen && d <= reachOf(u, t) && los(b, u.pos, t.pos, u.eye, t.eye)) { to = swift(u) && !b.units.some(q => q.in === u.id && q.n > 0) ? swiftWay(b, u, t, d) : null;if (!to) { turnTo(u, Math.atan2(t.pos[1] - u.pos[1], t.pos[0] - u.pos[0]), dt); return; } }else to = seen ? t.pos : sd.seen.get(t.id)?.pos || t.pos; }
  const K = goer(b, u), gk = to ? navOf(to[0], to[1]) : -1;
  if (to && (u.pathTo !== gk || !u.path)) { u.pathTo = gk;u.goal = fitTo(K, to, u.pos);u.path = wayTo(b, u.shade/* 2026-12-26 round what is known of the enemy (shade) */ ? {go: u.shade, pos: u.pos} : u, u.goal);u.stuck = 0;u.nigh = null;if (!u.path) { u.path = [];u.goal = [...u.pos];u.noway = true; }else u.noway = false; }
@@ -30795,6 +30796,7 @@ const ARMIES = {
   ['第3戦列大隊', [13, 14, 15, 16, 17, 18].map(i => [`第${i}戦列中隊`, 112, 0, 'b1', {}])],
   ['擲弾大隊', [['第1擲弾中隊', 56, 0, 'b2', {}], ['第2擲弾中隊', 56, 0, 'b2', {}], ['随伴火器隊', 0, 0, null, {dsd1: 8, droideka: 8}]]],
   ['装甲大隊', [['装甲強襲戦車隊', 0, 0, null, {aat: 16}], ['ヘイルファイア隊', 0, 0, null, {ig227: 4}], ['ホーミング・スパイダー隊', 0, 0, null, {og9: 16}/* 2026-12-27 (stage C) ★ what bores through a heavy walker's side */]]],
+  ['砲兵', [['連隊砲兵隊', 0, 0, null, {}, false, 4/* 2026-12-27 ★ so many pieces (artilleryOf) */]]],
   ['連隊本部', [['戦術ドロイド本部', 0, 0, null, {mtt: 1}, true]]]]},
  republic: {base: 'republic', way: 'raid', name: '特殊作戦任務部隊', craft: ['laat_i_gunship', 'laat_c_carrier']/* 2026-12-27 by gunship, a platoon in each and a walker or a tank under each carrier, not all in one hold */, air: 12, groups: 1.7/* ★ as above */, flown: 1.3/* ★ so many are flown in for an attack */, battalions: [
   ['コマンドー隊', [['コマンドー分隊群', 96, 12, 'commando', {}]]],
@@ -30809,8 +30811,11 @@ const teamsOf = c => { const n = Math.floor(c.troops), t = Math.floor(c.team || 
 // The groups a faction can raise, its own first; any side may lead one of another's.
 const armiesOf = faction => { const f = R.factionBase(faction);return Object.keys(ARMIES).sort((p, q) => (ARMIES[q].base === f) - (ARMIES[p].base === f)); };
 const armyOf = (faction, key) => ARMIES[Object.hasOwn(ARMIES, key) ? key : R.factionBase(faction)] || null;
+// 2026-12-27 The artillery of a faction: the designs of its vehicles whose main gun throws its shells (LOB), whichever there are, the player's own too. A company with a number of pieces (the last of its row) gets them from these in turn; with none there is no such company.
+const artilleryOf = faction => Object.entries(R.VEHICLES).filter(([k, v]) => v.ground && v.side === R.factionBase(faction) && artilleryDesign(v.ground)).map(([k]) => k).sort(), artilleryDesign = g => { const m = g.guns.reduce((a, q) => !a || q.dmg * q.n > a.dmg * a.n ? q : a, null);return m?.lob?.[0] > 0 && m.mps > 0; };
+function pieces(faction, n) { const l = artilleryOf(faction), out = {};for (let i = 0; l.length && i < n; i++) out[l[i % l.length]] = (out[l[i % l.length]] || 0) + 1;return out; }
 function makeArmy(faction, key = null, name = null) {
- const A = armyOf(faction, key);if (!A) return null;
+ let A = armyOf(faction, key);if (!A) return null;if (A.battalions.some(([, cs]) => cs.some(c => c[6]))) A = {...A, battalions: A.battalions.map(([n, cs]) => [n, cs.map(c => c[6] ? [c[0], c[1], c[2], c[3], {...c[4], ...pieces(A.base, c[6])}, c[5]] : c).filter(c => c[1] > 0 || Object.keys(c[4]).length)]).filter(([, cs]) => cs.length)};
  return {name: name || A.name, faction, army: A.way, battalions: A.battalions.map(([n, cs]) => ({name: n, companies: cs.map(([m, troops, team, men, vehicles, hq]) => ({type: troops ? 'infantry' : 'armor', name: m, troops, vehicles: {...vehicles}, ...(team ? {team} : {}), ...(men ? {men} : {}), ...(hq ? {hq: true} : {})}))}))};
 }
 // ---------- the kinds of battle (2026-12-27, user「強襲や斬首作戦では共和国が強く、通常の正面戦闘では帝国が強く／平地での単純な押し込み、物量はCIS」; docs/ground-missions-2026-12-27.md) ----------
@@ -31149,7 +31154,7 @@ function createBattle(cfg) {
  // Defenders stand round the objectives (strongpoints on them); a side without lift starts in its landing zone.
  for (const sd of b.sides) {
   const own = b.units.filter(u => u.side === sd.id);
-  if (sd.role === 'defend') own.forEach((u, k) => { if (!(u.n > 0) && u.pending > 0 && sd.column) return;const o = map.objectives[b.goal?.kind === 'behead' && u.hq ? b.goal.obj : u.obj ?? k % 3], a = rand() * Math.PI * 2, r = u.kind === 'fort' ? u.ring || 0 : 90 + rand() * 160; if (u.at) { u.pos = u.at;delete u.at; }else place(b, u, b.open && u.kind !== 'fort' ? frontPlace(map, k, own.length, u, rand) : [o.pos[0] + Math.cos(a) * r, o.pos[1] + Math.sin(a) * r]); u.home = o.id; u.landed = true; u.order = {type: 'capture', obj: o.id}; u.dig = u.kind === 'inf' ? .6 : .3; });
+  if (sd.role === 'defend') own.forEach((u, k) => { if (!(u.n > 0) && u.pending > 0 && sd.column) return;const o = map.objectives[b.goal?.kind === 'behead' && u.hq ? b.goal.obj : u.obj ?? k % 3], a = rand() * Math.PI * 2, r = u.kind === 'fort' ? u.ring || 0 : 90 + rand() * 160; if (u.at) { u.pos = u.at;delete u.at; }else place(b, u, artillery(u) ? [clamp(o.pos[0] + Math.cos(a) * 2 * r, 60, MAP.W - 60), LOB.back]/* 2026-12-27 behind the others */ : b.open && u.kind !== 'fort' ? frontPlace(map, k, own.length, u, rand) : [o.pos[0] + Math.cos(a) * r, o.pos[1] + Math.sin(a) * r]); u.home = o.id; u.landed = true; u.order = {type: 'capture', obj: o.id}; u.dig = u.kind === 'inf' ? .6 : .3; });
   else if (!sd.lift) own.forEach((u, k) => { if (u.n > 0) { place(b, u, lzPoint(b, sd, k)); u.landed = true; } });
   sd.initial = own.reduce((s, u) => s + unitValue(u, u.n0 - (u.off = u.back || 0)), 0);/* u.off: those without a seat count once they come */
  }
@@ -31405,13 +31410,55 @@ function fromPlace(t, at) {
  const m = new Map();for (const q of t.line) { const s = q.src, k = s ? [s.ri, s.bi, s.ci].join('/') : q.e/* no regiment: as it was entered */, d = far([q.x, q.y]);if (!(m.get(k) <= d)) m.set(k, d); }return [...m.values()];
 }
 function burst(b, s) {
- const K = SUPPORT, shot = {...C.groundBolt(K.shotTT), ion: false, tt: K.shotTT};b.fx.push({t: b.time, at: [...s.at], k: 'n', side: s.side});
+ const S = SUPPORT, z = s.wide || 1/* 2026-12-27 a howitzer's shell (lobFire): its own strike, as wide as its power has it */, K = z === 1 ? S : {men: S.men, menM: S.menM * z, blast: S.blast * z, shock: S.shock * z}, shot = s.shot || {...C.groundBolt(S.shotTT), ion: false, tt: S.shotTT}, by = s.by ? b.units.find(u => u.id === s.by) : null;b.fx.push({t: b.time, at: [...s.at], k: 'n', side: s.side, ...(z === 1 ? {} : {wide: z})});
  for (const t of [...b.units]/* one that loses a leg becomes a unit of its own */) {
-  if (!onField(t)) continue;const d = hyp(t.pos[0] - s.at[0], t.pos[1] - s.at[1]), from = d > 1 ? s.at : [t.pos[0], t.pos[1] - 1];
+  if (!onField(t)) continue;const was = t.n, d = hyp(t.pos[0] - s.at[0], t.pos[1] - s.at[1]), from = d > 1 ? s.at : [t.pos[0], t.pos[1] - 1];
   if (t.kind === 'inf') { if (d < K.menM) fell(b, t, killInf(b, t, sround(b, K.men * (t.rank ? RANK.bomb : 1) * coverOf(b, t) * (1 - d / K.menM))), from); }
-  else { const k = fromPlace(t, s.at).reduce((n, v) => n + Math.max(0, 1 - Math.max(0, v - Math.max(t.prof.dims[0], t.prof.dims[1]) / 2) / K.blast), 0);if (k > 0) hitVehicle(b, t, shot, from, k, t.body ? s.at : from, [STRIKE.dive[0] * Math.cos(s.dir), STRIKE.dive[1], STRIKE.dive[0] * Math.sin(s.dir)]); }
+  else { const k = fromPlace(t, s.at).reduce((n, v) => n + Math.max(0, 1 - Math.max(0, v - Math.max(t.prof.dims[0], t.prof.dims[1]) / 2) / K.blast), 0);if (k > 0) hitVehicle(b, t, shot, from, k, t.body ? s.at : from, s.way || [STRIKE.dive[0] * Math.cos(s.dir), STRIKE.dive[1], STRIKE.dive[0] * Math.sin(s.dir)]); }
+  if (by && t.side !== s.side && t.n < was) by.kills += was - t.n;
  }
  KEEP_DOWN(b, s.at, K.shock);
+}
+// ---------- fire at what the gunners do not see (2026-12-27, docs/ground-indirect-2026-12-27.md) ----------
+// Any gun whose design can throw its shell (weapon.lob: [the farthest, the nearest] m, mps its greatest speed; elev: how far up its mount turns, degrees) fires over hills and woods at whatever any of its side sees, by the way the shell flies and not
+// by a list of vehicles. steep: the angle it is thrown at where it may choose, up: the most ★ (Core.CRAFT_SHELL.maxElev). The shell comes down about the place where the target stood when it was fired: lay m and per of the distance ★ for the gun, seen m ★ for
+// what the one who sees it tells, which grows less with each volley at a target that has not moved off (near m). clear ★: so far from a friend, over the reach of the burst. wide: the burst grows by the cube root of its power over a ship's shot (SUPPORT), to most ★.
+const LOB = Object.freeze({steep: 60, up: 75, g: 9.80665, lay: 10, per: .004, seen: 40, learn: .55, near: 60, clear: 60, most: 2, back: 200});
+// How a gun throws a shell d metres: {v: m/s, th: angle, T: s in the air}; null: too near or too far.
+function lobWay(w, d) {
+ if (!(w?.lob?.[0] > 0) || !(w.mps > 0) || !(d > 0)) return null;const V2 = LOB.g * w.lob[0], top = Math.min(w.elev > 0 ? w.elev : LOB.up, 85) * RAD, low = LOB.g * (w.lob[1] || 0) / Math.sin(2 * LOB.up * RAD)/* the least it is thrown with, squared */;
+ let th = Math.min(LOB.steep * RAD, top), v2 = LOB.g * d / Math.sin(2 * th);
+ if (v2 > V2) { v2 = V2;const s = LOB.g * d / v2;if (s > 1) return null;th = (Math.PI - Math.asin(s)) / 2;if (th > top) th = Math.asin(s) / 2;if (th > top) return null; }
+ else if (v2 < low) { v2 = low;th = (Math.PI - Math.asin(LOB.g * d / v2)) / 2;if (th > top + 1e-9) return null; }
+ const v = Math.sqrt(v2);return {v, th, T: 2 * v * Math.sin(th) / LOB.g};
+}
+const lobWide = w => clamp(Math.cbrt((w.tt > 0 ? w.tt * (w.bolts || 1) : SUPPORT.shotTT) / SUPPORT.shotTT), .3, LOB.most);
+// Its shells are for the most part what it is there for: artillery, which the AI keeps behind the others (leadGuns).
+const lobGuns = u => u.kind !== 'veh' ? [] : u.prof.weapons.flatMap((w, i) => w.lob && (!u.body || gunsUp(u, i) > 0) && u.ammo[i] > 0 ? [i] : []);
+const artillery = u => { if (u.kind !== 'veh') return false;const W = u.prof.weapons, m = W.reduce((a, w) => w.dmg * w.count > a.dmg * a.count ? w : a, W[0]);return !!m?.lob && lobGuns(u).length > 0; };
+// The enemy for a gun that throws: seen by any of its side, in reach of the throw, no friend about it. What stands still, stands close together or is dug in first.
+function pickLob(b, u, w) {
+ const sd = b.sides[u.side], o = u.order.type === 'attack' ? u.order.target : null, foes = foesOf(b, sd), safe = LOB.clear + SUPPORT.blast * lobWide(w);let best = null, bs = 0;
+ for (const e of foes) {
+  if (!(e.n > 0) || e.P?.blade && e.id !== o) continue;const d = hyp(e.pos[0] - u.pos[0], e.pos[1] - u.pos[1]);if (!lobWay(w, d)) continue;
+  let s = 0;for (const q of foes) if (q.n > 0 && hyp(q.pos[0] - e.pos[0], q.pos[1] - e.pos[1]) < SUPPORT.blast * lobWide(w)) s += (q.kind === 'inf' ? q.n / 20 : q.kind === 'fort' ? 4 : q.n * 2) * (q.moving ? .25 : 1);
+  if (e.id === o) s += 1e3;if (s <= bs || b.units.some(q => q.side === u.side && onField(q) && hyp(q.pos[0] - e.pos[0], q.pos[1] - e.pos[1]) < safe + LOB.per * d)) continue;bs = s;best = e;
+ }
+ return best;
+}
+// One volley of weapon i of u: a shell for each of its guns.
+function lobFire(b, u, w, i, guns) {
+ if (u.moving) return false;const t = pickLob(b, u, w);if (!t) return false;const dx = t.pos[0] - u.pos[0], dy = t.pos[1] - u.pos[1], d = hyp(dx, dy), a = Math.atan2(dy, dx), arc = arcOf(u, w) * RAD / 2;
+ if (Math.abs(angleOff(a - u.heading)) > arc) { if (u.fixed) return false;if (u.face == null) u.face = a;return true; }
+ const p = lobWay(w, d), L = u.lay?.t === t.id && hyp(u.lay.at[0] - t.pos[0], u.lay.at[1] - t.pos[1]) < LOB.near ? u.lay : null, n = L ? L.n : 0, sigma = LOB.lay + LOB.per * d + LOB.seen * Math.pow(LOB.learn, n), shots = Math.min(u.ammo[i], guns), wide = lobWide(w);
+ u.lay = {t: t.id, at: [...t.pos], n: n + 1};u.cd[i] = 1 / Math.max(.004, w.rof);if (Number.isFinite(u.ammo[i])) u.ammo[i] -= shots;const shot = {pen: w.pen, dmg: w.dmg, ion: !!w.ion, tt: w.tt, bolts: w.bolts || 1}, way = [Math.cos(p.th) * Math.cos(a), -Math.sin(p.th), Math.cos(p.th) * Math.sin(a)];
+ for (let k = 0; k < shots; k++) { const r = sigma * Math.sqrt(-2 * Math.log(1 - b.rand())), h = b.rand() * Math.PI * 2, t0 = b.time + k * .4;(b.shells ||= []).push({side: u.side, by: u.id, dir: a, at: [t.pos[0] + Math.cos(h) * r, t.pos[1] + Math.sin(h) * r], t0, t: t0 + p.T, shot, wide, way, lob: {a: [...u.pos], th: p.th, v: p.v}}); }
+ b.fx.push({t: b.time, a: [...u.pos], z: [u.pos[0] + Math.cos(a) * 30, u.pos[1] + Math.sin(a) * 30], k: 'm', side: u.side, u: u.id, w: i, n: shots, th: p.th});return true;
+}
+// The AI's artillery stays behind: near the edge its side came from, and fires from there.
+function leadGuns(b, sd, list) {
+ const y = sd.role === 'attack' ? MAP.H - LOB.back : LOB.back;
+ for (const u of list) { u.pace = 0;if (u.order.type === 'move' && u.rear) continue;if (!u.rear && Math.abs(u.pos[1] - y) > 150) { u.rear = true;u.order = {type: 'move', to: [u.pos[0], y]};continue; }u.rear = true;if (u.order.type !== 'hold') u.order = {type: 'hold'}; }
 }
 // A low pass of n fighters with their lasers over a vehicle or a position.
 function strafe(b, sd, e, n, craft) {
@@ -31701,7 +31748,7 @@ function fireUnit(b, u, dt) {
   return;
  }
  u.prof.weapons.forEach((w, i) => {
-  if (u.cd[i] > 0 || !(u.ammo[i] > 0)) return;const guns = gunsUp(u, i);if (!(guns > 0)) return;let on = null;const t = pick(b, u, w.range, w.pen >= 15 || w.ion ? 'at' : 'ai', w);if (!t) return;let hits = 0;
+  if (u.cd[i] > 0 || !(u.ammo[i] > 0)) return;const guns = gunsUp(u, i);if (!(guns > 0)) return;let on = null;const lob = w.lob && b.map.land, want = w.pen >= 15 || w.ion ? 'at' : 'ai';let t = pick(b, u, lob ? Math.min(w.range, w.lob[1])/* what is too near to throw at, straight */ : w.range, want, w);if (lob && !t) { if (lobFire(b, u, w, i, guns)) return;t = pick(b, u, w.range, want, w); }if (!t) return;let hits = 0;
   // Launchers (with magazines) keep their rounds for vehicles and strongpoints.
   if (w.ammo && t.kind === 'inf' && u.ammo[i] < w.ammo * w.count * u.n0 * .5) return;
   u.cd[i] = 1 / Math.max(.05, w.rof);const d = hyp(t.pos[0] - u.pos[0], t.pos[1] - u.pos[1]), acc = clamp(.55 * Math.exp(-d / 700), .03, .55) * accMove * sup;
@@ -31771,6 +31818,7 @@ function think(b, sd) {
  const mine = b.units.filter(u => u.side === sd.id && onField(u) && u.kind !== 'fort' && !u.fixed && !u.lift/* on its way to a craft (pickUp) */ && (sd.ai || !u.byHand)), objs = b.map.objectives, vis = b.units.filter(e => sd.vis.has(e.id) && onField(e) && !e.P?.blade/* 2026-12-27 nobody is sent after one person */);
  // 2026-12-27 Taken by surprise: those that are not at the place that is struck stay where they are for a while (they fire at what they see).
  if (b.surprise && sd.role === 'defend') { if (b.alarm == null && vis.length) { b.alarm = b.time;logB(b, `${sd.name}：奇襲を受けた`, sd.id); }if (b.alarm == null || b.time < b.alarm + b.surprise) { const g = goalOf(b);for (let i = mine.length - 1; i >= 0; i--) { const u = mine[i];if (hyp(u.pos[0] - g.pos[0], u.pos[1] - g.pos[1]) > 450) { if (u.order.type !== 'hold') halt(u);mine.splice(i, 1); } } } }
+ if (b.map.land) { const guns = mine.filter(artillery);if (guns.length && guns.length < mine.length) { leadGuns(b, sd, guns);for (const u of guns) mine.splice(mine.indexOf(u), 1); } }
  if (b.map.land && sd.way) lead(b, sd, mine, vis);
  else if (b.map.land) thinkLand(b, sd, mine, vis);
  else if (sd.role === 'attack') {
@@ -32002,7 +32050,7 @@ const landingAt = (w, sys) => (w.landings || []).filter(L => L.sys === sys).slic
 // What is asked from outside about a battle (or a map) is worked out on its own field.
 const onField_ = f => typeof f !== 'function' ? f : function (x, ...a) { const m = x?.map?.W ? x.map : x?.W && x?.t ? x : null;if (m) inField(m);return f(x, ...a); };
 const ALL = {VD_FORMAT, VD_VERSION, PLATFORMS, DRIVES, BODY_FORMS, MOUNTS, VWEAPONS, VD_LIMITS, VD_K, EXAMPLE_KEYS, normalizeVehicleDesign, groundWeapon, vehicleStats, exampleDesign, vehicleKey, registerVehicleDesign, vehicleProfile,
- recordsFor, MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
+ recordsFor, LOB, lobWay, artillery, artilleryOf, MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
  DRILL_STEPS, drillConfig, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, SWIFT, aside, FLIGHT, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, makeArmy, clashConfig, armyFor, SITES, WAVE, HOP, MEN_NAME, MISSIONS, DEEP, RANK, RAID, JEDI, INFANTRY, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyOver, garrisonLeft, SUPPORT, supportOver, supportShip, holdFor, landNow, bombard, shipGone, shipAway};
 for (const k of Object.keys(ALL)) if (k !== 'makeMap' && k !== 'createBattle') ALL[k] = onField_(ALL[k]);
 ALL.makeMap = (seed, kind) => { inField(null);return makeMap(seed, kind); };ALL.FIELD = FIELD;return ALL;

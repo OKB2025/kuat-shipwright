@@ -85,6 +85,12 @@ test('a shot of a ship overhead comes out of the sky by the battle’s clock and
  const high=()=>C.len(trial.bolts[0].pos)-flight.RADIUS;const top=high();assert.ok(top>.85*run('GD.SUPPORT.altM'),'from where the ship stands');run('gs.time=(sh.t0+sh.t)/2');assert.equal(run('gsShell(trial.bolts[0])'),true);const mid=high();assert.ok(Math.abs(mid/top-.5)<.04,'half way after half the time: '+mid);
  const to=plain(run('gsMap(trial.bolts[0].to)'));near(to[0],1400,1);near(to[1],700,1);run('gs.time=sh.t+.1');assert.equal(run('gsShell(trial.bolts[0])'),false);assert.equal(run('fxCount.fxBlast'),1);trial.bolts=[];b.shells=[];run('gsShells()');assert.equal(trial.bolts.length,0);run('gsClose()');
 });
+// 2026-12-27 (docs/ground-indirect-2026-12-27.md)
+test('a shell that is thrown goes up from its gun and comes down where the battle says',()=>{
+ const b=x.b=battle(8);run('GD.start(b);gsOpen(b);gsCount();fxCount.fxBlast=0');x.sh={side:0,by:'u1',dir:0,at:[2400,700],t0:b.time,t:b.time+20,wide:1.5,lob:{a:[600,700],th:1,v:120}};b.shells=[x.sh];trial.bolts=[];run('gs.time=sh.t0;gsShells();gsShells()');assert.equal(trial.bolts.length,1);
+ const at=k=>{x.k=k;run('gs.time=sh.t0+(sh.t-sh.t0)*k');assert.equal(run('gsShell(trial.bolts[0])'),true);return {p:plain(run('gsMap(trial.bolts[0].pos)')),h:C.len(trial.bolts[0].pos)-flight.RADIUS};},a=at(0),m=at(.5),z=at(.999);near(a.p[0],600,2);near(m.p[0],1500,2);near(z.p[0],2400,4);near(m.h-(a.h+z.h)/2,9.80665*400/8,12);
+ run('gs.time=sh.t+.1');assert.equal(run('gsShell(trial.bolts[0])'),false);assert.equal(run('fxCount.fxBlast'),1);trial.bolts=[];b.shells=[];run('gsClose()');
+});
 test('until the craft come the view looks at what the ships fire at, one place after the other, and leaves it to a hand that moves it',()=>{
  const b=x.b=battle(8);run('GD.start(b)');b.support={side:0,ships:[{id:'s',name:'S',guns:1,sigma:140,fall:19}],busy:0,strike:0,cover:0,craft:{}};b.sides[0].hold=b.time+180;const rebel=b.units.find(u=>u.side===1),fort=(id,pos)=>({...rebel,id,kind:'fort',key:'fort',n:1,n0:1,pending:0,landed:true,pos});b.units.push(fort('f1',[700,500]),fort('f2',[2300,600]));
  run('gsOpen(b)');const T0=b.time,shot=(at,t)=>({side:0,ship:'s',dir:1,at,t0:T0,t:T0+t}),look=(t,s=4)=>{x.t=T0+t;x.s=s;run('gs.time=t;for(let i=0;i<s*30;i++)gsCamera(1/30)');return plain(run('gs.focus'));},by=(q,p,t)=>assert.ok(Math.hypot(q[0]-p[0],q[1]-p[1])<12,`${t}: ${q}`),still=look(0);
