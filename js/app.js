@@ -9535,7 +9535,7 @@ function trialCruiseHTML(u){
 }
 function trialReset(){
  const flown=trial.fly?trialFlyRestore():false;if(flown)setTimeout(()=>{if(trial.on)trialHudRemount();},0);
- trial.sky=null;trial.skyNow=undefined;trial.skySide=0;trial.resetGen=(trial.resetGen||0)+1;trial.planetBlast=null;trial.planetGone=null;
+ trial.sky=null;trial.skyNow=undefined;trial.skySide=0;trial.skyIn=false;trial.skyHits=null;trial.resetGen=(trial.resetGen||0)+1;trial.planetBlast=null;trial.planetGone=null;
  if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{controlBrake:false,controlSpeed:null,recoilAt:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,drive:null,pedal:null,pad:null,level:false,t:0,last:0,scrapeT:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],dying:[],puffs:[],shocks:[],blasts:[],booms:[],wounds:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null,air0:0,low:false,fell:0,land:null,chart:null,ruins:null,cityThru:null,field:trial.ground?{u:pose.P[0],v:pose.P[2],r:trialFieldR()}:null});if(typeof wreckSweep==='function')wreckSweep();if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
  trial.rec={top:0,accel:null,run:null,turn:null,turnSpeed:0};trial.gun={shots:0,hits:0,kills:0,missiles:0};for(const l of trial.launchers){l.reload=0;l.queue=0;l.next=0;if(l.ammo0!=null)l.ammo=l.ammo0;}
  // The charging banks start full; their size is one volley per gun (more where a gun stores extra salvos).
@@ -10764,7 +10764,7 @@ function trialLoop(now){
  // The stars stretch around the direction of travel; the tunnel covers them.
  const j=trial.jump,dir=j?.dir||trialCol(trial.R,0),hk=trialTunnelK(j);
  const hyper=tunnel?{dir,time:j.t,k:hk}:null,sky={dir,s:trialStreak(),k:1};
- if(view.draw({motion:trialMotion(dt),fleet:trial.spectate?spaceDrawUnits():[unit,...escortsDraw(),...spaceDrawUnits(),...patrolDraw()],mode:'trial',lod:!!trial.battle||!!trial.pat?.port,blast:typeof fxBlastLight==='function'?fxBlastLight():null,planet:hk>=1||trialSys().noBody?null:trialPlanet(),bodies:hk>=1?null:trialSceneBodies(),skyShield:hk>=1||typeof trialSkyView!=='function'?null:trialSkyView(),rocks:hk>=1||typeof rockView!=='function'?null:rockView()/* 2026-12-27 */,hyper,sky,noDust:trialFast()||tunnel||!!trial.ground||trial.air0>.01,ground:trial.landUV?trialPlaceView():trial.ground?{P:trial.P,R:trialSys().planet.radius,sun:trialSys().sun,clear:trial.field,ruins:trial.ruins,now:trial.t}:hk>=1||typeof trialAirView!=='function'?null:trialAirView()/* #181; 2026-12-25 */})!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
+ if(view.draw({motion:trialMotion(dt),fleet:trial.spectate?spaceDrawUnits():[unit,...escortsDraw(),...spaceDrawUnits(),...patrolDraw()],mode:'trial',lod:!!trial.battle||!!trial.pat?.port,blast:(typeof fxBlastLight==='function'?fxBlastLight():null)||(typeof trialSkyLight==='function'?trialSkyLight():null),planet:hk>=1||trialSys().noBody?null:trialPlanet(),bodies:hk>=1?null:trialSceneBodies(),skyShield:hk>=1||typeof trialSkyView!=='function'?null:trialSkyView(),rocks:hk>=1||typeof rockView!=='function'?null:rockView()/* 2026-12-27 */,hyper,sky,noDust:trialFast()||tunnel||!!trial.ground||trial.air0>.01,ground:trial.landUV?trialPlaceView():trial.ground?{P:trial.P,R:trialSys().planet.radius,sun:trialSys().sun,clear:trial.field,ruins:trial.ruins,now:trial.t}:hk>=1||typeof trialAirView!=='function'?null:trialAirView()/* #181; 2026-12-25 */})!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
  trialAdaptScale(real);if(dt>0)shotTick(now);
  const hud=$('#trialHud'),fl=hud?.querySelector('[data-th="flash"]'),hf=hud?.querySelector('[data-th="hit"]');if(fl)fl.style.opacity=trial.flash.toFixed(3);if(hf)hf.style.opacity=(trial.hitFlash*.8).toFixed(3);
  trialMarkers();try{voy3DOrderLayer();}catch(e){console.error(e);}/* the guides are not the renderer: their failure does not stop the view */trialCockpitHud();if(trial.battle)hitcamStep(now);
@@ -11589,30 +11589,37 @@ function trialYardHold(dt){
 // The shell in the trial's frame (about the planet's centre): {r, gates: [{at, a, b, rim, d, open}], k: how much of it is left, own: the flown ship is its station}, or null. In a battle of the menu it is the battle's (R.skyShieldWall);
 // the trial of a design that projects one puts it up where the design stands.
 function trialSky(){
- if(trial.skyAt===trial.t&&trial.skyNow!==undefined)return trial.skyNow;trial.skyAt=trial.t;return trial.skyNow=trialSkyFind();
+ const t=trial.rts?trial.rts.w?.time:trial.t;/* a battle of the menu goes by its own clock */if(trial.skyAt===t&&trial.skyNow!==undefined)return trial.skyNow;trial.skyAt=t;return trial.skyNow=trialSkyFind();
 }
 function trialSkyFind(){
  const s=trialSys();if(s.noBody||trial.ground||trial.planetGone===s.key||trial.jump&&trial.jump.phase!=='spool')return null;
- if(trial.rts){const {w,sys}=trial.rts,B=trial.battle,S=w?.skyShields?.[sys];if(!S||!B)return null;const W=R.skyShieldWall(w,sys),k=W?1:C.clamp(1-(w.time-S.down.t)/2.5,0,1),y=S.y??-C.GATE.below;if(!(k>0))return null;
-  const at=(x,z)=>tv.add(B.O,trialApply(B.E,[x,y,z]));return {own:S.sources.some(q=>q.id===trial.rts.uid),up:trialApply(B.E,[0,1,0])/* the battle's shield is level (R.skyShieldWall) */,r:tv.len(at(0,0)),o:at(0,0),a:trialApply(B.E,[1,0,0]),b:trialApply(B.E,[0,0,1]),k,gates:(W?.gates||[]).map((g,i)=>({at:at(g.x,g.z),a:trialApply(B.E,[Math.cos(g.yaw),0,Math.sin(g.yaw)]),b:trialApply(B.E,[-Math.sin(g.yaw),0,Math.cos(g.yaw)]),rim:g.rim,d:S.gates[i].d,open:g.open}))};}
- const g=trial.p?.skyGate;if(!g?.cover||g.why?.includes('power')||!trial.p.cls?.station||trial.p.cls.ground||trial.battle&&!trial.sky&&!trial.battle.plan?.sandbox)return null;if(!trial.sky)trial.sky=C.planetShieldNew({side:0,sources:[{id:'me',kind:'station',name:trial.p.name}],gates:g.gate&&g.post&&C.gateFaces(g.gate)?[{unit:'me',d:g.gate.d,rim:[...g.gate.rim],open:1,want:'open'}]:[]});
- const a=trialCol(trial.R,0),b=trialCol(trial.R,2),at=g.gate&&g.gate.dish==null?tv.add(trial.P,trialApply(trial.R,g.gate.at)):trial.P;return {r:tv.len(trial.P),o:trial.P,a,b,k:1,own:true,gates:trial.sky.gates.map(q=>({at,a,b,rim:q.rim,d:q.d,open:q.open}))};
+ if(trial.rts){const {w,sys}=trial.rts,B=trial.battle,S=w?.skyShields?.[sys];if(!S||!B)return null;const W=R.skyShieldWall(w,sys),k=W?1:C.clamp(1-(w.time-S.down.t)/2.5,0,1),y=R.skyShieldY(S);if(!(k>0))return null;
+  const at=(x,z)=>tv.add(B.O,trialApply(B.E,[x,y,z]));return {own:S.sources.some(q=>q.id===trial.rts.uid),up:trialApply(B.E,[0,1,0])/* the battle's shield is level (R.skyShieldWall) */,r:tv.len(at(0,0)),o:at(0,0),a:trialApply(B.E,[1,0,0]),b:trialApply(B.E,[0,0,1]),k,gates:(W?.gates||[]).map((g,i)=>({at:at(g.x,g.z),a:trialApply(B.E,[Math.cos(g.yaw),0,Math.sin(g.yaw)]),b:trialApply(B.E,[-Math.sin(g.yaw),0,Math.cos(g.yaw)]),rim:g.rim,edges:g.edges,d:S.gates[i].d,open:g.open})),hits:(S.hits||[]).filter(h=>w.time-h.t<2.5).map(h=>({at:at(h.x,h.z),age:Math.max(0,w.time-h.t)}))};}
+ const g=trial.p?.skyGate;if(!g?.cover||g.why?.includes('power')||!trial.p.cls?.station||trial.p.cls.ground||trial.battle&&!trial.sky&&!trial.battle.plan?.sandbox)return null;if(!trial.sky)trial.sky=C.planetShieldNew({side:0,sources:[{id:'me',kind:'station',name:trial.p.name}],gates:g.gate&&g.post&&C.gateFaces(g.gate)?[{unit:'me',d:g.gate.d,rim:[...g.gate.rim],edges:g.gate.edges,open:1,want:'open'}]:[]});
+ const a=trialCol(trial.R,0),b=trialCol(trial.R,2),at=g.gate&&g.gate.dish==null?tv.add(trial.P,trialApply(trial.R,g.gate.at)):trial.P;return {r:tv.len(at),o:at,a,b,k:1,own:true,gates:trial.sky.gates.map(q=>({at,a,b,rim:q.rim,edges:q.edges,d:q.d,open:q.open})),hits:(trial.skyHits||[]).filter(h=>trial.t-h.t<2.5&&trial.t>=h.t).map(h=>({at:h.p,age:trial.t-h.t}))};
 }
 // Whether a point on the shell is in an open mouth, clear of its rim by r.
-function trialSkyMouth(Q,p,r=0){return C.planetShieldMouth({gates:Q.gates.map(g=>{const v=tv.sub(p,g.at);return {x:-tv.dot(v,g.a),z:-tv.dot(v,g.b),yaw:0,rim:g.rim,open:g.open};})},0,0,r);}
+function trialSkyMouth(Q,p,r=0){return C.planetShieldMouth({gates:Q.gates.map(g=>{const v=tv.sub(p,g.at);return {x:-tv.dot(v,g.a),z:-tv.dot(v,g.b),yaw:0,rim:g.rim,edges:g.edges,open:g.open};})},0,0,r);}
 // How far above it a point is (m).
 const trialSkyOut=(Q,p)=>Q.up?tv.dot(tv.sub(p,Q.o),Q.up):tv.len(p)-Q.r;
 // The flown ship: held on the side it is on, unless it goes through an open gate.
 function trialSkyHold(dt){
  if(trial.sky&&dt>0)C.planetShieldStep(trial.sky,dt);const Q=trialSky();if(!Q||Q.own||Q.k<1){trial.skySide=0;return;}
- const h=trialCityBox(trial.p),up=Q.up||tv.norm(trial.P),out=trialSkyOut(Q,trial.P);if(trialSkyMouth(Q,trial.P,Math.hypot(h[1],h[2])*(1+C.GATE.margin)+C.GATE.marginM)){trial.skySide=out>=0?1:-1;return;}if(!trial.skySide)trial.skySide=out>=0?1:-1;
- const side=trial.skySide,v=tv.dot(trial.V,up)*side;if(out*side<h[1]){trial.P=tv.add(trial.P,up,side*h[1]-out);if(v<0){trial.V=tv.add(trial.V,up,-v*side);if(v<-25)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+.4);}trial.warn='惑星シールドに接触';}
+ const h=trialCityBox(trial.p),up=Q.up||tv.norm(trial.P),out=trialSkyOut(Q,trial.P);if(trialSkyMouth(Q,trial.P,Math.hypot(h[1],h[2])*(1+C.GATE.margin)+C.GATE.marginM)){trial.skySide=out>=0?1:-1;trial.skyIn=Math.abs(out)<h[1];return;}if(!trial.skySide)trial.skySide=out>=0?1:-1;
+ const side=trial.skySide,v=tv.dot(trial.V,up)*side;if(out*side<h[1]){const need=h[1]-out*side,go=trial.skyIn?Math.min(need,60*Math.max(dt,1/120)):need;/* caught by the edge on its way through it is put out a little at a time */if(go>=need)trial.skyIn=false;trial.P=tv.add(trial.P,up,side*go);if(v<0){trial.V=tv.add(trial.V,up,-v*side);if(v<-25){trial.hitFlash=Math.min(1,(trial.hitFlash||0)+.4);trialSkyMark(trial.P);}}trial.warn='惑星シールドに接触';}
  else if(!trial.warn&&v<-10&&out*side<-v*8+500)trial.warn='前方に惑星シールド';
 }
 // A round ends on it.
-function trialSkyCut(b){const Q=b.life>0&&!b.gnd?trialSky():null;if(!Q||Q.k<1)return;const u=trialSkyOut(Q,b.prev),v=trialSkyOut(Q,b.pos);if(Q.own&&Math.abs(u)<(trial.p.height||trial.p.len*.2))return;/* (from its own station's guns) */if(u>=0?v>=0:v<0)return;const p=tv.add(b.prev,tv.sub(b.pos,b.prev),u/(u-v));if(trialSkyMouth(Q,p))return;b.gnd=b.yard=true;b.yardN=tv.scale(Q.up||tv.norm(p),u>=0?1:-1);b.pos=p;}
+function trialSkyCut(b){const Q=b.life>0&&!b.gnd?trialSky():null;if(!Q||Q.k<1)return;const u=trialSkyOut(Q,b.prev),v=trialSkyOut(Q,b.pos);if(Q.own&&Math.abs(u)<(trial.p.height||trial.p.len*.2))return;/* (from its own station's guns) */if(u>=0?v>=0:v<0)return;const p=tv.add(b.prev,tv.sub(b.pos,b.prev),u/(u-v));if(trialSkyMouth(Q,p))return;b.gnd=b.yard=true;b.yardN=tv.scale(Q.up||tv.norm(p),u>=0?1:-1);b.pos=p;trialSkyMark(p);}
+// Where something has just struck it (the picture shows a ring of light run out from there), the last four.
+function trialSkyMark(p){const l=trial.skyHits||(trial.skyHits=[]);l.push({p,t:trial.t});if(l.length>4)l.shift();}
 // What the picture needs of it (Renderer.drawSkyShield).
-function trialSkyView(){const Q=trialSky();if(!Q)return null;const P=trial.P;return {center:tv.scale(P,-1),r:Q.r,a:Q.a,b:Q.b,o:tv.sub(Q.o,P),k:Q.k,gates:Q.gates.map(g=>({p:tv.sub(g.at,P),r:g.d/2,open:g.open}))};}
+function trialSkyView(){
+ const Q=trialSky();if(!Q)return null;const P=trial.P;
+ return {center:tv.scale(P,-1),r:Q.r,a:Q.a,b:Q.b,o:tv.sub(Q.o,P),k:Q.k,t:performance.now()/1000/* the film stirs on whatever the battle's speed */,hits:[...(Q.hits||[])].map(h=>({p:tv.sub(h.at,P),age:h.age})),gates:Q.gates.map(g=>{const l=C.gateLeaves(g),e=g.edges?.[0];return {p:tv.sub(g.at,P),r:g.d/2,open:g.open,...(l?{leaves:true,n:tv.add(tv.scale(g.a,l[0].n[0]),g.b,l[0].n[1]),D:(l[0].D+l[1].D)/2,half:Math.hypot(e[2]-e[0],e[3]-e[1])/2}:{})};})};
+}
+// The film's light on what stands about the gate, in the place of a blast's when there is none.
+function trialSkyLight(){const Q=trialSky(),g=Q?.gates[0];if(!g||!(Q.k>0))return null;const at=tv.sub(tv.add(g.at,Q.up||tv.norm(g.at),-g.d*.12),trial.P);return tv.len(at)<2e4?{p:at,r:g.d*.62*Q.k,col:[.16,.62,.68]}:null;}
 function trialYardKeep(pos,vel,p,R){const Y=trialYardOf();if(!Y)return null;const by=trialYardPush(Y,pos,R||[1,0,0,0,1,0,0,0,1],trialCityBox(p));return by?{pos:tv.add(pos,by),vel:trialYardFree(vel,by)}:null;}
 // A round ends on the first face in its way, the aim is taken at it.
 function trialYardCut(b,Y=trialYardOf()){if(!Y||!(b.life>0)||b.gnd)return;const q=Gfx.yardStruck(Y,b.prev,b.pos,tv.len(tv.sub(b.pos,trial.P))<6000);if(!q)return;b.gnd=b.yard=true;b.yardN=q.n;b.pos=tv.add(b.prev,tv.sub(b.pos,b.prev),q.t);}
@@ -16342,6 +16349,7 @@ function voySiegeForce(ships) {
 }
 // What a ship brings to take a planet: battalions of its faction with their vehicles, as many (four at most) as its quarters, the vehicles' seats and its hangar take together with the craft that land them.
 function voySiegeLoad(d, faction) {
+ if (d.p?.cls?.station) return null;/* 2026-12-27 a station goes to no other planet: it lands nobody */
  const tpl = R.REGIMENT_TEMPLATES[faction] || R.REGIMENT_TEMPLATES[R.factionBase(faction)] || R.REGIMENT_TEMPLATES.empire, room = R.troopRoom(d.info, faction), per = R.COMPANY_TROOPS * tpl.companies.length;
  const fits = (air, ground) => { if (!d.info.stow) return true; const st = R.shipStow(d.info, air, [], ground); return !st.wings.some(q => q.unembarked > 0) && !st.vehicles.some(v => v.embarked < v.count); };
  for (let b = 4; b > 0; b--) for (const more of [2, 1]/* twice the walkers and tanks (not the speeders) where the hangar has the room: a fortress wears them down */) {
@@ -17418,7 +17426,7 @@ const VOY_AIM = [['auto', '自動'], ['reactor', '反応炉'], ['bridge', '艦�
 // v20.6 How the guns fire: continuously (each gun as it is ready) or in salvos (all together).
 const VOY_VOLLEY = [['stream', '連続射撃'], ['salvo', '斉射']];
 const VOY_ORDER = {group: '任務群に従う', auto: '自動交戦', hold: '待機', move: '移動', attack: '攻撃', escort: '護衛', course: '進路'};
-const VOY_CMD_HINT = {move: '移動先を地図でタップ', attack: '攻撃する敵艦をタップ', strike: '攻撃する敵艦をタップ', cap: '制空する地点をタップ', escort: '直掩する味方艦をタップ', dock: '入渠する味方艦をタップ（通れる格納庫の開口と空きがある艦。入ると補給・修理を受け、その艦と一緒に動きます。出すときは母艦の「搭載艦を発進」）', guard: '護衛する味方艦をタップ（その艦と脅威のあいだに位置取り、狙ってくる敵を優先して撃ち、射線をふさぎます）', tow: '牽引する戦闘不能の味方艦をタップ', capture: '移乗攻撃する敵艦をタップ（シールドが落ちた艦か戦闘不能の艦）', jump: 'ジャンプ先の星系を地図でタップ'};
+const VOY_CMD_HINT = {move: '移動先を地図でタップ', attack: '攻撃する敵艦をタップ', strike: '攻撃する敵艦をタップ', cap: '制空する地点をタップ', escort: '直掩する味方艦をタップ', dock: '入渠する味方艦をタップ（通れる格納庫の開口と空きがある艦。入ると補給・修理を受け、その艦と一緒に動きます。出すときは母艦の「搭載艦を発進」。格納庫に入らない大きな艦は、係留装置のあるステーションに船首を付けて留まり、同じく補給と修理を受けます）', guard: '護衛する味方艦をタップ（その艦と脅威のあいだに位置取り、狙ってくる敵を優先して撃ち、射線をふさぎます）', tow: '牽引する戦闘不能の味方艦をタップ', capture: '移乗攻撃する敵艦をタップ（シールドが落ちた艦か戦闘不能の艦）', jump: 'ジャンプ先の星系を地図でタップ'};
 const voyCommon = (list, f) => { if (!list.length) return null; const v = f(list[0]); return list.every(x => f(x) === v) ? v : null; };
 // v22.3 Damage falls on modules, so no ship carries a hull bar, ours or the enemy's. Ours show instead the share of
 // the crew that sailed still aboard and alive (u.crew against the crew it put to sea, p.crewMax): it falls as hits
@@ -17430,7 +17438,7 @@ const crewPct = f => f >= 1 ? 100 : Math.floor(Math.max(0, f) * 100);
 const crewCls = f => f < .35 ? ' bad' : f < .7 ? ' mid' : '';
 function voyCrewHTML(u) { const f = crewShare(u); return f == null ? '' : `<span class="vcrew${crewCls(f)}" title="乗員 ${num(Math.round(u.crew || 0))} / ${num(Math.round(u.p.crewMax ?? u.p.crewNeed))} 名">乗員 ${crewPct(f)}%</span>`; }
 function voyStateName(prefix,name,html=false){return prefix+(html?`<span translate="no" data-unit-state-name>${esc(name)}</span>`:name);}
-function voyOrderText(o,html=false) { if (o.type === 'course') return `進路 ${Math.round(((o.hdg * 180 / Math.PI) % 360 + 360) % 360)}°`; return o.type === 'attack' ? voyStateName('攻撃：',voy.w.units.get(o.target)?.name || '—',html) : o.type === 'escort' ? voyStateName('護衛：',voy.w.units.get(o.target)?.name || '—',html) : o.type === 'dock' ? voyStateName('入渠：',voy.w.units.get(o.target)?.name || '—',html) : VOY_ORDER[o.type] || ''; }
+function voyOrderText(o,html=false) { if (o.type === 'course') return `進路 ${Math.round(((o.hdg * 180 / Math.PI) % 360 + 360) % 360)}°`; return o.type === 'attack' ? voyStateName('攻撃：',voy.w.units.get(o.target)?.name || '—',html) : o.type === 'escort' ? voyStateName('護衛：',voy.w.units.get(o.target)?.name || '—',html) : o.type === 'dock' ? voyStateName(o.berth == null ? '入渠：' : o.held ? '係留中：' : '係留へ：',voy.w.units.get(o.target)?.name || '—',html) : VOY_ORDER[o.type] || ''; }
 // why a group told to attack, or left to itself, stands (Core groupOrder's ready)
 const VOY_READY = {shield: '（シールドを張ってから接近）', look: '（到着後の索敵中）'};
 function voyGroupOrderText(g,html=false) { const w = voy.w, o = g.order, wait = VOY_READY[g.sys != null && !g.transit ? R.groupOrder(w, g).ready : ''] || ''; if (o.type === 'auto') { const t = g.auto?.target && w.units.get(g.auto.target); return (t?voyStateName('自動交戦：',t.name,html):'自動交戦') + wait; } return voyOrderText(o,html) + wait; }
@@ -17944,7 +17952,12 @@ function voyShipCard(sel) {
 }
 // A carrier's small ships: aboard or out with the task group.
 // What a ship carries besides its squadrons: the small ships in its hangar and the ground vehicles for its hatches.
-function voyCarriedTacHTML(u) { return voyCarriedShipsHTML(u) + voyHatchHTML(u); }
+function voyCarriedTacHTML(u) { return voyMooringHTML(u) + voyCarriedShipsHTML(u) + voyHatchHTML(u); }
+// 2026-12-27 The ships at a station's berths, and its stores of craft and parts.
+function voyMooringHTML(u) {
+ const n = u.p.berths?.length;if (!n || u.side !== 0 || !R.alive(u)) return '';const at = R.mooringTaken(voy.w, u).filter(q => q.x.moored);
+ return `<p class="vs-sub">係留：${at.length} / ${n} 隻${at.length ? '（' + at.map(q => esc(q.x.name)).join('・') + '）' : ''}${u.info?.cargo > 0 ? ` · 予備の艦載機と部品 ${num(Math.round(R.depotStart(u)))} t` : ''}</p>`;
+}
 function voyCarriedShipsHTML(u) {
  const w = voy.w, aboard = R.carriedOf(w, u), out = R.carriedOf(w, u, false).filter(x => R.alive(x));if (!aboard.length && !out.length) return '';
  return `<p class="vs-sub">搭載艦：艦内 ${aboard.length} 隻 · 発進中 ${out.length} 隻${u.holdCarried ? '（戦闘でも艦内に待機）' : ''}</p><div class="vs-acts">${aboard.length ? `<button type="button" class="btn sm" data-vcarry="launch:${u.id}">搭載艦を発進</button>` : ''}${out.length ? `<button type="button" class="btn sm" data-vcarry="recover:${u.id}">搭載艦を呼び戻す（格納庫へ入渠）</button>` : ''}</div>`;

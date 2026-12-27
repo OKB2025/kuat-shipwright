@@ -936,6 +936,23 @@
     "craft": false
    }
   },
+  "golan_m3185": {
+   "combat": {
+    "sha256": "751d203be3c5af9a2c68dc3a8b12b8ceb195b11494dd0c4980d06a1b2907e759"
+   },
+   "design": {
+    "sha256": "e2ffaff5a49b9a771d2d72e07296465734f28229b9d606fca73600daf1d56253",
+    "jsonSha256": "25ec3cf36aa23c962b2a6276053f94724bfc8e98fc66738dd35370862e2458cf",
+    "blueprintSha256": "201d997a973048aab01b10d87157a89daab8d686ec6faeab6ac4941ccc17c170"
+   },
+   "listing": {
+    "name": "ゴラン M3185 シールドゲート・ステーション R79",
+    "faction": "empire",
+    "len": 1934.038,
+    "cls": "バトルステーション",
+    "craft": false
+   }
+  },
   "gozanti": {
    "combat": {
     "sha256": "aa626334fb00dbafd5f2fdb6b5c6afb5941225a558b4bb74edaa8c9b68466d8e"
