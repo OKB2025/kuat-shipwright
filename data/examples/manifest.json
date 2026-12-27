@@ -1823,6 +1823,28 @@
     "sha256": "b6f35b94d2415a83c4d350bd567c0d9ce6be39d24a89a72f2937371f52da6bc1"
    }
   },
+  "spha_rail": {
+   "design": {
+    "sha256": "71b3676d09dbe13a83525318eac5d8e7bab76291d35c349ac1410fe13cd30d4f",
+    "jsonSha256": "694a74739e7526e79fe0670ebad48ed3b7eb09e1bf4829b1f94025f3f14ca142",
+    "blueprintSha256": "2829da777df2f954df57550374abcae417aa4e5bba2b49a64e153039d3d32f34"
+   },
+   "listing": {
+    "name": "SPHA Self-Propelled Heavy Artillery (Railgun)",
+    "faction": "empire",
+    "len": 59.488,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "0d0ca8b05d895b6596f702e0f3dbe90c684c8e79d0aa18b1f9d57964c3f35787"
+   },
+   "battle": {
+    "sha256": "c1c8de8e3077d55cbd47c64fefd8b41b5931453c8c18c92e2e0023c2ea0dc9ff",
+    "jsonSha256": "345de6e4fb5b4dae969976986ae723aa7c9f31e8e69be2a38707c2af7ddf2785"
+   }
+  },
   "spha_t": {
    "design": {
     "sha256": "0c8a6576aae4c59deb9e95061f62ff6844871bcdd4279fce273a7c27589aad4d",

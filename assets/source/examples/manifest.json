@@ -559,6 +559,12 @@
    "source_sha256": "5ef75572b8c50aec655fa2c1af8267ca9c5266f59293ed5fd73fc4420f596b81",
    "source_bytes": 124634
   },
+  "spha_rail": {
+   "file": "assets/source/examples/spha_rail.json.gz",
+   "gzip_sha256": "3ededa6c4860b2c23abec9d61c759639b0cb9740966e42fa292bf5e51e65ba6c",
+   "source_sha256": "e01f6bebaf86edd2738a89aa69707e49c1dfcd6a8aa5da64735cd941e8a8ae87",
+   "source_bytes": 951551
+  },
   "spha_t": {
    "file": "assets/source/examples/spha_t.json.gz",
    "gzip_sha256": "248dd6f3722c7062b22724334e81d03dae54d6654f6d58dc140b7c3d5bb706ef",

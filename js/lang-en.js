@@ -13614,6 +13614,8 @@ Object.assign(root.KS_EN.terms,{
  "大口径重砲": "Heavy Howitzer",
  "陽子弾頭を山なりに撃つ。口径 0.3 m・砲身 6.6 m": "Lobs proton shells. Bore 0.3 m, barrel 6.6 m",
  "陽子弾頭を山なりに撃つ。口径 0.5 m・砲身 5 m": "Lobs proton shells. Bore 0.5 m, barrel 5 m",
+ "大型レールガン": "Heavy Railgun",
+ "24 t の陽子弾頭を山なりに連射する。口径 1.2 m・砲身 40 m": "Lobs 24 t proton shells in quick succession. Bore 1.2 m, barrel 40 m",
  "砲弾": "Shells",
  "陽子弾頭": "Proton Warhead",
  "徹甲弾": "Armor-Piercing",

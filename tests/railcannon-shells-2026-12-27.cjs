@@ -29,7 +29,7 @@ test('a howitzer is another way of firing the same gun: slow, far on the ground,
  const rail=gun(.5,5,{mode:'rail'}).gunRule,h=gun(.5,5,{mode:'howitzer'}).gunRule,L=h.rail.lob;assert.equal(gun(.5,5,{mode:'howitzer'}).name,'重砲');assert.equal(h.boreM,rail.boreM);assert.equal(h.barrelM,rail.barrelM);assert.deepEqual(plain(h.rail.shell),plain(rail.rail.shell),'the same shell');
  assert.ok(h.rail.mps<rail.rail.mps/5);rel(L.rangeM,h.rail.mps**2/Q.g);assert.ok(L.nearM<L.rangeM/40);assert.equal(h.rangeM,Q.lobReachS*h.rail.mps);assert.ok(gun(.5,5,{mode:'howitzer'}).power<gun(.5,5,{mode:'rail'}).power/10);
  const w=armedWalker({mode:'rail',slugK:1.5}),f=w.s.fits.find(f=>f.id===w.low[0]),size=[f.boreM,f.barrelM],frame=plain(C.fitFrameOf(f));f.fire=C.normalizeFire('claser',{...f.fire,mode:'howitzer'});assert.deepEqual([f.boreM,f.barrelM],size);assert.deepEqual(plain(C.fitFrameOf(f)),frame);assert.equal(f.fire.slugK,1.5);
- assert.deepEqual(plain(C.LIST_PRESETS.filter(q=>q.type==='howitzer').map(q=>q.id)),['gunHowitzer','gunHowitzerHeavy']);for(const q of C.LIST_PRESETS.filter(q=>['rail','howitzer'].includes(q.type)))assert.equal(C.gunModeOf(C.listPresetPart(q.id)),q.type);
+ assert.deepEqual(plain(C.LIST_PRESETS.filter(q=>q.type==='howitzer').map(q=>q.id)),['gunHowitzer','gunHowitzerHeavy','gunRailgunHeavy'/* docs/heavy-railgun-2026-12-27.md */]);for(const q of C.LIST_PRESETS.filter(q=>['rail','howitzer'].includes(q.type)))assert.equal(C.gunModeOf(C.listPresetPart(q.id)),q.type);
 });
 
 test('every shot takes a shell; with none left the gun is silent until it is filled again',()=>{

@@ -669,6 +669,7 @@ const LIST_PRESETS=Object.freeze([
  {id:'gunRailWide',name:'大口径レールキャノン',sub:'陽子弾頭。口径 0.3 m・砲身 6.6 m',k:'claser',type:'rail',fit:{boreM:.3,barrelM:6.6,fire:{recoil:true,mode:'rail',everyS:6,shell:'proton'}}},
  {id:'gunHowitzer',name:'重砲',sub:'陽子弾頭を山なりに撃つ。口径 0.3 m・砲身 6.6 m',k:'claser',type:'howitzer',fit:{boreM:.3,barrelM:6.6,fire:{recoil:true,mode:'howitzer',everyS:10,shell:'proton'}}},
  {id:'gunHowitzerHeavy',name:'大口径重砲',sub:'陽子弾頭を山なりに撃つ。口径 0.5 m・砲身 5 m',k:'claser',type:'howitzer',fit:{boreM:.5,barrelM:5,fire:{recoil:true,mode:'howitzer',everyS:10,shell:'proton'}}},
+ {id:'gunRailgunHeavy',name:'大型レールガン',sub:'24 t の陽子弾頭を山なりに連射する。口径 1.2 m・砲身 40 m',k:'claser',type:'howitzer',fit:{boreM:1.2,barrelM:40,fire:{recoil:true,mode:'howitzer',everyS:6,shell:'proton',slugK:3,rounds:2}}},/* 2026-12-27 (user「SPHAと同じエネルギーを使うレールガンも作ればいい」「連射して合計をそろえる」; docs/heavy-railgun-2026-12-27.md): what it throws in the 264 s of an SPHA-T's cycle is what that beam pours out */
  {id:'gunIon',name:'固定式イオン砲',sub:'充電区画 0.3 m³。口径 0.1 m・砲身 3.5 m',k:'claser',type:'ion',fit:{boreM:.1,barrelM:3.5,ionBoxM3:.3}},
  {id:'gunIonTurret',name:'小型旋回イオン砲',sub:'充電区画 0.1 m³。旋回砲塔',k:'cturret',type:'ion',fit:{ionBoxM3:.1}},
  {id:'dockingClamp',name:'ドッキング・クランプ',sub:'下に艦載機や歩行兵器を吊る構造物',k:'struct',part:{clamp:{jaws:1,box:[9,8,10]}}},
@@ -9875,6 +9876,7 @@ const VEHICLE_LOADS=Object.freeze({
  sabre_tank:{code:'Sabre Repulsortank',dims:[8.27,5.59,2.85],massT:384.3,gasM3:0.0972},
  scythe_havr:{code:'A10 Scythe',dims:[24.77,17.98,8.86],massT:5699.5,gasM3:2.4576},
  scythe_havr_rail:{code:'A10 Scythe (Railcannon)',dims:[24.77,17.98,8.47],massT:6052.7,gasM3:2.4576},
+ spha_rail:{code:'SPHA Self-Propelled Heavy Artillery (Railgun)',dims:[59.49,25.18,22.73],massT:43532.5,gasM3:5.824,fuelM3:99.903,fuelT:2256.8},
  spha_t:{code:'SPHA',type:'spha',dims:[59.46,25.18,24.92],massT:44749.5,gasM3:5.824,fuelM3:99.903,fuelT:2256.8},
  tx_130:{code:'TX-130',type:'tx130',dims:[8.36,6.04,3.28],massT:352.8,gasM3:0.084672,rounds:{cmsl:4}}
 });
