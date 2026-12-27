@@ -51,6 +51,12 @@ test('the clock pressed while the folded captions hold it: they are opened, so t
  run(`voy.camp=camp;camp.stage='mock';camp.ready=true;campSay([['副官','一'],['副官','二']]);helpOperate(at(null));voy.w={units:new Map(),campaign:{field:0}};voy.speed=0;campTick()`);assert.equal(run('camp.talk.min'),true);
  run('voy.speed=1;campTick()');assert.equal(run('camp.talk.min'),false);assert.equal(run('voy.speed'),0);run('campHush();voy.camp=null;camp.stage=null;camp.ready=false');
 });
+test('the ground exercise: its list of steps folds to the step at hand and opens again',()=>{
+ run(`globalThis.huds=0;globalThis.h0=gdHud;gdHud=()=>{huds++;};GV.drill=true;GV.drillMin=false;GV.b={};helpOperate(at('.gnd-drill'))`);assert.equal(run('GV.drillMin'),false);
+ run('helpOperate(at(null));helpOperate(at(null))');assert.equal(run('GV.drillMin'),true);assert.equal(run('huds'),1,'drawn once');run('gdHud=h0;GV.drill=false;GV.b=null');
+ const line=run(`helpPill('gv','2/6','部隊を移動させる','',false)`);assert.match(line,/data-gv="max"/);assert.match(line,/2\/6/);
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(app,/if \(a === 'max'\) \{ GV\.drillMin = false; gdHud\(\); return; \}/);assert.match(app,/GV\.drill = !!opt\.drill;GV\.drillMin = false;/);
+});
 test('a pad folds it by flying and looking about, not by moving its cursor to the help',()=>{
  const go=(ctx,ax)=>run(`tut.on=true;tut.min=false;tut.i=0;globalThis.c0=padContext;padContext=()=>${JSON.stringify(ctx)};try{PAD_HOST.analog({moveX:0,moveY:0,lookX:0,lookY:0,...${JSON.stringify(ax)}},{},.016,${JSON.stringify(ctx)},{})}catch(e){};padContext=c0;tut.min`);
  assert.equal(go('design',{moveX:1}),false);assert.equal(go('design',{lookX:1}),true);assert.equal(go('pilot',{moveX:1}),true);assert.equal(go('title',{lookX:1}),false);run('tut.on=false;tut.min=false');

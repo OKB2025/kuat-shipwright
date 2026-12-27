@@ -19502,12 +19502,13 @@ document.addEventListener('click', e => {
 // over what to press stay. The line is pressed to read the whole text again, which stays until the player operates again; a new step that comes while the box is folded does not
 // open it: its line flashes. What a step cannot do without (次へ, the extra button of the design tutorial) is beside the line. The ride to the ships has nothing to operate, so its captions stay.
 // docs/help-window-folds-2026-12-27.md
-const helpBox = t => !!t?.closest?.('#tut,#vtut,#campBox,#campSheet');
+const helpBox = t => !!t?.closest?.('#tut,#vtut,#campBox,#campSheet,.gnd-drill');
 function helpOperate(t) {
  if (helpBox(t) || voy.loading) return;/* nothing is operated yet: it would be folded before it was ever seen */
  if (vtut.on && !vtut.min) { vtut.min = true; vtutRender(); }
  if (tut.on && !tut.min) { tut.min = true; tutRender(); }
  const q = camp.talk;if (q && !q.min && !camp.fly) { q.min = camp.folded = true; campTalkShow(); }
+ if (GV.drill && GV.b && !GV.drillMin) { GV.drillMin = true; gdHud(); }
 }
 // Only the words of what to do now have changed (a countdown changes them every second): they are put in place, so that a button being pressed is not taken away under the finger.
 function helpSame(box, state, sel, text) {
@@ -21322,7 +21323,7 @@ function gdStyle() {
 .gnd-side .gnd-main{flex-direction:row}.gnd-side .gnd-ctl{width:min(300px,38%);overflow-y:auto}.gnd-side .gnd-orders{flex-wrap:wrap}.gnd-side .gnd-units{flex-direction:column;overflow-x:hidden;overflow-y:auto;flex:1}.gnd-side .gnd-u{max-width:none;width:100%}.gnd-side .gnd-top .gnd-t small{display:none}.gnd-side .gnd-top h2{font-size:13px}.gnd-sky{margin:0;color:#ffd59a}
 .gnd-map{position:relative;flex:1;min-height:0;min-width:0;border-radius:8px;overflow:hidden;background:#0b161d;touch-action:none}.gnd-map canvas{position:absolute;inset:0;width:100%;height:100%}
 .gnd-banner{position:absolute;left:8px;right:8px;top:8px;padding:8px 10px;border-radius:8px;background:rgba(8,14,19,.84);border:1px solid #2b4250;font-size:12.5px;pointer-events:none}
-.gnd-drill{position:absolute;right:8px;top:8px;width:min(240px,46%);padding:6px 8px;border-radius:8px;background:rgba(8,14,19,.82);border:1px solid #2b4250;font-size:11.5px;pointer-events:none}.gnd-drill ol{margin:2px 0 0;padding-left:18px}.gnd-drill li.done{color:var(--ok);text-decoration:line-through}
+.gnd-drill{position:absolute;right:8px;top:8px;width:min(240px,46%);padding:6px 8px;border-radius:8px;background:rgba(8,14,19,.82);border:1px solid #2b4250;font-size:11.5px;pointer-events:none}.gnd-drill.min{padding:0;background:none;border:0;width:auto;max-width:min(320px,62%)}.gnd-drill .tut-pill{pointer-events:auto}.gnd-drill ol{margin:2px 0 0;padding-left:18px}.gnd-drill li.done{color:var(--ok);text-decoration:line-through}
 .gnd-banner:not([hidden])~.gnd-drill{top:64px}
 .gnd-orders{display:flex;gap:5px;flex-wrap:wrap;overflow-x:auto;padding-bottom:2px}.gnd-orders .gnd-b{white-space:nowrap}.gnd-units{display:flex;gap:5px;overflow-x:auto;padding-bottom:2px;min-height:44px}
 .gnd-u{flex:0 0 auto;max-width:252px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;padding:3px 8px;min-height:40px}.gnd-u b{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:234px}.gnd-u small{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:134px}.gnd-side .gnd-u small{white-space:normal;max-width:none}.gnd-u i{display:block;height:3px;background:#5fc48a;border-radius:2px;margin-top:2px}
@@ -21379,7 +21380,7 @@ const GD_PAL = {0: ['#2b3136', '#3d454c', '#4a4f53', '#1d3a4f'], 1: ['#34402f', 
 function gdBattle(cfg, opt = {}) {
  const el = gdOpen('battle');if (!el) return null;let b;
  try { b = opt.battle || GD.createBattle(cfg); } catch (e) { toast(esc(e.message || '地上戦を始められません')); gdClose(); return null; }
- GV.b = b;GV.fleet = !!opt.fleet;GV.spectate = !!opt.spectate;GV.done = opt.done || null;GV.title = opt.title || '';GV.drill = !!opt.drill;GV.sel.clear();GV.multi = GV.forms = false;GV.hit = null;GV.cmd = 'move';GV.paused = false;GV.speed = 4;GV.z = 1;GV.pan = [0, 0];GV.resultShown = false;
+ GV.b = b;GV.fleet = !!opt.fleet;GV.spectate = !!opt.spectate;GV.done = opt.done || null;GV.title = opt.title || '';GV.drill = !!opt.drill;GV.drillMin = false;GV.sel.clear();GV.multi = GV.forms = false;GV.hit = null;GV.cmd = 'move';GV.paused = false;GV.speed = 4;GV.z = 1;GV.pan = [0, 0];GV.resultShown = false;
  el.innerHTML = `<header class="gnd-top"><div class="gnd-t"><h2 data-gv="title"></h2><small data-gv="sub"></small></div><span data-gv="speed"></span><button type="button" class="gnd-b" data-gv="view3d" hidden></button><button type="button" class="gnd-b" data-gv="zoom" aria-label="拡大">拡大</button><button type="button" class="gnd-b" data-gv="turn" hidden></button>${GV.spectate || GV.fleet && voy.w?.siege && !voy.w.result/* 2026-12-26 a siege goes by the fleet battle's clock to its end */ ? '' : '<button type="button" class="gnd-b" data-gv="auto">自動で決着</button>'}<button type="button" class="gnd-b" data-gv="quit">${GV.fleet ? '艦隊へ戻る' : GV.spectate ? '閉じる' : '終了'}</button></header>
   <div class="gnd-main"><div class="gnd-map" data-gv="map"><canvas></canvas><div class="gnd-banner" data-gv="banner" hidden></div><div class="gnd-drill" data-gv="drill" hidden></div><div class="gnd-sheet" data-gv="sheet" hidden></div></div>
   <div class="gnd-ctl">${GV.spectate ? '<p class="note" data-gv="spec">艦隊戦の進行にあわせて自動で戦われています（観戦）。</p>' : `<p class="gnd-sel gnd-sky" data-gv="sky" hidden></p><div class="gnd-sel" data-gv="selinfo"></div><div class="gnd-orders" data-gv="orders"></div><div class="gnd-units" data-gv="units"></div>`}</div></div>`;
@@ -21590,7 +21591,8 @@ function gdHud(full) {
  else if (GV.cmd === 'capture' && !GV.spectate) { ban.hidden = false; ban.textContent = T('奪取する目標（A・B・C）をタップ'); }
  else if (gdHold(b)) { ban.hidden = false; ban.textContent = T(`上陸前の${b.support?.ships.length ? '艦砲射撃' : '航空攻撃'}中。降下まで ${gdT(gdHold(b))}`); }
  else ban.hidden = true;
- const dr = q('drill');if (dr) { if (GV.drill) { const st = gdDrillState(b); dr.hidden = false; dr.innerHTML = `<b>${esc(T('演習の手順'))}</b><ol>${GD.DRILL_STEPS.map(([k, t]) => `<li class="${st[k] ? 'done' : ''}">${esc(T(t))}</li>`).join('')}</ol>`; } else dr.hidden = true; }
+ const dr = q('drill');if (dr) { if (GV.drill) { const st = gdDrillState(b); dr.hidden = false;const i = GD.DRILL_STEPS.findIndex(([k]) => !st[k]), now = GD.DRILL_STEPS[i] || GD.DRILL_STEPS.at(-1), key = [i, GV.drillMin, ...GD.DRILL_STEPS.map(([k]) => +!!st[k])].join();
+  if (dr.dataset.k !== key) { dr.dataset.k = key;dr.classList.toggle('min', !!GV.drillMin);dr.innerHTML = GV.drillMin ? helpPill('gv', `${i < 0 ? GD.DRILL_STEPS.length : i + 1}/${GD.DRILL_STEPS.length}`, now[1], '', i < 0) : `<b>${esc(T('演習の手順'))}</b><ol>${GD.DRILL_STEPS.map(([k, t]) => `<li class="${st[k] ? 'done' : ''}">${esc(T(t))}</li>`).join('')}</ol>`; } } else dr.hidden = true; }
  const sk = q('sky');if (sk) { const t = GV.fleet && typeof voySiegeSky === 'function' ? voySiegeSky(voy.w) : '';sk.hidden = !t;if (t && sourceText(sk) !== t) sk.textContent = t; }
  if (GV.spectate) { const sp2 = q('spec'); if (sp2 && b.result) sp2.textContent = GD.resultText(b); return; }
  gdJoined(b);
@@ -21673,6 +21675,7 @@ document.addEventListener('click', e => {
  if (a === 'start') { GD.start(b); gdHud(true); return; }
  if (a === 'pause') { GV.paused = !GV.paused; gdHud(true); return; }
  if (a?.startsWith('spd:')) { GV.speed = +a.slice(4) || 4; GV.paused = false; gdHud(true); return; }
+ if (a === 'max') { GV.drillMin = false; gdHud(); return; }
  if (a === 'turn') { gdTurn(!window.KSRotate?.on); gdLayout(); return; }
  if (a === 'view3d') { gd3D(!gd3()); return; }
  if (a === 'zoom') { const z = GV.z >= 3 ? 1 : Math.floor(GV.z) + 1; GV.pan = z === 1 ? [0, 0] : GV.pan.map(v => v * z / GV.z); GV.z = z; gdZoomText(); return; }
