@@ -47,12 +47,38 @@ test('a heavy gun takes craft far off, small ones only near', () => {
 });
 
 test('it fires where it does most: the men and vehicles in front of it, or the full craft over them; a torpedo never at a craft', () => {
- const seen = new Set();for (const seed of [15, 28, 41]) { const b = clash('republic', 'empire', {beam: 'one'}, {seed});G.start(b);while (!b.result && b.time < 900) { G.step(b, 1);const u = b.units.find(q => q.key === 'dv_at_ha');if (!u) break;for (const q of b.fx) if (q.t === b.time && q.u === u.id) seen.add(q.k === 'y' ? 'sky' : 'ground');for (const q of b.fx) if (q.k === 'y') { const s = b.units.find(v => v.id === q.u), w = s?.prof.weapons[q.w];if (w) assert.ok(!(w.row.ammo && !w.row.fuse), w.name); } } }
+ const seen = new Set();for (const seed of [15, 28, 41]) { const b = clash('republic', 'empire', {beam: 'one'}, {seed, near: true});G.start(b);while (!b.result && b.time < 900) { G.step(b, 1);const u = b.units.find(q => q.key === 'dv_at_ha');if (!u) break;for (const q of b.fx) if (q.t === b.time && q.u === u.id) seen.add(q.k === 'y' ? 'sky' : 'ground');for (const q of b.fx) if (q.k === 'y') { const s = b.units.find(v => v.id === q.u), w = s?.prof.weapons[q.w];if (w) assert.ok(!(w.row.ammo && !w.row.fuse), w.name); } } }
  assert.ok(seen.has('sky') && seen.has('ground'), [...seen].join());
 });
 
 test('aircraft shot down on their way in drop nothing, and the fighters\' passes are met like them', () => {
- const b = clash('republic', 'empire', {beam: 'one'});G.start(b);G.step(b, 1);const u = b.units.find(q => q.key === 'dv_at_ha');u.heading = Math.PI / 2;let lost = 0;for (let i = 0; i < 25; i++) { const s = b.sides[0];s.air.ready = 0;s.air.used = 0;s.air.sorties = 99;const n = s.air.lost;b.airs.push({side: 0, at: [...u.pos], t: b.time + 20});for (let t = 0; t < 22 && u.n > 0; t++) { b.result = null;G.step(b, 1); }lost += s.air.lost - n; }assert.ok(lost > 0);
+ const b = clash('republic', 'empire', {beam: 'one'}, {near: true});G.start(b);G.step(b, 1);const u = b.units.find(q => q.key === 'dv_at_ha');u.heading = Math.PI / 2;let lost = 0;for (let i = 0; i < 25; i++) { const s = b.sides[0];s.air.ready = 0;s.air.used = 0;s.air.sorties = 99;const n = s.air.lost;b.airs.push({side: 0, at: [...u.pos], t: b.time + 20});for (let t = 0; t < 22 && u.n > 0; t++) { b.result = null;G.step(b, 1); }lost += s.air.lost - n; }assert.ok(lost > 0);
 });
 
 test('the same seed is the same battle', () => { const one = () => { const b = clash('cis', 'republic', {beam: 'one', flak: 'some'});G.start(b);while (!b.result && b.time < 1200) G.step(b, 1);return JSON.stringify(G.summary(b)); };assert.equal(one(), one()); });
+
+// user「どの程度の陣地なのかによるのでは？ 陣地を防衛してる部隊に軍団砲兵が含まれてれば居るはず」
+const corpsAt = (a, d, air, land = FLAT, seed = 15) => G.createBattle(G.clashConfig(a, d, {seed, kind: 2, land, mission: 'assault', air: {post: 'corps', ...air}}));
+test('what defends the sky goes by who holds the place: nothing of the higher formations up to a regiment, the division\'s positions, and the corps\' heavy guns only where a corps is', () => {
+ const of = (d, air) => { const c = G.clashConfig('republic', d, {seed: 3, mission: 'assault', air}).sides[1];return JSON.parse(JSON.stringify([c.forces.filter(q => q.key === 'flak').length, (c.rear || []).map(q => [q.key, q.n]).flat()])); };
+ assert.deepEqual(of('empire', {post: 'regiment', flak: 'full'}), [0, []]);assert.deepEqual(of('empire', {post: 'division', flak: 'full'}), [3, []]);assert.deepEqual(of('empire', {flak: 'full'}), [3, []]);
+ assert.deepEqual(of('empire', {post: 'corps', flak: 'full'}), [4, ['dv_at_ha', 1]]);assert.deepEqual(of('republic', {post: 'corps'})[1], ['spha', 1]);assert.deepEqual(of('empire', {post: 'corps', beam: 'none'})[1], []);assert.deepEqual(of('empire', {post: 'regiment', beam: 'two'})[1], ['dv_at_ha', 2]);
+ assert.equal(of('empire', {post: 'corps', alert: 'ready', flak: 'full'})[0], 6);
+});
+
+test('the corps\' guns stand far behind the field, as far as their reach lets them fire over all of it, and take no part on it', () => {
+ for (const [d, key] of [['empire', 'dv_at_ha'], ['republic', 'spha']]) { const b = corpsAt('republic', d, {}), u = b.rear[0], range = Math.max(...u.prof.weapons.map(w => Math.min(w.range, w.row?.fade || Infinity)));assert.equal(u.key, key);const far = Math.min(G.CORPS.behind, range - G.MAP.H / 2);assert.ok(-u.pos[1] <= far && -u.pos[1] >= far - 1000, `${-u.pos[1]}`);assert.ok(!b.units.includes(u)); }
+});
+
+test('it sees what flies over the field where the land leaves the way free, and not what comes low behind a ridge', () => {
+ const b = corpsAt('republic', 'empire', {}), sees = (b, P) => { const u = b.rear[0], M = [...u.pos, G.groundAt(b, ...u.pos) + 16];return G.skyFree(b, M, P, Math.hypot(P[0] - M[0], P[1] - M[1], P[2] - M[2]), u); };assert.ok(sees(b, [1500, 1500, 300]));
+ // From 20 km behind the field the ground on it is under the horizon of a gun 16 m high.
+ assert.ok(sees(b, [1500, 1500, 0]));Object.assign(b.rear[0], {pos: [1500, -20000], skyline: null});assert.equal(sees(b, [1500, 1500, 0]), false);assert.ok(sees(b, [1500, 1500, 60]));const w = corpsAt('republic', 'empire', {}, HILL);assert.equal(sees(w, [1500, 1500, 300]), false);assert.ok(sees(w, [1500, 1500, 3000]));
+});
+
+test('it fires at the craft, and the aircraft go for it once nothing against them is left on the field', () => {
+ let fired = 0, hit = 0;for (const seed of [3, 7, 11]) { const b = corpsAt('republic', 'empire', {flak: 'none'}, FLAT, seed), u = b.rear[0], hp = u.hp;b.units = b.units.filter(q => q.side === 0 || q.kind !== 'veh');G.start(b);
+  G.step(b, 2);assert.equal(b.airs[0].rear, u.id);while (!b.result && b.time < 700) { G.step(b, 1);if (b.fx.some(f => f.u === u.id && f.t === b.time)) fired++; }if (!(u.n > 0) || u.hp < hp) hit++; }
+ assert.ok(fired > 0, 'it fires');assert.ok(hit > 0, 'and it is hit');
+ const b = corpsAt('republic', 'empire', {flak: 'full'});G.start(b);G.step(b, 2);assert.ok(b.airs.length && !b.airs[0].rear);
+});

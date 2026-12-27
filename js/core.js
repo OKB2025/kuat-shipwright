@@ -32763,12 +32763,20 @@ const AIR = Object.freeze({prep: 150,
  sky: Object.freeze({own: Object.freeze({name: '握っている', craft: 0, strike: 1}), torn: Object.freeze({name: '争っている', craft: .004, strike: .5}), lost: Object.freeze({name: '奪われている', craft: .0126, strike: 0})}),
  flak: Object.freeze({none: Object.freeze({name: '制圧済み', left: 0}), some: Object.freeze({name: '半分残る', left: .5}), full: Object.freeze({name: '無傷', left: 1})}),
  alert: Object.freeze({caught: Object.freeze({name: '気づかれていない', here: 1}), seen: Object.freeze({name: '降下前に気づかれた', need: 120, here: 1.2}), ready: Object.freeze({name: '待ち構えられている', need: 0, here: 1.8})}),
- beam: Object.freeze({none: Object.freeze({name: 'なし', n: 0}), one: Object.freeze({name: '1両', n: 1}), two: Object.freeze({name: '2両', n: 2})})/* 2026-12-27 the defender's own heaviest gun against what flies (SKY_GUARD) */,
- usual: Object.freeze({sky: 'own', flak: 'some', alert: 'seen', beam: 'none'})});
+ // 2026-12-27 (user「どの程度の陣地なのかによるのでは？ 陣地を防衛してる部隊に軍団砲兵が含まれてれば居るはず」; docs/dual-use-guns-2026-12-27.md) Who holds the place, and what of the higher formations stands by for it: to each battalion that fights, flak: vehicles against aircraft of the division's (48 to 12 battalions)
+ // and of the corps' (80 to 48), one position (FLAK) for each; guns: heavy guns of the corps' artillery (72 to 48), far behind (CORPS). The numbers are those of the user's order of battle of the Empire, pages 7 and 9; ★ that the others' corps are as strong.
+ post: Object.freeze({regiment: Object.freeze({name: '連隊までの陣地', flak: 0, guns: 0}), division: Object.freeze({name: '師団の陣地', flak: 48 / 12, guns: 0}), corps: Object.freeze({name: '軍団の陣地', flak: 48 / 12 + 80 / 48, guns: 72 / 48})}),
+ beam: Object.freeze({post: Object.freeze({name: '陣地に合わせる', n: null}), none: Object.freeze({name: 'なし', n: 0}), one: Object.freeze({name: '1両', n: 1}), two: Object.freeze({name: '2両', n: 2})})/* 2026-12-27 the defender's own heaviest gun against what flies (SKY_GUARD) */,
+ usual: Object.freeze({sky: 'own', post: 'division', flak: 'some', alert: 'seen', beam: 'post'})});
 // An anti-air position: two small turrets that turn all round and up, and a launcher of concussion missiles (2026-12-27; it had the two turrets and a figure of its own against aircraft). ★
-const FLAK = Object.freeze({name: '対空砲陣地', hp: 150, armor: Object.freeze({front: 15, side: 15, rear: 15}), weapons: Object.freeze([['cturret', 1, 2], ['cmsl', 1, 1]]), dims: Object.freeze([12, 12, 6]), profile: 1.2, sight: 1200, worth: 30, many: 6});
-// 2026-12-27 (user「AT-HAもあるのに？」) What each side has for the sky far and wide: the Empire its AT-HA, the Republic its SPHA. The Separatists have no such vehicle yet: the one of theirs that does most against aircraft.
-const SKY_GUARD = Object.freeze({empire: 'dv_at_ha', republic: 'spha', cis: 'ig227'}), guardKey = (faction, opt = {}) => [opt.guardKey, SKY_GUARD[R.factionBase(faction)], 'spha'].find(k => k && R.VEHICLES[k]);
+const FLAK = Object.freeze({name: '対空砲陣地', hp: 150, armor: Object.freeze({front: 15, side: 15, rear: 15}), weapons: Object.freeze([['cturret', 1, 2], ['cmsl', 1, 1]]), dims: Object.freeze([12, 12, 6]), profile: 1.2, sight: 1200, worth: 30});
+// 2026-12-27 (user「AT-HAもあるのに？」) What each side's corps artillery has for the sky far and wide: the Empire its AT-HA, the Republic its SPHA, the Separatists their HAG once it is among the vehicles. Without it the Separatists have none that reaches so far; the one of theirs that does most against aircraft can be set by hand.
+const SKY_GUARD = Object.freeze({empire: Object.freeze(['dv_at_ha']), republic: Object.freeze(['spha']), cis: Object.freeze(['dv_hag', 'ig227'])}), guardKey = (faction, opt = {}) => [opt.guardKey, ...(SKY_GUARD[R.factionBase(faction)] || []), 'spha'].find(k => k && R.VEHICLES[k]);
+// Where corps artillery stands: behind: m behind the edge of the field ★ (as the corps' guns that fire at the ground), or nearer, so that the middle of the field is within its reach and its beam still brings there what is left after its own length of fading (record: range, fade); the highest of a few places there. What lies between is taken to be land like the field's, mirrored at its edge ★, and the ground falls away with the
+// planet's curve (radius, m). It takes no part in the fight for the ground and nobody of the field reaches it, but aircraft do.
+const CORPS = Object.freeze({behind: 20000, reach: 5000, sites: Object.freeze([-1500, -1000, -500, 0, 500, 1000, 1500]), back: Object.freeze([0, 250, 500, 750, 1000]), radius: 6.37e6, step: 100, bins: 720});
+// How many positions and guns stand by for a garrison of that many battalions.
+const standby = (q, battalions) => { const P = AIR.post[q.post], n = AIR.beam[q.beam].n;return {flak: Math.round(P.flak * battalions), guns: n ?? (P.guns > 0 ? Math.max(1, Math.round(P.guns * battalions)) : 0)}; };
 const airOf = q => Object.fromEntries(Object.keys(AIR.usual).map(k => [k, Object.hasOwn(AIR[k], q?.[k]) ? q[k] : AIR.usual[k]]));
 const byAir = M => !!M && M.craft !== false && !M.site;
 const MISSIONS = Object.freeze({
@@ -32974,7 +32982,7 @@ function clashConfig(a, d, opt = {}) {
  const part = (list, f) => { const n = {};return f >= 1 ? list : list.map(q => { const k = q.kind === 'veh' ? q.key : 'inf' + (q.men || ''), m = q.kind === 'veh' ? q.n : 1, was = n[k] || 0;n[k] = was + m;if (q.hq) return q;const more = Math.ceil(n[k] * f - 1e-9) - Math.ceil(was * f - 1e-9);return q.kind === 'veh' ? {...q, n: more} : more ? q : null; }).filter(q => q && (q.kind !== 'veh' || q.n > 0)); };
  const M = Object.hasOwn(MISSIONS, opt.mission) ? MISSIONS[opt.mission] : null, guard = opt.guard ?? M?.guard ?? .6;
  const site = M?.site ? Object.hasOwn(SITES, opt.site) ? opt.site : M.site : null, cond = byAir(M) && opt.craft !== null ? airOf(opt.air) : null;
- const side = (faction, role, i) => { const key = opt.armies?.[i] || M?.army?.[R.factionBase(faction)] || null, A = armyOf(faction, key) || ARMIES.empire, mass = opt.mass?.[i] ?? (M?.mass && A.mass || role === 'attack' && M?.craft !== false && opt.craft !== null && A.flown || A.groups || 1), regs = Array.from({length: Math.ceil(mass)}, () => makeArmy(faction, key) || makeArmy('empire')), all = forcesFromRegiments(regs, faction, 'clash' + i), heads = all.reduce((n, q) => n + (q.kind === 'inf' ? q.troops : 0), 0), forces = part(all, (role === 'attack' && M?.wave ? Math.min(1, M.wave * (A.wave || 1) / Math.max(1, heads)) : 1) * (role === 'defend' ? M && opt.guard == null ? Math.min(1, guard * (A.guard || 1) * (cond ? AIR.alert[cond.alert].here : 1)) : guard : 1) * mass / Math.ceil(mass)), list = role === 'attack' && opt.craft !== null && M?.craft !== false ? opt.craft || (A.craft ? airLift(A.craft, forces) : null) || drillCraft(faction, forces) : null, lift = list ? liftOf(list) : null;if (lift) lift.craft = liftCraft(list);if (site && role === 'defend') forces.unshift(...strongholdForts(site));if (cond && role === 'defend') forces.unshift(...Array.from({length: Math.round(FLAK.many * AIR.flak[cond.flak].left)}, (_, i) => ({kind: 'fort', name: `${FLAK.name}（目標${'ABC'[2 - i % 3]}）`, key: 'flak', obj: 2 - i % 3, ring: 150 + 60 * Math.floor(i / 3)})));if (cond && role === 'defend' && AIR.beam[cond.beam].n) forces.unshift({kind: 'veh', key: guardKey(faction, opt), n: AIR.beam[cond.beam].n, name: `${R.VEHICLES[guardKey(faction, opt)].name}（広域防空）`, obj: 2, ...(opt.role ? {role: opt.role} : {})});return {faction, name: opt.names?.[i] || `${R.FACTIONS[faction].name} · ${A.name}`, ai: true, role, forces, air: {sorties: A.air}, ...(lift ? {lift} : {})}; };
+ const side = (faction, role, i) => { const key = opt.armies?.[i] || M?.army?.[R.factionBase(faction)] || null, A = armyOf(faction, key) || ARMIES.empire, mass = opt.mass?.[i] ?? (M?.mass && A.mass || role === 'attack' && M?.craft !== false && opt.craft !== null && A.flown || A.groups || 1), regs = Array.from({length: Math.ceil(mass)}, () => makeArmy(faction, key) || makeArmy('empire')), all = forcesFromRegiments(regs, faction, 'clash' + i), heads = all.reduce((n, q) => n + (q.kind === 'inf' ? q.troops : 0), 0), forces = part(all, (role === 'attack' && M?.wave ? Math.min(1, M.wave * (A.wave || 1) / Math.max(1, heads)) : 1) * (role === 'defend' ? M && opt.guard == null ? Math.min(1, guard * (A.guard || 1) * (cond ? AIR.alert[cond.alert].here : 1)) : guard : 1) * mass / Math.ceil(mass)), list = role === 'attack' && opt.craft !== null && M?.craft !== false ? opt.craft || (A.craft ? airLift(A.craft, forces) : null) || drillCraft(faction, forces) : null, lift = list ? liftOf(list) : null;if (lift) lift.craft = liftCraft(list);if (site && role === 'defend') forces.unshift(...strongholdForts(site));const by = cond && role === 'defend' ? standby(cond, guard * AIR.alert[cond.alert].here) : null;if (by) forces.unshift(...Array.from({length: Math.round(by.flak * AIR.flak[cond.flak].left)}, (_, i) => ({kind: 'fort', name: `${FLAK.name}（目標${'ABC'[2 - i % 3]}）`, key: 'flak', obj: 2 - i % 3, ring: 150 + 60 * Math.floor(i / 3)})));const rear = [];if (by?.guns) { const key = guardKey(faction, opt), far = !opt.near/* a test's: on the field */ && Math.max(0, ...vehicleProfile(key).weapons.map(w => w.range)) >= CORPS.reach, q = {kind: 'veh', key, n: by.guns, name: `${R.VEHICLES[key].name}（広域防空）`, obj: 2, ...(opt.role ? {role: opt.role} : {})};if (far) rear.push(q);else if (AIR.beam[cond.beam].n) forces.unshift(q); }return {faction, name: opt.names?.[i] || `${R.FACTIONS[faction].name} · ${A.name}`, ai: true, role, forces, air: {sorties: A.air}, ...(lift ? {lift} : {}), ...(rear.length ? {rear} : {})}; };
  return {seed: opt.seed ?? 24, planet: {kind: opt.kind ?? 2, name: opt.planetName || '演習場'}, timeLimit: M?.time || RULES.timeLimit, ...(M ? {mission: opt.mission} : {}), ...(site ? {site} : {}), ...(cond ? {air: cond} : {}), land: opt.land, sides: [side(a, 'attack', 0), side(d, 'defend', 1)]};
 }
 
@@ -33096,9 +33104,25 @@ function createBattle(cfg) {
   else if (!sd.lift) own.forEach((u, k) => { if (u.n > 0) { place(b, u, lzPoint(b, sd, k)); u.landed = true; } });
   sd.initial = own.reduce((s, u) => s + unitValue(u, u.n0 - (u.off = u.back || 0)), 0);/* u.off: those without a seat count once they come */
  }
+ for (const [i, sd] of b.sides.entries()) for (const spec of cfg.sides[i].rear || []) rearUnit(b, sd, spec);
  for (const o of map.objectives) o.owner = b.sides.find(s => s.role === 'defend')?.id ?? null;
  for (const u of b.units) if (u.sealed) u.landed = false;/* 2026-12-27 the shield of its fortress is over it: nothing strikes it as long as that stands (unseal) */
  if (map.land) lineUp(b);return b;
+}
+// A gun of the corps, far behind its side's edge of the field (CORPS): in b.rear, not among those on it.
+function rearUnit(b, sd, spec) {
+ const u = makeUnit(b, sd, spec);if (!u) return null;b.units.pop();const K = CORPS, up = sd.role === 'defend' ? -1 : 1, d = Math.min(K.behind, Math.max(0, ...u.prof.weapons.map(w => Math.min(w.range, skyRow(w)?.fade || Infinity))) - MAP.H / 2), best = K.sites.flatMap(x => K.back.map(q => [MAP.W / 2 + x, up < 0 ? q - d : MAP.H + d - q])).reduce((p, q) => groundAt(b, ...q) > groundAt(b, ...p) ? q : p);
+ u.pos = best;u.rear = d;u.landed = true;u.sky = true;(u.line || []).forEach((c, k) => { c.x = best[0] + (k - (u.n - 1) / 2) * 80;c.y = best[1];c.h = u.heading; });(b.rear ||= []).push(u);return u;
+}
+// The height of the ground, also behind the edge of the field (mirrored there, CORPS).
+const mirrored = (v, H) => { const q = ((v % (2 * H)) + 2 * H) % (2 * H);return q > H ? 2 * H - q : q; }, groundAt = (b, x, y) => !b.map.land ? 0 : y >= 0 && y <= MAP.H ? b.map.height(x, y) : b.map.height(mirrored(x, MAP.W), mirrored(y, MAP.H));
+// How high the land behind the field stands before a gun there, for each direction (CORPS.bins all round): the steepest slope from its muzzle to it, the planet's curve taken off. Worked out once.
+function rearSkyline(b, u, z) {
+ const l = u.skyline ||= [], K = CORPS;return k => l[k] ??= (() => { const a = (k + .5) / K.bins * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);let most = -1;for (let d = K.step; d < 60000; d += K.step) { const x = u.pos[0] + c * d, y = u.pos[1] + s * d;if (y >= 0 && y <= MAP.H || (y > MAP.H) !== (u.pos[1] > MAP.H)) break;most = Math.max(most, (groundAt(b, x, y) - d * d / (2 * K.radius) - z) / d); }return most; })();
+}
+function rearFree(b, u, M, P, l) {
+ if (!b.map.land) return true;const K = CORPS, fall = d => d * d / (2 * K.radius), dx = P[0] - M[0], dy = P[1] - M[1], d = hyp(dx, dy), up = (P[2] - fall(d) - M[2]) / d;if (up <= rearSkyline(b, u, M[2])(Math.floor(((Math.atan2(dy, dx) / (Math.PI * 2)) % 1 + 1) % 1 * K.bins) % K.bins)) return false;
+ for (let k = 1, n = Math.ceil(l / 60); k < n; k++) { const f = k / n, x = M[0] + dx * f, y = M[1] + dy * f;if (y < 0 || y > MAP.H || x < 0 || x > MAP.W) continue;if (M[2] + up * d * f < b.map.height(x, y) - fall(d * f)) return false; }return true;
 }
 // Where an installation stands: beside the fortress that guards it, rather behind it than before it, on the most level ground there is, and nobody goes through it; if it would close the way to an objective, it can be walked over.
 function sitePlace(b, o, S) {
@@ -33197,10 +33221,10 @@ function command(b, side, mode) { const sd = b.sides[side];if (!sd || !['ai', 'a
 function deploy(b, side, x) { const sd = b.sides[side];if (!sd || sd.role !== 'attack') return false;sd.lz = clamp(+x || MAP.W / 2, 350, MAP.W - 350);b.orders.deploy = (b.orders.deploy || 0) + 1;return true; }
 function start(b) { if (b.phase === 'deploy') { b.phase = 'battle'; lineUp(b, true); logB(b, '戦闘開始');if (b.support) holdFor(b, b.support.side); } }
 // An air strike: the side's next sortie of bombers or gunships, over `at` after RULES.airDelay seconds.
-function airStrike(b, side, at) {
+function airStrike(b, side, at, rear = null) {
  const sd = b.sides[side], A = sd?.air;if (!A || b.result || A.used >= A.sorties || b.time < A.ready || !Array.isArray(at) || b.support?.side === side && !(b.support.strike - (A.lost || 0) >= 1)/* 2026-12-26 none of them is back and ready, or left */) return false;const n = b.support?.side === side ? Math.min(SKYFIRE.flight, Math.floor(b.support.strike - (A.lost || 0))) : SKYFIRE.flight;
  const near = sd.way === 'raid' && b.units.some(u => u.side === side && u.P?.hide && onField(u) && hyp(u.pos[0] - at[0], u.pos[1] - at[1]) < u.sight)/* 2026-12-26 a team on the spot leads them in (RAID) */;
- A.used++;A.ready = b.time + (near ? RAID.airAgain : RULES.airCooldown);b.airs.push({side, at: [clamp(at[0], 0, MAP.W), clamp(at[1], 0, MAP.H)], ...(near ? {led: true} : {}), n, t: b.time + (near ? RAID.airDelay : RULES.airDelay)});
+ A.used++;A.ready = b.time + (near ? RAID.airAgain : RULES.airCooldown);b.airs.push({side, at: rear ? [...rear.pos] : [clamp(at[0], 0, MAP.W), clamp(at[1], 0, MAP.H)], ...(rear ? {rear: rear.id} : near ? {led: true} : {}), n, t: b.time + (rear ? RULES.airDelay + rear.rear / SKYFIRE.flightV : near ? RAID.airDelay : RULES.airDelay)});
  if (!sd.ai) b.orders.air = (b.orders.air || 0) + 1;logB(b, `${sd.name}：航空攻撃を要請`, side);return true;
 }
 function logB(b, text, side = null) { b.log.push({t: Math.round(b.time), text, side}); if (b.log.length > 200) b.log.splice(0, b.log.length - 200); }
@@ -33311,14 +33335,14 @@ function supportOver(w, L) {
 }
 // The first craft wait until the guns and the aircraft have done their work (sd.hold: the time on the battle's clock when they touch down), if there is anything to do it with.
 function holdFor(b, side) { const F = b.support, sd = b.sides[side];if (!sd?.lift?.craft || !F || !F.ships.length && !(sd.air.sorties > 0 && F.strike > 0)) return;sd.open = !b.units.some(e => e.side !== side && e.kind === 'fort' && e.n > 0);const prep = sd.open ? SUPPORT.open : SUPPORT.prep;/* no gun position there: a shorter fire on the places the enemy holds */sd.hold = b.time + prep;b.timeLimit += prep;logB(b, `${sd.name}：${[F.ships.length && `艦砲射撃（${F.ships.length} 隻）`, sd.air.sorties > 0 && F.strike > 0 && '航空攻撃'].filter(Boolean).join('と')}を開始`, side); }
-// 2026-12-27 Before an attack from the air: the aircraft go for the anti-air positions and the vehicles that are as much against aircraft (skyPower; seen from above), the ones about the landing zone and the goal first, with half of their sorties; the craft wait until none is left, none can be flown, or AIR.prep is over.
+// 2026-12-27 Before an attack from the air: the aircraft go for the anti-air positions and the vehicles that are as much against aircraft (skyPower; seen from above), the nearest to the goal first and the corps' guns behind the field last, with half of their sorties; the craft wait until none is left, none can be flown, or AIR.prep is over.
 const skyPower = u => u.kind === 'veh' && u.prof ? armsOf(u, w => w.heavy ??= skyHeavy(w)) : 0, SEAD_FROM = 5/* ★ gunships a minute at 500 m (SKY_MEASURE): a platoon with missiles, a gun that reaches far over the field */;
 function seadTick(b) {
  for (const sd of b.sides) {
-  if (!(sd.sead > 0) || !sd.lift?.craft) continue;const A = sd.air, T = b.time, flak = b.units.filter(u => u.side !== sd.id && (u.key === 'flak' || u.sky || skyPower(u) >= SEAD_FROM) && u.n > 0), more = A.used < sd.sead;
+  if (!(sd.sead > 0) || !sd.lift?.craft) continue;const A = sd.air, T = b.time, flak = [...(b.rear || []).filter(u => u.side !== sd.id && u.n > 0), ...b.units.filter(u => u.side !== sd.id && (u.key === 'flak' || u.sky || skyPower(u) >= SEAD_FROM) && u.n > 0)], more = A.used < sd.sead;
   if (sd.hold == null) { if (!flak.length) { sd.sead = 0;continue; }sd.hold = AIR.prep;b.timeLimit += AIR.prep;logB(b, `${sd.name}：防空網の制圧を開始（目標 ${flak.length}）`, sd.id); }
   const over = T >= sd.hold - FLIGHT.view;
-  if (!over && flak.length && more && T >= A.ready && (sd.ai || sd.assist)) { const z = b.map.objectives[b.goal?.obj ?? 0].pos;airStrike(b, sd.id, [...flak.sort((p, q) => hyp(p.pos[0] - z[0], p.pos[1] - z[1]) - hyp(q.pos[0] - z[0], q.pos[1] - z[1]) || (p.id < q.id ? -1 : 1))[0].pos]); }
+  if (!over && flak.length && more && T >= A.ready && (sd.ai || sd.assist)) { const z = b.map.objectives[b.goal?.obj ?? 0].pos;const e = flak.sort((p, q) => hyp(p.pos[0] - z[0], p.pos[1] - z[1]) - hyp(q.pos[0] - z[0], q.pos[1] - z[1]) || (p.id < q.id ? -1 : 1))[0];airStrike(b, sd.id, [...e.pos], e.rear ? e : null); }
   if (b.alarm == null && b.fx.some(f => f.k === 'air' && f.side === sd.id)) { const d = b.sides[1 - sd.id];b.alarm = T;logB(b, `${d.name}：奇襲を受けた`, d.id); }
   if (over || !flak.length || !more && !b.airs.some(a => a.side === sd.id)) { sd.hold = Math.min(sd.hold, T + FLIGHT.view);sd.sead = 0;logB(b, flak.length ? `${sd.name}：防空の目標が ${flak.length} 残ったまま降下を開始` : `${sd.name}：防空網を制圧し、降下を開始`, sd.id); }
  }
@@ -33500,7 +33524,7 @@ function skyMarks(b, side) {
   const aboard = L.pick ? 0 : L.cargo.reduce((n, q) => { const u = b.units.find(x => x.id === q.u);return u ? n + (u.kind === 'veh' ? clamp(u.hpEach / 8, 3, 80) : 1) * (q.m - q.out) : n; }, 0);
   const f = L.field ||= (q => ({s: q.max, ...q}))(fieldOf(L.key, L.dims));out.push({L, size: L.dims, f, hits: [], pend: 0, worth: K.craftWorth[0] + K.craftWorth[1] * (c.troops || 0) + aboard, at: t => { if (t < L.t0 || t >= L.t4) return null;const p = craftWay(L, t, G);return [p.x, p.y, p.z + L.dims[2] / 2]; }}); }
  for (const a of b.airs) { const n = a.n || K.flight;if (a.side === side || (a.down || 0) >= n) continue;const low = !!a.pass || foe.way === 'raid', c = R.CRAFT[a.craft || (b.support?.side === a.side ? b.support.craft.strike : null)], dx = (foe.lz ?? MAP.W / 2) - a.at[0], dy = (foe.role === 'defend' ? 0 : MAP.H) - a.at[1], d = Math.max(1, hyp(dx, dy)), e = [dx / d, dy / d];
-  const F = c ? fieldOf(a.craft || b.support.craft.strike, c.dims) : {max: 0}, own = a.fields ||= Array.from({length: n}, () => ({s: F.max, ...F}));for (let k = a.down || 0; k < n; k++) out.push({a, size: c?.dims || K.plane, f: own[k], hits: [], pend: 0, worth: K.planeWorth, at: t => { const l = (a.t - t) * K.flightV + k * 60, o = (k % 2 ? 1 : -1) * 40, x = a.at[0] + e[0] * l - e[1] * o, y = a.at[1] + e[1] * l + e[0] * o;return t < a.t && l < CRAFT_WAY.fly ? [x, y, G(x, y) + (low ? l > K.flightD ? CRAFT_WAY.low : K.flightH[0] : K.flightH[1])] : null; }}); }
+  const F = c ? fieldOf(a.craft || b.support.craft.strike, c.dims) : {max: 0}, own = a.fields ||= Array.from({length: n}, () => ({s: F.max, ...F}));for (let k = a.down || 0; k < n; k++) out.push({a, size: c?.dims || K.plane, f: own[k], hits: [], pend: 0, worth: K.planeWorth, at: t => { const l = (a.t - t) * K.flightV + k * 60, o = (k % 2 ? 1 : -1) * 40, x = a.at[0] + e[0] * l - e[1] * o, y = a.at[1] + e[1] * l + e[0] * o;return t < a.t && l < CRAFT_WAY.fly + (a.rear ? hyp(0, a.at[1] < 0 ? a.at[1] : a.at[1] - MAP.H) : 0) ? [x, y, (a.rear ? groundAt(b, x, y) : G(x, y)) + (low ? l > K.flightD ? CRAFT_WAY.low : K.flightH[0] : K.flightH[1])] : null; }}); }
  return out;
 }
 // A mark as a body in space, as it was a shot's flight ago and is now: whether it holds its course is what the shot depends on (Core.gunAimOffset).
@@ -33511,17 +33535,17 @@ function skyBody(m, t, ago) {
 // The chance of one shot of a weapon at a mark at time t from M, l off (Core.craftHitChance).
 const skyShot = (w, M, m, t, l) => { const q = skyRow(w), body = q && skyBody(m, t, q.range > 3000 && !q.ammo ? l / (q.range / 5) : .05);return !body ? 0 : w.row.ammo ? homingAt(l, body.p) : C.craftHitChance(q, [M[0], M[2], M[1]], body, l); };
 // Whether the land leaves the way free from M to P (both [x, y, height]).
-function skyFree(b, M, P, l) { if (!b.map.land) return true;for (let k = 1, n = Math.ceil(l / 60); k < n; k++) { const f = k / n, x = M[0] + (P[0] - M[0]) * f, y = M[1] + (P[1] - M[1]) * f;if (x < 0 || y < 0 || x > MAP.W || y > MAP.H) break;if (M[2] + (P[2] - M[2]) * f < b.map.height(x, y)) return false; }return true; }
+function skyFree(b, M, P, l, u = null) { if (u?.rear) return rearFree(b, u, M, P, l);if (!b.map.land) return true;for (let k = 1, n = Math.ceil(l / 60); k < n; k++) { const f = k / n, x = M[0] + (P[0] - M[0]) * f, y = M[1] + (P[1] - M[1]) * f;if (x < 0 || y < 0 || x > MAP.W || y > MAP.H) break;if (M[2] + (P[2] - M[2]) * f < b.map.height(x, y)) return false; }return true; }
 // Where a gun's row in the record bears (to: degrees right of the bow, up: over the level). One of a type without a design: as far to the side as its mount, up as a turret does (Core.gunPlace), or not much when it is built into the hull ★.
 const MOUNT_ROWS = {}, mountRow = w => MOUNT_ROWS[w.mount] ||= [(k => [0, 0, 0, k, k, k === 180 ? 85 : 20, 8, 0])((MOUNTS[w.mount]?.arc || 360) / 2)], bearsAt = (A, to, up) => { const s = angleOff((to + (A[7] || 0)) * RAD) / RAD, e = up - (A[8] || 0);return s <= A[4] && s >= -A[3] && e <= A[5] && e >= -A[6]; };
 // From the middle of a unit to each mark, once a second for all its weapons: {m, d, to, up, turn: degrees a second it goes round it, free}.
 function skyView(b, u, marks) {
- const T = b.time, M = [...u.pos, heightOf(b)(...u.pos) + (u.prof.dims?.[2] || 4) * .75], most = Math.max(0, ...u.prof.weapons.map(w => skyRow(w)?.range || 0)), out = [];
+ const T = b.time, M = [...u.pos, groundAt(b, ...u.pos) + (u.prof.dims?.[2] || 4) * .75], most = Math.max(0, ...u.prof.weapons.map(w => skyRow(w)?.range || 0)), out = [];
  for (const m of marks) { const P = m.at(T);if (!P) continue;const v = [P[0] - M[0], P[1] - M[1], P[2] - M[2]], d = hyp(...v);if (d > most) continue;const Q = m.at(T + .2), s = Q ? Q.map((q, i) => (q - P[i]) / .2) : [0, 0, 0], along = (s[0] * v[0] + s[1] * v[1] + s[2] * v[2]) / d;
-  out.push({m, d, M, P, to: angleOff(Math.atan2(v[1], v[0]) - u.heading) / RAD, up: Math.asin(clamp(v[2] / d, -1, 1)) / RAD, turn: Math.sqrt(Math.max(0, s[0] * s[0] + s[1] * s[1] + s[2] * s[2] - along * along)) / d / RAD}); }
+  out.push({m, d, M, P, u, to: angleOff(Math.atan2(v[1], v[0]) - u.heading) / RAD, up: Math.asin(clamp(v[2] / d, -1, 1)) / RAD, turn: Math.sqrt(Math.max(0, s[0] * s[0] + s[1] * s[1] + s[2] * s[2] - along * along)) / d / RAD}); }
  return out;
 }
-const freeTo = (b, q) => q.free ??= skyFree(b, q.M, q.P, q.d);
+const freeTo = (b, q) => q.free ??= skyFree(b, q.M, q.P, q.d, q.u);
 // The best a weapon has in the sky just now: {q, n: how many of its guns bear, rate: shots a second of one, p: its chance to strike, tt: what it brings there, k: the share of the craft one shot is worth, gain: worth a second}; null for nothing. guns: those that can fire. Only the few that look best are worked out in full.
 function skyBest(b, u, i, w, guns, view, acc) {
  const r = skyRow(w);if (!r) return null;const at = w.row.at?.length ? w.row.at : mountRow(w), rate = w.row.ammo ? w.rof : (r.bolts || 1) / Math.max(.02, r.cycle || 1), l = [];
@@ -33561,11 +33585,11 @@ function skyTurn(b, u, dt) {
  if (u.moving || u.fixed || u.kind !== 'veh' || hushed(b, u)) return;const T = b.time, l = skyMarks(b, u.side);let best = null, bd = Math.max(0, ...u.prof.weapons.map(w => skyRow(w)?.range || 0)) * 1.5;for (const m of l) { const P = m.at(T);if (!P) continue;const d = hyp(P[0] - u.pos[0], P[1] - u.pos[1]);if (d < bd) { bd = d;best = P; } }
  if (best) { turnTo(u, Math.atan2(best[1] - u.pos[1], best[0] - u.pos[0]), dt);u.face = null; }
 }
-const skyMuzzle = (b, u, w) => { const p = u.line?.[0]?.x != null ? [u.line[0].x, u.line[0].y] : u.pos, c = Math.cos(u.heading), s = Math.sin(u.heading);return [p[0] + w.arc[0] * c - w.arc[2] * s, p[1] + w.arc[0] * s + w.arc[2] * c, b.map.height(...p) + u.prof.dims[2] / 2 + w.arc[1]]; };
+const skyMuzzle = (b, u, w) => { const p = u.line?.[0]?.x != null ? [u.line[0].x, u.line[0].y] : u.pos, c = Math.cos(u.heading), s = Math.sin(u.heading);return [p[0] + w.arc[0] * c - w.arc[2] * s, p[1] + w.arc[0] * s + w.arc[2] * c, groundAt(b, ...p) + u.prof.dims[2] / 2 + w.arc[1]]; };
 // The way of a fed beam's barrel to a place: {to: degrees to the right, up, d}, or null when it does not bear, is too far off, or there is ground between.
 function skyLine(b, u, w, M, P) {
  if (!P) return null;const d = [P[0] - M[0], P[1] - M[1], P[2] - M[2]], l = hyp(...d), A = w.arc;if (l > w.range) return null;const to = angleOff(Math.atan2(d[1], d[0]) - u.heading + (A[7] || 0) * RAD) / RAD, up = Math.asin(d[2] / l) / RAD, e = up - (A[8] || 0);
- return to > A[4] || to < -A[3] || e > A[5] || e < -A[6] || !skyFree(b, M, P, l) ? null : {to, up, d: l};
+ return to > A[4] || to < -A[3] || e > A[5] || e < -A[6] || !skyFree(b, M, P, l, u) ? null : {to, up, d: l};
 }
 // The best burn from t on: which it is laid on first, then always the nearest that is still whole. {worth, first}; roll: it is fired, and each packet strikes or not.
 function skySweep(b, u, w, t, marks, level, roll = null) {
@@ -33593,6 +33617,12 @@ function skyBurn(b, u, i, level = SKYFIRE.level, idle = false) {
 }
 function skyTick(b) {
  if (!b.map.land) return;
+ // The corps' guns behind the field fire at nothing but the sky from here.
+ for (const u of b.rear || []) {
+  if (!(u.n > 0)) continue;const foe = b.sides[1 - u.side], fed = skyGun(u.prof), marks = skyMarks(b, u.side);u.cd = u.cd.map(c => c - RULES.tick);if (hushed(b, u)) continue;
+  const A = u.prof.weapons[fed]?.arc, c = marks.map(m => m.at(b.time)).filter(Boolean), at = c.length ? [0, 1].map(k => c.reduce((n, p) => n + p[k], 0) / c.length) : [foe.lz ?? MAP.W / 2, MAP.H];turnTo(u, Math.atan2(at[1] - u.pos[1], at[0] - u.pos[0]) - (A ? (A[4] - A[3]) / 2 * RAD : 0), RULES.tick);
+  u.prof.weapons.forEach((w, i) => { if (i === fed) skyBurn(b, u, i);else if (w.range >= CORPS.reach && !(u.cd[i] > 0)) skyFire(b, u, i, w, RULES.tick, null, 1); });
+ }
  for (const u of b.units) {
   if (u.kind !== 'veh') continue;const i = skyGun(u.prof);if (i < 0) continue;const on = onField(u) && !u.fixed && skyRole(b, u);
   if (on !== !!u.sky) { u.sky = on;if (on) { u.order = {type: 'hold'};u.path = null;u.pathTo = null;u.moving = false; }else if (!u.byHand && b.sides[u.side].role === 'defend') u.order = {type: 'capture', obj: u.home ?? u.obj ?? 0}; }
@@ -33807,6 +33837,7 @@ function airTick(b) {
  for (const a of due) {
   const n = a.n || SKYFIRE.flight, sd = b.sides[a.side], k = 1 - (a.down || 0) / n;if (!(k > 0)) continue;if (a.pass) { const e = b.units.find(x => x.id === a.pass);if (e && onField(e)) strafe(b, sd, e, n - (a.down || 0), R.CRAFT[a.craft]);continue; }/* what was shot down on its way in (skyFalls) drops nothing */
   const bomb = a.led ? RAID.bomb : {pen: 60, dmg: 50, ion: false};
+  if (a.rear) { const t = b.rear.find(u => u.id === a.rear);if (t?.n > 0) { let hits = 0;for (const c of t.line?.length ? t.line : [t]) for (let s = 0; s < 4; s++) if (b.rand() < .5 * k) hits++;if (hits) hitVehicle(b, t, bomb, [t.pos[0], t.pos[1] - 1], hits, a.at, [0, -1, 0]); }b.fx.push({t: b.time, at: [...a.at], k: 'air', side: a.side});continue; }
   for (const t of [...b.units]) { if (!onField(t)) continue; const d = hyp(t.pos[0] - a.at[0], t.pos[1] - a.at[1]);
    if (t.kind === 'inf') { if (d > RULES.airRadius + 60) continue; fell(b, t, killInf(b, t, sround(b, 12 * k * (t.rank ? RANK.bomb : 1) * coverOf(b, t) * (1 - d / (RULES.airRadius + 60)))), [t.pos[0], t.pos[1] - 1]); t.sup = calmOf(t); }
    else { let hits = 0; for (const v of fromPlace(t, a.at)) if (v <= RULES.airRadius) for (let s = 0; s < 4; s++) if (b.rand() < .5 * k) hits++; if (hits) hitVehicle(b, t, bomb, [t.pos[0], t.pos[1] - 1], hits, t.line ? a.at : undefined, [0, -1, 0]); } }
@@ -34090,5 +34121,5 @@ const landingAt = (w, sys) => (w.landings || []).filter(L => L.sys === sys).slic
 
 return {VD_FORMAT, VD_VERSION, PLATFORMS, DRIVES, BODY_FORMS, MOUNTS, VWEAPONS, VD_LIMITS, VD_K, EXAMPLE_KEYS, normalizeVehicleDesign, groundWeapon, vehicleStats, exampleDesign, vehicleKey, registerVehicleDesign, vehicleProfile,
  recordsFor, dutyOf, MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
- DRILL_STEPS, drillConfig, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, SWIFT, aside, FLIGHT, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, makeArmy, clashConfig, armyFor, SITES, WAVE, HOP, MEN_NAME, MISSIONS, DEEP, RANK, RAID, JEDI, INFANTRY, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyOver, AIR, FLAK, airOf, byAir, SKYFIRE, SKY_GUARD, CRAFT_WAY, craftWay, skyGun, skyRole, skyMarks, skyRow, skyShot, skyRate, skyHeavy, fieldOf, skyView, skySweep, skyLine, skyMuzzle, garrisonLeft, SUPPORT, supportOver, supportShip, holdFor, landNow, bombard, shipGone, shipAway};
+ DRILL_STEPS, drillConfig, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, SWIFT, aside, FLIGHT, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, makeArmy, clashConfig, armyFor, SITES, WAVE, HOP, MEN_NAME, MISSIONS, DEEP, RANK, RAID, JEDI, INFANTRY, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyOver, AIR, FLAK, CORPS, standby, groundAt, skyFree, airOf, byAir, SKYFIRE, SKY_GUARD, CRAFT_WAY, craftWay, skyGun, skyRole, skyMarks, skyRow, skyShot, skyRate, skyHeavy, fieldOf, skyView, skySweep, skyLine, skyMuzzle, garrisonLeft, SUPPORT, supportOver, supportShip, holdFor, landNow, bombard, shipGone, shipAway};
 })();

@@ -4,7 +4,7 @@ const {test} = require('node:test'), assert = require('node:assert/strict'), fs 
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), x = vm.createContext({console, structuredClone, performance});
 for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), x, {filename: f});
 const {G, R, F} = vm.runInContext('({G:Ground,R:Rts,F:YardFleetData})', x), RAD = Math.PI / 180, FLAT = {at: () => [0, null]}, WALL = {at: (a, b) => [b > 1000 && b < 1100 ? 700 : 0, null]};
-const clash = (a, d, air, seed = 15, more = {}) => G.createBattle(G.clashConfig(a, d, {seed, kind: 2, land: FLAT, mission: 'assault', air: {flak: 'none', beam: 'one', ...air}, guardKey: 'spha', ...more})), gunOf = b => b.units.find(u => u.key === 'spha'), W = u => u.prof.weapons[G.skyGun(u.prof)];
+const clash = (a, d, air, seed = 15, more = {}) => G.createBattle(G.clashConfig(a, d, {seed, kind: 2, land: FLAT, mission: 'assault', air: {flak: 'none', beam: 'one', ...air}, guardKey: 'spha', near: true/* on the field, not with the corps' artillery behind it */, ...more})), gunOf = b => b.units.find(u => u.key === 'spha'), W = u => u.prof.weapons[G.skyGun(u.prof)];
 const play = (b, see, end = 1500) => { G.start(b);while (!b.result && b.time < end) { G.step(b, 1);if (see?.(b)) break; }return b; }, burns = (b, end) => { const l = [];play(b, b => { for (const f of b.fx) if (f.k === 'sweep' && f.t === b.time) l.push(f);return false; }, end);return l; };
 
 test('its figures are its design\'s, and it goes by no name: any side can have it, any vehicle with such a gun is one', () => {
