@@ -3458,7 +3458,8 @@ function crewProfileHTML(list, x) {
   if (!S?.crewRoles || !x || !(x.id > 0)) return '';
   const n = list === 'fits' ? S.crewFits?.[x.id] : S.crewParts?.[x.id], key = C.crewProfileKey(x);
   const btn = (k) => `<button type="button" class="chip${key === k ? ' on' : ''}" data-crew-profile="${k}" data-crew-list="${list}" data-crew-id="${x.id}" aria-pressed="${key === k}">${esc(C.CREW_PROFILES[k].name)}</button>`;
-  return `<div class="ins-row" data-crew-row>要員 ${num(Math.round(n || 0))} 名 · ${Object.keys(C.CREW_PROFILES).map(btn).join('')}</div>`;
+  const old = list === 'fits' && key === 'automated' && C.techGenOf(x) === 1 && C.weaponRoles(C.fitSpec(x)).pointDefense;
+  return `<div class="ins-row" data-crew-row>要員 ${num(Math.round(n || 0))} 名 · ${Object.keys(C.CREW_PROFILES).map(btn).join('')}${old ? `<br><small>${T('第1世代の自動の対空砲は人が付く。第2世代からは遠隔操作で、1基5名まで')}</small>` : ''}</div>`;
 }
 // 2026-12-27 (user「各装備の設置画面で世代を選べるようにしたい。最初に作るときに世代を選びそこからパーツごとに動かせる」): the generation of a part or fit (Core TECH_GENS, TECH_FACTORS).
 // A new part starts with the design's own (ship.techGen) until another is picked in the placing panel (st.newTechGen, for this design only); a copy keeps its model's.
