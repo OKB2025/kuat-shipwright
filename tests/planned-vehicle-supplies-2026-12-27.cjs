@@ -60,3 +60,7 @@ test('the panel shows the vehicles and their supplies, in English too, and takes
  for(const text of html.split(/<[^>]*>/))if(text.trim())assert.doesNotMatch(cx.KSI18n.t(text.trim()),jp,text);for(const w of S.warnings.filter(w=>/^planned/.test(w.code||'')))assert.doesNotMatch(cx.KSI18n.t(w.text),jp,w.text);
  const old=plain(S);for(const k of ['vehicleRows','vehicleNeed','droids','droidT'])delete old.planned[k];delete old.planned.need.parts;delete old.planned.have.parts;cx.S0=old;vm.runInContext('S=S0;',cx);assert.match(vm.runInContext('plannedLoadHTML()',cx),/想定搭載/);
 });
+test('the hyperdrive classes the user set hold on the bundled designs as they weigh now',()=>{
+ // user 2026-12-11「ハイパードライブはこのサイズで2.0に合わせて」 (the Dreadnought), 2026-12-27「インペリアルは2に、ヴェネターは1に作り直して」. A change of the ships' mass moves every class (docs/hyperdrive-baseline-2026-12-27.md): set ISD_HYPER_BASELINE by the Dreadnought's new mass then.
+ for(const [k,want] of [['dreadnaught',2],['imperial',2],['imperial2',2],['venator',1]]){const got=read(k+'/prepared.json.gz').displayStats.hyperClass;near(got,want,.01*want,k);}
+});

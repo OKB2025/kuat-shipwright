@@ -59,6 +59,8 @@ const reactorGradeOf=p=>REACTOR_GRADES[reactorGradeKey(p)];
 const ISD_HYPER_BASELINE = Object.freeze({volume:57001.057106733206,mass:205886795.97693947,class:2});
 const HYPER_CLASS_COEFFICIENT = ISD_HYPER_BASELINE.class*ISD_HYPER_BASELINE.volume/ISD_HYPER_BASELINE.mass;
 const HYPER_POWER_DENSITY = 1e18*.025/HYPER_CLASS_COEFFICIENT;
+// The crew of a hyperdrive goes by the size of the machine, at the power density its manning was set with (docs/crew-model-2026-12-11.md: the Dreadnought's 16,000). 2026-12-27: the new baseline above does not change who mans it.
+const HYPER_CREW_W_M3 = 1e18*.025/(2*57001.057106733206/63409314.81363409);
 const ISD_SHIELD_VOLUME = Math.PI/6*(2*54**3+2*18**3);
 const SHIELD_BUFFER_SECONDS = 20;
 const SHIELD_ENERGY_DENSITY = ISD_W*10/ISD_SHIELD_VOLUME;
@@ -661,7 +663,7 @@ function partCrewBase(ship,p,engineSeen){
  else if(k==='firecontrol'||k==='sensor'||k==='scanner'){role='control';base=V*prof.controlPerM3;}
  else if(isReactor(p)){role='engineering';base=machineryCrewBase(prof,V);transferW=ratedReactorPower(p);}
  else if(k==='engine'){role='engineering';base=machineryCrewBase(prof,V);const spec=resolveEngineSpec(p,ship),key=spec?.machineryId??('p'+p.id);if(spec?.valid&&!(engineSeen&&engineSeen.has(key))){engineSeen?.add(key);transferW=spec.ratedInputW||0;}}
- else if(k==='hyper'){role='engineering';base=machineryCrewBase(prof,V);transferW=hyperCapacity(p)*K.hyperW;}
+ else if(k==='hyper'){role='engineering';base=machineryCrewBase(prof,V);transferW=hyperCapacity(p)*HYPER_CREW_W_M3;}
  else if(k==='shield'){role='engineering';base=machineryCrewBase(prof,V);}
  else if(k==='hdis'){role='engineering';transferW=dissipatorCap(p);}
  else if(k==='fuel'){role='tanks';const shell=V*(TANK_SHELL_DENS.fuel||0);base=Math.max(0,V*d.dens-shell)*tankCompression(p)*prof.tankPerT;}
