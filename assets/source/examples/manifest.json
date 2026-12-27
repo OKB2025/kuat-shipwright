@@ -525,9 +525,9 @@
   },
   "marauder": {
    "file": "assets/source/examples/marauder.json.gz",
-   "gzip_sha256": "e28107bb1a2f6f59f892a9cbcff2ea038a4d03b104c68acf0bbdeec3baebb373",
-   "source_sha256": "25b9f3598cd14780bda2074f0f7a1505f6439ebd285b683e7df0892170f50283",
-   "source_bytes": 890627
+   "gzip_sha256": "122a1e764e0ef73e392ce9fbcf5a409b966ad85b59b89a7f325ceaac0b985fe2",
+   "source_sha256": "b1328ab24ae5e340d64a4e65c14e72cadeeb77a86f81b43b4f008860e1d5a990",
+   "source_bytes": 891648
   },
   "raider_ii": {
    "file": "assets/source/examples/raider_ii.json.gz",
