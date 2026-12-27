@@ -68,6 +68,11 @@ test('an enemy: those on their way in turn and jump away, those at the berths st
  const left=P.civ.filter(c=>!c.pc).length;steps(90);assert.equal(P.port.ships.filter(c=>c.st==='in').length,0,'nobody waits there');assert.ok(P.port.ships.filter(c=>c.st==='berth').length>=at);assert.ok(left>=0&&P.civ.every(c=>c.pc||c.kind==='hulk'||c.t>0));run('trial.battle=null');
  x.args={a:0};const keep=run(`(()=>{const E=trialFrame(trialCol(trial.R,0),tv.norm(trial.P)),out=[];for(let i=0;i<40;i++){const a=patrolBearing(E,trial.P,16000,[{p:{len:1600}}],i/40*6.283),w=tv.add(trial.P,trialApply(E,[Math.cos(a)*16000,400,Math.sin(a)*16000]));out.push(tv.len(tv.sub(w,trial.pat.portAt.O)));}return Math.min(...out);})()`);assert.ok(keep>4000,'nearest '+keep);
 });
+test('a port that cannot be made ready: the traffic flies as it does in a system without one; a hulk in the lanes is waited for',()=>{
+ const T=flight(2);run('fleet.assets.delete(given.KEY);patrolReset();trial.pat.encAt=null');assert.equal(T.pat.queue[0],KEY,'asked for once more');run('trial.pat.queue=[];trial.pat.failed.add(given.KEY)');steps(60);assert.equal(T.pat.port,null);assert.ok(T.pat.civ.length>0&&T.pat.civ.every(c=>!c.pc));
+ const H=flight(1);steps(1);run('trial.pat.civ.push({kind:"hulk",id:999,p:YardFleetData.designs.munificent.p,pos:trial.pat.portAt.O.slice(),vel:[0,0,0],R:trial.pat.portAt.R.slice(),h:[1,0,0],axis:[0,1,0],rate:0,t:0,vis:true})');assert.equal(run('patrolPortOthers().length'),2);
+ assert.equal(C.designLimitsFor('port'),C.designLimitsFor('station'),'no size limit, as its class says');assert.notEqual(C.designLimitsFor('cruiser'),C.designLimitsFor('port'));
+});
 test('hulls, rounds and the aim end at the port; the flown ship cannot go through it',()=>{
  const T=flight(1);steps(.1);const A=T.pat.portAt;x.args={A};
  assert.ok(run('trialPortStruck(tv.add(args.A.O,trialApply(args.A.R,[-6000,0,0])),args.A.O)'));const b=run(`(()=>{const b={prev:tv.add(args.A.O,trialApply(args.A.R,[-6000,0,0])),pos:args.A.O,life:1,vel:[1,0,0]};trialPortCut(b);return b;})()`);assert.equal(b.gnd,true);assert.ok(C.len(C.sub(b.pos,A.O))>50);

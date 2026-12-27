@@ -9510,7 +9510,7 @@ function trialAutoLock(q){
 // With every ship so hidden the gun stays laid on one of them and fires once the line is free.
 const AUTO_LINE={shut:Math.cos(12*Math.PI/180),open:Math.cos(3*Math.PI/180),now:Math.cos(1*Math.PI/180),near:Math.cos(1.5*Math.PI/180),heldS:3,lookS:.2,landS:1,landM:200,landN:2}/* ★ ours; lookS: a gun with nothing to fire at looks for it five times a second; land…: trialAutoHid */;
 // Whether there is anything near that can hide an enemy: the land under a low flight, a shipyard ring within 200 km.
-function trialLandNear(){if(trial.low)return true;const Y=typeof trialYardOf==='function'?trialYardOf():null;return !!Y&&Gfx.yardOff(Y,trial.P)<2e5;}
+function trialLandNear(){if(trial.low)return true;if(trial.pat?.port&&tv.len(tv.sub(trial.P,trial.pat.portAt.O))<2e5)return true;const Y=typeof trialYardOf==='function'?trialYardOf():null;return !!Y&&Gfx.yardOff(Y,trial.P)<2e5;}
 // Whether the land, the city or the ring hides an enemy (a: where the gun would be laid, trialAutoAim's lay) from a gun. A line of 20 km over hills or streets costs about a millisecond, so the guns that stand within landM of each other share an answer,
 // it is asked anew after landS, and trialLandAsk answers no more than landN in a step, in the order in which they were asked: every gun's turn comes, however many enemies there are. The last answer serves till then, and an enemy never asked of yet is not fired at.
 function trialAutoHid(t,a,oW){
@@ -19079,7 +19079,7 @@ function patrolRegion() { const r = Galaxy.REGIONS[SYSTEMS[trial.sysKey]?.region
 function patrolPick(rows, n) { const left = rows.slice(), out = [];while (left.length && out.length < n) { let x = Math.random() * left.reduce((s, r) => s + (r.w || 1), 0), i = 0;while (i < left.length - 1 && (x -= left[i].w || 1) > 0) i++;out.push(left.splice(i, 1)[0]); } return out; }
 function patrolReset() {
  const fac = patrolFaction(), fb = R.factionBase(fac), lv = PATROL_CIV_LEVELS[patrolCivLevel()], ships = patrolPick(patrolShips(fb === 'republic' || fb === 'cis' ? 'old' : 'new'), lv.kinds), civ = ships.map(s => s.key), rg = patrolRegion();
- trial.pat = {fac, foe: (R.isCustomFaction(fac) ? voyRival(fac) : PATROL_ENEMY[fac]) || 'rebel', civKeys: civ, ships: new Map(ships.map(s => [s.key, s])), portKey: patrolPortKey(), port: null, portAt: patrolPortAt(), portGo: 0, moored: 0, queue: civ.filter(k => !fleet.assets.has(k)), loading: null, civ: [], uid: 1, names: new Set(), civNames: new Set(), failed: new Set(), seeded: false, nextCiv: 0, seen: 0, enc: 0, won: 0, sunk: 0, civHits: 0, civLost: 0, me: null, group: null, want: rg.want, encK: rg.encK, encAt: trial.t + (PATROL.first + patrolExp(PATROL.mean)) * rg.encK, alert: 0, alertText: ''};
+ trial.pat = {fac, foe: (R.isCustomFaction(fac) ? voyRival(fac) : PATROL_ENEMY[fac]) || 'rebel', civKeys: civ, ships: new Map(ships.map(s => [s.key, s])), portKey: patrolPortKey(), port: null, portAt: patrolPortAt(), portGo: 0, moored: 0, queue: [patrolPortKey(), ...civ].filter(k => k && !fleet.assets.has(k))/* the port first, when it could not be made ready with the start */, loading: null, civ: [], uid: 1, names: new Set(), civNames: new Set(), failed: new Set(), seeded: false, nextCiv: 0, seen: 0, enc: 0, won: 0, sunk: 0, civHits: 0, civLost: 0, me: null, group: null, want: rg.want, encK: rg.encK, encAt: trial.t + (PATROL.first + patrolExp(PATROL.mean)) * rg.encK, alert: 0, alertText: ''};
 }
 // The ships' 3D models are prepared one at a time in the background (never while the guns are firing or
 // in a fight, when the engine is wanted for the line-of-fire checks).
@@ -19176,6 +19176,7 @@ const portAxes = (A, R) => [0, 1, 2].flatMap(i => trialApplyT(A.R, trialCol(R, i
 function patrolPortOthers() {
  const A = trial.pat.portAt, out = [], put = (pos, R, p) => { if (Array.isArray(pos) && tv.len(tv.sub(pos, A.O)) < 25000 + (p.len || 0)) out.push({pos: portIn(A, pos), R: portAxes(A, R), h: [p.len / 2, (p.height || p.len * .2) / 2, (p.width || p.len * .5) / 2]}); };
  put(trial.P, trial.R, trial.p);for (const e of trial.escorts || []) if (e.R) put(e.pos, e.R, e.p);
+ for (const c of trial.pat.civ) if (c.kind === 'hulk') put(c.pos, c.R, c.p);
  if (trial.battle?.b) for (const u of trial.battle.b.units) if (!u.manual && !u.dead && !u.absent && !C.craftUnit(u)) put(spaceWorld(u), spaceRotU(trial.battle.E, u), u.p);
  return out;
 }
@@ -19191,7 +19192,7 @@ function patrolPortCall(opt) {
  return null;
 }
 function patrolPortStep(dt) {
- const P = trial.pat, a = P.portKey && fleet.assets.get(P.portKey);if (!a?.p || !P.want) return;
+ const P = trial.pat, a = P.portKey && !P.failed.has(P.portKey) && fleet.assets.get(P.portKey);if (!a?.p || !P.want) return;
  if (!P.port) {
   if (!C.portBerths(a.p).length) { P.portKey = null;return; }P.port = C.portNew(a.p);P.portGo = 0;
  }
@@ -19328,7 +19329,7 @@ function patrolBattleStart(group) {
   const u = e.unit || C.fleetUnit('a' + (P.uid++), e.key, e.p, 0), f = trialApplyT(E, e.f);u.name = e.name;u.esc = e;u.pos = trialApplyT(E, tv.sub(e.pos, O));u.velocity = trialApplyT(E, e.V);u.yaw = Math.atan2(f[2], f[0]);
   u.absent = false;u.hidden = false;delete u.depart;delete u.warp;u.order = {...u.order, type: 'hold', fire: true, power: u.order?.power || 'auto', aim: 'auto'};units.push(u);
  }
- const R0 = 15000 + Math.random() * 5000 + Math.max(...group.map(x => x.p.len)) * 2, a0 = patrolBearing(E, O, R0, group, msPatrolBearing(E) ?? (Math.random() * 2 - 1) * 1.9), cd = [Math.cos(a0), Math.sin(a0)], sd = [-cd[1], cd[0]];
+ const R0 = 15000 + Math.random() * 5000 + Math.max(...group.map(x => x.p.len)) * 2, a1 = msPatrolBearing(E) ?? (Math.random() * 2 - 1) * 1.9, a0 = trial.pat.port ? patrolBearing(E, O, R0, group, a1) : a1, cd = [Math.cos(a0), Math.sin(a0)], sd = [-cd[1], cd[0]];
  group.forEach((x, i) => {
   const u = C.fleetUnit('e' + (P.uid++), x.key, x.p, 1), gap = Math.max(2600, x.p.len * 2.2), back = i * gap * .4, off = i * gap * .8 * (i % 2 ? -1 : 1);
   u.name = x.name;u.pos = [cd[0] * (R0 + back) + sd[0] * off, 400 + (i % 3) * 450, cd[1] * (R0 + back) + sd[1] * off];u.yaw = Math.atan2(-u.pos[2], -u.pos[0]) + (Math.random() - .5) * .3;u.absent = true;u.warp = {at: 4 + i * .6, t: 0};units.push(u);
@@ -19382,7 +19383,7 @@ function patrolBattleClose(B) {
 }
 // In a new system: fresh traffic; out of a fight by hyperspace, the escorts that jumped with the flagship rejoin.
 function patrolArrive() {
- const P = trial.pat, B = trial.battle, rg = patrolRegion();P.civ = [];P.seeded = false;P.nextCiv = trial.t + 2;P.port = null;P.portGo = 0;P.moored = 0;P.portKey = patrolPortKey();P.portAt = patrolPortAt();if (P.portKey && !fleet.assets.has(P.portKey) && !P.queue.includes(P.portKey)) P.queue.unshift(P.portKey);
+ const P = trial.pat, B = trial.battle, rg = patrolRegion();P.civ = [];P.seeded = false;P.nextCiv = trial.t + 2;P.port = null;P.portGo = 0;P.moored = 0;P.portKey = patrolPortKey();P.portAt = patrolPortAt();P.failed.delete(P.portKey);if (P.portKey && !fleet.assets.has(P.portKey) && !P.queue.includes(P.portKey)) P.queue.unshift(P.portKey);
  // The new system's traffic and danger; an enemy not yet due comes as soon (or as late) as the new region has it.
  if (P.encAt != null && P.encK) P.encAt = trial.t + Math.max(20, P.encAt - trial.t) * rg.encK / P.encK;P.want = rg.want;P.encK = rg.encK;
  if (B?.patrol) {
