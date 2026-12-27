@@ -279,9 +279,15 @@
   },
   "gladiator": {
    "file": "assets/source/examples/gladiator.json.gz",
-   "gzip_sha256": "f37ba60fdb918fae6428814497c35a9d5798198e4312ecb78d766fdb79741bd0",
-   "source_sha256": "1f3c1e35ffc330bc9d285dcaf032149722aacbd189df32f5c541dc96b4947f26",
-   "source_bytes": 354579
+   "gzip_sha256": "e9943db2cd2303c585d76dde59d34be398f17516173091fe0fead9fef85712d0",
+   "source_sha256": "89250242ff9f86a1a8908f2052050ff5f054543d5caa9af22050ace33eb2e21c",
+   "source_bytes": 400580
+  },
+  "golan_m3185": {
+   "file": "assets/source/examples/golan_m3185.json.gz",
+   "gzip_sha256": "ea723dc0102d91df4ded467ba1879e175dfe31819e9eddfedaff9ca97402475d",
+   "source_sha256": "2fe742b71aa834b761544f6ef99e944a74c028f18ff7109428d713a46a51bad0",
+   "source_bytes": 1191013
   },
   "gozanti": {
    "file": "assets/source/examples/gozanti.json.gz",
@@ -294,6 +300,12 @@
    "gzip_sha256": "a5d9a41fbdf395d71b2e443234c7ff0a31973af4079ed9a58dc54d731f3c85b0",
    "source_sha256": "16ecd018ff28a541a4e708e99e7fb5dfef6553897b037656dce4e811dc1062cd",
    "source_bytes": 230988
+  },
+  "ground_shield_gate": {
+   "file": "assets/source/examples/ground_shield_gate.json.gz",
+   "gzip_sha256": "4331bc5a572be4047fb2012d875253a9b797e194bf1dc1972152c7393167c2a0",
+   "source_sha256": "f75398ae8543e1424fd014b6fdedf6846fa9de43fbfaa22759b5a6d758a7b031",
+   "source_bytes": 649508
   },
   "ground_spaceport": {
    "file": "assets/source/examples/ground_spaceport.json.gz",
@@ -456,6 +468,12 @@
    "gzip_sha256": "3cb3d3ea1c015ff7b33ff8557a7fba51ec16affacf27f5708125e15a7509a46f",
    "source_sha256": "48df56af1345eb88dd1d010721e5c49855bc82f9303d1ae984dd261cf94eb635",
    "source_bytes": 314027
+  },
+  "nebulon_b": {
+   "file": "assets/source/examples/nebulon_b.json.gz",
+   "gzip_sha256": "4f0b03f161251efb98e903f5fa9e4ee4be5e27c6b574c4b109d9bcf06f444aea",
+   "source_sha256": "a5fa61d2f5954de9b88c4f37b2151b2f8d2de5f1db9add28356b43e98e48b5b1",
+   "source_bytes": 1087175
   },
   "nebulon_b_imperial": {
    "file": "assets/source/examples/nebulon_b_imperial.json.gz",
