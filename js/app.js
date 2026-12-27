@@ -6620,7 +6620,7 @@ const CRAFT_OPEN = true;
 // A battle station has no upper size limit.
 const classRange = c => fLen(c.min) + '〜' + (Number.isFinite(c.max) ? fLen(c.max) : '上限なし');
 const shipClassList = cur => [...C.SHIP_CLASSES.filter(c => CRAFT_OPEN || !c.craft || c.id === cur), ...(cur === 'vehicle' ? [C.shipClassRow('vehicle')] : [])/* #178 a vehicle is started from its own menu entry */];
-const titleCraft = () => titleVehicle() || !!C.SHIP_CLASSES.find(c => c.id === titleState.cls)?.craft;/* the finer steps and floors; a vehicle keeps them to its 300 m */
+const titleCraft = () => titleVehicle() || !!C.SHIP_CLASSES.find(c => c.id === titleState.cls)?.craft;/* the finer steps and floors; a vehicle keeps them to its 600 m */
 const titleRound = v => Math.max(.1, Math.round(v * 1000) / 1000);
 function titleHullDims(P, L) { return {L, W: titleRound(L * P.W / P.L), H: titleRound(L * P.H / P.L)}; }
 const TITLE_VEHICLE_SIZES = ['speeder', 'atst', 'aat', 'atat', 'atte', 'mtt', 'juggernaut', 'spha'];// sizes of the catalogue's vehicles, as a start
@@ -9440,7 +9440,7 @@ function trialCruiseHTML(u){
 function trialReset(){
  const flown=trial.fly?trialFlyRestore():false;if(flown)setTimeout(()=>{if(trial.on)trialHudRemount();},0);
  trial.resetGen=(trial.resetGen||0)+1;trial.planetBlast=null;trial.planetGone=null;
- if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{controlBrake:false,controlSpeed:null,recoilAt:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,drive:null,pedal:null,pad:null,level:false,t:0,last:0,scrapeT:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],dying:[],puffs:[],shocks:[],blasts:[],booms:[],wounds:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null,air0:0,low:false,fell:0,chart:null,ruins:null,cityThru:null,field:trial.ground?{u:pose.P[0],v:pose.P[2],r:TRIAL_FIELD}:null});if(typeof wreckSweep==='function')wreckSweep();if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
+ if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{controlBrake:false,controlSpeed:null,recoilAt:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,drive:null,pedal:null,pad:null,level:false,t:0,last:0,scrapeT:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],dying:[],puffs:[],shocks:[],blasts:[],booms:[],wounds:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null,air0:0,low:false,fell:0,chart:null,ruins:null,cityThru:null,field:trial.ground?{u:pose.P[0],v:pose.P[2],r:trialFieldR()}:null});if(typeof wreckSweep==='function')wreckSweep();if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
  trial.rec={top:0,accel:null,run:null,turn:null,turnSpeed:0};trial.gun={shots:0,hits:0,kills:0,missiles:0};for(const l of trial.launchers){l.reload=0;l.queue=0;l.next=0;if(l.ammo0!=null)l.ammo=l.ammo0;}
  // The charging banks start full; their size is one volley per gun (more where a gun stores extra salvos).
  const bank=trial.p.wCap||trial.turrets.reduce((n,t)=>n+t.power*t.cycle*t.charge/TT_J,0);trial.energy={E:bank,cap:bank};trial.engF=0;trial.thrustWant=0;trial.mainThrustShare=0;trial.steeringWant=0;trial.turnUse=0;trial.power=null;trial.propulsion=null;
@@ -9517,6 +9517,8 @@ const trialDistText=d=>trial.ground&&d<1000?`${Math.round(d)} m`:`${(d/1000).toF
 // 2026-12-24 (user「実際にこうやって動かされるAT-ATとできるように各パーツを実装して」; docs/walker-and-mounts-2026-12-24.md) What turns on the design (Core Motion.rig, made with its shape) stands for the whole
 // flight in trial.rig: T, where each link is now in the body's frame, and state, how its mounts are turned and how far its barrels have run back. A vehicle with legs and no drive of its own walks (trial.walk):
 // w is Core's walker, G the place on the ground under the middle of its feet, F the level frame it goes by. trial.P and trial.R follow from them with the body's height and lean, so all the rest reads them as ever.
+// 2026-12-27 A vehicle of 600 m with a ship's guns has its marks as far off as 12 km: the open field reaches past them. Up to 350 m it is as it was.
+function trialFieldR(){const L=trial.p?.len||0;return L>350?Math.max(20*L,TRIAL_GROUND_MARKS.at.reduce((a,b)=>Math.max(a,b),0)*trialGroundReach()+2*L):TRIAL_FIELD;}
 const trialDriven=(p=trial.p)=>p?.accel>0&&p.maxSpeed>0&&p.turnRate>0;
 const trialWalkText=v=>`${(Math.abs(v)*3.6).toFixed(1)} km/h`;
 // Why a vehicle stands still in its trial: what its legs or its wheels lack.
@@ -9525,7 +9527,7 @@ const TRIAL_MOUNT_TOL=1;/* ° off its line at which a gun on a mount may fire */
 function trialRigReset(){
  trial.rig=trial.walk=null;for(const t of trial.turrets||[])delete t.shotAt;trialWeaponSwitchBack();/* whether the choice stays is asked once the new flight's unit is there: trialWeaponKeep */
  const rig=trial.asset?.geometry?.rig,M=C.Motion;if(!rig?.links?.length)return;const state=[];trial.rig={rig,state,T:M.place(rig,[],state),at:null};
- const w=trial.ground&&!trialDriven()?M.walker(rig):null;if(w){const F=[...trial.R];trial.walk={w,F,G:tv.scale(tv.norm(tv.sub(trial.P,trialApply(F,tv.sub(trial.asset.geometry.center,w.c)))),trialSys().planet.radius)};if(typeof trialWalkLand==='function')trialWalkLand([],true);trialWalkPose();}
+ const w=trial.ground&&!trialDriven()?M.walker(rig):null;if(w){const F=[...trial.R];trial.walk={w,F,G:tv.scale(tv.norm(tv.sub(trial.P,trialApply(F,tv.sub(trial.asset.geometry.center,w.c)))),trialSys().planet.radius)};if(typeof trialRollSite==='function')trialRollSite();if(typeof trialWalkLand==='function')trialWalkLand([],true);trialWalkPose();}
  trialPoseLinkMounts();
 }
 // Where the walker's parts stand now: its body and legs from Core, then what is mounted on it. calm: from the body's middle to where it would be without its sway (the view follows that).
@@ -11250,16 +11252,27 @@ function trialWalkBar(G,f,k=trial.walk){
  const w=k.w,M=C.Motion,o=trialWalkPlane(G,f,k);o.wet=o.deep>M.wade(w);const p=M.hill(w,...o.g);if(!p){o.bar=100+Math.hypot(...o.g);return o;}
  const at=(x,z)=>trialWalkOff(o,x,z),X=w.far;let off=0;for(const q of w.home)for(const x of [X,-X])off=Math.max(off,Math.abs(at(q[0]+x,q[1])));o.bar=off<.02*w.h||M.strides(w,p,at)?0:1+off;return o;
 }
+// 2026-12-27 Longer than this between its middle and its last wheels, a vehicle is asked for the ground under every wheel (m ★).
+const trialRollLong=w=>Math.max(...w.home.map(p=>Math.abs(p[0])))>30;
 // 2026-12-26 On wheels it goes by a plane laid through the ground under it, leaned over with it as far as it climbs; what the ground differs from that plane the wheels take up. The ground about a place G (its way f): the plane's lean along and across, its height, how far the ground differs from it between the feet's places and the ends of their stride, and the depth of water there.
 function trialRollGround(G,f,k=trial.walk){
  const w=k.w,kind=trialLandKind(),up=tv.norm(G),X=Math.max(w.h*.3,...w.home.map(p=>Math.abs(p[0]))),Z=Math.max(w.h*.2,...w.home.map(p=>Math.abs(p[1]))),fw=tv.norm(tv.add(f,up,-tv.dot(f,up))),rt=tv.cross(fw,up),at=(x,z)=>{const q=trialCityAt(tv.add(tv.add(G,fw,x),rt,z));return k.floor?k.floor(q[0],q[1])/* 2026-12-26 the ramp it comes down */:Gfx.landFloor(kind,q[0],q[1],view.land);};
- const far=X+w.far,c=[[X,Z],[X,-Z],[-X,Z],[-X,-Z],[far,Z],[far,-Z],[-far,Z],[-far,-Z]].map(q=>[...at(...q),...q]),h=c.map(q=>q[0]),mean=(h[0]+h[1]+h[2]+h[3])/4,gx=(h[0]+h[1]-h[2]-h[3])/(4*X),gz=(h[0]-h[1]+h[2]-h[3])/(4*Z),s=Math.min(1,w.climb/Math.max(1e-9,Math.hypot(gx,gz))),off=Math.max(...c.map(q=>Math.abs(q[0]-mean-s*(gx*q[2]+gz*q[3]))));
+ const far=X+w.far,c=[[X,Z],[X,-Z],[-X,Z],[-X,-Z],[far,Z],[far,-Z],[-far,Z],[-far,-Z]].map(q=>[...at(...q),...q]),h=c.map(q=>q[0]),mean=(h[0]+h[1]+h[2]+h[3])/4,gx=(h[0]+h[1]-h[2]-h[3])/(4*X),gz=(h[0]-h[1]+h[2]-h[3])/(4*Z),s=Math.min(1,w.climb/Math.max(1e-9,Math.hypot(gx,gz))),off=Math.max(...[...c,...(trialRollLong(w)?w.home.map(([x,z])=>[...at(x,z),x,z]):[])/* 2026-12-27 (user「地上兵器のサイズを最大600メートルまで拡大」) between the corners of a long one the ground may rise and fall by more than its wheels take up: there every wheel is asked */].map(q=>Math.abs(q[0]-mean-s*(gx*q[2]+gz*q[3]))));
  return {up,fw,rt,mean,gx,gz,s,off,deep:Math.max(...c.slice(0,4).map(q=>q[1]-q[0]))};
+}
+// 2026-12-27 A long vehicle on small wheels may find the ground of its starting place too uneven to roll a quarter of its length: it then starts on the best ground within three of its lengths. Whatever stands well where it is, and every vehicle whose wheels are asked at the corners alone, starts where it did.
+function trialRollSite(){
+ const k=trial.walk,w=k?.w;if(!w?.wheels||!trial.landUV||!trialRollLong(w))return;const f=trialCol(k.F,0),from=trial.landUV,L=trial.p.len,
+  bad=(uv,to)=>{trial.landUV=uv;let m=0;for(let d=0;d<=to&&m<least;d+=L/24){const g=trialRollGround(tv.add(k.G,f,d),f,k);m=Math.max(m,g.off/w.rough,Math.hypot(g.gx,g.gz)/w.climb,g.deep/w.wade);}return m;};/* the worst on the way ahead, of what it can take */
+ let best=from,least=Infinity;if(bad(from,L/4)>1){least=bad(from,L/2);for(let n=1;n<=6&&least>.9;n++)for(let i=0;i<8&&least>.9;i++){const uv=[from[0]+Math.cos(i*Math.PI/4)*n*L/2,from[1]+Math.sin(i*Math.PI/4)*n*L/2],b=bad(uv,L/2);if(b<least){least=b;best=uv;}}}
+ trial.landUV=best;
 }
 // How far the lever may go on wheels: it looks as far ahead as it needs to stop, and goes neither up nor across what is steeper than it climbs.
 function trialRollLever(go){
  const k=trial.walk,w=k.w;if(!trial.landUV||Math.abs(go)<.02)return go;const v=w.go*w.speed,f=trialCol(k.F,0),here=trialRollGround(k.G,f),steep=g=>Math.hypot(g.gx,g.gz),way=Math.sign(go),far=v*way>0?v*v/(2*w.law.brake):0;let least=1;
- for(const d of [.5,1,2].map(n=>n*w.rig.roll.r+far*n/2)){const g=trialRollGround(tv.add(k.G,f,way*d),f);if(g.deep>w.wade&&g.deep>here.deep){trial.warn='水が深くて進めません';return 0;}if(steep(g)>w.climb&&steep(g)>steep(here)||g.off>w.rough&&g.off>here.off){trial.warn='斜面が急で進めません';return 0;}least=Math.min(least,1-.6*C.clamp(way*g.gx/w.climb,0,1));}
+ // 2026-12-27 a long one that has come to stand on ground too uneven for it may leave it by the way it came
+ if(Math.abs(v)>.05)k.gone=Math.sign(v);if(!trialRollLong(w)||here.off<=w.rough)k.out=0;else if(!k.out)k.out=-k.gone||way;
+ for(const d of [.5,1,2].map(n=>n*w.rig.roll.r+far*n/2)){const g=trialRollGround(tv.add(k.G,f,way*d),f);if(g.deep>w.wade&&g.deep>here.deep){trial.warn='水が深くて進めません';return 0;}if(steep(g)>w.climb&&steep(g)>steep(here)||g.off>w.rough&&g.off>here.off&&way!==k.out){trial.warn='斜面が急で進めません';return 0;}least=Math.min(least,1-.6*C.clamp(way*g.gx/w.climb,0,1));}
  return go*least;
 }
 // A wheel stands nowhere: the ground under it is always another.

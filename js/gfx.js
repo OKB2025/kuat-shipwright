@@ -1861,9 +1861,11 @@ function landAt(kind, u, v, fine = 6, raw = false) {
 // The height of what a hull or a round meets: the ground, or the water over it.
 function landHeight(kind, u, v, fine) { const h = landAt(kind, u, v, fine); return Math.max(h, LAND.kinds[kind]?.sea > -5 ? 0 : -1e4, Math.abs(landAt.river) < 1 ? landAt.water : -1e4); }
 // The bare ground under a foot, and what stands over it (its water, else the ground itself), always as finely as the ground is drawn next to the eye.
+// 2026-12-27 landFelt: what was worked out where no such tile is drawn. A vehicle of 600 m is looked at from a kilometre off, where the ground under it is drawn coarser, and has dozens of wheels that ask at every step.
+const landFelt = new Map();
 function landFloor(kind, u, v, land) {
   const n = LAND.cells, c = LAND.tile / n, x = u / c, z = v / c, a = Math.floor(x), b = Math.floor(z), p = x - a, q = z - b, i = Math.floor(a / n), j = Math.floor(b / n), t = land?.kind === kind ? land.tiles.get(landKey(0, i, j)) : null, sea = LAND.kinds[kind].sea > -5 ? 0 : -1e4;
-  const at = (k, l) => { if (t) { const e = a - i * n + k, f = b - j * n + l; return [t.H[(f + 1) * (n + 3) + e + 1], t.Y[f * (n + 1) + e]]; } const h = landAt(kind, (a + k) * c, (b + l) * c, c * .8); return [h, Math.max(h, sea, Math.abs(landAt.river) < 1.4 ? landAt.water : -1e4)]; }, A = at(0, 0), B = at(1, 0), C = at(0, 1), D = at(1, 1);
+  const at = (k, l) => { if (t) { const e = a - i * n + k, f = b - j * n + l; return [t.H[(f + 1) * (n + 3) + e + 1], t.Y[f * (n + 1) + e]]; } const e = ((kind * 8388608) + a + k + 4194304) * 8388608 + b + l + 4194304/* points 16 m apart: more of them than landKey counts */, m = landFelt.get(e); if (m) return m; const h = landAt(kind, (a + k) * c, (b + l) * c, c * .8), w = [h, Math.max(h, sea, Math.abs(landAt.river) < 1.4 ? landAt.water : -1e4)]; if (landFelt.size >= 32768) landFelt.clear(); landFelt.set(e, w); return w; }, A = at(0, 0), B = at(1, 0), C = at(0, 1), D = at(1, 1);
   return [0, 1].map(e => (A[e] * (1 - p) + B[e] * p) * (1 - q) + (C[e] * (1 - p) + D[e] * p) * q);
 }
 // Where a straight path from [u, v, height] to another first goes into the land, `clear` m over it: its share of the way, or null. The steps are the longer the higher it is over the ground.
