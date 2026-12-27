@@ -50,7 +50,8 @@ test('the port is solid: the way out of it, and where a line meets it',()=>{
 
 // ---- the patrol ----
 run(`view={cam:{target:[0,0,0],r:900,th:0,ph:1.5,frame:null},eye:()=>[-900,0,0],canvas:{},loadFleet(){},yardOn:()=>false};`);
-x.given={ships:Object.fromEntries(ships.map(u=>[u.key,u.p])),port,KEY};
+// (every kind the patrol may pick has its model ready: the table's and the civil examples)
+x.given={ships:Object.fromEntries([...new Set([...ships.map(u=>u.key),...['old','new'].flatMap(e=>[...run(`patrolShips('${e}')`)].map(s=>s.key.replace(/^civ:/,'')))])].map(k=>[k,prof(k)])),port,KEY};
 function flight(level,sys='kuat',flown='imperial2'){
  x.args={level,sys,flown};run(`patrolOpt.civ=args.level;fleet.assets.clear();for(const [k0,p] of Object.entries(given.ships)){const k=fleetExampleData(k0)?k0:'civ:'+k0;fleet.assets.set(k,{key:k,p,geometry:{}});}fleet.assets.set(given.KEY,{key:given.KEY,p:given.port,geometry:{}});
  trial.sysKey=args.sys;trial.asset={key:args.flown,p:YardFleetData.designs[args.flown].p,design:{},geometry:{bounds:[-800,-200,-450,800,200,450]}};trial.p=trial.asset.p;trial.mode='trial';trial.t=0;trial.battle=null;trial.jump=null;trial.escorts=[];trial.bolts=[];trial.missiles=[];trial.fx=[];trial.V=[0,0,0];trial.w=[0,0,0];const q0=trialInitialPose(trialSys());trial.P=q0.P;trial.R=q0.R;trial.on=true;patrolReset();trial.pat.encAt=null;`);return run('trial');
