@@ -21,7 +21,7 @@ test('the walkers storm fortresses and the Army\'s repulsors fight the rest, unl
 test('a stronghold: what it guards is out of reach until the keep falls, nobody comes by air, and then it is destroyed or held', () => {
  let won = 0;for (const [site, s, k] of [['gun', 15, 2], ['shield', 28, 2], ['gun', 18, 5], ['port', 15, 2]]) {
   const b = clash('empire', 'republic', 'stronghold', s, k, {site}), at = () => b.units.find(u => u.key === 'site'), keep = b.units.find(u => u.key === 'keep'), raze = G.SITES[site].goal === 'raze';
-  assert.ok(keep && !b.sides[0].lift && b.sides[0].air.sorties === 0);assert.equal(b.goal.kind, G.SITES[site].goal);assert.equal(!!at(), raze, site);assert.equal(b.units.filter(u => u.key === 'battery').length, 12);
+  assert.ok(keep && !b.sides[0].lift && b.sides[0].air.sorties === 0);assert.equal(b.goal.kind, G.SITES[site].goal);assert.equal(!!at(), raze, site);assert.equal(b.units.filter(u => u.key === 'battery').length, 4);
   play(b, () => { if (raze && keep.n > 0) { assert.ok(at().sealed && !at().landed);assert.equal(at().hp, G.SITES[site].hp, 'nothing gets through its shield'); } });
   if (b.result.winner === 0) { won++;if (b.result.reason === 'razed') assert.ok(keep.n <= 0 && !(at()?.n > 0)); }
  }

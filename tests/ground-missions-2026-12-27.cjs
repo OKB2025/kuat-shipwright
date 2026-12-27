@@ -46,8 +46,8 @@ test('a decapitation is won when the headquarters is gone, and it stands at the 
  assert.ok(won >= 1, `${won} of 3`);
 });
 
-test('no more than 900 come down for an assault or a decapitation, and a smaller group comes whole', () => {
- for (const m of ['assault', 'behead']) for (const f of ['cis', 'empire', 'republic']) { const A = G.ARMIES[G.armyFor(m, f)], all = R.regimentTotals(G.makeArmy(f, G.armyFor(m, f))).troops * (A.flown || A.groups || 1), top = 900 * (A.wave || 1)/* 2026-12-27 droids fold up */, c = G.clashConfig(f, 'empire', {seed: 15, kind: 2, land: landOf(2), mission: m}).sides[0].forces.reduce((n, q) => n + (q.kind === 'inf' ? q.troops : 0), 0);if (all <= top) assert.ok(Math.abs(c - all) < all * .16, `${f}: ${c} of ${all}`);else assert.ok(c > .78 * top && c <= 1.12 * top, `${f}: ${c}`); }
+test('no more than 1,000 come down for an assault or a decapitation, and a smaller group comes whole', () => {
+ for (const m of ['assault', 'behead']) for (const f of ['cis', 'empire', 'republic']) { const A = G.ARMIES[G.armyFor(m, f)], all = R.regimentTotals(G.makeArmy(f, G.armyFor(m, f))).troops * (A.flown || A.groups || 1), top = 1000 * (A.wave || 1)/* 2026-12-27 droids fold up; 1,000 (it was 900): two air assault battalions, what the forty LAAT/i of a Venator lift at once */, c = G.clashConfig(f, 'empire', {seed: 15, kind: 2, land: landOf(2), mission: m}).sides[0].forces.reduce((n, q) => n + (q.kind === 'inf' ? q.troops : 0), 0);if (all <= top) assert.ok(Math.abs(c - all) < all * .16, `${f}: ${c} of ${all}`);else assert.ok(c > .78 * top && c <= 1.12 * top, `${f}: ${c}`); }
 });
 
 test('nobody hides in an open battle, and a rank is worth less on broken ground', () => {

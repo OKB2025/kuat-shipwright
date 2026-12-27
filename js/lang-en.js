@@ -12969,7 +12969,7 @@ Object.assign(root.KS_EN.terms,{
  "機械化ストームトルーパー大隊": "Mechanized Stormtrooper Battalion",
  "帝国初期の機械化大隊": "Early Imperial Mechanized Battalion",
  "バトル・ドロイド戦列連隊": "Battle Droid Line Regiment",
- "特殊作戦任務部隊": "Special Operations Task Force",
+ "空中強襲大隊戦闘団": "Air Assault Battalion Group",
  "第1梯団": "1st Echelon",
  "第2梯団": "2nd Echelon",
  "大隊本部": "Battalion Headquarters",
@@ -12993,14 +12993,14 @@ Object.assign(root.KS_EN.terms,{
  "ホーミング・スパイダー隊": "Homing Spider Troop",
  "連隊本部": "Regimental Headquarters",
  "戦術ドロイド本部": "Tactical Droid Headquarters",
- "コマンドー隊": "Commandos",
- "コマンドー分隊群": "Commando Squads",
- "第1襲撃中隊": "1st Raiding Company",
- "第2襲撃中隊": "2nd Raiding Company",
- "襲撃小隊": "Raiding Platoon",
- "機動隊": "Mobile Troop",
- "任務部隊本部": "Task Force Headquarters",
- "指揮・火力支援隊": "Command and Fire Support",
+ "空挺大隊": "Airborne Battalion",
+ "コマンドー偵察小隊": "Commando Reconnaissance Platoon",
+ "火力支援中隊": "Fire Support Company",
+ "第1空挺中隊": "1st Airborne Company",
+ "第2空挺中隊": "2nd Airborne Company",
+ "第3空挺中隊": "3rd Airborne Company",
+ "配属部隊": "Attached Units",
+ "本部小隊": "Headquarters Platoon",
  "重ウォーカー隊": "Heavy Walker Troop",
  "{0} 第{1}隊": "{0} Team {1}",
  "ドロイデカ": "Droideka",
@@ -13036,7 +13036,7 @@ Object.assign(root.KS_EN.terms,{
  "{0}：奇襲を受けた": "{0}: taken by surprise",
  "司令部を狙う：{0}": "Find the headquarters: {0}",
  "奪う：{0} {1}": "To take: {0} {1}",
- "特殊作戦任務部隊（ジェダイなし）": "Special Operations Task Force (no Jedi)",
+ "空中強襲大隊戦闘団（ジェダイなし）": "Air Assault Battalion Group (no Jedi)",
  "{0}：ジェダイ指揮官が倒れた": "{0}: the Jedi Commander has fallen",
  "ジェダイ指揮官が{0}に斬り込んだ": "The Jedi Commander cut into {0}",
  "{0}が乗車ごと壊滅": "{0} destroyed with its vehicle",
@@ -13065,7 +13065,7 @@ Object.assign(root.KS_EN.terms,{
  "全部": "All of it"
 });
  // A vehicle's name with a number after it (the list of what a battle group has).
- const M=root.KS_EN.messages;for(const k of ["DSD1 ドワーフ・スパイダー・ドロイド","ドロイデカ","AAT 装甲強襲戦車","IG-227 ヘイルファイア級ドロイド・タンク","MTT 兵員輸送車","TX-130 ファイター・タンク"])if(M[k])M[k+" {0}"]??=M[k]+" {0}";
+ const M=root.KS_EN.messages;for(const k of ["AV-7 対車両砲","DSD1 ドワーフ・スパイダー・ドロイド","ドロイデカ","AAT 装甲強襲戦車","IG-227 ヘイルファイア級ドロイド・タンク","MTT 兵員輸送車","TX-130 ファイター・タンク"])if(M[k])M[k+" {0}"]??=M[k]+" {0}";
 })(typeof window==="undefined"?globalThis:window);
 // <beam-and-railcannon-2026-12-27> A sustained beam, a railcannon and a droid control center of any size (docs/beam-and-railcannon-2026-12-27.md).
 (function(root){
