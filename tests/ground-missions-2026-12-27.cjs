@@ -31,7 +31,7 @@ test('a push on the plain: level ground, and the Separatists bring more than a r
 test('an assault is about one objective, and those who stand elsewhere come late', () => {
  let late = 0, seized = 0;
  for (const [s, k] of [[15, 2], [28, 2], [18, 5]]) {
-  const b = clash('republic', 'cis', 'assault', s, k), g = b.map.objectives[b.goal.obj], lz = b.map.lz;assert.equal(b.goal.kind, 'seize');assert.ok(b.sides[0].lift);assert.equal(b.timeLimit, 1500);
+  const b = clash('republic', 'cis', 'assault', s, k, {guard: .6}/* 2026-12-27 as many as before the Separatists' guards were half as many again (docs/ground-every-vehicle-2026-12-27.md) */), g = b.map.objectives[b.goal.obj], lz = b.map.lz;assert.equal(b.goal.kind, 'seize');assert.ok(b.sides[0].lift);assert.equal(b.timeLimit, 1500);
   const at = new Map();play(b, b => { if (b.sides[0].focus != null) assert.equal(b.sides[0].focus, b.goal.obj);if (b.alarm == null || b.time > b.alarm + b.surprise - 5) return;
    for (const u of b.units) if (u.side === 1 && u.n > 0 && u.landed && u.kind !== 'fort' && hyp(u.pos[0] - g.pos[0], u.pos[1] - g.pos[1]) > 500) { if (!at.has(u.id)) at.set(u.id, [...u.pos]);const p = at.get(u.id);late = Math.max(late, hyp(u.pos[0] - p[0], u.pos[1] - p[1])); } });
   assert.ok(b.alarm > 0);if (b.result.reason === 'seized') { seized++;assert.equal(b.result.winner, 0);assert.equal(g.owner, 0); }
@@ -42,7 +42,7 @@ test('an assault is about one objective, and those who stand elsewhere come late
 test('a decapitation is won when the headquarters is gone, and it stands at the farthest place', () => {
  let won = 0;
  for (const d of ['empire', 'cis', 'republic']) { const b = clash('republic', d, 'behead');assert.equal(b.goal.kind, 'behead');G.start(b);const g = b.map.objectives[b.goal.obj], h = b.units.filter(u => u.side === 1 && u.hq);assert.ok(h.length >= 1, d);for (const u of h) assert.ok(hyp(u.pos[0] - g.pos[0], u.pos[1] - g.pos[1]) < 300, d); }
- for (const s of [15, 28, 41]) { const b = play(clash('republic', 'cis', 'behead', s)), left = b.units.some(u => u.side === 1 && u.hq && u.n + u.pending > 0);assert.equal(b.result.reason === 'beheaded', !left && b.result.reason !== 'annihilation');if (!left) { won++;assert.equal(b.result.winner, 0); } }
+ for (const s of [15, 28, 41]) { const b = play(clash('republic', 'cis', 'behead', s, 2, {guard: .6})), left = b.units.some(u => u.side === 1 && u.hq && u.n + u.pending > 0);assert.equal(b.result.reason === 'beheaded', !left && b.result.reason !== 'annihilation');if (!left) { won++;assert.equal(b.result.winner, 0); } }
  assert.ok(won >= 1, `${won} of 3`);
 });
 

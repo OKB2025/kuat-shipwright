@@ -34,7 +34,7 @@ test('a design stands for the type of its side, legs and height, and only for th
   assert.equal(p.weapons.length,g.guns.length);const own=G.vehicleProfile('dv_'+ref);assert.deepEqual([own.ref,own.hp,own.drive],[ref,g.hp,p.drive]);
   // What the type takes in a hold stays; the design is chosen by its type.
   assert.deepEqual(plain(R.VEHICLES[type].dims),plain(C.VEHICLE_TYPES[type].dims));assert.equal(R.VEHICLES[type].size,C.vehicleStowSize(C.VEHICLE_TYPES[type].dims));assert.equal(R.VEHICLES['dv_'+ref].ref,ref);assert.equal(R.vehicleServes('dv_'+ref,'empire'),false);assert.equal(R.vehicleServes(type,'empire'),true);}
- for(const k of ['tx130','t2b','aat','droideka','at_xx'].filter(k=>R.VEHICLES[k]))assert.equal(G.vehicleProfile(k).ref,null,k);
+ for(const k of ['t47','t2b','itt','droideka','at_xx']/* 2026-12-27 tx130 and aat go by designs of their own now (docs/ground-every-vehicle-2026-12-27.md) */.filter(k=>R.VEHICLES[k]))assert.equal(G.vehicleProfile(k).ref,null,k);
  // Without records every type is the generic body it was; a design registered later is taken up at once.
  const bare=runtime(false),B=bare.G.vehicleProfile('atat');assert.deepEqual([B.ref,B.hp,B.legs,plain(B.armor)],[null,874,4,{front:40,side:25,rear:15}]);
  const g=plain(bundled('at_at')),put=(ref,o,faction='empire')=>bare.R.registerDesignVehicle({ref,name:ref,faction,ground:{...g,...o}});
@@ -45,7 +45,7 @@ test('a design stands for the type of its side, legs and height, and only for th
 test('guns and plates are on one scale, and the vehicles\' guns differ as their energies do',()=>{
  for(const kt of [36,118.28,522,1000])near(C.groundBolt(kt/1e9).pen,100*C.armorNeed(kt/1e9)/C.ARMOR_DENSITY.max,.5,kt+' kt');
  const cannon=G.groundWeapon('claser');assert.deepEqual([cannon.pen,cannon.dmg,cannon.range,cannon.mw],[98,14,860,1]);
- const main=k=>G.vehicleProfile(k).weapons.reduce((a,w)=>w.ammo||a&&a.dmg>=w.dmg?a:w,null),pens=['atst','t2b','tx130','atat','aat'].map(k=>main(k).pen);assert.deepEqual(pens,[88,142,152,135/* the Fractalsponge AT-AT's; 161 the one before it */,200]);
+ const main=k=>G.vehicleProfile(k).weapons.reduce((a,w)=>w.ammo||a&&a.dmg>=w.dmg?a:w,null),pens=['atst','t2b','tx130','atat','aat'].map(k=>main(k).pen);assert.deepEqual(pens,[88,142,90/* 152 before 2026-12-27, when it got the guns of its design; the AAT's 200 */,135/* the Fractalsponge AT-AT's; 161 the one before it */,107]);
  for(const k of G.EXAMPLE_KEYS)for(const w of G.vehicleProfile(k).weapons)assert.ok(w.pen>=30&&w.range>=600&&w.dmg>=8,`${k} ${w.name} ${w.pen} ${w.range}`);
  // A gun of twice the size bores deeper and reaches farther.
  const small=G.groundWeapon('claserH',.5),big=G.groundWeapon('claserH',2);assert.ok(big.pen>small.pen&&big.dmg>small.dmg&&big.range>small.range&&big.mw>small.mw);

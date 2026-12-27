@@ -23829,6 +23829,9 @@ function rollFigures(ship){
 // sides. A fighter's laser cannon (118 kt) bores 98 cm, the AT-AT's heavy guns (522 kt) 161 cm, a 1 Mt bolt 200 cm; the 17 cm that stood here for the fighter's cannon belonged to no plate a design has. Damage is that of the whole
 // volley, by the cube root of its energy, 14 for a fighter's cannon as before.
 const GROUND_FIRE=Object.freeze({dmg:14/* ★ of a fighter's laser cannon */,thin:40/* cm */,rays:30,slew:30/* degrees */});
+// 2026-12-27 (stage C, docs/ground-hover-2026-12-27.md) How fast a craft that hovers on its nozzles goes over the ground (m/s): the pace at which its own acceleration still brings it round a bend, or to a stand, within `bend` m ★, and no faster than the trial lets it.
+const GROUND_HOVER=Object.freeze({bend:100/* ★ */});
+const hoverSpeed=p=>p?.accel>0&&p.maxSpeed>0?Math.min(Math.sqrt(p.accel*GROUND_HOVER.bend),p.maxSpeed):0;
 function groundBolt(boltTT,bolts=1){const e=Math.cbrt(Math.max(0,boltTT*bolts)*KT_PER_TT/CRAFT_LASER_UNIT_KT);return {pen:clamp(Math.round(100*armorNeed(boltTT)/ARMOR_DENSITY.max),1,400),dmg:Math.max(1,Math.round(GROUND_FIRE.dmg*e)),e};}
 // A missile or torpedo goes by its launcher's bore (m) and stays a light anti-tank weapon against the scale above (★): by the energy of the game's warheads (153 Mt and more) one round would destroy any vehicle.
 function groundRound(bore){const pen=clamp(Math.round(190*bore),5,150);return {pen,dmg:Math.round(pen*.9),range:clamp(Math.round(6000*bore),600,3000),cycle:10};}
@@ -23880,26 +23883,39 @@ function groundRecord(ship,S=null,p=null,rows=null){
  for(const f of ship.fits){const s=FITS[f.k]?.store;if(!s||f.surfaceUnplaced||f.float||S.info?.[f.id]?.overlap)continue;const q=groundRound((s.bore||.3)*(f.scale||1));put({name:FITS[f.k].name,kt:0,cycle:q.cycle,range:q.range,n:1,pen:q.pen,dmg:q.dmg,ammo:s.slots||6},(p?.modules||[]).findIndex(m=>m.fit===f.id));}
  guns.sort((a,b)=>b.dmg*b.n-a.dmg*a.n||b.pen-a.pen);rows?.push(...guns.map(g=>mods.get(g)));const go=w?Motion.limits(w):null,deg=t=>Math.floor(Math.atan(t)/D*10)/10;
  return {v:1,dims:(S.dims||[ship.hull.L,ship.hull.W,ship.hull.H]).map(r2),mass:r1(S.mass),crew:Math.round(S.crew||0),seats:Math.round(S.seatTroops||0),legs:walk?walk.legs:0,speed:walk?r2(walk.speedMps):roll?r2(roll.speedMps):0,turn:walk?r1(walk.turnDegS):roll?r1(roll.turnDegS):0,climb:roll?roll.climbDeg:w?deg(Math.min(go.up,go.down)):0,...(w?{side:deg(go.side),pace:Object.fromEntries(Object.entries(go.pace).map(([k,l])=>[k,l.map(r2)]))}:{}),wade:roll?r1(roll.wadeM):w?r1(Motion.wade(w)):0,...(w?gunJut(ship,w,S.dims?.[0]||ship.hull.L):{}),
-  hp:Math.round(20+8*Math.pow(Math.max(0,S.volume||0),2/3)),armor,guns,...(S.runningGear?.wheel>0&&!walk?{wheels:true}:{}),...(S.shieldCapacity>0?{shield:true}:{})};
+  hp:Math.round(20+8*Math.pow(Math.max(0,S.volume||0),2/3)),armor,guns,...(S.runningGear?.wheel>0&&!walk?{wheels:true}:{}),...(!walk&&!roll&&hoverSpeed(p)>0?{hover:r2(hoverSpeed(p))}:{}),...(S.shieldCapacity>0?{shield:true}:{})};
 }
 // ---------- a vehicle that is struck in the ground battle ----------
 // 2026-12-26 (stage B, user「撃破は1両ずつ。貫通は、艦隊戦と同じモジュールの計算に替える」) What a strike on the design needs (combatResolve on a unit made of it), worked out once by the tool and kept beside the design, since a design's figures
 // take some 20 s (scripts/refresh-examples.cjs --battle-records, data/examples/<key>/battle.json.gz). {profile, V}: the battle profile (fleetProfile) without what no strike reads (the guns' mounts, the faces' outlines and power), with
-//   legs   [{hosts: the bodies of the leg, mass: t}], [] for a design without legs, and secMass, the sections' mass without them (hullStructure)
+//   legs   [{hosts: the bodies of the leg, mass: t}], [] for a design without legs, and secMass, the sections' mass without them (hullStructure). 2026-12-27 (stage C) For one on wheels they are the wheels that carry it, and wheels says so.
 //   guns   for each gun of the ground record (groundRecord) the modules they are
 //   crew   on the seats' modules: who sits there
 // Faces as they were built, but plates that stop a tenth of a kilotonne and more as they are cut where another body covers them. Triangles as numbers of corners (T: 0 the next new corner, k the k-th last), corners in tenths of a
 // millimetre, each as the difference from the one before (V: x, y, z). A tenth of the size of the profile as it is.
+// The wheels that carry it (Motion.rig: roll), each as the ids of the bodies that turn with it (a large ring with what runs inside it is one); none for one that its wheels do not carry.
+function groundWheels(ship){
+ const r=Motion.rig(ship,true),L=(r?.links||[]);return r?.roll?r.roll.wheels.map(i=>[...L[i].parts,...L.filter(q=>q.kind==='wheel'&&q.in===L[i].id).flatMap(q=>q.parts)]):[];
+}
+// What a vehicle of the ground battle goes on: {all, left} of its legs, its wheels, or the engines that drive it (a nozzle with the machinery of its own). A design with none of them (a gun carriage) has all 0.
+function runningGearLeft(u){
+ const p=u.p,F=legFrames(u);if(F.length)return {kind:p.wheels?'wheels':'legs',all:F.length,left:F.filter(l=>l.s>0).length};
+ const of=new Map();p.modules.forEach((m,i)=>{if(m.k!=='engine'||m.part==null)return;const k=Math.abs(m.part);of.set(k,(of.get(k)??true)&&u.mods[i]>0);});return {kind:'drive',all:of.size,left:[...of.values()].filter(Boolean).length};
+}
+const VEHICLE_FINE=75000;/* ★ corners of a record (the AT-AT has 67,000) */
 function vehicleBattleRecord(ship,S=null,p=null){
  if(!ship?.hull||!isVehicle(ship))return null;S=S||computeStats(ship);p=p||fleetProfile(S,ship.name,ship);const surface=p.surface;if(!surface?.patches?.length)return null;
- const guns=[],g=groundRecord(ship,S,p,guns),rep=surfaceReport(ship),off=surface.offset||[0,0,0],built=new Map(rep.patches.map(q=>[q.id,q])),kinds=new Map(ship.parts.map(q=>[q.id,q])),rig=g.legs?Motion.rig(ship._surfaceSource||ship):null;
- const legs=(rig?.legs||[]).map(l=>{const parts=l.ids.flatMap(i=>rig.links[i].parts),hosts=parts.map(i=>'p'+i),own=new Set(hosts);return {hosts,mass:parts.reduce((n,i)=>n+(S.info?.[i]?.materialMass||0),0)+rep.patches.reduce((n,q)=>n+(own.has(q.host)&&!q.body?q.armorMass||0:0),0)};});
- const H=hullStructure(p),all=H.sec.reduce((n,s)=>n+s.mass,0),share=1-Math.min(1,legs.reduce((n,l)=>n+l.mass,0)/Math.max(1e-9,all)),V=[],seen=new Map();
- const list=T=>{const out=[];for(let i=0;i<T.length;i+=3){const c=[0,1,2].map(k=>Math.round(T[i+k]*1e4)),s=c.join(),j=seen.get(s);if(j===undefined){seen.set(s,V.length);V.push(c);out.push(0);}else out.push(V.length-j);}return out;},round=o=>JSON.parse(JSON.stringify(o,(k,v)=>typeof v==='number'?+v.toPrecision(7):v)),keep=['id','host','face','area','center','normal','xRange','exposed','body','lost','armor','open'];
+ const guns=[],g=groundRecord(ship,S,p,guns),rep=surfaceReport(ship),off=surface.offset||[0,0,0],built=new Map(rep.patches.map(q=>[q.id,q])),kinds=new Map(ship.parts.map(q=>[q.id,q])),rig=g.legs?Motion.rig(ship._surfaceSource||ship):null,wheels=g.wheels?groundWheels(ship._surfaceSource||ship):[];
+ const legs=(rig?rig.legs.map(l=>l.ids.flatMap(i=>rig.links[i].parts)):wheels).map(parts=>{const hosts=parts.map(i=>'p'+i),own=new Set(hosts);return {hosts,mass:parts.reduce((n,i)=>n+(S.info?.[i]?.materialMass||0),0)+rep.patches.reduce((n,q)=>n+(own.has(q.host)&&!q.body?q.armorMass||0:0),0)};});
+ const H=hullStructure(p),all=H.sec.reduce((n,s)=>n+s.mass,0),share=1-Math.min(1,legs.reduce((n,l)=>n+l.mass,0)/Math.max(1e-9,all));let V,seen;
+ // u: the corners go to multiples of this many tenths of a millimetre, and a triangle that shrinks to a line is left out (all of a body never).
+ const list=(T,u=1)=>{const out=[];for(let i=0;i<T.length;i+=9){const c=[0,3,6].map(k=>[0,1,2].map(a=>Math.round(T[i+k+a]*1e4/u)*u)),s=c.map(q=>q.join());if(u>1&&(s[0]===s[1]||s[1]===s[2]||s[0]===s[2]))continue;s.forEach((q,k)=>{const j=seen.get(q);if(j===undefined){seen.set(q,V.length);V.push(c[k]);out.push(0);}else out.push(V.length-j);});}return out.length||u===1?out:list(T);},round=(o,n)=>JSON.parse(JSON.stringify(o,(k,v)=>typeof v==='number'?+v.toPrecision(n):v)),keep=['id','host','face','area','center','normal','xRange','exposed','body','lost','armor','open'];
  const strong=a=>a?.thickness>0&&armorStopTT(a.thickness*(a.dens??p.armorDens??PEN.armorDens))>.1*PEN.eps;
- const patches=surface.patches.map(q=>{const o=round(Object.fromEntries(keep.filter(k=>q[k]!==undefined).map(k=>[k,q[k]])));if(q.exposed)o.T=list(strong(q.armor)&&!q.plated||!built.has(q.id)?q.triangles:Array.from(built.get(q.id).triangles,(v,i)=>v-off[i%3]));if(q.plated)o.plated={...round({area:q.plated.area,xRange:q.plated.xRange}),T:list(q.plated.triangles)};return o;});
- const solid=(surface.solid||[]).map(({T,...q})=>({...round(q),T:list(T)}));
- const {mounts,devices,rig:turned,patches:_p,solid:_s,...rest}=surface,profile={...p,secMass:H.sec.map(s=>s.mass*share),legs,guns,modules:p.modules.map(m=>{const k=kinds.get(m.part);return k?.k==='cockpit'?{...m,crew:k.seats||1}:m;}),surface:{...rest,devices:[],patches,solid}};
+ const pack=([skin,plate,solid,n])=>{V=[];seen=new Map();const patches=surface.patches.map(q=>{const o=round(Object.fromEntries(keep.filter(k=>q[k]!==undefined).map(k=>[k,q[k]])),n);if(q.exposed)o.T=list(strong(q.armor)&&!q.plated||!built.has(q.id)?q.triangles:Array.from(built.get(q.id).triangles,(v,i)=>v-off[i%3]),skin);if(q.plated)o.plated={...round({area:q.plated.area,xRange:q.plated.xRange},n),T:list(q.plated.triangles,plate)};return o;});
+  return {patches,solid:(surface.solid||[]).map(({T,...q})=>({...round(q,7),T:list(T,q.side?1/* a mark for each of its triangles */:solid)}))};};
+ // 2026-12-27 (stage C) A finely built design is kept coarser, so that a battle of many kinds does not take too long to load: its skin to a millimetre, its plates to two, the bodies that are armor to a thousandth of its length, 10 mm at the most ★.
+ let {patches,solid}=pack([1,1,1,7]);if(V.length>VEHICLE_FINE)({patches,solid}=pack([10,20,clamp(Math.round(p.len),2,10)*10,5]));
+ const {mounts,devices,rig:turned,patches:_p,solid:_s,...rest}=surface,profile={...p,secMass:H.sec.map(s=>s.mass*share),legs,...(wheels.length?{wheels:true}:{}),guns,modules:p.modules.map(m=>{const k=kinds.get(m.part);return k?.k==='cockpit'?{...m,crew:k.seats||1}:m;}),surface:{...rest,devices:[],patches,solid}};
  return {profile,V:[0,1,2].map(a=>V.map((c,i)=>c[a]-(i?V[i-1][a]:0)))};
 }
 // That record, read from its file, as the profile a vehicle is made of (fleetUnit). It is changed in place: a record serves once.
@@ -23996,7 +24012,7 @@ function deriveAntiAir(){for(const d of new Set(Object.values(FITS))){if(d.cat!=
 for(const table of [SHIP_EXAMPLES,EXAMPLE_COMPLEMENTS,EXAMPLE_RAW_BUILDERS,DESIGNS,DREADNOUGHT_EXAMPLES])for(const key of Object.keys(table))delete table[key];
 deriveAntiAir();
 initializePlacementCapabilities();
-return {HATCH_GUN,gunPlace,hatchBay,hatchRoom,hatchSpot,hatchBack,hatchPast,hatchGap,footingGap,hatchFoot,gunJut,beamDish,surfaceRayHitDir,hatchLine,hatchMuzzle,hatchClear,hatchGunFire,DECK_OPS,deckBays,deckRows,deckPlace,deckWay,deckOver,vehicleBattleRecord,vehicleBody,outlineHit,legFrames,armorStopTT,ARMOR_DENSITY,exampleSourceKeys,hullLights,windowless,worksInAir,spaceStats,solidCutsReach,BROADSIDE_BATTERY_CALIBERS,MAIN_FEED,mainFeedFire,mainGunEligible,isMainGun,mainChargeTotals,STORE_RUN,storePlant,electricalSourcePower,adoptStorePlant,partDescription,storeRunProfile,plantFor,mainStoreCapTT,mainStoreSync,mainFeedMode,setMainFeed,mainFeedOn,mainStoreChargeStep,mainFeedBankStep,mainFeedHeatK,mainFeedHeatRoomTT,mainGunInputW,designMainGunInputW,automaticPointDefenseEnabled,setAutomaticPointDefense,fundAutomaticPointDefense,dualIdle,pdMount,pdFacing,fleetFireTable,ionFieldDown,AA_MODEL,weaponTraverseDegS,antiAirRating,antiAirTier,isBroadsideBattery,broadsideBatteryConfig,setBroadsideBattery,broadsideBatteryGeometry,broadsideBatteryMuzzles,allocateConnectedPower,solveShipPropulsion,allocateShipPower,attachShipPowerProfile,propulsionPreview,canPlaceSponson,sponsonPreview,surfaceRenderClone,surfaceWorkingShip,surfaceDerivedFits,surfaceRenderFaces,surfaceRenderKey,navigationItinerary,isSurfaceBattery,surfaceBatteryGeometry,SURFACE_VERSION,SURFACE_MATERIALS,surfaceAllocation,surfaceAutoCandidates,autoConfigureSurfaces,surfaceSymmetryIds,surfaceInwardDepth,surfaceAllocationPlan,normalizeSurfaces,surfacePatches,surfaceConfig,setSurfaceConfig,enableSurfaceMode,surfaceReport,surfaceSync,surfacePick,surfaceSplit,surfaceMerge,surfaceProfile,ENERGY_MODEL,SHIELD_MODEL,ION_MODEL,weaponEnergy,weaponInputFactor,ionShieldEnergyJ,shieldPacketEnergyJ,ionPulseInteractionJ,shieldTransientTick,shieldReceive,shieldDebitK,shieldRechargeStep,shieldStatus,ionOverloadJ,ionOverload,powerDomainProfile,powerFactor,powerStatus,powerTick,heatAccrue,heatLim,heatTick,superweaponCharge,SURFACE_LIMITS,SURFACE_MAX,SURFACE_PARTITION_MAX,CITADEL_KINDS,setPartFaceArmor,setPartSolidArmor,solidArmorOf,solidArmorDepths,setStructureFacePlating,clearStructurePlating,shipFaceArmor,setShipFaceArmor,partFaceArmorClean,surfaceBatteryStatus,surfaceFleetFire,surfacePowerStep,surfaceRayHit,surfaceLineHit,surfaceHit,surfaceShell,fleetPrepareCollision,surfaceRemoveConfig,surfaceCarve,surfaceManualCharge,surfaceSpend,surfaceMountEnergy,armorLayerStep,surfacePatchAt,powerDomainWatts,superweaponDischarge,surfaceArmorStatus,surfaceArmorSync,surfaceArmorTick,combatPlates,plateMendArea,hurtPlates,lostPlates,platesRepair,coolingPowerReserve,
+return {HATCH_GUN,groundPlating,gunPlace,hatchBay,hatchRoom,hatchSpot,hatchBack,hatchPast,hatchGap,footingGap,hatchFoot,gunJut,beamDish,surfaceRayHitDir,hatchLine,hatchMuzzle,hatchClear,hatchGunFire,DECK_OPS,deckBays,deckRows,deckPlace,deckWay,deckOver,vehicleBattleRecord,vehicleBody,outlineHit,legFrames,runningGearLeft,armorStopTT,ARMOR_DENSITY,exampleSourceKeys,hullLights,windowless,worksInAir,spaceStats,solidCutsReach,BROADSIDE_BATTERY_CALIBERS,MAIN_FEED,mainFeedFire,mainGunEligible,isMainGun,mainChargeTotals,STORE_RUN,storePlant,electricalSourcePower,adoptStorePlant,partDescription,storeRunProfile,plantFor,mainStoreCapTT,mainStoreSync,mainFeedMode,setMainFeed,mainFeedOn,mainStoreChargeStep,mainFeedBankStep,mainFeedHeatK,mainFeedHeatRoomTT,mainGunInputW,designMainGunInputW,automaticPointDefenseEnabled,setAutomaticPointDefense,fundAutomaticPointDefense,dualIdle,pdMount,pdFacing,fleetFireTable,ionFieldDown,AA_MODEL,weaponTraverseDegS,antiAirRating,antiAirTier,isBroadsideBattery,broadsideBatteryConfig,setBroadsideBattery,broadsideBatteryGeometry,broadsideBatteryMuzzles,allocateConnectedPower,solveShipPropulsion,allocateShipPower,attachShipPowerProfile,propulsionPreview,canPlaceSponson,sponsonPreview,surfaceRenderClone,surfaceWorkingShip,surfaceDerivedFits,surfaceRenderFaces,surfaceRenderKey,navigationItinerary,isSurfaceBattery,surfaceBatteryGeometry,SURFACE_VERSION,SURFACE_MATERIALS,surfaceAllocation,surfaceAutoCandidates,autoConfigureSurfaces,surfaceSymmetryIds,surfaceInwardDepth,surfaceAllocationPlan,normalizeSurfaces,surfacePatches,surfaceConfig,setSurfaceConfig,enableSurfaceMode,surfaceReport,surfaceSync,surfacePick,surfaceSplit,surfaceMerge,surfaceProfile,ENERGY_MODEL,SHIELD_MODEL,ION_MODEL,weaponEnergy,weaponInputFactor,ionShieldEnergyJ,shieldPacketEnergyJ,ionPulseInteractionJ,shieldTransientTick,shieldReceive,shieldDebitK,shieldRechargeStep,shieldStatus,ionOverloadJ,ionOverload,powerDomainProfile,powerFactor,powerStatus,powerTick,heatAccrue,heatLim,heatTick,superweaponCharge,SURFACE_LIMITS,SURFACE_MAX,SURFACE_PARTITION_MAX,CITADEL_KINDS,setPartFaceArmor,setPartSolidArmor,solidArmorOf,solidArmorDepths,setStructureFacePlating,clearStructurePlating,shipFaceArmor,setShipFaceArmor,partFaceArmorClean,surfaceBatteryStatus,surfaceFleetFire,surfacePowerStep,surfaceRayHit,surfaceLineHit,surfaceHit,surfaceShell,fleetPrepareCollision,surfaceRemoveConfig,surfaceCarve,surfaceManualCharge,surfaceSpend,surfaceMountEnergy,armorLayerStep,surfacePatchAt,powerDomainWatts,superweaponDischarge,surfaceArmorStatus,surfaceArmorSync,surfaceArmorTick,combatPlates,plateMendArea,hurtPlates,lostPlates,platesRepair,coolingPowerReserve,
  PROPULSION_MODEL_VERSION,ENGINE_INPUT_MODEL_VERSION,ENGINE_CONVERSION_MODEL_VERSION,ENGINE_CONVERSION,engineConversionCoefficient,enginePowerPerKgG,reactorSupplyProfile,shipElectricalAvailableW,syncPowerLossDisabled,PROPULSION,DRIVE_PROFILES,PROPULSION_PROFILES,MACHINERY_GRADES,engineDensityModel,engineOperatingPoint,engineInputForUsefulPower,engineHeatForInput,propulsionForceLimit,limitPropulsionRequests,resolveEngineSpec,updateEngineSpec,migratePropulsionDistribution,migrateLegacyPropulsion,getEngineInputLimit,buildPropulsionRequests,resolvePropulsion,propulsionProfile,
  BRIDGE_OUTLINE_PIECES,bridgeOutlineShare,bridgeCommandVolume,migrateBridgeFits,BRIDGE_POST_FILL, laserGasStart,laserGasRateTTs,spendLaserGas,laserGasNeedT,laserGasRefill,fitSeatRadius,gunRoomless,gunBaseless,surfaceWeaponDepth,REACTOR_GRADES,REACTOR_GRADE_DEFAULT,reactorGradeKey,reactorGradeOf,HYPERMATTER,CONSOLIDATED_PARTS,CONSOLIDATED_REMOVED_FITS,migrateConsolidatedParts,
  FLEET_LOSS,fleetLoss,fleetLossText,AIR_LEAD,fleetAirLead,meetTime,airFocus,fleetLossNews,roundReleaseMeets,fleetAirAim,
@@ -24949,7 +24965,7 @@ function normalizeFactionDef(o) {
  const base = BUILTIN_FACTIONS.includes(o.base) ? o.base : 'empire', b = FACTIONS[base], tpl = REGIMENT_TEMPLATES[base];
  const name = (typeof o.name === 'string' ? o.name.trim().slice(0, 40) : '') || '新しい陣営';
  const eras = keyList(o.eras, 2, e => !!Galaxy.ERAS[e]).filter((e, i, l) => l.indexOf(e) === i);
- const g = o.ground && typeof o.ground === 'object' ? o.ground : {}, comps = keyList(g.companies, 4, k => !!COMPANY_TYPES[k]);
+ const g = o.ground && typeof o.ground === 'object' ? o.ground : {}, comps = keyList(g.companies, 6, k => !!COMPANY_TYPES[k]);
  const veh = {};for (const [type, m] of Object.entries(g.vehicles && typeof g.vehicles === 'object' ? g.vehicles : tpl.vehicles)) { if (!COMPANY_TYPES[type] || !m || typeof m !== 'object') continue; const row = {}; for (const [k, n] of Object.entries(m)) if (VEHICLES[k] && +n > 0) row[k] = clamp(Math.round(+n), 1, 12); if (Object.keys(row).length) veh[type] = row; }
  const chosen = keyList((Array.isArray(o.craft) ? o.craft : []).map((k, i) => craftKeyNow(k, o.craftRef?.[i])), 6, k => Object.hasOwn(CRAFT, k) && (!CRAFT[k].design || !!CRAFT[k].example))/* 2026-12-20 #163 regression review: a bundled craft (Rts.exampleCraftKeys) may stand in a made faction's wing, as it does in the built-in factions' CRAFT_MIX that a copy starts from */, fl = o.fleet && typeof o.fleet === 'object' ? o.fleet : {};
  const craft = chosen.length ? chosen : CRAFT_MIX[base].slice(), craftRef = craft.map(k => CRAFT[k]?.example || '');
@@ -24959,7 +24975,7 @@ function normalizeFactionDef(o) {
   color: hexCol(o.color, b.color), emblem: FACTION_EMBLEMS.includes(o.emblem) ? o.emblem : 'star', paint: FACTION_PAINTS.includes(o.paint) ? o.paint : '',
   eras: eras.length ? eras : [Galaxy.eraOf(base)], home: Galaxy.BY[o.home] ? o.home : FACTION_HOME[base], base, names: FACTION_NAMES.includes(o.names) ? o.names : {empire: 'imperial', republic: 'rn', rebel: 'rebel', cis: 'cis'}[base],
   fleet: {caps: keyList(fl.caps, 12), escorts: keyList(fl.escorts, 12), recon: keyList(fl.recon, 12), perTg: Number.isFinite(+fl.perTg) && +fl.perTg >= 3 ? clamp(Math.round(+fl.perTg), 3, 6) : 0},
-  craft, ...(craftRef.some(Boolean) ? {craftRef} : {}), ground: {name: str(g.name, 30).trim() || tpl.name, companies: comps.length === 4 ? comps : tpl.companies.slice(), vehicles: veh},
+  craft, ...(craftRef.some(Boolean) ? {craftRef} : {}), ground: {name: str(g.name, 30).trim() || tpl.name, companies: comps.length === 4 || comps.length === 6 ? comps : tpl.companies.slice(), vehicles: veh},
   air: o.air === 'strip' ? 'strip' : o.air === 'standard' ? 'standard' : DOCTRINE[base] ? 'strip' : 'standard', strategy: AI_STRATEGY[o.strategy] ? o.strategy : 'balanced', allies, enemies};
 }
 // The definition of any faction, made or built in (a built-in one is assembled from its tables, as the starting point
@@ -25016,7 +25032,7 @@ function vehicleServes(k, faction) { const v = VEHICLES[k];if (!v || v.stands/* 
 const shieldFrac = t => t && t.shieldMax > 0 ? Math.max(0, t.shield) / t.shieldMax : 0;
 
 // ---------- ground forces ----------
-// Companies of 144 (four platoons of 36), four to a battalion, four battalions
+// Companies of 144 (four platoons of 36), four to a battalion (six with the Separatists), four battalions
 // to a regiment of 2,304, as in the clone army's order of battle. Vehicles are
 // held by companies; v20 they ride in the transports' holds or the hangars by size and shape
 // (dims and size from the vehicle types).
@@ -25043,14 +25059,15 @@ function registerDesignVehicle(d) {
  const key = 'dv_' + ref;VEHICLES[key] = {name: String(d.name || ref).slice(0, 80), side: FACTIONS[d.faction] ? d.faction : 'any', size: C.vehicleStowSize(g.dims), crew: g.crew || 0, seats: g.seats || 0, note: '', dims: g.dims.slice(), ref, ground: g};
  groundHooks.vehicles?.();return key;
 }
-const COMPANY_TROOPS = 144, BATTALION_COMPANIES = 4, REGIMENT_BATTALIONS = 4;
+const COMPANY_TROOPS = 144, REGIMENT_BATTALIONS = 4;
 const COMPANY_TYPES = {infantry: '歩兵中隊', armor: '機甲中隊', walker: 'ウォーカー中隊', recon: '偵察中隊', support: '支援中隊'};
 // Regiment templates: company types and vehicles per company type, by faction.
 const REGIMENT_TEMPLATES = {
  empire: {name: 'ストームトルーパー連隊', companies: ['infantry', 'infantry', 'walker', 'recon'], vehicles: {walker: {atat: 1, atst: 1}, recon: {speeder: 6, atst: 1}}},
  rebel: {name: '同盟軍歩兵連隊', companies: ['infantry', 'infantry', 'armor', 'recon'], vehicles: {armor: {t2b: 2}, recon: {t47: 2, speeder: 4}}},
  republic: {name: 'クローン・トルーパー連隊', companies: ['infantry', 'infantry', 'armor', 'walker'], vehicles: {armor: {tx130: 2}, walker: {atte: 1}}},
- cis: {name: 'バトル・ドロイド連隊', companies: ['infantry', 'infantry', 'armor', 'armor'], vehicles: {armor: {aat: 2}}}
+ // 2026-12-27 (stage C; user「3つともおすすめで」: half as many companies again, each vehicle as strong as its design) Six companies to a battalion, and in a garrison as many more (garrisonOf).
+ cis: {name: 'バトル・ドロイド連隊', companies: ['infantry', 'infantry', 'armor', 'armor', 'infantry', 'armor'], vehicles: {armor: {aat: 2}}}
 };
 
 // ---------- random ----------
@@ -29716,11 +29733,11 @@ function landingCraftFor(info, faction, ground, room = hangarRoom(info)) {
 }
 function troopRoom(info, faction) { return factionBase(faction) === 'cis' ? (info.droidCap ?? info.troopCap ?? 0) : (info.troopCap || 0); }
 function defaultGround(info, faction) {
- const tpl = REGIMENT_TEMPLATES[faction] || REGIMENT_TEMPLATES.empire, per = COMPANY_TROOPS * BATTALION_COMPANIES * REGIMENT_BATTALIONS, n = Math.floor(troopRoom(info, faction) / per);
+ const tpl = REGIMENT_TEMPLATES[faction] || REGIMENT_TEMPLATES.empire, per = COMPANY_TROOPS * tpl.companies.length * REGIMENT_BATTALIONS, n = Math.floor(troopRoom(info, faction) / per);
  return Array.from({length: n}, (_, i) => makeRegiment(faction, `第${i + 1}${tpl.name}`));
 }
 // v21.2 お任せ: the troops and vehicles a class carries in the films and sourcebooks (its design's ground forces), as
-// the faction's companies of COMPANY_TROOPS, four to a battalion and four battalions to a regiment (the last ones
+// the faction's companies of COMPANY_TROOPS, as many to a battalion as its template has and four battalions to a regiment (the last ones
 // smaller), up to the troop room the ship has; the vehicles of the faction (or any side) go to its walker, armour and
 // recon companies (to the infantry when it has none).
 function canonGround(rows, faction, room = Infinity) {
@@ -29728,12 +29745,12 @@ function canonGround(rows, faction, room = Infinity) {
  // 2026-12-26 the vehicles' own seats are room for men too (an AT-AT's 40), aboard a ship with no troop quarters as well.
  const troops = Math.min(want, Math.floor(room) + Object.entries(veh).reduce((n, [k, c]) => n + c * (VEHICLES[k].seats || 0), 0));
  if (!(troops > 0) && !Object.keys(veh).length) return [];
- const tpl = REGIMENT_TEMPLATES[faction] || REGIMENT_TEMPLATES.empire, nc = Math.max(1, Math.ceil(troops / COMPANY_TROOPS)), out = [], all = [];
+ const tpl = REGIMENT_TEMPLATES[faction] || REGIMENT_TEMPLATES.empire, nc = Math.max(1, Math.ceil(troops / COMPANY_TROOPS)), per = tpl.companies.length, out = [], all = [];
  for (let c = 0; c < nc; c++) {
-  const ri = Math.floor(c / (BATTALION_COMPANIES * REGIMENT_BATTALIONS)), bi = Math.floor(c / BATTALION_COMPANIES) % REGIMENT_BATTALIONS, ci = c % BATTALION_COMPANIES, type = tpl.companies[ci];
+  const ri = Math.floor(c / (per * REGIMENT_BATTALIONS)), bi = Math.floor(c / per) % REGIMENT_BATTALIONS, ci = c % per, type = tpl.companies[ci];
   if (!out[ri]) out[ri] = {name: `第${ri + 1}${tpl.name}`, faction, battalions: []};
   const R0 = out[ri];if (!R0.battalions[bi]) R0.battalions[bi] = {name: `第${bi + 1}大隊`, companies: []};
-  const co = {name: `${'ABCD'[ci]}中隊（${COMPANY_TYPES[type]}）`, type, troops: Math.min(COMPANY_TROOPS, troops - c * COMPANY_TROOPS), vehicles: {}};R0.battalions[bi].companies.push(co);all.push(co);
+  const co = {name: `${'ABCDEF'[ci]}中隊（${COMPANY_TYPES[type]}）`, type, troops: Math.min(COMPANY_TROOPS, troops - c * COMPANY_TROOPS), vehicles: {}};R0.battalions[bi].companies.push(co);all.push(co);
  }
  const pref = all.filter(c => c.type !== 'infantry'), slots = pref.length ? pref : all;let j = 0;
  for (const [k, n] of Object.entries(veh)) for (let i = 0; i < n; i++, j++) { const c = slots[j % slots.length]; c.vehicles[k] = (c.vehicles[k] || 0) + 1; }
@@ -29741,7 +29758,7 @@ function canonGround(rows, faction, room = Infinity) {
 }
 function makeRegiment(faction, name) {
  const tpl = REGIMENT_TEMPLATES[faction] || REGIMENT_TEMPLATES.empire;
- return {name, faction, battalions: Array.from({length: REGIMENT_BATTALIONS}, (_, b) => ({name: `第${b + 1}大隊`, companies: tpl.companies.map((type, c) => ({name: `${'ABCD'[c]}中隊（${COMPANY_TYPES[type]}）`, type, troops: COMPANY_TROOPS, vehicles: {...(tpl.vehicles[type] || {})}}))}))};
+ return {name, faction, battalions: Array.from({length: REGIMENT_BATTALIONS}, (_, b) => ({name: `第${b + 1}大隊`, companies: tpl.companies.map((type, c) => ({name: `${'ABCDEF'[c]}中隊（${COMPANY_TYPES[type]}）`, type, troops: COMPANY_TROOPS, vehicles: {...(tpl.vehicles[type] || {})}}))}))};
 }
 // v26 PLAN-008 Hooks the ground module (Ground, defined after Rts) fills: register a player's vehicle design from the
 // snapshot a company keeps (c.vdesigns), and fight out the fleet battle's landings.
@@ -30111,10 +30128,11 @@ const PROFILE_CACHE = new Map();
 // 2026-12-26 (the walkers bundled as examples) A vehicle design of the same side with as many legs as a type and about its height (within 15%, the nearest) stands for that type: in the ground battle the type has
 // the design's figures and is drawn as it. What it takes in a hold stays the type's. {ref, name, g: the design's record (Core.groundRecord)}, or null.
 // 2026-12-27 A bundled design made as one type of the table stands for that type alone (a crab droid is no dwarf spider, though as tall as one with its aerial); a type that has such a design goes by no other.
-const OWN_TYPE = Object.freeze({at_at: 'atat', at_st: 'atst', aat: 'aat', mtt: 'mtt', ig_227: 'ig227', tx_130: 'tx130', barc_speeder: 'barc', at_te: 'atte', at_rt: 'atrt', at_ap: 'atap', av_7: 'av7', spha_t: 'spha', og_9: 'og9', lm_432: 'lm432', dsd1: 'dsd1'});
+// 2026-12-27 (stage C, docs/ground-hover-2026-12-27.md) A type that walks on no legs goes by its own design alone, never by one that is only like it.
+const OWN_TYPE = Object.freeze({havw_a6: 'juggernaut', at_at: 'atat', at_st: 'atst', aat: 'aat', mtt: 'mtt', ig_227: 'ig227', tx_130: 'tx130', barc_speeder: 'barc', at_te: 'atte', at_rt: 'atrt', at_ap: 'atap', av_7: 'av7', spha_t: 'spha', og_9: 'og9', lm_432: 'lm432', dsd1: 'dsd1'});
 function standsFor(key) {
- const v = R.VEHICLES[key], t = C.VEHICLE_TYPES[key], legs = DRIVES[EXAMPLE_SPECS[key]?.[0]]?.legs;if (v?.ground) return {ref: v.ref, name: v.name, g: v.ground};if (!v || !t || !legs) return null;
- const mine = Object.values(R.VEHICLES).find(x => x.ground && Object.hasOwn(OWN_TYPE, x.ref) && OWN_TYPE[x.ref] === key);if (mine) return {ref: mine.ref, name: mine.name, g: mine.ground};
+ const v = R.VEHICLES[key], t = C.VEHICLE_TYPES[key], legs = DRIVES[EXAMPLE_SPECS[key]?.[0]]?.legs;if (v?.ground) return {ref: v.ref, name: v.name, g: v.ground};if (!v || !t) return null;
+ const mine = Object.values(R.VEHICLES).find(x => x.ground && Object.hasOwn(OWN_TYPE, x.ref) && OWN_TYPE[x.ref] === key);if (mine) return {ref: mine.ref, name: mine.name, g: mine.ground};if (!legs) return null;
  const off = x => Math.abs(x.ground.dims[2] - t.dims[2]) / t.dims[2], best = Object.values(R.VEHICLES).filter(x => x.ground && !Object.hasOwn(OWN_TYPE, x.ref) && x.side === v.side && x.ground.legs === legs && off(x) <= .15).sort((a, b) => off(a) - off(b) || (a.ref < b.ref ? -1 : 1))[0];
  return best ? {ref: best.ref, name: best.name, g: best.ground} : null;
 }
@@ -30126,7 +30144,7 @@ const HANDLING = Object.freeze({legs2: [16, 45, .8, 35], legs4: [5, 50, .8, 30],
 function designProfile(s, m) {
  const g = m.g, D = DRIVES[s.drive], cap = 1.4;
  const weapons = g.guns.map(q => { const b = {pen: q.pen, e: q.kt > 0 ? Math.cbrt(q.kt * (q.bolts || 1) / 118.28) : 0};return {k: q.ammo ? 'store' : q.ion ? 'ion' : 'claser', scale: 1, name: q.name, short: q.name, tt: q.ion ? 0 : (q.kt || 0) / 1e9, bolts: q.bolts || 1, pen: q.pen, dmg: q.dmg, range: q.range, rof: r2(q.ammo ? .1 : clamp(.25 / q.cycle, q.cycle > 5 ? .004 : .05/* 2026-12-27 a beam or a railcannon may take a minute */, .5)), ai: r2(q.ion ? .1 : q.ammo ? .8 : gunOnMen(b)), aa: q.ammo ? 0 : C.FITS.claser.aa, ion: !!q.ion, ammo: q.ammo || 0, mw: 0, mass: 0, cost: 0, count: q.n, mount: 'turret'}; });
- const sum = f => r1(weapons.reduce((n, w) => n + w.count * f(w), 0)), speedMs = g.speed > 0 ? g.speed : s.speedMs, [L, W, H] = g.dims;
+ const sum = f => r1(weapons.reduce((n, w) => n + w.count * f(w), 0)), speedMs = g.speed > 0 ? g.speed : g.hover > 0 ? g.hover : s.speedMs, [L, W, H] = g.dims;
  return {...s, dims: g.dims.slice(), mass: g.mass, armor: {...g.armor}, hp: g.hp, speed: r1(speedMs * 3.6), speedMs, weapons, firepower: {at: sum(w => w.dmg * w.rof * Math.min(1, w.pen / 30) * cap), ai: sum(w => w.rof * w.ai * cap), aa: sum(w => w.aa)}, range: Math.max(0, ...weapons.map(w => w.range)),
   sight: Math.round(clamp(600 + H * 45, 600, 2500)), profile: r2(clamp(Math.cbrt(L * W * H) / 4, .35, 3)), crew: g.crew, troops: g.seats, shield: g.shield ? 1 : 0, ref: m.ref, legs: g.legs, turn: g.turn || HANDLING[s.drive][0], climb: g.climb || HANDLING[s.drive][1], ...(D.legs ? {side: g.side || HANDLING[s.drive][3], pace: g.pace || WALK_PACE} : {}), wade: g.wade || (D.legs ? HANDLING[s.drive][2] * H * .6 : HANDLING[s.drive][2])};
 }
@@ -30169,19 +30187,20 @@ function strikeCars(b, t, w, from, n, at, way) {
 }
 // What a vehicle that was struck can still do. It is lost when its hull, its power cell or its crew is, when it has lost more than half of its legs, or a leg and all of its guns. One that has lost a leg stays where it stands and goes on
 // firing (leaveBehind; user「脚を失った車両は小隊から外れ、その場で撃ち続けます」); one that has only lost guns goes on with what it has.
+// 2026-12-27 (stage C) A vehicle without legs stays where it stands when half of its wheels are gone, or all the engines it hovers on; it is lost when its guns are gone too. Fewer wheels or engines leave it as fast as it was.
 // q.sore: where what it has lost was struck, in its own frame, for the picture.
 function wounds(b, t, q, from, at) {
- const v = q.v, G = v.p.guns, legs = C.legFrames(v).filter(l => !(l.s > 0)).length, all = G.reduce((n, g) => n + g.length, 0), up = G.reduce((n, g) => n + upOf(q, g), 0);
- if (v.dead || v.out || legs * 2 > v.p.legs.length || legs && !up) {
+ const v = q.v, G = v.p.guns, gear = C.runningGearLeft(v), legs = gear.all - gear.left, stuck = gear.kind === 'legs' ? legs > 0 : gear.kind === 'wheels' ? legs * 2 >= gear.all/* ★ half of its wheels */ : legs > 0 && !gear.left, all = G.reduce((n, g) => n + g.length, 0), up = G.reduce((n, g) => n + upOf(q, g), 0);
+ if (v.dead || v.out || gear.kind === 'legs' && legs * 2 > gear.all || stuck && !up) {
   const sd = b.sides[t.side];t.n--;sd.lost.vehicles[t.key] = (sd.lost.vehicles[t.key] || 0) + 1;if (t.n <= 0) { t.hp = 0;logB(b, `${t.name}が全滅`, t.side); }
   if (b.rides) wrecked(b, t, 1, t.n + 1);fell(b, t, 1, from.slice(0, 2), q);return;
  }
  if (all - up + legs > (q.lost || 0)) { q.lost = all - up + legs;(q.sore ||= []).push(at); }
- if (up < all && !q.hurt) { q.hurt = true;logB(b, `${t.name}：1両が砲を失いました`, t.side); }if (legs && !t.fixed) leaveBehind(b, t, q);
+ if (up < all && !q.hurt) { q.hurt = true;logB(b, `${t.name}：1両が砲を失いました`, t.side); }if (stuck && !t.fixed) leaveBehind(b, t, q, gear.kind);
 }
 // A vehicle that cannot walk any more is a unit of its own where it stands (u.fixed): it takes no orders to move, does not turn, and fires at what comes into its arc. The platoon goes on without it.
-function leaveBehind(b, u, q) {
- logB(b, `${u.name}：1両が脚を失い、その場で撃ち続けます`, u.side);let v = u;
+function leaveBehind(b, u, q, kind = 'legs') {
+ logB(b, kind === 'wheels' ? `${u.name}：1両が車輪を失い、その場で撃ち続けます` : kind === 'drive' ? `${u.name}：1両が推進器を失い、その場で撃ち続けます` : `${u.name}：1両が脚を失い、その場で撃ち続けます`, u.side);let v = u;
  if (u.n > 1 || u.pending > 0) {
   v = {...u, id: 'u' + b.nextId++, src: q.src || u.src, n: 1, n0: 1, pending: 0, aboard: 0, back: 0, off: 0, hp: u.hpEach, worn: 0, cd: [...u.cd], ammo: u.ammo.map((a, i) => Number.isFinite(a) ? Math.min(a, Math.ceil(a / (u.n + u.pending))/* those still to come have theirs */, u.prof.weapons[i].ammo * u.prof.weapons[i].count) : a), kills: 0, line: [q], wait: [], gone: [], form: {...newForm(), want: u.form.want}, heading: q.h};
   u.ammo = u.ammo.map((a, i) => Number.isFinite(a) ? a - v.ammo[i] : a);u.n--;u.n0--;u.line.splice(u.line.indexOf(q), 1);b.units.push(v);b.bodies = null;if (u.line.length === 1) alone(u);else if (u.line.length) refit(u);alone(v);
@@ -30701,12 +30720,12 @@ const ARMIES = {
   ['第1梯団', [['第1機械化中隊', 120, 40, 'storm', {atte: 3, atrt: 4, itt: 4}], ['第2機械化中隊', 120, 40, 'storm', {atte: 3, atrt: 4, itt: 4}]]],
   ['第2梯団', [['第3機械化中隊', 120, 40, 'storm', {atte: 4, atrt: 4, itt: 4}], ['火力・支援中隊', 100, 40, 'storm', {tx130: 8, itt: 4}]]],
   ['大隊本部', [['本部中隊', 40, 40, 'storm', {}, true], ['偵察隊', 0, 0, null, {barc: 4}]]]]},
- cis: {base: 'cis', way: 'line', name: 'バトル・ドロイド戦列連隊', air: 1, mass: 1.4/* ★ droids are cheap: so many of these regiments where it is numbers that count (MISSIONS.push) */, battalions: [
+ cis: {base: 'cis', way: 'line', name: 'バトル・ドロイド戦列連隊', air: 1, mass: 2.8/* ★ droids are cheap: so many of these regiments where it is numbers that count (MISSIONS.push) */, guard: 1.5/* 2026-12-27 (stage C) ★ and so many times the share of another's group that is dug in, as its garrisons have (garrisonOf) */, battalions: [
   ['第1戦列大隊', [1, 2, 3, 4, 5, 6].map(i => [`第${i}戦列中隊`, 112, 0, 'b1', {}])],
   ['第2戦列大隊', [7, 8, 9, 10, 11, 12].map(i => [`第${i}戦列中隊`, 112, 0, 'b1', {}])],
   ['第3戦列大隊', [13, 14, 15, 16, 17, 18].map(i => [`第${i}戦列中隊`, 112, 0, 'b1', {}])],
   ['擲弾大隊', [['第1擲弾中隊', 56, 0, 'b2', {}], ['第2擲弾中隊', 56, 0, 'b2', {}], ['随伴火器隊', 0, 0, null, {dsd1: 8, droideka: 8}]]],
-  ['装甲大隊', [['装甲強襲戦車隊', 0, 0, null, {aat: 16}], ['ヘイルファイア隊', 0, 0, null, {ig227: 4}]]],
+  ['装甲大隊', [['装甲強襲戦車隊', 0, 0, null, {aat: 16}], ['ヘイルファイア隊', 0, 0, null, {ig227: 4}], ['ホーミング・スパイダー隊', 0, 0, null, {og9: 16}/* 2026-12-27 (stage C) ★ what bores through a heavy walker's side */]]],
   ['連隊本部', [['戦術ドロイド本部', 0, 0, null, {mtt: 1}, true]]]]},
  republic: {base: 'republic', way: 'raid', name: '特殊作戦任務部隊', air: 12, battalions: [
   ['コマンドー隊', [['コマンドー分隊群', 96, 12, 'commando', {}]]],
@@ -30923,7 +30942,7 @@ function leadRaid(b, sd, mine, vis) {
 function clashConfig(a, d, opt = {}) {
  const part = (list, f) => { const n = {};return f >= 1 ? list : list.map(q => { const k = q.kind === 'veh' ? q.key : 'inf' + (q.men || ''), m = q.kind === 'veh' ? q.n : 1, was = n[k] || 0;n[k] = was + m;if (q.hq) return q;const more = Math.ceil(n[k] * f - 1e-9) - Math.ceil(was * f - 1e-9);return q.kind === 'veh' ? {...q, n: more} : more ? q : null; }).filter(q => q && (q.kind !== 'veh' || q.n > 0)); };
  const M = Object.hasOwn(MISSIONS, opt.mission) ? MISSIONS[opt.mission] : null, guard = opt.guard ?? M?.guard ?? .6;
- const side = (faction, role, i) => { const key = opt.armies?.[i], A = armyOf(faction, key) || ARMIES.empire, mass = M?.mass ? A.mass || 1 : 1, regs = Array.from({length: Math.ceil(mass)}, () => makeArmy(faction, key) || makeArmy('empire')), all = forcesFromRegiments(regs, faction, 'clash' + i), heads = all.reduce((n, q) => n + (q.kind === 'inf' ? q.troops : 0), 0), forces = part(all, (role === 'attack' && M?.wave ? Math.min(1, M.wave / Math.max(1, heads)) : 1) * (role === 'defend' ? guard : 1) * mass / Math.ceil(mass)), list = role === 'attack' && opt.craft !== null && M?.craft !== false ? opt.craft || drillCraft(faction, forces) : null, lift = list ? liftOf(list) : null;if (lift) lift.craft = liftCraft(list);return {faction, name: opt.names?.[i] || `${R.FACTIONS[faction].name} · ${A.name}`, ai: true, role, forces, air: {sorties: A.air}, ...(lift ? {lift} : {})}; };
+ const side = (faction, role, i) => { const key = opt.armies?.[i], A = armyOf(faction, key) || ARMIES.empire, mass = M?.mass ? A.mass || 1 : 1, regs = Array.from({length: Math.ceil(mass)}, () => makeArmy(faction, key) || makeArmy('empire')), all = forcesFromRegiments(regs, faction, 'clash' + i), heads = all.reduce((n, q) => n + (q.kind === 'inf' ? q.troops : 0), 0), forces = part(all, (role === 'attack' && M?.wave ? Math.min(1, M.wave / Math.max(1, heads)) : 1) * (role === 'defend' ? M && opt.guard == null ? Math.min(1, guard * (A.guard || 1)) : guard : 1) * mass / Math.ceil(mass)), list = role === 'attack' && opt.craft !== null && M?.craft !== false ? opt.craft || drillCraft(faction, forces) : null, lift = list ? liftOf(list) : null;if (lift) lift.craft = liftCraft(list);return {faction, name: opt.names?.[i] || `${R.FACTIONS[faction].name} · ${A.name}`, ai: true, role, forces, air: {sorties: A.air}, ...(lift ? {lift} : {})}; };
  return {seed: opt.seed ?? 24, planet: {kind: opt.kind ?? 2, name: opt.planetName || '演習場'}, timeLimit: M?.time || RULES.timeLimit, ...(M ? {mission: opt.mission} : {}), land: opt.land, sides: [side(a, 'attack', 0), side(d, 'defend', 1)]};
 }
 
@@ -30970,9 +30989,11 @@ function forcesFromRegiments(regiments, faction, tag = null) {
 // A planet's garrison: companies by its population (provisional: 2 + 2 per level), the faction's regiment make-up
 // and vehicles (half for a small world), and a strongpoint at each objective on a world of population 3 or more.
 // 2026-12-26 opt.fort 1 to 3 (a siege): the middle objective is a fortress, with more companies, vehicles and gun positions by its level (Rts.SIEGE.garrison).
+// 2026-12-27 A faction with six companies to a battalion in place of four has half as many again here too.
+const garrisonOf = tpl => (tpl?.companies.length || 4) / 4;
 function garrison(faction, pop = 2, opt = {}) {
  if (opt.fort) return fortress(faction, pop, opt.fort);
- const tpl = R.REGIMENT_TEMPLATES[faction], n = 2 + 2 * clamp(Math.round(pop || 0), 0, 5), out = [], droid = R.factionBase(faction) === 'cis';
+ const tpl = R.REGIMENT_TEMPLATES[faction], n = Math.round((2 + 2 * clamp(Math.round(pop || 0), 0, 5)) * garrisonOf(tpl)), out = [], droid = R.factionBase(faction) === 'cis';
  const vk = Object.hasOwn(R.FACTIONS, faction) ? faction : null;
  for (let i = 0; i < n; i++) {
   const type = tpl ? tpl.companies[i % tpl.companies.length] : 'infantry', name = `${vk ? R.FACTIONS[vk].short : '惑星'}守備隊 第${i + 1}中隊`;
@@ -30984,7 +31005,7 @@ function garrison(faction, pop = 2, opt = {}) {
 }
 // The garrison of a fortress: the keep on the middle objective (B), gun positions about the three (ring: m from the middle of one), and the companies and vehicles of the faction's regiments shared out among them.
 function fortress(faction, pop, fort) {
- const base = R.factionBase(faction), tpl = R.REGIMENT_TEMPLATES[faction] || R.REGIMENT_TEMPLATES[base], K = SIEGE.garrison[clamp(Math.round(fort), 1, 3)], n = 2 + 2 * clamp(Math.round(pop || 0), 0, 5) + K.men, short = R.FACTIONS[faction]?.short || '惑星', at = [1, 0, 2], veh = new Map();
+ const base = R.factionBase(faction), tpl = R.REGIMENT_TEMPLATES[faction] || R.REGIMENT_TEMPLATES[base], K = SIEGE.garrison[clamp(Math.round(fort), 1, 3)], n = Math.round((2 + 2 * clamp(Math.round(pop || 0), 0, 5) + K.men) * garrisonOf(tpl)), short = R.FACTIONS[faction]?.short || '惑星', at = [1, 0, 2], veh = new Map();
  const out = [{kind: 'fort', key: 'keep', name: SIEGE.keep.name, obj: 1}];for (let i = 0; i < K.guns; i++) out.push({kind: 'fort', name: `${FORT.name}（目標${'ABC'[at[i % 3]]}）`, obj: at[i % 3], ring: 110});
  for (let i = 0; i < n; i++) { const type = tpl?.companies[i % tpl.companies.length], name = `${short}守備隊 第${i + 1}中隊`;out.push({kind: 'inf', name, troops: R.COMPANY_TROOPS, droid: base === 'cis', obj: at[i % 3]});
   for (const [k, c] of Object.entries(tpl?.vehicles?.[type] || {})) if (c > 0 && R.VEHICLES[k]) veh.set(k, (veh.get(k) || 0) + c); }
@@ -31500,14 +31521,14 @@ function wardOff(b, t, kills, bolts) {
 function mourn(b, t) { logB(b, `${b.sides[t.side].name}：ジェダイ指揮官が倒れた`, t.side);for (const u of b.units) if (u.side === t.side && u.kind === 'inf' && u !== t && onField(u) && gap(u, t) < JEDI.lead) u.grief = b.time + JEDI.grief; }
 // The place of a unit's nearest vehicle to a point.
 const carNear = (t, p) => (t.line || []).filter(q => q.x != null).reduce((a, q) => !a || hyp(q.x - p[0], q.y - p[1]) < hyp(a.x - p[0], a.y - p[1]) ? q : a, null);
-// The blade: men within its reach; a vehicle it is beside for JEDI.saw seconds loses a leg, and one that has lost one its crew. Vehicles without a battle record lose JEDI.half of their hit points.
+// The blade: men within its reach; a vehicle it is beside for JEDI.saw seconds loses a leg (half of its wheels, or its engines), and one that has lost one its crew. Vehicles without a battle record lose JEDI.half of their hit points.
 function saberUnit(b, u, dt) {
  const vis = b.sides[u.side].vis, foes = b.units.filter(e => e.side !== u.side && onField(e) && vis.has(e.id)), far = e => { const q = e.kind === 'veh' ? carNear(e, u.pos) : null;return q ? hyp(q.x - u.pos[0], q.y - u.pos[1]) - Math.max(0, e.prof.dims[1] / 2) : gap(u, e); }, by = (l, d) => l.map(e => [e, far(e)]).filter(q => q[1] < d).sort((p, q) => p[1] - q[1])[0]?.[0] || null;
  const m = by(foes.filter(e => e.kind === 'inf'), JEDI.near);if (m) { const k = killInf(b, m, sround(b, JEDI.cuts * dt));u.kills += k;u.shot = b.time;b.sides[m.side].spot.set(u.id, b.time);fell(b, m, k, u.pos);m.sup = Math.min(1, m.sup + .05 * dt * calmOf(m)); }
  const want = u.order.type === 'attack' ? foes.find(e => e.id === u.order.target && e.kind !== 'inf' && far(e) < JEDI.reach) : null, v = want || by(foes.filter(e => e.kind !== 'inf'), JEDI.reach);if (!v) { u.saw = null;return; }
  if (u.saw?.id !== v.id) u.saw = {id: v.id, t: 0};u.saw.t += dt;if (u.saw.t < JEDI.saw) return;u.saw = null;u.shot = b.time;b.sides[v.side].spot.set(u.id, b.time);b.fx.push({t: b.time, a: [...u.pos], z: [...v.pos], k: 'c', side: u.side, u: u.id, v: v.id, w: -3, hit: true, n: 1});
  const q = v.body ? carNear(v, u.pos) : null, n = v.n;logB(b, `ジェダイ指揮官が${v.name}に斬り込んだ`, u.side);
- if (q) { q.v ||= C.fleetUnit(q.id, v.prof.ref, v.body, v.side);const l = C.legFrames(q.v), leg = v.fixed ? null : l.find(x => x.s > 0);if (leg) leg.s = 0;else q.v.out = true;wounds(b, v, q, [...u.pos, 1], [0, -v.body.height / 2, 0]); }
+ if (q) { q.v ||= C.fleetUnit(q.id, v.prof.ref, v.body, v.side);const l = C.legFrames(q.v), leg = v.fixed ? null : l.find(x => x.s > 0), drive = v.fixed || l.length ? [] : q.v.p.modules.flatMap((m, i) => m.k === 'engine' && q.v.mods[i] > 0 ? [i] : []);if (q.v.p.wheels && leg) l.slice(0, Math.ceil(l.length / 2)).forEach(x => { x.s = 0; });else if (leg) leg.s = 0;else if (drive.length) for (const i of drive) q.v.mods[i] = 0;else q.v.out = true;wounds(b, v, q, [...u.pos, 1], [0, -v.body.height / 2, 0]); }
  else hitVehicle(b, v, {pen: 1e4, dmg: v.hpEach * JEDI.half / (v.prof.shield > 0 ? .7 : 1)}, u.pos);
  u.kills += n - v.n;
 }
