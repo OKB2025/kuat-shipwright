@@ -97,6 +97,13 @@ test('a ship chooses a target in the open before one behind rocks', () => {
   assert.equal(at, b1.id);
 });
 
+test('a ship chosen for シージ goes for the largest in the open: one behind rocks is shot at only on an order', () => {
+  const go = order => { const {w, us, a} = battle({foe: ['venator', 'munificent'], rocks: [{pos: [2500, 0, -1500], r: 1300}]}), foes = us.filter(u => u.side === 1), big = foes.reduce((x, y) => x.p.len > y.p.len ? x : y), small = foes.find(x => x !== big);
+    a.info = R.withDoctrine(a.info, {roles: ['siege']}); big.pos = [6000, 0, -3300]; small.pos = [7000, 0, 3300]; a.pos = [-3500, 0, 0]; a.velocity = big.velocity = small.velocity = [0, 0, 0]; if (order) w.groups.get(a.group).order = {type: 'attack', target: big.id};
+    let at = null; run(w, 40, () => { at = a.firingAt; return at == null; }); return at === big.id ? 'big' : at === small.id ? 'small' : at; };
+  assert.equal(go(false), 'small'); assert.equal(go(true), 'big');
+});
+
 test('behind a rock a ship is known only roughly: heat, radio and radar are stopped, neutrinos are not', () => {
   const stage = rocks => { const {w, a, b} = battle({dist: 24000, rocks}); a.order = b.order = {type: 'hold'}; for (const g of w.groups.values()) g.order = {type: 'hold'}; let st = 0; run(w, 25, () => { a.pos = [-12000, 0, 0]; b.pos = [12000, 0, 0]; a.velocity = [0, 0, 0]; b.velocity = [0, 0, 0]; a.order.fire = b.order.fire = false; st = R.contactStage(w, 0, b); }); return st; };
   const open = stage([]), behind = stage([{pos: [6000, 0, 0], r: 2300}]);
