@@ -4753,6 +4753,16 @@ root.KS_EN={
   "射撃を止めています": "holding fire",
   "発着の速さ {0}%": "launch and landing rate {0}%",
   "{0} 両を展開": "Deploy {0}",
+  "{0} 両に変える": "Change to {0}",
+  "編成に {0} 両": "{0} in the ground forces",
+  "ハッチに {0} 両": "{0} in the hatches",
+  "ハッチ {0}（上面）に {1} 両まで": "Hatch {0} (dorsal): up to {1}",
+  "ハッチ {0}（下面）に {1} 両まで": "Hatch {0} (ventral): up to {1}",
+  "置ける場所がふさがっています": "Every place that takes it is taken",
+  "置けるハッチがありません": "No hatch takes it",
+  "最大": "Max",
+  "1 両減らす": "One fewer",
+  "1 両増やす": "One more",
   "奥に展開（開口を空ける）": "Deploy set back (leaves the opening free)",
   "床や天井に開いたハッチには立てません": "Nothing can stand in a hatch in the floor or ceiling",
   "高さが入りません": "Too tall for it",
@@ -13180,6 +13190,9 @@ Object.assign(root.KS_EN.terms,{
  "5 · 最初の世代": "5 · Starting Generation",
  "6 · 最初の世代": "6 · Starting Generation",
  "これから置く装備の初期値です。新しい世代ほど高価で、人員とエネルギー消費が少なくなります。装備ごとに後から変えられ、艦の世代は載せた中で一番新しい装備に合わせます。": "What new equipment starts with. Newer generations cost more and need less crew and energy. You can change each piece later, and the ship's generation follows the newest piece aboard.",
- "これから置く装備の初期値です。新しい世代ほど高価で、人員とエネルギー消費が少なくなります。装備ごとに後から変えられ、車両の世代は載せた中で一番新しい装備に合わせます。": "What new equipment starts with. Newer generations cost more and need less crew and energy. You can change each piece later, and the vehicle's generation follows the newest piece aboard."
+ "これから置く装備の初期値です。新しい世代ほど高価で、人員とエネルギー消費が少なくなります。装備ごとに後から変えられ、車両の世代は載せた中で一番新しい装備に合わせます。": "What new equipment starts with. Newer generations cost more and need less crew and energy. You can change each piece later, and the vehicle's generation follows the newest piece aboard.",
+ // 2026-12-27 folded design lists
+ "地上兵器": "Ground Weapons",
+ "設計を選ぶ": "Choose a Design"
  });
 })(typeof window!=='undefined'?window:globalThis);
