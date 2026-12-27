@@ -30140,12 +30140,14 @@ function standsFor(key) {
 // down, how deep it wades in shares of the height of its legs, and the slope it takes across; its speed on a slope is WALK_PACE.
 const WALK_PACE = Object.freeze({up: Object.freeze([1, 1, .98, .97, .94, .91, .87, .82, .77, .6, .4]), down: Object.freeze([1, 1, .98, .97, .94, .91, .87, .8, .5, .25, .2]), side: Object.freeze([1, 1, 1, 1, .9, .7, .5])});
 const HANDLING = Object.freeze({legs2: [16, 45, .8, 35], legs4: [5, 50, .8, 30], legs6: [6, 50, .8, 35], tracks: [30, 30, 1.2], wheels: [25, 22, .8], repulsor: [45, 30, 1000]});
+const SKY_GUNS = Object.freeze({broadsword_mavr_aa: 2});
 // The type's profile with the design's own figures in it: its guns, plating, size and gait (Core.groundRecord). A gun's rate goes by its cycle as a type's does (.25 a second at one shot a second, .5 at the most).
 function designProfile(s, m) {
  const g = m.g, D = DRIVES[s.drive], cap = 1.4;
  const weapons = g.guns.map(q => { const b = {pen: q.pen, e: q.kt > 0 ? Math.cbrt(q.kt * (q.bolts || 1) / 118.28) : 0};return {k: q.ammo ? 'store' : q.ion ? 'ion' : 'claser', scale: 1, name: q.name, short: q.name, tt: q.ion ? 0 : (q.kt || 0) / 1e9, bolts: q.bolts || 1, pen: q.pen, dmg: q.dmg, range: q.range, rof: r2(q.ammo ? .1 : clamp(.25 / q.cycle, q.cycle > 5 ? .004 : .05/* 2026-12-27 a beam or a railcannon may take a minute */, .5)), ai: r2(q.ion ? .1 : q.ammo ? .8 : gunOnMen(b)), aa: q.ammo ? 0 : C.FITS.claser.aa, ion: !!q.ion, ammo: q.ammo || 0, mw: 0, mass: 0, cost: 0, count: q.n, mount: 'turret'}; });
  // 2026-12-27 (stage C) Against aircraft a vehicle without legs stays what its type was, shared out over the guns of the design: a gun fixed in a hull does not point at the sky, and its record does not say which one turns up (a speeder with four barrels counted for more than a tank).
- const sky = weapons.reduce((n, w) => n + w.count * w.aa, 0);if (!D.legs && s.firepower?.aa > 0 && sky > 0) for (const w of weapons) w.aa *= s.firepower.aa / sky;
+ // 2026-12-27 (docs/army-doctrine-2026-12-27.md) One without a type in the table: about what the types have of theirs (★ the AAT's, MTT's, TX-130's and the Hailfire's come to half of their guns), and a turret made for the purpose twice its guns.
+ const sky = weapons.reduce((n, w) => n + w.count * w.aa, 0), aim = s.firepower?.aa > 0 ? s.firepower.aa : sky * (SKY_GUNS[m.ref] ?? .5);if (!D.legs && sky > 0) for (const w of weapons) w.aa *= aim / sky;
  const sum = f => r1(weapons.reduce((n, w) => n + w.count * f(w), 0)), speedMs = g.speed > 0 ? g.speed : g.hover > 0 ? g.hover : s.speedMs, [L, W, H] = g.dims;
  return {...s, dims: g.dims.slice(), mass: g.mass, armor: {...g.armor}, hp: g.hp, speed: r1(speedMs * 3.6), speedMs, weapons, firepower: {at: sum(w => w.dmg * w.rof * Math.min(1, w.pen / 30) * cap), ai: sum(w => w.rof * w.ai * cap), aa: sum(w => w.aa)}, range: Math.max(0, ...weapons.map(w => w.range)),
   sight: Math.round(clamp(600 + H * 45, 600, 2500)), profile: r2(clamp(Math.cbrt(L * W * H) / 4, .35, 3)), crew: g.crew, troops: g.seats, shield: g.shield ? 1 : 0, ref: m.ref, legs: g.legs, turn: g.turn || HANDLING[s.drive][0], climb: g.climb || HANDLING[s.drive][1], ...(D.legs ? {side: g.side || HANDLING[s.drive][3], pace: g.pace || WALK_PACE} : {}), wade: g.wade || (D.legs ? HANDLING[s.drive][2] * H * .6 : HANDLING[s.drive][2])};
@@ -30713,10 +30715,16 @@ const WAYS = Object.freeze({deep: '縦深作戦', line: '戦列', raid: '特殊�
 // The battle groups: battalions of companies {name, troops, team (men to a unit), men (their kind: INFANTRY), vehicles, hq}. The Empire's after the user's 「銀河帝国軍 統合編制案」: a stormtrooper battalion of 500 (three combat companies of 120, fire and support 100,
 // headquarters 40) with 8 AT-ATs and 20 AT-STs; its 16 AT-SWs are infantry transports until there is a design of one. The other two ★.
 const ARMIES = {
- empire: {base: 'empire', way: 'deep', name: '機械化ストームトルーパー大隊', air: 3, battalions: [
-  ['第1梯団', [['第1機械化中隊', 120, 40, 'storm', {atat: 3, atst: 4, itt: 4}], ['第2機械化中隊', 120, 40, 'storm', {atat: 1, atst: 4, itt: 4}]]],
-  ['第2梯団', [['第3機械化中隊', 120, 40, 'storm', {atat: 3, atst: 4, itt: 4}], ['火力・支援中隊', 100, 40, 'storm', {atat: 1, atst: 8, itt: 4}]]],
-  ['大隊本部', [['本部中隊', 40, 40, 'storm', {}, true], ['偵察隊', 0, 0, null, {speeder: 4}]]]]},
+ // 2026-12-27 (user「ウォーカーのストームトルーパー部隊は強力な要塞などに守られた宇宙港インフラや惑星シールド発生装置、軌道砲を撃破する強襲部隊／リパルサーの陸軍部隊は惑星でその後の戦闘を行う」「編成に関してはPDFの内容を参考に」; docs/army-doctrine-2026-12-27.md):
+ // the two battalions of 統合編制案 page 8, five hundred men each, with its vehicles. Not here: the repair vehicles (8 and 12, they do not fight); AT-ST/As stand in the place of the AT-DPs, for which there is no design.
+ empire: {base: 'empire', way: 'deep', name: 'ストームトルーパー・ウォーカー大隊', air: 3, battalions: [
+  ['戦闘中隊', [['第1戦闘中隊', 120, 40, 'storm', {atat: 3, dv_at_act: 1, atst: 7, dv_at_sw: 5}], ['第2戦闘中隊', 120, 40, 'storm', {atat: 3, dv_at_act: 1, atst: 7, dv_at_sw: 5}], ['第3戦闘中隊', 120, 40, 'storm', {atat: 2, dv_at_act: 2, atst: 6, dv_at_sw: 6}]]],
+  ['火力支援', [['火力・支援中隊', 100, 40, 'storm', {dv_at_st_a: 10}]]],
+  ['大隊本部', [['本部管理中隊', 40, 40, 'storm', {}, true]]]]},
+ empireArmy: {base: 'empire', way: 'deep', name: '帝国陸軍リパルサー大隊', air: 3, battalions: [
+  ['戦闘中隊', [['第1戦闘中隊', 120, 40, null, {dv_scythe_havr: 3, dv_sabre_tank: 4, dv_broadsword_mavr: 7, dv_chariot_lavr_turret: 6}], ['第2戦闘中隊', 120, 40, null, {dv_scythe_havr: 3, dv_sabre_tank: 4, dv_broadsword_mavr: 7, dv_chariot_lavr_turret: 6}], ['第3戦闘中隊', 120, 40, null, {dv_scythe_havr: 2, dv_sabre_tank: 4, dv_broadsword_mavr: 8, dv_chariot_lavr_turret: 6}]]],
+  ['火力支援', [['火力・支援中隊', 100, 40, null, {dv_broadsword_mavr_missile: 4, dv_broadsword_mavr_aa: 4}]]],
+  ['大隊本部', [['本部管理中隊', 40, 40, null, {}, true], ['通信隊', 0, 0, null, {dv_broadsword_mavr: 2, dv_chariot_lavr: 6}]]]]},
  // The Empire's first years: the walkers and tanks of the Republic in the same organization (user「共和国でも使ってたウォーカーは…調整して」; /ground-parts/shared-vehicles).
  empireEarly: {base: 'empire', way: 'deep', name: '帝国初期の機械化大隊', air: 3, battalions: [
   ['第1梯団', [['第1機械化中隊', 120, 40, 'storm', {atte: 3, atrt: 4, itt: 4}], ['第2機械化中隊', 120, 40, 'storm', {atte: 3, atrt: 4, itt: 4}]]],
