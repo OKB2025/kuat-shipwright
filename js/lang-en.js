@@ -4751,6 +4751,16 @@ root.KS_EN={
   "射撃を止めています": "holding fire",
   "発着の速さ {0}%": "launch and landing rate {0}%",
   "{0} 両を展開": "Deploy {0}",
+  "{0} 両に変える": "Change to {0}",
+  "編成に {0} 両": "{0} in the ground forces",
+  "ハッチに {0} 両": "{0} in the hatches",
+  "ハッチ {0}（上面）に {1} 両まで": "Hatch {0} (dorsal): up to {1}",
+  "ハッチ {0}（下面）に {1} 両まで": "Hatch {0} (ventral): up to {1}",
+  "置ける場所がふさがっています": "Every place that takes it is taken",
+  "置けるハッチがありません": "No hatch takes it",
+  "最大": "Max",
+  "1 両減らす": "One fewer",
+  "1 両増やす": "One more",
   "奥に展開（開口を空ける）": "Deploy set back (leaves the opening free)",
   "床や天井に開いたハッチには立てません": "Nothing can stand in a hatch in the floor or ceiling",
   "高さが入りません": "Too tall for it",
@@ -13245,6 +13255,9 @@ Object.assign(root.KS_EN.terms,{
   "読み込めない記録": "Unreadable record",
   "操艦は演習が始まってからできます": "You can take the helm once the exercise has begun",
   "任務群の艦を失いました": "A ship of the task force was lost",
-  "この段階の始めからやり直してください。": "Please restart from the beginning of this stage."
+  "この段階の始めからやり直してください。": "Please restart from the beginning of this stage.",
+ // 2026-12-27 folded design lists
+ "地上兵器": "Ground Weapons",
+ "設計を選ぶ": "Choose a Design"
  });
 })(typeof window!=='undefined'?window:globalThis);
