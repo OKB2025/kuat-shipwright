@@ -21644,12 +21644,12 @@ function gdClose() {
 }
 // 2026-12-26 (stage B) What a hit on a vehicle with a design is worked out with (data/examples/<key>/battle.json.gz: Core.vehicleBattleRecord). It is fetched before a ground battle comes up; a battle begins with what is there (Ground.body), and a
 // vehicle whose record has not come is struck by hit points. What failed is asked for again the next time.
-// 2026-12-27 need: the designs that the battle at hand has (Ground.recordsFor); none given: all. A record takes 20 to 90 MB of memory once it is made ready, so no more than the battle's are.
+// 2026-12-27 need: the designs that the battle at hand has (Ground.recordsFor); none given: all. A record takes 3 to 30 MB of memory once it is made ready, so no more than the battle's are.
 const gdBuilt = new Set(), gdAsked = new Map(), gdUnbuilt = need => Object.entries(YardFleetData.blueprints || {}).filter(([k, e]) => e.battle && !gdBuilt.has(k) && (!need || need.includes(k)));
 const gdBody = async (key, {battle: q, blueprintSha256: design}) => {
  try {
   const blob = await Promise.race([KSAssetCache.getBlob(new URL(q.url, document.baseURI).href, q.sha256), new Promise((_, no) => setTimeout(() => no(Error('no answer')), 30000))/* else no later battle would ask again */]), rec = JSON.parse(await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text());
-  if (rec.format !== 'ks-vehicle-battle' || rec.v !== 1 || rec.key !== key || rec.blueprintSha256 !== design) throw Error('no battle record of this design');await new Promise(k => setTimeout(k));/* a picture between: to read it and to make it ready take a while each */ GD.body(key, rec);gdBuilt.add(key);
+  if (rec.format !== 'ks-vehicle-battle' || ![1, 2].includes(rec.v) || rec.key !== key || rec.blueprintSha256 !== design) throw Error('no battle record of this design');await new Promise(k => setTimeout(k));/* a picture between: to read it and to make it ready take a while each */ GD.body(key, rec);gdBuilt.add(key);
  } catch (e) { console.warn('ground battle: no battle record', key, e?.message || e); }
  gdAsked.delete(key);
 };

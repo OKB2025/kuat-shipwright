@@ -40,7 +40,7 @@ function groundRaw(C,blueprint,ready){
 // Its battle record as it is stored, with what it was made from: the calculation model and the design.
 function battleRaw(C,key,blueprint,ready){
  let d=ready?.d;if(!d){d=C.deserialize(JSON.parse(JSON.stringify(blueprint)));C.remount(d,{keepFitPose:true});C.syncCompartments(d);}
- const record=C.vehicleBattleRecord(d,ready?.S);if(!record)throw Error('No battle record');return JSON.stringify({format:'ks-vehicle-battle',v:1,key,modelKey:C.profileModelKey(),kinds:C.modelKinds(),blueprintSha256:F.sha(F.stable(blueprint)),...record});
+ const record=C.vehicleBattleRecord(d,ready?.S);if(!record)throw Error('No battle record');return JSON.stringify({format:'ks-vehicle-battle',v:2,key,modelKey:C.profileModelKey(),kinds:C.modelKinds(),blueprintSha256:F.sha(F.stable(blueprint)),...record});
 }
 // 2026-12-26 --ground-records, --battle-records: the narrow step after a change of the ground battle's rules or for designs stored before it.
 function vehicleRecords(root,keys,{ground=false,battle=false}){
