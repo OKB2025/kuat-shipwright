@@ -3622,7 +3622,7 @@ function catalogStats(stats,design=ship){
 function superweaponCatalogHTML(S){
  const beams=(S.superweapons||[]).filter(w=>w.k==='sbeam');if(!beams.length)return '';const fmt=E=>E>=1000?`${ja(E/1000)} PT`:`${ja(E)} TT`,groups=new Map();for(const w of beams){const E=C.swEnergyTT(w);groups.set(E,(groups.get(E)||0)+1);}const each=[...groups].map(([E,n])=>`${fmt(E)} × ${n}`).join('・'),total=beams.reduce((n,w)=>n+C.swEnergyTT(w),0);return `<div data-superweapon-specs><dt>超兵器（照射全体）</dt><dd>${each}<small>合計 ${fmt(total)} / ${C.SW_COMBAT.sbeam.beamT} 秒間照射 · 砲軸固定</small></dd></div>`;
 }
-function engagementCapacityHTML(S){return `<div data-aa-capacity><dt>同時交戦数（対空・迎撃）</dt><dd>${num(Number.isFinite(S?.trackSlots)?S.trackSlots/* 2026-11-24 a ship: its tracking slots (sensor volume outside the structure); close-in interception needs none */:Math.max(1,Math.round(S?.aaChannels||1)))} 枠<small>航空機4機の小隊、またはミサイル8発の斉射で1枠</small></dd></div>`;}
+function engagementCapacityHTML(S){return `<div data-aa-capacity><dt>同時交戦数（対空・迎撃）</dt><dd>${num(Number.isFinite(S?.trackSlots)?S.trackSlots/* 2026-11-24 a ship: its tracking slots (sensor volume outside the structure); close-in interception needs none */:Math.max(1,Math.round(S?.aaChannels||1)))} 枠<small>航空機4機の小隊、またはミサイル8発の斉射で1枠</small>${Number.isFinite(S?.trackSlots)&&!S.cls?.craft&&C.shipClassOf(ship).id!=='vehicle'/* small craft and vehicles lock nothing for their guns */?`<small>主砲は別に数え、敵艦を ${num(Math.max(1,S.trackSlots))} 隻まで同時にロックする（1 隻に向ける砲の数に上限は無い）</small>`/* 2026-12-25 Core gunLockStep */:''}</dd></div>`;}
 // 2026-12-07 Q-20 (user「設計画面の給電見積り自体をなくして」): the 戦闘時 power bar (combatPowerSegments / combatPowerBarHTML, the old combat
 // preset's split at 0.35 × the engines) is gone with the estimate it showed.
 function specHTML(S, opt = {}) {
@@ -9623,13 +9623,22 @@ function trialAutoFoes(lock){
 function hullAimAt(u,pos,rot,from){return u?.p?.hf&&rot&&C.hullAim?tv.add(pos,trialApply(rot,C.hullAim(u.p,trialApplyT(rot,tv.sub(from,pos))))):pos;}
 function trialAimAt(t,from){return t.unit&&t.kind!=='missile'?hullAimAt(t.unit,t.pos,t.rot,from):t.pos;}
 const trialEyeM=me=>(me&&C.shipEyeM?.(me))??C.FIRE_CONTROL.visualM;
-// The gun lock of the guns that fire by themselves, one for each ship they are on (user 2026-11-25「主砲管制砲撃にはロックが必要」「ロックを行うと『どこからロックされてるか』が敵にバレる」, Core gunLockStep): beyond our
-// sight they wait GUN_LOCK.acquireS from the moment one of them turns to that ship, and it is warned from then on. What the player aims and fires stays the player's own lock, as before. Whether they may fire at it now.
-const autoLocks=new WeakMap();
+// The gun locks of the guns that fire by themselves (user 2026-11-25「主砲管制砲撃にはロックが必要」「ロックを行うと『どこからロックされてるか』が敵にバレる」, 2026-12-25「チャンネル枠数の敵を検出してロックする。砲門数に制限は無くす」; Core
+// gunLockStep): the ship locks as many of the enemies in the reach of these guns as it has tracking slots (one without any), and any number of guns fire on one lock: the one the player has fixed first, then those it holds already
+// and a gun can fire at (bears(q), trialAutoBears), then the nearest a gun can fire at, then the rest. (Till 2026-12-27 the nearest took a place whether or not a gun bore on it, and beyond our sight every gun rested.) Beyond our sight a gun takes a locked enemy only, GUN_LOCK.acquireS after the lock began, and the enemy is warned from its beginning; within our sight every enemy can be taken.
+// What the player aims and fires stays the player's own lock, as before. trial.gunLocks: [{q, since, at}].
+function trialLockFoes(foes,lock,reach,bears=()=>true){
+ const me=trialSystemsUnit(),now=trial.t||0,near=q=>tv.len(tv.sub(q.pos,trial.P)),hid=q=>{if(!trial.landNear)return false;const by=trial.landLines?.get(q);return !by||[...by.values()].every(h=>h.v);}/* behind the land or the ring from every place asked of (trialAutoHid): it is not found, and its lock begins when it comes out */,can=foes.filter(q=>near(q)<=reach+(q.radius||0)&&!hid(q)),had=new Map();for(const l of trial.gunLocks||[])if(Math.abs(now-l.at)<=.5/* ★ s: let go of for so long, it begins anew */)had.set(l.q,l);
+ const room=Math.max(1,me?C.shipTrackSlots(me):0),fixed=can.filter(q=>q===lock),rest=can.filter(q=>q!==lock),order=[...rest.filter(q=>had.has(q)),...rest.filter(q=>!had.has(q))],fire=[],idle=[];
+ if(can.length>room)for(const q of order){if(fixed.length+fire.length>=room)break;(bears(q)?fire:idle).push(q);}else fire.push(...order);const on=[...fixed,...fire,...idle].slice(0,room);
+ trial.gunLocks=on.map(q=>({q,since:had.get(q)?.since??now,at:now}));if(me){const ids=on.map(q=>q.unit?.id).filter(id=>id!=null);if(ids.length)me.handLocks=ids;else delete me.handLocks;}/* Core identifyCap keeps them identified */
+ const eye=trialEyeM(me),B=trial.battle,w=B?.rts?trial.rts?.w:null,at=w?w.time:B?.b?.time;if(me&&Number.isFinite(at))for(const q of on)if(q.unit&&near(q)>eye){C.gunLockWarn(me,q.unit,at,(trial.turrets||[]).some(t=>t.autoFoe===q));if(w)R.gunLockMark(w,me,q.unit,true);}
+ return foes.filter(q=>on.includes(q)||near(q)<=eye||hid(q)/* the guns are laid on it meanwhile, and ask of it */);
+}
+// Whether the automatic guns may fire at it now.
 function trialAutoLock(q){
- const me=trialSystemsUnit(),now=trial.t||0,eye=tv.len(tv.sub(q.pos,trial.P))<=trialEyeM(me);let l=autoLocks.get(q);if(!l||Math.abs(now-l.at)>.5/* ★ s: let go of for so long, it begins anew */)autoLocks.set(q,l={since:now});const first=l.at!==now;l.at=now;if(eye)return true;/* the lock is kept within sight too, as a computed ship's: a ship that opens the range stays under fire */
- const B=trial.battle,w=B?.rts?trial.rts?.w:null,at=w?w.time:B?.b?.time;if(first&&me&&q.unit&&Number.isFinite(at)){q.unit.gunWarn={from:me.id,at};if(w)R.gunLockMark(w,me,q.unit,true);}
- return now-l.since>=C.GUN_LOCK.acquireS-1e-9;
+ if(tv.len(tv.sub(q.pos,trial.P))<=trialEyeM(trialSystemsUnit()))return true;/* the lock is kept within sight too, as a computed ship's: a ship that opens the range stays under fire */
+ const l=trial.gunLocks?.find(l=>l.q===q);return !!l&&(trial.t||0)-l.since>=C.GUN_LOCK.acquireS-1e-9;
 }
 // Where an automatic gun is laid: at the locked ship if it bears on it within its reach, else at the one it is on already, else at the nearest it bears on. {foe, ty, te} or null. An ion gun set to 自動 waits for what
 // Core asks of it (gunSwitchOn: the field is down, a jump, a capture). A ship is passed over while something of ours stands in the line: our own hull, which stands still for the gun, so the directions found blocked
@@ -9647,14 +9656,25 @@ function trialAutoHid(t,a,oW){
  if(!h.line)(trial.landQueue||(trial.landQueue=[])).push(h);h.line=[tv.add(trial.P,oW),tv.norm(a.line),tv.len(tv.sub(tv.sub(a.foe.pos,trial.P),oW))-(a.foe.radius||0)-2/* m: not the ground that a small one is close over */];return h.v;
 }
 function trialLandAsk(){const q=trial.landQueue;for(let n=0;n<AUTO_LINE.landN&&q?.length;n++){const h=q.shift(),[p,d,r]=h.line;h.line=null;h.at=trial.t||0;h.v=trialGroundOnLine(p,d,r);}}
+// How an automatic gun is laid on an enemy: {foe, ty, te, line}; null for one beyond its reach or outside its mount's limits, or that its switch leaves alone.
+function trialAutoLay(t,oW,q,spdT){
+ if(t.ionOnly){const me=trialSystemsUnit();if(!(q.unit?C.gunSwitchOn(me,'ion',q.unit):me?.order?.ion==='on'))return null;}
+ const lim=trialLimits(t),rel=tv.sub(trialAimAt(q,trial.P),trial.P),line=tv.sub(rel,oW);if(tv.len(tv.sub(tv.sub(q.pos,trial.P),oW))>(t.reach||TRIAL_GUN.range)+(q.radius||0))return null;const uv=tv.sub(q.vel,trial.V),tt=trialIntercept(line,uv,spdT),aimW=tt?tv.add(rel,uv,tt):rel,dl=trialApplyT(trial.R,tv.norm(tv.sub(aimW,oW)));
+ const [ty,te]=t.authored?C.authoredTurretAngles(t.authored,t._foilTransform?trialApplyT(t._foilTransform.rot,dl):dl):[Math.atan2(tv.dot(dl,t.e2),tv.dot(dl,t.fw)),Math.asin(C.clamp(tv.dot(dl,t.axis),-1,1))];
+ return lim.yaw!=null&&Math.abs(ty)>lim.yaw||te<lim.lo||te>lim.hi?null:{foe:q,ty,te,line};
+}
+// Whether any automatic gun can fire at an enemy: it can be laid on it, and the ship's own hull is not known to stand before that line (t.autoShut). gun(t): {oW, spdT} of a gun, null for one that does not fire by itself now.
+// The answer serves for lookS, as each gun's own look for a target.
+function trialAutoBears(q,gun){
+ const m=trial.gunBears||(trial.gunBears=new WeakMap()),now=trial.t||0,h=m.get(q);if(h&&Math.abs(now-h.at)<AUTO_LINE.lookS-1e-9)return h.v;
+ const v=(trial.turrets||[]).some(t=>{const g=gun(t),a=g&&trialAutoLay(t,g.oW,q,g.spdT);if(!a)return false;if(!t.autoShut?.length)return true;const d=trialBarrel(t,a.ty,a.te);return !t.autoShut.some(x=>tv.dot(x,d)>AUTO_LINE.open);});
+ m.set(q,{at:now,v});return v;
+}
 function trialAutoAim(t,oW,foes,lock,spdT,dt){
- const me=trialSystemsUnit(),lim=trialLimits(t),was=t.autoFoe&&foes.includes(t.autoFoe)?t.autoFoe:null;
+ const was=t.autoFoe&&foes.includes(t.autoFoe)?t.autoFoe:null;
  if(was&&t.aimed&&t.clearDir&&(t.clear||t.laid)){const d=trialBarrel(t,t.yaw,t.el);if(tv.dot(d,t.clearDir)>(t.clear?.9986:AUTO_LINE.now)/* the answer comes a little late: a blocked line of a moment ago is not this one (review 2026-12-25) */){if(t.clear){if(t.autoShut?.length)t.autoShut=t.autoShut.filter(x=>tv.dot(x,d)<AUTO_LINE.open);}else if(!t.autoShut?.some(x=>tv.dot(x,d)>AUTO_LINE.open))(t.autoShut||(t.autoShut=[])).push(d);}}
  t.autoHeldS=was&&t.held?(t.autoHeldS||0)+dt:0;t.autoWait=Math.max(0,(t.autoWait||0)-dt);
- const lay=q=>{if(t.ionOnly&&!(q.unit?C.gunSwitchOn(me,'ion',q.unit):me?.order?.ion==='on'))return null;
-  const rel=tv.sub(trialAimAt(q,trial.P),trial.P),line=tv.sub(rel,oW);if(tv.len(tv.sub(tv.sub(q.pos,trial.P),oW))>(t.reach||TRIAL_GUN.range)+(q.radius||0))return null;const uv=tv.sub(q.vel,trial.V),tt=trialIntercept(line,uv,spdT),aimW=tt?tv.add(rel,uv,tt):rel,dl=trialApplyT(trial.R,tv.norm(tv.sub(aimW,oW)));
-  const [ty,te]=t.authored?C.authoredTurretAngles(t.authored,t._foilTransform?trialApplyT(t._foilTransform.rot,dl):dl):[Math.atan2(tv.dot(dl,t.e2),tv.dot(dl,t.fw)),Math.asin(C.clamp(tv.dot(dl,t.axis),-1,1))];
-  return lim.yaw!=null&&Math.abs(ty)>lim.yaw||te<lim.lo||te>lim.hi?null:{foe:q,ty,te,line};};
+ const lay=q=>trialAutoLay(t,oW,q,spdT);
  const free=(q,shut=AUTO_LINE.shut)=>{const a=lay(q);if(!a)return null;if(t.autoShut?.length){const d=trialBarrel(t,a.ty,a.te);if(t.autoShut.some(x=>tv.dot(x,d)>shut))return null;}
   return trial.battle&&(q!==was||t.autoHeldS>AUTO_LINE.heldS)&&trialAllyOnLine(tv.add(trial.P,oW),tv.norm(a.line),tv.len(a.line))||trialAutoHid(t,a,oW)?null:a;};
  let a=lock&&foes[0]===lock?free(lock):null;if(!a&&was&&was!==lock)a=free(was);
@@ -10242,8 +10262,8 @@ function trialGunnery(dt){
  // Lead for the ship itself (HUD marker); each turret solves its own below.
  trial.lead=null;if(lock){const t=trialIntercept(lockRel,u,spd);if(t)trial.lead=tv.add(lockRel,u,t);}
  if(trial.rig)trialRigAim(me?.out||me?.dead?0:dt,home?null:lock?trial.lead||lockRel:a.point);/* 2026-12-24 the mounts, before the guns that stand on them */
- let demand=0;trial.landNear=typeof trialLandNear==='function'&&typeof trialGroundOnLine==='function'&&trialLandNear();if(trial.landNear)trialLandAsk();else trial.landLines=trial.landQueue=null;const threats=trialThreats(),auto=t=>typeof trialGunAuto==='function'&&trialGunAuto(t),autoFree=free&&!home&&!trial.battle?.result&&me?.order?.fire!==false&&(trial.turrets||[]).some(auto),foes=autoFree?trialAutoFoes(autoLock):[];/* 2026-12-25 the guns that fire by themselves; the gun mode 初期位置固定 rests them too */
- for(const t of trial.turrets){const spdT=t.rule?.boltMps||C.FITS[t.k]?.gunRule?.boltMps||spd/* 2026-12-17 R24: each gun its own bolt speed (Core r24GunBolt); TRIAL_GUN.boltSpeed without one */;
+ let demand=0;trial.landNear=typeof trialLandNear==='function'&&typeof trialGroundOnLine==='function'&&trialLandNear();if(trial.landNear)trialLandAsk();else trial.landLines=trial.landQueue=null;const threats=trialThreats(),boltOf=t=>t.rule?.boltMps||C.FITS[t.k]?.gunRule?.boltMps||spd/* 2026-12-17 R24: each gun its own bolt speed (Core r24GunBolt); TRIAL_GUN.boltSpeed without one */,auto=t=>typeof trialGunAuto==='function'&&trialGunAuto(t),autoFree=free&&!home&&!trial.battle?.result&&me?.order?.fire!==false&&(trial.turrets||[]).some(auto),foes=autoFree?trialLockFoes(trialAutoFoes(autoLock),autoLock,trial.turrets.reduce((n,t)=>!t.dead&&auto(t)&&trialGunSwitchOn(t)?Math.max(n,t.reach||TRIAL_GUN.range):n,0),q=>trialAutoBears(q,t=>!t.dead&&auto(t)&&trialGunSwitchOn(t)?{oW:trialApply(R,tv.sub(t.origin,center)),spdT:boltOf(t)}:null)):(trial.gunLocks&&trialLockFoes([],null,0),[]);/* 2026-12-25 the guns that fire by themselves; the gun mode 初期位置固定 rests them too */
+ for(const t of trial.turrets){const spdT=boltOf(t);
   const oW=trialApply(R,tv.sub(t.origin,center)),lim=trialLimits(t);let ty=0,te=0;t.arc=true;t.pdTarget=null;const q=autoPD&&t.pdCapable?trialPdPick(t,oW,threats):null;if(t.composite){t.clear=true;t.clearDir=trialBarrel(t,0,0);}t.pdTarget=q;t.pd=!!t.pdCapable;/* user decision 2026-11-15: with automatic interception ON point defence only intercepts (craft, missiles, torpedoes). Q-3 (user 2026-12-05「A」): OFF, it is idle; it joined the gunfire on ships until then */t.far=false;
   if(t.pd){if(q){const rel=tv.sub(q.pos,trial.P),uv=tv.sub(q.vel,trial.V),tt=trialIntercept(tv.sub(rel,oW),uv,spdT),aimW=tt?tv.add(rel,uv,tt):rel,dl=trialApplyT(R,tv.norm(tv.sub(aimW,oW)));[ty,te]=t.authored?C.authoredTurretAngles(t.authored,t._foilTransform?trialApplyT(t._foilTransform.rot,dl):dl):[Math.atan2(tv.dot(dl,t.e2),tv.dot(dl,t.fw)),Math.asin(C.clamp(tv.dot(dl,t.axis),-1,1))];}}
   else if(!t.pilot&&!home){let aimW=a.point;const own=autoFree&&auto(t)&&!t.dead&&trialGunSwitchOn(t)?trialAutoAim(t,oW,foes,autoLock,spdT,dt):null;t.autoFire=!!own&&!own.hid&&trialAutoLock(own.foe);if(!own){t.autoFoe=null;
@@ -10306,24 +10326,25 @@ function trialGunnery(dt){
    for(let k=0;k<6;k++)trial.fx.push({pos:q,vel:tv.add(t.vel,tv.scale(tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),40+Math.random()*120)),life:.5,max:.5,size:Rt*.18,col:[255,200,120]});
    if(t.hits>=TRIAL_GUN.hitsToKill){t.alive=false;t.respawn=4;trial.gun.kills++;sndAt('explosion_small',t.pos);for(let k=0;k<46;k++)trial.fx.push({pos:t.pos,vel:tv.add(t.vel,tv.scale(tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),Rt*(.6+Math.random()*2.2))),life:1.6,max:1.6,size:Rt*(.25+Math.random()*.4),col:[255,170+Math.random()*60|0,90]});trial.fx.push({pos:t.pos,vel:t.vel,life:.5,max:.5,size:Rt*4,col:[255,245,220]});}};
  const segHit=(t,a0,a1)=>{const seg=tv.sub(a1,a0),l2=tv.dot(seg,seg)||1,k=C.clamp(tv.dot(tv.sub(t.pos,a0),seg)/l2,0,1),q=tv.add(a0,seg,k);return tv.len(tv.sub(q,t.pos))<Rt?q:null;};
- // A ship is struck on its outer surface (hullSegmentHit; the ellipsoid of its length, height and width without a map).
- const segShip=(t,a0,a1)=>hullSegmentHit(C.hullRadialOf?.(t.unit),trialApplyT(t.rot,tv.sub(a0,t.pos)),trialApplyT(t.rot,tv.sub(a1,t.pos)),a0,a1,t.semi)/* X-1 */;
+ // A ship is struck on its faces (hullSegmentHit), by the path past it: it moves in this step as well. wayPast: the path a0→a1 of this step as it is seen from t.pos, the ship's place when it was last renewed (t.at, spaceRefresh:
+ // the end of the frame before; a slow frame has two steps).
+ const wayPast=(t,a0,a1,beam)=>{const v=t.vel||[0,0,0],since=Math.max(0,(trial.t||0)-(t.at??(trial.t||0)));return [tv.add(a0,v,-since),tv.add(a1,v,-since-(beam?0/* it stands there at once */:dt))];},segShip=(t,a0,a1,beam)=>hullSegmentHit(t.unit,t.pos,t.rot,...wayPast(t,a0,a1,beam)),nowAt=(t,q)=>q&&tv.add(q,t.vel||[0,0,0],Math.max(0,(trial.t||0)-(t.at??(trial.t||0))))/* a place on the ship as the beam meets it now */;
  const shipHit=(t,q,tt,kind,w,shell,aimK,way,whole)=>{if(t.ally){trial.gun.ff=(trial.gun.ff||0)+w;if(performance.now()-(trial.ffToast||0)>4000){trial.ffToast=performance.now();toast(`誤射：味方艦 ${esc(shipShort(t.unit.name))} に命中`);}}else{trial.gun.hits+=w;t.hits+=w;}spaceDamage(t.unit,tt,kind,q,t,aimK,whole,way);const fly=typeof hitNormal==='function'&&way&&tv.len(way)>0?tv.norm(way):null,seen=(at,sh)=>fly?{E:tt,way:fly,n:hitNormal(t.unit,at,fly,sh),L:t.unit.p.len,ion:kind==='ion'||kind==='iontorp',war:kind==='missile'||kind==='iontorp'}:undefined;if(shell)spaceShieldBurst(shell,t.vel,Math.max(8,t.radius*.05),kind==='ion',seen(shell,true));/* shell: where the bolt met the field (q is the hull point below it, for the zone of the hit) */else spaceImpact(q,t.vel,t.unit,Math.max(8,t.radius*.05),seen(q,false));};
  /* 2026-11-24 what is left of a bolt where it lands (C.gunShotShare over the distance flown), as in the fleet battle */
  const boltTT=(b,at)=>(b.tt||0)*(b.rule&&b.age!=null?C.gunShotShare(b.rule,b.beam?at?tv.len(tv.sub(at,b.prev)):0:b.age*b.spd):1)*(b.airT>0?C.airShotShare(b.rule?.shotKt||(b.tt||0)*C.KT_PER_TT,b.airT):1)/* 2026-12-25 and of the air it came through */;
  const pq=trialPilotThreats(trial.craft?undefined:Math.max(0,...trial.turrets.map(t=>t.reach||TRIAL_GUN.range),...trial.missiles.map(m=>m.range||0)));
  for(const b of trial.bolts){const liveDt=Math.min(dt,Math.max(0,b.life));if(b.age!=null)b.age+=liveDt;b.prev=b.pos;b.pos=tv.add(b.pos,b.vel,dt);b.life-=dt;if(trial.ground||trial.low)trialGroundCut(b);/* #181 */if(typeof trialYardCut==='function')trialYardCut(b);if(typeof trialPortCut==='function')trialPortCut(b);if(liveDt>0&&!b.beam&&!b.pd/* the point defence is fired round them, as the other ships' */&&typeof rockShot==='function'&&rockShot(b.prev,liveDt<dt?tv.add(b.prev,b.vel,liveDt):b.pos,b)){b.life=0;continue;}/* 2026-12-27 */if(b.rule&&!b.slug/* its way through the air costs a dart next to nothing at these ranges (★) */&&typeof trialBoltAir==='function'&&!trialSys().noBody)trialBoltAir(b);
-  if(b.beam)trialBeamCut(b,(t)=>{if(!t.ship)return segHit(t,b.prev,b.pos);const u=t.unit;if(u?.shield>0&&!(trial.craft&&spaceInShell(u,trial.P))&&C.shieldFieldMeets(u,trial.battle?.me?.pos)){const h=shellHitPoint(t.pos,t.rot,t.semi,C.shieldShellSemi(u.p),b.prev,b.pos);if(h)return h.shell;}return segShip(t,b.prev,b.pos);});if(b.beam&&typeof rockBeamCut==='function')rockBeamCut(b);/* 2026-12-27 */
+  if(b.beam)trialBeamCut(b,(t)=>{if(!t.ship)return segHit(t,b.prev,b.pos);const u=t.unit;if(u?.shield>0&&!(trial.craft&&spaceInShell(u,trial.P))&&C.shieldFieldMeets(u,trial.battle?.me?.pos)){const h=shellHitPoint(u,t.pos,t.rot,C.shieldShellSemi(u.p),...wayPast(t,b.prev,b.pos,true));if(h)return nowAt(t,h.shell);}return nowAt(t,segShip(t,b.prev,b.pos,true));});if(b.beam&&typeof rockBeamCut==='function')rockBeamCut(b);/* 2026-12-27 */
   if(b.pd){trialPdBoltHit(b,liveDt<dt?tv.add(b.prev,b.vel,liveDt):b.pos,liveDt);continue;}
   if(!b.esc&&liveDt>0&&pq.length&&trialPilotHit(b.prev,liveDt<dt?tv.add(b.prev,b.vel,liveDt):b.pos,pq,b.weight,1,b.hitScale)){b.life=0;continue;}
   if(!b.esc&&trial.escorts?.length){let hitE=null;for(const e of trial.escorts){const sd=tv.sub(b.pos,b.prev),l=tv.len(sd);if(l>0&&trialBoxOnLine({pos:e.pos,rot:e.R,radius:e.p.len*.5,semi:[e.p.len*.5,(e.p.height||e.p.len*.2)*.5,(e.p.width||e.p.len*.5)*.5]},b.prev,tv.scale(sd,1/l),l,1)){hitE=e;break;}}if(hitE){b.life=0;spaceImpact(b.pos,hitE.V,{shield:1},10,{E:b.tt||0,way:tv.norm(b.vel),n:tv.norm(tv.scale(b.vel,-1)),L:hitE.p.len,look:'shield',ion:!!b.ion});if(performance.now()-(trial.ffToast||0)>4000){trial.ffToast=performance.now();toast(`誤射：随伴艦 ${esc(hitE.name)} に命中`);}continue;}}
-  for(const t of trial.targets){if(!t.alive||b.life<=0)continue;if(t.ship){const u=t.unit,qs=!b.slug/* solid rounds pass the shields, as missiles do */&&u?.shield>0&&!(trial.craft&&spaceInShell(u,trial.P))&&C.shieldFieldMeets(u,trial.battle?.me?.pos)/* the hemisphere faces the flown ship */;if(qs){const h=shellHitPoint(t.pos,t.rot,t.semi,C.shieldShellSemi(u.p),b.prev,b.pos);if(h&&b.pierce){/* a composite beam: a share of it goes through the field */b.life=0;b.end=h.shell;const e=boltTT(b,h.shell),at=hullFacePoint(u,t.rot,t.pos,h.shell,tv.add(h.shell,tv.sub(b.pos,b.prev)),h.hull),way=tv.sub(b.vel,t.vel||[0,0,0]);shipHit(t,at,e*(1-b.pierce),'bolt',b.weight,h.shell,undefined,way,b.wholeTT);shipHit(t,at,e*b.pierce,'missile',0,undefined,undefined,way,b.wholeTT);continue;}if(h){b.life=0;b.end=h.shell;shipHit(t,hullFacePoint(u,t.rot,t.pos,h.shell,tv.add(h.shell,tv.sub(b.pos,b.prev)),h.hull),boltTT(b,h.shell),b.ion?'ion':'bolt',b.weight,h.shell,undefined,tv.sub(b.vel,t.vel||[0,0,0]));continue;}}const q=segShip(t,b.prev,b.pos);if(q){b.life=0;b.end=q;shipHit(t,hullFacePoint(u,t.rot,t.pos,b.prev,b.pos,q),boltTT(b,q),b.slug?'missile':b.ion?'ion':'bolt',b.weight,undefined,undefined,tv.sub(b.vel,t.vel||[0,0,0]),b.wholeTT);}continue;}const q=segHit(t,b.prev,b.pos);if(q){b.life=0;b.end=q;hitTarget(t,q,b.weight,b.esc);}}}
+  for(const t of trial.targets){if(!t.alive||b.life<=0)continue;if(t.ship){const u=t.unit,qs=!b.slug/* solid rounds pass the shields, as missiles do */&&u?.shield>0&&!(trial.craft&&spaceInShell(u,trial.P))&&C.shieldFieldMeets(u,trial.battle?.me?.pos)/* the hemisphere faces the flown ship */;if(qs){const h=shellHitPoint(u,t.pos,t.rot,C.shieldShellSemi(u.p),...wayPast(t,b.prev,b.pos,!!b.beam));if(h&&b.pierce){/* a composite beam: a share of it goes through the field */b.life=0;b.end=nowAt(t,h.shell);const e=boltTT(b,b.end),at=h.hull,way=tv.sub(b.vel,t.vel||[0,0,0]);shipHit(t,at,e*(1-b.pierce),'bolt',b.weight,h.shell,undefined,way,b.wholeTT);shipHit(t,at,e*b.pierce,'missile',0,undefined,undefined,way,b.wholeTT);continue;}if(h){b.life=0;b.end=nowAt(t,h.shell);shipHit(t,h.hull,boltTT(b,b.end),b.ion?'ion':'bolt',b.weight,h.shell,undefined,tv.sub(b.vel,t.vel||[0,0,0]));continue;}}const q=segShip(t,b.prev,b.pos,!!b.beam);if(q){b.life=0;b.end=nowAt(t,q);shipHit(t,q,boltTT(b,b.end),b.slug?'missile':b.ion?'ion':'bolt',b.weight,undefined,undefined,tv.sub(b.vel,t.vel||[0,0,0]),b.wholeTT);}continue;}const q=segHit(t,b.prev,b.pos);if(q){b.life=0;b.end=q;hitTarget(t,q,b.weight,b.esc);}}}
  if(trial.ground||trial.low||trial.pat?.port||typeof trialYardOf==='function'&&trialYardOf())for(const b of trial.bolts)trialGroundStrike(b);
  // (a missile homing on a small craft bursts on it)
  for(const m of trial.missiles){const q=m.target;if(pq&&q?.kind&&q.alive&&m.life>0&&trialPilotHit(m.prev,m.pos,[q],1,1.5,1,{tt:m.tt??10,kind:m.ion?'iontorp':'missile'}))m.life=0;}
  if(trial.missiles.length&&typeof rockField==='function'&&rockField())for(const m of trial.missiles)if(m.life>0&&m.prev&&rockShot(m.prev,m.pos,{vel:m.vel||tv.sub(m.pos,m.prev),tt:m.tt??10,ion:!!m.ion}))m.life=0;/* 2026-12-27 */
- for(const m of trial.missiles)for(const t of trial.targets){if(!t.alive||m.life<=0)continue;if(t.ship){const q=segShip(t,m.prev,m.pos);if(q){m.life=0;shipHit(t,hullFacePoint(t.unit,t.rot,t.pos,m.prev,m.pos,q),m.tt??10,m.ion?'iontorp':'missile',m.weight,null,m.aimK,tv.sub(m.vel||tv.sub(m.pos,m.prev),m.vel?t.vel||[0,0,0]:[0,0,0]));}continue;}const q=segHit(t,m.prev,m.pos);if(q){m.life=0;hitTarget(t,q,m.weight);for(let k=0;k<10;k++)trial.fx.push({pos:q,vel:tv.add(t.vel,tv.scale(tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),60+Math.random()*200)),life:.8,max:.8,size:Rt*.3,col:[255,150,70]});}}
- trial.beamSegs=null;for(const b of trial.bolts)if(b.beam){if(trial.pat)(trial.beamSegs||=[]).push([b.prev,b.end||b.pos,b.weight||1]);b.beam.beamLen=tv.len(tv.sub(b.end||b.pos,b.prev));b.beam.beamHit=!!(b.end||b.gnd);b.beam.beamAt=trial.t;}
+ for(const m of trial.missiles)for(const t of trial.targets){if(!t.alive||m.life<=0)continue;if(t.ship){const q=segShip(t,m.prev,m.pos);if(q){m.life=0;shipHit(t,q,m.tt??10,m.ion?'iontorp':'missile',m.weight,null,m.aimK,tv.sub(m.vel||tv.sub(m.pos,m.prev),m.vel?t.vel||[0,0,0]:[0,0,0]));}continue;}const q=segHit(t,m.prev,m.pos);if(q){m.life=0;hitTarget(t,q,m.weight);for(let k=0;k<10;k++)trial.fx.push({pos:q,vel:tv.add(t.vel,tv.scale(tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),60+Math.random()*200)),life:.8,max:.8,size:Rt*.3,col:[255,150,70]});}}
+ for(const b of trial.bolts)if(b.beam){if(trial.pat)(trial.beamSegs||=[]).push([b.prev,b.end||b.pos,b.weight||1,trial.t]);/* kept until patrolShots has looked at them, at the end of the frame: a slow one has two steps */b.beam.beamLen=tv.len(tv.sub(b.end||b.pos,b.prev));b.beam.beamHit=!!(b.end||b.gnd);b.beam.beamAt=trial.t;}
  trial.bolts=trial.bolts.filter(b=>b.life>0&&!b.beam);trial.missiles=trial.missiles.filter(m=>{if(m.life<=0&&!m.burst){m.burst=true;}return m.life>0;});
  for(const t of trial.targets){if(t.ship)continue;if(t.alive){t.pos=tv.add(t.pos,t.vel,dt);t.spin+=dt*(t.ionT>0?0:.3);const up=tv.norm(t.pos);t.rot=trialAxisMatrix(up,t.spin,t.rot);t.rot=trialFrame(trialApply(t.rot,[1,0,0]),up);}else if((t.respawn-=dt)<=0)Object.assign(t,trialSpawnTarget(t.id,false));}
  const due=performance.now();if(!trial.rays.busy&&due-trial.rays.last>140&&trial.turrets.length)trialRays(due);
@@ -10402,7 +10423,7 @@ function trialMissiles(dt,lock){
  for(const m of trial.missiles){
   m.prev=m.pos;m.range=C.missileRange(m);m.traveled=Math.max(0,m.traveled||0);if(!(m.life>0)||m.traveled>=m.range){m.life=0;continue;}
   const step=Math.min(dt,m.life);m.boost-=step;
-  let want=m.dir;if(m.target&&m.target.alive&&m.boost<=0){const t=m.target,aimAt=m.aimLocal&&t.rot?tv.add(t.pos,trialApply(t.rot,m.aimLocal)):t.pos,rel=tv.sub(aimAt,m.pos),vrel=tv.sub(t.vel,m.base),tgo=tv.len(rel)/Math.max(300,m.s);want=tv.norm(tv.add(rel,vrel,tgo));}
+  let want=m.dir;if(m.target&&m.target.alive&&m.boost<=0){const t=m.target,aimAt=m.aimLocal&&t.rot?tv.add(t.pos,trialApply(t.rot,m.aimLocal)):trialAimAt(t,m.pos)/* #231 a ship: the place the guns are laid on */,rel=tv.sub(aimAt,m.pos),vrel=tv.sub(t.vel,m.base),tgo=tv.len(rel)/Math.max(300,m.s);want=tv.norm(tv.add(rel,vrel,tgo));}
   if(m.boost<=0){const c=C.clamp(tv.dot(m.h,want),-1,1),ang=Math.acos(c),maxA=TRIAL_MSL.turn*step;if(ang>1e-5){const ax=tv.cross(m.h,want),l=tv.len(ax);if(l>1e-9)m.h=tv.norm(trialRot(m.h,tv.scale(ax,1/l),Math.min(ang,maxA)));}}
   m.s=Math.min(TRIAL_MSL.speed,m.s+TRIAL_MSL.accel*step);const velocity=tv.add(m.base,m.h,m.s),distance=tv.len(velocity)*step,travel=Math.min(distance,Math.max(0,m.range-m.traveled));
   if(distance>0)m.pos=tv.add(m.pos,velocity,step*travel/distance);m.traveled=Math.min(m.range,m.traveled+travel);m.life-=dt;if(m.traveled>=m.range)m.life=0;if(trial.ground||trial.low){trialGroundCut(m);trialGroundStrike(m);}/* #181 */if(typeof trialYardOf==='function'&&trialYardOf()){trialYardCut(m);trialGroundStrike(m);}if(trial.pat?.port){trialPortCut(m);trialGroundStrike(m);}
@@ -12314,7 +12335,7 @@ function spaceHullPoint(u,k){const L=u.p.len,W=u.p.width||L*.5,H=u.p.height||L*.
 function spaceRefresh(){
  const B=trial.battle;if(!B)return;const live=new Map(trial.targets.map(t=>[t.id,t]));trial.targets=[];const mine=B.me?.team??0;
  for(const u of B.b.units){if(u.manual||u.dead||u.absent||(u.team!==1&&!B.me)||B.rts&&u.warp&&u.warp.t<0)continue;const t=live.get(u.id)||{id:u.id,ship:true,unit:u,hits:0};
-  Object.assign(t,{alive:true,ally:u.team===mine,pos:spaceWorld(u),vel:spaceVel(u),rot:spaceRotU(B.E,u),radius:u.p.len*.5,semi:[u.p.len*.5,(u.p.height||u.p.len*.2)*.5,(u.p.width||u.p.len*.5)*.5]});trial.targets.push(t);}
+  Object.assign(t,{alive:true,ally:u.team===mine,at:trial.t||0/* when this place is right: trialGunnery */,pos:spaceWorld(u),vel:spaceVel(u),rot:spaceRotU(B.E,u),radius:u.p.len*.5,semi:[u.p.len*.5,(u.p.height||u.p.len*.2)*.5,(u.p.width||u.p.len*.5)*.5]});trial.targets.push(t);}
 }
 // v26 Docking in the trial (user decisions 2026-11-17: the Death Star's equatorial trench is a ship dock where ships really enter
 // and are resupplied). The player's ship docks in a friendly ship's dock when it is inside it, nearly at rest relative to it and
@@ -12387,32 +12408,18 @@ function spaceDamage(u,tt,kind,q,t,aimK,shotTT,way){const B=trial.battle;if(!B||
 // × k + m metres, widened where the hull's own shape stands outside it, S-16; a craft's hugs its hull). Small craft fly inside it to attack (spaceDamage); bolts burst on it (spaceShieldBurst) only
 // where the main field faces where they came from (2026-12-04, Core's hemisphere: shieldFieldMeets); elsewhere they go on to the hull.
 // (Was the whole shell with the trial's own half-dimensions, whatever the field's bearing.)
-function spaceShellFrame(u){const B=trial.battle;if(!B||!u?.p)return null;return {center:spaceWorld(u),R:u.manual&&trial.R||spaceRotU(B.E,u)/* 2026-12-24 the flown ship as it lies, with its pitch and roll (it was struck as if it flew level, and the place it was struck at then lay off its hull) */,semi:C.shieldShellSemi(u.p),hull:C.hullHalf(u.p)};}
+function spaceShellFrame(u){const B=trial.battle;if(!B||!u?.p)return null;return {center:spaceWorld(u),R:u.manual&&trial.R||spaceRotU(B.E,u)/* 2026-12-24 the flown ship as it lies, with its pitch and roll (it was struck as if it flew level, and the place it was struck at then lay off its hull) */,semi:C.shieldShellSemi(u.p)};}
 function spaceInShell(u,world){const f=spaceShellFrame(u);if(!f||!world)return false;const l=trialApplyT(f.R,tv.sub(world,f.center));return Math.hypot(l[0]/f.semi[0],l[1]/f.semi[1],l[2]/f.semi[2])<1;}
-// Where a segment first meets a ship's outer surface (its radial map; la, lb in the ship's frame about its centre), as a
-// world point between a0 and a1; null if it passes outside (user request 2026-11-16「当たり判定は船の外面に出るように」).
-function radialSegment(m,la,lb,a0,a1){const inside=l=>{const r=Math.hypot(l[0],l[1],l[2]);return r<1e-6||r<C.hullRadialAt(m,[l[0]/r,l[1]/r,l[2]/r]);},len=tv.len(tv.sub(lb,la)),n=Math.min(256,Math.max(8,Math.ceil(len/Math.max(1,m.R*.004))));
- for(let i=0;i<=n;i++){const k=i/n,l=tv.add(la,tv.sub(lb,la),k);if(inside(l))return tv.add(a0,tv.sub(a1,a0),k);}return null;}
-// X-1 (judgment audit 2026-12-04, fixed 2026-12-05) where a segment (la→lb in the ship's frame about its centre; a0→a1 in the world)
-// meets a ship: its outer surface (the radial map m) wherever the segment comes within the map's bounding sphere; without a map,
-// where it enters the ellipsoid of the half-dimensions (a point on that surface; a segment starting inside meets it at its start).
-// The ellipsoid was the gate for both, and the hull's corners stand outside it (a wedge's stern corners were never struck); without
-// a map the point was the segment's closest approach to the centre, inside the ellipsoid, not on its surface.
-function hullSegmentHit(m,la,lb,a0,a1,semi){
- if(m){const d=tv.sub(lb,la),l2=tv.dot(d,d),k=l2>0?C.clamp(-tv.dot(la,d)/l2,0,1):0;return tv.len(tv.add(la,d,k))<=m.R?radialSegment(m,la,lb,a0,a1):null;}
- const p=la.map((v,i)=>v/semi[i]);if(tv.dot(p,p)<1)return a0.slice();
- const d=lb.map((v,i)=>v/semi[i]-p[i]),A=tv.dot(d,d),B=2*tv.dot(p,d),Cc=tv.dot(p,p)-1,D=B*B-4*A*Cc;if(!(A>0)||D<0)return null;const k=(-B-Math.sqrt(D))/(2*A);return k>=0&&k<=1?tv.add(a0,tv.sub(a1,a0),k):null;}
-// 2026-12-24 where a shot that strikes ship u, flying from a towards b (world; R, center: the ship's frame), meets the faces its damage is worked out with (Core surfaceLineHit). The map that
-// tells whether it strikes is a degree coarse and is felt for in steps of a metre or more, so its point q lay off the faces, and the damage was spread over the whole hull instead of going
-// to the plating that was struck. q itself where the line passes between the faces, or the ship has none.
-function hullFacePoint(u,R,center,a,b,q){
- const d=tv.sub(b,a),l=tv.len(d),la=trialApplyT(R,tv.sub(a,center)),h=l>0?C.surfaceLineHit?.(u,la,tv.add(la,trialApplyT(R,d)),.03*(C.hullRadialOf?.(u)?.R||0)):null;return h?tv.add(a,d,h.distance/l):q;}
+// Where a segment a0→a1 (world) first meets a ship u that stands at center, turned by R: on the faces its damage is worked out with, as the fleet battle judges it (Core hullLineMeets), or null.
+// 2026-12-26 #231 (order of the calculation work, relayed 04:23 UTC: 「ミサイルなどの当たり判定を、方向ごとの距離の表やだ円体から、砲と同じ外面の三角形にそろえる」). Until then a table of distances by direction told whether
+// it struck and the faces told where.
+function hullSegmentHit(u,center,R,a0,a1){const h=u?.p?C.hullLineMeets(u.p,trialApplyT(R,tv.sub(a0,center)),trialApplyT(R,tv.sub(a1,center))):null;return h?tv.add(center,trialApply(R,h.at)):null;}
 // Where a segment a0→a1 first enters an ellipsoid (centre, world→local R, half-axes); null if it does not, or if it
 // starts inside (a craft firing from within a shell).
 function ellipsoidEntry(center,R,semi,a0,a1){const la=trialApplyT(R,tv.sub(a0,center)),lb=trialApplyT(R,tv.sub(a1,center)),p=la.map((v,i)=>v/semi[i]),d=lb.map((v,i)=>v/semi[i]-p[i]),A=tv.dot(d,d),B=2*tv.dot(p,d),Cc=tv.dot(p,p)-1;if(!(A>0)||Cc<=0)return null;const D=B*B-4*A*Cc;if(D<0)return null;const k=(-B-Math.sqrt(D))/(2*A);return k>=0&&k<=1?tv.add(a0,tv.sub(a1,a0),k):null;}
 // Where a bolt from a0 to a1 meets a raised shield, and the hull point its line goes on to: the field stops only a bolt
 // whose line meets the hull, so the hit area stays the hull's, as in the fleet model (physics review 2026-11-16).
-function shellHitPoint(center,R,hullSemi,shellSemi,a0,a1){const shell=ellipsoidEntry(center,R,shellSemi,a0,a1);if(!shell)return null;const d=tv.norm(tv.sub(a1,a0)),hull=ellipsoidEntry(center,R,hullSemi,shell,tv.add(shell,d,4*Math.max(...hullSemi)));return hull?{shell,hull}:null;}
+function shellHitPoint(u,center,R,shellSemi,a0,a1){const shell=ellipsoidEntry(center,R,shellSemi,a0,a1);if(!shell)return null;const d=tv.norm(tv.sub(a1,a0)),hull=hullSegmentHit(u,center,R,shell,tv.add(shell,d,4*Math.max(...C.hullHalf(u.p))));return hull?{shell,hull}:null;}
 // A bolt bursting on a shield: the turbolaser's flash, or an ion bolt's blue-white crackle, at the field (user decision
 // 2026-11-16「被弾した時にシールド全体を光らせる必要はなく、シールドの位置でターボレーザー、イオンが炸裂するだけでいい」).
 function spaceShieldBurst(pos,vel,size,ion){if(arguments[4]&&typeof fxHit==='function'){fxHit({pos,vel,ion,look:'shield',...arguments[4]});return;}/* 2026-12-25 what is known of the shot: {n,E,way,L} */sndAt('hit_shield',pos,{gain:.7});trial.fx.push({pos,vel,life:.18,max:.18,size:size*2.2,col:ion?[225,240,255]:[255,225,170]});
@@ -12691,10 +12698,10 @@ function fxHit(o){
  if(look==='ground')for(let k=6;k--;){const d=tv.norm(tv.add(n,rndDir(),1.1));fxPuff({hit:true,pos,vel:tv.scale(tv.norm(tv.add(d,n,.6)),D*rnd(.5,1.5)),max:rnd(1.1,2.2),r0:D*.14,r1:D*rnd(.45,.85),heat:0,fire:0,drag:1.7,rise:.2,k:.45*Math.max(.25,air),col:o.col||[138,124,106]});}
  return 3;
 }
-// The strike point of a round of Core's (it says who was struck and by how many, m.hit, not where): along the round's last step, or beside a small craft whose fuse it set off.
+// The strike point of a round of Core's (who was struck, by how many, m.hit, and where on the hull, m.hitAt), or beside a small craft whose fuse it set off.
 function hitRound(m,from){
  const B=trial.battle,u=B.b.units.find(x=>x.id===m.target);if(!u||u.absent)return null;const w=p=>tv.add(B.O,trialApply(B.E,p)),a0=w(from),a1=u.manual?tv.add(a0,tv.norm(tv.sub(trial.P,a0)),tv.len(tv.sub(trial.P,a0))+1):w(m.pos),c=spaceWorld(u),R=u.manual?trial.R:spaceRotU(B.E,u),h=C.hullHalf(u.p);
- const go=tv.norm(tv.sub(a1,a0)),b1=tv.add(a1,go,u.p.len),q=hullSegmentHit(C.hullRadialOf?.(u),trialApplyT(R,tv.sub(a0,c)),trialApplyT(R,tv.sub(b1,c)),a0,b1,h)||tv.add(c,tv.scale(tv.norm(tv.sub(a0,c)),Math.min(...h)));
+ const go=tv.norm(tv.sub(a1,a0)),q=Array.isArray(m.hitAt)?tv.add(c,trialApply(R,m.hitAt)):tv.add(c,tv.scale(tv.norm(tv.sub(a0,c)),Math.min(...h)));
  return {u,pos:q,way:go};
 }
 // What a living unit suffers inside, read from Core's own state after every step (dt: the step): a part destroyed, a section lost, fires. Nothing for one seen for the first time, nor for a dead one (its own scene follows).
@@ -13422,9 +13429,10 @@ function spaceBolts(dt){
   if(b.delay>0){b.delay-=dt;return true;}const previous=b.pos,step=Math.min(dt,Math.max(0,b.life));b.pos=tv.add(b.pos,b.vel,step);const t=b.target;if(!b.ion&&typeof rockSeenHit==='function'&&rockSeenHit(previous,b.pos,b.tt||0,b.vel))return false;/* 2026-12-27 it ends on a rock (Core has reckoned what that rock took) */if(b.dmg&&t?.manual&&(trial.low||trial.ground)&&typeof trialGroundCut==='function'){b.prev=previous;trialGroundCut(b);}/* 2026-12-25 fire at the flown ship ends at a hill or a wall in its way. (Between the others Core has counted the damage already.) */if(b.dmg&&t?.manual&&typeof trialYardCut==='function'){b.prev=previous;trialYardCut(b);if(typeof trialPortCut==='function')trialPortCut(b);}/* or at the ring of the yards, or the port */b.life-=dt;
   // Fleet damage is already accounted for in Core, except for fire at the flown ship (b.dmg): a visible bolt
   // makes an impact flash, and for the flown ship delivers its share, only if this physical segment meets the shield or hull.
-  if(t&&C.shieldFieldMeets(t,b.dmg?.from||b.from)/* the hemisphere faces the shooter; a bolt from the side it does not face goes on to the hull */&&!(Array.isArray(b.dmg?.from)&&C.shieldShellInside(t,b.dmg.from))/* 2026-12-04 nor one fired from inside the field (S-12) */){const f=spaceShellFrame(t),h=f&&shellHitPoint(f.center,f.R,f.hull,f.semi,previous,b.pos),q=h?.shell;if(q){if(b.dmg)spaceBoltDamage(t,b.dmg,hullFacePoint(t,f.R,f.center,q,tv.add(q,tv.sub(b.pos,previous)),h.hull)/* the hull below the place it met the field */,tv.sub(b.vel,spaceVel(t)),f);spaceShieldBurst(q,spaceVel(t),Math.max(8,t.p.len*.02),!!b.ion,typeof hitNormal==='function'?{E:b.tt||0,way:tv.norm(b.vel),n:hitNormal(t,q,tv.norm(b.vel),true),L:t.p.len}:undefined);if(t.manual)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+.12);return false;}}
-  if(t){const R=t.manual&&trial.R||spaceRotU(trial.battle.E,t)/* 2026-12-24 as spaceShellFrame */,center=spaceWorld(t),semi=[t.p.len/2,(t.p.height||t.p.len*.2)/2,(t.p.width||t.p.len*.5)/2],point=hullSegmentHit(C.hullRadialOf?.(t),trialApplyT(R,tv.sub(previous,center)),trialApplyT(R,tv.sub(b.pos,center)),previous,b.pos,semi)/* X-1 */;
-   if(point){const face=b.dmg?hullFacePoint(t,R,center,previous,b.pos,point):point;if(b.dmg)spaceBoltDamage(t,b.dmg,face,tv.sub(b.vel,spaceVel(t)),{center,R});{const way=tv.norm(b.vel),at=typeof hitField==='function'?hitField(t,b.dmg?.from||b.from,face,way):null;spaceImpact(at||face,spaceVel(t),t,Math.max(8,t.p.len*.02),typeof hitNormal==='function'?{E:b.tt||0,way,n:hitNormal(t,at||face,way,!!at),look:at?'shield':'hull',ion:!!b.ion}:undefined);}if(t.manual)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+(t.shield>0?.12:.35));return false;}}
+  const past=t&&[tv.add(previous,spaceVel(t),dt),tv.add(b.pos,spaceVel(t),dt-step)]/* the path past the ship, which has moved as well: spaceWorld is its place at the end of the frame, which a bolt at the end of its life does not reach */;
+  if(t&&C.shieldFieldMeets(t,b.dmg?.from||b.from)/* the hemisphere faces the shooter; a bolt from the side it does not face goes on to the hull */&&!(Array.isArray(b.dmg?.from)&&C.shieldShellInside(t,b.dmg.from))/* 2026-12-04 nor one fired from inside the field (S-12) */){const f=spaceShellFrame(t),h=f&&shellHitPoint(t,f.center,f.R,f.semi,...past),q=h?.shell;if(q){if(b.dmg)spaceBoltDamage(t,b.dmg,h.hull/* the hull below the place it met the field */,tv.sub(b.vel,spaceVel(t)),f);spaceShieldBurst(q,spaceVel(t),Math.max(8,t.p.len*.02),!!b.ion,typeof hitNormal==='function'?{E:b.tt||0,way:tv.norm(b.vel),n:hitNormal(t,q,tv.norm(b.vel),true),L:t.p.len}:undefined);if(t.manual)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+.12);return false;}}
+  if(t){const R=t.manual&&trial.R||spaceRotU(trial.battle.E,t)/* 2026-12-24 as spaceShellFrame */,center=spaceWorld(t),face=hullSegmentHit(t,center,R,...past);
+   if(face){if(b.dmg)spaceBoltDamage(t,b.dmg,face,tv.sub(b.vel,spaceVel(t)),{center,R});{const way=tv.norm(b.vel),at=typeof hitField==='function'?hitField(t,b.dmg?.from||b.from,face,way):null;spaceImpact(at||face,spaceVel(t),t,Math.max(8,t.p.len*.02),typeof hitNormal==='function'?{E:b.tt||0,way,n:hitNormal(t,at||face,way,!!at),look:at?'shield':'hull',ion:!!b.ion}:undefined);}if(t.manual)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+(t.shield>0?.12:.35));return false;}}
   if(b.gnd){b.life=1;const e=b.dmg.shot;if(e>0&&e<b.tt)b.tt=e;/* one of the shots it stands for has struck there */trialGroundStrike(b);return false;}
   return b.life>0;
  });
@@ -15560,7 +15568,7 @@ function repriceCraftDesign(design){
  const key=R.registerDesignCraft(design);if(VOY_PRICE_JOBS.has(key))return VOY_PRICE_JOBS.get(key);
  const job=YardEngineClient.request('craftPrice',{design:design.blueprint}).then(({price})=>{
   if(!price||price.version!==version||!Number.isFinite(price.build))throw new Error('invalid craft price');
-  return C.cleanDesignCraft({...design,craft:{...design.craft,cost:price.build,costBy:price.costBy,crew:price.crewCount,priceVersion:version}});
+  return C.cleanDesignCraft({...design,craft:{...design.craft,cost:price.build,costBy:price.costBy,crew:price.crewCount,priceVersion:version,...(price.olderSolids?{olderSolids:true}:{})}});
  }).catch(e=>{VOY_PRICE_JOBS.delete(key);throw e;});VOY_PRICE_JOBS.set(key,job);return job;
 }
 function voyCraftPriceStatus(){
@@ -19346,7 +19354,7 @@ function patrolLoadPump(P) { if (P.loading || !P.queue.length || trial.fire || t
 function patrolStep(dt, tunnel) {
  const P = trial.pat;if (!P || !trial.asset) return;
  patrolLoadPump(P);
- if (tunnel) { if (P.civ.length) P.civ = []; return; }
+ if (tunnel) { if (P.civ.length) P.civ = [];trial.beamSegs = null;return; }
  if (!(dt > 0)) return;
  const B = trial.battle;if (B?.patrol) patrolBattleWatch(B, dt);
  patrolTraffic(dt);patrolShots(dt);patrolClock();
@@ -19492,19 +19500,14 @@ function trialPortKeep(pos, vel, p, R) { const by = trialPortPush(pos, R || [1, 
 function trialPortCut(b) { if (!(b.life > 0) || b.gnd) return;const q = trialPortStruck(b.prev, b.pos);if (!q) return;b.gnd = b.yard = true;b.yardN = q.n;b.pos = tv.add(b.prev, tv.sub(b.pos, b.prev), q.t); }
 function trialPortAhead(at, dir, dist) { const d = Math.min(dist, 2e5), q = trialPortStruck(at, tv.add(at, dir, d));return q ? q.t * d : dist; }
 function trialPortEye(c) { const P = trialPortOf();if (!P || tv.len(tv.sub(trial.P, P.portAt.O)) > P.port.s.R + c.r * 2) return;const a = tv.add(trial.P, c.target), e = view.eye(), d = tv.sub(tv.add(trial.P, e), a), l = tv.len(d), q = l > 0 ? trialPortStruck(a, tv.add(a, d, 1 + 2 / l)) : null;if (q && q.t > 0 && q.t < 1) c.target = tv.add(c.target, d, -(1 - q.t) - 2 / l); }
-// A bolt or missile of ours that strikes a civilian (it is an ellipsoid of its own size).
-function patrolSegHit(c, a0, a1) {
- const p = c.p, s = [p.len * .5, (p.height || p.len * .2) * .5, (p.width || p.len * .5) * .5], seg = tv.sub(a1, a0), l2 = tv.dot(seg, seg) || 1, k0 = C.clamp(tv.dot(tv.sub(c.pos, a0), seg) / l2, 0, 1);
- if (tv.len(tv.sub(tv.add(a0, seg, k0), c.pos)) > s[0] * 1.1) return null;
- const la = trialApplyT(c.R, tv.sub(a0, c.pos)), lb = trialApplyT(c.R, tv.sub(a1, c.pos)), pa = [la[0] / s[0], la[1] / s[1], la[2] / s[2]], dd = tv.sub([lb[0] / s[0], lb[1] / s[1], lb[2] / s[2]], pa), m2 = tv.dot(dd, dd) || 1, k = C.clamp(-tv.dot(pa, dd) / m2, 0, 1);
- return tv.len(tv.add(pa, dd, k)) < 1 ? tv.add(a0, seg, k) : null;
-}
+// A bolt or missile of ours that strikes a civilian ship: on its faces like any other, or, as the fleet's table gives none, on the ellipsoid of its size (#231). a0→a1 is its path: the ship has moved in it as well (c.pos: its place at the end of the frame). dt, end: how long before the end of the frame it was at a0, and at a1.
+function patrolSegHit(c, a0, a1, dt, end = 0) { return hullSegmentHit(c, c.pos, c.R, tv.add(a0, c.vel, dt), tv.add(a1, c.vel, end)); }
 function patrolShots(dt) {
- const P = trial.pat, cs = P.civ.filter(c => c.kind === 'civ' && c.vis && c.jumpT == null);if (!cs.length) return;let hit = false;
- const test = (a0, a1, w, esc) => { for (const c of cs) { if (c.gone) continue; const q = patrolSegHit(c, a0, a1);if (q) { patrolCivHit(c, q, w, esc);return true; } } return false; };
+ const P = trial.pat, beams = trial.beamSegs || [], cs = P.civ.filter(c => c.kind === 'civ' && c.vis && c.jumpT == null);trial.beamSegs = null;if (!cs.length) return;let hit = false;
+ const test = (a0, a1, w, esc, end = 0, begin = dt) => { for (const c of cs) { if (c.gone) continue; const q = patrolSegHit(c, a0, a1, begin, end);if (q) { patrolCivHit(c, q, w, esc);return true; } } return false; };
  for (const b of trial.bolts) { if (b.pd || b.life <= 0) continue; if (test(tv.add(b.pos, b.vel, -dt), b.pos, b.weight || 1, b.esc)) { b.life = 0;hit = true; } }
- for (const [a0, a1, w] of trial.beamSegs || []) if (test(a0, a1, w, false)) hit = true;/* 2026-12-27 beams (their packets are gone by now) */
- for (const m of trial.missiles) { if (m.life <= 0) continue; if (test(m.prev || m.pos, m.pos, 3 * (m.weight || 1), false)) { m.life = 0;hit = true; } }
+ for (const [a0, a1, w, t] of beams) if (test(a0, a1, w, false, trial.t - t, trial.t - t)/* a beam stands there at once: the ship is where it was when it was fired */) hit = true;/* 2026-12-27 beams (their packets are gone by now) */
+ for (const m of trial.missiles) { if (m.life <= 0) continue; if (test(m.vel ? tv.add(m.pos, m.vel, -dt)/* the whole frame's way, as the bolts': m.prev is that of its last step, half of a slow frame */ : m.prev || m.pos, m.pos, 3 * (m.weight || 1), false)) { m.life = 0;hit = true; } }
  if (hit) { trial.bolts = trial.bolts.filter(b => b.life > 0);trial.missiles = trial.missiles.filter(m => m.life > 0); }
 }
 function patrolCivHit(c, q, w, esc) {
