@@ -2401,5 +2401,175 @@
     "sha256": "3c91cac9d6150ca4ec471f680ae87efd482b7e9b27c7ade4285614f46594fb3e"
    }
   }
+ },
+ "variants": {
+  "arquitens_republic": {
+   "of": "arquitens_546",
+   "name": "Arquitens-class Light Cruiser (Republic)",
+   "faction": "republic",
+   "paint": "republic",
+   "livery": {
+    "color": "#843038",
+    "marks": [
+     {
+      "k": "edge",
+      "from": 0.42,
+      "to": 0.97,
+      "at": 0.05,
+      "w": 0.16
+     }
+    ]
+   }
+  },
+  "dreadnaught_vwing": {
+   "paint": "republic",
+   "livery": {
+    "color": "#843038",
+    "marks": [
+     {
+      "k": "side",
+      "from": 0.06,
+      "to": 0.96,
+      "at": 0.5,
+      "w": 0.1
+     },
+     {
+      "k": "hoop",
+      "from": 0.7,
+      "to": 0.74,
+      "at": 0,
+      "w": 0
+     },
+     {
+      "k": "hoop",
+      "from": 0.76,
+      "to": 0.775,
+      "at": 0,
+      "w": 0
+     }
+    ]
+   }
+  },
+  "imperator": {
+   "of": "imperial",
+   "name": "Imperator-class Star Destroyer",
+   "faction": "republic",
+   "paint": "republic",
+   "livery": {
+    "color": "#843038",
+    "marks": [
+     {
+      "k": "edge",
+      "from": 0.03,
+      "to": 0.96,
+      "at": 0.09,
+      "w": 0.1
+     },
+     {
+      "k": "center",
+      "from": 0.62,
+      "to": 0.99,
+      "at": 0,
+      "w": 0.2
+     }
+    ]
+   },
+   "ground": [
+    {
+     "id": "ground-1",
+     "name": "クローン・トルーパー軍団（4個連隊）",
+     "kind": "troops",
+     "count": 9216
+    },
+    {
+     "id": "ground-2",
+     "name": "支援要員",
+     "kind": "troops",
+     "count": 484
+    },
+    {
+     "id": "ground-3",
+     "name": "AT-TE 全地形対応戦術攻撃兵器",
+     "kind": "vehicle",
+     "type": "atte",
+     "count": 20
+    }
+   ]
+  },
+  "secutor_republic": {
+   "of": "secutor",
+   "name": "Secutor-class Star Destroyer (Republic)",
+   "faction": "republic",
+   "paint": "republic",
+   "livery": {
+    "color": "#843038",
+    "marks": [
+     {
+      "k": "edge",
+      "from": 0.03,
+      "to": 0.95,
+      "at": 0.08,
+      "w": 0.09
+     },
+     {
+      "k": "center",
+      "from": 0.66,
+      "to": 0.99,
+      "at": 0,
+      "w": 0.2
+     }
+    ]
+   }
+  },
+  "tector_republic": {
+   "of": "tector",
+   "name": "Tector-class Star Destroyer (Republic)",
+   "faction": "republic",
+   "paint": "republic",
+   "livery": {
+    "color": "#843038",
+    "marks": [
+     {
+      "k": "edge",
+      "from": 0.03,
+      "to": 0.96,
+      "at": 0.09,
+      "w": 0.1
+     },
+     {
+      "k": "center",
+      "from": 0.62,
+      "to": 0.99,
+      "at": 0,
+      "w": 0.2
+     }
+    ]
+   }
+  },
+  "victory_republic": {
+   "of": "victory",
+   "name": "Victory-class Star Destroyer (Republic)",
+   "faction": "republic",
+   "paint": "republic",
+   "livery": {
+    "color": "#843038",
+    "marks": [
+     {
+      "k": "edge",
+      "from": 0.18,
+      "to": 0.95,
+      "at": 0.1,
+      "w": 0.14
+     },
+     {
+      "k": "center",
+      "from": 0.56,
+      "to": 0.97,
+      "at": 0,
+      "w": 0.16
+     }
+    ]
+   }
+  }
  }
 }
