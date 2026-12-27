@@ -46,3 +46,8 @@ test('craft come home to the Nebula and the Republic-class: the place they line 
    for(const q of w.wings.values())R.orderWing(w,q.id,{type:'auto'});assert.ok(until(()=>S.every(s=>s.state==='out'&&!s.ops),200),k+': all out');until(()=>false,15);for(const q of w.wings.values())q.recall=true;
    assert.ok(until(()=>S.every(s=>s.state==='docked'),300),`${k} ${type} ${turn}: all home: ${S.map(s=>s.state)}`);assert.equal(S.reduce((a,s)=>a+s.n,0),n,k+': none lost');}}
 });
+test('no plate stands on the Republic-class\'s deck edge at the stern: outboard of the superstructure the hull there is no higher than the deck just forward of it',()=>{
+ const d=stored('republic_sd'),h=d.hull,S=h.stations,edge=(s)=>h.H/2+(s[3]*h.H);
+ assert.deepEqual(d.parts.find(p=>p.primaryHull).hullProfile.stations,S,'the drawn hull and the hull are one');
+ for(let i=1;i<S.length;i++)if((S[i][0]-S[i-1][0])*h.L<20&&Math.min(S[i][1],S[i-1][1])>.5)assert.ok(Math.abs(edge(S[i])-edge(S[i-1]))<10,`stations ${i-1}, ${i}: the side edge jumps from ${edge(S[i-1])} to ${edge(S[i])} m`);
+});
