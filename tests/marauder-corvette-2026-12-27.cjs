@@ -23,6 +23,15 @@ test('the open rack below the neck holds a squadron of TIE/ln fighters, two to a
  for(let i=1;i<L.length;i++)assert.ok(Math.abs(L[i].at[0]-L[i-1].at[0])>=d[0],'one row does not touch the next');
 });
 
+test('the hung fighters clear the walls, the beams and the hull round the rack',()=>{
+ const s=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/examples/'+KEY+'.json.gz'))))),L=C.clampList(s),hit=new Set();
+ // Held by the ball: 7.24 m long, the wings 3.1 m above the clamp, two abreast. A triangle counts when a piece of it lies inside that box.
+ const inside=(t,lo,hi)=>{for(let a=0;a<3&&t.length;a++)for(const [m,v] of [[1,lo[a]],[-1,-hi[a]]]){const o=[];t.forEach((q,i)=>{const r=t[(i+1)%t.length],d=m*q[a]-v,e=m*r[a]-v;if(d>0)o.push(q);if(d*e<0)o.push(q.map((x,j)=>x+(r[j]-x)*d/(d-e)));});t=o;}return t.length>0;};
+ for(const p of s.parts){if(p.k!=='struct'||L.some(c=>c.id===p.id))continue;const T=C.structTriangles(p);if(!T)continue;
+  for(const {at:[x,y]} of L)for(let i=0;i<T.length;i+=9)if(inside([0,3,6].map(j=>[T[i+j],T[i+j+1],T[i+j+2]]),[x-3.62,y+.35,-7],[x+3.62,y+3.1,7]))hit.add(p.label);}
+ assert.deepEqual([...hit],[]);
+});
+
 test('in the menu\'s fleet battle its main guns fire at a ship beside the power kept for the point defence',()=>{
  const w=R.createWorld({region:'kuat',seed:5,sensors:false,designs:[KEY,'gozanti'].map(k=>({key:k,name:k,p:copy(F.designs[k].p),info:copy(F.designs[k].info)})),sides:[{faction:'empire',ai:false},{faction:'rebel',ai:false}],
   fleets:[[{design:KEY,air:[],ground:[],troops:0}],[{design:'gozanti',air:[],ground:[],troops:0}]]}),U=[...w.units.values()],home=w.sector.systems.findIndex(s=>s.gal==='kuat');

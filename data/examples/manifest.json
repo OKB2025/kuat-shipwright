@@ -1114,16 +1114,16 @@
   },
   "marauder": {
    "combat": {
-    "sha256": "303f31847a0e3e11a3a9865f909c5f2927e62bda053fe90bcab4bfabf2fa595f"
+    "sha256": "6f16bd3e70248069172ce464e4be324fec6ab8bedc426118bcba6b5146c4beb7"
    },
    "design": {
-    "sha256": "065bbb8b0511b6cd91e0ae9f959b9e8271a153b42ce675245afaa4545870e7d3",
-    "jsonSha256": "821311a70aaffae31e222b15e55f99f2614fbfa31b53a0bca888f0b055acbbcd",
-    "blueprintSha256": "92e6d2e789cfc01cf1153049b2db8f268ef55c1c467d38a0929cc5596eabf9de"
+    "sha256": "135f141e480022812176a56a6a169de30166fec5aa48769e6fc67234df62957c",
+    "jsonSha256": "5c971c99d91c5bf5c0a4a6997e37343c3640feabde3ad7b3db4edb39502b5cff",
+    "blueprintSha256": "621d520cd1d251e64d1d327fba22c7758ac137634a2d2d580eb6f25bc7e46c7c"
    },
    "prepared": {
-    "sha256": "e339f384ff7edf2399e6b2137a144757b295a427d17f149d75a272c2f763b042",
-    "jsonSha256": "960601b72ddcd69f315e67a34e1be8e15688d6b56f2643aee1fa8aaffeb0c8b0"
+    "sha256": "52a5db8451a6b9ea83e7db0e3d362d9624113393dc888506a1e641d0ba27450e",
+    "jsonSha256": "1738eb27600c129405d47ac59c80823c6f184aa03660f880d4f74dc5691d5b3b"
    },
    "listing": {
     "name": "Marauder-class Corvette",
