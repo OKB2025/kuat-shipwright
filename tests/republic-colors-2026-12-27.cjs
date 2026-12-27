@@ -48,3 +48,11 @@ test('each fights in the computed battle as the design it is made from',()=>{
   w.groups.get(b.group).sys=a.sys;b.sys=a.sys;b.pos=C.add(a.pos,[15000,0,1000]);R.orderGroup(w,a.group,{type:'attack',target:b.id});R.orderGroup(w,b.group,{type:'attack',target:a.id});for(let s=0;s<60;s+=.5)R.tick(w,.5);return [a.dmgDone,b.dmgDone,a.shield,...a.pos];};
  for(const [k,[of]] of Object.entries(OF)){const x=fight(k);assert.ok(x[0]>0,k);assert.deepEqual(x,fight(of),k);}
 });
+test('the worker opens and prepares them from the shared files: their own name, bands in the model, and no performance calculation',async()=>{
+ const cx=vm.createContext({console:{log(){},warn(){},error:console.error},setTimeout,clearTimeout,setInterval,clearInterval,structuredClone,performance,URL,Blob,Response,TextDecoder,TextEncoder,DecompressionStream,crypto:globalThis.crypto,KS_READ_ASSET:u=>new Blob([fs.readFileSync(path.join(root,u))])});
+ for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js','js/engine.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
+ const {C:C2,E}=vm.runInContext('({C:Core,E:YardEngine})',cx);let computed=0;const cs=C2.computeStats;C2.computeStats=function(...a){computed++;return cs.apply(this,a);};
+ const msgs=[],scope={postMessage(m){msgs.push(m);}};E.listenWorker(scope);const ask=async job=>{const id=msgs.length+1;scope.onmessage({data:{id,...job}});for(;;){const m=msgs.find(m=>m.id===id&&(m.type==='fleet'||m.type==='built'||m.type==='error'));if(m)return m;await new Promise(r=>setTimeout(r,50));}};
+ const r=await ask({type:'fleet',key:'victory_republic',lite:true});assert.equal(r.type,'fleet',r.message);assert.equal(r.profileSrc,'prepared');assert.equal(computed,0);assert.equal(r.profile.name,OF.victory_republic[1]);assert.equal(r.design.name,OF.victory_republic[1]);assert.equal(r.design.faction,'republic');assert.ok(r.design.livery);assert.ok(r.geometry.meshes.decals,'its bands are in the model');assert.equal(r.geometry.paint,'republic');
+ const b=await ask({type:'build',key:'arquitens_republic'}),s=JSON.parse(b.state);assert.equal(s.name,OF.arquitens_republic[1]);assert.equal(s.faction,'republic');assert.equal(s.livery.marks.length,1);
+});
