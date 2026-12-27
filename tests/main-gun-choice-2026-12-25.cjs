@@ -59,6 +59,40 @@ test('an automatic gun takes the ship the player has locked, else stays with its
  // Another gun mode ends the order.
  run("trial.gunTarget=trial.gunSighted=trial.targets[1]");call('trialCommand','gun:free');assert.equal(t.gunMode,'free');assert.equal(t.gunTarget,null);assert.equal(t.gunSighted,null);
 });
+test('the automatic guns: the ship locks as many enemies in their reach as it has tracking slots, any number of guns on each; within sight no lock is needed (user 2026-12-25「チャンネル枠数の敵を検出してロックする。砲門数に制限は無くす」)',async()=>{
+ const t=await flown(),slots=n=>run(`trial.p.trackModel=true;trial.p.modules=[{k:'sensor',trackVol:${n*5000}}]`),on=()=>[...t.gunLocks||[]].map(l=>l.q.id),me=t.swSolo;slots(2);assert.equal(C.shipTrackSlots(me),2);
+ const a=foe('a',[4000,1500,0]),b=foe('b',[4200,1500,900]),c=foe('c',[4400,1500,-900]);foe('far',[20000,6000,0]);for(const q of [a,b,c])q.unit={id:q.id,p:t.p,shieldMax:0,mods:[]};
+ assert.deepEqual(fight(1.5),[],'the locks take two seconds');assert.deepEqual(on(),['a','b'],'the two nearest');assert.deepEqual([...me.handLocks],['a','b'],'known to Core, which keeps them identified');assert.deepEqual(fight(4),[...SMALL,ION],'every gun that bears, on one of the two');
+ for(const g of t.turrets)assert.ok(!g.autoFoe||['a','b'].includes(g.autoFoe.id));
+ // The one the player has fixed the guns on takes a place at once; those that are held keep theirs though another is nearer now.
+ run("trial.gunMode='enemy';trial.gunTarget=trial.targets[2]");fight(.2,{look:[-1,.2,0]}/* the sight on nothing: the enemy under it would be fixed on instead */);assert.deepEqual(on(),['c','a']);run("trial.gunMode='free';trial.gunTarget=null");b.pos=[...a.pos];b.pos[0]-=900;fight(.2);assert.deepEqual(on().sort(),['a','c']);
+ // A ship lost makes room; a second between the two locks: the new one waits its own two seconds.
+ a.alive=false;c.alive=false;fight(.2);assert.deepEqual(on(),['b']);for(const g of t.turrets)g.charge=1;assert.deepEqual(fight(1.5),[]);assert.deepEqual(fight(2),[...SMALL,ION]);
+ // No slot: one enemy. Two that are within sight are both taken, locked or not.
+ a.alive=c.alive=true;slots(0);fight(1);assert.equal(on().length,1);t.targets=[];foe('p',[1500,700,300]);foe('q',[1500,700,-300]);for(const g of t.turrets)g.autoFoe=null;fight(.1);assert.equal(on().length,1);assert.ok(t.turrets.filter(g=>g.autoFoe).length>=SMALL.length);
+ // Nothing to do for the automatic guns: the locks are let go of.
+ pick('すべて');fight(.2);assert.deepEqual(on(),[]);assert.equal(me.handLocks,undefined);
+});
+test('the locks go to enemies that a gun can fire at before nearer ones that none bears on (review of 2026-12-26: the nearest took every place, and the guns rested though another enemy stood before them)',async()=>{
+ const t=await flown(),slots=n=>run(`trial.p.trackModel=true;trial.p.modules=[{k:'sensor',trackVol:${n*5000}}]`),on=()=>[...t.gunLocks||[]].map(l=>l.q.id),bare=q=>{q.unit={id:q.id,p:t.p,shieldMax:0,mods:[]};return q;},go=(n,...list)=>{t.targets=[];t.gunLocks=null;slots(n);for(const g of t.turrets){g.autoFoe=null;g.autoShut=null;}return list.map(([id,at])=>bare(foe(id,at)));};
+ const u1=['under 1',[0,-3000,0]],u2=['under 2',[300,-3100,0]],u3=['under 3',[-300,-3200,0]],a=['a',[4000,1500,0]],b=['b',[4200,1500,900]];
+ go(0,u1);assert.deepEqual(fight(4),[],'under the hull no gun bears');assert.deepEqual(on(),['under 1'],'with nothing else there it is locked all the same');
+ go(0,u1,a);assert.deepEqual(fight(4),[...SMALL,ION],'no slot, one that no gun bears on');assert.deepEqual(on(),['a']);
+ go(2,u1,u2,a);assert.deepEqual(fight(4),[...SMALL,ION],'two slots, two of them');assert.deepEqual(on(),['a','under 1'],'the place left over goes to the nearest');
+ go(2,u1,u2,u3,a,b);assert.deepEqual(fight(4),[...SMALL,ION],'two slots, three of them');assert.deepEqual(on(),['a','b']);
+ // One that leaves the guns' limits gives its place up; the one that has it keeps it when the first comes back.
+ const [p,q]=go(0,a,b);fight(4);assert.deepEqual(on(),['a']);p.pos=[...t.P];p.pos[1]-=3000;fight(.5);assert.deepEqual(on(),['b']);p.pos=[t.P[0]+4000,t.P[1]+1500,t.P[2]];fight(3);assert.deepEqual(on(),['b']);assert.ok(SMALL.every(g=>at(g).autoFoe===q));
+ // The ship's own hull before every gun's line to the nearest: it cannot be fired at either.
+ const dir=v=>{const l=Math.hypot(...v);return v.map(c=>c/l);},to=dir([4000,1500,0]),c=['c',[2500,1500,-3600]];go(0,a,c);assert.deepEqual(fight(16/* the octuple turns slowly */,{hidden:(id,d)=>d[0]*to[0]+d[1]*to[1]+d[2]*to[2]>.98}).filter(id=>SMALL.includes(id)),SMALL);assert.deepEqual(on(),['c']);
+ // The one the player has fixed the guns on comes first whatever bears on it.
+ go(0,u1,a);run("trial.gunMode='enemy';trial.gunTarget=trial.targets[0]");fight(3,{look:[-1,.2,0]});assert.deepEqual(on(),['under 1']);run("trial.gunMode='free';trial.gunTarget=null");
+});
+test('the design\'s figures say how many enemy ships a ship\'s main guns can lock at once; a small craft and a vehicle have no such line',()=>{
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');run(app.match(/^function engagementCapacityHTML\(S\)\{.*$/m)[0]);
+ const spec=(cls,S)=>{x.figures={cls:{},ground:{troops:{used:0}},...S};x.designed={hull:cls==='vehicle'?{L:20,W:6,H:15}:{L:500,W:300,H:160},shipClass:cls,parts:[],fits:[]};return run('{const had=typeof ship==="undefined"?undefined:ship;ship=designed;try{engagementCapacityHTML(figures)}finally{ship=had}}');};
+ assert.match(spec(undefined,{trackSlots:6}),/敵艦を 6 隻まで同時にロックする/);assert.match(spec(undefined,{trackSlots:0}),/敵艦を 1 隻まで同時にロックする/);
+ assert.doesNotMatch(spec('vehicle',{trackSlots:6}),/ロックする/);assert.doesNotMatch(spec(undefined,{trackSlots:6,cls:{craft:true}}),/ロックする/);
+});
 test('a small craft the player has fixed on is the automatic guns\' target by whatever record the page holds it; so is a practice drone, which is no ship of the battle',async()=>{
  const t=await flown(),on=o=>SMALL.every(g=>at(g).autoFoe===o),craft=JSON.parse(JSON.stringify(t.p));craft.cls={...craft.cls,craft:true};
  const ship=foe('ship',[4000,1500,0]),unit={id:'fighter',p:craft},target=foe('fighter',[1500,900,300],{radius:6,semi:[6,2,6],unit});
