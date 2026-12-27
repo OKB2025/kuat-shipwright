@@ -3790,7 +3790,7 @@ function solidCommons(items){
  const out=new Array(items.length).fill(null),todo=[];
  items.forEach((e,i)=>{const m=solidMesh(e.T),U=e.list.filter(q=>q.length&&solidBoxesMeet(solidMeshBounds(q),solidMeshBounds(e.T)));if(!U.length)out[i]=new Float64Array();else if(m!==SOLID_NONE&&!U.some(q=>solidMesh(q)===SOLID_NONE))todo.push([i,m,U]);});
  for(let at=0;at<todo.length;at+=256)solidWork(keep=>{const whole=new Map(),{Manifold}=solidApi();
-  for(const [i,m,U] of todo.slice(at,at+256))try{out[i]=solidScope(own=>{const near=[];for(const q of U){let w=whole.get(q);if(!w){const g=solidMesh(q);whole.set(q,w={s:solidMake(keep,g),b:g.b});}solidNear(keep,w,m.b,near);}return near.length?solidTriangles(own(Manifold.intersection(solidMake(own,m),near.length>1?own(Manifold.union(near)):near[0]))):new Float64Array();});}catch(e){if(e?.name!=='ManifoldError')throw e;out[i]=null;}});
+  for(const [i,m,U] of todo.slice(at,at+256))try{out[i]=solidScope(own=>{const near=[];for(const q of U){let w=whole.get(q);if(!w){const g=solidMesh(q);whole.set(q,w={s:solidMake(keep,g),b:g.b});}solidNear(keep,w,m.b,near);}return near.length?solidTriangles(own(Manifold.intersection(solidMake(own,m),near.length>1?own(Manifold.union(near)):near[0]))):new Float64Array();});}catch(e){if(e?.name!=='ManifoldError')throw e;out[i]=null;whole.clear();/* a refusal may have left a body half cut: the next one starts from whole bodies */}});
  return out;
 }
 function solidTriangles(s){const {V,F}=solidArrays(s),T=new Float64Array(F.length*3);for(let i=0;i<F.length;i++)for(let k=0;k<3;k++)T[i*3+k]=V[F[i]*3+k];return T;}
@@ -8927,7 +8927,7 @@ function turretProjectionMade({state,pose,solids,T:house,list:around},common,joi
  const result={housingVolume,externalVolume,embeddedVolume,triangles:Array.from(house),embeddedTriangles:Array.from(embedded),planes};state.byFit.set(pose,result);return result;
 }
 function turretCompartmentProjection(ship,f){const q=turretProjectionAsk(ship,f);return q.known||turretProjectionMade(q,solidCommon(q.T,q.list));}
-function turretCompartmentProjections(ship,fits){const all=fits.map(f=>turretProjectionAsk(ship,f)),todo=all.filter(q=>!q.known),cut=solidCommons(todo),joins=[],joined=list=>{let e=joins.find(e=>e.list.length===list.length&&e.list.every((T,i)=>T===list[i]));if(!e)joins.push(e={list,T:list.reduce(structuralJoinBoundary,new Float64Array())});return e.T;}/* guns between the same bodies: these are joined once */;todo.forEach((q,i)=>{q.known=turretProjectionMade(q,cut[i],joined);});return all.map(q=>q.known);}
+function turretCompartmentProjections(ship,fits){const all=fits.map(f=>turretProjectionAsk(ship,f)),todo=all.filter(q=>!q.known),cut=solidCommons(todo),joins=[],joined=list=>{let e=joins.find(e=>e.list.length===list.length&&e.list.every((T,i)=>T===list[i]));if(!e){joins.push(e={list,T:list.reduce(structuralJoinBoundary,new Float64Array())});if(joins.length>4)joins.shift();}return e.T;}/* guns side by side between the same bodies: these are joined once; the last four are kept */;todo.forEach((q,i)=>{q.known=turretProjectionMade(q,cut[i],joined);});return all.map(q=>q.known);}
 function turretCompartment(ship,f,allocated){
  if(ship&&!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION){const work=surfaceWorkingShip(ship);return turretCompartment(work,work.fits.find(q=>q.id===f?.id)||f,allocated);}
  if(!f||!FITS[f.k])return {required:0,plannedVolume:0,housingVolume:0,externalVolume:0,housingUsed:0,internalRequired:0,internalVolume:0,volume:0,ratio:0,capacityRatio:0,storedTT:0};
