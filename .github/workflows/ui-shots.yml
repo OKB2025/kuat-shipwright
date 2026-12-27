@@ -1,0 +1,32 @@
+# 画面の写真を撮るだけの一時の手順。ゲームには入れない（main へは出さない）。
+name: 画面の写真（一時）
+on:
+  push:
+    branches: ['shots/**']
+permissions:
+  contents: read
+concurrency:
+  group: ui-shots-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  shots:
+    name: 写真 ${{ matrix.group }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [help, helpdesk, title, battle, design, trial]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps chromium
+      - run: |
+          (python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          sleep 1
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" GROUP=${{ matrix.group }} node .github/ui-shots/ui-shots.cjs http://127.0.0.1:8765/
