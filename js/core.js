@@ -30968,8 +30968,8 @@ const AIR = Object.freeze({prep: 150,
  alert: Object.freeze({caught: Object.freeze({name: '気づかれていない', here: 1}), seen: Object.freeze({name: '降下前に気づかれた', need: 120, here: 1.2}), ready: Object.freeze({name: '待ち構えられている', need: 0, here: 1.8})}),
  beam: Object.freeze({none: Object.freeze({name: 'なし', n: 0}), one: Object.freeze({name: '1両', n: 1}), two: Object.freeze({name: '2両', n: 2})})/* 2026-12-27 the defender's own heaviest gun against what flies (SKY_GUARD) */,
  usual: Object.freeze({sky: 'own', flak: 'some', alert: 'seen', beam: 'none'})});
-// An anti-air position: two small turrets that turn all round and up, and two launchers of concussion missiles (2026-12-27: about half of what an anti-air Broadsword has; it had two turrets and a figure of its own against aircraft). ★
-const FLAK = Object.freeze({name: '対空砲陣地', hp: 150, armor: Object.freeze({front: 15, side: 15, rear: 15}), weapons: Object.freeze([['cturret', 1, 2], ['cmsl', 1, 2]]), dims: Object.freeze([12, 12, 6]), profile: 1.2, sight: 1200, worth: 30, many: 6});
+// An anti-air position: two small turrets that turn all round and up, and a launcher of concussion missiles (2026-12-27; it had the two turrets and a figure of its own against aircraft). ★
+const FLAK = Object.freeze({name: '対空砲陣地', hp: 150, armor: Object.freeze({front: 15, side: 15, rear: 15}), weapons: Object.freeze([['cturret', 1, 2], ['cmsl', 1, 1]]), dims: Object.freeze([12, 12, 6]), profile: 1.2, sight: 1200, worth: 30, many: 6});
 // 2026-12-27 (user「AT-HAもあるのに？」) What each side has for the sky far and wide: the Empire its AT-HA, the Republic its SPHA. The Separatists have no such vehicle yet: the one of theirs that does most against aircraft.
 const SKY_GUARD = Object.freeze({empire: 'dv_at_ha', republic: 'spha', cis: 'ig227'}), guardKey = (faction, opt = {}) => [opt.guardKey, SKY_GUARD[R.factionBase(faction)], 'spha'].find(k => k && R.VEHICLES[k]);
 const airOf = q => Object.fromEntries(Object.keys(AIR.usual).map(k => [k, Object.hasOwn(AIR[k], q?.[k]) ? q[k] : AIR.usual[k]]));
