@@ -231,9 +231,9 @@
   },
   "golan_m3185": {
    "file": "assets/source/examples/golan_m3185.json.gz",
-   "gzip_sha256": "03d091e16a585df0244fe70a7661a7475c42de3f0820a53b14e6353c82cdb3e0",
-   "source_sha256": "637faaca2cd818499ab7a8cb3f82be6da0cd497a327cbb1acecdbdbbd6439e3a",
-   "source_bytes": 1211937
+   "gzip_sha256": "c35997cd9446d4535f76eb31466ed0a8b2de10110ffe24e6da0923e30c007433",
+   "source_sha256": "854471678bde5defbf17d7fc3e93a0054bfabf23cc83a3548c5aa8c56f7af380",
+   "source_bytes": 1212349
   },
   "gozanti": {
    "file": "assets/source/examples/gozanti.json.gz",

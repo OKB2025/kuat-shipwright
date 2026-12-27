@@ -12876,7 +12876,7 @@ function planetShieldHold(W,q,half=0,r=0,vel=q.velocity,side=1){
 // ---------- lying at a station (2026-12-27, docs/golan-gate-2026-12-27.md) ----------
 // ★ gap: m kept between the hulls; step: m the way in is tried by; speed, slow: m/s it is drawn in and let go by, and m/s it may have as it is taken; reach: m from the way in at which it is taken; turn: rad/s it is brought round by; need: how much one of the computer's ships has to have lost to come in by itself; craftT: t/s of craft made ready from the station's stores (a squadron of TIE fighters in ten minutes);
 // along, across: m of the cells the station's top is kept in about a berth's way in; wide: m of it to each side; over: m a ship may lie over its device; clear: m from the station to the bow where the way in begins.
-const MOOR=Object.freeze({gap:4,step:10,speed:45,slow:60,reach:600,turn:.05,need:.35,craftT:.25,along:10,across:5,wide:250,over:150,clear:120});
+const MOOR=Object.freeze({gap:7,step:10,speed:45,slow:60,reach:600,turn:.05,need:.35,craftT:.25,along:10,across:5,wide:250,over:150,clear:120});
 // A design's berths, from its ship's centre: [{id, p: the device's middle, n: the way it looks, level}].
 function mooringList(ship,S){
  const c=shipCenter(ship,S);return (ship?.parts||[]).filter(p=>p.k==='mooring'&&!p.surfaceUnplaced&&!S?.info?.[p.id]?.overlap).map(p=>{const a=(p.yaw||0)*Math.PI/180;return {id:p.id,p:p.c.map((v,i)=>+(v-c[i]).toFixed(1)),n:[+Math.cos(a).toFixed(4),0,+Math.sin(a).toFixed(4)]};});
@@ -28214,7 +28214,10 @@ function mouthWayOut(sh, m) {
  // the columns of the hull around a place: how near the nearest is (up to `far`), and how high and low those within `far` reach
  const look = (e, far) => { let near = far, top = -Infinity, bot = Infinity;const span = (v, h, d, k) => [Math.max(0, Math.floor((v - far + h) / d)), Math.min(k - 1, Math.floor((v + far + h) / d))], [i0, i1] = span(e[0], sh.hx, dx, sh.nx), [j0, j1] = span(e[2], sh.hz, dz, sh.nz);
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i * sh.nz + j;if (!(sh.top[k] >= sh.bot[k])) continue;const gx = Math.max(0, Math.abs(e[0] + sh.hx - (i + .5) * dx) - dx / 2), gz = Math.max(0, Math.abs(e[2] + sh.hz - (j + .5) * dz) - dz / 2), g = hyp(gx, gz);if (g > far) continue;near = Math.min(near, g);top = Math.max(top, sh.top[k]);bot = Math.min(bot, sh.bot[k]); }return {near, top, bot}; };
- const far = M * WAY.wall;let a = 0, room = WAY.least;for (let d = from; d < wall; d += 10) { const g = look(on(d), far).near;if (g > room + 1e-9) { room = g;a = d; }if (room >= far) break; }if (!a) return null;
+ const far = M * WAY.wall, own = RULES.exitD + Math.max(dx, dz);let a = 0;
+ // 2026-12-27 A wall as near as that with no room before it is the mouth's own surround, a cell or two of the height field further on (the Golan's slanting hangars, by how the cells fall): the gap is looked for past it.
+ for (;;) { let room = WAY.least;for (let d = from; d < wall; d += 10) { const g = look(on(d), far).near;if (g > room + 1e-9) { room = g;a = d; }if (room >= far) break; }if (a || wall >= own) break;from = wall;while (from < own && inside(from)) from += 20;wall = null;for (let d = from; d <= last; d += 20) if (inside(d)) { wall = d;break; }if (wall == null || wall <= from) break; }
+ if (!a) return null;
  const q = on(a), h = look(q, 2 * M), up = h.top + M + 10 - q[1], down = q[1] - h.bot + M + 10, s = up <= down ? 1 : -1, Y = Math.max(0, Math.min(up, down)), r = Math.min(WAY.bend, a, Y);if (!(Y > 0)) return null;
  const pts = [[...m.p]];for (let i = 0; i <= 6; i++) { const b = i / 6 * Math.PI / 2;pts.push(add(add(q, n, r * (Math.sin(b) - 1)), [0, s, 0], r * (1 - Math.cos(b)))); }pts.push(add(q, [0, s, 0], Y));
  const at = [0];for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + len(sub(pts[i], pts[i - 1])));return {pts, at, L: at[at.length - 1], out: [0, s, 0]};
