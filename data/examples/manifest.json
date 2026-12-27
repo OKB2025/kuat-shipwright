@@ -1441,12 +1441,12 @@
   },
   "nebula": {
    "combat": {
-    "sha256": "6ed6b78ac2407b160d7c84e67dae243b16350ba90bfdbb9ad07e21d0b67535f7"
+    "sha256": "9a68a3ff20739f4de9697545ee440d59cb7f28e0a86de60a465d486371a95569"
    },
    "design": {
-    "sha256": "9af0a769c1595676ef385d911690c626dfe8f26531d1cdfd04a647a7674f68be",
-    "jsonSha256": "ceee10889f8b31f261e3104247e1d139f22a4a356443309ed70a897cb44d9e25",
-    "blueprintSha256": "b85856583be0aff48d0c87aab0cb6c4114a18fee52a95f23d0a09cb03ec7359f"
+    "sha256": "07234e32df51f556a814dad7f85b236ad868d40226d5c57a010a17609bd88ec8",
+    "jsonSha256": "ac3799b9bab3e68b9d462c9a74b53adf85d510dc2e04e82c46ca383ddf99ff54",
+    "blueprintSha256": "1dd1cb9bfefb7378c0f18a809880a84950558112a8cd5032f0a9b592f1393d85"
    },
    "listing": {
     "name": "Nebula-class Star Destroyer",
@@ -1594,12 +1594,12 @@
   },
   "provocator": {
    "combat": {
-    "sha256": "64e617bdc2a540b05d61f7cfc3f8005bff8b0b97c28888fdcf3e04f8e42bfdf4"
+    "sha256": "e667b45551e863c5d1f426d087a78cc9858fb6f91da93926bf9bf5bb2092e3eb"
    },
    "design": {
-    "sha256": "88551d8c5fb6c1bf14e9c503e4184386c4348b8746c98292b96995372e178bfd",
-    "jsonSha256": "f5cd4705fddb13b944a8d48ace0b5a4f246f6b32493a0a318c1ba1d55b02f752",
-    "blueprintSha256": "2b799aec323618342cb547e546f4061ed8bd53752e320fa50f7174d5e13ffb5e"
+    "sha256": "808d6c456b489daeb4882e4d9e7fc51fd1266739f3202da537f5f3c521511ae0",
+    "jsonSha256": "3d922e385c0861072b70f915375c918881187240b4ffd4455025d5584cafc1e9",
+    "blueprintSha256": "8a90775808caf611531a0959689bc1bbd429206556c0112970731727a4e18e6d"
    },
    "listing": {
     "name": "Provocator-class Star Destroyer",
@@ -1653,12 +1653,12 @@
   },
   "republic_sd": {
    "combat": {
-    "sha256": "d9012504aa3809c8684ca8e65f2f972a968cbe095d56f83b8ba1cd9fa5e3a58d"
+    "sha256": "dcd1a877b3a40032ac32a9e7d1d895451ed69a031dc4bb7afd80e07d09e611a6"
    },
    "design": {
-    "sha256": "80a665d37d663831e07df7468c21ec88cf6fde90983789cef0abbc98212beae1",
-    "jsonSha256": "238eb49c1e29fb6bb45340d42aedde14b402fd7151ce3e5ad7eaadae82293303",
-    "blueprintSha256": "d97180f6f15a34a5036853c06f530ad6049978ab2099b93f87770868633d699c"
+    "sha256": "5e5d05f41bafcba239c7b04cba529a7b54fac62ba07d23ef6b7fdc1b2c27e863",
+    "jsonSha256": "d24836f067277c9be5e0af0db6aa8bae8547dd40fc011f26e2923b5b00b70411",
+    "blueprintSha256": "7d4b6131f8492610e1800a8841f93d1f84fe0b12c2ec01bb43fa4d55c5676a46"
    },
    "listing": {
     "name": "Republic-class Star Destroyer",
