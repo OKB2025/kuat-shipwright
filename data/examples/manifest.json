@@ -60,7 +60,7 @@
   },
   "acclamator": {
    "combat": {
-    "sha256": "4fcc746f5c9a8e67714a3931bdc5bb054819ae2a73a9f231e65bf06499ae6a2e"
+    "sha256": "7a7bef9f9d642bc4ed40320a54e849680e0f10d362ead5a64078c8b0c6e343c5"
    },
    "design": {
     "sha256": "85ccb6658558783006cc26d1a40a544db39b5be51cb88e522faa0c0efd3c6cc1",
@@ -938,7 +938,7 @@
   },
   "golan_m3185": {
    "combat": {
-    "sha256": "751d203be3c5af9a2c68dc3a8b12b8ceb195b11494dd0c4980d06a1b2907e759"
+    "sha256": "4ed9c8d7fb5b2406574a9b33c5fda3b61ed16d0a3cbb9ab0cb0bffeba8bfa200"
    },
    "design": {
     "sha256": "e2ffaff5a49b9a771d2d72e07296465734f28229b9d606fca73600daf1d56253",
