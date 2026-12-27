@@ -22,6 +22,12 @@ test('every bundled design is listed once, under the kind and faction its own fi
  for(const [k,l] of Object.entries(L)){assert.equal(at[k].length,1,k+' listed once');assert.match(at[k][0],l.vehicle?/^地上兵器/:l.craft?/^(スターファイター|シャトル・輸送艇)/:/^艦艇/,k);assert.ok(at[k][0].endsWith(run(`foldFaction(${JSON.stringify(l.faction)})`)),k+' '+at[k][0]);}
  assert.match(at.at_te[0],/地上兵器 > 銀河共和国/,'a vehicle two armies used is under the faction of its design');assert.match(at.lambda_shuttle[0],/^シャトル・輸送艇/);assert.match(at.x_wing_remodel[0],/^スターファイター > 反乱同盟/);assert.match(at.at_rt[0],/^地上兵器/,'a small vehicle whose class reads スターファイター');
 });
+// 2026-12-27 (user's report by way of the channel: DSD1, LM-432, OG-9, AT-RT and BARC read スターファイター): the class went by the length of the hull alone.
+test('the class shown beside a vehicle or a small craft is the one its design was started as',()=>{
+ for(const [k,l] of Object.entries(L)){if(l.vehicle)assert.equal(l.cls,'車両',k);else if(l.craft){const id=run(`(()=>{const e=exampleOf(${JSON.stringify(k)});return e.kind;})()`);if(id==='fighter')assert.equal(l.cls,'スターファイター',k);}}
+ for(const k of ['jv7_shuttle','lambda_shuttle','theta_barge'])assert.match(L[k].cls,/^小型艇/,k);
+ run('savedIds=new Set()');assert.equal(run(`savedClassText({id:'z',cls:'ウォーカー／スターファイター',classId:'vehicle'})`),'ウォーカー／車両','a record from before reads right too');assert.equal(run(`savedClassText({id:'z',cls:'迎撃機／スターファイター',classId:'starfighter'})`),'迎撃機／スターファイター');
+});
 test('a design added later goes under its heading by its listing alone',()=>{
  const rows=JSON.parse(run(`JSON.stringify(foldRows([{kind:'ground',faction:'empire',html:'a'},{kind:'ship',faction:'u_guard',html:'b'},{kind:'ship',faction:'rebel',html:'c'},{kind:'ship',faction:'any',html:'d'},{kind:'ship',faction:'empire',html:'e'}]).map(r=>[r.html,...r.path]))`));
  assert.deepEqual(rows,[['e','艦艇','銀河帝国'],['c','艦艇','反乱同盟'],['b','艦艇','全陣営'],['d','艦艇','全陣営'],['a','地上兵器','銀河帝国']]);
@@ -30,7 +36,7 @@ test('a design added later goes under its heading by its listing alone',()=>{
 test('headings count their designs, start closed, show the chosen one, and keep what the player opened',()=>{
  reset();const kinds=run('JSON.stringify(EXAMPLES.map(e=>e.kind))'),n=JSON.parse(kinds).filter(k=>k==='ground').length;let html=run('titleLoadHTML()');
  assert.equal(count(html,/<details class="dfold" open/g),0);assert.match(html,new RegExp('<summary data-fold="examples/地上兵器"><b>地上兵器</b><span class="fold-n">'+n+'</span>'));
- run(`ship={reference:'imperial',name:exampleOf('at_te').name}`);html=run('titleLoadHTML()');assert.equal(count(html,/<details class="dfold" open/g),2,'its kind and its faction');assert.match(html,/<i>選択中<\/i><span>AT-TE/);assert.match(html,/data-title-example="at_te" aria-current="true"/);assert.equal(count(html,/aria-current/g),1);
+ run(`ship={saveId:'fresh',reference:'imperial',name:exampleOf('at_te').name}`);html=run('titleLoadHTML()');assert.equal(count(html,/<details class="dfold" open/g),2,'its kind and its faction');assert.match(html,/<i>選択中<\/i><span>AT-TE/);assert.match(html,/data-title-example="at_te" aria-current="true"/);assert.equal(count(html,/aria-current/g),1);
  run(`foldRemember('examples/地上兵器',false);foldRemember('examples/艦艇',true);foldState=null;`);html=run('titleLoadHTML()');
  assert.match(html,/<details class="dfold"><summary data-fold="examples\/地上兵器">/,'closed by the player, though the chosen design is in it');
  run(`ship={reference:'imperial',name:exampleOf('tector').name}`);assert.match(run('titleLoadHTML()'),/data-title-example="tector" aria-current="true"/,"the example is told by its name: Tector's file carries another reference");

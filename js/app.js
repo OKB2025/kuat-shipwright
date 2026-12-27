@@ -4461,12 +4461,14 @@ function prepareSavedCombat(design) {
   if (typeof YardEngineClient === 'undefined' || !design) return [];
   return [false, true].map(trial => YardEngineClient.request('fleet', {design, trial, prepareOnly: true}).catch(() => null));
 }
+// A craft's or a vehicle's class as the design screen names it: S.cls goes by the hull alone, so a small walker and a long shuttle were saved as スターファイター.
+function savedCraftClass(cls, len) { return (S.cls.roleText || S.cls.role) + '／' + (C.shipClassFor?.(len, cls)?.name || S.cls.name); }
 async function completePendingSave() {
   const p = pendingSave; if (!p || !ship || !S) return false;
   if (ship.saveId !== p.id || eng.gen !== p.gen) { if (ship.saveId !== p.id || eng.gen > p.gen) pendingSave = null; return false; }
   if (eng.statsGen !== p.gen || eng.adoptedGen !== p.gen || C.placementDraftStatus?.(ship)?.ready === false) return false;
   pendingSave = null;
-  const rec = {...p.rec, cls: (S.cls.roleText || S.cls.role) + '／' + S.cls.name, len: Math.round(S.hullLen)}; rec.classId = ship.shipClass === 'vehicle' ? 'vehicle' : C.shipClassFor?.(rec.len, ship.shipClass)?.id; delete rec.provisional;
+  const rec = {...p.rec, cls: (S.cls.roleText || S.cls.role) + '／' + S.cls.name, len: Math.round(S.hullLen)}; rec.classId = ship.shipClass === 'vehicle' ? 'vehicle' : C.shipClassFor?.(rec.len, ship.shipClass)?.id; if (S.cls.craft || rec.classId === 'vehicle') rec.cls = savedCraftClass(ship.shipClass, rec.len); delete rec.provisional;
   try { await Store.save(rec); if (!$('#sheet').hidden) renderSaves(); } catch (e) { console.warn('saved design not finished', e?.message); }
   prepareSavedCombat(p.design);
   return true;
@@ -4484,6 +4486,7 @@ async function saveCurrent() {
     // (faction: its 所属陣営, read by the fleet screens without unpacking the design; FACTION-001)
     const rec = {id, kind: 'ship', name: design.name, savedAt: Date.now(), cls: provisional?(stage?.failed?.length?'計算失敗':'計算中'):(S.cls.roleText || S.cls.role) + '／' + S.cls.name, len: Math.round(provisional?(typeof autosaveShipLength==='function'?autosaveShipLength():design.designEnvelope?.L??design.hull?.L??0):S.hullLen), faction: design.faction || 'any', ...(provisional?{provisional:true}:{})};
     rec.classId = design.shipClass === 'vehicle' ? 'vehicle' : C.shipClassFor?.(rec.len, design.shipClass)?.id;// the class it is listed by, from the length already here: saving measures no geometry
+    if (!provisional && (S.cls.craft || rec.classId === 'vehicle')) rec.cls = savedCraftClass(design.shipClass, rec.len);
     const data = await pack(design);
     if (data.length > 2000000) throw new Error('設計が大きすぎて保存できません。書き出しを使ってください。');
     const where = await Store.save({...rec, data});
@@ -4510,7 +4513,7 @@ async function renderSaves() {
   $('#saveWhere').textContent = Store.ready ? where : '保存先を確認中…';
   let list = [];
   try { list = await savedKindsReady(await Store.list()); } catch (e) { box.innerHTML = '<p class="muted">一覧を読めませんでした。</p>'; return; }
-  box.innerHTML = list.length ? savedFoldHTML(list, r => `<li${savedNow(r) ? ' aria-current="true"' : ''}><div><b>${esc(r.name)}</b><span>${esc(classWord(r.cls))}・${fLen(r.len || 0)}・${new Date(r.savedAt).toLocaleString(I18N?.locale||'ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</span></div><button type="button" class="btn sm" data-load="${esc(r.id)}">開く</button><button type="button" class="btn sm ghost" data-del="${esc(r.id)}">${delConfirm === r.id ? '本当に削除' : '削除'}</button></li>`, savedNow) : '<p class="muted">保存した設計はまだありません。</p>';
+  box.innerHTML = list.length ? savedFoldHTML(list, r => `<li${savedNow(r) ? ' aria-current="true"' : ''}><div><b>${esc(r.name)}</b><span>${esc(savedClassText(r))}・${fLen(r.len || 0)}・${new Date(r.savedAt).toLocaleString(I18N?.locale||'ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</span></div><button type="button" class="btn sm" data-load="${esc(r.id)}">開く</button><button type="button" class="btn sm ghost" data-del="${esc(r.id)}">${delConfirm === r.id ? '本当に削除' : '削除'}</button></li>`, savedNow) : '<p class="muted">保存した設計はまだありません。</p>';
   renderRefGrid();
   const exBox = $('#exampleSaves'); if (!exBox) return;
   const examples = (await LocalExamples.list()).sort((a, b) => (a.len || 0) - (b.len || 0)), total = LocalExamples.rows().length;
@@ -6437,7 +6440,7 @@ function start(hot) {
       // the user's finished saved designs are prepared in the background like the examples (first, as they are the ones the
       // user fields). The engine's build cache is per release, so without this each update rebuilt them when first fielded.
       const savedItems=await savedDesignPreloadItems().catch(()=>[]);
-      window.KSPreload=KSAssetCache.createPreloader({keys:[...savedItems,...EXAMPLES.map(e=>e.key)],createWorker:()=>boot.createBackgroundWorker(),busy:()=>preloadBusy(),onProgress:s=>{
+      window.KSPreload=KSAssetCache.createPreloader({keys:[...savedItems,...[...EXAMPLES].sort((a,b)=>!!a.vehicle-!!b.vehicle)/* 2026-12-27 the ground vehicles after the ships and craft */.map(e=>e.key)],createWorker:()=>boot.createBackgroundWorker(),busy:()=>preloadBusy(),onProgress:s=>{
         preparation=s;mark(s.phase==='preparing');window.dispatchEvent(new CustomEvent('ks-preload-progress',{detail:s}));preparationStatus();
       }});
     }
@@ -6479,7 +6482,10 @@ const exampleOf = key => EXAMPLES.find(e => e.key === key);
 // read スターファイター, so such a record is opened once to see (savedKindsReady; the record itself is left as it is).
 const savedKindSeen = new Map(), savedKindKey = r => r.id + '@' + r.savedAt, savedKindUnsure = r => !r.classId && !r.example && /スターファイター$/.test(r.cls || '');
 const savedKind = r => r.classId ? kindOfClass(r.classId) : exampleOf(r.example)?.kind || savedKindSeen.get(savedKindKey(r)) || (/車両$/.test(r.cls || '') ? 'ground' : /スターファイター$/.test(r.cls || '') ? 'fighter' : /小型艇/.test(r.cls || '') ? 'shuttle' : 'ship');
-async function savedKindsReady(list) { for (const r of list) if (savedKindUnsure(r) && !savedKindSeen.has(savedKindKey(r))) { let k = 'fighter'; try { k = kindOfClass((await unpack(r.data)).shipClass); } catch (e) { /* an unreadable record stays listed by its class */ } savedKindSeen.set(savedKindKey(r), k === 'ship' ? 'fighter' : k); } return list; }
+// (its class as the lists read it, records from before 2026-12-27 too)
+const savedClassText = r => { const k = savedKind(r), t = classWord(r.cls); return k === 'ground' || k === 'shuttle' ? t.replace(/スターファイター$/, k === 'ground' ? '車両' : '小型艇（シャトル・揚陸艇）') : t; };
+let savedIds = new Set();// the saves as last listed: every opened design has a saveId, only these are saved
+async function savedKindsReady(list) { savedIds = new Set(list.map(r => r.id)); for (const r of list) if (savedKindUnsure(r) && !savedKindSeen.has(savedKindKey(r))) { let k = 'fighter'; try { k = kindOfClass((await unpack(r.data)).shipClass); } catch (e) { /* an unreadable record stays listed by its class */ } savedKindSeen.set(savedKindKey(r), k === 'ship' ? 'fighter' : k); } return list; }
 // rows {kind, faction, html, on} → the same rows by kind and faction with their headings (path): the kind is left out of a list that holds one kind alone. first: this faction leads.
 // lead: a heading over them all, with kind and faction joined under it, so no list goes deeper than two.
 function foldRows(rows, {first = null, lead = []} = {}) {
@@ -6509,7 +6515,7 @@ function foldHTML(id, rows, wrap = h => `<div class="ref-grid">${h}</div>`, {fin
   return rows.length ? level(rows, 0, id) : '';
 }
 const savedFoldHTML = (list, li, on) => foldHTML('saved', foldRows(savedRows(list, li, on)), h => `<ul class="saves">${h}</ul>`);
-const savedNow = r => !!ship && ship.saveId === r.id, exampleNow = key => !!ship && !ship.saveId && ship.name === exampleOf(key)?.name/* a design's reference is not its key: Tector's is imperial */;
+const savedNow = r => !!ship && ship.saveId === r.id, exampleNow = key => !!ship && !savedIds.has(ship.saveId) && ship.name === exampleOf(key)?.name/* a design's reference is not its key: Tector's is imperial */;
 const exampleRows = html => EXAMPLES.filter(e => !e.craft || CRAFT_OPEN).map(e => ({kind: e.kind, faction: e.faction, name: e.name, on: exampleNow(e.key), html: html(e)}));
 // The same headings in a drop-down: a flat <optgroup> per heading, its path kept for the folded list that opens in place of the browser's own (foldPick).
 function foldOptions(rows) {
@@ -6651,7 +6657,7 @@ async function renderTitleSaves() {
   const box = $('#titleSaves'); if (!box) return;
   let list = [];
   try { list = await savedKindsReady(await Store.list()); } catch (e) { box.innerHTML = '<p class="muted">一覧を読めませんでした。</p>'; return; }
-  box.innerHTML = list.length ? savedFoldHTML(list, r => `<li${savedNow(r) ? ' aria-current="true"' : ''}><div><b>${esc(r.name)}</b><span>${esc(classWord(r.cls))}・${fLen(r.len || 0)}・${new Date(r.savedAt).toLocaleString(I18N?.locale||'ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</span></div><button type="button" class="btn sm" data-title-saved="${esc(r.id)}">開く</button></li>`, savedNow) : '<p class="muted">保存した設計はまだありません。</p>';
+  box.innerHTML = list.length ? savedFoldHTML(list, r => `<li${savedNow(r) ? ' aria-current="true"' : ''}><div><b>${esc(r.name)}</b><span>${esc(savedClassText(r))}・${fLen(r.len || 0)}・${new Date(r.savedAt).toLocaleString(I18N?.locale||'ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</span></div><button type="button" class="btn sm" data-title-saved="${esc(r.id)}">開く</button></li>`, savedNow) : '<p class="muted">保存した設計はまだありません。</p>';
 }
 function titleStartNew() {
   const t = titleState, P = C.HULLS[t.hull] || C.HULLS.wedge;
