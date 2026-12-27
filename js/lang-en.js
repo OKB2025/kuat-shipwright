@@ -13527,6 +13527,8 @@ Object.assign(root.KS_EN.terms,{
 (function(root){
  Object.assign(root.KS_EN.messages,{
  "離陸": "Take Off",
+ "出す": "Extend",
+ "アクラメイターI級 強襲揚陸艦 R80": "Acclamator I-class Assault Ship R80",
  "{0} 本": "{0}",
  "{0}：{1}が着陸し、ランプを下ろした": "{0}: {1} has landed and lowered its ramps",
  "{0}：{1}が立てる平らな場所がない。揚陸艇だけで降ろす": "{0}: no level ground for {1} to stand on; its landing craft go down alone",
