@@ -53,7 +53,7 @@ test('in a battle a ship weighs the vehicles it carries, and its own manifest st
 test('the panel shows the vehicles and their supplies, in English too, and takes figures made before them',()=>{
  const vm=require('node:vm'),cx=vm.createContext({navigator:{language:'en-US'}});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),a=app.indexOf('let plannedSaves=null;'),b=app.indexOf('function plannedEdit(',a),jp=/[぀-ヿ㐀-鿿]/;assert.ok(a>0&&b>a);
- vm.runInContext(`const C=Core,esc=s=>String(s),num=(v,d)=>Number(v).toFixed(d||0),fMass=t=>Number(t).toFixed(1)+' t',ja=v=>String(Math.round(v));var ship,S;`+app.slice(a,b),cx);
+ vm.runInContext(`const C=Core,esc=s=>String(s),num=(v,d)=>Number(v).toFixed(d||0),fMass=t=>Number(t).toFixed(1)+' t',ja=v=>String(Math.round(v));var ship,S;const savedFoldOptions=(l,f)=>l.map(f).join(''),foldPick=s=>s;`+app.slice(a,b),cx);
  const s=C.newShip({L:600,W:200,H:100},'T');s.plannedGround=C.normalizeGroundForces([{kind:'troops',name:'A',count:100,heavy:[{name:'AT-AT',dims:[20,7,22],count:4},{name:'Tank',dims:[8,4,3],count:2},{name:'Own',dims:[8,4,3],massT:30,count:1}]},{kind:'droids',name:'B',count:50}]);
  const S=C.computeStats(s);assert.equal(S.plannedLoadT,S.planned.addT);near(S.planned.full.massT,S.mass,1e-6*S.mass);cx.ship=s;cx.S0=S;vm.runInContext('ship=globalThis.ship;S=S0;',cx);
  const html=vm.runInContext('plannedLoadHTML()',cx);for(const w of ['地上車両の重さと補給物資','18188.9 t','72755.6 t','作例「AT-AT」','入力した値','車両とドロイドの予備部品'])assert.ok(html.includes(w),w);assert.match(html,/推定（大きさの近い作例/);
