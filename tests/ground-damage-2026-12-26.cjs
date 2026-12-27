@@ -155,4 +155,6 @@ test('a landing that waits for the records does not break into what the player h
 test('records that do not come, or are of another design, are asked for again', async () => {
  let dead = true, run = waiting(url => dead ? new Promise(() => {}) : Promise.resolve(record(url)));run('gdBodies()');await run('go(29000)');run('gdBodies()');assert.equal(run('asked.length'), 2);await run('go(2000)');dead = false;run('gdBodies()');await run('go(50)');assert.deepEqual(plain(run('[asked.length, bodies]')), [4, ['at_at', 'at_st']]);
  let old = true;run = waiting(async url => old && /at_st/.test(url) ? {...record(url), blueprintSha256: 'old'} : record(url));run('gdBodies()');await run('go(50)');assert.deepEqual(plain(run('bodies')), ['at_at']);old = false;run('gdBodies()');await run('go(50)');assert.deepEqual(plain(run('bodies')), ['at_at', 'at_st']);
+ // 2026-12-27 A record of a form that this page does not know (the files are of a later version than the page): the battle begins without it, by hit points.
+ run = waiting(async url => ({...record(url), v: 3}));run("msLandingStart('x', false)");await run('go(50)');assert.deepEqual(plain(run('[made, bodies]')), [[['x', false]], []]);
 });

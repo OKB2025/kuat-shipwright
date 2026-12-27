@@ -21,12 +21,20 @@ test('a record weighs a megabyte at most, and those of a battle five', () => {
 });
 
 test('all that a shot can strike on the design is in its record, each plate with its volume', () => {
- const k = 'chariot_lavr_turret', rec = parse(text(k, 'battle.json.gz')), d = C.deserialize(parse(text(k, 'design.json.gz')));C.remount(d, {keepFitPose: true});C.syncCompartments(d);
+ for (const [k, shells] of [['chariot_lavr_turret', 1], ['at_st', 0]]) {
+ const rec = parse(text(k, 'battle.json.gz')), d = C.deserialize(parse(text(k, 'design.json.gz')));C.remount(d, {keepFitPose: true});C.syncCompartments(d);
  const S = C.computeStats(d), p = C.fleetProfile(S, d.name, d), now = C.vehicleBattleRecord(d, S);assert.ok(JSON.stringify(now) === JSON.stringify({profile: rec.profile, V: rec.V}), 'it is of the present design and rules')/* no deepEqual: the picture of so long a difference takes all the memory there is */;
- assert.ok(rec.profile.surface.shells.length > 5 && rec.profile.surface.skins.length > 5, 'it has bodies that are armor themselves, and faces without plating');
- const body = C.vehicleBody(rec), area = q => { const m = {};for (const f of q.surface.patches) if (f.exposed && f.triangles) for (let i = 0; i < f.triangles.length; i += 9) m[f.host] = (m[f.host] || 0) + tri(f.triangles, i);return m; }, a = area(p), b = area(body);
+ assert.equal(rec.profile.surface.shells.length > 5, !!shells, 'bodies that are armor themselves');if (shells) assert.ok(rec.profile.surface.skins.length > 5, 'faces without plating');
+ const body = C.vehicleBody(rec), area = q => { const m = {};for (const f of q.surface.patches) if (f.exposed && f.triangles) for (let i = 0; i < f.triangles.length; i += 9) m[f.host + ' ' + (f.armor?.thickness || 0).toPrecision(5)] = (m[f.host + ' ' + (f.armor?.thickness || 0).toPrecision(5)] || 0) + tri(f.triangles, i);return m; }/* m2 open to view, by body and thickness */, a = area(p), b = area(body);
  assert.deepEqual(Object.keys(b).sort(), Object.keys(a).sort());for (const h in a) assert.ok(b[h] > a[h] * .9999 - 2e-3/* a face of which another body covers a part is in the record as it was built */, `${h}: ${b[h]} of ${a[h]} m2`);
+ const plated = q => [...new Set(q.surface.patches.filter(f => f.armor?.thickness > 0).map(f => f.host))].sort();assert.deepEqual(plated(body), plated(p), 'the bodies that have plating, also those whose plating is all covered');
  const A = C.combatPlates(p).byId, B = C.combatPlates(body).byId;assert.deepEqual([...B.keys()].sort(), [...A.keys()].sort());for (const [id, r] of A) { const q = B.get(id);assert.equal(q.sec, r.sec, id);assert.equal(q.what, r.what);for (const f of ['vol', 'dens']) assert.ok(Math.abs(q[f] - r[f]) <= 1e-5 * r[f], `${id} ${f}: ${q[f]}, ${r[f]}`); }
+ }
+});
+
+test('a body that is armor itself has its plate where hardly a sliver of it is open to view', () => {
+ const rec = parse(text('dsd1', 'battle.json.gz')), armor = {material: 'standard', thickness: .1, vol: 2};rec.profile.surface.shells.push(parse(JSON.stringify({host: 'sliver', body: '装甲', at: [0, 0, 0], armor, n: [], T: []})));
+ const r = C.combatPlates(C.vehicleBody(rec)).byId.get('sliver:body');assert.equal(r?.vol, 2);
 });
 
 test('the face is found at every place that is struck, and it is one of its own plane', () => {
