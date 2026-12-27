@@ -2938,7 +2938,7 @@ function placeEditorFit(k,p,n,ped,mirror,options) {
   // Command pods retain their separate compartment-validation path.
   if(ship?._client&&ship.parts.some(q=>C.isHullStructure?.(q)&&!editorHullReady(q)))return {err:'形状を計算中…'};
   const model = C.FITS[k]?.window ? ship : editorMountShip();
-  try { const r = C.placeFit(model,k,p,n,ped,mirror,options), template = activeTemplate('fits', k);if(r?.fit)for(const f of [r.fit,model.fits.find(q=>q.id===r.fit.tw)])if(f&&typeof techGenFresh==='function')techGenFresh('fits',f,template);/* 2026-12-27 */return r; }
+  try { const r = C.placeFit(model,k,p,n,ped,mirror,options), template = typeof activeTemplate === 'function' ? activeTemplate('fits', k) : null;if(r?.fit)for(const f of [r.fit,model.fits.find(q=>q.id===r.fit.tw)])if(f&&typeof techGenFresh==='function')techGenFresh('fits',f,template);/* 2026-12-27 */return r; }
   finally { ship.nextId = Math.max(ship.nextId || 1,model.nextId || 1); }
 }
 function editorRayEnv(o, d, opts = {}) {
@@ -5823,7 +5823,8 @@ function designUIMetrics(){
  const open=designMetricsOpen();el.dataset.open=open?'1':'0';
  const head=`<p role="status" class="dm-head"><button type="button" data-dmtoggle aria-expanded="${open}" aria-controls="designMetrics" title="${esc(T(open?'性能表を畳む':'性能表を開く'))}"><b>${T('性能表')}</b><span>${failed?T('計算失敗'):pending?T('計算中'):T('最新確定')}</span><i class="dm-car" aria-hidden="true">${open?'▾':'▸'}</i></button></p>`;
  if(!open){el.innerHTML=head;return;}
- el.innerHTML=`${head}<div><dt>${T('全長')}</dt><dd>${S?.dims?fLen(S.dims[0]):'—'}</dd></div>${(S?.generation??C.shipGeneration(ship))?`<div data-design-metric="generation"><dt>${T('艦の世代')}</dt><dd title="${esc(techGenName(S?.generation??C.shipGeneration(ship)))}">${T(`第${S?.generation??C.shipGeneration(ship)}世代`)}</dd></div>`:''}<div><dt>${T('質量')}</dt><dd>${S?fMass(S.mass):'—'}</dd></div><div><dt>${T('出力')}</dt><dd>${M?fW(M.power):'—'}</dd></div><div><dt>${T('最大加速')}</dt><dd>${M?fG(M.accelG):'—'}</dd></div><div data-design-metric="equipment-heat"><dt title="${esc(heatTitle)}" aria-label="${esc(T('設備最大発熱量（1秒あたり）'))}">${T('設備最大発熱 /秒')}</dt><dd>${thermal?.equipmentMaxHeatW!=null?fW(thermal.equipmentMaxHeatW):'—'}</dd></div><div data-design-metric="rejection-capacity"><dt title="${esc(rejectionTitle)}" aria-label="${esc(T('排熱能力（1秒あたり）'))}">${T('排熱能力 /秒')}</dt><dd>${thermal?.rejectionCapacityW!=null?fW(thermal.rejectionCapacityW):'—'}</dd></div>`/* 2026-12-07 Q-20: the compact combat power-split bar is gone with the estimate */;
+ const gen=S?.generation??(typeof ship!=='undefined'&&ship?C.shipGeneration(ship):0);/* 2026-12-27 */
+ el.innerHTML=`${head}<div><dt>${T('全長')}</dt><dd>${S?.dims?fLen(S.dims[0]):'—'}</dd></div>${gen?`<div data-design-metric="generation"><dt>${T('艦の世代')}</dt><dd title="${esc(techGenName(gen))}">${T(`第${gen}世代`)}</dd></div>`:''}<div><dt>${T('質量')}</dt><dd>${S?fMass(S.mass):'—'}</dd></div><div><dt>${T('出力')}</dt><dd>${M?fW(M.power):'—'}</dd></div><div><dt>${T('最大加速')}</dt><dd>${M?fG(M.accelG):'—'}</dd></div><div data-design-metric="equipment-heat"><dt title="${esc(heatTitle)}" aria-label="${esc(T('設備最大発熱量（1秒あたり）'))}">${T('設備最大発熱 /秒')}</dt><dd>${thermal?.equipmentMaxHeatW!=null?fW(thermal.equipmentMaxHeatW):'—'}</dd></div><div data-design-metric="rejection-capacity"><dt title="${esc(rejectionTitle)}" aria-label="${esc(T('排熱能力（1秒あたり）'))}">${T('排熱能力 /秒')}</dt><dd>${thermal?.rejectionCapacityW!=null?fW(thermal.rejectionCapacityW):'—'}</dd></div>`/* 2026-12-07 Q-20: the compact combat power-split bar is gone with the estimate */;
 }
 function designUISchedulePreview(){
  cancelAnimationFrame(designUI.previewFrame);designUI.previewFrame=requestAnimationFrame(()=>{
