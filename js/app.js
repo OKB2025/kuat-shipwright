@@ -4966,7 +4966,7 @@ const FIT_TEMPLATE_KEYS = ['width', 'boreM', 'barrelM', 'rateHz', 'nozzle', 'ion
 function templateFor(it, list) { const data = JSON.parse(JSON.stringify(it, (k, v) => k.startsWith('_') ? undefined : v)); for (const k of TEMPLATE_SKIP) delete data[k]; if (data.motion) { delete data.motion.members;/* 2026-12-24 the next joint turns as far, but moves its own parts */ if (!Object.keys(data.motion).length) delete data.motion; } if (list === 'parts' && C.CAPSULE_KINDS.has(it.k) && Array.isArray(data.room)) { delete data.room; delete data.length; delete data.dir; data.capsuleFromRoom = true; } return {list, k: it.k, equipmentId: list === 'parts' ? (C.equipmentSpec(it)?.id || null) : null, data, ...(data.motion && it.k === 'actuator' ? {axis: C.structFrame(it).up} : {})}; }
 function activeTemplate(list, k) { const t = st.template; if (!t || t.list !== list || t.k !== k) return null; if (list === 'parts' && (t.equipmentId || null) !== (activeEquipment()?.id || null)) return null; return t; }
 function carryToPlace() {
-  const it = selItem(); if (!it || !st.sel) return; const list = st.sel.list;
+  const it = selItem(); if (!it || !st.sel) return; const list = st.sel.list; if (typeof listPresetSet === 'function') listPresetSet(null);
   if (list === 'parts' && !ship.parts.includes(it)) return;
   if (list === 'parts' && it.k === C.OBSOLETE_PART) { toast('廃止部品は新しく設置できません'); return; }/* a stand-in only replaces what a saved design held */
   st.template = templateFor(it, list);
@@ -4990,8 +4990,19 @@ function carryToPlace() {
 }
 // 2026-11-24 Aircraft lasers are cylinders whose bore, length and rate of fire the player sets (user「航空レーザーは円柱部品でユーザーが
 // 口径と長さと連射速度を決める形に」): the next one placed takes the drawer's settings; a selected one is edited in place.
-function craftLaserOptions(k=curFit()){const g=C.CRAFT_LASER_GEOMETRY?.[k];if(!g)return {};const q=st.craftLaser?.[k]||{};return {boreM:q.boreM??g.bore,barrelM:q.barrelM??g.length,rateHz:q.rateHz??1,...(q.nozzle==='track'&&C.FITS[k]?.fixed?{nozzle:'track'}:{}),...(q.ionBoxM3>0?{ionBoxM3:q.ionBoxM3}:{})};}
-function applyCraftLaserOptions(f){if(!f||!C.CRAFT_LASER_GEOMETRY?.[f.k])return;const o=craftLaserOptions(f.k);for(const q of linkedItems('fits',f)){Object.assign(q,o);if(!o.nozzle)delete q.nozzle;if(!(o.ionBoxM3>0))delete q.ionBoxM3;}}
+// 2026-12-27 An entry of the parts list that is a part with its settings made (Core LIST_PRESETS) sets what the next one placed starts with; picking an ordinary entry gives a gun's own settings back.
+st.listPreset=null;st.gunPlain=null;
+function listPresetSet(id){
+ const was=C.listPreset?.(st.listPreset),q=id?C.listPreset?.(id):null;if(was?.fit){st.craftLaser={...(st.craftLaser||{})};if(st.gunPlain)st.craftLaser[was.k]=st.gunPlain;else delete st.craftLaser[was.k];}
+ st.listPreset=q?.id||null;st.gunPlain=null;if(q?.fit){st.gunPlain=st.craftLaser?.[q.k]||null;st.craftLaser={...(st.craftLaser||{}),[q.k]:C.listPresetPart(q.id)};delete st.craftLaser[q.k].k;}return q;
+}
+function listPresetPick(id){
+ const q=listPresetSet(id);if(!q)return;st.equipmentId=null;st.sel=null;st.tab='mod';
+ if(q.fit){st.template=null;st.group='weapons';st.fit=q.k;st.weaponEntity='fit';st.fitTool='place';if(C.weaponWallOnly?.(st.fit))st.weaponMount='auto';}
+ else{const data=C.listPresetPart(id);delete data.k;st.group=C.PARTS[q.k].group;st.part=q.k;st.weaponEntity='part';st.partTool='place';st.structWing=null;if(q.k==='struct'){st.structForm='box';st.structPlate=false;delete st.skinAsset;}st.template={list:'parts',k:q.k,equipmentId:null,data};}
+}
+function craftLaserOptions(k=curFit()){const g=C.CRAFT_LASER_GEOMETRY?.[k];if(!g)return {};const q=st.craftLaser?.[k]||{};return {boreM:q.boreM??g.bore,barrelM:q.barrelM??g.length,rateHz:q.rateHz??1,...(q.nozzle==='track'&&C.FITS[k]?.fixed?{nozzle:'track'}:{}),...(q.ionBoxM3>0?{ionBoxM3:q.ionBoxM3}:{}),...(q.fire?{fire:{...q.fire}}:{})/* 2026-12-27 of an entry of the parts list (Core LIST_PRESETS) */};}
+function applyCraftLaserOptions(f){if(!f||!C.CRAFT_LASER_GEOMETRY?.[f.k])return;for(const q of linkedItems('fits',f)){const o=craftLaserOptions(f.k);Object.assign(q,o);if(!o.nozzle)delete q.nozzle;if(!(o.ionBoxM3>0))delete q.ionBoxM3;}}
 // 2026-11-26 A launcher's magazine and a bomb bay's form (user decisions 2026-11-25/26).
 function craftMagazineHTML(f){const m=C.craftMagazine(ship,f,[]),want=C.craftMagazineWant(f);return `<div class="pgroup" data-craft-magazine><h4>${esc(T('弾薬庫（発射器の後ろ）'))}</h4><label class="field-label">${esc(T('弾薬庫に入れる数'))} <output data-magazine-out>${num(want)} ${esc(T('発'))}</output><input type="range" data-magazine min="0" max="${C.CRAFT_BAY.magazineMax}" step="1" value="${want}"></label><p class="note" data-magazine-note>${esc(craftMagazineNote(m))}</p><p class="note">${esc(T('発射器そのものは1発ぶんです。残りは発射器の真後ろから、構造物の中に自動で作られる弾薬庫に入ります。真後ろの次は左右・上下へ均等に広がり、入らない側のぶんは反対側へ回ります。'))}</p></div>`;}
 function craftMagazineNote(m){return m.got<m.want?`${T('発射器 1 発＋弾薬庫')} ${num(m.got)} ${T('発')}（${num(m.want)} ${T('発ぶんのうち、構造物に入るのは')} ${num(m.got)} ${T('発ぶん')}）`:`${T('発射器 1 発＋弾薬庫')} ${num(m.got)} ${T('発')}`;}
@@ -4999,7 +5010,7 @@ function bombBayFormHTML(p){const ring=p.bayRing===true,box=C.bombBayBox?C.bombB
 function craftLaserHTML(part){
  const g=C.CRAFT_LASER_GEOMETRY?.[part?.k],Y=C.CRAFT_LASER_YIELD;if(!g)return '';const selected=st.tab==='edit'&&st.sel?.list==='fits'&&selItem()?.k===part.k?selItem():null,src=selected||{k:part.k,...craftLaserOptions(part.k)},r=craftLaserRuleHeat(src);if(!r)return '';
  const slider=(key,label,min,max,step,v,fmt)=>`<label class="field-label">${esc(T(label))} <output data-claser-out="${key}">${esc(fmt(v))}</output><input type="range" data-claser="${key}" min="${min}" max="${max}" step="${step}" value="${v}"></label>`;
- return `<div class="pgroup" data-craft-laser><h4>${esc(T('レーザー砲身（円柱）'))}</h4>${C.FITS[part.k]?.fixed&&!(src.ionBoxM3>0)/* 2026-11-27 user「イオン砲はノズルの対象外で」 */?`<label class="field-label">${esc(T('ノズル'))}<select data-claser-nozzle><option value=""${r.nozzle?'':' selected'}>${esc(T('そのまま（連射できる）'))}</option><option value="track"${r.nozzle==='track'?' selected':''}>${esc(T('追尾ノズル（Xウイング型）'))}</option></select></label>`:''}${slider('boreM','口径（内径）',Y.minBore,Y.maxBore,.005,r.boreM,v=>num(v,3)+' m')}${slider('barrelM','長さ',.2,C.CRAFT_LASER_YIELD.maxBarrel,.05,r.barrelM,v=>num(v,2)+' m')}<p class="note" data-claser-rate>${esc(T('連射は最大 4 発/秒（どの機体も同じ）。実際の速さは、エンジンに回した残りの電力で決まります。スロットルを戻すほど速く撃てます。'))}</p>${C.CRAFT_ION?slider('ionBoxM3','イオン充電区画',0,C.CRAFT_ION.maxBoxM3,.05,src.ionBoxM3>0?src.ionBoxM3:0,craftIonBoxText):''}<p class="note" data-claser-summary>${esc(src.ionBoxM3>0?craftIonSummary(src):craftLaserSummary(r))}</p>${C.CRAFT_ION?`<p class="note">${esc(T('イオン充電区画を 0 より大きくすると、この砲はイオン砲になります。1発は区画に1秒で溜まる量で、毎秒1発です。レーザーガスは使いません。当たったイオンは周りの機材へ広がり、許容量を超えた機材をしばらく止めます。'))}</p>`:''}<p class="note">${esc(T('正面（機首方向）に向けて取り付けます。旋回台に載せると、台と一緒に左右・上下へ向きます。1発は口径（内径）で、射程は長さで決まります。砲身の外径は口径 ÷ 0.75 です。追尾ノズルはロックオンした標的へ数度だけ向きを変えて当てますが、毎秒1発より速く撃てません。そのままのノズルは連射できますが、速くするほど命中が下がり、電力・ガス・発熱が増えます。'))}</p></div>`;
+ return `<div class="pgroup" data-craft-laser><h4>${esc(T('レーザー砲身（円柱）'))}</h4>${C.FITS[part.k]?.fixed&&!(src.ionBoxM3>0)/* 2026-11-27 user「イオン砲はノズルの対象外で」 */&&!r.mode?`<label class="field-label">${esc(T('ノズル'))}<select data-claser-nozzle><option value=""${r.nozzle?'':' selected'}>${esc(T('そのまま（連射できる）'))}</option><option value="track"${r.nozzle==='track'?' selected':''}>${esc(T('追尾ノズル（Xウイング型）'))}</option></select></label>`:''}${slider('boreM','口径（内径）',Y.minBore,Y.maxBore,.005,r.boreM,v=>num(v,3)+' m')}${slider('barrelM','長さ',.2,C.CRAFT_LASER_YIELD.maxBarrel,.05,r.barrelM,v=>num(v,2)+' m')}${r.mode?`<p class="note">${esc(T('撃ち方の細かい設定（照射の長さ、撃つ間隔、弾の重さ）は、設置した砲を選んで「撃ち方」で変えられます。'))}</p>`:`<p class="note" data-claser-rate>${esc(T('連射は最大 4 発/秒（どの機体も同じ）。実際の速さは、エンジンに回した残りの電力で決まります。スロットルを戻すほど速く撃てます。'))}</p>`}${C.CRAFT_ION&&!r.mode?slider('ionBoxM3','イオン充電区画',0,C.CRAFT_ION.maxBoxM3,.05,src.ionBoxM3>0?src.ionBoxM3:0,craftIonBoxText):''}<p class="note" data-claser-summary>${esc(src.ionBoxM3>0?craftIonSummary(src):craftLaserSummary(r))}</p>${C.CRAFT_ION&&!r.mode?`<p class="note">${esc(T('イオン充電区画を 0 より大きくすると、この砲はイオン砲になります。1発は区画に1秒で溜まる量で、毎秒1発です。レーザーガスは使いません。当たったイオンは周りの機材へ広がり、許容量を超えた機材をしばらく止めます。'))}</p>`:''}<p class="note">${esc(T('正面（機首方向）に向けて取り付けます。旋回台に載せると、台と一緒に左右・上下へ向きます。1発は口径（内径）で、射程は長さで決まります。砲身の外径は口径 ÷ 0.75 です。追尾ノズルはロックオンした標的へ数度だけ向きを変えて当てますが、毎秒1発より速く撃てません。そのままのノズルは連射できますが、速くするほど命中が下がり、電力・ガス・発熱が増えます。'))}</p></div>`;
 }
 // 2026-11-29 stage 1b: the rule as the craft fires it (Core.craftLaserSpec: the rate held to what the tube sheds).
 function craftLaserRuleHeat(src){const base=C.craftLaserRule(src);if(!base||!src?.k||!C.FITS[src.k])return base;try{return C.fitSpec({...src}).gunRule||base;}catch(e){return base;}}
@@ -5508,7 +5519,7 @@ function designUIInfoDelete(){
  editDelete();designUI.info=null;designUIPanel();syncHud();refreshOverlay();requestDraw();
 }
 // v24 新規配置 remembers what was last set up for placement in each space and offers it again.
-const DESIGN_NEW_KEYS=['tab','group','part','fit','equipmentId','weaponEntity','weaponMount','userPart','template','structSize','structForm','structPlate','structPlateT','structWing','structYaw','structLight','structTaper','structOutline','structAngles','structOffsetX','structOffsetZ','skinAsset','roomSize','ped','pedShape','pedSize','gunYaw','gunPitch','launchPitch','engineDir','partTool','fitTool'];
+const DESIGN_NEW_KEYS=['tab','group','part','fit','equipmentId','weaponEntity','weaponMount','userPart','template','structSize','structForm','structPlate','structPlateT','structWing','structYaw','structLight','structTaper','structOutline','structAngles','structOffsetX','structOffsetZ','skinAsset','roomSize','ped','pedShape','pedSize','gunYaw','gunPitch','launchPitch','engineDir','partTool','fitTool','listPreset','gunPlain','craftLaser'];
 function designNewRemember(){if(st.tab==='edit')return;const snap={category:designUI.category,weaponType:designUI.weaponType,weaponOutput:designUI.weaponOutput,st:{}};for(const k of DESIGN_NEW_KEYS)if(st[k]!==undefined)snap.st[k]=structuredClone(st[k]);(designUI.lastNew||(designUI.lastNew={}))[designUI.space]=snap;}
 function designNewRestore(){const snap=designUI.lastNew?.[designUI.space];if(!snap)return false;for(const k of DESIGN_NEW_KEYS){if(k in snap.st)st[k]=structuredClone(snap.st[k]);}designUI.category=snap.category;designUI.weaponType=snap.weaponType;designUI.weaponOutput=snap.weaponOutput;if(st.tab==='mod'&&st.group==='user'&&!userPartFind(st.userPart)){st.group=designUI.space==='exterior'?'shape':'support';designUI.category=designUI.space==='exterior'?'structure':'support';}return true;}
 // The catalogue entry a selected fitting or part is placed again from.
@@ -5520,8 +5531,8 @@ function designNewCopySource(it,sel){
  return C.PARTS[it.k]?{type:'part',key:it.k}:null;
 }
 function designCategoryForPick(type,key){
- if(type==='user')return 'user';if(type==='fit')return 'weapon';
- const p=type==='part'?{k:key}:C.equipmentOptions(key);if(C.PARTS[p.k]?.group==='appearance')return 'appearance';
+ if(type==='user')return 'user';if(type==='fit'||type==='preset'&&C.listPreset(key)?.fit)return 'weapon';
+ const p=type==='preset'?{k:C.listPreset(key)?.k}:type==='part'?{k:key}:C.equipmentOptions(key);if(C.PARTS[p.k]?.group==='appearance')return 'appearance';
  const kind=designCapability(p).kind;if(designUI.space!=='interior')return kind;
  const group=C.PARTS[p.k]?.group;return designUICatalog(group).some(it=>it.key===key)?group:designUICatalog(kind).some(it=>it.key===key)?kind:'all';
 }
@@ -5561,16 +5572,17 @@ function designUISpace(space){
 function designUICatalog(category=designUI.category){
  return paletteItems().filter(it=>{
   if(it.type==='user'){const template=userPartFind(it.key);return category==='user'&&template&&designClipboardEditable(template);}
-  const p=it.type==='part'?{k:it.key}:it.type==='equipment'?C.equipmentOptions(it.key):{k:it.key,_fit:true};
-  const cap=it.type==='fit'?{space:'exterior',kind:'weapon'}:designCapability(p);
+  const preset=it.type==='preset'?C.listPreset(it.key):null,p=preset?{k:preset.k,...(preset.fit?{_fit:true}:{})}:it.type==='part'?{k:it.key}:it.type==='equipment'?C.equipmentOptions(it.key):{k:it.key,_fit:true};
+  const cap=it.type==='fit'||preset?.fit?{space:'exterior',kind:'weapon'}:designCapability(p);
   return cap.space===designUI.space&&(category==='all'||(C.PARTS[p.k]?.group==='appearance'?'appearance':cap.kind)===category||designUI.space==='interior'&&C.PARTS[p.k]?.group===category);
  });
 }
 function designWeaponType(item){
+ if(item.type==='preset')return C.listPreset(item.key)?.type||'other';
  if(item.type==='part')return C.SUPERWEAPONS?.[item.key]?'superweapon':'other';
  const definition=C.FITS[item.key];if(!definition)return 'other';if(definition.msl)return 'missile';if(definition.store)return 'payload';if(definition.ion)return 'ion';if(C.weaponRoles?.(definition)?.pointDefense||item.key==='pd')return 'point-defense';if(definition.tt)return 'laser';return 'other';
 }
-function designWeaponOutput(item){return C.weaponPreviewStats({k:item.key})?.outputTT??null;}
+function designWeaponOutput(item){return C.weaponPreviewStats(item.type==='preset'?C.listPresetPart(item.key):{k:item.key})?.outputTT??null;}
 function designWeaponMatches(item){return (!designUI.weaponType||designUI.weaponType==='all'||designWeaponType(item)===designUI.weaponType)&&(!designUI.weaponOutput||designUI.weaponOutput==='all'||String(designWeaponOutput(item)??'payload')===designUI.weaponOutput);}
 function designCarouselHTML(label,content){
  return '<div class="design-carousel"><button type="button" class="design-carousel-step" data-design-carousel-step="-1" aria-label="'+esc(T('前の項目'))+'">‹</button><div class="seg hscroll" data-design-carousel-track role="group" aria-label="'+esc(T(label))+'">'+content+'</div><button type="button" class="design-carousel-step" data-design-carousel-step="1" aria-label="'+esc(T('次の項目'))+'">›</button></div>';
@@ -5584,7 +5596,7 @@ function designUICarouselStep(button){
  track.scrollBy({left:direction*Math.max(1,track.clientWidth*.8),behavior:typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 }
 function designWeaponFiltersHTML(){
- const items=designUICatalog(),type=designUI.weaponType||'all',types=[['all','すべて'],['laser','レーザー砲'],['ion','イオン砲'],['missile','ミサイル'],['payload','搭載兵器'],['point-defense','点防御'],['superweapon','超兵器'],['other','その他']],outputs=[...new Set(items.filter(item=>type==='all'||designWeaponType(item)===type).map(designWeaponOutput))].sort((a,b)=>a==null?1:b==null?-1:a-b);
+ const items=designUICatalog(),type=designUI.weaponType||'all',types=[['all','すべて'],['laser','レーザー砲'],['beam','ビーム砲'],['rail','レールキャノン'],['ion','イオン砲'],['missile','ミサイル'],['payload','搭載兵器'],['point-defense','点防御'],['superweapon','超兵器'],['other','その他']],outputs=[...new Set(items.filter(item=>type==='all'||designWeaponType(item)===type).map(designWeaponOutput))].sort((a,b)=>a==null?1:b==null?-1:a-b);
  const typeButtons=types.filter(([key])=>key==='all'||items.some(item=>designWeaponType(item)===key)).map(([key,label])=>'<button type="button" data-design-weapon-type="'+key+'" aria-pressed="'+(type===key)+'">'+esc(label)+'</button>').join('');
  const outputButtons='<button type="button" data-design-weapon-output="all" aria-pressed="'+(!designUI.weaponOutput||designUI.weaponOutput==='all')+'">すべての威力</button>'+outputs.map(value=>'<button type="button" data-design-weapon-output="'+(value??'payload')+'" aria-pressed="'+(designUI.weaponOutput===String(value??'payload'))+'">'+(value==null?T('威力が変わる兵装'):value>0?fTT(value):T('非攻撃装備'))+'</button>').join('');
  return '<div class="design-weapon-filters">'+designCarouselHTML('兵装の種類',typeButtons)+designCarouselHTML('兵装の威力',outputButtons)+'</div>';
@@ -5595,7 +5607,7 @@ function designCanopyControls(part,selected){
 function designUICatalogHTML(){
  const cat=designUI.space==='exterior'?[['structure','構造物'],['propulsion','推進装置'],['weapon','兵装'],['command','指揮・通信設備'],['appearance','外観'],['equipment','その他設備'],['user','ユーザー部品']]:[['zones','区画割']/* 2026-12-05 (user「区画が内装に出てこないのは何故？」): the zone editor is reached from the interior's own list too */,['support',C.GROUPS.support||'機能区画'],['all','すべての内装'],...Object.entries(C.GROUPS).filter(([k])=>!['shape','weapons','support','appearance'].includes(k)),['user','ユーザー部品']];
  const visibleCategories=cat.filter(([key])=>key==='user'||key==='zones'||designUICatalog(key).length);
- const rows=designUICatalog().filter(it=>designUI.category!=='weapon'||designWeaponMatches(it)),current=tool()==='userpart'?st.userPart:activeEquipment()?.id||(['fit','adjust'].includes(tool())?curFit():st.part),q=String(st.palQuery||'').trim().toLowerCase(),hits=rows.filter(it=>!q||(it.name+' '+it.sub+' '+it.key+' '+T(it.name)+(/^(zoneCharge|chargeStore)$/.test(it.key)?' バッテリー 電池 電源 battery power':'')/* #192 */).toLowerCase().includes(q));
+ const rows=designUICatalog().filter(it=>designUI.category!=='weapon'||designWeaponMatches(it)),current=tool()==='userpart'?st.userPart:st.listPreset?st.listPreset:activeEquipment()?.id||(['fit','adjust'].includes(tool())?curFit():st.part),q=String(st.palQuery||'').trim().toLowerCase(),hits=rows.filter(it=>!q||(it.name+' '+it.sub+' '+it.key+' '+T(it.name)+(/^(zoneCharge|chargeStore)$/.test(it.key)?' バッテリー 電池 電源 battery power':'')/* #192 */).toLowerCase().includes(q));
  return `<div class="design-categories" role="group" aria-label="部品の分類">${visibleCategories.map(([k,n])=>`<button type="button" class="chip" data-design-category="${k}" aria-pressed="${designUI.category===k}">${esc(n)}</button>`).join('')}</div><label class="pal-search"><input type="search" data-design-search value="${esc(st.palQuery||'')}" placeholder="部品を検索" aria-label="部品を検索"></label>${designUI.category==='weapon'?designWeaponFiltersHTML():''}<div class="parts design-palette">${hits.map(it=>`<button type="button" class="part" data-palpick="${it.type}:${esc(it.key)}" aria-pressed="${current===it.key}">${palIcon(it)}<span class="pn">${esc(it.name)}</span><span class="pd">${esc(it.sub)}</span></button>`).join('')||'<p class="note">対応する部品がありません。</p>'}</div>`;
 }
 function designWeaponPreviewHTML(part){
@@ -8203,6 +8215,7 @@ function paletteItems(){
  for(const d of Object.values(C.EQUIPMENT).filter(d=>!d.catalogHidden))out.push({type:'equipment',key:d.id,name:d.name,sub:C.GROUPS[d.group]||'',col:C.PARTS[d.k]?.col,shape:C.PARTS[d.k]?.shape,group:gname(d.group)});
  // v24 The craft weapons (固定式レーザー砲 and the rest) belong to the same catalogue.
  for(const k of (typeof weaponKeys==='function'?weaponKeys():WEAPONS.filter(k=>C.FITS[k]&&!C.FITS[k].catalogHidden)))out.push({type:'fit',key:k,name:C.FITS[k].name,sub:C.FITS[k].short||'',col:[214,120,90],shape:'fit',group:'武装'});
+ for(const q of C.LIST_PRESETS||[])if(!q.craft||typeof craftDesign!=='function'||craftDesign())out.push({type:'preset',key:q.id,name:q.name,sub:q.sub,col:q.fit?[214,120,90]:C.PARTS[q.k].col,shape:q.fit?'fit':C.PARTS[q.k].shape,group:q.fit?'武装':gname(C.PARTS[q.k].group)});/* 2026-12-27 */
  for(const t of userParts())out.push({type:'user',key:t.id,name:t.name,sub:upCat(t.category),col:[198,170,230],shape:'cube',group:'ユーザー部品'});
  return out;
 }
@@ -8240,6 +8253,8 @@ function palettePick(type,key){
  if(type==='part')st.weaponEntity='part';else if(type==='fit')st.weaponEntity='fit';
  st.palQuery='';
  if(type==='wing'){type='part';key='wing';}
+ if(type==='preset'){if(!C.listPreset(key))return;listPresetPick(key);rememberPick(type,key);renderPanel();if(st.dockCollapsed){st.dockCollapsed=false;$('#dock').classList.remove('collapsed');}return;}
+ if(typeof listPresetSet==='function')listPresetSet(null);
  if(type==='part'){st.tab='mod';st.group=C.PARTS[key].group;st.partTool='place';}
  else if(type==='equipment'){const d=C.EQUIPMENT[key];if(!d)return;st.tab='mod';st.group=d.group;st.partTool='place';}
  else if(type==='fit'){st.tab='mod';st.group='weapons';st.fitTool='place';}
