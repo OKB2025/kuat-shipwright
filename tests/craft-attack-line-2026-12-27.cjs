@@ -5,13 +5,14 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=
 for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const {C,R,D}=vm.runInContext('({C:Core,R:Rts,D:YardFleetData.designs})',cx),plain=x=>JSON.parse(JSON.stringify(x));
 // One wing of twelve aloft at `from`, sent at a ship that neither fires nor defends itself; the ship keeps the speed v.
-function strike({craft,ship='imperial',approach='bow',from,v=0,size=1,secs}){
+function strike({craft,ship='imperial',approach='bow',from,v=0,size=1,secs,recall=0}){
  const w=R.createWorld({mode:'test',sensors:false,region:'kuat',seed:13,designs:['dreadnaught',ship].map(k=>{const d=plain(D[k]);if(k===ship&&size!==1){for(const q of ['len','width','height'])d.p[q]*=size;if(d.p.hf?.s)d.p.hf.s=d.p.hf.s.map(x=>x*size);}return d;}),sides:['rebel','empire'].map(faction=>({faction,ai:false})),fleets:[[{design:'dreadnaught',air:[{craft:R.exampleCraftKeys[craft],n:12,wingNo:1}]}],[{design:ship,air:[]}]]});
  const home=[...w.units.values()].find(u=>u.side===0),t=[...w.units.values()].find(u=>u.side===1),x=[...w.wings.values()][0],s=w.squads.get(x.squads[0]);
  home.pos=[-150000,0,-40000];t.sys=home.sys;w.groups.get(t.group).sys=home.sys;t.pos=[0,0,0];t.yaw=0;for(const u of [home,t])u.warp=u.jump=null;
  R.orderWing(w,x.id,{type:'strike',target:t.id,approach});x.phase='go';Object.assign(s,{state:'out',ops:null,n:s.n0,slots:[...Array(s.n0).keys()],t:0,runs:0,ran:false,fired:false,laserGas:null,lifeSupport:null,pos:[...from],h:C.norm(C.mul(from,-1)),launched:w.time});s.vel=C.mul(s.h,1000);
  const seen=new Map(),shot=new Set();let runs=0,last='',noses=[];
  for(let i=0;i<4*secs;i++){if(i%20===0)for(const u of [home,t]){R.orderUnit(w,u.id,{type:'hold'});u.order.fire=false;u.order.autoPointDefense=false;}
+  if(recall&&x.phase==='run'&&C.len(C.sub(t.pos,s.pos))<recall){recall=0;R.orderWing(w,x.id,{type:'standby'});}
   const at=[...t.pos];R.tick(w,.25);t.pos=[at[0]+v*.25,at[1],at[2]];t.velocity=[v,0,0];
   if(x.phase==='run'&&last!=='run'){runs++;const to=C.sub(t.pos,s.pos);noses.push({off:Math.acos(Math.min(1,C.dot(C.norm(s.h),C.norm(to))))*57.3,far:C.len(to)});}last=x.phase;
   for(const m of w.missiles)if(m.craft&&!seen.has(m))seen.set(m,m.n);for(const q of s.ind||[])if(q.shot)shot.add(s.runNo+'#'+q.id);if(s.runShot)shot.add(s.runNo+'#all');if(x.phase==='docked')break;}
@@ -27,3 +28,4 @@ test('a ship under way slowly is come round to from any side, as one at rest',()
 test('craft with guns alone strafe the ship, from the side and from above',()=>{for(const [craft,approach,from] of [['tie_ln_remodel','bow',BEAM],['tie_ln_remodel','above',ASTERN],['v_wing_remodel','below',BEAM]]){const r=strike({craft,approach,from,secs:110});assert.ok(r.shot>=6,`${craft} from ${approach}: craft that fired ${r.shot}`);assert.equal(r.left,12);}});
 test('a craft whose reactor cannot feed its guns and its engines at once still comes to the ship',()=>{const r=strike({craft:'firespray31',from:BEAM,secs:110});assert.ok(r.let_>=12,'rounds let go '+r.let_);});
 test('a ship of 19 km and one of 50 km are come at from outside their hulls, their size counted',()=>{for(const [size,from] of [[12,[-60000,0,0]],[31,[90000,0,0]]]){const r=strike({craft:'btl_a4',size,from,secs:100});assert.ok(r.runs>=1,size+' times an Imperial I: it begins a run');assert.ok(r.noses[0].far>800*size+9000-1,'outside the hull '+Math.round(r.noses[0].far));assert.equal(r.left,12);}});
+test('called home with its nose on the ship, a squadron goes over it first and loses nobody',()=>{for(const [craft,approach,recall] of [['btl_a4','bow',2000],['btl_a4','above',2000],['x_wing_remodel','above',3500],['tie_ln_remodel','bow',3500]]){const r=strike({craft,approach,from:[45000,0,0],secs:55,recall});assert.equal(r.left,12,`${craft} from ${approach}, called home at ${recall} m`);}});
