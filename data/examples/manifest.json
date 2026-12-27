@@ -36,6 +36,28 @@
     "sha256": "4440789a859b991ed45b31b8a5a20062b53bb12d7a7045db575ae4dddd9b53eb"
    }
   },
+  "aat": {
+   "design": {
+    "sha256": "c343605e4e91fd2c2da1e84b120bbc07c6755b26835931f3d781910d0c178792",
+    "jsonSha256": "f3b19de08a54ceb1c96617c6f57baa1a22d78dd3a80c265ae95594e82f79a782",
+    "blueprintSha256": "bfedbd2c08308bbb92cdc7521fcd7a7c86a1c6190d8d8254cb005275dea4d2ed"
+   },
+   "listing": {
+    "name": "AAT Armored Assault Tank",
+    "faction": "cis",
+    "len": 9.763,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "cae7a26895315ec24c9564041b015250e0e8a296ad8cfb7ac97d1e20c54906b7"
+   },
+   "battle": {
+    "sha256": "07498ed0d76bfbcaa2b93678f5c72880017f235e6c10e2fb015d34ebcdf2a376",
+    "jsonSha256": "eb724d311471f557268cd19f70e058bbfd5c9579cc01dd64b4f4f68a92ee2f22"
+   }
+  },
   "allegiance": {
    "combat": {
     "sha256": "916005cf69c33d274ca64887cbc426fa9d4aec5fb31513962bb784e2c351dcf6"
@@ -74,6 +96,28 @@
     "sha256": "b3f9b3d3b278af2487664bd92a4f5234bed4388ecab4918ce3c90869fdbedf4d"
    }
   },
+  "at_ap": {
+   "design": {
+    "sha256": "fd02057b7974401406664888ec63f096470a5807a83ed2ecfb71a5c39f764675",
+    "jsonSha256": "dab8e301c0d6ae4a7d7230164449246da8a2f8a4a20f80241cdf0c802228499a",
+    "blueprintSha256": "c8b4145a4df8ca28ecf768133d6a20c2ed5ae35b73630d9eee75300c8328a067"
+   },
+   "listing": {
+    "name": "AT-AP All Terrain Attack Pod",
+    "faction": "republic",
+    "len": 15.27,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "d68f3855836651cfe5231e363431c6366110279e111fd1296a319a6a5b1bec59"
+   },
+   "battle": {
+    "sha256": "f3ee6a8f2890879eda26b32e0edad2980bcfd9c13105301905ed94e461a99e14",
+    "jsonSha256": "a32a79b134fb077b033e82ea3cae2c7d44f45920b6b6c21372d4101f7ee8be55"
+   }
+  },
   "at_at": {
    "design": {
     "sha256": "8f14410dccbf2a6024bc27210341dd2957f213e02d8b8c2205bdfa47e5d69b70",
@@ -96,6 +140,28 @@
     "jsonSha256": "3dce84b6d60b47505643494cb9b40b222fffde88138f4aad9fde190501e952ff"
    }
   },
+  "at_rt": {
+   "design": {
+    "sha256": "ac0c1bba8cb11723a30509756974b823e454976ae28ef8336191d7b91fa2ed0f",
+    "jsonSha256": "a0e7e63690faf2e0eb1e2de6742513cc639de0d03882b9bcff770f89f614c92f",
+    "blueprintSha256": "a87ef2ca8caf16e913bcc131f096c84dc063eb528305217b618f61d0aec2cfc9"
+   },
+   "listing": {
+    "name": "AT-RT All Terrain Recon Transport",
+    "faction": "republic",
+    "len": 2.526,
+    "cls": "スターファイター",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "d1708ed1780b2a87e6234b8f8b157a4656607f731f8e2e3837a01ded9ad5802c"
+   },
+   "battle": {
+    "sha256": "28f60f6f8f1dc660868bb5542f56e0adec703eadddbafecae567cc05ffcb989b",
+    "jsonSha256": "fb52b17d4384a5d5efeb2c7d2c4a44b6eeabb2bd429b64a6e8a077d26ea5fb87"
+   }
+  },
   "at_st": {
    "design": {
     "sha256": "2ffd66b903fbeb2341ec4ce482a173d31943f50708d105bac137966f5481b892",
@@ -116,6 +182,72 @@
    "battle": {
     "sha256": "0f2343775d420f5fcf0fdd419adfbff4094b241344af832662c5bb1748708096",
     "jsonSha256": "dd4fc6527a20271443bb4ae70953b8bcbeed53820202d11722c040b232c74979"
+   }
+  },
+  "at_te": {
+   "design": {
+    "sha256": "bfc10d6e970a5731fecc439a5e33c8a89823e91f356d1a73478a351cf6f93001",
+    "jsonSha256": "c9c36b519cb2ba8edd50c43587fb8246c97ae6c9d38f26f139a5bd4d0201a0e3",
+    "blueprintSha256": "d97e3ace994d04c8b2ca6430a73c9931eea7e589c24f6cec1d2d7362b3662cab"
+   },
+   "listing": {
+    "name": "AT-TE All Terrain Tactical Enforcer",
+    "faction": "republic",
+    "len": 22.096,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "e9f3172278217e998ddbe4f7b8e87809bbeec3653c7d30fbac1b07c31fcaa2c2"
+   },
+   "battle": {
+    "sha256": "a5070daa8d09ee5abf46c10c47d5c4f9709ed1ee09145db65c7cea442fc198e8",
+    "jsonSha256": "49c5332b14b24a1726b6011781bc9e86521003377967bd5aeaa4ba4374a5bf28"
+   }
+  },
+  "av_7": {
+   "design": {
+    "sha256": "6b1a817dd23d2d1429a300f92f73493aa615ebd4334d6deeb47ffcdda9de5fa8",
+    "jsonSha256": "015d891fc0b3c0491cbe920a15546a4d6ce1f52d0912652f0b466fb1df1d22f8",
+    "blueprintSha256": "e7b23a15e330a209006261cc33e2059b457f15aca72658a2f983e81b9ff07310"
+   },
+   "listing": {
+    "name": "AV-7 Anti-vehicle Artillery Cannon",
+    "faction": "republic",
+    "len": 15.637,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "c2330019915b78c5c516e8df1f01b09183f5c77fc4b669f113b639b9fbaaef30"
+   },
+   "battle": {
+    "sha256": "f3e2e85c05010601d64af2eaebbc556cb020a760cb0b06254f675964896f295e",
+    "jsonSha256": "90a553994e3ce95e1ea8d29ef139767de5cccdefe4ec24b928162f5d455b94fb"
+   }
+  },
+  "barc_speeder": {
+   "design": {
+    "sha256": "75d017b5d4d0830cff6aab26a11c4a6b17278f704287dd9c0c61f58992f19f4f",
+    "jsonSha256": "598589fbf8e652fa315879fe6a08ae14c1d7d532878cdd63fd5b296dc40ccba2",
+    "blueprintSha256": "9ef15e795184ec76004016dff70f760a9e070c67c67541976ae271c4db1faf73"
+   },
+   "listing": {
+    "name": "BARC Speeder",
+    "faction": "republic",
+    "len": 4.078,
+    "cls": "スターファイター",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "5134772ec45f21f3ee5036dd00370236fe5a591f70512a2bad9eb3f0de144db1"
+   },
+   "battle": {
+    "sha256": "7476986b67ae92576a84a04d6d9c6ad6d23ce47f0fd9ee57e846ba9969d7b7a1",
+    "jsonSha256": "2a227fa99ad02541b5f72f6361aba8e32cd6c0604d2dc2ba3b06283ec632ebba"
    }
   },
   "blade_wing": {
@@ -266,6 +398,28 @@
     "sha256": "396bc9c44768ff5ac9dc95e9e720e4712fce1aeb4da0a54cfe4325b4322c057f"
    }
   },
+  "dsd1": {
+   "design": {
+    "sha256": "05760ce6e0379059606b677ce3ce06b7005c3b7a2c3f3e31f858f7e54e5351b6",
+    "jsonSha256": "468beab5acc11023b2ab336c1e1dc610d720bf89f651350a2e1e8f993b9b628d",
+    "blueprintSha256": "241d35afe8ecd6a82894024af1e6f7be711a44003c227e8d875319223b015b0f"
+   },
+   "listing": {
+    "name": "DSD1 Dwarf Spider Droid",
+    "faction": "cis",
+    "len": 3.961,
+    "cls": "スターファイター",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "b3b924465c609f3db7e4ffd6b4c85975ccb32def5cce593d3c2ae7bd76bf7d46"
+   },
+   "battle": {
+    "sha256": "d678f79ea51abed4b1dbd002ed7d2f5e6813d329d863ea44cced92ed6558f2e9",
+    "jsonSha256": "0f305b76fb5dbddd74483dcfcdefacb51849d218df569a2a9462c344f09fee40"
+   }
+  },
   "gamma_transport": {
    "design": {
     "sha256": "db3072dc086c2533346c2c3ffbd7181c3a630c7b1736d8ca83492b9a94093e2b",
@@ -319,6 +473,28 @@
    },
    "craft": {
     "sha256": "0c7344dd19619b3452be21bf8a6d5277c1e61fe234896f6f0312d2b072a1d901"
+   }
+  },
+  "ig_227": {
+   "design": {
+    "sha256": "550cf9a51f0e0156fa73f07d21e4b1f9e5363f542a2b822480f3c5f9de03d11d",
+    "jsonSha256": "0ba15e1bf21e5eb48d2c5573ad57e0f8ed272e8dd2d5b82cc4ec8c8b3b1d96d3",
+    "blueprintSha256": "37562ff3a2fb7da4066b9cda81118f803cbd5120245faf05708d7fed711691e5"
+   },
+   "listing": {
+    "name": "IG-227 Hailfire-class Droid Tank",
+    "faction": "cis",
+    "len": 8.954,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "39c1fc8e62602228aeb7f7ad9e5d93c1ca82956d4e643704450c12604207ae84"
+   },
+   "battle": {
+    "sha256": "bb030115950e130ac3895a4d66e0a1a7ee55eb55811aa947187ae58a6500bef5",
+    "jsonSha256": "dcfa2c6b3f357008f6c63744b8f1a1c505da7147dde374c23e4d196d809d8d3d"
    }
   },
   "imperial": {
@@ -435,6 +611,28 @@
     "sha256": "ac1d99bb2aa210ae9141ce052800b34a8b33d6dd3f837c95c1e5e05f708d7a55"
    }
   },
+  "lm_432": {
+   "design": {
+    "sha256": "428495d6e2bf3d6c7e6b62522f996e6c31f28a9845437a19dbd5ff53c81cd31a",
+    "jsonSha256": "8d9862205c0d864bdf57e921675fa53aa21b13f2e46b9a7ed940220cd195dd50",
+    "blueprintSha256": "38ea6dd9cf8bc90e38898eb9743e25f5977e04283146c40d645a1caf1f1bf59d"
+   },
+   "listing": {
+    "name": "LM-432 Crab Droid",
+    "faction": "cis",
+    "len": 3.332,
+    "cls": "スターファイター",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "ee797a1d10d0baadde8c74de62e3c52a5b736770de5e4ca60d51061f724df190"
+   },
+   "battle": {
+    "sha256": "268a0abdede8f5dc8dc55d847cbf0263b4acd8c435822f39a3819061be50e170",
+    "jsonSha256": "2323779d9976ec00d7fea429e35a2ada39ef9c05c194401648635ba7ab253a93"
+   }
+  },
   "lucrehulk": {
    "combat": {
     "sha256": "d3a0b59ee45a58aa3705cddacc9266e4427abb3ccebd81efb45e59f7e0e12bc8"
@@ -456,6 +654,28 @@
     "jsonSha256": "7bc5cc4ac89d2c82cbddea5c19ddc86d4937fa071b98a3b84be86e1691d6a625"
    }
   },
+  "mtt": {
+   "design": {
+    "sha256": "607597790278a3104c7d1359e60d0a438b0242fa00208216dbe61bfa5c0b16db",
+    "jsonSha256": "052bb132df297e5f32194b7fd7436ffdf008fb8be9ef240a8610ba055e9fb054",
+    "blueprintSha256": "3e991ca3232a775cc265b3c705938d76677bcecf204761093f32e831e18da2db"
+   },
+   "listing": {
+    "name": "MTT Multi-Troop Transport",
+    "faction": "cis",
+    "len": 31.053,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "1c13e924f2250056a51fa2d0e772a3edf420e6a4baf68ef662fb92be03ce53f4"
+   },
+   "battle": {
+    "sha256": "b3513ed4f4155f86b002637ba1bd658ff0875bd5e62eae9b9b3b71b49f5259e8",
+    "jsonSha256": "ae947a548980f2f803a1e01ed755db19788718af1d06292a829b6d8500af0dcf"
+   }
+  },
   "munificent": {
    "combat": {
     "sha256": "9a026e72b2c734da49fecaf7a02c852e385c5c00f6ff0e09e986127e40fdb031"
@@ -475,6 +695,28 @@
    "prepared": {
     "sha256": "f8f64b879f4f772d1f098cdb636d06402c097f2d25a9073062ff05e81b4d6c69",
     "jsonSha256": "0960cc7aed1a56b3999e464bc9c5f3ce8ed3740dc33bdc3307e4e6b5ed598870"
+   }
+  },
+  "og_9": {
+   "design": {
+    "sha256": "aaffff21292508d5466190812644691082002ff413247a59d7ea9abd0385dd2b",
+    "jsonSha256": "fe74056875e271df341c52d776955aeb20f27d758100b5d7d31db480bb475081",
+    "blueprintSha256": "0a0119a9bcfc628e8d85586daca27b4c40d61b2d2d0abd046f12d3480dcb1822"
+   },
+   "listing": {
+    "name": "OG-9 Homing Spider Droid",
+    "faction": "cis",
+    "len": 5.244,
+    "cls": "スターファイター",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "85065780312543157b4d851d4441afdb3a1aa23e190799b57270ba1dfbf5429b"
+   },
+   "battle": {
+    "sha256": "0eec951bb540496f0388e81e21f83cd4f9628f755d8af1812a398f22b39d3398",
+    "jsonSha256": "6c22b94356d990290337014716de32e8bfbb093bb74134dd897464bd573aad48"
    }
   },
   "procursator": {
@@ -555,6 +797,28 @@
    },
    "craft": {
     "sha256": "24a66f4a94d02341b5edd9d3c18542080a1ad2818c28af8fdfcede9c8d491e99"
+   }
+  },
+  "spha_t": {
+   "design": {
+    "sha256": "1313a8423ae065afdcf543fffbbf07267ae325e76631af2e8855bd5ee632c4a2",
+    "jsonSha256": "68d26272f1bf7da2edacefd0d74644d79cde1ea9e7244a8773017dd4f1a1893e",
+    "blueprintSha256": "efc8b98a34e67df460d6f0f6a50570052b5cf6a7c65956f4a18d7d1240a711f6"
+   },
+   "listing": {
+    "name": "SPHA-T Self-Propelled Heavy Artillery Turbolaser",
+    "faction": "republic",
+    "len": 59.457,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "c0ccc3a8b56268806c91f257f0c17ea9dbd97f5f789d0bd16d7e986fa6508e87"
+   },
+   "battle": {
+    "sha256": "0678898b317c87c826e961834419d728e2935896c99749cb12766f7b7ff23a00",
+    "jsonSha256": "8379451f109de45795b9d4d6738025c439db4753258f08ba866cc04d1bf902ef"
    }
   },
   "tector": {
@@ -678,6 +942,28 @@
    },
    "craft": {
     "sha256": "273bc8072e98b8fa64c7d72d836e056134f908923fcbdb0c1a635a53e0f37490"
+   }
+  },
+  "tx_130": {
+   "design": {
+    "sha256": "657f79cf511dd9853ca81acbf14695e3a0250256588028fccf07b761c35fe26c",
+    "jsonSha256": "a5ea52c553485fd20e52996a07b9c7949bc1099748525a5c183bc9e06d624049",
+    "blueprintSha256": "b362798b350b688d678a4919490db7a602d176f33411fa88163cdba3a064ffc6"
+   },
+   "listing": {
+    "name": "TX-130 Saber-class Fighter Tank",
+    "faction": "republic",
+    "len": 8.362,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "41038df958e3a913cab0136ad9af6eda3edb9f3f6ecc6f6decd62b8ddb0d436c"
+   },
+   "battle": {
+    "sha256": "b4df06652c7706e977b460df57271d25944bbf691f4d2b02b9f39f0a29f046db",
+    "jsonSha256": "8c92cb861789ceb5b8b311a359d2cda1a5dfcf292a93f6f833889d594c240beb"
    }
   },
   "u_wing": {

@@ -15,12 +15,12 @@ const state = b => crypto.createHash('sha256').update(JSON.stringify([G.summary(
 const TANKS = [veh('aat', 3, {obj: 0}), veh('aat', 3, {obj: 1}), veh('aat', 3, {obj: 2})], WALKERS = [veh('atat', 4), veh('atst', 4)];
 
 test('every vehicle with a ground record has its battle record, of its present design and by the present rules', () => {
- const E = Object.entries(on.F.blueprints).filter(([, e]) => e.ground);assert.deepEqual(E.map(([k]) => k).sort(), KEYS);
+ const E = Object.entries(on.F.blueprints).filter(([, e]) => e.ground);assert.deepEqual(E.map(([k]) => k).sort(), ['aat', 'at_ap', 'at_at', 'at_rt', 'at_st', 'at_te', 'av_7', 'barc_speeder', 'dsd1', 'ig_227', 'lm_432', 'mtt', 'og_9', 'spha_t', 'tx_130']);
  for (const [k, e] of E) {
   const raw = fs.readFileSync(path.join(root, 'data/examples', k, 'battle.json.gz')), text = zlib.gunzipSync(raw).toString(), rec = JSON.parse(text), sha = b => crypto.createHash('sha256').update(b).digest('hex');
-  assert.equal(e.battle.sha256, sha(raw));assert.equal(e.battle.jsonSha256, sha(text));assert.ok(raw.length < 6e5, `${k}: ${raw.length} bytes`);assert.equal(rec.format + rec.v, 'ks-vehicle-battle1');assert.equal(rec.key, k);
+  assert.equal(e.battle.sha256, sha(raw));assert.equal(e.battle.jsonSha256, sha(text));assert.ok(raw.length < 3e6/* 2026-12-27 the finely built Separatist and Republic vehicles; the page fetches those of the battle at hand only */, `${k}: ${raw.length} bytes`);assert.equal(rec.format + rec.v, 'ks-vehicle-battle1');assert.equal(rec.key, k);
   assert.equal(rec.modelKey, C.profileModelKey());assert.equal(rec.blueprintSha256, JSON.parse(fs.readFileSync(path.join(root, 'data/examples', k, 'ground.json'), 'utf8')).blueprintSha256);
-  const p = on.bodies[k], own = G.vehicleProfile(k === 'at_at' ? 'atat' : 'atst');assert.equal(own.ref, k);assert.equal(p.legs.length, own.legs);assert.deepEqual(plain(p.guns.map(g => g.length)), plain(own.weapons.map(w => w.count)));
+  if (!KEYS.includes(k)) continue;const p = on.bodies[k], own = G.vehicleProfile(k === 'at_at' ? 'atat' : 'atst');assert.equal(own.ref, k);assert.equal(p.legs.length, own.legs);assert.deepEqual(plain(p.guns.map(g => g.length)), plain(own.weapons.map(w => w.count)));
  }
 });
 
