@@ -19,7 +19,9 @@ function recomputed(key){
  const entry=G.compactCatalogEntry(G.generateEntryFromBlueprint(C,R,key,blueprint,data.designs[key],{}));
  // The row names the stored design file (scripts/refresh-examples.cjs checks sha(stable(file)) against it);
  // a deserialize/serialize round trip of that file is not byte-identical, so it is named the same way here.
- entry.model={...entry.model,blueprintSha256:F.sha(F.stable(blueprint))};
+ // It also names the part kinds the stored row was made with, with the keys over them (2026-12-27, the shell magazine): a kind added since leaves the row good, and is no figure of it.
+ const m=data.designs[key].model||{},kinds=C.storedKinds(m);
+ entry.model={...entry.model,blueprintSha256:F.sha(F.stable(blueprint)),costSignature:C.costModelSignature(kinds),modelKey:C.profileModelKey(kinds)};if(m.kinds==null)delete entry.model.kinds;else entry.model.kinds=kinds;
  return JSON.parse(JSON.stringify(F.combatRow(entry)));
 }
 // The first differing paths, for the failure message.
@@ -32,6 +34,8 @@ for(const key of keys)test(`${key}: the stored row equals a recomputation from i
  const stored=plain(JSON.parse(fs.readFileSync(path.join(root,F.combatPath(key)),'utf8'))),now=recomputed(key),m=stored.model||{};
  const sameModel=m.profileVersion===C.FLEET_PROFILE_VERSION&&m.costVersion===C.COST_MODEL.version&&m.costSignature===C.costModelSignature(C.storedKinds(m))/* 2026-12-23 #178 over the part kinds the row was made with: a part added later leaves the row good */&&m.exampleProfileVersion===C.EXAMPLE_PROFILE_VERSION;
  assert.ok(sameModel,`${key}: the stored row was computed under another model key (profile ${m.profileVersion}/${C.FLEET_PROFILE_VERSION}, cost ${m.costVersion}/${C.COST_MODEL.version}, example ${m.exampleProfileVersion}/${C.EXAMPLE_PROFILE_VERSION}); regenerate it with scripts/refresh-examples.cjs`);
+ // 2026-12-27 a row made now names every part and gun there is (Core.modelKinds); the stored one names those there were when it was made, and its keys are right over them (checked here and above): the rest of the two must be equal.
+ assert.equal(m.modelKey,C.profileModelKey(C.storedKinds(m)),key+': the model key over the kinds the row names');Object.assign(now.model,{kinds:m.kinds,modelKey:m.modelKey,costSignature:m.costSignature});if(m.kinds===undefined)delete now.model.kinds;
  const diff=differences(stored,now);
  assert.deepEqual(diff,[],`${key}: figures changed while the model key did not. Bump Core.EXAMPLE_PROFILE_VERSION (or FLEET_PROFILE_VERSION / COST_MODEL.version) and regenerate the rows (docs/prepared-examples.md):\n `+diff.join('\n '));
 });

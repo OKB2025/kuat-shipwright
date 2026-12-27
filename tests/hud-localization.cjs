@@ -59,11 +59,11 @@ test('piloting HUD translates complete design names, controls, power menus and k
 });
 
 test('civilian and disabled-ship brackets translate actual generated marker labels', () => {
-  section('const PATROL_CIV =', '// The traffic of each era');
+  section('const PATROL_SHIPS =', 'function patrolShips(');
   vm.runInContext(app.match(/const PATROL_NAMES = \[[^;]+;/)[0], c);
   const labels = vm.runInContext(`(()=>{
     trial.pat.civ=[];
-    for(const type of Object.values(PATROL_CIV))for(const name of PATROL_NAMES)for(const hits of [0,1])
+    for(const type of PATROL_SHIPS)for(const name of PATROL_NAMES)for(const hits of [0,1])
       trial.pat.civ.push({kind:'civ',vis:true,tag:type.tag,name,hits});
     for(const ally of [true,false])trial.pat.civ.push({kind:'hulk',vis:true,ally,name:'ドーントレス'});
     const marks=[];patrolMarks(marks);return marks.map(m=>m.lab('24'));

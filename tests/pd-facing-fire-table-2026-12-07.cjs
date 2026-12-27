@@ -59,8 +59,10 @@ test('M-4 facing: point defence on the top face does not engage what comes from 
  const u=C.fleetUnit('own','own',copy(p),0);u.pos=[0,0,0];u.yaw=0;u.dualDefense=true;u.dualWeights=p.dualPurpose?.tiers?.map(()=>1)/* as fleetDefense sets them each step while ON */;
  assert.equal(C.pdFacing(u,[0,-1500,0]),0);assert.ok(C.pdFacing(u,[0,1500,0])>0);assert.ok(C.pdFacing(u,[1500,0,0])>0);
  const fly=(from,vel,until)=>{const own=C.fleetUnit('own','own',copy(p),0),foe=C.fleetUnit('foe','enemy',copy(p),1);own.pos=[0,0,0];foe.pos=[0,0,20000];own.yaw=foe.yaw=0;own.order.fire=foe.order.fire=false;foe.manual=true;
-  const b=C.fleetBattle([own,foe],true),m={id:'m1',salvo:'m1',team:foe.team,side:foe.side,from:foe.id,target:own.id,n:1,tt:25,kind:'shipMsl',pos:from.slice(),vel,s:100,top:100,life:60,range:60000,traveled:0};(b.missiles||(b.missiles=[])).push(m);
-  for(let i=0;i<40&&m.n>0&&until(m);i++)C.fleetTick(b,.25,{collide:false});return m;};
+  const b=C.fleetBattle([own,foe],true),m={id:'m1',salvo:'m1',team:foe.team,side:foe.side,from:foe.id,target:own.id,n:1,tt:25,kind:'shipMsl',pos:from.slice(),vel,s:100,top:100,life:60,range:60000,traveled:0,unguided:true};(b.missiles||(b.missiles=[])).push(m);
+  for(let i=0;i<80&&m.n>0&&until(m);i++)C.fleetTick(b,.25,{collide:false});return m;};
+ // 2026-12-26 test code changed (#231): the rounds fly straight on (unguided). They steer now at the place the guns are laid on, here a metre from the box's middle, and the case asks for a round exactly on the axis:
+ // the arcs' shares go by the bearing's parts, so a round a metre off it, 1,434 m below, already has the side guns' fire (the same before the change).
  const below=fly([0,-1500,0],[0,100,0],m=>m.pos[1]<-300)/* stop before the step that carries it past the hull (collision off) */;assert.ok(below.pos[1]>=-300&&below.pos[1]<-80,'it came up under the hull: '+below.pos[1]);assert.equal(below.pdShotAt||0,0,'not engaged while below');
  const side=fly([1500,0,0],[-100,0,0],m=>m.pos[0]>300);assert.ok((side.pdShotAt||0)>0,'engaged from the side');
 });

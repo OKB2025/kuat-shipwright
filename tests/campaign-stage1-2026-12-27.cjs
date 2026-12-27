@@ -37,9 +37,18 @@ test('the exercise is ten minutes from its own beginning, however late, and a sh
  const w=R.campaignWorld(R.campaignNew(1),'mock',ship);until(w,()=>false,12);w.time=90000;R.campaignBegin(w);assert.equal(w.victory.timeLimit,90600);
  R.step(w,1,100);assert.equal(w.result??null,null);const t=foe(w)[1];t.out='電源喪失';R.step(w,.25,100);assert.equal(t.judged?true:false,true);assert.equal(R.orderScuttle(w,t.id).ok,false);assert.equal(!!t.dead,false);
 });
+// 2026-12-27 (user「キャンペーンにて、固まって動かない」): two judged on each side, the rest side by side behind shields that no longer wear down, until the ten minutes were up.
+test('the exercise goes on to its end: a ship without engines or main guns is judged after 20 s, and two minutes without a ship judged end it',()=>{
+ const start=()=>{const w=R.campaignWorld(R.campaignNew(1),'mock',ship);until(w,()=>false,12);R.campaignBegin(w);return w;},strip=(u,k)=>{u.p.modules.forEach((m,i)=>{if(m.k===k&&!m.pd)u.mods[i]=0;});};
+ for(const [k,why] of [['engine','航行不能'],['weapon','主砲沈黙']]){const w=start(),u=foe(w)[2];strip(u,k);const t0=w.time;until(w,()=>false,t0+15);assert.ok(!u.judged,k+': not at once');until(w,()=>u.judged,t0+25);assert.equal(u.judged?.why,why);}
+ const w=start(),end=w.victory.timeLimit;assert.equal(end,w.exercise.t0+600);for(const u of [own(w)[0],own(w)[1],foe(w)[0],foe(w)[1]])u.out='乗員不足';R.step(w,.25,100);
+ assert.equal([...w.units.values()].filter(u=>u.judged).length,4);assert.ok(w.victory.timeLimit<=w.time+120&&w.victory.timeLimit>w.time+110);
+ R.orderGroup(w,group(w).id,{type:'hold'});const last=()=>Math.max(...[...w.units.values()].filter(u=>u.judged).map(u=>u.judged.t));until(w,()=>!!w.result,w.exercise.t0+400);assert.ok(w.result);assert.ok(w.result.time<=last()+121);
+});
 test('a battle that is no exercise is as it was: nothing of it is asked of an ordinary world',()=>{
  const core=read('js/core.js');assert.match(core,/w\.exercise \? Object\.assign\(ctx, exerciseCtx\(w, sys\)\) : ctx/);
  const w=R.campaignWorld(R.campaignNew(1),'mock',ship);assert.equal(own(w).concat(foe(w)).some(u=>u.judged),false);
+ const u=foe(w)[0];u.p.modules.forEach((m,i)=>{if(m.k==='engine')u.mods[i]=0;});until(w,()=>false,w.time+30);assert.ok(!u.judged&&!u.out,'an ordinary battle keeps a ship without engines in it');
 });
 
 const {x,run}=require('./helpers/trial-page.cjs')(root);
