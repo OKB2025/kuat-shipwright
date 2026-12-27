@@ -23,8 +23,8 @@ test('a frontal battle: both at full strength on the ground, the defender drawn 
  }
 });
 
-test('a push on the plain: level ground, and the Separatists bring two regiments', () => {
- const one = R.regimentTotals(G.makeArmy('cis')).troops, b = clash('cis', 'empire', 'push');assert.equal(men(b, 0), 2 * one);assert.equal(men(b, 1), R.regimentTotals(G.makeArmy('empire')).troops);assert.equal(b.sides[0].stranded.length, 0);
+test('a push on the plain: level ground, and the Separatists bring more than a regiment', () => {
+ const one = R.regimentTotals(G.makeArmy('cis')).troops, b = clash('cis', 'empire', 'push'), more = men(b, 0) / one;assert.ok(Math.abs(more - G.ARMIES.cis.mass) < .06 && more > 1.2, `${more.toFixed(2)} regiments`);assert.equal(men(b, 1), R.regimentTotals(G.makeArmy('empire')).troops);assert.equal(b.sides[0].stranded.length, 0);
  for (const [k, l] of Object.entries(FLATS)) for (const uv of l) { const c = clash('empire', 'republic', null, 3, +k, {land: landOf(+k, uv)}), s = [...c.map.slope].sort((p, q) => p - q);assert.ok(s[Math.floor(s.length * .9)] < 9, `${k} ${uv}: ${s[Math.floor(s.length * .9)].toFixed(1)}° at nine in ten`);assert.ok(!c.map.poor); }
 });
 
@@ -46,6 +46,10 @@ test('a decapitation is won when the headquarters is gone, and it stands at the 
  assert.ok(won >= 1, `${won} of 3`);
 });
 
+test('no more than 900 come down for an assault or a decapitation, and a smaller group comes whole', () => {
+ for (const m of ['assault', 'behead']) for (const f of ['cis', 'empire', 'republic']) { const all = R.regimentTotals(G.makeArmy(f)).troops, c = G.clashConfig(f, 'empire', {seed: 15, kind: 2, land: landOf(2), mission: m}).sides[0].forces.reduce((n, q) => n + (q.kind === 'inf' ? q.troops : 0), 0);if (all <= 900) assert.equal(c, all, f);else assert.ok(c > 700 && c <= 1010, `${f}: ${c}`); }
+});
+
 test('nobody hides in an open battle, and a rank is worth less on broken ground', () => {
  const src = fs.readFileSync(path.join(root, 'js/core.js'), 'utf8');assert.match(src, /const hideOf = \(b, e\) => e\.P\?\.hide && !b\.open/);assert.match(src, /const firstOf = \(b, u, t\) => u\.P\?\.first && !b\.open/);
  const even = vm.runInNewContext(`((RANK, clamp, navOf) => ${/const evenAt = (.*);\n/.exec(src)[1]})`)(G.RANK, (v, a, z) => Math.min(z, Math.max(a, v)), p => p), at = s => even({map: {slope: [s]}}, {pos: [0, 0]});
@@ -57,4 +61,16 @@ test('the choice on the screen: the kinds, their lands, and English', () => {
  assert.deepEqual(Object.keys(told), Object.keys(G.MISSIONS));for (const [k, t] of Object.entries(told)) { ok(t);ok(G.MISSIONS[k].name); }
  for (const t of ['戦い方', '上陸（3つの目標）', '部隊は地上に並んでいます。「作戦開始」を押します。', '司令部を狙う：目標C', '奪う：目標B □', ...Object.values(G.REASONS)]) ok(t);
  for (const [a, d, m] of [['empire', 'republic', 'behead'], ['cis', 'empire', 'push'], ['republic', 'empire', 'assault']]) for (const l of play(clash(a, d, m)).log) ok(l.text);
+});
+
+test('the exercise\'s form offers them: no size of the defender with a kind, only level lands for the plain, and the battle is set up as chosen', () => {
+ const y = vm.createContext({navigator: {language: 'en-US'}, console});for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js', 'js/lang-en.js', 'js/i18n.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), y, {filename: f});const run = c => vm.runInContext(c, y);
+ run(`const C=Core,R=Rts,esc=s=>String(s),num=v=>String(v),fCr=v=>v+' cr',T=s=>s,I18N=KSI18n,toast=()=>{},window={addEventListener(){}},document={addEventListener(){},querySelector(){return null},head:{appendChild(){}}},$=()=>null,$$=()=>[],LS={get(){return null},set(){return true}},Store={init(){},db:null},GS_FLATS=${JSON.stringify(FLATS)};`);
+ const a = app.indexOf('// v26 PLAN-007 ground combat'), z = app.indexOf('// (tests) the ground screens from outside', a);run(app.slice(a, z).replace('const gdLetGo =', 'let gdLetGo =').replace('const gdBodies =', 'let gdBodies ='));run('gdLetGo=()=>{};gdBodies=()=>{};');
+ const show = s => { y.S = {game: 'clash', faction: 'republic', foe: 'cis', army: '', foeArmy: '', guard: 60, lead: 'assist', kind: 4, seed: 24, extra: {}, mission: '', ...s};run('GV.mode="setup";GV.el={innerHTML:""};GV.setup=S;gdSetupRender()');return run('GV.el.innerHTML'); };
+ const lands = h => [.../<select data-gds="kind">(.*?)<\/select>/.exec(h)[1].matchAll(/value="(\d+)"/g)].map(m => m[1]).sort();
+ const old = show({});assert.match(old, /data-gds="mission"/);assert.match(old, /data-gds="guard"/);assert.equal(lands(old).length, 8);assert.equal(run('gdClashOpt(GV.setup)').mission, undefined);
+ for (const k of Object.keys(G.MISSIONS)) { const h = show({mission: k});assert.doesNotMatch(h, /data-gds="guard"/, k);assert.deepEqual(lands(h), k === 'push' ? ['2', '6'] : ['0', '2', '4', '5', '6', '7', '8', '9'], k);const o = run('gdClashOpt(GV.setup)');assert.equal(o.mission, k);assert.equal(o.guard, undefined);if (k === 'push') assert.ok([2, 6].includes(o.kind));
+  for (const t of h.replace(/<[^>]*>/g, '\n').split('\n')) if (t.trim()) assert.doesNotMatch(I.t(t.trim()), /[぀-ヿ㐀-鿿]/, t); }
+ assert.doesNotMatch(show({game: 'drill', mission: 'push'}), /data-gds="mission"/);
 });

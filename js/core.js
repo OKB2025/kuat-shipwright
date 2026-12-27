@@ -30546,7 +30546,7 @@ const ARMIES = {
   ['第1梯団', [['第1機械化中隊', 120, 40, 'storm', {atte: 3, atrt: 4, itt: 4}], ['第2機械化中隊', 120, 40, 'storm', {atte: 3, atrt: 4, itt: 4}]]],
   ['第2梯団', [['第3機械化中隊', 120, 40, 'storm', {atte: 4, atrt: 4, itt: 4}], ['火力・支援中隊', 100, 40, 'storm', {tx130: 8, itt: 4}]]],
   ['大隊本部', [['本部中隊', 40, 40, 'storm', {}, true], ['偵察隊', 0, 0, null, {barc: 4}]]]]},
- cis: {base: 'cis', way: 'line', name: 'バトル・ドロイド戦列連隊', air: 1, mass: 2/* ★ droids are cheap: two of these regiments where it is numbers that count (MISSIONS.push) */, battalions: [
+ cis: {base: 'cis', way: 'line', name: 'バトル・ドロイド戦列連隊', air: 1, mass: 1.4/* ★ droids are cheap: so many of these regiments where it is numbers that count (MISSIONS.push) */, battalions: [
   ['第1戦列大隊', [1, 2, 3, 4, 5, 6].map(i => [`第${i}戦列中隊`, 112, 0, 'b1', {}])],
   ['第2戦列大隊', [7, 8, 9, 10, 11, 12].map(i => [`第${i}戦列中隊`, 112, 0, 'b1', {}])],
   ['第3戦列大隊', [13, 14, 15, 16, 17, 18].map(i => [`第${i}戦列中隊`, 112, 0, 'b1', {}])],
@@ -30573,12 +30573,12 @@ function makeArmy(faction, key = null, name = null) {
 // ---------- the kinds of battle (2026-12-27, user「強襲や斬首作戦では共和国が強く、通常の正面戦闘では帝国が強く／平地での単純な押し込み、物量はCIS」; docs/ground-missions-2026-12-27.md) ----------
 // cfg.mission: one of these, or none (a landing for the three objectives, as ever). craft: the attacker comes down in landing craft, else both sides stand on the ground when it begins; guard: the share of its battle group that the defender has;
 // open: both know where the other is, so nobody hides or fires first unseen; flat: it is fought on level open ground; mass: each side brings as many battle groups as it can raise (its army's `mass`); goal: what decides it, at the objective the farthest in: 'seize' it is
-// taken and held for HOLD_WIN_S, 'behead' the defender's headquarters is destroyed; surprise: s from the first enemy seen in which those of the defender that stand elsewhere do not come; time: s the attacker has for it. All ★.
+// taken and held for HOLD_WIN_S, 'behead' the defender's headquarters is destroyed; wave: heads that can be set down at once, of a larger group only that share comes; surprise: s from the first enemy seen in which those of the defender that stand elsewhere do not come; time: s the attacker has for it. All ★.
 const MISSIONS = Object.freeze({
  front: Object.freeze({name: '正面戦闘', craft: false, guard: 1, open: true, goal: null}),
  push: Object.freeze({name: '平地の押し込み', craft: false, guard: 1, open: true, flat: true, mass: true, goal: null}),
- assault: Object.freeze({name: '強襲', craft: true, guard: .7, goal: 'seize', surprise: 240, time: 1500}),
- behead: Object.freeze({name: '斬首作戦', craft: true, guard: .7, goal: 'behead', surprise: 240, time: 1500})
+ assault: Object.freeze({name: '強襲', craft: true, wave: 900, guard: .6, goal: 'seize', surprise: 240, time: 1500}),
+ behead: Object.freeze({name: '斬首作戦', craft: true, wave: 900, guard: .6, goal: 'behead', surprise: 240, time: 1500})
 });
 // The objective that the battle is about (null: all three).
 const goalOf = b => b.goal ? b.map.objectives[b.goal.obj] : null;
@@ -30768,7 +30768,7 @@ function leadRaid(b, sd, mine, vis) {
 function clashConfig(a, d, opt = {}) {
  const part = (list, f) => { const n = {};return f >= 1 ? list : list.map(q => { const k = q.kind === 'veh' ? q.key : 'inf' + (q.men || ''), m = q.kind === 'veh' ? q.n : 1, was = n[k] || 0;n[k] = was + m;if (q.hq) return q;const more = Math.ceil(n[k] * f - 1e-9) - Math.ceil(was * f - 1e-9);return q.kind === 'veh' ? {...q, n: more} : more ? q : null; }).filter(q => q && (q.kind !== 'veh' || q.n > 0)); };
  const M = Object.hasOwn(MISSIONS, opt.mission) ? MISSIONS[opt.mission] : null, guard = opt.guard ?? M?.guard ?? .6;
- const side = (faction, role, i) => { const key = opt.armies?.[i], A = armyOf(faction, key) || ARMIES.empire, regs = Array.from({length: M?.mass ? A.mass || 1 : 1}, () => makeArmy(faction, key) || makeArmy('empire')), forces = part(forcesFromRegiments(regs, faction, 'clash' + i), role === 'defend' ? guard : 1), list = role === 'attack' && opt.craft !== null && M?.craft !== false ? opt.craft || drillCraft(faction, forces) : null, lift = list ? liftOf(list) : null;if (lift) lift.craft = liftCraft(list);return {faction, name: opt.names?.[i] || `${R.FACTIONS[faction].name} · ${A.name}`, ai: true, role, forces, air: {sorties: A.air}, ...(lift ? {lift} : {})}; };
+ const side = (faction, role, i) => { const key = opt.armies?.[i], A = armyOf(faction, key) || ARMIES.empire, mass = M?.mass ? A.mass || 1 : 1, regs = Array.from({length: Math.ceil(mass)}, () => makeArmy(faction, key) || makeArmy('empire')), all = forcesFromRegiments(regs, faction, 'clash' + i), heads = all.reduce((n, q) => n + (q.kind === 'inf' ? q.troops : 0), 0), forces = part(all, (role === 'attack' && M?.wave ? Math.min(1, M.wave / Math.max(1, heads)) : 1) * (role === 'defend' ? guard : 1) * mass / Math.ceil(mass)), list = role === 'attack' && opt.craft !== null && M?.craft !== false ? opt.craft || drillCraft(faction, forces) : null, lift = list ? liftOf(list) : null;if (lift) lift.craft = liftCraft(list);return {faction, name: opt.names?.[i] || `${R.FACTIONS[faction].name} · ${A.name}`, ai: true, role, forces, air: {sorties: A.air}, ...(lift ? {lift} : {})}; };
  return {seed: opt.seed ?? 24, planet: {kind: opt.kind ?? 2, name: opt.planetName || '演習場'}, timeLimit: M?.time || RULES.timeLimit, ...(M ? {mission: opt.mission} : {}), land: opt.land, sides: [side(a, 'attack', 0), side(d, 'defend', 1)]};
 }
 

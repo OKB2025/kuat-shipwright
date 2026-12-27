@@ -20794,7 +20794,7 @@ function gdDrillSetup(opt = {}) {
 }
 const GD_KINDS = {2: '温帯（草原と森）', 8: '密林', 6: '砂漠', 4: '氷原', 5: '岩石', 0: '都市惑星', 7: '海と島', 9: '火山'}/* 2026-12-26 the two were the wrong way round: Kamino and Scarif are 7, Mustafar is 9 */;
 // 2026-12-27 The kinds of battle between two battle groups (Ground.MISSIONS; '' is the landing for the three objectives), what each is about, and the lands a level field is found on.
-const GD_MISSIONS = {front: '両軍が全力で地上に並び、正面からぶつかる。隠れて近づくことはできない。', push: '平らな野原で、出せるだけの戦闘団をぶつけ合う。分離主義は2個連隊を出す。', assault: '攻撃側が揚陸艇で降り、いちばん奥の目標を25分以内に奪って守る。ほかの場所の守備隊は、しばらく駆けつけない。', behead: '攻撃側が揚陸艇で降り、いちばん奥にいる敵の司令部を25分以内に倒す。ほかの場所の守備隊は、しばらく駆けつけない。'};
+const GD_MISSIONS = {front: '両軍が全力で地上に並び、正面からぶつかる。隠れて近づくことはできない。', push: '平らな野原で、出せるだけの戦闘団をぶつけ合う。分離主義は、ほかの勢力より多くの兵を出す。', assault: '攻撃側が揚陸艇で降り、いちばん奥の目標を25分以内に奪って守る。一度に降ろせる兵は900名まで。ほかの場所の守備隊は、しばらく駆けつけない。', behead: '攻撃側が揚陸艇で降り、いちばん奥にいる敵の司令部を25分以内に倒す。一度に降ろせる兵は900名まで。ほかの場所の守備隊は、しばらく駆けつけない。'};
 const gdClashOpt = s => ({seed: s.seed, kind: s.kind, armies: [s.army, s.foeArmy], ...(s.mission ? {mission: s.mission} : {guard: s.guard / 100})});
 const gdKinds = s => s.game === 'clash' && GD.MISSIONS[s.mission]?.flat ? Object.keys(GD_KINDS).filter(k => GS_FLATS[k]) : Object.keys(GD_KINDS);
 // The designs whose battle records the exercise as it is set up needs; what an earlier choice brought in is let go.
