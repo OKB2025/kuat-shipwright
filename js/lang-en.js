@@ -4641,12 +4641,14 @@ root.KS_EN={
  "未着": "Not landed",
  "道がない": "No way there",
  "前がふさがれている": "Way blocked",
- "脚を失い動けない": "Lost a leg, cannot move",
+ "壊れて動けない": "Disabled, cannot move",
  "車両の設計を読み込んでいます": "Loading the vehicles' designs",
- "脚を失っていて動けません。前に来た敵を撃ちます": "It has lost a leg and cannot move. It fires at enemies that come before it.",
+ "壊れていて動けません。前に来た敵を撃ちます": "It is disabled and cannot move. It fires at enemies that come before it.",
  "砲 {0}/{1}": "Guns {0}/{1}",
  "{0}：1両が砲を失いました": "{0}: a vehicle has lost a gun",
  "{0}：1両が脚を失い、その場で撃ち続けます": "{0}: a vehicle has lost a leg and fights on where it stands",
+ "{0}：1両が車輪を失い、その場で撃ち続けます": "{0}: a vehicle has lost its wheels and fights on where it stands",
+ "{0}：1両が推進器を失い、その場で撃ち続けます": "{0}: a vehicle has lost its engines and fights on where it stands",
  "そこまでは行けません。手前まで進みます": "They cannot get there. They will go as near as they can.",
  "まだ降りていない {0} 部隊には届いていません": "The order did not reach {0} units that are not down yet",
  "下の一覧で小隊を選ぶと、付ける大隊と隊形を変えられます。": "Choose a platoon in the list below to change its battalion and formation.",
@@ -5444,6 +5446,20 @@ root.KS_EN={
   "船体断面・艦尾を設計": "Design Hull Sections and Stern",
   "甲板・舷側帯・艦尾位置": "Deck, Side Belt, and Stern Position",
   "所属陣営": "Faction",
+  "民間": "Civilian",
+  "民間船の役目": "Trade",
+  "民間の設計は、どの艦隊にも手で加えられます。お任せ編成には入りません。": "A civilian design can be added to any fleet by hand. Auto fleets leave it out.",
+  "タグボート": "Tug",
+  "旅客シャトル": "Passenger Shuttle",
+  "軽貨物船": "Light Freighter",
+  "コンテナ船": "Container Ship",
+  "タンカー": "Tanker",
+  "客船": "Liner",
+  "ばら積み船": "Bulk Freighter",
+  "民間船の設計の参考：": "Civilian ship design based on: ",
+  "民間船の設計の元にした作品：": "Works the civilian ships are based on: ",
+  "作品のページの画像から形を測り、部品で組み直しています。画像に写っていない側と大きさは、こちらで決めました。": "Their shapes were measured from the picture on each work's page and rebuilt from parts. The sides the picture does not show, and the sizes, are ours.",
+  "この2隻の設計は、作者の許可を得て、サイトに掲載された画像をもとに作っています。": "These two ships are modelled from pictures on the site, with the author's permission.",
   "内部区画は外殻内に収容。箱形区画の干渉は必要容積を保って自動統合します。主炉・シールド・エンジンと外装機器は張出し可能。": "Internal compartments stay inside the outer hull. Overlapping box compartments merge automatically while preserving volume. Reactors, shields, engines, and exterior equipment may project outside.",
   "主砲ごとの充電装置": "Charging Equipment per Main Gun",
   "炉の大きさと発電出力": "Reactor Size and Power Output",
@@ -5520,7 +5536,7 @@ root.KS_EN={
   "格納庫（機体・搭載艦・車両で共用）": "Shared Hangar: Craft, Ships, and Vehicles",
   "機数": "Craft Count",
   "お任せ（史実の陸戦隊）": "Automatic (Canonical Ground Forces)",
-  "連隊は4個大隊、大隊は4個中隊（144名）。乗艦した陸戦隊は拿捕のときに移乗攻撃の兵力になります。車両は輸送機の積載区画か格納庫（航空機と共用）に寸法で入ります。": "A regiment contains four battalions, each with four 144-person companies. Embarked troops provide boarding strength for captures. Vehicles must fit inside transport cargo bays or the shared hangar.",
+  "連隊は4個大隊、大隊は4個中隊（144名）で、分離主義は6個中隊です。乗艦した陸戦隊は拿捕のときに移乗攻撃の兵力になります。車両は輸送機の積載区画か格納庫（航空機と共用）に寸法で入ります。": "A regiment contains four battalions, each with four 144-person companies (six with the Separatists). Embarked troops provide boarding strength for captures. Vehicles must fit inside transport cargo bays or the shared hangar.",
   "兵員枠（空き容積から定員を除く）": "Troop Berths (Free Volume after Required Crew)",
   "車両と降下": "Vehicles and Deployment",
   "発射管・爆弾倉・パイロンごとに指定": "Set per Tube, Bomb Bay, or Pylon",
@@ -13162,7 +13178,7 @@ Object.assign(root.KS_EN.terms,{
  "機械化ストームトルーパー大隊": "Mechanized Stormtrooper Battalion",
  "帝国初期の機械化大隊": "Early Imperial Mechanized Battalion",
  "バトル・ドロイド戦列連隊": "Battle Droid Line Regiment",
- "特殊作戦任務部隊": "Special Operations Task Force",
+ "空中強襲大隊戦闘団": "Air Assault Battalion Group",
  "第1梯団": "1st Echelon",
  "第2梯団": "2nd Echelon",
  "大隊本部": "Battalion Headquarters",
@@ -13181,18 +13197,21 @@ Object.assign(root.KS_EN.terms,{
  "第2擲弾中隊": "2nd Grenadier Company",
  "随伴火器隊": "Escort Guns",
  "装甲大隊": "Armor Battalion",
+ "砲兵": "Artillery",
+ "連隊砲兵隊": "Regimental Artillery Battery",
  "装甲強襲戦車隊": "Assault Tank Troop",
  "ヘイルファイア隊": "Hailfire Troop",
+ "ホーミング・スパイダー隊": "Homing Spider Troop",
  "連隊本部": "Regimental Headquarters",
  "戦術ドロイド本部": "Tactical Droid Headquarters",
- "コマンドー隊": "Commandos",
- "コマンドー分隊群": "Commando Squads",
- "第1襲撃中隊": "1st Raiding Company",
- "第2襲撃中隊": "2nd Raiding Company",
- "襲撃小隊": "Raiding Platoon",
- "機動隊": "Mobile Troop",
- "任務部隊本部": "Task Force Headquarters",
- "指揮・火力支援隊": "Command and Fire Support",
+ "空挺大隊": "Airborne Battalion",
+ "コマンドー偵察小隊": "Commando Reconnaissance Platoon",
+ "火力支援中隊": "Fire Support Company",
+ "第1空挺中隊": "1st Airborne Company",
+ "第2空挺中隊": "2nd Airborne Company",
+ "第3空挺中隊": "3rd Airborne Company",
+ "配属部隊": "Attached Units",
+ "本部小隊": "Headquarters Platoon",
  "重ウォーカー隊": "Heavy Walker Troop",
  "{0} 第{1}隊": "{0} Team {1}",
  "ドロイデカ": "Droideka",
@@ -13216,19 +13235,21 @@ Object.assign(root.KS_EN.terms,{
  "上陸（3つの目標）": "Landing (three objectives)",
  "正面戦闘": "Frontal Battle",
  "平地の押し込み": "Push on the Plain",
+ "機動戦": "War of Maneuver",
+ "6×4 kmの広い平地で、脚のない車両と、それに乗る兵だけで戦う。速い車両は回り込み、離れ、別の敵へ移る。ウォーカーは出ない。": "Vehicles without legs, and the men who ride in them, fight on a wide plain of 6 × 4 km. The fast ones go round the enemy, break off and turn on another. No walkers come.",
  "強襲": "Assault",
  "斬首作戦": "Decapitation",
  "両軍が全力で地上に並び、正面からぶつかる。隠れて近づくことはできない。": "Both armies stand on the ground at full strength and meet head on. Nobody can approach unseen.",
  "平らな野原で、出せるだけの戦闘団をぶつけ合う。分離主義は、ほかの勢力より多くの兵を出す。": "Each side throws all the battle groups it can raise at the other on a level plain. The Separatists bring more men than the others.",
- "攻撃側が揚陸艇で降り、いちばん奥の目標を25分以内に奪って守る。一度に降ろせる兵は900名まで。ほかの場所の守備隊は、しばらく駆けつけない。": "The attacker lands from its craft and has 25 minutes to take the farthest objective and hold it. No more than 900 men can be set down. For a while the garrisons elsewhere do not come.",
- "攻撃側が揚陸艇で降り、いちばん奥にいる敵の司令部を25分以内に倒す。一度に降ろせる兵は900名まで。ほかの場所の守備隊は、しばらく駆けつけない。": "The attacker lands from its craft and has 25 minutes to destroy the enemy headquarters at the farthest place. No more than 900 men can be set down. For a while the garrisons elsewhere do not come.",
+ "攻撃側が揚陸艇で降り、いちばん奥の目標を25分以内に奪って守る。一度に降ろせる兵は900名まで（折りたためるドロイドは2160体まで）。ほかの場所の守備隊は、しばらく駆けつけない。": "The attacker lands from its craft and has 25 minutes to take the farthest objective and hold it. No more than 900 men, or 2,160 folding droids, can be set down. For a while the garrisons elsewhere do not come.",
+ "攻撃側が揚陸艇で降り、いちばん奥にいる敵の司令部を25分以内に倒す。一度に降ろせる兵は900名まで（折りたためるドロイドは2160体まで）。ほかの場所の守備隊は、しばらく駆けつけない。": "The attacker lands from its craft and has 25 minutes to destroy the enemy headquarters at the farthest place. No more than 900 men, or 2,160 folding droids, can be set down. For a while the garrisons elsewhere do not come.",
  "部隊は地上に並んでいます。「作戦開始」を押します。": "Your units are drawn up on the ground. Press Begin Operation.",
  "目標を奪取": "Objective seized",
  "敵の司令部を撃破": "Enemy headquarters destroyed",
  "{0}：奇襲を受けた": "{0}: taken by surprise",
  "司令部を狙う：{0}": "Find the headquarters: {0}",
  "奪う：{0} {1}": "To take: {0} {1}",
- "特殊作戦任務部隊（ジェダイなし）": "Special Operations Task Force (no Jedi)",
+ "空中強襲大隊戦闘団（ジェダイなし）": "Air Assault Battalion Group (no Jedi)",
  "{0}：ジェダイ指揮官が倒れた": "{0}: the Jedi Commander has fallen",
  "ジェダイ指揮官が{0}に斬り込んだ": "The Jedi Commander cut into {0}",
  "{0}が乗車ごと壊滅": "{0} destroyed with its vehicle",
@@ -13257,7 +13278,7 @@ Object.assign(root.KS_EN.terms,{
  "全部": "All of it"
 });
  // A vehicle's name with a number after it (the list of what a battle group has).
- const M=root.KS_EN.messages;for(const k of ["DSD1 ドワーフ・スパイダー・ドロイド","ドロイデカ","AAT 装甲強襲戦車","IG-227 ヘイルファイア級ドロイド・タンク","MTT 兵員輸送車","TX-130 ファイター・タンク"])if(M[k])M[k+" {0}"]??=M[k]+" {0}";
+ const M=root.KS_EN.messages;for(const k of ["AV-7 対車両砲","DSD1 ドワーフ・スパイダー・ドロイド","ドロイデカ","AAT 装甲強襲戦車","IG-227 ヘイルファイア級ドロイド・タンク","MTT 兵員輸送車","TX-130 ファイター・タンク"])if(M[k])M[k+" {0}"]??=M[k]+" {0}";
 })(typeof window==="undefined"?globalThis:window);
 // <beam-and-railcannon-2026-12-27> A sustained beam, a railcannon and a droid control center of any size (docs/beam-and-railcannon-2026-12-27.md).
 (function(root){
@@ -13625,6 +13646,79 @@ Object.assign(root.KS_EN.terms,{
  "係留：{0} / {1} 隻（{2}） · 予備の艦載機と部品 {3} t": "Moored: {0} / {1} ships ({2}) · Spare craft and parts {3} t"
  });
 })(typeof window!=='undefined'?window:globalThis);
+// <army-doctrine-2026-12-27> Fortresses, sweeps by air, waves of the line (docs/army-doctrine-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "要塞攻略": "Fortress Assault",
+ "制圧作戦": "Sweep",
+ "軌道砲": "Orbital Gun",
+ "惑星シールド発生装置": "Planetary Shield Generator",
+ "宇宙港": "Spaceport",
+ "攻める施設": "Installation to Take",
+ "壊す：{0}": "To destroy: {0}",
+ "目標の施設を破壊": "Installation destroyed",
+ "壊す：{0}（シールドの中。先に要塞を落とす）": "To destroy: {0} (under a shield: take the fortress first)",
+ "火力支援": "Fire Support",
+ "通信隊": "Signals Section",
+ "本部管理中隊": "Headquarters and Service Company",
+ "対車両砲台": "Anti-Vehicle Battery",
+ "対空砲陣地": "Anti-Air Position",
+ "対空砲陣地（目標{0}）": "Anti-Air Position (Objective {0})",
+ "制空権": "Air Superiority",
+ "敵の防空網": "Enemy Air Defences",
+ "奇襲": "Surprise",
+ "握っている": "Ours",
+ "争っている": "Contested",
+ "奪われている": "Lost",
+ "制圧済み": "Suppressed",
+ "半分残る": "Half Left",
+ "無傷": "Intact",
+ "気づかれていない": "Undetected",
+ "降下前に気づかれた": "Detected Before the Drop",
+ "待ち構えられている": "Expected",
+ "空から降りる作戦の成否は、制空権、防空網、奇襲で変わる。制空権がないと降下中に戦闘機に撃たれ、航空攻撃も減る。対空砲陣地が残っていれば、降下の前に航空攻撃で叩き、叩き残しが揚陸艇を撃つ。気づかれるのが早いほど、守備隊は多く集まり、早く駆けつける。どの車両の砲も、地上の敵と空の目標の両方を撃つ。当たるかどうかは砲の届く距離、向けられる角度、間の地形で決まる。敵の陣地を守る部隊が大きいほど、防空も厚い。師団の陣地には師団の防空大隊がいる。軍団の陣地では、さらに軍団砲兵の AT-HA（帝国）や SPHA（共和国）が、戦場のずっと後ろから空を撃つ。": "An assault from the air hangs on air superiority, the air defences and surprise. Without air superiority fighters shoot at the craft on their way down and fewer air strikes can be flown. Any anti-air positions left are struck from the air before the drop, and those that survive fire at the landing craft. The earlier the attack is detected, the more of the garrison gathers and the sooner it arrives. Every gun of every vehicle fires at the enemy on the ground and at what flies. Whether it hits depends on its range, how far it can turn and rise, and the land between. The larger the formation that holds the enemy position, the heavier its air defences. A division adds its air-defence battalion. A corps also has its corps artillery fire at the sky from far behind the field: the AT-HA for the Empire, the SPHA for the Republic.",
+    "広域防空": "Wide-Area Air Defence",
+ "敵の陣地": "Enemy Position",
+ "連隊までの陣地": "Held by up to a Regiment",
+ "師団の陣地": "Held by a Division",
+ "軍団の陣地": "Held by a Corps",
+ "陣地に合わせる": "As the Position Has It",
+    "1両": "One Vehicle",
+    "2両": "Two Vehicles",
+    "{0}（広域防空）": "{0} (Wide-Area Air Defence)",
+    "{0}：揚陸艇が光線で薙ぎ払われた": "{0}: a landing craft swept out of the sky by a beam",
+    "{0}：{1}が空を照射（揚陸艇 {2} 機を撃墜。次の照射まで {3} 秒）": "{0}: {1} sweeps the sky (landing craft shot down: {2}; next burn in {3} s)",
+    "{0}：{1}が空を照射（揚陸艇 {2}、攻撃機 {3} 機を撃墜。次の照射まで {4} 秒）": "{0}: {1} sweeps the sky (landing craft shot down: {2}, attack aircraft: {3}; next burn in {4} s)",
+    "充填まで {0} 秒": "charged in {0} s",
+    "充填済み": "charged",
+    "対地": "Ground",
+ "{0}：防空網の制圧を開始（目標 {1}）": "{0}: suppression of the air defences begins (Targets: {1})",
+ "{0}：防空の目標が {1} 残ったまま降下を開始": "{0}: the drop begins with {1} air-defence targets left",
+ "{0}：防空網を制圧し、降下を開始": "{0}: air defences suppressed, the drop begins",
+ "対車両砲台（目標{0}）": "Anti-Vehicle Battery (Objective {0})",
+ "ストームトルーパー・ウォーカー大隊": "Stormtrooper Walker Battalion",
+ "帝国陸軍リパルサー大隊": "Imperial Army Repulsor Battalion",
+ "{0}：第{1}波の戦列が前進": "{0}: wave {1} of the line advances",
+ "{0}：{1}が部隊を乗せて次の目標へ飛ぶ": "{0}: {1} lifts its troops to the next objective",
+ "要塞が落ち、{0}を守るシールドが消えた": "The fortress has fallen, and the shield over the {0} is down",
+ "対車両砲台を並べた要塞が、地上の施設を守っている。施設はそれだけを覆うシールドの下にあり、揚陸艇も航空機も近づけない。攻撃側は地上を進んで要塞を落とし、施設を壊すか奪う。制限時間は45分。": "A fortress ringed with anti-vehicle batteries guards an installation under a shield of its own, where neither landing craft nor aircraft can come near. The attacker crosses the ground, takes the fortress, and destroys or seizes the installation within 45 minutes.",
+ "攻撃側が揚陸艇で降り、3つの目標を40分以内に次々と奪う。空中機動の部隊は、1つ片づくたびに揚陸艇へ乗って次の目標へ飛ぶ。": "The attacker lands from its craft and takes three objectives in turn within 40 minutes. Air-mobile troops board their craft again after each one and fly on to the next."
+ });
+})(typeof window==="undefined"?globalThis:window);
+// <ball-gun-size-2026-12-27> A ball gun's size and the single ball ion cannon (docs/ball-gun-size-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "960TT 単装ボールイオン砲": "960 TT Single Ball Ion Cannon",
+ "960TT イオン単装球": "960 TT Single Ion Ball",
+ "960TT イオン単装球を設置": "Install 960 TT Single Ion Ball",
+ "240TT 4連装ボールイオン砲と同じ球状砲室に、4門分の口面積を1本にまとめた太く長い砲身を持つ960TTの単装イオン砲（2026-12-27）。固定台座の上で球体全体が旋回・俯仰する。大きくすると惑星から軌道の艦を撃つ軌道砲になる。": "A single 960 TT ion cannon: the ball gunhouse of the 240 TT quad with one long, thick barrel whose mouth has the area of all four. The whole ball turns and elevates on a fixed base. Made larger, it is an orbital gun that fires from a planet at ships above.",
+ "砲の大きさ": "Gun Size",
+ "球形砲の大きさ": "Ball Gun Size",
+ "{0} 倍 · 砲室の幅 {1} · 1 斉射 {2}": "{0}× · Gunhouse {1} Wide · {2} a Volley",
+ "球形砲は形を保ったまま大きくできます。威力・質量・費用と受けられる電力は大きさの3乗、乗員は2乗で増え、砲身が長くなる分だけ弾が速く遠くへ届きます。旋回は遅くなり、大きくした砲は全門を同時に撃ちます。": "A ball gun can be made larger with its shape as it is. Its shot, mass, cost and the power it can take grow with the cube of its size, its crew with the square, and its longer barrel throws the bolt faster and farther. It turns more slowly, and a gun made larger fires all its barrels at once."
+ });
+})(typeof window!=='undefined'?window:globalThis);
+// </ball-gun-size-2026-12-27>
 // <planned-vehicle-supplies-2026-12-27> The ground vehicles of the planned load: what they weigh and what is stowed for them (docs/planned-vehicle-supplies-2026-12-27.md).
 (function(root){if(!root.KS_EN)return;
  Object.assign(root.KS_EN.messages,{
@@ -13662,6 +13756,7 @@ Object.assign(root.KS_EN.terms,{
  "標的へ数度だけ向く。口径 0.12 m・砲身 3.5 m": "Turns a few degrees toward its target. Bore 0.12 m, barrel 3.5 m",
  "反応炉つきビーム砲": "Reactor-Fed Beam Cannon",
  "車内の反応炉と充電槽で撃つ。口径 0.6 m・砲身 40 m": "Fires from its vehicle's own reactor and cells. Bore 0.6 m, barrel 40 m",
+ "中が貯蔵区画の箱。大きさも中身も選べる": "A box that is storage inside; its size and contents are yours to set",
  "下に歩行兵器を逆さまに立てる構造物": "A structure that walkers stand under, upside down",
  "合成レーザー砲": "Composite Laser Cannon",
  "2門以上を1本の強い光線に束ねる。口径 0.12 m・砲身 1.9 m": "Two or more join into one strong beam. Bore 0.12 m, barrel 1.9 m",
@@ -13788,6 +13883,40 @@ Object.assign(root.KS_EN.terms,{
  "{0}の {1} 機が小惑星に激突して喪失（残り {2} 機）": "{0}: {1} craft lost colliding with an asteroid ({2} left)"
  });
 })(typeof window!=='undefined'?window:globalThis);
+// <ground-deep-fires-2026-12-27> Fire in depth (docs/ground-deep-fires-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "全縦深射撃": "Deep Fires",
+ "後方の砲": "Rear Guns",
+ "攻撃側の後方の砲": "Attacker's Rear Guns",
+ "防御側の後方の砲": "Defender's Rear Guns",
+ "攻撃側の上空の艦": "Ship over the Attacker",
+ "軍団砲まで": "Up to corps guns",
+ "師団砲まで": "Up to division guns",
+ "連隊砲まで": "Up to regiment guns",
+ "大隊砲だけ": "Battalion guns only",
+ "主力艦 1 隻": "One capital ship",
+ "連隊砲": "Regiment guns",
+ "師団砲": "Division guns",
+ "軍団砲": "Corps guns",
+ "全縦深への同時射撃を始めました": "Fire in depth has opened, all levels at once",
+ "後方の砲の目標を指定しました（約1分間、ここを撃ちます）": "Target set for the rear guns (they fire here for about a minute)",
+ "{0}：後方の砲の目標を指定": "{0}: target set for the rear guns",
+ "{0}：{1}が支援射撃を開始": "{0}: {1} open fire in support",
+ "{0}：全縦深への同時射撃を開始（{1}）": "{0}: fire in depth opens, all at once ({1})",
+ "後方の砲の目標をタップ（味方も巻き込みます）。残り {0}": "Tap a target for the rear guns (they hit friends too). Left: {0}",
+ "連隊砲、師団砲、軍団砲": "regiment, division and corps guns",
+ "連隊砲、師団砲": "regiment and division guns",
+ "師団砲、軍団砲": "division and corps guns",
+ "連隊砲、軍団砲": "regiment and corps guns",
+ "連隊砲 {0}門×{1}回": "Regiment {0} guns × {1}",
+ "師団砲 {0}門×{1}回": "Division {0} guns × {1}",
+ "軍団砲 {0}門×{1}回": "Corps {0} guns × {1}",
+ "連隊砲 {0}門×{1}回、師団砲 {2}門×{3}回": "Regiment {0} guns × {1}, division {2} guns × {3}",
+ "連隊砲 {0}門×{1}回、軍団砲 {2}門×{3}回": "Regiment {0} guns × {1}, corps {2} guns × {3}",
+ "連隊砲 {0}門×{1}回、師団砲 {2}門×{3}回、軍団砲 {4}門×{5}回": "Regiment {0} guns × {1}, division {2} guns × {3}, corps {4} guns × {5}"
+ });
+})(typeof window==="undefined"?globalThis:window);
 // <ship-landing-2026-12-27> Ships that land on their legs (docs/ship-landing-2026-12-27.md).
 (function(root){
  Object.assign(root.KS_EN.messages,{
@@ -13857,5 +13986,36 @@ Object.assign(root.KS_EN.terms,{
  "伸ばす": "Extend",
  "できます": "Yes",
  "できません": "No"
+ });
+})(typeof window!=='undefined'?window:globalThis);
+// <railgun-editor-2026-12-27> A gun with shells is set as a laser is (docs/railgun-editor-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "砲身と砲弾": "Barrel and Shells",
+ "砲身の長さ": "Barrel Length",
+ "充電の量": "Charge",
+ "威力": "Yield",
+ "弾の重さ": "Shell Weight",
+ "初速": "Muzzle Velocity",
+ "使う電力": "Power Used",
+ "砲の重さ": "Gun Weight",
+ "砲の大きさ": "Gun Size",
+ "値段": "Price",
+ "砲身と砲弾を調整": "Barrel and shells adjusted",
+ "口径を大きくすると弾が太く重くなり、威力と反動が増えます。砲身を長くすると初速が上がり、遠くへ届きます。": "A wider bore makes the shell thicker and heavier, with more yield and more recoil. A longer barrel makes it faster, and it reaches farther.",
+ "充電の量を増やすと遠くへ投げられ、使う電力と反動も増えます。": "A larger charge throws the shell farther, and takes more power and recoils more.",
+ "充電の量を減らすと、弾は遅くなりますが、使う電力、発熱、反動が減ります。100% が砲身の耐えられる限度です。": "A smaller charge makes the shell slower, and lowers the power used, the heat and the recoil. 100% is the most the barrel can take.",
+ "口径、砲身、充電、間隔、砲弾は、上の「砲身と砲弾」で変えます。": "Bore, barrel, charge, time between shots and shells are set above, in “Barrel and Shells”.",
+ "撃ち方の細かい設定（照射の長さ、照射の間隔）は、設置した砲を選んで「撃ち方」で変えられます。": "To change how it fires (burn time, time between burns), select the placed gun and open “How It Fires”.",
+ "正面（機首方向）に向けて取り付けます。旋回台に載せると、台と一緒に左右・上下へ向きます。": "It is mounted facing forward. On a rotating mount it turns and elevates with the mount.",
+ "{0}%（1発 {1}）": "{0}% ({1} per shot)",
+ "1発 {0}": "{0} per shot",
+ "{0} 発・{1}": "{0} rounds, {1}",
+ "{0}（徹甲弾）": "{0} (solid)",
+ "{0}（弾頭 {1}）": "{0} (warhead {1})",
+ "地上 {0}・宇宙 {1}": "{0} on the ground, {1} in space",
+ "使う電力の {0}%": "{0}% of the power used",
+ "{0} t·m/s（車体が {1} m/s 下がる）": "{0} t·m/s (pushes the vehicle back at {1} m/s)",
+ "長さ {0} m・外径 {1} m": "{0} m long, {1} m across"
  });
 })(typeof window!=='undefined'?window:globalThis);
