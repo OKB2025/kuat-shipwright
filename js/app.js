@@ -10581,7 +10581,7 @@ function trialLoop(now){
  // The stars stretch around the direction of travel; the tunnel covers them.
  const j=trial.jump,dir=j?.dir||trialCol(trial.R,0),hk=trialTunnelK(j);
  const hyper=tunnel?{dir,time:j.t,k:hk}:null,sky={dir,s:trialStreak(),k:1};
- if(view.draw({fleet:trial.spectate?spaceDrawUnits():[unit,...escortsDraw(),...spaceDrawUnits(),...patrolDraw()],mode:'trial',lod:!!trial.battle,blast:typeof fxBlastLight==='function'?fxBlastLight():null,planet:hk>=1||trialSys().noBody?null:trialPlanet(),bodies:hk>=1?null:trialSceneBodies(),skyShield:hk>=1||typeof trialSkyView!=='function'?null:trialSkyView(),hyper,sky,noDust:trialFast()||tunnel||!!trial.ground||trial.air0>.01,ground:trial.landUV?trialPlaceView():trial.ground?{P:trial.P,R:trialSys().planet.radius,sun:trialSys().sun,clear:trial.field,ruins:trial.ruins,now:trial.t}:hk>=1||typeof trialAirView!=='function'?null:trialAirView()/* #181; 2026-12-25 */})!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
+ if(view.draw({fleet:trial.spectate?spaceDrawUnits():[unit,...escortsDraw(),...spaceDrawUnits(),...patrolDraw()],mode:'trial',lod:!!trial.battle,blast:(typeof fxBlastLight==='function'?fxBlastLight():null)||(typeof trialSkyLight==='function'?trialSkyLight():null),planet:hk>=1||trialSys().noBody?null:trialPlanet(),bodies:hk>=1?null:trialSceneBodies(),skyShield:hk>=1||typeof trialSkyView!=='function'?null:trialSkyView(),hyper,sky,noDust:trialFast()||tunnel||!!trial.ground||trial.air0>.01,ground:trial.landUV?trialPlaceView():trial.ground?{P:trial.P,R:trialSys().planet.radius,sun:trialSys().sun,clear:trial.field,ruins:trial.ruins,now:trial.t}:hk>=1||typeof trialAirView!=='function'?null:trialAirView()/* #181; 2026-12-25 */})!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
  trialAdaptScale(real);if(dt>0)shotTick(now);
  const hud=$('#trialHud'),fl=hud?.querySelector('[data-th="flash"]'),hf=hud?.querySelector('[data-th="hit"]');if(fl)fl.style.opacity=trial.flash.toFixed(3);if(hf)hf.style.opacity=(trial.hitFlash*.8).toFixed(3);
  trialMarkers();try{voy3DOrderLayer();}catch(e){console.error(e);}/* the guides are not the renderer: their failure does not stop the view */trialCockpitHud();if(trial.battle)hitcamStep(now);
@@ -11394,30 +11394,37 @@ function trialYardHold(dt){
 // The shell in the trial's frame (about the planet's centre): {r, gates: [{at, a, b, rim, d, open}], k: how much of it is left, own: the flown ship is its station}, or null. In a battle of the menu it is the battle's (R.skyShieldWall);
 // the trial of a design that projects one puts it up where the design stands.
 function trialSky(){
- if(trial.skyAt===trial.t&&trial.skyNow!==undefined)return trial.skyNow;trial.skyAt=trial.t;return trial.skyNow=trialSkyFind();
+ const t=trial.rts?trial.rts.w?.time:trial.t;/* a battle of the menu goes by its own clock */if(trial.skyAt===t&&trial.skyNow!==undefined)return trial.skyNow;trial.skyAt=t;return trial.skyNow=trialSkyFind();
 }
 function trialSkyFind(){
  const s=trialSys();if(s.noBody||trial.ground||trial.planetGone===s.key||trial.jump&&trial.jump.phase!=='spool')return null;
- if(trial.rts){const {w,sys}=trial.rts,B=trial.battle,S=w?.skyShields?.[sys];if(!S||!B)return null;const W=R.skyShieldWall(w,sys),k=W?1:C.clamp(1-(w.time-S.down.t)/2.5,0,1),y=S.y??-C.GATE.below;if(!(k>0))return null;
-  const at=(x,z)=>tv.add(B.O,trialApply(B.E,[x,y,z]));return {own:S.sources.some(q=>q.id===trial.rts.uid),up:trialApply(B.E,[0,1,0])/* the battle's shield is level (R.skyShieldWall) */,r:tv.len(at(0,0)),o:at(0,0),a:trialApply(B.E,[1,0,0]),b:trialApply(B.E,[0,0,1]),k,gates:(W?.gates||[]).map((g,i)=>({at:at(g.x,g.z),a:trialApply(B.E,[Math.cos(g.yaw),0,Math.sin(g.yaw)]),b:trialApply(B.E,[-Math.sin(g.yaw),0,Math.cos(g.yaw)]),rim:g.rim,d:S.gates[i].d,open:g.open}))};}
- const g=trial.p?.skyGate;if(!g?.cover||g.why?.includes('power')||!trial.p.cls?.station||trial.p.cls.ground||trial.battle&&!trial.sky&&!trial.battle.plan?.sandbox)return null;if(!trial.sky)trial.sky=C.planetShieldNew({side:0,sources:[{id:'me',kind:'station',name:trial.p.name}],gates:g.gate&&g.post&&C.gateFaces(g.gate)?[{unit:'me',d:g.gate.d,rim:[...g.gate.rim],open:1,want:'open'}]:[]});
- const a=trialCol(trial.R,0),b=trialCol(trial.R,2),at=g.gate&&g.gate.dish==null?tv.add(trial.P,trialApply(trial.R,g.gate.at)):trial.P;return {r:tv.len(trial.P),o:trial.P,a,b,k:1,own:true,gates:trial.sky.gates.map(q=>({at,a,b,rim:q.rim,d:q.d,open:q.open}))};
+ if(trial.rts){const {w,sys}=trial.rts,B=trial.battle,S=w?.skyShields?.[sys];if(!S||!B)return null;const W=R.skyShieldWall(w,sys),k=W?1:C.clamp(1-(w.time-S.down.t)/2.5,0,1),y=R.skyShieldY(S);if(!(k>0))return null;
+  const at=(x,z)=>tv.add(B.O,trialApply(B.E,[x,y,z]));return {own:S.sources.some(q=>q.id===trial.rts.uid),up:trialApply(B.E,[0,1,0])/* the battle's shield is level (R.skyShieldWall) */,r:tv.len(at(0,0)),o:at(0,0),a:trialApply(B.E,[1,0,0]),b:trialApply(B.E,[0,0,1]),k,gates:(W?.gates||[]).map((g,i)=>({at:at(g.x,g.z),a:trialApply(B.E,[Math.cos(g.yaw),0,Math.sin(g.yaw)]),b:trialApply(B.E,[-Math.sin(g.yaw),0,Math.cos(g.yaw)]),rim:g.rim,edges:g.edges,d:S.gates[i].d,open:g.open})),hits:(S.hits||[]).filter(h=>w.time-h.t<2.5).map(h=>({at:at(h.x,h.z),age:Math.max(0,w.time-h.t)}))};}
+ const g=trial.p?.skyGate;if(!g?.cover||g.why?.includes('power')||!trial.p.cls?.station||trial.p.cls.ground||trial.battle&&!trial.sky&&!trial.battle.plan?.sandbox)return null;if(!trial.sky)trial.sky=C.planetShieldNew({side:0,sources:[{id:'me',kind:'station',name:trial.p.name}],gates:g.gate&&g.post&&C.gateFaces(g.gate)?[{unit:'me',d:g.gate.d,rim:[...g.gate.rim],edges:g.gate.edges,open:1,want:'open'}]:[]});
+ const a=trialCol(trial.R,0),b=trialCol(trial.R,2),at=g.gate&&g.gate.dish==null?tv.add(trial.P,trialApply(trial.R,g.gate.at)):trial.P;return {r:tv.len(at),o:at,a,b,k:1,own:true,gates:trial.sky.gates.map(q=>({at,a,b,rim:q.rim,edges:q.edges,d:q.d,open:q.open})),hits:(trial.skyHits||[]).filter(h=>trial.t-h.t<2.5&&trial.t>=h.t).map(h=>({at:h.p,age:trial.t-h.t}))};
 }
 // Whether a point on the shell is in an open mouth, clear of its rim by r.
-function trialSkyMouth(Q,p,r=0){return C.planetShieldMouth({gates:Q.gates.map(g=>{const v=tv.sub(p,g.at);return {x:-tv.dot(v,g.a),z:-tv.dot(v,g.b),yaw:0,rim:g.rim,open:g.open};})},0,0,r);}
+function trialSkyMouth(Q,p,r=0){return C.planetShieldMouth({gates:Q.gates.map(g=>{const v=tv.sub(p,g.at);return {x:-tv.dot(v,g.a),z:-tv.dot(v,g.b),yaw:0,rim:g.rim,edges:g.edges,open:g.open};})},0,0,r);}
 // How far above it a point is (m).
 const trialSkyOut=(Q,p)=>Q.up?tv.dot(tv.sub(p,Q.o),Q.up):tv.len(p)-Q.r;
 // The flown ship: held on the side it is on, unless it goes through an open gate.
 function trialSkyHold(dt){
  if(trial.sky&&dt>0)C.planetShieldStep(trial.sky,dt);const Q=trialSky();if(!Q||Q.own||Q.k<1){trial.skySide=0;return;}
  const h=trialCityBox(trial.p),up=Q.up||tv.norm(trial.P),out=trialSkyOut(Q,trial.P);if(trialSkyMouth(Q,trial.P,Math.hypot(h[1],h[2])*(1+C.GATE.margin)+C.GATE.marginM)){trial.skySide=out>=0?1:-1;return;}if(!trial.skySide)trial.skySide=out>=0?1:-1;
- const side=trial.skySide,v=tv.dot(trial.V,up)*side;if(out*side<h[1]){trial.P=tv.add(trial.P,up,side*h[1]-out);if(v<0){trial.V=tv.add(trial.V,up,-v*side);if(v<-25)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+.4);}trial.warn='惑星シールドに接触';}
+ const side=trial.skySide,v=tv.dot(trial.V,up)*side;if(out*side<h[1]){trial.P=tv.add(trial.P,up,side*h[1]-out);if(v<0){trial.V=tv.add(trial.V,up,-v*side);if(v<-25){trial.hitFlash=Math.min(1,(trial.hitFlash||0)+.4);trialSkyMark(trial.P);}}trial.warn='惑星シールドに接触';}
  else if(!trial.warn&&v<-10&&out*side<-v*8+500)trial.warn='前方に惑星シールド';
 }
 // A round ends on it.
-function trialSkyCut(b){const Q=b.life>0&&!b.gnd?trialSky():null;if(!Q||Q.k<1)return;const u=trialSkyOut(Q,b.prev),v=trialSkyOut(Q,b.pos);if(Q.own&&Math.abs(u)<(trial.p.height||trial.p.len*.2))return;/* (from its own station's guns) */if(u>=0?v>=0:v<0)return;const p=tv.add(b.prev,tv.sub(b.pos,b.prev),u/(u-v));if(trialSkyMouth(Q,p))return;b.gnd=b.yard=true;b.yardN=tv.scale(Q.up||tv.norm(p),u>=0?1:-1);b.pos=p;}
+function trialSkyCut(b){const Q=b.life>0&&!b.gnd?trialSky():null;if(!Q||Q.k<1)return;const u=trialSkyOut(Q,b.prev),v=trialSkyOut(Q,b.pos);if(Q.own&&Math.abs(u)<(trial.p.height||trial.p.len*.2))return;/* (from its own station's guns) */if(u>=0?v>=0:v<0)return;const p=tv.add(b.prev,tv.sub(b.pos,b.prev),u/(u-v));if(trialSkyMouth(Q,p))return;b.gnd=b.yard=true;b.yardN=tv.scale(Q.up||tv.norm(p),u>=0?1:-1);b.pos=p;trialSkyMark(p);}
+// Where something has just struck it (the picture shows a ring of light run out from there), the last four.
+function trialSkyMark(p){const l=trial.skyHits||(trial.skyHits=[]);l.push({p,t:trial.t});if(l.length>4)l.shift();}
 // What the picture needs of it (Renderer.drawSkyShield).
-function trialSkyView(){const Q=trialSky();if(!Q)return null;const P=trial.P;return {center:tv.scale(P,-1),r:Q.r,a:Q.a,b:Q.b,o:tv.sub(Q.o,P),k:Q.k,gates:Q.gates.map(g=>({p:tv.sub(g.at,P),r:g.d/2,open:g.open}))};}
+function trialSkyView(){
+ const Q=trialSky();if(!Q)return null;const P=trial.P;
+ return {center:tv.scale(P,-1),r:Q.r,a:Q.a,b:Q.b,o:tv.sub(Q.o,P),k:Q.k,t:performance.now()/1000/* the film stirs on whatever the battle's speed */,hits:[...(Q.hits||[])].map(h=>({p:tv.sub(h.at,P),age:h.age})),gates:Q.gates.map(g=>{const l=C.gateLeaves(g),e=g.edges?.[0];return {p:tv.sub(g.at,P),r:g.d/2,open:g.open,...(l?{leaves:true,n:tv.add(tv.scale(g.a,l[0].n[0]),g.b,l[0].n[1]),D:(l[0].D+l[1].D)/2,half:Math.hypot(e[2]-e[0],e[3]-e[1])/2}:{})};})};
+}
+// The film's light on what stands about the gate, in the place of a blast's when there is none.
+function trialSkyLight(){const Q=trialSky(),g=Q?.gates[0];if(!g||!(Q.k>0))return null;const at=tv.sub(tv.add(g.at,Q.up||tv.norm(g.at),-g.d*.12),trial.P);return tv.len(at)<2e4?{p:at,r:g.d*.62*Q.k,col:[.16,.62,.68]}:null;}
 function trialYardKeep(pos,vel,p,R){const Y=trialYardOf();if(!Y)return null;const by=trialYardPush(Y,pos,R||[1,0,0,0,1,0,0,0,1],trialCityBox(p));return by?{pos:tv.add(pos,by),vel:trialYardFree(vel,by)}:null;}
 // A round ends on the first face in its way, the aim is taken at it.
 function trialYardCut(b,Y=trialYardOf()){if(!Y||!(b.life>0)||b.gnd)return;const q=Gfx.yardStruck(Y,b.prev,b.pos,tv.len(tv.sub(b.pos,trial.P))<6000);if(!q)return;b.gnd=b.yard=true;b.yardN=q.n;b.pos=tv.add(b.prev,tv.sub(b.pos,b.prev),q.t);}

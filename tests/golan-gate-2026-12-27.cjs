@@ -18,31 +18,35 @@ test('a mooring device is a box of any proportion that anyone can place; it work
  const S = C.computeStats(t);assert.equal(S.berths.length, 1);near(S.berths[0].n[0], Math.cos(Math.PI / 6), 1e-3);near(S.berths[0].n[2], .5, 1e-3);assert.ok(!S.warnings.some(w => w.code === 'mooring-class'));assert.equal(C.fleetProfile(S, 'x', t).berths.length, 1);
  const M = make('cruiser'), Z = C.computeStats(M);assert.ok(Z.warnings.some(w => w.code === 'mooring-class'));assert.equal(C.fleetProfile(Z, 'x', M).berths, undefined);
 });
-test('a ship lies bow in, as near as the two hulls let it, whatever its shape; one longer than the station does not', () => {
+test('the bow of a ship comes to rest over the device, as low as what stands under its way in lets it, whatever its shape; one longer than the station does not', () => {
+ assert.equal(golan.berths.length, 2);
  for (const k of ['imperial2', 'victory', 'munificent', 'gozanti', 'providence']) for (const m of golan.berths) {
-  const s = C.mooringSeat(golan, m, D[k].p);assert.ok(s, k);near(s.f[0], -m.n[0], 1e-9);near(s.f[2], -m.n[2], 1e-9);assert.ok(s.out >= 200);
-  // its bow is outside the middle of the device and no farther from it than half the station
-  const bow = [0, 2].map(i => s.at[i] + s.f[i] * D[k].p.len / 2 - m.p[i]), d = bow[0] * m.n[0] + bow[1] * m.n[2];assert.ok(d > 0 && d < golan.len / 2, `${k} ${d}`);
+  const q = D[k].p, s = C.mooringSeat(golan, m, q);assert.ok(s, k);near(s.f[0], -m.n[0], 1e-9);near(s.f[2], -m.n[2], 1e-9);assert.ok(s.out > 600, 'straight out, clear of the station');
+  near(s.at[0], m.p[0] + m.n[0] * C.hullShape(q).hx, .1);near(s.at[2], m.p[2], .1);assert.ok(s.at[1] > m.p[1] + 10 && s.at[1] < 300, `${k} ${s.at[1]}`);
  }
+ // the Imperial II as measured from the drawn hulls: 168 to 171 m up in the design's own heights is the lowest at which it is 3 to 6 m clear of the ends of the arms
+ near(C.mooringSeat(golan, golan.berths[0], D.imperial2.p).at[1], 268, 5);assert.ok(C.mooringSeat(golan, golan.berths[0], D.gozanti.p).at[1] < 120, 'a slender one lies down between the arms');
  assert.equal(C.mooringSeat(golan, golan.berths[0], D.lucrehulk.p), null);
- const at = golan.berths.map(m => C.mooringSeat(golan, m, D.imperial2.p));for (let i = 0; i < 4; i++) for (let j = 0; j < i; j++) assert.ok(C.mooringClear(at[i], D.imperial2.p, at[j], D.imperial2.p), `${i} ${j}`);assert.equal(C.mooringClear(at[0], D.imperial2.p, at[0], D.imperial2.p), false);
+ const at = golan.berths.map(m => C.mooringSeat(golan, m, D.imperial2.p));assert.ok(C.mooringClear(at[0], D.imperial2.p, at[1], D.imperial2.p));assert.equal(C.mooringClear(at[0], D.imperial2.p, at[0], D.imperial2.p), false);
+ // without what stands about the berth (or deep below a tower) it lies with its bow before the wall
+ const bare = {...golan.berths[0], id: 'bare', top: undefined}, b = C.mooringSeat(golan, bare, D.imperial2.p);assert.ok(b && Math.hypot(b.at[0], b.at[2]) > golan.len / 2);
 });
 test('the dock order brings hurt Star Destroyers to its berths without a collision; there they are made whole, and let go they stand clear', () => {
- const {w, g, u} = base([['imperial2', 'A', [8000, 0, 6000], .4], ['imperial2', 'B', [10500, 0, 3000], .4], ['victory', 'V', [13000, 0, 0], .4]]);
- for (const x of u) assert.ok(R.orderDock(w, x.id, g.id).ok, x.name);assert.equal(new Set(u.map(x => x.order.berth)).size, 3);
+ const {w, g, u} = base([['imperial2', 'A', [8000, 0, 6000], .4], ['victory', 'V', [-9000, 0, 3000], .4]]);
+ for (const x of u) assert.ok(R.orderDock(w, x.id, g.id).ok, x.name);assert.equal(new Set(u.map(x => x.order.berth)).size, 2);
  for (let i = 0; i < 560 && !u.every(x => x.moored?.phase === 'held'); i++) R.step(w, 1);
- assert.ok(u.every(x => x.moored?.phase === 'held' && x.order.held), u.map(x => x.moored?.phase).join());assert.ok(!said(w, /衝突/));assert.equal(R.mooringTaken(w, g).length, 3);
+ assert.ok(u.every(x => x.moored?.phase === 'held' && x.order.held), u.map(x => x.moored?.phase).join());assert.ok(!said(w, /衝突/));assert.equal(R.mooringTaken(w, g).length, 2);
  for (const x of u) { const s = C.mooringSeat(g.p, g.p.berths[x.moored.i], x.p), at = C.dockLocalToWorld(g, s.at);near(Math.hypot(...at.map((v, i) => v - x.pos[i])), 0, 1); }
  for (let i = 0; i < 300 && u.some(x => C.dockNeed(x) > C.DOCK.full); i++) R.step(w, 1);assert.ok(u.every(x => C.dockNeed(x) <= C.DOCK.full));
  const at = u[0].moored.i;assert.ok(R.orderDock(w, u[0].id, g.id).ok);assert.equal(u[0].order.berth, at, 'ordered again it keeps its berth');R.step(w, 1);assert.equal(u[0].moored.phase, 'held');
- R.orderUnit(w, u[0].id, {type: 'hold'});assert.equal(u[0].order.berth, undefined);for (let i = 0; i < 80 && u[0].moored; i++) R.step(w, 1);assert.equal(u[0].moored, undefined);assert.ok(Math.hypot(...u[0].pos.map((v, i) => v - g.pos[i])) > 2000);
+ R.orderUnit(w, u[0].id, {type: 'hold'});assert.equal(u[0].order.berth, undefined);for (let i = 0; i < 80 && u[0].moored; i++) R.step(w, 1);assert.equal(u[0].moored, undefined);assert.ok(Math.hypot(...u[0].pos.map((v, i) => v - g.pos[i])) > 1850);
  // the station lost: the others are adrift, free to move
- g.dead = true;R.step(w, 1);assert.ok(u.slice(1).every(x => !x.moored && x.order.type === 'group'));assert.ok(said(w, /係留が外れた/));
+ g.dead = true;R.step(w, 1);for (const x of u.slice(1)) assert.deepEqual([x.moored, x.order.type], [undefined, 'group']);assert.ok(said(w, /係留が外れた/));
 });
 test('each berth takes one ship, a broken device none; small ships still go into the hangar', () => {
- const {w, g, u} = base([1, 2, 3, 4, 5].map(i => ['imperial2', 'I' + i, [6000 + i * 3000, 0, i * 2500]])), ok = u.map(x => R.orderDock(w, x.id, g.id));assert.deepEqual(ok.map(r => r.ok), [true, true, true, true, false]);assert.match(ok[4].why, /係留場所は空いていません/);
- R.orderUnit(w, u[0].id, {type: 'hold'});assert.ok(R.dockCheck(w, u[4].id, g.id).ok);
- const i = g.p.modules.findIndex(m => m.k === 'mooring' && m.part === g.p.berths[R.dockCheck(w, u[4].id, g.id).berth].id);assert.ok(i >= 0);g.mods[i] = 0;assert.equal(R.dockCheck(w, u[4].id, g.id).ok, false);
+ const {w, g, u} = base([1, 2, 3].map(i => ['imperial2', 'I' + i, [6000 + i * 3000, 0, i * 2500]])), ok = u.map(x => R.orderDock(w, x.id, g.id));assert.deepEqual(ok.map(r => r.ok), [true, true, false]);assert.match(ok[2].why, /係留場所は空いていません/);
+ R.orderUnit(w, u[0].id, {type: 'hold'});assert.ok(R.dockCheck(w, u[2].id, g.id).ok);
+ const i = g.p.modules.findIndex(m => m.k === 'mooring' && m.part === g.p.berths[R.dockCheck(w, u[2].id, g.id).berth].id);assert.ok(i >= 0);g.mods[i] = 0;assert.equal(R.dockCheck(w, u[2].id, g.id).ok, false);
  const s = base([['gozanti', 'G', [5000, 0, 0]]]), r = R.dockCheck(s.w, s.u[0].id, s.g.id);assert.deepEqual([r.ok, r.berth], [true, undefined]);
  const big = base([['lucrehulk', 'L', [9000, 0, 0]]]), no = R.dockCheck(big.w, big.u[0].id, big.g.id);assert.equal(no.ok, false);assert.match(no.why, /大きすぎて/);
 });
@@ -65,10 +69,21 @@ test('the stores of the station make good the craft it has lost, and run down by
  const {w, g} = base([], {air: [{craft: TIE, n: 12}]}), q = w.squads.get(g.squads[0]), t0 = R.depotStart(g);assert.equal(q.state, 'docked');assert.ok(t0 > 1000);near(t0, g.info.cargo * .35, 1, 'm³ of stores in t');q.n = 5;R.mooringTick(w, 1)/* alone: no convoy */;assert.equal(q.n, 5, 'not in a moment');let s = 0;for (; s < 1000 && q.n < 12; s++) R.mooringTick(w, 1);assert.equal(q.n, 12);assert.ok(s > 200, `${s}`);assert.ok(t0 - g.depotT > 50);
  const e = base([], {air: [{craft: TIE, n: 12}]}), z = e.w.squads.get(e.g.squads[0]);e.g.depotT = 0;z.n = 5;for (let i = 0; i < 60; i++) R.mooringTick(e.w, 1);assert.equal(z.n, 5);
 });
-test('the user\'s Golan: its outline as handed over, the gate through its opening, four berths, no warning', () => {
- const raw = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root, 'assets/source/examples/golan_m3185.json.gz')))), n = k => raw.parts.filter(p => p.k === k).length;assert.deepEqual(['gateProj', 'planetProj', 'gateControl', 'mooring'].map(n), [8, 4, 2, 4]);assert.equal(raw.parts.length, 410);
- assert.ok(golan.cls.station && !golan.cls.ground && golan.maxSpeed === 0);assert.deepEqual(plain(golan.skyGate.why), []);near(golan.skyGate.gate.d, 504, 5);assert.equal(golan.berths.length, 4);
+test('the user\'s Golan: its outline as handed over, the gate through its opening, two berths at its open arms, no warning', () => {
+ const raw = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root, 'assets/source/examples/golan_m3185.json.gz')))), n = k => raw.parts.filter(p => p.k === k).length;assert.deepEqual(['gateProj', 'planetProj', 'gateControl', 'mooring'].map(n), [8, 4, 2, 2]);assert.equal(raw.parts.length, 408);
+ assert.ok(golan.cls.station && !golan.cls.ground && golan.maxSpeed === 0);assert.deepEqual(plain(golan.skyGate.why), []);near(golan.skyGate.gate.d, 504, 5);assert.equal(golan.berths.length, 2);
  const fits = k => C.gateFits(golan.skyGate.gate, D[k].p.width, D[k].p.height);assert.equal(fits('imperial2'), false);assert.equal(fits('victory'), false);assert.equal(fits('gozanti'), true);
  const b = vm.runInContext('YardFleetData.blueprints', context).golan_m3185;assert.equal(b.listing.facility, undefined);
+});
+test('the mouth is walls and two straight edges between the ends of the arms; it shuts by the edges coming together, and is as wide to pass as it is at the moment', () => {
+ const g = golan.skyGate.gate, l = C.gateLeaves(g);assert.equal(g.edges.length, 2);assert.equal(l.length, 2);for (const q of l) { near(q.D, 294.4, 3);near(Math.abs(q.n[1]), 1, .01); }
+ assert.ok(Math.max(...g.rim) < 305, 'no way round the ends of the arms');
+ for (const [u, v, o, want] of [[0, 280, 1, true], [0, 300, 1, false], [0, 160, .5, false], [0, 140, .5, true], [245, 0, .5, true], [260, 0, 1, false], [0, 0, 0, false], [0, 20, .05, false]]) assert.equal(C.gateHas(g, u, v, o), want, `${u} ${v} ${o}`);
+ assert.equal(C.gateFits(g, 142, 144, 1), true);assert.equal(C.gateFits(g, 142, 144, .2), false);assert.equal(C.gateFits(g, 32, 16, .2), true);
+ // a round one draws in on all sides
+ const round = {rim: Array(48).fill(100), d: 200};assert.equal(C.gateLeaves(round), null);assert.deepEqual([C.gateHas(round, 60, 0, 1), C.gateHas(round, 60, 0, .5), C.gateHas(round, 40, 0, .5)], [true, false, true]);
+ // what is half way through as the edge reaches it is put out on the side its middle is on, a little at a time, and stays out
+ const W = {y: 0, gates: [{x: 0, z: 0, yaw: 0, ...g, open: 1}]}, q = {pos: [0, 80, 200], velocity: [0, -30, 0]};assert.equal(C.planetShieldHold(W, q, 70, 40), false);q.pos[1] = -20;assert.equal(C.planetShieldHold(W, q, 70, 40), false);W.gates[0].open = .5;let last = q.pos[1];
+ for (let i = 0; i < 12; i++) { C.planetShieldHold(W, q, 70, 40);assert.ok(Math.abs(q.pos[1] - last) <= 15.1);last = q.pos[1]; }near(q.pos[1], -70, 1);assert.equal(q.skySide, -1);assert.equal(q.skyIn, undefined);
 });
 test('the words are in English too', () => { for (const [ja, en] of [['係留装置', /Mooring/], ['A：Bに係留。修理と補給を受ける', /moored at/], ['A：Bを離れた', /left/], ['係留：2 / 4 隻（A・B） · 予備の艦載機と部品 11,153 t', /Moored: 2 \/ 4/]]) assert.match(T(ja), en, ja);assert.ok(!/[ぁ-んァ-ヶ一-龠]/.test(T(C.PARTS.mooring.desc)), T(C.PARTS.mooring.desc)); });

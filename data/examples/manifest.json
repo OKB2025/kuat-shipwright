@@ -785,12 +785,12 @@
   },
   "golan_m3185": {
    "combat": {
-    "sha256": "bc8132a66286148e3b8e427d21a062db0f7dd6c30e67bc9ae8917dbdafc5049c"
+    "sha256": "a0e32fd136b4a8d4d6f580f1eb4793f60929c00ec8cf2635f4a5874a5787f40d"
    },
    "design": {
-    "sha256": "7229683bf8034a6ff350239764c066f85893879c1526495ce5bd1ccab2518736",
-    "jsonSha256": "a1e9861ab4c09b40e859bc6b2e8b505faf57c49df2abbc2b2d1f37f8a6d53e06",
-    "blueprintSha256": "9a671c975f0dcf02b0f7de38cbf07813dd0924d52ee537f75639defc920d75ba"
+    "sha256": "6a454a66c17559e43202cfc050b9f99881ff572315b91d601d67ee4dea91bef9",
+    "jsonSha256": "0a056ae342f07fd5b53786945d54afe80d919819b4b6938bf159c76305e93c7c",
+    "blueprintSha256": "b6eacb054cafebc89f180a44e0aa574253d90d13926bfcdf0af94766c21064ac"
    },
    "listing": {
     "name": "ゴラン M3185 シールドゲート・ステーション R79",

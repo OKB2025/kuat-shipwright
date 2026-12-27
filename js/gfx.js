@@ -2163,25 +2163,36 @@ varying vec3 vC;varying vec3 vQ;varying vec2 vSig;
 void main(){float u=vQ.x,L=vQ.z,dx=u<0.0?-u:(u>L?u-L:0.0),d2=dx*dx+vQ.y*vQ.y,s=vSig.x;
  float g=exp(-d2/(2.0*s*s))+0.1*vSig.y*exp(-d2/(32.0*s*s)),t=L>0.5?clamp(u/L,0.0,1.0):1.0;
  gl_FragColor=vec4(vC*g*mix(0.5,1.0,t),1.0);}`;
-// 2026-12-27 (docs/shield-gate-2026-12-27.md) A planet's shield: a shell about the planet, seen by its edge and, near the eye, by a net of cells; a gate is a hole in it with a lit rim, or, shut, a denser pane.
-// uC: up from the planet's centre at the eye; uR: the shell's radius; uH: the eye over it (m, below 0 under it); uO, uA, uB: the eye along the two axes the cells lie on; uG: a gate about the eye (xyz) and its radius (w); uGO: how far each is open.
+// 2026-12-27 (docs/golan-gate-2026-12-27.md; user「惑星シールドのエフェクトを写真の通りに」) A planet's shield: a thin film of teal light about the planet, stirred like water, bright about a gate and fading into the planet's own colors away from it. A gate is a hole in it with a thin white-blue rim that
+// flickers; it shuts by its two straight edges coming together (uS.w 1), or, without such edges, by drawing in on all sides.
+// uC: up from the planet's centre at the eye; uR: the shell's radius; uH: the eye over it (m, below 0 under it); uA, uB: two axes along it, uO: the eye along them from a fixed point; uG: a gate about the eye (xyz) and the radius of its walls (w); uN: the way its edges face; uS: m to the edges, half their length, how far it is open 0…1, whether it has such edges;
+// uX: where something has just struck it, about the eye, and how long ago (s; below 0: nothing); uT: s.
 const FS_SKYSHIELD = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec2 vP;uniform mat4 uInv;uniform vec3 uC;uniform float uR;uniform float uH;uniform vec3 uA;uniform vec3 uB;uniform vec2 uO;uniform vec4 uG[2];uniform vec2 uGO;uniform float uPix;uniform float uK;uniform vec3 uCol;
-float cells(vec2 q){vec2 s=vec2(1.0,1.7320508),h=s*0.5,a=mod(q,s)-h,b=mod(q-h,s)-h,g=dot(a,a)<dot(b,b)?a:b;g=abs(g);return 0.5-max(dot(g,s*0.5),g.x);}
+varying vec2 vP;uniform mat4 uInv;uniform vec3 uC;uniform float uR;uniform float uH;uniform vec3 uA;uniform vec3 uB;uniform vec2 uO;uniform vec4 uG[2];uniform vec3 uN[2];uniform vec4 uS[2];uniform vec4 uX[4];uniform float uPix;uniform float uK;uniform float uT;
+float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float n2(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1.0,0.0)),f.x),mix(h2(i+vec2(0.0,1.0)),h2(i+vec2(1.0,1.0)),f.x),f.y);}
+float fb(vec2 p){float s=0.5*n2(p);p=p*2.03+vec2(17.1,9.2);s+=0.27*n2(p);p=p*2.01+vec2(3.7,21.4);s+=0.15*n2(p);return s+0.08*n2(p*2.05+vec2(8.3,2.8));}
 void main(){
  vec4 q0=uInv*vec4(vP,-1.0,1.0),q1=uInv*vec4(vP,1.0,1.0);vec3 rd=normalize(q1.xyz/q1.w-q0.xyz/q0.w);
  float b=dot(rd,uC)*(uR+uH),c=uH*(2.0*uR+uH),d=b*b-c;if(d<=0.0)discard;float s=sqrt(d),t=uH>=0.0?(b<0.0?c/(-b+s):-1.0):s-b;if(t<=0.0)discard;
- vec3 p=rd*t,n=normalize(uC*(uR+uH)+p);float f=abs(dot(rd,n)),px=t*uPix/max(f,0.05);
- float al=0.035+0.34*pow(1.0-f,5.0),w=0.0;
- for(int i=0;i<2;i++){float size=i==0?900.0:9000.0;vec2 q=(vec2(dot(p,uA),dot(p,uB))+uO)/size;float e=cells(q)*size;w+=(1.0-smoothstep(0.0,max(size*0.012,px*1.5),e))*(1.0-smoothstep(size*0.02,size*0.14,px))*(i==0?0.16:0.20);}
- al+=w;vec3 col=uCol;
- for(int i=0;i<2;i++){if(uG[i].w<=0.0)continue;float o=i==0?uGO.x:uGO.y,r=uG[i].w,e=length(p-uG[i].xyz),k=max(r*0.03,px*1.2);float in1=1.0-smoothstep(r-k,r+k,e),hole=1.0-smoothstep(r*o-k,r*o+k,e);
-  vec3 sig=mix(vec3(1.0,0.50,0.28),vec3(0.45,1.0,0.75),o);float wave=0.5+0.5*cos(min(e/r,1.0)*37.7);wave=mix(wave,0.5,smoothstep(r*0.03,r*0.12,px));al=mix(al,max(al,0.34+0.16*wave),in1);col=mix(col,mix(col,sig,0.45),in1);al*=1.0-hole*step(0.001,o);float rim=1.0-smoothstep(k*0.6,k*2.2,abs(e-r)),glow=(1.0-smoothstep(0.0,k*7.0,abs(e-r)))*0.30;al+=rim*0.9+glow;col=mix(col,sig,max(rim,glow));}
- gl_FragColor=vec4(col,clamp(al*uK,0.0,0.95));}`;
+ vec3 p=rd*t,n=normalize(uC*(uR+uH)+p);float f=abs(dot(rd,n)),px=t*uPix/max(f,0.05);vec2 q=vec2(dot(p,uA),dot(p,uB))+uO;
+ float near=0.0,line=0.0,halo=0.0,hole=0.0;
+ for(int i=0;i<2;i++){float R=uG[i].w;if(R<=0.0)continue;vec3 e=p-uG[i].xyz;float l=length(e),D=max(uS[i].x,R);near=max(near,exp(-max(l-D,0.0)/(D*2.6)));if(l>D*3.0+px*8.0)continue;
+  float o=uS[i].z,v=dot(e,uN[i]),w=sqrt(max(l*l-v*v,0.0)),jit=(n2(vec2(l*0.045+uT*2.3,atan(v,w)*9.0-uT*3.1))+0.5*n2(e.xz*0.13+vec2(uT*7.0,-uT*5.0))-0.75)*min(R*0.022,5.0),sd;
+  if(uS[i].w>0.5){float bow=R*0.07*smoothstep(0.86,1.0,o)*max(0.0,1.0-w*w/max(1.0,uS[i].y*uS[i].y));float a1=l-R,a2=w-uS[i].y,m=clamp(0.5+0.5*(a2-a1)/(R*0.22),0.0,1.0);sd=max(mix(a2,a1,m)-R*0.22*m*(1.0-m),abs(v)-uS[i].x*o-bow);}else sd=l-R*o;
+  sd+=jit;float lit=smoothstep(0.0,0.02,o),k=max(R*0.0085,px*1.05);line=max(line,lit*(1.0-smoothstep(k*0.5,k*1.9,abs(sd))));halo=max(halo,lit*(0.72*exp(-abs(sd)/max(R*0.034,px*2.4))+0.34*exp(-max(sd,0.0)/(R*0.24))*step(0.0,sd)));hole=max(hole,step(0.001,o)*(1.0-smoothstep(-k,k,sd)));}
+ float far=1.0-smoothstep(3000.0,60000.0,px*260.0),al=0.030+0.30*pow(1.0-f,4.0);vec3 col=mix(vec3(0.16,0.55,0.66),vec3(0.42,0.80,0.95),pow(1.0-f,3.0));
+ al+=0.055*fb(q/5200.0+vec2(uT*0.004,-uT*0.003))*far;
+ if(near>0.004){vec2 g=q/330.0,w1=g*0.8+vec2(uT*0.05,-uT*0.035),w2=g*0.8+vec2(5.2-uT*0.04,1.3+uT*0.05),y=vec2(0.66*n2(w1)+0.34*n2(w1*2.1+3.7),0.66*n2(w2)+0.34*n2(w2*2.1+8.1));float m=fb(g+y*2.6),st=smoothstep(0.30,0.78,m),fade=1.0-smoothstep(60.0,240.0,px);
+  al+=near*(0.10+0.46*mix(0.60,0.34+0.72*st,fade));col=mix(col,mix(vec3(0.07,0.55,0.68),vec3(0.46,0.94,1.0),st*fade),near);}
+ al*=1.0-hole;
+ for(int i=0;i<4;i++){float a=uX[i].w;if(a<0.0)continue;float l=length(p-uX[i].xyz),r=60.0+340.0*a,k=exp(-a*1.9),w=18.0+70.0*a;float rip=k*exp(-(l-r)*(l-r)/(w*w)),fl=k*k*exp(-l/90.0);al=max(al,(1.0-hole)*max(rip*0.8,fl));col=mix(col,vec3(0.75,0.98,1.0),clamp((rip+fl)*(1.0-hole),0.0,1.0));}
+ float g=clamp(halo+line,0.0,1.0);col=mix(col,mix(vec3(0.30,0.80,1.0),vec3(0.93,0.99,1.0),line),g);al=max(al,g*0.97);
+ gl_FragColor=vec4(col,clamp(al*uK,0.0,0.98));}`;
 const VS_BG = `attribute vec2 aP;varying vec2 vP;void main(){vP=aP;gl_Position=vec4(aP,0.9999,1.0);}`;
 const FS_BG = `precision mediump float;varying vec2 vP;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -2799,14 +2810,15 @@ class Renderer {
     gl.drawArrays(gl.LINES, 0, l.count);
     gl.disableVertexAttribArray(p.a.aPos); gl.disableVertexAttribArray(p.a.aCol);
   }
-  // q: {center, r (the shell's radius), a, b (two axes along it where the battle is), o (a point on it to lay the cells from), gates: [{p, r, open}], k: 0…1, how much of it is there, col}, about the view's origin. One pass over the screen, no mesh.
+  // q: {center, r (the shell's radius), a, b (two axes along it where the battle is), o (a point on it the stir is laid from), gates: [{p, r, n, D, half, open, leaves}], hits: [{p, age}], k: 0…1, how much of it is there, t: s}, about the view's origin. One pass over the screen, no mesh.
   drawSkyShield(m, q) {
     const gl = this.gl; if (this.pskyshield === undefined) { try { this.pskyshield = compile(gl, VS_BG, FS_SKYSHIELD); } catch (e) { console.error(e); this.pskyshield = null; } }
-    const p = this.pskyshield, inv = p && M4.inv(m.VP); if (!p || !inv || !(q.k > 0)) return; const e = m.eye.map((v, i) => v - q.center[i]), l = Math.hypot(...e), up = e.map(v => v / l), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], s = m.eye.map((v, i) => v - q.o[i]), G = q.gates.slice(0, 2);
+    const p = this.pskyshield, inv = p && M4.inv(m.VP); if (!p || !inv || !(q.k > 0)) return; const e = m.eye.map((v, i) => v - q.center[i]), l = Math.hypot(...e), up = e.map(v => v / l), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], s = m.eye.map((v, i) => v - q.o[i]), G = q.gates.slice(0, 2), u = k => p.u[k + '[0]'] ?? p.u[k];
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(p.p);
-    gl.uniformMatrix4fv(p.u.uInv, false, inv); gl.uniform3fv(p.u.uC, up); gl.uniform1f(p.u.uR, q.r); gl.uniform1f(p.u.uH, l - q.r); gl.uniform3fv(p.u.uA, q.a); gl.uniform3fv(p.u.uB, q.b); gl.uniform2f(p.u.uO, dot(s, q.a) % 15588.457, dot(s, q.b) % 15588.457);
-    const g = new Float32Array(8); G.forEach((x, i) => { for (let k = 0; k < 3; k++) g[i * 4 + k] = x.p[k] - m.eye[k]; g[i * 4 + 3] = x.r; }); gl.uniform4fv(p.u['uG[0]'] ?? p.u.uG, g); gl.uniform2f(p.u.uGO, G[0]?.open || 0, G[1]?.open || 0);
-    gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform1f(p.u.uK, q.k); gl.uniform3fv(p.u.uCol, q.col || [.42, .74, 1]);
+    gl.uniformMatrix4fv(p.u.uInv, false, inv); gl.uniform3fv(p.u.uC, up); gl.uniform1f(p.u.uR, q.r); gl.uniform1f(p.u.uH, l - q.r); gl.uniform3fv(p.u.uA, q.a); gl.uniform3fv(p.u.uB, q.b); gl.uniform2f(p.u.uO, dot(s, q.a), dot(s, q.b));
+    const g = new Float32Array(8), N = new Float32Array(6), S = new Float32Array(8), X = new Float32Array(16).fill(-1); G.forEach((x, i) => { for (let k = 0; k < 3; k++) { g[i * 4 + k] = x.p[k] - m.eye[k]; N[i * 3 + k] = (x.n || q.a)[k]; } g[i * 4 + 3] = x.r; S.set([x.D || x.r, x.half || 0, x.open || 0, x.leaves ? 1 : 0], i * 4); });
+    (q.hits || []).slice(-4).forEach((x, i) => { for (let k = 0; k < 3; k++) X[i * 4 + k] = x.p[k] - m.eye[k]; X[i * 4 + 3] = x.age; });
+    gl.uniform4fv(u('uG'), g); gl.uniform3fv(u('uN'), N); gl.uniform4fv(u('uS'), S); gl.uniform4fv(u('uX'), X); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform1f(p.u.uK, q.k); gl.uniform1f(p.u.uT, (q.t || 0) % 3600);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(p.a.aP);
   }
   drawPlanet(m, planet) {
