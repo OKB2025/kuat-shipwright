@@ -13638,6 +13638,7 @@ Object.assign(root.KS_EN.terms,{
  "想定搭載に貯蔵区画が足りません：{0} {1} m³ 不足。艦載機と車両の燃料は満タン {2} 回、レーザーガスは満タン {3} 回、爆弾は {4} 回、ミサイルは {5} 回、魚雷は {6} 回の出撃分、地上部隊の物資と予備部品は {7} 日分です。": "The store zones are too small for the planned load: {0} {1} m³ short. Craft and vehicle fuel is for {2} full loads, laser gas for {3}, bombs for {4} sorties, missiles for {5}, torpedoes for {6}, ground force supplies and spare parts for {7} days.",
  "艦載機と車両の燃料（空き容積）": "Craft and vehicle fuel (free volume)",
  "車両とドロイドの予備部品（空き容積）": "Vehicle and droid spare parts (free volume)",
+ "艦載歩兵大隊（推定）": "Embarked infantry battalion (estimate)",
  "空挺大隊戦闘団 9個の車両": "Vehicles of 9 Airborne Battalion Battlegroups"
  });
 })(typeof window!=='undefined'?window:globalThis);
