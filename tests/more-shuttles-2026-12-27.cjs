@@ -19,6 +19,10 @@ test('the LAAT/i has four beams of its own; the LAAT/c hangs one AT-TE; the HMP 
  const beams=ship.laat_i_gunship.fits.filter(f=>C.gunModeOf(f)==='beam');assert.equal(beams.length,4);for(const f of beams)assert.ok(C.fitSpec(f).gunRule.beam.burnKt>1000);
  assert.equal(C.clampList(ship.laat_c_carrier).reduce((n,m)=>n+C.clampFit(m,[22.1,12.95,10.2]).n,0),1);assert.ok(ship.hmp_gunship.fits.concat(ship.hmp_gunship.parts).some(q=>q.k==='droidbrain'));
 });
+test('every gun and launcher of the shuttles and gunships has its seat and an open muzzle: it counts in battle',()=>{
+ for(const k of [...Object.keys(KEYS),'theta_barge','zeta_carryall','chi_dropship','laav_i','sentinel_lander','lambda_shuttle','jv7_shuttle','gamma_transport']){const s=C.deserialize(design(k)),arms=s.fits.filter(f=>C.fitSpec(f).cat==='w');C.remount(s,{keepFitPose:true});assert.deepEqual(J(arms.filter(f=>f.float).map(f=>f.id+' '+f.k)),[],k);
+  const c=B[k]?.craft;if(c&&arms.some(f=>C.fitSpec(f).tt>0))assert.ok(c.craft.systems.laserUnits>0,k+': its guns in the fleet battle');}
+});
 test('they are at hand to be chosen, and change no side\'s air wing by themselves',()=>{
  const R=run('Rts');for(const side of ['republic','cis','empire','rebel'])for(const k of R.factionCraftMix(side))assert.ok(!Object.hasOwn(KEYS,R.CRAFT[k].example),`${side}: ${R.CRAFT[k].name}`);
 });
