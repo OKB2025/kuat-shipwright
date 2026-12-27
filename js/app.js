@@ -20077,6 +20077,7 @@ function campLeave(title = true) {
 // The stage is done: the campaign moves on and is saved; one that has been played again leaves the campaign where it stands.
 function campDone(stage, text) { const st = camp.st;if (stage !== st.stage) return;st.log.push({t: Date.now(), text});R.campaignAdvance(st, stage);st.system = stage === 'assign' ? st.system : voy.w?.sector.systems[voy.w.campaign.field]?.name || st.system;campSave(camp.slot, st); }
 const campOwnGroup = () => voy.w ? [...voy.w.groups.values()].find(g => g.side === 0 && voyLive(g)) : null, campFlag = () => { const g = campOwnGroup(); return g ? voy.w.units.get(g.flag) || voy.w.units.get(g.units[0]) : null; };
+const campLead = () => campOwnGroup()?.units.map(id => voy.w.units.get(id)).find(u => R.fighting(u) && !u.judged) || campFlag();/* a ship of ours that still fights: the flagship may be judged out */
 const campHelming = () => !!(trial.on && trial.rts && !trial.rts.spectate);
 
 // ---- captions: who speaks, what is said, 次へ ----
@@ -20190,7 +20191,7 @@ const CAMP_MOCK_STEPS = [
  {title: '攻撃目標を決める', text: '自分の艦を1回タップすると<b>任務群</b>を選べます。<b>「攻撃」</b>を押してから相手の艦をタップすると4隻がその艦を狙います。1隻ずつ集中して狙うと早く認定を取れます。', done: () => vtutOwnGroups().some(g => g.order.type === 'attack') || !campFoes().length, auto: () => { const t = campNearFoe(), g = campOwnGroup(); if (t && g) R.orderGroup(voy.w, g.id, {type: 'attack', target: t.id}); voyRenderSide(); }, adv: true,
   focus: () => {
    const m = vtutMaps(voy.w.campaign.field);if (m) return m;const s = voyTacSel();
-   if (!s.kind) { const pt = vtutUnitPt(campFlag()); return pt ? {pt, r: vtutUnitR(campFlag()), hint: '自軍の艦（青）をタップ', map: !voy.over3d, view: voy.over3d} : vtutSide('#voySide [data-vgroup]', '任務群を選ぶ'); }
+   if (!s.kind) { const pt = vtutUnitPt(campLead()); return pt ? {pt, r: vtutUnitR(campLead()), hint: '自軍の艦（青）をタップ', map: !voy.over3d, view: voy.over3d} : vtutSide('#voySide [data-vgroup]', '任務群を選ぶ'); }
    return voy.cmd?.type !== 'attack' ? vtutSide('#voySide [data-vact="cmd:attack"]', '「攻撃」を押す') : campFoeMark('狙う相手をタップ');
   }},
  {title: '艦載機に命じる', text: '<b>「飛行隊」</b>タブで艦載機に命令します。各艦がZ-95を12機ずつ載せています。飛行隊の<b>「攻撃」</b>を押して相手の艦をタップしてください。命令しない飛行隊は自分で判断して飛びます。', done: () => campWings().some(x => ['strike', 'cap', 'escort'].includes(x.order?.type)) || !campFoes().length, auto: () => { const t = campNearFoe(), x = campWings()[0]; if (t && x) { R.orderWing(voy.w, x.id, {type: 'strike', target: t.id, approach: 'bow'}); voy.tab = 'wings'; voyRenderSide(); } }, adv: true,
@@ -20200,8 +20201,8 @@ const CAMP_MOCK_STEPS = [
   }},
  {title: '演習開始', text: '命令がそろいました。<b>「1×」</b>を押すと時間が動き演習が始まります。途中で<b>「❚❚」</b>を押せばいつでも止めて命令し直せます。', done: () => campBegun(), auto: () => { voy.speed = 1; voyRenderHud(); if (voy3D()) voySpectateHudUpdate(true); }, adv: true,
   focus: () => { const e = vtutQ(['#trialHud [data-spec="speed:1"]', '#voyHud [data-vspeed="1"]', '#voySide [data-vspeed="1"]']); return e ? {el: e, hint: '「1×」を押す'} : {wait: 'スペースキーでも時間を動かせます。'}; }},
- {title: '撃破認定を取る', text: '認定を受けた艦はその場で止まり撃たれなくなります。狙った艦が止まったら次の目標に<b>「攻撃」</b>を命じてください。相手の戦闘力を<b>4分の1</b>まで減らせば勝ちです。10分で決着しなければ残った戦闘力で判定します。', done: () => !!voy.w?.result, last: true,
-  focus: () => { const g = campOwnGroup(), t = g?.order.type === 'attack' && voy.w.units.get(g.order.target); if (voy.w.result) return null; if (!voy.speed) return CAMP_MOCK_STEPS[3].focus(); return !t || t.judged || !R.fighting(t) ? CAMP_MOCK_STEPS[1].focus() : {wait: `認定を受けた艦：自軍 ${campJudged(0)} 隻 · 相手 ${campJudged(1)} 隻`}; }}
+ {title: '撃破認定を取る', text: '認定を受けた艦はその場で止まり撃たれなくなります。狙った艦が止まったら次の目標に<b>「攻撃」</b>を命じてください。主機か主砲をほぼ失った艦も20秒で認定されます。相手の戦闘力を<b>4分の1</b>まで減らせば勝ちです。最後の認定から2分たつか全体で10分たつと残った戦闘力で判定します。', done: () => !!voy.w?.result, last: true,
+  focus: () => { const g = campOwnGroup(), t = g?.order.type === 'attack' && voy.w.units.get(g.order.target); if (voy.w.result) return null; if (!voy.speed) return CAMP_MOCK_STEPS[3].focus(); return !t || t.judged || !R.fighting(t) ? CAMP_MOCK_STEPS[1].focus() : {wait: `認定を受けた艦：自軍 ${campJudged(0)} 隻 · 相手 ${campJudged(1)} 隻 · 判定まで ${voyClock(Math.max(0, voy.w.victory.timeLimit - voy.w.time))}`}; }}
 ];
 const campJudged = i => [...(voy.w?.units.values() || [])].filter(u => u.side === i && u.judged).length;
 
