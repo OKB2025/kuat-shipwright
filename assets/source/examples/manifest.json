@@ -267,15 +267,15 @@
   },
   "imperial": {
    "file": "assets/source/examples/imperial.json.gz",
-   "gzip_sha256": "71c11a54c4039d4fa7c30d2f5d602c548bd783e3442652bbec61abc9cf66e04b",
-   "source_sha256": "31dfc7ad6042710bdb178d089716e7d37e94ca55855de17b9f1f0a530d738798",
-   "source_bytes": 589740
+   "gzip_sha256": "abf36540b89c7273ec0cd8fc83576695611db53cd0f343ae057f6281d9ebb216",
+   "source_sha256": "2beb96ec9d7cc2689d696657d7421de4fc5f972eed977894777ec3b85044460a",
+   "source_bytes": 589713
   },
   "imperial2": {
    "file": "assets/source/examples/imperial2.json.gz",
-   "gzip_sha256": "e4f1e5b51ef919e03461603d714183caa0558b27b66cee7e1eb772f7051cbbb7",
-   "source_sha256": "32635eec084d5feaf8ca62894cfd8fabca8a36374ab3c8fea4aa0cb4e4b6f8bf",
-   "source_bytes": 572104
+   "gzip_sha256": "9b8a1d22ea46c0fde6131923f255c18a3814c78809c8564b6e601374ff0f5b4c",
+   "source_sha256": "6dc3b349c65e9fea91d6adfcf50d63d6fc6e3027d3d20457b8cd868ef50ab162",
+   "source_bytes": 572077
   },
   "invisible_hand": {
    "file": "assets/source/examples/invisible_hand.json.gz",
@@ -357,9 +357,9 @@
   },
   "procursator": {
    "file": "assets/source/examples/procursator.json.gz",
-   "gzip_sha256": "ab8059e7484f750c98582e6d28bdeeabbc49509e7e7593bfb86eb9bab465a83e",
-   "source_sha256": "d421865f6d2e3404bfdb25e7ae2ab0544f4bd2e58a49484b56c5213905e18358",
-   "source_bytes": 582250
+   "gzip_sha256": "8c00bd6e6f58df184d8265a7b7155510f72e4129d0214874f6235b6cd504c745",
+   "source_sha256": "3c7c571e69342588a8f6b0f442fb092cfa460af8319fccddbe4f872ea17979d9",
+   "source_bytes": 582237
   },
   "providence": {
    "file": "assets/source/examples/providence.json.gz",
@@ -483,9 +483,9 @@
   },
   "venator": {
    "file": "assets/source/examples/venator.json.gz",
-   "gzip_sha256": "9ddddf54d4c01eed94feb7e2b18d593f661bd3e7b99722d84fef1af3898dcd83",
-   "source_sha256": "08a258245abf0842cfed4fdc2b997018008dfdaa48ef893fdcec3c895cf0cfb9",
-   "source_bytes": 770284
+   "gzip_sha256": "de8078a6ce3d60c2cecd6b8151f3113bb4e43c344343bc6a34586f81b012f2be",
+   "source_sha256": "8030edcd45987b0e34754ad55feb16e0813e92ca93aa6b2f21ac127836d6660d",
+   "source_bytes": 770164
   },
   "victory": {
    "file": "assets/source/examples/victory.json.gz",

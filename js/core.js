@@ -54,7 +54,9 @@ const reactorGradeOf=p=>REACTOR_GRADES[reactorGradeKey(p)];
 // Hyper volume is the usable, envelope-clipped solid; ship mass is in tonnes.
 // 2026-12-11 (user「ハイパードライブはこのサイズで2.0に合わせて」): the class is set by the Dreadnought example (assets/source/examples/dreadnaught.json.gz):
 // its drive (57,001 m³ usable) in its mass is class 2.0. Was the ISD of 2026-10-19 (147,978 m³ in 39,719,119 t, class 2), which made the Dreadnought 8.3.
-const ISD_HYPER_BASELINE = Object.freeze({volume:57001.057106733206,mass:63409314.81363409,class:2});
+// 2026-12-27 (user「基準を決め直す」, docs/hyperdrive-baseline-2026-12-27.md): the Dreadnought weighs 3.2 times what it did since structure and equipment were made eight times heavier (#170, 2026-12-21) and the class goes by the
+// mass, so every ship had fallen to a third of its class (the Dreadnought to 6.5). The baseline is the same drive in the ship as it weighs now. Was mass 63,409,314.8 t.
+const ISD_HYPER_BASELINE = Object.freeze({volume:57001.057106733206,mass:205886795.97693947,class:2});
 const HYPER_CLASS_COEFFICIENT = ISD_HYPER_BASELINE.class*ISD_HYPER_BASELINE.volume/ISD_HYPER_BASELINE.mass;
 const HYPER_POWER_DENSITY = 1e18*.025/HYPER_CLASS_COEFFICIENT;
 const ISD_SHIELD_VOLUME = Math.PI/6*(2*54**3+2*18**3);
