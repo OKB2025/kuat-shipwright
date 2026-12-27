@@ -54,8 +54,8 @@
     "sha256": "c449f1e3a1a09d9058975bc32e1a4619403b65723e2b09d0bc79d5b8964180f4"
    },
    "battle": {
-    "sha256": "822e10ddc44923ddf6e96d729bddf6a89049720aa65d35ee530db581eda828e8",
-    "jsonSha256": "6cea1b74de6659770bdd15debb792dbc6e6cb245bcd066976a2c5bd27770833f"
+    "sha256": "680ea96151dfe2ab51a8aa7942636ef064d6316cbda5dbcb1aa6290c1a0c9c99",
+    "jsonSha256": "36390124238c82946509d1fa39d0d7aeb1d45ddee9b2069ceda566ab9727a7d7"
    }
   },
   "acclamator": {
@@ -170,8 +170,8 @@
     "sha256": "c7f0a9f145e8e884cdad02cbcdcfabf68b21b8b143db0e8eae0a5954e9f387ec"
    },
    "battle": {
-    "sha256": "0834a35ba2710c158baeb5e5cfbdee321ceec81a639c6a7d5100c6701d136a9b",
-    "jsonSha256": "422db00c3dada06f46889676bbe630221047989027952357b2ff1019aecdebef"
+    "sha256": "c97ec572e802901be91a815d20c28cb8ee76b28ba6ecfb81bb1c41cde1d7a76d",
+    "jsonSha256": "68d4dbf3abcc59801051856e80ccf20068504f4faeca92b15566eeeab45b8300"
    }
   },
   "at_ap": {
@@ -192,8 +192,8 @@
     "sha256": "e3a2f4befae2806136dc5a76e6dc9d3ef491963211f492ffb52bdb3d2362ba42"
    },
    "battle": {
-    "sha256": "96c0194028dcb7787685c4fdfa94a1c12af84a2af71ac13bce723541a64c77e5",
-    "jsonSha256": "be91d4499428b06c821c975a717f9cfb416b1b9c6e6c5bc98f9cf338ef7074db"
+    "sha256": "d05cc232c7b98402c54826f1ff5bd3134909a467a4a4c8ca1f9b809f53ebd4d4",
+    "jsonSha256": "b1a2916642b66c55792dd68ee8ac4d6c848e8a0bad63da67742aeca4fbee7f52"
    }
   },
   "at_ar": {
@@ -214,8 +214,8 @@
     "sha256": "2c05c9ce9120e1eaf0a64d440d7115ba35e5008de7d68cc4576d79c9b8546257"
    },
    "battle": {
-    "sha256": "de24d7e8a0f2f0cf4d4084472e540d4827c0423bc42f5d5b54db63d029b48310",
-    "jsonSha256": "470a88095bc56f71f2348165ffe06e1154f29f9e3242a07de674e5d298f15618"
+    "sha256": "a07d9d0288c0c66ae169d471fb03c3073db12a7b119d507bc5ed468f6469aab5",
+    "jsonSha256": "c6cbda6eb858e1c7ef71db99a5c7be2943f820d209d4e948f5bd927f4259723a"
    }
   },
   "at_at": {
@@ -236,8 +236,8 @@
     "sha256": "feafa0907f157b0cae26e00edeafb774f2c28d87cce4a579bdd702dbd5baaa12"
    },
    "battle": {
-    "sha256": "7d6486b0a16b78fb6ca8d5dc291633325505cede7f417c0b61dd652e66104ec9",
-    "jsonSha256": "6dbba54143cdde429fa09dbd45c162e7801ed953baf823353b3e46bb7e371580"
+    "sha256": "f43ae1a7ba1e3c1e5e8336241b0fdb0191935125232db37f4f4291ff665653f0",
+    "jsonSha256": "7af7a9142b67f20c62df499fa7ab5e52a2165fb14b8accc56aca0b9e6d41cab9"
    }
   },
   "at_ha": {
@@ -258,8 +258,8 @@
     "sha256": "c1ef4e62b0ebf211426119138b8e1078d207a01647d7d8eb4fd8b50c8d799b4d"
    },
    "battle": {
-    "sha256": "50c2a45c7ba5c46170f9dd3065d88cbcc4e8b512b02cd69b33543d9da335ca6b",
-    "jsonSha256": "1935bc5b56f8cb4f0f3db8ebe4ea678a7504bf1bbde99fe0bde8c579b6335f59"
+    "sha256": "580709b0a1472b08f68bdbacd3273b11a6f3b37ca450c5cfd455521ae4e5b990",
+    "jsonSha256": "3fde7fa00264a31a8a0573d94875b7e9c17d33cf55af16e22a9492ff72780de8"
    }
   },
   "at_pt": {
@@ -280,8 +280,8 @@
     "sha256": "f58bd62382fd32d76283e67e49d4228a7deca4bc1c71c5e7ed9fc1745bb2ab73"
    },
    "battle": {
-    "sha256": "e5e7edb7522bcb3decd22583d2a1a12d67ce789d03d79c91f9c10bb879caaf6a",
-    "jsonSha256": "6c31e7d9614c321494bcf183e127860e418bb8825a5a1afd16d1b91b6811f5bd"
+    "sha256": "73224e5cdef2660e7cdf5bf470b8fa5f36391990b683a601bc540bdc98b45db4",
+    "jsonSha256": "9d47b3dbf7a0e31e328877b8d02e62554efad5cee147b202fed5c60dee0663b6"
    }
   },
   "at_rt": {
@@ -302,8 +302,8 @@
     "sha256": "3cb51ec09b905b975d48dc6229a7f618d2a0448c51f14e52fe80fc1d3b9b170a"
    },
    "battle": {
-    "sha256": "3cf567f417b9de8e73ea796734539bbc030c7aa95b8e5d9c238bc8d408c2c400",
-    "jsonSha256": "9638634000de0eca63b4cfe36931559a090b02f4b62dfb9c4b6a82c793396fb1"
+    "sha256": "9a594185e6d61307fafc04ea385fdf7b34f35e128715776dc2d10693869b6a78",
+    "jsonSha256": "9997f179ab82dfa6d94312aab6ccd7204ecdc3b2c7f3e642df142e2076e2c516"
    }
   },
   "at_se": {
@@ -324,8 +324,8 @@
     "sha256": "658430dcfe158f9787ceb93cc014c0de205327faca097903a0af1ac6b17e3310"
    },
    "battle": {
-    "sha256": "5a97ff9466c5cd8658617e01241a10be9b6a4bf8be17abab4ebf04367acd573c",
-    "jsonSha256": "ce1c8795216336dad7742e8732fa8a9ee041391b3f75997551131bc8bd62524c"
+    "sha256": "0897a3dde379760897ed359e097fcab93a2a63b05e93dd4101e84a3fb6a3603a",
+    "jsonSha256": "97ebb93e1ade41a47311aab447a0cc378621138c34263380dfcea7917716fd17"
    }
   },
   "at_sp": {
@@ -346,8 +346,8 @@
     "sha256": "821a1dc5ce330eec16ee84ef5ccbde8d1be425f9d6187afcd84a36d6763a7671"
    },
    "battle": {
-    "sha256": "1424e2199065abf6f28e252cd51aae92191319a1a681b5ba6df31db5836353f6",
-    "jsonSha256": "597475790bcc16ed8f0168996d545f6abba0d846de5540c4b5f878b276df5f0a"
+    "sha256": "5bf3e9644c56cd06aced2b24d55d068796744a2750f0a00e6b7fc4b0bee4f471",
+    "jsonSha256": "e3876a5339cedcadd9babcb705ed9edc0a8e435a40729d6053d04a0f478c9697"
    }
   },
   "at_st": {
@@ -368,8 +368,8 @@
     "sha256": "14c12cfa3079b1f4d48d8c0186b6a8c8c60d4385aee27d657cd579c20b7d5434"
    },
    "battle": {
-    "sha256": "cfa6743927d24b4949072edb19c4e5088acdc9c171a045b1e4705e43a8f66d00",
-    "jsonSha256": "b37235bd449ad9c404a3876fb466b0b39d3ab1f1fa158fe3158d5e7b8c79533e"
+    "sha256": "c805319d9890d7c7e71010cd729b790d7b4d6027e5c7c83e0010efa3bc8b23de",
+    "jsonSha256": "352ca2382dd970e87aac8ae1245f8eac9da218a3ac49bf9ea6a3743d2e65dca7"
    }
   },
   "at_st_a": {
@@ -390,8 +390,8 @@
     "sha256": "7558349ce6f28d968a2d8aeaebe0810a45aa381361d1acc2c9bf6184391428f1"
    },
    "battle": {
-    "sha256": "44e62535d85d62f84cb86fdb8ea685f93df1535ae968ac3150cd044cdaf030eb",
-    "jsonSha256": "a95733aebfb0f4205038851482471b970ef911192253fcbf1e85fc24e6456a09"
+    "sha256": "5784f954505aaf49859befe2cb9bde85666803c91d53043399fc4ed43cee2d02",
+    "jsonSha256": "9b04bc54348d10bb59abd33268bb5e9042314683c0f92fab0277f9adcc6a75a5"
    }
   },
   "at_sw": {
@@ -412,8 +412,8 @@
     "sha256": "9ddfddcf0e989c47b4f59e30c726d53b0e567843db08a4b4bd895b4e3eabee49"
    },
    "battle": {
-    "sha256": "68610ac8bced76f2e62c7bb443210cd65a980e53c1c162b8722a5b54dcfccba1",
-    "jsonSha256": "a449b86d8303a373fe5cbfc2942e2410693934716c9c0ca762d459bba99116e7"
+    "sha256": "23f17e5233a8824ad1ef2777c53641e81589a6d1cc2ec92bbd7ac3b5f743364f",
+    "jsonSha256": "eab4d3956211527ba5eb62c046b2d10c4abfaf3dca31f133140fc1c3003f9755"
    }
   },
   "at_te": {
@@ -434,8 +434,8 @@
     "sha256": "3b6d349afb7e51fd66fb65ba05a3ffe8846eea4de0d8e8b379ed9f9260171c87"
    },
    "battle": {
-    "sha256": "244dbd8ed81471349cd1ee52a649f00b709ce89b02f703a6c025ebdb1f76bf01",
-    "jsonSha256": "9399f67a8212d65b548a395888126673a5a84f4a29cdad89d96f5389a676d8f9"
+    "sha256": "b0fb9ea55f457b338ced7f37b3a78f1338b612175e595f7d94c05376adb6f361",
+    "jsonSha256": "544fd4c7da767bf211f2aa60ed1d26763ee97fd63c9ba2f4f81c8dae39c5b2e3"
    }
   },
   "av_7": {
@@ -456,8 +456,8 @@
     "sha256": "23417f0382ba7ae1a846fb9e7e7ef0ae940efb0b103072fbe5cb6527144d4bb1"
    },
    "battle": {
-    "sha256": "1dc3c398209a4b5f58421c32bb0580dfd1325e62f1f6ad75891b3a15ac387fdf",
-    "jsonSha256": "caee08d24a6e4a4464637a613bc008a7f4ce9b7d0fef08e596cbff12a2f4e89d"
+    "sha256": "7ca3a261326705022c4c38a01f3a0ecc11e4a684b6e64f844937138d1daf7463",
+    "jsonSha256": "cf44854875308fd5df8d049608f4222cf50c52f7522c30e5f6ce658894b761b4"
    }
   },
   "barc_speeder": {
@@ -478,8 +478,8 @@
     "sha256": "a42a40a667523aa4be7898290db89afd4332a52a97f4c2f6210e490a21bbdaff"
    },
    "battle": {
-    "sha256": "8854e710a482c68ae7d45d94cf46e1d05b1da099af2e179a46ae3844345c8f61",
-    "jsonSha256": "fc854b7ead5e00c54a4e53e7c00cf9dbf360bef8c215d2dc30c5cb0f3e73384f"
+    "sha256": "5524a31deae2b7c5e490c7542dda44256314f55daa74b7ef4025a5ccf0693bfc",
+    "jsonSha256": "d17a2d1a7e6364ffd91f853b356de38e5696625ac85d5817cecd73d816d9ea9c"
    }
   },
   "blade_wing": {
@@ -534,8 +534,8 @@
     "sha256": "7d87a611d9a18baa6d1d2bcc7b8fd0bd804b5d26900ed73c512724e0f2d9ad05"
    },
    "battle": {
-    "sha256": "aa2532e6c9cef03a50c472ed0559288cb953bca136a0e3b8014cc826b3b11215",
-    "jsonSha256": "24e1d5984e64ece58c77b368a8c1fa61fe389ff4627a6108031e9cd3c2ed090c"
+    "sha256": "06c754a82fb197696be436abcd52bc3371e8af362008fc7de4272375690ac7e4",
+    "jsonSha256": "9cf464c7eafbcaba57497f42b490d460a1775313f8132374d8ace144274e3151"
    }
   },
   "broadsword_mavr_aa": {
@@ -556,8 +556,8 @@
     "sha256": "fa378a2ab2843ca7d6fe2f886c3bdee713ec793198cf9912f7f55f0b712a8305"
    },
    "battle": {
-    "sha256": "413df8fbc42c7cea33af128c76e0b51ca5d6c4141eb0a241ed1f39f7b6b5ec1f",
-    "jsonSha256": "3450380463a12f95c16fdeeda00ffc8916043ddf55487574db91166df65c6e0d"
+    "sha256": "5a9103549819c59a7f7a688b0289b67fac5231d43f259ddf40fad5824c1f5ad4",
+    "jsonSha256": "d8b2a07e723fb97fb9d60d9a94b0caf1a0e1422c342028a9824b1d8445d2d1ad"
    }
   },
   "broadsword_mavr_howitzer": {
@@ -578,8 +578,8 @@
     "sha256": "49edd45a58d2eedd0d9423659b7e785cf649bc24f0d10e77cebc4be50cd2a27e"
    },
    "battle": {
-    "sha256": "3db6165578df05d67752b3741a9cc1209a36c1cf065bf2cad925136fc45a877d",
-    "jsonSha256": "3642d70d4e0f6c72c1e7878ecce57e0d5c636692d204529699f89b49412bdd90"
+    "sha256": "9d041498c9c1a3bb116452eedb6b9781e9ed964d189f25732f4a197ff9243ef2",
+    "jsonSha256": "1d22c88c0141f9adf2d8ff01f7e93175f3a383c29e1d26495a6ce4b5bce07617"
    }
   },
   "broadsword_mavr_missile": {
@@ -600,8 +600,8 @@
     "sha256": "e6f67f9605e4049413e5af4513bd042c7b6a1b2bdfc370d617b9aabcc9a60b38"
    },
    "battle": {
-    "sha256": "21a64bfe3e2d6905771ee53f191f43ac975cc6e533b71f6d4ffb973c99f9d8dc",
-    "jsonSha256": "eaa66bc4833c343ff74206fca2dad9cad792d08af42f26e0ef787546877070c9"
+    "sha256": "db80676b10a5061d2e9507ff9be55db0f653472cee56b0eeb0afff1ea3896d89",
+    "jsonSha256": "5819449797c5826319cf9f1c3cc872512f7259900040ca80d75233c543451c4f"
    }
   },
   "broadsword_mavr_rail": {
@@ -622,8 +622,8 @@
     "sha256": "a57b76a09ee30a80bc8448d982501dd3f57b48d1b2330dc7d227e86391397ab2"
    },
    "battle": {
-    "sha256": "30efd123f96656ca9afc45b5dbd9d2124be9602ec6d3f02b75de570fcbb4ea69",
-    "jsonSha256": "41c9dae38d1df7c7a70db9ce81e203820ec8be3e7424d1ea1b570f2119042d67"
+    "sha256": "7004b739aa5470405b7336be035afdc7bc8c72b8794c1418900b9b0219b82ad4",
+    "jsonSha256": "c50ad08b5b4fe441c93f4e1ee575f56d0fc06b605eb42b07ef8ed7fe1d591f48"
    }
   },
   "btl_a4": {
@@ -760,8 +760,8 @@
     "sha256": "56fab689f37737d72d66913655a53de50e2fdea9966d234f33bcf2aaee729c43"
    },
    "battle": {
-    "sha256": "757c0bf071e25c3553ca7e548f6edf3e438cee8823227a3d02240f0e6a7c7436",
-    "jsonSha256": "b659d0aa16e485bb3912052e7395f095bd12712201a6e47e32e9535581e1074b"
+    "sha256": "feace52c51eda972636acf952ca6b8f48b112089add934c5dbcb7764041b0ff4",
+    "jsonSha256": "108093674e8bf894c4baaa9d8f9ecff54f0ffb0f5bce30f9281fd8566b547dda"
    }
   },
   "chariot_lavr_turret": {
@@ -782,8 +782,8 @@
     "sha256": "ef2ed14e2f1e8eb629d123e2bca678550198f90f895d0e869267ddeedead118c"
    },
    "battle": {
-    "sha256": "8612bff1cc93dcff0329ad966f3ce1fd8a7016d4bb9b260afeb82255f4b8d9a3",
-    "jsonSha256": "e4d849afecfbf1bee50cb3a9957e1c3b8e2a6ffb2f80fe77da1120786fd7eb3f"
+    "sha256": "d9415fa13d0057bed2349ac2dc31c80e7238591e277dc9257cb0b3b92f54b65a",
+    "jsonSha256": "4ec29a1a473d8cec1d821ee77f7ff11e75c937cb03504ecc87d89bc440de12e6"
    }
   },
   "chi_dropship": {
@@ -991,8 +991,8 @@
     "sha256": "36e0039d12d16f7cd310f145ad5446c634d098851bc208f08680efd58a654551"
    },
    "battle": {
-    "sha256": "12eed3ff5c5b1e1b72031bc00f8f5490e951f2d8fdc38f6bc4c2f7e9db401301",
-    "jsonSha256": "eb96317d39dab763455fe02f4475f688a068e0f9248dc90466966630e0f851b2"
+    "sha256": "f4af5be94a6e393c591ebb03aea128968a9e02af12e366733540e1b1a9a2273c",
+    "jsonSha256": "bf6f3f425e9bfa2edffb9ca427f75016719ffd7e60b1ca5d9b1517f58745deda"
    }
   },
   "enforcer": {
@@ -1194,8 +1194,8 @@
     "sha256": "b9a28762d1c197be4731e4ad6a71e5e49f4be4b0a392700d466795e2e121959f"
    },
    "battle": {
-    "sha256": "40cfff893bc36e9cbd874feac97d4bbac29291f191b0e6e750c710bce3070d4e",
-    "jsonSha256": "6b48718245e422f1ddba9f68049738faba27b2277039d497a3a8c55b436794a7"
+    "sha256": "6bf0800d7ed7b4d2f1fdf63ea379e72e08522066b2cd9058d71f152899502c1c",
+    "jsonSha256": "6b667a767c577ac8c0fb91a3cb64bd05f5b32da3865219d09b00d6699af4eba7"
    }
   },
   "hag_m": {
@@ -1216,8 +1216,8 @@
     "sha256": "d7abbab90bbbbb390dcdf9a3122b16a6c11b8cdeb5f3bf42d670cfabe00e2dc0"
    },
    "battle": {
-    "sha256": "dcb0f2e55d3988dff1968a7be2a644e4da848e70236910b3990495f8a85945db",
-    "jsonSha256": "f49365a4b9bb2bae2de2ed3cf014caf996977ef47e1d5a7e7ab6e7dbcaab3b2f"
+    "sha256": "179855b6dc8dd1cca592eeed7fffb21c190f1b2ef2b2e40bd9e5c4fbf39d7afc",
+    "jsonSha256": "b1022d94418ea81e3a9e8e231332cc68a2c65be897f687f87b8f1007a55c694d"
    }
   },
   "hammerhead": {
@@ -1255,8 +1255,8 @@
     "sha256": "299a0e63ddaabd32357108fe3a76f90e890036508bd354b16b54642433695d32"
    },
    "battle": {
-    "sha256": "e136a12fd3d0078a727f89c5daafc246c46bd41acd7ac80da29b3dbc91aafa23",
-    "jsonSha256": "c9ded86f6915c8a0340f47391393140a16f0b9628bb71a8a9c968ec2a52fbb66"
+    "sha256": "f2757856421206b0cb49577242c4cd683653bca2851c5504f3f94f4ae24cd960",
+    "jsonSha256": "a2d019f3ce3f6cd1e48eb8d19bf5d9537280094946d40e9a127e770d5c1d52f9"
    }
   },
   "hcvw_a6": {
@@ -1277,8 +1277,8 @@
     "sha256": "6d2e6aab8d44088c93527f71b50f4407e86eb760bf80965423c1a88b474fd4a4"
    },
    "battle": {
-    "sha256": "eb7c37db2bc37c6a6fd20a6373d4153b307ca658b47c973249287726ec20a6ed",
-    "jsonSha256": "e53a4392f047943b0dd3dacae0a0357a9f51ffa1c7d924654d33fe3bc18650e2"
+    "sha256": "e4963a85b9942e703bcb101ee3de07c03c09e037df158de5f2f880e2d273d7b2",
+    "jsonSha256": "3cdba6983589dd3711d8ff473263daa4bd30db743a62cd39a6d92015af04c19a"
    }
   },
   "hmp_gunship": {
@@ -1350,8 +1350,8 @@
     "sha256": "bfdb29103ab681a57e3cd9f33aaca4ed3ab9cf06357acd7c331da3e751abe761"
    },
    "battle": {
-    "sha256": "b3d0ed5e75789b3063d8bae955d70fc9079532e3952457db44cfe4185db03d8a",
-    "jsonSha256": "8757a6f6a4cd1f1ad67c316cbfceff9332f67e0f026e736c5e443d7bfe240761"
+    "sha256": "fb91a39e91880977231e4ebdfd811f00ccabb68c081fb8e48697629b156fcf2a",
+    "jsonSha256": "71c6df24c5fdfa54715cfac27eaa486c9655424734e25aeaaebc7b0e05564bf4"
    }
   },
   "immobilizer418": {
@@ -1474,8 +1474,8 @@
     "sha256": "8a2b82fd58997b08efb2f2a0c09af88bb1c26e61b3a605773ca537f6803ef788"
    },
    "battle": {
-    "sha256": "dd1eb3730e9aeae406092deeba56bdd483579db597fa849bfc2957f096be45ad",
-    "jsonSha256": "c90d6b33275813a70ecc4f08237ac99c57884d0ae5705c8c093b375c97988dff"
+    "sha256": "ed97a8f5fdfe8d410e66467bcce50ac9612e7c320d72c34d37a8ea5d0b736b72",
+    "jsonSha256": "21599cdbe3adbb3643cefcf67e3b599b9d0bb6651c1c2c5c24b63b0908f066f2"
    }
   },
   "jtype327": {
@@ -1650,8 +1650,8 @@
     "sha256": "ac6676193feebb0be5186f9522ecf56b17652503eff5be6b7bb21261db267b97"
    },
    "battle": {
-    "sha256": "ca02ad937717abf5a0fbe6f5bf2cc74288a1a37ed97ca2454df3a7feb178360b",
-    "jsonSha256": "bbd9a00c2300d2b083ae324e1c0d4125d5d40468a46db4626ec28cf96b3a3201"
+    "sha256": "0f262b753b36ba781ab4dff982b8fa591b016e979fe2ee398c335b30ade74692",
+    "jsonSha256": "8a4f2e8dbcfa8389b7ef42ca941b307a72242fd1ddf776c85e638b5eaa96ec7c"
    }
   },
   "lucrehulk": {
@@ -1735,8 +1735,8 @@
     "sha256": "e0fd0de085a8926d01af9b3b10bc585c90efc91150824d7de8c2fdf14a5bd720"
    },
    "battle": {
-    "sha256": "6aae31a1ed7cda8e1b7d723314dadf8fbb76613031579d319c4a22eec7be9ae0",
-    "jsonSha256": "dcac78ffc41d6fa050b1ae6b5f90314c10a4eebf0f8070715e8f31daa851fff9"
+    "sha256": "1dfed1775bf8ae689e1d27d583027cbe287ba9ab816ac26d50a6fa401aabe391",
+    "jsonSha256": "35646698703a7db74fd15312d30c9c01e61dcaa828a2565b473b8ff2543aa28f"
    }
   },
   "munificent": {
@@ -1876,8 +1876,8 @@
     "sha256": "61ad5bb469f60232b10180b0537ed8d7d45d74e26fa312ad639aa83f9a69f992"
    },
    "battle": {
-    "sha256": "20937d04c4194499a5afc8874d1a3556efc1f9f00b8fae160479a309f7457998",
-    "jsonSha256": "c1477a9e508ec9d2e9f3c7d3f68415fd959dc57fc5464d96c90d454026a12aa1"
+    "sha256": "40194ad98e3e1b3c29855fd6e1623063088a139cb4f66ffaea8d8a7f1564cc62",
+    "jsonSha256": "21e19b9475edf15b03db794c1b24cd7f5af4973f391e6ed846cc6241f190da7f"
    }
   },
   "orbital_spaceport": {
@@ -2067,8 +2067,8 @@
     "sha256": "1b01d1a27211280d38d0689ec3ef4c259d36e7ddf7e1e32f188dfce7b1d57399"
    },
    "battle": {
-    "sha256": "9bdd250c393cb75cffb309f07c226475f4c9d5448f0b9a212ad881ed5f73f029",
-    "jsonSha256": "aae29037b2f42e09d51004040453c79a2335746b4cd1f752e70f91aab86dbe22"
+    "sha256": "308fca8487238ded8a7967effcdc16676225a9abf1928c02ef9d0ad2ffa8577a",
+    "jsonSha256": "c6c7f226e4e8b37d756e8b026359ed982b27b0584422b697d62ebcb185c5c611"
    }
   },
   "scythe_havr": {
@@ -2089,8 +2089,8 @@
     "sha256": "c81f4b9c49746f58cfe1aa60af1b773ef11b9f98f29d10b0e2ce7d8e2fd486e5"
    },
    "battle": {
-    "sha256": "649439872929e53c2e6e2e30cc6786a49b87aa5a67c64ce4db784a1faa181036",
-    "jsonSha256": "97337ebdade6799f30c1b05b1d54017a1c0bf89218fcfab7d48b039cd26d8c0e"
+    "sha256": "0c3671c64de8ea920fb04f5c496dcc445c4ae100699fb1af475ff9686efa430d",
+    "jsonSha256": "9073112277963300c8be809afb0c9ed5afb66417036cfdafb2ee3b33f399c485"
    }
   },
   "scythe_havr_rail": {
@@ -2111,8 +2111,8 @@
     "sha256": "e494242e66a2d54c02084c636e7bea7b4dcc1ea98db4510edbcfdf33835d6435"
    },
    "battle": {
-    "sha256": "578040f90251eba87960ab76e82d09fb01947104bdc5019a33b1541648f7357a",
-    "jsonSha256": "c30ac50841990d837ed4b10cf8d496faeb3e47bb21931903a846510c7d9fa7e4"
+    "sha256": "f85ce884149d13e28cb5ef8043f88cc623ce7e02255abf2d6ebac3506a3e84b4",
+    "jsonSha256": "b6082b4bfee8a5ebea66ed48473cad3515a8b37ec41689c714fceb37644a396f"
    }
   },
   "secutor": {
@@ -2223,8 +2223,8 @@
     "sha256": "332df5ef973f27b19ce4c9b859f917e805171ded519bd09fa9a70eef802f0bd5"
    },
    "battle": {
-    "sha256": "ded632390ae05f1eb454b7f9d7cdaf0ed3f031d692ecff74e0e714e594e96d0a",
-    "jsonSha256": "72bb1c89aab25111ce65dd1710d85949987a31bd734444d492e8d1947d3b13fa"
+    "sha256": "24108281bcdebe8dca4a677d0a74e0b2ee0c46d05f88565673090b7ed2575682",
+    "jsonSha256": "fea09a5d58a9481e0e96ff83b9c33ea3d9231abaad298434a96d4e846d2361ea"
    }
   },
   "spha_t": {
@@ -2245,8 +2245,8 @@
     "sha256": "4874b1650283eea110e04e432ff6f02a9fe7fae5c83ab7214b6c28f7a2e82fff"
    },
    "battle": {
-    "sha256": "9ae8b46b57385a3a7b3565b78dbf309b8c34ed90329af049bf2e5ab50cf5ed5a",
-    "jsonSha256": "fc0c36c5c639e34f9d7de9d2a1e5b5a34e1c8c958187b11442c861850f3c311b"
+    "sha256": "fdc4bf05c9aee6fa7277f8ebc8790beecf9255cebc5bc74547855bf957f28bd3",
+    "jsonSha256": "2f61764d577e82ae693f36b02085cf4d6a880485737feca052bae31bd4f75bac"
    }
   },
   "st70": {
@@ -2478,8 +2478,8 @@
     "sha256": "e08d583226a79eaf0fb07de8c15e26bf2d5b562be0576eacc0446e7b66ab835d"
    },
    "battle": {
-    "sha256": "d5a80f2dd6113a06dc227802ba2523549d2c730e859a19a62b7fe626d31ed808",
-    "jsonSha256": "4862ad89b6b2d517f60e6879fa4ff50fdaa5c53e5d51b887e1fe5587411f92ec"
+    "sha256": "7d19c47210a9d9f00e379876a0ff1a36fe1c1aae1bc46ada94d7ab2fda54f7e0",
+    "jsonSha256": "2ccbc3fe3f1a77967900644816d7284785d305a9f80ad13b3bcfbce3fc572286"
    }
   },
   "u_wing": {
