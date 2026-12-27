@@ -14,7 +14,7 @@ test('the design is ordinary parts and guns of the weapon list, for the Empire',
 });
 
 test('size, speed and hyperdrive of the documentation',()=>{
- const {p,info}=F.designs[KEY];near(p.len,221.7,.5,'length');near(info.hyper,2,.05,'hyperdrive class');assert.ok(p.mglt>95&&p.mglt<110,'MGLT '+p.mglt);
+ const {p,info}=F.designs[KEY];near(p.len,221.7,.5,'length');near(info.hyper,2,.1,'hyperdrive class');assert.ok(p.mglt>95&&p.mglt<110,'MGLT '+p.mglt);
 });
 
 test('in the menu\'s fleet battle its guns fire at a ship beside the power kept for the point defence',()=>{

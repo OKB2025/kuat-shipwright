@@ -31,12 +31,12 @@ test('sixteen guns with the barrels and shots asked for, in the weapon list and 
 });
 
 test('the figures come from the model by the rules of the other guns: barrel length, gunhouse volume, never the look',()=>{
- const base={quadL200MT:'twin200MT',ciws8:'pdQuad01',singleL500MT:'twin200MT',twinL500MT:'twin200MT',twinL20GT:'twin200',twin1:'quad500',triple10:'twin40',oct70:'oct40',twin240:'stl',triple240:'triple175',triple320:'triple175',ionL500MT:'quad40Ion',ionM200GT:'quad40Ion',ionH70:'quad40Ion',side200x4:'quad200',side5x3:'twin5'};
+ const base={quadL200MT:'pdQuad01',ciws8:'pdQuad01',singleL500MT:'twin200',twinL500MT:'twin200',twinL20GT:'twin200',twin1:'quad500',triple10:'twin40',oct70:'oct40',twin240:'stl',triple240:'triple175',triple320:'triple175',ionL500MT:'quad40Ion',ionM200GT:'quad40Ion',ionH70:'quad40Ion',side200x4:'quad200',side5x3:'venSide70'};
  for(const k of KEYS){const d=C.FITS[k],a=asset(k),b=C.FITS[base[k]],g=d.gunRule,L=Math.max(...a.barrelCenters.map(q=>q.fullLengthM));
   near(g.r24BarrelM,L,1e-9,k);const ion=d.ion>0,v=(ion?144:180)*(1+Math.sqrt(L/20))*C.MGLT.ms/299.792458/10;near(g.boltMps/1000,v,2e-4,k+' speed');near(g.halfM,(ion?4:5)*g.boltMps,1e-3,k+' reach');
   const ratio=house(a)/house(C.REFERENCE_ASSETS[b.asset]);near((d.machineryMass??d.mass),(b.machineryMass??b.mass)*ratio,1,k+' machinery by the gunhouse volume');}
  // the steps stay in order: a bigger shot from a bigger turret
- for(const line of [['singleL500MT','twinL500MT','twinL20GT','twin1','triple10','oct70','twin240','triple240','triple320'],['ionL500MT','ionM200GT','ionH70'],['side200x4','side5x3']])for(let i=1;i<line.length;i++)assert.ok(C.FITS[line[i]].power>C.FITS[line[i-1]].power,line[i]);
+ for(const line of [['singleL500MT','twinL500MT','twinL20GT','twin1','triple10','oct70','twin240','triple240','triple320'],['ionL500MT','ionM200GT','ionH70'],['side200x4','side5x3']])for(let i=1;i<line.length;i++){const a=C.FITS[line[i-1]],b=C.FITS[line[i]];assert.ok(b.power>a.power,line[i]);assert.ok(b.crew>=a.crew*(line[i]==='twin240'?.7:1),`${line[i]} crew ${b.crew} after ${a.crew}`);assert.ok(b.cost>a.cost*(line[i]==='twin240'?.7:1)/* fewer barrels than the 70 TT octuple before it */,`${line[i]} cost ${b.cost} after ${a.cost}`);}
 });
 
 test('a gun added later leaves the stored figures of every design made without it in use',()=>{
@@ -44,6 +44,11 @@ test('a gun added later leaves the stored figures of every design made without i
  const mark=C.profileModelKey(old),cost=C.costModelSignature(old),keep=C.FITS.twin1;assert.ok(mark&&mark!==C.profileModelKey());
  C.FITS.twin1={...keep,mass:keep.mass*2,cost:keep.cost*2};assert.equal(C.profileModelKey(old),mark);assert.equal(C.costModelSignature(old),cost);C.FITS.twin1=keep;
  assert.equal(C.profileModelKey(now+',goneGun'),null,'a gun that is gone ends a row that knew it');
+});
+
+test('in a trench row a side battery takes its own width along the wall; the other guns are packed as before',()=>{
+ for(const k of ['side200x4','side5x3']){const d=C.FITS[k],q=C.trenchArmamentPacking(100,30,[{kind:k,count:2}]);assert.ok(q.ok);const row=q.placements.get(k)[0];assert.equal(row.width,d.wm);assert.equal(row.height,d.hm);}
+ for(const k of ['venSide70','twin40','twin1']){const d=C.FITS[k],row=C.trenchArmamentPacking(200,60,[{kind:k,count:2}]).placements.get(k)[0];assert.equal(row.width,d.fm);assert.equal(row.height,d.wm);}
 });
 
 test('each stands on a deck (the side batteries on a wall alone), is saved and read back, and moves within its own range',()=>{
