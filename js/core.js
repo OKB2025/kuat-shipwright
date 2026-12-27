@@ -30904,7 +30904,7 @@ const ARMIES = {
   ['第3戦列大隊', [13, 14, 15, 16, 17, 18].map(i => [`第${i}戦列中隊`, 112, 0, 'b1', {}])],
   ['擲弾大隊', [['第1擲弾中隊', 56, 0, 'b2', {}], ['第2擲弾中隊', 56, 0, 'b2', {}], ['随伴火器隊', 0, 0, null, {dsd1: 8, droideka: 8}]]],
   ['装甲大隊', [['装甲強襲戦車隊', 0, 0, null, {aat: 32}/* 2026-12-27 a Lucrehulk's 6,250 are 125 to each of its landing ships */], ['ヘイルファイア隊', 0, 0, null, {ig227: 4}], ['ホーミング・スパイダー隊', 0, 0, null, {og9: 16}/* 2026-12-27 (stage C) ★ what bores through a heavy walker's side */]]],
-  ['砲兵', [['連隊砲兵隊', 0, 0, null, {}, false, 4/* 2026-12-27 ★ so many pieces (artilleryOf) */]]],
+  ['砲兵', [['連隊砲兵隊', 0, 0, null, {}, false, 1/* 2026-12-27 ★ so many pieces (artilleryOf), until there is a design to set it by: with four of a howitzer 0.3 m wide the line beats the Empire's Army in a frontal battle too (docs/ground-indirect-2026-12-27.md) */]]],
   ['連隊本部', [['戦術ドロイド本部', 0, 0, null, {mtt: 1}, true]]]]},
 // 2026-12-27 (user「共和国は空中機動部隊なのでロシア空挺軍などを参考に組み直して／共和国の主要な戦力投射はアクラメイターとヴェネター…これはパッケージング数とも捉えられるはず」; docs/army-doctrine-2026-12-27.md): a battalion of an air assault regiment of 2,304 with what is attached to it, itself after the
  // Soviet separate air assault brigade (three parachute battalions and one with vehicles, a howitzer battalion, a reconnaissance company): one parachute battalion that comes in LAAT/i, with a company of ten hover tanks (a company of BMDs is ten too), two heavy walkers and a battery under LAAT/c.

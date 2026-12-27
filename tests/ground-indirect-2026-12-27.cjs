@@ -30,10 +30,10 @@ test('it does not fire at an enemy with friends about him, and with an order to 
  const far = set(false);G.step(far.b, 2);G.order(far.b, [far.gun.id], {type: 'attack', target: far.foe.id});const at = [...far.gun.pos];let n = 0;for (let i = 0; i < 90; i++) { G.step(far.b, 1);n = Math.max(n, (far.b.shells || []).length); }assert.ok(n > 0);assert.ok(Math.hypot(far.gun.pos[0] - at[0], far.gun.pos[1] - at[1]) < 5, 'it does not drive up to him');
 });
 
-test('the line of the Separatists has a place for artillery: empty while there is no such design, then four pieces, and the AI keeps them behind', () => {
+test('the line of the Separatists has a place for artillery: empty while there is no such design, then a piece to a regiment, and the AI keeps them behind', () => {
  for (const k of Object.keys(R.VEHICLES)) if (/^dv_t_/.test(k)) delete R.VEHICLES[k];R.groundHooks.vehicles();
  const pieces = () => plain(G.makeArmy('cis').battalions.flatMap(b => b.companies).filter(c => c.name === '連隊砲兵隊').map(c => c.vehicles)), had = plain(G.artilleryOf('cis'));if (!had.length) assert.deepEqual(pieces(), []);
- design('t_mine', {}, 'empire');assert.deepEqual(plain(G.artilleryOf('cis')), had, 'another side\'s');const key = design('t_gun');assert.ok(G.artilleryOf('cis').includes(key));if (!had.length) assert.deepEqual(pieces(), [{[key]: 4}]);
+ design('t_mine', {}, 'empire');assert.deepEqual(plain(G.artilleryOf('cis')), had, 'another side\'s');const key = design('t_gun');assert.ok(G.artilleryOf('cis').includes(key));if (!had.length) assert.deepEqual(pieces(), [{[key]: 1}]);
  const b = G.createBattle(G.clashConfig('empire', 'cis', {seed: 4, kind: 6, land: FLAT, mission: 'front'}));G.start(b);const guns = b.units.filter(u => u.key === key);assert.ok(guns.length && guns.every(G.artillery));let fired = 0;for (let i = 0; i < 420 && !b.result; i++) { G.step(b, 1);fired += (b.shells || []).filter(s => s.t0 === b.time && s.lob).length; }
  for (const u of guns) if (u.n > 0) assert.ok(u.pos[1] < 500, `behind: ${u.pos}`);assert.ok(fired > 0);
 });
