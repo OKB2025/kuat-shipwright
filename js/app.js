@@ -4345,12 +4345,12 @@ const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
 };
-let saveT = 0;
+let saveT = 0, draftHeld = false;/* the campaign's design lessons use the drawing board; the player's own draft on this device is not written over meanwhile (campEdit) */
 // The key of the design being worked on: its saved form less the structures' material record, which the figures add when they arrive
 // (save-format review 2026-11-27: the key changed with the record alone, and a request made before them was refused).
 function draftDesignKey(data){const{structuralMaterial,armoredMaterial/* 2026-11-28 (regression review) the closed-door record arrives with the Worker's figures, as the structures' material does: it is not part of the design's identity */,...rest}=data||{};return 'draft-'+fleetHash(JSON.stringify(rest));}
 let autosavedRecordKey=null,autosavedSupportsKey=null/* 2026-12-26 the engine supports' volumes in that record */,autosavedArmoredKey=null;
-function autosave() { clearTimeout(saveT); saveT = setTimeout(() => { if (!ship) return;const session=typeof designUIEditSession==='function'?designUIEditSession():null; const draft=snap(true);autosavedRecordKey=/"structuralMaterial":\{"v":\d+,"key":"([^"]+)"/.exec(draft)?.[1]||null;autosavedSupportsKey=/"structuralMaterial":\{"v":\d+,"key":"[^"]+","steps":\[[^\]]*\],"supports":\{"key":"([^"]+)"/.exec(draft)?.[1]||null;autosavedArmoredKey=/"armoredMaterial":\{"v":\d+,"key":"([^"]+)"/.exec(draft)?.[1]||null/* the record the draft really holds: one saved before the Worker's figures (designUISavedDesign's plain copy) has none (regression check 2026-11-27) */; LS.set('yard.draft3', draft); LS.set('yard.draft3.meta', JSON.stringify({name: session?.design.name||ship.name, L: session?.length??autosaveShipLength(), savedAt: Date.now()})); }, 1200); }
+function autosave() { clearTimeout(saveT); saveT = setTimeout(() => { if (!ship || draftHeld) return;const session=typeof designUIEditSession==='function'?designUIEditSession():null; const draft=snap(true);autosavedRecordKey=/"structuralMaterial":\{"v":\d+,"key":"([^"]+)"/.exec(draft)?.[1]||null;autosavedSupportsKey=/"structuralMaterial":\{"v":\d+,"key":"[^"]+","steps":\[[^\]]*\],"supports":\{"key":"([^"]+)"/.exec(draft)?.[1]||null;autosavedArmoredKey=/"armoredMaterial":\{"v":\d+,"key":"([^"]+)"/.exec(draft)?.[1]||null/* the record the draft really holds: one saved before the Worker's figures (designUISavedDesign's plain copy) has none (regression check 2026-11-27) */; LS.set('yard.draft3', draft); LS.set('yard.draft3.meta', JSON.stringify({name: session?.design.name||ship.name, L: session?.length??autosaveShipLength(), savedAt: Date.now()})); }, 1200); }
 async function pack(obj) {
   const json = JSON.stringify(obj);
   if (typeof CompressionStream === 'function') {
@@ -5333,8 +5333,8 @@ function bind() {
   $('#chipCode').addEventListener('click', () => { st.coded = !st.coded; syncHud(); touch('view'); requestDraw(); });
   $('#camSeg').addEventListener('click', e => { const b = e.target.closest('button[data-cam]'); if (!b) return; if(!view)return;const c = CAMS[b.dataset.cam]; view.cam.ortho=b.dataset.cam!=='iso'; view.cam.th = c[0]; view.cam.ph = c[1]; view.cam.target = [0, 0, 0]; requestDraw(); });
   $('#chipVMirror').addEventListener('click', () => { st.vmirror = !st.vmirror;if(st.vmirror&&st.repeatPlacement){st.repeatPlacement.mode='none';st.repeatPlacement.pick=null;}syncHud();renderPanel();updateHint(); });
-  $('#btnTitle').addEventListener('click', () => { closeSheet(); showTitle(); });
-  $('#btnHome')?.addEventListener('click', () => { if (trial.on) trialStop(); closeSheet(); showTitle(); });
+  $('#btnTitle').addEventListener('click', () => { closeSheet(); if (camp.edit) campEditLeave(); else showTitle(); });
+  $('#btnHome')?.addEventListener('click', () => { if (trial.on) trialStop(); closeSheet(); if (camp.edit) campEditLeave(); else showTitle(); });
   $('#inspect').addEventListener('click', e => { if (e.target.closest('.ins-x')) hideInspect(); });
   $('#btnUndo').addEventListener('click', undo);
   $('#btnRedo').addEventListener('click', redo);
@@ -7655,7 +7655,7 @@ function bindEngineering(){
 
   });
   $('#sheet').addEventListener('click',e=>{const b=e.target.closest('[data-reference]');if(!b)return;closeSheet();openExample(b.dataset.reference);});
-  window.addEventListener('pagehide',()=>{if(ship)LS.set('yard.draft3',JSON.stringify(designUISavedDesign()));});
+  window.addEventListener('pagehide',()=>{if(ship&&!draftHeld)LS.set('yard.draft3',JSON.stringify(designUISavedDesign()));});
 }
 
 st.roomSize=[120,60,24];
@@ -15069,7 +15069,8 @@ function bindRendering(){
 // ---------- tutorial: a very simple Imperial-class star destroyer ----------
 // Each step opens the right menu and waits for the player's own tap; 「おまかせ」
 // taps along a world ray through the very same placement code.
-const tut={on:false,i:0,min:false,timer:0};
+const tut={on:false,i:0,min:false,timer:0,steps:null,kicker:'',end:'',leave:null};
+const tutList=()=>tut.steps||TUT_STEPS;/* the campaign's design stages bring their own steps, name, last button and way out */
 const TUT_HULL={L:1600,W:1000,H:230};
 const tutDeck=(x,z)=>[[x,6000,z],[0,-1,0]],tutStern=(y,z)=>[[-6000,y,z],[1,0,0]],tutBelly=(x,z)=>[[x,-6000,z],[0,1,0]];
 const tutCount=f=>ship?ship.parts.filter(f).length:0;
@@ -15148,13 +15149,15 @@ const TUT_STEPS=[
 function tutStart(){
  const s=C.newShip(Object.assign({},C.HULLS.wedge,TUT_HULL),'練習用インペリアル級');s.hullLocked=false;s.shipClass='destroyer';
  const had=!!ship;st.mirror=true;st.vmirror=false;st.sel=null;st.tab='edit';
- closeSheet();setShip(s,{newDesign:true});hideTitle();tut.on=true;tut.i=0;tut.min=false;document.body.classList.add('tut-on');
+ Object.assign(tut,{steps:null,kicker:'',end:'',leave:null});closeSheet();setShip(s,{newDesign:true});hideTitle();tut.on=true;tut.i=0;tut.min=false;document.body.classList.add('tut-on');
  if(had)toast('前の設計は「元に戻す」で戻せます');
  tutGo(0,true);
 }
-function tutStop(){tut.on=false;clearInterval(tut.timer);tut.timer=0;document.body.classList.remove('tut-on');$$('.tut-focus').forEach(e=>e.classList.remove('tut-focus'));const box=$('#tut');if(box)box.hidden=true;}
+function tutStop(){tut.on=false;clearInterval(tut.timer);tut.timer=0;document.body.classList.remove('tut-on');$$('.tut-focus').forEach(e=>e.classList.remove('tut-focus'));const box=$('#tut');if(box)box.hidden=true;Object.assign(tut,{steps:null,kicker:'',end:'',leave:null});}
+// steps, kicker, end: the label of the last button; leave(finished): in place of simply closing the box.
+function tutOpen(steps,o={}){tutStop();Object.assign(tut,{on:true,i:0,min:false,steps,kicker:o.kicker||'',end:o.end||'',leave:o.leave||null});document.body.classList.add('tut-on');tutGo(o.at||0,true);}
 function tutGo(i,first){
- tut.i=C.clamp(i,0,TUT_STEPS.length-1);const s=TUT_STEPS[tut.i];tut.phase=s.phase?.()??null;tut.full=false;
+ tut.i=C.clamp(i,0,tutList().length-1);const s=tutList()[tut.i];tut.phase=s.phase?.()??null;tut.full=false;
  const run=()=>{try{s.setup?.();}catch(e){console.error(e);}syncHud();renderPanel();requestDraw();tutRender();};
  if(first&&!ship?._geoProxy){tutRender();const wait=setInterval(()=>{if(!tut.on){clearInterval(wait);return;}if(ship?._geoProxy){clearInterval(wait);run();}},300);}else run();
  clearInterval(tut.timer);tut.timer=setInterval(tutTick,600);
@@ -15168,36 +15171,36 @@ function tutRender(){
  let box=$('#tut');
  if(!box){box=document.createElement('section');box.id='tut';box.className='tut';box.setAttribute('aria-label','チュートリアル');$('#viewport').appendChild(box);}
  if(!tut.on){box.hidden=true;return;}
- const s=TUT_STEPS[tut.i],done=!!s.done(),ready=!!ship?._geoProxy,last=tut.i===TUT_STEPS.length-1;
+ const s=tutList()[tut.i],done=!!s.done(),ready=!!ship?._geoProxy,last=tut.i===tutList().length-1;
  box.hidden=false;box.classList.toggle('min',tut.min);box.classList.toggle('done',done&&!!s.auto);
- if(tut.min){box.innerHTML=`<button type="button" class="tut-pill" data-tut="max">チュートリアル ${tut.i+1}/${TUT_STEPS.length}・${esc(s.title)}${done&&s.auto?' ✓':''}</button>`;return;}
- box.innerHTML=`<div class="tut-head"><span class="tut-kicker">チュートリアル · 簡素なISDを作る</span><span class="tut-no">${tut.i+1}/${TUT_STEPS.length}</span><button type="button" class="tut-ic" data-tut="min" aria-label="小さくする">－</button><button type="button" class="tut-ic" data-tut="close" aria-label="チュートリアルを終える">×</button></div>
- <ol class="tut-dots" aria-hidden="true">${TUT_STEPS.map((q,j)=>`<li class="${j<tut.i?'past':j===tut.i?'now':''}"></li>`).join('')}</ol>
- <h3>${esc(s.title)}</h3><p class="tut-text${tut.full?' full':''}" data-tut="text" title="タップで全文を表示">${T(s.text)}</p>${s.summary?tutSummary():''}
- ${s.auto?`<p class="tut-state ${done?'ok':''}">${done?'✓ できました。「次へ」で進みます。':ready?'画面をタップして置いてください。':'船体を準備中…'}</p>`:''}
- <div class="tut-actions"><button type="button" class="btn sm ghost" data-tut="prev" ${tut.i===0?'disabled':''}>戻る</button>${s.extra&&s.extra.show()?`<button type="button" class="btn sm" data-tut="extra">${esc(s.extra.label)}</button>`:''}${s.auto?`<button type="button" class="btn sm" data-tut="auto" ${ready?'':'disabled'}>おまかせで実行</button>`:''}<button type="button" class="btn sm primary" data-tut="${last?'close':'next'}">${last?'チュートリアルを終える':'次へ'}</button></div>`;
+ if(tut.min){box.innerHTML=`<button type="button" class="tut-pill" data-tut="max">${tut.steps?esc(tut.kicker):'チュートリアル'} ${tut.i+1}/${tutList().length}・${esc(s.title)}${done&&s.auto?' ✓':''}</button>`;return;}
+ box.innerHTML=`<div class="tut-head"><span class="tut-kicker">${tut.steps?esc(tut.kicker):'チュートリアル · 簡素なISDを作る'}</span><span class="tut-no">${tut.i+1}/${tutList().length}</span><button type="button" class="tut-ic" data-tut="min" aria-label="小さくする">－</button><button type="button" class="tut-ic" data-tut="close" aria-label="チュートリアルを終える">×</button></div>
+ <ol class="tut-dots" aria-hidden="true">${tutList().map((q,j)=>`<li class="${j<tut.i?'past':j===tut.i?'now':''}"></li>`).join('')}</ol>
+ <h3>${esc(s.title)}</h3><p class="tut-text${tut.full?' full':''}" data-tut="text" title="タップで全文を表示">${T(s.text)}</p>${typeof s.summary==='function'?s.summary():s.summary?tutSummary():''}
+ ${s.auto?`<p class="tut-state ${done?'ok':''}">${done?'✓ できました。「次へ」で進みます。':ready?s.ask||'画面をタップして置いてください。':'船体を準備中…'}</p>`:''}
+ <div class="tut-actions"><button type="button" class="btn sm ghost" data-tut="prev" ${tut.i===0?'disabled':''}>戻る</button>${s.extra&&s.extra.show()?`<button type="button" class="btn sm" data-tut="extra">${esc(s.extra.label)}</button>`:''}${s.auto?`<button type="button" class="btn sm" data-tut="auto" ${ready?'':'disabled'}>おまかせで実行</button>`:''}<button type="button" class="btn sm primary" data-tut="${last?tut.leave?'finish':'close':'next'}">${last?tut.steps&&tut.end?esc(tut.end):'チュートリアルを終える':'次へ'}</button></div>`;
  tutDecorate();
 }
 function tutDecorate(){
  $$('.tut-focus').forEach(e=>e.classList.remove('tut-focus'));if(!tut.on||tut.min)return;
- for(const f of TUT_STEPS[tut.i].focus||[]){const sel=typeof f==='function'?f():f;for(const e of $$(sel))e.classList.add('tut-focus');}
+ for(const f of tutList()[tut.i].focus||[]){const sel=typeof f==='function'?f():f;for(const e of $$(sel))e.classList.add('tut-focus');}
 }
 let tutLast='';
 function tutTick(){
  if(!tut.on){clearInterval(tut.timer);tut.timer=0;return;}
- const s=TUT_STEPS[tut.i];if(s.phase){const ph=s.phase();if(tut.phase!==ph){const was=tut.phase;tut.phase=ph;if(was!=null&&!s.done()){s.select();renderPanel();requestDraw();}}}
- const key=[tut.i,!!s.done(),!!ship?._geoProxy,tut.min,!!s.extra?.show(),s.summary?JSON.stringify([S?.bridges,S?.accelG,S?.alphaTot,S?.hyperClass,S?.warnings?.length]):''].join('|');
+ const s=tutList()[tut.i];if(s.phase){const ph=s.phase();if(tut.phase!==ph){const was=tut.phase;tut.phase=ph;if(was!=null&&!s.done()){s.select();renderPanel();requestDraw();}}}
+ const key=[tut.i,!!s.done(),!!ship?._geoProxy,tut.min,!!s.extra?.show(),typeof s.summary==='function'?s.summary():s.summary?JSON.stringify([S?.bridges,S?.accelG,S?.alphaTot,S?.hyperClass,S?.warnings?.length]):''].join('|');
  if(key!==tutLast){tutLast=key;tutRender();}else tutDecorate();
 }
 function bindTutorial(){
  document.addEventListener('click',e=>{const b=e.target.closest('[data-tut]');if(!b)return;const a=b.dataset.tut;
   if(a==='start'){tutStart();return;}
   if(!tut.on)return;
-  if(a==='next')tutGo(tut.i+1);else if(a==='prev')tutGo(tut.i-1);else if(a==='close')tutStop();
-  else if(a==='extra'){try{TUT_STEPS[tut.i].extra?.run();}catch(err){console.error(err);toast(String(err.message||err));}tutRender();}
+  if(a==='next')tutGo(tut.i+1);else if(a==='prev')tutGo(tut.i-1);else if(a==='finish')tut.leave?.(true);else if(a==='close'){if(tut.leave)tut.leave(false);else tutStop();}
+  else if(a==='extra'){try{tutList()[tut.i].extra?.run();}catch(err){console.error(err);toast(String(err.message||err));}tutRender();}
   else if(a==='text'){tut.full=!tut.full;b.classList.toggle('full',tut.full);}
   else if(a==='min'){tut.min=true;tutRender();}else if(a==='max'){tut.min=false;tutRender();}
-  else if(a==='auto'){const s=TUT_STEPS[tut.i];if(!ship?._geoProxy){toast('船体の準備中です');return;}try{s.setup?.();renderPanel();s.auto?.();}catch(err){console.error(err);toast('おまかせ配置に失敗しました：'+(err.message||err));}tutRender();}
+  else if(a==='auto'){const s=tutList()[tut.i];if(!ship?._geoProxy){toast('船体の準備中です');return;}try{s.setup?.();renderPanel();s.auto?.();}catch(err){console.error(err);toast('おまかせ配置に失敗しました：'+(err.message||err));}tutRender();}
  });
 }
 
@@ -20236,6 +20239,7 @@ function campTitleRender() {
  if (c) { c.disabled = !any; const t = $('#campSaved'); if (t) t.textContent = any ? '保存したところから再開する' : '保存されたキャンペーンはありません'; }
 }
 function campPanelHTML() {
+ if (camp.page === 'hub' && camp.st) return campHubHTML();
  const cont = camp.page === 'continue', slots = campSlots(), raw = campRaw(), next = campStageName(R.CAMPAIGN_STAGES.find(k => !campReady(k)));
  const row = (st, i) => {
   const n = `記録 ${i + 1}`, play = st && campReady(st.stage), sure = camp.sure;
@@ -20251,25 +20255,26 @@ function campPanelHTML() {
  <p class="note">いま遊べるのは最初の3段階です。「${esc(next)}」から先は準備中です。</p>`;
 }
 function campTitleAct(a, b) {
- const [k, i, stage] = a.split(':'), slot = +i, st = i != null ? campSlots()[slot] : null, was = camp.sure;camp.sure = null;
+ const [k, i, stage] = a.split(':'), slot = +i, st = i != null && slot >= 0 ? campSlots()[slot] : null, was = camp.sure;camp.sure = null;
  if (k === 'new' || k === 'continue') { const same = titleState.panel === 'campaign' && camp.page === k; camp.page = k; titleState.panel = same ? null : 'campaign'; renderTitle(); return; }
  if ((k === 'start' && campRaw()[slot] || k === 'del') && was !== a) { camp.sure = a; renderTitle(); return; }
  if (k === 'del') { const all = campRaw(); all[slot] = null; campWrite(all); if (!campSlots().some(Boolean)) titleState.panel = null; renderTitle(); return; }
  if (k === 'start') { const s = R.campaignNew(Date.now()); s.log.push({t: Date.now(), text: 'キャンペーン開始'}); campSave(slot, s); campOpen(slot, s, s.stage); return; }
- if (!st) return;if (k === 'load') campOpen(slot, st, st.stage);else if (k === 'play') campOpen(slot, st, stage);
+ if (camp.page === 'hub' && ['tab', 'go', 'edit', 'pick', 'approve', 'join'].includes(k)) { campHubAct(k, i); return; }
+ if (!st) return;if (k === 'load') { if (campAtBase(st)) campHub(slot); else campOpen(slot, st, st.stage); } else if (k === 'play') campOpen(slot, st, stage);
 }
 function campTitle() { showTitle(); Object.assign(titleState, {mode: 'campaign', panel: 'campaign'}); camp.page = 'continue'; renderTitle(); }
 
 // ---- a stage begins and ends ----
 // The ships of the fleet: the bundled Dreadnought under its class's own name (the list keeps its own row; the 3D model is the example's).
 function campDesign(row) {
- const key = row.key || row.src, [base, paint] = key.split('#'), b = voy.designs.get(base);if (!b || b.p?.catalogOnly) return null;
+ const key = row.key || row.src;if (key.startsWith('save:')) { const d = voy.designs.get(key); return d && {...d, key, base: key, faction: 'republic'}; }const [base, paint] = key.split('#'), b = voy.designs.get(base);if (!b || b.p?.catalogOnly) return null;
  const d = {...b, key, base, faction: 'republic', name: 'ドレッドノート級重巡洋艦'};return paint ? voyRegister({...d, paint}) : d;
 }
 async function campOpen(slot, st, stage) {
  if (camp.busy || !CAMP_STAGES[stage]) return;const run = camp.runs = (camp.runs || 0) + 1;camp.busy = true;/* until the stage is on: from then on it may be left or begun again */
  try {
-  hideTitle();voyEnsureExamples();const need = [...new Set(st.fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.map(sh => (sh.key || sh.src).split('#')[0]))).concat(R.CAMPAIGN_OPENING.design))];
+  hideTitle();voyEnsureExamples();await campPrepare(st);const need = [...new Set(st.fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.map(sh => sh.key || sh.src).filter(k => !k.startsWith('save:')).map(k => k.split('#')[0]))).concat(R.CAMPAIGN_OPENING.design))];
   if (need.some(k => !voyDesign(k))) { toast('作例の艦を準備できません'); campTitle(); return; }
   if (voyProfilesStale(need) && !await voyRequireProfiles(need)) { campTitle(); return; }
   Object.assign(camp, {on: true, slot, st, stage, fly: null, talk: null, ready: false, note: '', record: null, field: false});
@@ -20292,6 +20297,129 @@ function campDone(stage, text) { const st = camp.st;if (stage !== st.stage) retu
 const campOwnGroup = () => voy.w ? [...voy.w.groups.values()].find(g => g.side === 0 && voyLive(g)) : null, campFlag = () => { const g = campOwnGroup(); return g ? voy.w.units.get(g.flag) || voy.w.units.get(g.units[0]) : null; };
 const campLead = () => campOwnGroup()?.units.map(id => voy.w.units.get(id)).find(u => R.fighting(u) && !u.judged) || campFlag();/* a ship of ours that still fights: the flagship may be judged out */
 const campHelming = () => !!(trial.on && trial.rts && !trial.rts.spectate);
+
+// ---- the base between the stages (PLAN-021, 022) ----
+// Once the exercise is over the campaign is carried on from the base: a page of the title's panel with the next duty, the task group (編成), the designs (設計) and
+// the galaxy (星系図). Duties done at the desk (CAMP_DESK) need no world; the others start one as before. The rules and figures are Core's (Rts.campaign…).
+const CAMP_DESK = {refit: campRefit, yard: () => { camp.tab = 'fleet'; campHubDraw(); }};
+const campNo = k => R.CAMPAIGN_STAGES.indexOf(k), campAtBase = st => !!st && campNo(st.stage) >= campNo('refit');
+function campHub(slot, tab = 'main') { camp.slot = slot;camp.st = campSlots()[slot];if (!camp.st) { campTitle(); return; }if (camp.st.stage === 'refit' && !camp.st.flags.special) { camp.st.budget.special = R.CAMPAIGN_REFIT.special; camp.st.flags.special = true; campSave(slot, camp.st); }camp.tab = tab;camp.sent = null;showTitle();Object.assign(titleState, {mode: 'campaign', panel: 'campaign'});camp.page = 'hub';renderTitle(); }
+function campHubDraw() { if (camp.page === 'hub' && titleState.panel === 'campaign') renderTitle(); }
+const campShipState = (st, sh) => st.yard.some(y => y.kind === 'spare' && y.ship.id === sh.id) ? '交代艦' : String(sh.key).startsWith('save:') ? '改修済み' : '就役中';
+const campDesignRow = kind => camp.st?.designs.find(d => d.kind === kind);
+function campHubHTML() {
+ const st = camp.st, tab = camp.tab, ready = campReady(st.stage), last = st.log[st.log.length - 1];
+ const tabs = [['main', '拠点'], ['fleet', '編成'], ['design', '設計'], ['map', '星系図']];
+ return `<div class="tpanel-head"><h2>キャンペーン · 拠点</h2><button type="button" class="btn ghost sm" data-camp="continue">記録の一覧</button></div>
+ <div class="seg camp-tabs" role="group">${tabs.map(([k, n]) => `<button type="button" data-camp="tab:${k}" aria-pressed="${k === tab}">${n}</button>`).join('')}</div>
+ ${({main: campHubMain, fleet: campHubFleet, design: campHubDesign, map: campHubMap}[tab] || campHubMain)(st, ready, last)}`;
+}
+function campHubMain(st, ready, last) {
+ return `<div class="camp-next"><small>次の任務</small><b>${esc(campStageName(st.stage))}</b><p class="note">${ready ? T(R.CAMPAIGN_STAGE_INFO[st.stage].note || '') : 'この段階は準備中です。'}</p>${ready ? `<button type="button" class="btn primary tgo" data-camp="go">始める</button>` : ''}</div>
+ <dl class="camp-dl"><dt>議長特別予算</dt><dd>${fCr(st.budget.special)}</dd><dt>任務群</dt><dd>${R.campaignShips(st).length} 隻</dd><dt>工廠</dt><dd>${st.yard.filter(y => y.kind === 'refit').length} 隻</dd></dl>
+ ${st.flags.mock ? `<p class="note">${esc(campRecordText(st.flags.mock))}</p>` : ''}${st.done.filter(campReady).length ? `<div class="camp-again"><span>もう一度遊ぶ</span>${st.done.filter(k => campReady(k) && !CAMP_DESK[k]).map(k => `<button type="button" class="btn sm ghost" data-camp="play:${camp.slot}:${k}">${esc(campStageName(k))}</button>`).join('')}</div>` : ''}`;
+}
+// 編成: the ships of the group; while the yard waits for two of them, the choice, the price and the approval, then the replacements.
+function campHubFleet(st) {
+ const K = R.CAMPAIGN_REFIT, d = campDesignRow('refit'), yard = st.stage === 'yard' && d?.done, sent = st.yard.filter(y => y.kind === 'refit'), choose = yard && !sent.length, pick = camp.pick || (camp.pick = new Set()), price = d?.done && R.campaignRefitPrice(d.base.build, d.build);
+ const ships = R.campaignShips(st), row = sh => `<li><div><b>${esc(sh.name)}</b><small>${String(sh.key).startsWith('save:') ? `<span data-l10n-skip>${esc(st.designs.find(q => q.key === sh.key)?.name || '')}</span>` : 'ドレッドノート級重巡洋艦'} · ${campShipState(st, sh)}</small></div>${choose ? `<button type="button" class="btn sm${pick.has(sh.id) ? ' primary' : ''}" data-camp="pick:${sh.id}" aria-pressed="${pick.has(sh.id)}">${pick.has(sh.id) ? '✓ 改修に出す' : '改修に出す'}</button>` : ''}</li>`;
+ return `${yard ? `<p class="note">${choose ? `改修に出す艦を${K.ships}隻選び、費用を確かめて承認してください。旗艦を選んでもかまいません。` : '2隻は工廠に入りました。交代艦が到着しています。任務群に加えてください。'}</p>` : ''}
+ <h3>${esc(st.fleet.ctgs[0]?.name || '任務群')}</h3><ul class="camp-slots">${ships.map(row).join('')}</ul>
+ ${choose ? `<dl class="camp-dl"><dt>設計図</dt><dd data-l10n-skip>${esc(d.name)}</dd><dt>1隻の改修費</dt><dd>${fCr(price.each)}</dd><dt>${K.ships}隻分</dt><dd>${fCr(price.total)}</dd><dt>議長特別予算</dt><dd>${fCr(st.budget.special)}</dd></dl><button type="button" class="btn primary tgo" data-camp="approve"${pick.size === K.ships ? '' : ' disabled'}>${pick.size === K.ships ? '承認して工廠へ送る' : `あと ${Math.max(0, K.ships - pick.size)} 隻選んでください`}</button>` : ''}
+ ${sent.length ? `<h3>工廠</h3><ul class="camp-slots">${sent.map(y => `<li><div><b>${esc(y.ship.name)}</b><small>改修中 · ${esc(campStageName(y.back))}までに戻ります</small></div><span>${fCr(y.cost)}</span></li>`).join('')}</ul>` : ''}
+ ${st.yard.some(y => y.kind === 'spare' && !y.joined) ? `<h3>到着した交代艦</h3><ul class="camp-slots">${st.yard.filter(y => y.kind === 'spare' && !y.joined).map(y => `<li><div><b>${esc(y.ship.name)}</b><small>ドレッドノート級重巡洋艦 · Z-95 ${R.CAMPAIGN_OPENING.wing.n}機</small></div><button type="button" class="btn sm primary" data-camp="join:${y.id}">任務群に加える</button></li>`).join('')}</ul>` : ''}`;
+}
+function campHubDesign(st) {
+ const rows = st.designs.filter(d => d.done);
+ return `<p class="note">任務で作った設計図です。設計そのものは「設計図を読み込む」の一覧にも保存されます。</p>${rows.length ? `<ul class="camp-slots">${rows.map(d => `<li><div><b data-l10n-skip>${esc(d.name)}</b><small>建造費 ${fCr(d.build)}</small></div>${CAMP_DESK[d.kind] ? `<button type="button" class="btn sm" data-camp="edit:${d.kind}">開く</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted">まだ設計図はありません。</p>'}`;
+}
+function campHubMap(st) { setTimeout(() => { const el = $('#titlePanel .gm[data-gm="camp"]');if (!el) return;const at = Galaxy.BY[st.system] || Galaxy.BY[R.CAMPAIGN_OPENING.region];gmBind('camp', el);[GMAP.camp.cx, GMAP.camp.cy] = gmP(at.at);GMAP.camp.z = 3;gmApply('camp'); }, 0);if (GMAP.camp) GMAP.camp.root = null;(GMAP.camp || (GMAP.camp = {cx: 90, cy: 100, z: 3})).era = 'cw';return `<p class="note">任務群は<b>${esc(Galaxy.BY[R.CAMPAIGN_OPENING.region]?.name || 'クワット')}</b>の基地にいます。</p><div class="camp-map">${galMapHTML('camp')}</div>`; }
+function campHubAct(k, v) {
+ const st = camp.st;if (!st) return;
+ if (k === 'tab') { camp.tab = v; renderTitle(); }
+ else if (k === 'go') campGo();
+ else if (k === 'edit') campRefit();
+ else if (k === 'pick') { const p = camp.pick || (camp.pick = new Set()); if (p.has(v)) p.delete(v); else if (p.size < R.CAMPAIGN_REFIT.ships) p.add(v); else toast(`改修に出せるのは${R.CAMPAIGN_REFIT.ships}隻です`); renderTitle(); }
+ else if (k === 'approve') {
+  const d = campDesignRow('refit'), r = R.campaignSendRefit(st, [...(camp.pick || [])], {key: d?.key, name: d?.name}, d && R.campaignRefitPrice(d.base.build, d.build));if (!r.ok) { toast(esc(r.why)); return; }
+  camp.pick = null;st.log.push({t: Date.now(), text: '2隻を工廠へ送った'});campSave(camp.slot, st);toast('予算を承認しました。2隻は工廠へ向かいます');renderTitle();
+ }
+ else if (k === 'join') { if (!R.campaignJoin(st, v)) return; if (st.stage === 'yard' && R.campaignYardDone(st)) { campDone('yard', '交代艦2隻を任務群に加えた'); toast('4隻がそろいました'); camp.tab = 'main'; } else campSave(camp.slot, st); renderTitle(); }
+}
+function campGo() { const st = camp.st;if (!campReady(st.stage)) return;if (CAMP_DESK[st.stage]) CAMP_DESK[st.stage]();else campOpen(camp.slot, st, st.stage); }
+
+// ---- a design stage on the drawing board ----
+// The board is lent: the design that lay there, its history and the player's draft on this device are put back afterwards (campEditLeave).
+// o: open() gives the design, steps, kicker, end (the last button), submit() (true: the stage is over), keep(): saves what there is when it is left before that.
+async function campEdit(o) {
+ if (camp.edit) return;const e = camp.edit = {...o, was: ship, undo: undoStack.slice(), redo: redoStack.slice(), slot: camp.slot, st: camp.st};draftHeld = true;clearTimeout(saveT);hideTitle();
+ let s = null;try { s = await o.open(); } catch (x) { console.error(x); }if (camp.edit !== e) return;if (!s) { toast('設計を開けませんでした'); campEditBack(); return; }
+ undoStack.length = redoStack.length = 0;updateUndo();
+ tutOpen(o.steps, {kicker: o.kicker, end: o.end, leave: async done => { if (!done) { campEditLeave(); return; } if (e.busy) return; e.busy = true; try { if (await o.submit()) campEditBack(); } finally { e.busy = false; } }});
+}
+async function campEditLeave() { const e = camp.edit;if (!e || e.busy) return;e.busy = true;try { await e.keep?.(); } catch (x) { console.warn(x); }campEditBack(); }
+function campEditBack() {
+ const e = camp.edit;if (!e) return;tutStop();camp.edit = null;if (typeof designUI !== 'undefined') { designUI.drawer = false; designUI.layout = null; }
+ if (e.was && e.was !== ship) setShip(e.was, {keepHistory: true, deferPreparation: true});undoStack.splice(0, undoStack.length, ...e.undo);redoStack.splice(0, redoStack.length, ...e.redo);updateUndo();clearTimeout(saveT);draftHeld = false;campHub(e.slot);
+}
+const campFigures = () => S && eng.statsGen === eng.gen && eng.adoptedGen === eng.gen ? S : null;/* the figures of the design as it stands now */
+function campSettled(ms = 180000) { const t0 = Date.now(), at = ship;return new Promise(done => { const t = setInterval(() => { const s = campFigures(); if (s || ship !== at || eng.error || Date.now() - t0 > ms) { clearInterval(t); done(ship === at ? s : null); } }, 150); }); }
+const campGunKind = k => { const f = C.FITS[k]; return f?.cat === 'w' && !f.trac && !f.msl && !/^pd/.test(k); };
+const campMeasure = s => ({craft: s.aviation?.capacity || 0, guns: ship.fits.filter(f => campGunKind(f.k)).length, trac: ship.fits.filter(f => f.k === 'trc').length, build: C.designCost(s).build});
+// The saved design's record, once it is on this device.
+async function campKeep() { ship.name = ship.name || 'ドレッドノート級（改修型）';const id = ship.saveId;await saveCurrent();for (let i = 0; i < 20; i++) { if ((await Store.list()).some(r => r.id === id)) return id; await new Promise(r => setTimeout(r, 100)); }return null; }
+
+// ---- 議長予算による改修設計 (PLAN-022) ----
+// The example Dreadnought as it lies on the board; what may not change (hull, structures, reactors, engines) is kept as one figure for each part and looked at when it is handed in.
+async function campRefit() {
+ const st = camp.st;let row = campDesignRow('refit');
+ if (row?.done && st.yard.length) { toast('この設計図は承認済みです'); return; }
+ const have = row && (await Store.list().catch(() => [])).some(r => r.id === row.id);if (row && !have) { st.designs = st.designs.filter(d => d !== row); row = null; }
+ const open = async () => {
+  if (row) { await loadSaved(row.id); return ship?.saveId === row.id ? ship : null; }
+  const s = await openExample(R.CAMPAIGN_OPENING.design);if (!s) return null;s.name = 'ドレッドノート級（改修型）';updateName();const f = await campSettled();if (!f || ship !== s) return null;
+  row = {kind: 'refit', id: s.saveId, key: 'save:' + s.saveId, name: s.name, base: campMeasure(f), root: R.campaignRootMark(s), done: false};camp.st.designs.push(row);return s;
+ };
+ await campEdit({open, steps: CAMP_REFIT_STEPS, kicker: 'キャンペーン · 改修設計', end: 'この設計図で決める',
+  keep: async () => { if (row && await campKeep()) { row.name = ship.name; campSave(camp.slot, camp.st); } },
+  submit: async () => {
+   const f = campFigures();if (!f) { toast('性能を計算中です。少し待ってからもう一度押してください'); return false; }const why = campRefitWhy(f);if (why) { toast(why); return false; }
+   const id = await campKeep();if (!id) return false;Object.assign(row, {name: ship.name, build: campMeasure(f).build, craft: campMeasure(f).craft, done: true});if (camp.st.stage === 'refit') { campDone('refit', '改修の設計図を決めた'); } else campSave(camp.slot, camp.st);return true;
+  }});
+}
+const campRefitRow = () => campDesignRow('refit');
+// Why the design cannot be handed in yet; empty when it can.
+function campRefitWhy(f) {
+ const row = campRefitRow(), K = R.CAMPAIGN_REFIT;if (!row) return '設計を準備中です';const m = campMeasure(f), price = R.campaignRefitPrice(row.base.build, m.build);
+ if (R.campaignRootChange(row.root, ship).length) return '船体・構造物・反応炉・エンジンが変わっています。「元に戻す」で戻してください';
+ if (m.craft < row.base.craft + K.craft) return '格納庫がまだ広がっていません';if (m.guns < row.base.guns + K.guns) return `砲をあと ${row.base.guns + K.guns - m.guns} 基増やしてください`;if (m.trac <= row.base.trac) return 'トラクター・ビームがまだありません';
+ return price.total > camp.st.budget.special ? `2隻分の改修費が議長特別予算を ${fCr(price.total - camp.st.budget.special)} 超えています` : '';
+}
+function campRefitSummary() {
+ const f = campFigures(), row = campRefitRow();if (!f || !row) return '<p class="tut-wait">性能を計算中…</p>';const m = campMeasure(f), price = R.campaignRefitPrice(row.base.build, m.build), why = campRefitWhy(f);
+ return `<dl class="tut-sum"><div><dt>格納庫の容量</dt><dd>${row.base.craft} → ${m.craft}</dd></div><div><dt>砲</dt><dd>${row.base.guns} → ${m.guns} 基</dd></div><div><dt>2隻分の改修費</dt><dd>${fCr(price.total)}</dd></div><div><dt>議長特別予算</dt><dd>${fCr(camp.st.budget.special)}</dd></div></dl><p class="tut-note">${why ? esc(why) : 'この設計図で改修できます。'}</p>`;
+}
+const campEmptyLeaves = () => C.zoneState(ship).leaves.filter(z => z.kind === 'empty');
+const CAMP_REFIT_STEPS = [
+ {title: '議長からの特別予算', text: '副官「今回の演習を視察したパルパティーン議長が特別に予算をつけてくれるそうです！」 ドレッドノート級2隻を改修します。<b>格納庫を広げ、砲を増やし、トラクター・ビームを載せて</b>ください。改修なので船体・構造物・反応炉・エンジンは変えられません。',
+  setup() { st.sel = null; st.view = 'normal'; syncHud(); tutCam('iso'); }, done: () => true},
+ {title: '格納庫を広げる', text: '<b>「区画割」</b>の窓を開きました。船体の中は仕切りで分けた区画になっています。<b>区画 6</b> は空いていて格納区画の隣にあります。種類を<b>「格納区画」</b>に変えると載せられる機体が増えます。', focus: ['[data-design-open="zones"]', '[data-zone-kind="6"]'], ask: '区画の種類を選んでください。',
+  setup() { designUIOpen('zones'); st.view = 'xray'; syncHud(); tutCam('iso'); }, done: () => { const f = campFigures(), row = campRefitRow(); return row && (f ? f.aviation.capacity >= row.base.craft + R.CAMPAIGN_REFIT.craft : C.zoneState(ship).leaves.some(z => z.id === 6 && z.kind === 'hangar')); },
+  auto() { mutate('区画の種類を変える', () => { const r = C.zoneSetKind(ship, 6, 'hangar'); if (!r.ok) return r.error; }, 'none'); renderPanel(); }},
+ {title: '砲を増やす', text: `<b>200GT 4連装ターボレーザー</b>を選んであります。<b>上甲板の艦首側</b>を2か所タップしてください。左右対称なので1回で両舷に付きます。ほかの砲を選んでもかまいませんが費用と電力が増えます。`, focus: ['[data-group="weapons"]', '[data-fit="quad200"]'],
+  setup() { campFitTool('quad200'); tutCam('iso'); }, done: () => { const row = campRefitRow(); return !!row && ship.fits.filter(f => campGunKind(f.k)).length >= row.base.guns + R.CAMPAIGN_REFIT.guns; }, auto() { campAutoTap(this, [450, 380, 420, 350], 20); }},
+ {title: 'トラクター・ビームを載せる', text: '<b>トラクター・ビーム投射機</b>を選んであります。<b>上甲板の中央付近</b>をタップしてください。動けなくなった艦を捕まえて引き寄せる装備です。あとの任務で使います。', focus: ['[data-group="weapons"]', '[data-fit="trc"]'],
+  setup() { campFitTool('trc'); tutCam('iso'); }, done: () => { const row = campRefitRow(); return !!row && ship.fits.filter(f => f.k === 'trc').length > row.base.trac; }, auto() { campAutoTap(this, [300, 260, 330], 18); }},
+ {title: '費用を確かめて決める', text: '改修費は増えた装備の建造費と工廠の作業費の合計です。2隻分が議長特別予算に収まれば設計図を決められます。', setup() { st.tab = 'spec'; st.view = 'normal'; st.sel = null; syncHud(); tutCam('iso'); }, done: () => true, summary: campRefitSummary}
+];
+// おまかせ: taps along the deck until the step is done; the board takes no tap while it works the last one out.
+function campAutoTap(step, xs, z) { let i = 0;const go = () => { if (!camp.edit || tutList()[tut.i] !== step || step.done() || i >= 40) { clearInterval(t); return; } tutTap(...tutDeck(xs[i++ % xs.length], z)); }, t = setInterval(go, 450);go(); }
+function campFitTool(k) { st.tab = 'mod';st.group = 'weapons';st.fit = k;st.fitTool = 'place';st.weaponMount = 'auto';st.mirror = true;st.sel = null;st.view = 'normal';syncHud(); }
+// The designs of the fleet that are the player's own: worked out before a stage's world is made. One that is gone from this device sails as the class it was refitted from.
+async function campPrepare(st) {
+ for (const sh of R.campaignShips(st)) { const k = sh.src || sh.key;if (!String(k).startsWith('save:')) continue;
+  try { showBusyOverlay('改修した艦を準備中…'); const d = await voyPrepare(k); sh.key = sh.src = k; if (!voy.designs.get(k)) voy.designs.set(k, d); } catch (e) { console.warn('campaign design not ready', k, e.message); toast('改修の設計図を読めないため、元のドレッドノート級で出撃します'); sh.key = sh.src = R.CAMPAIGN_OPENING.design; } finally { hideBusyOverlay(); } }
+}
 
 // ---- captions: who speaks, what is said, 次へ ----
 function campBox() {
