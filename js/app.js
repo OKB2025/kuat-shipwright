@@ -13434,7 +13434,7 @@ function rockSeenStep(dt){
  const F=rockField(),B=trial.battle;if(!F){if(B)B.rockSeen=null;return;}let S=B.rockSeen;if(!S||S.F!==F)S=B.rockSeen={F,n:F.evN||0,gone:[],bits:[]};
  if((F.evN||0)>S.n){const by=new Map(B.b.units.map(u=>[u.id,u]));for(const e of F.events)if(e.n>S.n){const a=by.get(e.by),far=e.from?C.len(C.sub(e.rock.pos,e.from)):0;S.gone.push({rock:e.rock,why:e.why,left:e.why==='gun'&&a&&!a.manual?Math.min(ROCK_SEEN.wait,far/(C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed)+.3):0});}S.n=F.evN;}
  if(S.gone.length)S.gone=S.gone.filter(g=>{if((g.left-=dt)>0)return true;rockBurst(S,g.rock,g.why);return false;});
- if(S.bits.length)S.bits=S.bits.filter(q=>{q.age+=dt;q.pos=tv.add(q.pos,q.vel,dt);q.heat=q.hot*Math.exp(-q.age/2.2);q.r=q.r0*Math.min(1,(ROCK_SEEN.life-q.age)/2);return q.age<ROCK_SEEN.life;});
+ const wall=S.bits.length&&R.skyShieldWall?R.skyShieldWall(trial.rts.w,trial.rts.sys):null;if(S.bits.length)S.bits=S.bits.filter(q=>{q.age+=dt;const y=q.pos[1];q.pos=tv.add(q.pos,q.vel,dt);if(wall&&(y>=wall.y)!==(q.pos[1]>=wall.y)&&!C.planetShieldMouth(wall,q.pos[0],q.pos[2],q.r)){q.pos[1]=wall.y+(y>=wall.y?1:-1);q.vel=[q.vel[0],0,q.vel[2]];}/* 2026-12-27 its pieces end on a planet's shield */q.heat=q.hot*Math.exp(-q.age/2.2);q.r=q.r0*Math.min(1,(ROCK_SEEN.life-q.age)/2);return q.age<ROCK_SEEN.life;});
 }
 function rockBurst(S,k,why){
  const at=spaceWorldPos(k.pos),d=tv.len(tv.sub(at,trial.P)),hot=why==='ship'?.12:1;if(d>1.2e5)return;
@@ -19424,14 +19424,14 @@ function patrolCivName(P) { const free = PATROL_NAMES.filter(n => !P.civNames.ha
 function patrolCivSpawn(keys, route, present) {
  const P = trial.pat, have = new Set(P.civ.map(c => c.key)), fresh = keys.filter(k => !have.has(k)), pool = fresh.length ? fresh : keys, key = pool[Math.floor(Math.random() * pool.length)];
  const a = fleet.assets.get(key);if (!a?.p) return null;const p = a.p, L = p.len, info = P.ships.get(key) || {tag: shipShort(p.name), role: '民間船'};
- route = route || (Math.random() < .45 ? 'lane' : Math.random() < .55 ? 'in' : 'out');
+ const sky = !patrolDown()/* 2026-12-27 the flown station's shield is up: nobody comes up from the planet or goes down to it, and the lanes run above it */;route = sky ? 'lane' : route || (Math.random() < .45 ? 'lane' : Math.random() < .55 ? 'in' : 'out');
  const up = tv.norm(trial.P), look = patrolLook(up), side = tv.norm(tv.cross(look, up));
  // Where it will be seen: ahead of the view, 6–18 km out, to one side or the other, not far above or below.
  const brg = (Math.random() * 2 - 1) * .75, dist = 6000 + Math.random() * 12000 + L * 8, X = tv.add(tv.add(trial.P, look, Math.cos(brg) * dist), side, Math.sin(brg) * dist);
  // Arrivals come in from the next system along the lane, departures head out toward it; crossers run either way.
  const lane = patrolLane(up), d = route === 'in' ? tv.scale(lane, -1) : route === 'out' ? lane : Math.random() < .5 ? lane : tv.scale(lane, -1);
  let pos, h, life = Infinity;
- if (route === 'lane') { pos = tv.add(tv.add(X, d, -(present ? Math.random() * 4000 : 3000 + Math.random() * 6000)), up, (Math.random() - .5) * 3000);h = d;life = 70 + Math.random() * 70; }
+ if (route === 'lane') { pos = tv.add(tv.add(X, d, -(present ? Math.random() * 4000 : 3000 + Math.random() * 6000)), up, sky ? 800 + L + Math.random() * 2500 : (Math.random() - .5) * 3000);h = d;life = 70 + Math.random() * 70; }
  else if (route === 'in') { const th = (18 + Math.random() * 14) * Math.PI / 180;pos = tv.add(X, up, 1500 + Math.random() * 3000);h = tv.norm(tv.add(tv.scale(d, Math.cos(th)), up, -Math.sin(th))); }
  else { const th = (20 + Math.random() * 15) * Math.PI / 180;pos = tv.add(X, up, -(3000 + Math.random() * 3000));h = tv.norm(tv.add(tv.scale(d, Math.cos(th)), up, Math.sin(th)));life = 45 + Math.random() * 50; }
  const warp = present || route === 'out' ? null : {t: 0, at: .3 + Math.random() * .8}, cruise = p.maxSpeed * (.45 + Math.random() * .3);
@@ -19470,10 +19470,12 @@ function patrolTraffic(dt) {
 }
 // ---- the port ----
 // It stands ahead of where the flight begins and to starboard, its lanes running the flight's way, so that the ships bound for it pass at a distance. The traffic itself is Core's (portStep), in the port's own frame.
-const PATROL_PORT = {ahead: 9000, aside: 3300, below: 500, turn: -.2/* rad */, planet: .35/* the share that come from or go to the planet */, every: [5, 14]/* s between arrivals */};
+const PATROL_PORT = {ahead: 9000, aside: 3300, below: 500, above: 4000/* over a planet's shield that the flown station keeps up (2026-12-27) */, turn: -.2/* rad */, planet: .35/* the share that come from or go to the planet */, every: [5, 14]/* s between arrivals */};
+// The share of the traffic that comes from or goes to the planet: none while the flown station keeps the planet's shield up (trialSky).
+const patrolDown = () => typeof trialSky === 'function' && trialSky() ? 0 : PATROL_PORT.planet;
 function patrolPortAt() {
  const L = trial.p?.len || 0, up = tv.norm(trial.P), f0 = trialCol(trial.R, 0);let f = tv.add(f0, up, -tv.dot(f0, up));f = tv.len(f) > .1 ? tv.norm(f) : trialCol(trialFrame([1, 0, 0], up), 0);const r = tv.norm(tv.cross(f, up)), k = PATROL_PORT.turn;
- const O = tv.add(tv.add(tv.add(trial.P, f, PATROL_PORT.ahead + L * 1.5), r, PATROL_PORT.aside + L * 1.2), up, -PATROL_PORT.below);return {O, R: trialFrame(tv.add(tv.scale(f, Math.cos(k)), r, Math.sin(k)), up)};
+ const O = tv.add(tv.add(tv.add(trial.P, f, PATROL_PORT.ahead + L * 1.5), r, PATROL_PORT.aside + L * 1.2), up, !patrolDown() ? PATROL_PORT.above : -PATROL_PORT.below);return {O, R: trialFrame(tv.add(tv.scale(f, Math.cos(k)), r, Math.sin(k)), up)};
 }
 const portIn = (A, p) => trialApplyT(A.R, tv.sub(p, A.O)), portOut = (A, l) => tv.add(A.O, trialApply(A.R, l));
 const portAxes = (A, R) => [0, 1, 2].flatMap(i => trialApplyT(A.R, trialCol(R, i)));
@@ -19505,12 +19507,12 @@ function patrolPortStep(dt) {
  // The first ships whose models are ready lie at the berths already, and more come in.
  if (calm && !P.seeded && P.civKeys.some(k => fleet.assets.get(k)?.p)) { P.seeded = true;for (let i = 0; i < Math.ceil(P.want * .55); i++) { const pc = patrolPortCall({moored: true});if (pc) patrolPortNew(pc); } }
  if (calm && !trial.jump && P.seeded && n < P.want && X.t >= P.portGo) {
-  P.portGo = X.t + PATROL_PORT.every[0] + Math.random() * (PATROL_PORT.every[1] - PATROL_PORT.every[0]);const below = Math.random() < PATROL_PORT.planet, pc = patrolPortCall({below});
+  P.portGo = X.t + PATROL_PORT.every[0] + Math.random() * (PATROL_PORT.every[1] - PATROL_PORT.every[0]);const below = Math.random() < patrolDown(), pc = patrolPortCall({below});
   if (pc) { const c = patrolPortNew(pc);if (!below) { c.warp = {t: 0, at: .1};c.vis = false;P.seen--;/* counted when it is seen */ } }
  }
  for (const {c: pc, ev} of C.portStep(X, dt, {others: patrolPortOthers(), alert: !calm})) if (ev === 'left' && pc.c) {
   // Out in the open: on to the planet, or away by hyperspace.
-  const c = pc.c;patrolPortShip(c);delete c.pc;c.spd = pc.v;if (calm && Math.random() < PATROL_PORT.planet) { const up = tv.norm(c.pos), th = (18 + Math.random() * 14) * Math.PI / 180;c.route = 'in';c.dir = tv.norm(tv.add(tv.scale(c.h, Math.cos(th)), up, -Math.sin(th))); } else { c.dir = c.h;c.spool = 1.6 + Math.random(); }
+  const c = pc.c;patrolPortShip(c);delete c.pc;c.spd = pc.v;if (calm && Math.random() < patrolDown()) { const up = tv.norm(c.pos), th = (18 + Math.random() * 14) * Math.PI / 180;c.route = 'in';c.dir = tv.norm(tv.add(tv.scale(c.h, Math.cos(th)), up, -Math.sin(th))); } else { c.dir = c.h;c.spool = 1.6 + Math.random(); }
  }
  P.moored = X.ships.filter(c => c.st === 'berth').length;
 }

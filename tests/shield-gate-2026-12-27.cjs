@@ -3,7 +3,7 @@
 const {test} = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), context = vm.createContext({console, structuredClone, performance, navigator: {language: 'en-US'}});
 for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js', 'js/lang-en.js', 'js/i18n.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, {filename: f});
-const {C, R, G, D, T} = vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData.designs,T:KSI18n.t})', context), plain = v => JSON.parse(JSON.stringify(v)), near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m || ''} ${a} ≠ ${b}`);
+const {Rocks, C, R, G, D, T} = vm.runInContext('({Rocks,C:Core,R:Rts,G:Ground,D:YardFleetData.designs,T:KSI18n.t})', context), plain = v => JSON.parse(JSON.stringify(v)), near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m || ''} ${a} ≠ ${b}`);
 const device = (s, k, c, o = {}) => s.parts.push({id: s.nextId++, k, c, d: 20, room: [20, 20, 20], corner: 0, crewProfile: 'automated', ...o});
 // A round plate with a hole through it (or none).
 function plate(hole, {shape = 'cylinder', at = [800, 100, 0], L = 1600} = {}) {
@@ -132,6 +132,19 @@ test('the station stays in the shield, is hit there, and its own missiles go out
  // no enemy there: a ship sent below stops at it all the same
  const p = settle(world([ship('munificent', '遠く')], [ship('gate', '門'), ship('munificent', 'M')], {siege: null})), M = unit(p, 'M'), far = unit(p, '遠く');far.sys = (M.sys + 1) % p.sector.systems.length;p.groups.get(far.group).sys = far.sys;R.orderGate(p, unit(p, '門').id, 'shut');
  for (let i = 0; i < 15; i++) R.step(p, 1);M.pos = [9000, -5000, 0];M.velocity = [0, -200, 0];for (let i = 0; i < 20; i++) { R.step(p, 1);assert.ok(M.pos[1] >= -C.GATE.below, `${M.pos[1]}`); }
+});
+test('the rocks of an asteroid field lie on it or above it, a shoved one is held by it, and without a shield they stay where they were', () => {
+ const make = (st, rocks = {where: 'all', density: 'dense'}) => R.createWorld({region: 'kuat', seed: 7, designs: [design('procursator'), st], rocks, siege: {attacker: 0, fort: 1}, sides: [{faction: 'empire', ai: false}, {faction: 'cis', ai: false}], fleets: [{ctgs: [{name: '甲', tgs: [{name: '甲群', ships: [ship('procursator', 'A')]}]}]}, {ctgs: [{name: '乙', tgs: [{name: '乙群', ships: [ship('gate', 'G')]}]}]}]});
+ // put out with the ships: all of it above
+ const w = make(station()), g = unit(w, 'G'), F = R.rocksOf(w, g.sys), wall = R.skyShieldWall(w, g.sys);assert.ok(F.left > 1000);assert.ok(wall);assert.ok(F.list.every(k => k.pos[1] - k.r >= wall.y - 1e-6));
+ // one goes up among rocks that are there: those that reach through it are lifted onto it, the others stay where they were
+ const v = make(station({...RING, cover: false})), n = unit(v, 'G').sys;assert.equal(R.skyShieldWall(v, n), null);v._rocks = new Map([[n, Rocks.field({rocks: [{pos: [20000, -4500, 0], r: 2000}, {pos: [0, -1000, 20000], r: 900}, {pos: [-20000, -8000, 0], r: 300}]})]]);
+ assert.ok(R.skyShieldGround(v, n, 1, {id: 'x', name: '発生装置'}));const y = R.skyShieldWall(v, n).y;assert.deepEqual(plain(R.rocksOf(v, n).list.map(k => k.pos)), [[20000, y + 2000, 0], [0, -1000, 20000], [-20000, y + 300, 0]]);
+ // a rock lying on it, struck from behind and above: it is shoved on along the shield, and not through it
+ settle(w);const a = unit(w, 'A'), h = C.hullHalf(a.p), k = Rocks.unit({id: 'x', r: 200, pos: [9000, wall.y + 200, 0]}).rock;w.rockOpt = {where: 'all', density: 'sparse'};w._rocks = new Map([[g.sys, Rocks.field({rocks: [{pos: k.pos, r: k.r}, {pos: [-40000, 0, 0], r: 2300}/* (a field looks for its rocks as low as its largest reaches) */]})]]);const one = R.rocksOf(w, g.sys).list[0];
+ a.sys = g.sys;w.groups.get(a.group).sys = g.sys;a.manual = false;a.pos = [8900 - h[0], wall.y + 250 + h[1], 0]/* its lower fore edge, above the rock's middle and behind it */;a.velocity = [8, 0, 0];let least = Infinity, moved = false;const was = one.pos.slice();
+ for (let i = 0; i < 12; i++) { R.tick(w, .25);least = Math.min(least, one.pos[1] - one.r);moved ||= one.pos[0] > was[0] + .5; }
+ assert.ok(moved, 'it was shoved');assert.ok(least >= wall.y - 1e-6, String(least));
 });
 test('craft are held on it, and the mouth is where the design has it', () => {
  const w = settle(world([ship('venator', 'V', {air: [{craft: 'arc170', n: 12}]})], [ship('gate', '門')])), sys = w.siege.sys, V = unit(w, 'V');R.step(w, 1);
