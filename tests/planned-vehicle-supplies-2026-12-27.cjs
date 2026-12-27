@@ -56,7 +56,7 @@ test('the panel shows the vehicles and their supplies, in English too, and takes
  vm.runInContext(`const C=Core,esc=s=>String(s),num=(v,d)=>Number(v).toFixed(d||0),fMass=t=>Number(t).toFixed(1)+' t',ja=v=>String(Math.round(v));var ship,S;const savedFoldOptions=(l,f)=>l.map(f).join(''),foldPick=s=>s;`+app.slice(a,b),cx);
  const s=C.newShip({L:600,W:200,H:100},'T');s.plannedGround=C.normalizeGroundForces([{kind:'troops',name:'A',count:100,heavy:[{name:'AT-AT',dims:[20,7,22],count:4},{name:'Tank',dims:[8,4,3],count:2},{name:'Own',dims:[8,4,3],massT:30,count:1}]},{kind:'droids',name:'B',count:50}]);
  const S=C.computeStats(s);assert.equal(S.plannedLoadT,S.planned.addT);near(S.planned.full.massT,S.mass,1e-6*S.mass);cx.ship=s;cx.S0=S;vm.runInContext('ship=globalThis.ship;S=S0;',cx);
- const html=vm.runInContext('plannedLoadHTML()',cx);for(const w of ['地上車両の重さと補給物資','18188.9 t','72755.6 t','作例「AT-AT」','入力した値','車両とドロイドの予備部品'])assert.ok(html.includes(w),w);assert.match(html,/推定（大きさの近い作例/);
+ const html=vm.runInContext('plannedLoadHTML()',cx);for(const w of ['地上車両の重さと補給物資','17978.6 t','71914.4 t'/* 2026-12-27 the AT-AT with the solids of #191; was 18188.9 and 72755.6 */,'作例「AT-AT」','入力した値','車両とドロイドの予備部品'])assert.ok(html.includes(w),w);assert.match(html,/推定（大きさの近い作例/);
  for(const text of html.split(/<[^>]*>/))if(text.trim())assert.doesNotMatch(cx.KSI18n.t(text.trim()),jp,text);for(const w of S.warnings.filter(w=>/^planned/.test(w.code||'')))assert.doesNotMatch(cx.KSI18n.t(w.text),jp,w.text);
  const old=plain(S);for(const k of ['vehicleRows','vehicleNeed','droids','droidT'])delete old.planned[k];delete old.planned.need.parts;delete old.planned.have.parts;cx.S0=old;vm.runInContext('S=S0;',cx);assert.match(vm.runInContext('plannedLoadHTML()',cx),/想定搭載/);
 });
@@ -67,5 +67,5 @@ test('the hyperdrive classes the user set hold on the bundled designs as they we
 test('the Venator holds the vehicles of its nine air assault battle groups',()=>{
  // user 2026-12-27「共和国の主要な戦力投射はアクラメイターとヴェネター」; a battle group is 10 TX-130, 2 AT-TE, 4 AV-7, 4 BARC and 4 AT-RT.
  const S=read('venator/prepared.json.gz').displayStats,v=S.plannedAviation.vehicles;
- assert.deepEqual(plain(v.map(r=>[r.count,r.embarked])),[[90,90],[18,18],[36,36],[36,36],[36,36]]);assert.deepEqual(plain(S.planned.short),{});near(S.planned.vehicleT,132197.4,1,'vehicles');
+ assert.deepEqual(plain(v.map(r=>[r.count,r.embarked])),[[90,90],[18,18],[36,36],[36,36],[36,36]]);assert.deepEqual(plain(S.planned.short),{});near(S.planned.vehicleT,115810.2,1,'vehicles');/* 2026-12-27 (expectation changed): the vehicles with the solids of #191, the AT-TE 3,640.3 t (was 4,379.8); was 132,197.4 */
 });
