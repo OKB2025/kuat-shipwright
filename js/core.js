@@ -25980,21 +25980,17 @@ function squadSystemsReturn(w,s,why) {
 // 2026-12-27 (docs/craft-friends-and-fuel-2026-12-27.md) A squadron turns for home while it still has the fuel for it: a fighter carries some three minutes of full power, and one that ran dry on its patrol or on its way back
 // lost its engines, drifted to a stop short of its carrier and never came aboard. What it needs, in seconds of full power: to come about
 // from the way it has on, fly home at its cruise and brake (fitted to eight fighters called back from 6 to 330 km, within 5 s), FUEL_HOME.spare times over. ★ ours: spare and pad. Craft whose solar panels alone fly them home (solarK of their power) go on, and one on a strike in another system is its raid's.
-const FUEL_HOME=Object.freeze({cruise:.75/* of full power, at cruise */,spare:1.2,pad:10/* s */,bare:1.15,solarK:.3,commitM:60000});
-function squadFuelHomeS(s,home,bare=false){
- const p=s.drive.p,m=p.propulsion,hurt=sqNeed(s)>=C.DOCK.want/* it flies home at its top speed, at full power (sqHomeSpeed) */,v=Math.max(1,C.propulsionTerminalSpeed(p)*(hurt?1:C.CRUISE_SPEED_TARGET.target)),a=Math.max(1,Math.min(m.ratedAccelMps2,Number.isFinite(m.accelerationLimitMps2)?m.accelerationLimitMps2:Infinity)*C.FLEET_RULES.accelScale);/* with its shield up, whatever it flies with now: stowed it is far faster, and would have to come home at this once an enemy is found */
- const d=sub(home.pos,s.pos),l=len(d),V=home.velocity||[0,0,0],to=l>1?scale(d,1/l):[0,0,0],away=clamp(-dot(sub(s.vel||[0,0,0],V),to),0,v),run=Math.max(v*.25,v-Math.max(0,dot(V,to)))/* a carrier making off from it */;
- const t=2*away/a+1.1*v/a+(hurt?1:FUEL_HOME.cruise)*l/run;return bare?t*FUEL_HOME.bare:t*FUEL_HOME.spare+FUEL_HOME.pad;
-}
-// A strike that is near its target (commitM ★) is pressed home, while it has rounds for it or, with guns alone, until its first run is over, down to the fuel it can just get home on (FUEL_HOME.bare).
-function strikeCommitted(w,s){
- const o=wingOrder(w,w.wings.get(s.wing)),t=o?.type==='strike'&&w.units.get(o.target);if(!t||t.dead||t.sys!==s.sys||len(sub(t.pos,s.pos))>FUEL_HOME.commitM)return false;
- return (s.ldg||[]).some(x=>x.n>0)?(s.ammo||[]).some(n=>n>1e-9):!(s.runs>0);
+const FUEL_HOME=Object.freeze({cruise:.75/* of full power, at cruise */,spare:1.2,pad:10/* s */,run:1.1,solarK:.3});
+// run: it is on its way in to its target with its rounds; it goes on as long as it can just get home afterwards (.run), at top speed.
+function squadFuelHomeS(s,home,run=false){
+ const p=s.drive.p,m=p.propulsion,hurt=run||sqNeed(s)>=C.DOCK.want/* it flies home at its top speed, at full power (sqHomeSpeed) */,v=Math.max(1,C.propulsionTerminalSpeed(p)*(hurt?1:C.CRUISE_SPEED_TARGET.target)),a=Math.max(1,Math.min(m.ratedAccelMps2,Number.isFinite(m.accelerationLimitMps2)?m.accelerationLimitMps2:Infinity)*C.FLEET_RULES.accelScale);/* with its shield up, whatever it flies with now: stowed it is far faster, and would have to come home at this once an enemy is found */
+ const d=sub(home.pos,s.pos),l=len(d),V=home.velocity||[0,0,0],to=l>1?scale(d,1/l):[0,0,0],away=clamp(-dot(sub(s.vel||[0,0,0],V),to),0,v),close=Math.max(v*.25,v-Math.max(0,dot(V,to)))/* a carrier making off from it */;
+ return ((s.ind?3.2/* its craft, flying singly, come about in a wider circle */:2)*away/a+1.1*v/a+(hurt?1:FUEL_HOME.cruise)*l/close)*(run?FUEL_HOME.run:FUEL_HOME.spare)+(run?0:FUEL_HOME.pad);
 }
 function squadFuelLow(w,s){
  if(s.state!=='out'||s.ops||s.follow||!s.drive||w.wings.get(s.wing)?.raid)return false;const home=w.units.get(s.home);if(!home||home.dead||home.sys!==s.sys)return false;
  const g=C.shipFuelGauge(s.drive);if(!g||!Number.isFinite(g.fullPowerSeconds))return false;const all=s.drive.p.grid?.P||0;if(all>0&&all-g.reactorW>=all*FUEL_HOME.solarK)return false;
- return g.fullPowerSeconds<squadFuelHomeS(s,home,strikeCommitted(w,s));
+ return g.fullPowerSeconds<squadFuelHomeS(s,home,w.wings.get(s.wing)?.phase==='run'&&!s.ran);
 }
 // Called once by the world clock, including peaceful flight and hyperspace.
 function squadSystemsTick(w,dt) {
@@ -28996,7 +28992,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
    if (s.state === 'docked') { if (home) s.pos = [...home.pos]; if (s.t > 0) s.t -= dt; continue; }
    if (s.state === 'return' && (s.raid || s.follow)) {if(s.hyperPreparing)squadHyperspaceAdvance(w,s,s.hyperRoute,dt);else steer(s, add(s.pos, scale(s.h, 5000)), sqHomeSpeed(s), dt); continue; }
    // v23 Home through a hatch mouth (squadHome): lined up on it, in single file, aboard once the last craft is in.
-   if (s.state === 'return') { if (!home || home.dead || home.sys !== sys) { if(followCarrier(w,s,sys)){if(s.ind)squadRejoin(s);continue;}s.state = 'lost'; indOff(s); s.lostN = (s.lostN || 0) + s.n; s.n = 0; s.slots = []; s.ops = null; continue; } if (s.ind) { if (s.indJoin != null && len(sub(home.pos, s.pos)) > joinHomeM(home)) { indFly(s, home.pos, sqCruise(s), dt, true); s.joinFlown = true; continue; } squadRejoin(s); }/* near its carrier it is one formation for the landing, wherever its craft are */ squadHome(w, s, home, dt, hk); continue; }
+   if (s.state === 'return') { if (!home || home.dead || home.sys !== sys) { if(followCarrier(w,s,sys)){if(s.ind)squadRejoin(s);continue;}s.state = 'lost'; indOff(s); s.lostN = (s.lostN || 0) + s.n; s.n = 0; s.slots = []; s.ops = null; continue; } if (s.ind) { if (s.indJoin != null && len(sub(home.pos, s.pos)) > joinHomeM(home, s)) { indFly(s, home.pos, sqCruise(s), dt, true); s.joinFlown = true; continue; } squadRejoin(s); }/* near its carrier it is one formation for the landing, wherever its craft are */ squadHome(w, s, home, dt, hk); continue; }
    if (s.ops?.k === 'launch') launchStep(w, s, byId.get(s.ops.u));
   }
   const all = list.filter(s => s.state === 'out' && s.n > 0);
@@ -29288,7 +29284,7 @@ function indFly(s, goal, speed, dt, join = false) {
   const dodge = HULLS ? dest => { const e = sub(dest, u.pos), l = len(e); if (!(l > 1)) return dest; const want = scale(e, 1 / l), got = hullSteer({pos: u.pos, vel: u.velocity, h: u.att.f, turnW: motion.nominalTurn, turnA: motion.acc0, ops: null, runOn: s.runOn, runSide: s.runSide, side: s.side}, want, len(u.velocity), dest, l); return got === want ? dest : add(u.pos, got, Math.min(l, 2000)); } : null;
   const off = join ? places.get(q.id) || [0, 0, 0] : null, along = join ? dot(sub(sub(q.pos, mid), off), way) : 0;
   const pace = HULLS ? v => { const me = {pos: u.pos, vel: u.velocity, h: u.att.f, turnW: motion.nominalTurn, turnA: motion.acc0, runOn: s.runOn, side: s.side};return friendPace(me, HULLS.field ? rockPace(HULLS.field, me, v) : v); } : v => v;
-  const r = C.craftFightStep(u, null, q.st, dt, motion, null, dodge, join ? {point: add(add(add(mid, off), way, ahead), s.vel || [0, 0, 0], dt), speed: pace(Math.min(sqSpeed(s), speed * clamp(1 - along / JOIN.alongM, JOIN.slow, JOIN.fast)))} : {point: s.compAim && !q.shot ? goal/* 2026-12-27 its composite beam waits: its own nose on the ship */ : add(goal, q.lane || [0, 0, 0]), speed: pace(speed)});
+  const r = C.craftFightStep(u, null, q.st, dt, motion, null, dodge, join ? {point: add(add(add(mid, off), way, ahead), s.vel || [0, 0, 0], dt), speed: pace((s.state === 'return' ? Math.max(.08, dot(q.f, way)) : 1)/* 2026-12-27 sent home, it slows off its heading as the formation does (steer): at full speed it came about in a circle of 20 km and burned the fuel for the way */ * Math.min(sqSpeed(s), speed * clamp(1 - along / JOIN.alongM, JOIN.slow, JOIN.fast)))} : {point: s.compAim && !q.shot ? goal/* 2026-12-27 its composite beam waits: its own nose on the ship */ : add(goal, q.lane || [0, 0, 0]), speed: pace(speed)});
   q.pos = r.pos;q.vel = r.velocity;q.yaw = r.yaw;q.f = r.att.f;q.up = r.att.up;ask = Math.max(ask, r.need || 0);jets = Math.max(jets, r.jets || 0);
   if (join) { const e = sub(add(add(mid, off), s.vel || [0, 0, 0], dt), q.pos), l = len(e); if (l > 1e-6) q.pos = add(q.pos, e, Math.min(1, JOIN.slide * dt / l)); }
   if (skimOn) { const v = {pos: q.pos, h: q.f.slice(), runSide: s.runSide}, y = v.pos[1]; hullSkim(v, skimOn); if (v.pos !== q.pos) { q.pos = v.pos; if ((q.pos[1] - y) * q.vel[1] < 0) q.vel = [q.vel[0], 0, q.vel[2]]; } }/* as its squadron: never closer to the plating it runs over than RULES.skim (its nose is left as it flew it) */ }
@@ -29306,13 +29302,13 @@ function squadMean(s) { const L = s.ind;if (!L?.length) return;let p = [0, 0, 0]
 // at and lost to hulls where they are, and the squadron is the middle of them, as in a fight; an enemy squadron closing, or the next
 // attack run, takes them up from where they are. The same on screen and off it: the battle does not know what the player looks at.
 const JOIN = {near: 40, maxS: 120, aheadS: 4, aheadMin: 800, slow: .5, fast: 1.3, alongM: 400, homeM: 6000, slide: 25/* m/s: on top of its flying, a craft is eased towards its place at this rate (★ not flown: it closes what the turning of the whole squadron keeps open) */};
-const joinHomeM = home => JOIN.homeM + (C.hullShape(home.p)?.R || 0);
+const joinHomeM = (home, s) => { const a = s.drive ? C.propulsionMotion(s.drive).acc0 : 0;return JOIN.homeM + (C.hullShape(home.p)?.R || 0) + (a > 0 ? dot(s.vel || [0, 0, 0], s.vel || [0, 0, 0]) / a : 0); };/* 2026-12-27 and the way it needs to brake (squadRecover): its craft flying singly do not, and it came in at 1.5 km/s, shot past its carrier and ran dry on the way back */
 function indOff(s) { s.ind = null; if (s.drive) s.drive.indTurn = 0; s.indRun = null; s.indJoin = null; s.joinFlown = false; s.flownNow = false; }
 function squadForm(s) { if (!s.ind?.length) { squadRejoin(s); return; } s.indRun = null;s.indJoin = 0;s.indQuiet = 0;s.runOn = null;for (const q of s.ind) { q.st = {}; q.foe = null; } joinPoint(s); }
 function squadRejoin(s) { s.indJoin = null; if (s.drive) s.drive.indTurn = 0;const L = s.ind, sp = L?.length ? L.reduce((n, q) => n + len(q.vel), 0) / L.length : 0;squadMean(s);s.indRun = null;if (sp > 1 && len(s.vel) > 1) s.vel = scale(norm(s.vel), sp);/* the formation goes on at its craft's average speed, along their average way: craft turning every way average to almost no velocity, and the squadron would stop dead (review 2026-12-03) */ s.ind = null; s.indQuiet = 0; }
 function airFight(w, sys, sq, dt) {
  const homing = [];for (const s of sq) { if (!s.ind || !(s.state !== 'out' || s.ops || !(s.n > 0))) continue;const home = w.units.get(s.home);
-  if (s.state === 'return' && !s.ops && s.n > 0 && !s.raid && !s.follow && home && !home.dead && home.sys === sys && len(sub(home.pos, s.pos)) > joinHomeM(home)) { if (s.indJoin == null) squadForm(s); if (s.ind && !s.joinFlown) indFly(s, home.pos, sqCruise(s), dt, true);/* sent home in this step's wing loop: nothing has flown it yet */ s.joinFlown = false; if (s.ind) homing.push(s); continue; }
+  if (s.state === 'return' && !s.ops && s.n > 0 && !s.raid && !s.follow && home && !home.dead && home.sys === sys && len(sub(home.pos, s.pos)) > joinHomeM(home, s)) { if (s.indJoin == null) squadForm(s); if (s.ind && !s.joinFlown) indFly(s, home.pos, sqCruise(s), dt, true);/* sent home in this step's wing loop: nothing has flown it yet */ s.joinFlown = false; if (s.ind) homing.push(s); continue; }
   squadRejoin(s); }
  const air = sq.filter(s => s.state === 'out' && s.n > 0 && !s.ops), R2 = AIR_FIGHT.range ** 2, d2 = (a, b) => { const x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return x * x + y * y + z * z; }, near = (s, k) => air.some(e => e.side !== s.side && d2(e.pos, s.pos) <= R2 * k * k);
  let total = 0;for (const s of air) if (s.ind) { const sl = squadSlots(s); if (s.ind.length !== sl.length || s.ind.some((q, i) => q.id !== sl[i])) s.ind = s.ind.filter(q => sl.includes(q.id)); total += s.ind.length; }
