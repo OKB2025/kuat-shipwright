@@ -47,13 +47,13 @@ test('men in a vehicle that is lost are lost in part, the others get out', () =>
 });
 
 test('the Separatists: ranks that dress, volleys all at once, disorder when the tactical droid is lost', () => {
- const b = clash('cis', 'republic', 15, 2, {guard: .4/* 2026-12-27 as above */});let off = [], shots = new Map(), marched = 0;const at0 = {};
+ const b = clash('cis', 'republic', 15, 2, {guard: 1/* 2026-12-27 all of them: the Separatists come with 2.8 regiments now, and a smaller guard is gone before they have fired often enough to see */});let off = [], shots = new Map(), marched = 0, was = new Set();const at0 = {};
  play(b, b => { const L = b.sides[0].lines?.[0];if (!L) return;const line = mine(b, 0).filter(u => u.rank);if (L.state === 'march' && b.time % 30 === 0 && b.time - L.t > 60) { const c = Math.cos(L.h), s = Math.sin(L.h);for (const u of line.filter(u => u.slot.r === 0)) off.push(hyp(L.at[0] - u.slot.y * c - u.slot.x * s - u.pos[0], L.at[1] - u.slot.y * s + u.slot.x * c - u.pos[1])); }
-  for (const f of b.fx) if (f.side === 0 && f.k === 'b' && f.t === b.time && line.some(u => u.id === f.u)) shots.set(f.t, (shots.get(f.t) || 0) + 1);at0[L.state] = (at0[L.state] || 0) + 1; }, 2000);
+  for (const f of b.fx) if (f.side === 0 && f.k === 'b' && f.t === b.time && line.some(u => u.id === f.u) && was.has(f.u)/* 2026-12-27 it stood in the line when it fired: one of a later wave falls in at the end of a second in which it still fired by itself */) shots.set(f.t, (shots.get(f.t) || 0) + 1);at0[L.state] = (at0[L.state] || 0) + 1;was = new Set(line.map(u => u.id)); }, 2000);
  off.sort((p, q) => p - q);assert.ok(off.length > 20 && off[Math.floor(off.length / 2)] < 25, `the front rank is dressed (${off[Math.floor(off.length / 2)]?.toFixed(1)} m)`);assert.ok(at0.march > 100 && at0.volley > 20, JSON.stringify(at0));
  assert.ok(shots.size > 3 && [...shots.keys()].every(t => Math.floor(t) % G.RANK.every === 0), 'they fire only on the volley');assert.ok(Math.max(...shots.values()) >= 4, 'several companies at once');
  // The headquarters gone, the fire is worse and the line stands.
- const c = clash('cis', 'republic', 15, 2, {guard: .4});G.start(c);while (!(c.sides[0].lines && c.sides[0].hadHq/* it is down */) && c.time < 1500) G.step(c, 1);assert.equal(c.sides[0].fog ?? 1, 1);const hq = c.units.find(u => u.side === 0 && u.hq);hq.n = 0;hq.pending = 0;hq.line = [];const L = c.sides[0].lines[0];G.step(c, 10);const p = [...L.at];assert.equal(c.sides[0].fog, G.RANK.fog[0]);G.step(c, 30);assert.deepEqual([...L.at], p, 'it stands');G.step(c, 60);assert.equal(c.sides[0].fog, G.RANK.fog[1]);assert.ok(c.log.some(l => /指揮部隊を失った/.test(l.text)));
+ const c = clash('cis', 'republic', 15, 2, {guard: .4});G.start(c);while (!(c.sides[0].lines && c.sides[0].hadHq/* it is down */) && c.time < 1500) G.step(c, 1);assert.equal(c.sides[0].fog ?? 1, 1);for (const hq of c.units.filter(u => u.side === 0 && u.hq)/* one to a regiment; 2026-12-27 there are several (docs/ground-every-vehicle-2026-12-27.md) */) { hq.n = 0;hq.pending = 0;hq.line = []; }const L = c.sides[0].lines[0];G.step(c, 10);const p = [...L.at];assert.equal(c.sides[0].fog, G.RANK.fog[0]);G.step(c, 30);assert.deepEqual([...L.at], p, 'it stands');G.step(c, 60);assert.equal(c.sides[0].fog, G.RANK.fog[1]);assert.ok(c.log.some(l => /指揮部隊を失った/.test(l.text)));
 });
 
 test('the Republic: teams that are not seen until they fire, at several places at once, that break off when hurt', () => {
@@ -77,7 +77,7 @@ test('what a lead keeps on a unit does not leak into the landings, the later wav
  const b = clash('republic', 'cis', 15, 2);G.start(b);while (b.time < 1500 && !b.result && b.units.filter(u => u.rest > b.time).length < 1) G.step(b, 1);assert.ok(b.units.some(u => u.rest > b.time));const was = b.sides[0].initial;
  G.reinforce(b, 0, {forces: [{kind: 'inf', name: 'x', troops: 10}], lift: {craft: [['laat', 1]]}});assert.ok(b.sides[0].initial - was < 60, `${was} => ${b.sides[0].initial}`);
  // A headquarters that never came is not one that was lost.
- const cfg = G.clashConfig('cis', 'republic', {seed: 15, kind: 2, land: landOf(2)});cfg.sides[0].forces = cfg.sides[0].forces.filter(f => !f.hq);const c = G.createBattle(cfg);G.start(c);while (c.time < 400) G.step(c, 1);assert.ok(!c.log.some(l => /指揮部隊を失った/.test(l.text)));assert.equal(c.sides[0].fog ?? 1, 1);
+ const cfg = G.clashConfig('cis', 'republic', {seed: 15, kind: 2, land: landOf(2)});cfg.sides[0].forces = cfg.sides[0].forces.filter(f => !f.hq);const c = G.createBattle(cfg);G.start(c);while (c.time < 400 && !c.result) G.step(c, 1);assert.ok(!c.log.some(l => /指揮部隊を失った/.test(l.text)));assert.equal(c.sides[0].fog ?? 1, 1);
  // No part of a platoon comes down a ramp aboard another vehicle.
  const e = G.clashConfig('empire', 'cis', {seed: 15, kind: 2, land: landOf(2), guard: .4, craft: [['laat', 1], ['barge', 2]]}), d = G.createBattle(e);let ids = new Set(d.units.map(u => u.id));G.start(d);while (d.time < 2400 && !d.result) { G.step(d, 1);for (const u of d.units) if (!ids.has(u.id)) { ids.add(u.id);assert.ok(!u.in, `${u.id} at ${d.time}`); } }
  // A unit the player sends goes the shortest way.
