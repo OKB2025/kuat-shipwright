@@ -26718,7 +26718,7 @@ const hexCol = (v, d) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? 
 const keyList = (v, n, ok) => (Array.isArray(v) ? v : []).filter(k => typeof k === 'string' && k.length <= 80 && (!ok || ok(k))).slice(0, n);
 // 2026-12-23 (additional review): a bundled craft's key is a hash of its figures, so it changes with them, and a definition saved by an earlier version lost the
 // craft its player had chosen. A definition now also keeps each craft's own name (craftRef); FORMER_CRAFT_KEYS reads those saved before, by the keys of the
-// published versions (figures of 2026-12-20, 2026-12-22 and 2026-12-25).
+// published versions (figures of 2026-12-20, 2026-12-22, 2026-12-25 and 2026-12-27).
 const FORMER_CRAFT_KEYS = Object.freeze({
  dsnf90h8t_14t129q:'a_sf_01_b_wing',dsn1bhzexj_1i1r31i:'a_wing_remodel',dsnpbniwg_8ckq8t:'arc_170',dsnfb72pk_19mibz:'btl_a4',
  dsn1g200xs_1xyjow3:'btl_b',dsnhsfwnv_1fdh1hc:'clone_z_95_remodel',dsn1sgf8o6_14jhdpf:'droid_tri_fighter',dsn15n40y9_1ikldcu:'hyena_bomber_remodel',
@@ -26748,7 +26748,21 @@ const FORMER_CRAFT_KEYS = Object.freeze({
  dsnb7gxfw_1xi1ilp:'sentinel_lander',dsn11l4ppg_8wwlt3:'sheathipede_shuttle',dsnxz2x2z_1hh5ubo:'theta_barge',dsn1oshq4m_1guvd81:'tie_avenger_prototype',
  dsn1y60i3q_1myzy0j:'tie_d',dsnq1h2fe_s6o201:'tie_in_remodel',dsnrlltxm_14misvb:'tie_ln_remodel',dsn10gj0nd_17ha8ry:'tie_sa',
  dsna05m2d_99fun8:'u_wing',dsn17i4se9_1p6e89w:'v_19_torrent_remodel',dsn1lscpyx_q0xbi4:'v_wing_remodel',dsn1blo6sl_n1rsn0:'vulture_droid_remodel',
- dsn10h1bfu_c5w5fj:'walker_landing_craft',dsn5ay37m_13nbkhp:'x_wing_remodel',dsnzho4um_2cxkt9:'zeta_carryall'});
+ dsn10h1bfu_c5w5fj:'walker_landing_craft',dsn5ay37m_13nbkhp:'x_wing_remodel',dsnzho4um_2cxkt9:'zeta_carryall',
+ // version 87, published 2026-12-27 to 28
+ dsn1q3fgqi_1hxdl7r:'a_sf_01_b_wing',dsnizmpmh_1fh7d3a:'a_wing_remodel',dsn1xgrh3c_1d8xk2x:'arc_170',dsn13izfm7_185ul0y:'blade_wing',
+ dsnwwijpg_1to9qb1:'btl_a4',dsnj9qrfx_jyv0f4:'btl_b',dsn1qjko7k_1fyz01r:'clone_z_95_remodel',dsn40soyi_11gj6e1:'droch_boarder',
+ dsn1gx5x5e_bcee75:'droid_tri_fighter',dsn14jlgb3_qvpsam:'firespray31',dsnmvvxk4_1033637:'gamma_transport',dsnthvbb_1rqy8y6:'hmp_gunship',
+ dsn1tzm6rj_jujaws:'hwk290',dsn1lg8v37_1yxybtg:'hyena_bomber_remodel',dsnp9lg7y_1401rpz:'interior_shuttle',dsnsqooar_hxq9pc:'jv7_shuttle',
+ dsnxe5jjt_w6enm2:'k7_nubian',dsntmx7oa_3zpkv1:'kappa_shuttle',dsn1hzvjmc_eqx7p5:'laat_c_carrier',dsny20tvp_6hw6cm:'laat_i_gunship',
+ dsn19catry_1ul9qlv:'laav_i',dsn1lq77ky_ehillp:'lambda_shuttle',dsn1py0n5p_1y2e3aw:'nu_shuttle',dsn1qk5z5b_1tdx11s:'rho_shuttle',
+ dsnlm3ro6_n724rr:'sentinel_lander',dsnhti777_1dj33sa:'sheathipede_shuttle',dsn1j32foz_12zcsai:'skipray',dsnfpzalv_ecwm0y:'space_yacht',
+ dsn12vfz51_705sg6:'st70',dsnr69bo6_nrahj:'starspeeder_1000',dsn1l5gq1k_1y4rct3:'starspeeder_3000',dsn1hycjxo_efl1h:'theta_barge',
+ dsn16kkn0g_md4qq5:'tie_avenger_prototype',dsn1dji9g8_fukb6d:'tie_d',dsn1nb3ll1_8qivky:'tie_in_remodel',dsnc9zjqp_1rotgyw:'tie_ln_remodel',
+ dsnzablc4_gqzcp9:'tie_sa',dsn1gx4wm4_1y64jwh:'trade_light_freighter',dsni63v1o_13t8fzz:'u_wing',dsnqioqpa_rho12d:'v_19_torrent_remodel',
+ dsnidzdvu_qvyud9:'v_wing_remodel',dsnlb19dx_o56egy:'vcx100',dsn1mupbci_1ljyqbh:'vulture_droid_remodel',dsn1y0h03r_1cbmw7y:'walker_landing_craft',
+ dsn1mqnwuh_162eiky:'x_wing_remodel',dsn11flnjy_qk1a2v:'yt1300',dsnb7p2xl_1wroark:'yt2400',dsn1hlcuxd_15qg3xm:'yt_950',
+ dsntclvgk_1jpl25j:'zeta_carryall'});
 const craftKeyNow = (k, ref) => typeof k !== 'string' || !k || Object.hasOwn(CRAFT, k) ? k : exampleCraftKeys[typeof ref === 'string' && Object.hasOwn(exampleCraftKeys, ref) ? ref : Object.hasOwn(FORMER_CRAFT_KEYS, k) ? FORMER_CRAFT_KEYS[k] : ''] || k;
 // A definition as stored, with every field checked and missing ones taken from its base faction.
 function normalizeFactionDef(o) {
