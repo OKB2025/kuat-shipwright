@@ -24,7 +24,7 @@ test('a gun fires as far as its own mount turns and the opening lets it, and see
  const seen=set=>{let n=0;for(let y=-80;y<=80;y+=5)for(let e=-60;e<=60;e+=5)if(C.hatchLine(b,d.dims,0,g,dir(y,e),set))n++;return n;};
  assert.ok(C.hatchLine(b,d.dims,0,g,dir(0,0)));assert.equal(C.hatchLine(b,d.dims,0,g,dir(180,0)),null);assert.equal(C.hatchLine(b,d.dims,0,g,dir(g[4]+3,0)),null,'past its traverse');assert.ok(seen(C.hatchBack(b,d.dims,true))<=seen(C.HATCH_GUN.lip));assert.ok(seen(40)<.8*seen(C.HATCH_GUN.lip),'its mount turns 38° to a side: only from deep within does the opening take more');
  // it looks forward out of a recess under the hull: level is into the hull, down and ahead is clear
- const clear=(y,e)=>C.hatchClear(u.p,b,C.hatchLine(b,d.dims,0,g,dir(y,e)),dir(y,e),3000);assert.equal(clear(0,0),false);assert.equal(clear(0,-20),true);assert.equal(clear(10,-20),true);assert.equal(C.hatchLine(b,d.dims,0,g,dir(0,-30)),null,'lower than its mount goes');
+ const clear=(y,e)=>C.hatchClear(u.p,b,C.hatchLine(b,d.dims,0,g,dir(y,e)),dir(y,e),3000);assert.equal(clear(0,0),false);assert.equal(clear(0,-20),true);assert.equal(clear(10,-20),true);assert.equal(C.hatchLine(b,d.dims,0,g,dir(0,-g[6]-3)),null,'lower than its mount goes (2026-12-27: the axis it hangs on, no longer the turntable alone)');
 });
 test('vehicles and aircraft share the deck and the opening: fewer places, a slower way out over them, and all of it back when they are withdrawn',()=>{
  const {w,u,S}=world('imperial',{air:wing(TIE,6)});R.deckBoard(w,u);const all=R.deckParked(w,u).length,r0=R.mouthsOf(u)[0].r;assert.equal(all,72);

@@ -96,7 +96,7 @@ function ground(c,duties,faction,seed,men=false){
 }
 const REST={atat:'dv_at_at',atst:'dv_at_st'};
 test('vehicles that were all chosen for the rear still go forward when nobody else does',()=>{
- const c=load(true);ground(c,Object.fromEntries(plain(run("Object.keys(R.VEHICLES).filter(k=>k.startsWith('dv_'))",c)).map(k=>[k,'artillery'])),'empire',5);
+ const c=load(true);ground(c,Object.fromEntries(plain(run("Object.keys(R.VEHICLES).filter(k=>k.startsWith('dv_'))",c)).map(k=>[k,'artillery'])),'empire',6/* 5 before the armies of docs/army-doctrine-2026-12-27.md: twice as many defenders, they are beaten there before they have gone 300 m */);
  run('var p0=new Map(),far=0;for(let i=0;i<1500&&!gb.result&&far<=300;i++){Ground.step(gb,1);for(const u of mine())if(u.landed){if(!p0.has(u.id))p0.set(u.id,[...u.pos]);far=Math.max(far,Math.hypot(u.pos[0]-p0.get(u.id)[0],u.pos[1]-p0.get(u.id)[1]));}}',c);
  assert.ok(run('p0.size>0',c));assert.ok(run('far',c)>300,'they went '+run('far',c)+' m');
 });

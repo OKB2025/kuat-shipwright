@@ -6,7 +6,7 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{ru
 const gz=f=>JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,f)))),given=k=>gz(`assets/source/examples/${k}.json.gz`),stored=k=>gz(`data/examples/${k}/design.json.gz`);
 // key: name, faction, parts, guns and launchers
 const SHIPS={brahatok:["Braha'tok-class Gunship",'rebel'],charger_c70:['Consular-class Frigate (Charger c70 Retrofit)','republic'],consular:['Consular-class Cruiser','republic'],cr90:['CR90 Corvette','rebel'],dp20:['DP20 Corellian Gunship','rebel'],gr75:['GR-75 Medium Transport','rebel'],hammerhead:['Sphyrna-class Hammerhead Corvette','rebel'],jtype327:['J-type 327 Nubian Royal Starship','republic']};
-const CRAFT={firespray31:['Firespray-31-class Patrol Craft','any'],skipray:['GAT-12 Skipray Blastboat','empire'],hwk290:['HWK-290 Light Freighter','rebel'],st70:['ST-70 Assault Ship','any'],starspeeder_1000:['StarSpeeder 1000','any'],starspeeder_3000:['StarSpeeder 3000','any'],vcx100:['VCX-100 Light Freighter','rebel'],yt1300:['YT-1300 Light Freighter','any'],yt2400:['YT-2400 Light Freighter','any']};
+const CRAFT={firespray31:['Firespray-31-class Patrol Craft','any'],skipray:['GAT-12 Skipray Blastboat','empire'],hwk290:['HWK-290 Light Freighter','rebel'],st70:['ST-70 Assault Ship','any'],starspeeder_1000:['StarSpeeder 1000','civil'],starspeeder_3000:['StarSpeeder 3000','civil'],vcx100:['VCX-100 Light Freighter','rebel'],yt1300:['YT-1300 Light Freighter','civil'],yt2400:['YT-2400 Light Freighter','civil']};
 const ALL={...SHIPS,...CRAFT},KEYS=Object.keys(ALL),UNARMED=['consular','jtype327'];
 
 test('the seventeen are listed with their names and sides, and nothing of the design moved between the file taken in and the one the game opens',()=>{

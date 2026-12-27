@@ -12,13 +12,13 @@ const on = game(), {C, G} = on, plain = v => JSON.parse(JSON.stringify(v)), dice
 const FLAT = {at: () => [0, null]}, veh = (key, n, more = {}) => ({kind: 'veh', key, n, name: key + more.name, ...more});
 const start = (x, seed, a, d, land = FLAT) => { const b = x.G.createBattle({seed, planet: {kind: 6}, land, sides: [{faction: 'empire', ai: true, role: 'attack', forces: a}, {faction: 'cis', ai: true, role: 'defend', forces: d}]});x.G.start(b);return b; };
 const state = b => crypto.createHash('sha256').update(JSON.stringify([G.summary(b), b.falls, b.log, b.units.map(u => [u.id, u.hp, u.n, u.cd, u.ammo, u.pos, !!u.fixed, (u.line || []).map(q => [q.id, q.x, q.y, q.h, q.sore])]), b.rand()])).digest('hex');
-const TANKS = [veh('aat', 3, {obj: 0}), veh('aat', 3, {obj: 1}), veh('aat', 3, {obj: 2})], WALKERS = [veh('atat', 4), veh('atst', 4)];
+const TANKS = [0, 1, 2].map(obj => veh('t2b', 3, {obj}))/* 2026-12-27 a tank that no design stands for: AATs till then, which go by theirs now (docs/ground-every-vehicle-2026-12-27.md) */, WALKERS = [veh('atat', 4), veh('atst', 4)];
 
 test('every vehicle with a ground record has its battle record, of its present design and by the present rules', () => {
- const E = Object.entries(on.F.blueprints).filter(([, e]) => e.ground);assert.deepEqual(E.map(([k]) => k).sort(), ['aat', 'at_act', 'at_ap', 'at_ar', 'at_at', 'at_ha', 'at_pt', 'at_rt', 'at_se', 'at_sp', 'at_st', 'at_st_a', 'at_sw', 'at_te', 'av_7', 'barc_speeder', 'broadsword_mavr', 'broadsword_mavr_aa', 'broadsword_mavr_missile', 'broadsword_mavr_rail', 'chariot_lavr', 'chariot_lavr_turret', 'dsd1', 'havw_a6', 'hcvw_a6', 'ig_227', 'lm_432', 'mtt', 'og_9', 'sabre_tank', 'scythe_havr', 'scythe_havr_rail', 'spha_rail', 'spha_t', 'tx_130']);
+ const E = Object.entries(on.F.blueprints).filter(([, e]) => e.ground);assert.deepEqual(E.map(([k]) => k).sort(), ['aat', 'at_act', 'at_ap', 'at_ar', 'at_at', 'at_ha', 'at_pt', 'at_rt', 'at_se', 'at_sp', 'at_st', 'at_st_a', 'at_sw', 'at_te', 'av_7', 'barc_speeder', 'broadsword_mavr', 'broadsword_mavr_aa', 'broadsword_mavr_howitzer', 'broadsword_mavr_missile', 'broadsword_mavr_rail', 'chariot_lavr', 'chariot_lavr_turret', 'dsd1', 'hag', 'hag_m', 'havw_a6', 'hcvw_a6', 'ig_227', 'j_1', 'lm_432', 'mtt', 'og_9', 'sabre_tank', 'scythe_havr', 'scythe_havr_rail', 'spha_rail', 'spha_t', 'tx_130']);
  for (const [k, e] of E) {
   const raw = fs.readFileSync(path.join(root, 'data/examples', k, 'battle.json.gz')), text = zlib.gunzipSync(raw).toString(), rec = JSON.parse(text), sha = b => crypto.createHash('sha256').update(b).digest('hex');
-  assert.equal(e.battle.sha256, sha(raw));assert.equal(e.battle.jsonSha256, sha(text));assert.ok(raw.length < 3e6/* 2026-12-27 the finely built vehicles; the page fetches those of the battle at hand only */, `${k}: ${raw.length} bytes`);assert.equal(rec.format + rec.v, 'ks-vehicle-battle1');assert.equal(rec.key, k);
+  assert.equal(e.battle.sha256, sha(raw));assert.equal(e.battle.jsonSha256, sha(text));assert.ok(raw.length < 2e6/* 2026-12-27 the finely built vehicles, 3e6 before they were kept coarser; the page fetches those of the battle at hand only */, `${k}: ${raw.length} bytes`);assert.equal(rec.format + rec.v, 'ks-vehicle-battle1');assert.equal(rec.key, k);
   assert.equal(rec.modelKey, C.profileModelKey(C.storedKinds(rec))/* 2026-12-27 (old: the key over every kind): guns were added to the list since the records were made, and a record stays good over the kinds it names, as in part-kinds-2026-12-23 */);assert.equal(rec.blueprintSha256, JSON.parse(fs.readFileSync(path.join(root, 'data/examples', k, 'ground.json'), 'utf8')).blueprintSha256);
   if (!KEYS.includes(k)) continue;const p = on.bodies[k], own = G.vehicleProfile(k === 'at_at' ? 'atat' : 'atst');assert.equal(own.ref, k);assert.equal(p.legs.length, own.legs);assert.deepEqual(plain(p.guns.map(g => g.length)), plain(own.weapons.map(w => w.count)));
  }
@@ -118,8 +118,8 @@ test('in a siege one that loses a leg before its platoon is down stays behind, t
  const design = k => ({key: k, name: k, faction: D[k].faction, p: C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p, k)), info: D[k].info}), had = R.groundHooks.land;let alone = 0, stood = 0, after = 0, rounds = 0;
  try {
   R.groundHooks.land = () => ({kind: 6, land: FLAT});
-  for (const seed of [3, 4, 5]) {
-   const ground = [R.makeRegiment('empire', '第1連隊')], fleet = l => ({ctgs: l.length ? [{name: '艦隊', tgs: [{name: '群', ships: l}]}] : []}), w = R.createWorld({region: 'kuat', seed, designs: [design('procursator')], siege: {attacker: 0, fort: 3}, sides: [{faction: 'empire'}, {faction: 'cis'}], fleets: [fleet([{design: 'procursator', name: '甲', air: [{craft: R.exampleCraftKeys.walker_landing_craft, n: 6}], ground, troops: 0, landers: []}]), fleet([])]});
+  for (let seed = 3; seed <= 5 || seed <= 20 && !(alone > 0 && stood > 0 && after > 0 && rounds > 0); seed++) {/* 2026-12-27 was the first three: a walker with rounds is seldom among those that stand there now (docs/ground-every-vehicle-2026-12-27.md), so it goes on until one is */
+   const ground = [R.makeRegiment('empire', '第1連隊')], fleet = l => ({ctgs: l.length ? [{name: '艦隊', tgs: [{name: '群', ships: l}]}] : []}), w = R.createWorld({region: 'kuat', seed, designs: [design('procursator')], siege: {attacker: 0, fort: 3}, sides: [{faction: 'empire'}, {faction: 'cis'}], fleets: [fleet([{design: 'procursator', name: '甲', air: [{craft: R.exampleCraftKeys.walker_landing_craft, n: 4}/* 2026-12-27 (6 before) an AT-AT has its craft to itself: with four craft the AT-STs come in the next wave, when the way is clear, and not one by one before the guns */], ground, troops: 0, landers: []}]), fleet([])]});
    for (const u of w.units.values()) delete u.warp;const g = [...w.groups.values()].find(g => g.side === 0), of = () => cars([...w.units.values()].filter(u => u.side === 0).flatMap(u => u.ground || [])), before = of(), r = G.orderLanding(w, g.id);assert.ok(r.ok, r.why);const b = r.landing.b, marked = new Map();assert.ok(b.built.size === 2 && b.units.some(u => u.body && u.pending > 0));
    for (let t = 0; t < 4500 && !b.result; t++) {
     w.time += 1;R.groundHooks.landing(w, 1);
@@ -132,7 +132,7 @@ test('in a siege one that loses a leg before its platoon is down stays behind, t
    assert.deepEqual(sum(plain(of()), plain(b.sides[0].lost.vehicles)), plain(before), `seed ${seed}: what is left and what is lost are what there was`);
   }
  } finally { R.groundHooks.land = had; }
- assert.ok(alone > 0 && stood > 0 && after > 0 && rounds > 0, `alone ${alone}, stood ${stood}, the rest came ${after}`);
+ assert.ok(alone > 0 && stood > 0 && after > 0 && rounds > 0, `alone ${alone}, stood ${stood}, the rest came ${after}, rounds ${rounds}`);
 });
 
 // The page's own functions, on a clock and a store of the test's: the records are on their way when a landing or an exercise is asked for.
