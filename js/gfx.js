@@ -4284,14 +4284,18 @@ function routeBuriedApparatus(ship,result){
  }
  for(const q of moved)(result.ranges[q.id]||(result.ranges[q.id]=[])).push(q.range);
 }
+// 2026-12-27 A door with a colour of its own (h.paint): its leaves take it, its frame a darker shade, and leaves and frame are as thick and as wide as the opening is large, not the two metres of a ship's gate (a shuttle's door is no larger than that).
+const doorCol=h=>typeof h.paint==='string'&&/^#[0-9a-f]{6}$/i.test(h.paint)?[1,3,5].map(i=>parseInt(h.paint.slice(i,i+2),16)):null;
+const doorScale=b=>{const s=[0,1,2].map(i=>b[i+3]-b[i]).sort((a,c)=>a-c)[1];return C.clamp(s/24,.05,1);};
 function meshSlidingHatchPanel(ship,h,panel,open=0){
-  const g=new Geo(panel.tris.length/3+100),T=panel.tris,offset=[0,0,0],edges=new Map(),face=ship.paint==='republic'&&h.face==='top'?[132,48,56]:ship.paint==='dark'?[103,116,129]:ship.paint==='cis'?PANEL_CIS:[174,180,184];if(!panel.flap)offset[panel.axis]=panel.side*panel.travel*C.clamp(open,0,1);
+  const own=doorCol(h),ob=own&&C.openingBounds(ship,h),sc=ob?doorScale(ob):1,shade=k=>own.map(v=>Math.round(v*k));
+  const g=new Geo(panel.tris.length/3+100),T=panel.tris,offset=[0,0,0],edges=new Map(),face=own?own:ship.paint==='republic'&&h.face==='top'?[132,48,56]:ship.paint==='dark'?[103,116,129]:ship.paint==='cis'?PANEL_CIS:[174,180,184];if(!panel.flap)offset[panel.axis]=panel.side*panel.travel*C.clamp(open,0,1);
   const flap=panel.flap/* #87 a flap leaf turns about its hinge instead of sliding */,point=(i,lift)=>{const q=[T[i],T[i+1],T[i+2]].map((v,k)=>v+offset[k]+h.n[k]*lift);return flap?C.flapPoint(q,flap,open):q;},thick=flap&&T.length?C.sub(C.flapPoint(C.add([T[0],T[1],T[2]],h.n),flap,open),C.flapPoint([T[0],T[1],T[2]],flap,open)):h.n,key=p=>p.map(v=>Math.round(v*1000)).join(',');
-  for(let i=0;i<T.length;i+=9){const q=[0,3,6].map(j=>point(i+j,.18)),back=[0,6,3].map(j=>point(i+j,-.8));triangleMesh(g,q.flat(),face,42);triangleMesh(g,back.flat(),[93,105,113],42);
+  for(let i=0;i<T.length;i+=9){const q=[0,3,6].map(j=>point(i+j,.18*sc)),back=[0,6,3].map(j=>point(i+j,-.8*sc));triangleMesh(g,q.flat(),face,42);triangleMesh(g,back.flat(),own?shade(.6):[93,105,113],42);
     for(let j=0;j<3;j++){const a=q[j],b=q[(j+1)%3],ak=key(a),bk=key(b),edge=ak<bk?ak+'|'+bk:bk+'|'+ak,old=edges.get(edge);if(old)old.count++;else edges.set(edge,{a,b,count:1});}
   }
   // The exposed panel edges retain thickness as the two halves slide apart.
-  for(const edge of edges.values())if(edge.count===1){const a=edge.a,b=edge.b,down=C.mul(thick,-.98),ab=C.add(a,down),bb=C.add(b,down),n=C.norm(C.cross(C.sub(b,a),down));quad(g,[a,b,bb,ab],n,UV_WHITE,[105,117,123],255);axisFrustum(g,a,b,.18,.18,[89,98,104],false);}
+  for(const edge of edges.values())if(edge.count===1){const a=edge.a,b=edge.b,down=C.mul(thick,-.98*sc),ab=C.add(a,down),bb=C.add(b,down),n=C.norm(C.cross(C.sub(b,a),down));quad(g,[a,b,bb,ab],n,UV_WHITE,own?shade(.7):[105,117,123],255);axisFrustum(g,a,b,.18*sc,.18*sc,own?shade(.62):[89,98,104],false);}
   return g;
 }
 function appendGeo(target,g){
@@ -4311,11 +4315,11 @@ function meshHatches(ship){
   for(const h of ship.hatches.filter(h=>h.portal&&!h.skinAsset)){
     const b=C.openingBounds(ship,h);if(!b)continue;
     const {axis,longAxis:l,widthAxis:u}=C.hatchAxes(h),step=Math.max(1,Math.ceil((b[l+3]-b[l])/16)),g=out.open,open=h.open??1;
-    const sample=(x,v)=>C.openingFieldPoint(ship,h,x,v),edges=[b[u],b[u+3]],col=ship.paint==='republic'?[138,47,54]:[173,178,179];
+    const sample=(x,v)=>C.openingFieldPoint(ship,h,x,v),edges=[b[u],b[u+3]],own=doorCol(h),rimW=own?2*doorScale(b):2,col=own?own.map(v=>Math.round(v*.7)):ship.paint==='republic'?[138,47,54]:[173,178,179];
     for(let i=0;i<step;i++){
       const x0=C.lerp(b[l],b[l+3],i/step),x1=C.lerp(b[l],b[l+3],(i+1)/step);
       for(let side=0;side<2;side++){
-        const mid=(b[u]+b[u+3])/2,sg=side?1:-1,e0=mid+sg*C.openingHalf(b,x0,u),e1=mid+sg*C.openingHalf(b,x1,u),rim=sg*2;
+        const mid=(b[u]+b[u+3])/2,sg=side?1:-1,e0=mid+sg*C.openingHalf(b,x0,u),e1=mid+sg*C.openingHalf(b,x1,u),rim=sg*rimW;
         const ps=[sample(x0,e0+rim),sample(x1,e1+rim),sample(x1,e1),sample(x0,e0)];if(ps.every(Boolean))quad(g,ps,h.n,UV_WHITE,col,255);
 
       }
