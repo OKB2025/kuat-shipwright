@@ -25,7 +25,9 @@ const fd=(pos,t)=>C.fleetFireDistance({pos},t),none=L=>{assert.equal(L.fire,0);a
 
 test('out of the gun\'s reach nothing lands and nothing is fired; held still within it on a large ship nearly all of what is left of the bolts lands',()=>{
  const a=laser(B.tie_ln),r=rule(a);assert.ok(r.rangeM>800&&r.rangeM<900,`a TIE/ln laser reaches ${r.rangeM} m`);
- {const t=ship('imperial'),bow=3000-fd([-3000,0,0],t),x=-(r.rangeM+200+bow);assert.ok(bow>700&&bow<900,`${bow}`);assert.ok(Math.abs(fd([x,0,0],t)-(r.rangeM+200))<1);none(R.strafeLand(craft(B.tie_ln,[x,0,0],[1,0,0]),t,a,r,S));}/* 200 m beyond its reach of the bow (G-6) */
+ // 2026-12-27 test changed (#231, first review): the distance goes along the line the guns are laid on, which turns a little as the craft comes nearer: the place 200 m beyond its reach is looked for (it was
+ // taken from the distance at 3,000 m). What is held is the same.
+ {const t=ship('imperial');let lo=-3000,hi=-r.rangeM;assert.ok(fd([lo,0,0],t)>r.rangeM+200&&fd([hi,0,0],t)<r.rangeM+200);for(let i=0;i<60;i++){const m=(lo+hi)/2;if(fd([m,0,0],t)>r.rangeM+200)lo=m;else hi=m;}const x=(lo+hi)/2;assert.ok(Math.abs(fd([x,0,0],t)-(r.rangeM+200))<1&&x<-r.rangeM-900,`${x}`);none(R.strafeLand(craft(B.tie_ln,[x,0,0],[1,0,0]),t,a,r,S));}/* 200 m beyond its reach of the bow (G-6) */
  // 700 m above the Imperial I's centre (its top is about 220 m up): nose down, then nose up
  const t=ship('imperial'),L=R.strafeLand(craft(B.tie_ln,[0,700,0],[0,-1,0]),t,a,r,S),h=fd([0,700,0],t),left=C.gunShotShare(r,h);assert.ok(h>300&&h<600,`the hull ${h} m below`);assert.equal(L.fire,1,'fires through the strafe');assert.equal(L.lead,0,'from now');
  assert.ok(left>0&&left<.3,`what is left of a TIE/ln bolt at ${h} m: ${left}`);assert.ok(L.land<=left+1e-12&&L.land>.95*left,`lands ${L.land} of ${left}`);
