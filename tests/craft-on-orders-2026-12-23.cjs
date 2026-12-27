@@ -40,7 +40,7 @@ test('a unit that holds its course sits on the aim point in the running battle, 
 });
 
 test('against craft the point defence\'s bolt makes up for the fivefold acceleration: a dodge is worth what it was',()=>{
- const p=craft('x_wing_remodel'),big={...p,cls:{...p.cls,craft:false}},x={pos:[0,0,0]},d=1500,at=(q,a)=>{const t=C.fleetUnit('t','x',plain(q),1),T=10;t._trackT=T;t._track=[];for(let i=0;i<=1000;i++){const w=Math.max(0,i/100-T+3);t._track.push({t:i/100,pos:[d,.5*a*(w*w-9),0]/* it ends abeam, seen from the same side whatever it pulled */,vel:[0,a*w,0]});}t.pos=t._track.at(-1).pos.slice();return C.pointDefenseHitChance(x,t,d,2e4);};
+ const p=craft('x_wing_remodel'),big={...p,cls:{...p.cls,craft:false},hf:null/* 2026-12-26 (user「ABAで」: ships are judged by their real outline): without its height field this stand-in with a ship's bolt keeps the craft's own shadow, so only the bolt differs */},x={pos:[0,0,0]},d=1500,at=(q,a)=>{const t=C.fleetUnit('t','x',plain(q),1),T=10;t._trackT=T;t._track=[];for(let i=0;i<=1000;i++){const w=Math.max(0,i/100-T+3);t._track.push({t:i/100,pos:[d,.5*a*(w*w-9),0]/* it ends abeam, seen from the same side whatever it pulled */,vel:[0,a*w,0]});}t.pos=t._track.at(-1).pos.slice();return C.pointDefenseHitChance(x,t,d,2e4);};
  const still=at(p,0),before=at(big,60),now=at(p,300);assert.ok(still>before&&before>0,`${still} ${before}`);assert.ok(Math.abs(now/before-1)<.12,`five times the acceleration: ${now} instead of ${before}`);assert.ok(at(big,300)<before*.5,'(a ship\'s are judged by the bolt itself)');
 });
 

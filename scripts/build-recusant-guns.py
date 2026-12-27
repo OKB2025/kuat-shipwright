@@ -12,6 +12,10 @@ remodelled. The guns are the model's own connected components:
 Local frame: +X forward (model +z), +Y away from the mounting face (model -y: the guns hang under the hull),
 +Z = model +x. The mount plane is Y=0 at the top of each gun, the mount point under its attachment.
 usage: build-recusant-guns.py [--json-output F] [--check]
+
+2026-12-26: the supplied model was deleted from the repository at the user's word (it is in the history before that
+day), so this script can no longer be run. Its guns are not used any more: recTwin is gone, and recProw and recKeel
+have the shapes of the user's R24 sheets. scripts/build-munificent-guns.py still takes functions from here.
 """
 import argparse, base64, hashlib, importlib.util, json, math, struct, sys
 from pathlib import Path
