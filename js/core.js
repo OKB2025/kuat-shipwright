@@ -3734,12 +3734,30 @@ const solidFanOf=p=>{const out=[];for(let i=1;i+1<p.length;i++)out.push(...p[0],
 // A flat face may be drawn in folds: triangles of one body that lie on one another and look at each other, with nothing between them (Recusant, structures 519, 552 and 585: 176 of the 682 m2 of each cap three times over, 966 m2 of
 // outside counted as 1,458). Where two such layers meet neither is a face; of three, one is. solidUnfold takes them from the pieces of one body, layer against layer, one triangle for one (the same triangle of the body may be there twice, once from the body turned over). at[f]: what there is of the body's triangle f (nine
 // numbers a triangle, null: nothing); only the triangles with fold[f] are looked at. N(f): the normal that f is drawn with; what looks the other way (a body turned over in solidUncrossed) goes first.
+// Each triangle is cut along the edges of those that lie on it as they came, not of what other cuts had left of them (the pieces then multiplied: 517 triangles of the SPHA-T's body became 80,000, in a minute): over each piece lie the
+// same layers everywhere, and from the first on each goes with the next one after it that looks the other way and has not gone yet. Two triangles count as layers where all they have in common lies within gap, and is no strip as narrow as gap.
 function solidUnfold(at,fold,N,gap){
- const rows=[];at.forEach((t,f)=>{if(!t||!fold[f])return;const n=N(f);for(let j=0;j<t.length;j+=9){const m=cross([t[j+3]-t[j],t[j+4]-t[j+1],t[j+5]-t[j+2]],[t[j+6]-t[j],t[j+7]-t[j+1],t[j+8]-t[j+2]]),l=len(m);if(!(l>1e-10))continue;const q=t.slice(j,j+9),own=dot(m,n)<0?0:1;rows.push({f,own,t:q,n:mul(m,1/l),b:solidMeshBounds(q)});}});
- rows.sort((a,b)=>a.own-b.own||a.f-b.f);let any=false;
- const corners=(t,j)=>[0,3,6].map(k=>[t[j+k],t[j+k+1],t[j+k+2]]),on=(t,n)=>{const out=[];for(let j=0;j<t.length;j+=9){const c=corners(t,j);out.push([...c,n,dot(n,c[0]),gap]);}return out;},left=(t,n,both)=>{const T=solidUntouched(t,n,both),out=[];for(let j=0;j<T.length;j+=9){const [a,b,c]=corners(T,j);if(len(cross(sub(b,a),sub(c,a)))>1e-10)out.push(...a,...b,...c);}return out;};
- rows.forEach((a,i)=>{for(let j=i+1;j<rows.length&&a.t.length;j++){const b=rows[j];if(!b.t.length||!(dot(a.n,b.n)<-.9)||[0,1,2].some(k=>a.b[k]>b.b[k+3]+gap||b.b[k]>a.b[k+3]+gap))continue;const both=[];solidUntouched(a.t,a.n,on(b.t,b.n),(q,p)=>{if(solidWider(p,gap))for(let k=1;k+1<p.length;k++)if(len(cross(sub(p[k],p[0]),sub(p[k+1],p[0])))>1e-10)both.push(...p[0],...p[k],...p[k+1]);});if(!both.length)continue;const shared=on(both,a.n);a.t=left(a.t,a.n,shared);b.t=left(b.t,b.n,shared);any=true;}});
- if(!any)return at;const out=at.map((t,f)=>t&&fold[f]?null:t);for(const q of rows)if(q.t.length)out[q.f]=out[q.f]?out[q.f].concat(q.t):q.t;return out;
+ const rows=[];at.forEach((t,f)=>{if(!t||!fold[f])return;const n=N(f);for(let j=0;j<t.length;j+=9){const p=[t.slice(j,j+3),t.slice(j+3,j+6),t.slice(j+6,j+9)],m=cross(sub(p[1],p[0]),sub(p[2],p[0])),l=len(m);if(!(l>1e-10))continue;const u=mul(m,1/l);rows.push({f,own:dot(m,n)<0?0:1,p,n:u,l,b:solidMeshBounds(p.flat()),on:[...p,u,dot(u,p[0]),gap],facing:[],same:[]});}});
+ rows.sort((a,b)=>a.own-b.own||a.f-b.f);
+ rows.forEach((a,i)=>{const t=a.p.flat();for(let j=i+1;j<rows.length;j++){const b=rows[j],way=dot(a.n,b.n);if(Math.abs(way)<=.9||[0,1,2].some(k=>a.b[k]>b.b[k+3]+gap||b.b[k]>a.b[k+3]+gap))continue;let wide=false;solidUntouched(t,a.n,[b.on],(_,p)=>{if(solidWider(p,gap))wide=true;});if(wide){const to=way<0?'facing':'same';a[to].push(j);b[to].push(i);}}});
+ if(!rows.some(r=>r.facing.length))return at;
+ const large=(i,j)=>rows[j].l-rows[i].l||i-j,out=at.map((t,f)=>t&&fold[f]?null:t);
+ rows.forEach((a,i)=>{const cut=[...a.facing.sort(large),...a.same.sort(large)],many=a.facing.length;
+  // Whether i stays where these layers lie on it (none looks at it: it does).
+  const stays=by=>{const L=[...by,i].sort((x,y)=>x-y),gone=new Set();for(const x of L){if(!gone.has(x)){const y=L.find(j=>j>x&&!gone.has(j)&&dot(rows[x].n,rows[j].n)<0);if(y!==undefined){gone.add(x);gone.add(y);}}if(x===i)return !gone.has(i);}};
+  // What stays of the piece p; p itself where all of it does.
+  const left=(p,by,k)=>{if(k===cut.length||k>=many&&!by.length)return !by.length||stays(by)?[p]:[];const [on,beside]=solidParted(p,a.n,rows[cut[k]].on);if(!on)return left(p,by,k+1);let whole=true;const L=[];for(const q of [on,...beside]){const r=left(q,q===on?[...by,cut[k]]:by,k+1);if(r.length!==1||r[0]!==q)whole=false;L.push(...r);}return whole?[p]:L;};
+  const t=[];for(const p of many?left(a.p,[],0):[a.p])for(let k=1;k+1<p.length;k++)if(len(cross(sub(p[k],p[0]),sub(p[k+1],p[0])))>1e-10)t.push(...p[0],...p[k],...p[k+1]);
+  if(t.length)out[a.f]=out[a.f]?out[a.f].concat(t):t;});
+ return out;
+}
+// The polygon p of a face with the normal N, parted by a triangle ([corner, corner, corner, normal, distance, gap]) that lies on it: what of p lies on the triangle (null: nothing) and the pieces beside it.
+function solidParted(p,N,[a,b,c,n,d,gap]){
+ const q=[a,b,c],way=dot(n,N)<0?1:-1,beside=[];let on=p;
+ for(let i=0;i<3;i++){const u=q[i],m=mul(cross(sub(q[(i+1)%3],u),N),way),inner=[],outer=[];let any=false,v=on[on.length-1],x=dot(sub(v,u),m);
+  for(const w of on){const y=dot(sub(w,u),m);if(x>0&&y<0||x<0&&y>0){const z=add(v,mul(sub(w,v),x/(x-y)));inner.push(z);outer.push(z);}if(y>=0)inner.push(w);if(y<=0)outer.push(w);if(y>0)any=true;v=w;x=y;}
+  if(!any)return [null,[p]];if(outer.length>2)beside.push(outer);on=inner;}
+ return on.every(v=>Math.abs(dot(n,v)-d)<=gap)?[on,beside]:[null,[p]];
 }
 // The faces of a solid without its folds: the solid itself, or {V, F, S, fold: by triangle of T, 1 where it lies in one}.
 const SOLID_SKIN=new WeakMap();

@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),cryp
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),read=f=>fs.readFileSync(path.join(root,f),'utf8'),MARK='surfaceCopyIdentity, surfaceCaptureConfig,';
 function load(before=''){
  const cx=vm.createContext({console});if(before)vm.runInContext(before,cx);for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js'])vm.runInContext(read(f),cx,{filename:f});
- const src=read('js/core.js');assert.equal(src.split(MARK).length,2);vm.runInContext(src.replace(MARK,MARK+' SOLIDS:{solidMesh,solidSkin,SOLID_NONE,solidSound,zoneHostVolume,podUnionScale,REFERENCE_ASSETS,solidCommon,solidJoined,solidLeft,structuralAdded,meshVolume,structuralMaterial,engineSupportMaterial,surfacePatches,solidMeshArea,hullStructureGeometry,solidRemains},'),cx,{filename:'js/core.js'});
+ const src=read('js/core.js');assert.equal(src.split(MARK).length,2);vm.runInContext(src.replace(MARK,MARK+' SOLIDS:{solidMesh,solidSkin,solidUnfold,SOLID_NONE,solidSound,zoneHostVolume,podUnionScale,REFERENCE_ASSETS,solidCommon,solidJoined,solidLeft,structuralAdded,meshVolume,structuralMaterial,engineSupportMaterial,surfacePatches,solidMeshArea,hullStructureGeometry,solidRemains},'),cx,{filename:'js/core.js'});
  return {C:vm.runInContext('Core',cx),cx,...vm.runInContext('Core.SOLIDS',cx)};
 }
 const K=load(),near=(a,b,why='',e=1e-6)=>assert.ok(Math.abs(a-b)<=Math.max(e,Math.abs(b)*e),`${why}: ${a} against ${b}`);
@@ -123,6 +123,17 @@ test('a flat face that is drawn in folds is outside once, where the body is, and
  const L=[[0,0],[6,0],[6,2],[2,2],[2,6],[0,6]],seen=(from,...boxes)=>{const s=design(K),at=T=>T.map((v,i)=>v+[100,100,0][i%3]);drawn(s,at(prism(L.map((_,i)=>L[(i+from)%6]),5)));for(const [lo,hi] of boxes)drawn(s,at(box(lo,hi)));near(K.C.computeStats(s).volume,100+boxes.reduce((n,[l,h])=>n+(h[0]-l[0])*(h[1]-l[1])*(h[2]-l[2]),0),'volume',1e-5);return outside(K,s);};
  const folds=from=>{const m=own(K,prism(L.map((_,i)=>L[(i+from)%6]),5));return !!K.solidSkin(K.solidMesh(m),m).fold;};assert.equal(folds(0),false);assert.equal(folds(1),true);
  for(const from of [0,1,2,4,5]){near(seen(from),2*20+24*5,'alone, from corner '+from,1e-5);near(seen(from,[[0,0,5],[2,2,8]]),160+4*2*3,'something on it, from corner '+from,1e-5);near(seen(from,[[3,3,5],[5,5,8]]),160+2*4+4*2*3,'something that only a fold would touch, from corner '+from,1e-5);}
+});
+// 2026-12-27: each cut went on from the pieces that the cuts before it had left, and they multiplied: 517 folded triangles of the SPHA-T's body became 80,000 pieces in a minute, and its figures took more than eight minutes.
+test('folds in many layers, each cut up its own way: of the layers over a place one goes with one that looks the other way, and the pieces do not multiply',()=>{
+ let seed=5;const rnd=n=>{seed=(seed*1103515245+12345)%2147483648;return Math.floor(seed/2147483648*n);},area=t=>{let A=0;for(let j=0;j<t.length;j+=9)A+=((t[j+3]-t[j])*(t[j+7]-t[j+1])-(t[j+4]-t[j+1])*(t[j+6]-t[j]))/2;return A;};
+ const run=(at,look,gap)=>K.solidUnfold(at,at.map(()=>1),f=>[0,0,look[f]],gap),fan=(P,z,up)=>P.slice(1,-1).map((p,i)=>{const q=[P[0],p,P[i+2]];if(!up)q.reverse();return q.flatMap(([x,y])=>[x,y,z]);});
+ // Whole numbers: rectangles over one another in a field of 12 by 12, half of them looking up. Up less down stays over each square.
+ for(let round=0;round<20;round++){const at=[],look=[],up=Array.from({length:144},()=>0);for(let k=0;k<8;k++){const x=rnd(8),y=rnd(8),w=1+rnd(12-x),h=1+rnd(12-y),u=k%2===0,P=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]],from=rnd(4);for(const t of fan(P.map((_,i)=>P[(i+from)%4]),0,u)){at.push(t);look.push(u?1:-1);}for(let i=x;i<x+w;i++)for(let j=y;j<y+h;j++)up[i*12+j]+=u?1:-1;}
+  const left=run(at,look,1e-6);let U=0,D=0;left.forEach((t,f)=>{if(!t)return;const A=area(t);assert.ok(A*look[f]>0);if(A>0)U+=A;else D-=A;});assert.ok(Math.abs(U-up.reduce((n,v)=>n+Math.max(0,v),0))<1e-4&&Math.abs(D-up.reduce((n,v)=>n+Math.max(0,-v),0))<1e-4,`round ${round}: up ${U}, down ${D}`);}
+ // Five layers of a round plate of 36 corners, each drawn from another corner, a ten-millionth of a metre apart: one stays, looking up as three of the five do.
+ const R=Array.from({length:36},(_,i)=>[Math.cos(i*Math.PI/18),Math.sin(i*Math.PI/18)]),at=[],look=[];for(let k=0;k<5;k++)for(const t of fan(R.map((_,i)=>R[(i+k*5)%36]),k%3*1e-7,k%2===0)){at.push(t);look.push(k%2===0?1:-1);}
+ const left=run(at,look,1e-5).filter(Boolean),pieces=left.reduce((n,t)=>n+t.length/9,0);assert.ok(left.every(t=>area(t)>0));assert.ok(Math.abs(left.reduce((n,t)=>n+area(t),0)-18*Math.sin(Math.PI/18))<1e-4);assert.ok(pieces<8000,pieces+' pieces of 170 triangles');
 });
 test("a small hull's door has walls: the U-wing's hull is closed, and its solid holds what its sections do",()=>{
  // The mouth is one face of 3.0 x 2.6 m whose corners all lie outside the hull; its walls were left out, and the hull stood open there by 7.7 m².
