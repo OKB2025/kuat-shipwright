@@ -77,14 +77,14 @@ test('a mirrored twin and a part placed with a generation have it',()=>{
 
 test('an automated part keeps its hands; one that has none, or draws nothing, says so',()=>{
  const s=mk(),g=s.parts.find(p=>p.k==='gen'),n=()=>C.computeStats(s).crewParts[g.id];const auto=(g.crewProfile='automated',n());g.techGen=6;rel(n(),auto);delete g.crewProfile;const six=n();delete g.techGen;rel(six/n(),.47,.01);
- const use=x=>plain(C.techGenUses(x));assert.deepEqual(use({k:'gen'}),{crew:true,power:true});assert.deepEqual(use({k:'gen',crewProfile:'automated'}),{crew:false,power:true});assert.deepEqual(use({k:'command'}).crew,false);assert.deepEqual(use({k:'triple40'}),{crew:true,power:true});assert.equal(use({k:'claser'}).crew,false);assert.equal(use({k:'cargo'}).power,false);
+ const use=x=>plain(C.techGenUses(x));assert.deepEqual(use({k:'gen'}),{crew:true,power:true});assert.deepEqual(use({k:'gen',crewProfile:'automated'}),{crew:false,power:true});assert.deepEqual(use({k:'command'}).crew,false);assert.deepEqual(use({k:'triple40'}),{crew:true,power:true});assert.equal(use({k:'claser'}).crew,false);assert.equal(use({k:'cargo'}).power,false);assert.equal(use({k:'shipMsl'}).crew,true);assert.equal(use({k:'engine',id:3,machineryId:9}).power,false);
 });
 test('a turret of any generation is the same turret: the extra input is heat of its feed',()=>{
  const f={k:'triple40'},h=g=>C.turretHeatMount(C.fitSpec({...f,techGen:g})).heat,a=C.turretHeatMount(C.fitSpec(f)).heat;for(const g of [1,2,3,5,6]){rel(h(g).v,a.v);rel(h(g).w0,a.w0);const k=C.TECH_FACTORS.guns.power[g-1];for(const loss of [a.w0,.2,.5]){const q=C.gunGenHeat({heat:h(g)},loss);rel(q.turret+q.ship+(1-loss)/k,1);assert.ok(q.turret>=0&&q.ship>=0);}}
  assert.equal(h(4).genK,undefined);
 });
 test('a superweapon of an older generation takes longer to charge from the same reactor',()=>{
- const s=mk();s.parts.push({id:40,k:'sbeam',c:[240,40,-20],d:20,dir:[1,0,0]});const w=g=>{const p=s.parts.find(q=>q.id===40);if(g)p.techGen=g;else delete p.techGen;return C.computeStats(s).superweapons[0];},a=w(0);assert.ok(a.chargeT>0&&Number.isFinite(a.chargeT));rel(w(1).efficiency*1.3,a.efficiency);assert.ok(w(1).chargeT*w(1).chargeW>1.25*a.chargeT*a.chargeW);rel(w(4).chargeT,a.chargeT);
+ const s=mk();s.parts.push({id:40,k:'sbeam',c:[240,40,-20],d:20,dir:[1,0,0]});const w=g=>{const p=s.parts.find(q=>q.id===40);if(g)p.techGen=g;else delete p.techGen;return C.computeStats(s).superweapons[0];},a=w(0);assert.ok(a.chargeT>0&&Number.isFinite(a.chargeT));rel(w(1).efficiency*1.3,a.efficiency);assert.ok(w(1).chargeT*w(1).chargeW>1.25*a.chargeT*a.chargeW);rel(w(4).chargeT,a.chargeT);assert.equal(w(0).wasteFrac,undefined);rel(w(1).wasteFrac,1-w(1).efficiency);rel(C.swWasteFrac(w(1)),1-a.efficiency/1.3);assert.equal(C.swWasteFrac(w(0)),C.HEAT.waste.sw);
 });
 test('a craft carries it to the strategic map: its guns, its field, and the composite beam as strong as ever',()=>{
  const s=C.deserialize(JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(root,'assets/source/examples/blade_wing.json.gz'))))),of=g=>{for(const q of [...s.parts.filter(p=>C.techGenCarrier('parts',p)),...s.fits.filter(f=>C.techGenCarrier('fits',f))])if(g)q.techGen=g;else delete q.techGen;const S=C.computeStats(s);return {S,p:plain(C.craftPowerProfile(s,S)),beam:C.compositeBeam(s,S)};},a=of(0),o=of(1);
@@ -95,7 +95,14 @@ test('gun rows keep theirs through a load and a change of the hull; new ones tak
  const s=mk();s.techGen=2;const r=C.configureTrenchArmament(s,{hostId:'hull',newTrench:{side:'both',from:.1,to:.9,level:.5,height:20,depth:20,mode:'split'},counts:[{kind:'pd',count:20}]});assert.equal(r.ok,true,r.error);const rows=q=>plain(q.fits.filter(C.isTrenchBatteryGroup).map(f=>f.techGen??0));assert.deepEqual(rows(s),[2,2]);
  for(const f of s.fits)if(C.isTrenchBatteryGroup(f))f.techGen=6;const t=C.deserialize(plain(C.serialize(s)));C.syncTrenchArmament(t);assert.deepEqual(rows(t),[6,6]);t.hull.L+=10;C.syncTrenchArmament(t);assert.deepEqual(rows(t),[6,6]);
  for(const f of t.fits)if(C.isTrenchBatteryGroup(f))delete f.techGen;const u=C.deserialize(plain(C.serialize(t)));C.syncTrenchArmament(u);assert.deepEqual(rows(u),[0,0],'none stays none');
+ const v=mk();v.techGen=2;assert.equal(C.configureTrenchArmament(v,{hostId:'hull',techGen:5,newTrench:{side:'both',from:.1,to:.9,level:.5,height:20,depth:20,mode:'split'},counts:[{kind:'pd',count:20}]}).ok,true);assert.deepEqual(rows(v),[5,5],'the pick for new parts holds for rows');
  const p=s.parts.find(q=>q.k==='shield');p.techGen=6;const made=C.replacePart(s,p,'sensor',false);assert.equal((made||s.parts.find(q=>q.id===p.id)).techGen,6);
+});
+
+test('in the trial a gun of any generation fires the same shot',()=>{
+ const from=app.indexOf('function trialShotEnergyTT(t){'),y=vm.createContext({C,TT_J:C.TT});vm.runInContext(app.slice(from,app.indexOf('\n}',from)+2),y);
+ for(const k of ['triple40','stl'])for(const g of [0,1,6]){const d=C.fitSpec({k,...(g?{techGen:g}:{})});rel(y.trialShotEnergyTT({k,power:d.power,genPowerK:d.genPowerK,rule:d.gunRule,cycle:d.cycle,charge:1,barrels:d.barrels}),d.tt||d.ion,1e-6,k+g);}
+ assert.equal([...read('js/gfx.js').matchAll(/power:d\.power\|\|0,/g)].length,[...read('js/gfx.js').matchAll(/genPowerK:d\.genPowerK/g)].length);
 });
 
 // ---- the screens ----
@@ -111,6 +118,11 @@ test('the placing panel: a new part starts with the design\'s, another may be pi
 test('the list of what is aboard: the ship\'s generation, the counts, and one switch for them all',()=>{
  const s={parts:[{id:1,k:'gen'},{id:2,k:'shield',techGen:5}],fits:[{id:3,k:'htl',techGen:5}],techGen:3},{U}=ui(s),h=U.techGenShipHTML();assert.ok(h.includes('第5世代 ギャラクティック・シビル・ウォー'));assert.ok(h.includes('指定なし 1 個 · 第5世代 2 個'));assert.deepEqual(on(h),['base3']);
  U.techGenSet('all',2);assert.deepEqual([s.techGen,...s.parts,...s.fits].map(q=>q.techGen??q),[2,2,2,2]);assert.deepEqual(on(U.techGenShipHTML()),['base2','all2']);U.techGenSet('new',6);U.techGenSet('all',2);assert.equal(U.techGenNew(),2,'the switch for all takes the place of an earlier pick');U.techGenSet('all',0);assert.equal(JSON.stringify(s).includes('techGen'),false);
+});
+test('a gun row has its own switch, and says so when its guns differ; a mirrored pair changes together and stays a pair with mirroring off',()=>{
+ const row=(id,side,g)=>({id,k:'pd',trenchAggregate:true,aggregateCount:4,trenchRef:{hostId:'hull',trenchId:7,side},...(g?{techGen:g}:{})}),s={parts:[{id:1,k:'gen',tw:2},{id:2,k:'gen',tw:1}],fits:[row(5,'port',2),row(6,'stbd')]},{U,st}=ui(s,{sel:{list:'parts'}});
+ let h=U.techGenRowHTML('hull',7);assert.deepEqual(on(h),[]);assert.ok(h.includes('砲によって世代が違います'));assert.ok(h.includes('data-tech-gen-row-key="hull:7"'));U.techGenSet('row',4,'hull:7');assert.deepEqual(s.fits.map(f=>f.techGen),[4,4]);assert.deepEqual(on(U.techGenRowHTML('hull',7)),['row4']);assert.equal(U.techGenRowHTML('hull',8),'');
+ st.sel.item=s.parts[0];U.techGenSet('edit',5);assert.deepEqual(s.parts.map(p=>p.techGen),[5,5]);st.mirror=false;U.techGenSet('edit',6);assert.deepEqual(s.parts.map(p=>[p.techGen,p.tw]),[[6,2],[5,1]]);
 });
 test('the first generation is chosen with a new design, and every screen has its place for it',()=>{
  assert.match(app,/data-title-gen=/);assert.match(app,/if \(C\.techGenValid\(t\.gen\)\) s\.techGen = t\.gen;/);assert.match(app,/data-design-metric="generation"/);assert.match(app,/panel\.innerHTML=techGenShipHTML\(\)/);
