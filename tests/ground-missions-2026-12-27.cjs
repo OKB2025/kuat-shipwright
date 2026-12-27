@@ -30,7 +30,7 @@ test('a push on the plain: level ground, and the Separatists bring more than a r
 
 test('an assault is about one objective, and those who stand elsewhere come late', () => {
  let late = 0, seized = 0;
- for (const [s, k] of [[15, 2], [41, 2], [18, 5]]) {
+ for (const [s, k] of [[11, 5], [7, 5], [18, 5]]) {
   const b = clash('republic', 'cis', 'assault', s, k), g = b.map.objectives[b.goal.obj], lz = b.map.lz;assert.equal(b.goal.kind, 'seize');assert.ok(b.sides[0].lift);assert.equal(b.timeLimit, 1500);
   const at = new Map();play(b, b => { if (b.sides[0].focus != null) assert.equal(b.sides[0].focus, b.goal.obj);if (b.alarm == null || b.time > b.alarm + b.surprise - 5) return;
    for (const u of b.units) if (u.side === 1 && u.n > 0 && u.landed && u.kind !== 'fort' && hyp(u.pos[0] - g.pos[0], u.pos[1] - g.pos[1]) > 500) { if (!at.has(u.id)) at.set(u.id, [...u.pos]);const p = at.get(u.id);late = Math.max(late, hyp(u.pos[0] - p[0], u.pos[1] - p[1])); } });

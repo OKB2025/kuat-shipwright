@@ -20064,6 +20064,12 @@ function gsClose() {
 }
 // The designs that fight here are fetched one after another; until a model has come its vehicle is a light figure. Only what is seen of a design is asked for (the engine's job.picture), and it is given up when the scene closes.
 const gsCraft = c => c.ref || (R.CRAFT[c.key]?.blueprint ? c.key : null), gsPlane = k => k && R.CRAFT[k] ? gsCraft({key: k, ref: R.CRAFT[k].example || R.CRAFT[k].ref}) : null/* an aircraft by its type */;
+// 2026-12-27 (docs/army-doctrine-2026-12-27.md) What a fortress guards, as a design of solids (scripts/build-ground-sites.cjs): drawn as it is up to `far` m, and as a light figure beyond or until it has come.
+const GS_SITE_MODELS = {gun: {url: 'data/ground-sites/orbital_gun.json.gz', sha256: '4428566bbe096b0c39b721c778d3126d98f0b94d34d16831fa90bd2de3fac7f8', far: 3500}, shield: {url: 'data/ground-sites/shield_generator.json.gz', sha256: '1a20192c85e829fd54932550db761ec68c8faa2dad8f9b576171ee6b46a215b9', far: 3500}}, gsSiteKept = new Map();
+async function gsSiteModel(k) {
+ const q = GS_SITE_MODELS[k];if (!gsSiteKept.has(k)) gsSiteKept.set(k, (async () => { const blob = await KSAssetCache.getBlob(new URL(q.url, document.baseURI).href, q.sha256);return YardEngineClient.request('fleet', {design: JSON.parse(await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text()), picture: true}); })().catch(e => { gsSiteKept.delete(k);throw e; }));
+ const r = await gsSiteKept.get(k), key = 'gs:site:' + k;gsSiteKept.delete(k);if (view) view.loadFleet(key, r.geometry);return {key, design: r.design, geometry: r.geometry, p: null, stats: null};
+}
 const gsKept = new Map(), gsAsk = k => { const craft = R.CRAFT[k]?.blueprint; return YardEngineClient.request('fleet', {...(craft ? {design: craft}/* a craft of the player's own */ : {key: k}), picture: true}); };
 // 2026-12-26 The models a coming landing needs are asked for while the fleets fight and kept until that battle is left (on: is it still that battle?).
 const gsCool = () => gsKept.clear();
@@ -20074,6 +20080,7 @@ async function gsModel(k) {
 }
 function gsModels() {
  const b = gs.b, want = new Set(); for (const u of b.units) if (u.prof?.ref) want.add(u.prof.ref); for (const s of b.sides) for (const c of s.lift?.craft || []) if (gsCraft(c)) want.add(gsCraft(c)); for (const k of Object.values(b.support?.craft || {})) if (gsPlane(k)) want.add(gsPlane(k));
+ for (const u of b.units) if (u.key === 'site' && GS_SITE_MODELS[u.site]) gsSiteModel(u.site).then(a => { if (gs.b === b) gs.assets.set('site:' + u.site, a); }).catch(e => console.warn('ground battle: no model', u.site, e?.message || e));
  (async () => { for (const k of want) { if (gs.b !== b) return; try { const a = await gsModel(k); if (gs.b === b) gs.assets.set(k, a); } catch (e) { console.warn('ground battle: no model', k, e?.message || e); } } })();
 }
 // The first picture: the landing zone from the south, or the field from the player's side.
@@ -20094,7 +20101,7 @@ const GS_SHAPE = {aat: 'aat', mtt: 'mtt', ig227: 'hoop', dsd1: 'orb4', og9: 'orb
 // The OG-9 of the table is 15 × 15 m over its feet; its figure keeps the proportions of the ball on legs, by its height.
 const GS_DIMS = {og9: [8.26, 6.48, 7.32]};
 // 2026-12-27 The works of a fortress: the figure and its size (m).
-const GS_FORTS = {keep: ['keep', [60, 60, 18]], battery: ['battery', [23.2, 16, 6.6]], gun: ['orbitgun', [216, 184, 206]], shield: ['shielddish', [120, 120, 80]]}, gsFortKey = u => u.key === 'site' ? u.site : u.key;
+const GS_FORTS = {keep: ['keep', [60, 60, 18]], battery: ['battery', [23.2, 16, 6.6]], gun: ['orbitgun', [216, 184, 206]], shield: ['shielddish', [240, 240, 276]]}, gsFortKey = u => u.key === 'site' ? u.site : u.key;
 function gsShape(u) { if (u.kind === 'fort') return GS_FORTS[gsFortKey(u)]?.[0] || 'fort'; const own = GS_SHAPE[u.key]; if (own && Gfx.FIGURES?.[own]) return own; const p = u.prof, legs = p?.legs ?? +(/legs(\d)/.exec(p?.drive || '')?.[1] || 0); return legs >= 6 ? 'walker6' : legs >= 3 ? 'walker4' : legs ? 'walker2' : p?.drive === 'wheels' ? 'wheeled' : p?.drive === 'repulsor' && (p.dims?.[0] || 6) < 6.5 ? 'speeder' : 'tank'; }
 // How many men one soldier stands for: one, until there are more than the picture holds. It changes in steps, not with every man lost.
 function gsShare(need) { if (!(gs.share >= need) || need < .95 || need < gs.share / 1.25) gs.share = need <= 1 ? 1 : need * 1.08; return gs.share; }
@@ -20364,6 +20371,11 @@ function gsEase(real) {
 function gsPut(m, P, f, up, S, col, ph = 0, swing = 0, pose = 0, fall = 0, fade = 1, dy = 0) {
  const n = Gfx.FIGURE_STRIDE; let B = gs.buf[m]; if (!B) B = gs.buf[m] = {d: new Float32Array(64 * n), n: 0}; if ((B.n + 1) * n > B.d.length) { const d = new Float32Array(B.d.length * 2); d.set(B.d); B.d = d; } const o = B.n++ * n, d = B.d, T = trial.P; d[o] = P[0] - T[0] + up[0] * dy; d[o + 1] = P[1] - T[1] + up[1] * dy; d[o + 2] = P[2] - T[2] + up[2] * dy; d[o + 3] = f[0]; d[o + 4] = f[1]; d[o + 5] = f[2]; d[o + 6] = up[0]; d[o + 7] = up[1]; d[o + 8] = up[2]; d[o + 9] = S[0]; d[o + 10] = S[1]; d[o + 11] = S[2]; d[o + 12] = col[0]; d[o + 13] = col[1]; d[o + 14] = col[2]; d[o + 15] = ph; d[o + 16] = swing; d[o + 17] = pose; d[o + 18] = fall; d[o + 19] = fade;
 }
+// An installation stands upright on the level it was built at.
+function gsSitePut(f, g, eye, units) {
+ const u = g.u, a = u.key === 'site' && gs.assets.get('site:' + u.site);if (!a) return false;f.hy ??= gsGround(f.x, f.y);const P = gsAt(f.x, f.y, f.hy), up = tv.norm(P);if (tv.len(tv.sub(P, eye)) > GS_SITE_MODELS[u.site].far) return false;
+ units.push({key: a.key, id: 'g' + f.id, pos: tv.sub(P, trial.P), rot: trialFrame([Math.cos(f.h), 0, Math.sin(f.h)], up), foils: undefined, turrets: [], glow: 0, hatchOpen: 0, dead: false, stretch: 1});return true;
+}
 function gsFigures() {
  for (const B of Object.values(gs.buf)) B.n = 0; const b = gs.b, eye = tv.add(trial.P, view.eye()), units = [], hide = u => !gdUnitVisible(b, u);
  const men = gs.soldiers && gsMusterSight(eye), put = (f, g) => {
@@ -20371,7 +20383,7 @@ function gsFigures() {
   const inf = g.u.kind === 'inf', p0 = gsAt(f.x, f.y, f.hy ?? 0), far = tv.len(tv.sub(p0, eye)) > 620; if (f.hy == null || f.far !== far || far && gs.moved || Math.abs(f.x - f.sx) + Math.abs(f.y - f.sy) > .5 || f.from) { f.far = far; f.sx = f.x; f.sy = f.y; let h = gsGround(f.x, f.y, far); const r = f.from ? gsRampAt(f.from, f.x, f.y) : null; if (r != null) h = Math.max(h, r); if (!inf && !far) { const e = Math.max(1.5, g.dims[0] * .4), gx = (gsGround(f.x + e, f.y) - gsGround(f.x - e, f.y)) / (2 * e), gz = (gsGround(f.x, f.y + e) - gsGround(f.x, f.y - e)) / (2 * e); f.up = r == null ? tv.norm([-gx, 1, -gz]) : null; } f.hy = h; }
   const P = gsAt(f.x, f.y, f.hy), up = f.up || tv.norm(P), kneel = inf && !f.gone && f.v < .25 && (g.u.dig > .3 || g.u.sup > .3) ? 1 : 0, col = (inf ? GS_SKIN : GS_HULL)[gsFac(b.sides[g.u.side].faction)] || (inf ? [.55, .60, .66] : [.56, .58, .58]), k = f.wreck ? .3 : 1; gsPut(g.shape, P, [Math.cos(f.h), 0, Math.sin(f.h)], up, [g.dims[0], g.dims[2], g.dims[1]], col.map(v => v * k), f.ph, Math.min(1, f.v / Math.max(.8, g.vmax)), kneel, f.fall, f.fade);
  };
- for (const g of gs.figs.values()) { if (hide(g.u)) continue; for (const f of g.list) { if (f.walk) units.push({key: f.asset.key, id: 'g' + f.id, links: trialRigLinks(f.rig), pos: tv.sub(f.P, trial.P), rot: f.R, foils: undefined, turrets: f.turrets.flatMap(trialTurretDrawParts), glow: 0, hatchOpen: 0, dead: false, stretch: 1}); else put(f, g); } } for (const f of gs.dead) put(f, f.g);
+ for (const g of gs.figs.values()) { if (hide(g.u)) continue; for (const f of g.list) { if (f.walk) units.push({key: f.asset.key, id: 'g' + f.id, links: trialRigLinks(f.rig), pos: tv.sub(f.P, trial.P), rot: f.R, foils: undefined, turrets: f.turrets.flatMap(trialTurretDrawParts), glow: 0, hatchOpen: 0, dead: false, stretch: 1}); else if (!gsSitePut(f, g, eye, units)) put(f, g); } } for (const f of gs.dead) put(f, f.g);
  for (const o of b.map.objectives) { const P = gsAt(o.pos[0], o.pos[1], gsGround(o.pos[0], o.pos[1], tv.len(tv.sub(gsAt(o.pos[0], o.pos[1], 0), eye)) > 620)); gsPut('mast', P, [1, 0, 0], tv.norm(P), [3, 16, 3], o.owner === 0 ? [.3, .72, .86] : o.owner === 1 ? [.9, .35, .3] : [.8, .8, .8], trial.t); }
  gsScenery(eye); units.push(...gsLanders(gs.dt), ...gsFlights()); const l = Object.entries(gs.buf).filter(([, B]) => B.n > 0); view.setFigures(l.filter(([m]) => !m.includes(':')).map(([m, B]) => ({m, n: B.n, d: B.d}))); if (gs.soldiers) view.setSoldiers(l.filter(([m]) => m.includes(':')).map(([m, B]) => ({m: m.slice(0, -2), l: +m.slice(-1), n: B.n, d: B.d}))); return units;
 }

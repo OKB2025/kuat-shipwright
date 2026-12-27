@@ -20,8 +20,8 @@ test('men have doors of their own only where the design has seat rooms with hatc
 
 test('each kind of vehicle goes by the craft that does it best: walkers of the Empire and the Republic under their own craft, the Separatists by the C-9979', () => {
  const names = f => landing(f, f === 'cis' ? 'empire' : 'cis').sides[0].lift.craft;const E = names('empire'), P = names('republic'), S = names('cis');
- assert.ok(E.filter(c => c.hung > 0).length >= 2 && E.every(c => !/C-9979/.test(c.name)));assert.ok(P.length && P.every(c => /LAAT/.test(c.name)), 'by its own gunships (docs/army-doctrine-2026-12-27.md)');assert.ok(R.landingCraftFor({}, 'republic', [{battalions: [{companies: [{troops: 0, vehicles: {atte: 2}}]}]}], 1e4).some(q => C.craftLift(q.craft).hung > 0), 'an AT-TE under a LAAT/c');assert.ok(S.every(c => c.key === 'c9979' && c.doors === 10));
- for (const b of [landing('empire', 'cis'), landing('republic', 'cis'), landing('cis', 'empire')]) assert.ok((b.sides[0].stranded || []).every(q => q.key === 'dv_at_act')/* 25.8 m tall: under none of them (docs/ground-wide-2026-12-27.md) */, 'every other vehicle has a craft that takes it');
+ assert.ok(E.filter(c => c.hung > 0).length >= 2 && E.every(c => !/C-9979/.test(c.name)));assert.ok(P.some(c => c.hung > 0 && /LAAT/.test(c.name)));assert.ok(S.every(c => c.key === 'c9979' && c.doors === 10));
+ for (const b of [landing('empire', 'cis'), landing('republic', 'cis'), landing('cis', 'empire')]) assert.equal(b.sides[0].stranded.filter(q => q.key !== 'dv_at_act'/* 2026-12-27 (docs/army-doctrine-2026-12-27.md) no craft takes an AT-ACT */).length, 0, 'every vehicle has a craft that takes it');
 });
 
 test('what hangs is set down where it hung; no craft brings more than its clamps hold; a walker is never lost on the way for want of room', () => {

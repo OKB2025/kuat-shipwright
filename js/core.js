@@ -30796,7 +30796,7 @@ const ARMIES = {
   ['擲弾大隊', [['第1擲弾中隊', 56, 0, 'b2', {}], ['第2擲弾中隊', 56, 0, 'b2', {}], ['随伴火器隊', 0, 0, null, {dsd1: 8, droideka: 8}]]],
   ['装甲大隊', [['装甲強襲戦車隊', 0, 0, null, {aat: 16}], ['ヘイルファイア隊', 0, 0, null, {ig227: 4}], ['ホーミング・スパイダー隊', 0, 0, null, {og9: 16}/* 2026-12-27 (stage C) ★ what bores through a heavy walker's side */]]],
   ['連隊本部', [['戦術ドロイド本部', 0, 0, null, {mtt: 1}, true]]]]},
- republic: {base: 'republic', way: 'raid', name: '特殊作戦任務部隊', craft: ['laat', 'laatc']/* 2026-12-27 by gunship, a platoon in each, not all in one hold */, air: 12, groups: 1.7/* ★ as above */, flown: 1.3/* ★ so many are flown in for an attack */, battalions: [
+ republic: {base: 'republic', way: 'raid', name: '特殊作戦任務部隊', craft: ['laat_i_gunship', 'laat_c_carrier']/* 2026-12-27 by gunship, a platoon in each and a walker or a tank under each carrier, not all in one hold */, air: 12, groups: 1.7/* ★ as above */, flown: 1.3/* ★ so many are flown in for an attack */, battalions: [
   ['コマンドー隊', [['コマンドー分隊群', 96, 12, 'commando', {}]]],
   ['第1襲撃中隊', [['ジェダイ指揮官', 1, 0, 'jedi', {}], ['襲撃小隊', 144, 36, 'ranger', {atrt: 4}], ['機動隊', 0, 0, null, {tx130: 6, barc: 4}]]],
   ['第2襲撃中隊', [['襲撃小隊', 144, 36, 'ranger', {atrt: 4}], ['機動隊', 0, 0, null, {tx130: 6, barc: 4}]]],
@@ -30820,9 +30820,10 @@ function makeArmy(faction, key = null, name = null) {
 // 2026-12-27 (docs/army-doctrine-2026-12-27.md) army: the group a faction sends to it unless another is chosen: the Empire's walkers storm fortresses, the Army's repulsors fight the rest. hop: whoever fights by raids is flown on from one objective to the next (hopTick).
 // site: what stands at the goal (SITES), within a fortress and under a shield of its own: nothing flies there, neither craft nor aircraft, so the attacker comes on the ground.
 const ARMY_FIRST = Object.freeze({empire: 'empireArmy'});
+// r: m of ground about it that nobody can cross, ring: how far from the objective, where its fortress stands (sitePlace).
 const SITES = Object.freeze({
- gun: Object.freeze({name: '軌道砲', goal: 'raze', hp: 9000, armor: 40, dims: Object.freeze([130, 130, 95])}),
- shield: Object.freeze({name: '惑星シールド発生装置', goal: 'raze', hp: 7000, armor: 30, dims: Object.freeze([120, 120, 70])}),
+ gun: Object.freeze({name: '軌道砲', goal: 'raze', hp: 9000, armor: 40, dims: Object.freeze([130, 130, 95]), r: 100, ring: 170}),
+ shield: Object.freeze({name: '惑星シールド発生装置', goal: 'raze', hp: 7000, armor: 30, dims: Object.freeze([220, 220, 200]), r: 125, ring: 260}),
  port: Object.freeze({name: '宇宙港', goal: 'seize'})
 });
 // ★ Its batteries of anti-vehicle guns: what they shoot goes through a tank or a light walker, and little of it through an AT-AT. The fortress has as many again.
@@ -31035,7 +31036,7 @@ function clashConfig(a, d, opt = {}) {
 }
 
 // What defends a stronghold besides its garrison: the installation at the goal, the fortress by it, and gun positions, most of them there.
-function strongholdForts(site) { const S = SITES[site], at = n => ({kind: 'fort', name: `${BATTERY.name}（目標${'ABC'[n]}）`, key: 'battery', obj: n, ring: n === 2 ? 170 : 90});return [...(S.goal === 'raze' ? [{kind: 'fort', key: 'site', site, name: S.name, obj: 2}] : []), {kind: 'fort', key: 'keep', name: SIEGE.keep.name, guns: BATTERY.keep, obj: 2, ring: S.goal === 'raze' ? 130 : 0}, ...Array.from({length: BATTERY.many}, (_, i) => at(i < BATTERY.many - 2 ? 2 : i - BATTERY.many + 2))]; }
+function strongholdForts(site) { const S = SITES[site], at = n => ({kind: 'fort', name: `${BATTERY.name}（目標${'ABC'[n]}）`, key: 'battery', obj: n, ring: n === 2 ? 170 : 90});return [...(S.goal === 'raze' ? [{kind: 'fort', key: 'site', site, name: S.name, obj: 2}] : []), {kind: 'fort', key: 'keep', name: SIEGE.keep.name, guns: BATTERY.keep, obj: 2, ring: 0}, ...Array.from({length: BATTERY.many}, (_, i) => at(i < BATTERY.many - 2 ? 2 : i - BATTERY.many + 2))]; }
 
 // ---------- forces ----------
 // Unit specs: {kind:'inf', name, troops, droid?, src?} | {kind:'veh', name?, key, n, src?} | {kind:'fort', name?}.
@@ -31144,16 +31145,28 @@ function createBattle(cfg) {
  });
  const M = b.mission ? MISSIONS[b.mission] : null;if (M) { b.open = !!M.open;b.surprise = M.surprise || 0;const S = M.site ? Object.hasOwn(SITES, cfg.site) ? cfg.site : M.site : null, goal = S ? SITES[S].goal : M.goal;if (goal) b.goal = {kind: goal, obj: map.objectives.length - 1, ...(S ? {site: S} : {})};
   if (S) { b.dome = true;for (const u of b.units) if (u.key === 'site') u.sealed = true;for (const sd of b.sides) if (sd.role === 'attack') sd.air.sorties = 0; }/* under its shield */ }
+ for (const u of b.units) if (u.key === 'site') u.at = sitePlace(b, map.objectives[b.goal.obj], SITES[u.site]);
  // Defenders stand round the objectives (strongpoints on them); a side without lift starts in its landing zone.
  for (const sd of b.sides) {
   const own = b.units.filter(u => u.side === sd.id);
-  if (sd.role === 'defend') own.forEach((u, k) => { if (!(u.n > 0) && u.pending > 0 && sd.column) return;const o = map.objectives[b.goal?.kind === 'behead' && u.hq ? b.goal.obj : u.obj ?? k % 3], a = rand() * Math.PI * 2, r = u.kind === 'fort' ? u.ring || 0 : 90 + rand() * 160; place(b, u, b.open && u.kind !== 'fort' ? frontPlace(map, k, own.length, u, rand) : [o.pos[0] + Math.cos(a) * r, o.pos[1] + Math.sin(a) * r]); u.home = o.id; u.landed = true; u.order = {type: 'capture', obj: o.id}; u.dig = u.kind === 'inf' ? .6 : .3; });
+  if (sd.role === 'defend') own.forEach((u, k) => { if (!(u.n > 0) && u.pending > 0 && sd.column) return;const o = map.objectives[b.goal?.kind === 'behead' && u.hq ? b.goal.obj : u.obj ?? k % 3], a = rand() * Math.PI * 2, r = u.kind === 'fort' ? u.ring || 0 : 90 + rand() * 160; if (u.at) { u.pos = u.at;delete u.at; }else place(b, u, b.open && u.kind !== 'fort' ? frontPlace(map, k, own.length, u, rand) : [o.pos[0] + Math.cos(a) * r, o.pos[1] + Math.sin(a) * r]); u.home = o.id; u.landed = true; u.order = {type: 'capture', obj: o.id}; u.dig = u.kind === 'inf' ? .6 : .3; });
   else if (!sd.lift) own.forEach((u, k) => { if (u.n > 0) { place(b, u, lzPoint(b, sd, k)); u.landed = true; } });
   sd.initial = own.reduce((s, u) => s + unitValue(u, u.n0 - (u.off = u.back || 0)), 0);/* u.off: those without a seat count once they come */
  }
  for (const o of map.objectives) o.owner = b.sides.find(s => s.role === 'defend')?.id ?? null;
  for (const u of b.units) if (u.sealed) u.landed = false;/* 2026-12-27 the shield of its fortress is over it: nothing strikes it as long as that stands (unseal) */
  if (map.land) lineUp(b);return b;
+}
+// Where an installation stands: beside the fortress that guards it, rather behind it than before it, on the most level ground there is, and nobody goes through it; if it would close the way to an objective, it can be walked over.
+function sitePlace(b, o, S) {
+ const m = b.map, anew = () => { m.goers = new Map();for (const u of b.units) u.go = null; }, lz = m.lz || [MAP.W / 2, MAP.H - 200], back = Math.atan2(o.pos[1] - lz[1], o.pos[0] - lz[0]), all = [];
+ for (let i = 0; i < 24; i++) { const a = back + i * Math.PI / 12, p = [o.pos[0] + Math.cos(a) * S.ring, o.pos[1] + Math.sin(a) * S.ring], cells = [];if (p[0] < S.r || p[1] < S.r || p[0] > MAP.W - S.r || p[1] > MAP.H - S.r || m.objectives.some(q => hyp(q.pos[0] - p[0], q.pos[1] - p[1]) < S.r + 60)) continue;
+  if (m.land) for (let c = 0; c < NN; c++) { const q = navMid(c);if (hyp(q[0] - p[0], q[1] - p[1]) < S.r) cells.push(c); }
+  all.push({p, cells, cost: cells.reduce((n, c) => n + m.slope[c] + (m.deep[c] > 0 ? 40 : 0), 0) / Math.max(1, cells.length) + (1 - Math.cos(a - back)) * 5}); }
+ all.sort((p, q) => p.cost - q.cost);if (!all.length) return [...o.pos];if (!m.land) return all[0].p;
+ for (const q of all.slice(0, 6)) { const was = q.cells.map(c => m.slope[c]);for (const c of q.cells) m.slope[c] = 90;anew();
+  if (b.units.every(u => { if (u.kind === 'fort') return true;const K = goer(b, u), z = K.comp[navOf(...lz)];return !z || m.objectives.every(t => K.comp[navOf(...t.pos)] === z); })) return q.p;q.cells.forEach((c, i) => { m.slope[c] = was[i]; });anew(); }
+ return all[0].p;
 }
 // In an open battle the defender stands drawn up before the objective that lies between the others: a front of 900 m, vehicles ahead, men behind.
 function frontPlace(map, k, n, u, rand) {
@@ -31287,8 +31300,8 @@ function hopTick(b, sd, free, busy) {
  const foes = b.units.filter(e => sd.vis.has(e.id) && onField(e)), left = b.units.filter(u => u.side === sd.id && onField(u) && !u.fixed && !u.lift && !u.join && (sd.ai || !u.byHand) && !(u.pending > 0) && todo.every(o => far(u, o) > HOP.done) && won.some(o => far(u, o) < HOP.by) && !foes.some(e => gap(u, e) < HOP.calm));
  for (const c of free) {
   const first = left.find(u => u.kind === 'inf' ? c.troops > 0 : takesVeh(c, u));if (!first) continue;const at = landingSpot(b, sd, c.dims, busy, {at: first.pos, lo: 0, hi: HOP.near});if (!at) { left.splice(left.indexOf(first), 1);continue; }
-  let S = c.size, Q = c.troops, V = 0, t = b.time + FLIGHT.view + FLIGHT.ramp;const pick = [];
-  for (const u of [first, ...left.filter(u => u !== first && gap(u, first) < HOP.near)]) { if (u.kind === 'veh') { const z = vehSize(u) * u.n;if (!takesVeh(c, u) || S + 1e-9 < z) continue;S -= z;V += vehSeats(u) * u.n; }else { const room = Math.min(Q, c.seat ? Math.floor(S / c.seat + 1e-9) : Infinity) + V;if (room < u.n) continue;const deck = Math.max(0, u.n - V);V = Math.max(0, V - u.n);Q -= deck;if (c.seat) S -= deck * c.seat; }
+  let S = c.size, N = c.hung || Infinity, Q = c.troops, V = 0, t = b.time + FLIGHT.view + FLIGHT.ramp;const pick = [];
+  for (const u of [first, ...left.filter(u => u !== first && gap(u, first) < HOP.near)]) { if (u.kind === 'veh') { const z = roomIn(c.box, u) * u.n;if (!takesVeh(c, u) || N < u.n || S + 1e-9 < z) continue;S -= z;N -= u.n;V += vehSeats(u) * u.n; }else { const room = Math.min(Q, c.seat ? Math.floor(S / c.seat + 1e-9) : Infinity) + V;if (room < u.n) continue;const deck = Math.max(0, u.n - V);V = Math.max(0, V - u.n);Q -= deck;if (c.seat) S -= deck * c.seat; }
    const a = t;t += outTime(u, u.n);pick.push({u: u.id, a, e: t}); }
   if (!pick.length) continue;const L = {id: 'l' + b.nextLander++, side: sd.id, key: c.key, ref: c.ref, name: c.name, dims: c.dims, at: at.at, heading: at.heading, t0: b.time, t1: b.time + FLIGHT.view, t2: b.time + FLIGHT.view + FLIGHT.ramp, t3: t, t4: t + FLIGHT.away, lost: null, cargo: [], pick, wave: sd.waves || 1, lane: 1, craft: sd.lift.craft.indexOf(c)};
   for (const q of pick) { const u = b.units.find(x => x.id === q.u);u.lift = L.id;left.splice(left.indexOf(u), 1); }c.trips++;c.back = Infinity;b.landers.push(L);busy.push(L);
@@ -31814,14 +31827,14 @@ function summary(b) { return {time: b.time, phase: b.phase, result: b.result, ob
 const DRILL_STEPS = Object.freeze([['deploy', '降下地点を決めて展開する'], ['move', '部隊を移動させる'], ['attack', '敵部隊を攻撃する'], ['vehicle', 'ウォーカー・車両に命令する'], ['air', '航空支援を要請する'], ['capture', '目標を奪取する']]);
 // The landing craft of an exercise on real land: those an お任せ load would take for this force (Rts.landingCraftFor), else the gunships and carriers of the plain exercise; and for a vehicle that goes into none of
 // them the smallest craft there is that takes it, one for two.
+// An army that has craft of its own to come in (examples): the first for the men and whatever small vehicle goes on its deck, the second for the other vehicles, as many as bring the men in two flights and the vehicles in three; null if there is one they cannot take.
+function airLift(refs, forces) {
+ const [men, cars] = refs.map(e => Object.keys(R.CRAFT).find(k => R.CRAFT[k].example === e)), a = men && C.craftLift(men), c = cars && C.craftLift(cars);if (!(a?.troops > 0) || !(c?.size > 0)) return null;let n = 0, z = 0;
+ for (const f of forces) if (f.kind === 'veh') { const own = l => C.landingRoom(l.box, R.VEHICLES[f.key]?.dims, landDims(f.key)) > 0;if (own(a)) n += f.n;else if (own(c)) z += f.n / (c.hung || 1);else return null; }else if (f.kind === 'inf') n += Math.ceil((f.troops || 0) / a.troops);
+ return [[men, Math.ceil(n / 2)], [cars, Math.ceil(z / 3)]].filter(q => q[1] > 0);
+}
 // The size of the design that stands for a type (null: none does, the type's own).
 const landDims = k => { const p = vehicleProfile(k);return p?.ref ? p.dims : null; };
-// An army that has craft of its own to come in: the first for the men, the second for the vehicles, as many as bring everybody in two flights; null if there is one they cannot take.
-function airLift([men, cars], forces) {
- const a = C.craftLift(men), c = C.craftLift(cars);if (!(a?.troops > 0) || !(c?.size > 0)) return null;let n = 0, z = 0;
- for (const f of forces) if (f.kind === 'veh') { const v = R.VEHICLES[f.key], room = l => l.box && v?.dims ? C.landingRoom(l.box, v.dims, landDims(f.key)) : 0, own = [a, c].find(l => room(l) > 0 && (l.box.length === 4 || l.size + 1e-9 >= v.size));if (!own) return null;const q = room(c) || v.size;z += f.n / Math.min(c.hung || Infinity, Math.max(1, Math.floor(c.size / q + 1e-9))); }else if (f.kind === 'inf') n += Math.ceil((f.troops || 0) / a.troops);
- return [[men, Math.ceil(n / 2)], [cars, Math.ceil(z / 2)]].filter(q => q[1] > 0);
-}
 function drillCraft(faction, forces) {
  const veh = {}, takes = (k, v) => { const l = C.craftLift(k), q = l?.size > 0 && v?.dims ? C.landingRoom(l.box, v.dims, landDims(v.key)) : 0;return q > 0 && (l.box.length === 4 || l.size + 1e-9 >= q); };let troops = 0;for (const f of forces) if (f.kind === 'veh') veh[f.key] = (veh[f.key] || 0) + f.n;else troops += f.troops || 0;
  const out = (R.landingCraftFor?.({}, faction, [{battalions: [{companies: [{troops, vehicles: veh}]}]}], 1e4/* 2026-12-27 room for three landing ships of the C-9979's size (it was 1e3) */) || []).map(q => [q.craft, q.n]);if (!out.length) out.push(['laat', 12], ['laatc', 2]);
