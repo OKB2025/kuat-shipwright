@@ -6013,7 +6013,7 @@ root.KS_EN={
   "{0} の操縦に移りました": "Now flying {0}",
   "操縦していた機体を失いました。母艦に戻ります": "The craft you were flying is lost; back to the ship",
   "入渠：": "Docking: ",
-  "入渠する味方艦をタップ（通れる格納庫の開口と空きがある艦。入ると補給・修理を受け、その艦と一緒に動きます。出すときは母艦の「搭載艦を発進」）": "Tap a friendly ship to dock in. It needs a hangar opening the ship can pass and free room. Aboard, the ship is resupplied and repaired and moves with its carrier; launch it again with the carrier's Launch Embarked Ships",
+  "入渠する味方艦をタップ（通れる格納庫の開口と空きがある艦。入ると補給・修理を受け、その艦と一緒に動きます。出すときは母艦の「搭載艦を発進」。格納庫に入らない大きな艦は、係留装置のあるステーションに船首を付けて留まり、同じく補給と修理を受けます）": "Tap a friendly ship to dock in. It needs a hangar opening the ship can pass and free room. Aboard, the ship is resupplied and repaired and moves with its carrier; launch it again with the carrier's Launch Embarked Ships. A ship too large for the hangar lies bow first at a station with mooring devices, and is resupplied and repaired there too",
   "入渠させる艦を選んでから、入渠先の艦をタップしてください": "Select the ships to dock first, then tap the ship to dock in",
   "入渠できません": "Cannot dock",
   "選んだ艦で攻撃": "Attack with Selected Ships",
@@ -13311,6 +13311,23 @@ Object.assign(root.KS_EN.terms,{
  "前方に惑星シールド": "Planetary Shield Ahead",
  "シールドゲート 開": "Shield Gate Open",
  "シールドゲート 閉": "Shield Gate Shut",
- "シールドゲート 作動中": "Shield Gate Moving"
+ "シールドゲート 作動中": "Shield Gate Moving",
+ "係留装置": "Mooring Device",
+ "大きな艦を船首から引き寄せて留める装置。向けた側に艦が1隻つき、留まっている間は修理と補給を受けます。大きさ、縦横の比、数、向きは自由です。大きいほど壊れにくくなります。動かないステーションに置いてください。": "Draws a large ship in bow first and holds it. One ship lies on the side the device faces, and is repaired and resupplied while it is held. Any size, proportions, number and direction will do. A larger device is harder to destroy. Place it on a station that does not move.",
+ "係留装置は、動かない「バトルステーション」に置いた時だけ働きます。": "Mooring devices work only on a Battle Station that does not move.",
+ "係留中：": "Moored: ",
+ "係留へ：": "Mooring: ",
+ "{0}：係留が外れた（{1}）": "{0}: mooring lost ({1})",
+ "{0}：{1}に係留。修理と補給を受ける": "{0}: moored at {1} for repair and resupply",
+ "{0}：{1}を離れた": "{0}: left {1}",
+ "{0}：修理のため{1}へ": "{0}: making for {1} for repairs",
+ "{0}は大きすぎて{1}に係留できません": "{0} is too large to moor at {1}",
+ "{0}の係留場所は空いていません": "No free berth at {0}",
+ "係留場所が失われた": "the berth was lost",
+ "時間内に着けない": "it cannot get there in time",
+ "係留：{0} / {1} 隻": "Moored: {0} / {1} ships",
+ "係留：{0} / {1} 隻（{2}）": "Moored: {0} / {1} ships ({2})",
+ "係留：{0} / {1} 隻 · 予備の艦載機と部品 {2} t": "Moored: {0} / {1} ships · Spare craft and parts {2} t",
+ "係留：{0} / {1} 隻（{2}） · 予備の艦載機と部品 {3} t": "Moored: {0} / {1} ships ({2}) · Spare craft and parts {3} t"
  });
 })(typeof window!=='undefined'?window:globalThis);

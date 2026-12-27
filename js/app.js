@@ -16947,7 +16947,7 @@ const VOY_AIM = [['auto', '自動'], ['reactor', '反応炉'], ['bridge', '艦�
 // v20.6 How the guns fire: continuously (each gun as it is ready) or in salvos (all together).
 const VOY_VOLLEY = [['stream', '連続射撃'], ['salvo', '斉射']];
 const VOY_ORDER = {group: '任務群に従う', auto: '自動交戦', hold: '待機', move: '移動', attack: '攻撃', escort: '護衛', course: '進路'};
-const VOY_CMD_HINT = {move: '移動先を地図でタップ', attack: '攻撃する敵艦をタップ', strike: '攻撃する敵艦をタップ', cap: '制空する地点をタップ', escort: '直掩する味方艦をタップ', dock: '入渠する味方艦をタップ（通れる格納庫の開口と空きがある艦。入ると補給・修理を受け、その艦と一緒に動きます。出すときは母艦の「搭載艦を発進」）', guard: '護衛する味方艦をタップ（その艦と脅威のあいだに位置取り、狙ってくる敵を優先して撃ち、射線をふさぎます）', tow: '牽引する戦闘不能の味方艦をタップ', capture: '移乗攻撃する敵艦をタップ（シールドが落ちた艦か戦闘不能の艦）', jump: 'ジャンプ先の星系を地図でタップ'};
+const VOY_CMD_HINT = {move: '移動先を地図でタップ', attack: '攻撃する敵艦をタップ', strike: '攻撃する敵艦をタップ', cap: '制空する地点をタップ', escort: '直掩する味方艦をタップ', dock: '入渠する味方艦をタップ（通れる格納庫の開口と空きがある艦。入ると補給・修理を受け、その艦と一緒に動きます。出すときは母艦の「搭載艦を発進」。格納庫に入らない大きな艦は、係留装置のあるステーションに船首を付けて留まり、同じく補給と修理を受けます）', guard: '護衛する味方艦をタップ（その艦と脅威のあいだに位置取り、狙ってくる敵を優先して撃ち、射線をふさぎます）', tow: '牽引する戦闘不能の味方艦をタップ', capture: '移乗攻撃する敵艦をタップ（シールドが落ちた艦か戦闘不能の艦）', jump: 'ジャンプ先の星系を地図でタップ'};
 const voyCommon = (list, f) => { if (!list.length) return null; const v = f(list[0]); return list.every(x => f(x) === v) ? v : null; };
 // v22.3 Damage falls on modules, so no ship carries a hull bar, ours or the enemy's. Ours show instead the share of
 // the crew that sailed still aboard and alive (u.crew against the crew it put to sea, p.crewMax): it falls as hits
@@ -16959,7 +16959,7 @@ const crewPct = f => f >= 1 ? 100 : Math.floor(Math.max(0, f) * 100);
 const crewCls = f => f < .35 ? ' bad' : f < .7 ? ' mid' : '';
 function voyCrewHTML(u) { const f = crewShare(u); return f == null ? '' : `<span class="vcrew${crewCls(f)}" title="乗員 ${num(Math.round(u.crew || 0))} / ${num(Math.round(u.p.crewMax ?? u.p.crewNeed))} 名">乗員 ${crewPct(f)}%</span>`; }
 function voyStateName(prefix,name,html=false){return prefix+(html?`<span translate="no" data-unit-state-name>${esc(name)}</span>`:name);}
-function voyOrderText(o,html=false) { if (o.type === 'course') return `進路 ${Math.round(((o.hdg * 180 / Math.PI) % 360 + 360) % 360)}°`; return o.type === 'attack' ? voyStateName('攻撃：',voy.w.units.get(o.target)?.name || '—',html) : o.type === 'escort' ? voyStateName('護衛：',voy.w.units.get(o.target)?.name || '—',html) : o.type === 'dock' ? voyStateName('入渠：',voy.w.units.get(o.target)?.name || '—',html) : VOY_ORDER[o.type] || ''; }
+function voyOrderText(o,html=false) { if (o.type === 'course') return `進路 ${Math.round(((o.hdg * 180 / Math.PI) % 360 + 360) % 360)}°`; return o.type === 'attack' ? voyStateName('攻撃：',voy.w.units.get(o.target)?.name || '—',html) : o.type === 'escort' ? voyStateName('護衛：',voy.w.units.get(o.target)?.name || '—',html) : o.type === 'dock' ? voyStateName(o.berth == null ? '入渠：' : o.held ? '係留中：' : '係留へ：',voy.w.units.get(o.target)?.name || '—',html) : VOY_ORDER[o.type] || ''; }
 // why a group told to attack, or left to itself, stands (Core groupOrder's ready)
 const VOY_READY = {shield: '（シールドを張ってから接近）', look: '（到着後の索敵中）'};
 function voyGroupOrderText(g,html=false) { const w = voy.w, o = g.order, wait = VOY_READY[g.sys != null && !g.transit ? R.groupOrder(w, g).ready : ''] || ''; if (o.type === 'auto') { const t = g.auto?.target && w.units.get(g.auto.target); return (t?voyStateName('自動交戦：',t.name,html):'自動交戦') + wait; } return voyOrderText(o,html) + wait; }
@@ -17470,7 +17470,12 @@ function voyShipCard(sel) {
 }
 // A carrier's small ships: aboard or out with the task group.
 // What a ship carries besides its squadrons: the small ships in its hangar and the ground vehicles for its hatches.
-function voyCarriedTacHTML(u) { return voyCarriedShipsHTML(u) + voyHatchHTML(u); }
+function voyCarriedTacHTML(u) { return voyMooringHTML(u) + voyCarriedShipsHTML(u) + voyHatchHTML(u); }
+// 2026-12-27 The ships at a station's berths, and its stores of craft and parts.
+function voyMooringHTML(u) {
+ const n = u.p.berths?.length;if (!n || u.side !== 0 || !R.alive(u)) return '';const at = R.mooringTaken(voy.w, u);
+ return `<p class="vs-sub">係留：${at.length} / ${n} 隻${at.length ? '（' + at.map(q => esc(q.x.name)).join('・') + '）' : ''}${u.info?.cargo > 0 ? ` · 予備の艦載機と部品 ${num(Math.round(R.depotStart(u)))} t` : ''}</p>`;
+}
 function voyCarriedShipsHTML(u) {
  const w = voy.w, aboard = R.carriedOf(w, u), out = R.carriedOf(w, u, false).filter(x => R.alive(x));if (!aboard.length && !out.length) return '';
  return `<p class="vs-sub">搭載艦：艦内 ${aboard.length} 隻 · 発進中 ${out.length} 隻${u.holdCarried ? '（戦闘でも艦内に待機）' : ''}</p><div class="vs-acts">${aboard.length ? `<button type="button" class="btn sm" data-vcarry="launch:${u.id}">搭載艦を発進</button>` : ''}${out.length ? `<button type="button" class="btn sm" data-vcarry="recover:${u.id}">搭載艦を呼び戻す（格納庫へ入渠）</button>` : ''}</div>`;
