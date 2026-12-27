@@ -2180,7 +2180,7 @@ void main(){
  for(int i=0;i<2;i++){float size=i==0?900.0:9000.0;vec2 q=(vec2(dot(p,uA),dot(p,uB))+uO)/size;float e=cells(q)*size;w+=(1.0-smoothstep(0.0,max(size*0.012,px*1.5),e))*(1.0-smoothstep(size*0.02,size*0.14,px))*(i==0?0.16:0.20);}
  al+=w;vec3 col=uCol;
  for(int i=0;i<2;i++){if(uG[i].w<=0.0)continue;float o=i==0?uGO.x:uGO.y,r=uG[i].w,e=length(p-uG[i].xyz),k=max(r*0.03,px*1.2);float in1=1.0-smoothstep(r-k,r+k,e),hole=1.0-smoothstep(r*o-k,r*o+k,e);
-  al=mix(al,max(al,0.30),in1);al*=1.0-hole*step(0.001,o);float rim=1.0-smoothstep(0.0,k*2.0,abs(e-r));al+=rim*0.75;col=mix(col,mix(vec3(1.0,0.55,0.35),vec3(0.55,1.0,0.8),o),rim*0.85);}
+  vec3 sig=mix(vec3(1.0,0.50,0.28),vec3(0.45,1.0,0.75),o);float wave=0.5+0.5*cos(min(e/r,1.0)*37.7);wave=mix(wave,0.5,smoothstep(r*0.03,r*0.12,px));al=mix(al,max(al,0.34+0.16*wave),in1);col=mix(col,mix(col,sig,0.45),in1);al*=1.0-hole*step(0.001,o);float rim=1.0-smoothstep(k*0.6,k*2.2,abs(e-r)),glow=(1.0-smoothstep(0.0,k*7.0,abs(e-r)))*0.30;al+=rim*0.9+glow;col=mix(col,sig,max(rim,glow));}
  gl_FragColor=vec4(col,clamp(al*uK,0.0,0.95));}`;
 const VS_BG = `attribute vec2 aP;varying vec2 vP;void main(){vP=aP;gl_Position=vec4(aP,0.9999,1.0);}`;
 const FS_BG = `precision mediump float;varying vec2 vP;

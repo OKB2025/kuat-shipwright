@@ -87,8 +87,9 @@ test('a station with the devices puts the shield up over the planet it stands at
  assert.deepEqual(plain(JSON.parse(JSON.stringify(w.skyShields))), plain(w.skyShields), 'plain data, for the save');
 });
 test('the gate: open while no enemy is known, shut when one is; by order too; an open one lets landing craft through and no great ship', () => {
- const w = settle(world([ship('munificent', '遠く')], [ship('gate', '門')], {siege: undefined})), u = unit(w, '門'), sys = u.sys, pass = q => R.skyShieldPasses(w, sys, q);
- for (let i = 0; i < 14; i++) R.step(w, 1);assert.equal(R.skyShieldInfo(w, sys).state, 'gate');assert.ok(said(w, /シールドゲートを開いた/));
+ const w = settle(world([ship('munificent', '遠く')], [ship('gate', '門')], {siege: undefined})), u = unit(w, '門'), sys = u.sys, far = unit(w, '遠く'), away = s => { far.sys = s;w.groups.get(far.group).sys = s; }, pass = q => R.skyShieldPasses(w, sys, q);
+ away((sys + 1) % w.sector.systems.length);for (let i = 0; i < 14; i++) R.step(w, 1);assert.equal(R.skyShieldInfo(w, sys).state, 'gate');assert.ok(said(w, /シールドゲートを開いた/));
+ away(sys);far.pos = [40000, 0, 0];for (let i = 0; i < 20; i++) R.step(w, 1);assert.equal(R.skyShieldInfo(w, sys).state, 'up', 'an enemy is known');assert.ok(said(w, /シールドゲートを閉じた/));R.orderGate(w, u.id, 'open');for (let i = 0; i < 13; i++) R.step(w, 1);assert.equal(R.skyShieldInfo(w, sys).state, 'gate', 'by order');
  assert.ok(pass({side: 0, kind: 'craft', dims: [40, 32, 16]}).ok);assert.equal(pass({side: 1, kind: 'ship', dims: [1600, 975, 481]}).why, 'size');assert.equal(pass({side: 0, kind: 'shot'}).ok, false);assert.equal(pass({side: 1, kind: 'groundGun'}).ok, true);assert.equal(pass({side: 0, kind: 'groundGun'}).ok, false);
  assert.ok(R.orderGate(w, u.id, 'shut'));for (let i = 0; i < 13; i++) R.step(w, 1);assert.equal(R.skyShieldInfo(w, sys).state, 'up');assert.equal(pass({side: 1, kind: 'craft'}).why, 'shield');assert.equal(R.orderGate(w, u.id, 'x'), false);assert.equal(R.orderGate(w, 'nobody', 'open'), false);
  u.mods[u.p.modules.findIndex(m => m.k === 'gatepost')] = 0;R.orderGate(w, u.id, 'open');for (let i = 0; i < 13; i++) R.step(w, 1);assert.equal(R.skyShieldInfo(w, sys).state, 'up', 'without its control room it stays shut');
@@ -112,7 +113,7 @@ test('a station on the ground: it puts a shield up with the gate of its dish, jo
 test('in the battle nothing goes through it: ships and craft are held on it, rounds burst on it', () => {
  const w = settle(world([ship('imperial2', 'I')], [ship('gate', '門')])), I = unit(w, 'I'), sys = w.siege.sys, H = (I.p.height || I.p.len * .2) / 2;I.pos = [9000, -5000, 0];I.velocity = [0, -300, 0];for (let i = 0; i < 8; i++) { R.step(w, 1);if (I.dead) break;assert.ok(I.pos[1] >= -C.GATE.below + H - 1e-6, `${I.pos[1]}`); }
  const fly = shield => { const w = settle(world([ship('imperial2', 'I')], [ship('gate', '門'), ship('munificent', 'M')])), M = unit(w, 'M'), I = unit(w, 'I');R.step(w, 1);if (!shield) { w.skyShields[sys].down = {t: 0, why: 'station', id: '門'}; }I.order = {type: 'hold', fire: false};M.order = {type: 'hold', fire: false};I.pos = [6e4, 0, 0];
-  M.pos = [0, -90000, 0];M.velocity = [0, 0, 0];w.missiles = [{id: 'm1', sys, side: 0, from: I.id, target: M.id, n: 4, tt: 10, pos: [0, -5400, 0], vel: [0, -2600, 0], s: 2600, launchDir: [0, -1, 0], life: 60, traveled: 0, range: 1e6}];if (shield) { R.step(w, 1);return w.missiles.filter(m => m.id === 'm1').length; }R.step(w, 1);return w.missiles.filter(m => m.id === 'm1').length; };
+  M.pos = [30000, -90000, 0];M.velocity = [0, 0, 0];w.missiles = [{id: 'm1', sys, side: 0, from: I.id, target: M.id, n: 4, tt: 10, pos: [30000/* out of the station's own reach */, -5400, 0], vel: [0, -2600, 0], s: 2600, launchDir: [0, -1, 0], life: 60, traveled: 0, range: 1e6}];if (shield) { R.step(w, 1);return w.missiles.filter(m => m.id === 'm1').length; }R.step(w, 1);return w.missiles.filter(m => m.id === 'm1').length; };
  assert.equal(fly(true), 0);assert.equal(fly(false), 1);
 });
 test('every new word has its English', () => {
