@@ -29862,7 +29862,7 @@ function stowRoom(w, host, except = null) { return Math.max(0, host.info?.hangar
 // ---------- lying at a station (2026-12-27, docs/golan-gate-2026-12-27.md) ----------
 // A ship ordered to dock at a station whose hangars it does not go into lies at one of its berths (the profile's berths, C.mooringSeat): order.berth, the berth it is given; u.moored: {host, i, phase: 'in' | 'held' | 'out'} from the moment it is taken in tow until it is let go clear of the station.
 // Held, it is mended and supplied as a ship aboard is (C.dockResupplyStep), and the station's stores make good the craft it has lost. It stays in its group, sees, and fires.
-const MOOR = C.MOOR, unmoored = u => { delete u.moored;if (u.order?.berth != null) { u.order = {...u.order};delete u.order.berth;delete u.order.held; } };
+const MOOR = C.MOOR, unmoored = u => { const h = u.moored?.host;delete u.moored;if (u.order?.berth != null && (h == null || u.order.target === h)/* not the berth of another station it is ordered to next */) { u.order = {...u.order};delete u.order.berth;delete u.order.held; } };
 const mooringWorks = (h, i) => { const b = h.p.berths?.[i], k = (h.p.modules || []).findIndex(m => m.k === 'mooring' && m.part === b?.id);return !!b && (k < 0 || (h.mods?.[k] ?? 1) >= C.GATE.need); };
 // Where a ship on its way to a berth steers: the outer end of the way in; from behind the station, round it on a circle clear of the ships that lie there, each berth's at a height of its own.
 function mooringWay(w, h, u, m, seat) {
@@ -29915,7 +29915,7 @@ function mooringTick(w, dt) {
 }
 // Whether u can come in at hostId: into a hangar, or else to a berth ({ok, berth}).
 function dockCheck(w, id, hostId) {
- const r = dockInside(w, id, hostId), u = w.units.get(id), h = w.units.get(hostId);if (r.ok || r.base || !h.p.berths?.length) return r;const b = mooringFor(w, h, u);if (b) return {ok: true, berth: b.i};
+ const r = dockInside(w, id, hostId), u = w.units.get(id), h = w.units.get(hostId);if (r.ok || r.base || !h.p.berths?.length) return r;if (u.moored?.host === h.id) return {ok: true, berth: u.moored.i};const b = mooringFor(w, h, u);if (b) return {ok: true, berth: b.i};
  return {ok: false, why: u.p.len > h.p.len * 1.05 ? `${u.name}は大きすぎて${h.name}に係留できません` : `${h.name}の係留場所は空いていません`};
 }
 function dockInside(w, id, hostId) {

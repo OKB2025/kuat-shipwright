@@ -34,6 +34,7 @@ test('the dock order brings hurt Star Destroyers to its berths without a collisi
  assert.ok(u.every(x => x.moored?.phase === 'held' && x.order.held), u.map(x => x.moored?.phase).join());assert.ok(!said(w, /衝突/));assert.equal(R.mooringTaken(w, g).length, 3);
  for (const x of u) { const s = C.mooringSeat(g.p, g.p.berths[x.moored.i], x.p), at = C.dockLocalToWorld(g, s.at);near(Math.hypot(...at.map((v, i) => v - x.pos[i])), 0, 1); }
  for (let i = 0; i < 300 && u.some(x => C.dockNeed(x) > C.DOCK.full); i++) R.step(w, 1);assert.ok(u.every(x => C.dockNeed(x) <= C.DOCK.full));
+ const at = u[0].moored.i;assert.ok(R.orderDock(w, u[0].id, g.id).ok);assert.equal(u[0].order.berth, at, 'ordered again it keeps its berth');R.step(w, 1);assert.equal(u[0].moored.phase, 'held');
  R.orderUnit(w, u[0].id, {type: 'hold'});assert.equal(u[0].order.berth, undefined);for (let i = 0; i < 80 && u[0].moored; i++) R.step(w, 1);assert.equal(u[0].moored, undefined);assert.ok(Math.hypot(...u[0].pos.map((v, i) => v - g.pos[i])) > 2000);
  // the station lost: the others are adrift, free to move
  g.dead = true;R.step(w, 1);assert.ok(u.slice(1).every(x => !x.moored && x.order.type === 'group'));assert.ok(said(w, /係留が外れた/));
