@@ -65,3 +65,13 @@ test('touch, wheel, keys and the pad are all listened to, before the screens\' o
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(app,/for \(const k of \['pointerdown', 'wheel'\]\) document\.addEventListener\(k, e => helpOperate\(e\.target\), \{capture: true, passive: true\}\);/);
  assert.match(app,/document\.addEventListener\('keydown', e => \{[^\n]*helpOperate\(e\.target\); \}, true\);/);assert.match(app,/if \(\(ctx === 'pilot' \|\| ctx === 'spectate'\) && typeof helpOperate === 'function'\) helpOperate\(P\.cursorOver\(\) \|\| document\.activeElement\);/);
 });
+test('the design tutorial has a row of its own when folded and lies over the readouts when open',()=>{
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),css=fs.readFileSync(path.join(root,'js/design-ui.css'),'utf8');
+ assert.match(app,/document\.body\.classList\.toggle\('tut-min',!!tut\.min\)/);assert.match(app,/classList\.remove\('tut-on','tut-min'\)/);
+ const z=q=>+css.match(new RegExp(q+'\\{[^}]*z-index:(\\d+)'))[1];assert.ok(z('#tut')>z('\\.design-readouts')&&z('#tut')>z('#designInfoWindow')&&z('#tut')<z('#dock'));
+ assert.match(css,/body\.designer-ui\.tut-min #designInfoWindow\{top:9\dpx/);assert.match(css,/body\.designer-ui\.tut-min \.design-readouts\{top:92px/);
+});
+test('with the orders window over the view the line keeps clear of the ship\'s card; a map in place of the view does not hold it there',()=>{
+ const place=(orders,over3d,opsWin)=>run(`(()=>{const el={hidden:false,style:{top:''},classList:{contains:()=>false},getBoundingClientRect:()=>({left:60,right:300,height:36})},bar={left:60,right:400,top:6,bottom:84,width:340,height:78},q0=document.querySelector;try{document.querySelector=s=>s==='#vtut'?el:/th-bar/.test(s)?{getBoundingClientRect:()=>bar}:null;vtut.min=true;trial.on=true;Object.assign(voy,{orders:${orders},over3d:${over3d},opsWin:${opsWin}});helpPlace();}finally{document.querySelector=q0;vtut.min=trial.on=voy.orders=voy.over3d=voy.opsWin=false;}return el.style.top;})()`);
+ assert.equal(place(false,false,false),'90px');assert.equal(place(true,true,false),'90px');assert.equal(place(true,true,true),'');assert.equal(place(true,false,false),'');
+});

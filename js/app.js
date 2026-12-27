@@ -15152,7 +15152,7 @@ function tutStart(){
  if(had)toast('前の設計は「元に戻す」で戻せます');
  tutGo(0,true);
 }
-function tutStop(){tut.on=false;clearInterval(tut.timer);tut.timer=0;document.body.classList.remove('tut-on');$$('.tut-focus').forEach(e=>e.classList.remove('tut-focus'));const box=$('#tut');if(box)box.hidden=true;}
+function tutStop(){tut.on=false;clearInterval(tut.timer);tut.timer=0;document.body.classList.remove('tut-on','tut-min');$$('.tut-focus').forEach(e=>e.classList.remove('tut-focus'));const box=$('#tut');if(box)box.hidden=true;}
 function tutGo(i,first){
  tut.i=C.clamp(i,0,TUT_STEPS.length-1);const s=TUT_STEPS[tut.i];tut.phase=s.phase?.()??null;tut.full=false;
  const run=()=>{try{s.setup?.();}catch(e){console.error(e);}syncHud();renderPanel();requestDraw();tutRender();};
@@ -15169,7 +15169,7 @@ function tutRender(){
  if(!box){box=document.createElement('section');box.id='tut';box.className='tut';box.setAttribute('aria-label','チュートリアル');$('#viewport').appendChild(box);}
  if(!tut.on){box.hidden=true;return;}
  const s=TUT_STEPS[tut.i],done=!!s.done(),ready=!!ship?._geoProxy,last=tut.i===TUT_STEPS.length-1;
- box.hidden=false;box.classList.toggle('min',tut.min);box.classList.toggle('done',done&&!!s.auto);
+ box.hidden=false;box.classList.toggle('min',tut.min);document.body.classList.toggle('tut-min',!!tut.min);box.classList.toggle('done',done&&!!s.auto);
  if(tut.min){/* folded: what to do now, and what the step cannot go on without */
   box.innerHTML=helpPill('tut',`${tut.i+1}/${TUT_STEPS.length}`,s.title,done?'':s.auto&&ready?'画面をタップして置いてください。':'',done&&!!s.auto)+(s.extra&&s.extra.show()?`<button type="button" class="tut-pill tut-act" data-tut="extra">${esc(s.extra.label)}</button>`:'')+(done?`<button type="button" class="tut-pill tut-act" data-tut="${last?'close':'next'}">${last?'チュートリアルを終える':'次へ'}</button>`:'');tutDecorate();return;}
  box.innerHTML=`<div class="tut-head"><span class="tut-kicker">チュートリアル · 簡素なISDを作る</span><span class="tut-no">${tut.i+1}/${TUT_STEPS.length}</span><button type="button" class="tut-ic" data-tut="min" aria-label="小さくする">－</button><button type="button" class="tut-ic" data-tut="close" aria-label="チュートリアルを終える">×</button></div>
@@ -19524,7 +19524,7 @@ function helpPill(kind, no, title, hint, ok) {
 // The line stands under the view's own card at the top left (its height differs from screen to screen), clear of the battle's status line.
 function helpPlace() {
  const box = $('#vtut');if (!box || box.hidden || !vtut.min || box.classList.contains('vt-b')) return;let y = 0;
- if (trial.on && !voy.orders) {
+ if (trial.on && (!voy.orders || voy.over3d && !voy.opsWin)/* a map in place of the view hides its card */) {
   const a = box.getBoundingClientRect(), hit = q => q && q.width > 1 && q.height > 1 && q.left < a.right + 6 && q.right > a.left;
   for (const s of ['.th-bar', '[data-sp="records"]', '[data-sp="hyper"]', '[data-th="records"]']) { const q = $('#trialHud ' + s)?.getBoundingClientRect(); if (hit(q) && q.top < Math.max(y + a.height + 8, 60)) y = Math.max(y, q.bottom + 6); }
  }
