@@ -24532,7 +24532,7 @@ function strafeGasShare(w,s){if(s.ind?.length&&s.ind.some(q=>Number.isFinite(q.s
 function squadSystemsReturn(w,s,why) {
  s.returnReason=why;const wing=w.wings.get(s.wing);
  if(wing?.raid){recallRaid(w,wing);return;}
- if(s.state==='out'){s.state='return';s.ops=null;s.runOn=null;}
+ if(s.state==='out')sendHome(s);
 }
 // Called once by the world clock, including peaceful flight and hyperspace.
 function squadSystemsTick(w,dt) {
@@ -27061,6 +27061,8 @@ const WING_PHASE = {docked: '艦内', form: '発艦・集合', go: '進撃', run
 // 2026-12-03 (review of stage 3 b-2) a squadron in pieces on its run stays so only while its wing's order is still the strike on that ship: the
 // automatic orders (aiWing) change an order without touching the wing's phase, which stays 'run' or 'egress' under a patrol or an escort.
 function runStill(w, s) { const o = wingOrder(w, w.wings.get(s.wing)); return o?.type === 'strike' && o.target === s.indRun; }
+// A squadron sent home. 2026-12-27 one still going out by a mouth goes on to the end of its way first (squadHome): let go halfway, between its carrier's walls and with some of its craft not yet out, it flew into the hull.
+function sendHome(s) { s.state = 'return';if (s.ops?.k !== 'launch') s.ops = null;s.runOn = null; }
 function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
  const sq = [];for (const s of w.squads.values()) if (s.sys === sys) { if (s.state !== 'lost' && s.state !== 'stranded') sq.push(s); else if (s.ind || s.indRun) { indOff(s); }/* 2026-12-03 lost with its carrier while in pieces */ }
  if (!sq.length) return;
@@ -27091,7 +27093,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
    if (s.ops?.k === 'launch') launchStep(w, s, byId.get(s.ops.u));
   }
   const all = list.filter(s => s.state === 'out' && s.n > 0);
-  if (!active) { for (const s of all) { s.state = 'return'; s.ops = null; s.runOn = null;s.strafeT=null; } for (const s of list) s.wait = null;wing.attackRun=null;wing.ipOut=null;wing.ipDone=null; wing.phase = list.some(s => s.state === 'return') ? 'return' : 'docked'; continue; }
+  if (!active) { for (const s of all) { sendHome(s);s.strafeT=null; } for (const s of list) s.wait = null;wing.attackRun=null;wing.ipOut=null;wing.ipDone=null; wing.phase = list.some(s => s.state === 'return') ? 'return' : 'docked'; continue; }
   // v23 Launch: the wing's rearmed squadrons go out through the carrier's hatch mouths (launchSquad), as many as its
   // air control has room for; the rest wait aboard (管制容量待ち) until squadrons come home or are lost. Transports
   // (shuttles, landing craft) stay aboard in a fleet battle, as the order of battle says.
@@ -27107,7 +27109,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
   if (wing.phase === 'docked' || wing.phase === 'return') wing.phase = o.type === 'strike' ? 'go' : 'on';
   let goal = null, engageR = 0, tight = 1, runOn = null, fast = false;
   if (o.type === 'strike') {
-   const t = byId.get(o.target);if (!t || t.dead || t.side === wing.side) { for (const s of all) { s.state = 'return'; s.ops = null; s.runOn = null;s.strafeT=null; } wing.phase='return';wing.attackRun=null;wing.ipOut=null;wing.ipDone=null;continue; }
+   const t = byId.get(o.target);if (!t || t.dead || t.side === wing.side) { for (const s of all) { sendHome(s);s.strafeT=null; } wing.phase='return';wing.attackRun=null;wing.ipOut=null;wing.ipDone=null;continue; }
    if (wing.phase === 'on') wing.phase = 'go';
    for (const s of out) if (s.compAim) s.compAim = false;
    const ap = APPROACH[o.approach] || APPROACH.bow, ip = add(t.pos, shipToWorld(t, scale(ap, 12000 + t.p.len * .6))), c = wing.c || lead.pos;
@@ -27174,7 +27176,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
    else if (wing.phase === 'egress') { const r=wing.attackRun;goal=r?runExit(t,r):wing.egress||ip;wing.egress=goal;runOn=t;for(const s of out)s.strafeT=null;if (len(sub(goal,c))<1800||r&&(dot(sub(c,t.pos),r.dir)>r.extent+r.clear-1800||w.time>=r.egressUntil)) {
      // Every sortie has a departure: gun-only fighters return after two passes; armed craft return to rearm.
      const bomb = out.some(s => CRAFT[s.craft].role === 'bomber'), had = out.some(s => s.ord0 > 0), left = out.some(squadArmed);
-     if ((bomb || had) && !left||!had&&!bomb&&out.every(s=>(s.runs||0)>=2)) { for (const s of all) { s.state='return';s.ops=null;s.runOn=null;s.strafeT=null; }wing.phase='return';wing.attackRun=null;wing.ipOut=null;wing.ipDone=null;continue; }wing.phase='go';wing.attackRun=null;runOn=null; }
+     if ((bomb || had) && !left||!had&&!bomb&&out.every(s=>(s.runs||0)>=2)) { for (const s of all) { sendHome(s);s.strafeT=null; }wing.phase='return';wing.attackRun=null;wing.ipOut=null;wing.ipDone=null;continue; }wing.phase='go';wing.attackRun=null;runOn=null; }
    }
    engageR = out.every(s => CRAFT[s.craft].role === 'bomber') ? 0 : 3000;
   } else if (o.type === 'cap') { goal = o.point || home.pos; engageR = (o.radius || 15000) + 4000; }
@@ -27701,14 +27703,16 @@ function deckLaunch(w, u, s, k) {
  const t0 = Math.max(w.time + lead, q[best] || 0);q[best] = t0 + s.n * per;for (let i = sp.length; o && i < s.n; i++) sp.push(mine.length ? sp[(i - mine.length) % mine.length] : [...near.map(v => +v.toFixed(1)), o.turn ? 1 : 0]);
  s.lift = {k: 'launch', u: u.id, m: best, t0, per, n: s.n, at: w.time, bay: bi, up: mine.length, feed: rest / hand, ...(sp.length === s.n ? {sp} : {})/* too tall to stand there: it comes up and goes straight out */};s.wait = 'lift';return false;
 }
-function launchStep(w, s, u) { if (!u || !alive(u) || u.sys !== s.sys) { s.ops = null; return; } opsPlace(w, s, u); if (w.time >= s.ops.t1) s.ops = null; }
+function launchStep(w, s, u) { if (!u || !alive(u) || u.sys !== s.sys) { s.ops = null; return; } opsPlace(w, s, u); if (w.time < s.ops?.t1) return;
+ const m = s.ops && mouthsOf(u)[s.ops.m], way = m && mouthWay(u, m);s.ops = null;if (way) { s.h = shipToWorld(u, way.out);s.vel = add(s.vel, s.h, RULES.hatchV); }/* 2026-12-27 let go still on its way out of the gap, not at rest facing the far wall */ }
 // Where a squadron on a mouth's rails is, in its carrier's frame (it moves and turns with it): launching, out along the
 // mouth's normal to where it forms (RULES.exitD; where that is inside the hull, launchRail); holding, at the gate (stacked out behind others holding there);
 // landing, on the line in, at the middle of the craft still outside.
 function opsPlace(w, s, u) {
  const o = s.ops, m = mouthsOf(u)[o.m];if (!m) { s.ops = null; return; }requestHatch(w,u,m,o.m);
  const n = shipToWorld(u, m.n), at = add(u.pos, shipToWorld(u, m.p)), V = RULES.hatchV;
- const d = o.k === 'launch' ? clamp((w.time - o.t0) * V, 0, o.exit ?? RULES.exitD) : o.k === 'hold' ? RULES.gateD + 300 * (o.stack || 0) : clamp((o.t0 + (o.n - 1) / 2 * o.per - w.time) * V, 0, RULES.gateD + 300 * (o.stack || 0));
+ const d = o.k === 'launch' ? clamp((w.time - o.t0) * V, 0, o.exit ?? RULES.exitD) : o.k === 'hold' ? gateDist(u, m) + 300 * (o.stack || 0) : clamp((o.t0 + (o.n - 1) / 2 * o.per - w.time) * V, 0, gateDist(u, m) + 300 * (o.stack || 0));
+ if (mouthWay(u, m)) { s.pos = add(u.pos, shipToWorld(u, wayAt(u, m, d)));s.h = o.k === 'launch' ? n : scale(n, -1);/* level: the formation does not stand on end; each craft drawn turns its nose along the way */s.vel = [...(u.velocity || [0, 0, 0])];return; }
  s.pos = add(at, n, d);s.h = o.k === 'launch' ? n : scale(n, -1);s.vel = [...(u.velocity || [0, 0, 0])];
  if (o.k === 'launch' && o.off) { const L = Math.hypot(o.exit, o.off), k = clamp((w.time - o.t0) * V / L, 0, 1); s.pos = add(add(at, n, o.exit * k), shipToWorld(u, [0, o.off * k, 0])); s.h = norm(add(scale(n, o.exit), shipToWorld(u, [0, o.off, 0]))); }/* 2026-12-03 a slanted rail out of a recess (launchRail) */
 }
@@ -27720,7 +27724,44 @@ function opsPlace(w, s, u) {
 // ours): on along the normal until it is clear (exit: the rail's length), or slanting along the hull's vertical to just outside the
 // nearer of its top and bottom there (off: metres up, reached in proportion along the rail; out of the door and down out of the bay).
 // A rail whose end is clear is as it was.
+// 2026-12-27 (user「発艦も直す」, docs/launch-way-2026-12-27.md) A mouth that looks at another part of its own ship — the Lucrehulk's 14, which open into the gap between its arms or into the ring around its core — has
+// no straight way out: the line along its normal ends in the far wall. A squadron let go in that gap at rest had to find its own way out and flew into the arms, and the gate it came home to (RULES.gateD out along the
+// normal) lay inside the hull or in the ring. Its way then turns up or down, whichever is shorter, where the gap is wide enough, and ends clear of what stands around it; craft go out and come in along it.
+// {pts: the way in the ship's frame, at: metres along it at each, L: its length, out: the way it goes on}, or null for a mouth with a clear view (as before).
+const WAY = {wall: 1.5/* ★ × RULES.hullM: the distance it keeps from the walls where the gap allows */, least: 40/* ★ m: a gap narrower than this is no way out */, bend: 120/* ★ m: the turn's radius */}, WAYS = new WeakMap();
+function mouthWay(u, m) {
+ const b = wayMouth(u, m), of = u.p.hf || u.p/* the height field, which the units of one type share */, c = WAYS.get(b);if (c && c.of === of) return c.way;const way = mouthWayOut(C.hullShape(u.p), b);WAYS.set(b, {of, way});return way;
+}
+// The mouth as it is built: vehicles that take up part of the opening (gunMouths) do not change the way craft are already on.
+const wayMouth = (u, m) => { const g = u._hatchCut, i = g ? g.list.indexOf(m) : -1;return i >= 0 ? g.of[i] : m; };
+function mouthWayOut(sh, m) {
+ const n = m.n, M = RULES.hullM, on = d => add(m.p, n, d), inside = d => { const e = on(d);return inHullTB(C.hullTB(sh, e, M * .5), e, M * .5); };if (Math.abs(n[1]) > .7) return null;
+ const dx = 2 * sh.hx / sh.nx, dz = 2 * sh.hz / sh.nz;let from = 20, wall = null, last = 0;while (from < RULES.exitD + Math.max(dx, dz)/* a mouth's own wall fills its cells of the height field */ && inside(from)) from += 20;for (let d = from; d <= 2 * sh.R; d += 20) if (inside(d)) { last = d;if (wall == null) wall = d; }
+ if (wall == null || inside(RULES.exitD) && last < RULES.gateD) return null;/* a recess with a clear view past its lip (the Imperial I's main hangar): launchRail slants out of it */
+ // the columns of the hull around a place: how near the nearest is (up to `far`), and how high and low those within `far` reach
+ const look = (e, far) => { let near = far, top = -Infinity, bot = Infinity;const span = (v, h, d, k) => [Math.max(0, Math.floor((v - far + h) / d)), Math.min(k - 1, Math.floor((v + far + h) / d))], [i0, i1] = span(e[0], sh.hx, dx, sh.nx), [j0, j1] = span(e[2], sh.hz, dz, sh.nz);
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i * sh.nz + j;if (!(sh.top[k] >= sh.bot[k])) continue;const gx = Math.max(0, Math.abs(e[0] + sh.hx - (i + .5) * dx) - dx / 2), gz = Math.max(0, Math.abs(e[2] + sh.hz - (j + .5) * dz) - dz / 2), g = hyp(gx, gz);if (g > far) continue;near = Math.min(near, g);top = Math.max(top, sh.top[k]);bot = Math.min(bot, sh.bot[k]); }return {near, top, bot}; };
+ const far = M * WAY.wall;let a = 0, room = WAY.least;for (let d = from; d < wall; d += 10) { const g = look(on(d), far).near;if (g > room + 1e-9) { room = g;a = d; }if (room >= far) break; }if (!a) return null;
+ const q = on(a), h = look(q, 2 * M), up = h.top + M + 10 - q[1], down = q[1] - h.bot + M + 10, s = up <= down ? 1 : -1, Y = Math.max(0, Math.min(up, down)), r = Math.min(WAY.bend, a, Y);if (!(Y > 0)) return null;
+ const pts = [[...m.p]];for (let i = 0; i <= 6; i++) { const b = i / 6 * Math.PI / 2;pts.push(add(add(q, n, r * (Math.sin(b) - 1)), [0, s, 0], r * (1 - Math.cos(b)))); }pts.push(add(q, [0, s, 0], Y));
+ const at = [0];for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + len(sub(pts[i], pts[i - 1])));return {pts, at, L: at[at.length - 1], out: [0, s, 0]};
+}
+// Where a craft is d metres out of a mouth, in the ship's frame.
+function wayAt(u, m, d) {
+ const w = mouthWay(u, m);if (!w || d <= 0) return add(m.p, m.n, d);if (d >= w.L) return add(w.pts[w.pts.length - 1], w.out, d - w.L);
+ let i = 1;while (w.at[i] < d) i++;const q = add(w.pts[i - 1], sub(w.pts[i], w.pts[i - 1]), (d - w.at[i - 1]) / Math.max(1e-9, w.at[i] - w.at[i - 1])), b = wayMouth(u, m);
+ return b === m ? q : add(q, sub(m.p, b.p), 1 - d / w.L);/* from the part of the opening vehicles leave free */
+}
+// Whether a carrier stands between a squadron and the gate of a mouth m (both in the world): its hull, or a gap in it that the way there would lead down or up through.
+function hullBetween(u, m, a, b) {
+ const sh = C.hullShape(u.p), M = RULES.hullM * .5, x = {u, c: Math.cos(u.yaw || 0), s: Math.sin(u.yaw || 0)}, d = sub(b, a), L = len(d), near = Math.min(L, 2 * sh.R + RULES.gateD), n = Math.max(1, Math.ceil(near / 40));if (!(L > 1)) return false;
+ {const p = hullL(x, a), q = hullL(x, b), k = (m.p[1] - p[1]) / (q[1] - p[1]);if (k > 0 && k < 1 && Math.abs(p[0] + (q[0] - p[0]) * k) < sh.hx + RULES.hullM && Math.abs(p[2] + (q[2] - p[2]) * k) < sh.hz + RULES.hullM) return true;}
+ for (let i = 0; i < n; i++) { const l = hullL(x, add(b, d, -near * i / n / L));if (inHullTB(C.hullTB(sh, l, M), l, M)) return true; }return false;
+}
+// How far out of a mouth a squadron coming home lines up: RULES.gateD, or the end of its way where that is farther.
+const gateDist = (u, m) => Math.max(RULES.gateD, mouthWay(u, m)?.L || 0);
 function launchRail(u, m) {
+ const way = mouthWay(u, m);if (way) return {exit: way.L, off: 0};
  const sh = C.hullShape(u.p), M = RULES.hullM * .5, inside = e => { const tb = C.hullTB(sh, e, M); return inHullTB(tb, e, M) ? tb : null; }, e0 = add(m.p, m.n, RULES.exitD), tb = inside(e0);
  if (!tb) return {exit: RULES.exitD, off: 0};
  const off = (e0[1] >= (tb[0] + tb[1]) / 2 ? tb[0] + M : tb[1] - M) - e0[1];let ray = Infinity;
@@ -27756,9 +27797,9 @@ function squadHome(w, s, u, dt, k = 1) {
  // final departure can split aboard and airborne aircraft by their IDs.
  deckSettle(w,u);if(s.ops?.k==='launch'&&s.ops.u===u.id){launchStep(w,s,u);return;}
  if (s.ops?.k === 'land') { opsPlace(w, s, u); if (w.time >= s.ops.t1) dockSquad(w, s, u); return; }
- const c = CRAFT[s.craft], now = mouthsOf(u), shut = hatchShut(u, s.craft)/* 2026-12-27 vehicles stand in every hatch it passes: it waits at the gate until they are out of the way */, ms = shut ? builtMouths(u) : now, q = u.mq || (u.mq = []), fit = ms.some(m => fitsMouth(c, m)), gateOf = m => add(add(u.pos, shipToWorld(u, m.p)), shipToWorld(u, m.n), RULES.gateD);
+ const c = CRAFT[s.craft], now = mouthsOf(u), shut = hatchShut(u, s.craft)/* 2026-12-27 vehicles stand in every hatch it passes: it waits at the gate until they are out of the way */, ms = shut ? builtMouths(u) : now, q = u.mq || (u.mq = []), fit = ms.some(m => fitsMouth(c, m)), gateOf = m => add(u.pos, shipToWorld(u, wayAt(u, m, gateDist(u, m))));
  if (s.landM != null && !shut && ms[s.landM] && !hatchTakes(u, s.craft, s.landM) && s.ops?.k !== 'land') { s.landM = null;if (s.ops?.k === 'hold') s.ops = null; }/* 2026-12-27 vehicles stand in the way of that one now */
- if (s.landM == null || !ms[s.landM]) { let bt = Infinity;ms.forEach((m, i) => { if (fit && !fitsMouth(c, m) || !shut && !hatchTakes(u, s.craft, i)) return; const t = Math.max(len(sub(gateOf(m), s.pos)) / Math.max(100, c.speed), (q[i] || 0) - w.time) + s.n * c.size / Math.max(.02, m.r * k); if (t < bt) { bt = t; s.landM = i; } }); }
+ if (s.landM == null || !ms[s.landM]) { let bt = Infinity;const behind = ms.some(m => mouthWay(u, m))/* 2026-12-27 its gates lie above and below it: one that its own hull hides from the squadron only where there is no other */;ms.forEach((m, i) => { if (fit && !fitsMouth(c, m) || !shut && !hatchTakes(u, s.craft, i)) return; const t = (behind && hullBetween(u, m, s.pos, gateOf(m)) ? 1e6 : 0) + Math.max(len(sub(gateOf(m), s.pos)) / Math.max(100, c.speed), (q[i] || 0) - w.time) + s.n * c.size / Math.max(.02, m.r * k); if (t < bt) { bt = t; s.landM = i; } }); }
  const i = s.landM ?? 0, m = ms[i];
  if (!s.ops && len(sub(gateOf(m), add(s.pos, u.velocity || [0, 0, 0], dt))) > 300/* (physics review) the gate has the carrier's step already: judged where the carrier carries the squad */) { squadRecover(w, s, u, gateOf(m), dt)/* 2026-12-16 J12-c-0 第4弾: brake by thrust against the carrier, the tractor beam's capture (squadRecover); stowed, the deployed top speed (c.speed) is no limit */; return; }
  s.recoverTow = null;s.recoverNear = null;
@@ -27766,7 +27807,7 @@ function squadHome(w, s, u, dt, k = 1) {
  if (!s.ops) { let n = 0;for (const id of u.squads) { const x = w.squads.get(id); if (x && x !== s && x.ops?.k === 'hold' && x.ops.m === i) n++; } s.ops = {k: 'hold', u: u.id, m: i, stack: n}; }
  if (shut) { opsPlace(w, s, u);return; }deckReserve(w, s, u, i, k);/* 2026-12-27 its places are made ready while it waits */
  if ((q[i] || 0) > w.time || m.sl && mouthOpen(u,m,i) < .999) { opsPlace(w, s, u); return; }
- const per = c.size / Math.max(.02, m.r * k), set = deckLand(w, s, u, i, per, k);if (!set) { opsPlace(w, s, u); return; }const t0 = w.time + (RULES.gateD + 300 * (s.ops.stack || 0)) / RULES.hatchV;q[i] = t0 + s.n * set.per;
+ const per = c.size / Math.max(.02, m.r * k), set = deckLand(w, s, u, i, per, k);if (!set) { opsPlace(w, s, u); return; }const t0 = w.time + (gateDist(u, m) + 300 * (s.ops.stack || 0)) / RULES.hatchV;q[i] = t0 + s.n * set.per;
  s.ops = {k: 'land', u: u.id, m: i, t0, per: set.per, n: s.n, stack: s.ops.stack || 0, ...(set.sp ? {bay: set.bay, up: set.up, sp: set.sp} : {}), t1: t0 + (s.n - 1) * set.per + (set.t ?? (m.d || 10) / RULES.hatchV)};if (set.keep) for (const x of set.keep) x.row.sl[x.k].t = -1e9;/* they come in by the mouth, not up through the deck */opsPlace(w, s, u);
 }
 // 2026-12-27 The places a squadron lands on: kept for it from when it is at the gate (s.ops.bay, on the board). While others stand on them they are taken below first, at the feed's rate, and it waits at the gate until then (s.ops.rdy).
@@ -28063,7 +28104,7 @@ function craftIdle(w, dt) {
   if (s.ind) squadRejoin(s);/* 2026-12-03 the battle ended with it in pieces (its target or the last enemy lost): one formation for the way home */
   if (s.state === 'stranded') { craftLostBehind(w, s, s.sys); continue; }
   if (s.raid && s.state === 'out' && w.wings.get(s.wing)?.raid?.phase === 'launch') continue;   // v23 forming up for a cross-system strike (raidTick)
-  if (s.state === 'out') { s.state = 'return'; s.ops = null; s.runOn = null; } if (s.state !== 'return') continue;
+  if (s.state === 'out') sendHome(s);if (s.state !== 'return') continue;
   if (!hs.has(s.sys)) hs.set(s.sys, hullsFor(w, s.sys));HULLS = hs.get(s.sys);
   if (s.drive) C.shieldStowUpdate(s.drive, squadStowDetected(w, s));/* 2026-12-16 J12-c-0 第4弾 (user「小型機の速度が過去の式で制限されてない？」): out of battle too, a craft stows its shield as a ship does */
   if (s.raid || s.follow) {if(s.hyperPreparing)squadHyperspaceAdvance(w,s,s.hyperRoute,dt);else steer(s, add(s.pos, scale(s.h, 5000)), sqHomeSpeed(s), dt); continue; }   // raiders and retreating craft clear out before their own jump
@@ -29131,7 +29172,7 @@ function squadDepartureStop(w, side, sys, squads, next) {
 }
 function raidAbort(w, wing, text) {
  const r = wing.raid;wing.raid = null;let out = false;
- for (const id of r?.squads || []) { const s = w.squads.get(id); if (!s) continue;finishSquadHyperspacePreparation(s); s.raid = null; s.wait = null; if (s.state === 'out') { s.state = 'return'; s.ops = null; out = true; } }
+ for (const id of r?.squads || []) { const s = w.squads.get(id); if (!s) continue;finishSquadHyperspacePreparation(s); s.raid = null; s.wait = null; if (s.state === 'out') { sendHome(s); out = true; } }
  wing.phase = out ? 'return' : 'docked';if (text) event(w, text, {side: wing.side, sys: r?.from});
 }
 // The leg-by-leg timing of a jump (as a group's transit).
@@ -29650,7 +29691,7 @@ return {exampleCraftKeys, registerDesignVehicle, landingCraftFor, craftKeyNow, s
  detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
  orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, registerPlannedCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
  squadFireArc,sceneOf,squadLaserEnergy,squadWeaponEnergy,strafeLand,STRAFE_LAND,strafeGasShare,runAim,craftLaserArcs,ctgFormationInfo,steer,squadPropulsion,craftPowerOf,
- craftFormation, AIR_FIGHT, squadPlaces, launchRail, defaultAir, troopRoom, defaultGround, makeRegiment, regimentTotals, fleetGroundRows, airTotals, airWingPeople, battleTick, sectorGal, sideBearing, sideStarts,
+ craftFormation, AIR_FIGHT, squadPlaces, launchRail, mouthWay, wayAt, gateDist, defaultAir, troopRoom, defaultGround, makeRegiment, regimentTotals, fleetGroundRows, airTotals, airWingPeople, battleTick, sectorGal, sideBearing, sideStarts,
  squadPlaces, JOIN, sysPlanet, wingHyper, raidCheck, orderRaid, recallRaid, raidMapPos, followMapPos, CRAFT_HYPER, wingOrder, airCtlOf, airCtlCap, airCtlUsed, deckStand, launchSquad, deckBoard, deckBaysOf, deckCount, deckParked, lifting, builtMouths, hatchKinds, hatchOpenings, hatchInfo, hatchDesign, orderHatch, hatchTime, hatchMoves, hatchGunTick, hatchStruck, hatchBefore, hatchFaces, hatchDrop, aiHatch, HATCH_WHY, squadHome, shipToWorld, mouthOpen, opsDone, mouthsOf, opsDone, runGoal, groundHooks, logEvent: event, SIEGE, SIEGE_REASONS, normalizeSiege, siegeInfo, seenStrength};
 })();
 
