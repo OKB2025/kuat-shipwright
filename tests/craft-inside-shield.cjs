@@ -54,8 +54,10 @@ test('a ship with no field up: a craft strikes it from anywhere, as before (regr
 test('the field stops only a bolt whose line meets the hull: the hit area stays the hull (physics review 2026-11-16)',()=>{
  run(cut('function shellHitPoint(','// A bolt bursting on a shield'));
  // 2026-12-04 test code changed: shellHitPoint takes the shell's half-axes (Core's shieldShellSemi) beside the hull's; the same shell (×1.2+20)
- const hit=run('shellHitPoint([0,0,0],I,[500,100,200],[620,140,260],[2000,0,0],[0,0,0])');assert.ok(Math.abs(hit.shell[0]-620)<1e-9&&Math.abs(hit.hull[0]-500)<1e-9);
- assert.equal(run('shellHitPoint([0,0,0],I,[500,100,200],[620,140,260],[2000,130,0],[0,130,0])'),null,'through the shell above the hull: no hit');
+ // 2026-12-26 test code changed (#231): it takes the ship and goes by its faces (Core's hullLineMeets); this one has none and is the ellipsoid of the same half-axes as before.
+ run('var hullU={p:{len:1000,height:200,width:400}}');run(cut('function hullSegmentHit(','\n'));
+ const hit=run('shellHitPoint(hullU,[0,0,0],I,[620,140,260],[2000,0,0],[0,0,0])');assert.ok(Math.abs(hit.shell[0]-620)<1e-9&&Math.abs(hit.hull[0]-500)<1e-9);
+ assert.equal(run('shellHitPoint(hullU,[0,0,0],I,[620,140,260],[2000,130,0],[0,130,0])'),null,'through the shell above the hull: no hit');
 });
 test('the shell itself is not drawn: no glow over the whole field',()=>{assert.ok(!/trialShellPoints|spaceShellFlash/.test(app));assert.match(app,/function spaceShieldBurst\(pos,vel,size,ion\)/);});
 test('fleet and RTS: a craft attack from inside the field acts on the ship directly, ion guns included',()=>{

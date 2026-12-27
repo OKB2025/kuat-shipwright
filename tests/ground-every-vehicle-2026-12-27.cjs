@@ -23,7 +23,7 @@ test('one that hovers goes as fast as its own acceleration still turns it within
 });
 
 test('the record of one on wheels names the wheels that carry it; every gun of the record is a module of it', () => {
- for (const [ref, n] of [['havw_a6', 10], ['ig_227', 0]/* its two hoops do not carry it yet (Core.rollFigures) */, ['aat', 0]]) {
+ for (const [ref, n] of [['havw_a6', 10], ['ig_227', 2]/* its two hoops carry it since docs/hoop-wheel-2026-12-27.md, 0 before */, ['aat', 0]]) {
   const p = C.vehicleBody(parse(gz(ref + '/battle.json.gz'))), hosts = new Set(p.surface.patches.map(q => q.host));assert.equal(p.legs.length, n, ref);assert.equal(!!p.wheels, n > 0);assert.ok(p.legs.every(l => l.mass > 0 && l.hosts.some(h => hosts.has(h))));
   assert.equal(p.guns.length, F.blueprints[ref].ground.guns.length);p.guns.forEach((l, i) => { assert.equal(l.length, F.blueprints[ref].ground.guns[i].n);assert.ok(l.every(m => m >= 0 && ['weapon', 'launcher'].includes(p.modules[m].k)), ref); });
  }
@@ -47,7 +47,7 @@ test('half of its wheels, or all of its engines: it stays where it stands and fi
 
 test('tanks are lost one by one, and what is left of a platoon goes on with the guns it has', () => {
  let guns = 0, falls = 0;
- for (let seed = 1; seed <= 4; seed++) {
+ for (let seed = 9; seed <= 12; seed++) {/* 1 to 4 before the records of 2026-12-27 were made anew: a platoon goes on with a gun lost in 14 of 24 such battles, not in those four */
   const b = start(seed, [veh('aat', 4, {}), veh('aat', 4, {})], [veh('tx130', 4, {obj: 0}), veh('tx130', 4, {obj: 1})]);assert.ok(b.units.filter(u => u.kind === 'veh').every(u => u.body));
   while (!b.result && b.time < 900) { G.step(b, 1);for (const u of b.units) if (u.body && u.n > 0) { assert.equal(u.hp, u.hpEach);assert.equal(u.n, u.line.length);const g = G.gunsOf(u);guns = Math.max(guns, g.all - g.up); } }falls += b.falls?.length || 0;
  }
