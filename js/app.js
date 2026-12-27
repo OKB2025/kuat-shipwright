@@ -15459,7 +15459,7 @@ function repriceCraftDesign(design){
  const key=R.registerDesignCraft(design);if(VOY_PRICE_JOBS.has(key))return VOY_PRICE_JOBS.get(key);
  const job=YardEngineClient.request('craftPrice',{design:design.blueprint}).then(({price})=>{
   if(!price||price.version!==version||!Number.isFinite(price.build))throw new Error('invalid craft price');
-  return C.cleanDesignCraft({...design,craft:{...design.craft,cost:price.build,costBy:price.costBy,crew:price.crewCount,priceVersion:version}});
+  return C.cleanDesignCraft({...design,craft:{...design.craft,cost:price.build,costBy:price.costBy,crew:price.crewCount,priceVersion:version,...(price.olderSolids?{olderSolids:true}:{})}});
  }).catch(e=>{VOY_PRICE_JOBS.delete(key);throw e;});VOY_PRICE_JOBS.set(key,job);return job;
 }
 function voyCraftPriceStatus(){
