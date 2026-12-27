@@ -46,7 +46,7 @@ function battleRaw(C,key,blueprint,ready){
 function vehicleRecords(root,keys,{ground=false,battle=false}){
  const manifest=F.readManifest(root),{C}=G.loadRuntime(root),all=Object.keys(manifest.ships).filter(k=>manifest.ships[k].listing?.vehicle),done=[];
  for(const key of keys)if(!all.includes(key))throw Error('Not a bundled vehicle: '+key);
- for(const key of keys.length?keys:all){const blueprint=JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(root,F.designPath(key)))));done.push([key,{...(ground?{groundRaw:groundRaw(C,blueprint)}:{}),...(battle?{battleRaw:battleRaw(C,key,blueprint)}:{})}]);}
+ for(const key of keys.length?keys:all){const blueprint=JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(root,F.designPath(key)))));done.push([key,{...(ground?{groundRaw:groundRaw(C,blueprint)}:{}),...(battle?{battleRaw:battleRaw(C,key,blueprint)}:{})}]);G.solidsSound(C,key);}
  for(const [key,raws] of done){const r=F.storeShip(root,manifest,key,raws);console.log(`${key.padEnd(14)} ground ${r.ground||'-'} battle ${r.battle||'-'}`);}
  F.writeManifest(root,manifest);F.assemble(root);
 }
@@ -97,7 +97,7 @@ function worker(root,key,out){
   fs.writeFileSync(path.join(out,key+'.craft.json'),JSON.stringify({...figures,blueprintSha256:F.sha(F.stable(blueprint))}));}
  if(vehicle){fs.writeFileSync(path.join(out,key+'.ground.json'),groundRaw(C,blueprint,loadedStats()));fs.writeFileSync(path.join(out,key+'.battle.json'),battleRaw(C,key,blueprint,loadedStats()));}
  if(G.stable(sources)!==G.stable(G.sourceHashes(root)))throw Error('Model sources changed while building '+key);
- if(C.solidFault())throw Error('The library for solids failed while building '+key+': its figures come from the older calculation');
+ G.solidsSound(C,key);
  fs.writeFileSync(path.join(out,key+'.blueprint.json'),JSON.stringify(blueprint));
  fs.writeFileSync(path.join(out,key+'.row.json'),JSON.stringify({entry,sources}));
  if(prepared)fs.writeFileSync(path.join(out,key+'.prepared.json'),JSON.stringify(prepared,E.preparedReplacer));
