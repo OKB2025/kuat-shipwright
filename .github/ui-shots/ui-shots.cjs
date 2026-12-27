@@ -9,7 +9,7 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
  const open=async(size='land',store={})=>{
   const desk=size==='desk',context=await browser.newContext({viewport:SIZE[size],deviceScaleFactor:desk?1:1.5,isMobile:!desk,hasTouch:!desk,locale:'ja-JP'}),page=await context.newPage();
   await page.addInitScript(({size,store})=>{for(const [k,v] of Object.entries(store))try{if(localStorage.getItem(k)==null)localStorage.setItem(k,v);}catch(e){}
-   const css=size==='land'?':root{--sa-left:62px;--sa-right:62px;--sa-top:0px;--sa-bottom:20px}':size==='port'?':root{--sa-top:62px;--sa-bottom:34px;--sa-left:0px;--sa-right:0px} html.ks-rot{--sa-left:62px;--sa-right:34px;--sa-top:0px;--sa-bottom:0px}':'';
+   const css=size==='land'?'html:root{--sa-left:62px!important;--sa-right:62px!important;--sa-top:0px!important;--sa-bottom:20px!important}':size==='port'?'html:root{--sa-top:62px!important;--sa-bottom:34px!important;--sa-left:0px!important;--sa-right:0px!important} html:root.ks-rot{--sa-left:62px!important;--sa-right:34px!important;--sa-top:0px!important;--sa-bottom:0px!important}':'';
    addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent=css+(size==='land'?'':'');document.head.appendChild(s);});},{size,store});
   page.on('pageerror',e=>say('PAGEERROR',e.message.slice(0,300)));
   await page.goto(url);
@@ -44,6 +44,7 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
    const d=await open('port');
    await d.step('design-tutorial',async()=>{await d.js(()=>{__yard.title.show();document.querySelector('[data-title-mode="top"]').click();});await d.click('[data-title-mode="sandbox"]');await d.click('[data-title-mode="design"]');await d.click('[data-tut="start"]');await d.wait(9000);await d.shot('20-design-tutorial');await d.js(()=>document.querySelector('#tut [data-tut="next"]').click());await d.wait(2500);await d.shot('21-design-tutorial-2');await d.tap(200,420);await d.wait(1500);await d.shot('22-design-tutorial-field-touched');});
    await d.context.close();
+   const g=await open('land');await g.step('ground',async()=>{await g.js(()=>{__yard.title.show();document.querySelector('[data-title-mode="top"]').click();});await g.click('[data-title-mode="sandbox"]');await g.click('[data-gnd="drill"]');await g.wait(3000);await g.js(()=>[...document.querySelectorAll('#gndView button')].find(e=>/始める/.test(e.textContent))?.click());await g.settle();await g.shot('30-ground');await g.tap(300,250);await g.wait(700);await g.shot('31-ground-field-touched');});await g.context.close();
   },
   async helpdesk(){const q=await open('desk');
    await q.step('fleet-tutorial',async()=>{await q.js(()=>{__yard.title.show();document.querySelector('[data-title-mode="top"]').click();});await q.click('[data-title-mode="sandbox"]');await q.click('[data-title-mode="voyage"]');await q.click('[data-vtut="start"]');await q.until(()=>{const b=document.querySelector('#vtut');return b&&!b.hidden;},240000);await q.settle();await q.shot('01-fleet-tutorial');await q.tap(900,420);await q.shot('02-fleet-tutorial-touched');});
@@ -73,7 +74,7 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
    await q.step('menu',async()=>{await q.click('#btnMenu',5000);await q.wait(1200);await q.shot(s+'-03-menu');});
    await q.context.close();}},
   async trial(){const q=await open('land');
-   await q.step('trial',async()=>{await q.js(()=>__yard.openExample('dreadnaught_vwing'));await q.until(()=>__yard.ship&&__yard.stats,240000);await q.wait(4000);await q.js(()=>__yard.trialStart({}));await q.wait(12000);await q.shot('01-trial');await q.audit('trial');});
+   await q.step('trial',async()=>{await q.js(()=>__yard.openExample('dreadnaught_vwing'));await q.until(()=>__yard.ship&&__yard.stats,240000);await q.wait(4000);await q.js(()=>{__yard.title.hide();return __yard.trialStart({});});await q.settle();await q.wait(4000);await q.shot('01-trial');await q.audit('trial');});
    await q.context.close();
    for(const s of ['port','land']){const g=await open(s);await g.step('ground',async()=>{await g.js(()=>{__yard.title.show();document.querySelector('[data-title-mode="top"]').click();});await g.click('[data-title-mode="sandbox"]');await g.click('[data-gnd="drill"]');await g.wait(4000);await g.shot(s+'-10-ground-setup');await g.audit('ground setup');const go=await g.js(()=>{const b=[...document.querySelectorAll('#gndView button')].map(e=>[...e.attributes].filter(a=>a.name.startsWith('data-')).map(a=>a.name+'='+a.value).join(',')+' '+e.textContent.trim().slice(0,20));return b;});say('BUTTONS',JSON.stringify(go));await g.js(()=>{const b=[...document.querySelectorAll('#gndView button')].find(e=>/開始|始める|降下/.test(e.textContent)&&e.getClientRects().length);b?.click();});await g.wait(25000);await g.shot(s+'-11-ground');await g.audit('ground');});await g.context.close();}}
  };
