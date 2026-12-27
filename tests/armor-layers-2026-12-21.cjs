@@ -41,9 +41,9 @@ test('a design without a shield shows the top speed it fights with',()=>{
  near(C.statsShieldShare(S),10*S.power/1e25,1e-9);near(C.statsShieldShare(S),C.deployedShieldShare({p}),1e-9);
 });
 test('an old-type engine\'s rated thrust is its own in the reactor supply too',()=>{
- const p=data.designs.dreadnaught.p;assert.equal(p.propulsion.engines[0].driveProfileId,'old');
+ const p=data.designs.dreadnaught.p;assert.equal(p.propulsion.engines[0].driveProfileId,'gen1')/* 2026-12-27 (expectation changed, user「加速も変える」, 「世代のまま遅くする」, docs/ship-generations-2026-12-27.md): was 'old', whose thrust generation 1 has */;
  const rated=q=>C.reactorSupplyProfile(q,true).propulsion.engines.reduce((n,e)=>n+e.ratedThrustN,0),std={...p,propulsion:{...p.propulsion,engines:p.propulsion.engines.map(e=>({...e,driveProfileId:'standard'})),cores:p.propulsion.cores?.map(e=>({...e,driveProfileId:'standard'}))}};
- near(rated(p)/rated(std),.7,1e-9);
+ near(rated(p)/rated(std),.7,1e-9);const old={...p,propulsion:{...p.propulsion,engines:p.propulsion.engines.map(e=>({...e,driveProfileId:'old'})),cores:p.propulsion.cores?.map(e=>({...e,driveProfileId:'old'}))}};near(rated(old)/rated(std),.7,1e-9);
 });
 test('the planned load the design\'s mass holds is not added again when the ship carries it',()=>{
  const plain=x=>JSON.parse(JSON.stringify(x)),design=plain(data.designs.imperial),T=design.p.plannedLoadT;assert.ok(T>0,'the bundled Imperial-class plans a load');
