@@ -119,7 +119,7 @@ test('in a siege one that loses a leg before its platoon is down stays behind, t
  try {
   R.groundHooks.land = () => ({kind: 6, land: FLAT});
   for (const seed of [3, 4, 5]) {
-   const ground = [R.makeRegiment('empire', '第1連隊')], fleet = l => ({ctgs: l.length ? [{name: '艦隊', tgs: [{name: '群', ships: l}]}] : []}), w = R.createWorld({region: 'kuat', seed, designs: [design('procursator')], siege: {attacker: 0, fort: 3}, sides: [{faction: 'empire'}, {faction: 'cis'}], fleets: [fleet([{design: 'procursator', name: '甲', air: [{craft: R.exampleCraftKeys.walker_landing_craft, n: 6}], ground, troops: 0, landers: []}]), fleet([])]});
+   const ground = [R.makeRegiment('empire', '第1連隊')], fleet = l => ({ctgs: l.length ? [{name: '艦隊', tgs: [{name: '群', ships: l}]}] : []}), w = R.createWorld({region: 'kuat', seed, designs: [design('procursator')], siege: {attacker: 0, fort: 3}, sides: [{faction: 'empire'}, {faction: 'cis'}], fleets: [fleet([{design: 'procursator', name: '甲', air: [{craft: R.exampleCraftKeys.walker_landing_craft, n: 4}/* 2026-12-27 (6 before) an AT-AT has its craft to itself: with four craft the AT-STs come in the next wave, when the way is clear, and not one by one before the guns */], ground, troops: 0, landers: []}]), fleet([])]});
    for (const u of w.units.values()) delete u.warp;const g = [...w.groups.values()].find(g => g.side === 0), of = () => cars([...w.units.values()].filter(u => u.side === 0).flatMap(u => u.ground || [])), before = of(), r = G.orderLanding(w, g.id);assert.ok(r.ok, r.why);const b = r.landing.b, marked = new Map();assert.ok(b.built.size === 2 && b.units.some(u => u.body && u.pending > 0));
    for (let t = 0; t < 4500 && !b.result; t++) {
     w.time += 1;R.groundHooks.landing(w, 1);

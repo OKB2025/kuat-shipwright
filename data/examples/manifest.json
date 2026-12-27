@@ -1015,7 +1015,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "64862cad9957a4f60d3a49f61f00c5a7fdb0ef35a47ccc2ac3b939e256327ccb"
+    "sha256": "5338d7a26d95c6db64102c931abf2405394491f16bdc295a72bc427cd549b445"
    }
   },
   "laat_i_gunship": {
@@ -1431,7 +1431,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "c853db92b8348ca4e59d1c3257467ff88a45ad97c5115c3672ecc0edaff56413"
+    "sha256": "982994b41e5cb18c019e89da59bac0855a9f97528d1b65a8f8d5b23c1700a88f"
    }
   },
   "tie_avenger_prototype": {
@@ -1699,7 +1699,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "9b9c289a950dcbfd7453582ded6c55c1cf7d62d493f2fffcea133f81f42f66d8"
+    "sha256": "1e17c1fa2674584cb3e6525ea64e7544d37117596601cc6b4958f5138984b9de"
    }
   }
  }

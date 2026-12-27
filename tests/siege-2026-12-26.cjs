@@ -125,12 +125,12 @@ test('another group joins the landing under way; nobody comes down twice', () =>
 
 test('a ship that is lost takes what is aboard with it; one that is away waits', () => {
  const w = landed(world([[troopShip('P1', 24, 2)], [troopShip('P2', 24, 2)]], [[ship('munificent', 'M')]])), [g1, g2] = groups(w, 0), [p1, p2] = units(w, 0);w.siege.force = [{kind: 'inf', name: '守備隊', troops: 4000, obj: 1}];const L = G.orderLanding(w, g1.id).landing;G.orderLanding(w, g2.id);const b = L.b;for (const s of [0, 1]) G.command(b, s, 'hand');/* nobody goes anywhere: only the landing is looked at */const of1 = u => u.src?.tag === p1.id, aboard = f => b.units.filter(f).reduce((n, u) => n + (u.kind === 'inf' ? u.pending : 0), 0), ashore = f => b.units.filter(f).reduce((n, u) => n + (u.kind === 'inf' ? u.n : 0), 0);
- run(w, 150);const down = ashore(of1), up = aboard(of1), had = men(w, 0);assert.ok(down > 0 && up > 0);
+ run(w, 150);for (let i = 0; i < 60 && !ashore(of1); i++) run(w, 5);/* 2026-12-27 (stage C) the walkers are shared out by which craft can take them, and the first out may be all vehicles */const down = ashore(of1), up = aboard(of1), had = men(w, 0);assert.ok(down > 0 && up > 0);
  p1.dead = true;run(w, 2);assert.equal(aboard(of1), b.landers.filter(q => q.lost == null).flatMap(q => q.cargo).reduce((n, c) => { const u = b.units.find(x => x.id === c.u);return n + (u.kind === 'inf' && of1(u) ? c.m - c.out : 0); }, 0), 'only those already on their way still come');assert.ok(ashore(of1) >= down);
  { const i = R.siegeInfo(w);assert.equal(i.ashore.troops + i.aboard.troops, ashore(() => true) - ashore(u => u.side === 1) + aboard(() => true), 'the page is told of those on their way too'); }
  assert.ok(b.log.some(l => /母艦とともに/.test(l.text)));for (const c of b.sides[0].lift.craft) if (c.src.unit === p1.id) assert.ok(c.gone || c.lost != null);
  // away: nothing more comes down from it until it is back
- p2.sys = (w.siege.sys + 1) % w.sector.systems.length;run(w, 450);// (the ramps are clear by then)
+ p2.sys = (w.siege.sys + 1) % w.sector.systems.length;run(w, 800);// (the ramps are clear by then; 2026-12-27 450 s until the AT-ATs came along: two of the four craft take one each, the other two all the rest)
  const wait = aboard(u => u.src?.tag === p2.id), trips = b.sides[0].lift.craft.reduce((n, c) => n + c.trips, 0);assert.ok(wait > 0);run(w, 500);assert.ok(aboard(u => u.src?.tag === p2.id) === wait && trips === b.sides[0].lift.craft.reduce((n, c) => n + c.trips, 0));
  p2.sys = w.siege.sys;run(w, 420);assert.ok(b.sides[0].lift.craft.reduce((n, c) => n + c.trips, 0) > trips, 'back again its craft fly');
  G.landingEnd(w, L);assert.equal(had - men(w, 0), b.result.sides[0].troopsLost, 'the regiments of the lost ship too');
