@@ -2163,6 +2163,25 @@ varying vec3 vC;varying vec3 vQ;varying vec2 vSig;
 void main(){float u=vQ.x,L=vQ.z,dx=u<0.0?-u:(u>L?u-L:0.0),d2=dx*dx+vQ.y*vQ.y,s=vSig.x;
  float g=exp(-d2/(2.0*s*s))+0.1*vSig.y*exp(-d2/(32.0*s*s)),t=L>0.5?clamp(u/L,0.0,1.0):1.0;
  gl_FragColor=vec4(vC*g*mix(0.5,1.0,t),1.0);}`;
+// 2026-12-27 (docs/shield-gate-2026-12-27.md) A planet's shield: a shell about the planet, seen by its edge and, near the eye, by a net of cells; a gate is a hole in it with a lit rim, or, shut, a denser pane.
+// uC: up from the planet's centre at the eye; uR: the shell's radius; uH: the eye over it (m, below 0 under it); uO, uA, uB: the eye along the two axes the cells lie on; uG: a gate about the eye (xyz) and its radius (w); uGO: how far each is open.
+const FS_SKYSHIELD = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 vP;uniform mat4 uInv;uniform vec3 uC;uniform float uR;uniform float uH;uniform vec3 uA;uniform vec3 uB;uniform vec2 uO;uniform vec4 uG[2];uniform vec2 uGO;uniform float uPix;uniform float uK;uniform vec3 uCol;
+float cells(vec2 q){vec2 s=vec2(1.0,1.7320508),h=s*0.5,a=mod(q,s)-h,b=mod(q-h,s)-h,g=dot(a,a)<dot(b,b)?a:b;g=abs(g);return 0.5-max(dot(g,s*0.5),g.x);}
+void main(){
+ vec4 q0=uInv*vec4(vP,-1.0,1.0),q1=uInv*vec4(vP,1.0,1.0);vec3 rd=normalize(q1.xyz/q1.w-q0.xyz/q0.w);
+ float b=dot(rd,uC)*(uR+uH),c=uH*(2.0*uR+uH),d=b*b-c;if(d<=0.0)discard;float s=sqrt(d),t=uH>=0.0?(b<0.0?c/(-b+s):-1.0):s-b;if(t<=0.0)discard;
+ vec3 p=rd*t,n=normalize(uC*(uR+uH)+p);float f=abs(dot(rd,n)),px=t*uPix/max(f,0.05);
+ float al=0.035+0.34*pow(1.0-f,5.0),w=0.0;
+ for(int i=0;i<2;i++){float size=i==0?900.0:9000.0;vec2 q=(vec2(dot(p,uA),dot(p,uB))+uO)/size;float e=cells(q)*size;w+=(1.0-smoothstep(0.0,max(size*0.012,px*1.5),e))*(1.0-smoothstep(size*0.02,size*0.14,px))*(i==0?0.16:0.20);}
+ al+=w;vec3 col=uCol;
+ for(int i=0;i<2;i++){if(uG[i].w<=0.0)continue;float o=i==0?uGO.x:uGO.y,r=uG[i].w,e=length(p-uG[i].xyz),k=max(r*0.03,px*1.2);float in1=1.0-smoothstep(r-k,r+k,e),hole=1.0-smoothstep(r*o-k,r*o+k,e);
+  al=mix(al,max(al,0.30),in1);al*=1.0-hole*step(0.001,o);float rim=1.0-smoothstep(0.0,k*2.0,abs(e-r));al+=rim*0.75;col=mix(col,mix(vec3(1.0,0.55,0.35),vec3(0.55,1.0,0.8),o),rim*0.85);}
+ gl_FragColor=vec4(col,clamp(al*uK,0.0,0.95));}`;
 const VS_BG = `attribute vec2 aP;varying vec2 vP;void main(){vP=aP;gl_Position=vec4(aP,0.9999,1.0);}`;
 const FS_BG = `precision mediump float;varying vec2 vP;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -2614,7 +2633,7 @@ class Renderer {
     const e = m.eye;
     if (sky) this.drawStars(m, sky);
     else if (!opt.sky && !opt.noStars && !opt.hyper) this.drawPoints('stars', m, [e[0], e[1], e[2]], this.cam.r * 6 + 3000, 1, true);
-    this.planetLight = !!opt.planet; if (opt.planet || opt.bodies?.length) { const eye = m.eye, far = q => Math.hypot(q.center[0] - eye[0], q.center[1] - eye[1], q.center[2] - eye[2]) - q.radius; for (const q of [...(opt.planet ? [opt.planet] : []), ...(opt.bodies || [])].sort((a, b) => far(b) - far(a))) this.drawPlanet(m, q); if (opt.planet?.yard) this.drawYard(m, opt.planet); }/* 2026-12-04 the scene's moons and a moon's primary drawn as the planet is, the farthest first */ if (opt.hyper) this.drawHyper(m, opt.hyper);
+    this.planetLight = !!opt.planet; if (opt.planet || opt.bodies?.length) { const eye = m.eye, far = q => Math.hypot(q.center[0] - eye[0], q.center[1] - eye[1], q.center[2] - eye[2]) - q.radius; for (const q of [...(opt.planet ? [opt.planet] : []), ...(opt.bodies || [])].sort((a, b) => far(b) - far(a))) this.drawPlanet(m, q); if (opt.planet?.yard) this.drawYard(m, opt.planet); }/* 2026-12-04 the scene's moons and a moon's primary drawn as the planet is, the farthest first */ if (opt.skyShield) this.drawSkyShield(m, opt.skyShield);/* 2026-12-27 */ if (opt.hyper) this.drawHyper(m, opt.hyper);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     if(opt.fleet){this.drawFleet(m,opt);this.shTile=null;if(gl.isContextLost())return false;this._lastDrawOptions=opt;return true;}
@@ -2779,6 +2798,16 @@ class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, l.col); gl.enableVertexAttribArray(p.a.aCol); gl.vertexAttribPointer(p.a.aCol, 4, gl.UNSIGNED_BYTE, true, 0, 0);
     gl.drawArrays(gl.LINES, 0, l.count);
     gl.disableVertexAttribArray(p.a.aPos); gl.disableVertexAttribArray(p.a.aCol);
+  }
+  // q: {center, r (the shell's radius), a, b (two axes along it where the battle is), o (a point on it to lay the cells from), gates: [{p, r, open}], k: 0…1, how much of it is there, col}, about the view's origin. One pass over the screen, no mesh.
+  drawSkyShield(m, q) {
+    const gl = this.gl; if (this.pskyshield === undefined) { try { this.pskyshield = compile(gl, VS_BG, FS_SKYSHIELD); } catch (e) { console.error(e); this.pskyshield = null; } }
+    const p = this.pskyshield, inv = p && M4.inv(m.VP); if (!p || !inv || !(q.k > 0)) return; const e = m.eye.map((v, i) => v - q.center[i]), l = Math.hypot(...e), up = e.map(v => v / l), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], s = m.eye.map((v, i) => v - q.o[i]), G = q.gates.slice(0, 2);
+    gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(p.p);
+    gl.uniformMatrix4fv(p.u.uInv, false, inv); gl.uniform3fv(p.u.uC, up); gl.uniform1f(p.u.uR, q.r); gl.uniform1f(p.u.uH, l - q.r); gl.uniform3fv(p.u.uA, q.a); gl.uniform3fv(p.u.uB, q.b); gl.uniform2f(p.u.uO, dot(s, q.a) % 15588.457, dot(s, q.b) % 15588.457);
+    const g = new Float32Array(8); G.forEach((x, i) => { for (let k = 0; k < 3; k++) g[i * 4 + k] = x.p[k] - m.eye[k]; g[i * 4 + 3] = x.r; }); gl.uniform4fv(p.u['uG[0]'] ?? p.u.uG, g); gl.uniform2f(p.u.uGO, G[0]?.open || 0, G[1]?.open || 0);
+    gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform1f(p.u.uK, q.k); gl.uniform3fv(p.u.uCol, q.col || [.42, .74, 1]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(p.a.aP);
   }
   drawPlanet(m, planet) {
     const gl = this.gl;
