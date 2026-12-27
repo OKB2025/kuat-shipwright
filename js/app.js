@@ -4094,7 +4094,7 @@ function baseRenderPanel() {
       h = solidCutPanelHTML() + `<div class="pinfo" id="pinfo"></div>`;
       break;
     }
-    case 'paint': h = decalPanelHTML(); break;
+    case 'paint': h = liveryPanelHTML() + decalPanelHTML(); break;
     case 'battery': h = batteryPanelHTML(); break;
     case 'spec':
       h = `<div class="spec-wrap">${specHTML(S)}${specExtrasHTML()}</div>`;
@@ -7622,6 +7622,7 @@ function bindRealism(){
     if('fitpaint'in t.dataset){mutate('砲の色',()=>editSel(f=>f.paint=t.value.toLowerCase()),'fits');renderPanel();}
   });
   if(typeof bindDecalPanel==='function')bindDecalPanel($('#panel'));
+  if(typeof bindLiveryPanel==='function')bindLiveryPanel($('#panel'));
   if(typeof bindBatteryPanel==='function')bindBatteryPanel($('#panel'));
   $('#panel').addEventListener('input',e=>{if(blockedHullControl(e.target))return;if(e.target.dataset.tanklog!=null){const n=e.target.closest('.sl')?.querySelector('.sl-num');if(n){n.value=tankLogK(+e.target.value);n.dispatchEvent(new Event('input',{bubbles:true}));}return;}/* 2026-12-09 #98 the logarithmic slider sets the number box, which carries the value */const t=e.target,k=t.dataset.sl;if(t.value==='')return;const v=t.min!=null&&t.max!=null?C.clamp(+t.value,+t.min,+t.max):+t.value;if(!Number.isFinite(v))return;const out=$('#out-'+k);
     const live=(fn,what='parts')=>{beginDrag('形状・区画を調整');fn();touch(what);scheduleStats(350);};
@@ -14034,6 +14035,29 @@ function reconcileSolidCutter(){
 const DECAL_KIND_NAMES={rect:'長方形',circle:'円',triangle:'三角形',image:'画像'};
 function decalById(id){return (ship?.decals||[]).find(d=>d.id===id)||null;}
 function decalDefaultSize(){const L=Math.max(ship?.hull?.L||100,1);return Math.round(Math.min(2000,Math.max(.5,L*.08))*10)/10;}
+// 2026-12-27 艦体の帯 (Core normalizeLivery, Gfx meshLivery): the bands a navy paints on its ships, for any design. Each is a kind with where it begins and ends along
+// the ship, its place and its width, in per cent; a hoop needs only the first two, a centre band no place.
+const LIVERY_FIELDS={edge:['from','to','at','w'],center:['from','to','w'],side:['from','to','at','w'],hoop:['from','to']},LIVERY_LABELS={from:'後ろの端（%）',to:'前の端（%）',at:'位置（%）',w:'太さ（%）'};
+function liveryPanelHTML(){
+ const l=C.normalizeLivery(ship?.livery),marks=l?.marks||[],full=marks.length>=C.LIVERY_MARKS;
+ return `<div class="pgroup" data-livery-panel><h4>艦体の帯</h4>
+ <p class="note">艦の輪郭に合わせて帯を塗ります。構造物で組んだ艦にも付きます。質量や性能は変わりません。</p>
+ <div class="seg" role="group" aria-label="帯を追加">${Object.entries(C.LIVERY_KINDS).map(([k,d])=>`<button type="button" class="btn sm" data-liveryadd="${k}" ${full?'disabled':''}>${esc(T(d.name))}</button>`).join('')}<button type="button" class="btn sm" data-liveryrepublic>共和国の赤帯</button></div>
+ ${l?`<label>帯の色 <input type="color" data-liverycolor value="${l.color}"></label>${marks.map((m,i)=>`<div class="pgroup" data-livery-mark="${i}"><h4>${esc(T(C.LIVERY_KINDS[m.k].name))}</h4><div class="sliders">${LIVERY_FIELDS[m.k].map(f=>`<label class="field-label">${esc(T(LIVERY_LABELS[f]))} <input type="number" data-liverynum="${i}:${f}" value="${Math.round(m[f]*1000)/10}" min="0" max="100" step="0.5"></label>`).join('')}</div><button type="button" class="btn sm danger" data-liverydel="${i}">削除</button></div>`).join('')}`:'<p class="note">まだありません。</p>'}
+ </div>`;
+}
+function liveryEdit(label,fn){mutate(label,()=>{const l=C.normalizeLivery(ship.livery)||{color:C.LIVERY_RED,marks:[]};fn(l);const next=C.normalizeLivery(l);if(next)ship.livery=next;else delete ship.livery;},'decals');renderPanel();}
+function bindLiveryPanel(panel){
+ panel.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!b.closest('[data-livery-panel]'))return;const d=b.dataset;
+  if(d.liveryadd&&C.LIVERY_KINDS[d.liveryadd])liveryEdit('艦体の帯を追加',l=>l.marks.push({...C.LIVERY_KINDS[d.liveryadd].mark}));
+  else if('liveryrepublic'in d)liveryEdit('共和国の赤帯',l=>{l.color=C.LIVERY_RED;l.marks=['edge','center'].map(k=>({...C.LIVERY_KINDS[k].mark}));});
+  else if(d.liverydel!=null)liveryEdit('艦体の帯を削除',l=>l.marks.splice(+d.liverydel,1));
+ });
+ panel.addEventListener('change',e=>{const t=e.target;if(!t.closest?.('[data-livery-panel]'))return;
+  if('liverycolor'in t.dataset)liveryEdit('艦体の帯の色',l=>{l.color=t.value.toLowerCase();});
+  else if(t.dataset.liverynum){const [i,f]=t.dataset.liverynum.split(':'),v=+t.value;if(!Number.isFinite(v)){renderPanel();return;}liveryEdit('艦体の帯の位置・太さ',l=>{const m=l.marks[+i];if(!m)return;m[f]=C.clamp(v/100,0,1);/* an end pushed past the other stops short of it: the band is not lost */if(f==='from')m.from=Math.min(m.from,m.to-.005);if(f==='to')m.to=Math.max(m.to,m.from+.005);});}
+ });
+}
 function decalPanelHTML(){
  const list=ship?.decals||[],sel=decalById(st.decalSel),images=ship?.decalImages||{},n=Object.keys(images).length;
  const row=d=>`<button type="button" class="chip${d.id===st.decalSel?' on':''}" data-decalsel="${d.id}" aria-pressed="${d.id===st.decalSel}">${esc(T(DECAL_KIND_NAMES[d.kind]||d.kind))} ${d.id}${d.mirror?' ⇋':''}</button>`;
@@ -15422,7 +15446,8 @@ const VOY_SCALES = {
 };
 const VOY_SHIP_CAP = 60;   // ships a side (user decision 2026-10-29: 60 at most; was 120)
 // 2026-12-11 the Dreadnought example: the Empire and the Republic (user「派閥は共和国と帝国で」; was Empire, Rebellion and Republic).
-const VOY_SHARED = {dreadnaught: ['empire', 'republic'], arquitens: ['empire', 'republic'], lh3210: ['cis', 'rebel']};
+// 2026-12-27 (user「共和国のドレッドノートも赤線を入れて」) the Republic has its own, red-banded (dreadnaught_vwing), so the grey one is the Empire's alone.
+const VOY_SHARED = {arquitens: ['empire', 'republic'], lh3210: ['cis', 'rebel']};
 const voyServes = (d, faction) => d.anyFaction || d.faction === faction || !!VOY_SHARED[(d.base || d.key)]?.includes(faction) || voyListed(faction, d);
 // FACTION-001 A made faction's fleet doctrine lists (line, escort, recon) make the designs in them its own, as VOY_SHARED
 // does for the classes the films' navies shared: examples by key, the player's saved designs as 'save:<id>'; so do the
@@ -15474,7 +15499,8 @@ const VOY_FLEET_DOCTRINE = {
  // 2026-12-24 #209 (user「作例はこれを使って」): the classes of the new examples; one-off ships (the Invisible Hand) stay out as before
  // 2026-12-27 (user「作例に加える」) the nine new designs: the Empire's big ships close with the Secutor, its smaller ones go with the escorts, and the New Republic has its first ships
  empire: {caps: ['imperial', 'victory', 'procursator', 'imperial', 'tector', 'onager', 'imperial', 'allegiance', 'secutor'], escorts: ['imperial', 'dreadnaught', 'arquitens_546', 'procursator', 'gladiator', 'kontos', 'provocator', 'ton_falk', 'proclamator', 'dreadnaught', 'gozanti'], perTg: 4},
- republic: {caps: ['venator', 'venator', 'acclamator', 'venator'], escorts: ['arquitens', 'reptransport', 'arquitens', 'dreadnaught']},
+ // 2026-12-27 (user「共和国カラーリングのテクターとインペリアルI(インペレーター級として)」「ヴィクトリーもアーキテンスも共和国側にも追加」「セキューターも共和国カラーで追加」): the Venator stays the mainstay, the heavy ships join in turn
+ republic: {caps: ['venator', 'venator', 'imperator', 'victory_republic', 'acclamator', 'venator', 'tector_republic', 'venator', 'secutor_republic'], escorts: ['arquitens_republic', 'arquitens', 'reptransport', 'arquitens_republic', 'dreadnaught_vwing']},
  cis: {caps: ['providence', 'recusant', 'providence', 'lucrehulk'], escorts: ['munificent', 'munificent', 'recusant', 'munificent']},
  rebel: {caps: ['mc80home', 'mc75', 'republic_sd', 'nebula', 'mc80liberty'], escorts: ['nebulonb', 'cr90', 'hammerhead', 'cr90', 'gr75', 'mc30c']}
 };
@@ -15483,7 +15509,7 @@ const VOY_FLEET_DOCTRINE = {
 // navy has), and then battle line again. The Alliance puts raiders first; big ships stay with the battle line.
 const VOY_ROLE_TF = {
  empire: {seq: ['line', 'line', 'recon', 'raid', 'line', 'escort', 'line', 'reconf'], recon: ['arquitens_546', 'gozanti', 'gozanti', 'arquitens_546'], raid: ['arquitens_546', 'arquitens_546', 'arquitens_546', 'gozanti'], escort: ['arquitens_546', 'gozanti', 'arquitens_546', 'gozanti'], reconf: ['imperial', 'arquitens_546', 'arquitens_546', 'arquitens_546', 'gozanti']},
- republic: {seq: ['line', 'line', 'recon', 'raid', 'line', 'escort', 'line', 'reconf'], recon: ['arquitens', 'arquitens', 'arquitens', 'arquitens'], raid: ['acclamator', 'arquitens', 'acclamator', 'arquitens'], escort: ['arquitens', 'dreadnaught', 'arquitens', 'dreadnaught'], reconf: ['venator', 'acclamator', 'arquitens', 'arquitens']},
+ republic: {seq: ['line', 'line', 'recon', 'raid', 'line', 'escort', 'line', 'reconf'], recon: ['arquitens_republic', 'arquitens_republic', 'arquitens_republic', 'arquitens_republic'], raid: ['acclamator', 'arquitens_republic', 'acclamator', 'arquitens_republic'], escort: ['arquitens_republic', 'dreadnaught_vwing', 'arquitens_republic', 'dreadnaught_vwing'], reconf: ['venator', 'acclamator', 'arquitens_republic', 'arquitens_republic']},
  cis: {seq: ['line', 'line', 'raid', 'recon', 'line', 'escort', 'line', 'reconf'], recon: ['munificent', 'munificent', 'munificent', 'munificent'], raid: ['munificent', 'munificent', 'munificent', 'munificent'], escort: ['munificent', 'recusant', 'munificent', 'munificent'], reconf: ['recusant', 'recusant', 'munificent', 'munificent']},
  rebel: {seq: ['line', 'line', 'raid', 'recon', 'raid', 'escort', 'line', 'reconf'], recon: ['cr90', 'hammerhead', 'cr90', 'hammerhead'], raid: ['mc30c', 'mc30c', 'cr90', 'cr90'], escort: ['nebulonb', 'cr90', 'nebulonb', 'cr90'], reconf: ['mc75', 'mc30c', 'mc30c', 'nebulonb']}
 };
@@ -18871,16 +18897,16 @@ function vtutHeld() { const w = vtutW();if (!w) return [];const towing = new Set
 // For the step on disabled ships: one Dreadnaught loses its reactors.
 function vtutDisable() {
  const w = vtutW();if (!w || vtut.armed) return;vtut.armed = true;
- const u = [...w.units.values()].find(x => x.side === 0 && R.alive(x) && x.name === 'フォルティス') || [...w.units.values()].find(x => x.side === 0 && R.alive(x) && x.design === 'dreadnaught' && !x.out);if (!u || u.out) return;
+ const u = [...w.units.values()].find(x => x.side === 0 && R.alive(x) && x.name === 'フォルティス') || [...w.units.values()].find(x => x.side === 0 && R.alive(x) && x.design === 'dreadnaught_vwing' && !x.out);if (!u || u.out) return;
  (u.p.modules || []).forEach((m, i) => { if (m.k === 'reactor') u.mods[i] = 0; });u.out = '電源喪失';u.order = {...u.order, type: 'hold'};voyNote(`${u.name}：電源喪失で航行不能（チュートリアル）`);
 }
 async function voyTutStart() {
  hideTitle();
  voy.setup = voy.setup || voyNewSetup();
- const need = ['venator', 'dreadnaught', 'munificent'];if (need.some(k => !voy.designs.has(k))) voyEnsureExamples();if (need.some(k => !voyDesign(k))) { toast('作例の艦を準備できません'); showTitle('voyage'); return; }
+ const need = ['venator', 'dreadnaught_vwing', 'munificent'];if (need.some(k => !voy.designs.has(k))) voyEnsureExamples();if (need.some(k => !voyDesign(k))) { toast('作例の艦を準備できません'); showTitle('voyage'); return; }
  if(voyProfilesStale(need)&&!await voyRequireProfiles(need)){showTitle('voyage');return;}
  const air = R.defaultAir(voyDesign('venator').info, 'republic').slice(0, 4).map(q => ({...q, groupName: '第1合同任務群飛行団'}));
- const own = {ctgs: [{name: '第1合同任務群', tgs: [{name: '第11任務群', formation: 'abreast', ships: [{design: 'venator', name: 'アクィラ', air, troops: 0}, {design: 'dreadnaught', name: 'インヴィクタ', air: [], troops: 0}]}, {name: '第12任務群', formation: 'abreast', ships: [{design: 'dreadnaught', name: 'フォルティス', air: [], troops: 0}]}]}]};
+ const own = {ctgs: [{name: '第1合同任務群', tgs: [{name: '第11任務群', formation: 'abreast', ships: [{design: 'venator', name: 'アクィラ', air, troops: 0}, {design: 'dreadnaught_vwing', name: 'インヴィクタ', air: [], troops: 0}]}, {name: '第12任務群', formation: 'abreast', ships: [{design: 'dreadnaught_vwing', name: 'フォルティス', air: [], troops: 0}]}]}]};
  const foe = {ctgs: [{name: '分離主義艦隊', tgs: [{name: '第1小艦隊', formation: 'abreast', ships: [{design: 'munificent', name: 'シナジー', air: [], troops: 0}, {design: 'munificent', name: 'レバレッジ', air: [], troops: 0}]}]}]};
  const designs = need.map(voyDesign).map(d => ({key: d.key, name: d.name, p: d.p, info: d.info}));
  const w = R.createWorld({seed: 4242, region: 'corellia', keepEnds: true, designs, sides: [{faction: 'republic', ai: false}, {faction: 'cis', ai: true}], fleets: [own, foe]});w.onHit = voyOnHit;

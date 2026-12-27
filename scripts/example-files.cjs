@@ -29,6 +29,8 @@
 // older sample designs included. scripts/refresh-examples.cjs regenerates the files with the authoring
 // tool (Core.buildDesign) and rewrites only the files whose content changed.
 //
+// manifest.json also holds `variants` (2026-12-27): examples in another navy's colours, made of a listed example's own files (see assembled()).
+//
 //   node scripts/example-files.cjs --assemble   rebuild data/fleet.js from data/examples
 //   node scripts/example-files.cjs --check      verify data/fleet.js and the files agree
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib'),vm=require('node:vm');
@@ -93,9 +95,22 @@ function assembled(root){
   let figures=null;if(m.prepared){const gz=fs.readFileSync(path.join(root,preparedPath(key)));if(sha(gz)!==m.prepared.sha256)throw Error('Prepared figures do not match the manifest: '+key);figures={url:preparedPath(key),sha256:m.prepared.sha256,jsonSha256:m.prepared.jsonSha256};}
   designs[key]={...row,model:{...row.model,...(asset?{preparedBlueprint:{...asset}}:{}),...(figures?{preparedFigures:figures}:{})}};
  }
+ // 2026-12-27 Examples in another navy's colours (manifest.variants, by key): {of, name, faction, paint, livery}. No file of their own: the entry names the
+ // design file and the figures of the example it is made from, and what is laid over them (Core.applyVariant: name, faction, paint and bands, nothing with
+ // a weight). Without `of` the entry lays its paint and bands over the example of the same key. The rows are written out in full when the game loads them
+ // (expandVariants), so data/fleet.js carries each ship's figures once. The shuttles listed for the other navy stay behind: its own craft fill the hangar.
+ for(const key of Object.keys(manifest.variants||{}).sort()){
+  const {of,...v}=manifest.variants[key],from=of||key,b=blueprints[from];if(!b?.listing)throw Error('Variant '+key+' is of an example that is not there: '+from);
+  if(!of){blueprints[key]={...b,variant:v};if(designs[key])designs[key]={...designs[key],...(v.paint?{paint:v.paint}:{})};continue;}
+  if(manifest.ships[key])throw Error('Variant has the key of an example: '+key);if(b.craft||b.ground||b.variant||!v.name||!SIDES[v.faction])throw Error('Variant cannot be made: '+key);
+  blueprints[key]={url:b.url,sha256:b.sha256,jsonSha256:b.jsonSha256,blueprintSha256:b.blueprintSha256,listing:{...b.listing,name:v.name,faction:v.faction},variant:{of,...v}};
+  if(designs[from])designs[key]={key,variantOf:from,name:v.name,side:SIDES[v.faction],faction:v.faction,...(v.paint?{paint:v.paint}:{})};
+ }
  return {version:2,designs,blueprints,built:manifest.built};
 }
-function fleetSource(data){return '// Fleet profiles and saved designs of the examples, assembled by scripts/example-files.cjs from data/examples.\nconst YardFleetData='+JSON.stringify(data)+';\n';}
+const SIDES={empire:'銀河帝国',republic:'銀河共和国',cis:'独立星系連合',rebel:'反乱同盟'};
+function expandVariants(data){for(const [k,v] of Object.entries(data.designs))if(v.variantOf){const b=JSON.parse(JSON.stringify(data.designs[v.variantOf]));if(v.faction!==b.faction)delete b.air;data.designs[k]={...b,...v,p:{...b.p,name:v.name}};}}
+function fleetSource(data){return '// Fleet profiles and saved designs of the examples, assembled by scripts/example-files.cjs from data/examples.\nconst YardFleetData='+JSON.stringify(data)+';\n('+expandVariants+')(YardFleetData);\n';}
 function assemble(root){const data=assembled(root),bytes=fleetSource(data);return writeIfChanged(path.join(root,FLEET),bytes);}
 function check(root){const data=assembled(root),current=fs.readFileSync(path.join(root,FLEET),'utf8');return current===fleetSource(data);}
 module.exports={DIRECTORY,MANIFEST,FLEET,sha,stable,designPath,combatPath,preparedPath,craftPath,groundPath,battlePath,combatRow,readManifest,writeManifest,storeShip,assembled,assemble,check,loadFleet};

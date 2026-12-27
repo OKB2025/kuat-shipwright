@@ -677,7 +677,7 @@ function derivedOpen() {
 // SHA-256 of the exact design JSON the page sent.
 async function derivedId(job, djson) {
   const model = derivedModel(); if (!model) return null;
-  if (job.key) { const asset = exampleAsset(job.key); return asset ? model + 'k:' + asset.jsonSha256 + (job.paint ? '#' + job.paint : '') : null; }
+  if (job.key) { const asset = exampleAsset(job.key); return asset ? model + 'k:' + asset.jsonSha256 + (job.paint ? '#' + job.paint : '') + (exampleVariant(job.key)?.name ? '@' + job.key : '')/* its figures carry its own name */ : null; }
   if (!djson || typeof crypto === 'undefined' || !crypto.subtle || typeof TextEncoder === 'undefined') return null;
   return model + 'd:' + await sha256Hex(new TextEncoder().encode(djson));
 }
@@ -821,6 +821,9 @@ function exampleAsset(key){
  const asset=data&&(Object.hasOwn(data.blueprints||{},base)?data.blueprints[base]:Object.hasOwn(data.designs||{},base)?data.designs[base]?.model?.preparedBlueprint:null);
  return asset&&typeof asset.url==='string'&&/^[a-f0-9]{64}$/.test(asset.jsonSha256||'')?asset:null;
 }
+// 2026-12-27 What a listed example lays over its design file (another navy's name, side, paint and bands: scripts/example-files.cjs, Core.applyVariant). Its prepared
+// figures are those of the file, under its own name.
+function exampleVariant(key){const data=typeof YardFleetData==='undefined'?null:YardFleetData,base=String(key||'').split('#')[0];return data&&Object.hasOwn(data.blueprints||{},base)&&data.blueprints[base].variant||null;}
 const hexOf=buf=>Array.from(new Uint8Array(buf),v=>v.toString(16).padStart(2,'0')).join('');
 async function sha256Hex(bytes){return hexOf(await crypto.subtle.digest('SHA-256',bytes));}
 async function exampleBytes(asset){
@@ -837,7 +840,7 @@ async function loadExample(key){
   if(asset.sha256&&typeof KSAssetCache==='undefined'&&await sha256Hex(await gz.arrayBuffer())!==asset.sha256)throw Error('file checksum mismatch');
   const raw=await new Response(gz.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   if(await sha256Hex(raw)!==asset.jsonSha256)throw Error('design checksum mismatch');
-  const d=C.deserialize(JSON.parse(new TextDecoder().decode(raw)));delete d.consolidatedParts;/* additional save-format review 2026-12-05 (FAIL-a): the load's conversion record is the editor's note, not part of the state the Worker caches and returns */return d;
+  const d=C.deserialize(JSON.parse(new TextDecoder().decode(raw)));delete d.consolidatedParts;/* additional save-format review 2026-12-05 (FAIL-a): the load's conversion record is the editor's note, not part of the state the Worker caches and returns */return C.applyVariant(d,exampleVariant(key));
  }catch(error){throw Object.assign(new Error('作例の設計ファイルを読み込めません：'+key+'（'+(error?.message||error)+'）'),{code:'example-unreadable'});}
 }
 
@@ -860,6 +863,7 @@ async function loadPreparedFigures(key){
   if(await sha256Hex(raw)!==asset.jsonSha256)throw Error('figures checksum mismatch');
   const f=JSON.parse(new TextDecoder().decode(raw),preparedReviver);
   if(f?.format!=='ks-example-prepared'||f.v!==2||f.modelKey!==C.profileModelKey(C.storedKinds(f))||f.displayKey!==displayProjectionHash()||f.blueprintSha256!==row.model?.blueprintSha256||!f.profile?.surface||!f.displayStats)return null;
+  const name=exampleVariant(key)?.name;if(name){f.profile.name=name;if(typeof f.displayStats.name==='string')f.displayStats.name=name;}
   return f;
  }catch(error){console.warn('prepared figures unavailable: '+key+' ('+(error?.message||error)+')');return null;}
 }
@@ -957,7 +961,7 @@ function fleetKeep(keys, rec) {
 const designHash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + s.length; };
 // Restore completed native caches when available. A public-state-only record
 // retains the legacy compartment derivation; repainting derives a new variant.
-function rehydrate(state, paint, caches) { const d = JSON.parse(state); if (paint) d.paint = paint; if (!caches || paint || !restoreCaches(d, caches)) C.syncCompartments(d); if (paint) { C.remount(d, {keepFitPose: true}); C.syncCompartments(d); } return d; }
+function rehydrate(state, paint, caches) { const d = JSON.parse(state); if (paint) { d.paint = paint; if (paint !== 'republic') delete d.livery; /* 2026-12-27 another side's paint goes without the bands */ } if (!caches || paint || !restoreCaches(d, caches)) C.syncCompartments(d); if (paint) { C.remount(d, {keepFitPose: true}); C.syncCompartments(d); } return d; }
 const recShip = (rec) => rec.d || (rec.d = rehydrate(rec.state, rec.paint, rec.caches));
 // job.lite: the caller has the fleet profile already (the precomputed examples of a fleet battle) and needs only the
 // 3D model, so the performance figures (seconds for a large ship) are left until a request needs them; a design
@@ -1012,7 +1016,7 @@ async function fleetJob(job) {
       try { const state = C.publicJSON(ship), caches = packCaches(ship, {runtime: true}); rec = {d: ship/* 2026-11-27 (the trial of an Imperial on an iPhone): the editor's own ship, not a second copy rebuilt from its packed caches; nothing here edits it (the model works on a render clone where doors move) and the editor waits while the trial loads. The copy doubled the worker's ship for the whole trial (trialHold) */, state, caches, stats: lastStats.S, profile: lastStats.profile, serial: job.design}; src = 'editor'; save = true; } catch (e) { rec = null; }
     }
     if (!rec) {
-      const d = job.key ? await loadExample(job.key) : C.deserialize(job.design); delete d.consolidatedParts;/* additional save-format review (FAIL-a) */ if (job.paint) d.paint = job.paint;
+      const d = job.key ? await loadExample(job.key) : C.deserialize(job.design); delete d.consolidatedParts;/* additional save-format review (FAIL-a) */ if (job.paint) { d.paint = job.paint; if (job.paint !== 'republic') delete d.livery; }
       C.remount(d, {keepFitPose: true}); C.syncCompartments(d);/* 2026-11-25 (user「区画より先に砲を乗せる形にして」): the guns are mounted first and the compartments derived once; deriving them before as well gave the same ship in every example checked (docs/benchmarks/build-profile-2026-11-25/order-21-examples.md) */
       rec = {d, state: C.publicJSON(d), stats: null, profile: null, serial: null}; src = 'built'; save = true;
     }
