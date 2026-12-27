@@ -14,7 +14,7 @@ test('a civilian design keeps its faction and its trade; no other design has a t
 
 test('the civilian examples are listed as such, and are no fighting side\'s own',()=>{
  for(const k of KEYS){const l=data.blueprints[k].listing,row=data.designs[k];assert.equal(l.faction,'civil');assert.equal(l.civil,ROLE[k]||'container');assert.equal(row.faction,'civil');assert.equal(row.side,C.DESIGN_FACTIONS.civil);assert.ok(row.p.len>90);}
- for(const [k,role] of Object.entries(CRAFT)){const l=data.blueprints[k].listing;assert.equal(l.faction,'civil');assert.equal(l.civil,role);assert.equal(l.craft,true);assert.match(l.cls,/シャトル/);}
+ for(const [k,role] of Object.entries(CRAFT)){const l=data.blueprints[k].listing;assert.equal(l.faction,'civil');assert.equal(l.civil,role);assert.equal(l.craft,true);assert.match(l.cls,/シャトル/);const c=R.CRAFT[R.exampleCraftKeys[k]];assert.equal(c.role,'transport',k+': no fighter');assert.equal(c.faction,'civil');}
  assert.equal(R.FACTIONS.civil,undefined,'a trade, not a side in a battle');
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),serves=/const voyServes = [^\n]*/.exec(app)[0];assert.equal(/civil/.test(serves),false,'お任せ takes what serves a side: a civilian ship is picked by hand');
 });

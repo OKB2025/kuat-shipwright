@@ -1127,7 +1127,7 @@
     "civil": "light"
    },
    "craft": {
-    "sha256": "f5e49e0600a2fcc9df1b55f5c419a3e6caeee1a5514c07ccb30c5d7b29056e6d"
+    "sha256": "33f12854a94ded6f57d6e4ac40a6eae78a8873686add2da1c06db83976ae5399"
    }
   },
   "kappa_shuttle": {
@@ -1720,7 +1720,7 @@
     "civil": "light"
    },
    "craft": {
-    "sha256": "59f86e5baaa7a888575c02a05c4b54ff00dbd1ae2629919ea362c001c18bb219"
+    "sha256": "455adb26b30f64441772ab8ba9a1f2924c2fc215475fae105ee88b9078710421"
    }
   },
   "tx_130": {
@@ -1904,7 +1904,7 @@
     "civil": "light"
    },
    "craft": {
-    "sha256": "7c5222472aa3bded9a3d5436d22ba4db5b5d78559c4cc45cb982bd75db864cb6"
+    "sha256": "ea076b3c7a61354d7ca9a088a7fce665f0fed8730a916252bbf8fa7cf21ba11f"
    }
   },
   "zeta_carryall": {
