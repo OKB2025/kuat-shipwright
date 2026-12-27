@@ -33987,7 +33987,7 @@ function lobFire(b, u, w, i, guns) {
 // The AI's artillery stays behind: near the edge its side came from, and fires from there.
 function leadGuns(b, sd, list) {
  const y = sd.role === 'attack' ? MAP.H - LOB.back : LOB.back;
- for (const u of list) { u.pace = 0;if (u.order.type === 'move' && u.rear) continue;if (!u.rear && Math.abs(u.pos[1] - y) > 150) { u.rear = true;u.order = {type: 'move', to: [u.pos[0], y]};continue; }u.rear = true;if (u.order.type !== 'hold') u.order = {type: 'hold'}; }
+ for (const u of list) { u.pace = 0;if (u.order.type === 'move' && u.fellBack) continue;if (!u.fellBack && Math.abs(u.pos[1] - y) > 150) { u.fellBack = true;u.order = {type: 'move', to: [u.pos[0], y]};continue; }u.fellBack = true;if (u.order.type !== 'hold') u.order = {type: 'hold'}; }
 }
 // The chance that a shell on its way down is shot at from the ground first (Core.shellGunChance, as a railcannon's: SHELL_GUARD). A gun has it only for as far as its mount looks up: what falls steeply on those beside it comes from over their guns, and those farther off have it longer. s.many: how many come down
 // together there (a second's worth of all that is thrown at this side): each gun takes one of them. Those guns fire at whatever else they have as before.

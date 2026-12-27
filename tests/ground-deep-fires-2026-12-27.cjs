@@ -67,3 +67,10 @@ test('the HAG stands where the division\'s artillery does and fires in support o
  for (const mission of ['assault', 'behead', 'sweep']) for (const [a, d, i] of [['cis', 'empire', 0], ['republic', 'cis', 1]]) assert.equal(G.clashConfig(a, d, {seed: 4, kind: 6, land: FLAT, mission}).sides[i].fires, undefined, mission);
  const c = clash('cis', 'empire');c.sides[0].ai = false;assert.equal(G.fireAt(c, 0, [1500, 300]), true);assert.ok(watch(c, 30).some(q => q.from === 'division' && q.side === 0));
 });
+
+test('a self-propelled gun that has fallen back is still on the field: a hill between hides the sky from it as from any other', () => {
+ const b = clash('empire', 'cis');watch(b, 40);const guns = b.units.filter(u => u.n > 0 && G.artillery(u)), back = guns.filter(u => u.fellBack);assert.ok(back.length, 'they went back');
+ assert.ok(b.units.every(u => !u.rear), 'rear: how far behind the field a gun of the corps stands (dual-use-guns), never one of these');
+ const hill = clash('empire', 'cis', {land: {at: (p, q) => [q > 900 && q < 1100 ? 120 : 0, null]}}), u = hill.units.find(u => G.artillery(u));u.pos = [1500, 1300];u.fellBack = true;const M = [1500, 1300, G.groundAt(hill, 1500, 1300) + 3], sees = z => { const P = [1500, 700, z];return G.skyFree(hill, M, P, Math.hypot(600, z - M[2]), u); };
+ assert.equal(sees(60), false, 'behind the hill');assert.ok(sees(900), 'over it');
+});
