@@ -3930,6 +3930,7 @@ root.KS_EN={
   "TIE/in インターセプター": "TIE/in Interceptor",
   "TIE/ln 制宙戦闘機": "TIE/ln Space Superiority Fighter",
   "ドレッドノート級重巡洋艦": "Dreadnought-class Heavy Cruiser",
+  "モン・モスマ（インペリアルII級、重力井戸内蔵）": "Mon Mothma (Imperial II class, internal gravity wells)",
   "Immobilizer 418（インターディクター級）": "Immobilizer 418 (Interdictor class)",
   "ゴザンティ級巡洋艦": "Gozanti-class Cruiser",
   "GR-75中型輸送船": "GR-75 Medium Transport",
