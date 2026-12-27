@@ -10172,7 +10172,7 @@ Object.assign(root.KS_EN.messages,{
 "{0} 枠": "{0} Slots",
 "{0}（コピー {1}）": "{0} (Copy {1})",
 "航空機4機の小隊、またはミサイル8発の斉射で1枠": "One slot covers a flight of 4 craft or a salvo of 8 missiles.",
-"主砲は別に数え、敵艦を {0} 隻まで同時にロックする（1 隻に向ける砲の数に上限は無い）": "Main guns are counted separately: they lock up to {0} enemy ships at once, with any number of guns on each.",
+"主砲は別に数え、敵艦を {0} 隻まで同時にロックする（1 隻に向ける砲の数に上限は無い）": "Main guns are counted separately. Enemy ships locked at once: up to {0}, with any number of guns on each.",
 "中隊や飛行隊をコピーすると、機種・機数・兵装・設計図を引き継ぎます。搭載枠と費用はコピー分も計上します。": "Copying a squadron or air wing retains its craft type, count, loadout, and blueprint. Copies also count toward hangar capacity and cost."
 });
 // </fleet-orders-catalog>
