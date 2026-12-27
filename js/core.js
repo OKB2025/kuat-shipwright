@@ -14274,7 +14274,9 @@ const fleetIntegrity=u=>{if(!u.sec?.length)return 1;let s=0,m=0;for(const x of u
 // beam, turned by its yaw. Mass decides who gives way in a collision; a design
 // without a recorded mass is weighed by its volume.
 function hullHalf(p){const L=Math.max(10,p?.len||100);return [L*.5,Math.max(4,(p?.height||L*.2)*.5),Math.max(4,(p?.width||L*.35)*.5)];}
-function hullMass(u){const m=u.info?.mass;if(m>0)return m;const h=hullHalf(u.p);return h[0]*h[1]*h[2]*.4;}
+// (2026-12-27: a ship of the trial or the fleet screen carries no info; its design's own mass stands in its profile. Taken from the hull's box, an Imperial I weighed a 37th of itself there,
+// and two hulls went a tenth as far into each other as in the menu's battles. A craft keeps the box's figure, as its collisions keep the earlier rule.)
+function hullMass(u){const m=u.info?.mass;if(m>0)return m;const own=u.p?.propulsion?.massKg/1000;if(own>0&&!craftUnit(u))return own;const h=hullHalf(u.p);return h[0]*h[1]*h[2]*.4;}
 // Where a hull point lies in the ship's own frame (x ahead, y up, z starboard).
 function hullLocal(u,pt){return worldToBody(u,[pt[0]-u.pos[0],pt[1]-u.pos[1],pt[2]-u.pos[2]]);}/* X-2 2026-12-05 the flown ship's full rotation, a craft's attitude, else the yaw (was the yaw alone) */
 // Overlap of two hull boxes: the depth and unit normal (from a toward z) of

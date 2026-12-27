@@ -71,6 +71,9 @@ test('the crew of a section that is lost is counted once',()=>{
 test('a craft that touches a ship keeps the earlier rule',()=>{
  const p={...box({len:12,massT:10}),cls:{craft:true}},a=unit('a',p,0,10),z=unit('z',box(),1,3e6),inc=C.combatIncoming();a.pos=[0,0,0];z.pos=[0,0,40];const tt=C.hullImpact(inc,a,z,{a,z,point:[0,0,1],n:[0,0,1],vn:100,ma:10,mz:3e6});assert.ok(tt>0);assert.equal(inc.crush,null);assert.equal(inc.direct,tt);
 });
+test('a ship of the trial, which carries no info, weighs what its design does, as in the menu\'s battles',()=>{
+ for(const k of ['imperial','dreadnaught','gozanti']){const u=C.fleetUnit('u',k,profile(k),0),t=profile(k).propulsion.massKg/1000;assert.equal(u.info,undefined);assert.ok(Math.abs(C.hullMass(u)/t-1)<1e-9,`${k}: ${C.hullMass(u)} of ${t}`);assert.ok(Math.abs(C.hullMass({...u,info:D[k].info})/t-1)<.01,k+' in the menu');}
+});
 // ---- the menu's fleet battle (Rts), and out of hyperspace
 function world(ka,kb){
  const d=(k,key)=>({...JSON.parse(JSON.stringify({...D[k],p:undefined})),key,p:profile(k)}),w=R.createWorld({mode:'test',region:'kuat',seed:13,sensors:false,designs:[d(ka,'A'),d(kb,'B')],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[{ctgs:[{name:'c',tgs:[{name:'g',ships:[{design:'A'}]}]}]},[{design:'B'}]]});
