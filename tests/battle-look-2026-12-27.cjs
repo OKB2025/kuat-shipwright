@@ -11,7 +11,7 @@ test('the three switches are on until they are turned off, are kept, and an unkn
  assert.deepEqual(run('return lookSettings()'),{bloom:true,sun:true,blur:true});
  assert.deepEqual(run("lookSet('blur',false);lookSet('other',true);return [lookSettings(),view.fx,__store]"),[{bloom:true,sun:true,blur:false},{bloom:true,sun:true,blur:false},{'yard.look':'{"bloom":true,"sun":true,"blur":false}'}]);
  assert.deepEqual(run("__store['yard.look']='{broken';const a=lookSettings();delete __store['yard.look'];return a"),{bloom:true,sun:true,blur:true});
- const html=page.run('lookSettingsHTML()');for(const k of ['bloom','sun','blur'])assert.ok(html.includes(`data-title-look="${k}" aria-pressed="true"`),k);
+ const html=page.run('soundSettingsHTML()');for(const k of ['bloom','sun','blur'])assert.ok(html.includes(`data-title-look="${k}" aria-pressed="true"`),k);
 });
 
 test('a hit leaves soot at its place on the model, and it goes with the ship',()=>{
@@ -20,6 +20,13 @@ test('a hit leaves soot at its place on the model, and it goes with the ship',()
 });
 test('it cools on the clock of the battle, which runs while trial.t stands still',()=>{
  assert.deepEqual(run("const u=__stage();hullBurn(u,spaceWorld(u),60);const o=[];for(const s of [0,4.5,9,60]){trial.rts.w.time=100+s;o.push(hullBurns(u)[0].heat);}return o"),[1,.25,0,0]);
+});
+test('soot on a wreck cools as well, though its unit is gone',()=>{
+ assert.deepEqual(run("const u=__stage();hullBurn(u,spaceWorld(u),60);trial.wrecks=[{key:'s',pos:[0,0,0],rot:null,c:[0,0,0],burns:hullBurns(u),char:.8,seam:[0,0,0,0]}];const o=[];for(const s of [0,4.5,60]){trial.rts.w.time=100+s;o.push(spaceWreckDraw()[0].burns[0].heat);}trial.wrecks=[];return o"),[1,.25,0]);
+});
+test('what a ship lost while nobody looked does not blow up when it is seen again',()=>{
+ const r=run(`const u=__stage(),q=[];let now=0;const was=performance.now;performance.now=()=>now;Object.assign(u,{mods:[1,1],secOf:[0,0],secLost:[]});u.p.modules=[{k:'weapon'},{k:'weapon'}];trial.rts=null;trial.battle.b={units:[u]};trial.wounds=[];
+  fxWounds(.25);now=250;u.mods[0]=0;fxWounds(.25);q.push(trial.wounds.length);trial.wounds=[];now=60000;u.mods[1]=0;u.secLost.push(0);fxWounds(.25);q.push(trial.wounds.length);performance.now=was;return q`);assert.deepEqual(r,[1,0]);
 });
 test('hits beside each other make one mark, wider and blacker; past eight the faintest gives way; a mark stays under its limits',()=>{
  const r=run(`const u=__stage(),at=(x,D,k)=>hullBurn(u,tv.add(spaceWorld(u),[x,0,0]),D,k);at(0,60);const one={...hullBurns(u)[0]};at(5,60);const two=hullBurns(u).map(b=>({...b}));for(let i=0;i<60;i++)at(0,900);const most=hullBurns(u).map(b=>({...b}));
@@ -32,8 +39,8 @@ test('nothing is marked where nothing was struck: no size, a ship out of the pic
 
 test('the streaks follow the unit the camera follows; none in the fleet view, in a scene or in a jump; paused, the last ones stay',()=>{
  const r=run(`__stage();const o=[trialMotion(1/60)];trial.camF=[1,0,0,0,1,0,0,0,1];trial.V=[10,0,0];voy.speed=4;o.push(trialMotion(1/60));trial.camF=[0,0,-1,0,1,0,1,0,0];o.push(trialMotion(1/60));o.push(trialMotion(0));
-  for(const q of [{specCam:'fleet'},{cine:{}},{jump:{phase:'tunnel'}}]){const was={};for(const k in q)was[k]=trial[k];Object.assign(trial,q);o.push(trialMotion(1/60));Object.assign(trial,was);}trial.rts=null;o.push(trialMotion(1/60));return o`);
- assert.equal(r[0],null);assert.deepEqual(r[1],{V:[10,0,0],F:[1,0,0,0,1,0,0,0,1],F0:null,dt:1/60,rate:4});assert.deepEqual(r[2].F0,r[1].F);assert.deepEqual(r[3],{...r[2],F0:null});assert.deepEqual(r.slice(4,7),[null,null,null]);assert.equal(r[7].rate,1);
+  for(const q of [{specCam:'fleet'},{cine:{}},{jump:{phase:'tunnel'}}]){const was={};for(const k in q)was[k]=trial[k];Object.assign(trial,q);o.push(trialMotion(1/60));Object.assign(trial,was);}trial.spectate=false;o.push(trialMotion(1/60));trial.rts=null;o.push(trialMotion(1/60));return o`);
+ assert.equal(r[0],null);assert.deepEqual(r[1],{V:[10,0,0],F:[1,0,0,0,1,0,0,0,1],F0:null,dt:1/60,rate:4});assert.deepEqual(r[2].F0,r[1].F);assert.deepEqual(r[3],{...r[2],F0:null});assert.deepEqual(r.slice(4,7),[null,null,null]);assert.deepEqual([r[7].rate,r[8].rate],[1,1],'flown by hand, and in a trial');
 });
 
 // ---- the renderer's side ----
