@@ -4753,6 +4753,16 @@ root.KS_EN={
   "射撃を止めています": "holding fire",
   "発着の速さ {0}%": "launch and landing rate {0}%",
   "{0} 両を展開": "Deploy {0}",
+  "{0} 両に変える": "Change to {0}",
+  "編成に {0} 両": "{0} in the ground forces",
+  "ハッチに {0} 両": "{0} in the hatches",
+  "ハッチ {0}（上面）に {1} 両まで": "Hatch {0} (dorsal): up to {1}",
+  "ハッチ {0}（下面）に {1} 両まで": "Hatch {0} (ventral): up to {1}",
+  "置ける場所がふさがっています": "Every place that takes it is taken",
+  "置けるハッチがありません": "No hatch takes it",
+  "最大": "Max",
+  "1 両減らす": "One fewer",
+  "1 両増やす": "One more",
   "奥に展開（開口を空ける）": "Deploy set back (leaves the opening free)",
   "床や天井に開いたハッチには立てません": "Nothing can stand in a hatch in the floor or ceiling",
   "高さが入りません": "Too tall for it",
@@ -13140,7 +13150,10 @@ Object.assign(root.KS_EN.terms,{
  "射撃可 · {0} · 1 回分": "Ready · {0} · One Burn",
  "{0}が{1}へ合成レーザーを照射": "{0} fired composite lasers at {1}",
  "ブレードウィング": "Blade Wing",
-  "ブレードウィング（爆撃）": "Blade Wing (Bomber)"
+  "ブレードウィング（爆撃）": "Blade Wing (Bomber)",
+ // 2026-12-27 folded design lists
+ "地上兵器": "Ground Weapons",
+ "設計を選ぶ": "Choose a Design"
  });
 })(typeof window!=='undefined'?window:globalThis);
 // <ball-gun-size-2026-12-27> A ball gun's size and the single ball ion cannon (docs/ball-gun-size-2026-12-27.md).

@@ -34,7 +34,7 @@ test('basic catalogue performance shows its maximum separately from the fleet ba
 });
 
 test('squadron and wing copy controls retain hierarchy and translate their actual rendered labels',()=>{
- section('function voySquadronsHTML(', '// ---- the order of battle of one ship');
+ section('const foldPick = ', 'const titleState = ');/* 2026-12-27 the lists fold by kind and faction: the harness loads that section too */section('function voySquadronsHTML(', '// ---- the order of battle of one ship');
  const html=run('voySquadronsHTML([{craft:"xwing",n:12,groupNo:1,wingNo:1},{craft:"tie_ln",n:6,groupNo:1,wingNo:1},{craft:"xwing",n:4,groupNo:2,wingNo:1}],null)');
  assert.equal((html.match(/data-sqcopy=/g)||[]).length,3);assert.equal((html.match(/data-wingcopy=/g)||[]).length,2);assert.match(html,/data-wingcopy="1:1"/);assert.match(html,/data-wingcopy="2:1"/);translatedHTML(html);
  assert.equal(translated('中隊をコピー'),'Copy Squadron');assert.equal(translated('飛行隊をコピー'),'Copy Air Wing');
