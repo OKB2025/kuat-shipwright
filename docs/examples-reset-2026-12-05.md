@@ -207,6 +207,8 @@ Fractalsponge の完成画像から作った 20 種。`at_at` は、このとき
 
 `nebulon_b_imperial` は、同じ指示で、Fractalsponge の完成画像からこちらが設計した。詳しくは [nebulon-b-2026-12-27.md](nebulon-b-2026-12-27.md)。
 
+`nebulon_b` は、その中央の胴の外板を外した艦。同封の艦で最初の新共和国の艦。詳しくは [nebulon-b-frame-2026-12-27.md](nebulon-b-frame-2026-12-27.md)。
+
 ## テストへの影響
 
 作例のキー（`cr90`・`imperial` など）や `YardFleetData` を使うテストは、作例が来るまで失敗する。失敗は作例が 0 隻であることによるもので、テストは飛ばさず、そのまま記録する（記録は PR #139 の説明と `/tmp/ks-verify/20261205-empty-examples/` の全テストの結果）。
