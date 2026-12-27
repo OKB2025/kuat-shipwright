@@ -64,3 +64,8 @@ test('the hyperdrive classes the user set hold on the bundled designs as they we
  // user 2026-12-11「ハイパードライブはこのサイズで2.0に合わせて」 (the Dreadnought), 2026-12-27「インペリアルは2に、ヴェネターは1に作り直して」. A change of the ships' mass moves every class (docs/hyperdrive-baseline-2026-12-27.md): set ISD_HYPER_BASELINE by the Dreadnought's new mass then.
  for(const [k,want] of [['dreadnaught',2],['imperial',2],['imperial2',2],['venator',1]]){const got=read(k+'/prepared.json.gz').displayStats.hyperClass;near(got,want,.01*want,k);}
 });
+test('the Venator holds the vehicles of its nine air assault battle groups',()=>{
+ // user 2026-12-27「共和国の主要な戦力投射はアクラメイターとヴェネター」; a battle group is 10 TX-130, 2 AT-TE, 4 AV-7, 4 BARC and 4 AT-RT.
+ const S=read('venator/prepared.json.gz').displayStats,v=S.plannedAviation.vehicles;
+ assert.deepEqual(plain(v.map(r=>[r.count,r.embarked])),[[90,90],[18,18],[36,36],[36,36],[36,36]]);assert.deepEqual(plain(S.planned.short),{});near(S.planned.vehicleT,132197.4,1,'vehicles');
+});

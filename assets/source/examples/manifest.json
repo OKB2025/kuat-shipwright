@@ -483,9 +483,9 @@
   },
   "venator": {
    "file": "assets/source/examples/venator.json.gz",
-   "gzip_sha256": "5682b33b4473e21410f82879b2ecf783f67c8b591f15d265725d32d90e4da088",
-   "source_sha256": "06b13aaa293846b9a276c3ae045d6b117591b55635e5deb85738571c9ab00f91",
-   "source_bytes": 693332
+   "gzip_sha256": "da6d82a34b7c184e8c2fe71946067ce330bc6f70b9af8334d265ea8f07f9fc7b",
+   "source_sha256": "0188842585b6338345d5d501e2d8b1dacbee8e4c91d255e781373e570cdfc924",
+   "source_bytes": 789369
   },
   "victory": {
    "file": "assets/source/examples/victory.json.gz",
