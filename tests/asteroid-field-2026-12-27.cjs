@@ -115,6 +115,48 @@ test('a ship that runs into a rock takes the damage of a collision; the blow bre
   }
 });
 
+test('a ship that touches a rock may leave it, and is struck once until it has', () => {
+  for (const r of [300, 2200]) {
+    const {w, a, F} = battle({own: ['imperial', 'imperial'], dist: 60000, rocks: [{pos: [0, 0, 0], r}]}), k = F.list[0], half = C.hullHalf(a.p)[0], start = u => new Map([[u.id, {pos: u.pos.slice(), velocity: u.velocity.slice()}]]), step = (v, was) => { a.velocity = v; const q = start(a); if (!was) a.pos = a.pos.map((x, i) => x + v[i] * .25); w.time += .25; const inc = new Map([[a.id, C.combatIncoming()]]); return [R.rockCollide(w, a.sys, F, [a], q, inc, .25).length, inc.get(a.id)]; };
+    a.pos = [k.pos[0] - r - half - 5, 0, 0]; const [met, blow] = step([40, 0, 0]); assert.equal(met, 1); assert.ok(blow.direct > 0 || blow.crush, 'struck');
+    const x0 = a.pos[0]; let sum = 0; for (let i = 0; i < 8; i++) { const v = a.velocity.slice(); step([-60, 0, 0]); assert.ok(v.every(Number.isFinite)); sum++; } assert.ok(a.pos[0] < x0 - 100, 'it got away ' + (a.pos[0] - x0));
+    // drawn on into it by a tow: one blow
+    a.towedBy = 'x'; w.time += 5; let blows = 0; for (let i = 0; i < 20; i++) { a.pos = [k.pos[0] - r - half + 10, 0, 0]; const [, q] = step([40, 0, 0], true); if (q.direct > 0 || q.crush) blows++; } assert.equal(blows, 1);
+  }
+});
+
+test('a place pushed out of the rocks lies clear of all of them, whichever side they stand on', () => {
+  const two = K.field({rocks: [{pos: [0, 0, 0], r: 600}, {pos: [0, 1500, 0], r: 600}]}), q = R.rockClear(two, [0, 100, 0], 300); assert.equal(K.near(two, q, 299).length, 0);
+  const F = K.field({seed: 4, key: 'a'}); let a = 99, moved = 0; const rnd = () => (a = (a * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 1500; i++) { const p = [(rnd() - .5) * 80000, (rnd() - .5) * 8000, (rnd() - .5) * 80000], c = R.rockClear(F, p, 600); if (c !== p) moved++; assert.equal(K.near(F, c, 599).length, 0); } assert.ok(moved > 50);
+});
+
+test('the rocks lie where they lie whoever looks first', () => {
+  const make = () => battle({rocks: {where: 'all', density: 'sparse'}}).w.sector, w = R.createWorld({seed: 5, region: 'kuat', designs: [plain(D.imperial)], rocks: {where: 'all'}, fleets: [[{design: 'imperial', name: 'A'}], []]}); assert.ok(make());
+  assert.equal(w._rocks.size, w.sector.systems.length);
+});
+
+test('a ship that stands between takes its share of the fire, whatever rock lies behind it', () => {
+  const fight = rocks => { const {w, a, us} = battle({foe: ['venator', 'venator'], rocks}), [b, c] = us.filter(u => u.side === 1); c.pos = [2500, 0, b.pos[2]]; a.pos = [-7000, 0, b.pos[2]]; R.orderGroup(w, a.group, {type: 'attack', target: b.id}); let on = 0; run(w, 25, () => { for (const u of [b, c]) { u.shield = u.shieldMax; } b.pos = [7000, 0, a.pos[2]]; c.pos = [2500, 0, a.pos[2]]; on = c.dmgTaken ?? on; const s = a.lastShot; if (s?.rounds > 0 && s.rock) blocked++; }); return on; };
+  let blocked = 0; fight([{pos: [5000, 0, -1750], r: 900}]); const z = blocked; blocked = 0; fight([{pos: [-3000, 0, -1750], r: 900}]);
+  assert.equal(z, 0, 'the rock behind the screening ship stops nothing it takes'); assert.ok(blocked > 0, 'the rock before it does');
+});
+
+test('guns at a hatch do not fire through a rock', () => {
+  const make = rocks => { const e = plain(D.procursator), t = plain(D.imperial); e.key = 'A'; t.key = 'B'; const w = R.createWorld({mode: 'test', region: 'kuat', seed: 13, sensors: false, designs: [e, t], sides: [{faction: 'empire', ai: false}, {faction: 'rebel', ai: false}], fleets: [[{design: 'A', air: [], ground: R.canonGround([{kind: 'vehicle', type: 'atat', count: 20}], 'empire')}], [{design: 'B', air: []}]]}), [u, b] = [...w.units.values()].sort((x, y) => x.side - y.side);
+    w.groups.get(b.group).sys = u.sys; b.sys = u.sys; for (const x of [u, b]) { R.orderGroup(w, x.group, {type: 'hold'}); x.velocity = [0, 0, 0]; } b.pos = C.add(u.pos, [400000, 0, 0]); R.orderHatch(w, u.id, 0, 'atat', 3); run(w, 45);
+    w.rockOpt = {where: 'all', density: 'standard'};
+    for (let i = 0; i < 80; i++) { w._rocks = new Map([[u.sys, K.field({rocks: rocks ? Array.from({length: 200}, () => ({pos: C.add(u.pos, R.shipToWorld(u, [1250, 0, 0])), r: 380})) : []})]])/* many at one place, new each step: the ship's own guns shoot them away */; b.pos = C.add(u.pos, R.shipToWorld(u, [2600, 0, 0])); b.velocity = [0, 0, 0]; R.tick(w, .25); } return u.hatchGuns[0].tt || 0; };
+  assert.ok(make(false) > 0); assert.equal(make(true), 0);
+});
+
+test('squadrons fight among the rocks of a dense field and hardly any craft is lost to them', () => {
+  const key = re => Object.keys(R.CRAFT).find(k => re.test(R.CRAFT[k].name)), wing = c => Array.from({length: 2}, () => ({craft: c, n: 12}));
+  const {w} = battle({own: ['venator'], foe: ['venator'], dist: 40000, seed: 4, rocks: {where: 'all', density: 'dense'}, air: [wing(key(/^TIE\/ln/)), wing(key(/^T-65B/))]}); let lost = 0, flown = 0;
+  run(w, 60, () => { for (const q of w.squads.values()) { if (q.state === 'out') flown++; for (const d of q.downs || []) if (d.t === w.time && d.why === 'hull') lost++; } });
+  assert.ok(flown > 100, 'in the air ' + flown); assert.ok(lost <= 5, lost + ' of 48');
+});
+
 test('ships that can move find their way through a dense field without running into it', () => {
   let fast = 0, ticks = 0;
   for (const seed of [2, 6]) { const {w} = battle({own: ['imperial', 'imperial'], foe: ['venator', 'venator'], dist: 60000, seed, ai: [true, true], rocks: {where: 'all', density: 'dense'}}); run(w, 45, () => { for (const u of w.units.values()) { ticks++; if (!u.dead && !u.out && u.lastBump?.rock && u.lastBump.t === w.time && u.lastBump.vn > 50) fast++; } }); const [a] = w.units.values(); assert.ok(Math.abs(a.pos[0]) < 26000, 'it got on its way ' + a.pos); }
@@ -152,4 +194,10 @@ test('the setup screen offers the field, and the choice goes into the scenario a
   const out = JSON.parse(p.run(`(()=>{voyEnsureExamples();const s=voyNewSetup();voy.setup=s;const none=voyRocksHTML(s);voyRenderSetup=()=>{};voyDraftSave=()=>{};voyRocksSet(s,'where','all');const all=voyRocksHTML(s);voyRocksSet(s,'density','dense');const sc=voyScenarioOf(s),t=voyNewSetup();voyApplyScenario(sc,t,false);voyRocksSet(s,'where','');return JSON.stringify({none,all,sc:sc.rocks,back:t.rocks,off:s.rocks,first:voyNewSetup().rocks||null});})()`));
   assert.match(out.none, /data-voyrocks="where"/); assert.doesNotMatch(out.none, /data-voyrocks="density"/); assert.match(out.all, /data-voyrocks="density"/);
   assert.deepEqual(out.sc, {where: 'all', density: 'dense'}); assert.deepEqual(out.back, out.sc); assert.equal(out.off, null); assert.equal(out.first, null);
+});
+
+test('every line of the setup screen has its English', () => {
+  for (const f of ['js/lang-en.js', 'js/i18n.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), x, {filename: f});
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8'), a = app.indexOf('function voyRocksHTML('), line = [...app.slice(a, app.indexOf('\n}', a)).matchAll(/[>'`]([^<>'`$]*[\u3040-\u30ff\u4e00-\u9fff][^<>'`$]*)/g)].map(q => q[1]), M = vm.runInContext('KS_EN.messages', x);
+  assert.ok(line.length >= 4); for (const q of line) assert.ok(Object.keys(M).some(k => k === q || k.startsWith(q)), q);
 });

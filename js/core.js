@@ -25365,6 +25365,7 @@ function createWorld(opts) {
  for (const sd of w.sides) seeSystem(w, sd.id, sd.start);
  supplyInit(w);
  if (w.siege) siegeStart(w);
+ if (w.rockOpt) for (const x of sector.systems) rocksOf(w, x.id);/* at once, with the ships where they start: not when somebody first looks */
  return w;
 }
 // ---------- a siege (2026-12-26, user「艦隊戦と並行して攻略戦を行う形」「片方の陣営が防御、惑星の要塞を守っていて片方の陣営が攻撃、惑星の攻略を目指す。」) ----------
@@ -26852,7 +26853,7 @@ function aiBoarding(w, sys, us) {
 // ---------- asteroid fields (2026-12-27, docs/asteroid-field-2026-12-27.md; the rocks themselves: Rocks) ----------
 // shot: a target of which less than this share is in the open is fired at only when nothing better offers; look: a ship looks ahead as far as it
 // needs to stop, and at least lookMin; route: how long a way round is kept (s); slip: the most a ship slides aside past a rock (m/s).
-const ROCK = {shot: .35, lookMin: 3500, lookMax: 16000, route: 1.5, slip: 260, log: 20};
+const ROCK = {shot: .35, lookMin: 3500, lookMax: 16000, route: 1.5, slip: 260, log: 20, craftLook: 4, craftMost: 10/* s of its way a craft looks ahead, least and most */, craftTurn: 1/* rad: between them, as long as it takes to turn so far */, craftPad: 150/* m */, craftSpare: 1.4/* times the time it needs to move aside */};
 const rockRecord = key => !!key && Object.hasOwn(SYSTEM_SCENES, key) && (SYSTEM_SCENES[key].asteroids || []).some(a => a.type === 'asteroid_field');
 const rockSystems = sector => sector.systems.filter(x => rockRecord(x.gal));
 function rocksOf(w, sys) {
@@ -26886,35 +26887,52 @@ function rockGuns(p) {
  g = all > 0 ? [...by].map(([shot, W]) => ({shot, share: W / all})) : null;rockGunsOf.set(p, g);return g;
 }
 // The step's fire past the rocks on its lines: the share on a covered line stops there (ions too); each turbolaser shot that lands on a rock removes
-// it, lighter shots by what they boil off, ions nothing. rounds is cut to what goes on; the answer is for the picture: {share stopped, the rock}.
+// it, lighter shots by what they boil off, ions nothing. rounds is cut to what goes on; the answer is for the picture: {share stopped, tt: its energy, at: the rocks}.
 function rockStop(w, F, u, cover, rounds, dt) {
  const E = (rounds.gun.land + rounds.gun.miss) * dt / ROCK_LINES.length, guns = E > 0 ? rockGuns(u.p) || [{shot: C.fleetShotTT(u) || 0, share: 1}] : [];
  if (E > 0) for (const k of cover.rocks) { let n = 0;for (const g of guns) if (g.shot > 0) n += E * g.share / g.shot * Rocks.shotShare(k, g.shot);Rocks.hurt(F, k, n, {t: w.time, why: 'gun', by: u.id, from: u.pos}); }
  for (const q of [rounds.gun, rounds.ion]) { q.land *= cover.open;q.miss *= cover.open; }
- return {share: 1 - cover.open, id: cover.rocks[0].id, at: cover.rocks[0].pos.slice()};
+ return {share: 1 - cover.open, tt: E * cover.rocks.length, at: cover.rocks.map(k => k.pos.slice())};
 }
 // A round whose way this step meets a rock before its target bursts on it.
 function rockRound(w, F, m, t, from) {
  const h = Rocks.first(F, from, m.pos);if (!h) return false;const l = sub(m.pos, from), s = C.hullStrikeAt(t, from, add(from, l, h.at / Math.max(1e-6, len(l))));if (s) return false;
- if (!m.ion) Rocks.hurt(F, h.rock, m.n * Rocks.shotShare(h.rock, m.tt ?? RULES.missileTT), {t: w.time, why: 'missile', by: m.from, from});m.n = 0;return true;
+ if (!m.ion) Rocks.hurt(F, h.rock, Math.max(1, m.n) * Rocks.shotShare(h.rock, m.tt ?? RULES.missileTT), {t: w.time, why: 'missile', by: m.from, from});m.n = 0;return true;
 }
 // A superweapon's beam goes through whatever rocks lie on it.
 function rockBeam(w, F, u, x) { const a = x.origin, b = x.end || x.at;if (!Array.isArray(a) || !Array.isArray(b)) return;for (let i = 0; i < 200; i++) { const h = Rocks.first(F, a, b);if (!h) return;Rocks.hurt(F, h.rock, 1, {t: w.time, why: 'beam', by: u.id, from: a}); } }
 // A craft's way past the rocks: the direction it wants, or the nearest one that is clear for as far as it looks ahead.
 function rockSteer(F, s, want, speed, gl) {
- const pad = RULES.hullM + 40, look = Math.min(gl + 200, Math.max(speed, len(s.vel || [0, 0, 0])) * RULES.hullLook * 1.6 + 400), free = Rocks.clear(F, s.pos, want, look, pad);if (free >= look - 1) return want;
- const yaw = Math.atan2(want[2], want[0]), pitch = Math.asin(clamp(want[1], -1, 1));let best = free / look + .1, way = want;
- for (const q of ROCK_WAYS) { const y = yaw + q.y, p = clamp(pitch + q.p, -1.45, 1.45), d = [Math.cos(y) * Math.cos(p), Math.sin(p), Math.sin(y) * Math.cos(p)], f = Rocks.clear(F, s.pos, d, look, pad), k = f / look - .15 * q.cost - .1 * (1 - dot(d, s.h || d));if (k > best) { best = k;way = d; } if (f >= look - 1 && q.cost > .7) break; }
+ const pad = RULES.hullM + 40, V = s.vel || [0, 0, 0], l = len(V), g = rockAgile(s), fast = Math.max(speed, l), look = Math.min(Math.max(gl, l * 2) + 200, fast * rockTurnS(g, fast) + 500), h0 = l > 1 ? scale(V, 1 / l) : s.h || want, w = Math.min(g.w, g.a / Math.max(1, l));
+ // how far it gets along the way it would really fly: round the bend its engines allow, then straight on
+ const free = d => { const a = Math.acos(clamp(dot(h0, d), -1, 1));let p = s.pos, h = h0, gone = 0;
+  if (a > .1 && l * a / Math.max(.01, w) > 150) { let side = sub(d, scale(h0, dot(h0, d)));if (len(side) < 1e-6) side = Math.abs(h0[1]) < .9 ? [0, 1, 0] : [1, 0, 0];side = norm(side);const n = Math.ceil(a / .3), q = a / n, step = l * q / Math.max(.01, w);
+   for (let i = 0; i < n && gone < look; i++) { const t = (i + .5) * q;h = add(scale(h0, Math.cos(t)), side, Math.sin(t));const c = Rocks.clear(F, p, h, step, pad);gone += c;if (c < step - .5) return gone;p = add(p, h, step); } }
+  return gone >= look ? look : gone + Rocks.clear(F, p, d, look - gone, pad); };
+ const f0 = free(want);if (f0 >= look - 1) return want;let best = f0 / look + .1, way = want;
+ for (const b of dot(h0, want) < .8 ? [want, h0] : [want]) { const yaw = Math.atan2(b[2], b[0]), pitch = Math.asin(clamp(b[1], -1, 1)), off = b === want ? 0 : .5;
+  for (const q of ROCK_WAYS) { const cost = q.cost + off;if (1 - .15 * cost <= best) break;const y = yaw + q.y, p = clamp(pitch + q.p, -1.45, 1.45), d = [Math.cos(y) * Math.cos(p), Math.sin(p), Math.sin(y) * Math.cos(p)], k = free(d) / look - .15 * cost;if (k > best) { best = k;way = d; } } }
  return way;
 }
+// The speed at which a craft still has time to turn away from the rock its nose or its way points at.
+function rockPace(F, s, v, g = rockAgile(s)) {
+ const V = s.vel || [0, 0, 0], l = len(V), look = Math.max(v, l) * rockTurnS(g, Math.max(v, l)) + 300;
+ for (const d of l > 1 ? [s.h, scale(V, 1 / l)] : [s.h]) { const h = Rocks.first(F, s.pos, add(s.pos, d, look), 60);if (!h) continue;
+  const e = sub(h.rock.pos, s.pos), off = len(sub(e, scale(d, dot(e, d)))), aside = Math.max(0, h.rock.r + ROCK.craftPad - off)/* m it must move across its way to pass */;v = Math.min(v, Math.max(40, h.at / (1 + ROCK.craftSpare * Math.sqrt(2 * aside / Math.max(1, g.a)) + .5 / Math.max(.05, g.w)))); }
+ return v;
+}
+// How a craft can bend its way: w its own turn (rad/s), a its engines (m/s²). At a speed v it turns at a/v at most.
+function rockAgile(s) { return {w: s.turnW || sqTurnRate(s), a: s.turnA || (s.drive ? C.propulsionMotion(s.drive).acc0 : 0) || 300}; }
+function rockTurnS(g, v) { return clamp(ROCK.craftTurn / Math.max(.01, Math.min(g.w, g.a / Math.max(1, v))), ROCK.craftLook, ROCK.craftMost); }
 // One craft flight's step towards a place past the hulls and rocks of its system.
 function craftSteer(w, sys, s, goal, v, dt) { const was = HULLS;try { hullsFor(w, sys);steer(s, goal, v, dt); } finally { HULLS = was; } }
 // Coming out of hyperspace into a rock's place: the ship stands clear of it, above or below.
 function rockArrive(F, u) { u.pos = rockClear(F, u.pos, rockPad(u) + C.hullHalf(u.p)[0] * .8); }
 function rockClear(F, p, pad) {
- let q = p;for (let i = 0; i < 6; i++) { let worst = null, need = 0;for (const k of Rocks.near(F, q, pad)) { const dx = q[0] - k.pos[0], dz = q[2] - k.pos[2], up = Math.sqrt(Math.max(0, (k.r + pad) ** 2 - dx * dx - dz * dz)) - Math.abs(q[1] - k.pos[1]);if (up > need) { need = up;worst = k; } }
-  if (!worst) return q;const sg = i ? (q[1] >= p[1] ? 1 : -1) : q[1] >= worst.pos[1] ? 1 : -1;q = [q[0], worst.pos[1] + sg * (Math.abs(q[1] - worst.pos[1]) + need + 20) * (Math.sign(q[1] - worst.pos[1]) === -sg ? -1 : 1), q[2]]; }
- return q;
+ if (!Rocks.near(F, p, pad).length) return p;let best = null;
+ for (const sg of [1, -1]) { let y = p[1];for (let i = 0; i < 40; i++) { let next = y;for (const k of Rocks.near(F, [p[0], y, p[2]], pad)) { const dx = p[0] - k.pos[0], dz = p[2] - k.pos[2], e = k.pos[1] + sg * Math.sqrt(Math.max(0, (k.r + pad) ** 2 - dx * dx - dz * dz));if ((e - next) * sg > 0) next = e; }if (next === y) break;y = next + sg * 20; }
+  if (best == null || Math.abs(y - p[1]) < Math.abs(best - p[1])) best = y; }
+ return [p[0], best, p[2]];
 }
 // The ways a ship tries round a rock, the least change first: [turn, climb] (rad). A climb or a dive costs it less than a turn.
 const ROCK_WAYS = (() => { const out = [];for (const y of [0, .18, -.18, .4, -.4, .7, -.7, 1.1, -1.1, 1.6, -1.6]) for (const p of [0, .15, -.15, .35, -.35, .7, -.7]) if (y || p) out.push({y, p, cost: Math.abs(y) + .6 * Math.abs(p)});return out.sort((a, b) => a.cost - b.cost); })();
@@ -26946,9 +26964,8 @@ function rockGuard(F, u, want, acc, dt) {
 function rockContact(u, p0, p1, k) {
  const h = C.hullHalf(u.p), c = Math.cos(u.yaw || 0), s = Math.sin(u.yaw || 0), d = sub(p1, p0), l = len(d), n = clamp(Math.ceil(l / Math.max(5, Math.min(k.r, h[0], h[1], h[2]) * .5)), 1, 200);
  if (l > 0) { const q = sub(k.pos, p0), t = clamp(dot(q, d) / (l * l), 0, 1);if (len(sub(q, scale(d, t))) > k.r + hyp(h[0], h[1], h[2])) return null; }
- for (let i = l > 1 ? 0 : 1; i <= n; i++) { const at = add(p0, d, i / n), q = sub(k.pos, at), x = q[0] * c + q[2] * s, z = -q[0] * s + q[2] * c, X = clamp(x, -h[0], h[0]), Y = clamp(q[1], -h[1], h[1]), Z = clamp(z, -h[2], h[2]), ex = x - X, ey = q[1] - Y, ez = z - Z, m = hyp(ex, ey, ez);if (m >= k.r) continue;
-  if (i === 0 && n > 1 && dot(q, d) <= 0) continue;/* already touching and on its way out */
-  const dir = m > 1e-6 ? [(ex * c - ez * s) / m, ey / m, (ex * s + ez * c) / m] : norm(len(q) > 0 ? q : [1, 0, 0]);return {at, depth: k.r - m, n: dir, point: [at[0] + X * c - Z * s, at[1] + Y, at[2] + X * s + Z * c]}; }
+ for (let i = 1; i <= n; i++) { const at = add(p0, d, i / n), q = sub(k.pos, at), x = q[0] * c + q[2] * s, z = -q[0] * s + q[2] * c, X = clamp(x, -h[0], h[0]), Y = clamp(q[1], -h[1], h[1]), Z = clamp(z, -h[2], h[2]), ex = x - X, ey = q[1] - Y, ez = z - Z, m = hyp(ex, ey, ez);if (m >= k.r) continue;
+  const dir = m > 1e-6 ? [(ex * c - ez * s) / m, ey / m, (ex * s + ez * c) / m] : norm(len(q) > 0 ? q : [1, 0, 0]);if (i < n && dot(dir, d) <= 0) continue;/* on its way out: only what is left of it at the end of the step counts */return {at, depth: k.r - m, n: dir, point: [at[0] + X * c - Z * s, at[1] + Y, at[2] + X * s + Z * c]}; }
  return null;
 }
 // Ships and rocks that meet. The blow is the collision model's own (C.hullImpact, the rock a body of stone: Rocks.unit), and so are the push and the
@@ -26958,13 +26975,17 @@ function rockCollide(w, sys, F, us, start, inc, dt) {
  const hit = new Set();
  for (const u of us) { if (u.warp || u.hyperBurst || !alive(u)) continue;const h = C.hullHalf(u.p), q = C.hullSweepMark(u, w.time - dt, w.time) || start.get(u.id), v = len(u.velocity || [0, 0, 0]);let p0 = q?.pos || u.pos;if (!(len(sub(u.pos, p0)) <= v * dt * 1.5 + 50)) p0 = u.pos;/* placed, not flown there */
   const near = Rocks.near(F, scale(add(p0, u.pos), .5), hyp(h[0], h[1], h[2]) + len(sub(u.pos, p0)) * .5);
-  for (const k of near) { if (k.gone) continue;const c = rockContact(u, p0, u.pos, k);if (!c) continue;
-   const rock = Rocks.unit(k), ma = C.hullMass(u), mz = rock.info.mass, ia = u.towedBy ? 0 : 1 / ma, iz = 1 / mz, sum = ia + iz, V = u.velocity || [0, 0, 0], vn = dot(V, c.n), dp = sub(add(c.at, c.n, -c.depth * ia / sum), u.pos), dv = vn > 0 ? scale(c.n, -(1 + C.HULL_HIT.restitution) * vn / sum * ia) : [0, 0, 0];
-   if (u.manual) { const b = u.bump || (u.bump = {dp: [0, 0, 0], dv: [0, 0, 0], vn: 0});b.dp = add(b.dp, dp);b.dv = add(b.dv, dv);b.vn = Math.max(b.vn, vn); } else if (ia > 0) { u.pos = add(u.pos, dp);u.velocity = add(V, dv); }
-   rock.yaw = Math.atan2(c.n[2], c.n[0]);const e = {a: u, z: rock, point: c.point, n: c.n, vn: Math.max(0, vn), ma, mz};if (inc.get(u.id)) C.hullImpact(inc.get(u.id), u, rock, e);hit.add(u);
+  // nearest along the way first; a ship thrown back by one rock goes on from there to the next (a flown one is told all of it at once: its bump)
+  let P = u.pos, V = u.velocity || [0, 0, 0], met = false;const from = p0;near.sort((x, y) => len(sub(x.pos, from)) - x.r - len(sub(y.pos, from)) + y.r);
+  for (const k of near) { if (k.gone) continue;const c = rockContact(u, p0, P, k);if (!c) continue;met = true;
+   const rock = Rocks.unit(k), ma = C.hullMass(u), mz = rock.info.mass, ia = 1 / ma, iz = 1 / mz, sum = ia + iz, vn = dot(V, c.n), same = u.rockAt?.id === k.id && w.time - u.rockAt.t <= .6;u.rockAt = {id: k.id, t: w.time};
+   P = add(c.at, c.n, -c.depth * ia / sum);if (vn > 0) V = add(V, c.n, -(1 + C.HULL_HIT.restitution) * vn / sum * ia);if (u.manual && vn > 0) { const b = u.bump || (u.bump = {dp: [0, 0, 0], dv: [0, 0, 0], vn: 0});b.vn = Math.max(b.vn, vn); }
+   if (c.depth * iz / sum > .5) Rocks.move(F, k, add(k.pos, c.n, c.depth * iz / sum));hit.add(u);if (same) continue;/* one blow until they have come apart (a towed ship is drawn on into it, a light rock is pushed along) */
+   rock.yaw = Math.atan2(c.n[2], c.n[0]);const e = {a: u, z: rock, point: c.point, n: c.n, vn: Math.max(0, vn), ma, mz};if (inc.get(u.id)) C.hullImpact(inc.get(u.id), u, rock, e);
    if (e.vn > C.HULL_HIT.min) { u.lastBump = {t: w.time, point: c.point, vn: e.vn, a: u.id, z: k.id, rock: true};if (e.vn > 5 && w.time - (u.rockLog ?? -99) > ROCK.log) { u.rockLog = w.time;blog(w, sys, `${u.name}が小惑星に衝突（相対速度 ${Math.round(e.vn)} m/s）`, u); } }
-   if (.5 * ma / (ma + mz) * e.vn * e.vn > Rocks.RULES.shatter) Rocks.hurt(F, k, 1, {t: w.time, why: 'ship', by: u.id, from: u.pos});else if (c.depth * iz / sum > .5) Rocks.move(F, k, add(k.pos, c.n, c.depth * iz / sum));
-  } }
+   if (.5 * ma / (ma + mz) * e.vn * e.vn > Rocks.RULES.shatter) Rocks.hurt(F, k, 1, {t: w.time, why: 'ship', by: u.id, from: u.pos}); }
+  if (!met || u.towedBy/* its tower holds it */) continue;if (u.manual) { const b = u.bump || (u.bump = {dp: [0, 0, 0], dv: [0, 0, 0], vn: 0});b.dp = add(b.dp, sub(P, u.pos));b.dv = add(b.dv, sub(V, u.velocity || [0, 0, 0])); } else { u.pos = P;u.velocity = V; }
+ }
  return [...hit];
 }
 function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
@@ -27102,7 +27123,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
    }
   }
   // 2026-12-27 Round the rocks: the way is bent before the ship turns onto it (rockRoute); what it still meets it brakes for and slips past (rockGuard).
-  if (field && (dest || steer) && !charge) { const q = rockRoute(field, u, dest, steer, C.stowedAccelNow(u, acc, acc0), w.time); if (q) { dest = q.dest; steer = q.steer; if (q.yaw != null) head = q.yaw; } }
+  if (field && (dest || steer) && !charge) { const q = rockRoute(field, u, dest, steer, C.stowedAccelNow(u, acc, acc0), w.time); if (q) { dest = q.dest; steer = q.steer; if (q.yaw != null && !swAim && !u.jump/* the bow is on a target, or on its jump */) head = q.yaw; } }
   let want = [0, 0, 0], turned = 0, turnNeed = 0;
   // A ship blocked from its target by one of its own climbs or dives off the line of fire.
   if (dest && !passing && !charge/* 2026-12-03 (physics review) not on a pass or a run in to ram: the fleet battle has no such step, and it would aim 900 m over the hull */ && u.dodge && w.time < u.dodge.until) dest = [dest[0], clamp(dest[1] + u.dodge.dy, -15000, 15000), dest[2]];
@@ -27259,11 +27280,11 @@ function battleTick(w, sys, dt) {
   if (!t || u.out)continue;
   const aim = C.fleetAim(u, t, true);
   // v20.6 Continuous fire lands every tick; salvos land all at once every few seconds (C.VOLLEY).
-  const quality=crewEff*(aim?.8:1)*(sensorsOn(w)?SN.fire[contactStage(w,u.side,t)]??1:1),gunHit=quality*F.gunHit,ionHit=quality*F.ionHit,hit=quality*F.fall,rounds={gun:C.fleetRounds(u,'gun',F.runtime?u.surfaceLastFire?.gun||0:F.gun*s.weapon*fire*vk,gunHit,dt,C.fleetShotTT(u),w.rand),ion:C.fleetRounds(u,'ion',F.runtime?u.surfaceLastFire?.ion||0:F.ion*s.weapon*fire*vk,ionHit,dt,C.fleetShotTT(u),w.rand)}/* 2026-11-26 whole rounds, as in the tactical battle (C.fleetRounds) */,stopped=cover?rockStop(w,field,u,cover,rounds,dt):null/* 2026-12-27 what the rocks on the line take */,gun=rounds.gun.land,ion=rounds.ion.land;
+  const quality=crewEff*(aim?.8:1)*(sensorsOn(w)?SN.fire[contactStage(w,u.side,t)]??1:1),gunHit=quality*F.gunHit,ionHit=quality*F.ionHit,hit=quality*F.fall,rounds={gun:C.fleetRounds(u,'gun',F.runtime?u.surfaceLastFire?.gun||0:F.gun*s.weapon*fire*vk,gunHit,dt,C.fleetShotTT(u),w.rand),ion:C.fleetRounds(u,'ion',F.runtime?u.surfaceLastFire?.ion||0:F.ion*s.weapon*fire*vk,ionHit,dt,C.fleetShotTT(u),w.rand)}/* 2026-11-26 whole rounds, as in the tactical battle (C.fleetRounds) */,screened=cover?C.fireScreen(lof,u,t,C.aimPoint(t,aim,u.pos)):null,near=screened?rockCover(field,u,screened):cover,past=screened?Math.min(1,cover.open/Math.max(1e-9,near?.open??1)):1/* a ship in between takes its share whatever lies behind it */,stopped=near?rockStop(w,field,u,near,rounds,dt):null/* 2026-12-27 what the rocks on the line take */,gun=rounds.gun.land,ion=rounds.ion.land;
   const x = inc.get(t.id), hd = dt * DMG, dealt = (gun + ion) * hd;
   // v21.1 A ship of the target's side across the line of fire takes its share (escorts screening their charge).
   const scr = gun + ion > 0 ? C.fireScreen(lof, u, t, C.aimPoint(t, aim, u.pos)) : null;
-  if (scr) { const k = C.screenShare(scr, t, aim);C.combatAddWeapons(inc.get(scr.id), scr, u, {sf: (gun + C.COMBAT.ionShield * ion) * hd * k, hull: (gun + C.COMBAT.ionHull * ion) * hd * k, ion: ion * hd * k}, gun*k, ion*k, hd, null);C.combatAddWeapons(x, t, u, {sf: (gun + C.COMBAT.ionShield * ion) * hd * (1 - k), hull: (gun + C.COMBAT.ionHull * ion) * hd * (1 - k), ion: ion * hd * (1 - k)}, gun*(1-k), ion*(1-k), hd, null, true);scr.screened = (scr.screened || 0) + dealt * k; }
+  if (scr) { const k = C.screenShare(scr, t, aim);C.combatAddWeapons(inc.get(scr.id), scr, u, {sf: (gun + C.COMBAT.ionShield * ion) * hd * k, hull: (gun + C.COMBAT.ionHull * ion) * hd * k, ion: ion * hd * k}, gun*k, ion*k, hd, null);C.combatAddWeapons(x, t, u, {sf: (gun + C.COMBAT.ionShield * ion) * hd * (1 - k) * past, hull: (gun + C.COMBAT.ionHull * ion) * hd * (1 - k) * past, ion: ion * hd * (1 - k) * past}, gun*(1-k)*past, ion*(1-k)*past, hd, null, true);scr.screened = (scr.screened || 0) + dealt * k; }
   else if (gun + ion > 0) C.combatAddWeapons(x, t, u, {sf: (gun + C.COMBAT.ionShield * ion) * hd, hull: (gun + C.COMBAT.ionHull * ion) * hd, ion: ion * hd}, gun, ion, hd, aim, true);
   u.dmgDone += dealt;u.shots = (u.shots || 0) + (gun + ion) * dt;if (gun + ion > 0 || rounds.gun.n + rounds.ion.n > 0/* 2026-11-26 rounds were fired, though none may have hit: the record says so (gun is what landed) */) { const packets=gun+ion>0?C.fleetWeaponPackets(u,gun,ion,t):null;u.lastShot = {to: t.id, gun: (gun + ion) * dt, ion: ion > gun, salvo: vk > 1, rounds: rounds.gun.n + rounds.ion.n, roundHits: rounds.gun.hits + rounds.ion.hits, fired: (rounds.gun.land + rounds.gun.miss + rounds.ion.land + rounds.ion.miss) * dt,...(stopped?{rock:stopped}:{}),...(packets?{packets:packets.map(q=>({...q,ion:q.ion>q.gun,gun:(q.gun+q.ion)*dt}))}:{})}; if (vk > 1) u.lastSalvo = {...u.lastShot, t: w.time}; }
   // What misses may strike a ship of our own close to the target (friendly fire).
@@ -27721,9 +27742,10 @@ function indFly(s, goal, speed, dt, join = false) {
  const base = squadPropulsion(s, 1, dt), motion = {acc: base.acc, acc0: base.acc0, turn: base.turn, nominalTurn: sqTurnRate(s)}, skimOn = HULLS && s.runOn != null ? HULLS.list.find(x => x.u.id === s.runOn) : null;let ask = 0, jets = 0;
  const mid = s.pos.slice(), places = join ? new Map(squadPlaces(s).map(q => [q.id, sub(q.pos, s.pos)])) : null, way = join ? (e => len(e) > 1 ? norm(e) : norm(s.h || [1, 0, 0]))(sub(goal, mid)) : null, ahead = join ? Math.max(JOIN.aheadMin, len(s.vel || [0, 0, 0]) * JOIN.aheadS) : 0;
  for (const q of s.ind) { const u = Object.create(d || null);u.id = s.id + '#' + q.id;u.p = ip || {len: 10, cls: {craft: true}};u.pos = q.pos;u.velocity = q.vel;u.yaw = q.yaw;u.att = {f: q.f, up: q.up};
-  const dodge = HULLS ? dest => { const e = sub(dest, u.pos), l = len(e); if (!(l > 1)) return dest; const want = scale(e, 1 / l), got = hullSteer({pos: u.pos, h: u.att.f, ops: null, runOn: s.runOn, runSide: s.runSide}, want, len(u.velocity), dest, l); return got === want ? dest : add(u.pos, got, Math.min(l, 2000)); } : null;
+  const dodge = HULLS ? dest => { const e = sub(dest, u.pos), l = len(e); if (!(l > 1)) return dest; const want = scale(e, 1 / l), got = hullSteer({pos: u.pos, vel: u.velocity, h: u.att.f, turnW: motion.nominalTurn, turnA: motion.acc0, ops: null, runOn: s.runOn, runSide: s.runSide}, want, len(u.velocity), dest, l); return got === want ? dest : add(u.pos, got, Math.min(l, 2000)); } : null;
   const off = join ? places.get(q.id) || [0, 0, 0] : null, along = join ? dot(sub(sub(q.pos, mid), off), way) : 0;
-  const r = C.craftFightStep(u, null, q.st, dt, motion, null, dodge, join ? {point: add(add(add(mid, off), way, ahead), s.vel || [0, 0, 0], dt), speed: Math.min(sqSpeed(s), speed * clamp(1 - along / JOIN.alongM, JOIN.slow, JOIN.fast))} : {point: s.compAim && !q.shot ? goal/* 2026-12-27 its composite beam waits: its own nose on the ship */ : add(goal, q.lane || [0, 0, 0]), speed});
+  const pace = HULLS?.field ? v => rockPace(HULLS.field, {pos: u.pos, vel: u.velocity, h: u.att.f, turnW: motion.nominalTurn, turnA: motion.acc0}, v) : v => v;
+  const r = C.craftFightStep(u, null, q.st, dt, motion, null, dodge, join ? {point: add(add(add(mid, off), way, ahead), s.vel || [0, 0, 0], dt), speed: pace(Math.min(sqSpeed(s), speed * clamp(1 - along / JOIN.alongM, JOIN.slow, JOIN.fast)))} : {point: s.compAim && !q.shot ? goal/* 2026-12-27 its composite beam waits: its own nose on the ship */ : add(goal, q.lane || [0, 0, 0]), speed: pace(speed)});
   q.pos = r.pos;q.vel = r.velocity;q.yaw = r.yaw;q.f = r.att.f;q.up = r.att.up;ask = Math.max(ask, r.need || 0);jets = Math.max(jets, r.jets || 0);
   if (join) { const e = sub(add(add(mid, off), s.vel || [0, 0, 0], dt), q.pos), l = len(e); if (l > 1e-6) q.pos = add(q.pos, e, Math.min(1, JOIN.slide * dt / l)); }
   if (skimOn) { const v = {pos: q.pos, h: q.f.slice(), runSide: s.runSide}, y = v.pos[1]; hullSkim(v, skimOn); if (v.pos !== q.pos) { q.pos = v.pos; if ((q.pos[1] - y) * q.vel[1] < 0) q.vel = [q.vel[0], 0, q.vel[2]]; } }/* as its squadron: never closer to the plating it runs over than RULES.skim (its nose is left as it flew it) */ }
@@ -27773,7 +27795,7 @@ function airFight(w, sys, sq, dt) {
  const hurt = [];
  for (const s of fighting) { const c = CRAFT[s.craft], mine = unitsOf(s), base = squadPropulsion(s, 1, dt), motion = {acc: base.acc, acc0: base.acc0, turn: base.turn, nominalTurn: sqTurnRate(s)}, cruise = sqCruise(s);let ask = 0, jets = 0, fired = null, shots = 0;
   const rate = RULES.dogfight * c.aa * C.squadFireK(s) * squadLaserK(s, 'aa') * (s.weaponPowerK ?? 1) * dt;
-  s.ind.forEach((q, i) => { const u = mine[i], t = find(q.foe), dodge = HULLS ? dest => { const d = sub(dest, u.pos), l = len(d); if (!(l > 1)) return dest; const want = scale(d, 1 / l), got = hullSteer({pos: u.pos, h: u.att.f, ops: null, runOn: null}, want, len(u.velocity), dest, l); return got === want ? dest : add(u.pos, got, Math.min(l, 2000)); } : null;
+  s.ind.forEach((q, i) => { const u = mine[i], t = find(q.foe), dodge = HULLS ? dest => { const d = sub(dest, u.pos), l = len(d); if (!(l > 1)) return dest; const want = scale(d, 1 / l), got = hullSteer({pos: u.pos, vel: u.velocity, h: u.att.f, turnW: motion.nominalTurn, turnA: motion.acc0, ops: null, runOn: null}, want, len(u.velocity), dest, l); return got === want ? dest : add(u.pos, got, Math.min(l, 2000)); } : null;
    const r = t ? C.craftFightStep(u, t, q.st, dt, motion, (on.get(t.id + '|' + s.side) || []).filter(x => x !== u), dodge) : C.craftFightStep(u, null, q.st, dt, motion, null, dodge, {point: add(u.pos, norm(len(u.velocity) > 1 ? u.velocity : u.att.f), 4000), speed: cruise});
    q.pos = r.pos;q.vel = r.velocity;q.yaw = r.yaw;q.f = r.att.f;q.up = r.att.up;ask = Math.max(ask, r.need || 0);jets = Math.max(jets, r.jets || 0);
    if (t && rate > 0 && d2(t.pos, u.pos) <= R2) { const view = Object.create(s);view.pos = u.pos;view.h = u.att.f;const gate = squadFireArc(view, t.pos, 'aa'); if (gate > 0) { hurt.push([t, rate * gate / CRAFT[t.sq.craft].armor, s.id]); fired = t.sq.id; shots++; } }
@@ -27798,7 +27820,7 @@ function steerWing(out, goal, hd, dt, tight = 1, fast = false, slow = .08) {
 function steer(s, goal, speed, dt, flyThrough = false, slow = .08, approach = null) {
  if(!(dt>0))return;const d = sub(goal, s.pos), l = len(d),profile=craftPowerOf(CRAFT[s.craft]),descriptor=profile?.propulsion,frame=approach?.frame||null;
  let want=l>=1?scale(d,1/l):s.h.slice();if (HULLS) want = hullSteer(s, want, speed, goal, l);
- let v=l<1&&!flyThrough?0:flyThrough?speed:approach?brakeSpeed(s,speed,l,dt,dot(sub(s.vel||[0,0,0],frame||[0,0,0]),want)):Math.min(speed,l/dt);v*=approach?Math.max(0,dot(s.h,want))/* a recovery comes to rest against the carrier and turns, it does not fly on away */:Math.max(slow,dot(s.h,want));/* 2026-12-03 off its heading it slows, so the turn is tighter (fleetTick: the cos of the error, no less than .08 on a move and CRAFT_PASS.slow on an attack) */if(HULLS)v=Math.min(v,hullFree(s,v*dt)/dt);
+ let v=l<1&&!flyThrough?0:flyThrough?speed:approach?brakeSpeed(s,speed,l,dt,dot(sub(s.vel||[0,0,0],frame||[0,0,0]),want)):Math.min(speed,l/dt);v*=approach?Math.max(0,dot(s.h,want))/* a recovery comes to rest against the carrier and turns, it does not fly on away */:Math.max(slow,dot(s.h,want));/* 2026-12-03 off its heading it slows, so the turn is tighter (fleetTick: the cos of the error, no less than .08 on a move and CRAFT_PASS.slow on an attack) */if(HULLS)v=Math.min(v,hullFree(s,v*dt)/dt);if(HULLS?.field)v=rockPace(HULLS.field,s,v);
  const before=s.vel||[0,0,0],rated=s.drive?C.propulsionMotion(s.drive).acc0/* 2026-12-16 J12-c-0 第4弾 (physics review): on the scale the drive moves on now (stowed: physical; deployed: the battle's) — a stowed squadron asked 500x its throttle against the battle-scale figure */:descriptor?Math.min(descriptor.ratedAccelMps2,descriptor.accelerationLimitMps2)*C.FLEET_RULES.accelScale:0,change=len(C.propulsionTargetAcceleration(s.drive||profile,before,frame?add(frame,scale(want,v)):scale(want,v),dt)),ang=Math.acos(clamp(dot(s.h,want),-1,1)),rate=sqTurnRate(s),request=rated>0?clamp(Math.max(change/rated,ang/Math.max(1e-9,rate*dt)),0,1):0;
  const motion=squadPropulsion(s,s.throttle==null?request:Number.isFinite(s.throttle)?clamp(s.throttle,0,1):0,dt),maxA=Math.min(sqTurnRate(s)*motion.turn,C.turnRateAt(motion.acc,len(frame?sub(before,frame):before)/* 2026-12-16 a recovery (physics review, moving carrier): it turns against the way it has on its carrier; by its whole way it could not turn alongside a carrier at the controlled speed */))*dt;let turned=0;/* 2026-12-03 (physics review) and by what its engines can bend its way at this speed, as fleetTick's turnToward *//* 2026-12-03 the craft's own turn rate (was 1.3 rad/s for every type) */
  if (ang > 1e-4) { const turn=Math.min(ang,maxA);turned=turn;let axis=C.cross(s.h,want);if(len(axis)<1e-8)axis=C.cross(s.h,Math.abs(s.h[1])<.9?[0,1,0]:[1,0,0]);axis=norm(axis);s.h=norm(add(scale(s.h,Math.cos(turn)),C.cross(axis,s.h),Math.sin(turn))); }
@@ -28300,6 +28322,7 @@ function hatchMoves(w) {
 }
 // One step of a battle: the doors are asked for, and each vehicle fires at the nearest craft it bears on, else at the nearest ship.
 function hatchGunTick(w, sys, us, inc, dt) {
+ const field = rocksOf(w, sys);
  for (const u of us) {
   const H = u.hatchGuns;if (!H?.length || u.dead) continue;const built = gunPlaces(u);
   for (const e of H) {
@@ -28320,7 +28343,7 @@ function hatchGunTick(w, sys, us, inc, dt) {
    // set back, they fire over the craft that stand between them and the opening, or not at all
    const B = deckBaysOf(u), bi = B ? B.of[e.m] : -1, low = e.back && u.board && bi >= 0 ? Math.max(0, ...u.board.bays[bi].rows.filter(r => r.sl.some(manned) && dot(sub(C.deckPlace(B.bays[bi], deckRowAt(B, bi, r), r.at, 0), b.p), b.n) > -set).map(r => deckLay(B, bi, r.key)?.h || 0)) + 1 : 0;
   // from one gun (M, in the world) to a point: free of its own hull, of a ship of its side and of its side's craft beside the line
-   const free = (Q, M, dir, l) => { if (!C.hatchClear(u.p, b, Q, dir, l)) return false;const wd = shipToWorld(u, dir), to = add(M, wd, l);if (mates.some(x => C.hullSegment(x, M, to))) return false;return !own.some(s => (s.ind?.length ? s.ind : [s]).some(q => { const r = sub(q.pos, M), al = dot(r, wd);return al > 0 && al < l + C.POINT_DEFENSE.ffBeyond && len(sub(r, scale(wd, al))) < C.POINT_DEFENSE.ffHold; })); };
+   const free = (Q, M, dir, l) => { if (!C.hatchClear(u.p, b, Q, dir, l)) return false;const wd = shipToWorld(u, dir), to = add(M, wd, l);if (field && Rocks.first(field, M, to)) return false;/* 2026-12-27 a rock is in the way */if (mates.some(x => C.hullSegment(x, M, to))) return false;return !own.some(s => (s.ind?.length ? s.ind : [s]).some(q => { const r = sub(q.pos, M), al = dot(r, wd);return al > 0 && al < l + C.POINT_DEFENSE.ffBeyond && len(sub(r, scale(wd, al))) < C.POINT_DEFENSE.ffHold; })); };
    const shots = [], hits = new Map();let fired = false;
    for (let k = 0; k < e.n; k++) {
     const lat = C.hatchSpot(b, d.dims[1], k);let done = false;
@@ -28379,7 +28402,7 @@ function fedLine(u, x, us, b, d, set, k, {q, g}, pos) {
 }
 // One step of them. Whether any burns.
 function hatchBeams(w, u, e, d, b, set, at, us, inc) {
- fedSync(w, u, e);const G = fedGuns(d), need = e.level || 1, full = fedTT(G), ready = e.beams.filter(x => !x.b && fedLevel(w, d, x) >= need - 1e-9);e.fed = {why: null};let lit = 0;
+ const field = rocksOf(w, u.sys);fedSync(w, u, e);const G = fedGuns(d), need = e.level || 1, full = fedTT(G), ready = e.beams.filter(x => !x.b && fedLevel(w, d, x) >= need - 1e-9);e.fed = {why: null};let lit = 0;
  if (ready.length) {
   const T = fedMark(w, u, us, Math.max(...G.map(v => v.q.range)), e.quick), x = T?.x;e.fed.why = !T ? 'none' : !T.open ? 'shield' : 'arc';
   if (T?.open) { const h = C.hullHalf(x.p), mid = C.aimPoint(x, null, at);
@@ -28393,7 +28416,7 @@ function hatchBeams(w, u, e, d, b, set, at, us, inc) {
  e.beams.forEach((v, k) => { const B = v.b;if (!B) return;const x = us.find(y => y.id === B.x);if (!x || x.dead || x.warp) return fedCut(w, d, v);const P = add(x.pos, C.bodyToWorld(x, B.spot));B.lines = [];let on = false;
   for (const s of B.rows) { if (s.end) continue;const {q} = G[s.i], T = w.time - B.t0, r = fedLine(u, x, us, b, d, set, k, G[s.i], P);if (!r) { s.end = true; continue; }/* it bears no more: the rest stays in the store */
    const I = inc.get(x.id), tt = q.kt * (q.bolts || 1) / C.KT_PER_TT * B.level * (q.fade > 0 ? Math.exp(-r.l / q.fade) : 1) * RULES.damage, ray = B.hit && I && C.surfaceRayHitDir(x, r.W, P);
-   while (s.n < s.of && T >= s.n * q.beam.burnS / s.of - 1e-6) { s.n++;if (!B.hit || !I) continue;e.tt = (e.tt || 0) + tt;u.dmgDone += tt;C.combatAdd(I, x, r.W, {...strafeAmount(x, r.W, tt, 0, {gun: tt, gunShots: q.bolts || 1}), ...(ray ? {hit: ray} : {})}, null, u.id); }
+   while (s.n < s.of && T >= s.n * q.beam.burnS / s.of - 1e-6) { s.n++;const k = field && Rocks.first(field, r.W, P);if (k) { Rocks.hurt(field, k.rock, Rocks.shotShare(k.rock, tt / RULES.damage), {t: w.time, why: 'gun', by: u.id, from: r.W});continue; }/* 2026-12-27 the beam ends on a rock and burns it away */if (!B.hit || !I) continue;e.tt = (e.tt || 0) + tt;u.dmgDone += tt;C.combatAdd(I, x, r.W, {...strafeAmount(x, r.W, tt, 0, {gun: tt, gunShots: q.bolts || 1}), ...(ray ? {hit: ray} : {})}, null, u.id); }
    if (s.n >= s.of && T >= q.beam.burnS - 1e-6) s.end = true;else { on = true;B.lines.push({i: s.i, ...r}); } }
   if (!on) fedCut(w, d, v);else burning = true; });
  return burning;
@@ -30127,7 +30150,7 @@ function normalizeCampaign(raw) {
 // The one transition so far: a stage finished moves the campaign to the next (the events that finish them come with PLAN-019..025).
 function campaignAdvance(st) { const i = CAMPAIGN_STAGES.indexOf(st.stage);if (i < 0 || i >= CAMPAIGN_STAGES.length - 1) return st;if (!st.done.includes(st.stage)) st.done.push(st.stage);st.stage = CAMPAIGN_STAGES[i + 1];st.step = 0;return st; }
 
-return {rocksOf, rockCover, rockSystems, rockSteer, craftSteer, exampleCraftKeys, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, campaignNew, normalizeCampaign, campaignAdvance, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
+return {rocksOf, rockCover, rockSystems, rockClear, rockCollide, rockSteer, craftSteer, exampleCraftKeys, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, campaignNew, normalizeCampaign, campaignAdvance, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
  detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
  orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, registerPlannedCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
