@@ -416,3 +416,13 @@ body.designer-ui #designInfoWindow .design-info-actions{position:sticky;bottom:-
  body.designer-ui.design-motion-open :is(.hudrow,.design-readouts){display:none}
  body.designer-ui.design-picking .design-placement-bar{left:max(8px,var(--sa-left));right:auto;margin-inline:0}/* beside what is to be tapped, not over it */
 }
+/* 2026-12-27 (user「操作する時にヘルプの窓が閉じて見やすくなるようにして」): the tutorial's window lies over the readouts while it is read; folded, its line has a row to itself
+   under the view buttons, and the part's window and, on a narrow screen, the readouts begin below it. docs/help-window-folds-2026-12-27.md */
+body.designer-ui #tut{z-index:19}
+body.designer-ui #tut.min{flex-wrap:nowrap;max-width:calc(100% - min(230px,28cqw) - 100px)}
+body.designer-ui.tut-min #designInfoWindow{top:94px;max-height:min(240px,calc(100cqh - 184px))}
+@container ks (max-width:600px){
+ body.designer-ui #tut.min{left:max(8px,var(--sa-left));max-width:calc(100% - 16px)}
+ body.designer-ui.tut-min #designInfoWindow{top:92px}
+ body.designer-ui.tut-min .design-readouts{top:92px;max-height:calc(100% - 162px - var(--sa-bottom))}
+}
