@@ -9876,7 +9876,7 @@ const VEHICLE_LOADS=Object.freeze({
  sabre_tank:{code:'Sabre Repulsortank',dims:[8.27,5.59,2.85],massT:384.3,gasM3:0.0972},
  scythe_havr:{code:'A10 Scythe',dims:[24.77,17.98,8.86],massT:5699.5,gasM3:2.4576},
  scythe_havr_rail:{code:'A10 Scythe (Railcannon)',dims:[24.77,17.98,8.47],massT:6052.7,gasM3:2.4576},
- spha_rail:{code:'SPHA Self-Propelled Heavy Artillery (Railgun)',dims:[59.49,25.18,22.73],massT:43532.5,gasM3:5.824,fuelM3:99.903,fuelT:2256.8},
+ spha_rail:{code:'SPHA Self-Propelled Heavy Artillery (Railgun)',dims:[59.49,25.18,22.73],massT:42866.5,gasM3:5.824,fuelM3:99.903,fuelT:2256.8},
  spha_t:{code:'SPHA',type:'spha',dims:[59.46,25.18,24.92],massT:44749.5,gasM3:5.824,fuelM3:99.903,fuelT:2256.8},
  tx_130:{code:'TX-130',type:'tx130',dims:[8.36,6.04,3.28],massT:352.8,gasM3:0.084672,rounds:{cmsl:4}}
 });

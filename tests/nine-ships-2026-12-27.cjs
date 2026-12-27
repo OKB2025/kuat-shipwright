@@ -27,7 +27,7 @@ test('the fleet battles offer them to their own side, and the automatic fleets a
  run('trial.pat=null');
  // (the Republic keeps its own light cruiser's place: this Arquitens is the Empire's)
  assert.equal(run(`voyServes(voyDesign('arquitens_546'),'republic')`),false);
- for(const scale of ['small','standard','large','decisive']){const keys=run(`voyObShips(voyAutoOrbat('rebel','${scale}',R.rng(7))).map(s=>s.key)`);assert.ok(keys.length>0&&keys.every(k=>k==='nebula'||k==='republic_sd'),scale+': '+keys);}
+ for(const scale of ['small','standard','large','decisive']){const keys=run(`voyObShips(voyAutoOrbat('rebel','${scale}',R.rng(7))).map(s=>s.key)`);assert.ok(keys.length>0&&keys.every(k=>run(`voyServes(voyDesign('${k}'),'rebel')`)),scale+': '+keys);if(scale!=='small')assert.ok(keys.some(k=>k==='nebula'||k==='republic_sd'),scale+': '+keys);}/* 2026-12-27 the small warships sail with them */
 });
 test('each fights a Venator in the computed battle: it hits, is hit, and no figure is lost',()=>{
  for(const k of KEYS){const d=J(D[k]),e=J(D.venator);d.key='A';e.key='B';
