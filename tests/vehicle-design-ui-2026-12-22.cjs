@@ -18,8 +18,8 @@ test('the design menu has its own entry for vehicles, and the ship start does no
  const design=page.slice(page.indexOf('data-tgroup="design"'),page.indexOf('data-title="load"'));assert.match(design,/data-title="vehicle"[^>]*disabled/,'closed until the program is ready, as the others');
  const run=title();assert.doesNotMatch(run('titleNewHTML()'),/data-title-class="vehicle"/);assert.equal(run("shipClassList('destroyer').some(c=>c.id==='vehicle')"),false);assert.equal(run("shipClassList('vehicle').some(c=>c.id==='vehicle')"),true,'an opened vehicle keeps its class in the list');
 });
-test('the vehicle start runs from 1.5 m to 300 m and keeps the ship start as it was',()=>{
- const run=title(),ship=plain(run('({...titleState})'));run('titleKind(true)');let html=run('titleNewHTML()');assert.deepEqual(range(html,'tL'),[1.5,300]);
+test('the vehicle start runs from 1.5 m to 600 m (2026-12-27; it was 300) and keeps the ship start as it was',()=>{
+ const run=title(),ship=plain(run('({...titleState})'));run('titleKind(true)');let html=run('titleNewHTML()');assert.deepEqual(range(html,'tL'),[1.5,600]);
  for(const k of plain(run('TITLE_VEHICLE_SIZES')))assert.match(html,new RegExp('data-title-vehicle="'+k+'"'));
  for(const k of plain(run('TITLE_VEHICLE_SIZES'))){const [L,W,H]=C.VEHICLE_TYPES[k].dims;run(`Object.assign(titleState,{L:${L},W:${W},H:${H}})`);html=run('titleNewHTML()');for(const [id,v] of [['tL',L],['tW',W],['tH',H]]){const [min,max]=range(html,id);assert.ok(v>=min&&v<=max,k+' '+id+' '+v+' in '+min+'-'+max);}}
  run('titleKind(false)');assert.deepEqual(plain(run('({...titleState})')),ship);run('titleKind(true)');assert.equal(run('titleState.L'),C.VEHICLE_TYPES[plain(run('TITLE_VEHICLE_SIZES')).at(-1)].dims[0],'the vehicle values are remembered too');

@@ -7,8 +7,10 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),con
 for(const file of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
 const C=vm.runInContext('Core',context),six=v=>[v,v,v,v,v,v];
 // Five sections of six faces (fore, aft, the four sides): every face `plate` metres, the bow section's fore face `bow`.
-function profile({len=120,plate=.2,bow=plate,gun=0,D=1,speed=1200}={}){const zA=[],zT=[];for(let s=0;s<5;s++)for(let f=0;f<6;f++){zA.push(100);zT.push(s===4&&f===0?bow:plate);}
- return {name:'Ram fixture',profileVersion:28,hp:100,D,shieldBuffer:10,reserve:0,wCap:0,crewNeed:1,crewMax:1,len,width:len*.3,height:len*.25,maxSpeed:speed,turnRate:.2,accel:60,acc:1,aa:0,armorHull:0,zA,zT,
+// 2026-12-27 (docs/collision-density-2026-12-27.md): the blow is worked out from what the hulls are made of (hullCrush). The fixture's mass goes with its size (a ship ten times as long was as light
+// as the small one: foam), and it runs in at 600 m/s: at 1,200 m/s two hulls of this density wreck each other whatever the bow (½ρv² is 36 times q·ρ), so no bow would do.
+function profile({len=120,plate=.2,bow=plate,gun=0,D=1,speed=600}={}){const zA=[],zT=[];for(let s=0;s<5;s++)for(let f=0;f<6;f++){zA.push(100);zT.push(s===4&&f===0?bow:plate);}
+ return {name:'Ram fixture',profileVersion:28,hp:100*(len/120)**3,D,shieldBuffer:10,reserve:0,wCap:0,crewNeed:1,crewMax:1,len,width:len*.3,height:len*.25,maxSpeed:speed,turnRate:.2,accel:60,acc:1,aa:0,armorHull:0,zA,zT,
   gunArcs:six(gun),ionArcs:six(0),gunBands:{long:six(gun),mid:six(0),close:six(0)},gunBandRules:{long:gun>0?[{w:gun,kind:'turbolaser',holdM:10000,rangeM:12000,fadeM:0}]:[],mid:[],close:[]},ionRules:[],energyModel:{version:1,eta:.95},weaponCharge:1,modules:[],grid:{P:1e30}};}
 // fleetUnit works a profile's top speed out from its propulsion; the fixture has none, so the speed is stated on the unit.
 const unit=(p,team=0)=>{const u=C.fleetUnit('u'+team,'fixture',p,team);u.p={...u.p,maxSpeed:p.maxSpeed};return u;};

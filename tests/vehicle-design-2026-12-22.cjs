@@ -13,9 +13,9 @@ const held=S=>{for(const k of ['parts','fits','floatingFits'])assert.deepEqual(p
 const part=(s,id)=>s.parts.find(p=>p.id===id),outer=(s,id)=>C.partAABB(part(s,id))[5];
 const legged=()=>{const s=body(),root=s.parts[0].id,hip=tap(s,'actuator',{p:[3,3,1.5],n:[0,0,1]},[1,1,.6],root),thigh=tap(s,'struct',{p:[3,3,outer(s,hip[0])],n:[0,0,1]},[.6,1.8,.4],hip),knee=tap(s,'actuator',{p:[3,2.4,outer(s,thigh[0])],n:[0,0,1]},[.5,.5,.3],thigh);C.refreshPlacementGeometry(s);return {s,hip,thigh,knee};};
 
-test('a vehicle is 1.5 to 300 m and only by choice; the length keeps every other rule',()=>{
- for(const [L,id,craft] of [[1.4,C.shipClassFor(1.4).id,true],[1.5,'vehicle',true],[59.99,'vehicle',true],[60,'vehicle',false],[300,'vehicle',false],[301,C.shipClassFor(301).id,false]]){const c=C.shipClassFor(L,'vehicle');assert.equal(c.id,id,L+' m');assert.equal(!!c.craft,craft,L+' m');}
- for(const L of [1.5,6.4,20,59.99,60,140,300])assert.notEqual(C.shipClassFor(L).id,'vehicle',L+' m: nothing becomes a vehicle by its length');
+test('a vehicle is 1.5 to 600 m (2026-12-27; it was 300) and only by choice; the length keeps every other rule',()=>{
+ for(const [L,id,craft] of [[1.4,C.shipClassFor(1.4).id,true],[1.5,'vehicle',true],[59.99,'vehicle',true],[60,'vehicle',false],[300,'vehicle',false],[301,'vehicle',false],[600,'vehicle',false],[601,C.shipClassFor(601).id,false]]){const c=C.shipClassFor(L,'vehicle');assert.equal(c.id,id,L+' m');assert.equal(!!c.craft,craft,L+' m');}
+ for(const L of [1.5,6.4,20,59.99,60,140,300,600])assert.notEqual(C.shipClassFor(L).id,'vehicle',L+' m: nothing becomes a vehicle by its length');
  assert.ok(!C.SHIP_CLASSES.some(c=>c.id==='vehicle'));assert.equal(C.shipClassRow('vehicle').name,'車両');assert.equal(C.shipClassRow('destroyer').id,'destroyer');assert.equal(C.shipClassRow('none'),null);
  const s=body(),t=C.deserialize(plain(C.serialize(s)));assert.equal(t.shipClass,'vehicle');assert.equal(C.shipClassOf(t).id,'vehicle');assert.deepEqual(plain(t.designEnvelope),{L:6.4,W:3,H:4});assert.equal(C.isCraft(t),true);
  const big=C.newShip({...C.HULLS.block,L:140.2,W:20,H:20},'SPHA','vehicle');assert.equal(C.isCraft(big),false);const asShip=C.newShip({...C.HULLS.block,L:140.2,W:20,H:20},'SPHA','corvette');assert.equal(C.computeStats(big).cls.name,C.computeStats(asShip).cls.name,'from 60 m the firepower class is a ship\'s');assert.equal(C.computeStats(body()).cls.name,'車両');

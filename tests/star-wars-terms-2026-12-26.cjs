@@ -19,7 +19,7 @@ test('a name the player typed is left alone',()=>{
 test('the class kept in a saved list reads as today\'s, wherever the list is shown',()=>{
  const app=read('js/app.js'),src=app.match(/function classWord\(cls\) \{.*\}/)[0],word=vm.runInNewContext('('+src+')');
  assert.equal(word('巡洋戦艦'),'バトルクルーザー');assert.equal(word('高速／巡洋戦艦'),'高速／バトルクルーザー');assert.equal(word('旧型巡洋戦艦の練習艦'),'旧型巡洋戦艦の練習艦');assert.equal(word(undefined),'');
- assert.doesNotMatch(app,/esc\(r\.cls/,'no list shows the stored word as it is');assert.equal(app.match(/esc\(classWord\(r\.cls\)\)/g).length,3);
+ assert.doesNotMatch(app,/esc\(r\.cls/,'no list shows the stored word as it is');/* 2026-12-27 the two lists of saves show it through savedClassText, which puts classWord over the stored word and names a small vehicle 車両; the examples' list as before. Was: 3 of the first. */assert.equal(app.match(/esc\(classWord\(r\.cls\)\)/g).length,1);assert.equal(app.match(/esc\(savedClassText\(r\)\)/g).length,2);assert.match(app,/const savedClassText = r => \{[^\n]*classWord\(r\.cls\)/);
 });
 test('the game\'s own words: the old ones are gone from the code, and the class table has the new one',()=>{
  // Comments quote the user, so only the text outside them counts.
