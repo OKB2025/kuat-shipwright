@@ -203,9 +203,9 @@ Fractalsponge の完成画像から作った 20 種。`at_at` は、このとき
 
 `marauder` も、同じ指示で、Fractalsponge の完成画像からこちらが設計した。詳しくは [marauder-corvette-2026-12-27.md](marauder-corvette-2026-12-27.md)。
 
-## ネビュロンB 2 種（2026-12-27）
+## ネビュロンB 帝国版（2026-12-27）
 
-`nebulon_b_imperial`（帝国版）は Fractalsponge の完成画像から、`nebulon_b`（骨組み版）はその中央をこちらで設計した骨組みに替えて作った。`nebulon_b` は、同封の艦で最初の反乱同盟（新共和国）の艦。詳しくは [nebulon-b-2026-12-27.md](nebulon-b-2026-12-27.md)。
+`nebulon_b_imperial` は、同じ指示で、Fractalsponge の完成画像からこちらが設計した。詳しくは [nebulon-b-2026-12-27.md](nebulon-b-2026-12-27.md)。
 
 ## テストへの影響
 
