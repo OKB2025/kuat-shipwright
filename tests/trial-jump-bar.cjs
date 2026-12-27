@@ -98,7 +98,7 @@ test('a ship of another side on the flown ship\'s line: the flown ship stops lev
  const h=C.heatOf(me);assert.ok(h.qJ>=h.capacityJ*H.heat*(1-1e-9),'its heat at 85 %: '+h.qJ/h.capacityJ);
  assert.deepEqual([...esc.pos],[0,0,-30000],'the escort back where its burst began');assert.deepEqual([...esc.V],[100,0,0]);assert.equal(esc.burst,null);
  assert.ok(Math.abs(esc.unit.hyperE-run('charge.esc'))<1e-6*run('charge.esc'),'its charge refunded');
- assert.equal(t.jump,null,'the jump is off');assert.match(run('toasts.join()'),/緊急停止/);
+ assert.equal(t.jump,null,'the jump is off');assert.match(run('toasts.join()'),/突入を中止し、急減速/)/* 2026-12-28 the proofread wording (#337; it was 緊急停止) */;
 });
 test('a ship in the escort\'s way only: the escort stops among it, the flown ship goes back with its charge',()=>{
  const {run,C}=departure();const block=cut(run,[['foe',1,[2e6,0,-31000]]]);
