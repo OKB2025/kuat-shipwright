@@ -17785,13 +17785,13 @@ function craftClear(p, near, skip, span) {
 // single file and into the bay — eased from and to its place in the formation; inside the bay it is not drawn.
 function craftRail(w, s, home, o = s.ops) {
  if (!o || (o.k !== 'launch' && o.k !== 'land') || !home || !R.alive(home)) return null;const m = R.mouthsOf(home)[o.m];if (!m) return null;
- const sh = craftShip(home), at = tv.add(sh.c, trialApply(sh.R, m.p)), n = trialApply(sh.R, m.n), ax = trialApply(sh.R, m.ax || [1, 0, 0]), V = R.RULES.hatchV, X = o.k === 'launch' && o.exit > 0 ? o.exit : R.RULES.exitD, off = o.k === 'launch' && o.off ? tv.scale(trialApply(sh.R, [0, 1, 0]), o.off) : null/* 2026-12-03 a rail out of a recessed mouth runs on, or slants, until it is clear of the hull (R launchRail) */, depth = m.d || 10;
- const B = o.sp && R.deckBaysOf(home), bay = B?.bays[o.bay];if (bay) return deckRail(w, s, o, m, sh, bay, X, off);
- const tc = w.time + (w.acc || 0), gate = R.RULES.gateD + 300 * (o.stack || 0), lat = Math.min(12, (m.o?.[0] || 30) * .2);
+ const sh = craftShip(home), at = tv.add(sh.c, trialApply(sh.R, m.p)), n = trialApply(sh.R, m.n), ax = trialApply(sh.R, m.ax || [1, 0, 0]), V = R.RULES.hatchV, X = o.k === 'launch' && o.exit > 0 ? o.exit : R.RULES.exitD, off = o.k === 'launch' && o.off ? tv.scale(trialApply(sh.R, [0, 1, 0]), o.off) : null/* 2026-12-03 a rail out of a recessed mouth runs on, or slants, until it is clear of the hull (R launchRail) */, depth = m.d || 10, bend = R.mouthWay(home, m)/* 2026-12-27 a mouth that looks at another part of its own ship: out and in along its way (R mouthWay) */, on = d => tv.add(sh.c, trialApply(sh.R, R.wayAt(home, m, d)));
+ const B = o.sp && R.deckBaysOf(home), bay = B?.bays[o.bay];if (bay) return deckRail(w, s, o, m, sh, bay, X, off, bend && home);
+ const tc = w.time + (w.acc || 0), gate = R.gateDist(home, m) + 300 * (o.stack || 0), lat = Math.min(12, (m.o?.[0] || 30) * .2);
  return i => {
   const T = o.t0 + i * o.per, side = (i % 2 ? 1 : -1) * lat;
-  if (o.k === 'launch') { const d = (tc - T) * V;if (d < -depth) return {hide: true};const XL = off ? Math.hypot(X, o.off) : X, kL = off ? C.clamp(d / XL, 0, 1) : 0;/* along the slanted rail at the hatch speed, as R opsPlace */return {p: tv.add(tv.add(off ? tv.add(at, off, kL) : at, n, off ? Math.min(d, X * kL) : Math.min(d, X)), ax, side * C.clamp(d / 60, 0, 1)), k: 1 - smoothstep((d - XL * .5) / (XL * .5))}; }
-  const d = (T - tc) * V;if (d < -depth) return {hide: true};return {p: tv.add(tv.add(at, n, Math.min(d, gate)), ax, side * C.clamp(d / 120, 0, 1)), k: smoothstep((gate + 150 - d) / 300)};
+  if (o.k === 'launch') { const d = (tc - T) * V;if (d < -depth) return {hide: true};const XL = off ? Math.hypot(X, o.off) : X, kL = off ? C.clamp(d / XL, 0, 1) : 0;/* along the slanted rail at the hatch speed, as R opsPlace */return {p: bend ? tv.add(on(Math.min(d, X)), ax, side * C.clamp(d / 60, 0, 1)) : tv.add(tv.add(off ? tv.add(at, off, kL) : at, n, off ? Math.min(d, X * kL) : Math.min(d, X)), ax, side * C.clamp(d / 60, 0, 1)), k: 1 - smoothstep((d - XL * .5) / (XL * .5))}; }
+  const d = (T - tc) * V;if (d < -depth) return {hide: true};return {p: tv.add(bend ? on(Math.min(d, gate)) : tv.add(at, n, Math.min(d, gate)), ax, side * C.clamp(d / 120, 0, 1)), k: smoothstep((gate + 150 - d) / 300)};
  };
 }
 // 2026-12-27 (user「航空機の着陸と離陸を作り、実際に運用甲板に着陸状態でおいてから発艦させる」) The same where the carrier's decks have their places (R.deckBoard): each craft lifts off its own place (o.sp), flies across the deck and out through the
@@ -17804,8 +17804,8 @@ function deckAtt(sh, bay, n, turn, k) {
  return {h: trialApply(sh.R, h), up: trialFrame(trialApply(sh.R, h), trialApply(sh.R, up)).slice(3, 6)};
 }
 function deckRiseY(bay, H, k) { return (bay.hang ? 1 : -1) * (H + 1) * (1 - smoothstep(k)); }
-function deckRail(w, s, o, m, sh, bay, X, off) {
- const V = R.RULES.hatchV, v0 = Core.DECK_OPS.speed, lift = Core.DECK_OPS.lift, a = DECK_WAY.a, e1 = (V - v0) / a, c0 = (V - v0) ** 2 / (2 * a), run = e => e < e1 ? v0 * e + a * e * e / 2 : V * e - c0, dims = R.CRAFT[s.craft].dims || [10, 8, 3], tc = w.time + (w.acc || 0), gate = R.RULES.gateD + 300 * (o.stack || 0), land = o.k === 'land', at = p => tv.add(sh.c, trialApply(sh.R, p)), side = bay.hang || bay.up;
+function deckRail(w, s, o, m, sh, bay, X, off, bend/* the carrier, where the mouth's way turns */) {
+ const V = R.RULES.hatchV, v0 = Core.DECK_OPS.speed, lift = Core.DECK_OPS.lift, a = DECK_WAY.a, e1 = (V - v0) / a, c0 = (V - v0) ** 2 / (2 * a), run = e => e < e1 ? v0 * e + a * e * e / 2 : V * e - c0, dims = R.CRAFT[s.craft].dims || [10, 8, 3], tc = w.time + (w.acc || 0), gate = (bend ? R.gateDist(bend, m) : R.RULES.gateD) + 300 * (o.stack || 0), land = o.k === 'land', at = p => tv.add(sh.c, trialApply(sh.R, p)), side = bay.hang || bay.up;
  return i => {
   const T = o.t0 + i * o.per, q = o.sp[i];if (!q) return {hide: true};const way = Core.deckWay(bay, m, q, dims), e = land ? T - tc : tc - T;/* seconds outside the mouth (< 0: inside) */
   if (e <= 0) { const d = -e * v0, k = way.len > 0 ? C.clamp(d / way.len, 0, 1) : 1, l = C.clamp((-e - way.len / v0) / lift, 0, 1);let p = k < 1 ? tv.add(way.out, tv.sub(way.via, way.out), k) : tv.add(way.via, tv.sub(q, way.via), smoothstep(l));/* on its way across, or on its lift over its place */const by = land ? tv.scale(m.n, -1) : m.n;
@@ -17813,7 +17813,7 @@ function deckRail(w, s, o, m, sh, bay, X, off) {
    if (land && i >= o.up) { const sink = (-e - way.t) / DECK_RISE;if (sink > 1) return {hide: true};if (sink > 0) p = tv.add(p, [0, deckRiseY(bay, dims[2], 1 - sink), 0]); }/* no place for it: taken below as it lands */
    return {p: at(p), k: 1, inside: true, ...deckAtt(sh, bay, by, q[3], side ? 0 : 1 - smoothstep(l))}; }
   const nom = e * V, d = run(e), XL = off ? Math.hypot(X, o.off) : X, kL = off ? C.clamp(d / XL, 0, 1) : 0, wide = tv.scale(tv.sub(way.out, m.p), land ? 1 - C.clamp(d / 500, 0, 1) : 1);/* abreast of where it stands */
-  const p = tv.add(at(tv.add(tv.add(m.p, wide), m.n, land ? Math.min(d, gate) : off ? Math.min(d, X * kL) : Math.min(d, X))), off || [0, 0, 0], kL);
+  const p = bend ? at(tv.add(R.wayAt(bend, m, land ? Math.min(d, gate) : Math.min(d, X)), wide)) : tv.add(at(tv.add(tv.add(m.p, wide), m.n, land ? Math.min(d, gate) : off ? Math.min(d, X * kL) : Math.min(d, X))), off || [0, 0, 0], kL);
   return {p, k: land ? smoothstep((gate + 150 - nom) / 300) : 1 - smoothstep((nom - XL * .5) / (XL * .5)), ...(d < 90 ? deckAtt(sh, bay, land ? tv.scale(m.n, -1) : m.n, q[3], side ? smoothstep(d / 80) : 1) : {})};
  };
 }
