@@ -9350,9 +9350,7 @@ for(const [key,asset,name,short,barrels,boltTT,cycle,mass,crew,cost,aa,dualPurpo
 // The Recusant's bow guns. Their shapes are the user's R24 sheets 43 and 44 (assets/source/turrets-r24/) since 2026-12-17. Until then
 // (v22.1) they were cut from a supplied model ("Star Wars: The Clone Wars Recusant (S3E2 style)" by lolqeeeeeeeeee, CC BY-NC 4.0);
 // nothing of that model is left in them or in the bundled Recusant, which the user rebuilt from official pictures (checked 2026-12-27,
-// docs/recusant-munificent-guns.md). The words of `evidence` and `nativeCalibration` below still name the model: they are shown nowhere,
-// and the rows of FITS are part of the key of the stored figures (profileModelKey), so they are to be put right together with the next
-// change that has the stored rows made again anyway. Outputs are the user's (2026-11-05): the
+// docs/recusant-munificent-guns.md). Outputs are the user's (2026-11-05): the
 // prow heavy turbolaser is an ordinary gun of 2 PT in one barrel on a fixed mount; the pod under the nose is a turning
 // twin of 360 TT a barrel; the two barrels in the nose keel above it are a fixed twin of 360 TT a barrel. Fixed mounts
 // fire along the bow (the ship aims them). Mass, crew and cost are provisional game settings.
@@ -9368,7 +9366,7 @@ for(const [key,asset,name,short,barrels,boltTT,mass,crew,cost,desc] of [
  // hanging twin turret (recTwin) is removed; a saved one loads as recKeel. Sheet 44 is the bow heavy gun's model.
  ['recKeel','rec_keel_twin','艦首固定2連装・上下2段ターボレーザー（360TT×4）','艦首固定上下2段 360TT×4',4,360,56000,81,4.7e6,'レキューザント級の艦首下の固定砲架。上段2門・下段2門の砲身を持ち、艦首方向へ撃つ（R24 図面 43）。4門×360 TT、一斉射1,440 TT。砲架は固定で、艦の向きで照準する。']]){
  const a=REFERENCE_ASSETS[asset],volleyTT=barrels*boltTT;
- FITS[key]={...FITS.stl,key,name,short,asset,barrels,boltTT,tt:volleyTT,ion:0,cycle:RECUSANT_GUN_CYCLE,power:volleyTT*TT/RECUSANT_GUN_CYCLE,mass,crew,cost,aa:.05,dualPurpose:false,fm:a.size[0],hm:a.size[1],wm:a.size[2],r:Math.max(a.size[0],a.size[2])/2,nativeCalibration:'recusant-source-model',fixedMount:!!a.fixedMount,catalogHidden:false,casemate:false,wallOnly:false,fixed:false,source:a.sourceUrl,evidence:'出力はユーザー指定、形状はレキューザント級の提供モデル（lolqeeeeeeeeee, CC BY-NC 4.0）',rateEvidence:'連射間隔・質量・乗員・費用はゲーム用仮定',desc};
+ FITS[key]={...FITS.stl,key,name,short,asset,barrels,boltTT,tt:volleyTT,ion:0,cycle:RECUSANT_GUN_CYCLE,power:volleyTT*TT/RECUSANT_GUN_CYCLE,mass,crew,cost,aa:.05,dualPurpose:false,fm:a.size[0],hm:a.size[1],wm:a.size[2],r:Math.max(a.size[0],a.size[2])/2,nativeCalibration:'r24-sheet',fixedMount:!!a.fixedMount,catalogHidden:false,casemate:false,wallOnly:false,fixed:false,source:a.sourceUrl,evidence:'出力はユーザー指定、形状はユーザーの R24 砲図面',rateEvidence:'連射間隔・質量・乗員・費用はゲーム用仮定',desc};
 }
 // v22.1 The Munificent's bow gun and ventral twin turbolasers, cut from the supplied model the example is measured from
 // ("Munificent Class Star Frigate" by SomeGuyUsingBlender, CC BY 4.0; scripts/build-munificent-guns.py; the barrels keep
@@ -9383,7 +9381,7 @@ for(const [key,asset,name,short,barrels,boltTT,cycle,mass,crew,cost,aa,desc] of 
  ['munBow','mun_bow_twin','艦首重ターボレーザー（固定・2.5PT×2）','艦首砲 2.5PT×2',2,2500,MUNIFICENT_BOW_CYCLE,120000,150,1.2e7,.02,'ミュニフィセント級の前部船体の下に吊るした円形の砲室と、上下に並ぶ長い砲身2門。艦首方向に固定され、1門2.5 PT、一斉射5 PT。艦の向きで照準する。'],
  ['munTwin','mun_ventral_twin50','腹部200GT 2連装速射砲','腹部200GT連装速射',2,.2/* 2026-12-17 R24 (user「200 GT にする」) */,.2,4000,12,350000,.3,WEAPON_NOTES.munTwin]]){
  const a=REFERENCE_ASSETS[asset],volleyTT=barrels*boltTT;
- FITS[key]={...FITS.stl,key,name,short,asset,barrels,boltTT,tt:volleyTT,ion:0,cycle,power:volleyTT*TT/cycle,mass,crew,cost,aa,dualPurpose:false,fm:a.size[0],hm:a.size[1],wm:a.size[2],r:Math.max(a.size[0],a.size[2])/2,nativeCalibration:'munificent-source-model',fixedMount:!!a.fixedMount,catalogHidden:false,casemate:false,wallOnly:false,fixed:false,source:a.sourceUrl,evidence:'出力はユーザー指定、形状はミュニフィセント級の提供モデル（SomeGuyUsingBlender, CC BY 4.0）',rateEvidence:'質量・乗員・費用はゲーム用仮定',desc};
+ FITS[key]={...FITS.stl,key,name,short,asset,barrels,boltTT,tt:volleyTT,ion:0,cycle,power:volleyTT*TT/cycle,mass,crew,cost,aa,dualPurpose:false,fm:a.size[0],hm:a.size[1],wm:a.size[2],r:Math.max(a.size[0],a.size[2])/2,nativeCalibration:'r24-sheet',fixedMount:!!a.fixedMount,catalogHidden:false,casemate:false,wallOnly:false,fixed:false,source:a.sourceUrl,evidence:'出力はユーザー指定、形状はユーザーの R24 砲図面',rateEvidence:'質量・乗員・費用はゲーム用仮定',desc};
 }
 // 2026-12-17 (user「CR90 とスフィルナの砲は破棄で」「記录ごと消して、古い保存はR24の部品に置き換えて」): the CR90 and Sphyrna STL guns are removed with their records;
 // a saved one loads as an R24 gun (LEGACY_WEAPON_KINDS: quad500MT → quad200, twin500MT → twin200, the others → pd).
@@ -12537,10 +12535,13 @@ function modelKindTables(kinds){
  const list=String(kinds).split(',');if(list.some(k=>!Object.hasOwn(PARTS,k)))return null;
  const had=new Set(list);return {parts:Object.fromEntries(list.map(k=>[k,PARTS[k]])),of:t=>Object.fromEntries(Object.entries(t).filter(([k])=>had.has(k)||!Object.hasOwn(PARTS,k)))};
 }
+// 2026-12-27 Words of the bow guns' rows that named the models their shapes came from until the R24 sheets (2026-12-17) are put right, but the rows are part of the key below: what the figures are worked out from has not changed, so the key
+// keeps the former words and the stored figures stay good. They can go with the next change that has the stored rows made again anyway.
+const KEY_WORDS=Object.freeze(Object.fromEntries([[['recProw','recKeel'],'recusant-source-model','出力はユーザー指定、形状はレキューザント級の提供モデル（lolqeeeeeeeeee, CC BY-NC 4.0）'],[['munBow','munTwin'],'munificent-source-model','出力はユーザー指定、形状はミュニフィセント級の提供モデル（SomeGuyUsingBlender, CC BY 4.0）']].flatMap(([ks,nativeCalibration,evidence])=>ks.map(k=>[k,{nativeCalibration,evidence}]))));
 function profileModelKey(kinds){
  const own=modelKindTables(kinds),all=own?.parts===PARTS;if(!own)return null;if(all&&profileModelKeyMemo)return profileModelKeyMemo;
  const versions=[MOTION_RESISTANCE_VERSION,'tc'+TRAFFIC_CONTROL.version/* 2026-12-09 #97 (physics review) the design screen's cruise figures (stats.wakeCruise) are capped by the controlled speed and carry controlled / freeSpeedMps: derived figures stored before it must not be read back */,'w'+WAKE_RESISTANCE.version/* 2026-12-08 the cruise figures of the design screen (stats.wakeCruise) changed shape with it: derived figures stored before are not reused */,WEAPON_PROFILE_VERSION,SUBLIGHT_REFERENCE_VERSION,ENGINE_TRANSMISSION_VERSION,ENGINE_INPUT_MODEL_VERSION,ENGINE_CONVERSION_MODEL_VERSION,PROPULSION_MODEL_VERSION,PLACEMENT_MODEL_VERSION,TRENCH_ARMAMENT_VERSION,SURFACE_VERSION,TURRET_SUPPORT_VERSION/* derived figures made with another support version are not reused */].join('.');
- let tables=null;try{const R=typeof Rts!=='undefined'?Rts:null,craftRates=R?.CRAFT?Object.keys(R.CRAFT).filter(t=>!R.CRAFT[t].design/* 2026-12-20 #163 the built-in types only: bundled and player craft are designs whose figures come with them, and registering them must not change this key */).sort().map(t=>[t,craftLaserRate(t)]):[];tables=placementKeyHash(JSON.stringify([own.parts,FITS]))+':'+placementKeyHash(JSON.stringify(craftRates));}catch(error){console.error('profileModelKey: the part tables cannot be hashed; derived figures are not cached',error);return null;}
+ let tables=null;try{const R=typeof Rts!=='undefined'?Rts:null,craftRates=R?.CRAFT?Object.keys(R.CRAFT).filter(t=>!R.CRAFT[t].design/* 2026-12-20 #163 the built-in types only: bundled and player craft are designs whose figures come with them, and registering them must not change this key */).sort().map(t=>[t,craftLaserRate(t)]):[];tables=placementKeyHash(JSON.stringify([own.parts,FITS],(k,v)=>Object.hasOwn(KEY_WORDS,k)&&v?.asset?{...v,...KEY_WORDS[k],weaponSizing:{...v.weaponSizing,calibration:KEY_WORDS[k].nativeCalibration}}:v))+':'+placementKeyHash(JSON.stringify(craftRates));}catch(error){console.error('profileModelKey: the part tables cannot be hashed; derived figures are not cached',error);return null;}
  const key='f'+FLEET_PROFILE_VERSION+'.c'+COST_MODEL.version+'.'+costModelSignature(kinds)+'.e'+EXAMPLE_PROFILE_VERSION+'.v'+versions+'.t'+tables;return all?profileModelKeyMemo=key:key;
 }
 // 2026-11-29 local fields (user「ISD-72xは艦橋の局点シールドの機能も持ち合わせてる」「30TTで」「ミサイルでセンサー破壊されればそのまま局点シールドも破壊される」):
@@ -29829,9 +29830,12 @@ R.groundHooks.design = standsFor;
 const PROFILE_CACHE = new Map();
 // 2026-12-26 (the walkers bundled as examples) A vehicle design of the same side with as many legs as a type and about its height (within 15%, the nearest) stands for that type: in the ground battle the type has
 // the design's figures and is drawn as it. What it takes in a hold stays the type's. {ref, name, g: the design's record (Core.groundRecord)}, or null.
+// 2026-12-27 A bundled design made as one type of the table stands for that type alone (a crab droid is no dwarf spider, though as tall as one with its aerial); a type that has such a design goes by no other.
+const OWN_TYPE = Object.freeze({at_at: 'atat', at_st: 'atst', aat: 'aat', mtt: 'mtt', ig_227: 'ig227', tx_130: 'tx130', barc_speeder: 'barc', at_te: 'atte', at_rt: 'atrt', at_ap: 'atap', av_7: 'av7', spha_t: 'spha', og_9: 'og9', lm_432: 'lm432', dsd1: 'dsd1'});
 function standsFor(key) {
  const v = R.VEHICLES[key], t = C.VEHICLE_TYPES[key], legs = DRIVES[EXAMPLE_SPECS[key]?.[0]]?.legs;if (v?.ground) return {ref: v.ref, name: v.name, g: v.ground};if (!v || !t || !legs) return null;
- const off = x => Math.abs(x.ground.dims[2] - t.dims[2]) / t.dims[2], best = Object.values(R.VEHICLES).filter(x => x.ground && x.side === v.side && x.ground.legs === legs && off(x) <= .15).sort((a, b) => off(a) - off(b) || (a.ref < b.ref ? -1 : 1))[0];
+ const mine = Object.values(R.VEHICLES).find(x => x.ground && Object.hasOwn(OWN_TYPE, x.ref) && OWN_TYPE[x.ref] === key);if (mine) return {ref: mine.ref, name: mine.name, g: mine.ground};
+ const off = x => Math.abs(x.ground.dims[2] - t.dims[2]) / t.dims[2], best = Object.values(R.VEHICLES).filter(x => x.ground && !Object.hasOwn(OWN_TYPE, x.ref) && x.side === v.side && x.ground.legs === legs && off(x) <= .15).sort((a, b) => off(a) - off(b) || (a.ref < b.ref ? -1 : 1))[0];
  return best ? {ref: best.ref, name: best.name, g: best.ground} : null;
 }
 // How a vehicle without a design turns (degrees a second), climbs (degrees) and wades (m), by its drive (★; the walkers' about as the bundled ones', a repulsor craft goes over water). A walker (2026-12-26, docs/walker-any-terrain-2026-12-26.md): the slope it takes up and
@@ -29856,7 +29860,7 @@ const BODIES = new Map(), STRIKE = Object.freeze({step: 10, least: .15, pass: 95
 const none = () => {}, strike = (v, h, tt, n, rand, time) => { const inc = C.combatIncoming();C.combatAdd(inc, v, null, {direct: n * tt, shot: tt, hit: {point: h.point, dir: h.dir}}, null, null);C.combatResolve({rand, time, damage: 1, ev: none, sunk: none, out: none}, v, inc, 0, C.fleetSystems(v)); };
 // A design's battle record (Core.vehicleBattleRecord) is there for the battles that begin from now on. A strike on a body of it that is thrown away builds the search trees, which the first one in a battle would have to wait for.
 function body(ref, rec) {
- let s = 7;const p = C.vehicleBody(rec), rand = () => (s = s * 16807 % 2147483647) / 2147483647, h = C.outlineHit(p, [{pos: [0, 0, 0], yaw: 0, cut: -Infinity}], [0, 0, 1000], null, rand);
+ if (!rec) { BODIES.delete(ref);return null; }/* 2026-12-27 let go: no battle to come needs it */let s = 7;const p = C.vehicleBody(rec), rand = () => (s = s * 16807 % 2147483647) / 2147483647, h = C.outlineHit(p, [{pos: [0, 0, 0], yaw: 0, cut: -Infinity}], [0, 0, 1000], null, rand);
  if (h) strike(C.fleetUnit('', ref, p, 0), h, 5e-7/* 500 kt: it goes in */, 1, rand, 0);BODIES.set(ref, p);return p;
 }
 // The guns of a platoon's weapon that can still fire, and the sum of f over all its guns.
@@ -29904,6 +29908,8 @@ function leaveBehind(b, u, q) {
  }
  Object.assign(v, {fixed: true, order: {type: 'hold'}, byHand: false, join: null, path: null, goal: null, face: null, moving: false, noway: false});
 }
+// The designs whose battle records a battle between these forces needs (forces: [{kind, key}], or the types' keys).
+const recordsFor = list => [...new Set((list || []).map(f => typeof f === 'string' ? f : f?.kind === 'veh' ? f.key : null).filter(Boolean).map(k => vehicleProfile(k)?.ref).filter(Boolean))];
 // The ground profile of a vehicle type (built-in, or a registered design). ref: the design that stands for it, or null; legs; turn (degrees a second), climb (degrees), wade (m); a walker's side and pace as well (Core.groundRecord).
 function vehicleProfile(key) {
  if (PROFILE_CACHE.has(key)) return PROFILE_CACHE.get(key);
@@ -31467,6 +31473,6 @@ Object.assign(R.groundHooks, {support: supportOver, landing: landingTick, garris
 const landingAt = (w, sys) => (w.landings || []).filter(L => L.sys === sys).slice(-1)[0] || null;
 
 return {VD_FORMAT, VD_VERSION, PLATFORMS, DRIVES, BODY_FORMS, MOUNTS, VWEAPONS, VD_LIMITS, VD_K, EXAMPLE_KEYS, normalizeVehicleDesign, groundWeapon, vehicleStats, exampleDesign, vehicleKey, registerVehicleDesign, vehicleProfile,
- MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
+ recordsFor, MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
  DRILL_STEPS, drillConfig, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, FLIGHT, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, makeArmy, clashConfig, MEN_NAME, DEEP, RANK, RAID, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyOver, garrisonLeft, SUPPORT, supportOver, supportShip, holdFor, landNow, bombard, shipGone, shipAway};
 })();

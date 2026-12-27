@@ -175,6 +175,10 @@ Providence と Invisible Hand のファイルに入っている原作モデル�
 
 ユーザー「ブレードウィングの合成レーザーも実装して」「ブレードウィングはBウィングの試作機」。`blade_wing` は、ユーザーの指示でこちらが設計した。詳しくは [composite-laser-2026-12-27.md](composite-laser-2026-12-27.md)。
 
+## 帝国の地上兵器（2026-12-27）
+
+Fractalsponge の完成画像から作った 20 種。`at_at` は、このとき新しい設計に入れ替えた。ユーザーの指示でこちらが設計した。詳しくは [ground-vehicles-2026-12-27.md](ground-vehicles-2026-12-27.md)。
+
 ## テストへの影響
 
 作例のキー（`cr90`・`imperial` など）や `YardFleetData` を使うテストは、作例が来るまで失敗する。失敗は作例が 0 隻であることによるもので、テストは飛ばさず、そのまま記録する（記録は PR #139 の説明と `/tmp/ks-verify/20261205-empty-examples/` の全テストの結果）。
