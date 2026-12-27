@@ -16018,6 +16018,7 @@ function voySiegeForce(ships) {
 }
 // What a ship brings to take a planet: battalions of its faction with their vehicles, as many (four at most) as its quarters, the vehicles' seats and its hangar take together with the craft that land them.
 function voySiegeLoad(d, faction) {
+ if (d.p?.cls?.station) return null;/* 2026-12-27 a station goes to no other planet: it lands nobody */
  const tpl = R.REGIMENT_TEMPLATES[faction] || R.REGIMENT_TEMPLATES[R.factionBase(faction)] || R.REGIMENT_TEMPLATES.empire, room = R.troopRoom(d.info, faction), per = R.COMPANY_TROOPS * tpl.companies.length;
  const fits = (air, ground) => { if (!d.info.stow) return true; const st = R.shipStow(d.info, air, [], ground); return !st.wings.some(q => q.unembarked > 0) && !st.vehicles.some(v => v.embarked < v.count); };
  for (let b = 4; b > 0; b--) for (const more of [2, 1]/* twice the walkers and tanks (not the speeders) where the hangar has the room: a fortress wears them down */) {
