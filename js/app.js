@@ -2158,6 +2158,7 @@ function applyGeometry(msg, guard) {
     if(msg.grid){meshStore.grid=msg.grid;view?.setLines('grid',msg.grid);}
     if(msg.ranges!==undefined&&entries.length)meshStore.ranges=msg.ranges;
     if(msg.fitRanges)meshStore.fitRanges=msg.fitRanges;
+    if(msg.districts!==undefined&&(msg.districts?.key!==meshStore.districts?.key||!msg.districts))meshStore.districts=msg.districts;
     if(msg.bounds){bounds=msg.bounds;meshStore.bounds=msg.bounds;}
     if(msg.dims)meshStore.dims=msg.dims;
     requestDraw();return settle(true);
@@ -2266,7 +2267,7 @@ function retainGeometry(msg) {
   if (msg.gen < (eng.designGen || 0)) return;
   const pending = meshStore.pendingGeometry || (meshStore.pendingGeometry = {geos: {}});
   Object.assign(pending.geos, msg.geos || {});
-  for (const key of ['glow', 'grid', 'ranges', 'fitRanges', 'bounds', 'dims']) if (msg[key] !== undefined) pending[key] = msg[key];
+  for (const key of ['glow', 'grid', 'ranges', 'fitRanges', 'districts', 'bounds', 'dims']) if (msg[key] !== undefined) pending[key] = msg[key];
 }
 function onEngineGeometry(msg) {
   eng.waiting=false;
@@ -2662,7 +2663,7 @@ function loop(now=performance.now()) {
       if(typeof motionTick==='function')motionTick(now);
       if (dirty.draw || (renderHealth.mode==='webgl' && now-renderHealth.lastFrame>1500)) {
         if(meshStore.glow&&view.glowKey!==(ship.engineGlow||'')){view.glowKey=ship.engineGlow||'';view.setGlow(meshStore.glow,C.engineGlowRGB(ship.engineGlow));}
-        const drawn=view.draw({mode: st.view, clip: null, paint:ship.paint,lights:C.hullLights(ship),engineGlow:ship.engineGlow,hullLength:ship.hull.L,reference:ship.reference, hidden: liveHidden(), meshScale: liveScale(),...(typeof motionDraw==='function'?motionDraw():null)});
+        const drawn=view.draw({mode: st.view, clip: null, paint:ship.paint,lights:C.hullLights(ship),engineGlow:ship.engineGlow,hullLength:ship.hull.L,reference:ship.reference, hidden: liveHidden(), meshScale: liveScale(),districts:meshStore.districts||null,...(typeof motionDraw==='function'?motionDraw():null)});
         if(drawn!==false){dirty.draw=false;renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
       }
     } catch (e) { renderingFailed(e); }

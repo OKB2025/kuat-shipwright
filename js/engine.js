@@ -325,6 +325,7 @@ function geometryPass(job, flags) {
   // 2026-11-22 Painted shapes and emblems lie on the hull and structures: rebuilt with them or on their own edit.
   if (flags.decals || flags.hull || flags.parts) geos.decals = geoOut(G.meshDecals(ship), transfer);
   if (flags.fits) { const fr = {}; geos.fits = geoOut(G.meshFits(ship, null, fr), transfer); geos.refFits = geoOut(G.meshReferenceFits(ship, fr), transfer); out.fitRanges = fr; }
+  if (flags.hull || flags.parts || flags.fits) out.districts = G.districtsOf(ship);/* 2026-12-27 the districts of a great hull, null without any */
   out.meshMs = now() - t0;
   return out;
 }
