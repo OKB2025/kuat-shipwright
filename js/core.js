@@ -25982,8 +25982,9 @@ function squadSystemsReturn(w,s,why) {
 // from the way it has on, fly home at its cruise and brake (fitted to eight fighters called back from 6 to 330 km, within 5 s), FUEL_HOME.spare times over. ★ ours: spare and pad. Craft whose solar panels alone fly them home (solarK of their power) go on, and one on a strike in another system is its raid's.
 const FUEL_HOME=Object.freeze({cruise:.75/* of full power, at cruise */,spare:1.2,pad:10/* s */,bare:1.15,solarK:.3,commitM:60000});
 function squadFuelHomeS(s,home,bare=false){
- const d=sub(home.pos,s.pos),l=len(d),V=home.velocity||[0,0,0],v=Math.max(1,sqHomeSpeed(s)),a=Math.max(1,C.propulsionMotion(s.drive).acc0),to=l>1?scale(d,1/l):[0,0,0],away=Math.max(0,-dot(sub(s.vel||[0,0,0],V),to)),run=Math.max(v*.25,v-Math.max(0,dot(V,to)))/* a carrier making off from it */;
- const t=2*away/a+1.1*v/a+FUEL_HOME.cruise*l/run;return bare?t*FUEL_HOME.bare:t*FUEL_HOME.spare+FUEL_HOME.pad;
+ const p=s.drive.p,m=p.propulsion,hurt=sqNeed(s)>=C.DOCK.want/* it flies home at its top speed, at full power (sqHomeSpeed) */,v=Math.max(1,C.propulsionTerminalSpeed(p)*(hurt?1:C.CRUISE_SPEED_TARGET.target)),a=Math.max(1,Math.min(m.ratedAccelMps2,Number.isFinite(m.accelerationLimitMps2)?m.accelerationLimitMps2:Infinity)*C.FLEET_RULES.accelScale);/* with its shield up, whatever it flies with now: stowed it is far faster, and would have to come home at this once an enemy is found */
+ const d=sub(home.pos,s.pos),l=len(d),V=home.velocity||[0,0,0],to=l>1?scale(d,1/l):[0,0,0],away=clamp(-dot(sub(s.vel||[0,0,0],V),to),0,v),run=Math.max(v*.25,v-Math.max(0,dot(V,to)))/* a carrier making off from it */;
+ const t=2*away/a+1.1*v/a+(hurt?1:FUEL_HOME.cruise)*l/run;return bare?t*FUEL_HOME.bare:t*FUEL_HOME.spare+FUEL_HOME.pad;
 }
 // A strike that is near its target (commitM ★) is pressed home, while it has rounds for it or, with guns alone, until its first run is over, down to the fuel it can just get home on (FUEL_HOME.bare).
 function strikeCommitted(w,s){
@@ -25999,7 +26000,7 @@ function squadFuelLow(w,s){
 function squadSystemsTick(w,dt) {
  if(!(dt>0)||!Number.isFinite(dt))return;
  const look=Math.floor(w.time)!==Math.floor(w.time-dt);/* the fuel once a second */for(const s of w.squads.values()){
-  if(look&&s.n>0&&squadFuelLow(w,s))squadSystemsReturn(w,s,'fuel');
+  if(look&&s.n>0&&squadFuelLow(w,s)){squadSystemsReturn(w,s,'fuel');blog(w,s.sys,`${s.name||'中隊'}：燃料が帰りの分になり帰艦`,{side:s.side});}
   const craft=CRAFT[s.craft],c=craft?.systems;if(!c?.managed||!(s.n>0)||s.state==='docked'||s.state==='lost')continue;
   if(s.laserGas===undefined)s.laserGas=Number.isFinite(c.laserGasSeconds)?Math.max(0,c.laserGasSeconds):null;
   if(s.lifeSupport===undefined)s.lifeSupport=Number.isFinite(c.lifeSupportHours)?Math.max(0,c.lifeSupportHours)*3600:null;
@@ -29433,6 +29434,7 @@ function friendSteer(s, want, speed, gl, frame = null, g = rockAgile(s)) {
   if (a > .1 && l * a / Math.max(.01, w) > 150) { let side = sub(d, scale(h0, dot(h0, d)));if (len(side) < 1e-6) side = Math.abs(h0[1]) < .9 ? [0, 1, 0] : [1, 0, 0];side = norm(side);const n = Math.ceil(a / .3), q = a / n, step = l * q / Math.max(.01, w);
    for (let i = 0; i < n && gone < look; i++) { const t = (i + .5) * q, h = add(scale(h0, Math.cos(t)), side, Math.sin(t)), c = friendClear(F, p, h, step, pad, Math.max(50, l), gone / Math.max(50, l));gone += c;if (c < step - .5) return gone;p = add(p, h, step); } }
   return gone >= look ? look : gone + friendClear(F, p, d, look - gone, pad, v, gone / v); };
+ if (pad <= 15) for (const {x} of F) { const q = hullL(x, s.pos), tb = C.hullTB(x.sh, q, pad);if (inHullTB(tb, q, pad)) return norm(add(want, [0, q[1] >= (tb[0] + tb[1]) / 2 ? 1 : -1, 0], 1.5)); }/* against the plating, no way is clear: off it, over or under */
  const f0 = free(want);if (f0 >= look - 1) return want;let best = f0 / look + .1, way = want;
  for (const b of dot(h0, want) < .8 ? [want, h0] : [want]) { const yaw = Math.atan2(b[2], b[0]), pitch = Math.asin(clamp(b[1], -1, 1)), off = b === want ? 0 : .5;
   for (const q of ROCK_WAYS) { const cost = q.cost + off;if (1 - .15 * cost <= best) break;const y = yaw + q.y, p = clamp(pitch + q.p, -1.45, 1.45), d = [Math.cos(y) * Math.cos(p), Math.sin(p), Math.sin(y) * Math.cos(p)], k = free(d) / look - .15 * cost;if (k > best) { best = k;way = d; } } }
@@ -29441,9 +29443,11 @@ function friendSteer(s, want, speed, gl, frame = null, g = rockAgile(s)) {
 // The speed at which it still stops short of the friendly hull its nose or its way points at, with half its thrust.
 function friendPace(s, v, frame = null, g = rockAgile(s)) {
  const V = frame ? sub(s.vel || [0, 0, 0], frame) : s.vel || [0, 0, 0], l = len(V), fast = Math.max(v, l), look = fast * fast / g.a + 100, F = friendsNear(s, look, frame);if (!F) return v;const pad = Math.min(60, friendPad(F, s.pos));
- for (const d of l > 1 ? [s.h, scale(V, 1 / l)] : [s.h]) for (const x of F) { const f = friendClear([x], s.pos, d, look, pad, Math.max(50, l));if (f < look) v = Math.min(v, Math.max(40, dot(x.V, d) + Math.sqrt(g.a * f))); }
+ for (const d of frame ? l > 1 ? [scale(V, 1 / l)] : []/* its nose points along the carrier's way (steer) */ : l > 1 ? [s.h, scale(V, 1 / l)] : [s.h]) for (const x of F) { const f = friendClear([x], s.pos, d, look, pad, Math.max(50, l));if (f < look) v = Math.min(v, Math.max(40, dot(x.V, d) + Math.sqrt(g.a * f))); }
  return v;
 }
+// Whether a ship of u's side other than u lies on a place, or within RULES.hullM of it.
+function friendAt(u, p) { const M = RULES.hullM;return !!HULLS && HULLS.list.some(x => { if (x.u.id === u.id || x.u.side !== u.side || len(sub(x.u.pos, p)) > x.sh.R + 2 * M) return false;const l = hullL(x, p);return inHullTB(C.hullTB(x.sh, l, M), l, M); }); }
 // A place to gather at, raised clear of the ships of the side that lie on it.
 function friendOver(side, p) { if (HULLS) for (const x of HULLS.list) { if (x.u.side !== side) continue;const l = hullL(x, p), M = 3 * RULES.hullM;if (Math.abs(l[0]) < x.sh.hx + M && Math.abs(l[2]) < x.sh.hz + M && Math.abs(l[1]) < x.sh.hy + M) p = [p[0], x.u.pos[1] + x.sh.hy + M, p[2]]; }return p; }
 // How far a squadron can fly along its heading this step before it comes within 15 m of a hull (the one it strafes
@@ -29709,7 +29713,7 @@ function mouthWayOut(sh, m, others = null) {
  // the columns of the hull around a place: how near the nearest is (up to `far`), and how high and low those within `far` reach
  const look = (e, far) => { let near = far, top = -Infinity, bot = Infinity;const span = (v, h, d, k) => [Math.max(0, Math.floor((v - far + h) / d)), Math.min(k - 1, Math.floor((v + far + h) / d))], [i0, i1] = span(e[0], sh.hx, dx, sh.nx), [j0, j1] = span(e[2], sh.hz, dz, sh.nz);
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i * sh.nz + j;if (!(sh.top[k] >= sh.bot[k])) continue;const gx = Math.max(0, Math.abs(e[0] + sh.hx - (i + .5) * dx) - dx / 2), gz = Math.max(0, Math.abs(e[2] + sh.hz - (j + .5) * dz) - dz / 2), g = hyp(gx, gz);if (g > far) continue;near = Math.min(near, g);top = Math.max(top, sh.top[k]);bot = Math.min(bot, sh.bot[k]); }
-  for (const o of others || []) { const l = o.of(e);for (let r = 0; r <= far; r += 20) { let any = false;for (let a = 0; a < (r ? 12 : 1); a++) { const tb = C.hullTB(o.sh, [l[0] + r * Math.cos(a * Math.PI / 6), l[1], l[2] + r * Math.sin(a * Math.PI / 6)]);if (!tb) continue;any = true;near = Math.min(near, r);top = Math.max(top, tb[0] + o.y);bot = Math.min(bot, tb[1] + o.y); } if (any && far < 2 * M) break; } }return {near, top, bot}; };
+  for (const o of others || []) { const l = o.of(e);for (let r = 0; r <= far; r += 20) { let any = false;for (let a = 0; a < (r ? 12 : 1); a++) { const tb = C.hullTB(o.sh, [l[0] + r * Math.cos(a * Math.PI / 6), l[1], l[2] + r * Math.sin(a * Math.PI / 6)]);if (!tb || tb[1] + o.y > e[1] + RULES.gateD || tb[0] + o.y < e[1] - RULES.gateD/* far above or below */) continue;any = true;near = Math.min(near, r);top = Math.max(top, tb[0] + o.y);bot = Math.min(bot, tb[1] + o.y); } if (any && far < 2 * M) break; } }return {near, top, bot}; };
  const far = M * WAY.wall;let a = 0, room = WAY.least;for (let d = from; d < wall; d += 10) { const g = look(on(d), far).near;if (g > room + 1e-9) { room = g;a = d; }if (room >= far) break; }if (!a) return null;
  const q = on(a), h = look(q, 2 * M), up = h.top + M + 10 - q[1], down = q[1] - h.bot + M + 10, shut = (k, y) => { if (others) for (let d = 0; d <= y + RULES.gateD; d += 40) if (by(add(q, [0, k, 0], d))) return true;return false; }/* a third ship above or below */, s = (up <= down) !== shut(up <= down ? 1 : -1, Math.min(up, down)) ? 1 : -1, Y = Math.max(0, s > 0 ? up : down), r = Math.min(WAY.bend, a, Y);if (!(Y > 0) || others && shut(s, Y)) return null;
  const pts = [[...m.p]];for (let i = 0; i <= 6; i++) { const b = i / 6 * Math.PI / 2;pts.push(add(add(q, n, r * (Math.sin(b) - 1)), [0, s, 0], r * (1 - Math.cos(b)))); }pts.push(add(q, [0, s, 0], Y));
@@ -29757,7 +29761,7 @@ function squadRecover(w, s, u, gate, dt) {
  if (s.recoverTow) { if (s.recoverTow.by !== u.id || !(w.time - (s.recoverTow.at ?? s.recoverTow.t) <= Math.max(1, 3 * dt))/* (regression review) a tow left over from an earlier return, not this one */ || !(tracShare(u) > 0) || u.tractor?.lock) { s.recoverTow = null;blog(w, u.sys, `${u.name}：${s.name || '中隊'}の牽引回収を中断`, u); } else { const d = sub(gate, add(s.pos, uv, dt))/* (physics review) carried with the carrier this step; the gate has its step already */, l = len(d), step = Math.min(l, RULES.hatchV * dt), dir = l > 0 ? scale(d, 1 / l) : s.h; s.pos = add(add(s.pos, uv, dt), dir, step);s.vel = add(uv, scale(dir, l > step ? RULES.hatchV : 0));s.recoverTow.at = w.time;squadPropulsion(s, 0, dt);return; } }
  const len0 = CRAFT[s.craft]?.dims?.[0] || 10, reach = tractorReach(u, {p: {len: len0}}), beam = recoverBeamFree(w, u, s), off = sub(add(s.pos, uv, dt), u.pos)/* (physics review) as the gate: where the carrier carries it this step */, r = len(off);
  if (beam && r <= reach && len(sub(s.vel || [0, 0, 0], uv)) <= RECOVER.captureV) { s.recoverTow = {by: u.id, t: w.time, at: w.time};blog(w, u.sys, `${u.name}：トラクター・ビームで${s.name || '中隊'}を捕捉、ハッチへ回収`, u);return; }
- if (r <= 3 * reach && len(sub(s.vel || [0, 0, 0], uv)) > RECOVER.missV) s.recoverNear = (s.recoverNear || 0) + dt;const waitBeam = beam && !((s.recoverNear || 0) > RECOVER.beamWait)/* ★ (physics review, moving carrier) near the carrier but still running fast against it for RECOVER.beamWait s (it overshoots to and fro, as against a carrier at the controlled speed): it goes in under its own power, as with no beam */;
+ if (r <= 3 * reach && len(sub(s.vel || [0, 0, 0], uv)) > RECOVER.missV) s.recoverNear = (s.recoverNear || 0) + dt;const gd = sub(gate, u.pos), spot = add(u.pos, scale(norm(gd), reach * RECOVER.stopK)), waitBeam = beam && !friendAt(u, spot)/* 2026-12-27 a ship alongside lies where it would wait: it goes on to the gate */ && !((s.recoverNear || 0) > RECOVER.beamWait)/* ★ (physics review, moving carrier) near the carrier but still running fast against it for RECOVER.beamWait s (it overshoots to and fro, as against a carrier at the controlled speed): it goes in under its own power, as with no beam */;
  const gOff = sub(gate, u.pos), gl = len(gOff), goal = waitBeam ? add(u.pos, scale(gl > 0 ? scale(gOff, 1 / gl) : r > 0 ? scale(off, 1 / r) : [1, 0, 0], reach * RECOVER.stopK))/* (regression review) it waits for the beam out along its hatch's gate, so the haul in to the gate runs clear of the hull */ : gate;
  steer(s, sub(goal, scale(uv, dt))/* (physics review) the goal has the carrier's step already; the squad's frame velocity carries it there */, s.drive && C.cruising(s.drive) ? sqHomeSpeed(s) : Math.min(CRAFT[s.craft].speed, sqHomeSpeed(s)), dt, false, .08, {frame: uv});
 }
@@ -31367,7 +31371,7 @@ function raidTick(w, dt = TICK) {
    // its carrier's hull (C.hullShape R, RULES.hullM spare) and 3,500 m more, so the line on from where it gathers is clear of
    // the carrier. It formed off the carrier's beam, and its line from there could run back across the hull.
    const ja = S[r.route?.path?.[0]]?.pos, jb = S[r.route?.path?.[1]]?.pos, jd = ja && jb ? norm([jb[0] - ja[0], 0, jb[1] - ja[1]]) : null;
-   const rally = jd ? add(home.pos, scale(jd, C.hullShape(home.p).R + RULES.hullM + 3500)) : add(home.pos, shipToWorld(home, [0, 1200, (home.p.width || home.p.len * .4) + 3500])), free = [];
+   const rally = jd ? add(home.pos, scale(jd, C.hullShape(home.p).R + RULES.hullM + 3500)) : friendOver(home.side, add(home.pos, shipToWorld(home, [0, 1200, (home.p.width || home.p.len * .4) + 3500]))), free = [];
    for (const s of sq) { if (s.state !== 'out') continue; s.raid = wing.id; if (s.ops) launchStep(w, s, home); if (!s.ops) free.push(s); }
    if (free.length&&!r.readyToJump) steerWing(free, rally, jd || norm([free[0].h[0], 0, free[0].h[2]]), dt, 1);
    HULLS = null;

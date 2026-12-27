@@ -33,6 +33,13 @@ test('a strike that finds nothing to let go at goes home before its tanks are dr
  const {w,t,S}=world('providence',wing(VULTURE,2),1,{ctl:0,far:57000});for(const g of w.wings.values())R.orderWing(w,g.id,{type:'strike',target:t.id,approach:'bow'});let least=1,docks=0,was=new Map();
  run(w,330,()=>{t.shield=t.shieldMax;t.dead=false;for(const u of w.units.values())if(u.order){u.order.fire=false;u.order.autoPointDefense=false;}for(const s of S){if(s.drive&&s.state!=='docked')least=Math.min(least,fuel(s));if(s.state==='docked'&&was.get(s.id)==='return')docks++;was.set(s.id,s.state);}});assert.ok(least>.01,`${least}`);assert.ok(docks>=2,`${docks}`);
 });
+test('a squadron with its rounds gone, or a third of its craft, flies home at top speed and still has the fuel for it; the log of the battle says why it turned back',()=>{
+ const {w,S}=world('providence',wing(VULTURE,2),1,{ctl:0,far:4e6});go(w,{type:'cap'});let least=1;assert.ok(run(w,280,()=>{for(const s of S){if(s.state==='out'&&!s.ops&&s.drive)s.ammo=s.ammo.map(()=>0);if(s.drive&&s.state!=='docked')least=Math.min(least,fuel(s));}return w.time>60&&home(S);}));assert.ok(least>.02,`${least}`);
+ assert.ok([...w.battles.values()].flatMap(b=>b.log||[]).some(e=>/：燃料が帰りの分になり帰艦$/.test(e.text)));
+});
+test('three carriers abreast at 2,600 m: every squadron is taken in, though a neighbour lies near where it waits for the beam',()=>{
+ const {w,us,S}=world('providence',wing(VULTURE,3),3),c=us[0];us.forEach((u,i)=>{if(i)u.pos=C.add(c.pos,[-Math.sin(c.yaw)*2600*i,150*(i%2),Math.cos(c.yaw)*2600*i]);R.orderUnit(w,u.id,{type:'hold'});});go(w);run(w,45);recall(w);assert.ok(run(w,150,()=>home(S)));assert.equal(flown(S),108);
+});
 test('the hangar fills the tanks: a second sortie starts on full ones',()=>{
  const {w,S}=world('providence',wing(VULTURE,1),1,{ctl:0}),s=S[0];go(w);run(w,40);recall(w);assert.ok(run(w,200,()=>home(S)));assert.ok(fuel(s)<.9);for(const g of w.wings.values())g.recall=false;assert.ok(run(w,120,()=>s.state==='out'));assert.ok(fuel(s)>.99,`${fuel(s)}`);
 });

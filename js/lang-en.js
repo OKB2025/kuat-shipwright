@@ -13320,6 +13320,7 @@ Object.assign(root.KS_EN.terms,{
  "溜めています": "Charging",
  "射撃可 · {0} · 1 回分": "Ready · {0} · One Burn",
  "{0}が{1}へ合成レーザーを照射": "{0} fired composite lasers at {1}",
+ "{0}：燃料が帰りの分になり帰艦": "{0}: returning with only the fuel to get home",
  "ブレードウィング": "Blade Wing",
   "ブレードウィング（爆撃）": "Blade Wing (Bomber)",
  // 2026-12-27 docs/design-doctrine-2026-12-27.md
