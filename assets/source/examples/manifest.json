@@ -525,9 +525,9 @@
   },
   "munificent_container": {
    "file": "assets/source/examples/munificent_container.json.gz",
-   "gzip_sha256": "cfa4b8b933f2b6b7e17efa4fb442d9c2aa0c821818188d4dede3be508d12f20a",
-   "source_sha256": "cbb3277455f9aa80394f83aade0a9f6b1697b55896759ebb47bfeaaa56e00a06",
-   "source_bytes": 1237520
+   "gzip_sha256": "c1b5aa2f35c0493907aaf48454c78010e28f1d24514e29b2a01aa033ee46bb99",
+   "source_sha256": "24b5b6cca6774744e10ef96d8e5c6d841b92f942f424635a58c5378c27f7dc6c",
+   "source_bytes": 1504127
   },
   "bulk_freighter": {
    "file": "assets/source/examples/bulk_freighter.json.gz",

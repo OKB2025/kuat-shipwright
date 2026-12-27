@@ -1303,16 +1303,16 @@
   },
   "munificent_container": {
    "combat": {
-    "sha256": "4a42e3f1c7915212dfdec2968d877856eaf52b75bc5da4300b95269ca0482eb5"
+    "sha256": "debf33c5bf4e2e8a035f1af229a149d889ff88bf6ac8ee369241e60feb3f9da7"
    },
    "design": {
-    "sha256": "922185902fc2206338937b5afc25a359099a54619466ae903d524ecf779a026e",
-    "jsonSha256": "df00222f3188c2f467beeec048911c163ffc6872468becbae342836bc61f85b8",
-    "blueprintSha256": "1038f7d27552cec6ec85e8f8302203ca3a933ddb9653f4339a771f258ab63b04"
+    "sha256": "b04ac3c70210f2c6b353ed5f88d499fee42cd862120e854d8dc57bde01e7cd0b",
+    "jsonSha256": "bf92bcb26dd8c56ec34f68268c1ede8ed34a014e18e1800aa740745344378b40",
+    "blueprintSha256": "978a061882e8d7774952b088214c164c0765ba5d8cd6bc1d7d39572d6f305f90"
    },
    "prepared": {
-    "sha256": "5c031379966c9636433bf0ef494ee6cab4700785bb4c53fe58f850ced8591412",
-    "jsonSha256": "05a74af5d1248bc6bfc42bf1515454934938fb24b6a7d81684cb17daaca795b2"
+    "sha256": "7436292173a5448b44e42edd24fe15309b25a6901ba01ae949870f8e02ed5762",
+    "jsonSha256": "2e412834b71731386a424e3fcfc70855ac401d9162c27fcadd3f19a321b7d800"
    },
    "listing": {
     "name": "Munificent-class Container Conversion",
