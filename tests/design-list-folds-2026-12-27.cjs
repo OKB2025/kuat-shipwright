@@ -19,7 +19,7 @@ function pathsOf(html,attr){
 
 test('every bundled design is listed once, under the kind and faction its own file gives',()=>{
  reset();const at=pathsOf(run('titleLoadHTML()'),'data-title-example');assert.deepEqual(Object.keys(at).sort(),Object.keys(L).sort());
- for(const [k,l] of Object.entries(L)){assert.equal(at[k].length,1,k+' listed once');assert.match(at[k][0],l.vehicle?/^地上兵器/:l.craft?/^(スターファイター|シャトル・輸送艇)/:/^艦艇/,k);assert.ok(at[k][0].endsWith(run(`foldFaction(${JSON.stringify(l.faction)})`)),k+' '+at[k][0]);}
+ for(const [k,l] of Object.entries(L)){assert.equal(at[k].length,1,k+' listed once');assert.match(at[k][0],l.facility?/^地上施設/:l.vehicle?/^地上兵器/:l.craft?/^(スターファイター|シャトル・輸送艇)/:/^艦艇/,k);assert.ok(at[k][0].endsWith(run(`foldFaction(${JSON.stringify(l.faction)})`)),k+' '+at[k][0]);}
  assert.match(at.at_te[0],/地上兵器 > 銀河共和国/,'a vehicle two armies used is under the faction of its design');assert.match(at.lambda_shuttle[0],/^シャトル・輸送艇/);assert.match(at.x_wing_remodel[0],/^スターファイター > 新共和国/);assert.match(at.at_rt[0],/^地上兵器/,'a small vehicle whose class reads スターファイター');
 });
 // 2026-12-27 (user's report by way of the channel: DSD1, LM-432, OG-9, AT-RT and BARC read スターファイター): the class went by the length of the hull alone.
