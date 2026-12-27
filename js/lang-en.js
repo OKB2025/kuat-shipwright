@@ -13398,6 +13398,7 @@ Object.assign(root.KS_EN.terms,{
  "全縦深への同時射撃を始めました": "Fire in depth has opened, all levels at once",
  "後方の砲の目標を指定しました（約1分間、ここを撃ちます）": "Target set for the rear guns (they fire here for about a minute)",
  "{0}：後方の砲の目標を指定": "{0}: target set for the rear guns",
+ "{0}：{1}が支援射撃を開始": "{0}: {1} open fire in support",
  "{0}：全縦深への同時射撃を開始（{1}）": "{0}: fire in depth opens, all at once ({1})",
  "後方の砲の目標をタップ（味方も巻き込みます）。残り {0}": "Tap a target for the rear guns (they hit friends too). Left: {0}",
  "連隊砲、師団砲、軍団砲": "regiment, division and corps guns",

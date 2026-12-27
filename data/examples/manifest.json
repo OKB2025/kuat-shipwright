@@ -850,9 +850,9 @@
   },
   "hag_m": {
    "design": {
-    "sha256": "36bd39ba7e8154d4c59f0c986876b0143a39090f06cbba8c07a78b8ced59bdbe",
-    "jsonSha256": "6ebff1231abb0d01cecac065cce199ce20776194a6d840fee88afb624a0bb11b",
-    "blueprintSha256": "bcfa0a5ef66d1ebf43d847e9ba8d0738846af4a9ee37005b9cfb4e9ded353a81"
+    "sha256": "b03dda536938059c76f5838e2f4d30a2a54baa7e31a95e46e206347ef024e590",
+    "jsonSha256": "9902c62a2fce2d6805d41291905537ac6780e5681e3a73f766a49c576b6d8da3",
+    "blueprintSha256": "700283eaf02fa2131d2f6049d184f4f0b4e5262994ac32aecfb5e5fa798c7286"
    },
    "listing": {
     "name": "HAG-M Mobile Heavy Artillery Gun",
@@ -863,11 +863,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "f83e3c75dbbff7feb9e7a87c7a0561e6f69c3552b968bfe7ea6ddfd1651d59d9"
+    "sha256": "afbc1c7da5d84f854c3d4296d636da18f0085c0f0f0a67199c2cecb52e65a208"
    },
    "battle": {
-    "sha256": "dcad7ec20cdc0838f4925e21cf669a689325da2367822d382609cbf81099fea5",
-    "jsonSha256": "31269fe278bbdd26ad6f1179a884b0ecc3364aa744177c020f668739d6185bf8"
+    "sha256": "ca2a40c522648ff36bb8b30794f7843b0a7a5909ec934028ed6ee87957bb7923",
+    "jsonSha256": "473764737fc9241e202ee79c551ebf52f0e5eab74b89c7267b0103dd2a4e39cf"
    }
   },
   "havw_a6": {

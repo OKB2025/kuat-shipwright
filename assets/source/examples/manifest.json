@@ -249,9 +249,9 @@
   },
   "hag_m": {
    "file": "assets/source/examples/hag_m.json.gz",
-   "gzip_sha256": "dc575f2c8ec09b37edfe1325efa5d3d8ba57dcbc777fdbc1f1825f74a2897d16",
-   "source_sha256": "61716621b0e1bc709b805ce5828d0120aef81bae083100f1fa643767953b754f",
-   "source_bytes": 699786
+   "gzip_sha256": "7f0381f47e72fff56935afe4ac9d81e9629ba6ab9aa37ada85ac4618430321a1",
+   "source_sha256": "06d04abedba9470729ae40a63fcf6f2074984b73937bc7d1fa7cf2f713bf78c7",
+   "source_bytes": 699798
   },
   "havw_a6": {
    "file": "assets/source/examples/havw_a6.json.gz",
