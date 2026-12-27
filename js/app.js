@@ -6154,7 +6154,7 @@ function motionEditorHTML(p,others=[]){
 // 2026-12-27 What the design's landing legs make of it (Core landingFigures): in the settings of each leg and in the figures of the design.
 function landingRows(){
  const f=S?.landing;if(!f)return [];const pct=v=>v>=.0995?`${Math.round(v*100)}%`:`${(v*100).toFixed(1)}%`;
- return [['着陸',S.canLand?'できます':f.ok?'リパルサーリフトが足りません':'できません'],['地面に着く脚',`${f.legs} 本`],['船底の高さ',fmtM(f.clearM)],['脚を伸ばせる余り',fmtM(f.spareM)],['脚が支える割合',pct(f.share)+(f.share<1?'（残りはリパルサーリフト）':'')]];
+ return [['着陸',S.canLand?'できます':f.ok?'リパルサーリフトが足りません':'できません'],['地面に着く脚',`${f.legs} 脚`],['船底の高さ',fmtM(f.clearM)],['脚を伸ばせる余り',fmtM(f.spareM)],['脚が支える割合',f.share<1?`${pct(f.share)}（残りはリパルサーリフト）`:pct(f.share)]];
 }
 function landingNoteHTML(){const f=S?.landing,r=landingRows();return r.length?`<dl class="kv landing-kv">${r.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${f.ok?'':`<p class="note keep">${C.LANDING_WHY_NOT[f.why]}</p>`}`:'';}
 const motionChips=list=>`<div class="chips">${list.map(q=>`<button type="button" class="chip" data-motion-do="open" data-motion-id="${q.id}">${esc(C.partLabel(q))}</button>`).join('')}</div>`;
@@ -6308,7 +6308,7 @@ function motionCarriers(q,u,was,now){
  return line.some((id,k)=>stands(was.rig,id,line[k+1])&&!stands(now.rig,id,line[k+1]));
 }
 function motionPickTap(hit){
- const q=designUI.pickMoves,h=editHitItem(hit),joint=motionMover(q.id)?.k==='actuator';if(!h?.it)return;if(h.list==='parts'&&h.it.id===q.id){toast(joint?'この関節自身です。一緒に動かす部品をタップしてください。':'この旋回台自身です。一緒に動かす部品をタップしてください。');return;}
+ const q=designUI.pickMoves,h=editHitItem(hit),joint=motionMover(q.id)?.k==='actuator';if(!h?.it)return;if(h.list==='parts'&&h.it.id===q.id){toast(joint?'この関節自身です。一緒に動かす部品をタップしてください。':motionMover(q.id)?.k==='strut'?'この着陸脚自身です。一緒に動かす部品をタップしてください。':'この旋回台自身です。一緒に動かす部品をタップしてください。');return;}
  // Something that goes along by way of a further joint stands for that joint: it stays what moves it.
  const was=motionPicked(q),L=was.rig?.links||[],me=was.m?was.m.i:-1,line=[];let i=h.list==='parts'?L.findIndex(l=>l.kind!=='gun'&&l.id===h.it.id):-1;if(i<0)i=L.findIndex(l=>l[h.list].includes(h.it.id));for(;i>=0&&i!==me;i=L[i].parent)if(L[i].kind!=='gun')line.push(L[i].id);
  // What a further joint or mount of this one moves already goes along anyway: it is neither added nor missed.
@@ -9904,7 +9904,7 @@ function trialStop(){
  if(view){if(trial.designCamera){view.cam=trial.designCamera.cam;view.off=trial.designCamera.off;}delete view.cam.frame;delete view.cam.far;delete view.cam.near;}
  trial.modelSeq=(trial.modelSeq||0)+1;try{YardEngineClient.post({type:'trialEnd'});}catch(e){}
  if(view)view.setLines('trialBeams',{pos:new Float32Array(0),col:new Uint8Array(0)});
- Object.assign(trial,{air0:0,low:false,land:null,yardWas:null,landUV:null,chart:null,ruins:null,cityThru:null,field:null});if(view)view.dropWorld?.();/* 2026-12-25 the ground, its city and their buffers go with the flight */
+ Object.assign(trial,{air0:0,low:false,land:null,landFold:null,yardWas:null,landUV:null,chart:null,ruins:null,cityThru:null,field:null});if(view)view.dropWorld?.();/* 2026-12-25 the ground, its city and their buffers go with the flight */
  if(view)view.setPuffs?.('trialPuffs',[]);
  if(typeof wreckForget==='function')wreckForget();
  if(view){view.setShocks?.('trialShocks',[]);view.setShocks?.('trialFlashes',[]);}
@@ -10026,7 +10026,7 @@ function trialStep(dt){
  trialGunnery(dt);
  const disabled=!!(unit?.out||unit?.dead);if(disabled){trial.w=[0,0,0];trial.turnUse=0;trial.mainThrustShare=0;trial.thrustWant=0;}
  if(trial.walk){trialWalkMove(dt,disabled);return;}
- if(trial.land&&typeof trialLandMove==='function'&&trialLandMove(dt,disabled))return;/* 2026-12-27 it comes down, stands on its legs or rises */
+ if(trial.landFold&&typeof trialLandFolds==='function')trialLandFolds(dt);if(trial.land&&typeof trialLandMove==='function'&&trialLandMove(dt,disabled))return;/* 2026-12-27 it comes down, stands on its legs or rises */
  const motion=trialPropulsionMotion(),control=Math.max(motion.turn>0?C.clamp(motion.turn,0,1):0,unit&&!disabled?fed:0)/* 2026-12-26 the thrusters have their own supply: it is theirs whatever the lever and the heat control leave the engines; without a working engine a ship does not turn, as before */;for(let i=0;i<3;i++){const most=Math.abs(max[i])*dt/tau*control,gap=want[i]-trial.w[i];trial.w[i]=control>0&&Math.abs(gap)<=Math.max(most,Math.abs(max[i])*1e-3)?want[i]:trial.w[i]+Math.sign(gap)*most;}
  // roll about forward, yaw (positive = starboard) about -up, pitch about starboard
  const om=tv.add(tv.add(tv.scale(a.f,trial.w[0]),a.u,-trial.w[1]),a.r,trial.w[2]),mag=tv.len(om);
@@ -11510,8 +11510,8 @@ function trialLandFeel(u,v,fine){
 }
 // A world that is one city has fields kept free for ships, one in every TRIAL_LAND.pad: the nearest is trial.field, chosen while the city is too far off to be made out.
 const trialLandCity=()=>!Gfx.LAND?.kinds[trialSys().planet.kind]&&!trialGasWorld()&&!trialSys().noBody&&trialSys().planet.kind===0;
-function trialLandField(){
- if(trial.ground||!trial.low||!trialLandCity()||!trialLandGear())return;const q=trialCityAt(trial.P),f=trial.field;if(f&&(Math.hypot(q[0]-f.u,q[1]-f.v)<3*TRIAL_LAND.pad||trial.land))return;if(f&&q[2]<16500)return;const D=TRIAL_LAND.pad,near=x=>(Math.floor(x/D)+.5)*D;trial.field={u:near(q[0]),v:near(q[1]),r:Math.max(500,trial.p.len*.85)};
+function trialLandField(now=false/* the player wants to land: the nearest, wherever the last one was */){
+ if(trial.field&&trial.field.sys!==trialSys().key)trial.field=null;if(trial.ground||!trial.low||!trialLandCity()||!trialLandGear())return;const q=trialCityAt(trial.P),f=trial.field;if(f&&(!now&&Math.hypot(q[0]-f.u,q[1]-f.v)<3*TRIAL_LAND.pad||trial.land))return;if(f&&!now&&q[2]<16500)return;const D=TRIAL_LAND.pad,near=x=>(Math.floor(x/D)+.5)*D;trial.field={u:near(q[0]),v:near(q[1]),r:Math.max(500,trial.p.len*.85),sys:trialSys().key};
 }
 // How the ship would stand with the middle of its legs over a place of the map, its bow along a (rad from the map's first way): the plane through its feet, how high its hull must be over it, how far each leg is out. null: it cannot.
 function trialLandFit(u,v,a,fine){
@@ -11536,10 +11536,15 @@ function trialLandHud(hud){const e=hud?.querySelector?.('[data-th="landdo"]'),s=
 // The button: down, down no more, or up again.
 function trialLandCommand(){
  const g=trialLandGear(),L=trial.land;if(!g)return;const u=trialSystemsUnit();
- if(L){if(L.phase==='search'||L.phase==='fly'){trial.land=null;toast('着陸をやめました');}else if(L.phase==='stand'){if(u?.out||L.sag){toast('リパルサーリフトに電力が足りないため、飛び立てません');return;}L.phase='close';toast('ランプを閉じて飛び立ちます');}return;}
+ if(L){if(L.phase==='search'||L.phase==='fly'){trialLandOff();toast('着陸をやめました');}else if(L.phase==='stand'){if(u?.out||L.sag){toast('リパルサーリフトに電力が足りないため、飛び立てません');return;}L.phase='close';toast('ランプを閉じて飛び立ちます');}return;}
  if(!g.ok){toast(esc(g.why));return;}if(trial.jump){toast('ジャンプの途中では着陸できません');return;}if(trialSys().noBody||trialBodyGone()||trialGasWorld()){toast('ここには降りる地面がありません');return;}
  if(u?.out||u?.dead){toast('戦闘不能のため着陸できません');return;}if(trialSlingHeld().length){toast('吊り荷を下ろしてから着陸してください');return;}
- if(!trial.low){toast(`高度 ${TRIAL_AIR.low/1000} km まで下りると着陸できます`);return;}trialLandField();trial.land={phase:'search',out:g.G.legs.map(()=>0),leaf:0,vy:0};toast('降りられる場所を探しています');
+ if(!trial.low){toast(`高度 ${TRIAL_AIR.low/1000} km まで下りると着陸できます`);return;}trialLandField(true);trial.land={phase:'search',out:trial.landFold?.out||g.G.legs.map(()=>0),leaf:0,vy:0};trial.landFold=null;toast('降りられる場所を探しています');
+}
+// It lands no more, or cannot: what is out of its legs and ramps goes back in while it flies on (trial.landFold: {out, leaf}).
+function trialLandOff(){const L=trial.land;trial.land=null;if(L&&(L.leaf>0||L.out.some(x=>x>0)))trial.landFold={out:[...L.out],leaf:L.leaf,site:L.site,y:Math.max(0,L.y||0)};}
+function trialLandFolds(dt){
+ const F=trial.landFold,g=trialLandGear();if(!F)return;if(!g||F.out.length!==g.G.legs.length){trial.landFold=null;return;}trialLandRun(F,null,dt);F.leaf=Math.max(0,F.leaf-dt/TRIAL_LAND.ramp);trialLandShape(F,g);if(!(F.leaf>0)&&!F.out.some(x=>x>0))trial.landFold=null;
 }
 // A trial that begins on the ground (TRIAL_STARTS): it is put on the first place that is found.
 function trialLandBegin(){if(typeof trialStartFree==='function'&&trialStartFree()&&trialStartOpt().landed)trial.land={phase:'search',put:true,out:trialLandGear().G.legs.map(()=>0),leaf:0,vy:0};}
@@ -11550,11 +11555,11 @@ function trialLandTurn(to,most){
 }
 // One step while it lands, stands or rises; → whether it moved the ship. disabled: it is out of action.
 function trialLandMove(dt,disabled){
- const L=trial.land;if(!L)return false;const g=trialLandGear(),K=TRIAL_LAND;if(!g||trial.jump){trial.land=null;return false;}
- if(L.phase==='search'){if(disabled){trial.land=null;return false;}const q=trialLandSeek(L,L.put?60:undefined);if(q===false){trial.land=null;toast('近くに降りられる平らな場所がありません。別の場所で試してください');return false;}if(!q)return false;L.site=q;if(L.put){trial.R=[...q.R];trial.P=[...q.P];L.phase='stand';L.y=0;L.t=0;L.out=trialLandLegs(q,0);L.leaf=1;delete L.put;}else L.phase='fly';}
+ const L=trial.land;if(!L)return false;const g=trialLandGear(),K=TRIAL_LAND;if(!g||trial.jump){trialLandOff();return false;}
+ if(L.phase==='search'){if(disabled){trialLandOff();return false;}const q=trialLandSeek(L,L.put?60:undefined);if(q===false){trialLandOff();toast('近くに降りられる平らな場所がありません。別の場所で試してください');return false;}if(!q)return false;L.site=q;if(L.put){trial.R=[...q.R];trial.P=[...q.P];L.phase='stand';L.y=0;L.t=0;L.out=trialLandLegs(q,0);L.leaf=1;delete L.put;}else L.phase='fly';}
  const q=L.site,unit=trialSystemsUnit(),lift=unit?C.liftStep(unit,dt):1,old=trial.P,rate=C.clamp(trialMaxRates()[1]||.05,.035,.5);trial.throttle=0;trial.rudder=0;trial.level=false;
  if(L.phase==='fly'){
-  if(disabled){trial.land=null;return false;}const to=tv.sub(q.P,trial.P),y=-tv.dot(to,q.n),side=tv.add(to,q.n,y),d=tv.len(side),near=Math.max(4,trial.p.len*.01),left=trialLandTurn(q.R,rate*dt),there=d<near&&left<.02,high=Math.max(120,trial.p.len*.4),aim=there?0:C.clamp(d*.35,high,3500);
+  if(disabled){trialLandOff();return false;}const to=tv.sub(q.P,trial.P),y=-tv.dot(to,q.n),side=tv.add(to,q.n,y),d=tv.len(side),near=Math.max(4,trial.p.len*.01),left=trialLandTurn(q.R,rate*dt),there=d<near&&left<.02,high=Math.max(120,trial.p.len*.4),aim=there?0:C.clamp(d*.35,high,3500);
   const go=(x,most)=>Math.sign(x)*Math.min(most,Math.sqrt(1.4*K.acc*Math.abs(x)),Math.abs(x)*.8/* the last of the way */),fall=y-aim,vy=there?-Math.min(K.run*.7,Math.sqrt(1.4*K.acc*Math.max(0,y)),K.touch+.3*Math.max(0,y)):-go(fall,K.run*.7),want=tv.add(d>1e-6?tv.scale(side,go(d,K.run)/d):[0,0,0],q.n,vy),dv=tv.sub(want,trial.V),most=K.acc*dt*(tv.len(trial.V)>K.run*1.5?20:1)/* from the speeds of space its engines brake it */,l=tv.len(dv);
   trial.V=l>most?tv.add(trial.V,dv,most/l):want;trial.P=tv.add(trial.P,trial.V,dt);L.y=tv.dot(tv.sub(trial.P,q.P),q.n);trial.warn=there&&y<high*1.5?'着陸します':'着陸地点へ向かっています';if(!there)trialLandHold();
   const run=d<near*3&&L.y<high*1.2;trialLandRun(L,run?trialLandLegs(q,L.y):null,dt);
@@ -11564,7 +11569,7 @@ function trialLandMove(dt,disabled){
   L.t+=dt;const carried=Math.min(1,lift+g.f.share),bed=-(q.b-q.least);L.sag=carried<1;if(L.sag&&L.y>bed){L.vy-=C.LANDING.g*(1-carried)*dt;L.y=Math.max(bed,L.y+L.vy*dt);if(L.y<=bed){L.vy=0;trialLandDust2(q);}}else if(!L.sag&&L.y<0){L.vy=0;L.y=Math.min(0,L.y+.5*dt);}else L.vy=0;
   trial.P=tv.add(q.P,q.n,L.y);trial.V=[0,0,0];trial.R=[...q.R];L.out=trialLandLegs(q,L.y);const open=L.phase==='stand'&&L.t>K.settle&&!(unit?.out)?1:L.phase==='close'?0:L.leaf;L.leaf+=C.clamp(open-L.leaf,-dt/K.ramp,dt/K.ramp);trial.warn=L.sag?'電力不足：船体を支えきれません':'';if(L.phase==='close'&&L.leaf<=0&&!L.sag){L.phase='up';L.vy=0;trialLandDust2(q);}
  }else{
-  if(disabled){trial.land=null;return false;}const top=Math.max(120,trial.p.len*.4);L.vy=Math.min(L.vy+K.acc*.25*dt,40,Math.sqrt(Math.max(0,2*K.acc*.25*(top-L.y)))+1);L.y+=L.vy*dt;trial.P=tv.add(q.P,q.n,L.y);trial.V=tv.scale(q.n,L.vy);trialLandRun(L,L.y<K.press?trialLandLegs(q,L.y):null,dt);trial.warn='離陸します';if(L.y>=top&&!L.out.some(x=>x>0)){trial.land=null;trial.V=[0,0,0];trial.warn='';}
+  if(disabled){trialLandOff();return false;}const top=Math.max(120,trial.p.len*.4);L.vy=Math.min(L.vy+K.acc*.25*dt,40,Math.sqrt(Math.max(0,2*K.acc*.25*(top-L.y)))+1);L.y+=L.vy*dt;trial.P=tv.add(q.P,q.n,L.y);trial.V=tv.scale(q.n,L.vy);trialLandRun(L,L.y<K.press?trialLandLegs(q,L.y):null,dt);trial.warn='離陸します';if(L.y>=top&&!L.out.some(x=>x>0)){trial.land=null;trial.V=[0,0,0];trial.warn='';}
  }
  trial.w=[0,0,0];trial.vf=tv.dot(trial.V,trialCol(trial.R,0));trial.t+=dt;trial.thrust=trial.engF=0;if(C.aimMotion)trial.aimMotion=C.aimMotion(0,0);trial.fell=0;if(trial.land)trialLandShape(L,g);else trialLandShape({out:g.G.legs.map(()=>0),leaf:0},g);return true;
 }
@@ -12239,7 +12244,7 @@ function trialFlyAdopt(a,u,kept=null){
  if(view)view.loadFleet(a.key,a.geometry);/* a redraw rebuild keeps only the flown ship's model */
  const bank=a.p.wCap||trial.turrets.reduce((n,t)=>n+t.power*t.cycle*t.charge/TT_J,0);
  Object.assign(trial,{P:spaceWorld(u),V:spaceVel(u),R:spaceRotU(B.E,u),w:[0,0,0],rudder:0,level:false,vf:0,thrust:0,camF:null,warn:'',aim:null,lead:null,mslOrder:false,gunTarget:null,heldLock:null,fire:false,fireKey:false,stick:{x:0,y:0},keyStick:{x:0,y:0},
-  energy:{E:Math.min(bank,Number.isFinite(u.energy)?u.energy:bank),cap:bank},engF:0,thrustWant:0,mainThrustShare:0,steeringWant:0,turnUse:0,power:null,propulsion:null,systemsUnit:null,swSelect:'all',swSolo:null,surfaceTurretPoses:new Map(),fire2:false,fireKey2:false});if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
+  energy:{E:Math.min(bank,Number.isFinite(u.energy)?u.energy:bank),cap:bank},engF:0,thrustWant:0,mainThrustShare:0,steeringWant:0,turnUse:0,power:null,propulsion:null,systemsUnit:null,swSelect:'all',swSolo:null,surfaceTurretPoses:new Map(),fire2:false,fireKey2:false,land:null,landFold:null});if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
  trial.throttle=C.clamp(tv.len(trial.V)/Math.max(1,a.p.maxSpeed),0,1);
  u.manual=true;delete u.pass;delete u.trialParked;delete u.clampIn;u.order={...u.order,power:trial.powerMode,volley:trial.volley==='salvo'?'salvo':'stream'};B.me=u;if(typeof trialWeaponKeep==='function')trialWeaponKeep();if(kept?.turrets)trialPilotFiringOrder(true);/* its guns kept the turns of what was chosen in it then */B.modIndex=new Map((a.p.modules||[]).map((m,i)=>[m.fit,i]).filter(([f])=>f!=null));
  if(view){const asp=(view.canvas.clientWidth||900)/(view.canvas.clientHeight||600),r=trialCamRange((Math.max(L*1.35,(trial.walk?.w.h||0)*5)/* 2026-12-24 a walker's legs are in the picture too */+260*trialCamPad(L))*Math.max(1,.95/asp));if(trial.camMode==='cockpit')trial.chaseR=r;else view.cam.r=r;}
@@ -12249,6 +12254,7 @@ function trialFlyAdopt(a,u,kept=null){
 async function trialFly(id){
  const B=trial.battle,F=trial.fly||(trial.fly={busy:false,assets:new Map(),home:null,homeAsset:null,error:false,lostFailed:false});if(!B||B.result||F.busy||!trial.on||trial.spectate)return false;
  if(trial.jump){toast('ハイパースペースへのジャンプ中は操縦を移せません');return false;}
+ if(trial.land&&trial.land.phase!=='search'&&!B.me?.dead){toast('着陸中は操縦を移せません。先に離陸してください');return false;}/* 2026-12-27 */
  const ok=()=>{const me=trial.battle?.me,u=trial.battle?.b.units.find(x=>x.id===id);return trial.on&&trial.fly===F&&trial.battle===B&&!B.result&&!trial.jump&&me&&u&&u!==me&&!u.absent&&!u.dead&&!C.outOfAction(u)&&u.team===me.team?u:null;};
  if(!ok()){toast('その機体には操縦を移せません');return false;}
  F.busy=true;F.error=false;let next=null,cur=null,asked=false,mySeq=-1;
@@ -20944,7 +20950,7 @@ function gsNearest() {
 // b.landers (Core): t0 in sight, t1 down, t2 the ramp is down, t3 all are out, t4 out of sight. Where it is between them is worked out here.
 function gsLanders(dt) {
  const out = []; for (const l of gs.b.landers || []) {
-  if (gs.time < l.t0 || gs.time > l.t4 && !(l.lost != null)) { if (gs.time > l.t4) gs.landers.delete(l.id); continue; } let L = gs.landers.get(l.id); if (!L) gs.landers.set(l.id, L = {l, seed: Math.random()}); const ref = gsCraft(l), a = gs.assets.get(ref), box = a && view.fleetCache?.get(a.key)?.bounds; if (l.exits) { const q = gsShip(L, l, a, box, dt); if (q) out.push(q); continue; }/* 2026-12-27 */ if (!L.shape && (box || !ref)) gsLanderShape(L, a, box);
+  if (gs.time < l.t0 || gs.time > l.t4 && !(l.lost != null)) { if (gs.time > l.t4) gs.landers.delete(l.id); continue; } let L = gs.landers.get(l.id); if (!L) gs.landers.set(l.id, L = {l, seed: Math.random()}); const ref = gsCraft(l), a = gs.assets.get(ref), box = a && view.fleetCache?.get(a.key)?.bounds; if (l.exits && !(l.lost != null && gs.time >= l.lost)) { const q = gsShip(L, l, a, box, dt); if (q) out.push(q); continue; }/* 2026-12-27 */ if (!L.shape && (box || !ref)) gsLanderShape(L, a, box);
   if (L.gone) continue; if (l.lost != null && gs.time >= l.lost) { L.gone = true; if (L.P) { fxGreat(L.P, L.V || [0, 0, 0], l.dims[0], {k: 1, up: null, chain: 5, spread: .3}); sndAt('explosion_large', L.P, {gain: 1, near: 900, far: 2e4}); } continue; }
   const t = gs.time, c = Math.cos(l.heading), s = Math.sin(l.heading), g = gsGround(...l.at), kin = t < l.t1 ? (l.t1 - t) / (l.t1 - l.t0) : t > l.t3 ? (t - l.t3) / (l.t4 - l.t3) : 0, far = t < l.t1 ? GS.fly * Math.max(0, kin - .13) ** 1.7 : GS.fly * Math.max(0, kin - .2) ** 1.9, h = kin > 0 ? 55 * Math.min(1, kin / .13) ** 1.5 + GS.high * Math.max(0, kin - .1) ** 1.45 : 0, back = t < l.t1 ? -1 : 1/* it leaves the way it looks */;
   const P = gsAt(l.at[0] + back * far * c, l.at[1] + back * far * s, g + (L.stand ?? l.dims[2] / 2) + h), up = tv.norm(P), pitch = t < l.t1 ? C.clamp(-kin * .5 + (kin > .05 && kin < .4 ? .16 : 0), -.35, .16) : C.clamp(kin * .8, 0, .35), F = trialFrame([c, 0, s], up), f = trialCol(F, 0), M = trialFrame(tv.add(tv.scale(f, Math.cos(pitch)), up, Math.sin(pitch)), tv.add(tv.scale(up, Math.cos(pitch)), f, -Math.sin(pitch)));

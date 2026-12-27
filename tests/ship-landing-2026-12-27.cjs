@@ -91,3 +91,26 @@ test('the bundled Acclamator stands on three legs, and in the menu’s fleet bat
  const r=GD.orderLanding(w,g.id,{live:true});assert.equal(r.ok,true,r.why);const b=r.landing.b,mine=()=>b.units.filter(q=>q.side===0);const go=(n)=>{for(let i=0;i<n;i++){w.time+=2;R.groundHooks.landing(w,2);}};
  go(150);assert.ok(!b.landers.some(l=>l.exits),'an enemy ship is overhead: it stays up');foe.dead=true;let seen=null;for(let i=0;i<300&&!seen;i++){go(1);seen=b.landers.find(l=>l.exits);}assert.ok(seen,'the sky is clear: it comes down');go(150);assert.ok(mine().every(q=>!(q.pending>0)),'all are out');assert.equal(b.sides[0].lift.craft.find(c=>c.stand).lost,null);
 });
+
+// ---- what the review of 2026-12-27 found ----
+test('its soles lie on a slope it leans with; ground that a sole touches only at an edge does not bear it',()=>{
+ const rim=[[-20,-7],[20,-7],[20,7],[-20,7]],legs=[[-60,-30],[-60,30],[70,0]].map(([x,z])=>({x,z,low:0,reach:12,down:1,rim:rim.map(p=>[p[0]+x,p[1]+z])})),under=[[0,0,2]],q=C.landingFit({legs,under,clear:3},(x,z)=>.06*x-.02*z);assert.ok(q);near(q.sx,.06,1e-9);near(q.sz,-.02,1e-9);q.need.forEach(v=>near(v,0,1e-6,'no gap under the sole'));
+ assert.equal(C.landingFit({legs,under,clear:3},(x,z)=>x>70?0:-6),null,'one corner on a ledge');
+});
+test('legs that are to hold the ship alone each bear their own part of it',()=>{
+ const f=(x,m)=>C.landingFigures(rigOf(shipOn(FOUR).s),{mass:m,x});const all=f(60,1).bearT;assert.equal(f(60,all*.99).share,1,'the weight in the middle');assert.ok(f(82,all*.99).share<.7,'most of it over two of the four: '+f(82,all*.99).share);
+});
+test('called off with its legs partly out it takes them in as it flies on; a landing is not left by taking over a craft',()=>{
+ fly(shipOn(FOUR).s);run('trialLandCommand()');for(let i=0;i<20*200&&!(trial.land.out?.[0]>.5);i++)run('trialLandMove(.05,false)');assert.equal(trial.land.phase,'fly');run('trialLandCommand()');assert.equal(trial.land,null);assert.ok(trial.landFold);for(let i=0;i<20*20;i++)run('trialLandFolds(.05)');assert.equal(trial.landFold,null);assert.ok(trial.rig.state.every(v=>!(v>0)));
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(app,/着陸中は操縦を移せません。先に離陸してください/);
+});
+const orbit=n=>{const design=k=>({key:k,name:D[k].name,faction:D[k].faction,p:C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p,k)),info:D[k].info}),ship=(k,name,o={})=>({design:k,name,air:[],ground:[],troops:0,landers:[],...o}),fleet=(name,ships)=>({ctgs:[{name,tgs:[{name:name+'1',ships}]}]});
+ const w=R.createWorld({region:'kuat',seed:7,designs:['acclamator','recusant'].map(design),siege:{attacker:0,fort:1},sides:[{faction:'republic',ai:false,start:3},{faction:'cis',ai:true,start:5}],fleets:[fleet('甲',Array.from({length:n},(_,i)=>ship('acclamator','A'+i,{ground:force(1)}))),fleet('乙',[ship('recusant','R')])]});
+ for(const u of w.units.values()){delete u.warp;u.sys=w.siege.sys;}for(const g of w.groups.values())g.sys=w.siege.sys;const us=[...w.units.values()];return {w,us:us.filter(u=>u.side===0),foe:us.find(u=>u.side===1),go(n){for(let i=0;i<n;i++){w.time+=2;R.groundHooks.landing(w,2);}},order(){return GD.orderLanding(w,this.us[0].group,{live:true});}};},waiting=b=>b.units.reduce((n,u)=>n+(u.side===0?u.pending:0),0);
+test('ships that find no room wait for the others to rise, and all of them come down',()=>{
+ const o=orbit(6);o.foe.dead=true;const b=o.order().landing.b;for(let i=0;i<500&&waiting(b)&&!b.result;i++)o.go(1);assert.equal(waiting(b),0);assert.equal(b.sides[0].lift.craft.filter(c=>c.gone).length,0);assert.ok(b.log.some(l=>/降りる場所が空くのを待っている/.test(l.text)));
+});
+test('a ship ordered down again is still one ship; on the ground it does not fire from orbit; one that is lost takes with it who is aboard, one that leaves keeps them',()=>{
+ let o=orbit(1),b=o.order().landing.b;o.go(5);o.order();o.order();assert.equal(b.sides[0].lift.craft.length,1);o.foe.dead=true;const down=()=>{let l;for(let i=0;i<300&&!l;i++){o.go(1);l=b.landers.find(l=>l.exits);}return l;};let l=down();while(b.time<l.t0+20)o.go(1);o.us[0].dead=true;o.go(40);assert.ok(b.sides[0].lost.troops>0);assert.equal(b.units.reduce((n,u)=>n+(u.side===0?u.n:0),0),0,'nobody comes out of a lost ship');
+ o=orbit(1);o.foe.dead=true;b=o.order().landing.b;l=down();while(b.time<l.t2+2)o.go(1);assert.equal(b.support.ships.length,0);const sys=o.us[0].sys;o.us[0].sys=-1;o.go(1);assert.ok(l.t3<=b.time);assert.equal(b.sides[0].lost.troops,0);const left=waiting(b);assert.ok(left>0,'it rises with the rest aboard');o.us[0].sys=sys;for(let i=0;i<700&&waiting(b)&&!b.result;i++)o.go(1);assert.equal(waiting(b),0,'and brings them when it is back');
+});

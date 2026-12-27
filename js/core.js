@@ -24704,24 +24704,35 @@ function motionGroupLists(ship,src,whole=false){
 // proud: how far out of the skin its end stands, in shares of its length (what is wholly sunk touches nothing); down: cos of the steepest lean of a leg.
 const LANDING=Object.freeze({stressMPa:250,slender:123,groundMPa:20,padMPa:100,clear:.03,leastM:.3,mostM:6,steady:.01,reach:.8,most:.85,proud:.01,down:Math.cos(25*Math.PI/180),g:9.80665});
 const LANDING_WHY_NOT=Object.freeze({few:'着陸脚が足りません。重心を囲むように 3 本以上（前後と左右に離して）付けてください。',poise:'重心が着陸脚の間に入っていません。脚の位置を重心の両側へ広げてください。',short:'着陸脚が船体の底より下へ届きません。脚を長くするか、低い所に付けてください。',lean:'着陸脚が真下を向いていません。船体の下面に付けてください。',weak:'着陸脚が細いか、足が小さすぎて、船体を支えて安定させられません（重さの 1% 以上を支える太さと足の広さが要ります）。'});
+// How much of its load the leg bears that is loaded most against its strength, the weight (t) over them by the lever about c (the least uneven share-out).
+function landingWorst(legs,bears,c,mass){
+ const n=legs.length,m=[0,2].map(k=>legs.reduce((s,g)=>s+g.c[k],0)/n);let xx=0,zz=0,xz=0;for(const g of legs){const p=g.c[0]-m[0],q=g.c[2]-m[1];xx+=p*p;zz+=q*q;xz+=p*q;}const D=xx*zz-xz*xz,p=c[0]-m[0],q=c[1]-m[1];if(!(D>1e-6))return 0;const a=(p*zz-q*xz)/D,b=(q*xx-p*xz)/D;
+ return Math.min(...legs.map((g,i)=>{const w=mass*(1/n+a*(g.c[0]-m[0])+b*(g.c[2]-m[1]));return w>0?bears[i]/w:Infinity;}));
+}
 // rig: Motion.rig's (its gear); mass (t); x, z: where its weight lies (m; rig.mid without them). pad: on a hard landing pad. {ok, why, legs, clearM, spareM: how much further its legs can go down, ext: how far each leg is out on level ground, holdT: what the
 // legs' structure bears, groundT: what the ground bears under their soles, bearT, share: what of its weight they take}.
 function landingFigures(rig,{mass,x=null,z=null,pad=false}={}){
  const G=rig?.gear;if(!G?.legs?.length)return null;const F=LANDING,L=rig.links,down=g=>Math.max(.05,g.down),clearAt=c=>G.legs.map(g=>Math.max(0,(g.low-(G.low-c))/down(g))),most=Math.min(...G.legs.map(g=>g.reach*down(g)-(g.low-G.low))),want=clamp(F.clear*(G.high-G.low),F.leastM,F.mostM),clearM=Math.max(0,Math.min(want,most/1.5)),ext=clearAt(clearM),stress=F.stressMPa*1e6*PARTS.struct.dens*STRUCTURE_MASS_FACTOR/1e3/F.g/* t a m² */;
- let holdT=0,groundT=0,bearT=0;G.legs.forEach((g,n)=>{const col=(i,inner,far)=>{const l=L[i],A=Math.PI/4*Math.max(0,l.d*l.d-inner*inner);return A*stress/(1+(far/l.d)**2/F.slender);},all=g.links.reduce((s,i)=>s+L[i].reach,0),out=g.links.map(i=>ext[n]*L[i].reach/Math.max(1e-9,all));
+ let holdT=0,groundT=0,bearT=0;const bears=[];G.legs.forEach((g,n)=>{const col=(i,inner,far)=>{const l=L[i],A=Math.PI/4*Math.max(0,l.d*l.d-inner*inner);return A*stress/(1+(far/l.d)**2/F.slender);},all=g.links.reduce((s,i)=>s+L[i].reach,0),out=g.links.map(i=>ext[n]*L[i].reach/Math.max(1e-9,all));
   let hold=Infinity;g.links.forEach((i,k)=>{const next=L[g.links[k+1]],inner=next&&len(sub(next.o,L[i].o))<L[i].L&&next.d<L[i].d?next.d:0;hold=Math.min(hold,col(i,inner,out.slice(k).reduce((a,b)=>a+b,0)));});for(const i of g.side)hold+=col(i,0,ext[n]);
-  const ground=g.area*(pad?F.padMPa:F.groundMPa)*1e6/1e3/F.g;holdT+=hold;groundT+=ground;bearT+=Math.min(hold,ground);});
- const share=mass>0?Math.min(1,bearT/mass):0,rim=Motion.gearHull(G.legs.flatMap(g=>g.rim)),c=[x??rig.mid?.[0]??0,z??rig.mid?.[2]??0];let inside=rim.length>2;rim.forEach((p,i)=>{const q=rim[(i+1)%rim.length];if((q[0]-p[0])*(c[1]-p[1])-(q[1]-p[1])*(c[0]-p[0])<0)inside=false;});
+  const ground=g.area*(pad?F.padMPa:F.groundMPa)*1e6/1e3/F.g;holdT+=hold;groundT+=ground;bearT+=bears[n]=Math.min(hold,ground);});
+ const c=[x??rig.mid?.[0]??0,z??rig.mid?.[2]??0],all=mass>0?bearT/mass:0,share=all<1?all:Math.min(1,landingWorst(G.legs,bears,c,mass))/* the lift evens out what the legs do not bear; legs that are to stand without it must bear their part each */,rim=Motion.gearHull(G.legs.flatMap(g=>g.rim));let inside=rim.length>2;rim.forEach((p,i)=>{const q=rim[(i+1)%rim.length];if((q[0]-p[0])*(c[1]-p[1])-(q[1]-p[1])*(c[0]-p[0])<0)inside=false;});
  const why=G.legs.some(g=>g.down<F.down)?'lean':G.legs.length<3?'few':!(most>F.leastM)?'short':!inside?'poise':!(share>=F.steady)?'weak':null;
  return {ok:!why,why,legs:G.legs.length,clearM,spareM:Math.max(0,most-clearM),ext,holdT,groundT,bearT,share,lowM:G.low};
 }
 // How a ship stands on uneven ground: the plane through its feet, how high its hull must be over it, how far each leg is out; null: it cannot stand there. legs: [{x, z, low (its sole when stowed, over the lowest point of the hull), reach, down, rim: more points of
-// its sole [[x, z]] or null}], under: the hull's underside [[x, z, y over its lowest point]], lowest first, x and z in the ship's own frame about any point of it; feel(x, z): the height of the ground there, or null where it may not stand. clear: how high its hull is to be; gap: m of air where the ground comes nearest.
-function landingFit({legs,under,clear},feel,{tilt=.07,gap=.4}={}){
- const feet=[];for(const l of legs){let h=feel(l.x,l.z);if(h==null)return null;for(const p of l.rim||[]){const k=feel(p[0],p[1]);if(k==null)return null;h=Math.max(h,k);}feet.push([l.x,l.z,h]);}
+// its sole [[x, z]] or null}], sole: m the ground may lie under a sole on the average, or it has no hold ★; under: the hull's underside [[x, z, y over its lowest point]], lowest first, x and z in the ship's own frame about any point of it; feel(x, z): the height of the ground there, or null where it may not stand. clear: how high its hull is to be; gap: m of air where the ground comes nearest.
+// The plane nearest to three points or more [[x, z, h]]: {sx, sz: its slopes, plane(x, z)}; null: they lie in a line.
+function landingPlane(feet){
  const n=feet.length,m=[0,1,2].map(k=>feet.reduce((t,p)=>t+p[k],0)/n);let xx=0,zz=0,xz=0,xh=0,zh=0;for(const [x,z,h] of feet){const p=x-m[0],q=z-m[1];xx+=p*p;zz+=q*q;xz+=p*q;xh+=p*(h-m[2]);zh+=q*(h-m[2]);}const D=xx*zz-xz*xz;if(!(D>1e-6))return null;
- const sx=(xh*zz-zh*xz)/D,sz=(zh*xx-xh*xz)/D,plane=(x,z)=>m[2]+sx*(x-m[0])+sz*(z-m[1]);if(Math.hypot(sx,sz)>tilt)return null;
- const need=legs.map((l,i)=>l.low+plane(l.x,l.z)-feet[i][2]),most=Math.min(...legs.map((l,i)=>l.reach*l.down-need[i]))-.05;let least=Math.max(...need.map(x=>-x));if(least>most)return null;
+ const sx=(xh*zz-zh*xz)/D,sz=(zh*xx-xh*xz)/D;return {sx,sz,plane:(x,z)=>m[2]+sx*(x-m[0])+sz*(z-m[1])};
+}
+function landingFit({legs,under,clear},feel,{tilt=.07,gap=.4,sole=2}={}){
+ const spots=[];for(const l of legs){const q=[];for(const [x,z] of [[l.x,l.z],...(l.rim||[])]){const h=feel(x,z);if(h==null)return null;q.push([x-l.x,z-l.z,h]);}spots.push(q);}
+ // A sole lies in the plane of the ship: it rests on the point that stands highest over that plane, so the lean is found again with it (three times is enough: each round changes it by a sole's length over the ship's).
+ let fit=null;for(let k=0,sx=0,sz=0;k<(legs.some(l=>l.rim)?3:1);k++){fit=landingPlane(legs.map((l,i)=>[l.x,l.z,Math.max(...spots[i].map(p=>p[2]-sx*p[0]-sz*p[1]))]));if(!fit||Math.hypot(fit.sx,fit.sz)>tilt*1.5)return null;({sx,sz}=fit);}
+ const {sx,sz,plane}=fit;if(Math.hypot(sx,sz)>tilt)return null;const feet=legs.map((l,i)=>{const h=spots[i].map(p=>p[2]-sx*p[0]-sz*p[1]),top=Math.max(...h);return top-h.reduce((a,b)=>a+b,0)/h.length>sole?null:top;});if(feet.includes(null))return null;
+ const need=legs.map((l,i)=>l.low+plane(l.x,l.z)-feet[i]),most=Math.min(...legs.map((l,i)=>l.reach*l.down-need[i]))-.05;let least=Math.max(...need.map(x=>-x));if(least>most)return null;
  for(const p of under){if(p[2]>most+60)break;const h=feel(p[0],p[1]);if(h==null)return null;const b=h-plane(p[0],p[1])-p[2]+gap;if(b>most)return null;if(b>least)least=b;}
  return {h:plane(0,0),sx,sz,b:Math.max(least,Math.min(most,clear)),least,need,down:legs.map(l=>l.down)};
 }
@@ -32829,9 +32840,9 @@ function supportShip(u) {
  return {id: u.id, name: u.name, guns, sigma: SUPPORT.altM * C.gunDispersion(u.p, C.gunSpreadRange(C.gunRulesReach(B[band], C.GUN_BANDS[band].range, false), band), y.fire ?? 1), fall: SUPPORT.altM / C.gunRulesBoltMps(B[band])};
 }
 function supportOver(w, L) {
- const K = SUPPORT, here = R.systemUnits(w, L.sys).filter(u => R.fighting(u) && !u.warp), foes = here.filter(u => u.side !== L.side && !u.convoy), ships = [], craft = {strike: null, cover: null};let busy = 0, cover = 0, strike = 0;const free = new Set();
+ const down = new Set((L.b?.landers || []).filter(l => l.exits && l.lost == null && L.b.time >= l.t0 && L.b.time < l.t4).map(l => L.b.sides[l.side].lift.craft[l.craft].src?.unit))/* 2026-12-27 a ship that is on the ground does not fire from orbit */, K = SUPPORT, here = R.systemUnits(w, L.sys).filter(u => R.fighting(u) && !u.warp), foes = here.filter(u => u.side !== L.side && !u.convoy), ships = [], craft = {strike: null, cover: null};let busy = 0, cover = 0, strike = 0;const free = new Set();
  for (const u of here) {
-  if (u.side !== L.side) continue;const near = foes.some(e => hyp(e.pos[0] - u.pos[0], e.pos[1] - u.pos[1], e.pos[2] - u.pos[2]) < K.clearM), n = landGuns(u);if (!near) free.add(u.id);if (!(n > 0)) continue;if (near) { busy++;continue; }
+  if (u.side !== L.side) continue;const near = foes.some(e => hyp(e.pos[0] - u.pos[0], e.pos[1] - u.pos[1], e.pos[2] - u.pos[2]) < K.clearM), n = landGuns(u);if (!near) free.add(u.id);if (!(n > 0)) continue;if (near) { busy++;continue; }if (down.has(u.id)) continue;
   const q = supportShip(u);if (q) ships.push(q);
  }
  for (const q of w.squads.values()) {
@@ -32913,19 +32924,25 @@ const shipLift = u => { const q = u?.p?.landing;if (!q?.ok || !q.ramps?.length |
 function shipCraft(u, src = {unit: u.id}, ref = u.design) { const L = shipLift(u);return L ? {key: 'ship', ref: ref ?? null, name: u.name || u.p.name, n: 1, troops: 1e6, size: 1e6, box: L.box, dims: [u.p.len, u.p.width || u.p.len * .4, u.p.height || u.p.len * .2], descent: SHIP_DOWN.descent, src, stand: u.p.landing} : null; }
 const ownShip = (c, u) => !c.stand || u.src?.tag != null && u.src.tag === (c.src?.unit ?? c.src?.ship);
 // Where it can stand: {at, heading, fit, exits: [{at, h, wide}]}, near the middle of the landing zone and toward the edge; null: nowhere.
-function shipSpot(b, sd, c, busy) {
+function shipSpot(b, sd, c, busy, field = b.units) {
  const m = b.map, K = m.land ? goTable(m, LAND.climb, LAND.manWade, .8, .5) : null, z = K ? K.comp[navOf(m.objectives[0].pos[0], m.objectives[0].pos[1])] : 0, half = [c.dims[0] / 2, c.dims[1] / 2], ob = m.objectives.filter(o => o.owner !== sd.id);let best = null;
  const out = (x, y) => Math.max(-x, x - MAP.W, -y, y - MAP.H), feel = (x, y) => { if (out(x, y) > SHIP_DOWN.back) return null;if (!m.land) return out(x, y) <= 0 && [1, 3].includes(terrainAt(m, x, y)) ? null : 0;if (out(x, y) > 0) { const q = m.at?.(x, y);return q ? q[1] != null ? null : q[0] : null; }return m.water(x, y) != null ? null : m.height(x, y); };
  for (let y = MAP.H + 40; y >= MAP.H - 700; y -= 60) for (let x = 200; x <= MAP.W - 200; x += 60) {
   const s0 = Math.abs(x - sd.lz) + Math.abs(y - MAP.H + 160) * .8;if (best && s0 >= best.s) continue;if (ob.some(o => hyp(o.pos[0] - x, o.pos[1] - y) < SHIP_DOWN.keep + half[1])) continue;
   for (const a of [0, Math.PI, -Math.PI / 2, Math.PI / 2, -Math.PI / 4, -Math.PI * 3 / 4]) {
    const cs = Math.cos(a), sn = Math.sin(a), at = (p, q) => [x + p * cs - q * sn, y + p * sn + q * cs];
-   if (busy.some(q => { const d = hyp(q.dims[0], q.dims[1]) / 2 + FLIGHT.margin, e = [(q.at[0] - x) * cs + (q.at[1] - y) * sn, -(q.at[0] - x) * sn + (q.at[1] - y) * cs];return Math.abs(e[0]) < half[0] + d && Math.abs(e[1]) < half[1] + d; }) || b.units.some(u => { if (!onField(u)) return false;const e = [(u.pos[0] - x) * cs + (u.pos[1] - y) * sn, -(u.pos[0] - x) * sn + (u.pos[1] - y) * cs];return Math.abs(e[0]) < half[0] + 20 && Math.abs(e[1]) < half[1] + 20; })) continue;
+   if (busy.some(q => { const d = hyp(q.dims[0], q.dims[1]) / 2 + FLIGHT.margin, e = [(q.at[0] - x) * cs + (q.at[1] - y) * sn, -(q.at[0] - x) * sn + (q.at[1] - y) * cs];return Math.abs(e[0]) < half[0] + d && Math.abs(e[1]) < half[1] + d; }) || field.some(u => { if (!onField(u)) return false;const e = [(u.pos[0] - x) * cs + (u.pos[1] - y) * sn, -(u.pos[0] - x) * sn + (u.pos[1] - y) * cs];return Math.abs(e[0]) < half[0] + 20 && Math.abs(e[1]) < half[1] + 20; })) continue;
    const exits = c.stand.ramps.map((r, i) => ({r: i, at: at(r.at[0] + r.n[0] * 34, r.at[1] + r.n[1] * 34), h: Math.atan2(r.n[0] * sn + r.n[1] * cs, r.n[0] * cs - r.n[1] * sn), wide: r.wide})).filter(e => out(...e.at) <= -5 && (K ? (z ? K.comp[navOf(...e.at)] === z : K.comp[navOf(...e.at)]) : ![1, 3].includes(terrainAt(m, ...e.at))));if (!exits.length) continue;
    const s = s0 + (c.stand.ramps.length - exits.length) * 250 + (a % Math.PI ? 60 : 0);if (best && s >= best.s) continue;const fit = C.landingFit(c.stand, (p, q) => feel(...at(p, q)));if (fit) best = {s, at: [x, y], heading: a, fit, exits};
   }
  }
  return best;
+}
+// It found no place. Where others only stand in its way it waits for them (in orbit) and looks again; where the ground itself has none it stays up for good, with what only it could have brought: that is no longer a part of this attack.
+function shipWaits(b, sd, c, busy) {
+ if (c.room ??= !!shipSpot(b, sd, c, [], [])) { const off = busy.filter(L => L.exits).map(L => L.t4 + 5), n = c.waits = (c.waits || 0) + 1;c.back = FLIGHT.view + (off.length ? Math.max(b.time + 10, Math.min(...off)) : b.time + Math.min(240, 15 * 2 ** n));if (n === 1) logB(b, `${sd.name}：${c.name}は降りる場所が空くのを待っている`, sd.id);return; }
+ c.gone = true;c.back = Infinity;logB(b, `${sd.name}：${c.name}が立てる平らな場所がない。揚陸艇だけで降ろす`, sd.id);flightLeft(b, sd);
+ for (const u of b.units) if (u.side === sd.id && (u.back || 0) > (u.off || 0)) { sd.initial -= unitValue(u, u.back - (u.off || 0));u.off = u.back; }
 }
 const FLIGHT = Object.freeze({view: 40, away: 30, ramp: 8, file: .25, ready: 60, descent: 240, max: 200, margin: 10, aaRange: 1500, aa: 8e-5, approach: 20});
 function flightOf(list) {
@@ -32942,7 +32959,7 @@ const takesVeh = (c, u) => ownShip(c, u) && !!c.box && C.boxFits(stowDims(u), c.
 // What no craft that is left can bring down stays with the ships (u.back): it is not in this battle any more, and not lost either. A man goes on a deck, or in a seat of a vehicle that is brought down.
 function flightLeft(b, sd) {
  const own = b.units.filter(u => u.side === sd.id && u.pending > 0), craft = sd.lift.craft.filter(c => c.lost == null && !c.gone);let seats = craft.some(c => c.troops > 0 && !c.stand) ? Infinity : 0;/* without a troop deck: the seats of the vehicles still to come, and no more men than those (physics review: the rest waited for ever) */
- for (const u of own) if (u.kind === 'veh') { if (craft.some(c => takesVeh(c, u))) seats += vehSeats(u) * Math.max(0, aloft(u)); else u.back = u.pending - (u.aboard || 0); }
+ for (const u of own) if (u.kind === 'veh') { if (craft.some(c => takesVeh(c, u))) { if (craft.some(c => !c.stand && takesVeh(c, u))) seats += vehSeats(u) * Math.max(0, aloft(u));/* a ship that lands brings its own men only */ } else u.back = u.pending - (u.aboard || 0); }
  for (const u of own) if (u.kind === 'inf') { if (craft.some(c => c.stand && ownShip(c, u))) continue;const n = u.pending - (u.aboard || 0), k = Math.min(n, seats);seats -= k;if (n > k) u.back = n - k; }
 }
 const outTime = (u, m) => u.kind === 'inf' ? Math.ceil(m / 4) * 4 * FLIGHT.file : m * Math.max(4, (u.prof.dims[0] + 4) / clamp(u.prof.speedMs, .5, 3));
@@ -33006,7 +33023,8 @@ function flightTick(b, sd) {
  }
  const busy = mine.filter(L => L.lost == null), go = holds.filter(h => h.cargo.size).sort((p, q) => q.c.dims[0] * q.c.dims[1] - p.c.dims[0] * p.c.dims[1]), wave = sd.waves && T - sd.sent < 90 ? sd.waves/* those free a little later belong to it */ : (sd.waves || 0) + 1;let k = 0;
  for (const h of go) {
-  const c = h.c, s = c.stand ? shipSpot(b, sd, c, busy) : landingSpot(b, sd, c.dims, busy, sd.way === 'raid' ? insertAt(b, sd, [...h.cargo.keys()], k) : null);if (!s) { for (const [u, m] of h.cargo) u.aboard -= m;c.back = T + FLIGHT.view + 10;if (c.stand) { c.gone = true;c.back = Infinity;logB(b, `${sd.name}：${c.name}が立てる平らな場所がない。揚陸艇だけで降ろす`, sd.id);flightLeft(b, sd); }continue; }
+  const c = h.c, s = c.stand ? shipSpot(b, sd, c, busy) : landingSpot(b, sd, c.dims, busy, sd.way === 'raid' ? insertAt(b, sd, [...h.cargo.keys()], k) : null);if (!s) { for (const [u, m] of h.cargo) u.aboard -= m;c.back = T + FLIGHT.view + 10;if (c.stand) shipWaits(b, sd, c, busy);continue; }
+  if (s.exits) { const n = Math.max(1, Math.floor(s.exits.reduce((n, e) => n + e.wide, 0) / SHIP_DOWN.lane));h.run *= h.lanes / n;h.lanes = n; }/* only the ramps that lead somewhere there */
   const t1 = Math.max(T + FLIGHT.view, c.trips ? c.back + h.run/* loading takes as long as letting out */ : 0) + (c.stand ? SHIP_DOWN.after : 0) + k * Math.min(4, 60 / go.length), t2 = t1 + FLIGHT.ramp * (c.stand ? 1.5 : 1);let t = t2;
   const cargo = [...h.cargo].sort((p, q) => (q[0].kind === 'veh') - (p[0].kind === 'veh')).map(([u, m]) => { const a = t;t += outTime(u, m) / h.lanes;return {u: u.id, m, out: 0, a, e: t, ...(s.exits ? {x: h.x = ((h.x ?? -1) + 1) % s.exits.length} : {})}; });
   const L = {id: 'l' + b.nextLander++, side: sd.id, key: c.key, ref: c.ref, name: c.name, dims: c.dims, at: s.at, heading: s.heading, t0: t1 - (c.stand ? SHIP_DOWN.view : FLIGHT.view), t1, t2, t3: t + (c.stand ? SHIP_DOWN.stay : 0), t4: t + (c.stand ? SHIP_DOWN.stay + SHIP_DOWN.away : FLIGHT.away), lost: null, ...(s.exits ? {fit: s.fit, exits: s.exits, dims: c.dims} : {}), cargo, wave, lane: 1, craft: sd.lift.craft.indexOf(c)};
@@ -33050,12 +33068,15 @@ function skyHit(b, sd, L) {
 }
 // A ship of the landing has left: the flights that were being made ready with its craft or its men are called off, everybody is still aboard.
 function shipAway(b, side, id) {
- const sd = b.sides[side], off = b.landers.filter(L => L.side === side && L.lost == null && b.time < L.t0 && (sd.lift.craft[L.craft].src?.unit === id || L.cargo.some(q => b.units.find(u => u.id === q.u)?.src?.tag === id)));if (!off.length) return;
+ const sd = b.sides[side], of = L => sd.lift.craft[L.craft].src?.unit === id, off = b.landers.filter(L => L.side === side && L.lost == null && b.time < (L.exits ? L.t1/* 2026-12-27 a ship turns back as long as it is in the air */ : L.t0) && (sd.lift.craft[L.craft].src?.unit === id || L.cargo.some(q => b.units.find(u => u.id === q.u)?.src?.tag === id)));
+ // One that stands rises at once, with whoever has not left it.
+ for (const L of b.landers) if (L.exits && L.side === side && L.lost == null && b.time >= L.t1 && b.time < L.t3 && of(L)) { for (const q of L.cargo) { const u = b.units.find(x => x.id === q.u), n = q.m - q.out;if (u && n > 0) u.aboard -= n;for (const x of q.cars || []) x.l = null;q.m = q.out;if (q.cars) q.cars = []; }L.t3 = b.time;L.t4 = b.time + SHIP_DOWN.away; }
+ if (!off.length) return;
  for (const L of off) { const c = sd.lift.craft[L.craft];c.trips--;c.back = b.time + FLIGHT.view;for (const q of L.cargo) { const u = b.units.find(x => x.id === q.u);if (u) u.aboard -= q.m;for (const x of q.cars || []) x.l = null; } }b.landers = b.landers.filter(L => !off.includes(L));
 }
 // A ship of the landing is lost: the men and vehicles still aboard are, and the craft in its hangar. Those of its craft that are down there finish what they are at and do not come back.
 function shipGone(b, side, id) {
- const sd = b.sides[side], lost = {troops: 0, vehicles: 0};shipAway(b, side, id);
+ const sd = b.sides[side], lost = {troops: 0, vehicles: 0};for (const L of b.landers) if (L.exits && L.side === side && L.lost == null && b.time >= L.t0 && b.time < L.t4 && sd.lift.craft[L.craft].src?.unit === id) landerLost(b, sd, L, [...L.at], [L.at[0], L.at[1] - 400], `${L.name}が降下・着陸中に失われた`);/* 2026-12-27 whoever is still aboard is lost with it */shipAway(b, side, id);
  for (const [i, c] of (sd.lift?.craft || []).entries()) { if (c.src?.unit !== id || c.lost != null || c.gone) continue;if (b.landers.some(q => q.side === side && q.craft === i && q.lost == null && b.time < q.t4)) { c.gone = true;c.back = Infinity; }else c.lost = b.time; }
  for (const u of b.units) { if (u.side !== side || u.src?.tag !== id) continue;const n = u.pending - (u.aboard || 0);if (!(n > 0)) continue;u.pending -= n;u.back = u.off = 0;lose(sd, u, n);if (u.line) gone(b, u, u.wait.filter(x => !x.l));lost[u.kind === 'inf' ? 'troops' : 'vehicles'] += n; }
  if (sd.lift?.craft) flightLeft(b, sd);if (lost.troops || lost.vehicles) logB(b, `${sd.name}：母艦とともに兵員 ${lost.troops} 名・車両 ${lost.vehicles} 両を失った`, side);return lost;
@@ -33239,7 +33260,7 @@ function checkEnd(b) {
  const A = b.sides.find(s => s.role === 'attack'), D = b.sides.find(s => s.role === 'defend');if (!A || !D) return;
  const sa = strength(b, A.id) - b.units.reduce((n, u) => n + (u.fixed && u.side === A.id ? unitValue(u) : 0), 0), sdv = strength(b, D.id), held = b.goal ? b.goal.kind === 'seize' && goalOf(b).owner === A.id : b.map.objectives.every(o => o.owner === A.id);
  b.holdT = held ? b.holdT + RULES.tick : 0;let winner = null, reason = '';
- if (A.initial > 0 && sa <= A.initial * RULES.attackBreak) { winner = D.id; reason = 'repulsed'; }
+ if (A.initial > 0 ? sa <= A.initial * RULES.attackBreak : sa <= 0 && A.lift?.craft?.some(c => c.stand && c.gone)/* 2026-12-27 its ship cannot land there and nothing else could bring them */) { winner = D.id; reason = 'repulsed'; }
  else if ((D.initial <= 0 || sdv <= D.initial * RULES.defendBreak) && !(b.support?.side === A.id && !b.units.some(u => u.side === A.id && u.n > 0) && sa > 0)/* 2026-12-26 guns and aircraft take no planet: the craft still come down */) { winner = A.id; reason = 'annihilation'; }
  else if (b.goal?.kind === 'behead' && !headOf(b).length) { winner = A.id; reason = 'beheaded'; }
  else if (b.holdT >= HOLD_WIN_S) { winner = A.id; reason = b.goal ? 'seized' : 'objectives'; }
@@ -33424,7 +33445,7 @@ function orderLanding(w, groupId, opt = {}) {
  // (2026-12-26 a craft that brings the troops down does not fly attacks meanwhile: attackers(rows of landingCraft) are those that are left)
  let air = 0;const strikes = [], attackers = craft => { const down = new Set(craft.map(x => x.src?.squad).filter(Boolean));return strikes.reduce((n, sq) => n + (down.has(sq.id) ? 0 : sq.n), 0); };for (const sq of w.squads.values()) { if (sq.side !== g.side || (Z ? sq.state === 'lost' : sq.state !== 'docked')/* in a siege those that are still out fly later */ || !c.units.some(u => u.id === sq.home && !c.join?.units.includes(u.id))) continue; const cr = R.CRAFT[sq.craft]; if (cr && (cr.role === 'bomber' || cr.role === 'gunship' || cr.role === 'transport' && cr.strike > 0) && cr.strike >= 12) strikes.push(sq); }
  if (c.join) {// 2026-12-26 a siege: they come down to the battle under way
-  const L = c.join, craft = landingCraft(w, c.units, won);air = attackers(craft);const n = reinforce(L.b, L.att, {forces, craft, lift: c.lift, air: {sorties: Math.min(12, Math.ceil(air / 4))}});
+  const L = c.join, craft = landingCraft(w, c.units, won).filter(q => !q.stand || !L.b.sides[L.att].lift?.craft?.some(r => r.stand && r.src?.unit === q.src.unit && r.lost == null)/* 2026-12-27 a ship is there once */);air = attackers(craft);const n = reinforce(L.b, L.att, {forces, craft, lift: c.lift, air: {sorties: Math.min(12, Math.ceil(air / 4))}});
   for (const u of c.units) if (!L.units.includes(u.id)) L.units.push(u.id);for (const x of craft) if (x.src.squad) w.squads.get(x.src.squad).landing = L.id;if (opt.live) L.live = true;
   if (n) R.logEvent(w, `${s.name}の揚陸部隊に増援（${g.name}、陸戦兵力 ${c.troops} 名）`, {side: g.side, sys: c.sys});
   return {ok: true, landing: L, joined: n};
