@@ -2,7 +2,7 @@
 // 2026-12-27 (user「レールキャノンの弾頭に重量計算を入れて。弾丸は基本陽子弾頭で」「魚雷と同様、撃ち落とせるようにして」; docs/railcannon-shells-2026-12-27.md): the shells of railcannons and howitzers (Core CRAFT_SHELL): what they weigh and hold, what the vehicle
 // carries of them and what it weighs with them, the howitzer, the shell magazine, and how point defence shoots them down in the fleet battle, on the ground and in the trial.
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{smallWalker,settled}=require('./helpers/small-walker.cjs'),trialOf=require('./helpers/walker-trial.cjs');
-const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),flight=trialOf(root),{C,near,call,step,look}=flight,plain=v=>JSON.parse(JSON.stringify(v)),{R,data}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),flight=trialOf(root),{C,near,call,step,look}=flight,plain=v=>JSON.parse(JSON.stringify(v)),{C:D,R,data}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
 const gun=(boreM,barrelM,fire)=>C.fitSpec({k:'claser',a:2,boreM,barrelM,fire}),rel=(a,b,e=1e-9)=>assert.ok(Math.abs(a-b)<=e*Math.abs(b),`${a} is not ${b}`),Q=C.CRAFT_SHELL;
 const armedWalker=(low,up)=>{const w=smallWalker(C);for(const id of w.low)w.s.fits.find(f=>f.id===id).fire=low;if(up)for(const id of w.up)w.s.fits.find(f=>f.id===id).fire=up;settled(C,w.s);return w;};
 
@@ -53,6 +53,31 @@ test('in the fleet battle the ships on the other side shoot at shells with the p
  const r={land:10,miss:5,n:15,hits:10};assert.deepEqual(plain(C.shellsLand(r,1,0,Math.random)),{...r,land:0});assert.equal(C.shellsLand(r,1,1,Math.random),r);rel(C.shellsLand(r,.5,0,Math.random).land,5);
 });
 
+// A fighter of the examples (no surface settings) with some of its four lasers made railcannons, and the walker above (none either) as a unit of a fleet battle.
+const railWing=n=>{const d=D.buildDesign('x_wing_remodel'),g=d.fits.filter(f=>f.k==='claser');for(const f of g.slice(0,n))f.fire=D.normalizeFire(f.k,{...(f.fire||{}),mode:'rail'});const S=D.computeStats(d);return {d,S,g,p:D.fleetProfile(S,d.name,d)};};
+test('a unit\'s own railcannons fire shells in the fleet battle: they are shot at, they run out, and the guns beside them keep their power',()=>{
+ const {S,g,p}=railWing(1),row=p.shellGuns[0];assert.equal(p.shellGuns.length,1);assert.equal(row.shells,40);rel(row.volleyTT,D.fitSpec(g[0]).tt);assert.equal(railWing(0).p.shellGuns,undefined);
+ const u=D.fleetUnit('a','x',plain(p),0),t=D.fleetUnit('b','imperial',plain(data.designs.imperial.p),1);t.pos=[4900,0,0];const b=D.fleetBattle([u,t],true);b.seed=3;for(let i=0;i<160;i++)D.fleetTick(b,.25,{});
+ assert.ok(t.shellsMet>1&&t.shellsDowned>0&&t.shellsDowned<=t.shellsMet,`${t.shellsMet} met`);assert.ok(D.shellsLeft(u,row)<39);near([40-D.shellsLeft(u,row)],[t.shellsMet],1.5);
+ // Out of shells it fires no more of them, and what its other guns fire stays.
+ const all=p.shellAll,k=row.w/all;D.shellsSpend(u,row,99);near([D.shellFeed(u,1,.25)],[1-k],1e-9);assert.equal(D.unitShells(u,.25),null);D.shellsRefill(u);assert.equal(D.shellFeed(u,1e-9,.25),1e-9);near([D.unitShells(u,.25).share],[k],1e-9);
+ // The power it draws is for the shells' motion: with the plant it has, every gun fires at its own rate.
+ assert.ok(S.weaponChargeFactor<.2&&p.weaponCharge===S.weaponChargeFactor);
+ for(const n of [0,1,4]){const q=railWing(n),key='rail-wing-'+n,c=R.registerDesignCraft({name:key,dims:q.S.dims,craft:{role:'fighter',speed:1000,speedMode:'ship',aa:1,gun:1000,strike:1000,armor:1,crew:0,mass:q.S.mass,powerProfile:q.p,fireArcs:q.g.map(f=>({k:f.k,cycle:D.fitSpec(f).cycle,fixed:true,dir:[1,0,0],up:[0,1,0],pos:[0,0,0],gun:1,aa:1,fire:f.fire,boreM:f.boreM,barrelM:f.barrelM}))}}),s={id:key,craft:c,side:0,pos:[0,0,0],h:[1,0,0],vel:[0,0,0],laserGas:100,weaponDemand:true};
+  R.squadPropulsion(s,0,0);R.squadPropulsion(s,0,.25);near([R.squadWeaponEnergy(s,[1000,0,0],1).gunShots],[q.g.slice(n).length*4+n/6],q.g.length*.01+.05,`${n} railcannons`);}
+});
+test('mounts say what they fire, and a magazine that is hit blows up by the warheads left in it',()=>{
+ const m={id:7,shells:10,shellT:.1,volleyTT:.002,shell:{mps:6000,bore:.3,lengthM:1.2}},u={p:{surface:{mounts:[m,{id:8,volleyTT:1}]}},surfaceLastFire:{cells:[{fit:7,gun:.002},{fit:8,gun:.006}]}},q=C.unitShells(u,.25);
+ near([q.share,q.mps,q.bore,q.lengthM,q.perS],[.25,6000,.3,1.2,1],1e-9);assert.equal(C.unitShells({...u,surfaceLastFire:{cells:[{fit:8,gun:1}]}},.25),null);
+ const mag={rounds:{7:4},live:{7:.001}};rel(C.shellsLive(u,mag),.004);C.shellsSpend(u,m,5);rel(C.shellsLive(u,mag),.002);C.shellsLose(u,{7:4});near([C.shellsLeft(u,m)],[3],1e-9);C.shellsLose(u,{7:4});near([C.shellsLeft(u,m)],[1],1e-9);C.shellsSpend(u,m,9);assert.equal(C.shellsLive(u,mag),0,'an empty one does not');
+});
+
+test('a railcannon that lobs its shells keeps the shape it has',()=>{
+ const x=vm.createContext({console});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),x,{filename:f});const [K,G]=vm.runInContext('[Core,Gfx]',x);
+ const drawn=mode=>{const f={id:1,k:'claser',a:2,p:[0,0,0],boreM:.3,barrelM:6.6,ped:0,base:0,low:0,...(mode?{fire:K.normalizeFire('claser',{mode})}:{})},m=G.meshFits({fits:[f],parts:[]},null,null,[f]),out=[];const walk=v=>{if(ArrayBuffer.isView(v)||Array.isArray(v)&&typeof v[0]==='number')out.push([...v].map(n=>+n.toFixed(5)).join());else if(v&&typeof v==='object')for(const k of Object.keys(v))walk(v[k]);};walk(m);return out.join('|');};
+ const rail=drawn('rail');assert.ok(rail.length>500);assert.equal(drawn('howitzer'),rail);assert.notEqual(drawn(),rail);
+});
+
 test('on the ground the turning laser guns of the vehicles shoot at them; a design\'s record says what its shells are',()=>{
  const x=vm.createContext({console,structuredClone,performance});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),x,{filename:f});const G=vm.runInContext('Ground',x),F=vm.runInContext('YardFleetData',x);
  const te=F.blueprints.at_te.ground.guns.find(q=>q.shell);assert.equal(te.shell,'proton');assert.equal(te.rounds,40);assert.deepEqual(plain(te.size),[.3,1.2]);assert.ok(te.mps>5000&&te.kt>1e6);
@@ -72,5 +97,5 @@ test('in the trial a howitzer is laid high on the ground and its shell comes dow
 test('every new text reads in English',()=>{
  const x=vm.createContext({console,navigator:{language:'en-US'}});for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),x,{filename:f});const jp=/[぀-ヿ㐀-鿿]/,ok=s=>{const o=x.KSI18n.t(s);assert.doesNotMatch(o,jp,s+' => '+o);};
  for(const q of C.LIST_PRESETS){ok(q.name);ok(q.sub);}ok(C.PARTS.shellMag.name);ok(C.PARTS.shellMag.desc);for(const k of Object.values(Q.kinds))ok(k.name);
- for(const s of ['砲弾の入っていない弾倉が 1 区画あります。ほかの部品と重なっているか、箱が砲弾より小さすぎます。','砲弾の入っていない弾倉が 2 区画あります。レールキャノンか重砲を取り付けてください。','砲が持つ弾が 8.0 m³ を占め、車体の容積の 12% になります。砲が持つ弾を減らすか、「砲弾の弾倉」へ移してください。','弾倉と合わせて 40 発・4.04 t','合計 21 発・12.1 t','レールキャノン 0.28 m：40 発（1発 101 kg）','積んでいる砲弾','砲が持つ弾','40 発','この設計にはレールキャノンも重砲もありません。','砲弾が 1 発も入りません。箱を大きくしてください。','弾切れです。格納庫へ戻すと積み直します','砲弾の誘爆'])ok(s);
+ for(const s of ['砲弾の入っていない弾倉が 1 区画あります。ほかの部品と重なっているか、箱が砲弾より小さすぎます。','砲弾の入っていない弾倉が 2 区画あります。レールキャノンか重砲を取り付けてください。','砲が持つ弾が 8.0 m³ を占め、車体の容積の 12% になります。砲が持つ弾を減らすか、「砲弾の弾倉」へ移してください。','弾倉と合わせて 40 発・4.04 t','合計 21 発・12.1 t','レールキャノン 0.28 m：40 発（1発 101 kg）','積んでいる砲弾','砲が持つ弾','40 発','この設計にはレールキャノンも重砲もありません。','砲弾が 1 発も入りません。箱を大きくしてください。','弾切れです。格納庫へ戻すと積み直します','砲弾の誘爆','弾切れ','弾 2.47 t','弾の無いレールキャノンか重砲が 2 門あります。砲が持つ弾を増やすか、「砲弾の弾倉」を置いてください。'])ok(s);
 });

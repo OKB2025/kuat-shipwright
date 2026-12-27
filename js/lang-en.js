@@ -13204,6 +13204,9 @@ Object.assign(root.KS_EN.terms,{
  "レールキャノンか重砲を取り付けてください。": "Mount a railcannon or a howitzer.",
  "砲が持つ弾が {0} m³ を占め、車体の容積の {1}% になります。砲が持つ弾を減らすか、「砲弾の弾倉」へ移してください。": "The rounds on the guns take up {0} m³, {1}% of the vehicle's volume. Carry fewer on the guns, or move them to a “Shell Magazine”.",
  "弾切れです。格納庫へ戻すと積み直します": "Out of shells. They are reloaded in the hangar",
- "砲弾の誘爆": "Shell magazine explosion"
+ "砲弾の誘爆": "Shell Magazine Explosion",
+ "弾切れ": "Out of Shells",
+ "弾 {0} t": "Shell {0} t",
+ "弾の無いレールキャノンか重砲が {0} 門あります。砲が持つ弾を増やすか、「砲弾の弾倉」を置いてください。": "{0} railcannons or howitzers have no shells. Carry more on the guns, or place a “Shell Magazine”."
  });
 })(typeof window==="undefined"?globalThis:window);
