@@ -29737,7 +29737,7 @@ function shipStow(info, air, carried, ground) {
 // and never by name. The first kind takes the largest vehicle through its door (Core.boxFits, as the landing does); men the vehicles' seats leave over go by the craft that carries them best. Best: the most landed by one craft
 // for its price and its room in the hangar, each over the mean of the craft that could do it (as factionCraftMix weighs them). As many as land everything in three waves, in at most a quarter of the hangar (room), but one
 // where there is something to land. They must fit a bay and its doors (shipStow). ground: regiments (canonGround). Answers squadron rows, none when no such craft serves the faction or nothing is to be landed.
-const LANDING_LOAD = Object.freeze({waves: 3, slung: 1/* those that hang vehicles bring one or a few at a time, and a landing ship of the table (the C-9979) is a whole force in one hull: as many as bring them all at once ★ */, share: .25, own: 2, stand: 300});
+const LANDING_LOAD = Object.freeze({waves: 3, slung: 1/* those that hang vehicles bring one or a few at a time, and a landing ship of the table (the C-9979) is a whole force in one hull: as many as bring them all at once ★, no more than `most` of a kind */, most: 12, share: .25, own: 2, stand: 300});
 function hangarRoom(info) { return info?.stow ? info.stow.bays.reduce((n, b) => n + b.cap, 0) : Math.floor(info?.slotCap || 0); }
 function landingCraftFor(info, faction, ground, room = hangarRoom(info)) {
  const vt = {};let men = 0;for (const r of ground || []) { const t = regimentTotals(r);men += t.troops;for (const [k, n] of Object.entries(t.vehicles)) if (VEHICLES[k]?.dims && n > 0) vt[k] = (vt[k] || 0) + n; }
@@ -29754,7 +29754,7 @@ function landingCraftFor(info, faction, ground, room = hangarRoom(info)) {
  if (men > 0 && there) need.set(there, Math.max(need.get(there), men / seats(there)));
  else if (men > 0) { const list = pool.filter(k => C.craftLift(k).troops > 0);if (list.length) { const t = best(list, men, k => men / seats(k) / own(k));need.set(t.k, (need.get(t.k) || 0) + men / seats(t.k)); } }
  const out = [];let left = room * LANDING_LOAD.share;
- for (const [k, loads] of need) { const c = CRAFT[k];let n = Math.min(Math.max(1, Math.ceil(loads / (C.craftLift(k).hung || C.CRAFT_TYPES[k]?.design ? LANDING_LOAD.slung : LANDING_LOAD.waves) - 1e-9)), Math.floor(left / c.size + 1e-9));if (!(n > 0) && !out.length) n = 1;left -= n * c.size;
+ for (const [k, loads] of need) { const c = CRAFT[k];let n = Math.min(Math.max(1, Math.ceil(loads / (C.craftLift(k).hung || C.CRAFT_TYPES[k]?.design ? LANDING_LOAD.slung : LANDING_LOAD.waves) - 1e-9)), C.craftLift(k).hung ? Math.max(LANDING_LOAD.most, Math.ceil(loads / LANDING_LOAD.waves)) : Infinity, Math.floor(left / c.size + 1e-9));if (!(n > 0) && !out.length) n = 1;left -= n * c.size;
   while (n > 0) { const m = Math.min(12, n);out.push({craft: k, n: m, name: `第${out.length + 1}${ROLE_NAME.transport}中隊`, wingNo: Math.floor(out.length / 6) + 1, groupNo: 1, design: c.snapshot});n -= m; } }
  return out;
 }
