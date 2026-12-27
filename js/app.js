@@ -5023,7 +5023,7 @@ const gunYieldText=kt=>kt>=1e9?num(kt/1e9,2)+' TT':kt>=1e6?num(kt/1e6,1)+' GT':k
 const shellKgText=kg=>kg>=1000?num(kg/1000,2)+' t':num(kg,kg<10?1:0)+' kg';
 function gunModeSummary(r){
  if(r.beam){const b=r.beam;return [`1回の照射 ${gunYieldText(b.feed?b.feed.tt*C.KT_PER_TT:b.burnKt)}`,`${num(b.burnS,2)} 秒照射・${num(b.coolS,1)} 秒${b.feed?'充電':'冷却'}`,`射程 ${gunReachText(r.rangeM)}`,b.feed?'反応炉から充電':b.chamberM>0?`充電室 ${num(b.chamberM,1)} m`:'充電室なし'].join(' · ');}
- const q=r.rail,H=q.shell;return [`1発 ${gunYieldText(r.shotKt)} 相当`,H.kind==='solid'?'徹甲弾':`弾頭 ${gunYieldText(H.warKt)}`,`弾 ${shellKgText(H.kg)}`,`長さ ${num(H.lengthM,2)} m`,`初速 ${q.mps>=1000?num(q.mps/1000,1)+' km/s':num(q.mps,0)+' m/s'}`,q.lob?`地上の射程 ${gunReachText(q.lob.nearM)}〜${gunReachText(q.lob.rangeM)}`:`射程 ${gunReachText(r.rangeM)}`,q.lob?`宇宙の射程 ${gunReachText(r.rangeM)}`:`損失 ${num((1/q.eff-1)*100,0)}%`,`反動 ${num(q.kgms/1000,q.kgms<10000?1:0)} t·m/s`].join(' · ');
+ const q=r.rail,H=q.shell;return [`1発 ${gunYieldText(r.shotKt)} 相当`,H.kind==='solid'?'徹甲弾':`弾頭 ${gunYieldText(H.warKt)}`,`弾 ${shellKgText(H.kg)}`,`長さ ${num(H.lengthM,2)} m`,`初速 ${q.mps>=1000?num(q.mps/1000,1)+' km/s':num(q.mps,0)+' m/s'}`,q.lob?`地上の射程 ${gunReachText(q.lob.rangeM)}`:`射程 ${gunReachText(r.rangeM)}`,q.lob?`宇宙の射程 ${gunReachText(r.rangeM)}`:`損失 ${num((1/q.eff-1)*100,0)}%`,`反動 ${num(q.kgms/1000,q.kgms<10000?1:0)} t·m/s`].join(' · ');
 }
 function craftLaserSummary(r){if(r.mode)return gunModeSummary(r);const kt=r.shotKt;return `1発 ${kt>=1000?num(kt/1000,2)+' MT':num(kt,0)+' kt'}・射程 ${r.rangeM>=1000?num(r.rangeM/1000,2)+' km':num(r.rangeM,0)+' m'}・定格入力 ${num(kt*r.rateHz,0)} kt/秒（1門）・命中 ${num((r.hitK??1)*100,0)}%${r.nozzle==='track'?'（追尾 ±'+num(r.trackDeg,0)+'°）':''}`;}
 function changeCraftLaser(key,v){
@@ -6338,7 +6338,7 @@ function fireSwitch(key,rows,cur,name,more=''){return `<div class="seg" role="gr
 function gunModeEditor(f,w){
  const B=C.CRAFT_BEAM,R=C.CRAFT_RAIL,m=C.gunModeOf(f)||'',r=C.fitSpec(f).gunRule,t=C.beamTiming(w),fed=C.beamFed(f);let more='';
  if(m==='beam')more=`<div class="sliders">${slider('beamBurn','照射の長さ',t.burnS,B.minBurnS,B.maxBurnS,.25,num(t.burnS,2)+' 秒')}${fed?'':slider('beamEvery','照射の間隔',t.everyS,t.burnS*2,B.maxEveryS,.5,num(t.everyS,1)+' 秒')}</div><p class="motion-head2">電源</p>${fireSwitch('feed',[['','砲の電源'],['1','車内の反応炉']],fed?'1':'','電源')}${fed?`<p class="note">${r.beam.feed?'充電槽に溜めたエネルギーを 1 回の照射で使い切り、反応炉で充電し直します。威力は充電槽の大きさ、充電の速さは反応炉の大きさで決まります。レーザーガスは使いません。':'反応炉と充電槽（エネルギーセル）の両方が要ります。足りない間は、砲の電源で撃ちます。'}</p>`:''}<p class="note"${fed?' hidden':''}>間隔のあいだに溜めた電力を、照射のあいだに 1 本の光線として流し続けます。当たっている間ずっと削ります。間隔を長くすると、1 回の照射が強くなります。</p><p class="note">口径 0.45 m 以上で砲身が 10 m より長いと、その先が充電室になり、艦の砲と同じ割合で威力が増えます（19 m まで）。</p>`;
- if(C.isShellMode(m)){const q=r.rail,own=C.shellRoundsOwn(f),row=(typeof S==='object'?S:null)?.shells?.guns.get(f.id),lob=m==='howitzer';more=`<p class="motion-head2">砲弾</p>${fireSwitch('shell',Object.entries(C.CRAFT_SHELL.kinds).map(([k,x])=>[k,x.name]),q.shell.kind,'砲弾')}<div class="sliders">${slider('railEvery','撃つ間隔',q.everyS,R.minEveryS,R.maxEveryS,.5,num(q.everyS,1)+' 秒')}${slider('railSlug','弾の長さ',q.slugK,R.minSlugK,R.maxSlugK,.1,num(q.shell.lengthM,2)+' m')}${slider('railRounds','砲が持つ弾',own,0,C.CRAFT_SHELL.maxRounds,1,own+' 発')}</div><p class="note">${q.shell.kind==='solid'?'鉄のかたまりの弾です。爆発せず、当たった勢いだけで装甲を抜きます。同じ大きさの陽子弾頭より重く、遅くなります。':'鉄の殻に陽子弾頭を詰めた弾です。威力のほとんどは弾頭の爆発で、弾の重さに比例します。'}</p><p class="note">弾の重さは口径と長さで決まり、積んだ弾の重さは設計の質量に入ります。</p>${row?`<p class="note" data-shell-stock>${`弾倉と合わせて ${num(row.n,0)} 発・${num(row.n*row.kg/1000,row.n*row.kg<1e4?2:1)} t`}</p>`:''}<p class="note">もっと積むには、パーツ一覧の「砲弾の弾倉」を構造物の中に置きます。</p><p class="note">${lob?'電力を抑えてゆっくり撃ち出し、地上では山なりに落とします。遮る物の向こうへ届き、近すぎる所には落とせません。重力の無い所ではまっすぐ飛びます。':'実体弾なので、艦のシールドを通り、距離で弱まらず、ガスも使いません。撃つ時の電力の損失は、レーザーより大きな熱になります。短い弾は速く遠くへ届き、長い弾は威力が増えます。'}</p><p class="note">飛んでいる弾は、魚雷と同じように敵の点防御で撃ち落とされます。遅い弾ほど、遠くから撃つほど落とされます。</p>`;}
+ if(C.isShellMode(m)){const q=r.rail,own=C.shellRoundsOwn(f),row=(typeof S==='object'?S:null)?.shells?.guns.get(f.id),lob=m==='howitzer';more=`<p class="motion-head2">砲弾</p>${fireSwitch('shell',Object.entries(C.CRAFT_SHELL.kinds).map(([k,x])=>[k,x.name]),q.shell.kind,'砲弾')}<div class="sliders">${slider('railEvery','撃つ間隔',q.everyS,R.minEveryS,R.maxEveryS,.5,num(q.everyS,1)+' 秒')}${slider('railSlug','弾の長さ',q.slugK,R.minSlugK,R.maxSlugK,.1,num(q.shell.lengthM,2)+' m')}${slider('railRounds','砲が持つ弾',own,0,C.CRAFT_SHELL.maxRounds,1,own+' 発')}</div><p class="note">${q.shell.kind==='solid'?'鉄のかたまりの弾です。爆発せず、当たった勢いだけで装甲を抜きます。同じ大きさの陽子弾頭より重く、遅くなります。':'鉄の殻に陽子弾頭を詰めた弾です。威力のほとんどは弾頭の爆発で、弾の重さに比例します。'}</p><p class="note">弾の重さは口径と長さで決まり、積んだ弾の重さは設計の質量に入ります。</p>${row?`<p class="note" data-shell-stock>${`弾倉と合わせて ${num(row.n,0)} 発・${num(row.n*row.kg/1000,row.n*row.kg<1e4?2:1)} t`}</p>`:''}<p class="note">もっと積むには、パーツ一覧の「砲弾の弾倉」を構造物の中に置きます。</p><p class="note">${lob?'電力を抑えてゆっくり撃ち出し、地上では山なりに落とします。遮る物の向こうへ届きます。近い所へは低く撃ちます。重力の無い所ではまっすぐ飛びます。':'実体弾なので、艦のシールドを通り、距離で弱まらず、ガスも使いません。撃つ時の電力の損失は、レーザーより大きな熱になります。短い弾は速く遠くへ届き、長い弾は威力が増えます。'}</p><p class="note">飛んでいる弾は、魚雷と同じように敵の点防御で撃ち落とされます。遅い弾ほど、遠くから撃つほど落とされます。</p>`;}
  return `<p class="motion-head2">砲の種類</p>${fireSwitch('mode',[['','レーザー'],['beam','ビーム砲'],['rail','レールキャノン'],['howitzer','重砲']],m,'砲の種類')}${more}${m?`<p class="note" data-gun-mode-summary>${esc(gunModeSummary(r))}</p>`:''}`;
 }
 // 2026-12-27 The composite beam (Core CRAFT_COMPOSITE; docs/composite-laser-2026-12-27.md): whether this gun burns together with the others so marked, and what the whole of them makes.
@@ -9472,7 +9472,7 @@ function trialRigAim(dt,goal,u=trial){
 }
 // ---------- a howitzer in the trial ----------
 // 2026-12-27 (docs/railcannon-shells-2026-12-27.md) On the ground a howitzer (Core CRAFT_SHELL, rule.rail.lob) throws its shell high: it is laid at 45° or as near to that as its mounts go, and its charge, the speed of the shell, is chosen so that the shell comes down on the target;
-// at the least charge it goes steeper to fall nearer. Where nothing pulls the shell down it fires straight, as every gun does.
+// at the least charge it goes steeper to fall nearer, or flat where it cannot look so high. Where nothing pulls the shell down it fires straight, as every gun does.
 // The enemy's point defence at a shell of the flown craft (Core shellsThrough): worked out as the shell comes to the ship it meets, over the way it has come.
 function trialShellDowned(b,u,at,dt){
  const B=trial.battle?.b,units=B?.units||(trial.targets||[]).map(t=>t.unit).filter(Boolean),r=b.rule?.rail,me=trialSystemsUnit(),E=trial.battle?.E,O=trial.battle?.O;if(!r||!units.length||!u)return false;
@@ -9491,7 +9491,7 @@ function trialLobTop(t){
 // Which way to lay it at a point (from the body's middle, in world directions): a direction.
 function trialLobWay(t,rel){
  const up=tv.norm(trial.P),h=tv.dot(rel,up),flat=tv.add(rel,up,-h),x=tv.len(flat);if(!(x>1))return tv.norm(rel);const most=Math.min(C.CRAFT_SHELL.maxElev*Math.PI/180,trialLobTop(t)-.02),v=t.rule.rail.mps,least=v*C.CRAFT_SHELL.lobSlow;let a=Math.min(Math.PI/4,most);
- if(lobSpeed(x,h,a)<least){const g=C.CRAFT_SHELL.g,d=least**4-g*(g*x*x+2*h*least*least);if(d>0)a=Math.min(most,Math.atan((least*least+Math.sqrt(d))/(g*x)));}
+ if(lobSpeed(x,h,a)<least){const g=C.CRAFT_SHELL.g,d=least**4-g*(g*x*x+2*h*least*least);if(d>0){const steep=Math.atan((least*least+Math.sqrt(d))/(g*x));a=steep<=most?steep:Math.min(most,Math.atan((least*least-Math.sqrt(d))/(g*x)))/* it cannot look so high: the flat way at the least charge */;}}
  else while(a<most&&!(lobSpeed(x,h,a)<=v)&&h>0)a=Math.min(most,a+.02);/* a target that stands higher */
  return tv.add(tv.scale(flat,Math.cos(a)/x),up,Math.sin(a));
 }
@@ -9499,7 +9499,7 @@ function trialLobWay(t,rel){
 function trialLobSpeed(t,bw,rel){const up=tv.norm(trial.P),h=tv.dot(rel,up),x=tv.len(tv.add(rel,up,-h)),v=t.rule.rail.mps;return C.clamp(lobSpeed(x,h,Math.asin(C.clamp(tv.dot(bw,up),-1,1))),v*C.CRAFT_SHELL.lobSlow,v);}
 // The kick of a shot on the whole vehicle: the shell's momentum (rail.kgms) against its mass.
 function trialShellKick(t,way,n){
- const p=t.rule.rail.kgms*n,m=trial.p?.propulsion?.massKg;if(!(m>0)||!(p>0))return;const f=trialCol(trial.R,0),v=p/m;if(trial.walk){const w=trial.walk.w;if(w?.speed>0)w.go=C.clamp((w.go||0)-tv.dot(way,f)*v/w.speed,-1,1);return;}
+ const p=t.rule.rail.kgms*n,m=trial.p?.propulsion?.massKg;if(!(m>0)||!(p>0))return;const f=trialCol(trial.R,0),v=p/m;if(trial.walk){const w=trial.walk.w;if(w?.speed>0)w.go=C.clamp((w.go||0)-C.clamp(tv.dot(way,f)*v/w.speed,-.35,.35)/* ★ the most its legs give way */,-1,1);return;}
  trial.V=tv.add(trial.V,way,-v);trial.vf=tv.dot(trial.V,f);
 }
 // How a gun on a mount stands to its target: laid (its mount has no more than TRIAL_MOUNT_TOL to turn), and arc (false: the target lies outside its reach, and nothing the mount stands on is still turning toward it).

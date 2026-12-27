@@ -30162,13 +30162,15 @@ function groundWeapon(k, scale = 1) {
  const ion = !!s.ion;if (ion) { ai = .1; }
  return {k, scale, name: f.name, short: f.short || f.name, tt: ion ? 0 : shot, bolts: f.store ? 1 : Math.max(1, f.barrels || 1)/* 2026-12-26 the energy of one bolt (TT; 0 for what is no bolt) and how many a shot has (strikeCars) */, pen: ion ? 0 : pen, dmg, range, rof: r2(rof), ai: r2(ai), aa: r2(s.aa || 0), ion, ammo, mw: r2(mw), mass: r2(s.mass), cost: Math.round(C.fitBuildCost({k}, s))};
 }
+// 2026-12-27 A gun of a vehicle without a design, or of a gun position, as it shoots at shells (SHELL_GUARD): any laser that turns, at the rate of a craft's laser, by the arc of its place (MOUNTS: a gun of the side half of the times on either).
+function typeGuard(g, mount) { return g && g.tt > 0 && !g.ion && !g.ammo && mount !== 'hull' ? {guard: {perS: C.craftLaserHz({}) * (g.bolts || 1), at: mount === 'side' ? [[90, 90, 90], [-90, 90, 90]] : [[0, MOUNTS[mount].arc / 2, MOUNTS[mount].arc / 2]]}} : {}; }
 function vehicleStats(raw) {
  const d = normalizeVehicleDesign(raw);if (!d) return null;
  const {L, W, H, form} = d.body, D = DRIVES[d.drive], F = BODY_FORMS[form], walker = d.platform === 'walker';
  const clear = walker ? d.legH : D.hover ? .8 : .5, Htot = r2(H + clear), V = L * W * H * F.fill;
  const faces = {front: W * H * F.area, side: 2 * L * H * F.area, rear: W * H * F.area, top: 2 * L * W * F.area};
  const armorM3 = (faces.front * d.armor.front + faces.side * d.armor.side + faces.rear * d.armor.rear + faces.top * Math.min(d.armor.side, d.armor.front) * VD_K.topArmor) / 100;
- const weapons = d.weapons.map(w => ({...groundWeapon(w.k, w.scale), count: w.count, mount: w.mount}));
+ const weapons = d.weapons.map(w => { const g = groundWeapon(w.k, w.scale);return {...g, count: w.count, mount: w.mount, ...typeGuard(g, w.mount)}; });
  const wMass = weapons.reduce((n, w) => n + w.mass * w.count, 0), wMW = weapons.reduce((n, w) => n + w.mw * w.count, 0);
  const people = d.crew + d.troops, body = V * VD_K.bodyDensity, armor = armorM3 * VD_K.armorDensity, base = body + armor + wMass + people * VD_K.personT;
  const gear = base * D.frac, area = faces.front + faces.side + faces.rear + faces.top, shieldMW = d.shield ? area * VD_K.shieldMW : 0;
@@ -31166,7 +31168,7 @@ function makeUnit(b, sd, spec) {
   u = {...base, kind: 'inf', droid: !!spec.droid, n: 0, n0: n, pending: n, hpEach: 1, hp: 1, P, eye: 2, sight: P.sight, name: base.name || (spec.droid ? 'バトル・ドロイド中隊' : '歩兵中隊')};if (Object.hasOwn(MEN_NAME, spec.men)) { u.men = spec.men;u.man = {b1: 'droid', b2: 'droid', commando: 'ranger', ranger: 'ranger', jedi: 'jedi'}[spec.men];/* the figure they are drawn as (docs/ground-soldiers-2026-12-27.md) */u.droid = u.droid || spec.men === 'b1' || spec.men === 'b2'; }if (P.blade) b.led = true; }
  else if (spec.kind === 'veh') { const prof = vehicleProfile(spec.key), n = Math.max(0, Math.floor(spec.n || 0));if (!prof || !n) return null;
   u = {...base, kind: 'veh', key: spec.key, prof, n: 0, n0: n, pending: n, hpEach: prof.hp, hp: prof.hp, eye: prof.dims[2], sight: prof.sight, cd: prof.weapons.map(() => 0), ammo: prof.weapons.map(w => w.ammo ? w.ammo * w.count * n : w.rounds >= 0 ? w.rounds * w.count * n : Infinity), name: base.name || R.VEHICLES[spec.key]?.name || spec.key}; }
- else if (spec.kind === 'fort') { const keep = spec.key === 'keep'/* 2026-12-26 the fortress of a siege */, F = keep ? SIEGE.keep : FORT, weapons = F.weapons.map(([k, s, c]) => ({...groundWeapon(k, s), count: c})), dims = (F.dims || [12, 12, 4]).slice(), prof = {hp: F.hp, armor: F.armor, weapons, dims, speedMs: 0, profile: F.profile || 1.2, sight: F.sight, rough: 0, slope: 0, water: 0};
+ else if (spec.kind === 'fort') { const keep = spec.key === 'keep'/* 2026-12-26 the fortress of a siege */, F = keep ? SIEGE.keep : FORT, weapons = F.weapons.map(([k, s, c]) => { const g = groundWeapon(k, s);return {...g, count: c, ...typeGuard(g, 'turret')}; }), dims = (F.dims || [12, 12, 4]).slice(), prof = {hp: F.hp, armor: F.armor, weapons, dims, speedMs: 0, profile: F.profile || 1.2, sight: F.sight, rough: 0, slope: 0, water: 0};
   u = {...base, kind: 'fort', key: keep ? 'keep' : 'fort', prof, n: 0, n0: 1, pending: 1, hpEach: F.hp, hp: spec.hp > 0 ? Math.min(spec.hp, F.hp) : F.hp, eye: dims[2], sight: F.sight, cd: weapons.map(() => 0), ammo: weapons.map(() => Infinity), name: base.name || F.name};if (F.worth) u.worth = F.worth;if (spec.ring > 0) u.ring = spec.ring; }
  else return null;
  if (b.map.land && u.kind === 'veh') { u.wait = Array.from({length: u.n0}, (_, i) => ({id: 'c' + (b.nextCar = (b.nextCar || 0) + 1), src: spec.srcs ? spec.srcs[i] : u.src, e: spec.ents?.[i], x: null, y: null, h: 0, ok: true, l: null}));u.line = [];u.gone = [];u.form = newForm();const p = b.built.get(u.prof.ref);if (p && p.guns.length === u.prof.weapons.length) u.body = p;if (spec.bn !== undefined) u.bn = spec.bn; }
