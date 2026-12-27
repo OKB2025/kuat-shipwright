@@ -9884,7 +9884,12 @@ const VEHICLE_LOADS=Object.freeze({
  scythe_havr_rail:{code:'A10 Scythe (Railcannon)',dims:[24.77,17.98,8.47],massT:6052.7,gasM3:2.4576},
  spha_rail:{code:'SPHA Self-Propelled Heavy Artillery (Railgun)',dims:[59.49,25.18,22.73],massT:42866.5,gasM3:5.824,fuelM3:99.903,fuelT:2256.8},
  spha_t:{code:'SPHA',type:'spha',dims:[59.46,25.18,24.92],massT:44749.5,gasM3:5.824,fuelM3:99.903,fuelT:2256.8},
- tx_130:{code:'TX-130',type:'tx130',dims:[8.36,6.04,3.28],massT:352.8,gasM3:0.084672,rounds:{cmsl:4}}
+ tx_130:{code:'TX-130',type:'tx130',dims:[8.36,6.04,3.28],massT:352.8,gasM3:0.084672,rounds:{cmsl:4}},
+ // 2026-12-27 (docs/ground-deep-fires-2026-12-27.md) after the others, so that of two alike in size a vehicle without a design still goes by the older one
+ broadsword_mavr_howitzer:{code:'A7 Broadsword (Howitzer)',dims:[16.51,7.54,5.52],massT:1524.7,gasM3:0.288},
+ hag:{code:'HAG',dims:[31.05,20.38,11.75],massT:7568.7,gasM3:1.6016},
+ hag_m:{code:'HAG-M',dims:[10.38,7.79,4.76],massT:573.9,gasM3:0},
+ j_1:{code:'J-1',dims:[13.46,9.5,6.48],massT:434,gasM3:0.18547}
 });
 const VEHICLE_LOAD_CODES=Object.keys(VEHICLE_LOADS).sort((a,b)=>VEHICLE_LOADS[b].code.length-VEHICLE_LOADS[a].code.length),VEHICLE_LOAD_BY_TYPE=Object.freeze(Object.fromEntries(Object.entries(VEHICLE_LOADS).filter(([,v])=>v.type).map(([k,v])=>[v.type,k])));
 // The bundled design a vehicle of this name or type is, or null. The code stands in the name as a word of its own (AT-ST/A before AT-ST).
