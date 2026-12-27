@@ -1356,16 +1356,16 @@
   },
   "marauder": {
    "combat": {
-    "sha256": "22332767556613f476bd7e4f437e727d3e5653c6e1ee07637d41888c041a0d6b"
+    "sha256": "6434e1c40c44f18a1e6a6250a19b73e81b590463f9c879abad3d03bddd5a74ad"
    },
    "design": {
-    "sha256": "0f6fc618a1197176881a5a4b65f629fb48103048f70397fae339e51966d9ab51",
-    "jsonSha256": "cbd4087b47ee47bfc6d31fd5778322d18099371febe1e89626aa51347b8f8bef",
-    "blueprintSha256": "45bca3cfab277a12229fcb29745abcf3079aba7a24362b4af8e065b63b0eb925"
+    "sha256": "64aecdee26c52854f5e7b4bcb77031f926934b7342f0669af2cbb5c1836ca672",
+    "jsonSha256": "f4a06ea6b73cdc411010c1bc505e56eed71a3b87db93037a401723dec7a32eba",
+    "blueprintSha256": "0802402de4c0d25424c7f916b5867b26e692a39051a2773df8ff4d333aef89fc"
    },
    "prepared": {
-    "sha256": "a9a3f75f3eddd28e151daaf3a23b6e18e872b5aaf1d7de0e64baee3ffc865dcd",
-    "jsonSha256": "fa84664aea31e48ed16a5608db67d38f664786f18dd34d6119e00cd70d796d52"
+    "sha256": "d6ca7486ac0e0959a074dcf58f80a0649fccf8e9ab8941031c6bbb40a26de2ae",
+    "jsonSha256": "9e2812c20498672e3853858ff5996918775ba1b364bb1d2e1a218d8f51cd78cd"
    },
    "listing": {
     "name": "Marauder-class Corvette",
@@ -1458,16 +1458,16 @@
   },
   "nebulon_b_imperial": {
    "combat": {
-    "sha256": "10a935c562a4e0b7fd2fdf0737d919056a0c77c649b655b3fb47d37373e6d19b"
+    "sha256": "cf0149ab54ca7dba3e03bd6dae338bc5d70b613a3af2b964897e404988784291"
    },
    "design": {
-    "sha256": "d62d856a760362d5487260cce5d8c7ac9c2fcadd5fe6d3f3b206135f5e003823",
-    "jsonSha256": "7a1899cb86dd44d44055d9fa89d97d21930ff9c9b3e1f71e0ddb8a97ae4f67a9",
-    "blueprintSha256": "e1036d4156f42c7d67422610623303c2985d47278ca188fbed1bb0e001cbb55c"
+    "sha256": "4d4268fd6e8ead3e4b27cd4c02439d6621a7c594bda4e3f413c279074d43a457",
+    "jsonSha256": "c379521ec61e4bd233ea352a7a33c3061afb473a70a4bf49d896b05b1308554e",
+    "blueprintSha256": "dbfea4657ff7415015ebc2a66c665a760f29e97aed45acb6b152ebe7afb2d2e4"
    },
    "prepared": {
-    "sha256": "694659499f9c87322221e9941e4751907a5b13586ecd3b5056c370ad5846fd9c",
-    "jsonSha256": "9e2cd5acda0f8e0dd461531aeb56b781401542f6615342d0656669bbb254626c"
+    "sha256": "97b91f9614bfd43063f9e14f30a37ae5589a1449bf2a19ea5bfbc25285737736",
+    "jsonSha256": "3229f35f5579fb17ce998ace14fe56c57bc42cc8b342cd7fe6d7f3d37ce62459"
    },
    "listing": {
     "name": "Nebulon-B Escort Frigate (Imperial)",

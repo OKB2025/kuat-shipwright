@@ -417,9 +417,9 @@
   },
   "marauder": {
    "file": "assets/source/examples/marauder.json.gz",
-   "gzip_sha256": "887da977d15d1268cd965cca4b86fe8ba7bc2f5c058f71b5e8fa6048ac1503eb",
-   "source_sha256": "11de44415999fff8dbb56612c0cf29adc6bf89528505219f7da2c4e7bab05167",
-   "source_bytes": 891962
+   "gzip_sha256": "16f77824ed00886bc149a6b89d9b7663aa372021da513bea0848d9639e329006",
+   "source_sha256": "1583d1605554d05e19cd8574fd990cd0305553075b9bf1ae587887f5a6de6695",
+   "source_bytes": 891954
   },
   "mon_mothma": {
    "file": "assets/source/examples/mon_mothma.json.gz",
@@ -447,9 +447,9 @@
   },
   "nebulon_b_imperial": {
    "file": "assets/source/examples/nebulon_b_imperial.json.gz",
-   "gzip_sha256": "8b29f485ea7a67208d34bdb905552f2d038823c4b96addf99a249214fdf89623",
-   "source_sha256": "bc18dc14b66c6188fe041d2fb65589e9ded6c94f9c84c9b4550633502c16ebce",
-   "source_bytes": 1458443
+   "gzip_sha256": "2acc044eb87c092aef93c7345b9c511a6c6458fdeb23abc4c8e3ec5cdace0a28",
+   "source_sha256": "634fb62fd688fa8d36da43fa124568c347d78f456e44246c2a2180ab37511d67",
+   "source_bytes": 1457999
   },
   "nu_shuttle": {
    "file": "assets/source/examples/nu_shuttle.json.gz",
