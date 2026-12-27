@@ -2940,7 +2940,9 @@ const CAPITAL_TYPES=new Set(['battleship','battlecruiser','heavyCruiser','medium
 // The bundled ships as the sheet has them (its rows of the same class); one it does not list has none. A design file with a doctrine of its own goes by that.
 const EXAMPLE_DOCTRINES=Object.freeze(Object.fromEntries(Object.entries({
  allegiance:'heavyDestroyer hunter wing line',imperial:'lineDestroyer hunter wing line',imperial2:'lineDestroyer hunter wing line',tector:'heavyDestroyer hunter wing line',procursator:'lightDestroyer hunter wing line',victory:'lightDestroyer line',
- dreadnaught:'mediumFrigate line',dreadnaught_vwing:'mediumFrigate line',venator:'lightDestroyer hunter carrier',lucrehulk:'mediumCruiser wing line',providence:'lightDestroyer hunter carrier',recusant:'lightDestroyer line siege',munificent:'heavyFrigate line siege'
+ dreadnaught:'mediumFrigate line',dreadnaught_vwing:'mediumFrigate line',venator:'lightDestroyer hunter carrier',lucrehulk:'mediumCruiser wing line',providence:'lightDestroyer hunter carrier',recusant:'lightDestroyer line siege',munificent:'heavyFrigate line siege',
+ // the nine ships of the user's files (2026-12-27, a change of their own: a key without its ship is not looked up)
+ secutor:'heavyDestroyer hunter carrier',gladiator:'mediumFrigate escort line carrier',provocator:'heavyFrigate line',arquitens_546:'lightFrigate utility',ton_falk:'mediumFrigate carrier',republic_sd:'lineDestroyer hunter wing line',nebula:'lightDestroyer line',kontos:'mediumFrigate utility',proclamator:'heavyFrigate line'
 }).map(([k,v])=>{const [type,...roles]=v.split(' ');return [k,Object.freeze({type,roles:Object.freeze(roles)})];})));
 function cleanDoctrine(d){
  if(!d||typeof d!=='object'||Array.isArray(d))return null;const o={};
