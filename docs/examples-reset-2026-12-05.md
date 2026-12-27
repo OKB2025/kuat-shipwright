@@ -196,3 +196,7 @@ Providence と Invisible Hand のファイルに入っている原作モデル�
 | その他（手で確認） | 21 | 21 本とも作例が無いことによる：`data/examples/<key>` のファイルが無い、`YardFleetData` の行を `undefined` として JSON で読む、空にした `SHIP_EXAMPLES` の組み立て、空にした小型機の値段表、作例の無い `example-files` |
 
 作例が無いことで新しく失敗したのは 125 本（104 + 21）で、ほかの原因の新しい失敗は無かった。
+
+## 分離主義と共和国の地上車両 13 両（2026-12-27）
+
+ユーザー「分離主義側の戦闘車両や共和国側も検索して作って」「PRを作る」。`aat`、`ig_227`、`mtt`、`dsd1`、`og_9`、`lm_432`、`at_te`、`tx_130`、`at_rt`、`barc_speeder`、`at_ap`、`av_7`、`spha_t` は、ユーザーの指示でこちらが設計した。詳しくは [cis-republic-vehicles-2026-12-27.md](cis-republic-vehicles-2026-12-27.md)。
