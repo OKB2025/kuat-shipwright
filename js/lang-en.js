@@ -7464,6 +7464,8 @@ root.KS_EN={
   "砲を取り付け面に据え直す": "Seat the gun on its mounting surface",
   "部品の色を標準に戻す": "Reset Part Color",
   "砲の色を標準に戻す": "Reset Gun Color",
+  "扉の色": "Door Color",
+  "扉の色を標準に戻す": "Reset Door Color",
   "装甲板": "Armor Plate",
   "整備機器": "Maintenance Equipment",
   "追加模様なし": "No Additional Pattern",
@@ -12941,6 +12943,27 @@ Object.assign(root.KS_EN.terms,{
 });})(typeof window==="undefined"?globalThis:window);
 // </docking-clamps-2026-12-26>
 
+// <more-shuttles-2026-12-27>
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+"LAAT/i 低空強襲輸送艇":"LAAT/i Low Altitude Assault Transport",
+"LAAT/i 低空強襲輸送艇（輸送）":"LAAT/i Low Altitude Assault Transport (Transport)",
+"LAAT/c 低空強襲輸送艇・車両型":"LAAT/c Low Altitude Assault Transport (Carrier)",
+"LAAT/c 低空強襲輸送艇・車両型（輸送）":"LAAT/c Low Altitude Assault Transport (Carrier) (Transport)",
+"ニュー級攻撃シャトル":"Nu-class Attack Shuttle",
+"ニュー級攻撃シャトル（輸送）":"Nu-class Attack Shuttle (Transport)",
+"ロー級輸送シャトル":"Rho-class Transport Shuttle",
+"ロー級輸送シャトル（輸送）":"Rho-class Transport Shuttle (Transport)",
+"HMPドロイド・ガンシップ":"HMP Droid Gunship",
+"HMPドロイド・ガンシップ（戦闘）":"HMP Droid Gunship (Fighter)",
+"カッパ級シャトル":"Kappa-class Shuttle",
+"カッパ級シャトル（輸送）":"Kappa-class Shuttle (Transport)",
+"ドロッホ級移乗艇":"Droch-class Boarding Ship",
+"ドロッホ級移乗艇（輸送）":"Droch-class Boarding Ship (Transport)",
+"シーシピード級輸送シャトル":"Sheathipede-class Transport Shuttle",
+"シーシピード級輸送シャトル（輸送）":"Sheathipede-class Transport Shuttle (Transport)"
+});})(typeof window==="undefined"?globalThis:window);
+// </more-shuttles-2026-12-27>
+
 // <three-armies-2026-12-26> The armies of three factions (docs/three-armies-2026-12-26.md).
 (function(root){
  Object.assign(root.KS_EN.messages,{
@@ -12997,6 +13020,22 @@ Object.assign(root.KS_EN.terms,{
  "{0}：第2梯団を投入": "{0}: the 2nd echelon is committed",
  "{0}：指揮部隊を失った": "{0}: its headquarters is lost",
  "ジェダイ指揮官": "Jedi Commander",
+ "戦い方": "Kind of Battle",
+ "上陸（3つの目標）": "Landing (three objectives)",
+ "正面戦闘": "Frontal Battle",
+ "平地の押し込み": "Push on the Plain",
+ "強襲": "Assault",
+ "斬首作戦": "Decapitation",
+ "両軍が全力で地上に並び、正面からぶつかる。隠れて近づくことはできない。": "Both armies stand on the ground at full strength and meet head on. Nobody can approach unseen.",
+ "平らな野原で、出せるだけの戦闘団をぶつけ合う。分離主義は、ほかの勢力より多くの兵を出す。": "Each side throws all the battle groups it can raise at the other on a level plain. The Separatists bring more men than the others.",
+ "攻撃側が揚陸艇で降り、いちばん奥の目標を25分以内に奪って守る。一度に降ろせる兵は900名まで。ほかの場所の守備隊は、しばらく駆けつけない。": "The attacker lands from its craft and has 25 minutes to take the farthest objective and hold it. No more than 900 men can be set down. For a while the garrisons elsewhere do not come.",
+ "攻撃側が揚陸艇で降り、いちばん奥にいる敵の司令部を25分以内に倒す。一度に降ろせる兵は900名まで。ほかの場所の守備隊は、しばらく駆けつけない。": "The attacker lands from its craft and has 25 minutes to destroy the enemy headquarters at the farthest place. No more than 900 men can be set down. For a while the garrisons elsewhere do not come.",
+ "部隊は地上に並んでいます。「作戦開始」を押します。": "Your units are drawn up on the ground. Press Begin Operation.",
+ "目標を奪取": "Objective seized",
+ "敵の司令部を撃破": "Enemy headquarters destroyed",
+ "{0}：奇襲を受けた": "{0}: taken by surprise",
+ "司令部を狙う：{0}": "Find the headquarters: {0}",
+ "奪う：{0} {1}": "To take: {0} {1}",
  "特殊作戦任務部隊（ジェダイなし）": "Special Operations Task Force (no Jedi)",
  "{0}：ジェダイ指揮官が倒れた": "{0}: the Jedi Commander has fallen",
  "ジェダイ指揮官が{0}に斬り込んだ": "The Jedi Commander cut into {0}",
