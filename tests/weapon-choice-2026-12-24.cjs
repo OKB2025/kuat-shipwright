@@ -46,7 +46,7 @@ test('a launcher chosen launches once a pull, and again as soon as a tube is rea
  pick(C.ORDNANCE.cmsl.short);const left=()=>[l.ammo,other.ammo];step(.5);
  t.fire=true;step(.2);assert.deepEqual(left(),[4,5]);step(.5);assert.deepEqual(left(),[4,5],'one for the pull');step(l.cycle*2);assert.deepEqual(left(),[2,5],'held on, one each time the tube is loaded again');t.fire=false;step(.1);
  // Pulled again before it is loaded: nothing leaves, and it is said once a pull, not in every picture.
- flight.notes.length=0;t.fire=true;step(.05);t.fire=false;step(.1);t.fire=true;step(.05);t.fire=false;assert.deepEqual(left(),[2,5]);assert.deepEqual([...flight.notes],new Array(2).fill('ミサイルは装填中か残弾がありません'));
+ flight.notes.length=0;t.fire=true;step(.05);t.fire=false;step(.1);t.fire=true;step(.05);t.fire=false;assert.deepEqual(left(),[2,5]);assert.deepEqual([...flight.notes],new Array(2).fill('ミサイルを発射できません。再装填中か、残弾がありません'));
  step(2);l.ammo=0;flight.notes.length=0;t.fire=true;step(3);t.fire=false;assert.equal(flight.notes.length,1,'an empty launcher says so once a pull');assert.deepEqual(left(),[0,5]);assert.equal(t.gun.shots,0);
  // The key for missiles launches every kind as before.
  l.ammo=5;l.reload=0;call('trialCommand','missile');step(.1);assert.deepEqual(left(),[4,4]);flight.stop();

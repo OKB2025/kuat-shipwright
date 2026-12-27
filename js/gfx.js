@@ -2354,7 +2354,7 @@ function captureDimensions(width,height,scale=2,dpr=1,limits={}){
 }
 function rendererCapture(renderer,scale){
  if(renderer.disposed||renderer.gl?.isContextLost())throw new Error('描画画面を利用できません');
- if(!renderer._lastDrawOptions)throw new Error('撮影する描画がまだありません');
+ if(!renderer._lastDrawOptions)throw new Error('まだ3D画面が表示されていません。表示されてから撮影してください');
  if(renderer._captureSize)throw new Error('撮影処理が実行中です');
  const source=renderer.canvas,size=renderer.captureSize(scale),doc=source.ownerDocument||(typeof document!=='undefined'?document:null);
  const output=doc?.createElement('canvas');if(!output)throw new Error('撮影用の画像を作成できません');

@@ -63,8 +63,8 @@ test('on the strategic map the supplies run down by the crew aboard, and with no
  const p=profile(),{w,u}=world(p),full=p.systems.lifeSupportHours*3600,cm=p.crewMax??p.crewNeed;assert.ok(full>0&&cm>0);
  R.shipStoresTick(w,3600);near(u.supplyS,full-3600*Math.min(1,u.crew/cm),1e-9);assert.equal(u.supplyOut,undefined);
  const crew0=u.crew;u.supplyS=10;R.shipStoresTick(w,3600);assert.equal(u.supplyS,0);near(u.crew,crew0-cm*3600/R.STORE_STARVE_S,1e-9);assert.equal(u.supplyOut,true);
- assert.equal(w.events.filter(x=>/乗員物資が尽きた/.test(x.text)).length>=1,true);const said=w.events.filter(x=>/乗員物資が尽きた/.test(x.text)&&x.text.startsWith(u.name)).length;
- R.shipStoresTick(w,3600);assert.equal(w.events.filter(x=>/乗員物資が尽きた/.test(x.text)&&x.text.startsWith(u.name)).length,said,'said once');
+ assert.equal(w.events.filter(x=>/乗員用の物資が尽きました/.test(x.text)).length>=1,true);const said=w.events.filter(x=>/乗員用の物資が尽きました/.test(x.text)&&x.text.startsWith(u.name)).length;
+ R.shipStoresTick(w,3600);assert.equal(w.events.filter(x=>/乗員用の物資が尽きました/.test(x.text)&&x.text.startsWith(u.name)).length,said,'said once');
  R.shipStoresTick(w,R.STORE_STARVE_S);assert.equal(u.crew,0,'all lost after three days without');
  // the supply line asks for what is short and brings it back
  const nd=R.shipStoresNeed(u);near(nd.supplyT,full/86400*cm*C.CREW_SUPPLY_KG_DAY/1000,1e-9);R.shipStoresRefill(u,1);near(u.supplyS,full,1e-9);assert.equal(u.supplyOut,undefined);assert.equal(R.shipStoresNeed(u).supplyT,0);

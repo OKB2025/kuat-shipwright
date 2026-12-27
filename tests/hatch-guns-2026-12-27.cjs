@@ -58,7 +58,7 @@ test('the ship\'s card offers what fits and says what it costs the aircraft, in 
  const a=cx.html(u);assert.match(a,/ハッチ 1（前向き）に 9 両まで/);assert.match(a,/発着の速さ 50%/);assert.match(a,new RegExp(`data-vhatch="${u.id}:0:9:0:atat"`));assert.match(a,/奥に展開/);en(a);
  const o=R.orderHatch(w,u.id,0,'atat',9);en(cx.html(u));assert.match(cx.html(u),/展開中/);run(w,o.t+1);const b=cx.html(u);assert.match(b,/撤収/);assert.match(b,/目標を待っています/);en(b);
  const q=cx.places(u,u.hatchGuns[0],w.time),bay=C.hatchBay(R.builtMouths(u)[0]),dims=R.hatchDesign('atat').dims;assert.equal(q.list.length,9);q.list.forEach((v,k)=>{const f=C.hatchFoot(bay,dims,C.hatchSpot(bay,dims[1],k),C.HATCH_GUN.lip);near(v.p[0],(f[0]+f[1])/2,.01);near(v.p[2],(f[2]+f[3])/2,.01);near(v.p[1]-dims[2]/2,bay.floor,.01,'on the floor');});
- const none=world('dreadnaught',{veh:{atat:1}});cx.performance={now:()=>0};voy.w=none.w;assert.match(cx.html(none.u),/高さが入りません/);en(cx.html(none.u));
+ const none=world('dreadnaught',{veh:{atat:1}});cx.performance={now:()=>0};voy.w=none.w;assert.match(cx.html(none.u),/車両が高すぎて、この位置には配置できません/);en(cx.html(none.u));
 });
 test('a ray shield over the hatch stays up: they fire out through it (user 2026-12-27「下ろさずに撃てる」)',()=>{
  const ray=k=>world(k,{veh:{atst:4}}).u.p.mouths.map(m=>C.hatchRay(m));for(const k of ['dreadnaught','providence','invisible_hand'])assert.ok(ray(k).every(v=>v),k);for(const k of ['imperial','procursator','recusant'])assert.ok(!ray(k).some(v=>v),k);assert.deepEqual(ray('venator'),[false,false,true,true]);

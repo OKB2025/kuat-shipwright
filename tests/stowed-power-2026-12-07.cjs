@@ -89,7 +89,7 @@ test('the local fields go off with the main field when stowed, hold nothing whil
  assert.deepEqual(half,[0,0],'half way they hold nothing, as the main field (physics review: no share given back each step)');assert.deepEqual(u.localFieldTT,[5,2],'full with the main field');
 });
 test('the design warning says a refill that overheats is lost on deploying too',()=>{
- assert.match(fs.readFileSync(path.join(root,'js/core.js'),'utf8'),/収納から展開すると（敵の探知での自動の展開を含む）0 から再充填するため、展開しただけで艦を失います/);
+ assert.match(fs.readFileSync(path.join(root,'js/core.js'),'utf8'),/収納したシールドは自動展開時もゼロから充填されます。過熱で発生器が爆発し、艦を失うおそれがあります/);
 });
 test('a hit on a local field while the deploy fills is not given back; a stop part-way leaves the main field\'s share',()=>{
  const ctx={time:0,rand:()=>.5,ev(){},out(){},sunk(){},hit(){}},prof={...design().profile,localFields:[{capacityTT:5,center:[0,0,0],radiusM:50,part:null,sensorPart:null}]};

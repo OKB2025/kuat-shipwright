@@ -17,7 +17,7 @@ test('a placed habitation compartment is dropped on load with a count for the no
  assert.equal(t.parts.filter(p=>p.k==='habitat').length,0);assert.equal(t.retiredHabitats,before);
  const k=JSON.parse(JSON.stringify(j));k.parts.filter(p=>p.k==='habitat').forEach(p=>{p.surfacePatch=1;});const u=C.deserialize(k);
  assert.equal(u.retiredHabitats,undefined,'a face room is not a placed compartment');
- assert.match(app,/居住設備区画 \$\{n\} 区画を外しました/,'the editor tells the user');
+ assert.match(app,/居住設備区画を \$\{n\} 区画外しました/,'the editor tells the user');
 });
 test('links, groups and fittings that named the retired room do not survive it (regression review 2026-11-21)',()=>{
  const s=C.newShip({L:300,W:100,H:60},'Habitat refs');C.placePart(s,'habitat',[150,30,0],10,{room:[10,10,10]},false);const j=JSON.parse(JSON.stringify(C.serialize(s))),hab=j.parts.find(p=>p.k==='habitat');
