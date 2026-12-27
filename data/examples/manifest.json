@@ -412,7 +412,7 @@
     "name": "ドロッホ級移乗艇",
     "faction": "cis",
     "len": 18.512,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -506,7 +506,7 @@
     "name": "HMPドロイド・ガンシップ",
     "faction": "cis",
     "len": 14.237,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -625,7 +625,7 @@
     "name": "デルタ級JV-7シャトル",
     "faction": "empire",
     "len": 19.246,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -659,7 +659,7 @@
     "name": "LAAT/c 低空強襲輸送艇・車両型",
     "faction": "republic",
     "len": 28.78,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -676,7 +676,7 @@
     "name": "LAAT/i 低空強襲輸送艇",
     "faction": "republic",
     "len": 17.98,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -710,7 +710,7 @@
     "name": "ラムダ級T-4aシャトル",
     "faction": "empire",
     "len": 20.168,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -949,7 +949,7 @@
     "name": "シーシピード級輸送シャトル",
     "faction": "cis",
     "len": 14.34,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
@@ -1009,7 +1009,7 @@
     "name": "シータ級AT-AT降下バージ",
     "faction": "empire",
     "len": 54.046,
-    "cls": "スターファイター",
+    "cls": "小型艇（シャトル・揚陸艇）",
     "craft": true
    },
    "craft": {
