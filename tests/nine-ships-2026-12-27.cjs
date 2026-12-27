@@ -19,7 +19,12 @@ test('the nine are listed with their names, sides and lengths, and nothing of th
 });
 test('the fleet battles offer them to their own side, and the automatic fleets and the patrol know them',()=>{
  run('voyEnsureExamples()');const pool=run('voyPool().map(d=>[d.key,d.faction])');for(const k of KEYS)assert.ok(pool.some(([q,f])=>q===k&&f===NINE[k][1]),k);
- const doc=run('VOY_FLEET_DOCTRINE'),foes=f=>run(`voyPatrolFoes('${f}')`);for(const k of KEYS){const f=NINE[k][1];assert.ok([...doc[f].caps,...doc[f].escorts].includes(k),k);assert.ok(foes(f).includes(k),k);}
+ const doc=run('VOY_FLEET_DOCTRINE'),foes=f=>run(`PATROL_FOES['${f}']`)/* what a patrol's enemies are drawn from for the four navies */;for(const k of KEYS){const f=NINE[k][1];assert.ok([...doc[f].caps,...doc[f].escorts].includes(k),k);assert.ok(foes(f).includes(k),k);}
+ // The patrol's own draw, against ships of different strength: each of the nine comes up, and only its own navy's ships.
+ run('{let q=7;Math.random=()=>(q=(q*48271)%2147483647)/2147483647;}');
+ for(const f of ['empire','republic','rebel']){const met=new Set();for(const own of ['arquitens_546','ton_falk','gladiator','venator','imperial','tector','allegiance','secutor','lucrehulk']){run(`trial.pat={foe:'${f}',names:new Set(),me:C.fleetUnit('me','${own}',YardFleetData.designs['${own}'].p,0)};trial.escorts=${own==='secutor'?`['secutor','allegiance'].map(key=>({key,p:YardFleetData.designs[key].p}))`:'[]'}/* only a fleet meets a Secutor */`);for(let i=0;i<60;i++)for(const g of run('patrolPickGroup()'))met.add(g.key);}
+  for(const k of met)assert.ok(run(`voyServes(voyDesign('${k}'),'${f}')`),f+' '+k);for(const k of KEYS)if(NINE[k][1]===f)assert.ok(met.has(k),`${k} is met on patrol`);}
+ run('trial.pat=null');
  // (the Republic keeps its own light cruiser's place: this Arquitens is the Empire's)
  assert.equal(run(`voyServes(voyDesign('arquitens_546'),'republic')`),false);
  for(const scale of ['small','standard','large','decisive']){const keys=run(`voyObShips(voyAutoOrbat('rebel','${scale}',R.rng(7))).map(s=>s.key)`);assert.ok(keys.length>0&&keys.every(k=>k==='nebula'||k==='republic_sd'),scale+': '+keys);}
