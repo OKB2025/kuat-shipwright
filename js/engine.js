@@ -1057,7 +1057,7 @@ async function fleetJob(job) {
     else {
       // A surface design's model and trial variants come from one build (they share their meshes); the other
       // variant is stored with this one, so flying the ship later does not build its whole model again.
-      const tg = now(), center = profile?.surface?.offset ? {center: profile.surface.offset} : {}, built = rec.surfaces && !job.picture ? G.fleetGeometry(recShip(rec), {variants: true, ...center}) : {model: null, trial: null};
+      const tg = now(), center = {...(profile?.surface?.offset ? {center: profile.surface.offset} : {}), ...((stats || displayStats)?.beamFeed ? {beamFeed: (stats || displayStats).beamFeed} : {})}, built = rec.surfaces && !job.picture ? G.fleetGeometry(recShip(rec), {variants: true, ...center}) : {model: null, trial: null};
       geometry = (job.trial ? built.trial : built.model) || G.fleetGeometry(recShip(rec), {trial: !!job.trial, ...center});
       for (const m of Object.values(geometry.meshes)) { m.geo = geoOut(m.geo, transfer); }
       // 2026-12-25 what it comes apart into when it is destroyed (Gfx.wreckParts), worked out here, off the page.
