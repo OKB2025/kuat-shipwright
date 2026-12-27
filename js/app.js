@@ -16993,6 +16993,7 @@ function voyDrawOps(ctx, W, H) {
   ctx.lineWidth = 1.2;for (const hm of me.home) { const [x, y] = P(S.systems[hm].pos), ok = sup.lines.has(hm); ctx.strokeStyle = ok ? 'rgba(110,225,150,.75)' : 'rgba(255,120,100,.75)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
   ctx.lineWidth = 1;
  }
+ if (voy.camp && w.campaign?.route && (camp.stage === 'patrol' || camp.stage === 'capture')) { const way = [w.campaign.home, ...w.campaign.route];ctx.strokeStyle = 'rgba(255,211,120,.85)';ctx.lineWidth = 4;voyPoly(ctx, P, way.map(id => S.systems[id].pos));for (const id of way.slice(1)) { const q = P(S.systems[id].pos); ctx.beginPath(); ctx.arc(q[0], q[1], 13, 0, Math.PI * 2); ctx.stroke(); }ctx.lineWidth = 1; }/* the patrol's way (campPatrol) */
  // The way the selected task group (or each group of the combined task group) would go.
  const g = voySelGroup(), c = g ? null : voySelCtg(), dest = voy.sel.dest??(g?.navigation?.waiting?g.navigation.final:null);
  const prev = dest == null ? [] : (g ? [g] : voyCtgGroups(c)).filter(h => h.sys != null && h.sys !== dest && !h.transit);
@@ -20223,7 +20224,7 @@ function msEditDone() {
 // What is in this section is the telling: the captions, the shuttle's window, the guide's steps, the pages of the save. The worlds, the exercise and what counts
 // as judged are Core's (Rts.campaignWorld, campaignBegin, w.exercise), and every battle is the menu's fleet battle (R.step through voyTick).
 // Saves go to CAMPAIGN_SLOTS slots under CAMP_KEY in R.normalizeCampaign's form, at the start of each stage: 続きから takes up at the stage's beginning.
-const CAMP_KEY = 'yard.campaign.v1', CAMP_STAGES = {assign: campAssign, helm: campHelm, mock: campMock};
+const CAMP_KEY = 'yard.campaign.v1', CAMP_STAGES = {assign: campAssign, helm: campHelm, mock: campMock, patrol: campPatrol, capture: campCapture};
 const camp = {on: false, slot: null, st: null, stage: null, fly: null, talk: null, timer: 0, ready: false, busy: false, sure: null, note: '', yaw: 0, record: null};
 function campSlots() { try { const d = R.storedDesignsIn(JSON.parse(LS.get(CAMP_KEY) || 'null')); return Array.from({length: R.CAMPAIGN_SLOTS}, (_, i) => { try { return d?.slots?.[i] ? R.normalizeCampaign(d.slots[i]) : null; } catch (e) { return null; } }); } catch (e) { return Array(R.CAMPAIGN_SLOTS).fill(null); } }
 // A slot that cannot be read (damaged, or from a newer version) is kept as it is and written over only after the same second press as any other.
@@ -20269,17 +20270,18 @@ function campTitle() { showTitle(); Object.assign(titleState, {mode: 'campaign',
 // The ships of the fleet: the bundled Dreadnought under its class's own name (the list keeps its own row; the 3D model is the example's).
 function campDesign(row) {
  const key = row.key || row.src;if (key.startsWith('save:')) { const d = voy.designs.get(key); return d && {...d, key, base: key, faction: 'republic'}; }const [base, paint] = key.split('#'), b = voy.designs.get(base);if (!b || b.p?.catalogOnly) return null;
- const d = {...b, key, base, faction: 'republic', name: 'ドレッドノート級重巡洋艦'};return paint ? voyRegister({...d, paint}) : d;
+ if (base === R.CAMPAIGN_PATROL.design) return {...b, key, base};const d = {...b, key, base, faction: 'republic', name: 'ドレッドノート級重巡洋艦'};return paint ? voyRegister({...d, paint}) : d;
 }
 async function campOpen(slot, st, stage) {
  if (camp.busy || !CAMP_STAGES[stage]) return;const run = camp.runs = (camp.runs || 0) + 1;camp.busy = true;/* until the stage is on: from then on it may be left or begun again */
  try {
-  hideTitle();voyEnsureExamples();await campPrepare(st);const need = [...new Set(st.fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.map(sh => sh.key || sh.src).filter(k => !k.startsWith('save:')).map(k => k.split('#')[0]))).concat(R.CAMPAIGN_OPENING.design))];
+  hideTitle();voyEnsureExamples();if (stage === 'patrol' && st.stage === stage) { const back = R.campaignYardReturn(st); if (back.length) toast(`工廠から ${esc(back.join('、'))} が戻りました`); }
+  await campPrepare(st);const patrol = stage === 'patrol' || stage === 'capture', need = [...new Set(st.fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.map(sh => sh.key || sh.src).filter(k => !k.startsWith('save:')).map(k => k.split('#')[0]))).concat(R.CAMPAIGN_OPENING.design, patrol ? R.CAMPAIGN_PATROL.design : []))];
   if (need.some(k => !voyDesign(k))) { toast('作例の艦を準備できません'); campTitle(); return; }
   if (voyProfilesStale(need) && !await voyRequireProfiles(need)) { campTitle(); return; }
   Object.assign(camp, {on: true, slot, st, stage, fly: null, talk: null, ready: false, note: '', record: null, field: false});
   if (st.stage === stage) campSave(slot, st);
-  const w = R.campaignWorld(st, stage, campDesign);w.onHit = voyOnHit;
+  const w = R.campaignWorld(st, stage, campDesign);w.onHit = patrol ? (u, rec, sys) => { voyOnHit(u, rec, sys); if (u.side === 0) camp.struck = true; } : voyOnHit;camp.struck = false;
   voy.w = w;voy.speed = 1;voy.seenEv = 0;voy.notes = [];voy.sel = {group: null, ctg: null, sys: null, dest: null, units: [], wing: null, foe: null};voy.cmd = null;voy.ops.fitted = false;voy.tac = {sys: null, c: [0, 0], mpp: 300, fitted: false};voy.result = null;voy.resultDismissed = false;
   voyOpen('ops');voy.camp = camp;voyShow('ops');vtut.foeSys = w.campaign.field;
   clearInterval(camp.timer);camp.timer = setInterval(campTick, 200);
@@ -20293,7 +20295,7 @@ function campLeave(title = true) {
  if (voy.w) { voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; }voy.result = null;voy.camp = null;camp.on = false;$('#voySheet').hidden = true;voyClose();if (title) campTitle();
 }
 // The stage is done: the campaign moves on and is saved; one that has been played again leaves the campaign where it stands.
-function campDone(stage, text) { const st = camp.st;if (stage !== st.stage) return;st.log.push({t: Date.now(), text});R.campaignAdvance(st, stage);st.system = stage === 'assign' ? st.system : voy.w?.sector.systems[voy.w.campaign.field]?.name || st.system;campSave(camp.slot, st); }
+function campDone(stage, text) { const st = camp.st;if (stage !== st.stage) return;st.log.push({t: Date.now(), text});R.campaignAdvance(st, stage);st.system = stage === 'assign' ? st.system : voy.w?.sector.systems[stage === 'capture' ? voy.w.campaign.home : voy.w.campaign.field]?.name || st.system;campSave(camp.slot, st); }
 const campOwnGroup = () => voy.w ? [...voy.w.groups.values()].find(g => g.side === 0 && voyLive(g)) : null, campFlag = () => { const g = campOwnGroup(); return g ? voy.w.units.get(g.flag) || voy.w.units.get(g.units[0]) : null; };
 const campLead = () => campOwnGroup()?.units.map(id => voy.w.units.get(id)).find(u => R.fighting(u) && !u.judged) || campFlag();/* a ship of ours that still fights: the flagship may be judged out */
 const campHelming = () => !!(trial.on && trial.rts && !trial.rts.spectate);
@@ -20519,13 +20521,13 @@ const campIdle = () => { const g = campOwnGroup(); return !!g && g.sys != null &
 const campAtField = () => { const g = campOwnGroup(), M = voy.w?.campaign; return !!g && g.sys === M?.field && !g.transit; };
 const campUnderWay = () => { const g = campOwnGroup(); return !!g && (g.spool || g.transit || g.waitJump || g.sys !== voy.w.campaign.home); };
 // What to press to send the group on to the exercise ground, from wherever it stands.
-function campJumpFocus() {
- const field = voy.w.campaign.field, m = vtutMaps('ops');if (m) return m;const g = campOwnGroup();if (!voySelGroup()) return vtutSide(`#voySide [data-vgroup="${g.id}"]`, `「${g.name}」を押す`);
+function campJumpFocus(field = voy.w.campaign.field, what = '演習宙域') {
+ const m = vtutMaps('ops');if (m) return m;const g = campOwnGroup();if (!voySelGroup()) return vtutSide(`#voySide [data-vgroup="${g.id}"]`, `「${g.name}」を押す`);
  if (voy.sel.dest === field || (voy.sel.dest == null && g.navigation?.waiting && g.navigation.final === field)) return vtutSide('#voySide [data-vact=jump]', '「ジャンプ」を押す');
  if (voy.cmd?.type !== 'jump' && voy.sel.dest == null) return vtutSide('#voySide [data-vact=pickdest]', '「ジャンプ先を選ぶ」を押す');
- const pt = vtutSysPt(field);return pt ? {pt, r: 17, hint: `演習宙域「${voy.w.sector.systems[field].name}」をタップ`, map: true} : null;
+ const pt = vtutSysPt(field);return pt ? {pt, r: 17, hint: `${what}「${voy.w.sector.systems[field].name}」をタップ`, map: true} : null;
 }
-function campJump() { const g = campOwnGroup();R.campaignCharge(voy.w);const r = R.orderJump(voy.w, g.id, voy.w.campaign.field);toast(r.ok ? '演習宙域へ発進します' : esc(r.why)); }
+function campJump(to = voy.w.campaign.field, say = '演習宙域へ発進します') { const g = campOwnGroup();R.campaignCharge(voy.w);const r = R.orderJump(voy.w, g.id, to);toast(r.ok ? say : esc(r.why));return r.ok; }
 const CAMP_HELM_STEPS = (stop, field) => [
  {title: '速力を上げる', text: '左の<b>スロットル</b>を上げると艦が進みます。キーボードでは<b>W</b>で上げて<b>S</b>で下げます。大きな艦は止まるのにも時間がかかります。まず前へ進めてください。', done: () => !campHelming() || Math.abs(trial.vf || 0) > 120, auto: () => trialSetThrottle(1), adv: true,
   focus: () => ({sel: '#trialHud [data-th-throttle]', hint: 'スロットルを上げる'})},
@@ -20578,11 +20580,88 @@ const CAMP_MOCK_STEPS = [
 ];
 const campJudged = i => [...(voy.w?.units.values() || [])].filter(u => u.side === i && u.judged).length;
 
+// ---- 境界宙域の哨戒と国籍不明艦の拿捕 (PLAN-023) ----
+// The patrol goes out along the route Core lays (R.campaignRoute; drawn on the ops map), a jump to each of its systems. At the border the ship without a flag is
+// waiting: it is warned, it fires first, ours answer, and it is stopped whole, boarded and towed home. The fight's rules are Core's (Rts.campaignMeet … campaignWatch).
+const campUnknown = () => voy.w ? R.campaignUnknown(voy.w) : null, campSys = id => voy.w.sector.systems[id]?.name || '';
+const campLeg = () => { const M = voy.w.campaign, at = campOwnGroup()?.sys, way = M.route || [M.field], i = way.indexOf(at);return at === M.home ? way[0] : i >= 0 ? way[i + 1] ?? null : null; };/* the next system of the patrol from where the group stands */
+const campHaste = () => vtutHud3D() ? {sel: '#trialHud [data-spec="speed:256"]', hint: '「256×」を押す'} : {sel: '#voyHud [data-vspeed="256"]', hint: '「256×」を押す'};
+const campFast = () => { voy.speed = 256;voyRenderHud();if (voy3D()) voySpectateHudUpdate(true); };
+async function campPatrol(w) {
+ camp.leg = 0;await campSay(CAMP_LINES.patrol);if (voy.w !== w) return;const M = w.campaign;
+ campGuide('キャンペーン · 境界宙域の哨戒', CAMP_PATROL_STEPS(M.route.map(campSys)));
+}
+const CAMP_PATROL_STEPS = names => [
+ {title: '星系図を開く', text: '<b>「命令」</b>を押して窓を開き<b>「作戦マップ」</b>で星系図に切り替えてください。今回の哨戒の道筋が<b>金色の線</b>で引いてあります。', done: () => campUnderWay() || voy.screen === 'ops' && (!!voy.orders || !voy3D()), auto: () => { if (!voy.orders && voy3D()) voyOrdersOpen(); voyGo('ops'); }, adv: true,
+  focus: () => vtutMaps('ops')},
+ {title: '最初の経由点へ', text: `哨戒は<b>${names.map(esc).join('</b>、<b>')}</b>の順に回ります。支線は星系ごとに止まるので1つずつ命じて進みます。任務群を選んで<b>「ジャンプ先を選ぶ」</b>を押し<b>${esc(names[0])}</b>をタップして<b>「ジャンプ」</b>で発進します。`, done: () => campUnderWay(), auto: () => campJump(campLeg(), '哨戒に出ます'), adv: true,
+  focus: () => campJumpFocus(campLeg() ?? undefined, '経由点')},
+ {title: '経由点をたどる', text: `旅のあいだは<b>「256×」</b>で時間を速めます。着いたら次の経由点へ<b>「ジャンプ」</b>を命じてください。終点の<b>${esc(names.at(-1))}</b>は共和国の境界にある無人の星系です。`, done: () => campAtField(), last: true, auto: () => { if (campIdle() && !campAtField()) campJump(campLeg() ?? undefined, '次の経由点へ向かいます'); campFast(); },
+  focus: () => campAtField() ? null : campIdle() ? campJumpFocus(campLeg() ?? undefined, '次の経由点') : voy.speed >= 256 ? {wait: 'ハイパースペースを航行中です。'} : campHaste()}
+];
+async function campCapture(w) {
+ if (campHelming()) voyStop3D();vtutStop();voy.speed = 1;Object.assign(camp, {ready: false, warned: false, answered: false, ended: false, taken: false, over: false});
+ const ready = () => voy.w !== w || !voy.loading && !trial.jump;await campUntil(ready, 20000);if (voy.w !== w) return;R.campaignMeet(w);const t0 = w.time;
+ if (voyCan3D() && !voy3D() && !voy.loading) await voyEnter3D(w.campaign.field, campFlag()?.id);if (voy.w !== w) return;if (voy3D() && voy.orders) voyOrdersClose();
+ await campUntil(() => voy.w !== w || !voy.loading && (w.time - t0 > 6 && voyStage(campUnknown()) >= 4 || w.time - t0 > 25), 40000);if (voy.w !== w) return;
+ camp.ready = true;voy.speed = 0;voyRenderHud();if (voy3D()) { voy.specSide = 'all'; voyFleetCam(); voySpectateHudUpdate(true); }
+ await campSay(CAMP_LINES.meet);if (voy.w !== w) return;
+ campSheet(`<h3>国籍不明艦</h3><p class="note">所属を示す信号を切った<b>ミュニフィセント級</b>が境界線の内側にいます。司法軍の規則では警告に従わないか撃ってきた相手にだけ撃ち返せます。</p><div class="vs-acts"><button type="button" class="btn primary" data-camp-act="hail">警告を送る</button></div>`, '国籍不明艦への警告');
+}
+async function campWarn() {
+ const w = voy.w;if (!w || camp.warned) return;camp.warned = true;campSheet(null);await campSay(CAMP_LINES.hail);if (voy.w !== w) return;
+ R.campaignHail(w);voy.speed = 1;voyRenderHud();if (voy3D()) voySpectateHudUpdate(true);voyNote('国籍不明艦に警告を送信', w.campaign.field);campGuide('キャンペーン · ミュニフィセント級の拿捕', CAMP_CAPTURE_STEPS);
+}
+// A line said in the middle of it all: the clock stands still meanwhile.
+async function campPause(lines) { const w = voy.w, v = voy.speed || 1;voy.speed = 0;voyRenderHud();if (voy3D()) voySpectateHudUpdate(true);await campSay(lines);if (voy.w !== w) return;voy.speed = Math.min(v, 4);voyRenderHud();if (voy3D()) voySpectateHudUpdate(true); }
+const campTowers = () => (campOwnGroup()?.units || []).map(id => voy.w.units.get(id)).filter(u => u && u.id !== campUnknown()?.id && R.alive(u) && !u.out && u.p.trac > 0);
+const campHeld = mode => campTowers().find(u => u.tractor?.target === campUnknown()?.id && (!mode || u.tractor.mode === mode));
+const campMarkUnknown = hint => { const t = campUnknown(), pt = vtutUnitPt(t);return pt ? {pt, r: vtutUnitR(t), hint, map: !voy.over3d, view: voy.over3d} : voy.over3d ? {wait: '視点を回して国籍不明艦の印を画面に入れてタップします。'} : null; };
+// Our group chosen on the tactical map, then one of its orders, then the ship it is meant for.
+function campOrderFocus(type, sel, press, tap) {
+ const m = vtutMaps(voy.w.campaign.field);if (m) return m;
+ if (!voyTacSel().kind) { const pt = vtutUnitPt(campLead()); return pt ? {pt, r: vtutUnitR(campLead()), hint: '自軍の艦（青）をタップ', map: !voy.over3d, view: voy.over3d} : vtutSide('#voySide [data-vgroup]', '任務群を選ぶ'); }
+ return voy.cmd?.type !== type ? vtutSide(sel, press) : campMarkUnknown(tap);
+}
+const campHomeward = () => { const g = campOwnGroup(), M = voy.w.campaign;return !!g && (g.spool || g.transit || g.waitJump || g.sys !== M.field); };
+const campTowFocus = () => campHeld() ? null : campOrderFocus('tow', '#voySide [data-vact="cmd:tow"]', '「牽引」を押す', '拿捕した艦をタップ');
+const CAMP_CAPTURE_STEPS = [
+ {title: '相手の出方を待つ', text: '警告を送りました。こちらの砲は<b>射撃中止</b>のままです。相手が撃つまで待ってください。', done: () => !!voy.w?.campaign.free, focus: () => ({wait: 'シールドは展開済みです。'})},
+ {title: '応戦する', text: '自分の艦をタップして任務群を選び<b>「攻撃」</b>を押してから国籍不明艦をタップします。4隻がそろってシールドを削ります。沈めないように魚雷は止めてあります。', done: () => vtutOwnGroups().some(g => g.order.type === 'attack') || !!voy.w?.campaign.stopped, auto: () => { const g = campOwnGroup(), t = campUnknown(); if (g && t) R.orderGroup(voy.w, g.id, {type: 'attack', target: t.id}); voyRenderSide(); }, adv: true,
+  focus: () => campOrderFocus('attack', '#voySide [data-vact="cmd:attack"]', '「攻撃」を押す', '国籍不明艦をタップ')},
+ {title: '足を止める', text: 'シールドが<b>25%</b>まで落ちるか主機を失うと相手は<b>航行不能</b>になります。止まった艦はそれ以上撃たれないので沈む心配はありません。削り切るまで数分かかるので<b>「4×」</b>で速めてもかまいません。', done: () => !!voy.w?.campaign.stopped, focus: () => { const t = campUnknown(); return t ? {wait: `国籍不明艦のシールド ${Math.round(100 * C.clamp(t.shield / Math.max(1, t.shieldMax), 0, 1))}%`} : null; }},
+ {title: 'トラクター・ビームで捕まえる', text: '任務群を選んで<b>「移乗攻撃」</b>を押し止まった艦をタップします。トラクター・ビームが相手を引き寄せて接舷し陸戦隊が乗り移ります。', done: () => !!campHeld() || !!campUnknown()?.captured, auto: () => { voyTractorOrder('capture', campUnknown(), campTowers()); voyRenderSide(); }, adv: true,
+  focus: () => campOrderFocus('capture', '#voySide [data-vact="cmd:capture"]', '「移乗攻撃」を押す', '航行不能の艦をタップ')},
+ {title: '艦を制圧する', text: '接舷すると陸戦隊が区画を1つずつ奪っていきます。兵の数で上回っていれば数分で終わります。待ち時間は<b>「4×」</b>で速められます。', done: () => !!campUnknown()?.captured,
+  focus: () => campHeld() ? {wait: (i => i ? `陸戦隊：${{close: '接近中', reel: '引き寄せ中', dock: '接舷中', fight: '艦内で戦闘中', back: '引き上げ中'}[i.phase] || '準備中'}` : '準備中です。')(R.boardInfo(voy.w, campHeld()))} : campOrderFocus('capture', '#voySide [data-vact="cmd:capture"]', '「移乗攻撃」を押す', '航行不能の艦をタップ')},
+ {title: '基地へ連行する', text: '拿捕した艦は<b>牽引</b>したままジャンプできます。<b>「作戦マップ」</b>で任務群を選び<b>「ジャンプ先を選ぶ」</b>から基地のある星系をタップして<b>「ジャンプ」</b>を押してください。', done: () => campHomeward(), auto: () => { if (!campHeld()) voyTractorOrder('tow', campUnknown(), campTowers()); campJump(voy.w.campaign.home, '基地へ帰投します'); }, adv: true,
+  focus: () => campTowFocus() || campJumpFocus(voy.w.campaign.home, '基地')},
+ {title: '帰投', text: '<b>「256×」</b>で時間を速めます。途中の星系で止まったら<b>「ジャンプ」</b>をもう一度命じてください。', done: () => camp.over, last: true, auto: () => { if (campIdle() && campOwnGroup().sys !== voy.w.campaign.home) campJump(voy.w.campaign.home, '基地へ帰投します'); campFast(); },
+  focus: () => camp.over ? null : campIdle() ? (campOwnGroup().sys === voy.w.campaign.field && campTowFocus()) || campJumpFocus(voy.w.campaign.home, '基地') : voy.speed >= 256 ? {wait: 'ハイパースペースを航行中です。'} : campHaste()}
+];
+function campPatrolTick(w) {
+ if (camp.over) return;const M = w.campaign, t = campUnknown(), g = campOwnGroup();if (!g || ![...w.units.values()].some(u => u.side === 0 && u.id !== t?.id && R.alive(u) && !u.out)) { campLost(); return; }
+ if (camp.stage === 'patrol') { if (camp.field) return;if (campIdle()) R.campaignCharge(w);if (campAtField()) { camp.field = true; voy.speed = 1; vtutStop(); campDone('patrol', `哨戒の終点 ${campSys(M.field)} に到着`); campNext('capture').catch(e => console.error(e)); } return; }
+ if (camp.ready && M.hailed == null) { voy.speed = 0; return; }
+ if (M.hailed != null && !M.free && (camp.struck || w.time - M.hailed > 60)) { R.campaignAnswer(w); if (!camp.answered) { camp.answered = true; campPause(CAMP_LINES.struck); } }
+ R.campaignWatch(w);if (M.stopped && !camp.ended) { camp.ended = true; voyNote(`${t.name}が航行不能`, M.field); campPause(CAMP_LINES.stopped); }
+ if (t.captured && !camp.taken) { camp.taken = true; campPause(CAMP_LINES.taken); }
+ if (t.captured && campIdle()) R.campaignCharge(w);
+ if (t.captured && t.sys === M.home && g.sys === M.home && !g.transit) campHomecoming(w);
+}
+// Home with the prize: the patrol's result, and what it earns (a design of one's own: stage 10).
+function campHomecoming(w) {
+ camp.over = true;voy.speed = 0;vtutStop();voyRenderHud();if (voy3D()) voySpectateHudUpdate(true);const st = camp.st, t = campUnknown(), own = [...w.units.values()].filter(u => u.side === 0 && u.id !== t.id && R.campaignShips(st).some(s => s.customName ? s.name === u.name : true)), back = own.filter(u => !u.dead).length;
+ if (st.stage === 'capture') { st.flags.capture = {ships: own.length, back, time: w.time}; campDone('capture', '国籍不明のミュニフィセント級を拿捕して帰投'); }
+ campSheet(`<b class="vr-big win">任務完了</b><p class="note">国籍不明の<b>ミュニフィセント級</b>を沈めずに捕まえ基地へ連行しました。</p><dl class="vr-dl"><dt>${esc(w.sides[0].name)}</dt><dd>${own.length} 隻中 ${back} 隻が帰還</dd><dt>拿捕した艦</dt><dd>${esc(t.name)}（ミュニフィセント級スター・フリゲート）</dd></dl><p class="note">この功績により新しい艦の建造を共和国政府に要求できるようになりました。</p><div class="vs-acts"><button type="button" class="btn primary" data-camp-act="hub">拠点へ</button></div>`, '哨戒の結果');
+}
+
 // ---- what goes on beside the guide ----
 function campTick() {
  const w = voy.w;if (!voy.camp || !w) return;
  if (w.result && !voy.result && campHelming()) { voyStop3D(); voyShowResult(); return; }/* the world stands still at the end: the ship flown is let go for the result */
  if (camp.stage === 'mock') { if (camp.ready && camp.talk && !w.exercise) voy.speed = 0; else if (camp.ready && voy.speed > 0 && !w.exercise && !w.result) { R.campaignBegin(w); voyNote('模擬戦を開始'); } return; }
+ if (camp.stage === 'patrol' || camp.stage === 'capture') { campPatrolTick(w); return; }
  if (camp.stage !== 'helm' || camp.field) return;
  if ([...w.units.values()].some(u => u.side === 0 && u.dead)) { campLost(); return; }
  if (campIdle()) R.campaignCharge(w);
@@ -20603,7 +20682,7 @@ function campRecordText(r) { const [a, b] = Array.isArray(r?.sides) ? r.sides : 
 // A ship of the group lost on the way (rammed at the helm): there is no exercise yet to make it whole, so the stage is begun again.
 function campLost() { voy.resultDismissed = true;clearInterval(camp.timer);campHush();vtutStop();if (campHelming()) voyStop3D();voy.speed = 0;campSheet('<h3>任務群の艦を失いました</h3><p class="note">この段階の始めからやり直してください。</p><div class="vs-acts"><button type="button" class="btn primary" data-camp-act="again">この段階をやり直す</button><button type="button" class="btn ghost" data-camp-act="quit">タイトルへ</button></div>', '任務群の艦を失いました'); }
 function campResult() {
- if (camp.stage !== 'mock' || !voy.w.exercise) { campLost(); return; }
+ if (camp.stage !== 'mock' || !voy.w.exercise) { if (camp.stage !== 'capture' || !camp.over) campLost(); return; }
  const w = voy.w, r = R.campaignRecord(w), win = r.winner === 0, row = i => { const s = r.sides[i]; return `<dt>${esc(w.sides[i].name)}</dt><dd>${s.ships} 隻中 撃破認定 ${s.judged} · 艦載機 ${s.left} / ${s.craft} 機（撃墜認定 ${s.kills}）</dd>`; };
  voy.resultDismissed = true;camp.record = r;vtutStop();if (camp.st.stage === 'mock') { camp.st.flags.mock = r; campDone('mock', `第55任務群との模擬戦：${win ? '勝利' : r.winner === 1 ? '敗北' : '引き分け'}`); } else if (camp.st.done.includes('mock')) { camp.st.flags.mock = r; campSave(camp.slot, camp.st); }
  campSheet(`<b class="vr-big ${win ? 'win' : 'lose'}">${win ? '勝利' : r.winner === 1 ? '敗北' : '引き分け'}</b><p class="note">${r.reason === 'time' ? '制限時間に達したので残った戦闘力で判定しました。' : win ? '第55任務群の戦闘力を4分の1まで減らしました。' : '自軍の戦闘力が4分の1まで減りました。'} 経過 ${voyClock(r.time)}。演習なので艦にも乗員にも損害はありません。</p><dl class="vr-dl">${row(0)}${row(1)}</dl><p class="note">いま遊べるのはここまでです。続きの「${esc(campStageName('dock'))}」は準備中です。</p><div class="vs-acts"><button type="button" class="btn primary" data-camp-act="quit">記録して終える</button><button type="button" class="btn" data-camp-act="again">もう一度戦う</button><button type="button" class="btn ghost" data-camp-act="look">戦場を見る</button></div>`, '模擬戦の結果');
@@ -20614,10 +20693,12 @@ document.addEventListener('click', e => {
  else if (a === 'back') { campSheet(null); if (campHelming()) trial.paused = !!camp.paused; if (!voy.w?.result && !(camp.ready && !voy.w?.exercise)) voy.speed = camp.held ?? 1; if (voy3D()) voySpectateHudUpdate(true); }
  else if (a === 'look') { campSheet(null); if (voy3D()) voyOrdersClose(); campBar(); }
  else if (a === 'quit') campLeave();
+ else if (a === 'hail') campWarn();
+ else if (a === 'hub') { const slot = camp.slot; campLeave(false); campHub(slot); }
  else if (a === 'again') { const {slot, st, stage} = camp; campLeave(false); campOpen(slot, st, stage); }
 });
 // After the result, over the field: the way back to it.
-function campBar() { const el = campBox();el.hidden = false;el.innerHTML = '<div class="camp-foot"><span>演習は終わりました</span><button type="button" class="btn sm primary" data-camp-act="menu">メニュー</button></div>'; }
+function campBar() { const el = campBox();el.hidden = false;el.innerHTML = `<div class="camp-foot"><span>${camp.stage === 'mock' ? '演習は終わりました' : '任務は終わりました'}</span>`+'<button type="button" class="btn sm primary" data-camp-act="menu">メニュー</button></div>'; }
 // ---- the lines ----
 const CAMP_LINES = {
  arrive: [
@@ -20633,7 +20714,22 @@ const CAMP_LINES = {
  mock: [
   ['第55任務群司令', 'こちら第55任務群。実験任務群の腕前を見せてもらおう。'],
   ['副官', 'すべての武装は<b>演習出力</b>です。当たった弾の効き目は計算で判定するので本物の損傷は出ません。'],
-  ['副官', '沈むか戦えなくなると判定された艦は<b>撃破認定</b>を受けてその場で止まります。画面では相手を「敵」と表示します。']]
+  ['副官', '沈むか戦えなくなると判定された艦は<b>撃破認定</b>を受けてその場で止まります。画面では相手を「敵」と表示します。']],
+ patrol: [
+  ['司法軍本部', '境界宙域の哨戒を命じます。所属の分からない艦が出入りしているという知らせが続いています。'],
+  ['副官', 'パトロールの命令を受領しました。準備ができたら星系図を開いてください。']],
+ meet: [
+  ['センサー士官', '前方に艦影が1つ。船籍の応答がありません。'],
+  ['副官', '輪郭は<b>ミュニフィセント級</b>です。銀行グループの艦のはずですが所属を示す信号を切っています。先に撃つことは許されていません。まず警告を送りましょう。']],
+ hail: [
+  ['通信士官', '「こちら共和国司法軍。所属を明らかにして停船せよ。」……応答ありません。相手の砲がこちらを向いています。']],
+ struck: [
+  ['副官', '撃ってきました！　応戦を許可します。あの艦には聞きたいことがあります。沈めずに足を止めて捕まえましょう。']],
+ stopped: [
+  ['副官', '相手は航行不能です。射撃をやめさせました。陸戦隊が移乗の準備を終えています。']],
+ taken: [
+  ['陸戦隊長', '艦橋を制圧しました。艦はこちらのものです。'],
+  ['副官', 'お見事です。トラクター・ビームでつないだまま基地へ連れて帰りましょう。']]
 };
 
 // ---------- the galaxy map ----------
