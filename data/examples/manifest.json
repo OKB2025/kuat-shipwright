@@ -1328,7 +1328,7 @@
     "civil": "shuttle"
    },
    "craft": {
-    "sha256": "15da1ffeb7c43a236fe42f0f2fe4f2150003440a3694886439336050341e58ba"
+    "sha256": "d91fe235541ad1ddd2bfa8d517e04fc3a320676499dab9398b5cfae6194a4d9c"
    }
   },
   "invisible_hand": {
@@ -1401,7 +1401,7 @@
     "civil": "light"
    },
    "craft": {
-    "sha256": "59d7b25f6c30cd779fd5ba5f96a4a170f0529d55996460a14d2a1378292775c5"
+    "sha256": "3e3c89991b3968df200159d3508585fcfa3728b921861e11218723c023508063"
    }
   },
   "kappa_shuttle": {
@@ -2076,7 +2076,7 @@
     "civil": "shuttle"
    },
    "craft": {
-    "sha256": "a53be019f47d2f97282d93aaa6f3929338aadd1556d0d3f1d0a6e485c119e0ea"
+    "sha256": "9b08fa8dfa96cca42e1dc18c2fe3ec7ed5f0c0b1d46e0a194aa438ddd7fd618a"
    }
   },
   "spha_rail": {
@@ -2155,7 +2155,7 @@
     "civil": "shuttle"
    },
    "craft": {
-    "sha256": "8258b54161a91efafce827c4e2e5c62f5c4283656b0716fbc7e35a21b1bb6942"
+    "sha256": "c0ebe785116722c5d52c4fd361c0cb7ef7c9112c19f350fa9cf691d003b3ceaf"
    }
   },
   "starspeeder_3000": {
@@ -2173,7 +2173,7 @@
     "civil": "shuttle"
    },
    "craft": {
-    "sha256": "688a71fa08c21c8ce576aedd4bba161b0111064d23560ad9105b0b05d5bf40d3"
+    "sha256": "633523d787e46f9cec0b46faef4f134e0905e775a264a90be7728a28c601ef30"
    }
   },
   "tector": {
@@ -2331,7 +2331,7 @@
     "civil": "light"
    },
    "craft": {
-    "sha256": "ab2732467cac16f7f6f187a585908c91dd14ee5ec72745bd8142091f2fe70c2c"
+    "sha256": "9cae4bca0020b957ab2466f4c24c7dcb789b8320ec6d862bb1fffb0b362d9b58"
    }
   },
   "tx_130": {
@@ -2553,7 +2553,7 @@
     "civil": "light"
    },
    "craft": {
-    "sha256": "d1c75f16b3f4fad9cc360b5dfaaa413b230199f9cc65785da07cdd0bf0e9efd3"
+    "sha256": "7341f2af76d80ad2e6780f7661412c6df498a6b73736df5a52316536f57434a3"
    }
   },
   "yt2400": {
@@ -2571,7 +2571,7 @@
     "civil": "light"
    },
    "craft": {
-    "sha256": "98dceb117cb5d24378242e456a8f6a072ba22636868f2f85e793fd1d68cc89a6"
+    "sha256": "94e36962223dbfadbac830b221a9b748e27c6e2ccbbfa5a53d7e07ce9f962b34"
    }
   },
   "yt_950": {
@@ -2589,7 +2589,7 @@
     "civil": "light"
    },
    "craft": {
-    "sha256": "ba7fb0ecc8c239d1cf0e33c6fdf64beb55b18ef78e0658d034be6d0a9db1f6f6"
+    "sha256": "f2edbd1ff294b81383259109a58c4a03cab06912d5eb25bf8e0d1a53970f04ec"
    }
   },
   "zeta_carryall": {
