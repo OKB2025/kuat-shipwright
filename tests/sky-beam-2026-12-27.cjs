@@ -4,7 +4,7 @@ const {test} = require('node:test'), assert = require('node:assert/strict'), fs 
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), x = vm.createContext({console, structuredClone, performance});
 for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), x, {filename: f});
 const {G, R, F} = vm.runInContext('({G:Ground,R:Rts,F:YardFleetData})', x), RAD = Math.PI / 180, FLAT = {at: () => [0, null]}, WALL = {at: (a, b) => [b > 1000 && b < 1100 ? 700 : 0, null]};
-const clash = (a, d, air, seed = 15, more = {}) => G.createBattle(G.clashConfig(a, d, {seed, kind: 2, land: FLAT, mission: 'assault', air: {flak: 'none', beam: 'one', ...air}, ...more})), gunOf = b => b.units.find(u => u.key === 'spha'), W = u => u.prof.weapons[G.skyGun(u.prof)];
+const clash = (a, d, air, seed = 15, more = {}) => G.createBattle(G.clashConfig(a, d, {seed, kind: 2, land: FLAT, mission: 'assault', air: {flak: 'none', beam: 'one', ...air}, guardKey: 'spha', ...more})), gunOf = b => b.units.find(u => u.key === 'spha'), W = u => u.prof.weapons[G.skyGun(u.prof)];
 const play = (b, see, end = 1500) => { G.start(b);while (!b.result && b.time < end) { G.step(b, 1);if (see?.(b)) break; }return b; }, burns = (b, end) => { const l = [];play(b, b => { for (const f of b.fx) if (f.k === 'sweep' && f.t === b.time) l.push(f);return false; }, end);return l; };
 
 test('its figures are its design\'s, and it goes by no name: any side can have it, any vehicle with such a gun is one', () => {
@@ -29,13 +29,13 @@ test('those who fight by raids come in low, and pass under it for most of their 
 });
 
 test('a burn takes craft out of the sky, one after another; then the store has to be filled', () => {
- const b = clash('republic', 'empire', {});b.sides[0].air.sorties = 0/* no aircraft that draw its fire */;const l = burns(b, 1200), u = gunOf(b), w = W(u);assert.ok(l.length >= 1);const down = b.sides[0].lift.craft.filter(c => c.lost != null).length;assert.ok(down >= 3, `${down} craft`);assert.ok(down < b.sides[0].lift.craft.length / 2, 'most of a wave gets through');
- for (let i = 1; i < l.length; i++) assert.ok(l[i].t - l[i - 1].t >= w.beam.chargeS - 1, `${l[i - 1].t} ${l[i].t}`);for (const f of l) { assert.equal(f.pts.length, w.beam.n);assert.ok(f.pts.some(p => p?.[3])); }
+ const b = clash('republic', 'empire', {});b.sides[0].air.sorties = 0/* no aircraft that draw its fire */;const l = burns(b, 1200), u = gunOf(b), w = W(u);assert.ok(l.length >= 1);const down = l.reduce((n, f) => n + f.pts.filter(p => p?.[3]).length, 0);/* 2026-12-27 those it struck itself: every gun there fires at them now */assert.ok(down >= 1, `${down} craft`);assert.ok(down < b.sides[0].lift.craft.length / 2, 'most of a wave gets through');
+ for (let i = 1; i < l.length; i++) assert.ok(l[i].t - l[i - 1].t >= w.beam.chargeS - 1, `${l[i - 1].t} ${l[i].t}`);for (const f of l) { assert.equal(f.pts.length, w.beam.n); }
  assert.ok(b.log.some(q => /が空を照射/.test(q.text)));assert.equal(burns(clash('republic', 'empire', {beam: 'none'}), 600).length, 0);
 });
 
 test('it is told what it is for; for the ground its gun is a gun like others, out of the same store', () => {
- const b = clash('republic', 'empire', {}, 15, {role: 'ground'}), u = gunOf(b);G.start(b);G.step(b, 5);assert.ok(!u.sky);assert.equal(burns(clash('republic', 'empire', {}, 15, {role: 'ground'}), 400).length, 0);
+ const b = clash('republic', 'empire', {}, 15, {role: 'ground'}), u = gunOf(b);G.start(b);G.step(b, 5);assert.ok(!u.sky);{ const g = clash('republic', 'empire', {}, 15, {role: 'ground'});let turned = 0, both = 0;play(g, b => { const v = gunOf(b);if (v?.sky) turned++;const k = b.fx.filter(f => f.t === b.time && f.u === v?.id && f.w === 0).map(f => f.k);if (k.includes('sweep') && k.length > 1) both++; }, 400);assert.equal(turned, 0);assert.equal(both, 0); }/* 2026-12-27 a preference: with nothing on the ground it takes what flies */
  assert.equal(G.order(b, [u.id], {type: 'role', role: 'sky'}), 1);G.step(b, 1);assert.ok(u.sky);assert.equal(u.order.type, 'hold');G.order(b, [u.id], {type: 'role', role: null});assert.equal(u.role, undefined);G.step(b, 1);assert.ok(u.sky, 'they still come');
  const inf = b.units.find(q => q.kind === 'inf' && q.side === 1);assert.equal(G.order(b, [inf.id], {type: 'role', role: 'sky'}), 0);
 });
@@ -45,6 +45,6 @@ test('nobody has told them: a garrison taken by surprise does not fire at the fi
 });
 
 test('the aircraft go for it before the craft come down, and draw its burn; the same seed is the same battle', () => {
- const b = clash('republic', 'empire', {}, 28), u = gunOf(b);let near = 0, at = null;play(b, b => { for (const a of b.airs) if (Math.hypot(a.at[0] - u.pos[0], a.at[1] - u.pos[1]) < 30) near++;if (at == null && b.fx.some(f => f.k === 'sweep')) at = b.time;return b.landers.length > 0; });assert.ok(near > 0 && at != null);assert.ok(b.sides[0].air.lost > 0 && b.sides[0].lift.craft.every(c => c.lost == null));
+ const b = clash('republic', 'empire', {}, 28), u = gunOf(b);b.units = b.units.filter(v => v === u || v.side === 0 || v.kind !== 'veh')/* 2026-12-27 nobody else whom the aircraft go for or who fires at them */;let near = 0, at = null;play(b, b => { for (const a of b.airs) if (Math.hypot(a.at[0] - u.pos[0], a.at[1] - u.pos[1]) < 30) near++;if (at == null && b.fx.some(f => f.k === 'sweep')) at = b.time;return b.landers.length > 0; });assert.ok(near > 0 && at != null);assert.ok(b.sides[0].air.lost > 0 && b.sides[0].lift.craft.every(c => c.lost == null));
  const one = () => JSON.stringify(G.summary(play(clash('cis', 'republic', {beam: 'two'}, 28))));assert.equal(one(), one());
 });

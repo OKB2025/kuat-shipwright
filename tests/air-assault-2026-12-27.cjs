@@ -17,15 +17,15 @@ test('only an attack that comes by air has the three, whoever leads it, and what
 
 test('the sky: with it lost, craft are shot down on their way and no aircraft strike', () => {
  let own = 0, gone = 0;for (const s of [15, 28, 41]) for (const [sky, add] of [['own', n => { own += n; }], ['lost', n => { gone += n; }]]) { const b = clash('republic', 'cis', 'assault', {sky, flak: 'none'}, s);if (sky === 'lost') assert.equal(b.sides[0].air.sorties, 0);play(b);add(lost(b)); }
- assert.ok(gone > 20 && gone > 2 * own, `${gone} lost without the sky, ${own} with it`);
+ assert.ok(gone > 20 && gone > 1.5 * own/* 2026-12-27 (2 before): what stands on the ground fires at them too, whoever has the sky (docs/dual-use-guns-2026-12-27.md) */, `${gone} lost without the sky, ${own} with it`);
  const c = clash('republic', 'cis', 'assault', {sky: 'torn'}), d = clash('republic', 'cis', 'assault', {sky: 'own'});assert.equal(c.sides[0].air.sorties, Math.floor(d.sides[0].air.sorties / 2));
 });
 
 test('the anti-air positions are struck before the craft come down, and what is left of them costs craft', () => {
  const b = clash('republic', 'empire', 'assault', {flak: 'full', alert: 'seen'}), n = flak(b).length;let first = null, struck = 0;assert.equal(n, G.FLAK.many);
- play(b, b => { if (first == null && b.landers.length) first = b.time;if (first == null && b.fx.some(f => f.k === 'air' && f.side === 0 && f.t === b.time)) struck++;return first != null; });
+ play(b, b => { if (first == null && b.landers.length) first = b.time;if (first == null && b.airs.some(a => a.side === 0)) struck++;/* 2026-12-27 on their way: they may be shot down before they drop */return first != null; });
  assert.ok(struck >= 1, 'an air strike came first');assert.ok(first > 40 && first <= G.AIR.prep + 1, `the craft waited until ${first}`);assert.ok(b.log.some(l => /防空網の制圧を開始/.test(l.text)));
- const c = clash('republic', 'empire', 'assault', {flak: 'none'});let at = null;play(c, c => { if (c.landers.length) at = c.time;return at != null; });assert.ok(at < 5, 'with none there they come at once');
+ const c = clash('republic', 'empire', 'assault', {flak: 'none'});c.units = c.units.filter(u => !(u.side === 1 && u.kind === 'veh'))/* 2026-12-27 nor vehicles with missiles, which the aircraft go for too (docs/dual-use-guns-2026-12-27.md) */;let at = null;play(c, c => { if (c.landers.length) at = c.time;return at != null; });assert.ok(at < 5, 'with none there they come at once');
  let some = 0, none = 0;for (const s of [15, 28, 41]) { some += lost(play(clash('republic', 'empire', 'assault', {flak: 'full'}, s)));none += lost(play(clash('republic', 'empire', 'assault', {flak: 'none'}, s))); }assert.ok(some > none, `${some} craft lost to them, ${none} without`);
  // Without an aircraft to strike with nobody waits for one.
  const d = clash('republic', 'empire', 'assault', {sky: 'lost', flak: 'full'});let t = null;play(d, d => { if (d.landers.length) t = d.time;return t != null; });assert.ok(t < 5);

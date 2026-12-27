@@ -20624,18 +20624,26 @@ function gsSore(dt) {
  for (const f of gs.cars.values()) { const l = f.car.sore; if (!l || f.from || (f.burn = (f.burn || 0) - dt) > 0) continue; f.burn = gsRnd(.2, .45); const p = gsMark(f, l[Math.floor(Math.random() * l.length)]), L = Math.max(...f.g.dims); if (tv.len(tv.sub(p, trial.P)) > 1500) continue; fxPuff({pos: p, vel: tv.scale(tv.norm(p), 2.2), max: gsRnd(2.2, 3.6), r0: L * .035, r1: L * gsRnd(.12, .2), heat: .8, fire: .7, cool: .3, drag: .6, rise: 1.3, k: .55}); }
 }
 function gsFire(dt) {
- const b = gs.b; gsShells(); gsBombers(); gsSore(dt); for (const f of b.fx || []) { if (gs.seen.has(f)) continue; gs.seen.add(f); if (f.k === 'air') { gsStrike(f); continue; } if (f.k === 's') { gsFly(f.at, f.side, b.support?.craft?.cover, gs.time + 1.2, f.n); continue; } if (f.k === 'n') continue;/* its bolt brings it (gsShells) */ if (f.k === 'c') { gsCut(f); continue; } if (f.k === 'sweep') { gsSweepOn(f); continue; }
+ const b = gs.b; gsShells(); gsBombers(); gsSore(dt); for (const f of b.fx || []) { if (gs.seen.has(f)) continue; gs.seen.add(f); if (f.k === 'air') { gsStrike(f); continue; } if (f.k === 's') continue;/* they have been on their way since they turned in (gsBombers) */ if (f.k === 'y') { gsSkyShot(f); continue; } if (f.k === 'n') continue;/* its bolt brings it (gsShells) */ if (f.k === 'c') { gsCut(f); continue; } if (f.k === 'sweep') { gsSweepOn(f); continue; }
   const A = gs.figs.get(f.u) || gsNear(f.a, f.side), Z = gs.figs.get(f.v) || gsNear(f.z, 1 - f.side), men = f.k === 'b' || f.k === 'r', n = men ? f.k === 'r' ? Math.min(2, f.n || 1) : Math.min(5, 1 + Math.round((A?.list.length || 4) / 6)) : Math.min(4, f.n || 1); if (gs.pend.length > 220) continue;
   for (let i = 0; i < n; i++) gs.pend.push({f, A, Z, i, men, on: f.on?.[i], t: gsRnd(0, .9)}); }
  gsSweeps();if (trial.standing?.length) trial.standing = trial.standing.filter(q => (q.left -= dt) > 0);
  for (const q of gs.pend) if ((q.t -= dt) <= 0) { q.done = true; gsShoot(q); } gs.pend = gs.pend.filter(q => !q.done);
  // A bolt flies to its end and bursts there.
- const keep = []; for (const q of trial.bolts) { if (q.shell) { if (gsShell(q)) keep.push(q); continue; } q.left -= q.spd * dt; q.age += dt; if (q.left > 0) { q.pos = tv.add(q.pos, q.vel, dt); keep.push(q); continue; } const p = q.to, up = tv.norm(p); if (q.men) { if (Math.random() < .5) fxHit({pos: p, way: q.way, n: up, E: 1e-7, L: 0, D: .5, look: 'ground', col: trialLandDust(p) || undefined}); } else { fxHit({pos: p, way: q.way, n: q.on ? tv.norm(tv.add(tv.scale(q.way, -1), up, .4)) : up, E: q.E, L: q.on ? q.L : 0, look: q.on ? 'hull' : 'ground', war: q.war, ion: q.ion, col: trialLandDust(p) || undefined}); if (q.Z) q.Z.hitWay = q.way; } }
+ const keep = []; for (const q of trial.bolts) { if (q.shell) { if (gsShell(q)) keep.push(q); continue; } q.left -= q.spd * dt; q.age += dt; if (q.left > 0) { q.pos = tv.add(q.pos, q.vel, dt); keep.push(q); continue; } if (q.sky && !q.war) continue;/* gone on into the sky */ const p = q.to, up = tv.norm(p); if (q.men) { if (Math.random() < .5) fxHit({pos: p, way: q.way, n: up, E: 1e-7, L: 0, D: .5, look: 'ground', col: trialLandDust(p) || undefined}); } else { fxHit({pos: p, way: q.way, n: q.on ? tv.norm(tv.add(tv.scale(q.way, -1), up, .4)) : up, E: q.E, L: q.on ? q.L : 0, look: q.on ? 'hull' : 'ground', war: q.war, ion: q.ion, col: trialLandDust(p) || undefined}); if (q.Z) q.Z.hitWay = q.way; } }
  trial.bolts = keep;
 }
 const gsNear = (p, side) => { let best = null, d = 1e9; for (const g of gs.figs.values()) if (g.u.side === side) { const e = Math.hypot(g.at[0] - p[0], g.at[1] - p[1]); if (e < d) { d = e; best = g; } } return d < 120 ? best : null; };
 // 2026-12-27 A great beam swept over the sky (Ground skyTick): f.a its muzzle, f.pts where it lies packet by packet, [x, y, height, 1 when something is struck there] or null, over f.s seconds. One line of light that goes from one to the next; what it does not strike it runs on past.
 function gsSweepOn(f) { const g = gs.figs.get(f.u), B = g?.u.prof?.weapons?.[f.w]?.beam, from = gsAt(...f.a), q = {a: from, b: from, r: (B?.bore || .6) / 2, col: C.BOLT_COLORS[B?.color]?.rgb || VOY_BOLT.neutral, left: f.s + .2, ...(B?.dish ? {dish: B.dish} : {})}; (gs.sweeps ||= []).push({f, q}); (trial.standing ||= []).push(q); sndAt('gun_rebel', from, {gain: .9, pitch: .35, near: 900, far: 16000}); fxLight(from, [0, 0, 0], 60, .6); gsSweeps(); }
+// 2026-12-27 Fire of any gun at what flies (Ground skyFire): f.up where that is, [x, y, height]. A few bolts of the second it stands for, past it by as much as such fire goes wide; a beam as one line; a missile as a round.
+function gsSkyShot(f) {
+ const A = gs.figs.get(f.u), a = A?.list.length ? A.list[Math.floor(Math.random() * A.list.length)] : null, gun = A?.u.prof?.weapons?.[f.w], x = a ? a.x : f.a[0], y = a ? a.y : f.a[1], from = gsAt(x, y, (a?.hy ?? gsGround(x, y)) + (A?.dims[2] || 4) * .75), col = VOY_BOLT[gsFac(gs.b.sides[f.side].faction)] || VOY_BOLT.neutral, war = gun?.k === 'store', beam = /ビーム/.test(gun?.name || '');
+ for (let i = 0, n = beam || war ? 1 : Math.min(4, f.n); i < n; i++) { const r = Math.hypot(f.up[0] - x, f.up[1] - y, f.up[2]) * .02, to = gsAt(f.up[0] + gsRnd(-r, r), f.up[1] + gsRnd(-r, r), f.up[2] + gsRnd(-r, r)), d = tv.sub(to, from), l = tv.len(d), way = tv.norm(d), spd = war ? 190 : GS.bolt;
+  if (beam) { (trial.standing ||= []).push({a: from, b: tv.add(from, way, l * 2), r: .23, col, left: .5}); sndAt('gun_rebel', from, {gain: .8, pitch: .4, near: 400, far: 8000}); continue; }
+  trial.bolts.push({pos: tv.add(from, way, i * 60), vel: tv.scale(way, spd), len: 9, size: 1.5, col: war ? [255, 210, 140] : gun?.ion ? [185, 215, 255] : col, age: 0, spd, left: war ? l : l * 1.5, to: tv.add(from, way, l * 1.5), way, men: false, war, ion: gun?.ion, on: false, E: 0, L: 0, Z: null, life: 9, sky: true}); }
+ if (!beam) sndAt(({empire: 'gun_tie', rebel: 'gun_rebel', cis: 'gun_droid'})[gsFac(gs.b.sides[f.side].faction)] || 'gun_rebel', from, {gain: .4, pitch: .7, near: 220, far: 5000});
+}
 function gsSweeps() { if (!gs.sweeps?.length) return; gs.sweeps = gs.sweeps.filter(({f, q}) => { const t = (gs.time - f.t) / f.s * f.pts.length, k = Math.max(0, Math.floor(t)), p = f.pts[k], n = f.pts[k + 1] || p; if (!p || t >= f.pts.length) { q.left = Math.min(q.left, .05); return !p && t < f.pts.length; } const e = t - k, z = [0, 1, 2].map(i => p[i] + (n[i] - p[i]) * e), far = p[3] ? 1 : 3; q.b = gsAt(...z.map((v, i) => f.a[i] + (v - f.a[i]) * far)); q.hit = !!p[3]; return true; }); }
 // 2026-12-27 A Jedi's blade through a vehicle's leg or door (Ground saberUnit): sparks where the two stand.
 function gsCut(f) { const g = gs.figs.get(f.u), a = g?.list[0], x = a?.x ?? f.a[0], y = a?.y ?? f.a[1], w = Math.atan2(f.z[1] - y, f.z[0] - x), p = gsAt(x + Math.cos(w) * 1.6, y + Math.sin(w) * 1.6, gsGround(x, y) + 1.3), up = tv.norm(p); if (a) a.shot = trial.t; for (let i = 0; i < 3; i++) fxHit({pos: p, way: [Math.cos(w), 0, Math.sin(w)], n: up, E: 2e-9, L: 3, look: 'hull'}); fxLight(p, [0, 0, 0], 8, .5); }
@@ -20660,7 +20668,7 @@ function gsShell(q) {
 }
 // Aircraft over the field: [the place they fly at, whose, their type, when they are over it, how many]. They come low and level from their own side's edge of the map and are gone again.
 function gsFly(at, side, craft, t, n = 2) { const a = (gs.b.sides[side].role === 'attack' ? -Math.PI / 2 : Math.PI / 2) + gsRnd(-.7, .7); gs.flights.push({at: [...at], side, craft, t, n, h: a, id: gs.flown = (gs.flown || 0) + 1, shot: 0}); }
-function gsBombers() { for (const a of gs.b.airs || []) if (!gs.seen.has(a) && gs.time > a.t - 7) { gs.seen.add(a); gsFly(a.at, a.side, gs.b.sides[a.side].role === 'attack' ? gs.b.support?.craft?.strike : null, a.t, 3); } }
+function gsBombers() { for (const a of gs.b.airs || []) if (!gs.seen.has(a) && gs.time > a.t - 7) { gs.seen.add(a); gsFly(a.at, a.side, a.pass ? a.craft : gs.b.sides[a.side].role === 'attack' ? gs.b.support?.craft?.strike : null, a.t, a.pass ? a.n : 3); } }
 const GS_AIR = Object.freeze({v: 210/* m/s as drawn */, h: 95/* m over the ground they fly at */, s: 9/* s before and after */});
 function gsFlights() {
  const out = []; gs.flights = gs.flights.filter(f => gs.time < f.t + GS_AIR.s); for (const f of gs.flights) {
@@ -20993,6 +21001,7 @@ function gdDraw() {
  // fire and air strikes
  for (const f of b.fx) { const age = b.time - f.t, a = Math.max(0, 1 - age / 2.5);
   if (f.k === 'sweep') { ctx.strokeStyle = f.side === 0 ? `rgba(120,220,255,${.4 * a})` : `rgba(255,120,100,${.4 * a})`; ctx.lineWidth = 2; ctx.beginPath(); for (const p of f.pts) if (p) { ctx.moveTo(...V.p(f.a[0], f.a[1])); ctx.lineTo(...V.p(p[0], p[1])); } ctx.stroke(); continue; }
+  if (f.k === 'y') { ctx.strokeStyle = f.side === 0 ? `rgba(120,220,255,${.35 * a})` : `rgba(255,120,100,${.35 * a})`; ctx.lineWidth = 1; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(...V.p(f.a[0], f.a[1])); ctx.lineTo(...V.p(f.up[0], f.up[1])); ctx.stroke(); ctx.setLineDash([]); continue; }/* at what flies */
   if (f.k === 'air') { ctx.beginPath(); ctx.arc(...V.p(f.at[0], f.at[1]), (70 + age * 30) * V.k, 0, 7); ctx.fillStyle = `rgba(255,170,60,${.35 * a})`; ctx.fill(); continue; } if (f.k === 'n' || f.k === 's') { ctx.beginPath(); ctx.arc(...V.p(f.at[0], f.at[1]), (f.k === 'n' ? 34 + age * 14 : 60) * V.k, 0, 7); ctx.fillStyle = f.k === 'n' ? `rgba(255,210,130,${.5 * a})` : `rgba(150,220,255,${.22 * a})`; ctx.fill(); continue; }
   if (!gdUnitVisible(b, {side: f.side, id: null}) && f.side !== 0 && !GV.spectate) { /* the muzzle gives the shooter away: shown */ }
   ctx.strokeStyle = f.side === 0 ? `rgba(120,220,255,${.55 * a})` : `rgba(255,120,100,${.55 * a})`; ctx.lineWidth = f.k === 'h' ? 2 : 1; ctx.beginPath(); ctx.moveTo(...V.p(f.a[0], f.a[1])); ctx.lineTo(...V.p(f.z[0], f.z[1])); ctx.stroke(); }
@@ -21242,7 +21251,7 @@ function gdSetupRender() {
  const need = gdNeeds(s);gdLetGo(need);gdBodies(need);
 }
 // 2026-12-27 What an attack from the air hangs on (Ground.AIR; docs/air-assault-2026-12-27.md).
-const GD_AIR = '空から降りる作戦の成否は、制空権、防空網、奇襲で変わる。制空権がないと降下中に戦闘機に撃たれ、航空攻撃も減る。対空砲陣地が残っていれば、降下の前に航空攻撃で叩き、叩き残しが揚陸艇を撃つ。気づかれるのが早いほど、守備隊は多く集まり、早く駆けつける。広域防空の SPHA は、主砲の光線で降下中の揚陸艇を薙ぐ。次の照射まで充填に時間がかかり、丘の陰と低い空には届かない。';
+const GD_AIR = '空から降りる作戦の成否は、制空権、防空網、奇襲で変わる。制空権がないと降下中に戦闘機に撃たれ、航空攻撃も減る。対空砲陣地が残っていれば、降下の前に航空攻撃で叩き、叩き残しが揚陸艇を撃つ。気づかれるのが早いほど、守備隊は多く集まり、早く駆けつける。どの車両の砲も、地上の敵と空の目標の両方を撃つ。当たるかどうかは砲の届く距離、向けられる角度、間の地形で決まる。広域防空には、帝国は AT-HA、共和国は SPHA を置く。';
 const GD_WAYS = {deep: '兵は車両に乗って進み、第1梯団が開けた所を第2梯団が通り抜けます。', line: '中隊が横隊を組んで進み、止まって一斉に撃ちます。数は多く、戦術ドロイドを失うと乱れます。', raid: '小さな部隊に分かれて隠れて近づき、航空攻撃を呼び、弱い所をそろって襲って、傷つくと離れます。'};
 document.addEventListener('change', e => {
  const t = e.target;if (!t?.dataset || !GV.el?.contains(t)) return;
