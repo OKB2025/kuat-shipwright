@@ -63,5 +63,5 @@ test('a pad folds it by flying and looking about, not by moving its cursor to th
 });
 test('touch, wheel, keys and the pad are all listened to, before the screens\' own handlers',()=>{
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(app,/for \(const k of \['pointerdown', 'wheel'\]\) document\.addEventListener\(k, e => helpOperate\(e\.target\), \{capture: true, passive: true\}\);/);
- assert.match(app,/document\.addEventListener\('keydown', e => \{[^\n]*helpOperate\(e\.target\); \}, true\);/);assert.match(app,/if \(ctx === 'pilot' \|\| ctx === 'spectate'\) helpOperate\(P\.cursorOver\(\) \|\| document\.activeElement\);/);
+ assert.match(app,/document\.addEventListener\('keydown', e => \{[^\n]*helpOperate\(e\.target\); \}, true\);/);assert.match(app,/if \(\(ctx === 'pilot' \|\| ctx === 'spectate'\) && typeof helpOperate === 'function'\) helpOperate\(P\.cursorOver\(\) \|\| document\.activeElement\);/);
 });
