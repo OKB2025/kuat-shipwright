@@ -120,9 +120,9 @@
   },
   "at_ap": {
    "design": {
-    "sha256": "a0ea173bddf5bc5cbda5415fb751b6da70e97e1ea1153968960e81357c0f8171",
-    "jsonSha256": "1ae6264c17cd6ffa52c1e544bb6b2d2fc709be787581f1df2945b9605082e0d0",
-    "blueprintSha256": "c9a36a7c19897704a02a50206ae88c49da07220253960f88b759a1d8396bba2d"
+    "sha256": "9c292d094b9ac4953a7d5a95d780e6bb916b0c2f9a759114bf75402069d83fcc",
+    "jsonSha256": "9eca0fed7c12a15464f38c658937ecf1e0d50dc485799a0f814c721c7254e270",
+    "blueprintSha256": "f09a623ae432242cdb61c6ede436258d2608a7853bcc80863adf7203639f4c1f"
    },
    "listing": {
     "name": "AT-AP All Terrain Attack Pod",
@@ -133,11 +133,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "c9747dc2a3ef5c5f1355df34f5bcf594ba65ee78a7b510227854cd67957f6e7e"
+    "sha256": "0281ac3dec999f420684d1c4678a56fdcfcf63f6c974d1f010281ca266c1f20a"
    },
    "battle": {
-    "sha256": "f02476108cd1adc8752277cbc946b86d99f7931f8cdf47b3974456ad7d88c13c",
-    "jsonSha256": "eddfa048f9bc5a8c3a75b5a51a9fb69f626c3966d72eaad7e2181a53c2389ddd"
+    "sha256": "e033f106b138fb5ee13cbc604154934e864436460d1109389cc8fd3a66f555a5",
+    "jsonSha256": "73deda1352e8bf884ddf9ddce6c7f68bce1833a850789269c869743c4eae14c3"
    }
   },
   "at_ar": {
@@ -362,9 +362,9 @@
   },
   "at_te": {
    "design": {
-    "sha256": "1f41e70bb36f075cf87eaac7de85b6229ea09343cd0621d7a018b234c908690d",
-    "jsonSha256": "a7d2f0f98c465b29b941c2ea8836b5b8d36c9b7e6e16f3e13815f6f3474983e0",
-    "blueprintSha256": "8ce6153b03ea407ea7bc11e0f4e1a7ad00593b785ea5a702230740240c0219ac"
+    "sha256": "d5aa33f18004601b90e467188a40645357af0db6f7a5da5bc806c3fca96e4f0d",
+    "jsonSha256": "95bf03d3cf6f9b2779da789370ddc77201d89d7dbef173b957d2fbca2f4eeb4c",
+    "blueprintSha256": "34e70a35af2b2dcfb5e504227901178137e81a29ec0b3761f5e930358c796cb7"
    },
    "listing": {
     "name": "AT-TE All Terrain Tactical Enforcer",
@@ -375,11 +375,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "b0055a1689cc9dcb2d2a0b89c2945496d2687436fb71d0835c9d9949ca5522d9"
+    "sha256": "07097f39fdbdceb841346eabdf61a2cb6398ae7b29b7d38c927a16e0948f993c"
    },
    "battle": {
-    "sha256": "df72ff9b387afcbcd82723bb1ed4d0b142256b0248468a7bebd403e73544f63c",
-    "jsonSha256": "c58ddf08d7721f8cf1cf0e68a37a4c2872a48ce8691b2c026e907a75c257b94d"
+    "sha256": "91be647f55179ec853baec889f5dfc714a09b5b15e3966d4bb19740808dfa87f",
+    "jsonSha256": "db5fe719add73758512f790253666a84f8d922a4a99f8526e861ecc2d6ba6fe0"
    }
   },
   "av_7": {
@@ -511,9 +511,9 @@
   },
   "broadsword_mavr_rail": {
    "design": {
-    "sha256": "14d9e1a945665af21fd554847bbb789584f983550508d5ac73965e94ac2a1451",
-    "jsonSha256": "ed6cfd3dc2063f46705487cf4cbcb1ca05d9bbdf23472a5d31e1bfed37983186",
-    "blueprintSha256": "e89574c55dfc016ec35dd776851d1f2474ad610e52cd2dca87a23e3ad1424207"
+    "sha256": "5896d87530bd5088d6da7c16cc4afdf48a1c86e6b399eeb4747f285093c288e9",
+    "jsonSha256": "90169d9ba4de1c3c5cf1d3236b611dddba883b0bc3f64c20040e5d7f081e6eb8",
+    "blueprintSha256": "03f25b53d1540c8ce4ac14b1c4be3bdad2dff9ec61b344de5fc5fa36b80d812a"
    },
    "listing": {
     "name": "MAVr A7 Broadsword (Railcannon)",
@@ -524,11 +524,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "2674ecda8faad45a1324bac2cb77c734f0a432a7ccf55480cb5f5337fd0206e2"
+    "sha256": "d72b6b5a449cc413db71da7e50a20192e1f7765e9748173883f3b581b9482a97"
    },
    "battle": {
-    "sha256": "3907a04ed01049d0ba4f3e194e600db3d9de8b3a6e337e3fbb03febbc3743d82",
-    "jsonSha256": "cd2f6e49d1c9af01763fc8365b550588cd9c374abb40fea569a10da0d21e6db5"
+    "sha256": "bf109f62f632a9f0119b8e64a990e9d20b2c9a65d43f4e1ee8d0c40371b3d1b5",
+    "jsonSha256": "820021ec7767d18df80fa28d35c9b4e52389bc6e8270530015851b5fcd00e9b0"
    }
   },
   "btl_a4": {
@@ -1320,9 +1320,9 @@
   },
   "scythe_havr_rail": {
    "design": {
-    "sha256": "e16b08db76c04cb07082e2bea2f4d3fab68200d7cd69c57ce40aec7fb1abd142",
-    "jsonSha256": "3e90890ed95b8f1727c0204ac7c25abfee74ffa96fdb996b618ce027983abe7a",
-    "blueprintSha256": "b98fe5f3630611c37b051b96806fe84cdb563ade555dd36c94f1c232e09bd918"
+    "sha256": "a67d425e89da4707add0c24a1e5385a34bee9b593dadbcf5b25159250040064a",
+    "jsonSha256": "821bf971ba7d999b74edbd0e8912a364f560bc2c74fbd218c34f21ba2f3a1d5e",
+    "blueprintSha256": "59b71feb6beed1150c00bb77efe8d518b7da06ae822e2a5e964805ab7148f95d"
    },
    "listing": {
     "name": "HAVr A10 Scythe (Railcannon)",
@@ -1333,11 +1333,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "0f78edb94c1d83d122d7079d1a95b056234976d4e289a9b293231b99afbc674b"
+    "sha256": "ae77aa4540846016bdf291aa205d07cd75649b3e21dae3f0070fd1451e64e6bc"
    },
    "battle": {
-    "sha256": "0a049bb52f094d0bf6f497d5fd4c3bfc40aa627f06c4711a9eb76c11ebec6380",
-    "jsonSha256": "9694cc4daae95021cf4a6db71fbf8fd5c14e79a8f386c7d12b525bbef06e1f1a"
+    "sha256": "f428aeacf2bdc10944e86734d8ffe620d910dcc9b47a4deb432fc690104b785d",
+    "jsonSha256": "59a341a6928b62510aef347984360019f85c9ca9b3acbdc8c6347f3432f9bcce"
    }
   },
   "sentinel_lander": {
