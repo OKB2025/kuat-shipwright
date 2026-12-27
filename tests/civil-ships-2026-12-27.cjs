@@ -1,0 +1,29 @@
+'use strict';
+// 2026-12-27 (user「民間船も調べて複数種類作りゲーム内に組み込み…」「例えばミュニファスントの武装や装甲を無くしてコンテナを大量に吊るした高速輸送船などもあっていいかも」): docs/civil-ships-2026-12-27.md.
+// The faction 民間, a civilian design's trade, and the two container ships.
+const path=require('node:path'),fs=require('node:fs'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,R,data}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root),J=v=>JSON.parse(JSON.stringify(v));
+const design=k=>JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',k,'design.json.gz')))),KEYS=['container_transport','munificent_container'],holds=d=>d.parts.filter(p=>/貨物コンテナ/.test(p.label));
+
+test('a civilian design keeps its faction and its trade; no other design has a trade',()=>{
+ const base=()=>{const o=J(C.serialize(C.newShip({...C.HULLS.block,L:60,W:12,H:10},'x','corvette')));return o;};
+ for(const role of Object.keys(C.CIVIL_ROLES)){const o={...base(),faction:'civil',civil:role},s=C.deserialize(J(o)),q=J(C.serialize(s));assert.equal(q.faction,'civil');assert.equal(q.civil,role);assert.equal(C.cleanDesignBlueprint(q)?.civil,role,'also as a carried design');}
+ assert.equal(C.deserialize({...base(),faction:'civil',civil:'constructor'}).civil,undefined);assert.equal(C.deserialize({...base(),faction:'civil'}).civil,undefined);
+ assert.equal(C.deserialize({...base(),faction:'empire',civil:'tug'}).civil,undefined);assert.equal(C.deserialize({...base(),civil:'tug'}).civil,undefined);
+});
+
+test('the civilian examples are listed as such, and are no fighting side\'s own',()=>{
+ for(const k of KEYS){const l=data.blueprints[k].listing,row=data.designs[k];assert.equal(l.faction,'civil');assert.equal(l.civil,'container');assert.equal(row.faction,'civil');assert.equal(row.side,C.DESIGN_FACTIONS.civil);assert.ok(row.p.len>400);}
+ assert.equal(R.FACTIONS.civil,undefined,'a trade, not a side in a battle');
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),serves=/const voyServes = [^\n]*/.exec(app)[0];assert.equal(/civil/.test(serves),false,'お任せ takes what serves a side: a civilian ship is picked by hand');
+});
+
+test('the containers are real holds, part by part, made of nothing special',()=>{
+ for(const [k,n] of [['container_transport',158],['munificent_container',288]]){const d=design(k),h=holds(d);assert.equal(h.length,n,k);assert.ok(h.every(p=>p.k==='struct'&&p.zoneFill==='storage'));assert.ok(h.every(p=>d.zoneContents[C.ZONE_STRUCT_BASE+p.id]?.supply===.5),'half full');assert.ok(d.parts.every(p=>C.PARTS[p.k]),'kinds of the parts list only');}
+});
+
+test('the converted Munificent has no gun and no plating, and is faster than the warship with its load',()=>{
+ const d=design('munificent_container'),a=data.designs.munificent,b=data.designs.munificent_container;assert.equal(d.fits.length,0);assert.ok(d.parts.every(p=>!p.solidArmor&&!p.faceArmor));assert.equal(d.armor.cit,0);assert.equal(d.armor.hull,0);
+ assert.ok(b.p.accel>a.p.accel*1.2,`${b.p.accel} / ${a.p.accel}`);assert.ok(b.info.crew<a.info.crew*.3);assert.ok(b.info.cargo>5e5);
+ const w=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/munificent/design.json.gz'))));assert.ok(w.fits.length>30&&w.faction==='cis','the warship itself is as it was');
+});
