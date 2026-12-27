@@ -10,6 +10,7 @@
 | `victory_republic` | Victory-class Star Destroyer (Republic) | `victory` |
 | `arquitens_republic` | Arquitens-class Light Cruiser (Republic) | `arquitens_546` |
 | `dreadnaught_vwing` | 今のまま | 今ある共和国のドレッドノートに赤い帯だけ足した |
+| `provocator`、`proclamator` | 今のまま | 共和国艦にした 2 隻に赤い帯だけ足した（2026-12-28、ユーザー「赤い帯でマージ」） |
 
 帝国版は変えていない。アーキテンス級の設計は 546 型（399 m、帝国の指揮巡洋艦）しか無いので、その船体を使った。
 
@@ -17,7 +18,7 @@
 
 - `data/examples/manifest.json` の `variants` に、元の設計（`of`）、名前、陣営、塗装、帯だけを書く。設計ファイルと性能の記録（1 隻 6〜12 MB）は元の艦と同じものを読む。
 - `scripts/example-files.cjs --assemble` が `data/fleet.js` に書き、ゲームは読み込み時に元の艦の性能表を写す（`expandVariants`）。`blueprints[key].variant` は、Worker が設計を開いた後に `Core.applyVariant` で重ねる。質量や性能に関わるものは重ねない。
-- `of` の無い項目は、同じキーの作例に塗装と帯だけを重ねる（`dreadnaught_vwing`）。
+- `of` の無い項目は、同じキーの作例に塗装と帯だけを重ねる（`dreadnaught_vwing`、`provocator`、`proclamator`）。
 - 元の艦の設計や性能が変われば、共和国版も一緒に変わる。
 - 表のシャトルと揚陸艇（帝国のもの）は写さず、艦隊戦では共和国の機体が格納庫に入る。設計の中の想定搭載は元の艦と同じなので、公試では帝国の機体のまま。
 - インペレーター級の地上部隊は、帝国の車両の代わりにクローン兵 4 個連隊と AT-TE 20 両（項目の `ground`）。
