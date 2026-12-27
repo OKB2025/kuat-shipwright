@@ -16072,7 +16072,7 @@ function voyListed(faction, d) { if (!R.isCustomFaction(faction)) return false; 
 const voySaveKey = r => 'save:' + r.id + '-' + r.savedAt;
 function voyPlayerDesigns() { const live = new Set((voy.saves || []).map(voySaveKey)); return [...new Set(voy.designs.values())].filter(d => d.src === 'save' && d.saveId && !d.craft && !d.p?.cls?.ground/* 2026-12-27 a building on the ground is in no fleet */ && live.has(d.key)); }
 const voyPool = () => [...voyExampleDesigns(), ...voyPlayerDesigns()];
-const voyMoves = d => !(d.vehicle && d.p?.accel === 0);/* 2026-12-22 #178 a vehicle on wheels or legs is not chosen for a fleet by itself; every ship is, as before */
+const voyMoves = d => !((d.vehicle || d.p?.cls?.station) && d.p?.accel === 0);/* 2026-12-22 #178 a vehicle on wheels or legs is not chosen for a fleet by itself; 2026-12-27 nor a station that cannot leave its place (the Golan, whatever role the player gives it): it goes into a fleet by hand; every ship is, as before */
 // Prepare every saved design (once; the engine computes its profile) so that it can join lists and お任せ fleets; the
 // screens are drawn again when new ones are in. voy.poolGen changes with the pool (the generated enemy is made again).
 voy.poolGen = 0;
