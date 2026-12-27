@@ -78,7 +78,7 @@ function force(faction, n) { const out = [];while (n > 0) { const r = R.makeRegi
 const ship = (key, name, o = {}) => ({design: key, name, air: o.air || [], ground: o.ground || [], troops: 0, landers: []}), WLC = R.exampleCraftKeys.walker_landing_craft, troopShip = name => ship('procursator', name, {ground: force('empire', 8), air: [{craft: WLC, n: 4}]});
 function world(a, b, {st = station(), siege = {attacker: 0, fort: 1}, ...o} = {}) {
  const fleet = (l, n) => ({ctgs: l.length ? [{name: n, tgs: [{name: n + '群', ships: l}]}] : []}), keys = new Set([...a, ...b].map(s => s.design));
- return R.createWorld({region: 'kuat', seed: 7, designs: [...keys].map(k => k === 'gate' ? st : design(k)), siege, sides: [{faction: 'empire', ai: !!o.aiA}, {faction: 'cis', ai: !!o.aiB}], fleets: [fleet(a, '甲'), fleet(b, '乙')]});
+ return R.createWorld({region: 'kuat', seed: 7, ...('sensors' in o ? {sensors: o.sensors} : {}), designs: [...keys].map(k => k === 'gate' ? st : design(k)), siege, sides: [{faction: 'empire', ai: !!o.aiA}, {faction: 'cis', ai: !!o.aiB}], fleets: [fleet(a, '甲'), fleet(b, '乙')]});
 }
 const unit = (w, n) => [...w.units.values()].find(u => u.name === n), said = (w, re) => w.events.some(e => re.test(e.text)), settle = w => { for (const u of w.units.values()) delete u.warp;return w; };
 
@@ -120,6 +120,21 @@ test('in the battle nothing goes through it: ships and craft are held on it, rou
  const fly = shield => { const w = settle(world([ship('imperial2', 'I')], [ship('gate', '門'), ship('munificent', 'M')])), M = unit(w, 'M'), I = unit(w, 'I');R.step(w, 1);if (!shield) { w.skyShields[sys].down = {t: 0, why: 'station', id: '門'}; }I.order = {type: 'hold', fire: false};M.order = {type: 'hold', fire: false};I.pos = [6e4, 0, 0];
   M.pos = [30000, -90000, 0];M.velocity = [0, 0, 0];w.missiles = [{id: 'm1', sys, side: 0, from: I.id, target: M.id, n: 4, tt: 10, pos: [30000/* out of the station's own reach */, -5400, 0], vel: [0, -2600, 0], s: 2600, launchDir: [0, -1, 0], life: 60, traveled: 0, range: 1e6}];if (shield) { R.step(w, 1);return w.missiles.filter(m => m.id === 'm1').length; }R.step(w, 1);return w.missiles.filter(m => m.id === 'm1').length; };
  assert.equal(fly(true), 0);assert.equal(fly(false), 1);
+});
+test('the roles chosen for ships go for nothing that the shield keeps from them', () => {
+ const w = settle(world([ship('imperial2', 'I'), ship('imperial2', 'J')], [ship('gate', '門'), ship('munificent', 'M'), ship('munificent', 'N')], {sensors: false})), [I, J, M, N, G0] = ['I', 'J', 'M', 'N', '門'].map(n => unit(w, n)), sys = I.sys;
+ J.pos = [0, 0, 60000];I.pos = [40000, 0, 0];G0.p = {...G0.p, len: 100};M.pos = [40000, -9000, 0];M.hull = 1;M.shield = 0;N.pos = [60000, 0, 0];const us = R.systemUnits(w, sys);
+ assert.equal(R.huntTarget(w, us, I, J)?.id, N.id, 'the weak one is under the shield');w.skyShields[sys].down = {t: 0, why: 'station', id: G0.id};assert.equal(R.huntTarget(w, us, I, J)?.id, M.id);delete w.skyShields[sys].down;
+ // シージ takes the largest that it can fire at: not the greatest of all, under the shield, nor simply the one near by
+ const q = settle(world([ship('imperial2', 'I')], [ship('gate', '門'), ship('recusant', 'M'), ship('munificent', 'N'), ship('recusant', 'O')], {sensors: false})), at = {I: [40000, 0, 0], M: [40000, -8500, 0], N: [42000, 0, -1000], O: [47000, 0, 3500]}, a = unit(q, 'I');q.sides.forEach(s => { s.ai = false; });a.info = R.withDoctrine(a.info, {roles: ['siege']});unit(q, 'M').p = {...unit(q, 'M').p, len: 5000};
+ let aim = null;for (let i = 0; i < 40 && aim == null; i++) { for (const [n, p] of Object.entries(at)) { const u = unit(q, n);u.pos = p.slice();u.velocity = [0, 0, 0];if (n !== 'I') u.order = {type: 'hold', fire: false}; }R.step(q, .25);aim = a.firingAt; }
+ assert.equal(q.units.get(aim)?.name, 'O');
+});
+test('a ship that would come down itself does so only through a mouth it fits', () => {
+ const legs = {...plain(D.acclamator.p.landing)}, make = d => { const st = station({...RING, gate: {...RING.gate, d, rim: Array(48).fill(d / 2)}}), w = settle(world([ship('acclamator', 'A', {ground: force('republic', 6)})], [ship('gate', '門')], {st})), A = unit(w, 'A'), G0 = unit(w, '門');assert.ok(A.p.landing?.ok && legs.ok);
+  A.landers = [];A.sys = w.groups.get(A.group).sys = w.siege.sys;R.orderGate(w, G0.id, 'open');const s = w.skyShields[w.siege.sys];for (const g of s.gates) { g.ok = true;g.open = 1; }return {w, A, g: w.groups.get(A.group)}; };
+ const wide = make(900);assert.equal(R.skyShieldPasses(wide.w, wide.A.sys, {side: 0, kind: 'craft'}).ok, true);assert.equal(G.landingCheck(wide.w, wide.g.id).ok, true);const L = G.orderLanding(wide.w, wide.g.id, {live: true});assert.equal(L.ok, true, L.why);assert.ok(L.landing.b.sides[0].lift.craft.some(c => c.stand));
+ const small = make(200), c = G.landingCheck(small.w, small.g.id);assert.ok(!c.ok && c.why !== 'shield', c.why);
 });
 // ---------- the ground station among the examples ----------
 test('the station stays in the shield, is hit there, and its own missiles go out; before a battle too nothing goes through', () => {
