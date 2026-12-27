@@ -15170,7 +15170,8 @@ function tutRender(){
  if(!tut.on){box.hidden=true;return;}
  const s=TUT_STEPS[tut.i],done=!!s.done(),ready=!!ship?._geoProxy,last=tut.i===TUT_STEPS.length-1;
  box.hidden=false;box.classList.toggle('min',tut.min);box.classList.toggle('done',done&&!!s.auto);
- if(tut.min){box.innerHTML=`<button type="button" class="tut-pill" data-tut="max">チュートリアル ${tut.i+1}/${TUT_STEPS.length}・${esc(s.title)}${done&&s.auto?' ✓':''}</button>`;return;}
+ if(tut.min){/* folded: what to do now, and what the step cannot go on without */
+  box.innerHTML=helpPill('tut',`${tut.i+1}/${TUT_STEPS.length}`,s.title,done?'':s.auto&&ready?'画面をタップして置いてください。':'',done&&!!s.auto)+(s.extra&&s.extra.show()?`<button type="button" class="tut-pill tut-act" data-tut="extra">${esc(s.extra.label)}</button>`:'')+(done&&!last?'<button type="button" class="tut-pill tut-act" data-tut="next">次へ</button>':'');tutDecorate();return;}
  box.innerHTML=`<div class="tut-head"><span class="tut-kicker">チュートリアル · 簡素なISDを作る</span><span class="tut-no">${tut.i+1}/${TUT_STEPS.length}</span><button type="button" class="tut-ic" data-tut="min" aria-label="小さくする">－</button><button type="button" class="tut-ic" data-tut="close" aria-label="チュートリアルを終える">×</button></div>
  <ol class="tut-dots" aria-hidden="true">${TUT_STEPS.map((q,j)=>`<li class="${j<tut.i?'past':j===tut.i?'now':''}"></li>`).join('')}</ol>
  <h3>${esc(s.title)}</h3><p class="tut-text${tut.full?' full':''}" data-tut="text" title="タップで全文を表示">${T(s.text)}</p>${s.summary?tutSummary():''}
@@ -15179,7 +15180,7 @@ function tutRender(){
  tutDecorate();
 }
 function tutDecorate(){
- $$('.tut-focus').forEach(e=>e.classList.remove('tut-focus'));if(!tut.on||tut.min)return;
+ $$('.tut-focus').forEach(e=>e.classList.remove('tut-focus'));if(!tut.on)return;/* 2026-12-27 folded too: the box folds as the player begins */
  for(const f of TUT_STEPS[tut.i].focus||[]){const sel=typeof f==='function'?f():f;for(const e of $$(sel))e.classList.add('tut-focus');}
 }
 let tutLast='';
@@ -15415,6 +15416,7 @@ function padClose(e) { e.hidden = true; document.querySelector(`[aria-controls="
 const PAD_HOST = {
   context: padContext, scope: padScope, toast: m => toast(esc(m)),
   press(a, ctx, P, repeat) {
+    if (ctx !== 'title') helpOperate(document.activeElement);
     // Title: B closes an open panel (as Esc does), else steps back out of a sub-menu with its ← button.
     if (ctx === 'title' && a === 'cancel' && !document.getElementById('splash')) { if (repeat) return true; if (titleState.panel) { P.tapKey('Escape', 'Escape'); return true; } const back = $$('#titleMenu .tback').find(padVis); if (back) back.click(); return true; }
     if (ctx === 'pilot') {
@@ -15479,6 +15481,7 @@ const PAD_HOST = {
     return false;
   },
   analog(ax, btn, dt, ctx, P) {
+    if (ctx !== 'title' && Math.max(Math.abs(ax.moveX || 0), Math.abs(ax.moveY || 0), Math.abs(ax.lookX || 0), Math.abs(ax.lookY || 0)) > .3) helpOperate();
     if (ctx === 'pilot') {
       // Left stick = the touch stick (roll and pitch, same command); the pad lets go of it at rest so touch still works.
       const x = ax.moveX, y = -ax.moveY;
@@ -19374,10 +19377,16 @@ function vtutRender() {
  let box = $('#vtut');if (!box) { box = document.createElement('section'); box.id = 'vtut'; box.className = 'tut vtut'; box.setAttribute('aria-label', '航行のチュートリアル'); document.body.appendChild(box); }
  if (!vtut.on || !voy.w) { box.hidden = true; return; }
  const s = vtutList()[vtut.i], done = !!s.done(), N = vtutList().length, f = vtutFocusNow(), going = !!vtut.advAt;box.hidden = false;box.classList.toggle('min', vtut.min);
- if (vtut.min) { box.innerHTML = `<button type="button" class="tut-pill" data-vtut="max">${vtut.kicker ? '' : 'チュートリアル '}${vtut.i + 1}/${N}・${esc(s.title)}${done && (s.adv || s.act) ? ' ✓' : f?.hint ? ` ▶ ${esc(f.hint)}` : ''}</button>`; return; }
+ if (vtut.min) {/* folded: what to do now; a step that is only read, or one done that does not go on by itself, has 次へ beside it */
+  const ok = done && !!(s.adv || s.act), hint = ok ? '' : f?.hint || f?.wait || '', next = done && !s.last && !going;
+  if (!helpSame(box, ['min', vtut.kicker, vtut.i, s.title, ok, next, !!hint], 'em', hint)) box.innerHTML = helpPill('vtut', `${vtut.i + 1}/${N}`, s.title, hint, ok) + (next ? '<button type="button" class="tut-pill tut-act" data-vtut="next">次へ</button>' : '');
+  helpPlace();return;
+ }
+ box.style.top = '';
  // The line under the text: what to press now, what is awaited, or that it is done.
  const action = s.adv || s.act, state = action && done ? `<p class="tut-state ok">${going ? '✓ できました。次の手順へ進みます…' : '✓ できました。「次へ」で進みます。'}</p>` : f?.hint ? `<p class="tut-state go${f.info ? ' info' : ''}"><b>${esc(f.hint)}</b>${f.info ? '' : '（光っている所）'}</p>` : f?.wait ? `<p class="tut-state">${esc(f.wait)}</p>` : action ? '<p class="tut-state">画面で操作してください。</p>' : '';
- const nextOn = !action || done;
+ const nextOn = !action || done, told = action && done ? '' : f?.hint || f?.wait || '';
+ if (helpSame(box, ['open', vtut.kicker, !!vtut.steps, vtut.i, s.title, done, going, vtut.full, !!f?.hint, !!f?.info, !!told], f?.hint ? '.tut-state b' : '.tut-state', told)) return;
  box.innerHTML = `<div class="tut-head"><span class="tut-kicker">${esc(vtut.kicker || 'チュートリアル · 艦隊戦')}</span><span class="tut-no">${vtut.i + 1}/${N}</span><button type="button" class="tut-ic" data-vtut="min" aria-label="小さくする">－</button><button type="button" class="tut-ic" data-vtut="close" aria-label="${vtut.steps ? 'キャンペーンのメニュー' : 'チュートリアルを終える'}">×</button></div>
  <ol class="tut-dots" aria-hidden="true">${vtutList().map((q, j) => `<li class="${j < vtut.i ? 'past' : j === vtut.i ? 'now' : ''}"></li>`).join('')}</ol>
  <h3>${esc(s.title)}</h3><p class="tut-text${vtut.full ? ' full' : ''}" data-vtut="text" title="タップで全文を表示">${T(s.text)}</p>
@@ -19388,6 +19397,7 @@ function vtutRender() {
 // done moves on a moment later (one done already when the step opened waits for 次へ).
 function vtutTick() {
  if (!vtut.on) { clearInterval(vtut.timer); return; } if (!voy.w) { vtutStop(); return; }
+ if (vtut.min) helpPlace();
  const s = vtutList()[vtut.i], d = !!s.done();
  if (s.adv && d && !vtut.was && !vtut.advAt && vtut.i < vtutList().length - 1) vtut.advAt = performance.now() + 1100;
  if (!d) { vtut.was = false; vtut.advAt = 0; }
@@ -19485,6 +19495,42 @@ document.addEventListener('click', e => {
  else if (a === 'text') { vtut.full = !vtut.full; b.classList.toggle('full', vtut.full); }
  else if (a === 'auto') { try { vtutList()[vtut.i].auto?.(); } catch (err) { console.error(err); toast(String(err.message || err)); } vtut.last = ''; vtutRender(); }
 });
+
+// ---------- 2026-12-27 the help folds while the player operates ----------
+// User: 「操作する時にヘルプの窓が閉じて見やすくなるようにして」. The windows that explain (the two tutorials, the campaign's guide and its captions) lay over the field for as long as
+// the step lasted. Now the first touch, wheel turn, key or pad press outside them folds them to one line: the step's number and name and what to press now. The ring and the arrow
+// over what to press stay. The line is pressed to read the whole text again, which stays until the player operates again; a new step that comes while the box is folded does not
+// open it: its line flashes. What a step cannot do without (次へ, the extra button of the design tutorial) is beside the line. The ride to the ships has nothing to operate, so its captions stay.
+// docs/help-window-folds-2026-12-27.md
+const helpBox = t => !!t?.closest?.('#tut,#vtut,#campBox,#campSheet');
+function helpOperate(t) {
+ if (helpBox(t)) return;
+ if (vtut.on && !vtut.min) { vtut.min = true; vtutRender(); }
+ if (tut.on && !tut.min) { tut.min = true; tutRender(); }
+ const q = camp.talk;if (q && !q.min && !camp.fly) { q.min = camp.folded = true; campTalkShow(); }
+}
+// Only the words of what to do now have changed (a countdown changes them every second): they are put in place, so that a button being pressed is not taken away under the finger.
+function helpSame(box, state, sel, text) {
+ const key = state.join('|'), el = key === box._helpKey && text ? box.querySelector(sel) : null, was = box._helpText;box._helpKey = key;box._helpText = text;
+ if (!el) return false;if (was !== text) el.textContent = text;return true;
+}
+const helpSeen = {};
+function helpPill(kind, no, title, hint, ok) {
+ const k = no + title, now = performance.now();if (helpSeen[kind]?.k !== k) helpSeen[kind] = {k, t: now};// the flash of a new step runs on through the redraws of its line
+ const t = now - helpSeen[kind].t;
+ return `<button type="button" class="tut-pill" data-${kind}="max" aria-expanded="false"${t < 2400 ? ` style="--new:-${Math.round(t)}ms"` : ''}><i aria-hidden="true">?</i><span>${no}</span><b>${esc(title)}${ok ? ' ✓' : ''}</b>${hint ? `<em>${esc(hint)}</em>` : ''}</button>`;
+}
+// The line stands under the view's own card at the top left (its height differs from screen to screen), clear of the battle's status line.
+function helpPlace() {
+ const box = $('#vtut');if (!box || box.hidden || !vtut.min || box.classList.contains('vt-b')) return;let y = 0;
+ if (trial.on && !voy.orders) {
+  const a = box.getBoundingClientRect(), hit = q => q && q.width > 1 && q.height > 1 && q.left < a.right + 6 && q.right > a.left;
+  for (const s of ['.th-bar', '[data-sp="records"]', '[data-sp="hyper"]', '[data-th="records"]']) { const q = $('#trialHud ' + s)?.getBoundingClientRect(); if (hit(q) && q.top < Math.max(y + a.height + 8, 60)) y = Math.max(y, q.bottom + 6); }
+ }
+ const top = y ? Math.round(y) + 'px' : '';if (box.style.top !== top) box.style.top = top;
+}
+for (const k of ['pointerdown', 'wheel']) document.addEventListener(k, e => helpOperate(e.target), {capture: true, passive: true});
+document.addEventListener('keydown', e => { if (!['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key) && !e.target.matches?.('input,textarea,select')) helpOperate(e.target); }, true);
 
 // ---------- patrol (one ship, the trial flight) ----------
 async function voyPatrol(source) {
@@ -20300,10 +20346,11 @@ function campBox() {
 function campHush() { const q = camp.talk;camp.talk = null;const el = $('#campBox');if (el) el.hidden = true;q?.done(true);/* who waits for the lines goes on, and stops there if its world is gone */ }
 // Runs through the lines ([speaker, text]); at(i) is told of each as it comes up. Resolves when the last is closed or the rest is skipped.
 function campSay(lines, at, skip = 'とばす') {
- return new Promise(done => { camp.talk = {lines, i: 0, at, done, skip};campTalkShow(); });
+ return new Promise(done => { camp.folded = false;camp.talk = {lines, i: 0, at, done, skip};campTalkShow(); });
 }
 function campTalkShow() {
- const q = camp.talk, el = campBox();if (!q) { el.hidden = true; return; }const [who, text] = q.lines[q.i];el.hidden = false;try { q.at?.(q.i); } catch (e) { console.error(e); }
+ const q = camp.talk, el = campBox();if (!q) { el.hidden = true; return; }const [who, text] = q.lines[q.i];el.hidden = false;if (q.told !== q.i) { q.told = q.i; try { q.at?.(q.i); } catch (e) { console.error(e); } }
+ el.classList.toggle('min', !!q.min);if (q.min) { el.innerHTML = `<button type="button" class="tut-pill" data-camp-act="talk"><i aria-hidden="true">…</i><span>${q.i + 1}/${q.lines.length}</span><b>${esc(who)}</b></button><button type="button" class="tut-pill tut-act" data-camp-act="next">次へ</button>`; return; }
  el.innerHTML = `<p class="camp-who">${esc(who)}</p><p class="camp-line">${T(text)}</p><div class="camp-foot"><span>${q.i + 1}/${q.lines.length}</span><button type="button" class="btn sm ghost" data-camp-act="menu">メニュー</button>${q.i < q.lines.length - 1 ? `<button type="button" class="btn sm ghost" data-camp-act="skip">${q.skip}</button>` : ''}<button type="button" class="btn sm primary" data-camp-act="next">次へ</button></div>`;
 }
 function campTalkNext(all) { const q = camp.talk;if (!q) return;if (all || q.i >= q.lines.length - 1) { campHush(); q.done(!!all); return; }q.i++;campTalkShow(); }
@@ -20347,7 +20394,7 @@ function campUntil(f, most) { const t0 = Date.now();return new Promise(done => {
 async function campNext(stage) { if (!voy.w?.campaign) return;camp.stage = stage;voy.w.campaign.stage = stage;await CAMP_STAGES[stage](voy.w); }
 
 // ---- the guide's box with a stage's own steps ----
-function campGuide(kicker, steps) { vtutStop();Object.assign(vtut, {on: true, steps, kicker, min: false, armed: true, pos: '', foeSys: voy.w.campaign.field});vtutGo(0);clearInterval(vtut.timer);vtut.timer = setInterval(vtutTick, 300);vtutHiStart(); }
+function campGuide(kicker, steps) { vtutStop();Object.assign(vtut, {on: true, steps, kicker, min: !!camp.folded/* the captions before it were folded: the player is at the controls */, armed: true, pos: '', foeSys: voy.w.campaign.field});vtutGo(0);clearInterval(vtut.timer);vtut.timer = setInterval(vtutTick, 300);vtutHiStart(); }
 
 // ---- 操艦とハイパードライブ (PLAN-019) ----
 async function campHelm(w) {
@@ -20451,14 +20498,14 @@ function campResult() {
 }
 document.addEventListener('click', e => {
  const b = e.target.closest('[data-camp-act]');if (!b || !voy.camp) return;const a = b.dataset.campAct;
- if (a === 'next') campTalkNext();else if (a === 'skip') campTalkNext(true);else if (a === 'menu') campMenu();
+ if (a === 'next') { if (camp.talk) camp.talk.min = camp.folded = false; campTalkNext(); }/* the next line is shown whole */ else if (a === 'talk') { if (camp.talk) { camp.talk.min = camp.folded = false; campTalkShow(); } } else if (a === 'skip') campTalkNext(true);else if (a === 'menu') campMenu();
  else if (a === 'back') { campSheet(null); if (campHelming()) trial.paused = !!camp.paused; if (!voy.w?.result && !(camp.ready && !voy.w?.exercise)) voy.speed = camp.held ?? 1; if (voy3D()) voySpectateHudUpdate(true); }
  else if (a === 'look') { campSheet(null); if (voy3D()) voyOrdersClose(); campBar(); }
  else if (a === 'quit') campLeave();
  else if (a === 'again') { const {slot, st, stage} = camp; campLeave(false); campOpen(slot, st, stage); }
 });
 // After the result, over the field: the way back to it.
-function campBar() { const el = campBox();el.hidden = false;el.innerHTML = '<div class="camp-foot"><span>演習は終わりました</span><button type="button" class="btn sm primary" data-camp-act="menu">メニュー</button></div>'; }
+function campBar() { const el = campBox();el.hidden = false;el.classList.remove('min');el.innerHTML = '<div class="camp-foot"><span>演習は終わりました</span><button type="button" class="btn sm primary" data-camp-act="menu">メニュー</button></div>'; }
 // ---- the lines ----
 const CAMP_LINES = {
  arrive: [
