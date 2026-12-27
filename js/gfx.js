@@ -1359,6 +1359,21 @@ vec4 ring(vec3 rp,float dist){
  vec3 metal=mix(vec3(0.42,0.44,0.47),vec3(0.62,0.62,0.6),step(0.5,h3(vec3(floor(ang*720.0/6.2831853),floor(u*6.0),3.0))));
  float dots=step(0.93,h3(vec3(floor(ang*9000.0/6.2831853),floor(u*30.0),1.0)))*track*(1.0-smoothstep(segL*0.01,segL*0.05,foot))+track*0.06;
  return vec4(metal*lit*uSunCol+vec3(1.0,0.82,0.55)*dots*(shadow?1.0:0.35),a);}
+#ifdef PNEAR
+// 2026-12-27 What is seen of the world from low over it, through the mouth of a shield gate (drawPlanet, near): coasts, relief and small cloud a few kilometres across, which the globe's own pattern does not hold. Only in a picture with a planetary shield; gone where a pixel is as wide as they are.
+vec3 closeUp(vec3 n,vec3 col,float foot,float sun,float day){
+ float k=1.0-smoothstep(500.0,3000.0,foot);if(k<=0.0)return col;
+ vec3 q=n*uR/PNEAR,w=vec3(vn(q*0.7),vn(q*0.7+vec3(7.3)),vn(q*0.7+vec3(13.1)))-0.5,lit=vec3(0.04)+uSunCol*(1.1*max(0.0,sun));lit*=day;
+ vec3 s=q*0.55+w*0.9;float land=0.55*vn(s)+0.28*vn(s*2.3+vec3(3.1))+0.17*vn(s*5.1+vec3(8.7)),hill=0.6*vn(q*3.1+w*2.0)+0.4*vn(q*7.3+vec3(5.0));
+ vec3 g=col*(0.62+0.76*hill);
+#if PK==1||PK==2||PK==7||PK==8
+ float t=mix(0.27,0.60,smoothstep(0.42,0.80,vn(q*0.16+vec3(31.0)))),sea=smoothstep(t,t+0.012,land),shelf=1.0-smoothstep(t+0.01,t+0.09,land);g=mix(g,mix(vec3(0.020,0.155,0.280),vec3(0.07,0.40,0.42),shelf*shelf)*lit*(0.8+0.4*hill),sea);
+#endif
+#if PK!=5&&PK!=9
+ vec3 c=q*1.15+w*2.3+vec3(21.0);float cl=0.5*vn(c)+0.27*vn(c*2.1+vec3(1.7))+0.15*vn(c*4.4+vec3(6.1))+0.08*vn(c*9.0);float e=mix(0.60,0.40,smoothstep(0.30,0.75,vn(q*0.21+w*0.5+vec3(17.0))));cl=smoothstep(e,e+0.22,cl);g=mix(g,vec3(1.30,1.36,1.42)*lit*(0.70+0.30*cl),cl*0.92);
+#endif
+ return mix(col,g,k);}
+#endif
 void main(){
  vec4 a=uInv*vec4(vP,-1.0,1.0),b=uInv*vec4(vP,1.0,1.0);vec3 rd=normalize(b.xyz/b.w-a.xyz/a.w);
  vec3 o=(uEye-uPC)/uR;float B=dot(o,rd),Cc=dot(o,o)-1.0,h=B*B-Cc;
@@ -1401,6 +1416,9 @@ void main(){
   vec3 col=lava(n,sun,day);
 #else
   vec3 col=barren(n,sun);
+#endif
+#ifdef PNEAR
+  col=closeUp(n,col,foot,sun,day);
 #endif
   float haze=pow(1.0-view,3.0);
   vec3 air=mix(vec3(0.05,0.07,0.13),airCol()*uSunCol*0.95,day);col=mix(col,air,haze*0.75*airK());
@@ -2644,7 +2662,7 @@ class Renderer {
     const e = m.eye;
     if (sky) this.drawStars(m, sky);
     else if (!opt.sky && !opt.noStars && !opt.hyper) this.drawPoints('stars', m, [e[0], e[1], e[2]], this.cam.r * 6 + 3000, 1, true);
-    this.planetLight = !!opt.planet; if (opt.planet || opt.bodies?.length) { const eye = m.eye, far = q => Math.hypot(q.center[0] - eye[0], q.center[1] - eye[1], q.center[2] - eye[2]) - q.radius; for (const q of [...(opt.planet ? [opt.planet] : []), ...(opt.bodies || [])].sort((a, b) => far(b) - far(a))) this.drawPlanet(m, q); if (opt.planet?.yard) this.drawYard(m, opt.planet); }/* 2026-12-04 the scene's moons and a moon's primary drawn as the planet is, the farthest first */ if (opt.skyShield) this.drawSkyShield(m, opt.skyShield);/* 2026-12-27 */ if (opt.hyper) this.drawHyper(m, opt.hyper);
+    this.planetLight = !!opt.planet; if (opt.planet || opt.bodies?.length) { const eye = m.eye, far = q => Math.hypot(q.center[0] - eye[0], q.center[1] - eye[1], q.center[2] - eye[2]) - q.radius; for (const q of [...(opt.planet ? [opt.planet] : []), ...(opt.bodies || [])].sort((a, b) => far(b) - far(a))) this.drawPlanet(m, q, !!opt.skyShield && q === opt.planet); if (opt.planet?.yard) this.drawYard(m, opt.planet); }/* 2026-12-04 the scene's moons and a moon's primary drawn as the planet is, the farthest first */ if (opt.skyShield) this.drawSkyShield(m, opt.skyShield);/* 2026-12-27 */ if (opt.hyper) this.drawHyper(m, opt.hyper);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     if(opt.fleet){this.drawFleet(m,opt);this.shTile=null;if(gl.isContextLost())return false;this._lastDrawOptions=opt;return true;}
@@ -2821,12 +2839,12 @@ class Renderer {
     gl.uniform4fv(u('uG'), g); gl.uniform3fv(u('uN'), N); gl.uniform4fv(u('uS'), S); gl.uniform4fv(u('uX'), X); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform1f(p.u.uK, q.k); gl.uniform1f(p.u.uT, (q.t || 0) % 3600);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(p.a.aP);
   }
-  drawPlanet(m, planet) {
+  drawPlanet(m, planet, near) {
     const gl = this.gl;
     // v22 a program per kind of world, compiled the first time that kind is drawn
-    const pk = Math.max(0, Math.min(9, Math.round(planet.kind || 0)));this.pplanets = this.pplanets || {};
-    if (this.pplanets[pk] === undefined) { try { this.pplanets[pk] = compile(gl, VS_BG, (this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define PDERIV\n' : '') + '#define PK ' + pk + '\n' + FS_PLANET); } catch (e) { console.error(e); this.pplanets[pk] = null; } }
-    const p = this.pplanets[pk]; if (!p) return;
+    const pk = Math.max(0, Math.min(9, Math.round(planet.kind || 0))), key = pk + (near && pk && pk !== 3 ? 'n' : '');this.pplanets = this.pplanets || {};/* near: with the small patterns of closeUp */
+    if (this.pplanets[key] === undefined) { try { this.pplanets[key] = compile(gl, VS_BG, (this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define PDERIV\n' : '') + '#define PK ' + pk + '\n' + (key !== String(pk) ? '#define PNEAR 9000.0\n' : '') + FS_PLANET); } catch (e) { console.error(e); this.pplanets[key] = null; } }
+    const p = this.pplanets[key]; if (!p) return;
     const inv = M4.inv(m.VP); if (!inv) return;
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(p.p);
