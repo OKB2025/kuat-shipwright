@@ -19,7 +19,7 @@ test('every vehicle with a ground record has its battle record, of its present d
  for (const [k, e] of E) {
   const raw = fs.readFileSync(path.join(root, 'data/examples', k, 'battle.json.gz')), text = zlib.gunzipSync(raw).toString(), rec = JSON.parse(text), sha = b => crypto.createHash('sha256').update(b).digest('hex');
   assert.equal(e.battle.sha256, sha(raw));assert.equal(e.battle.jsonSha256, sha(text));assert.ok(raw.length < 3e6/* 2026-12-27 the finely built vehicles; the page fetches those of the battle at hand only */, `${k}: ${raw.length} bytes`);assert.equal(rec.format + rec.v, 'ks-vehicle-battle1');assert.equal(rec.key, k);
-  assert.equal(rec.modelKey, C.profileModelKey(C.storedKinds(rec)))/* 2026-12-27 over the part kinds there were when it was made: the shell magazine changes nothing in a design without one */;assert.equal(rec.blueprintSha256, JSON.parse(fs.readFileSync(path.join(root, 'data/examples', k, 'ground.json'), 'utf8')).blueprintSha256);
+  assert.equal(rec.modelKey, C.profileModelKey(C.storedKinds(rec))/* 2026-12-27 (old: the key over every kind): guns were added to the list since the records were made, and a record stays good over the kinds it names, as in part-kinds-2026-12-23 */);assert.equal(rec.blueprintSha256, JSON.parse(fs.readFileSync(path.join(root, 'data/examples', k, 'ground.json'), 'utf8')).blueprintSha256);
   if (!KEYS.includes(k)) continue;const p = on.bodies[k], own = G.vehicleProfile(k === 'at_at' ? 'atat' : 'atst');assert.equal(own.ref, k);assert.equal(p.legs.length, own.legs);assert.deepEqual(plain(p.guns.map(g => g.length)), plain(own.weapons.map(w => w.count)));
  }
 });

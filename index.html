@@ -314,6 +314,37 @@ input[type=range] { width: 100%; accent-color: var(--accent); min-width: 0; }
 .saves li > div { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .saves li b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .saves li span { font-size: 11.5px; color: var(--muted); }
+/* 2026-12-27 the design lists fold by kind and faction (js/app.js foldHTML) */
+.dfold { border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); margin: 6px 0 0; }
+.dfold > summary { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 4px 12px; cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.dfold > summary::-webkit-details-marker { display: none; }
+.dfold > summary::before { content: ""; flex: 0 0 auto; width: 7px; height: 7px; margin: 0 4px 0 2px; border: solid var(--cyan); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.dfold[open] > summary::before { transform: rotate(45deg) translate(-2px, -2px); }
+.dfold > summary b { font-size: 14px; flex: 0 1 auto; }
+.dfold > summary small { font-size: 11.5px; color: var(--muted); flex: 0 0 auto; }
+.fold-n { flex: 0 0 auto; margin-left: auto; min-width: 26px; padding: 2px 7px; border-radius: 10px; text-align: center; font: 12px var(--font-mono); color: var(--muted); background: var(--raise); }
+.fold-on { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--accent); }
+.fold-on i { font-style: normal; margin-right: 5px; }
+.fold-on + .fold-n { margin-left: 0; }
+.dfold[open] > summary .fold-on { display: none; }
+.dfold[open] > summary > .fold-n { margin-left: auto; }
+.fold-in { padding: 0 8px 9px; }
+.fold-in > .dfold { background: var(--panel); }
+.fold-in .ref-grid { margin: 4px 0 0; }
+.fold-in .saves { margin-top: 4px; }
+.ref-grid .btn[aria-current="true"], .saves li[aria-current="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.fold-pick { position: relative; display: inline-block; max-width: 100%; min-width: 0; }
+.fold-pick.fold-pick > select { width: 100%; max-width: 100%; margin: 0; }
+.fleet-add .fold-pick { display: block; margin: 5px 0 10px; }
+.th-spawn-row .fold-pick { flex: 1; } .voy-add .fold-pick { flex: 1 1 230px; } .vo-sq .fold-pick { flex: 1 1 200px; } .fac-craft .fold-pick { max-width: 46%; }
+.fold-hit { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; }
+select:disabled + .fold-hit { cursor: default; }
+.fold-sheet { position: fixed; inset: 0; z-index: 390; }
+.fold-back { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); }
+.fold-sheet > section { position: absolute; left: 0; right: 0; bottom: 0; max-height: 88%; display: flex; flex-direction: column; outline: none; color: var(--fg); background: var(--panel); border: 1px solid var(--line-2); border-radius: 14px 14px 0 0; padding: 12px max(14px, var(--sa-right, 0px)) calc(12px + var(--sa-bottom, 0px)) max(14px, var(--sa-left, 0px)); }
+.fold-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-top: 8px; }
+.fold-list .btn { min-height: 44px; }
+@container ks (min-width: 760px) { .fold-sheet > section { left: 50%; right: auto; bottom: auto; top: 50%; transform: translate(-50%, -50%); width: 560px; max-height: 86%; border-radius: 14px; } }
 .saves li.muted { justify-content: center; font-size: 12.5px; }
 .iorow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .file-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
@@ -999,7 +1030,7 @@ html[lang="en"] .th-sw{font-size:9px;letter-spacing:-.04em}
 .vs-card h3{margin:0;font:600 15px var(--font-display);letter-spacing:.06em}.vs-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.vs-head span{font-size:11px;color:var(--muted)}
 .vs-where{margin:0;font-size:12.5px}.vs-sub{margin:0;font-size:11px;color:var(--hud-dim)}.vs-sub.bad{color:#ffb29e}.vs-card p{margin:0}.vs-card .foe{color:#ffb29e;font-size:12px}
 .vs-hint{margin:0;font-size:12px;color:#ffd59a;background:rgba(255,160,60,.1);border:1px solid rgba(255,184,90,.4);border-radius:8px;padding:5px 8px;display:flex;gap:8px;align-items:center;justify-content:space-between}
-.vs-acts{display:flex;flex-wrap:wrap;gap:5px}.vs-acts .btn.on{border-color:var(--cyan);color:var(--cyan);background:var(--cyan-soft)}
+.vs-acts{display:flex;flex-wrap:wrap;gap:5px}.vs-acts .vs-n{align-self:center;min-width:3.2em;text-align:center;font-variant-numeric:tabular-nums}.vs-acts .btn.on{border-color:var(--cyan);color:var(--cyan);background:var(--cyan-soft)}
 .vs-ships,.vs-send,.vs-list ul{list-style:none;margin:0;padding:0;display:grid;gap:3px}
 .vs-ships li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 8px;align-items:center;font-size:12px}.vs-ships li small{grid-column:1/-1;color:var(--hud-dim);font-size:10.5px}.vs-ships label{display:flex;gap:6px;align-items:center;min-width:0}.vs-ships b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vs-send li{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:12px}.vs-send li small{color:var(--hud-dim);font-size:10.5px;display:block}
@@ -1066,6 +1097,16 @@ html[lang="en"] .th-sw{font-size:9px;letter-spacing:-.04em}
 
 .vtut{position:fixed;z-index:58;left:max(12px,var(--sa-left,0px));top:max(58px,calc(var(--sa-top,0px) + 50px));width:min(340px,calc(100% - 24px));max-height:calc(100% - 150px)}
 .vtut.min{width:auto}
+.camp-slots{list-style:none;margin:0;padding:0;display:grid;gap:8px}.camp-slots li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;border:1px solid var(--line-2);border-radius:10px;padding:8px 10px}.camp-slots li>div:first-child{display:grid;gap:2px;min-width:0}.camp-slots small{color:var(--muted)}.camp-slots .note{margin:0;flex-basis:100%}
+.camp-acts,.camp-again{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.camp-again{flex-basis:100%;font-size:12px}
+.camp-plan li{opacity:.6}.camp-plan li.on{opacity:1;font-weight:600}.camp-plan small{margin-left:8px;font-weight:400}
+.camp-box{position:fixed;z-index:59;left:50%;bottom:max(18px,calc(var(--sa-bottom,0px) + 12px));transform:translateX(-50%);box-sizing:border-box;width:min(640px,calc(100% - 24px));background:var(--hud-bg);border:1px solid var(--hud-line);border-left:3px solid var(--accent);border-radius:10px;padding:10px 14px;display:grid;gap:6px;color:var(--hud-fg);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.camp-box[hidden],.camp-sheet[hidden]{display:none!important}.camp-who{margin:0;font:600 12px var(--font-ui);letter-spacing:.06em;color:var(--accent)}.camp-line{margin:0;font-size:15px;line-height:1.7}.camp-line b{color:var(--accent)}
+.camp-foot{display:flex;gap:6px;align-items:center;justify-content:flex-end}.camp-foot span{flex:1;font:12px var(--font-mono);color:var(--hud-dim)}
+.camp-sheet{position:fixed;z-index:60}
+body.camp-fly #trialHud{visibility:hidden}
+body::after{content:"";position:fixed;inset:0;z-index:55;background:#000;opacity:0;pointer-events:none;transition:opacity .8s}body.camp-dark::after{opacity:1}
+@container ks (orientation:landscape) and (max-height:500px){.camp-box{padding:7px 10px;gap:4px;width:min(560px,calc(100% - 24px))}.camp-line{font-size:13px;line-height:1.55}}
 .vtut .tut-text.full{display:block!important;-webkit-line-clamp:unset;overflow:visible}
 /* v22.3 where to press: a ring and an arrow with a label over the control (or map mark) the step wants, the rest
    dimmed a little; info marks in cyan and undimmed. The box moves to a free corner when it would cover the mark. */
@@ -1445,7 +1486,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
         <!-- v13 PLAN-018 Two branches at the top: the sandbox (missions and design, free of campaign rules) and the campaign. -->
         <div class="tmenu-group" data-tgroup="top">
           <button type="button" class="tmenu tbig" data-title-mode="sandbox" disabled><b>サンドボックス</b><span>自由に設計し、艦隊を編成して戦う（任務・設計）</span></button>
-          <button type="button" class="tmenu tbig" data-title-mode="campaign" disabled><b>キャンペーン</b><span>24 BBY、司法軍の実験任務群から始まる物語（準備中）</span></button>
+          <button type="button" class="tmenu tbig" data-title-mode="campaign" disabled><b>キャンペーン</b><span>24 BBY、司法軍の実験任務群から始まる物語（最初の3段階）</span></button>
         </div>
         <div class="tmenu-group" data-tgroup="sandbox" hidden>
           <button type="button" class="tmenu tback" data-title-mode="top"><b>← サンドボックス</b><span>メニューに戻る</span></button>
@@ -1455,14 +1496,14 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
         </div>
         <div class="tmenu-group" data-tgroup="campaign" hidden>
           <button type="button" class="tmenu tback" data-title-mode="top"><b>← キャンペーン</b><span>メニューに戻る</span></button>
-          <button type="button" class="tmenu" data-camp="new" disabled><b>初めから</b><span>新しいキャンペーンを始める（準備中）</span></button>
+          <button type="button" class="tmenu" data-camp="new" disabled><b>初めから</b><span>新しいキャンペーンを始める</span></button>
           <button type="button" class="tmenu" data-camp="continue" disabled><b>続きから</b><span id="campSaved">保存されたキャンペーンはありません</span></button>
         </div>
         <div class="tmenu-group" data-tgroup="design" hidden>
           <button type="button" class="tmenu tback" data-title-mode="sandbox"><b>← 設計</b><span>メニューに戻る</span></button>
           <button type="button" class="tmenu" data-title="continue" disabled><b>途中から設計</b><span id="titleDraft">保存された下書きを確認中…</span></button>
           <button type="button" class="tmenu" data-title="new" disabled><b>新規設計</b><span>艦種と船体の型・全長を決めて始める</span></button>
-          <button type="button" class="tmenu" data-title="vehicle" disabled><b>車両設計</b><span>リパルサー・ウォーカー・装輪の車両を構造物と内装で組む（全長 1.5〜300 m）</span></button>
+          <button type="button" class="tmenu" data-title="vehicle" disabled><b>車両設計</b><span>リパルサー・ウォーカー・装輪の車両を構造物と内装で組む（全長 1.5〜600 m）</span></button>
           <button type="button" class="tmenu" data-title="load" disabled><b>設計図を読み込む</b><span>保存した設計・ファイル・配置見本から開く</span></button>
           <button type="button" class="tmenu" data-tut="start" disabled><b>チュートリアル</b><span>ごく簡素なインペリアル級を順番に作って操作を覚える</span></button>
         </div>
@@ -1484,7 +1525,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
       <p class="title-status" id="preloadStatus" role="status" aria-live="polite" hidden></p>
       <button type="button" class="title-credit title-land" data-landscape>全画面・横向きにする</button>
       <button type="button" class="title-credit ks-rot-only" data-rotflip>画面の向きを反転</button>
-      <button type="button" class="title-credit title-snd" data-title-sound><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>音の設定</button>
+      <button type="button" class="title-credit title-snd" data-title-sound><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>設定</button>
       <button type="button" class="title-credit" data-title-credits>使用素材とライセンス</button>
     </footer>
   </div>
@@ -1502,7 +1543,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
       <button type="button" class="icon-btn" id="btnDock" aria-pressed="false" aria-label="操作パネルを隠す" title="操作パネルを隠す"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
       <button type="button" class="icon-btn" id="btnUndo" aria-label="元に戻す" title="元に戻す"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
       <button type="button" class="icon-btn" id="btnRedo" aria-label="やり直す" title="やり直す"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
-      <button type="button" class="icon-btn snd-btn" data-sound-toggle aria-pressed="false" aria-label="音を切る" title="音の入・切（設定はタイトルの「音の設定」）"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="snd-wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="snd-x" d="M16 9l5 6M21 9l-5 6"/></svg></button>
+      <button type="button" class="icon-btn snd-btn" data-sound-toggle aria-pressed="false" aria-label="音を切る" title="音の入・切（設定はタイトルの「設定」）"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="snd-wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="snd-x" d="M16 9l5 6M21 9l-5 6"/></svg></button>
       <button type="button" class="icon-btn" id="btnShot" aria-label="スクリーンショット表示（操作表示を隠す）" title="スクリーンショット表示：操作表示を隠して3D表示だけにします（H）" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
       
       <button type="button" class="btn-ghost" id="btnHome" title="タイトルメニューに戻る">メニュー</button>
@@ -1579,12 +1620,12 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
       <h3>艦名</h3>
       <div class="namefield"><input id="nameInput" maxlength="40" autocomplete="off"><button type="button" class="btn primary" id="btnSave">保存</button></div>
       <p class="note" id="saveWhere">保存先を確認中…</p>
-      <ul class="saves" id="saves"></ul>
+      <div id="saves"></div>
     </section>
     <section>
       <h3>作例艦</h3>
       <p class="note" id="exampleWhere">この端末に保存済み 0</p>
-      <ul class="saves" id="exampleSaves"></ul>
+      <div id="exampleSaves"></div>
     </section>
     <section>
       <h3>書き出しと読み込み</h3>
@@ -1665,15 +1706,16 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
       <p class="src" data-credit="craft">小型機の作例の実測に使用した3Dモデル（形状を計測して機体・構造物・区画を組み立て直したもので、モデルのメッシュは含みません）：<a href="https://sketchfab.com/3d-models/star-wars-x-wing-a93f607a94d747568371b8910a81fb12" target="_blank" rel="noopener">Star Wars: X-Wing</a> — <a href="https://sketchfab.com/DanielAndersson" target="_blank" rel="noopener">Daniel</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）、<a href="https://sketchfab.com/3d-models/z-95-headhunter-9b1fe5c56ca44d3da632235f7599abc5" target="_blank" rel="noopener">Z-95 Headhunter</a> — <a href="https://sketchfab.com/A308" target="_blank" rel="noopener">A308 Digital</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）、<a href="https://sketchfab.com/3d-models/star-wars-tieln-fighter-79d9403f15334c129ea5454daffe6b5c" target="_blank" rel="noopener">Star Wars: TIE/ln Fighter</a> — <a href="https://sketchfab.com/DanielAndersson" target="_blank" rel="noopener">Daniel</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）、<a href="https://sketchfab.com/3d-models/star-wars-tiein-interceptor-80171ec2930b4949836bcf24d9694c41" target="_blank" rel="noopener">Star Wars: TIE/in Interceptor</a> — <a href="https://sketchfab.com/DanielAndersson" target="_blank" rel="noopener">Daniel</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）、<a href="https://sketchfab.com/3d-models/star-wars-tiesa-bomber-03c30934651e4f5798b67e74049ec6bc" target="_blank" rel="noopener">Star Wars: TIE/sa Bomber</a> — <a href="https://sketchfab.com/DanielAndersson" target="_blank" rel="noopener">Daniel</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）、<a href="https://sketchfab.com/3d-models/btl-b-y-wing-102aab8967174476b264d69e979f9d70" target="_blank" rel="noopener">BTL-B Y-Wing</a> — <a href="https://sketchfab.com/A308" target="_blank" rel="noopener">A308 Digital</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）、<a href="https://sketchfab.com/3d-models/vulture-droid-5542f951834e4032b229ebdee12d3310" target="_blank" rel="noopener">Vulture Droid</a> — <a href="https://sketchfab.com/DrEgguin" target="_blank" rel="noopener">DrEgguin</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）、<a href="https://sketchfab.com/3d-models/hyena-bomber-738ab8a1279740b48d88b960459c41a8" target="_blank" rel="noopener">Hyena Bomber</a> — <a href="https://sketchfab.com/Dakata_123" target="_blank" rel="noopener">Dakata_123</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）、<a href="https://sketchfab.com/3d-models/republic-v-wing-starfighter-0289dfef03054f099643150678ec830e" target="_blank" rel="noopener">Republic V-wing Starfighter</a> — <a href="https://sketchfab.com/DrEgguin" target="_blank" rel="noopener">DrEgguin</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）、<a href="https://sketchfab.com/3d-models/arc-170-starfighter-b9407262cdf34d37b0720ca6b70469be" target="_blank" rel="noopener">ARC-170 Starfighter</a> — <a href="https://sketchfab.com/DrEgguin" target="_blank" rel="noopener">DrEgguin</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）、<a href="https://sketchfab.com/3d-models/v-19-torrent-starfighter-67804739c036405faea16120d31bc65a" target="_blank" rel="noopener">V-19 Torrent Starfighter</a> — <a href="https://sketchfab.com/A308" target="_blank" rel="noopener">A308 Digital</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）。</p>
       <p class="src" data-credit="surface-machinery-fractalsponge">装甲板・機材構造面の外観参考：<a href="https://fractalsponge.net/imperator-class-star-destroyer-redux/" target="_blank" rel="noopener" translate="no">Imperator-class Star Destroyer Redux</a> — <a href="https://fractalsponge.net/" target="_blank" rel="noopener" translate="no">Fractalsponge</a>。<span>甲板・外板・艦橋・側面トレンチの拡大画像を参考に、装甲板の継ぎ目と浅い段差、大小の機器状の凹凸、張り出しと発光点を手続き生成しています。</span></p>
       <p class="src" data-credit="surface-equipment">機材搭載面の外観参考：<a href="https://sketchfab.com/3d-models/star-wars-imperial-ii-star-destroyer-b8bd2d35f7604670ab85242c06c6d280" target="_blank" rel="noopener" translate="no">Star Wars: Imperial II Star Destroyer</a> — <a href="https://sketchfab.com/DanielAndersson" target="_blank" rel="noopener" translate="no">Daniel</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>). <span>トレンチと構造物外面の機器の配置を参考に、面に沿うローポリの凹凸と発光点を手続き生成しています。</span> <span>この機能に艦全体の参照メッシュやテクスチャは同梱していません。</span></p>
-      <p class="src" data-credit="ground-vehicles-fractalsponge">地上車両の設計の参考：<a href="https://fractalsponge.net/" target="_blank" rel="noopener" translate="no">Fractalsponge</a> — <span translate="no">Ansel Hsiao</span>. <span>車両モード用に配布する地上車両の設計（MAVr A7 ブロードソード、HAVw A6 ジャガーノート、AT-SP など）は、作者の許可を得て、サイトに掲載された画像をもとに作っています。</span> <span>サイトの画像や3Dモデルは含みません。</span></p>
+      <p class="src" data-credit="ground-vehicles-fractalsponge">地上車両と艦の設計の参考：<a href="https://fractalsponge.net/" target="_blank" rel="noopener" translate="no">Fractalsponge</a> — <span translate="no">Ansel Hsiao</span>. <span>車両モード用に配布する地上車両の設計（MAVr A7 ブロードソード、HAVw A6 ジャガーノート、AT-SP など）は、作者の許可を得て、サイトに掲載された画像をもとに作っています。</span> <span>レイダー II 級、ヴィジル級、マローダー級のコルベット、ネビュロンB護衛フリゲート（帝国版）と、シータ級など一部のシャトルとガンシップの設計も、作者の許可を得て、サイトに掲載された画像をもとに作っています。</span> <span>サイトの画像や3Dモデルは含みません。</span></p>
+      <p class="src" data-credit="ships-fractalsponge">艦の設計の参考：<a href="https://fractalsponge.net/" target="_blank" rel="noopener" translate="no">Fractalsponge</a> — <span translate="no">Ansel Hsiao</span>. <span>作例の Immobilizer 418（インターディクター級）は、作者の許可を得て、サイトに掲載された画像をもとに作っています。</span> <span>サイトの画像や3Dモデルは含みません。</span></p>
       <p class="src">効果音と「合成」の音楽は、この場で合成しています。</p>
 </div>
 
 <style>.ks-language{display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 0;color:#b7c9d2}.ks-language select{font:inherit;color:#eef4f7;background:#14232c;border:1px solid #34505e;border-radius:6px;padding:6px}.brand,.brand-txt{min-width:0}.brand-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html[lang=en] #tabs button{font-size:11px}.title-foot{flex-wrap:wrap}</style>
 <script>/* The English catalog (~0.9 MB) is loaded only when the page starts in English (same rule as js/i18n.js); a Japanese start goes on without it, and switching language fetches it then. */
-window.KS_EN_SRC="js/lang-en.js?v=349e48c7ab";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
+window.KS_EN_SRC="js/lang-en.js?v=2f0f022deb";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
 <script src="js/i18n.js?v=48a70fa876"></script>
-<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8300,"data/reference.js":12217759,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":4764474,"js/core.js":4881494,"js/gfx.js":769894,"js/engine.js":102323,"js/app.js":2815705},"hashes":{"js/asset-cache.js":"eff56e2979d1777e0d7801724e2656b69e3fc15ad11cce8776ff7b4afa3c5a20","data/reference.js":"4efcef423266e095d25177c6b3be4dfe631fcae1259a900b7f55d1a1a9de92bb","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"dc9af0d46cd26b50fc2a5dabb6ede8353d7a20d835df9ab4ba59d140a4faf6ff","js/core.js":"269de14e484f3b0e2dca78072d29d70b595e7cbf28f5c92a1abcf23137d3ddcb","js/gfx.js":"42595858001196301350656a820a914c44184bff160c921dc7051e8a8d35c934","js/engine.js":"32aad781c1e296182d5ca890f0ac71db5ca5561cb0a758100e14d5e8ae0e698a","js/app.js":"8963777a5182b543374cc6d72a8ac1038db35d17bcd4ccb8df4df2521286e967"},"preload":"js/asset-cache.js"};</script>
+<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8300,"data/reference.js":14744215,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":6015208,"js/core.js":5058848,"js/gfx.js":799355,"js/engine.js":102323,"js/app.js":2906356},"hashes":{"js/asset-cache.js":"eff56e2979d1777e0d7801724e2656b69e3fc15ad11cce8776ff7b4afa3c5a20","data/reference.js":"bfc3e34c85df3f4afc57826288bc2903ebfe82a935bacfe1695578d50c986f4c","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"ac19b6d2693c47ed75338048f7a443d6007fca13219a4dd2f853c68d74ec4a0a","js/core.js":"750504c28bd5957cdae25403e44fafb33fd094fb553c8f57b842ddbf77438219","js/gfx.js":"b728ee131fd7a111d424b4ee8087f8faef7c6f03f6cd232ed25e6b7cf785307e","js/engine.js":"32aad781c1e296182d5ca890f0ac71db5ca5561cb0a758100e14d5e8ae0e698a","js/app.js":"076f4ec82330039108a05cc11b5992eb1906174d059eb5d45355caf812e0d566"},"preload":"js/asset-cache.js"};</script>
 <script src="js/asset-cache.js?v=eff56e2979d1"></script>
 <script>
 /* ============================================================

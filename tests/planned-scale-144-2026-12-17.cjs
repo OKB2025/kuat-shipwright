@@ -35,7 +35,8 @@ test('heavy equipment: cleaned, expanded to vehicle rows of the unit, weighed in
  assert.deepEqual(plain(v.map(r=>r.count)),[12,4]);assert.equal(v[0].unit,g[0].id);assert.equal(v[0].size,C.vehicleStowSize([10,5,4]));
  assert.ok(C.normalizeGroundForces([{kind:'troops',count:1,heavy:Array.from({length:40},()=>({dims:[1,1,1],count:1}))}])[0].heavy.length<=C.GROUND_HEAVY_LIMIT);
  const s=C.newShip({L:600,W:200,H:100},'T');s.plannedGround=plain(g);const P=C.computeStats(s).planned;
- assert.ok(P.craftT>=60*12-1e-9,'the tanks\' 720 t are carried');assert.ok((P.missing.mass||[]).length>0,'the vehicle without mass is named as unknown');
+ assert.ok(P.craftT>=60*12-1e-9,'the tanks\' 720 t are carried');// 2026-12-27 (expectation changed; user「各艦の地上車両の重量やその補給物資も想定搭載で出させて」): a vehicle without a mass is weighed by an estimate that says so. Was: named in missing.mass and not weighed.
+ assert.deepEqual(plain(P.missing.mass),[]);assert.deepEqual(plain(P.vehicleRows.map(r=>[r.count,r.source])),[[12,'given'],[4,'near']]);assert.ok(P.vehicleRows[1].massT>0&&P.vehicleT>720);
  const D=C.designPlannedLoad(s);assert.ok(D.ground.some(r=>r.kind==='vehicle'&&r.count===12),'the ORBAT gets the vehicles as flat rows');
 });
 

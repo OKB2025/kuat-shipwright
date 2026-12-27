@@ -191,6 +191,22 @@ Providence と Invisible Hand のファイルに入っている原作モデル�
 
 Fractalsponge の完成画像から作った 20 種。`at_at` は、このとき新しい設計に入れ替えた。ユーザーの指示でこちらが設計した。詳しくは [ground-vehicles-2026-12-27.md](ground-vehicles-2026-12-27.md)。
 
+## レイダー II 級（2026-12-27）
+
+ユーザー「またCR-90なども実装」「アートステーションなどで写真を使える作品からベースに作って」。`raider_ii` は、Fractalsponge の完成画像から、ユーザーの指示でこちらが設計した。詳しくは [raider-corvette-2026-12-27.md](raider-corvette-2026-12-27.md)。
+
+## ヴィジル級（2026-12-27）
+
+`vigil` も、同じ指示で、Fractalsponge の完成画像からこちらが設計した。詳しくは [vigil-corvette-2026-12-27.md](vigil-corvette-2026-12-27.md)。
+
+## マローダー級（2026-12-27）
+
+`marauder` も、同じ指示で、Fractalsponge の完成画像からこちらが設計した。詳しくは [marauder-corvette-2026-12-27.md](marauder-corvette-2026-12-27.md)。
+
+## ネビュロンB 帝国版（2026-12-27）
+
+`nebulon_b_imperial` は、同じ指示で、Fractalsponge の完成画像からこちらが設計した。詳しくは [nebulon-b-2026-12-27.md](nebulon-b-2026-12-27.md)。
+
 ## テストへの影響
 
 作例のキー（`cr90`・`imperial` など）や `YardFleetData` を使うテストは、作例が来るまで失敗する。失敗は作例が 0 隻であることによるもので、テストは飛ばさず、そのまま記録する（記録は PR #139 の説明と `/tmp/ks-verify/20261205-empty-examples/` の全テストの結果）。
@@ -208,3 +224,7 @@ Fractalsponge の完成画像から作った 20 種。`at_at` は、このとき
 ## 分離主義と共和国の地上車両 13 両（2026-12-27）
 
 ユーザー「分離主義側の戦闘車両や共和国側も検索して作って」「PRを作る」。`aat`、`ig_227`、`mtt`、`dsd1`、`og_9`、`lm_432`、`at_te`、`tx_130`、`at_rt`、`barc_speeder`、`at_ap`、`av_7`、`spha_t` は、ユーザーの指示でこちらが設計した。詳しくは [cis-republic-vehicles-2026-12-27.md](cis-republic-vehicles-2026-12-27.md)。
+
+## 渡された小型艦 17 隻（2026-12-27）
+
+ユーザーが `KUAT_small_ships.zip` で渡した 19 隻のうち、先に作っていたレイダー級とネビュロンB を除く 17 隻。詳しくは [small-ships-2026-12-27.md](small-ships-2026-12-27.md)。
