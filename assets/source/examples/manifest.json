@@ -163,6 +163,12 @@
    "source_sha256": "a3c765d0578a9e8e6d24189391876c15cd781b09300d0748ffd31172911abb4b",
    "source_bytes": 361712
   },
+  "broadsword_mavr_howitzer": {
+   "file": "assets/source/examples/broadsword_mavr_howitzer.json.gz",
+   "gzip_sha256": "670e76c5568da9b09cebe37abb6c9ce76e900bb174575e2474ecf78e3657f99f",
+   "source_sha256": "db4cc6249bdff29d5b828b246fa60fd31a1d4b73c5e8b4ba7d4ffef028386f88",
+   "source_bytes": 522195
+  },
   "broadsword_mavr_missile": {
    "file": "assets/source/examples/broadsword_mavr_missile.json.gz",
    "gzip_sha256": "a620521f67340f2f7ade91d72063687978994345d25ed9fe54ace36d1bcf9bcf",
@@ -349,6 +355,18 @@
    "source_sha256": "2b8db2e5d874f377aabad788ddb49ab23734871507e5b00d8009826764a4aa04",
    "source_bytes": 232917
   },
+  "hag": {
+   "file": "assets/source/examples/hag.json.gz",
+   "gzip_sha256": "0961bae391f1bb4db95d5d244d0f7a97791d63238279f53773fd62b26b347a2f",
+   "source_sha256": "93df9ac4324cec5ab1921e753dcdf9017bae4f4cfe729af4534f2216a9b515fe",
+   "source_bytes": 789335
+  },
+  "hag_m": {
+   "file": "assets/source/examples/hag_m.json.gz",
+   "gzip_sha256": "7f0381f47e72fff56935afe4ac9d81e9629ba6ab9aa37ada85ac4618430321a1",
+   "source_sha256": "06d04abedba9470729ae40a63fcf6f2074984b73937bc7d1fa7cf2f713bf78c7",
+   "source_bytes": 699798
+  },
   "havw_a6": {
    "file": "assets/source/examples/havw_a6.json.gz",
    "gzip_sha256": "86539373e8aaaaa75fd89e2767041758d4bbcbaf2f0c1a76e0827e5acb81a275",
@@ -420,6 +438,12 @@
    "gzip_sha256": "d4eb9c79f0b9a665de1466465e46107f23e62abf57eb8072b5c5ed98cbc210a6",
    "source_sha256": "0b8a133cc5f47ed0378f1cb494fe0d415e642f5f747cafe29c5317dfe2ecb970",
    "source_bytes": 69737
+  },
+  "j_1": {
+   "file": "assets/source/examples/j_1.json.gz",
+   "gzip_sha256": "820d60c258d667e1169ce700cdf2850e63791f59306f186195f1ae1ec0afa62a",
+   "source_sha256": "cc5a8a848bc67219a056e304a11c426d05cb9455c9965c0ca771bd3dcd3f0c3b",
+   "source_bytes": 430280
   },
   "jv7_shuttle": {
    "file": "assets/source/examples/jv7_shuttle.json.gz",

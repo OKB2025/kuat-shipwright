@@ -34,7 +34,7 @@ test('a design stands for the type of its side, legs and height, and only for th
   assert.equal(p.weapons.length,g.guns.length);const own=G.vehicleProfile('dv_'+ref);assert.deepEqual([own.ref,own.hp,own.drive],[ref,g.hp,p.drive]);
   // What the type takes in a hold stays; the design is chosen by its type.
   assert.deepEqual(plain(R.VEHICLES[type].dims),plain(C.VEHICLE_TYPES[type].dims));assert.equal(R.VEHICLES[type].size,C.vehicleStowSize(C.VEHICLE_TYPES[type].dims));assert.equal(R.VEHICLES['dv_'+ref].ref,ref);assert.equal(R.vehicleServes('dv_'+ref,'empire'),false);assert.equal(R.vehicleServes(type,'empire'),true);}
- for(const k of ['tx130','t2b','aat','droideka','at_xx'].filter(k=>R.VEHICLES[k]))assert.equal(G.vehicleProfile(k).ref,null,k);
+ for(const k of ['t47','t2b','itt','droideka','at_xx']/* 2026-12-27 tx130 and aat go by designs of their own now (docs/ground-every-vehicle-2026-12-27.md) */.filter(k=>R.VEHICLES[k]))assert.equal(G.vehicleProfile(k).ref,null,k);
  // Without records every type is the generic body it was; a design registered later is taken up at once.
  const bare=runtime(false),B=bare.G.vehicleProfile('atat');assert.deepEqual([B.ref,B.hp,B.legs,plain(B.armor)],[null,874,4,{front:40,side:25,rear:15}]);
  const g=plain(bundled('at_at')),put=(ref,o,faction='empire')=>bare.R.registerDesignVehicle({ref,name:ref,faction,ground:{...g,...o}});
@@ -45,7 +45,7 @@ test('a design stands for the type of its side, legs and height, and only for th
 test('guns and plates are on one scale, and the vehicles\' guns differ as their energies do',()=>{
  for(const kt of [36,118.28,522,1000])near(C.groundBolt(kt/1e9).pen,100*C.armorNeed(kt/1e9)/C.ARMOR_DENSITY.max,.5,kt+' kt');
  const cannon=G.groundWeapon('claser');assert.deepEqual([cannon.pen,cannon.dmg,cannon.range,cannon.mw],[98,14,860,1]);
- const main=k=>G.vehicleProfile(k).weapons.reduce((a,w)=>w.ammo||a&&a.dmg>=w.dmg?a:w,null),pens=['atst','t2b','tx130','atat','aat'].map(k=>main(k).pen);assert.deepEqual(pens,[88,142,152,135/* the Fractalsponge AT-AT's; 161 the one before it */,200]);
+ const main=k=>G.vehicleProfile(k).weapons.reduce((a,w)=>w.ammo||a&&a.dmg>=w.dmg?a:w,null),pens=['atst','t2b','tx130','atat','aat'].map(k=>main(k).pen);assert.deepEqual(pens,[88,142,90/* 152 before 2026-12-27, when it got the guns of its design; the AAT's 200 */,135/* the Fractalsponge AT-AT's; 161 the one before it */,107]);
  for(const k of G.EXAMPLE_KEYS)for(const w of G.vehicleProfile(k).weapons)assert.ok(w.pen>=30&&w.range>=600&&w.dmg>=8,`${k} ${w.name} ${w.pen} ${w.range}`);
  // A gun of twice the size bores deeper and reaches farther.
  const small=G.groundWeapon('claserH',.5),big=G.groundWeapon('claserH',2);assert.ok(big.pen>small.pen&&big.dmg>small.dmg&&big.range>small.range&&big.mw>small.mw);
@@ -71,8 +71,8 @@ test('an お任せ load brings the landing craft its ground force needs, chosen 
  // One scout walker: a small craft does it, and one is enough. Nothing to land: none.
  const few=R.canonGround([{kind:'vehicle',type:'atst',count:1}],'empire',0),one=R.landingCraftFor(info,'empire',few);assert.deepEqual([one.length,one[0].n],[1,1]);assert.ok(takes(one[0].craft,'atst'));if(R.CRAFT[one[0].craft].ref==='Scout lander')assert.equal(one[0].craft,scout);
  assert.equal(R.landingCraftFor(info,'empire',[]).length,0);assert.equal(R.landingCraftFor(Y.designs.allegiance.info,'empire',ground).length,0,'no hangar');/* 2026-12-26 (user「軽く降下用の輸送艇を生成してみて」): the bundled landing transport serves every side, so the Republic has one too now (it had none: length 0) - and still none of another side's */const theirs=R.landingCraftFor(info,'republic',ground);assert.ok(theirs.length>0&&theirs.every(q=>['any','republic'].includes(R.CRAFT[q.craft].faction)),'only craft of its own side or of all');
- // Three waves when the hangar is large: twenty AT-ATs and what goes with them.
- const wide=R.landingCraftFor(info,'empire',ground,1e6),n=wide.filter(q=>q.craft===rows[0].craft).reduce((a,q)=>a+q.n,0);assert.ok(n>=7&&n<=12,String(n));
+ // All at once by those that hang one or two under their clamps (2026-12-27, docs/ground-slings-2026-12-27.md), three waves by those that take them on a deck, when the hangar is large: twenty AT-ATs and what goes with them.
+ const wide=R.landingCraftFor(info,'empire',ground,1e6),n=wide.filter(q=>q.craft===rows[0].craft).reduce((a,q)=>a+q.n,0);const hung=C.craftLift(rows[0].craft).hung||0;assert.ok(hung?n>=Math.min(12,Math.ceil(20/hung))&&n<=12/* no more than twelve of a kind (LANDING_LOAD.most) */:n>=7&&n<=12,`${n}, ${hung} to a craft`);
  // The load: the landers first, in place of the table's own, then fighters; no vehicle is pushed out by them.
  const air=R.defaultAir(info,'empire',preset.air,ground),st=R.shipStow(info,air,[],ground),alone=R.shipStow(info,rows,[],ground),aboard=s=>s.vehicles.reduce((a,v)=>a+v.embarked,0);
  assert.deepEqual(air.slice(0,rows.length).map(q=>[q.craft,q.n]),rows.map(q=>[q.craft,q.n]));assert.ok(air.length>rows.length&&air.slice(rows.length).every(q=>R.CRAFT[q.craft].role!=='transport'));assert.equal(aboard(st),aboard(alone));assert.ok(st.wings.every(w=>w.unembarked===0));assert.ok(st.vehicles.every(v=>v.landable));
