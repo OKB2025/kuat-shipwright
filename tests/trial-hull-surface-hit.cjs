@@ -34,7 +34,32 @@ test('without faces: the point where the segment enters the ellipsoid, on its su
  assert.equal(at('bare',[1000,80,0],[0,80,0]),null,'passes above');
  assert.equal(at('bare',[1000,0,0],[500,0,0]),null,'stops short');
 });
-test('both trial paths use it: the flown craft\'s guns at a ship and the visible bolts at a ship of the battle; the ship\'s own way within the step counts',()=>{
- assert.match(app,/const segShip=\(t,a0,a1\)=>hullSegmentHit\(t\.unit,t\.pos,t\.rot,tv\.add\(a0,t\.vel\|\|\[0,0,0\],dt\),a1\);/);
- assert.match(app,/face=hullSegmentHit\(t,center,R,tv\.add\(previous,spaceVel\(t\),step\)/);
+test('civil traffic on patrol is struck the same way, as it lies: on its faces, or without them on its ellipsoid',()=>{
+ run(cut('function patrolSegHit(','\n'));
+ // turned a quarter about the vertical, 9 km from the middle of the scene: its length lies along z
+ const Q='[0,0,1, 0,1,0, -1,0,0]',civ=(u,a,b)=>run(`patrolSegHit({p:${u}.p,pos:[9000,0,0],R:${Q}},${JSON.stringify(a)},${JSON.stringify(b)})`);
+ const f=civ('boxed',[9500,0,190],[8500,0,190]);assert.ok(Math.abs(f[0]-9100)<1e-6&&Math.abs(f[2]-190)<1e-6,'near its end, on its side: '+JSON.stringify(f));
+ assert.equal(civ('boxed',[9190,500,0],[9190,-500,0]),null,'beside it: there it would lie if it were not turned');
+ const e=civ('bare',[9500,0,0],[8500,0,0]);assert.ok(Math.abs(e[0]-9100)<1e-6,'without faces: '+JSON.stringify(e));assert.equal(civ('bare',[9500,0,190],[9090,0,190]),null,'past the ellipsoid\'s narrow end');
+});
+// 2026-12-27 test changed (#231, first review): it looked for the two calls in the source text, and the first of them took the ship's place for the one at the end of the step, while it is the one at its beginning
+// (spaceRefresh runs after the guns): a ship under way was struck where it would have been one step earlier. Now a ship that crosses the bolts is fired at, by the page's own steps.
+test('a ship under way is struck where it is: the flown ship\'s bolts and the bolts of the battle, at any frame rate, on the hull and on the shield',async()=>{
+ const {smallWalker,settled}=require('./helpers/small-walker.cjs'),flight=require('./helpers/walker-trial.cjs')(root),{C,run:page,x}=flight,w=smallWalker(C);settled(C,w.s);const trial=await flight.start(w.s);
+ for(const f of ['hullSegmentHit','ellipsoidEntry','shellHitPoint','spaceShellFrame','spaceVel'])page(cut(`function ${f}(`,'\n'));
+ page(cut('function spaceWorld(u,lead=0){','\n')+cut('function spaceBolts(dt){','\nfunction ')+`
+  const struck=[];spaceRotU=()=>[1,0,0,0,1,0,0,0,1];spaceDamage=(u,tt,kind,q,t)=>struck.push({by:'own',u,at:C.sub(q,t.pos)});spaceBoltDamage=(u,d,q,way,f)=>struck.push({by:'battle',u,at:C.sub(q,f.center)});spaceShieldBurst=()=>struck.push({shield:true});
+  trial.ground=null;trial.low=false;trial.craft=false;trial.walk=trial.rig=null;trial.turrets=[];trial.launchers=[];trial.missiles=[];`);
+ x.boxed=JSON.parse(run('JSON.stringify(boxed.p)'));x.boxed=page('boxed');
+ // The ship runs along x at 4 km/s, the bolts along z at 5 km/s, in steps of 1/60 s and 1/25 s (which the page takes in two halves). The truth: the bolt's way past the ship is one straight line through the box of ±200, ±50, ±100 m.
+ const V=[4000,0,0],B=[0,0,5000],rel=[B[0]-V[0],0,B[2]-V[2]],truth=(o,h)=>{let a=0,b=Infinity;for(let i=0;i<3;i++){if(!rel[i]){if(Math.abs(o[i])>h[i])return null;continue;}const p=(-h[i]*Math.sign(rel[i])-o[i])/rel[i],q=(h[i]*Math.sign(rel[i])-o[i])/rel[i];a=Math.max(a,p);b=Math.min(b,q);}return a<=b?o.map((v,i)=>v+rel[i]*a):null;};
+ let hits=0,passed=0;for(const own of [true,false])for(const frame of [1/60,1/25])for(let i=0;i<40;i++){
+  const at=[i*31+600,(i%5-2)*18,-1500],want=truth(at,[200,50,100]);x.args={V,B,at,own,frame};
+  const got=page(`{const {V,B,at,own,frame}=args,u={id:'s',p:boxed,pos:[0,0,0],velocity:V,shield:0,shieldMax:0};struck.length=0;trial.t=10;trial.battle={O:[0,0,0],E:[1,0,0,0,1,0,0,0,1],acc:0,b:{units:[u]}};trial.bolts=[];trial.vbolts=[];
+   const bolt={pos:at.slice(),vel:B,life:5,tt:1,weight:1,...(own?{}:{target:u,dmg:{from:null}})};(own?trial.bolts:trial.vbolts).push(bolt);const place=()=>{trial.targets=own?[{id:'s',ship:true,unit:u,alive:true,ally:false,hits:0,at:trial.t,pos:u.pos.slice(),vel:V,rot:[1,0,0,0,1,0,0,0,1],radius:200,semi:[200,50,100]}]:[];};place();
+   for(let k=0;k*frame<1&&!struck.length;k++){if(own)for(let n=0,N=frame>.025?2:1;n<N;n++){trialGunnery(frame/N);trial.t+=frame/N;}u.pos=C.add(u.pos,V.map(v=>v*frame));place();if(!own)spaceBolts(frame);}struck.slice();}`);
+  const who=`${own?'own':'the battle\'s'} bolt, frame ${frame.toFixed(3)}, from ${at}`;assert.equal(got.length,want?1:0,who+(want?' passes by':' strikes')+' wrongly');if(want){hits++;assert.ok(want.every((v,j)=>Math.abs(v-got[0].at[j])<1e-6),`${who}: ${[...got[0].at].map(v=>v.toFixed(2))} instead of ${want.map(v=>v.toFixed(2))}`);}else passed++;}
+ assert.ok(hits>=40&&passed>=40,`${hits} strikes, ${passed} pass by`);
+ // A ship that comes towards the bolts: none slips through its shield between two steps.
+ for(let i=0;i<25;i++){x.args={from:900+i*7.3};const got=page(`{const u={id:'s',p:boxed,pos:[0,0,0],velocity:[9000,0,0],shield:1,shieldMax:1};struck.length=0;trial.battle={O:[0,0,0],E:[1,0,0,0,1,0,0,0,1],acc:0,b:{units:[u]}};trial.vbolts=[{pos:[args.from,0,0],vel:[-5000,0,0],life:5,tt:1,weight:1,target:u,dmg:{from:[1e5,0,0]}}];for(let k=0;k<30&&trial.vbolts.length;k++){u.pos=[u.pos[0]+9000/60,0,0];spaceBolts(1/60);}struck.map(q=>q.shield?'shield':'hull').join();}`);assert.equal(got,'hull,shield','the damage at the hull below, the picture on the shield: '+x.args.from);}
 });

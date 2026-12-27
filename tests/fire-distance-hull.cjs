@@ -10,7 +10,10 @@ const ship=(k,pos=[0,0,0])=>{const t=C.fleetUnit('t',k,copy(F.designs[k].p),1);t
 
 test('the distance to the hull: off the bow, over the deck, from inside',()=>{
  const t=ship('imperial'),at=pos=>C.fleetFireDistance({pos},t);
- const bow=3000-at([-3000,0,0]);assert.ok(bow>700&&bow<900,`the bow ${bow} m from the centre`);assert.ok(Math.abs(at([-(bow+300),0,0])-300)<1,'300 m off the bow');
+ const bow=3000-at([-3000,0,0]);assert.ok(bow>700&&bow<900,`the bow ${bow} m from the centre`);
+ // 2026-12-27 expectation changed (#231, first review): along the line the guns are laid on (「狙い定めるシルエットから1番大きい位置を狙う」), which stands a little off the ship's axis: 302.7 m, not 300, to the end of the
+ // ellipsoid (this profile, of the fleet's table, has no faces; with faces: tests/hits-on-the-faces-2026-12-26.cjs).
+ {const f=at([-(t.p.len/2+300),0,0]);assert.ok(f>=300&&f<305,`300 m off the end: ${f} m`);}
  const up=at([0,700,0]);assert.ok(up>300&&up<600,`over the deck ${up}`);assert.equal(at([0,0,0]),0,'at the centre');
  const small=ship('cr90');assert.ok(Math.abs(C.fleetFireDistance({pos:[-3000,0,0]},small)-(3000-small.p.len/2))<small.p.len*.2,'a small ship: about the centre less its half length');});
 

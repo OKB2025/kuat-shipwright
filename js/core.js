@@ -11668,11 +11668,13 @@ function fleetFire(u,t,d,control,lite){
 // Fire control is independent of the course being steered. An assigned target
 // has priority; otherwise bearings ahead of this ship's bow come first.
 // 2026-12-05 G-6 (user「古い判定、誤った判定を全て作り直して」「シールドに限らず全て」; audit G-6): how far a bolt flies to the ship it is fired at:
-// from the shooter to where the line to the target's centre meets its hull (roundMeetsHull: the faces a shot meets, #231), not to the centre.
+// from the shooter to its hull, not to its centre. 2026-12-27 #231 (first review): along the line the guns are laid on (aimPoint: the largest place of the silhouette, user 2026-12-25), to the faces a shot
+// meets (roundMeetsHull). It was the line to the centre of the hull's box, which on a wedge passes over the deck: from 40 of 72 sides it met nothing and the distance was the centre's again, with the faces as
+// with the table of distances by direction the game had before (docs/hits-on-the-faces-2026-12-26.md).
 // The reach, what is left of a bolt (gunShotShare) and the spread (gunHitChance) go by it, as a bolt in the trial fades by the distance it
 // flew. Before, by the centre's distance: a craft over an Imperial I's plating was hundreds of metres from its centre, beyond a TIE/ln's
 // 860 m or left with 1 % of its bolt. ★ From the shooter's centre: a ship's guns stand all over its hull, and on the mean as far as its centre.
-function fleetFireDistance(u,t,d=len(sub(t.pos,u.pos))){if(!Number.isFinite(d))return Infinity/* physics review 2026-12-05: a NaN is out of reach, not point-blank */;if(!(d>0))return 0;const k=roundMeetsHull(t,u.pos,t.pos);return k==null?d:Math.max(0,Math.min(1,k)*d);}
+function fleetFireDistance(u,t,d=len(sub(t.pos,u.pos))){if(!Number.isFinite(d))return Infinity/* physics review 2026-12-05: a NaN is out of reach, not point-blank */;if(!(d>0))return 0;const at=aimPoint(t,null,u.pos),q=sub(at,u.pos),l=len(q);if(!(l>0))return 0;const far=l+len(hullHalf(t.p))*2/* through the ship, whatever lies beyond the place aimed at */,k=roundMeetsHull(t,u.pos,add(u.pos,mul(q,far/l)));return k==null?d:k*far;}
 // P0 2026-12-20: each row's F is worked out when it is read (a getter), from the state at that time. A caller reads it before it changes any
 // unit (fleetTick and the strategic map read it right after fireBlocker); one that changed a unit in between would get another F.
 function fleetTargetCandidates(u,pool,reach,priority,requireGun=true){

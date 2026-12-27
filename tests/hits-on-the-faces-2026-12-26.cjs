@@ -27,3 +27,37 @@ test('the middle of a wedge\'s box is open space: a round that flew there from i
  assert.ok(over>36,`past the hull through its box's middle ${over} of 72`);assert.equal(met,72,'towards the guns\' place');
 });
 test('a ship whose middle lies in the hull is struck as before',()=>{const {all}=fly(P.munificent,'shipMsl');assert.equal(all.filter(m=>m.hit===1).length,WAYS.length);});
+// A plate 400 × 6 × 200 m with armoured faces and no engines: whatever speed it is given it keeps.
+const plate=()=>{const s=C.newShip({L:400,W:200,H:6,assembly:true},'plate');s.parts=[];s.fits=[];s.nextId=1;s.hullStructureVersion=1;s.armor={hull:0,cit:0,hullDens:4990,citDens:4990};s.zoning='decks';s.zoningVersion=1;C.placePart(s,'struct',[200,3,0],[400,200,6],{form:'box'},false);
+ for(const f of ['top','bottom','fore','aft','port','stbd'])C.setPartFaceArmor(s,1,f,.5,4990);return JSON.parse(JSON.stringify(C.fleetProfile(C.computeStats(s),s.name,s)));};
+test('a thin plate that crosses the round\'s place within one step is struck, in the fleet battle',()=>{
+ const p=plate();assert.ok(p.surface?.patches?.length>0);
+ // It moves up 300 m in the step of a quarter of a second, the round 75 m along it. Started 40…260 m under the round it passes it; started 340 m under it, or running down, it does not.
+ for(const [under,speed,want] of [[40,1200,1],[150,1200,1],[260,1200,1],[340,1200,0],[150,-1200,0]]){
+  const own=C.fleetUnit('own','own',{...p},0),foe=C.fleetUnit('foe','foe',{...p},1);own.pos=[0,-under,0];own.velocity=[0,speed,0];foe.pos=[0,60000,0];for(const u of [own,foe])u.order={...u.order,type:'hold',fire:false,autoPointDefense:false};
+  const b=C.fleetBattle([own,foe],true),m={id:'m',salvo:'m',team:1,side:foe.side,from:'foe',target:'own',n:1,tt:1e-6,kind:'shipMsl',unguided:true,pos:[0,0,40],vel:[0,0,-300],s:300,life:60,range:60000,traveled:0};b.missiles=[m];const y=own.pos[1];
+  C.fleetTick(b,.25,{});assert.ok(Math.abs(own.pos[1]-y)>200,`the plate has moved ${own.pos[1]-y} m`);assert.equal(m.hit||0,want,`${under} m under it at ${speed} m/s`);if(want)assert.ok(Math.abs(Math.abs(m.hitAt[1])-3)<.01||off(C.surfaceShell(p.surface),m.hitAt)<.01,'on its skin: '+m.hitAt);}
+});
+// The strategic map judges its rounds itself (battleTick): the same places, from the same function.
+const R=vm.runInContext('Rts',cx);
+const map=(p,v=[0,0,0])=>{const w=R.createWorld({region:'kuat',seed:5,sensors:false,designs:[{key:'a',name:'A',p:{...p},info:{capital:false,sensor:1}},{key:'b',name:'B',p:{...p},info:{capital:false,sensor:1}}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'a',air:[],ground:[],troops:0}],[{design:'b',air:[],ground:[],troops:0}]]});
+ const [u,e]=[...w.units.values()],home=w.sector.systems.findIndex(s=>s.gal==='kuat');for(const [U,pos] of [[u,[0,0,0]],[e,[0,60000,0]]]){const G=[...w.groups.values()].find(q=>q.units.includes(U.id));G.sys=home;G.transit=null;G.inbound=null;G.order={type:'hold'};Object.assign(U,{sys:home,pos,velocity:[0,0,0],warp:null,jump:null});U.order={...U.order,type:'hold',fire:false,autoPointDefense:false};}
+ u.velocity=v.slice();const round=(id,pos,vel,o={unguided:true,top:C.len(vel)/* its speed stays */})=>{const m={id,side:e.side,sys:home,from:e.id,target:u.id,n:1,tt:1e-6,kind:'shipMsl',...o,pos,vel,s:C.len(vel),life:60,range:60000,traveled:0};w.missiles.push(m);return m;};return {w,u,e,round};};
+// what the map's own step reports of each strike: the place handed on with the warhead
+const strikes=fn=>{const was=C.combatBlastAdd,got=[];C.combatBlastAdd=(...a)=>{got.push(a[6]);return was(...a);};try{fn();}finally{C.combatBlastAdd=was;}return got;};
+test('strategic map: rounds from every side strike the wedge at a place on it, standing and under way, and a plate that crosses a round\'s place is struck',()=>{
+ for(const v of [[0,0,0],[600,0,0]]){const {w,u,round}=map(P.victory,v),T=C.surfaceShell(P.victory.surface);let n=0,skin=0;
+  // each finds its way itself, let go towards where the ship stood
+  const got=strikes(()=>{R.tick(w,.25);assert.ok(w.battles.has(u.sys),'they are in battle');const at=u.pos.slice();for(const [i,d] of WAYS.entries())round('r'+i,C.add(at,C.mul(d,4000)),C.mul(d,-650),{});for(let i=0;i<4*30&&w.missiles.length;i++){u.velocity=v.slice()/* its orders would bring it to rest */;R.tick(w,.25);}if(v[0])assert.ok(C.len(C.sub(u.pos,at))>500,'it runs: '+C.len(C.sub(u.pos,at)));});
+  for(const at of got){assert.ok(Array.isArray(at),'with its place');n++;if(off(T,at)<.01)skin++;}
+  assert.equal(n,WAYS.length,`at ${v[0]} m/s: ${w.missiles.length} still flying`);assert.ok(skin>WAYS.length/2,`${skin} of ${n} on the skin`);}
+ const q=plate(),p={...P.victory,surface:q.surface,len:q.len,width:q.width,height:q.height}/* with engines: here a ship without any stands still */;for(const [under,want] of [[40,1],[150,1],[260,1],[340,0]]){const {w,u,round}=map(p,[0,1200,0]);R.tick(w,.25);assert.ok(w.battles.has(u.sys));u.velocity=[0,1200,0];round('r',C.add(u.pos,[0,under,40]),[0,0,-300]);const y=u.pos[1],got=strikes(()=>R.tick(w,.25));assert.ok(u.pos[1]-y>200,`it has moved ${u.pos[1]-y} m`);assert.equal(got.length,want,`${under} m under the round`);}
+});
+test('the distance a gun reckons with ends on the hull, along the line it is laid on, from every side of a wedge',()=>{
+ for(const k of ['victory','venator','munificent']){const T=C.surfaceShell(P[k].surface);let skin=0,over=0;
+  for(let i=0;i<72;i++){const y=1-2*(i+.5)/72,r=Math.sqrt(1-y*y),g=i*Math.PI*(3-Math.sqrt(5)),d=i%2?[r*Math.cos(g),y,r*Math.sin(g)]:C.norm([Math.cos(g),.001,Math.sin(g)]),u={pos:C.mul(d,6000)},t={pos:[0,0,0],yaw:0,p:P[k]};
+   const f=C.fleetFireDistance(u,t),to=C.norm(C.sub(C.aimPoint(t,null,u.pos),u.pos)),at=C.add(u.pos,C.mul(to,f));assert.ok(f>1000&&f<6000+P[k].len/2,`${k} ${i}: ${f} m`);
+   if(off(T,at)<.01)skin++;else{const e=C.fleetUnit('e','e',{...P[k]},0);C.surfaceHit({ev(){},rand:()=>.5,time:0,damage:1,sunk(){},out(){},hit(){}},e,at,1e-9,'shot',false,to);assert.ok(e.surfaceLastHit?.via>=0,`${k} ${i}: ends at ${at.map(v=>v.toFixed(1))}, where there is nothing`);}
+   if(C.roundMeetsHull(t,u.pos,C.mul(u.pos,-1))==null)over++;}
+  assert.ok(skin>36,`${k}: ${skin} on the skin`);if(k!=='munificent')assert.ok(over>20,`${k}: past the hull through the middle ${over}`);}
+});
