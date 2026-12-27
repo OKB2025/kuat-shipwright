@@ -5,7 +5,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),read=f=>fs.readFileSync(path.join(root,f),'utf8'),app=read('js/app.js');
 const section=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,a);return app.slice(i,j);};
-const need=['venator','dreadnaught','munificent'];/* the ships of the fleet battle's tutorial */
+const need=['venator','dreadnaught_vwing','munificent'];/* the ships of the fleet battle's tutorial; 2026-12-27 the Republic's own, red-banded Dreadnought (user「共和国のドレッドノートも赤線を入れて」) */
 function page(){
  const cx=vm.createContext({console:{log(){},warn(){},error:console.error},setTimeout,clearTimeout,setInterval:()=>0,clearInterval(){},structuredClone,performance,URL,Blob,TextDecoder,TextEncoder,crypto:globalThis.crypto});
  for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(read(f),cx,{filename:f});

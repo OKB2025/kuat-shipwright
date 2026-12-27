@@ -15,7 +15,7 @@ test('a vehicle and a starfighter have no lights, whatever their files say; a sh
   const saved=C.deserialize(plain(C.serialize(v)));assert.equal(C.hullLights(saved),'off');assert.equal(saved.lights,v.lights,'the file keeps what was chosen, should the design become a ship');}
  for(const lights of [undefined,'white','blue','warm','off']){const x=box('starfighter',12,lights?{lights}:{});assert.equal(C.shipClassOf(x).id,'starfighter');assert.equal(C.hullLights(x),'off','starfighter '+lights);const saved=C.deserialize(plain(C.serialize(x)));assert.equal(C.hullLights(saved),'off');assert.equal(saved.lights,x.lights,'its file is left as it was');}
  for(const [cls,L] of [['corvette',140],['cruiser',500],['smallcraft',20]])for(const lights of [undefined,'blue','off'])assert.equal(C.hullLights(box(cls,L,lights?{lights}:{})),lights,cls);
- assert.equal(C.hullLights(box('vehicle',301,{lights:'warm'})),'warm','over 300 m it counts as a ship everywhere');
+ assert.equal(C.hullLights(box('vehicle',601,{lights:'warm'})),'warm','over 600 m (2026-12-27; it was 300) it counts as a ship everywhere');
  // The class is the one every screen goes by: a file without one falls to the class of its length, and one drawn out past the fighters is what its length makes it.
  const bare=L=>{const s=box('starfighter',L,{lights:'blue'});delete s.shipClass;return [C.shipClassOf(s).id,C.hullLights(s)];};assert.deepEqual(bare(8),['starfighter','off']);assert.deepEqual(bare(12),['smallcraft','blue']);const long=box('starfighter',90,{lights:'blue'});assert.notEqual(C.shipClassOf(long).id,'starfighter');assert.equal(C.hullLights(long),'blue');assert.equal(C.hullLights(null),undefined);
 });

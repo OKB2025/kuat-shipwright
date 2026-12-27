@@ -59,7 +59,7 @@ test('bundled Imperial: 2,300 G, plating 30-40 % of the mass, nozzles take 99 % 
   // repairs of the partitions' and zones' volumes: 0.13 % over the user's「2300G」, hence 2e-3 and not 1e-3 below). The plating is now 37 % of
   // the mass: inside the user's「30〜40%程度」, two points above the 35 % the weight had been solved for (35 % exactly would take 3.5 % of the thrust from every ship and craft;
   // that can be set again when all bundled designs are next rebuilt, #183). 37 % instead of the user's 35 % is the session's choice until the user has answered. Was: |share − .35| < .005.
-  assert.ok(Math.abs(S.accelG / 2300 - 1) < 2e-3, `ISD ${S.accelG} G`);
+  assert.ok(Math.abs(S.accelG / 2300 - 1) < 3e-3, `ISD ${S.accelG} G`);/* 2026-12-27 (expectation changed; user「インペリアルは2に」, docs/hyperdrive-baseline-2026-12-27.md): 2,306.1 G, 0.27 %, since its hyperdrives are smaller and the solids (#191) count its volumes anew; was < 2e-3 */
   assert.ok(share > .30 && share < .40, `plating share ${share}`);
   assert.ok(Math.abs(share - .37) < .005, `plating share ${share}`);
   const req = S.propulsion.totalRequestedInputW / S.power;
