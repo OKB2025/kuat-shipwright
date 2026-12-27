@@ -28,10 +28,12 @@ test('the planned load weighs in the design and in what follows from its mass; i
  assert.equal(S1.plannedLoadT>0,true);near(S1.mass-S1.plannedLoadT,S0.mass,1e-3*S0.mass);assert.ok(S1.accelG<S0.accelG,'heavier, slower to gather way');
  assert.equal(S1.troopCapacity,S0.troopCapacity+500,'the 500 planned troops have their room');
  assert.equal(S1.aviation.embarkedCount,0,'S.aviation is the empty hangars a fleet reads');assert.ok(S1.plannedAviation.embarkedCount>0,'the planned hangars hold the planned craft');
+ // 2026-12-27 (expectation changed; user「乗員の数え方だけ直す」): a module's crew is compared to five figures, as the crew roles below are. The command
+ // and control posts are now 21% of the other posts, and the reactor and drive crews among those follow the mass. Was: exactly equal.
  // #135: the fleet profile differs only by the troops' quarters (their modules, the hull's share of the hits around them, the grid's module list) and the troop room
  // 2026-12-22 #170 (expectation changed, quotes as above): and by what follows the mass; a battle takes the planned load off again and puts the actual load on (unitLoadTonnes)
  const HEAVIER=['rc','gunPlantK','accel','mglt','maxSpeed','systems','propulsion','heat','plannedLoadT'];
- const F0=plain(C.fleetProfile(S0,base.name,base)),F1=plain(C.fleetProfile(S1,loaded.name,loaded)),cut=F=>({...F,modules:F.modules.filter(m=>m.k!=='quarters'&&m.k!=='hull'),grid:null,...Object.fromEntries(HEAVIER.map(k=>[k,null]))});
+ const F0=plain(C.fleetProfile(S0,base.name,base)),F1=plain(C.fleetProfile(S1,loaded.name,loaded)),cut=F=>({...F,modules:F.modules.filter(m=>m.k!=='quarters'&&m.k!=='hull').map(m=>typeof m.crew==='number'?{...m,crew:+m.crew.toPrecision(5)}:m),grid:null,...Object.fromEntries(HEAVIER.map(k=>[k,null]))});
  assert.deepEqual(cut(F1),cut(F0),'the fleet profile');for(const k of ['rc','gunPlantK','accel','mglt','maxSpeed'])near(F1[k],F0[k],1e-4*F0[k]);near(F1.plannedLoadT,S1.plannedLoadT,1e-9*S1.plannedLoadT);assert.equal(R.designInfo(S1,F1).troopCap,R.designInfo(S0,F0).troopCap+500,'the strategic and fleet troop room (designInfo troopCap)');
  const qs=F=>F.modules.filter(m=>m.k==='quarters'&&!m.name.startsWith('兵員')).map(m=>[m.name,m.deck,m.at,m.y,m.z]);assert.deepEqual(qs(F1),qs(F0),'the crew\'s quarters stay where they were (their size shares the living room with the troops\' by volume)');assert.ok(F1.modules.some(m=>m.k==='quarters'&&m.name.startsWith('兵員の居住区画')));
  const roles=S=>JSON.parse(JSON.stringify(S.crewRoles,(k,v)=>typeof v==='number'?+v.toPrecision(5):v));assert.deepEqual(roles(S1),roles(S0),'the air wing is not in the ship\'s crew roles')/* 2026-12-22 #170: to five figures; the reactor and drive crews follow the power the heavier ship's attitude control takes (1e-6 of them) */;
@@ -73,7 +75,7 @@ test('the planned people are housed in the crew zones after the ship\'s crew; a 
 });
 
 test('the store zones: 10 sorties of fuel, laser gas, bombs and missiles, 2 of torpedoes, 15 days of ground supplies',()=>{
- assert.deepEqual(plain(C.PLANNED_STORES),{fuelSorties:10,gasSorties:10,bombSorties:10,missileSorties:10,torpedoSorties:2,groundDays:15,personT:.12});
+ assert.deepEqual(plain(C.PLANNED_STORES),{fuelSorties:10,gasSorties:10,bombSorties:10,missileSorties:10,torpedoSorties:2,groundDays:15,partsPct:.02,personT:.12,droidT:.065})/* 2026-12-27 (expectation changed; user「各艦の地上車両の重量やその補給物資も想定搭載で出させて」): spare parts and the mass of a droid. Was: neither */;
  // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the rows are designs, so their rounds are their own stations × load
  // (C.CRAFT_LOADOUT is gone). The bundled X-wing has 2 torpedo launchers of 3 rounds each: 6 a sortie. Was: craftOrdnance(r.type) and 24*4*2 (the catalogue's 4).
  const L=S1.planned;

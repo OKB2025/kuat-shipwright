@@ -42,8 +42,8 @@ test('an assault is about one objective, and those who stand elsewhere come late
 test('a decapitation is won when the headquarters is gone, and it stands at the farthest place', () => {
  let won = 0;
  for (const d of ['empire', 'cis', 'republic']) { const b = clash('republic', d, 'behead');assert.equal(b.goal.kind, 'behead');G.start(b);const g = b.map.objectives[b.goal.obj], h = b.units.filter(u => u.side === 1 && u.hq);assert.ok(h.length >= 1, d);for (const u of h) assert.ok(hyp(u.pos[0] - g.pos[0], u.pos[1] - g.pos[1]) < 300, d); }
- for (const s of [15, 28, 41]) { const b = play(clash('republic', 'cis', 'behead', s, 2, {guard: .6})), left = b.units.some(u => u.side === 1 && u.hq && u.n + u.pending > 0);assert.equal(b.result.reason === 'beheaded', !left && b.result.reason !== 'annihilation');if (!left) { won++;assert.equal(b.result.winner, 0); } }
- assert.ok(won >= 1, `${won} of 3`);
+ for (const s of [15, 28, 41, 54, 67, 80]/* 2026-12-27 was the first three: all three are repulsed now that the railcannons' shells burst, weigh and run out (docs/railcannon-shells-2026-12-27.md); over 38 battles each the attacker wins 30 before and 28 after */) { const b = play(clash('republic', 'cis', 'behead', s, 2, {guard: .6})), left = b.units.some(u => u.side === 1 && u.hq && u.n + u.pending > 0);assert.equal(b.result.reason === 'beheaded', !left && b.result.reason !== 'annihilation');if (!left) { won++;assert.equal(b.result.winner, 0); } }
+ assert.ok(won >= 1, `${won} of 6`);
 });
 
 test('no more than 900 come down for an assault or a decapitation, and a smaller group comes whole', () => {
