@@ -5,7 +5,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),x=vm.createContext({console,performance}),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(read(f),x,{filename:f});
-const {C,D}=vm.runInContext('({C:Core,D:YardFleetData.designs})',x),keys=JSON.parse(read('assets/source/examples/manifest.json')).designs,ships=Object.keys(keys).filter(k=>D[k]?.p&&!D[k].p.cls?.craft);
+const {C,D}=vm.runInContext('({C:Core,D:YardFleetData.designs})',x),keys=JSON.parse(read('assets/source/examples/manifest.json')).designs,ships=Object.keys(keys).filter(k=>D[k]?.p&&!D[k].p.cls?.craft&&!D[k].p.cls?.port/* 2026-12-27 the port is no ship: nothing is laid on it */);
 const way=(az,el=0)=>[Math.cos(el*Math.PI/180)*Math.cos(az*Math.PI/180),Math.sin(el*Math.PI/180),Math.cos(el*Math.PI/180)*Math.sin(az*Math.PI/180)],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 // The hull as seen along n through the point at (u right, v up of its middle), found by walking along the line of sight: whether it stands there.
 function outline(p,n){const s=C.hullShape(p),right=C.norm(C.cross(Math.abs(n[1])>.99?[1,0,0]:[0,1,0],n)),up=C.cross(n,right),half=v=>Math.abs(v[0])*s.hx+Math.abs(v[1])*s.hy+Math.abs(v[2])*s.hz;

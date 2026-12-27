@@ -534,6 +534,12 @@
    "gzip_sha256": "8cb1920103540f6deefef00aa63756dc7fda1ff9f4198af5d2efde8a449b95eb",
    "source_sha256": "1039b8fb2ee98a4a6bbb30580b2cb18e46421f3f0fc77dc8610580005aac5e7f",
    "source_bytes": 1134105
+  },
+  "orbital_spaceport": {
+   "file": "assets/source/examples/orbital_spaceport.json.gz",
+   "gzip_sha256": "daa02ab52663f01f1df4761b4e3ff62eab7591e61ed96d1acb6c6b14f9de67a3",
+   "source_sha256": "77150772be393fca889f644389e2317d68f5eee31499b25635b046738829538e",
+   "source_bytes": 1065733
   }
  }
 }

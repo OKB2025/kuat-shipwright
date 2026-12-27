@@ -1764,6 +1764,23 @@
     "cls": "コルベット",
     "craft": false
    }
+  },
+  "orbital_spaceport": {
+   "combat": {
+    "sha256": "6fb684ccd69186e6c54737e9dba76c2b697366e0d4c4967fcb82f0824be54afd"
+   },
+   "design": {
+    "sha256": "a91a72dfeacd9b48aaf5b05c936fa498af17566f735d9d7407e6ed51065c1292",
+    "jsonSha256": "0ca15d1fba6258ec85bbc4b59fa8736ee2e6c64d96621300605cad0857d5ebda",
+    "blueprintSha256": "70edb90f6ead3ef857c12c66e44668c21b26ebec331b5ad80d64955aa09338df"
+   },
+   "listing": {
+    "name": "軌道宇宙港",
+    "faction": "empire",
+    "len": 382.4,
+    "cls": "宇宙港・宇宙ステーション",
+    "craft": false
+   }
   }
  }
 }
