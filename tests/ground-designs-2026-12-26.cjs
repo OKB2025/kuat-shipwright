@@ -14,16 +14,16 @@ const hits=(w,prof,face)=>{const a=prof.armor[face],d=w.pen>=a?w.dmg:w.dmg*Math.
 
 test('every bundled vehicle has its record, of its present design and by the present rules',()=>{
  const ships=F.readManifest(root).ships,vehicles=Object.keys(ships).filter(k=>ships[k].listing?.vehicle);assert.ok(vehicles.length>=2);
- for(const k of vehicles){const file=JSON.parse(read(F.groundPath(k)));assert.equal(file.blueprintSha256,ships[k].design.blueprintSha256,k);const {blueprintSha256,...record}=file;assert.deepEqual(plain(bundled(k)),record);assert.ok(JSON.stringify(record).length<1536,k);}
+ for(const k of vehicles){const file=JSON.parse(read(F.groundPath(k)));assert.equal(file.blueprintSha256,ships[k].design.blueprintSha256,k);const {blueprintSha256,...record}=file;assert.deepEqual(plain(bundled(k)),record);assert.ok(JSON.stringify(record).length<2560,k);}
  for(const k of Object.keys(ships))if(!ships[k].listing?.vehicle)assert.equal(Y.blueprints[k].ground,undefined,k);
  const load=k=>{const d=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,F.designPath(k))))));C.remount(d,{keepFitPose:true});C.syncCompartments(d);return d;};
  assert.deepEqual(plain(C.groundRecord(load('at_st'))),plain(bundled('at_st')));assert.equal(C.groundRecord(load('u_wing')),null,'a craft is no vehicle');
 });
-test('the walkers\' records say what the designs are',()=>{
+test('the walkers\' records say what the designs are',()=>{/* 2026-12-27 (user「マージする時ATATはフラクタル版に入れ替えて」; docs/ground-vehicles-2026-12-27.md): the AT-AT is another design now. Before: 27.4 by 22.72 m, 17,934 t, 2.05 m/s, 5.3°/s, guns [2,522,2972] and [2,173,3406]. */
  const a=bundled('at_at'),s=bundled('at_st');
- near(a.dims[0],27.4,.05,'length');near(a.dims[2],22.72,.05,'height');near(a.mass,17934,20,'mass');near(a.speed,2.05,.03,'speed');near(a.turn,5.3,.1,'turn');assert.deepEqual([a.legs,a.crew,a.seats],[4,5,40]);
+ near(a.dims[0],27.26,.05,'length');near(a.dims[2],22.63,.05,'height');near(a.mass,18189,20,'mass');near(a.speed,2.06,.03,'speed');near(a.turn,5.1,.1,'turn');assert.deepEqual([a.legs,a.crew,a.seats],[4,5,40]);
  near(s.dims[2],9.09,.05,'height');near(s.mass,171,2,'mass');near(s.speed,2.3,.03,'speed');near(s.turn,16.6,.1,'turn');assert.deepEqual([s.legs,s.crew,s.seats],[2,2,0]);
- assert.deepEqual(plain(a.guns).map(g=>[g.n,Math.round(g.kt),g.range]),[[2,522,2972],[2,173,3406]]);assert.equal(s.guns.reduce((n,g)=>n+(g.ammo?0:g.n),0),5);assert.ok(s.guns.some(g=>g.ammo>0&&g.kt===0));
+ assert.deepEqual(plain(a.guns).map(g=>[g.n,Math.round(g.kt),g.range]),[[2,306,2635],[2,114,2397]]);assert.equal(s.guns.reduce((n,g)=>n+(g.ammo?0:g.n),0),5);assert.ok(s.guns.some(g=>g.ammo>0&&g.kt===0));
  // 2026-12-26 (user「ウォーカーの地形走破力はもっと高くしてほしい」; docs/walker-any-terrain-2026-12-26.md): what they climb was 10–35° and their depth of water under half their height; both follow from the legs now (Motion.limits, wade), with the slope across and the pace on slopes beside them.
  for(const g of [a,s]){assert.ok(g.climb>=40&&g.climb<60,'climb '+g.climb);assert.ok(g.side>25&&g.side<g.climb,'side '+g.side);assert.ok(g.wade>.4*g.dims[2]&&g.wade<.6*g.dims[2],'wade '+g.wade);for(const l of [g.pace.up,g.pace.down,g.pace.side])assert.ok(l.length>=4&&l[0]===1&&l.every((v,i)=>v>0&&(!i||v<=l[i-1]))&&l[4]>.9,'pace '+l);}
  // Its front is its strongest wall and its sides the weakest; the scout is thin all round.
@@ -45,15 +45,16 @@ test('a design stands for the type of its side, legs and height, and only for th
 test('guns and plates are on one scale, and the vehicles\' guns differ as their energies do',()=>{
  for(const kt of [36,118.28,522,1000])near(C.groundBolt(kt/1e9).pen,100*C.armorNeed(kt/1e9)/C.ARMOR_DENSITY.max,.5,kt+' kt');
  const cannon=G.groundWeapon('claser');assert.deepEqual([cannon.pen,cannon.dmg,cannon.range,cannon.mw],[98,14,860,1]);
- const main=k=>G.vehicleProfile(k).weapons.reduce((a,w)=>w.ammo||a&&a.dmg>=w.dmg?a:w,null),pens=['atst','t2b','tx130','atat','aat'].map(k=>main(k).pen);assert.deepEqual(pens,[88,142,152,161,200]);
+ const main=k=>G.vehicleProfile(k).weapons.reduce((a,w)=>w.ammo||a&&a.dmg>=w.dmg?a:w,null),pens=['atst','t2b','tx130','atat','aat'].map(k=>main(k).pen);assert.deepEqual(pens,[88,142,152,135/* the Fractalsponge AT-AT's; 161 the one before it */,200]);
  for(const k of G.EXAMPLE_KEYS)for(const w of G.vehicleProfile(k).weapons)assert.ok(w.pen>=30&&w.range>=600&&w.dmg>=8,`${k} ${w.name} ${w.pen} ${w.range}`);
  // A gun of twice the size bores deeper and reaches farther.
  const small=G.groundWeapon('claserH',.5),big=G.groundWeapon('claserH',2);assert.ok(big.pen>small.pen&&big.dmg>small.dmg&&big.range>small.range&&big.mw>small.mw);
 });
 test('the AT-AT is heavily armoured, but heavy guns bring it down',()=>{/* user 2026-12-26「だいぶ重装甲」 */
  const at=G.vehicleProfile('atat'),st=G.vehicleProfile('atst'),heavy=at.weapons[0],t2b=G.vehicleProfile('t2b').weapons[0],speeder=G.vehicleProfile('t47').weapons[0],fort=G.groundWeapon('ltl',.3),rocket=G.INFANTRY?.trooper.at||{pen:30,dmg:28};
+ // 2026-12-27: the Fractalsponge AT-AT's plates are 9 to 31 % thicker and its own guns lighter, so its own guns need 42 to 118 hits on it (24 to 33 before) and a T2-B's 40 to 96.
  const table=Object.fromEntries(Object.entries({heavy,t2b,speeder,fort,rocket}).map(([k,w])=>[k,['front','side','rear'].map(f=>[hits(w,at,f),hits(w,st,f)])]));
- assert.ok(table.heavy.every(([a,s])=>a>20&&a<60&&s<=6),JSON.stringify(table));assert.ok(table.t2b.every(([a,s])=>a>30&&a<80&&s<=6));assert.ok(table.fort.every(([a])=>a<30));
+ assert.ok(table.heavy.every(([a,s])=>a>20&&a<130&&s<=6),JSON.stringify(table));assert.ok(table.t2b.every(([a,s])=>a>30&&a<110&&s<=6));assert.ok(table.fort.every(([a])=>a<30));
  assert.ok(table.speeder[0][0]>200&&table.speeder[1][0]>100&&table.speeder[2][0]>200,'a snowspeeder\'s guns do next to nothing');assert.ok(table.rocket.every(([a])=>a>1000),'nor does a rocket');assert.ok(table.rocket.every(([,s])=>s<=4),'which is made for a scout walker');
 });
 test('the seats of the vehicles are room for men, and only as far as men were to come',()=>{
