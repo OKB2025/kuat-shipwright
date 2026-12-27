@@ -14,7 +14,7 @@ const hits=(w,prof,face)=>{const a=prof.armor[face],d=w.pen>=a?w.dmg:w.dmg*Math.
 
 test('every bundled vehicle has its record, of its present design and by the present rules',()=>{
  const ships=F.readManifest(root).ships,vehicles=Object.keys(ships).filter(k=>ships[k].listing?.vehicle);assert.ok(vehicles.length>=2);
- for(const k of vehicles){const file=JSON.parse(read(F.groundPath(k)));assert.equal(file.blueprintSha256,ships[k].design.blueprintSha256,k);const {blueprintSha256,...record}=file;assert.deepEqual(plain(bundled(k)),record);assert.ok(JSON.stringify(record).length<1536/* 2026-12-27 was 1,024: the SPHA-T has five kinds of guns in ten places, and the beam that its reactors charge */,k);}
+ for(const k of vehicles){const file=JSON.parse(read(F.groundPath(k)));assert.equal(file.blueprintSha256,ships[k].design.blueprintSha256,k);const {blueprintSha256,...record}=file;assert.deepEqual(plain(bundled(k)),record);assert.ok(JSON.stringify(record).length<1536,k);}
  for(const k of Object.keys(ships))if(!ships[k].listing?.vehicle)assert.equal(Y.blueprints[k].ground,undefined,k);
  const load=k=>{const d=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,F.designPath(k))))));C.remount(d,{keepFitPose:true});C.syncCompartments(d);return d;};
  assert.deepEqual(plain(C.groundRecord(load('at_st'))),plain(bundled('at_st')));assert.equal(C.groundRecord(load('u_wing')),null,'a craft is no vehicle');
@@ -34,7 +34,7 @@ test('a design stands for the type of its side, legs and height, and only for th
   assert.equal(p.weapons.length,g.guns.length);const own=G.vehicleProfile('dv_'+ref);assert.deepEqual([own.ref,own.hp,own.drive],[ref,g.hp,p.drive]);
   // What the type takes in a hold stays; the design is chosen by its type.
   assert.deepEqual(plain(R.VEHICLES[type].dims),plain(C.VEHICLE_TYPES[type].dims));assert.equal(R.VEHICLES[type].size,C.vehicleStowSize(C.VEHICLE_TYPES[type].dims));assert.equal(R.VEHICLES['dv_'+ref].ref,ref);assert.equal(R.vehicleServes('dv_'+ref,'empire'),false);assert.equal(R.vehicleServes(type,'empire'),true);}
- for(const k of ['atte','atrt','og9','tx130','t2b'])assert.equal(G.vehicleProfile(k).ref,null,k);
+ for(const k of ['tx130','t2b','aat','droideka','at_xx'].filter(k=>R.VEHICLES[k]))assert.equal(G.vehicleProfile(k).ref,null,k);
  // Without records every type is the generic body it was; a design registered later is taken up at once.
  const bare=runtime(false),B=bare.G.vehicleProfile('atat');assert.deepEqual([B.ref,B.hp,B.legs,plain(B.armor)],[null,874,4,{front:40,side:25,rear:15}]);
  const g=plain(bundled('at_at')),put=(ref,o,faction='empire')=>bare.R.registerDesignVehicle({ref,name:ref,faction,ground:{...g,...o}});

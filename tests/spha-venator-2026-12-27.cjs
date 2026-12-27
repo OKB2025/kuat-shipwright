@@ -2,10 +2,10 @@
 // 2026-12-27 (user「シスの復讐、冒頭シーンのようにヴェネターの腹のにSPHAを配置してミュニファスントを撃沈する」「SPHAは内部に反応炉搭載してレーザー出力はそのチャージに合わせて」「4〜5本ほどでルクレハルクのコアシップを撃沈してるのでその火力に合わせて」):
 // docs/spha-venator-2026-12-27.md. A beam that a vehicle's own reactors and cells feed (Core beamFed), the SPHA-T that carries one, its place in a Venator's docking bays with its barrel out of the opening (gunJut), and its fire there in a fleet battle (Rts hatchBeams, hatchHelm).
 const path=require('node:path'),fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test'),{smallWalker,settled}=require('./helpers/small-walker.cjs'),trialOf=require('./helpers/walker-trial.cjs');
-const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,R,data}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root),flight=trialOf(root),J=v=>JSON.parse(JSON.stringify(v)),TT=4.184e21,KEY='dv_spha_t',near=(a,b,e,m)=>assert.ok(Math.abs(a-b)<=e,`${m||''} ${a} vs ${b}`);
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,R,data}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root),flight=trialOf(root),J=v=>JSON.parse(JSON.stringify(v)),TT=4.184e21,KEY='spha'/* the type of the table that the design stands for (Ground.standsFor) */,OWN='dv_spha_t',near=(a,b,e,m)=>assert.ok(Math.abs(a-b)<=e,`${m||''} ${a} vs ${b}`);
 const gun=(feed,more={})=>C.fitSpec({k:'claser',a:2,boreM:.6,barrelM:40,fire:{mode:'beam',burnS:3,everyS:50,feed:true},...(feed?{_feed:feed}:{}),...more});
 // What one burn holds, how long it takes to fill, and what of it counts in a battle on the strategic map (every weapon's share there).
-const B0=R.VEHICLES[KEY].ground.guns.find(q=>q.beam).beam,FULL=B0.tt,FILL=B0.chargeS,K=R.RULES.damage;
+const B0=R.VEHICLES[OWN].ground.guns.find(q=>q.beam).beam,FULL=B0.tt,FILL=B0.chargeS,K=R.RULES.damage;
 const WEAPONLESS={gunBest:0,gunMean:0,gunRateBest:0,gunRateMean:0,msl:0,aa:0,allGunVolleyTT:0,gunArcs:[0,0,0,0,0,0],aaArcs:[0,0,0,0,0,0],ionArcs:[0,0,0,0,0,0],gunBands:{long:[0,0,0,0,0,0],mid:[0,0,0,0,0,0],close:[0,0,0,0,0,0]}};
 // A battle of the menu's kind: a Venator with SPHA-Ts aboard and a Munificent km ahead. only: neither ship's own guns fire.
 function world({seed=13,km=8,n=12,only=true,foe='munificent',order=true}={}){
@@ -33,7 +33,7 @@ test('in a design: from its own parts, not saved, no gas; two guns share by thei
 });
 
 test('the bundled SPHA-T: about 15.8 TT from its cells, about four minutes to fill them; other vehicles\' records have neither',()=>{
- const V=R.VEHICLES[KEY],g=V.ground,b=g.guns.find(q=>q.beam);assert.equal(V.side,'republic');assert.equal(g.legs,12);near(b.beam.tt,15.8,.05);near(b.beam.chargeS,261,3);near(b.beam.tt*K*Math.exp(-2000/b.fade),10,.1,'of which 10 arrive at 2 km: what sinks a core ship without its field in four or five (docs/spha-venator-2026-12-27.md)');assert.equal(b.beam.n,12);assert.equal(b.beam.color,'cyan');assert.ok(b.beam.dish[0]>3);near(b.kt*b.beam.n/C.KT_PER_TT,b.beam.tt,.01);near(g.jut[0],20.1,.2);near(g.jut[1],2.2,.2);
+ const V=R.VEHICLES[OWN],g=V.ground,b=g.guns.find(q=>q.beam);assert.equal(V.side,'republic');assert.equal(g.legs,12);near(b.beam.tt,15.8,.05);near(b.beam.chargeS,261,3);near(b.beam.tt*K*Math.exp(-2000/b.fade),10,.1,'of which 10 arrive at 2 km: what sinks a core ship without its field in four or five (docs/spha-venator-2026-12-27.md)');assert.equal(b.beam.n,12);assert.equal(b.beam.color,'cyan');assert.ok(b.beam.dish[0]>3);near(b.kt*b.beam.n/C.KT_PER_TT,b.beam.tt,.01);near(g.jut[0],20.1,.2);near(g.jut[1],2.2,.2);
  for(const k of ['at_at','at_st']){const o=data.blueprints?.[k]?.ground||R.hatchDesign(k==='at_at'?'atat':'atst').g;assert.equal(o.jut,undefined);assert.ok(o.guns.every(q=>!q.beam));}
 });
 
@@ -78,7 +78,7 @@ test('a reactor or cell out of use, or one without fuel, counts in no path: stat
 
 test('two barrels, two guns, one that does not bear: together never more than the store',()=>{
  const one=gun({tt:10,W:3.2e20}),two=C.fitSpec({k:'cturret',a:2,boreM:.6,barrelM:40,fire:{mode:'beam',burnS:3,feed:true},_feed:{tt:10,W:3.2e20}});if(C.FITS.cturret.barrels>1)near(two.tt*two.gunRule.beam.packets,10,1e-9);near(one.tt*one.gunRule.beam.packets,10,1e-9);
- const V=R.VEHICLES[KEY],g=J(V.ground),b=g.guns.find(q=>q.beam),half=J(b);half.kt/=2;half.beam.tt/=2;half.beam.n=6;half.beam.burnS=1.5;half.kt*=2;b.kt/=2;b.beam.tt/=2;half.at[0][7]=170;g.guns.push(half);const k=R.registerDesignVehicle({ref:'spha_two',name:'two guns',faction:'republic',ground:g});assert.ok(k);
+ const V=R.VEHICLES[OWN],g=J(V.ground),b=g.guns.find(q=>q.beam),half=J(b);half.kt/=2;half.beam.tt/=2;half.beam.n=6;half.beam.burnS=1.5;half.kt*=2;b.kt/=2;b.beam.tt/=2;half.at[0][7]=170;g.guns.push(half);const k=R.registerDesignVehicle({ref:'spha_two',name:'two guns',faction:'republic',ground:g});assert.ok(k);
  const d=J(data.designs.venator),e=J(data.designs.providence);d.key='A';e.key='B';const w=R.createWorld({mode:'test',region:'kuat',seed:5,sensors:false,designs:[d,e],sides:[{faction:'republic',ai:false},{faction:'cis',ai:false}],fleets:[[{design:'A',air:[],ground:R.canonGround([{kind:'vehicle',type:k,count:1}],'republic')}],[{design:'B',air:[]}]]}),u=[...w.units.values()].find(u=>u.side===0),t=[...w.units.values()].find(u=>u.side===1);w.groups.get(t.group).sys=u.sys;t.sys=u.sys;t.pos=C.add(u.pos,[8000,0,1000]);for(const x of [u,t])x.p={...x.p,...WEAPONLESS};R.orderGroup(w,u.group,{type:'attack',target:t.id});R.orderGroup(w,t.group,{type:'hold',fire:false});R.orderHatch(w,u.id,2,k,1);
  let was=false;run(w,300,()=>{t.shield=0;const x=u.hatchGuns[0].beams?.[0];if(x?.b)was=true;return !(was&&!x.b);});assert.ok(was);const x=u.hatchGuns[0].beams[0];near(x.full-w.time,FILL/2,1.5,'the gun that looks away kept its half');assert.ok((u.hatchGuns[0].tt||0)<=FULL/2*K*1.01);delete R.VEHICLES[k];
 });
@@ -165,7 +165,7 @@ test('nobody stands beyond the plate, a small gun shoots from its own muzzle, an
 });
 
 test('what stands beside an opening covers the stretch it stands on, once',()=>{
- const b=C.hatchBay({foot:1,p:[29,0,0],n:[1,0,0],box:[60,80,26]}),dims=[56,25,24],set=C.hatchBack(b,dims,false),mid=29-set-28,open=x=>({p:[x,-10,-60],n:[0,0,1],o:[40,60],ax:[1,0,0],r:1}),gap=(x,n)=>C.footingGap(open(x),b,dims,n).gap??1;
+ const b=C.hatchBay({foot:1,p:[29,0,0],n:[1,0,0],box:[60,80,26]}),dims=[56,25,24],set=C.hatchBack(b,dims,false),mid=29-set-28,zs=Math.sign(b.z[2]*C.hatchSpot(b,25,0)),open=x=>({p:[x,-10,zs*60],n:[0,0,-zs],o:[40,60],ax:[1,0,0],r:1}),gap=(x,n)=>C.footingGap(open(x),b,dims,n).gap??1;
  assert.ok(gap(mid,1)<.6);near(gap(mid,1),gap(mid,2),.35);assert.equal(gap(mid+56,1),1);assert.ok(gap(mid+28,1)>gap(mid,1)&&gap(mid+28,1)<1);near(gap(mid+28,1),gap(mid-28,1),.02);
  assert.match(fs.readFileSync(path.join(root,'js/core.js'),'utf8'),/if \(!Q \|\| !free\(Q, W, dir, l\)\) continue;/);
 });
