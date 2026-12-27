@@ -39,3 +39,8 @@ test('a wing under automatic orders whose target is put out of action in mid-run
 test('a squadron called home that has lost its way over the ship still comes away from it',()=>{let cut=null,held=0;
  const r=strike({craft:'x_wing_remodel',from:[45000,0,0],secs:90,each(i,{w,x,s,t}){if(cut==null&&x.phase==='run'&&C.len(C.sub(s.pos,t.pos))<700){cut=i;R.orderWing(w,x.id,{type:'standby'});s.vel=C.mul(s.h,5);for(const q of s.ind||[])q.vel=C.mul(q.f,5);}if(cut!=null&&s.leave)held++;}});
  assert.ok(cut!=null);assert.ok(held*.25<30,`over the ship for ${held*.25} s`);assert.ok(C.len(r.s.pos)>5000);});
+test('a TIE squadron on its solar panels alone, called home while its craft are still forming up after a run, turns for its carrier',()=>{let cut=null,home,to=null,fed;
+ strike({craft:'tie_ln_remodel',approach:'bow',from:[-45000,0,0],secs:100,each(i,{w,x,s}){if(cut==null&&x.phase==='go'&&s.runs>0&&s.indJoin!=null){cut=i;home=w.units.get(x.home);home.pos=[150000,0,0]/* it flies away from there */;R.orderWing(w,x.id,{type:'standby'});}
+  if(cut!=null){const f=s.drive.fuelState;f.fuelEnergyJ=f.capacityJ;f.remainingKg=0;}
+  if(i===cut+8)fed=s.drive.pw.fixedFed;if(cut!=null&&i===cut+4*35)to=C.dot(C.norm(s.vel),C.norm(C.sub(home.pos,s.pos)));}});
+ assert.ok(cut!=null,'it was forming up after its run');assert.equal(fed,0,'its thrusters get nothing');assert.ok(to>.8,`its way home ${to?.toFixed(2)}`);});
