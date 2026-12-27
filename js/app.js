@@ -4436,7 +4436,7 @@ const LocalExamples = {
   async design(key) {
     const rec = await LocalDB.get('examples', key); if (!rec?.blob) throw new Error('この端末に作例がありません');
     const raw = await new Response(rec.blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-    return {rec, design: JSON.parse(new TextDecoder().decode(raw))};
+    return {rec, design: C.applyVariant(JSON.parse(new TextDecoder().decode(raw)), YardFleetData.blueprints?.[key]?.variant)/* 2026-12-27 in its own colours, as the game opens it */};
   },
   // Copy an example into the user's saved designs (a new id; battle data built).
   async copy(key) {
@@ -6432,7 +6432,7 @@ function start(hot) {
       // the user's finished saved designs are prepared in the background like the examples (first, as they are the ones the
       // user fields). The engine's build cache is per release, so without this each update rebuilt them when first fielded.
       const savedItems=await savedDesignPreloadItems().catch(()=>[]);
-      window.KSPreload=KSAssetCache.createPreloader({keys:[...savedItems,...[...EXAMPLES].sort((a,b)=>!!a.vehicle-!!b.vehicle)/* 2026-12-27 the ground vehicles after the ships and craft */.map(e=>e.key)],createWorker:()=>boot.createBackgroundWorker(),busy:()=>preloadBusy(),onProgress:s=>{
+      window.KSPreload=KSAssetCache.createPreloader({keys:[...savedItems,...[...EXAMPLES].sort((a,b)=>!!a.vehicle-!!b.vehicle)/* 2026-12-27 the ground vehicles after the ships and craft */.map(e=>e.key).filter(k=>!YardFleetData.blueprints?.[k]?.variant?.of)/* a ship in another navy's colours is made when it is first fielded: the ship it is made from is prepared here already */],createWorker:()=>boot.createBackgroundWorker(),busy:()=>preloadBusy(),onProgress:s=>{
         preparation=s;mark(s.phase==='preparing');window.dispatchEvent(new CustomEvent('ks-preload-progress',{detail:s}));preparationStatus();
       }});
     }
@@ -19074,7 +19074,7 @@ const PATROL_TRAFFIC = {old: ['reptransport', 'cr90', 'heraklon'], new: ['cr90',
 const PATROL_ENEMY = {republic: 'cis', cis: 'republic', empire: 'rebel', rebel: 'empire'};
 // FACTION-001 A made faction met on patrol sails the example classes of its fleet doctrine lists, else its base's.
 function voyPatrolFoes(f) { const ks = voyDocKeys(VOY_FLEET_DOCTRINE[f]).filter(k => YardFleetData?.designs?.[k]); return ks.length ? [...new Set(ks)] : PATROL_FOES[R.factionBase(f)] || []; }
-const PATROL_FOES = {cis: ['munificent', 'recusant', 'providence'], republic: ['hammerhead', 'dreadnaught', 'acclamator', 'venator'], rebel: ['cr90', 'nebulonb', 'mc30c', 'mc75', 'mc80liberty'], empire: ['arquitens', 'dreadnaught', 'victory', 'procursator', 'imperial', 'tector', 'allegiance']};
+const PATROL_FOES = {cis: ['munificent', 'recusant', 'providence'], republic: ['hammerhead', 'arquitens_republic', 'dreadnaught_vwing', 'victory_republic', 'acclamator', 'venator', 'tector_republic', 'imperator', 'secutor_republic']/* 2026-12-27 in the Republic's colours */, rebel: ['cr90', 'nebulonb', 'mc30c', 'mc75', 'mc80liberty'], empire: ['arquitens', 'dreadnaught', 'victory', 'procursator', 'imperial', 'tector', 'allegiance']};
 const PATROL_NAMES = ['ブライト・ホープ', 'ケッセル・スター', 'コレリアン・ドリーム', 'スターダスト', 'ホワイト・ウィング', 'リバティ・トレーダー', 'メリディアン', 'ゴールデン・スター', 'エバーグリーン', 'フォーチュナ', 'ノーザン・ライト', 'シルバー・アロー', 'カーゴ・クイーン', 'ラッキー・スター', 'プログレス', 'セレニティ', 'ペイシェンス', 'ハーモニー', 'トレードウィンド', 'サザン・クロス', 'オーロラ', 'ペリディア', 'ドーントレス・トレーダー', 'ミッドリム・エクスプレス', 'アウターリム・パイオニア', 'ブルー・ハーバー'];
 // want: civilians about at once; first/again/mean: the enemy comes no sooner than first seconds into the
 // patrol (again after a fight), then any moment (memoryless, mean seconds on top); range: what is kept about the ship.

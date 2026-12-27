@@ -12,7 +12,7 @@ const OF={imperator:['imperial','Imperator-class Star Destroyer'],tector_republi
 test('each is the listed design in the Republic\'s name and colours: the same file, the same figures, and the Empire\'s own is untouched',()=>{
  for(const [k,[of,name]] of Object.entries(OF)){const b=B[k],o=B[of];assert.equal(b.listing.name,name);assert.equal(b.listing.faction,'republic');assert.equal(o.listing.faction,'empire',of);
   for(const f of ['url','sha256','jsonSha256','blueprintSha256'])assert.equal(b[f],o[f],`${k} ${f}`);assert.ok(!o.variant,of);
-  const {name:n1,...p}=J(D[k].p),{name:n2,...q}=J(D[of].p);assert.equal(n1,name);assert.deepEqual(p,q,k);assert.deepEqual(J(D[k].info),J(D[of].info),k);assert.equal(D[k].side,'銀河共和国');assert.equal(D[k].key,k);assert.equal(D[k].paint,'republic');assert.equal(D[k].air,undefined,'no shuttles of the other navy');}
+  const {name:n1,...p}=J(D[k].p),{name:n2,...q}=J(D[of].p);assert.equal(n1,name);assert.deepEqual(p,q,k);assert.deepEqual(J(D[k].info),J(D[of].info),k);if(D[of].ground)assert.ok(D[k].ground.every(r=>!['atat','atst','itt'].includes(r.type)),k+' lands its own navy\'s vehicles');assert.equal(D[k].side,'銀河共和国');assert.equal(D[k].key,k);assert.equal(D[k].paint,'republic');assert.equal(D[k].air,undefined,'no shuttles of the other navy');}
  assert.equal(B.dreadnaught_vwing.listing.faction,'republic');assert.equal(D.dreadnaught_vwing.paint,'republic');
 });
 test('the design that opens has the name, side, paint and bands, keeps them through a save, and nothing else has moved',()=>{
@@ -32,6 +32,8 @@ test('any design takes bands of each kind, and what is not a band is dropped',()
  const n=G.C.normalizeLivery;for(const bad of [null,1,{},{marks:[]},{marks:[{k:'spots'}]},{marks:[{k:'hoop',from:.5,to:.5}]}])assert.equal(n(bad),null);
  assert.deepEqual(J(n({color:'red',marks:[{k:'edge',from:-1,to:9,at:'x',w:2}]})),{color:'#843038',marks:[{k:'edge',from:0,to:1,at:.09,w:1}]});
  assert.equal(n({marks:Array.from({length:30},()=>({k:'hoop'}))}).marks.length,G.C.LIVERY_MARKS);
+ // whatever the ship is painted: the hull itself is never taken for a window
+ for(const c of ['#ffffff','#5a6068','#1c1c1c']){const t=G.C.deserialize(file('imperial'));for(const p of t.parts)if(p.k==='struct')p.paint=c;t.livery={marks:[{...G.C.LIVERY_KINDS.edge.mark}]};assert.ok(G.G.meshDecals(t).ni>300,c);}
  const o=J(G.C.serialize(s));delete o.livery;const t=G.C.deserialize(o);assert.equal(t.livery,undefined);
 });
 test('the Republic is offered them in the fleet battles, in its automatic fleets and as an enemy; the Empire is not',()=>{
@@ -41,7 +43,10 @@ test('the Republic is offered them in the fleet battles, in its automatic fleets
  for(const [of] of Object.values(OF))assert.equal(run(`voyServes(voyDesign('${of}'),'republic')`),false,of);assert.equal(run(`voyServes(voyDesign('dreadnaught'),'republic')`),false,'the grey Dreadnought is the Empire\'s');
  const keys=run(`voyObShips(voyAutoOrbat('republic','decisive',R.rng(7))).map(s=>s.key)`);for(const k of KEYS)assert.ok(keys.includes(k),k+' sails in a great fleet');assert.ok(keys.includes('venator'));
  for(const scale of ['small','standard','large'])assert.ok(run(`voyObShips(voyAutoOrbat('republic','${scale}',R.rng(7))).map(s=>s.key)`).some(k=>KEYS.includes(k)),scale);
- const wing=run(`voyAutoLoad(voyDesign('imperator'),'republic').air.map(q=>R.CRAFT[q.craft].faction)`);assert.ok(wing.length>0&&wing.every(f=>f==='republic'),String(wing));
+ // the enemies a patrol really meets (patrolPickGroup)
+ assert.ok(run(`PATROL_FOES.republic`).every(k=>k!=='dreadnaught'));for(const k of KEYS)assert.ok(run(`PATROL_FOES.republic`).includes(k),k);
+ const ground=run(`voyAutoLoad(voyDesign('imperator'),'republic').ground`);assert.ok(ground.length>0,'it lands a force');
+ const wing=run(`voyAutoLoad(voyDesign('imperator'),'republic').air.map(q=>R.CRAFT[q.craft].faction)`);assert.ok(wing.length>0&&wing.every(f=>f==='republic'||f==='any')&&wing.includes('republic'),String(wing));
 });
 test('each fights in the computed battle as the design it is made from',()=>{
  const fight=k=>{const d=J(D[k]),e=J(D.munificent);d.key='A';e.key='B';const w=R.createWorld({mode:'test',region:'kuat',seed:11,sensors:false,designs:[d,e],sides:[{faction:'republic',ai:false},{faction:'cis',ai:false}],fleets:[[{design:'A',air:[]}],[{design:'B',air:[]}]]}),us=[...w.units.values()],a=us.find(u=>u.side===0),b=us.find(u=>u.side===1);
@@ -55,4 +60,10 @@ test('the worker opens and prepares them from the shared files: their own name, 
  const msgs=[],scope={postMessage(m){msgs.push(m);}};E.listenWorker(scope);const ask=async job=>{const id=msgs.length+1;scope.onmessage({data:{id,...job}});for(;;){const m=msgs.find(m=>m.id===id&&(m.type==='fleet'||m.type==='built'||m.type==='error'));if(m)return m;await new Promise(r=>setTimeout(r,50));}};
  const r=await ask({type:'fleet',key:'victory_republic',lite:true});assert.equal(r.type,'fleet',r.message);assert.equal(r.profileSrc,'prepared');assert.equal(computed,0);assert.equal(r.profile.name,OF.victory_republic[1]);assert.equal(r.design.name,OF.victory_republic[1]);assert.equal(r.design.faction,'republic');assert.ok(r.design.livery);assert.ok(r.geometry.meshes.decals,'its bands are in the model');assert.equal(r.geometry.paint,'republic');
  const b=await ask({type:'build',key:'arquitens_republic'}),s=JSON.parse(b.state);assert.equal(s.name,OF.arquitens_republic[1]);assert.equal(s.faction,'republic');assert.equal(s.livery.marks.length,1);
+});
+test('a copy kept among the player\'s own ships is in the Republic\'s colours too',async()=>{
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),i=app.indexOf('  async design(key) {'),j=app.indexOf('  // Copy an example into',i);assert.ok(i>0&&j>i);
+ const make=new Function('LocalDB','C','YardFleetData','return {'+app.slice(i,j)+'}'),L=make({get:async(_,k)=>({key:k,name:B[k].listing.name,blob:new Blob([fs.readFileSync(path.join(root,B[k].url))])})},G.C,data);
+ for(const k of KEYS){const {design}=await L.design(k);assert.equal(design.faction,'republic',k);assert.equal(design.paint,'republic');assert.ok(design.livery.marks.length>0,k);if(OF[k])assert.equal(design.name,OF[k][1]);}
+ assert.equal((await L.design('tector')).design.faction,'empire');
 });

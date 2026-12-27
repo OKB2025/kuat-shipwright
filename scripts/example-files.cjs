@@ -95,16 +95,16 @@ function assembled(root){
   let figures=null;if(m.prepared){const gz=fs.readFileSync(path.join(root,preparedPath(key)));if(sha(gz)!==m.prepared.sha256)throw Error('Prepared figures do not match the manifest: '+key);figures={url:preparedPath(key),sha256:m.prepared.sha256,jsonSha256:m.prepared.jsonSha256};}
   designs[key]={...row,model:{...row.model,...(asset?{preparedBlueprint:{...asset}}:{}),...(figures?{preparedFigures:figures}:{})}};
  }
- // 2026-12-27 Examples in another navy's colours (manifest.variants, by key): {of, name, faction, paint, livery}. No file of their own: the entry names the
+ // 2026-12-27 Examples in another navy's colours (manifest.variants, by key): {of, name, faction, paint, livery, ground: the force it lands, where the other navy's would not do}. No file of their own: the entry names the
  // design file and the figures of the example it is made from, and what is laid over them (Core.applyVariant: name, faction, paint and bands, nothing with
  // a weight). Without `of` the entry lays its paint and bands over the example of the same key. The rows are written out in full when the game loads them
  // (expandVariants), so data/fleet.js carries each ship's figures once. The shuttles listed for the other navy stay behind: its own craft fill the hangar.
  for(const key of Object.keys(manifest.variants||{}).sort()){
-  const {of,...v}=manifest.variants[key],from=of||key,b=blueprints[from];if(!b?.listing)throw Error('Variant '+key+' is of an example that is not there: '+from);
+  const {of,ground,...v}=manifest.variants[key],from=of||key,b=blueprints[from];if(!b?.listing)throw Error('Variant '+key+' is of an example that is not there: '+from);
   if(!of){blueprints[key]={...b,variant:v};if(designs[key])designs[key]={...designs[key],...(v.paint?{paint:v.paint}:{})};continue;}
   if(manifest.ships[key])throw Error('Variant has the key of an example: '+key);if(b.craft||b.ground||b.variant||!v.name||!SIDES[v.faction])throw Error('Variant cannot be made: '+key);
   blueprints[key]={url:b.url,sha256:b.sha256,jsonSha256:b.jsonSha256,blueprintSha256:b.blueprintSha256,listing:{...b.listing,name:v.name,faction:v.faction},variant:{of,...v}};
-  if(designs[from])designs[key]={key,variantOf:from,name:v.name,side:SIDES[v.faction],faction:v.faction,...(v.paint?{paint:v.paint}:{})};
+  if(designs[from])designs[key]={key,variantOf:from,name:v.name,side:SIDES[v.faction],faction:v.faction,...(v.paint?{paint:v.paint}:{}),...(ground?{ground}:{})};
  }
  return {version:2,designs,blueprints,built:manifest.built};
 }

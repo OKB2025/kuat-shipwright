@@ -72,7 +72,28 @@
       "w": 0.2
      }
     ]
-   }
+   },
+   "ground": [
+    {
+     "id": "ground-1",
+     "name": "クローン・トルーパー軍団（4個連隊）",
+     "kind": "troops",
+     "count": 9216
+    },
+    {
+     "id": "ground-2",
+     "name": "支援要員",
+     "kind": "troops",
+     "count": 484
+    },
+    {
+     "id": "ground-3",
+     "name": "AT-TE 全地形対応戦術攻撃兵器",
+     "kind": "vehicle",
+     "type": "atte",
+     "count": 20
+    }
+   ]
   },
   "secutor_republic": {
    "of": "secutor",

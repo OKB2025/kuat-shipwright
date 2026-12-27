@@ -724,12 +724,13 @@ function decalSourceTriangles(ship){
 }
 // 2026-12-27 The livery bands (Core normalizeLivery): cut out of the same surfaces as the decals, in the decals' mesh and material. They follow the
 // ship's own outline: the bounds of its large surfaces along x and y, and its half width along x (the straight line over the notches of an edge).
-// Small fittings (under 5 % of the length, round ones such as gun pods and tanks under 25 %), windows and lamps keep their colour.
+// Small fittings (under 5 % of the length, round ones such as gun pods and tanks under 25 %), and what is much darker or lighter than the ship (windows, lamps) keep their colour.
 function clipPolygonByPlane(poly,f){const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=f(a),db=f(b);if(da>=0)out.push(a);if((da>=0)!==(db>=0))out.push(C.add(a,C.mul(C.sub(b,a),da/(da-db))));}return out;}
 function liverySources(ship,sources){
  const parts=new Map((ship.parts||[]).map(p=>[p.id,p])),box=T=>{const b=[1/0,1/0,1/0,-1/0,-1/0,-1/0];for(let i=0;i<T.length;i++){const k=i%3;if(T[i]<b[k])b[k]=T[i];if(T[i]>b[k+3])b[k+3]=T[i];}return b;};
  const all=sources.map(s=>({...s,box:box(s.tris)})),x0=Math.min(...all.map(s=>s.box[0])),x1=Math.max(...all.map(s=>s.box[3])),least=(x1-x0)*.05;
- return all.filter(s=>{const size=Math.max(s.box[3]-s.box[0],s.box[4]-s.box[1],s.box[5]-s.box[2]),p=parts.get(s.id),c=p?.paint;if(size<least||p&&C.isRoundPart(p)&&size<least*5)return false;if(!c||!/^#[0-9a-f]{6}$/i.test(c))return true;const [r,g,b]=hex(c),v=(r+g+b)/765;return v>.38&&v<.86;});
+ const shade=c=>/^#[0-9a-f]{6}$/i.test(c||'')?hex(c).reduce((a,v)=>a+v,0)/765:0,big=all.map(s=>[shade(parts.get(s.id)?.paint)||.75,(s.box[3]-s.box[0])*(s.box[5]-s.box[2])]).sort((a,b)=>a[0]-b[0]);let half=big.reduce((a,q)=>a+q[1],0)/2;const mid=(big.find(q=>(half-=q[1])<=0)||[.75])[0];/* the ship's own shade: the middle one by the deck each part covers */
+ return all.filter(s=>{const size=Math.max(s.box[3]-s.box[0],s.box[4]-s.box[1],s.box[5]-s.box[2]),p=parts.get(s.id),c=p?.paint;if(size<least||p&&C.isRoundPart(p)&&size<least*5)return false;return size>=least*5||!shade(c)||shade(c)>mid-.28&&shade(c)<mid+.2;});
 }
 function meshLivery(ship,g,sources,ranges){
  const l=C.normalizeLivery(ship.livery);if(!l||!sources.length)return g;const list=liverySources(ship,sources);if(!list.length)return g;
@@ -5141,7 +5142,7 @@ function fleetGeometry(ship,opts){
  const glowOwners=new Int32Array(parts.glow.length);for(const [id,[start,count]] of Object.entries(parts.glowRanges||{})){const owner=owners.get(Number(id));if(owner!=null)glowOwners.fill(owner+1,start,start+count);else if(carried.has(+id))glowOwners.fill(-1-carried.get(+id),start,start+count);}
  const glow=[];for(let i=0;i<parts.glow.length;i+=4)(glowOwners[i]>0?foils[glowOwners[i]-1].glow:glowOwners[i]<0?links[-1-glowOwners[i]].glow:glow).push(...parts.glow.slice(i,i+4));
  const landRise=foils.some(f=>f.land)?foilLandRise(meshes,foils,b):null;
- const out={parts:parts_,meshes,doors,rays,foils,...(landRise?{landRise}:{}),...(links?{links,rig}:{}),center,glow,bounds:b,paint:ship.paint,...(ship.decals?.length&&ship.decalImages?{decalImages:ship.decalImages}:{}),lights:C.hullLights(ship),engine:ship.engineGlow||null,reference:ship.reference,length:b[3]-b[0],turrets,surfaceTurrets,launchers,targetRadius,eyes};
+ const out={parts:parts_,meshes,doors,rays,foils,...(landRise?{landRise}:{}),...(links?{links,rig}:{}),center,glow,bounds:b,paint:ship.paint,...(ship.decals?.length&&ship.decalImages?{decalImages:ship.decalImages}:{}),lights:C.hullLights(ship),engine:ship.engineGlow||null,...(ship.livery?{bands:true}:{}),reference:ship.reference,length:b[3]-b[0],turrets,surfaceTurrets,launchers,targetRadius,eyes};
  // opts.variants: the plain model and the trial model of a surface design differ only in the launchers and the
  // eye points (both carry the turret meshes), so one build serves both; they share the same mesh objects.
  if(opts?.variants)return both?{model:{...out,launchers:null,eyes:null},trial:out}:{model:out,trial:null};
@@ -5291,7 +5292,7 @@ Renderer.prototype.loadFleet=function(key,data){
  this.fleetCache=this.fleetCache||new Map();if(this.fleetCache.has(key))return this.fleetCache.get(key);
  const old=this.meshes,meshes={};this.meshes=meshes;
  try{for(const [name,m] of Object.entries(data.meshes)){if(m.tex)MESH_TEX[name]=m.tex;if(m.emi!=null)MESH_EMI[name]=m.emi;if(m.source)MESH_SOURCE[name]=m.source;if(m.geo)this.upload(name,m.geo);}
-  const asset={meshes,doors:data.doors,rays:data.rays,foils:data.foils||[],links:data.links||[],rig:data.rig||null,turrets:data.turrets||[],surfaceTurrets:!!data.surfaceTurrets,center:data.center,glow:data.glow||[],bounds:data.bounds,paint:data.paint,lights:data.lights,engine:data.engine||null,reference:data.reference,length:data.length};if(meshes.decals)asset.decalTex=this.makeDecalTexture(data.decalImages);this.fleetCache.set(key,asset);return asset;}
+  const asset={meshes,doors:data.doors,rays:data.rays,foils:data.foils||[],links:data.links||[],rig:data.rig||null,turrets:data.turrets||[],surfaceTurrets:!!data.surfaceTurrets,center:data.center,glow:data.glow||[],bounds:data.bounds,paint:data.paint,bands:!!data.bands,lights:data.lights,engine:data.engine||null,reference:data.reference,length:data.length};if(meshes.decals)asset.decalTex=this.makeDecalTexture(data.decalImages);this.fleetCache.set(key,asset);return asset;}
  catch(e){for(const m of Object.values(meshes))for(const k of ['pos','nor','uv','col','idx'])this.gl.deleteBuffer(m[k]);throw e;}finally{this.meshes=old;}
 };
 Renderer.prototype.pruneFleet=function(keys){if(!this.fleetCache)return;for(const [k,a] of this.fleetCache)if(!keys.has(k)){for(const m of Object.values(a.meshes))for(const n of ['pos','nor','uv','col','idx'])this.gl.deleteBuffer(m[n]);if(a.decalTex){this.gl.deleteTexture(a.decalTex.a);this.ownedTextures.delete(a.decalTex.a);}this.fleetCache.delete(k);}};
@@ -5333,7 +5334,7 @@ Renderer.prototype.drawFleet=function(m,opt){
   const sx=u.stretch||1;this.unitScl=sx!==1?[sx,1,1]:null;this.unitFlash=u.flash||0;if(sx!==1&&a.bounds)this.modelCenter=[a.center[0]+a.bounds[3]*(sx-1),a.center[1],a.center[2]];const center=this.modelCenter;this.linkSet=sx===1&&!u.piece/* its lists hold what is drawn */?linkSet(a,u.links,{rot:R,off:u.pos,center},u.only):null;
   // From its own cockpit a ship hides the compartments inside its hull (u.noInner).
   for(const n of lod?SHELL:u.noInner?OUTER:FULL)this.drawMesh(n,m,1);
-  if(!lod&&a.decalTex&&a.meshes.decals){const keep=this.tex.decals;this.tex.decals=a.decalTex;gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-2,-4);this.drawMesh('decals',m,1);gl.disable(gl.POLYGON_OFFSET_FILL);this.tex.decals=keep;}
+  if((!lod||a.bands&&px>=8/* 2026-12-27 a navy's bands are seen from afar, as far as they are a pixel wide */)&&a.decalTex&&a.meshes.decals){const keep=this.tex.decals;this.tex.decals=a.decalTex;gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-2,-4);this.drawMesh('decals',m,1);gl.disable(gl.POLYGON_OFFSET_FILL);this.tex.decals=keep;}
   // Each moving group is uploaded once in the deployed frame. Its hinge transform
   // rotates its surface normals with its vertices and is independent for every ship.
   for(const foil of a.foils||[]){const pose=fleetFoilPose(a,u,foil,center),scale=this.unitScl,K=this.linkSet;if(K)this.linkSet=linkSet(a,u.links,pose,u.only);this.off=pose.off;this.modelCenter=pose.center;this.modelRot=pose.rot;this.unitScl=null;
