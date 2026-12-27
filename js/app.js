@@ -11500,7 +11500,7 @@ const TRIAL_LAND={near:1e4,step:230,tilt:.07,gap:.4,acc:15,run:400,touch:.6,legs
 function trialLandGear(){
  const a=trial.asset,G=a?.geometry?.rig?.gear;if(!G?.legs?.length||trial.ground||trial.spectate)return null;if(a._gear)return a._gear;const m=C.motionMassKg?.(a.p)/1000||0,l=a.p.landing||null,f=C.landingFigures(a.geometry.rig,{mass:m,x:l?.x??null}),xs=G.legs.map(g=>g.c[0]),zs=G.legs.map(g=>g.c[2]),at=[(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...zs)+Math.max(...zs))/2];
  const under=Gfx.bodyUnder(a.geometry).map(p=>[p[0]-at[0],p[2]-at[1],p[1]-G.low]).sort((p,q)=>p[2]-q[2]),ramps=(a.geometry.doors||[]).filter(d=>d.flap?.u===1).map(d=>{const h=a.design?.hatches?.find(h=>h.id===d.hatchId);return h?.w>0?{id:d.hatchId,...d.flap,w:h.w,mid:[0,2].map(k=>(h.a[k]+h.b[k])/2)}:null;}).filter(Boolean);
- return a._gear={f,G,at,under,ramps,ok:!!f?.ok&&l?.ok!==false,why:f?.ok?l?.ok===false?'リパルサーリフトが重さを支えられないため、着陸できません':'':C.LANDING_WHY_NOT[f?.why]||''};
+ return a._gear={f,G,at,under,ramps,legs:G.legs.map(l=>({x:l.c[0]-at[0],z:l.c[2]-at[1],low:l.low-G.low,reach:l.reach,down:Math.max(.05,l.down),rim:l.rim.map(p=>[p[0]-at[0],p[1]-at[1]])})),ok:!!f?.ok&&l?.ok!==false,why:f?.ok?l?.ok===false?'リパルサーリフトが重さを支えられないため、着陸できません':'':C.LANDING_WHY_NOT[f?.why]||''};
 }
 // The ground (m over the sea's level) and what stands on it at a place of the map; fine: as it is drawn next to the eye, else quickly. null: no place to stand (water, a building).
 function trialLandFeel(u,v,fine){
@@ -11515,13 +11515,7 @@ function trialLandField(){
 }
 // How the ship would stand with the middle of its legs over a place of the map, its bow along a (rad from the map's first way): the plane through its feet, how high its hull must be over it, how far each leg is out. null: it cannot.
 function trialLandFit(u,v,a,fine){
- const g=trialLandGear(),G=g.G,c=Math.cos(a),s=Math.sin(a),feel=(x,z)=>trialLandFeel(u+x*c-z*s,v+x*s+z*c,fine),feet=[];
- for(const l of G.legs){const x=l.c[0]-g.at[0],z=l.c[2]-g.at[1];let h=feel(x,z);if(h==null)return null;if(fine)for(const p of l.rim){const k=feel(p[0]-g.at[0],p[1]-g.at[1]);if(k==null)return null;h=Math.max(h,k);}feet.push([x,z,h]);}
- const n=feet.length,m=[0,1,2].map(k=>feet.reduce((t,p)=>t+p[k],0)/n);let xx=0,zz=0,xz=0,xh=0,zh=0;for(const [x,z,h] of feet){const p=x-m[0],q=z-m[1];xx+=p*p;zz+=q*q;xz+=p*q;xh+=p*(h-m[2]);zh+=q*(h-m[2]);}const D=xx*zz-xz*xz;if(!(D>1e-6))return null;
- const sx=(xh*zz-zh*xz)/D,sz=(zh*xx-xh*xz)/D,plane=(x,z)=>m[2]+sx*(x-m[0])+sz*(z-m[1]);if(Math.hypot(sx,sz)>TRIAL_LAND.tilt)return null;
- const down=G.legs.map(l=>Math.max(.05,l.down)),need=G.legs.map((l,i)=>l.low-G.low+plane(feet[i][0],feet[i][1])-feet[i][2]),most=Math.min(...G.legs.map((l,i)=>l.reach*down[i]-need[i]))-.05;let least=Math.max(...need.map(x=>-x));if(least>most)return null;
- for(const p of g.under){if(p[2]>most+60)break;const h=feel(p[0],p[1]);if(h==null)return null;const b=h-plane(p[0],p[1])-p[2]+TRIAL_LAND.gap;if(b>most)return null;if(b>least)least=b;}
- return {u,v,a,h:plane(0,0),sx,sz,b:Math.max(least,Math.min(most,g.f.clearM)),least,need,down};
+ const g=trialLandGear(),c=Math.cos(a),s=Math.sin(a),q=C.landingFit({legs:fine?g.legs:g.legs.map(l=>({...l,rim:null})),under:g.under,clear:g.f.clearM},(x,z)=>trialLandFeel(u+x*c-z*s,v+x*s+z*c,fine),TRIAL_LAND);return q?{u,v,a,...q}:null;
 }
 // Where that is in space: the attitude, the way up from it, and the middle of the ship at its stand.
 function trialLandPose(q){
@@ -11588,7 +11582,7 @@ const trialLandDoors=me=>trial.land?.open?{hatchOpenById:{...(me?.hatchOpenById|
 // It sets down, or rises: the ground shakes and dust runs out from under it.
 function trialLandDust2(q){
  const L=C.clamp(trial.p.len,8,900),w=(trial.p.width||L*.5)*.5,g=trialLandGear(),low=tv.add(q.P,q.n,-(trial.asset.geometry.center[1]-g.G.low+q.b));sndAt('walker_step',q.P,{near:Math.max(400,L*3),far:2e4,gain:1,pitch:C.clamp(Math.pow(20/L,.25),.4,1.4)});
- for(let k=34;k--;){const a=k/34*Math.PI*2,d=tv.add(tv.scale(trialCol(q.R,0),Math.cos(a)),trialCol(q.R,2),Math.sin(a)),at=tv.add(tv.add(tv.add(low,trialCol(q.R,0),Math.cos(a)*L*.4),trialCol(q.R,2),Math.sin(a)*w),q.n,L*.01);fxPuff({hit:true,pos:at,vel:tv.scale(d,L*.04+4),max:rnd(4,8),r0:L*.02,r1:L*rnd(.06,.13),heat:0,fire:0,drag:.7,rise:.25,k:.4,col:trialLandDust(at)});}
+ for(let k=34;k--;){const a=k/34*Math.PI*2,d=tv.add(tv.scale(trialCol(q.R,0),Math.cos(a)),trialCol(q.R,2),Math.sin(a)),at=tv.add(tv.add(tv.add(low,trialCol(q.R,0),Math.cos(a)*L*.4),trialCol(q.R,2),Math.sin(a)*w),q.n,L*.01);fxPuff({hit:true,pos:at,vel:tv.scale(d,L*.04+4),max:rnd(4,8),r0:L*.02,r1:L*rnd(.06,.13),heat:0,fire:0,drag:.7,rise:.25,k:.4,col:trialLandDust(at)||[132,124,114]});}
 }
 function trialInitialPose(s){
  if(trial.ground){const up=[0,1,0],R=trialFrame([0,0,-1],up);return {P:tv.scale(up,s.planet.radius+trialGroundClear(R,up)+(trial.landUV?trialLandAt(tv.scale(up,s.planet.radius)):0)),R};}/* #181 on the day side, the sun 24° up */
@@ -16085,8 +16079,8 @@ const VOY_FORTS = [[1, '小要塞'], [2, '要塞'], [3, '大要塞']];
 const voySiegePlanets = S => S.systems.filter(x => x.pop > 0 && x.planet?.kind !== 3);
 const voyLanderRows = air => (air || []).filter(q => q.n > 0 && C.craftLift(q.craft));
 function voySiegeForce(ships) {
- const f = {troops: 0, vehicles: 0, landers: 0};
- for (const sh of ships) { for (const r of sh.ground || []) { const t = R.regimentTotals(r); f.troops += t.troops; for (const n of Object.values(t.vehicles)) f.vehicles += n; } for (const q of voyLanderRows(sh.air)) f.landers += q.n; }
+ const f = {troops: 0, vehicles: 0, landers: 0, down: 0/* 2026-12-27 ships that land themselves */};
+ for (const sh of ships) { for (const r of sh.ground || []) { const t = R.regimentTotals(r); f.troops += t.troops; for (const n of Object.values(t.vehicles)) f.vehicles += n; } for (const q of voyLanderRows(sh.air)) f.landers += q.n; const d = GD?.shipLift && voyShipDesign(sh); if (d?.p?.landing && GD.shipLift({p: d.p, ground: sh.ground})) f.down++; }
  return f;
 }
 // What a ship brings to take a planet: battalions of its faction with their vehicles, as many (four at most) as its quarters, the vehicles' seats and its hangar take together with the craft that land them.
@@ -16106,7 +16100,7 @@ function voySiegeLoad(d, faction) {
 // Loads ships that bring no ground force yet, the roomiest first, until they match the garrison they will meet (or half of them carry). The fighters give up the room the landing force needs.
 function voySiegeFit(ships, faction, fort) {
  const want = [0, 1500, 2500, 4000][fort] || 2500, rows = ships.map(sh => ({sh, d: voyShipDesign(sh)})).filter(x => x.d?.info && !(x.sh.ground || []).length).sort((a, b) => R.troopRoom(b.d.info, faction) - R.troopRoom(a.d.info, faction) || (b.d.info.hangarCap || 0) - (a.d.info.hangarCap || 0)); let n = 0;
- const have = () => { const f = voySiegeForce(ships); return f.landers ? f.troops + f.vehicles * 60 : 0; };
+ const have = () => { const f = voySiegeForce(ships); return f.landers + f.down ? f.troops + f.vehicles * 60 : 0; };
  for (const {sh, d} of rows) {
   if (have() >= want || n >= Math.max(1, Math.ceil(ships.length / 2))) break; const L = voySiegeLoad(d, faction); if (!L) continue;
   const rest = (sh.air || []).filter(q => !C.craftLift(q.craft)), short = () => { const t = {...sh, ground: L.ground, air: [...L.landers, ...rest]}, st = d.info.stow ? voyStow(t, d) : null; return st ? st.wings.some(q => q.unembarked > 0) || st.carried.some(q => q.unembarked > 0) || st.vehicles.some(v => v.embarked < v.count) : R.airTotals(t.air).size > (d.info.hangarCap || d.info.slotCap || 0); };
@@ -16136,10 +16130,10 @@ function voySiegeHTML(s) {
  const g = s.siege, opt = (v, t, on) => `<option value="${v}" ${on ? 'selected' : ''}>${esc(t)}</option>`; if (!R.normalizeSiege) return '';
  const kind = `<label>戦いの形<select data-voysiege="kind">${opt('', '艦隊戦', !g)}${opt(0, '惑星攻略戦（自軍が攻撃）', g?.attacker === 0)}${opt(1, '惑星攻略戦（自軍が防御）', g?.attacker === 1)}</select></label>`;
  if (!g) return `<div class="voy-row">${kind}</div>`;
- const f = voySiegeForce(g.attacker ? voyFoeTgs(s).flatMap(t => t.ships) : voySortieShips(s)), none = !(f.troops + f.vehicles) || !f.landers, hand = !g.attacker || s.foeMode === 'manual';
+ const f = voySiegeForce(g.attacker ? voyFoeTgs(s).flatMap(t => t.ships) : voySortieShips(s)), none = !(f.troops + f.vehicles) || !(f.landers + f.down), hand = !g.attacker || s.foeMode === 'manual';
  return `<div class="voy-row">${kind}<label>惑星<select data-voysiege="sys">${opt('', '自動', g.sys == null)}${voySiegePlanets(voySector(s)).map(x => opt(x.id, x.name, g.sys === x.id)).join('')}</select></label><label>守りの要塞<select data-voysiege="fort">${VOY_FORTS.map(([v, t]) => opt(v, t, g.fort === v)).join('')}</select></label></div>
    <p class="note">艦隊戦と地上戦が同時に進みます。${g.attacker ? '敵は惑星の攻略を目指します。自軍は要塞の守備隊と艦隊で守ります。' : '敵の艦隊と戦いながら揚陸艇を降ろし、要塞を落とします。'}攻撃側は目標をすべて奪えば勝ち、防御側は攻撃側の艦隊か陸戦隊を失わせるか、制限時間まで守り切れば勝ちです。上陸は、上空の艦の艦砲射撃と航空機の攻撃で守備を叩いてから始まります。敵艦が近くにいる間は艦砲射撃ができず、敵の戦闘機や艦が残っている空では、降りる途中の揚陸艇が撃ち落とされます。</p>
-   <p class="note${none ? ' bad' : ''}">${g.attacker ? '敵' : '自軍'}の上陸部隊：${none && !(f.troops + f.vehicles) ? '陸戦隊がいません' : `${num(f.troops)} 名 · 車両 ${num(f.vehicles)} 両`} · ${f.landers ? `揚陸艇 ${num(f.landers)} 機` : '揚陸艇がありません'}${hand ? ` <button type="button" class="btn sm ghost" data-voy="siegeload">陸戦隊と揚陸艇を積む</button>` : ''}</p>`;
+   <p class="note${none ? ' bad' : ''}">${g.attacker ? '敵' : '自軍'}の上陸部隊：${none && !(f.troops + f.vehicles) ? '陸戦隊がいません' : `${num(f.troops)} 名 · 車両 ${num(f.vehicles)} 両`} · ${[f.landers ? `揚陸艇 ${num(f.landers)} 機` : f.down ? '' : '揚陸艇がありません', f.down ? `着陸できる艦 ${num(f.down)} 隻` : ''].filter(Boolean).join(' · ')}${hand ? ` <button type="button" class="btn sm ghost" data-voy="siegeload">陸戦隊と揚陸艇を積む</button>` : ''}</p>`;
 }
 // ---- during the battle ----
 const voySiegeInfo = w => { if (!w?.siege || !R.siegeInfo) return null; const k = `${Math.floor(w.time)}|${w.siege.state}`; if (voy.sgK !== k || voy.sgW !== w) { voy.sgK = k; voy.sgW = w; voy.sg = R.siegeInfo(w); } return voy.sg; };
@@ -16168,7 +16162,7 @@ function voySiegeSaid(w, r) {
 async function voyGroundWarm() {
  const w = voy.w, side = w?.siege ? w.siege.attacker : 0; if (w && (w.siege || [...w.units.values()].some(u => u.ground?.length))) gdBodies(GD.recordsFor([...[...w.units.values()].flatMap(u => (u.ground || []).flatMap(r => Object.keys(R.regimentTotals(r).vehicles))), ...(w.siege?.force || []), ...w.sides.flatMap(q => Object.values(R.REGIMENT_TEMPLATES[R.factionBase(q.faction)]?.vehicles || {}).flatMap(m => Object.keys(m)))])); if (!w || typeof gsWarm !== 'function') return; const want = new Set();
  const veh = k => { const ref = GD.vehicleProfile(k)?.ref; if (ref) want.add(ref); }, boat = k => { const c = GD.liftCraft([[k, 1]])[0], ref = c && gsCraft(c); if (ref) want.add(ref); }, boats = new Set();
- for (const u of w.units.values()) if (u.side === side && u.ground?.length) { boats.add(u.id); for (const r of u.ground) Object.keys(R.regimentTotals(r).vehicles).forEach(veh); for (const q of u.landers || []) boat(q.craft); }
+ for (const u of w.units.values()) if (u.side === side && u.ground?.length) { boats.add(u.id); for (const r of u.ground) Object.keys(R.regimentTotals(r).vehicles).forEach(veh); for (const q of u.landers || []) boat(q.craft); if (GD.shipLift?.(u) && u.design) want.add(u.design);/* 2026-12-27 */ }
  for (const q of w.squads.values()) if (boats.has(q.home)) boat(q.craft);
  for (const f of w.siege?.force || []) if (f.kind === 'veh') veh(f.key);
  // The aircraft that fly over the landing: the first fighters and the first attack craft, as Ground.supportOver takes them.
@@ -20848,6 +20842,7 @@ function gsNew(g, i, out, car = null) {
 // The landing craft a unit comes out of just now: its men and vehicles start in its hold and walk down the ramp.
 function gsExit(u, at = null) {
  const far = q => Math.hypot(at.x - q.at[0], at.y - q.at[1]), l = (gs.b.landers || []).filter(q => q.cargo?.some(c => c.u === u.id) && gs.time >= q.t1 && gs.time <= q.t3 + 2 && !(q.lost != null && q.lost <= gs.time) && !(at && (far(q) > q.dims[0] / 2 + 40 || !(gs.b.time - at.out < 4)))).sort((a, z) => at ? far(a) - far(z) : 0)[0]; if (!l) return null; const L = gs.landers.get(l.id), c = Math.cos(l.heading), s = Math.sin(l.heading), back = L?.hold ?? -6;
+ if (l.exits) { const E = L?.exits?.[l.cargo.find(q => q.u === u.id)?.x ?? 0]; if (!E) return null; const ce = Math.cos(E.h), se = Math.sin(E.h); return {L: E, h: E.h, n: 1, place: k => { const a = E.hold - (k * 2.3) % 14, b = ((k * 2.399) % 1 - .5) * E.wide * .8; return [E.at[0] + a * ce - b * se, E.at[1] + a * se + b * ce]; }}; }/* 2026-12-27 */
  return {L, h: l.heading, n: 1, place: (k, d) => { const a = back - (d[0] > 4 ? 0 : (k * 1.7) % 9), b = d[0] > 4 ? 0 : ((k * 2.399) % 1 - .5) * Math.min(5, (L?.wide || 6) * .6); return [l.at[0] + a * c - b * s, l.at[1] + a * s + b * c]; }};
 }
 function gsFall(g, f) {
@@ -20875,7 +20870,7 @@ function gsMove(dt) {
   const foe = u.kind !== 'fort' && !u.moving && u.target && b.units.find(x => x.id === u.target), to = d > 1.5 ? Math.atan2(dy, dx) : foe ? Math.atan2(foe.pos[1] - g.at[1], foe.pos[0] - g.at[0]) : u.heading; g.h += C.clamp(gsWrap(to - g.h), -.9 * dt, .9 * dt); const c = Math.cos(g.h), s = Math.sin(g.h), hide = g.army && gsHides(g);
   g.list.forEach((f, i) => {
    const q = g.army ? gsRank(g, i) : gsSlot(u, i, g.dims); let tx = g.at[0] + (q[0] + f.jx) * c - (q[1] + f.jy) * s, ty = g.at[1] + (q[0] + f.jx) * s + (q[1] + f.jy) * c, dir = g.h; if (u.kind === 'fort') { f.x = u.pos[0]; f.y = u.pos[1]; f.h = u.heading; return; }
-   if (hide && !f.from) { const h = gsBehind(hide, i); if (h) [tx, ty, dir] = h; } if (f.from) { const r = gsRampWay(f, tx, ty); if (r) { [tx, ty] = r; dir = f.from.l.heading; } }
+   if (hide && !f.from) { const h = gsBehind(hide, i); if (h) [tx, ty, dir] = h; } if (f.from) { const r = gsRampWay(f, tx, ty); if (r) { [tx, ty] = r; dir = gsFromH(f.from); } }
    if (f.walk) gsWalk(f, tx, ty, dir, dt); else gsGo(f, tx, ty, dir, dt);
   });
  }
@@ -20887,7 +20882,7 @@ function gsPlatoon(g, dt) {
  dt = Math.max(dt, 1e-3);/* the battle stands: a speed is still a number */ const k = C.clamp(gs.time - gs.b.time, 0, 1), turn = (g.u.prof.turn || 40) * Math.PI / 180 * 1.6; g.h = g.u.heading; if (!g.list.length) return; let mx = 0, my = 0;
  for (const f of g.list) {
   const q = f.car, x0 = q.px ?? q.x, y0 = q.py ?? q.y, h0 = q.ph ?? q.h, v = Math.hypot(q.x - x0, q.y - y0); let tx = x0 + (q.x - x0) * k, ty = y0 + (q.y - y0) * k, dir = gsWrap(h0 + gsWrap(q.h - h0) * k); mx += tx; my += ty;
-  if (f.from) { const r = gsRampWay(f, tx, ty); if (r) { [tx, ty] = r; dir = f.from.l.heading; } } if (f.walk) { gsWalk(f, tx, ty, dir, dt, v); continue; } if (f.from) { gsGo(f, tx, ty, dir, dt); continue; }
+  if (f.from) { const r = gsRampWay(f, tx, ty); if (r) { [tx, ty] = r; dir = gsFromH(f.from); } } if (f.walk) { gsWalk(f, tx, ty, dir, dt, v); continue; } if (f.from) { gsGo(f, tx, ty, dir, dt); continue; }
   const dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy); if (d > 400) { f.x = tx; f.y = ty; f.h = dir; f.hy = null; continue; } const s = Math.min(d * (1 - Math.exp(-dt * 8)), Math.max(v * 1.5 + 1, d > 8 ? g.vmax * 1.3 : 0) * dt);
   if (d > 1e-4) { f.x += dx / d * s; f.y += dy / d * s; } f.v = Math.min(s / dt, v * 1.5 + 1); f.h = gsWrap(f.h + C.clamp(gsWrap(dir - f.h), -turn * dt, turn * dt)); f.ph += 2 * Math.PI * s / (Gfx.figureStep?.(g.shape, g.dims[2], C.clamp(f.v / Math.max(.8, g.vmax), .25, 1)) || g.dims[2] * 1.2);
  }
@@ -20895,8 +20890,10 @@ function gsPlatoon(g, dt) {
 }
 // The battle has gone on without the picture for a while: every vehicle stands where it is now.
 function gsSettle() { for (const f of gs.cars.values()) { f.x = f.car.x; f.y = f.car.y; f.h = f.car.h; f.v = 0; f.hy = f.from = null; f.walk = f.stands = f.asset = f.rig = null; } }
+// 2026-12-27 A ship on its legs has a ramp on each side: a man or a vehicle comes out of one of them (L.exits), which has its own place (at: the middle of the hinge) and its own way (h).
+const gsFromAt = F => F.at || F.l.at, gsFromH = F => F.h ?? F.l.heading;
 // Out of the hold: straight down the ramp, then to its place.
-function gsRampWay(f, tx, ty) { const l = f.from.l, c = Math.cos(l.heading), s = Math.sin(l.heading), a = (f.x - l.at[0]) * c + (f.y - l.at[1]) * s, end = f.from.foot + f.g.dims[0] * .6; if (a >= end || gs.time > l.t3 + 60) { f.from = null; if (f.man && f.seed < .3) { f.hop = trial.t; f.wait = .9; f.v = 0; }/* some jump the last step */ return null; } const side = f.g.dims[0] > 4 ? 0 : C.clamp(-(f.x - l.at[0]) * s + (f.y - l.at[1]) * c, -f.from.wide * .4, f.from.wide * .4), go = a + 30; return [l.at[0] + go * c - side * s, l.at[1] + go * s + side * c]; }
+function gsRampWay(f, tx, ty) { const l = f.from.l, o = gsFromAt(f.from), h = gsFromH(f.from), c = Math.cos(h), s = Math.sin(h), a = (f.x - o[0]) * c + (f.y - o[1]) * s, end = f.from.foot + f.g.dims[0] * .6; if (a >= end || gs.time > l.t3 + 60) { f.from = null; if (f.man && f.seed < .3) { f.hop = trial.t; f.wait = .9; f.v = 0; }/* some jump the last step */ return null; } const side = f.g.dims[0] > 4 && !f.from.at ? 0 : C.clamp(-(f.x - o[0]) * s + (f.y - o[1]) * c, -f.from.wide * .4, f.from.wide * .4), go = a + 30; return [o[0] + go * c - side * s, o[1] + go * s + side * c]; }
 // A light figure: it runs at its own pace and turns as fast as it may.
 function gsGo(f, tx, ty, dir, dt) {
  const g = f.g, inf = g.u.kind === 'inf', dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy); if (f.wait > 0) { f.wait -= dt; return; } if (d > 260) { f.x = tx; f.y = ty; f.hy = null; return; }
@@ -20945,7 +20942,7 @@ function gsNearest() {
 // b.landers (Core): t0 in sight, t1 down, t2 the ramp is down, t3 all are out, t4 out of sight. Where it is between them is worked out here.
 function gsLanders(dt) {
  const out = []; for (const l of gs.b.landers || []) {
-  if (gs.time < l.t0 || gs.time > l.t4 && !(l.lost != null)) { if (gs.time > l.t4) gs.landers.delete(l.id); continue; } let L = gs.landers.get(l.id); if (!L) gs.landers.set(l.id, L = {l, seed: Math.random()}); const ref = gsCraft(l), a = gs.assets.get(ref), box = a && view.fleetCache?.get(a.key)?.bounds; if (!L.shape && (box || !ref)) gsLanderShape(L, a, box);
+  if (gs.time < l.t0 || gs.time > l.t4 && !(l.lost != null)) { if (gs.time > l.t4) gs.landers.delete(l.id); continue; } let L = gs.landers.get(l.id); if (!L) gs.landers.set(l.id, L = {l, seed: Math.random()}); const ref = gsCraft(l), a = gs.assets.get(ref), box = a && view.fleetCache?.get(a.key)?.bounds; if (l.exits) { const q = gsShip(L, l, a, box, dt); if (q) out.push(q); continue; }/* 2026-12-27 */ if (!L.shape && (box || !ref)) gsLanderShape(L, a, box);
   if (L.gone) continue; if (l.lost != null && gs.time >= l.lost) { L.gone = true; if (L.P) { fxGreat(L.P, L.V || [0, 0, 0], l.dims[0], {k: 1, up: null, chain: 5, spread: .3}); sndAt('explosion_large', L.P, {gain: 1, near: 900, far: 2e4}); } continue; }
   const t = gs.time, c = Math.cos(l.heading), s = Math.sin(l.heading), g = gsGround(...l.at), kin = t < l.t1 ? (l.t1 - t) / (l.t1 - l.t0) : t > l.t3 ? (t - l.t3) / (l.t4 - l.t3) : 0, far = t < l.t1 ? GS.fly * Math.max(0, kin - .13) ** 1.7 : GS.fly * Math.max(0, kin - .2) ** 1.9, h = kin > 0 ? 55 * Math.min(1, kin / .13) ** 1.5 + GS.high * Math.max(0, kin - .1) ** 1.45 : 0, back = t < l.t1 ? -1 : 1/* it leaves the way it looks */;
   const P = gsAt(l.at[0] + back * far * c, l.at[1] + back * far * s, g + (L.stand ?? l.dims[2] / 2) + h), up = tv.norm(P), pitch = t < l.t1 ? C.clamp(-kin * .5 + (kin > .05 && kin < .4 ? .16 : 0), -.35, .16) : C.clamp(kin * .8, 0, .35), F = trialFrame([c, 0, s], up), f = trialCol(F, 0), M = trialFrame(tv.add(tv.scale(f, Math.cos(pitch)), up, Math.sin(pitch)), tv.add(tv.scale(up, Math.cos(pitch)), f, -Math.sin(pitch)));
@@ -20956,11 +20953,26 @@ function gsLanders(dt) {
  }
  return out;
 }
+// 2026-12-27 (docs/ship-landing-2026-12-27.md) A ship that has come down itself (Ground: shipSpot): it settles on its legs, square to the ground under its feet, and lets down the ramps on its sides.
+function gsShipShape(L, l, a, box) {
+ L.shape = !!box; const st = gs.b.sides[l.side].lift.craft[l.craft]?.stand, c = Math.cos(l.heading), s = Math.sin(l.heading), G = a?.geometry, at = (p, q) => [l.at[0] + p * c - q * s, l.at[1] + p * s + q * c], fit = L.fit = st && C.landingFit(st, (p, q) => gsGround(...at(p, q)), {tilt: .1, gap: .2}) || l.fit, high = (p, q) => fit.h + fit.sx * p + fit.sz * q + fit.b;
+ L.high = box ? G.center[1] - (G.rig?.gear?.low ?? box[1]) : l.dims[2] / 2; L.open = {}; const doors = (G?.doors || []).filter(d => d.flap?.u === 1).map(d => ({d, h: a.design?.hatches?.find(h => h.id === d.hatchId)})).filter(q => q.h);
+ L.exits = l.exits.map(e => { const r = st.ramps[e.r], door = doors.find(q => Math.hypot((q.h.a[0] + q.h.b[0]) / 2 - G.center[0] - r.at[0], (q.h.a[2] + q.h.b[2]) / 2 - G.center[2] - r.at[1]) < 3 + r.wide * .1), w = door?.h.w || (r.high + fit.b) * 2.2, k = C.clamp((-r.high - fit.b + .05) / w, -.96, .6), n = Math.acos(k); if (door) L.open[door.d.hatchId] = n / C.FLAP_DOOR_ANGLE; return {l, at: at(r.at[0], r.at[1]), h: e.h, sill: 0, foot: w * Math.sin(n), high: r.high + fit.b, deck: high(r.at[0], r.at[1]) + r.high, wide: r.wide, hold: -10}; });
+}
+function gsShip(L, l, a, box, dt) {
+ if (!L.exits || !L.shape && box) gsShipShape(L, l, a, box); const t = gs.time, kin = t < l.t1 ? (l.t1 - t) / (l.t1 - l.t0) : t > l.t3 ? (t - l.t3) / (l.t4 - l.t3) : 0, c = Math.cos(l.heading), s = Math.sin(l.heading), q = L.fit, far = (t < l.t1 ? -1 : 1) * 3600 * Math.max(0, kin - .25) ** 1.7, h = 70 * Math.min(1, kin / .25) ** 1.6 + 1700 * Math.max(0, kin - .15) ** 1.5, lean = Math.max(0, 1 - kin * 6);
+ const P = gsAt(l.at[0] + far * c, l.at[1] + far * s, q.h + q.b + L.high + h), up = tv.norm(P), F = trialFrame([c, 0, s], up), f = trialCol(F, 0), n = tv.norm(tv.add(tv.add(up, f, -q.sx * lean), trialCol(F, 2), -q.sz * lean)), R = trialFrame(tv.add(f, up, q.sx * lean), n);
+ if (L.P && dt > 0) L.V = tv.scale(tv.sub(P, L.P), 1 / dt); L.P = P; L.R = R; L.k = kin; L.ramp = C.clamp(t < l.t3 ? (t - l.t1 - 2) / Math.max(1, l.t2 - l.t1 - 2) : 0, 0, 1); if (t >= l.t3 - 10 && t < l.t3) L.ramp = Math.min(L.ramp, (l.t3 - t) / 10);
+ if (dt > 0 && h > 0 && h < 90 && (L.dust = (L.dust || 0) - dt) <= 0) { L.dust = .05; const w = Math.random() * 6.28, o = [Math.cos(w) * l.dims[0] * .4, Math.sin(w) * l.dims[1] * .45], x = l.at[0] + o[0] * c - o[1] * s, y = l.at[1] + o[0] * s + o[1] * c, p = gsAt(x, y, gsGround(x, y) + 2), k = 1 - h / 90; fxPuff({pos: p, vel: tv.add(tv.scale(tv.norm(tv.sub(p, gsAt(...l.at, q.h))), 22 * k), up, 2), max: gsRnd(2.5, 5), r0: 8, r1: gsRnd(22, 45), heat: 0, fire: 0, drag: .8, rise: .3, k: .35 * k, col: trialLandDust(p) || [138, 124, 106]}); }
+ if (!a || !box) { gsPut('shuttle', P, f, up, [l.dims[0], l.dims[2], l.dims[1]], GS_HULL[gsFac(gs.b.sides[l.side].faction)] || [.6, .62, .65], 0, 0, L.ramp, 0, 1, -l.dims[2] / 2); return null; }
+ const rig = a.geometry.rig; if (rig?.gear) { L.rig ||= {rig, state: [], at: null}; const k = C.clamp((.34 - kin) / .22, 0, 1), ext = rig.gear.legs.map((g, i) => k * C.clamp((q.b + (q.need[i] ?? 0) + Math.min(h, .4)) / (q.down[i] ?? 1), 0, g.reach)); L.rig.T = C.Motion.place(rig, L.rig.T || [], C.Motion.gearState(rig, ext, Math.min(1, k * 3), L.rig.state)); }
+ return {key: a.key, id: 'l' + l.id, ...(L.rig ? {links: trialRigLinks(L.rig)} : {}), pos: tv.sub(P, trial.P), rot: R, foils: undefined, turrets: undefined, glow: kin > 0 ? .5 : 0, hatchOpen: 0, hatchLegacy: true, hatchOpenById: Object.fromEntries(Object.entries(L.open).map(([k, v]) => [k, v * L.ramp])), dead: false, stretch: 1};
+}
 // The floor of its hold and the ramp, about its middle: hold (m ahead: where the load stands), sill, foot (the ends of the ramp), high (the floor over the ground), wide. A design's bow flap is its ramp, as far as the leaf reaches.
 function gsLanderShape(L, a, box) {
  L.shape = true; const l = L.l, c = a?.geometry.center, flap = box && a.geometry.doors?.find(d => d.flap?.u === 1 && d.flap.ax === 0 && d.flap.sign > 0), leaf = flap && a.design?.hatches?.find(h => h.id === flap.hatchId), tip = leaf && C.flapPoint([flap.flap.ax0, flap.flap.u0 + leaf.w, 0], flap.flap, 1), D = l.ramp || (tip ? {high: flap.flap.u0 - box[1], sill: flap.flap.ax0 - c[0], foot: tip[0] - c[0], wide: Math.abs(leaf.a[2] - leaf.b[2])} : null); L.stand = box ? c[1] - box[1] : l.dims[2] / 2; const nose = box ? box[3] - c[0] : l.dims[0] / 2; L.high = D?.high ?? Math.min(2, l.dims[2] * .15); L.sill = D?.sill ?? nose; L.foot = D?.foot ?? L.sill + L.high * 3; L.hold = D?.hold ?? L.sill - Math.max(8, l.dims[0] * .3); L.wide = D?.wide ?? l.dims[1] * .6;
 }
-function gsRampAt(L, x, y) { const l = L.l, c = Math.cos(l.heading), s = Math.sin(l.heading), a = (x - l.at[0]) * c + (y - l.at[1]) * s, b = -(x - l.at[0]) * s + (y - l.at[1]) * c; if (a > L.foot || Math.abs(b) > L.wide / 2 + 1 || a < L.sill - l.dims[0] || gs.time > l.t3 + 8) return null; const g = gsGround(...l.at), e = gsGround(l.at[0] + L.foot * c, l.at[1] + L.foot * s); return a <= L.sill ? g + L.high : g + L.high + (e - g - L.high) * (a - L.sill) / Math.max(.1, L.foot - L.sill); }
+function gsRampAt(L, x, y) { const l = L.l, o = gsFromAt(L), H = gsFromH(L), c = Math.cos(H), s = Math.sin(H), a = (x - o[0]) * c + (y - o[1]) * s, b = -(x - o[0]) * s + (y - o[1]) * c; if (a > L.foot || Math.abs(b) > L.wide / 2 + 1 || a < L.sill - l.dims[0] || gs.time > l.t3 + 8) return null; const g = L.deck != null ? L.deck - L.high : gsGround(...l.at), e = gsGround(o[0] + L.foot * c, o[1] + L.foot * s); return a <= L.sill ? g + L.high : g + L.high + (e - g - L.high) * (a - L.sill) / Math.max(.1, L.foot - L.sill); }
 
 // ---------- fire ----------
 // 2026-12-26 (stage B) A place in a vehicle's own frame (Ground: the hits of a volley, f.on, and what a vehicle has lost, sore) in the picture.
@@ -21613,6 +21625,7 @@ function msLandingForces(st, L) {
  const forces = [], lift = {troops: 0, size: 0, boxes: []}, craft = [];let air = 0;
  for (const sh of L.ships) { const d = voyShipDesign(sh); forces.push(...GD.forcesFromRegiments(sh.ground, st.faction, sh.id));
   const sw = d && voyHasStow(d) ? voyStow(sh, d) : null, lf = sw ? sw.lift : null; if (GD.liftCraft) craft.push(...GD.liftCraft((sh.air || []).map((q, i) => ({craft: q.craft, n: sw ? Math.min(q.n || 0, sw.wings?.[i]?.deployable ?? 0) : q.n, src: {ship: sh.id, row: q}}))))/* 2026-12-26 on the real land they fly down themselves (cfg.land) */; if (lf) C.liftMerge(lift, lf)/* 2026-12-16 #95 with the designed landers' shared decks */; else { lift.troops += 200; lift.size += 2; }
+  const own = d?.p?.landing && GD.shipCraft && GD.shipCraft({p: d.p, name: sh.name || d.name, ground: sh.ground}, {ship: sh.id}, sh.key); if (own) { craft.push(own); C.liftMerge(lift, GD.shipLift({p: d.p, ground: sh.ground})); }/* 2026-12-27 it comes down itself */
   for (const q of sh.air || []) { const c = R.CRAFT[q.craft]; if (c && (c.role === 'bomber' || c.role === 'gunship' || c.role === 'transport' && c.strike >= 12)) air += q.n || 0; } }
  return {forces, lift, craft, air: Math.min(12, Math.ceil(air / 4))};
 }
