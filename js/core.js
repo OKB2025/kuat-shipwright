@@ -13553,8 +13553,8 @@ function shipOutline(ship,S){
 const GATE=Object.freeze({gateW:3e22,planetW:3e23,openS:12,margin:.05,marginM:10,need:.5,rays:48,cells:240,below:6000,spread:40000,dryS:5,kinds:Object.freeze(['gateProj','planetProj','gateControl'])});
 const gateDevices=(ship,info,k)=>(ship?.parts||[]).filter(p=>p.k===k&&!p.surfaceUnplaced&&!info?.[p.id]?.overlap);
 // What one device of it draws: the kind's whole draw shared among the ones that work.
-const gateDeviceW=(ship,p,out=()=>false)=>{const w=p?.k==='gateProj'?GATE.gateW:p?.k==='planetProj'?GATE.planetW:0;return w?w*techGenK(p,'power')/* its generation, as every machine's */ /Math.max(1,ship.parts.filter(q=>q.k===p.k&&!q.surfaceUnplaced&&!out(q.id)).length):0;};
-const gatePowerW=(ship,out=()=>false)=>{const all=(k,w)=>{const l=(ship?.parts||[]).filter(p=>p.k===k&&!p.surfaceUnplaced&&!out(p.id));return l.length?w*(l.reduce((n,p)=>n+techGenK(p,'power'),0)/l.length):0;};return all('gateProj',GATE.gateW)+all('planetProj',GATE.planetW);};
+const gateDeviceW=(ship,p,out=()=>false)=>{const w=p?.k==='gateProj'?GATE.gateW:p?.k==='planetProj'?GATE.planetW:0;return w?w*techGenK(p,'power',techGenOwner(ship,p))/* 2026-12-27 its generation */ /Math.max(1,ship.parts.filter(q=>q.k===p.k&&!q.surfaceUnplaced&&!out(q.id)).length):0;};
+const gatePowerW=(ship,out=()=>false)=>{const of=(k,W)=>{const l=(ship?.parts||[]).filter(p=>p.k===k&&!p.surfaceUnplaced&&!out(p.id));return l.length?W*(l.reduce((n,p)=>n+techGenK(p,'power',techGenOwner(ship,p)),0)/l.length):0;};return of('gateProj',GATE.gateW)+of('planetProj',GATE.planetW);};
 // The openings that go right through a design along one of its axes (ax 1: from top to bottom, 0: from bow to stern, 2: from side to side), seen along it: rings of open cells with the design all round them. T: its triangles.
 // {U, V: the two axes across, cell: m, holes: [[i, j], ...] lists, at: cell -> m}
 // near: {at: [x, y, z], size: m}, only what lies about there, in finer cells (a small opening in a great station; what is cut off by the window counts as outside).
