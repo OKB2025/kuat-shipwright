@@ -30061,9 +30061,9 @@ const INFANTRY = Object.freeze({trooper: {range: 450, acc: .012, sight: 800, spe
  // are made out while they have not fired for HIDE_S; first: how much better their fire is on those that do not see them.
  b1: {range: 400, acc: .008, sight: 700, speed: 2, calm: .4, at: {pen: 25, dmg: 24, range: 300, per: 48}},
  b2: {range: 380, acc: .015, sight: 650, speed: 1.8, hard: .5, calm: .25, at: {pen: 35, dmg: 30, range: 300, per: 28}},
- // 2026-12-27 the clones' `hard` and `at` were set so that the Republic wins about as often as before its vehicles fought by their designs (docs/jedi-and-clones-2026-12-27.md); they aim at a walker's joints, which a rocket goes through.
- commando: {range: 600, acc: .034, sight: 1200, speed: 2.8, hard: .5, calm: .7, hide: .4, first: 1.8, at: {pen: 140, dmg: 60, range: 650, per: 4}, charge: {pen: 220, dmg: 160, range: 110}/* set by hand on a vehicle they get to */},
- ranger: {range: 500, acc: .018, sight: 950, speed: 2.5, hard: .75, calm: .8, hide: .6, first: 1.4, at: {pen: 110, dmg: 48, range: 520, per: 7}},
+ // 2026-12-27 the clones' `at` was set so that the Republic wins about as often as before its vehicles fought by their designs (docs/jedi-and-clones-2026-12-27.md); rockets that go deep and do little about them, aimed at a walker's joints.
+ commando: {range: 600, acc: .034, sight: 1200, speed: 2.8, hard: .6, calm: .7, hide: .4, first: 1.8, at: {pen: 200, dmg: 30, range: 650, per: 3}, charge: {pen: 220, dmg: 160, range: 110}/* set by hand on a vehicle they get to */},
+ ranger: {range: 500, acc: .018, sight: 950, speed: 2.5, hard: .9, calm: .8, hide: .6, first: 1.4, at: {pen: 150, dmg: 22, range: 500, per: 6}},
  // 2026-12-27 (docs/jedi-and-clones-2026-12-27.md) A Jedi who leads: one person with a blade and no gun (JEDI, saberUnit).
  jedi: {range: 30, acc: 0, sight: 1000, speed: 6, calm: 0, hide: .5, blade: true, at: {pen: 0, dmg: 0, range: 30, per: 1}}});
 // 2026-12-27 (user「兵器よりもクローン兵やジェダイの強さを調整して共和国の勝率を改善して」) All ★. parry: blaster bolts a second that the blade turns away, hold: how many it can at once; dodge: the share of what guns, bombs and shells would do to one person that does it all the same; cuts: men a
