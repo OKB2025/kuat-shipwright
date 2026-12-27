@@ -170,6 +170,16 @@ test('the record of a craft taken aboard says that its figures were worked out w
   const read=into(old,again);assert.equal(read.craft.olderSolids,true);assert.equal(read.craft.mass,again.craft.mass);assert.deepEqual(into(K,read),again);
  }finally{console.warn=warn;}
 });
+test('a marked record whose design cannot be worked out again stays as it is, with its mark; one that was out of date for another reason is dropped as before',()=>{
+ const old=load(NO_WASM),warn=console.warn;console.warn=()=>{};try{const s=bundled(old,'tie_in_remodel');delete s._structuralRecord;const r=JSON.parse(JSON.stringify(old.C.designCraftSnapshot(old.C.serialize(s),old.C.computeStats(s),'x'))),into=(k,q)=>{const x=k.C.cleanDesignCraft(vm.runInContext('('+JSON.stringify(q)+')',k.cx));return x&&JSON.parse(JSON.stringify(x));};
+  assert.equal(r.craft.olderSolids,true);
+  // Whatever is wrong with a design, its figures come out somehow: here the calculation is broken on purpose (Math.cbrt, inside craftCombat alone).
+  const broken=load();vm.runInContext("{const c=Math.cbrt;Math.cbrt=x=>{if(/craftCombat/.test(Error().stack))throw Error('broken');return c(x);};}",broken.cx);assert.ok(into(broken,{...r,craft:{...r.craft,powerProfile:{...r.craft.powerProfile,profileVersion:1}}})===null,'out of date and not to be worked out');
+  assert.ok(broken.solidSound());const kept=into(broken,r);assert.ok(kept,'kept');assert.equal(kept.craft.olderSolids,true);assert.equal(kept.craft.mass,r.craft.mass);assert.ok(!kept.requiresBlueprint);
+  // One whose blueprint cannot be read at all: the mark alone does not make it a record that waits for its blueprint.
+  const lost=into(K,{...r,blueprint:{no:'design'}});assert.ok(lost,'kept');assert.equal(lost.craft.olderSolids,true);assert.ok(!lost.requiresBlueprint&&!lost.legacyReadOnly);
+ }finally{console.warn=warn;}
+});
 test('a body that the library refuses is worked out the older way alone; those after it are not',()=>{
  const k=load(),boxes=[box([0,0,0],[10,10,10]),box([5,0,0],[15,10,10]),box([12,0,0],[20,10,10]),box([18,0,0],[30,10,10])].map(T=>own(k,T)),want=[0,1,2,3].map((_,i)=>[1000,500,500,1000][i]);
  vm.runInContext(`{const m=SolidLibrary.get(),f=m.Manifold.difference;globalThis.__n=[];m.Manifold.difference=function(...a){__n.push(1);if(__n.length===1){const e=Error('refused');e.name='ManifoldError';throw e;}return f.apply(this,a);};}`,k.cx);
@@ -211,4 +221,14 @@ test('where WebAssembly cannot run, the older calculation stands in with the sam
  const old=load(NO_WASM);const A=own(old,box([0,0,0],[10,10,10]));assert.equal(old.solidMesh(A),old.SOLID_NONE);
  const f=k=>{const s=design(k);for(const [c,z] of [[[100,100,0],[20,20,20]],[[110,104,3],[20,20,20]],[[140,100,0],[20,20,20]]])assert.ok(k.C.placePart(s,'struct',c,z,{form:'box'},false)?.id);const st=k.C.computeStats(s);return [st.volume,st.mass,st.hullArea,outside(k,s)];},a=f(K),b=f(old);
  assert.ok(a.every(Number.isFinite)&&a[0]>16000&&a[0]<24000);a.forEach((v,i)=>near(b[i],v,'figure '+i,1e-5));
+});
+test('the scripts that write the bundled designs end with an error and write nothing where the library cannot be used',{timeout:600000},()=>{
+ const os=require('node:os'),{spawnSync}=require('node:child_process'),copy=fs.mkdtempSync(path.join(os.tmpdir(),'ks-solids-'));try{
+  for(const d of ['js','data','scripts'])fs.cpSync(path.join(root,d),path.join(copy,d),{recursive:true});fs.mkdirSync(path.join(copy,'assets'));fs.symlinkSync(path.join(root,'assets/source'),path.join(copy,'assets/source'));
+  const all=()=>{const h=crypto.createHash('sha256');const walk=d=>{for(const e of fs.readdirSync(d,{withFileTypes:true}).sort((a,b)=>a.name<b.name?-1:1)){const f=path.join(d,e.name);if(e.isDirectory())walk(f);else h.update(f).update(fs.readFileSync(f));}};walk(path.join(copy,'data'));return h.digest('hex');},before=all();
+  // Every context the scripts make is without WebAssembly; the designs' own records, which would do without the library, are taken out.
+  fs.writeFileSync(path.join(copy,'no-wasm.cjs'),"const vm=require('node:vm'),make=vm.createContext;vm.createContext=(...a)=>{const x=make(...a);vm.runInContext('delete globalThis.WebAssembly',x);return x;};const zlib=require('node:zlib'),open=zlib.gunzipSync;zlib.gunzipSync=(...a)=>{const b=open(...a),t=b.toString('utf8');if(!t.includes('\"structuralMaterial\"'))return b;const d=JSON.parse(t);delete d.structuralMaterial;delete d.armoredMaterial;return Buffer.from(JSON.stringify(d));};");
+  for(const args of [['scripts/refresh-examples.cjs','--ground-records','--keys','at_st'],['scripts/update-ship-examples.cjs','--keys','dreadnaught']]){const r=spawnSync(process.execPath,['--require',path.join(copy,'no-wasm.cjs'),...args.map((a,i)=>i?a:path.join(copy,a))],{cwd:copy,env:{...process.env,KS_TEST_ROOT:copy},encoding:'utf8',maxBuffer:1<<28});
+   assert.notEqual(r.status,0,args.join(' '));assert.match(r.stderr,/The library for solids failed while building (at_st|dreadnaught)/,r.stderr.slice(-600));assert.equal(all(),before,'nothing written: '+args[0]);}
+ }finally{fs.rmSync(copy,{recursive:true,force:true});}
 });
