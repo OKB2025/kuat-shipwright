@@ -18093,7 +18093,7 @@ function craftLayout(cf, st, a) {
   // 2026-12-03 Strategic movement, stage 3 b: a squadron in an air fight flies craft by craft (Rts airFight, s.ind). Each craft is drawn
   // where the battle has it and as it points there (eased between the battle's steps), not on a manoeuvre made up about its place in
   // the formation. Its place in the formation's frame is kept as it goes, so that it eases back into the formation afterwards.
-  const real = a.ind?.get(id);let p;
+  const real = a.ind?.get(id);let p, rl = null;/* what holds it to the deck and the mouth; none for one that fights by itself */
   if (real) {
    if (q.rt !== a.time) { q.r0 = q.r1 && a.time > q.rt && a.time - q.rt < a.T * 1.5 ? q.r1 : [real.pos[0] - real.vel[0] * a.T, real.pos[1] - real.vel[1] * a.T, real.pos[2] - real.vel[2] * a.T]; q.r1 = real.pos.slice(); q.rt = a.time; }
    p = a.world([q.r0[0] + (q.r1[0] - q.r0[0]) * a.k, q.r0[1] + (q.r1[1] - q.r0[1]) * a.k, q.r0[2] + (q.r1[2] - q.r0[2]) * a.k]);
@@ -18103,7 +18103,7 @@ function craftLayout(cf, st, a) {
   if (q.rt != null) { q.rt = null; q.r1 = null; }
   const m = craftMan(q, S, i, id, d, st, ct, cdt), ox = o[0] * spread + m[0], oy = o[1] * spread + m[1], oz = o[2] * spread + m[2];
   p = [fr.c[0] + fr.fw[0] * ox + fr.uv[0] * oy + fr.rt[0] * oz, fr.c[1] + fr.fw[1] * ox + fr.uv[1] * oy + fr.rt[1] * oz, fr.c[2] + fr.fw[2] * ox + fr.uv[2] * oy + fr.rt[2] * oz];
-  const rl = a.rail ? a.rail(i) : null;if (rl?.hide) continue;
+  rl = a.rail ? a.rail(i) : null;if (rl?.hide) continue;
   if (rl && rl.k > 0) p = rl.k >= 1 ? rl.p : tv.add(p, tv.sub(rl.p, p), rl.k);
   else if (run && st.runK > .02) p = craftSkim(p, run, span, i);
   if (a.near?.length) p = craftClear(p, a.near, rl ? a.home : null, span * .6 + 4);
