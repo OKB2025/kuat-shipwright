@@ -6407,7 +6407,6 @@ root.KS_EN={
   "大型艦は準備に時間がかかります。": "Large ships may take longer to prepare.",
   "旗艦の後方で隊形を組んで続き、ハイパースペースにも同行し、旗艦が狙う目標に援護射撃します。タップで追加、もう一度で外します（同じ艦を複数も可：右上の＋）。": "Escorts form up behind the flagship, follow its hyperspace jumps and provide supporting fire against its target. Tap to add, then tap again to remove. To add several ships of the same class, use + in the upper-right corner.",
   "旗艦を選んで出発": "Choose a Flagship and Depart",
-  "輸送船や貨物船などの民間船がハイパースペースから出入りし、惑星との間を行き来します（民間船は照準の対象外です）。ときおり敵対勢力の艦艇が出現して交戦になり、撃退すればパトロールを続けます。": "Civilian transports and freighters arrive and depart through hyperspace, traveling to and from the planet. Civilian ships cannot be targeted. Hostile warships occasionally appear; defeat them to continue your patrol.",
   "帝国がコアから銀河を治め、反乱同盟は辺境から現れる": "The Empire rules the galaxy from the Core, while the Rebel Alliance emerges from the frontier.",
   "銀河共和国と独立星系連合が戦線を挟んで向き合う": "The Galactic Republic and the Confederacy of Independent Systems face each other across the front lines.",
   "時代：{0}（切り替え）": "Era: {0} (switch)",
@@ -13102,5 +13101,32 @@ Object.assign(root.KS_EN.terms,{
  "{0}が{1}へ合成レーザーを照射": "{0} fired composite lasers at {1}",
  "ブレードウィング": "Blade Wing",
   "ブレードウィング（爆撃）": "Blade Wing (Bomber)"
+ });
+})(typeof window!=='undefined'?window:globalThis);
+// <spaceport-2026-12-27> The port of a patrol and its traffic (docs/spaceport-traffic-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "民間船の数": "Civilian Traffic",
+ "少なめ": "Light",
+ "多め": "Heavy",
+ "宇宙港に着いて荷を扱い、また出ていく民間船の数です。描画が重いときは減らしてください。「なし」では宇宙港も出ません。": "How many civilian ships call at the spaceport, handle cargo and leave again. Choose fewer if the picture runs slowly. With None there is no spaceport either.",
+ "民間船がハイパースペースや惑星から宇宙港に着き、桟橋で荷を扱って、また出ていきます（民間船は照準の対象外です）。ときおり敵対勢力の艦艇が出現して交戦になり、撃退すればパトロールを続けます。": "Civilian ships reach the spaceport from hyperspace and from the planet, handle cargo at its piers and leave again. Civilian ships cannot be targeted. Hostile warships occasionally appear; defeat them to continue your patrol.",
+ "宇宙港の3Dモデルを準備中…": "Preparing the spaceport's 3D model…",
+ "宇宙港に接触": "Contact with the spaceport",
+ "前方に宇宙港": "Spaceport ahead",
+ "宇宙港": "Spaceport",
+ "軌道宇宙港": "Orbital Spaceport",
+ "宇宙港 · {0} km · 停泊 {1} 隻": "Spaceport · {0} km · {1} Berthed",
+ "パトロール記録　民間船 {0} 隻（現在 {1} 隻、停泊 {2} 隻） · 交戦 {3} 回 · 撃退 {4} · 敵艦撃沈 {5} · 射撃 {6} 発 / 命中 {7}{8}": "Patrol Log: Civilian Vessels {0} ({1} Present, {2} Berthed) · Engagements {3} · Repelled {4} · Enemy Ships Destroyed {5} · Shots {6} / Hits {7}{8}",
+ "ラムダ級": "Lambda-class",
+ "ゼータ級": "Zeta-class",
+ "カイ級": "Chi-class",
+ "センチネル級": "Sentinel-class",
+ "連絡便": "Shuttle Service",
+ "貨物便": "Cargo Service",
+ "輸送便": "Transport Service",
+ "大型輸送便": "Heavy Transport Service",
+ "宇宙港・宇宙ステーション": "Spaceport / Space Station",
+ "サイズ上限なし。桟橋にドッキング・クランプを付けると船が泊まれる": "No size limit. Ships can berth where its piers have docking clamps"
  });
 })(typeof window!=='undefined'?window:globalThis);
