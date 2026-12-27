@@ -13464,3 +13464,19 @@ Object.assign(root.KS_EN.terms,{
  "サイズ上限なし。桟橋にドッキング・クランプを付けると船が泊まれる": "No size limit. Ships can berth where its piers have docking clamps"
  });
 })(typeof window!=='undefined'?window:globalThis);
+// <asteroid-field-2026-12-27> Asteroid fields in the fleet battle (docs/asteroid-field-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "小惑星帯": "Asteroid Field",
+ "記録のある星系だけ": "Recorded systems only",
+ "すべての星系": "Every system",
+ "岩の密度": "Rock Density",
+ "まばら": "Sparse",
+ "濃い": "Dense",
+ "この戦域で小惑星帯のある星系：{0}。": "Systems with an asteroid field in this area: {0}.",
+ "この戦域に小惑星帯の記録がある星系はありません。": "No system in this area has a recorded asteroid field.",
+ "岩は射線と赤外線・レーダーを遮り、ターボレーザーが当たると消えます。艦がぶつかると損害を受け、航空機は失われます。": "The rocks block lines of fire, infrared and radar, and vanish when a turbolaser hits them. A ship that runs into one is damaged; craft are lost.",
+ "{0}が小惑星に衝突（相対速度 {1} m/s）": "{0} hit an asteroid (relative speed {1} m/s)",
+ "{0}の {1} 機が小惑星に激突して喪失（残り {2} 機）": "{0}: {1} craft lost colliding with an asteroid ({2} left)"
+ });
+})(typeof window!=='undefined'?window:globalThis);

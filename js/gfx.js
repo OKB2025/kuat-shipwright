@@ -2340,7 +2340,7 @@ class Renderer {
     this.disposed=true;const gl=this.gl;if(!gl||gl.isContextLost())return;
     for(const B of [...(this.breaks?.keys()||[])])this.dropBreak(B);const sets=[this.meshes,this.lines,this.points,this.bars,this.puffs,this.shocks,...Array.from(this.fleetCache?.values()||[],a=>a.meshes)];
     for(const set of sets)for(const item of Object.values(set||{}))for(const k of ['pos','nor','uv','col','idx','size'])if(item[k])gl.deleteBuffer(item[k]);
-    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,this.pyard,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck])if(p?.p)gl.deleteProgram(p.p);
+    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,this.pyard,this.prock,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck])if(p?.p)gl.deleteProgram(p.p);
     for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);
     if(this.sky)for(const k of ['dir','cor','col','idx'])gl.deleteBuffer(this.sky[k]);
     this.postDrop();for(const p of Object.values(this.ppost||{}))if(p?.p)gl.deleteProgram(p.p);this.dropWorld();for(const p of [this.pfig,this.pfigShade])if(p?.p)gl.deleteProgram(p.p);for(const p of [this.pman,this.pmanShade])if(p?.p)gl.deleteProgram(p.p);
@@ -2982,7 +2982,7 @@ class Renderer {
     for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) { const t = townIn(ground.kind, i, j); if (!t) continue; const d = Math.hypot(t.u - u, t.v - v) - t.r; if (d < TOWN.see) near.push([d, t]); } near.sort((p, q) => p[0] - q[0]);
     return {on: true, u, v, a, b, eye, h, low: 1 - Math.max(0, Math.min(1, (h - 6000) / 2500)), high: 1 - Math.max(0, Math.min(1, (h - 11000) / 5000)), clear: [0, 0, 0], near: near.map(q => q[1])};
   }
-  dropWorld() { this.dropCity(); this.dropLand(); this.dropFigures(); this.dropSoldiers(); this.dropYard(); cityWorld(0); }
+  dropWorld() { this.dropCity(); this.dropLand(); this.dropFigures(); this.dropSoldiers(); this.dropRocks(); this.dropYard(); cityWorld(0); }
   dropLand() { const Q = this.land, gl = this.gl; if (!Q) return; for (const t of Q.tiles.values()) gl.deleteBuffer(t.b); if (Q.grid) { gl.deleteBuffer(Q.grid); gl.deleteBuffer(Q.index); } this.land = null; }
   // The lights of the traffic, over what is drawn already.
   drawCars(m, ground) {
@@ -5404,12 +5404,80 @@ function fleetFarPlane(r,fleet){
   const need=(dist+L)*FLEET_SPECK.farMargin;if(Number.isFinite(need)&&(rx*d[0]+ry*d[1]+rz*d[2])/l>-L&&L/Math.max(1,dist)*focal>=FLEET_SPECK.modelPx)far=Math.max(far,need);}
  return far;
 }
+// ---------- Asteroids (2026-12-27, user「小惑星も始める」; docs/asteroid-field-2026-12-27.md) ----------
+// Where the rocks are is Core's (Rocks); here is how they look. Four shapes, each at five finenesses, drawn as many copies in one go; a rock gets the fineness its size on screen asks for.
+// px: a rock at least so many pixels across is drawn with so many cuts of the twenty-sided ball (20 · 4^cuts triangles).
+const ROCK_LOOK = Object.freeze({shapes: 4, px: Object.freeze([[340, 4], [120, 3], [34, 2], [9, 1], [0, 0]]), least: .7/* px: smaller ones are not drawn */, out: 1.35/* the most a shape stands out beyond its radius */});
+const VS_ROCK = `attribute vec3 aPos;attribute vec3 aNor;attribute vec4 aI;attribute vec4 aJ;attribute vec3 aK;uniform mat4 uVP;uniform vec3 uEye;varying vec3 vP;varying vec3 vN;varying vec3 vO;varying vec4 vJ;varying vec4 vK;
+vec3 spin(vec3 v,vec4 q){float c=cos(q.w),s=sin(q.w);return v*c+cross(q.xyz,v)*s+q.xyz*dot(q.xyz,v)*(1.0-c);}
+void main(){vN=aNor;vO=aPos*aI.w;vJ=aJ;vK=vec4(aK,length(aPos));vP=aI.xyz+spin(vO,aJ);gl_Position=uVP*vec4(uEye+vP,1.0);}`;
+const FS_ROCK = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec3 uSun;uniform vec3 uC1;uniform vec3 uSky;uniform vec3 uGnd;uniform float uPix;varying vec3 vP;varying vec3 vN;varying vec3 vO;varying vec4 vJ;varying vec4 vK;
+vec3 spin(vec3 v,vec4 q){float c=cos(q.w),s=sin(q.w);return v*c+cross(q.xyz,v)*s+q.xyz*dot(q.xyz,v)*(1.0-c);}
+float h3(vec3 p){p=fract(p*0.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+// Value noise and which way it rises (x: the value, yzw: the slope).
+vec4 nd(vec3 x){vec3 i=floor(x),w=x-i,u=w*w*(3.0-2.0*w),d=6.0*w*(1.0-w);float a=h3(i),b=h3(i+vec3(1,0,0)),c=h3(i+vec3(0,1,0)),e=h3(i+vec3(1,1,0)),f=h3(i+vec3(0,0,1)),g=h3(i+vec3(1,0,1)),h=h3(i+vec3(0,1,1)),k=h3(i+vec3(1,1,1));
+ float k1=b-a,k2=c-a,k3=f-a,k4=a-b-c+e,k5=a-c-f+h,k6=a-b-f+g,k7=-a+b+c-e+f-g-h+k;return vec4(a+k1*u.x+k2*u.y+k3*u.z+k4*u.x*u.y+k5*u.y*u.z+k6*u.z*u.x+k7*u.x*u.y*u.z,d*vec3(k1+k4*u.y+k6*u.z+k7*u.y*u.z,k2+k5*u.z+k4*u.x+k7*u.z*u.x,k3+k6*u.x+k5*u.y+k7*u.x*u.y));}
+void main(){
+ float foot=uPix*length(vP),v=0.0,amp=1.0,c=190.0;vec3 n=normalize(vN),g=vec3(0.0),q=vO+vK.x*917.0;
+ // roughness from boulders down to gravel (sizes in metres), each only while it is wider than the picture's points
+ for(int i=0;i<4;i++){float on=1.0-smoothstep(c*0.12,c*0.4,foot);if(on>0.0){vec4 r=nd(q/c);v+=(r.x-0.5)*amp*on;g+=r.yzw*amp*on;}c*=0.29;q=q.yzx+13.7;amp*=0.72;}
+ vec3 M=spin(n,vJ);g-=n*dot(g,n);vec3 N=spin(normalize(n-g*0.42),vJ);float low=smoothstep(0.66,1.10,vK.w)/* the hollows are darker */,sun=min(max(0.0,dot(N,uSun)),max(0.0,dot(M,uSun)+0.10)*4.0);
+ vec3 col=mix(mix(vec3(0.20,0.187,0.172),vec3(0.265,0.225,0.185),vK.y),vec3(0.165,0.17,0.18),step(0.72,vK.y))*(0.82+0.5*fract(vK.x*7.3))*(1.0+0.55*v)*(0.70+0.44*low);
+ vec3 lit=uC1*sun+mix(uGnd,uSky,0.5+0.5*N.y)*(0.5+0.5*low)*1.6;
+ gl_FragColor=vec4(1.0-exp(-(col*lit*1.25+vec3(4.2,1.35,0.32)*vK.z*(0.45+0.9*max(0.0,v+0.35)))),1.0);}`;
+// One shape: a ball pushed in and out by broad swells, flat broken faces and craters. The same surface at every fineness, its slope taken from the surface itself, so that a coarser copy is lit as the fine one.
+const rockMeshes = new Map();
+function rockRadius(shape) {
+ let a = 0x9E3779B9 * (shape + 3) >>> 0; const rand = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, dir = () => { const z = rand() * 2 - 1, f = rand() * 6.2832, r = Math.sqrt(1 - z * z); return [r * Math.cos(f), z, r * Math.sin(f)]; }, dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+ const waves = Array.from({length: 26}, (_, i) => ({d: dir(), f: 1.6 + i * .42, p: rand() * 6.28, a: .085 / (1 + i * .22)})), cuts = Array.from({length: 13}, () => ({d: dir(), h: .74 + rand() * .22})), pits = Array.from({length: 15}, (_, i) => ({d: dir(), w: i < 3 ? .42 + rand() * .22 : .09 + rand() * .2})), long = [1.14 + rand() * .12, .82 + rand() * .12, .9 + rand() * .12];
+ return n => { let r = 1 / Math.hypot(n[0] / long[0], n[1] / long[1], n[2] / long[2]); for (const w of waves) r += w.a * Math.sin(dot(n, w.d) * w.f * 2.1 + w.p);
+  for (const c of cuts) { const k = dot(n, c.d); if (k > .3) { const h = c.h / k, d = r - h; if (d > -.05) r = h - .012 + Math.max(0, .05 - Math.abs(d)) * .1 + Math.max(0, d) * .16; } }
+  for (const p of pits) { const e = Math.acos(Math.max(-1, Math.min(1, dot(n, p.d)))) / p.w; if (e < 1.5) r += p.w * (e < 1 ? .34 * (e * e - 1) + .05 : .05 * (1.5 - e) * 2); }
+  return Math.max(.5, Math.min(ROCK_LOOK.out, r)); };
+}
+function rockMesh(shape, cuts) {
+ const key = shape + ':' + cuts, have = rockMeshes.get(key); if (have) return have; let B = rockMeshes.get(shape); if (!B) { const t = (1 + Math.sqrt(5)) / 2; rockMeshes.set(shape, B = {R: rockRadius(shape), at: [], V: [], F: [[[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]]}); for (const p of [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]]) rockPoint(B, p); }
+ // each fineness halves the edges of the one before and keeps its points; the slope at a point is the mean of the faces about it, one fineness finer for the coarse ones
+ const cut = k => { if (B.F[k]) return; cut(k - 1); const mid = new Map(), m = (a, b) => { const q = a < b ? a * 65536 + b : b * 65536 + a; let i = mid.get(q); if (i == null) mid.set(q, i = rockPoint(B, [0, 1, 2].map(j => B.V[a][j] + B.V[b][j]))); return i; }, G = []; for (const [a, b, c] of B.F[k - 1]) { const x = m(a, b), y = m(b, c), z = m(c, a); G.push([a, x, z], [b, y, x], [c, z, y], [x, y, z]); } B.F[k] = G; };
+ const fine = Math.max(2, cuts); cut(fine); const F = B.F[cuts], n = 10 * 4 ** cuts + 2, D = new Float32Array(n * 6), N = new Float64Array(B.V.length * 3); for (const [a, b, c] of B.F[fine]) { const p = B.at[a], q = B.at[b], r = B.at[c], u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], v = [r[0] - p[0], r[1] - p[1], r[2] - p[2]], w = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; for (const i of [a, b, c]) for (let j = 0; j < 3; j++) N[i * 3 + j] += w[j]; }
+ for (let i = 0; i < n; i++) { const l = Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; for (let j = 0; j < 3; j++) { D[i * 6 + j] = B.at[i][j]; D[i * 6 + 3 + j] = N[i * 3 + j] / l; } }
+ const out = {D, I: new Uint16Array(F.flat())}; rockMeshes.set(key, out); return out;
+}
+function rockPoint(B, p) { const l = Math.hypot(...p), n = p.map(v => v / l), r = B.R(n); B.V.push(n); B.at.push(n.map(v => v * r)); return B.V.length - 1; }
+// R: {list: [{pos, r, shape, axis, spin, phase, tone, heat?}] in the battle's frame, O, E: where that frame lies about the picture's middle, t: its clock}. Those beyond the picture's far plane go first, with a depth
+// of their own, as the great ring of the yards does.
+Renderer.prototype.drawRocks = function (m, R) {
+ this.rocksDrawn = null; const gl = this.gl; if (!R?.list?.length) return; if (this.inst === undefined) this.inst = gl.getExtension?.('ANGLE_instanced_arrays') || null; const X = this.inst; if (!X) return; if (this.prock === undefined) { try { this.prock = compile(gl, VS_ROCK, FS_ROCK); } catch (e) { console.error(e); this.prock = null; } } const p = this.prock; if (!p) return;
+ const Q = this.rockSet || (this.rockSet = {mesh: new Map(), buf: gl.createBuffer(), F: new Float32Array(0)}), eye = m.eye, O = R.O, E = R.E, V = m.VP, focal = this.canvas.height / (2 * Math.tan(this.cam.fov / 2)), far = Math.max(this.cam.far || this.cam.r * 8 + 6000, this._fleetFar || 0) * .92;
+ const planes = [[1, 0], [-1, 0], [1, 1], [-1, 1]].map(([s, k]) => { const q = [0, 1, 2, 3].map(c => V[3 + 4 * c] + s * V[k + 4 * c]), l = Math.hypot(q[0], q[1], q[2]) || 1; return q.map(x => x / l); }), sets = new Map(), T = this.cam.target, tx = T[0] - eye[0], ty = T[1] - eye[1], tz = T[2] - eye[2], TL = tx * tx + ty * ty + tz * tz; let n = 0, near = Infinity, most = 0, built = false;
+ for (const k of R.list) { const a = k.pos, x = O[0] + E[0] * a[0] + E[3] * a[1] + E[6] * a[2] - eye[0], y = O[1] + E[1] * a[0] + E[4] * a[1] + E[7] * a[2] - eye[1], z = O[2] + E[2] * a[0] + E[5] * a[1] + E[8] * a[2] - eye[2], d = Math.hypot(x, y, z), r = k.r * ROCK_LOOK.out, px = 2 * k.r / Math.max(k.r * .3, d - k.r) * focal; if (px < ROCK_LOOK.least || d < k.r * 1.3/* the eye is in it */) continue;
+  if (d * d < TL) { const u = (x * tx + y * ty + z * tz) / TL; if (u > 0 && u < 1 && d * d - u * u * TL < k.r * k.r) continue; }/* between the eye and what it looks at: left out, so that a ship followed is never lost behind a rock */
+  const wx = x + eye[0], wy = y + eye[1], wz = z + eye[2]; if (planes.some(q => q[0] * wx + q[1] * wy + q[2] * wz + q[3] < -r)) continue; const back = d + r > far; if (back) { near = Math.min(near, d - r); most = Math.max(most, d + r); }
+  const cuts = ROCK_LOOK.px.find(q => px >= q[0])[1], key = (back ? 100 : 0) + (k.shape % ROCK_LOOK.shapes) * 10 + cuts; let l = sets.get(key); if (!l) sets.set(key, l = []); l.push(k, x, y, z); n++; }
+ if (!n) return; if (Q.F.length < n * 11) Q.F = new Float32Array(Math.ceil(n * 1.4) * 11); const F = Q.F, runs = []; let at = 0, tris = 0;
+ for (const [key, l] of [...sets].sort((a, b) => b[0] - a[0])) { runs.push([key, at, l.length / 4]); for (let i = 0; i < l.length; i += 4, at++) { const k = l[i], a = k.axis; F.set([l[i + 1], l[i + 2], l[i + 3], k.r, E[0] * a[0] + E[3] * a[1] + E[6] * a[2], E[1] * a[0] + E[4] * a[1] + E[7] * a[2], E[2] * a[0] + E[5] * a[1] + E[8] * a[2], (k.phase + k.spin * R.t) % 6.2831853, k.phase * .159, k.tone, k.heat || 0], at * 11); } }
+ gl.bindBuffer(gl.ARRAY_BUFFER, Q.buf); gl.bufferData(gl.ARRAY_BUFFER, F.subarray(0, n * 11), gl.DYNAMIC_DRAW);
+ const L = this.look || LOOKS.space, a = p.a, all = ['aPos', 'aNor', 'aI', 'aJ', 'aK'], many = [['aI', 4, 0], ['aJ', 4, 16], ['aK', 3, 32]]; gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); for (const k of all) gl.enableVertexAttribArray(a[k]); for (const [k] of many) X.vertexAttribDivisorANGLE(a[k], 1);
+ gl.uniform3fv(p.u.uEye, eye); gl.uniform3fv(p.u.uSun, L.L1); gl.uniform3fv(p.u.uC1, L.C1); gl.uniform3fv(p.u.uSky, L.sky); gl.uniform3fv(p.u.uGnd, L.gnd); gl.uniform1f(p.u.uPix, 1 / focal);
+ let deep = runs.length && runs[0][0] >= 100; if (deep) gl.uniformMatrix4fv(p.u.uVP, false, M4.mul(M4.persp(this.cam.fov, this.canvas.width / Math.max(1, this.canvas.height), Math.max(20, near * .9), most * 1.02), m.V)); else gl.uniformMatrix4fv(p.u.uVP, false, V);
+ for (const [key, first, count] of runs) { if (deep && key < 100) { deep = false; gl.clear(gl.DEPTH_BUFFER_BIT); gl.uniformMatrix4fv(p.u.uVP, false, V); } let id = key % 100; if (!Q.mesh.has(id) && id % 10 > 1) { let k = id - 1; while (k % 10 && !Q.mesh.has(k)) k--; if (!Q.mesh.has(k)) id += 1 - id % 10; else if (built) id = k; }/* one new fine mesh a picture; till it is there a coarser one of the same shape stands in, the first of which is quick to make */ let M = Q.mesh.get(id); if (!M) { built = built || id % 10 > 1; const g = rockMesh(Math.floor(id / 10), id % 10); M = {v: gl.createBuffer(), i: gl.createBuffer(), n: g.I.length}; gl.bindBuffer(gl.ARRAY_BUFFER, M.v); gl.bufferData(gl.ARRAY_BUFFER, g.D, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M.i); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.I, gl.STATIC_DRAW); Q.mesh.set(id, M); }
+  gl.bindBuffer(gl.ARRAY_BUFFER, M.v); gl.vertexAttribPointer(a.aPos, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(a.aNor, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ARRAY_BUFFER, Q.buf); for (const [k, w, o] of many) gl.vertexAttribPointer(a[k], w, gl.FLOAT, false, 44, first * 44 + o); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M.i); X.drawElementsInstancedANGLE(gl.TRIANGLES, M.n, gl.UNSIGNED_SHORT, 0, count); tris += M.n / 3 * count; }
+ if (deep) gl.clear(gl.DEPTH_BUFFER_BIT);
+ for (const [k] of many) X.vertexAttribDivisorANGLE(a[k], 0); for (const k of all) gl.disableVertexAttribArray(a[k]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); this.rocksDrawn = {rocks: n, tris, calls: runs.length};
+};
+Renderer.prototype.dropRocks = function () { const Q = this.rockSet, gl = this.gl; if (!Q) return; for (const M of Q.mesh.values()) { gl.deleteBuffer(M.v); gl.deleteBuffer(M.i); } gl.deleteBuffer(Q.buf); this.rockSet = null; };
 Renderer.prototype.drawFleet=function(m,opt){
  const gl=this.gl,old=this.meshes,off=this.off,shields=[],specks=[],farPlane=this._fleetFar>0?this._fleetFar:fleetFarPlane(this,opt.fleet)/* draw() has it for this frame; a direct call computes it */,speckFar=farPlane*.9;gl.disable(gl.BLEND);gl.depthMask(true);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);this.clip=null;
  // Distant ships draw only their outer shell, and specks or ships behind the eye are skipped.
  const eye=this.eye(),vd=(()=>{const t=this.cam.target||[0,0,0],d=[t[0]-eye[0],t[1]-eye[1],t[2]-eye[2]],l=Math.hypot(...d)||1;return [d[0]/l,d[1]/l,d[2]/l];})(),focal=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2)),SHELL=['hull','struct','plate','surfaceArmor','refHull','refStruct'],FULL=['hull','struct','plate','surfaceArmor','surfaceDevices','surfaceDetail','refHull','refStruct','refHatches','gen','shield','hyper','engine','refEngine','nozzle','hangar'],OUTER=FULL.filter(n=>!['gen','shield','hyper','hangar'].includes(n));this.lodSkipped=0;
  // v20.2 Key-light shadows for the ships largest on screen (not pieces of wrecks or ships in a jump).
  let shadows=null;if(this.look?.shadow&&!this.noShadow){const c=[];for(const u of opt.fleet){if(u.dead||u.hidden||u.clip||u.only||u.piece&&!u.piece.still||Math.abs((u.stretch||1)-1)>.02)continue;const a=this.fleetCache?.get(u.key);if(!a?.bounds||fleetFoilMoving(a,u))continue;const L=a.length||300,rx=u.pos[0]-eye[0],ry=u.pos[1]-eye[1],rz=u.pos[2]-eye[2],px=L/Math.max(1,Math.hypot(rx,ry,rz))*focal;if(px>=10&&rx*vd[0]+ry*vd[1]+rz*vd[2]>=-L)c.push({u,a,px,K:linkSet(a,u.links,{rot:u.rot||yawMatrix(u.yaw||0),off:u.pos,center:u.center||a.center})});}if(c.length)shadows=this.shadowFleet(c);}
+ if(opt.rocks)this.drawRocks(m,opt.rocks);/* 2026-12-27, before the hulls: the far ones clear the depth */
  if(opt.ground)this.drawGround(m,opt.ground,shadows);/* #181 */
  if(this._post){gl.colorMask(false,false,false,true);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.colorMask(true,true,true,true);}
  this.blast=opt.blast||null;try{for(const u of opt.fleet){if(u.dead||u.hidden)continue;const a=this.fleetCache?.get(u.key);if(!a)continue;this.shTile=shadows?.get(u)||null;
@@ -6256,6 +6324,6 @@ Renderer.prototype.drawSoldiers = function (m, opt, shade) {
 };
 // ---------- end of soldiers ----------
 
-return {linkSpans, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, flapPose};
+return {linkSpans, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, flapPose};
 })();
 
