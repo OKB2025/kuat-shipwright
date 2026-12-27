@@ -24,8 +24,8 @@ test('every bundled design is listed once, under the kind and faction its own fi
 });
 // 2026-12-27 (user's report by way of the channel: DSD1, LM-432, OG-9, AT-RT and BARC read スターファイター): the class went by the length of the hull alone.
 test('the class shown beside a vehicle or a small craft is the one its design was started as',()=>{
- for(const [k,l] of Object.entries(L)){if(l.vehicle)assert.equal(l.cls,'車両',k);else if(l.craft){const id=run(`(()=>{const e=exampleOf(${JSON.stringify(k)});return e.kind;})()`);if(id==='fighter')assert.equal(l.cls,'スターファイター',k);}}
- for(const k of ['jv7_shuttle','lambda_shuttle','theta_barge'])assert.match(L[k].cls,/^小型艇/,k);
+ for(const [k,l] of Object.entries(L)){if(l.vehicle)assert.equal(l.cls,'車両',k);else if(l.craft){const id=run(`(()=>{const e=exampleOf(${JSON.stringify(k)});return e.kind;})()`);assert.equal(id==='fighter'?'スターファイター':'小型艇（シャトル・揚陸艇）',l.cls,k);}}
+ for(const k of ['jv7_shuttle','lambda_shuttle','theta_barge','hmp_gunship','laat_i_gunship','laat_c_carrier','droch_boarder','sheathipede_shuttle'])assert.match(L[k].cls,/^小型艇/,k);
  run('savedIds=new Set()');assert.equal(run(`savedClassText({id:'z',cls:'ウォーカー／スターファイター',classId:'vehicle'})`),'ウォーカー／車両','a record from before reads right too');assert.equal(run(`savedClassText({id:'z',cls:'迎撃機／スターファイター',classId:'starfighter'})`),'迎撃機／スターファイター');
 });
 test('a design added later goes under its heading by its listing alone',()=>{
