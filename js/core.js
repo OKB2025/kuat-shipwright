@@ -402,7 +402,7 @@ function costBreakdown(total,source){
 }
 // 2026-12-27 A number as the keys of stored figures write it: its first 30 bits (about nine digits). The last digits of Math.pow, exp, sin, cbrt and the like are each browser's own (Node 22, which makes the rows of
 // data/fleet.js, and Chromium or Safari's engine give 13.868605595285919 and 13.86860559528592 for one gun's traverse), and written out whole they gave every browser a key of its own: the examples' stored figures were
-// thrown away there and worked out again. A change of a table's value by one part in 10^9 or more still changes the key. By bits and not by decimal digits: a value typed or multiplied out to a 5 just past the last decimal
+// thrown away there and worked out again. A change of a table's value by two parts in 10^9 or more still changes the key. By bits and not by decimal digits: a value typed or multiplied out to a 5 just past the last decimal
 // kept would be rounded up in one browser and down in another. Only + - * are used, which are exact to the bit everywhere. tests/model-key-engines-2026-12-27.cjs, docs/model-key-engines-2026-12-27.md
 const keyNumber=v=>{if(typeof v!=='number')return v;const c=v*8388609/* 2^23 + 1 */,r=c-(c-v);return Number.isFinite(r)?r:v;};
 function costSignature(value){const text=JSON.stringify(value,(key,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):keyNumber(v));let h=2166136261;for(let i=0;i<text.length;i++)h=Math.imul(h^text.charCodeAt(i),16777619);return (h>>>0).toString(36);}
