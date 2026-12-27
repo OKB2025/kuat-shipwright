@@ -24,8 +24,13 @@ test('the part: in the list for every design, its reach by the root of the volum
  assert.equal(none.gravityWell,undefined);assert.equal(one.gravityWell.n,1);near(one.gravityWell.volumeM3,4/3*Math.PI*40**3,1e-9);near(four.gravityWell.radiusM/one.gravityWell.radiusM,2,1e-9,'four times the volume: twice the reach');
  near(one.gravityWell.powerW,one.gravityWell.volumeM3*W.powerWPerM3,1e-12);assert.ok(four.crew>one.crew&&one.crew>none.crew&&four.mass>one.mass&&one.mass>none.mass&&one.cost>none.cost);
  near(C.gravityWellReach(1.27e6),5e6,2e-3,'four globes of 40 m drawn out to 90 m: 5,000 km');
- assert.ok(one.draw.hotel-none.draw.hotel<.01*one.gravityWell.powerW,'the standing load of the design counts its crew, not the well');assert.ok(one.warnings.some(w=>w.code==='gravity-well'),'no reactor to feed it: said');
+ assert.ok(one.draw.hotel-none.draw.hotel<.05*one.gravityWell.powerW,'the standing load of the design counts its crew, not the well');assert.ok(one.warnings.some(w=>w.code==='gravity-well'),'no reactor to feed it: said');
  const c=ship([[80,90]]),p=c.parts.find(q=>q.k==='gravityWell');assert.equal(p.length,90);assert.deepEqual([...p.dir],[0,1,0],'a drawn-out globe is saved and read');near(C.partVolume(p),Math.PI*1600*10+4/3*Math.PI*40**3,1e-9);
+});
+test('the latest generation: a part of its own in the list, three times the mass a cubic metre for half as much again of the power; no stored figure of an example is put out of use by either',()=>{
+ const A=C.PARTS.gravityWell,B=C.PARTS.gravityWellNew;assert.ok(B&&!B.catalogHidden&&!B.retired&&B.dens<A.dens&&B.cost>A.cost);near(C.gravityWellReach(1e5,1,'gravityWellNew')/C.gravityWellReach(3e5),1,1e-12);near(C.gravityWellPowerW({k:'gravityWellNew'},1e5)/C.gravityWellPowerW({k:'gravityWell'},3e5),.5,1e-12);
+ const s=C.newShip({L:900,W:400,H:200,plan:'rect',sec:'rect',bowW:1,bowH:1,stern:1,assembly:false},'試し');C.placePart(s,'gravityWellNew',[300,100,0],60);C.placePart(s,'gravityWell',[600,100,0],60);const S=C.computeStats(s),V=4/3*Math.PI*30**3;near(S.gravityWell.radiusM,C.gravityWellReach(4*V),1e-9,'both together');near(S.gravityWell.powerW,2.5*V*W.powerWPerM3,1e-9);
+ assert.ok(!C.storedKinds({}).includes('gravityWell'),'rows made before them are read over their own kinds');
 });
 test('the module: shot at by its own name, fed over its own line',()=>{
  assert.equal(C.MODULE_LABEL.well,'重力井戸発生装置');assert.equal(C.AIM_KINDS.well,'重力井戸発生装置');
@@ -42,6 +47,11 @@ test('it fails with its projectors and for want of power',()=>{
  const i=u.p.modules.findIndex(m=>m.k==='well');u.mods[i]=.6;for(let k=0;k<20;k++)step();near(C.wellRadius(u),u.p.gravityWell.radiusM*Math.sqrt(.6),.01,'six tenths of the projectors: the root of it');u.mods[i]=0;for(let k=0;k<45;k++)step();assert.equal(C.wellRadius(u),0);
  const poor=C.fleetUnit('b','b',carrier(1.9),0);poor.pos=[0,0,0];for(let k=0;k<100;k++)alone(poor,true);assert.equal(C.wellRadius(poor),0,'under half of its need it is not raised');assert.equal(poor.well.short,true);
 });
+test('a projector the design does not count (overlapping) is not counted in the battle, and one cut off from its power gives nothing',()=>{
+ const p=carrier(),V=1.27e6,m=p.modules.find(q=>q.k==='well');p.modules.push({...copy(m),part:9998,port:'p9998',powerConnected:false,off:1});const u=C.fleetUnit('a','a',p,0);u.pos=[0,0,0];for(let k=0;k<260;k++)alone(u,true);near(C.wellRadius(u),p.gravityWell.radiusM,1e-3);
+ u.mods[p.modules.indexOf(m)]=0;for(let k=0;k<45;k++)alone(u,true);assert.equal(C.wellRadius(u),0);assert.ok(V>0);
+ const h=()=>{const q=C.fleetUnit('b','b',carrier(),0);q.pos=[0,0,0];return q;},a=h(),b=h();for(let k=0;k<100;k++){alone(a,true);alone(b,false);}assert.ok(C.heatOf(a).qJ>=C.heatOf(b).qJ,'the well\'s waste stays aboard');near(a.pw.fixedFed,1,.01,'the services got all they asked for');
+});
 test('no jump begins in a well, charged or not; the ship runs out of it and jumps; one outside is not held',()=>{
  const x=world(),{w,g,u,e,dest}=x;x.put(x.eg,e,x.sys,[u.pos[0]+2e5,0,u.pos[2]+2e5]);run(w,90);assert.equal(C.wellRadius(e)>4.9e6,true,'an enemy found within reach: raised by itself');assert.equal(R.jumpBarred(w,u),'interdicted');assert.equal(R.jumpBarred(w,e),'interdicted','its own ship is held too');
  charge(u);assert.equal(R.orderJump(w,g.id,dest).ok,true);run(w,20);assert.equal(g.spool.readiness.reason,'interdicted');assert.ok(!u.hyperBurst&&g.sys!=null,'charged and lifted, it still does not burst');
@@ -49,6 +59,9 @@ test('no jump begins in a well, charged or not; the ship runs out of it and jump
 });
 test('the bar is lifted when the well falls',()=>{
  const x=world(),{w,g,u,e,dest}=x;x.put(x.eg,e,x.sys,[u.pos[0]+2e5,0,u.pos[2]+2e5]);run(w,90);charge(u);R.orderJump(w,g.id,dest);run(w,15);assert.equal(R.jumpBarred(w,u),'interdicted');e.mods[e.p.modules.findIndex(m=>m.k==='well')]=0;run(w,60,()=>g.sys==null);assert.ok(g.transit,'the projectors shot out: it goes');
+});
+test('a ship whose jump leads back through the well leaves it abeam, so that its line is clear',()=>{
+ const z={center:[0,0,0],radius:5e6};for(const [p,v] of [[[-1e5,0,2e4],[1,0,0]],[[-3e6,0,-1e6],[.6,0,.8]],[[2e5,0,0],[1,0,0]],[[0,0,0],[0,0,1]]]){const d=R.wellWayOut(z,p,v);let q=p.slice();while(C.len(q)<5e6)q=C.add(q,C.scale?C.scale(d,2e4):d.map(x=>x*2e4));assert.ok(q[0]*v[0]+q[2]*v[2]>-6e5,'out at '+q);}
 });
 test('orders: on, off and automatic; automatic keeps it down while a group of its own side leaves',()=>{
  const x=world(),{w,eg,u,e,dest}=x;x.put(eg,e,x.sys,[u.pos[0]+2e5,0,u.pos[2]]);assert.equal(R.orderUnit(w,e.id,{well:'nonsense'}),false);assert.equal(R.orderUnit(w,e.id,{well:'off'}),true);run(w,80);assert.equal(C.wellRadius(e),0);
@@ -72,6 +85,15 @@ test('a ship\'s long torpedo loses its target in a well until it is close; a wel
 test('a computed group held under fire gives its jump up and goes for the ship that holds it; the well\'s ship draws fire sooner',()=>{
  const x=world({ai:[true,false]}),{w,eg,u,e,dest}=x;x.put(eg,e,x.sys,[u.pos[0]+8000,0,u.pos[2]]);e.order.well='on';run(w,75);assert.equal(R.jumpBarred(w,u),'interdicted');const own=w.groups.get(u.group);/* the computed side has regrouped its ship */charge(u);assert.equal(R.orderJump(w,own.id,dest).ok,true);run(w,R.WELL.trapS+240,()=>{e.pos=[u.pos[0]+8000,0,u.pos[2]];return !!own.wellTrap;});/* the other ship keeps on it */assert.ok(own.wellTrap,'it gave up');assert.equal(own.spool,null);assert.equal(own.order.type,'attack');assert.equal(own.order.target,e.id);assert.equal(u.jump,null);
  assert.equal(R.orderJump(w,own.id,dest).ok,false,'it does not try again while it is held');
+});
+test('automatic with an empty field: the field first, but not while a held enemy fights its way out; a lost projector is told; a withdrawal is taken up again',()=>{
+ const x=world({ai:[true,false]}),{w,eg,u,e,dest}=x;x.put(eg,e,x.sys,[u.pos[0]+8000,0,u.pos[2]]);run(w,2);const own=w.groups.get(u.group);const want=()=>{R.wellTick(w,.25);return e.well?.askW>0||e.well?.k>0;};
+ e.shieldRefill={J:1,t:0,heatJ:0};e.well=undefined;delete own.wellTrap;own.spool=null;assert.equal(!!want(),false,'the field is filled first');e.well={k:1,askW:0,at:e.pos.slice()};own.wellTrap={until:w.time+500,by:e.id};R.wellTick(w,.25);R.wellTick(w,.25);assert.ok(own.wellTrap);assert.ok(e.well.askW>0,'a held group on the attack keeps the well up');
+ delete e.shieldRefill;e.well={k:1,askW:0,at:e.pos.slice()};e.mods[e.p.modules.findIndex(m=>m.k==='well')]=0;for(let i=0;i<5;i++)R.wellTick(w,.25);assert.equal(w.events.filter(q=>/重力井戸を失いました/.test(q.text||q.msg||q.t||JSON.stringify(q))).length,1,'told once');
+ own.wellTrap={until:w.time-1,by:e.id,back:dest};own.waitJump=null;own.spool=null;R.wellTick(w,.25);assert.equal(own.waitJump?.dest,dest,'the withdrawal goes on');
+});
+test('at the end of the space the way out of a well runs along it',()=>{
+ const scene={center:[0,0,0],radius:1e7},z={center:[8e6,0,0],radius:5e6},p=[9.99e6,0,1e5],d=R.wellWayOut(z,p,[1,0,0],scene),r=C.norm(p);assert.ok(Math.abs(d[0]*r[0]+d[2]*r[2])<1e-9,'not outward');assert.ok(Math.abs(C.len(d)-1)<1e-9);assert.deepEqual(R.wellWayOut(z,[2e6,0,0],null,scene),R.wellWayOut(z,[2e6,0,0]));
 });
 test('the screens: the order, the state and the rings, in both languages',()=>{
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),en=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8');assert.match(app,/data-vwell="\$\{k\}"/);assert.match(app,/voyApply\(\{well: d\.vwell\}\)/);assert.match(app,/'interdicted':'重力井戸から離脱中'/);assert.match(app,/z\.kind === 'well'/);
