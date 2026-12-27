@@ -12908,8 +12908,12 @@ function mooringSeat(p,m,q){
  let by=MOOR_SEATS.get(p);if(!by)MOOR_SEATS.set(p,by=new WeakMap());let of=by.get(q);if(!of)by.set(q,of=new Map());if(of.has(m.id))return of.get(m.id);
  const H=hullShape(p),Q=hullShape(q),f=[-m.n[0],0,-m.n[2]],T=mooringTopOf(m);let seat=null;
  if(Q.hx<=H.hx*1.05){
-  if(T){const t=m.top,K=mooringKeel(q),end=t.nx*MOOR.along-60;let y=-Infinity;
-   for(let s=0;s<=end;s+=MOOR.step)for(let k=0;k<K.length;k+=3){const u=s+K[k],v=K[k+1];if(u>=end)continue;const i=Math.floor((u+60)/MOOR.along),j=Math.floor((v+MOOR.wide)/MOOR.across);let h=-1e9;if(j>=0&&j<t.nz)h=T[i*t.nz+j];else{const x=m.p[0]+m.n[0]*u-m.n[2]*v,z=m.p[2]+m.n[2]*u+m.n[0]*v,a=Math.floor((x+H.hx)/(2*H.hx)*H.nx),b=Math.floor((z+H.hz)/(2*H.hz)*H.nz);if(a>=0&&b>=0&&a<H.nx&&b<H.nz){const c=a*H.nz+b;if(H.top[c]>=H.bot[c])h=H.top[c];}}if(h>-1e8&&h-K[k+2]>y)y=h-K[k+2];}
+  if(T){const t=m.top,K=mooringKeel(q),strip=t.nx*MOOR.along-60,half=Q.hz/Q.nz/3/* m to each side that a point of the keel stands for */,hx=2*H.hx/H.nx,hz=2*H.hz/H.nz;let y=-Infinity,end=strip;
+   for(let a=0;a<H.nx;a++)for(let b=0;b<H.nz;b++){const c=a*H.nz+b;if(!(H.top[c]>=H.bot[c]))continue;const x=(a+.5)*hx-H.hx-m.p[0],z=(b+.5)*hz-H.hz-m.p[2],u=x*m.n[0]+z*m.n[2]+Math.max(hx,hz)/2;if(u>end&&Math.abs(z*m.n[0]-x*m.n[2])<=Q.hz+hz)end=u;}/* what stands beside the strip, for a ship wider than it */
+   for(let s=0;s<=end;s+=MOOR.step)for(let k=0;k<K.length;k+=3){const u=s+K[k],v=-K[k+1]/* it lies turned about: its starboard is the berth's other side */;if(u>=end)continue;let h=-1e9;const i=Math.floor((u+60)/MOOR.along),j0=Math.floor((v-half+MOOR.wide)/MOOR.across),j1=Math.floor((v+half+MOOR.wide)/MOOR.across);
+    if(i<t.nx)for(let j=Math.max(0,j0);j<=Math.min(t.nz-1,j1);j++){const q=T[i*t.nz+j];if(q>h)h=q;}
+    if(j0<0||j1>=t.nz){const x=m.p[0]+m.n[0]*u-m.n[2]*v,z=m.p[2]+m.n[2]*u+m.n[0]*v,a=Math.floor((x+H.hx)/(2*H.hx)*H.nx),b=Math.floor((z+H.hz)/(2*H.hz)*H.nz);if(a>=0&&b>=0&&a<H.nx&&b<H.nz){const c=a*H.nz+b;if(H.top[c]>=H.bot[c]&&H.top[c]>h)h=H.top[c];}}
+    if(h>-1e8&&h-K[k+2]>y)y=h-K[k+2];}
    if(y===-Infinity)y=m.p[1];y+=MOOR.gap;let low=Infinity;for(let k=0;k<K.length;k+=3)if(K[k]<200&&K[k+2]<low)low=K[k+2];
    if(y+low-m.p[1]<=MOOR.over)seat={at:[m.p[0]+m.n[0]*Q.hx,+y.toFixed(2),m.p[2]+m.n[2]*Q.hx],f,out:Math.max(200,end+MOOR.clear)};}
   if(!seat)seat=mooringBeside(H,Q,m,f);
@@ -25550,6 +25554,7 @@ function skyShieldGate(w, sys, id, ok) { const g = w.skyShields?.[sys]?.gates.fi
 // One source is lost (a generator on the ground; a station is seen to by skyShieldTick). true: the shield falls.
 function skyShieldLose(w, sys, id) {
  const s = w.skyShields?.[sys];if (!s || !C.planetShieldLose(s, id, w.time)) return false;const q = s.sources.find(x => x.id === String(id));
+ for (const u of w.units.values()) if (u.sys === sys) { delete u.skyIn;delete u.skySide; }/* another shield finds them where they are */
  event(w, `${w.sector.systems[sys].name}：惑星シールドが消滅（${q.name}${q.kind === 'station' ? 'の機能喪失' : 'の破壊'}）。降下と艦砲の道が開いた`, {sys, shield: true, alert: true});return true;
 }
 // Whether an enemy the side knows of is in the system: then a gate left to itself is shut.
@@ -25583,7 +25588,7 @@ function skyShieldMark(w, sys, p) { const s = w.skyShields?.[sys];if (!s) return
 // After the moves of a step: nothing that flies there goes through it. Its own stations stand in it, at its height.
 function skyShieldHold(w, sys, wall, us) {
  for (const u of us) {
-  if (u.warp || u.docked || !alive(u) || !Array.isArray(u.pos)) continue;
+  if (u.warp || u.docked || !alive(u) || !Array.isArray(u.pos)) { delete u.skyIn;continue; }
   if (u.moored && wall.own.has(u.moored.host)) continue;/* at the station's side it stands in the shield as the station does */
   if (wall.own.has(u.id)) { if (!u.manual && u.pos[1] !== wall.base) { u.pos = [u.pos[0], wall.base, u.pos[2]];if (u.velocity) u.velocity[1] = 0; }continue; }
   const down = Math.abs(u.velocity?.[1] || 0);if (C.planetShieldHold(wall, u, (u.p.height || u.p.len * .2) / 2, Math.hypot(u.p.width || u.p.len * .4, u.p.height || u.p.len * .2) / 2 * (1 + C.GATE.margin) + C.GATE.marginM) && (down > 25 || u.skyIn)) skyShieldMark(w, sys, u.pos);

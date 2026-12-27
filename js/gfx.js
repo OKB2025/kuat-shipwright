@@ -2179,7 +2179,7 @@ float fb(vec2 p){float s=0.5*n2(p);p=p*2.03+vec2(17.1,9.2);s+=0.27*n2(p);p=p*2.0
 void main(){
  vec4 q0=uInv*vec4(vP,-1.0,1.0),q1=uInv*vec4(vP,1.0,1.0);vec3 rd=normalize(q1.xyz/q1.w-q0.xyz/q0.w);
  float b=dot(rd,uC)*(uR+uH),c=uH*(2.0*uR+uH),d=b*b-c;if(d<=0.0)discard;float s=sqrt(d),t=uH>=0.0?(b<0.0?c/(-b+s):-1.0):s-b;if(t<=0.0)discard;
- vec3 p=rd*t,n=normalize(uC*(uR+uH)+p);float f=abs(dot(rd,n)),px=t*uPix/max(f,0.05);vec2 q=vec2(dot(p,uA),dot(p,uB))+uO;
+ vec3 p=rd*t,n=normalize(uC*(uR+uH)+p);float f=min(abs(dot(rd,n)),1.0),px=t*uPix/max(f,0.05);vec2 q=vec2(dot(p,uA),dot(p,uB))+uO;
  float near=0.0,line=0.0,halo=0.0,hole=0.0;
  for(int i=0;i<2;i++){float R=uG[i].w;if(R<=0.0)continue;vec3 e=p-uG[i].xyz;float l=length(e),D=max(uS[i].x,R);near=max(near,exp(-max(l-D,0.0)/(D*2.6)));if(l>D*3.0+px*8.0)continue;
   float o=uS[i].z,v=dot(e,uN[i]),w=sqrt(max(l*l-v*v,0.0)),jit=(n2(vec2(l*0.045+uT*2.3,atan(v,w)*9.0-uT*3.1))+0.5*n2(e.xz*0.13+vec2(uT*7.0,-uT*5.0))-0.75)*min(R*0.022,5.0),sd;

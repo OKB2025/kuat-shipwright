@@ -9425,7 +9425,7 @@ function trialCruiseHTML(u){
 }
 function trialReset(){
  const flown=trial.fly?trialFlyRestore():false;if(flown)setTimeout(()=>{if(trial.on)trialHudRemount();},0);
- trial.sky=null;trial.skyNow=undefined;trial.skySide=0;trial.resetGen=(trial.resetGen||0)+1;trial.planetBlast=null;trial.planetGone=null;
+ trial.sky=null;trial.skyNow=undefined;trial.skySide=0;trial.skyIn=false;trial.skyHits=null;trial.resetGen=(trial.resetGen||0)+1;trial.planetBlast=null;trial.planetGone=null;
  if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{controlBrake:false,controlSpeed:null,recoilAt:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,drive:null,pedal:null,pad:null,level:false,t:0,last:0,scrapeT:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],dying:[],puffs:[],shocks:[],blasts:[],booms:[],wounds:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null,air0:0,low:false,fell:0,chart:null,ruins:null,cityThru:null,field:trial.ground?{u:pose.P[0],v:pose.P[2],r:TRIAL_FIELD}:null});if(typeof wreckSweep==='function')wreckSweep();if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
  trial.rec={top:0,accel:null,run:null,turn:null,turnSpeed:0};trial.gun={shots:0,hits:0,kills:0,missiles:0};for(const l of trial.launchers){l.reload=0;l.queue=0;l.next=0;if(l.ammo0!=null)l.ammo=l.ammo0;}
  // The charging banks start full; their size is one volley per gun (more where a gun stores extra salvos).
@@ -11410,8 +11410,8 @@ const trialSkyOut=(Q,p)=>Q.up?tv.dot(tv.sub(p,Q.o),Q.up):tv.len(p)-Q.r;
 // The flown ship: held on the side it is on, unless it goes through an open gate.
 function trialSkyHold(dt){
  if(trial.sky&&dt>0)C.planetShieldStep(trial.sky,dt);const Q=trialSky();if(!Q||Q.own||Q.k<1){trial.skySide=0;return;}
- const h=trialCityBox(trial.p),up=Q.up||tv.norm(trial.P),out=trialSkyOut(Q,trial.P);if(trialSkyMouth(Q,trial.P,Math.hypot(h[1],h[2])*(1+C.GATE.margin)+C.GATE.marginM)){trial.skySide=out>=0?1:-1;return;}if(!trial.skySide)trial.skySide=out>=0?1:-1;
- const side=trial.skySide,v=tv.dot(trial.V,up)*side;if(out*side<h[1]){trial.P=tv.add(trial.P,up,side*h[1]-out);if(v<0){trial.V=tv.add(trial.V,up,-v*side);if(v<-25){trial.hitFlash=Math.min(1,(trial.hitFlash||0)+.4);trialSkyMark(trial.P);}}trial.warn='惑星シールドに接触';}
+ const h=trialCityBox(trial.p),up=Q.up||tv.norm(trial.P),out=trialSkyOut(Q,trial.P);if(trialSkyMouth(Q,trial.P,Math.hypot(h[1],h[2])*(1+C.GATE.margin)+C.GATE.marginM)){trial.skySide=out>=0?1:-1;trial.skyIn=Math.abs(out)<h[1];return;}if(!trial.skySide)trial.skySide=out>=0?1:-1;
+ const side=trial.skySide,v=tv.dot(trial.V,up)*side;if(out*side<h[1]){const need=h[1]-out*side,go=trial.skyIn?Math.min(need,60*Math.max(dt,1/120)):need;/* caught by the edge on its way through it is put out a little at a time */if(go>=need)trial.skyIn=false;trial.P=tv.add(trial.P,up,side*go);if(v<0){trial.V=tv.add(trial.V,up,-v*side);if(v<-25){trial.hitFlash=Math.min(1,(trial.hitFlash||0)+.4);trialSkyMark(trial.P);}}trial.warn='惑星シールドに接触';}
  else if(!trial.warn&&v<-10&&out*side<-v*8+500)trial.warn='前方に惑星シールド';
 }
 // A round ends on it.

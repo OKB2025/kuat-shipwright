@@ -86,4 +86,12 @@ test('the mouth is walls and two straight edges between the ends of the arms; it
  const W = {y: 0, gates: [{x: 0, z: 0, yaw: 0, ...g, open: 1}]}, q = {pos: [0, 80, 200], velocity: [0, -30, 0]};assert.equal(C.planetShieldHold(W, q, 70, 40), false);q.pos[1] = -20;assert.equal(C.planetShieldHold(W, q, 70, 40), false);W.gates[0].open = .5;let last = q.pos[1];
  for (let i = 0; i < 12; i++) { C.planetShieldHold(W, q, 70, 40);assert.ok(Math.abs(q.pos[1] - last) <= 15.1);last = q.pos[1]; }near(q.pos[1], -70, 1);assert.equal(q.skySide, -1);assert.equal(q.skyIn, undefined);
 });
+test('nothing thin, wide of the way in or on one side only goes through the hull of a ship at its berth', () => {
+ const q = D.imperial2.p, make = extra => { const s = C.newShip({...C.HULLS.disc, L: 3000, W: 3000, H: 40, sec: 'rect'}, 'b', 'station');s.parts.push({id: s.nextId++, k: 'mooring', c: [1500, 60, 0], d: 20, room: [8, 40, 25], yaw: 90, corner: 0, crewProfile: 'automated'});
+  if (extra) s.parts.push({id: s.nextId++, k: 'struct', form: 'box', c: extra.c, s: extra.s, yaw: 0});const t = C.deserialize(JSON.parse(JSON.stringify(C.serialize(s))));return C.fleetProfile(C.computeStats(t), 'b', t); };
+ const seat = extra => { const p = make(extra);return C.mooringSeat(p, p.berths[0], q); }, free = seat(null);assert.ok(free);
+ const at = [-50, -20, -5].map(v => seat({c: [1500 - v, 100, 1000], s: [4, 4, 130]}));
+ for (const s of at) assert.ok(s && (s.at[1] > free.at[1] + 50 || Math.hypot(s.at[0], s.at[2]) > Math.hypot(free.at[0], free.at[2]) + 50), 'a mast 4 m thick is seen wherever it stands: ' + JSON.stringify([free.at, s && s.at]));
+ const tower = seat({c: [1850, 150, 1300], s: [60, 60, 260]});assert.ok(tower && (tower.at[1] > free.at[1] + 50 || Math.hypot(tower.at[0], tower.at[2]) > Math.hypot(free.at[0], free.at[2]) + 50), 'one beside the strip, under the wide part of the hull');
+});
 test('the words are in English too', () => { for (const [ja, en] of [['係留装置', /Mooring/], ['A：Bに係留。修理と補給を受ける', /moored at/], ['A：Bを離れた', /left/], ['係留：2 / 4 隻（A・B） · 予備の艦載機と部品 11,153 t', /Moored: 2 \/ 4/]]) assert.match(T(ja), en, ja);assert.ok(!/[ぁ-んァ-ヶ一-龠]/.test(T(C.PARTS.mooring.desc)), T(C.PARTS.mooring.desc)); });
