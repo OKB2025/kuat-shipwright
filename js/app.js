@@ -7389,14 +7389,14 @@ function sensorBandControls(p){
   if(p.k==='command')return `<div class="pgroup"><h4>指揮区画の働き</h4>${seg('cmdrole',[['crew','指揮室'],['droid','ドロイド制御コンピューター']],p.droidControl===true?'droid':'crew')}<p class="note">ドロイド制御コンピューターは、容積に応じて多くの航空隊を管制します（名前では決まりません）。</p></div>`;
   if(p.k!=='sensor'&&p.k!=='scanner')return '';
   const use=C.isTractorControl(p)?'':`<div class="pgroup"><h4>センサーの働き</h4>${seg('sensuse',[['track','索敵・追跡'],['comms','通信のみ']],p.comms===true?'comms':'track')}<p class="note">通信のみの機器は、探知・追跡（迎撃の追跡枠）に数えません。航空隊の管制には数えます（名前では決まりません）。</p></div>`;
-  return use+`<div class="pgroup"><h4>センサーの帯域</h4>${seg('sensband',Object.entries(C.SENSOR_BANDS),p.band||'multi')}<p class="note">多帯域は全帯域に広く、専用センサーはその帯域に強く働きます。ニュートリノは受動センサーだけが捉え、能動センサー（レーダー）は反射断面で探知します。</p></div>`;
+  return use+`<div class="pgroup"><h4>センサーの帯域</h4>${seg('sensband',Object.entries(C.SENSOR_BANDS),p.band||'multi')}<p class="note">多帯域は全帯域に広く、専用センサーはその帯域に強く働きます。ニュートリノは受動センサーだけが捉え、能動センサー（レーダー）は反射断面で探知します。</p><p class="note">重力波は艦の質量と加速を捉えます。冷えた艦も重ければ見つかりますが位置は大まかです。動いた艦の跡は航跡としてしばらく残ります。多帯域のセンサーも少し捉えます。</p></div>`;
 }
 // The designer's signature figures (heat card): what the ship radiates at the chosen load, by band (SENS-001),
 // with the S-foils stowed if it has any, and its sensor suite (SENS-002).
 function signatureHTML(e){
   const sg=e?.sig;if(!sg)return '';const row=(a,b)=>`<div><dt>${a}</dt><dd>${b}</dd></div>`,z=e.stow,sn=S?.sens;
   return `<h4>放射シグネチャ（実際の散逸から）</h4><dl class="engineering-stats">${row('ニュートリノ',fW(sg.nu))}${row('赤外',fW(sg.ir))}${row('電磁',fW(sg.em))}${z?row('Sフォイル収納時の最大散逸',fW(z.cap))+row('Sフォイル収納時の散逸量',fW(z.out))+row('Sフォイル収納時の赤外',fW(z.sig.ir)):''}</dl>
-  ${sn?`<h4>センサー（開口）</h4><dl class="engineering-stats">${row('ニュートリノ',num(sn.nu,2))}${row('赤外',num(sn.ir,2))}${row('電磁（受動）',num(sn.em,2))}${row('能動（レーダー）',num(sn.rad,2))}</dl>`:''}
+  ${sn?`<h4>センサー（開口）</h4><dl class="engineering-stats">${row('ニュートリノ',num(sn.nu,2))}${row('赤外',num(sn.ir,2))}${row('電磁（受動）',num(sn.em,2))}${row('能動（レーダー）',num(sn.rad,2))}${row('重力波',num(C.gwAperture(sn),2))}</dl>`:''}
   <p class="note">放射は散逸装置の最大能力ではなく、その負荷で実際に散逸した熱から決まります（推進の排気と能動センサーの電波は別に加わります）。高エネルギー散逸とニュートリノ放射は架空技術のモデルです。</p>`;
 }
 // The stowed pose in the 3D view, drawn with the live-preview meshes until the next edit.
@@ -17541,7 +17541,7 @@ function hatchPress(kind, text) {
 function voyFoeCard(fs) {
  const s = voyTacSel(), st = voyStage(fs), ct = voyContact(fs), idd = st >= 5;
  // v25 an enemy is known only as far as our sensors have got: its stage, its position error, and its state once identified
- const sens = `<p class="vs-sub">探知段階：${C.SENS.stages[st]}${ct && Number.isFinite(ct.err) ? ` · 位置誤差 ±${ct.err >= 1000 ? (ct.err / 1000).toFixed(1) + ' km' : Math.round(ct.err) + ' m'}` : ''}</p>`;
+ const sens = `<p class="vs-sub">探知段階：${C.SENS.stages[st]}${ct && Number.isFinite(ct.err) ? ` · 位置誤差 ±${ct.err >= 1000 ? (ct.err / 1000).toFixed(1) + ' km' : Math.round(ct.err) + ' m'}` : ''}</p>${ct?.trail ? '<p class="vs-sub">重力波の航跡だけを捉えています。艦は今この場所にいません。</p>' : ''}`;
  return `<div class="vs-card foe"><div class="vs-head"><h3>敵 ${esc(voyFoeName(fs))}</h3><span>${idd ? voyUnitState(fs,true) : ''}</span></div>${sens}${idd ? `<p class="vs-sub">シールド ${fs.shieldMax > 0 ? Math.round(fs.shield / fs.shieldMax * 100) + '%' : 'なし'}</p><div class="vs-status">${statusFlagsHTML(fs)}</div>${voyHitLogHTML(fs)}` : ''}
   <div class="vs-acts">${s.kind && !fs.out && st >= 3 ? `<button type="button" class="btn sm" data-vact="attackfoe">${s.kind === 'ship' ? '選んだ艦で攻撃' : s.kind === 'tg' ? '任務群で攻撃' : '合同任務群で攻撃'}</button>` : ''}<button type="button" class="btn sm ghost" data-vspectate="${voy.tac.sys}" data-vfollow="${fs.id}">${voy3D() ? '3D視点で追う' : '追って観戦'}</button><button type="button" class="btn sm ghost" data-vact="nofoe">閉じる</button></div>${idd ? voyBoardHTML(fs) : ''}</div>`;
 }
