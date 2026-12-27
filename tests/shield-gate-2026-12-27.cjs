@@ -116,6 +116,14 @@ test('in the battle nothing goes through it: ships and craft are held on it, rou
   M.pos = [30000, -90000, 0];M.velocity = [0, 0, 0];w.missiles = [{id: 'm1', sys, side: 0, from: I.id, target: M.id, n: 4, tt: 10, pos: [30000/* out of the station's own reach */, -5400, 0], vel: [0, -2600, 0], s: 2600, launchDir: [0, -1, 0], life: 60, traveled: 0, range: 1e6}];if (shield) { R.step(w, 1);return w.missiles.filter(m => m.id === 'm1').length; }R.step(w, 1);return w.missiles.filter(m => m.id === 'm1').length; };
  assert.equal(fly(true), 0);assert.equal(fly(false), 1);
 });
+// ---------- the ground station among the examples ----------
+test('the ground shield gate station: an example of its own heading, its shield and gate fed and cooled', () => {
+ const b = vm.runInContext('YardFleetData.blueprints', context).ground_shield_gate, raw = JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(root, b.url))));
+ assert.deepEqual([b.listing.facility, b.listing.vehicle, b.listing.craft, b.listing.cls], [true, undefined, false, '地上施設']);assert.equal(D.ground_shield_gate, undefined, 'no fleet is offered it');assert.equal(b.ground, undefined);
+ const s = C.deserialize(raw);C.remount(s, {keepFitPose: true});C.syncCompartments(s);const S = C.computeStats(s), g = S.skyGate;assert.deepEqual([S.cls.station, S.cls.ground], [true, true]);assert.deepEqual([g.cover, g.post, g.why.length], [true, true, 0]);near(g.gate.d, 234.6, 2);
+ assert.deepEqual(plain(S.warnings.filter(w => w.lv !== 'info').map(w => w.text)), []);const r = S.heat.presets.reactor;assert.ok(r.supplyW > r.drawW && r.drawW > g.powerW, `${r.supplyW} ${r.drawW}`);assert.ok(r.cap >= r.gen);
+ assert.ok(C.gateFits(g.gate, 65, 40), 'a corvette');assert.equal(C.gateFits(g.gate, 975, 481), false, 'no star destroyer');
+});
 test('every new word has its English', () => {
  for (const k of ['ゲート投射器', '惑星シールド投射器', '通行管制室', 'パラボラ（皿）', '地上施設']) assert.doesNotMatch(T(k), /[ぁ-んァ-ヶ一-龠]/, k);
 });

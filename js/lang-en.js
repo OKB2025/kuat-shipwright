@@ -13159,6 +13159,8 @@ Object.assign(root.KS_EN.terms,{
  "通行管制室": "Gate Control Room",
  "パラボラ（皿）": "Parabolic Dish",
  "地上施設": "Ground Facility",
+ "地上施設の見本": "Ground Facility Examples",
+ "地上シールドゲートステーション": "Ground Shield Gate Station",
  "惑星の地表に据え付ける。エンジンは不要。シールドゲートステーションなど": "Built on a planet's surface. Needs no engines. Shield gate stations and the like",
  "惑星シールドに門を開ける装置。船体と構造物を貫く穴の近くに置くと、その穴が門の口になります。パラボラ（皿）の軸の上に置くと、皿の向く先のシールドに皿と同じ広さの門が開きます。大きさ、縦横の比、数、向きは自由です。大きいほど壊れにくくなります。船を通すには通行管制室が要ります。": "Opens a gate in a planetary shield. Place it near an opening that runs through the hull and structures, and that opening becomes the gate. Place it on the axis of a parabolic dish, and a gate as wide as the dish opens in the shield where the dish points. Size, proportions, number and direction are free. A larger one is harder to destroy. A gate control room is needed to let ships through.",
  "惑星全体を覆うシールドを、軌道からでも地上からでも投射する装置。大きさ、縦横の比、数、向きは自由です。大きいほど壊れにくくなります。地上のシールド発生装置がある惑星では無くても構いません。": "Projects a shield around a whole planet, from orbit or from the ground. Size, proportions, number and direction are free. A larger one is harder to destroy. Not needed over a planet that has a shield generator on the ground.",
