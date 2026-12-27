@@ -96,6 +96,28 @@
     "sha256": "1d04323874e2289fd006f3f86a40ba87398cdb57e07529d02ca37e8c9096acf5"
    }
   },
+  "at_act": {
+   "design": {
+    "sha256": "3f423d51634ac539d431b257778b5a67d2f681cdfa25a63c544770040aabad8f",
+    "jsonSha256": "07111fcf621c30b36891f4ec8df48f4077331692db7252eb7dfe35cdd564defa",
+    "blueprintSha256": "a55b99c09b937257df3fa50c270bf186746aa9c7ef77238584f2b1e83f81b9da"
+   },
+   "listing": {
+    "name": "AT-ACT All Terrain Armored Cargo Transport",
+    "faction": "empire",
+    "len": 27.416,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "231ee8478a0a5c3425a22fbf0b6021c00e15b5cd1c7386f0fc832fa2854e6e8c"
+   },
+   "battle": {
+    "sha256": "775c4dbccb5dd4b3575f45c33881b44af0606427d4ba3d72668030557a82aa89",
+    "jsonSha256": "21f976862cc0b6b9b1cfac1952790ff86e0121bd678740723d77e09453157ca9"
+   }
+  },
   "at_ap": {
    "design": {
     "sha256": "a0ea173bddf5bc5cbda5415fb751b6da70e97e1ea1153968960e81357c0f8171",
@@ -116,6 +138,28 @@
    "battle": {
     "sha256": "f02476108cd1adc8752277cbc946b86d99f7931f8cdf47b3974456ad7d88c13c",
     "jsonSha256": "eddfa048f9bc5a8c3a75b5a51a9fb69f626c3966d72eaad7e2181a53c2389ddd"
+   }
+  },
+  "at_ar": {
+   "design": {
+    "sha256": "0d7d8059519c6243502dfba8df5966ceb1de89d369f815e5bd4d98bf5a778edd",
+    "jsonSha256": "cd7e987e78228f1ad25f97863e304130225002a2227d0c2af76bd446201905b2",
+    "blueprintSha256": "41352c94f0f2db23fea6399ddbd7302cdd29579e5e8cb61ada3c4ffb76f75913"
+   },
+   "listing": {
+    "name": "AT-AR All Terrain Advance Raider",
+    "faction": "empire",
+    "len": 6.798,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "093848c116fa423b24cdd8da684a496e2f4bc8d2d0ef48eae97acffc7294e770"
+   },
+   "battle": {
+    "sha256": "5d07fa81e12823988a959071132d1dbb53076b33afdf1a29d41b3388310cf11a",
+    "jsonSha256": "724a8de67ef29403d4d5ac3e56bece072ea2f287ed916a3c7d5f019af6a05d1a"
    }
   },
   "at_at": {
@@ -140,6 +184,50 @@
     "jsonSha256": "d602e436e2e6e886b72cbda522db8c82a9c89c55b501bf5bf5c2030e235510b0"
    }
   },
+  "at_ha": {
+   "design": {
+    "sha256": "3789391bd4bc4f28bf418cd01158aa11aa4e514372bb78e08cad570448028006",
+    "jsonSha256": "f627ac570b66d29db0dc123bea6ba99583e9c5e8c389e5939b2d63118462952a",
+    "blueprintSha256": "11343f854b0e8d355f7a8c66184ca8d9dd57f6466cd39a66cba0c36a1c099079"
+   },
+   "listing": {
+    "name": "AT-HA",
+    "faction": "empire",
+    "len": 40.088,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "c850511ec667899e348fcd3650589639ddf1f01a32e94e54cc51a7cdec57efdc"
+   },
+   "battle": {
+    "sha256": "7102784ee404de1f98fc171db939586cec486a4632a87e8f49464a5c98017059",
+    "jsonSha256": "158ddcf63443750f6e8923766414d0909da40b5daade0462692e37386f5025a9"
+   }
+  },
+  "at_pt": {
+   "design": {
+    "sha256": "9d966a68bdbcf49315ca613eda9dc7230169b9a57dee72ee6823dfa77596c81f",
+    "jsonSha256": "aaebf730b22c0c5ab28afd2e14be243c3fb61221d566daa7a557991932a1e124",
+    "blueprintSha256": "f1fbed2c97d2946f07b369e35a8c6eaee8c70baad2e43669cc397a07d5d71468"
+   },
+   "listing": {
+    "name": "AT-PT All Terrain Personal Transport",
+    "faction": "empire",
+    "len": 5.777,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "eba56f6b1305aa7e8a5163d30ec6450f92303e06695e76ad0a98a77fd5e6d60a"
+   },
+   "battle": {
+    "sha256": "5ede5f803eef980ec8523a2bfd83a7a7d8651c02af873f402bf87862160c75d1",
+    "jsonSha256": "0328afd1dafef6415270320b101d45e071242ee26eb1d78abe38d57b329a49a0"
+   }
+  },
   "at_rt": {
    "design": {
     "sha256": "709ef0b8f8a0642f921ec1b88a6109c4b98a61174c897745a6e1204d9f59846c",
@@ -162,6 +250,50 @@
     "jsonSha256": "9e243accf5cd678d8a468449f369bd3c6016adeed63ed54ed7a1f4da9326e7a1"
    }
   },
+  "at_se": {
+   "design": {
+    "sha256": "6de30be16b1193b0ffa5d6888c921bd5bad7e4e63e529459b86708db70bef39e",
+    "jsonSha256": "e85970174a6d36f7578da267c6863787ffe3393514367249b5b18d9c73a80728",
+    "blueprintSha256": "b77d3d763faa22a96264eca4c6d81af03b9d473c5292b99732c519464487c194"
+   },
+   "listing": {
+    "name": "AT-SE",
+    "faction": "empire",
+    "len": 19.741,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "99a75a1a736406ef9f64eba40ad35bfe796c97e9a4181790a7a6390986fe8d09"
+   },
+   "battle": {
+    "sha256": "4bc9912d7d263300bfebdd5773652fbdd6d1f372d67dc87e6593c99efab3aa2e",
+    "jsonSha256": "4618c1dde697c909506ec87af19d03d4646d9b1ba8ccd25040e54b24323f423f"
+   }
+  },
+  "at_sp": {
+   "design": {
+    "sha256": "051a57d12df6cf1dfe603c5006974993f11b2fd1f84dc71dd245aef67e0b1ab4",
+    "jsonSha256": "5b6c7ee0fda2323b844805878d2a4549f940837f2684eb2babce3c48dcb878fa",
+    "blueprintSha256": "2da59aa3b09d3b8cd6126bf2f98e23043bf7a1f8e0bcac8a6f292a77457a787e"
+   },
+   "listing": {
+    "name": "AT-SP",
+    "faction": "empire",
+    "len": 67.559,
+    "cls": "車両",
+    "craft": false,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "e83de15165b9d1b1157ccf954dbda0522a212de971fe017e653d143632cf5081"
+   },
+   "battle": {
+    "sha256": "376078ee552bfb6fdc310d041778edd86d5d65912ea054e0907b767f29a8dafd",
+    "jsonSha256": "46aa1689a8933c5252f1d849bec410f91c2ecd16c87754a2b330b33687d77746"
+   }
+  },
   "at_st": {
    "design": {
     "sha256": "a368563da43f75aa43ba688bfb05add88a561920ab0f22477e6242eec3d7d9a4",
@@ -182,6 +314,50 @@
    "battle": {
     "sha256": "ba70666c9d509d0b993f67e846acc59976e5e4c03786cc4f0027214f1cc382b1",
     "jsonSha256": "2d7a862fce62142fd06a1e26004b8e21b35f08833f67fcaaf465eb94c311e58c"
+   }
+  },
+  "at_st_a": {
+   "design": {
+    "sha256": "81573969defb42aede294d8b3ad528644d9bd521ec2d24d0c5db10050afeaaca",
+    "jsonSha256": "974a88a1a555c432b50d5e85374b6acdd7b81927edfa0e6bf7281b03279d19b3",
+    "blueprintSha256": "7e3068031e4f8846853e36542751299730bfc8def4e643d1cdd7e160b0c22d2c"
+   },
+   "listing": {
+    "name": "AT-ST/A",
+    "faction": "empire",
+    "len": 5.843,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "2737c15abbc8d05ffff278854f9d8f0e38bc2ff1c0164f4d1b6f922dea8146cb"
+   },
+   "battle": {
+    "sha256": "7960073bd52166f819cb443ea70122aec8419f59d7b7d5bc7235dd80dab65adb",
+    "jsonSha256": "8b1df46e73548a4988c109c694a525974f1568bb319af5b86a528ae19f3f97e2"
+   }
+  },
+  "at_sw": {
+   "design": {
+    "sha256": "013571a0e2949965d1372aa5be916dccebf813f7dc23d8fdae5a919a58613825",
+    "jsonSha256": "8a9680337f7ae5b79cda0f0b67918451311fcfec90d44d487ef289b2b2a60229",
+    "blueprintSha256": "1966783a6f82976a67783670475a511300cc9f689bd4b615a23c9e984a88f99b"
+   },
+   "listing": {
+    "name": "AT-SW",
+    "faction": "empire",
+    "len": 15.188,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "4017d0c807c746c78afb43d65f0cb9645b7c6ef8aac11d3ce0fe27eae46638f7"
+   },
+   "battle": {
+    "sha256": "adf0c5efc6b0573ccafe69a9d9140914afb075c286ab15aa38f04abf7a93026a",
+    "jsonSha256": "03ffe7ade46a5383f3232e14f12bef0bd42573d51f04a1d2badaedbdf0ef5e37"
    }
   },
   "at_te": {
@@ -267,6 +443,111 @@
     "sha256": "97705e66e5119a97bfe81cb88d5f41b98ddf83ef76d786aa0eb3819a3b16392a"
    }
   },
+  "brahatok": {
+   "combat": {
+    "sha256": "4e0a46c0cebdae3eaa519e935efc836fd850037bc6e3b9d1403f769b2084b445"
+   },
+   "design": {
+    "sha256": "b43bf9d7ede6bda51569dd0d0dfd4bd0e9cc7edd63f0df505f1cf8d259ec0f23",
+    "jsonSha256": "143c3e76123df94c3b87a7f8c89e1e32de78c684bf23c3cf92631563b8dd10de",
+    "blueprintSha256": "533158e9199dd51aab132044583d5a890ef2c5b01720a188c362265794488882"
+   },
+   "listing": {
+    "name": "Braha'tok-class Gunship",
+    "faction": "rebel",
+    "len": 92.603,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "broadsword_mavr": {
+   "design": {
+    "sha256": "10382fbb25e9d9bd596583e4d23dfb7e522ee938dda0091d6a330c6778f676b9",
+    "jsonSha256": "e569e8503f098fe80d629cf73904c695bc986d351ffcbfb4b52132f134ff16ed",
+    "blueprintSha256": "481a59602353ad7990cb6c4197ba7ecfedd3d512082043a3cb93d5e570c7dd48"
+   },
+   "listing": {
+    "name": "MAVr A7 Broadsword Repulsortank",
+    "faction": "empire",
+    "len": 15.07,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "802e8c35db17fa3db87728fa220c2b2310716190fe63fd14e06de6815fd36fa4"
+   },
+   "battle": {
+    "sha256": "770130208dc8f18a6a5feae574542facd0c72f777ae2113e442feb8ecb6e465b",
+    "jsonSha256": "299a4f0247294c037deb0f75de27f929d8115c377d12a8082c3b7b3f22b223aa"
+   }
+  },
+  "broadsword_mavr_aa": {
+   "design": {
+    "sha256": "97c93f2145eb6f8c843b4d34d6f8af14ae79eef727957f6780d385f772878347",
+    "jsonSha256": "dd553d9a99f5353ed5a704c3eaac3b59c9adb65a8625631199258ea64c86c423",
+    "blueprintSha256": "76f0c559bceb3615b89fb696dcc88328a580891f8c1ac49f33f17b7c2d2c3cc0"
+   },
+   "listing": {
+    "name": "MAVr A7 Broadsword (Anti-Air)",
+    "faction": "empire",
+    "len": 15.635,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "f029849ed788ba6e2879a61500c2b0cece8ef9d7338a7119fcaf55338bf7dd8f"
+   },
+   "battle": {
+    "sha256": "76fa43e7d9b01fedc2f67e756a4beaddc70bdaec4429d2d00a83bef3c40a4e3e",
+    "jsonSha256": "06caf661bfe1784de7d0d81c4034821896de640a5d871ac3f1d8c40b4361edfb"
+   }
+  },
+  "broadsword_mavr_missile": {
+   "design": {
+    "sha256": "70e1b648ad2bd0e990ec88a89ed82ae514a7c4e4a8dfdc7947cffd4a1ad6f162",
+    "jsonSha256": "3e41e905b66b3b72eb5d6b34040ff0df078b2830ad18eafb359537a5c6a01fa2",
+    "blueprintSha256": "5cd6e259267bbc7a3fdc25539337af9d2d5aba46938d23896f7c0ae44a15e217"
+   },
+   "listing": {
+    "name": "MAVr A7 Broadsword (Missile)",
+    "faction": "empire",
+    "len": 16.826,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "6d9a4420fff924cf950be4cd7717f0ccfcc162ce6986a66ce64d6603971a1c92"
+   },
+   "battle": {
+    "sha256": "a22bdc8cc0fabd2384f91edddc19c01948d75e1df59da282965a3b15d2790102",
+    "jsonSha256": "ba92c20235b42d39f8f688395e382b6861bc140e766c131002a1749cdf1376ff"
+   }
+  },
+  "broadsword_mavr_rail": {
+   "design": {
+    "sha256": "14d9e1a945665af21fd554847bbb789584f983550508d5ac73965e94ac2a1451",
+    "jsonSha256": "ed6cfd3dc2063f46705487cf4cbcb1ca05d9bbdf23472a5d31e1bfed37983186",
+    "blueprintSha256": "e89574c55dfc016ec35dd776851d1f2474ad610e52cd2dca87a23e3ad1424207"
+   },
+   "listing": {
+    "name": "MAVr A7 Broadsword (Railcannon)",
+    "faction": "empire",
+    "len": 16.514,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "2674ecda8faad45a1324bac2cb77c734f0a432a7ccf55480cb5f5337fd0206e2"
+   },
+   "battle": {
+    "sha256": "3907a04ed01049d0ba4f3e194e600db3d9de8b3a6e337e3fbb03febbc3743d82",
+    "jsonSha256": "cd2f6e49d1c9af01763fc8365b550588cd9c374abb40fea569a10da0d21e6db5"
+   }
+  },
   "btl_a4": {
    "design": {
     "sha256": "7cedbb0464be8cf165436d0c03a240a5c336af01ee4b0ad6cbb628d5f291a005",
@@ -322,6 +603,67 @@
     "craft": false
    }
   },
+  "charger_c70": {
+   "combat": {
+    "sha256": "5fac64a574342042560193e95e46445473b2bf0361128f8dc7796ead7a08629e"
+   },
+   "design": {
+    "sha256": "5b612bfa6bc49da42313464990d7c77f6d21318eb7f5884ece38258ee1579511",
+    "jsonSha256": "651b3307bffe3b1bc13e4d48d876499d9aab45a33636426f1e4f3cb373b6628a",
+    "blueprintSha256": "79362922d62a1243cf258d8b00a1c9c8687b44bf2cb7467a9e31ba1ea9f46b8b"
+   },
+   "listing": {
+    "name": "Consular-class Frigate (Charger c70 Retrofit)",
+    "faction": "republic",
+    "len": 138.356,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "chariot_lavr": {
+   "design": {
+    "sha256": "58337813bb8e933a7ed87887b9282139a167a96349fa55b584532fb98998afca",
+    "jsonSha256": "45bfb09d78653b5728a82d3fa0d0134ba86e3413627450df33d27133106291fb",
+    "blueprintSha256": "e7466eccb32a1d7755645d9fc40fff6ca882c35e0f32fd8968125e5efd3f1177"
+   },
+   "listing": {
+    "name": "Chariot LAVr (Command)",
+    "faction": "empire",
+    "len": 12.744,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "d859bcc7c28e74dba160777fc8067afa21675200c93f6ee71cdcc51b7f50372a"
+   },
+   "battle": {
+    "sha256": "349c6253588c42cb746d1d90de1ab3855c029f36ef180d430f6d636a35397968",
+    "jsonSha256": "f2a8c44b1b9e0e108c70fb040b49249f47a8fe272339b65f4a97898716a5dc48"
+   }
+  },
+  "chariot_lavr_turret": {
+   "design": {
+    "sha256": "0742d3b78e5e35cbedad2931a58a29e6bb6c7b4af79c38bac46f9d9b21d74cac",
+    "jsonSha256": "b102942669c24a878a2f249f086536dc182b7a47b1a35e8db79ab7beee9e5246",
+    "blueprintSha256": "5dd435935bbf9c6bddf30a2388e3b503abda358f3c46da4b8b72b9a0f6668c92"
+   },
+   "listing": {
+    "name": "Chariot LAVr (Turret)",
+    "faction": "empire",
+    "len": 11.85,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "5f1687105b1730077cd38d29b488417fdc73aed1447918ff916ba0fa658bd846"
+   },
+   "battle": {
+    "sha256": "8f86bf1651e71054bbb21c3db8a7f7abf876429ebc33af028d3de4c787313a53",
+    "jsonSha256": "e13e7d709cfe3c7f7db5b516d1c1bfff7ade4520d3335d755e75f82afa197dca"
+   }
+  },
   "chi_dropship": {
    "combat": {
     "sha256": "9cef1aaae490e50af02b9989b9a197b15a7931b823beb85826d6374e5902e877"
@@ -358,6 +700,57 @@
    },
    "craft": {
     "sha256": "2af54795b80075b8cdd099b5d962cee9a712d994b4e4f14e674db08ae7f6386f"
+   }
+  },
+  "consular": {
+   "combat": {
+    "sha256": "a804c0c9bf0ece826652998ecf9cb0e68473317be0e66ea16df95c705b333124"
+   },
+   "design": {
+    "sha256": "ff6fda79b27adc43c7eaffab4d18c865f7afd5b9403e9d06dd8c0aa76ecfde16",
+    "jsonSha256": "1a41a72bb363b544ffbc88fdbb8f597a15b47ba1346a92a3f2732d4bc2558d83",
+    "blueprintSha256": "2506c48c8fcbaaa6277a42ded5612b723f559f32fecb4bc4ae1e25929e1eb434"
+   },
+   "listing": {
+    "name": "Consular-class Cruiser",
+    "faction": "republic",
+    "len": 114.806,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "cr90": {
+   "combat": {
+    "sha256": "b6e84226ba64fb7d3f05eed42584243262da0cd12c028ba77e43c86fcbf38603"
+   },
+   "design": {
+    "sha256": "1c712777d12ffaeac227dc820d9faac793ba7a220c1d65082208fb1d87ff4d13",
+    "jsonSha256": "7722a69af44ee7c639127abddb31e77cb6ccfb6aebd7670395282736a7acacba",
+    "blueprintSha256": "c87e914374af3201082d0c738082dbf63397d24e13c7c698860a3aaf942adc5e"
+   },
+   "listing": {
+    "name": "CR90 Corvette",
+    "faction": "rebel",
+    "len": 149.636,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "dp20": {
+   "combat": {
+    "sha256": "0df0b604b71094560ff897eb1f32540f08e0d4fa2343fa1d94291e284a2baa9f"
+   },
+   "design": {
+    "sha256": "006f3a2583b85d1c349f1c60a369ae8dbb2b2aac9b89770b78edc54688cb7d93",
+    "jsonSha256": "4cf4b57787a1ab6070b1b1b531252f041d44bf754524c6a56c055358942e5e37",
+    "blueprintSha256": "1aaaa75dd5f96425bfbf769e96e123695372e72dd9f496543f844bf424eeb524"
+   },
+   "listing": {
+    "name": "DP20 Corellian Gunship",
+    "faction": "rebel",
+    "len": 119.455,
+    "cls": "コルベット",
+    "craft": false
    }
   },
   "dreadnaught": {
@@ -458,6 +851,23 @@
     "jsonSha256": "6efa350b5c7c309640a2cd1481fd68f49bc6cb7f5d9a07e808c5cb0e7ae65082"
    }
   },
+  "firespray31": {
+   "design": {
+    "sha256": "59c18df669089a3aaa8a579dfee731330aaa16a2106e11ea3c3b0a16d540f245",
+    "jsonSha256": "ffa1b5ea24ee99a0387a414fc75eb95f0810209ffe728471fed46952be961267",
+    "blueprintSha256": "140e7074a14581f3e6bdca476bd9e8a7ce202037ac0fe5aa98269c34dded63b8"
+   },
+   "listing": {
+    "name": "Firespray-31-class Patrol Craft",
+    "faction": "any",
+    "len": 9.529,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "d1b352892ca370892a2dc99783598d5c69b13902e7ffa7ff1994990a6a1bd4c5"
+   }
+  },
   "gamma_transport": {
    "design": {
     "sha256": "feb6fd06c9e7ef8a22d56481f6dd097ac2e50462f8b5dc937b99094a61f05525",
@@ -496,6 +906,84 @@
     "craft": false
    }
   },
+  "gr75": {
+   "combat": {
+    "sha256": "e42462cbf117539d5a86763d2ead943ad0a54b9d2a7789f909fedb581dda5535"
+   },
+   "design": {
+    "sha256": "922fcfc0430aa8e1b7c550f41c889cb301cc939e355a5290bb2111c15a023621",
+    "jsonSha256": "06cb9bf523a8e888b76d5eccdf3373c5fd5630184947ac9546540b591f66385c",
+    "blueprintSha256": "c835a385c895d815487edeb9c02cce0fc83924534f2af8d8304db72cbaf0ddfe"
+   },
+   "listing": {
+    "name": "GR-75 Medium Transport",
+    "faction": "rebel",
+    "len": 90.202,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "hammerhead": {
+   "combat": {
+    "sha256": "be09342dc46a17e98f916be0148a7a5a019a51f13457fb7bb58b9d2e790af9d6"
+   },
+   "design": {
+    "sha256": "424f8cd187f7dc0eebffbe7608bface44f05b0be13c37dc64d34f4b24249ddc1",
+    "jsonSha256": "429bb075f900d48c072732ed085a3ee35f689208a72387e19bbafc2228d4a50d",
+    "blueprintSha256": "1964f394d4e052650df5203f41bbd71d94819a90e8524dedf89da632e1abcad6"
+   },
+   "listing": {
+    "name": "Sphyrna-class Hammerhead Corvette",
+    "faction": "rebel",
+    "len": 117.004,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "havw_a6": {
+   "design": {
+    "sha256": "307791a658ffd0427d2ca6099f8b8039195b2358c246359f5633e134d91dc520",
+    "jsonSha256": "a12585858de2e597377fc14f6589c0ffc90265a5e4d110396149f1c4ebcd49be",
+    "blueprintSha256": "4d2e5653f074f24101b7fc7abf463ae1b58a24f4e19c16008331747858d6a50b"
+   },
+   "listing": {
+    "name": "HAVw A6 Juggernaut",
+    "faction": "empire",
+    "len": 50.428,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "4a1ddaa21107bfbfc334567e56c80f870f16240c43258a42eeeb761dc875a3fd"
+   },
+   "battle": {
+    "sha256": "fb65e32f192c3fd10530356a4ebf0abec36175c8d171e717415f20fcd43eed15",
+    "jsonSha256": "4edcdd1ae7c1c2a630529f45908f13084ea128a1284ef87da7d15653b83e2e80"
+   }
+  },
+  "hcvw_a6": {
+   "design": {
+    "sha256": "6a146197cc93da997fb87b8480128b05354c71b04fed346941a59f7f38426208",
+    "jsonSha256": "0710042cffe489368ccab869ef47a20a1e81f6439b10d37e93c379bbffc225c3",
+    "blueprintSha256": "82d95f83810531d31c68e96b7ecb838e1abb9c38502316138466ee547ef39f2b"
+   },
+   "listing": {
+    "name": "HCVw A6 Heavy Cargo Vehicle",
+    "faction": "empire",
+    "len": 53.263,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "9c1f4f9f22eb5a05e8af3653fe425523074551cdefdcbf5f921f26319ec49545"
+   },
+   "battle": {
+    "sha256": "244cba55bc7aa3f4565e1bd81b1263697fdf6026566ad0e3b5e941f2c51b13f2",
+    "jsonSha256": "74fa2d2791b96cd2c5c2eced403ed95b76a64ddc3a2e0342a4556874555761bf"
+   }
+  },
   "hmp_gunship": {
    "design": {
     "sha256": "bfbea00b1b2edc2ff79539e23a3f6677b9db6632b5cd5e6920af54b462876477",
@@ -511,6 +999,23 @@
    },
    "craft": {
     "sha256": "73502601b38ff41df8ce0776050decfc66bc036d99f099a0decb48ad01355488"
+   }
+  },
+  "hwk290": {
+   "design": {
+    "sha256": "fed62f928e88cc69a1797d95ad6e35f2f211c6d4896c8103fd6121f2a3c3be56",
+    "jsonSha256": "7ce200d64fa37c67c44c63cbd37edbc3e1a0eacceba86ed41390cb6cd90f504c",
+    "blueprintSha256": "c804d4592195b976db683a6df18910bdebcfac6e10a667886113e10264d76eb0"
+   },
+   "listing": {
+    "name": "HWK-290 Light Freighter",
+    "faction": "rebel",
+    "len": 29.05,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "89eb0d4916862541916cca9e63e1e79f945735c4f82d48cdb853390faa3afe9e"
    }
   },
   "hyena_bomber_remodel": {
@@ -612,6 +1117,23 @@
     "faction": "cis",
     "len": 2177.35,
     "cls": "軽スター・デストロイヤー",
+    "craft": false
+   }
+  },
+  "jtype327": {
+   "combat": {
+    "sha256": "c0bce2289b9138c68325ad4ad9bbc738c1e3035c83550c0a7f8619ac03be7151"
+   },
+   "design": {
+    "sha256": "d4eb9c79f0b9a665de1466465e46107f23e62abf57eb8072b5c5ed98cbc210a6",
+    "jsonSha256": "0b8a133cc5f47ed0378f1cb494fe0d415e642f5f747cafe29c5317dfe2ecb970",
+    "blueprintSha256": "8c9e59ee61aecfc632d6f3d04d47efa0ee676b1335007c64e1b650a18b177bca"
+   },
+   "listing": {
+    "name": "J-type 327 Nubian Royal Starship",
+    "faction": "republic",
+    "len": 77.2,
+    "cls": "コルベット",
     "craft": false
    }
   },
@@ -922,6 +1444,72 @@
     "sha256": "4ada650c6c96418c2262b0d07ed8d609e2ec34f8663d590b083d2332b48ae0cf"
    }
   },
+  "sabre_tank": {
+   "design": {
+    "sha256": "01c38781e0075c6c9311c2135a4e1a035fc92695c557435d3b38636b4b299afa",
+    "jsonSha256": "d6ee37a2d60675ca1869181587e8eb1dfee988c8ab40a04b7193ac0a4bc0f711",
+    "blueprintSha256": "8241d8ec47a2a0d5772bbf3cb5a39537c256125d8b68b6c3dee841a936a6a952"
+   },
+   "listing": {
+    "name": "Sabre Repulsortank",
+    "faction": "empire",
+    "len": 8.274,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "a6856ccb389c3b85b58d2a257608cb4ccd61133d168df24f089229141804fc50"
+   },
+   "battle": {
+    "sha256": "97b3f387d30f20e7833e1b842cb8a7aee91e75bfaac63feb2af00f3faea49a16",
+    "jsonSha256": "bf47b12b6ef90e312335e37a692cdf6374ed59b1647f29cd296a66a6e61d9f0d"
+   }
+  },
+  "scythe_havr": {
+   "design": {
+    "sha256": "278de9e3e12ae91466c9774d23f78b267ed2c5271031c7ebf027aeaa0b35905b",
+    "jsonSha256": "2feb83de26c062196cc91dd97b38fcb4682306ee8f87b60e1cfcc7679217924a",
+    "blueprintSha256": "c9df9a2690e834203f21a991120de719f182046ca739e0d6e1634a0f25b8f0b0"
+   },
+   "listing": {
+    "name": "HAVr A10 Scythe Heavy Repulsortank",
+    "faction": "empire",
+    "len": 24.77,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "7fed15eabea34da78037883099c4a43560cdf6a826958ae294ecb7e58fcf4312"
+   },
+   "battle": {
+    "sha256": "a209450769da0b24f6c79d37e18cdce21c268bcfbb4524cf33db0a73cd4ce631",
+    "jsonSha256": "33a0082646d9aad2486fb9c062a0cc3dd0a5bcd42ee92f6f42f556977359d042"
+   }
+  },
+  "scythe_havr_rail": {
+   "design": {
+    "sha256": "e16b08db76c04cb07082e2bea2f4d3fab68200d7cd69c57ce40aec7fb1abd142",
+    "jsonSha256": "3e90890ed95b8f1727c0204ac7c25abfee74ffa96fdb996b618ce027983abe7a",
+    "blueprintSha256": "b98fe5f3630611c37b051b96806fe84cdb563ade555dd36c94f1c232e09bd918"
+   },
+   "listing": {
+    "name": "HAVr A10 Scythe (Railcannon)",
+    "faction": "empire",
+    "len": 24.77,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "0f78edb94c1d83d122d7079d1a95b056234976d4e289a9b293231b99afbc674b"
+   },
+   "battle": {
+    "sha256": "0a049bb52f094d0bf6f497d5fd4c3bfc40aa627f06c4711a9eb76c11ebec6380",
+    "jsonSha256": "9694cc4daae95021cf4a6db71fbf8fd5c14e79a8f386c7d12b525bbef06e1f1a"
+   }
+  },
   "sentinel_lander": {
    "design": {
     "sha256": "f3289cb80c7c10942eef34129122c8172aa0cc0d0b97a8c79b3093420cb01ed2",
@@ -956,6 +1544,23 @@
     "sha256": "6aa86fae0dde131b49b13c59255ac0bc9544655f78916a9253e6a01508f52143"
    }
   },
+  "skipray": {
+   "design": {
+    "sha256": "cb7a5a9ef7cbe1ea4731b8b827931d8a6e9a8a99c72eeab1f3bc2d6fc11e0251",
+    "jsonSha256": "f917afe823cec02ea3e3e499daa6e2ab8c966d1e531e4a1d3d89214f4af876f0",
+    "blueprintSha256": "a8ae84628ebbf0c739ade7415b6cb88ff77a58783f832e49d1fd9e71b3a25dd8"
+   },
+   "listing": {
+    "name": "GAT-12 Skipray Blastboat",
+    "faction": "empire",
+    "len": 24.341,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "0bbfc704d9eca9e38d9f21a88a09d3d47052974b660f4a03af641061e004e4f5"
+   }
+  },
   "spha_t": {
    "design": {
     "sha256": "bdc3de860579529fd8ea7e44e287fce06f78024c8f14c6e254316e16324ec04b",
@@ -976,6 +1581,57 @@
    "battle": {
     "sha256": "4af05b6c4032bcf3b66ef2f79767a51237d7a7f6f80b890584240cbd171fb657",
     "jsonSha256": "dfdd120ade88b826e5a0094d2728665b1019f2d80f39235bd0013d488574bc4b"
+   }
+  },
+  "st70": {
+   "design": {
+    "sha256": "1ee02be2b480078d9f79c8174de9f2f815516c2a9cb859000ad9569bbf325d9e",
+    "jsonSha256": "fa80fd63ac81d2fc89bde582c7f3852834880680177059bc06aed1ce77b2c061",
+    "blueprintSha256": "6894c84bdc35572828b96d8329f4d4ac16259c328bf5fc07989d779126968354"
+   },
+   "listing": {
+    "name": "ST-70 Assault Ship",
+    "faction": "any",
+    "len": 25.329,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "8c99fea302394044576fd851e417d51fc8708d555b5dd7f456313f74bfc3bf80"
+   }
+  },
+  "starspeeder_1000": {
+   "design": {
+    "sha256": "0e2f975907f2c871d9b0961a7e18272976d6c62339a2b622a7f7158f8343195d",
+    "jsonSha256": "9ab734f9364ae8e47efaaf2d3bd78a53d30ea51df0901eb44afb818fcc6285ce",
+    "blueprintSha256": "dca9bc9059d3fc9ee3c174925fea1431415a18419d68fa6049e2b7aff45e9eba"
+   },
+   "listing": {
+    "name": "StarSpeeder 1000",
+    "faction": "any",
+    "len": 9.37,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "943c65c99cba3dd51ee4522eb14e05792cefb75e10d113375c911ca7cfadc159"
+   }
+  },
+  "starspeeder_3000": {
+   "design": {
+    "sha256": "f91370f9817a990fa7292a361927e419606e96a71271d75f3271c715bf7af5db",
+    "jsonSha256": "9eab5025523812a4e4e946a4b664da1d2401d4700c9edb4e264765f70263de4d",
+    "blueprintSha256": "e7cf302e2468ae2b5a325f1c83fa5dc238301ee0185e9abd41e5e9c107239e8d"
+   },
+   "listing": {
+    "name": "StarSpeeder 3000",
+    "faction": "any",
+    "len": 9.37,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "f56d8c516024d2ca73aa2445aeca6cafa5c3166dfb3ad48d157292d4cf70af78"
    }
   },
   "tector": {
@@ -1174,6 +1830,23 @@
     "sha256": "bdece2e88a08f2077f7c3150f824ce8ea4016e32114ec1223d5702245a28dbea"
    }
   },
+  "vcx100": {
+   "design": {
+    "sha256": "9e2d4025457fdaa80362b2d568671cad26ef53acca5e5bbc3c8d0c4f3ae2d577",
+    "jsonSha256": "af8f81ea682e3b262339f9f63c74ccff4e42ddb5f49feba99f2e47a624cd03be",
+    "blueprintSha256": "c898a14a6e821b7008aa1498b63f7f413fa5ac382a97cce28e88c2c8c9b4403d"
+   },
+   "listing": {
+    "name": "VCX-100 Light Freighter",
+    "faction": "rebel",
+    "len": 44.301,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "08c6c7922d61cb8f5b7133b9527e86c51f89782221db52e9c39d7e33a2377d76"
+   }
+  },
   "venator": {
    "combat": {
     "sha256": "d5e4428815ea534ae8488a9e7b1415f718d08e386ebce60f25b9d568fcf9822f"
@@ -1267,6 +1940,40 @@
     "sha256": "cdb038757ab737a463522b0128af17d455f0e35558faa07a47dabfc05fb507fd"
    }
   },
+  "yt1300": {
+   "design": {
+    "sha256": "d33ab842854222c0f8d483fc8d9904289207d5bab9145df3bbc77dd0e6bab76d",
+    "jsonSha256": "53c390c04a1cc72a8a6c41d7798fe63651ef06487dd949998f9239dc865c4140",
+    "blueprintSha256": "833797def36c7ae103b206e9c43231bd107e187da1e40682d6613085bd7b796f"
+   },
+   "listing": {
+    "name": "YT-1300 Light Freighter",
+    "faction": "any",
+    "len": 35.075,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "9e9f7bcab9ba5c2892c9dafba75a8e871c3bfdccb96d8a405f44fb1142c4ce18"
+   }
+  },
+  "yt2400": {
+   "design": {
+    "sha256": "cb03ee4816f5408a6eeeb6f4950d3bb4c20ebe2bd3f763952704682d19665e99",
+    "jsonSha256": "1a37383ab56e6501c2ee0c5a269a2fafa6ff8ca140bc7336219273427792f4a7",
+    "blueprintSha256": "cde32ba24d884ce8a0282f253362541f7c5f2320110a5278a25641a837b7a376"
+   },
+   "listing": {
+    "name": "YT-2400 Light Freighter",
+    "faction": "any",
+    "len": 20.211,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "c498e9f8e454f02bedb5deab1dce9eb812d1e7cc3701ddbf4ade910ee7c46a6a"
+   }
+  },
   "zeta_carryall": {
    "design": {
     "sha256": "f6888dfb421034e1202644698b5ce9809961f6b927ecd3b2e703424a46435079",
@@ -1282,424 +1989,6 @@
    },
    "craft": {
     "sha256": "9b9c289a950dcbfd7453582ded6c55c1cf7d62d493f2fffcea133f81f42f66d8"
-   }
-  },
-  "at_act": {
-   "design": {
-    "sha256": "3f423d51634ac539d431b257778b5a67d2f681cdfa25a63c544770040aabad8f",
-    "jsonSha256": "07111fcf621c30b36891f4ec8df48f4077331692db7252eb7dfe35cdd564defa",
-    "blueprintSha256": "a55b99c09b937257df3fa50c270bf186746aa9c7ef77238584f2b1e83f81b9da"
-   },
-   "listing": {
-    "name": "AT-ACT All Terrain Armored Cargo Transport",
-    "faction": "empire",
-    "len": 27.416,
-    "cls": "車両",
-    "craft": true,
-    "vehicle": true
-   },
-   "ground": {
-    "sha256": "231ee8478a0a5c3425a22fbf0b6021c00e15b5cd1c7386f0fc832fa2854e6e8c"
-   },
-   "battle": {
-    "sha256": "775c4dbccb5dd4b3575f45c33881b44af0606427d4ba3d72668030557a82aa89",
-    "jsonSha256": "21f976862cc0b6b9b1cfac1952790ff86e0121bd678740723d77e09453157ca9"
-   }
-  },
-  "at_ar": {
-   "design": {
-    "sha256": "0d7d8059519c6243502dfba8df5966ceb1de89d369f815e5bd4d98bf5a778edd",
-    "jsonSha256": "cd7e987e78228f1ad25f97863e304130225002a2227d0c2af76bd446201905b2",
-    "blueprintSha256": "41352c94f0f2db23fea6399ddbd7302cdd29579e5e8cb61ada3c4ffb76f75913"
-   },
-   "listing": {
-    "name": "AT-AR All Terrain Advance Raider",
-    "faction": "empire",
-    "len": 6.798,
-    "cls": "車両",
-    "craft": true,
-    "vehicle": true
-   },
-   "ground": {
-    "sha256": "093848c116fa423b24cdd8da684a496e2f4bc8d2d0ef48eae97acffc7294e770"
-   },
-   "battle": {
-    "sha256": "5d07fa81e12823988a959071132d1dbb53076b33afdf1a29d41b3388310cf11a",
-    "jsonSha256": "724a8de67ef29403d4d5ac3e56bece072ea2f287ed916a3c7d5f019af6a05d1a"
-   }
-  },
-  "at_ha": {
-   "design": {
-    "sha256": "3789391bd4bc4f28bf418cd01158aa11aa4e514372bb78e08cad570448028006",
-    "jsonSha256": "f627ac570b66d29db0dc123bea6ba99583e9c5e8c389e5939b2d63118462952a",
-    "blueprintSha256": "11343f854b0e8d355f7a8c66184ca8d9dd57f6466cd39a66cba0c36a1c099079"
-   },
-   "listing": {
-    "name": "AT-HA",
-    "faction": "empire",
-    "len": 40.088,
-    "cls": "車両",
-    "craft": true,
-    "vehicle": true
-   },
-   "ground": {
-    "sha256": "c850511ec667899e348fcd3650589639ddf1f01a32e94e54cc51a7cdec57efdc"
-   },
-   "battle": {
-    "sha256": "7102784ee404de1f98fc171db939586cec486a4632a87e8f49464a5c98017059",
-    "jsonSha256": "158ddcf63443750f6e8923766414d0909da40b5daade0462692e37386f5025a9"
-   }
-  },
-  "at_pt": {
-   "design": {
-    "sha256": "9d966a68bdbcf49315ca613eda9dc7230169b9a57dee72ee6823dfa77596c81f",
-    "jsonSha256": "aaebf730b22c0c5ab28afd2e14be243c3fb61221d566daa7a557991932a1e124",
-    "blueprintSha256": "f1fbed2c97d2946f07b369e35a8c6eaee8c70baad2e43669cc397a07d5d71468"
-   },
-   "listing": {
-    "name": "AT-PT All Terrain Personal Transport",
-    "faction": "empire",
-    "len": 5.777,
-    "cls": "車両",
-    "craft": true,
-    "vehicle": true
-   },
-   "ground": {
-    "sha256": "eba56f6b1305aa7e8a5163d30ec6450f92303e06695e76ad0a98a77fd5e6d60a"
-   },
-   "battle": {
-    "sha256": "5ede5f803eef980ec8523a2bfd83a7a7d8651c02af873f402bf87862160c75d1",
-    "jsonSha256": "0328afd1dafef6415270320b101d45e071242ee26eb1d78abe38d57b329a49a0"
-   }
-  },
-  "at_se": {
-   "design": {
-    "sha256": "6de30be16b1193b0ffa5d6888c921bd5bad7e4e63e529459b86708db70bef39e",
-    "jsonSha256": "e85970174a6d36f7578da267c6863787ffe3393514367249b5b18d9c73a80728",
-    "blueprintSha256": "b77d3d763faa22a96264eca4c6d81af03b9d473c5292b99732c519464487c194"
-   },
-   "listing": {
-    "name": "AT-SE",
-    "faction": "empire",
-    "len": 19.741,
-    "cls": "車両",
-    "craft": true,
-    "vehicle": true
-   },
-   "ground": {
-    "sha256": "99a75a1a736406ef9f64eba40ad35bfe796c97e9a4181790a7a6390986fe8d09"
-   },
-   "battle": {
-    "sha256": "4bc9912d7d263300bfebdd5773652fbdd6d1f372d67dc87e6593c99efab3aa2e",
-    "jsonSha256": "4618c1dde697c909506ec87af19d03d4646d9b1ba8ccd25040e54b24323f423f"
-   }
-  },
-  "at_sp": {
-   "design": {
-    "sha256": "051a57d12df6cf1dfe603c5006974993f11b2fd1f84dc71dd245aef67e0b1ab4",
-    "jsonSha256": "5b6c7ee0fda2323b844805878d2a4549f940837f2684eb2babce3c48dcb878fa",
-    "blueprintSha256": "2da59aa3b09d3b8cd6126bf2f98e23043bf7a1f8e0bcac8a6f292a77457a787e"
-   },
-   "listing": {
-    "name": "AT-SP",
-    "faction": "empire",
-    "len": 67.559,
-    "cls": "車両",
-    "craft": false,
-    "vehicle": true
-   },
-   "ground": {
-    "sha256": "e83de15165b9d1b1157ccf954dbda0522a212de971fe017e653d143632cf5081"
-   },
-   "battle": {
-    "sha256": "376078ee552bfb6fdc310d041778edd86d5d65912ea054e0907b767f29a8dafd",
-    "jsonSha256": "46aa1689a8933c5252f1d849bec410f91c2ecd16c87754a2b330b33687d77746"
-   }
-  },
-  "at_st_a": {
-   "design": {
-    "sha256": "81573969defb42aede294d8b3ad528644d9bd521ec2d24d0c5db10050afeaaca",
-    "jsonSha256": "974a88a1a555c432b50d5e85374b6acdd7b81927edfa0e6bf7281b03279d19b3",
-    "blueprintSha256": "7e3068031e4f8846853e36542751299730bfc8def4e643d1cdd7e160b0c22d2c"
-   },
-   "listing": {
-    "name": "AT-ST/A",
-    "faction": "empire",
-    "len": 5.843,
-    "cls": "車両",
-    "craft": true,
-    "vehicle": true
-   },
-   "ground": {
-    "sha256": "2737c15abbc8d05ffff278854f9d8f0e38bc2ff1c0164f4d1b6f922dea8146cb"
-   },
-   "battle": {
-    "sha256": "7960073bd52166f819cb443ea70122aec8419f59d7b7d5bc7235dd80dab65adb",
-    "jsonSha256": "8b1df46e73548a4988c109c694a525974f1568bb319af5b86a528ae19f3f97e2"
-   }
-  },
-  "at_sw": {
-   "design": {
-    "sha256": "013571a0e2949965d1372aa5be916dccebf813f7dc23d8fdae5a919a58613825",
-    "jsonSha256": "8a9680337f7ae5b79cda0f0b67918451311fcfec90d44d487ef289b2b2a60229",
-    "blueprintSha256": "1966783a6f82976a67783670475a511300cc9f689bd4b615a23c9e984a88f99b"
-   },
-   "listing": {
-    "name": "AT-SW",
-    "faction": "empire",
-    "len": 15.188,
-    "cls": "車両",
-    "craft": true,
-    "vehicle": true
-   },
-   "ground": {
-    "sha256": "4017d0c807c746c78afb43d65f0cb9645b7c6ef8aac11d3ce0fe27eae46638f7"
-   },
-   "battle": {
-    "sha256": "adf0c5efc6b0573ccafe69a9d9140914afb075c286ab15aa38f04abf7a93026a",
-    "jsonSha256": "03ffe7ade46a5383f3232e14f12bef0bd42573d51f04a1d2badaedbdf0ef5e37"
-   }
-  },
-  "broadsword_mavr": {
-   "design": {
-    "sha256": "10382fbb25e9d9bd596583e4d23dfb7e522ee938dda0091d6a330c6778f676b9",
-    "jsonSha256": "e569e8503f098fe80d629cf73904c695bc986d351ffcbfb4b52132f134ff16ed",
-    "blueprintSha256": "481a59602353ad7990cb6c4197ba7ecfedd3d512082043a3cb93d5e570c7dd48"
-   },
-   "listing": {
-    "name": "MAVr A7 Broadsword Repulsortank",
-    "faction": "empire",
-    "len": 15.07,
-    "cls": "車両",
-    "craft": true,
-    "vehicle": true
-   },
-   "ground": {
-    "sha256": "802e8c35db17fa3db87728fa220c2b2310716190fe63fd14e06de6815fd36fa4"
-   },
-   "battle": {
-    "sha256": "770130208dc8f18a6a5feae574542facd0c72f777ae2113e442feb8ecb6e465b",
-    "jsonSha256": "299a4f0247294c037deb0f75de27f929d8115c377d12a8082c3b7b3f22b223aa"
-   }
-  },
-  "broadsword_mavr_aa": {
-   "design": {
-    "sha256": "97c93f2145eb6f8c843b4d34d6f8af14ae79eef727957f6780d385f772878347",
-    "jsonSha256": "dd553d9a99f5353ed5a704c3eaac3b59c9adb65a8625631199258ea64c86c423",
-    "blueprintSha256": "76f0c559bceb3615b89fb696dcc88328a580891f8c1ac49f33f17b7c2d2c3cc0"
-   },
-   "listing": {
-    "name": "MAVr A7 Broadsword (Anti-Air)",
-    "faction": "empire",
-    "len": 15.635,
-    "cls": "車両",
-    "craft": true,
-    "vehicle": true
-   },
-   "ground": {
-    "sha256": "f029849ed788ba6e2879a61500c2b0cece8ef9d7338a7119fcaf55338bf7dd8f"
-   },
-   "battle": {
-    "sha256": "76fa43e7d9b01fedc2f67e756a4beaddc70bdaec4429d2d00a83bef3c40a4e3e",
-    "jsonSha256": "06caf661bfe1784de7d0d81c4034821896de640a5d871ac3f1d8c40b4361edfb"
-   }
-  },
-  "broadsword_mavr_missile": {
-   "design": {
-    "sha256": "70e1b648ad2bd0e990ec88a89ed82ae514a7c4e4a8dfdc7947cffd4a1ad6f162",
-    "jsonSha256": "3e41e905b66b3b72eb5d6b34040ff0df078b2830ad18eafb359537a5c6a01fa2",
-    "blueprintSha256": "5cd6e259267bbc7a3fdc25539337af9d2d5aba46938d23896f7c0ae44a15e217"
-   },
-   "listing": {
-    "name": "MAVr A7 Broadsword (Missile)",
-    "faction": "empire",
-    "len": 16.826,
-    "cls": "車両",
-    "craft": true,
-    "vehicle": true
-   },
-   "ground": {
-    "sha256": "6d9a4420fff924cf950be4cd7717f0ccfcc162ce6986a66ce64d6603971a1c92"
-   },
-   "battle": {
-    "sha256": "a22bdc8cc0fabd2384f91edddc19c01948d75e1df59da282965a3b15d2790102",
-    "jsonSha256": "ba92c20235b42d39f8f688395e382b6861bc140e766c131002a1749cdf1376ff"
-   }
-  },
-  "broadsword_mavr_rail": {
-   "design": {
-    "sha256": "14d9e1a945665af21fd554847bbb789584f983550508d5ac73965e94ac2a1451",
-    "jsonSha256": "ed6cfd3dc2063f46705487cf4cbcb1ca05d9bbdf23472a5d31e1bfed37983186",
-    "blueprintSha256": "e89574c55dfc016ec35dd776851d1f2474ad610e52cd2dca87a23e3ad1424207"
-   },
-   "listing": {
-    "name": "MAVr A7 Broadsword (Railcannon)",
-    "faction": "empire",
-    "len": 16.514,
-    "cls": "車両",
-    "craft": true,
-    "vehicle": true
-   },
-   "ground": {
-    "sha256": "2674ecda8faad45a1324bac2cb77c734f0a432a7ccf55480cb5f5337fd0206e2"
-   },
-   "battle": {
-    "sha256": "3907a04ed01049d0ba4f3e194e600db3d9de8b3a6e337e3fbb03febbc3743d82",
-    "jsonSha256": "cd2f6e49d1c9af01763fc8365b550588cd9c374abb40fea569a10da0d21e6db5"
-   }
-  },
-  "chariot_lavr": {
-   "design": {
-    "sha256": "58337813bb8e933a7ed87887b9282139a167a96349fa55b584532fb98998afca",
-    "jsonSha256": "45bfb09d78653b5728a82d3fa0d0134ba86e3413627450df33d27133106291fb",
-    "blueprintSha256": "e7466eccb32a1d7755645d9fc40fff6ca882c35e0f32fd8968125e5efd3f1177"
-   },
-   "listing": {
-    "name": "Chariot LAVr (Command)",
-    "faction": "empire",
-    "len": 12.744,
-    "cls": "車両",
-    "craft": true,
-    "vehicle": true
-   },
-   "ground": {
-    "sha256": "d859bcc7c28e74dba160777fc8067afa21675200c93f6ee71cdcc51b7f50372a"
-   },
-   "battle": {
-    "sha256": "349c6253588c42cb746d1d90de1ab3855c029f36ef180d430f6d636a35397968",
-    "jsonSha256": "f2a8c44b1b9e0e108c70fb040b49249f47a8fe272339b65f4a97898716a5dc48"
-   }
-  },
-  "chariot_lavr_turret": {
-   "design": {
-    "sha256": "0742d3b78e5e35cbedad2931a58a29e6bb6c7b4af79c38bac46f9d9b21d74cac",
-    "jsonSha256": "b102942669c24a878a2f249f086536dc182b7a47b1a35e8db79ab7beee9e5246",
-    "blueprintSha256": "5dd435935bbf9c6bddf30a2388e3b503abda358f3c46da4b8b72b9a0f6668c92"
-   },
-   "listing": {
-    "name": "Chariot LAVr (Turret)",
-    "faction": "empire",
-    "len": 11.85,
-    "cls": "車両",
-    "craft": true,
-    "vehicle": true
-   },
-   "ground": {
-    "sha256": "5f1687105b1730077cd38d29b488417fdc73aed1447918ff916ba0fa658bd846"
-   },
-   "battle": {
-    "sha256": "8f86bf1651e71054bbb21c3db8a7f7abf876429ebc33af028d3de4c787313a53",
-    "jsonSha256": "e13e7d709cfe3c7f7db5b516d1c1bfff7ade4520d3335d755e75f82afa197dca"
-   }
-  },
-  "havw_a6": {
-   "design": {
-    "sha256": "307791a658ffd0427d2ca6099f8b8039195b2358c246359f5633e134d91dc520",
-    "jsonSha256": "a12585858de2e597377fc14f6589c0ffc90265a5e4d110396149f1c4ebcd49be",
-    "blueprintSha256": "4d2e5653f074f24101b7fc7abf463ae1b58a24f4e19c16008331747858d6a50b"
-   },
-   "listing": {
-    "name": "HAVw A6 Juggernaut",
-    "faction": "empire",
-    "len": 50.428,
-    "cls": "車両",
-    "craft": true,
-    "vehicle": true
-   },
-   "ground": {
-    "sha256": "4a1ddaa21107bfbfc334567e56c80f870f16240c43258a42eeeb761dc875a3fd"
-   },
-   "battle": {
-    "sha256": "fb65e32f192c3fd10530356a4ebf0abec36175c8d171e717415f20fcd43eed15",
-    "jsonSha256": "4edcdd1ae7c1c2a630529f45908f13084ea128a1284ef87da7d15653b83e2e80"
-   }
-  },
-  "hcvw_a6": {
-   "design": {
-    "sha256": "6a146197cc93da997fb87b8480128b05354c71b04fed346941a59f7f38426208",
-    "jsonSha256": "0710042cffe489368ccab869ef47a20a1e81f6439b10d37e93c379bbffc225c3",
-    "blueprintSha256": "82d95f83810531d31c68e96b7ecb838e1abb9c38502316138466ee547ef39f2b"
-   },
-   "listing": {
-    "name": "HCVw A6 Heavy Cargo Vehicle",
-    "faction": "empire",
-    "len": 53.263,
-    "cls": "車両",
-    "craft": true,
-    "vehicle": true
-   },
-   "ground": {
-    "sha256": "9c1f4f9f22eb5a05e8af3653fe425523074551cdefdcbf5f921f26319ec49545"
-   },
-   "battle": {
-    "sha256": "244cba55bc7aa3f4565e1bd81b1263697fdf6026566ad0e3b5e941f2c51b13f2",
-    "jsonSha256": "74fa2d2791b96cd2c5c2eced403ed95b76a64ddc3a2e0342a4556874555761bf"
-   }
-  },
-  "sabre_tank": {
-   "design": {
-    "sha256": "01c38781e0075c6c9311c2135a4e1a035fc92695c557435d3b38636b4b299afa",
-    "jsonSha256": "d6ee37a2d60675ca1869181587e8eb1dfee988c8ab40a04b7193ac0a4bc0f711",
-    "blueprintSha256": "8241d8ec47a2a0d5772bbf3cb5a39537c256125d8b68b6c3dee841a936a6a952"
-   },
-   "listing": {
-    "name": "Sabre Repulsortank",
-    "faction": "empire",
-    "len": 8.274,
-    "cls": "車両",
-    "craft": true,
-    "vehicle": true
-   },
-   "ground": {
-    "sha256": "a6856ccb389c3b85b58d2a257608cb4ccd61133d168df24f089229141804fc50"
-   },
-   "battle": {
-    "sha256": "97b3f387d30f20e7833e1b842cb8a7aee91e75bfaac63feb2af00f3faea49a16",
-    "jsonSha256": "bf47b12b6ef90e312335e37a692cdf6374ed59b1647f29cd296a66a6e61d9f0d"
-   }
-  },
-  "scythe_havr": {
-   "design": {
-    "sha256": "278de9e3e12ae91466c9774d23f78b267ed2c5271031c7ebf027aeaa0b35905b",
-    "jsonSha256": "2feb83de26c062196cc91dd97b38fcb4682306ee8f87b60e1cfcc7679217924a",
-    "blueprintSha256": "c9df9a2690e834203f21a991120de719f182046ca739e0d6e1634a0f25b8f0b0"
-   },
-   "listing": {
-    "name": "HAVr A10 Scythe Heavy Repulsortank",
-    "faction": "empire",
-    "len": 24.77,
-    "cls": "車両",
-    "craft": true,
-    "vehicle": true
-   },
-   "ground": {
-    "sha256": "7fed15eabea34da78037883099c4a43560cdf6a826958ae294ecb7e58fcf4312"
-   },
-   "battle": {
-    "sha256": "a209450769da0b24f6c79d37e18cdce21c268bcfbb4524cf33db0a73cd4ce631",
-    "jsonSha256": "33a0082646d9aad2486fb9c062a0cc3dd0a5bcd42ee92f6f42f556977359d042"
-   }
-  },
-  "scythe_havr_rail": {
-   "design": {
-    "sha256": "e16b08db76c04cb07082e2bea2f4d3fab68200d7cd69c57ce40aec7fb1abd142",
-    "jsonSha256": "3e90890ed95b8f1727c0204ac7c25abfee74ffa96fdb996b618ce027983abe7a",
-    "blueprintSha256": "b98fe5f3630611c37b051b96806fe84cdb563ade555dd36c94f1c232e09bd918"
-   },
-   "listing": {
-    "name": "HAVr A10 Scythe (Railcannon)",
-    "faction": "empire",
-    "len": 24.77,
-    "cls": "車両",
-    "craft": true,
-    "vehicle": true
-   },
-   "ground": {
-    "sha256": "0f78edb94c1d83d122d7079d1a95b056234976d4e289a9b293231b99afbc674b"
-   },
-   "battle": {
-    "sha256": "0a049bb52f094d0bf6f497d5fd4c3bfc40aa627f06c4711a9eb76c11ebec6380",
-    "jsonSha256": "9694cc4daae95021cf4a6db71fbf8fd5c14e79a8f386c7d12b525bbef06e1f1a"
    }
   }
  }

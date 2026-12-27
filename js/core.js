@@ -24928,7 +24928,8 @@ function craftStrikes(k){const c=CRAFT[k];try{return C.missionOrdnance({stations
 // B-wing is a fighter by less than 1%), so a small change to such a design can move it. A craft made a bomber here keeps the air and strike
 // values of its design (worked out as a fighter's; the Y-wing BTL-A4), while one whose design carries bombs has them worked out as a bomber's.
 // 2026-12-27 (user「ブレードウィングはBウィングの試作機」): one of a kind. No carrier has it unless it is chosen, and it does not shift what the faction's other craft are measured against.
-const ONE_OFF_CRAFT=new Set(['blade_wing']);
+// 2026-12-27 (user, KUAT_small_ships.zip): the freighters, the gunboats and the StarSpeeders are no squadron craft of a navy either: a fleet has them where they are picked, and every navy's standard air wing stays as it was.
+const ONE_OFF_CRAFT=new Set(['blade_wing','firespray31','skipray','hwk290','st70','starspeeder_1000','starspeeder_3000','vcx100','yt1300','yt2400']);
 function factionCraftPool(faction){return Object.values(exampleCraftKeys).filter(k=>{const c=CRAFT[k];return c.faction===faction&&!ONE_OFF_CRAFT.has(c.example)&&c.role!=='transport'&&!c.stay&&c.size>0&&craftPrice(k).total>0;}).sort();}
 function factionCraftRoles(pool){
  const mean=f=>pool.reduce((s,k)=>s+f(k),0)/pool.length,aaMean=mean(k=>CRAFT[k].aa||0)||1,strikeMean=mean(k=>CRAFT[k].strike||0)||1,roles={fighter:[],strike:[]};
