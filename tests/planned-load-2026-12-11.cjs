@@ -132,7 +132,7 @@ test('the planned-load panel, its warnings and the migration notice read in Engl
  for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),a=app.indexOf('let plannedSaves=null;')/* 2026-12-17 #144 (user「今の無いはずの航空機を搭載する想定はやめて」): was 'const PLANNED_PRESETS', now the scale editor's first line because the catalogue presets are gone */,b=app.indexOf('function plannedEdit(',a);assert.ok(a>0&&b>a);
  const jp=/[぀-ヿ㐀-鿿]/,t=s=>{const o=context.KSI18n.t(s);assert.doesNotMatch(o,jp,s+' => '+o);};
- vm.runInContext(`const C=Core,esc=s=>String(s),num=(v,d)=>Number(v).toFixed(d||0),fMass=t=>Number(t).toFixed(1)+' t',ja=v=>String(Math.round(v));var ship,S;`+app.slice(a,b),context);
+ vm.runInContext(`const C=Core,esc=s=>String(s),num=(v,d)=>Number(v).toFixed(d||0),fMass=t=>Number(t).toFixed(1)+' t',ja=v=>String(Math.round(v));var ship,S;`+app.slice(app.indexOf('const EXAMPLES = Object.entries('),app.indexOf('const titleState = '))/* 2026-12-27 the lists fold by kind and faction: the harness loads that section too */+app.slice(a,b),context);
  const s=vm.runInContext('Core.deserialize',context)(JSON.parse(JSON.stringify(C.serialize(loaded))));
  context.ship=s;vm.runInContext('ship=globalThis.ship;S=Core.computeStats(ship);',context);
  const html=vm.runInContext('plannedLoadHTML()',context);assert.match(html,/想定搭載/);
