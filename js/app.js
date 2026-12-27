@@ -18102,7 +18102,7 @@ function hatchBeamDraw(w, hulls) {
  const out = [];for (const x of hulls) { const u = x.u;if (!u.hatchGuns?.some(e => e.beams?.some(v => v.b)) || !voy3DSeen(u)) continue;
   for (const e of u.hatchGuns) { if (!e.beams?.some(v => v.b)) continue;const q = hatchPlaces(u, e, w.time);if (!q) continue;const set = Core.hatchBack(q.b, q.d.dims, e.back), G = R.fedGuns(q.d);
    e.beams.forEach((v, k) => { const B = v.b, t = B && w.units.get(B.x);if (!t || !B.lines?.length) return;const T = craftShip(t);let to = tv.add(T.c, trialApply(T.R, B.spot));if (!B.hit) to = tv.add(to, [0, (B.t0 * 7 % 2 < 1 ? 1 : -1) * ((t.p.height || t.p.len * .2) * .7 + 30), 0]);
-    for (const {i} of B.lines) { const {q: g, g: at} = G[i], from = tv.add(x.c, trialApply(x.R, Core.hatchMuzzle(q.b, q.d.dims, Core.hatchSpot(q.b, q.d.dims[1], k), at, set)));if (!B.hit) to = tv.add(from, tv.sub(to, from), 2.5);
+    for (const {i, cut} of B.lines) { const {q: g, g: at} = G[i], from = tv.add(x.c, trialApply(x.R, Core.hatchMuzzle(q.b, q.d.dims, Core.hatchSpot(q.b, q.d.dims[1], k), at, set)));if (!B.hit) to = tv.add(from, tv.sub(to, from), 2.5);if (cut) { const e = tv.sub(to, from);to = tv.add(from, e, cut / Math.max(1, tv.len(e))); }/* 2026-12-27 it ends on a rock */
      out.push({a: from, b: to, r: g.beam.bore / 2, col: C.BOLT_COLORS[g.beam.color]?.rgb || voyBoltCol(w, u.side), left: 1, hit: B.hit, ...(g.beam.dish ? {dish: g.beam.dish} : {})}); } }); } }
  trial.hatchBeams = out;
 }

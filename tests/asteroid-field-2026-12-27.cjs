@@ -125,6 +125,14 @@ test('a ship that touches a rock may leave it, and is struck once until it has',
   }
 });
 
+test('a ship drawn on between two rocks is struck once by each', () => {
+  const {w, a, F} = battle({own: ['imperial', 'imperial'], dist: 60000, rocks: [{pos: [0, 0, 700], r: 900}, {pos: [0, 0, -700], r: 900}]}), half = C.hullHalf(a.p)[0]; a.towedBy = 'x'; let blows = 0, x = 0, both = 0;
+  for (x = -900 - half - 50; x < 0 && !both; x += 5) { a.pos = [x, 0, 0]; a.velocity = [40, 0, 0]; F.list.forEach(k => { k.gone = false; }); const t = F.list.filter(k => K.near({...F}, a.pos, half).includes(k)); const inc = new Map([[a.id, C.combatIncoming()]]), was = {pos: a.pos.slice(), velocity: a.velocity.slice()}; w.time += 5; a.rockAt = null; const q = plain(F.list.map(k => k.pos)); R.rockCollide(w, a.sys, F, [a], new Map([[a.id, was]]), inc, .25); if (Object.keys(a.rockAt || {}).length === 2) both = x; F.list.forEach((k, i) => { k.pos = q[i]; }); }
+  assert.ok(both, 'a place where it touches both'); a.rockAt = null; w.time += 5;
+  for (let i = 0; i < 20; i++) { w.time += .25; a.pos = [both, 0, 0]; a.velocity = [40, 0, 0]; const inc = new Map([[a.id, C.combatIncoming()]]); R.rockCollide(w, a.sys, F, [a], new Map([[a.id, {pos: a.pos.slice(), velocity: [40, 0, 0]}]]), inc, .25); const q = inc.get(a.id); if (q.direct > 0 || q.crush) blows++; }
+  assert.equal(blows, 1);
+});
+
 test('a place pushed out of the rocks lies clear of all of them, whichever side they stand on', () => {
   const two = K.field({rocks: [{pos: [0, 0, 0], r: 600}, {pos: [0, 1500, 0], r: 600}]}), q = R.rockClear(two, [0, 100, 0], 300); assert.equal(K.near(two, q, 299).length, 0);
   const F = K.field({seed: 4, key: 'a'}); let a = 99, moved = 0; const rnd = () => (a = (a * 16807) % 2147483647) / 2147483647;
@@ -137,9 +145,9 @@ test('the rocks lie where they lie whoever looks first', () => {
 });
 
 test('a ship that stands between takes its share of the fire, whatever rock lies behind it', () => {
-  const fight = rocks => { const {w, a, us} = battle({foe: ['venator', 'venator'], rocks}), [b, c] = us.filter(u => u.side === 1); c.pos = [2500, 0, b.pos[2]]; a.pos = [-7000, 0, b.pos[2]]; R.orderGroup(w, a.group, {type: 'attack', target: b.id}); let on = 0; run(w, 25, () => { for (const u of [b, c]) { u.shield = u.shieldMax; } b.pos = [7000, 0, a.pos[2]]; c.pos = [2500, 0, a.pos[2]]; on = c.dmgTaken ?? on; const s = a.lastShot; if (s?.rounds > 0 && s.rock) blocked++; }); return on; };
-  let blocked = 0; fight([{pos: [5000, 0, -1750], r: 900}]); const z = blocked; blocked = 0; fight([{pos: [-3000, 0, -1750], r: 900}]);
-  assert.equal(z, 0, 'the rock behind the screening ship stops nothing it takes'); assert.ok(blocked > 0, 'the rock before it does');
+  const fight = rocks => { const {w, a, us} = battle({foe: ['venator', 'venator'], rocks}), [b, c] = us.filter(u => u.side === 1); c.pos = [2500, 0, b.pos[2]]; a.pos = [-7000, 0, b.pos[2]]; R.orderGroup(w, a.group, {type: 'attack', target: b.id}); let on = 0; F = R.rocksOf(w, a.sys); run(w, 25, () => { for (const u of [b, c]) { u.shield = u.shieldMax; } b.pos = [7000, 0, a.pos[2]]; c.pos = [2500, 0, a.pos[2]]; on = c.dmgTaken ?? on; const s = a.lastShot; if (s?.rounds > 0 && s.rock) blocked++; }); return on; };
+  let F, blocked = 0; fight([{pos: [5000, 0, -1750], r: 900}]); const z = blocked, gone = F.left === 0; blocked = 0; fight([{pos: [-3000, 0, -1750], r: 900}]);
+  assert.equal(z, 0, 'the rock behind the screening ship stops nothing it takes'); assert.ok(gone, 'what goes on past the ship shoots that rock away'); assert.ok(blocked > 0, 'the rock before it does');
 });
 
 test('guns at a hatch do not fire through a rock', () => {
