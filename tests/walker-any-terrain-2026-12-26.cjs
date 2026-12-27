@@ -92,7 +92,7 @@ test('off the middle of a steep square, where every way on lies across the slope
  const b=GD.createBattle({seed:2,planet:{kind:5},land:{at},sides:[{faction:'empire',role:'attack',forces:[{kind:'veh',key:'atat',n:1,name:'a'}],lift:null},{faction:'cis',role:'defend',forces:[{kind:'inf',name:'守備',troops:10}]}]}),u=b.units.find(q=>q.key==='atat'),foe=b.units.find(q=>q.side===1);GD.start(b);
  // From near the corners of every steep square it can be in, toward the middle of the map.
  const can=GD.canGo(b,u),spots=[];for(let c=0;c<2400;c++)if(b.map.slope[c]>42&&b.map.slope[c]<=u.prof.climb&&can[c])spots.push(c);assert.ok(spots.length>10,'steep squares: '+spots.length);
- for(const c of spots.filter((v,i)=>i%Math.ceil(spots.length/12)===0))for(const [dx,dy] of [[6,8],[44,41],[8,42]]){steep++;u.pos=[(c%60)*50+dx,Math.floor(c/60)*50+dy];u.heading=dx/9;u.path=null;GD.lineUp(b,true);const from=[...u.pos];GD.order(b,[u.id],{type:'move',to:[1525,975]});let far=0;for(let i=0;i<400&&far<30;i++){foe.pos=[2995,5];foe.sight=1;foe.sup=1;b.time=100;GD.step(b,1);far=Math.hypot(u.pos[0]-from[0],u.pos[1]-from[1]);}
+ for(const c of spots.filter((v,i)=>i%Math.ceil(spots.length/12)===0))for(const [dx,dy] of [[6,8],[44,41],[8,42]]){steep++;u.pos=[(c%60)*50+dx,Math.floor(c/60)*50+dy];u.heading=dx/9;u.path=null;GD.lineUp(b,true);const from=[...u.pos];GD.order(b,[u.id],{type:'move',to:[1525,975]});let far=0;for(let i=0;i<400&&far<30;i++){foe.pos=[u.pos[0]>1500?5:2995,5]/* 2026-12-27 the corner away from it: from a square 155 m off the Fractalsponge AT-AT shot the last of them, and the battle was over */;foe.sight=1;foe.sup=1;b.time=100;GD.step(b,1);far=Math.hypot(u.pos[0]-from[0],u.pos[1]-from[1]);}
   assert.ok(far>=30||Math.hypot(u.pos[0]-1525,u.pos[1]-975)<80,`from ${from}: ${far} m in 400 s, a slope of ${b.map.slope[c].toFixed(1)}°`);}
- assert.ok(steep>=30);
+ assert.ok(steep>=30);assert.equal(b.result??null,null,'and the battle goes on all the while');
 });
