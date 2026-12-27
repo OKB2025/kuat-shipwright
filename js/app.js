@@ -5111,6 +5111,7 @@ function bind() {
     else if ('desel' in d) { selClear(); xfReset(); renderPanel(); }
     else if ('partpaintclear' in d) { const id = d.partpaintId; if (id != null) mutate('塗色を標準に戻す', () => paintPartById(id, null), 'parts'); else mutate('部品の色を標準に戻す', () => editSel(p => { delete p.paint; }), 'parts'); renderPanel(); }
     else if ('fitsupportlower' in d) { mutate('砲を取り付け面に据え直す', () => editSel(f => { delete f.supportLift; }), 'fits'); renderPanel(); }
+    else if ('doorpaintclear' in d) { mutate('扉の色を標準に戻す', () => paintDoor(+d.doorpaintclear, null), 'hatches'); renderPanel(); }
     else if ('fitpaintclear' in d) { mutate('砲の色を標準に戻す', () => editSel(f => { delete f.paint; }), 'fits'); renderPanel(); }
     else if ('fitpair' in d) { st.fitPairEdit = st.fitPairEdit === false; renderPanel(); refreshOverlay(); }
     else if ('delsel' in d) {
@@ -7618,6 +7619,7 @@ function bindRealism(){
     if('partlabel'in t.dataset){mutate('区画名',()=>editSel(p=>p.label=t.value.slice(0,80)),'none');renderPanel();}
     if('partpaint'in t.dataset){const id=t.dataset.partpaintId;if(id!=null){const q=ship.parts.find(x=>x.id===+id);if(q)mutate(C.isHullStructure?.(q)?'船体構造物の塗色':'構造物の色',()=>paintPartById(id,t.value),'parts');}else mutate(selItem()?.k==='struct'?'構造物の色':'部品の色',()=>editSel(p=>p.paint=t.value),'parts');renderPanel();}
     if('reactorWallT'in t.dataset||'reactorWallD'in t.dataset){const g=t.closest('.reactor-wall'),tv=+g.querySelector('[data-reactor-wall-t]').value,dv=+g.querySelector('[data-reactor-wall-d]').value;if('reactorWallD'in t.dataset&&!(tv>0)){toast('先に装甲の厚さを入れてください');renderPanel();return;}mutate('反応炉の装甲を変える',()=>editSel(p=>{if(p.k==='gen')C.setReactorWall(ship,p.id,tv,dv);}),'parts');renderPanel();}/* 2026-12-21 #170 */
+    if('doorpaint'in t.dataset){mutate('扉の色',()=>paintDoor(+t.dataset.doorpaint,t.value),'hatches');renderPanel();}
     if('fitpaint'in t.dataset){mutate('砲の色',()=>editSel(f=>f.paint=t.value.toLowerCase()),'fits');renderPanel();}
   });
   if(typeof bindDecalPanel==='function')bindDecalPanel($('#panel'));
@@ -7990,7 +7992,12 @@ function aviationPartHTML(p){
 }
 function aviationDoorHTML(h){
  const p=ship.parts.find(p=>p.id===h.bay);if(!p)return '';const active=!!C.openingBounds(ship,h),face=C.aviationSurfaceContacts(ship,p).find(q=>q.face===h.face)?.label||h.face;
- return `<div class="bay-control"><b>${esc(C.partLabel(p))} · ${esc(face)}</b><label>${({lr:'左右開き',ud:'上下開き',flap:'フラップドア'})[C.hatchDoorStyle(ship,h)]||''} 扉の開き <input type="range" data-door="${h.id}" min="0" max="100" value="${Math.round((h.open??0)*100)}" ${active?'':'disabled'} aria-label="${esc(C.partLabel(p))} ${esc(face)}の扉の開き"><output>${Math.round((h.open??0)*100)}%</output></label>${active?'':'<p class="note">表面に接触していないため、開口は無効です。</p>'}</div>`;
+ return `<div class="bay-control"><b>${esc(C.partLabel(p))} · ${esc(face)}</b><label>${({lr:'左右開き',ud:'上下開き',flap:'フラップドア'})[C.hatchDoorStyle(ship,h)]||''} 扉の開き <input type="range" data-door="${h.id}" min="0" max="100" value="${Math.round((h.open??0)*100)}" ${active?'':'disabled'} aria-label="${esc(C.partLabel(p))} ${esc(face)}の扉の開き"><output>${Math.round((h.open??0)*100)}%</output></label>${h.skinAsset?'':`<label>扉の色 <input type="color" data-doorpaint="${h.id}" value="${h.paint||'#aeb4b8'}"></label>${h.paint?`<button type="button" class="btn sm ghost" data-doorpaintclear="${h.id}">標準の色に戻す</button>`:''}`}${active?'':'<p class="note">表面に接触していないため、開口は無効です。</p>'}</div>`;
+}
+// 2026-12-27 A door's own colour (h.paint; Gfx meshSlidingHatchPanel), of its mirrored twin too while both sides are edited together.
+function paintDoor(id,color){
+ const h=ship.hatches.find(h=>h.id===id);if(!h)return;const p=ship.parts.find(p=>p.id===h.bay),f={port:'stbd',stbd:'port'}[h.face]||h.face,q=st.mirror&&ship.hatches.find(x=>x!==h&&x.face===f&&(x.bay===h.bay||p?.tw!=null&&x.bay===p.tw)&&C.isSlidingHatch(ship,x));
+ for(const x of [h,q])if(x){if(color)x.paint=color.toLowerCase();else delete x.paint;}
 }
 // v19 Carried ships: example ships and saved designs whose hull fits one of this ship's bays.
 // Saved designs need their outer dimensions once: hull and structures, from the save.
