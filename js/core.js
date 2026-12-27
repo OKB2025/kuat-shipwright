@@ -343,8 +343,8 @@ const TECH_FACTORS=Object.freeze(Object.fromEntries(Object.entries({
  control:{name:'指揮・制御・センサー',cost:[.5,.65,.85,1,1.3,1.7],crew:[1,1,1,1,1,1],power:[1.5,1.3,1.15,1,.9,.8]},
  support:{name:'格納・貯蔵・その他',cost:[.6,.7,.85,1,1.15,1.35],crew:[1,.89,.79,.71,.64,.57],power:[1.3,1.2,1.1,1,.95,.9]}
 }).map(([k,v])=>[k,Object.freeze({name:v.name,cost:Object.freeze(v.cost),crew:Object.freeze(v.crew),power:Object.freeze(v.power)})])));
-const TECH_KIND=Object.freeze({gen:'reactor',aux:'reactor',engine:'drive',engineCore:'drive',maneuver:'drive',thruster:'drive',shield:'field',localShield:'field',localField:'field',hyper:'field',hdis:'field',gravityWell:'field',gravityWellNew:'field',
- vls:'guns',shellMag:'guns',capacitor:'guns',sbeam:'guns',slaser:'guns',hion:'guns',bombBay:'guns',command:'control',firecontrol:'control',sensor:'control',scanner:'control',automation:'control',cockpit:'control',astromech:'control',droidbrain:'control',navComputer:'control',targetComputer:'control'});
+const TECH_KIND=Object.freeze({gen:'reactor',aux:'reactor',engine:'drive',engineCore:'drive',maneuver:'drive',thruster:'drive',shield:'field',localShield:'field',localField:'field',hyper:'field',hdis:'field',gravityWell:'field',gravityWellNew:'field',gateProj:'field',planetProj:'field',
+ vls:'guns',shellMag:'guns',capacitor:'guns',sbeam:'guns',slaser:'guns',hion:'guns',bombBay:'guns',command:'control',firecontrol:'control',sensor:'control',scanner:'control',automation:'control',cockpit:'control',astromech:'control',droidbrain:'control',navComputer:'control',targetComputer:'control',gateControl:'control'});
 const techGenValid=g=>Number.isInteger(g)&&g>=1&&g<=TECH_GENS.length;
 // What may carry a generation: every part of equipment and every fit; not the structures, wings, wheels, legs and mounts, nor a retired part's stand-in.
 function techGenCarrier(list,x){return list==='fits'?!!FITS[x?.k]:list==='parts'&&!!PARTS[x?.k]&&(!isShapeKind(x.k)||x.k==='thruster')&&x.k!=='obsolete';}
@@ -354,7 +354,7 @@ function techGenOwner(ship,p){return ship&&(p?._zone||p&&p.techGen===undefined&&
 // The factor of a part's or fit's hands aboard this design. A small craft or a ground vehicle (isCraft) is manned by its seats, which meet the sources as they are: no generation changes them.
 function techGenHands(x,ship){const o=techGenOwner(ship,x);return techGenOf(o)&&!(ship&&isCraft(ship))?techGenK(x,'crew',o):1;}
 // What a generation changes of a part or fit besides its price: 'crew' (it has hands of its own, and they are not automated: command and control posts are a share of the others') and 'power' (it takes energy, or a reactor fuel).
-const TECH_DRAWS=new Set(['gen','aux','engine','engineCore','shield','localShield','hyper','hdis','fuel','automation','sbeam','slaser','hion','gravityWell','gravityWellNew']),TECH_HANDS=new Set(['gen','aux','engine','shield','hyper','hdis','fuel','hangar','sbeam','slaser','hion','gravityWell','gravityWellNew']);
+const TECH_DRAWS=new Set(['gen','aux','engine','engineCore','shield','localShield','hyper','hdis','fuel','automation','sbeam','slaser','hion','gravityWell','gravityWellNew','gateProj','planetProj']),TECH_HANDS=new Set(['gen','aux','engine','shield','hyper','hdis','fuel','hangar','sbeam','slaser','hion','gravityWell','gravityWellNew','gateProj','planetProj','mooring']);
 function techGenUses(x,ship=null){const k=x?.k,seats=!!ship&&isCraft(ship);if(PARTS[k])return {crew:!seats&&TECH_HANDS.has(k)&&crewProfileKey(x)==='manual',power:k==='engine'&&x.machineryId!=null&&x.machineryId!==x.id?false/* its machinery, a part of its own, takes the power */:TECH_DRAWS.has(k)||PARTS[k].power>0||CRAFT_SYSTEMS.power[k]>0};const d=FITS[k]?fitSpec(x):null;return {crew:!seats&&!!d&&!FITS[k].craft&&d.cat==='w'&&(d.crew>0||k==='shipMsl')&&crewProfileKey(x)==='manual',power:!!d&&d.power>0};}
 // The factor of x's own generation (or of owner's, for a room the design makes) for 'cost', 'crew' or 'power'.
 function techGenK(x,what,owner=x){const g=techGenOf(owner);return g&&!(what==='crew'&&crewProfileKey(owner)!=='manual')?TECH_FACTORS[techGenKind(x)][what][g-1]:1;}
@@ -13553,8 +13553,8 @@ function shipOutline(ship,S){
 const GATE=Object.freeze({gateW:3e22,planetW:3e23,openS:12,margin:.05,marginM:10,need:.5,rays:48,cells:240,below:6000,spread:40000,dryS:5,kinds:Object.freeze(['gateProj','planetProj','gateControl'])});
 const gateDevices=(ship,info,k)=>(ship?.parts||[]).filter(p=>p.k===k&&!p.surfaceUnplaced&&!info?.[p.id]?.overlap);
 // What one device of it draws: the kind's whole draw shared among the ones that work.
-const gateDeviceW=(ship,p,out=()=>false)=>{const w=p?.k==='gateProj'?GATE.gateW:p?.k==='planetProj'?GATE.planetW:0;return w?w/Math.max(1,ship.parts.filter(q=>q.k===p.k&&!q.surfaceUnplaced&&!out(q.id)).length):0;};
-const gatePowerW=(ship,out=()=>false)=>{const has=k=>(ship?.parts||[]).some(p=>p.k===k&&!p.surfaceUnplaced&&!out(p.id));return (has('gateProj')?GATE.gateW:0)+(has('planetProj')?GATE.planetW:0);};
+const gateDeviceW=(ship,p,out=()=>false)=>{const w=p?.k==='gateProj'?GATE.gateW:p?.k==='planetProj'?GATE.planetW:0;return w?w*techGenK(p,'power')/* its generation, as every machine's */ /Math.max(1,ship.parts.filter(q=>q.k===p.k&&!q.surfaceUnplaced&&!out(q.id)).length):0;};
+const gatePowerW=(ship,out=()=>false)=>{const all=(k,w)=>{const l=(ship?.parts||[]).filter(p=>p.k===k&&!p.surfaceUnplaced&&!out(p.id));return l.length?w*(l.reduce((n,p)=>n+techGenK(p,'power'),0)/l.length):0;};return all('gateProj',GATE.gateW)+all('planetProj',GATE.planetW);};
 // The openings that go right through a design along one of its axes (ax 1: from top to bottom, 0: from bow to stern, 2: from side to side), seen along it: rings of open cells with the design all round them. T: its triangles.
 // {U, V: the two axes across, cell: m, holes: [[i, j], ...] lists, at: cell -> m}
 // near: {at: [x, y, z], size: m}, only what lies about there, in finer cells (a small opening in a great station; what is cut off by the window counts as outside).
@@ -28130,8 +28130,8 @@ function dutyFlees(w, u) { const c = u.cargo == null ? shipConduct(u) : null;ret
 const leftToItself = (w, g) => !!g && (g.order.type === 'auto' || !!w.sides[g.side]?.ai);
 // The weakest enemy near by: little left of its shield and hull, and not worth much in a fight, as far as its side can tell (seenAt … seenForce; docs/sensing-ai-2026-12-27.md): the state of a ship not identified counts as whole.
 function huntTarget(w, us, u, F) {
- let t = null, best = Infinity;
- for (const a of us) { if (a.side === u.side || !seenFighting(w, u.side, a) || a.warp || C.craftUnit(a) || !known(w, u.side, a, 2)) continue;const at = seenAt(w, u.side, a);if (!at || len(sub(at, F.pos)) > DUTY.huntM) continue;const d = len(sub(at, u.pos)), hull = contactStage(w, u.side, a) >= 5 ? unitStruct(a) : 1;
+ const wall = w.skyShields ? skyShieldWall(w, u.sys) : null/* nor one on the other side of a planet's shield */;let t = null, best = Infinity;
+ for (const a of us) { if (a.side === u.side || !seenFighting(w, u.side, a) || a.warp || C.craftUnit(a) || !known(w, u.side, a, 2)) continue;const at = seenAt(w, u.side, a);if (!at || wall && skyShieldBars(wall, u, {id: a.id, moored: a.moored, pos: at}) || len(sub(at, F.pos)) > DUTY.huntM) continue;const d = len(sub(at, u.pos)), hull = contactStage(w, u.side, a) >= 5 ? unitStruct(a) : 1;
   const s = (d + 8000) * (.25 + hull + seenShield(w, u.side, a)) * Math.pow(seenForce(w, u.side, a) + 1e-6, .35) * (u.post?.target === a.id ? DUTY.keep : 1);if (s < best) { best = s;t = a; } }
  return t;
 }
@@ -29181,7 +29181,7 @@ function battleTick(w, sys, dt) {
   u.blocked = null;
   if (!u.out && !C.hyperspaceCommitted(u.jump) && u.order.fire !== false) {
    let priority=commandedTarget(w,u,o);if(o.type==='escort'&&priority?.side===u.side)priority=C.escortPick(u,priority,pool,reach);
-   let own=false;if(!priority&&has(u,'siege'))own=!!(priority=siegeTarget(u,pool,reach));
+   let own=false;if(!priority&&has(u,'siege'))own=!!(priority=siegeTarget(u,wall?pool.filter(x=>!skyShieldBars(wall,u,x))/* not one the planet's shield is in front of */:pool,reach));
    if(!priority&&o.apart&&o.type==='attack')priority=w.units.get(o.target)||null;
    const targets=priority&&foes.includes(priority)&&!pool.includes(priority)?[priority,...pool]:pool,rows=C.withGunProspect(x=>!sensorsOn(w)||!!C.gunLockOf(u,x)||contactStage(w,u.side,x)>=C.GUN_LOCK.stage,()=>firingCandidates(u,targets,reach,priority)),candidates=rows.filter(q=>q.armed);let blocked=null,held=null,masked=null;seen=rows.map(q=>q.target).filter(x=>!sensorsOn(w)||contactStage(w,u.side,x)>=C.GUN_LOCK.stage)/* 2026-12-25 what its side tracks in the reach of its guns, whether one bears on it now or not, as in the fleet battle */;
    for(const q of candidates){if(wall&&skyShieldBars(wall,u,q.target))continue;/* 2026-12-27 */const hold=!!C.craftFireHeld(lof,u,q.target);if(hold&&held)continue;const obstruction=C.fireBlocker(lof,u,q.target);if(obstruction){blocked||=obstruction;continue;}if(hold){held=q;continue;}/* 2026-12-27 behind rocks: another target first, unless it is the one ordered */cover=field?rockCover(field,u,q.target):null;if(cover&&cover.open<ROCK.shot&&(own||q.target!==priority)/* what シージ chose for itself is no order */){masked||={q,cover};continue;}t=q.target;distance=q.distance;F=q.F;raw=F.cost*(F.runtime?1:s.weapon);break;}
@@ -34146,12 +34146,12 @@ const landingWon = (w, g) => w.result?.winner === g.side;
 // The craft a ship can land with: the squadrons aboard and the landing craft that wait there (u.landers), each row with where it came from. Those that fly for a siege's landing already are no longer among them.
 function landingAir(w, u, won) { const fly = w.siege?.landing?.b.sides[w.siege.landing.att].lift?.craft || [];const all = [...[...w.squads.values()].filter(q => q.home === u.id && !q.landing && (q.state === 'docked' || won && q.n > 0 && q.sys === u.sys && !q.raid)).map(q => ({craft: q.craft, n: q.n, src: {unit: u.id, squad: q.id}})), ...(u.landers || []).map((q, i) => ({craft: q.craft, n: q.n, src: {unit: u.id, lander: i}})).filter(q => !fly.some(c => c.src?.unit === u.id && c.src.lander === q.src.lander))]; return w.skyShields?.[u.sys] ? all.filter(q => skyFits(w, u, q.craft)) : all;/* 2026-12-27 */ }
 // What these ships can carry down, as sums of their craft (air: what a ship has for it).
-function liftSum(w, units, air) {
+function liftSum(w, units, air, alone = shipLift) {
  const lift = {troops: 0, size: 0, boxes: []};
  for (const u of units) { const d = w.designs.get(u.design), st = d?.info?.stow ? R.shipStow(d.info, air(u), [], u.ground) : null, own = !st && w.siege ? liftCraft(air(u)) : [], L = st?.lift || (own.length ? liftOf(own.map(q => [q.key, q.n])) : null);/* 2026-12-26 in a siege the craft fly themselves: what they carry counts, not the 200 men below */
   if (L) C.liftMerge(lift, L);
   else { lift.troops += 200; lift.size += 2; }
-  const S = shipLift(u);if (S) C.liftMerge(lift, S);/* 2026-12-27 it can come down itself */ }
+  const S = alone(u);if (S) C.liftMerge(lift, S);/* 2026-12-27 it can come down itself */ }
  return lift;
 }
 // Men need seats, a vehicle a hold it goes into: vehicles alone can be landed too.
@@ -34159,7 +34159,7 @@ const liftHolds = (lift, kinds) => [...kinds].some(k => { const v = R.VEHICLES[k
 function landForces(units) { const out = {troops: 0, vehicles: 0, kinds: new Set()};for (const u of units) for (const r of u.ground) { const t = R.regimentTotals(r);out.troops += t.troops;for (const [k, c] of Object.entries(t.vehicles)) if (c > 0) { out.vehicles += c; out.kinds.add(k); } }return out; }
 // answer.contested (2026-12-26, a siege): the ships of the defender can still fight there; he lands all the same. answer.join: the landing under way that these forces go to: only what it has not had of them counts.
 // 2026-12-27 Whether landing craft of a side come down there: no shield over the planet, or an open gate they go through.
-const skyOpen = (w, sys, side) => R.skyShieldPasses(w, sys, {side, kind: 'craft'}).ok, skyFits = (w, u, key) => !w.skyShields?.[u.sys] || R.skyShieldPasses(w, u.sys, {side: u.side, kind: 'craft', dims: C.CRAFT_TYPES[key]?.dims || R.CRAFT[key]?.dims}).ok/* a craft larger than the mouth stays aboard */;
+const skyOpen = (w, sys, side) => R.skyShieldPasses(w, sys, {side, kind: 'craft'}).ok, skyFits = (w, u, key) => !w.skyShields?.[u.sys] || R.skyShieldPasses(w, u.sys, {side: u.side, kind: 'craft', dims: C.CRAFT_TYPES[key]?.dims || R.CRAFT[key]?.dims}).ok/* a craft larger than the mouth stays aboard */, skyDown = (w, u) => !w.skyShields?.[u.sys] || R.skyShieldPasses(w, u.sys, {side: u.side, kind: 'craft', dims: [u.p.len, u.p.width || u.p.len * .4, u.p.height || u.p.len * .2]}).ok/* and so does a ship that would come down itself */;
 function landingCheck(w, groupId) {
  const g = w.groups.get(groupId);if (!g) return {ok: false, why: 'group'};
  const sys = g.sys;if (sys == null || g.transit) return {ok: false, why: 'transit'};
@@ -34171,7 +34171,7 @@ function landingCheck(w, groupId) {
  if (!skyOpen(w, sys, g.side)) return {ok: false, why: 'shield'};/* 2026-12-27 */
  const units = g.units.map(id => w.units.get(id)).filter(u => R.fighting(u) && Array.isArray(u.ground) && u.ground.length && !(w.siege && w.landings?.some(L => !L.done && L.sys !== sys && L.units.includes(u.id)))/* its men are down on another planet */);let {troops, vehicles, kinds} = landForces(units);
  if (!units.length || !(troops > 0 || vehicles > 0)) return {ok: false, why: 'troops'};
- const lift = liftSum(w, on ? units.filter(u => !on.units.includes(u.id) || w.designs.get(u.design)?.info?.stow)/* one whose hangar is not on record lends its seats once */ : units, u => landingAir(w, u, won));let all = lift;
+ const lift = liftSum(w, on ? units.filter(u => !on.units.includes(u.id) || w.designs.get(u.design)?.info?.stow)/* one whose hangar is not on record lends its seats once */ : units, u => landingAir(w, u, won), u => skyDown(w, u) ? shipLift(u) : null);let all = lift;
  if (on) {
   const side = on.b.sides[on.att], more = notYet(on.b, on.att, units.flatMap(u => forcesFromRegiments(u.ground, side.faction, u.id)));troops = vehicles = 0;kinds = new Set();for (const q of more) if (q.kind === 'inf') troops += q.troops;else { vehicles += q.n; kinds.add(q.key); }
   const craft = lift.troops > 0 || lift.size > 0, wait = craft && on.b.units.some(u => u.side === on.att && aloft(u) + (u.back || 0) > 0);if (!wait && (!(troops > 0 || vehicles > 0) || !(roomFor(on.b, on.att) > 0))) return {ok: false, why: 'busy'};
@@ -34197,7 +34197,7 @@ function liftCraft(list) {
 }
 // The landing craft of the ships one by one: those that can leave their hangar (shipStow), as landingCheck counts them.
 function landingCraft(w, units, won) {
- return units.flatMap(u => { const d = w.designs.get(u.design), air = landingAir(w, u, won), st = d?.info?.stow ? R.shipStow(d.info, air, [], u.ground) : null;return [...liftCraft(air.map((q, i) => ({...q, n: st ? Math.min(q.n, st.wings[i]?.deployable ?? 0) : q.n}))), shipCraft(u)].filter(Boolean); });
+ return units.flatMap(u => { const d = w.designs.get(u.design), air = landingAir(w, u, won), st = d?.info?.stow ? R.shipStow(d.info, air, [], u.ground) : null;return [...liftCraft(air.map((q, i) => ({...q, n: st ? Math.min(q.n, st.wings[i]?.deployable ?? 0) : q.n}))), skyDown(w, u) ? shipCraft(u) : null].filter(Boolean); });
 }
 // opt: live — the page shows or commands it: it is not fought out at once when the fleet battle ends (landingTick goes on with it, landingEnd ends it); assist — the attacker's units are the
 // player's to order, the AI leads the rest; land, kind — the land to fight on (else what the page's R.groundHooks.land gives for this system). On the real land the landing craft fly.
