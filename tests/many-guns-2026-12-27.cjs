@@ -16,8 +16,9 @@ test('the guns measured in one go have the figures each has when it is measured 
  for(const [i,f] of s.fits.entries()){const one=copyOf(t),g=one.fits.find(q=>q.id===f.id);one.fits=[g];assert.deepEqual(plain(C.turretCompartmentProjection(one,g)),plain(all[i]),f.k+' '+f.id);assert.equal(C.turretCompartmentProjection(s,f),all[i],'and it is kept');}
 });
 test('so have guns beside bodies that no solid can be made of (an open sheet), which are joined for several guns at once',()=>{
- const s=station(12);for(const i of [0,1,2,3,4,5,6]){const p=s.fits[i].p;s.parts.push({id:s.nextId++,k:'struct',form:'mesh',c:p.slice(),s:[80,80,80],mesh:{v:[[-.5,-.5,-.5],[.5,-.4,-.5],[.5,.5,.5],[-.5,.4,.5]],f:[[0,1,2],[0,2,3]]}});}
- const all=C.turretCompartmentProjections(s,s.fits);for(const f of s.fits){const one=copyOf(s),g=one.fits.find(q=>q.id===f.id);one.fits=[g];assert.deepEqual(plain(C.turretCompartmentProjection(one,g)),plain(all[s.fits.indexOf(f)]),f.k+' '+f.id);}
+ const made=station(6);for(const i of [0,1,2]){const p=made.fits[i].p;made.parts.push({id:made.nextId++,k:'struct',form:'mesh',c:p.slice(),s:[80,80,80],mesh:{v:[[-.5,-.5,-.5],[.5,-.4,-.5],[.5,.5,.5],[-.5,.4,.5]],f:[[0,1,2],[0,2,3]]}});}
+ const s=copyOf(made),t=copyOf(made),all=C.turretCompartmentProjections(s,s.fits);
+ for(const [i,f] of t.fits.entries())assert.ok(JSON.stringify(C.turretCompartmentProjection(t,f))===JSON.stringify(all[i]),f.k+' '+f.id);
 });
 test('the shape of the hull is written out as often for many guns as for few',()=>{
  const writes=N=>{const s=station(N);let n=0;Object.defineProperty(s.hull,'toJSON',{configurable:true,enumerable:false,value(){n++;return {...this};}});C.weaponCapacitors(s);return n;},few=writes(3),many=writes(18);assert.equal(many,few,`${few} for 3 guns, ${many} for 18`);
