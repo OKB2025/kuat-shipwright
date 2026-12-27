@@ -15,7 +15,7 @@ const after = u => JSON.stringify([u.mods, C.legFrames(u).map(l => l.s), u.sec.m
 test('a record weighs a megabyte at most, and those of a battle five', () => {
  const size = Object.fromEntries(KEYS.map(k => [k, fs.statSync(file(k, 'battle.json.gz')).size]));for (const k of KEYS) assert.ok(size[k] <= 1e6, `${k}: ${size[k]} bytes`);
  let n = 0;for (const a of ['empire', 'republic', 'cis']) for (const d of ['empire', 'republic', 'cis']) for (const mission of Object.keys(G.MISSIONS)) {
-  if (a === d) continue;const need = G.recordsFor(G.clashConfig(a, d, {seed: 1, mission}).sides.flatMap(s => s.forces)), sum = need.reduce((m, k) => m + size[k], 0);assert.ok(need.length > 0);n++;assert.ok(sum <= 5e6, `${a} against ${d}, ${mission}: ${sum} bytes, ${need}`);
+  if (a === d) continue;const need = G.recordsFor(G.clashConfig(a, d, {seed: 1, mission}).sides.flatMap(s => [...s.forces, ...(s.rear || [])]))/* those that the page fetches (gdNeeds) */, sum = need.reduce((m, k) => m + size[k], 0);assert.ok(need.length > 0);n++;assert.ok(sum <= 5e6, `${a} against ${d}, ${mission}: ${sum} bytes, ${need}`);
  }
  assert.ok(n >= 24);
 });

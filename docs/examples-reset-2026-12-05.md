@@ -235,6 +235,10 @@ Fractalsponge の完成画像から作った 20 種。`at_at` は、このとき
 
 ユーザー「SPHAと同じエネルギーを使うレールガンも作ればいい」。`spha_rail` は `spha_t` を写して砲と車内を替えた設計で、ユーザーの指示でこちらが作った。詳しくは [heavy-railgun-2026-12-27.md](heavy-railgun-2026-12-27.md)。
 
+## 民間船 11 隻（2026-12-27）
+
+ユーザー「民間船も調べて複数種類作りゲーム内に組み込み…」「例えばミュニファスントの武装や装甲を無くしてコンテナを大量に吊るした高速輸送船などもあっていいかも」。`container_transport`、`bulk_freighter`、`munificent_container`、`trade_light_freighter`、`yt_950`、`interior_shuttle`、`aril_freighter`、`freighter_spacecraft`、`cargo_spaceship`、`k7_nubian`、`space_yacht` は、**ユーザーの指示でこちらが設計した**。形の元と数字は [docs/civil-ships-2026-12-27.md](civil-ships-2026-12-27.md)。
+
 ## 渡された小型艦 17 隻（2026-12-27）
 
 ユーザーが `KUAT_small_ships.zip` で渡した 19 隻のうち、先に作っていたレイダー級とネビュロンB を除く 17 隻。詳しくは [small-ships-2026-12-27.md](small-ships-2026-12-27.md)。

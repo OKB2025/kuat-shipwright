@@ -17,16 +17,16 @@
 |`gr75`|GR-75 中型輸送船|GR-75 Medium Transport|`rebel`|90|トランスポート|
 |`jtype327`|J型327ヌビアン・ロイヤル・スターシップ|J-type 327 Nubian Royal Starship|`republic`|76|トランスポート（非武装）|
 |`vcx100`|VCX-100 軽貨物船|VCX-100 Light Freighter|`rebel`|44|トランスポート|
-|`yt1300`|YT-1300 軽貨物船|YT-1300 Light Freighter|全陣営|35|トランスポート|
+|`yt1300`|YT-1300 軽貨物船|YT-1300 Light Freighter|民間|35|トランスポート|
 |`hwk290`|HWK-290 軽貨物船|HWK-290 Light Freighter|`rebel`|29|トランスポート|
 |`st70`|ST-70 アサルト・シップ|ST-70 Assault Ship|全陣営|27|ハンター|
 |`skipray`|GAT-12 スキップレイ・ブラストボート|GAT-12 Skipray Blastboat|`empire`|25|ハンター|
 |`firespray31`|ファイアスプレー31級（飛行姿勢）|Firespray-31-class Patrol Craft|全陣営|9（高さ 21.5）|ハンター|
-|`yt2400`|YT-2400 軽貨物船|YT-2400 Light Freighter|全陣営|21|トランスポート|
-|`starspeeder_1000`|スタースピーダー1000|StarSpeeder 1000|全陣営|9|トランスポート|
-|`starspeeder_3000`|スタースピーダー3000|StarSpeeder 3000|全陣営|9|トランスポート|
+|`yt2400`|YT-2400 軽貨物船|YT-2400 Light Freighter|民間|21|トランスポート|
+|`starspeeder_1000`|スタースピーダー1000|StarSpeeder 1000|民間|9|トランスポート|
+|`starspeeder_3000`|スタースピーダー3000|StarSpeeder 3000|民間|9|トランスポート|
 
-陣営は受け取ったファイルのまま。`rebel` の表示名「新共和国」とロールの欄は、ドクトリンの作業（#293）が入ってから効く。民間（#301）が入ったら、`starspeeder_1000`、`starspeeder_3000`、`yt1300`、`yt2400` を民間に移す案。
+陣営は受け取ったファイルのまま。`rebel` の表示名「新共和国」とロールの欄は、ドクトリンの作業（#293）が入ってから効く。`starspeeder_1000`、`starspeeder_3000`、`yt1300`、`yt2400` は、民間の陣営（#301）と一緒に民間へ移した。役目は旅客シャトルと軽貨物船。空母の艦載機としては、これまでどおり手で選べる。
 
 ## 受け取ったファイルから変えたところ
 
