@@ -48,7 +48,7 @@ test('in space it counts as the same design begun as a small craft; the figures 
   assert.equal(JSON.stringify(plain(C.computeStats(s))),first,'space leaves nothing behind');assert.equal(space.inSpace,true);assert.equal(C.computeStats(s).inSpace,undefined);}
 });
 test('a ship, a small craft and a vehicle too long to be one have the same figures everywhere',()=>{
- for(const s of [design('nozzle','starfighter'),C.newShip({...C.HULLS.block,L:140,W:30,H:20},'Ship'),C.newShip({...C.HULLS.block,L:301,W:30,H:20},'Long','vehicle')]){assert.equal(C.worksInAir(s),false,s.name);
+ for(const s of [design('nozzle','starfighter'),C.newShip({...C.HULLS.block,L:140,W:30,H:20},'Ship'),C.newShip({...C.HULLS.block,L:601,W:30,H:20},'Long','vehicle')]){assert.equal(C.worksInAir(s),false,s.name);
   const a=C.computeStats(s);assert.ok(services(a)>0);assert.deepEqual(plain(C.spaceStats(s)),plain(a));assert.equal(C.spaceStats(s).inSpace,undefined);}
 });
 test('an air wing gets the figures of space from a vehicle’s design, whichever ones are at hand',()=>{
