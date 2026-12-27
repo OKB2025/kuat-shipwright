@@ -624,7 +624,7 @@ root.KS_EN={
  "機首方向に固定するイオン砲。1門×50 MT 相当、毎秒1発、砲身4.6 m。": "An ion cannon fixed to fire ahead. 1 × 50 MT equivalent, a shot a second, 4.6 m barrel.",
  "小型トラクター・ビーム投射機": "Small Tractor Beam Projector",
  "小型牽引": "Small Tractor",
- "小型艦の甲板に載せる牽引ビーム投射機。直径1.7 m、1.3e20 W。艦艇用の投射機の 0.0065 基ぶんの力で、小型機の収容と小さな相手の拘束に使う。": "A tractor beam projector for a small ship's deck. 1.7 m across, 1.3e20 W. It pulls with 0.0065 of a ship projector's force, to take in small craft and hold small targets.",
+ "小型艦の甲板に載せるトラクター・ビーム投射機。直径1.7 m、1.3e20 W。艦艇用の投射機の 0.0065 基ぶんの力で、小型機の収容と小さな相手の拘束に使う。": "A tractor beam projector for a small ship's deck. 1.7 m across, 1.3e20 W. It pulls with 0.0065 of a ship projector's force, to take in small craft and hold small targets.",
  "サイズミック・チャージ投下器": "Seismic Charge Rack",
  "サイズミック・チャージ": "Seismic Charge",
  "サイズミック・チャージ1発を抱えて投下する装置。弾体0.5 t、15 GT、無誘導。搭載機として出撃したときに対艦攻撃で投下する。": "A rack that holds one seismic charge and drops it. 0.5 t, 15 GT, unguided. A craft flying from a carrier drops it on an anti-ship strike.",

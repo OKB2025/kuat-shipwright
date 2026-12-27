@@ -9670,40 +9670,40 @@ const PLANNED_STORES=Object.freeze({fuelSorties:10,gasSorties:10,bombSorties:10,
 // 2026-12-27 (user「各艦の地上車両の重量やその補給物資も想定搭載で出させて」, docs/planned-vehicle-supplies-2026-12-27.md) What the vehicles bundled with the game weigh and hold when full, by their own designs: massT, laser gas and fuel (m³, t), the
 // rounds of their launchers. A table and not a reading of data/fleet.js, so that a ship's figures never wait on another file; tests/planned-vehicle-supplies-2026-12-27.cjs works the designs out and compares. code: what a vehicle's name is known by; type: the vehicle type it is.
 const VEHICLE_LOADS=Object.freeze({
- aat:{code:'AAT',type:'aat',dims:[9.76,7.79,5.13],massT:496.5,gasM3:0.14,rounds:{etorp:34}},
- at_act:{code:'AT-ACT',dims:[27.42,11.18,25.8],massT:14535,gasM3:0.196},
- at_ap:{code:'AT-AP',type:'atap',dims:[15.27,10.27,11.3],massT:1581.4,gasM3:0.288},
- at_ar:{code:'AT-AR',dims:[6.8,6.7,10.1],massT:208.8,gasM3:0.0448},
- at_at:{code:'AT-AT',type:'atat',dims:[27.26,11.18,22.63],massT:18188.9,gasM3:0.256},
- at_ha:{code:'AT-HA',dims:[40.09,25.58,21.5],massT:24928.6,gasM3:6.072},
- at_pt:{code:'AT-PT',dims:[5.78,5.53,4.74],massT:130.4,gasM3:0.0216,rounds:{cmsl:2}},
- at_rt:{code:'AT-RT',type:'atrt',dims:[2.53,1.48,3.79],massT:3.8,gasM3:0.0034277},
- at_se:{code:'AT-SE',dims:[19.74,16,21.53],massT:3374.3,gasM3:0.8,rounds:{cmsl:4}},
- at_sp:{code:'AT-SP',dims:[67.56,29.19,56.22],massT:118085.4,gasM3:18,rounds:{cmsl:4}},
- at_st:{code:'AT-ST',type:'atst',dims:[5.23,5.92,9.09],massT:171.4,gasM3:0.0512,rounds:{ptorp:2}},
- at_st_a:{code:'AT-ST/A',dims:[5.84,6.7,9.85],massT:241.2,gasM3:0.0729,rounds:{cmsl:2}},
- at_sw:{code:'AT-SW',dims:[15.19,13.26,14.92],massT:3332.7,gasM3:0.5832,rounds:{cmsl:6}},
- at_te:{code:'AT-TE',type:'atte',dims:[22.1,12.95,10.2],massT:4379.8,gasM3:0.3168},
- av_7:{code:'AV-7',type:'av7',dims:[15.64,8.11,7.48],massT:520.1,gasM3:0.396},
- barc_speeder:{code:'BARC',type:'barc',dims:[4.08,1.26,1.13],massT:4.1,gasM3:0.0045823},
- broadsword_mavr:{code:'A7 Broadsword',dims:[15.07,7.54,5.17],massT:1515.4,gasM3:0.288,rounds:{cmsl:4}},
- broadsword_mavr_aa:{code:'A7 Broadsword (Anti-Air)',dims:[15.63,7.54,6],massT:1508.9,gasM3:0.288,rounds:{cmsl:6}},
- broadsword_mavr_missile:{code:'A7 Broadsword (Missile)',dims:[16.83,7.54,5.62],massT:1544,gasM3:0.288,rounds:{cmsl:15}},
- broadsword_mavr_rail:{code:'A7 Broadsword (Railcannon)',dims:[16.51,7.54,5.52],massT:1522.4,gasM3:0.288},
- chariot_lavr:{code:'Chariot LAVr',dims:[12.74,5.3,4.85],massT:479.2,gasM3:0.12},
- chariot_lavr_turret:{code:'Chariot LAVr (Turret)',dims:[11.85,5.3,4.03],massT:469.2,gasM3:0.12},
- dsd1:{code:'DSD1',type:'dsd1',dims:[3.96,2.81,3.58],massT:10.3,gasM3:0.007488,fuelM3:0.0041888,fuelT:0.094625},
- havw_a6:{code:'HAVw A6',type:'juggernaut',dims:[50.43,25.9,30.81],massT:47832.9,gasM3:3.2768,rounds:{cmsl:8}},
- hcvw_a6:{code:'HCVw A6',dims:[53.26,21.68,19.89],massT:46171.7,gasM3:2.8672},
- ig_227:{code:'IG-227',type:'ig227',dims:[8.95,10.66,8.35],massT:778.9,gasM3:0.028,rounds:{cmsl:30}},
+ aat:{code:'AAT',type:'aat',dims:[9.76,7.79,5.13],massT:494.2,gasM3:0.14,rounds:{etorp:34}},
+ at_act:{code:'AT-ACT',dims:[27.42,11.18,25.8],massT:14428,gasM3:0.196},
+ at_ap:{code:'AT-AP',type:'atap',dims:[15.27,10.27,11.3],massT:1551.5,gasM3:0.288},
+ at_ar:{code:'AT-AR',dims:[6.8,6.7,10.1],massT:203.9,gasM3:0.0448},
+ at_at:{code:'AT-AT',type:'atat',dims:[27.26,11.18,22.63],massT:17978.6,gasM3:0.256},
+ at_ha:{code:'AT-HA',dims:[40.09,25.58,21.5],massT:23707.1,gasM3:6.072},
+ at_pt:{code:'AT-PT',dims:[5.78,5.53,4.74],massT:118.7,gasM3:0.0216,rounds:{cmsl:2}},
+ at_rt:{code:'AT-RT',type:'atrt',dims:[2.53,1.48,3.79],massT:3.6,gasM3:0.0034277},
+ at_se:{code:'AT-SE',dims:[19.74,16,21.53],massT:3368,gasM3:0.8,rounds:{cmsl:4}},
+ at_sp:{code:'AT-SP',dims:[67.56,29.19,56.22],massT:115655.4,gasM3:18,rounds:{cmsl:4}},
+ at_st:{code:'AT-ST',type:'atst',dims:[5.23,5.92,9.09],massT:162.3,gasM3:0.0512,rounds:{ptorp:2}},
+ at_st_a:{code:'AT-ST/A',dims:[5.84,6.7,9.85],massT:232.7,gasM3:0.0729,rounds:{cmsl:2}},
+ at_sw:{code:'AT-SW',dims:[15.19,13.26,14.92],massT:3339.3,gasM3:0.5832,rounds:{cmsl:6}},
+ at_te:{code:'AT-TE',type:'atte',dims:[22.1,12.95,10.2],massT:3640.3,gasM3:0.3168},
+ av_7:{code:'AV-7',type:'av7',dims:[15.64,8.11,7.48],massT:507.2,gasM3:0.396},
+ barc_speeder:{code:'BARC',type:'barc',dims:[4.08,1.26,1.13],massT:4,gasM3:0.0045823},
+ broadsword_mavr:{code:'A7 Broadsword',dims:[15.07,7.54,5.17],massT:1515,gasM3:0.288,rounds:{cmsl:4}},
+ broadsword_mavr_aa:{code:'A7 Broadsword (Anti-Air)',dims:[15.63,7.54,6],massT:1509.9,gasM3:0.288,rounds:{cmsl:6}},
+ broadsword_mavr_missile:{code:'A7 Broadsword (Missile)',dims:[16.83,7.54,5.62],massT:1542.4,gasM3:0.288,rounds:{cmsl:15}},
+ broadsword_mavr_rail:{code:'A7 Broadsword (Railcannon)',dims:[16.51,7.54,5.52],massT:1520.6,gasM3:0.288},
+ chariot_lavr:{code:'Chariot LAVr',dims:[12.74,5.3,4.85],massT:479.5,gasM3:0.12},
+ chariot_lavr_turret:{code:'Chariot LAVr (Turret)',dims:[11.85,5.3,4.03],massT:468.8,gasM3:0.12},
+ dsd1:{code:'DSD1',type:'dsd1',dims:[3.96,2.81,3.58],massT:10,gasM3:0.007488,fuelM3:0.0041888,fuelT:0.094625},
+ havw_a6:{code:'HAVw A6',type:'juggernaut',dims:[50.43,25.9,30.81],massT:47326,gasM3:3.2768,rounds:{cmsl:8}},
+ hcvw_a6:{code:'HCVw A6',dims:[53.26,21.68,19.89],massT:45756.9,gasM3:2.8672},
+ ig_227:{code:'IG-227',type:'ig227',dims:[8.95,10.66,8.35],massT:743.7,gasM3:0.028,rounds:{cmsl:30}},
  lm_432:{code:'LM-432',type:'lm432',dims:[3.33,4.47,2],massT:24.8,gasM3:0.0064896,fuelM3:0.0041888,fuelT:0.094625},
- mtt:{code:'MTT',type:'mtt',dims:[31.05,10.65,12.34],massT:8141.4,gasM3:1.6128},
- og_9:{code:'OG-9',type:'og9',dims:[5.24,9.43,7.32],massT:139.9,gasM3:0.030463,fuelM3:0.028731,fuelT:0.64903},
- sabre_tank:{code:'Sabre Repulsortank',dims:[8.27,5.59,2.85],massT:384.7,gasM3:0.0972},
- scythe_havr:{code:'A10 Scythe',dims:[24.77,17.98,8.86],massT:5704.7,gasM3:2.4576},
- scythe_havr_rail:{code:'A10 Scythe (Railcannon)',dims:[24.77,17.98,8.47],massT:6067.9,gasM3:2.4576},
- spha_t:{code:'SPHA',type:'spha',dims:[59.46,25.18,24.92],massT:45371.3,gasM3:5.824,fuelM3:99.903,fuelT:2256.8},
- tx_130:{code:'TX-130',type:'tx130',dims:[8.36,6.04,3.28],massT:381.7,gasM3:0.084672,rounds:{cmsl:4}}
+ mtt:{code:'MTT',type:'mtt',dims:[31.05,10.65,12.34],massT:8135.6,gasM3:1.6128},
+ og_9:{code:'OG-9',type:'og9',dims:[5.24,9.43,7.32],massT:138.9,gasM3:0.030463,fuelM3:0.028731,fuelT:0.64903},
+ sabre_tank:{code:'Sabre Repulsortank',dims:[8.27,5.59,2.85],massT:384.3,gasM3:0.0972},
+ scythe_havr:{code:'A10 Scythe',dims:[24.77,17.98,8.86],massT:5699.5,gasM3:2.4576},
+ scythe_havr_rail:{code:'A10 Scythe (Railcannon)',dims:[24.77,17.98,8.47],massT:6052.7,gasM3:2.4576},
+ spha_t:{code:'SPHA',type:'spha',dims:[59.46,25.18,24.92],massT:44749.5,gasM3:5.824,fuelM3:99.903,fuelT:2256.8},
+ tx_130:{code:'TX-130',type:'tx130',dims:[8.36,6.04,3.28],massT:352.8,gasM3:0.084672,rounds:{cmsl:4}}
 });
 const VEHICLE_LOAD_CODES=Object.keys(VEHICLE_LOADS).sort((a,b)=>VEHICLE_LOADS[b].code.length-VEHICLE_LOADS[a].code.length),VEHICLE_LOAD_BY_TYPE=Object.freeze(Object.fromEntries(Object.entries(VEHICLE_LOADS).filter(([,v])=>v.type).map(([k,v])=>[v.type,k])));
 // The bundled design a vehicle of this name or type is, or null. The code stands in the name as a word of its own (AT-ST/A before AT-ST).
@@ -10371,7 +10371,7 @@ const SMALL_GUN_KEYS=Object.freeze(SMALL_GUN_MODELS.map(r=>r[0])),SMALL_FIT_KEYS
   FITS[key]={...base(key,asset,name,short,desc),fixed,barrels:n,boltTT:bolt,tt:ion?0:volley,ion:ion?volley:0,cycle,fixedPerBarrelEnergy:true,dualPurpose:!fixed&&!ion,aa:fixed||ion?0:1.5,power:rule.ratedPowerW,gunRule:Object.freeze(rule)};
  }
  // S11: the ships' projector (FITS.trc) holds by its watts, so 1.3e20 W is 0.0065 of one.
- FITS.ssTractor={...base('ssTractor','ssw_s11','小型トラクター・ビーム投射機','小型牽引','小型艦の甲板に載せる牽引ビーム投射機。直径1.7 m、1.3e20 W。艦艇用の投射機の 0.0065 基ぶんの力で、小型機の収容と小さな相手の拘束に使う。'),trac:1.3e20/FITS.trc.pw,pw:1.3e20,power:1.3e20};
+ FITS.ssTractor={...base('ssTractor','ssw_s11','小型トラクター・ビーム投射機','小型牽引','小型艦の甲板に載せるトラクター・ビーム投射機。直径1.7 m、1.3e20 W。艦艇用の投射機の 0.0065 基ぶんの力で、小型機の収容と小さな相手の拘束に使う。'),trac:1.3e20/FITS.trc.pw,pw:1.3e20,power:1.3e20};
  // S09: a rack with one bomb in it (ORDNANCE.sbomb, 0.5 t: 0.015 TT by the warheads' 0.03 TT a tonne, the 15 GT of its name). The bomb's own mass is the load's.
  FITS.ssSeismic={...base('ssSeismic','ssw_s09','サイズミック・チャージ投下器','サイズミック・チャージ','サイズミック・チャージ1発を抱えて投下する装置。弾体0.5 t、15 GT、無誘導。搭載機として出撃したときに対艦攻撃で投下する。'),fixed:true,pw:1e15,power:1e15,store:{mount:'rack',only:'sbomb',slots:1}};
 }
@@ -15311,7 +15311,7 @@ function hullCrushApply(ctx,u,r){
 // two were when it stopped, before any push; Va: its velocity then), at c.vn. It is put where the hulls met and goes in from there. A ship the trial flies stays where the trial has it.
 function hullRunInto(c,Pa,Pz,joins,now,Va=c.a.velocity){
  const a=c.a,z=c.z,d=len(Va||[0,0,0])>1?norm(Va):[Math.cos(a.yaw||0),0,Math.sin(a.yaw||0)];if(craftUnit(a)||craftUnit(z))return;
- c.n=d;c.crush=hullCrush(a,z,d,c.vn,Pa,Pz);if(!c.crush)return;if(joins)delete joins[hullJoinKey(a,z)];
+ c.n=d;c.crush=hullCrush(a,z,d,c.vn,Pa,Pz)||hullCrush(a,z,d,c.vn,Pa,add(Pa,mul(d,dot(sub(Pz,Pa),d))))/* 2026-12-27 it was judged to stand on the line; a slim ship has moved off it by its own width while the other came to a stop (a CR90 took no harm at all): struck as it stood on the line */;if(!c.crush)return;if(joins)delete joins[hullJoinKey(a,z)];
  c.point=add(Pa,mul(d,c.crush.front));if(!a.manual)a.pos=add(add(z.pos,sub(Pa,Pz)),mul(d,c.crush.gap));if(!joins||!hullJoin(joins,c,now))return;
  // It goes in at the speed it struck at (its own is by now what the drop-out leaves it: the ship struck was pulled toward it to make up the rest).
  const go=add(z.velocity||[0,0,0],mul(d,c.vn));if(a.manual){const b=a.bump||(a.bump={dp:[0,0,0],dv:[0,0,0],vn:0}),v=add(a.velocity||[0,0,0],b.dv);for(let i=0;i<3;i++)b.dv[i]+=go[i]-v[i];}else a.velocity=go;
