@@ -29379,7 +29379,11 @@ function hullBetween(u, m, a, b) {
  for (let i = 0; i < n; i++) { const l = hullL(x, add(b, d, -near * i / n / L));if (inHullTB(C.hullTB(sh, l, M), l, M)) return true; }return false;
 }
 // How far out of a mouth a squadron coming home lines up: RULES.gateD, or the end of its way where that is farther.
-const gateDist = (u, m) => Math.max(RULES.gateD, mouthWay(u, m)?.L || 0);
+// 2026-12-27 A mouth in a recess under a long bow (the Nebula's and the Republic-class's, 87 and 99 m aft of the middle, looking forward) had that place in the last metres of its own bow: it is then RULES.hullM clear of the hull.
+function gateDist(u, m) {
+ const L = mouthWay(u, m)?.L || 0;if (L) return Math.max(RULES.gateD, L);
+ const sh = C.hullShape(u.p);let d = RULES.gateD;while (d < RULES.gateD + 2 * sh.R) { const e = add(m.p, m.n, d);const M = d > RULES.gateD ? RULES.hullM/* as far off as the craft's own steering keeps (hullSteer): nearer, it turned them away from the place they were to hold at */ : 0;if (!inHullTB(C.hullTB(sh, e, M), e, M)) break;d += 20; }return d;
+}
 function launchRail(u, m) {
  const way = mouthWay(u, m);if (way) return {exit: way.L, off: 0};
  const sh = C.hullShape(u.p), M = RULES.hullM * .5, inside = e => { const tb = C.hullTB(sh, e, M); return inHullTB(tb, e, M) ? tb : null; }, e0 = add(m.p, m.n, RULES.exitD), tb = inside(e0);

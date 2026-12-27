@@ -96,6 +96,23 @@
     "sha256": "5f50e4537bc73bc88878a92144dc036857aa294a06b566840abc0cf89c181d83"
    }
   },
+  "arquitens_546": {
+   "combat": {
+    "sha256": "3b90e604c6751d39fa85d532123f99b6229694b0c8ad41f6014cf39782dc726e"
+   },
+   "design": {
+    "sha256": "488976b7f1ee2755c9bd45bbf80a3da2c5d65aa9b63f68b503cb148cfc3c3c47",
+    "jsonSha256": "904c6e479f44a6e8dc04a39a3b61e3d7d49445443d040407c3298dceecc316b0",
+    "blueprintSha256": "e7c8fe33762b4c8f4c1f71648ebc6067ec2a0832e4e0f6f2c4dd024371a1fe0c"
+   },
+   "listing": {
+    "name": "Arquitens-class Command Cruiser (Type 546)",
+    "faction": "empire",
+    "len": 399,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
   "at_act": {
    "design": {
     "sha256": "5303b436137d49d67248471e91b2de3c07ac43a1dda27847ddbcb5f30a7a180c",
@@ -885,6 +902,23 @@
     "sha256": "a6c20c4134b793a10ff0ed88c5baafb4fab9646f6719c37bac33c59f80188ecc"
    }
   },
+  "gladiator": {
+   "combat": {
+    "sha256": "5f1f177b7a86ab980cf0759bda192e9866b0dbc869a3637a8ac761b5246df5cf"
+   },
+   "design": {
+    "sha256": "8f2e2e93d8c832339f7a2ae4ce4de1272123198a909da5692dcb52382d537ea5",
+    "jsonSha256": "3d472a4ceb64e5f3ec4ab3aabf8e67226b5fbfda21d3beddc72708eb10412242",
+    "blueprintSha256": "596cfdb4f27e78ce13face1c005a87ebd79af01c6e78a483adab32225d4dc797"
+   },
+   "listing": {
+    "name": "Gladiator-class Star Destroyer",
+    "faction": "empire",
+    "len": 614.947,
+    "cls": "スター・フリゲート",
+    "craft": false
+   }
+  },
   "gozanti": {
    "combat": {
     "sha256": "e684cc5f58cf94184e98baafabeddb669f4369412390f4518e8d7069dd8e4e69"
@@ -1192,6 +1226,23 @@
     "sha256": "265638617f3dfd6d2ef1c58d417972e1eea5afe8402e80734812b365f41fa5e7"
    }
   },
+  "kontos": {
+   "combat": {
+    "sha256": "ccd42d3c1bf8edfe2916d523dc1e655f1b1af874cf9defd9d901c3cd7b5cf29c"
+   },
+   "design": {
+    "sha256": "301a9874d0303cb2c816f045dc552a8e9a7e9da40e6c4b7975129d4111b3c80e",
+    "jsonSha256": "32f04b7ace29d57d902e122aec21a945bb88a6739374d93663f385b513e7b16d",
+    "blueprintSha256": "d061646ebdc28a3b368d56941091b8ac6186e03da5f078a27061732c51cb28f3"
+   },
+   "listing": {
+    "name": "Kontos-class Star Frigate",
+    "faction": "empire",
+    "len": 546.2,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
   "laat_c_carrier": {
    "design": {
     "sha256": "ec618223e44de4ac3a4777d017a34c7d6f013f166f767c90074b32fe67c73419",
@@ -1388,6 +1439,23 @@
     "jsonSha256": "c4012631a2ed2547f4492f8037891c1ca05c6c49bf64b61a53e47ad1a796a3e4"
    }
   },
+  "nebula": {
+   "combat": {
+    "sha256": "6ed6b78ac2407b160d7c84e67dae243b16350ba90bfdbb9ad07e21d0b67535f7"
+   },
+   "design": {
+    "sha256": "9af0a769c1595676ef385d911690c626dfe8f26531d1cdfd04a647a7674f68be",
+    "jsonSha256": "ceee10889f8b31f261e3104247e1d139f22a4a356443309ed70a897cb44d9e25",
+    "blueprintSha256": "b85856583be0aff48d0c87aab0cb6c4114a18fee52a95f23d0a09cb03ec7359f"
+   },
+   "listing": {
+    "name": "Nebula-class Star Destroyer",
+    "faction": "rebel",
+    "len": 1275,
+    "cls": "軽スター・デストロイヤー",
+    "craft": false
+   }
+  },
   "nebulon_b_imperial": {
    "combat": {
     "sha256": "80e39cd034980a33780a39e4098af7165be3ac1153b671ff829d49339452f6ea"
@@ -1465,6 +1533,23 @@
     "craft": false
    }
   },
+  "proclamator": {
+   "combat": {
+    "sha256": "eef3a97cad167c0bb1bccfd49caa634ccfa4e806d2ea5a2e82815da6575b1adb"
+   },
+   "design": {
+    "sha256": "ef9d27af164d57f4929649ef183ec1899666eef02bff3b76b41a1ccc9129e1ef",
+    "jsonSha256": "ad21d0aaab3943c323172f632c665037ef8d88333202f7d456eac156a6aa9611",
+    "blueprintSha256": "9b17712eecdb7ed65b176bd3de6cbd5dcc53a7d64ff181eba95fca9d75efaed2"
+   },
+   "listing": {
+    "name": "Proclamator-class Star Frigate",
+    "faction": "empire",
+    "len": 889.6,
+    "cls": "スター・フリゲート",
+    "craft": false
+   }
+  },
   "procursator": {
    "combat": {
     "sha256": "6c04d6e37606ca33a856535677486a52577032be4a9c92b718c2f8f20712fd96"
@@ -1504,6 +1589,23 @@
     "faction": "cis",
     "len": 1088,
     "cls": "スター・フリゲート",
+    "craft": false
+   }
+  },
+  "provocator": {
+   "combat": {
+    "sha256": "64e617bdc2a540b05d61f7cfc3f8005bff8b0b97c28888fdcf3e04f8e42bfdf4"
+   },
+   "design": {
+    "sha256": "88551d8c5fb6c1bf14e9c503e4184386c4348b8746c98292b96995372e178bfd",
+    "jsonSha256": "f5cd4705fddb13b944a8d48ace0b5a4f246f6b32493a0a318c1ba1d55b02f752",
+    "blueprintSha256": "2b799aec323618342cb547e546f4061ed8bd53752e320fa50f7174d5e13ffb5e"
+   },
+   "listing": {
+    "name": "Provocator-class Star Destroyer",
+    "faction": "republic",
+    "len": 883.999,
+    "cls": "軽スター・デストロイヤー",
     "craft": false
    }
   },
@@ -1547,6 +1649,23 @@
    "prepared": {
     "sha256": "74d1991d593d227c61e9e1e13fa1385ab8c60d0e97a3d636d9ac7e6ce6a22ad1",
     "jsonSha256": "15c14a88b46efbf9ad54c13412d1a76af8fb392f4dfd2b1e18e59ce755354227"
+   }
+  },
+  "republic_sd": {
+   "combat": {
+    "sha256": "d9012504aa3809c8684ca8e65f2f972a968cbe095d56f83b8ba1cd9fa5e3a58d"
+   },
+   "design": {
+    "sha256": "80a665d37d663831e07df7468c21ec88cf6fde90983789cef0abbc98212beae1",
+    "jsonSha256": "238eb49c1e29fb6bb45340d42aedde14b402fd7151ce3e5ad7eaadae82293303",
+    "blueprintSha256": "d97180f6f15a34a5036853c06f530ad6049978ab2099b93f87770868633d699c"
+   },
+   "listing": {
+    "name": "Republic-class Star Destroyer",
+    "faction": "rebel",
+    "len": 1436,
+    "cls": "スター・デストロイヤー",
+    "craft": false
    }
   },
   "rho_shuttle": {
@@ -1630,6 +1749,27 @@
    "battle": {
     "sha256": "b09c0a42af68bedd37608ca1baee683bb498f6a05f329b373950a9977c6f01b5",
     "jsonSha256": "02a1cf0613bba7dd516fdf1287fda7a9e22f7b2a17bd0734365c007039bffc4f"
+   }
+  },
+  "secutor": {
+   "combat": {
+    "sha256": "bb5629095a43639e683262a3ab7d980d9bfc10175aab96daa81f137266970f5c"
+   },
+   "design": {
+    "sha256": "7945735fcff5b8088c2618e0e881033d27b9e24241a7a04ff4580fa33c28b913",
+    "jsonSha256": "8ba5e0810aca4117a2b8d901638ad7fab20f86fb55611829603c8d46b8343914",
+    "blueprintSha256": "289386d973dc0b08c21c82023db7c0046ea43308651f6960f4ed0e326b3c81c6"
+   },
+   "prepared": {
+    "sha256": "4a5f6c8a8f16e3288114aae949ff3192c4551fb5a8e149bf474cca3af5dc0b1c",
+    "jsonSha256": "20a606b9c10e05684e35477d4d85d8f6550788ca12036fac2c4b53885b91e1b8"
+   },
+   "listing": {
+    "name": "Secutor-class Star Destroyer",
+    "faction": "empire",
+    "len": 2200,
+    "cls": "スター・デストロイヤー",
+    "craft": false
    }
   },
   "sentinel_lander": {
@@ -1877,6 +2017,23 @@
    },
    "craft": {
     "sha256": "93806149661c48c16962508b62fb14490cf30f28655020ed1c5a36d79c9680e2"
+   }
+  },
+  "ton_falk": {
+   "combat": {
+    "sha256": "43b2d703ebf37ca983084b7a4aad72c85e76dd89084fa75108e7aa72678b82d3"
+   },
+   "design": {
+    "sha256": "6b3962d1ae8cfc215fcf2a6fe68846e6071c64520a2216904ac6edc2d6fde635",
+    "jsonSha256": "5b51ba1561bf06bc2b76508a859b3c9aa36c7fde56184e573170e65b4c7807ef",
+    "blueprintSha256": "cc0fc5fdde9390b772da4f569304e67585334d4e8f8864e53cc981a45d772489"
+   },
+   "listing": {
+    "name": "Ton-Falk-class Escort Carrier",
+    "faction": "empire",
+    "len": 553,
+    "cls": "コルベット",
+    "craft": false
    }
   },
   "tx_130": {
