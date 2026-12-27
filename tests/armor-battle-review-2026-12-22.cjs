@@ -71,7 +71,7 @@ test('point defence reckons with the bolt that flies in the battle',()=>{
 });
 test('the trial gives Core the way a shot flies, in the target\'s frame; the fleet map draws the selected ship\'s own reach',()=>{
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(app,/hits=\[\]\)\)\.push\(\{point,\.\.\.\(way&&tv\.len\(way\)>0\?\{dir:trialApplyT\(t\.rot,tv\.norm\(way\)\)\}:\{\}\)/);
- assert.equal(app.split('tv.sub(b.vel,t.vel||[0,0,0]))').length-1,2,'bolts, on the field and on the hull');assert.match(app,/m\.aimK,tv\.sub\(m\.vel\|\|/);
+ assert.equal((app.match(/,tv\.sub\(b\.vel,t\.vel\|\|\[0,0,0\]\)[,)]/g)||[]).length,2/* the hull call may say more after the way (2026-12-27 a burn on one place) */,'bolts, on the field and on the hull');assert.match(app,/m\.aimK,tv\.sub\(m\.vel\|\|/);
  assert.match(app,/R=C\.fleetReach\(selected\.p\),r=R\/scale/);assert.doesNotMatch(app,/distance>C\.FLEET_RULES\.range/);
 });
 test('the bundled ships: grade of each layer, composite efficiency, and converters that cover their heat',()=>{

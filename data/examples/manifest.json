@@ -118,6 +118,23 @@
     "jsonSha256": "2d7a862fce62142fd06a1e26004b8e21b35f08833f67fcaaf465eb94c311e58c"
    }
   },
+  "blade_wing": {
+   "design": {
+    "sha256": "95f2e9b5c535999a16455ab91109903d64bfc6cf1070b18e880d9c433784914b",
+    "jsonSha256": "5c14a8870e2d93164faf94f19c795ad60195c8c82b45c09113e515d9243a9f4a",
+    "blueprintSha256": "0949fea552b73a95047958bf4c6fafd86f3459e419ab5fe8ae9d2b5f8708e3a5"
+   },
+   "listing": {
+    "name": "ブレードウィング",
+    "faction": "rebel",
+    "len": 8.458,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "97705e66e5119a97bfe81cb88d5f41b98ddf83ef76d786aa0eb3819a3b16392a"
+   }
+  },
   "btl_a4": {
    "design": {
     "sha256": "7cedbb0464be8cf165436d0c03a240a5c336af01ee4b0ad6cbb628d5f291a005",
