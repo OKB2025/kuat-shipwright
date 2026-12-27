@@ -57,9 +57,9 @@
   },
   "c9979_lander": {
    "file": "assets/source/examples/c9979_lander.json.gz",
-   "gzip_sha256": "b54bbf6651c5b03b7569367622e8d8aac464bdb647ce44147f8389179441e1b3",
-   "source_sha256": "497dbfd56081ef9a4c310c93177d4333a74a9015aad64d5b4641753d5fd736e5",
-   "source_bytes": 473399
+   "gzip_sha256": "3fa0bc373141866b9d751033c2a082280bf66618a5f484e317437c20e9c52b49",
+   "source_sha256": "a65f4f4f6a86088cdc40be02db57d0568aeacbda8dbdb1243b95a7cdfa536501",
+   "source_bytes": 473453
   },
   "chi_dropship": {
    "file": "assets/source/examples/chi_dropship.json.gz",
@@ -87,9 +87,9 @@
   },
   "droch_boarder": {
    "file": "assets/source/examples/droch_boarder.json.gz",
-   "gzip_sha256": "be00675839348d115d7302af8d1a16100d38a93746fee7a6c17698dff075aa1a",
-   "source_sha256": "86f029f7c3fb841c479817af9ddd5d0d3392cadf5214f9342d17c4d449ed4648",
-   "source_bytes": 1123383
+   "gzip_sha256": "30ce42fbf41dd06c1253167a939c58016a3c89ce88c53505ba25ca46e5543a3d",
+   "source_sha256": "c6c6485a825a383aba0cac370a8fc9b25e275e95a437b05a8c7245fb472bd7da",
+   "source_bytes": 1123401
   },
   "droid_tri_fighter": {
    "file": "assets/source/examples/droid_tri_fighter.json.gz",
@@ -147,9 +147,9 @@
   },
   "kappa_shuttle": {
    "file": "assets/source/examples/kappa_shuttle.json.gz",
-   "gzip_sha256": "871cdb3abb0da7e7c5161a591020ef0aee64894047a0694d088100515a8cdac9",
-   "source_sha256": "d5c8f9fcef28d088ad8559cf0f9c5a942ce1188da6209ea8ec11ccd2b84aa763",
-   "source_bytes": 659889
+   "gzip_sha256": "a8871283fee5f9ddeb0c716fa13e9a25cb3f34ae1b1e438383cdd8844661a2c1",
+   "source_sha256": "cb022b42bdcc8dda65a75c930d92936a5729f80f6ea7511fcad3dcf81fab86c7",
+   "source_bytes": 659943
   },
   "laat_c_carrier": {
    "file": "assets/source/examples/laat_c_carrier.json.gz",
@@ -159,9 +159,9 @@
   },
   "laat_i_gunship": {
    "file": "assets/source/examples/laat_i_gunship.json.gz",
-   "gzip_sha256": "597a9f21c22846387227dce96ca93c3fc10a2092d5adc9ac202908e0df4b160f",
-   "source_sha256": "3ca55d238d5f2156b24f9f5cda3060f726842e3a7be2cd947d972f8a173c1ae7",
-   "source_bytes": 1042965
+   "gzip_sha256": "57747d3b433969254219b55c94e94f01897acf42c9c295a40d0d1cff8ac5667b",
+   "source_sha256": "3408dd902df3776c0558b19886f9daa679a5198a545a65371e786f8a9cbb5d86",
+   "source_bytes": 1043001
   },
   "laav_i": {
    "file": "assets/source/examples/laav_i.json.gz",
@@ -189,9 +189,9 @@
   },
   "nu_shuttle": {
    "file": "assets/source/examples/nu_shuttle.json.gz",
-   "gzip_sha256": "c2e3562b59564da24d541bf7a91fae052c937f3a5d9cbe225b313c14161b4ec3",
-   "source_sha256": "feaa57f8058ce5dc0bb114f29a52e653289da7d4194a564936a70508ca9d4634",
-   "source_bytes": 573268
+   "gzip_sha256": "56fcf89804ad876003ef512108da8267e6f93c3aa694d2e739d36cd44a47326b",
+   "source_sha256": "d74efa1c3bf48f7c406783314abd4b3cd05e77137eb45cf034968a21d11295bb",
+   "source_bytes": 573286
   },
   "procursator": {
    "file": "assets/source/examples/procursator.json.gz",
@@ -213,9 +213,9 @@
   },
   "rho_shuttle": {
    "file": "assets/source/examples/rho_shuttle.json.gz",
-   "gzip_sha256": "8493e779850ba4e33bf243038e5df723e01c8f20db2bce1d2a20090f848283a4",
-   "source_sha256": "6ca33484bdba5e21e2e7d6e4e7cf277ec0914c145743da361fa121b4f662e2d1",
-   "source_bytes": 673405
+   "gzip_sha256": "5ca6316c3f4c382deb2a30ac404ce108dc7171efec998621cae3cb6d7f458858",
+   "source_sha256": "de3c8ee813d71c064201c39756fbfd091997ad4551d99b18c526d880f1ba8506",
+   "source_bytes": 673423
   },
   "sentinel_lander": {
    "file": "assets/source/examples/sentinel_lander.json.gz",
@@ -225,9 +225,9 @@
   },
   "sheathipede_shuttle": {
    "file": "assets/source/examples/sheathipede_shuttle.json.gz",
-   "gzip_sha256": "31bf217a649adfc06f640b465b0215f6211e304037bb2fb6026b589e5a48ed1e",
-   "source_sha256": "db80a598f98a8e7942f4dd7b8096957b2ea87f22ae895a7aea203fc3717774e0",
-   "source_bytes": 833343
+   "gzip_sha256": "cba7951db8f272a0b8e85cde9e6bcadcd9fb2b1a112581d7f9cc9cbc2e65a1b4",
+   "source_sha256": "d59e79fd65c0bd29c7696530ebd6bf62d3de9efdb1aa1f5596ca11323c8aab03",
+   "source_bytes": 833361
   },
   "tector": {
    "file": "assets/source/examples/tector.json.gz",

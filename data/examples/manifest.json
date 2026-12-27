@@ -1,6 +1,6 @@
 {
  "schemaVersion": 2,
- "built": "2026-12-26",
+ "built": "2026-12-27",
  "ships": {
   "a_sf_01_b_wing": {
    "design": {
@@ -171,16 +171,16 @@
   },
   "c9979_lander": {
    "combat": {
-    "sha256": "b04ceb6d2c79147032d094693ec7d0d2175896eaf3d604aaadd48bfcca65a0cb"
+    "sha256": "21d39da14668eeed20e61decb5453a4c18caf2e470e62f5c181adcc47134190c"
    },
    "design": {
-    "sha256": "e22903fcf08b36916bcb3a4ae625a2845ecff04d5c13553f8f5b8dec8e418154",
-    "jsonSha256": "6995d30d0f831dccfc87dce01919bf9e6910f11b92c70515ec71d806baa8adc5",
-    "blueprintSha256": "b51ac0d75b0757ca8024f24cb3fff4c90aaa96bb09193e01b51100c2da0cff33"
+    "sha256": "9543630d4f62612786be34273f1f29af0ac6ddc263dfa747824e27a4cf519de1",
+    "jsonSha256": "394cb501bc7b64c70b73223aea5d7116b2e30ab5017c46b5b52edc982691b306",
+    "blueprintSha256": "5af24615ab2349eba9aeaf78a9254752bb0a7aa77f49914dcb0a9cd5f395b1ef"
    },
    "prepared": {
-    "sha256": "7f3211686288281c9e7bed14dbc392a01f3c7af01e930c3b07d37ecb214393b7",
-    "jsonSha256": "6411ef6a9ae6bd55e415a0a1b45427c3688c63d57129c8eb30606f6992089893"
+    "sha256": "14d305c753eaa5fc6f418350166533c870b5714a97a053dcd1dc647535fb6abd",
+    "jsonSha256": "3facbc3bfcc892016ba40bc5de28db555042aaad7c38236a4268896d2c31949c"
    },
    "listing": {
     "name": "C-9979 上陸艇",
@@ -268,6 +268,23 @@
    "prepared": {
     "sha256": "3a57db9dd89ae9b618852b39596ed320cec7cc42f09a91ab20bf89c9047874fb",
     "jsonSha256": "e637b7f8043dd106fc7bb4f20ff04e4d792d5974dc2cc6923fa65aad640bc777"
+   }
+  },
+  "droch_boarder": {
+   "design": {
+    "sha256": "e419dced657dc6382402fc9561b625e76449e2090b4e407a4a30738ad2cdd95e",
+    "jsonSha256": "d3facd9954417d32444600cf0bbb705f55ce0bf1fe27709025c30c3717ce1702",
+    "blueprintSha256": "b813acaeb8d9da330c3f32a871b4927c57f78896875dc3da7cbb99f5793416c3"
+   },
+   "listing": {
+    "name": "ドロッホ級移乗艇",
+    "faction": "cis",
+    "len": 18.512,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "af1faad012a57aca3a4b2d8a6243f702e0bd6cba9cd8e952a61e6564c79b8147"
    }
   },
   "droid_tri_fighter": {
@@ -439,6 +456,23 @@
     "sha256": "0d06596fe8c2e7636e864d374b49cf03b916a0d9dbbe07240837cf905f1e3a16"
    }
   },
+  "kappa_shuttle": {
+   "design": {
+    "sha256": "926b6d3054e1999d52ea156f1aaae1067248455c9ebc8df66f5eb30ef58b2bcd",
+    "jsonSha256": "8c33d2550fdc449fbb66c9e92b80b64513da7a9e5377b2dc6ea4fcb7c17c6d4f",
+    "blueprintSha256": "e1364a0ffa82614bac2bcb74a92ff2a516f87c559861eb1c76749e6e8076ccba"
+   },
+   "listing": {
+    "name": "カッパ級シャトル",
+    "faction": "republic",
+    "len": 35.13,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "e8670736b487ea20f8415bce39cb790ef13c3263c6833796df2cc042582ffcbb"
+   }
+  },
   "laat_c_carrier": {
    "design": {
     "sha256": "654fc557cc0e9d8d04ca8ce19cf9f9000c7e636dd7ec6852d945ae2f807c2cc6",
@@ -458,9 +492,9 @@
   },
   "laat_i_gunship": {
    "design": {
-    "sha256": "bf4f072bfe7c11250e92bafdf8fbfdaff0442c81867e6d24899cd6892d9b1b46",
-    "jsonSha256": "b5ea244d2e75269c17ea2989c55a498beddecef3da4053eaa5a9ef8917a77803",
-    "blueprintSha256": "b461b07076cfcc3777c69b58949f629fc5fc883c7f52b6959270b314505ce3c0"
+    "sha256": "65306e6865ca3d306d7bcd860d60d74d12adb059e2bad3cf58a65e786ba71067",
+    "jsonSha256": "ca8ae6d5062c4b048b821a28e491b60d10933513598d4ebbc29090bac366c3cb",
+    "blueprintSha256": "c9d7e7ad5580f8c7ab5d03ee02ae425b0b98296407cf15c283476ff04306d163"
    },
    "listing": {
     "name": "LAAT/i 低空強襲輸送艇",
@@ -470,7 +504,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "7de9b075c90c8f4e3dee9bc6f8216b69a4aa49c162559b02061b798e460da9cb"
+    "sha256": "fb6ae9be7b74afda2fcdc319bb7593de5c5aa1a971428e038ecafdfabdb28601"
    }
   },
   "laav_i": {
@@ -551,9 +585,9 @@
   },
   "nu_shuttle": {
    "design": {
-    "sha256": "61a68794ce0e01bd0ac4cab52c890ffd207a8f9946740104a9b298edfaec961f",
-    "jsonSha256": "be3baf979e6950a070851d15251ed43a9e9d19d84367226d7fac12468f158b86",
-    "blueprintSha256": "73ff491b538dbd651df461021c13fdc25a3455b3e420d664f5940a4d3b05d03b"
+    "sha256": "b30a33f0b17a49e84913ebeb0c04b5e3982b192cb379bada5e5d4d6b894c9aa1",
+    "jsonSha256": "5ed7ee7bee74b4af9ac789cf287d56c1babcc86a072cd18225bbdefb82835e50",
+    "blueprintSha256": "64c7777050d5b1997e39fdbc7b80d5a74c0754814d641e45d1e4265a1330adc3"
    },
    "listing": {
     "name": "ニュー級攻撃シャトル",
@@ -563,7 +597,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "c16de8ef8a3d05758de37027df53cf5d6ce49d56b2a6bdf7278dd041277e7057"
+    "sha256": "79b9fba5bac8b28323542b6ce1609fd82f2480068332d5e322bf1872d1e70531"
    }
   },
   "procursator": {
@@ -631,9 +665,9 @@
   },
   "rho_shuttle": {
    "design": {
-    "sha256": "3cfb3b6e94e2040ae425178ab6cd9bf85b1b95db0d9993ed24d9590598b67e24",
-    "jsonSha256": "4955a054af77f5c61a9cc3e2932e06f4e5d5b590bbeda782e5008e1a951cd703",
-    "blueprintSha256": "0660364bcca5f009039abba5ae4237a8b08a49084ccef77a09c52c0f0cd0825a"
+    "sha256": "44a67151e127042c8a980e1ca5be3adaddd399d8d1b0a11b336e4d4b4082f64f",
+    "jsonSha256": "bd57199653ad06142fb964ab542ebe8e278883e0962e786fa01bb598ef9b88aa",
+    "blueprintSha256": "985efcab5b354469322132590f648ae84b54312facee5e837d6ce76665a3b495"
    },
    "listing": {
     "name": "ロー級輸送シャトル",
@@ -643,7 +677,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "1ce2deeeb1659ad5b5193a248be1ceea1310b572c408f006c8f0658d1e0e5233"
+    "sha256": "ac904c007724ca7ab8d7a5a0552405241a84b52d0d3606d8c9a546d36dcf5093"
    }
   },
   "sentinel_lander": {
@@ -661,6 +695,23 @@
    },
    "craft": {
     "sha256": "c8975b280023fa8e78125c7b07a514b3861f199a9a24458fab1464a0d9805a26"
+   }
+  },
+  "sheathipede_shuttle": {
+   "design": {
+    "sha256": "cba7951db8f272a0b8e85cde9e6bcadcd9fb2b1a112581d7f9cc9cbc2e65a1b4",
+    "jsonSha256": "d59e79fd65c0bd29c7696530ebd6bf62d3de9efdb1aa1f5596ca11323c8aab03",
+    "blueprintSha256": "cf88601a154e45ed7e3f66a6316299a91394ee7f6d8a17236ab734ab339e8b77"
+   },
+   "listing": {
+    "name": "シーシピード級輸送シャトル",
+    "faction": "cis",
+    "len": 14.34,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "6aa86fae0dde131b49b13c59255ac0bc9544655f78916a9253e6a01508f52143"
    }
   },
   "tector": {
