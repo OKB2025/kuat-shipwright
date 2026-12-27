@@ -30765,7 +30765,7 @@ const ARMIES = {
   ['擲弾大隊', [['第1擲弾中隊', 56, 0, 'b2', {}], ['第2擲弾中隊', 56, 0, 'b2', {}], ['随伴火器隊', 0, 0, null, {dsd1: 8, droideka: 8}]]],
   ['装甲大隊', [['装甲強襲戦車隊', 0, 0, null, {aat: 16}], ['ヘイルファイア隊', 0, 0, null, {ig227: 4}], ['ホーミング・スパイダー隊', 0, 0, null, {og9: 16}/* 2026-12-27 (stage C) ★ what bores through a heavy walker's side */]]],
   ['連隊本部', [['戦術ドロイド本部', 0, 0, null, {mtt: 1}, true]]]]},
- republic: {base: 'republic', way: 'raid', name: '特殊作戦任務部隊', air: 12, groups: 1.7/* ★ as above */, battalions: [
+ republic: {base: 'republic', way: 'raid', name: '特殊作戦任務部隊', craft: ['laat', 'laatc']/* 2026-12-27 by gunship, a platoon in each, not all in one hold */, air: 12, groups: 1.7/* ★ as above */, battalions: [
   ['コマンドー隊', [['コマンドー分隊群', 96, 12, 'commando', {}]]],
   ['第1襲撃中隊', [['ジェダイ指揮官', 1, 0, 'jedi', {}], ['襲撃小隊', 144, 36, 'ranger', {atrt: 4}], ['機動隊', 0, 0, null, {tx130: 6, barc: 4}]]],
   ['第2襲撃中隊', [['襲撃小隊', 144, 36, 'ranger', {atrt: 4}], ['機動隊', 0, 0, null, {tx130: 6, barc: 4}]]],
@@ -30997,7 +30997,7 @@ function clashConfig(a, d, opt = {}) {
  const part = (list, f) => { const n = {};return f >= 1 ? list : list.map(q => { const k = q.kind === 'veh' ? q.key : 'inf' + (q.men || ''), m = q.kind === 'veh' ? q.n : 1, was = n[k] || 0;n[k] = was + m;if (q.hq) return q;const more = Math.ceil(n[k] * f - 1e-9) - Math.ceil(was * f - 1e-9);return q.kind === 'veh' ? {...q, n: more} : more ? q : null; }).filter(q => q && (q.kind !== 'veh' || q.n > 0)); };
  const M = Object.hasOwn(MISSIONS, opt.mission) ? MISSIONS[opt.mission] : null, guard = opt.guard ?? M?.guard ?? .6;
  const site = M?.site ? Object.hasOwn(SITES, opt.site) ? opt.site : M.site : null;
- const side = (faction, role, i) => { const key = opt.armies?.[i] || M?.army?.[R.factionBase(faction)] || null, A = armyOf(faction, key) || ARMIES.empire, mass = opt.mass?.[i] ?? (M?.mass && A.mass || A.groups || 1), regs = Array.from({length: Math.ceil(mass)}, () => makeArmy(faction, key) || makeArmy('empire')), all = forcesFromRegiments(regs, faction, 'clash' + i), heads = all.reduce((n, q) => n + (q.kind === 'inf' ? q.troops : 0), 0), forces = part(all, (role === 'attack' && M?.wave ? Math.min(1, M.wave * (A.wave || 1) / Math.max(1, heads)) : 1) * (role === 'defend' ? M && opt.guard == null ? Math.min(1, guard * (A.guard || 1)) : guard : 1) * mass / Math.ceil(mass)), list = role === 'attack' && opt.craft !== null && M?.craft !== false ? opt.craft || drillCraft(faction, forces) : null, lift = list ? liftOf(list) : null;if (lift) lift.craft = liftCraft(list);if (site && role === 'defend') forces.unshift(...strongholdForts(site));return {faction, name: opt.names?.[i] || `${R.FACTIONS[faction].name} · ${A.name}`, ai: true, role, forces, air: {sorties: A.air}, ...(lift ? {lift} : {})}; };
+ const side = (faction, role, i) => { const key = opt.armies?.[i] || M?.army?.[R.factionBase(faction)] || null, A = armyOf(faction, key) || ARMIES.empire, mass = opt.mass?.[i] ?? (M?.mass && A.mass || A.groups || 1), regs = Array.from({length: Math.ceil(mass)}, () => makeArmy(faction, key) || makeArmy('empire')), all = forcesFromRegiments(regs, faction, 'clash' + i), heads = all.reduce((n, q) => n + (q.kind === 'inf' ? q.troops : 0), 0), forces = part(all, (role === 'attack' && M?.wave ? Math.min(1, M.wave * (A.wave || 1) / Math.max(1, heads)) : 1) * (role === 'defend' ? M && opt.guard == null ? Math.min(1, guard * (A.guard || 1)) : guard : 1) * mass / Math.ceil(mass)), list = role === 'attack' && opt.craft !== null && M?.craft !== false ? opt.craft || (A.craft ? airLift(A.craft, forces) : null) || drillCraft(faction, forces) : null, lift = list ? liftOf(list) : null;if (lift) lift.craft = liftCraft(list);if (site && role === 'defend') forces.unshift(...strongholdForts(site));return {faction, name: opt.names?.[i] || `${R.FACTIONS[faction].name} · ${A.name}`, ai: true, role, forces, air: {sorties: A.air}, ...(lift ? {lift} : {})}; };
  return {seed: opt.seed ?? 24, planet: {kind: opt.kind ?? 2, name: opt.planetName || '演習場'}, timeLimit: M?.time || RULES.timeLimit, ...(M ? {mission: opt.mission} : {}), ...(site ? {site} : {}), land: opt.land, sides: [side(a, 'attack', 0), side(d, 'defend', 1)]};
 }
 
@@ -31777,6 +31777,12 @@ function summary(b) { return {time: b.time, phase: b.phase, result: b.result, ob
 const DRILL_STEPS = Object.freeze([['deploy', '降下地点を決めて展開する'], ['move', '部隊を移動させる'], ['attack', '敵部隊を攻撃する'], ['vehicle', 'ウォーカー・車両に命令する'], ['air', '航空支援を要請する'], ['capture', '目標を奪取する']]);
 // The landing craft of an exercise on real land: those an お任せ load would take for this force (Rts.landingCraftFor), else the gunships and carriers of the plain exercise; and for a vehicle that goes into none of
 // them the smallest craft there is that takes it, one for two.
+// An army that has craft of its own to come in: the first for the men, the second for the vehicles, as many as bring everybody in two flights; null if there is one they cannot take.
+function airLift([men, cars], forces) {
+ const a = C.craftLift(men), c = C.craftLift(cars);if (!(a?.troops > 0) || !(c?.size > 0)) return null;let n = 0, z = 0;
+ for (const f of forces) if (f.kind === 'veh') { const v = R.VEHICLES[f.key], own = v?.dims && [a, c].find(l => l.box && l.size + 1e-9 >= v.size && C.boxFits(v.dims, l.box));if (!own) return null;z += f.n * 1 / Math.max(1, Math.floor(c.size / v.size + 1e-9)); }else if (f.kind === 'inf') n += Math.ceil((f.troops || 0) / a.troops);
+ return [[men, Math.ceil(n / 2)], [cars, Math.ceil(z / 2)]].filter(q => q[1] > 0);
+}
 function drillCraft(faction, forces) {
  const veh = {}, takes = (k, v) => { const l = C.craftLift(k);return !!l && !!v?.dims && C.boxFits(v.dims, l.box) && l.size + 1e-9 >= v.size; };let troops = 0;for (const f of forces) if (f.kind === 'veh') veh[f.key] = (veh[f.key] || 0) + f.n;else troops += f.troops || 0;
  const out = (R.landingCraftFor?.({}, faction, [{battalions: [{companies: [{troops, vehicles: veh}]}]}], 1e3) || []).map(q => [q.craft, q.n]);if (!out.length) out.push(['laat', 12], ['laatc', 2]);
