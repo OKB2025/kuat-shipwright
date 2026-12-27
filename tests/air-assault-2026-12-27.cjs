@@ -12,7 +12,7 @@ const play = (b, see, end = 2000) => { G.start(b);while (!b.result && b.time < e
 test('only an attack that comes by air has the three, whoever leads it, and what is not chosen is as usual', () => {
  for (const m of Object.keys(G.MISSIONS)) { const b = clash('cis', 'empire', m, {});assert.equal(!!b.cond, G.byAir(G.MISSIONS[m]), m);if (b.cond) assert.deepEqual({...b.cond}, {...G.AIR.usual});else assert.equal(flak(b).length, 0); }
  for (const f of ['empire', 'cis', 'republic']) assert.equal(flak(clash(f, 'republic', 'assault', {flak: 'full'})).length, G.FLAK.many, f);
- assert.deepEqual({...G.airOf({sky: 'nothing', flak: 'none', alert: 'toString'})}, {sky: G.AIR.usual.sky, flak: 'none', alert: G.AIR.usual.alert});assert.equal(clash('republic', 'cis', null, {}).cond, undefined);
+ assert.deepEqual({...G.airOf({sky: 'nothing', flak: 'none', alert: 'toString'})}, {sky: G.AIR.usual.sky, flak: 'none', alert: G.AIR.usual.alert, beam: 'none'});assert.equal(clash('republic', 'cis', null, {}).cond, undefined);
 });
 
 test('the sky: with it lost, craft are shot down on their way and no aircraft strike', () => {
@@ -42,6 +42,6 @@ test('surprise: the later it is noticed the fewer are there and the longer they 
 test('the same seed is the same battle, every man is accounted for, and what is new reads in English and has its figure', () => {
  const one = () => JSON.stringify(G.summary(play(clash('republic', 'cis', 'behead', {sky: 'torn', flak: 'full', alert: 'ready'}))));assert.equal(one(), one());
  const ok = s => assert.doesNotMatch(I.english(String(s)), /[぀-ヿ㐀-鿿]/, String(s));for (const k of Object.keys(G.AIR.usual)) for (const q of Object.values(G.AIR[k])) ok(q.name);
- for (const s of ['制空権', '敵の防空網', '奇襲']) ok(s);for (const f of ['none', 'full']) { const b = play(clash('republic', 'empire', 'assault', {flak: f, sky: f === 'full' ? 'torn' : 'own'}));for (const l of b.log) ok(l.text);for (const u of b.units) ok(u.name); }
+ for (const s of ['制空権', '敵の防空網', '奇襲', '広域防空', '対空', '対地', '充填まで 12 秒', '充填済み']) ok(s);for (const f of ['none', 'full']) { const b = play(clash('republic', 'empire', 'assault', {flak: f, sky: f === 'full' ? 'torn' : 'own', beam: f === 'full' ? 'two' : 'one'}));for (const l of b.log) ok(l.text);for (const u of b.units) ok(u.name); }
  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8'), note = /const GD_AIR = '([^']+)'/.exec(app);assert.ok(note);ok(note[1]);assert.ok(X.FIGURES[/flak: \['(\w+)'/.exec(app)[1]]);
 });
