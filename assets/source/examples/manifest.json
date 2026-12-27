@@ -349,6 +349,18 @@
    "source_sha256": "af875eab63403cc5c5385904a7e3b7374745c7db5b9e1118048fb35e4eaa8bb3",
    "source_bytes": 1172028
   },
+  "nebulon_b": {
+   "file": "assets/source/examples/nebulon_b.json.gz",
+   "gzip_sha256": "eef8296622bec0514e2b0d90d546c883895ab2f60873c6202958e42ccf6ec63a",
+   "source_sha256": "c50c64e2a5d3aa1b2797ef9635d107f6e968111600573ad68aad253310851b39",
+   "source_bytes": 1594544
+  },
+  "nebulon_b_imperial": {
+   "file": "assets/source/examples/nebulon_b_imperial.json.gz",
+   "gzip_sha256": "dc8fbed6258387ab63eca2907b73340cd71a63c39337fe172368fe0f9015be23",
+   "source_sha256": "0c9a0b032bbcc034cecd5770fe84bf5eb052f169b55ab3a3de2c20c392a92d25",
+   "source_bytes": 1457993
+  },
   "nu_shuttle": {
    "file": "assets/source/examples/nu_shuttle.json.gz",
    "gzip_sha256": "3efa5fd4695b3b4e46a6dbd15227bc77f90df29900831179095bfef80ee69015",
