@@ -12582,7 +12582,7 @@ const BURNS={most:8,least:.004,wide:.085,cool:9/* s it glows */},burnsOf=new Wea
 function burnTime(){const w=trial.rts?.w;return w?w.time+(w.acc||0):trial.t||0;}
 function hullBurn(u,pos,D,k=.55){
  if(!u||u.absent||!(D>0)||!view)return;const own=!!u.manual,a=view.fleetCache?.get(own?trial.asset?.key:u.key);if(!a?.center||!trial.battle)return;
- const L=u.p?.len||a.length||100,p=tv.add(trialApplyT(own?trial.R:spaceRotU(trial.battle.E,u),tv.sub(pos,own?trial.P:spaceWorld(u))),a.center),r=C.clamp(D*.62,L*BURNS.least,L*BURNS.wide),t=burnTime();let l=burnsOf.get(u);if(!l)burnsOf.set(u,l=[]);
+ const L=u.p?.len||a.length||100,p=tv.add(trialApplyT(own?trial.R:spaceRotU(trial.battle.E,u),tv.sub(pos,own?trial.P:spaceWorld(u))),a.center),r=C.clamp(D*.62,L*BURNS.least,L*BURNS.wide),t=burnTime();if(!Number.isFinite(p[0]+p[1]+p[2]))return;let l=burnsOf.get(u);if(!l)burnsOf.set(u,l=[]);
  // What strikes beside a mark widens and blackens it; past eight the faintest gives way.
  let to=null,near=Infinity;for(const b of l){const d=tv.len(tv.sub(b.p,p));if(d<Math.max(b.r,r)*.7&&d<near){to=b;near=d;}}
  if(to){const w=r**3/(to.r**3+r**3);to.p=tv.add(to.p,tv.sub(p,to.p),w);to.r=Math.min(L*BURNS.wide*1.25,Math.cbrt(to.r**3+r**3*.5));to.k=Math.min(1,to.k+k*.35);to.t=t;return;}
