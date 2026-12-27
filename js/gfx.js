@@ -2188,7 +2188,7 @@ void main(){
  float far=1.0-smoothstep(3000.0,60000.0,px*260.0),al=0.030+0.30*pow(1.0-f,4.0);vec3 col=mix(vec3(0.16,0.55,0.66),vec3(0.42,0.80,0.95),pow(1.0-f,3.0));
  al+=0.055*fb(q/5200.0+vec2(uT*0.004,-uT*0.003))*far;
  if(near>0.004){vec2 g=q/330.0,w1=g*0.8+vec2(uT*0.05,-uT*0.035),w2=g*0.8+vec2(5.2-uT*0.04,1.3+uT*0.05),y=vec2(0.66*n2(w1)+0.34*n2(w1*2.1+3.7),0.66*n2(w2)+0.34*n2(w2*2.1+8.1));float m=fb(g+y*2.6),st=smoothstep(0.30,0.78,m),fade=1.0-smoothstep(60.0,240.0,px);
-  al+=near*(0.10+0.46*mix(0.60,0.34+0.72*st,fade));col=mix(col,mix(vec3(0.07,0.55,0.68),vec3(0.46,0.94,1.0),st*fade),near);}
+  al+=near*(0.10+0.46*mix(0.70,0.50+0.52*st,fade));col=mix(col,mix(vec3(0.07,0.55,0.68),vec3(0.46,0.94,1.0),st*fade),near);}
  al*=1.0-hole;
  for(int i=0;i<4;i++){float a=uX[i].w;if(a<0.0)continue;float l=length(p-uX[i].xyz),r=60.0+340.0*a,k=exp(-a*1.9),w=18.0+70.0*a;float rip=k*exp(-(l-r)*(l-r)/(w*w)),fl=k*k*exp(-l/90.0);al=max(al,(1.0-hole)*max(rip*0.8,fl));col=mix(col,vec3(0.75,0.98,1.0),clamp((rip+fl)*(1.0-hole),0.0,1.0));}
  float g=clamp(halo+line,0.0,1.0);col=mix(col,mix(vec3(0.30,0.80,1.0),vec3(0.93,0.99,1.0),line),g);al=max(al,g*0.97);
