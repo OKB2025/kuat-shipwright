@@ -151,5 +151,13 @@ test('お任せ編成 of a navy whose ships were all chosen as escorts still fil
  const was=plain(run("keys('empire','decisive')",c));assert.ok(was.length>8);assert.ok(was.some(k=>/^imperial/.test(k)),String(was));
  run("for(const d of voyExampleDesigns())if(d.faction==='empire')voyDoctrineSet(d.key,{roles:['escort']});",c);assert.ok(run("keys('empire','decisive').length",c)>4);
  run("for(const d of voyExampleDesigns())voyDoctrineSet(d.key,undefined);voyDoctrineSet('imperial',{roles:['transport']});voyDoctrineSet('imperial2',{roles:['transport']});",c);const now=plain(run("keys('empire','decisive')",c));assert.ok(now.length>4&&!now.some(k=>/^imperial/.test(k)),String(now));
+ // (a fleet too small for any Star Destroyer is as it was before there were doctrines, as long as nobody chose otherwise)
  run("voyDoctrineSet('imperial',undefined);voyDoctrineSet('imperial2',undefined);",c);assert.deepEqual(plain(run("keys('empire','decisive')",c)),was);
+ assert.equal(run("keys('empire','small').length",c),1);
+});
+test('what another tab chose is kept, and the armies\' own types go by the bundled design of the same vehicle',()=>{
+ const c=screen();run("voyDoctrineSet('imperial',{roles:['escort']})",c);const k=run('DOCTRINE_KEY',c),was=run(`LS.get('${k}')`,c);
+ run(`LS.set('${k}',JSON.stringify({...JSON.parse(LS.get('${k}')),victory:{roles:['line']}}));voyDoctrineSet('venator',{roles:['carrier']});`,c);
+ assert.deepEqual(plain(run(`Object.keys(JSON.parse(LS.get('${k}'))).sort()`,c)),['imperial','venator','victory']);assert.ok(was);
+ assert.equal(run("Ground.dutyOf({kind:'veh',key:'aat',prof:R.VEHICLES.aat})",c),null);run("R.setVehicleDuty('dv_aat','artillery')",c);assert.equal(run("Ground.dutyOf({kind:'veh',key:'aat',prof:R.VEHICLES.aat})",c),'artillery');run("R.setVehicleDuty('dv_aat',null)",c);
 });

@@ -15190,13 +15190,16 @@ function voyCostStale(d) {
  const blueprint=d.model?.preparedBlueprint?.blueprintSha256;
  return !!C.FLEET_PROFILE_VERSION&&d.p?.profileVersion!==C.FLEET_PROFILE_VERSION||VOY_COST_SIGNATURE!=null&&(d.model?.profileVersion!==C.FLEET_PROFILE_VERSION||d.model?.costVersion!==C.COST_MODEL?.version||d.model?.costSignature!==voyRowSignature(d.model))||C.EXAMPLE_PROFILE_VERSION!=null&&d.model?.exampleProfileVersion!==C.EXAMPLE_PROFILE_VERSION||!!blueprint&&d.model?.blueprintSha256!==blueprint;
 }
+const voyPlainKey=s=>{const {doctrine,...rest}=C.serialize(s);return draftDesignKey(rest);};
 async function voyPrepare(source) {
  // source: 'current' | 'save:<id>' | example key
  const previous=voy.designs.get(source);
+ // (the ship on the drawing board, whose doctrine was changed since it was prepared: the same ship, used as it says now)
+ if (source==='current'&&previous&&ship&&previous.plain===voyPlainKey(ship)){previous.info=R.withDoctrine(previous.info,ship.doctrine);previous.doctrineSet=!!C.cleanDoctrine(ship.doctrine);}
  if (previous&&!voyProfileStale(previous)) return previous;
  if (voy.pending.has(source)) return voy.pending.get(source);
  const job = (async () => {
-  const a = await fleetAsset(source), S = a.stats, p = C.emptyDesignProfile(a.p);
+  const plain = source==='current'&&ship?voyPlainKey(ship):null, a = await fleetAsset(source), S = a.stats, p = C.emptyDesignProfile(a.p);
   if(p.catalogOnly||previous?.src==='example'&&p.profileVersion!==C.FLEET_PROFILE_VERSION){
    // fleetAsset has already cached this response and uploaded its geometry.
    // Remove every alias too, so a retry can request the current worker result.
@@ -15206,7 +15209,7 @@ async function voyPrepare(source) {
   // (a design of a made faction this device does not know serves every faction, as 全陣営 does)
   const df = C.DESIGN_FACTIONS[a.design?.faction] && a.design.faction !== 'any' ? a.design.faction : null, sv = /^save:(.+)-\d+$/.exec(a.key);
   const example=previous?.src==='example',d = {...(example?previous:{}),key: a.key, name: p.name || S.name || '設計艦', faction: example?previous.faction:df || voy.setup?.own || 'empire', anyFaction: example?false:!df, side: example?previous.side:'自作艦', cls: S.cls?.name || '', p, info: R.withDoctrine(R.designInfo(S, p), example ? voyDoctrineOf(previous.base || source) : a.design?.doctrine), doctrineSet: example ? !!previous.doctrineSet : !!C.cleanDoctrine(a.design?.doctrine), model: {profileVersion:p.profileVersion,costVersion:C.COST_MODEL?.version,costSignature:VOY_COST_SIGNATURE,exampleProfileVersion:C.EXAMPLE_PROFILE_VERSION,kinds:C.modelKinds?.()/* 2026-12-26 the part kinds this signature is over (all of today's): a model that names none reads as made before the later kinds (Core.storedKinds, #178), so a row just refreshed was refused as stale and no battle with an example began */}, loadPreset: example?previous.loadPreset:source==='current'||source.startsWith('save:')?null:C.builtinComplement(source), planned: C.designPlannedLoad(a.design)/* 2026-12-11 #112 the design's planned load: the ORBAT row's default */, src: source.startsWith('save:') ? 'save' : source === 'current' ? 'current' : 'example', ...(sv ? {saveId: sv[1], craft: !!(a.design && C.isCraft(a.design)), ...(a.design?.shipClass === 'vehicle' ? {vehicle: true} : {})} : {})};
-  voy.designs.set(source, d);voy.designs.set(a.key, d);return d;
+  if(plain)d.plain=plain;voy.designs.set(source, d);voy.designs.set(a.key, d);return d;
  })();
  voy.pending.set(source, job);try { return await job; } finally { voy.pending.delete(source); }
 }
@@ -15233,7 +15236,8 @@ const voyShort = n => String(n || '').split('｜')[0];
 // user「ドクトリンは自動で決めるのでは無く自分で決めてその通りにその艦を扱う」 A design of the player's carries what it is used as in itself (ship.doctrine: chosen in 設計 or here, and written back into its save). One bundled
 // with the game is a fixed file, so what is chosen for it is kept on this device by its key ({} : nothing); where nothing was chosen it goes by Core.EXAMPLE_DOCTRINES (the ships of the user's sheet).
 const DOCTRINE_KEY = 'yard.doctrines.v1';
-function voyDoctrineStore() { if (voy.doctrines) return voy.doctrines;const o = {};try { for (const [k, v] of Object.entries(JSON.parse(LS.get(DOCTRINE_KEY) || '{}')).slice(0, 2000)) if (/^[A-Za-z0-9_]{1,80}$/.test(k)) o[k] = C.cleanDoctrine(v) || {}; } catch (e) { /* unreadable: as if nothing had been chosen */ }return voy.doctrines = o; }
+function voyDoctrineStore() { if (voy.doctrines) return voy.doctrines;return voy.doctrines = voyDoctrineRead(); }
+function voyDoctrineRead() { const o = {};try { for (const [k, v] of Object.entries(JSON.parse(LS.get(DOCTRINE_KEY) || '{}')).slice(0, 2000)) if (/^[A-Za-z0-9_]{1,80}$/.test(k)) o[k] = C.cleanDoctrine(v) || {}; } catch (e) { /* unreadable: as if nothing had been chosen */ }return o; }
 function voyDoctrineOf(key) { const o = voyDoctrineStore();return C.cleanDoctrine(Object.hasOwn(o, key) ? o[key] : C.EXAMPLE_DOCTRINES[key]); }
 // The bundled craft and vehicles go into battle as what they were chosen for (at the start, and after a change).
 function voyDoctrineApply() { for (const [ref, key] of Object.entries(R.exampleCraftKeys)) R.setCraftDuty(key, voyDoctrineOf(ref)?.duty);for (const v of Object.keys(R.VEHICLES)) if (v.startsWith('dv_')) R.setVehicleDuty(v, voyDoctrineOf(v.slice(3))?.duty); }
@@ -15273,8 +15277,9 @@ function voyDoctrineHTML() {
 }
 async function voyDoctrineSet(key, next) {
  if (!key.startsWith('save:')) {
-  const o = voyDoctrineStore();if (next === undefined) delete o[key];else o[key] = next || {};
-  if (!LS.set(DOCTRINE_KEY, JSON.stringify(o))) toast('このブラウザでは保存できません。閉じるまでは選んだ通りに扱います');
+  // (what another tab chose meanwhile is taken up first; what could not be written stays for this visit)
+  const o = voyDoctrineStore();if (!voy.doctrineHeld) { for (const k of Object.keys(o)) delete o[k];Object.assign(o, voyDoctrineRead()); }if (next === undefined) delete o[key];else o[key] = next || {};
+  voy.doctrineHeld = !LS.set(DOCTRINE_KEY, JSON.stringify(o));if (voy.doctrineHeld) toast('このブラウザでは保存できません。閉じるまでは選んだ通りに扱います');
   voyDoctrineApply();voyDoctrineRefresh(key, voyDoctrineOf(key), false);return;
  }
  // (a saved design: written into its own record, whose time stays: the design's figures are the same, so nothing is prepared anew)
@@ -15284,7 +15289,7 @@ async function voyDoctrineSet(key, next) {
  const job = async () => {
   if (ship?.saveId === id) mutate('ドクトリン', () => { put(ship); }, 'none', {silent: true});
   if (pendingSave?.id === id) { put(pendingSave.design);pendingSave.rec.data = await pack(pendingSave.design); }
-  for (let i = 0; i < 4; i++) { const rec = await find();if (!rec?.data) return;const data = await pack(put(await unpack(rec.data))), now = await find();if (!now) return;if (now.data !== rec.data || now.savedAt !== rec.savedAt) continue;await Store.save({...now, data});return; }
+  for (let i = 0; i < 4; i++) { const rec = await find();if (!rec?.data) return;const data = await pack(put(await unpack(rec.data))), now = await find();if (!now) return;if (now.data !== rec.data || now.savedAt !== rec.savedAt) continue;await Store.save({...now, data});for (const l of new Set([voy.saves, fleet.saves])) { const r = Array.isArray(l) && l.find(q => q.id === id);if (r) r.data = data; }/* the lists read before (a scenario written out takes its designs from them) */return; }
   throw new Error('設計がほかで保存されています');
  };
  voy.docSave = (voy.docSave || Promise.resolve()).then(job).catch(e => toast('設計に書き込めませんでした：' + esc(e?.message || '')));await voy.docSave;
@@ -15585,6 +15590,8 @@ function voyAutoOrbat(faction, scale, rand = Math.random, opt = {}) {
   const mix = (a, b) => a.length ? [a[0], ...b, ...a.slice(1)] : b;
   const c2 = mix(at(doc.caps, 'line'), own.filter(isLine)).filter(d => d.info.len < 5000 && people(d) <= cap.people * .3), e2 = mix(at(doc.escorts, 'escort'), own.filter(d => !isLine(d)));
   if (c2.length) caps.splice(0, caps.length, ...c2); if (e2.length) escs = e2; }
+ // 2026-12-27 A navy left without a line only because the player chose its big ships for something else has none to wait for (below).
+ const away = !caps.length && use.some(d => place.get(d) && place.get(d) !== 'line' && d.info.capital && d.info.len < 5000 && people(d) <= cap.people * .3);
  const limit = opt.target ? VOY_SHIP_CAP : Math.min(VOY_SHIP_CAP, opt.cap || 72);
  const ships = [], tgs = [], used = new Set(), tot = {people: 0, supply: 0, str: 0};let ci = 0, ei = 0, done = false;
  const take = d0 => { const d = voyFactionDesign(d0, faction), sh = {id: '', src: d.saveId ? 'save:' + d.saveId : d.key, key: d.key, name: '', ...load(d)}, x = voyShipDemand(sh);
@@ -15603,7 +15610,7 @@ function voyAutoOrbat(faction, scale, rand = Math.random, opt = {}) {
   }
   const tg = [];for (const d of plan) { if (opt.target && tot.str >= opt.target) { done = true; break; } const sh = take(d); if (sh) tg.push(sh); }
   // (a big-ship navy forms no group of escorts alone: when its line ships no longer fit, the fleet is complete)
-  if (role === 'line' && VOY_FLEET_DOCTRINE[faction]?.perTg && caps.length/* 2026-12-27 a navy whose ships were all chosen as escorts has none to wait for */ && tg.length && !tg.some(sh => caps.some(d => voyFactionDesign(d, faction).key === sh.key))) { for (const sh of tg) { ships.splice(ships.indexOf(sh), 1); tot.people -= voyShipDemand(sh).people; tot.supply -= voyShipDemand(sh).supply; } break; }
+  if (role === 'line' && VOY_FLEET_DOCTRINE[faction]?.perTg && !away && tg.length && !tg.some(sh => caps.some(d => voyFactionDesign(d, faction).key === sh.key))) { for (const sh of tg) { ships.splice(ships.indexOf(sh), 1); tot.people -= voyShipDemand(sh).people; tot.supply -= voyShipDemand(sh).supply; } break; }
   if (!tg.length) break;tgs.push(tg);roles.push(role);if (opt.target && tot.str >= opt.target) done = true;
  }
  if (!ships.length && use.length) { const d = use.slice().sort((a, b) => people(a) - people(b))[0], sh = {id: '', src: d.key, key: d.key, name: voyNextName(faction, used, rand), ...load(d)}; ships.push(sh); tgs.push([sh]); }

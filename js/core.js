@@ -30738,7 +30738,11 @@ function pickLand(b, u, range, want, w = null) {
 // The lead of one side on the real land (every RULES.aiEvery s): every unit the player has not ordered himself. An attacker takes one objective after another, the walkers first and the men
 // close behind; a vehicle stands off and shoots at what it can see near its way, men take on what comes into their range. A defender holds his objective, his vehicles go for what comes near it.
 // 2026-12-27 (docs/design-doctrine-2026-12-27.md) What the player chose a vehicle's design to be used as; null: as before. スカウト goes ahead of the others and halts there, アーティラリー, アンチエア and サポート keep behind them, アサルト leads.
-const dutyOf = u => u.kind === 'veh' ? R.VEHICLES[u.key]?.duty || R.VEHICLES['dv_' + u.prof?.ref]?.duty || null : null, REAR = new Set(['artillery', 'antiair', 'service']), BEHIND = 380, AHEAD = 450;
+// (the armies' table types that name no design of their own go by the bundled design of the same vehicle)
+const TABLE_DESIGN = {aat: 'aat', mtt: 'mtt', ig227: 'ig_227', tx130: 'tx_130', juggernaut: 'havw_a6', barc: 'barc_speeder', atte: 'at_te', atst: 'at_st', atat: 'at_at', spha: 'spha_t', atrt: 'at_rt', og9: 'og_9', lm432: 'lm_432', dsd1: 'dsd1', atap: 'at_ap', av7: 'av_7'};
+// Those who go in front are still on their way down (the rear waits for them, and goes by itself only when none is to come).
+const leadersToCome = (b, sd) => b.landers.some(L => L.side === sd.id && L.lost == null && b.time < L.t3 && L.cargo.some(c => { const u = b.units.find(q => q.id === c.u);return u && u.n > 0 && !REAR.has(dutyOf(u)); }));
+const dutyOf = u => u.kind === 'veh' ? R.VEHICLES[u.key]?.duty || R.VEHICLES['dv_' + (u.prof?.ref || TABLE_DESIGN[u.key])]?.duty || null : null, REAR = new Set(['artillery', 'antiair', 'service']), BEHIND = 380, AHEAD = 450;
 function thinkLand(b, sd, mine, vis) {
  const objs = b.map.objectives, near = (u, far, ok) => { let r = null, bd = far;for (const e of vis) { if (ok && !ok(e)) continue;const d = hyp(e.pos[0] - u.pos[0], e.pos[1] - u.pos[1]);if (d < bd && los(b, u.pos, e.pos, u.eye, e.eye)) { bd = d; r = e; } }return r; };
  const attack = (u, t) => { if (u.order.type !== 'attack' || u.order.target !== t.id) { u.order = {type: 'attack', target: t.id}; u.dig = 0; } }, still = u => u.order.type === 'attack' && vis.find(e => e.id === u.order.target);
@@ -30761,7 +30765,7 @@ function thinkLand(b, sd, mine, vis) {
   if (hot && (!veh || hyp(hot.pos[0] - u.pos[0], hot.pos[1] - u.pos[1]) < (hot.kind === 'inf' ? 1000 : 1500))) continue;
   const t = veh && (REAR.has(duty) || duty === 'scout') ? near(u, maxRange(u) * .8) : veh ? near(u, 1300, e => e.kind !== 'inf') || near(u, Math.min(900, maxRange(u) * 1.1)) : near(u, u.P.range * 1.1, e => e.kind === 'inf') || near(u, u.P.at.range * 1.2);if (t) { attack(u, t); continue; }
   if (wait.has(u.id) || !sd.off) { if (u.order.type !== 'hold' && u.order.type !== 'move'/* clear of the ramp (flightTick) */) u.order = {type: 'hold'};continue; }
-  const head = dv.length ? dv[0] : di.length ? di[0] : null/* nobody left to go before them: they go themselves */;if (duty && head != null && (REAR.has(duty) ? left(u, focus) < head + BEHIND : duty === 'scout' && left(u, focus) < head - AHEAD)) { if (u.order.type !== 'hold') u.order = {type: 'hold'};continue; }
+  const head = dv.length ? dv[0] : di.length ? di[0] : null/* nobody left to go before them: they go themselves */;if (duty && (head != null ? REAR.has(duty) ? left(u, focus) < head + BEHIND : duty === 'scout' && left(u, focus) < head - AHEAD : REAR.has(duty) && leadersToCome(b, sd))) { if (u.order.type !== 'hold') u.order = {type: 'hold'};continue; }
   if (!(u.order.type === 'capture' && u.order.obj === focus.id)) { u.order = {type: 'capture', obj: focus.id, off: veh ? [post.get(u)[0], post.get(u)[1] - 25] : [((k % 5) - 2) * 45, (Math.floor(k / 5) % 3 - 1) * 45 + 25]};u.dig = 0; }
  }
 }
@@ -30983,7 +30987,7 @@ function leadRaid(b, sd, mine, vis) {
  let k = 0;for (const u of rest) {
   if (away(u)) continue;const veh = u.kind === 'veh', heavy = veh && u.prof.speedMs < 6, hot = u.order.type === 'attack' && vis.find(e => e.id === u.order.target);k++;pathed(u, !sd.in);if (hot && gap(u, hot) < (veh ? 1300 : 600)) continue;
   // Those the player chose for the rear stand off from the blow and fire from there, as long as others strike it.
-  if (REAR.has(dutyOf(u)) && rest.some(q => !REAR.has(dutyOf(q)))) { const e = nearest(b, u, vis, maxRange(u) * .8);if (e) { setOn(u, e);continue; }if (sd.in) { const h = Math.atan2(u.pos[1] - f.pos[1], u.pos[0] - f.pos[0]);if (hyp(u.pos[0] - f.pos[0], u.pos[1] - f.pos[1]) < 480) halt(u);else goAt(u, fitTo(goer(b, u), [f.pos[0] + Math.cos(h) * 420, f.pos[1] + Math.sin(h) * 420], u.pos));continue; } }
+  if (REAR.has(dutyOf(u)) && (rest.some(q => !REAR.has(dutyOf(q))) || leadersToCome(b, sd))) { const e = nearest(b, u, vis, maxRange(u) * .8);if (e) { setOn(u, e);continue; }if (sd.in) { const h = Math.atan2(u.pos[1] - f.pos[1], u.pos[0] - f.pos[0]);if (hyp(u.pos[0] - f.pos[0], u.pos[1] - f.pos[1]) < 480) halt(u);else goAt(u, fitTo(goer(b, u), [f.pos[0] + Math.cos(h) * 420, f.pos[1] + Math.sin(h) * 420], u.pos));continue; } }
   const t = veh ? nearest(b, u, vis, 1300, e => e.kind !== 'inf') || nearest(b, u, vis, Math.min(900, maxRange(u) * 1.1)) : nearest(b, u, vis, u.P.range * .95, e => e.kind === 'inf') || nearest(b, u, vis, u.P.at.range);if (t && (sd.in || heavy || gap(u, t) < (veh ? 700 : 420))) { setOn(u, t);continue; }
   if (sd.in) { sendTo(u, f, veh ? [((k % 5) - 2) * 50, 60] : [((k % 5) - 2) * 45, (Math.floor(k / 5) % 3 - 1) * 45]);continue; }
   const h = Math.atan2(u.pos[1] - f.pos[1], u.pos[0] - f.pos[0]);if (hyp(u.pos[0] - f.pos[0], u.pos[1] - f.pos[1]) < 700) halt(u);else goAt(u, fitTo(goer(b, u), [f.pos[0] + Math.cos(h) * 640, f.pos[1] + Math.sin(h) * 640], u.pos));
@@ -31883,6 +31887,6 @@ Object.assign(R.groundHooks, {support: supportOver, landing: landingTick, garris
 const landingAt = (w, sys) => (w.landings || []).filter(L => L.sys === sys).slice(-1)[0] || null;
 
 return {VD_FORMAT, VD_VERSION, PLATFORMS, DRIVES, BODY_FORMS, MOUNTS, VWEAPONS, VD_LIMITS, VD_K, EXAMPLE_KEYS, normalizeVehicleDesign, groundWeapon, vehicleStats, exampleDesign, vehicleKey, registerVehicleDesign, vehicleProfile,
- recordsFor, MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
+ recordsFor, dutyOf, MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
  DRILL_STEPS, drillConfig, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, FLIGHT, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, makeArmy, clashConfig, MEN_NAME, DEEP, RANK, RAID, JEDI, INFANTRY, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyOver, garrisonLeft, SUPPORT, supportOver, supportShip, holdFor, landNow, bombard, shipGone, shipAway};
 })();
