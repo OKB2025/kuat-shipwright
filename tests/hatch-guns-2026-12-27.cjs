@@ -15,25 +15,25 @@ const openings=(ship,k,veh)=>R.hatchOpenings(world(ship,{veh}).u,k);
 // A squadron of the enemy held at a place before an opening (m ahead of it, up, aside), its craft in formation.
 function hang(w,u,s,i,m,up=0,aside=0){const q=R.mouthsOf(u)[i],b=C.hatchBay(R.builtMouths(u)[i]);s.state='out';s.ops=null;s.sys=u.sys;s.ind=null;s.vel=[0,0,0];s.pos=C.add(u.pos,R.shipToWorld(u,C.add(b.p,C.add(C.add(C.mul(b.n,m),C.mul(b.z,aside)),[0,up,0]))));}
 test('what fits is the vehicle\'s own outline against the opening and the deck behind it',()=>{
- const at=openings('imperial','atat'),st=openings('imperial','atst',{atst:20});assert.deepEqual(at.map(o=>[o.room,o.why]),[[10,undefined],[0,'floor']],'ten AT-ATs of 10.7 m abreast in 128 m; none stands in a floor opening');assert.equal(st[0].room,16);
+ const at=openings('imperial','atat'),st=openings('imperial','atst',{atst:20});assert.deepEqual(at.map(o=>[o.room,o.why]),[[9,undefined],[0,'floor']],'nine AT-ATs of 11.2 m abreast in 128 m (ten of the 10.7 m of the one before it); none stands in a floor opening');assert.equal(st[0].room,16);
  assert.deepEqual(openings('dreadnaught','atat').map(o=>o.why),['tall']);assert.equal(openings('dreadnaught','atst',{atst:4})[0].room,4);assert.deepEqual(openings('recusant','atst',{atst:4}).map(o=>o.why),['tall','tall']);assert.equal(openings('procursator','atat')[0].room,3);
  const m={...world('procursator').u.p.mouths[0]};assert.equal(C.hatchRoom({...m,bs:[20,32,50]},[27.4,10.72,22.72]).why,'deep');assert.equal(C.hatchRoom({...m,o:[10,30]},[27.4,10.72,22.72]).why,'wide');
 });
 test('a gun fires as far as its own mount turns and the opening lets it, and sees less from farther back; the ship\'s own hull is in the way',()=>{
  const {u}=world('procursator'),m=R.builtMouths(u)[0],b=C.hatchBay(m),d=R.hatchDesign('atat'),g=d.guns[0].at[0],dir=(yaw,el)=>{const r=Math.PI/180,x=Math.cos(el*r);return C.add(C.add(C.mul(b.n,Math.cos(yaw*r)*x),C.mul(b.z,Math.sin(yaw*r)*x)),[0,Math.sin(el*r),0]);};
  const seen=set=>{let n=0;for(let y=-80;y<=80;y+=5)for(let e=-60;e<=60;e+=5)if(C.hatchLine(b,d.dims,0,g,dir(y,e),set))n++;return n;};
- assert.ok(C.hatchLine(b,d.dims,0,g,dir(0,0)));assert.equal(C.hatchLine(b,d.dims,0,g,dir(180,0)),null);assert.equal(C.hatchLine(b,d.dims,0,g,dir(g[4]+3,0)),null,'past its traverse');assert.ok(seen(C.hatchBack(b,d.dims,true))<seen(C.HATCH_GUN.lip));
+ assert.ok(C.hatchLine(b,d.dims,0,g,dir(0,0)));assert.equal(C.hatchLine(b,d.dims,0,g,dir(180,0)),null);assert.equal(C.hatchLine(b,d.dims,0,g,dir(g[4]+3,0)),null,'past its traverse');assert.ok(seen(C.hatchBack(b,d.dims,true))<=seen(C.HATCH_GUN.lip));assert.ok(seen(40)<.8*seen(C.HATCH_GUN.lip),'its mount turns 38° to a side: only from deep within does the opening take more');
  // it looks forward out of a recess under the hull: level is into the hull, down and ahead is clear
- const clear=(y,e)=>C.hatchClear(u.p,b,C.hatchLine(b,d.dims,0,g,dir(y,e)),dir(y,e),3000);assert.equal(clear(0,0),false);assert.equal(clear(0,-20),true);assert.equal(clear(0,-30),true);
+ const clear=(y,e)=>C.hatchClear(u.p,b,C.hatchLine(b,d.dims,0,g,dir(y,e)),dir(y,e),3000);assert.equal(clear(0,0),false);assert.equal(clear(0,-20),true);assert.equal(clear(10,-20),true);assert.equal(C.hatchLine(b,d.dims,0,g,dir(0,-30)),null,'lower than its mount goes');
 });
 test('vehicles and aircraft share the deck and the opening: fewer places, a slower way out over them, and all of it back when they are withdrawn',()=>{
  const {w,u,S}=world('imperial',{air:wing(TIE,6)});R.deckBoard(w,u);const all=R.deckParked(w,u).length,r0=R.mouthsOf(u)[0].r;assert.equal(all,72);
- const o=R.orderHatch(w,u.id,0,'atat',10);assert.equal(o.ok,true);assert.ok(o.below>0,'those in their way go below');assert.ok(o.t>=20+o.below/6);const left=R.deckParked(w,u);assert.equal(left.length,all-o.below);
- const V=u.hatchGuns[0],b=C.hatchBay(R.builtMouths(u)[0]),dims=R.hatchDesign('atat').dims,feet=Array.from({length:10},(_,k)=>C.hatchFoot(b,dims,C.hatchSpot(b,dims[1],k),C.HATCH_GUN.lip)),half=q=>{const c=R.CRAFT[q.craft].dims,along=(q.ax===0)!==!!q.turn;return along?[c[0]/2,c[1]/2]:[c[1]/2,c[0]/2];};
+ const o=R.orderHatch(w,u.id,0,'atat',9);assert.equal(o.ok,true);assert.ok(o.below>0,'those in their way go below');assert.ok(o.t>=20+o.below/6);const left=R.deckParked(w,u);assert.equal(left.length,all-o.below);
+ const V=u.hatchGuns[0],b=C.hatchBay(R.builtMouths(u)[0]),dims=R.hatchDesign('atat').dims,feet=Array.from({length:9},(_,k)=>C.hatchFoot(b,dims,C.hatchSpot(b,dims[1],k),C.HATCH_GUN.lip)),half=q=>{const c=R.CRAFT[q.craft].dims,along=(q.ax===0)!==!!q.turn;return along?[c[0]/2,c[1]/2]:[c[1]/2,c[0]/2];};
  const apart=()=>{for(const q of R.deckParked(w,u))for(const f of feet){const h=half(q);assert.ok(q.at[0]+h[0]<=f[0]+.1||q.at[0]-h[0]>=f[1]-.1||q.at[2]+h[1]<=f[2]+.1||q.at[2]-h[1]>=f[3]-.1,'no craft under a vehicle');}};apart();
- for(let i=0;i<10;i++)for(let j=0;j<i;j++)assert.ok(feet[i][2]>=feet[j][3]-.01||feet[i][3]<=feet[j][2]+.01,'nor one vehicle in another');
+ for(let i=0;i<9;i++)for(let j=0;j<i;j++)assert.ok(feet[i][2]>=feet[j][3]-.01||feet[i][3]<=feet[j][2]+.01,'nor one vehicle in another');
  const m=R.mouthsOf(u)[0];near(m.r/r0,R.hatchOpenings(u,'atat')[0].all===undefined?0:1-R.hatchOpenings(u,'atat')[0].all,1e-9,'the share of the launches');assert.ok(m.r<.6*r0&&m.r>.3*r0);assert.ok(m.o[1]>=9&&m.p[1]>R.builtMouths(u)[0].p[1],'a TIE passes over their backs');
- run(w,o.t+1);assert.equal(V.n,10);assert.equal(V.t,null);for(const g of w.wings.values())R.orderWing(w,g.id,{type:'auto'});run(w,240);assert.ok(S.every(s=>s.state==='out'&&s.n===12),'the wing goes out all the same');
+ run(w,o.t+1);assert.equal(V.n,9);assert.equal(V.t,null);for(const g of w.wings.values())R.orderWing(w,g.id,{type:'auto'});run(w,240);assert.ok(S.every(s=>s.state==='out'&&s.n===12),'the wing goes out all the same');
  for(const g of w.wings.values())g.recall=true;run(w,400);assert.ok(S.every(s=>s.state==='docked'&&s.n===12),'and comes home: '+S.map(s=>s.state+s.n));apart();
  assert.equal(R.orderHatch(w,u.id,0,'atat',0).ok,true);run(w,60);assert.equal(u.hatchGuns,undefined);assert.equal(R.mouthsOf(u)[0].r,r0);run(w,30);assert.equal(R.deckParked(w,u).length,all);
 });
@@ -55,9 +55,9 @@ test('the ship\'s card offers what fits and says what it costs the aircraft, in 
  const cx=vm.createContext({console,navigator:{language:'en-US'},Core:C,C,R,Math,voy,esc:v=>String(v),tv:{add:(a,b,k=1)=>a.map((v,i)=>v+b[i]*k),scale:(a,k)=>a.map(v=>v*k)}});for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx);
  vm.runInContext(cut('const HATCH_HOLD','function voyFoeCard(')+cut('function hatchModel(','function hatchPlaces(')+cut('function hatchPlaces(','function hatchDraw(')+';this.model=hatchModel;this.html=voyHatchHTML;this.places=hatchPlaces;',cx);
  const words=h=>h.split(/<[^>]*>/).map(v=>v.trim()).filter(v=>v&&v!=='·'),en=h=>{for(const x of words(h))assert.doesNotMatch(cx.KSI18n.t(x),/[\u3040-\u30ff\u3400-\u9fff]/,x+' => '+cx.KSI18n.t(x));};
- const a=cx.html(u);assert.match(a,/ハッチ 1（前向き）に 10 両まで/);assert.match(a,/発着の速さ 46%/);assert.match(a,new RegExp(`data-vhatch="${u.id}:0:10:0:atat"`));assert.match(a,/奥に展開/);en(a);
- const o=R.orderHatch(w,u.id,0,'atat',10);en(cx.html(u));assert.match(cx.html(u),/展開中/);run(w,o.t+1);const b=cx.html(u);assert.match(b,/撤収/);assert.match(b,/目標を待っています/);en(b);
- const q=cx.places(u,u.hatchGuns[0],w.time),bay=C.hatchBay(R.builtMouths(u)[0]),dims=R.hatchDesign('atat').dims;assert.equal(q.list.length,10);q.list.forEach((v,k)=>{const f=C.hatchFoot(bay,dims,C.hatchSpot(bay,dims[1],k),C.HATCH_GUN.lip);near(v.p[0],(f[0]+f[1])/2,.01);near(v.p[2],(f[2]+f[3])/2,.01);near(v.p[1]-dims[2]/2,bay.floor,.01,'on the floor');});
+ const a=cx.html(u);assert.match(a,/ハッチ 1（前向き）に 9 両まで/);assert.match(a,/発着の速さ 50%/);assert.match(a,new RegExp(`data-vhatch="${u.id}:0:9:0:atat"`));assert.match(a,/奥に展開/);en(a);
+ const o=R.orderHatch(w,u.id,0,'atat',9);en(cx.html(u));assert.match(cx.html(u),/展開中/);run(w,o.t+1);const b=cx.html(u);assert.match(b,/撤収/);assert.match(b,/目標を待っています/);en(b);
+ const q=cx.places(u,u.hatchGuns[0],w.time),bay=C.hatchBay(R.builtMouths(u)[0]),dims=R.hatchDesign('atat').dims;assert.equal(q.list.length,9);q.list.forEach((v,k)=>{const f=C.hatchFoot(bay,dims,C.hatchSpot(bay,dims[1],k),C.HATCH_GUN.lip);near(v.p[0],(f[0]+f[1])/2,.01);near(v.p[2],(f[2]+f[3])/2,.01);near(v.p[1]-dims[2]/2,bay.floor,.01,'on the floor');});
  const none=world('dreadnaught',{veh:{atat:1}});cx.performance={now:()=>0};voy.w=none.w;assert.match(cx.html(none.u),/高さが入りません/);en(cx.html(none.u));
 });
 test('a ray shield over the hatch stays up: they fire out through it (user 2026-12-27「下ろさずに撃てる」)',()=>{
@@ -69,10 +69,10 @@ test('against a ship they do no more than their own bolts: next to nothing',()=>
 });
 test('fire that reaches the hull on their side wrecks them, one a hit; fire elsewhere, or that a field facing it keeps off, does not; a field that faces another way is none',()=>{
  // whole shots of 1 TT of its hull's own size, from ahead or astern, through the ship's own combat (R.applyDamage)
- const hit=(from,{face=0,blast=false,also=0,ray=false}={})=>{const {w,u}=world('imperial');if(ray)u.p={...u.p,mouths:u.p.mouths.map(m=>({...m,r:2.4e-4*m.o[0]*m.o[1]}))};R.orderHatch(w,u.id,0,'atat',10);run(w,45);const e=u.hatchGuns[0];let n=0;
+ const hit=(from,{face=0,blast=false,also=0,ray=false}={})=>{const {w,u}=world('imperial');if(ray)u.p={...u.p,mouths:u.p.mouths.map(m=>({...m,r:2.4e-4*m.o[0]*m.o[1]}))};R.orderHatch(w,u.id,0,'atat',9);run(w,45);const e=u.hatchGuns[0];let n=0;
   for(let i=0;i<40&&u.hatchGuns;i++){e.open=true;u.sec.forEach(x=>{x.s=x.max;});u.shieldMax=face?1e6:0;u.shield=u.shieldMax;u.shieldFace=face?C.bodyToWorld(u,[face,0,0]):null;const o=C.combatIncoming(),at=C.add(u.pos,C.bodyToWorld(u,[from*20000,0,0]));if(blast)C.combatBlastAdd(o,4,1e-9,'x',null,0,[from*u.p.len*.45,0,0]);else for(const [f,k] of [[from,1],[also,also?9:0]])if(k)C.combatAdd(o,u,C.add(u.pos,C.bodyToWorld(u,[f*20000,0,0])),{sf:k*1e-6,hull:k*1e-6,shot:1e-9},null,'x');
    const L=R.hatchBefore([u],new Map([[u.id,o]]));assert.equal(L.length,1);C.combatResolve({ev(){},rand:w.rand,damage:1},u,o,.25,C.fleetSystems(u));R.hatchStruck(w,u.sys,L);n++;}
-  return {lost:10-(u.hatchGuns?.[0]?.n||0),aboard:R.hatchKinds(u)[0]?.aboard||0};};
+  return {lost:9-(u.hatchGuns?.[0]?.n||0),aboard:R.hatchKinds(u)[0]?.aboard||0};};
  const a=hit(1);assert.ok(a.lost>0,'from ahead');assert.equal(a.aboard,20-a.lost,'lost to its regiment');assert.equal(hit(-1).lost,0,'from astern');assert.equal(hit(1,{ray:true}).lost,0,'nor through a ray shield over the hatch (user 2026-12-27)');assert.equal(hit(1,{ray:true,blast:true}).lost,0);assert.equal(hit(1,{face:1}).lost,0,'the field holds');assert.ok(Math.abs(hit(1,{face:-1}).lost-a.lost)<=3,'one that faces aft is none to the bow');assert.equal(hit(1,{face:1,also:-1}).lost,0,'nor does bare fire astern bring in what the bow keeps off');{const {w,u}=world('imperial'),o=C.combatIncoming(),from=f=>C.add(u.pos,C.bodyToWorld(u,[f*20000,0,0]));R.orderHatch(w,u.id,0,'atat',10);u.shieldMax=u.shield=0;C.combatAdd(o,u,from(1),{sf:1e-3,hull:1e-3,shot:1e-3},null,'x');C.combatAdd(o,u,from(-1),{sf:1.5e-7,hull:1.5e-7,shot:1e-9},null,'y');const f=C.combatFaceShots(o,{});near(f[0],1,.05,'a heavy bolt ahead is one');near(f[1],150,.5,'and 150 light ones astern stay astern');}
  assert.ok(hit(1,{blast:true}).lost>0,'warheads at the bow');assert.equal(hit(-1,{blast:true}).lost,0,'and at the stern');
 });
