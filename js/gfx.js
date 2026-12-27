@@ -1418,6 +1418,21 @@ vec4 ring(vec3 rp,float dist){
  vec3 metal=mix(vec3(0.42,0.44,0.47),vec3(0.62,0.62,0.6),step(0.5,h3(vec3(floor(ang*720.0/6.2831853),floor(u*6.0),3.0))));
  float dots=step(0.93,h3(vec3(floor(ang*9000.0/6.2831853),floor(u*30.0),1.0)))*track*(1.0-smoothstep(segL*0.01,segL*0.05,foot))+track*0.06;
  return vec4(metal*lit*uSunCol+vec3(1.0,0.82,0.55)*dots*(shadow?1.0:0.35),a);}
+#ifdef PNEAR
+// 2026-12-27 What is seen of the world from low over it, through the mouth of a shield gate (drawPlanet, near): coasts, relief and small cloud a few kilometres across, which the globe's own pattern does not hold. Only in a picture with a planetary shield; gone where a pixel is as wide as they are.
+vec3 closeUp(vec3 n,vec3 col,float foot,float sun,float day){
+ float k=1.0-smoothstep(500.0,3000.0,foot);if(k<=0.0)return col;
+ vec3 q=n*uR/PNEAR,w=vec3(vn(q*0.7),vn(q*0.7+vec3(7.3)),vn(q*0.7+vec3(13.1)))-0.5,lit=vec3(0.04)+uSunCol*(1.1*max(0.0,sun));lit*=day;
+ vec3 s=q*0.55+w*0.9;float land=0.55*vn(s)+0.28*vn(s*2.3+vec3(3.1))+0.17*vn(s*5.1+vec3(8.7)),hill=0.6*vn(q*3.1+w*2.0)+0.4*vn(q*7.3+vec3(5.0));
+ vec3 g=col*(0.62+0.76*hill);
+#if PK==1||PK==2||PK==7||PK==8
+ float t=mix(0.27,0.60,smoothstep(0.42,0.80,vn(q*0.16+vec3(31.0)))),sea=smoothstep(t,t+0.012,land),shelf=1.0-smoothstep(t+0.01,t+0.09,land);g=mix(g,mix(vec3(0.020,0.155,0.280),vec3(0.07,0.40,0.42),shelf*shelf)*lit*(0.8+0.4*hill),sea);
+#endif
+#if PK!=5&&PK!=9
+ vec3 c=q*1.15+w*2.3+vec3(21.0);float cl=0.5*vn(c)+0.27*vn(c*2.1+vec3(1.7))+0.15*vn(c*4.4+vec3(6.1))+0.08*vn(c*9.0);float e=mix(0.60,0.40,smoothstep(0.30,0.75,vn(q*0.21+w*0.5+vec3(17.0))));cl=smoothstep(e,e+0.22,cl);g=mix(g,vec3(1.30,1.36,1.42)*lit*(0.70+0.30*cl),cl*0.92);
+#endif
+ return mix(col,g,k);}
+#endif
 void main(){
  vec4 a=uInv*vec4(vP,-1.0,1.0),b=uInv*vec4(vP,1.0,1.0);vec3 rd=normalize(b.xyz/b.w-a.xyz/a.w);
  vec3 o=(uEye-uPC)/uR;float B=dot(o,rd),Cc=dot(o,o)-1.0,h=B*B-Cc;
@@ -1460,6 +1475,9 @@ void main(){
   vec3 col=lava(n,sun,day);
 #else
   vec3 col=barren(n,sun);
+#endif
+#ifdef PNEAR
+  col=closeUp(n,col,foot,sun,day);
 #endif
   float haze=pow(1.0-view,3.0);
   vec3 air=mix(vec3(0.05,0.07,0.13),airCol()*uSunCol*0.95,day);col=mix(col,air,haze*0.75*airK());
@@ -2224,6 +2242,36 @@ varying vec3 vC;varying vec3 vQ;varying vec2 vSig;
 void main(){float u=vQ.x,L=vQ.z,dx=u<0.0?-u:(u>L?u-L:0.0),d2=dx*dx+vQ.y*vQ.y,s=vSig.x;
  float g=exp(-d2/(2.0*s*s))+0.1*vSig.y*exp(-d2/(32.0*s*s)),t=L>0.5?clamp(u/L,0.0,1.0):1.0;
  gl_FragColor=vec4(vC*g*mix(0.5,1.0,t),1.0);}`;
+// 2026-12-27 (docs/golan-gate-2026-12-27.md; user「惑星シールドのエフェクトを写真の通りに」) A planet's shield: a thin film of teal light about the planet, stirred like water, bright about a gate and fading into the planet's own colors away from it. A gate is a hole in it with a thin white-blue rim that
+// flickers; it shuts by its two straight edges coming together (uS.w 1), or, without such edges, by drawing in on all sides.
+// uC: up from the planet's centre at the eye; uR: the shell's radius; uH: the eye over it (m, below 0 under it); uA, uB: two axes along it, uO: the eye along them from a fixed point; uG: a gate about the eye (xyz) and the radius of its walls (w); uN: the way its edges face; uS: m to the edges, half their length, how far it is open 0…1, whether it has such edges;
+// uX: where something has just struck it, about the eye, and how long ago (s; below 0: nothing); uT: s.
+const FS_SKYSHIELD = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 vP;uniform mat4 uInv;uniform vec3 uC;uniform float uR;uniform float uH;uniform vec3 uA;uniform vec3 uB;uniform vec2 uO;uniform vec4 uG[2];uniform vec3 uN[2];uniform vec4 uS[2];uniform vec4 uX[4];uniform float uPix;uniform float uK;uniform float uT;
+float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float n2(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1.0,0.0)),f.x),mix(h2(i+vec2(0.0,1.0)),h2(i+vec2(1.0,1.0)),f.x),f.y);}
+float fb(vec2 p){float s=0.5*n2(p);p=p*2.03+vec2(17.1,9.2);s+=0.27*n2(p);p=p*2.01+vec2(3.7,21.4);s+=0.15*n2(p);return s+0.08*n2(p*2.05+vec2(8.3,2.8));}
+void main(){
+ vec4 q0=uInv*vec4(vP,-1.0,1.0),q1=uInv*vec4(vP,1.0,1.0);vec3 rd=normalize(q1.xyz/q1.w-q0.xyz/q0.w);
+ float b=dot(rd,uC)*(uR+uH),c=uH*(2.0*uR+uH),d=b*b-c;if(d<=0.0)discard;float s=sqrt(d),t=uH>=0.0?(b<0.0?c/(-b+s):-1.0):s-b;if(t<=0.0)discard;
+ vec3 p=rd*t,n=normalize(uC*(uR+uH)+p);float f=min(abs(dot(rd,n)),1.0),px=t*uPix/max(f,0.05);vec2 q=vec2(dot(p,uA),dot(p,uB))+uO;
+ float near=0.0,line=0.0,halo=0.0,hole=0.0;
+ for(int i=0;i<2;i++){float R=uG[i].w;if(R<=0.0)continue;vec3 e=p-uG[i].xyz;float l=length(e),D=max(uS[i].x,R);near=max(near,exp(-max(l-D,0.0)/(D*2.6)));if(l>D*3.0+px*8.0)continue;
+  float o=uS[i].z,v=dot(e,uN[i]),w=sqrt(max(l*l-v*v,0.0)),jit=(n2(vec2(l*0.045+uT*2.3,atan(v,w)*9.0-uT*3.1))+0.5*n2(e.xz*0.13+vec2(uT*7.0,-uT*5.0))-0.75)*min(R*0.022,5.0),sd;
+  if(uS[i].w>0.5){float bow=R*0.07*smoothstep(0.86,1.0,o)*max(0.0,1.0-w*w/max(1.0,uS[i].y*uS[i].y));float a1=l-R,a2=w-uS[i].y,m=clamp(0.5+0.5*(a2-a1)/(R*0.22),0.0,1.0);sd=max(mix(a2,a1,m)-R*0.22*m*(1.0-m),abs(v)-uS[i].x*o-bow);}else sd=l-R*o;
+  sd+=jit;float lit=smoothstep(0.0,0.02,o),k=max(R*0.0085,px*1.05);line=max(line,lit*(1.0-smoothstep(k*0.5,k*1.9,abs(sd))));halo=max(halo,lit*(0.72*exp(-abs(sd)/max(R*0.034,px*2.4))+0.34*exp(-max(sd,0.0)/(R*0.24))*step(0.0,sd)));hole=max(hole,step(0.001,o)*(1.0-smoothstep(-k,k,sd)));}
+ float far=1.0-smoothstep(3000.0,60000.0,px*260.0),al=0.030+0.30*pow(1.0-f,4.0);vec3 col=mix(vec3(0.16,0.55,0.66),vec3(0.42,0.80,0.95),pow(1.0-f,3.0));
+ al+=0.055*fb(q/5200.0+vec2(uT*0.004,-uT*0.003))*far;
+ if(near>0.004){vec2 g=q/330.0,w1=g*0.8+vec2(uT*0.05,-uT*0.035),w2=g*0.8+vec2(5.2-uT*0.04,1.3+uT*0.05),y=vec2(0.66*n2(w1)+0.34*n2(w1*2.1+3.7),0.66*n2(w2)+0.34*n2(w2*2.1+8.1));float m=fb(g+y*2.6),st=smoothstep(0.30,0.78,m),fade=1.0-smoothstep(60.0,240.0,px);
+  al+=near*(0.10+0.46*mix(0.70,0.50+0.52*st,fade));col=mix(col,mix(vec3(0.07,0.55,0.68),vec3(0.46,0.94,1.0),st*fade),near);}
+ al*=1.0-hole;
+ for(int i=0;i<4;i++){float a=uX[i].w;if(a<0.0)continue;float l=length(p-uX[i].xyz),r=60.0+340.0*a,k=exp(-a*1.9),w=18.0+70.0*a;float rip=k*exp(-(l-r)*(l-r)/(w*w)),fl=k*k*exp(-l/90.0);al=max(al,(1.0-hole)*max(rip*0.8,fl));col=mix(col,vec3(0.75,0.98,1.0),clamp((rip+fl)*(1.0-hole),0.0,1.0));}
+ float g=clamp(halo+line,0.0,1.0);col=mix(col,mix(vec3(0.30,0.80,1.0),vec3(0.93,0.99,1.0),line),g);al=max(al,g*0.97);
+ gl_FragColor=vec4(col,clamp(al*uK,0.0,0.98));}`;
 const VS_BG = `attribute vec2 aP;varying vec2 vP;void main(){vP=aP;gl_Position=vec4(aP,0.9999,1.0);}`;
 const FS_BG = `precision mediump float;varying vec2 vP;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -2371,7 +2419,7 @@ class Renderer {
     this.disposed=true;const gl=this.gl;if(!gl||gl.isContextLost())return;
     for(const B of [...(this.breaks?.keys()||[])])this.dropBreak(B);const sets=[this.meshes,this.lines,this.points,this.bars,this.puffs,this.shocks,...Array.from(this.fleetCache?.values()||[],a=>a.meshes)];
     for(const set of sets)for(const item of Object.values(set||{}))for(const k of ['pos','nor','uv','col','idx','size'])if(item[k])gl.deleteBuffer(item[k]);
-    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,this.pyard,this.prock,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck])if(p?.p)gl.deleteProgram(p.p);
+    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,this.pyard,this.prock,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck,this.pskyshield])if(p?.p)gl.deleteProgram(p.p);
     for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);
     if(this.sky)for(const k of ['dir','cor','col','idx'])gl.deleteBuffer(this.sky[k]);
     this.postDrop();for(const p of Object.values(this.ppost||{}))if(p?.p)gl.deleteProgram(p.p);this.dropWorld();for(const p of [this.pfig,this.pfigShade])if(p?.p)gl.deleteProgram(p.p);for(const p of [this.pman,this.pmanShade])if(p?.p)gl.deleteProgram(p.p);
@@ -2676,7 +2724,7 @@ class Renderer {
     const e = m.eye;
     if (sky) this.drawStars(m, sky);
     else if (!opt.sky && !opt.noStars && !opt.hyper) this.drawPoints('stars', m, [e[0], e[1], e[2]], this.cam.r * 6 + 3000, 1, true);
-    this.planetLight = !!opt.planet; if (opt.planet || opt.bodies?.length) { const eye = m.eye, far = q => Math.hypot(q.center[0] - eye[0], q.center[1] - eye[1], q.center[2] - eye[2]) - q.radius; for (const q of [...(opt.planet ? [opt.planet] : []), ...(opt.bodies || [])].sort((a, b) => far(b) - far(a))) this.drawPlanet(m, q); if (opt.planet?.yard) this.drawYard(m, opt.planet); }/* 2026-12-04 the scene's moons and a moon's primary drawn as the planet is, the farthest first */ if (opt.hyper) this.drawHyper(m, opt.hyper);
+    this.planetLight = !!opt.planet; if (opt.planet || opt.bodies?.length) { const eye = m.eye, far = q => Math.hypot(q.center[0] - eye[0], q.center[1] - eye[1], q.center[2] - eye[2]) - q.radius; for (const q of [...(opt.planet ? [opt.planet] : []), ...(opt.bodies || [])].sort((a, b) => far(b) - far(a))) this.drawPlanet(m, q, !!opt.skyShield && q === opt.planet); if (opt.planet?.yard) this.drawYard(m, opt.planet); }/* 2026-12-04 the scene's moons and a moon's primary drawn as the planet is, the farthest first */ if (opt.skyShield) this.drawSkyShield(m, opt.skyShield);/* 2026-12-27 */ if (opt.hyper) this.drawHyper(m, opt.hyper);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     if(opt.fleet){this.postMotion(m,opt);this.drawFleet(m,opt);this.shTile=null;this.postEnd(m,opt);if(gl.isContextLost())return false;this._lastDrawOptions=opt;return true;}
@@ -2845,12 +2893,23 @@ class Renderer {
     gl.drawArrays(gl.LINES, 0, l.count);
     gl.disableVertexAttribArray(p.a.aPos); gl.disableVertexAttribArray(p.a.aCol);
   }
-  drawPlanet(m, planet) {
+  // q: {center, r (the shell's radius), a, b (two axes along it where the battle is), o (a point on it the stir is laid from), gates: [{p, r, n, D, half, open, leaves}], hits: [{p, age}], k: 0…1, how much of it is there, t: s}, about the view's origin. One pass over the screen, no mesh.
+  drawSkyShield(m, q) {
+    const gl = this.gl; if (this.pskyshield === undefined) { try { this.pskyshield = compile(gl, VS_BG, FS_SKYSHIELD); } catch (e) { console.error(e); this.pskyshield = null; } }
+    const p = this.pskyshield, inv = p && M4.inv(m.VP); if (!p || !inv || !(q.k > 0)) return; const e = m.eye.map((v, i) => v - q.center[i]), l = Math.hypot(...e), up = e.map(v => v / l), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], s = m.eye.map((v, i) => v - q.o[i]), G = q.gates.slice(0, 2), u = k => p.u[k + '[0]'] ?? p.u[k];
+    gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(p.p);
+    gl.uniformMatrix4fv(p.u.uInv, false, inv); gl.uniform3fv(p.u.uC, up); gl.uniform1f(p.u.uR, q.r); gl.uniform1f(p.u.uH, l - q.r); gl.uniform3fv(p.u.uA, q.a); gl.uniform3fv(p.u.uB, q.b); gl.uniform2f(p.u.uO, dot(s, q.a), dot(s, q.b));
+    const g = new Float32Array(8), N = new Float32Array(6), S = new Float32Array(8), X = new Float32Array(16).fill(-1); G.forEach((x, i) => { for (let k = 0; k < 3; k++) { g[i * 4 + k] = x.p[k] - m.eye[k]; N[i * 3 + k] = (x.n || q.a)[k]; } g[i * 4 + 3] = x.r; S.set([x.D || x.r, x.half || 0, x.open || 0, x.leaves ? 1 : 0], i * 4); });
+    (q.hits || []).slice(-4).forEach((x, i) => { for (let k = 0; k < 3; k++) X[i * 4 + k] = x.p[k] - m.eye[k]; X[i * 4 + 3] = x.age; });
+    gl.uniform4fv(u('uG'), g); gl.uniform3fv(u('uN'), N); gl.uniform4fv(u('uS'), S); gl.uniform4fv(u('uX'), X); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform1f(p.u.uK, q.k); gl.uniform1f(p.u.uT, (q.t || 0) % 3600);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(p.a.aP);
+  }
+  drawPlanet(m, planet, near) {
     const gl = this.gl;
     // v22 a program per kind of world, compiled the first time that kind is drawn
-    const pk = Math.max(0, Math.min(9, Math.round(planet.kind || 0)));this.pplanets = this.pplanets || {};
-    if (this.pplanets[pk] === undefined) { try { this.pplanets[pk] = compile(gl, VS_BG, (this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define PDERIV\n' : '') + '#define PK ' + pk + '\n' + FS_PLANET); } catch (e) { console.error(e); this.pplanets[pk] = null; } }
-    const p = this.pplanets[pk]; if (!p) return;
+    const pk = Math.max(0, Math.min(9, Math.round(planet.kind || 0))), key = pk + (near && pk && pk !== 3 ? 'n' : '');this.pplanets = this.pplanets || {};/* near: with the small patterns of closeUp */
+    if (this.pplanets[key] === undefined) { try { this.pplanets[key] = compile(gl, VS_BG, (this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define PDERIV\n' : '') + '#define PK ' + pk + '\n' + (key !== String(pk) ? '#define PNEAR 9000.0\n' : '') + FS_PLANET); } catch (e) { console.error(e); this.pplanets[key] = null; } }
+    const p = this.pplanets[key]; if (!p) return;
     const inv = M4.inv(m.VP); if (!inv) return;
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(p.p);
@@ -3486,7 +3545,7 @@ function meshOnePart(out,p,ship,opt,glow){
     }
     if(p._placementGeometry&&C.isShapePart(p)){
       const T=opt.preview?C.structTriangles(p):equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p)),target=p.plate?out.plate:out.struct,tone=opt.coded?d.col:p.paint?hex(p.paint):p.plate?(ship.paint==='dark'?PLATE_DARK:ship.paint==='cis'?PLATE_CIS:PLATE_PAINT):(ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT);
-      hullTriangleMesh(target,T,tone,opt.preview?36:64,opt.preview?251:255);if(p.bands)structureBands(p,target,T);return;
+      const v0=target.n;hullTriangleMesh(target,T,tone,opt.preview?36:64,opt.preview?251:255);if(p.k==='strut'&&!opt.coded)bareRange(target,v0);if(p.bands)structureBands(p,target,T);return;
     }
     if(C.isHullStructure?.(p)&&p.hullData?.hullSkin?.enabled&&C.hullStructureGeometry(ship,p).referenceSkin)return;
     // Drag previews use the requested envelope only; full skin cuts and CSG
@@ -3515,7 +3574,7 @@ function meshOnePart(out,p,ship,opt,glow){
     // v24 Solids measured from the user's STL models (the CIS examples, ids from 100000) form the hull itself:
     // they take the hull structure's own plating (texture, tone and scale), without the per-plate structure detail.
     if(isStructuralPart(p)&&measuredHullSolid(ship,p)){const T=equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p));hullTriangleMesh(out.struct,T,opt.coded?d.col:ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT);return;}
-    if(isStructuralPart(p)){let T=equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p));T=C.isHullStructure?.(p)?renderHullTriangles(ship,T,p):renderStructureTriangles(ship,T);hullTriangleMesh(out.struct,T,p.paint?hex(p.paint):ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT);if(p.bands)structureBands(p,out.struct,T);if(p.stripes&&p.form==='shell')shellStripes(p,out.struct);if(p.arcBands&&!ship.solidCuts?.some(c=>ship.hull.assembly||c.structures))arcPaintBands(p,out.struct);return;}
+    if(isStructuralPart(p)){const v0=out.struct.n;let T=equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p));T=C.isHullStructure?.(p)?renderHullTriangles(ship,T,p):renderStructureTriangles(ship,T);hullTriangleMesh(out.struct,T,p.paint?hex(p.paint):ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT);if(k==='strut'&&!opt.coded)bareRange(out.struct,v0);if(p.bands)structureBands(p,out.struct,T);if(p.stripes&&p.form==='shell')shellStripes(p,out.struct);if(p.arcBands&&!ship.solidCuts?.some(c=>ship.hull.assembly||c.structures))arcPaintBands(p,out.struct);return;}
     const weaponBody=C.superweaponBodyTriangles?.(p);if(weaponBody){triangleMesh(out.hyper,weaponBody,color,36);return;}
     if(p._packing){triangleMesh(out.interior,p._packing.tris,color,36);return;}
     if(p._clip&&k!=='hangar'){triangleMesh(out.interior,p._clip.tris,color,36);return;}
@@ -4240,7 +4299,7 @@ function thinArmorLights(ship,key){
  if(baseline>.3&&!ship.surfaces?.patches?.some(p=>p.functionMode==='equipment'||thin(p.armor?.thickness))&&!ship.parts?.some(p=>p.faceArmor&&Object.values(p.faceArmor).some(v=>thin(v&&typeof v==='object'?v.t:v))/* 2026-12-22 #186 a structure keeps the plating of its faces itself */))return [];
  key=key||surfaceVisualKey(ship);const found=THIN_ARMOR_LIGHT_CACHE.get(key);if(found)return found;
  const out=[],parts=ship.parts||[],blockers=[],hostCounts=new Map(),hostFaces=new Map();
- const patches=C.surfacePatches(ship).filter(patch=>{const host=patch._part||parts.find(p=>'p'+p.id===patch.host),config=patch.config||C.surfaceConfig(ship,patch.id),t=config.functionMode==='equipment'?0:config.armor?.thickness??baseline,visible=(patch.host==='hull'||isStructuralPart(host))&&patch.exposed&&(patch.exposedArea??patch.area)>0&&t>=0&&t<=.3;if(visible){const id=host?.id??'hull';hostFaces.set(id,(hostFaces.get(id)||0)+1);}return visible;}).sort((a,b)=>a.id.localeCompare(b.id)),faceBudget=Math.max(1,Math.floor(640/Math.max(1,patches.length)));
+ const patches=C.surfacePatches(ship).filter(patch=>{const host=patch._part||parts.find(p=>'p'+p.id===patch.host),config=patch.config||C.surfaceConfig(ship,patch.id),t=config.functionMode==='equipment'?0:config.armor?.thickness??baseline,visible=(patch.host==='hull'||isStructuralPart(host)&&host.k!=='strut'/* 2026-12-27 nobody lives in a landing leg */)&&patch.exposed&&(patch.exposedArea??patch.area)>0&&t>=0&&t<=.3;if(visible){const id=host?.id??'hull';hostFaces.set(id,(hostFaces.get(id)||0)+1);}return visible;}).sort((a,b)=>a.id.localeCompare(b.id)),faceBudget=Math.max(1,Math.floor(640/Math.max(1,patches.length)));
  for(const p of parts)if(!C.isShapePart(p)&&!p.surfaceUnplaced&&!p.surfacePatch){const b=C.partAABB(p);if(b?.every(Number.isFinite))blockers.push({b});}
  for(const f of surfaceRenderFits(ship))if(!f.surfaceUnplaced){const b=C.fitAABB(f);if(b?.every(Number.isFinite))blockers.push({b});}
  for(const h of ship.hatches||[]){const b=C.openingBounds(ship,h);if(b?.every(Number.isFinite))blockers.push({b});}
@@ -4339,7 +4398,7 @@ function buildSurfaceLayers(ship,ranges,opt,key){
   if(item.port)for(let i=begin;i<g.n;i++)g.col[i*4+3]=253;
  };
  const record=(id,name,g,start,metadata)=>{if((Number.isFinite(id)||id==='hull'&&metadata?.projection)&&g.ni>start)(ranges[id]||(ranges[id]=[])).push(metadata?[name,start,g.ni-start,metadata]:[name,start,g.ni-start]);};
- for(const row of plans){const start=[armor.ni,devices.ni,detail.ni],{patch,config}=row,n=C.norm(patch.normal),thickness=config.functionMode==='equipment'?0:config.armor?.thickness||0,material=config.armor?.material,paint=row.paint||surfaceHostPaint(ship,patch),col=surfacePaintTone(paint,material==='dense'?.94:material==='light'?1.02:1);
+ const struts=new Set((ship.parts||[]).filter(p=>p.k==='strut').map(p=>'p'+p.id));for(const row of plans){const begin=armor.n,start=[armor.ni,devices.ni,detail.ni],{patch,config}=row,n=C.norm(patch.normal),thickness=config.functionMode==='equipment'?0:config.armor?.thickness||0,material=config.armor?.material,paint=row.paint||surfaceHostPaint(ship,patch),col=surfacePaintTone(paint,material==='dense'?.94:material==='light'?1.02:1);
   // Equipment is the opened structure itself: the selected outer skin is
   // replaced by an inward backing, with reveal walls under its armour caps.
   if(config.functionMode==='equipment'){
@@ -4357,6 +4416,7 @@ function buildSurfaceLayers(ship,ranges,opt,key){
   }
   for(const item of row.devices){addBox(devices,item,surfacePaintTone(paint,.92));const strips=Math.max(2,Math.min(12,Math.floor(item.size[1]/Math.max(.04,item.size[0]*.12))));for(let i=0;i<strips;i++){const c=C.add(item.center,C.add(C.mul(item.v,(i/(strips-1)-.5)*item.size[1]*.78),C.mul(item.normal,item.size[2]*.6)));addBox(devices,{...item,center:c,size:[item.size[0]*.8,item.size[1]/strips*.25,item.size[2]*.35]},surfacePaintTone(paint,.52));}}
   for(const item of row.boxes)if(item.rounded){const half=C.mul(item.u,item.size[0]/2);axisFrustum(detail,C.sub(item.center,half),C.add(item.center,half),item.size[2]/2,item.size[2]/2,item.color,true,false,8);}else addBox(detail,item);
+  if(!opt.coded&&struts.has(row.host))bareRange(armor,begin);
   if(/^p\d+$/.test(row.host)){const id=+row.host.slice(1);for(const [name,g,i]of [['surfaceArmor',armor,0],['surfaceDevices',devices,1],['surfaceDetail',detail,2]])if(g.ni>start[i])(ranges[id]||(ranges[id]=[])).push([name,start[i],g.ni-start[i]]);}
  }
  for(const lamp of thinArmorLights(ship,key)){const start=devices.ni;quad(devices,lamp.points,lamp.normal,UV_WHITE,WHITE,253);record(lamp.host,'surfaceDevices',devices,start);}
@@ -4824,6 +4884,8 @@ function appendReference(g,id,point,filter,color=WHITE,cuts=[],skinPatches=[],sh
 // player's paint changes; k: the model's palette[k-1], fixed). Skin vertices take the structures' plating (247), fixed ones their colour
 // (249); neither shows windows or lit ports, and both sample a plain spot of any atlas.
 // Equipment drawn among the structures (sensors, radar, fire control): its own texture and colours, but never ports or lit windows.
+// 2026-12-27 A landing leg: plated as the hull, in its own colour, without windows.
+function bareRange(g,start){for(let i=start;i<g.n;i++){g.uv[i*2]=TURRET_PAINT_UV[0];g.uv[i*2+1]=TURRET_PAINT_UV[1];g.col[i*4+3]=247;}}
 function noWindowRange(g,start){for(let i=start;i<g.n;i++){const k=i*4+3;if(g.col[k]!==247&&g.col[k]!==249)g.col[k]=250;}}
 function applyPaletteCodes(g,start,a,tone){
  const pal=(a.palette||[]).map(hex);
@@ -5119,6 +5181,14 @@ function bodyKeel(geometry,most=6){
   const rest=spanRest(links.flatMap(l=>l.spans[name]||[]).sort((p,q)=>p[0]-q[0]),g.ni);links.forEach((l,k)=>skin(l.spans[name]||[],k));skin(rest,links.length);
   for(const [s,c]of rest)for(let i=s;i<s+c;i++){const v=I[i]*3,x=P[v],y=P[v+1],z=P[v+2],k=Math.min(n-1,Math.floor((x-b[0])/Math.max(1e-9,b[3]-b[0])*n))*2+(z>mid?1:0);if(!low[k]||y<low[k][1])low[k]=[x,y,z];}}
  return geometry._bodyKeel={points:[...low.filter(Boolean),...[0,3].flatMap(i=>[2,5].map(j=>[b[i],b[4],b[j]]))],areas};
+}
+// 2026-12-27 The underside of a hull that is to stand on the ground: [x, lowest y, z] for each cell of a grid over its plan (n of them along its longer side), in the model's own frame; what moves on its own (legs, mounts, turrets) is left out.
+function bodyUnder(geometry,n=28){
+ if(geometry._bodyUnder)return geometry._bodyUnder;const b=bodyBox(geometry);if(!b)return [];const s=Math.max(.5,Math.max(b[3]-b[0],b[5]-b[2])/n),nx=Math.max(1,Math.ceil((b[3]-b[0])/s)),nz=Math.max(1,Math.ceil((b[5]-b[2])/s)),low=new Float64Array(nx*nz).fill(Infinity),put=(x,y,z)=>{const k=Math.min(nz-1,Math.max(0,Math.floor((z-b[2])/s)))*nx+Math.min(nx-1,Math.max(0,Math.floor((x-b[0])/s)));if(y<low[k])low[k]=y;};
+ for(const [name,m]of Object.entries(geometry.meshes||{})){const g=m?.geo;if(!g?.ni||!g.pos||/^(trialTarget|hatchRay|tur)/.test(name))continue;const taken=(geometry.links||[]).flatMap(l=>l.spans[name]||[]).sort((p,q)=>p[0]-q[0]),P=g.pos,I=g.idx;
+  for(const [a,c]of spanRest(taken,g.ni))for(let i=a;i+2<a+c;i+=3){const A=I[i]*3,B=I[i+1]*3,C=I[i+2]*3,k=Math.min(60,Math.ceil(Math.max(Math.abs(P[B]-P[A]),Math.abs(P[C]-P[A]),Math.abs(P[C]-P[B]),Math.abs(P[B+2]-P[A+2]),Math.abs(P[C+2]-P[A+2]),Math.abs(P[C+2]-P[B+2]))/s*1.5)||1);
+   for(let u=0;u<=k;u++)for(let v=0;v<=k-u;v++){const p=u/k,q=v/k,r=1-p-q;put(P[A]*r+P[B]*p+P[C]*q,P[A+1]*r+P[B+1]*p+P[C+1]*q,P[A+2]*r+P[B+2]*p+P[C+2]*q);}}}
+ const out=[];for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)if(low[j*nx+i]<Infinity)out.push([b[0]+(i+.5)*s,low[j*nx+i],b[2]+(j+.5)*s]);return geometry._bodyUnder=out;
 }
 // Points spread over a model's skin, as built, each with the link it moves with (-1: none): where flames stand and blasts break out.
 function skinPoints(geometry,most=360){
@@ -5423,7 +5493,7 @@ Renderer.prototype.pruneFleet=function(keys){if(!this.fleetCache)return;for(cons
 // Runtime drive effects represent delivered propulsion output, never an idle
 // brightness or an assumed command when the caller has no live result.
 function fleetEngineOutput(u){return !u.wreck&&Number.isFinite(u.glow)?C.clamp(u.glow,0,1):0;}
-function fleetHatchOpening(u,item,mode){const id=item.hatchId??/^(?:refSlideDoor|slideDoor|slideRay)_([^_]+)/.exec(item.name||'')?.[1],fallback=u.hatchOpenById&&!u.hatchLegacy?0:u.hatchOpen??0;return mode==='review'?0:C.clamp(u.hatchOpenById?.[id]??fallback,0,1);}
+function fleetHatchOpening(u,item,mode){const id=item.hatchId??/^(?:refSlideDoor|slideDoor|slideRay)_([^_]+)/.exec(item.name||'')?.[1],fallback=u.hatchOpenById&&!u.hatchLegacy?0:u.hatchOpen??0;return mode==='review'?0:C.clamp(u.hatchOpenById?.[id]??fallback,0,item.flap?C.FLAP_OPEN_MOST||1:1);}
 // User request 2026-11-17「普通にもっと遠くからでも確認できるようにして／大型艦であるほど遠くから見えるように、デススターサイズは
 // ほぼ惑星と同レベルで」: a speck lasts down to minPx of projected length (0.15 before, 7.5 times nearer), and a ship of
 // alwaysL or more (a battle station) never fades out, like a planet; its speck keeps at least floorAlpha.
@@ -6485,6 +6555,6 @@ Renderer.prototype.drawSoldiers = function (m, opt, shade) {
 };
 // ---------- end of soldiers ----------
 
-return {linkSpans, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, flapPose};
+return {linkSpans, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, flapPose};
 })();
 
