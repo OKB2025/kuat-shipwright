@@ -499,6 +499,12 @@
    "source_sha256": "6373bfa5a7bf07b67ff19dc6142cd99922d7b44138c0a60b58417d4576286116",
    "source_bytes": 396146
   },
+  "vigil": {
+   "file": "assets/source/examples/vigil.json.gz",
+   "gzip_sha256": "fac41b0aef0a7e5aed81236d4cd8b67abae470f4533b5bf92948076f8abc8269",
+   "source_sha256": "1b0e529fc275a9681aea0be627efc2ef7eabad9427a148c59666fb7b2253e691",
+   "source_bytes": 1096292
+  },
   "vulture_droid_remodel": {
    "file": "assets/source/examples/vulture_droid_remodel.json.gz",
    "gzip_sha256": "2dcbcb5c4427b3615afaf3c1076a37c7a8ec8ec269ad7001f82b4d77ebf242f1",

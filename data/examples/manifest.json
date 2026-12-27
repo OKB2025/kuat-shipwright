@@ -1655,6 +1655,27 @@
     "craft": false
    }
   },
+  "vigil": {
+   "combat": {
+    "sha256": "86754875582f60daa888973e2f70348254fccd51503e6e4066fac6d4e533819f"
+   },
+   "design": {
+    "sha256": "803a69f19be791cc165bfdef24f90832355adfe2af0a6c86d50d0c67fdbb4fb7",
+    "jsonSha256": "6496cf764fec859e85840760cdf8b699c40fa146d0ab65ec040b3cbf5ad9c5b1",
+    "blueprintSha256": "880010f3103b44a62727fdf28ad4876ca3890c353d122f0336cf455849ec7f3c"
+   },
+   "prepared": {
+    "sha256": "52b0c233446044937d8a063037edef508974c40fbf4f50ad159fb6fe0b245e27",
+    "jsonSha256": "70e23c1495fc93ab317d239c8cd6be869597be1f8632a04981126ea8ad1b535a"
+   },
+   "listing": {
+    "name": "Vigil-class Corvette",
+    "faction": "empire",
+    "len": 255.271,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
   "vulture_droid_remodel": {
    "design": {
     "sha256": "154783c34a45ffdaf6db20b61d274354b886fff9f0e48c2e9793e793cccef745",
