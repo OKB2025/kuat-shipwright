@@ -3749,7 +3749,7 @@ let plannedSaves=null;
 function plannedSavesRefresh(){Store.list().then(r=>{plannedSaves=Array.isArray(r)?r:[];if(designUI.drawer&&designUI.layout==='planned')renderPanel();}).catch(()=>{plannedSaves=[];});}
 function plannedLoadHTML(){
  const air=C.normalizeAirWings(ship.plannedAir),ground=C.normalizeGroundForces(ship.plannedGround),L=S?.planned,W=S?.plannedAirWing,H=S?.plannedHousing,SQ=C.AIR_MAINT.squadron;
- const saveOpts=`<option value="">自分の設計を読み込む…</option>${(plannedSaves||[]).map(r=>`<option value="save:${esc(r.id)}">${esc(r.name||r.id)}</option>`).join('')}`;
+ const saveOpts=`<option value="">自分の設計を読み込む…</option>${savedFoldOptions(plannedSaves||[],r=>`<option value="save:${esc(r.id)}">${esc(r.name||r.id)}</option>`,[])}`;
  const dimsHTML=(key,d,locked)=>['全長','幅','高さ'].map((label,i)=>`<label>${label} <input type="number" min="0.1" step="0.1" value="${+(+(d?.[i]??0)).toFixed(2)}" data-planned-dim="${key}:${i}" aria-label="${label}"${locked?' disabled':''}> m</label>`).join(' ');
  // the row's other figures (seats, fuel, gas, rounds by class): an empty box keeps the loaded design's figure, or none
  const specFields=[['seats','座席',1,'名'],['fuelM3','燃料（満タン）',.01,'m³'],['fuelT','燃料（満タン）',.01,'t'],['gasM3','レーザーガス（満タン）',.01,'m³'],['missiles','ミサイル（1 回）',1,'発'],['bombs','爆弾（1 回）',1,'発'],['torpedoes','魚雷（1 回）',1,'発']];
@@ -3758,10 +3758,10 @@ function plannedLoadHTML(){
   return `<details class="planned-spec"${r.spec&&Object.keys(r.spec).some(k=>k!=='massT')?' open':''}><summary>この規模の数値</summary>${specFields.map(([k,label,step,unit])=>`<label>${label} <input type="number" min="0" step="${step}" value="${o[k]??''}" placeholder="${b[k]==null?'不明':num(b[k],step<1?2:0)}" data-planned-spec="${r.id}:${k}" aria-label="${label}"> ${unit}</label>`).join(' ')} ${flags}<p class="note">空欄は読み込んだ設計の値を使います（設計がなければ不明）。シールド・ハイパードライブは整備要員の数に使います。</p></details>`;};
  const airRows=air.map(r=>{const b=specBase(r),sq=Math.ceil(r.count/SQ),dims=r.dims||C.airWingDims?.(r);return `<li class="planned-row"><p><input type="text" value="${esc(r.name)}" data-planned-name="air:${r.id}" aria-label="名前" maxlength="60">${r.design?` <small>設計「${esc(r.design.name||'')}」</small>${r.kind==='ship'/* a carried ship is its design (physics review 2026-12-17) */?'':` <button type="button" class="btn sm ghost" data-planned-unload="air:${r.id}">設計を外す</button>`}`:''} <button type="button" class="btn sm ghost" data-planned-del="air:${r.id}" aria-label="削除">×</button></p>
   <p>${r.kind==='ship'?`<span>${dims?dims.map(v=>num(v,1)).join(' × ')+' m':''}</span>`:dimsHTML('air:'+r.id,dims,!!r.design)} ${r.kind==='ship'/* physics review 2026-12-17: a carried ship of an old save has no squadrons and its figures are its design's */?` · <small>${num(r.count)} 隻</small>`:` · <label>質量 <input type="number" min="0" step="0.1" value="${r.spec?.massT??''}" placeholder="${b.massT==null?'不明':num(b.massT,2)}" data-planned-spec="${r.id}:massT" aria-label="質量"> t</label> · <label>中隊 <input type="number" min="0" step="1" value="${sq}" data-planned-squad="${r.id}" aria-label="中隊数"> 個</label> <small>（1 中隊 ${num(SQ)} 機 · ${num(r.count)} 機）</small>`}</p>
-  <p><select data-planned-load="air:${r.id}" aria-label="自分の設計を読み込む">${saveOpts}</select></p>${specHTML(r)}</li>`;}).join('');
+  <p>${foldPick(`<select data-planned-load="air:${r.id}" aria-label="自分の設計を読み込む">${saveOpts}</select>`)}</p>${specHTML(r)}</li>`;}).join('');
  const PS=C.plannedStoresOf(ship),storeFields=[['fuelSorties','艦載機の燃料','回分（満タン）'],['gasSorties','レーザーガス','回分（満タン）'],['missileSorties','ミサイル','回分'],['bombSorties','爆弾','回分'],['torpedoSorties','魚雷','回分'],['groundDays','地上部隊の物資','日分'],['roundM3','予備弾 1 発の容積','m³'],['roundT','予備弾 1 発の質量','t']],std={...C.PLANNED_STORES,roundM3:C.SPARE_ROUND?.volumeM3??3,roundT:C.SPARE_ROUND?.massT??1.5},own=ship.plannedStores||{};
  const storesHTML=`<details class="planned-stores"${PS.custom.length?' open':''}><summary>補給の量${PS.custom.length?'（変更あり）':''}</summary>${storeFields.map(([k,label,unit])=>`<label>${label} <input type="number" min="0" step="${/^round/.test(k)?.1:1}" value="${own[k]??''}" placeholder="${num(std[k],/^round/.test(k)?1:0)}" data-planned-store="${k}" aria-label="${label}"> ${unit}</label>`).join(' ')}<p class="note">出撃の回数は満タン何回分かです（機体が積んでいる 1 回分とは別に艦に積みます）。空欄は標準の値です。</p></details>`;
- const heavyRows=r=>(r.heavy||[]).map((h,k)=>`<li><input type="text" value="${esc(h.name)}" data-planned-heavy-name="${r.id}:${k}" aria-label="車両の名前" maxlength="60">${h.design?` <small>設計「${esc(h.design.name||'')}」</small> <button type="button" class="btn sm ghost" data-planned-unload="heavy:${r.id}:${k}">設計を外す</button>`:''}<br>${dimsHTML('heavy:'+r.id+':'+k,h.dims,!!h.design)} · <label>質量 <input type="number" min="0" step="0.1" value="${h.massT??''}" placeholder="不明" data-planned-heavy-mass="${r.id}:${k}" aria-label="車両の質量"${h.design?' disabled':''}> t</label> · <label><input type="number" min="0" step="1" value="${h.count}" data-planned-heavy-count="${r.id}:${k}" aria-label="台数"> 両</label> <select data-planned-load="heavy:${r.id}:${k}" aria-label="自分の設計を読み込む">${saveOpts}</select> <button type="button" class="btn sm ghost" data-planned-heavy-del="${r.id}:${k}" aria-label="削除">×</button></li>`).join('');
+ const heavyRows=r=>(r.heavy||[]).map((h,k)=>`<li><input type="text" value="${esc(h.name)}" data-planned-heavy-name="${r.id}:${k}" aria-label="車両の名前" maxlength="60">${h.design?` <small>設計「${esc(h.design.name||'')}」</small> <button type="button" class="btn sm ghost" data-planned-unload="heavy:${r.id}:${k}">設計を外す</button>`:''}<br>${dimsHTML('heavy:'+r.id+':'+k,h.dims,!!h.design)} · <label>質量 <input type="number" min="0" step="0.1" value="${h.massT??''}" placeholder="不明" data-planned-heavy-mass="${r.id}:${k}" aria-label="車両の質量"${h.design?' disabled':''}> t</label> · <label><input type="number" min="0" step="1" value="${h.count}" data-planned-heavy-count="${r.id}:${k}" aria-label="台数"> 両</label> ${foldPick(`<select data-planned-load="heavy:${r.id}:${k}" aria-label="自分の設計を読み込む">${saveOpts}</select>`)} <button type="button" class="btn sm ghost" data-planned-heavy-del="${r.id}:${k}" aria-label="削除">×</button></li>`).join('');
  const groundRows=ground.map(r=>`<li class="planned-row"><p><input type="text" value="${esc(r.name)}" data-planned-name="ground:${r.id}" aria-label="部隊の名前" maxlength="60"> <select data-planned-ground-kind="${r.id}">${['troops','droids'].map(k=>`<option value="${k}"${k===r.kind?' selected':''}>${esc(C.GROUND_KINDS[k].name)}</option>`).join('')}</select> <input type="number" min="0" step="1" value="${r.count}" data-planned-ground-count="${r.id}" aria-label="数"> ${esc(C.GROUND_KINDS[r.kind].unit)} <button type="button" class="btn sm ghost" data-planned-del="ground:${r.id}" aria-label="削除">×</button></p>
   <p><b>重装備</b></p><ul class="ilist planned-heavy">${heavyRows(r)||'<li class="note">なし</li>'}</ul><p><button type="button" class="btn sm" data-planned-heavy-add="${r.id}">重装備を追加</button></p></li>`).join('');
  let h=`<div class="pgroup blueprint-card planned-load"><h4>想定搭載</h4><p class="note">設計の確認に使う想定の搭載です。載せる航空機は規模（全長・幅・高さ・質量・中隊数）で入れ、自分の保存した設計を読み込ませることもできます。格納区画・居住区画・兵員の空き・貯蔵区画が足りるかを確かめ、満載時の質量・加速・航続を出します。兵員・ドロイドの居住区画は、甲板で区画化した設計では格納庫の近くに実際に作り、艦の兵員の空きになります。実際に積むのは「編成」画面で、そこでの既定値がこの想定搭載です。</p>`;
@@ -4461,12 +4461,14 @@ function prepareSavedCombat(design) {
   if (typeof YardEngineClient === 'undefined' || !design) return [];
   return [false, true].map(trial => YardEngineClient.request('fleet', {design, trial, prepareOnly: true}).catch(() => null));
 }
+// A craft's or a vehicle's class as the design screen names it: S.cls goes by the hull alone, so a small walker and a long shuttle were saved as スターファイター.
+function savedCraftClass(cls, len) { return (S.cls.roleText || S.cls.role) + '／' + (C.shipClassFor?.(len, cls)?.name || S.cls.name); }
 async function completePendingSave() {
   const p = pendingSave; if (!p || !ship || !S) return false;
   if (ship.saveId !== p.id || eng.gen !== p.gen) { if (ship.saveId !== p.id || eng.gen > p.gen) pendingSave = null; return false; }
   if (eng.statsGen !== p.gen || eng.adoptedGen !== p.gen || C.placementDraftStatus?.(ship)?.ready === false) return false;
   pendingSave = null;
-  const rec = {...p.rec, cls: (S.cls.roleText || S.cls.role) + '／' + S.cls.name, len: Math.round(S.hullLen)}; delete rec.provisional;
+  const rec = {...p.rec, cls: (S.cls.roleText || S.cls.role) + '／' + S.cls.name, len: Math.round(S.hullLen)}; rec.classId = ship.shipClass === 'vehicle' ? 'vehicle' : C.shipClassFor?.(rec.len, ship.shipClass)?.id; if (S.cls.craft || rec.classId === 'vehicle') rec.cls = savedCraftClass(ship.shipClass, rec.len); delete rec.provisional;
   try { await Store.save(rec); if (!$('#sheet').hidden) renderSaves(); } catch (e) { console.warn('saved design not finished', e?.message); }
   prepareSavedCombat(p.design);
   return true;
@@ -4482,7 +4484,9 @@ async function saveCurrent() {
     const design = typeof designUISavedDesign==='function'?designUISavedDesign():C.serialize(ship), id = ship.saveId;
     const stage=C.placementDraftStatus?.(ship),provisional=!S||stage?.ready===false||eng.adoptedGen<eng.gen||eng.statsGen<eng.gen;
     // (faction: its 所属陣営, read by the fleet screens without unpacking the design; FACTION-001)
-    const rec = {id, kind: 'ship', name: design.name, savedAt: Date.now(), cls: provisional?(stage?.failed?.length?'計算失敗':'計算中'):(S.cls.roleText || S.cls.role) + '／' + S.cls.name, len: Math.round(provisional?(typeof autosaveShipLength==='function'?autosaveShipLength():design.designEnvelope?.L??design.hull?.L??0):S.hullLen), faction: design.faction || 'any',...(provisional?{provisional:true}:{})};
+    const rec = {id, kind: 'ship', name: design.name, savedAt: Date.now(), cls: provisional?(stage?.failed?.length?'計算失敗':'計算中'):(S.cls.roleText || S.cls.role) + '／' + S.cls.name, len: Math.round(provisional?(typeof autosaveShipLength==='function'?autosaveShipLength():design.designEnvelope?.L??design.hull?.L??0):S.hullLen), faction: design.faction || 'any', ...(provisional?{provisional:true}:{})};
+    rec.classId = design.shipClass === 'vehicle' ? 'vehicle' : C.shipClassFor?.(rec.len, design.shipClass)?.id;// the class it is listed by, from the length already here: saving measures no geometry
+    if (!provisional && (S.cls.craft || rec.classId === 'vehicle')) rec.cls = savedCraftClass(design.shipClass, rec.len);
     const data = await pack(design);
     if (data.length > 2000000) throw new Error('設計が大きすぎて保存できません。書き出しを使ってください。');
     const where = await Store.save({...rec, data});
@@ -4499,17 +4503,22 @@ async function saveCurrent() {
   finally { savingCurrent = false; btn.disabled = false; }
 }
 let delConfirm = null;
+function renderRefGrid() {
+  const g = $('#refGrid'); if (!g) return;
+  g.innerHTML = foldHTML('examples', foldRows(exampleRows(e => `<button type="button" class="btn" data-reference="${e.key}"${exampleNow(e.key) ? ' aria-current="true"' : ''}>${esc(e.name)}<small>${esc(exampleLine(e))}</small></button>`))) || '<p class="muted">配置見本はまだありません。</p>'/* 2026-12-05 (user「作例は再生成しない。全て空にする。こっちからJSONで渡す」): the catalogue is empty until the user's designs come in */;
+}
 async function renderSaves() {
   const box = $('#saves'); if (!box) return;
   const where = Store.db ? 'アカウントに保存（どの端末からでも開けます）' : 'この端末のブラウザに保存';
   $('#saveWhere').textContent = Store.ready ? where : '保存先を確認中…';
   let list = [];
-  try { list = await Store.list(); } catch (e) { box.innerHTML = '<li class="muted">一覧を読めませんでした。</li>'; return; }
-  box.innerHTML = list.length ? list.map(r => `<li><div><b>${esc(r.name)}</b><span>${esc(classWord(r.cls))}・${fLen(r.len || 0)}・${new Date(r.savedAt).toLocaleString(I18N?.locale||'ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</span></div><button type="button" class="btn sm" data-load="${esc(r.id)}">開く</button><button type="button" class="btn sm ghost" data-del="${esc(r.id)}">${delConfirm === r.id ? '本当に削除' : '削除'}</button></li>`).join('') : '<li class="muted">保存した設計はまだありません。</li>';
+  try { list = await savedKindsReady(await Store.list()); } catch (e) { box.innerHTML = '<p class="muted">一覧を読めませんでした。</p>'; return; }
+  box.innerHTML = list.length ? savedFoldHTML(list, r => `<li${savedNow(r) ? ' aria-current="true"' : ''}><div><b>${esc(r.name)}</b><span>${esc(savedClassText(r))}・${fLen(r.len || 0)}・${new Date(r.savedAt).toLocaleString(I18N?.locale||'ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</span></div><button type="button" class="btn sm" data-load="${esc(r.id)}">開く</button><button type="button" class="btn sm ghost" data-del="${esc(r.id)}">${delConfirm === r.id ? '本当に削除' : '削除'}</button></li>`, savedNow) : '<p class="muted">保存した設計はまだありません。</p>';
+  renderRefGrid();
   const exBox = $('#exampleSaves'); if (!exBox) return;
   const examples = (await LocalExamples.list()).sort((a, b) => (a.len || 0) - (b.len || 0)), total = LocalExamples.rows().length;
   const note = $('#exampleWhere'); if (note) note.textContent = `この端末に保存済み ${examples.length} / ${total}${LocalExamples.seeding ? '（取得中）' : ''}`;
-  exBox.innerHTML = examples.length ? examples.map(r => `<li><div><b>${esc(r.name)}</b><span>${esc(classWord(r.cls))}・${fLen(r.len || 0)}・${esc(r.side || '')}</span></div><button type="button" class="btn sm" data-exopen="${esc(r.key)}">開く</button><button type="button" class="btn sm ghost" data-excopy="${esc(r.key)}">複製して保存</button></li>`).join('') : '<li class="muted">作例はまだこの端末にありません。取得が終わると並びます。</li>';
+  exBox.innerHTML = examples.length ? foldHTML('examples', foldRows(examples.map(r => ({kind: exampleOf(r.key)?.kind || 'ship', faction: r.faction || 'any', name: r.name, on: exampleNow(r.key), html: `<li${exampleNow(r.key) ? ' aria-current="true"' : ''}><div><b>${esc(r.name)}</b><span>${esc(classWord(r.cls))}・${fLen(r.len || 0)}・${esc(r.side || '')}</span></div><button type="button" class="btn sm" data-exopen="${esc(r.key)}">開く</button><button type="button" class="btn sm ghost" data-excopy="${esc(r.key)}">複製して保存</button></li>`}))), h => `<ul class="saves">${h}</ul>`) : '<p class="muted">作例はまだこの端末にありません。取得が終わると並びます。</p>';
 }
 const SAVE_CONVERSION_FLAGS = ['consolidatedParts', 'retiredCells', 'retiredHabitats', '_plannedMigrated', 'retiredZoneBoxes', 'retiredCraftRows', 'deckMigration', 'retiredRooms', 'vehicleBays', 'troopBays'];
 async function loadSaved(id) {
@@ -6389,9 +6398,9 @@ function collectSources() {
 function start(hot) {
   $('#tabs').innerHTML = TABS.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="false" class="tab-${k}">${l}</button>`).join('');
   $('#newHulls').innerHTML = Object.entries(C.HULLS).map(([k, v]) => `<button type="button" class="hullcard" data-newhull="${k}">${silhouette(v)}<span>${v.name}</span></button>`).join('');
-  $('#refGrid').innerHTML = [...exampleList(false), ...exampleList(true), ...exampleList('vehicle')].map(e => `<button class="btn" data-reference="${e.key}">${esc(e.name)}<small>${esc(e.side)} · ${esc(exampleLine(e))}</small></button>`).join('') || '<p class="muted">配置見本はまだありません。</p>'/* 2026-12-05 (user「作例は再生成しない。全て空にする。こっちからJSONで渡す」): the catalogue is empty until the user's designs come in */;
+  renderRefGrid();
   restoreRenderer(false,false);bindRendering();
-  bindDesignUI();bind();bindEngineering();bindWing();bindRealism();bindReference();bindAviation();bindFleet();bindSurface();bindPlanCuts();bindLayout();bindZones();bindSolidCuts();bindVertexEdit();bindUserParts();bindImport();bindTitle();bindTutorial();bindTrial();bindMulti();bindEdit();bindInspBar();bindDockToggle();bindShot();bindVoyage();bindRail();bindPalette();bindPlacementRepeat();bindSound();bindMotion();
+  bindDesignUI();bind();bindEngineering();bindWing();bindRealism();bindReference();bindAviation();bindFleet();bindSurface();bindPlanCuts();bindLayout();bindZones();bindSolidCuts();bindVertexEdit();bindUserParts();bindImport();bindTitle();bindFolds();bindTutorial();bindTrial();bindMulti();bindEdit();bindInspBar();bindDockToggle();bindShot();bindVoyage();bindRail();bindPalette();bindPlacementRepeat();bindSound();bindMotion();
   if (hot && hot.ui) { for (const k of ['tab', 'part', 'partTool', 'mirror', 'view', 'coded', 'fit', 'equipmentId', 'group', 'ped', 'batteryCaliber', 'batteryGuns']) if (hot.ui[k] != null) st[k] = hot.ui[k]; }
   st.fit=C.canonicalWeaponKind?.(st.fit)||st.fit;
   if(!Object.hasOwn(C.EQUIPMENT,st.equipmentId))st.equipmentId=null;
@@ -6452,7 +6461,7 @@ function start(hot) {
 // length, class, craft — taken from each design file when the files are made), not from a table in Core or here. Its purpose
 // line is the class.
 const EXAMPLES = Object.entries((typeof YardFleetData !== 'undefined' && YardFleetData.blueprints) || {}).filter(([, b]) => b?.listing).map(([key, {listing: l}]) => ({
-  key, name: l.name || key, len: +l.len || 0, side: C.DESIGN_FACTIONS[l.faction] || C.DESIGN_FACTIONS.any, faction: l.faction || 'any', craft: !!l.craft, vehicle: !!l.vehicle/* 2026-12-26 a design started as a vehicle (AT-AT, AT-ST) */,
+  key, kind: l.vehicle ? 'ground' : !l.craft ? 'ship' : /^小型艇/.test(l.cls) ? 'shuttle' : 'fighter'/* DESIGN_KINDS, by the class its design was started as, like a saved design's */, name: l.name || key, len: +l.len || 0, side: C.DESIGN_FACTIONS[l.faction] || C.DESIGN_FACTIONS.any, faction: l.faction || 'any', craft: !!l.craft, vehicle: !!l.vehicle/* 2026-12-26 a design started as a vehicle (AT-AT, AT-ST) */,
   purpose: l.cls || ''}));
 // v21 Example craft (starfighters, small craft) are listed apart from the ships, once craft are open in the designer.
 const exampleList = craft => EXAMPLES.filter(e => craft === 'vehicle' ? e.vehicle : !e.vehicle && !!e.craft === craft && (!craft || CRAFT_OPEN));
@@ -6460,6 +6469,62 @@ const examplePurpose = (key, fallback = '') => EXAMPLES.find(e => e.key === key)
 // 2026-12-26 a class kept in a saved list before the Star Wars terms (docs/star-wars-terms-2026-12-26.md) reads as today's; the record stays as it is.
 function classWord(cls) { return String(cls || '').replace(/(^|／)巡洋戦艦$/, '$1バトルクルーザー'); }
 const exampleLine = e => `${fLen(e.len)} · ${e.purpose}`;
+// ---------- folded design lists ----------
+// 2026-12-27 (user「設計が増えてきたので、種別や陣営ごとに畳んで」): every list of designs folds by kind, then by faction. Nothing is listed by hand: an example's
+// kind and faction are what its own file says (the class it was started as, its 所属陣営), so a design
+// added later goes under its heading by itself. A vehicle two armies used is under the faction written in its design; a repainted copy is a design of its own.
+const DESIGN_KINDS = {ship: '艦艇', fighter: 'スターファイター', shuttle: 'シャトル・輸送艇', ground: '地上兵器'}, FOLD_FACTIONS = ['empire', 'republic', 'cis', 'rebel'];
+const FOLD_SMALL = 8;// a list up to this long starts open
+const foldFaction = f => C.DESIGN_FACTIONS[f] || (typeof R !== 'undefined' && R.FACTIONS?.[f] ? voyFacName(f) : C.DESIGN_FACTIONS.any);// a faction of the player's own by its name
+const ownFaction = n => typeof R !== 'undefined' && Object.entries(R.FACTIONS || {}).some(([k, f]) => f.custom && voyFacName(k) === n) ? ' data-l10n-skip' : '';// a name the player typed is not translated
+const kindOfClass = id => ({vehicle: 'ground', starfighter: 'fighter', smallcraft: 'shuttle'})[id] || 'ship';
+const exampleOf = key => EXAMPLES.find(e => e.key === key);
+// A saved design's record keeps the class it had when it was saved (classId). A record of before is told by its class; the class of a small ground vehicle
+// read スターファイター, so such a record is opened once to see (savedKindsReady; the record itself is left as it is).
+const savedKindSeen = new Map(), savedKindKey = r => r.id + '@' + r.savedAt, savedKindUnsure = r => !r.classId && !r.example && /スターファイター$/.test(r.cls || '');
+const savedKind = r => r.classId ? kindOfClass(r.classId) : exampleOf(r.example)?.kind || savedKindSeen.get(savedKindKey(r)) || (/車両$/.test(r.cls || '') ? 'ground' : /スターファイター$/.test(r.cls || '') ? 'fighter' : /小型艇/.test(r.cls || '') ? 'shuttle' : 'ship');
+// (its class as the lists read it, records from before 2026-12-27 too)
+const savedClassText = r => { const k = savedKind(r), t = classWord(r.cls); return k === 'ground' || k === 'shuttle' ? t.replace(/スターファイター$/, k === 'ground' ? '車両' : '小型艇（シャトル・揚陸艇）') : t; };
+let savedIds = new Set();// the saves as last listed: every opened design has a saveId, only these are saved
+async function savedKindsReady(list) { savedIds = new Set(list.map(r => r.id)); for (const r of list) if (savedKindUnsure(r) && !savedKindSeen.has(savedKindKey(r))) { let k = 'fighter'; try { k = kindOfClass((await unpack(r.data)).shipClass); } catch (e) { /* an unreadable record stays listed by its class */ } savedKindSeen.set(savedKindKey(r), k === 'ship' ? 'fighter' : k); } return list; }
+// rows {kind, faction, html, on} → the same rows by kind and faction with their headings (path): the kind is left out of a list that holds one kind alone. first: this faction leads.
+// lead: a heading over them all, with kind and faction joined under it, so no list goes deeper than two.
+function foldRows(rows, {first = null, lead = []} = {}) {
+  const kinds = Object.keys(DESIGN_KINDS), fac = f => f === first ? -1 : FOLD_FACTIONS.includes(f) ? FOLD_FACTIONS.indexOf(f) : Object.hasOwn(C.DESIGN_FACTIONS, f) ? 99 : 50, one = new Set(rows.map(r => r.kind)).size < 2;
+  return rows.map((r, i) => ({r, i})).sort((a, b) => kinds.indexOf(a.r.kind) - kinds.indexOf(b.r.kind) || fac(a.r.faction) - fac(b.r.faction) || (a.r.faction < b.r.faction ? -1 : a.r.faction > b.r.faction ? 1 : 0) || a.i - b.i)
+    .map(({r}) => ({...r, path: ((k, f) => lead.length ? [...lead, k ? k + ' · ' + f : f] : k ? [k, f] : [f])(one ? '' : DESIGN_KINDS[r.kind], foldFaction(r.faction))}));
+}
+const savedRows = (list, html, on = () => false) => list.map(r => ({kind: savedKind(r), faction: r.faction || 'any', html: html(r), on: on(r), name: r.name, own: true}));
+// What the player opened and closed is kept on this device, one record for all lists.
+let foldState = null;
+const foldStates = () => { if (!foldState) { try { foldState = JSON.parse(LS.get('yard.folds1') || '{}'); } catch (e) { /* damaged: start again */ } if (!foldState || typeof foldState !== 'object' || Array.isArray(foldState)) foldState = {}; } return foldState; };
+function foldRemember(key, open) { foldStates()[key] = open ? 1 : 0; LS.set('yard.folds1', JSON.stringify(foldState)); }
+// The folded list. A heading shows its count and, while closed, the design in it that is chosen (on). It starts closed, unless the list is short or holds the
+// chosen design; what the player last did with it wins. A heading with one sub-heading takes it in, and a short list under one heading alone is shown plain.
+function foldHTML(id, rows, wrap = h => `<div class="ref-grid">${h}</div>`, {find = false} = {}) {
+  const small = rows.length <= FOLD_SMALL, saved = foldStates(), plain = list => wrap(list.map(r => r.html).join(''));
+  const level = (list, d, key) => {
+    const groups = new Map(); for (const r of list) { const k = r.path?.[d]; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
+    if (!d && groups.size === 1 && small && list.every(r => r.path.length <= 1 || r.path.join() === list[0].path.join())) return plain(list);
+    return [...groups].map(([name, g]) => {
+      if (name === undefined) return plain(g);
+      const sub = [...new Set(g.map(r => r.path[d + 1]))], lone = sub.length === 1 && sub[0] !== undefined, k = key + '/' + name, on = g.filter(r => r.on);
+      const open = find && on.length ? true : Object.hasOwn(saved, k) ? !!saved[k] : small || on.length > 0;
+      return `<details class="dfold"${open ? ' open' : ''}><summary data-fold="${esc(k)}"><b${ownFaction(name)}>${esc(name)}</b>${lone ? `<small${ownFaction(sub[0])}>${esc(sub[0])}</small>` : ''}${on.length ? `<span class="fold-on"><i>選択中</i><span${on[0].own ? ' data-l10n-skip' : ''}>${on.length > 1 ? on.length : esc(on[0].name || '')}</span></span>` : ''}<span class="fold-n">${g.length}</span></summary><div class="fold-in">${sub.length === 1 ? plain(g) : level(g, d + 1, k)}</div></details>`;
+    }).join('');
+  };
+  return rows.length ? level(rows, 0, id) : '';
+}
+const savedFoldHTML = (list, li, on) => foldHTML('saved', foldRows(savedRows(list, li, on)), h => `<ul class="saves">${h}</ul>`);
+const savedNow = r => !!ship && ship.saveId === r.id, exampleNow = key => !!ship && !savedIds.has(ship.saveId) && ship.name === exampleOf(key)?.name/* a design's reference is not its key: Tector's is imperial */;
+const exampleRows = html => EXAMPLES.filter(e => !e.craft || CRAFT_OPEN).map(e => ({kind: e.kind, faction: e.faction, name: e.name, on: exampleNow(e.key), html: html(e)}));
+// The same headings in a drop-down: a flat <optgroup> per heading, its path kept for the folded list that opens in place of the browser's own (foldPick).
+function foldOptions(rows) {
+  const out = new Map(); for (const r of rows) { const k = r.path.join(' · '); if (!out.has(k)) out.set(k, {path: r.path, html: ''}); out.get(k).html += r.html; }
+  return [...out].map(([k, g]) => `<optgroup label="${esc(k)}"${ownFaction(k)} data-fold-path="${esc(JSON.stringify(g.path))}">${g.html}</optgroup>`).join('');
+}
+function savedFoldOptions(list, option, lead) { const rows = foldRows(savedRows(list, option), {lead}); return foldOptions(new Set(rows.map(r => r.path.join())).size === 1 && lead.length ? rows.map(r => ({...r, path: lead})) : rows); }
+const foldPick = select => `<span class="fold-pick">${select}<button type="button" class="fold-hit" data-fold-hit tabindex="-1" aria-hidden="true"></button></span>`;
 const titleState = {mode: 'top', panel: null, cls: 'destroyer', hull: 'wedge', zoning: 'decks'/* 2026-12-22 with zones or without: the designer's pick for a design of any size */, L: 1600, W: 785, H: 262, name: '新設計艦'};
 // 2026-12-22 #178 (user「車両設計はメニューで作り大きさも300メートルくらいはありにする」): the ship's and the vehicle's start values are kept apart and swapped with the panel.
 const TITLE_FIELDS = ['cls', 'hull', 'zoning', 'L', 'W', 'H', 'name'], titleOther = {cls: 'vehicle', hull: 'block', zoning: 'parts'/* 2026-12-23 #199 (user「車両作成では甲板は基本なしで」) */, L: 9.75, W: 6.1, H: 4.3, name: '新設計車両', body: 'raised'};
@@ -6556,12 +6621,12 @@ function titleNewHTML() {
   <button type="button" class="btn primary tgo" data-title-start>${veh ? 'この車体で設計を始める' : 'この船体で設計を始める'}</button>`;
 }
 function titleLoadHTML() {
-  const grid = list => [...new Set(list.map(e => e.side))].map(side => `<p class="eyebrow">${esc(side)}</p><div class="ref-grid">${list.filter(e => e.side === side).map(e => `<button type="button" class="btn" data-title-example="${e.key}">${esc(e.name)}<small>${esc(exampleLine(e))}</small></button>`).join('')}</div>`).join(''), crafts = exampleList(true), vehicles = exampleList('vehicle');
+  const list = foldHTML('examples', foldRows(exampleRows(e => `<button type="button" class="btn" data-title-example="${e.key}"${exampleNow(e.key) ? ' aria-current="true"' : ''}>${esc(e.name)}<small>${esc(exampleLine(e))}</small></button>`)));
   return `<div class="tpanel-head"><h2>設計図を読み込む</h2><button type="button" class="btn ghost sm" data-title-back>戻る</button></div>
-  <h3>保存した設計</h3><ul class="saves" id="titleSaves"><li class="muted">一覧を確認中…</li></ul>
+  <h3>保存した設計</h3><div id="titleSaves"><p class="muted">一覧を確認中…</p></div>
   <h3>ファイル・文字列</h3><div class="iorow"><label class="btn file-btn">設計図ファイル（.json）を選ぶ<input type="file" data-title-file accept=".json,application/json"></label></div>
   <details class="trench-editor"><summary>設計図の文字列を貼り付ける</summary><textarea data-title-text spellcheck="false" aria-label="設計図の文字列"></textarea><button type="button" class="btn sm primary" data-title-import>この文字列を読み込む</button></details>
-  <h3>配置見本</h3>${grid(exampleList(false)) || '<p class="muted">配置見本はまだありません。</p>'/* 2026-12-05 (user「作例は再生成しない。全て空にする。こっちからJSONで渡す」): the catalogue is empty until the user's designs come in */}${crafts.length ? `<h3>小型機の見本（スターファイター・小型艇）</h3>${grid(crafts)}` : ''}${vehicles.length ? `<h3>地上車両の見本</h3>${grid(vehicles)}` : ''}
+  <h3>配置見本</h3>${list || '<p class="muted">配置見本はまだありません。</p>'/* 2026-12-05 (user「作例は再生成しない。全て空にする。こっちからJSONで渡す」): the catalogue is empty until the user's designs come in */}
   ${EXAMPLES.length ? '<p class="note">見本は全区画を編集できます。大型艦は準備に時間がかかります。</p>' : ''}`;
 }
 // Patrol: one ship flown through a system — the design on the board, a saved
@@ -6572,28 +6637,28 @@ function patrolSave() { LS.set('yard.patrol1', JSON.stringify(patrolOpt)); }
 const PATROL_ESCORTS = 4;
 // v22 The patrol's system is picked on the 任務マップ; below the map: the escorts, then the flagship (which starts it).
 function titlePatrolBody() {
-  const ex = Object.values(YardFleetData?.designs || {}).filter(d => !C.exampleFleetHidden(d.key)), sides = [...new Set(ex.map(d => d.side))];
+  const ex = Object.values(YardFleetData?.designs || {}).filter(d => !C.exampleFleetHidden(d.key)).sort((a, b) => b.info.len - a.info.len);
   if (!SYSTEMS[patrolOpt.sys] || patrolOpt.sys === 'rts') patrolOpt.sys = 'kuat';patrolOpt.escorts = patrolOpt.escorts.filter(k => YardFleetData?.designs?.[k]);
   const esc1 = patrolOpt.escorts, count = k => esc1.filter(x => x === k).length, actual=ship?actualShipDimensions():null;
   return `<h3>随伴艦（AI）<small class="tp-count">${esc1.length} / ${PATROL_ESCORTS} 隻</small></h3><p class="note">旗艦の後方で隊形を組んで続き、ハイパースペースにも同行し、旗艦が狙う目標に援護射撃します。タップで追加、もう一度で外します（同じ艦を複数も可：右上の＋）。</p>
-  <div class="ref-grid tp-escorts">${sides.map(side => ex.filter(d => d.side === side).sort((a, b) => b.info.len - a.info.len).map(d => { const n = count(d.key); return `<button type="button" class="btn${n ? ' on' : ''}" data-patrol-esc="${esc(d.key)}" aria-pressed="${n > 0}">${esc(String(d.name).split('｜')[0])}${n > 1 ? ` ×${n}` : ''}<small>${fLen(d.info.len)}</small>${n ? `<i class="tp-plus" data-patrol-more="${esc(d.key)}" role="button" aria-label="もう1隻">＋</i>` : ''}</button>`; }).join('')).join('')}</div>
+  ${foldHTML('escort', foldRows(ex.map(d => { const n = count(d.key), name = String(d.name).split('｜')[0]; return {kind: exampleOf(d.key)?.kind || 'ship', faction: d.faction || 'any', name, on: n > 0, html: `<button type="button" class="btn${n ? ' on' : ''}" data-patrol-esc="${esc(d.key)}" aria-pressed="${n > 0}">${esc(name)}${n > 1 ? ` ×${n}` : ''}<small>${fLen(d.info.len)}</small>${n ? `<i class="tp-plus" data-patrol-more="${esc(d.key)}" role="button" aria-label="もう1隻">＋</i>` : ''}</button>`}; })), h => `<div class="ref-grid tp-escorts">${h}</div>`)}
   ${esc1.length ? '<button type="button" class="btn sm ghost" data-patrol-esc-clear>随伴艦をすべて外す</button>' : ''}
   <h3>旗艦を選んで出発</h3><p class="note">輸送船や貨物船などの民間船がハイパースペースから出入りし、惑星との間を行き来します（民間船は照準の対象外です）。ときおり敵対勢力の艦艇が出現して交戦になり、撃退すればパトロールを続けます。</p>
   ${ship ? `<h4>設計中の艦</h4><div class="ref-grid"><button type="button" class="btn" data-title-patrol="current">${esc(ship.name)}<small>${fLen(actual[0])} · ${esc(C.shipClassFor(actual[0],ship.shipClass).name)}</small></button></div>` : ''}
-  <h4>保存した設計</h4><div class="ref-grid" id="titlePatrolSaves"><p class="muted">一覧を確認中…</p></div>
-  <h4>作例</h4>${sides.map(side => `<p class="eyebrow">${esc(side)}</p><div class="ref-grid">${ex.filter(d => d.side === side).sort((a, b) => b.info.len - a.info.len).map(d => `<button type="button" class="btn" data-title-patrol="${esc(d.key)}">${esc(String(d.name).split('｜')[0])}<small>${fLen(d.info.len)} · ${esc(examplePurpose(d.key, d.cls || ''))}</small></button>`).join('')}</div>`).join('')}
+  <h4>保存した設計</h4><div id="titlePatrolSaves"><p class="muted">一覧を確認中…</p></div>
+  <h4>作例</h4>${foldHTML('flagship', foldRows(ex.map(d => ({kind: exampleOf(d.key)?.kind || 'ship', faction: d.faction || 'any', html: `<button type="button" class="btn" data-title-patrol="${esc(d.key)}">${esc(String(d.name).split('｜')[0])}<small>${fLen(d.info.len)} · ${esc(examplePurpose(d.key, d.cls || ''))}</small></button>`}))))}
   <p class="note">大型艦は準備に時間がかかります。</p>`;
 }
 async function renderTitlePatrolSaves() {
   const box = $('#titlePatrolSaves'); if (!box) return; let list = [];
-  try { list = await Store.list(); } catch (e) { box.innerHTML = '<p class="muted">一覧を読めませんでした。</p>'; return; }
-  box.innerHTML = list.length ? list.map(r => `<button type="button" class="btn" data-title-patrol="save:${esc(r.id)}">${esc(r.name)}<small>${fLen(r.len || 0)}</small></button>`).join('') : '<p class="muted">保存した設計はまだありません。</p>';
+  try { list = await savedKindsReady(await Store.list()); } catch (e) { box.innerHTML = '<p class="muted">一覧を読めませんでした。</p>'; return; }
+  box.innerHTML = list.length ? foldHTML('saved', foldRows(savedRows(list, r => `<button type="button" class="btn" data-title-patrol="save:${esc(r.id)}">${esc(r.name)}<small>${fLen(r.len || 0)}</small></button>`))) : '<p class="muted">保存した設計はまだありません。</p>';
 }
 async function renderTitleSaves() {
   const box = $('#titleSaves'); if (!box) return;
   let list = [];
-  try { list = await Store.list(); } catch (e) { box.innerHTML = '<li class="muted">一覧を読めませんでした。</li>'; return; }
-  box.innerHTML = list.length ? list.map(r => `<li><div><b>${esc(r.name)}</b><span>${esc(classWord(r.cls))}・${fLen(r.len || 0)}・${new Date(r.savedAt).toLocaleString(I18N?.locale||'ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</span></div><button type="button" class="btn sm" data-title-saved="${esc(r.id)}">開く</button></li>`).join('') : '<li class="muted">保存した設計はまだありません。</li>';
+  try { list = await savedKindsReady(await Store.list()); } catch (e) { box.innerHTML = '<p class="muted">一覧を読めませんでした。</p>'; return; }
+  box.innerHTML = list.length ? savedFoldHTML(list, r => `<li${savedNow(r) ? ' aria-current="true"' : ''}><div><b>${esc(r.name)}</b><span>${esc(savedClassText(r))}・${fLen(r.len || 0)}・${new Date(r.savedAt).toLocaleString(I18N?.locale||'ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</span></div><button type="button" class="btn sm" data-title-saved="${esc(r.id)}">開く</button></li>`, savedNow) : '<p class="muted">保存した設計はまだありません。</p>';
 }
 function titleStartNew() {
   const t = titleState, P = C.HULLS[t.hull] || C.HULLS.wedge;
@@ -6623,6 +6688,35 @@ function landscapeTry(force) {
     if (!document.fullscreenElement && fs) { const p = fs.call(de, {navigationUI: 'hide'}); if (p && p.then) p.then(lock, () => { lock(); }); else lock(); } else lock();
   } catch (e) { lock(); }
 }
+// The folded list in place of the browser's drop-down. The <select> stays: it holds the value, takes the keyboard, and gets its change event as before.
+function openFoldPick(sel) {
+  if (!sel || sel.disabled) return;
+  const find = sel.id ? '#' + CSS.escape(sel.id) : 'select' + Object.keys(sel.dataset).map(k => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(sel.getAttribute('data-' + k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())))}"]`).join(''), nth = [...document.querySelectorAll(find)].indexOf(sel);
+  const rows = [...sel.options].map((o, i) => { const g = o.closest('optgroup'); let path = []; if (g) { path = [g.label]; try { path = JSON.parse(g.dataset.foldPath || 'null') || path; } catch (e) { /* its label */ } } const on = o.selected && !!o.value; return {path, on, name: o.textContent, own: o.hasAttribute('data-l10n-skip'), html: `<button type="button" class="btn" data-fold-value="${i}"${on ? ' aria-current="true"' : ''}${o.disabled ? ' disabled' : ''}${o.hasAttribute('data-l10n-skip') ? ' data-l10n-skip' : ''}>${esc(o.textContent)}</button>`}; });
+  const label = sel.getAttribute('aria-label') || [...(sel.closest('label')?.childNodes || [])].find(n => n.nodeType === 3 && n.nodeValue.trim())?.nodeValue.trim() || sel.closest('label')?.querySelector('span')?.textContent || '設計を選ぶ';
+  $('#foldPick')?.remove();
+  const box = document.createElement('div'); box.id = 'foldPick'; box.className = 'fold-sheet';
+  box.innerHTML = `<div class="fold-back" data-fold-close></div><section role="dialog" aria-modal="true" tabindex="-1" aria-label="${esc(label)}"><div class="sheet-head"><h2>${esc(label)}</h2><button type="button" class="btn ghost sm" data-fold-close>閉じる</button></div><div class="fold-list">${foldHTML('pick', rows, undefined, {find: true})}</div></section>`;
+  const close = () => { box.remove(); if (window.matchMedia?.('(pointer: fine)').matches) (sel.isConnected ? sel : document.querySelectorAll(find)[nth])?.focus({preventScroll: true}); };/* on a phone a focused select would open the browser's own list */
+  for (const e of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keyup']) box.addEventListener(e, x => x.stopPropagation());
+  box.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); close(); } });
+  box.addEventListener('click', e => {
+    if (e.target.closest('[data-fold-close]')) { close(); return; }
+    const b = e.target.closest('[data-fold-value]'); if (!b) return;
+    const value = sel.options[+b.dataset.foldValue]?.value, now = sel.isConnected ? sel : document.querySelectorAll(find)[nth]/* the screen behind was drawn again meanwhile */; close();
+    if (!now || now.disabled || value === undefined || ![...now.options].some(o => o.value === value)) return;
+    if (now.value === value) return; now.value = value; now.dispatchEvent(new Event('change', {bubbles: true}));
+  });
+  document.body.append(box); box.querySelector('section').focus({preventScroll: true});
+  box.querySelector('[aria-current="true"]')?.scrollIntoView({block: 'center'});
+}
+function bindFolds() {
+  setTimeout(() => { Store.list().then(savedKindsReady).catch(() => {}); }, 4000);// the drop-downs list a saved design under the same heading as the screens do
+  document.addEventListener('click', e => {
+    const hit = e.target.closest?.('[data-fold-hit]'); if (hit) { e.preventDefault(); e.stopPropagation(); openFoldPick(hit.parentElement.querySelector('select')); return; }
+    const head = e.target.closest?.('summary[data-fold]'); if (head) foldRemember(head.dataset.fold, !head.parentElement.open);
+  }, true);
+}
 function bindTitle() {
   const t = $('#title'); if (!t) return;
   t.addEventListener('click', async e => {
@@ -6632,7 +6726,7 @@ function bindTitle() {
     if ('titleCredits' in d) { titleState.panel = 'credits'; renderTitle(); return; }
     if ('titleSound' in d) { titleState.panel = 'sound'; renderTitle(); return; }
     if ('titleBack' in d) { titleState.panel = null; renderTitle(); return; }
-    if (d.camp) { titleState.panel = titleState.panel === 'campaign' ? null : 'campaign'; renderTitle(); return; }
+    if (d.camp) { campTitleAct(d.camp, b); return; }
     if (d.titleMode) { titleState.mode = d.titleMode; titleState.panel = null; renderTitle(); setTimeout(() => t.querySelector(`[data-tgroup="${d.titleMode}"] .tmenu:not([disabled]):not(.tback)`)?.focus?.({preventScroll: true}), 20); return; }
     if (d.title === 'patrol' || d.title === 'mission' || d.title === 'fleetbattle') { missionMapOpen(d.title === 'patrol' ? 'patrol' : d.title === 'fleetbattle' ? 'fleet' : null); return; }
     if (d.mmMode) { mm.mode = d.mmMode === 'fleet' ? 'fleet' : 'patrol'; mmSave(); missionMapRender(); gmCenter('mission', mmSel()); return; }
@@ -10437,6 +10531,7 @@ function trialCamera(dt){
  const c=view.cam;c.frame=trial.camF;c.ortho=false;
  // Joining a battle: the view turns once toward the nearest enemy.
  if(trial.lookAt){const t=trial.lookAt;trial.lookAt=null;const d=tv.norm(tv.sub(spaceWorld(t),trial.P)),loc=trialApplyT(trial.camF,d);c.ph=Math.acos(C.clamp(-loc[1],-1,1));c.th=Math.atan2(-loc[2],-loc[0]);}
+ if(typeof camp!=='undefined'&&camp.fly){campCamera(c,dt);return;}/* PLAN-019 the shuttle's window */
  // From the cockpit the eye stays put and a drag turns the head: the orbit centre is put ahead of the eye.
  if(eye){c.r=TRIAL_EYE_R;c.ph=C.clamp(c.ph,.12,2.9);c.near=eye.near;c.far=Math.max(90000,trial.p.len*30);const s=Math.sin(c.ph);c.target=tv.sub(eye.pos,trialApply(trial.camF,[c.r*s*Math.cos(c.th),c.r*Math.cos(c.ph),c.r*s*Math.sin(c.th)]));return;}
  if(c.near){delete c.near;if(c.r===TRIAL_EYE_R&&trial.chaseR)c.r=trial.chaseR;}
@@ -11822,7 +11917,7 @@ function trialSpawnState(){return trial.spawn||(trial.spawn={source:'current',ro
 function trialSpawnHTML(){
  const S=trialSpawnState(),num=(k,label,max)=>`<label class="th-spawn-num"><span>${label}</span><input type="number" data-spawn-num="${k}" value="${S[k]}" min="${-max}" max="${max}" step="0.5" inputmode="decimal"><em>km</em></label>`;
  return `<div class="th-map-head"><b>艦を出す</b><button type="button" class="th-btn" data-trial-cmd="spawn-close">閉じる</button></div>
- <label class="th-spawn-row"><span>艦</span><select data-spawn-source aria-label="出す艦">${fleetOptions(true).replace(/ selected(?=>)/g,'').replace(`value="${String(S.source).replace(/"/g,'&quot;')}"`,m=>m+' selected')}</select></label>
+ <label class="th-spawn-row"><span>艦</span>${foldPick(`<select data-spawn-source aria-label="出す艦">${fleetOptions(true).replace(/ selected(?=>)/g,'').replace(`value="${String(S.source).replace(/"/g,'&quot;')}"`,m=>m+' selected')}</select>`)}</label>
  <div class="th-spawn-roles" role="group" aria-label="役割">${Object.entries(TRIAL_SPAWN.roles).map(([k,n])=>`<button type="button" class="th-btn" data-trial-cmd="spawn-role:${k}" aria-pressed="${S.role===k}">${n}</button>`).join('')}</div>
  <div class="th-spawn-pos">${num('f','前方',TRIAL_SPAWN.maxKm)}${num('r','右',TRIAL_SPAWN.maxKm)}${num('u','上',TRIAL_SPAWN.maxUpKm)}</div>
  <p class="th-map-note">位置は自艦から見た向き（負の値で後方・左・下）。${S.role==='foe'?'敵対：自艦と随伴艦を攻撃します。':S.role==='escort'?'随伴：自艦を護衛します（T で自由攻撃）。':'静止目標：動かず、撃ちません。'}</p>
@@ -12031,7 +12126,7 @@ const trialSlingName=m=>trial.asset?.design?.parts?.find(p=>p.id===m.clamp)?.lab
 function trialSlingHTML(){
  const S=trialSlingState(),M=trialSlingClamps();if(!M.some(m=>String(m.clamp)===String(S.at)))S.at='all'/* another ship's */;const l=trialSlingHeld(),q=trialSlingLimit(),t=l.reduce((n,u)=>n+C.unitTonnes(u),0),acc=trial.p.accel,to=(b,v)=>b.replace(/ selected(?=>)/g,'').replace(`value="${String(v).replace(/"/g,'&quot;')}"`,m=>m+' selected');
  return `<div class="th-map-head"><b>吊り荷</b><button type="button" class="th-btn" data-trial-cmd="sling-close">閉じる</button></div>
- <label class="th-spawn-row"><span>吊るもの</span><select data-sling-source aria-label="吊る設計">${to(fleetOptions(true),S.source)}</select></label>
+ <label class="th-spawn-row"><span>吊るもの</span>${foldPick(`<select data-sling-source aria-label="吊る設計">${to(fleetOptions(true),S.source)}</select>`)}</label>
  <label class="th-spawn-row"><span>場所</span><select data-sling-at aria-label="使うクランプ">${to(`<option value="all">すべてのクランプ</option>${M.map(m=>`<option value="${m.clamp}">${esc(trialSlingName(m))}</option>`).join('')}`,S.at)}</select></label>
  <button type="button" class="th-btn th-spawn-go" data-trial-cmd="sling-hang" ${S.busy?'disabled':''}>${S.busy?'準備中…':'吊れるだけ吊る'}</button>
  ${M.map(m=>{const k=l.filter(u=>u.docked.hatch===m.clamp);return `<p class="th-map-note"><b>${esc(trialSlingName(m))}</b>：${k.length?`${esc(shipShort(k[0].p.name||k[0].name))} ×${k.length}`:'空き'}</p>`;}).join('')}
@@ -13587,13 +13682,13 @@ function fleetPowerHTML(u,editable){const o=u.order,combat=fleet.battle.combat,a
  <h5>射撃</h5><div class="chips">${Object.entries(C.VOLLEY.name).map(([k,n])=>`<button type="button" class="chip" data-fleet-volley="${k}" aria-pressed="${C.volleyMode(u)===k}" ${editable&&combat?'':'disabled'}>${n}</button>`).join('')}</div><p class="note">${C.volleyMode(u)==='salvo'?'斉射：同じ種類の砲がそろって撃ちます。装甲を貫けるかは1発ごとに決まるので、そろえて撃っても貫きやすくはなりません。待つぶん発射数はわずかに減り、合間は敵が射撃を受けません。':'連続射撃：各砲が装填しだい撃ち続けます。発射数がいちばん多く、敵を絶えず射撃下に置きます。'}</p></div>`;}
 // all: also the examples kept out of fleet building (user decision 2026-11-17「公試だけ出す」: the Death Star can be put out in a
 // trial, so its ship hangars can be used; fleet building and the strategic map still leave it out).
-function fleetOptions(all=false){return `<option value="current">現在の設計</option><optgroup label="作例">${Object.entries((typeof YardFleetData!=='undefined'&&YardFleetData.designs)||{}).filter(([k])=>all||!C.exampleFleetHidden(k)).map(([k,d])=>`<option value="${k}" ${fleet.source===k?'selected':''}>${esc(d.name)}</option>`).join('')}</optgroup>${fleet.saves.length?`<optgroup label="保存艦">${fleet.saves.map(r=>`<option value="save:${esc(r.id)}" ${fleet.source==='save:'+r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</optgroup>`:''}`;}
+function fleetOptions(all=false){return `<option value="current">現在の設計</option>${foldOptions(foldRows(Object.entries((typeof YardFleetData!=='undefined'&&YardFleetData.designs)||{}).filter(([k])=>all||!C.exampleFleetHidden(k)).map(([k,d])=>({kind:exampleOf(k)?.kind||'ship',faction:d.faction||'any',html:`<option value="${k}" ${fleet.source===k?'selected':''}>${esc(d.name)}</option>`}))))}${fleet.saves.length?savedFoldOptions(fleet.saves,r=>`<option value="save:${esc(r.id)}" ${fleet.source==='save:'+r.id?'selected':''}>${esc(r.name)}</option>`,['保存艦']):''}`;}
 function fleetRoster(){return `<div class="fleet-roster">${fleetDisplay().map(u=>`<button type="button" data-fleet-select="${u.id}" class="fleet-unit ${u.team?'enemy':''} ${fleet.selected===u.id?'selected':''} ${u.dead?'destroyed':''} ${u.out?'disabled':''}" aria-pressed="${u.id===fleet.selected}"><span class="fleet-side">${fleet.mode==='review'?'◆':u.team?'敵':u===fleetFlag()?'旗':'友'}</span><span><b>${esc(u.name)}</b><small>${fleet.mode==='review'?fLen(u.p.len)+' / '+u.p.power.toFixed(3)+' ISD':u.dead||u.out||C.fleetLossText(u)?fleetStatusText(u):u.team?'敵艦 · AI指揮':u===fleetFlag()?'旗艦 · 自ら操艦':'僚艦 · 出力 '+fleetPowerName(u)}</small><span class="fleet-bars"><i style="width:${Math.max(0,(u.hull??C.fleetIntegrity(u))*100)}%"></i></span></span>${fleet.mode!=='review'?`<em>${Math.round((u.hull??C.fleetIntegrity(u))*100)}%</em>`:''}</button>`).join('')||'<p class="note">艦を追加してください。</p>'}</div>`;}
 function fleetControlsHTML(){
  const review=fleet.mode==='review',b=fleet.battle,u=fleetSelected(),editable=fleetEditable()&&u&&!u.dead&&!u.out&&(review||u.team===0),lock=!fleetCanRefit(),busy=fleet.busy;
  let h=`<div class="fleet-heading"><span>${review?'FLEET REVIEW':'FLEET ACTION'}</span><h2>${review?'観閲式':'艦隊戦'}</h2><p>${review?'設計した艦を、同じ縮尺の宇宙に。':'旗艦を自ら操艦し、僚艦と敵艦隊は実空間で戦う。'}</p></div>`;
  if(!review){const flag=fleetFlag(),foes=fleetUnits().filter(x=>x.team===1).length,ready=!!flag&&foes>0&&!busy;h+=`<div class="fleet-space"><label>戦場<select data-fleet-setting="system">${Object.keys(Galaxy.REGIONS).map(r=>{const xs=Object.values(SYSTEMS).filter(x=>x.key!=='rts'&&x.region===r);return xs.length?`<optgroup label="${esc(Galaxy.REGIONS[r].name)}">${xs.map(x=>`<option value="${x.key}" ${fleet.system===x.key?'selected':''}>${esc(x.name)}${x.planet.ring?' · 造船リング':' · '+esc(x.short)}</option>`).join('')}</optgroup>`:'';}).join('')}</select></label><p class="fleet-flag"><span>旗艦</span><b>${flag?esc(flag.name):'友軍の艦を追加してください'}</b></p><button class="btn primary" data-fleet-action="space" ${ready?'':'disabled'}>旗艦で出撃</button><p class="note keep">${!flag?'友軍の艦を追加すると出撃できます。':!foes?'敵艦を1隻以上追加してください。':`旗艦を公試と同じ操作で操艦します。僚艦 ${fleetUnits().filter(x=>x.team===0).length-1} 隻と敵 ${foes} 隻はAIが戦い、敵は数秒後にハイパースペースから出現します。`}</p></div>`;}
- h+=`<details class="fleet-add" ${lock?'':'open'}><summary>艦隊編成 · ${fleetUnits().length} / 12 隻</summary><label>追加する設計<select id="fleetSource" ${lock||busy?'disabled':''}>${fleetOptions()}</select></label>${!review?`<div class="seg"><button type="button" data-fleet-team="0" aria-pressed="${fleet.team===0}">友軍</button><button type="button" data-fleet-team="1" aria-pressed="${fleet.team===1}">敵軍（AI）</button></div>`:''}<button class="btn" data-fleet-action="add" ${lock||busy?'disabled':''}>${busy?'艦を準備中…':'艦を追加'}</button>${lock?'<p class="note">編成を変えるときは「開始位置に戻す」を押してください。</p>':''}</details>`;
+ h+=`<details class="fleet-add" ${lock?'':'open'}><summary>艦隊編成 · ${fleetUnits().length} / 12 隻</summary><label>追加する設計${foldPick(`<select id="fleetSource" ${lock||busy?'disabled':''}>${fleetOptions()}</select>`)}</label>${!review?`<div class="seg"><button type="button" data-fleet-team="0" aria-pressed="${fleet.team===0}">友軍</button><button type="button" data-fleet-team="1" aria-pressed="${fleet.team===1}">敵軍（AI）</button></div>`:''}<button class="btn" data-fleet-action="add" ${lock||busy?'disabled':''}>${busy?'艦を準備中…':'艦を追加'}</button>${lock?'<p class="note">編成を変えるときは「開始位置に戻す」を押してください。</p>':''}</details>`;
  h+=fleetRoster();
  if(review)h+=`<div class="pgroup"><h4>隊列</h4><div class="chips">${[['line','横列'],['column','縦列'],['wedge','楔形'],['grid','整列']].map(([k,l])=>`<button class="chip" data-fleet-form="${k}" aria-pressed="${fleet.form===k}">${l}</button>`).join('')}</div><label class="fleet-range">艦間隔 <b>${fLen(fleet.gap)}</b><input aria-label="隊列の艦間隔" type="range" min="0" max="5000" step="100" value="${fleet.gap}" data-fleet-setting="gap"></label><p class="note">間隔は最大艦の長さ・幅に加算します。隊列を選び直すと個別配置を整列します。</p></div>`;
  if(!review)h+=`<p class="note fleet-rules">敵艦隊は約18 km前方に出現します。砲の射程は砲ごとに違い、砲身の長い砲ほど遠くまで届きます（ターボレーザーで約 8〜18 km、イオン砲で約 6〜8 km）。シールドは炉からの給電で再生します。砲は各砲塔の充電装置に蓄えた電力で撃ちます。シールドを抜けた砲火は1発ごとに装甲板に当たり、板が止めきれない弾は穴をあけて中へ進み、モジュールを壊して火災や誘爆を起こします。体積の半分を失った装甲板は破壊され、もう弾を止めません。全力で機動すると推進が炉の出力を奪い、ほとんど撃てません。戦闘中にハイパードライブで別の星系へ離脱できます。</p>`;
@@ -15673,8 +15768,8 @@ function voyDesignOptions(faction) {
  const mine = pool.filter(d => voyServes(d, faction)), order = Object.keys(by).filter(f => f !== faction);
  const opt = d => d.saveId ? `<option value="save:${esc(d.saveId)}" data-l10n-skip>${voySaveLabel(d.name, d.info.len, '自作')}</option>` : `<option value="${esc(d.key)}">${esc(voyShort(d.name))}（${fLen(d.info.len)}・${esc(examplePurpose(d.key, d.cls || ''))}）</option>`;
  const groups = (mine.length ? `<optgroup label="${esc(R.FACTIONS[faction]?.name || faction)}">${mine.map(opt).join('')}</optgroup>` : '') + order.map(f => `<optgroup label="${esc(R.FACTIONS[f]?.name || f)}">${by[f].map(opt).join('')}</optgroup>`).join('');
- const saves = (voy.saves || []).map(r => `<option value="save:${esc(r.id)}" data-l10n-skip>${voySaveLabel(r.name, r.len || 0, r.faction && r.faction !== 'any' && R.FACTIONS[r.faction] ? voyFacName(r.faction) : '')}</option>`).join('');
- return `${groups}${saves ? `<optgroup label="保存した設計">${saves}</optgroup>` : ''}${ship ? `<optgroup label="設計中の艦"><option value="current">${esc(ship.name)}（${fLen(actualShipDimensions()[0])}）</option></optgroup>` : ''}`;
+ const saves = savedFoldOptions(voy.saves || [], r => `<option value="save:${esc(r.id)}" data-l10n-skip>${voySaveLabel(r.name, r.len || 0, r.faction && r.faction !== 'any' && R.FACTIONS[r.faction] ? voyFacName(r.faction) : '')}</option>`, ['保存した設計']);
+ return `${groups}${saves}${ship ? `<optgroup label="設計中の艦"><option value="current">${esc(ship.name)}（${fLen(actualShipDimensions()[0])}）</option></optgroup>` : ''}`;
 }
 // v22 The battle areas, by region of the galaxy map (the two first ones under their own names).
 // v23 The theatres (戦域) of several systems first, by era, each opening with the two sides that fought there.
@@ -15736,7 +15831,7 @@ function voyTgHTML(s, ob, tg) {
     <button type="button" class="ve-orbat${st && st.short ? ' warn' : ''}" data-ob="air"><span>航空</span><b>${air.n ? `${num(air.n)} 機` : d?.info.slotCap || d?.info.hangarCap ? '未搭載' : '—'}${sh.carried?.length ? ` ＋艦 ${sh.carried.length}` : ''}${st && st.short ? ` · ${num(st.short)} 入らず` : ''}</b></button><button type="button" class="ve-orbat" data-ob="ground"><span>陸戦</span><b>${troops ? `${num(troops)} ${R.factionBase(voyEdFac(voy.setup)) === 'cis' ? '体' : '名'}` : R.troopRoom(d?.info || {}, voyEdFac(voy.setup)) ? '未乗艦' : '—'}</b></button>
     <label class="ob-move">所属<select data-obmove>${tgs.map(x => `<option value="${x.id}" ${x.id === tg.id ? 'selected' : ''} ${x.id !== tg.id && x.ships.length >= TG_MAX ? 'disabled' : ''} translate="no">${esc(voyDisplayName(x))}</option>`).join('')}</select></label>
     <span class="ob-ord">${i ? `<button type="button" class="btn sm ghost" data-ob="lead" title="任務群の先頭（旗艦）にする">旗艦に</button>` : ''}<button type="button" class="btn sm ghost" data-ob="shipdel" aria-label="艦を外す">×</button><button type="button" class="btn sm ghost" data-ob="shipdup" title="同じ艦級・同じ搭載の艦を、この任務群にもう1隻">この艦級を複製</button></span></li>`; }).join('') || '<li class="muted">艦がありません</li>'}</ul>
-  <div class="voy-add"><select data-obadd aria-label="追加する艦">${voyDesignOptions(voyEdFac(s))}</select><button type="button" class="btn sm" data-ob="shipadd" ${full ? 'disabled' : ''}>${full ? `${TG_MAX}隻まで` : '艦を追加'}</button></div></div>`;
+  <div class="voy-add">${foldPick(`<select data-obadd aria-label="追加する艦">${voyDesignOptions(voyEdFac(s))}</select>`)}<button type="button" class="btn sm" data-ob="shipadd" ${full ? 'disabled' : ''}>${full ? `${TG_MAX}隻まで` : '艦を追加'}</button></div></div>`;
 }
 // ---------- 2026-12-26 the siege: a fleet battle and the fight for a planet at the same time ----------
 // (user「艦隊戦と並行して攻略戦を行う形／片方の陣営が防御、惑星の要塞を守っていて片方の陣営が攻撃、惑星の攻略を目指す。」) The kind of battle is a field of the scenario, s.siege = {attacker: 0|1, sys, fort} or null
@@ -15885,7 +15980,7 @@ function voyDownload(name, text) { try { const a = document.createElement('a'), 
 // Saved/current designs can fly in the same squadrons as the stock craft. Each row keeps
 // its own snapshot: editing or deleting the original never changes an existing complement.
 function voyEmbarkedSources(){
- const out=(voy.saves||[]).filter(r=>r&&r.id).map(r=>({source:'save:'+r.id,name:r.name||'保存した設計'}));
+ const out=(voy.saves||[]).filter(r=>r&&r.id).map(r=>({source:'save:'+r.id,name:r.name||'保存した設計',kind:savedKind(r),faction:r.faction||'any'}));
  if(ship)out.unshift({source:'current',name:ship.name||'設計中の艦'});return out;
 }
 async function voyRefreshEmbarkedSources(force=false){
@@ -15899,11 +15994,16 @@ async function voyRefreshEmbarkedSources(force=false){
 function voyEmbarkedDesignOptions(q){
  const current=q&&R.CRAFT[q.craft],snapshot=q?.design;
  const selected=(snapshot||current?.design)&&!current?.example/* 2026-12-20 #163 a bundled craft is listed with the others */?`<option value="${esc(q.craft)}" selected>${esc(snapshot?.name||current.name)}（編成時の設計）</option>`:'';
- return `<optgroup label="設計した機体・小型艦">${selected}${voyEmbarkedSources().map(r=>`<option value="dsn:${esc(r.source)}">${esc(r.name)}${r.source==='current'?'（設計中）':'（保存）'}</option>`).join('')}</optgroup>`;
+ const lead='設計した機体・小型艦',opt=r=>`<option value="dsn:${esc(r.source)}">${esc(r.name)}${r.source==='current'?'（設計中）':'（保存）'}</option>`,all=voyEmbarkedSources(),now=all.filter(r=>r.source==='current').map(opt).join('');
+ return `${selected||now?`<optgroup label="${lead}" data-fold-path="${esc(JSON.stringify([lead]))}">${selected}${now}</optgroup>`:''}${foldOptions(foldRows(all.filter(r=>r.source!=='current').map(r=>({...r,html:opt(r)})),{lead:[lead]}))}`;
+}
+// The craft designs bundled with the game (2026-12-20 #163) by kind and faction (first: the fleet's own faction leads), then the types of the table.
+function voyCraftOptions(opt,first){
+ const all=Object.entries(R.CRAFT),bundled=all.filter(([,c])=>c.example).map(([k,c])=>({kind:c.role==='transport'?'shuttle':'fighter',faction:c.faction||'any',html:opt([k,c])}));
+ return foldOptions(foldRows(bundled,{first}))+`<optgroup label="標準機種">${all.filter(([,c])=>!c.design).map(opt).join('')}</optgroup>`;
 }
 function voySquadTypeOptions(q){
- const opt=([k,c])=>`<option value="${k}" ${k===q.craft?'selected':''}>${esc(c.name)}（${R.ROLE_NAME[c.role]}）</option>`,bundled=Object.entries(R.CRAFT).filter(([,c])=>c.example)/* 2026-12-20 #163 the craft designs bundled with the game */;
- return (bundled.length?`<optgroup label="同封の機体">${bundled.map(opt).join('')}</optgroup>`:'')+`<optgroup label="標準機種">${Object.entries(R.CRAFT).filter(([,c])=>!c.design).map(opt).join('')}</optgroup>`+voyEmbarkedDesignOptions(q);
+ return voyCraftOptions(([k,c])=>`<option value="${k}" ${k===q.craft?'selected':''}>${esc(c.name)}（${R.ROLE_NAME[c.role]}）</option>`,voy.setup?voyEdFac(voy.setup):null)+voyEmbarkedDesignOptions(q);
 }
 function voyNextSquadNumbers(air){
  const last=air[air.length-1],groupNo=last?.groupNo||1,wingNo=last?.wingNo||1;
@@ -15980,7 +16080,7 @@ function voyCraftPriceHTML(q){
 }
 function voySquadronsHTML(air,stow){
  const groups=[...new Set(air.map(q=>q.groupNo||1))].sort((a,b)=>a-b);
- return groups.map(gn=>{const wings=[...new Set(air.filter(q=>(q.groupNo||1)===gn).map(q=>q.wingNo||1))].sort((a,b)=>a-b);return `<section class="vo-airgroup"><h3>第${gn}飛行団</h3>${wings.map(wn=>`<div class="vo-wing"><div class="voy-row"><h4>第${wn}飛行隊</h4><button type="button" class="btn sm ghost" data-wingcopy="${gn}:${wn}">飛行隊をコピー</button></div>${air.map((q,i)=>(q.groupNo||1)!==gn||(q.wingNo||1)!==wn?'':`<div class="vo-sq"><label>機種・設計<select data-sq="${i}" data-sqk="craft">${voySquadTypeOptions(q)}</select></label><label>機数<input type="number" data-sq="${i}" data-sqk="n" value="${q.n}" min="1" max="${R.RULES.maxSquadSize}"></label><label>飛行団<input type="number" data-sq="${i}" data-sqk="groupNo" value="${q.groupNo||1}" min="1" max="99"></label><label>飛行隊<input type="number" data-sq="${i}" data-sqk="wingNo" value="${q.wingNo||1}" min="1" max="99"></label><button type="button" class="btn sm ghost" data-sqcopy="${i}">中隊をコピー</button><button type="button" class="btn sm ghost" data-sqdel="${i}" aria-label="中隊を外す">×</button><small class="vo-cost">1機 ${fCr(R.craftCost(q.craft))} · 中隊 ${fCr(R.craftCost(q.craft)*q.n)}</small>${voySquadFitHTML(q,stow?.wings[i])}${voyCraftPriceHTML(q)}${voySqLoadHTML(q,i)}</div>`).join('')}</div>`).join('')}</section>`;}).join('')||'<p class="muted">中隊がありません。</p>';
+ return groups.map(gn=>{const wings=[...new Set(air.filter(q=>(q.groupNo||1)===gn).map(q=>q.wingNo||1))].sort((a,b)=>a-b);return `<section class="vo-airgroup"><h3>第${gn}飛行団</h3>${wings.map(wn=>`<div class="vo-wing"><div class="voy-row"><h4>第${wn}飛行隊</h4><button type="button" class="btn sm ghost" data-wingcopy="${gn}:${wn}">飛行隊をコピー</button></div>${air.map((q,i)=>(q.groupNo||1)!==gn||(q.wingNo||1)!==wn?'':`<div class="vo-sq"><label>機種・設計${foldPick(`<select data-sq="${i}" data-sqk="craft">${voySquadTypeOptions(q)}</select>`)}</label><label>機数<input type="number" data-sq="${i}" data-sqk="n" value="${q.n}" min="1" max="${R.RULES.maxSquadSize}"></label><label>飛行団<input type="number" data-sq="${i}" data-sqk="groupNo" value="${q.groupNo||1}" min="1" max="99"></label><label>飛行隊<input type="number" data-sq="${i}" data-sqk="wingNo" value="${q.wingNo||1}" min="1" max="99"></label><button type="button" class="btn sm ghost" data-sqcopy="${i}">中隊をコピー</button><button type="button" class="btn sm ghost" data-sqdel="${i}" aria-label="中隊を外す">×</button><small class="vo-cost">1機 ${fCr(R.craftCost(q.craft))} · 中隊 ${fCr(R.craftCost(q.craft)*q.n)}</small>${voySquadFitHTML(q,stow?.wings[i])}${voyCraftPriceHTML(q)}${voySqLoadHTML(q,i)}</div>`).join('')}</div>`).join('')}</section>`;}).join('')||'<p class="muted">中隊がありません。</p>';
 }
 // ---- the order of battle of one ship (air wing and embarked troops) ----
 function voyFindShip(id) { const ob = voyEdOb(voy.setup); for (const c of ob.ctgs) for (const t of c.tgs) for (const sh of t.ships) if (sh.id === id) return {ob, c, t, sh}; return null; }
@@ -16051,8 +16151,7 @@ function voyCarriedRowsHTML(e, d) {
 }
 function voyEmbarkAddHTML(e, d) {
  const mix = R.CRAFT_MIX[voyEdFac(voy.setup)] || R.CRAFT_MIX.empire, room = voyCarryRoom(e, d), used = voyCarriedSize(e), cand = voyCarryCands(e, d);
- const crafts = Object.entries(R.CRAFT).filter(([,c])=>!c.design||c.example/* 2026-12-20 #163 the craft designs bundled with the game are offered like the types */).sort(([a], [b]) => (mix.includes(b) - mix.includes(a)));
- return `<select id="voyEmbarkSel" aria-label="搭載する機種・艦種"><optgroup label="航空機（中隊を追加）">${crafts.map(([k, c]) => `<option value="craft:${k}" ${k === mix[e.air.length % mix.length] ? 'selected' : ''}>${esc(c.name)}（${R.ROLE_NAME[c.role]}）</option>`).join('')}</optgroup>${voyEmbarkedDesignOptions(null)}${cand.length ? `<optgroup label="艦艇">${cand.map(o => `<option value="ship:${esc(o.x.key)}" ${used + o.fit.size > room + 1e-6 ? 'disabled' : ''}>${esc(voyShort(o.x.name))}（サイズ ${num(o.fit.size, 1)}）</option>`).join('')}</optgroup>` : ''}</select><button type="button" class="btn sm" data-vo="embadd">搭載を追加</button>`;
+ return `${foldPick(`<select id="voyEmbarkSel" aria-label="搭載する機種・艦種">${voyCraftOptions(([k, c]) => `<option value="craft:${k}" ${k === mix[e.air.length % mix.length] ? 'selected' : ''}>${esc(c.name)}（${R.ROLE_NAME[c.role]}）</option>`, voyEdFac(voy.setup))}${voyEmbarkedDesignOptions(null)}${cand.length ? `<optgroup label="艦艇">${cand.map(o => `<option value="ship:${esc(o.x.key)}" ${used + o.fit.size > room + 1e-6 ? 'disabled' : ''}>${esc(voyShort(o.x.name))}（サイズ ${num(o.fit.size, 1)}）</option>`).join('')}</optgroup>` : ''}</select>`)}<button type="button" class="btn sm" data-vo="embadd">搭載を追加</button>`;
 }
 // The small ships this carrier takes into battle: any design whose hull fits one of its bays.
 function voyCarriedEditHTML(e, d) {
@@ -16258,8 +16357,8 @@ function voyFactionHTML(s) {
   <details class="sc-paste"><summary>JSON の書き出し・読み込み</summary><div class="voy-row"><button type="button" class="btn sm ghost" data-fxb="export" ${list.length ? '' : 'disabled'}>JSON を書き出す</button><button type="button" class="btn sm ghost" data-fxb="copy" ${list.length ? '' : 'disabled'}>JSON をコピー</button><label class="btn sm ghost sc-file">JSON ファイルを読み込む<input type="file" accept=".json,application/json" data-fx="file" hidden></label></div><textarea data-fx="paste" rows="3" aria-label="陣営の JSON"></textarea><button type="button" class="btn sm" data-fxb="paste">貼り付けた JSON を読み込む</button></details></section>`;
  if (!d) return head + `<section class="voy-card voy-wide"><p class="muted">${list.length ? '編集する陣営を選ぶか、新しい陣営を作ってください。' : 'まだ自分の陣営はありません。「新しい陣営」で作れます。'}</p></section>`;
  const known = R.isCustomFaction(d.id), designOpt = voyFactionDesignOptions(), others = Object.entries(R.FACTIONS).filter(([k]) => k !== d.id);
- const chips = k => `<div class="fac-chips" data-fxlist="${k}">${d.fleet[k].map((x, i) => `<span class="fac-chip"><span${x.startsWith('save:') ? ' data-l10n-skip' : ''}>${esc(voyFactionDesignName(x))}</span><button type="button" class="btn sm ghost" data-fxb="ldel:${k}:${i}" aria-label="外す">×</button></span>`).join('') || '<span class="muted">なし</span>'}</div><div class="voy-row"><select data-fxadd="${k}" aria-label="加える設計">${designOpt}</select><button type="button" class="btn sm" data-fxb="ladd:${k}">加える</button></div>`;
- const vehChips = type => `<div class="fac-chips">${Object.entries(d.ground.vehicles[type] || {}).map(([v, n]) => `<span class="fac-chip">${esc(R.VEHICLES[v]?.name || v)} ×${n}<button type="button" class="btn sm ghost" data-fxb="vdel:${type}:${v}" aria-label="外す">×</button></span>`).join('') || '<span class="muted">なし</span>'}<select data-fxveh="${type}" aria-label="加える車両"><option value="">＋ 車両</option>${Object.entries(R.VEHICLES).map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join('')}</select></div>`;
+ const chips = k => `<div class="fac-chips" data-fxlist="${k}">${d.fleet[k].map((x, i) => `<span class="fac-chip"><span${x.startsWith('save:') ? ' data-l10n-skip' : ''}>${esc(voyFactionDesignName(x))}</span><button type="button" class="btn sm ghost" data-fxb="ldel:${k}:${i}" aria-label="外す">×</button></span>`).join('') || '<span class="muted">なし</span>'}</div><div class="voy-row">${foldPick(`<select data-fxadd="${k}" aria-label="加える設計">${designOpt}</select>`)}<button type="button" class="btn sm" data-fxb="ladd:${k}">加える</button></div>`;
+ const vehChips = type => `<div class="fac-chips">${Object.entries(d.ground.vehicles[type] || {}).map(([v, n]) => `<span class="fac-chip">${esc(R.VEHICLES[v]?.name || v)} ×${n}<button type="button" class="btn sm ghost" data-fxb="vdel:${type}:${v}" aria-label="外す">×</button></span>`).join('') || '<span class="muted">なし</span>'}${foldPick(`<select data-fxveh="${type}" aria-label="加える車両"><option value="">＋ 車両</option>${foldOptions(foldRows(Object.entries(R.VEHICLES).map(([k, v]) => ({kind: 'ground', faction: v.side || 'any', html: `<option value="${k}">${esc(v.name)}</option>`})), {first: d.base}))}</select>`)}</div>`;
  const types = [...new Set(d.ground.companies)].filter(t => t !== 'infantry');
  return head + `<section class="voy-card voy-wide fac-card"><div class="voy-card-head"><h3 class="fac-title">${facEmblemSVG(d.emblem, d.color, 26)}<span translate="no">${esc(d.name)}</span></h3><div class="vs-acts"><button type="button" class="btn sm primary" data-fxb="save">${F.dirty || !known ? '保存' : '保存済み'}</button><button type="button" class="btn sm ghost" data-fxb="dup" ${known ? '' : 'disabled'}>複製</button><button type="button" class="btn sm ghost" data-fxb="del">${known ? '削除' : '破棄'}</button></div></div>
   ${F.dirty ? '<p class="note">保存すると、この陣営がすべての陣営の一覧に入ります。</p>' : ''}
@@ -16274,7 +16373,7 @@ function voyFactionHTML(s) {
   <section class="voy-card voy-wide fac-card"><h3>艦隊の編成（お任せ編成）</h3>${FAC_LISTS.map(([k, name]) => `<p class="field-label">${esc(name)}</p>${chips(k)}`).join('')}
    <div class="voy-row"><label>任務群あたりの主力艦<select data-fx="perTg"><option value="0" ${!d.fleet.perTg ? 'selected' : ''}>2隻（標準）</option>${[3, 4, 5, 6].map(n => `<option value="${n}" ${d.fleet.perTg === n ? 'selected' : ''}>${n}隻</option>`).join('')}</select></label></div>
    <p class="note">お任せ編成は、戦列の任務群に主力の艦級を順に2隻ずつ、残りを護衛で埋めます。任務群の役割（戦列・偵察・襲撃・護衛・威力偵察）の順番と襲撃・護衛の艦級は元にする陣営のものを使い、偵察任務群はこの陣営の偵察の一覧から作ります。この陣営に所属させた自作の設計（全陣営の設計も）は、例の艦と同じく一覧とお任せ編成に加わります。</p></section>
-  <section class="voy-card fac-card"><h3>艦載機</h3><div class="voy-row fac-craft">${[0, 1, 2, 3, 4, 5].map(i => `<select data-fxcraft="${i}" aria-label="飛行隊 ${i + 1}"><option value="">—</option>${(o => `${o(([, c]) => !c.design)}${Object.values(R.CRAFT).some(c => c.example) ? `<optgroup label="同封の機体">${o(([, c]) => c.design && c.example)}</optgroup>` : ''}`)(f => Object.entries(R.CRAFT).filter(f).map(([k, c]) => `<option value="${k}" ${d.craft[i] === k ? 'selected' : ''}>${esc(c.name)}</option>`).join(''))}</select>`).join('')}</div><p class="note">キャリアの格納庫を埋める飛行隊の機種（6個中隊で1個飛行隊）。設計に艦載機の定めがある艦はそちらを積みます。</p></section>
+  <section class="voy-card fac-card"><h3>艦載機</h3><div class="voy-row fac-craft">${[0, 1, 2, 3, 4, 5].map(i => foldPick(`<select data-fxcraft="${i}" aria-label="飛行隊 ${i + 1}"><option value="">—</option>${voyCraftOptions(([k, c]) => `<option value="${k}" ${d.craft[i] === k ? 'selected' : ''}>${esc(c.name)}</option>`, d.base)}</select>`)).join('')}</div><p class="note">キャリアの格納庫を埋める飛行隊の機種（6個中隊で1個飛行隊）。設計に艦載機の定めがある艦はそちらを積みます。</p></section>
   <section class="voy-card fac-card"><h3>地上部隊</h3><div class="voy-row"><label>連隊の名前<input data-fx="gname" maxlength="30" value="${esc(d.ground.name)}"></label></div><div class="voy-row">${d.ground.companies.map((t, i) => `<select data-fxco="${i}" aria-label="${'ABCD'[i]}中隊">${Object.entries(R.COMPANY_TYPES).map(([k, v]) => `<option value="${k}" ${t === k ? 'selected' : ''}>${'ABCD'[i]}：${esc(v)}</option>`).join('')}</select>`).join('')}</div>
    ${types.map(t => `<p class="field-label">${esc(R.COMPANY_TYPES[t])}の車両</p>${vehChips(t)}`).join('')}</section>
   <section class="voy-card voy-wide fac-card"><h3>友好・敵対</h3><div class="fac-rels">${others.map(([k, f]) => { const r = d.allies.includes(k) ? 'ally' : d.enemies.includes(k) ? 'enemy' : 'neutral'; return `<div class="fac-rel"><span${f.custom ? ' data-l10n-skip' : ''}>${f.custom ? '★ ' : ''}${esc(voyFacName(k))}</span><div class="seg" role="group" aria-label="${esc(f.name)}">${FAC_REL_NAMES.map(([v, n]) => `<button type="button" data-fxb="rel:${k}:${v}" aria-pressed="${r === v}">${n}</button>`).join('')}</div></div>`; }).join('')}</div>
@@ -16288,7 +16387,7 @@ function voyFactionHomeOptions(cur) {
 function voyFactionDesignOptions() {
  const ex = voyExampleDesigns().sort((a, b) => b.info.len - a.info.len), by = {};for (const d of ex) (by[d.faction] || (by[d.faction] = [])).push(d);
  const own = voyPlayerDesigns();
- return `<option value="">— 設計を選ぶ —</option>${Object.entries(by).map(([f, l]) => `<optgroup label="${esc(R.FACTIONS[f]?.name || f)}">${l.map(d => `<option value="${esc(d.key)}">${esc(voyShort(d.name))}（${fLen(d.info.len)}）</option>`).join('')}</optgroup>`).join('')}${own.length ? `<optgroup label="保存した設計">${own.map(d => `<option value="save:${esc(d.saveId)}" data-l10n-skip>${voySaveLabel(d.name, d.info.len)}</option>`).join('')}</optgroup>` : ''}`;
+ return `<option value="">— 設計を選ぶ —</option>${Object.entries(by).map(([f, l]) => `<optgroup label="${esc(R.FACTIONS[f]?.name || f)}">${l.map(d => `<option value="${esc(d.key)}">${esc(voyShort(d.name))}（${fLen(d.info.len)}）</option>`).join('')}</optgroup>`).join('')}${own.length ? foldOptions(foldRows(own.map(d => ({kind: 'ship', faction: d.anyFaction ? 'any' : d.faction, html: `<option value="save:${esc(d.saveId)}" data-l10n-skip>${voySaveLabel(d.name, d.info.len)}</option>`})), {lead: ['保存した設計']})) : ''}`;
 }
 function voyFactionDesignName(k) { if (k.startsWith('save:')) { const id = k.slice(5), d = voyPlayerDesigns().find(x => x.saveId === id), r = (voy.saves || []).find(x => x.id === id); return d?.name || r?.name || '（保存した設計）'; } const d = voyDesign(k) || voyExampleDesigns().find(x => x.key === k); return d ? voyShort(d.name) : k; }
 function voyFactionChanged(render = true) { voyFac().dirty = true; if (render) voyRenderSetup(); }
@@ -16924,7 +17023,7 @@ function voyForceTree(sys) {
 // Disabled ships holding a group: recovered — sent back to the yards by the
 // fleet train, or taken in tow — or scuttled (a second tap confirms).
 function voyDisabledHTML(list, head) {
- const w = voy.w;if (!list.length) return '';const armed = id => voy.scuttleArm === id && performance.now() < (voy.scuttleAt || 0);
+ const w = voy.w;list = list.filter(u => !u.judged);if (!list.length) return '';const armed = id => voy.scuttleArm === id && performance.now() < (voy.scuttleAt || 0);
  return `<div class="vs-dis">${head !== false ? `<p class="vs-sub bad">航行不能艦 ${list.length} 隻：回収か自沈をするまで、この任務群はジャンプできません</p>` : ''}${list.map(u => { const why = R.recoverCheck(w, u), tw = u.towedBy ? [] : voyTowers(u).filter(x => !x.tractor?.lock); return `<div class="vs-disrow"><p><b>${esc(u.name)}</b><small>${esc(u.out || '')}${u.fall ? ` · 落下中（−${(Math.max(0, -u.pos[1]) / 1000).toFixed(1)} km）` : ''}${u.towedBy ? ' · 牽引中' : ''}</small></p><div class="vs-acts"><button type="button" class="btn sm" data-vrec="${u.id}" ${why ? 'disabled' : ''}>後方へ回収</button>${tw.length ? `<button type="button" class="btn sm" data-vtrq="tow:${u.id}">牽引で回収（${esc(tw[0].name)}）</button>` : ''}<button type="button" class="btn sm ${armed(u.id) ? 'warn' : 'ghost'}" data-vscuttle="${u.id}">${armed(u.id) ? '自沈を確定' : '自沈'}</button></div><p class="note">${why ? esc(why) : `後方へ回収すると約 ${Math.round(R.rearSeconds(u) / 60)} 分で修理を終え、母港で戦列に復帰します。`}${u.fall && !u.towedBy ? ' 放置すると大気圏に落下して失われます。' : ''}</p></div>`; }).join('')}</div>`;
 }
 // 2026-12-10 #97 g (user「自沈か分離どちらかを選ぶ」): a ship that cannot come about to the jump vector (its engines can no longer turn it)
@@ -17341,13 +17440,23 @@ function hatchFedHTML(u, e) {
  return `<p class="vs-sub"><span>ビーム砲の充電 ${F.each.map(v => Math.round(v * 100) + '%').join('・')}</span> · <span>満充電で 1 本 ${Math.round(F.tt * 10) / 10} TT</span>${F.ready || F.burning ? '' : ` · <span>次まで ${Math.ceil(F.left)} 秒</span>`}</p><div class="vs-acts">${b('quick', 0, !F.quick, 'シールドが落ちてから撃つ')}${b('quick', 1, F.quick, 'シールドにも撃つ')}</div><div class="vs-acts">${[1, .5, .25].map(v => b('level', v, F.level === v, `充電 ${v * 100}% で撃つ`)).join('')}</div><div class="vs-acts">${b('helm', F.helm ? 0 : 1, F.helm, '艦が射点につく')}</div>`;
 }
 const hatchSide = m => Math.abs(m.n[1]) > .7 ? (m.n[1] > 0 ? '上面' : '下面') : Math.abs(m.n[0]) >= Math.abs(m.n[2]) ? (m.n[0] > 0 ? '前向き' : '後ろ向き') : m.n[2] > 0 ? '右舷' : '左舷';
+// 2026-12-27 (user「3両では無くてもいい」「地上部隊の編成に入ってる場合、そのように地上車両を展開して使用することができるという感じにして」) Every vehicle type in the ship's ground forces, with the places it can stand in and how many of them go there: the player picks both
+// (voy.hatchPick: by ship and type {m: place, n}, by ship and place the number to change to); what can't stand anywhere says why.
+function hatchCount(id, n, max, min = 1) { const b = (v, text, off, name = '') => `<button type="button" class="btn sm ghost" data-vhpick="${id}:${v}"${off ? ' disabled' : ''}${name ? ` aria-label="${name}"` : ''}>${text}</button>`;return max > min ? b(n - 1, '−', n <= min, '1 両減らす') + `<b class="vs-n">${n} 両</b>` + b(n + 1, '＋', n >= max, '1 両増やす') + (max > 2 ? b(max, '最大', n >= max) : '') : ''; }
 function voyHatchHTML(u) {
- const w = voy.w, kinds = R.hatchKinds(u), on = R.hatchInfo(w, u);if (u.side !== 0 || !kinds.length && !on.length || u.out) return '';const ms = R.gunPlaces(u), rows = [], place = i => ms[i].foot != null ? '逆さの足場' : `ハッチ ${i + 1}（${hatchSide(ms[i])}）`, pct = v => Math.round(v * 100);
- for (const e of on) rows.push(`<p class="vs-sub"><b>${place(e.m)}</b><span>${esc(e.name)}</span> <span>${e.n || e.to} 両</span> · <span>${e.t != null ? (e.to < e.n || !e.to ? '撤収中' : '展開中') + `（あと ${Math.ceil(e.left)} 秒）` : e.fed?.burning ? `${e.fed.burning} 両が照射中` : e.shot ? 'ハッチから射撃中' : HATCH_HOLD[e.hold] || '待機中'}</span>${e.back ? '' : ` · <span>発着の速さ ${pct(e.gap)}%</span>`}${e.out ? ` · <span>砲身が開口から ${Math.round(e.out)} m 出ています</span>` : e.ray ? ' · <span>光線シールドで守られています</span>' : ''}</p>${e.t == null ? `${hatchFedHTML(u, e)}<div class="vs-acts"><button type="button" class="btn sm" data-vhatch="${u.id}:${e.m}:0:0:${esc(e.key)}">撤収</button></div>` : ''}`);
- for (const k of kinds) { const left = k.aboard - k.out;if (left <= 0) continue;const all = R.hatchOpenings(u, k.key), at = all.filter(o => o.room && !o.by);
-  if (!at.length) { if (!all.some(o => o.room)) rows.push(`<p class="vs-sub"><b>${esc(k.name)}</b><span>${R.HATCH_WHY[all.map(o => o.why).find(x => x && x !== 'floor') || all[0]?.why] || ''}</span></p>`);continue; }
-  for (const o of at.filter(o => o.foot).concat(at.filter(o => !o.foot).slice(0, 6))) { const n = Math.min(left, o.room), half = Math.floor(n / 2), id = (q, b) => `${u.id}:${o.m}:${q}:${b}:${esc(k.key)}`;rows.push(`<p class="vs-sub"><b>${esc(k.name)}</b><span>${place(o.m)}に ${n} 両まで</span>${o.foot ? ' · <span>自艦より下の敵を撃ちます</span>' : ''} · <span>発着の速さ ${pct(1 - (n >= o.room ? o.all : o.one * n))}%</span>${o.out ? ` · <span>砲身が開口から ${Math.round(o.out)} m 出ます</span>` : o.ray ? ' · <span>光線シールドで守られます</span>' : ''}</p><div class="vs-acts"><button type="button" class="btn sm" data-vhatch="${id(n, 0)}">${n} 両を展開</button>${half ? `<button type="button" class="btn sm" data-vhatch="${id(half, 0)}">${half} 両を展開</button>` : ''}${o.back ? `<button type="button" class="btn sm ghost" data-vhatch="${id(n, 1)}">奥に展開（開口を空ける）</button>` : ''}</div>`); } }
+ const w = voy.w, kinds = R.hatchKinds(u), on = R.hatchInfo(w, u);if (u.side !== 0 || !kinds.length && !on.length || u.out) return '';const ms = R.gunPlaces(u), rows = [], place = i => ms[i].foot != null ? '逆さの足場' : `ハッチ ${i + 1}（${hatchSide(ms[i])}）`, pct = v => Math.round(v * 100), P = voy.hatchPick || (voy.hatchPick = {});
+ for (const e of on) { const at = `${u.id}:${e.m}`, k = kinds.find(k => k.key === e.key), max = Math.min(e.room, e.n + (k ? k.aboard - k.out : 0)), n = C.clamp(P[at]?.n || e.n, 1, Math.max(1, max));
+  rows.push(`<p class="vs-sub"><b>${place(e.m)}</b><span>${esc(e.name)}</span> <span>${e.n || e.to} 両</span> · <span>${e.t != null ? (e.to < e.n || !e.to ? '撤収中' : '展開中') + `（あと ${Math.ceil(e.left)} 秒）` : e.fed?.burning ? `${e.fed.burning} 両が照射中` : e.shot ? 'ハッチから射撃中' : HATCH_HOLD[e.hold] || '待機中'}</span>${e.back ? '' : ` · <span>発着の速さ ${pct(e.gap)}%</span>`}${e.out ? ` · <span>砲身が開口から ${Math.round(e.out)} m 出ています</span>` : e.ray ? ' · <span>光線シールドで守られています</span>' : ''}</p>${e.t == null ? `${hatchFedHTML(u, e)}<div class="vs-acts">${hatchCount(`${at}:`, n, max)}${n !== e.n ? `<button type="button" class="btn sm" data-vhatch="${at}:${n}:0:${esc(e.key)}">${n} 両に変える</button>` : ''}<button type="button" class="btn sm" data-vhatch="${at}:0:0:${esc(e.key)}">撤収</button></div>` : ''}`); }
+ for (const k of kinds) { const left = k.aboard - k.out;if (left <= 0) continue;const all = R.hatchOpenings(u, k.key), fit = all.filter(o => o.room), at = fit.filter(o => !o.by).sort((a, b) => !!b.foot - !!a.foot), why = o => R.HATCH_WHY[o?.why] || '', head = `<p class="vs-sub"><b>${esc(k.name)}</b><span>編成に ${k.aboard} 両</span>${k.out ? ` · <span>ハッチに ${k.out} 両</span>` : ''}`;
+  if (!at.length) { rows.push(`${head} · <span>${fit.length ? '置ける場所がふさがっています' : why(all.find(o => o.why && o.why !== 'floor') || all[0]) || '置けるハッチがありません'}</span></p>`);continue; }
+  const id = `${u.id}:`, key = esc(k.key), p = P[`${u.id}|${k.key}`] || {}, o = at.find(o => o.m === p.m) || at[0], max = Math.min(left, o.room), n = C.clamp(p.n || max, 1, max), foot = all.find(o => o.foot && !o.room);
+  rows.push(`${head}</p>${at.length > 1 ? `<div class="vs-acts">${at.map(q => `<button type="button" class="btn sm${q === o ? ' on' : ' ghost'}" aria-pressed="${q === o}" data-vhplace="${id}${q.m}:${key}">${place(q.m)}</button>`).join('')}</div>` : ''}<p class="vs-sub"><span>${place(o.m)}に ${o.room} 両まで</span>${o.foot ? ' · <span>自艦より下の敵を撃ちます</span>' : ''} · <span>発着の速さ ${pct(1 - (n >= o.room ? o.all : Math.min(o.all, o.one * n)))}%</span>${o.out ? ` · <span>砲身が開口から ${Math.round(o.out)} m 出ます</span>` : o.ray ? ' · <span>光線シールドで守られます</span>' : ''}</p>${foot ? `<p class="vs-sub"><span>${why(foot)}</span></p>` : ''}<div class="vs-acts">${hatchCount(`${id}${o.m}:${key}`, n, max)}<button type="button" class="btn sm" data-vhatch="${id}${o.m}:${n}:0:${key}">${n} 両を展開</button>${o.back ? `<button type="button" class="btn sm ghost" data-vhatch="${id}${o.m}:${n}:1:${key}">奥に展開（開口を空ける）</button>` : ''}</div>`); }
  return rows.length ? `<p class="vs-sub">ハッチの地上兵器</p>${rows.join('')}` : '';
+}
+// A press on a place or a number of the above. "ship:place:type" (no type: what already stands there), the number last.
+function hatchPress(kind, text) {
+ const P = voy.hatchPick || (voy.hatchPick = {}), [id, m, ...r] = text.split(':');if (kind === 'place') { P[`${id}|${r.join(':')}`] = {m: +m};return; }
+ const n = +r.pop(), key = r.join(':');if (key) P[`${id}|${key}`] = {m: +m, n};else P[`${id}:${m}`] = {n};
 }
 function voyFoeCard(fs) {
  const s = voyTacSel(), st = voyStage(fs), ct = voyContact(fs), idd = st >= 5;
@@ -17442,6 +17551,7 @@ function voyGo(where) {
  }
 }
 function voyConfirmQuit() {
+ if (voy.camp) { campMenu(); return; }
  const el = $('#voySheet');el.hidden = false;
  el.innerHTML = `<div class="voy-sheet-card small" role="dialog" aria-label="艦隊戦を終える"><h3>艦隊戦を終えますか？</h3><p class="note">戦況は保存されません。</p><div class="vs-acts"><button type="button" class="btn" data-vq="setup">編成画面へ</button><button type="button" class="btn" data-vq="title">任務マップへ</button><button type="button" class="btn ghost" data-vq="no">続ける</button></div></div>`;
  if (voy.msn) msBattleSheet(el, false);
@@ -17515,7 +17625,8 @@ function voySidebarClick(e) {
  if (d.vtrq) { const [mode, id] = d.vtrq.split(':'), t = w.units.get(id); if (t) voyTractorOrder(mode, t); voyRenderSide(); return; }
  if (d.vcarry) { const [what, id] = d.vcarry.split(':'), u = w.units.get(id), r = R.orderCarried(w, id, what); toast(r.ok ? (what === 'launch' ? `${esc(u?.name || '')}から搭載艦 ${r.n} 隻が発進` : `搭載艦 ${r.n} 隻を呼び戻しました（格納庫へ入渠します）`) : esc(r.why)); voyRenderSide(); return; }
  if (d.vhfire) { const [id, i, k, v] = d.vhfire.split(':');R.orderHatchFire(w, id, +i, {[k]: k === 'level' ? +v : v === '1'});voyRenderSide();return; }
- if (d.vhatch) { const [id, i, n, back, ...k] = d.vhatch.split(':'), key = k.join(':')/* a design of the player's has a colon in its name */, r = R.orderHatch(w, id, +i, key, +n, back === '1');toast(r.ok ? (+n ? `${esc(R.VEHICLES[key]?.name || '')} ${r.n} 両をハッチに展開（あと ${Math.ceil(r.t)} 秒）${r.below ? `。機体 ${r.below} 機を格納へ下げます` : ''}` : `ハッチの地上兵器を撤収（あと ${Math.ceil(r.t)} 秒）`) : esc(r.why));voyRenderSide();return; }
+ if (d.vhpick || d.vhplace) { hatchPress(d.vhpick ? 'count' : 'place', d.vhpick || d.vhplace);voyRenderSide();return; }
+ if (d.vhatch) { if (voy.hatchPick) delete voy.hatchPick[d.vhatch.split(':').slice(0, 2).join(':')];const [id, i, n, back, ...k] = d.vhatch.split(':'), key = k.join(':')/* a design of the player's has a colon in its name */, r = R.orderHatch(w, id, +i, key, +n, back === '1');toast(r.ok ? (+n ? `${esc(R.VEHICLES[key]?.name || '')} ${r.n} 両をハッチに展開（あと ${Math.ceil(r.t)} 秒）${r.below ? `。機体 ${r.below} 機を格納へ下げます` : ''}` : `ハッチの地上兵器を撤収（あと ${Math.ceil(r.t)} 秒）`) : esc(r.why));voyRenderSide();return; }
  if (d.vrec) { const u = w.units.get(d.vrec), r = R.orderRecover(w, d.vrec); toast(r.ok ? `${esc(u?.name || '')}を後方へ回収（約 ${Math.round(r.eta / 60)} 分で修理を終えて母港に復帰）` : esc(r.why)); if (r.ok) voy.sel.units = voy.sel.units.filter(x => x !== d.vrec); voyRenderSide(); return; }
  if (d.vdetach) { const u = w.units.get(d.vdetach), r = R.orderDetach(w, d.vdetach); toast(r.ok ? `${esc(u?.name || '')}を分離しました（この艦だけの任務群として残ります）` : esc(r.why)); if (r.ok) voy.sel.units = voy.sel.units.filter(x => x !== d.vdetach); voyRenderSide(); return; }/* 2026-12-10 #97 g */
  if (d.vscuttle) { const id = d.vscuttle, u = w.units.get(id); if (voy.scuttleArm === id && performance.now() < (voy.scuttleAt || 0)) { voy.scuttleArm = null; const r = R.orderScuttle(w, id); toast(r.ok ? `${esc(u?.name || '')}：乗員を退艦させて自沈させました` : esc(r.why)); if (r.ok) voy.sel.units = voy.sel.units.filter(x => x !== id); } else { voy.scuttleArm = id; voy.scuttleAt = performance.now() + 4000; toast('もう一度押すと自沈させます'); } voyRenderSide(); return; }
@@ -17647,6 +17758,7 @@ function voyBindMap() {
 // ---------- result ----------
 function voyShowResult() {
  const w = voy.w, r = w.result;voy.result = r;if (voy.resultDismissed) return;if (voy.over3d) { voyOver3D(false); voyShow('ops'); }/* 2026-12-02 (regression review) the result comes with the maps over the whole screen, also when the command window was open (its sheet could not be pressed) */
+if (voy.camp) { campResult(); return; }/* PLAN-020 */
 const win = r.winner === 0, el = $('#voySheet');
  // Over the 3D view the result comes with the maps.
  if (voy3D() && !voy.orders) voyOrdersOpen('ops');el.hidden = false;
@@ -17791,6 +17903,7 @@ function voyOrdersClose() {
 // missiles and squadrons come back at it. The rest of the world keeps running
 // on the same clock, at real speed while flying.
 async function voyPilot(id) {
+ if (voy.camp && camp.stage === 'mock' && !voy.w.exercise) { toast('操艦は演習が始まってからできます'); return; }
  const w = voy.w, u = w.units.get(id);if (!u || !R.alive(u) || u.out || u.sys == null) { toast('この艦は操艦できません'); return; }
  if(u.jump||u.hyperBurst){toast('発進準備中の艦は操艦できません。準備を取り消すか、3D視点で追尾してください。');return;}
  voyStop3D();voy.orders = false, voyOver3D(false);$('#voyage').hidden = false;voyToast(true);
@@ -18094,7 +18207,7 @@ function craftLayout(cf, st, a) {
   // 2026-12-03 Strategic movement, stage 3 b: a squadron in an air fight flies craft by craft (Rts airFight, s.ind). Each craft is drawn
   // where the battle has it and as it points there (eased between the battle's steps), not on a manoeuvre made up about its place in
   // the formation. Its place in the formation's frame is kept as it goes, so that it eases back into the formation afterwards.
-  const real = a.ind?.get(id);let p;
+  const real = a.ind?.get(id);let p, rl = null;/* what holds it to the deck and the mouth; none for one that fights by itself */
   if (real) {
    if (q.rt !== a.time) { q.r0 = q.r1 && a.time > q.rt && a.time - q.rt < a.T * 1.5 ? q.r1 : [real.pos[0] - real.vel[0] * a.T, real.pos[1] - real.vel[1] * a.T, real.pos[2] - real.vel[2] * a.T]; q.r1 = real.pos.slice(); q.rt = a.time; }
    p = a.world([q.r0[0] + (q.r1[0] - q.r0[0]) * a.k, q.r0[1] + (q.r1[1] - q.r0[1]) * a.k, q.r0[2] + (q.r1[2] - q.r0[2]) * a.k]);
@@ -18104,7 +18217,7 @@ function craftLayout(cf, st, a) {
   if (q.rt != null) { q.rt = null; q.r1 = null; }
   const m = craftMan(q, S, i, id, d, st, ct, cdt), ox = o[0] * spread + m[0], oy = o[1] * spread + m[1], oz = o[2] * spread + m[2];
   p = [fr.c[0] + fr.fw[0] * ox + fr.uv[0] * oy + fr.rt[0] * oz, fr.c[1] + fr.fw[1] * ox + fr.uv[1] * oy + fr.rt[1] * oz, fr.c[2] + fr.fw[2] * ox + fr.uv[2] * oy + fr.rt[2] * oz];
-  const rl = a.rail ? a.rail(i) : null;if (rl?.hide) continue;
+  rl = a.rail ? a.rail(i) : null;if (rl?.hide) continue;
   if (rl && rl.k > 0) p = rl.k >= 1 ? rl.p : tv.add(p, tv.sub(rl.p, p), rl.k);
   else if (run && st.runK > .02) p = craftSkim(p, run, span, i);
   if (a.near?.length) p = craftClear(p, a.near, rl ? a.home : null, span * .6 + 4);
@@ -18698,6 +18811,7 @@ function voySpectateCmd(c) {
 // Keys in the 3D view: Space pauses, 1–5 set the clock, M (or Esc) opens the
 // maps, ←/→ step through the ships, V switches the camera, H takes a picture.
 function voySpectateKey(e) {
+ if (voy.camp && (camp.fly || !$('#campSheet')?.hidden && $('#campSheet'))) return false;
  const k = e.code;
  if (k === 'Space') { voySpectateCmd('speed:' + (voy.speed ? 0 : voy.lastSpeed || 1)); return true; }
  if (/^Digit[1-7]$/.test(k)) { voySpectateCmd('speed:' + VOY_SPEEDS[+k.slice(5) - 1]); return true; }
@@ -18780,6 +18894,7 @@ function voyHitReplay(uid, idx) {
 // same in words; an action step moves on by itself once it is done (adv).
 const vtut = {on: false, i: 0, min: false, timer: 0, last: '', foeSys: null, armed: false, was: false, advAt: 0, raf: 0, hiKey: '', pos: ''};
 const vtutW = () => voy.w;
+const vtutList = () => vtut.steps || VTUT_STEPS;/* 2026-12-27 the campaign's stages use the same box, ring and arrow with steps of their own (campGuide) */
 function vtutOwnCtg() { const w = vtutW(); return w ? [...w.ctgs.values()].find(c => c.side === 0) : null; }
 function vtutOwnGroups() { const w = vtutW(); return w ? [...w.groups.values()].filter(g => g.side === 0 && voyLive(g)) : []; }
 function vtutFoes() { const w = vtutW(); return w ? [...w.units.values()].filter(u => u.side === 1 && R.alive(u)) : []; }
@@ -18896,30 +19011,30 @@ async function voyTutStart() {
  vtut.on = true;vtut.min = false;vtut.armed = false;vtut.pos = '';vtutGo(0);clearInterval(vtut.timer);vtut.timer = setInterval(vtutTick, 300);vtutHiStart();
  if (voyCan3D()) voyEnter3D().then(() => { voyWarm(need); vtutRender(); });else voyWarm(need);
 }
-function vtutStop() { vtut.on = false;clearInterval(vtut.timer);vtut.timer = 0;vtut.advAt = 0;const box = $('#vtut');if (box) box.hidden = true;vtutHiHide(); }
-function vtutGo(i) { vtut.full = false;vtut.i = C.clamp(i, 0, VTUT_STEPS.length - 1);const s = VTUT_STEPS[vtut.i];try { s.enter?.(); } catch (e) { console.error(e); }vtut.advAt = 0;try { vtut.was = !!s.done(); } catch (e) { vtut.was = true; }vtut.last = '';vtutRender(); }
+function vtutStop() { vtut.on = false;vtut.steps = vtut.kicker = null;clearInterval(vtut.timer);vtut.timer = 0;vtut.advAt = 0;const box = $('#vtut');if (box) box.hidden = true;vtutHiHide(); }
+function vtutGo(i) { vtut.full = false;vtut.i = C.clamp(i, 0, vtutList().length - 1);const s = vtutList()[vtut.i];try { s.enter?.(); } catch (e) { console.error(e); }vtut.advAt = 0;try { vtut.was = !!s.done(); } catch (e) { vtut.was = true; }vtut.last = '';vtutRender(); }
 // What to press now; nothing more once an action step is done (only what it points out for reading).
-function vtutFocusNow() { const s = VTUT_STEPS[vtut.i];if (!vtut.on || !voy.w || !s?.focus) return null;try { const f = s.focus() || null; return (s.adv || s.act) && s.done() && !f?.info ? null : f; } catch (e) { return null; } }
+function vtutFocusNow() { const s = vtutList()[vtut.i];if (!vtut.on || !voy.w || !s?.focus) return null;try { const f = s.focus() || null; return (s.adv || s.act) && s.done() && !f?.info ? null : f; } catch (e) { return null; } }
 function vtutRender() {
  let box = $('#vtut');if (!box) { box = document.createElement('section'); box.id = 'vtut'; box.className = 'tut vtut'; box.setAttribute('aria-label', '航行のチュートリアル'); document.body.appendChild(box); }
  if (!vtut.on || !voy.w) { box.hidden = true; return; }
- const s = VTUT_STEPS[vtut.i], done = !!s.done(), N = VTUT_STEPS.length, f = vtutFocusNow(), going = !!vtut.advAt;box.hidden = false;box.classList.toggle('min', vtut.min);
- if (vtut.min) { box.innerHTML = `<button type="button" class="tut-pill" data-vtut="max">チュートリアル ${vtut.i + 1}/${N}・${esc(s.title)}${done && (s.adv || s.act) ? ' ✓' : f?.hint ? ` ▶ ${esc(f.hint)}` : ''}</button>`; return; }
+ const s = vtutList()[vtut.i], done = !!s.done(), N = vtutList().length, f = vtutFocusNow(), going = !!vtut.advAt;box.hidden = false;box.classList.toggle('min', vtut.min);
+ if (vtut.min) { box.innerHTML = `<button type="button" class="tut-pill" data-vtut="max">${vtut.kicker ? '' : 'チュートリアル '}${vtut.i + 1}/${N}・${esc(s.title)}${done && (s.adv || s.act) ? ' ✓' : f?.hint ? ` ▶ ${esc(f.hint)}` : ''}</button>`; return; }
  // The line under the text: what to press now, what is awaited, or that it is done.
  const action = s.adv || s.act, state = action && done ? `<p class="tut-state ok">${going ? '✓ できました。次の手順へ進みます…' : '✓ できました。「次へ」で進みます。'}</p>` : f?.hint ? `<p class="tut-state go${f.info ? ' info' : ''}"><b>${esc(f.hint)}</b>${f.info ? '' : '（光っている所）'}</p>` : f?.wait ? `<p class="tut-state">${esc(f.wait)}</p>` : action ? '<p class="tut-state">画面で操作してください。</p>' : '';
  const nextOn = !action || done;
- box.innerHTML = `<div class="tut-head"><span class="tut-kicker">チュートリアル · 艦隊戦</span><span class="tut-no">${vtut.i + 1}/${N}</span><button type="button" class="tut-ic" data-vtut="min" aria-label="小さくする">－</button><button type="button" class="tut-ic" data-vtut="close" aria-label="チュートリアルを終える">×</button></div>
- <ol class="tut-dots" aria-hidden="true">${VTUT_STEPS.map((q, j) => `<li class="${j < vtut.i ? 'past' : j === vtut.i ? 'now' : ''}"></li>`).join('')}</ol>
+ box.innerHTML = `<div class="tut-head"><span class="tut-kicker">${esc(vtut.kicker || 'チュートリアル · 艦隊戦')}</span><span class="tut-no">${vtut.i + 1}/${N}</span><button type="button" class="tut-ic" data-vtut="min" aria-label="小さくする">－</button><button type="button" class="tut-ic" data-vtut="close" aria-label="${vtut.steps ? 'キャンペーンのメニュー' : 'チュートリアルを終える'}">×</button></div>
+ <ol class="tut-dots" aria-hidden="true">${vtutList().map((q, j) => `<li class="${j < vtut.i ? 'past' : j === vtut.i ? 'now' : ''}"></li>`).join('')}</ol>
  <h3>${esc(s.title)}</h3><p class="tut-text${vtut.full ? ' full' : ''}" data-vtut="text" title="タップで全文を表示">${T(s.text)}</p>
  ${state}
- <div class="tut-actions"><button type="button" class="btn sm ghost" data-vtut="prev" ${vtut.i === 0 ? 'disabled' : ''}>戻る</button>${s.auto && !(action && done) ? '<button type="button" class="btn sm" data-vtut="auto">おまかせで実行</button>' : ''}<button type="button" class="btn sm primary${nextOn && !going ? ' vtut-next' : ''}" data-vtut="${s.last ? 'close' : 'next'}">${s.last ? 'チュートリアルを終える' : '次へ'}</button></div>`;
+ <div class="tut-actions"><button type="button" class="btn sm ghost" data-vtut="prev" ${vtut.i === 0 ? 'disabled' : ''}>戻る</button>${s.auto && !(action && done) ? '<button type="button" class="btn sm" data-vtut="auto">おまかせで実行</button>' : ''}<button type="button" class="btn sm primary${nextOn && !going ? ' vtut-next' : ''}" data-vtut="${s.last ? 'close' : 'next'}"${s.last && vtut.steps ? ' hidden' : ''}>${s.last ? 'チュートリアルを終える' : '次へ'}</button></div>`;
 }
 // Re-drawn when the step, its state or what to press changes; an action step that has just been
 // done moves on a moment later (one done already when the step opened waits for 次へ).
 function vtutTick() {
  if (!vtut.on) { clearInterval(vtut.timer); return; } if (!voy.w) { vtutStop(); return; }
- const s = VTUT_STEPS[vtut.i], d = !!s.done();
- if (s.adv && d && !vtut.was && !vtut.advAt && vtut.i < VTUT_STEPS.length - 1) vtut.advAt = performance.now() + 1100;
+ const s = vtutList()[vtut.i], d = !!s.done();
+ if (s.adv && d && !vtut.was && !vtut.advAt && vtut.i < vtutList().length - 1) vtut.advAt = performance.now() + 1100;
  if (!d) { vtut.was = false; vtut.advAt = 0; }
  if (vtut.advAt && performance.now() >= vtut.advAt) { vtutGo(vtut.i + 1); return; }
  const f = vtutFocusNow(), key = [vtut.i, d, vtut.min, !!vtut.advAt, f?.hint || f?.wait || ''].join('|');
@@ -19010,10 +19125,10 @@ document.addEventListener('click', e => {
  const b = e.target.closest('[data-vtut]');if (!b) return;const a = b.dataset.vtut;
  if (a === 'start') { voyTutStart(); return; }
  if (!vtut.on) return;
- if (a === 'next') vtutGo(vtut.i + 1);else if (a === 'prev') vtutGo(vtut.i - 1);else if (a === 'close') vtutStop();
+ if (a === 'next') vtutGo(vtut.i + 1);else if (a === 'prev') vtutGo(vtut.i - 1);else if (a === 'close') { if (voy.camp) campMenu(); else vtutStop(); }
  else if (a === 'min') { vtut.min = true; vtutRender(); } else if (a === 'max') { vtut.min = false; vtutRender(); }
  else if (a === 'text') { vtut.full = !vtut.full; b.classList.toggle('full', vtut.full); }
- else if (a === 'auto') { try { VTUT_STEPS[vtut.i].auto?.(); } catch (err) { console.error(err); toast(String(err.message || err)); } vtut.last = ''; vtutRender(); }
+ else if (a === 'auto') { try { vtutList()[vtut.i].auto?.(); } catch (err) { console.error(err); toast(String(err.message || err)); } vtut.last = ''; vtutRender(); }
 });
 
 // ---------- patrol (one ship, the trial flight) ----------
@@ -19642,23 +19757,267 @@ function msEditDone() {
  msSave();$('#voySheet').hidden = true;voyClose();msUI.tab = 'fleet';showTitle('msn');
 }
 
-// ---------- PLAN-018 the campaign's menu shell (PLAN-011 itself comes later) ----------
-// キャンペーン → 初めから / 続きから. The campaign cannot be played yet: 初めから shows what is coming (準備中), and
-// 続きから opens only when a save exists. Saves go to CAMPAIGN_SLOTS slots under CAMP_KEY in R.normalizeCampaign's
-// form (the data interface the campaign's state machine will fill).
-const CAMP_KEY = 'yard.campaign.v1';
-function campSlots() { try { const d = JSON.parse(LS.get(CAMP_KEY) || 'null'); return Array.from({length: R.CAMPAIGN_SLOTS}, (_, i) => { try { return d?.slots?.[i] ? R.normalizeCampaign(d.slots[i]) : null; } catch (e) { return null; } }); } catch (e) { return Array(R.CAMPAIGN_SLOTS).fill(null); } }
-function campSave(slot, st) { const all = campSlots();all[slot] = {...st, saved: Date.now()};return LS.set(CAMP_KEY, JSON.stringify({version: 1, slots: all})); }
+// ---------- PLAN-011 / 018 to 020 the campaign ----------
+// キャンペーン → 初めから / 続きから. 2026-12-27 (user「またまだ行ってない部分など並列的に実装を進めて」) the first three of the twelve stages of the 24 BBY
+// opening can be played: the ride round the four ships and the landing (assign), the helm and the hyperdrive (helm), the four against four with the 55th (mock).
+// What is in this section is the telling: the captions, the shuttle's window, the guide's steps, the pages of the save. The worlds, the exercise and what counts
+// as judged are Core's (Rts.campaignWorld, campaignBegin, w.exercise), and every battle is the menu's fleet battle (R.step through voyTick).
+// Saves go to CAMPAIGN_SLOTS slots under CAMP_KEY in R.normalizeCampaign's form, at the start of each stage: 続きから takes up at the stage's beginning.
+const CAMP_KEY = 'yard.campaign.v1', CAMP_STAGES = {assign: campAssign, helm: campHelm, mock: campMock};
+const camp = {on: false, slot: null, st: null, stage: null, fly: null, talk: null, timer: 0, ready: false, busy: false, sure: null, note: '', yaw: 0, record: null};
+function campSlots() { try { const d = R.storedDesignsIn(JSON.parse(LS.get(CAMP_KEY) || 'null')); return Array.from({length: R.CAMPAIGN_SLOTS}, (_, i) => { try { return d?.slots?.[i] ? R.normalizeCampaign(d.slots[i]) : null; } catch (e) { return null; } }); } catch (e) { return Array(R.CAMPAIGN_SLOTS).fill(null); } }
+// A slot that cannot be read (damaged, or from a newer version) is kept as it is and written over only after the same second press as any other.
+function campRaw() { try { const d = R.storedDesignsIn(JSON.parse(LS.get(CAMP_KEY) || 'null')), a = Array.isArray(d?.slots) ? d.slots : [];return Array.from({length: R.CAMPAIGN_SLOTS}, (_, i) => a[i] && typeof a[i] === 'object' ? a[i] : null); } catch (e) { return Array(R.CAMPAIGN_SLOTS).fill(null); } }
+function campWrite(slots) { return LS.set(CAMP_KEY, JSON.stringify(R.storedDesignsOut({version: 1, slots}))); }
+function campSave(slot, st) { const all = campRaw();all[slot] = {...st, saved: Date.now()};const ok = campWrite(all);if (!ok) toast('このブラウザではキャンペーンを保存できませんでした');return ok; }
+const campStageName = k => R.CAMPAIGN_STAGE_INFO[k]?.name || '', campReady = k => !!R.CAMPAIGN_STAGE_INFO[k]?.ready;
+const campWhen = t => t ? new Date(t).toLocaleString(I18N?.locale || 'ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
+
+// ---- the title's pages ----
 function campTitleRender() {
  const menu = $('#titleMenu');if (!menu) return;const any = campSlots().some(Boolean), c = menu.querySelector('[data-camp="continue"]');
- if (c) { c.disabled = !any; const t = $('#campSaved'); if (t) t.textContent = any ? '保存したキャンペーンを読み込む（準備中）' : '保存されたキャンペーンはありません'; }
+ if (c) { c.disabled = !any; const t = $('#campSaved'); if (t) t.textContent = any ? '保存したところから再開する' : '保存されたキャンペーンはありません'; }
 }
 function campPanelHTML() {
- return `<div class="tpanel-head"><h2>キャンペーン（準備中）</h2><button type="button" class="btn ghost sm" data-title-back>戻る</button></div>
- <p class="note">キャンペーンはまだ遊べません。24 BBY、司法軍の実験任務群に着任するところから始まり、艦隊戦・地上戦・設計・編成・補給・予算要求までを序盤の物語で一巡する予定です。</p>
- <ol class="camp-plan"><li>司法軍実験任務群への着任と3D操艦</li><li>第55任務群との4対4模擬戦・艦載機</li><li>基地への入港・補給・演習の結果</li><li>議長特別予算によるドレッドノート改修</li><li>境界宙域の哨戒とミュニフィセント級の拿捕</li><li>新造艦の設計と予算査定</li></ol>
- <p class="note">それまでは「サンドボックス」の任務と設計をお使いください。</p>`;
+ const cont = camp.page === 'continue', slots = campSlots(), raw = campRaw(), next = campStageName(R.CAMPAIGN_STAGES.find(k => !campReady(k)));
+ const row = (st, i) => {
+  const n = `記録 ${i + 1}`, play = st && campReady(st.stage), sure = camp.sure;
+  if (!cont) return `<li><div><b>${n}</b><small>${st ? `${esc(campStageName(st.stage))} · ${campWhen(st.saved)}` : raw[i] ? '読み込めない記録' : '空き'}</small></div><button type="button" class="btn sm${raw[i] ? '' : ' primary'}" data-camp="start:${i}">${raw[i] ? sure === 'start:' + i ? 'もう一度押すと上書き' : '上書きして始める' : 'ここで始める'}</button></li>`;
+  if (!st) return '';
+  return `<li><div><b>${n}</b><small>${play ? `次は ${esc(campStageName(st.stage))}` : '用意されている段階を終えています'} · ${campWhen(st.saved)}</small></div><div class="camp-acts">${play ? `<button type="button" class="btn sm primary" data-camp="load:${i}">再開</button>` : ''}<button type="button" class="btn sm ghost" data-camp="del:${i}">${sure === 'del:' + i ? 'もう一度押すと消去' : '消去'}</button></div>
+   ${st.done.filter(campReady).length ? `<div class="camp-again"><span>もう一度遊ぶ</span>${st.done.filter(campReady).map(k => `<button type="button" class="btn sm ghost" data-camp="play:${i}:${k}">${esc(campStageName(k))}</button>`).join('')}</div>` : ''}${st.flags.mock ? `<p class="note">${esc(campRecordText(st.flags.mock))}</p>` : ''}</li>`;
+ };
+ return `<div class="tpanel-head"><h2>キャンペーン · ${cont ? '続きから' : '初めから'}</h2><button type="button" class="btn ghost sm" data-title-back>戻る</button></div>
+ <p class="note">24 BBY。分離主義の宣言で銀河に緊張が高まるなか司法軍とクワットの共同実験任務群に着任します。進み具合は段階が始まるたびに自動で保存されます。</p>
+ <ul class="camp-slots">${slots.map(row).join('')}</ul>
+ <ol class="camp-plan">${R.CAMPAIGN_STAGES.slice(0, 12).map(k => `<li class="${campReady(k) ? 'on' : ''}">${esc(campStageName(k))}${campReady(k) ? '' : '<small>準備中</small>'}</li>`).join('')}</ol>
+ <p class="note">いま遊べるのは最初の3段階です。「${esc(next)}」から先は準備中です。</p>`;
 }
+function campTitleAct(a, b) {
+ const [k, i, stage] = a.split(':'), slot = +i, st = i != null ? campSlots()[slot] : null, was = camp.sure;camp.sure = null;
+ if (k === 'new' || k === 'continue') { const same = titleState.panel === 'campaign' && camp.page === k; camp.page = k; titleState.panel = same ? null : 'campaign'; renderTitle(); return; }
+ if ((k === 'start' && campRaw()[slot] || k === 'del') && was !== a) { camp.sure = a; renderTitle(); return; }
+ if (k === 'del') { const all = campRaw(); all[slot] = null; campWrite(all); if (!campSlots().some(Boolean)) titleState.panel = null; renderTitle(); return; }
+ if (k === 'start') { const s = R.campaignNew(Date.now()); s.log.push({t: Date.now(), text: 'キャンペーン開始'}); campSave(slot, s); campOpen(slot, s, s.stage); return; }
+ if (!st) return;if (k === 'load') campOpen(slot, st, st.stage);else if (k === 'play') campOpen(slot, st, stage);
+}
+function campTitle() { showTitle(); Object.assign(titleState, {mode: 'campaign', panel: 'campaign'}); camp.page = 'continue'; renderTitle(); }
+
+// ---- a stage begins and ends ----
+// The ships of the fleet: the bundled Dreadnought under its class's own name (the list keeps its own row; the 3D model is the example's).
+function campDesign(row) {
+ const key = row.key || row.src, [base, paint] = key.split('#'), b = voy.designs.get(base);if (!b || b.p?.catalogOnly) return null;
+ const d = {...b, key, base, faction: 'republic', name: 'ドレッドノート級重巡洋艦'};return paint ? voyRegister({...d, paint}) : d;
+}
+async function campOpen(slot, st, stage) {
+ if (camp.busy || !CAMP_STAGES[stage]) return;const run = camp.runs = (camp.runs || 0) + 1;camp.busy = true;/* until the stage is on: from then on it may be left or begun again */
+ try {
+  hideTitle();voyEnsureExamples();const need = [...new Set(st.fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.map(sh => (sh.key || sh.src).split('#')[0]))).concat(R.CAMPAIGN_OPENING.design))];
+  if (need.some(k => !voyDesign(k))) { toast('作例の艦を準備できません'); campTitle(); return; }
+  if (voyProfilesStale(need) && !await voyRequireProfiles(need)) { campTitle(); return; }
+  Object.assign(camp, {on: true, slot, st, stage, fly: null, talk: null, ready: false, note: '', record: null, field: false});
+  if (st.stage === stage) campSave(slot, st);
+  const w = R.campaignWorld(st, stage, campDesign);w.onHit = voyOnHit;
+  voy.w = w;voy.speed = 1;voy.seenEv = 0;voy.notes = [];voy.sel = {group: null, ctg: null, sys: null, dest: null, units: [], wing: null, foe: null};voy.cmd = null;voy.ops.fitted = false;voy.tac = {sys: null, c: [0, 0], mpp: 300, fitted: false};voy.result = null;voy.resultDismissed = false;
+  voyOpen('ops');voy.camp = camp;voyShow('ops');vtut.foeSys = w.campaign.field;
+  clearInterval(camp.timer);camp.timer = setInterval(campTick, 200);
+  if (voyCan3D()) await voyEnter3D();if (voy.w !== w) return;
+  camp.busy = false;await CAMP_STAGES[stage](w);
+ } catch (e) { console.error(e); if (camp.runs === run) { toast('キャンペーンを始められません：' + esc(e.message || e)); campLeave(); } }
+ finally { if (camp.runs === run) camp.busy = false; }
+}
+function campLeave(title = true) {
+ clearInterval(camp.timer);camp.timer = 0;camp.fly = null;campHush();campSheet(null);vtutStop();document.body.classList.remove('camp-fly', 'camp-dark');
+ if (voy.w) { voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; }voy.result = null;voy.camp = null;camp.on = false;$('#voySheet').hidden = true;voyClose();if (title) campTitle();
+}
+// The stage is done: the campaign moves on and is saved; one that has been played again leaves the campaign where it stands.
+function campDone(stage, text) { const st = camp.st;if (stage !== st.stage) return;st.log.push({t: Date.now(), text});R.campaignAdvance(st, stage);st.system = stage === 'assign' ? st.system : voy.w?.sector.systems[voy.w.campaign.field]?.name || st.system;campSave(camp.slot, st); }
+const campOwnGroup = () => voy.w ? [...voy.w.groups.values()].find(g => g.side === 0 && voyLive(g)) : null, campFlag = () => { const g = campOwnGroup(); return g ? voy.w.units.get(g.flag) || voy.w.units.get(g.units[0]) : null; };
+const campHelming = () => !!(trial.on && trial.rts && !trial.rts.spectate);
+
+// ---- captions: who speaks, what is said, 次へ ----
+function campBox() {
+ let el = $('#campBox');if (el) return el;el = document.createElement('section');el.id = 'campBox';el.className = 'camp-box';el.hidden = true;el.setAttribute('aria-live', 'polite');document.body.appendChild(el);return el;
+}
+function campHush() { const q = camp.talk;camp.talk = null;const el = $('#campBox');if (el) el.hidden = true;q?.done(true);/* who waits for the lines goes on, and stops there if its world is gone */ }
+// Runs through the lines ([speaker, text]); at(i) is told of each as it comes up. Resolves when the last is closed or the rest is skipped.
+function campSay(lines, at, skip = 'とばす') {
+ return new Promise(done => { camp.talk = {lines, i: 0, at, done, skip};campTalkShow(); });
+}
+function campTalkShow() {
+ const q = camp.talk, el = campBox();if (!q) { el.hidden = true; return; }const [who, text] = q.lines[q.i];el.hidden = false;try { q.at?.(q.i); } catch (e) { console.error(e); }
+ el.innerHTML = `<p class="camp-who">${esc(who)}</p><p class="camp-line">${T(text)}</p><div class="camp-foot"><span>${q.i + 1}/${q.lines.length}</span><button type="button" class="btn sm ghost" data-camp-act="menu">メニュー</button>${q.i < q.lines.length - 1 ? `<button type="button" class="btn sm ghost" data-camp-act="skip">${q.skip}</button>` : ''}<button type="button" class="btn sm primary" data-camp-act="next">次へ</button></div>`;
+}
+function campTalkNext(all) { const q = camp.talk;if (!q) return;if (all || q.i >= q.lines.length - 1) { campHush(); q.done(!!all); return; }q.i++;campTalkShow(); }
+
+// ---- the shuttle's window (PLAN-019) ----
+// The eye runs from place to place as the captions go on; each place is metres along a ship's own axes (forward, up, starboard), so the ride fits however the ships
+// lie. The shuttle itself is not shown: the ride is seen from its window. The sideways figures are for the side away from the sun; the ride takes the lit one.
+const CAMP_RIDE = [
+ {ship: 0, eye: [-3600, 760, -2300], look: [500, 0, 500]},
+ {ship: 0, eye: [-1250, 330, -900], look: [150, -20, 420]},
+ {ship: 0, eye: [470, 95, -430], look: [-60, 0, 0]},
+ {ship: 0, eye: [70, 120, -270], look: [-60, 15, 0]},
+ {flag: true, eye: [980, 70, -330], look: [0, 0, 0]},
+ {flag: true, eye: [-640, -250, -150], mouth: [0, 0, 0]},
+ {flag: true, mouthEye: 55, mouth: [30, 0, 0]}];
+function campRidePoint(k) {
+ const B = trial.battle, w = voy.w, q = CAMP_RIDE[k];if (!B || !w) return null;const us = campOwnGroup()?.units.map(id => w.units.get(id)).filter(R.alive) || [];if (!us.length) return null;
+ const flag = campFlag(), lit = tv.dot(trialCol(spaceRot(B.E, flag.yaw), 2), trialSys().sun) > 0 ? -1 : 1, side = u => { const d = C.sub(u.pos, flag.pos); return lit * (d[2] * Math.cos(flag.yaw) - d[0] * Math.sin(flag.yaw)); }, outer = us.slice().sort((a, b) => side(a) - side(b))[0], u = q.flag ? flag : outer;
+ const rot = spaceRot(B.E, u.yaw), at = p => tv.add(spaceWorld(u), trialApply(rot, p)), put = p => at([p[0], p[1], p[2] * lit]), m = u.p.mouths?.[0], mp = m?.p || [0, 0, 0], n = m?.n || [-1, 0, 0];
+ return {eye: q.mouthEye ? at(mp.map((v, i) => v + n[i] * q.mouthEye)) : put(q.eye), look: q.mouth ? at(mp.map((v, i) => v - n[i] * q.mouth[0] + (i ? q.mouth[i] : 0))) : put(q.look), up: trialCol(B.E, 1)};
+}
+function campFlyTo(k, dur = 5) { const f = camp.fly;if (!f) return;f.from = f.now ? {eye: tv.sub(f.now.eye, trial.P), look: tv.sub(f.now.look, trial.P)} : null;f.k = k;f.t = 0;f.dur = f.from ? dur : 0; }
+function campCamera(c, dt) {
+ const f = camp.fly, q = campRidePoint(f.k);if (!q) return;f.t += dt;f.all = (f.all || 0) + dt;const s = f.dur > 0 ? Math.min(1, f.t / f.dur) : 1, e = s * s * (3 - 2 * s), mix = (a, b) => a.map((v, i) => v + (b[i] - v) * e);
+ let eye = q.eye, look = q.look;if (f.from) { eye = mix(tv.add(f.from.eye, trial.P), eye); look = mix(tv.add(f.from.look, trial.P), look); }
+ const drift = f.land ? 0 : Math.min(1, f.all) * 14;eye = tv.add(eye, q.up, Math.sin(f.all * .31) * drift * .6);f.now = {eye, look};
+ const d = tv.sub(eye, look), r = Math.max(2, tv.len(d)), loc = trialApplyT(trial.camF, tv.scale(d, 1 / r));
+ c.target = tv.sub(look, trial.P);c.r = r;c.ph = Math.acos(C.clamp(loc[1], -1, 1));c.th = Math.atan2(loc[2], loc[0]);c.near = Math.min(4, r * .02);c.far = 90000;
+}
+async function campAssign(w) {
+ if (!voy3D()) { await campSay(CAMP_LINES.arrive); if (voy.w !== w) return; campDone('assign', '共同実験任務群に着任'); campNext('helm'); return; }
+ const flag = campFlag();camp.fly = {k: 0, t: 0, dur: 0, from: null, now: null};document.body.classList.add('camp-fly');
+ await campSay(CAMP_LINES.arrive, i => { campFlyTo(Math.min(i, CAMP_RIDE.length - 2)); if (i >= 4) flag.hatchHeld = true; }, '着艦へ');if (voy.w !== w || !camp.fly) return;flag.hatchHeld = true;
+ campFlyTo(CAMP_RIDE.length - 1, 4);camp.fly.land = true;await campUntil(() => voy.w !== w || !camp.fly || camp.fly.t > 3.4, 9000);if (voy.w !== w || !camp.fly) return;
+ document.body.classList.add('camp-dark');await new Promise(r => setTimeout(r, 900));
+ flag.hatchHeld = false;if (voy.w !== w || !camp.fly) return;camp.fly = null;if (view) { delete view.cam.near; delete view.cam.far; view.cam.r = trialCamRange(trial.camLen * 1.7 + 320); view.cam.ph = TRIAL_CAM_PH; view.cam.th = Math.PI; }document.body.classList.remove('camp-fly', 'camp-dark');
+ campDone('assign', '共同実験任務群に着任');await campNext('helm');
+}
+function campUntil(f, most) { const t0 = Date.now();return new Promise(done => { const t = setInterval(() => { if (f() || Date.now() - t0 > most) { clearInterval(t); done(); } }, 60); }); }
+// On to the next stage in the world as it stands (the ships are where the last stage left them).
+async function campNext(stage) { if (!voy.w?.campaign) return;camp.stage = stage;voy.w.campaign.stage = stage;await CAMP_STAGES[stage](voy.w); }
+
+// ---- the guide's box with a stage's own steps ----
+function campGuide(kicker, steps) { vtutStop();Object.assign(vtut, {on: true, steps, kicker, min: false, armed: true, pos: '', foeSys: voy.w.campaign.field});vtutGo(0);clearInterval(vtut.timer);vtut.timer = setInterval(vtutTick, 300);vtutHiStart(); }
+
+// ---- 操艦とハイパードライブ (PLAN-019) ----
+async function campHelm(w) {
+ const flag = campFlag(), M = w.campaign, S = w.sector.systems;
+ if (voyCan3D() && !campHelming()) await voyPilot(flag.id);if (voy.w !== w) return;
+ await campSay(CAMP_LINES.helm);if (voy.w !== w) return;camp.yaw = flag.yaw;camp.turned = 0;
+ campGuide('キャンペーン · 操艦とハイパードライブ', [...CAMP_HELM_STEPS(S[M.stop].name, S[M.field].name)]);
+}
+const campIdle = () => { const g = campOwnGroup(); return !!g && g.sys != null && !g.transit && !g.spool && !g.waitJump; };
+const campAtField = () => { const g = campOwnGroup(), M = voy.w?.campaign; return !!g && g.sys === M?.field && !g.transit; };
+const campUnderWay = () => { const g = campOwnGroup(); return !!g && (g.spool || g.transit || g.waitJump || g.sys !== voy.w.campaign.home); };
+// What to press to send the group on to the exercise ground, from wherever it stands.
+function campJumpFocus() {
+ const field = voy.w.campaign.field, m = vtutMaps('ops');if (m) return m;const g = campOwnGroup();if (!voySelGroup()) return vtutSide(`#voySide [data-vgroup="${g.id}"]`, `「${g.name}」を押す`);
+ if (voy.sel.dest === field || (voy.sel.dest == null && g.navigation?.waiting && g.navigation.final === field)) return vtutSide('#voySide [data-vact=jump]', '「ジャンプ」を押す');
+ if (voy.cmd?.type !== 'jump' && voy.sel.dest == null) return vtutSide('#voySide [data-vact=pickdest]', '「ジャンプ先を選ぶ」を押す');
+ const pt = vtutSysPt(field);return pt ? {pt, r: 17, hint: `演習宙域「${voy.w.sector.systems[field].name}」をタップ`, map: true} : null;
+}
+function campJump() { const g = campOwnGroup();R.campaignCharge(voy.w);const r = R.orderJump(voy.w, g.id, voy.w.campaign.field);toast(r.ok ? '演習宙域へ発進します' : esc(r.why)); }
+const CAMP_HELM_STEPS = (stop, field) => [
+ {title: '速力を上げる', text: '左の<b>スロットル</b>を上げると艦が進みます。キーボードでは<b>W</b>で上げて<b>S</b>で下げます。大きな艦は止まるのにも時間がかかります。まず前へ進めてください。', done: () => !campHelming() || Math.abs(trial.vf || 0) > 120, auto: () => trialSetThrottle(1), adv: true,
+  focus: () => ({sel: '#trialHud [data-th-throttle]', hint: 'スロットルを上げる'})},
+ {title: '舵を切る', text: '<b>◀ ▶</b>（キーボードでは<b>A</b>と<b>D</b>）で舵を切ります。舵は切ったまま残るので曲がり終えたら<b>「水平・舵中央」</b>で戻します。ドレッドノート級は舷側にいちばん多くの砲を向けられます。', enter: () => { const u = campFlag(); camp.yaw = u?.yaw || 0; }, done: () => { const u = campFlag(); return !campHelming() || !u || Math.abs(Math.atan2(Math.sin(u.yaw - camp.yaw), Math.cos(u.yaw - camp.yaw))) > .25; }, auto: () => { trialCommand('rudder+'); trialCommand('rudder+'); }, adv: true,
+  focus: () => ({sel: '#trialHud [data-trial-cmd="rudder+"]', hint: '舵を切る'})},
+ {title: '艦橋から艦隊へ', text: '旗艦の動きはつかめました。<b>「操艦終了」</b>を押すと艦隊を見る視点に戻ります。操艦をやめた艦は任務群の命令で動きます。', done: () => !campHelming() && !voy.loading, auto: () => trialCommand('exit'), adv: true,
+  focus: () => campHelming() ? {sel: '#trialHud [data-trial-cmd=exit]', hint: '「操艦終了」を押す'} : null},
+ {title: '星系図を開く', text: '第55任務群との模擬戦が数時間後に控えています。<b>「命令」</b>を押して窓を開き<b>「作戦マップ」</b>で星系図に切り替えてください。', done: () => voy.screen === 'ops' && (!!voy.orders || !voy3D()), auto: () => { if (!voy.orders && voy3D()) voyOrdersOpen(); voyGo('ops'); }, adv: true,
+  focus: () => vtutMaps('ops')},
+ {title: '主要幹線と支線', text: `太い線が<b>主要幹線</b>です。速く飛べるうえ途中の星系に止まりません。細い線の<b>支線</b>は速さが半分で星系ごとに止まります。演習宙域の<b>${field}</b>へは幹線で<b>${stop}</b>まで行きそこから支線に入ります。`, done: () => true},
+ {title: '演習宙域へジャンプ', text: `任務群を選んで<b>「ジャンプ先を選ぶ」</b>を押し星系図の<b>${field}</b>をタップします。<b>「ジャンプ」</b>で発進します。ドライブは出航前に基地で充電してあります。`, done: () => campUnderWay(), auto: campJump, adv: true, focus: campJumpFocus},
+ {title: '時間を速める', text: `ハイパースペースの旅は長いので<b>「256×」</b>で時間を速めます。<b>${stop}</b>で一度止まるのでそこから<b>「ジャンプ」</b>をもう一度命じてください。`, done: () => campAtField(), last: true, auto: () => { if (campIdle() && !campAtField()) campJump(); voy.speed = 256; voyRenderHud(); if (voy3D()) voySpectateHudUpdate(true); },
+  focus: () => { if (campAtField()) return null; if (campIdle()) return campJumpFocus(); if (voy.speed >= 256) return {wait: 'ハイパースペースを航行中です。'}; return vtutHud3D() ? {sel: '#trialHud [data-spec="speed:256"]', hint: '「256×」を押す'} : {sel: '#voyHud [data-vspeed="256"]', hint: '「256×」を押す'}; }}
+];
+
+// ---- 第55任務群との模擬戦 (PLAN-020) ----
+// The two groups are in the same system: a few seconds for the sensors to hold the other side, then the clock is stopped for the briefing and the first orders.
+// The exercise begins as the clock is started again.
+async function campMock(w) {
+ if (campHelming()) voyStop3D();
+ const settled = () => voy.w !== w || (!voy.loading && !trial.jump && (w.time - camp.at > 6) && [...w.units.values()].filter(u => u.side === 1).every(u => voyStage(u) >= 4)) || w.time - camp.at > 40;
+ camp.at = w.time;voy.speed = 1;if (voyCan3D() && !voy3D() && !voy.loading) await voyEnter3D(w.campaign.field, campFlag()?.id);if (voy.w !== w) return;if (voy3D() && voy.orders) voyOrdersClose();
+ await new Promise(r => { const t = setInterval(() => { if (settled()) { clearInterval(t); r(); } }, 150); });if (voy.w !== w) return;
+ camp.ready = true;voy.speed = 0;voyRenderHud();if (voy3D()) { voy.specSide = 'all'; voyFleetCam(); voySpectateHudUpdate(true); }
+ await campSay(CAMP_LINES.mock);if (voy.w !== w) return;
+ campGuide('キャンペーン · 第55任務群との模擬戦', CAMP_MOCK_STEPS);
+}
+const campFoes = () => vtutFoes().filter(u => R.fighting(u) && !u.judged), campBegun = () => !!voy.w?.exercise;
+const campNearFoe = () => { const f = campFlag(), l = campFoes(); return f ? l.sort((a, b) => C.len(C.sub(a.pos, f.pos)) - C.len(C.sub(b.pos, f.pos)))[0] : l[0]; };
+const campFoeMark = hint => { const t = campNearFoe(), pt = vtutUnitPt(t);return pt ? {pt, r: vtutUnitR(t), hint, map: !voy.over3d, view: voy.over3d} : voy.over3d && t ? {wait: '視点を回して相手の艦（赤い印）を画面に入れてタップします。'} : null; };
+const campWings = () => [...(voy.w?.wings.values() || [])].filter(x => x.side === 0);
+const CAMP_MOCK_STEPS = [
+ {title: '止めたまま命令する', text: 'いまは時間を止めています。止めたままでも命令は出せます。<b>「命令」</b>を押して艦隊指揮の窓を開いてください。', done: () => !!voy.orders || !voy3D() || campBegun(), auto: () => voyOrdersOpen(), adv: true,
+  focus: () => vtutMaps(voy.w.campaign.field)},
+ {title: '攻撃目標を決める', text: '自分の艦を1回タップすると<b>任務群</b>を選べます。<b>「攻撃」</b>を押してから相手の艦をタップすると4隻がその艦を狙います。1隻ずつ集中して狙うと早く認定を取れます。', done: () => vtutOwnGroups().some(g => g.order.type === 'attack') || !campFoes().length, auto: () => { const t = campNearFoe(), g = campOwnGroup(); if (t && g) R.orderGroup(voy.w, g.id, {type: 'attack', target: t.id}); voyRenderSide(); }, adv: true,
+  focus: () => {
+   const m = vtutMaps(voy.w.campaign.field);if (m) return m;const s = voyTacSel();
+   if (!s.kind) { const pt = vtutUnitPt(campFlag()); return pt ? {pt, r: vtutUnitR(campFlag()), hint: '自軍の艦（青）をタップ', map: !voy.over3d, view: voy.over3d} : vtutSide('#voySide [data-vgroup]', '任務群を選ぶ'); }
+   return voy.cmd?.type !== 'attack' ? vtutSide('#voySide [data-vact="cmd:attack"]', '「攻撃」を押す') : campFoeMark('狙う相手をタップ');
+  }},
+ {title: '艦載機に命じる', text: '<b>「飛行隊」</b>タブで艦載機に命令します。各艦がZ-95を12機ずつ載せています。飛行隊の<b>「攻撃」</b>を押して相手の艦をタップしてください。命令しない飛行隊は自分で判断して飛びます。', done: () => campWings().some(x => ['strike', 'cap', 'escort'].includes(x.order?.type)) || !campFoes().length, auto: () => { const t = campNearFoe(), x = campWings()[0]; if (t && x) { R.orderWing(voy.w, x.id, {type: 'strike', target: t.id, approach: 'bow'}); voy.tab = 'wings'; voyRenderSide(); } }, adv: true,
+  focus: () => {
+   const m = vtutMaps(voy.w.campaign.field);if (m) return m;if (voy.tab !== 'wings') return vtutSide('#voySide [data-vtab=wings]', '「飛行隊」タブを押す', false, null);
+   return voy.cmd?.type === 'strike' ? campFoeMark('攻撃する相手をタップ') : vtutSide('#voySide [data-vwingorder=strike]', '飛行隊の「攻撃」を押す', false, 'wings');
+  }},
+ {title: '演習開始', text: '命令がそろいました。<b>「1×」</b>を押すと時間が動き演習が始まります。途中で<b>「❚❚」</b>を押せばいつでも止めて命令し直せます。', done: () => campBegun(), auto: () => { voy.speed = 1; voyRenderHud(); if (voy3D()) voySpectateHudUpdate(true); }, adv: true,
+  focus: () => { const e = vtutQ(['#trialHud [data-spec="speed:1"]', '#voyHud [data-vspeed="1"]', '#voySide [data-vspeed="1"]']); return e ? {el: e, hint: '「1×」を押す'} : {wait: 'スペースキーでも時間を動かせます。'}; }},
+ {title: '撃破認定を取る', text: '認定を受けた艦はその場で止まり撃たれなくなります。狙った艦が止まったら次の目標に<b>「攻撃」</b>を命じてください。相手の戦闘力を<b>4分の1</b>まで減らせば勝ちです。10分で決着しなければ残った戦闘力で判定します。', done: () => !!voy.w?.result, last: true,
+  focus: () => { const g = campOwnGroup(), t = g?.order.type === 'attack' && voy.w.units.get(g.order.target); if (voy.w.result) return null; if (!voy.speed) return CAMP_MOCK_STEPS[3].focus(); return !t || t.judged || !R.fighting(t) ? CAMP_MOCK_STEPS[1].focus() : {wait: `認定を受けた艦：自軍 ${campJudged(0)} 隻 · 相手 ${campJudged(1)} 隻`}; }}
+];
+const campJudged = i => [...(voy.w?.units.values() || [])].filter(u => u.side === i && u.judged).length;
+
+// ---- what goes on beside the guide ----
+function campTick() {
+ const w = voy.w;if (!voy.camp || !w) return;
+ if (w.result && !voy.result && campHelming()) { voyStop3D(); voyShowResult(); return; }/* the world stands still at the end: the ship flown is let go for the result */
+ if (camp.stage === 'mock') { if (camp.ready && camp.talk && !w.exercise) voy.speed = 0; else if (camp.ready && voy.speed > 0 && !w.exercise && !w.result) { R.campaignBegin(w); voyNote('模擬戦を開始'); } return; }
+ if (camp.stage !== 'helm' || camp.field) return;
+ if ([...w.units.values()].some(u => u.side === 0 && u.dead)) { campLost(); return; }
+ if (campIdle()) R.campaignCharge(w);
+ if (campAtField()) { camp.field = true; R.campaignStand(w); voy.speed = 1; vtutStop(); campDone('helm', '演習宙域に到着'); campNext('mock').catch(e => console.error(e)); return; }
+ if (![...w.sides[0].contacts.values()].some(c => c.sys === w.campaign.field)) R.campaignReported(w);
+}
+
+// ---- the result, and the menu of a campaign under way ----
+function campSheet(html, label = '') {
+ let el = $('#campSheet');if (!html) { if (el) el.hidden = true; return; }if (!el) { el = document.createElement('div'); el.id = 'campSheet'; el.className = 'voy-sheet camp-sheet'; document.body.appendChild(el); }
+ el.hidden = false;el.innerHTML = `<div class="voy-sheet-card small" role="dialog" aria-modal="true" aria-label="${esc(label)}">${html}</div>`;el.querySelector('.btn.primary')?.focus?.({preventScroll: true});
+}
+function campMenu() {
+ camp.held = voy.speed;if (voy.speed) { voy.speed = 0; if (voy3D()) voySpectateHudUpdate(true); }if (campHelming()) { camp.paused = trial.paused; trial.paused = true; }
+ campSheet(`<h3>キャンペーン</h3><p class="note">${esc(campStageName(camp.stage))}。中断するとこの段階の始めから再開します。</p><div class="vs-acts"><button type="button" class="btn primary" data-camp-act="back">続ける</button><button type="button" class="btn" data-camp-act="again">この段階をやり直す</button><button type="button" class="btn ghost" data-camp-act="quit">タイトルへ</button></div>`, 'キャンペーンのメニュー');
+}
+function campRecordText(r) { const [a, b] = Array.isArray(r?.sides) ? r.sides : [], s = Math.round(+r?.time || 0);return !a || !b ? '' : `模擬戦の記録：${r.winner === 0 ? '勝利' : r.winner === 1 ? '敗北' : '引き分け'} · ${Math.floor(s / 60)}分${s % 60}秒 · 撃破認定 自軍 ${a.judged}/${a.ships} 隻 相手 ${b.judged}/${b.ships} 隻`; }
+// A ship of the group lost on the way (rammed at the helm): there is no exercise yet to make it whole, so the stage is begun again.
+function campLost() { voy.resultDismissed = true;clearInterval(camp.timer);campHush();vtutStop();if (campHelming()) voyStop3D();voy.speed = 0;campSheet('<h3>任務群の艦を失いました</h3><p class="note">この段階の始めからやり直してください。</p><div class="vs-acts"><button type="button" class="btn primary" data-camp-act="again">この段階をやり直す</button><button type="button" class="btn ghost" data-camp-act="quit">タイトルへ</button></div>', '任務群の艦を失いました'); }
+function campResult() {
+ if (camp.stage !== 'mock' || !voy.w.exercise) { campLost(); return; }
+ const w = voy.w, r = R.campaignRecord(w), win = r.winner === 0, row = i => { const s = r.sides[i]; return `<dt>${esc(w.sides[i].name)}</dt><dd>${s.ships} 隻中 撃破認定 ${s.judged} · 艦載機 ${s.left} / ${s.craft} 機（撃墜認定 ${s.kills}）</dd>`; };
+ voy.resultDismissed = true;camp.record = r;vtutStop();if (camp.st.stage === 'mock') { camp.st.flags.mock = r; campDone('mock', `第55任務群との模擬戦：${win ? '勝利' : r.winner === 1 ? '敗北' : '引き分け'}`); } else if (camp.st.done.includes('mock')) { camp.st.flags.mock = r; campSave(camp.slot, camp.st); }
+ campSheet(`<b class="vr-big ${win ? 'win' : 'lose'}">${win ? '勝利' : r.winner === 1 ? '敗北' : '引き分け'}</b><p class="note">${r.reason === 'time' ? '制限時間に達したので残った戦闘力で判定しました。' : win ? '第55任務群の戦闘力を4分の1まで減らしました。' : '自軍の戦闘力が4分の1まで減りました。'} 経過 ${voyClock(r.time)}。演習なので艦にも乗員にも損害はありません。</p><dl class="vr-dl">${row(0)}${row(1)}</dl><p class="note">いま遊べるのはここまでです。続きの「${esc(campStageName('dock'))}」は準備中です。</p><div class="vs-acts"><button type="button" class="btn primary" data-camp-act="quit">記録して終える</button><button type="button" class="btn" data-camp-act="again">もう一度戦う</button><button type="button" class="btn ghost" data-camp-act="look">戦場を見る</button></div>`, '模擬戦の結果');
+}
+document.addEventListener('click', e => {
+ const b = e.target.closest('[data-camp-act]');if (!b || !voy.camp) return;const a = b.dataset.campAct;
+ if (a === 'next') campTalkNext();else if (a === 'skip') campTalkNext(true);else if (a === 'menu') campMenu();
+ else if (a === 'back') { campSheet(null); if (campHelming()) trial.paused = !!camp.paused; if (!voy.w?.result && !(camp.ready && !voy.w?.exercise)) voy.speed = camp.held ?? 1; if (voy3D()) voySpectateHudUpdate(true); }
+ else if (a === 'look') { campSheet(null); if (voy3D()) voyOrdersClose(); campBar(); }
+ else if (a === 'quit') campLeave();
+ else if (a === 'again') { const {slot, st, stage} = camp; campLeave(false); campOpen(slot, st, stage); }
+});
+// After the result, over the field: the way back to it.
+function campBar() { const el = campBox();el.hidden = false;el.innerHTML = '<div class="camp-foot"><span>演習は終わりました</span><button type="button" class="btn sm primary" data-camp-act="menu">メニュー</button></div>'; }
+// ---- the lines ----
+const CAMP_LINES = {
+ arrive: [
+  ['シャトル操縦士', 'クワットの軌道に入りました。前方に見える4隻があなたの任務群です。'],
+  ['副官', 'お待ちしていました、司令。分離主義の宣言から銀河の緊張は高まる一方です。司法軍とクワットはこの4隻で新しい艦隊運用を試します。'],
+  ['副官', 'ドレッドノート級重巡洋艦。全長600 mの古い艦ですが改修を重ねて今も現役です。4隻とも艦載機の運用設備を備えています。'],
+  ['副官', '主砲は両舷に並んでいます。艦首を向けるより舷側を向けたほうが多くの砲で撃てます。'],
+  ['副官', 'そしてこちらが旗艦 <b>インヴィクタ</b>です。'],
+  ['シャトル操縦士', '旗艦の格納庫に進入します。下面のハッチが開いています。']],
+ helm: [
+  ['副官', '艦橋へようこそ。まず旗艦を動かして艦の重さをつかんでください。'],
+  ['副官', '数時間後に第55任務群との模擬戦があります。操艦に慣れたら演習宙域へ向かいます。']],
+ mock: [
+  ['第55任務群司令', 'こちら第55任務群。実験任務群の腕前を見せてもらおう。'],
+  ['副官', 'すべての武装は<b>演習出力</b>です。当たった弾の効き目は計算で判定するので本物の損傷は出ません。'],
+  ['副官', '沈むか戦えなくなると判定された艦は<b>撃破認定</b>を受けてその場で止まります。画面では相手を「敵」と表示します。']]
+};
 
 // ---------- the galaxy map ----------
 function msScreenRender() {
@@ -20009,20 +20368,23 @@ const gsOn = () => gs.on;
 // Places of 3 × 2 km that are dry, nearly all of it walkable, with some relief, on the land of each kind of world (looked for once on a grid of 150 m, 2026-12-26).
 const GS_SITES = {1: [[22400, -26800], [10100, -20200], [-5100, -6800], [5300, -7400], [-7700, 24200], [-12600, 25400]], 2: [[16600, -15600], [18300, -20900], [29100, -5400], [1000, -7300], [8600, -19600]], 4: [[-5100, -6800], [8800, 20300], [8900, -11900], [12000, 35500], [31400, 6000]], 5: [[-11300, 4400], [7200, -10800], [2300, -8300], [-6000, -2800]],
  6: [[-7300, 9900], [-12000, 5900], [-2600, -13400], [-8500, -8100], [6400, -2000], [6000, 7300]], 7: [[-73500, 32200], [-56800, 44800], [-40200, 80200], [-30800, 50900], [50300, 21000]], 8: [[1400, 22300], [1300, -11800], [7800, 17100], [-4700, -8400], [16600, -15600], [8700, -21600]], 9: [[9100, -10300], [-15800, 12900], [6500, 24600], [-1600, 11000], [4900, 33100]]};
+// The same on level open ground, for a battle of the kind that is fought there (Ground.MISSIONS, flat): median slope 1–2.5°, looked for in the same way (2026-12-27).
+const GS_FLATS = {2: [[15000, -19500], [-10500, 28500], [27000, -28500], [9000, -10500], [-4500, -6000]], 6: [[6000, 7300], [-12000, 5900]]};
 const GS = Object.freeze({lean: 5/* degrees by which a walker stands bent over the legs it has lost (gsLean) */, step: 16/* m: the grid the ground is drawn on next to the eye (Gfx LAND) */, prey: 350/* m around a place in which a shot counts as aimed at it (gsPrey) */, full: [6, 10]/* vehicles drawn as their designs: on a phone, else */, men: [4, 5]/* soldiers a figure stands for: else, on a phone */, most: [260, 170], trees: [1500, 800],
  r: [14, 2600]/* m: how near and far the eye goes */, bolt: 900/* m/s, a vehicle's bolt as drawn */, shot: 420, lie: 45/* s the fallen lie */, near: 40, fly: 9000, high: 4200});
 const gsPhone = () => document.body.classList.contains('touch') || Math.min(innerWidth, innerHeight) < 600;
 const gsWrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a <= -Math.PI) a += 2 * Math.PI; return a; };
 const gsRnd = (a, b) => a + Math.random() * (b - a);
 // Where a battle on this kind of world is fought: {kind, uv: the land under the middle of its map} (uv null: the city's level deck); null: no such ground is drawn (a gas giant, or no 3D view).
-function gsSite(kind, seed) {
+function gsSite(kind, seed, flat = false) {
  if (!view?.gl || typeof Gfx.landAt !== 'function' || typeof view.setFigures !== 'function' || view.canFigures?.() === false) return null; if (kind === 0) return {kind, uv: null};
- const l = GS_SITES[kind]; return l && Gfx.LAND.kinds[kind] && trialPlaceCan() ? {kind, uv: l[(seed >>> 0) % l.length]} : null;
+ const l = flat && GS_FLATS[kind] || GS_SITES[kind]; return l && Gfx.LAND.kinds[kind] && trialPlaceCan() ? {kind, uv: l[(seed >>> 0) % l.length]} : null;
 }
 // The ground as Core asks for it (cfg.land): [height of the ground, of the water over it or null] at a place of the battle's map. What was worked out for a site is kept.
 const gsLands = new Map();
-function gsLand(kind, seed) {
- const s = gsSite(kind, seed); if (!s) return null; const key = kind + '|' + s.uv; let g = gsLands.get(key); if (!g) gsLands.set(key, g = {site: s, cells: new Map(), at: (x, y) => s.uv ? gsFloor(g, x, y) : [0, null]}); return g;
+const gsFlat = b => !!GD.MISSIONS[b?.mission]?.flat;
+function gsLand(kind, seed, flat = false) {
+ const s = gsSite(kind, seed, flat); if (!s) return null; const key = kind + '|' + s.uv; let g = gsLands.get(key); if (!g) gsLands.set(key, g = {site: s, cells: new Map(), at: (x, y) => s.uv ? gsFloor(g, x, y) : [0, null]}); return g;
 }
 // One point of the grid the ground is drawn on, and the ground between four of them.
 function gsCorner(g, a, b) {
@@ -20043,7 +20405,7 @@ function gsGround(x, y, far) { if (!gs.land?.site.uv) return 0; const s = gs.lan
 const GS_BORROWS = ['ground', 'landUV', 'sysKey', 'P', 't', 'fx', 'puffs', 'dying', 'wrecks', 'blasts', 'shocks', 'bolts', 'vbolts', 'cbolts', 'missiles', 'battle', 'asset', 'field', 'ruins', 'air0', 'low', 'turrets', 'booms', 'wounds', 'chart', 'foeCraft', 'ownCraft', 'foeMissiles', 'craftGhosts', 'cord', 'targets', 'drones', 'camF'];
 // b: the battle; o.sys: the description of the world for the 3D views (voySysDesc), without it a world of its kind. true: the scene is on.
 function gsOpen(b, o = {}) {
- if (gs.on) gsClose(); const kind = b?.map?.kind; if (trial.on || !view || renderHealth.lost || renderRetryTimer) return false; const land = gsLand(kind, b.seed); if (!land) return false;
+ if (gs.on) gsClose(); const kind = b?.map?.kind; if (trial.on || !view || renderHealth.lost || renderRetryTimer) return false; const land = gsLand(kind, b.seed, gsFlat(b)); if (!land) return false;
  const was = {cam: JSON.parse(JSON.stringify(view.cam)), off: [...view.off], scale: view.renderScale, sys: SYSTEMS.gs, trial: Object.fromEntries(GS_BORROWS.map(k => [k, trial[k]]))}, like = Object.values(SYSTEMS).find(s => s.key !== 'gs' && !s.noBody && s.planet?.kind === kind && !s.planet.ring);
  const S = o.sys || like || SYSTEMS.coruscant, sun = tv.norm(Array.isArray(S.sun) ? S.sun : S.sun?.dir || [-.384, .5, .776]);
  SYSTEMS.gs = {...S, key: 'gs', noBody: false, planet: {...S.planet, kind, look: S.planet.kind === kind ? S.planet.look : null}, sun: sun[1] > .25 ? sun : tv.norm([sun[0], .42, sun[2]])/* a battle is fought by day */};
@@ -20524,7 +20886,7 @@ function gdBattle(cfg, opt = {}) {
 // 2026-12-26 The battle in 3D on its world's land (gsOpen), or on the flat map: where there is no such view, or by the button.
 const gd3 = () => typeof gsOn === 'function' && gsOn();
 function gd3D(on) {
- const b = GV.b, el = GV.el;if (typeof gsOpen !== 'function' || !b || !el) return;let can = !!gsSite(b.map.kind, b.seed);
+ const b = GV.b, el = GV.el;if (typeof gsOpen !== 'function' || !b || !el) return;let can = !!gsSite(b.map.kind, b.seed, gsFlat(b));
  if (on && can && !gd3()) { try { can = gsOpen(b, {sys: GV.sys}); } catch (e) { console.error(e); gsClose(); can = false; }/* what it borrowed goes back */ if (can && !b.time) GV.speed = 1; else if (can) { const s = gdChosen(b);if (s.length && gs) { const m = [0, 1].map(k => s.reduce((n, u) => n + u.pos[k], 0) / s.length), d = u => Math.hypot(u.pos[0] - m[0], u.pos[1] - m[1]);gs.focus = [...s.reduce((p, u) => d(u) < d(p) ? u : p).pos];gs.h = null;gs.touched = 1; } } } else if (!on) gsClose();
  const t = el.querySelector('[data-gv="view3d"]'), z = el.querySelector('[data-gv="zoom"]');t.hidden = !can;t.textContent = T(gd3() ? '地図' : '3D');z.hidden = gd3();GV.z = 1;GV.pan = [0, 0];
 }
@@ -20705,13 +21067,18 @@ function gdMore(b, sel) {
  const l = sel.filter(u => u.form && u.line), host = sel.length === 1 ? gdHosts(b, sel[0]) : [];
  return `${GV.forms && (l.length || b.phase !== 'deploy')/* it stays open, whatever is chosen: the map keeps its size under the finger */ ? `<div class="gnd-more" role="group" aria-label="隊形"><span>隊形</span>${Object.entries(GD.FORMS).map(([k, t]) => `<button type="button" class="gnd-b" data-gv="form:${k}" aria-pressed="${l.length > 0 && l.every(u => u.form.want === k)}" ${l.length ? '' : 'disabled'}>${t}</button>`).join('')}</div>` : ''}${host.length ? `<div class="gnd-more" role="group" aria-label="付ける大隊"><span>付ける大隊</span>${host.map(([bi, t]) => `<button type="button" class="gnd-b" data-gv="host:${bi ?? ''}" aria-pressed="${(sel[0].bn ?? null) === bi}">${esc(t)}</button>`).join('')}</div>` : ''}`;
 }
+// What the battle is about, in the line over it: the three objectives, or the one that decides it (Ground.MISSIONS).
+function gdGoal(b) {
+ const o = b.goal && b.map.objectives[b.goal.obj];if (!o) return `目標 ${b.map.objectives.map(q => q.owner === 0 ? '■' : q.owner === 1 ? '□' : '－').join('')}`;
+ return b.goal.kind === 'behead' ? `司令部を狙う：${o.name}` : `奪う：${o.name} ${o.owner === 0 ? '■' : o.owner === 1 ? '□' : '－'}`;
+}
 function gdHud(full) {
  const b = GV.b, el = GV.el;if (!b || !el) return;const own = b.sides[0], foe = b.sides[1], q = s => el.querySelector(`[data-gv="${s}"]`);
  q('title').textContent = GV.title || `${b.planet.name || '惑星'}の地上戦`;
- q('sub').textContent = `自軍 ${gdF(own.faction)} · 敵軍 ${gdF(foe.faction)} · ${gdT(b.time)} / ${gdT(b.timeLimit)} · 目標 ${b.map.objectives.map(o => o.owner === 0 ? '■' : o.owner === 1 ? '□' : '－').join('')}${own.air.sorties ? ` · 航空支援 残り ${own.air.sorties - own.air.used}` : ''}`;
+ q('sub').textContent = `自軍 ${gdF(own.faction)} · 敵軍 ${gdF(foe.faction)} · ${gdT(b.time)} / ${gdT(b.timeLimit)} · ${gdGoal(b)}${own.air.sorties ? ` · 航空支援 残り ${own.air.sorties - own.air.used}` : ''}`;
  const sp = q('speed');if (sp && !GV.spectate && (full || sp.dataset.k !== `${GV.paused}${GV.speed}`)) { sp.dataset.k = `${GV.paused}${GV.speed}`; sp.innerHTML = `<button type="button" class="gnd-b" data-gv="pause" aria-pressed="${GV.paused}" aria-label="一時停止">${GV.paused ? '▶' : 'Ⅱ'}</button>${GD_SPEEDS.map(v => `<button type="button" class="gnd-b" data-gv="spd:${v}" aria-pressed="${!GV.paused && GV.speed === v}">${v}×</button>`).join('')}`; }
  const ban = q('banner'), att = b.sides.find(s => s.role === 'attack'), mineAttack = att?.id === 0 && !GV.spectate;
- if (b.phase === 'deploy' && mineAttack) { ban.hidden = false; ban.innerHTML = `${esc(T('降下地点：破線の帯（揚陸帯）沿いをタップして位置を決め、「作戦開始」を押します。'))}`; }
+ if (b.phase === 'deploy' && mineAttack) { ban.hidden = false; ban.innerHTML = `${esc(T(own.lift ? '降下地点：破線の帯（揚陸帯）沿いをタップして位置を決め、「作戦開始」を押します。' : '部隊は地上に並んでいます。「作戦開始」を押します。'))}`; }
  else if (GV.cmd === 'air' && !GV.spectate) { ban.hidden = false; ban.textContent = T('航空攻撃の地点をタップ（味方も巻き込みます）'); }
  else if (GV.cmd === 'guns' && !GV.spectate) { ban.hidden = false; ban.textContent = T('艦砲射撃の地点をタップ（味方も巻き込みます）'); }
  else if (GV.cmd === 'attack' && !GV.spectate) { ban.hidden = false; ban.textContent = T('攻撃する敵部隊をタップ'); }
@@ -20822,22 +21189,27 @@ document.addEventListener('click', e => {
 
 // ---------- the drill and the sandbox ground battle (PLAN-025 stage 7) ----------
 function gdDrillSetup(opt = {}) {
- const el = gdOpen('setup');if (!el) return;GV.setup = {game: opt.game || GV.setup?.game || 'drill', foe: GV.setup?.foe || 'cis', army: GV.setup?.army || '', foeArmy: GV.setup?.foeArmy || '', guard: GV.setup?.guard || 60, lead: GV.setup?.lead || 'assist', faction: opt.faction || GV.setup?.faction || 'republic', kind: opt.kind ?? GV.setup?.kind ?? 2, seed: GV.setup?.seed ?? 24, extra: {...(GV.setup?.extra || {}), ...(opt.extra || {})}};
+ const el = gdOpen('setup');if (!el) return;GV.setup = {game: opt.game || GV.setup?.game || 'drill', foe: GV.setup?.foe || 'cis', army: GV.setup?.army || '', foeArmy: GV.setup?.foeArmy || '', guard: GV.setup?.guard || 60, lead: GV.setup?.lead || 'assist', mission: GV.setup?.mission || '', faction: opt.faction || GV.setup?.faction || 'republic', kind: opt.kind ?? GV.setup?.kind ?? 2, seed: GV.setup?.seed ?? 24, extra: {...(GV.setup?.extra || {}), ...(opt.extra || {})}};
  gdSetupRender();
 }
 const GD_KINDS = {2: '温帯（草原と森）', 8: '密林', 6: '砂漠', 4: '氷原', 5: '岩石', 0: '都市惑星', 7: '海と島', 9: '火山'}/* 2026-12-26 the two were the wrong way round: Kamino and Scarif are 7, Mustafar is 9 */;
+// 2026-12-27 The kinds of battle between two battle groups (Ground.MISSIONS; '' is the landing for the three objectives), what each is about, and the lands a level field is found on.
+const GD_MISSIONS = {front: '両軍が全力で地上に並び、正面からぶつかる。隠れて近づくことはできない。', push: '平らな野原で、出せるだけの戦闘団をぶつけ合う。分離主義は、ほかの勢力より多くの兵を出す。', assault: '攻撃側が揚陸艇で降り、いちばん奥の目標を25分以内に奪って守る。一度に降ろせる兵は900名まで。ほかの場所の守備隊は、しばらく駆けつけない。', behead: '攻撃側が揚陸艇で降り、いちばん奥にいる敵の司令部を25分以内に倒す。一度に降ろせる兵は900名まで。ほかの場所の守備隊は、しばらく駆けつけない。'};
+const gdClashOpt = s => ({seed: s.seed, kind: s.kind, armies: [s.army, s.foeArmy], ...(s.mission ? {mission: s.mission} : {guard: s.guard / 100})});
+const gdKinds = s => s.game === 'clash' && GD.MISSIONS[s.mission]?.flat ? Object.keys(GD_KINDS).filter(k => GS_FLATS[k]) : Object.keys(GD_KINDS);
 // The designs whose battle records the exercise as it is set up needs; what an earlier choice brought in is let go.
-const gdNeeds = s => GD.recordsFor((s.game === 'clash' ? GD.clashConfig(s.faction, s.foe, {seed: s.seed, kind: s.kind, armies: [s.army, s.foeArmy], guard: s.guard / 100}) : GD.drillConfig({faction: s.faction, kind: s.kind, seed: s.seed, extra: s.extra})).sides.flatMap(q => q.forces));
+const gdNeeds = s => GD.recordsFor((s.game === 'clash' ? GD.clashConfig(s.faction, s.foe, gdClashOpt(s)) : GD.drillConfig({faction: s.faction, kind: s.kind, seed: s.seed, extra: s.extra})).sides.flatMap(q => q.forces));
 function gdSetupRender() {
  const el = GV.el, s = GV.setup;if (!el || GV.mode !== 'setup') return;
  for (const k of Object.keys(s.extra)) if (!R.VEHICLES[k]) delete s.extra[k];
+ if (!GD.MISSIONS[s.mission]) s.mission = '';{ const l = gdKinds(s);if (!l.includes(String(s.kind))) s.kind = +l[0]; }
  const clash = s.game === 'clash', opts = (list, at) => list.map(([k, n]) => `<option value="${esc(String(k))}" ${String(k) === String(at) ? 'selected' : ''}>${esc(n)}</option>`).join(''), facs = Object.entries(R.FACTIONS).map(([k, f]) => [k, f.name]);
  // 2026-12-26 Two battle groups against each other, each with its faction's way of war (Ground.ARMIES; docs/three-armies-2026-12-26.md).
  const groups = f => GD.armiesOf(f).map(k => [k, `${GD.ARMIES[k].name}（${GD.wayName(GD.ARMIES[k].way)}）`]), pick = (f, k) => GD.ARMIES[k] ? k : GD.armiesOf(f)[0];if (clash) { s.army = pick(s.faction, s.army);s.foeArmy = pick(s.foe, s.foeArmy); }
  const tell = k => { const r = GD.makeArmy('empire', k), n = {};let men = 0;for (const b of r.battalions) for (const c of b.companies) { men += c.troops;for (const [v, m] of Object.entries(c.vehicles)) n[v] = (n[v] || 0) + m; }return `<b>${esc(GD.ARMIES[k].name)}</b><br>${esc(GD_WAYS[GD.ARMIES[k].way])}<br>${esc(`兵員 ${num(men)} 名 · 車両 · ${Object.entries(n).map(([v, m]) => `${R.VEHICLES[v]?.name || v} ${m}`).join(' · ')}`)}`; };
- el.innerHTML = `<header class="gnd-top"><div class="gnd-t"><h2>地上戦演習</h2><small>${clash ? '戦闘団どうしの戦い。攻撃側が揚陸艇で降り、3つの目標を奪う' : '大隊を揚陸艇で降ろし、仮想敵が守る3つの目標を奪う'}</small></div><button type="button" class="gnd-b" data-gdsx="close">閉じる</button></header>
-  <div class="gnd-body"><div class="gnd-grid"><label>演習の種類<select data-gds="game">${opts([['drill', '基本の演習'], ['clash', '戦闘団どうしの戦い']], s.game)}</select></label><label>${clash ? '攻撃側の陣営' : '陣営'}<select data-gds="faction">${opts(facs, s.faction)}</select></label>${clash ? `<label>攻撃側の戦闘団<select data-gds="army">${opts(groups(s.faction), s.army)}</select></label><label>防御側の陣営<select data-gds="foe">${opts(facs, s.foe)}</select></label><label>防御側の戦闘団<select data-gds="foeArmy">${opts(groups(s.foe), s.foeArmy)}</select></label><label>防御側の規模<select data-gds="guard">${opts([[40, '4割'], [60, '6割'], [100, '全部']], s.guard)}</select></label><label>自軍の指揮<select data-gds="lead">${opts([['assist', '命じない部隊はAIが動かす'], ['ai', 'すべてAIに任せる'], ['hand', 'すべて自分で命じる']], s.lead)}</select></label>` : ''}<label>地形<select data-gds="kind">${opts(Object.entries(GD_KINDS), s.kind)}</select></label><label>乱数シード<input type="number" data-gds="seed" value="${s.seed}" min="1" max="999999"></label></div>
-  ${clash ? `<p class="note">${tell(s.army)}</p><p class="note">${tell(s.foeArmy)}</p>` : `<p class="note">演習部隊：${esc(R.REGIMENT_TEMPLATES[s.faction].name)}の1個大隊（4個中隊と所属車両）。LAAT/i 12機・LAAT/c 2機で降下し、航空支援は3回。仮想敵は3個中隊・戦車2両・陣地1か所。手順（展開・移動・攻撃・車両への命令・航空支援・目標奪取）を順に試します。</p>`}
+ el.innerHTML = `<header class="gnd-top"><div class="gnd-t"><h2>地上戦演習</h2><small>${clash ? s.mission ? '戦闘団どうしの戦い' : '戦闘団どうしの戦い。攻撃側が揚陸艇で降り、3つの目標を奪う' : '大隊を揚陸艇で降ろし、仮想敵が守る3つの目標を奪う'}</small></div><button type="button" class="gnd-b" data-gdsx="close">閉じる</button></header>
+  <div class="gnd-body"><div class="gnd-grid"><label>演習の種類<select data-gds="game">${opts([['drill', '基本の演習'], ['clash', '戦闘団どうしの戦い']], s.game)}</select></label><label>${clash ? '攻撃側の陣営' : '陣営'}<select data-gds="faction">${opts(facs, s.faction)}</select></label>${clash ? `<label>戦い方<select data-gds="mission">${opts([['', '上陸（3つの目標）'], ...Object.entries(GD.MISSIONS).map(([k, m]) => [k, m.name])], s.mission)}</select></label><label>攻撃側の戦闘団<select data-gds="army">${opts(groups(s.faction), s.army)}</select></label><label>防御側の陣営<select data-gds="foe">${opts(facs, s.foe)}</select></label><label>防御側の戦闘団<select data-gds="foeArmy">${opts(groups(s.foe), s.foeArmy)}</select></label>${s.mission ? '' : `<label>防御側の規模<select data-gds="guard">${opts([[40, '4割'], [60, '6割'], [100, '全部']], s.guard)}</select></label>`}<label>自軍の指揮<select data-gds="lead">${opts([['assist', '命じない部隊はAIが動かす'], ['ai', 'すべてAIに任せる'], ['hand', 'すべて自分で命じる']], s.lead)}</select></label>` : ''}<label>地形<select data-gds="kind">${opts(Object.entries(GD_KINDS).filter(([k]) => gdKinds(s).includes(k)), s.kind)}</select></label><label>乱数シード<input type="number" data-gds="seed" value="${s.seed}" min="1" max="999999"></label></div>
+  ${clash ? `${s.mission ? `<p class="note">${esc(GD_MISSIONS[s.mission])}</p>` : ''}<p class="note">${tell(s.army)}</p><p class="note">${tell(s.foeArmy)}</p>` : `<p class="note">演習部隊：${esc(R.REGIMENT_TEMPLATES[s.faction].name)}の1個大隊（4個中隊と所属車両）。LAAT/i 12機・LAAT/c 2機で降下し、航空支援は3回。仮想敵は3個中隊・戦車2両・陣地1か所。手順（展開・移動・攻撃・車両への命令・航空支援・目標奪取）を順に試します。</p>`}
   <div class="gnd-acts"><button type="button" class="gnd-b pri" data-gdsx="play">演習を始める</button><button type="button" class="gnd-b" data-gdsx="auto">自動で決着</button></div></div>`;
  const need = gdNeeds(s);gdLetGo(need);gdBodies(need);
 }
@@ -20851,10 +21223,10 @@ document.addEventListener('click', e => {
  if (a === 'close') { gdClose(); return; }
  const need = gdNeeds(s);gdLetGo(need);
  gdWhenBuilt(() => {
- const land = typeof gsLand === 'function' ? gsLand(+s.kind, s.seed) : null, cfg = GD.drillConfig({faction: s.faction, kind: s.kind, seed: s.seed, extra: s.extra, planetName: GD_KINDS[s.kind] + 'の演習場', ...(land ? {land} : {})});
+ const land = typeof gsLand === 'function' ? gsLand(+s.kind, s.seed, s.game === 'clash' && !!GD.MISSIONS[s.mission]?.flat) : null, cfg = GD.drillConfig({faction: s.faction, kind: s.kind, seed: s.seed, extra: s.extra, planetName: GD_KINDS[s.kind] + 'の演習場', ...(land ? {land} : {})});
   if (s.game === 'clash') {
-  const c = GD.clashConfig(s.faction, s.foe, {seed: s.seed, kind: s.kind, armies: [s.army, s.foeArmy], guard: s.guard / 100, planetName: GD_KINDS[s.kind] + 'の演習場', land}), me = c.sides[0];me.ai = s.lead === 'ai';me.assist = s.lead === 'assist';
-  const b = gdBattle(c, {title: '戦闘団どうしの戦い'});if (b && a === 'auto') GD.autoResolve(b);return;
+  const c = GD.clashConfig(s.faction, s.foe, {...gdClashOpt(s), planetName: GD_KINDS[s.kind] + 'の演習場', land}), me = c.sides[0];me.ai = s.lead === 'ai';me.assist = s.lead === 'assist';
+  const b = gdBattle(c, {title: s.mission ? GD.MISSIONS[s.mission].name : '戦闘団どうしの戦い'});if (b && a === 'auto') GD.autoResolve(b);return;
  }
  const b = gdBattle(cfg, {drill: true, title: '地上戦演習'});if (b && a === 'auto') { GD.autoResolve(b); }
  }, () => GV.mode === 'setup' && GV.setup === s, need);

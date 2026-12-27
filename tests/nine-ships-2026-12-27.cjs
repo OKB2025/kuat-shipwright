@@ -36,3 +36,13 @@ test('each fights a Venator in the computed battle: it hits, is hit, and no figu
   for(let s=0;s<300&&!(a.dmgDone>0&&b.dmgDone>0&&s>=120);s+=.5)R.tick(w,.5);
   assert.ok(a.dmgDone>0,k+' hits');assert.ok(b.dmgDone>0,k+' is hit');for(const u of [a,b])for(const v of [u.shield,u.shieldMax,u.dmgDone,...u.pos])assert.ok(Number.isFinite(v),`${k}: ${v}`);}
 });
+test('craft come home to the Nebula and the Republic-class: the place they line up at is out past the bow over their hangar, not in it',()=>{
+ const craft=re=>Object.keys(R.CRAFT).find(k=>re.test(R.CRAFT[k].name));
+ for(const k of ['nebula','republic_sd']){const p=D[k].p,g=R.gateDist({p,pos:[0,0,0],yaw:0},p.mouths[0]);assert.ok(g>700&&g<p.len,`${k}: ${g} m`);
+  for(const [type,turn] of [[/^T-65B/,0],[/^UT-60D/,0],[/^T-65B/,.9]]){const d=J(D[k]),e=J(D.imperial);d.key='A';e.key='B';
+   const w=R.createWorld({mode:'test',region:'kuat',seed:13,sensors:false,designs:[d,e],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'A',air:[0,1,2].map(i=>({craft:craft(type),n:type.source.includes('UT')?4:12,wingNo:1+i}))}],[{design:'B',air:[]}]]}),us=[...w.units.values()],u=us.find(u=>u.side===0),t=us.find(u=>u.side===1),S=[...w.squads.values()].filter(s=>s.home===u.id),n=S.reduce((a,s)=>a+s.n,0);
+   w.groups.get(t.group).sys=u.sys;t.sys=u.sys;t.pos=C.add(u.pos,[400000,0,0]);for(const x of [t,u])R.orderGroup(w,x.group,{type:'hold'});if(turn)R.orderGroup(w,u.group,{type:'course',hdg:u.yaw+turn});u.p={...u.p,airCtl:999};
+   const until=(f,most)=>{const t0=w.time;while(!f()&&w.time-t0<most)R.tick(w,.25);return f();};
+   for(const q of w.wings.values())R.orderWing(w,q.id,{type:'auto'});assert.ok(until(()=>S.every(s=>s.state==='out'&&!s.ops),200),k+': all out');until(()=>false,15);for(const q of w.wings.values())q.recall=true;
+   assert.ok(until(()=>S.every(s=>s.state==='docked'),300),`${k} ${type} ${turn}: all home: ${S.map(s=>s.state)}`);assert.equal(S.reduce((a,s)=>a+s.n,0),n,k+': none lost');}}
+});
