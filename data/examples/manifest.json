@@ -1823,6 +1823,295 @@
     "cls": "スター・デストロイヤー",
     "craft": false
    }
+  },
+  "brahatok": {
+   "combat": {
+    "sha256": "4e0a46c0cebdae3eaa519e935efc836fd850037bc6e3b9d1403f769b2084b445"
+   },
+   "design": {
+    "sha256": "b43bf9d7ede6bda51569dd0d0dfd4bd0e9cc7edd63f0df505f1cf8d259ec0f23",
+    "jsonSha256": "143c3e76123df94c3b87a7f8c89e1e32de78c684bf23c3cf92631563b8dd10de",
+    "blueprintSha256": "533158e9199dd51aab132044583d5a890ef2c5b01720a188c362265794488882"
+   },
+   "listing": {
+    "name": "Braha'tok-class Gunship",
+    "faction": "rebel",
+    "len": 92.603,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "charger_c70": {
+   "combat": {
+    "sha256": "5fac64a574342042560193e95e46445473b2bf0361128f8dc7796ead7a08629e"
+   },
+   "design": {
+    "sha256": "5b612bfa6bc49da42313464990d7c77f6d21318eb7f5884ece38258ee1579511",
+    "jsonSha256": "651b3307bffe3b1bc13e4d48d876499d9aab45a33636426f1e4f3cb373b6628a",
+    "blueprintSha256": "79362922d62a1243cf258d8b00a1c9c8687b44bf2cb7467a9e31ba1ea9f46b8b"
+   },
+   "listing": {
+    "name": "Consular-class Frigate (Charger c70 Retrofit)",
+    "faction": "republic",
+    "len": 138.356,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "consular": {
+   "combat": {
+    "sha256": "a804c0c9bf0ece826652998ecf9cb0e68473317be0e66ea16df95c705b333124"
+   },
+   "design": {
+    "sha256": "ff6fda79b27adc43c7eaffab4d18c865f7afd5b9403e9d06dd8c0aa76ecfde16",
+    "jsonSha256": "1a41a72bb363b544ffbc88fdbb8f597a15b47ba1346a92a3f2732d4bc2558d83",
+    "blueprintSha256": "2506c48c8fcbaaa6277a42ded5612b723f559f32fecb4bc4ae1e25929e1eb434"
+   },
+   "listing": {
+    "name": "Consular-class Cruiser",
+    "faction": "republic",
+    "len": 114.806,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "cr90": {
+   "combat": {
+    "sha256": "b6e84226ba64fb7d3f05eed42584243262da0cd12c028ba77e43c86fcbf38603"
+   },
+   "design": {
+    "sha256": "1c712777d12ffaeac227dc820d9faac793ba7a220c1d65082208fb1d87ff4d13",
+    "jsonSha256": "7722a69af44ee7c639127abddb31e77cb6ccfb6aebd7670395282736a7acacba",
+    "blueprintSha256": "c87e914374af3201082d0c738082dbf63397d24e13c7c698860a3aaf942adc5e"
+   },
+   "listing": {
+    "name": "CR90 Corvette",
+    "faction": "rebel",
+    "len": 149.636,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "dp20": {
+   "combat": {
+    "sha256": "0df0b604b71094560ff897eb1f32540f08e0d4fa2343fa1d94291e284a2baa9f"
+   },
+   "design": {
+    "sha256": "006f3a2583b85d1c349f1c60a369ae8dbb2b2aac9b89770b78edc54688cb7d93",
+    "jsonSha256": "4cf4b57787a1ab6070b1b1b531252f041d44bf754524c6a56c055358942e5e37",
+    "blueprintSha256": "1aaaa75dd5f96425bfbf769e96e123695372e72dd9f496543f844bf424eeb524"
+   },
+   "listing": {
+    "name": "DP20 Corellian Gunship",
+    "faction": "rebel",
+    "len": 119.455,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "firespray31": {
+   "design": {
+    "sha256": "59c18df669089a3aaa8a579dfee731330aaa16a2106e11ea3c3b0a16d540f245",
+    "jsonSha256": "ffa1b5ea24ee99a0387a414fc75eb95f0810209ffe728471fed46952be961267",
+    "blueprintSha256": "140e7074a14581f3e6bdca476bd9e8a7ce202037ac0fe5aa98269c34dded63b8"
+   },
+   "listing": {
+    "name": "Firespray-31-class Patrol Craft",
+    "faction": "any",
+    "len": 9.529,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "6884d9ac572b752d52a8860a2a049f0675b7d38def18df085f95456414632e6c"
+   }
+  },
+  "gr75": {
+   "combat": {
+    "sha256": "e42462cbf117539d5a86763d2ead943ad0a54b9d2a7789f909fedb581dda5535"
+   },
+   "design": {
+    "sha256": "922fcfc0430aa8e1b7c550f41c889cb301cc939e355a5290bb2111c15a023621",
+    "jsonSha256": "06cb9bf523a8e888b76d5eccdf3373c5fd5630184947ac9546540b591f66385c",
+    "blueprintSha256": "c835a385c895d815487edeb9c02cce0fc83924534f2af8d8304db72cbaf0ddfe"
+   },
+   "listing": {
+    "name": "GR-75 Medium Transport",
+    "faction": "rebel",
+    "len": 90.202,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "hammerhead": {
+   "combat": {
+    "sha256": "be09342dc46a17e98f916be0148a7a5a019a51f13457fb7bb58b9d2e790af9d6"
+   },
+   "design": {
+    "sha256": "424f8cd187f7dc0eebffbe7608bface44f05b0be13c37dc64d34f4b24249ddc1",
+    "jsonSha256": "429bb075f900d48c072732ed085a3ee35f689208a72387e19bbafc2228d4a50d",
+    "blueprintSha256": "1964f394d4e052650df5203f41bbd71d94819a90e8524dedf89da632e1abcad6"
+   },
+   "listing": {
+    "name": "Sphyrna-class Hammerhead Corvette",
+    "faction": "rebel",
+    "len": 117.004,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "hwk290": {
+   "design": {
+    "sha256": "fed62f928e88cc69a1797d95ad6e35f2f211c6d4896c8103fd6121f2a3c3be56",
+    "jsonSha256": "7ce200d64fa37c67c44c63cbd37edbc3e1a0eacceba86ed41390cb6cd90f504c",
+    "blueprintSha256": "c804d4592195b976db683a6df18910bdebcfac6e10a667886113e10264d76eb0"
+   },
+   "listing": {
+    "name": "HWK-290 Light Freighter",
+    "faction": "rebel",
+    "len": 29.05,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "89eb0d4916862541916cca9e63e1e79f945735c4f82d48cdb853390faa3afe9e"
+   }
+  },
+  "jtype327": {
+   "combat": {
+    "sha256": "c0bce2289b9138c68325ad4ad9bbc738c1e3035c83550c0a7f8619ac03be7151"
+   },
+   "design": {
+    "sha256": "d4eb9c79f0b9a665de1466465e46107f23e62abf57eb8072b5c5ed98cbc210a6",
+    "jsonSha256": "0b8a133cc5f47ed0378f1cb494fe0d415e642f5f747cafe29c5317dfe2ecb970",
+    "blueprintSha256": "8c9e59ee61aecfc632d6f3d04d47efa0ee676b1335007c64e1b650a18b177bca"
+   },
+   "listing": {
+    "name": "J-type 327 Nubian Royal Starship",
+    "faction": "republic",
+    "len": 77.2,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "skipray": {
+   "design": {
+    "sha256": "cb7a5a9ef7cbe1ea4731b8b827931d8a6e9a8a99c72eeab1f3bc2d6fc11e0251",
+    "jsonSha256": "f917afe823cec02ea3e3e499daa6e2ab8c966d1e531e4a1d3d89214f4af876f0",
+    "blueprintSha256": "a8ae84628ebbf0c739ade7415b6cb88ff77a58783f832e49d1fd9e71b3a25dd8"
+   },
+   "listing": {
+    "name": "GAT-12 Skipray Blastboat",
+    "faction": "empire",
+    "len": 24.341,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "0bbfc704d9eca9e38d9f21a88a09d3d47052974b660f4a03af641061e004e4f5"
+   }
+  },
+  "st70": {
+   "design": {
+    "sha256": "1ee02be2b480078d9f79c8174de9f2f815516c2a9cb859000ad9569bbf325d9e",
+    "jsonSha256": "fa80fd63ac81d2fc89bde582c7f3852834880680177059bc06aed1ce77b2c061",
+    "blueprintSha256": "6894c84bdc35572828b96d8329f4d4ac16259c328bf5fc07989d779126968354"
+   },
+   "listing": {
+    "name": "ST-70 Assault Ship",
+    "faction": "any",
+    "len": 25.329,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "8c99fea302394044576fd851e417d51fc8708d555b5dd7f456313f74bfc3bf80"
+   }
+  },
+  "starspeeder_1000": {
+   "design": {
+    "sha256": "0e2f975907f2c871d9b0961a7e18272976d6c62339a2b622a7f7158f8343195d",
+    "jsonSha256": "9ab734f9364ae8e47efaaf2d3bd78a53d30ea51df0901eb44afb818fcc6285ce",
+    "blueprintSha256": "dca9bc9059d3fc9ee3c174925fea1431415a18419d68fa6049e2b7aff45e9eba"
+   },
+   "listing": {
+    "name": "StarSpeeder 1000",
+    "faction": "any",
+    "len": 9.37,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "943c65c99cba3dd51ee4522eb14e05792cefb75e10d113375c911ca7cfadc159"
+   }
+  },
+  "starspeeder_3000": {
+   "design": {
+    "sha256": "f91370f9817a990fa7292a361927e419606e96a71271d75f3271c715bf7af5db",
+    "jsonSha256": "9eab5025523812a4e4e946a4b664da1d2401d4700c9edb4e264765f70263de4d",
+    "blueprintSha256": "e7cf302e2468ae2b5a325f1c83fa5dc238301ee0185e9abd41e5e9c107239e8d"
+   },
+   "listing": {
+    "name": "StarSpeeder 3000",
+    "faction": "any",
+    "len": 9.37,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "f56d8c516024d2ca73aa2445aeca6cafa5c3166dfb3ad48d157292d4cf70af78"
+   }
+  },
+  "vcx100": {
+   "design": {
+    "sha256": "9e2d4025457fdaa80362b2d568671cad26ef53acca5e5bbc3c8d0c4f3ae2d577",
+    "jsonSha256": "af8f81ea682e3b262339f9f63c74ccff4e42ddb5f49feba99f2e47a624cd03be",
+    "blueprintSha256": "c898a14a6e821b7008aa1498b63f7f413fa5ac382a97cce28e88c2c8c9b4403d"
+   },
+   "listing": {
+    "name": "VCX-100 Light Freighter",
+    "faction": "rebel",
+    "len": 44.301,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "08c6c7922d61cb8f5b7133b9527e86c51f89782221db52e9c39d7e33a2377d76"
+   }
+  },
+  "yt1300": {
+   "design": {
+    "sha256": "d33ab842854222c0f8d483fc8d9904289207d5bab9145df3bbc77dd0e6bab76d",
+    "jsonSha256": "53c390c04a1cc72a8a6c41d7798fe63651ef06487dd949998f9239dc865c4140",
+    "blueprintSha256": "833797def36c7ae103b206e9c43231bd107e187da1e40682d6613085bd7b796f"
+   },
+   "listing": {
+    "name": "YT-1300 Light Freighter",
+    "faction": "any",
+    "len": 35.075,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "9e9f7bcab9ba5c2892c9dafba75a8e871c3bfdccb96d8a405f44fb1142c4ce18"
+   }
+  },
+  "yt2400": {
+   "design": {
+    "sha256": "cb03ee4816f5408a6eeeb6f4950d3bb4c20ebe2bd3f763952704682d19665e99",
+    "jsonSha256": "1a37383ab56e6501c2ee0c5a269a2fafa6ff8ca140bc7336219273427792f4a7",
+    "blueprintSha256": "cde32ba24d884ce8a0282f253362541f7c5f2320110a5278a25641a837b7a376"
+   },
+   "listing": {
+    "name": "YT-2400 Light Freighter",
+    "faction": "any",
+    "len": 20.211,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "c498e9f8e454f02bedb5deab1dce9eb812d1e7cc3701ddbf4ade910ee7c46a6a"
+   }
   }
  }
 }

@@ -2026,7 +2026,7 @@ const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
 
 // ---------- state ----------
 const PART_KEYS = Object.keys(C.PARTS).filter(k=>!['machinery','capacitor','gunTrunk'].includes(k));
-const WEAPONS = ['single40','quad40Ion','twin40Dome','twin40','triple40','oct40','refVen','triple70','quad70Side',...(C.VENATOR_SIDE_WEAPON_KEYS||[]),'ion','stl','quad175','triple175','ball175TripleIon','ball175Quad','ball175QuadIon','ball720','utl','monCalPD','monCal34','monCal80','monCal200','monCal200Triple','monCal150Ion','single500','twin200','quad500','quad1Rapid','recProw','recKeel','munBow','munTwin','quad200','single200','twin200Fast','pd',...(C.R24_NEW_GUN_KEYS||[]),...(C.STRUCTURE_GUN_KEYS||[]),'cmsl','shipMsl',...(C.R24_LAUNCHER_KEYS||[]),'itl','trc'];
+const WEAPONS = ['single40','quad40Ion','twin40Dome','twin40','triple40','oct40','refVen','triple70','quad70Side',...(C.VENATOR_SIDE_WEAPON_KEYS||[]),'ion','stl','quad175','triple175','ball175TripleIon','ball175Quad','ball175QuadIon','ball720','utl','monCalPD','monCal34','monCal80','monCal200','monCal200Triple','monCal150Ion','single500','twin200','quad500','quad1Rapid','recProw','recKeel','munBow','munTwin','quad200','single200','twin200Fast','pd',...(C.R24_NEW_GUN_KEYS||[]),...(C.STRUCTURE_GUN_KEYS||[]),...(C.SMALL_FIT_KEYS||[]),'cmsl','shipMsl',...(C.R24_LAUNCHER_KEYS||[]),'itl','trc'];
 // Every design uses the same catalogue. Compact hulls put smaller equipment first
 // and keep separate placement-size defaults, without hiding the ship equipment.
 // v24 Craft carry ordnance on pylons (launch tubes retired) and in bomb-bay compartments (an interior part).
@@ -3679,7 +3679,7 @@ function specHTML(S, opt = {}) {
 // squadron carries are chosen in the order of battle; お任せ is the craft's canon loadout).
 // v24 A station's store: its own (a bomb-bay compartment's inner size) or its fitting's.
 const stationStoreOf=st=>st?.store||C.FITS[st?.fit]?.store||null;
-function storeCapText(st){const ks=Object.keys(C.ORDNANCE).filter(k=>C.storeCapacity(st,k)>0);if(st.mount==='bay'){const rel=C.bayRelease?.(st);return st.ring?`円筒型・内寸 ${st.box.map(v=>num(v,2)).join('×')} m・投下装置 ${num(st.devices||0)} 基（毎秒 ${num(rel?.perS||0)} 個）`:`直列型・内寸 ${st.box.map(v=>num(v,2)).join('×')} m・1回の投下で1列 ${num(rel?.n||0)} 個`;}return st.mount==='wing'?`ミサイル ${st.thin??st.slots} 発・魚雷 ${st.heavy??1} 発${st.bombs!=null?'・爆弾 '+st.bombs+' 個':''}まで・${num(st.maxMass*1000)} kg まで`:st.craftTube?(Number.isFinite(st.rounds)?`発射器 1 発＋弾薬庫 ${Math.max(0,st.rounds-1)} 発`:'発射器 1 発＋弾薬庫'):`弾倉 ${st.slots} 発・口径 ${num(st.bore,2)} m`;}
+function storeCapText(st){if(st.mount==='rack')return `${C.ORDNANCE[st.only]?.name||''} ${st.slots} 発・無誘導`;const ks=Object.keys(C.ORDNANCE).filter(k=>C.storeCapacity(st,k)>0);if(st.mount==='bay'){const rel=C.bayRelease?.(st);return st.ring?`円筒型・内寸 ${st.box.map(v=>num(v,2)).join('×')} m・投下装置 ${num(st.devices||0)} 基（毎秒 ${num(rel?.perS||0)} 個）`:`直列型・内寸 ${st.box.map(v=>num(v,2)).join('×')} m・1回の投下で1列 ${num(rel?.n||0)} 個`;}return st.mount==='wing'?`ミサイル ${st.thin??st.slots} 発・魚雷 ${st.heavy??1} 発${st.bombs!=null?'・爆弾 '+st.bombs+' 個':''}まで・${num(st.maxMass*1000)} kg まで`:st.craftTube?(Number.isFinite(st.rounds)?`発射器 1 発＋弾薬庫 ${Math.max(0,st.rounds-1)} 発`:'発射器 1 発＋弾薬庫'):`弾倉 ${st.slots} 発・口径 ${num(st.bore,2)} m`;}
 function storeCapHTML(st){const rows=Object.entries(C.ORDNANCE).map(([k,o])=>[o,C.storeCapacity(st,k)]);return `<table class="station-table"><thead><tr><th>弾</th><th>寸法</th><th>入る数</th></tr></thead><tbody>${rows.map(([o,n])=>`<tr><td>${esc(o.name)}</td><td>${num(o.dims[0],1)} × ${num(o.dims[1],2)} m・${num(o.mass*1000)} kg</td><td>${n?`<b>${n}</b> 発`:'入らない'}</td></tr>`).join('')}</tbody></table>`;}
 // 2026-12-20 #163 C (user「設計に積み荷を持たせる」): each store's load is the design's (fit.load / bombBay part.load, {k, n}); 標準 leaves it to
 // the store's default. The squadron's own choice in the order of battle still goes over it.
@@ -7839,7 +7839,7 @@ function bindReference(){
  });
  $('#panel').addEventListener('input',e=>{const t=e.target,k=t.dataset.sl;if(!['gunSink','newGunSink'].includes(k))return;
   if(!changeCraftGunSink(t.value,k==='newGunSink'?'new':'selected')){const f=selItem();if(k==='gunSink'&&f)t.value=f.sink||0;return;}
-  const out=$('#out-'+k);if(out)out.textContent=fmtM(C.clamp(Number(t.value),0,C.craftGunSinkMax(k==='newGunSink'?st.fit:selItem()?.k)||0));
+  const out=$('#out-'+k);if(out)out.textContent=fmtM(C.clamp(Number(t.value),0,C.craftGunSinkMax(k==='newGunSink'?st.fit:selItem())||0));
  });
  $('#panel').addEventListener('input',e=>{const t=e.target,k=t.dataset.sl;if(!['launchPitch','newLaunchPitch','multiLaunchPitch'].includes(k))return;
   if(!changeLauncherPitch(t.value,k==='newLaunchPitch'?'new':k==='multiLaunchPitch'?'multiple':'selected'))return;
@@ -7983,14 +7983,14 @@ function launcherPitchTargets(multiple=false){
 // v24 A craft's fixed laser can be sunk into the hull or a structure while its muzzle stays clear.
 function craftGunSinkControls(f=null){
  const k=f?f.k:st.fit;if(!C.craftFixedGun?.(k))return '';
- const id=f?'gunSink':'newGunSink',max=C.craftGunSinkMax(k),value=C.clamp(f?(f.sink||0):(st.fitSink||0),0,max);
+ const id=f?'gunSink':'newGunSink',max=C.craftGunSinkMax(f||k),value=C.clamp(f?(f.sink||0):(st.fitSink||0),0,max);
  return `<div class="pgroup craft-gun-sink"><h4>めり込み</h4><div class="sliders">${slider(id,'取付面から下へ',value,0,max,.01,fmtM(value),.01)}</div><p class="note">砲身を船体・構造物にめり込ませます。発射口とその前が塞がれる位置には置けません。</p></div>`;
 }
 function changeCraftGunSink(value,mode){
  const raw=Number(value);if(value===''||!Number.isFinite(raw))return false;
  if(mode==='new'){st.fitSink=C.clamp(raw,0,C.craftGunSinkMax(st.fit)||0);updateHint();requestDraw();return true;}
  const f=selItem();if(st.sel?.list!=='fits'||!C.craftFixedGun?.(f))return false;
- const targets=[f,...fitLinks(f).map(l=>l.fit)].filter(q=>C.craftFixedGun(q)),depth=C.clamp(raw,0,C.craftGunSinkMax(f.k));
+ const targets=[f,...fitLinks(f).map(l=>l.fit)].filter(q=>C.craftFixedGun(q)),depth=C.clamp(raw,0,C.craftGunSinkMax(f));
  const old=targets.map(q=>q.sink);for(const q of targets){if(depth>0)q.sink=depth;else delete q.sink;}
  if(targets.some(q=>C.craftMuzzleBlocked(ship,q))){targets.forEach((q,i)=>{if(old[i]>0)q.sink=old[i];else delete q.sink;});toast('発射口が塞がれるため、これ以上めり込ませられません');return false;}
  for(const q of targets){if(depth>0)q.sink=depth;else delete q.sink;}
@@ -15638,7 +15638,7 @@ const VOY_SCALES = {
 };
 const VOY_SHIP_CAP = 60;   // ships a side (user decision 2026-10-29: 60 at most; was 120)
 // 2026-12-11 the Dreadnought example: the Empire and the Republic (user「派閥は共和国と帝国で」; was Empire, Rebellion and Republic).
-const VOY_SHARED = {dreadnaught: ['empire', 'republic'], arquitens: ['empire', 'republic'], lh3210: ['cis', 'rebel']};
+const VOY_SHARED = {dreadnaught: ['empire', 'republic'], arquitens: ['empire', 'republic'], hammerhead: ['rebel', 'republic']/* 2026-12-27 the user's Sphyrna class: it sails in the Republic's patrols too, as PATROL_FOES has had it */, lh3210: ['cis', 'rebel']};
 const voyServes = (d, faction) => d.anyFaction || d.faction === faction || !!VOY_SHARED[(d.base || d.key)]?.includes(faction) || voyListed(faction, d);
 // FACTION-001 A made faction's fleet doctrine lists (line, escort, recon) make the designs in them its own, as VOY_SHARED
 // does for the classes the films' navies shared: examples by key, the player's saved designs as 'save:<id>'; so do the
@@ -15689,9 +15689,9 @@ const voyRival = f => R.isCustomFaction(f) || !VOY_RIVAL[f] ? R.rivalOf(f) : VOY
 const VOY_FLEET_DOCTRINE = {
  // 2026-12-24 #209 (user「作例はこれを使って」): the classes of the new examples; one-off ships (the Invisible Hand) stay out as before
  empire: {caps: ['imperial', 'victory', 'procursator', 'imperial', 'tector', 'onager', 'imperial', 'allegiance'], escorts: ['imperial', 'dreadnaught', 'arquitens', 'procursator', 'dreadnaught', 'gozanti'], perTg: 4},
- republic: {caps: ['venator', 'venator', 'acclamator', 'venator'], escorts: ['arquitens', 'reptransport', 'arquitens', 'dreadnaught']},
+ republic: {caps: ['venator', 'venator', 'acclamator', 'venator'], escorts: ['arquitens', 'reptransport', 'charger_c70'/* 2026-12-27 of the user's small ships, as the three at the end of the Alliance's list */, 'arquitens', 'dreadnaught']},
  cis: {caps: ['providence', 'recusant', 'providence', 'lucrehulk'], escorts: ['munificent', 'munificent', 'recusant', 'munificent']},
- rebel: {caps: ['mc80home', 'mc75', 'mc80liberty'], escorts: ['nebulonb', 'cr90', 'hammerhead', 'cr90', 'gr75', 'mc30c']}
+ rebel: {caps: ['mc80home', 'mc75', 'mc80liberty'], escorts: ['nebulonb', 'cr90', 'hammerhead', 'dp20', 'cr90', 'gr75', 'brahatok', 'mc30c']}
 };
 // v26 Task forces by mission role (R.TF_ROLES): after two battle-line task forces the fleet adds, in the faction's
 // order, a reconnaissance, a raiding, an escort and a reconnaissance-in-force task force made up as below (classes the
@@ -18533,13 +18533,13 @@ function voyCraftFire(B, w, sys, cf, fdt, eye) {
 // ship — proton torpedoes a bright red-orange glow with a short trail, concussion missiles a smaller smokeless glow,
 // ion torpedoes blue-white and crackling, bombs falling away and speeding up at the target. They burst where they
 // strike (the damage is the battle's, landed with the run).
-const ORD_FLY = {ptorp: {v0: 160, vmax: 1300, acc: 1900, turn: 3.2, boost: .18, life: 7, snd: 'ptorp_launch'}, cmsl: {v0: 220, vmax: 1700, acc: 2600, turn: 4.2, boost: .12, life: 6, snd: 'cmsl_launch'}, itorp: {v0: 140, vmax: 1100, acc: 1600, turn: 3, boost: .2, life: 7, snd: 'itorp_launch'}, bomb: {v0: -45, vmax: 1100, acc: 950, turn: 1.6, boost: .38, life: 8, snd: 'bomb_drop'}, etorp: {v0: 200, vmax: 1800, acc: 2400, turn: 3.6, boost: .12, life: 6, snd: 'etorp_launch'}};
+const ORD_FLY = {ptorp: {v0: 160, vmax: 1300, acc: 1900, turn: 3.2, boost: .18, life: 7, snd: 'ptorp_launch'}, cmsl: {v0: 220, vmax: 1700, acc: 2600, turn: 4.2, boost: .12, life: 6, snd: 'cmsl_launch'}, itorp: {v0: 140, vmax: 1100, acc: 1600, turn: 3, boost: .2, life: 7, snd: 'itorp_launch'}, bomb: {v0: -45, vmax: 1100, acc: 950, turn: 1.6, boost: .38, life: 8, snd: 'bomb_drop'}, sbomb: {v0: -45, vmax: 1100, acc: 950, turn: 1.6, boost: .38, life: 8, snd: 'bomb_drop'}, etorp: {v0: 200, vmax: 1800, acc: 2400, turn: 3.6, boost: .12, life: 6, snd: 'etorp_launch'}};
 function craftOrdLaunch(cf, a, u, kind, delay) { const f=ORD_FLY[kind],range=C.ORDNANCE[kind]?.range;if(f&&cf.ord.length<140)cf.ord.push({kind,a,u,wait:delay||0,t:0,life:range?C.missileFlightLife(range,f.vmax,f.v0,f.acc):f.life,...(range?{range,traveled:0}:{}),n:cf.ord.length,live:false}); }
 // The moment it leaves the craft: from the tubes either side of the nose (bombs from below), with the craft's way on.
 function craftOrdFire(o) {
  const f = ORD_FLY[o.kind], a = o.a, u = o.u, c = R.CRAFT[a.craft], h = a.h || tv.norm(a.vel || [1, 0, 0]), upv = a.up || [0, 1, 0], rt = tv.norm(tv.cross(h, upv)), side = (o.n & 1 ? 1 : -1) * (c?.dims?.[1] || 8) * .3;
- o.pos = o.kind === 'bomb' ? tv.add(a.pos, upv, -2) : tv.add(tv.add(a.pos, h, (c?.dims?.[0] || 8) * .5), rt, side);
- o.vel = o.kind === 'bomb' ? tv.add(tv.scale(a.vel || [0, 0, 0], .97), upv, f.v0) : tv.add(a.vel || [0, 0, 0], h, f.v0);
+ o.pos = /bomb/.test(o.kind) ? tv.add(a.pos, upv, -2) : tv.add(tv.add(a.pos, h, (c?.dims?.[0] || 8) * .5), rt, side);
+ o.vel = /bomb/.test(o.kind) ? tv.add(tv.scale(a.vel || [0, 0, 0], .97), upv, f.v0) : tv.add(a.vel || [0, 0, 0], h, f.v0);
  if (u && R.alive(u)) { const sh = craftShip(u); o.aim = trialApplyT(sh.R, tv.sub(spaceHullPoint(u, .3), sh.c)); }
  o.live = true;o.a = null;o.team = a.team;sndAt(sndPick(f.snd, 'torpedo'), o.pos, {gain: .7, near: 500, far: 9000});
 }
@@ -19315,7 +19315,7 @@ function patrolPortKey(sys = trial.sysKey) { if (!patrolCivLevel() || SYSTEMS[sy
 const PATROL_ENEMY = {republic: 'cis', cis: 'republic', empire: 'rebel', rebel: 'empire'};
 // FACTION-001 A made faction met on patrol sails the example classes of its fleet doctrine lists, else its base's.
 function voyPatrolFoes(f) { const ks = voyDocKeys(VOY_FLEET_DOCTRINE[f]).filter(k => YardFleetData?.designs?.[k]); return ks.length ? [...new Set(ks)] : PATROL_FOES[R.factionBase(f)] || []; }
-const PATROL_FOES = {cis: ['munificent', 'recusant', 'providence'], republic: ['hammerhead', 'dreadnaught', 'acclamator', 'venator'], rebel: ['cr90', 'nebulonb', 'mc30c', 'mc75', 'mc80liberty'], empire: ['arquitens', 'dreadnaught', 'victory', 'procursator', 'imperial', 'tector', 'allegiance']};
+const PATROL_FOES = {cis: ['munificent', 'recusant', 'providence'], republic: ['charger_c70', 'hammerhead', 'dreadnaught', 'acclamator', 'venator'], rebel: ['brahatok', 'hammerhead', 'dp20', 'cr90', 'nebulonb', 'mc30c', 'mc75', 'mc80liberty'], empire: ['arquitens', 'dreadnaught', 'victory', 'procursator', 'imperial', 'tector', 'allegiance']};
 const PATROL_NAMES = ['ブライト・ホープ', 'ケッセル・スター', 'コレリアン・ドリーム', 'スターダスト', 'ホワイト・ウィング', 'リバティ・トレーダー', 'メリディアン', 'ゴールデン・スター', 'エバーグリーン', 'フォーチュナ', 'ノーザン・ライト', 'シルバー・アロー', 'カーゴ・クイーン', 'ラッキー・スター', 'プログレス', 'セレニティ', 'ペイシェンス', 'ハーモニー', 'トレードウィンド', 'サザン・クロス', 'オーロラ', 'ペリディア', 'ドーントレス・トレーダー', 'ミッドリム・エクスプレス', 'アウターリム・パイオニア', 'ブルー・ハーバー'];
 // first/again/mean: the enemy comes no sooner than first seconds into the
 // patrol (again after a fight), then any moment (memoryless, mean seconds on top); range: what is kept about the ship.
