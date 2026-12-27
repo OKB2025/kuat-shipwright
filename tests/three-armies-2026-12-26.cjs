@@ -13,8 +13,10 @@ const mine = (b, s) => b.units.filter(u => u.side === s && u.n > 0 && u.landed);
 
 test('the battle groups hold what the organization says, and go through a regiment\'s save, lift and losses', () => {
  const sum = key => { const r = G.makeArmy('empire', key), t = R.regimentTotals(r);return [t.troops, plain(t.vehicles), r.army]; };
- // 統合編制案: a stormtrooper battalion of 500 men (3 × 120, 100, 40), 8 AT-ATs, 20 AT-STs, 16 AT-SWs (infantry transports stand for them).
- assert.deepEqual(sum('empire'), [500, {atat: 8, atst: 20, itt: 16, speeder: 4}, 'deep']);
+ // 統合編制案 page 8: a stormtrooper battalion of 500 men (3 × 120, 100, 40) with 8 AT-ATs, 4 AT-ACTs, 20 AT-STs, 16 AT-SWs and 10 for support; an Army battalion of 500 with 8 Scythes, 12 Sabres, 24 Broadswords, 24 Chariots and 8 for support.
+ // 2026-12-27 (docs/army-doctrine-2026-12-27.md) They were one battalion with infantry transports and speeders in the place of vehicles there was no design of.
+ assert.deepEqual(sum('empire'), [500, {atat: 8, dv_at_act: 4, atst: 20, dv_at_sw: 16, dv_at_st_a: 10}, 'deep']);
+ const army = sum('empireArmy');assert.equal(army[0], 500);assert.equal(army[2], 'deep');assert.deepEqual(['dv_scythe_havr', 'dv_sabre_tank'].map(k => army[1][k]), [8, 12]);assert.equal(army[1].dv_broadsword_mavr + army[1].dv_broadsword_mavr_missile + army[1].dv_broadsword_mavr_aa, 24 + 8);assert.equal(army[1].dv_chariot_lavr + army[1].dv_chariot_lavr_turret, 24);
  const cis = sum('cis'), rep = sum('republic');assert.equal(cis[2], 'line');assert.equal(rep[2], 'raid');assert.ok(cis[0] > 4 * 500 && rep[0] < 500, 'the Separatists are many, the Republic few');
  for (const k of Object.keys(G.ARMIES)) for (const b of G.makeArmy('empire', k).battalions) for (const c of b.companies) for (const v of Object.keys(c.vehicles)) assert.ok(R.VEHICLES[v], v);
  assert.equal(G.armiesOf('cis')[0], 'cis');assert.equal(G.armiesOf('republic')[0], 'republic');assert.equal(G.makeArmy('nobody').army, 'deep', 'a faction nobody knows counts as the Empire (Rts.factionBase)');
@@ -57,7 +59,7 @@ test('the Separatists: ranks that dress, volleys all at once, disorder when the 
 });
 
 test('the Republic: teams that are not seen until they fire, at several places at once, that break off when hurt', () => {
- const b = clash('republic', 'cis', 15, 2);let places = 0, n = 0, away = 0;
+ const b = clash('republic', 'cis', 15, 2, {guard: .2}/* 2026-12-27 .6 of one regiment as before: the Separatists have 2.9 of them now */);let places = 0, n = 0, away = 0;
  play(b, b => { if (b.time % 20 || b.time < 200) return;const us = mine(b, 0);if (us.length < 6) return;n++;const near = b.map.objectives.filter(o => us.some(u => u.men === 'commando' && hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]) < 620)).length;if (near >= 2) places++;if (us.some(u => u.rest > b.time)) away++; });
  assert.ok(places / n > .3, `at two objectives or more ${(places / n).toFixed(2)} of the time`);assert.ok(away > 0, 'hurt ones break off');
  // Sight: a commando team in the open that keeps still and quiet is made out from .4 of the distance.

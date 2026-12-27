@@ -20101,7 +20101,7 @@ function gsCount() {
  if (gs.soldiers && view.pman === null) { gs.soldiers = false; for (const [id, g] of gs.figs) if (g.u.kind === 'inf') gs.figs.delete(id); }/* a page that came back without them */
  const b = gs.b, phone = gsPhone(), all = b.units.reduce((n, u) => n + (u.kind === 'inf' && u.landed ? u.n : 0), 0), per = gs.soldiers ? gsShare(all / gs.cap) : Math.max(GS.men[phone ? 1 : 0], all / GS.most[phone ? 1 : 0]);
  for (const u of b.units) {
-  let g = gs.figs.get(u.id); if (!u.landed && !g) continue; if (u.in) { if (g) { g.list = []; g.at = [...u.pos]; } continue; }/* 2026-12-26 aboard a vehicle */ if (!g) gs.figs.set(u.id, g = {u, list: [], at: [...u.pos], h: u.heading, v: 0, n: u.kind === 'fort' ? 1 : null, shape: u.kind === 'inf' ? u.droid ? 'droid' : 'trooper' : gsShape(u), dims: u.kind === 'inf' ? [.5, .6, u.droid ? 1.93 : 1.83] : u.kind === 'fort' ? GS_FORTS[gsFortKey(u)]?.[1] || [14, 14, 6] : GS_DIMS[u.key] || u.prof.dims || R.VEHICLES[u.key]?.dims || [6, 3, 3], vmax: u.kind === 'inf' ? u.P.speed : u.kind === 'fort' ? 0 : u.prof.speedMs || u.prof.speed / 3.6}); if (gs.soldiers && u.kind === 'inf' && !g.army) g.army = gsArmy(u);
+  let g = gs.figs.get(u.id); if (!u.landed && !u.sealed && !g) continue; if (u.in) { if (g) { g.list = []; g.at = [...u.pos]; } continue; }/* 2026-12-26 aboard a vehicle */ if (!g) gs.figs.set(u.id, g = {u, list: [], at: [...u.pos], h: u.heading, v: 0, n: u.kind === 'fort' ? 1 : null, shape: u.kind === 'inf' ? u.droid ? 'droid' : 'trooper' : gsShape(u), dims: u.kind === 'inf' ? [.5, .6, u.droid ? 1.93 : 1.83] : u.kind === 'fort' ? GS_FORTS[gsFortKey(u)]?.[1] || [14, 14, 6] : GS_DIMS[u.key] || u.prof.dims || R.VEHICLES[u.key]?.dims || [6, 3, 3], vmax: u.kind === 'inf' ? u.P.speed : u.kind === 'fort' ? 0 : u.prof.speedMs || u.prof.speed / 3.6}); if (gs.soldiers && u.kind === 'inf' && !g.army) g.army = gsArmy(u);
   if (u.line) { gsCars(g); continue; }
   const want = u.kind === 'inf' ? Math.ceil(u.n / per - 1e-9) : u.kind === 'fort' ? u.n > 0 ? 1 : 0 : u.n, lost = g.lost ?? 0; let fell = g.army && g.per && g.per !== per ? Math.round(((g.men ?? u.n) - u.n) / per) : Infinity;/* of those that go when the share changes, only as many fall as were lost */
   while (g.list.length > want) { const k = u.kind === 'inf' ? Math.floor(Math.random() * g.list.length) : 0, f = g.list.splice(k, 1)[0]; if (fell-- > 0) gsFall(g, f); else { f.gone = trial.t; f.quiet = true; gs.dead.push(f); } }
@@ -20712,7 +20712,7 @@ function gdMore(b, sel) {
 // What the battle is about, in the line over it: the three objectives, or the one that decides it (Ground.MISSIONS).
 function gdGoal(b) {
  const o = b.goal && b.map.objectives[b.goal.obj];if (!o) return `目標 ${b.map.objectives.map(q => q.owner === 0 ? '■' : q.owner === 1 ? '□' : '－').join('')}`;
- return b.goal.kind === 'raze' ? `壊す：${b.goal.site ? GD.SITES[b.goal.site].name : o.name}` : b.goal.kind === 'behead' ? `司令部を狙う：${o.name}` : `奪う：${o.name} ${o.owner === 0 ? '■' : o.owner === 1 ? '□' : '－'}`;
+ return b.goal.kind === 'raze' ? `壊す：${b.goal.site ? GD.SITES[b.goal.site].name : o.name}${b.units.some(u => u.sealed) ? '（シールドの中。先に要塞を落とす）' : ''}` : b.goal.kind === 'behead' ? `司令部を狙う：${o.name}` : `奪う：${o.name} ${o.owner === 0 ? '■' : o.owner === 1 ? '□' : '－'}`;
 }
 function gdHud(full) {
  const b = GV.b, el = GV.el;if (!b || !el) return;const own = b.sides[0], foe = b.sides[1], q = s => el.querySelector(`[data-gv="${s}"]`);
@@ -20836,7 +20836,7 @@ function gdDrillSetup(opt = {}) {
 }
 const GD_KINDS = {2: '温帯（草原と森）', 8: '密林', 6: '砂漠', 4: '氷原', 5: '岩石', 0: '都市惑星', 7: '海と島', 9: '火山'}/* 2026-12-26 the two were the wrong way round: Kamino and Scarif are 7, Mustafar is 9 */;
 // 2026-12-27 The kinds of battle between two battle groups (Ground.MISSIONS; '' is the landing for the three objectives), what each is about, and the lands a level field is found on.
-const GD_MISSIONS = {stronghold: '対車両砲台を並べた要塞が、地上の施設を守っている。施設はそれだけを覆うシールドの下にあり、揚陸艇も航空機も近づけない。攻撃側は地上を進んで要塞を落とし、施設を壊すか奪う。制限時間は45分。', sweep: '攻撃側が揚陸艇で降り、3つの目標を40分以内に次々と奪う。空中機動の部隊は、1つ片づくたびに揚陸艇へ乗って次の目標へ飛ぶ。', front: '両軍が全力で地上に並び、正面からぶつかる。隠れて近づくことはできない。', push: '平らな野原で、出せるだけの戦闘団をぶつけ合う。分離主義は、ほかの勢力より多くの兵を出す。', assault: '攻撃側が揚陸艇で降り、いちばん奥の目標を25分以内に奪って守る。一度に降ろせる兵は900名まで。ほかの場所の守備隊は、しばらく駆けつけない。', behead: '攻撃側が揚陸艇で降り、いちばん奥にいる敵の司令部を25分以内に倒す。一度に降ろせる兵は900名まで。ほかの場所の守備隊は、しばらく駆けつけない。'};
+const GD_MISSIONS = {stronghold: '対車両砲台を並べた要塞が、地上の施設を守っている。施設はそれだけを覆うシールドの下にあり、揚陸艇も航空機も近づけない。攻撃側は地上を進んで要塞を落とし、施設を壊すか奪う。制限時間は45分。', sweep: '攻撃側が揚陸艇で降り、3つの目標を40分以内に次々と奪う。空中機動の部隊は、1つ片づくたびに揚陸艇へ乗って次の目標へ飛ぶ。', front: '両軍が全力で地上に並び、正面からぶつかる。隠れて近づくことはできない。', push: '平らな野原で、出せるだけの戦闘団をぶつけ合う。分離主義は、ほかの勢力より多くの兵を出す。', assault: '攻撃側が揚陸艇で降り、いちばん奥の目標を25分以内に奪って守る。一度に降ろせる兵は900名まで（折りたためるドロイドは2160体まで）。ほかの場所の守備隊は、しばらく駆けつけない。', behead: '攻撃側が揚陸艇で降り、いちばん奥にいる敵の司令部を25分以内に倒す。一度に降ろせる兵は900名まで（折りたためるドロイドは2160体まで）。ほかの場所の守備隊は、しばらく駆けつけない。'};
 const gdClashOpt = s => ({seed: s.seed, kind: s.kind, armies: [s.army, s.foeArmy], ...(s.mission ? {mission: s.mission, ...(GD.MISSIONS[s.mission]?.site ? {site: s.site} : {})} : {guard: s.guard / 100})});
 const gdKinds = s => s.game === 'clash' && GD.MISSIONS[s.mission]?.flat ? Object.keys(GD_KINDS).filter(k => GS_FLATS[k]) : Object.keys(GD_KINDS);
 // The designs whose battle records the exercise as it is set up needs; what an earlier choice brought in is let go.

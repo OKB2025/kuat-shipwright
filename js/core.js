@@ -31096,7 +31096,7 @@ function createBattle(cfg) {
  b.sides.forEach((sd, i) => {
   let n = 0;
   for (const spec of map.land ? platoons(cfg.sides[i].forces) : cfg.sides[i].forces || []) {
-   const ri = spec.src?.ri ?? spec.srcs?.[0]?.ri ?? 0, later = !sd.lift && map.land && sd.role === 'attack' && sd.way === 'line' && ri > 0;
+   const ri = spec.src?.ri ?? spec.srcs?.[0]?.ri ?? 0, later = !sd.lift && map.land && sd.way === 'line' && ri > 0 && (sd.role === 'attack' || !!MISSIONS[b.mission]?.open && n >= RULES.maxUnits)/* a defender drawn up in the open has all there from the beginning that find room */;
    if (n >= RULES.maxUnits * (later ? WAVE.most : 1)) { sd.stranded.push(...asEntered(spec)); continue; }
    const u = makeUnit(b, sd, spec);if (!u) continue;
    if (later) { (sd.column ||= [])[ri - 1] ||= [];sd.column[ri - 1].push(u.id);u.pending = u.n0;u.n = 0;if (u.line) u.wait = u.line.splice(0); }/* 2026-12-27 its regiment comes on behind the first (waveTick) */
@@ -31113,7 +31113,7 @@ function createBattle(cfg) {
  // Defenders stand round the objectives (strongpoints on them); a side without lift starts in its landing zone.
  for (const sd of b.sides) {
   const own = b.units.filter(u => u.side === sd.id);
-  if (sd.role === 'defend') own.forEach((u, k) => { const o = map.objectives[b.goal?.kind === 'behead' && u.hq ? b.goal.obj : u.obj ?? k % 3], a = rand() * Math.PI * 2, r = u.kind === 'fort' ? u.ring || 0 : 90 + rand() * 160; place(b, u, b.open && u.kind !== 'fort' ? frontPlace(map, k, own.length, u, rand) : [o.pos[0] + Math.cos(a) * r, o.pos[1] + Math.sin(a) * r]); u.home = o.id; u.landed = true; u.order = {type: 'capture', obj: o.id}; u.dig = u.kind === 'inf' ? .6 : .3; });
+  if (sd.role === 'defend') own.forEach((u, k) => { if (!(u.n > 0) && u.pending > 0 && sd.column) return;const o = map.objectives[b.goal?.kind === 'behead' && u.hq ? b.goal.obj : u.obj ?? k % 3], a = rand() * Math.PI * 2, r = u.kind === 'fort' ? u.ring || 0 : 90 + rand() * 160; place(b, u, b.open && u.kind !== 'fort' ? frontPlace(map, k, own.length, u, rand) : [o.pos[0] + Math.cos(a) * r, o.pos[1] + Math.sin(a) * r]); u.home = o.id; u.landed = true; u.order = {type: 'capture', obj: o.id}; u.dig = u.kind === 'inf' ? .6 : .3; });
   else if (!sd.lift) own.forEach((u, k) => { if (u.n > 0) { place(b, u, lzPoint(b, sd, k)); u.landed = true; } });
   sd.initial = own.reduce((s, u) => s + unitValue(u, u.n0 - (u.off = u.back || 0)), 0);/* u.off: those without a seat count once they come */
  }
@@ -31236,10 +31236,13 @@ function tick(b, dt) {
 }
 // 2026-12-27 (user「分離主義は戦列歩兵的に波で押し潰す」) Line armies come on regiment behind regiment. ★ every: s from one to the next at the latest, worn: at once when no more than this share of those that are in is left; most: times RULES.maxUnits a side may bring so (no more are on the field at one time).
 const WAVE = Object.freeze({every: 45, worn: .6, most: 4});
+// Behind those drawn up in the open (frontPlace), 300 m back.
+function rearPlace(b, k, n) { const p = frontPlace(b.map, k, n, {kind: 'inf'}, b.rand), lz = b.map.lz || [MAP.W / 2, MAP.H - 200], h = Math.atan2(p[1] - lz[1], p[0] - lz[0]);return [clamp(p[0] + Math.cos(h) * 300, 30, MAP.W - 30), clamp(p[1] + Math.sin(h) * 300, 30, MAP.H - 30)]; }
 function waveTick(b, sd) {
- const next = sd.column[0] ||= [], own = b.units.filter(u => u.side === sd.id && onField(u) && !u.fixed), now = own.reduce((n, u) => n + unitValue(u), 0);sd.high = Math.max(sd.high || 0, now);
+ while (sd.column.length && !sd.column[0]?.length) sd.column.shift();if (!sd.column.length) return;
+ const next = sd.column[0], own = b.units.filter(u => u.side === sd.id && onField(u) && !u.fixed), now = own.reduce((n, u) => n + unitValue(u), 0);sd.high = Math.max(sd.high || 0, now);
  if (own.length + next.length > RULES.maxUnits || b.time - (sd.came || 0) < WAVE.every && now > sd.high * WAVE.worn) return;
- sd.column.shift();sd.came = b.time;sd.high = 0;next.forEach((id, k) => { const u = b.units.find(x => x.id === id);if (!u) return;place(b, u, lzPoint(b, sd, k));u.landed = true;u.n += u.pending;u.pending = 0;if (u.line) { u.line = u.wait.splice(0);for (const q of u.line) q.x = null; }else u.hp = u.hpEach; });lineUp(b);
+ sd.column.shift();sd.came = b.time;sd.high = 0;next.forEach((id, k) => { const u = b.units.find(x => x.id === id);if (!u) return;place(b, u, sd.role === 'defend' ? rearPlace(b, k, next.length) : lzPoint(b, sd, k));u.landed = true;u.n += u.pending;u.pending = 0;if (u.line) { u.line = u.wait.splice(0);for (const q of u.line) q.x = null; }else u.hp = u.hpEach; });lineUp(b);
  sd.nth = (sd.nth || 1) + 1;logB(b, `${sd.name}：第${sd.nth}波の戦列が前進`, sd.id);
 }
 // 2026-12-27 (user「共和国グランドアーミーはウォーカーやリパルサー関係なく空中機動で強襲しまくり制圧していく」) Those who fight by raids do not march from one objective to the next: a free craft comes down by whoever has done his work, takes him up, men and vehicles, and sets him
