@@ -15465,16 +15465,17 @@ const voyRival = f => R.isCustomFaction(f) || !VOY_RIVAL[f] ? R.rivalOf(f) : VOY
 // and GR-75 transports.
 const VOY_FLEET_DOCTRINE = {
  // 2026-12-24 #209 (user「作例はこれを使って」): the classes of the new examples; one-off ships (the Invisible Hand) stay out as before
- empire: {caps: ['imperial', 'victory', 'procursator', 'imperial', 'tector', 'onager', 'imperial', 'allegiance'], escorts: ['imperial', 'dreadnaught', 'arquitens', 'procursator', 'dreadnaught', 'gozanti'], perTg: 4},
+ // 2026-12-27 (user「作例に加える」) the nine new designs: the Empire's big ships close with the Secutor, its smaller ones go with the escorts, and the New Republic has its first ships
+ empire: {caps: ['imperial', 'victory', 'procursator', 'imperial', 'tector', 'onager', 'imperial', 'allegiance', 'secutor'], escorts: ['imperial', 'dreadnaught', 'arquitens_546', 'procursator', 'gladiator', 'kontos', 'provocator', 'ton_falk', 'proclamator', 'dreadnaught', 'gozanti'], perTg: 4},
  republic: {caps: ['venator', 'venator', 'acclamator', 'venator'], escorts: ['arquitens', 'reptransport', 'arquitens', 'dreadnaught']},
  cis: {caps: ['providence', 'recusant', 'providence', 'lucrehulk'], escorts: ['munificent', 'munificent', 'recusant', 'munificent']},
- rebel: {caps: ['mc80home', 'mc75', 'mc80liberty'], escorts: ['nebulonb', 'cr90', 'hammerhead', 'cr90', 'gr75', 'mc30c']}
+ rebel: {caps: ['mc80home', 'mc75', 'republic_sd', 'nebula', 'mc80liberty'], escorts: ['nebulonb', 'cr90', 'hammerhead', 'cr90', 'gr75', 'mc30c']}
 };
 // v26 Task forces by mission role (R.TF_ROLES): after two battle-line task forces the fleet adds, in the faction's
 // order, a reconnaissance, a raiding, an escort and a reconnaissance-in-force task force made up as below (classes the
 // navy has), and then battle line again. The Alliance puts raiders first; big ships stay with the battle line.
 const VOY_ROLE_TF = {
- empire: {seq: ['line', 'line', 'recon', 'raid', 'line', 'escort', 'line', 'reconf'], recon: ['arquitens', 'gozanti', 'gozanti', 'arquitens'], raid: ['arquitens', 'arquitens', 'arquitens', 'gozanti'], escort: ['arquitens', 'gozanti', 'arquitens', 'gozanti'], reconf: ['imperial', 'arquitens', 'arquitens', 'arquitens', 'gozanti']},
+ empire: {seq: ['line', 'line', 'recon', 'raid', 'line', 'escort', 'line', 'reconf'], recon: ['arquitens_546', 'gozanti', 'gozanti', 'arquitens_546'], raid: ['arquitens_546', 'arquitens_546', 'arquitens_546', 'gozanti'], escort: ['arquitens_546', 'gozanti', 'arquitens_546', 'gozanti'], reconf: ['imperial', 'arquitens_546', 'arquitens_546', 'arquitens_546', 'gozanti']},
  republic: {seq: ['line', 'line', 'recon', 'raid', 'line', 'escort', 'line', 'reconf'], recon: ['arquitens', 'arquitens', 'arquitens', 'arquitens'], raid: ['acclamator', 'arquitens', 'acclamator', 'arquitens'], escort: ['arquitens', 'dreadnaught', 'arquitens', 'dreadnaught'], reconf: ['venator', 'acclamator', 'arquitens', 'arquitens']},
  cis: {seq: ['line', 'line', 'raid', 'recon', 'line', 'escort', 'line', 'reconf'], recon: ['munificent', 'munificent', 'munificent', 'munificent'], raid: ['munificent', 'munificent', 'munificent', 'munificent'], escort: ['munificent', 'recusant', 'munificent', 'munificent'], reconf: ['recusant', 'recusant', 'munificent', 'munificent']},
  rebel: {seq: ['line', 'line', 'raid', 'recon', 'raid', 'escort', 'line', 'reconf'], recon: ['cr90', 'hammerhead', 'cr90', 'hammerhead'], raid: ['mc30c', 'mc30c', 'cr90', 'cr90'], escort: ['nebulonb', 'cr90', 'nebulonb', 'cr90'], reconf: ['mc75', 'mc30c', 'mc30c', 'nebulonb']}

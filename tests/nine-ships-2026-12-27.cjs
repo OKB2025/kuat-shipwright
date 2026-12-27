@@ -1,0 +1,33 @@
+// 2026-12-27 (user「作例に加える」; docs/nine-ships-2026-12-27.md): the nine ships the user handed over (KUAT_Fleet_9_R78.zip) are bundled as they came, are offered in the fleet battles and fight there.
+// Run: node --test tests/nine-ships-2026-12-27.cjs
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{run}=require('./helpers/trial-page.cjs')(root),C=run('C'),R=run('R'),data=run('YardFleetData'),D=data.designs,B=data.blueprints,J=v=>JSON.parse(JSON.stringify(v));
+const gz=f=>JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,f)))),given=k=>gz(`assets/source/examples/${k}.json.gz`),stored=k=>gz(`data/examples/${k}/design.json.gz`);
+// key: name, faction, whole length (m), parts, guns and launchers, hatches: as in the files received
+const NINE={arquitens_546:['Arquitens-class Command Cruiser (Type 546)','empire',399,559,16,3],gladiator:['Gladiator-class Star Destroyer','empire',614.947,556,25,3],kontos:['Kontos-class Star Frigate','empire',546.2,131,25,2],
+ nebula:['Nebula-class Star Destroyer','rebel',1275,470,13,1],proclamator:['Proclamator-class Star Frigate','empire',889.6,547,45,4],provocator:['Provocator-class Star Destroyer','empire',883.999,603,63,2],
+ republic_sd:['Republic-class Star Destroyer','rebel',1436,389,50,1],secutor:['Secutor-class Star Destroyer','empire',2200,667,356,6],ton_falk:['Ton-Falk-class Escort Carrier','empire',553,301,14,4]},KEYS=Object.keys(NINE);
+
+test('the nine are listed with their names, sides and lengths, and nothing of the design moved between the file received and the one the game opens',()=>{
+ for(const [k,[name,side,len,parts,fits,hatches]] of Object.entries(NINE)){const l=B[k].listing,a=given(k),b=stored(k);assert.equal(l.name,name);assert.equal(l.faction,side,k);assert.equal(a.faction,side,k);assert.ok(Math.abs(l.len-len)<.01,`${k}: ${l.len} m`);assert.equal(l.craft,false);
+  assert.deepEqual([b.parts.length,b.fits.length,b.hatches.length],[parts,fits,hatches],k);
+  for(const f of ['parts','fits','hatches','hull','armor','zones','zoneContents','groups','paint'])assert.deepEqual(b[f],a[f],`${k}: ${f}`);
+  assert.deepEqual(b.plannedGround,a.plannedGround,k);assert.equal(b.plannedAir.reduce((n,r)=>n+r.count,0),a.plannedAir.reduce((n,r)=>n+r.count,0),k);
+  const p=D[k].p;assert.ok(D[k].info.mass>0&&D[k].info.cost>0&&p.shieldBuffer>0&&p.accel>0,k);}
+ for(const k of ['nebula','republic_sd'])assert.equal(stored(k).plannedGround[0].name,'新共和国陸戦隊・第1連隊');
+});
+test('the fleet battles offer them to their own side, and the automatic fleets and the patrol know them',()=>{
+ run('voyEnsureExamples()');const pool=run('voyPool().map(d=>[d.key,d.faction])');for(const k of KEYS)assert.ok(pool.some(([q,f])=>q===k&&f===NINE[k][1]),k);
+ const doc=run('VOY_FLEET_DOCTRINE'),foes=f=>run(`voyPatrolFoes('${f}')`);for(const k of KEYS){const f=NINE[k][1];assert.ok([...doc[f].caps,...doc[f].escorts].includes(k),k);assert.ok(foes(f).includes(k),k);}
+ // (the Republic keeps its own light cruiser's place: this Arquitens is the Empire's)
+ assert.equal(run(`voyServes(voyDesign('arquitens_546'),'republic')`),false);
+ for(const scale of ['small','standard','large','decisive']){const keys=run(`voyObShips(voyAutoOrbat('rebel','${scale}',R.rng(7))).map(s=>s.key)`);assert.ok(keys.length>0&&keys.every(k=>k==='nebula'||k==='republic_sd'),scale+': '+keys);}
+});
+test('each fights a Venator in the computed battle: it hits, is hit, and no figure is lost',()=>{
+ for(const k of KEYS){const d=J(D[k]),e=J(D.venator);d.key='A';e.key='B';
+  const w=R.createWorld({mode:'test',region:'kuat',seed:11,sensors:false,designs:[d,e],sides:[{faction:NINE[k][1],ai:false},{faction:'republic',ai:false}],fleets:[[{design:'A',air:[]}],[{design:'B',air:[]}]]}),us=[...w.units.values()],a=us.find(u=>u.side===0),b=us.find(u=>u.side===1);
+  w.groups.get(b.group).sys=a.sys;b.sys=a.sys;b.pos=C.add(a.pos,[15000,0,1000]);R.orderGroup(w,a.group,{type:'attack',target:b.id});R.orderGroup(w,b.group,{type:'attack',target:a.id});assert.ok(a.shieldMax>0,k);
+  for(let s=0;s<300&&!(a.dmgDone>0&&b.dmgDone>0&&s>=120);s+=.5)R.tick(w,.5);
+  assert.ok(a.dmgDone>0,k+' hits');assert.ok(b.dmgDone>0,k+' is hit');for(const u of [a,b])for(const v of [u.shield,u.shieldMax,u.dmgDone,...u.pos])assert.ok(Number.isFinite(v),`${k}: ${v}`);}
+});
