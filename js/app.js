@@ -4351,7 +4351,7 @@ let saveT = 0, draftHeld = false;/* the campaign's design lessons use the drawin
 // (save-format review 2026-11-27: the key changed with the record alone, and a request made before them was refused).
 function draftDesignKey(data){const{structuralMaterial,armoredMaterial/* 2026-11-28 (regression review) the closed-door record arrives with the Worker's figures, as the structures' material does: it is not part of the design's identity */,...rest}=data||{};return 'draft-'+fleetHash(JSON.stringify(rest));}
 let autosavedRecordKey=null,autosavedSupportsKey=null/* 2026-12-26 the engine supports' volumes in that record */,autosavedArmoredKey=null;
-function autosave() { clearTimeout(saveT); saveT = setTimeout(() => { if (!ship || draftHeld) return;const session=typeof designUIEditSession==='function'?designUIEditSession():null; const draft=snap(true);autosavedRecordKey=/"structuralMaterial":\{"v":\d+,"key":"([^"]+)"/.exec(draft)?.[1]||null;autosavedSupportsKey=/"structuralMaterial":\{"v":\d+,"key":"[^"]+","steps":\[[^\]]*\],"supports":\{"key":"([^"]+)"/.exec(draft)?.[1]||null;autosavedArmoredKey=/"armoredMaterial":\{"v":\d+,"key":"([^"]+)"/.exec(draft)?.[1]||null/* the record the draft really holds: one saved before the Worker's figures (designUISavedDesign's plain copy) has none (regression check 2026-11-27) */; LS.set('yard.draft3', draft); LS.set('yard.draft3.meta', JSON.stringify({name: session?.design.name||ship.name, L: session?.length??autosaveShipLength(), savedAt: Date.now()})); }, 1200); }
+function autosave() { clearTimeout(saveT); saveT = setTimeout(() => { if (!ship || typeof draftHeld !== 'undefined' && draftHeld) return;const session=typeof designUIEditSession==='function'?designUIEditSession():null; const draft=snap(true);autosavedRecordKey=/"structuralMaterial":\{"v":\d+,"key":"([^"]+)"/.exec(draft)?.[1]||null;autosavedSupportsKey=/"structuralMaterial":\{"v":\d+,"key":"[^"]+","steps":\[[^\]]*\],"supports":\{"key":"([^"]+)"/.exec(draft)?.[1]||null;autosavedArmoredKey=/"armoredMaterial":\{"v":\d+,"key":"([^"]+)"/.exec(draft)?.[1]||null/* the record the draft really holds: one saved before the Worker's figures (designUISavedDesign's plain copy) has none (regression check 2026-11-27) */; LS.set('yard.draft3', draft); LS.set('yard.draft3.meta', JSON.stringify({name: session?.design.name||ship.name, L: session?.length??autosaveShipLength(), savedAt: Date.now()})); }, 1200); }
 async function pack(obj) {
   const json = JSON.stringify(obj);
   if (typeof CompressionStream === 'function') {
@@ -7668,7 +7668,7 @@ function bindEngineering(){
 
   });
   $('#sheet').addEventListener('click',e=>{const b=e.target.closest('[data-reference]');if(!b)return;closeSheet();openExample(b.dataset.reference);});
-  window.addEventListener('pagehide',()=>{if(ship&&!draftHeld)LS.set('yard.draft3',JSON.stringify(designUISavedDesign()));});
+  window.addEventListener('pagehide',()=>{if(ship&&!(typeof draftHeld!=='undefined'&&draftHeld))LS.set('yard.draft3',JSON.stringify(designUISavedDesign()));});
 }
 
 st.roomSize=[120,60,24];
