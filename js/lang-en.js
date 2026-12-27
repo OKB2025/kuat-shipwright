@@ -6254,6 +6254,8 @@ root.KS_EN={
   "サイトの画像や3Dモデルは含みません。": "No picture or 3D model from the site is included.",
   "効果音と「合成」の音楽は、この場で合成しています。": "Sound effects and Synthesized music are generated locally.",
   "小型機の作例の実測に使用した3Dモデル（形状を計測して機体・構造物・区画を組み立て直したもので、モデルのメッシュは含みません）：": "3D models measured for small-craft examples (craft, structures, and compartments are reconstructed; the original meshes are not included):",
+  "立体の計算（重なりを除いた体積、外に出ている面）：": "Geometry of solids (volumes without overlaps, faces that lie outside): ",
+  "。読み込み部分だけを、すぐに使える形へ書き換えています（計算の本体は無改変）。": ". Only its loader was rewritten, so that it is ready at once; the program itself is unchanged.",
   "内蔵：面の内側に収める／一部露出：3割ほど外に出す／外付け：面の外に据える。船内の任意の位置には「座標を指定して配置」を使います。": "Internal places the component inside the surface; Partial Exposure leaves about 30% outside; External mounts it outside. Use Place by Coordinates for an arbitrary internal position.",
   "砲塔は実寸で、新しく置くと砲身は艦首を向きます。傾斜面では接地面の高低差だけ支持台が自動で伸び、砲は水平を保ちます。「調整」で1基ずつ支持台の形・高さ・大きさを変えられます。": "Turrets use actual dimensions and initially face the bow. Pedestals automatically extend to keep guns level on slopes. Use Adjust to change each pedestal's shape, height, and size.",
   "武装の威力と出典": "Weapon Yield and Sources",
