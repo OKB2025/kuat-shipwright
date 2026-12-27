@@ -29692,8 +29692,10 @@ function squadBreak(w, s, run = null) { const was = s.ind && s.indJoin != null ?
 function indFly(s, goal, speed, dt, join = false) {
  const d = s.drive;let ip = null;if (d) { if (d._ipOf !== d.p) { d._ip = Object.create(d.p); d._ip.cls = {...(d.p.cls || {}), craft: true}; d._ipOf = d.p; } ip = d._ip; ip.maxSpeed = sqSpeed(s); ip.accel = C.propulsionMotion(d).acc0; ip.turnRate = sqTurnRate(s); }
  const base = squadPropulsion(s, 1, dt), motion = {acc: base.acc, acc0: base.acc0, turn: base.turn, nominalTurn: sqTurnRate(s)}, skimOn = HULLS && s.runOn != null ? HULLS.list.find(x => x.u.id === s.runOn) : null;let ask = 0, jets = 0;
+ // Its manoeuvring thrusters get nothing (its tank is empty) but its engines still give thrust: its craft turn by their engines, as the formation does (steer). They flew straight on, away from their carrier, for the two minutes a squadron may take to form up.
+ const dry = d?.pw?.fixedFed <= 0 && motion.acc > 0 ? {...d.pw, fixedFed: null} : null;
  const mid = s.pos.slice(), places = join ? new Map(squadPlaces(s).map(q => [q.id, sub(q.pos, s.pos)])) : null, way = join ? (e => len(e) > 1 ? norm(e) : norm(s.h || [1, 0, 0]))(sub(goal, mid)) : null, ahead = join ? Math.max(JOIN.aheadMin, len(s.vel || [0, 0, 0]) * JOIN.aheadS) : 0;
- for (const q of s.ind) { const u = Object.create(d || null);u.id = s.id + '#' + q.id;u.p = ip || {len: 10, cls: {craft: true}};u.pos = q.pos;u.velocity = q.vel;u.yaw = q.yaw;u.att = {f: q.f, up: q.up};
+ for (const q of s.ind) { const u = Object.create(d || null);u.id = s.id + '#' + q.id;u.p = ip || {len: 10, cls: {craft: true}};u.pos = q.pos;u.velocity = q.vel;u.yaw = q.yaw;u.att = {f: q.f, up: q.up};if (dry) u.pw = dry;
   const dodge = HULLS ? dest => { const e = sub(dest, u.pos), l = len(e); if (!(l > 1)) return dest; const want = scale(e, 1 / l), got = hullSteer({pos: u.pos, vel: u.velocity, h: u.att.f, turnW: motion.nominalTurn, turnA: motion.acc0, ops: null, runOn: s.runOn, runSide: s.runSide}, want, len(u.velocity), dest, l); return got === want ? dest : add(u.pos, got, Math.min(l, 2000)); } : null;
   const off = join ? places.get(q.id) || [0, 0, 0] : null, along = join ? dot(sub(sub(q.pos, mid), off), way) : 0;
   const pace = HULLS?.field ? v => rockPace(HULLS.field, {pos: u.pos, vel: u.velocity, h: u.att.f, turnW: motion.nominalTurn, turnA: motion.acc0}, v) : v => v;
