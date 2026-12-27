@@ -8642,7 +8642,7 @@ function arcTriangles(p){
 // doors of one bay have mouths that share most of their room, or meet in the middle of it. Worked out one by one, the second one's walls stood across the first (Invisible Hand, structure 725: 25,500 m² twice, and its volume counted as
 // 706,707 instead of 2,507,240 m³), or one was left where they meet (LAAT/i, LAAV/i, Kappa shuttle: the hull had no solid).
 function hatchMouthWalls(bs,T){if(!bs.length)return null;let A=hatchMouthBody(bs[0]);if(bs.length>1){const J=solidJoined(bs.map(hatchMouthBody));if(!J)return null;A=new Float64Array(J.length);for(let i=0;i<J.length;i+=9)for(let j=0;j<3;j++){A[i+j]=J[i+j];A[i+3+j]=J[i+6+j];A[i+6+j]=J[i+3+j];}}/* its faces turned into it again */return solidFacesInside(A,T);}
-// The triangles T of a structure or a hull with the mouths bs cut out of it and their walls. Where the mouths have no solid as one body each has its walls by itself, in what the ones before it have left; where that has none either, by the older way.
+// The triangles T of a structure or a hull with the mouths bs cut out of it and their walls. Where the mouths have no solid as one body each has its walls by itself, in what the ones before it have left; where that has none either, by the older way. Between mouths that meet or overlap that may leave a wall, as before; no bundled design comes to it.
 function cutHatchMouths(T,bs,older){
  const walls=hatchMouthWalls(bs,T),joined=(A,B)=>{const J=new Float32Array(A.length+B.length);J.set(A);J.set(B,A.length);return J;};
  for(const b of bs){const own=walls||bs.length<2?null:hatchMouthWalls([b],T);T=subtractBoxMesh(T,b);if(!walls)T=joined(T,own||older(b));}return walls?joined(T,walls):T;
