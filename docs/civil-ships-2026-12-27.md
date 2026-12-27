@@ -39,6 +39,47 @@
 | 半分（作例の状態） | 820 万 t | 1,990 G | 42,443 m³ |
 | 満載 | 824 万 t | 1,979 G | 0 |
 
+## ばら積み貨物船（作例 `bulk_freighter`）
+
+- 元の作品：[Bulk Freighter](https://fractalsponge.net/4141/)（Ansel Hsiao、Fractalsponge）。作者がコメントで答えている長さは 163.7 m。公式の貨物船 BFF-1 を作者なりに作り込んだ物。サイトの画像は入れていない。作者の許可を得ているというのは、ユーザーの説明による。
+- 作者の画像 10 枚で同じ角を拾い、カメラの位置と船の寸法を最小二乗でまとめて解いた（残りの誤差は 1,461 画素のうち平均 2〜14 画素）。形の比べは 9 枚で行った。
+- できた大きさ：船体と 4 つのコンテナで 163.9 m、扉まで入れて幅 107.6 m、高さ 44.3 m。部品 382 個。
+- 4 つのコンテナの赤い倉は、1 つずつ本物の貯蔵区画。外したり中身を変えたりできる。コンテナの折り戸と腕は動かない。
+- 画像と違うところ：さびの汚れと噴射口の光は無い。船首の砲は、前からある点防御砲で置き換えた。画像の細かい機器は、同じ場所に似た形の箱と筒で置いた。
+
+| 積荷 | 質量 | 加速 | 空いている貨物の容積 |
+| --- | --- | --- | --- |
+| 空 | 104 万 t | 1,570 G | 109,730 m³ |
+| 半分（作例の状態） | 110 万 t | 1,485 G | 54,865 m³ |
+| 満載 | 115 万 t | 1,409 G | 0 |
+
+乗員は計算で 186 名。
+
+## 作者が利用と改変を許している作品から作った船
+
+ユーザーが候補の 8 作品を全部選んだ（2026-12-27）。どれも Sketchfab の作品のページに CC BY とある。形は、作品のページの絵から角を拾ってカメラの位置と寸法を解き、普通に編集できる部品で組み直した。
+
+- 絵は 1 隻に 1 枚。K7 ヌビアンだけは、同じ作者の 1.0 版のページにある別の向きの絵も使った。
+- **絵に写っていない側は、こちらで決めた** ★。左右は対称にし、写っていない面は飾りを少なくした。船尾の噴射口の数と形も、多くはこちらで決めた物。
+- 作者のページに大きさが無いので、全長はこちらで決めた ★。
+- モデルのデータと絵は入れていない。作者名はゲームの「使用素材」に載せた。
+
+| 作例 | 元の作品と作者 | 役目 | 大きさ（全長 × 幅 × 高さ） | 部品 | 加速（空 / 半分 / 満載） | 貨物の容積 | 乗員 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `trade_light_freighter` | [Trade Federation Light Freighter](https://sketchfab.com/3d-models/trade-federation-light-freighter-705db7935e794cdd81e3628ed2db9f09)（CorelliaStar Shipyards） | 軽貨物船 | 32.1 × 56.9 × 11.8 m | 71 | 1,065 / 1,055 / 1,045 G | 260 m³ | 5 名（座席 4） |
+| `yt_950` | [YT-950 Corellian Hauler](https://sketchfab.com/3d-models/yt-950-corellian-hauler-e39e1704f153473e96e9a9cb5ea65bc7)（ThumbsUp7Up） | 軽貨物船 | 35.9 × 28.4 × 8.0 m | 85 | 864 / 852 / 841 G | 161 m³ | 3 名 |
+| `interior_shuttle` | [Shuttle with Interior](https://sketchfab.com/3d-models/shuttle-with-interior-88991ef105734f10946a0792c17fa2b2)（Vaportrash） | 旅客シャトル | 21.9 × 17.2 × 11.4 m | 98 | 1,378 G | 29 m³ | 2 名。客席 60 |
+| `aril_freighter` | [Aril Freighter](https://sketchfab.com/3d-models/aril-freighter-578f25a5c48c40369491d507f3930501)（形 SolCommand、塗り mohamedhussien） | コンテナ船 | 137.2 × 45.4 × 60.8 m | 163 | 1,449 / 1,401 / 1,356 G | 14,579 m³ | 64 名 |
+| `freighter_spacecraft` | [Freighter Spacecraft](https://sketchfab.com/3d-models/freighter-spacecraft-8de26c0d59654db7967d4bc719edfbce)（Lite） | ばら積み船 | 200.3 × 35.2 × 47.2 m | 153 | 980 / 969 / 959 G | 8,765 m³ | 96 名 |
+| `cargo_spaceship` | [Cargo Spaceship](https://sketchfab.com/3d-models/cargo-spaceship-a53147cc2da943e7ae07f1e0b0a31518)（blaice） | コンテナ船 | 99.8 × 45.9 × 18.7 m | 139 | 1,203 / 1,197 / 1,191 G | 987 m³ | 31 名 |
+| `k7_nubian` | [K7 Nubian Light Freighter 1.1](https://sketchfab.com/3d-models/k7-nubian-light-freighter-11-878184586fc44dd4a54df1175fbe14e9)（cold.fusion） | 軽貨物船 | 33.5 × 17.2 × 4.9 m | 56 | 1,819 / 1,763 / 1,710 G | 67 m³ | 2 名 |
+| `space_yacht` | [Space Yacht](https://sketchfab.com/3d-models/space-yacht-d937e45a19aa41509a3644339fc679ed)（KamillaKraus） | 旅客シャトル | 40.0 × 13.7 × 8.3 m | 74 | 1,321 G | 9 m³ | 4 名。客席 22 |
+
+- 加速が 1 つだけの船は、作例の積荷での値。
+- YT-950、貨物宇宙船、K7 ヌビアンの絵は、白一色か色付きの照明で写っている。塗りはこちらで決めた ★。
+- アリル貨物船は、コンテナ 64 個が 1 個ずつ本物の貯蔵区画。貨物宇宙船は 5 つ、カーゴシップは 10 個。外したり中身を変えたりできる。
+- 旅客シャトルの風防は、中が見えない硝子にした。元の作品にある客室の内装は作っていない。
+
 ## 高速コンテナ船（作例 `munificent_container`）
 
 - 同封のミュニフィセント級（作例 `munificent`）から、武装、装甲、船首の重砲と砲甲板、前部の外板を外し、両舷の桁にコンテナを吊った。元の作例は変えていない。

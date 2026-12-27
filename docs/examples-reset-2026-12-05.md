@@ -209,6 +209,6 @@ Fractalsponge の完成画像から作った 20 種。`at_at` は、このとき
 
 ユーザー「分離主義側の戦闘車両や共和国側も検索して作って」「PRを作る」。`aat`、`ig_227`、`mtt`、`dsd1`、`og_9`、`lm_432`、`at_te`、`tx_130`、`at_rt`、`barc_speeder`、`at_ap`、`av_7`、`spha_t` は、ユーザーの指示でこちらが設計した。詳しくは [cis-republic-vehicles-2026-12-27.md](cis-republic-vehicles-2026-12-27.md)。
 
-## 民間船 2 隻（2026-12-27）
+## 民間船 11 隻（2026-12-27）
 
-ユーザー「民間船も調べて複数種類作りゲーム内に組み込み…」「例えばミュニファスントの武装や装甲を無くしてコンテナを大量に吊るした高速輸送船などもあっていいかも」。`container_transport` と `munificent_container` は、**ユーザーの指示でこちらが設計した**。形の元と数字は [docs/civil-ships-2026-12-27.md](civil-ships-2026-12-27.md)。
+ユーザー「民間船も調べて複数種類作りゲーム内に組み込み…」「例えばミュニファスントの武装や装甲を無くしてコンテナを大量に吊るした高速輸送船などもあっていいかも」。`container_transport`、`bulk_freighter`、`munificent_container`、`trade_light_freighter`、`yt_950`、`interior_shuttle`、`aril_freighter`、`freighter_spacecraft`、`cargo_spaceship`、`k7_nubian`、`space_yacht` は、**ユーザーの指示でこちらが設計した**。形の元と数字は [docs/civil-ships-2026-12-27.md](civil-ships-2026-12-27.md)。
