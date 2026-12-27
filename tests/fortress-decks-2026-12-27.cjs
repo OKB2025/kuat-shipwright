@@ -24,9 +24,14 @@ test('the free room of the layers is that of single decks (15 km: 3,750 decks, c
  const L=15000,s=C.newShip({...C.HULLS.sphere,L,W:L,H:L},'station','station'),D=C.deckCells(s),free=D.rows.reduce((n,r)=>n+r.free,0)*D.cellRoomM3;
  assert.ok(D.per>1);assert.ok(Math.abs(free/1206054498269.8962-1)<.01,`${free} m³`);
 });
-test('an ordinary ship keeps a layer a deck: the largest hull the limits allow stays under the bound',()=>{
+test('every class but the station keeps a layer a deck, whatever is built on it',()=>{
  const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'p'),D=C.deckCells(s);assert.equal(D.per,1);assert.equal(D.ns[1],D.F.n);assert.ok(D.rows.every(r=>!('numberTo'in r)));
- const Z=C.zoneSpace(C.newShip({L:30000,W:10000,H:5000,sec:'rect',plan:'rect'},'p')),n=Math.ceil(5000/4);assert.equal(C.deckLayers(Z,{y0:0,n,pitch:4}).per,1,`${Z.ns} x ${n}`);
+ const Z={ns:[33,33,33]},F={y0:0,n:40000,pitch:4};assert.equal(C.deckLayers({shipClass:'dreadnought'},Z,F).per,1);assert.equal(C.deckLayers({},Z,F).per,1);assert.ok(C.deckLayers({shipClass:'station'},Z,F).per>1);
+ assert.equal(C.deckLayers({shipClass:'station'},Z,{y0:0,n:2000,pitch:4}).per,1,'a small station is counted deck by deck');
+});
+test('a tall thin station has few slots and still too many decks: its layers are held too, up to the top',()=>{
+ const s=C.newShip({L:2000,W:2000,H:160000,sec:'rect',plan:'rect'},'thin','station'),D=C.deckCells(s);assert.equal(D.F.n,40000);assert.ok(D.rows.length<=600,`${D.rows.length} layers`);
+ assert.ok(D.rows.slice(5,-5).every(r=>r.cells>0),'no layer is empty');
 });
 test('a box on a station stands on its decks and keeps them through a save',()=>{
  const p=S160.parts.find(p=>p.k==='zoneHangar');assert.ok(p.deckBase>4096);const b=C.deserialize(JSON.parse(JSON.stringify(C.serialize(S160)))).parts.find(q=>q.k==='zoneHangar');
@@ -40,7 +45,15 @@ test('the editor types the deck in on a station (40,000 choices are no list) and
  assert.ok(h.includes(`value="${C.deckNumber(C.deckFrame(S160),p.deckBase)}" data-deck-base data-deck-number`));
  const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'p'),q={id:9,k:'zoneHangar',c:[150,20,0],room:[40,40,8],deckBase:4,deckSpan:2},h2=html(s,q);assert.equal(h2.split('<option').length-1,20+16);assert.ok(!h2.includes('data-deck-number'));
 });
+test('a typed deck number counts from the top; an empty or impossible one changes nothing',()=>{
+ const a=app.indexOf("    if(('deckBase'in t.dataset"),b=app.indexOf("\n    if('partlabel'in t.dataset)",a),block=app.slice(a,b);assert.ok(a>0&&b>a);
+ const n=C.deckFrame(S160).n,type=(dataset,value)=>{const p={deckBase:100,deckSpan:10};let edits=0;vm.runInContext(block,vm.createContext({t:{dataset,value,tagName:'INPUT'},ship:S160,p,C:{deckFrame:C.deckFrame,deckFitOf:C.deckFitOf,snapDeckParts(){}},mutate:(_,f)=>{edits++;f();},editSel:f=>f(p),renderPanel(){}}));return [p.deckBase,p.deckSpan,edits];};
+ const B={deckBase:'',deckNumber:''},K={deckSpan:''};assert.deepEqual(type(B,'39000'),[n-39000,10,1]);assert.deepEqual(type(B,''),[100,10,0]);assert.deepEqual(type(B,'0'),[100,10,0]);assert.deepEqual(type(B,'-5'),[100,10,0]);assert.deepEqual(type(B,'99999'),[0,10,1]);
+ assert.deepEqual(type(K,'25'),[100,25,1]);assert.deepEqual(type(K,''),[100,10,0]);
+});
 test('the new lines have their English',()=>{
  const w=vm.createContext({navigator:{language:'en-US'}});for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext('var window=globalThis;'+fs.readFileSync(path.join(root,f),'utf8'),w);
- const en=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8');for(const k of ['第 {0}〜{1} 甲板','第 {0}〜{1} 甲板の平面','熱変換室（第 {0}〜{1} 甲板・{2}）','居住区画（第 {0}〜{1} 甲板・{2}）','兵員の居住区画（第 {0}〜{1} 甲板・{2}）'])assert.ok(en.includes(JSON.stringify(k)+':'),k);
+ const en=x=>vm.runInContext('KSI18n.english('+JSON.stringify(x)+')',w);
+ assert.equal(en('第 1〜64 甲板'),'Decks 1–64');assert.equal(en('第 1〜64 甲板の平面'),'Decks 1–64 plan');assert.equal(en('第 3 甲板'),'Deck 3');
+ for(const x of ['熱変換室（第 1〜78 甲板・前部）','居住区画（第 1〜78 甲板・中央前部）','兵員の居住区画（第 1〜78 甲板・後部）','甲板の数が多いので、表と図は 78 層ずつまとめて出しています。床と容積はまとめた甲板の合計です。'])assert.doesNotMatch(en(x),/[ぁ-んァ-ヶ一-龠]/,x);
 });

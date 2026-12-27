@@ -19378,12 +19378,12 @@ function routeMeetsBox(sg,B){if(!sg?.a||!sg?.b)return false;const D=sub(sg.b,sg.
  let lo=0,hi=1;for(let i=0;i<48;i++){const a=lo+(hi-lo)/3,c=hi-(hi-lo)/3;if(f(a)<f(c))hi=c;else lo=a;}return Math.min(f(0),f(1),f((lo+hi)/2))<0;}
 const DECK_FIT_STEP=2,DECK_FIT_N=12;/* #153: the lattice a slot is tested on for a part reaching into it (m, points a side) */
 // 2026-12-27 (user「githubの過去のロードマップにあるインターディクター級などの実装。またまだ行ってない部分など並列的に実装を進めて」, docs/fortress-decks-2026-12-27.md):
-// a battle station is tens of thousands of decks high (160 km: 40,000; 2,000 km: 500,000), and one layer of slots a deck never finished (43 million slots, then half
-// a billion; the deck numbers also ran over an Int16 from 32,768 up). Where the columns are not split and one layer a deck would still pass DECK_SLOT_TOTAL, a layer takes `per` whole
-// decks, so that there are about DECK_LAYER_TOTAL slots in all. A slot's room and floor stay those of all its decks (DECK.room of every DECK.pitch), and a free slot must still fit
-// whole. The largest hull the ship limits allow (30 x 10 x 5 km) comes to about 3.2M, so only a battle station (or a structure some 15 km high) is laid in layers of more than one deck.
-const DECK_LAYER_TOTAL=600000;
-function deckLayers(hs0,F,split=1){const col=hs0.ns[0]*hs0.ns[2],n=Math.max(0,F.n),per=split===1&&col*n>DECK_SLOT_TOTAL?Math.ceil(n/Math.max(1,Math.floor(DECK_LAYER_TOTAL/col))):1;return per===1?{per,G:F}:{per,G:{y0:F.y0,n:Math.ceil(n/per),pitch:F.pitch*per,top:F.y0+Math.ceil(n/per)*per*F.pitch}};}
+// a battle station is tens of thousands of decks high (160 km: 40,000; 2,000 km: 500,000), and one layer of slots a deck never finished (46 million slots, then 578
+// million; the deck numbers also ran over an Int16 from 32,768 up). On a battle station with more than DECK_LAYER_FROM decks, or more than DECK_SLOT_TOTAL slots at one layer a deck, a layer
+// takes `per` whole decks: at most DECK_LAYER_MAX layers and about DECK_LAYER_TOTAL slots in all. A slot's room and floor stay those of all its decks (DECK.room of every DECK.pitch), and a
+// free slot must still fit whole. Every other class keeps a layer a deck, whatever its size.
+const DECK_LAYER_TOTAL=600000,DECK_LAYER_FROM=2000,DECK_LAYER_MAX=600;
+function deckLayers(ship,hs0,F){const col=hs0.ns[0]*hs0.ns[2],n=Math.max(0,F.n),per=(ship?._surfaceSource||ship)?.shipClass==='station'&&(n>DECK_LAYER_FROM||col*n>DECK_SLOT_TOTAL)?Math.ceil(n/Math.max(1,Math.min(DECK_LAYER_MAX,Math.floor(DECK_LAYER_TOTAL/col)))):1;return per===1?{per,G:F}:{per,G:{y0:F.y0,n:Math.ceil(n/per),pitch:F.pitch*per,top:F.y0+Math.ceil(n/per)*per*F.pitch}};}
 // A layer's decks: its top and bottom deck numbers (the same where a layer is one deck), and its name.
 function deckLayerNumbers(D,j){return [deckNumber(D.F,Math.min(D.F.n,(j+1)*D.per)-1),deckNumber(D.F,j*D.per)];}
 function deckLayerName(D,j){const [a,b]=deckLayerNumbers(D,j);return a===b?`第 ${a} 甲板`:`第 ${a}〜${b} 甲板`;}
@@ -19395,7 +19395,7 @@ function deckCellsRaw(ship){
  /* 2026-12-19 #154 (#153's accepted consequence: 「確実に入り切るところのみ」 cost the ISD 18.6M m³ of rooms at 27 m slots; finer slots win it back, not a looser rule):
     each of zoneSpace's columns is split into fx × fz slots no wider than DECK_SLOT_MAX. Where a column is split, a slot's centre is tested on the ship's own bodies
     (as its corners are), not read from the coarse column; a ship whose columns are already that narrow is judged as before. */
- const src=ship?._surfaceSource||ship,hs0=zoneSpace(ship),F=deckFrame(ship),n0=hs0.ns,[fx,fz]=deckSplit(hs0,F),{per,G}=deckLayers(hs0,F,fx*fz)/* G: the frame of the layers, the decks' own (F) where a layer is one deck */,ns=[n0[0]*fx,Math.max(0,G.n),n0[2]*fz],N=ns[0]*ns[1]*ns[2],zm=zoneMeasure(ship,true),gk=zm.key+'|'+F.y0+'|'+F.n+'|'+fx+'x'+fz;
+ const src=ship?._surfaceSource||ship,hs0=zoneSpace(ship),F=deckFrame(ship),n0=hs0.ns,{per,G}=deckLayers(ship,hs0,F)/* G: the frame of the layers, the decks' own (F) where a layer is one deck */,[fx,fz]=per>1?[1,1]:deckSplit(hs0,F),ns=[n0[0]*fx,Math.max(0,G.n),n0[2]*fz],N=ns[0]*ns[1]*ns[2],zm=zoneMeasure(ship,true),gk=zm.key+'|'+F.y0+'|'+F.n+(per>1?'/'+per:'')+'|'+fx+'x'+fz;
  const hs={b:[hs0.b[0],F.y0,hs0.b[2],hs0.b[0]+ns[0]*hs0.cell[0]/fx,F.y0+ns[1]*G.pitch,hs0.b[2]+ns[2]*hs0.cell[2]/fz],cell:[hs0.cell[0]/fx,G.pitch,hs0.cell[2]/fz],ns,split:[fx,fz]};
  const occParts=[];try{for(const p of allOccupied(ship)){if(p._zone||zoneBoxKind(p))continue;let b=null;try{b=partAABB(p);}catch(e){b=null;}if(b&&b.every(Number.isFinite))occParts.push({p,b,key:p.id+'|'+p.k+'|'+b.map(v=>+v.toFixed(4)).join(',')+(p.id>0?'|'+JSON.stringify(p,(k,v)=>k.startsWith('_')?undefined:v):'')});}}catch(e){}
  const pk=occParts.map(o=>o.key).join(';'),kept=src&&DECK_CELLS.get(src);if(kept&&kept.gk===gk&&kept.pk===pk)return kept;
@@ -19568,7 +19568,7 @@ function deckPlanGrid(ship,S,index){
 function deckSideGrid(ship,S){
  const D=deckCells(ship),H=deckHeatAlloc(ship),P=S?.deckNeed?deckCrewAlloc(ship,S.deckNeed):null,role=P?P.role:H.role,ns=D.ns,hs=D.hs,codes=new Uint8Array(ns[0]*ns[1]);
  for(let i=0;i<ns[0];i++)for(let j=0;j<ns[1];j++){let best=0;for(let k=0;k<ns[2];k++){const id=(i*ns[1]+j)*ns[2]+k;if(D.deck[id]<0)continue;const c=D.kind[id],v=c===DECK_CELL.free?(role[id]===DECK_ROLE.heat?6:role[id]===DECK_ROLE.officers?7:role[id]===DECK_ROLE.ratings?8:role[id]===DECK_ROLE.troops?9:D.occ[id]?2:1):c===DECK_CELL.hangar?3:c===DECK_CELL.storage?4:c===DECK_CELL.charge?10:2/* #153 command and control as parts */;if(v>best)best=v;}codes[i*ns[1]+j]=best;}
- return {nx:ns[0],ny:ns[1],x0:hs.b[0],y0:hs.b[1],dx:hs.cell[0],dy:hs.cell[1],codes,deckY0:D.F.y0,pitch:hs.cell[1],n:ns[1]/* the layers (one deck each but on a battle station) */};}
+ return {nx:ns[0],ny:ns[1],x0:hs.b[0],y0:hs.b[1],dx:hs.cell[0],dy:hs.cell[1],codes,deckY0:D.F.y0,pitch:hs.cell[1],n:ns[1]/* the layers (one deck each but on a battle station) */,per:D.per};}
 // ---------- weapon power conduits ----------
 // Weapon supply is a numerical association with source power points. No grid,
 // polyline, cable volume, cable mass or cable cost is generated.
