@@ -13701,3 +13701,34 @@ Object.assign(root.KS_EN.terms,{
  "{0}の {1} 機が小惑星に激突して喪失（残り {2} 機）": "{0}: {1} craft lost colliding with an asteroid ({2} left)"
  });
 })(typeof window!=='undefined'?window:globalThis);
+// <railgun-editor-2026-12-27> A gun with shells is set as a laser is (docs/railgun-editor-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "砲身と砲弾": "Barrel and Shells",
+ "砲身の長さ": "Barrel Length",
+ "充電の量": "Charge",
+ "威力": "Yield",
+ "弾の重さ": "Shell Weight",
+ "初速": "Muzzle Velocity",
+ "使う電力": "Power Used",
+ "砲の重さ": "Gun Weight",
+ "砲の大きさ": "Gun Size",
+ "値段": "Price",
+ "砲身と砲弾を調整": "Barrel and shells adjusted",
+ "口径を大きくすると弾が太く重くなり、威力と反動が増えます。砲身を長くすると初速が上がり、遠くへ届きます。": "A wider bore makes the shell thicker and heavier, with more yield and more recoil. A longer barrel makes it faster, and it reaches farther.",
+ "充電の量を増やすと遠くへ投げられ、使う電力と反動も増えます。": "A larger charge throws the shell farther, and takes more power and recoils more.",
+ "充電の量を減らすと、弾は遅くなりますが、使う電力、発熱、反動が減ります。100% が砲身の耐えられる限度です。": "A smaller charge makes the shell slower, and lowers the power used, the heat and the recoil. 100% is the most the barrel can take.",
+ "口径、砲身、充電、間隔、砲弾は、上の「砲身と砲弾」で変えます。": "Bore, barrel, charge, time between shots and shells are set above, in “Barrel and Shells”.",
+ "撃ち方の細かい設定（照射の長さ、照射の間隔）は、設置した砲を選んで「撃ち方」で変えられます。": "To change how it fires (burn time, time between burns), select the placed gun and open “How It Fires”.",
+ "正面（機首方向）に向けて取り付けます。旋回台に載せると、台と一緒に左右・上下へ向きます。": "It is mounted facing forward. On a rotating mount it turns and elevates with the mount.",
+ "{0}%（1発 {1}）": "{0}% ({1} per shot)",
+ "1発 {0}": "{0} per shot",
+ "{0} 発・{1}": "{0} rounds, {1}",
+ "{0}（徹甲弾）": "{0} (solid)",
+ "{0}（弾頭 {1}）": "{0} (warhead {1})",
+ "地上 {0}・宇宙 {1}": "{0} on the ground, {1} in space",
+ "使う電力の {0}%": "{0}% of the power used",
+ "{0} t·m/s（車体が {1} m/s 下がる）": "{0} t·m/s (pushes the vehicle back at {1} m/s)",
+ "長さ {0} m・外径 {1} m": "{0} m long, {1} m across"
+ });
+})(typeof window!=='undefined'?window:globalThis);
