@@ -399,9 +399,9 @@
   },
   "provocator": {
    "file": "assets/source/examples/provocator.json.gz",
-   "gzip_sha256": "33ebdfa0830c79226430294d812199f1ad648c1892a38f3be82d1a861db99dbe",
-   "source_sha256": "935217059a33d3160d2d4df3ab79df44c819ecc427f74e93c42481fab5b06a84",
-   "source_bytes": 457342
+   "gzip_sha256": "9db0587b5ecfdaf1a7407521a31bae87388d9520ea2823bd85badd8ee45596cc",
+   "source_sha256": "bc03cefd19dda4a5cab397657fb44d89d83134b76775e6a61e4f628186037f73",
+   "source_bytes": 457344
   },
   "recusant": {
    "file": "assets/source/examples/recusant.json.gz",

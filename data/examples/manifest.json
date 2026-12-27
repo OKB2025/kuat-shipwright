@@ -1323,16 +1323,16 @@
   },
   "provocator": {
    "combat": {
-    "sha256": "7d8744fe470e31321b8421b4c85bb27135abfbfc802a0cca92d1b371bf6d3899"
+    "sha256": "64e617bdc2a540b05d61f7cfc3f8005bff8b0b97c28888fdcf3e04f8e42bfdf4"
    },
    "design": {
-    "sha256": "8049fe81aa87bf18612d0946aecd3db2c9bdc62f9b7318b85c7b5c4e2ca49210",
-    "jsonSha256": "3f187e6eec90fcfa774c752caf7bac452e87b0f73bc14a87c235ce3a9417f7ee",
-    "blueprintSha256": "669b28666ee41a01e8d6389b6f88f0c54d739b18fb90e997ed0402f904e53c3a"
+    "sha256": "88551d8c5fb6c1bf14e9c503e4184386c4348b8746c98292b96995372e178bfd",
+    "jsonSha256": "f5cd4705fddb13b944a8d48ace0b5a4f246f6b32493a0a318c1ba1d55b02f752",
+    "blueprintSha256": "2b799aec323618342cb547e546f4061ed8bd53752e320fa50f7174d5e13ffb5e"
    },
    "listing": {
     "name": "Provocator-class Star Destroyer",
-    "faction": "empire",
+    "faction": "republic",
     "len": 883.999,
     "cls": "軽スター・デストロイヤー",
     "craft": false
