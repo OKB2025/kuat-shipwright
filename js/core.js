@@ -2691,7 +2691,7 @@ function warnings(S) {
   const w = [], add2 = (lv, text) => w.push({lv, text}), powered = S.Vgen > 0 || S.storeRun === true, bare = !(S.Vgen > 0) && !S.invalidReactorIds?.length/* 2026-12-23 #192 (user「反応炉は基本車両には搭載しない方針で」): no reactor aboard */;
   if (S.storeRun) w.push({lv: 'info', code: 'store-run', text: `電源は充電区画です。全出力で ${STORE_RUN.fullPowerS / 3600} 時間分の電力を蓄え、使い切ると何も動きません。ドックに入ると充電されます。`});
   else if (S.Vgen <= 0) add2('bad', S.invalidReactorIds?.length ? '反応炉 '+S.invalidReactorIds.map(id=>'#'+id).join('、')+' は配置が無効（船内に収まらない、または他の設備と重なる）なため出力に数えていません。配置の問題を解消してください。出力ゼロでは何も動きません。' : 'ジェネレーターがありません。充電区画（バッテリー）か反応炉を置いてください。出力ゼロでは何も動きません。');
-  if (S.engN === 0) { if (S.walk?.legs) add2('info', `ノズルはありません。脚 ${S.walk.legs} 本で歩きます（歩幅 ${S.walk.strideM.toFixed(1)} m、${S.walk.periodS.toFixed(1)} 秒で一巡り、時速 ${(S.walk.speedMps * 3.6).toFixed(1)} km）。宇宙での加速と速力は 0 です。`); else if (S.roll?.wheels) add2('info', `ノズルはありません。車輪 ${S.roll.wheels} 個で走ります（時速 ${(S.roll.speedMps * 3.6).toFixed(0)} km、${S.roll.circleM > 0 ? `いちばん小さい旋回の直径 ${S.roll.circleM.toFixed(0)} m` : 'その場で旋回できる'}）。宇宙での加速と速力は 0 です。`); else if (S.cls?.ground) add2('info', '惑星の地表に据え付ける施設です。動かず、艦隊には入りません。'); else if (S.cls?.station) add2('info', 'ノズルはありません。ステーションとして軌道に留まります。ハイパースペースへは跳べません。');/* 2026-12-27 a station needs none */ else if (S.runningGear) add2('info', S.walk ? 'ノズルがなく、脚でも歩けないため、加速と速力は 0 です。' : S.runningGear.actuator ? 'ノズルがありません。脚で歩くのは「車両」として作った設計だけなので、加速と速力は 0 です。' : 'ノズルがなく、車輪でも走れないため、加速と速力は 0 です。')/* 2026-12-24 legs walk now (walkFigures); why these do not follows (WALK_WHY) */; else add2('bad', 'エンジンがありません。'); if (WALK_WHY[S.walk?.why]) add2('info', WALK_WHY[S.walk.why]);if (ROLL_WHY[S.roll?.why]) add2('info', ROLL_WHY[S.roll.why]); }
+  if (S.engN === 0) { if (S.walk?.legs) add2('info', `ノズルはありません。脚 ${S.walk.legs} 本で歩きます（歩幅 ${S.walk.strideM.toFixed(1)} m、${S.walk.periodS.toFixed(1)} 秒で一巡り、時速 ${(S.walk.speedMps * 3.6).toFixed(1)} km）。宇宙での加速と速力は 0 です。`); else if (S.roll?.wheels) add2('info', `ノズルはありません。車輪 ${S.roll.wheels} 個で走ります（時速 ${(S.roll.speedMps * 3.6).toFixed(0)} km、${S.roll.circleM > 0 ? `いちばん小さい旋回の直径 ${S.roll.circleM.toFixed(0)} m` : 'その場で旋回できる'}）。宇宙での加速と速力は 0 です。`); else if (S.cls?.ground) add2('info', '惑星の地表に据え付ける施設です。動かず、艦隊には入りません。'); else if (S.cls?.station) add2('info', 'ノズルはありません。ステーションとして軌道に留まります。');/* 2026-12-27 a station needs none */ else if (S.runningGear) add2('info', S.walk ? 'ノズルがなく、脚でも歩けないため、加速と速力は 0 です。' : S.runningGear.actuator ? 'ノズルがありません。脚で歩くのは「車両」として作った設計だけなので、加速と速力は 0 です。' : 'ノズルがなく、車輪でも走れないため、加速と速力は 0 です。')/* 2026-12-24 legs walk now (walkFigures); why these do not follows (WALK_WHY) */; else add2('bad', 'エンジンがありません。'); if (WALK_WHY[S.walk?.why]) add2('info', WALK_WHY[S.walk.why]);if (ROLL_WHY[S.roll?.why]) add2('info', ROLL_WHY[S.roll.why]); }
   else if (bare && S.engNoSource > 0 && S.engNoSource >= S.engN) add2('bad', `電源に接続されていないエンジンが ${S.engNoSource} 基あります（推力に寄与しません）。「接続する電源」を選び直してください。`);/* #192: the nozzles are open; nothing feeds them */
   else if (S.ventEng <= 0) add2('bad', 'どのエンジンも噴射口が船内に埋まっています。後端を船外に出してください。');
   else if (S.ventEng < S.Veng * 0.999) add2('warn', S.engNoSource > 0 ? /* 2026-11-25 the engine's nozzle is open; it has no reactor (the message named the nozzle for this too) */(bare ? `電源に接続されていないエンジンが ${S.engNoSource} 基あります（推力に寄与しません）。「接続する電源」を選び直してください。` : `反応炉に接続されていないエンジンが ${S.engNoSource} 基あります（推力に寄与しません）。「接続する炉」を選び直してください。`) : '噴射口が塞がったエンジンがあります（推力に寄与しません）。');
@@ -3131,7 +3131,7 @@ const ZONE_BOX_LOOK=Object.freeze({hangar:['格納区画',[240,190,90]],storage:
 for(const [k,z] of Object.entries(ZONE_BOX_PARTS)){const kind={name:ZONE_BOX_LOOK[z][0],color:ZONE_BOX_LOOK[z][1]};addComp(k,kind.name+'（箱）','cube',0,kind.color,'support',`区画割の${kind.name}と同じ働きをする箱。置いた範囲のうち船内の部分が、1 つの${kind.name}になります（区画割より優先）。中に置いた部品の扱いや中身の規則は、区画割の${kind.name}と同じです。箱そのものには質量・費用・乗員・占有がありません。`,{hp:0,crew:0,cost:0,min:2,max:3000,def:24});}
 addComp('automation','自動化装置','cube',0.6,[146,182,206],'command','艦の運用の一部を機械に任せる装置。容積 20 m³ ごとに乗員 1 名分を代わりに受け持ちますが、1 名分あたり 5×10¹⁹ W を常に使い、高価です（乗員の 95% まで）。戦闘で装置が壊れたり、炉の出力が落ちたり、イオン砲を受けたりすると受け持ち分が抜け、人と装置を合わせた乗員の充足率が 35% を割ると操艦不能になります。',{def:40,crew:.05,cost:20,hp:.5});
 // 2026-12-27 (docs/shield-gate-2026-12-27.md; user「こっちでステーションとして作らせるのでそこに必要な機能を入れ込んで」「作る装置は渡すものに合わせて」) What makes a design the gate of a planet's shield: three devices for the inside of any design, boxes of any size,
-// proportion, number and direction. What they do does not hang on their size (a larger one takes more hits, weighs and costs more); what they draw is GATE's, shared out by volume.
+// proportion, number and direction. What they do does not hang on their size (a larger one takes more hits, weighs and costs more); what they draw is GATE's, shared out by number.
 addComp('gateProj','ゲート投射器','cube',.5,[96,206,232],'support','惑星シールドに門を開ける装置。船体と構造物を貫く穴の近くに置くと、その穴が門の口になります。パラボラ（皿）の軸の上に置くと、皿の向く先のシールドに皿と同じ広さの門が開きます。大きさ、縦横の比、数、向きは自由です。大きいほど壊れにくくなります。船を通すには通行管制室が要ります。',{def:20,min:.5,max:1000,cost:6,crew:0,hp:.6});
 addComp('planetProj','惑星シールド投射器','cube',.5,[120,176,255],'support','惑星全体を覆うシールドを、軌道からでも地上からでも投射する装置。大きさ、縦横の比、数、向きは自由です。大きいほど壊れにくくなります。地上のシールド発生装置がある惑星では無くても構いません。',{def:60,min:.5,max:1000,cost:6,crew:0,hp:.6});
 addComp('gateControl','通行管制室','cube',.22,[232,196,110],'command','門を開け閉めする管制室。船の符号を確かめ、通す時だけ門を開きます。大きさと形は自由です。これが無いか壊れると、門は閉じたままになります。',{def:16,min:.5,max:1000,cost:3,crew:0,hp:.5});
@@ -8305,7 +8305,7 @@ STRUCT_SHAPES.arc='環状・円弧船体';
 // 2026-12-27 (docs/shield-gate-2026-12-27.md; user「パラボラ型の地上設置のシールドゲートステーションも作って」) A dish: a plate bent to a paraboloid, open to the top of its frame. s: its two diameters and its depth; shellThick: the plate (m).
 STRUCT_SHAPES.dish='パラボラ（皿）';
 // {T: the plate, in along the axis (m), k: the inner face's radius at the mouth over the outer one's}
-function dishParameters(p){const H=p.s[2],T=clamp(p.shellThick??3,.02,Math.max(.02,H*.8));return {T,k:Math.sqrt(1-T/H)};}
+function dishParameters(p){const H=p.s[2],T=clamp(Math.max(p.shellThick??3,Math.max(p.s[0],p.s[1])*.0025/* thinner, its flat facets would leave the plate */),.02,Math.max(.02,H*.8));return {T,k:Math.sqrt(1-T/H)};}
 // Where rays that come along its axis meet: m over the lowest point of the plate's outer face.
 const dishFocus=p=>p.s[0]*p.s[1]/(16*p.s[2]);
 function inDish(p,q){const v=localStruct(p,q),y=v[1]+p.s[2]/2,r2=(v[0]*2/p.s[0])**2+(v[2]*2/p.s[1])**2;return r2<=1+1e-9&&y<=p.s[2]+1e-7&&y>=r2*p.s[2]-1e-7&&y<=r2*p.s[2]+dishParameters(p).T+1e-7;}
@@ -12747,22 +12747,25 @@ function shipOutline(ship,S){
 // ---------- the gate of a planet's shield (2026-12-27) ----------
 // docs/shield-gate-2026-12-27.md. What the sources tell of the Shield Gate over Scarif: a wheel-shaped station in orbit whose projectors cover the planet; an officer opens a gap in its middle for ships with a valid code; shut, nothing passes;
 // the planet's shield fell when the station was destroyed. ★ Every figure here is ours: gateW, planetW: what the gate and the planet's shield draw (W), by however many projectors; openS, s from shut to open; margin, marginM: what a ship
-// keeps clear of the rim (share of its own size, and m); need: the share of the devices that has to stand; rays: directions the rim is measured in; cells: of the longest side of the design, for finding its openings; below: m under the plane the
-// fleets fight on at which a station with a gate stands; spread: m between two of them.
-const GATE=Object.freeze({gateW:1e23,planetW:1e24,openS:12,margin:.05,marginM:10,need:.5,rays:48,cells:240,below:6000,spread:40000,kinds:Object.freeze(['gateProj','planetProj','gateControl'])});
+// keeps clear of the rim (share of its own size, and m); need: the share of the devices that has to stand; rays: directions the rim is measured in; cells: of the longest side of the design, for finding its openings; dryS, s a station goes on without the power;
+// below: m under the plane the fleets fight on at which a station with a gate stands; spread: m between two of them.
+const GATE=Object.freeze({gateW:1e23,planetW:1e24,openS:12,margin:.05,marginM:10,need:.5,rays:48,cells:240,below:6000,spread:40000,dryS:5,kinds:Object.freeze(['gateProj','planetProj','gateControl'])});
 const gateDevices=(ship,info,k)=>(ship?.parts||[]).filter(p=>p.k===k&&!p.surfaceUnplaced&&!info?.[p.id]?.overlap);
 // What one device of it draws: the kind's whole draw shared among the ones that work.
 const gateDeviceW=(ship,p,out=()=>false)=>{const w=p?.k==='gateProj'?GATE.gateW:p?.k==='planetProj'?GATE.planetW:0;return w?w/Math.max(1,ship.parts.filter(q=>q.k===p.k&&!q.surfaceUnplaced&&!out(q.id)).length):0;};
 const gatePowerW=(ship,out=()=>false)=>{const has=k=>(ship?.parts||[]).some(p=>p.k===k&&!p.surfaceUnplaced&&!out(p.id));return (has('gateProj')?GATE.gateW:0)+(has('planetProj')?GATE.planetW:0);};
 // The openings that go right through a design along one of its axes (ax 1: from top to bottom, 0: from bow to stern, 2: from side to side), seen along it: rings of open cells with the design all round them. T: its triangles.
 // {U, V: the two axes across, cell: m, holes: [[i, j], ...] lists, at: cell -> m}
-function gateHoles(T,ax){
+// near: {at: [x, y, z], size: m}, only what lies about there, in finer cells (a small opening in a great station; what is cut off by the window counts as outside).
+function gateHoles(T,ax,near=null){
  const [U,V]=ax===1?[0,2]:ax===0?[2,1]:[0,1],b=[Infinity,Infinity,-Infinity,-Infinity];for(const t of T)for(let k=0;k<t.length;k+=3){const u=t[k+U],v=t[k+V];if(u<b[0])b[0]=u;if(v<b[1])b[1]=v;if(u>b[2])b[2]=u;if(v>b[3])b[3]=v;}
+ if(near){const h=near.size/2,u=near.at[U],v=near.at[V];if(h*2>=Math.max(b[2]-b[0],b[3]-b[1]))return null;b[0]=u-h;b[1]=v-h;b[2]=u+h;b[3]=v+h;}
  const cell=Math.max(b[2]-b[0],b[3]-b[1])/GATE.cells;if(!(cell>0))return null;const nx=Math.ceil((b[2]-b[0])/cell)+4,ny=Math.ceil((b[3]-b[1])/cell)+4,m=new Uint8Array(nx*ny),X=u=>(u-b[0])/cell+1.5,Y=v=>(v-b[1])/cell+1.5;/* half a cell off the grid, so that a flat side lies in one row of cells */
- for(const t of T)for(let k=0;k<t.length;k+=9){const p=[0,3,6].map(q=>[X(t[k+q+U]),Y(t[k+q+V])]);
-  for(let e=0;e<3;e++){const a=p[e],c=p[(e+1)%3],n=Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])*2)+1;for(let s=0;s<=n;s++)m[Math.floor(a[1]+(c[1]-a[1])*s/n)*nx+Math.floor(a[0]+(c[0]-a[0])*s/n)]=1;}
-  const [a,c,d]=p,D=(c[0]-a[0])*(d[1]-a[1])-(d[0]-a[0])*(c[1]-a[1]);if(Math.abs(D)<1e-9)continue;const i0=Math.floor(Math.min(a[0],c[0],d[0])),i1=Math.floor(Math.max(a[0],c[0],d[0])),j0=Math.floor(Math.min(a[1],c[1],d[1])),j1=Math.floor(Math.max(a[1],c[1],d[1]));
-  if(i1>i0&&j1>j0)for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=i+.5,y=j+.5,u=((c[0]-x)*(d[1]-y)-(d[0]-x)*(c[1]-y))/D,v=((d[0]-x)*(a[1]-y)-(a[0]-x)*(d[1]-y))/D;if(u>=-1e-6&&v>=-1e-6&&u+v<=1+1e-6)m[j*nx+i]=1;}}
+ const put=near?(i,j)=>{if(i>0&&j>0&&i<nx-1&&j<ny-1)m[j*nx+i]=1;}:(i,j)=>{m[j*nx+i]=1;};
+ for(const t of T)for(let k=0;k<t.length;k+=9){const p=[0,3,6].map(q=>[X(t[k+q+U]),Y(t[k+q+V])]);if(near&&(Math.max(p[0][0],p[1][0],p[2][0])<0||Math.min(p[0][0],p[1][0],p[2][0])>nx||Math.max(p[0][1],p[1][1],p[2][1])<0||Math.min(p[0][1],p[1][1],p[2][1])>ny))continue;
+  for(let e=0;e<3;e++){const a=p[e],c=p[(e+1)%3],n=Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])*2)+1;for(let s=0;s<=n;s++)put(Math.floor(a[0]+(c[0]-a[0])*s/n),Math.floor(a[1]+(c[1]-a[1])*s/n));}
+  const [a,c,d]=p,D=(c[0]-a[0])*(d[1]-a[1])-(d[0]-a[0])*(c[1]-a[1]);if(Math.abs(D)<1e-9)continue;const i0=Math.max(0,Math.floor(Math.min(a[0],c[0],d[0]))),i1=Math.min(nx-1,Math.floor(Math.max(a[0],c[0],d[0]))),j0=Math.max(0,Math.floor(Math.min(a[1],c[1],d[1]))),j1=Math.min(ny-1,Math.floor(Math.max(a[1],c[1],d[1])));
+  if(i1>i0&&j1>j0)for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=i+.5,y=j+.5,u=((c[0]-x)*(d[1]-y)-(d[0]-x)*(c[1]-y))/D,v=((d[0]-x)*(a[1]-y)-(a[0]-x)*(d[1]-y))/D;if(u>=-1e-6&&v>=-1e-6&&u+v<=1+1e-6)put(i,j);}}
  const fill=(k,to)=>{const out=[k];m[k]=to;for(let q=0;q<out.length;q++){const c=out[q],i=c%nx,j=(c-i)/nx;for(const [x,y] of [[i+1,j],[i-1,j],[i,j+1],[i,j-1]]){if(x<0||y<0||x>=nx||y>=ny||m[y*nx+x])continue;m[y*nx+x]=to;out.push(y*nx+x);}}return out;};
  fill(0,2);const holes=[];for(let k=0;k<m.length;k++)if(!m[k]){const l=fill(k,3);if(l.length>=4)holes.push(l.map(c=>[b[0]+(c%nx-1)*cell,b[1]+(Math.floor(c/nx)-1)*cell]));}
  return {U,V,cell,holes};
@@ -12776,8 +12779,11 @@ function gateMouth(ship,ps){
  // A dish: a projector on its axis, from as far behind it as it is wide to half as far again as where its rays meet, throws the gate up through the shield, a column as wide as the dish.
  for(const p of ship.parts){if(!isShapePart(p)||p.form!=='dish')continue;const f=dishFocus(p),w=Math.min(p.s[0],p.s[1]),on=ps.some(q=>{const v=localStruct(p,q.c);return Math.hypot(v[0],v[2])<=w/4&&v[1]>=-w&&v[1]<=f*1.5-p.s[2]/2;});if(!on)continue;
   const {k}=dishParameters(p),a=p.s[0]/2*k,b=p.s[1]/2*k;return {dish:p.id,dir:structFrame(p).up.map(v=>+v.toFixed(4)),at:worldStruct(p,[0,p.s[2]/2,0]),d:2*Math.min(a,b),rim:Array.from({length:GATE.rays},(_,i)=>{const t=i/GATE.rays*2*Math.PI;return a*b/Math.hypot(b*Math.cos(t),a*Math.sin(t));})};}const T=[];if(!ship.hull.assembly)T.push(hullGeo(ship).tris);for(const p of ship.parts)if(isShapePart(p))T.push(structTriangles(p));
- for(const ax of [1,0,2]){
-  const H=gateHoles(T,ax);if(!H?.holes.length)continue;const {U,V,cell}=H,at=ps.map(p=>{const b=partAABB(p);return [(b[U]+b[U+3])/2,(b[V]+b[V+3])/2];}),mid=[0,1].map(i=>at.reduce((n,q)=>n+q[i],0)/at.length),near=(l,q)=>l.reduce((n,c)=>Math.min(n,Math.hypot(c[0]-q[0],c[1]-q[1])),Infinity);
+ // each axis with the whole design in view, then a sixteenth of it about the projectors
+ const box=ps.map(partAABB),far=box.reduce((n,b)=>Math.max(n,...[0,1,2].map(i=>b[i+3]-b[i])),1),span=(()=>{const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const t of T)for(let k=0;k<t.length;k+=3)for(let i=0;i<3;i++){const v=t[k+i];if(v<b[i])b[i]=v;if(v>b[i+3])b[i+3]=v;}return Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2]);})(),
+  about=box.map(b=>[0,1,2].map(i=>(b[i]+b[i+3])/2)),mean=[0,1,2].map(i=>about.reduce((n,q)=>n+q[i],0)/about.length),spread=about.reduce((n,q)=>Math.max(n,len(sub(q,mean))),0),near={at:mean,size:Math.max(span/16,spread*4+far*4)};
+ for(const [ax,win] of [[1,null],[1,near],[0,null],[2,null]]){
+  const H=gateHoles(T,ax,win);if(!H?.holes.length)continue;const {U,V,cell}=H,at=ps.map(p=>{const b=partAABB(p);return [(b[U]+b[U+3])/2,(b[V]+b[V+3])/2];}),mid=[0,1].map(i=>at.reduce((n,q)=>n+q[i],0)/at.length),near=(l,q)=>l.reduce((n,c)=>Math.min(n,Math.hypot(c[0]-q[0],c[1]-q[1])),Infinity);
   const hole=H.holes.find(l=>near(l,mid)<=cell)||H.holes.map(l=>({l,d:at.reduce((n,q)=>n+near(l,q),0)})).sort((a,b)=>a.d-b.d)[0].l;
   const b=[Math.min(...hole.map(q=>q[0])),Math.min(...hole.map(q=>q[1])),Math.max(...hole.map(q=>q[0])),Math.max(...hole.map(q=>q[1]))].map((v,i)=>v+(i<2?-3:3)*cell),seg=[];
   for(const t of T)for(let k=0;k<t.length;k+=9)for(const [i,j] of [[0,3],[3,6],[6,0]]){const u0=t[k+i+U],v0=t[k+i+V],u1=t[k+j+U],v1=t[k+j+V];if(Math.max(u0,u1)<b[0]||Math.min(u0,u1)>b[2]||Math.max(v0,v1)<b[1]||Math.min(v0,v1)>b[3])continue;seg.push(u0,v0,u1,v1);}
@@ -12796,11 +12802,16 @@ function gateFigures(ship,S){
  const info=S?.info,[G,Y,T]=GATE.kinds.map(k=>gateDevices(ship,info,k)),c=shipCenter(ship,S),m=gateMouth(ship,G),why=[];let gate=null;
  if(m?.dish!=null)gate={at:m.at.map((v,i)=>+(v-c[i]).toFixed(1)),dish:m.dish,dir:m.dir,d:+m.d.toFixed(1),rim:m.rim.map(v=>+v.toFixed(1)),n:G.length};
  else if(m){const at=[0,0,0];at[m.U]=m.c[0];at[m.V]=m.c[1];at[m.ax]=G.reduce((n,p)=>{const b=partAABB(p);return n+(b[m.ax]+b[m.ax+3])/2;},0)/G.length;gate={at:at.map((v,i)=>+(v-c[i]).toFixed(1)),ax:m.ax,d:+m.d.toFixed(1),rim:m.rim.map(v=>+v.toFixed(1)),n:G.length};}
- if(G.length&&!m)why.push('mouth');if(G.length&&!T.length)why.push('post');if(T.length&&!G.length)why.push('gate');return {gate,cover:Y.length>0,post:T.length>0,powerW:gatePowerW(ship,id=>!!info?.[id]?.overlap),why};
+ if(G.length&&!m)why.push('mouth');if(gate&&!gateFaces(gate,ship.shipClass==='facility'))why.push('facing');const powerW=gatePowerW(ship,id=>!!info?.[id]?.overlap);if(S&&Y.length&&!S.cls?.station)why.push('class');if(S&&powerW>0&&!((S.power||0)>=powerW*GATE.need))why.push('power');if(G.length&&!T.length)why.push('post');if(T.length&&!G.length)why.push('gate');return {gate,cover:Y.length>0,post:T.length>0,powerW,why};
 }
+// Whether the mouth looks at the planet's shield: an opening from top to bottom; a dish turned up on the ground, down in orbit.
+const gateFaces=(g,ground=false)=>!!g&&(g.dish!=null?(g.dir?.[1]||0)*(ground?1:-1)>.3:g.ax===1);
 function gateStats(ship,S){
  const g=gateFigures(ship,S);if(!g){delete S.skyGate;return;}S.skyGate=g;const say=(lv,code,text)=>S.warnings.push({lv,code:'sky-gate-'+code,text,targets:[{tab:'mod',group:'support',part:'gateProj'}]}),W=new Set(g.why);
  if(W.has('mouth'))say('warn','mouth','門の口になる穴がありません。ゲート投射器は、船体と構造物を貫く穴の近くか、パラボラ（皿）の軸の上に置いてください。');
+ if(W.has('facing'))say('warn','facing',ship.shipClass==='facility'?'門の口が上を向いていません。シールドに届かないため門は開きません。':'門の口が上下に通っていません。シールドに届かないため門は開きません。');
+ if(W.has('class'))say('warn','class','惑星シールドを張れるのは「バトルステーション」と「地上施設」だけです。この種別では投射器は働きません。');
+ if(W.has('power'))say('warn','power','電力が足りず、惑星シールドと門を保てません。反応炉を増やしてください。');
  if(W.has('post'))say('warn','post','通行管制室がありません。門は閉じたままになります。');
  if(W.has('gate'))say('info','none','通行管制室がありますが、ゲート投射器がありません。');
 }
@@ -12825,15 +12836,23 @@ function planetShieldPasses(s,{side=null,kind='ship',dims=null}={}){
 }
 // The gates over dt: each goes toward what is wanted of it. open(g): what 'auto' comes to now. Returns the gates that have just opened or shut: [{g, open}].
 function planetShieldStep(s,dt,open=()=>false){
- const out=[];if(planetShieldState(s)==='down')return out;for(const g of s.gates){const to=g.ok&&(g.want==='open'||g.want==='auto'&&open(g))?1:0,was=g.open;g.open=clamp(was+(to>was?1:to<was?-1:0)*dt/GATE.openS,0,1);if(to?g.open>=1&&was<1:g.open<=0&&was>0)out.push({g,open:!!to});}return out;
+ const out=[];if(planetShieldState(s)==='down')return out;for(const g of s.gates){const to=g.ok&&(g.want==='open'||g.want==='auto'&&open(g))?1:0,was=g.open;g.open=clamp(was+(to>was?1:to<was?-1:0)*dt/GATE.openS,0,1);if(to?g.open>=1&&was<1:g.open<=0&&was>0&&g.told)out.push({g,open:!!to});if(g.open>=1)g.told=true;else if(g.open<=0)delete g.told;/* (one that never came open is not said to shut) */}return out;
 }
 // 2026-12-27 (user「惑星シールドは物理も防ぐ」) The shield as a thing in the way, in a battle over the planet: it lies level at y (m), the battle above it, and stops ships, craft, rounds and rocks as it stops bolts. gates: [{x, z, yaw, rim, open}], open 0…1.
-// Through an open mouth: what comes down inside its rim, clear of it by r (m).
-function planetShieldMouth(W,x,z,r=0){for(const g of W.gates){if(!(g.open>=1))continue;const u=x-g.x,v=z-g.z,d=Math.hypot(u,v);if(d+r<1e-6)return true;const n=g.rim.length,a=((Math.atan2(v,u)-(g.yaw||0))/(2*Math.PI)%1+1)%1*n,i=Math.floor(a)%n,edge=lerp(g.rim[i],g.rim[(i+1)%n],a-Math.floor(a));if(d+r<=edge)return true;}return false;}
+// Through an open mouth: what goes by (x, z) inside its rim, r (m) round it clear of the rim too.
+function planetShieldMouth(W,x,z,r=0){
+ for(const g of W.gates){if(!(g.open>=1))continue;const n=g.rim.length,c=Math.cos(g.yaw||0),s=Math.sin(g.yaw||0),dx=x-g.x,dz=z-g.z,u=dx*c+dz*s,v=dz*c-dx*s;
+  const inside=(u,v)=>{const d=Math.hypot(u,v);if(d<1e-6)return true;const a=(Math.atan2(v,u)/(2*Math.PI)%1+1)%1*n,i=Math.floor(a)%n;return d<=lerp(g.rim[i],g.rim[(i+1)%n],a-Math.floor(a));};
+  let ok=inside(u,v);if(r>0)for(let k=0;k<16&&ok;k++)ok=inside(u+Math.cos(k*Math.PI/8)*r,v+Math.sin(k*Math.PI/8)*r);if(ok)return true;}
+ return false;
+}
 // Where a way from a to b meets it: the point, or null (it does not cross, or goes through an open mouth).
-function planetShieldStop(W,a,b,r=0){const u=a[1]-W.y,v=b[1]-W.y;if(u>=0?v>=-1:v<=1)return null;const t=u/(u-v),x=lerp(a[0],b[0],t),z=lerp(a[2],b[2],t);return planetShieldMouth(W,x,z,r)?null:[x,W.y,z];}
-// A body that has gone into it from above is set back on it, half: its half height, r: its half width; its speed into it is gone. true when it was.
-function planetShieldFloor(W,q,half=0,r=0,vel=q.velocity){if(!(q.pos[1]<W.y+half)||planetShieldMouth(W,q.pos[0],q.pos[2],r))return false;q.pos=[q.pos[0],W.y+half,q.pos[2]];if(vel&&vel[1]<0)vel[1]=0;return true;}
+function planetShieldStop(W,a,b,r=0){const u=a[1]-W.y,v=b[1]-W.y;if(u>=0===v>=0)return null;const t=u/(u-v),x=lerp(a[0],b[0],t),z=lerp(a[2],b[2],t);return planetShieldMouth(W,x,z,r)?null:[x,W.y,z];}
+// A body is held on the side it is on (q.skySide: 1 above, −1 below; the first time side, or above), half: its half height, r: its half width, unless it goes through an open mouth; its speed into the shield is gone. true when it was set back.
+function planetShieldHold(W,q,half=0,r=0,vel=q.velocity,side=1){
+ const s=q.skySide??(q.skySide=side),out=(q.pos[1]-W.y)*s;if(out>=half)return false;if(planetShieldMouth(W,q.pos[0],q.pos[2],r)){if(out<0&&-out>=half)q.skySide=-s;return false;}
+ q.pos=[q.pos[0],W.y+s*half,q.pos[2]];if(vel&&vel[1]*s<0)vel[1]=0;return true;
+}
 // v23 The hull as small craft meet it: a height field over the ship's plan (HF.nx cells along its length, across in
 // proportion) holding the top and bottom of the hull and its structures in each cell — the faces of the outline's
 // triangles at the cell centres, their edges sampled every half cell so walls, towers and fins count — in 62 steps of
@@ -24112,7 +24131,7 @@ function deriveAntiAir(){for(const d of new Set(Object.values(FITS))){if(d.cat!=
 for(const table of [SHIP_EXAMPLES,EXAMPLE_COMPLEMENTS,EXAMPLE_RAW_BUILDERS,DESIGNS,DREADNOUGHT_EXAMPLES])for(const key of Object.keys(table))delete table[key];
 deriveAntiAir();
 initializePlacementCapabilities();
-return {GATE,dishFocus,dishParameters,gateFigures,gateFits,gateMouth,gateDevices,planetShieldNew,planetShieldLose,planetShieldState,planetShieldPasses,planetShieldStop,planetShieldFloor,planetShieldMouth,planetShieldStep,HATCH_GUN,gunPlace,hatchBay,hatchRoom,hatchSpot,hatchBack,hatchPast,hatchGap,footingGap,hatchFoot,gunJut,beamDish,surfaceRayHitDir,hatchLine,hatchMuzzle,hatchClear,hatchGunFire,DECK_OPS,deckBays,deckRows,deckPlace,deckWay,deckOver,vehicleBattleRecord,vehicleBody,outlineHit,legFrames,armorStopTT,ARMOR_DENSITY,exampleSourceKeys,hullLights,windowless,worksInAir,spaceStats,solidCutsReach,BROADSIDE_BATTERY_CALIBERS,MAIN_FEED,mainFeedFire,mainGunEligible,isMainGun,mainChargeTotals,STORE_RUN,storePlant,electricalSourcePower,adoptStorePlant,partDescription,storeRunProfile,plantFor,mainStoreCapTT,mainStoreSync,mainFeedMode,setMainFeed,mainFeedOn,mainStoreChargeStep,mainFeedBankStep,mainFeedHeatK,mainFeedHeatRoomTT,mainGunInputW,designMainGunInputW,automaticPointDefenseEnabled,setAutomaticPointDefense,fundAutomaticPointDefense,dualIdle,pdMount,pdFacing,fleetFireTable,ionFieldDown,AA_MODEL,weaponTraverseDegS,antiAirRating,antiAirTier,isBroadsideBattery,broadsideBatteryConfig,setBroadsideBattery,broadsideBatteryGeometry,broadsideBatteryMuzzles,allocateConnectedPower,solveShipPropulsion,allocateShipPower,attachShipPowerProfile,propulsionPreview,canPlaceSponson,sponsonPreview,surfaceRenderClone,surfaceWorkingShip,surfaceDerivedFits,surfaceRenderFaces,surfaceRenderKey,navigationItinerary,isSurfaceBattery,surfaceBatteryGeometry,SURFACE_VERSION,SURFACE_MATERIALS,surfaceAllocation,surfaceAutoCandidates,autoConfigureSurfaces,surfaceSymmetryIds,surfaceInwardDepth,surfaceAllocationPlan,normalizeSurfaces,surfacePatches,surfaceConfig,setSurfaceConfig,enableSurfaceMode,surfaceReport,surfaceSync,surfacePick,surfaceSplit,surfaceMerge,surfaceProfile,ENERGY_MODEL,SHIELD_MODEL,ION_MODEL,weaponEnergy,weaponInputFactor,ionShieldEnergyJ,shieldPacketEnergyJ,ionPulseInteractionJ,shieldTransientTick,shieldReceive,shieldDebitK,shieldRechargeStep,shieldStatus,ionOverloadJ,ionOverload,powerDomainProfile,powerFactor,powerStatus,powerTick,heatAccrue,heatLim,heatTick,superweaponCharge,SURFACE_LIMITS,SURFACE_MAX,SURFACE_PARTITION_MAX,CITADEL_KINDS,setPartFaceArmor,setPartSolidArmor,solidArmorOf,solidArmorDepths,setStructureFacePlating,clearStructurePlating,shipFaceArmor,setShipFaceArmor,partFaceArmorClean,surfaceBatteryStatus,surfaceFleetFire,surfacePowerStep,surfaceRayHit,surfaceLineHit,surfaceHit,surfaceShell,fleetPrepareCollision,surfaceRemoveConfig,surfaceCarve,surfaceManualCharge,surfaceSpend,surfaceMountEnergy,armorLayerStep,surfacePatchAt,powerDomainWatts,superweaponDischarge,surfaceArmorStatus,surfaceArmorSync,surfaceArmorTick,combatPlates,plateMendArea,hurtPlates,lostPlates,platesRepair,coolingPowerReserve,
+return {GATE,gateFaces,dishFocus,dishParameters,gateFigures,gateFits,gateMouth,gateDevices,planetShieldNew,planetShieldLose,planetShieldState,planetShieldPasses,planetShieldStop,planetShieldHold,planetShieldMouth,planetShieldStep,HATCH_GUN,gunPlace,hatchBay,hatchRoom,hatchSpot,hatchBack,hatchPast,hatchGap,footingGap,hatchFoot,gunJut,beamDish,surfaceRayHitDir,hatchLine,hatchMuzzle,hatchClear,hatchGunFire,DECK_OPS,deckBays,deckRows,deckPlace,deckWay,deckOver,vehicleBattleRecord,vehicleBody,outlineHit,legFrames,armorStopTT,ARMOR_DENSITY,exampleSourceKeys,hullLights,windowless,worksInAir,spaceStats,solidCutsReach,BROADSIDE_BATTERY_CALIBERS,MAIN_FEED,mainFeedFire,mainGunEligible,isMainGun,mainChargeTotals,STORE_RUN,storePlant,electricalSourcePower,adoptStorePlant,partDescription,storeRunProfile,plantFor,mainStoreCapTT,mainStoreSync,mainFeedMode,setMainFeed,mainFeedOn,mainStoreChargeStep,mainFeedBankStep,mainFeedHeatK,mainFeedHeatRoomTT,mainGunInputW,designMainGunInputW,automaticPointDefenseEnabled,setAutomaticPointDefense,fundAutomaticPointDefense,dualIdle,pdMount,pdFacing,fleetFireTable,ionFieldDown,AA_MODEL,weaponTraverseDegS,antiAirRating,antiAirTier,isBroadsideBattery,broadsideBatteryConfig,setBroadsideBattery,broadsideBatteryGeometry,broadsideBatteryMuzzles,allocateConnectedPower,solveShipPropulsion,allocateShipPower,attachShipPowerProfile,propulsionPreview,canPlaceSponson,sponsonPreview,surfaceRenderClone,surfaceWorkingShip,surfaceDerivedFits,surfaceRenderFaces,surfaceRenderKey,navigationItinerary,isSurfaceBattery,surfaceBatteryGeometry,SURFACE_VERSION,SURFACE_MATERIALS,surfaceAllocation,surfaceAutoCandidates,autoConfigureSurfaces,surfaceSymmetryIds,surfaceInwardDepth,surfaceAllocationPlan,normalizeSurfaces,surfacePatches,surfaceConfig,setSurfaceConfig,enableSurfaceMode,surfaceReport,surfaceSync,surfacePick,surfaceSplit,surfaceMerge,surfaceProfile,ENERGY_MODEL,SHIELD_MODEL,ION_MODEL,weaponEnergy,weaponInputFactor,ionShieldEnergyJ,shieldPacketEnergyJ,ionPulseInteractionJ,shieldTransientTick,shieldReceive,shieldDebitK,shieldRechargeStep,shieldStatus,ionOverloadJ,ionOverload,powerDomainProfile,powerFactor,powerStatus,powerTick,heatAccrue,heatLim,heatTick,superweaponCharge,SURFACE_LIMITS,SURFACE_MAX,SURFACE_PARTITION_MAX,CITADEL_KINDS,setPartFaceArmor,setPartSolidArmor,solidArmorOf,solidArmorDepths,setStructureFacePlating,clearStructurePlating,shipFaceArmor,setShipFaceArmor,partFaceArmorClean,surfaceBatteryStatus,surfaceFleetFire,surfacePowerStep,surfaceRayHit,surfaceLineHit,surfaceHit,surfaceShell,fleetPrepareCollision,surfaceRemoveConfig,surfaceCarve,surfaceManualCharge,surfaceSpend,surfaceMountEnergy,armorLayerStep,surfacePatchAt,powerDomainWatts,superweaponDischarge,surfaceArmorStatus,surfaceArmorSync,surfaceArmorTick,combatPlates,plateMendArea,hurtPlates,lostPlates,platesRepair,coolingPowerReserve,
  PROPULSION_MODEL_VERSION,ENGINE_INPUT_MODEL_VERSION,ENGINE_CONVERSION_MODEL_VERSION,ENGINE_CONVERSION,engineConversionCoefficient,enginePowerPerKgG,reactorSupplyProfile,shipElectricalAvailableW,syncPowerLossDisabled,PROPULSION,DRIVE_PROFILES,PROPULSION_PROFILES,MACHINERY_GRADES,engineDensityModel,engineOperatingPoint,engineInputForUsefulPower,engineHeatForInput,propulsionForceLimit,limitPropulsionRequests,resolveEngineSpec,updateEngineSpec,migratePropulsionDistribution,migrateLegacyPropulsion,getEngineInputLimit,buildPropulsionRequests,resolvePropulsion,propulsionProfile,
  BRIDGE_OUTLINE_PIECES,bridgeOutlineShare,bridgeCommandVolume,migrateBridgeFits,BRIDGE_POST_FILL, laserGasStart,laserGasRateTTs,spendLaserGas,laserGasNeedT,laserGasRefill,fitSeatRadius,gunRoomless,gunBaseless,surfaceWeaponDepth,REACTOR_GRADES,REACTOR_GRADE_DEFAULT,reactorGradeKey,reactorGradeOf,HYPERMATTER,CONSOLIDATED_PARTS,CONSOLIDATED_REMOVED_FITS,migrateConsolidatedParts,
  FLEET_LOSS,fleetLoss,fleetLossText,AIR_LEAD,fleetAirLead,meetTime,airFocus,fleetLossNews,roundReleaseMeets,fleetAirAim,
@@ -25407,6 +25426,7 @@ function createWorld(opts) {
  supplyInit(w);
  skyShieldInit(w);/* 2026-12-27 */
  if (w.siege) siegeStart(w);
+ if (w.skyShields) skyShieldClear(w);
  return w;
 }
 // ---------- a planet's shield and its gate (2026-12-27, docs/shield-gate-2026-12-27.md) ----------
@@ -25419,22 +25439,23 @@ function gateGroups(ob, designs) {
  return {...ob, ctgs: ob.ctgs.map(c => ({...c, tgs: (c.tgs || []).flatMap(t => { const st = (t.ships || []).filter(own), rest = (t.ships || []).filter(e => !own(e));return !st.length || !rest.length ? [t] : [{...t, ships: rest}, {...t, name: `${t.name || '任務群'}・ステーション`, ships: st}]; })}))};
 }
 // What a unit is to the shield: {shield: it projects one that covers the planet, gate}, or null.
-function gateRole(u) { const g = u?.p?.skyGate;if (!g) return null;const o = {shield: !!g.cover, gate: g.gate && g.post ? g.gate : null};return o.shield || o.gate ? o : null; }
+function gateRole(u) { const g = u?.p?.skyGate;if (!g || g.why?.includes('power')) return null;const o = {shield: !!g.cover, gate: g.gate && g.post && C.gateFaces(g.gate, !!u.p.cls?.ground) ? g.gate : null};return o.shield || o.gate ? o : null; }
 const shareOf = (u, k) => { let all = 0, on = 0;(u.p.modules || []).forEach((m, i) => { if (m.k !== k) return;all += m.size || 1;if ((u.mods?.[i] ?? 1) > 0) on += (m.size || 1) * (u.mods?.[i] ?? 1); });return all > 0 ? on / all : 1; };
-// Whether a station still does what it did for the shield: it stands, its plant runs, and enough of its devices are whole (C.GATE.need).
+// Whether a station still does what it did for the shield: it stands, its plant runs, and enough of its devices are whole (C.GATE.need). (That they are fed: skyShieldTick.)
 const gateHolds = (u, r) => alive(u) && !u.out && !(r.shield && shareOf(u, 'skyshield') < C.GATE.need) && !(r.gate && shareOf(u, 'gate') < C.GATE.need);
 function skyShieldInit(w) {
  const by = new Map();for (const u of w.units.values()) { if (!alive(u) || u.sys == null || !isGateStation(u.p) || sysNoBody(w, u.sys) || !w.sector.systems[u.sys]?.planet) continue;const l = by.get(u.sys) || [];l.push(u);by.set(u.sys, l); }
  for (const [sys, l] of by) {
   // of two sides with a station over one planet the one that holds it, else the first
-  const held = w.siege?.sys === sys ? w.siege.defender : w.sector.systems[sys].held, side = l.some(u => u.side === held) ? held : l[0].side, us = l.filter(u => u.side === side && gateRole(u));if (!us.length) continue;
-  us.forEach((u, i) => { u.pos = [(i % 2 ? Math.ceil(i / 2) : -i / 2 || 0) * C.GATE.spread, -C.GATE.below, 0];u.velocity = [0, 0, 0];u.order = {...u.order, type: 'hold'}; });
-  if (!us.some(u => gateRole(u).shield)) { w.skyGateIdle = {...(w.skyGateIdle || {}), [sys]: {side, units: us.map(u => u.id)}};continue; }/* its gate waits for a generator on the ground (skyShieldGround) */
-  skyShieldUp(w, sys, side, us);
+  const held = w.siege?.sys === sys ? w.siege.defender : w.sector.systems[sys].held, side = l.some(u => u.side === held) || w.siege?.sys === sys/* a planet attacked: its defender's alone */ ? held : l[0].side, us = l.filter(u => u.side === side && gateRole(u));if (!us.length) continue;
+  const low = -Math.max(C.GATE.below, ...us.map(u => (u.p.height || u.p.len * .2) * .5 + C.GATE.below / 2));/* (a very high one stands lower, clear of the fleets) */
+  us.forEach((u, i) => { u.pos = [(i % 2 ? Math.ceil(i / 2) : -i / 2 || 0) * C.GATE.spread, low, 0];u.velocity = [0, 0, 0];u.order = {...u.order, type: 'hold'}; });
+  if (!us.some(u => gateRole(u).shield)) { w.skyGateIdle = {...(w.skyGateIdle || {}), [sys]: {side, y: low, units: us.map(u => u.id)}};continue; }/* its gate waits for a generator on the ground (skyShieldGround) */
+  skyShieldUp(w, sys, side, us, [], low);
  }
 }
-function skyShieldUp(w, sys, side, us, ground = []) {
- (w.skyShields ||= {})[sys] = C.planetShieldNew({side, sources: [...ground, ...us.map(u => ({id: u.id, kind: 'station', name: u.name}))], gates: us.filter(u => gateRole(u).gate).map(u => { const g = gateRole(u).gate;return {unit: u.id, d: g.d, rim: [...g.rim], ax: g.ax, open: 0}; })});for (const q of ground) groundGate(w.skyShields[sys], q);
+function skyShieldUp(w, sys, side, us, ground = [], y = -C.GATE.below) {
+ (w.skyShields ||= {})[sys] = C.planetShieldNew({side, sources: [...ground, ...us.map(u => ({id: u.id, kind: 'station', name: u.name}))], gates: us.filter(u => gateRole(u).gate).map(u => { const g = gateRole(u).gate;return {unit: u.id, d: g.d, rim: [...g.rim], at: g.dish == null ? [g.at[0], g.at[2]] : [0, 0]/* m from the station's middle, along it and across */, open: 0}; })});w.skyShields[sys].y = y;for (const q of ground) groundGate(w.skyShields[sys], q);
  event(w, `${w.sector.systems[sys].name}：惑星シールドを展開（${us.length ? us.map(u => u.name).join('・') : ground.map(g => g.name).join('・')}）`, {side, sys});
 }
 // A gate thrown up from the ground (a dish: C.gateFigures' gate), under the name of its source; over the middle of the battle unless it says where (x, z).
@@ -25443,7 +25464,7 @@ function groundGate(s, q) { if (q.gate?.d > 0 && !s.gates.some(g => g.unit === S
 function skyShieldGround(w, sys, side, src) {
  const s = w.skyShields?.[sys], q = {id: String(src.id), kind: 'ground', name: src.name || '惑星シールド発生装置', alive: true, gate: src.gate, x: src.x, z: src.z};
  if (s) { if (s.side !== side || s.down || s.sources.some(x => x.id === q.id)) return false;s.sources.push({id: q.id, kind: q.kind, name: q.name, alive: true});groundGate(s, q);return true; }
- const idle = w.skyGateIdle?.[sys], us = idle?.side === side ? idle.units.map(id => w.units.get(id)).filter(u => u && gateRole(u) && gateHolds(u, gateRole(u))) : [];skyShieldUp(w, sys, side, us, [q]);return true;
+ const idle = w.skyGateIdle?.[sys], us = idle?.side === side ? idle.units.map(id => w.units.get(id)).filter(u => u && gateRole(u) && gateHolds(u, gateRole(u))) : [];skyShieldUp(w, sys, side, us, [q], idle?.side === side ? idle.y : undefined);return true;
 }
 // The gate of a ground station alone out of work or back in it (its projector, its control room).
 function skyShieldGate(w, sys, id, ok) { const g = w.skyShields?.[sys]?.gates.find(g => g.ground && g.unit === String(id));if (!g) return false;g.ok = !!ok;return true; }
@@ -25454,27 +25475,43 @@ function skyShieldLose(w, sys, id) {
 }
 // Whether an enemy the side knows of is in the system: then a gate left to itself is shut.
 function gateThreat(w, sys, side) {
- if (systemUnits(w, sys).some(u => u.side !== side && !u.convoy && contactStage(w, side, u) > 0)) return true;
+ if (systemUnits(w, sys).some(u => u.side !== side && !u.out && !u.convoy && contactStage(w, side, u) > 0)) return true;
  for (const s of w.squads.values()) if (s.sys === sys && s.side !== side && s.n > 0 && (s.state === 'out' || s.state === 'return')) return true;return false;
 }
+// Its stations go on as long as they stand, are fed (C.GATE.dryS without half of the power the design's services ask for ends it) and have their devices.
 function skyShieldTick(w, dt) {
  for (const key of Object.keys(w.skyShields || {})) {
   const sys = +key, s = w.skyShields[key];if (s.down) continue;
-  for (const q of s.sources) if (q.kind === 'station' && q.alive) { const u = w.units.get(q.id), r = gateRole(u) || {shield: true};if (!u || u.sys !== sys || u.side !== s.side || !gateHolds(u, r)) { if (skyShieldLose(w, sys, q.id)) break; } }
+  for (const q of s.sources) if (q.kind === 'station' && q.alive) { const u = w.units.get(q.id), r = gateRole(u) || {shield: true};if (!u || u.sys !== sys || u.side !== s.side || !gateHolds(u, r) || (q.dry = Number(u.pw?.fixedFed) < C.GATE.need ? (q.dry || 0) + dt : 0) > C.GATE.dryS) { if (skyShieldLose(w, sys, q.id)) break; } }
   if (s.down) continue;
   for (const g of s.gates) { if (g.ground) continue;/* (set by those who fight over it: skyShieldGate) */const u = w.units.get(g.unit);g.ok = !!u && alive(u) && shareOf(u, 'gatepost') >= C.GATE.need; }
   const calm = s.gates.length > 0 && !gateThreat(w, sys, s.side);
   for (const {g, open} of C.planetShieldStep(s, dt, () => calm)) event(w, `${g.name || w.units.get(g.unit)?.name || 'ゲート'}：シールドゲートを${open ? '開いた' : '閉じた'}`, {side: s.side, sys});
  }
 }
-// The shield as what is in the way in the battle there (C.planetShieldStop, planetShieldFloor), or null.
-function skyShieldWall(w, sys) { const s = w.skyShields?.[sys];return s && !s.down ? {y: -C.GATE.below, gates: s.gates.map(g => { const u = w.units.get(g.unit);return {x: u?.pos[0] ?? g.x ?? 0, z: u?.pos[2] ?? g.z ?? 0, yaw: u?.yaw || 0, rim: g.rim, open: g.ok ? g.open : 0}; })} : null; }
-// After the moves of a step: nothing that flies there goes through it. Its own stations stand in it.
-function skyShieldHold(w, sys, wall, us) {
- const own = new Set(w.skyShields[sys].sources.map(q => q.id));
- for (const u of us) if (!own.has(u.id) && !u.warp && !u.docked) C.planetShieldFloor(wall, u, (u.p.height || u.p.len * .2) / 2, (u.p.width || u.p.len * .4) / 2);
- for (const s of w.squads.values()) { if (s.sys !== sys || !(s.n > 0) || s.state !== 'out' && s.state !== 'return' || s.lift) continue;C.planetShieldFloor(wall, s, 0, 0, s.vel);for (const q of s.ind || []) if (q.pos) C.planetShieldFloor(wall, q, 0, 0, q.vel); }
+// The shield as what is in the way in the battle there (C.planetShieldStop, planetShieldHold), or null. own: the units that keep it up, which stand in it.
+function skyShieldWall(w, sys) {
+ const s = w.skyShields?.[sys];if (!s || s.down) return null;
+ return {y: s.y ?? -C.GATE.below, own: new Set(s.sources.map(q => q.id)), gates: s.gates.map(g => { const u = w.units.get(g.unit), c = Math.cos(u?.yaw || 0), z = Math.sin(u?.yaw || 0), [a, b] = g.at || [0, 0];return {x: (u?.pos[0] ?? g.x ?? 0) + a * c - b * z, z: (u?.pos[2] ?? g.z ?? 0) + a * z + b * c, yaw: u?.yaw || 0, rim: g.rim, open: g.ok ? g.open : 0}; })};
 }
+// Whether p is beside a station that keeps the shield up: what it sends out starts on both sides of the shield.
+const skyShieldBeside = (w, wall, p) => { for (const id of wall.own) { const u = w.units.get(id);if (u && Math.abs(p[1] - u.pos[1]) <= (u.p.height || u.p.len * .2) * .6 + 50 && Math.hypot(p[0] - u.pos[0], p[2] - u.pos[2]) <= u.p.len * .6 + 50) return true; }return false; };
+// Whether the shield is between a ship and what it fires at. The station itself stands in it and is reached from either side.
+const skyShieldBars = (wall, u, t) => !wall.own.has(u.id) && !wall.own.has(t.id) && !!C.planetShieldStop(wall, u.pos, t.pos);
+// After the moves of a step: nothing that flies there goes through it. Its own stations stand in it, at its height.
+function skyShieldHold(w, sys, wall, us) {
+ for (const u of us) {
+  if (u.warp || u.docked || !alive(u) || !Array.isArray(u.pos)) continue;
+  if (wall.own.has(u.id)) { if (!u.manual && u.pos[1] !== wall.y) { u.pos = [u.pos[0], wall.y, u.pos[2]];if (u.velocity) u.velocity[1] = 0; }continue; }
+  C.planetShieldHold(wall, u, (u.p.height || u.p.len * .2) / 2, Math.hypot(u.p.width || u.p.len * .4, u.p.height || u.p.len * .2) / 2 * (1 + C.GATE.margin) + C.GATE.marginM);
+ }
+ for (const s of w.squads.values()) {
+  if (s.sys !== sys || !(s.n > 0) || s.state !== 'out' && s.state !== 'return' || s.lift) continue;const side = w.units.get(s.home)?.skySide ?? 1, hold = q => { if (q.skySide == null && skyShieldBeside(w, wall, q.pos)) return;C.planetShieldHold(wall, q, 0, C.GATE.marginM, q.vel, q === s ? side : s.skySide ?? side); };
+  hold(s);for (const q of s.ind || []) if (q.pos) hold(q);
+ }
+}
+// Before anybody looks: what was put out lower than the shield starts above it.
+function skyShieldClear(w) { for (const key of Object.keys(w.skyShields || {})) { const sys = +key, wall = skyShieldWall(w, sys);if (wall) skyShieldHold(w, sys, wall, systemUnits(w, sys)); } }
 // The order for a gate: 'auto' (open while no enemy is known in the system), 'open', 'shut'.
 function orderGate(w, unit, want) { if (!['auto', 'open', 'shut'].includes(want)) return false;for (const s of Object.values(w.skyShields || {})) { const g = s.gates.find(g => g.unit === unit);if (g && !s.down) { g.want = want;return true; } }return false; }
 // Whether something of a side comes through over a system (Core.planetShieldPasses); where there is no shield, yes.
@@ -27142,6 +27179,7 @@ function peaceTick(w, sys, dt) {
  for(const u of us)if(!u.manual){if(u.turnUse===undefined)u.turnUse=0;if(u.maneuver===undefined)u.maneuver=effectiveOrder(u,w).type==='hold'&&!(len(u.velocity||[0,0,0])>0)?0:1;C.fleetPowerStep(u,C.fleetSystems(u),null,0,dt);u._peacePowerTime=w.time;}
  const byId = new Map(us.map(u => [u.id, u])), sysOf = new Map(us.map(u => [u.id, C.fleetSystems(u)])), inc = new Map(us.map(u => [u.id, C.combatIncoming()])), plan = groupStations(w, sys, us, byId, sysOf, dt);
  const contacts = moveShips(w, sys, us, byId, sysOf, plan, inc, dt, true);
+ if (w.skyShields) { const wall = skyShieldWall(w, sys);if (wall) skyShieldHold(w, sys, wall, us); }/* 2026-12-27 */
  if (contacts.length) { const ctx = combatCtx(w, sys), hit = new Set(); for (const c of contacts) { hit.add(c.a); hit.add(c.z); } for (const u of hit) applyDamage(w, sys, u, inc.get(u.id), dt, sysOf.get(u.id), ctx); }
  // Still unsettled: a ship under way (moving), or one short of its station or of the point ordered (far).
  let moving = false, far = false;
@@ -27223,7 +27261,7 @@ function battleTick(w, sys, dt) {
   if (!u.out && !C.hyperspaceCommitted(u.jump) && u.order.fire !== false) {
    let priority=commandedTarget(w,u,o);if(o.type==='escort'&&priority?.side===u.side)priority=C.escortPick(u,priority,pool,reach);
    const targets=priority&&foes.includes(priority)&&!pool.includes(priority)?[priority,...pool]:pool,candidates=C.withGunProspect(x=>!sensorsOn(w)||u.gunLock?.target===x.id||contactStage(w,u.side,x)>=C.GUN_LOCK.stage,()=>firingCandidates(u,targets,reach,priority));let blocked=null,held=null;
-   for(const q of candidates){if(wall&&C.planetShieldStop(wall,u.pos,q.target.pos))continue;/* 2026-12-27 */const hold=!!C.craftFireHeld(lof,u,q.target);if(hold&&held)continue;const obstruction=C.fireBlocker(lof,u,q.target);if(obstruction){blocked||=obstruction;continue;}if(hold){held=q;continue;}t=q.target;distance=q.distance;F=q.F;raw=F.cost*(F.runtime?1:s.weapon);break;}
+   for(const q of candidates){if(wall&&skyShieldBars(wall,u,q.target))continue;/* 2026-12-27 */const hold=!!C.craftFireHeld(lof,u,q.target);if(hold&&held)continue;const obstruction=C.fireBlocker(lof,u,q.target);if(obstruction){blocked||=obstruction;continue;}if(hold){held=q;continue;}t=q.target;distance=q.distance;F=q.F;raw=F.cost*(F.runtime?1:s.weapon);break;}
    if(!t&&held){t=held.target;distance=held.distance;F=C.gunsHeld(held.F);raw=0;}/* 2026-12-26 as in the fleet battle: no main guns at a craft with one of our own ships on the line */
    // A move or course order never silences an available battery. If every
    // bearing is blocked, hold fire and move clear rather than shoot through it.
@@ -27310,7 +27348,7 @@ function battleTick(w, sys, dt) {
   const follow=flightDt-clear;if(follow>0&&m.traveled<m.range){if(m.unguided){m.vel=scale(len(m.vel)>1e-9?norm(m.vel):m.launchDir||[1,0,0],m.s);advance(m.vel,follow);}/* 2026-11-27 a round disabled by point defence flies straight on */else{const aim=sub(t.pos,m.pos),range=len(aim);let dir=norm(add(aim,t.velocity||[0,0,0],range/Math.max(300,m.s)));if(m.rd){/* 2026-11-27 as in the fleet battle: it turns at its lateral acceleration while its control propellant lasts */if(!m.inertial&&range>1e-6&&!t.p?.cls?.craft)dir=C.roundExtendDir(m,aim,dir,m.rd.ctl>0?m.rd.lat/Math.max(1,m.s):0,C.roundExtendReach(t))/* 2026-12-04 M-11, as in the fleet battle */;m.hd=dir.slice()/* 2026-11-28 as in the fleet battle: its body points that way */;const was=len(m.vel)>1e-9?norm(m.vel):dir;dir=C.roundTurnToward(was,dir,C.roundTurnMax(m,follow));const turned=Math.acos(clamp(dot(was,dir),-1,1));C.roundTurnSpend(m,turned);if(m.inertial){const sp=m.s;m.s*=Math.pow(1-C.TORPEDO_FLIGHT.perRad,turned);C.roundSustain(m,sp);}}m.vel=scale(dir,m.s);advance(m.vel,follow);}}m.life-=dt;const stopping=m.rd&&m.inertial&&m.s<C.TORPEDO_FLIGHT.stopSpeed&&!m.stopped;if(m.rd&&m.inertial&&m.s<C.TORPEDO_FLIGHT.stopSpeed){m.range=Math.min(m.range,m.traveled);m.stopped=true;}/* 2026-11-27 (regression review) as in the fleet battle: a target its path met in the step it stopped is still struck below; it is spent the next */
   // Expiry is resolved before proximity damage, including the final capped step.
   if(m.traveled>=m.range&&!stopping||!(m.life>0)){m.life=0;m.n=0;continue;}
-  const shut = wall ? C.planetShieldStop(wall, from, m.pos) : null;if (shut) m.pos = shut;/* 2026-12-27 a round goes as far as the planet's shield */
+  const shut = wall && !(wall.own.has(m.from) && skyShieldBeside(w, wall, from))/* what the station itself sends out goes clear of it first */ ? C.planetShieldStop(wall, from, m.pos) : null;if (shut) m.pos = shut;/* 2026-12-27 a round goes as far as the planet's shield */
   // v28 The strike is judged along the path flown in this step (its closest approach to the target), as in the fleet
   // battle (fleetMissilesFly): judged at the step's start, a round at 2600 m/s (650 m a step) stepped across a small
   // target's 300 m reach again and again until its motor ran out; against a 100 m ship every round of a volley was lost
@@ -30116,7 +30154,7 @@ function normalizeCampaign(raw) {
 function campaignAdvance(st) { const i = CAMPAIGN_STAGES.indexOf(st.stage);if (i < 0 || i >= CAMPAIGN_STAGES.length - 1) return st;if (!st.done.includes(st.stage)) st.done.push(st.stage);st.stage = CAMPAIGN_STAGES[i + 1];st.step = 0;return st; }
 
 return {exampleCraftKeys, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, campaignNew, normalizeCampaign, campaignAdvance, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
- stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, isGateStation, gateGroups, gateRole, skyShieldInit, skyShieldGround, skyShieldLose, skyShieldTick, skyShieldPasses, skyShieldGate, skyShieldWall, skyShieldInfo, orderGate, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
+ stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, isGateStation, gateGroups, gateRole, skyShieldInit, skyShieldGround, skyShieldLose, skyShieldTick, skyShieldPasses, skyShieldGate, skyShieldWall, skyShieldHold, skyShieldInfo, orderGate, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
  detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
  orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, registerPlannedCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
  squadFireArc,sceneOf,squadLaserEnergy,squadWeaponEnergy,strafeLand,STRAFE_LAND,strafeGasShare,runAim,craftLaserArcs,ctgFormationInfo,steer,squadPropulsion,craftPowerOf,

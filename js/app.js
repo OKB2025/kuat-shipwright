@@ -9156,8 +9156,8 @@ function trialGroundCardHTML(side,f){
  return `<div class="pgroup trial-card${side?' side':''}" data-trial-ground><div class="trial-head"><h4>公試</h4><span>コルサント 地上</span></div><p class="note${power?'':' neg'}">${lead}</p>${rows?`<dl class="trial-kv">${rows}</dl>`:''}${drive?`<p class="note">${drive}</p>`:''}<button type="button" class="btn primary trial-go" data-trial="start" ${power?'':'disabled'}>公試に出る</button></div>`;
 }
 function trialCardHTML(side){
- if(!ship||!S)return '';const f=trialFigures(trialProfile()),tr=f.traverse;if(trialVehicle())return trialGroundCardHTML(side,f);/* #181 */
- return `<div class="pgroup trial-card${side?' side':''}"><div class="trial-head"><h4>公試</h4><span>コルサント低軌道</span></div><p class="note">設計した艦を軌道上で操艦し、速力・加速・旋回と砲塔の射界を確かめます。</p>${f.ok?`<dl class="trial-kv"><dt>最大速力（通常航行）</dt><dd>${cruiseSpeedText(C.normalTopSpeed({maxSpeed:f.v}))}</dd><dt>最大速力（戦闘時）</dt><dd>${num(Math.round(f.v))} m/s（約 ${Math.round(f.v/C.MGLT.ms)} MGLT）</dd><dt>0→全速</dt><dd>${Math.round(f.accelTime)} 秒</dd><dt>全舵旋回率</dt><dd>${f.turn.toFixed(1)}°/秒</dd><dt>全速旋回径</dt><dd>${(f.circle/1000).toFixed(1)} km</dd>${f.craft?`<dt>ピッチ／ロール</dt><dd>${f.pitch.toFixed(0)}° · ${f.roll.toFixed(0)}°/秒</dd>`:''}${tr?`<dt>砲塔旋回</dt><dd>${tr[0]===tr[1]?tr[0].toFixed(0):tr[0].toFixed(0)+'〜'+tr[1].toFixed(0)}°/秒</dd>`:''}</dl>`:S.runningGear&&S.engN===0/* #178 wheels or legs and no nozzle; 2026-12-24 legs walk in the ground trial, which is a vehicle's */?`<p class="note">${S.runningGear.actuator?'ノズルがないため公試には出られません。脚で歩く公試は、「車両」として作った設計で行えます。':'ノズルがないため公試には出られません。車輪で走る公試は、「車両」として作った設計で行えます。'}</p>`:`<p class="note neg">加速度が 0 G のため航行できません。推進・慣性補償・構造の上限を確認してください。</p>`}<button type="button" class="btn primary trial-go" data-trial="start" ${f.ok?'':'disabled'}>公試に出る</button></div>`;
+ if(!ship||!S)return '';const f=trialFigures(trialProfile()),tr=f.traverse,stands=!f.ok&&trialStands({skyGate:S.skyGate,cls:S.cls});/* 2026-12-27 */if(trialVehicle())return trialGroundCardHTML(side,f);/* #181 */
+ return `<div class="pgroup trial-card${side?' side':''}"><div class="trial-head"><h4>公試</h4><span>コルサント低軌道</span></div><p class="note">設計した艦を軌道上で操艦し、速力・加速・旋回と砲塔の射界を確かめます。</p>${f.ok?`<dl class="trial-kv"><dt>最大速力（通常航行）</dt><dd>${cruiseSpeedText(C.normalTopSpeed({maxSpeed:f.v}))}</dd><dt>最大速力（戦闘時）</dt><dd>${num(Math.round(f.v))} m/s（約 ${Math.round(f.v/C.MGLT.ms)} MGLT）</dd><dt>0→全速</dt><dd>${Math.round(f.accelTime)} 秒</dd><dt>全舵旋回率</dt><dd>${f.turn.toFixed(1)}°/秒</dd><dt>全速旋回径</dt><dd>${(f.circle/1000).toFixed(1)} km</dd>${f.craft?`<dt>ピッチ／ロール</dt><dd>${f.pitch.toFixed(0)}° · ${f.roll.toFixed(0)}°/秒</dd>`:''}${tr?`<dt>砲塔旋回</dt><dd>${tr[0]===tr[1]?tr[0].toFixed(0):tr[0].toFixed(0)+'〜'+tr[1].toFixed(0)}°/秒</dd>`:''}</dl>`:stands?'<p class="note">このステーションは動きません。軌道に置き、惑星シールドを張って、門の開閉と砲塔の旋回・射界を確かめます。</p>':S.runningGear&&S.engN===0/* #178 wheels or legs and no nozzle; 2026-12-24 legs walk in the ground trial, which is a vehicle's */?`<p class="note">${S.runningGear.actuator?'ノズルがないため公試には出られません。脚で歩く公試は、「車両」として作った設計で行えます。':'ノズルがないため公試には出られません。車輪で走る公試は、「車両」として作った設計で行えます。'}</p>`:`<p class="note neg">加速度が 0 G のため航行できません。推進・慣性補償・構造の上限を確認してください。</p>`}<button type="button" class="btn primary trial-go" data-trial="start" ${f.ok||stands?'':'disabled'}>公試に出る</button></div>`;
 }
 // Watching a battle, the range follows the ship in view and reaches out to take in the fight.
 // v21 The fixed pads (60 m, 4 km) suit ships; under 200 m they shrink with the length, so a starfighter's camera sits a few lengths away.
@@ -11303,22 +11303,24 @@ function trialSky(){
 }
 function trialSkyFind(){
  const s=trialSys();if(s.noBody||trial.ground||trial.planetGone===s.key||trial.jump&&trial.jump.phase!=='spool')return null;
- if(trial.rts){const {w,sys}=trial.rts,B=trial.battle,S=w?.skyShields?.[sys];if(!S||!B)return null;const W=R.skyShieldWall(w,sys),k=W?1:C.clamp(1-(w.time-S.down.t)/2.5,0,1),y=-C.GATE.below;if(!(k>0))return null;
-  const at=(x,z)=>tv.add(B.O,trialApply(B.E,[x,y,z]));return {r:tv.len(at(0,0)),o:at(0,0),a:trialApply(B.E,[1,0,0]),b:trialApply(B.E,[0,0,1]),k,gates:(W?.gates||[]).map((g,i)=>({at:at(g.x,g.z),a:trialApply(B.E,[Math.cos(g.yaw),0,Math.sin(g.yaw)]),b:trialApply(B.E,[-Math.sin(g.yaw),0,Math.cos(g.yaw)]),rim:g.rim,d:S.gates[i].d,open:g.open}))};}
- const g=trial.p?.skyGate;if(!g?.cover||trial.battle&&!trial.sky||trial.p.cls?.ground)return null;if(!trial.sky)trial.sky=C.planetShieldNew({side:0,sources:[{id:'me',kind:'station',name:trial.p.name}],gates:g.gate&&g.post&&!(g.gate.ax===0||g.gate.ax===2)&&g.gate.dish==null?[{unit:'me',d:g.gate.d,rim:[...g.gate.rim],open:1,want:'open'}]:[]});
- const a=trialCol(trial.R,0),b=trialCol(trial.R,2),at=g.gate?tv.add(trial.P,trialApply(trial.R,g.gate.at)):trial.P;return {r:tv.len(trial.P),o:trial.P,a,b,k:1,own:true,gates:trial.sky.gates.map(q=>({at,a,b,rim:q.rim,d:q.d,open:q.open}))};
+ if(trial.rts){const {w,sys}=trial.rts,B=trial.battle,S=w?.skyShields?.[sys];if(!S||!B)return null;const W=R.skyShieldWall(w,sys),k=W?1:C.clamp(1-(w.time-S.down.t)/2.5,0,1),y=S.y??-C.GATE.below;if(!(k>0))return null;
+  const at=(x,z)=>tv.add(B.O,trialApply(B.E,[x,y,z]));return {own:S.sources.some(q=>q.id===trial.rts.uid),up:trialApply(B.E,[0,1,0])/* the battle's shield is level (R.skyShieldWall) */,r:tv.len(at(0,0)),o:at(0,0),a:trialApply(B.E,[1,0,0]),b:trialApply(B.E,[0,0,1]),k,gates:(W?.gates||[]).map((g,i)=>({at:at(g.x,g.z),a:trialApply(B.E,[Math.cos(g.yaw),0,Math.sin(g.yaw)]),b:trialApply(B.E,[-Math.sin(g.yaw),0,Math.cos(g.yaw)]),rim:g.rim,d:S.gates[i].d,open:g.open}))};}
+ const g=trial.p?.skyGate;if(!g?.cover||g.why?.includes('power')||!trial.p.cls?.station||trial.p.cls.ground||trial.battle&&!trial.sky&&!trial.battle.plan?.sandbox)return null;if(!trial.sky)trial.sky=C.planetShieldNew({side:0,sources:[{id:'me',kind:'station',name:trial.p.name}],gates:g.gate&&g.post&&C.gateFaces(g.gate)?[{unit:'me',d:g.gate.d,rim:[...g.gate.rim],open:1,want:'open'}]:[]});
+ const a=trialCol(trial.R,0),b=trialCol(trial.R,2),at=g.gate&&g.gate.dish==null?tv.add(trial.P,trialApply(trial.R,g.gate.at)):trial.P;return {r:tv.len(trial.P),o:trial.P,a,b,k:1,own:true,gates:trial.sky.gates.map(q=>({at,a,b,rim:q.rim,d:q.d,open:q.open}))};
 }
 // Whether a point on the shell is in an open mouth, clear of its rim by r.
 function trialSkyMouth(Q,p,r=0){return C.planetShieldMouth({gates:Q.gates.map(g=>{const v=tv.sub(p,g.at);return {x:-tv.dot(v,g.a),z:-tv.dot(v,g.b),yaw:0,rim:g.rim,open:g.open};})},0,0,r);}
+// How far above it a point is (m).
+const trialSkyOut=(Q,p)=>Q.up?tv.dot(tv.sub(p,Q.o),Q.up):tv.len(p)-Q.r;
 // The flown ship: held on the side it is on, unless it goes through an open gate.
 function trialSkyHold(dt){
  if(trial.sky&&dt>0)C.planetShieldStep(trial.sky,dt);const Q=trialSky();if(!Q||Q.own||Q.k<1){trial.skySide=0;return;}
- const h=trialCityBox(trial.p),r=tv.len(trial.P),up=tv.norm(trial.P),out=r-Q.r;if(trialSkyMouth(Q,trial.P,h[2])){trial.skySide=out>=0?1:-1;return;}if(!trial.skySide)trial.skySide=out>=0?1:-1;
- const side=trial.skySide,v=tv.dot(trial.V,up)*side;if(out*side<h[1]){trial.P=tv.scale(up,Q.r+side*h[1]);if(v<0){trial.V=tv.add(trial.V,up,-v*side);if(v<-25)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+.4);}trial.warn='惑星シールドに接触';}
+ const h=trialCityBox(trial.p),up=Q.up||tv.norm(trial.P),out=trialSkyOut(Q,trial.P);if(trialSkyMouth(Q,trial.P,Math.hypot(h[1],h[2])*(1+C.GATE.margin)+C.GATE.marginM)){trial.skySide=out>=0?1:-1;return;}if(!trial.skySide)trial.skySide=out>=0?1:-1;
+ const side=trial.skySide,v=tv.dot(trial.V,up)*side;if(out*side<h[1]){trial.P=tv.add(trial.P,up,side*h[1]-out);if(v<0){trial.V=tv.add(trial.V,up,-v*side);if(v<-25)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+.4);}trial.warn='惑星シールドに接触';}
  else if(!trial.warn&&v<-10&&out*side<-v*8+500)trial.warn='前方に惑星シールド';
 }
 // A round ends on it.
-function trialSkyCut(b){const Q=b.life>0&&!b.gnd?trialSky():null;if(!Q||Q.k<1)return;const u=tv.len(b.prev)-Q.r,v=tv.len(b.pos)-Q.r;if(Q.own&&Math.abs(u)<(trial.p.height||trial.p.len*.2))return;/* (from its own station's guns) */if(u>=0?v>=0:v<0)return;const p=tv.add(b.prev,tv.sub(b.pos,b.prev),u/(u-v));if(trialSkyMouth(Q,p))return;b.gnd=b.yard=true;b.yardN=tv.scale(tv.norm(p),u>=0?1:-1);b.pos=p;}
+function trialSkyCut(b){const Q=b.life>0&&!b.gnd?trialSky():null;if(!Q||Q.k<1)return;const u=trialSkyOut(Q,b.prev),v=trialSkyOut(Q,b.pos);if(Q.own&&Math.abs(u)<(trial.p.height||trial.p.len*.2))return;/* (from its own station's guns) */if(u>=0?v>=0:v<0)return;const p=tv.add(b.prev,tv.sub(b.pos,b.prev),u/(u-v));if(trialSkyMouth(Q,p))return;b.gnd=b.yard=true;b.yardN=tv.scale(Q.up||tv.norm(p),u>=0?1:-1);b.pos=p;}
 // What the picture needs of it (Renderer.drawSkyShield).
 function trialSkyView(){const Q=trialSky();if(!Q)return null;const P=trial.P;return {center:tv.scale(P,-1),r:Q.r,a:Q.a,b:Q.b,o:tv.sub(Q.o,P),k:Q.k,gates:Q.gates.map(g=>({p:tv.sub(g.at,P),r:g.d/2,open:g.open}))};}
 function trialYardKeep(pos,vel,p,R){const Y=trialYardOf();if(!Y)return null;const by=trialYardPush(Y,pos,R||[1,0,0,0,1,0,0,0,1],trialCityBox(p));return by?{pos:tv.add(pos,by),vel:trialYardFree(vel,by)}:null;}
@@ -15467,7 +15469,7 @@ function voyListed(faction, d) { if (!R.isCustomFaction(faction)) return false; 
 // The player's saved ship designs as prepared for the fleet (aircraft designs fly from carriers instead), the current
 // save of each. They serve their 所属陣営 (or every faction, 全陣営) in the lists and in お任せ, like the examples.
 const voySaveKey = r => 'save:' + r.id + '-' + r.savedAt;
-function voyPlayerDesigns() { const live = new Set((voy.saves || []).map(voySaveKey)); return [...new Set(voy.designs.values())].filter(d => d.src === 'save' && d.saveId && !d.craft && live.has(d.key)); }
+function voyPlayerDesigns() { const live = new Set((voy.saves || []).map(voySaveKey)); return [...new Set(voy.designs.values())].filter(d => d.src === 'save' && d.saveId && !d.craft && !d.p?.cls?.ground/* 2026-12-27 a building on the ground is in no fleet */ && live.has(d.key)); }
 const voyPool = () => [...voyExampleDesigns(), ...voyPlayerDesigns()];
 const voyMoves = d => !(d.vehicle && d.p?.accel === 0);/* 2026-12-22 #178 a vehicle on wheels or legs is not chosen for a fleet by itself; every ship is, as before */
 // Prepare every saved design (once; the engine computes its profile) so that it can join lists and お任せ fleets; the
@@ -17482,7 +17484,7 @@ function voyGo(where) {
  if (where === 'fullops') { voy.cmd = null; voyOver3D(false); voyShow('ops'); setTimeout(voyMapResize, 30); return; }
  if (where === 'cmdwin') { voyOrdersOpen(); return; }
  if (where === 'siege') { voySiegeGo(w); return; }
- if (where.startsWith('gate:')) { const [, unit, want] = where.split(':'); if (R.orderGate(w, unit, want)) voyRenderHud(); return; }
+ if (where.startsWith('gate:')) { const at = where.lastIndexOf(':'), unit = where.slice(5, at), want = where.slice(at + 1); if (R.orderGate(w, unit, want)) voyRenderHud(); return; }
  if (where === 'fulltac') { const sys = voy.tac.sys; voyOver3D(false); if (sys != null) { voyShow('tac'); setTimeout(voyMapResize, 30); } return; }
  if (where === 'side') { voy.side = !voy.side; voyRenderSide(); voyRenderHud(); setTimeout(voyMapResize, 30); return; }
  if (where === 'quit') { voyConfirmQuit(); return; }
@@ -19348,7 +19350,7 @@ window.__patrol = {get pat() { return trial.pat; }, force(sec = 0) { const P = t
 
 // From the drawing board: the order of battle, with the design on the board added to a task group.
 async function voyOpenWithCurrent() {
- voy.saves = await Store.list().catch(() => []);voyOpen('setup', 'orbat');if (!ship) return;
+ voy.saves = await Store.list().catch(() => []);voyOpen('setup', 'orbat');if (!ship) return;if (C.shipClassOf(ship).ground) { toast('地上施設は艦隊に入りません');return; }/* 2026-12-27 */
  try {
   const d = await voyPrepare('current'), s = voy.setup, ob = voyOb(s.own);
   if (voyObShips(ob).some(sh => sh.key === d.key)) return;
