@@ -20,7 +20,7 @@ test('every mouth has a way that keeps clear of its own hull, and a gate outside
    let out=false;for(let d=0;d<=g+600;d+=5){const ok=clear(R.wayAt(u,m,d),0);if(ok)out=true;assert.ok(ok||!out,`${ship} mouth ${i}: back in the hull ${d} m out`);}
    assert.ok(clear(R.wayAt(u,m,w.L),R.RULES.hullM),`${ship} mouth ${i}: its craft are let go ${R.RULES.hullM} m clear`);assert.equal(R.launchRail(u,m).exit,w.L);
    for(let d=5;d<w.L;d+=5){const a=C.sub(R.wayAt(u,m,d),R.wayAt(u,m,d-5)),b=C.sub(R.wayAt(u,m,d+5),R.wayAt(u,m,d));assert.ok(Math.abs(Math.hypot(...a)-5)<.3,'no jump');assert.ok((a[0]*b[0]+a[1]*b[1]+a[2]*b[2])/25>.9,'no corner');}});}
- assert.equal(bent.filter(s=>s==='lucrehulk').length,14);assert.deepEqual([...new Set(bent)],['lucrehulk'],'the others have a clear view and go out as before');
+ assert.equal(bent.filter(s=>s==='lucrehulk').length,14);assert.deepEqual([...new Set(bent)].sort(),['golan_m3185','lucrehulk']/* 2026-12-27 the station's hangars open inward, on the ring's own opening */,'the others have a clear view and go out as before');
 });
 test('144 craft go out of a Lucrehulk and come home, none into its hull',()=>{
  for(const craft of [VULTURE,TRI]){const {w,S}=world('lucrehulk',wing(craft,12));go(w);assert.ok(until(w,()=>S.every(s=>s.state==='out'&&!s.ops),30),'all out');for(let t=0;t<15;t+=.25)R.tick(w,.25);assert.equal(flown(S),144,'none lost going out');

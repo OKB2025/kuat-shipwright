@@ -207,6 +207,8 @@ Fractalsponge の完成画像から作った 20 種。`at_at` は、このとき
 
 `nebulon_b_imperial` は、同じ指示で、Fractalsponge の完成画像からこちらが設計した。詳しくは [nebulon-b-2026-12-27.md](nebulon-b-2026-12-27.md)。
 
+`nebulon_b` は、ユーザーが帝国版の設計を元に作って渡した新共和国版を、軽くしたもの。詳しくは [nebulon-b-rebel-2026-12-27.md](nebulon-b-rebel-2026-12-27.md)。
+
 ## 渡された艦艇 9 隻（2026-12-27）
 
 ユーザー「作例に加える」。`arquitens_546`・`gladiator`・`kontos`・`nebula`・`proclamator`・`provocator`・`republic_sd`・`secutor`・`ton_falk`。詳しくは [nine-ships-2026-12-27.md](nine-ships-2026-12-27.md)。
