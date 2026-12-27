@@ -31728,7 +31728,7 @@ const CAMPAIGN_STAGE_INFO = Object.freeze({
  mock: {name: '第55任務群との模擬戦', note: 'ドレッドノート級4対4。演習出力で戦い、撃破認定で止まる', ready: true},
  dock: {name: '基地への入港と補給'},
  refit: {name: '議長予算による改修設計', note: '議長の特別予算でドレッドノート級の格納庫と砲を増やし、トラクター・ビームを載せる', ready: true},
- yard: {name: '2隻の工廠送りと交代艦の編入', note: '改修に出す2隻を選んで予算を承認し、交代の2隻を任務群に加える', ready: true}, ground: {name: '陸戦部隊の演習'}, patrol: {name: '境界宙域の哨戒'},
+ yard: {name: '2隻の工廠送りと交代艦の編入', note: '改修に出す2隻を選んで予算を承認し、交代の2隻を任務群に加える', ready: true}, ground: {name: '陸戦部隊の演習', note: '2個中隊とAT-TEを降ろし、航空支援を呼んで目標を奪う', ready: true}, patrol: {name: '境界宙域の哨戒'},
  capture: {name: 'ミュニフィセント級の拿捕'}, newbuild: {name: '新造艦の設計と予算要求'}, arms: {name: '兵装・エンジン・地上車両の設計'}, station: {name: 'バトルステーションと3D設計'}, free: {name: '自由任務'}});
 // The opening (PLAN-019, 020). ★ ours: the ships' names, the fighters aboard (the spec asks for craft but names none: the Z-95, twelve a ship), how far apart the
 // two groups stand when the exercise begins (stand, m) and how long it may last (limit, s; then the side with more left wins: Rts.checkResult).
@@ -33632,6 +33632,13 @@ function drillConfig(opt = {}) {
  return {seed: opt.seed ?? 24, planet: {kind: opt.kind ?? 2, name: opt.planetName || '演習場'}, timeLimit: opt.land ? RULES.timeLimit : 3000, ...(opt.land ? {land: opt.land} : {}),
   sides: [{faction, name: R.FACTIONS[faction].name + '（演習部隊）', ai: false, role: 'attack', forces, air: {sorties: 3}, lift}, {faction: foe, name: '仮想敵部隊', ai: true, role: 'defend', forces: opfor, air: {sorties: 0}}]};
 }
+// The campaign's ground exercise (PLAN-025, stage 7): two companies, two AT-TE and three TX-130 come down by gunship and carrier and take one position from two companies of training droids and a tank. Small and with one objective, so that
+// it is over in a few minutes (a side that has not won when the time is up has lost, and a foe spread over three objectives is hardly ever beaten by then).
+function campaignDrill(land = null, seed = 24) {
+ const inf = (name, troops, more) => ({kind: 'inf', name, troops, ...more}), veh = (key, n, name, more) => ({kind: 'veh', key, n, name, ...more});
+ const forces = [inf('第1中隊', 144), inf('第2中隊', 144), veh('dv_at_te', 2, 'AT-TE小隊'), veh('dv_tx_130', 3, 'TX-130小隊')], foes = [inf('仮想敵 第1中隊', 60, {droid: true, obj: 0}), inf('仮想敵 第2中隊', 60, {droid: true, obj: 0}), veh('dv_aat', 1, '仮想敵 戦車', {obj: 0})], craft = drillCraft('republic', forces), lift = liftOf(craft);if (land) lift.craft = liftCraft(craft);
+ return {seed, planet: {kind: 2, name: '演習場'}, timeLimit: 2400, ...(land ? {land} : {}), sides: [{faction: 'republic', name: '任務群陸戦隊', ai: false, role: 'attack', forces, air: {sorties: 3}, lift}, {faction: 'cis', name: '仮想敵部隊', ai: true, role: 'defend', forces: foes, air: {sorties: 0}}]};
+}
 // The lift of a set of transports [[craft type, count], ...]: troops and vehicle size per sortie, and the holds.
 function liftOf(list) {
  const out = {troops: 0, size: 0, boxes: []};
@@ -33778,5 +33785,5 @@ const landingAt = (w, sys) => (w.landings || []).filter(L => L.sys === sys).slic
 
 return {VD_FORMAT, VD_VERSION, PLATFORMS, DRIVES, BODY_FORMS, MOUNTS, VWEAPONS, VD_LIMITS, VD_K, EXAMPLE_KEYS, normalizeVehicleDesign, groundWeapon, vehicleStats, exampleDesign, vehicleKey, registerVehicleDesign, vehicleProfile,
  recordsFor, dutyOf, MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
- DRILL_STEPS, drillConfig, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, FLIGHT, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, makeArmy, clashConfig, MEN_NAME, MISSIONS, DEEP, RANK, RAID, JEDI, INFANTRY, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyOver, garrisonLeft, SUPPORT, supportOver, supportShip, holdFor, landNow, bombard, shipGone, shipAway};
+ DRILL_STEPS, drillConfig, campaignDrill, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, FLIGHT, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, makeArmy, clashConfig, MEN_NAME, MISSIONS, DEEP, RANK, RAID, JEDI, INFANTRY, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyOver, garrisonLeft, SUPPORT, supportOver, supportShip, holdFor, landNow, bombard, shipGone, shipAway};
 })();
