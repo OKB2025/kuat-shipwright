@@ -11,7 +11,7 @@ run(`const C=Core,R=Rts,esc=s=>String(s),num=s=>String(s),fCr=s=>s+' cr';
  const ship={name:'設計艦'},voy={saves:[{id:'my-save',name:'Xウイング'}],sel:{wing:'wing'}},voySqLoadHTML=()=>'',voyWingOrderText=()=> '待機',voyWingFollowText=()=>'',voyWingStateText=x=>R.WING_PHASE[x.phase]||'';
 `);
 const a=app.indexOf('function voyEmbarkedSources()'),b=app.indexOf('// ---- the order of battle of one ship',a);
-assert.ok(a>=0&&b>a);run(app.slice(a,b));
+assert.ok(a>=0&&b>a);run(app.slice(a,b));run(app.slice(app.indexOf('const EXAMPLES = Object.entries('),app.indexOf('const titleState = ')));/* 2026-12-27 the lists fold by kind and faction: the harness loads that section too */
 
 test('custom design and source labels translate without changing their stored names',()=>{
  const before=run('JSON.stringify({ship,saves:voy.saves})');

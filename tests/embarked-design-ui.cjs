@@ -2,7 +2,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),asse
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..'));
 const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
 const snapAt=app.indexOf('async function embarkedSnapshot(asset,source){'),snapSource=app.slice(snapAt,app.indexOf('\n}\n',snapAt)+3);assert.ok(snapAt>=0)/* 2026-12-22 #170: the snapshot of a taken-aboard design is made by this function */;
-const helperSource=snapSource+app.slice(app.indexOf('function voyEmbarkedSources()'),app.indexOf('// ---- the order of battle of one ship (air wing and embarked troops) ----'));
+const helperSource=snapSource+app.slice(app.indexOf('const EXAMPLES = Object.entries('),app.indexOf('const titleState = '))+'const voyEdFac=()=>null;'/* 2026-12-27 the lists fold by kind and faction: the harness loads that section too */+app.slice(app.indexOf('function voyEmbarkedSources()'),app.indexOf('// ---- the order of battle of one ship (air wing and embarked troops) ----'));
 function harness(){
  const c=vm.createContext({console,setTimeout});
  vm.runInContext(`
@@ -10,7 +10,7 @@ function harness(){
  let ship={name:'Current design'},records=[{id:'fighter',name:'Saved fighter'},{id:'corvette',name:'Saved corvette'}],assetCalls=[],renders=0,saves=0,messages=[],assetJob=null;
  const sh={air:[]},setup={editing:'carrier'},voy={setup,saves:records.slice(),sel:{wing:null}},fleet={saves:[],assets:new Map()},Store={list:async()=>records};
  const R={RULES:{maxSquadSize:72},ROLE_NAME:{fighter:'戦闘機',transport:'輸送機'},CRAFT:{tie_ln:{name:'TIE',role:'fighter',cost:12}},registerDesignCraft:d=>{const k='custom-'+d.name;R.CRAFT[k]={name:d.name,role:'fighter',design:true,snapshot:d};return k;},craftCost:k=>R.CRAFT[k]?.cost||1,WING_PHASE:{docked:'待機'}};
- const C={clamp:(n,lo,hi)=>Math.max(lo,Math.min(n,hi)),designCraftSnapshot:(design,stats,ref)=>({ref,name:design.name,dims:[12,8,4],craft:{role:'fighter',speed:1200,aa:1,strike:12,armor:1},blueprint:design})};
+ const C={DESIGN_FACTIONS:{any:'全陣営'},clamp:(n,lo,hi)=>Math.max(lo,Math.min(n,hi)),designCraftSnapshot:(design,stats,ref)=>({ref,name:design.name,dims:[12,8,4],craft:{role:'fighter',speed:1200,aa:1,strike:12,armor:1},blueprint:design})};
  const voyFindShip=id=>id==='carrier'?{sh}:null,voyOrbatSheet=()=>renders++,voyObChanged=()=>saves++,toast=t=>messages.push(t),voyWingOrderText=()=> '待機';
  const fleetAsset=async source=>{assetCalls.push(source);if(assetJob)return await assetJob;return {design:{name:source},stats:{}};};
  const eventListeners={},eventRoot={addEventListener:(name,fn)=>eventListeners[name]=fn},$=()=>eventRoot,voyEdOb=()=>({});
