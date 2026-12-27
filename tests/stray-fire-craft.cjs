@@ -40,12 +40,13 @@ test('a strike whose way crosses the line of fire between two other ships goes r
  for(const u of [car,z2])u.order={...u.order,type:'hold',fire:false,autoPointDefense:false};
  const B=C.fleetBattle([a,car,z1,z2],true);B.seed=seed;C.fleetAirSetup(B,[{home:'car',group:[{type:'btl_a4',count:6},{type:'x_wing_remodel',count:3}]}],profiles,{arrive:[true,false]});
  // The lanes are read from the battle itself: every ship and the ship it fired at in the step, away from the lane's two ends.
- let near=Infinity,avoided=0,crossed=0;const side=new Map(),ships=[a,car,z1,z2];
+ let near=Infinity,avoided=0,crossed=0;const side=new Map(),ships=[a,car,z1,z2],before=fired;
  for(let t=0;t<120;t+=.25){C.fleetTick(B,.25,{});const lanes=ships.filter(u=>u.firingAt&&ships.some(s=>s.id===u.firingAt)).map(u=>{const z=ships.find(s=>s.id===u.firingAt),L=C.len(C.sub(z.pos,u.pos));return {a:u.pos,d:C.mul(C.sub(z.pos,u.pos),1/L),L};});if(lanes.length)fired++;
   for(const u of B.units.filter(u=>u.sortie&&!u.dead)){if(u.sortie.avoid!=null)avoided++;const s=Math.sign(u.pos[2]);if(side.has(u.id)&&side.get(u.id)<0&&s>0)crossed++;side.set(u.id,s);
    for(const ln of lanes){const r=C.sub(u.pos,ln.a),al=C.dot(r,ln.d);if(al<3000||al>ln.L-3000)continue;near=Math.min(near,C.len(C.sub(r,C.mul(ln.d,al))));}}}
  if(process.env.KS_SHOW)console.error('draw',seed,'nearest to a line of fire',Math.round(near),'crossed',crossed,'avoided',avoided,'steps with fire so far',fired);
  assert.ok(crossed>=6,'the strike went over to the other side: '+crossed+' craft');assert.ok(avoided>0,'it was sent round');
+ assert.ok(fired>before&&Number.isFinite(near),'the ships fired in draw '+seed+', and craft were beside a line of fire');
  assert.ok(near>=C.FLEET_AIR.lane*.9,`no craft came nearer a line of fire than ${Math.round(near)} m (the lane is ${C.FLEET_AIR.lane} m)`);}
  assert.ok(fired>100,'ships were firing at each other while the strike flew: '+fired+' steps');
 });

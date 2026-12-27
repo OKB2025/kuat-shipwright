@@ -3762,9 +3762,12 @@ function solidUnfold(at,fold,N,gap){
  rows.forEach((a,i)=>{const cut=[...a.facing.sort(large),...a.same.sort(large)],many=a.facing.length;
   // Whether i stays where these layers lie on it (none looks at it: it does).
   const stays=by=>{const L=[...by,i].sort((x,y)=>x-y),gone=new Set();for(const x of L){if(!gone.has(x)){const y=L.find(j=>j>x&&!gone.has(j)&&dot(rows[x].n,rows[j].n)<0);if(y!==undefined){gone.add(x);gone.add(y);}}if(x===i)return !gone.has(i);}};
-  // What stays of the piece p; p itself where all of it does.
-  const left=(p,by,k)=>{if(k===cut.length||k>=many&&!by.length)return !by.length||stays(by)?[p]:[];const [on,beside]=solidParted(p,a.n,rows[cut[k]].on);if(!on)return left(p,by,k+1);let whole=true;const L=[];for(const q of [on,...beside]){const r=left(q,q===on?[...by,cut[k]]:by,k+1);if(r.length!==1||r[0]!==q)whole=false;L.push(...r);}return whole?[p]:L;};
-  const t=[];for(const p of many?left(a.p,[],0):[a.p])for(let k=1;k+1<p.length;k++)if(len(cross(sub(p[k],p[0]),sub(p[k+1],p[0])))>1e-10)t.push(...p[0],...p[k],...p[k+1]);
+  // What stays of the triangle: pieces, each whole where all of it stays. Without recursion: thousands of small triangles may lie on a large one.
+  const left=()=>{const todo=[{p:a.p,by:[],k:0,q:null}];let r=null;while(todo.length){const e=todo[todo.length-1];
+   if(!e.q){let on=null,beside;for(;e.k<cut.length&&(e.k<many||e.by.length);e.k++){[on,beside]=solidParted(e.p,a.n,rows[cut[e.k]].on);if(on)break;}if(!on){r=!e.by.length||stays(e.by)?[e.p]:[];todo.pop();continue;}Object.assign(e,{q:[on,...beside],i:0,whole:true,L:[]});}
+   else{if(r.length!==1||r[0]!==e.q[e.i])e.whole=false;for(const p of r)e.L.push(p);e.i++;}
+   if(e.i<e.q.length)todo.push({p:e.q[e.i],by:e.i?e.by:[...e.by,cut[e.k]],k:e.k+1,q:null});else{r=e.whole?[e.p]:e.L;todo.pop();}}return r;};
+  const t=[];for(const p of many?left():[a.p])for(let k=1;k+1<p.length;k++)if(len(cross(sub(p[k],p[0]),sub(p[k+1],p[0])))>1e-10)t.push(...p[0],...p[k],...p[k+1]);
   if(t.length)out[a.f]=out[a.f]?out[a.f].concat(t):t;});
  return out;
 }
@@ -4918,8 +4921,7 @@ function uncutSolidHullGeo(ship,flat=false){
   if(!bs.length)return g;
   const key=JSON.stringify([cache(ship).key,bs,flat]),slot=flat?'_portalGeoFlat':'_portalGeo';if(ship[slot]?.key===key)return ship[slot].g;
   let T=g.tris;
-  const walls=hatchMouthWalls(bs,T)/* 2026-12-26 #191: as the mouths in structures have them. openingInterior makes them of cells up to 18 m wide and leaves out a cell whose corners all lie outside the hull: a craft's mouth got no walls at all (U-wing: its hull stood open by 7.7 m²) */;
-  const joined=(A,B)=>{const J=new Float32Array(A.length+B.length);J.set(A);J.set(B,A.length);return J;};for(const b of bs){T=subtractBoxMesh(T,b);if(!walls)T=joined(T,openingInterior(ship,b));}if(walls)T=joined(T,walls);
+  T=cutHatchMouths(T,bs,b=>openingInterior(ship,b))/* 2026-12-26 #191: as the mouths in structures have them. openingInterior makes the walls of cells up to 18 m wide and leaves out a cell whose corners all lie outside the hull: a craft's mouth got no walls at all (U-wing: its hull stood open by 7.7 m²) */;
   if(!ship.trenches?.some(t=>t.mode==='split'))for(const cut of ship.subs)T=subtractBoxMesh(T,cut.b);
   let area=0;for(let i=0;i<T.length;i+=9)area+=len(cross(sub(Array.from(T.slice(i+3,i+6)),Array.from(T.slice(i,i+3))),sub(Array.from(T.slice(i+6,i+9)),Array.from(T.slice(i,i+3)))))/2;
   const secs=g.secs.map((s,i)=>{let poly=Array.from(s.Z,(z,j)=>[g.xs[i],s.Y[j],z]),removed=0;for(const b of bs){if(g.xs[i]<b[0]||g.xs[i]>b[3])continue;const p=clipOpening(poly,b);let ar=0;for(let j=0;j<p.length;j++){const n=p[(j+1)%p.length];ar+=p[j][2]*n[1]-n[2]*p[j][1];}removed+=Math.abs(ar)/2;}return {...s,area:Math.max(0,s.area-removed)};});
@@ -6766,8 +6768,8 @@ function uncutSolidStructTriangles(p){
   const base=unpiercedStructTriangles(p),ms=p._apertures;if(!ms?.length)return base;
   const key=JSON.stringify(ms);if(p._pierced?.base===base&&p._pierced.key===key)return p._pierced.t;
   const bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(let i=0;i<base.length;i++){const a=i%3;bounds[a]=Math.min(bounds[a],base[i]);bounds[a+3]=Math.max(bounds[a+3],base[i]);}
-  const met=ms.filter(m=>boxesOverlap(bounds,m.b)),doors=met.map(m=>structDoorSkin(base,m)),walls=hatchMouthWalls(met.map(m=>m.b),base),joined=(A,B)=>{const J=new Float32Array(A.length+B.length);J.set(A);J.set(B,A.length);return J;};
-  let material=base;for(const m of met){material=subtractBoxMesh(material,m.b);if(!walls)material=joined(material,['arc','roundloft','outline','loft','shell','mesh'].includes(p.form)||p.bakedMesh?solidCutCaps(p,m.b):convexCutCaps(base,m.b))/* where the structure has no solid */;}if(walls)material=joined(material,walls);
+  const met=ms.filter(m=>boxesOverlap(bounds,m.b)),doors=met.map(m=>structDoorSkin(base,m));
+  const material=cutHatchMouths(base,met.map(m=>m.b),b=>['arc','roundloft','outline','loft','shell','mesh'].includes(p.form)||p.bakedMesh?solidCutCaps(p,b):convexCutCaps(base,b))/* where the structure has no solid */;
   const T=new Float32Array(material.length+doors.reduce((n,a)=>n+a.length,0));T.set(material);let off=material.length;for(const door of doors){T.set(door,off);off+=door.length;}p._pierced={base,key,t:T,material};return T;
 }
 function inStruct(p,q){if((p.placement?.materializedGeometry||p.bakedMesh)&&!p._placementGeometry)placementRestoreMaterialized(p);if(p._placementGeometry)return !solidPartCutContains(p,q)&&placementGeometryContains(p,q)&&!(p.bakedMesh&&p._solidCutShip&&bakedHullMouthOpen(p._solidCutShip,p,q))/* a baked hull's hatch mouths are open, as they were in its shape */;if(isHullStructure(p))return !solidPartCutContains(p,q)&&inHull(hullStructureShip(p._solidCutShip,p),hullLocalPoint(p,q));return !solidPartCutContains(p,q)&&unpiercedInStruct(p,q)&&!(p._apertures||[]).some(m=>inBox(q,m.b));}
@@ -8640,6 +8642,11 @@ function arcTriangles(p){
 // doors of one bay have mouths that share most of their room, or meet in the middle of it. Worked out one by one, the second one's walls stood across the first (Invisible Hand, structure 725: 25,500 m² twice, and its volume counted as
 // 706,707 instead of 2,507,240 m³), or one was left where they meet (LAAT/i, LAAV/i, Kappa shuttle: the hull had no solid).
 function hatchMouthWalls(bs,T){if(!bs.length)return null;let A=hatchMouthBody(bs[0]);if(bs.length>1){const J=solidJoined(bs.map(hatchMouthBody));if(!J)return null;A=new Float64Array(J.length);for(let i=0;i<J.length;i+=9)for(let j=0;j<3;j++){A[i+j]=J[i+j];A[i+3+j]=J[i+6+j];A[i+6+j]=J[i+3+j];}}/* its faces turned into it again */return solidFacesInside(A,T);}
+// The triangles T of a structure or a hull with the mouths bs cut out of it and their walls. Where the mouths have no solid as one body each has its walls by itself, in what the ones before it have left; where that has none either, by the older way.
+function cutHatchMouths(T,bs,older){
+ const walls=hatchMouthWalls(bs,T),joined=(A,B)=>{const J=new Float32Array(A.length+B.length);J.set(A);J.set(B,A.length);return J;};
+ for(const b of bs){const own=walls||bs.length<2?null:hatchMouthWalls([b],T);T=subtractBoxMesh(T,b);if(!walls)T=joined(T,own||older(b));}return walls?joined(T,walls):T;
+}
 // The body of a hatch's mouth (openingPlanes), its faces turned into it: the walls that a cut leaves in a structure are what of them lies in the structure.
 function hatchMouthBody(b){
  const half=x=>openingHalf(b,x),m2=(b[2]+b[5])/2,at=(x,y,s)=>[x,y,b.length>6?m2+s*half(x):s<0?b[2]:b[5]],c=[at(b[0],b[1],-1),at(b[3],b[1],-1),at(b[3],b[4],-1),at(b[0],b[4],-1),at(b[0],b[1],1),at(b[3],b[1],1),at(b[3],b[4],1),at(b[0],b[4],1)],mid=[0,1,2].map(i=>(b[i]+b[i+3])/2),T=[];
