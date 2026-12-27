@@ -17,6 +17,7 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
    js:(f,a)=>page.evaluate(f,a),wait:ms=>page.waitForTimeout(ms),until:(f,ms=60000,a=null)=>page.waitForFunction(f,a,{timeout:ms,polling:400}),
    click:async(s,ms=20000)=>{await page.waitForFunction(s=>{const e=[...document.querySelectorAll(s)].find(e=>e.getClientRects().length&&!e.disabled);return !!e;},s,{timeout:ms,polling:200});await page.evaluate(s=>{const e=[...document.querySelectorAll(s)].find(e=>e.getClientRects().length&&!e.disabled);e.click();},s);await page.waitForTimeout(250);},
    tap:async(x,y)=>{if(desk)await page.mouse.click(x,y);else await page.touchscreen.tap(x,y);await page.waitForTimeout(500);},
+   settle:async(ms=240000)=>{await q.until(()=>{const e=[...document.querySelectorAll('body *')].find(e=>/準備中…/.test(e.textContent)&&e.children.length===0&&e.checkVisibility?.({opacityProperty:true,visibilityProperty:true})&&e.getClientRects().length);return !e;},ms).catch(()=>say('still loading'));await page.waitForTimeout(1500);},
    shot:async n=>{const b=await page.screenshot({type:'jpeg',quality:62,timeout:90000}),s=b.toString('base64'),N=6000;const name=`${group}-${n}`;for(let i=0,k=0;i<s.length;i+=N,k++)console.log(`@@PIC ${name} ${k} ${Math.ceil(s.length/N)} ${s.slice(i,i+N)}`);say('pic',name,b.length);},
    step:async(n,f)=>{try{say('step',n);await f();}catch(e){say('FAILED',n,String(e.message).slice(0,400).replace(/\n/g,' '));await q.shot('failed-'+n).catch(()=>{});}},
    // what covers what: every visible box of the page over the field, with small targets counted
@@ -45,7 +46,7 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
    await d.context.close();
   },
   async helpdesk(){const q=await open('desk');
-   await q.step('fleet-tutorial',async()=>{await q.js(()=>{__yard.title.show();document.querySelector('[data-title-mode="top"]').click();});await q.click('[data-title-mode="sandbox"]');await q.click('[data-title-mode="voyage"]');await q.click('[data-vtut="start"]');await q.until(()=>{const b=document.querySelector('#vtut');return b&&!b.hidden;},240000);await q.wait(8000);await q.shot('01-fleet-tutorial');await q.tap(900,420);await q.shot('02-fleet-tutorial-touched');});
+   await q.step('fleet-tutorial',async()=>{await q.js(()=>{__yard.title.show();document.querySelector('[data-title-mode="top"]').click();});await q.click('[data-title-mode="sandbox"]');await q.click('[data-title-mode="voyage"]');await q.click('[data-vtut="start"]');await q.until(()=>{const b=document.querySelector('#vtut');return b&&!b.hidden;},240000);await q.settle();await q.shot('01-fleet-tutorial');await q.tap(900,420);await q.shot('02-fleet-tutorial-touched');});
    await q.context.close();},
   async title(){for(const s of ['land','port']){const q=await open(s);
    await q.step('title',async()=>{await q.shot(s+'-01-title');await q.audit('title');await q.js(()=>{__yard.title.show();document.querySelector('[data-title-mode="top"]').click();});await q.click('[data-title-mode="sandbox"]');await q.shot(s+'-02-sandbox');await q.click('[data-title-mode="voyage"]');await q.shot(s+'-03-missions');
@@ -53,7 +54,7 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
    for(const t of ['orbat','sortie','faction'])await q.step('tab-'+t,async()=>{await q.click(`#voySetup [role="tab"][data-voy="tab:${t}"]`,8000);await q.wait(1500);await q.shot(s+'-07-'+t);await q.audit(t);});
    await q.context.close();}},
   async battle(){const q=await open('land');
-   await q.step('setup',async()=>{await q.js(()=>{__yard.title.show();document.querySelector('[data-title-mode="top"]').click();});await q.click('[data-title-mode="sandbox"]');await q.click('[data-title-mode="voyage"]');await q.click('[data-vtut="start"]');await q.until(()=>{const b=document.querySelector('#vtut');return b&&!b.hidden;},240000);await q.wait(9000);await q.js(()=>document.querySelector('[data-vtut="close"]')?.click());await q.wait(1000);await q.shot('01-3d-over-ops');await q.audit('3d+ops');});
+   await q.step('setup',async()=>{await q.js(()=>{__yard.title.show();document.querySelector('[data-title-mode="top"]').click();});await q.click('[data-title-mode="sandbox"]');await q.click('[data-title-mode="voyage"]');await q.click('[data-vtut="start"]');await q.until(()=>{const b=document.querySelector('#vtut');return b&&!b.hidden;},240000);await q.settle();await q.js(()=>document.querySelector('[data-vtut="close"]')?.click());await q.wait(1000);await q.shot('01-3d-over-ops');await q.audit('3d+ops');});
    await q.step('jump',async()=>{const b=await q.js(()=>[...document.querySelectorAll('#voyage button,#trialHud button')].filter(e=>e.getClientRects().length).map(e=>[...e.attributes].filter(a=>a.name.startsWith('data-')).map(a=>a.name+'='+a.value).join(',')+' '+e.textContent.trim().slice(0,16)));say('BUTTONS',JSON.stringify(b));});
    await q.context.close();
    const m=await open('land');
