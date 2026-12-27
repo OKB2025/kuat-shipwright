@@ -788,6 +788,8 @@ let HULL_CACHE_SCOPE=null;
 // only the ship the pass is for has them held, and only the kinds named (all when none is).
 let HELD_TEXTS=null;
 function withHeldTexts(ship,kinds,fn){const old=HELD_TEXTS;HELD_TEXTS={ship,kinds,texts:new Map()};try{return fn();}finally{HELD_TEXTS=old;}}
+// The same for the texts of the ship's shape alone, inside a step that changes no shape; a hold on the same ship that is already there (all texts) stays.
+function withShapeTexts(ship,fn){const h=HELD_TEXTS;return h&&h.ship===ship&&(!h.kinds||h.kinds.includes('turret'))?fn():withHeldTexts(ship,['turret'],fn);}
 function heldText(ship,kind,write){const h=HELD_TEXTS;if(!h||h.ship!==ship||h.kinds&&!h.kinds.includes(kind))return write();let t=h.texts.get(kind);if(t===undefined)h.texts.set(kind,t=write());return t;}
 function withHullCacheScope(fn){
  if(HULL_CACHE_SCOPE)return fn();const scope=new Map();HULL_CACHE_SCOPE=scope;
@@ -2182,7 +2184,7 @@ function fireArcs(ship, f, hf, obst) {
   if(isTrenchBatteryGroup(f))return trenchGroupFireArcs(ship,f,obst);
   hf = hf || heightfield(ship); obst = obst || obstacles(ship);
   if(authoredTurretGeometry(f)){
-    const ctx={...turretRayContext(ship),hf,obst},offs=[-.55,0,.55];
+    const ctx={...turretRayContext(ship,obst),hf,obst},offs=[-.55,0,.55];
     // v22.1 A fixed mount (the Recusant's bow guns) bears where its bore points; the ship turns to aim it, so the
     // sector it points into counts whole when the bore line is clear of the hull.
     if(FITS[canonicalWeaponKind(f.k)]?.fixedMount){const g=authoredTurretGeometry(f);return SECTORS.map(S=>dot(S.d,g.fw)>.7&&turretClear(ship,f,g.fw,ctx)?1:0);}
@@ -2214,10 +2216,10 @@ function fireArcs(ship, f, hf, obst) {
 // Same rules as fireArcs (mount facing, casemate cone, hull heightfield,
 // trench walls and other fittings) for a single direction; rays stop testing
 // the heightfield once they leave the ship's bounding box.
-function turretRayContext(ship){
+function turretRayContext(ship,obst=obstacles(ship)){
   const hf=heightfield(ship);let ymin=1e9,ymax=-1e9;
   for(let k=0;k<hf.top.length;k++){if(hf.top[k]>ymax)ymax=hf.top[k];if(hf.bot[k]<ymin)ymin=hf.bot[k];}
-  return {hf,obst:obstacles(ship),box:[hf.x0,ymin-1,hf.z0??-hf.zmax,hf.x0+hf.nx*hf.dx,ymax+1,hf.zmax]};
+  return {hf,obst,box:[hf.x0,ymin-1,hf.z0??-hf.zmax,hf.x0+hf.nx*hf.dx,ymax+1,hf.zmax]};
 }
 function boxExit(o,d,b){let t1=Infinity;for(let a=0;a<3;a++){if(Math.abs(d[a])<1e-12){if(o[a]<b[a]||o[a]>b[a+3])return 0;continue;}const ta=(b[a]-o[a])/d[a],tb=(b[a+3]-o[a])/d[a];t1=Math.min(t1,Math.max(ta,tb));}return Math.max(0,t1);}
 function turretOrigin(f){const port=surfaceBatteryGeometry(f);if(port)return port.mouth;const authored=authoredTurretGeometry(f);if(authored)return authored.elevationPivot;const d=fitSpec(f),fr=fitFrameOf(f);return d.casemate?casemateMuzzle(f):add(fitOrigin(f),mul(fr.up,d.hm*0.7));}
@@ -3782,6 +3784,14 @@ function solidJoined(list){if(!list.length||list.some(T=>solidMesh(T)===SOLID_NO
 function solidCommon(T,list){
  const m=solidMesh(T),U=list.filter(q=>q.length&&solidBoxesMeet(solidMeshBounds(q),solidMeshBounds(T)));if(!U.length)return new Float64Array();if(m===SOLID_NONE||U.some(q=>solidMesh(q)===SOLID_NONE))return null;
  return solidWork(keep=>{const near=[];for(const q of U){const w=solidMesh(q);solidNear(keep,{s:solidMake(keep,w),b:w.b},m.b,near);}if(!near.length)return new Float64Array();const {Manifold}=solidApi();return solidTriangles(keep(Manifold.intersection(solidMake(keep,m),near.length>1?keep(Manifold.union(near)):near[0])));});
+}
+// solidCommon for many small bodies at once ([{T, list}], the same answer for each): the solids of the bodies of the lists, and the halves they were cut into (solidNear), are made once and not once for each T.
+function solidCommons(items){
+ const out=new Array(items.length).fill(null),todo=[];
+ items.forEach((e,i)=>{const m=solidMesh(e.T),U=e.list.filter(q=>q.length&&solidBoxesMeet(solidMeshBounds(q),solidMeshBounds(e.T)));if(!U.length)out[i]=new Float64Array();else if(m!==SOLID_NONE&&!U.some(q=>solidMesh(q)===SOLID_NONE))todo.push([i,m,U]);});
+ for(let at=0;at<todo.length;at+=256)solidWork(keep=>{const whole=new Map(),{Manifold}=solidApi();
+  for(const [i,m,U] of todo.slice(at,at+256))try{out[i]=solidScope(own=>{const near=[];for(const q of U){let w=whole.get(q);if(!w){const g=solidMesh(q);whole.set(q,w={s:solidMake(keep,g),b:g.b});}solidNear(keep,w,m.b,near);}return near.length?solidTriangles(own(Manifold.intersection(solidMake(own,m),near.length>1?own(Manifold.union(near)):near[0]))):new Float64Array();});}catch(e){if(e?.name!=='ManifoldError')throw e;out[i]=null;}});
+ return out;
 }
 function solidTriangles(s){const {V,F}=solidArrays(s),T=new Float64Array(F.length*3);for(let i=0;i<F.length;i++)for(let k=0;k<3;k++)T[i*3+k]=V[F[i]*3+k];return T;}
 // ---- Which faces lie outside
@@ -8894,24 +8904,30 @@ function turretCompartmentSolids(f){
  const point=p=>referenceFitPoint(f,p.map((v,i)=>(v-a.c[i])/a.size[i]));
  return local.map(faces=>{const T=[];for(const P of faces)triangulateFan(P.map(point),T);return Float64Array.from(T);});
 }
-function turretCompartmentProjection(ship,f){
- if(!ship||!f||isTrenchBatteryGroup(f))return {housingVolume:0,externalVolume:0,embeddedVolume:0,triangles:[],embeddedTriangles:[]};
+const TURRET_NO_HOUSE=()=>({housingVolume:0,externalVolume:0,embeddedVolume:0,triangles:[],embeddedTriangles:[]});
+// 2026-12-27 In two steps, so that all guns of a ship are measured in one go (turretCompartmentProjections): what is known of the gun or what has to be cut (house against the bodies around it), and the figures from the cut.
+function turretProjectionAsk(ship,f){
+ if(!ship||!f||isTrenchBatteryGroup(f))return {known:TURRET_NO_HOUSE()};
  const a=REFERENCE_ASSETS[f.skinAsset||FITS[f.k]?.asset],meta=a?.turretCompartment;
- if(!a||meta?.version!==1||meta.role!=='gunhouse'||!Array.isArray(meta.convexes)||isSurfaceBattery(f)&&!FITS[f.k]?.exposedSurfaceTurret)return {housingVolume:0,externalVolume:0,embeddedVolume:0,triangles:[],embeddedTriangles:[]};
+ if(!a||meta?.version!==1||meta.role!=='gunhouse'||!Array.isArray(meta.convexes)||isSurfaceBattery(f)&&!FITS[f.k]?.exposedSurfaceTurret)return {known:TURRET_NO_HOUSE()};
  const geometryKey=turretGeometryKey(ship),pose=JSON.stringify([f.k,f.skinAsset,f.p,f.a,f.tilt,f.mountAxis,f.mountOffset,f.assetYaw,f.assetPitch,f.base,f.ped,f.scale]),old=TURRET_COMPARTMENT_SHIPS.get(ship);
- let state=old;if(!state||state.key!==geometryKey){state={key:geometryKey,byFit:new Map()};TURRET_COMPARTMENT_SHIPS.set(ship,state);}const known=state.byFit.get(pose);if(known)return known;
+ let state=old;if(!state||state.key!==geometryKey){state={key:geometryKey,byFit:new Map()};TURRET_COMPARTMENT_SHIPS.set(ship,state);}const known=state.byFit.get(pose);if(known)return {known};
  // A cached projection already owns the transformed solids and planes. Check
  // it before rebuilding those faces for repeated allocation and stats queries.
- const solids=turretCompartmentSolids(f);if(!solids.length)return {housingVolume:0,externalVolume:0,embeddedVolume:0,triangles:[],embeddedTriangles:[]};
- const native=TURRET_COMPARTMENT_ASSETS.get(meta).houseTriangles,house=new Float64Array(native.length);for(let i=0;i<native.length;i+=3){const p=referenceFitPoint(f,[0,1,2].map(k=>(native[i+k]-a.c[k])/a.size[k]));house.set(p,i);}const around=turretEnvelopeBodies(ship,solidMeshBounds(house));
+ const solids=turretCompartmentSolids(f);if(!solids.length)return {known:TURRET_NO_HOUSE()};
+ const native=TURRET_COMPARTMENT_ASSETS.get(meta).houseTriangles,house=new Float64Array(native.length);for(let i=0;i<native.length;i+=3){const p=referenceFitPoint(f,[0,1,2].map(k=>(native[i+k]-a.c[k])/a.size[k]));house.set(p,i);}return {state,pose,solids,T:house,list:turretEnvelopeBodies(ship,solidMeshBounds(house))};
+}
+function turretProjectionMade({state,pose,solids,T:house,list:around},common,joined=null){
  const housingVolume=structuralMeshVolume(house);
- const embedded=solidCommon(house,around)||interiorIntersection(house,around.reduce(structuralJoinBoundary,new Float64Array()))/* a body without a solid: the older way */;
+ const embedded=common||interiorIntersection(house,joined?joined(around):around.reduce(structuralJoinBoundary,new Float64Array()))/* a body without a solid: the older way */;
  // Measure the already required intersection directly; a second full union
  // repeats the same clipping and subtracts two large nearly equal volumes.
  const embeddedVolume=clamp(structuralMeshVolume(embedded),0,housingVolume),externalVolume=housingVolume-embeddedVolume;
  const planes=solids.map(T=>{const out=[];for(let i=0;i<T.length;i+=9){const p=Array.from(T.slice(i,i+3)),n=norm(cross(sub(Array.from(T.slice(i+3,i+6)),p),sub(Array.from(T.slice(i+6,i+9)),p))),d=dot(n,p);if(!out.some(q=>dot(q.n,n)>.999999&&Math.abs(q.d-d)<1e-6))out.push({n,d});}return out;});
  const result={housingVolume,externalVolume,embeddedVolume,triangles:Array.from(house),embeddedTriangles:Array.from(embedded),planes};state.byFit.set(pose,result);return result;
 }
+function turretCompartmentProjection(ship,f){const q=turretProjectionAsk(ship,f);return q.known||turretProjectionMade(q,solidCommon(q.T,q.list));}
+function turretCompartmentProjections(ship,fits){const all=fits.map(f=>turretProjectionAsk(ship,f)),todo=all.filter(q=>!q.known),cut=solidCommons(todo),joins=[],joined=list=>{let e=joins.find(e=>e.list.length===list.length&&e.list.every((T,i)=>T===list[i]));if(!e)joins.push(e={list,T:list.reduce(structuralJoinBoundary,new Float64Array())});return e.T;}/* guns between the same bodies: these are joined once */;todo.forEach((q,i)=>{q.known=turretProjectionMade(q,cut[i],joined);});return all.map(q=>q.known);}
 function turretCompartment(ship,f,allocated){
  if(ship&&!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION){const work=surfaceWorkingShip(ship);return turretCompartment(work,work.fits.find(q=>q.id===f?.id)||f,allocated);}
  if(!f||!FITS[f.k])return {required:0,plannedVolume:0,housingVolume:0,externalVolume:0,housingUsed:0,internalRequired:0,internalVolume:0,volume:0,ratio:0,capacityRatio:0,storedTT:0};
@@ -8920,10 +8936,12 @@ function turretCompartment(ship,f,allocated){
  return {required:q.targetVolume,plannedVolume,housingVolume:geometry.housingVolume,externalVolume:geometry.externalVolume,embeddedVolume:geometry.embeddedVolume,externalUsed,embeddedUsed,housingUsed,internalRequired,internalVolume,internalOccupiedVolume:(gunBaseless(f)?0:geometry.embeddedVolume)+internalVolume,volume,ratio:roomless?1:clamp(volume/Math.max(1e-9,q.volleyVolume),0,1),capacityRatio:roomless?1:clamp(volume/Math.max(1e-9,q.targetVolume),0,1),storedTT:roomless?q.volleyTT:volume*q.ttPerM3,roomless,allocationPending:internalRequired>1e-8&&!ready};
 }
 function turretIntrusions(ship){
- if(!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION)return turretIntrusions(surfaceWorkingShip(ship));
+ if(!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION)return turretIntrusions(surfaceWorkingShip(ship));return withShapeTexts(ship,()=>turretIntrusionsRaw(ship));
+}
+function turretIntrusionsRaw(ship){
  if(!ship.fits.some(f=>needsCapacitor(f)&&!f.float&&!isTrenchBatteryGroup(f)&&REFERENCE_ASSETS[f.skinAsset||FITS[f.k]?.asset]?.turretCompartment))return [];
  const envelope=turretGeometryKey(ship),key=JSON.stringify(ship.fits.map(f=>[f.id,f.k,f.skinAsset,f.p,f.a,f.tilt,f.assetYaw,f.assetPitch,f.mountAxis,f.mountOffset,f.float,f.base,f.ped,f.scale]));if(ship._turretRooms?.envelope===envelope&&ship._turretRooms.key===key)return ship._turretRooms.parts;
- const parts=[];for(const f of ship.fits){if(!needsCapacitor(f)||f.float||isTrenchBatteryGroup(f)||gunBaseless(f))continue;const g=turretCompartmentProjection(ship,f);if(!(g.embeddedVolume>1e-7)||!g.embeddedTriangles.length)continue;const T=Float64Array.from(g.embeddedTriangles),b=solidMeshBounds(T),c=[0,1,2].map(i=>(b[i]+b[i+3])/2),area=solidMeshArea(T);
+ const parts=[],guns=ship.fits.filter(f=>needsCapacitor(f)&&!f.float&&!isTrenchBatteryGroup(f)&&!gunBaseless(f)),made=turretCompartmentProjections(ship,guns);for(const [i,f] of guns.entries()){const g=made[i];if(!(g.embeddedVolume>1e-7)||!g.embeddedTriangles.length)continue;const T=Float64Array.from(g.embeddedTriangles),b=solidMeshBounds(T),c=[0,1,2].map(i=>(b[i]+b[i+3])/2),area=solidMeshArea(T);
   parts.push({id:-400000-f.id,k:'capacitor',turretRoom:true,autoFit:false,label:(FITS[f.k].short||FITS[f.k].name)+' #'+f.id+' 砲塔区画（船内）',c,d:Math.cbrt(g.embeddedVolume),boxSize:[b[3]-b[0],b[4]-b[1],b[5]-b[2]],boxFrame:{fw:[1,0,0],up:[0,1,0],rt:[0,0,1]},weaponId:f.id,_turretRoomPlanes:g.planes,_envelope:ship,_clip:{tris:T,volume:g.embeddedVolume,area,requestedVolume:g.embeddedVolume,retained:1},_turretBounds:b});
  }ship._turretRooms={envelope,key,parts};return parts;
 }
@@ -9149,11 +9167,13 @@ function weaponPreviewStats(value,options={}){
 }
 function weaponCapacitors(ship){
  syncTrenchArmament(ship);
- if(!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION)return weaponCapacitors(surfaceWorkingShip(ship));
+ if(!ship._surfaceWorking&&!ship._surfaceCompiling&&ship.surfaces?.version===SURFACE_VERSION)return weaponCapacitors(surfaceWorkingShip(ship));return withShapeTexts(ship,()=>weaponCapacitorsRaw(ship));
+}
+function weaponCapacitorsRaw(ship){
  if(!ship.fits.some(f=>needsCapacitor(f)&&!f.float))return [];
  const hasHousing=ship.fits.some(f=>needsCapacitor(f)&&!f.float&&!isTrenchBatteryGroup(f)&&REFERENCE_ASSETS[f.skinAsset||FITS[f.k]?.asset]?.turretCompartment),hasTrunk=ship.fits.some(f=>needsCapacitor(f)&&!f.float&&!isTrenchBatteryGroup(f)),envelope=hasHousing||hasTrunk/* regression review 2026-12-05: the cylinder under a gun reads the skin under its seat (drop) and the seat's radius (mount mode), so the hull's shape and the mount fields are in the key */?turretGeometryKey(ship)+JSON.stringify(ship.hullSkin||null,(k,v)=>k.startsWith('_')?undefined:v)/* the detailed skin is what rayEnv hits */:null,key=JSON.stringify(ship.fits.map(f=>[f.id,f.k,f.skinAsset,f.p,f.a,f.tilt,f.assetYaw,f.assetPitch,f.mountAxis,f.mountOffset,f.mountMode,f.localMount,f.mountSupport,f.placement?.supportEligible,needsCapacitor(f)&&!f.float&&!isTrenchBatteryGroup(f)?fitSeatRadius(f):0/* the cylinder's radius itself (pedSize, pedShape, the model's scale…) */,f.float,f.scale,f.base,f.ped,f.chargeDepth,f.chargeScale,f.chargeSalvos,f.batteryCaliber,f.batteryGuns,f.aggregateCount,f.trenchRef,f.trenchMuzzles]));
  if(ship._capacitors?.key===key&&ship._capacitors.envelope===envelope)return ship._capacitors.parts;
- const parts=trenchChargeCompartments(ship),intrusions=turretIntrusions(ship);for(const f of ship.fits){if(!needsCapacitor(f)||f.float||isTrenchBatteryGroup(f))continue;
+ const parts=trenchChargeCompartments(ship),intrusions=turretIntrusions(ship);turretCompartmentProjections(ship,ship.fits.filter(f=>needsCapacitor(f)&&!f.float&&!isTrenchBatteryGroup(f)))/* all guns in one go; read one by one below */;for(const f of ship.fits){if(!needsCapacitor(f)||f.float||isTrenchBatteryGroup(f))continue;
   const q=weaponChargeSpec(f),allocation=turretCompartment(ship,f,false),V=allocation.internalRequired;if(!(V>1e-8))continue;
   // 2026-12-05: a cylinder of the gun seat's diameter from the gun's underside (below its embedded body, if it has one) straight in;
   // its length gives the volume the box had. f.chargeDepth (the box's offset) is no longer read.
