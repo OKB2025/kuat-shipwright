@@ -13024,6 +13024,8 @@ Object.assign(root.KS_EN.terms,{
  "上陸（3つの目標）": "Landing (three objectives)",
  "正面戦闘": "Frontal Battle",
  "平地の押し込み": "Push on the Plain",
+ "機動戦": "War of Maneuver",
+ "6×4 kmの広い平地で、脚のない車両と、それに乗る兵だけで戦う。速い車両は回り込み、離れ、別の敵へ移る。ウォーカーは出ない。": "Vehicles without legs, and the men who ride in them, fight on a wide plain of 6 × 4 km. The fast ones go round the enemy, break off and turn on another. No walkers come.",
  "強襲": "Assault",
  "斬首作戦": "Decapitation",
  "両軍が全力で地上に並び、正面からぶつかる。隠れて近づくことはできない。": "Both armies stand on the ground at full strength and meet head on. Nobody can approach unseen.",
