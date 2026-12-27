@@ -346,9 +346,9 @@ function crewHousing(habV,officers,ratings){const oV=officerVolume(),rV=personVo
  return {officers:o,ratings:r,officerRooms:o,ratingRooms:Math.ceil(r/CREW_ROOM.people),officersHoused:oIn,ratingsHoused:rIn,officerShort:o-oIn,ratingShort:r-rIn,officerRoomsHeld:oIn,ratingRoomsHeld:Math.ceil(rIn/CREW_ROOM.people),capacity:oIn+rCap,aboard:oIn+rIn,freeV:Math.max(0,left-rIn*rV)};}
 function isShapeKind(k){return k==='struct'||k==='wing'||k==='solarPanel'||k==='thruster'/* 2026-12-08 #81 */||isRoundPart({k});}
 function isShapePart(p){return isShapeKind(p?.k);}
-function isRoundPart(p){return isGearPart(p)||p?.k==='traverse';}
+function isRoundPart(p){return isGearPart(p)||p?.k==='traverse'||p?.k==='strut';}
 function isGearPart(p){return p?.k==='actuator'||p?.k==='wheel';}/* what a vehicle stands on; a traverse mount only turns what is set on it */
-function isMoverPart(p){return p?.k==='actuator'||p?.k==='traverse';}/* 2026-12-24: turns the parts that belong to it (Motion) */
+function isMoverPart(p){return p?.k==='actuator'||p?.k==='traverse'||p?.k==='strut';}/* 2026-12-24: turns the parts that belong to it (Motion); 2026-12-27 a landing strut pushes them out along its axis */
 function isStructuralPart(p){return p?.k==='struct'||isRoundPart(p);}
 function isFaceEditablePart(p){return isStructuralPart(p);}
 function isAeroPart(p){return p?.k==='wing'||p?.k==='solarPanel';}
@@ -357,7 +357,7 @@ function isAeroPart(p){return p?.k==='wing'||p?.k==='solarPanel';}
 // Equipment costs its installation plus its volume; fittings cost their mount plus their hardware.
 // The installation covers controls, connections, testing and manufacture that do not vanish on a small hull.
 const COST_CATS = {hull: '船体', armor: '装甲', power: '動力', drive: '推進・ハイパードライブ', defense: 'シールド・防御', hangar: '格納・搭載', command: '指揮・艦橋', weapons: '武装', systems: 'その他の設備', crew: '乗員'};
-const COST_KIND = {gen: 'power', shield: 'defense', hyper: 'drive', engine: 'drive', hangar: 'hangar', struct: 'hull', actuator: 'hull', wheel: 'hull', traverse: 'hull', vls: 'weapons', capacitor: 'weapons', gunTrunk: 'weapons', localShield: 'defense', localField: 'defense', integrity: 'defense', firecontrol: 'command', scanner: 'command', sensor: 'command',lifeSupport:'systems',ejectSeat:'defense',navComputer:'command',targetComputer:'command',maneuver:'drive',laserGas:'weapons',landingGear:'systems',habitat:'systems'};
+const COST_KIND = {gen: 'power', shield: 'defense', hyper: 'drive', engine: 'drive', hangar: 'hangar', struct: 'hull', actuator: 'hull', wheel: 'hull', traverse: 'hull', strut: 'hull', vls: 'weapons', capacitor: 'weapons', gunTrunk: 'weapons', localShield: 'defense', localField: 'defense', integrity: 'defense', firecontrol: 'command', scanner: 'command', sensor: 'command',lifeSupport:'systems',ejectSeat:'defense',navComputer:'command',targetComputer:'command',maneuver:'drive',laserGas:'weapons',landingGear:'systems',habitat:'systems'};
 const COST_GROUP = {power: 'power', air: 'hangar', command: 'command', craft: 'command', appearance:'command', weapons:'weapons', superweapon: 'weapons', support: 'systems'};
 function costCategory(k) { return COST_KIND[k] || COST_GROUP[PARTS[k]?.group] || 'systems'; }
 // Navigation owns topology only; Galaxy and Rts retain their existing graphs,
@@ -2718,7 +2718,7 @@ function baseComputeStats(ship,options={}) {let structuralRecordOut=null;
   const S = {
     ...(gravityWell?{gravityWell}:{})/* 2026-12-27 */,
     volume, area, VS: area > 0 ? volume / area : 0, hullVolume: ship.hull.assembly?volume:g.volume, hullArea: ship.hull.assembly?area:g.area,
-    mass: M, plannedLoadT, structureMassFactor: SM, framingMass, armorMass: armHull + armCit + plateM + partitionArmor.mass + reactorWall.mass + armSolid, ...(solidArmor.length?{solidArmor}:{})/* #211 the bodies that are armor themselves: {id, dens, area, volume, mass, faces: thickness by face} */, armorVolume: surfaceArmor.volume + ship.armor.cit*citArea + reactorWall.volume/* #170 the plating's own volume, which comes out of the interior (layoutStats) */, partitionArmorVolume: partitionArmor.volume, partitionArmorMass: partitionArmor.mass, citBox: citBox&&citBox.map(v=>+v.toFixed(3)), citArea, reactorWallMass: reactorWall.mass, reactorWallVolume: reactorWall.volume, reactorWall: reactorWall.rows, partitionArmor: partitionArmor.rows.map(r=>({id:r.id,axis:r.axis,at:r.at,area:r.area,t:r.t,dens:r.dens,mass:r.mass,...(r.open?{open:r.open}:{})})), ...(citWalls.some(w=>w.open.length||w.part)?{citWalls}:{}), ...(surfaceArmor.open?{skinOpen:surfaceArmor.open}:{})/* #210 what stands across the plates: with these the areas, volumes and masses here are already less by the openings */, dims: [xmax-xmin,zmax-zmin,ymax-ymin], bounds:physicalBounds, ybox: [ymin, ymax], hullLen:xmax-xmin,
+    mass: M, ...(ship.parts.some(p=>p.k==='strut')?{massX:(()=>{let m=0,x=0;for(let k=0;k<nb;k++){m+=bins[k];x+=bins[k]*(spanStart+(k+.5)*dxb);}return m>0?x/m:null;})()}:{})/* 2026-12-27 where its weight lies along it, for its landing gear */, plannedLoadT, structureMassFactor: SM, framingMass, armorMass: armHull + armCit + plateM + partitionArmor.mass + reactorWall.mass + armSolid, ...(solidArmor.length?{solidArmor}:{})/* #211 the bodies that are armor themselves: {id, dens, area, volume, mass, faces: thickness by face} */, armorVolume: surfaceArmor.volume + ship.armor.cit*citArea + reactorWall.volume/* #170 the plating's own volume, which comes out of the interior (layoutStats) */, partitionArmorVolume: partitionArmor.volume, partitionArmorMass: partitionArmor.mass, citBox: citBox&&citBox.map(v=>+v.toFixed(3)), citArea, reactorWallMass: reactorWall.mass, reactorWallVolume: reactorWall.volume, reactorWall: reactorWall.rows, partitionArmor: partitionArmor.rows.map(r=>({id:r.id,axis:r.axis,at:r.at,area:r.area,t:r.t,dens:r.dens,mass:r.mass,...(r.open?{open:r.open}:{})})), ...(citWalls.some(w=>w.open.length||w.part)?{citWalls}:{}), ...(surfaceArmor.open?{skinOpen:surfaceArmor.open}:{})/* #210 what stands across the plates: with these the areas, volumes and masses here are already less by the openings */, dims: [xmax-xmin,zmax-zmin,ymax-ymin], bounds:physicalBounds, ybox: [ymin, ymax], hullLen:xmax-xmin,
     skin: {x0: skin.x0, x1: skin.x1, n: skin.n, a: Array.from(skin.a, v => Math.round(v)), t: Array.from(skin.t, v => Math.round(v * 10) / 10)},
     ...(beamFeed?{beamFeed}:{})/* 2026-12-27 what its reactors and cells give the beam guns they feed: {tt, W} */,zonePartShares:Object.fromEntries([...zoneShares].filter(([,v])=>v<1-1e-12))/* 2026-12-07 #89: the share each zone part kept, by id, for the editor's own copy (adoptZonePartShares) */, power: P, xISD: P / ISD_W, draw: {weapons: Dw, shields: 0/* 2026-12-11 a held field reserves nothing (the standing loads: power plans, heat presets) */, shieldRefill: Ds/* the refill draw: the profile's grid.Ds */, engines: De, hotel: Dh, systems:systemsPower, tankHold:tankHoldW, storeHold:storeHoldW/* 2026-12-21 #176 */, attitude:attitudePower/* part of hotel and systems: drawn only while turning */, ray: Dr, jump: Dj},
     rc, coreRate,weaponBudget,chargeInfo,vlsInfo, rm, jumpOK, jumpChargeS, jumpChargeJ, jumpSpareW, thrust, aThrust, aStruct, aEff, accelG: aEff / G0, thrustG: aThrust / G0, structG: aStruct / G0,
@@ -3068,7 +3068,10 @@ addComp('actuator','アクチュエーター','box',PARTS.struct.dens,[150,158,1
 addComp('wheel','車輪','box',PARTS.struct.dens,[86,90,96],'shape','車体や脚の先に付ける車輪。車軸は常に車体の左右方向。支えられる重さ・使う電力・地上での速さはまだ計算しない。',{min:.02,max:4000,def:1,crew:PARTS.struct.crew,cost:PARTS.struct.cost,hp:PARTS.struct.hp});
 // 2026-12-24 (user「砲旋回用のパーツを作って」): the mount guns, necks and heads turn on, of the structure's material as the two above.
 addComp('traverse','旋回台','box',PARTS.struct.dens,[164,156,140],'shape','載せた砲・首・頭を、左右と上下に振って狙う円形の台。別の旋回台や関節の上にも置ける。載せられる重さ・使う電力はまだ計算しない。',{min:.02,max:4000,def:1,crew:PARTS.struct.crew,cost:PARTS.struct.cost,hp:PARTS.struct.hp});
-const ROUND_PARTS=Object.freeze({actuator:Object.freeze({defaultSize:Object.freeze([1,1,.6])}),wheel:Object.freeze({defaultSize:Object.freeze([1,1,.4])}),traverse:Object.freeze({defaultSize:Object.freeze([1,1,.3])})});
+// 2026-12-27 (user「艦船を実際に着陸できるようにしてこのアクラメイターを使えるようにして入れ込んで」; docs/ship-landing-2026-12-27.md): the leg a ship stands on. A round column sunk in the hull, its outer end flush with the skin; it
+// slides out along its axis with what is set on its end (a foot, a door) or what its designer chose (p.motion.members), another strut among it: struts in a row are one telescopic leg. Of the structure's material as the joints above.
+addComp('strut','着陸脚','box',PARTS.struct.dens,[138,146,156],'shape','艦や機体が地面に立つための、伸び縮みする円形の脚。船体に沈めて据え、着陸する時に外へ伸びる。先に置いた足や扉も一緒に出る。支えられる重さは、柱の太さと足の広さで決まる。',{min:.02,max:4000,def:1,crew:PARTS.struct.crew,cost:PARTS.struct.cost,hp:PARTS.struct.hp});
+const ROUND_PARTS=Object.freeze({actuator:Object.freeze({defaultSize:Object.freeze([1,1,.6])}),wheel:Object.freeze({defaultSize:Object.freeze([1,1,.4])}),traverse:Object.freeze({defaultSize:Object.freeze([1,1,.3])}),strut:Object.freeze({defaultSize:Object.freeze([4,4,12])})});
 function normalizeRoundPart(p){
  if(!isRoundPart(p))return p;const def=ROUND_PARTS[p.k].defaultSize,side=(v,d)=>Number.isFinite(v)&&v>0?clamp(v,.02,DESIGN_LIMITS.partSize):d,s=Array.isArray(p.s)?p.s:[],d=side(s[0],def[0]);
  p.s=[d,d,side(s[2],def[2])];p.form='cylinder';p.taper=0;p.offsetX=0;p.offsetZ=0;p.exterior=true;/* neither is a room: nothing is laid inside a joint or a wheel, and what is sunk in the body is taken from it */
@@ -3293,7 +3296,7 @@ const CRAFT_SYSTEM_KEYS=Object.freeze(Object.keys(CRAFT_SYSTEMS.power).filter(k=
 // (the figures of the rooms the examples carried until now: 300 t a cubic metre, sized with a 1.1 margin); that volume takes no room in the
 // design, and adds its mass (density, the old ship part's), its price (costM3 a cubic metre and one installation, the old ship part's) and
 // its power (powerWm3, the old landing equipment's) to the design. The saved keys 'repulsor' and 'landingGear' are taken out on load.
-const REPULSORLIFT=Object.freeze({version:1,supportTperM3:300,margin:1.1,density:.35,costM3:1,install:3500,powerWm3:1e15,massShare:1.1*.35/300/* the lift's share of the whole mass: margin x density / supportTperM3 */,shipsLand:false/* S.canLand as it was for every example before the part went; whether a ship lands by itself is the user's to decide */});
+const REPULSORLIFT=Object.freeze({version:1,supportTperM3:300,margin:1.1,density:.35,costM3:1,install:3500,powerWm3:1e15,massShare:1.1*.35/300/* the lift's share of the whole mass: margin x density / supportTperM3 */,shipsLand:false/* by the lift alone: 2026-12-27 a ship lands when it has legs to stand on (LANDING) */});
 function repulsorliftOf(totalMass){const total=Math.max(0,+totalMass||0),volume=total*REPULSORLIFT.margin/REPULSORLIFT.supportTperM3;return {total,volume,mass:volume*REPULSORLIFT.density,cost:volume>0?(volume*REPULSORLIFT.costM3+REPULSORLIFT.install)*COST_MODEL.scale:0/* 2026-12-02 (physics review) the price charged: the list price (costM3, install) x the build price scale, so the reported figure is the one in the total */,power:volume*REPULSORLIFT.powerWm3,support:total*REPULSORLIFT.margin};}
 // 2026-12-05 parts consolidation (user doc「部品整理の仕様」, the saved-design table; P-11 taken as its proposal A): a saved design's
 // retired kinds become the merged part in place, keeping id, place and size, on load. CONSOLIDATED_PARTS maps old kind -> new kind.
@@ -4831,7 +4834,7 @@ function isSlidingHatch(ship,h){return !!h.portal&&(h.motion==='slide'||h.motion
 // opening has a style. 'lr' two leaves part sideways (port/starboard on a top face, fore/aft along a side face); 'ud' two leaves part up and
 // down (fore and aft on a top face); 'flap' one leaf hinged on the lower edge (the aft edge on a top face) swings out and down as a ramp.
 // A door saved without a style keeps the split it always had (sideways on a top face, up and down on an upright one).
-const HATCH_DOORS=Object.freeze(['lr','ud','flap']),FLAP_DOOR_ANGLE=105*Math.PI/180;
+const HATCH_DOORS=Object.freeze(['lr','ud','flap']),FLAP_DOOR_ANGLE=105*Math.PI/180,FLAP_OPEN_MOST=1.5/* 2026-12-27 a landed ship lets its ramp down past the full opening, until its edge lies on the ground */;
 function hatchDoorStyle(ship,h){if(!h||!isSlidingHatch(ship,h))return null;return HATCH_DOORS.includes(h.door)&&!h.skinAsset/* a door that carries its own outer plates keeps the split it was drawn with */?h.door:hatchAxes(h).widthAxis===2?'lr':'ud';}
 function hatchDoorAxes(ship,h){const a=hatchAxes(h),style=hatchDoorStyle(ship,h),upright=a.axis!==1,swapped=style==='lr'?upright:style==='ud'||style==='flap'?!upright:false;
  return {axis:a.axis,longAxis:swapped?a.widthAxis:a.longAxis,widthAxis:swapped?a.longAxis:a.widthAxis,style,swapped,sign:(h.n?.[a.axis]||0)<0?-1:1};}
@@ -4846,7 +4849,7 @@ function slidingHatchSpec(ship,h){
 // The flap turns about its hinge line: the opening's low edge across the leaf, at the depth of the skin there.
 function flapHinge(tris,b,A){const u=A.widthAxis,ax=A.axis,u0=b[u],w=b[u+3]-b[u];let near=0,n=0,all=0;for(let i=0;i<tris.length;i+=3){all+=tris[i+ax];if(tris[i+u]-u0<=w*.08){near+=tris[i+ax];n++;}}
  return {u,ax,u0,ax0:n?near/n:tris.length?all/(tris.length/3):(b[ax]+b[ax+3])/2,sign:A.sign||1};}
-function flapPoint(p,hinge,open){const t=clamp(open,0,1)*FLAP_DOOR_ANGLE,c=Math.cos(t),s=Math.sin(t)*hinge.sign,du=p[hinge.u]-hinge.u0,da=p[hinge.ax]-hinge.ax0,q=p.slice();q[hinge.u]=hinge.u0+du*c-da*s;q[hinge.ax]=hinge.ax0+du*s+da*c;return q;}
+function flapPoint(p,hinge,open){const t=clamp(open,0,FLAP_OPEN_MOST)*FLAP_DOOR_ANGLE,c=Math.cos(t),s=Math.sin(t)*hinge.sign,du=p[hinge.u]-hinge.u0,da=p[hinge.ax]-hinge.ax0,q=p.slice();q[hinge.u]=hinge.u0+du*c-da*s;q[hinge.ax]=hinge.ax0+du*s+da*c;return q;}
 function rotatedFlap(tris,hinge,open){const out=new Float32Array(tris.length);for(let i=0;i<tris.length;i+=3){const q=flapPoint([tris[i],tris[i+1],tris[i+2]],hinge,open);out[i]=q[0];out[i+1]=q[1];out[i+2]=q[2];}return out;}
 function slidingPanelsFromMesh(base,b,axis){
  const A=typeof axis==='number'?hatchAxes(axis):axis,{widthAxis:u}=A,mid=(b[u]+b[u+3])/2,parts=[[],[]],flap=A.style==='flap';
@@ -13193,7 +13196,7 @@ let profileModelKeyMemo=null;
 // guns built from structures (STRUCTURE_GUN_KEYS): a design holds only the guns put in it, by name, its trench rows too (trenchArmamentKinds is a list to pick from), so a gun added since changes nothing in one made without it. The names
 // after the '|' are the later fittings there were; a row or file with no '|' was made before the first of them. A gun added later goes in LATER_FIT_KINDS too.
 // 2026-12-23 #178: a row or file that names no kinds was made before the first two kinds of this list, the actuator and the wheel.
-const LATER_PART_KINDS=new Set(['actuator','wheel','traverse','gravityWell','gravityWellNew']);
+const LATER_PART_KINDS=new Set(['actuator','wheel','traverse','strut','gravityWell','gravityWellNew']);
 const LATER_FIT_KINDS=new Set([...STRUCTURE_GUN_KEYS,...SMALL_FIT_KEYS]);
 const modelKinds=()=>Object.keys(PARTS).join()+'|'+Object.keys(FITS).filter(k=>LATER_FIT_KINDS.has(k)).join();
 const storedKinds=m=>m?.kinds??Object.keys(PARTS).filter(k=>!LATER_PART_KINDS.has(k)).join();
@@ -13252,7 +13255,7 @@ function fleetProfile(S,name,ship){
  if(ship&&S?.zonePartShares)adoptZonePartShares(ship,S.zonePartShares)/* 2026-12-07 #89 */;if(ship?._client)adoptStorePlant(ship,S?.storePlant);if(ship&&storePassOpen(ship)){try{return fleetProfile(S,name,ship);}finally{storePassClose(ship);}}/* 2026-12-23 #192 */
  const model=ship?propulsionProfile(ship,S):S.propulsion,planningAcceleration=Math.max(0,Math.min(model?.ratedAccelMps2??S.ratedAccelMps2??0,model?.accelerationLimitMps2??S.maximumAccelMps2??0)),planningG=planningAcceleration/G0;
  const p=profile({...S,accelG:planningG},name),accel=planningAcceleration*FLEET_RULES.accelScale,dr=S.draw||{},mglt=sublightMGLT(planningG,engineDepthRatio(ship))/* 2026-12-16 J12-c-0 第2弾 (user「まず小型機の出力制限等を無くすところなど設計上同じにするところから」): a craft by the ships' rule (was craftSpeed, the craft table's rule of thumb within 500-3,200 m/s) */;   // assumed fallback; published reference speeds are applied below
- const merged=ship?compositeBeam(ship,S):null;const out={...p,...(merged?{composite:merged}:{})/* 2026-12-27 a craft's composite beam (CRAFT_COMPOSITE) */,...(S.plannedLoadT>0?{plannedLoadT:S.plannedLoadT}:{})/* 2026-12-21 #170 the planned load its mass already holds (unitLoadTonnes) */,...clampProfile(ship,S)/* 2026-12-26 */,profileVersion:FLEET_PROFILE_VERSION,tankContentKg:Math.max(0,S.tankContentT||0)*1000,spareRounds:Math.max(0,S.stores?.spareRounds||0)/* 2026-12-08 #82 the spare missiles and torpedoes its storage zones hold: they refill the launchers between battles (shipStoresTick) */,embarkedSlots:Math.floor(S.slots||0),aviationSize:S.aviation?.usedSize||0,launch:S.launchPotential??p.launch,/* regression review 2026-12-06: only a design that has an operations deck carries the figures; one without (an older design whose hatches open from the hull) launches as before */...(S.deckCount>0&&Number.isFinite(S.deckReady)?{deckReady:S.deckReady,deckFeed:S.deckFeed||0,deckFloors:(S.deckFloors||[]).map(f=>({length:+f.length||0,width:+f.width||0,height:+f.height||0,area:+f.area||0}))/* 2026-12-18 #127 */}:{}),slidingHatches:S.slidingHatches||0,hatchOpenSeconds:S.slidingHatches?S.hatchOpenSeconds||4:0,hatchCloseSeconds:S.slidingHatches?S.hatchCloseSeconds||4:0,gunArcs:gunPlantArcs(S,S.alphaRate),ionArcs:gunPlantArcs(S,S.ionRate),aaArcs:[...(S.aaArc||[0,0,0,0,0,0])],accel,mglt:Math.round(mglt*10)/10,maxSpeed:accel>0?mglt*MGLT.ms:0,turnRate:accel>0?designTurnRate(S,p.len,planningG):0,width:S.dims[1],height:S.dims[2],power:S.xISD};
+ const merged=ship?compositeBeam(ship,S):null;const out={...p,...(merged?{composite:merged}:{})/* 2026-12-27 a craft's composite beam (CRAFT_COMPOSITE) */,...(S.plannedLoadT>0?{plannedLoadT:S.plannedLoadT}:{})/* 2026-12-21 #170 the planned load its mass already holds (unitLoadTonnes) */,...(S.landing?{landing:{ok:!!S.canLand,...(Number.isFinite(S.massX)?{x:S.massX}:{})}}:{})/* 2026-12-27 legs to stand on */,...clampProfile(ship,S)/* 2026-12-26 */,profileVersion:FLEET_PROFILE_VERSION,tankContentKg:Math.max(0,S.tankContentT||0)*1000,spareRounds:Math.max(0,S.stores?.spareRounds||0)/* 2026-12-08 #82 the spare missiles and torpedoes its storage zones hold: they refill the launchers between battles (shipStoresTick) */,embarkedSlots:Math.floor(S.slots||0),aviationSize:S.aviation?.usedSize||0,launch:S.launchPotential??p.launch,/* regression review 2026-12-06: only a design that has an operations deck carries the figures; one without (an older design whose hatches open from the hull) launches as before */...(S.deckCount>0&&Number.isFinite(S.deckReady)?{deckReady:S.deckReady,deckFeed:S.deckFeed||0,deckFloors:(S.deckFloors||[]).map(f=>({length:+f.length||0,width:+f.width||0,height:+f.height||0,area:+f.area||0}))/* 2026-12-18 #127 */}:{}),slidingHatches:S.slidingHatches||0,hatchOpenSeconds:S.slidingHatches?S.hatchOpenSeconds||4:0,hatchCloseSeconds:S.slidingHatches?S.hatchCloseSeconds||4:0,gunArcs:gunPlantArcs(S,S.alphaRate),ionArcs:gunPlantArcs(S,S.ionRate),aaArcs:[...(S.aaArc||[0,0,0,0,0,0])],accel,mglt:Math.round(mglt*10)/10,maxSpeed:accel>0?mglt*MGLT.ms:0,turnRate:accel>0?designTurnRate(S,p.len,planningG):0,width:S.dims[1],height:S.dims[2],power:S.xISD};
  if(ship?._referencePhysicalRevision)out.referencePhysicalRevision={...ship._referencePhysicalRevision};
  {const fields=ship?localFieldsOf(ship,S,out.modules||[]):[];if(fields.length)out.localFields=fields;}
  if(S.gravityWell)out.gravityWell={volumeM3:+S.gravityWell.volumeM3.toPrecision(8),powerW:+S.gravityWell.powerW.toPrecision(8),radiusM:+S.gravityWell.radiusM.toPrecision(8)};/* 2026-12-27 */
@@ -18828,7 +18831,7 @@ function alignStructure(p,hit,mode='horizontal'){
  q.c=add(hit.p,mul(n,Number.isFinite(low)?-low:0));
  /* 2026-12-10 (user「削らずに重ねる」「トレンチの砲列に近い立ち位置」「表面に2次元的に配置する」): a thruster is laid into the face
     under it, its outer face flush with the skin — in the placement solve as in the editor's preview */
- if(p.k==='thruster'&&mode==='surface'&&Array.isArray(q.s))q.c=sub(q.c,mul(n,q.s[2]));if(p.k==='actuator'&&mode==='surface')q.c=hit.p.slice();if(p.k==='wheel'&&mode==='surface'&&Number.isFinite(low))q.c=sub(q.c,mul(n,-low*.4));return q;
+ if(p.k==='thruster'&&mode==='surface'&&Array.isArray(q.s))q.c=sub(q.c,mul(n,q.s[2]));if(p.k==='actuator'&&mode==='surface')q.c=hit.p.slice();if(p.k==='strut'&&mode==='surface'&&Array.isArray(q.s))q.c=sub(hit.p,mul(n,q.s[2]*(.5-LANDING.proud)));if(p.k==='wheel'&&mode==='surface'&&Number.isFinite(low))q.c=sub(q.c,mul(n,-low*.4));return q;
 }
 // Surface mode seats the body's contact face on the tapped skin (user report
 // 2026-11-11). A face square to the normal rests flat as before. A face tilted
@@ -18968,7 +18971,7 @@ function replacementShape(p){
  if(p.skinAsset&&!(p.k==='sensor'&&(equipmentSpec(p)?.id==='isdSensor'||p.skinAsset.startsWith('isd_sensor_'))))return null;
  return ['sphere','cube','cyl'].includes(PARTS[p.k]?.shape)?PARTS[p.k].shape:null;
 }
-function replacementOptions(p){const shape=replacementShape(p);return shape?Object.keys(PARTS).filter(k=>!['machinery','capacitor','gunTrunk','vls','engine','actuator','wheel','traverse'].includes(k)&&(!PARTS[k].catalogHidden||k===p.k)&&(isStructuralPart({k})?['sphere','cube'].includes(shape):PARTS[k].shape===shape)):[];}
+function replacementOptions(p){const shape=replacementShape(p);return shape?Object.keys(PARTS).filter(k=>!['machinery','capacitor','gunTrunk','vls','engine','actuator','wheel','traverse','strut'].includes(k)&&(!PARTS[k].catalogHidden||k===p.k)&&(isStructuralPart({k})?['sphere','cube'].includes(shape):PARTS[k].shape===shape)):[];}
 function replacePart(ship,p,k,mirror=true){
  if(!replacementOptions(p).includes(k))throw new Error('同じ基本形状の設備を選んでください');
  if(k===p.k)return p;
@@ -21121,7 +21124,8 @@ function layoutStats(ship,S){
  {const A=S.plannedAviation||S.aviation||{}/* 2026-12-11 #112 the planned load's vehicles */,vs=A.vehicles||[],out=vs.filter(r=>r.unembarked>0);if(out.length){const n=out.reduce((a,r)=>a+r.unembarked,0),big=out.filter(r=>r.tooLarge).map(r=>r.name);S.warnings.push({lv:'warn',code:'ground-vehicles',text:`地上部隊の車両 ${n.toLocaleString()} 両が格納庫に入りません${big.length?`（${big.slice(0,3).join('・')} は寸法の合う格納庫がありません）`:'（格納庫の容量か配置の不足）'}。車両は航空機と同じ格納庫に寸法で入るか、輸送機の積載区画に載ります。`});}
   // Ground forces go down in transports: a ship with hangars but no transport for them is told so.
   // A ship whose repulsorlifts bear its whole mass lands and unloads them itself (as the Acclamators did at Geonosis).
-  S.canLand=REPULSORLIFT.shipsLand&&(S.repulsorSupport||0)>0&&(S.repulsorSupport||0)>=(S.mass||Infinity);
+  S.landing=landingStats(ship,S);if(!S.landing)delete S.landing;S.canLand=!!S.landing?.ok&&(S.repulsorSupport||0)>0&&(S.repulsorSupport||0)>=(S.mass||Infinity);/* 2026-12-27 (user「艦船を実際に着陸できるようにして」): with legs to stand on (LANDING) */
+  if(S.landing&&!S.landing.ok)S.warnings.push({lv:'warn',code:'landing-gear',text:LANDING_WHY_NOT[S.landing.why]});
   // 2026-12-16 #116 (user「ランプ搭載してる場合兵員や車両を降ろせる形に」): a vessel that puts its troops down itself (a craft, or a ship that lands) does so by the ramp of a deck that seats them — a flap door on that deck.
   S.troopRamp=troopRamp(ship);
   if((S.seatTroops||0)>0&&(S.craft||S.canLand)&&!S.troopRamp)S.warnings.push({lv:'info',code:'troop-ramp',text:`兵員 ${(S.seatTroops).toLocaleString()} 名を乗せる運用甲板に、ランプ（フラップドア）がありません。兵員や車両は、フラップドアのハッチを付けた運用甲板からだけ降ろせます。`});
@@ -24127,7 +24131,7 @@ const MOTION=Object.freeze({
 function normalizeMotionMembers(m){return m&&typeof m==='object'?normalizeWingMembers(m)||{parts:[],fits:[]}:undefined;}
 function normalizeMotion(k,m){
  if(!m||typeof m!=='object'||!isMoverPart({k}))return undefined;const o={},members=normalizeMotionMembers(m.members),put=(key,lo,hi)=>{if(Number.isFinite(m[key]))o[key]=clamp(m[key],lo,hi)+0;};if(members)o.members=members;
- if(k==='actuator'){put('lo',-180,0);put('hi',0,180);}else{put('left',0,180);put('right',0,180);put('up',0,90);put('down',0,90);put('rate',1,360);}
+ if(k==='actuator'){put('lo',-180,0);put('hi',0,180);if(m.land)put('land',-180,180);/* 2026-12-27 where it turns to when the ship lands: a door over a leg, a folding wing */}else if(k==='strut')put('reach',0,4000);else{put('left',0,180);put('right',0,180);put('up',0,90);put('down',0,90);put('rate',1,360);}
  return Object.keys(o).length?o:undefined;
 }
 // A copy's own members (part, fit: from the source's ids to the copy's; none: left out), and a mirrored part's: its twins, and the ranges the other way round. axis: the mirrored coordinate (2 port and starboard, 1 up and down).
@@ -24138,7 +24142,7 @@ function remapMotionMembers(p,part,fit){
 }
 function mirrorMotion(q,ship,key,axis){
  if(!q?.motion)return;const m=q.motion={...q.motion},swap=(a,b,s)=>{const x=m[a],y=m[b];delete m[a];delete m[b];if(y!=null)m[a]=y*s+0;if(x!=null)m[b]=x*s+0;};
- if(q.k==='actuator')swap('lo','hi',-1);else if(axis===2)swap('left','right',1);else swap('up','down',1);
+ if(q.k==='actuator'){swap('lo','hi',-1);if(m.land)m.land=-m.land;}else if(q.k==='strut');else if(axis===2)swap('left','right',1);else swap('up','down',1);
  remapMotionMembers(q,id=>ship.parts?.find(p=>p.id===id)?.[key],id=>ship.fits?.find(f=>f.id===id)?.[key]);
 }
 const Motion=(()=>{
@@ -24179,7 +24183,7 @@ const Motion=(()=>{
  function chain(ship,own,box){
   const {movers,part,next}=own,slot=new Map(movers.map((m,i)=>[m.id,i])),boxes=new Map(),of=movers.map(()=>[]),still=[],B=p=>{let b=boxes.get(p.id);if(!b)boxes.set(p.id,b=box(p));return b;};
   for(const p of ship.parts){if(slot.has(p.id)||p.surfaceUnplaced)continue;const o=part.get(p.id);(o==null?still:of[slot.get(o)]).push(p);}
-  const known=movers.map(m=>next.has(m.id)?slot.get(next.get(m.id)):null),near=movers.map((m,i)=>{if(known[i]!=null)return [known[i]];const b=B(m),on=of.map((l,j)=>j!==i&&l.some(p=>meet(b,B(p)))?j:-1).filter(j=>j>=0);if(on.length||still.some(p=>meet(b,B(p))))return on;
+  const known=movers.map(m=>next.has(m.id)?slot.get(next.get(m.id)):null),near=movers.map((m,i)=>{if(known[i]!=null)return [known[i]];if(m.k==='strut')return [];/* 2026-12-27 it slides in the hull: a foot that several struts stand on touches them all, and is moved by one */const b=B(m),on=of.map((l,j)=>j!==i&&l.some(p=>meet(b,B(p)))?j:-1).filter(j=>j>=0);if(on.length||still.some(p=>meet(b,B(p))))return on;
    return of.map((l,j)=>j!==i&&l.some(p=>of[i].some(q=>meet(B(q),B(p))))?j:-1).filter(j=>j>=0);});
   const onBody=movers.map(m=>{const b=B(m);return still.some(p=>meet(b,B(p)));}),parent=movers.map(()=>null),depth=movers.map(()=>0),open=i=>parent[i]==null,done=j=>parent[j]!=null;
   for(let left=movers.length;left>0;left--){let i=movers.findIndex((_,k)=>open(k)&&(!near[k].length||known[k]!=null&&done(known[k])));for(const ready of [k=>near[k].every(done),k=>near[k].some(done),k=>onBody[k],()=>true])if(i<0)i=movers.findIndex((_,k)=>open(k)&&ready(k));
@@ -24194,10 +24198,11 @@ const Motion=(()=>{
  function rig(ship,wheels=false){
   const rolls=wheels?wheelSet(ship):[],kicks=(ship?.fits||[]).filter(f=>f.fire?.recoil&&!f.surfaceUnplaced&&FITS[f.k]?.fixed&&craftLaserRule(f));if(!ship?.parts?.some(isMoverPart)&&!kicks.length&&!rolls.length)return null;const own=owners(ship),kept=new Map(),box=p=>{let b=kept.get(p.id);if(!b)kept.set(p.id,b=partAABB(p));return b;},{parent,depth,of}=chain(ship,own,box),{movers}=own,order=movers.map((_,i)=>i).sort((a,b)=>depth[a]-depth[b]||movers[a].id-movers[b].id),slot=new Map(order.map((m,i)=>[m,i])),fits=new Map((ship.fits||[]).map(f=>[f.id,f])),byId=new Map(ship.parts.map(p=>[p.id,p])),gun=id=>FITS[fits.get(id)?.k]?.cat==='w';
   const laser=id=>{const k=fits.get(id)?.k;return !!(CRAFT_LASER_GEOMETRY[k]&&FITS[k]?.fixed);},pointed=ids=>{const l=ids.filter(laser);return l.length?l:ids.filter(gun);};/* what a mount points at the target: its fixed lasers. Turrets turn and missiles steer by themselves; they say where it looks only when no laser does */
-  const links=order.map((m,i)=>{const p=movers[m];return {id:p.id,kind:p.k==='actuator'?'joint':'mount',parent:parent[m]<0?-1:slot.get(parent[m]),o:p.c.slice(),parts:[p.id,...of[m].map(q=>q.id)],fits:[...own.fit].filter(([,o])=>o===p.id).map(([id])=>id),how:own.how.get(p.id)||null};});
+  const links=order.map((m,i)=>{const p=movers[m];return {id:p.id,kind:p.k==='actuator'?'joint':p.k==='strut'?'strut':'mount',parent:parent[m]<0?-1:slot.get(parent[m]),o:p.c.slice(),parts:[p.id,...of[m].map(q=>q.id)],fits:[...own.fit].filter(([,o])=>o===p.id).map(([id])=>id),how:own.how.get(p.id)||null};});
   const kids=links.map(()=>[]);links.forEach((l,i)=>{if(l.parent>=0)kids[l.parent].push(i);});const beyond=i=>[i,...kids[i].flatMap(beyond)],num=(v,d)=>Number.isFinite(v)?v:d,mean=l=>mul(l.reduce(add,[0,0,0]),1/l.length);
   links.forEach((l,i)=>{const p=byId.get(l.id),m=normalizeMotion(p.k,p.motion)||{};
-   if(l.kind==='joint'){l.a=structFrame(p).up.slice();l.lo=num(m.lo,MOTION.joint.lo);l.hi=num(m.hi,MOTION.joint.hi);return;}
+   if(l.kind==='joint'){l.a=structFrame(p).up.slice();l.lo=num(m.lo,MOTION.joint.lo);l.hi=num(m.hi,MOTION.joint.hi);if(m.land)l.land=m.land;return;}
+   if(l.kind==='strut'){l.f=structFrame(p).up.slice();l.d=p.s[0];l.L=p.s[2];l.reach=Math.min(num(m.reach,LANDING.reach*p.s[2]),LANDING.most*p.s[2]);return;}
    const n=structFrame(p).up,aim=id=>{try{return norm(fitFrameOf(fits.get(id)).fw);}catch(e){return null;}},guns=pointed(beyond(i).flatMap(j=>links[j].fits)).map(aim).filter(Boolean),sum=guns.length?mean(guns):[1,0,0];l.f=len(sum)>.5?norm(sum):[1,0,0];
    const up=Math.abs(dot(n,l.f))<.5&&Math.abs(n[1])>=.5?mul(n,Math.sign(n[1])):Math.abs(l.f[1])<.9?[0,1,0]:[1,0,0];l.a=norm(sub(up,mul(l.f,dot(up,l.f))));l.b=cross(l.f,l.a);
    l.yaw=[-num(m.right,MOTION.mount.yaw),num(m.left,MOTION.mount.yaw)];l.el=[-num(m.down,MOTION.mount.down),num(m.up,MOTION.mount.up)];const mine=pointed(l.fits);l.gun=mine.length>0;l.s=l.gun?mean(mine.map(id=>fits.get(id).p)):l.o.slice()/* from where it aims: its guns' own line */;
@@ -24211,6 +24216,7 @@ const Motion=(()=>{
   // 2026-12-26 mid: about where its weight lies (by the outer faces of its parts, for its plating is most of it, as in fall), for how it stands on a slope (hill).
   {const m=[0,0,0];let n=0;for(const p of ship.parts){if(p.surfaceUnplaced||!isShapePart(p))continue;const b=box(p),e=[b[3]-b[0],b[4]-b[1],b[5]-b[2]],a=e[0]*e[1]+e[1]*e[2]+e[0]*e[2];if(!(a>0))continue;n+=a;for(let i=0;i<3;i++)m[i]+=a*(b[i]+b[i+3])/2;}if(n>0)out.mid=m.map(v=>v/n);}
   for(const q of rolls){if(q.parts.some(id=>own.part.has(id)||own.next.has(id)))continue;/* one on a leg or a mount goes with that */links.push({id:q.id,kind:'wheel',parent:-1,o:q.o,a:q.a,r:q.r,parts:q.parts,fits:[],how:'roll',...(q.hoop?{hoop:true}:{}),...(q.in!=null?{in:q.in}:{})});}
+  if(links.some(l=>l.kind==='strut'))out.gear=gearOf(ship,out,kids,byId,box);
   const joints=links.filter(l=>l.kind==='joint');if(!joints.length){out.why='joints';if(rolls.length)rollOf(ship,out,box);return out;}
   const tol=Math.max(.02,MOTION.leg.ground*(Math.max(...joints.map(l=>l.o[1]))-out.ground)),floor=out.ground+tol,legParts=new Set();let flat=0;
   // From each joint on the body down the only way to the ground, to the first joint that stands on it itself. Where the way parts, each branch of two joints or more is a leg of its own (what they share, a waist or a
@@ -24224,6 +24230,33 @@ const Motion=(()=>{
   {const B=ship.parts.filter(p=>!legParts.has(p.id)&&!p.surfaceUnplaced&&isShapePart(p)).map(box);if(B.length){const a=Math.min(...B.map(b=>b[0])),e=Math.max(...B.map(b=>b[3])),d=(e-a)/8,k=[];for(let i=0;i<8;i++){const l=B.filter(b=>b[3]>a+i*d+1e-6&&b[0]<a+(i+1)*d-1e-6);if(l.length)k.push([a+(i+.5)*d,Math.min(...l.map(b=>b[1]))]);}out.keel=[[a,k[0][1]],...k,[e,k[k.length-1][1]]];}}
   if(out.legs.length<2)out.why=flat?'axis':out.legs.length?'one':'ground';else if(ship.parts.some(p=>!legParts.has(p.id)&&!p.surfaceUnplaced&&box(p)[1]<=floor))out.why='other';
   if(out.why&&rolls.length)rollOf(ship,out,box);return out;
+ }
+ // ---- landing gear ----
+ // 2026-12-27 {low: the lowest point of the hull, high: its highest, len, legs: [{links: the struts of one leg from the hull to its foot, side: struts beside the last one that stand on the same foot, down: how much of a metre run out goes straight
+ // down, reach (m), c: the middle of the sole, low: how high the sole lies when stowed, rim: its outline [x,z], area (m²)}]}, in the design's own frame. A strut with nothing on its end stands on its own end face.
+ function gearOf(ship,out,kids,byId,box){
+  const L=out.links,gone=new Set(),beyond=i=>[i,...kids[i].flatMap(beyond)],ends=[],legs=[],of=i=>L[i].kind==='strut';L.forEach((l,i)=>{if(of(i))for(const j of beyond(i))for(const id of L[j].parts)gone.add(id);});
+  let low=Infinity,high=-Infinity,x0=Infinity,x1=-Infinity;for(const p of ship.parts){if(gone.has(p.id)||p.surfaceUnplaced||!isShapePart(p))continue;const b=box(p);low=Math.min(low,b[1]);high=Math.max(high,b[4]);x0=Math.min(x0,b[0]);x1=Math.max(x1,b[3]);}
+  for(const f of ship.fits||[]){if(f.surfaceUnplaced||L.some((l,i)=>of(i)&&beyond(i).some(j=>L[j].fits.includes(f.id))))continue;try{low=Math.min(low,fitAABB(f)[1]);}catch(e){}}
+  const way=(ids,i)=>{const n=kids[i].filter(of);if(n.length)for(const j of n)way([...ids,i],j);else ends.push([...ids,i]);};L.forEach((l,i)=>{if(of(i)&&!(l.parent>=0&&of(l.parent)))way([],i);});
+  const bare=[];for(const ids of ends){const l=L[ids[ids.length-1]],own=l.parts.filter(id=>id!==l.id&&isShapePart(byId.get(id))),end=add(l.o,mul(l.f,l.L/2)),leg={links:ids,side:[],down:Math.max(0,-L[ids[0]].f[1]),reach:ids.reduce((n,i)=>n+L[i].reach,0)};
+   if(!own.length){const r=l.d/2,rim=[];for(let k=0;k<12;k++)rim.push([end[0]+r*Math.cos(k*Math.PI/6),end[2]+r*Math.sin(k*Math.PI/6)]);bare.push(Object.assign(leg,{c:end,low:end[1],rim,area:Math.PI*r*r}));continue;}
+   const tris=[];let foot=Infinity;for(const id of own){let T;try{T=structTriangles(byId.get(id));}catch(e){continue;}for(let k=0;k<T.length;k+=9){tris.push(T.slice(k,k+9));foot=Math.min(foot,T[k+1],T[k+4],T[k+7]);}}if(!tris.length){bare.push(Object.assign(leg,{c:end,low:end[1],rim:[[end[0],end[2]]],area:Math.PI*l.d*l.d/4}));continue;}
+   const tol=Math.max(.03,.01*l.d),pts=[];let area=0;for(const t of tris){if(Math.max(t[1],t[4],t[7])>foot+tol)continue;area+=Math.abs((t[3]-t[0])*(t[8]-t[2])-(t[6]-t[0])*(t[5]-t[2]))/2;pts.push([t[0],t[2]],[t[3],t[5]],[t[6],t[8]]);}
+   const b=own.map(id=>box(byId.get(id)));if(!pts.length)for(const t of tris)for(let k=0;k<9;k+=3)if(t[k+1]<=foot+tol)pts.push([t[k],t[k+2]]);const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]),c=[(Math.min(...xs)+Math.max(...xs))/2,foot,(Math.min(...zs)+Math.max(...zs))/2];
+   legs.push(Object.assign(leg,{c,low:foot,rim:gearHull(pts),area,b:[0,1,2,3,4,5].map(k=>(k<3?Math.min:Math.max)(...b.map(q=>q[k])))}));}
+  // A strut without a foot of its own whose end stands on another's: a second column of that leg.
+  for(const q of bare){const on=q.links.length===1&&legs.find(l=>l.b&&q.c[0]>l.b[0]&&q.c[0]<l.b[3]&&q.c[2]>l.b[2]&&q.c[2]<l.b[5]&&q.c[1]<=l.b[4]+.5&&q.c[1]>=l.b[1]-.5);if(on){on.side.push(q.links[0]);on.reach=Math.min(on.reach,q.reach);}else legs.push(q);}
+  return {low,high,len:x1-x0,legs:legs.map(({b,...l})=>l)};
+ }
+ // The outline of points on the ground (Andrew's monotone chain).
+ function gearHull(pts){
+  const P=[...new Map(pts.map(p=>[p[0].toFixed(2)+','+p[1].toFixed(2),p])).values()].sort((a,b)=>a[0]-b[0]||a[1]-b[1]);if(P.length<3)return P.map(p=>p.slice());const turn=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),half=l=>{const h=[];for(const p of l){while(h.length>1&&turn(h[h.length-2],h[h.length-1],p)<=0)h.pop();h.push(p);}h.pop();return h;};
+  return [...half(P),...half(P.slice().reverse())].map(p=>p.slice());
+ }
+ // The state of every link (for place) with the leg n run out by ext[n] (m) and the joints that turn for a landing at the share open of their turn.
+ function gearState(rig,ext,open=1,state=[]){
+  rig.links.forEach((l,i)=>{if(l.land)state[i]=l.land*clamp(open,0,1);});(rig.gear?.legs||[]).forEach((g,n)=>{const x=clamp(ext[n]||0,0,g.reach);for(const i of g.links)state[i]=x*rig.links[i].reach/g.links.reduce((s,j)=>s+rig.links[j].reach,0);for(const i of g.side)state[i]=x;});return state;
  }
  // ---- wheels ----
  // The wheels of a vehicle and what turns with each: what was set on it, and what of its edit group lies round its axle and nearer to it than to another wheel there (a group made with symmetry on holds both sides). An arm or a guard in the group stays with the body.
@@ -24547,14 +24580,15 @@ const Motion=(()=>{
  const mountTurn=(l,s)=>mat(turn(l.a,s.yaw),turn(l.b,s.el));
  // Places every link beyond the legs (those keep what the walk gave them). T: the placements so far; state: [{yaw,el}] (radians) for mounts, or a joint's angle in degrees (the editor's trial of one joint).
  const stand=(l,T)=>l.parent>=0?T[l.parent]:T.level&&l.kind==='mount'?hinge(REST,l.o,T.level):REST;/* 2026-12-26 what stands on a mount on the body of a two-legged walker, its head, stays level while the hips lean (T.level, pose) */
- function place(rig,T,state=[]){rig.links.forEach((l,i)=>{const up=stand(l,T),s=state[i];if(l.kind==='mount')T[i]=hinge(up,l.o,mountTurn(l,s||{yaw:0,el:0}));else if(l.kind==='gun')T[i]=slide(up,l,s);else if(Number.isFinite(s))T[i]=hinge(up,l.o,turn(l.a,s*RAD));else if(!T[i]||!l.leg)T[i]=up;});return T;}
+ function place(rig,T,state=[]){rig.links.forEach((l,i)=>{const up=stand(l,T),s=state[i];if(l.kind==='mount')T[i]=hinge(up,l.o,mountTurn(l,s||{yaw:0,el:0}));else if(l.kind==='gun')T[i]=slide(up,l,s);else if(l.kind==='strut')T[i]=push(up,l,s);else if(Number.isFinite(s))T[i]=hinge(up,l.o,turn(l.a,s*RAD));else if(!T[i]||!l.leg)T[i]=up;});return T;}
  // A barrel x metres back along its own line; and how far back it stands t seconds after a shot when the next one comes cycle seconds after it (0: run out again).
+ const push=(T,l,x)=>x>0?{R:T.R,t:add(T.t,ap(T.R,mul(l.f,Math.min(x,l.reach))))}:T;/* a landing strut run out by x m */
  function slide(T,l,x){return x>0?{R:T.R,t:sub(T.t,ap(T.R,mul(l.f,x)))}:T;}
  function kick(l,t,cycle=1){const k=clamp(1-t/Math.min(MOTION.kick.time,.75*cycle),0,1);return k>0?l.kick*Math.pow(k,MOTION.kick.curve):0;}
  // Turns every mount toward the point its guns are to hit (a point in the body's frame; null: back to rest) by what it can turn in dt, and places it. s.left: how far it still has to turn, s.off: how far
  // the point lies outside its reach (degrees). Each mount sees the point from where the one it stands on points now, so a gun makes up at once for what its head has not turned yet.
  function aim(rig,T,state,goal,dt){
-  rig.links.forEach((l,i)=>{const up=stand(l,T);if(l.kind==='gun'){T[i]=slide(up,l,state[i]);return;}if(l.kind!=='mount'){if(!T[i]||!l.leg)T[i]=up;return;}const s=state[i]||(state[i]={yaw:0,el:0,left:0,off:0});let y=0,e=0;
+  rig.links.forEach((l,i)=>{const up=stand(l,T);if(l.kind==='gun'){T[i]=slide(up,l,state[i]);return;}if(l.kind==='strut'){T[i]=push(up,l,state[i]);return;}if(l.land&&Number.isFinite(state[i])){T[i]=hinge(up,l.o,turn(l.a,state[i]*RAD));return;}if(l.kind!=='mount'){if(!T[i]||!l.leg)T[i]=up;return;}const s=state[i]||(state[i]={yaw:0,el:0,left:0,off:0});let y=0,e=0;
    if(goal){let g=back(up.R,sub(goal,at(up,l.o)));const d=sub(l.s,l.o);if(len(g)>4*len(d))g=sub(g,ap(mountTurn(l,s),d));const x=dot(g,l.f),u=dot(g,l.a),z=dot(g,l.b);y=Math.atan2(-z,x);e=Math.atan2(u,Math.hypot(x,z));
     if(l.next>=0){const n=rig.links[l.next],share=(a,b)=>a+b>0?a/(a+b):0;y*=y>0?share(l.yaw[1],n.yaw[1]):share(-l.yaw[0],-n.yaw[0]);e*=e>0?share(l.el[1],n.el[1]):share(-l.el[0],-n.el[0]);}}
    const Y=clamp(y,l.yaw[0]*RAD,l.yaw[1]*RAD),E=clamp(e,l.el[0]*RAD,l.el[1]*RAD),k=l.rate*RAD*dt;s.off=l.next>=0?0:Math.max(Math.abs(y-Y),Math.abs(e-E))/RAD;const near=l.yaw[1]-l.yaw[0]>=360-1e-6?wrap:x=>x/* one that goes all the way round takes the shorter way */;s.yaw=near(s.yaw+clamp(near(Y-s.yaw),-k,k));s.el+=clamp(E-s.el,-k,k);s.left=Math.max(Math.abs(near(Y-s.yaw)),Math.abs(E-s.el))/RAD;T[i]=hinge(up,l.o,mountTurn(l,s));});return T;
@@ -24651,7 +24685,7 @@ const Motion=(()=>{
  }
  // Why no walker comes of a rig (WALK_WHY): what the rig says itself, a leg with a single hinge, or joints that turn too little.
  const whyNot=rig=>rig?.why||(rig?.legs?.some(l=>l.hinges.length<2)?'knee':'range');
- return Object.freeze({RAD,REST,turn,mat,ap,back,inv,at,hinge,owners,rig,walker,whyNot,step,rolled,pose,hill,settle,strides,footing,sole,limits,wade,place,aim,kick,fall,sink,tumble});
+ return Object.freeze({gearState,gearHull,RAD,REST,turn,mat,ap,back,inv,at,hinge,owners,rig,walker,whyNot,step,rolled,pose,hill,settle,strides,footing,sole,limits,wade,place,aim,kick,fall,sink,tumble});
 })();
 // What the joints and mounts among src ({parts, fits}: some of the design's, or copies under their numbers) move by way of the edit group they stand in, as lists to write down where that group does not come along
 // (whole: it does, if all of it is there): a Map from the number of the joint to {parts, fits}.
@@ -24661,11 +24695,34 @@ function motionGroupLists(ship,src,whole=false){
  for(const p of at)if(own.how.get(p.id)==='group'&&!(whole&&all([...groups.values()].find(g=>!g.assembly&&g.parts.includes(p.id)))))out.set(p.id,{parts:[...of(own.part,p),...of(own.next,p)],fits:of(own.fit,p)});
  return out;
 }
+// ---- ships that land ----
+// 2026-12-27 (user「艦船を実際に着陸できるようにして」; the user's rule for the walkers, 「脚の構造で耐荷重量を決める。」「脚の接地サイズも作用するように」, taken over for the legs of ships).
+// What a leg bears is the least of its columns: stressMPa for each t/m³ of the material they are made of (as the walkers' legs: ordinary structure, 3.2 t/m³, 800 MPa), over the section (of a hollow one, round the strut inside it, only the
+// ring), less for a slender one (Rankine; slender: the square of the length in diameters at which half is left). What the ground bears is groundMPa over the sole, ★ rock under a thin soft layer, or padMPa on a hard landing pad ★. The legs of a great ship
+// bear a few hundredths of it; the repulsorlift, which carries more than the whole ship (REPULSORLIFT.margin), holds the rest, so a ship stands only as long as it has power for that. A small one that its legs bear whole may shut everything down.
+// clear: how high the hull stands over the ground, as a share of its height within [least, most] m; least of the weight its legs must bear to steady it (steady ★); reach, most: how far a strut runs out, in shares of its length: as a rule, and at most;
+// proud: how far out of the skin its end stands, in shares of its length (what is wholly sunk touches nothing); down: cos of the steepest lean of a leg.
+const LANDING=Object.freeze({stressMPa:250,slender:123,groundMPa:20,padMPa:100,clear:.03,leastM:.3,mostM:6,steady:.01,reach:.8,most:.85,proud:.01,down:Math.cos(25*Math.PI/180),g:9.80665});
+const LANDING_WHY_NOT=Object.freeze({few:'着陸脚が足りません。重心を囲むように 3 本以上（前後と左右に離して）付けてください。',poise:'重心が着陸脚の間に入っていません。脚の位置を重心の両側へ広げてください。',short:'着陸脚が船体の底より下へ届きません。脚を長くするか、低い所に付けてください。',lean:'着陸脚が真下を向いていません。船体の下面に付けてください。',weak:'着陸脚が細いか、足が小さすぎて、船体を支えて安定させられません（重さの 1% 以上を支える太さと足の広さが要ります）。'});
+// rig: Motion.rig's (its gear); mass (t); x, z: where its weight lies (m; rig.mid without them). pad: on a hard landing pad. {ok, why, legs, clearM, spareM: how much further its legs can go down, ext: how far each leg is out on level ground, holdT: what the
+// legs' structure bears, groundT: what the ground bears under their soles, bearT, share: what of its weight they take}.
+function landingFigures(rig,{mass,x=null,z=null,pad=false}={}){
+ const G=rig?.gear;if(!G?.legs?.length)return null;const F=LANDING,L=rig.links,down=g=>Math.max(.05,g.down),clearAt=c=>G.legs.map(g=>Math.max(0,(g.low-(G.low-c))/down(g))),most=Math.min(...G.legs.map(g=>g.reach*down(g)-(g.low-G.low))),want=clamp(F.clear*(G.high-G.low),F.leastM,F.mostM),clearM=Math.max(0,Math.min(want,most/1.5)),ext=clearAt(clearM),stress=F.stressMPa*1e6*PARTS.struct.dens*STRUCTURE_MASS_FACTOR/1e3/F.g/* t a m² */;
+ let holdT=0,groundT=0,bearT=0;G.legs.forEach((g,n)=>{const col=(i,inner,far)=>{const l=L[i],A=Math.PI/4*Math.max(0,l.d*l.d-inner*inner);return A*stress/(1+(far/l.d)**2/F.slender);},all=g.links.reduce((s,i)=>s+L[i].reach,0),out=g.links.map(i=>ext[n]*L[i].reach/Math.max(1e-9,all));
+  let hold=Infinity;g.links.forEach((i,k)=>{const next=L[g.links[k+1]],inner=next&&len(sub(next.o,L[i].o))<L[i].L&&next.d<L[i].d?next.d:0;hold=Math.min(hold,col(i,inner,out.slice(k).reduce((a,b)=>a+b,0)));});for(const i of g.side)hold+=col(i,0,ext[n]);
+  const ground=g.area*(pad?F.padMPa:F.groundMPa)*1e6/1e3/F.g;holdT+=hold;groundT+=ground;bearT+=Math.min(hold,ground);});
+ const share=mass>0?Math.min(1,bearT/mass):0,rim=Motion.gearHull(G.legs.flatMap(g=>g.rim)),c=[x??rig.mid?.[0]??0,z??rig.mid?.[2]??0];let inside=rim.length>2;rim.forEach((p,i)=>{const q=rim[(i+1)%rim.length];if((q[0]-p[0])*(c[1]-p[1])-(q[1]-p[1])*(c[0]-p[0])<0)inside=false;});
+ const why=G.legs.some(g=>g.down<F.down)?'lean':G.legs.length<3?'few':!(most>F.leastM)?'short':!inside?'poise':!(share>=F.steady)?'weak':null;
+ return {ok:!why,why,legs:G.legs.length,clearM,spareM:Math.max(0,most-clearM),ext,holdT,groundT,bearT,share,lowM:G.low};
+}
+function landingStats(ship,S){
+ if(!ship?.parts?.some(p=>p.k==='strut'&&!p.surfaceUnplaced))return null;let r=null;try{r=Motion.rig(ship);}catch(e){return null;}return landingFigures(r,{mass:S.mass,x:Number.isFinite(S.massX)?S.massX:null});
+}
 // Why a vehicle with joints does not walk (Motion.whyNot), for the inspection and the editor.
 const WALK_WHY=Object.freeze({ground:'脚で歩くには、関節と構造物でつないだ脚を 2 本以上、いちばん低い所まで伸ばしてください。',one:'地面に届く脚が 1 本だけです。歩くには 2 本以上いります。',axis:'足を持ち上げられる関節がありません。脚の関節は、軸が左右を向くように付けてください。',other:'脚のほかにも地面に触れている部品があるため、歩けません。',knee:'脚が曲がらないため、歩けません。股とひざに 1 つずつ、軸が同じ向き（ずれは 10° まで）の関節を付けてください。',range:'足を前へ出せません。関節の可動角を広げるか、折りたたんだ脚では、ひざを股の真上や真下から前か後ろへずらしてください。'});
 // How a design walks, for its figures and the screens: {legs, strideM, periodS, speedMps, turnDegS}; {why} when it does not (Motion.whyNot); null without a joint or a mount.
 function walkFigures(ship){
- if(!ship?.parts?.some(isMoverPart))return null;const r=Motion.rig(ship);if(!r)return null;const w=Motion.walker(r);return w?{legs:r.legs.length,strideM:w.stride,periodS:w.period,speedMps:w.speed,turnDegS:w.turn/Motion.RAD}:{why:Motion.whyNot(r)};
+ if(!ship?.parts?.some(p=>p.k!=='strut'&&isMoverPart(p)))return null;const r=Motion.rig(ship);if(!r)return null;const w=Motion.walker(r);return w?{legs:r.legs.length,strideM:w.stride,periodS:w.period,speedMps:w.speed,turnDegS:w.turn/Motion.RAD}:{why:Motion.whyNot(r)};
 }
 // Why a vehicle with wheels does not drive on them (Motion.rig: rollWhy), and how it does: {wheels, speedMps, turnDegS, circleM: the tightest circle's diameter, accelS: to full speed, climbDeg, wadeM}; {why}; null without a wheel.
 const ROLL_WHY=Object.freeze({few:'車輪で走るには、地面に届く車輪が 3 つ以上（前後と左右に離す）か、左右に 1 つずつ必要です。',poise:'左右の 2 輪で立つには、車体の中心を車軸の近くに、低く置いてください。',other:'車輪のほかにも地面に触れている部品があるため、車輪では走れません。'});
@@ -24979,7 +25036,7 @@ return {PORT,portBerths,portWay,portSweep,portClear,portNew,portPlace,portArrive
   TT, G0, ISD_W, K, PARTS, FITS, HULLS, SECTIONS, SECTORS, CLASSES, DESIGNS, AXES, AXNAME, ARMOR_MAX, ARMOR_DENSITY, armorDensity, armorStopTT, armorNeed, zoneSetCutArmor, zonePartitionArmor, zoneArmorSlabs, zoneArmorSolids, citadelBox, setReactorWall, reactorWallArmor, armorPlates, armorShellWork,
   ensurePrimaryHull,primaryHullPart,isHullStructure,editableHullProfile,syncHullStructure,setHullStructureDimensions,hullStructureResizeError,hullStructureShip,hullStructureGeometry,hullLocalPoint,hullWorldPoint,hullOwnSolidCut,hullWorldSolidCut,
   TRENCH_ARMAMENT_VERSION, isTrenchBatteryGroup, trenchArmamentKinds, trenchArmamentPacking, configureTrenchArmament, syncTrenchArmament, trenchChargeCompartments, trenchArmamentGroups, bulkTrenchGroups,
-  newShip, shipClassRow, ROUND_PARTS, isRoundPart, isGearPart, isMoverPart, normalizeRoundPart, MOTION, Motion, normalizeMotion, mirrorMotion, remapMotionMembers, motionGroupLists, walkFigures, rollFigures, ROLL_WHY, WALK_WHY, gunMounts, gunMount, mountsAt, mountPoint, BOLT_COLORS, craftLaserHz, normalizeFire, designEnvelope, designPlacementBounds, shipBounds, shipDimensions, shipClassOf, sectionBase, sampleSection, planW, planH, hullGeo, heightfield, inHull, inEnv, inPart, partDims, partVolume, partArea, partAABB, structBox,
+  newShip, shipClassRow, FLAP_DOOR_ANGLE, FLAP_OPEN_MOST, ROUND_PARTS, LANDING, LANDING_WHY_NOT, landingFigures, landingStats, isRoundPart, isGearPart, isMoverPart, normalizeRoundPart, MOTION, Motion, normalizeMotion, mirrorMotion, remapMotionMembers, motionGroupLists, walkFigures, rollFigures, ROLL_WHY, WALK_WHY, gunMounts, gunMount, mountsAt, mountPoint, BOLT_COLORS, craftLaserHz, normalizeFire, designEnvelope, designPlacementBounds, shipBounds, shipDimensions, shipClassOf, sectionBase, sampleSection, planW, planH, hullGeo, heightfield, inHull, inEnv, inPart, partDims, partVolume, partArea, partAABB, structBox,
   solveFitPlacement,acceptFitPlacementResult,refreshFitPlacementAttachments,fitPlacementShapeKey,normalizeFitPlacementMetadata,placementFitContact,rehostFitPlacement,remapFitPlacementCopy,
   combatModuleDamage, convertArmorPlates, PLACEMENT_MODEL_VERSION, PLACEMENT_TOLERANCES,placementCapability,interiorAnchorHostId,clipCompartmentByMesh,clipCompartmentMesh,interiorConnectedSolid,aviationEnvelope,aviationSkinOverlap,interiorEnvelopeHostIds,structureEquipmentClashes,placementDisconnects,PLACEMENT_SHAPE_CODES,placementFailureRecord,convertStructToMesh,PLACEMENT_BODY_KEYS,placementDeriveBody,preparePlacementDraft,placementPendingInputKey,placementDraftStatus,authoredStateDrift,AUTHORED_DRIFT_NOISE,AUTHORED_SOLVE_KEYS,placementSinkToSurface,placementSameShape,placementEquipmentContact,placementEquipmentAnyContact,hullMirrorIsWorldMirror,solidCutWorldPieces,sameSolidCut,mergeHullMirrorHalves,solidCutMirrorPartner,solidCutMirrorOf,structuralConnectivity,severingCuts,structuralJoinBoundary,structuralMeshVolume,structuralMaterial,structuralRecordKey,cleanStructuralRecord,STRUCTURAL_RECORD_VERSION,armoredRecordKey,cleanArmoredRecord,ARMORED_RECORD_VERSION,armoredMaterialArea,solidCutScope,setSolidCutScope,solidCutEquipmentHits,placementLocalParentHash,placementPositionKey,placementCachedGeometryInputCurrent,placementCachedGeometryCurrent,resizeStructureHeightAtContact,solvePlacement,commitPlacement,acceptPlacementResult,placementDiagnostics,placementContact,updatePlacementChildren,refreshPlacementGeometry,solveInteriorPlacement,normalizePlacementMetadata,remapPlacementCopy,placementCopyClosure,removeParts,syncEngineMountSupports,buildEngineMountSupport,engineMountSupportGeometry,engineMountSupportContact,normalizeEngineMountSupport,
   rayEnv, rayPart, rayAABB, raySphere, mountFit, remount, fitFrame, fitOrigin, fitAABB, fitHasPedestal, normalizeFitMount, turretSupportFootprint, turretSupportMassRatio, turretSupportGeometry, fitClash, fireArcs, placePart, placeFit, removeItem, twinOf,
