@@ -26609,7 +26609,7 @@ function skyShieldInit(w) {
  }
 }
 function skyShieldUp(w, sys, side, us, ground = [], y = -C.GATE.below) {
- (w.skyShields ||= {})[sys] = C.planetShieldNew({side, sources: [...ground, ...us.map(u => ({id: u.id, kind: 'station', name: u.name}))], gates: us.filter(u => gateRole(u).gate).map(u => { const g = gateRole(u).gate;return {unit: u.id, d: g.d, rim: [...g.rim], at: g.dish == null ? [g.at[0], g.at[2]] : [0, 0]/* m from the station's middle, along it and across */, ...(g.edges ? {edges: g.edges.map(e => [...e])} : {}), open: 0}; })});w.skyShields[sys].y = y;{ const g = us.map(u => gateRole(u).gate).find(g => g && g.dish == null);if (g?.at?.[1]) w.skyShields[sys].lift = g.at[1]; }/* m from the stations' height to the shield, at the projectors of the first */for (const q of ground) groundGate(w.skyShields[sys], q);
+ (w.skyShields ||= {})[sys] = C.planetShieldNew({side, sources: [...ground, ...us.map(u => ({id: u.id, kind: 'station', name: u.name}))], gates: us.filter(u => gateRole(u).gate).map(u => { const g = gateRole(u).gate;return {unit: u.id, d: g.d, rim: [...g.rim], at: g.dish == null ? [g.at[0], g.at[2]] : [0, 0]/* m from the station's middle, along it and across */, ...(g.edges ? {edges: g.edges.map(e => [...e])} : {}), open: 0}; })});w.skyShields[sys].y = y;{ const g = us.map(u => gateRole(u).gate).find(g => g && g.dish == null);if (g?.at?.[1]) w.skyShields[sys].lift = g.at[1]; }/* m from the stations' height to the shield, at the projectors of the first */for (const q of ground) groundGate(w.skyShields[sys], q);skyShieldRocks(w, sys);
  event(w, `${w.sector.systems[sys].name}：惑星シールドを展開（${us.length ? us.map(u => u.name).join('・') : ground.map(g => g.name).join('・')}）`, {side, sys});
 }
 // A gate thrown up from the ground (a dish: C.gateFigures' gate), under the name of its source; over the middle of the battle unless it says where (x, z).
@@ -26668,6 +26668,11 @@ function skyShieldHold(w, sys, wall, us) {
   if (s.sys !== sys || !(s.n > 0) || s.state !== 'out' && s.state !== 'return' || s.lift) continue;const side = w.units.get(s.home)?.skySide ?? 1, hold = q => { if (q.skySide == null && skyShieldBeside(w, wall, q.pos)) return;C.planetShieldHold(wall, q, 0, C.GATE.marginM, q.vel, q === s ? side : s.skySide ?? side); };
   hold(s);for (const q of s.ind || []) if (q.pos) hold(q);
  }
+}
+// 2026-12-27 (user「惑星シールドは物理も防ぐ」) The rocks of an asteroid field: none reaches through the shield. One that would (put out there, or shoved into it by a ship) lies on it, on the side its middle is on; put out, or as the shield goes up, that is above.
+function skyShieldRocks(w, sys, up = true) {
+ const F = w._rocks?.get(sys), wall = F ? skyShieldWall(w, sys) : null;if (!wall) return;
+ for (const k of F.list) { if (k.gone || (up ? k.pos[1] - wall.y >= k.r : Math.abs(k.pos[1] - wall.y) >= k.r)) continue;Rocks.move(F, k, [k.pos[0], wall.y + (up || k.pos[1] >= wall.y ? k.r : -k.r), k.pos[2]]); }
 }
 // Before anybody looks: what was put out lower than the shield starts above it.
 function skyShieldClear(w) { for (const key of Object.keys(w.skyShields || {})) { const sys = +key, wall = skyShieldWall(w, sys);if (wall) skyShieldHold(w, sys, wall, systemUnits(w, sys)); } }
@@ -28381,7 +28386,7 @@ function rocksOf(w, sys) {
  if (!w.rockOpt || sys == null) return null;const all = w._rocks || (w._rocks = new Map());if (all.has(sys)) return all.get(sys);
  const scene = systemScene(w, sys), on = w.rockOpt.where === 'all' || rockRecord(scene.key);
  const free = on ? systemUnits(w, sys).map(u => ({pos: u.pos.slice(), r: Math.max(...C.hullHalf(u.p)) * Rocks.RULES.clear + 400})) : [];
- const F = on ? Rocks.field({seed: w.seed, key: String(scene.key ?? sys), density: w.rockOpt.density, free}) : null;all.set(sys, F);return F;
+ const F = on ? Rocks.field({seed: w.seed, key: String(scene.key ?? sys), density: w.rockOpt.density, free}) : null;all.set(sys, F);skyShieldRocks(w, sys);/* 2026-12-27 */return F;
 }
 // The room a hull needs beside a rock's own radius, moving along dir (unit; none: along its bow): its beam and height, and of its length what lies across the way.
 function rockPad(u, dir = null) { const h = C.hullHalf(u.p), along = dir ? dir[0] * Math.cos(u.yaw || 0) + dir[2] * Math.sin(u.yaw || 0) : 1;return Math.max(h[1], h[2]) * 1.15 + h[0] * (.15 + .9 * Math.sqrt(Math.max(0, 1 - along * along))) + 60; }
@@ -28689,7 +28694,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
  const contacts = C.hullCollide(us.filter(u => !u.warp&&!u.hyperBurst), {skip: (a, z) => a.towedBy === z.id || z.towedBy === a.id || dockingAt(w, a, z) || dockingAt(w, z, a)/* v28 a ship entering a hangar passes its host's hull at the mouth */, fixed: u => !!u.towedBy, joins: w.joins || (w.joins = {}), time: w.time, prev: u => C.hullSweepMark(u, w.time - dt, w.time) || start.get(u.id)/* w.time is advanced at the start of the tick (tick): the mark made after the last tick is w.time − dt *//* the flown ship from where the trial last marked it (app.js spaceSweepMark) */, dt});
  for (const u of us) { if (!u.hyperImpact || u.warp) continue;/* (kept until its own drop-out is over) */const f = byId.get(u.hyperImpact.by);delete u.hyperImpact;if (!f || !alive(f) || !alive(u) || f.warp) continue;/* 2026-12-04 out of hyperspace into a ship (deployGroup): the blow at HYPER_SPACE.impact, on both */const n = norm(sub(f.pos, u.pos)), c = {a: u, z: f, point: scale(add(u.pos, f.pos), .5), n: len(n) > 0 ? n : [Math.cos(u.yaw), 0, Math.sin(u.yaw)], vn: HYPER_SPACE.impact, ma: C.hullMass(u), mz: C.hullMass(f), hyper: true}, same = contacts.findIndex(q => q.a === u && q.z === f || q.a === f && q.z === u);if (same >= 0) { c.vn = Math.max(contacts[same].vn, c.vn);contacts.splice(same, 1); }C.hullRunInto(c, start.get(u.id)?.pos || u.pos, start.get(f.id)?.pos || f.pos, w.joins, w.time, start.get(u.id)?.velocity);contacts.push(c);/* one blow for the pair, not the push's and this one both */blog(w, sys, `${u.name}がハイパースペースから出たところで${f.name}と衝突`, u); }
  for (const c of contacts) { C.hullImpact(inc.get(c.a.id), c.a, c.z, c); C.hullImpact(inc.get(c.z.id), c.z, c.a, c); if (c.vn > C.HULL_HIT.min) { c.a.lastBump = c.z.lastBump = {t: w.time, point: c.point, vn: c.vn, a: c.a.id, z: c.z.id}; if (c.vn > 5 && !c.hyper && w.time - (c.a.bumpLog || -99) > 6) { c.a.bumpLog = w.time; blog(w, sys, `${c.a.name}と${c.z.name}が衝突（相対速度 ${Math.round(c.vn)} m/s）`, c.a); } } }
- if (field) for (const u of rockCollide(w, sys, field, us, start, inc, dt)) contacts.push({a: u, z: u, rock: true});/* 2026-12-27 (after the ships' own loop: a rock has no order, no log) */
+ if (field) { const struck = rockCollide(w, sys, field, us, start, inc, dt);for (const u of struck) contacts.push({a: u, z: u, rock: true});if (struck.length && w.skyShields) skyShieldRocks(w, sys, false); }/* 2026-12-27 (after the ships' own loop: a rock has no order, no log) */
  return contacts;
 }
 // v20 Out of battle, a system whose ships have somewhere to go (a move ordered, a formation
