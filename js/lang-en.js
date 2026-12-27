@@ -13289,3 +13289,42 @@ Object.assign(root.KS_EN.terms,{
  });
 })(typeof window!=='undefined'?window:globalThis);
 // </planned-vehicle-supplies-2026-12-27>
+// <parts-list-presets-2026-12-27> Entries of the parts list that are a part with its settings made (docs/parts-list-presets-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "追尾レーザー砲": "Tracking Laser Cannon",
+ "標的へ数度だけ向く。口径 0.12 m・砲身 3.5 m": "Turns a few degrees toward its target. Bore 0.12 m, barrel 3.5 m",
+ "反応炉つきビーム砲": "Reactor-Fed Beam Cannon",
+ "車内の反応炉と充電槽で撃つ。口径 0.6 m・砲身 40 m": "Fires from its vehicle's own reactor and cells. Bore 0.6 m, barrel 40 m",
+ "下に歩行兵器を逆さまに立てる構造物": "A structure that walkers stand under, upside down",
+ "合成レーザー砲": "Composite Laser Cannon",
+ "2門以上を1本の強い光線に束ねる。口径 0.12 m・砲身 1.9 m": "Two or more join into one strong beam. Bore 0.12 m, barrel 1.9 m",
+ "小型ビーム砲": "Light Beam Cannon",
+ "2秒照射・6秒冷却。口径 0.07 m・砲身 2.1 m": "Burns 2 s, cools 6 s. Bore 0.07 m, barrel 2.1 m",
+ "大型ビーム砲": "Heavy Beam Cannon",
+ "3秒照射・42秒冷却。口径 0.45 m・砲身 33.2 m": "Burns 3 s, cools 42 s. Bore 0.45 m, barrel 33.2 m",
+ "自走砲用ビーム砲": "Siege Beam Cannon",
+ "3秒照射・47秒冷却。口径 0.6 m・砲身 40 m": "Burns 3 s, cools 47 s. Bore 0.6 m, barrel 40 m",
+ "小口径レールキャノン": "Light Railcannon",
+ "実体弾。口径 0.2 m・砲身 7.6 m": "Solid slug. Bore 0.2 m, barrel 7.6 m",
+ "実体弾。口径 0.28 m・砲身 8 m": "Solid slug. Bore 0.28 m, barrel 8 m",
+ "長砲身レールキャノン": "Long-Barreled Railcannon",
+ "実体弾。口径 0.28 m・砲身 12.9 m": "Solid slug. Bore 0.28 m, barrel 12.9 m",
+ "大口径レールキャノン": "Heavy Railcannon",
+ "実体弾。口径 0.3 m・砲身 6.6 m": "Solid slug. Bore 0.3 m, barrel 6.6 m",
+ "充電区画 0.3 m³。口径 0.1 m・砲身 3.5 m": "Charging chamber 0.3 m³. Bore 0.1 m, barrel 3.5 m",
+ "小型旋回イオン砲": "Light Ion Turret",
+ "充電区画 0.1 m³。旋回砲塔": "Charging chamber 0.1 m³. Rotating turret",
+ "下に艦載機や歩行兵器を吊る構造物": "A structure that carries craft or walkers under it",
+ "円筒型爆弾倉": "Ring Bomb Bay",
+ "外壁の爆弾投下装置から落とし続ける": "Drops without a pause from the drop devices on the outer wall",
+ "撃ち方の細かい設定（照射の長さ、撃つ間隔、弾の重さ）は、設置した砲を選んで「撃ち方」で変えられます。": "To change how it fires (burn time, time between shots, slug mass), select the placed gun and open “How It Fires”."
+ });
+})(typeof window==="undefined"?globalThis:window);
+// <storage-box-height-2026-12-27> A zone's box that stands out of the ship (docs/storage-box-height-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "甲板の高さに伸ばすと船体の外へ出るので、置いたままの高さにしています。": "Raised to the decks' height it would stand out of the hull, so it keeps the height it was placed with.",
+ "区画の箱が船体の外へはみ出しています：{0}。はみ出した分は容積に入りません。箱を小さくするか、内側へ動かしてください。": "Zone boxes stand out of the hull: {0}. The part outside adds no room. Make the box smaller or move it inward."
+ });
+})(typeof window==="undefined"?globalThis:window);

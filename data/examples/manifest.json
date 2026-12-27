@@ -768,9 +768,9 @@
   },
   "gamma_transport": {
    "design": {
-    "sha256": "feb6fd06c9e7ef8a22d56481f6dd097ac2e50462f8b5dc937b99094a61f05525",
-    "jsonSha256": "9dc7faaf258cd116995824a0c9e4184687618eaab1e3eee782c9cc176102a64c",
-    "blueprintSha256": "d97db07109a4a14c7cf20d51d05a6b175cff03ef3c2fa827d3e49ffe2fb7026e"
+    "sha256": "75b652ac4f931677602af145e78cb7a0a894e26ef51dd2f8124993f75976ac48",
+    "jsonSha256": "a73f6af5c0acbf1f687d5965050ebea55b09d0c8a010a7b40530f168743245b1",
+    "blueprintSha256": "e9b4174e53294d6b4ba623d311a08115c539915acbc40e182fff1b9bb2b2b2e6"
    },
    "listing": {
     "name": "ガンマ級強襲輸送艇",
@@ -969,9 +969,9 @@
   },
   "jv7_shuttle": {
    "design": {
-    "sha256": "f98a6f3449f46480268d07d86b79766d492cdba3962e3f0e5380d0c71d40dd71",
-    "jsonSha256": "28bc093cbc0efbe7e3b1241aa87f9c7c82ba8358394e8bd8536040160db38b3c",
-    "blueprintSha256": "8d1a40a19c50280ebb2d536ef17ba2bb85010c21ca73702950c915b1f995c0c6"
+    "sha256": "47dd5281cf1b7f019bf9146c6cf0e843191b9fcc27d5d37a1e2f3341c0518f83",
+    "jsonSha256": "d4e1341040e7b39aa379ecd014767c69bae9f2afcc2b81e755a380d944e11c3b",
+    "blueprintSha256": "4b6db59e1ac5581c407fd8383f242bbb86a62a93cb1b3908e49466e4595f39e2"
    },
    "listing": {
     "name": "デルタ級JV-7シャトル",
@@ -986,9 +986,9 @@
   },
   "kappa_shuttle": {
    "design": {
-    "sha256": "00e8dc964e8fe19f696869a4dfdb81f333a3f8dce4a57bd2dcb6c2a986f958e5",
-    "jsonSha256": "2154d523f49a9c7bdeeb049ae4ad146aa58ff1547ee167f9a4a03b76071f39a8",
-    "blueprintSha256": "a78ea3d72389ac81ad0d971d337e2f230f8ec65b9efb28745de3d6a67d019d5d"
+    "sha256": "e87edb5bcf16ec1e5d4683b7738cce27d21604a6be7f6eb8ec7402b8761d36ea",
+    "jsonSha256": "650e037fd73d924dd7dcb43ada483f710b875d04dea8a14785b697d635a7beaf",
+    "blueprintSha256": "b71f2c02cbf68d0fe89723573caaf1f3318c4073741a043c805a28442e5111f6"
    },
    "listing": {
     "name": "カッパ級シャトル",
@@ -1003,9 +1003,9 @@
   },
   "laat_c_carrier": {
    "design": {
-    "sha256": "338eba227f629615134f4b597d7e8367bab0e8828ab4d289037db64d0764c742",
-    "jsonSha256": "8058659022d9a95635f39c8dc108b854007845de7b49c00995f3d0a6c976c9f3",
-    "blueprintSha256": "e5008f27a98c48430d6ed33ad4930bb9d8c2a6886114f6232c0a31f333b289d4"
+    "sha256": "8ac1d3f622c35a5fa4dcabe3888925031fafbaa5ca283828cda5e7b17c080e60",
+    "jsonSha256": "f4a15100e8788454873df32186a6f89aa2c84291c3f7ef792d521904c4ffd22e",
+    "blueprintSha256": "8b09522f453a4734c5fd9733ce02c9f60db9350032b41332f0f420511b05a1a1"
    },
    "listing": {
     "name": "LAAT/c 低空強襲輸送艇・車両型",
@@ -1020,9 +1020,9 @@
   },
   "laat_i_gunship": {
    "design": {
-    "sha256": "632c680e9d5092e036d05fbf3260fac9871c0b15f346218092d7c2a7970dc344",
-    "jsonSha256": "dacb4564328971c2862cbffa45bac5784e33e375bbcea363babb0edd8abdcdde",
-    "blueprintSha256": "6632302dc91d60ab0c5d56def902c79eb7037c0522867066156f719b67e84416"
+    "sha256": "fff46482ff794f454239924fd901376186aece64eba5538eb17aa1791b30a96f",
+    "jsonSha256": "ea7c3671a7085a48eada6cb68b2d0c11fd32b9966c5c9583667a7cdd0907db0d",
+    "blueprintSha256": "785e1f2b12b135a206ede10fe561c3473f8e03fc1346e3d8aa2bdf023ba5fa5d"
    },
    "listing": {
     "name": "LAAT/i 低空強襲輸送艇",
@@ -1037,9 +1037,9 @@
   },
   "laav_i": {
    "design": {
-    "sha256": "70ff845f7c6035c9318e1c54fc17153c718f436abeee3a4966cfe046c86534dd",
-    "jsonSha256": "fd1ed104b0f1985d9da0528d0b459c511b64db896d48dad47fb5c470cf7c9049",
-    "blueprintSha256": "51d51b02b32ab017d48787cf1bcb2d41ea74688af8fac52c4ea5e625b6828dba"
+    "sha256": "03a9170f239642c545608ffc9ac83a8e2b22ecc72096e6cf3c8605b868014a1f",
+    "jsonSha256": "fd98ebaac2d8989b0a8382384756be874a8497f92e10f3b15058e371aaad372f",
+    "blueprintSha256": "c82da1066c40d46f1ef5b344794417143a48b279d28cc2a21accebea0ce07dd6"
    },
    "listing": {
     "name": "LAAV/i 軽大気圏強襲艇",
@@ -1054,9 +1054,9 @@
   },
   "lambda_shuttle": {
    "design": {
-    "sha256": "00e571805fd8787abadd0ee3a43b4d516469940fb489766a8235c5ff3a06178c",
-    "jsonSha256": "e78dd36d7a8718591c70e6285a525e910c821ed7ab14479f2bfb13a1257a0f9c",
-    "blueprintSha256": "14c41734c73c5964f05ff0cc62277a828dd329de0380447cd165eda4065775d6"
+    "sha256": "a88dc23ad968cb7e041b97251858aec1574f5cc3879b4c058aa5d139392f33c5",
+    "jsonSha256": "1af392df01cbcb9406fbdfb57d1b244f1171060d899df087d0e62920e4dd8c85",
+    "blueprintSha256": "b2bc5c68d0159a2ca6b806a2546bbd7550684b6936eeb766ec70cce01fb04b3c"
    },
    "listing": {
     "name": "ラムダ級T-4aシャトル",
@@ -1157,9 +1157,9 @@
   },
   "nu_shuttle": {
    "design": {
-    "sha256": "74720780e44f2ff7ddb13ad99c88ecd85abbf61d814f5abfc62cf355aec8ee1d",
-    "jsonSha256": "31e7b94a679379415bf7a543818448082eee72381532ac2934d297f0c98046c2",
-    "blueprintSha256": "dc041b7882494780b82ae8e3c680c2a05588674921f175a1dd9b66455c991c34"
+    "sha256": "a80e64c782bd1f3c636c8cbb2a44eb9bcf736a898b1b7d9e6373abd1f5cf9728",
+    "jsonSha256": "eab894c23c306041c6ded437041c9ab673ecf04dfa5e46fe0ac53585f2ee28ab",
+    "blueprintSha256": "873ab6cc1efcba1455da10009dd071baed670f39dd94e1e0121cf69f9723867e"
    },
    "listing": {
     "name": "ニュー級攻撃シャトル",
@@ -1259,9 +1259,9 @@
   },
   "rho_shuttle": {
    "design": {
-    "sha256": "ec17b2540ad32a2f8ca55ffe629df22eabda315dba2a37a6d2eaa49f685e9c70",
-    "jsonSha256": "371a565ea78c45401fce17807d965432d03e90a0f31b63806a793621bd1f5c15",
-    "blueprintSha256": "e096a62a83553b0dc8442864300208e2b178d5ef8a6ec27b851bd8cbfb1da75a"
+    "sha256": "d133bf158348b2a9cc3f4323ddfac0fab0cf5ec77875a4995f4ac6663260cd52",
+    "jsonSha256": "2aa8b1725214d8c2eab119c58565afeeb1b56b008b280e4cf546d470cb50414b",
+    "blueprintSha256": "c46c9c1a4608ca13dcc935b51c14df6e084e868482fbfb87cacf0c93a9cf7700"
    },
    "listing": {
     "name": "ロー級輸送シャトル",
@@ -1342,9 +1342,9 @@
   },
   "sentinel_lander": {
    "design": {
-    "sha256": "f3289cb80c7c10942eef34129122c8172aa0cc0d0b97a8c79b3093420cb01ed2",
-    "jsonSha256": "45d7d68acc995ca409ea142be6092bc33169b1a4bcd2ad7f702282c70a83f4a0",
-    "blueprintSha256": "097ee99b3546183b19bea91a4460c0640a88f7583fecf54061b88c16f4491652"
+    "sha256": "d16124f5c95efa3114aa83f20da95a00627354acf8aaf8a56306ffeb6d651cd3",
+    "jsonSha256": "0f057326892301b2b3c11fc65f384e3c116f28539646af51b3c000cac94d8bfc",
+    "blueprintSha256": "f9c342089cad79843e29bc01563dae7289a018ba3f3db1b1dda188e403f8d43a"
    },
    "listing": {
     "name": "センチネル級上陸艇",
