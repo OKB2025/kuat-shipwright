@@ -363,7 +363,7 @@ const COST_LIST=Object.freeze({hull:0.6,armor:30}),COST_SCALE=0.7705653,COST_HUL
 /* 25 (2026-12-05, phase B): seats add to the crew a price counts; laser yields changed */
 const COST_MODEL=Object.freeze({version:25,scale:COST_SCALE,hullArmor:COST_HULL_ARMOR,hull:COST_LIST.hull*COST_SCALE*COST_HULL_ARMOR,armor:COST_LIST.armor*COST_SCALE*COST_HULL_ARMOR,wingInstall:1800,wingArea:18});
 const costRate=k=>COST_MODEL.scale*(k==='hull'||k==='armor'?COST_MODEL.hullArmor:1);
-const COST_INSTALL=Object.freeze({gen:18000,aux:6000,engine:7500,hyper:18438,shield:12000,localShield:4000,localField:4000,fuel:2000,battery:2500,powerBus:2500,inertial:7000,integrity:4000,repulsor:3500,sensor:3000,scanner:4000,firecontrol:6000+4500/* 2026-12-07 #89: the fire-control device's and the navigation computer's, summed */,cockpit:6000,astromech:6000,droidbrain:5000,automation:6000,command:8000,lifeSupport:2500,ejectSeat:1500,navComputer:4500,targetComputer:4000,maneuver:3000,laserGas:2000,landingGear:2500,habitat:2000});
+const COST_INSTALL=Object.freeze({gen:18000,aux:6000,engine:7500,hyper:18438,shield:12000,localShield:4000,localField:4000,fuel:2000,battery:2500,powerBus:2500,inertial:7000,integrity:4000,repulsor:3500,sensor:3000,scanner:4000,firecontrol:6000+4500/* 2026-12-07 #89: the fire-control device's and the navigation computer's, summed */,cockpit:6000,astromech:6000,droidbrain:5000,automation:6000,command:8000,lifeSupport:2500,ejectSeat:1500,navComputer:4500,targetComputer:4000,maneuver:3000,laserGas:2000,landingGear:2500,habitat:2000,gravityWell:15000,gravityWellNew:24000});
 const COST_MOUNT_INSTALL=Object.freeze({claser:3500,claserL:3000,claserH:5000,cion:4500,cturret:4500,ctorp:5500,cmsl:4000,cbomb:3500,cpylon:1250,cdrop:800,weapon:750,command:1500});
 // partListCost is the list price; partBuildCost the price charged (surface cells keep list prices in their rows).
 function partBuildCost(p,volume){return partListCost(p,volume)*costRate(costCategory(p?.k));}
@@ -694,6 +694,7 @@ function partCrewBase(ship,p,engineSeen){
  else if(k==='engine'){role='engineering';base=machineryCrewBase(prof,V);const spec=resolveEngineSpec(p,ship),key=spec?.machineryId??('p'+p.id);if(spec?.valid&&!(engineSeen&&engineSeen.has(key))){engineSeen?.add(key);transferW=spec.ratedInputW||0;}}
  else if(k==='hyper'){role='engineering';base=machineryCrewBase(prof,V);transferW=hyperCapacity(p)*HYPER_CREW_W_M3;}
  else if(k==='shield'){role='engineering';base=machineryCrewBase(prof,V);}
+ else if(gravityWellKind(k)){role='engineering';base=machineryCrewBase(prof,V);transferW=gravityWellPowerW(p,V);}
  else if(k==='hdis'){role='engineering';transferW=dissipatorCap(p);}
  else if(k==='fuel'){role='tanks';const shell=V*(TANK_SHELL_DENS.fuel||0);base=Math.max(0,V*d.dens-shell)*tankCompression(p)*prof.tankPerT;}
  else if(k==='hangar'){role='deckCrew';base=isTroopDeck(p)?0/* 2026-12-16 #116 a troop deck launches no craft: no deck crew, as the troop cabin had none */:(deckFloor(p)?.area||0)*prof.deckPerM2;}
@@ -1085,11 +1086,22 @@ function inEnv(ship, p, skip) {
   return false;
 }
 
+// 2026-12-27 A design's gravity well: what its projectors in use make together. Each part's own row is for its card.
+function gravityWellReach(volumeM3,k=1,kind='gravityWell'){return volumeM3>0&&k>0?Math.sqrt(GRAVITY_WELL.gmPerM3*(gravityWellKind(kind)?.gm??1)*volumeM3*k/TRAFFIC_CONTROL.jumpGravityMps2):0;}
+// The projectors there are, by part kind: gm and power against the first one's, both by the cubic metre. null: not a projector.
+function gravityWellKind(k){return Object.hasOwn(GRAVITY_WELL.kinds,k)?GRAVITY_WELL.kinds[k]:null;}
+// A projector's working volume counted in the first kind's cubic metres, and the power it takes (W).
+const gravityWellVolume=(p,V=partVolume(p))=>V*(gravityWellKind(p?.k)?.gm??0),gravityWellPowerW=(p,V=partVolume(p))=>V*(gravityWellKind(p?.k)?.power??0)*GRAVITY_WELL.powerWPerM3;
+function gravityWellFigures(ship,info=null){
+ const parts=(ship?.parts||[]).filter(p=>!!gravityWellKind(p.k)&&!p.surfaceUnplaced&&!info?.[p.id]?.overlap&&!info?.[p.id]?.detached&&partVolume(p)>0);if(!parts.length)return null;
+ const volumeM3=parts.reduce((n,p)=>n+partVolume(p),0),powerW=parts.reduce((n,p)=>n+gravityWellPowerW(p),0),work=parts.reduce((n,p)=>n+gravityWellVolume(p),0);
+ return {n:parts.length,volumeM3,powerW,heatW:powerW*GRAVITY_WELL.wasteShare,radiusM:gravityWellReach(work)};
+}
 // ---------- part geometry helpers ----------
 // 2026-12-05 (user「反応炉は球体と円筒ではなくカプセル型で」): a reactor is a capsule — a cylinder of diameter d with a half
 // sphere on each end, `length` from tip to tip along `dir`. With no length, or a length of its diameter, it is the sphere it
 // was, so a saved design keeps its shape, volume and figures.
-const CAPSULE_KINDS = new Set(['gen', 'fuel'/* 2026-12-08 #90 (user「ハイパーマター貯蔵庫も反応炉と同じカプセル型に」) */]), CAPSULE_DEFAULT_RATIO = 1.5;
+const CAPSULE_KINDS = new Set(['gen', 'fuel'/* 2026-12-08 #90 (user「ハイパーマター貯蔵庫も反応炉と同じカプセル型に」) */, 'gravityWell','gravityWellNew'/* 2026-12-27 a globe, or one drawn out */]), CAPSULE_DEFAULT_RATIO = 1.5;
 // 2026-12-08 #90 (user「ハイパーマター貯蔵庫も反応炉と同じカプセル型に。電力を使い圧縮する機能を有する。圧縮すると熱が発生する。ローソン条件を
 // 満たすと反応炉になってしまう」; asked: the compression is fixed in the design (「設計で固定」), holding it draws power all the time, more at a
 // higher compression, and that power is heat (「保持に常時使う」); the Lawson criterion is a ceiling the setting stops short of, a setting
@@ -2673,7 +2685,9 @@ function baseComputeStats(ship,options={}) {let structuralRecordOut=null;
   const runningGear={wheel:0,actuator:0};for(const p of ship.parts)if(isGearPart(p)&&!p.surfaceUnplaced&&!placementDisconnects(p)&&!invalid.has(p.id)&&!detached.has(p.id))runningGear[p.k]++;const walk=runningGear.actuator>0&&isVehicle(ship)?walkFigures(ship):null;/* 2026-12-24: how a vehicle walks on its legs. It does so when no nozzle drives it: the screens and the trial ask that of its profile, by one rule (trialDriven) */
   const roll=runningGear.wheel>0&&!walk?.legs?rollFigures(ship):null;/* 2026-12-26 on wheels, by the same rule */
   const [xmin,ymin,zmin,xmax,ymax,zmax]=physicalBounds;
+  const gravityWell=gravityWellFigures(ship,info);
   const S = {
+    ...(gravityWell?{gravityWell}:{})/* 2026-12-27 */,
     volume, area, VS: area > 0 ? volume / area : 0, hullVolume: ship.hull.assembly?volume:g.volume, hullArea: ship.hull.assembly?area:g.area,
     mass: M, plannedLoadT, structureMassFactor: SM, framingMass, armorMass: armHull + armCit + plateM + partitionArmor.mass + reactorWall.mass + armSolid, ...(solidArmor.length?{solidArmor}:{})/* #211 the bodies that are armor themselves: {id, dens, area, volume, mass, faces: thickness by face} */, armorVolume: surfaceArmor.volume + ship.armor.cit*citArea + reactorWall.volume/* #170 the plating's own volume, which comes out of the interior (layoutStats) */, partitionArmorVolume: partitionArmor.volume, partitionArmorMass: partitionArmor.mass, citBox: citBox&&citBox.map(v=>+v.toFixed(3)), citArea, reactorWallMass: reactorWall.mass, reactorWallVolume: reactorWall.volume, reactorWall: reactorWall.rows, partitionArmor: partitionArmor.rows.map(r=>({id:r.id,axis:r.axis,at:r.at,area:r.area,t:r.t,dens:r.dens,mass:r.mass,...(r.open?{open:r.open}:{})})), ...(citWalls.some(w=>w.open.length||w.part)?{citWalls}:{}), ...(surfaceArmor.open?{skinOpen:surfaceArmor.open}:{})/* #210 what stands across the plates: with these the areas, volumes and masses here are already less by the openings */, dims: [xmax-xmin,zmax-zmin,ymax-ymin], bounds:physicalBounds, ybox: [ymin, ymax], hullLen:xmax-xmin,
     skin: {x0: skin.x0, x1: skin.x1, n: skin.n, a: Array.from(skin.a, v => Math.round(v)), t: Array.from(skin.t, v => Math.round(v * 10) / 10)},
@@ -3120,6 +3134,22 @@ function obsoleteStandIn(p,oldName){const q={...p,k:OBSOLETE_PART},d=Number.isFi
  if(!q.label||q.label===oldName)q.label=oldName?`廃止部品（旧：${oldName}）`:'廃止部品';return q;}
 // 2026-11-24 (user「今の艦艇に搭載してるリパルサーリフトを『重力制御装置』」): the ship's lift is its gravity control. The saved key stays 'repulsor'.
 addComp('repulsor','重力制御装置','cyl',0.35,[112,199,202],'support','艦内に1Gを合成し、艦を重力に抗して支える重力制御装置。支えられる質量は容積で決まり、艦の質量ぶんを積みます。浮揚と接地の支持能力、給電をそれぞれ点検します。',{def:40});
+// 2026-12-27 The gravity well projector (user 2026-11-20, docs/handoff-2026-11-20/README.md §5; docs/interdictor-2026-12-27.md): a part any design may
+// carry (user 2026-12-27「武装やパーツは全てそのように作って」). It imitates the gravity of a body, and the safety of a hyperdrive that reads it cuts the
+// drive out: no ship enters hyperspace within its reach, and one that comes by falls out of it there. Nothing is really pulled.
+// What it imitates is a mass in proportion to the volume at work and the power it gets (gmPerM3: G × mass, m³/s², of a cubic metre), so its reach — out
+// to the same 0.7 m/s² as a body's jump-exclusion zone — goes as the square root of the volume. ★ All the figures are ours; no source gives any:
+// - four globes of 40 m radius drawn out to 90 m (1.27 million m³) reach 5,000 km, as a body of 2.6e23 kg would (3.6 of our moon);
+// - powerWPerM3: those four take 3.8e23 W while they run, about half of what a 600 m cruiser's reactors give; wasteShare of it stays aboard as heat, as a beam's;
+// - kinds: the latest generation (user 2026-12-27「最新世代型のインターディクター装置を内蔵したインペリアルII」; the Mon Mothma and the Elegos A'Kla of 27 ABY had projectors that were lighter,
+//   took less power and did without the globes; no source gives how much less): three times the mass a cubic metre for half as much again of the power;
+// - riseS, fallS: from nothing to full strength and back; minFed: with less than this share of its power it cannot be held;
+// - castK: the well is laid at a point up to this × its reach from the ship. The point then stays where it is (user 2026-11-24「重力の起点自体は空間から一定時間
+//   動かせない」): the ship may leave it by as much, and to lay it elsewhere the well has to fall first;
+// - torpedo*: a ship's long torpedo follows mass. In a well it loses its target until it is within torpedoM of it, and flies for where that was heading.
+const GRAVITY_WELL=Object.freeze({version:1,gmPerM3:1.375e7,powerWPerM3:3e17,kinds:Object.freeze({gravityWell:Object.freeze({gm:1,power:1}),gravityWellNew:Object.freeze({gm:3,power:1.5})}),wasteShare:.05,riseS:60,fallS:10,minFed:.5,spareShare:.9,castK:1,torpedoM:5000,least:.02,modes:Object.freeze(['auto','on','off'])});
+addComp('gravityWell','重力井戸発生装置','sphere',1,[126,118,214],'support','天体の重力をまねた重力井戸を作り、範囲にいる艦のハイパードライブを働かなくする装置（球かカプセル）。範囲は容積の平方根で広がり、働いている間だけ大きな電力を使います。敵も味方も範囲の中ではジャンプできません。',{def:40,crit:true,cost:8});
+addComp('gravityWellNew','最新世代型 重力井戸発生装置','sphere',.6,[150,138,232],'support','効率を高めた新しい世代の重力井戸発生装置（球かカプセル）。同じ範囲を1/3の容積と半分の電力で作れるので、球を外に出さず船体の中に収められます。ヴォング戦争の頃の新共和国の艦が積みました。敵も味方も範囲の中ではジャンプできません。',{def:30,crit:true,cost:16});
 addComp('service','航空整備・補給区画','cube',0.1,[79,140,162],'air','航空機の整備・補給能力を確保します。格納庫とは別に空間を使います。',{def:60});
 PARTS.service.catalogHidden=PARTS.service.retired=true;/* 2026-12-05 merged into the hangar (migrateConsolidatedParts) */
 // 2026-12-05 (user「区画と同じパーツは削除で。ハッチを作る機能として格納区画のパーツは残す」): the cargo hold and the heat converter are no
@@ -11797,7 +11827,7 @@ function powerDomainWatts(u,id,physicalOnly=false){
  if(!physicalOnly&&u.gridState?.domains?.[id]?.trip>0)return 0;if(!sources.length)return Math.max(0,d.P||0);
  return sources.reduce((a,s)=>a+s.P*(s.moduleIndex>=0?Math.max(0,u.mods?.[s.moduleIndex]??1)*reactorFeedK(u,mods[s.moduleIndex]):1)*(physicalOnly||!(u.gridState?.local?.[s.moduleIndex]>0)?1:0),0);
 }
-const POWER_CUT_KINDS=['weapon','shield','engine','superweapon'],POWER_FREE_KINDS=['reactor','hull','quarters','other'];
+const POWER_CUT_KINDS=['weapon','shield','engine','superweapon','well'],POWER_FREE_KINDS=['reactor','hull','quarters','other'];
 function powerFactor(u,kind,moduleIndex){
  if(!u||u.dead||u.ht?.online===false)return 0;kind={weapons:'weapon',shields:'shield',engines:'engine'}[kind]||kind;
  const g=u.p?.grid;if(g&&!(g.P>0))return 0;const st=u.gridState,mods=u.p?.modules||[],ds=g?.domains||[];
@@ -11960,12 +11990,43 @@ function pendingLedgerJ(h){if(!h)return 0;let J=0;for(const v of Object.values(h
 // grid.fixed) is drawn in proportion to the turn asked of the ship in the last movement step (u.turnUse, 0-1) and not at all
 // while it holds its heading. A unit no movement step has touched (a design figure, a static analysis) keeps the whole draw.
 function attitudeIdleW(u,g){const A=Math.max(0,g?.attitude||0);if(!(A>0)||!Number.isFinite(A))return 0;const use=u&&(u.out||u.dead)?0/* a ship out of the fight turns nothing */:u?.turnUse??1;return A*(1-(Number.isFinite(use)?clamp(use,0,1):1));}
-function gridHotelW(u,g){return Math.max(0,(g?.fixed||0)-(g?.cooling||0)-attitudeIdleW(u,g));}
+function gridHotelW(u,g){return Math.max(0,(g?.fixed||0)-(g?.cooling||0)-attitudeIdleW(u,g))+wellAskW(u);}
 // 2026-12-26 (user「空戦はエネルギー的に優位になる」): what the manoeuvring thrusters draw leaves with their jets as the main engines' power does; the engines' share of it stays aboard as heat (HEAT.waste.engine). It was counted as the
 // services' draw is, all of it heat: a fighter in a turn made up to 1.9 times the heat its converters take away, and its heat control cut its engines to a tenth. Out: what of the fixed load is no heat aboard (W).
 // How much of their force the manoeuvring thrusters have (0 to 1): the share of their own power that they get. The heat control holds the engines back, not them. 0 for a design without that load, for a ship out of action, and before any power step.
 function attitudeFed(u){const A=u?.p?.grid?.attitude,k=u?.pw?.fixedFed;return A>0&&Number.isFinite(A)&&Number.isFinite(k)&&inertiaControlLive(u)/* a ship without a working engine does not turn, as before */?clamp(k,0,1):0;}
-function attitudeJetW(u,g){const A=Math.max(0,g?.attitude||0);return A>0&&Number.isFinite(A)?Math.min(gridHotelW(u,g),A-attitudeIdleW(u,g))*Math.max(0,HEAT.waste.hotel-HEAT.waste.engine):0;}
+function attitudeJetW(u,g){const A=Math.max(0,g?.attitude||0);return (A>0&&Number.isFinite(A)?Math.min(gridHotelW(u,g)-wellAskW(u),A-attitudeIdleW(u,g))*Math.max(0,HEAT.waste.hotel-HEAT.waste.engine):0);}
+// ---------- 2026-12-27 the gravity well of a ship (GRAVITY_WELL) ----------
+// u.well = {k: its strength (0 to 1 of what the whole projectors make at full power), askW: the power asked for in this step, at: the point it is laid at
+// (it stays there while the well stands)}. The power is a fixed load that is there only while the well is wanted, so no figure of the design counts it.
+function wellAskW(u){const W=u?.well?.askW;return W>0&&!u.dead&&!u.out?W:0;}
+function wellModuleRows(u){const mods=u?.p?.modules||[],out=[];for(let i=0;i<mods.length;i++)if(mods[i]?.k==='well'&&!mods[i].off/* one the design does not count (overlapping, unattached) */)out.push(i);return out;}
+// What the wells' projectors of a step's grants got (W).
+function wellGrantW(granted,accepted=null){let n=0;if(granted)for(const id in granted)if(id.startsWith('fixed:well:'))n+=Math.max(0,granted[id]||0)*(accepted?.[id]??1);return n;}
+// What a projector counts for among its ship's: the power it takes (its volume where that is not known).
+const wellWeight=m=>Math.max(0,m?.feedW||m?.size||0);
+// The share of the projectors that works, whole and connected.
+function wellWorkK(u){if(!(u?.p?.gravityWell?.powerW>0)||u.dead||u.out)return 0;let n=0,ok=0;for(const i of wellModuleRows(u)){const V=wellWeight(u.p.modules[i]);n+=V;ok+=V*clamp(u.mods?.[i]??1,0,1)*powerFactor(u,'well',i);}return n>0?ok/n:0;}
+function wellMode(u){const m=u?.order?.well;return m==='on'||m==='off'?m:'auto';}
+// How far a ship's well reaches now (m), and at full strength.
+function wellRadius(u){const k=u?.well?.k;return k>=GRAVITY_WELL.least&&u.well.at?(u.p?.gravityWell?.radiusM||0)*Math.sqrt(k):0;}
+function wellReach(u){return (u?.p?.gravityWell?.radiusM||0)*Math.sqrt(wellWorkK(u));}
+// The well as a source of the jump-exclusion zone (scene.wells): a body of 9.8 m/s² whose zone is the well's reach.
+function wellSource(u){const R=wellRadius(u);return R>0?{id:u.id,side:u.side,center:u.well.at.slice(),radius:R/Math.sqrt(GRAVITY.g0/TRAFFIC_CONTROL.jumpGravityMps2),g0:GRAVITY.g0}:null;}
+// One step, before the step's power is shared out. on: it is wanted; at: where to lay it (used only as it begins to rise). What the plant gave in the
+// last step is what it stands on; it asks for no more than spareShare of what the services and the cooling leave, less as the heat control eases the ship off,
+// and lets go where that is under minFed of its need. Returns whether it stands.
+function wellStep(u,dt,{on=false,at=null}={}){
+ const F=u?.p?.gravityWell;if(!(F?.powerW>0)){if(u?.well)delete u.well;return false;}
+ const w=u.well||(u.well={k:0,askW:0,at:null}),work=wellWorkK(u),rated=F.powerW*work,g=u.p.grid||{};
+ const got=u.propulsion?.power?.granted,fed=rated>0&&w.askW>0&&got?clamp(wellModuleRows(u).reduce((n,i)=>n+Math.max(0,got['fixed:well:'+i]||0),0)/rated,0,1):0,plant=Math.max(0,Number.isFinite(u.pw?.P)&&u.pw.P>0?u.pw.P:g.P||0),services=Math.max(0,(g.fixed||0)-attitudeIdleW(u,g))+Math.max(0,(u.pw?.cooling||0)-(g.cooling||0)),
+  spare=plant*GRAVITY_WELL.spareShare-services,ask=on&&rated>0?Math.min(rated,spare)*clamp(u.heatGov?.weapon??1,0,1):0;
+ w.askW=ask>=GRAVITY_WELL.minFed*rated&&ask>0?ask:0;w.short=on&&rated>0&&!(w.askW>0);
+ const goal=on&&fed>=GRAVITY_WELL.minFed?work*fed:0,step=Math.max(0,dt||0);
+ if(w.k<goal)w.k=Math.min(goal,w.k+step/GRAVITY_WELL.riseS);else if(w.k>goal)w.k=Math.max(goal,w.k-step/GRAVITY_WELL.fallS);
+ if(!(w.k>0))w.at=on&&Array.isArray(at)?at.slice():null;else if(!w.at&&Array.isArray(at))w.at=at.slice();
+ return wellRadius(u)>0;
+}
 function coolingDemandW(u,H,want){
  const dis=H?.dis||[],src=H?.src||[];if(!dis.some(d=>d.power>0&&d.cap>0))return u&&(u._coolingDemandW=dis.map(()=>0)),dis.map(()=>0);
  if(!want&&Array.isArray(u?._coolingDemandW)&&u._coolingDemandW.length===dis.length)return u._coolingDemandW.slice();
@@ -11983,10 +12044,10 @@ function coolingDemandW(u,H,want){
  const out=dis.map((d,j)=>d.power>0&&d.cap>0?Math.min(d.power,used[j]*d.power/d.cap*HEAT.coolingHeadroom):0);if(u)u._coolingDemandW=out;return out.slice();
 }
 // The fixed load a ship with no rated converter heats by (tests read it).
-function coolingPowerReserveFixed(u,g){return Math.max(0,(g?.fixed||0)-attitudeIdleW(u,g));}
+function coolingPowerReserveFixed(u,g){return Math.max(0,(g?.fixed||0)-attitudeIdleW(u,g))+wellAskW(u);}
 function coolingPowerReserve(u,got,g,dt,supplyW=g?.P||0){
  const rated=coolingDemandW(u,heatProfile(u?.p)).reduce((n,W)=>n+W,0);if(!u||!(rated>0)){if(u?.ht?.cooling){u.ht.cooling.stepW=0;u.ht.cooling.stepByNodeW=null;}/* nothing reserved this step (physics review 2026-12-11) */return {fixed:coolingPowerReserveFixed(u,g)/* 2026-12-05 regression review: a ship with no converter heats by the load it draws too */,reserved:0,draw:0,sourceDraw:0};}
- const fixed=got.fixedGranted??gridHotelW(u,g),reserved=got.coolingGranted??Math.min(rated,Math.max(0,Math.min(Math.max(0,(g.fixed||0)-attitudeIdleW(u,g)),got.draw||0)-fixed)),h=heatOf(u),c=h?(h.cooling||(h.cooling={reserveJ:0,reservedJ:0,inputJ:0,sourceInputJ:0,heatJ:0,feedLossJ:0,reactorWasteJ:0,handledJ:0,lastDraw:0,lastSourceDraw:0})):null;
+ const fixed=got.fixedGranted??gridHotelW(u,g),reserved=got.coolingGranted??Math.min(rated,Math.max(0,Math.min(Math.max(0,(g.fixed||0)-attitudeIdleW(u,g))+wellAskW(u),got.draw||0)-fixed)),h=heatOf(u),c=h?(h.cooling||(h.cooling={reserveJ:0,reservedJ:0,inputJ:0,sourceInputJ:0,heatJ:0,feedLossJ:0,reactorWasteJ:0,handledJ:0,lastDraw:0,lastSourceDraw:0})):null;
  const seconds=Math.max(0,dt||0),sourceReserved=got.coolingInputs?.length?got.coolingInputs.reduce((n,q)=>n+(q.sourceInputs?Object.values(q.sourceInputs).reduce((sum,W)=>sum+Math.max(0,W),0):Math.max(0,q.W||0)),0):reserved;
  // The allocator reserves received electricity and the larger source draw.
  // Neither the source conversion loss nor the feed loss exists until used.
@@ -12402,7 +12463,9 @@ function shipPowerLoads(u,want={}){
   // services' common row ('hotel', where the thrusters are counted), and from the other rows only if that row is too small.
   const full=Math.max(0,(g.fixed||0)-(g.cooling||0)),first=loads.length;add('fixed',full,g.fixedLoads||[]);let idle=Math.min(full,attitudeIdleW(u,g));
   if(idle>0){const mine=loads.slice(first),common=mine.find(l=>l.id==='fixed:hotel'||l.id==='fixed');if(common){const cut=Math.min(idle,common.requestedInputW);common.requestedInputW-=cut;idle-=cut;}
-   if(idle>1e-9){const rest=mine.reduce((n,l)=>n+l.requestedInputW,0),k=rest>0?Math.max(0,1-idle/rest):0;for(const l of mine)l.requestedInputW*=k;}}}add('cooling',cooling,coolingRows);add('shields',Math.max(0,want.shields||0),rows('shield'));if(Array.isArray(want.weaponLoads))for(const row of want.weaponLoads)loads.push({...row,kind:'weapons'});else add('weapons',Math.max(0,want.weapons||0),rows('weapon'));return loads;
+   if(idle>1e-9){const rest=mine.reduce((n,l)=>n+l.requestedInputW,0),k=rest>0?Math.max(0,1-idle/rest):0;for(const l of mine)l.requestedInputW*=k;}}}
+ {const W=wellAskW(u);if(W>0)add('fixed',W,wellModuleRows(u).map(i=>({id:'well:'+i,port:mods[i].port||(mods[i].part!=null?'p'+mods[i].part:null),domain:mods[i].domain||'main',weight:wellWeight(mods[i])*clamp(u.mods?.[i]??1,0,1)*powerFactor(u,'well',i)})));}/* 2026-12-27 a standing gravity well */
+ add('cooling',cooling,coolingRows);add('shields',Math.max(0,want.shields||0),rows('shield'));if(Array.isArray(want.weaponLoads))for(const row of want.weaponLoads)loads.push({...row,kind:'weapons'});else add('weapons',Math.max(0,want.weapons||0),rows('weapon'));return loads;
 }
 function attachShipPowerProfile(out,ship,S){
  if(ship?.surfaces&&!ship._surfaceWorking&&!ship._surfaceCompiling)ship=surfaceWorkingShip(ship);
@@ -12477,7 +12540,7 @@ function shipCombatPowerDemand(u,want={},dt=0){
   weaponLoads=[...byModule.values()];let totalRequest=weaponLoads.reduce((n,l)=>n+l.requestedInputW,0);
   // The budget the guns can really have: the plant after the hotel load, the cooling and the shields asked for this step (the allocator shares
   // what is left among all weapon loads alike, so a request beyond it would not keep the tiers; physics review 2026-11-29).
-  const plantLeft=Math.max(0,positive(u.pw?.P??g.P)-Math.max(0,positive(g.fixed)-attitudeIdleW(u,g))-positive(shields)),fedTotal=fedRows.reduce((n,r)=>n+r.w,0),extra=fedTotal>0&&Number.isFinite(weapons)?Math.max(0,Math.min(weapons,plantLeft)-totalRequest):0;
+  const plantLeft=Math.max(0,positive(u.pw?.P??g.P)-Math.max(0,positive(g.fixed)-attitudeIdleW(u,g))-wellAskW(u)-positive(shields)),fedTotal=fedRows.reduce((n,r)=>n+r.w,0),extra=fedTotal>0&&Number.isFinite(weapons)?Math.max(0,Math.min(weapons,plantLeft)-totalRequest):0;
   // Stage 2 (user「射撃管制で射撃を行うときは管制してる砲が最優先で配分される」): the guns under fire control are served first, up to their rated power, then the
   // guns firing by eye (since 2026-12-25 the trench rows), up to theirs; what is left goes to all of them by the input of a volley (the turrets take the excess as heat).
   if(extra>0){let left=extra;const give=(r,W)=>{const load=byModule.get('weapons:'+r.module);if(load&&W>0){load.requestedInputW+=W;left-=W;}};
@@ -12512,7 +12575,7 @@ function allocateShipPower(u,s={},want={},dt=0,mode='balanced'){
  const power=propulsion.power,P=power.P,coolingLoads=otherLoads.filter(l=>l.kind==='cooling'),feedLosses=new Map(coolingLoads.map(l=>[l.id,[]]));
  for(const loss of power.edgeLosses||[])for(const id in loss.byConsumer){const heatW=loss.byConsumer[id],rows=heatW>0?feedLosses.get(id):null;if(rows)rows.push({routeId:loss.routeId,heatW});}
  const got={engines:power.engines,shields:power.shields,weapons:power.weapons,draw:power.draw,load:power.load,fixedGranted:power.fixed,coolingGranted:power.cooling,coolingInputs:coolingLoads.map(l=>({id:l.port||l.id,W:power.granted[l.id]||0,sourceInputs:(power.sourceFunding||power.funding)[l.id],feedLosses:feedLosses.get(l.id)})),propulsion,domains:power.domains};
- const cooling=coolingPowerReserve(u,got,g,dt,P);propulsion.motionScale=Number.isFinite(want.motionScale)&&want.motionScale>0?want.motionScale:FLEET_RULES.accelScale;propulsion.throttleAsked=Math.max(0,want.throttle??u.maneuver??0);u.propulsion=propulsion;u.engF=propulsion.outputRatio;u.shF=g.Ds>0?got.shields/(g.Ds*Math.max(1e-30,s.shield??1)):0;u.load=P>0?(got.draw+(cooling.sourceDraw??cooling.draw))/P:0;u.pw={policy:FLIGHT_POWER_POLICY.id/* the flight policy's record (the shield step reads it); craft and ships share this order (2026-12-16 J12-c-0 第2弾, user「全部『兵装が先』」); CRAFT_FLIGHT_POWER_POLICY stays registered only so an old saved mode still reads */,policyVersion:FLIGHT_POWER_POLICY.version,requestedShieldRechargeW:want.requestedShieldRechargeW,shieldHeadroomFraction:want.shieldHeadroomFraction,requestedWeaponChargeW:want.requestedWeaponChargeW,requestedWeaponFireW:want.requestedWeaponFireW,activeWeaponFire:want.activeWeaponFire,activeCombatPower:want.activeCombatPower,P,fixed:power.fixed+cooling.draw,fixedFed:(ask=>ask>0?clamp(power.fixed/ask,0,1):1)(otherLoads.reduce((n,l)=>n+(l.kind==='fixed'?Math.max(0,l.requestedInputW||0):0),0))/* 2026-12-26 the share of what the services and the thrusters asked for that they got */,coolingReserved:cooling.reserved,cooling:cooling.draw,coolingSource:cooling.sourceDraw??cooling.draw,drawNonCooling:got.draw,draw:got.draw+(cooling.sourceDraw??cooling.draw),eng:got.engines,sh:got.shields,wpn:got.weapons,wantEng:propulsion.totalRequestedInputW,wantSh:want.shields||0,wantWpn:want.weapons||0,domains:power.domains};
+ const cooling=coolingPowerReserve(u,got,g,dt,P);propulsion.motionScale=Number.isFinite(want.motionScale)&&want.motionScale>0?want.motionScale:FLEET_RULES.accelScale;propulsion.throttleAsked=Math.max(0,want.throttle??u.maneuver??0);u.propulsion=propulsion;u.engF=propulsion.outputRatio;u.shF=g.Ds>0?got.shields/(g.Ds*Math.max(1e-30,s.shield??1)):0;u.load=P>0?(got.draw+(cooling.sourceDraw??cooling.draw))/P:0;u.pw={policy:FLIGHT_POWER_POLICY.id/* the flight policy's record (the shield step reads it); craft and ships share this order (2026-12-16 J12-c-0 第2弾, user「全部『兵装が先』」); CRAFT_FLIGHT_POWER_POLICY stays registered only so an old saved mode still reads */,policyVersion:FLIGHT_POWER_POLICY.version,requestedShieldRechargeW:want.requestedShieldRechargeW,shieldHeadroomFraction:want.shieldHeadroomFraction,requestedWeaponChargeW:want.requestedWeaponChargeW,requestedWeaponFireW:want.requestedWeaponFireW,activeWeaponFire:want.activeWeaponFire,activeCombatPower:want.activeCombatPower,P,fixed:power.fixed+cooling.draw,fixedFed:(ask=>ask>0?clamp((power.fixed-(u.p.gravityWell?wellGrantW(power.granted):0))/ask,0,1):1)(otherLoads.reduce((n,l)=>n+(l.kind==='fixed'&&!l.id.startsWith('fixed:well:')/* a gravity well is not one of the services */?Math.max(0,l.requestedInputW||0):0),0))/* 2026-12-26 the share of what the services and the thrusters asked for that they got */,coolingReserved:cooling.reserved,cooling:cooling.draw,coolingSource:cooling.sourceDraw??cooling.draw,drawNonCooling:got.draw,draw:got.draw+(cooling.sourceDraw??cooling.draw),eng:got.engines,sh:got.shields,wpn:got.weapons,wantEng:propulsion.totalRequestedInputW,wantSh:want.shields||0,wantWpn:want.weapons||0,domains:power.domains};
  if(dt>0){const c=h?.cooling,sourceJ=(got.coolingInputs||[]).reduce((n,q)=>n+reactorSourceEnergyJ(power.sources,Object.fromEntries(Object.entries(q.sourceInputs||{}).map(([id,W])=>[id,W*dt]))),0);if(sourceJ>0){const f=shipFuelState(u),previous=f.reservations.cooling;shipFuelReserveGeneration(u,'cooling',(previous?.generatedElectricalJ||0)+sourceJ,(previous?.reactorConversionHeatJ||0)+sourceJ*plantWasteK(p));}}
  u.pw.weaponInputs=Object.fromEntries(otherLoads.filter(l=>l.kind==='weapons').map(l=>[l.id.slice('weapons:'.length),power.granted[l.id]||0]));u.pw.weaponInputRemainingJ=Object.fromEntries(Object.entries(u.pw.weaponInputs).map(([mi,W])=>[mi,W*Math.max(0,dt)]));
  if(!want.deferHeat)heatAccrue(u,got,cooling.fixed,dt);return {got,P,propulsion,cooling};
@@ -12527,8 +12590,8 @@ function coreDetonation(load){return clamp(.02+.25*Math.max(0,load-.55)**2+1.2*M
 // carries. Weight is the area a module presents (exposed ones count more,
 // critical ones less behind a citadel); hits is how many penetrating hits wreck
 // it. The hull itself takes a share of hits that only damage structure.
-const MODULE_LABEL={fuelFeed:'供給路',localField:'局点シールド発生器',superweapon:'超兵器',magazine:'VLS弾庫',hull:'船体構造',reactor:'反応炉',shield:'シールド発生器',engine:'推進機関',sensor:'センサー',hyper:'ハイパードライブ',hangar:'格納庫',battery:'パワーセル',fuel:'反応物サイロ',quarters:'居住空間',bridge:'艦橋・指揮所',fire:'射撃管制',capacitor:'主砲充電装置',weapon:'砲塔',launcher:'ミサイル発射管',other:'その他区画'};
-const MODULE_PART_KIND={engineCore:'engine',sbeam:'superweapon',slaser:'superweapon',hion:'superweapon',automation:'automation',sensor:'sensor',scanner:'sensor',habitat:'quarters',vls:'magazine',gen:'reactor',aux:'reactor',shield:'shield',localShield:'shield',localField:'localField',engine:'engine',machinery:'engine',hyper:'hyper',hangar:'hangar',service:'hangar',battery:'battery',powerBus:'other',fuel:'fuel',command:'bridge',firecontrol:'fire',capacitor:'capacitor',gunTrunk:'capacitor',chargeStore:'capacitor'/* 2026-12-19 #156 a charging zone burns and breaks as a capacitor bank */};
+const MODULE_LABEL={well:'重力井戸発生装置',fuelFeed:'供給路',localField:'局点シールド発生器',superweapon:'超兵器',magazine:'VLS弾庫',hull:'船体構造',reactor:'反応炉',shield:'シールド発生器',engine:'推進機関',sensor:'センサー',hyper:'ハイパードライブ',hangar:'格納庫',battery:'パワーセル',fuel:'反応物サイロ',quarters:'居住空間',bridge:'艦橋・指揮所',fire:'射撃管制',capacitor:'主砲充電装置',weapon:'砲塔',launcher:'ミサイル発射管',other:'その他区画'};
+const MODULE_PART_KIND={engineCore:'engine',sbeam:'superweapon',slaser:'superweapon',hion:'superweapon',automation:'automation',sensor:'sensor',scanner:'sensor',habitat:'quarters',vls:'magazine',gen:'reactor',aux:'reactor',shield:'shield',localShield:'shield',localField:'localField',gravityWell:'well',gravityWellNew:'well',engine:'engine',machinery:'engine',hyper:'hyper',hangar:'hangar',service:'hangar',battery:'battery',powerBus:'other',fuel:'fuel',command:'bridge',firecontrol:'fire',capacitor:'capacitor',gunTrunk:'capacitor',chargeStore:'capacitor'/* 2026-12-19 #156 a charging zone burns and breaks as a capacitor bank */};
 const CRIT_MODULES=new Set(['reactor','shield','hyper','fuel','battery']);
 // v21.2 Anti-craft fire control: how many targets (a flight of four craft, or a salvo of eight missiles, is one)
 // a ship's point defence and guns can engage at once, from its command posts — combat information centres count
@@ -12550,7 +12613,7 @@ const AA_CHANNELS={base:1,k:2,w:{combat:3,bridge:1.5,cockpit:.5},flight:4,salvo:
 // User decision 2026-12-03「ルクレハルク級の管制数はヴェネターの3倍程度に変更する」: 12 (the count worked out from its rooms and droid control gave 28).
 const EXAMPLE_AIR_CONTROL=Object.freeze({imperial:3,imperial2:3,venator:4,lucrehulk:12});
 const AIR_CTL={base:1,w:{air:2,hangar:1.5,combat:.5,bridge:.5},room:.5,roomRef:10000,pod:.25,droidRef:25000}/* E-11 2026-12-05 droidRe (the name test) retired: droidControlPart */;
-const AIM_KINDS={auto:'自動（艦全体）',reactor:'反応炉',bridge:'艦橋',weapon:'砲塔',engine:'推進機関',shield:'シールド発生器'};
+const AIM_KINDS={auto:'自動（艦全体）',reactor:'反応炉',bridge:'艦橋',weapon:'砲塔',engine:'推進機関',shield:'シールド発生器',well:'重力井戸発生装置'/* 2026-12-27 */};
 const MAGAZINE_MISSILES=120,FLEET_MIN_CREW=.35,QUARTERS_WEIGHT=.15;
 // TT one hull-striking shot of a fit carries, for the per-shot casualty rule: the fit's volley split over its barrels
 // (as weaponChargeSpec does, so a scaled fit's bolt follows its tt), else its boltTT. Ion is left out: it does not reach
@@ -12591,7 +12654,7 @@ function fleetModules(ship,S,opts=null){/* opts.depth (fleetProfile only): measu
   let w=Math.pow(V,2/3)*((p._packing?.retained??p._clip?.retained??1)<.97?1.5:1);if(CRIT_MODULES.has(k))w*=protect;
   // v23 External dissipators stand out of the hull: they present more to fire and are as fragile as a turret.
   const ext=(isWing(p)||DISSIPATORS[p.k]?.ext)&&(S.info?.[p.id]?.exposed||0)>.2;if(ext)w*=1+2*(S.info[p.id].exposed||0);
-  const credited=k==='quarters'?(commonHab.explicitByPart?.[p.id]??0):V;const m={k,name:partLabel(p),w:k==='quarters'?Math.pow(credited,2/3)*QUARTERS_WEIGHT:w,hits:clamp(Math.round(Math.cbrt(V)/22),1,5),crew:crewCraft?craftPartCrew(p):(S?.crewParts?.[p.id]??designPartCrew(ship,p,false))/* 2026-12-11 #111 */,size:credited,at:+clamp(((p.c?.[0]??X0+L/2)-X0)/L,0,1).toFixed(3)};{const rate=CRAFT_SYSTEMS.power[p.k]||PARTS[p.k]?.power||(ION_FEED_HOTEL_PARTS.has(p.k)?K.hotelW:0);if(rate>0)m.feedW=+(V*rate).toPrecision(6);}/* 2026-11-26 what the part takes, for its ion allowance (ION_RULE) */if(p.k==='solarPanel')m.panel=true;/* v30 a panel standing off the hull: a shot on it takes the panel, not the craft */if(k==='sensor'&&!isTractorControl(p)/* not a tractor-beam control (user「トラクタービーム管制装置は含まない」) */&&!commsOnlyPart(p)/* nor communications gear (E-11: the part's mark; was the name) */&&(1-(S.info?.[p.id]?.inside??1))>0)m.trackVol=V*(1-S.info[p.id].inside)/* physics review 2026-11-24: the volume fraction outside the structure (was the exposed surface fraction, larger for a sunk dome) *//* 2026-11-24 (user「構造物の外に出てるドーム容積で出すのはどうか」) the sensor's volume standing outside the structure gives the ship's tracking slots (shipTrackSlots) */;
+  const credited=k==='quarters'?(commonHab.explicitByPart?.[p.id]??0):V;const m={k,name:partLabel(p),w:k==='quarters'?Math.pow(credited,2/3)*QUARTERS_WEIGHT:w,hits:clamp(Math.round(Math.cbrt(V)/22),1,5),crew:crewCraft?craftPartCrew(p):(S?.crewParts?.[p.id]??designPartCrew(ship,p,false))/* 2026-12-11 #111 */,size:credited,at:+clamp(((p.c?.[0]??X0+L/2)-X0)/L,0,1).toFixed(3)};{const rate=CRAFT_SYSTEMS.power[p.k]||PARTS[p.k]?.power||(ION_FEED_HOTEL_PARTS.has(p.k)?K.hotelW:gravityWellKind(p.k)?gravityWellPowerW(p,1):0);if(rate>0)m.feedW=+(V*rate).toPrecision(6);}/* 2026-11-26 what the part takes, for its ion allowance (ION_RULE) */if(p.k==='solarPanel')m.panel=true;/* v30 a panel standing off the hull: a shot on it takes the panel, not the craft */if(k==='sensor'&&!isTractorControl(p)/* not a tractor-beam control (user「トラクタービーム管制装置は含まない」) */&&!commsOnlyPart(p)/* nor communications gear (E-11: the part's mark; was the name) */&&(1-(S.info?.[p.id]?.inside??1))>0)m.trackVol=V*(1-S.info[p.id].inside)/* physics review 2026-11-24: the volume fraction outside the structure (was the exposed surface fraction, larger for a sunk dome) *//* 2026-11-24 (user「構造物の外に出てるドーム容積で出すのはどうか」) the sensor's volume standing outside the structure gives the ship's tracking slots (shipTrackSlots) */;
   if(CITADEL_KINDS.has(p.k)&&!p.room)m.vital=1/* #170 inside the concentrated-protection box */;{const w=p.k==='gen'?reactorWallClean(p):null;if(w)m.wall={A:+partArea(p).toPrecision(6),t:w.t,dens:w.dens};}/* 2026-12-21 #170 (user「反応炉の装甲は反応炉のパーツ側で設定する」): the reactor's own plating (m², m, t/m³), met before it */;if(k==='sensor')m.sense=isTractorControl(p)?'tractor':commsOnlyPart(p)?'comms':'track';/* E-11 the part's mark goes with the module (the battle read the name) */if(k==='shield'&&Number.isFinite(p.shieldDissipationW)&&p.shieldDissipationW>=0)m.shieldDissipationW=p.shieldDissipationW;if((k==='capacitor'||k==='magazine')&&byFit.has(p.weaponId))m.link=byFit.get(p.weaponId);if(k==='capacitor'&&Array.isArray(p.weaponIds))m.links=p.weaponIds.map(id=>byFit.get(id)).filter(id=>Number.isInteger(id));if(p.id>0||p.k==='machinery'&&p.id<0||p.trenchChargeRow)m.part=p.id;if(p.k==='machinery'&&!p.transmission&&!p.drivetrain)m.machineryOwner=-p.id;if(p.drivetrain){m.k='drivetrain';m.routeId=p.routeId;m.coreId=p.coreId;m.nozzleId=p.nozzleId;m.capacityW=p.capacityW;}if(p.transmission){m.k='conduit';m.routeId=p.routeId;m.capacityW=p.capacityW;}if(ext)m.ext=1;if(COMBAT.exposed[m.k]>0&&Number.isFinite(S.info?.[p.id]?.exposed))m.exp=+S.info[p.id].exposed.toFixed(4)/* 2026-12-04 Q-12 the share of it outside, measured in the design (exposedMod) */;if(m.k==='bridge'&&opts?.depth)m.depth=+bridgeWallDepth(ship,p).toFixed(2)/* 2026-12-10 #78 how far it stands from the outer wall (shipEyeM) */;mods.push(place(m,p.c,Math.cbrt(V)/2));}
  // v19: the crew and troops live in the free volume; hits through it kill people
  // (living zones by quarter length, weighted lightly against the systems).
@@ -12723,7 +12786,7 @@ let profileModelKeyMemo=null;
 // guns built from structures (STRUCTURE_GUN_KEYS): a design holds only the guns put in it, by name, its trench rows too (trenchArmamentKinds is a list to pick from), so a gun added since changes nothing in one made without it. The names
 // after the '|' are the later fittings there were; a row or file with no '|' was made before the first of them. A gun added later goes in LATER_FIT_KINDS too.
 // 2026-12-23 #178: a row or file that names no kinds was made before the first two kinds of this list, the actuator and the wheel.
-const LATER_PART_KINDS=new Set(['actuator','wheel','traverse']);
+const LATER_PART_KINDS=new Set(['actuator','wheel','traverse','gravityWell','gravityWellNew']);
 const LATER_FIT_KINDS=new Set(STRUCTURE_GUN_KEYS);
 const modelKinds=()=>Object.keys(PARTS).join()+'|'+Object.keys(FITS).filter(k=>LATER_FIT_KINDS.has(k)).join();
 const storedKinds=m=>m?.kinds??Object.keys(PARTS).filter(k=>!LATER_PART_KINDS.has(k)).join();
@@ -12785,6 +12848,8 @@ function fleetProfile(S,name,ship){
  const merged=ship?compositeBeam(ship,S):null;const out={...p,...(merged?{composite:merged}:{})/* 2026-12-27 a craft's composite beam (CRAFT_COMPOSITE) */,...(S.plannedLoadT>0?{plannedLoadT:S.plannedLoadT}:{})/* 2026-12-21 #170 the planned load its mass already holds (unitLoadTonnes) */,...clampProfile(ship,S)/* 2026-12-26 */,profileVersion:FLEET_PROFILE_VERSION,tankContentKg:Math.max(0,S.tankContentT||0)*1000,spareRounds:Math.max(0,S.stores?.spareRounds||0)/* 2026-12-08 #82 the spare missiles and torpedoes its storage zones hold: they refill the launchers between battles (shipStoresTick) */,embarkedSlots:Math.floor(S.slots||0),aviationSize:S.aviation?.usedSize||0,launch:S.launchPotential??p.launch,/* regression review 2026-12-06: only a design that has an operations deck carries the figures; one without (an older design whose hatches open from the hull) launches as before */...(S.deckCount>0&&Number.isFinite(S.deckReady)?{deckReady:S.deckReady,deckFeed:S.deckFeed||0,deckFloors:(S.deckFloors||[]).map(f=>({length:+f.length||0,width:+f.width||0,height:+f.height||0,area:+f.area||0}))/* 2026-12-18 #127 */}:{}),slidingHatches:S.slidingHatches||0,hatchOpenSeconds:S.slidingHatches?S.hatchOpenSeconds||4:0,hatchCloseSeconds:S.slidingHatches?S.hatchCloseSeconds||4:0,gunArcs:gunPlantArcs(S,S.alphaRate),ionArcs:gunPlantArcs(S,S.ionRate),aaArcs:[...(S.aaArc||[0,0,0,0,0,0])],accel,mglt:Math.round(mglt*10)/10,maxSpeed:accel>0?mglt*MGLT.ms:0,turnRate:accel>0?designTurnRate(S,p.len,planningG):0,width:S.dims[1],height:S.dims[2],power:S.xISD};
  if(ship?._referencePhysicalRevision)out.referencePhysicalRevision={...ship._referencePhysicalRevision};
  {const fields=ship?localFieldsOf(ship,S,out.modules||[]):[];if(fields.length)out.localFields=fields;}
+ if(S.gravityWell)out.gravityWell={volumeM3:+S.gravityWell.volumeM3.toPrecision(8),powerW:+S.gravityWell.powerW.toPrecision(8),radiusM:+S.gravityWell.radiusM.toPrecision(8)};/* 2026-12-27 */
+ for(const m of out.modules||[])if(m.k==='well'){const q=S.info?.[m.part];if(!S.gravityWell||q?.overlap||q?.detached||ship?.parts?.find(p=>p.id===m.part)?.surfaceUnplaced)m.off=1;}
  if(S.craftSystems)out.systems=cleanCraftSystems(S.craftSystems);
  out.energyModel={version:ship?.surfaces?.mode==='strict'?1:0,eta:ENERGY_MODEL.eta,unit:ship?.surfaces?.mode==='strict'?'energy':'legacy-effect',assumption:true};
  // Power figures in watts; weapon energy in TT (one TT fired costs one TT stored).
@@ -15185,19 +15250,22 @@ const TRAFFIC_CONTROL=Object.freeze({version:2/* 2 (2026-12-22 #184): a cruise i
 function jumpExclusionSources(scene){
  const out=[];if(!scene)return out;if(!scene.noBody&&scene.bodyRadius>0&&scene.center)out.push({kind:'body',center:scene.center,radius:scene.bodyRadius,g0:scene.g0??GRAVITY.g0});
  for(const m of scene.moons||[])if(m?.pos&&m.radius>0)out.push({kind:'moon',id:m.id,center:m.pos,radius:m.radius,g0:m.g0??GRAVITY.g0*m.radius/TRAFFIC_CONTROL.moonReferenceRadiusM});
- for(const z of scene.wells||[])if(z?.center&&z.radius>0&&z.g0>0)out.push({kind:'well',id:z.id,center:z.center,radius:z.radius,g0:z.g0});
+ for(const z of scene.wells||[])if(z?.center&&z.radius>0&&z.g0>0)out.push({kind:'well',id:z.id,...(z.side!=null?{side:z.side}:{}),center:z.center,radius:z.radius,g0:z.g0});
  return out;
 }
 function jumpExclusionGravity(scene,pos){let g=[0,0,0];if(!pos)return g;for(const P of jumpExclusionSources(scene))g=add(g,planetGravity(P,pos));return g;}
 function inJumpExclusion(scene,pos){return len(jumpExclusionGravity(scene,pos))>=TRAFFIC_CONTROL.jumpGravityMps2;}
 // The radius of one source's zone taken alone: radius × sqrt(g0 / 0.7).
 function jumpExclusionRadius(P){return P?.radius>0&&P.g0>0?P.radius*Math.sqrt(P.g0/TRAFFIC_CONTROL.jumpGravityMps2):0;}
+// 2026-12-27 The well of the scene that holds a place (the one it lies deepest in), or null. Each well by itself: their vector sum has holes (in the middle
+// of one, and between two), and a drive that reads a body's gravity on any side of it cuts out.
+function inGravityWell(scene,pos){let best=null,deep=0;if(pos)for(const z of scene?.wells||[]){if(!z?.center||!(z.radius>0))continue;const R=jumpExclusionRadius(z),d=R-len(sub(pos,z.center));if(d>0&&d>=deep){deep=d;best={id:z.id,side:z.side??null,center:z.center,radius:R,depth:d};}}return best;}
 // The circles the zone cuts in the horizontal plane at height y (the battle plane: 0), for the maps: each source's own sphere cut by
 // the plane ({kind, id, center: [x, z], radius}). Where two sources' zones run together the true boundary bulges between them; the
 // circles are each source's alone (★ the moons stand far apart and under the plane, so this is the whole picture in every scene of the table).
-function jumpExclusionRings(scene,y=0){const out=[];for(const P of jumpExclusionSources(scene)){const R=jumpExclusionRadius(P),dy=y-P.center[1],r2=R*R-dy*dy;if(r2>0)out.push({kind:P.kind,id:P.id??null,center:[P.center[0],P.center[2]],radius:Math.sqrt(r2)});}return out;}
+function jumpExclusionRings(scene,y=0){const out=[];for(const P of jumpExclusionSources(scene)){const R=jumpExclusionRadius(P),dy=y-P.center[1],r2=R*R-dy*dy;if(r2>0)out.push({kind:P.kind,id:P.id??null,center:[P.center[0],P.center[2]],radius:Math.sqrt(r2),...(P.side!=null?{side:P.side}:{})});}return out;}
 // The controlled speed at a place: controlledSpeedMps inside the zone, laneSpeedMps outside (and with no scene).
-function controlledSpeedAt(scene,pos){return scene&&pos&&inJumpExclusion(scene,pos)?TRAFFIC_CONTROL.controlledSpeedMps:TRAFFIC_CONTROL.laneSpeedMps;}
+function controlledSpeedAt(scene,pos){return scene&&pos&&(inJumpExclusion(scene,pos)||!!inGravityWell(scene,pos))?TRAFFIC_CONTROL.controlledSpeedMps:TRAFFIC_CONTROL.laneSpeedMps;}
 // The controlled speed a ship plans by: outside the zone and heading for it, it is down to the zone's speed at the boundary — the lane
 // speed only as far out as braking with half of `accel` needs (the caller gives what the ship can use now: unitControl, C.stowedUsableAccel). The boundary is looked for along the way the ship
 // is going (16 samples out to the braking distance, then bisected).
@@ -20440,7 +20508,8 @@ function layoutStats(ship,S){
  S.ground=groundStatus(ship,S);
  if(isCraft(ship))craftCrew(ship,S);
  {const cls=shipClassOf(ship);if(cls.id==='vehicle')S.cls={...S.cls,roleText:vehicleRoleText(S)};/* the name stays: the class for a craft, the firepower class from 60 m */}
- S.warnings=S.warnings.filter(w=>!w.text.startsWith('居住区')&&w.code!=='habitation'&&w.code!=='deck-heat'&&w.code!=='ground-troops'&&w.code!=='automation'&&w.code!=='ground-vehicles'&&w.code!=='ground-lift'&&w.code!=='planned-housing');
+ S.warnings=S.warnings.filter(w=>!w.text.startsWith('居住区')&&w.code!=='habitation'&&w.code!=='deck-heat'&&w.code!=='ground-troops'&&w.code!=='automation'&&w.code!=='ground-vehicles'&&w.code!=='ground-lift'&&w.code!=='planned-housing'&&w.code!=='gravity-well');
+ {const W=S.gravityWell,left=(S.power||0)*GRAVITY_WELL.spareShare-(S.draw?.hotel||0)-(S.draw?.ray||0);if(W&&left<W.powerW){const share=clamp(left/W.powerW,0,1);S.warnings.push({lv:share<GRAVITY_WELL.minFed?'bad':'warn',code:'gravity-well',text:share<GRAVITY_WELL.minFed?`反応炉の余りが重力井戸に足りません（要る電力の ${Math.round(share*100)}%）。半分に届かないと井戸を張れません。反応炉を増やすか、発生装置を小さくしてください。`:`反応炉の余りが重力井戸の電力の ${Math.round(share*100)}% なので、井戸の範囲は設計の ${Math.round(Math.sqrt(share)*100)}% に縮みます。`});}}/* 2026-12-27 */
  if(S.plannedHousing&&S.plannedHousing.short>0&&S.plannedAirWing)S.warnings.push({lv:'warn',code:'planned-housing',text:decks?`想定搭載の航空隊 ${Math.round(S.plannedAirWing.total).toLocaleString()} 名と支援要員 ${Math.round(S.plannedAirWing.support).toLocaleString()} 名を合わせると、甲板の空きに ${Math.round(S.plannedHousing.short).toLocaleString()} 名分の居住区画が取れません。甲板の空きを増やす（部品・格納・貯蔵を減らす、船体を大きくする）か、想定搭載を減らしてください。`:`想定搭載の航空隊 ${Math.round(S.plannedAirWing.total).toLocaleString()} 名と支援要員 ${Math.round(S.plannedAirWing.support).toLocaleString()} 名を合わせると、座席に ${Math.round(S.plannedHousing.short).toLocaleString()} 名が乗れません。座席を増やすか、区画割で甲板を選ぶか、想定搭載を減らしてください。`});
  if(S.deckPlan&&S.deckPlan.heatShortM3>.5)S.warnings.push({lv:'warn',code:'deck-heat',text:`甲板の空きに熱変換室を ${Math.ceil(S.deckPlan.heatShortM3).toLocaleString()} m³ 取れません（必要 ${Math.ceil(S.deckPlan.heatTargetM3).toLocaleString()} m³）。甲板の空きを増やしてください。`})/* 2026-12-16 #135 */;
  if(S.habit<1||(S.crewHousing&&!S.seats&&S.crewHousing.officerShort>0)){const low=S.habit<FLEET_MIN_CREW;S.warnings.push({lv:'warn'/* 2026-12-06 no longer takes the ship out of battle (the needed crew is aboard); was 'bad' below FLEET_MIN_CREW */,code:'habitation',text:(S.crewHousing&&!S.seats&&decks/* 2026-12-16 #135 a craft without decks houses its crew in its seats only: the seat form below */?`甲板に割り当てた居住区画の容積から武装の配電路 ${Math.round(S.feedVolume).toLocaleString()} m³ を除いた居住容積に、必要な乗員 ${S.crew.toLocaleString()} 名（うち武装 ${(S.weaponCrew||0).toLocaleString()} 名）のうち ${(S.crewHousing.officers+S.crewHousing.ratings-S.crewHousing.aboard).toLocaleString()} 名が住めません（${Math.round(S.habit*100)}%）：士官 ${S.crewHousing.officers.toLocaleString()} 名（個室 ${S.crewHousing.officerRooms.toLocaleString()} 室、1 名 ${+officerVolume().toFixed(1)/* #117 92.5 (was rounded to 93) */} m³）のうち ${S.crewHousing.officerShort.toLocaleString()} 名、下士官兵 ${S.crewHousing.ratings.toLocaleString()} 名（2 人部屋 ${S.crewHousing.ratingRooms.toLocaleString()} 室、1 名 ${+K.toFixed(1)/* #117 47.5 */} m³）のうち ${S.crewHousing.ratingShort.toLocaleString()} 名が不足。`:decks?`甲板に割り当てた居住区画の容積から武装の配電路 ${Math.round(S.feedVolume).toLocaleString()} m³ を除いた居住容積と座席に乗れるのは ${S.crewCapacity.toLocaleString()} 名（1名あたり ${+K.toFixed(1)} m³）で、必要な乗員 ${S.crew.toLocaleString()} 名（うち武装 ${(S.weaponCrew||0).toLocaleString()} 名）に ${(S.crew-S.crewCapacity).toLocaleString()} 名足りません（${Math.round(S.habit*100)}%）。`:`座席に乗れるのは ${S.crewCapacity.toLocaleString()} 名で、必要な乗員 ${S.crew.toLocaleString()} 名（うち武装 ${(S.weaponCrew||0).toLocaleString()} 名）に ${(S.crew-S.crewCapacity).toLocaleString()} 名足りません（${Math.round(S.habit*100)}%）。`)+`${low?'乗員の大半に住む場所がありません。':''}戦闘では必要な乗員が各部品に乗りますが、住む場所の無い乗員の分だけ居住が足りません。武装を減らす・小さくするか、砲を反応炉の近くに置くと配電路が細く短くなります。${decks?'甲板の空きを増やす（部品・格納区画・貯蔵区画を減らす、船体を大きくする）か、座席を置くと乗れる人数が増えます。':'座席を置くと乗れる人数が増えます（区画化しない設計は座席にだけ乗ります。区画割で甲板を選ぶと、甲板の居住区画にも乗れます）。'}`})/* 2026-12-06 (physics re-review): the advice follows the new zone model — the living space is the crew zones, not the free interior. 2026-12-07 the crew are counted in the crew zones and the seats only (a living-quarters part houses nobody) */;}
@@ -22269,7 +22338,9 @@ function heatNetwork(ship,S){
  // User report 2026-11-15: a reactor whose output is 0 (no reactant supply) was listed here as equipment without a power
  // path. A reactor is a source, never a consumer; its zero output is reported by the reactant-supply warning.
  const consumers=[...ship.parts.filter(p=>!bad(p.id)&&!isReactor(p)&&!(electricalSourcePower(p)>0)&&!(storeRooms.length&&(p.k==='chargeStore'||zoneBoxKind(p)==='charge'))/* #192: the plant is no consumer */&&!isShapePart(p)&&!(p.k==='engine'&&!integratedEngine(p))&&!src.some(s=>s.id==='p'+p.id)).map(p=>({owner:p,id:'p'+p.id,at:p.c,weight:Math.max(1,partVolume(p))})),...ship.fits.filter(f=>!f.float&&FITS[f.k]?.cat!=='w').map(f=>({owner:f,id:'f'+f.id,at:f.p,weight:Math.max(1,fitSpec(f).mass||1)}))],totalConsumer=consumers.reduce((a,p)=>a+p.weight,0);
- for(const c of consumers){if(links.some(l=>l.kind==='power'&&l.to===c.id))continue;const r=near(c.at,c.owner);links.push({kind:'power',from:r?'p'+r.id:null,to:c.id,cap:g.fixed*c.weight/Math.max(1,totalConsumer),auto:true,ok:!!r,why:r?null:'no-source'});}
+ for(const c of consumers){if(links.some(l=>l.kind==='power'&&l.to===c.id))continue;
+  if(gravityWellKind(c.owner.k)){/* 2026-12-27 a projector takes more than one reactor may have to spare: it is on every one of its grid, each line for that reactor's part of the plant, so that no small reactor is emptied by it and leaves what else it feeds (a shield) without */const own=rs.filter(r=>domains.of(r)===domains.of(c.owner)).sort((a,b)=>len(sub(a.c,c.at))-len(sub(b.c,c.at))),all=own.reduce((n,r)=>n+reactorPower(r),0),need=gravityWellPowerW(c.owner)*1.02/* the line's loss */;if(own.length){for(const r of own)links.push({kind:'power',from:'p'+r.id,to:c.id,cap:need*(all>0?reactorPower(r)/all:1),auto:true,ok:true,why:null});continue;}}
+  const r=near(c.at,c.owner);links.push({kind:'power',from:r?'p'+r.id:null,to:c.id,cap:g.fixed*c.weight/Math.max(1,totalConsumer),auto:true,ok:!!r,why:r?null:'no-source'});}
  const allNodes=new Set([...src.filter(s=>s.k!=='feed').map(s=>s.id),...dis.map(d=>d.id),...consumers.map(c=>c.id)]);
  const manualPowerTargets=new Set(manual.filter(l=>l.kind==='power').map(l=>l.to));for(let i=links.length-1;i>=0;i--)if(links[i].kind==='power'&&links[i].auto&&manualPowerTargets.has(links[i].to))links.splice(i,1);
  const gunFeedK=new Map();{const into=new Map();for(const l of manual)if(l.kind==='power'&&/^f\d+$/.test(l.to)){const r=into.get(l.to)||{W:0,open:false};if(Number.isFinite(l.cap))r.W+=Math.max(0,l.cap);else r.open=true;into.set(l.to,r);}for(const [to,r] of into){const f=ship.fits.find(f=>'f'+f.id===to);if(!f||f.float||FITS[f.k]?.cat!=='w'||r.open)continue;const rated=(fitSpec(f).power||0)/ENERGY_MODEL.eta;if(rated>r.W)gunFeedK.set(to,r.W>0?rated/r.W:Infinity);}}/* 2026-11-29 user「給電路を自動で決めるようにする」「艦も自動」: a gun's feeds carry at least its rated input (the shot's charge at its rated rate, conversion loss included). Feeds drawn narrower are widened in their own proportions; wider ones are kept. ★ the rated input is the floor */
@@ -22703,7 +22774,7 @@ function heatAccrueInner(u,got,fixed,dt,h,H){
  if(u.surfaceWeaponHeatBooked)u.surfaceWeaponHeatBooked=false;/* 2026-11-29 stage 1b: the surface mounts booked their own firing heat (surfacePowerStep: the turrets' shedding, a laser's input × heatFrac) */else e.weapon=(e.weapon||0)+(u.p?.weaponWaste??W.weapon)/* the guns' own firing heat (gun rules), the figure the budget and the design use */*Math.max(0,got.weapons||0)*dt;e.shield=(e.shield||0)+(u.shieldRefill?shieldRefillHeatShare(u.p)/* 2026-11-29 a refill's heat is its generator-size share of what goes in, through the shield's own heat source so the cooling meets it */:W.shield)*Math.max(0,got.shields||0)*dt;
  if(got.propulsion?.engines||got.propulsion?.cores){for(const engine of got.propulsion.cores||got.propulsion.engines){const spec=u.p.propulsion?.cores?.find(s=>s.id===engine.id)||u.p.propulsion?.engines?.find(s=>s.id===engine.id),i=H.src.findIndex(s=>s.k==='engine'&&(s.id===(engine.heatNode||spec?.heatNode||'p'+engine.id)||s.m?.includes(spec?.moduleIndex))),Q=Math.max(0,engine.wasteHeatW||0)*dt;if(i>=0)h.engineE[i]=(h.engineE[i]||0)+Q;else e.engine=(e.engine||0)+Q;}}
  else {const specs=[...new Map((u.p.propulsion?.cores||u.p.propulsion?.engines||[]).map(s=>[s.machineryId??s.id,s])).values()],input=Math.max(0,got.engines||0),rated=specs.reduce((n,s)=>n+Math.max(0,s.ratedInputW||0),0),waste=specs.reduce((n,s)=>n+(typeof engineOperatingPoint==='function'?engineOperatingPoint(s,input*Math.max(0,s.ratedInputW||0)/Math.max(1e-30,rated)).wasteHeatW:input*Math.max(0,s.ratedInputW||0)/Math.max(1e-30,rated)*W.engine),0);e.engine=(e.engine||0)+(specs.length?waste:input*W.engine)*dt;}
- {const paid=Math.max(0,Math.min(fixed||0,got.draw||0)),all=gridHotelW(u,u.p?.grid);e.hotel=(e.hotel||0)+Math.max(0,W.hotel*paid-(all>0?attitudeJetW(u,u.p.grid)*Math.min(1,paid/all):0))*dt;}const losses=power?.edgeLosses?.map(loss=>{if(!loss.byConsumer)return loss;let heatW=0;for(const [id,W]of Object.entries(loss.byConsumer)){const load=power.consumers.find(l=>l.id===id);if(load?.kind!=='cooling')heatW+=W*(acceptedRatios[id]??1);}return {...loss,heatW,byKind:{}};});accrueFeedHeat(h,H,losses,dt);shipFuelSyncThermalLedger(u);
+ {const total=Math.max(0,Math.min(fixed||0,got.draw||0)),well=u.p?.gravityWell?Math.min(total,wellGrantW(power?.granted,acceptedRatios)):0/* 2026-12-27 a gravity well's share by itself: only its waste stays */,paid=total-well,all=gridHotelW(u,u.p?.grid)-wellAskW(u);e.hotel=(e.hotel||0)+Math.max(0,W.hotel*paid-(all>0?attitudeJetW(u,u.p.grid)*Math.min(1,paid/all):0)+GRAVITY_WELL.wasteShare*well)*dt;}const losses=power?.edgeLosses?.map(loss=>{if(!loss.byConsumer)return loss;let heatW=0;for(const [id,W]of Object.entries(loss.byConsumer)){const load=power.consumers.find(l=>l.id===id);if(load?.kind!=='cooling')heatW+=W*(acceptedRatios[id]??1);}return {...loss,heatW,byKind:{}};});accrueFeedHeat(h,H,losses,dt);shipFuelSyncThermalLedger(u);
 }
 const heatLim=(u,k)=>u?.ht?.online===false?0:1,heatSwLim=(u,i)=>heatLim(u,'sw');
 // Automatic thermal governor. Before the whole-ship store reaches the band
@@ -24287,7 +24358,7 @@ return {PORT,portBerths,portWay,portSweep,portClear,portNew,portPlace,portArrive
    surfaceCopyIdentity, surfaceCaptureConfig, surfaceCopySelection, surfacePasteConfig, loadedShipProfile, motionMassKg, missileRange, missileMaxRange, missileFlightLife, missileCellAmmo, missileLauncherPowered, CRAFT_GUN_SOLUTION,fleetMissileStep, missileLaunchWorld, propulsionMotion, legacyPropulsionProfile, fleetTargetCandidates,fleetFireDistance, FLEET_PROFILE_VERSION, POINT_DEFENSE_ROLES_VERSION, EXAMPLE_PROFILE_VERSION, profileModelKey,modelKinds,storedKinds, MON_CAL_TURRET_KEYS, emptyDesignProfile, canonicalWeaponKind, migrateWeaponFit, migrateWeaponDesign, isConcussionLauncher,isShipLauncher,shipLauncherConfig, launcherStateKey, isSurfaceVLS, launcherPitch, launcherGeometry,launcherRecessTriangles,launcherClearance, missileLauncherSpec, 
   SPEED_OF_LIGHT_MPS, HYPER_ENTRY_KE_PER_KG, cannotComeAbout, HYPERSPACE_ALIGN_RAD, HYPERSPACE_BURST_SPEED_MPS, HYPERSPACE_BURST_SECONDS, hyperspaceReadiness, hyperspaceCommitted, hyperspaceBurstStart, hyperspaceBurstStep, hyperspaceBurstRefund, hyperKineticJ, GUN_BOLT_MPS, observeMotion, gunAimOffset, r24GunBolt, gunRulesBoltMps, fleetBoltMps, hyperUnitNeedJ, hyperChargeNominalW, hyperChargeLeftS, hyperDriveFitted,
   THRUSTER, STOWED_STOP_SHARE, builtInAttitudeW, turnKOf, normalizeThruster, thrusterVolume, thrusterFaceTriangles, sinkRestingThrusters, thrusterTotals, pruneZoneContents, STORE_USABLE, CREW_SUPPLY, CREW_SUPPLY_KG_DAY, CREW_SUPPLY_M3_DAY, SPARE_ROUND, STORE_KINDS, STORE_KEYS, normalizeZoneContents, storageZoneIds, ZONE_STRUCT_BASE, zoneContents, zoneSetContents, storeTotals, storeCompression, storeShellT, storeHoldPower, STRUCTURE_MASS_FACTOR, COMPOSITE_ARMOR, armorComposite, armorWeightDensity, ENGINE_SHAFT_FLUX, plannedLoadMassT,
-  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, migrateRetiredZoneBoxes, MOTION_RESISTANCE_VERSION, MOTION_REFERENCE_SHIP, motionScaleOf, unitCruise, normalTopSpeed, unitResistanceShare, approachTurnSpeed, ensureArmorSurface, deployedStopWay, deployedStopSpeed, DEPLOYED_SHIELD_REF_J, deployedShieldShare, statsShieldShare, deployedResistanceAccel, deployedEquilibriumSpeed, THRUST_SCALE, SHIELD_STOW, cruising, cruiseSet, holdingState, recoilMount, holdingFireOk, shieldStowed, shieldStowMode, shieldStowUpdate, stowFoeExpected, shieldStowState, stowedDriveState, stowedOrderThrottle, stowedBillAccel, shieldFieldSignatureW, gunChargeSignatureW, stowedTurnSpeed, motionScaleOf, shieldStowSet, unitSpeedLimit, TRAFFIC_CONTROL, jumpExclusionSources, jumpExclusionGravity, inJumpExclusion, jumpExclusionRadius, jumpExclusionRings, controlledSpeedAt, controlledSpeedPlan, arrivalSpeed, stowedUsableAccel, stowedAccelNow, cruiseBasis, cruiseRange, cruiseSpeed, groupCruise, cruiseRowOf, lorentzGamma, wakeResistanceByMomentum, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, designCruise, MOTION_RESISTANCE, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
+  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, migrateRetiredZoneBoxes, MOTION_RESISTANCE_VERSION, MOTION_REFERENCE_SHIP, motionScaleOf, unitCruise, normalTopSpeed, unitResistanceShare, approachTurnSpeed, ensureArmorSurface, deployedStopWay, deployedStopSpeed, DEPLOYED_SHIELD_REF_J, deployedShieldShare, statsShieldShare, deployedResistanceAccel, deployedEquilibriumSpeed, THRUST_SCALE, SHIELD_STOW, cruising, cruiseSet, holdingState, recoilMount, holdingFireOk, shieldStowed, shieldStowMode, shieldStowUpdate, stowFoeExpected, shieldStowState, stowedDriveState, stowedOrderThrottle, stowedBillAccel, shieldFieldSignatureW, GRAVITY_WELL, gravityWellReach, gravityWellKind, gravityWellPowerW, gravityWellFigures, wellStep, wellRadius, wellReach, wellSource, wellMode, wellAskW, wellWorkK, inGravityWell, gunChargeSignatureW, stowedTurnSpeed, motionScaleOf, shieldStowSet, unitSpeedLimit, TRAFFIC_CONTROL, jumpExclusionSources, jumpExclusionGravity, inJumpExclusion, jumpExclusionRadius, jumpExclusionRings, controlledSpeedAt, controlledSpeedPlan, arrivalSpeed, stowedUsableAccel, stowedAccelNow, cruiseBasis, cruiseRange, cruiseSpeed, groupCruise, cruiseRowOf, lorentzGamma, wakeResistanceByMomentum, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, designCruise, MOTION_RESISTANCE, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
   TT, G0, ISD_W, K, PARTS, FITS, HULLS, SECTIONS, SECTORS, CLASSES, DESIGNS, AXES, AXNAME, ARMOR_MAX, ARMOR_DENSITY, armorDensity, armorStopTT, armorNeed, zoneSetCutArmor, zonePartitionArmor, zoneArmorSlabs, zoneArmorSolids, citadelBox, setReactorWall, reactorWallArmor, armorPlates, armorShellWork,
   ensurePrimaryHull,primaryHullPart,isHullStructure,editableHullProfile,syncHullStructure,setHullStructureDimensions,hullStructureResizeError,hullStructureShip,hullStructureGeometry,hullLocalPoint,hullWorldPoint,hullOwnSolidCut,hullWorldSolidCut,
   TRENCH_ARMAMENT_VERSION, isTrenchBatteryGroup, trenchArmamentKinds, trenchArmamentPacking, configureTrenchArmament, syncTrenchArmament, trenchChargeCompartments, trenchArmamentGroups, bulkTrenchGroups,
@@ -25764,7 +25835,7 @@ function normalizeFormation(t) {
 }
 // A ship's role and size class for slot matching (provisional thresholds).
 const shipSize = u => (u.p.len || 0) >= 1000 ? 'large' : (u.p.len || 0) >= 300 ? 'medium' : 'small';
-function shipRole(u) { const p = u.p,capacity=Math.max(u.info?.slotCap||0,u.info?.hangarCap||0,(u.info?.stow?.bays||[]).reduce((n,b)=>n+(b.hung?0:b.cap||0),0),assignedAircraft(u));if(capacity>=24)return 'carrier'; if (!(p.gunBest > 0) && !(p.msl > 0) && !(p.ionBest > 0)) return 'supply'; if ((p.aa || 0) * C.K.cycle > (p.gunBest || 0) * 2) return 'aa'/* 2026-12-17 aa is a rate (TT/s) */; return (p.len || 0) < 400 ? 'escort' : 'line'; }
+function shipRole(u) { const p = u.p,capacity=Math.max(u.info?.slotCap||0,u.info?.hangarCap||0,(u.info?.stow?.bays||[]).reduce((n,b)=>n+(b.hung?0:b.cap||0),0),assignedAircraft(u));if(capacity>=24||p.gravityWell?.powerW>0/* 2026-12-27 an interdictor is kept where the carriers are, behind the line */)return 'carrier'; if (!(p.gunBest > 0) && !(p.msl > 0) && !(p.ionBest > 0)) return 'supply'; if ((p.aa || 0) * C.K.cycle > (p.gunBest || 0) * 2) return 'aa'/* 2026-12-17 aa is a rate (TT/s) */; return (p.len || 0) < 400 ? 'escort' : 'line'; }
 const ROLE_NEAR = {line: 'carrier', carrier: 'line', escort: 'aa', aa: 'escort'};
 function slotScore(u, s) {
  let k = 0;
@@ -25860,9 +25931,11 @@ function deployGroup(w, g, fromSys, slot = null) {
  // what bars the way, and a convoy in the way that the group did not stop short of stops it there in an emergency (HYPER_SPACE).
  let base = add(scale(dir, dist), side, shift), emergency = null, lineOf = null, arriveV = 0, arriveFoe = false, arriveDep = false, arriveBack = 0;const foes = [];
  if (fromSys != null) { const arr = g.arrive && (g.arrive.dest == null || g.arrive.dest === g.sys) ? g.arrive : {};/* 2026-12-02 (regression review) a choice made for another destination is not used here */if (arr.formation && formationKnown(w, arr.formation)) g.formation = arr.formation;
-  let line = arrivalLine(w, g.side, g.sys, dir, shift + (arr.offset || 0), width / 2);
+  const pull = g.pulledBy && (systemScene(w, g.sys).wells || []).find(z => z.id === g.pulledBy);delete g.pulledBy;/* 2026-12-27 brought out on its way past (wellCatch): the well was laid across its line, ★ off its middle by up to .4 of its reach */
+  let line = arrivalLine(w, g.side, g.sys, dir, pull ? pull.center[2] * dir[0] - pull.center[0] * dir[2] + (w.rand() - .5) * .8 * C.jumpExclusionRadius(pull) : shift + (arr.offset || 0), width / 2);
   // left to itself (no line or stop chosen) a group whose line a moon bars comes in beside the moon, not 35,000 km out behind it (physics review)
   if (arr.offset == null && arr.stop == null) { const moon = line.blocks.find(b => b.kind === 'moon'); if (moon && moon.t > dist/* the moon bars the near side of the line (not one beyond the usual stop) */) { const sc = systemScene(w, g.sys), m = sc.moons.find(q => q.id === moon.id), keep = m.radius * (1 + HYPER_SPACE.moonMargin) + width / 2 + 1000, off = (m.pos[0] - sc.center[0]) * line.right[0] + (m.pos[2] - sc.center[2]) * line.right[2]; for (const sg of shift < 0 ? [-1, 1] : [1, -1]) { const tryLine = arrivalLine(w, g.side, g.sys, dir, off + sg * (keep + Math.abs(shift))/* groups arriving together keep their places side by side (physics review) */, width / 2); if (!tryLine.blocks.some(b => b.kind === 'moon')) { line = tryLine; break; } } } }
+  { const z = wellOnLine(w, g.sys, dir, line.lat), at = z ? Math.min(z.t, line.edge) : 0;if (z && at > (arr.stop ?? dist)) { if (at > line.min) line = {...line, min: at};if (z.side !== g.side && !pull) event(w, `${g.name}：重力井戸により手前で通常空間に出ました`, {side: g.side, sys: g.sys}); } }/* 2026-12-27 any well on its line, known to it or not */
   let stop = clamp(arr.stop ?? dist, line.min, line.edge);
   // 2026-12-02 judged ship by ship (handoff 2026-11-20 §4.6「急停止は艦ごとに判定する」). 2026-12-07 Q-7 (user: the physical stop is judged by
   // the true position): every convoy of the other side at its true place, the ones the side knows of included. A known convoy bounds the
@@ -25963,7 +26036,7 @@ function stowUrgent(w,u){if(!C.cruising(u)){delete u.arriveFast;return true;}con
  if(u.arriveFast||u.underFire||u.towedBy)return true;
  {const a=C.stowedUsableAccel(u,C.propulsionMotion(u).acc0);if(!(a>0)||(v-top)/a>C.SHIELD_STOW.brakeMaxS)return true;/* it cannot brake in time: the deployed field's resistance has to */}
  const R2=C.FLEET_RULES.engagementDistance**2;for(const e of w.units.values()){if(!alive(e)||e.sys!==u.sys||e.side===u.side||!(contactStage(w,u.side,e)>0))continue;const c=sensorsOn(w)?contactOf(w,u.side,e.id):null,q=c?.est||c?.pos||e.pos,d=sub(q,u.pos);if(dot(d,d)<=R2)return true;}return false;}
-function stowDetected(w,u){if(u.sys==null)return false;const g=w.groups.get(u.group);return g&&g.sys===u.sys?groupCombat(w,g):sideSeenSystems(w,u.side).has(u.sys);}
+function stowDetected(w,u){if(u.sys==null||wellRun(w,u)/* 2026-12-27 */)return false;const g=w.groups.get(u.group);return g&&g.sys===u.sys?groupCombat(w,g):sideSeenSystems(w,u.side).has(u.sys);}
 const inBattleGroup = (w, g) => g.units.some(id => { const u = w.units.get(id); return alive(u) && w.battles.has(u.sys); });
 // A jump is plotted along the lanes. Preparation keeps normal combat and power allocation active; departure requires a
 // full hyperdrive charge and the bow on the jump vector (v27, 2026-11-17): the drive itself takes the ship to 0.5c.
@@ -25972,6 +26045,7 @@ function orderJump(w, gid, dest) {
  const g = w.groups.get(gid);if (!g || g.transit || g.sys == null || dest == null || dest === g.sys || !w.sector.systems[dest]) return {ok: false, why: '移動できません'};
  if (w.exercise && w.battles.has(g.sys)) return {ok: false, why: '演習中は星系を離れられません'};/* PLAN-020 */
  if (g.spool?.left||g.spool?.burstStarted) return {ok: false, why: 'ハイパースペース突入中です'};
+ if (g.wellTrap && w.sides[g.side].ai && w.time < g.wellTrap.until && g.units.some(id => jumpBarred(w, w.units.get(id)) === 'interdicted')) return {ok: false, why: '重力井戸の中にいます'};/* 2026-12-27 it fights its way out (wellHold) */
  if(g.units.some(id=>{const u=w.units.get(id);return alive(u)&&u.manual;}))return {ok:false,why:'操艦中の艦があります。操艦を終了してから任務群に発進を命じてください。'};
  const plan=routeItinerary(w.sector,g.sys,dest);if(!plan?.segments.length)return {ok:false,why:'航路がありません'};const route=plan.segments[0];
  // v26 An AI group out of battle whose craft are out calls them home and leaves when they are aboard (at most
@@ -26132,6 +26206,7 @@ function jumpBarred(w, u) { if (!u || u.sys == null) return null; const b = scen
 // origin: sceneForKey) judges a jump where the fleet game does.
 function sceneJumpBarred(scene, p) {
  if (!scene || !p) return null;
+ if (C.inGravityWell(scene, p)) return 'interdicted';/* 2026-12-27 first: a charged drive bursts out of a body's zone, but not out of a well (user 2026-11-20「重力井戸の範囲にいる艦はジャンプできない」); nor is it lifted at the edge of the space */
  if (!scene.noBody && spaceAltitude(scene, p) <= HYPER_SPACE.minAltitude) return 'low-altitude';
  if (scene.parentDir && (p[0] - scene.center[0]) * scene.parentDir[0] + (p[2] - scene.center[2]) * scene.parentDir[2] > 0) return 'primary-side';
  // 2026-12-09 #97 B (user spec「通常空間の管制速度・跳躍禁止圏・突入・推力の改定」§3): no jump begins inside the jump-exclusion zone (summed gravity of
@@ -26149,6 +26224,86 @@ function squadInZone(w, s) { return !!s && s.sys != null && Array.isArray(s.pos)
 function sceneAtEdge(scene, p) { return hyp(p[0] - scene.center[0], p[2] - scene.center[2]) >= scene.radius * HYPER_SPACE.edgeInset; }
 // Does the line from p along v (unit) run into the zone within `reach`? (a ship outside it, about to come round onto v)
 function jumpVectorIntoZone(scene, p, v, reach) { if (!v || !C.jumpExclusionSources(scene).length) return false; const n = 64; for (let i = 1; i <= n; i++) { const q = add(p, scale(v, reach * i / n)); if (C.inJumpExclusion(scene, q) && !sceneAtEdge(scene, q)) return true; } return false; }
+// ---------- 2026-12-27 gravity wells (interdictors; C.GRAVITY_WELL; docs/interdictor-2026-12-27.md) ----------
+// A ship whose design carries projectors raises a well by its order (order.well: 'auto', 'on', 'off'). While it stands no ship and no squadron of any side
+// begins a jump within its reach, and what comes out of hyperspace along a line through it comes out at its edge, with no emergency stop and no heat
+// (user 2026-11-20「引き出された艦隊に緊急減速（排熱ぎりぎり）は起きない」). A group that passes the system on a major lane is brought out there if the side of the well
+// has already found it (「すでに発見している艦隊を追いかける形で」); one that knows nothing of it lets it by.
+// ★ ours: on automatic it is raised for an enemy its side has found within reach (cast included), or for one it has found on its way to or through the system
+// (leadS before it is due), and it is kept down while a group of its own side is about to leave or is due within friendS, since it holds them too; the depth
+// inside the edge a group comes out at (inside); a computed group that cannot get out of a well under fire turns on the ship that makes it (trapS, trapHoldS).
+const WELL = Object.freeze({leadS: 180, friendS: 120, contactS: 1800, pullK: .5, inside: .04, trapS: 120, trapHoldS: 600, worthOn: .7, worthHeld: .35});
+function wellNear(w, u, reach) { let best = null;for (const x of w.units.values()) { if (!alive(x) || x.side === u.side || x.sys !== u.sys || pendingWarp(x) || !(contactStage(w, u.side, x) > 0)) continue;const c = sensorsOn(w) ? contactOf(w, u.side, x.id) : null, q = c?.est || c?.pos || x.pos, d = len(sub(q, u.pos));if (d <= reach && (!best || d < best.d)) best = {d, at: q}; } return best; }
+// When a found group in hyperspace comes to (or through) a system, or null.
+function wellPrey(w, side, sys) { let best = null;for (const c of w.sides[side]?.contacts?.values() || []) { if (w.time - c.time > WELL.contactS) continue;const L = w.groups.get(c.gid)?.transit?.legs?.find(l => l.b === sys && !l.passed && l.t1 > w.time);if (L && (best == null || L.t1 < best)) best = L.t1; } return best; }
+function wellWanted(w, u) {
+ const mode = C.wellMode(u), g = w.groups.get(u.group), R = C.wellReach(u);if (!(R > 0) || mode === 'off' || u.jump || g?.spool || g?.waitJump) return {on: false};
+ if (u.well?.at && len(sub(u.pos, u.well.at)) > R * C.GRAVITY_WELL.castK * 1.05) return {on: false};/* it has left the well behind: that one falls, and the next is laid where it is then */
+ if (mode === 'on') return {on: true, at: u.pos};
+ for (const h of w.groups.values()) if (h.side === u.side && (h.sys === u.sys && h.spool || h.transit?.to === u.sys && h.transit.t1 - w.time < WELL.friendS)) return {on: false};
+ const cast = R * C.GRAVITY_WELL.castK, foe = wellNear(w, u, R + cast);
+ // The well and the field want the same power (the engines come before the field): an empty field is filled first, unless a found enemy there is about to jump
+ // or has given its jump up because of a well (wellHold): to let the well fall then would only send it back to its jump, over and over.
+ if (foe && u.shieldRefill && ![...w.groups.values()].some(h => h.side !== u.side && h.sys === u.sys && (h.spool || h.wellTrap) && h.units.some(id => { const x = w.units.get(id);return alive(x) && contactStage(w, u.side, x) > 0; }))) return {on: false};
+ if (foe) return {on: true, at: foe.d > R * .5 ? add(u.pos, scale(norm(sub(foe.at, u.pos)), Math.min(cast, foe.d))) : u.pos};
+ const due = wellPrey(w, u.side, u.sys);return {on: due != null && due - w.time < WELL.leadS, at: u.pos};
+}
+// Every ship's well, once a tick and before the power of the tick is shared out; the wells that stand are the systems' own (scene.wells).
+function wellTick(w, dt) {
+ for (const s of w._wellSys || []) delete systemScene(w, s).wells;w._wellSys = [];
+ for (const u of w.units.values()) {
+  if (!u.p?.gravityWell) continue;if (!alive(u) || u.sys == null || u.warp) { if (u.well) delete u.well; continue; }
+  const was = C.wellRadius(u) > 0, had = u.well?.k > 0, want = wellWanted(w, u), stands = C.wellStep(u, dt, want);
+  if (stands) { const sc = systemScene(w, u.sys);(sc.wells || (sc.wells = [])).push(C.wellSource(u));if (!w._wellSys.includes(u.sys)) w._wellSys.push(u.sys); }
+  if (stands && !was && want.on) event(w, `${u.name}：重力井戸を展開`, {side: u.side, sys: u.sys});
+  else if (had && !(C.wellWorkK(u) > 0) && !u.well.lost) { u.well.lost = true;event(w, `${u.name}：発生装置が止まり、重力井戸を失いました`, {side: u.side, sys: u.sys}); }
+  else if (want.on && u.well.short && !u.well.told) { u.well.told = true;event(w, `${u.name}：電力が足りず、重力井戸を張れません`, {side: u.side, sys: u.sys}); }
+  if (stands && C.wellWorkK(u) > 0 && !u.well.short) { delete u.well.told;delete u.well.lost; }
+ }
+ for (const g of w.groups.values()) wellHold(w, g);
+}
+// The groups a well holds: told once; a computed one under fire that has not got out gives the jump up and goes for the ship that holds it.
+function wellHold(w, g) {
+ if (g.wellTrap && (w.time > g.wellTrap.until || !(C.wellRadius(w.units.get(g.wellTrap.by)) > 0))) { if (g.order.type === 'attack' && g.order.target === g.wellTrap.by && w.sides[g.side]?.ai) g.order = {type: 'auto'};
+  if (g.wellTrap.back != null && g.sys != null && !g.spool && !g.transit && !g.waitJump) g.waitJump = {dest: g.wellTrap.back, at: w.time};/* a ship that was withdrawing takes its jump up again: nothing else would order it (aiWithdrawUnit does so once) */delete g.wellTrap; }
+ if (!g.spool || g.spool.burstStarted || g.sys == null || !systemScene(w, g.sys).wells?.length) { delete g.wellHeld; return; }
+ const held = g.units.map(id => w.units.get(id)).filter(u => alive(u) && u.sys != null), z = held.map(u => C.inGravityWell(systemScene(w, u.sys), u.pos)).find(Boolean);if (!z) { delete g.wellHeld;return; }
+ if (!g.wellHeld) { g.wellHeld = {t: w.time, by: z.id};event(w, `${g.name}：重力井戸の中にいるためジャンプできません`, {side: g.side, sys: g.sys}); }
+ if (g.spool.lifted) g.spool.wellRun = true;
+ const src = w.units.get(z.id);if (!w.sides[g.side]?.ai || w.time - g.wellHeld.t < WELL.trapS || !src || src.side === g.side || !(contactStage(w, g.side, src) > 0) || !held.some(u => u.underFire || wellFoeClose(w, u))) return;
+ const back = held.some(u => u.leaving) ? g.navigation?.final ?? g.spool.dest ?? null : null;if (!cancelJump(w, g.id)) return;for (const u of held) u.jump = null;for (const wing of w.wings.values()) if (g.units.includes(wing.home)) wing.recall = false;
+ g.waitJump = null;g.wellTrap = {until: w.time + WELL.trapHoldS, by: src.id, back};g.order = {type: 'attack', target: src.id};delete g.wellHeld;event(w, `${g.name}：離脱をあきらめ、重力井戸を張る ${src.name} を狙う`, {side: g.side, sys: g.sys, ai: true});
+}
+function wellFoeClose(w, u) { const R2 = C.FLEET_RULES.engagementDistance ** 2;for (const e of w.units.values()) { if (!alive(e) || e.sys !== u.sys || e.side === u.side || !(contactStage(w, u.side, e) > 0)) continue;const c = sensorsOn(w) ? contactOf(w, u.side, e.id) : null, d = sub(c?.est || c?.pos || e.pos, u.pos);if (dot(d, d) <= R2) return true; } return false; }
+// A charged ship on its way out of a well, on automatic, runs stowed (its normal speed) unless an enemy is on it: deployed, 5,000 km take over an hour.
+function wellRun(w, u) { const sp = u.jump && w.groups.get(u.group)?.spool;return !!(sp?.wellRun && sp.lifted && !sp.burstStarted && !u.underFire && !wellFoeClose(w, u)); }
+// The way out of a well z from p in the battle plane: straight away from its middle, or, where that is the far side of the jump (v) and the line would lead
+// back through the well, to the rim abeam of the middle; from the middle itself, along the jump.
+function wellWayOut(z, p, v = null, scene = null) { const way = wellWay(z, p, v);if (!scene) return way;const r = [p[0] - scene.center[0], 0, p[2] - scene.center[2]], R = len(r);if (!(R >= scene.radius * HYPER_SPACE.edgeInset * .98)) return way;
+ const o = scale(r, 1 / R), out = way[0] * o[0] + way[2] * o[2];if (!(out > 0)) return way;const t = [-o[2], 0, o[0]], s = way[0] * t[0] + way[2] * t[2], c = [p[0] - z.center[0], 0, p[2] - z.center[2]];/* at the end of the space: along it, on the side that leaves the middle of the well behind */return scale(t, Math.abs(s) > 1e-6 ? Math.sign(s) : (c[0] * t[0] + c[2] * t[2]) < 0 ? -1 : 1); }
+function wellWay(z, p, v) { const d = [p[0] - z.center[0], 0, p[2] - z.center[2]];if (!(len(d) > 1e3)) return v ? norm([v[0], 0, v[2]]) : [1, 0, 0];if (!v || d[0] * v[0] + d[2] * v[2] >= 0) return norm(d);
+ const f = norm([v[0], 0, v[2]]), a = d[0] * f[0] + d[2] * f[2], q = [d[0] - f[0] * a, 0, d[2] - f[2] * a], s = len(q) > 1e3 ? norm(q) : [-f[2], 0, f[0]], R = (z.radius || 0) * 1.03;return norm([s[0] * R - d[0], 0, s[2] * R - d[2]]); }
+// Where a line into a system (as arrivalLine: along dir, `lat` to its right) first meets a well, m from the centre; with `side`, only a well that side knows of.
+function wellOnLine(w, sys, dir, lat, side = null) {
+ let best = null;for (const z of systemScene(w, sys).wells || []) { if (side != null && z.side !== side && !(contactStage(w, side, w.units.get(z.id)) > 0)) continue;
+  const R = C.jumpExclusionRadius(z), off = z.center[2] * dir[0] - z.center[0] * dir[2] - lat, h2 = R * R - off * off - z.center[1] ** 2;if (!(h2 > 0)) continue;const t = z.center[0] * dir[0] + z.center[2] * dir[2] + Math.sqrt(h2) - R * WELL.inside;if (!best || t > best.t) best = {id: z.id, side: z.side, t}; }
+ return best;
+}
+// A group that passes a system on a major lane is caught by a well there whose side has found it.
+function wellCatch(w, g) {
+ const tr = g.transit, legs = tr?.legs;if (!(legs?.length > 1)) return false;
+ for (let i = 0; i < legs.length - 1; i++) { const L = legs[i];if (L.passed || w.time < L.t1) continue;L.passed = true;if (!w._wellSys?.includes(L.b)) continue;
+  const z = (systemScene(w, L.b).wells || []).find(z => { if (z.side === g.side || !(w.units.get(z.id)?.well?.k >= WELL.pullK)) return false;const c = w.sides[z.side]?.contacts?.get(g.id);return !!c && w.time - c.time <= WELL.contactS; });if (!z) continue;
+  g.transit = {...tr, to: L.b, path: tr.path.slice(0, i + 2), legs: legs.slice(0, i + 1), t1: w.time};g.pulledBy = z.id;event(w, `${g.name}：重力井戸で ${w.sector.systems[L.b].name} に引き出されました`, {side: g.side, sys: L.b});event(w, `${w.units.get(z.id).name}：通過する艦隊を ${w.sector.systems[L.b].name} に引き出しました`, {side: z.side, sys: L.b});return true; }
+ return false;
+}
+// A ship's long torpedo follows the mass of its target; in a well it loses it until it is close (C.GRAVITY_WELL.torpedoM), and steers for where the target was
+// heading when it lost it. The body it steers for: the target, or that point.
+function wellTorpedoAim(w, sys, m, t) {
+ const lost = m.torp && !m.sq && !m.unguided && len(sub(t.pos, m.pos)) > C.GRAVITY_WELL.torpedoM && !!C.inGravityWell(systemScene(w, sys), m.pos);
+ if (!lost) { if (m.blind) delete m.blind; return t; }
+ const b = m.blind || (m.blind = {pos: t.pos.slice(), vel: (t.velocity || [0, 0, 0]).slice(), t: w.time});return {pos: add(b.pos, b.vel, w.time - b.t), velocity: b.vel, p: t.p};
+}
 // The line a group comes in on (dir: from the centre toward where it comes from; side: to its right seen from the centre), shifted
 // sideways by `lat`, and how far along it the group may stop: t is the distance from the centre along dir.
 function arrivalLine(w, side, sys, dir, lat = 0, halfWidth = 0) {
@@ -26158,6 +26313,7 @@ function arrivalLine(w, side, sys, dir, lat = 0, halfWidth = 0) {
  for (const m of scene.moons) { const rx = m.pos[0] - scene.center[0], rz = m.pos[2] - scene.center[2], t = rx * dir[0] + rz * dir[2], off = rx * right[0] + rz * right[2] - l, keep = m.radius * (1 + HYPER_SPACE.moonMargin); if (Math.abs(off) <= keep && t < edge) { min = Math.max(min, t + keep); blocks.push({kind: 'moon', id: m.id, t: t + keep}); } }
  // a convoy the side knows of: where the side holds it to be (its contact's estimate; its true place only for a side that sees all)
  for (const u of w.units.values()) { if (!alive(u) || u.sys !== sys || u.side === side || pendingWarp(u) || !(contactStage(w, side, u) > 0)) continue; const c = sensorsOn(w) ? contactOf(w, side, u.id) : null, q0 = sensorsOn(w) ? c?.est || c?.pos || null : u.pos; if (!q0) continue; const t = q0[0] * dir[0] + q0[2] * dir[2], off = q0[0] * right[0] + q0[2] * right[2] - l; if (Math.abs(off) <= HYPER_SPACE.corridor + halfWidth && t < edge) { const q = t + HYPER_SPACE.shortOf; if (q > min) { min = q; } blocks.push({kind: 'convoy', id: u.id, t: q}); } }
+ { const z = wellOnLine(w, sys, dir, l, side); if (z) { const t = Math.min(z.t, edge); min = Math.max(min, t); blocks.push({kind: 'well', id: z.id, t}); } }/* 2026-12-27 a well its side knows of */
  return {dir, right, lat: l, edge, min: Math.min(min, edge), blocks};
 }
 // What a group may choose for its next arrival in `dest` (for the order's display): the line and the range of its stop.
@@ -26172,7 +26328,7 @@ function setArrival(w, gid, o) {
  g.arrive = a;return true;
 }
 // A ship where no jump may begin is not ready (until the burst has begun), with the reason.
-function jumpBarStatus(w,g,u,status){const barred=g.spool?.burstStarted?null:(b=>b==='jump-exclusion'&&g.spool?.lifted?null/* 2026-12-10 #97: charged, the drive's burst takes it out of the zone */:b)(jumpBarred(w,u));return barred?{...status,ready:false,reason:status.reason||barred,barred}:status;}
+function jumpBarStatus(w,g,u,status){const barred=g.spool?.burstStarted?null:(b=>b==='jump-exclusion'&&g.spool?.lifted?null/* 2026-12-10 #97: charged, the drive's burst takes it out of the zone */:b)(jumpBarred(w,u));return barred?{...status,ready:false,reason:barred==='interdicted'&&status.reason!=='hyper-charging'&&status.powerReady!==false?barred/* 2026-12-27 it is not coming about, it is on its way out of the well */:status.reason||barred,barred}:status;}
 function groupHyperspaceReadiness(w,g){
  const towed=towedIn(w,g),units=[];
  for(const id of g.units){const u=w.units.get(id);if(!alive(u)||u.sys==null||towed.has(id))continue;u.hyperTowKg=hyperTowMassKg(w,u);const status=C.hyperspaceReadiness(u,u.velocity,jumpVector(w,u),{requireCharge:true,alignWithinRad:C.HYPERSPACE_ALIGN_RAD,jumpExclusion:!g.spool?.burstStarted&&!g.spool?.lifted/* 2026-12-10 #97 (user「満充填されたハイパードライブによる加速なので燃料は使用せず一気に加速する」): once all are charged the drive's own burst takes them out of the zone; no run on the engines */&&jumpBarred(w,u)==='jump-exclusion'});units.push(jumpBarStatus(w,g,u,{id:u.id,...status}));}
@@ -26463,7 +26619,8 @@ function perceivedOrder(w,side,sys,o){
 }
 function rememberedAttack(w,side,sys,o){const t=o?.type==='attack'?w.units.get(o.target):null,c=t?contactOf(w,side,t.id):null;return t&&alive(t)&&t.side!==side&&t.sys===sys&&c?.sys===sys&&markedSt(w,c)>0?o:null;}
 function tacticalOrders(w, sys, us) {
- const worth = new Map(us.map(a => [a.id, Math.pow(1 / Math.max(1e-12, targetValue(a)), .35)]));
+ const heldSides = new Set([...w.groups.values()].filter(g => g.sys === sys && (g.wellHeld || g.wellTrap)).map(g => g.side)), wellWorth = a => !(C.wellRadius(a) > 0) ? 1 : [...heldSides].some(s => s !== a.side) ? WELL.worthHeld : WELL.worthOn;/* 2026-12-27 a ship that holds a well is shot at sooner, above all while it holds a group of the other side */
+ const worth = new Map(us.map(a => [a.id, Math.pow(1 / Math.max(1e-12, targetValue(a)), .35) * wellWorth(a)]));
  const groups = new Map();for (const u of us) { const g = w.groups.get(u.group); if (g) groups.set(g.id, g); }
  for (const g of groups.values()) {
   // A group's ordered target that can no longer fight: back to engaging.
@@ -27114,7 +27271,11 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
    const v = jumpVector(w, u), sp = w.groups.get(u.group)?.spool, bar = sp && !sp.burstStarted ? jumpBarred(w, u) : null;
    // 2026-12-01 Where no jump may begin (HYPER_SPACE) the ship first makes for where one may: out of the half on the primary's side, or up
    // from under 80 km (physics review: a group at rest there, an AI's above all, never left).
-   if (bar === 'primary-side') { const out = scale(systemScene(w, sys).parentDir, -1); dest = add(u.pos, scale(out, 30000)); head = Math.atan2(out[2], out[0]); }
+   if (bar === 'interdicted') {
+    // 2026-12-27 In a gravity well: straight out of it. Stowed it runs as it charges; deployed it keeps the way it has until it is charged (its engines would take what the drive charges from), then goes at its deployed top speed.
+    const way = runClear(w, u, wellWayOut(C.inGravityWell(systemScene(w, sys), u.pos), u.pos, v, systemScene(w, sys))), vel = u.velocity || [0, 0, 0];
+    dest = add(u.pos, scale(way, 30000)); head = Math.atan2(way[2], way[0]); speedCap = C.cruising(u) ? C.unitSpeedLimit(u, unitControl(w, u, dt)) : sp?.lifted ? Math.max(0, u.p.maxSpeed || 0) : Math.min(hyp(vel[0], vel[2]), C.propulsionTerminalSpeed(u) * load); steer = scale(way, speedCap); }
+   else if (bar === 'primary-side') { const out = scale(systemScene(w, sys).parentDir, -1); dest = add(u.pos, scale(out, 30000)); head = Math.atan2(out[2], out[0]); }
    else if (bar === 'low-altitude') { const sc = systemScene(w, sys), up = norm(sub(u.pos, sc.center)); dest = add(u.pos, scale(up, 30000)); }
    else if (v) {
     // physics review 2026-12-09 (#97 B): inside the zone, in the half away from the primary, with its jump vector towards the primary: the stop
@@ -27415,7 +27576,7 @@ function battleTick(w, sys, dt) {
   const advance=(velocity,seconds)=>{const distance=len(velocity)*seconds,remaining=Math.max(0,m.range-m.traveled),travel=Math.min(distance,remaining);if(distance>0)m.pos=add(m.pos,velocity,seconds*travel/distance);m.traveled=Math.min(m.range,m.traveled+travel);if(m.rd&&m.inertial&&!m.pdDisabled&&travel>0){const was=m.s;m.s*=Math.pow(Math.max(0,1-C.TORPEDO_FLIGHT.perKm*Math.sqrt(C.TORPEDO_FLIGHT.refLen/Math.max(.1,m.torpLen||1.3))),travel/1000);C.roundSustain(m,was);}/* 2026-11-27 a torpedo slows as in the fleet battle */};
   // A physical tube/VLS clears its mount along the actual barrel axis before homing.
   const clear=Math.min(flightDt,Math.max(0,m.launchClearance||0));if(clear>0){m.vel=m.rd&&len(m.vel)>1e-9?scale(norm(m.vel),m.s)/* 2026-11-27 as in the fleet battle */:scale(m.launchDir,m.s);advance(m.vel,clear);m.launchClearance=Math.max(0,m.launchClearance-clear);}
-  const follow=flightDt-clear;if(follow>0&&m.traveled<m.range){if(m.unguided){m.vel=scale(len(m.vel)>1e-9?norm(m.vel):m.launchDir||[1,0,0],m.s);advance(m.vel,follow);}/* 2026-11-27 a round disabled by point defence flies straight on */else{const aim=sub(t.pos,m.pos),range=len(aim);let dir=norm(add(aim,t.velocity||[0,0,0],range/Math.max(300,m.s)));if(m.rd){/* 2026-11-27 as in the fleet battle: it turns at its lateral acceleration while its control propellant lasts */if(!m.inertial&&range>1e-6&&!t.p?.cls?.craft)dir=C.roundExtendDir(m,aim,dir,m.rd.ctl>0?m.rd.lat/Math.max(1,m.s):0,C.roundExtendReach(t))/* 2026-12-04 M-11, as in the fleet battle */;m.hd=dir.slice()/* 2026-11-28 as in the fleet battle: its body points that way */;const was=len(m.vel)>1e-9?norm(m.vel):dir;dir=C.roundTurnToward(was,dir,C.roundTurnMax(m,follow));const turned=Math.acos(clamp(dot(was,dir),-1,1));C.roundTurnSpend(m,turned);if(m.inertial){const sp=m.s;m.s*=Math.pow(1-C.TORPEDO_FLIGHT.perRad,turned);C.roundSustain(m,sp);}}m.vel=scale(dir,m.s);advance(m.vel,follow);}}m.life-=dt;const stopping=m.rd&&m.inertial&&m.s<C.TORPEDO_FLIGHT.stopSpeed&&!m.stopped;if(m.rd&&m.inertial&&m.s<C.TORPEDO_FLIGHT.stopSpeed){m.range=Math.min(m.range,m.traveled);m.stopped=true;}/* 2026-11-27 (regression review) as in the fleet battle: a target its path met in the step it stopped is still struck below; it is spent the next */
+  const follow=flightDt-clear;if(follow>0&&m.traveled<m.range){if(m.unguided){m.vel=scale(len(m.vel)>1e-9?norm(m.vel):m.launchDir||[1,0,0],m.s);advance(m.vel,follow);}/* 2026-11-27 a round disabled by point defence flies straight on */else{const to=wellTorpedoAim(w,sys,m,t)/* 2026-12-27 */,aim=sub(to.pos,m.pos),range=len(aim);let dir=norm(add(aim,to.velocity||[0,0,0],range/Math.max(300,m.s)));if(m.rd){/* 2026-11-27 as in the fleet battle: it turns at its lateral acceleration while its control propellant lasts */if(!m.inertial&&range>1e-6&&!t.p?.cls?.craft)dir=C.roundExtendDir(m,aim,dir,m.rd.ctl>0?m.rd.lat/Math.max(1,m.s):0,C.roundExtendReach(t))/* 2026-12-04 M-11, as in the fleet battle */;m.hd=dir.slice()/* 2026-11-28 as in the fleet battle: its body points that way */;const was=len(m.vel)>1e-9?norm(m.vel):dir;dir=C.roundTurnToward(was,dir,C.roundTurnMax(m,follow));const turned=Math.acos(clamp(dot(was,dir),-1,1));C.roundTurnSpend(m,turned);if(m.inertial){const sp=m.s;m.s*=Math.pow(1-C.TORPEDO_FLIGHT.perRad,turned);C.roundSustain(m,sp);}}m.vel=scale(dir,m.s);advance(m.vel,follow);}}m.life-=dt;const stopping=m.rd&&m.inertial&&m.s<C.TORPEDO_FLIGHT.stopSpeed&&!m.stopped;if(m.rd&&m.inertial&&m.s<C.TORPEDO_FLIGHT.stopSpeed){m.range=Math.min(m.range,m.traveled);m.stopped=true;}/* 2026-11-27 (regression review) as in the fleet battle: a target its path met in the step it stopped is still struck below; it is spent the next */
   // Expiry is resolved before proximity damage, including the final capped step.
   if(m.traveled>=m.range&&!stopping||!(m.life>0)){m.life=0;m.n=0;continue;}
   // v28 The strike is judged along the path flown in this step (its closest approach to the target), as in the fleet
@@ -29404,13 +29565,13 @@ function step(w, dt, maxN = 4000) {
 }
 function tick(w, dt) {
  if(w.result){fedEnd(w);resultBeamTail(w,dt);return;}
- const navigationTime=w.time;w.time += dt;w.stepDt = dt;
+ const navigationTime=w.time;w.time += dt;w.stepDt = dt;wellTick(w,dt);
  for(const u of w.units.values())if(alive(u)){C.syncPowerLossDisabled(u,combatCtx(w,u.sys));C.crewShortOut(u,combatCtx(w,u.sys))/* 2026-12-06 a ship short of crew from the start is out of action at once */;u.hyperTowKg=hyperTowMassKg(w,u);{const g=w.groups.get(u.group);u.noJump=!g?.spool&&!g?.waitJump;}/* 2026-12-26 (hyperChargeStep) */if(!u.manual&&u.sys!=null){const det=stowDetected(w,u);if(u.arriveFast&&(!C.cruising(u)||!(len(u.velocity||[0,0,0])>Math.max(0,u.p.maxSpeed||0))))delete u.arriveFast/* 2026-12-09 #97 C (review round 2): the mark ends when the way it came out with is gone, detected or not */;C.shieldStowUpdate(u,det/* 2026-12-10 #97 f (physics review): no longer stowed for a run once the control is lifted — there is no run (answer e); the shield goes off as the drive starts (shieldStowUpdate) */,!det||stowUrgent(w,u)/* judged only with an enemy detected: it looks through the system's ships */);if(det)u.readied=true;else delete u.readied;}else delete u.readied;/* a flown ship (the trial decides its state) or one between systems carries no old judgment (reviews 2026-12-06) *//* 2026-12-06 every ship, every tick — a ship lying still in a quiet system is stowed too (its field would show: unitSig) */}/* v27 a tower's charge covers the hull it tows */
  for (const g of w.groups.values()) {
   const towed=towedIn(w,g),powerLost=g.units.some(id=>{const u=w.units.get(id);return alive(u)&&u.powerLossDisabled&&!towed.has(id);});
   if(powerLost){abortGroupHyperspaceBurst(w,g);if(cancelJump(w,g.id)){g.waitJump=null;g.craftWait=null;g.sidestep=null;}}
   normalizeJumpNavigation(w,g,navigationTime);
-  if (g.transit && w.time >= g.transit.t1) arriveGroup(w, g);
+  if (g.transit) wellCatch(w, g);if (g.transit && w.time >= g.transit.t1) arriveGroup(w, g);
   if (g.waitJump && w.time >= g.waitJump.at && !g.transit && !g.spool) { const d = g.waitJump.dest; if (g.dockWait) g.dockWait.at = w.time/* Q-5 (Opus review of J12-b): the retry of a wait still going on, after a side-step or a craft wait too, keeps its start (DOCK_GIVE_UP_S) */; g.waitJump = null; const r = g.sys != null && g.sys !== d ? orderJump(w, g.id, d) : null; if (!r?.deferred) { g.dockWait = null/* Q-5: jumped, or the order failed: the docking wait is over (physics review 2026-12-07) */; g.craftWait = null/* 2026-12-09 (review): the craft wait too; a stale one kept the group out of the AI's retreat */; } }
   // Real disabled or unpowered drives pause preparation. Incoming fire itself
   // does not pause it; its electrical and motion effects use the shared solver.
@@ -29471,7 +29632,7 @@ function checkResult(w) {
 function orderUnit(w, id, o) {
  const u = w.units.get(id);if (!u || !alive(u) || w.sides[u.side].ai) return false;
  if (o.type && !['group', 'auto', 'hold', 'move', 'attack', 'escort', 'dock'].includes(o.type)) return false;
- if(Object.hasOwn(o,'autoPointDefense')&&typeof o.autoPointDefense!=='boolean')return false;if(['ion','heavy','laser'].some(k=>Object.hasOwn(o,k)&&!C.GUN_SWITCH.modes.includes(o[k])))return false;if(Object.hasOwn(o,'shield')&&!C.SHIELD_FIELD.modes.includes(o.shield))return false;if(Object.hasOwn(o,'stow')&&!C.SHIELD_STOW.modes.includes(o.stow))return false;if(Object.hasOwn(o,'mainFeed')&&!C.MAIN_FEED.modes.includes(o.mainFeed))return false;/* 2026-12-19 #156 */
+ if(Object.hasOwn(o,'autoPointDefense')&&typeof o.autoPointDefense!=='boolean')return false;if(['ion','heavy','laser'].some(k=>Object.hasOwn(o,k)&&!C.GUN_SWITCH.modes.includes(o[k])))return false;if(Object.hasOwn(o,'shield')&&!C.SHIELD_FIELD.modes.includes(o.shield))return false;if(Object.hasOwn(o,'stow')&&!C.SHIELD_STOW.modes.includes(o.stow))return false;if(Object.hasOwn(o,'well')&&!C.GRAVITY_WELL.modes.includes(o.well))return false;if(Object.hasOwn(o,'mainFeed')&&!C.MAIN_FEED.modes.includes(o.mainFeed))return false;/* 2026-12-19 #156 */
  // v25 emission mode (SENS-005) and S-foils (WING-003)
  if (o.emit != null && !EMIT_MODES.includes(o.emit)) return false;if (o.foil != null && !FOIL_MODES.includes(o.foil)) return false;
  if (o.type === 'attack' && !w.units.has(o.target)) return false;
@@ -29487,7 +29648,7 @@ function orderUnit(w, id, o) {
 function orderGroup(w, gid, o) {
  const g = w.groups.get(gid);if (!g || w.sides[g.side].ai) return false;
  if(Object.hasOwn(o,'autoPointDefense')&&typeof o.autoPointDefense!=='boolean')return false;
- if(['ion','heavy','laser'].some(k=>Object.hasOwn(o,k)&&!C.GUN_SWITCH.modes.includes(o[k])))return false;if(Object.hasOwn(o,'shield')&&!C.SHIELD_FIELD.modes.includes(o.shield))return false;if(Object.hasOwn(o,'stow')&&!C.SHIELD_STOW.modes.includes(o.stow))return false;if(Object.hasOwn(o,'mainFeed')&&!C.MAIN_FEED.modes.includes(o.mainFeed))return false;/* 2026-12-19 #156 */
+ if(['ion','heavy','laser'].some(k=>Object.hasOwn(o,k)&&!C.GUN_SWITCH.modes.includes(o[k])))return false;if(Object.hasOwn(o,'shield')&&!C.SHIELD_FIELD.modes.includes(o.shield))return false;if(Object.hasOwn(o,'stow')&&!C.SHIELD_STOW.modes.includes(o.stow))return false;if(Object.hasOwn(o,'well')&&!C.GRAVITY_WELL.modes.includes(o.well))return false;if(Object.hasOwn(o,'mainFeed')&&!C.MAIN_FEED.modes.includes(o.mainFeed))return false;/* 2026-12-19 #156 */
  // v24 a template sent with the order is added to the battle's own (FORM-008)
  if (o.template) { const n = normalizeFormation(o.template); if (!n) return false; w.formTpls = w.formTpls || {}; w.formTpls[n.id] = n; if (!o.formation) o = {...o, formation: 'tpl:' + n.id}; }
  if (o.formation) { if (!formationKnown(w, o.formation)) return false; if (g.formation !== o.formation) { g.formation = o.formation; if (o.turn === 'form' && g.tf) g.tf.reform = true; } }
@@ -29507,7 +29668,7 @@ function orderGroup(w, gid, o) {
   for (const id of g.units) { const u = w.units.get(id);if(!u||!alive(u)||o.ctg&&u.order.type!=='group')continue;u.order = {...u.order, type: 'group'};delete u.order.target;delete u.order.point; }
  }
  if (o.emit != null && !EMIT_MODES.includes(o.emit) || o.foil != null && !FOIL_MODES.includes(o.foil)) return false;
- for (const k of ['power', 'aim', 'fire', 'volley', 'emit', 'foil', 'autoPointDefense', 'ion', 'heavy', 'shield'/* 2026-11-29 the shield refill order */, 'stow'/* 2026-12-06 stowed / deployed */, 'mainFeed'/* 2026-12-19 #156 the main gun feed */, 'laser'/* 2026-12-06 the turbolaser switch (regression review: a group's order did not reach them) */]/* 2026-11-29 gun stage 2: the ion guns and the switched guns (regression review: a group's order did not reach them) */) if (o[k] != null) for (const id of g.units) { const u = w.units.get(id); if (u && alive(u)) {if(k==='autoPointDefense')C.setAutomaticPointDefense(u,o[k]);else u.order[k] = o[k];} }
+ for (const k of ['power', 'aim', 'fire', 'volley', 'emit', 'foil', 'autoPointDefense', 'ion', 'heavy', 'shield'/* 2026-11-29 the shield refill order */, 'stow'/* 2026-12-06 stowed / deployed */, 'well'/* 2026-12-27 the gravity well */, 'mainFeed'/* 2026-12-19 #156 the main gun feed */, 'laser'/* 2026-12-06 the turbolaser switch (regression review: a group's order did not reach them) */]/* 2026-11-29 gun stage 2: the ion guns and the switched guns (regression review: a group's order did not reach them) */) if (o[k] != null) for (const id of g.units) { const u = w.units.get(id); if (u && alive(u)) {if(k==='autoPointDefense')C.setAutomaticPointDefense(u,o[k]);else u.order[k] = o[k];} }
  stir(w, g.sys);return true;
 }
 // Joint formation changes arrange task-group centres; internal ship formations remain independent.
@@ -29569,6 +29730,7 @@ function orderWing(w, id, o) {
 // plotted route rather than limiting its destination to the strike radius.
 function squadHyperspaceAdvance(w,s,route,dt,allowBurst=false){
  const a=w.sector.systems[route?.path?.[0]]?.pos,b=w.sector.systems[route?.path?.[1]]?.pos,dir=a&&b?norm([b[0]-a[0],0,b[1]-a[1]]):norm(s.h||[1,0,0]),hyperClass=CRAFT[s.craft]?.hyper;
+ const held=s.sys!=null&&!s.hyperBurst&&Array.isArray(s.pos)?C.inGravityWell(systemScene(w,s.sys),s.pos):null;/* 2026-12-27 in a gravity well it flies out before its burst, as a ship does */
  s.hyperPreparing=true;s.hyperRoute=route;
  if(s.hyperBurst&&dot(s.hyperBurst.direction,dir)<1-1e-9){abortSquadBurst(s);}
  if(s._motionTime!==w.time){
@@ -29581,9 +29743,9 @@ function squadHyperspaceAdvance(w,s,route,dt,allowBurst=false){
   }else{
    // v27 The craft comes about onto its jump vector and holds the speed it has (engines only to turn), so its spare
    // power charges the drive.
-   const previous=HULLS;try{hullsFor(w,s.sys);const aligned=dot(norm(s.h||[1,0,0]),dir)>=Math.cos(C.HYPERSPACE_ALIGN_RAD);squadPropulsion(s,aligned?0:1,dt,true);const speed=Math.min(len(s.vel||[0,0,0]),C.propulsionTerminalSpeed(s.drive||CRAFT[s.craft]?.powerProfile));steer(s,add(s.pos,scale(dir,Math.max(5000,speed*Math.max(1,dt)*2))),speed,dt,true);}finally{HULLS=previous;}}
+   const previous=HULLS;try{hullsFor(w,s.sys);if(held&&C.hyperCharged(s.drive)>=1){const way=wellWayOut(held,s.pos,dir,systemScene(w,s.sys)),v=sqCruise(s);squadPropulsion(s,1,dt,true);steer(s,add(s.pos,scale(way,Math.max(5000,v*Math.max(1,dt)*2))),v,dt,true);}else{const aligned=dot(norm(s.h||[1,0,0]),dir)>=Math.cos(C.HYPERSPACE_ALIGN_RAD);squadPropulsion(s,aligned?0:1,dt,true);const speed=Math.min(len(s.vel||[0,0,0]),C.propulsionTerminalSpeed(s.drive||CRAFT[s.craft]?.powerProfile));steer(s,add(s.pos,scale(dir,Math.max(5000,speed*Math.max(1,dt)*2))),speed,dt,true);}}finally{HULLS=previous;}}
  }
- const status=C.hyperspaceReadiness(s.drive,s.vel,dir,{forwardDirection:s.h,hyperClass,dt,requireCharge:!s.hyperBurst,alignWithinRad:s.hyperBurst?undefined:C.HYPERSPACE_ALIGN_RAD});
+ const ready0=C.hyperspaceReadiness(s.drive,s.vel,dir,{forwardDirection:s.h,hyperClass,dt,requireCharge:!s.hyperBurst,alignWithinRad:s.hyperBurst?undefined:C.HYPERSPACE_ALIGN_RAD}),status=held&&ready0.powerReady!==false&&ready0.reason!=='hyper-charging'?{...ready0,ready:false,reason:'interdicted'}:ready0;
  if(!s.hyperBurst&&allowBurst&&status.ready)s.hyperBurst=C.hyperspaceBurstStart(s.vel,dir,C.motionMassKg(s.drive?.p));
  const burstComplete=!!s.hyperBurst&&s.hyperBurst.t>=C.HYPERSPACE_BURST_SECONDS-1e-12,inZone=burstComplete&&squadInZone(w,s)/* #132 out of the zone before it enters */;
  return {...status,ready:status.ready&&burstComplete&&!inZone,driveReady:status.ready,burstComplete,inZone,reason:status.ready&&!burstComplete?'hyper-burst':status.ready&&inZone?'jump-exclusion':status.reason};
@@ -29689,7 +29851,7 @@ function raidCheck(w, id, to, hyperOnly = false) {
  if (home.sys == null || home.jump || home.out) return {ok: false, why: home.out ? '母艦が航行不能です' : '母艦が移動中です', hc};
  if (to == null || !S[to] || to === home.sys) return {ok: false, why: '目標の星系を選んでください', hc};
  // 2026-12-02 The wing jumps from where its carrier stands, under the same bars as a ship (docs/space-hyperspace-spec-2026-11-30.md §5: 80 km and below; the primary's side of a moon's scene).
- { const bar = jumpBarred(w, home); if (bar && bar !== 'jump-exclusion'/* #97 B ★: a wing's strike leaves from beside its carrier inside the zone or not; since #132 (2026-12-18) its squadrons, like ships, burst and run on out of the zone before they enter (squadHyperspaceAdvance) */) return {ok: false, why: bar === 'low-altitude' ? '母艦が高度 80 km 以下にいます（ジャンプ不可）' : '母艦が主星の側の半分にいます（ジャンプ不可）', barred: bar, hc}; }
+ { const bar = jumpBarred(w, home); if (bar && bar !== 'jump-exclusion'/* #97 B ★: a wing's strike leaves from beside its carrier inside the zone or not; since #132 (2026-12-18) its squadrons, like ships, burst and run on out of the zone before they enter (squadHyperspaceAdvance) */) return {ok: false, why: bar === 'interdicted' ? '母艦が重力井戸の中にいます（ジャンプ不可）' : bar === 'low-altitude' ? '母艦が高度 80 km 以下にいます（ジャンプ不可）' : '母艦が主星の側の半分にいます（ジャンプ不可）', barred: bar, hc}; }
  if (sq.some(s => s.state !== 'docked')) return {ok: false, why: '発艦中の中隊があります（いったん帰還させてください）', hc};
  // v23 The whole raid must be out and formed up together before it jumps: no more squadrons than the carrier (and its
  // flagship) can control at once.
@@ -30330,7 +30492,7 @@ function campaignRecord(w) {
 
 return {exampleCraftKeys, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, CAMPAIGN_STAGE_INFO, CAMPAIGN_OPENING, campaignMap, campaignNew, normalizeCampaign, campaignAdvance, campaignWorld, campaignReported, campaignStand, campaignCharge, campaignBegin, campaignRecord, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
- detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
+ detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
  orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, registerPlannedCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
  squadFireArc,sceneOf,squadLaserEnergy,squadWeaponEnergy,strafeLand,STRAFE_LAND,strafeGasShare,runAim,craftLaserArcs,ctgFormationInfo,steer,squadPropulsion,craftPowerOf,
  craftFormation, AIR_FIGHT, squadPlaces, launchRail, mouthWay, wayAt, gateDist, defaultAir, troopRoom, defaultGround, makeRegiment, regimentTotals, fleetGroundRows, airTotals, airWingPeople, battleTick, sectorGal, sideBearing, sideStarts,

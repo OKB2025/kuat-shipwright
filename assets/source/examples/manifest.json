@@ -540,6 +540,18 @@
    "gzip_sha256": "daa02ab52663f01f1df4761b4e3ff62eab7591e61ed96d1acb6c6b14f9de67a3",
    "source_sha256": "77150772be393fca889f644389e2317d68f5eee31499b25635b046738829538e",
    "source_bytes": 1065733
+  },
+  "immobilizer418": {
+   "file": "assets/source/examples/immobilizer418.json.gz",
+   "gzip_sha256": "e9d2f5c18cb7b3ecd6ed3638242b4b0f2c88a75239e3f0d86ad914876ce4e259",
+   "source_sha256": "13c72f0e23bc2748feefa2daa7eefb146f3a15cc66a5c0773a73c5d36071288c",
+   "source_bytes": 1020572
+  },
+  "mon_mothma": {
+   "file": "assets/source/examples/mon_mothma.json.gz",
+   "gzip_sha256": "28cd23a4934dd598bd637fb633d9aa41c38a9e04fc7df7574118429496a4cd0c",
+   "source_sha256": "c6398693e35fed97fd3a02c3e161680a17f748abb79a77ff791c02db67204cd4",
+   "source_bytes": 560993
   }
  }
 }

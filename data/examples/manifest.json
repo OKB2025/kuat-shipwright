@@ -1781,6 +1781,48 @@
     "cls": "宇宙港・宇宙ステーション",
     "craft": false
    }
+  },
+  "immobilizer418": {
+   "combat": {
+    "sha256": "d3b9e8da472fe24d296d8043072aa08ddf479fb8be3e18059e7bfc52a453bae0"
+   },
+   "design": {
+    "sha256": "e4dc9c66cae699b969f3d0bb0e7f836d333799d67ec3c827f93e1d0a0cc6ae63",
+    "jsonSha256": "9fe912cca830c02ce9efd460a0838cdb1b63bf17a35c1252fc8212fc14893c0a",
+    "blueprintSha256": "45db4d91db7890742f122ea80392700f3869ab4b6067d5e2d1a7dc7cd9188167"
+   },
+   "prepared": {
+    "sha256": "f96286af06ceec7cb619bef99d8e851096929c6d322ac1f9cfb1bdd5ad1ac7b1",
+    "jsonSha256": "073bd48b8a631d964a9b38b63b993b5c2361218aa4d875db7c6a8f7a40d47333"
+   },
+   "listing": {
+    "name": "Immobilizer 418（インターディクター級）",
+    "faction": "empire",
+    "len": 637.511,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "mon_mothma": {
+   "combat": {
+    "sha256": "59197a28baf97be5fcf63e89ab3b6b7099813aa29b911951ae60ae840f304875"
+   },
+   "design": {
+    "sha256": "02df5408990695dda2e404b03a8be024a068643716c75ed3cce7d6f82dd09567",
+    "jsonSha256": "2d105ca68ba3a8d875859eeb9c7d450a826c4d43fc3ab6ddcdac58c3d6f31a4e",
+    "blueprintSha256": "310ab6c3854e0b9befea1944d6f3b2a7d800ae41746183bb82d6b28a0763f733"
+   },
+   "prepared": {
+    "sha256": "c3da983ec368a3647b33f1c4af055521ecf61c754f0eeaa7ee41974070a8b390",
+    "jsonSha256": "77a42fbbf5ba8721a82ce96fa5850a7c269de06b90a9c07b23631e08cbe4a739"
+   },
+   "listing": {
+    "name": "モン・モスマ（インペリアルII級、重力井戸内蔵）",
+    "faction": "rebel",
+    "len": 1600,
+    "cls": "スター・デストロイヤー",
+    "craft": false
+   }
   }
  }
 }
