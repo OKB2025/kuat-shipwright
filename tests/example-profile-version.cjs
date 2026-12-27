@@ -19,7 +19,9 @@ function recomputed(key){
  const entry=G.compactCatalogEntry(G.generateEntryFromBlueprint(C,R,key,blueprint,data.designs[key],{}));
  // The row names the stored design file (scripts/refresh-examples.cjs checks sha(stable(file)) against it);
  // a deserialize/serialize round trip of that file is not byte-identical, so it is named the same way here.
- entry.model={...entry.model,blueprintSha256:F.sha(F.stable(blueprint))};
+ // It also names the part kinds the stored row was made with, with the keys over them (2026-12-27, the shell magazine): a kind added since leaves the row good, and is no figure of it.
+ const m=data.designs[key].model||{},kinds=C.storedKinds(m);
+ entry.model={...entry.model,blueprintSha256:F.sha(F.stable(blueprint)),costSignature:C.costModelSignature(kinds),modelKey:C.profileModelKey(kinds)};if(m.kinds==null)delete entry.model.kinds;else entry.model.kinds=kinds;
  return JSON.parse(JSON.stringify(F.combatRow(entry)));
 }
 // The first differing paths, for the failure message.
