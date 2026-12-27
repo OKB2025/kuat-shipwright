@@ -10339,9 +10339,6 @@ function trialSalvoPlan(dt){
  return go;
 }
 function trialVolley(k){const m=k||(trial.volley==='salvo'?'stream':'salvo');trial.volley=m;const me=trial.battle?.me;if(me)me.order={...me.order,volley:m};toast(m==='salvo'?'射撃：斉射 — 同じ種類の主砲がそろって撃ちます':'射撃：連続射撃 — 各砲が装填しだい撃ちます');}
-// 2026-12-27 The shots one bolt of a ship's gun stands for: those of its rated pace between two bolts (C.TAP.boltGapS apart at the closest), and whatever its store holds past the one volley it keeps
-// (the plant charges it faster than that), never more than the store pays for. A heavy gun fires them one by one: its store never runs past a volley.
-function trialTapShots(bank,cost,full,every){if(!(cost>0))return 1;return Math.max(1,Math.min(Math.floor(bank/cost*(1+1e-12)),Math.max(Math.round(C.TAP.boltGapS/Math.max(1e-6,every)),1+Math.floor(Math.max(0,bank-full)/cost+1e-9))));}
 function trialShotGeometry(t,bw){
  if(t.k==='cturret'){
   const spec=C.FITS.cturret,hm=t.hm??spec.hm,scale=hm/spec.hm,pivot=t.pivot||tv.add(t.origin,t.axis,-hm*.7),fw=trialBarrel(t,t.yaw||0,0),side=tv.norm(tv.cross(t.axis,fw)),center=tv.add(tv.add(pivot,fw,spec.fm*.68*scale),t.axis,hm*.55),muzzles=[-1,1].map(sign=>tv.add(trial.P,trialApply(trial.R,tv.sub(tv.add(center,side,sign*spec.wm*.14*scale),trial.asset.geometry.center))));return {side:[0,0,0],base:muzzles[0],spread:0,muzzles};
@@ -10353,6 +10350,9 @@ function trialShotGeometry(t,bw){
  const side=trialApply(trial.R,t.embedded?t.e2:tv.norm(tv.cross(t.axis,t.bd))),base=tv.add(tv.add(trial.P,t.oW),bw,t.embedded?0:t.r*1.2),spread=t.embedded?Math.max(0,t.portWidth||0)*.6:t.r*.35;
  return {side,base,spread};
 }
+// 2026-12-27 The shots one bolt of a ship's gun stands for: those of its rated pace between two bolts (C.TAP.boltGapS apart at the closest), and whatever its store holds past the one volley it keeps
+// (the plant charges it faster than that), never more than the store pays for. A heavy gun fires them one by one: its store never runs past a volley.
+function trialTapShots(bank,cost,full,every){if(!(cost>0))return 1;return Math.max(1,Math.min(Math.floor(bank/cost*(1+1e-12)),Math.max(Math.round(C.TAP.boltGapS/Math.max(1e-6,every)),1+Math.floor(Math.max(0,bank-full)/cost+1e-9))));}
 function trialGunnery(dt){
  if(!(dt>0))return;
  const me=trialSystemsUnit();if(me)C.syncPowerLossDisabled(me);trialFireControlRefresh();if(typeof trialCompositeCharge==='function')trialCompositeCharge(me);
