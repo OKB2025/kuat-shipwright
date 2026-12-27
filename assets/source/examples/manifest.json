@@ -349,6 +349,12 @@
    "source_sha256": "f75398ae8543e1424fd014b6fdedf6846fa9de43fbfaa22759b5a6d758a7b031",
    "source_bytes": 649508
   },
+  "ground_spaceport": {
+   "file": "assets/source/examples/ground_spaceport.json.gz",
+   "gzip_sha256": "45e35092a691976605ca608d60c76cfe1daef1051b0b1a8128fb1cb8859b931c",
+   "source_sha256": "b8d450077aa1828b5c39c208f62815b8c2c071bca77c4641d37fd7d4bcf7a68b",
+   "source_bytes": 929023
+  },
   "hag": {
    "file": "assets/source/examples/hag.json.gz",
    "gzip_sha256": "0961bae391f1bb4db95d5d244d0f7a97791d63238279f53773fd62b26b347a2f",
