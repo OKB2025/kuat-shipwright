@@ -11,7 +11,7 @@ run(cut('// The ground battle in 3D (2026-12-26','// v26 PLAN-007 ground combat'
 Object.assign(view,{gl:{},drawLand(){},land:null,setFigures(l){x.figures=l;},dropWorld(){},setPuffs(){},setShocks(){},renderScale:.8,fleetCache:new Map(),pruneFleet(){}});view.canvas.getBoundingClientRect=()=>({left:0,top:0,width:900,height:600});view.cam={target:[1,2,3],th:.4,ph:1.2,r:500,fov:.7};
 Object.assign(run('SYSTEMS'),{endor:{key:'endor',planet:{kind:8,radius:flight.RADIUS},sun:[.8,.4,.4],floor:0}});
 const S=G.SOLDIERS,N=G.FIGURE_STRIDE,W=G.FIGURE_VERTEX,FIGURE_VERTEX=W,T=G.soldierPoses(),near=(a,b,e,m='')=>assert.ok(Math.abs(a-b)<=e,`${m}: ${a} vs ${b}`);
-const KINDS=['shock','shockLead','shockGun','line','lineLead','lineGun','ranger','rangerLead','rangerGun','partisan','partisanLead','partisanGun','droid','droidLead','droidHeavy'],ERROR=[0,.022,.045,.09];
+const KINDS=['shock','shockLead','shockGun','line','lineLead','lineGun','ranger','rangerLead','rangerGun','partisan','partisanLead','partisanGun','jedi','jediLead',/* 2026-12-27 docs/jedi-and-clones-2026-12-27.md */'droid','droidLead','droidHeavy'],ERROR=[0,.022,.045,.09];
 // How far the picture of a level is from the near one: the farthest that a corner of either lies from the other's surface, in metres (the first level's own is 0).
 function manError(A, B) {
   const W = FIGURE_VERTEX, near = (D, p) => { let best = 1e9; for (let i = 0; i < D.length; i += W * 3) { const a = [D[i], D[i + 1], D[i + 2]], ab = [D[i + W] - a[0], D[i + W + 1] - a[1], D[i + W + 2] - a[2]], ac = [D[i + 2 * W] - a[0], D[i + 2 * W + 1] - a[1], D[i + 2 * W + 2] - a[2]], q = C.sub(p, a), d1 = C.dot(ab, q), d2 = C.dot(ac, q), aa = C.dot(ab, ab), bb = C.dot(ac, ac), m = C.dot(ab, ac), det = aa * bb - m * m; let u = det > 1e-14 ? (bb * d1 - m * d2) / det : 0, v = det > 1e-14 ? (aa * d2 - m * d1) / det : 0; if (u < 0 || v < 0 || u + v > 1) { let b = 1e9, U = 0, V = 0; for (const [e, f] of [[Math.max(0, Math.min(1, d1 / aa)), 0], [0, Math.max(0, Math.min(1, d2 / bb))]]) { const r = C.len(C.sub(q, C.add(C.mul(ab, e), C.mul(ac, f)))); if (r < b) { b = r; U = e; V = f; } } const e = C.sub(ac, ab), t = Math.max(0, Math.min(1, C.dot(C.sub(q, ab), e) / Math.max(1e-14, C.dot(e, e)))), r = C.len(C.sub(q, C.add(ab, C.mul(e, t)))); if (r < b) { U = 1 - t; V = t; } u = U; v = V; } best = Math.min(best, C.len(C.sub(q, C.add(C.mul(ab, u), C.mul(ac, v))))); if (best < 1e-6) break; } return best; };
@@ -21,7 +21,7 @@ function manError(A, B) {
 // A bone's matrix in a row of the table, and a point carried by it.
 const bone=(row,b,p,w=1)=>[0,1,2].map(r=>{const o=(row*T.W+b*3+r)*4;return T.data[o]*p[0]+T.data[o+1]*p[1]+T.data[o+2]*p[2]+w*T.data[o+3];});
 
-test('fifteen kinds, each a few hundred triangles near and some fifty far away, closed solids on fourteen bones',()=>{
+test('seventeen kinds, each a few hundred triangles near and some fifty far away, closed solids on fourteen bones',()=>{
  assert.deepEqual(Object.keys(S),KINDS);
  for(const k of KINDS){const {size,levels}=S[k];assert.equal(S[k],S[k],'made once');assert.ok(size>1.7&&size<2.05,k);assert.equal(levels.length,4);let was=1e9;
   levels.forEach((l,i)=>{assert.equal(l.errorM,ERROR[i]);assert.equal(l.tris*3,l.n);assert.equal(l.data.length,l.n*W);const [lo,hi]=[[300,740],[200,440],[80,180],[30,70]][i];assert.ok(l.tris>=lo&&l.tris<=hi&&l.tris<was,`${k} ${i}: ${l.tris} triangles`);was=l.tris;let low=9,high=-9;const bones=new Set();
@@ -35,7 +35,7 @@ test('no two armies are dressed or armed alike, and in each the leader and the h
  assert.ok(L.line.gun>L.shock.gun+.1&&L.shock.gun>L.ranger.gun,'rifle, carbine, short weapon');
 });
 test('a coarser level strays from the near one by about what it says, as the rule for its distance takes for granted',()=>{
- for(const k of ['shock','line','ranger','partisan','droid','droidHeavy']){const l=S[k].levels;for(let i=1;i<4;i++){const e=manError(l[0].data,l[i].data);assert.ok(e<=ERROR[i]*1.35,`${k} ${i}: ${e.toFixed(3)} m, said ${ERROR[i]}`);}}
+ for(const k of ['shock','line','ranger','partisan','droid','droidHeavy','jedi']){const l=S[k].levels;for(let i=1;i<4;i++){const e=manError(l[0].data,l[i].data);assert.ok(e<=ERROR[i]*1.35,`${k} ${i}: ${e.toFixed(3)} m, said ${ERROR[i]}`);}}
 });
 test('the level goes by the vehicles\u2019 rule: less than half a pixel off, kept a little longer once taken',()=>{
  for(const focal of [600,980,2200])for(let d=1,was=0;d<3000;d*=1.13){const l=G.soldierLevel('shock',d,focal);assert.ok(l>=was,'coarser with distance');was=l;if(l)assert.ok(ERROR[l]*focal/d<.5,`${l} at ${d}`);if(l<3)assert.ok(ERROR[l+1]*focal/d>=.5);const kept=G.soldierLevel('shock',d,focal,3);assert.ok(kept>=l);if(kept)assert.ok(ERROR[kept]*focal/d<.5*1.13);}
