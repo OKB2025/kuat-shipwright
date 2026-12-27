@@ -997,7 +997,7 @@
   },
   "enforcer": {
    "combat": {
-    "sha256": "1f1605c782044c20ef281e4b2bfd3ae78c185650602964e060efb904d79eb74d"
+    "sha256": "cc4acb48fce17c434bc9d1b6c7e416b89512fa4cb764272d5057a76eeccd7817"
    },
    "design": {
     "sha256": "0a4d3ac782e3b202229027d7ea8d55142dcb78aab2cef61886a36422dc8c4e31",
@@ -1005,8 +1005,8 @@
     "blueprintSha256": "12b4037ccad618095f9caf2cfee69bf446ea149148e2348ffc53a7e4c6aaae91"
    },
    "prepared": {
-    "sha256": "0406bc184ea1d6f77b670285074fbd126d3aaa12e33b6e730a8d4e2f0227a80a",
-    "jsonSha256": "2019b30c352cfeb071b6bdff11b95ba50af6ead720134b1488204f5a84c86315"
+    "sha256": "5308d5bea161fab894f1874876995ca1b34a8b0e6f294f5eef10eae636ba0744",
+    "jsonSha256": "304a07d8b5a900c1b221e7e070c1f04c7415e3287a9c9dbece6d681875ff1aa8"
    },
    "listing": {
     "name": "Enforcer-class Picket Cruiser",
@@ -1161,7 +1161,7 @@
   },
   "ground_spaceport": {
    "combat": {
-    "sha256": "563a2a7a77875bf4e2b21d3e7064f0e46b02c810c645d8244ebac6e4b03dec3f"
+    "sha256": "a62113e6651e6a318ae92e13c98468b3b598d0775a96e3516606cff163a751e9"
    },
    "design": {
     "sha256": "f9ec237da2ffc0270dcac48e5bf675c80626e90c13a2c1523b9be6398f550d02",
@@ -1356,7 +1356,7 @@
   },
   "immobilizer418": {
    "combat": {
-    "sha256": "9d370c1b82d97780db5be179c48513d4eb0f4aee064ad1d11cd97e07d2e15498"
+    "sha256": "0b7da3b76471156608c0ed9471d23ef36d64389a2a14470d9c0d8b4caba63c24"
    },
    "design": {
     "sha256": "791f6835ab3f2ce75181fd5678da6f57e65402314827acde066ee997ef173739",
@@ -1364,8 +1364,8 @@
     "blueprintSha256": "455402090d25e170111878d70beaff7ba8488f342ebcdc9b6919d9d6d8b595ee"
    },
    "prepared": {
-    "sha256": "6d5869e153888182f526e9dbf497766d3d1815ff535c348d2f03044f2a981528",
-    "jsonSha256": "6223c85ad1ff28693fd16e09c6429d269f6485c6c89f39f7c645c452e8de17aa"
+    "sha256": "628ffaea5c9b8c346d59719acbc5ea5fb74e95d4efd0d72dc10ed913fe22f8d9",
+    "jsonSha256": "2566c4c234b430080e21398438c53eed68d3b16c2580b0b5063b51dccfc8b813"
    },
    "listing": {
     "name": "Immobilizer 418（インターディクター級）",
@@ -1698,7 +1698,7 @@
   },
   "mon_mothma": {
    "combat": {
-    "sha256": "85021ea28fce38b4644dc87c1ed9db4016675e5b223ac9eb9b9e0e8c942f91e9"
+    "sha256": "180ee2ba7facbd7911e42b640de5e552291a70a12176a08927f3cbb4f07f9334"
    },
    "design": {
     "sha256": "9244b8fdd4966bf4f57198233d5972b05a0763b196f4f73ddfcd7b49f75edd4f",
@@ -1706,8 +1706,8 @@
     "blueprintSha256": "2e9c17f97d19e70a7a54bfda8280ed7f096a0d24d9aacfff97d6ffba119a4679"
    },
    "prepared": {
-    "sha256": "2365a9aa3299bf605fdb7e83391fb23904bcaef03f9c17b56346f2ce6857e41c",
-    "jsonSha256": "552d37fdd3e1837a6dd5032b626aaf485543c1324cbd7839aa56baedcf1b4c0f"
+    "sha256": "ff84f5a5fea09b8afd2453fa79e7a822e7ea70a354b590aaedbdda95e9b4b323",
+    "jsonSha256": "3a9c6d3d1b586ffc22d8c5f3d6f5152d7ebfdb49e87e52fe8d985f1a45b19b56"
    },
    "listing": {
     "name": "モン・モスマ（インペリアルII級、重力井戸内蔵）",
@@ -1784,7 +1784,7 @@
   },
   "nebula": {
    "combat": {
-    "sha256": "eb4a05f4c4829c2df646d46e27847b663b27f52ea144322a3e27aa4eb2d70fc6"
+    "sha256": "1940f447b8f262f97cb183e7d7c7609bf04ad6917f08f784140ef55c26d87780"
    },
    "design": {
     "sha256": "55a6cdea5be7f1ad87400caeaeca034d6ebc5f4cb204be44a005125e6237db95",
@@ -2615,7 +2615,7 @@
   },
   "vindicator": {
    "combat": {
-    "sha256": "4aee1135b9f08afd59e3811b995455c99755568ac3d00f07d04b577f8e9ea86b"
+    "sha256": "a6e99a7a894a2df1975513f6d72e78cfd1f32cc8a689d5d76a6b612cc30b0c6c"
    },
    "design": {
     "sha256": "e28e1d383fa72f5a45ce9c9dc97b7ffbfe7fb0a4792b0adbdabeb6ad6f285048",
@@ -2623,8 +2623,8 @@
     "blueprintSha256": "1b7be0a3c0c973de0440ffd3e0887542f06e1cdb882966e3475a9675f2088a69"
    },
    "prepared": {
-    "sha256": "9029feecba2e466a726cb2d10e2aa6731c6a865aa5e967376999511541f7fc3e",
-    "jsonSha256": "e8abba051caccd15be5f4ade626daa6cd647cd9efad729d55c735c3b9283da91"
+    "sha256": "a847322dfbc2fdbe3721ce8466651f4c669264947c590bf080c5a03053d3ef0a",
+    "jsonSha256": "b45371ea21be626844f3fbd322099fdca990b5c86cb50413a9a4c49de25e09d4"
    },
    "listing": {
     "name": "Vindicator-class Heavy Cruiser",
