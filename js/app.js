@@ -10308,7 +10308,7 @@ function trialGunnery(dt){
  // (a missile homing on a small craft bursts on it)
  for(const m of trial.missiles){const q=m.target;if(pq&&q?.kind&&q.alive&&m.life>0&&trialPilotHit(m.prev,m.pos,[q],1,1.5,1,{tt:m.tt??10,kind:m.ion?'iontorp':'missile'}))m.life=0;}
  for(const m of trial.missiles)for(const t of trial.targets){if(!t.alive||m.life<=0)continue;if(t.ship){const q=segShip(t,m.prev,m.pos);if(q){m.life=0;shipHit(t,q,m.tt??10,m.ion?'iontorp':'missile',m.weight,null,m.aimK,tv.sub(m.vel||tv.sub(m.pos,m.prev),m.vel?t.vel||[0,0,0]:[0,0,0]));}continue;}const q=segHit(t,m.prev,m.pos);if(q){m.life=0;hitTarget(t,q,m.weight);for(let k=0;k<10;k++)trial.fx.push({pos:q,vel:tv.add(t.vel,tv.scale(tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),60+Math.random()*200)),life:.8,max:.8,size:Rt*.3,col:[255,150,70]});}}
- trial.beamSegs=null;for(const b of trial.bolts)if(b.beam){if(trial.pat)(trial.beamSegs||=[]).push([b.prev,b.end||b.pos,b.weight||1]);b.beam.beamLen=tv.len(tv.sub(b.end||b.pos,b.prev));b.beam.beamHit=!!(b.end||b.gnd);b.beam.beamAt=trial.t;}
+ for(const b of trial.bolts)if(b.beam){if(trial.pat)(trial.beamSegs||=[]).push([b.prev,b.end||b.pos,b.weight||1,trial.t]);/* kept until patrolShots has looked at them, at the end of the frame: a slow one has two steps */b.beam.beamLen=tv.len(tv.sub(b.end||b.pos,b.prev));b.beam.beamHit=!!(b.end||b.gnd);b.beam.beamAt=trial.t;}
  trial.bolts=trial.bolts.filter(b=>b.life>0&&!b.beam);trial.missiles=trial.missiles.filter(m=>{if(m.life<=0&&!m.burst){m.burst=true;}return m.life>0;});
  for(const t of trial.targets){if(t.ship)continue;if(t.alive){t.pos=tv.add(t.pos,t.vel,dt);t.spin+=dt*(t.ionT>0?0:.3);const up=tv.norm(t.pos);t.rot=trialAxisMatrix(up,t.spin,t.rot);t.rot=trialFrame(trialApply(t.rot,[1,0,0]),up);}else if((t.respawn-=dt)<=0)Object.assign(t,trialSpawnTarget(t.id,false));}
  const due=performance.now();if(!trial.rays.busy&&due-trial.rays.last>140&&trial.turrets.length)trialRays(due);
@@ -19193,7 +19193,7 @@ function patrolLoadPump(P) { if (P.loading || !P.queue.length || trial.fire || t
 function patrolStep(dt, tunnel) {
  const P = trial.pat;if (!P || !trial.asset) return;
  patrolLoadPump(P);
- if (tunnel) { if (P.civ.length) P.civ = []; return; }
+ if (tunnel) { if (P.civ.length) P.civ = [];trial.beamSegs = null;return; }
  if (!(dt > 0)) return;
  const B = trial.battle;if (B?.patrol) patrolBattleWatch(B, dt);
  patrolTraffic(dt);patrolShots(dt);patrolClock();
@@ -19260,13 +19260,13 @@ function patrolTraffic(dt) {
  if (!P.seeded) { P.seeded = true;patrolCivSpawn(keys, 'lane', true);P.nextCiv = trial.t + 4 + Math.random() * 5;return; }
  if (n < (P.want || PATROL.want) && trial.t >= P.nextCiv) { patrolCivSpawn(keys);P.nextCiv = trial.t + (n < 2 ? 5 : 14) + Math.random() * (n < 2 ? 8 : 20); }
 }
-// A bolt or missile of ours that strikes a civilian ship: on its faces like any other, or, as the fleet's table gives none, on the ellipsoid of its size (#231). a0→a1 is its path over the last dt: the ship has moved in it as well (c.pos: its place at the end). end: how long before the end of the frame a1 was reached.
+// A bolt or missile of ours that strikes a civilian ship: on its faces like any other, or, as the fleet's table gives none, on the ellipsoid of its size (#231). a0→a1 is its path: the ship has moved in it as well (c.pos: its place at the end of the frame). dt, end: how long before the end of the frame it was at a0, and at a1.
 function patrolSegHit(c, a0, a1, dt, end = 0) { return hullSegmentHit(c, c.pos, c.R, tv.add(a0, c.vel, dt), tv.add(a1, c.vel, end)); }
 function patrolShots(dt) {
- const P = trial.pat, cs = P.civ.filter(c => c.kind === 'civ' && c.vis && c.jumpT == null);if (!cs.length) return;let hit = false;
- const test = (a0, a1, w, esc, end = 0) => { for (const c of cs) { if (c.gone) continue; const q = patrolSegHit(c, a0, a1, dt, end);if (q) { patrolCivHit(c, q, w, esc);return true; } } return false; };
+ const P = trial.pat, beams = trial.beamSegs || [], cs = P.civ.filter(c => c.kind === 'civ' && c.vis && c.jumpT == null);trial.beamSegs = null;if (!cs.length) return;let hit = false;
+ const test = (a0, a1, w, esc, end = 0, begin = dt) => { for (const c of cs) { if (c.gone) continue; const q = patrolSegHit(c, a0, a1, begin, end);if (q) { patrolCivHit(c, q, w, esc);return true; } } return false; };
  for (const b of trial.bolts) { if (b.pd || b.life <= 0) continue; if (test(tv.add(b.pos, b.vel, -dt), b.pos, b.weight || 1, b.esc)) { b.life = 0;hit = true; } }
- for (const [a0, a1, w] of trial.beamSegs || []) if (test(a0, a1, w, false, dt)/* a beam stands there at once, before the ship moves on */) hit = true;/* 2026-12-27 beams (their packets are gone by now) */
+ for (const [a0, a1, w, t] of beams) if (test(a0, a1, w, false, trial.t - t, trial.t - t)/* a beam stands there at once: the ship is where it was when it was fired */) hit = true;/* 2026-12-27 beams (their packets are gone by now) */
  for (const m of trial.missiles) { if (m.life <= 0) continue; if (test(m.vel ? tv.add(m.pos, m.vel, -dt)/* the whole frame's way, as the bolts': m.prev is that of its last step, half of a slow frame */ : m.prev || m.pos, m.pos, 3 * (m.weight || 1), false)) { m.life = 0;hit = true; } }
  if (hit) { trial.bolts = trial.bolts.filter(b => b.life > 0);trial.missiles = trial.missiles.filter(m => m.life > 0); }
 }
