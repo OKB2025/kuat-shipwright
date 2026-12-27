@@ -1701,6 +1701,69 @@
    "craft": {
     "sha256": "287e135282ace1466aaeba2c6bd05e283456d3fd075e83482585ea4d4f2e8b02"
    }
+  },
+  "marauder": {
+   "combat": {
+    "sha256": "6f16bd3e70248069172ce464e4be324fec6ab8bedc426118bcba6b5146c4beb7"
+   },
+   "design": {
+    "sha256": "135f141e480022812176a56a6a169de30166fec5aa48769e6fc67234df62957c",
+    "jsonSha256": "5c971c99d91c5bf5c0a4a6997e37343c3640feabde3ad7b3db4edb39502b5cff",
+    "blueprintSha256": "621d520cd1d251e64d1d327fba22c7758ac137634a2d2d580eb6f25bc7e46c7c"
+   },
+   "prepared": {
+    "sha256": "52a5db8451a6b9ea83e7db0e3d362d9624113393dc888506a1e641d0ba27450e",
+    "jsonSha256": "1738eb27600c129405d47ac59c80823c6f184aa03660f880d4f74dc5691d5b3b"
+   },
+   "listing": {
+    "name": "Marauder-class Corvette",
+    "faction": "empire",
+    "len": 195.284,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "raider_ii": {
+   "combat": {
+    "sha256": "f4ea179c887517df4c8d3cdc589f28069a4a21bfd8db5ac474e1be2468548b16"
+   },
+   "design": {
+    "sha256": "d7714e43ef2482afa54a7be2525f67fcbe9d8c53bb4db9e85674a76e6774101b",
+    "jsonSha256": "a8600a93f42beb05798e3726cb1ca56aad306f7cebfcfd0ddeb3d7fe9849f5c6",
+    "blueprintSha256": "0e84253e524101fee2e26e841362ade7d70d79ec6d9fe1712f1191c5d6ba568a"
+   },
+   "prepared": {
+    "sha256": "fa0c125b18417edacbddda04f1f2600236e7a33853ce313383ee1849ed49b18b",
+    "jsonSha256": "4022d1ed9f367b1c1cf68a2de06246e0d75e550a910a0a03dd37f28edfaff3a7"
+   },
+   "listing": {
+    "name": "Raider II-class Corvette",
+    "faction": "empire",
+    "len": 221.536,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "vigil": {
+   "combat": {
+    "sha256": "fc4c527e3892d21583761ef95b45440798f23ce481a3fa856145f6e6bd92b748"
+   },
+   "design": {
+    "sha256": "60e0eab6b997d3f15e178b209384eeef2ae5e607da7c3cef31bc9e7387bccca4",
+    "jsonSha256": "15fdb5dde9e75352d9840adfad1a58543dd619637b92beb44617de700c1e37bb",
+    "blueprintSha256": "6ce43f28e377fada0e0f05fc09f1cb0116bc5813aa3c388176ff788180393d79"
+   },
+   "prepared": {
+    "sha256": "f128a12ce57808aa0b374d8890e34903e7d442eaea76d4f13ff757df40f778a8",
+    "jsonSha256": "bc882f0e8100300654a39f0b2d43f5f0b79443d425e59f94dfe72a13c6cc9564"
+   },
+   "listing": {
+    "name": "Vigil-class Corvette",
+    "faction": "empire",
+    "len": 255.271,
+    "cls": "コルベット",
+    "craft": false
+   }
   }
  }
 }

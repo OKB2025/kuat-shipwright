@@ -516,6 +516,24 @@
    "gzip_sha256": "a6c32a5153c92548a7bfdb3c8c7a82054c17a3b6599c0690a7947e07f1a847d5",
    "source_sha256": "72bb5c11e8313059c5e451149796ee0cae7787ea74dd314b60631bbd77948db9",
    "source_bytes": 975437
+  },
+  "marauder": {
+   "file": "assets/source/examples/marauder.json.gz",
+   "gzip_sha256": "e28107bb1a2f6f59f892a9cbcff2ea038a4d03b104c68acf0bbdeec3baebb373",
+   "source_sha256": "25b9f3598cd14780bda2074f0f7a1505f6439ebd285b683e7df0892170f50283",
+   "source_bytes": 890627
+  },
+  "raider_ii": {
+   "file": "assets/source/examples/raider_ii.json.gz",
+   "gzip_sha256": "8cef583c0dfe7cd7997a206ab693b74a644e0f8f9b8c6d3afa23b6ae81108e76",
+   "source_sha256": "462f9ff6357c9edb85cb49ad59fcbf94c44b561ee75cf6713b73a28d14470eb0",
+   "source_bytes": 885578
+  },
+  "vigil": {
+   "file": "assets/source/examples/vigil.json.gz",
+   "gzip_sha256": "8cb1920103540f6deefef00aa63756dc7fda1ff9f4198af5d2efde8a449b95eb",
+   "source_sha256": "1039b8fb2ee98a4a6bbb30580b2cb18e46421f3f0fc77dc8610580005aac5e7f",
+   "source_bytes": 1134105
   }
  }
 }
