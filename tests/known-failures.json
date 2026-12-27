@@ -42,9 +42,6 @@
   "rigid group rotations preserve aimed ball directions including pitch, mirrored followers and the fixed mounting normal": "designPlacementActive is not defined",
   "stale pitch controls cannot rotate nonballs or surface ports and weapon replacement clears the ball pose": "designPlacementActive is not defined"
  },
- "battle-station-class.cjs": {
-  "(file)": "test timed out after 180000ms"
- },
  "boarding-core.cjs": {
   "a Star Destroyer's stormtroopers take a disabled CR90: lock, reel in, dock alongside, fight, capture": "Cannot set properties of undefined (setting 'sys')",
   "an undermanned party is thrown back and the survivors return aboard": "Cannot read properties of undefined (reading 'sys')",

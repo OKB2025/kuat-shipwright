@@ -12,6 +12,8 @@
 | 貯蔵 | 下の表の量が貯蔵区画に入るか | `S.planned.need/have/short`、警告 `planned-stores` |
 | 満載 | 空虚と想定満載の質量・加速・航続 | `S.planned.empty/full` |
 
+> **2026-12-27 で追加**：地上車両とドロイドの質量、車両の弾・ガス・燃料、予備部品も数える（`docs/planned-vehicle-supplies-2026-12-27.md`）。以下の「車両・ドロイドの質量は数えない」は、それより前の説明。
+
 貯蔵の量（`C.PLANNED_STORES`）：
 
 | 品目 | 想定の量 | 入れる場所 |

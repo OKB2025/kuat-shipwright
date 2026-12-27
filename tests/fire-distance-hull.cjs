@@ -10,17 +10,21 @@ const ship=(k,pos=[0,0,0])=>{const t=C.fleetUnit('t',k,copy(F.designs[k].p),1);t
 
 test('the distance to the hull: off the bow, over the deck, from inside',()=>{
  const t=ship('imperial'),at=pos=>C.fleetFireDistance({pos},t);
- const bow=3000-at([-3000,0,0]);assert.ok(bow>700&&bow<900,`the bow ${bow} m from the centre`);assert.ok(Math.abs(at([-(bow+300),0,0])-300)<1,'300 m off the bow');
+ const bow=3000-at([-3000,0,0]);assert.ok(bow>700&&bow<900,`the bow ${bow} m from the centre`);
+ // 2026-12-27 expectation changed (#231, first review): along the line the guns are laid on (「狙い定めるシルエットから1番大きい位置を狙う」), which stands a little off the ship's axis: 302.7 m, not 300, to the end of the
+ // ellipsoid (this profile, of the fleet's table, has no faces; with faces: tests/hits-on-the-faces-2026-12-26.cjs).
+ {const f=at([-(t.p.len/2+300),0,0]);assert.ok(f>=300&&f<305,`300 m off the end: ${f} m`);}
  const up=at([0,700,0]);assert.ok(up>300&&up<600,`over the deck ${up}`);assert.equal(at([0,0,0]),0,'at the centre');
  const small=ship('cr90');assert.ok(Math.abs(C.fleetFireDistance({pos:[-3000,0,0]},small)-(3000-small.p.len/2))<small.p.len*.2,'a small ship: about the centre less its half length');});
 
 test('a TIE/ln 300 m off an Imperial I\'s bow fires on it, by what is left of its bolts over 300 m',()=>{
  const s=C.buildDesign('craft_tie_ln'),p=C.fleetProfile(C.computeStats(s),s.name,s),u=C.fleetUnit('c','craft_tie_ln',p,0),t=ship('imperial',[0,0,0]);
- const bow=3000-C.fleetFireDistance({pos:[-3000,0,0]},t);u.pos=[-(bow+300),0,0];u.yaw=0;u.velocity=[0,0,0];
+ const bow=t.p.len/2/* 2026-12-27 (#231): the end of the hull itself; it was taken from the distance at 3,000 m, which goes by a slightly different line */;u.pos=[-(bow+300),0,0];u.yaw=0;u.velocity=[0,0,0];
  const reach=C.fleetReach(p);assert.ok(reach<900&&bow+300>reach,`its reach ${reach} m; the centre ${bow+300} m away`);
  const rows=C.fleetTargetCandidates(u,[t],reach,null);assert.equal(rows.length,1,'a candidate');const q=rows[0];
- assert.ok(Math.abs(q.fire-300)<1,`fires over ${q.fire} m`);assert.ok(Math.abs(q.distance-(bow+300))<1e-6,'the centre\'s distance is kept for the rest (missiles, order)');
- assert.ok(q.F.gun>0);const share=C.gunRulesShare(p.gunBandRules.close,300),raw=C.fleetFire(u,t,1).gun/C.gunRulesShare(p.gunBandRules.close,1);assert.ok(Math.abs(q.F.gun-raw*share)<=raw*share*1e-9,'the share left at 300 m');});
+ // 2026-12-27 expectation changed as above (#231, second review): along the guns' own line a few metres more than 300; the share is that of the distance fired over.
+ assert.ok(q.fire>=300&&q.fire<305,`fires over ${q.fire} m`);assert.ok(Math.abs(q.distance-(bow+300))<1e-6,'the centre\'s distance is kept for the rest (missiles, order)');
+ assert.ok(q.F.gun>0);const share=C.gunRulesShare(p.gunBandRules.close,q.fire),raw=C.fleetFire(u,t,1).gun/C.gunRulesShare(p.gunBandRules.close,1);assert.ok(Math.abs(q.F.gun-raw*share)<=raw*share*1e-9,'the share left there');});
 
 test('the trial draws its bolts\' bands at the same distance',()=>{
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.ok(/function spaceBoltBands\(a,t\)\{const B=a\.p\.gunBands,d=C\.fleetFireDistance\?C\.fleetFireDistance\(a,t\)/.test(app));
