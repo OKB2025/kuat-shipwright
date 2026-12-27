@@ -5444,6 +5444,20 @@ root.KS_EN={
   "船体断面・艦尾を設計": "Design Hull Sections and Stern",
   "甲板・舷側帯・艦尾位置": "Deck, Side Belt, and Stern Position",
   "所属陣営": "Faction",
+  "民間": "Civilian",
+  "民間船の役目": "Trade",
+  "民間の設計は、どの艦隊にも手で加えられます。お任せ編成には入りません。": "A civilian design can be added to any fleet by hand. Auto fleets leave it out.",
+  "タグボート": "Tug",
+  "旅客シャトル": "Passenger Shuttle",
+  "軽貨物船": "Light Freighter",
+  "コンテナ船": "Container Ship",
+  "タンカー": "Tanker",
+  "客船": "Liner",
+  "ばら積み船": "Bulk Freighter",
+  "民間船の設計の参考：": "Civilian ship design based on: ",
+  "民間船の設計の元にした作品：": "Works the civilian ships are based on: ",
+  "作品のページの画像から形を測り、部品で組み直しています。画像に写っていない側と大きさは、こちらで決めました。": "Their shapes were measured from the picture on each work's page and rebuilt from parts. The sides the picture does not show, and the sizes, are ours.",
+  "この2隻の設計は、作者の許可を得て、サイトに掲載された画像をもとに作っています。": "These two ships are modelled from pictures on the site, with the author's permission.",
   "内部区画は外殻内に収容。箱形区画の干渉は必要容積を保って自動統合します。主炉・シールド・エンジンと外装機器は張出し可能。": "Internal compartments stay inside the outer hull. Overlapping box compartments merge automatically while preserving volume. Reactors, shields, engines, and exterior equipment may project outside.",
   "主砲ごとの充電装置": "Charging Equipment per Main Gun",
   "炉の大きさと発電出力": "Reactor Size and Power Output",
@@ -13978,6 +13992,20 @@ Object.assign(root.KS_EN.terms,{
  "係留：{0} / {1} 隻（{2}） · 予備の艦載機と部品 {3} t": "Moored: {0} / {1} ships ({2}) · Spare craft and parts {3} t"
  });
 })(typeof window!=='undefined'?window:globalThis);
+// <ball-gun-size-2026-12-27> A ball gun's size and the single ball ion cannon (docs/ball-gun-size-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "960TT 単装ボールイオン砲": "960 TT Single Ball Ion Cannon",
+ "960TT イオン単装球": "960 TT Single Ion Ball",
+ "960TT イオン単装球を設置": "Install 960 TT Single Ion Ball",
+ "240TT 4連装ボールイオン砲と同じ球状砲室に、4門分の口面積を1本にまとめた太く長い砲身を持つ960TTの単装イオン砲（2026-12-27）。固定台座の上で球体全体が旋回・俯仰する。大きくすると惑星から軌道の艦を撃つ軌道砲になる。": "A single 960 TT ion cannon: the ball gunhouse of the 240 TT quad with one long, thick barrel whose mouth has the area of all four. The whole ball turns and elevates on a fixed base. Made larger, it is an orbital gun that fires from a planet at ships above.",
+ "砲の大きさ": "Gun Size",
+ "球形砲の大きさ": "Ball Gun Size",
+ "{0} 倍 · 砲室の幅 {1} · 1 斉射 {2}": "{0}× · Gunhouse {1} Wide · {2} a Volley",
+ "球形砲は形を保ったまま大きくできます。威力・質量・費用と受けられる電力は大きさの3乗、乗員は2乗で増え、砲身が長くなる分だけ弾が速く遠くへ届きます。旋回は遅くなり、大きくした砲は全門を同時に撃ちます。": "A ball gun can be made larger with its shape as it is. Its shot, mass, cost and the power it can take grow with the cube of its size, its crew with the square, and its longer barrel throws the bolt faster and farther. It turns more slowly, and a gun made larger fires all its barrels at once."
+ });
+})(typeof window!=='undefined'?window:globalThis);
+// </ball-gun-size-2026-12-27>
 // <planned-vehicle-supplies-2026-12-27> The ground vehicles of the planned load: what they weigh and what is stowed for them (docs/planned-vehicle-supplies-2026-12-27.md).
 (function(root){if(!root.KS_EN)return;
  Object.assign(root.KS_EN.messages,{
@@ -14015,6 +14043,7 @@ Object.assign(root.KS_EN.terms,{
  "標的へ数度だけ向く。口径 0.12 m・砲身 3.5 m": "Turns a few degrees toward its target. Bore 0.12 m, barrel 3.5 m",
  "反応炉つきビーム砲": "Reactor-Fed Beam Cannon",
  "車内の反応炉と充電槽で撃つ。口径 0.6 m・砲身 40 m": "Fires from its vehicle's own reactor and cells. Bore 0.6 m, barrel 40 m",
+ "中が貯蔵区画の箱。大きさも中身も選べる": "A box that is storage inside; its size and contents are yours to set",
  "下に歩行兵器を逆さまに立てる構造物": "A structure that walkers stand under, upside down",
  "合成レーザー砲": "Composite Laser Cannon",
  "2門以上を1本の強い光線に束ねる。口径 0.12 m・砲身 1.9 m": "Two or more join into one strong beam. Bore 0.12 m, barrel 1.9 m",
@@ -14210,5 +14239,36 @@ Object.assign(root.KS_EN.terms,{
  "伸ばす": "Extend",
  "できます": "Yes",
  "できません": "No"
+ });
+})(typeof window!=='undefined'?window:globalThis);
+// <railgun-editor-2026-12-27> A gun with shells is set as a laser is (docs/railgun-editor-2026-12-27.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "砲身と砲弾": "Barrel and Shells",
+ "砲身の長さ": "Barrel Length",
+ "充電の量": "Charge",
+ "威力": "Yield",
+ "弾の重さ": "Shell Weight",
+ "初速": "Muzzle Velocity",
+ "使う電力": "Power Used",
+ "砲の重さ": "Gun Weight",
+ "砲の大きさ": "Gun Size",
+ "値段": "Price",
+ "砲身と砲弾を調整": "Barrel and shells adjusted",
+ "口径を大きくすると弾が太く重くなり、威力と反動が増えます。砲身を長くすると初速が上がり、遠くへ届きます。": "A wider bore makes the shell thicker and heavier, with more yield and more recoil. A longer barrel makes it faster, and it reaches farther.",
+ "充電の量を増やすと遠くへ投げられ、使う電力と反動も増えます。": "A larger charge throws the shell farther, and takes more power and recoils more.",
+ "充電の量を減らすと、弾は遅くなりますが、使う電力、発熱、反動が減ります。100% が砲身の耐えられる限度です。": "A smaller charge makes the shell slower, and lowers the power used, the heat and the recoil. 100% is the most the barrel can take.",
+ "口径、砲身、充電、間隔、砲弾は、上の「砲身と砲弾」で変えます。": "Bore, barrel, charge, time between shots and shells are set above, in “Barrel and Shells”.",
+ "撃ち方の細かい設定（照射の長さ、照射の間隔）は、設置した砲を選んで「撃ち方」で変えられます。": "To change how it fires (burn time, time between burns), select the placed gun and open “How It Fires”.",
+ "正面（機首方向）に向けて取り付けます。旋回台に載せると、台と一緒に左右・上下へ向きます。": "It is mounted facing forward. On a rotating mount it turns and elevates with the mount.",
+ "{0}%（1発 {1}）": "{0}% ({1} per shot)",
+ "1発 {0}": "{0} per shot",
+ "{0} 発・{1}": "{0} rounds, {1}",
+ "{0}（徹甲弾）": "{0} (solid)",
+ "{0}（弾頭 {1}）": "{0} (warhead {1})",
+ "地上 {0}・宇宙 {1}": "{0} on the ground, {1} in space",
+ "使う電力の {0}%": "{0}% of the power used",
+ "{0} t·m/s（車体が {1} m/s 下がる）": "{0} t·m/s (pushes the vehicle back at {1} m/s)",
+ "長さ {0} m・外径 {1} m": "{0} m long, {1} m across"
  });
 })(typeof window!=='undefined'?window:globalThis);

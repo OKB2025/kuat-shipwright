@@ -27,7 +27,7 @@ test('what the bundled designs make of a gun, a clamp or a bay is in the list',(
  for(const key of fs.readdirSync(dir)){const file=path.join(dir,key,'design.json.gz');if(!fs.existsSync(file))continue;const j=JSON.parse(zlib.gunzipSync(fs.readFileSync(file)));
   for(const f of j.fits||[]){assert.ok(C.FITS[f.k]&&!C.FITS[f.k].catalogHidden,key+' '+f.k);if(!C.CRAFT_LASER_GEOMETRY[f.k])continue;const way=q=>[C.gunModeOf(q),q.ionBoxM3>0,!!q.fire?.merge,q.nozzle==='track'&&!(q.ionBoxM3>0)].join();if(way(f)===way({}))continue;n++;
    const has=k=>list.some(([,p])=>k(p));assert.ok(!C.gunModeOf(f)||has(p=>C.gunModeOf(p)===C.gunModeOf(f)),key);assert.ok(!f.fire?.feed||has(p=>p.fire?.feed),key);assert.ok(!(f.ionBoxM3>0)||has(p=>p.k===f.k&&p.ionBoxM3>0),key);assert.ok(!f.fire?.merge||has(p=>p.fire?.merge),key);assert.ok(f.nozzle!=='track'||has(p=>p.nozzle==='track'),key);}
-  for(const p of j.parts||[]){if(p.clamp)assert.ok(list.some(([q])=>q.part?.clamp),key);if(p.footing)assert.ok(list.some(([q])=>q.part?.footing),key);if(p.bayRing)assert.ok(list.some(([q])=>q.part?.bayRing),key);}}
+  for(const p of j.parts||[]){if(p.clamp)assert.ok(list.some(([q])=>q.part?.clamp),key);if(p.footing)assert.ok(list.some(([q])=>q.part?.footing),key);if(p.bayRing)assert.ok(list.some(([q])=>q.part?.bayRing),key);if(p.k==='struct'&&p.zoneFill==='storage')assert.ok(list.some(([q])=>q.part?.zoneFill==='storage'),key);}}
  assert.ok(n>10);
 });
 
@@ -51,6 +51,12 @@ test('a clamp and a ring bay start from the ordinary structure and bay',()=>{
  const t=setup();t.run(pick('dockingClamp'));assert.equal(t.run('st.part'),'struct');assert.equal(t.run('st.structForm'),'box');assert.deepEqual(t.json("activeTemplate('parts','struct').data"),{clamp:{jaws:1,box:[9,8,10]}});assert.ok(C.clampOf({k:'struct',form:'box',s:[4,2,1],...C.listPresetPart('dockingClamp')}));
  t.run(pick('ringBombBay'));assert.equal(t.run('st.part'),'bombBay');assert.deepEqual(t.json("activeTemplate('parts','bombBay').data"),{bayRing:true});
  t.run("palettePick('part','struct')");assert.equal(t.run("activeTemplate('parts','struct')"),null);assert.equal(t.run('st.listPreset'),null);
+});
+
+test('a cargo container is a box whose inside is storage, and it holds cargo as any storage zone',()=>{
+ const t=setup();t.run(pick('cargoContainer'));assert.equal(t.run('st.part'),'struct');assert.equal(t.run('st.structForm'),'box');assert.deepEqual(t.json("activeTemplate('parts','struct').data"),{zoneFill:'storage'});assert.ok(t.json("designUICatalog('structure').some(i=>i.key==='cargoContainer')"));
+ const s=C.newShip({L:200,W:60,H:40,plan:'rect',sec:'rect'},'Box');s.hull.assembly=true;s.parts=[{id:1,k:'struct',form:'box',c:[0,0,0],s:[60,20,10]},{id:2,form:'box',c:[0,11,0],s:[32,12,12],...C.listPresetPart('cargoContainer')}];s.fits=[];s.nextId=3;
+ const back=C.deserialize(JSON.parse(JSON.stringify(C.serialize(s))));assert.equal(back.parts.find(p=>p.id===2).zoneFill,'storage');assert.ok(C.storageZoneIds(back).has(C.ZONE_STRUCT_BASE+2));assert.equal(C.zoneSetContents(back,C.ZONE_STRUCT_BASE+2,{gas:1,compress:3}).ok,true);assert.ok(C.storeTotals(back).massT>1e5);
 });
 
 test('placed on a structure, the settings are in the design and in its save',()=>{
