@@ -4466,7 +4466,7 @@ async function completePendingSave() {
   if (ship.saveId !== p.id || eng.gen !== p.gen) { if (ship.saveId !== p.id || eng.gen > p.gen) pendingSave = null; return false; }
   if (eng.statsGen !== p.gen || eng.adoptedGen !== p.gen || C.placementDraftStatus?.(ship)?.ready === false) return false;
   pendingSave = null;
-  const rec = {...p.rec, cls: (S.cls.roleText || S.cls.role) + '／' + S.cls.name, len: Math.round(S.hullLen)}; delete rec.provisional;
+  const rec = {...p.rec, cls: (S.cls.roleText || S.cls.role) + '／' + S.cls.name, len: Math.round(S.hullLen)}; rec.classId = ship.shipClass === 'vehicle' ? 'vehicle' : C.shipClassFor?.(rec.len, ship.shipClass)?.id; delete rec.provisional;
   try { await Store.save(rec); if (!$('#sheet').hidden) renderSaves(); } catch (e) { console.warn('saved design not finished', e?.message); }
   prepareSavedCombat(p.design);
   return true;
@@ -4482,7 +4482,8 @@ async function saveCurrent() {
     const design = typeof designUISavedDesign==='function'?designUISavedDesign():C.serialize(ship), id = ship.saveId;
     const stage=C.placementDraftStatus?.(ship),provisional=!S||stage?.ready===false||eng.adoptedGen<eng.gen||eng.statsGen<eng.gen;
     // (faction: its 所属陣営, read by the fleet screens without unpacking the design; FACTION-001)
-    const rec = {id, kind: 'ship', name: design.name, savedAt: Date.now(), cls: provisional?(stage?.failed?.length?'計算失敗':'計算中'):(S.cls.roleText || S.cls.role) + '／' + S.cls.name, len: Math.round(provisional?(typeof autosaveShipLength==='function'?autosaveShipLength():design.designEnvelope?.L??design.hull?.L??0):S.hullLen), faction: design.faction || 'any', classId: C.shipClassOf?.(ship)?.id,...(provisional?{provisional:true}:{})};
+    const rec = {id, kind: 'ship', name: design.name, savedAt: Date.now(), cls: provisional?(stage?.failed?.length?'計算失敗':'計算中'):(S.cls.roleText || S.cls.role) + '／' + S.cls.name, len: Math.round(provisional?(typeof autosaveShipLength==='function'?autosaveShipLength():design.designEnvelope?.L??design.hull?.L??0):S.hullLen), faction: design.faction || 'any', ...(provisional?{provisional:true}:{})};
+    rec.classId = design.shipClass === 'vehicle' ? 'vehicle' : C.shipClassFor?.(rec.len, design.shipClass)?.id;// the class it is listed by, from the length already here: saving measures no geometry
     const data = await pack(design);
     if (data.length > 2000000) throw new Error('設計が大きすぎて保存できません。書き出しを使ってください。');
     const where = await Store.save({...rec, data});
@@ -6471,6 +6472,7 @@ const exampleLine = e => `${fLen(e.len)} · ${e.purpose}`;
 const DESIGN_KINDS = {ship: '艦艇', fighter: 'スターファイター', shuttle: 'シャトル・輸送艇', ground: '地上兵器'}, FOLD_FACTIONS = ['empire', 'republic', 'cis', 'rebel'];
 const FOLD_SMALL = 8;// a list up to this long starts open
 const foldFaction = f => C.DESIGN_FACTIONS[f] || (typeof R !== 'undefined' && R.FACTIONS?.[f] ? voyFacName(f) : C.DESIGN_FACTIONS.any);// a faction of the player's own by its name
+const ownFaction = n => typeof R !== 'undefined' && Object.entries(R.FACTIONS || {}).some(([k, f]) => f.custom && voyFacName(k) === n) ? ' data-l10n-skip' : '';// a name the player typed is not translated
 const kindOfClass = id => ({vehicle: 'ground', starfighter: 'fighter', smallcraft: 'shuttle'})[id] || 'ship';
 const exampleOf = key => EXAMPLES.find(e => e.key === key);
 // A saved design's record keeps the class it had when it was saved (classId). A record of before is told by its class; the class of a small ground vehicle
@@ -6485,10 +6487,10 @@ function foldRows(rows, {first = null, lead = []} = {}) {
   return rows.map((r, i) => ({r, i})).sort((a, b) => kinds.indexOf(a.r.kind) - kinds.indexOf(b.r.kind) || fac(a.r.faction) - fac(b.r.faction) || (a.r.faction < b.r.faction ? -1 : a.r.faction > b.r.faction ? 1 : 0) || a.i - b.i)
     .map(({r}) => ({...r, path: ((k, f) => lead.length ? [...lead, k ? k + ' · ' + f : f] : k ? [k, f] : [f])(one ? '' : DESIGN_KINDS[r.kind], foldFaction(r.faction))}));
 }
-const savedRows = (list, html, on = () => false) => list.map(r => ({kind: savedKind(r), faction: r.faction || 'any', html: html(r), on: on(r), name: r.name}));
+const savedRows = (list, html, on = () => false) => list.map(r => ({kind: savedKind(r), faction: r.faction || 'any', html: html(r), on: on(r), name: r.name, own: true}));
 // What the player opened and closed is kept on this device, one record for all lists.
 let foldState = null;
-const foldStates = () => { if (!foldState) { try { foldState = JSON.parse(LS.get('yard.folds1') || '{}') || {}; } catch (e) { foldState = {}; } } return foldState; };
+const foldStates = () => { if (!foldState) { try { foldState = JSON.parse(LS.get('yard.folds1') || '{}'); } catch (e) { /* damaged: start again */ } if (!foldState || typeof foldState !== 'object' || Array.isArray(foldState)) foldState = {}; } return foldState; };
 function foldRemember(key, open) { foldStates()[key] = open ? 1 : 0; LS.set('yard.folds1', JSON.stringify(foldState)); }
 // The folded list. A heading shows its count and, while closed, the design in it that is chosen (on). It starts closed, unless the list is short or holds the
 // chosen design; what the player last did with it wins. A heading with one sub-heading takes it in, and a short list under one heading alone is shown plain.
@@ -6501,18 +6503,18 @@ function foldHTML(id, rows, wrap = h => `<div class="ref-grid">${h}</div>`, {fin
       if (name === undefined) return plain(g);
       const sub = [...new Set(g.map(r => r.path[d + 1]))], lone = sub.length === 1 && sub[0] !== undefined, k = key + '/' + name, on = g.filter(r => r.on);
       const open = find && on.length ? true : Object.hasOwn(saved, k) ? !!saved[k] : small || on.length > 0;
-      return `<details class="fold"${open ? ' open' : ''}><summary data-fold="${esc(k)}"><b>${esc(name)}</b>${lone ? `<small>${esc(sub[0])}</small>` : ''}${on.length ? `<span class="fold-on"><i>選択中</i><span data-l10n-skip>${on.length > 1 ? on.length : esc(on[0].name || '')}</span></span>` : ''}<span class="fold-n">${g.length}</span></summary><div class="fold-in">${sub.length === 1 ? plain(g) : level(g, d + 1, k)}</div></details>`;
+      return `<details class="dfold"${open ? ' open' : ''}><summary data-fold="${esc(k)}"><b${ownFaction(name)}>${esc(name)}</b>${lone ? `<small${ownFaction(sub[0])}>${esc(sub[0])}</small>` : ''}${on.length ? `<span class="fold-on"><i>選択中</i><span${on[0].own ? ' data-l10n-skip' : ''}>${on.length > 1 ? on.length : esc(on[0].name || '')}</span></span>` : ''}<span class="fold-n">${g.length}</span></summary><div class="fold-in">${sub.length === 1 ? plain(g) : level(g, d + 1, k)}</div></details>`;
     }).join('');
   };
   return rows.length ? level(rows, 0, id) : '';
 }
 const savedFoldHTML = (list, li, on) => foldHTML('saved', foldRows(savedRows(list, li, on)), h => `<ul class="saves">${h}</ul>`);
-const savedNow = r => !!ship && ship.saveId === r.id, exampleNow = key => !!ship && !ship.saveId && ship.reference === key;
+const savedNow = r => !!ship && ship.saveId === r.id, exampleNow = key => !!ship && !ship.saveId && ship.name === exampleOf(key)?.name/* a design's reference is not its key: Tector's is imperial */;
 const exampleRows = html => EXAMPLES.filter(e => !e.craft || CRAFT_OPEN).map(e => ({kind: e.kind, faction: e.faction, name: e.name, on: exampleNow(e.key), html: html(e)}));
 // The same headings in a drop-down: a flat <optgroup> per heading, its path kept for the folded list that opens in place of the browser's own (foldPick).
 function foldOptions(rows) {
   const out = new Map(); for (const r of rows) { const k = r.path.join(' · '); if (!out.has(k)) out.set(k, {path: r.path, html: ''}); out.get(k).html += r.html; }
-  return [...out].map(([k, g]) => `<optgroup label="${esc(k)}" data-fold-path="${esc(JSON.stringify(g.path))}">${g.html}</optgroup>`).join('');
+  return [...out].map(([k, g]) => `<optgroup label="${esc(k)}"${ownFaction(k)} data-fold-path="${esc(JSON.stringify(g.path))}">${g.html}</optgroup>`).join('');
 }
 function savedFoldOptions(list, option, lead) { const rows = foldRows(savedRows(list, option), {lead}); return foldOptions(new Set(rows.map(r => r.path.join())).size === 1 && lead.length ? rows.map(r => ({...r, path: lead})) : rows); }
 const foldPick = select => `<span class="fold-pick">${select}<button type="button" class="fold-hit" data-fold-hit tabindex="-1" aria-hidden="true"></button></span>`;
@@ -6683,12 +6685,12 @@ function landscapeTry(force) {
 function openFoldPick(sel) {
   if (!sel || sel.disabled) return;
   const find = sel.id ? '#' + CSS.escape(sel.id) : 'select' + Object.keys(sel.dataset).map(k => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(sel.getAttribute('data-' + k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())))}"]`).join(''), nth = [...document.querySelectorAll(find)].indexOf(sel);
-  const rows = [...sel.options].map((o, i) => { const g = o.closest('optgroup'); let path = []; if (g) { path = [g.label]; try { path = JSON.parse(g.dataset.foldPath || 'null') || path; } catch (e) { /* its label */ } } const on = o.selected && !!o.value; return {path, on, name: o.textContent, html: `<button type="button" class="btn" data-fold-value="${i}"${on ? ' aria-current="true"' : ''}${o.disabled ? ' disabled' : ''}${o.hasAttribute('data-l10n-skip') ? ' data-l10n-skip' : ''}>${esc(o.textContent)}</button>`}; });
+  const rows = [...sel.options].map((o, i) => { const g = o.closest('optgroup'); let path = []; if (g) { path = [g.label]; try { path = JSON.parse(g.dataset.foldPath || 'null') || path; } catch (e) { /* its label */ } } const on = o.selected && !!o.value; return {path, on, name: o.textContent, own: o.hasAttribute('data-l10n-skip'), html: `<button type="button" class="btn" data-fold-value="${i}"${on ? ' aria-current="true"' : ''}${o.disabled ? ' disabled' : ''}${o.hasAttribute('data-l10n-skip') ? ' data-l10n-skip' : ''}>${esc(o.textContent)}</button>`}; });
   const label = sel.getAttribute('aria-label') || [...(sel.closest('label')?.childNodes || [])].find(n => n.nodeType === 3 && n.nodeValue.trim())?.nodeValue.trim() || sel.closest('label')?.querySelector('span')?.textContent || '設計を選ぶ';
   $('#foldPick')?.remove();
   const box = document.createElement('div'); box.id = 'foldPick'; box.className = 'fold-sheet';
   box.innerHTML = `<div class="fold-back" data-fold-close></div><section role="dialog" aria-modal="true" tabindex="-1" aria-label="${esc(label)}"><div class="sheet-head"><h2>${esc(label)}</h2><button type="button" class="btn ghost sm" data-fold-close>閉じる</button></div><div class="fold-list">${foldHTML('pick', rows, undefined, {find: true})}</div></section>`;
-  const close = () => box.remove();
+  const close = () => { box.remove(); if (window.matchMedia?.('(pointer: fine)').matches) (sel.isConnected ? sel : document.querySelectorAll(find)[nth])?.focus({preventScroll: true}); };/* on a phone a focused select would open the browser's own list */
   for (const e of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keyup']) box.addEventListener(e, x => x.stopPropagation());
   box.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); close(); } });
   box.addEventListener('click', e => {
@@ -6702,6 +6704,7 @@ function openFoldPick(sel) {
   box.querySelector('[aria-current="true"]')?.scrollIntoView({block: 'center'});
 }
 function bindFolds() {
+  setTimeout(() => { Store.list().then(savedKindsReady).catch(() => {}); }, 4000);// the drop-downs list a saved design under the same heading as the screens do
   document.addEventListener('click', e => {
     const hit = e.target.closest?.('[data-fold-hit]'); if (hit) { e.preventDefault(); e.stopPropagation(); openFoldPick(hit.parentElement.querySelector('select')); return; }
     const head = e.target.closest?.('summary[data-fold]'); if (head) foldRemember(head.dataset.fold, !head.parentElement.open);
@@ -15959,7 +15962,7 @@ function voyEmbarkedDesignOptions(q){
  const current=q&&R.CRAFT[q.craft],snapshot=q?.design;
  const selected=(snapshot||current?.design)&&!current?.example/* 2026-12-20 #163 a bundled craft is listed with the others */?`<option value="${esc(q.craft)}" selected>${esc(snapshot?.name||current.name)}（編成時の設計）</option>`:'';
  const lead='設計した機体・小型艦',opt=r=>`<option value="dsn:${esc(r.source)}">${esc(r.name)}${r.source==='current'?'（設計中）':'（保存）'}</option>`,all=voyEmbarkedSources(),now=all.filter(r=>r.source==='current').map(opt).join('');
- return `${selected||now?`<optgroup label="${lead}">${selected}${now}</optgroup>`:''}${foldOptions(foldRows(all.filter(r=>r.source!=='current').map(r=>({...r,html:opt(r)})),{lead:[lead]}))}`;
+ return `${selected||now?`<optgroup label="${lead}" data-fold-path="${esc(JSON.stringify([lead]))}">${selected}${now}</optgroup>`:''}${foldOptions(foldRows(all.filter(r=>r.source!=='current').map(r=>({...r,html:opt(r)})),{lead:[lead]}))}`;
 }
 // The craft designs bundled with the game (2026-12-20 #163) by kind and faction (first: the fleet's own faction leads), then the types of the table.
 function voyCraftOptions(opt,first){
@@ -16351,7 +16354,7 @@ function voyFactionHomeOptions(cur) {
 function voyFactionDesignOptions() {
  const ex = voyExampleDesigns().sort((a, b) => b.info.len - a.info.len), by = {};for (const d of ex) (by[d.faction] || (by[d.faction] = [])).push(d);
  const own = voyPlayerDesigns();
- return `<option value="">— 設計を選ぶ —</option>${Object.entries(by).map(([f, l]) => `<optgroup label="${esc(R.FACTIONS[f]?.name || f)}">${l.map(d => `<option value="${esc(d.key)}">${esc(voyShort(d.name))}（${fLen(d.info.len)}）</option>`).join('')}</optgroup>`).join('')}${own.length ? `<optgroup label="保存した設計">${own.map(d => `<option value="save:${esc(d.saveId)}" data-l10n-skip>${voySaveLabel(d.name, d.info.len)}</option>`).join('')}</optgroup>` : ''}`;
+ return `<option value="">— 設計を選ぶ —</option>${Object.entries(by).map(([f, l]) => `<optgroup label="${esc(R.FACTIONS[f]?.name || f)}">${l.map(d => `<option value="${esc(d.key)}">${esc(voyShort(d.name))}（${fLen(d.info.len)}）</option>`).join('')}</optgroup>`).join('')}${own.length ? foldOptions(foldRows(own.map(d => ({kind: 'ship', faction: d.anyFaction ? 'any' : d.faction, html: `<option value="save:${esc(d.saveId)}" data-l10n-skip>${voySaveLabel(d.name, d.info.len)}</option>`})), {lead: ['保存した設計']})) : ''}`;
 }
 function voyFactionDesignName(k) { if (k.startsWith('save:')) { const id = k.slice(5), d = voyPlayerDesigns().find(x => x.saveId === id), r = (voy.saves || []).find(x => x.id === id); return d?.name || r?.name || '（保存した設計）'; } const d = voyDesign(k) || voyExampleDesigns().find(x => x.key === k); return d ? voyShort(d.name) : k; }
 function voyFactionChanged(render = true) { voyFac().dirty = true; if (render) voyRenderSetup(); }

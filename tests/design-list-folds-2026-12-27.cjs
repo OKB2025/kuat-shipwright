@@ -12,7 +12,7 @@ const count=(html,re)=>(html.match(re)||[]).length,listings=run('JSON.stringify(
 const reset=()=>{store.clear();run('foldState=null;ship=null;');};
 // the headings a design is under, read off the page
 function pathsOf(html,attr){
- const out={},stack=[];for(const m of html.matchAll(/<details class="fold"|<\/details>|<summary[^>]*><b>([^<]*)<\/b>(?:<small>([^<]*)<\/small>)?|<(?:button|li|option)[^>]*? ?(data-[a-z-]+|value)="([^"]*)"/g)){
+ const out={},stack=[];for(const m of html.matchAll(/<details class="dfold"|<\/details>|<summary[^>]*><b>([^<]*)<\/b>(?:<small>([^<]*)<\/small>)?|<(?:button|li|option)[^>]*? ?(data-[a-z-]+|value)="([^"]*)"/g)){
   if(m[0].startsWith('<details'))stack.push([]);else if(m[0]==='</details>')stack.pop();else if(m[1]!==undefined)stack.at(-1).push(m[1],...(m[2]?[m[2]]:[]));else if(m[3]===attr)(out[m[4]]=out[m[4]]||[]).push(stack.flat().join(' > '));}
  return out;
 }
@@ -29,10 +29,12 @@ test('a design added later goes under its heading by its listing alone',()=>{
 });
 test('headings count their designs, start closed, show the chosen one, and keep what the player opened',()=>{
  reset();const kinds=run('JSON.stringify(EXAMPLES.map(e=>e.kind))'),n=JSON.parse(kinds).filter(k=>k==='ground').length;let html=run('titleLoadHTML()');
- assert.equal(count(html,/<details class="fold" open/g),0);assert.match(html,new RegExp('<summary data-fold="examples/地上兵器"><b>地上兵器</b><span class="fold-n">'+n+'</span>'));
- run(`ship={reference:'at_te'}`);html=run('titleLoadHTML()');assert.equal(count(html,/<details class="fold" open/g),2,'its kind and its faction');assert.match(html,/<i>選択中<\/i><span data-l10n-skip>AT-TE/);assert.match(html,/data-title-example="at_te" aria-current="true"/);assert.equal(count(html,/aria-current/g),1);
+ assert.equal(count(html,/<details class="dfold" open/g),0);assert.match(html,new RegExp('<summary data-fold="examples/地上兵器"><b>地上兵器</b><span class="fold-n">'+n+'</span>'));
+ run(`ship={reference:'imperial',name:exampleOf('at_te').name}`);html=run('titleLoadHTML()');assert.equal(count(html,/<details class="dfold" open/g),2,'its kind and its faction');assert.match(html,/<i>選択中<\/i><span>AT-TE/);assert.match(html,/data-title-example="at_te" aria-current="true"/);assert.equal(count(html,/aria-current/g),1);
  run(`foldRemember('examples/地上兵器',false);foldRemember('examples/艦艇',true);foldState=null;`);html=run('titleLoadHTML()');
- assert.match(html,/<details class="fold"><summary data-fold="examples\/地上兵器">/,'closed by the player, though the chosen design is in it');assert.match(html,/<details class="fold" open><summary data-fold="examples\/艦艇">/);
+ assert.match(html,/<details class="dfold"><summary data-fold="examples\/地上兵器">/,'closed by the player, though the chosen design is in it');
+ run(`ship={reference:'imperial',name:exampleOf('tector').name}`);assert.match(run('titleLoadHTML()'),/data-title-example="tector" aria-current="true"/,"the example is told by its name: Tector's file carries another reference");
+ for(const bad of ['5','[]','"x"','{'])assert.equal(run(`LS.set('yard.folds1',${JSON.stringify(bad)});foldState=null;foldRemember('a',true);foldState=null;foldStates().a`),1,'a damaged record is started again: '+bad);assert.match(html,/<details class="dfold" open><summary data-fold="examples\/艦艇">/);
 });
 test('saved designs are all listed whatever their record says, and a record from before is told by its class and its file',async()=>{
  reset();const saves=[{id:'a',savedAt:9,name:'新',classId:'destroyer',cls:'主力／スター・デストロイヤー',faction:'empire'},{id:'b',savedAt:8,name:'機',classId:'starfighter',faction:'rebel'},{id:'c',savedAt:7,name:'歩',cls:'小型／スターファイター',faction:'empire',data:JSON.stringify({shipClass:'vehicle'})},
@@ -42,7 +44,7 @@ test('saved designs are all listed whatever their record says, and a record from
  assert.deepEqual([at.a,at.b,at.c,at.d,at.e,at.f,at.g,at.h,at.i].map(p=>p[0].split(' > ')[0]),['艦艇','スターファイター','地上兵器','地上兵器','艦艇','艦艇','シャトル・輸送艇','スターファイター','地上兵器']);
  assert.equal(run('JSON.stringify(saves)'),JSON.stringify(saves),'no record is changed');
  assert.equal(count(run(`savedFoldHTML(saves.slice(0,1),${li})`),/<details/g),0,'one saved design needs no heading');
- run('ship={saveId:"d"}');assert.match(run(`savedFoldHTML(saves,${li},savedNow)`),/<details class="fold" open><summary data-fold="saved\/地上兵器">/);
+ run('ship={saveId:"d"}');assert.match(run(`savedFoldHTML(saves,${li},savedNow)`),/<details class="dfold" open><summary data-fold="saved\/地上兵器">/);
 });
 test('the drop-downs offer the same values as before, each once, with the chosen one selected',()=>{
  reset();run(`fleet.saves=voy.saves=saves`);const values=html=>[...html.matchAll(/<option value="([^"]*)"/g)].map(m=>m[1]);

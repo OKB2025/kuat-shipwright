@@ -12,6 +12,10 @@ jobs:
   shots:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, chromium]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -20,13 +24,13 @@ jobs:
         with:
           node-version: 22
       - run: |
-          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps webkit
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps ${{ matrix.browser }}
       - run: |
           (python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
           sleep 1
-          NODE_PATH="$RUNNER_TEMP/pw/node_modules" BROWSER=webkit node scripts/browser-design-folds.cjs http://127.0.0.1:8765/ "$RUNNER_TEMP/shots"
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" BROWSER=${{ matrix.browser }} node scripts/browser-design-folds.cjs http://127.0.0.1:8765/ "$RUNNER_TEMP/shots"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: fold-shots
+          name: fold-shots-${{ matrix.browser }}
           path: ${{ runner.temp }}/shots
