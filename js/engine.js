@@ -7,12 +7,129 @@
    meshes, performance figures and derived state: clipped and
    integrated compartments, weapon mounts and bay openings.
    ============================================================ */
+/* ============================================================
+   YardWire — what the engine sends the editor, less what the editor already holds
+   (2026-12-28, user「パーツ1つ設置したり設定弄る度に3〜5秒くらい固まるのはなぜ？」, docs/editor-freeze-2026-12-28.md).
+   One gun on an Imperial brought about 145 MB back to the interface thread, nearly all of it what the editor had
+   already: reading it stopped the screen. The encoder (Worker) cuts an answer into pieces of a few kB or more, names
+   each by its content and sends a piece only once; the decoder (editor) puts the same object in its place again, so an
+   unchanged mesh, face or cache keeps its identity and is neither read, adopted nor uploaded a second time.
+   The answer the editor's code sees is the one that was sent before, value for value.
+   ============================================================ */
+const YardWire = (() => {
+'use strict';
+const PIECE = 2048, KEEP = 10;/* bytes from which a piece stands alone; how many answers a piece may go unused before both sides let it go */
+const f64 = new Float64Array(1), u32 = new Uint32Array(f64.buffer);
+const isMap = v => Object.prototype.toString.call(v) === '[object Map]', isSet = v => Object.prototype.toString.call(v) === '[object Set]';
+// A 64-bit content name in two lanes (h1, h2).
+function encoder() {
+  const names = new Map(), epoch = Math.random().toString(36).slice(2) + Date.now().toString(36), texts = new Map();
+  let nextId = 1, turn = 0, h1 = 0, h2 = 0;
+  const mix = x => { h1 = Math.imul(h1 ^ x, 0x9E3779B1); h1 ^= h1 >>> 15; h2 = Math.imul(h2 + x | 0, 0x85EBCA6B) ^ h1; h2 = h2 << 13 | h2 >>> 19; };
+  const text = s => { for (let i = 0; i < s.length; i++) mix(s.charCodeAt(i)); mix(s.length); };
+  const word = s => { let t = texts.get(s); if (!t) { const a = h1, b = h2; h1 = 0x1234567; h2 = 0x89ABCDE; text(s); t = [h1, h2]; h1 = a; h2 = b; if (texts.size > 20000) texts.clear(); texts.set(s, t); } mix(t[0]); mix(t[1]); };
+  const nameOf = (a, b) => (a >>> 0).toString(36) + '.' + (b >>> 0).toString(36);
+  // body: a plain object whose fields are replaced. Returns {body, wire, transfer}. `refs` marks ({$r}) are listed so the editor points them at its own items without searching for them.
+  function encode(body, transfer = []) {
+    turn++;
+    const info = new Map(), fresh = [], slots = [], marks = [], used = new Set(), moving = new Set(transfer), stay = [];
+    // --- first walk: names and sizes, from the leaves up. shared: met more than once, so a piece of its own whatever its size
+    const seen = new Set(), shared = new Set(), open = new Set();
+    const scan = v => { if (v === null || typeof v !== 'object') return; if (seen.has(v)) { if (open.has(v)) throw new Error('cycle'); shared.add(v); return; } seen.add(v); if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer) return; open.add(v); if (Array.isArray(v)) for (let i = 0; i < v.length; i++) scan(v[i]); else if (isMap(v)) for (const [k, x] of v) { scan(k); scan(x); } else if (isSet(v)) for (const x of v) scan(x); else for (const k of Object.keys(v)) scan(v[k]); open.delete(v); };
+    scan(body);
+    const measure = v => {// → bytes left in the parent; mixes v into the running name
+      switch (typeof v) {
+        case 'number': f64[0] = v; mix(u32[0]); mix(u32[1]); return 9;
+        case 'string': if (v.length >= PIECE) { let r = info.get(v); if (!r) { const a = h1, b = h2; h1 = 0x51; h2 = 0x52; text(v); info.set(v, r = {name: 's' + nameOf(h1, h2), a: h1, b: h2, bytes: v.length}); h1 = a; h2 = b; } mix(r.a); mix(r.b); return 8; } mix(0x73); if (v.length < 40) word(v); else text(v); return v.length + 3;
+        case 'boolean': mix(v ? 0x74 : 0x66); return 1;
+        case 'undefined': mix(0x75); return 1;
+        case 'object': break;
+        default: throw new Error('not sendable: ' + typeof v);
+      }
+      if (v === null) { mix(0x6e); return 1; }
+      let r = info.get(v); if (r) { mix(r.a); mix(r.b); return r.piece ? 8 : r.bytes; }
+      const a = h1, b = h2; h1 = 0x2B; h2 = 0x7D; let n = 8, ref = false;
+      if (ArrayBuffer.isView(v)) {
+        word(v.constructor.name); mix(v.length); n = v.byteLength;
+        if (v.byteOffset % 4 === 0) { const w = new Uint32Array(v.buffer, v.byteOffset, v.byteLength >> 2); for (let i = 0; i < w.length; i++) mix(w[i]); for (let i = w.length * 4; i < v.byteLength; i++) mix(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)[i]); }
+        else { const w = new Uint8Array(v.buffer, v.byteOffset, v.byteLength); for (let i = 0; i < w.length; i++) mix(w[i]); }
+      } else if (v instanceof ArrayBuffer) { mix(0x42); const w = new Uint8Array(v); n = w.length; for (let i = 0; i < w.length; i++) mix(w[i]); }
+      else if (Array.isArray(v)) { mix(0x5b); mix(v.length); const keys = Object.keys(v).length; if (keys !== v.length) { mix(0x5c); for (const k of Object.keys(v)) { word(k); n += measure(v[k]); } } else for (let i = 0; i < v.length; i++) n += measure(v[i]); }
+      else if (isMap(v)) { mix(0x4d); for (const [k, x] of v) { n += measure(k); n += measure(x); } }
+      else if (isSet(v)) { mix(0x53); for (const x of v) n += measure(x); }
+      else { const p = Object.getPrototypeOf(v), tag = Object.prototype.toString.call(v); if (tag !== '[object Object]') throw new Error('not cut: ' + tag); void p; mix(0x7b); if (v.$r) ref = true; for (const k of Object.keys(v)) { word(k); n += k.length + 2 + measure(v[k]); } }
+      r = {a: h1, b: h2, bytes: n, ref, piece: v !== body && !ref && (n >= PIECE || shared.has(v) && n > 64)}; if (r.piece) r.name = nameOf(h1, h2) + ':' + n; info.set(v, r); h1 = a; h2 = b; mix(r.a); mix(r.b); return r.piece ? 8 : n;
+    };
+    measure(body);
+    // --- second walk: the pieces the editor has not got, each before what it is part of; and the answer itself with the pieces left out
+    const placed = new Map();
+    const put = (v, into, key) => {
+      if (typeof v === 'string' ? v.length >= PIECE : v !== null && typeof v === 'object') {
+        const r = info.get(v);
+        if (typeof v === 'string' || r.piece) {
+          let e = names.get(r.name); const first = !e; if (first) names.set(r.name, e = {id: nextId++, turn: 0, inner: []});
+          if (e.turn !== turn) { e.turn = turn; used.add(e.id); if (first) { const own = {slots: [], marks: []}; stay.push(own, e); const value = copy(v); stay.length -= 2; fresh.push([e.id, value, own.slots, own.marks]); } else for (const q of e.inner) touch(q); }
+          const own = stay.length ? stay[stay.length - 2] : null; (own ? own.slots : slots).push(into, key, e.id); if (own) stay[stay.length - 1].inner.push(r.name); return undefined;
+        }
+        if (r.ref) { const m = {$r: v.$r, ...(v.id !== undefined ? {id: v.id} : {})}, own = stay.length ? stay[stay.length - 2] : null; if (into) (own ? own.marks : marks).push(into, key, m.$r, m.id); return m; }
+        let c = placed.get(v); if (c && !stay.length) return c; c = copy(v); if (!stay.length) placed.set(v, c); return c;
+      }
+      return v;
+    };
+    const touch = name => { const e = names.get(name); if (!e || e.turn === turn) return; e.turn = turn; used.add(e.id); for (const q of e.inner) touch(q); };
+    const copy = v => {
+      if (typeof v === 'string') return v;
+      if (ArrayBuffer.isView(v)) { if (moving.has(v.buffer)) { sendBuffers.push(v.buffer); return v; } return v.byteLength === v.buffer.byteLength ? v : v.slice(); }
+      if (v instanceof ArrayBuffer) return v;
+      if (Array.isArray(v)) { const o = new Array(v.length); for (const k of Object.keys(v)) o[k] = put(v[k], o, k); return o; }
+      if (isMap(v)) { const o = new Map(); for (const [k, x] of v) { if (k !== null && typeof k === 'object' || typeof k === 'string' && k.length >= PIECE) { o.set(plain(k), null); throw new Error('a Map with large keys'); } o.set(k, null); const q = put(x, o, k); o.set(k, q); } return o; }
+      if (isSet(v)) return new Set([...v].map(plain));
+      const o = {}; for (const k of Object.keys(v)) o[k] = put(v[k], o, k); return o;
+    };
+    const plain = x => { if (x !== null && typeof x === 'object') throw new Error('a Set or key of objects'); return x; };
+    const sendBuffers = [], out = {}; for (const k of Object.keys(body)) out[k] = put(body[k], out, k);
+    const drop = []; for (const [n, e] of names) if (turn - e.turn > KEEP) { names.delete(n); drop.push(e.id); }
+    return {body: out, wire: {epoch, turn, fresh, slots, marks, used: [...used], drop}, transfer: [...new Set(sendBuffers)]};
+  }
+  return {encode, reset() { names.clear(); }, get size() { return names.size; }};
+}
+function decoder() {
+  let epoch = null, store = new Map();
+  const set = (into, key, v) => { if (isMap(into)) into.set(key, v); else into[key] = v; };
+  function decode(msg) {
+    const w = msg.$wire; if (!w) return msg; delete msg.$wire;
+    if (w.epoch !== epoch) { epoch = w.epoch; store = new Map(); }
+    const get = id => { const e = store.get(id); if (!e) throw new Error('a piece of the engine\'s answer is missing'); return e.value; };
+    for (const [id, value, slots, marks] of w.fresh) { for (let i = 0; i < slots.length; i += 3) set(slots[i], slots[i + 1], get(slots[i + 2])); store.set(id, {value, marks: marks.length ? marks : null}); }
+    for (let i = 0; i < w.slots.length; i += 3) set(w.slots[i], w.slots[i + 1], get(w.slots[i + 2]));
+    const marks = w.marks.length ? [w.marks] : []; for (const id of w.used) { const m = store.get(id)?.marks; if (m) marks.push(m); }
+    for (const id of w.drop) store.delete(id);
+    // the places that name an item of the ship ({$r}): pointed at the editor's own items when the answer is adopted (relink)
+    msg.$marks = marks;
+    return msg;
+  }
+  return {decode, get size() { return store.size; }};
+}
+// Points the marked places at the ship's own items. find(list, id) gives the item, or null.
+function relink(marks, find) { for (const m of marks) for (let i = 0; i < m.length; i += 4) { const v = find(m[i + 2], m[i + 3]); if (isMap(m[i])) m[i].set(m[i + 1], v); else m[i][m[i + 1]] = v; } }
+return {encoder, decoder, relink};
+})();
+
 const YardEngine = (() => {
 'use strict';
 const C = Core, G = Gfx;
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 let post = () => {};
+// 2026-12-28: an answer to an edit goes out less what the editor already holds (YardWire), when the editor asked for that (view.wire: a Worker's answers; the inline engine and the tests get them whole).
+let wire = null;
+function postEdit(msg, transfer = []) {
+  if (view.wire && !inlineHost) try {
+    wire ||= YardWire.encoder(); const {type, ...body} = msg, cut = wire.encode(body, transfer);
+    post(Object.assign(cut.body/* the very object its places are listed for */, {type, $wire: cut.wire}), cut.transfer); return;
+  } catch (e) { wire = null;/* the editor starts a new store with the next encoder's epoch */ console.warn('engine answer sent whole:', e?.message); }
+  post(msg, transfer);
+}
 let shipGen = 0, lastStats = null; // v13 LOAD the editor's latest figures, for a trial flight of the same design
 let ship = null, hullKey = '', lastInfo = null, lastOverlap = '', view = {coded: false};
 const queue = [];
@@ -295,7 +412,7 @@ function authoringGeometry(job) {
   C.rayEnv(ship, [ship.hull.L / 2, 1e7, 0], [0, -1, 0], {structOnly: true});
   const caches = packCaches(ship, {authoring: true, deferSurfaces: true});
   authoringKey = key;
-  post({type: 'authoringGeometry', gen: job.gen, sourceState: job.state, caches, prepareMs: now() - started});
+  postEdit({type: 'authoringGeometry', gen: job.gen, ...(view.wire && !inlineHost ? {} : {sourceState: job.state})/* 2026-12-28 the editor kept what it sent */, caches, prepareMs: now() - started});
   return true;
 }
 
@@ -340,7 +457,16 @@ let settledState = null;
 // found the Worker's mass 73 t off a cold load's while the feed equipment stayed as it was saved). The editor's own state has none, so this
 // is a no-op for it.
 const retiredOut = state0 => { const state = C.migrateRetiredZoneBoxes ? C.migrateRetiredZoneBoxes(state0) : state0/* 2026-12-10 the withdrawn empty-zone box, as a load and a paste drop it (regression review) */, s = C.migrateRetiredRepulsorlift ? C.migrateRetiredRepulsorlift(state) : state, mid0 = C.migrateConsolidatedParts ? C.migrateConsolidatedParts(s) : s, mid1 = C.migrateReactorRooms ? C.migrateReactorRooms(mid0) : mid0/* extra review 2026-12-06: box reactors as the load converts them */, mid = C.migrateHypermatterTanks ? C.migrateHypermatterTanks(mid1) : mid1/* 2026-12-08 #90 tanks saved as cylinders or boxes (the editor's own state is marked capsule: a no-op) */, out = C.migrateUnknownParts ? C.migrateUnknownParts(mid) : mid/* 2026-12-06 the same stand-ins as the editor's load */; if (out !== s) delete out._consolidated; return out; };
+// 2026-12-28: what the engine made of the design it was sent: only the items it changed, so the editor neither reads nor compares the whole design for every answer.
+function sentState(state) { const s = JSON.parse(state), text = l => new Map((s[l] || []).map(p => [p.id, JSON.stringify(p)])); return {parts: text('parts'), fits: text('fits'), hatches: text('hatches'), order: ['parts', 'fits', 'hatches'].map(l => (s[l] || []).map(p => p.id).join()), surfaces: JSON.stringify(s.surfaces), nextId: s.nextId}; }
+function statePatch(sent) {
+  const out = {nextId: ship.nextId};
+  ['parts', 'fits', 'hatches'].forEach((l, i) => { const list = ship[l] || [], ids = list.map(p => p.id), changed = []; for (const p of list) { const t = C.publicJSON(p); if (sent[l].get(p.id) !== t) changed.push(JSON.parse(t)); } if (changed.length || ids.join() !== sent.order[i]) out[l] = {ids, changed}; });
+  if (Object.hasOwn(ship, 'surfaces')) { const t = C.publicJSON(ship.surfaces); if (t !== sent.surfaces) out.surfaces = JSON.parse(t); }
+  return out;
+}
 function applyState(job) {
+  if (job.view?.wire && !inlineHost) job.sent = sentState(job.state);
   shipGen++;
   if (job.reset || !ship) {
     if (!(ship && C.publicJSON(ship) === job.state)) { ship = retiredOut(JSON.parse(job.state)); hullKey = ''; authoringKey = null; lastInfo = null; lastOverlap = ''; settledState = null; }
@@ -380,8 +506,8 @@ function finishGeometry(job, out, options) {
   // Build the ray-cast hierarchy here so the editor never has to.
   try { C.rayEnv(ship, [ship.hull.L / 2, 1e7, 0], [0, -1, 0]); } catch (e) { /* empty hull */ }
   const t0 = now();
-  out.state = C.publicJSON(ship);
-  if(ship.surfaces&&!options?.deferSurfaces)out.surfaceReport=surfaceReportOut(C.surfaceReport(ship));
+  if (view.wire && !inlineHost && job.sent) out.patch = statePatch(job.sent); else out.state = C.publicJSON(ship);
+  if(ship.surfaces&&!options?.deferSurfaces&&!out.patch/* the editor's code reads no surfaceReport */)out.surfaceReport=surfaceReportOut(C.surfaceReport(ship));
   out.caches = packCaches(ship, options);
   authoringKey = authoringGeometryKey(ship);
   out.packMs = now() - t0;
@@ -408,7 +534,7 @@ function structureHullKey(s) { return JSON.stringify([s.hull, s.cuts, s.subs, s.
 function structurePass(job) {
   const t0 = now(), transfer = [], m = G.meshStructures(ship, {coded: !!view.coded, info: lastInfo}), geos = {};
   for (const k of Object.keys(m.g)) geos[k] = geoOut(m.g[k], transfer);
-  post({type: 'structureGeometry', gen: job.gen, designId: job.designId, geos, ranges: m.ranges, groups: m.groups, meshMs: now() - t0}, transfer);
+  postEdit({type: 'structureGeometry', gen: job.gen, designId: job.designId, geos, ranges: m.ranges, groups: m.groups, meshMs: now() - t0}, transfer);
 }
 async function yieldGeometry() {
   await new Promise(resolve => setTimeout(resolve, 0));
@@ -495,10 +621,10 @@ async function handleUpdate(job) {
     finishGeometry(job, out, {deferSurfaces});
     out.syncMs = d.syncMs; out.totalMs = now() - t0;
     const transfer = out.transfer; delete out.transfer;
-    post(out, transfer);
+    postEdit(out, transfer);
     lastStructureHullKey = structureHullKey(ship);
   } else {
-    post({type: 'geometry', gen: job.gen, geos: {}, state: C.publicJSON(ship), caches: null, totalMs: now() - t0, noop: true});
+    post({type: 'geometry', gen: job.gen, geos: {}, ...(job.sent ? {patch: statePatch(job.sent)} : {state: C.publicJSON(ship)}), caches: null, totalMs: now() - t0, noop: true});
   }
   if (deferSurfaces) {
     await yieldGeometry();
@@ -506,7 +632,7 @@ async function handleUpdate(job) {
     const started = now(), out = {type: 'surfaceGeometry', gen: job.gen};
     finishGeometry(job, out);
     out.surfaceMs = now() - started; out.totalMs = now() - t0;
-    post(out);
+    postEdit(out);
   }
   if (view.plates) { await phaseYield(); if (queue.some(j => j.type === 'update')) return; await platesPass(); }
   if (job.stats === false) return;
@@ -534,7 +660,7 @@ async function handleUpdate(job) {
     msg.geos = {}; for (const k of Object.keys(m.g)) msg.geos[k] = geoOut(m.g[k], transfer);
     msg.glow = m.glow; msg.ranges = m.ranges || null; lastOverlap = overlapSig(lastInfo);
   }
-  post(msg, transfer);
+  postEdit(msg, transfer);
 }
 
 // ---------- v13 LOAD persistent cache of built designs ----------
@@ -1150,6 +1276,7 @@ async function pump() {
 function receive(msg) {
   if (!msg || !msg.type) return;
   if (msg.type === 'cancelPlacement') { cancelPlacement(msg); return; }
+  if (msg.type === 'wireReset') { wire = null; return; }/* the editor could not put an answer together: the next one is sent whole */
   if (msg.type === 'placementGeneration') { placementGeneration(msg); return; }
   if (msg.type === 'hullPlates') { view = {...view, plates: true}; for (const j of queue) if (j.type === 'update') j.view = {...(j.view || view), plates: true}; }/* #205 the see-through view was turned on: an update that is under way makes them too, and one that was sent before and still waits here */
   if (msg.type === 'update' || isPlacementJob(msg)) placementGeneration(msg);
@@ -1208,13 +1335,14 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
 const YardEngineClient = (() => {
 'use strict';
 let send = null, mode = 'none', worker = null, nextId = 1, readyResolve, sources = null;
-const handlers = {}, waiting = new Map();
+const handlers = {}, waiting = new Map(), wire = YardWire.decoder();
 let placementWorker = null, placementBoot = null, placementUnavailable = false;
 const placementWaiting = new Set(), placementGenerations = new Map();
 const placementCancellations = new Map();
 const ready = new Promise(r => { readyResolve = r; });
 function dispatch(msg) {
   if (!msg || !msg.type) return;
+  if (msg.$wire) try { wire.decode(msg); } catch (e) { console.error(e); send?.({type: 'wireReset'}); handlers.restart?.(); return; }/* 2026-12-28 every answer, a late one too: its pieces are what the next ones leave out */
   if (msg.id != null && waiting.has(msg.id)) {
     const w = waiting.get(msg.id); waiting.delete(msg.id); placementWaiting.delete(msg.id);
     if (msg.type === 'error') w.reject(Object.assign(new Error(msg.message), {stack: msg.stack}, msg.code ? {code: msg.code} : {})); else w.resolve(msg);
