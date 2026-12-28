@@ -2664,7 +2664,7 @@ function loop(now=performance.now()) {
       if(typeof motionTick==='function')motionTick(now);
       if (dirty.draw || (renderHealth.mode==='webgl' && now-renderHealth.lastFrame>1500)) {
         if(meshStore.glow&&view.glowKey!==(ship.engineGlow||'')){view.glowKey=ship.engineGlow||'';view.setGlow(meshStore.glow,C.engineGlowRGB(ship.engineGlow));}
-        dirty.draw=false;/* the picture itself may ask for the next one (districts still to be made) */let drawn=false;try{drawn=view.draw({mode: st.view, clip: null, paint:ship.paint,lights:C.hullLights(ship),engineGlow:ship.engineGlow,hullLength:ship.hull.L,reference:ship.reference, hidden: liveHidden(), meshScale: liveScale(),districts:meshStore.districts||null,districtsHold:!!meshStore.districts&&!!liveScale(),...(typeof motionDraw==='function'?motionDraw():null)});}finally{if(drawn===false)dirty.draw=true;}
+        dirty.draw=false;/* the picture itself may ask for the next one (districts still to be made) */let drawn=false;try{drawn=view.draw({mode: st.view, clip: null, paint:ship.paint,lights:C.hullLights(ship),engineGlow:ship.engineGlow,hullLength:ship.hull.L,reference:ship.reference, hidden: liveHidden(), meshScale: liveScale(),districts:meshStore.districts||null,districtsHold:!!meshStore.districts&&!!liveScale(),...(titleCam.base?{holo:{t:now/1000,still:titleStill()},noStars:true,mode:'solid'}:null)/* 2026-12-28 the menu's ship is a hologram */,...(typeof motionDraw==='function'?motionDraw():null)});}finally{if(drawn===false)dirty.draw=true;}
         if(drawn!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
       }
     } catch (e) { renderingFailed(e); }
@@ -6650,23 +6650,27 @@ const titleVehicle = () => titleState.cls === 'vehicle';
 function titleKind(vehicle) { if (titleVehicle() !== vehicle) for (const k of TITLE_FIELDS) [titleState[k], titleOther[k]] = [titleOther[k], titleState[k]]; }
 const titleApi = {show: () => showTitle(), hide: () => hideTitle(), get visible() { return !$('#title')?.hidden; }};
 function titleVisible() { const t = $('#title'); return !!t && !t.hidden; }
-// The title orbits the prepared design behind the menu.
-const titleCam = {base: null, last: 0};
+// The title orbits the prepared design beside the menu. 2026-12-28 (user「母港で、表示される艦は縁取りでスターウォーズのホログラムで下から映し出される風に」): it stands there as a hologram over its projector (Renderer.drawHolo, js/gfx.js).
+const titleCam = {base: null, last: 0, keep: 0}, titleStill = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 function titleShipView() {
   const on = titleVisible() && !!ship && !!ship._geoProxy && fleet.mode === 'design';
   document.body.classList.toggle('title-ship', on);
-  if (on && view && !titleCam.base) { fitCamera(false); titleCam.base = view.cam.target.slice(); view.cam.ph = 1.18; view.cam.r *= 1.05; }
+  if (on && view && !titleCam.base) { fitCamera(false); titleCam.base = [0, 0, 0]; titleCam.box = null; view.cam.ph = 1.24; view.cam.th = .72; }
   requestDraw();
+}
+// Where the ship and its projector stand: in the free part of the screen, right of the buttons (above them on a narrow one), whole at every turn.
+function titleFrame() {
+  const X = view.holoBox?.(), cw = view.canvas.clientWidth, ch = view.canvas.clientHeight; if (!X || !cw || !ch) return null; const wide = cw > 760, m = $('#titleMenu'), side = m && wide ? Math.min(.55, (m.offsetLeft + m.offsetWidth) / cw) : 0;/* (layout sizes: a turned page keeps them) */
+  const x0 = wide ? side : 0, x1 = 1, y0 = wide ? .10 : .06, y1 = wide ? .90 : .50, t = Math.tan(view.cam.fov / 2), asp = cw / ch, top = X.b[4], low = X.y - X.rim, h = top - low, half = Math.max(X.A * X.table, (X.b[3] - X.b[0]) / 2) * 1.04;
+  const d = Math.max(half / ((x1 - x0) * asp * t), (h * .97 + 2 * X.B * X.table * .34) / 2 / ((y1 - y0) * t)) + half * .55;
+  return {d, at: [X.x, (top + low) / 2, X.z], px: (x0 + x1) / 2 * 2 - 1, py: 1 - (y0 + y1) / 2 * 2, t, asp};
 }
 function titleOrbit(now) {
   if (!titleCam.base || !view || !document.body.classList.contains('title-ship')) return;
-  const dt = titleCam.last ? Math.min(.1, (now - titleCam.last) / 1000) : 0; titleCam.last = now;
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  if (!reduce) view.cam.th += dt * .06;
-  const m = view.matrices(), V = m.V, wide = window.innerWidth > 760, k = view.cam.r * Math.tan(view.cam.fov / 2) * (wide ? .42 : 0);
-  const up = wide ? 0 : view.cam.r * Math.tan(view.cam.fov / 2) * .38;
-  view.cam.target = [0, 1, 2].map(a => titleCam.base[a] - V[a * 4] * k + V[a * 4 + 1] * up);
-  dirty.draw = true;
+  if (titleCam.last && now - titleCam.last < (titleStill() ? 400 : 30)) return;/* thirty pictures a second are enough for a slow turn, and half the work on a phone */
+  const dt = titleCam.last ? Math.min(.1, (now - titleCam.last) / 1000) : 0; titleCam.last = now; if (!titleStill()) view.cam.th += dt * .10;
+  const F = titleFrame(); if (F) { view.cam.r = F.d; const V = view.matrices().V, k = F.d * F.t; view.cam.target = [0, 1, 2].map(a => F.at[a] - V[a * 4] * k * F.asp * F.px - V[a * 4 + 1] * k * F.py); }
+  if (!titleStill() || F && titleCam.box !== F.d + F.at.join()) { titleCam.box = F && F.d + F.at.join(); dirty.draw = true; }
 }
 function showTitle(panel) {
   const t = $('#title'); if (!t) return;
@@ -6692,11 +6696,34 @@ function titleStatus() {
   window.KSBoot?.ready?.();
   s.textContent = `準備完了 · 計算は${eng.mode === 'worker' ? 'バックグラウンドのワーカー' : 'この画面'}で実行します`;
 }
+// 2026-12-28 (user「母港」) The first screen: every way in is one press, what was last worked on is the large button at the lower right.
+function titleLast(meta) {
+  const out = [], when = x => x ? new Date(x).getTime() || 0 : 0;
+  if (ship) out.push({at: when(meta?.savedAt) || 1, go: 'draft', name: ship.name, text: '設計'});
+  try { const st = typeof msLoad === 'function' && msLoaded ? msLoad() : null; if (st) out.push({at: when(st.savedAt), go: 'msn', name: msSummary(st), text: '任務'}); } catch (e) {}
+  try { if (typeof campSlots === 'function') campSlots().forEach((c, i) => { if (c) out.push({at: when(c.saved), go: 'camp:' + i, name: campStageName(c.stage), text: 'キャンペーン'}); }); } catch (e) {}
+  return out.sort((a, b) => b.at - a.at)[0] || null;
+}
+function titleHomeRender(meta) {
+  const home = $('#titleHome'); if (!home) return; const top = (titleState.mode || 'top') === 'top' && !titleState.panel, last = titleLast(meta), again = !!(typeof voy === 'object' && (voy.draft || voy.custom || voy.setup && !voy.msn));
+  document.body.classList.toggle('title-home', top); home.hidden = !top;
+  const go = home.querySelector('[data-title-last]'), re = home.querySelector('[data-title-again]'); re.hidden = !again; go.hidden = !last; if (last) { go.dataset.titleLast = last.go; go.disabled = false; go.querySelector('small').textContent = `${last.text} · ${last.name}${last.at > 1 ? ' · ' + new Date(last.at).toLocaleString(I18N?.locale || 'ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : ''}`; }
+}
+// The last fleet battle's setup once more: its page opens and the fleet sails as soon as its ships are ready, unless the player touches the page first.
+async function titleAgain() {
+  hideTitle(); voy.saves = await Store.list().catch(() => []); voyOpen('setup', 'sortie'); const s = voy.setup, box = $('#voySetup'); let stop = false; const off = () => { stop = true; }; box?.addEventListener('pointerdown', off, {capture: true, once: true}); toast('同じ条件で出撃します。画面に触れると止まります');
+  for (let i = 0; i < 240 && !stop; i++) { await new Promise(r => setTimeout(r, 250)); if (!voy.open || voy.screen !== 'setup' || voy.setup !== s) break; const b = box?.querySelector('[data-voy="start"]'); if (i > 3 && b && !b.disabled && !stop) { box.removeEventListener('pointerdown', off, {capture: true}); b.click(); return; } }
+  box?.removeEventListener('pointerdown', off, {capture: true});
+}
+function titleGoLast(go) {
+  if (go === 'draft') { if (ship) { prepareDeferredDraft(); hideTitle(); } } else if (go === 'msn') $('#titleMenu [data-msn="continue"]')?.click(); else if (go.startsWith('camp:')) { camp.page = 'continue'; campTitleAct('load:' + go.slice(5)); }
+}
 function renderTitle() {
   const menu = $('#titleMenu'); if (!menu) return;
   const meta = draftMeta();
   for (const b of $$('#titleMenu .tmenu')) b.disabled = false;
   for (const g of $$('#titleMenu [data-tgroup]')) g.hidden = g.dataset.tgroup !== (titleState.mode || 'top');
+  titleHomeRender(meta);
   const cont = $('#titleMenu [data-title="continue"]');
   if (cont) {
     const actual=ship?actualShipDimensions():null;
@@ -6856,6 +6883,8 @@ function bindTitle() {
     if ('titleSound' in d) { titleState.panel = 'sound'; renderTitle(); return; }
     if (d.titleLook) { const on = !lookSettings()[d.titleLook];lookSet(d.titleLook, on);e.target.closest('[data-title-look]')?.setAttribute('aria-pressed', String(on));return; }
     if ('titleBack' in d) { titleState.panel = null; renderTitle(); return; }
+    if ('titleLast' in d) { titleGoLast(d.titleLast); return; }
+    if ('titleAgain' in d) { titleAgain(); return; }
     if (d.camp) { campTitleAct(d.camp, b); return; }
     if (d.titleMode) { titleState.mode = d.titleMode; titleState.panel = null; renderTitle(); setTimeout(() => t.querySelector(`[data-tgroup="${d.titleMode}"] .tmenu:not([disabled]):not(.tback)`)?.focus?.({preventScroll: true}), 20); return; }
     if (d.title === 'patrol' || d.title === 'mission' || d.title === 'fleetbattle') { missionMapOpen(d.title === 'patrol' ? 'patrol' : d.title === 'fleetbattle' ? 'fleet' : null); return; }

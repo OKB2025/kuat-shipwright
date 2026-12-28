@@ -2422,7 +2422,7 @@ class Renderer {
     for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,this.pyard,this.prock,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck,this.pskyshield])if(p?.p)gl.deleteProgram(p.p);
     for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);
     if(this.sky)for(const k of ['dir','cor','col','idx'])gl.deleteBuffer(this.sky[k]);
-    this.postDrop();for(const p of Object.values(this.ppost||{}))if(p?.p)gl.deleteProgram(p.p);this.dropWorld();for(const p of [this.pfig,this.pfigShade])if(p?.p)gl.deleteProgram(p.p);for(const p of [this.pman,this.pmanShade])if(p?.p)gl.deleteProgram(p.p);
+    this.holoDrop();for(const p of this.pholo||[])gl.deleteProgram(p.p);this.postDrop();for(const p of Object.values(this.ppost||{}))if(p?.p)gl.deleteProgram(p.p);this.dropWorld();for(const p of [this.pfig,this.pfigShade])if(p?.p)gl.deleteProgram(p.p);for(const p of [this.pman,this.pmanShade])if(p?.p)gl.deleteProgram(p.p);
     if(this.sh){gl.deleteFramebuffer(this.sh.fb);gl.deleteRenderbuffer(this.sh.rb);if(this.sh.prog?.p)gl.deleteProgram(this.sh.prog.p);}
     // 2026-11-24 The context itself is let go at once instead of when the canvas is collected: browsers keep only a few
     // (16 on desktop Chrome, fewer on phones) and lose the oldest, the 3D view's, past that.
@@ -2728,6 +2728,7 @@ class Renderer {
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     if(opt.fleet){this.postMotion(m,opt);this.drawFleet(m,opt);this.shTile=null;this.postEnd(m,opt);if(gl.isContextLost())return false;this._lastDrawOptions=opt;return true;}
+    if (opt.holo && this.drawHolo(m, opt)) { this._lastDrawOptions = opt; return !gl.isContextLost(); } if (!opt.holo && this.holo) this.holoDrop();/* 2026-12-28 the title's ship */
     if (this.look.shadow && !this.noShadow && !this.linkSet) this.shTile = this.shadowDesign(opt);
     this.drawLines('grid', m, 1);
     gl.disable(gl.BLEND); gl.depthMask(true);
@@ -3243,6 +3244,81 @@ Renderer.prototype.postEnd = function (m, opt) {
   }
   pass('last', null, u => { tex(1, a); tex(2, c); tex(0, S); gl.uniform1i(u.uA, 1); gl.uniform2f(u.uPx, 1 / S.w, 1 / S.h); gl.uniform1i(u.uB, 2); gl.uniform3f(u.uK, glow ? POST.near * day : 0, glow ? POST.wide * day : 0, X ? 1 : 0); if (X) { gl.uniformMatrix4fv(u.uBack, false, X.back); gl.uniform2fv(u.uView, X.view); gl.uniform2fv(u.uMost, X.most); } });
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+};
+// ---------- the ship as a hologram (2026-12-28) ----------
+// The user: 「母港で、表示される艦は縁取りでスターウォーズのホログラムで下から映し出される風にできない？」. How it is made: docs/title-harbour-2026-12-28.md. The ship is drawn once, with no light, no shadow
+// and no picture on it, into a sheet beside the canvas that keeps which way each point faces and how far off it is. One pass over the canvas then finds the outline and the ridges in that sheet and lights them,
+// fills the faces thinly, and draws the projector under the ship and its light. So a ship of many parts costs one plain drawing of its hull, less than the same ship lit. opt.holo = {t: s, still: true where the device asks for less motion}.
+const HOLO_MESHES = ['hull', 'struct', 'plate', 'refHull', 'refStruct', 'refHatches', 'surfaceArmor', 'surfaceDevices', 'engine', 'refEngine', 'nozzle', 'fits', 'refFits'], HOLO_PIXELS = 5e6;
+const VS_HOLO = `attribute vec3 aPos;attribute vec3 aNor;uniform mat4 uVP;uniform mat4 uV;uniform vec3 uOff;uniform vec3 uCenter;uniform mat3 uRot;varying vec3 vN;varying float vZ;
+void main(){vec3 p=uRot*(aPos-uCenter)+uOff;vN=(uV*vec4(uRot*aNor,0.0)).xyz;vZ=-(uV*vec4(p,1.0)).z;gl_Position=uVP*vec4(p,1.0);}`;
+const FS_HOLO = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec3 vN;varying float vZ;uniform vec2 uD;
+void main(){vec3 n=normalize(vN);if(n.z<0.0)n=-n;float v=floor(clamp((vZ-uD.x)/uD.y,0.0,0.99)*65535.0),h=floor(v/256.0);gl_FragColor=vec4(n.xy*0.5+0.5,h/255.0,(v-h*256.0)/255.0);}`;
+// uF: the eye's right, up and forward, scaled so that uE + ray × depth is the point. uD: nearest, range, metres in a line's width at the ship, time. uP: the projector's middle and the height of its rim. uR: how wide the light is at the top
+// (x, z), the projector as a share of that, the lamp as a share. uH: top and bottom of the ship, brightness, the bright band's place.
+const FS_HOLOGRAM = POST_HEAD + `uniform vec3 uE;uniform vec3 uFx;uniform vec3 uFy;uniform vec3 uFz;uniform vec4 uD;uniform vec4 uP;uniform vec4 uR;uniform vec4 uH;uniform vec3 uUp;
+vec4 at(vec2 o){vec4 s=texture2D(uT,vP+o*uPx);float d=(s.b*65280.0+s.a*255.0)/65535.0;vec2 q=s.rg*2.0-1.0;return vec4(q,sqrt(max(0.0,1.0-dot(q,q))),d);}
+float cover(vec2 o){vec4 s=texture2D(uT,vP+o*uPx);return s.b>0.996?0.0:1.0;}
+void main(){vec2 p=vP*2.0-1.0;vec3 r=uFz+uFx*p.x+uFy*p.y,c=vec3(0.0);float a=0.0;vec3 blue=vec3(0.22,0.62,1.0),pale=vec3(0.72,0.93,1.0);
+ vec4 g=at(vec2(0.0));float ship=g.w>0.995?0.0:1.0;
+ /* the projector: a low oval table, its rim, the rings on it and the lamp in the middle */
+ vec2 o=(uE.xz-uP.xz)/uR.xy,d=r.xz/uR.xy;float tp=(uP.y-uE.y)/r.y;
+ if(tp>0.0&&r.y<0.0){vec2 q=(o+d*tp)/uR.z;float m=length(q),w=fwid(m,tp);
+  if(m<1.0){float ring=0.0;ring+=line(m-0.96,w)+0.7*line(m-0.80,w)+0.5*line(m-0.52,w);float an=atan(q.y,q.x)*7.6394373;ring+=0.6*step(0.80,m)*step(m,0.90)*step(fract(an+0.04),0.08);
+   float lamp=exp(-m*m*26.0);c+=vec3(0.020,0.032,0.050)*(1.4-m)+blue*(0.10*exp(-m*m*3.0)+0.55*ring)*uH.z+pale*lamp*1.3*uH.z;a=0.94;}}
+ if(a==0.0){float A=dot(d,d),B=dot(o,d),D=B*B-A*(dot(o,o)-uR.z*uR.z);if(D>0.0){float t=(-B-sqrt(D))/A,y=uE.y+r.y*t;if(t>0.0&&y<uP.y&&y>uP.y-uP.w){float h=(uP.y-y)/uP.w;c+=vec3(0.026,0.040,0.060)*(1.0-0.6*h)+blue*(0.75*exp(-h*22.0)+0.30*exp(-abs(h-0.62)*40.0))*uH.z;a=0.94;}}}
+ /* the light: a cone that opens from the lamp to the ship's width */
+ {float H=uH.x-uP.y,s=(1.0-uR.w)/(uH.y-uP.y),R=uR.w+s*(uE.y-uP.y),A=dot(d,d)-s*s*r.y*r.y,B=dot(o,d)-s*R*r.y,D=B*B-A*(dot(o,o)-R*R);
+  if(A>0.0&&D>0.0){float q=sqrt(D),t0=(-B-q)/A,t1=(-B+q)/A,ya=(uP.y-uE.y)/r.y,yb=(uH.x-uE.y)/r.y;t0=max(t0,min(ya,yb));t1=min(t1,max(ya,yb));t0=max(t0,0.0);
+   if(t1>t0){float t=(t0+t1)*0.5,h=clamp((uE.y+r.y*t-uP.y)/H,0.0,1.0),wide=uR.w+s*H*h;vec2 k=o+d*t0;float an=atan(k.y,k.x),beam=0.80+0.20*sin(an*17.0+uD.w*0.21)*sin(an*7.0-uD.w*0.13);
+    float dens=(t1-t0)*length(d)/max(wide,0.08);c+=blue*(0.030+0.17*pow(1.0-h,2.2))*(1.0-smoothstep(0.72,1.0,h))*dens*beam*uH.z;}}}
+ if(ship>0.5){float z=uD.x+g.w*uD.y;vec3 P=uE+r*z;vec4 l=at(vec2(-1.0,0.0)),R=at(vec2(1.0,0.0)),u=at(vec2(0.0,1.0)),v=at(vec2(0.0,-1.0));
+  float rim=step(0.995,max(max(l.w,R.w),max(u.w,v.w))),bend=max(1.0-dot(l.xyz,R.xyz),1.0-dot(u.xyz,v.xyz)),fold=max(abs(l.w+R.w-2.0*g.w),abs(u.w+v.w-2.0*g.w))*uD.y/uD.z;
+  float edge=max(rim,max(0.62*smoothstep(0.05,0.42,bend),0.80*smoothstep(7.0,26.0,fold))),up=dot(g.xyz,uUp),glance=pow(1.0-g.z,2.0),low=1.0-clamp((P.y-uH.y)/(uH.x-uH.y),0.0,1.0);
+  float scan=0.80+0.20*sin(P.y/uD.z*1.35-uD.w*2.2),band=exp(-pow((P.y-uH.w)/((uH.x-uH.y)*0.05),2.0));
+  float face=0.075+0.10*glance+0.12*max(0.0,-up)+0.055*max(0.0,up)+0.07*low;
+  c=c*0.72+(blue*face*(0.55+0.45*scan)*1.5+mix(blue,pale,0.35+0.65*edge)*edge*0.92*(0.84+0.16*scan)+blue*band*(0.10+0.35*edge))*uH.z;a=max(a,0.42);}
+ else{float k=0.0;for(int i=0;i<8;i++){float q=float(i)*0.7853982;vec2 e=vec2(cos(q),sin(q));k+=cover(e*2.4)*0.6+cover(e*6.0)*0.4;}c+=blue*k*0.050*uH.z;}
+ gl_FragColor=vec4(min(c,vec3(1.0)),a);}`.replace('void main(){vec2 p', `float line(float x,float w){return 1.0-smoothstep(0.0,1.0,abs(x)/w);}
+float fwid(float m,float t){return max(0.007,uD.z*1.6*t/max(uD.x+uD.y*0.5,1.0)/(uR.y*uR.z)*(1.0+m));}
+void main(){vec2 p`);
+Renderer.prototype.holoTargets = function () {
+  const gl = this.gl, k = Math.min(1, Math.sqrt(HOLO_PIXELS / Math.max(1, this.canvas.width * this.canvas.height))), w = Math.max(1, Math.round(this.canvas.width * k)), h = Math.max(1, Math.round(this.canvas.height * k)), S = this.holo;
+  if (S?.w === w && S.h === h) return S.ok ? S : null; this.holoDrop(); const t = gl.createTexture(); this.ownedTextures.add(t); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  for (const [q, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, q, v);
+  const rb = gl.createRenderbuffer(), fb = gl.createFramebuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null); this.holo = {t, rb, fb, w, h, ok}; return ok ? this.holo : null;
+};
+Renderer.prototype.holoDrop = function () { const S = this.holo, gl = this.gl; if (!S) return; gl.deleteFramebuffer(S.fb); gl.deleteRenderbuffer(S.rb); gl.deleteTexture(S.t); this.ownedTextures.delete(S.t); this.holo = null; };
+// The box of the ship as drawn, and the projector under it: the camera is set by these too.
+Renderer.prototype.holoBox = function () {
+  const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], off = this.off || [0, 0, 0]; for (const n of HOLO_MESHES) { const mm = this.meshes[n]; if (mm?.count && mm.bb) for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], mm.bb[k] + off[k]); b[k + 3] = Math.max(b[k + 3], mm.bb[k + 3] + off[k]); } }
+  if (!b.every(Number.isFinite)) return null; const L = b[3] - b[0], H = b[4] - b[1], W = b[5] - b[2], big = Math.max(L, W, H), A = Math.max(L * .54, big * .2), B = Math.max(W * .6, A * .34);
+  return {b, big, x: (b[0] + b[3]) / 2, z: (b[2] + b[5]) / 2, y: b[1] - big * .15, A, B, table: .66, lamp: .09, rim: big * .03};
+};
+// Whether the ship stands on the canvas as a hologram; false: this device has no room or no program for it, and the ship is drawn as always.
+Renderer.prototype.drawHolo = function (m, opt) {
+  const gl = this.gl; if (this.pholo === undefined) { try { this.pholo = [compile(gl, VS_HOLO, FS_HOLO), compile(gl, VS_POST, FS_HOLOGRAM)]; } catch (e) { console.warn('hologram off', e); this.pholo = null; } }
+  const X = this.holoBox(), S = this.pholo && X && !this.cam.ortho ? this.holoTargets() : null; if (!S) return false; const [p, q] = this.pholo, b = X.b, V = m.V, e = m.eye;
+  let lo = Infinity, hi = -Infinity; for (let k = 0; k < 8; k++) { const z = -(V[2] * b[k & 1 ? 3 : 0] + V[6] * b[k & 2 ? 4 : 1] + V[10] * b[k & 4 ? 5 : 2] + V[14]); lo = Math.min(lo, z); hi = Math.max(hi, z); } const pad = (hi - lo) * .02 + 1; hi += pad; lo = Math.max(hi * .002, lo - pad); if (!(hi > lo)) return false;
+  const P = Float32Array.from(m.P); P[10] = (hi + lo) / (lo - hi); P[14] = 2 * hi * lo / (lo - hi); const VP = M4.mul(P, V);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, S.fb); gl.viewport(0, 0, S.w, S.h); gl.colorMask(true, true, true, true); gl.depthMask(true); gl.clearColor(1, 1, 1, 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+  gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniformMatrix4fv(p.u.uV, false, V); gl.uniform3fv(p.u.uOff, this.off); gl.uniform3fv(p.u.uCenter, this.modelCenter || [0, 0, 0]); gl.uniformMatrix3fv(p.u.uRot, false, this.modelRot || yawMatrix(this.modelYaw || 0)); gl.uniform2f(p.u.uD, lo, hi - lo);
+  gl.enableVertexAttribArray(p.a.aPos); gl.enableVertexAttribArray(p.a.aNor);
+  for (const n of HOLO_MESHES) { const mm = this.meshes[n]; if (!mm?.count) continue; gl.bindBuffer(gl.ARRAY_BUFFER, mm.pos); gl.vertexAttribPointer(p.a.aPos, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, mm.nor); gl.vertexAttribPointer(p.a.aNor, 3, gl.BYTE, true, 0, 0); if (mm.flat) gl.drawArrays(gl.TRIANGLES, 0, mm.count); else { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mm.idx); gl.drawElements(gl.TRIANGLES, mm.count, mm.type, 0); } }
+  gl.disableVertexAttribArray(p.a.aPos); gl.disableVertexAttribArray(p.a.aNor); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(.02, .03, .045, 1);
+  const t = opt.holo.still ? 0 : (opt.holo.t || 0) % 600, tan = Math.tan(this.cam.fov / 2), asp = this.canvas.width / this.canvas.height, ax = (i, k) => [V[i] * k, V[i + 4] * k, V[i + 8] * k], mid = (lo + hi) / 2, line = Math.max(1, this.canvas.height / Math.max(1, this.canvas.clientHeight || this.canvas.height)) * .75;
+  const k = opt.holo.still ? 1 : 1 - .025 * (1 + Math.sin(t * 11.3) * Math.sin(t * 7.1)) - (Math.sin(t * .83) * Math.sin(t * 1.37) > .93 ? .10 * Math.abs(Math.sin(t * 47)) : 0);
+  gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(q.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, S.t); gl.uniform1i(q.u.uT, 0); gl.uniform2f(q.u.uPx, line / this.canvas.width, line / this.canvas.height);
+  gl.uniform3fv(q.u.uE, e); gl.uniform3fv(q.u.uFx, ax(0, tan * asp)); gl.uniform3fv(q.u.uFy, ax(1, tan)); gl.uniform3fv(q.u.uFz, ax(2, -1)); gl.uniform4f(q.u.uD, lo, hi - lo, 2 * tan * mid / this.canvas.height * line, t); gl.uniform3f(q.u.uUp, V[4], V[5], V[6]);
+  gl.uniform4f(q.u.uP, X.x, X.y, X.z, X.rim); gl.uniform4f(q.u.uR, X.A, X.B, X.table, X.lamp); const H = b[4] - b[1]; gl.uniform4f(q.u.uH, b[4], b[1], k, opt.holo.still ? -1e9 : b[1] - H * .3 + H * 1.8 * (t / 5.5 % 1));
+  gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(q.a.aP); gl.vertexAttribPointer(q.a.aP, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(q.a.aP); gl.bindTexture(gl.TEXTURE_2D, null); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); return true;
 };
 // The shadow map: one RGBA texture (depth packed into its bytes) with a depth buffer, laid out as one
 // map for the design screen or four tiles for the fleet views. Off where the GPU lacks high precision.

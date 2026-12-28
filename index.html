@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"></noscript>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="js/design-ui.css?v=8835f6e2744c">
+<link rel="stylesheet" href="js/design-ui.css?v=ddb924fb186a">
 
 
 
@@ -1499,24 +1499,28 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
     </header>
     <div class="title-body">
       <nav class="title-menu" id="titleMenu" aria-label="開始メニュー">
-        <!-- v13 PLAN-018 Two branches at the top: the sandbox (missions and design, free of campaign rules) and the campaign. -->
-        <div class="tmenu-group" data-tgroup="top">
-          <button type="button" class="tmenu tbig" data-title-mode="sandbox" disabled><b>サンドボックス</b><span>自由に設計し、艦隊を編成して戦う（任務・設計）</span></button>
-          <button type="button" class="tmenu tbig" data-title-mode="campaign" disabled><b>キャンペーン</b><span>24 BBY、司法軍の実験任務群から始まる物語（12段階）</span></button>
+        <!-- 2026-12-28 The home port (user「母港」): every way in at the first screen; the groups below are what each opens. -->
+        <div class="tmenu-group thome" data-tgroup="top">
+          <button type="button" class="tmenu tbig" data-title="fleetbattle" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15l5-7h9l5 3-5 6H4z"/><path d="M2 20h14"/></svg><b>艦隊戦</b></button>
+          <button type="button" class="tmenu tbig" data-title-mode="design" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3"/></svg><b>設計</b></button>
+          <button type="button" class="tmenu tbig" data-title-mode="campaign" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18M5 4h13l-3 4 3 4H5"/></svg><b>キャンペーン</b></button>
+          <button type="button" class="tmenu" data-gnd="drill" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16h18l-2 4H5zM6 16v-4h9v4M15 13h7"/></svg><b>地上戦</b></button>
+          <button type="button" class="tmenu" data-title="load" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v16H4zM13 4h7v16h-7zM6 8h3M15 8h3"/></svg><b>作例の艦</b></button>
+          <button type="button" class="tmenu" data-title-mode="learn" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 116 0c0 2-3 2-3 5M12 18h.01"/><circle cx="12" cy="12" r="10"/></svg><b>練習</b></button>
+          <button type="button" class="tmenu" data-title-mode="voyage" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14"/></svg><b>任務</b></button>
         </div>
-        <div class="tmenu-group" data-tgroup="sandbox" hidden>
-          <button type="button" class="tmenu tback" data-title-mode="top"><b>← サンドボックス</b><span>メニューに戻る</span></button>
-          <button type="button" class="tmenu tbig" data-title-mode="voyage" disabled><b>任務</b><span>艦隊を編成して銀河を巡回し、敵艦隊と戦う（損傷艦は修理可能、撃沈された艦は復帰不可）。両軍を自由に組む艦隊戦も</span></button>
-          <button type="button" class="tmenu tbig" data-title-mode="design" disabled><b>設計</b><span>艦を設計・編集する（新規設計・下書き・設計図・チュートリアル）</span></button>
-          <button type="button" class="tmenu" data-gnd="drill" disabled><b>地上戦演習</b><span>大隊を揚陸艇で降ろして目標を奪う（展開・移動・攻撃・車両・航空支援）</span></button>
+        <div class="tmenu-group" data-tgroup="learn" hidden>
+          <button type="button" class="tmenu tback" data-title-mode="top"><b>← 練習</b><span>最初の画面に戻る</span></button>
+          <button type="button" class="tmenu" data-tut="start" disabled><b>設計の練習</b><span>ごく簡素なインペリアル級を順番に作って操作を覚える</span></button>
+          <button type="button" class="tmenu" data-vtut="start" disabled><b>艦隊戦の練習</b><span>小さな艦隊戦で、命令・作戦図と戦術図・補給線・航行不能艦の処置を順に覚える</span></button>
         </div>
         <div class="tmenu-group" data-tgroup="campaign" hidden>
-          <button type="button" class="tmenu tback" data-title-mode="top"><b>← キャンペーン</b><span>メニューに戻る</span></button>
+          <button type="button" class="tmenu tback" data-title-mode="top"><b>← キャンペーン</b><span>最初の画面に戻る</span></button>
           <button type="button" class="tmenu" data-camp="new" disabled><b>初めから</b><span>新しいキャンペーンを始める</span></button>
           <button type="button" class="tmenu" data-camp="continue" disabled><b>続きから</b><span id="campSaved">保存されたキャンペーンはありません</span></button>
         </div>
         <div class="tmenu-group" data-tgroup="design" hidden>
-          <button type="button" class="tmenu tback" data-title-mode="sandbox"><b>← 設計</b><span>メニューに戻る</span></button>
+          <button type="button" class="tmenu tback" data-title-mode="top"><b>← 設計</b><span>最初の画面に戻る</span></button>
           <button type="button" class="tmenu" data-title="continue" disabled><b>途中から設計</b><span id="titleDraft">保存された下書きを確認中…</span></button>
           <button type="button" class="tmenu" data-title="new" disabled><b>新規設計</b><span>艦種と船体の型・全長を決めて始める</span></button>
           <button type="button" class="tmenu" data-title="vehicle" disabled><b>車両設計</b><span>リパルサー・ウォーカー・装輪の車両を構造物と内装で組む（全長 1.5〜600 m）</span></button>
@@ -1524,7 +1528,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
           <button type="button" class="tmenu" data-tut="start" disabled><b>チュートリアル</b><span>ごく簡素なインペリアル級を順番に作って操作を覚える</span></button>
         </div>
         <div class="tmenu-group" data-tgroup="voyage" hidden>
-          <button type="button" class="tmenu tback" data-title-mode="sandbox"><b>← 任務</b><span>メニューに戻る</span></button>
+          <button type="button" class="tmenu tback" data-title-mode="top"><b>← 任務</b><span>最初の画面に戻る</span></button>
           <button type="button" class="tmenu" data-msn="new" disabled><b>初めから</b><span>陣営を選んで艦隊を編成し、母港から任務を始める</span></button>
           <button type="button" class="tmenu" data-msn="continue" disabled><b>続きから</b><span id="msnSaved">保存された任務はありません</span></button>
           <button type="button" class="tmenu" data-title="fleetbattle" disabled><b>カスタム</b><span>自軍も敵軍も自由に編成し、配置・AI・勝利条件を決めて戦う艦隊戦。シナリオとして保存・共有できる（単艦パトロールも）</span></button>
@@ -1532,6 +1536,10 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
         </div>
       </nav>
       <section class="title-panel" id="titlePanel" hidden></section>
+    </div>
+    <div class="title-home-go" id="titleHome" hidden>
+      <button type="button" class="tagain" data-title-again hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15l5-7h9l5 3-5 6H4z"/><path d="M2 20h14"/></svg><b>同じ条件でもう一度出撃</b></button>
+      <button type="button" class="tlast" data-title-last disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 11-3-6.2M20 3v5h-5"/></svg><span><b>前の続き</b><small></small></span></button>
     </div>
     <footer class="title-foot"><label class="ks-language" translate="no">Language / 言語 <select data-language aria-label="Language / 言語"><option value="ja">日本語</option><option value="en">English</option></select></label>
       <ol class="title-steps" id="titleSteps" aria-label="読み込みの進行">
@@ -1734,7 +1742,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
 <script>/* The English catalog (~0.9 MB) is loaded only when the page starts in English (same rule as js/i18n.js); a Japanese start goes on without it, and switching language fetches it then. */
 window.KS_EN_SRC="js/lang-en.js?v=ca336b3d2a";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
 <script src="js/i18n.js?v=8c5b016a66"></script>
-<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8300,"data/reference.js":14828732,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":8831085,"js/core.js":6378251,"js/gfx.js":848287,"js/engine.js":104490,"js/app.js":3172935},"hashes":{"js/asset-cache.js":"eff56e2979d1777e0d7801724e2656b69e3fc15ad11cce8776ff7b4afa3c5a20","data/reference.js":"502cda36d02c8c630483b9fc456eb72034b78dbba7d62cd554aa4e52907c9224","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"7740f4a505e816de142c976a4c1617e56da3254d902203aeb1de6ca5111c0b29","js/core.js":"916a9705a67ee345642d8a8049464a611e32b975d687c6e6c471bca0dc7f9a96","js/gfx.js":"169259d060b65ee54eca848020ebb56ce4625144a7ee768a3c0477be916046c8","js/engine.js":"1ee743dd8cf80da4cb953bcc5cb7b1b383f254f4a97c289e18c933e04c71f006","js/app.js":"a6634b3fdf5f0f42c3849032f2ca573091c22ca5dfb1fa592eb839fa55119492"},"preload":"js/asset-cache.js"};</script>
+<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8300,"data/reference.js":14828732,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":8831085,"js/core.js":6378251,"js/gfx.js":860379,"js/engine.js":104490,"js/app.js":3177340},"hashes":{"js/asset-cache.js":"eff56e2979d1777e0d7801724e2656b69e3fc15ad11cce8776ff7b4afa3c5a20","data/reference.js":"502cda36d02c8c630483b9fc456eb72034b78dbba7d62cd554aa4e52907c9224","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"7740f4a505e816de142c976a4c1617e56da3254d902203aeb1de6ca5111c0b29","js/core.js":"916a9705a67ee345642d8a8049464a611e32b975d687c6e6c471bca0dc7f9a96","js/gfx.js":"253a9aa4c793f4bd4fd9e2babef9975870b784f8281453a0a6fc4aa4b411b953","js/engine.js":"1ee743dd8cf80da4cb953bcc5cb7b1b383f254f4a97c289e18c933e04c71f006","js/app.js":"e704b9e4321c1115b7fbc200496600e91b9a71278284c648305bd57524956962"},"preload":"js/asset-cache.js"};</script>
 <script src="js/asset-cache.js?v=eff56e2979d1"></script>
 <script>
 /* ============================================================
