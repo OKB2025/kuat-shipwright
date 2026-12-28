@@ -25,6 +25,6 @@ test('the containers are real holds, part by part, made of nothing special',()=>
 
 test('the converted Munificent has no gun, no plating and no antenna, and is slow under its load of compressed gas',()=>{
  const d=design('munificent_container'),a=data.designs.munificent,b=data.designs.munificent_container;assert.equal(d.fits.length,0);assert.ok(d.parts.every(p=>!p.solidArmor&&!p.faceArmor));assert.equal(d.armor.cit,0);assert.equal(d.armor.hull,0);
- assert.ok(b.p.accel<a.p.accel*.2,`${b.p.accel} / ${a.p.accel}`);assert.ok(!d.parts.some(p=>/送信翼|アンテナ|通信用マスト|主機覆い/.test(p.label)));assert.ok(d.parts.filter(p=>p.k==='sensor').every(p=>p.d<=1.5));assert.ok(b.info.crew<a.info.crew*.3);
+ assert.ok(b.p.accel<a.p.accel*.3/* 2026-12-28 (expectation changed, user「加速も変える」, docs/ship-generations-2026-12-27.md): was .2; the warship's engines are generation 1 now and it is slower (1,921 G, was 3,018), the container ship is as it was */,`${b.p.accel} / ${a.p.accel}`);assert.ok(!d.parts.some(p=>/送信翼|アンテナ|通信用マスト|主機覆い/.test(p.label)));assert.ok(d.parts.filter(p=>p.k==='sensor').every(p=>p.d<=1.5));assert.ok(b.info.crew<a.info.crew*.3);
  const w=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/munificent/design.json.gz'))));assert.ok(w.fits.length>30&&w.faction==='cis','the warship itself is as it was');
 });

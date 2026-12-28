@@ -40,7 +40,7 @@ test('arriving: a convoy in the way that the group does not know of stops it the
   const o=R.arrivalOptions(w,g.id,home);if(known){assert.ok(Math.abs(o.min-(2e6+R.HYPER_SPACE.shortOf))<1,'the stop cannot be chosen beyond a known convoy: '+o.min);}else assert.equal(o.min,0,'an unknown convoy is not shown as a limit');
   R.setArrival(w,g.id,{stop:70000});g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);const t=u.pos[0]*dir[0]+u.pos[2]*dir[2],heat=C.heatOf(u);
   if(known){assert.ok(t>2e6+R.HYPER_SPACE.shortOf-2000&&t<4e6,'comes out short of the known convoy: '+t);/* 2026-12-27 (expectation changed; this file ran again): since 2026-12-09 #97 it comes out short of its stop by the way it still runs on (ARRIVE_RUN), 572 km here; was within 2 km of the stop */assert.equal(u.emergencyStop,undefined);assert.ok(heat.qJ<heat.capacityJ*.5);}
-  else{assert.ok(Math.abs(t-2e6)<2000,'stops among the convoy, not before it: '+t);assert.equal(u.emergencyStop,w.time);assert.ok(Math.abs(heat.qJ/heat.capacityJ-.85)<1e-9);assert.ok(C.len(u.velocity)>0);assert.ok(w.events.some(v=>/緊急停止/.test(v.text)));}
+  else{assert.ok(Math.abs(t-2e6)<2000,'stops among the convoy, not before it: '+t);assert.equal(u.emergencyStop,w.time);assert.ok(Math.abs(heat.qJ/heat.capacityJ-.85)<1e-9);assert.ok(C.len(u.velocity)>0);assert.ok(w.events.some(v=>/緊急離脱し、急減速/.test(v.text)));}
  }
 });
 test('a group at rest on the primary\'s side that is ordered to jump makes for the other half and leaves (an AI\'s too)',()=>{

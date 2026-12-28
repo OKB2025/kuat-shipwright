@@ -42,7 +42,7 @@ test('where no craft has a way or a place left the hatch is shut to it: it waits
  open();assert.equal(R.launchSquad(w,u,S[0],1),false);assert.equal(S[0].wait,'hatch');assert.equal(S[0].lift??null,null);
  S[0].state='return';S[0].pos=C.add(u.pos,R.shipToWorld(u,C.add(m.p,C.mul(m.n,R.RULES.gateD))));S[0].vel=[0,0,0];for(let i=0;i<20;i++){open();R.squadHome(w,S[0],u,1,1);w.time++;}assert.equal(S[0].ops?.k,'hold','outside at the gate');assert.equal(S[0].n,12);
  assert.equal(R.orderHatch(w,u.id,0,'atat',0).ok,true);let t=0;while(S[0].state!=='docked'&&t++<900){open();R.hatchMoves(w);R.squadHome(w,S[0],u,1,1);w.time++;}assert.equal(u.hatchGuns,undefined);assert.equal(S[0].state,'docked');
- {const {w,u,S}=world('imperial',{air:wing(X,2),veh:{atat:20}});R.orderHatch(w,u.id,0,'atat',10);run(w,60);for(const g of w.wings.values())R.orderWing(w,g.id,{type:'auto'});run(w,200);assert.ok(S.every(s=>s.state==='out'),S.map(s=>s.state+s.wait).join());}
+ {const {w,u,S}=world('imperial',{air:wing(X,2),veh:{atat:20}});R.orderHatch(w,u.id,0,'atat',10);run(w,60);for(const g of w.wings.values())R.orderWing(w,g.id,{type:'auto'});const out=new Set();run(w,200,()=>{for(const s of S)if(s.state==='out')out.add(s.id);});assert.equal(out.size,S.length,S.map(s=>s.state+s.wait).join());/* 2026-12-27 test code changed (docs/craft-friends-and-fuel-2026-12-27.md): that they went out, not that they are out after 200 s, when they have turned back for fuel */}
  const {w:w2,u:u2}=world('imperial',{air:wing(TIE,2)}),was=R.mouthsOf(u2)[0].r;R.deckBoard(w2,u2);assert.equal(R.orderHatch(w2,u2.id,0,'atat',10,true).ok,true);assert.equal(R.mouthsOf(u2)[0].r,was,'set back: the opening is free');assert.ok(R.deckParked(w2,u2).length>=12,'with a row of fighters before them');
 });
 test('they fire at the enemy\'s craft before the opening, more the nearer, and at none behind the ship, past their reach, or while a craft is passing',()=>{
@@ -58,7 +58,7 @@ test('the ship\'s card offers what fits and says what it costs the aircraft, in 
  const a=cx.html(u);assert.match(a,/ハッチ 1（前向き）に 9 両まで/);assert.match(a,/発着の速さ 50%/);assert.match(a,new RegExp(`data-vhatch="${u.id}:0:9:0:atat"`));assert.match(a,/奥に展開/);en(a);
  const o=R.orderHatch(w,u.id,0,'atat',9);en(cx.html(u));assert.match(cx.html(u),/展開中/);run(w,o.t+1);const b=cx.html(u);assert.match(b,/撤収/);assert.match(b,/目標を待っています/);en(b);
  const q=cx.places(u,u.hatchGuns[0],w.time),bay=C.hatchBay(R.builtMouths(u)[0]),dims=R.hatchDesign('atat').dims;assert.equal(q.list.length,9);q.list.forEach((v,k)=>{const f=C.hatchFoot(bay,dims,C.hatchSpot(bay,dims[1],k),C.HATCH_GUN.lip);near(v.p[0],(f[0]+f[1])/2,.01);near(v.p[2],(f[2]+f[3])/2,.01);near(v.p[1]-dims[2]/2,bay.floor,.01,'on the floor');});
- const none=world('dreadnaught',{veh:{atat:1}});cx.performance={now:()=>0};voy.w=none.w;assert.match(cx.html(none.u),/高さが入りません/);en(cx.html(none.u));
+ const none=world('dreadnaught',{veh:{atat:1}});cx.performance={now:()=>0};voy.w=none.w;assert.match(cx.html(none.u),/車両が高すぎて、この位置には配置できません/);en(cx.html(none.u));
 });
 test('a ray shield over the hatch stays up: they fire out through it (user 2026-12-27「下ろさずに撃てる」)',()=>{
  const ray=k=>world(k,{veh:{atst:4}}).u.p.mouths.map(m=>C.hatchRay(m));for(const k of ['dreadnaught','providence','invisible_hand'])assert.ok(ray(k).every(v=>v),k);for(const k of ['imperial','procursator','recusant'])assert.ok(!ray(k).some(v=>v),k);assert.deepEqual(ray('venator'),[false,false,true,true]);

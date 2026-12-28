@@ -140,7 +140,7 @@ test('the planned-load panel, its warnings and the migration notice read in Engl
  const html=vm.runInContext('plannedLoadHTML()',context);assert.match(html,/想定搭載/);
  for(const text of html.split(/<[^>]*>/))if(text.trim())t(text.trim());for(const m of html.matchAll(/aria-label="([^"]*)"/g))t(m[1]);
  for(const w of vm.runInContext('S.warnings',context).filter(w=>/^planned/.test(w.code||'')))t(w.text);
- const toast=app.match(/この設計の航空隊・地上部隊を「想定搭載」に移しました[^`'"]*/);assert.ok(toast);t(toast[0]);
+ const toast=app.match(/航空隊と地上部隊の情報を「想定搭載」に移しました[^`'"]*/);assert.ok(toast);t(toast[0]);
 });
 
 // 2026-12-15 reviews (physics, regression): the paths the first version got wrong or left untested.
