@@ -122,3 +122,9 @@ test('a click anywhere is taken in its stride: with the window open, on an arrow
  const b=battle();b.run("const on={};var document={addEventListener:(k,f)=>{(on[k]=on[k]||[]).push(f);}};bindDeck();");const click=sel=>b.run(`on.click.forEach(f=>f({target:{closest:q=>q===${JSON.stringify(sel)}?{dataset:{tarrow:'au'+w.units.get('${b.by('Tyrant').id}').id}}:null}}))`);
  click(null);b.run('voy.orders=true');click('.th-tarrow');assert.deepEqual(plain(b.run('deck.off')),[0,0]);b.run('voy.orders=false');click('.th-tarrow');assert.notDeepEqual(plain(b.run('deck.off')),[0,0],'the view goes to the enemy');
 });
+test('an enemy tracked but not identified has one name wherever it is spoken of; the guide keeps out of an open list and off the title of the window',()=>{
+ const b=battle(),k=source('const voyKnown = ','\nfunction voyOrderText(')+source('function voyOrderText(','\n');b.by('Tyrant').stage=4;
+ const c=vm.createContext({voy:{w:b.w},esc:String,VOY_ORDER:{},voyStage:u=>u.stage??5,voyFoeName:u=>(u.stage??5)>=5?u.name:'未識別（追跡）'});vm.runInContext(source('function voyStateName(','\n')+'\n'+k,c);const say=n=>vm.runInContext(`voyOrderText({type:'attack',target:'${b.by(n).id}'},true)`,c);
+ assert.equal(say('Tyrant'),'攻撃：未識別（追跡）');assert.match(say('Victor'),/Victor/);for(const [j,e] of [['攻撃：未識別（追跡）','Attack: Unidentified (Tracking)'],['敵 未識別','Enemy, unidentified']])assert.equal(KSI18n.english(j),e);
+ b.run('const voy3D=()=>true,vtutQ=()=>null');b.run(source('function vtutClock(','\n}')+'\n}');b.run("deck.pop='form'");assert.deepEqual(plain(b.run("vtutClock({sel:'x',hint:'h'})")),{wait:'h'});b.run('deck.pop=null');assert.equal(b.run("vtutClock({sel:'x',hint:'h'}).sel"),'x');
+});
