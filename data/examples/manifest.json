@@ -1,6 +1,6 @@
 {
  "schemaVersion": 2,
- "built": "2026-12-27",
+ "built": "2026-12-28",
  "ships": {
   "a_sf_01_b_wing": {
    "design": {
@@ -1920,12 +1920,12 @@
   },
   "proclamator": {
    "combat": {
-    "sha256": "aeb52343c6a6cba2a2e06b1f029775d9cb9fc4862d09e8142d31d501ac7ae14e"
+    "sha256": "3bc98073a3ade0f69ae00554cb699cfbcf8786fc09ca538ce727c1064301cc9f"
    },
    "design": {
-    "sha256": "71e7a0bb74cbaded47a2ee07515f2ad569d18824a8f2342ae0213a77a00b84ba",
-    "jsonSha256": "f22b011e78dc5787b5e814dadbbff8a0fda02728f0d047ee4ad0f88ff9776bb8",
-    "blueprintSha256": "95b48df474d3a9ffdf5437ecfa74ad8bc102c98b9e4c30559d2b242a4c554874"
+    "sha256": "38f7f477188a1b5153a809a607b880014ea7bbb6aa5827a69e37b58ca734835a",
+    "jsonSha256": "2d361527b5a33376e10289a6d0b1aa9c0d8a08aa1d6c282cab9c675b23b9dc1d",
+    "blueprintSha256": "dc53e47b348b38b9262383112a7d03b65550b670f066796d43f64aeb56a677eb"
    },
    "listing": {
     "name": "Proclamator-class Star Frigate",
