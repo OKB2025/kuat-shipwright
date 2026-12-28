@@ -33,7 +33,7 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
 
  const G={
   async astern(){const m=await open('land');await m.step('astern',async()=>{
-    await m.js(()=>__yard.trialStart({}));await m.until(()=>__yard.trial.on&&!__yard.trial.busy&&document.querySelector('[data-th-throttle]'),240000);await m.wait(4000);await m.settle(60000);await m.audit('trial');
+    await m.js(async()=>{__yard.title.hide();await __yard.openExample('imperial2');});await m.until(()=>!!__yard.ship&&!!__yard.stats,240000);await m.wait(3000);await m.settle(120000);await m.js(()=>__yard.trialStart({}));await m.until(()=>__yard.trial.on&&!__yard.trial.busy&&document.querySelector('[data-th-throttle]'),240000);await m.wait(4000);await m.settle(60000);await m.audit('trial');
     const lever=v=>m.js(v=>{const e=document.querySelector('[data-th-throttle]');e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:9}));e.value=String(v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:9}));},v);
     const go=s=>m.js(s=>{for(let i=0;i<s*20;i++)__yard.trialStep(.05);const t=__yard.trial;return [t.vf|0,t.throttle,t.still,t.mode];},s);
     let k=0;const pic=async()=>{await m.wait(120);let b=await m.page.screenshot({type:'jpeg',quality:58,scale:'css',timeout:90000});const x=b.toString('base64'),N=6000,name=`after-astern-${String(k++).padStart(2,'0')}`;for(let i=0,j=0;i<x.length;i+=N,j++)console.log(`@@PIC ${name} ${j} ${Math.ceil(x.length/N)} ${x.slice(i,i+N)}`);};
@@ -43,6 +43,17 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
     await lever(-50);for(let i=0;i<20;i++){say('astern',await go(1.2));await pic();}
     await lever(0);for(let i=0;i<3;i++){say('0',await go(1));await pic();}
     await lever(60);for(let i=0;i<8;i++){say('up',await go(1));await pic();}
+   });await m.context.close();},
+  async aside(){const m=await open('land');await m.step('aside',async()=>{
+    await m.js(async()=>{__yard.title.hide();await __yard.openExample('imperial2');});await m.until(()=>!!__yard.ship&&!!__yard.stats,240000);await m.wait(3000);await m.settle(120000);await m.js(()=>__yard.trialStart({}));await m.until(()=>__yard.trial.on&&!__yard.trial.busy&&document.querySelector('[data-th-throttle]'),240000);await m.wait(4000);await m.settle(60000);await m.audit('trial');
+    const lever=v=>m.js(v=>{const e=document.querySelector('[data-th-throttle]');e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:9}));e.value=String(v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:9}));},v);
+    const go=s=>m.js(s=>{for(let i=0;i<s*20;i++)__yard.trialStep(.05);const t=__yard.trial;return [t.vf|0,t.throttle,t.still,t.mode];},s);
+    let k=0;const pic=async()=>{await m.wait(120);let b=await m.page.screenshot({type:'jpeg',quality:58,scale:'css',timeout:90000});const x=b.toString('base64'),N=6000,name=`after-aside-${String(k++).padStart(2,'0')}`;for(let i=0,j=0;i<x.length;i+=N,j++)console.log(`@@PIC ${name} ${j} ${Math.ceil(x.length/N)} ${x.slice(i,i+N)}`);};
+    const hold=(way,on)=>m.js(([way,on])=>{const b=document.querySelector(`[data-th-side="${way}"]`);b.setPointerCapture=()=>{};b.dispatchEvent(new PointerEvent(on?'pointerdown':'pointerup',{bubbles:true,pointerId:11}));},[way,on]);
+    say('at',await go(0));await pic();await pic();
+    await hold(1,true);for(let i=0;i<14;i++){await go(1);say('right',await m.js(()=>[__yard.trial.sideWay,__yard.trial.turnUse]));await pic();}
+    await hold(1,false);for(let i=0;i<14;i++){await go(1);say('let go',await m.js(()=>[__yard.trial.sideWay,__yard.trial.turnUse]));await pic();}
+    await hold(-1,true);for(let i=0;i<10;i++){await go(1);await pic();}await hold(-1,false);
    });await m.context.close();},
   async ring(){for(const size of ['land','port']){const m=await open(size);await m.step('ring-'+size,async()=>{
     await camp(m,'dock');await m.until(()=>{const b=document.querySelector('#campBox');return b&&!b.hidden;},240000);await m.wait(3000);await m.js(()=>{document.querySelector('[data-spec="pause"]')?.click();});await m.wait(1500);if(size==='land')await m.shot('1-talk');
