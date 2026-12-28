@@ -29453,16 +29453,18 @@ function departPace(w, g, lifted) {
 // holding force up (some .6 km/s for a Star Destroyer): at the pace of normal travel the smallest circle is 1,000 km across, and a fleet taken by surprise would be minutes from its planet. The circle
 // is as small as the slowest to turn and the formation's own breadth allow. Without the holding force the way costs next to nothing (it coasts, and only bends its course).
 // It stands on 待機, in a fight or with an enemy found (groupCombat), and while something needs it where it is (loiterStays).
-const LOITER = Object.freeze({turn: .5/* ★ of the slowest ship's rate of turn: the bend is easy, and there is room to close up */, wide: 2.5/* ★ × the formation's radius: its outermost ship then goes 1.4 × the pace of the middle, inside TF.margin */, min: 5000/* ★ m */, drift: .15/* ★ × its pace: how fast the middle of its circle moves over to its post */, in: 1.5/* ★ how sharply it closes on its circle, per radius off it */, level: 3000/* ★ m between the circles of groups that would cross */, levels: [0, 1, -1, 2, -2, 3, -3, 4], near: 1.5e5/* ★ m: a group within this of the middle of the system has its post there */, every: 2/* s: how often a system at rest is looked at */});
+const LOITER = Object.freeze({turn: .5/* ★ of the slowest ship's rate of turn: the bend is easy, and there is room to close up */, wide: 2.5/* ★ × the formation's radius: its outermost ship then goes 1.4 × the pace of the middle, inside TF.margin */, min: 5000/* ★ m */, drift: .3/* ★ × its pace: how fast the middle of its circle moves over to its post */, in: 1.5/* ★ how sharply it closes on its circle, per radius off it */, level: 3000/* ★ m between the circles of groups that would cross */, levels: [0, 1, -1, 2, -2, 3, -3, 4], near: 1.5e5/* ★ m: a group within this of the middle of the system has its post there */, every: 2/* s: how often a system at rest is looked at */});
 const loiterHosts = new WeakMap();
 function loiterHost(w) { let c = loiterHosts.get(w);if (!c || c.t !== w.time) { c = {t: w.time, ids: new Set()};for (const u of w.units.values()) if (u.order?.type === 'dock' && !u.dead) c.ids.add(u.order.target);loiterHosts.set(w, c); }return c.ids; }/* the ships others are coming in to */
-function loiterStays(w, g) {
- const hosts = loiterHost(w);
- if (g.convoy || g.transit || g.spool || g.waitJump || g.dockWait || g.craftWait || g.sidestep || g.wellTrap || w.campaign/* its scenes are laid out as they are to be */ || (w.landings || []).some(L => !L.done && L.sys === g.sys)/* ships over a landing keep their places */) return true;
- for (const id of g.units) { const u = w.units.get(id);if (!alive(u) || u.sys !== g.sys) continue;
-  if (u.manual || u.out || u.moored || u.mooring || u.boarding || u.towedBy || u.tractor || u.warp || u.jump || u.hyperBurst || u.p.berths?.length || hosts.has(id) || !departAble(u) || !(u.p.maxSpeed > 0) || !C.cruising(u) || u.well?.at || u.order?.type === 'dock') return true;
-  for (const sid of u.squads || []) { const s = w.squads.get(sid);if (s && s.n > 0 && s.sys === g.sys && (s.state === 'out' || s.state === 'return') && !s.raid && !s.follow) return true; } }/* craft out or coming in find it where they left it */
+const loiterScene = (w, sys) => !!w.campaign/* its scenes are laid out as they are to be */ || (w.landings || []).some(L => !L.done && L.sys === sys);/* ships over a landing keep their places */
+function loiterBusy(w, u) {
+ if (u.manual || u.out || u.moored || u.boarding || u.towedBy || u.tractor || u.warp || u.jump || u.hyperBurst || u.p.berths?.length || loiterHost(w).has(u.id) || !departAble(u) || !(u.p.maxSpeed > 0) || !C.cruising(u) || u.well?.at || u.order?.type === 'dock') return true;
+ for (const sid of u.squads || []) { const s = w.squads.get(sid);if (s && s.n > 0 && s.sys === u.sys && (s.state === 'out' || s.state === 'return') && !s.raid && !s.follow) return true; }/* craft out or coming in find it where they left it */
  return false;
+}
+function loiterStays(w, g) {
+ if (g.convoy || g.transit || g.spool || g.waitJump || g.dockWait || g.craftWait || g.sidestep || g.wellTrap || loiterScene(w, g.sys)) return true;
+ for (const id of g.units) { const u = w.units.get(id);if (alive(u) && u.sys === g.sys && loiterBusy(w, u)) return true; }return false;
 }
 // The post it goes round, or null: {at, key}. o: what it does now (groupOrder).
 function loiterPost(w, g, o) {
@@ -29483,6 +29485,15 @@ function loiterOrder(w, g, o, tf, m, vDep, dt) {
  else { const q = sub(L.at, L.c), l = len(q), step = LOITER.drift * v * dt;L.c = l <= step ? [...L.at] : add(L.c, q, step / l); }
  const d = sub(tf.ref, L.c), h = hyp(d[0], d[2]), th = Math.atan2(d[2], d[0]);
  return {type: 'course', loiter: true, hdg: angle(th + L.s * (Math.PI / 2 + Math.atan(LOITER.in * (h - L.r) / L.r))), cap: v, y: L.y, om: v / L.r};
+}
+// A ship by itself, with no order of its own left to carry out: round the place it stands at, or was sent to. o: what it does now (effectiveOrder). Its way (m/s, a vector), or null.
+function loiterShip(w, u, o, dt) {
+ const done = o.type === 'move' && !o.search && o.point && (u.loiter?.key === String(o.point) || len(sub(o.point, u.pos)) < 4000), g = w.groups.get(u.group);
+ if (!(done || o.type === 'hold' && u.order.type === 'auto') || groupCombat(w, g) || loiterScene(w, u.sys) || loiterBusy(w, u)) { if (u.loiter) delete u.loiter;return null; }
+ const key = done ? String(o.point) : 'post', v = u.p.maxSpeed * TF.margin * SPEEDS.cruise, r = Math.max(LOITER.min, v / (LOITER.turn * u.p.turnRate));let L = u.loiter;
+ if (!L || L.sys !== u.sys || L.key !== key) { const at = done ? o.point : u.pos, n = [-Math.sin(u.yaw), 0, Math.cos(u.yaw)], a = add(u.pos, n, r), b = add(u.pos, n, -r), s = len(sub(a, at)) <= len(sub(b, at)) ? 1 : -1, c = s > 0 ? a : b;L = u.loiter = {sys: u.sys, key, at: [at[0], at[1], at[2]], c: [c[0], 0, c[2]], s}; }
+ else { const q = [L.at[0] - L.c[0], 0, L.at[2] - L.c[2]], l = len(q), step = LOITER.drift * v * dt;L.c = l <= step ? [L.at[0], 0, L.at[2]] : add(L.c, q, step / l); }
+ const d = sub(u.pos, L.c), h = hyp(d[0], d[2]), y = Math.atan2(d[2], d[0]) + L.s * (Math.PI / 2 + Math.atan(LOITER.in * (h - r) / r));return [Math.cos(y) * v, clamp((L.at[1] - u.pos[1]) / 60, -.1 * v, .1 * v), Math.sin(y) * v];
 }
 // The height it goes round at: its post's, or some way over or under it where another group goes round, or something stands, in its way; a wider circle if they are all taken.
 function loiterLevel(w, g, L) {
@@ -30201,6 +30212,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
     // v28 Dock: make for the point outside the mouth, wait there for the lane, then for the berth inside (the fleet battle's rule).
     if (o.type === 'dock' && u.order.berth != null && t && t.side === u.side && alive(t)) { const m = t.p.berths?.[u.order.berth], seat = m && C.mooringSeat(t.p, m, u.p);if (seat) { dest = mooringWay(w, t, u, m, seat);speedCap = Math.max(0, u.p.maxSpeed || 0);attack = false;if (len(sub(dest, u.pos)) < MOOR.reach/* before that it turns to its mark: abeam of it it would stand still */) { const f = C.bodyToWorld(t, seat.f);head = Math.atan2(f[2], f[0]); } } }/* 2026-12-27 to the end of its berth's way in */
     else if (o.type === 'dock' && t && t.side === u.side && alive(t) && !t.warp) { const ds = C.dockState(t, u); if (ds) { const mine = dockLane(w, t, u, ds), close = ds.inside || ds.through || len(sub(ds.local, ds.approach)) < (u.p.len || 10) * C.DOCK.margin + 200; dest = mine ? (close ? ds.berthWorld : ds.approachWorld) : C.dockLocalToWorld(t, add(ds.approach, scale(ds.mouth.n, 800 + (u.p.len || 10) * 3)))/* waiting its turn: well clear of the mouth */; speedCap = Math.max(0, u.p.maxSpeed || 0); attack = false; } }
+    const way = loiterShip(w, u, o, dt);if (way) { steer = way;dest = add(u.pos, way);head = Math.atan2(way[2], way[0]);speedCap = len(way);attack = false; }/* 2026-12-28 */
    }
   }
   // v21 A ready composite beam takes the helm: the bow turns onto its target (the beam is fixed dead ahead).
@@ -30301,7 +30313,7 @@ function peaceMoves(w, dt) {
  // A pilot release or restored world may contain moving units without a
  // pending navigation command. Their passive resistance still owns a clock.
  for(const u of w.units.values())if(alive(u)&&!u.manual&&!u.out&&!u.warp&&!u.towedBy&&u.sys!=null&&!w.battles.has(u.sys)&&(len(u.velocity||[0,0,0])>1e-9||u.jump||u.hyperBurst)&&!w.stir?.has(u.sys))stir(w,u.sys);
- if (!(w.loiterAt > w.time)) { w.loiterAt = w.time + LOITER.every;for (const g of w.groups.values()) if (g.sys != null && !w.battles.has(g.sys) && !w.stir?.has(g.sys) && loiterWakes(w, g)) stir(w, g.sys); }/* 2026-12-28 */
+ if (!(w.loiterAt > w.time)) { w.loiterAt = w.time + LOITER.every;for (const g of w.groups.values()) if (g.sys != null && !w.battles.has(g.sys) && !w.stir?.has(g.sys) && loiterWakes(w, g)) stir(w, g.sys);for (const u of w.units.values()) if (u.sys != null && alive(u) && u.order.type !== 'group' && !w.battles.has(u.sys) && !w.stir?.has(u.sys) && loiterShip(w, u, effectiveOrder(u, w), 0)) stir(w, u.sys); }/* 2026-12-28 */
  if (!w.stir?.size) return;
  // A system is settled when no ship moves: at once if all are on their marks, after a few seconds at rest if some cannot close on theirs.
  for (const [sys, r] of [...w.stir]) { if (w.battles.has(sys)) { w.stir.delete(sys); continue; } const st = peaceTick(w, sys, dt); if (!st || !st.moving && !st.far) { w.stir.delete(sys); peaceRest(w, sys); continue; } r.still = st.moving ? 0 : r.still + dt; if (r.still > 5) { w.stir.delete(sys); peaceRest(w, sys); } }
