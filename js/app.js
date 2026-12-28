@@ -10846,7 +10846,7 @@ function trialMarkers(){
   for(const t of trial.targets)if(t.alive&&!t.ship)items.push({id:'d'+t.id,pos:t.pos,cls:'',t});
   if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null)continue;if(B.rts&&!voy3DSeen(u)/* Q-4 2026-12-07: flying too, not only watching */){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
   // v22 the squadrons in the air, a chevron each: tap one to ride with it (its wing is then drawn craft by craft)
-  if(B?.spectate&&!B.left&&B.cf?.sqPos)for(const [id,x] of B.cf.sqPos){const s=x.s;if(!s||s.n<=0||B.followSq===id)continue;if(tv.len(tv.sub(x.pos,trial.P))>60000)continue;items.push({id:'q'+id,pos:x.pos,cls:'sq '+(x.team?'foe':'ally'),sq:true,lab:dist=>`${x.team?'敵':'友'} ${s.name} ${s.n}機 · ${dist} km`});}}
+  if(B?.spectate&&!B.left&&B.cf?.sqPos)for(const [id,x] of B.cf.sqPos){const s=x.s;if(!s||s.n<=0||B.followSq===id)continue;if(tv.len(tv.sub(x.pos,trial.P))>60000)continue;items.push({id:'q'+id,pos:x.pos,cls:'sq '+(x.team?'foe':'ally'),sq:true,lab:dist=>`${x.team?'敵':'友'} ${voySqLabel(s)}${x.team?' ·':''} ${s.n}機 · ${dist} km`});}}
  if(trial.pat&&trial.jump?.phase!=='tunnel')patrolMarks(items);
  // Every bracket is drawn; the names go to the nearest and the marked ones
  // first, each on the right or else the left of its bracket, and a name that
@@ -17514,9 +17514,9 @@ function voyDrawTac(ctx, W, H) {
  // orders; each squadron a dot when zoomed in.
  const wings = new Map(), arrow = (x, y, hx, hz, z, col, al) => { const ang = Math.atan2(hz, hx), c = Math.cos(ang), sn = Math.sin(ang); ctx.globalAlpha = al; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x + c * z, y + sn * z); ctx.lineTo(x - c * z * .7 - sn * z * .7, y - sn * z * .7 + c * z * .7); ctx.lineTo(x - c * z * .7 + sn * z * .7, y - sn * z * .7 - c * z * .7); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; };
  for (const s of w.squads.values()) {
-  if (s.sys !== sys || (s.state !== 'out' && s.state !== 'return') || s.n <= 0) continue;const [x, y] = P(s.pos), own = s.side === 0;
+  if (s.sys !== sys || (s.state !== 'out' && s.state !== 'return') || s.n <= 0 || !voySqSeen(s)/* 2026-12-28 an enemy squadron we have not found */) continue;const [x, y] = P(s.pos), own = s.side === 0;
   if (t.mpp < 25) { ctx.globalAlpha = .55; ctx.fillStyle = own ? '#a8f0ff' : '#ffc29a'; ctx.beginPath(); ctx.arc(x, y, 1.7, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
-  let g = wings.get(s.wing);if (!g) wings.set(s.wing, g = {x: 0, y: 0, n: 0, hx: 0, hz: 0, own, hot: voy.sel.wing === s.wing});g.x += x * s.n;g.y += y * s.n;g.n += s.n;g.hx += s.h[0];g.hz += s.h[2];
+  let g = wings.get(s.wing);if (!g) wings.set(s.wing, g = {x: 0, y: 0, n: 0, hx: 0, hz: 0, own, sq: [], hot: voy.sel.wing === s.wing});g.sq.push(s);g.x += x * s.n;g.y += y * s.n;g.n += s.n;g.hx += s.h[0];g.hz += s.h[2];
  }
  voy.tacWings = [];
  for (const [id, g] of wings) { g.cx = g.x / g.n; g.cy = g.y / g.n; arrow(g.cx, g.cy, g.hx || 1, g.hz, C.clamp(3 + Math.sqrt(g.n) * .5, 6, 12), g.hot ? '#ffffff' : g.own ? '#a8f0ff' : '#ffc29a', .95); if (g.hot) { ctx.strokeStyle = '#ffffff'; ctx.beginPath(); ctx.arc(g.cx, g.cy, 14, 0, Math.PI * 2); ctx.stroke(); } if (g.own) voy.tacWings.push({id, x: g.cx, y: g.cy}); label.block(g.cx - 7, g.cy - 7, g.cx + 7, g.cy + 7); }
@@ -17530,7 +17530,7 @@ function voyDrawTac(ctx, W, H) {
   label([`${name} · ${R.formationName(voy.w, g.formation)} · ${o}`, `${name} ${o}`, name], wd => [[x - wd / 2, y - r], [x - wd / 2, y + r + 16], [x + r + 4, y - r + 4], [x - r - 4 - wd, y - r + 4]], on ? '#ffffff' : '#8fdcff', '700 10.5px ' + font, true);
  }
  for (const u of order) if (!(shipSel && sel.has(u.id))) lab(u);
- for (const [id, g] of wings) { const wing = w.wings.get(id); if (!wing) continue; label([`${g.own ? '' : '敵 '}${wing.name} ${Math.round(g.n)}機 · ${voyWingStateText(wing)}`, `${g.own ? '' : '敵 '}${wing.name.replace(/^.*?\s(第\d+飛行隊)$/, '$1')} ${Math.round(g.n)}機 · ${voyWingStateText(wing)}`, `${g.own ? '' : '敵 '}${Math.round(g.n)}機 · ${voyWingStateText(wing)}`], wd => [[g.cx + 10, g.cy - 6], [g.cx - 10 - wd, g.cy - 6], [g.cx - wd / 2, g.cy - 14], [g.cx - wd / 2, g.cy + 20]], g.hot ? '#ffffff' : g.own ? '#a8f0ff' : '#ffc29a', '600 9.5px ' + font, g.hot); }
+ for (const [id, g] of wings) { const wing = w.wings.get(id); if (!wing) continue; label(g.own ? [`${wing.name} ${Math.round(g.n)}機 · ${voyWingStateText(wing)}`, `${wing.name.replace(/^.*?\s(第\d+飛行隊)$/, '$1')} ${Math.round(g.n)}機 · ${voyWingStateText(wing)}`, `${Math.round(g.n)}機 · ${voyWingStateText(wing)}`] : [`敵 ${voyFoeWingText(g.sq)} · ${Math.round(g.n)}機`, `敵 ${Math.round(g.n)}機`], wd => [[g.cx + 10, g.cy - 6], [g.cx - 10 - wd, g.cy - 6], [g.cx - wd / 2, g.cy - 14], [g.cx - wd / 2, g.cy + 20]], g.hot ? '#ffffff' : g.own ? '#a8f0ff' : '#ffc29a', '600 9.5px ' + font, g.hot); }
  for (const f of swLabs) f();
 }
 
@@ -17553,7 +17553,7 @@ function voyRenderHud() {
 function voySupplyHud(own) {
  const sp = own.supply;if (!sp) return '';const w = voy.w, want = sp.want * 60, rate = sp.rate * 60, ratio = want > rate * .02 ? Math.min(1, sp.ratio) : 1;
  const cut = [...w.groups.values()].filter(g => g.side === 0 && g.sys != null && voyLive(g) && !sp.lines.has(g.sys)).length, rear = [...w.units.values()].filter(u => u.side === 0 && u.status === 'rear' && !u.dead).length;
- return `<div class="vh-sup${ratio < .5 ? ' bad' : ratio < .95 ? ' warn' : ''}" title="補給能力（艦隊全体で1分間に供給できる資材の量）と、修理・補充を待つ艦の需要。補給線が切れた星系の艦は補給を受けられません。"><span>補給</span><b>${want > rate * .02 ? Math.round(ratio * 100) + '%' : '充足'}</b><small>補給能力 ${num(Math.round(rate))} t/分${want > rate * .02 ? ` · 需要 ${num(Math.round(want))}` : ''}${cut ? ` · 遮断 ${cut}` : ''}${rear ? ` · 後方修理 ${rear} 隻` : ''}</small></div>`;
+ return `<div class="vh-sup${ratio < .5 ? ' bad' : ratio < .95 ? ' warn' : ''}" title="補給能力（艦隊全体で1分間に供給できる資材の量）と、修理・補充を待つ艦の需要。補給線が切れた星系の艦は、燃料も含めて補給を受けられません。"><span>補給</span><b>${want > rate * .02 ? Math.round(ratio * 100) + '%' : '充足'}</b><small>補給能力 ${num(Math.round(rate))} t/分${want > rate * .02 ? ` · 需要 ${num(Math.round(want))}` : ''}${cut ? ` · 遮断 ${cut}` : ''}${rear ? ` · 後方修理 ${rear} 隻` : ''}</small></div>`;
 }
 function voyRenderLog() { const el = $('#voyLog'); if (!el) return; const html = voy.notes.slice(0, 4).map(n => `<p><span>${voyClock(n.t)}</span>${esc(n.text)}</p>`).join(''); setHTML(el,html); }
 
@@ -17732,6 +17732,9 @@ function voyConvoyHTML(g) {
  return `<div class="vs-convoy">${list.map(c => `<p class="vs-sub">${esc(c.name)} · 資材 ${num(Math.round(c.cargo))} t · 補給船 ${c.ships} 隻 · 護衛 ${c.escorts} 隻 · 到着まで ${c.left == null ? '—' : voyClock(c.left)}${c.hold ? ' · 敵のため待機中' : ''}</p>`).join('')}${dump >= 1 ? `<p class="vs-sub">この星系の補給集積 ${num(Math.round(dump))} t</p>` : ''}
   <div class="vs-acts"><button type="button" class="btn sm" data-vact="convoy" ${pl.ok ? '' : 'disabled'} title="${esc(pl.ok ? `資材 ${num(Math.round(pl.load))} t · 補給船 ${pl.ships.length} 隻 · 護衛 ${pl.escorts.length} 隻 · 到着まで約 ${voyClock(pl.eta)}` : pl.why)}">補給を要請</button><button type="button" class="btn sm ghost" data-vact="convoyauto" aria-pressed="${!g.noAutoConvoy}">自動要請</button></div>${pl.ok ? '' : `<p class="note">${esc(pl.why)}</p>`}</div>`;
 }
+// 2026-12-28 (user「戦略マップでは燃料が補給されず」) What is left in a ship's tanks, how long it lasts at full power, and whether it is being filled (Rts.fuelTick).
+function voyFuelText(u) { const g = C.shipFuelGauge(u);if (!g || !(g.capacityJ > 0) || !(g.reactorW > 0) || g.store) return '';return `燃料 ${g.leftJ <= 0 ? 'なし' : `${Math.max(1, Math.round(g.share * 100))}%${Number.isFinite(g.fullPowerSeconds) ? `（全力で ${trialDurText(g.fullPowerSeconds)}）` : ''}`}${u.fuelling > 0 && g.share < 1 ? '・給油中' : ''} · `; }
+function voyGroupFuelText(us) { const l = us.map(u => ({u, g: C.shipFuelGauge(u)})).filter(x => x.g?.capacityJ > 0 && x.g.reactorW > 0 && !x.g.store);if (!l.length) return '';const m = l.reduce((a, b) => b.g.share < a.g.share ? b : a), n = l.filter(x => x.u.fuelling > 0 && x.g.share < .995).length;return `燃料 最も少ない艦で ${Math.round(m.g.share * 100)}%${n ? ` · 給油中 ${n} 隻` : ''}`; }
 function voyTgOpsCard(g) {
  const w = voy.w, S = w.sector, us = g.units.map(id => w.units.get(id)).filter(R.alive), hc = R.groupHyper(w, g), c = R.ctgOf(w, g), tow = us.filter(u => u.tractor?.lock && u.tractor.mode === 'tow').length, held = R.groupDisabled(w, g), stay = R.groupStay(w, g);
  const dest = voy.sel.dest != null && voy.sel.dest !== g.sys ? voy.sel.dest : g.navigation?.waiting?g.navigation.final:null, from = g.sys ?? g.transit?.to, eta = dest != null ? R.etaTo(w, g.id, dest) : null, free = !g.transit && !g.spool && !g.waitJump;
@@ -17739,6 +17742,7 @@ function voyTgOpsCard(g) {
   <p class="vs-state${g.spool?.blocked ? ' bad' : g.spool || g.waitJump ? ' warn' : ''}">${esc(voyTgStatus(g))}</p>${navigationStateHTML(g.navigation,id=>S.systems[id]?.name||'')}
   <p class="vs-sub">ハイパードライブ ${hc == null ? (held.length ? 'ジャンプ不能（航行不能艦あり）' : 'ジャンプできる艦がありません') : 'クラス ' + hc.toFixed(1) + '（任務群で最も遅い艦）'}${tow ? ` · 牽引中 ${tow} 隻（同行）` : ''}${stay.length ? ` · ハイパードライブを失った ${stay.length} 隻は残置` : ''}</p>
   ${g.sys != null ? `<p class="vs-sub">補給線 ${voySupplyLine(g.sys)}${us.some(u => u.supplyNeed?.total) ? ` · 補給待ち ${us.filter(u => u.supplyNeed?.total).length} 隻` : ''}</p>` : ''}
+  ${g.sys != null && voyGroupFuelText(us) ? `<p class="vs-sub">${esc(voyGroupFuelText(us))}</p>` : ''}
   ${voyConvoyHTML(g)}
   ${voyDisabledHTML(held)}${voyStuckHTML(g)}
   <ul class="vs-ships">${us.map(u => `<li><label>${voy.split ? `<input type="checkbox" data-vsplit="${u.id}" ${voy.splitSel?.has(u.id) ? 'checked' : ''}>` : ''}<b>${u.id === g.flag ? '旗 ' : ''}${esc(u.name)}</b></label>${voyCrewHTML(u)}<small>${voyUnitState(u,true)}</small></li>`).join('')}</ul>
@@ -18031,6 +18035,13 @@ const voyStage = u => R.contactStage(voy.w, 0, u), voyContact = u => R.contactOf
 function voyContactFix(u) { return !!u && voyStage(u) >= 4 && (u.side === 0 || voy.w?.sensors === false || voyContact(u)?.observed !== false); }
 function voyContactPos(u) { if (!u || voyStage(u) < 1) return null;const p = voyContactFix(u) ? u.pos : voyContact(u)?.est;return Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) ? p : null; }
 function voyFoeName(u) { const st = voyStage(u); return st >= 5 ? u.name : `未識別（${C.SENS.stages[st]}）`; }
+// 2026-12-28 (user「戦術図に、まだ探知していない敵の戦闘機隊が母艦名つきで出ます」) An enemy squadron is shown as far as our side has found it (Rts.squadShown): 0 not at all, 1 where it is and how many craft, 2 also what
+// they are. The name of its carrier, which a wing's name starts with, only once that ship is identified; its orders never.
+const voySqSeen = s => s.side === 0 ? 2 : R.squadShown(voy.w, 0, s), voySqHomeKnown = s => { const h = voy.w.units.get(s.home); return !!h && voyStage(h) >= 5; };
+function voyFoeWingText(list) { const kinds = new Set(list.filter(s => voySqSeen(s) >= 2).map(s => s.craft));if (!list.every(s => voySqSeen(s) >= 2)) return kinds.size ? '航空隊' : '未識別機';return voySqHomeKnown(list[0]) ? voy.w.wings.get(list[0].wing)?.name || '航空隊' : kinds.size === 1 ? R.CRAFT[list[0].craft]?.name || '航空隊' : '航空隊'; }
+const voySqLabel = s => s.side === 0 || voySqSeen(s) >= 2 && voySqHomeKnown(s) ? s.name : voySqSeen(s) >= 2 ? R.CRAFT[s.craft]?.name || '航空隊' : '未識別機';
+// In the 3D view: as its ships (voy3DSeen), a battle the player has no ship in is watched as it is.
+const voySq3DSeen = s => !voy.w || s.side === 0 || voySqSeen(s) > 0 || !R.systemUnits(voy.w, s.sys).some(x => x.side === 0 && R.alive(x));
 // Superweapons of the ships chosen: individual state, automatic-fire policy and direct firing controls.
 const VOY_SW_STATE = {charge: '充電中', ready: '発射可', beam: '照射中', cool: '過負荷・冷却中', down: '使用不能'};
 // One line on a followed ship's superweapons (the readiest of them).
@@ -18085,7 +18096,7 @@ function voyCtgTacCard(c) {
 function voyShipCard(sel) {
  const w = voy.w, u = sel[0], one = sel.length === 1, g = w.groups.get(u.group), c = g && R.ctgOf(w, g), sx = C.fleetSystems(u), lost = (u.p.modules || []).map((m, i) => u.mods[i] <= 0 && m.k !== 'hull' ? m.name : null).filter(Boolean).concat(typeof C.lostPlates === 'function' ? C.lostPlates(u).map(q => q.name) : []/* 2026-12-24 #205 the armour plates, after the modules */), trac = sel.filter(x => x.p.trac > 0 && !x.out);
  return `<div class="vs-card">${voyCrumbs(c, g)}<div class="vs-head"><h3>${one ? esc(u.name) : `${sel.length} 隻を選択`}</h3><span>${voyUnitState(u,true)}</span></div>
-  ${one ? `<p class="vs-sub">${voyCrewHTML(u)}${crewShare(u) != null ? `（${num(Math.round(u.crew || 0))} / ${num(Math.round(u.p.crewMax ?? u.p.crewNeed))} 名）` : ''} · シールド ${Math.round(u.shield / Math.max(1, u.shieldMax) * 100)}%${u.bankMax > 0 ? ` · 蓄電 ${Math.round(u.bank / u.bankMax * 100)}%` : ''} · 装甲 ${Math.round(u.armor * 100)}% · 炉 ${Math.round(sx.reactor * 100)}% · 推進 ${Math.round(sx.engine * 100)}% · 兵装 ${Math.round(sx.weapon * 100)}%</p><div class="vs-status">${armourFacesHTML(u)}${powerSplitHTML(u)}${statusFlagsHTML(u)}${surfaceRuntimeHTML(u)}</div>${lost.length ? `<p class="vs-sub bad">損傷：${esc([...new Set(lost)].slice(0, 6).join('・'))}${lost.length > 6 ? ' ほか' : ''}</p>` : ''}<p class="vs-sub">${esc(voyStoresText(u))}${esc(voyNeedText(u))} · 補給線 ${voySupplyLine(u.sys)}${w.battles.has(u.sys) && u.supplyNeed?.total ? '（戦闘中は補給できません）' : ''}</p>${voyHitLogHTML(u)}` : ''}
+  ${one ? `<p class="vs-sub">${voyCrewHTML(u)}${crewShare(u) != null ? `（${num(Math.round(u.crew || 0))} / ${num(Math.round(u.p.crewMax ?? u.p.crewNeed))} 名）` : ''} · シールド ${Math.round(u.shield / Math.max(1, u.shieldMax) * 100)}%${u.bankMax > 0 ? ` · 蓄電 ${Math.round(u.bank / u.bankMax * 100)}%` : ''} · 装甲 ${Math.round(u.armor * 100)}% · 炉 ${Math.round(sx.reactor * 100)}% · 推進 ${Math.round(sx.engine * 100)}% · 兵装 ${Math.round(sx.weapon * 100)}%</p><div class="vs-status">${armourFacesHTML(u)}${powerSplitHTML(u)}${statusFlagsHTML(u)}${surfaceRuntimeHTML(u)}</div>${lost.length ? `<p class="vs-sub bad">損傷：${esc([...new Set(lost)].slice(0, 6).join('・'))}${lost.length > 6 ? ' ほか' : ''}</p>` : ''}<p class="vs-sub">${esc(voyFuelText(u))}${esc(voyStoresText(u))}${esc(voyNeedText(u))} · 補給線 ${voySupplyLine(u.sys)}${w.battles.has(u.sys) && u.supplyNeed?.total ? '（戦闘中は補給できません）' : ''}</p>${voyHitLogHTML(u)}` : ''}
   <p class="vs-sub">${one ? 'この艦' : '選んだ艦'}への命令</p>${voyOrderButtons('ship', voyCommon(sel, x => x.order.type))}${voyPowerAimHTML(sel)}${voySwHTML(sel)}${voySensHTML(sel)}
   ${one && u.side === 0 && w.skyShields?.[u.sys]?.gates.some(g => g.unit === u.id) ? voySkyHTML(w, u.sys) : ''}${trac.length ? voyTractorHTML(trac) : ''}${one && u.out ? voyDisabledHTML([u], false) : ''}${one ? voyCarriedTacHTML(u) : ''}
   ${one && !u.out ? `<button type="button" class="btn primary vs-pilot" data-vpilot="${u.id}">この艦を3Dで操艦</button>` : ''}${one ? `<button type="button" class="btn sm ghost vs-pilot" data-vspectate="${voy.tac.sys}" data-vfollow="${u.id}">${voy3D() ? '3D視点でこの艦を追う' : 'この艦を追って観戦'}</button>` : ''}</div>`;
@@ -18921,14 +18932,14 @@ function voyPilotThreats() {
  const mine = B.spectate ? 0 : me.side, cf = voyCf(B, w), now = performance.now(), fdt = Math.min(.1, Math.max(0, (now - cf.t) / 1000)), up = trialApply(B.E, [0, 1, 0]), F0 = ++cf.f, cdt = fdt * voyCraftRate(), ct = cf.ct += cdt;cf.t = now;
  const eye = view ? tv.add(P, view.eye()) : P, focal = (view?.canvas?.height || 800) / (2 * Math.tan((view?.cam?.fov || .72) / 2)), cand = [], sel = voySelSq(B, w), selWing = sel != null ? w.squads.get(sel)?.wing : null;
  // each wing's leading squadron here (the one that carries the wing's model when it is far off)
- const wingLead = new Map();for (const s of w.squads.values()) { if (s.sys !== sys || (s.state !== 'out' && s.state !== 'return') || s.n <= 0) continue; const o = wingLead.get(s.wing); if (!o || (s.slot ?? 0) < (o.slot ?? 0)) wingLead.set(s.wing, s); }
+ const unseen = new Set()/* 2026-12-28 enemy squadrons not found: not drawn, not marked, nothing to lock on to */, wingLead = new Map();for (const s of w.squads.values()) { if (s.sys !== sys || (s.state !== 'out' && s.state !== 'return') || s.n <= 0) continue; if (!voySq3DSeen(s) && s.id !== B.followSq) { unseen.add(s.id); continue; } const o = wingLead.get(s.wing); if (!o || (s.slot ?? 0) < (o.slot ?? 0)) wingLead.set(s.wing, s); }
  // squadrons under point-defence fire this moment, and the attack runs being flown
  const pdOn = new Set();for (const u of R.systemUnits(w, sys)) if (u.pdOn != null && w.time - (u.pdAt ?? -99) < 1.2) pdOn.add(u.pdOn);
  cf.sqPos = new Map();
  // v23 the hulls of the system as drawn (craft keep out of them)
  const hulls = [];for (const u of R.systemUnits(w, sys)) { if (u.dead || u.warp && u.warp.t < 0) continue; const sh = craftShip(u); hulls.push({u, c: sh.c, R: sh.R, H: C.hullShape(u.p)}); }
  for (const s of w.squads.values()) {
-  if (s.sys !== sys || (s.state !== 'out' && s.state !== 'return') || s.n <= 0) continue;const n = s.n, c = R.CRAFT[s.craft], team = s.side === mine ? 0 : 1, glow = team ? [255, 110, 80, 230] : [120, 200, 255, 230];
+  if (s.sys !== sys || (s.state !== 'out' && s.state !== 'return') || s.n <= 0 || unseen.has(s.id)) continue;const n = s.n, c = R.CRAFT[s.craft], team = s.side === mine ? 0 : 1, glow = team ? [255, 110, 80, 230] : [120, 200, 255, 230];
   const iv = voySqView(cf, s, w), c0 = world(iv.pos), h = trialApply(B.E, iv.h), v = trialApply(B.E, iv.vel), dS = Math.hypot(c0[0] - eye[0], c0[1] - eye[1], c0[2] - eye[2]), isSel = sel === s.id || (selWing != null && s.wing === selWing), mk = voyCraftModel(s.craft), L = c.dims?.[0] || 10, out = team ? foe : own;
   cf.sqPos.set(s.id, {pos: c0, team, s});
   if (dS > VOY_NEAR && !isSel) {
@@ -19348,7 +19359,7 @@ function voySqUnfollow(B, w, q) {
 }
 function voySqNext(dir) {
  const {w, sys} = trial.rts, B = trial.battle, side = voy.specSide || 'all';
- const qs = [...w.squads.values()].filter(q => q.sys === sys && voySqUp(q) && (side === 'all' || (side === 'own') === (q.side === 0))).sort((a, b) => a.side - b.side || (a.wing > b.wing ? 1 : a.wing < b.wing ? -1 : (a.slot ?? 0) - (b.slot ?? 0)));
+ const qs = [...w.squads.values()].filter(q => q.sys === sys && voySqUp(q) && voySq3DSeen(q) && (side === 'all' || (side === 'own') === (q.side === 0))).sort((a, b) => a.side - b.side || (a.wing > b.wing ? 1 : a.wing < b.wing ? -1 : (a.slot ?? 0) - (b.slot ?? 0)));
  if (!qs.length) return null;const i = qs.findIndex(q => q.id === B.followSq);return qs[(((i < 0 ? 0 : i + dir) % qs.length) + qs.length) % qs.length];
 }
 // ---------- through hyperspace with the followed group ----------
@@ -19532,7 +19543,7 @@ function voySpectateHudUpdate(full) {
  const hud = $('#trialHud'), B = trial.battle;if (!hud || !B?.spectate) return;const {w, sys} = trial.rts, q = k => hud.querySelector(`[data-sp="${k}"]`), set = (k, v) => { const e = q(k); if (e && (e._sourceHTML!=null||sourceText(e) !== String(v))) { e._sourceHTML=null;e.textContent = v; } };
  const f = w.units.get(B.follow), us = R.systemUnits(w, sys), own = us.filter(u => u.side === 0), foe = us.filter(u => u.side !== 0), up = l => l.filter(R.fighting).length, bt = w.battles.get(sys), ride = trial.jump?.follow && !trial.jump.arrived;
  const fq = B.followSq != null ? w.squads.get(B.followSq) : null;
- if (fq) { const wg = w.wings.get(fq.wing), c = R.CRAFT[fq.craft]; set('name', `${fq.side === 0 ? '' : '敵 '}${fq.name}`); set('where', `${wg?.name || ''} · ${c?.short || ''} ${fq.n}/${fq.n0 || fq.n} 機 · ${voyWingStateText(wg)}${fq.kills ? ` · 撃墜 ${fq.kills}` : ''}`); }
+ if (fq) { const wg = w.wings.get(fq.wing), c = R.CRAFT[fq.craft]; const own = fq.side === 0;set('name', `${own ? '' : '敵 '}${voySqLabel(fq)}`); set('where', own ? `${wg?.name || ''} · ${c?.short || ''} ${fq.n}/${fq.n0 || fq.n} 機 · ${voyWingStateText(wg)}${fq.kills ? ` · 撃墜 ${fq.kills}` : ''}` : `${voySqSeen(fq) >= 2 ? `${c?.short || ''} ` : ''}${fq.n} 機`); }
  else if (f) { set('name', `${f.side === 0 ? '' : '敵 '}${f.name}`);const where=q('where');if(where)setHTML(where,voySpectateWhereHTML(f,w)); }
  set('records', ride ? `${w.groups.get(f?.group)?.name || ''} · ハイパースペース · 経過 ${voyClock(w.time)}` : `${w.sector.systems[sys].name}　自軍 ${up(own)}/${own.length} 隻 · 敵 ${up(foe)}/${foe.length} 隻${bt ? ` · 交戦 ${voyClock(w.time - bt.t0)}` : B.hadBattle ? ' · 戦闘終了' : ' · 交戦なし'} · 経過 ${voyClock(w.time)}`);
  set('side', {all: '全艦', own: '自軍', foe: '敵艦'}[voy.specSide || 'all']);set('cam', trial.specCam === 'fleet' ? '視点 艦隊' : trial.specCam === 'free' ? '視点 自由' : '視点 追尾');
@@ -19652,7 +19663,7 @@ const VTUT_STEPS = [
    for (const [sel, hint] of [[`[data-vrec="${u.id}"]:not([disabled])`, '「後方へ回収」を押す'], [`[data-vtrq="tow:${u.id}"]`, '「牽引で回収」を押す'], [`[data-vscuttle="${u.id}"]`, '「自沈」を押す（確定にもう一度）']]) { const e = voy.side && vtutQ('#voySide ' + sel); if (e) return {el: e, hint}; }
    const g = w.groups.get(u.group);return vtutSide(`#voySide [data-vgroup="${u.group}"]`, `「${g?.name || '任務群'}」を押す`);
   }},
- {title: '補給線と補給能力', text: '作戦マップの<b>緑の線</b>が補給線です。母港（緑の点線の円）から航路沿いに延び、<b>敵艦のいる星系は越えられません</b>。<b>「補給」</b>（窓では<b>「全画面」</b>を押すと上に出ます）は艦隊全体の補給能力（1分間に供給できる資材の量）と、修理・補充を待つ艦の需要です。補給線が届き、戦闘が起きていない星系では、艦の修理とミサイル・艦載機・乗員の補充を行います。複数の星系で同時に戦うと、修理や補充が追いつかなくなります。一覧と地図の<b>「乗員 %」</b>は、出撃時の乗員のうち艦に残っている割合です。', done: () => true, auto: () => { if (!voy.orders && voy3D()) voyOrdersOpen(); voyGo('ops'); },
+ {title: '補給線と補給能力', text: '作戦マップの<b>緑の線</b>が補給線です。母港（緑の点線の円）から航路沿いに延び、<b>敵艦のいる星系は越えられません</b>。<b>「補給」</b>（窓では<b>「全画面」</b>を押すと上に出ます）は艦隊全体の補給能力（1分間に供給できる資材の量）と、修理・補充を待つ艦の需要です。補給線が届き、戦闘が起きていない星系では、艦の修理と、燃料・ミサイル・艦載機・乗員の補充を行います。複数の星系で同時に戦うと、修理や補充が追いつかなくなります。一覧と地図の<b>「乗員 %」</b>は、出撃時の乗員のうち艦に残っている割合です。', done: () => true, auto: () => { if (!voy.orders && voy3D()) voyOrdersOpen(); voyGo('ops'); },
   focus: () => { const m = vtutMaps('ops');if (m) return m.wait ? m : {...m, info: true}; return voy.over3d ? {sel: '#voySide .vs-winbar [data-vgo=fullops]', hint: '「全画面」で補給の数字が上に出ます', info: true} : {sel: '#voyHud .vh-sup', hint: '補給の回復力と需要', info: true}; }},
  {title: '自分で操艦する', text: '艦を選んで<b>「この艦を3Dで操艦」</b>を押すと、その艦を自分で動かして撃てます（W/S：速力、A/D：転舵、Space：射撃）。ほかの艦は命令どおりに戦い続けます。', done: () => true,
   focus: () => {
