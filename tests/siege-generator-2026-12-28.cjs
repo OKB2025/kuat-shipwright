@@ -57,6 +57,11 @@ test('the ships’ guns keep down what lies open about the stronghold, and nothi
  assert.ok(b.support.ships.length > 0 && b.sides[0].hold > 0);run(w, 150);assert.ok(b.units.filter(u => u.side === 0).every(u => !u.n), 'nobody is down yet');for (const [u, was] of hp) assert.equal(u.hp, was, u.key + ' stands under the shield of the fortress');
  assert.ok(b.shells !== undefined, 'the guns have fired');assert.ok(G.bombard(b, 0, at));run(w, 60);for (const [u, was] of hp) if (u.key === 'keep') assert.ok(u.hp === was || b.units.some(q => q.side === 0 && q.n > 0), 'told to, they do no more');
 });
+test('the strongest shots beside it do not reach into the shield of the fortress either; the landing is not held back past the return of the planet’s', () => {
+ const w = world([], {come: [troopShip('P'), ship('imperial2', 'I')]});unit(w, 'M').sys = null;breakIt(w);const b = G.orderLanding(w, unit(w, 'P').group, {goal: 'shield'}).landing.b, at = b.map.objectives[b.goal.obj].pos, inside = b.units.filter(u => u.side === 1 && u.n > 0 && Math.hypot(u.pos[0] - at[0], u.pos[1] - at[1]) < b.ward - 60).map(u => [u, u.n]);assert.ok(inside.length > 3);
+ assert.ok(G.setYield(b, 0, 2));const y = at[1] > b.ward + 60 ? at[1] - b.ward - 40 : at[1] + b.ward + 40;assert.ok(G.bombard(b, 0, [at[0], y]));run(w, 56);assert.ok(b.fx.length || b.shells);for (const [u, n] of inside) if (!u.moving) assert.equal(u.n, n, u.key);
+ assert.ok(b.support.back > 400 && b.support.back < 600, String(b.support.back));while (G.holdLanding(b, 0));assert.ok(b.sides[0].hold <= b.time + b.support.back - G.SUPPORT.shutS + 1);
+});
 test('on real land the troops wait for each other where they come down, and set out together', () => {
  const flat = {planet: {kind: 2, radius: 6e6}, at: (x, y) => [8 * Math.sin(x / 700) * Math.cos(y / 900), null]}, w = world([], {come: [troopShip('P'), ship('imperial2', 'I')]});unit(w, 'M').sys = null;breakIt(w);const L = G.orderLanding(w, unit(w, 'P').group, {goal: 'shield', land: flat, kind: 2}).landing, b = L.b, sd = b.sides[0];assert.equal(b.map.land, true);
  let off = null, first = null;for (let t = 0; t < 1600 && off == null && !L.done; t += 2) { run(w, 2);const n = b.units.filter(u => u.side === 0 && u.n > 0).length;if (n && first == null) first = b.time;if (sd.off) off = {t: b.time, n}; }

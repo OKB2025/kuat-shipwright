@@ -31,6 +31,12 @@ test('the landing can be held back while the guns fire, to a limit, and the batt
  const b = battle(), at = b.sides[0].hold, limit = b.timeLimit;assert.ok(G.holdLanding(b, 0));assert.equal(b.sides[0].hold, at + S.holdMore);assert.equal(b.timeLimit, limit + S.holdMore);while (G.holdLanding(b, 0));assert.equal(b.sides[0].hold, S.holdMost);assert.ok(G.landNow(b, 0));assert.equal(G.holdLanding(b, 0), false, 'they are on their way');
  assert.equal(G.setYield(b, 1, 1), false);assert.equal(G.setYield(b, 0, 7), false);b.support = null;assert.equal(G.setYield(b, 0, 1), false);
 });
+test('what the player holds back waits, guns going on, with no gun position left; time he does not use goes back; the shield’s return is the end of it', () => {
+ const run = late => { const b = battle(1), limit = b.timeLimit;if (late) while (G.holdLanding(b, 0));for (let i = 0; i < 300 && b.units.some(u => u.side === 1 && u.kind === 'fort' && u.n > 0); i++) G.step(b, 1);steps(b, 10);return {b, limit}; };
+ const x = run(false), {b, limit} = run(true);assert.ok(x.b.sides[0].hold < x.b.time + 60, 'by themselves they come down when nothing is left to do');assert.equal(b.sides[0].hold, S.holdMost);b.shells = [];steps(b, 20);assert.ok(b.sides[0].hold === S.holdMost && b.shells.some(s => s.ship), 'he said: go on');assert.ok(G.landNow(b, 0));assert.ok(b.timeLimit === limit, String(b.timeLimit - limit));
+ const a = battle();steps(a, 1);a.support.back = 400;while (G.holdLanding(a, 0));assert.ok(Math.abs(a.sides[0].hold - (a.time + 400 - S.shutS)) < 1, String(a.sides[0].hold));
+ const w = battle();w.support.ships.forEach(q => { q.heavy = [q.guns, 3, 0]; });assert.ok(G.setYield(w, 0, 1));assert.equal(G.setYield(w, 0, 2), false, 'no gun of theirs goes so far');
+});
 test('its texts in English', () => {
- const t = I?.t || (x => x);for (const s of [...S.yields.map(y => y.name), ...S.yields.map(y => '威力：' + y.name), '艦砲の威力', '砲撃を続ける', '砲撃を続けます。降下を遅らせました', 'これ以上は遅らせられません', '威力：重砲撃。着弾の広さは支援の2倍で、味方の近くには撃ちません', '威力：殲滅。着弾の広さは支援の4倍で、味方の近くには撃ちません', '威力：支援。味方の近くも撃てます']) assert.ok(!jp.test(t(s)), s);
+ const t = I?.t || (x => x);for (const s of [...S.yields.map(y => y.name), ...S.yields.map(y => '威力：' + y.name), '艦砲の威力', '砲撃を続ける', '砲撃を続けます。降下を遅らせました', 'これ以上は遅らせられません', 'その威力で撃てる砲を積んだ艦が上空にいません', 'シールドが戻る前に降ろす必要があり、これ以上は遅らせられません', '威力：重砲撃。着弾の広さは支援の2倍で、指定した所のほかは味方の近くに撃ちません', '威力：殲滅。着弾の広さは支援の4倍で、指定した所のほかは味方の近くに撃ちません', '威力：支援。味方の近くも撃てます']) assert.ok(!jp.test(t(s)), s);
 });

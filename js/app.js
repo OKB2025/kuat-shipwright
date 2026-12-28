@@ -19051,7 +19051,7 @@ function voyGo(where) {
  if (where === 'fullops') { voy.cmd = null; voyOver3D(false); voyShow('ops'); setTimeout(voyMapResize, 30); return; }
  if (where === 'cmdwin') { voyOrdersOpen(); return; }
  if (where === 'siege' || where === 'siege:shield') { voySiegeGo(w, where === 'siege' ? null : 'shield'); return; }
- if (where.startsWith('yield:')) { const L = w.siege?.landing; if (L && !L.done && L.att === 0 && GD.setYield(L.b, 0, +where.slice(6))) { voy.sgK = null; voyRenderHud(); } return; }
+ if (where.startsWith('yield:')) { const L = w.siege?.landing; if (L && !L.done && L.att === 0 && !L.b.result) { if (GD.setYield(L.b, 0, +where.slice(6))) { voy.sgK = null; voyRenderHud(); } else toast(T('その威力で撃てる砲を積んだ艦が上空にいません')); } return; }
  if (where.startsWith('skyfire:')) { const [, sys, mode] = where.split(':'); if (R.orderSky(w, +sys, 0, mode)) voyRenderHud(); return; }
  if (where.startsWith('gate:')) { const at = where.lastIndexOf(':'), unit = where.slice(5, at), want = where.slice(at + 1); if (R.orderGate(w, unit, want)) voyRenderHud(); return; }
  if (where === 'fulltac') { const sys = voy.tac.sys; voyOver3D(false); if (sys != null) { voyShow('tac'); setTimeout(voyMapResize, 30); } return; }
@@ -23833,8 +23833,8 @@ document.addEventListener('click', e => {
  if (a?.startsWith('role:')) { const r = a.slice(5), l = gdBeams(b); GD.order(b, l.map(u => u.id), {type: 'role', role: l.every(u => u.role === r) ? null : r}); gdHud(true); return; }
  if (a === 'follow') { const id = [...GV.sel][0]; if (gd3() && id) { gs.follow = gs.follow === id ? null : id; gs.touched = 1; if (gs.follow) view.cam.r = Math.min(view.cam.r, 260); } gdHud(true); return; }
  if (a === 'fires') { if (GD.prepare(b, 0)) toast(T('全縦深への同時射撃を始めました')); gdHud(true); return; }
- if (a === 'yield') { const n = GD.SUPPORT.yields.length, i = ((b.sides[0].yield || 0) + 1) % n; if (GD.setYield(b, 0, i)) toast(T(i ? `威力：${GD.SUPPORT.yields[i].name}。着弾の広さは支援の${Math.round(Math.cbrt(GD.SUPPORT.yields[i].k))}倍で、味方の近くには撃ちません` : '威力：支援。味方の近くも撃てます')); gdHud(true); return; }
- if (a === 'landlate') { toast(T(GD.holdLanding(b, 0) ? '砲撃を続けます。降下を遅らせました' : 'これ以上は遅らせられません')); gdHud(true); return; }
+ if (a === 'yield') { const n = GD.SUPPORT.yields.length, i = ((b.sides[0].yield || 0) + 1) % n; if (GD.setYield(b, 0, i)) toast(T(i ? `威力：${GD.SUPPORT.yields[i].name}。着弾の広さは支援の${Math.round(Math.cbrt(GD.SUPPORT.yields[i].k))}倍で、指定した所のほかは味方の近くに撃ちません` : '威力：支援。味方の近くも撃てます')); else if (i) { toast(T('その威力で撃てる砲を積んだ艦が上空にいません')); GD.setYield(b, 0, 0); } gdHud(true); return; }
+ if (a === 'landlate') { toast(T(GD.holdLanding(b, 0) ? '砲撃を続けます。降下を遅らせました' : b.support?.back >= 0 && b.sides[0].hold < GD.SUPPORT.holdMost - 1 ? 'シールドが戻る前に降ろす必要があり、これ以上は遅らせられません' : 'これ以上は遅らせられません')); gdHud(true); return; }
  if (a === 'landnow') { if (GD.landNow(b, 0)) toast(T('揚陸艇を降ろします')); gdHud(true); return; }
  if (a === 'lead') { GD.order(b, [...GV.sel], {type: 'auto'}); gdHud(true); return; }
  if (a === 'all') { GV.sel = new Set(b.units.filter(u => u.side === 0 && u.n > 0 && u.landed && u.kind !== 'fort' && !u.fixed).map(u => u.id)); gdHud(true); return; }
