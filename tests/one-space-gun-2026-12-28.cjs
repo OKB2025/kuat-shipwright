@@ -33,11 +33,10 @@ test('a rock in the way takes the bolt; a gun that is lost fires no more', () =>
  assert.ok(R.skyGunLose(w, 'g'));assert.equal(R.skyGunLose(w, 'g'), false);const n = g.shots;g.wait = 0;R.step(w, 1);assert.equal(g.shots, n);assert.equal(R.skyGunInfo(w, g.sys)[0].wait, null);
 });
 test('a siege with one: its fortress lies under the fleets, the gun stands beside the keep, fires from there, and falls with its battle on the ground', () => {
- assert.deepEqual(plain(R.normalizeSiege({attacker: 0, fort: 3, gun: 1})), {attacker: 0, sys: null, fort: 3, gun: true});
- const w = world([troops('A')], [ship('munificent', 'M')], {siege: {attacker: 0, fort: 1, gun: true}}), Z = w.siege, g = w.skyGuns[0], P = R.sysPlanet(w, Z.sys);assert.equal(g.side, 1);assert.ok(Math.hypot(g.pos[0], g.pos[2]) < 30000 && g.pos[1] > P.center[1], `under them: ${g.pos}`);assert.ok(Z.force.some(q => q.site === 'gun'));
+ const w = world([troops('A')], [ship('munificent', 'M')], {siege: {attacker: 0, fort: 3}}), Z = w.siege, g = w.skyGuns[0], P = R.sysPlanet(w, Z.sys);assert.equal(g.side, 1);assert.ok(Math.hypot(g.pos[0], g.pos[2]) < 30000 && g.pos[1] > P.center[1], `under them: ${g.pos}`);assert.ok(Z.force.some(q => q.site === 'gun'));
  const M = unit(w, 'M'), A = unit(w, 'A');M.sys = w.groups.get(M.group).sys = (Z.sys + 1) % w.sector.systems.length;g.wait = 1e9;const L = G.orderLanding(w, A.group, {live: true}).landing;assert.ok(L);for (let i = 0; i < 6; i++) { w.time++;R.groundHooks.landing(w, 1); }
  const u = L.b.units.find(u => u.site === 'gun'), keep = L.b.units.find(u => u.key === 'keep');assert.ok(u.landed && u.n === 1);const d = Math.hypot(u.pos[0] - keep.pos[0], u.pos[1] - keep.pos[1]);assert.ok(d > 120 && d < 260, String(d));
  const at = S.at(L.place, u.pos[0], u.pos[1], L.b.map.height(u.pos[0], u.pos[1]) + 95);assert.deepEqual(plain(g.pos), plain(at), 'it fires from where it stands');
  u.n = 0;w.time++;R.groundHooks.landing(w, 1);assert.equal(g.down.why, 'ground');assert.ok(!G.garrisonLeft(L.b, 1).some(q => q.site === 'gun'));
- const none = world([troops('A')], [ship('munificent', 'M')]);assert.equal(none.skyGuns, undefined);assert.ok(!none.siege.force.some(q => q.key === 'site'));
+ const none = world([troops('A')], [ship('munificent', 'M')]);assert.equal(none.skyGuns, undefined, 'only the great fortress has one (user「大要塞だけに置く」)');assert.ok(!none.siege.force.some(q => q.key === 'site'));
 });

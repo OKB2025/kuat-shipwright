@@ -14378,6 +14378,11 @@ function spaceShotEmitter(a,t,index,ion=false,sourceFit,sourceMuzzle){
  if(mount.authored){let want=trialApplyT(R,direction);if(foil&&Gfx.foilTransform)want=trialApplyT(Gfx.foilTransform(foil,unitFoilDeployments(a)?.[foil.id]??1).rot,want);const [yaw,elevation]=mount.fixed?[0,0]:C.authoredTurretAngles(mount.authored,want),limits=mount.authored.limits||C.AUTHORED_TURRET_LIMITS,p=C.aimAuthoredTurret(mount.authored,limits.yaw!=null?C.clamp(yaw,-limits.yaw,limits.yaw):yaw,C.clamp(elevation,limits.lo,limits.hi));return {pos:world(p.muzzles[index%p.muzzles.length]),dir:tv.norm(trialApply(R,poseDirection(p.fw))),fixed:!!mount.fixed,fit:mount.id,cell:mount.cell,unit:a.id};}
  const at=X&&mount.trav!=null?tv.norm(tv.sub(spaceAimWorld(a,t),pos)):null;return {pos,dir:at&&C.dot(direction,at)<Math.cos(12*Math.PI/180)/* its picture is still turning; the computed fight has it there already */?at:direction,fixed:!!mount.fixed,fit:mount.id,cell:mount.cell,unit:a.id};
 }
+// 2026-12-28 The bolts of a planet's gun fired since t0: up from the ground, over the real way at their real speed (Rts.skyGunTick), so each is a streak some kilometres long.
+function skyShotFx(w,sys,t0){
+ for(const q of w.skyShots||[]){if(q.sys!==sys||!(q.t>t0))continue;const a=spaceWorldPos(q.from),b=spaceWorldPos(q.end),d=tv.sub(b,a),l=tv.len(d),s=Math.max(.05,q.at-q.t);if(!(l>1))continue;
+  trial.vbolts.push({pos:a,vel:tv.scale(d,1/s),life:s*(q.hit||q.rock?1:4),delay:0,len:24000,size:130,col:[170,215,255],ion:true,target:null,from:q.from.slice()});sndAt(sndPick('ion_cannon','ion_heavy'),b,{gain:1.2,near:6000,far:120000});}
+}
 function spaceShots(shots){
  for(const s of shots)if(s.rock&&typeof rockBolts==='function')rockBolts(s);/* 2026-12-27 */
  shots=shots.flatMap(s=>s.packets?.length?s.packets.map(p=>({...s,...p,packets:undefined})):s);
@@ -17213,7 +17218,7 @@ function voyTgHTML(s, ob, tg) {
 // ---------- 2026-12-26 the siege: a fleet battle and the fight for a planet at the same time ----------
 // (user「艦隊戦と並行して攻略戦を行う形／片方の陣営が防御、惑星の要塞を守っていて片方の陣営が攻撃、惑星の攻略を目指す。」) The kind of battle is a field of the scenario, s.siege = {attacker: 0|1, sys, fort} or null
 // (R.normalizeSiege); Rts keeps w.siege and Ground fights the landings. Here: the choice on 出撃準備, the load an attacker needs, the line of the siege over the fleet's views and the way to the ground.
-const VOY_FORTS = [[1, '小要塞'], [2, '要塞'], [3, '大要塞']];
+const VOY_FORTS = [[1, '小要塞'], [2, '要塞'], [3, '大要塞（軌道砲あり）']];
 const voySiegePlanets = S => S.systems.filter(x => x.pop > 0 && x.planet?.kind !== 3);
 const voyLanderRows = air => (air || []).filter(q => q.n > 0 && C.craftLift(q.craft));
 function voySiegeForce(ships) {
@@ -17296,7 +17301,7 @@ function voySkyHTML(w, sys = null) {
 }
 function voySiegeHud(w) {
  const q = voySiegeInfo(w); if (!q) return ''; const on = q.landing && !q.landing.done, b = voySiegeButton(w), g = q.garrison || {};
- return `<div class="vh-siege"><span>${q.own === 'attack' ? '攻略目標' : '防衛目標'}</span><b>${esc(q.name)}</b><small>${on ? `地上戦 ${voySiegeMarks(q)} · ` : ''}守備隊 ${num(g.troops || 0)} 名${g.vehicles ? ` · ${num(g.vehicles)} 両` : ''} · ${q.own === 'attack' ? `艦内 ${num(q.aboard?.troops ?? 0)} 名` : `敵の上陸 ${num(q.ashore?.troops ?? 0)} 名`}</small>${b ? `<button type="button" class="btn sm warn" data-vgo="siege">${esc(b)}</button>` : ''}${on && q.support?.hold > 40 ? `<em>上陸前の${q.support.ships ? '艦砲射撃' : '航空攻撃'}中。降下まで ${gdT(q.support.hold)}</em>` : ''}${b && !on && !voySiegeVan(q) && q.contested ? q.support && !q.support.ships && q.support.busy ? '<em>敵艦と交戦中。艦砲射撃ができず、降下中に撃たれます</em>' : '<em>上空に敵艦。いま降ろすと降下中に撃たれます</em>' : ''}${q.unfit && q.own === 'attack' ? '<em>降ろせる陸戦隊と揚陸艇がありません。敵艦隊を破っても、惑星は攻略できません</em>' : ''}${voySiegeVanSaid(q)}</div>`;
+ return `<div class="vh-siege"><span>${q.own === 'attack' ? '攻略目標' : '防衛目標'}</span><b>${esc(q.name)}</b><small>${on ? `地上戦 ${voySiegeMarks(q)} · ` : ''}守備隊 ${num(g.troops || 0)} 名${g.vehicles ? ` · ${num(g.vehicles)} 両` : ''} · ${q.own === 'attack' ? `艦内 ${num(q.aboard?.troops ?? 0)} 名` : `敵の上陸 ${num(q.ashore?.troops ?? 0)} 名`}</small>${b ? `<button type="button" class="btn sm warn" data-vgo="siege">${esc(b)}</button>` : ''}${q.gun ? `<em>${q.gun.down ? '軌道砲は破壊済み。上空の艦はもう狙われません' : q.own === 'attack' ? `敵の軌道砲が上空の艦を狙っています（次の一発まで ${Math.ceil(q.gun.wait)} 秒）。降りた部隊が壊すと止まります` : `軌道砲が上空の敵艦を狙っています（次の一発まで ${Math.ceil(q.gun.wait)} 秒）`}</em>` : ''}${on && q.support?.hold > 40 ? `<em>上陸前の${q.support.ships ? '艦砲射撃' : '航空攻撃'}中。降下まで ${gdT(q.support.hold)}</em>` : ''}${b && !on && !voySiegeVan(q) && q.contested ? q.support && !q.support.ships && q.support.busy ? '<em>敵艦と交戦中。艦砲射撃ができず、降下中に撃たれます</em>' : '<em>上空に敵艦。いま降ろすと降下中に撃たれます</em>' : ''}${q.unfit && q.own === 'attack' ? '<em>降ろせる陸戦隊と揚陸艇がありません。敵艦隊を破っても、惑星は攻略できません</em>' : ''}${voySiegeVanSaid(q)}</div>`;
 }
 // 2026-12-28 How the attack on the shield generator stands, in a line; nothing once the shield is down.
 function voySiegeVanSaid(q) {
@@ -18354,6 +18359,8 @@ function voyDrawTac(ctx, W, H) {
  }
  // 2026-12-27 A squadron's composite beams.
  for (const x of w.craftBeams || []) { const age = w.time - x.t;if (x.sys !== sys || !(age >= 0 && age <= 1.5)) continue;const p0 = P(x.pos), p1 = P(x.end), al = 1 - age / 1.5; for (const [lw, c] of [[5, '255,90,60'], [2, '255,240,190']]) { ctx.strokeStyle = `rgba(${c},${al.toFixed(2)})`; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(...p1); ctx.stroke(); } ctx.lineWidth = 1; }
+ // 2026-12-28 The bolt of a planet's gun: up from its place on the ground to where it went.
+ for (const x of w.skyShots || []) { const age = w.time - x.t;if (x.sys !== sys || !(age >= 0 && age <= 2.5)) continue;const p0 = P(x.from), p1 = P(x.end), al = 1 - age / 2.5; for (const [lw, c] of [[7, '120,170,255'], [2.5, '235,245,255']]) { ctx.strokeStyle = `rgba(${c},${(al * (lw > 5 ? .45 : 1)).toFixed(2)})`; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(...p1); ctx.stroke(); } ctx.lineWidth = 1;if (x.hit) { ctx.strokeStyle = `rgba(190,215,255,${al.toFixed(2)})`; ctx.beginPath(); ctx.arc(p1[0], p1[1], 8 + age * 14, 0, Math.PI * 2); ctx.stroke(); } }
  // Missiles.
  for (const m of w.missiles) { if (m.sys !== sys || m.n <= 0) continue; const p = P(m.pos); ctx.fillStyle = m.ion ? '#d8ecff' : m.side === 0 ? '#bdf3ff' : '#ffd2a8'; ctx.beginPath(); ctx.arc(p[0], p[1], 1.6 + Math.min(2, m.n / 6), 0, Math.PI * 2); ctx.fill(); }
  // Ships: a wedge along the heading, sized by length (never smaller than a mark).
@@ -20373,7 +20380,7 @@ function voyPilotStep(dt) {
  for (const u of here) if (u !== me && R.alive(u) && u.sys !== sys) voyGhost(u);
  voyWarpFx(B, w, sys, dt);
  // Bolts from the other ships, one burst per battle step in which they fired.
- if (w.time > t0) { const shots = []; for (const u of R.systemUnits(w, sys)) if (!u.manual) { const x = voyShotOf(u, t0); if (x) shots.push(x); } for (const x of w.swShots || []) if (x.sys === sys && x.t > t0) shots.push({...x, sw: true}); spaceShots(shots); }
+ if (w.time > t0) { const shots = []; for (const u of R.systemUnits(w, sys)) if (!u.manual) { const x = voyShotOf(u, t0); if (x) shots.push(x); } for (const x of w.swShots || []) if (x.sys === sys && x.t > t0) shots.push({...x, sw: true}); spaceShots(shots); skyShotFx(w, sys, t0); }
  for (const [id, was] of before) { const u = w.units.get(id); if (!u) continue; if (u.dead && !was.dead) { if (u.side !== me.side) B.kills++; } else if (C.outOfAction(u) && !C.outOfAction(was) && u.side !== me.side) B.disabled++; }
  spaceBumps(R.systemUnits(w, sys).map(u => u.lastBump));spaceBump(me);if (w.time > t0) spaceSweepMark(w.time);/* 2026-12-07 #64 only after a strategic step ran */voyBoardFx(w, sys, dt);
  for (const t of trial.turrets) { const i = B.modIndex.get(t.id); t.dead = i != null && me.mods[i] <= 0; }
@@ -20581,7 +20588,7 @@ function voySpectateStep(dt) {
   for (const u of gone) if (!fly.includes(u)) { voyGhost(u); if (away && u.group === j0.gid && j0.P0) j0.mates.push({u, off: tv.sub(spaceWorld(u), j0.P0), rot: spaceRot(B.E, u.yaw), tunnel: true}); }
  }
  if (!away) {
-  if (w.time > t0) { const shots = []; for (const u of R.systemUnits(w, sys)) { const x = voyShotOf(u, t0); if (x) shots.push(x); } for (const x of w.swShots || []) if (x.sys === sys && x.t > t0) shots.push({...x, sw: true}); spaceShots(shots); }
+  if (w.time > t0) { const shots = []; for (const u of R.systemUnits(w, sys)) { const x = voyShotOf(u, t0); if (x) shots.push(x); } for (const x of w.swShots || []) if (x.sys === sys && x.t > t0) shots.push({...x, sw: true}); spaceShots(shots); skyShotFx(w, sys, t0); }
   spaceBumps(R.systemUnits(w, sys).map(u => u.lastBump));voyBoardFx(w, sys, dt);
   const log = w.battles.get(sys)?.log || [];let li = log.length;while (li > 0 && log[li - 1].n > B.seen) li--;
   for (; li < log.length; li++) { const e = log[li], u = w.units.get(e.id);B.seen = e.n;const line = voyLogText(e);if (line == null) continue;spaceLog(line.replace(/^[^：]*：/, ''), u ? {...u, manual: false} : null); }

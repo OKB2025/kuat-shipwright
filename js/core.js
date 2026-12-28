@@ -28252,7 +28252,7 @@ const skyGunInfo = (w, sys) => (w?.skyGuns || []).filter(g => g.sys === sys).map
 // by an escort as strong as they are; busy: s a squadron counts as fighting after its last shot at another; craftM, shipM: m to the troop ships at which they count in full, and not at all; pack: craft in the sky
 // at once from which they share the danger.
 const SIEGE = Object.freeze({
- timeLimit: 7200, look: 5, least: 144, ai: Object.freeze({first: 60, odds: .8, wait: 480}),
+ gunFort: 3/* 2026-12-28 (user「大要塞だけに置く」) the level of the fortress from which an orbital gun stands beside it */, timeLimit: 7200, look: 5, least: 144, ai: Object.freeze({first: 60, odds: .8, wait: 480}),
  garrison: Object.freeze([null, Object.freeze({men: 0, guns: 2, veh: 1}), Object.freeze({men: 3, guns: 4, veh: 1.5}), Object.freeze({men: 6, guns: 7, veh: 2.5})]),
  keep: Object.freeze({name: '要塞', hp: 6000, armor: Object.freeze({front: 45, side: 45, rear: 45}), weapons: Object.freeze([['ltl', .3, 2], ['cturret', 1, 6]]), dims: Object.freeze([60, 60, 18]), profile: 2, sight: 1600, worth: 300}),
  // 2026-12-28 The shield generator of a siege's planet, a stronghold of its own (Ground.SITES.shield), and the attacker's men who were down before the shield went up. id, name: what it is to the shield (skyShieldGround); d: m, the mouth over its dish, as the example ground_shield_gate's;
@@ -28261,8 +28261,8 @@ const SIEGE = Object.freeze({
  sky: Object.freeze({hunt: 2.1e-4, guns: 3.6e-4, many: 60, ships: 20, leak: .1, busy: 3, craftM: Object.freeze([60000, 200000]), shipM: Object.freeze([20000, 60000]), pack: 10})
 });
 const SIEGE_REASONS = Object.freeze({taken: '惑星を攻略', break: '攻略艦隊が壊滅', spent: '攻略側が揚陸能力を失った', sealed: '惑星シールドを破れなかった', held: '制限時間まで守り抜いた'});
-// The siege of a scenario, cleaned: {attacker, sys, fort}, or null when it is none; shield (2026-12-28): the planet has a shield generator on the ground (there only when it does); gun: an orbital gun stands by its fortress (as well).
-function normalizeSiege(v) { if (!v || typeof v !== 'object' || ![0, 1].includes(v.attacker)) return null;const f = Math.round(+v.fort);return {attacker: v.attacker, sys: Number.isInteger(v.sys) && v.sys >= 0 ? v.sys : null, fort: v.fort != null && Number.isFinite(f) ? clamp(f, 1, 3) : 2, ...(v.shield ? {shield: true} : {}), ...(v.gun ? {gun: true} : {})}; }
+// The siege of a scenario, cleaned: {attacker, sys, fort}, or null when it is none; shield (2026-12-28): the planet has a shield generator on the ground (there only when it does).
+function normalizeSiege(v) { if (!v || typeof v !== 'object' || ![0, 1].includes(v.attacker)) return null;const f = Math.round(+v.fort);return {attacker: v.attacker, sys: Number.isInteger(v.sys) && v.sys >= 0 ? v.sys : null, fort: v.fort != null && Number.isFinite(f) ? clamp(f, 1, 3) : 2, ...(v.shield ? {shield: true} : {})}; }
 // A planet troops can land on (as Ground.landingCheck asks): people live there, and it is no gas giant.
 const siegeWorldOk = s => !!s && s.pop > 0 && !!s.planet && s.planet.kind !== 3 && !sceneNoBody(s.gal);
 // The planet: the one asked for, else the defender's start, else the nearest to it by lane. It is the defender's start now; the attacker keeps his own as the base behind him, only not the same one.
@@ -28271,7 +28271,7 @@ function siegeWorld(w, raw) {
  const A = w.sides[v.attacker], D = w.sides[1 - v.attacker], far = from => S.systems.map(x => ({id: x.id, d: routeCost(S, from, x.id)})).filter(x => x.d < Infinity).sort((p, q) => q.d - p.d)[0].id;
  const sys = siegeWorldOk(S.systems[v.sys]) ? v.sys : ok.map(x => ({id: x.id, d: routeCost(S, D.start, x.id)})).sort((p, q) => p.d - q.d)[0].id, base = A.start !== sys ? A.start : D.start !== sys ? D.start : far(sys);
  for (const [sd, st, not] of [[D, sys, base], [A, base, sys]]) { sd.start = st;sd.home = S.systems.map(x => x.id).filter(id => id !== not).sort((a, b) => routeCost(S, st, a) - routeCost(S, st, b)).slice(0, 4); }
- S.systems[sys].held = D.id;w.siege = {attacker: A.id, defender: D.id, sys, fort: v.fort, ...(v.shield ? {shield: true} : {}), ...(v.gun ? {gun: true} : {}), landing: null, force: [], tries: 0, state: 'open', unfit: false, timeLimit: w.victory.timeLimit || SIEGE.timeLimit};
+ S.systems[sys].held = D.id;w.siege = {attacker: A.id, defender: D.id, sys, fort: v.fort, ...(v.shield ? {shield: true} : {}), ...(v.fort >= SIEGE.gunFort ? {gun: true} : {}), landing: null, force: [], tries: 0, state: 'open', unfit: false, timeLimit: w.victory.timeLimit || SIEGE.timeLimit};
 }
 // The fleets are there: the attacker's groups (those the scenario gives no place of their own) come out of hyperspace over the planet, on the lane from their base, and the garrison mans the fortress. The landing craft of
 // the attacker wait aboard for the landing (squadron.keep) in place of flying with the fighters.
@@ -28323,7 +28323,7 @@ function siegeInfo(w) {
  if (b) for (const u of b.units) { if (u.side === Z.defender) add(garrison, u.kind, u.key, u.n);else { add(ashore, u.kind, u.key, u.n);add(aboard, u.kind, u.key, ships.has(u.src?.tag) ? u.pending - u.n0 : u.aboard || 0/* on their way down from a ship that is lost */); } }
  else for (const q of Z.force) add(garrison, q.kind, q.key, q.kind === 'inf' ? q.troops : q.kind === 'veh' ? q.n : 1);
  return {sys: Z.sys, name: w.sector.systems[Z.sys].name, attacker: Z.attacker, defender: Z.defender, own: Z.attacker === 0 ? 'attack' : 'defend', state: Z.state, fort: Z.fort, landing: L, ashore, aboard: {troops: Math.max(0, aboard.troops), vehicles: Math.max(0, aboard.vehicles)}, garrison,
-  objectives: b ? b.map.objectives.map(o => o.owner) : null, ...(Z.van ? {van: {landing: Z.van.landing, tries: Z.van.tries, lost: !!Z.van.lost, won: !!Z.van.won, wait: Z.van.at > w.time ? Z.van.at - w.time : 0}} : {})/* 2026-12-28 the attack on the shield generator */, contested, support: supportInfo(w, Z), unfit: Z.unfit, tries: Z.tries, timeLimit: Z.timeLimit, left: Math.max(0, Z.timeLimit - w.time)};
+  objectives: b ? b.map.objectives.map(o => o.owner) : null, ...(Z.gun ? {gun: skyGunInfo(w, Z.sys).find(g => g.side === Z.defender) || null} : {})/* 2026-12-28 */, ...(Z.van ? {van: {landing: Z.van.landing, tries: Z.van.tries, lost: !!Z.van.lost, won: !!Z.van.won, wait: Z.van.at > w.time ? Z.van.at - w.time : 0}} : {})/* 2026-12-28 the attack on the shield generator */, contested, support: supportInfo(w, Z), unfit: Z.unfit, tries: Z.tries, timeLimit: Z.timeLimit, left: Math.max(0, Z.timeLimit - w.time)};
 }
 // v23 The direction (sector x, y) from a point of the area toward a side's own space: Galaxy.factionBearing at the
 // point's place on the galaxy map, in the era of the battle. null when the area is not on the map or the faction has none.
