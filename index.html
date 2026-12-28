@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"></noscript>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="js/design-ui.css?v=06dc5d9efcea">
+<link rel="stylesheet" href="js/design-ui.css?v=16255b843ca1">
 
 
 
@@ -1495,28 +1495,33 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
   <div class="title-inner">
     <header class="title-head">
       <div class="title-brand"><span class="title-kicker">KUAT DRIVE YARDS · DESIGN BUREAU</span><h1 id="titleName">航宙艦設計局</h1><p class="title-sub">KUAT SHIPWRIGHT</p></div>
+      <div class="title-tools"><label class="ks-language" translate="no">Language / 言語 <select data-language aria-label="Language / 言語"><option value="ja">日本語</option><option value="en">English</option></select></label><button type="button" class="title-snd" data-title-sound><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>設定</button></div>
       
     </header>
     <div class="title-body">
       <nav class="title-menu" id="titleMenu" aria-label="開始メニュー">
-        <!-- v13 PLAN-018 Two branches at the top: the sandbox (missions and design, free of campaign rules) and the campaign. -->
-        <div class="tmenu-group" data-tgroup="top">
-          <button type="button" class="tmenu tbig" data-title-mode="sandbox" disabled><b>サンドボックス</b><span>自由に設計し、艦隊を編成して戦う（任務・設計）</span></button>
-          <button type="button" class="tmenu tbig" data-title-mode="campaign" disabled><b>キャンペーン</b><span>24 BBY、司法軍の実験任務群から始まる物語（12段階）</span></button>
+        <!-- 2026-12-28 The home port (user「母港」): every way in at the first screen; the groups below are what each opens. -->
+        <div class="tmenu-group thome" data-tgroup="top">
+          <button type="button" class="tmenu tbig" data-title="sortie" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15l5-7h9l5 3-5 6H4z"/><path d="M2 20h14"/></svg><b>艦隊戦</b></button>
+          <button type="button" class="tmenu tbig" data-title-mode="design" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3"/></svg><b>設計</b></button>
+          <button type="button" class="tmenu tbig" data-title-mode="campaign" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18M5 4h13l-3 4 3 4H5"/></svg><b>キャンペーン</b></button>
+          <button type="button" class="tmenu" data-gnd="drill" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16h18l-2 4H5zM6 16v-4h9v4M15 13h7"/></svg><b>地上戦</b></button>
+          <button type="button" class="tmenu" data-title="examples" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v16H4zM13 4h7v16h-7zM6 8h3M15 8h3"/></svg><b>作例の艦</b></button>
+          <button type="button" class="tmenu" data-title-mode="learn" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 116 0c0 2-3 2-3 5M12 18h.01"/><circle cx="12" cy="12" r="10"/></svg><b>練習</b></button>
+          <button type="button" class="tmenu" data-title-mode="voyage" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14"/></svg><b>任務</b></button>
         </div>
-        <div class="tmenu-group" data-tgroup="sandbox" hidden>
-          <button type="button" class="tmenu tback" data-title-mode="top"><b>← サンドボックス</b><span>メニューに戻る</span></button>
-          <button type="button" class="tmenu tbig" data-title-mode="voyage" disabled><b>任務</b><span>艦隊を編成して銀河を巡回し、敵艦隊と戦う（損傷艦は修理可能、撃沈された艦は復帰不可）。両軍を自由に組む艦隊戦も</span></button>
-          <button type="button" class="tmenu tbig" data-title-mode="design" disabled><b>設計</b><span>艦を設計・編集する（新規設計・下書き・設計図・チュートリアル）</span></button>
-          <button type="button" class="tmenu" data-gnd="drill" disabled><b>地上戦演習</b><span>大隊を揚陸艇で降ろして目標を奪う（展開・移動・攻撃・車両・航空支援）</span></button>
+        <div class="tmenu-group" data-tgroup="learn" hidden>
+          <button type="button" class="tmenu tback" data-title-mode="top"><b>← 練習</b><span>最初の画面に戻る</span></button>
+          <button type="button" class="tmenu" data-tut="start" disabled><b>設計の練習</b><span>ごく簡素なインペリアル級を順番に作って操作を覚える</span></button>
+          <button type="button" class="tmenu" data-vtut="start" disabled><b>艦隊戦の練習</b><span>小さな艦隊戦で、命令・作戦図と戦術図・補給線・航行不能艦の処置を順に覚える</span></button>
         </div>
         <div class="tmenu-group" data-tgroup="campaign" hidden>
-          <button type="button" class="tmenu tback" data-title-mode="top"><b>← キャンペーン</b><span>メニューに戻る</span></button>
+          <button type="button" class="tmenu tback" data-title-mode="top"><b>← キャンペーン</b><span>最初の画面に戻る</span></button>
           <button type="button" class="tmenu" data-camp="new" disabled><b>初めから</b><span>新しいキャンペーンを始める</span></button>
           <button type="button" class="tmenu" data-camp="continue" disabled><b>続きから</b><span id="campSaved">保存されたキャンペーンはありません</span></button>
         </div>
         <div class="tmenu-group" data-tgroup="design" hidden>
-          <button type="button" class="tmenu tback" data-title-mode="sandbox"><b>← 設計</b><span>メニューに戻る</span></button>
+          <button type="button" class="tmenu tback" data-title-mode="top"><b>← 設計</b><span>最初の画面に戻る</span></button>
           <button type="button" class="tmenu" data-title="continue" disabled><b>途中から設計</b><span id="titleDraft">保存された下書きを確認中…</span></button>
           <button type="button" class="tmenu" data-title="new" disabled><b>新規設計</b><span>艦種と船体の型・全長を決めて始める</span></button>
           <button type="button" class="tmenu" data-title="vehicle" disabled><b>車両設計</b><span>リパルサー・ウォーカー・装輪の車両を構造物と内装で組む（全長 1.5〜600 m）</span></button>
@@ -1524,7 +1529,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
           <button type="button" class="tmenu" data-tut="start" disabled><b>チュートリアル</b><span>ごく簡素なインペリアル級を順番に作って操作を覚える</span></button>
         </div>
         <div class="tmenu-group" data-tgroup="voyage" hidden>
-          <button type="button" class="tmenu tback" data-title-mode="sandbox"><b>← 任務</b><span>メニューに戻る</span></button>
+          <button type="button" class="tmenu tback" data-title-mode="top"><b>← 任務</b><span>最初の画面に戻る</span></button>
           <button type="button" class="tmenu" data-msn="new" disabled><b>初めから</b><span>陣営を選んで艦隊を編成し、母港から任務を始める</span></button>
           <button type="button" class="tmenu" data-msn="continue" disabled><b>続きから</b><span id="msnSaved">保存された任務はありません</span></button>
           <button type="button" class="tmenu" data-title="fleetbattle" disabled><b>カスタム</b><span>自軍も敵軍も自由に編成し、配置・AI・勝利条件を決めて戦う艦隊戦。シナリオとして保存・共有できる（単艦パトロールも）</span></button>
@@ -1533,7 +1538,11 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
       </nav>
       <section class="title-panel" id="titlePanel" hidden></section>
     </div>
-    <footer class="title-foot"><label class="ks-language" translate="no">Language / 言語 <select data-language aria-label="Language / 言語"><option value="ja">日本語</option><option value="en">English</option></select></label>
+    <div class="title-home-go" id="titleHome" hidden>
+      <button type="button" class="tagain" data-title-again hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15l5-7h9l5 3-5 6H4z"/><path d="M2 20h14"/></svg><b>同じ条件でもう一度出撃</b></button>
+      <button type="button" class="tlast" data-title-last disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 11-3-6.2M20 3v5h-5"/></svg><span><b>前の続き</b><small></small></span></button>
+    </div>
+    <footer class="title-foot">
       <ol class="title-steps" id="titleSteps" aria-label="読み込みの進行">
         <li data-step="data">3Dモデル素材</li><li data-step="engine">設計エンジン</li><li data-step="view">3D表示</li><li data-step="draft">下書きの先読み</li>
       </ol>
@@ -1541,7 +1550,6 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
       <p class="title-status" id="preloadStatus" role="status" aria-live="polite" hidden></p>
       <button type="button" class="title-credit title-land" data-landscape>全画面・横向きにする</button>
       <button type="button" class="title-credit ks-rot-only" data-rotflip>画面の向きを反転</button>
-      <button type="button" class="title-credit title-snd" data-title-sound><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>設定</button>
       <button type="button" class="title-credit" data-title-credits>使用素材とライセンス</button>
     </footer>
   </div>
@@ -1673,7 +1681,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
     <section>
       <h3>設計の手順</h3><p class="note">①船体・構造物で外殻を作る → ②炉と艦尾ノズルを置く → ③機関と電源の接続を確認 → ④主要区画・格納区画・運用甲板を配置 → ⑤運用甲板に発着口を設け、「想定搭載」で搭載できる機数を確認 → ⑥武装・艦橋・装甲を付ける。</p><h3>計算の考え方</h3>
       <ul class="rules">
-        <li><b>移動と複製</b>　選択した区画・構造物・装備は、3D画面で枠ごとドラッグして動かせる。甲板に載った構造物は甲板に沿い、装備は面に沿って動く。「新規配置」で選んだ部品は、配置を終了するまで同じ設定で続けて置ける。</li>
+        <li><b>移動と複製</b>　選択した区画・構造物・装備は、3D画面で枠ごとドラッグして動かせる。甲板に載った構造物は甲板に沿い、装備は面に沿って動く。部品の棚で選んだ部品は、「やめる」を押すまで同じ設定で続けて置ける。</li>
         <li><b>艦橋とスキン</b>　スキンは外板の形状・塗装。艦橋は構造物で組み、その構造物の「構造物の区画」で指揮区画を選ぶと、艦橋として働く。指揮区画は部品として艦内に置くこともできる。</li>
         <li><b>出力</b>　反応炉の有効体積と出力密度で決まる。出力密度は Server Ship Sheet の値（1 m³ あたり 1.22e18 W）が標準で、炉ごとに 1e18・8e17 も選べる（低いほど安い）。干渉した炉は停止する。反応炉を積まない設計では、充電区画が電源になる：充電区画は 1 m³ あたり 0.05 TT のエネルギーを蓄え、満充電なら最大出力で 1 時間使用できる。放電は廃熱を出さず、シールドは張れない。</li>
         <li><b>内部区画</b>　船体と構造物の範囲で自動切取り。容量と質量は内側の実体積で計算する。指定寸法は保持され、構造物を広げると利用できる部分も増える。</li>
@@ -1690,8 +1698,8 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
       <dl class="howto">
         <dt>1本指ドラッグ</dt><dd>設計は回転、公試は艦の周りを見回す（マウスは左ドラッグ）</dd>
         <dt>2本指</dt><dd>拡大縮小と移動（マウスはホイールと右ドラッグ）</dd>
-        <dt>タップ</dt><dd>通常は部品の情報を表示する。「新規配置」で設置を選んだ後は、面をタップするたびに同じ設定で配置する</dd>
-        <dt>道具バー</dt><dd>画面下で外装・内装、新規配置、設置一覧、性能を選ぶ。左右対称・上下対称は新規配置の設定画面で選ぶ</dd>
+        <dt>タップ</dt><dd>付けた部品に触れると、動かす・回す・大きさ・複製・消す・編集のボタンと矢印が出る。棚で部品を選んだ後は、艦をタップするたびに付く</dd>
+        <dt>下のボタン</dt><dd>部品（棚）、設置一覧、区画割、性能、その他を選ぶ。「その他」に甲板、想定搭載、システム設計、新規配置、外装・内装、上下対称がある。左右対称は画面の右の「対称」で切り替える</dd>
         <dt>部品を探す</dt><dd>部品一覧の上の検索欄に名前や用途（反応炉・砲塔・格納庫など）を入れると、全分類から探して選べる。「最近」には最後に使った部品が並ぶ</dd>
         <dt>説明文</dt><dd>操作盤の説明は2行に縮めてある。タップで全文を表示</dd>
         <dt>区画の配置</dt><dd>面をタップし、配置深さを選ぶ。内部区画のうち、外殻からはみ出した部分は切り取られる。船体の外に区画を張り出させるには、先にその部分を覆う構造物を配置する。内部の位置は「座標を指定して配置」でも指定できる</dd>
@@ -1702,12 +1710,12 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
         <dt>車両の公試</dt><dd>車両として始めた設計は、コルサントの地上で試験する。動ける車両は、右のアクセルとブレーキ、左下のハンドルで運転する。アクセルを離すとゆっくり止まる。ブレーキは、止まってからもう一度押すと後退。ハンドルは左右に動かし、離すと直進に戻る。ノズルを備えた車両は、車体を自動で水平に保ちながら地上を走行する。関節（アクチュエーター）で組んだ脚が 2 本以上地面に届く車両は、脚で歩く。車輪が 3 つ以上、または左右に 1 つずつ地面に届く車両は、車輪で走る（3 つ以上なら、向きは走っている間だけ変えられ、速度が上がるほど旋回半径が大きくなる）。どれでも動けない車両は、理由を画面に出し、停止したまま砲塔と射撃を試す。標的は同じ車両 4 両。電源は充電区画（または反応炉）で、蓄えた電力を使い切ると砲も機関も脚も止まる。</dd>
         <dt>動く脚・首・砲</dt><dd>円形の「アクチュエーター」は、置いた面の向きを軸に回る関節。体から足まで 2 つ以上つなぎ、足だけを地面に付けた脚が 2 本以上あると、公試で歩く。歩く速さ、または歩けない理由は「点検」に出る。「旋回台」は、その上の首や砲を左右と上下へ向け、公試では照準の方を向く。関節や旋回台は、同じグループにまとめた部品と、その上に置いた部品を動かす。動かす部品と動く範囲は、編集の「関節の動き」「旋回台の動き」で変えられる。「歩く」のボタンで、歩く動きをその場で見られる</dd>
         <dt>武装を選ぶ</dt><dd>武装が 2 種類以上ある設計では、公試と操艦の画面に「武装」のボタンが出る。押すと一覧が開き、選んだ武装を「射撃」で撃つ。艦の砲は、1 発の威力（TT）が同じものが 1 組になる（ターボレーザーとイオン砲は別の組）。選択していない組の砲は自動射撃で、射程と射界の両方に入った敵艦を自動で狙う（主砲照準の「敵方固定」で固定した敵艦に向けられる砲は、その艦を先に狙う。小型機は点防御に任せる）。目視の距離（1〜2 km）より遠い敵艦は、ロックして 2 秒後に撃ち、相手に警告が出る。始めは、スイッチの入っている組のうち威力がいちばん大きい組が選ばれている。「すべて」を選ぶと、全部の砲を「射撃」で撃ち、自動射撃はしない。艦首砲とイオン砲は、自動射撃でもそれぞれのスイッチに従う（イオン砲の「自動」は、相手のシールドが破れているときなどだけ撃つ）。小型機と車両では、選んでいない武装は撃たない。撃てる砲の数や、ミサイルの準備の状態も一覧で分かる。キーは Y で次の武装、0〜9 で一覧の上から順。砲の編集の「撃ち方」で引き金 2 にした砲は、何を選んでいても「射撃2」（U キー）で撃てる。ミサイルを選んだ時は、「射撃」を押すたびに発射する。点防御と超兵器は一覧に入らず、今までの操作のまま。ゲームパッドは A が射撃、B が射撃2、Back が次の武装</dd>
-        <dt>艦隊戦</dt><dd>両軍を自由に編成して戦うには、タイトル画面から「サンドボックス」→「任務」→「カスタム」を選ぶ。旗艦は公試と同じ方法で操艦する。僚艦と敵艦はAIが操作する。敵艦隊は数秒後にハイパースペースから出現する（射撃または任意の操作で演出を飛ばせる）。主砲が「遮蔽・射界外」なら、艦首を下げるか、艦をロールさせて甲板を敵艦に向ける。敵の括弧は青がシールド、橙が船体</dd>
+        <dt>艦隊戦</dt><dd>両軍を自由に編成して戦うには、最初の画面で「艦隊戦」を選ぶ。旗艦は公試と同じ方法で操艦する。僚艦と敵艦はAIが操作する。敵艦隊は数秒後にハイパースペースから出現する（射撃または任意の操作で演出を飛ばせる）。主砲が「遮蔽・射界外」なら、艦首を下げるか、艦をロールさせて甲板を敵艦に向ける。敵の括弧は青がシールド、橙が船体</dd>
         <dt>星図とハイパードライブ</dt><dd>公試では「星図」（J キー）を開き、ジャンプ先の星系を選ぶ。艦隊戦では作戦マップから移動先を指定する。ハイパードライブのある艦は亜光速まで急加速して惑星や塵が後方へ流れ、星が流れてハイパースペースへ突入する。到着時は亜光速から一瞬で減速して実空間に戻る。ほかの艦の出現は、引き伸ばされた姿から実寸に戻って見える。戦闘中にジャンプすると戦域から離脱し、僚艦も続く</dd>
         <dt>艦隊戦の損害</dt><dd>シールドが落ちると装甲が削れ、抜けた弾は区画と装備に当たる。反応炉・シールド発生器・機関・砲塔・格納庫などは壊れるとその能力を失う。撃沈は船体破断、炉心誘爆、反応物誘爆、弾薬庫誘爆。戦闘不能は全反応炉の停止か充電区画の電力切れ（電源喪失）、艦橋・指揮所の全損、乗員が必要数の35%を割ったとき。主砲か機関の働きが1割以下に落ちた艦は「主砲沈黙」「航行不能」、両方なら「無力化」と出て、撃沈・戦闘不能とは別に数える。出力配分で炉を上げるほど、炉に被弾したときの誘爆率が上がる。攻撃の「照準」で部位を狙える（命中率は2割落ちる）</dd>
         <dt>対称の武装</dt><dd>左右対称・上下対称で置いた武装は、片方を調整すると対の武装（左右・上下・対角）も鏡写しに変わる。位置・支持台・大きさ・旋回角・砲塔の交換・撤去が対象。片側だけ変えたいときは編集欄の「対の武装も同時に編集」を切る</dd>
-        <dt>配置と編集</dt><dd>「新規配置」は全画面のカタログと設定。「設置」で3D表示へ戻り、面をタップして配置する。「設置一覧」は外装・内装それぞれの設置済み部品を表示する</dd><dt>複数選択・コピー</dt><dd>「編集」で Shift＋クリック（スマホは編集ウィンドウの「複数」）で区画・構造物・装備を選択に追加したり、選択から外したりして、まとめて移動・回転・整列・複製・撤去・コピー・切り取りができる。選択した部品は3D表示でドラッグしてもまとめて動く。コピーはこの端末に残るので、設計図から別の艦を開いて「貼り付け」できる（同じ座標／艦の寸法に合わせる）。Ctrl+C・Ctrl+X・Ctrl+V も使える</dd><dt>グループ</dt><dd>選んだ部品を Ctrl+G（または「グループ化」）で1つのグループにすると、タップ1回でまとめて選べる。もう一度タップすると中の部品を選ぶ。Ctrl+Shift+G で解除。グループは設計図に保存され、部品カタログには登録されない</dd><dt>点検</dt><dd>右側の諸元欄にエラー・警告・情報の件数を表示する。点検を開いて項目を押すと、該当部品の情報や編集へ移動する</dd>
-        <dt>横持ちの操作パネル</dt><dd>新規配置は全画面、情報と編集は小ウィンドウで表示する。ウィンドウを閉じると3D表示の全体を操作できる</dd>
+        <dt>配置と編集</dt><dd>部品の棚で写真を選び、艦をタップすると付く。置く前に大きさや親を決めたい時は「設定」を押す（全画面のカタログと設定が開き、「設置」で3D表示へ戻る）。「設置一覧」は外装・内装それぞれの設置済み部品を表示する</dd><dt>複数選択・コピー</dt><dd>「編集」で Shift＋クリック（スマホは編集ウィンドウの「複数」）で区画・構造物・装備を選択に追加したり、選択から外したりして、まとめて移動・回転・整列・複製・撤去・コピー・切り取りができる。選択した部品は3D表示でドラッグしてもまとめて動く。コピーはこの端末に残るので、設計図から別の艦を開いて「貼り付け」できる（同じ座標／艦の寸法に合わせる）。Ctrl+C・Ctrl+X・Ctrl+V も使える</dd><dt>グループ</dt><dd>選んだ部品を Ctrl+G（または「グループ化」）で1つのグループにすると、タップ1回でまとめて選べる。もう一度タップすると中の部品を選ぶ。Ctrl+Shift+G で解除。グループは設計図に保存され、部品カタログには登録されない</dd><dt>点検</dt><dd>画面の上に「警告」の件数が出る。押すと一覧が開き、項目を押すと、その部品が映って選ばれる</dd>
+        <dt>横持ちの操作パネル</dt><dd>部品の棚は画面の左に出る。「部品」をもう一度押すと棚が閉じて、3D表示が広くなる</dd>
       </dl>
     </section>
   </section>
@@ -1732,9 +1740,9 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
 
 <style>.ks-language{display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 0;color:#b7c9d2}.ks-language select{font:inherit;color:#eef4f7;background:#14232c;border:1px solid #34505e;border-radius:6px;padding:6px}.brand,.brand-txt{min-width:0}.brand-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html[lang=en] #tabs button{font-size:11px}.title-foot{flex-wrap:wrap}</style>
 <script>/* The English catalog (~0.9 MB) is loaded only when the page starts in English (same rule as js/i18n.js); a Japanese start goes on without it, and switching language fetches it then. */
-window.KS_EN_SRC="js/lang-en.js?v=3e779c3909";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
+window.KS_EN_SRC="js/lang-en.js?v=c5abc1bd07";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
 <script src="js/i18n.js?v=8c5b016a66"></script>
-<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8300,"data/reference.js":14828732,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":9709985,"js/core.js":6437976,"js/gfx.js":848287,"js/engine.js":104490,"js/app.js":3198981},"hashes":{"js/asset-cache.js":"eff56e2979d1777e0d7801724e2656b69e3fc15ad11cce8776ff7b4afa3c5a20","data/reference.js":"502cda36d02c8c630483b9fc456eb72034b78dbba7d62cd554aa4e52907c9224","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"3cd88aea9f8b6ea2a61bcfdddd32faed66bd04733d8fe4330d77801feab75893","js/core.js":"120b29334300e688a101ce66484936a47c2cab637c0003789585be67bcea9298","js/gfx.js":"169259d060b65ee54eca848020ebb56ce4625144a7ee768a3c0477be916046c8","js/engine.js":"1ee743dd8cf80da4cb953bcc5cb7b1b383f254f4a97c289e18c933e04c71f006","js/app.js":"49db5cb166950a1f7addb77d91eb98f48e192543a1d9963f0296b7515463548f"},"preload":"js/asset-cache.js"};</script>
+<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8300,"data/reference.js":14828732,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":9712115,"js/core.js":6438124,"js/gfx.js":868822,"js/engine.js":104490,"js/app.js":3268346},"hashes":{"js/asset-cache.js":"eff56e2979d1777e0d7801724e2656b69e3fc15ad11cce8776ff7b4afa3c5a20","data/reference.js":"502cda36d02c8c630483b9fc456eb72034b78dbba7d62cd554aa4e52907c9224","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"ad133c8fed5a1d92c3b789036d1d72693e828cb42599b060c1b42a05715fadde","js/core.js":"f7f148219a242dc188913e0b7691ab7e5b1d0edcb42210a70a1fc09fb1889a27","js/gfx.js":"5eb6ccb56d5a5baea9ee000f812fe0c2be28c4ce8dbfa9034efeaca173deedb4","js/engine.js":"1ee743dd8cf80da4cb953bcc5cb7b1b383f254f4a97c289e18c933e04c71f006","js/app.js":"062caf531e09e57925d209c007330bbba2d558715c22de87b097e15ab36f4b61"},"preload":"js/asset-cache.js"};</script>
 <script src="js/asset-cache.js?v=eff56e2979d1"></script>
 <script>
 /* ============================================================
