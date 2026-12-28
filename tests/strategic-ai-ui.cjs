@@ -23,6 +23,6 @@ test('a forward task force card offers a convoy request with what would come, th
 test('role names and the role selector label translate',()=>{
  const c=setup(),T=s=>vm.runInContext('KSI18n.t('+JSON.stringify(s)+')',c);vm.runInContext("KSI18n.setLanguage?.('en')",c);
  assert.deepEqual(['役割','未指定','主力','護衛','偵察','強行偵察','襲撃'].map(T),['Role','Unassigned','Battle Line','Escort','Reconnaissance','Reconnaissance in Force','Raiding']);
- for(const s of ['反乱同盟：劣勢と判断し、通商破壊と各個撃破に転じる','銀河帝国：戦力の優位を回復し、艦隊決戦に転じる','mc30c-6 襲撃隊 が離脱：次の目標 ケールへ','第1任務群 ほか主力：敵主力を避けて M10-349へ移動','補給船団 2 が サルノールで資材 2678 t を引き渡し','補給船団 3：航路上の敵のため引き返す','ケールの補給集積所を敵に奪われた（資材 300 t）','補給船団 1：フィルからルーメマールへ（第1任務群の自動要請・補給船 1 隻・護衛 6 隻・資材 464 t・到着まで約 46 分）','LH-3210 型ルクレハルク級貨物船','DH-オムニ（代役） 3-2','船団護衛 1-1','補給船 2-1'])
+ for(const s of ['反乱同盟：劣勢と判断し、通商破壊と各個撃破に転じる','銀河帝国：戦力の優位を回復し、艦隊決戦に転じる','mc30c-6 襲撃隊 が離脱：次の目標 ケールへ','第1任務群 ほか主力：敵主力を避けて M10-349へ移動','補給船団 2 が サルノールで資材 2678 t を引き渡し','補給船団 3：補給航路を確保できず、母港へ引き返します','ケールの補給集積所を敵に奪われた（資材 300 t）','補給船団 1：フィルからルーメマールへ（第1任務群の自動要請・補給船 1 隻・護衛 6 隻・資材 464 t・到着まで約 46 分）','LH-3210 型ルクレハルク級貨物船','DH-オムニ（代役） 3-2','船団護衛 1-1','補給船 2-1'])
   assert.doesNotMatch(T(s),jp,s+' => '+T(s));
 });

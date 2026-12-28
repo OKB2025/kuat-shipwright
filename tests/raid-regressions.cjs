@@ -43,7 +43,7 @@ test('a raid is barred where its carrier could not jump: the primary\'s side at 
 test('a raid coming in stops among a ship of the other side on its line beyond its drop-out',()=>{
  const r=run(`(()=>{const a=scenario(),S=a.w.sector.systems,home=a.home,from=home.sys;const p=S[from].pos,q=S[a.to].pos,d=Core.norm([p[0]-q[0],0,p[1]-q[1]]);
   a.enemy.pos=[d[0]*2e6,0,d[2]*2e6];Rts.orderRaid(a.w,a.wing.id,a.to);let i=0;for(;i<4*3600&&!(a.wing.raid?.phase==='strike');i++)Rts.tick(a.w,.25);
-  const sq=a.wing.raid?.squads.map(id=>a.w.squads.get(id))||[];return {phase:a.wing.raid?.phase,t:sq.map(s=>Core.dot(s.pos,d)),stopped:sq.map(s=>s.emergencyStop!=null),ev:a.w.events.some(e=>/ハイパースペースから緊急停止/.test(e.text)&&/攻撃|隊|中隊|航空/.test(e.text))};})()`);
+  const sq=a.wing.raid?.squads.map(id=>a.w.squads.get(id))||[];return {phase:a.wing.raid?.phase,t:sq.map(s=>Core.dot(s.pos,d)),stopped:sq.map(s=>s.emergencyStop!=null),ev:a.w.events.some(e=>/ハイパースペースを緊急離脱し、急減速/.test(e.text)&&/攻撃|隊|中隊|航空/.test(e.text))};})()`);
  assert.equal(r.phase,'strike');assert.ok(r.t.length>0&&r.t.every(t=>Math.abs(t-2e6)<5000),'among that ship: '+r.t);assert.ok(r.stopped.every(Boolean));assert.ok(r.ev);
 });
 test('a raid coming in with nothing on its line drops out where it always did',()=>{

@@ -34,7 +34,7 @@
 - **`profileModelKey()` の中身**
   - `FLEET_PROFILE_VERSION`、`COST_MODEL.version`、費用の署名、`EXAMPLE_PROFILE_VERSION`
   - ほかの計算方式の版番号（運動抵抗、兵装、亜光速、機関、配置、トレンチ、表面）
-  - 部品表（PARTS、FITS）、艦載機の価格カタログ、Rts の艦載機の射撃率のハッシュ
+  - 部品表（PARTS、FITS）、艦載機の価格カタログ、Rts の艦載機の射撃率のハッシュ（2026-12-27 から、数値は先頭の 30 ビットだけを使う。[model-key-engines-2026-12-27.md](model-key-engines-2026-12-27.md)）
 - 参照データのハッシュが無い環境（inline エンジンなど）や、キーが作れない場合は、派生データのキャッシュを使わない。
 
 ## 計算方式を変えたとき（版番号）

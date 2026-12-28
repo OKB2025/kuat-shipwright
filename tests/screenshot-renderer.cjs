@@ -63,7 +63,7 @@ for(const kind of ['webgl','compat']){
   }
  });
  test(`${kind}: capture rejects missing frame or 2D context without changing the current image`,()=>{
-  const {r,state}=setup(kind);assert.throws(()=>r.capture(),/まだありません/);assert.equal(Object.hasOwn(r,'_captureSize'),false);
+  const {r,state}=setup(kind);assert.throws(()=>r.capture(),/まだ3D画面が表示されていません/);assert.equal(Object.hasOwn(r,'_captureSize'),false);
   r.draw({noStars:true});const original=originalState(r);state.no2d=true;assert.throws(()=>r.capture(),/作成できません/);restored(r,original);
   r.disposed=true;assert.throws(()=>r.capture(),/利用できません/);
  });

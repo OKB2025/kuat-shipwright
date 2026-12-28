@@ -98,7 +98,7 @@ test('a saved placement that clipped or packed a tank is kept as a direct placem
 
 test('the new wording has English',()=>{
  const g={};require('node:vm').runInNewContext(require('node:fs').readFileSync(path.join(root,'js/lang-en.js'),'utf8'),{window:g,globalThis:g});const E=g.KS_EN,has=k=>Object.hasOwn(E.messages||{},k)||Object.hasOwn(E.terms||{},k);
- for(const k of ['圧縮率','船体で切り取らない','貯蔵庫の圧縮保持電力','上限を超える圧縮率→上限の圧縮率'/* 2026-12-09 #98 reworded */,C.PARTS.fuel.desc,'船体・構造物からはみ出しています。ハイパーマター貯蔵庫は切り取られません。船内に収まる位置・大きさにしてください'])assert.ok(has(k),k);
+ for(const k of ['圧縮率','船体で切り取らない','貯蔵庫の圧縮保持電力','上限を超える圧縮率→上限の圧縮率'/* 2026-12-09 #98 reworded */,C.partDescription('fuel')/* 2026-12-27 what the screen shows (PART_TEXTS) */,'船体・構造物からはみ出しています。ハイパーマター貯蔵庫は切り取られません。船内に収まる位置・大きさにしてください'])assert.ok(has(k),k);
 });
 
 // Regression review 2026-12-08: a tank placed in the editor has no capsule mark until it is serialized, and the editor's history (snap,

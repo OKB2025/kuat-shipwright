@@ -133,8 +133,8 @@ test('every text of the map and its list reads in English, and every state of a 
  for (const w of Object.values(words)) for (const n of ['144 名', '4 両', '9 部隊を選択中']) english(`${n} · ${w}`);
  const b = regiment();for (const g of G.groups(b, 0)) { english(g.name);english(`${g.reg} · ${g.units.length} 部隊`);for (const u of g.units) english(run(`gdShortName`)(u)); }
  for (const f of Object.values(G.FORMS)) english(f);
- const said = [...app.slice(from, to).matchAll(/T\((['`])((?:(?!\1).)*(?:大隊|手前まで|届いて)(?:(?!\1).)*)\1\)/g)].map(m => m[2].replace(/\$\{[^}]*\}/g, '3'));assert.ok(said.length >= 5, `${said}`);
- for (const s of ['等高線 25 m', '縦向き', '横向き', '付ける大隊', '隊形', '防御陣地', '守備隊', '守備隊（目標B）', 'その他の部隊', ...said]) english(s);
+ const said = [...app.slice(from, to).matchAll(/T\((['`])((?:(?!\1).)*(?:大隊|配属先|手前まで|届いて)(?:(?!\1).)*)\1\)/g)].map(m => m[2].replace(/\$\{[^}]*\}/g, '3'));assert.ok(said.length >= 5, `${said}`);// 2026-12-28 配属先: the proofread word for the battalion a platoon is put under (#337)
+ for (const s of ['等高線 25 m', '縦向き', '横向き', '配属先', '隊形', '防御陣地', '守備隊', '守備隊（目標B）', 'その他の部隊', ...said]) english(s);
 });
 test('a phone held upright has the ground battle upright, unless its player turned it', () => {
  run('gdTurn()');assert.ok(body.has('gnd-up'));run('gdTurn(true)');assert.ok(!body.has('gnd-up'));run('gdTurn()');assert.ok(!body.has('gnd-up'), 'kept');run('gdTurn(false)');assert.ok(body.has('gnd-up'));
