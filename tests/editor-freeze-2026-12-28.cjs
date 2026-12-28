@@ -72,7 +72,7 @@ test('元に戻す shows the kept results and asks the engine for no figures; th
  ship.parts=[{id:1,k:'a',_clip:{n:2}}];S={mass:2};meshStore.geos={hull:{m:2},fits:{m:3}};eng.gen=6;const ok=showKept(keptResults.get('A'));`);
  assert.equal(run('ok'),true);assert.equal(run('ship.parts[0]===part&&part._clip===clip'),true,'the very item its caches speak of');assert.equal(run('S.mass'),1);assert.equal(run('meshStore.geos.fits'),undefined);assert.deepEqual(JSON.parse(run('JSON.stringify([eng.geoGen,eng.adoptedGen,eng.statsGen,eng.settledGen,finished])')),[6,6,6,6,1]);
  assert.equal(run('eng.statsGen=5,resultsNow().S'),null,'figures that are still coming are not kept as those of the design');assert.equal(run('eng.geoGen=5,resultsNow()'),null);
- assert.match(app,/if \(eng\.settledGen === eng\.gen\) msg\.stats = false;/);
+ assert.match(app,/if \(eng\.settledGen === eng\.gen\) Object\.assign\(msg, \{stats: false,/);
  run(`eng.geoGen=6;for(let i=0;i<30;i++)keepResults('s'+i,{bytes:10e6});`);assert.ok(run('keptResults.size')<=10);assert.equal(run("keptResults.has('s29')"),true);assert.equal(run("keptResults.has('A')"),false);
 });
 

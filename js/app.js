@@ -2758,7 +2758,7 @@ function prepareDeferredDraft() {
 }
 function snap(portable=false) {
   if (!ship.saveId) ship.saveId = newSaveId();
-  const plain=portable&&typeof designUISavesPlain==='function'&&designUISavesPlain();/* 2026-12-28 written once, not written, read and written again */
+  const plain=portable&&typeof designUISavedDesign==='function'&&designUISavedDesign('plain')===true;/* 2026-12-28 written once, not written, read and written again */
   if(portable&&!plain)return JSON.stringify({...typeof designUISavedDesign==='function'?designUISavedDesign():C.serialize(ship),_historySaveId:ship.saveId});
   // History is the same public authoring state sent to the worker. Restoring
   // it uses the normal loader; pending exports keep this editable source too.
@@ -5528,9 +5528,7 @@ const designUI={space:'exterior',category:'structure',drawer:false,details:false
 const DESIGN_MODE_NAMES={horizontal:'水平配置',vertical:'垂直配置',surface:'面配置',clip:'構造物範囲での切り取り','preserve-volume':'容積を保って配置',direct:'通常配置'};
 function designUIEditSession(){const q=designUI.editSession;return q?.source===ship?q:null;}
 function designUIEditDirty(){const q=designUIEditSession();return !!q&&snap()!==q.before;}
-function designUIFiguresAway(){return !!(typeof S!=='undefined'&&!S||C.placementDraftStatus?.(ship)?.ready===false||typeof eng!=='undefined'&&(eng.adoptedGen<eng.gen||eng.statsGen<eng.gen));}
-function designUISavesPlain(){if(typeof shpSettle==='function')shpSettle();return !designUIEditSession()&&designUIFiguresAway();}
-function designUISavedDesign(){if(typeof shpSettle==='function')shpSettle();const q=designUIEditSession();if(q)return structuredClone(q.design);if(designUIFiguresAway())return JSON.parse(JSON.stringify({...ship,...(ship.surfaces?{surfaces:{...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??(ship.surfaces.armorOnly===1?undefined/* as engineShipState */:ship.armor?.hull??0)}}:{}),format:'starship-yard',v:3,saveId:undefined},(key,value)=>key.startsWith('_')?undefined:value));return C.serialize(ship);}
+function designUISavedDesign(ask){if(typeof shpSettle==='function')shpSettle();const q=designUIEditSession(),away=!!(typeof S!=='undefined'&&!S||C.placementDraftStatus?.(ship)?.ready===false||typeof eng!=='undefined'&&(eng.adoptedGen<eng.gen||eng.statsGen<eng.gen));if(ask==='plain')return !q&&away;/* the design as it stands, nothing worked out of it (snap) */if(q)return structuredClone(q.design);if(away)return JSON.parse(JSON.stringify({...ship,...(ship.surfaces?{surfaces:{...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??(ship.surfaces.armorOnly===1?undefined/* as engineShipState */:ship.armor?.hull??0)}}:{}),format:'starship-yard',v:3,saveId:undefined},(key,value)=>key.startsWith('_')?undefined:value));return C.serialize(ship);}
 function designUIEditBegin(){
  if(designUI.editRestoring||designUIEditSession()||!designUI.drawer||designUI.details||designUI.context==='battery'/* a battery is applied on its own through the Worker (batterySubmit) */||st.tab!=='edit'&&!designUI.context||designUI.layout&&designUI.layout!=='edit'||!st.sel||!designEntityEditable(st.sel.list,selItem()))return;
  const design=structuredClone(designUISavedDesign()),before=snap();designUI.editSession={source:ship,before,design,length:autosaveShipLength(),selected:{...st.sel},initialSelected:{...st.sel},undo:undoStack.slice(),redo:redoStack.slice()};
