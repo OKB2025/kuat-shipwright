@@ -16841,7 +16841,7 @@ function voyDoctrineRows(kind) {
  return Object.entries(R.VEHICLES).filter(([k]) => k.startsWith('dv_')).map(([, v]) => ({key: v.ref, name: voyShort(v.name), faction: v.side, len: v.dims?.[0] || 0, doctrine: voyDoctrineOf(v.ref)}));
 }
 function voyDoctrineHTML() {
- const D = voy.doc || (voy.doc = {kind: 'fleet', key: null}), rows = D.kind === 'fleet' ? [] : voyDoctrineRows(D.kind), by = {};for (const r of rows) (by[r.faction] || (by[r.faction] = [])).push(r);
+ const D = voy.doc || (voy.doc = {kind: 'ship', key: null}), rows = D.kind === 'fleet' ? [] : voyDoctrineRows(D.kind), by = {};for (const r of rows) (by[r.faction] || (by[r.faction] = [])).push(r);
  const order = [...Object.keys(R.FACTIONS), 'any', 'neutral'].filter(f => by[f]);for (const f of Object.keys(by)) if (!order.includes(f)) order.push(f);
  return `<section class="voy-card voy-wide"><h3>ドクトリン</h3><p class="note">${D.kind === 'fleet' ? '艦隊の戦い方を自分で決めます。副官の割り振りと、戦闘中に出るカードがこれに従います。艦の扱いは「艦艇」の欄で決めた通りです。' : `設計ごとに、型と使い方を自分で決めます。お任せ編成とAIはここで選んだ通りにその設計を扱います。性能と価格は変わりません。戦闘中は、自動交戦の任務群とAIの艦隊が従い、自分で出した命令が優先されます。`}</p>
   <div class="seg" role="group" aria-label="兵器の種類">${[['fleet', '艦隊'], ['ship', '艦艇'], ['craft', '航空機'], ['vehicle', '地上兵器']].map(([k, n]) => `<button type="button" data-voy="dockind:${k}" aria-pressed="${D.kind === k}">${n}</button>`).join('')}</div>
@@ -16869,12 +16869,43 @@ async function voyDoctrineSet(key, next) {
  voy.docSave = (voy.docSave || Promise.resolve()).then(job).catch(e => toast('設計に書き込めませんでした：' + esc(e?.message || '')));await voy.docSave;
 }
 function voyDoctrineClick(d) {
- const D = voy.doc || (voy.doc = {kind: 'fleet', key: null});if (fleetDocClick(d)) return true;
+ const D = voy.doc || (voy.doc = {kind: 'ship', key: null});if (fleetDocClick(d)) return true;
  if (d.voy?.startsWith('dockind:')) { D.kind = d.voy.slice(8);D.key = null;voyRenderSetup();return true; }
  if (d.voy?.startsWith('docpick:')) { const k = d.voy.slice(8);D.key = D.key === k ? null : k;voyRenderSetup();return true; }
  if (d.voy === 'docreset' && D.key) { voyDoctrineSet(D.key, undefined);voyRenderSetup();return true; }
  if (d.docset && d.dock && D.key) { const r = voyDoctrineRows(D.kind).find(x => x.key === D.key);if (r) { voyDoctrineSet(D.key, doctrineToggle(r.doctrine, d.docset, d.dock));voyRenderSetup(); }return true; }
  return false;
+}
+// 2026-12-28 The 艦隊 column: how the player's fleets fight (docs/fleet-missions-2026-12-28.md): the staff deals out the missions by it, and the action cards come in its order.
+const FLEETDOC_KEY = 'yard.fleetdoctrine.v1';
+// {list: [doctrines the player made], use: {faction: id}}. The four of the factions are there without being kept.
+function fleetDocStore() { if (voy.fdocs) return voy.fdocs;let o = {};try { o = JSON.parse(LS.get(FLEETDOC_KEY) || '{}') || {}; } catch (e) { /* unreadable: as if none was made */ }return voy.fdocs = {list: (Array.isArray(o.list) ? o.list : []).slice(0, 24).filter(d => d && typeof d.id === 'string').map(d => R.cleanFleetDoctrine(d)), use: o.use && typeof o.use === 'object' ? {...o.use} : {}}; }
+function fleetDocSave() { if (!LS.set(FLEETDOC_KEY, JSON.stringify(fleetDocStore()))) toast('このブラウザでは保存できません。閉じるまでは選んだ通りに戦います'); }
+const fleetDocPresets = () => ['empire', 'republic', 'cis', 'rebel'].map(f => ({...R.cleanFleetDoctrine(null, f), id: 'std:' + f, faction: f}));
+const fleetDocFind = id => fleetDocStore().list.find(d => d.id === id) || fleetDocPresets().find(d => d.id === id) || null;
+// The doctrine a faction's fleet of the player fights by: the one he chose for it, else the faction's own.
+const fleetDocOf = f => fleetDocFind(fleetDocStore().use[f]) || R.cleanFleetDoctrine(null, f);
+const FO_PICKS = [['reach', '間合い'], ['lead', '主役'], ['loss', '損害'], ['reserve', '予備'], ['chase', '逃げる敵'], ['scout', '索敵']];
+const fleetDocPicksHTML = (d, attr) => FO_PICKS.map(([k, n]) => `<div class="fd-row"><b>${n}</b><div class="dk-seg" role="group" aria-label="${n}">${Object.entries(R.DOCTRINE_PICKS[k]).map(([v, t]) => `<button type="button" class="dk-w" ${attr}="fd:${k}:${v}" aria-pressed="${String(d[k]) === v}">${t}</button>`).join('')}</div></div>`).join('');
+// The 艦隊 column of the ドクトリン screen.
+function fleetDocHTML() {
+ const S0 = fleetDocStore(), D = voy.doc, own = voy.setup?.own || 'empire', used = fleetDocOf(own), all = [...fleetDocPresets(), ...S0.list], d = fleetDocFind(D.fleet) || used, mine = S0.list.includes(d), state = k => d.never.includes(k) ? 'never' : d.first.includes(k) ? 'first' : 'plain';
+ return `<section class="voy-card voy-wide fd"><div class="fd-list" role="group" aria-label="艦隊のドクトリン">${all.map(x => `<button type="button" class="dk-w" data-voy="fdpick:${esc(x.id)}" aria-pressed="${x.id === d.id}"><b${S0.list.includes(x) ? ' data-l10n-skip' : ''}>${esc(x.name)}</b><small>${x.faction ? esc(voyFacName(x.faction)) : '自作'}${x.id === used.id || !used.id && x.faction === own ? ' · 使用中' : ''}</small></button>`).join('')}<button type="button" class="dk-w" data-voy="fdnew">＋ 作る</button></div>
+ <div class="fd-body"><div class="fd-top">${mine ? `<input class="ob-name" data-fdname value="${esc(d.name)}" maxlength="24" aria-label="ドクトリンの名前" data-l10n-skip>` : `<b>${esc(d.name)}</b><small>選び直すと、自作として写しができます</small>`}<button type="button" class="btn sm" data-voy="fduse:${esc(d.id)}"${d.id === used.id ? ' disabled' : ''}>${esc(voyFacName(own))}で使う</button>${mine ? '<button type="button" class="btn sm ghost" data-voy="fddel">消す</button>' : ''}</div>${fleetDocPicksHTML(d, 'data-voy')}
+ <p class="vs-sub">カード（押すたびに、ふつう、先に出す、出さないに変わります。先に出すのは5枚まで）</p><div class="fd-cards">${Object.entries(R.ACTION_CARDS).map(([k, K]) => `<button type="button" class="dk-w fd-${state(k)}" data-voy="fdcard:${k}" aria-label="${K.name}：${{never: '出さない', first: '先に出す', plain: 'ふつう'}[state(k)]}"><b>${state(k) === 'first' ? (d.first.indexOf(k) + 1) + ' ' : ''}${K.name}</b><small>${K.does}</small></button>`).join('')}</div></div></section>`;
+}
+// A change to one of the factions' own makes a copy of the player's.
+function fleetDocEdit(f) { const S0 = fleetDocStore(), own = voy.setup?.own || 'empire';let d = fleetDocFind(voy.doc.fleet) || fleetDocOf(own);if (!S0.list.includes(d)) { if (S0.list.length >= 24) { toast('自作は24個までです'); return; }d = {...R.cleanFleetDoctrine(d, d.faction || own), id: 'my' + Date.now().toString(36), name: `${d.name}（自作）`.slice(0, 24)};S0.list.push(d); }f(d);Object.assign(d, R.cleanFleetDoctrine(d));voy.doc.fleet = d.id;fleetDocSave(); }
+function fleetDocPick(d, s) { const [, k, v] = s.split(':');d[k] = k === 'reserve' ? +v : v; }
+function fleetDocClick(d) {
+ const v = d.voy || '', S0 = fleetDocStore(), own = voy.setup?.own || 'empire';if (!/^fd/.test(v)) return false;
+ if (v.startsWith('fdpick:')) voy.doc.fleet = v.slice(7);
+ else if (v === 'fdnew') { voy.doc.fleet = null;fleetDocEdit(x => { x.name = `自作 ${S0.list.length}`; }); }
+ else if (v.startsWith('fduse:')) { S0.use[own] = v.slice(6);fleetDocSave();toast('この陣営の艦隊で使います'); }
+ else if (v === 'fddel') { const i = S0.list.findIndex(x => x.id === voy.doc.fleet);if (i >= 0) { const id = S0.list[i].id;S0.list.splice(i, 1);for (const k of Object.keys(S0.use)) if (S0.use[k] === id) delete S0.use[k];voy.doc.fleet = null;fleetDocSave(); } }
+ else if (v.startsWith('fdcard:')) { const k = v.slice(7);fleetDocEdit(x => { if (x.never.includes(k)) x.never = x.never.filter(q => q !== k);else if (x.first.includes(k)) { x.first = x.first.filter(q => q !== k);x.never = [...x.never, k]; } else if (x.first.length < 5) x.first = [...x.first, k];else x.never = [...x.never, k]; }); }
+ else if (v.startsWith('fd:')) fleetDocEdit(x => fleetDocPick(x, v));
+ voyRenderSetup();return true;
 }
 // Where お任せ編成 puts a design whose use the player chose: 'line', 'escort', 'aux' (トランスポート, サポート: not among the fighting ships); null where nothing was, or for a bundled class as it comes (VOY_FLEET_DOCTRINE knows those).
 function voyDoctrinePlace(d) {
@@ -20008,41 +20039,11 @@ function foGroupCmdHTML(g) {
 // The eight actions, and how they are to be done.
 function foActPopHTML(g, head) {
  const o = deck.act ||= {reach: 'best', limit: 'half', start: 'now'}, q = foGroup(g.id), seg = (k, l) => `<div class="dk-seg" role="group">${Object.entries(l).map(([v, n]) => `<button type="button" class="dk-w" data-deck="aset:${k}:${v}" aria-pressed="${o[k] === v}">${n}</button>`).join('')}</div>`;
- return head(`${esc(g.name)}の任務`) + `<div class="dk-pbody"><div class="dk-acts">${Object.entries(R.MISSIONS).filter(([k]) => k !== 'land').map(([k, M]) => { const why = k === 'ward' ? null : R.missionBar(voy.w, g, k);return `<button type="button" class="dk-act" data-deck="do:${k}" aria-pressed="${q?.act === k}"${why ? ` disabled title="${esc(why)}"` : ''}>${deckIcon(FO_ICON[k])}<b>${M.name}</b><small>${M.line}</small></button>`; }).join('')}</div>${seg('reach', {best: '効く所で撃つ', edge: '届く端から撃つ'})}${seg('limit', FO_LIMIT)}${seg('start', {now: 'すぐ始める', hand: '合図で始める'})}</div>`;
+ return head(`${esc(g.name)}の任務`) + `<div class="dk-pbody"><div class="dk-acts">${Object.entries(R.MISSIONS).filter(([k]) => k !== 'land').map(([k, M]) => { const why = k === 'ward' ? null : R.missionBar(voy.w, g, k);return `<button type="button" class="dk-act" data-deck="do:${k}" aria-pressed="${q?.act === k}"${why ? ` disabled title="${esc(why)}"` : ''}>${deckIcon(FO_ICON[k])}<b>${M.name}</b><small>${M.line}</small></button>`; }).join('')}</div>${seg('limit', FO_LIMIT)}<div class="dk-two">${seg('reach', {best: '効く所で撃つ', edge: '届く端から撃つ'})}${seg('start', {now: 'すぐ始める', hand: '合図で始める'})}</div></div>`;
 }
 function foDo(g, k, to = null) { const o = deck.act || {reach: 'best', limit: 'half', start: 'now'}, r = R.setAct(voy.w, 0, g.id, {kind: k, to, reach: o.reach, limit: o.limit, start: {on: o.start}});foStale();toast(r.ok ? `${esc(g.name)}：${R.MISSIONS[k].name}${to ? '（' + esc(foTarget(to)) + '）' : ''}` : esc(r.why));return r.ok; }
-// ---- the fleet's doctrine ----
-const FLEETDOC_KEY = 'yard.fleetdoctrine.v1';
-// {list: [doctrines the player made], use: {faction: id}}. The four of the factions are there without being kept.
-function fleetDocStore() { if (voy.fdocs) return voy.fdocs;let o = {};try { o = JSON.parse(LS.get(FLEETDOC_KEY) || '{}') || {}; } catch (e) { /* unreadable: as if none was made */ }return voy.fdocs = {list: (Array.isArray(o.list) ? o.list : []).slice(0, 24).filter(d => d && typeof d.id === 'string').map(d => R.cleanFleetDoctrine(d)), use: o.use && typeof o.use === 'object' ? {...o.use} : {}}; }
-function fleetDocSave() { if (!LS.set(FLEETDOC_KEY, JSON.stringify(fleetDocStore()))) toast('このブラウザでは保存できません。閉じるまでは選んだ通りに戦います'); }
-const fleetDocPresets = () => ['empire', 'republic', 'cis', 'rebel'].map(f => ({...R.cleanFleetDoctrine(null, f), id: 'std:' + f, faction: f}));
-const fleetDocFind = id => fleetDocStore().list.find(d => d.id === id) || fleetDocPresets().find(d => d.id === id) || null;
-// The doctrine a faction's fleet of the player fights by: the one he chose for it, else the faction's own.
-const fleetDocOf = f => fleetDocFind(fleetDocStore().use[f]) || R.cleanFleetDoctrine(null, f);
-const FO_PICKS = [['reach', '間合い'], ['lead', '主役'], ['loss', '損害'], ['reserve', '予備'], ['chase', '逃げる敵'], ['scout', '索敵']];
-const fleetDocPicksHTML = (d, attr) => FO_PICKS.map(([k, n]) => `<div class="fd-row"><b>${n}</b><div class="dk-seg" role="group" aria-label="${n}">${Object.entries(R.DOCTRINE_PICKS[k]).map(([v, t]) => `<button type="button" class="dk-w" ${attr}="fd:${k}:${v}" aria-pressed="${String(d[k]) === v}">${t}</button>`).join('')}</div></div>`).join('');
+// ---- the fleet's doctrine, for this battle alone ----
 function foDocPopHTML(head) { const d = foInfo().doctrine;return head('艦隊のドクトリン') + `<div class="dk-pbody"><div class="dk-seg fd-pick" role="group" aria-label="ドクトリンを選ぶ">${[...fleetDocPresets(), ...fleetDocStore().list].map(x => `<button type="button" class="dk-w" data-deck="fduse:${esc(x.id)}" aria-pressed="${x.name === d.name}">${esc(x.name)}</button>`).join('')}</div>${fleetDocPicksHTML(d, 'data-deck')}<p class="note">この戦いだけに効きます。カードの順と、いつもの選び方は、出撃準備のドクトリンの画面で決めます。</p></div>`; }
-// The 艦隊 column of the ドクトリン screen.
-function fleetDocHTML() {
- const S0 = fleetDocStore(), D = voy.doc, own = voy.setup?.own || 'empire', used = fleetDocOf(own), all = [...fleetDocPresets(), ...S0.list], d = fleetDocFind(D.fleet) || used, mine = S0.list.includes(d), state = k => d.never.includes(k) ? 'never' : d.first.includes(k) ? 'first' : 'plain';
- return `<section class="voy-card voy-wide fd"><div class="fd-list" role="group" aria-label="艦隊のドクトリン">${all.map(x => `<button type="button" class="dk-w" data-voy="fdpick:${esc(x.id)}" aria-pressed="${x.id === d.id}"><b${S0.list.includes(x) ? ' data-l10n-skip' : ''}>${esc(x.name)}</b><small>${x.faction ? esc(voyFacName(x.faction)) : '自作'}${x.id === used.id || !used.id && x.faction === own ? ' · 使用中' : ''}</small></button>`).join('')}<button type="button" class="dk-w" data-voy="fdnew">＋ 作る</button></div>
- <div class="fd-body"><div class="fd-top">${mine ? `<input class="ob-name" data-fdname value="${esc(d.name)}" maxlength="24" aria-label="ドクトリンの名前" data-l10n-skip>` : `<b>${esc(d.name)}</b><small>選び直すと、自作として写しができます</small>`}<button type="button" class="btn sm" data-voy="fduse:${esc(d.id)}"${d.id === used.id ? ' disabled' : ''}>${esc(voyFacName(own))}で使う</button>${mine ? '<button type="button" class="btn sm ghost" data-voy="fddel">消す</button>' : ''}</div>${fleetDocPicksHTML(d, 'data-voy')}
- <p class="vs-sub">カード（押すたびに、ふつう、先に出す、出さないに変わります。先に出すのは5枚まで）</p><div class="fd-cards">${Object.entries(R.ACTION_CARDS).map(([k, K]) => `<button type="button" class="dk-w fd-${state(k)}" data-voy="fdcard:${k}" aria-label="${K.name}：${{never: '出さない', first: '先に出す', plain: 'ふつう'}[state(k)]}"><b>${state(k) === 'first' ? (d.first.indexOf(k) + 1) + ' ' : ''}${K.name}</b><small>${K.does}</small></button>`).join('')}</div></div></section>`;
-}
-// A change to one of the factions' own makes a copy of the player's.
-function fleetDocEdit(f) { const S0 = fleetDocStore(), own = voy.setup?.own || 'empire';let d = fleetDocFind(voy.doc.fleet) || fleetDocOf(own);if (!S0.list.includes(d)) { if (S0.list.length >= 24) { toast('自作は24個までです'); return; }d = {...R.cleanFleetDoctrine(d, d.faction || own), id: 'my' + Date.now().toString(36), name: `${d.name}（自作）`.slice(0, 24)};S0.list.push(d); }f(d);Object.assign(d, R.cleanFleetDoctrine(d));voy.doc.fleet = d.id;fleetDocSave(); }
-function fleetDocPick(d, s) { const [, k, v] = s.split(':');d[k] = k === 'reserve' ? +v : v; }
-function fleetDocClick(d) {
- const v = d.voy || '', S0 = fleetDocStore(), own = voy.setup?.own || 'empire';if (!/^fd/.test(v)) return false;
- if (v.startsWith('fdpick:')) voy.doc.fleet = v.slice(7);
- else if (v === 'fdnew') { voy.doc.fleet = null;fleetDocEdit(x => { x.name = `自作 ${S0.list.length}`; }); }
- else if (v.startsWith('fduse:')) { S0.use[own] = v.slice(6);fleetDocSave();toast('この陣営の艦隊で使います'); }
- else if (v === 'fddel') { const i = S0.list.findIndex(x => x.id === voy.doc.fleet);if (i >= 0) { const id = S0.list[i].id;S0.list.splice(i, 1);for (const k of Object.keys(S0.use)) if (S0.use[k] === id) delete S0.use[k];voy.doc.fleet = null;fleetDocSave(); } }
- else if (v.startsWith('fdcard:')) { const k = v.slice(7);fleetDocEdit(x => { if (x.never.includes(k)) x.never = x.never.filter(q => q !== k);else if (x.first.includes(k)) { x.first = x.first.filter(q => q !== k);x.never = [...x.never, k]; } else if (x.first.length < 5) x.first = [...x.first, k];else x.never = [...x.never, k]; }); }
- else if (v.startsWith('fd:')) fleetDocEdit(x => fleetDocPick(x, v));
- voyRenderSetup();return true;
-}
 // ---- the presses ----
 function foPress(c) {
  const w = voy.w, s = voyTacSel(), g = s.kind === 'tg' ? s.g : null, done = () => { foStale();return true; };
