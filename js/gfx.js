@@ -1418,6 +1418,50 @@ vec4 ring(vec3 rp,float dist){
  vec3 metal=mix(vec3(0.42,0.44,0.47),vec3(0.62,0.62,0.6),step(0.5,h3(vec3(floor(ang*720.0/6.2831853),floor(u*6.0),3.0))));
  float dots=step(0.93,h3(vec3(floor(ang*9000.0/6.2831853),floor(u*30.0),1.0)))*track*(1.0-smoothstep(segL*0.01,segL*0.05,foot))+track*0.06;
  return vec4(metal*lit*uSunCol+vec3(1.0,0.82,0.55)*dots*(shadow?1.0:0.35),a);}
+// 2026-12-28 (user「惑星の外観とバイオームを連動させて」; docs/planet-biomes-2026-12-28.md) The picture of a world that has a map (Core World): the same sums as World.feel and World.near, pixel by pixel, so what is seen from orbit is the country one comes down in (landAt). uWs: the level of the sea, the size of
+// the continents, how cold the poles are, from where on a city stands; uWo: where in the noise it lies; uWz: the warmth, wet and ruggedness of each country and its bias; uWa, uWb, uWr: its two colours and its rock, and in w whether lava flows, craters lie, plants shine there; uWc: cloud, the sea (0 water, 1 ice, 2 lava), the lamps of its cities, whether they are Kuat's; uWh: the colour of its clouds.
+#if PK==10
+uniform vec4 uWs;uniform vec3 uWo[5];uniform vec4 uWz[6];uniform vec4 uWa[6];uniform vec4 uWb[6];uniform vec4 uWr[6];uniform vec4 uWc;uniform vec3 uWh;
+// (34 x + 1) x, what is left of it by 289: x is brought under 289 first, and a quotient that a 32-bit float rounds to the next whole number is put right after.
+vec4 pm(vec4 x){x-=289.0*step(288.5,x);x=(34.0*x+1.0)*x;x-=floor(x/289.0)*289.0;x-=289.0*step(288.5,x);return x+289.0*step(0.5,-x);}
+float w3(vec3 x){vec3 i=floor(x),f=x-i;f=f*f*(3.0-2.0*f);i-=floor((i+0.5)/289.0)*289.0;vec4 a=pm(vec4(i.x,i.x,i.x+1.0,i.x+1.0)),k=pm(a+vec4(i.y,i.y+1.0,i.y,i.y+1.0)),z=mix(pm(k+i.z),pm(k+i.z+1.0),f.z);vec2 y=mix(z.xz,z.yw,f.y);return mix(y.x,y.y,f.x)/288.0;}
+// Each octave twice as fine as the one before and turned, so that the squares of the noise do not show.
+vec3 turn(vec3 x){return vec3(2.0*x.x-x.y+2.0*x.z,2.0*x.x+2.0*x.y-x.z,2.0*x.y+2.0*x.z-x.x)*(2.0/3.0)+vec3(17.0,31.0,53.0);}
+// Octaves finer than the picture count as their mean.
+float ws(vec3 x,int c,float foot,float f){float s=0.0,a=0.5;for(int i=0;i<4;i++){if(i>=c)break;float k=smoothstep(0.35,1.0,foot*f);s+=a*(k<1.0?mix(w3(x),0.5,k):0.5);x=turn(x);a*=0.5;f*=2.0;}return s;}
+vec3 world(vec3 n,float foot,float sun,float day,float night,vec3 rd){
+ float fr=foot/uR,lat=dot(n,uAxis),e0=0.0,e1=0.0,a=0.5,f=uWs.y;vec3 x=n*f+uWo[0];
+ for(int i=0;i<9;i++){float k=smoothstep(0.35,1.0,fr*f),v=(k<1.0?mix(w3(x),0.5,k):0.5);if(i<5)e0+=a*v;else e1+=a*(v-0.5);x=turn(x);a*=0.5;f*=2.0;}
+ float e=e0+e1-uWs.x,up=max(0.0,e0-max(uWs.x,0.3)),t=1.0-lat*lat*uWs.z+(ws(n*2.3+uWo[1],3,fr,2.3)-0.4375)*0.45-up*0.4+e1*2.0,m=0.5+(ws(n*2.9+uWo[2],4,fr,2.9)-0.46875)*2.2+e1*5.0,r=0.5+(ws(n*6.1+uWo[3],4,fr,6.1)-0.46875)*2.4-e1*5.0;
+ float d[6];float q=1e9,all=0.0;for(int i=0;i<6;i++){vec4 z=uWz[i];vec3 o=vec3(t,m,r)-z.xyz;d[i]=dot(o*o,vec3(1.6,1.0,0.8))-z.w;q=min(q,d[i]);}
+ vec4 ca=vec4(0.0),cb=ca,cr=ca;for(int i=0;i<6;i++){float w=max(0.0,1.0-(d[i]-q)/0.10);w*=w;all+=w;ca+=uWa[i]*w;cb+=uWb[i]*w;cr+=uWr[i]*w;}ca/=all;cb/=all;cr/=all;
+ float land=smoothstep(-0.0015,0.0015+fr*0.3,e),mott=fbm(n*21.0+uWo[4]),fine=mix(vn(n*170.0),0.5,smoothstep(0.0015,0.004,fr))*0.55+mix(vn(n*520.0+vec3(5.0)),0.5,smoothstep(0.0005,0.0014,fr))*0.45;
+ vec3 rq=n*52.0+uWo[3]+0.9*(vec3(mott,fine,e*9.0)-0.5);float ridge=1.0-abs((vn(rq)*0.6+mix(vn(rq*2.7),0.5,smoothstep(0.0018,0.005,fr))*0.4)*2.4-1.2);ridge=mix(clamp(ridge,0.0,1.0),0.6,smoothstep(0.005,0.013,fr));float high=smoothstep(0.70,1.20,r+0.22*ridge);
+ vec3 g=mix(ca.rgb,cb.rgb,smoothstep(0.34,0.66,mott))*(0.72+0.42*fine);g=mix(g,cr.rgb*(0.55+0.85*ridge),high*0.75);
+ // Snow on what is high and cold, dunes as a grain, craters, cracks in the ice.
+ if(uWs.x>0.0&&uWc.y<1.5)g=mix(g,vec3(0.86,0.89,0.93),smoothstep(0.80,1.30,high*(0.45+0.55*ridge)+(0.55-t)*1.3)*smoothstep(0.80,0.50,t));
+ if(cb.a>0.01){vec3 p=n*16.0,c=fract(p)-0.5;float h=h3(floor(p)),l=length(c)*2.0,rim=step(0.62,h)*smoothstep(0.5,0.68,l)*(1.0-smoothstep(0.68,0.86,l));g*=1.0+cb.a*(0.4*rim-0.25*step(0.62,h)*(1.0-smoothstep(0.0,0.5,l)));}
+ if(uWc.y>0.5&&uWc.y<1.5)g=mix(g,vec3(0.34,0.46,0.6),(1.0-smoothstep(0.0,0.03,abs(fbm(n*14.0+uWo[2])-0.5)))*0.45*smoothstep(0.5,0.2,high));
+ float cv=uWs.w<9.0?0.62*w3(n*23.0+uWo[4])+0.38*w3(n*71.0+uWo[4]):0.0,town=uWs.w<9.0?smoothstep(uWs.w-0.03,uWs.w+0.03,cv)*land:0.0;
+ if(town>0.0)g=mix(g,mix(vec3(0.24,0.24,0.25),vec3(0.42,0.40,0.37),fine)*(0.8+0.4*vn(n*1300.0)),town*0.62);
+ vec3 sea=mix(vec3(0.012,0.045,0.12),vec3(0.03,0.11,0.22),clamp(0.5+e*4.0+0.4*mott,0.0,1.0));sea=mix(sea,vec3(0.07,0.30,0.36),smoothstep(-0.022,0.0,e)*0.75);
+ if(uWc.y>0.5)sea=uWc.y<1.5?vec3(0.40,0.60,0.72)*(0.8+0.4*mott):vec3(0.05,0.03,0.025);g=mix(sea,g,land);
+ float c0=0.74-0.36*uWc.x,cl=uWc.x>0.0?smoothstep(c0,c0+0.26,fbm(n*6.0+uWo[1])+0.25*fbm(n*22.0+uWo[2])):0.0;
+ vec3 refl=reflect(rd,n);float spec=pow(max(0.0,dot(refl,uSun)),40.0)*(1.0-land)*(1.0-cl)*(uWc.y>0.5?uWc.y<1.5?0.3:0.0:0.8);
+ vec3 lit=mix(g,uWh,cl*0.85)*(vec3(0.035)+uSunCol*(1.1*max(0.0,sun)))*day+uSunCol*vec3(1.0,0.95,0.85)*spec*day;
+ if(night>0.0){lit+=vec3(1.0,0.72,0.42)*town*smoothstep(0.45,0.8,vn(n*420.0))*(0.35+0.65*step(0.5,fine))*night*(1.0-0.7*cl)*uWc.z;if(cr.a>0.01)lit+=vec3(0.25,0.55,0.95)*cr.a*land*smoothstep(0.62,0.9,vn(n*300.0))*(1.0-cl)*night*0.6;
+  if(uWc.w>0.5)lit+=vec3(1.0,0.66,0.26)*kuatLamps(n,fr,smoothstep(0.0,0.02,e)*smoothstep(0.1,0.3,t))*night*(1.0-0.6*cl);}
+ if(ca.a>0.01||uWc.y>1.5){float flow=abs(fbm(n*9.0+uWo[2])-0.5),w=0.045,on=max(ca.a*land*(1.0-smoothstep(0.0,w,flow))*smoothstep(0.35,0.6,mott),(1.0-land)*(uWc.y>1.5?mix(0.25,1.0,smoothstep(0.45,0.62,fine*0.6+mott*0.5)):0.0));lit+=mix(vec3(1.0,0.22,0.03),vec3(1.0,0.72,0.2),1.0-smoothstep(0.0,w*0.5,flow))*on*(0.55+0.45*night)*(1.0-0.6*cl);}
+ return lit;}
+#endif
+// Where ships have burnt the ground from orbit (World.burntAt; planet.scars): uSc: where and how far (in radii), uSd: how deep, how hot it still is; uSa: the share of the whole globe that is molten, and how hot. The clouds over it are gone.
+#ifdef SCARS
+uniform vec4 uSc[SCARS];uniform vec2 uSd[SCARS];uniform vec2 uSa;
+vec3 scars(vec3 n,vec3 col,float sun,float day){float b=0.0,h=0.0,w=fbm(n*90.0),v=vn(n*700.0);
+ for(int i=0;i<SCARS;i++){vec4 s=uSc[i];if(s.w<=0.0)continue;float l=length(n-s.xyz)/s.w;if(l>1.3)continue;float k=uSd[i].x*(1.0-smoothstep(0.80,1.05,l+0.35*(w-0.47)));b=max(b,k);h=max(h,k*uSd[i].y*smoothstep(1.0,0.1,l));}
+ if(uSa.x>0.0){float k=smoothstep(1.0-uSa.x-0.03,1.0-uSa.x+0.03,clamp(0.5+(fbm(n*4.3+vec3(9.0))-0.47)*2.6,0.0,1.0));b=max(b,k);h=max(h,k*uSa.y);}
+ vec3 g=mix(vec3(0.035,0.031,0.03),vec3(0.13,0.11,0.10),w*0.6+v*0.4)*(vec3(0.03)+uSunCol*max(0.0,sun))*day;return mix(col,g+vec3(1.0,0.30,0.05)*h*smoothstep(0.35,0.70,w*0.7+v*0.4)*1.6,b);}
+#endif
 #ifdef PNEAR
 // 2026-12-27 What is seen of the world from low over it, through the mouth of a shield gate (drawPlanet, near): coasts, relief and small cloud a few kilometres across, which the globe's own pattern does not hold. Only in a picture with a planetary shield; gone where a pixel is as wide as they are.
 vec3 closeUp(vec3 n,vec3 col,float foot,float sun,float day){
@@ -1429,7 +1473,11 @@ vec3 closeUp(vec3 n,vec3 col,float foot,float sun,float day){
  float t=mix(0.27,0.60,smoothstep(0.42,0.80,vn(q*0.16+vec3(31.0)))),sea=smoothstep(t,t+0.012,land),shelf=1.0-smoothstep(t+0.01,t+0.09,land);g=mix(g,mix(vec3(0.020,0.155,0.280),vec3(0.07,0.40,0.42),shelf*shelf)*lit*(0.8+0.4*hill),sea);
 #endif
 #if PK!=5&&PK!=9
- vec3 c=q*1.15+w*2.3+vec3(21.0);float cl=0.5*vn(c)+0.27*vn(c*2.1+vec3(1.7))+0.15*vn(c*4.4+vec3(6.1))+0.08*vn(c*9.0);float e=mix(0.60,0.40,smoothstep(0.30,0.75,vn(q*0.21+w*0.5+vec3(17.0))));cl=smoothstep(e,e+0.22,cl);g=mix(g,vec3(1.30,1.36,1.42)*lit*(0.70+0.30*cl),cl*0.92);
+ vec3 c=q*1.15+w*2.3+vec3(21.0);float cl=0.5*vn(c)+0.27*vn(c*2.1+vec3(1.7))+0.15*vn(c*4.4+vec3(6.1))+0.08*vn(c*9.0);float e=mix(0.60,0.40,smoothstep(0.30,0.75,vn(q*0.21+w*0.5+vec3(17.0))));cl=smoothstep(e,e+0.22,cl);
+#if PK==10
+ cl*=smoothstep(0.02,0.3,uWc.x);
+#endif
+ g=mix(g,vec3(1.30,1.36,1.42)*lit*(0.70+0.30*cl),cl*0.92);
 #endif
  return mix(col,g,k);}
 #endif
@@ -1473,11 +1521,16 @@ void main(){
   vec3 col=forest(n,sun,day,rd);
 #elif PK==9
   vec3 col=lava(n,sun,day);
+#elif PK==10
+  vec3 col=world(n,foot,sun,day,night,rd);
 #else
   vec3 col=barren(n,sun);
 #endif
 #ifdef PNEAR
   col=closeUp(n,col,foot,sun,day);
+#endif
+#ifdef SCARS
+  col=scars(n,col,sun,day);
 #endif
   float haze=pow(1.0-view,3.0);
   vec3 air=mix(vec3(0.05,0.07,0.13),airCol()*uSunCol*0.95,day);col=mix(col,air,haze*0.75*airK());
@@ -1535,7 +1588,7 @@ const CITY_TOWERS = [
 // User 2026-12-25「クアットの造船リングや都市地形も」, with a picture of the planet: clusters of lamps, some of them round or six-cornered. ★ all sizes and shares.
 // In most of the fields of 26 km stands a town, where a place is found that is dry and gentle: its ground is levelled (landAt), a river that goes through it keeps its bed between embankments with no blocks near it, and on it stand the city's blocks and towers, lower and the higher towards its middle. Heights in a town are over its own ground (cityBase).
 // cityLand: 0 while the city's functions speak of a world that is all city, else the kind of world whose towns they speak of (cityWorld; the flight and the renderer say it before they ask).
-const TOWN = Object.freeze({cell: 26000, share: .8, least: 2300, most: 7400, rim: 1.3/* its levelled ground goes over into the land by here, in radii */, edge: 780/* m: no square's middle is nearer to the edge */, tries: 9, see: 30000}), towns = new Map(), townSquares = new Map(); let cityLand = 0;
+const TOWN = Object.freeze({cell: 26000, share: .8, least: 2300, most: 7400, rim: 1.3/* its levelled ground goes over into the land by here, in radii */, edge: 780/* m: no square's middle is nearer to the edge */, tries: 9, see: 30000}), townsKept = new Map(), squaresKept = new Map(); let cityLand = 0, towns = townsKept, townSquares = squaresKept/* of the land in use (landUse) */;
 function cityWorld(kind) { const k = LAND.kinds[kind]?.towns ? kind : 0; if (k !== cityLand) { cityLand = k; townSquares.clear(); } return kind === 0 || k > 0; }
 // The town of a field, or null.
 function townIn(kind, i, j) {
@@ -1924,6 +1977,7 @@ function landPits(u, v, cell, k) { const i = Math.floor(u / cell), j = Math.floo
 // The ground at u, v → its height; landAt.shore: how far the nearest river is (m, about); landAt.river: how far the middle of the river is, in half widths, signed (±99: far); landAt.water: the height of what flows or lies there. fine: the distance (m) between the points it is wanted for.
 // raw: as it was before a town was built there.
 function landAt(kind, u, v, fine = 6, raw = false) {
+  if (landS && landS.kind === kind) return landMapped(landS, u, v, fine, raw);
   const K = LAND.kinds[kind], town = K?.towns && !raw ? townAt(kind, u, v) : null; landAt.river = 99; landAt.water = 0; landAt.shore = 1e9; if (!K) return 0; if (town) { const s = landStep(town.r, town.r * TOWN.rim, Math.hypot(u - town.u, v - town.v)); const h = landAt(kind, u, v, fine, true), w = Math.abs(landAt.river), bed = town.level - (w < 1 ? 7 + 3 * (1 - w * w) : 7 * (1 - landStep(1, 1.5, w))); if (w < 99) landAt.water = town.level - 4 + (landAt.water - town.level + 4) * s; return bed + (h - bed) * s; }
   const x = u + 2600 * landNoise(u / 11000, v / 11000, 201), y = v + 2600 * landNoise(u / 11000, v / 11000, 202), cont = landSum(x, y, 74000, 4, 210, fine) * 1.45 - K.sea, coast = K.sea < -5 ? 1 : landStep(-.004, .13, cont), M = landStep(.62 - K.share, .98 - K.share, landSum(x, y, 43000, 3, 220, fine) + .5) * coast;
   const floor = K.sea < -5 ? (K.base || 0) + K.low * (.6 + landNoise(x / 60000, y / 60000, 230)) : cont < 0 ? cont * 420 : 2 + K.low * landStep(0, .5, cont) * 1.6; let up = K.hill * (.5 + landSum(x, y, 5200, 7, 240, fine, .35)) * coast;
@@ -1935,11 +1989,62 @@ function landAt(kind, u, v, fine = 6, raw = false) {
     landAt.river = Math.max(-99, Math.min(99, d / wide)); landAt.shore = Math.abs(d) - wide; if (cont > 0 || K.sea < -5) { const s = landStep(wide * .9, K.vale * (.6 + M), k), level = Math.max(.4, floor - 3); landAt.water = K.dry ? -1e4 : level; if (K.dry) landAt.river = Math.max(1.3, Math.abs(landAt.river)); h = floor + (up - 0) * (s ** 1.25) + (k < wide * 1.5 ? -4.5 * (1 - landStep(wide * .8, wide * 1.5, k)) : 0) * coast; if (k < wide && h > level - .5) h = level - .5; } else landAt.river = 99; }
   return h;
 }
+// ---------- The land of a world that has a map (2026-12-28, user「惑星の外観とバイオームを連動させて」; docs/planet-biomes-2026-12-28.md) ----------
+// The land in use: null, and a world goes by its kind alone (LAND.kinds), as before; else what landOf made: a planet's map (Core World), and how the plane u, v lies on its globe: at: {n: the direction of a place of it, a, b: the two ways there, u, v: the place, R: the planet's radius (m)}. Whoever asks for the ground says which land he means first
+// (landUse); landWith does one thing on another land and goes back. It keeps what was worked out for it: the squares of LAND_NODE m at whose corners the map is read, its towns, the ground felt.
+const LAND_NODE = 2048, LAND_ROW = 13, landRow = new Float64Array(LAND_ROW); let landS = null;
+function landOf(W, at) {
+  if (!W || !W.kind || !LAND.kinds[W.kind]) return null; const Z = W.zones, most = f => Math.max(...Z.map(z => f(z.land)));
+  return {W, kind: W.kind, at, nodes: new Map(), felt: new Map(), towns: new Map(), squares: new Map(), top: LAND_BASE + most(l => l.low * 1.7 + l.hill * 1.6 + l.high * 1.9 + (l.dunes || 0)) + (most(l => l.craters || 0) ? 700 : 0)};
+}
+function landUse(S) { if (S === landS) return; landS = S || null; towns = landS ? landS.towns : townsKept; townSquares = landS ? landS.squares : squaresKept; landFelt = landS ? landS.felt : feltKept; }
+function landWith(S, f) { const was = landS; landUse(S); try { return f(); } finally { landUse(was); } }
+// The direction from the planet's middle of a place of the plane: along the great circle that begins there the way it lies. And back.
+function landDir(S, u, v) { const q = S.at, x = u - q.u, y = v - q.v, l = Math.hypot(x, y); if (l < 1e-6) return q.n; const c = Math.cos(l / q.R), k = Math.sin(l / q.R) / l; return [0, 1, 2].map(i => q.n[i] * c + (q.a[i] * x + q.b[i] * y) * k); }
+function landPlace(S, n) { const q = S.at, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], x = dot(n, q.a), y = dot(n, q.b), l = Math.hypot(x, y), d = Math.atan2(l, dot(n, q.n)) * q.R; return l > 1e-12 ? [q.u + x / l * d, q.v + y / l * d] : [q.u, q.v]; }
+// What the map says at a corner: how far it lies over the sea (as the continents' noise of LAND.kinds counts it, −1 … 1), the ruggedness, and the relief of its countries, each by its part there.
+const LAND_BASE = 560/* m: craters reach that far down, and without a sea nothing goes below the radius */;
+function landNode(S, i, j) {
+  const key = (i + 4194304) * 8388608 + j + 4194304, was = S.nodes.get(key); if (was) return was; if (S.nodes.size > 40000) S.nodes.clear(); const W = S.W, q = World.feel(W, landDir(S, i * LAND_NODE, j * LAND_NODE)); World.near(W, q); const r = new Float64Array(LAND_ROW);
+  r[0] = W.wet ? Math.max(-1.2, Math.min(1.2, q.e * 9)) : 1; r[1] = Math.max(0, Math.min(1, q.r)); r[12] = q.t; W.zones.forEach((z, k) => { const w = q.w[k], l = z.land; if (!(w > 0)) return; r[2] += w * l.low; r[3] += w * l.hill; r[4] += w * l.high; r[5] += w * l.share; r[6] += w * l.wide; r[7] += w * l.vale; r[8] += w * (l.dunes || 0); r[9] += w * (l.steps || 0); r[10] += W.wet ? 0 : w * (l.craters || 0); r[11] += w * (l.dry || 0); });
+  S.nodes.set(key, r); return r;
+}
+function landRead(S, u, v) { const x = u / LAND_NODE, y = v / LAND_NODE, i = Math.floor(x), j = Math.floor(y), p = x - i, q = y - j, A = landNode(S, i, j), B = landNode(S, i + 1, j), D = landNode(S, i, j + 1), E = landNode(S, i + 1, j + 1); for (let k = 0; k < LAND_ROW; k++) landRow[k] = (A[k] * (1 - p) + B[k] * p) * (1 - q) + (D[k] * (1 - p) + E[k] * p) * q; return landRow; }
+// landAt on such a land: its sums, with the sea, the mountains and the relief from the map; W.off: every world lies elsewhere on the pattern of the small relief.
+function landMapped(S, u, v, fine, raw) {
+  const T = LAND.kinds[S.kind], W = S.W, town = T.towns && !raw ? townAt(S.kind, u, v) : null; landAt.river = 99; landAt.water = 0; landAt.shore = 1e9; if (town) { const s = landStep(town.r, town.r * TOWN.rim, Math.hypot(u - town.u, v - town.v)); const h = landMapped(S, u, v, fine, true), w = Math.abs(landAt.river), bed = town.level - (w < 1 ? 7 + 3 * (1 - w * w) : 7 * (1 - landStep(1, 1.5, w))); if (w < 99) landAt.water = town.level - 4 + (landAt.water - town.level + 4) * s; return bed + (h - bed) * s; }
+  const [at0, rug, low, hill, high, share, wideK, vale, dunes, steps, craters, dry] = landRead(S, u, v), U = u + W.off[0], V = v + W.off[1], x = U + 2600 * landNoise(U / 11000, V / 11000, 201), y = V + 2600 * landNoise(U / 11000, V / 11000, 202), cont = W.wet ? at0 + .16 * landSum(x, y, 30000, 3, 210, fine) : 1, coast = W.wet ? landStep(-.004, .13, cont) : 1, M = landStep(.62 - share, .98 - share, landSum(x, y, 43000, 3, 220, fine) * .8 + .5 + (rug - .5) * .3) * coast;
+  const floor = !W.wet ? LAND_BASE * craters + low * (.6 + landNoise(x / 60000, y / 60000, 230)) : cont < 0 ? cont * 420 : 2 + low * landStep(0, .5, cont) * 1.6; let up = hill * (.5 + landSum(x, y, 5200, 7, 240, fine, .35)) * coast;
+  if (M > 0) { const r0 = .34 + landSum(x, y, 15000, 9, 250, fine, .7) * .9; let r = 0; if (steps > 0) { const t = Math.max(0, r0 + .1) * 5, e = t - Math.floor(t); r += steps * (Math.floor(t) + landStep(.62, .92, e) + .12 * e) / 5; } if (steps < 1) r += (1 - steps) * Math.max(0, r0 + (landCrest(x, y, 8200, 8, 310, fine) - .32) * .95); up += high * M * Math.max(0, r) ** 1.25; }
+  if (craters > 0) up += craters * (landPits(U, V, 15000, 260) + (fine < 400 ? landPits(U, V, 3400, 264) : 0) + (fine < 90 ? landPits(U, V, 760, 268) : 0) + (fine < 24 ? landPits(U, V, 190, 272) : 0));
+  if (dunes > 0 && fine < 60) { const w = (U * .82 + V * .57) / 210 + 2.2 * landNoise(U / 900, V / 900, 281), e = w - Math.floor(w); up += dunes * (1 - M) * (e < .72 ? e / .72 : (1 - e) / .28) ** 1.4 * (.5 + landNoise(U / 2600, V / 2600, 282)); }
+  let h = floor + up;
+  if (wideK > 8) { const cell = 15000; landNoise(x / cell, y / cell, 290); const a = landN[0], ax = landN[1], ay = landN[2]; landNoise(x / 5200, y / 5200, 291); const R = a + .22 * landN[0], gx = (ax + .22 * landN[1] * cell / 5200) / cell, gy = (ay + .22 * landN[2] * cell / 5200) / cell, wide = wideK * (.65 + .5 * landStep(-.4, .4, landNoise(x / 21000, y / 21000, 292))), d = R / Math.max(2e-5, Math.hypot(gx, gy)), k = Math.abs(d), bare = dry > .5 || !W.wet;
+    landAt.river = Math.max(-99, Math.min(99, d / wide)); landAt.shore = Math.abs(d) - wide; if (cont > 0) { const s = landStep(wide * .9, vale * (.6 + M), k), level = Math.max(.4, floor - 3); landAt.water = bare ? -1e4 : level; if (bare) landAt.river = Math.max(1.3, Math.abs(landAt.river)); h = floor + up * (s ** 1.25) + (k < wide * 1.5 ? -4.5 * (1 - landStep(wide * .8, wide * 1.5, k)) : 0) * coast; if (k < wide && h > level - .5) h = level - .5; } else landAt.river = 99; }
+  return W.wet ? h : Math.max(.5, h);
+}
+// How the ground at a place looks: {c: its six colours, snow: from how high up it lies, wood, steps, lava, ice, sea}; without a map as its kind has it. burnt: the colours of ground that ships have burnt.
+function landLook(kind, u, v, burnt = 0) {
+  const T = LAND.kinds[kind], S = landS?.kind === kind ? landS : null, base = {c: T.c, snow: T.snow, wood: T.wood || 0, steps: T.steps ? 1 : 0, lava: T.lava || 0, ice: T.ice || 0, sea: T.sea > -5 ? 1 : 0}; if (!S) return base;
+  const W = S.W, q = World.feel(W, landDir(S, u, v)); World.near(W, q); const c = Array.from({length: 6}, () => [0, 0, 0]); let wood = 0, steps = 0; W.zones.forEach((z, k) => { const w = q.w[k]; if (!(w > 0)) return; z.c.forEach((x, i) => { for (let m = 0; m < 3; m++) c[i][m] += x[m] * w; }); wood += w * (z.land.wood || 0); steps += w * (z.land.steps || 0); });
+  if (burnt > 0) World.BIOMES.burnt.c.forEach((x, i) => { if (i < 5) for (let m = 0; m < 3; m++) c[i][m] += (x[m] - c[i][m]) * burnt; }); if (W.wet) { const w = W.zones[0].c[5]; if (T.lava || T.ice) c[5] = [...w]; else if (q.e < .02) { const k = 1 - Math.max(0, q.e) / .02; for (let m = 0; m < 3; m++) c[5][m] += ([.03, .16, .25][m] - c[5][m]) * k; } }
+  return {...base, c, wood: wood * (1 - burnt), steps: steps > .5 ? 1 : 0, snow: !W.wet || T.lava || burnt > .5 ? 1e5 : W.kind === 4 ? 500 : Math.max(250, Math.min(6000, (q.t - .12) * 5200)), cont: W.wet ? q.e * 9 : 1};
+}
+// A field for a battle near a place of a planet: w × d m, about as steep and as wet as its country is said to be (share: [woods, hills, water]), dry and level where one comes down (its southern end); flat: the evenest. The same place gives the same field. → {S: the land, uv: the middle of its first 3 × 2 km, steep, wet, slope}, or null.
+const LAND_SITE = Object.freeze({tries: 36, step: 1900/* m between the places looked at, on a spiral */, climb: 17/* degrees, Ground.LAND.climb */});
+function landSite(W, n, R, share, {flat = false, w = 3000, d = 2000} = {}) {
+  const e = Math.abs(n[1]) < .9 ? [0, 1, 0] : [1, 0, 0], a = C.norm(C.cross(e, n)), U = Math.round(Math.atan2(n[2], n[0]) * R / 1000) * 1000, V = Math.round(Math.asin(Math.max(-1, Math.min(1, n[1]))) * R / 1000) * 1000/* every place of the planet has its own part of the pattern of the small relief, about the same as a flight over it */, S = landOf(W, {n: C.norm(n), a, b: C.cross(a, n), u: U, v: V, R}); if (!S) return null;
+  return landWith(S, () => { let best = null; const T = LAND.kinds[S.kind], hills = flat ? 0 : share[1] * .7, water = flat ? 0 : Math.min(.12, share[2] * .7), nx = Math.round(w / 300), ny = Math.round(d / 285);
+    for (let k = 0; k < LAND_SITE.tries; k++) { const r = LAND_SITE.step * Math.sqrt(k), t = k * 2.399963, u0 = U + Math.round(r * Math.cos(t) / 100) * 100, v0 = V + Math.round(r * Math.sin(t) / 100) * 100; let steep = 0, wet = 0, sum = 0, bad = 0, N = 0;
+      for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = u0 - 1500 + w * i / nx, y = v0 - 1000 + d * j / ny, h = landAt(S.kind, x, y, 30), deep = Math.abs(landAt.river) < 1.2 || T.sea > -5 && h < .6, g = Math.atan(Math.hypot(landAt(S.kind, x + 60, y, 30) - h, landAt(S.kind, x, y + 60, 30) - h) / 60) * 57.29578; N++; sum += g; if (deep) wet++; else if (g > LAND_SITE.climb) steep++; if (j >= ny - 1 && (deep || g > 9)) bad++; }
+      const q = {steep: steep / N, wet: wet / N, slope: sum / N}, cost = flat ? q.slope + q.wet * 60 + q.steep * 40 : Math.abs(q.steep - hills) * 2.5 + Math.max(0, q.steep - .2) * 6 + Math.abs(q.wet - water) * 2.5 + Math.max(0, q.wet - .14) * 8 + bad / (2 * (nx + 1)) * 1.1 + r / 4e5; if (!best || cost < best.cost) best = {cost, uv: [u0, v0], ...q}; }
+    return {S, ...best}; });
+}
 // The height of what a hull or a round meets: the ground, or the water over it.
 function landHeight(kind, u, v, fine) { const h = landAt(kind, u, v, fine); return Math.max(h, LAND.kinds[kind]?.sea > -5 ? 0 : -1e4, Math.abs(landAt.river) < 1 ? landAt.water : -1e4); }
 // The bare ground under a foot, and what stands over it (its water, else the ground itself), always as finely as the ground is drawn next to the eye.
 // 2026-12-27 landFelt: what was worked out where no such tile is drawn. A vehicle of 600 m is looked at from a kilometre off, where the ground under it is drawn coarser, and has dozens of wheels that ask at every step.
-const landFelt = new Map();
+let landFelt = new Map(); const feltKept = landFelt;
 function landFloor(kind, u, v, land) {
   const n = LAND.cells, c = LAND.tile / n, x = u / c, z = v / c, a = Math.floor(x), b = Math.floor(z), p = x - a, q = z - b, i = Math.floor(a / n), j = Math.floor(b / n), t = land?.kind === kind ? land.tiles.get(landKey(0, i, j)) : null, sea = LAND.kinds[kind].sea > -5 ? 0 : -1e4;
   const at = (k, l) => { if (t) { const e = a - i * n + k, f = b - j * n + l; return [t.H[(f + 1) * (n + 3) + e + 1], t.Y[f * (n + 1) + e]]; } const e = ((kind * 8388608) + a + k + 4194304) * 8388608 + b + l + 4194304/* points 16 m apart: more of them than landKey counts */, m = landFelt.get(e); if (m) return m; const h = landAt(kind, (a + k) * c, (b + l) * c, c * .8), w = [h, Math.max(h, sea, Math.abs(landAt.river) < 1.4 ? landAt.water : -1e4)]; if (landFelt.size >= 32768) landFelt.clear(); landFelt.set(e, w); return w; }, A = at(0, 0), B = at(1, 0), C = at(0, 1), D = at(1, 1);
@@ -1952,7 +2057,7 @@ function landStruck(kind, a, b, land, clear = 0) {
   return null;
 }
 // Nothing of the land is higher (m).
-const landTop = kind => { const K = LAND.kinds[kind]; return K ? (K.base || 0) + K.low * 1.7 + K.hill * 1.6 + K.high * 1.9 + (K.craters ? 700 : 0) + (K.dunes || 0) : 0; };
+const landTop = kind => { if (landS?.kind === kind) return landS.top; const K = LAND.kinds[kind]; return K ? (K.base || 0) + K.low * 1.7 + K.hill * 1.6 + K.high * 1.9 + (K.craters ? 700 : 0) + (K.dunes || 0) : 0; };
 // One tile of the ground: level 0 is 512 m across, each level twice the last; (n + 1)² points and a skirt that hides what gaps are left to its neighbours. F: eight numbers a point (VS_LAND aH, aN); Y: the height of what one meets, by which hulls and rounds are felt; Z: the coarser neighbour's, W: the water's.
 const landKey = (l, i, j) => (l * 262144 + i + 131072) * 262144 + j + 131072;
 function landTile(kind, l, i, j, parent) {
@@ -2379,6 +2484,22 @@ function rendererCapture(renderer,scale){
   }
  }
  if(error)throw error;return output;
+}
+// The burnt places nearest to u, v, on the plane: {u, v, r, hot}. A larger one is the look of the whole country (groundLook).
+function landBurns(S, scars, u, v, now) { return scars.filter(s => s.n && s.r > 0 && s.r <= 9000 && (s.deep ?? 1) > .3).map(s => { const [x, y] = landPlace(S, s.n); return {u: x, v: y, r: s.r, hot: Math.max(0, 1 - (now - (s.t || 0)) / SCAR_COOL) ** 2, d: Math.hypot(x - u, y - v) - s.r}; }).filter(f => f.d < 9e4).sort((a, b) => a.d - b.d).slice(0, RUIN.fields); }
+// ---------- a world by its map (Core World) ----------
+// planet.world: its key; without one (a test's planet, a moon) it is drawn and stood on by its kind, as before. planet.scars: where ships have burnt it (World.burntAt), planet.now: the time by which they cool.
+const worldOf = planet => planet?.world != null && typeof World !== 'undefined' ? World.of(planet) : null, SCAR_MOST = 12, SCAR_COOL = 900/* s */;
+const scarsOf = planet => planet?.scars?.length ? planet.scars : null;
+function worldUniforms(gl, p, W, kind) {
+  const u = k => p.u[k] ?? p.u[k + '[0]'], four = (f, w) => { const a = new Float32Array(24); for (let i = 0; i < 6; i++) { const z = W.zones[i]; a.set(z ? [...f(z), w(z)] : [9, 9, 9, -99], i * 4); } return a; };
+  gl.uniform4f(u('uWs'), W.sea, W.f, W.lat, W.cityAt); gl.uniform3fv(u('uWo'), new Float32Array(W.o.flat())); gl.uniform4fv(u('uWz'), four(z => z.at, z => z.bias)); gl.uniform4fv(u('uWa'), four(z => z.c[0], z => z.k === 'lava' ? 1 : 0)); gl.uniform4fv(u('uWb'), four(z => z.c[1], z => z.land.craters ? 1 : 0)); gl.uniform4fv(u('uWr'), four(z => z.c[2], z => z.k === 'gloom' ? 1 : 0));
+  gl.uniform4f(u('uWc'), W.cloud, !W.wet ? 0 : kind === 4 ? 1 : kind === 9 ? 2 : 0, .9, kind === 1 ? 1 : 0); gl.uniform3fv(u('uWh'), W.cloudCol);
+}
+function scarUniforms(gl, p, scars, planet) {
+  const u = k => p.u[k] ?? p.u[k + '[0]'], C4 = new Float32Array(4 * SCAR_MOST), D = new Float32Array(2 * SCAR_MOST), hot = s => Math.max(0, 1 - ((planet.now ?? s.t ?? 0) - (s.t || 0)) / SCAR_COOL), all = scars.find(s => s.all > 0);
+  scars.filter(s => s.n && s.r > 0).sort((a, b) => b.r * (b.deep ?? 1) - a.r * (a.deep ?? 1)).slice(0, SCAR_MOST).forEach((s, i) => { C4.set([...s.n, s.r / planet.radius], i * 4); D.set([s.deep ?? 1, hot(s)], i * 2); });
+  gl.uniform4fv(u('uSc'), C4); gl.uniform2fv(u('uSd'), D); gl.uniform2f(u('uSa'), all ? Math.min(1, all.all) : 0, all ? hot(all) : 0);
 }
 class Renderer {
   constructor(canvas) {
@@ -2910,8 +3031,8 @@ class Renderer {
   drawPlanet(m, planet, near) {
     const gl = this.gl;
     // v22 a program per kind of world, compiled the first time that kind is drawn
-    const pk = Math.max(0, Math.min(9, Math.round(planet.kind || 0))), key = pk + (near && pk && pk !== 3 ? 'n' : '');this.pplanets = this.pplanets || {};/* near: with the small patterns of closeUp */
-    if (this.pplanets[key] === undefined) { try { this.pplanets[key] = compile(gl, VS_BG, (this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define PDERIV\n' : '') + '#define PK ' + pk + '\n' + (key !== String(pk) ? '#define PNEAR 9000.0\n' : '') + FS_PLANET); } catch (e) { console.error(e); this.pplanets[key] = null; } }
+    const map = worldOf(planet), scars = scarsOf(planet), pk = map && map.kind ? 10 : Math.max(0, Math.min(9, Math.round(planet.kind || 0))), snear = near && pk && pk !== 3, key = pk + (snear ? 'n' : '') + (scars ? 's' : '');this.pplanets = this.pplanets || {};/* near: with the small patterns of closeUp */
+    if (this.pplanets[key] === undefined) { try { this.pplanets[key] = compile(gl, VS_BG, (this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define PDERIV\n' : '') + '#define PK ' + pk + '\n' + (snear ? '#define PNEAR 9000.0\n' : '') + (scars ? `#define SCARS ${SCAR_MOST}\n` : '') + FS_PLANET); } catch (e) { console.error(e); this.pplanets[key] = null; } }
     const p = this.pplanets[key]; if (!p) return;
     const inv = M4.inv(m.VP); if (!inv) return;
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -2919,6 +3040,7 @@ class Renderer {
     gl.uniformMatrix4fv(p.u.uInv, false, inv); gl.uniform3fv(p.u.uEye, m.eye); gl.uniform3fv(p.u.uPC, planet.center); gl.uniform1f(p.u.uR, planet.radius);
     gl.uniform3fv(p.u.uSun, planet.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(planet)); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height));
     gl.uniform1f(p.u.uKind, planet.kind || 0); gl.uniform3fv(p.u.uAxis, planet.axis || [0, 1, 0]); gl.uniform2fv(p.u.uRing, !(this.yardOn(planet) && this.yard?.whole) && planet.ring || [0, 0]); if (p.u.uLook) gl.uniform4fv(p.u.uLook, planet.look || [0, 0, 0, 0]);
+    if (pk === 10) worldUniforms(gl, p, map, planet.kind); if (scars) scarUniforms(gl, p, scars, planet);
     const cor = pk === 0 && this.corTex?.day && this.corTex?.aux;
     if (p.u.uCorOn) gl.uniform1f(p.u.uCorOn, cor ? 1 : 0);
     if (cor) { gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.corTex.day); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, this.corTex.aux); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(p.u.uCorDay, 6); gl.uniform1i(p.u.uCorAux, 7); }
@@ -2931,14 +3053,14 @@ class Renderer {
     const gl = this.gl;
     if (this.pground === undefined) { try { this.pground = compile(gl, VS_BG, (this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define PDERIV\n' : '') + FS_GROUND); } catch (e) { console.error(e); this.pground = null; } }
     const p = this.pground, inv = p && M4.inv(m.VP); if (!p || !inv) return;
-    const eye = m.eye, E = [0, 1, 2].map(i => ground.P[i] + eye[i]), r = Math.hypot(...E), h = r - ground.R; if (!(h > 0)) return; cityWorld(ground.kind || 0); if (this.city && this.cityOf !== cityLand) this.dropCity();/* the city of another world */ this.cityOf = cityLand; const city = this.cityState(ground, E, h);
+    const eye = m.eye, E = [0, 1, 2].map(i => ground.P[i] + eye[i]), r = Math.hypot(...E), h = r - ground.R; if (!(h > 0)) return; landUse(ground.land || null); if (this.landIs !== landS) { this.dropCity(); this.dropLand(); this.landIs = landS; }/* the ground of another world */ cityWorld(ground.kind || 0); if (this.city && this.cityOf !== cityLand) this.dropCity();/* the city of another world */ this.cityOf = cityLand; const city = this.cityState(ground, E, h);
     const wrap = x => ((x % GROUND_PERIOD) + GROUND_PERIOD) % GROUND_PERIOD, S = this.sh, M = new Float32Array(16 * GROUND_SHADOWS), T = new Float32Array(4 * GROUND_SHADOWS), K = new Float32Array(2 * GROUND_SHADOWS); let n = 0;
     if (S && shadows) for (const [u, t] of shadows) { if (n >= GROUND_SHADOWS) break; if (!t?.M) continue; const c = u.center || this.fleetCache?.get(u.key)?.center || [0, 0, 0];
       M.set(groundShadowMatrix(t.M, u.rot || yawMatrix(u.yaw || 0), [0, 1, 2].map(i => u.pos[i] - eye[i]), c), 16 * n); T.set(t.uv, 4 * n); K.set([1 / S.size, t.bias * 1.5], 2 * n); n++; }
     this.figShade = [M, T, K];/* for the figures that stand there (drawFigures) */
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(p.p);
     gl.uniformMatrix4fv(p.u.uInv, false, inv); gl.uniform3fv(p.u.uUp, E.map(x => x / r)); gl.uniform1f(p.u.uH, h); gl.uniform1f(p.u.uR, ground.R); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height));
-    const W = WORLD_GROUND[ground.kind || 0] || WORLD_GROUND[0], A = ground.a || [1, 0, 0], B = ground.b || [0, 0, 1], on = city ? [city.u, city.v] : [A, B].map((a, i) => ground.uv ? ground.uv[i] + a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2] : a[0] * E[0] + a[1] * E[1] + a[2] * E[2]);
+    const W = this.groundLook(ground, E), A = ground.a || [1, 0, 0], B = ground.b || [0, 0, 1], on = city ? [city.u, city.v] : [A, B].map((a, i) => ground.uv ? ground.uv[i] + a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2] : a[0] * E[0] + a[1] * E[1] + a[2] * E[2]);
     gl.uniform3fv(p.u.uA, A); gl.uniform3fv(p.u.uB, B); gl.uniform2fv(p.u.uFar, on.map(x => ((x % GROUND_FAR) + GROUND_FAR) % GROUND_FAR)); gl.uniform1f(p.u.uAir, ground.air ?? Math.exp(-110 * h / ground.R)); gl.uniform1f(p.u.uNight, ground.air == null ? 1 : .4); gl.uniform1f(p.u.uCity, W.city ? 1 : 0);
     gl.uniform3fv(p.u.uHaze, W.haze || [.60, .72, .86]); gl.uniform3fv(p.u.uZen, W.zen || [.15, .33, .68]); gl.uniform3fv(p.u.uG1, W.g?.[0] || [0, 0, 0]); gl.uniform3fv(p.u.uG2, W.g?.[1] || [0, 0, 0]); gl.uniform4fv(p.u.uSea, W.sea || [0, 0, 0, -1]); gl.uniform1f(p.u.uLava, W.lava || 0); gl.uniform1f(p.u.uMist, ground.air == null ? 9000 : W.mist || 9000);
     gl.uniform3fv(p.u.uGlow, city ? CITY_GLOW : [0, 0, 0]); gl.uniform1f(p.u.uRoof, CITY.roof); gl.uniform1f(p.u.uLow, city?.low ? CITY.low * Math.min(1, city.low * 1.2) : 0); gl.uniform3fv(p.u.uClear, city ? city.clear : [0, 0, 0]);
@@ -2949,6 +3071,13 @@ class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(p.a.aP);
     gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); if (ground.yard > 1 && ground.air > 0) this.drawYard(m, {center: ground.P.map(v => -v), radius: ground.R, axis: ground.axis, sun: ground.sun, star: ground.star, yard: ground.yard}, ground.air)/* the ring stands in the sky like a moon by day */; gl.enable(gl.CULL_FACE); this.drawCity(m, ground, city); this.drawLand(m, ground, E, h, [M, T, K]); if (!city) this.drawTowns(m, ground, E, h);
+  }
+  // The air and the far ground over the place the eye is at (WORLD_GROUND), by its country where the world has a map.
+  groundLook(ground, E) {
+    const kind = ground.kind || 0, G0 = WORLD_GROUND[kind] || WORLD_GROUND[0]; this.burntHere = 0; if (!landS) return G0; const eye = [0, 1, 2].map(i => E[i] - ground.P[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], u = ground.uv[0] + dot(eye, ground.a), v = ground.uv[1] + dot(eye, ground.b), n = landDir(landS, u, v);
+    if (ground.scars?.length) this.burntHere = World.burntAt(ground.scars.filter(s => s.all > 0 || s.r > 9000), n, ground.R, World.meltAt(landS.W, n)); const Y = landLook(kind, u, v, this.burntHere), W = landS.W, air = W.cloud > .3 && W.air, dark = this.burntHere * .6;
+    const haze = (air ? W.air : G0.haze || [.60, .72, .86]).map((x, i) => x * (1 - dark) + [.30, .20, .15][i] * dark), zen = (air ? W.air.map(x => x * .5) : G0.zen || [.15, .33, .68]).map((x, i) => x * (1 - dark) + [.12, .09, .08][i] * dark);
+    return {mist: (G0.mist || 9000) * (air ? .7 : 1), g: [Y.c[0], Y.c[1]], sea: W.wet && !Y.lava ? [...Y.c[5], .5 - Math.max(-1, Math.min(1, Y.cont)) * .5] : null, haze, zen, lava: Y.lava};
   }
   // What is needed of the city for this picture, or null: the eye's place on the map, how much of it is drawn at this height, the open field about the vehicles' trial.
   cityState(ground, E, h) {
@@ -3051,10 +3180,10 @@ class Renderer {
     for (let go = true; go;) { list = []; want = []; const S = LAND.tile * 2 ** top; for (let i = Math.floor((u - LAND.reach) / S); i <= Math.floor((u + LAND.reach) / S); i++) for (let j = Math.floor((v - LAND.reach) / S); j <= Math.floor((v + LAND.reach) / S); j++) visit(top, i, j); want.sort((a, b) => a[0] - b[0]); go = false; for (const q of want) { if (performance.now() - t0 > (first ? 500 : LAND.ms)) break; build(q[1], q[2], q[3]); go = first; } }
     Q.eye = [u, v, over]; Q.leaf = new Map(list.map(t => [landKey(t.l, t.i, t.j), t])); Q.missing = want.length;
     if (Q.tiles.size > LAND.keep) for (const [k, t] of [...Q.tiles].filter(([, t]) => t.used !== Q.n).sort((a, b) => (a[1].used || 0) - (b[1].used || 0)).slice(0, Q.tiles.size - LAND.keep)) { gl.deleteBuffer(t.b); Q.tiles.delete(k); }
-    const W = WORLD_GROUND[kind]; gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.uniformMatrix4fv(p.u.uVP, false, V); gl.uniform3fv(p.u.uEye, eye); this.cityLight(p, ground, {a: A, b: B, h}, up); gl.uniform3f(p.u.uGlow, 0, 0, 0);
+    const W = this.groundLook(ground, E), Y = landLook(kind, u, v, this.burntHere || 0); gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.uniformMatrix4fv(p.u.uVP, false, V); gl.uniform3fv(p.u.uEye, eye); this.cityLight(p, ground, {a: A, b: B, h}, up); gl.uniform3f(p.u.uGlow, 0, 0, 0);
     gl.uniform3fv(p.u.uHaze, W.haze || [.60, .72, .86]); gl.uniform3fv(p.u.uZen, W.zen || [.15, .33, .68]); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform1f(p.u.uMist, W.mist || 9000); gl.uniform1f(p.u.uFade, 1 - Math.max(0, Math.min(1, (h - LAND.from * .55) / (LAND.from * .5))));
-    gl.uniform3fv(p.u.uC || p.u['uC[0]'], K.c.flat()); gl.uniform4f(p.u.uKind, K.snow, K.wood || 0, K.lava || 0, K.ice || 0); gl.uniform2f(p.u.uKind2, K.sea > -5 && !K.lava ? 1 : 0, K.steps ? 1 : 0);
-    { const F = new Float32Array(20), near = K.towns ? this.townState(ground, E, h).near : [], x = p.u.uTown || p.u['uTown[0]']; near.slice(0, 5).forEach((t, i) => F.set([t.u - u, t.v - v, t.r, t.six ? t.a : -1], i * 4)); if (x) gl.uniform4fv(x, F); const B = new Float32Array(4 * RUIN.fields), z = p.u.uBurn || p.u['uBurn[0]']; if (K.towns) (ground.ruins?.fields || []).slice(0, RUIN.fields).forEach((f, i) => B.set([f.u - u, f.v - v, f.r, Math.max(0, 1 - ((ground.now || 0) - f.t) / 90) ** 2], i * 4)); if (z) gl.uniform4fv(z, B); const W1 = 1024 * 128; if (p.u.uStreet) gl.uniform2f(p.u.uStreet, ((u % W1) + W1) % W1, ((v % W1) + W1) % W1); }
+    gl.uniform3fv(p.u.uC || p.u['uC[0]'], Y.c.flat()); gl.uniform4f(p.u.uKind, Y.snow, Y.wood, Y.lava, Y.ice); gl.uniform2f(p.u.uKind2, Y.sea && !Y.lava ? 1 : 0, Y.steps);
+    { const F = new Float32Array(20), near = K.towns ? this.townState(ground, E, h).near : [], x = p.u.uTown || p.u['uTown[0]']; near.slice(0, 5).forEach((t, i) => F.set([t.u - u, t.v - v, t.r, t.six ? t.a : -1], i * 4)); if (x) gl.uniform4fv(x, F); const B = new Float32Array(4 * RUIN.fields), z = p.u.uBurn || p.u['uBurn[0]']; if (K.towns) (ground.ruins?.fields || []).slice(0, RUIN.fields).forEach((f, i) => B.set([f.u - u, f.v - v, f.r, Math.max(0, 1 - ((ground.now || 0) - f.t) / 90) ** 2], i * 4)); if (landS && ground.scars?.length) landBurns(landS, ground.scars, u, v, ground.now || 0).forEach((f, i) => B.set([f.u - u, f.v - v, f.r, f.hot], i * 4)); if (z) gl.uniform4fv(z, B); const W1 = 1024 * 128; if (p.u.uStreet) gl.uniform2f(p.u.uStreet, ((u % W1) + W1) % W1, ((v % W1) + W1) % W1); }
     for (const [k, v, n] of [['uSM', shadow[0], 0], ['uST', shadow[1], 4], ['uSK', shadow[2], 2]]) { const x = p.u[k] || p.u[k + '[0]']; if (x) { if (n) gl[`uniform${n}fv`](x, v); else gl.uniformMatrix4fv(x, false, v); } } if (this.sh) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.sh.t); gl.uniform1i(p.u.uShadow, 2); gl.activeTexture(gl.TEXTURE0); }
     const a = p.a, far = x => ((x % GROUND_FAR) + GROUND_FAR) % GROUND_FAR; for (const k of ['aG', 'aH', 'aN']) gl.enableVertexAttribArray(a[k]); gl.bindBuffer(gl.ARRAY_BUFFER, Q.grid); gl.vertexAttribPointer(a.aG, 3, gl.FLOAT, false, 12, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, Q.index); this.landDrawn = 0;
     for (const t of list.sort((a, b) => a.d - b.d)) { if (hides(t.l, t.i, t.j, t.lo, t.hi)) continue; const S = t.S, x = t.i * S - u, z = t.j * S - v;
@@ -7092,6 +7221,6 @@ Renderer.prototype.drawSoldiers = function (m, opt, shade) {
 };
 // ---------- end of soldiers ----------
 
-return {linkSpans, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose};
+return {linkSpans, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose};
 })();
 
