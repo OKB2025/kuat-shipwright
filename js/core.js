@@ -3307,7 +3307,9 @@ const EXAMPLE_DOCTRINES=Object.freeze(Object.fromEntries(Object.entries({
  // the three ships of one 600 m hull (docs/vindicator-enforcer-2026-12-27.md)
  immobilizer418:'heavyFrigate interdictor',vindicator:'heavyFrigate utility',enforcer:'heavyFrigate utility',
  // the interdictor on the Imperial's hull (docs/dominator-2026-12-28.md)
- dominator:'lineDestroyer hunter interdictor'
+ dominator:'lineDestroyer hunter interdictor',
+ // the star cruiser and the fleet carrier on its hull (docs/compellor-impellor-2026-12-28.md)
+ compellor:'lightCruiser hunter wing line',impellor:'lightCruiser carrier hunter wing line'
 }).map(([k,v])=>{const [type,...roles]=v.split(' ');return [k,Object.freeze({type,roles:Object.freeze(roles)})];})));
 function cleanDoctrine(d){
  if(!d||typeof d!=='object'||Array.isArray(d))return null;const o={};
@@ -31214,12 +31216,14 @@ function squadHome(w, s, u, dt, k = 1) {
  if (s.ops?.k === 'land') { opsPlace(w, s, u); if (w.time >= s.ops.t1) dockSquad(w, s, u); return; }
  const c = CRAFT[s.craft], now = mouthsOf(u), shut = hatchShut(u, s.craft)/* 2026-12-27 vehicles stand in every hatch it passes: it waits at the gate until they are out of the way */, ms = shut ? builtMouths(u) : now, q = u.mq || (u.mq = []), fit = ms.some(m => fitsMouth(c, m)), gateOf = m => add(u.pos, shipToWorld(u, wayAt(u, m, gateDist(u, m))));
  if (s.landM != null && !shut && ms[s.landM] && !hatchTakes(u, s.craft, s.landM) && s.ops?.k !== 'land') { s.landM = null;if (s.ops?.k === 'hold') s.ops = null; }/* 2026-12-27 vehicles stand in the way of that one now */
- if (s.landM == null || !ms[s.landM]) { let bt = Infinity;const behind = ms.some(m => mouthWay(u, m))/* 2026-12-27 its gates lie above and below it: one that its own hull hides from the squadron only where there is no other */;ms.forEach((m, i) => { if (fit && !fitsMouth(c, m) || !shut && !hatchTakes(u, s.craft, i)) return; const t = (behind && hullBetween(u, m, s.pos, gateOf(m)) ? 1e6 : 0) + Math.max(len(sub(gateOf(m), s.pos)) / Math.max(100, c.speed), (q[i] || 0) - w.time) + s.n * c.size / Math.max(.02, m.r * k); if (t < bt) { bt = t; s.landM = i; } }); }
+ if (s.landM == null || !ms[s.landM]) { let bt = Infinity;const due = new Map();if (ms.length > 1) for (const id of u.squads) { const x = w.squads.get(id); if (x && x !== s && x.state === 'return' && x.landM != null && x.ops?.k !== 'land') due.set(x.landM, (due.get(x.landM) || 0) + x.n * (CRAFT[x.craft]?.size || 1)); }/* 2026-12-28 those on their way to a hatch or in line at it go in first: a whole wing no longer lines up at the one that is best for a single squadron */const behind = ms.some(m => mouthWay(u, m))/* 2026-12-27 its gates lie above and below it: one that its own hull hides from the squadron only where there is no other */;ms.forEach((m, i) => { if (fit && !fitsMouth(c, m) || !shut && !hatchTakes(u, s.craft, i)) return; const t = (behind && hullBetween(u, m, s.pos, gateOf(m)) ? 1e6 : 0) + Math.max(len(sub(gateOf(m), s.pos)) / Math.max(100, c.speed), (q[i] || 0) - w.time) + ((due.get(i) || 0) + s.n * c.size) / Math.max(.02, m.r * k); if (t < bt) { bt = t; s.landM = i; } }); }
  const i = s.landM ?? 0, m = ms[i];
  if (!s.ops && len(sub(gateOf(m), add(s.pos, u.velocity || [0, 0, 0], dt))) > 300/* (physics review) the gate has the carrier's step already: judged where the carrier carries the squad */) { squadRecover(w, s, u, gateOf(m), dt)/* 2026-12-16 J12-c-0 第4弾: brake by thrust against the carrier, the tractor beam's capture (squadRecover); stowed, the deployed top speed (c.speed) is no limit */; return; }
  s.recoverTow = null;s.recoverNear = null;
  requestHatch(w,u,m,i);
  if (!s.ops) { let n = 0;for (const id of u.squads) { const x = w.squads.get(id); if (x && x !== s && x.ops?.k === 'hold' && x.ops.m === i) n++; } s.ops = {k: 'hold', u: u.id, m: i, stack: n}; }
+ /* 2026-12-28 the line at a hatch closes up as those ahead go in (docs/compellor-impellor-2026-12-28.md): each kept the place it had joined at, 300 m further out a squadron, and flew all of that way alone before the next might start: 144 squadrons home to one hatch took a day */
+ if (s.ops.k === 'hold' && s.ops.stack > 0) { let ahead = 0;for (const id of u.squads) { const x = w.squads.get(id); if (x && x !== s && x.ops?.k === 'hold' && x.ops.m === i && (x.ops.stack < s.ops.stack || x.ops.stack === s.ops.stack && x.id < s.id)) ahead++; } if (ahead < s.ops.stack) s.ops.stack = Math.max(ahead, s.ops.stack - RULES.hatchV * dt / 300);if (s.ops.stack > 3/* ★ those near the hatch go in first */ && !shut) { opsPlace(w, s, u);return; } }
  if (shut) { opsPlace(w, s, u);return; }deckReserve(w, s, u, i, k);/* 2026-12-27 its places are made ready while it waits */
  if ((q[i] || 0) > w.time || m.sl && mouthOpen(u,m,i) < .999) { opsPlace(w, s, u); return; }
  const per = c.size / Math.max(.02, m.r * k), set = deckLand(w, s, u, i, per, k);if (!set) { opsPlace(w, s, u); return; }const t0 = w.time + (gateDist(u, m) + 300 * (s.ops.stack || 0)) / RULES.hatchV;q[i] = t0 + s.n * set.per;

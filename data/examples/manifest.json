@@ -846,6 +846,27 @@
     "sha256": "f87e4f5ac4bf437a9db74f759c12f7d7c8467f2b94020059383ed6b2358779c3"
    }
   },
+  "compellor": {
+   "combat": {
+    "sha256": "600ac3228fdfd449480e0eea45ddb2478727dccc6955782cd5f62466d44c8364"
+   },
+   "design": {
+    "sha256": "5206749775176b9dc4dec067e16ddb453e75f382d729d6420f1720f55b124f57",
+    "jsonSha256": "d0f34cb9fe7b7b8f1cab954c5334fd8471543c44344b77db9fe52900699f5fcc",
+    "blueprintSha256": "91e4b4dfb6a2eeaa0b05f7237536284a82f6231e8cf984f2829d1a53244302f2"
+   },
+   "prepared": {
+    "sha256": "39b397375668a64f4a34375af94d584664320f538f99b6b0171378d31ff2e81a",
+    "jsonSha256": "ca06956524c4b6b022683b6c8cee016475b0dd664df7cb15316bb62f34d514f6"
+   },
+   "listing": {
+    "name": "コンペラー級スター・クルーザー",
+    "faction": "empire",
+    "len": 4338,
+    "cls": "バトルクルーザー",
+    "craft": false
+   }
+  },
   "consular": {
    "combat": {
     "sha256": "260810213eb1d08923671460215e5fe9c54dadb76471a4deee84e967d376fca5"
@@ -1415,6 +1436,27 @@
     "faction": "empire",
     "len": 637.511,
     "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "impellor": {
+   "combat": {
+    "sha256": "b0bc5c702fa97852926835402e4f3a48b155ae4cbab024fea96c85136bae37d2"
+   },
+   "design": {
+    "sha256": "7a51103a5f24d64d1cab039caa1220483e6541fedda2addff80c6f5f9c34254c",
+    "jsonSha256": "98a080b065d32b679f62b1fc0f99b007be56097788ff0b6d7c354707bfbfa18c",
+    "blueprintSha256": "7d4be952437a414833fd7e46d8b2b941aa9cd3425204e3362deecff336411bd4"
+   },
+   "prepared": {
+    "sha256": "d9db1d89574e98fbb2155dc12bf4bdf6d02aa37391043602cb905904ce0bab63",
+    "jsonSha256": "562236e9ac689939bca58aa0ac37bbe8473de9734cd06d3f8e837128aec0fdde"
+   },
+   "listing": {
+    "name": "インペラー級フリートキャリア",
+    "faction": "empire",
+    "len": 3546,
+    "cls": "バトルクルーザー",
     "craft": false
    }
   },
