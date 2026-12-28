@@ -38,7 +38,7 @@ test('the marks over the view: where she really goes shows as soon as it leaves 
  }finally{run('page=null');}flight.stop();
 });
 test('no thrust while the guns take the plant: a short refill passes unsaid, a long one is called what it is; engines that cannot run are said at once',async()=>{
- const {t,u}=await fly('cr90'),say=()=>call('trialPropulsionWarning');run('var mainOutput=trialMainOutput,output=1;trialMainOutput=()=>output');t.throttle=.7;t.power={got:{weapons:1e18}};assert.equal(say(),'');run('output=0');assert.equal(say(),'');t.t+=1;assert.equal(say(),'');t.t+=2.5;assert.equal(say(),'出力を砲の充電へ回しています。その間は推力が出ません。');
+ const {t,u}=await fly('cr90'),say=()=>call('trialPropulsionWarning');run('var mainOutput=trialMainOutput,output=1;trialMainOutput=()=>output');t.throttle=.7;t.noThrust=null;t.power={got:{weapons:1e18}};assert.equal(say(),'');run('output=0');assert.equal(say(),'');t.t+=1;assert.equal(say(),'');t.t+=2.5;assert.equal(say(),'出力を砲の充電へ回しています。その間は推力が出ません。');
  run('output=1');assert.equal(say(),'');run('output=0');assert.equal(say(),'','counted anew');t.power={got:{weapons:0}};t.t+=1.5;assert.match(say(),/^推進出力が得られません/);const f=C.powerFactor;try{C.powerFactor=(v,k,...a)=>k==='engine'?0:f(v,k,...a);t.noThrust=null;t.power={got:{weapons:1e18}};assert.match(say(),/^推進出力が得られません/);}finally{C.powerFactor=f;run('trialMainOutput=mainOutput');}flight.stop();
 });
 test('the lever: its stops run from stop to full, what is shown and what a finger sets agree, one step up and down goes from stop to stop',async()=>{
