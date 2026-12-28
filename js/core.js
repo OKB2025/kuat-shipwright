@@ -28294,9 +28294,14 @@ const BDZ = Object.freeze({elevDeg: 10, deepM: 1, kgM3: 2700, heatJ: 1.6e6, firs
 const bdzNeed = (w, sys) => { const r = w.sector?.systems?.[sys]?.planet?.radius || 6e6, h = Math.max(200000, r * .04)/* as sysPlanet */, e = BDZ.elevDeg * Math.PI / 180, W = 2 * r * (Math.acos(r * Math.cos(e) / (r + h)) - e), v = Math.sqrt(9.80665 * r * r / (r + h)), A = 4 * Math.PI * r * r;return {soloS: A / (W * v * r / (r + h))/* s one ship needs: the ground passes below it slower than it flies */, tt: A * BDZ.deepM * BDZ.kgM3 * BDZ.heatJ / C.TT/* TT for all of it */}; };
 // The ships that can fire on it, each with its share of what one ship can cover (a ship whose guns give less than that asks covers less) and the place below it that its guns are laid on (Ground.skyUnder). Such a ship stops where it is under the holding force, as one that supports a landing (missionGive), and its
 // guns fire one after another (Core.skyShotFire); what is burnt goes by the shots that were fired (2026-12-28, user「実際にそこに射撃して」).
+// Whether a ship is free for it: left to itself or told to stand; on its way somewhere by an order it is not, until it has got there; after an enemy it is not while there is one.
+function bdzFree(w, u, foes) {
+ if (u.order?.fire === false) return false;if (missionOn(u)) return true;const o = u.order?.type === 'group' ? w.groups.get(u.group)?.order : u.order, t = o?.type;if (t == null || t === 'auto' || t === 'hold') return true;
+ return t === 'move' ? len(u.velocity || [0, 0, 0]) < 30 && (!o.point || hyp(o.point[0] - u.pos[0], (o.point[2] ?? 0) - u.pos[2]) < 5000) : t === 'attack' && !foes.length;
+}
 function bdzShips(w, side, sys) {
  const here = systemUnits(w, sys), foes = here.filter(u => u.side !== side && fighting(u) && !u.convoy), n = bdzNeed(w, sys), ask = n.tt / n.soloS, out = [];
- for (const u of here) { if (u.side !== side || !fighting(u) || u.out || u.warp || u.docked || u.moored || u.towedBy || u.tractor || u.boarding || u.manual/* its guns are the player's */ || u.freeOf === 'bdz'/* told to do something else since */ || C.hyperspaceCommitted(u.jump) || u.jump || u.order?.fire === false || !missionOn(u) && !['auto', 'hold', 'group', undefined, null].includes(u.order?.type) || foes.some(e => e.id === u.firingAt)/* its guns are at a ship (the name of one it has beaten may stay with it) */ || C.laserGasStart(u) && !(u.laserGas > 0) || foes.some(e => len(sub(e.pos, u.pos)) < BDZ.clearM)) continue;
+ for (const u of here) { if (u.side !== side || !fighting(u) || u.out || u.warp || u.docked || u.moored || u.towedBy || u.tractor || u.boarding || u.manual/* its guns are the player's */ || C.hyperspaceCommitted(u.jump) || u.jump || !bdzFree(w, u, foes) || foes.some(e => e.id === u.firingAt)/* its guns are at a ship (the name of one it has beaten may stay with it) */ || C.laserGasStart(u) && !(u.laserGas > 0) || foes.some(e => len(sub(e.pos, u.pos)) < BDZ.clearM)) continue;
   const at = groundHooks.under?.(w, sys, u), g = at ? C.skyShotGuns(u, at) : [], rate = g.reduce((t, q) => t + q.bolt, 0) / BDZ.every;if (rate > 0) out.push({u, at, g, k: Math.min(1, rate / ask)}); }
  return out;
 }
@@ -28315,7 +28320,7 @@ function bdzTick(w, dt) {
  const Z = w.siege, B = Z?.bdz;if (!B || w.result || B.done >= 1) return;const open = skyShieldPasses(w, Z.sys, {side: B.side, kind: 'shot'}).ok, n = bdzNeed(w, Z.sys), ask = n.tt / n.soloS, name = w.sector.systems[Z.sys].name;
  // Which ships, and where they are laid: looked at again every few seconds.
  if (!B.list || w.time >= B.list.t + 4 || !open) { const l = open ? bdzShips(w, B.side, Z.sys) : [], on = new Set(l.map(q => q.u.id));for (const u of w.units.values()) if (u.side === B.side && !on.has(u.id)) bdzQuiet(w, u);Object.defineProperty(B, 'list', {value: {t: w.time, l}, enumerable: false, configurable: true, writable: true}); }
- const l = B.list.l.filter(q => alive(q.u) && q.u.sys === Z.sys);B.ships = l.length;
+ const foes = systemUnits(w, Z.sys).filter(u => u.side !== B.side && fighting(u) && !u.convoy), l = B.list.l.filter(q => alive(q.u) && q.u.sys === Z.sys && !q.u.manual && bdzFree(w, q.u, foes)/* an order counts at once */);B.ships = l.length;
  for (const {u, at} of l) if (!missionOn(u) || u.fireMission.landing !== 'bdz') { missionGive(w, u, {kind: 'bdz', landing: 'bdz', post: [...u.pos], yaw: u.yaw || 0}); }
  let k = 0, ready = 0;const rand = bdzRand(B);
  for (const {u, at, g, k: share} of l) {
