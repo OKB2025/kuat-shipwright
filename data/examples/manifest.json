@@ -1,6 +1,6 @@
 {
  "schemaVersion": 2,
- "built": "2026-12-27",
+ "built": "2026-12-28",
  "ships": {
   "a_sf_01_b_wing": {
    "design": {
@@ -782,8 +782,8 @@
     "sha256": "29cbd7697ea542b40652762d8821e07aa396c971609bbbafa55e588c7298c5a9"
    },
    "battle": {
-    "sha256": "fbdcc6d2c3a51eaf114244611017f6114fee8e2ae5ff8bb1ac770c2d1b63c370",
-    "jsonSha256": "1040d4a979dc4fc228a8743b8cd7c687e2dbf6979fcb59875264a736e0dec1a8"
+    "sha256": "03462525a43d74f3769a7577d6efe3eda3e17fd76df301222aba0f6b9fa64d54",
+    "jsonSha256": "904b8d056cc3a18a6e5394cda066c047ff1ae23326549129366fc2340ad2f584"
    }
   },
   "chariot_lavr_turret": {
