@@ -38,3 +38,16 @@ test('moving very many vertices is answered at once', () => {
 test('a face passing through another is still refused', () => {
   const p = box(), e = C.meshInsetFace(p, 5, 2), q = {...p, mesh: C.meshExtrudeFace({...p, mesh: e.mesh}, e.face, 5).mesh}, v = C.meshMetres(q), top = q.mesh.f.find(f => f.every(i => q.mesh.v[i][1] > .8)); assert.match(C.meshPlaceVertices(q, new Map(top.map(i => [i, [v[i][0] + 40, v[i][1] - 12, v[i][2]]]))).error, /交差|つぶれ|裏返/);
 });
+
+test('a box of six faces rounded: closed, inside its cage, smooth, and a sharp edge stays where it was', () => {
+  const p = box(), r = C.meshRounded(p.mesh, 2), q = {...p, mesh: r}; assert.equal(r.f.length, 96); assert.ok(closed(r)); const v = vol(q); assert.ok(v > 600 && v < 1200, String(v)); assert.ok(r.v.every(x => x.every(n => Math.abs(n) <= .5 + 1e-9)));
+  const ring = [[4, 5], [5, 6], [6, 7], [7, 4]], s = C.meshRounded(p.mesh, 3, ring); assert.ok(closed(s)); assert.ok(Math.max(...s.v.map(x => x[1])) > .499, 'the flat top keeps its height'); assert.ok(vol({...p, mesh: s}) > v);
+  assert.equal(JSON.stringify(C.meshRounded(p.mesh, 0)), JSON.stringify({v: p.mesh.v, f: p.mesh.f}));
+});
+
+test('a soft pull bends a flat face: closed, highest in the middle, still at the edge of the range, the other side the same', () => {
+  const p = box(40, 40, 10), r = C.meshSoftMove(p, [0, 5, 0], [0, 6, 0], 12, {}); assert.ok(!r.error, r.error); const q = {...p, mesh: r.mesh}, V = C.meshMetres(q); assert.ok(closed(r.mesh)); assert.ok(Math.abs(Math.max(...V.map(x => x[1])) - 11) < .7); assert.ok(vol(q) > 16000 + 500 && vol(q) < 16000 + 1300, String(vol(q))); assert.ok(r.mesh.f.length < 1500, String(r.mesh.f.length));
+  for (const x of V) if (Math.hypot(x[0], x[2]) > 12.01 && x[1] > 0) assert.ok(Math.abs(x[1] - 5) < 1e-9);
+  const m = C.meshSoftMove(p, [0, 5, 10], [0, 4, 0], 8, {mirror: true}); assert.ok(!m.error, m.error); const W = C.meshMetres({...p, mesh: m.mesh}); assert.ok(closed(m.mesh)); const h = z => Math.max(...W.filter(x => Math.abs(x[0]) < 3 && Math.abs(x[2] - z) < 3).map(x => x[1])); assert.ok(Math.abs(h(10) - h(-10)) < .8, `${h(10)} ${h(-10)}`);
+  const t = performance.now(); C.meshSoftMove({...p, mesh: C.meshRounded(p.mesh, 4)}, [0, 4, 0], [0, 3, 0], 10, {}); console.log('# soft pull on 1536 faces: ' + (performance.now() - t).toFixed(0) + ' ms');
+});

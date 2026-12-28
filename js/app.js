@@ -6506,7 +6506,7 @@ function shpFind(px,py,only=shp.only){
  const S=m.V.map(()=>null),at=i=>S[i]||(S[i]=view.project(shpWorld(m,m.V[i]))),sight=shpSight(),coarse=window.matchMedia?.('(pointer: coarse)').matches;let reach=coarse?20:11;
  if(hit){const P=m.f[hit.i].map(at),b=[0,1].map(k=>Math.max(...P.map(q=>q[k]))-Math.min(...P.map(q=>q[k])));reach=only?reach*1.6:Math.min(reach,Math.max(5,Math.min(...b)*.27));}
  const seen=new Map(),front=fi=>{if(!seen.has(fi))seen.set(fi,shpFaces(shpTurnOut(p,m.N[fi]),shpWorld(m,m.V[m.f[fi][0]]),sight));return seen.get(fi);},edges=m.E.filter(e=>hit?e.f.includes(hit.i):e.f.some(front));let best=null;
- if(!only||only==='vert')for(const i of new Set(edges.flatMap(e=>[e.a,e.b]))){const s=at(i),k=Math.hypot(s[0]-px,s[1]-py);if(s[2]<1&&k<reach&&(!best||k<best.d))best={kind:'vert',ref:i,d:k};}
+ if(!only||only==='vert')for(const i of new Set(edges.flatMap(e=>[e.a,e.b]))){const s=at(i),k=Math.hypot(s[0]-px,s[1]-py),short=only?Infinity:Math.min(...edges.filter(e=>e.a===i||e.b===i).map(e=>{const o=at(e.a===i?e.b:e.a);return Math.hypot(o[0]-s[0],o[1]-s[1]);}));/* the middle of a short edge stays the edge's */if(s[2]<1&&k<Math.min(reach,Math.max(6,short*.33))&&(!best||k<best.d))best={kind:'vert',ref:i,d:k};}
  if(!best&&(!only||only==='edge'))for(const e of edges){const s=shpNear([px,py],at(e.a),at(e.b));if(at(e.a)[2]<1&&at(e.b)[2]<1&&s.d<reach*.85&&(!best||s.d<best.d))best={kind:'edge',ref:[e.a,e.b],d:s.d};}
  return best||(hit&&(!only||only==='face')?{kind:'face',ref:hit.i,d:0}:hit?{kind:null}:null);
 }
@@ -6600,11 +6600,11 @@ function shpShow(v){
  // the part itself wears the new shape until the finger is lifted; what it was is kept beside it
  const own=[g.p,...shpPeers(g.p)];g.kept||=[...own.map(q=>[q,{...q}])];shpBack(g);if(g.r){shpWrite(g.p,r.q.mesh,false);
   if(g.r.moved.length){for(const [q,o] of g.kept)if(q===g.p){const now={mesh:q.mesh,c:q.c,s:q.s,form:q.form};Object.assign(q,{c:o.c,s:o.s});g.ride=shpRiders(q,g.r.moved);Object.assign(q,now);}if(g.ride.rows.length<=80)for(const x of g.ride.rows){g.kept.push([x.it,{...x.it}]);if(x.list==='parts')x.it.c=x.out.c.slice();else x.it.p=x.out.p.slice();}}}
- queuePreview('parts',g.kept.filter(([q])=>ship.parts.includes(q)).map(x=>x[0]));queuePreview('fits',g.kept.filter(([q])=>ship.fits.includes(q)).map(x=>x[0]));g.now=g.r?shpRead({...g.r.q}):null;g.shift=null;shpNumber(v);requestDraw();
+ live.visualKey=null;/* the part itself is written, with no new generation of the engine: the preview is told to look again */queuePreview('parts',g.kept.filter(([q])=>ship.parts.includes(q)).map(x=>x[0]));queuePreview('fits',g.kept.filter(([q])=>ship.fits.includes(q)).map(x=>x[0]));g.now=g.r?shpRead({...g.r.q}):null;g.shift=null;shpNumber(v);requestDraw();
 }
 function shpBack(g){const all=g.kept||[];for(const [q,o] of all){for(const k of Object.keys(q))if(!(k in o))delete q[k];Object.assign(q,o);}g.kept=all.filter(([q])=>q===g.p||q.k===g.p.k&&shpPeers(g.p).includes(q));}
 function shpDragEnd(cancel){
- const g=shp.drag;if(!g)return;if(g.sec){shpSecEnd(cancel);return;}const v=g.good,items=(g.kept||[]).map(x=>x[0]);shpBack(g);shp.drag=null;shp.cache=null;shp.err='';if(cancel||!g.r||!shpCommit(g.tool,v)){if(items.length){queuePreview('parts',items.filter(q=>ship.parts.includes(q)));queuePreview('fits',items.filter(q=>ship.fits.includes(q)));touch('parts');}shelfSync();requestDraw();}
+ const g=shp.drag;if(!g)return;if(g.sec){shpSecEnd(cancel);return;}const v=g.good,items=(g.kept||[]).map(x=>x[0]);shpBack(g);shp.drag=null;shp.cache=null;shp.err='';if(cancel||!g.r||!shpCommit(g.tool,v)){if(items.length){live.visualKey=null;queuePreview('parts',items.filter(q=>ship.parts.includes(q)));queuePreview('fits',items.filter(q=>ship.fits.includes(q)));touch('parts');}shelfSync();requestDraw();}
 }
 function shpNumber(v){const n=$('#dsBody [data-shp-num]'),r=$('#dsBody [data-shp-range]'),u=shpUnit();if(n&&document.activeElement!==n)n.value=dsRound(v*u);if(r&&document.activeElement!==r)r.value=v*u;}
 const shpUnit=(t=shpTool())=>['scale','cut'].includes(t)?100:1;
