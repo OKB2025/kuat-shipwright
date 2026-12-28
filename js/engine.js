@@ -990,7 +990,7 @@ async function exampleBytes(asset){
  if(typeof globalThis.KS_READ_ASSET==='function')return globalThis.KS_READ_ASSET(asset.url);
  const r=await fetch(url,{cache:'no-cache'});if(!r.ok)throw Error(url+' ('+r.status+')');return r.blob();
 }
-async function loadExample(key){
+async function readExample(key){/* an example's design file as it stands */
  const asset=exampleAsset(key);
  if(!asset)throw Object.assign(new Error('作例の設計ファイルがありません：'+key),{code:'example-missing'});
  try{
@@ -998,7 +998,13 @@ async function loadExample(key){
   if(asset.sha256&&typeof KSAssetCache==='undefined'&&await sha256Hex(await gz.arrayBuffer())!==asset.sha256)throw Error('file checksum mismatch');
   const raw=await new Response(gz.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   if(await sha256Hex(raw)!==asset.jsonSha256)throw Error('design checksum mismatch');
-  const d=C.deserialize(JSON.parse(new TextDecoder().decode(raw)));delete d.consolidatedParts;/* additional save-format review 2026-12-05 (FAIL-a): the load's conversion record is the editor's note, not part of the state the Worker caches and returns */return C.applyVariant(d,exampleVariant(key));
+  return JSON.parse(new TextDecoder().decode(raw));
+ }catch(error){throw Object.assign(new Error('作例の設計ファイルを読み込めません：'+key+'（'+(error?.message||error)+'）'),{code:'example-unreadable'});}
+}
+async function loadExample(key){
+ const source=await readExample(key);
+ try{
+  const d=C.deserialize(source);delete d.consolidatedParts;/* additional save-format review 2026-12-05 (FAIL-a): the load's conversion record is the editor's note, not part of the state the Worker caches and returns */return C.applyVariant(d,exampleVariant(key));
  }catch(error){throw Object.assign(new Error('作例の設計ファイルを読み込めません：'+key+'（'+(error?.message||error)+'）'),{code:'example-unreadable'});}
 }
 
@@ -1024,6 +1030,23 @@ async function loadPreparedFigures(key){
   const name=exampleVariant(key)?.name;if(name){f.profile.name=name;if(typeof f.displayStats.name==='string')f.displayStats.name=name;}
   return f;
  }catch(error){console.warn('prepared figures unavailable: '+key+' ('+(error?.message||error)+')');return null;}
+}
+
+// The figures that ship with the game for an example, while its row's whole model key is the current one: {profile, displayStats} from its own file for a design with surfaces, {profile} from the row for any other,
+// or null (they are computed then, as for any design).
+async function exampleFigures(key, surfaces) {
+  const row = exampleRow(key);
+  if (!row?.p || !row.model?.modelKey || !!row.model.surface !== !!surfaces || row.model.modelKey !== C.profileModelKey(C.storedKinds(row.model))) return null;
+  if (surfaces) return loadPreparedFigures(key);
+  const {catalogOnly, ...profile} = row.p; return {profile};
+}
+// 2026-12-28 (user「先に置いて計算はバックグランドで動かすようにして」, docs/battle-start-2026-12-28.md) What a fleet battle needs to know of an example before it begins, without building the ship: its profile, and what the
+// battle's units carry of its figures (Rts.designInfo; none: the row's own holds). No profile: the ship has to be prepared as a design.
+async function handleFigures(job) {
+  const t0 = now(), row = exampleRow(job.key), f = row && await exampleFigures(job.key, !!row.model?.surface);
+  if (!f?.profile || f.profile.cls?.ground || f.displayStats && typeof Rts === 'undefined') { post({type: 'figures', id: job.id, profile: null, ms: now() - t0}); return; }
+  const S = f.displayStats, source = await readExample(job.key);
+  post({type: 'figures', id: job.id, profile: f.profile, planned: C.designPlannedLoad(source), ...(S ? {info: Rts.designInfo(S, C.emptyDesignProfile(f.profile)), cls: S.cls?.name || ''} : {}), ms: now() - t0});
 }
 
 async function handleBuild(job) {
@@ -1193,8 +1216,7 @@ async function fleetJob(job) {
   // profile while the row's whole model key is the current one; otherwise the figures are computed as for any design. The
   // row leaves out the surface meshes, so a surface design (or a repainted example) computes its own.
   let exampleProfile = false;
-  if (!rec.profile && job.key && !job.paint && rec.surfaces) { const row = exampleRow(job.key); if (row?.p && row.model?.modelKey && row.model.modelKey === C.profileModelKey(C.storedKinds(row.model)) && row.model.surface) { const f = await loadPreparedFigures(job.key); if (f) { rec.profile = f.profile; rec.displayStats = f.displayStats; rec.stats = null; exampleProfile = 'prepared'; save = true; } } }
-  if (!rec.profile && job.key && !job.paint && !rec.surfaces) { const row = exampleRow(job.key); if (row?.p && row.model?.modelKey && !row.model.surface && row.model.modelKey === C.profileModelKey(C.storedKinds(row.model))) { const {catalogOnly, ...p} = row.p; rec.profile = p; exampleProfile = true; } }
+  if (!rec.profile && job.key && !job.paint) { const f = await exampleFigures(job.key, rec.surfaces); if (f?.displayStats) { rec.profile = f.profile; rec.displayStats = f.displayStats; rec.stats = null; exampleProfile = 'prepared'; save = true; } else if (f) { rec.profile = f.profile; exampleProfile = true; } }
   const lite = !!job.picture || !!job.lite && !rec.surfaces && (!!job.ground || rec.serial.shipClass !== 'vehicle')/* #201 a vehicle in space needs figures of its own */;
   // Figures and profile: the derived-data cache (design content + model key) before computing them.
   let derived = null, profileSrc = lite ? null : exampleProfile === 'prepared' ? 'prepared' : 'record';
@@ -1288,6 +1310,7 @@ async function pump() {
         if (job.type === 'update') await handleUpdate(job);
         else if (job.type === 'build') await handleBuild(job);
         else if (job.type === 'fleet') await handleFleet(job);
+        else if (job.type === 'figures') await handleFigures(job);
         else if (job.type === 'craftPrice') handleCraftPrice(job);
         else if (job.type === 'placement') await handlePlacement(job);
         else if (job.type === 'trenchArmament') await handleTrenchArmament(job);
@@ -1333,6 +1356,9 @@ function receive(msg) {
   } else if (msg.type === 'fleet' && msg.picture) {
     // 2026-12-26 a vehicle or landing craft for the ground battle (seconds each) goes ahead of the ships' models that wait (up to minutes each): somebody is about to look at it.
     const i = queue.findIndex(j => j.type === 'fleet' && !j.picture); if (i < 0) queue.push(msg); else queue.splice(i, 0, msg);
+  } else if (msg.type === 'figures') {
+    // A battle waits for these alone: ahead of the ships' models (the page asks the placement worker first, which makes none).
+    const i = queue.findIndex(j => j.type === 'fleet'); if (i < 0) queue.push(msg); else queue.splice(i, 0, msg);
   } else queue.push(msg);
   pump();
 }
@@ -1479,7 +1505,7 @@ function request(type, payload = {}, transfer) {
   const id = nextId++;
   const operationKey = JSON.stringify([payload.designId, payload.operationId]), cancellation = placementCancellations.get(operationKey) || 0;
   return ready.then(async () => {
-    const dedicated = type === 'placement' ? await preparePlacement() : null;
+    const dedicated = type === 'placement' || type === 'figures'/* 2026-12-28 read beside a model that is being made, never behind it */ ? await preparePlacement() : null;
     if (type === 'placement' && cancellation !== (placementCancellations.get(operationKey) || 0)) return {type, id, ...payload, state: undefined, result: null, stale: true, cancelled: true};
     return new Promise((resolve, reject) => {
       waiting.set(id, {resolve, reject});
