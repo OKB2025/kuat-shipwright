@@ -10054,6 +10054,11 @@ function trialFoilUnit(){
  if(trial.spectate)return null;const me=trial.battle?.me;
  return me?.p?.foils?.length?me:trial.foilUnit||null;
 }
+// 2026-12-28 Outside a battle the S-foils were kept apart from the ship whose heat, lift and resistance are reckoned: shut, they changed nothing. In the air both now read the same ones; in space it stays as it was.
+function trialFoilShip(){
+ const u=trialFoilUnit(),y=typeof trialSystemsUnit==='function'?trialSystemsUnit():null;if(!u||!y||u===y)return u;
+ if(trial.air0>0&&!trial.ground&&u.fo&&y.p?.foils?.length===u.p.foils.length){y.fo=u.fo;return y;}if(y.fo&&y.fo===u.fo)delete y.fo;return u;
+}
 function trialHasFoils(){return !trial.spectate&&!!trial.asset?.geometry?.foils?.some(f=>!f.land);}
 // 2026-12-26 landing wings (wing.land): deployed in flight, they fold by themselves low and slow over the ground, so that the hull can come down to it.
 const TRIAL_LANDING={high:1.2/* ★ × the ship's length over the ground */,speed:90/* ★ m/s */,hold:1.25/* ★ they open again beyond this times either */,keep:.6/* ★ m of air under a ship that has folded them */};
@@ -10094,19 +10099,26 @@ function trialFoilProgress(){
  const u=trialFoilUnit(),s=u?.fo,n=s?.d?.length||0,d=n?s.d.reduce((a,b)=>a+b,0)/n:1,jam=s?.jam?.filter(Boolean).length||0;
  return `Sフォイル ${Math.round(d*100)}% 展開${jam?' · 固着 '+jam+' 基':''}`;
 }
+// 2026-12-28 In the air the wind can jam or break them (Core FOIL_AIR): how fast they may be moved, or kept open, here. level: 0 safe, 1 near it, 2 over it.
+function trialFoilLimit(){
+ const u=trialFoilShip(),q=u&&trial.air0>0&&!trial.ground&&typeof C.foilSafeSpeed==='function'?C.foilSafeSpeed(u):null;if(!q)return null;const v=tv.len(trial.V),F=u.p.foils,d=u.fo?.d||[],open=F.some((f,i)=>f.air&&d[i]>.02),still=F.every((f,i)=>!f.air||d[i]===(u.fo?.want?.[i]??0)||u.fo?.jam?.[i]),top=open&&still?q.hold:q.move,kmh=x=>Math.floor(x*3.6/10)*10;
+ return {level:v>top?2:v>top*.93?1:0,open,moving:!still,text:open&&still?`開いたままは時速${kmh(q.hold)} km、開閉は時速${kmh(q.move)} kmまで`:`開閉は時速${kmh(q.move)} kmまで`};
+}
 function trialFoilButtonHTML(kind='hud'){
  if(!trialHasFoils())return '';const open=trialFoilTarget(),action=open?'Sフォイルを収納':'Sフォイルを展開',attr=kind==='shot'?'data-shot="foil"':'data-trial-cmd="foil"';
- return `<button type="button" class="${kind==='shot'?'shot-btn':'th-btn'} th-foil" ${attr} data-foil-control aria-pressed="${!!open}" aria-label="${action}"><span data-foil-action>${action}</span> <kbd>O</kbd><small class="foil-progress" data-foil-progress>${trialFoilProgress()}</small></button>`;
+ return `<button type="button" class="${kind==='shot'?'shot-btn':'th-btn'} th-foil" ${attr} data-foil-control aria-pressed="${!!open}" aria-label="${action}"><span data-foil-action>${action}</span> <kbd>O</kbd><small class="foil-progress" data-foil-progress>${trialFoilProgress()}</small><small class="foil-limit" data-foil-limit hidden></small></button>`;
 }
 function trialFoilUpdateControls(){
  if(!trialHasFoils())return;const open=trialFoilTarget(),action=open?'Sフォイルを収納':'Sフォイルを展開',progress=trialFoilProgress();
  for(const b of document.querySelectorAll('[data-foil-control]')){b.setAttribute('aria-pressed',String(!!open));b.setAttribute('aria-label',T(action));const a=b.querySelector('[data-foil-action]'),s=b.querySelector('[data-foil-progress]');if(a&&sourceText(a)!==action)a.textContent=action;if(s&&sourceText(s)!==progress)s.textContent=progress;}
+ trialFoilLimitShow();
 }
+function trialFoilLimitShow(){const q=trialFoilLimit();for(const e of document.querySelectorAll('[data-foil-limit]')){const hide=!q;if(e.hidden!==hide)e.hidden=hide;if(!q)continue;if(sourceText(e)!==q.text)e.textContent=q.text;const c='foil-limit'+(q.level===2?' over':q.level===1?' near':'');if(e.className!==c)e.className=c;}}
 function trialFoilCommand(mode){
  if(!trialHasFoils()){toast('この艦にはSフォイルがありません');return;}
  const u=trialFoilUnit();if(!u)return;const open=mode==='open'?1:mode==='close'?0:1-trialFoilTarget(u);
  u.order={...u.order,foil:open?'open':'close'};if(!u.fo)C.foilInit(u);for(let i=0;i<u.fo.want.length;i++)if(!u.p.foils?.[i]?.land)u.fo.want[i]=open;
- trialFoilUpdateControls();toast(open?'Sフォイル：展開を指示':'Sフォイル：収納を指示');
+ trialFoilUpdateControls();toast(trialFoilLimit()?.level===2?'速すぎます：このままSフォイルを動かすと、風圧で固着や破損が起きます':open?'Sフォイル：展開を指示':'Sフォイル：収納を指示');
 }
 function trialFoilStep(dt){
  const u=trialFoilUnit();if(!u)return;
@@ -10115,7 +10127,7 @@ function trialFoilStep(dt){
  const land=u.p.foils?.some(f=>f.land)?+!trialFoilLanding(u.p.foils.some((f,i)=>f.land&&u.fo?.want?.[i]===0)):1;
  if(u.p.foils?.some((f,i)=>f.land&&u.fo&&u.fo.want[i]!==land&&!u.fo.jam[i]))toast(land?'翼を広げます':'着陸に備えて翼を畳みます');
  if(trial.rts&&u===trial.battle?.me)u.p.foils?.forEach((f,i)=>{if(f.land&&u.fo)u.fo.want[i]=land;});
- else if(dt>0)C.foilStep(u,dt,i=>u.p.foils[i].land?land:trialFoilTarget(u),text=>toast(text));
+ else if(dt>0){const y=trialFoilShip();C.foilStep(y,dt,i=>u.p.foils[i].land?land:trialFoilTarget(u),text=>toast(text),trial.air0>0&&!trial.ground?C.airPressure?.(y,tv.len(trial.V))||0:0);}
  trialPoseFoilMounts();
 }
 function trialFoilBase(t){
@@ -10837,7 +10849,8 @@ function trialStep(dt){
  if(trial.landFold&&typeof trialLandFolds==='function')trialLandFolds(dt);if(trial.land&&typeof trialLandMove==='function'&&trialLandMove(dt,disabled))return;/* 2026-12-27 it comes down, stands on its legs or rises */
  const motion=trialPropulsionMotion(),control=Math.max(motion.turn>0?C.clamp(motion.turn,0,1):0,unit&&!disabled?fed:0)/* 2026-12-26 the thrusters have their own supply: it is theirs whatever the lever and the heat control leave the engines; without a working engine a ship does not turn, as before */;for(let i=0;i<3;i++){const most=Math.abs(max[i])*dt/tau*control,gap=want[i]-trial.w[i];trial.w[i]=control>0&&Math.abs(gap)<=Math.max(most,Math.abs(max[i])*1e-3)?want[i]:trial.w[i]+Math.sign(gap)*most;}
  // roll about forward, yaw (positive = starboard) about -up, pitch about starboard
- const om=tv.add(tv.add(tv.scale(a.f,trial.w[0]),a.u,-trial.w[1]),a.r,trial.w[2]),mag=tv.len(om);
+ const upset=unit?.inAir&&unit.fo&&typeof C.foilUpset==='function'?C.foilUpset(unit,dt,tv.len(trial.V)):0/* 2026-12-28 an S-foil jammed on one side: the hull rolls until its thrusters have taken it up */;
+ const om=tv.add(tv.add(tv.scale(a.f,trial.w[0]+upset),a.u,-trial.w[1]),a.r,trial.w[2]),mag=tv.len(om);
  if(mag>1e-9){const ax=tv.scale(om,1/mag),ang=mag*dt;trial.R=trialFrame(trialRot(a.f,ax,ang),trialRot(a.u,ax,ang));}
  // The shared integrator applies finite paid thrust and mass-dependent drag.
  const sky=tv.norm(trial.P),pull=unit?.inAir&&typeof C.airFlown==='function'?C.airFlown(unit,dt,trialCol(trial.R,0),trialCol(trial.R,1),trial.V,sky,om,tv.len(trial.P)-trialSys().planet.radius-(typeof trialLowest==='function'?trialLowest():trialSys().floor||0)):null/* 2026-12-28 (user「自然にリパルサーを弱めて欲しい」) its wings and its repulsorlift share its weight, and with the bow down a part of it is let go: a craft is driven on by it, a ship settles */,glide=unit?.inAir&&unit.out&&!unit.dead&&C.wingGlide?C.wingGlide(unit,trialCol(trial.R,0),trialCol(trial.R,1),trial.V,sky)/C.airGravity(unit):0;
@@ -12006,6 +12019,7 @@ function trialLowest(){return trialGasWorld()?TRIAL_AIR.gas:trialGroundClear()+t
 function trialAirWarning(up,h){
  const sink=-tv.dot(trial.V,up),u=trialSystemsUnit(),v=tv.len(trial.V);if(h<Math.max(150,sink*10))return trialGasWorld()?'雲の底に接近中':'地表に接近中';
  if(!(trial.air0>0))return h<130000&&sink>0?'大気圏に接近中':'';
+ {const q=trialFoilLimit?.();if(q?.level===2&&(q.open||q.moving))return '速すぎます：Sフォイルが風圧で壊れます。減速してください';}/* 2026-12-28 */
  return u&&!u.out&&v>600&&C.airDragRate(u,v)*v>10?'大気圏突入：空気の抵抗で減速中':'';/* the air alone takes more than 1 G off */
 }
 // The units of a battle, and the escorts: none goes into the ground; what it had of speed downward is lost. One that falls without power does (Core planetFall).

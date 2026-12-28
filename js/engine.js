@@ -679,7 +679,7 @@ function derivedOpen() {
 async function derivedId(job, djson) {
   const model = derivedModel(); if (!model) return null;
   const wells = on => on ? '#w' + C.GRAVITY_WELL.version : '';/* 2026-12-28 a design with gravity well projectors: its figures go by their law too */
-  const air = on => on ? '#a' + C.WING_AIR.version : '';/* 2026-12-28 one with wings: what they make of the air is told by the profile */
+  const air = on => on ? '#a' + C.WING_AIR.version + '.' + C.FOIL_AIR.version : '';/* 2026-12-28 one with wings: what they make of the air is told by the profile */
   if (job.key) { const asset = exampleAsset(job.key), base = String(job.key).split('#')[0]; return asset ? model + 'k:' + asset.jsonSha256 + air(!!exampleRow(job.key)?.p?.wingAir || Object.hasOwn(YardFleetData.blueprints || {}, base)/* a craft: it has no row that says so */) + wells(!!exampleRow(job.key)?.p?.gravityWell) + (job.paint ? '#' + job.paint : '') + (exampleVariant(job.key)?.name ? '@' + job.key : '')/* its figures carry its own name */ : null; }
   if (!djson || typeof crypto === 'undefined' || !crypto.subtle || typeof TextEncoder === 'undefined') return null;
   return model + 'd:' + await sha256Hex(new TextEncoder().encode(djson)) + wells(djson.includes('"gravityWell')) + air(/"k":"(wing|solarPanel)"|"wing":\{/.test(djson));
