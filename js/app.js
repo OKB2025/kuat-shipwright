@@ -2345,7 +2345,7 @@ function onEngineStats(msg) {
   eng.profile = msg.profile || null; eng.profileGen = msg.gen;
   eng.error=null;prevS = S; S = msg.stats;eng.statsMs=msg.statsMs||0;eng.interior=msg.interior?{...msg.interior,S,key:msg.gen===eng.gen&&msg.interior.zones?.zones?.length?interiorKey():null}:null;if(ship&&S?.zonePartShares)C.adoptZonePartShares(ship,S.zonePartShares)/* 2026-12-07 #89: the Worker measured a copy; the editor's parts take the shares it found */;if(ship)C.adoptStorePlant?.(ship,S?.storePlant)/* 2026-12-23 #192: the charging zones that are the plant of a design with no reactor (none: cleared) */;if(S?.structuralRecord&&ship){const changed=ship._structuralRecord?.key!==S.structuralRecord.key||autosavedRecordKey!==S.structuralRecord.key||autosavedSupportsKey!==(S.structuralRecord.supports?.key??null)/* also when the last draft was written without it (opened, then saved before the figures came) */;ship._structuralRecord=S.structuralRecord;if(changed&&typeof autosave==='function')autosave()/* save-format review 2026-11-27: the autosave made before these figures came carried no record; saved again with it */;}if(msg.armoredRecord&&ship){const changed=ship._armoredRecord?.key!==msg.armoredRecord.key||autosavedArmoredKey!==msg.armoredRecord.key/* also when the last draft was written without it, as for the structures' record */;ship._armoredRecord=msg.armoredRecord;if(changed&&typeof autosave==='function')autosave();}/* 2026-11-28 the closed-door armoured area, kept for saving as the structures' material *//* 2026-11-27 kept for saving (C.serialize writes it) */
   if(st.tab==='hull'&&S?.dims){const dimensions=$('#panel [data-actual-dimensions] dd');if(dimensions)dimensions.textContent=S.dims.map(fLen).join(' × ');}
-  {const now=document.querySelector('#panel [data-tech-gen-now]');if(now&&typeof techGenName==='function')now.textContent=techGenName(S?.generation||0);}/* 2026-12-27 with the rooms the design makes itself */
+  {const now=document.querySelector('#panel [data-tech-gen-now]');if(now&&typeof techGenName==='function')now.textContent=techGenName(S?.generation||C.shipGeneration(ship));}/* 2026-12-27 with the rooms the design makes itself */
   {const node=$('#enginePerformance');if(node){const p=selItem()?.k==='engine'?selItem():engineSelectionDrivers()[0]?.it;if(p)node.innerHTML=enginePerformance(p);}}
   renderStrip(); renderSpecTargets();if(designUI.drawer&&['performance','decks','planned','gunsys'].includes(designUI.layout))renderPanel(); if (st.tab === 'systems' || (armMode() || st.tab === 'edit' && selSingle()) && st.sel?.list === 'fits' && !dragSnap) renderPanel();else{refreshZoneList();if(typeof refreshArmorList==='function')refreshArmorList();}
   /* extra review 2026-12-06: the operations deck's card waits for these figures (contact with the hangar zones) */
@@ -3467,50 +3467,51 @@ function crewProfileHTML(list, x) {
 }
 // 2026-12-27 (user「各装備の設置画面で世代を選べるようにしたい。最初に作るときに世代を選びそこからパーツごとに動かせる」): the generation of a part or fit (Core TECH_GENS, TECH_FACTORS).
 // A new part starts with the design's own (ship.techGen) until another is picked in the placing panel (st.newTechGen, for this design only); a copy keeps its model's.
-const techGenName = g => T(g ? `第${g}世代 ${C.TECH_GENS[g - 1].name}` : '世代の指定なし');
+const techGenName = g => T(`第${g}世代 ${C.TECH_GENS[g - 1].name}`);
 const techGenNew = () => st.newTechGen ?? C.techGenOf(ship);
-function techGenFresh(list, x, template) { if (template || !x || !C.techGenCarrier(list, x)) return x; const g = techGenNew(); if (g) x.techGen = g; else delete x.techGen; return x; }
-const techGenLine = x => C.techGenOf(x) ? `<div class="ins-row" data-tech-gen-line>${esc(techGenName(C.techGenOf(x)))}</div>` : '';
+function techGenFresh(list, x, template) { if (template || !x || !C.techGenCarrier(list, x)) return x; x.techGen = techGenNew(); return x; }
+const techGenLine = x => `<div class="ins-row" data-tech-gen-line>${esc(techGenName(C.techGenOf(x)))}</div>`;
 const techGenPct = k => k === 1 ? '±0%' : `${k > 1 ? '+' : '−'}${Math.round(Math.abs(k - 1) * 100)}%`;
-// The row of numbers: as narrow as a phone needs (seven buttons in a line). act: which click it is; g: the one chosen (null: mixed); none: whether 「なし」 may be chosen.
-function techGenChips(act, g, none = true, extra = '') {
-  return `<div class="tech-gens" role="group" aria-label="${esc(T('世代'))}">${(none ? [0] : []).concat(C.TECH_GENS.map(q => q.id)).map(n => `<button type="button" class="chip" data-tech-gen="${act}" data-tech-gen-n="${n}"${extra} aria-pressed="${g === n}" aria-label="${esc(techGenName(n))}" title="${esc(techGenName(n))}">${n || T('なし')}</button>`).join('')}</div>`;
+// The row of numbers: six buttons in a line. act: which click it is; g: the one chosen (null: mixed). 2026-12-28 (user「等級「なし」はなくして」): no 「なし」 among them.
+function techGenChips(act, g, extra = '') {
+  return `<div class="tech-gens" role="group" aria-label="${esc(T('世代'))}">${C.TECH_GENS.map(q => q.id).map(n => `<button type="button" class="chip" data-tech-gen="${act}" data-tech-gen-n="${n}"${extra} aria-pressed="${g === n}" aria-label="${esc(techGenName(n))}" title="${esc(techGenName(n))}">${n}</button>`).join('')}</div>`;
 }
+// Against generation 4, whose price and energy are 1.
 function techGenFigures(x, g) {
-  const f = C.TECH_FACTORS[C.techGenKind(x)], use = C.techGenUses(x, ship), k = w => g ? f[w][g - 1] : 1;
+  const f = C.TECH_FACTORS[C.techGenKind(x)], use = C.techGenUses(x, ship), k = w => f[w][g - 1] / f[w][C.TECH_GEN_DEFAULT - 1];
   return `<dl class="tech-gen-figures">${[['cost', 'コスト'], ['crew', '人員'], ['power', x.k === 'gen' || x.k === 'aux' ? '燃料の消費' : 'エネルギー消費']].filter(([w]) => use[w] !== false).map(([w, n]) => `<div><dt>${T(n)}</dt><dd data-tech-gen-figure="${w}">${techGenPct(k(w))}</dd></div>`).join('')}</dl>`;
 }
 const TECH_GEN_NOTE = {drive: 'エンジンはその世代の機関に替わります。反応炉の出力を使い切るので、消費の差がそのまま推力の差になります。', guns: '1発の威力と射程は変わりません。消費が多い砲は熱も多く出し、長く撃ち続けるほど撃てる量が減ります。'};
 function techGenHTML(list, x, fresh) {
   if (!x || !C.techGenCarrier(list, x)) return '';
   const g = fresh ? activeTemplate(list, x.k) ? C.techGenOf(activeTemplate(list, x.k).data) : techGenNew() : C.techGenOf(x);
-  return `<section class="tech-gen" data-tech-gen-editor="${fresh ? 'new' : 'edit'}"><h4>${T('世代')}</h4>${techGenChips(fresh ? 'new' : 'edit', g)}<p class="tech-gen-name"><b>${esc(techGenName(g))}</b>${g ? ` <small>${esc(T(C.TECH_GENS[g - 1].years))}</small>` : ''}</p>${techGenFigures(x, g)}<p class="note">${T('世代の指定がない装備と比べた差です。' + (TECH_GEN_NOTE[C.techGenKind(x)] || '出力と大きさは変わりません。'))}</p></section>`;
+  return `<section class="tech-gen" data-tech-gen-editor="${fresh ? 'new' : 'edit'}"><h4>${T('世代')}</h4>${techGenChips(fresh ? 'new' : 'edit', g)}<p class="tech-gen-name"><b>${esc(techGenName(g))}</b> <small>${esc(T(C.TECH_GENS[g - 1].years))}</small></p>${techGenFigures(x, g)}<p class="note">${T('第4世代と比べた差です。' + (TECH_GEN_NOTE[C.techGenKind(x)] || '出力と大きさは変わりません。'))}</p></section>`;
 }
 // The ship's own: its generation (the newest aboard), how many parts of each, what new parts start with, and one switch for them all.
 function techGenShipHTML() {
   const items = [...ship.parts.filter(p => C.techGenCarrier('parts', p)), ...ship.fits.filter(f => C.techGenCarrier('fits', f))], count = [0, 0, 0, 0, 0, 0, 0];
   for (const x of items) count[C.techGenOf(x)]++;
   const own = techGenNew(), one = items.length && count.some(n => n === items.length) ? count.findIndex(n => n === items.length) : null;
-  return `<section class="pgroup tech-gen" data-tech-gen-ship><h4>${T('艦の世代')}</h4><p class="tech-gen-name"><b data-tech-gen-now>${esc(techGenName(typeof eng !== 'undefined' && S && eng.statsGen === eng.gen ? S.generation || 0 : C.shipGeneration(ship)))}</b> <small>${T('載せた装備の中で一番新しい世代')}</small></p>${items.length ? `<p class="note">${count.map((n, g) => n ? T(`${g ? `第${g}世代` : '指定なし'} ${num(n)} 個`) : '').filter(Boolean).join(' · ')}</p>` : ''}<h5>${T('これから置く装備の世代')}</h5>${techGenChips('base', own)}<h5>${T('載せた装備をすべて変える')}</h5>${techGenChips('all', one)}<p class="note">${T('「なし」は世代を入れる前と同じ計算です。')}</p><p class="note">${T(`区画が自動で作る指揮や制御などの部屋は、今は「${C.techGenOf(ship) ? `第${C.techGenOf(ship)}世代` : '世代の指定なし'}」です。「これから置く装備の世代」を選ぶと一緒に変わります。`)}</p></section>`;
+  return `<section class="pgroup tech-gen" data-tech-gen-ship><h4>${T('艦の世代')}</h4><p class="tech-gen-name"><b data-tech-gen-now>${esc(techGenName(typeof eng !== 'undefined' && S && eng.statsGen === eng.gen && S.generation || C.shipGeneration(ship)))}</b> <small>${T('載せた装備の中で一番新しい世代')}</small></p>${items.length ? `<p class="note">${count.map((n, g) => n ? T(`第${g}世代 ${num(n)} 個`) : '').filter(Boolean).join(' · ')}</p>` : ''}<h5>${T('これから置く装備の世代')}</h5>${techGenChips('base', own)}<h5>${T('載せた装備をすべて変える')}</h5>${techGenChips('all', one)}<p class="note">${T(`区画が自動で作る指揮や制御などの部屋は、今は「第${C.techGenOf(ship)}世代」です。「これから置く装備の世代」を選ぶと一緒に変わります。`)}</p></section>`;
 }
 // A gun row (a battery's or a trench's, both sides): its guns are made from the armament, so their generation is set in the row's editor.
 const techGenRow = key => ship.fits.filter(f => C.isTrenchBatteryGroup?.(f) && `${f.trenchRef?.hostId}:${f.trenchRef?.hostId === 'district' ? 'all'/* the districts' guns are of one generation */ : f.trenchRef?.trenchId}` === key);
 function techGenRowHTML(hostId, id) {
   const key = `${hostId}:${id}`, guns = techGenRow(key), g = C.techGenOf(guns[0]); if (!guns.length) return '';
   const one = guns.every(f => C.techGenOf(f) === g) ? g : null;
-  return `<section class="tech-gen" data-tech-gen-row><h4>${T('世代')}</h4>${techGenChips('row', one, true, ` data-tech-gen-row-key="${esc(key)}"`)}${one == null ? `<p class="note">${T('砲によって世代が違います。選ぶとすべて同じ世代になります。')}</p>` : `<p class="tech-gen-name"><b>${esc(techGenName(one))}</b></p>${techGenFigures(guns[0], one)}`}</section>`;
+  return `<section class="tech-gen" data-tech-gen-row><h4>${T('世代')}</h4>${techGenChips('row', one, ` data-tech-gen-row-key="${esc(key)}"`)}${one == null ? `<p class="note">${T('砲によって世代が違います。選ぶとすべて同じ世代になります。')}</p>` : `<p class="tech-gen-name"><b>${esc(techGenName(one))}</b></p>${techGenFigures(guns[0], one)}`}</section>`;
 }
 function techGenSet(act, g, row) {
-  if (!ship || g !== 0 && !C.techGenValid(g)) return;
-  const put = x => { if (g) x.techGen = g; else delete x.techGen; };
-  if (act === 'new') {/* the kind being placed: from a copy, only that copy's; else every new part's */const p = designPartDefinition(), copy = p && activeTemplate(p._fit ? 'fits' : 'parts', p.k); if (copy) copy.data.techGen = g || undefined; else st.newTechGen = g; renderPanel(); return; }
+  if (!ship || !C.techGenValid(g)) return;
+  const put = x => { x.techGen = g; };
+  if (act === 'new') {/* the kind being placed: from a copy, only that copy's; else every new part's */const p = designPartDefinition(), copy = p && activeTemplate(p._fit ? 'fits' : 'parts', p.k); if (copy) copy.data.techGen = g; else st.newTechGen = g; renderPanel(); return; }
   if (act === 'edit') {/* its mirrored twins with it while mirroring is on; no shape changes, so the pair stays a pair */
     const list = st.sel?.list, it = selItem(); if (!it || !C.techGenCarrier(list, it)) return;
     const by = id => id == null ? null : ship[list].find(q => q.id === id), all = list === 'fits' ? [it, ...fitLinks(it).map(l => l.fit)] : [it, st.mirror && by(it.tw), st.vmirror && by(it.vt), st.mirror && st.vmirror && by(by(it.vt)?.tw)].filter(Boolean);
     mutate(T('世代を変える'), () => all.forEach(put), 'none');
   }
   else if (act === 'row') mutate(T('世代を変える'), () => techGenRow(row).forEach(put), 'none');
-  else if (act === 'base') { if (C.techGenOf(ship) !== g) mutate(T('これから置く装備の世代を変える'), () => put(ship), 'view'); delete st.newTechGen; }
+  else if (act === 'base') { if (C.techGenGiven(ship) !== g) mutate(T('これから置く装備の世代を変える'), () => put(ship), 'view'); delete st.newTechGen; }
   else if (act === 'all') { mutate(T('すべての装備の世代を変える'), () => { put(ship); for (const list of ['parts', 'fits']) for (const x of ship[list]) if (C.techGenCarrier(list, x)) put(x); }, 'view'); delete st.newTechGen; }
   renderPanel();
 }

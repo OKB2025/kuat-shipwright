@@ -76,7 +76,7 @@ test('the garrison: a fortress on the middle objective, and more of everything b
 });
 
 test('the attacker lands while the fleets fight; what is left of the garrison waits for the next attempt, the dead stay dead', () => {
- const w = landed(world([[troopShip('P')], [ship('imperial2', 'I')]], [[ship('munificent', 'M')]])), Z = w.siege, [g, escort] = groups(w, 0), foe = groups(w, 1)[0], c = G.landingCheck(w, g.id);
+ const w = landed(world([[troopShip('P')], [ship('imperial2', 'I')]], [[ship('munificent', 'M')]], {seed: 8/* 2026-12-28 was the usual 7: with the vehicles' generations (user「年代どおり」, docs/no-unset-generation-2026-12-28.md) the garrison loses that one; of the seeds 1 to 40 it holds 38, 39 before */})), Z = w.siege, [g, escort] = groups(w, 0), foe = groups(w, 1)[0], c = G.landingCheck(w, g.id);
  assert.ok(c.ok, c.why);assert.equal(c.contested, true);assert.equal(G.landingCheck(w, escort.id).why, 'troops');assert.equal(G.landingCheck(w, foe.id).why, 'held');
  const calls = [];R.groundHooks.land = (W, sys, seed) => { calls.push(seed);return null; };const r = G.orderLanding(w, g.id), L = r.landing;assert.ok(r.ok && Z.landing === L && Z.tries === 1 && Z.state === 'fight');assert.deepEqual([L.att, L.own], [0, 0]);
  assert.deepEqual(plain(L.b.sides.map(s => [s.role, s.ai, s.assist])), [['attack', false, true], ['defend', false, true]], 'who is no AI in the fleet battle has his orders on the ground');assert.equal(L.b.sides[0].lift.craft.length, 4, 'the craft fly on any land');
@@ -87,7 +87,7 @@ test('the attacker lands while the fleets fight; what is left of the garrison wa
  if (G.landingCheck(w, g.id).ok) { const again = G.orderLanding(w, g.id).landing;assert.notEqual(again, L);assert.equal(Z.tries, 2);assert.equal(calls[1], calls[0], 'on the same ground');assert.equal(again.b.units.filter(u => u.side === 1 && u.kind === 'inf').reduce((n, u) => n + u.n0, 0), left); }
  R.groundHooks.land = null;
  // an ordinary battle: no landing under the guns of the enemy, side 0 of the ground battle lands
- const o = landed(world([[troopShip('P')]], [[ship('munificent', 'M')]], {siege: undefined, startA: Z.sys, startB: Z.sys})), og = groups(o, 0)[0];og.sys = Z.sys;for (const id of og.units) o.units.get(id).sys = Z.sys;const e = units(o, 1)[0];e.sys = Z.sys;assert.equal(G.landingCheck(o, og.id).why, 'enemy');e.dead = true;
+ const o = landed(world([[troopShip('P')]], [[ship('munificent', 'M')]], {siege: undefined, startA: Z.sys, startB: Z.sys, seed: 8})), og = groups(o, 0)[0];og.sys = Z.sys;for (const id of og.units) o.units.get(id).sys = Z.sys;const e = units(o, 1)[0];e.sys = Z.sys;assert.equal(G.landingCheck(o, og.id).why, 'enemy');e.dead = true;
  const oc = G.landingCheck(o, og.id);assert.ok(oc.ok && !('contested' in oc));const ol = G.orderLanding(o, og.id).landing;assert.deepEqual([ol.att, ol.own], [0, 0]);
 });
 
