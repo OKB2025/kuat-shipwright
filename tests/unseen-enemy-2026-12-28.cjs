@@ -1,0 +1,77 @@
+'use strict';
+// 2026-12-28 (user「艦隊戦で互いに視認してないのに戦闘中になるのはおかしく、判明してないのにどの惑星に何隻いて何分前にいたかがわかるのもおかしい。」; docs/unseen-enemy-2026-12-28.md): a fight begins for a side when it finds the enemy, is
+// hit or strikes, and until then nothing tells of him: the map, the messages, the supply, the wings, the jumps, the computer's plans.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,R,data}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root),J=v=>JSON.parse(JSON.stringify(v));
+const designs=['venator','arquitens_republic','munificent','recusant'].map(k=>({...J(data.designs[k]),key:k})),SYS=5;
+const force=(n,l,sys,role='line')=>({ctgs:[{name:n,tgs:[{name:n,role,deploy:{sys},ships:l.map((x,i)=>({design:x,name:x+i,air:R.defaultAir(data.designs[x].info,n)}))}]}]});
+// The Republic (the player's side unless ai) and the Separatists in one system, d metres apart, both told to stay where they are.
+function world(d,o={}){
+ const w=R.createWorld({seed:3,region:'kuat',designs,convoyMode:false,sensors:o.sensors,sides:[{faction:'republic',ai:!!o.ai,...o.a},{faction:'cis',ai:o.foeAi??true,...o.b}],fleets:[force('republic',['venator','arquitens_republic'],o.sys??SYS),...(o.alone?[force('cis',['munificent'],20)]:[force('cis',['munificent','recusant'],o.foeSys??o.sys??SYS)])]});
+ let i=0;for(const u of w.units.values()){delete u.warp;if(u.side===1&&d!=null)u.pos=[d,0,3000*i++];}
+ if(o.hold!==false)for(const g of w.groups.values())g.order={type:'hold'};return w;
+}
+const run=(w,s,f)=>{for(let i=0;i<s;i++){R.step(w,1);if(f?.())return true;}return false;},units=(w,k)=>[...w.units.values()].filter(u=>u.side===k),told=(w,k)=>J(w.events.filter(e=>!e.combat&&(e.side==null||e.side===k)).map(e=>e.text));
+function hold(w,side,u,st){const sd=w.sides[side];(sd.tc||(sd.tc=new Map())).set(u.id,{id:u.id,sys:u.sys,st,since:w.time,next:Infinity,snr:{nu:0,ir:0,em:0,rad:0,gw:0},est:u.pos.slice(),err:0,low:0,at:w.time,idd:st>=5,seen:w.time,observed:true});return u;}
+
+test('two forces far apart in one system that have not found each other are not in a fight, and neither is told of the other',()=>{
+ const w=world(4e7,{sys:4}),q=world(null,{alone:true,sys:4});/* a system nobody lives in: no world reports */assert.ok(w.battles.size===0);run(w,240);run(q,240);assert.equal(w.battles.size,1,'the reckoning has its record');
+ for(const k of [0,1]){assert.equal(R.engaged(w,k,4),false);assert.equal(w.sides[k].contacts.size,0);assert.deepEqual(told(w,k).filter(t=>/交戦|探知|戦闘/.test(t)),[]);}
+ // What the player sees of his own side is what it is with nobody there.
+ for(const [i,u] of units(w,0).entries())assert.ok(Math.hypot(...u.pos.map((v,j)=>v-units(q,0)[i].pos[j]))<500);
+ const own=x=>[units(x,0).map(u=>[!!u.jump,u.readied]),[...x.squads.values()].filter(s=>s.side===0).map(s=>s.state),[...x.sides[0].supply.lines.keys()].sort(),units(x,0).map(u=>u.fuelling>0),[...x.groups.values()].filter(g=>g.side===0).map(g=>[g.auto||{type:'hold'},R.etaTo(x,g.id,x.sides[0].home[1])])];
+ assert.deepEqual(J(own(w)),J(own(q)));
+});
+test('the fight begins for a side as it finds the enemy, and ends after he is lost from sight',()=>{
+ const w=world(4e7,{foeAi:false}),[foe]=units(w,1);run(w,3);hold(w,0,foe,1);R.engageTick(w);w.time+=2;R.engageTick(w);assert.equal(R.engaged(w,0,SYS),false,'a faint return is no ship yet');
+ hold(w,0,foe,2);w.time+=2;R.engageTick(w);assert.equal(R.engaged(w,0,SYS),true);assert.equal(R.engaged(w,1,SYS),false,'he does not know');assert.deepEqual(told(w,0).filter(t=>/交戦開始/.test(t)).length,1);assert.deepEqual(told(w,1).filter(t=>/交戦/.test(t)),[]);
+ w.sides[0].tc.clear();w.time+=R.ENGAGE.holdS/2;R.engageTick(w);assert.equal(R.engaged(w,0,SYS),true,'it goes on for a while');w.time+=R.ENGAGE.holdS;R.engageTick(w);assert.equal(R.engaged(w,0,SYS),false);assert.ok(told(w,0).some(t=>/交戦終了：敵の反応なし/.test(t)));
+ // every ship it had found is lost: at once
+ hold(w,0,foe,5);w.time+=2;R.engageTick(w);assert.equal(R.engaged(w,0,SYS),true);w.sides[0].tc.clear();foe.dead=true;w.time+=2;R.engageTick(w);assert.equal(R.engaged(w,0,SYS),false);
+});
+test('the computer, charging for a jump when it finds the enemy, turns to fight; outmatched it goes on',()=>{
+ const w=world(5e4,{ai:true,hold:false});R.step(w,1);assert.ok([...w.groups.values()].every(g=>g.spool),'they were leaving');assert.ok(run(w,40,()=>R.engaged(w,0,SYS)&&R.engaged(w,1,SYS)));run(w,3);assert.ok([...w.groups.values()].every(g=>!g.spool));
+ const q=world(4e7,{ai:true,foeAi:false}),us=units(q,0);for(const g of q.groups.values())g.order={type:'auto'};run(q,3);for(const u of units(q,1))hold(q,0,u,5);us[0].dead=true;const g=q.groups.get(us[1].group);assert.ok(g.spool);R.step(q,2);assert.equal(R.engaged(q,0,SYS),true);assert.ok(g.spool);
+});
+test('a ship that is hit is in a fight, whoever fired',()=>{
+ const w=world(4e7,{foeAi:false}),[u]=units(w,0);run(w,3);u.underFire=true;w.time+=2;R.engageTick(w);assert.equal(R.engaged(w,0,SYS),true);
+});
+test('close by they find each other in seconds, and fight',()=>{
+ const w=world(5e4,{ai:true,hold:false});assert.ok(run(w,40,()=>R.engaged(w,0,SYS)&&R.engaged(w,1,SYS)));assert.ok(run(w,5,()=>w.sides[0].contacts.size>0&&w.sides[1].contacts.size>0));assert.ok(run(w,200,()=>w.result||[...w.units.values()].some(u=>u.dmgDone>0)));
+});
+test('the map counts the ships found, not those of the group',()=>{
+ const w=world(4e7,{foeAi:false}),[a,b]=units(w,1),g=w.groups.get(a.group);assert.equal(R.noteContact(w,0,g,{sys:SYS,src:'own'}),false);
+ hold(w,0,a,2);R.noteContact(w,0,g,{sys:SYS,src:'own'});let c=w.sides[0].contacts.get(g.id);assert.deepEqual([c.ships,c.exact,c.least],[1,false,true]);
+ hold(w,0,a,5);hold(w,0,b,5);R.noteContact(w,0,g,{sys:SYS,src:'own'});c=w.sides[0].contacts.get(g.id);assert.deepEqual([c.ships,c.exact],[2,true]);
+ assert.equal(R.noteContact(w,1,w.groups.get(units(w,0)[0].group),{sys:3,transit:true,src:'wake'}),false,'a departure nobody saw');
+});
+test('only a world of its own reports to a side: not the worlds of others, not a sensor or a jump far off',()=>{
+ const w=world(null,{foeSys:20,foeAi:false}),S=w.sector.systems,sd=w.sides[0],g=[...w.groups.values()].find(x=>x.side===1),mine=sd.home.find(h=>R.ownWorld(w,0,h)&&S[h].inhabited),put=x=>{g.sys=x;g.arrivedAt=w.time-500;for(const id of g.units)w.units.get(id).sys=x;};
+ assert.ok(mine!=null);for(const x of S){if(x.id===SYS)continue;sd.contacts.clear();put(x.id);R.detect(w);assert.equal(sd.contacts.size>0,R.ownWorld(w,0,x.id),`${x.name}`);}
+ for(const h of w.sides[1].home)if(!sd.home.includes(h))assert.equal(R.ownWorld(w,0,h),false);
+ sd.contacts.clear();put(mine);g.arrivedAt=w.time;R.detect(w);assert.equal(sd.contacts.size,0,'not at once');g.arrivedAt=w.time-500;R.detect(w);const c=[...sd.contacts.values()][0];assert.ok(c.ships>0&&!c.exact&&!c.least);
+});
+test('supply lines go round the enemies known; through one unseen the trains go and do not arrive, and in time the side draws them anew',()=>{
+ const w=world(null,{foeSys:20,foeAi:false}),sd=w.sides[0],sp=sd.supply,S=w.sector,us=units(w,0),foe=units(w,1);
+ const far=S.systems.filter(x=>!sd.home.includes(x.id)&&sp.lines.has(x.id)&&sp.lines.get(x.id).prev>=0&&!sd.home.includes(sp.lines.get(x.id).prev))[0].id,mid=sp.lines.get(far).prev;for(const u of us)u.sys=far;for(const u of foe)u.sys=mid;
+ R.supplyLines(w);assert.equal(sp.lines.get(far).prev,mid,'nothing is drawn round him');assert.equal(R.supplyReach(sp,far,new Map()),0,'but nothing comes');
+ w.time+=R.SUPPLY.missS+5;R.supplyLines(w);R.supplyLines(w);assert.ok(!sp.lines.has(mid));assert.ok(told(w,0).some(t=>/補給隊が戻りません/.test(t)));assert.equal(sd.contacts.size,0,'no more than that is known');
+ w.time+=R.SUPPLY.goneS+5;for(const u of foe)u.sys=20;R.supplyLines(w);assert.ok(sp.lines.has(mid));
+});
+test('a patrol ordered goes up whether anybody is there or not',()=>{
+ for(const alone of [true,false]){const w=world(4e7,{alone,foeAi:false}),x=[...w.wings.values()].find(x=>x.side===0);assert.equal(R.orderWing(w,x.id,{type:'escort',target:x.home}),true);assert.ok(run(w,60,()=>x.squads.some(id=>w.squads.get(id).state==='out')),`alone ${alone}`);assert.equal(R.engaged(w,0,SYS),false);R.orderWing(w,x.id,{type:'standby'});
+  assert.ok(run(w,300,()=>x.squads.every(id=>w.squads.get(id).state==='docked')),'and comes home');if(alone){run(w,2);assert.equal(w.battles.size,0);}}
+});
+test('the computer plans alike with an enemy unseen in its system and without',()=>{
+ const plan=alone=>{const w=world(4e7,{ai:true,hold:false,alone}),out=[];run(w,200,()=>{out.push(J([...w.groups.values()].filter(g=>g.side===0).map(g=>[g.auto||{type:'hold'},g.spool?.dest??null,g.waitJump?.dest??null,g.sys])));});return out;};assert.deepEqual(plan(false),plan(true));
+});
+test('with the sensor rules off a battle is one for both from the start, as before',()=>{
+ const w=world(4e7,{sensors:false});run(w,2);assert.equal(R.engaged(w,0,SYS),true);assert.equal(R.engaged(w,1,SYS),true);assert.equal(w.events.filter(e=>e.battle&&e.side==null).length,1);
+});
+test('the screen: the record leaves out an enemy ship not found, and does not name one not identified',()=>{
+ const src=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),from=src.indexOf('const voyFight ='),to=src.indexOf('// Superweapons of the ships chosen',from);assert.ok(from>0&&to>from);const w=world(4e7,{foeAi:false}),[u]=units(w,1),voy={w},A=new Function('voy','R','C',src.slice(from,to)+';return {voyLogText,voyFight,voyCountText,voyFights};')(voy,R,C);
+ const e=seen=>({side:1,id:u.id,sys:SYS,seen,text:`${u.name}：主砲沈黙`});assert.equal(A.voyLogText(e(0)),null);assert.equal(A.voyLogText(e(3)),'未識別艦：主砲沈黙');assert.equal(A.voyLogText(e(5)),`${u.name}：主砲沈黙`);
+ run(w,3);assert.equal(A.voyFight(SYS),false);assert.deepEqual(A.voyFights(),[]);assert.deepEqual([A.voyCountText(3,{exact:true}),A.voyCountText(3,{least:true}),A.voyCountText(3,{})],['3 隻','3 隻以上','約3 隻']);
+ assert.match(src,/n \? `敵 \$\{n\}\+` : '敵 不明'/);
+ assert.ok(!/w\.battles\.has/.test(src),'the screen asks its own side, not the record');
+});
