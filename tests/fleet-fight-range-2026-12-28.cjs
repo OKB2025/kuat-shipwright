@@ -97,3 +97,9 @@ test('a place that is good only as long as the enemy comes no nearer is not take
   assert.equal(C.fightPick(rows).d, 8300);
   assert.equal(C.fightPick([r(12500, .5, 5), r(11600, .5, 6), r(10500, .45, 7), r(9000, -.4, 9)]).d, 12500, 'a lead that lasts is kept');
 });
+
+test('what the judgement counts a design to land is what it lands when it stands there', () => {
+  for (const k of ['imperial2', 'venator', 'lucrehulk', 'munificent']) { const {a, z} = battle([k], ['venator'], 9), u = a[0], t = z[0];
+    for (const km of [4, 7, 9, 9.8, 10.2, 11]) { u.pos = [-km * 1000, 0, 0];t.pos = [0, 0, 0];const d = C.fleetFireDistance(u, t), F = C.fleetFire(u, t, d), fed = Math.min(1, .9 * u.p.grid.P / TT / Math.max(1e-9, F.cost)), real = F.gun * F.gunHit * fed, said = C.bandFirePair(u.p, d, {target: t.p, stands: true}).land;
+      assert.ok(Math.abs(said - real) <= Math.max(1, .15 * real), `${k} at ${km} km: ${said} against ${real}`); } }
+});
