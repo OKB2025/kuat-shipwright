@@ -10346,7 +10346,7 @@ Object.assign(root.KS_EN.messages,{
 "緊急散逸：散逸装置を過駆動して蓄熱を一気に放出します。最も目立ちます。蓄熱が抜けると通常に戻ります。": "Emergency dissipation: dissipators overdriven to dump the heat stores at once. The brightest signature; back to normal once the stores are empty.",
 "未識別（{0}）": "Unidentified ({0})",
   "未識別機": "Unidentified Craft",
-  "敵 未識別機": "Enemy, unidentified craft",
+  "敵 · {0}": "Enemy · {0}",
   "{0}を見失いました": "Lost sight of {0}",
   "敵 {0} · {1}機": "Enemy {0} · {1} Craft",
   "敵 {0} · {1}機 · {2} km": "Enemy {0} · {1} Craft · {2} km",
