@@ -82,6 +82,12 @@ test('a wing whose target has gone comes home and stays',()=>{
 test('the people of a side’s own world tell that the fleet over it has gone',()=>{
  const w=world(null,{foeSys:20,foeAi:false}),sd=w.sides[0],g=[...w.groups.values()].find(x=>x.side===1),mine=1;g.sys=mine;g.arrivedAt=w.time-500;R.detect(w);assert.equal(sd.contacts.size,1);g.sys=20;w.time+=R.RULES.reportDelay+5;R.detect(w);assert.equal(sd.contacts.size,0);
 });
+test('a group that comes in keeps to the right of the lane, clear of those that run out along its middle; no tanker comes to a ship with an enemy at hand',()=>{
+ const w=world(null,{foeSys:20,foeAi:false}),S=w.sector.systems,g=[...w.groups.values()].find(x=>x.side===0),to=S[SYS].links.map(i=>w.sector.edges[i]).map(e=>e.a===SYS?e.b:e.a)[0],us=g.units.map(id=>w.units.get(id));
+ R.setArrival(w,g.id,null);g.sys=to;for(const u of us)u.sys=to;const c=[S[SYS].pos,S[to].pos],d=[c[0][0]-c[1][0],0,c[0][1]-c[1][1]],n=Math.hypot(...d),right=[-d[2]/n,0,d[0]/n];R.deployGroup(w,g,SYS);
+ const lat=us.map(u=>u.pos[0]*right[0]+u.pos[2]*right[2]),lane=R.systemLane(w,to,SYS)?.lat||0;assert.ok(lat.every(x=>x-lane>R.HYPER_SPACE.keepRight-500),`${lat} ${lane}`);assert.ok(Math.min(...lat)-lane<R.HYPER_SPACE.corridor);
+ const q=world(6e4,{foeAi:false}),u=units(q,0)[0];q.sides[0].fights=new Map();for(const v of units(q,0).concat(units(q,1)))v.sys=1;u.out='航行不能';R.updateBattles?.(q);R.step(q,.25);q.sides[0].fights.clear();assert.notEqual(R.recoverCheck(q,u),null);
+});
 test('the computer plans alike with an enemy unseen in its system and without',()=>{
  const plan=alone=>{const w=world(4e7,{ai:true,hold:false,alone}),out=[];run(w,200,()=>{out.push(J([...w.groups.values()].filter(g=>g.side===0).map(g=>[g.auto||{type:'hold'},g.spool?.dest??null,g.waitJump?.dest??null,g.sys])));});return out;};assert.deepEqual(plan(false),plan(true));
 });
