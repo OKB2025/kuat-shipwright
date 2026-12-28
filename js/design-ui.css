@@ -465,6 +465,9 @@ html #trialHud.spectate .spec-log{display:grid;gap:4px;max-width:100%;justify-it
 .dk-cam,.dk-pop{position:absolute;z-index:8;background:rgba(8,14,19,.95)!important}.dk-cam{display:none;right:var(--th-gr);top:calc(var(--dk-t) + 50px);gap:7px;padding:10px;width:min(250px,70cqw);box-sizing:border-box}.dk-cam.open{display:grid}.dk-cam .dk-row>.dk-w{flex:1}.dk-cam .vs-sub{margin:0}
 .dk-pop{right:calc(var(--th-gr) + 72px);bottom:calc(var(--dk-b) + 114px);width:min(330px,60cqw);max-height:calc(100% - var(--dk-t) - var(--dk-b) - 122px);box-sizing:border-box;padding:4px 4px 8px 12px!important;display:flex;flex-direction:column}.dk-phead{position:relative;flex:none;height:42px;display:flex;align-items:center;font-size:13px}.dk-pbody{overflow-y:auto;overscroll-behavior:contain;display:grid;gap:8px;padding-right:8px}.dk-pbody>*{margin:0}
 .dk-pbody .btn.sm{min-height:40px;padding:4px 11px;font-size:12px}
+/* the guide, when it steps down, stands above the lower panels */
+.tut.vtut.vt-b.vt-deck{bottom:calc(max(8px,var(--sa-bottom,0px) * .5) + 118px)!important}
+@container ks (min-width:1100px) and (min-height:561px){.tut.vtut.vt-b.vt-deck{bottom:calc(max(8px,var(--sa-bottom,0px) * .5) + 188px)!important}}
 /* more tags than the edge holds: two rows of them */
 .dk-tags.two{display:grid;grid-template-columns:repeat(2,auto);justify-content:end;align-content:safe end;gap:5px}.dk-tags.two>:first-child{margin-top:0}
 /* off the screen: an enemy's arrow, pressed, brings the view to it; in the fleet view the marks let the finger through to the view, which finds the ship itself (deckHit), so a drag may start on one */
