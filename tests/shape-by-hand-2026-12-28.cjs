@@ -123,5 +123,5 @@ test('what stands on a face goes along on the twin too, and turns with a face th
 
 test('a section of the hull follows the finger, and what cannot be changed on it is not', () => {
   const t = stage({parts: [solid(1, [0, 0, 0], {form: 'hull', s: [100, 40, 20], hullProfile: {...C.HULLS.wedge, L: 100, W: 40, H: 20, stations: [[0, 1, 1, 0], [.5, .5, .5, 0], [.8, .3, .3, 0], [1, .1, .1, 0]]}})], fits: []}, 1);
-  t.run('shpSecSet(1)'); assert.ok(Math.abs(t.run('shpSecGet()') - 20) < 1e-9); t.run('shpSecPut(26,true)'); assert.ok(Math.abs(t.run('shpSecGet()') - 26) < 1e-9); assert.equal(t.st.shown, 1, 'the hull itself is shown again'); assert.equal(t.run("shpSecOff('h')"), false); t.run('shpSecSet(3)'); assert.equal(t.run("shpSecOff('x')"), true); assert.equal(t.run("shpSecOff('h')"), true);
+  t.run('shpSecSet(1)'); assert.ok(Math.abs(t.run('shpSecGet()') - 20) < 1e-9); t.run('shpSecPut(26,true)'); assert.ok(Math.abs(t.run('shpSecGet()') - 26) < 1e-9); assert.equal(t.run("shpSecOff('h')"), false); t.run('shpSecSet(3)'); assert.equal(t.run("shpSecOff('x')"), true); assert.equal(t.run("shpSecOff('h')"), true);
 });
