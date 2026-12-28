@@ -2430,7 +2430,7 @@ function showPreview(list, items, removedIds) {
   live.active = true; live.gen = eng.gen;
   const visualKey=eng.gen+':'+(live.derivedRevision||0);if(live.visualKey!==visualKey){live.visualKey=visualKey;live.visualRevision=(live.visualRevision||0)+1;}
   try {
-    const g = Gfx.meshPreview(ship, live.parts, live.fits, {placementDraftPickable:true,coded: st.coded, requestedPart, canMeshPart: editorCanMeshPart, incremental: true, progressive: true, revision: live.visualRevision, budgetMs: 6, priorityParts: pending.parts || [], priorityFits: pending.fits || [], deferBackground: previewInputBusy()});
+    const g = Gfx.meshPreview(ship, live.parts, live.fits, {placementDraftPickable:true,coded: st.coded, requestedPart: p=>p.id===900001?p:requestedPart(p), canMeshPart: p=>p.id===900001||editorCanMeshPart(p), incremental: false, progressive: false, revision: live.visualRevision, budgetMs: 600, priorityParts: pending.parts || [], priorityFits: pending.fits || [], deferBackground: previewInputBusy()});
     live.pending = !!g.pending;
     for (const k of ['preview', 'previewRef', 'previewFits', 'previewRefFits']) view.upload(k, g[k]);
     Gfx.publishPlacementDraftPreview?.(ship,g);
