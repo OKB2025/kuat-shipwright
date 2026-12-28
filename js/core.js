@@ -1,3 +1,170 @@
+// 2026-12-28 (user「作り始める」, docs/same-result-everywhere-2026-12-28.md) The functions of Math whose last digits the language leaves to the browser (sin, exp, pow …), worked out here from + − × ÷, sqrt and
+// the bits of a number alone, which every browser does alike: one battle comes out the same in Safari and in Chrome. Math in this file, and in the scripts read after it, is this one; what is not named here (floor, sqrt,
+// random …) is the browser's own. The sign for a power, two stars, is the browser's too: but for squares it is not to be used where a battle, a design's figures or the ground are worked out (tests/same-math-2026-12-28.cjs), Math.pow(x, y) is.
+// After fdlibm, in the form V8 has it: Copyright (C) 1993-2004 by Sun Microsystems, Inc. All rights reserved. Developed at SunSoft, a Sun Microsystems, Inc. business. Permission to use, copy, modify, and distribute
+// this software is freely granted, provided that this notice is preserved.
+const Math=(()=>{'use strict';
+const M=globalThis.Math,abs=M.abs,sqrt=M.sqrt,floor=M.floor,imul=M.imul,F=new Float64Array(1),U=new Int32Array(F.buffer),L=(F[0]=1,U[1]!==0?0:1),H=1-L;
+const hi=x=>{F[0]=x;return U[H];},lo=x=>{F[0]=x;return U[L];},mk=(h,l)=>{U[H]=h;U[L]=l;return F[0];},top=x=>{F[0]=x;U[L]=0;return F[0];}/* the upper half of its digits */,lift=(x,k)=>{F[0]=x;U[H]+=k<<20;return F[0];}/* × 2^k, within range */;
+const HUGE=1e300,TINY=1e-300,TWO54=18014398509481984,PI=3.14159265358979311600e+00,PIL=1.2246467991473531772e-16,P2H=1.57079632679489655800e+00,P2L=6.12323399573676603587e-17,LN2H=6.93147180369123816490e-01,LN2L=1.90821492927058770002e-10;
+// x less a whole number of quarter turns: that number's last two bits; the rest in R0 + R1.
+let R0=0,R1=0;
+const TWO_OVER_PI=BigInt('0xa2f9836e4e441529fc2757d1f534ddc0db6295993c439041fe5163abdebbc561b7246e3a424dd2e006492eea09d1921cfe1deb1cb129a73ee88235f52ebb4484e99c7026b45f7e413991d639835339f49c845f8bbdf9283b1ff897ffde05980fef2f118b5a0a6d1f6d367ecf27cb09b74f463f669e5fea2d7527bac7ebe5f17b3d0739f78a5292ea6bfb5fb11f8d5d0856033046fc7b6babf0cfbc20'),TOP_BITS=1248,HALF_PI=BigInt('0xc90fdaa22168c234c4c6628b80dc1cd1');
+function quarterFar(x){// |x| from 2^19 × π/2: with as many digits of 2/π as it takes. Hardly ever asked.
+ F[0]=x;const h=U[H],e=((h>>20)&2047)-1075,m=(BigInt(h&0xfffff|0x100000)<<32n)|BigInt(U[L]>>>0);
+ const cut=BigInt(TOP_BITS-e-128),q=(m*TWO_OVER_PI)>>cut,one=1n<<128n;let n=q>>128n,f=q&(one-1n);if(f>>127n){n+=1n;f-=one;}// 128 bits behind the point
+ const neg=f<0n,r=(neg?-f:f)*HALF_PI;R0=Number(r);R1=Number(r-BigInt(R0))*1.727233711018889e-77;R0*=1.727233711018889e-77;let k=Number(n&3n);if(neg!==h<0){R0=-R0;R1=-R1;}if(h<0)k=-k;return k;
+}
+function quarter(x,ix){
+ if(ix<0x4002d97c){// once, and most often
+  if(x>0){let z=x-1.57079632673412561417e+00;if(ix!==0x3ff921fb){R0=z-6.07710050650619224932e-11;R1=(z-R0)-6.07710050650619224932e-11;}else{z-=6.07710050630396597660e-11;R0=z-2.02226624879595063154e-21;R1=(z-R0)-2.02226624879595063154e-21;}return 1;}
+  let z=x+1.57079632673412561417e+00;if(ix!==0x3ff921fb){R0=z+6.07710050650619224932e-11;R1=(z-R0)+6.07710050650619224932e-11;}else{z+=6.07710050630396597660e-11;R0=z+2.02226624879595063154e-21;R1=(z-R0)+2.02226624879595063154e-21;}return -1;
+ }
+ if(ix>0x413921fb)return quarterFar(x);
+ const t=abs(x),n=floor(t*6.36619772367581382433e-01+.5);let r=t-n*1.57079632673412561417e+00,w=n*6.07710050650619224932e-11;const j=ix>>20;
+ R0=r-w;let i=j-((hi(R0)>>20)&2047);
+ if(i>16){let u=r;w=n*6.07710050630396597660e-11;r=u-w;w=n*2.02226624879595063154e-21-((u-r)-w);R0=r-w;i=j-((hi(R0)>>20)&2047);
+  if(i>49){u=r;w=n*2.02226624871116645580e-21;r=u-w;w=n*8.47842766036889956997e-32-((u-r)-w);R0=r-w;}}
+ R1=(r-R0)-w;if(x<0){R0=-R0;R1=-R1;return -n;}return n;
+}
+function kSin(x,y,tail){
+ const z=x*x,v=z*x,r=8.33333333332248946124e-03+z*(-1.98412698298579493134e-04+z*(2.75573137070700676789e-06+z*(-2.50507602534068634195e-08+z*1.58969099521155010221e-10)));
+ return tail?x-((z*(.5*y-v*r)-y)-v*-1.66666666666666324348e-01):x+v*(-1.66666666666666324348e-01+z*r);
+}
+function kCos(x,y){
+ const ix=hi(x)&0x7fffffff;if(ix<0x3e400000)return 1;const z=x*x,r=z*(4.16666666666666019037e-02+z*(-1.38888888888741095749e-03+z*(2.48015872894767294178e-05+z*(-2.75573143513906633035e-07+z*(2.08757232129817482790e-09+z*-1.13596475577881948265e-11)))));
+ if(ix<0x3fd33333)return 1-(.5*z-(z*r-x*y));const q=ix>0x3fe90000?.28125:mk(ix-0x00200000,0),iz=.5*z-q,a=1-q;return a-(iz-(z*r-x*y));
+}
+function sin(x){x=+x;const ix=hi(x)&0x7fffffff;if(ix<=0x3fe921fb)return ix<0x3e400000?x:kSin(x,0,false);if(ix>=0x7ff00000)return NaN;const n=quarter(x,ix)&3,a=R0,b=R1;return n===0?kSin(a,b,true):n===1?kCos(a,b):n===2?-kSin(a,b,true):-kCos(a,b);}
+function cos(x){x=+x;const ix=hi(x)&0x7fffffff;if(ix<=0x3fe921fb)return kCos(x,0);if(ix>=0x7ff00000)return NaN;const n=quarter(x,ix)&3,a=R0,b=R1;return n===0?kCos(a,b):n===1?-kSin(a,b,true):n===2?-kCos(a,b):kSin(a,b,true);}
+function kTan(x,y,iy){
+ const hx=hi(x),ix=hx&0x7fffffff;
+ if(ix<0x3e300000){if(iy===1)return x;const w=x+y,z=top(w),v=y-(z-x),a=-1/w,t=top(a),s=1+t*z;return t+a*(s+t*v);}
+ const big=ix>=0x3fe59428;if(big){if(hx<0){x=-x;y=-y;}x=(7.85398163397448278999e-01-x)+(3.06161699786838301793e-17-y);y=0;}
+ let z=x*x,w=z*z,r=1.33333333333201242699e-01+w*(2.18694882948595424599e-02+w*(3.59207910759131235356e-03+w*(5.88041240820264096874e-04+w*(7.81794442939557092300e-05+w*-1.85586374855275456654e-05)))),
+  v=z*(5.39682539762260521377e-02+w*(8.86323982359930005737e-03+w*(1.45620945432529025516e-03+w*(2.46463134818469906812e-04+w*(7.14072491382608190305e-05+w*2.59073051863633712884e-05)))));const s=z*x;
+ r=y+z*(s*(r+v)+y);r+=3.33333333333334091986e-01*s;w=x+r;if(big){v=iy;return (1-((hx>>30)&2))*(v-2*(x-(w*w/(w+v)-r)));}
+ if(iy===1)return w;z=top(w);v=r-(z-x);const a=-1/w,t=top(a);return t+a*((1+t*z)+t*v);
+}
+function tan(x){x=+x;const ix=hi(x)&0x7fffffff;if(ix<=0x3fe921fb)return kTan(x,0,1);if(ix>=0x7ff00000)return NaN;const n=quarter(x,ix);return kTan(R0,R1,1-((n&1)<<1));}
+const pq=t=>t*(1.66666666666666657415e-01+t*(-3.25565818622400915405e-01+t*(2.01212532134862925881e-01+t*(-4.00555345006794114027e-02+t*(7.91534994289814532176e-04+t*3.47933107596021167570e-05)))))/(1+t*(-2.40339491173441421878e+00+t*(2.02094576023350569471e+00+t*(-6.88283971605453293030e-01+t*7.70381505559019352791e-02))));
+function asin(x){
+ x=+x;const hx=hi(x),ix=hx&0x7fffffff;if(ix>=0x3ff00000)return ((ix-0x3ff00000)|lo(x))===0?x*P2H+x*P2L:NaN;
+ if(ix<0x3fe00000)return ix<0x3e400000?x:x+x*pq(x*x);
+ const t=(1-abs(x))*.5,r=pq(t),s=sqrt(t);let a;if(ix>=0x3fef3333)a=P2H-(2*(s+s*r)-P2L);else{const w=top(s),c=(t-w*w)/(s+w),p=2*s*r-(P2L-2*c),q=7.85398163397448278999e-01-2*w;a=7.85398163397448278999e-01-(p-q);}
+ return hx>0?a:-a;
+}
+function acos(x){
+ x=+x;const hx=hi(x),ix=hx&0x7fffffff;if(ix>=0x3ff00000)return ((ix-0x3ff00000)|lo(x))===0?hx>0?0:PI+2*P2L:NaN;
+ if(ix<0x3fe00000)return ix<=0x3c600000?P2H+P2L:P2H-(x-(P2L-x*pq(x*x)));
+ if(hx<0){const z=(1+x)*.5,s=sqrt(z),w=pq(z)*s-P2L;return PI-2*(s+w);}
+ const z=(1-x)*.5,s=sqrt(z),d=top(s),c=(z-d*d)/(s+d);return 2*(d+(pq(z)*s+c));
+}
+const AH=[4.63647609000806093515e-01,7.85398163397448278999e-01,9.82793723247329054082e-01,1.57079632679489655800e+00],AL=[2.26987774529616870924e-17,3.06161699786838301793e-17,1.39033110312309984516e-17,6.12323399573676603587e-17];
+function atan(x){
+ x=+x;const hx=hi(x),ix=hx&0x7fffffff;let id;if(ix>=0x44100000)return x!==x?NaN:hx>0?AH[3]+AL[3]:-AH[3]-AL[3];
+ if(ix<0x3fdc0000){if(ix<0x3e400000)return x;id=-1;}
+ else{x=abs(x);if(ix<0x3ff30000){if(ix<0x3fe60000){id=0;x=(2*x-1)/(2+x);}else{id=1;x=(x-1)/(x+1);}}else if(ix<0x40038000){id=2;x=(x-1.5)/(1+1.5*x);}else{id=3;x=-1/x;}}
+ const z=x*x,w=z*z,a=z*(3.33333333333329318027e-01+w*(1.42857142725034663711e-01+w*(9.09088713343650656196e-02+w*(6.66107313738753120669e-02+w*(4.97687799461593236017e-02+w*1.62858201153657823623e-02))))),b=w*(-1.99999999998764832476e-01+w*(-1.11111104054623557880e-01+w*(-7.69187620504482999495e-02+w*(-5.83357013379057348645e-02+w*-3.65315727442169155270e-02))));
+ if(id<0)return x-x*(a+b);const r=AH[id]-((x*(a+b)-AL[id])-x);return hx<0?-r:r;
+}
+function atan2(y,x){
+ y=+y;x=+x;if(x!==x||y!==y)return NaN;const hx=hi(x),lx=lo(x),ix=hx&0x7fffffff,hy=hi(y),ly=lo(y),iy=hy&0x7fffffff;
+ if(((hx-0x3ff00000)|lx)===0)return atan(y);const m=((hy>>31)&1)|((hx>>30)&2);
+ if((iy|ly)===0)return m<2?y:m===2?PI+TINY:-PI-TINY;if((ix|lx)===0)return hy<0?-P2H-TINY:P2H+TINY;
+ if(ix===0x7ff00000){if(iy===0x7ff00000)return m===0?PI/4+TINY:m===1?-PI/4-TINY:m===2?3*(PI/4)+TINY:-3*(PI/4)-TINY;return m===0?0:m===1?-0:m===2?PI+TINY:-PI-TINY;}
+ if(iy===0x7ff00000)return hy<0?-P2H-TINY:P2H+TINY;
+ const k=(iy-ix)>>20;let z,q=m;if(k>60){z=P2H+.5*PIL;q&=1;}else z=hx<0&&k<-60?0:atan(abs(y/x));
+ return q===0?z:q===1?-z:q===2?PI-(z-PIL):(z-PIL)-PI;
+}
+function exp(x){
+ x=+x;let h=hi(x);const neg=h<0;h&=0x7fffffff;let a=0,b=0,k=0;
+ if(h>=0x40862e42){if(x!==x)return NaN;if(h>=0x7ff00000)return neg?(x===-Infinity?0:NaN):x;if(x>7.09782712893383973096e+02)return Infinity;if(x<-7.45133219101941108420e+02)return 0;}
+ if(h>0x3fd62e42){if(h<0x3ff0a2b2){if(x===1)return 2.718281828459045235360;a=neg?x+LN2H:x-LN2H;b=neg?-LN2L:LN2L;k=neg?-1:1;}else{k=M.trunc(1.44269504088896338700e+00*x+(neg?-.5:.5));a=x-k*LN2H;b=k*LN2L;}x=a-b;}
+ else if(h<0x3e300000)return 1+x;
+ const t=x*x,two=k>=-1021?mk(0x3ff00000+(k<<20),0):mk(0x3ff00000+((k+1000)<<20),0),c=x-t*(1.66666666666666019037e-01+t*(-2.77777777770155933842e-03+t*(6.61375632143793436117e-05+t*(-1.65339022054652515390e-06+t*4.13813679705723846039e-08))));
+ if(k===0)return 1-((x*c)/(c-2)-x);const y=1-((b-(x*c)/(2-c))-a);return k>=-1021?k===1024?y*2*8.98846567431158e307:y*two:y*two*9.33263618503218878990e-302;
+}
+function expm1(x){
+ x=+x;let h=hi(x);const neg=h<0;h&=0x7fffffff;let c=0,k=0,a,b,t,y;
+ if(h>=0x4043687a){if(h>=0x40862e42){if(x!==x)return NaN;if(h>=0x7ff00000)return neg?-1:x;if(x>7.09782712893383973096e+02)return Infinity;}if(neg)return TINY-1;}
+ if(h>0x3fd62e42){if(h<0x3ff0a2b2){if(neg){a=x+LN2H;b=-LN2L;k=-1;}else{a=x-LN2H;b=LN2L;k=1;}}else{k=M.trunc(1.44269504088896338700e+00*x+(neg?-.5:.5));a=x-k*LN2H;b=k*LN2L;}x=a-b;c=(a-x)-b;}else if(h<0x3c900000)return x;
+ const hf=.5*x,hx=x*hf,r1=1+hx*(-3.33333333333331316428e-02+hx*(1.58730158725481460165e-03+hx*(-7.93650757867487942473e-05+hx*(4.00821782732936239552e-06+hx*-2.01099218183624371326e-07))));t=3-r1*hf;let e=hx*((r1-t)/(6-x*t));
+ if(k===0)return x-(x*e-hx);const two=mk(0x3ff00000+(k<<20),0);e=x*(e-c)-c;e-=hx;if(k===-1)return .5*(x-e)-.5;if(k===1)return x<-.25?-2*(e-(x+.5)):1+2*(x-e);
+ if(k<=-2||k>56){y=1-(e-x);y=k===1024?y*2*8.98846567431158e307:y*two;return y-1;}
+ if(k<20){t=mk(0x3ff00000-(0x200000>>k),0);y=t-(e-x);return y*two;}t=mk((0x3ff-k)<<20,0);y=x-(e+t);y+=1;return y*two;
+}
+function log(x){
+ x=+x;let h=hi(x),l=lo(x),k=0;if(h<0x00100000){if(((h&0x7fffffff)|l)===0)return -Infinity;if(h<0)return NaN;k-=54;x*=TWO54;h=hi(x);}if(h>=0x7ff00000)return x+x;
+ k+=(h>>20)-1023;h&=0x000fffff;let i=(h+0x95f64)&0x100000;F[0]=x;U[H]=h|(i^0x3ff00000);x=F[0];k+=i>>20;const f=x-1;
+ if((0x000fffff&(2+h))<3){if(f===0)return k===0?0:k*LN2H+k*LN2L;const R=f*f*(.5-0.33333333333333333*f);return k===0?f-R:k*LN2H-((R-k*LN2L)-f);}
+ const s=f/(2+f),z=s*s,w=z*z,t1=w*(3.999999999940941908e-01+w*(2.222219843214978396e-01+w*1.531383769920937332e-01)),t2=z*(6.666666666666735130e-01+w*(2.857142874366239149e-01+w*(1.818357216161805012e-01+w*1.479819860511658591e-01)));i=(h-0x6147a)|(0x6b851-h);const R=t2+t1;
+ if(i>0){const q=.5*f*f;return k===0?f-(q-s*(q+R)):k*LN2H-((q-(s*(q+R)+k*LN2L))-f);}return k===0?f-s*(f-R):k*LN2H-((s*(f-R)-k*LN2L)-f);
+}
+function log1p(x){
+ x=+x;let h=hi(x);const ax=h&0x7fffffff;let k=1,f=0,hu=1,c=0,u;
+ if(h<0x3fda827a){if(ax>=0x3ff00000)return x===-1?-Infinity:NaN;if(ax<0x3e200000)return ax<0x3c900000?x:x-x*x*.5;if(h>0||h<=(0xbfd2bec4|0)){k=0;f=x;hu=1;}}
+ if(h>=0x7ff00000)return x+x;
+ if(k!==0){if(h<0x43400000){u=1+x;hu=hi(u);k=(hu>>20)-1023;c=k>0?1-(u-x):x-(u-1);c/=u;}else{u=x;hu=hi(u);k=(hu>>20)-1023;c=0;}
+  hu&=0x000fffff;F[0]=u;if(hu<0x6a09e){U[H]=hu|0x3ff00000;}else{k+=1;U[H]=hu|0x3fe00000;hu=(0x00100000-hu)>>2;}f=F[0]-1;}
+ const q=.5*f*f;if(hu===0){if(f===0){if(k===0)return 0;c+=k*LN2L;return k*LN2H+c;}const R=q*(1-0.66666666666666666*f);return k===0?f-R:k*LN2H-((R-(k*LN2L+c))-f);}
+ const s=f/(2+f),z=s*s,R=z*(6.666666666666735130e-01+z*(3.999999999940941908e-01+z*(2.857142874366239149e-01+z*(2.222219843214978396e-01+z*(1.818357216161805012e-01+z*(1.531383769920937332e-01+z*1.479819860511658591e-01))))));
+ return k===0?f-(q-s*(q+R)):k*LN2H-((q-(s*(q+R)+(k*LN2L+c)))-f);
+}
+function kLog1p(f){const s=f/(2+f),z=s*s,w=z*z,t1=w*(3.999999999940941908e-01+w*(2.222219843214978396e-01+w*1.531383769920937332e-01)),t2=z*(6.666666666666735130e-01+w*(2.857142874366239149e-01+w*(1.818357216161805012e-01+w*1.479819860511658591e-01)));return s*(.5*f*f+(t2+t1));}
+function log2(x){
+ x=+x;let h=hi(x),l=lo(x),k=0;if(h<0x00100000){if(((h&0x7fffffff)|l)===0)return -Infinity;if(h<0)return NaN;k-=54;x*=TWO54;h=hi(x);l=lo(x);}if(h>=0x7ff00000)return x+x;if(h===0x3ff00000&&l===0)return 0;
+ k+=(h>>20)-1023;h&=0x000fffff;const i=(h+0x95f64)&0x100000;F[0]=x;U[H]=h|(i^0x3ff00000);x=F[0];k+=i>>20;
+ const f=x-1,q=.5*f*f,r=kLog1p(f),a=top(f-q),b=(f-a)-q+r;let vh=a*1.44269504072144627571e+00,vl=(b+a)*1.67517131648865118353e-10+b*1.44269504072144627571e+00;const w=k+vh;vl+=(k-w)+vh;return vl+w;
+}
+function log10(x){
+ x=+x;let h=hi(x),l=lo(x),k=0;if(h<0x00100000){if(((h&0x7fffffff)|l)===0)return -Infinity;if(h<0)return NaN;k-=54;x*=TWO54;h=hi(x);l=lo(x);}if(h>=0x7ff00000)return x+x;if(h===0x3ff00000&&l===0)return 0;
+ k+=(h>>20)-1023;const i=(k&0x80000000)>>>31;h=(h&0x000fffff)|((0x3ff-i)<<20);const y=k+i;F[0]=x;U[H]=h;x=F[0];return y*3.01029995663611771306e-01+(y*3.69423907715893078616e-13+4.34294481903251816668e-01*log(x));
+}
+function cbrt(x){
+ x=+x;let h=hi(x);const sign=h&0x80000000;h^=sign;const l=lo(x);if(h>=0x7ff00000)return x+x;let t;
+ if(h<0x00100000){if((h|l)===0)return x;t=mk(0x43500000,0)*x;t=mk(sign|(M.trunc((hi(t)&0x7fffffff)/3)+696219795),0);}else t=mk(sign|(M.trunc(h/3)+715094163),0);
+ let r=(t*t)*(t/x);t=t*((1.87595182427177009643+r*(-1.88497979543377169875+r*1.621429720105354466140))+((r*r)*r)*(-0.758397934778766047437+r*0.145996192886612446982));
+ F[0]=t;const c=(U[L]>>>0)+0x80000000;U[H]+=c>=4294967296?1:0;U[L]=(c>>>0)&0xc0000000;t=F[0];
+ const s=t*t;r=x/s;const w=t+t;r=(r-t)/(w+r);return t+t*r;
+}
+function sinh(x){x=+x;const a=abs(x),h=x<0?-.5:.5;if(a<22){if(a<3.725290298461914e-9)return x;const t=expm1(a);return a<1?h*(2*t-t*t/(t+1)):h*(t+t/(t+1));}if(a<709.7822265625)return h*exp(a);if(a<=710.4758600739439){const w=exp(.5*a);return h*w*w;}return x*Infinity;}
+function cosh(x){x=+x;const ix=hi(x)&0x7fffffff,a=abs(x);if(ix<0x3fd62e43){const t=expm1(a),w=1+t;return ix<0x3c800000?w:1+(t*t)/(w+w);}if(ix<0x40360000){const t=exp(a);return .5*t+.5/t;}if(ix<0x40862e42)return .5*exp(a);if(a<=710.4758600739439){const w=exp(.5*a);return .5*w*w;}return x!==x?NaN:Infinity;}
+function tanh(x){x=+x;const h=hi(x),ix=h&0x7fffffff;if(ix>=0x7ff00000)return x!==x?NaN:h>=0?1:-1;let z;if(ix<0x40360000){if(ix<0x3e300000)return x;if(ix>=0x3ff00000){const t=expm1(2*abs(x));z=1-2/(t+2);}else{const t=expm1(-2*abs(x));z=-t/(t+2);}}else z=1;return h>=0?z:-z;}
+function asinh(x){x=+x;const h=hi(x),ix=h&0x7fffffff;if(ix>=0x7ff00000)return x+x;if(ix<0x3e300000)return x;let w;if(ix>0x41b00000)w=log(abs(x))+6.93147180559945286227e-01;else if(ix>0x40000000){const t=abs(x);w=log(2*t+1/(sqrt(x*x+1)+t));}else{const t=x*x;w=log1p(abs(x)+t/(1+sqrt(1+t)));}return h>0?w:-w;}
+function acosh(x){x=+x;const h=hi(x);if(!(x>=1))return NaN;if(h>=0x41b00000)return h>=0x7ff00000?x+x:log(x)+6.93147180559945286227e-01;if(x===1)return 0;if(h>0x40000000)return log(2*x-1/(x+sqrt(x*x-1)));const t=x-1;return log1p(t+sqrt(2*t+t*t));}
+function atanh(x){x=+x;const a=abs(x);if(!(a<=1))return NaN;if(a===1)return x/0;if(a<3.725290298461914e-9)return x;let t;if(a<.5){t=a+a;t=.5*log1p(t+t*a/(1-a));}else t=.5*log1p((a+a)/(1-a));return x>=0?t:-t;}
+// x to the power y
+function scale(x,n){let k=(hi(x)&0x7ff00000)>>20;if(k===0){x*=TWO54;k=((hi(x)&0x7ff00000)>>20)-54;}if(k===0x7ff)return x+x;k+=n;if(k>0x7fe)return x>0?Infinity:-Infinity;F[0]=x;if(k>0){U[H]=(U[H]&0x800fffff)|(k<<20);return F[0];}if(k<=-54)return x>0?0:-0;U[H]=(U[H]&0x800fffff)|((k+54)<<20);return F[0]*5.55111512312578270212e-17;}
+function pow(x,y){
+ x=+x;y=+y;if(y===0)return 1;if(x!==x||y!==y)return NaN;if((x===1||x===-1)&&(y===Infinity||y===-Infinity))return NaN;
+ if(y===2)return x*x;if(y===1)return x;if(y===.5&&x>=0)return sqrt(x+0);
+ const hx=hi(x),lx=lo(x),hy=hi(y),ly=lo(y);let ix=hx&0x7fffffff;const iy=hy&0x7fffffff;
+ let odd=0;if(hx<0){if(iy>=0x43400000)odd=2;else if(iy>=0x3ff00000){const k=(iy>>20)-1023;if(k>20){const j=(ly>>>0)>>>(52-k);if(((j<<(52-k))|0)===ly)odd=2-(j&1);}else if(ly===0){const j=iy>>(20-k);if((j<<(20-k))===iy)odd=2-(j&1);}}}
+ if(ly===0){if(iy===0x7ff00000){const a=abs(x);return a>1?hy>=0?y:0:hy<0?-y:0;}if(iy===0x3ff00000)return hy<0?1/x:x;}
+ const ax=abs(x);if(lx===0&&(ix===0x7ff00000||ix===0||ix===0x3ff00000)){let z=ax;if(hy<0)z=1/z;if(hx<0){if(((ix-0x3ff00000)|odd)===0)z=NaN;else if(odd===1)z=-z;}return z;}
+ const n0=hx<0;if(n0&&odd===0)return NaN;const s=n0&&odd===1?-1:1;let t1,t2;
+ if(iy>0x41e00000){if(iy>0x43f00000){if(ix<=0x3fefffff)return hy<0?Infinity:0;if(ix>=0x3ff00000)return hy>0?Infinity:0;}if(ix<0x3fefffff)return hy<0?s*Infinity:s*0;if(ix>0x3ff00000)return hy>0?s*Infinity:s*0;
+  const t=ax-1,w=(t*t)*(.5-t*(.3333333333333333333333-t*.25)),u=1.44269502162933349609e+00*t,v=t*1.92596299112661746887e-08-w*1.44269504088896338700e+00;t1=top(u+v);t2=v-(t1-u);
+ }else{
+  let a=ax,n=0;if(ix<0x00100000){a*=9007199254740992;n-=53;ix=hi(a);}n+=(ix>>20)-1023;const j=ix&0x000fffff;let k;ix=j|0x3ff00000;if(j<=0x3988e)k=0;else if(j<0xbb67a)k=1;else{k=0;n+=1;ix-=0x00100000;}
+  F[0]=a;U[H]=ix;a=F[0];const bp=k?1.5:1;let u=a-bp,v=1/(a+bp);const ss=u*v,sh=top(ss);let th=mk(((ix>>1)|0x20000000)+0x00080000+(k<<18),0),tl=a-(th-bp);const sl=v*((u-sh*th)-sh*tl);
+  let s2=ss*ss,r=s2*s2*(5.99999999999994648725e-01+s2*(4.28571428578550184252e-01+s2*(3.33333329818377432918e-01+s2*(2.72728123808534006489e-01+s2*(2.30660745775561754067e-01+s2*2.06975017800338417784e-01)))));r+=sl*(sh+ss);s2=sh*sh;th=top(3+s2+r);tl=r-((th-3)-s2);
+  u=sh*th;v=sl*th+tl*ss;const ph=top(u+v),pl=v-(ph-u),zh=9.61796700954437255859e-01*ph,zl=-7.02846165095275826516e-09*ph+pl*9.61796693925975554329e-01+(k?1.35003920212974897128e-08:0),dp=k?5.84962487220764160156e-01:0;t1=top(((zh+zl)+dp)+n);t2=zl-(((t1-n)-dp)-zh);
+ }
+ const y1=top(y),pl=(y-y1)*t1+y*t2;let ph=y1*t1,z=pl+ph;const j=hi(z),i0=lo(z);
+ if(j>=0x40900000){if(((j-0x40900000)|i0)!==0||pl+8.0085662595372944372e-17>z-ph)return s*Infinity;}else if((j&0x7fffffff)>=0x4090cc00&&(((j-(0xc090cc00|0))|i0)!==0||pl<=z-ph))return s*0;
+ const i=j&0x7fffffff;let k=(i>>20)-1023,n=0;if(i>0x3fe00000){n=j+(0x00100000>>(k+1));k=((n&0x7fffffff)>>20)-1023;const t=mk(n&~(0x000fffff>>k),0);n=((n&0x000fffff)|0x00100000)>>(20-k);if(j<0)n=-n;ph-=t;}
+ let t=top(pl+ph);const u=t*6.93147182464599609375e-01,v=(pl-(t-ph))*6.93147180559945286227e-01+t*-1.90465429995776804525e-09;z=u+v;const w=v-(z-u);t=z*z;const c=z-t*(1.66666666666666019037e-01+t*(-2.77777777770155933842e-03+t*(6.61375632143793436117e-05+t*(-1.65339022054652515390e-06+t*4.13813679705723846039e-08)))),r=(z*c)/((c-2)-(w+z*w));
+ z=1-(r-z);const h=hi(z)+(n<<20);if((h>>20)<=0)return s*scale(z,n);lo(z);U[H]=h;return s*F[0];
+}
+function hypot(a,b,c){// the largest taken out, the sum with what is lost of it carried along
+ const n=arguments.length;let x,m=0,bad=false;if(n===2||n===3){a=abs(a);b=abs(b);x=n===3?abs(c):0;m=a>b?a:b;if(x>m)m=x;if(a!==a||b!==b||x!==x)bad=true;if(bad||m===Infinity)return a===Infinity||b===Infinity||x===Infinity?Infinity:NaN;if(m===0)return 0;
+  let q=a/m,s=q*q,k=0;q=b/m;let u=q*q,t=s+u;k=(t-s)-u;s=t;if(n===3){q=x/m;u=q*q-k;t=s+u;s=t;}return sqrt(s)*m;}
+ let inf=false;for(let i=0;i<n;i++){const v=abs(arguments[i]);if(v===Infinity)inf=true;if(v!==v)bad=true;if(v>m)m=v;}if(inf)return Infinity;if(bad)return NaN;if(m===0)return 0;let s=0,k=0;for(let i=0;i<n;i++){const q=abs(arguments[i])/m,u=q*q-k,t=s+u;k=(t-s)-u;s=t;}return sqrt(s)*m;
+}
+const own={sin,cos,tan,asin,acos,atan,atan2,sinh,cosh,tanh,asinh,acosh,atanh,exp,expm1,log,log1p,log2,log10,pow,cbrt,hypot},out=Object.create(M);for(const k of Object.keys(own))Object.defineProperty(out,k,{value:own[k],writable:true,configurable:true});
+return out;})();
 /* solid library: begin. Manifold 4.0.0 (npm manifold-3d, https://github.com/elalish/manifold), Apache License 2.0: assets/licenses/manifold-LICENSE.txt. Written by scripts/embed-solid-library.cjs; not edited by hand.
    Changed from the package: its loader manifold.js is a plain function that is ready at once (no export, no import of node:module, no import.meta, the compiled program is handed in); manifold.wasm is unchanged, as base64. */
 const SolidLibrary=(()=>{'use strict';
@@ -31,8 +198,8 @@ const Core = (() => {
 'use strict';
 // v13 PERF Builtins as locals. In Node's vm contexts (the tests, the fleet-data and price scripts) every free global
 // lookup goes through the context's interceptor, about ten times slower than the arithmetic of the geometry loops;
-// in a page or worker these are the same objects, so nothing changes there.
-const {Math,Number,Object,Array,JSON,Map,Set,WeakMap,Float32Array,Float64Array,Int32Array,Uint8Array,Uint16Array,Uint32Array,Int8Array,ArrayBuffer,String}=globalThis,Infinity=globalThis.Infinity;
+// in a page or worker these are the same objects, so nothing changes there. (Math is this file's own, at its top.)
+const {Number,Object,Array,JSON,Map,Set,WeakMap,Float32Array,Float64Array,Int32Array,Uint8Array,Uint16Array,Uint32Array,Int8Array,ArrayBuffer,String}=globalThis,Infinity=globalThis.Infinity;
 const TT = 4.184e21, G0 = 9.80665, ISD_W = 1.0e25;
 // Shared editor / persistence limits, including 19 km dreadnoughts.
 // A battle station has no size limit (user request 2026-11-15「サイズ上限無制限の『バトルステーション』」). DESIGN_LIMITS holds
@@ -45,7 +212,7 @@ const noSizeLimit=id=>id==='station'||id==='port'/* 2026-12-27 a port is a stati
 // One output density for every reactor, derived from the physical volume of
 // the standard Imperial main reactor and its three auxiliary reactors.
 const ISD_PLANT = Object.freeze({main:151, backup:48, auxiliary:36, auxiliaryCount:2});
-const ISD_REACTOR_VOLUME = Math.PI/6*(ISD_PLANT.main**3+ISD_PLANT.backup**3+ISD_PLANT.auxiliaryCount*ISD_PLANT.auxiliary**3);
+const ISD_REACTOR_VOLUME = Math.PI/6*(Math.pow(ISD_PLANT.main,3)+Math.pow(ISD_PLANT.backup,3)+ISD_PLANT.auxiliaryCount*Math.pow(ISD_PLANT.auxiliary,3));
 const REACTOR_POWER_DENSITY = ISD_W/ISD_REACTOR_VOLUME;
 // 2026-12-05 parts consolidation (user doc「部品整理の仕様」decision 13, P-4「1.22e18、1e18、8e17を選べる(値段が変わる)」):
 // a reactor's output density follows the Server Ship Sheet (the ISD density, 1.22e18 W/m3) and the designer may pick a lower one
@@ -80,7 +247,7 @@ const HYPER_CLASS_COEFFICIENT = ISD_HYPER_BASELINE.class*ISD_HYPER_BASELINE.volu
 const HYPER_POWER_DENSITY = 1e18*.025/HYPER_CLASS_COEFFICIENT;
 // The crew of a hyperdrive goes by the size of the machine, at the power density its manning was set with (docs/crew-model-2026-12-11.md: the Dreadnought's 16,000). 2026-12-27: the new baseline above does not change who mans it.
 const HYPER_CREW_W_M3 = 1e18*.025/(2*57001.057106733206/63409314.81363409);
-const ISD_SHIELD_VOLUME = Math.PI/6*(2*54**3+2*18**3);
+const ISD_SHIELD_VOLUME = Math.PI/6*(2*Math.pow(54,3)+2*Math.pow(18,3));
 const SHIELD_BUFFER_SECONDS = 20;
 const SHIELD_ENERGY_DENSITY = ISD_W*10/ISD_SHIELD_VOLUME;
 const SHIELD_POWER_DENSITY = SHIELD_ENERGY_DENSITY/SHIELD_BUFFER_SECONDS;
@@ -546,7 +713,7 @@ const shellKindOf=fire=>fire?.shell==='solid'?'solid':'proton',isShellMode=m=>m=
 // One shell: {kind, lengthM, m3, kg, chargeKg (its warhead), warKt}.
 function shellFigures(bore,slugK=1,kind='proton'){
  const Q=CRAFT_SHELL,lengthM=Q.cal*slugK*bore,m3=Q.form*Math.PI/4*bore*bore*lengthM;if(kind==='solid')return {kind,lengthM,m3,kg:m3*Q.iron*1000,chargeKg:0,warKt:0};
- const kg=CRAFT_RAIL.slugKg*bore**3*slugK,rho=ORDNANCE_BASIS.density*1000,chargeKg=(Q.iron*1000*m3-kg)/(Q.iron*1000-rho)*rho/* the case and the charge fill the body and weigh what it weighs */;return {kind:'proton',lengthM,m3,kg,chargeKg,warKt:chargeKg/1000*ORDNANCE_BASIS.warheadTTPerT*KT_PER_TT};
+ const kg=CRAFT_RAIL.slugKg*Math.pow(bore,3)*slugK,rho=ORDNANCE_BASIS.density*1000,chargeKg=(Q.iron*1000*m3-kg)/(Q.iron*1000-rho)*rho/* the case and the charge fill the body and weigh what it weighs */;return {kind:'proton',lengthM,m3,kg,chargeKg,warKt:chargeKg/1000*ORDNANCE_BASIS.warheadTTPerT*KT_PER_TT};
 }
 function gunModeOf(src){return src?.fire?.mode==='beam'||isShellMode(src?.fire?.mode)?src.ionBoxM3>0?null:src.fire.mode:null;}
 function beamTiming(fire){const B=CRAFT_BEAM,n=Math.max(1,Math.round(clamp(fire?.burnS>0?fire.burnS:B.burnS,B.minBurnS,B.maxBurnS)*B.perS)),burnS=n/B.perS,everyS=clamp(fire?.everyS>0?fire.everyS:Math.max(B.everyS,burnS*3),burnS*(1+B.minCoolK),B.maxEveryS);return {packets:n,burnS,everyS,coolS:everyS-burnS};}
@@ -564,7 +731,7 @@ function syncBeamFeed(ship,S=null,bad=null){
  const guns=fits.filter(f=>beamFed(f)&&!f.surfaceUnplaced),area=f=>(craftLaserBarrel(f)?.bore||0)**2,all=guns.reduce((n,f)=>n+area(f),0);
  for(const f of guns){if(W>0&&tt>0&&all>0)f._feed={tt:tt*area(f)/all,W:W*area(f)/all/techGenK(f,'power')/* 2026-12-27 an older gun takes more to fill */};else delete f._feed;}return {tt,W};
 }
-function railFigures(bore,length,slugK=1,kg=CRAFT_RAIL.slugKg*bore**3*slugK,pressurePa=CRAFT_RAIL.pressurePa){const R=CRAFT_RAIL,area=Math.PI/4*bore*bore,V2=R.lossMps**2,x=V2/2*(Math.sqrt(1+4*2*pressurePa*area*length/kg/V2)-1);return {slugKg:kg,mps:Math.sqrt(x),joules:kg*x/2,eff:1/(1+x/V2)};}
+function railFigures(bore,length,slugK=1,kg=CRAFT_RAIL.slugKg*Math.pow(bore,3)*slugK,pressurePa=CRAFT_RAIL.pressurePa){const R=CRAFT_RAIL,area=Math.PI/4*bore*bore,V2=R.lossMps**2,x=V2/2*(Math.sqrt(1+4*2*pressurePa*area*length/kg/V2)-1);return {slugKg:kg,mps:Math.sqrt(x),joules:kg*x/2,eff:1/(1+x/V2)};}
 function craftModeRule(rule,src){const mode=gunModeOf(src);if(!mode)return rule;
  if(mode==='beam'){const B=CRAFT_BEAM,fed=beamFed(src)?[src._feed,src.beamFeed/* the row of a fire table (craftGunMounts) */].find(q=>q?.tt>0&&q.W>0)||null:null,t=beamTiming(src.fire);
   if(fed){const barrels=Math.max(1,FITS[src.k]?.barrels||1),burnKt=fed.tt*KT_PER_TT/barrels/* as shotKt: one barrel's */,shotKt=burnKt/t.packets,chargeS=fed.tt*TT*(1+GUN_RULES.r24.tlHeat)/fed.W,coolS=Math.max(chargeS,t.burnS*B.minCoolK),big=rule.boreM>=B.chamberBore,rangeM=big?r24GunBolt(null,false,rule.barrelM).halfM/* at the battle's own scale, as every ship gun's */:craftLaserRangeM(shotKt,Math.max(1,rule.barrelM));
@@ -3384,7 +3551,7 @@ addComp('mooring','係留装置','cube',.4,[150,170,196],'support','大きな艦
 const COCKPIT_SEAT=Object.freeze({version:1,room:Object.freeze([1.1,.7,1.2])});
 // 2026-12-27 (user「制御中枢は容積化で」; docs/beam-and-railcannon-2026-12-27.md): the droid control centre may have any size. One of 0.34 m a side does what it always did, whatever flies on it; the rest goes by volume against that one (droidBrainK).
 // A larger one also lays guns, as a control-systems compartment of the volume it has beyond the standard one; a smaller one sees less, and lays them worse (the cube root of its share). p.sized marks one whose size is its own: an old save's is 0.34 m, as before.
-const droidBrainShare=p=>partVolume(p)/DROID_BRAIN_D**3,droidBrainK=q=>q>=1?Math.min(1.75,1+.25*Math.log2(q)):Math.cbrt(Math.max(0,q))/* ★ of its sight and view */;
+const droidBrainShare=p=>partVolume(p)/Math.pow(DROID_BRAIN_D,3),droidBrainK=q=>q>=1?Math.min(1.75,1+.25*Math.log2(q)):Math.cbrt(Math.max(0,q))/* ★ of its sight and view */;
 function droidBrainVolume(ship,ok=()=>true){return ship.parts.reduce((n,p)=>n+(p.k==='droidbrain'&&ok(p)?partVolume(p):0),0);}
 const DROID_BRAIN_D=.34,COCKPIT_SEAT_D=Math.cbrt(COCKPIT_SEAT.room.reduce((a,b)=>a*b,1));
 addComp('cockpit','要員区画（座席）','cube',0.35,[132,200,232],'craft','乗員1名が座る区画（幅0.7 m・高さ1.2 m・奥行1.1 m で固定）。切り抜きも変形もできない内装で、構造物の中に完全に収めて置きます。収まった区画の数が乗員になります（寝起きは母艦）。乗員を増やすときは区画を増やしてください。',{def:COCKPIT_SEAT_D,min:COCKPIT_SEAT_D,max:COCKPIT_SEAT_D,crew:0,cost:2,hp:.5});
@@ -7578,7 +7745,7 @@ function interiorConnectedSolid(tris){
  const volumes=new Map(),origin=b.slice(0,3);for(let i=0;i<count;i++){const a=sub(Array.from(tris.slice(i*9,i*9+3)),origin),c=sub(Array.from(tris.slice(i*9+3,i*9+6)),origin),d=sub(Array.from(tris.slice(i*9+6,i*9+9)),origin),key=root(i);volumes.set(key,(volumes.get(key)||0)+dot(a,cross(c,d))/6);}
  // An enclosed reservation creates an inward cavity shell, not a second
  // usable compartment. Only outward shells represent disconnected solids.
- return [...volumes.values()].filter(v=>v>epsilon**3).length===1;
+ return [...volumes.values()].filter(v=>v>Math.pow(epsilon,3)).length===1;
 }
 function interiorAircraftClearance(p,geometry){
  const shape=roomShape(p),need=AIRCRAFT_CLEARANCE,half=[need[0]/2,need[2]/2,need[1]/2],space=[shape.s[0]/2-half[0],shape.s[2]/2-half[1],shape.s[1]/2-half[2]];if(space.some(v=>v<0))return false;
@@ -8380,7 +8547,7 @@ const GUN_SIZE=Object.freeze({max:8,step:.1});
 function gunSizable(f){const k=canonicalWeaponKind(typeof f==='string'?f:f?.k),d=FITS[k];return !!d?.gunRule&&!d.pointDefense&&isBallTurret(k)&&!(typeof f==='object'&&(isTrenchBatteryGroup(f)||f.surfacePatch));}
 function gunSizeOf(f){const v=+f?.scale;return v>1&&gunSizable(f)?Math.min(GUN_SIZE.max,Math.round(v/GUN_SIZE.step)*GUN_SIZE.step):1;}
 const SIZED_GUNS=new Map();
-function sizedGun(d,s){const key=d.key+'|'+s;let q=SIZED_GUNS.get(key);if(q)return q;const k=s**3,g=d.gunRule,ion=g.kind==='ion',K=GUN_RULES.r24,b=r24GunBolt(d,ion),L=(b.barrelM||g.barrelM)*s,v=(ion?K.ionMps:K.tlMps)*(1+Math.sqrt(L/K.refBarrelM))*battleSpaceScale()*GUN_BATTLE_RANGE_SHRINK,R=v*(ion?K.ionHalfS:K.tlHalfS);
+function sizedGun(d,s){const key=d.key+'|'+s;let q=SIZED_GUNS.get(key);if(q)return q;const k=Math.pow(s,3),g=d.gunRule,ion=g.kind==='ion',K=GUN_RULES.r24,b=r24GunBolt(d,ion),L=(b.barrelM||g.barrelM)*s,v=(ion?K.ionMps:K.tlMps)*(1+Math.sqrt(L/K.refBarrelM))*battleSpaceScale()*GUN_BATTLE_RANGE_SHRINK,R=v*(ion?K.ionHalfS:K.tlHalfS);
  const rule=Object.freeze({...g,boreM:g.boreM>0?g.boreM*s:g.boreM,barrelM:g.barrelM*s,shotKt:g.shotKt*k,rangeM:R,fadeM:ion?R:R/Math.LN2,boltMps:v,halfM:R,r24BarrelM:L,shotChargeTT:g.shotChargeTT*k,chargeRateTT:g.chargeRateTT*k,sustainedChargeTT:g.sustainedChargeTT*k,turretVolumeM3:g.turretVolumeM3*k,ratedPowerW:g.ratedPowerW*k,volley:true});
  q={...d,size:s,fm:d.fm*s,wm:d.wm*s,hm:d.hm*s,r:d.r*s,mass:d.mass*k,crew:Math.ceil(d.crew*s*s),cost:d.cost*k,boltTT:d.boltTT*k,tt:d.tt?d.tt*k:d.tt,ion:d.ion?d.ion*k:d.ion,power:d.power*k,gunRule:rule};q.traverseDegS=weaponTraverseDegS(q);q.aa=antiAirRating(q);SIZED_GUNS.set(key,q);return q;}
 // 2026-12-27 A fit's generation (techGen): the same shot for more or less input. power is the input, so it takes the factor; genPowerK goes with it, for the input a shot takes
@@ -9602,7 +9769,7 @@ function missileCells(ship){
   if(FITS[canonicalWeaponKind(f.k)]?.assetLauncher){const g=assetLauncherMagazine(f);if(!g)return null;return {id:-300000-f.id,k:'vls',autoFit:false/* the rounds' places are fixed by the launcher: the magazine is clipped to the hull, never repacked elsewhere */,label:(FITS[f.k].short||FITS[f.k].name)+' #'+f.id+' 弾倉',c:g.c,d:Math.cbrt(g.requiredVolume),boxFrame:g.frame,boxSize:g.size,weaponId:f.id,requiredVolume:g.requiredVolume,shipLauncherMagazine:true,assetLauncherMagazine:true};}
   if(isShipLauncher(f)&&shipLauncherConfig(f).embedded){const g=launcherGeometry(f),V=g.bodySize.reduce((n,v)=>n*v,1);return {id:-300000-f.id,k:'vls',label:'艦艇ミサイル #'+f.id+' 埋め込みセル',c:g.bodyCenter.slice(),d:Math.cbrt(V),boxFrame:g.bodyFrame,boxSize:g.bodySize.slice(),weaponId:f.id,requiredVolume:V,shipLauncherMagazine:true};}
   if(isSurfaceVLS(f)){const port=surfaceBatteryGeometry(f),depth=port.depth,side=f.surfaceFootprint||[FITS[f.k].fm,FITS[f.k].wm],V=side[0]*side[1]*depth;return {id:-300000-f.id,k:'vls',label:'ミサイル #'+f.id+' 面VLS弾庫',c:sub(port.point,mul(port.normal,depth/2)),d:Math.cbrt(V),boxFrame:{fw:port.u,up:port.normal,rt:port.v},boxSize:[side[0],depth,side[1]],weaponId:f.id,requiredVolume:V,surfacePatch:f.surfacePatch,surfaceVLSMagazine:true};}
-  const scale=f.scale||1,V=VLS_CELL_M3*scale**3,depth=VLS_DEPTH*scale,side=Math.sqrt(V/depth),up=fitUp(f),fr=frameAxis(up),offset=depth/2+2+(f.mountOffset||0);
+  const scale=f.scale||1,V=VLS_CELL_M3*Math.pow(scale,3),depth=VLS_DEPTH*scale,side=Math.sqrt(V/depth),up=fitUp(f),fr=frameAxis(up),offset=depth/2+2+(f.mountOffset||0);
   return {id:-300000-f.id,k:'vls',label:'ミサイル #'+f.id+' VLS弾庫',c:sub(f.p,mul(up,offset)),d:Math.cbrt(V),boxFrame:{fw:fr.v,up:fr.u,rt:fr.w},boxSize:[side,depth,side],weaponId:f.id,requiredVolume:V};
  }).filter(Boolean);
  ship._cells={key,parts};return parts;
@@ -10456,10 +10623,10 @@ const R24_LAUNCHER_KEYS=Object.freeze(R24_LAUNCHERS.map(r=>r[0]));
 // It takes the R24 sheets' turrets (barrels and a turret room of their own); a gun whose barrels are lengthened after loading (reshapeGunBarrels) needs that done to its copy too.
 function scaledGunAsset(a,k){
  const len=v=>Array.isArray(v)?v.map(len):Number.isFinite(v)?v*k:v,pick=(o,keys)=>Object.fromEntries(keys.filter(q=>o[q]!=null).map(q=>[q,len(o[q])]));
- return {...a,...pick(a,['c','size','bounds','mount','muzzlePoints','elevationPivot','drivePivots','supportStandHeightM','maxQuantizationErrorM','sphereCenterM','sphereRadiusM','traversePivot']),meshVolumeM3:a.meshVolumeM3*k**3,
+ return {...a,...pick(a,['c','size','bounds','mount','muzzlePoints','elevationPivot','drivePivots','supportStandHeightM','maxQuantizationErrorM','sphereCenterM','sphereRadiusM','traversePivot']),meshVolumeM3:a.meshVolumeM3*Math.pow(k,3),
   ...(a.lod?{lod:{...a.lod,...pick(a.lod,['errorM'])}}:{}),
   barrelCenters:a.barrelCenters.map(b=>({...b,...pick(b,['root','muzzle','centerM','outerRadiusM','boreRadiusM','muzzleRecessM','exposedStartX','fullLengthM','measuredTubeLengthM','photoVisibleReachM'])})),
-  turretCompartment:{...a.turretCompartment,volumeM3:a.turretCompartment.volumeM3*k**3,convexes:a.turretCompartment.convexes.map(c=>({...c,verticesM:len(c.verticesM),volumeM3:c.volumeM3*k**3}))}};
+  turretCompartment:{...a.turretCompartment,volumeM3:a.turretCompartment.volumeM3*Math.pow(k,3),convexes:a.turretCompartment.convexes.map(c=>({...c,verticesM:len(c.verticesM),volumeM3:c.volumeM3*Math.pow(k,3)}))}};
 }
 const SCALED_GUN_MODELS=[
  // key, the listed gun, scale, name, short, description
@@ -10468,7 +10635,7 @@ const SCALED_GUN_MODELS=[
 const SCALED_GUN_KEYS=Object.freeze(SCALED_GUN_MODELS.map(r=>r[0]));
 for(const [key,from,k,name,short,desc] of SCALED_GUN_MODELS){
  const base=FITS[from],asset=base.asset+'_x'+Math.round(k*100),a=REFERENCE_ASSETS[asset]=scaledGunAsset(REFERENCE_ASSETS[base.asset],k);
- FITS[key]={...base,key,name,short,desc,asset,mass:Math.round(base.mass*k**3),crew:Math.max(1,Math.round(base.crew*k**3)),cost:Math.round(base.cost*k**3/100)*100,
+ FITS[key]={...base,key,name,short,desc,asset,mass:Math.round(base.mass*Math.pow(k,3)),crew:Math.max(1,Math.round(base.crew*Math.pow(k,3))),cost:Math.round(base.cost*Math.pow(k,3)/100)*100,
   fm:a.size[0],hm:a.size[1],wm:a.size[2],r:Math.max(a.size[0],a.size[2])/2,evidence:base.name+'の形を '+k+' 倍にした物。要員・価格は容積比'};
 }
 // Standard gun dimensions are calibrated to the actual rendered source models.
@@ -11357,7 +11524,7 @@ function shipRefitAddVolume(ship,k,volume,label,extraRounds=0){if(ABOLISHED_ACCE
   }
   if(remaining>Math.max(.1,volume*(['pump','integrity','inertial'].includes(k)?.02:1e-4)))throw new Error(ship.name+'：'+label+' の船内容積が不足しています（'+Math.round(remaining)+' m³）');return shipRefitFreezeRooms(ship,made);
  }
- const made=[],b=shipBounds(ship),span=Math.max(1,Math.min(b[4]-b[1],b[5]-b[2])),maxChunk=Math.max(1,Math.PI/6*(span*.48)**3);let remaining=volume;
+ const made=[],b=shipBounds(ship),span=Math.max(1,Math.min(b[4]-b[1],b[5]-b[2])),maxChunk=Math.max(1,Math.PI/6*Math.pow((span*.48),3));let remaining=volume;
  for(let n=0;n<80&&remaining>Math.max(.001,volume*1e-7);n++){
   let chunk=Math.min(remaining,maxChunk),p=null;
   for(let j=0;j<8&&!p;j++,chunk*=.55)p=shipRefitFixedPart(ship,k,chunk,label+' '+(made.length+1));
@@ -13692,7 +13859,7 @@ function syncDomeFields(ship){
 }
 function localFieldsOf(ship,S,modules){
  const parts=(ship.parts||[]).filter(p=>p.k==='localField');if(!parts.length)return [];const b=S?.bounds||shipBounds(ship),c=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2];
- return parts.map(p=>{const V=partVolume(p),ds=domeFieldScale(ship,p),k=ds!=null?(V>0?ds**3:0)/* a dome's own generator: the dome's field at the dome's size */:V/LOCAL_FIELD_REF_M3,tied=p.fieldSensorId!=null&&ship.parts.some(q=>q.id===p.fieldSensorId&&q.k==='sensor')/* a link to a dome no longer on the ship is dropped (regression review): the field stands on its generator alone */;
+ return parts.map(p=>{const V=partVolume(p),ds=domeFieldScale(ship,p),k=ds!=null?(V>0?Math.pow(ds,3):0)/* a dome's own generator: the dome's field at the dome's size */:V/LOCAL_FIELD_REF_M3,tied=p.fieldSensorId!=null&&ship.parts.some(q=>q.id===p.fieldSensorId&&q.k==='sensor')/* a link to a dome no longer on the ship is dropped (regression review): the field stands on its generator alone */;
   return {part:p.id,...(tied?{sensorPart:p.fieldSensorId}:{}),center:sub(p.c,c).map(v=>+v.toFixed(2)),radiusM:+(SHIELD_FIELD.local.radiusM*Math.cbrt(Math.max(0,k))).toFixed(2),capacityTT:SHIELD_FIELD.local.capacityTT*k};}).filter(f=>f.capacityTT>0&&f.radiusM>0);
 }
 function fleetProfile(S,name,ship){
@@ -14548,7 +14715,7 @@ function hullBulk(p){const kg=(p?.propulsion?.massKg||0)-(p?.tankContentKg||0)/*
 // craft, craftUnit) read it so: ships of every size keep their length ("艦は元のまま", 2026-11-23; physics review 2026-11-24: the
 // 60 m and 63.8 m corvettes and the GR-75 changed otherwise), and the blend weight still goes by the hull's length. A craft
 // profile without generator modules (a legacy or table-only profile) keeps its length.
-const CRAFT_SHIELD=Object.freeze({refLen:13.4,refScale:3e-6,scale:1e-6,craftLen:20,blendLen:100,fullLen:1000,minLen:1,refGenV:4/3*Math.PI*.43**3});
+const CRAFT_SHIELD=Object.freeze({refLen:13.4,refScale:3e-6,scale:1e-6,craftLen:20,blendLen:100,fullLen:1000,minLen:1,refGenV:4/3*Math.PI*Math.pow(.43,3)});
 const CRAFT_SHIELD_EXP=Math.log(CRAFT_SHIELD.refScale)/Math.log(CRAFT_SHIELD.refLen/CRAFT_SHIELD.fullLen);
 // 「小型艦は航空機のシールド低下曲線に併せてシールドを弱くして」(2026-11-18): one curve by length for craft and ships. A hull up to .craftLen
 // long had 1e-6 of what the ship rule gives its generators; from there the field rose evenly on a log scale to the whole of it
@@ -14565,7 +14732,7 @@ function shieldGeneratorLength(p){const S=CRAFT_SHIELD,mods=Array.isArray(p?.mod
 // The X-wing's point (user 2026-11-24「交戦距離でのTIE/inの4秒間の投射分に合わせて」, then「交戦距離ではなく実際の被弾距離で」): with mass
 // and thrust turning the X-wing is hit at 413 m on average (the TIE/in's mean hit distance, docs/benchmarks/gun-model-2026-11-24/dodge/
 // natural.txt); there the TIE/in's six 118 kt lasers (1 shot a second, fading over 180 m) carry 286.8 kt in 4 s, the X-wing's field.
-const SHIELD_CURVE=Object.freeze({refGenV:4/3*Math.PI*.43**3,refScale:6.158e-6,fullGenV:61561.1});
+const SHIELD_CURVE=Object.freeze({refGenV:4/3*Math.PI*Math.pow(.43,3),refScale:6.158e-6,fullGenV:61561.1});
 const SHIELD_CURVE_EXP=Math.log(SHIELD_CURVE.refScale)/Math.log(SHIELD_CURVE.refGenV/SHIELD_CURVE.fullGenV);
 function shieldGeneratorVolume(p){const mods=Array.isArray(p?.modules)?p.modules.filter(m=>m&&(m.k==='shield'||m.k==='localShield')):[];return mods.reduce((n,m)=>n+(Number.isFinite(m.size)&&m.size>0?m.size:0),0);}
 function fieldScale(p){const V=shieldGeneratorVolume(p);if(V>0)return Math.min(1,Math.pow(V/SHIELD_CURVE.fullGenV,SHIELD_CURVE_EXP))*(p?.cls?.craft||p?.craftShield===true?craftShieldTrial():1);return lengthFieldScale(p);}
@@ -16096,7 +16263,7 @@ function airColumn(h1,h2,d){
 }
 // What is left of a bolt of kt kilotons after so much air: it burns its way through it as through the inside of a hull (holeArea, boreLayer). Its hole is PEN.c·kt^(2/3) m² and each tonne in it takes a kiloton, so ∛kt falls by PEN.c ÷ 3 of the t/m² on the way.
 // The air of the ground weighs what a compartment of the same depth weighs a hundredth of: a kilometre of it takes 0.035 % of a fighter's bolt of 43 kt, and less of a greater one.
-function airShotShare(kt,column){if(!(column>0)||!(kt>0))return 1;const c=Math.cbrt(kt),l=c-PEN.c*column/3;return l>0?(l/c)**3:0;}
+function airShotShare(kt,column){if(!(column>0)||!(kt>0))return 1;const c=Math.cbrt(kt),l=c-PEN.c*column/3;return l>0?Math.pow((l/c),3):0;}
 // The air between two units, one of which at least is in it.
 function airBetween(u,t,d){const A=u?.inAir||t?.inAir;if(!A)return 0;const up=x=>x.inAir?x.inAir.up:Array.isArray(x.pos)?len(sub(x.pos,A.center))-A.radius:AIR.topM;return airColumn(up(u),up(t),d);}
 function planetGravity(P,pos){if(!P?.center||!(P.radius>0))return [0,0,0];const d=sub(P.center,pos),r=len(d);if(!(r>1))return [0,0,0];return mul(d,(P.g0??GRAVITY.g0)*(P.radius/r)**2/r);}
@@ -17327,7 +17494,7 @@ const SHELL_DEFENSE=Object.freeze({swing:180,torp:Math.sqrt(1*.18),steps:28,lean
 function shellGunChance(q,perS,degS){
  if(!(perS>0)||!(degS>0)||!(q.D>0)||!(q.mps>0))return 0;const n=SHELL_DEFENSE.steps,T=q.D/q.mps,most=SHELL_DEFENSE.swing/degS;
  if(!q.hits){const L=POINT_DEFENSE.roundLen*POINT_DEFENSE.barrage*Math.sqrt(Math.max(1e-6,q.bore*q.lengthM))/SHELL_DEFENSE.torp,at=[],hits=[];let sum=0,was=0;
-  for(let i=0;i<=n;i++){const t=T*(1-(1-i/n)**SHELL_DEFENSE.lean)/* since the shot */;at.push(t);}
+  for(let i=0;i<=n;i++){const t=T*(1-Math.pow((1-i/n),SHELL_DEFENSE.lean))/* since the shot */;at.push(t);}
   for(let i=0;i<=n;i++)hits.push(0);
   for(let i=n;i>=0;i--){const d=Math.hypot(Math.max(0,q.D-at[i]*q.mps),q.off||0),p=d<=q.reach?pointDefenseHitChance({pos:[0,0,0]},{pos:[d,0,0],velocity:[-q.mps,0,0],p:{len:L,width:L,height:L}},d,q.reach):0;if(i<n)sum+=(p+was)/2*(at[i+1]-at[i]);was=p;hits[i]=sum/* from then on till it lands, for one bolt a second */;}
   q.at=at;q.hits=hits;}
@@ -18474,7 +18641,7 @@ function buildEngineMountSupport(ship,p,explicitParent=null){
 function engineSupportCast(ship,p,chosen,{f,origin,reach,foot}){
  const parentId=chosen.parent?.id??'hull',sourceKey=engineSupportSourceKey(ship,p,chosen.parent),candidates=[],epsilon=placementEpsilon(chosen.T);for(let i=0;i<chosen.T.length;i+=9){const P=[0,3,6].map(j=>{const d=sub(Array.from(chosen.T.slice(i+j,i+j+3)),origin);return [dot(d,f.u),dot(d,f.v),dot(d,f.n)];}),det=(P[1][0]-P[0][0])*(P[2][1]-P[0][1])-(P[1][1]-P[0][1])*(P[2][0]-P[0][0]);if(det>=-epsilon*epsilon)continue;const poly=supportIntersection(foot,placementCCW(P.map(q=>q.slice(0,2))));if(poly.length<3||Math.abs(supportArea(poly))<epsilon*epsilon)continue;const A=((P[1][2]-P[0][2])*(P[2][1]-P[0][1])-(P[2][2]-P[0][2])*(P[1][1]-P[0][1]))/det,B=((P[1][0]-P[0][0])*(P[2][2]-P[0][2])-(P[2][0]-P[0][0])*(P[1][2]-P[0][2]))/det,D=P[0][2]-A*P[0][0]-B*P[0][1];if(poly.every(q=>A*q[0]+B*q[1]+D>epsilon||A*q[0]+B*q[1]+D < -reach))continue;candidates.push({poly,A,B,D});}
  const polys=[];for(let i=0;i<candidates.length;i++){const own=candidates[i];let pieces=[own.poly];for(let j=0;j<candidates.length&&pieces.length;j++){if(i===j)continue;const other=candidates[j],a=other.A-own.A,b=other.B-own.B,d=other.D-own.D,coplanar=Math.abs(a)+Math.abs(b)+Math.abs(d)<1e-7;if(coplanar&&j>i)continue;const cover=coplanar?other.poly:supportClip(other.poly,a,b,d-1e-7);if(cover.length>=3)pieces=pieces.flatMap(q=>supportSubtract(q,cover));}for(let poly of pieces){poly=supportClip(poly,-own.A,-own.B,-own.D-epsilon);if(poly.length>=3&&Math.abs(supportArea(poly))>epsilon*epsilon)polys.push(poly.map(q=>[q[0],q[1],own.A*q[0]+own.B*q[1]+own.D]));}}
- if(!polys.length)return {none:true};const solid=placementCompactPlanarSolid(engineSupportClosedSolid(polys,origin,f,Math.max(1e-6,p.d*1e-7)),true);const closed=placementConformingSolid(solid);if(!closed.ok)return {error:closed.code};const local=[];for(let i=0;i<closed.tris.length;i+=3)local.push(...engineSupportLocal(p,Array.from(closed.tris.slice(i,i+3))));const volume=meshVolume(Float64Array.from(local));if(!(volume>epsilon**3))return {};return {support:{version:1,footprintSegments:4,parentId,sourceKey,origin:engineSupportLocal(p,origin),top:0,polys,localTriangles:local,volume,geometryKey:surfaceHash([engineSupportLocal(p,origin),polys,local])}};
+ if(!polys.length)return {none:true};const solid=placementCompactPlanarSolid(engineSupportClosedSolid(polys,origin,f,Math.max(1e-6,p.d*1e-7)),true);const closed=placementConformingSolid(solid);if(!closed.ok)return {error:closed.code};const local=[];for(let i=0;i<closed.tris.length;i+=3)local.push(...engineSupportLocal(p,Array.from(closed.tris.slice(i,i+3))));const volume=meshVolume(Float64Array.from(local));if(!(volume>Math.pow(epsilon,3)))return {};return {support:{version:1,footprintSegments:4,parentId,sourceKey,origin:engineSupportLocal(p,origin),top:0,polys,localTriangles:local,volume,geometryKey:surfaceHash([engineSupportLocal(p,origin),polys,local])}};
 }
 function engineMountSupportContact(ship,p,parent){
  const support=p.engineMountSupport,g=engineMountSupportGeometry(null,p);if(!g||!parent&&support.parentId!=='hull')return {connected:false,area:0,regions:[],reason:'contact-zero'};const source=support.parentId==='hull'?null:ship.parts.find(q=>q.id===support.parentId&&isShapePart(q));if(support.parentId!=='hull'&&!source||support.sourceKey!==engineSupportSourceKey(ship,p,source))return {connected:false,area:0,regions:[],reason:'parent-stale'};return placementTriangleContact(g.tris,parent?placementTriangles(parent):hullGeo(ship).tris);
@@ -20074,7 +20241,7 @@ function* armorShellWork(ship){
  let kept=ARMOR_SHELL.get(ship);if(!kept)ARMOR_SHELL.set(ship,kept=new Map());const byHost=new Map(),hosts=surfaceHosts(ship),out=[],b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
  for(const p of surfacePatches(ship)){if(p.config.armor.solid){let l=byHost.get(p.host);if(!l)byHost.set(p.host,l=[]);l.push([p.face,0/* #211 */,p.triangles,p.triangles]);continue;}const t=surfaceArmor(p.config).thickness,E=p.platedTriangles??(p.exposed?p.exposedTriangles??p.triangles:null);if(!E||!(t>0))continue;let l=byHost.get(p.host);if(!l)byHost.set(p.host,l=[]);l.push([p.face,t,E,p.triangles]);}
  for(const h of hosts)if(byHost.has(h.host))for(let i=0;i<h.T.length;i+=3)for(let a=0;a<3;a++){const v=h.T[i+a];if(v<b[a])b[a]=v;if(v>b[a+3])b[a+3]=v;}
- const same=(x,y)=>x===y||x.length===y.length&&x.every((v,i)=>v===y[i]),span=2**(Math.round(Math.log2(Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2],1e-3))*2)/2)/* in steps, so that an edit at the ship's end does not change every body */;
+ const same=(x,y)=>x===y||x.length===y.length&&x.every((v,i)=>v===y[i]),span=Math.pow(2,(Math.round(Math.log2(Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2],1e-3))*2)/2))/* in steps, so that an edit at the ship's end does not change every body */;
  // #211 whether a side of such a body looks at the ship: the first thing that is not of the body itself on the way out from it
  let ways=null;const meets=host=>{if(!ways){const own=[],all=new Float32Array(hosts.reduce((n,h)=>n+h.T.length,0));let at=0;for(const h of hosts){all.set(h.T,at);own.push([at/9,h.host]);at+=h.T.length;}ways={bvh:buildBVH(all),own};}const own=i=>{let lo=0,hi=ways.own.length;while(hi-lo>1){const m=(lo+hi)>>1;if(ways.own[m][0]<=i)lo=m;else hi=m;}return ways.own[lo][1];};
   return (o,d)=>{for(let n=0;n<32;n++){const h=rayBVH(ways.bvh,o,d);if(!h)return false;if(own(h.i)!==host)return true;o=add(h.p,mul(d,1e-3));}return false;};};
@@ -21284,8 +21451,8 @@ function craftSystemsStats(ship,S){
  const navDemand=(S.Vhyp||0)>0&&S.hyperClass>0?NAV_MODEL.unitClass/S.hyperClass:0;
  // A full fire-control room can serve the same demand. Explicit computers replace the implicit cockpit
  // targeting bonus through this bounded factor; more computers never stack a second accuracy bonus.
- const brainM3=ship.parts.some(p=>p.k==='droidbrain'&&p.sized===true)?droidBrainVolume(ship,p=>!S.info?.[p.id]?.overlap):DROID_BRAIN_D**3,brainFireK=brainM3>0&&brainM3<DROID_BRAIN_D**3&&!ship.parts.some(p=>cockpitSeatFits(p))?Math.cbrt(brainM3/DROID_BRAIN_D**3):1;
- const targetCapacity=(vol('targetComputer')+vol('firecontrol')+Math.max(0,brainM3-DROID_BRAIN_D**3))*CRAFT_SYSTEMS.targetCapacity*poweredStraight,targetRatio=R.targetDemand>0?Math.min(1,targetCapacity/R.targetDemand):1;
+ const brainM3=ship.parts.some(p=>p.k==='droidbrain'&&p.sized===true)?droidBrainVolume(ship,p=>!S.info?.[p.id]?.overlap):Math.pow(DROID_BRAIN_D,3),brainFireK=brainM3>0&&brainM3<Math.pow(DROID_BRAIN_D,3)&&!ship.parts.some(p=>cockpitSeatFits(p))?Math.cbrt(brainM3/Math.pow(DROID_BRAIN_D,3)):1;
+ const targetCapacity=(vol('targetComputer')+vol('firecontrol')+Math.max(0,brainM3-Math.pow(DROID_BRAIN_D,3)))*CRAFT_SYSTEMS.targetCapacity*poweredStraight,targetRatio=R.targetDemand>0?Math.min(1,targetCapacity/R.targetDemand):1;
  const thrusters=thrusterTotals(ship,S.info);S.thrusters=thrusters;
  const ownSupport=Math.max(0,S.mass||0)*THRUSTER.builtInShare/* 2026-12-10 #103 the built-in control of the ship's own mass */,maneuverSupport=turnsOnGear(ship,id=>!!S.info?.[id]?.overlap)?ownSupport+thrusters.countedM3*THRUSTER.supportTPerM3*powered/* 2026-12-23 #194 legs and wheels turn it: no attitude power to be short of (their drive is not calculated yet) */:(ownSupport+thrusters.countedM3*THRUSTER.supportTPerM3)*powered/* 2026-12-10 the thrusters' volume, face area × depth (2026-12-08 #81: the open area of the face panels; before, the attitude thruster parts' volume) */,maneuverRatio=S.mass>0?maneuverSupport/S.mass/* 2026-12-10 #103 no longer capped at 1: 1 is the built-in control, the thrusters add */:1;
  const landingSupport=repulsorliftOf(S.mass).support,landingRatio=1/* 2026-11-26 the repulsorlift is carried for the mass (REPULSORLIFT), no part to be short of */;
@@ -21858,7 +22025,7 @@ function layoutStats(ship,S){
   if(!S.canLand&&(A.capacity||0)>0&&foot>0&&!(lift.troops>0))S.warnings.push({lv:'info',code:'ground-lift',text:`地上部隊（${(g.troops.embarked?`兵員 ${g.troops.embarked.toLocaleString()} 名`:'')+(g.troops.embarked&&g.droids.embarked?'・':'')+(g.droids.embarked?`ドロイド ${g.droids.embarked.toLocaleString()} 体`:'')}）を降ろす輸送機（シャトル・揚陸艇）がありません。地上部隊は輸送機に載せて降ろします。`});
   if(noFlap)S.warnings.push({lv:'info',code:'ground-lift',text:'この艦は自分で降下しますが、車両を降ろすフラップドアがありません。直接降下して車両を降ろす艦・舟艇は、運用甲板の発艦口にフラップドアが必要です。'});
   if(stranded.length)S.warnings.push({lv:'info',code:'ground-lift',text:`${stranded.slice(0,3).map(r=>r.name).join('・')}${stranded.length>3?' ほか':''} を積める輸送機（揚陸艇・降下バージなど）がありません。車両は輸送機の積載区画に入る大きさのものだけを降ろせます。`});}
- if(S.autoCrew>0){const share=S.autoCrew/Math.max(1,S.crewBase),idle=S.autoVolume/AUTO_M3_PER_CREW-S.autoCrew;const sup='⁰¹²³⁴⁵⁶⁷⁸⁹',e=Math.floor(Math.log10(Math.max(1,S.autoPower))),wTxt=(S.autoPower/10**e).toFixed(1)+'×10'+String(e).split('').map(c=>sup[+c]).join('')+' W';S.warnings.push({lv:share>=1-FLEET_MIN_CREW?'warn':'info',code:'automation',text:`自動化装置が持ち場 ${S.autoCrew.toLocaleString()} 名分（全持ち場 ${S.crewBase.toLocaleString()} 名の ${Math.round(share*100)}%）を受け持ち、電力 ${wTxt} を常に使っています。装置の損傷・炉の出力低下・イオン被弾で受け持ち分が抜け、人と装置を合わせた乗員の充足率が 35% を割ると操艦不能になります。${share>=1-FLEET_MIN_CREW?'人の乗員だけでは 35% に届かないため、装置が止まれば即座に操艦不能です。':''}${idle>=1?`装置の ${Math.round(idle).toLocaleString()} 名分は余っています（受け持てるのは全持ち場の ${Math.round((1-AUTO_MIN_HUMAN)*100)}% まで）。`:''}`});}
+ if(S.autoCrew>0){const share=S.autoCrew/Math.max(1,S.crewBase),idle=S.autoVolume/AUTO_M3_PER_CREW-S.autoCrew;const sup='⁰¹²³⁴⁵⁶⁷⁸⁹',e=Math.floor(Math.log10(Math.max(1,S.autoPower))),wTxt=(S.autoPower/Math.pow(10,e)).toFixed(1)+'×10'+String(e).split('').map(c=>sup[+c]).join('')+' W';S.warnings.push({lv:share>=1-FLEET_MIN_CREW?'warn':'info',code:'automation',text:`自動化装置が持ち場 ${S.autoCrew.toLocaleString()} 名分（全持ち場 ${S.crewBase.toLocaleString()} 名の ${Math.round(share*100)}%）を受け持ち、電力 ${wTxt} を常に使っています。装置の損傷・炉の出力低下・イオン被弾で受け持ち分が抜け、人と装置を合わせた乗員の充足率が 35% を割ると操艦不能になります。${share>=1-FLEET_MIN_CREW?'人の乗員だけでは 35% に届かないため、装置が止まれば即座に操艦不能です。':''}${idle>=1?`装置の ${Math.round(idle).toLocaleString()} 名分は余っています（受け持てるのは全持ち場の ${Math.round((1-AUTO_MIN_HUMAN)*100)}% まで）。`:''}`});}
  const gs=S.ground.space;if(gs.used>gs.capacity+1e-6){const t=S.ground.troops.used,d=S.ground.droids.used;S.warnings.push({lv:'warn',code:'ground-troops',text:`地上部隊（${[t?`兵員 ${t.toLocaleString()} 名`:'',d?`停止保管ドロイド ${d.toLocaleString()} 体`:''].filter(Boolean).join('・')}）が、乗員を除いた空き容積の兵員枠（兵員 ${(S.ground.troops.capacity??S.troopCapacity).toLocaleString()} 名分）を超えています。`});}
  for(const [id,c] of Object.entries(S.commandInfo))if(c.ratio<.95)S.warnings.push({lv:'warn',code:'command-room',fitId:+id,text:`${COMMAND_ROLES[c.role]}区画 #${id} は${c.blocked?'他区画と干渉':'外殻内の容積が不足'}しています（有効 ${Math.round(c.ratio*100)}%）。`});
  for(const p of ship.parts.filter(p=>p.k==='command')){const ratio=clamp(unsharedPartVolume(p)/Math.max(1,unclippedPartVolume(p)),0,1)/* physics re-review 2026-12-07 #89: the share a command zone gives to a deck, a shield or a priority zone is no lack of room in the hull */;if(ratio<.95)S.warnings.push({lv:'warn',code:'command-room',partId:p.id,text:`指揮区画 #${p.id} は外殻内の容積が不足しています（有効 ${Math.round(ratio*100)}%）。`});}
@@ -25901,7 +26068,7 @@ const SYSTEM_SCENES=Object.freeze({"coruscant":{"series":"canon","mode":"body_or
 // </system-scenes>
 const Galaxy = (() => {
 'use strict';
-const {Math,Number,Object,Array,JSON,Map,Set,WeakMap,Float32Array,Float64Array,Int32Array,Uint8Array,Uint16Array,Uint32Array,Int8Array,ArrayBuffer,String}=globalThis,Infinity=globalThis.Infinity; // v13 PERF see Core
+const {Number,Object,Array,JSON,Map,Set,WeakMap,Float32Array,Float64Array,Int32Array,Uint8Array,Uint16Array,Uint32Array,Int8Array,ArrayBuffer,String}=globalThis,Infinity=globalThis.Infinity; // v13 PERF see Core
 const COLS = 'CDEFGHIJKLMNOPQRSTU', ROWS = 21;
 const grid = at => `${COLS[Math.max(0, Math.min(COLS.length - 1, Math.floor(at[0])))]}-${Math.max(1, Math.min(ROWS, Math.floor(at[1]) + 1))}`;
 const hash = s => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -26346,7 +26513,7 @@ return {COLS, ROWS, REGIONS, BANDS, ZONES, REGION_LABELS, SYSTEMS: SYS, BY, ROUT
    ============================================================ */
 const Rocks=(()=>{
 'use strict';
-const {Math,Number,Object,Array,Map,String}=globalThis,Infinity=globalThis.Infinity;
+const {Number,Object,Array,Map,String}=globalThis,Infinity=globalThis.Infinity;
 const RULES=Object.freeze({
  R:45000/* m, the field's radius about the middle of the battle (fleets start 30 km from it, arrivals stop 70 km out) */,half:4200/* m, half its thickness */,
  count:Object.freeze({sparse:800,standard:1700,dense:3000}),
@@ -26400,7 +26567,7 @@ function first(F,a,b,pad=0){
 }
 // How far the way from p along the unit direction d is clear of rocks grown by pad, up to max metres.
 function clear(F,p,d,max,pad=0){const h=first(F,p,[p[0]+d[0]*max,p[1]+d[1]*max,p[2]+d[2]*max],pad);return h?h.at:max;}
-function mass(k){return 4/3*Math.PI*k.r**3*RULES.dens;}/* t */
+function mass(k){return 4/3*Math.PI*Math.pow(k.r,3)*RULES.dens;}/* t */
 // The share of a rock that one shot of so many TT removes: all of it from 1 TT on (user「基本TTクラスなら一撃で消える」) and wherever the shot could boil it off.
 function shotShare(k,tt){return tt>=1?1:tt>0?Math.min(1,tt*TT/(mass(k)*1000*RULES.vapour)):0;}
 // A rock takes a share of what it can bear; at 1 it is gone. why: 'gun' | 'missile' | 'beam' | 'ship'.
@@ -26422,7 +26589,7 @@ return {RULES,DENSITY,WHERE,option,field,near,first,clear,mass,shotShare,hurt,un
    ============================================================ */
 const Rts = (() => {
 'use strict';
-const {Math,Number,Object,Array,JSON,Map,Set,WeakMap,Float32Array,Float64Array,Int32Array,Uint8Array,Uint16Array,Uint32Array,Int8Array,ArrayBuffer,String}=globalThis,Infinity=globalThis.Infinity; // v13 PERF see Core
+const {Number,Object,Array,JSON,Map,Set,WeakMap,Float32Array,Float64Array,Int32Array,Uint8Array,Uint16Array,Uint32Array,Int8Array,ArrayBuffer,String}=globalThis,Infinity=globalThis.Infinity; // v13 PERF see Core
 const C = Core, TT = C.TT;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, hyp = Math.hypot;
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -32654,7 +32821,7 @@ function estimatedCraftBOM(c){
  // An explicitly approximate equipment list for table-only legacy types. It
  // uses the same part/mount prices as a designed vessel, with no price multiplier.
  part('gen',Math.max(.03,volume*.012));part('engine',Math.max(.03,volume*.01),2);part('fuel',Math.max(.03,volume*.02));part('inertial',Math.max(.02,volume*.003));part('sensor',Math.max(.01,volume*.001));bom.thrusterM3=Math.max(.02,volume*.002);part('thruster',bom.thrusterM3);/* 2026-12-08 #81: face thrusters of the volume the attitude thruster had */
- if(crew>0){part('cockpit',C.COCKPIT_SEAT.room.reduce((a,b)=>a*b,1),crew);/* 2026-12-08 #82: no life-support device (retired; the seat keeps its crew alive) *//* 2026-12-09 #88: no ejection-seat part (was .15 m³ for up to 3) */}else part('droidbrain',.34**3);
+ if(crew>0){part('cockpit',C.COCKPIT_SEAT.room.reduce((a,b)=>a*b,1),crew);/* 2026-12-08 #82: no life-support device (retired; the seat keeps its crew alive) *//* 2026-12-09 #88: no ejection-seat part (was .15 m³ for up to 3) */}else part('droidbrain',Math.pow(.34,3));
  if(c.hyper)part('hyper',Math.max(.03,volume*.008));if(c.armor>=.9)part('shield',Math.max(.02,volume*.004));
  const armed=(c.aa||0)>0||(c.gun??c.strike??0)>0,guns=armed?Math.max(1,Math.round((c.aa||0)*2)):0;if(guns){fits.push({k:'claser',count:guns});bom.gasM3=Math.max(.01,guns*.01);part('cargo',bom.gasM3/C.STORE_USABLE);/* 2026-12-08 #82: the gas rides in a storage room (was a laser-gas device of the gas's volume); the same cubic metres of gas */}
  if(c.hyper||guns)part('firecontrol',.02)/* 2026-12-05 decision 8: the merged fire-control device; 2026-12-07 #89: one control-systems zone serves the navigation and the targeting (was a .02 m³ navigation computer and a .02 m³ fire-control device) */;
@@ -33035,7 +33202,7 @@ return {tracMoves, huntTarget, dutyPosts, exampleCraftKeys, setVehicleDuty, role
    ============================================================ */
 const Ground = (() => {
 'use strict';
-const {Math,Number,Object,Array,JSON,Map,Set,WeakMap,Float32Array,Float64Array,Int32Array,Uint8Array,Uint16Array,Uint32Array,Int8Array,ArrayBuffer,String}=globalThis,Infinity=globalThis.Infinity; // v13 PERF see Core
+const {Number,Object,Array,JSON,Map,Set,WeakMap,Float32Array,Float64Array,Int32Array,Uint8Array,Uint16Array,Uint32Array,Int8Array,ArrayBuffer,String}=globalThis,Infinity=globalThis.Infinity; // v13 PERF see Core
 const C = Core, R = Rts;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), hyp = Math.hypot, SIEGE = R.SIEGE;
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
@@ -34705,7 +34872,7 @@ function shipSpot(b, sd, c, busy, field = b.units) {
 }
 // It found no place. Where others only stand in its way it waits for them (in orbit) and looks again; where the ground itself has none it stays up for good, with what only it could have brought: that is no longer a part of this attack.
 function shipWaits(b, sd, c, busy) {
- if (c.room ??= !!shipSpot(b, sd, c, [], [])) { const off = busy.filter(L => L.exits).map(L => L.t4 + 5), n = c.waits = (c.waits || 0) + 1;c.back = FLIGHT.view + (off.length ? Math.max(b.time + 10, Math.min(...off)) : b.time + Math.min(240, 15 * 2 ** n));if (n === 1) logB(b, `${sd.name}：${c.name}は降りる場所が空くのを待っている`, sd.id);return; }
+ if (c.room ??= !!shipSpot(b, sd, c, [], [])) { const off = busy.filter(L => L.exits).map(L => L.t4 + 5), n = c.waits = (c.waits || 0) + 1;c.back = FLIGHT.view + (off.length ? Math.max(b.time + 10, Math.min(...off)) : b.time + Math.min(240, 15 * Math.pow(2, n)));if (n === 1) logB(b, `${sd.name}：${c.name}は降りる場所が空くのを待っている`, sd.id);return; }
  c.gone = true;c.back = Infinity;logB(b, `${sd.name}：${c.name}が立てる平らな場所がない。揚陸艇だけで降ろす`, sd.id);flightLeft(b, sd);
  for (const u of b.units) if (u.side === sd.id && (u.back || 0) > (u.off || 0)) { sd.initial -= unitValue(u, u.back - (u.off || 0));u.off = u.back; }
 }
@@ -34816,7 +34983,7 @@ const SKYFIRE = Object.freeze({reach: 5000, level: 1, keep: Object.freeze([2, 5,
 // Where a landing craft is, t seconds into the battle: [x, y] on the map, z over the same zero as the ground, kin 0 on the ground to 1 at the edge of sight. fly, high: m off and up there. One of an army that fights by raids (L.low) comes and goes `low` m over the ground, along its hills.
 const CRAFT_WAY = Object.freeze({fly: 9000, high: 4200, low: 40});
 function craftWay(L, t, ground) {
- const K = CRAFT_WAY, down = t < L.t1, kin = down ? clamp((L.t1 - t) / (L.t1 - L.t0), 0, 1) : t > L.t3 ? clamp((t - L.t3) / (L.t4 - L.t3), 0, 1) : 0, far = down ? K.fly * Math.max(0, kin - .13) ** 1.7 : K.fly * Math.max(0, kin - .2) ** 1.9, h = kin > 0 ? 55 * Math.min(1, kin / .13) ** 1.5 + K.high * Math.max(0, kin - .1) ** 1.45 : 0, back = down ? -1 : 1/* it leaves the way it looks */;
+ const K = CRAFT_WAY, down = t < L.t1, kin = down ? clamp((L.t1 - t) / (L.t1 - L.t0), 0, 1) : t > L.t3 ? clamp((t - L.t3) / (L.t4 - L.t3), 0, 1) : 0, far = down ? K.fly * Math.pow(Math.max(0, kin - .13), 1.7) : K.fly * Math.pow(Math.max(0, kin - .2), 1.9), h = kin > 0 ? 55 * Math.pow(Math.min(1, kin / .13), 1.5) + K.high * Math.pow(Math.max(0, kin - .1), 1.45) : 0, back = down ? -1 : 1/* it leaves the way it looks */;
  const c = Math.cos(L.heading), s = Math.sin(L.heading), at = f => [L.at[0] + back * f * c, L.at[1] + back * f * s], p = at(far), w = L.low ? clamp((kin - .1) / .15, 0, 1) : 0;let z = ground(...L.at) + h;
  if (w > 0) z = z * (1 - w) + w * (Math.max(ground(...p), ground(...at(Math.max(0, far - 150))), ground(...at(far + 150))) + K.low);return {x: p[0], y: p[1], z, h, kin, far};
 }
@@ -34906,7 +35073,7 @@ function skySweep(b, u, w, t, marks, level, roll = null) {
  const M = skyMuzzle(b, u, w), n = w.beam.n, dt = w.beam.burnS / n, rate = (w.beam.rate || u.prof.turn || 5) * dt, acc = 1 - u.sup * .6, memo = marks.map(() => []), did = marks.map(() => []), see = (i, k) => memo[i][k] === undefined ? memo[i][k] = skyLine(b, u, w, M, marks[i].at(t + k * dt)) : memo[i][k], one = (i, k, q) => did[i][k] ??= skyShot(w, M, marks[i], t + k * dt, q.d) * acc, pour = q => skyTT(skyRow(w), q.d) * level;
  const run = (i0, real) => { const left = marks.map(() => 1), fields = marks.map(m => ({...m.f})), pts = [];let i = i0, dir = see(i0, 0), worth = 0;const down = [];if (!dir) return {worth: 0};
   for (let k = 0; k < n; k++) {
-   if (left[i] < .2 || !see(i, k)) { let best = -1, e = 1e9;for (let j = 0; j < marks.length; j++) { if (left[j] < .2) continue;const q = see(j, k);if (!q) continue;const a = hyp((q.to - dir.to) * Math.cos(q.up * RAD), q.up - dir.up) / Math.max(.2, marks[j].worth) ** .5;if (a < e) { e = a;best = j; } }if (best < 0) { if (real) pts.push(null);continue; }i = best; }
+   if (left[i] < .2 || !see(i, k)) { let best = -1, e = 1e9;for (let j = 0; j < marks.length; j++) { if (left[j] < .2) continue;const q = see(j, k);if (!q) continue;const a = hyp((q.to - dir.to) * Math.cos(q.up * RAD), q.up - dir.up) / Math.pow(Math.max(.2, marks[j].worth), .5);if (a < e) { e = a;best = j; } }if (best < 0) { if (real) pts.push(null);continue; }i = best; }
    const q = see(i, k), a = hyp((q.to - dir.to) * Math.cos(q.up * RAD), q.up - dir.up), f = a > rate ? rate / a : 1;dir = {to: dir.to + (q.to - dir.to) * f, up: dir.up + (q.up - dir.up) * f, d: q.d};let on = false;
    if (f === 1) { const p = one(i, k, q);const F = fields[i];if (real) { on = b.rand() < p;if (on && C.craftFieldHit(F, pour(q)) && b.rand() < 1 / C.CRAFT_FIELD.hits) { left[i] = 0;down.push([i, k]); } }else if (p > 0) { const c = p * (C.craftFieldHit(F, pour(q) * p) ? 1 : 0) / C.CRAFT_FIELD.hits;worth += left[i] * c * marks[i].worth;left[i] *= 1 - c; } }
    if (real) { const h = u.heading + dir.to * RAD, l = q.d, c = Math.cos(dir.up * RAD);pts.push([M[0] + Math.cos(h) * c * l, M[1] + Math.sin(h) * c * l, M[2] + Math.sin(dir.up * RAD) * l, on ? 1 : 0]); } }
