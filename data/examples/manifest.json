@@ -189,11 +189,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "e3a2f4befae2806136dc5a76e6dc9d3ef491963211f492ffb52bdb3d2362ba42"
+    "sha256": "da76d5ff4dc9fd2a1b75151c6cece82fcdabd140c1104db6d7f87b27cd0c2f7c"
    },
    "battle": {
-    "sha256": "9717cde44c2c98b2d23dc5169f5906798a49976fee6fbc246dc63ca380520de9",
-    "jsonSha256": "109d4a1277cbdee9b3672ed5b05aef52f863f1f965ac564258a4e583c5ab2632"
+    "sha256": "c5a16ee425b16d68510d7dadb9c8f24ada94a5c8b52d32d4955e70469a795bec",
+    "jsonSha256": "c3224d3938f1ac20cccb51c09f4dc4df57b0e67992a199f3e69214ee6c500905"
    }
   },
   "at_ar": {
@@ -431,11 +431,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "3b6d349afb7e51fd66fb65ba05a3ffe8846eea4de0d8e8b379ed9f9260171c87"
+    "sha256": "4df7afd77f5915a6161c1b0749358fd58994c787325879d30720de51f7155839"
    },
    "battle": {
-    "sha256": "03c6cf0588c6ae58a3e5572413dbe8aa120f5f0aeb4eecd8a1b1549f96542175",
-    "jsonSha256": "15b65eef4970db837ee2b709e590450741aa50e9b3fb3232d4fd3f858b0f622c"
+    "sha256": "3f38e40a8e3a3f5d1fe55cee3189e7b0c51dbbc7fc4dbd8b1f5e16ada17f0ab6",
+    "jsonSha256": "520c19d45fb72b63069b2f836c98b955f88e670adc79b12832c61a8d5bb3d0bb"
    }
   },
   "av_7": {
@@ -575,11 +575,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "49edd45a58d2eedd0d9423659b7e785cf649bc24f0d10e77cebc4be50cd2a27e"
+    "sha256": "80ca0ae1055c69def7e4d88240d97635dd8b371b3e43039aa5ce3e917f591c9c"
    },
    "battle": {
-    "sha256": "d21dfd909b67b5554b626d6ab13cc319ee21adf54229a33cfc4865ec9aa0e55a",
-    "jsonSha256": "2ec1e78b762fe86d4f6fa47dcb0e9772829a2c6c803aa79cb6ef98c48f4c8505"
+    "sha256": "07bb96652e6e6d1a12e33a94e20a56399eea4193b86447863620efa8a2b833a5",
+    "jsonSha256": "7412ac14b14f7ba604ba2aa8506c85368d24ccbc50c0e3c75ff1455097459bf9"
    }
   },
   "broadsword_mavr_missile": {
@@ -619,11 +619,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "a57b76a09ee30a80bc8448d982501dd3f57b48d1b2330dc7d227e86391397ab2"
+    "sha256": "ec31c4c330744c5dd052a1daa335029cbc99aa333e55d0b078694795982f72b2"
    },
    "battle": {
-    "sha256": "9f5b49589292dd2169aaf611c806f69fd09aec4f54bd15ddbae76cee35f77fe9",
-    "jsonSha256": "b8a7ae29fd2d96ff52c6ccca40098bbf0aa8ec957164adc72946460bcaf7cbbf"
+    "sha256": "54448d39a2b8e78faad77715773aa7dceb7e56c1bf04ee111d939fecf4cc554b",
+    "jsonSha256": "acaffc055b349d149e6b9f43888af2497413e123fe9e9ff94e58cbbafe83a6f0"
    }
   },
   "btl_a4": {
@@ -1212,11 +1212,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "b9a28762d1c197be4731e4ad6a71e5e49f4be4b0a392700d466795e2e121959f"
+    "sha256": "2770ea4b4ed9c6d01ec0cab904416efbf76a8e9fa626912bf26845cdc01d997c"
    },
    "battle": {
-    "sha256": "741e4bc3369471adabedf25dfa5e09cc62ce0e5d686acea2f17c98578f9d6d08",
-    "jsonSha256": "a0f0d3e0027901dabe8b3f8439021ce1aa19c446e96e66806cd3fe05523c5247"
+    "sha256": "81cf641c833ec0c29dadbb44f44451e69607aa8c1be8491daf98df41e76eb805",
+    "jsonSha256": "ae2ef8106291f9fd1d9db104217860f2bf767e053faa59fd618c2052e7be2706"
    }
   },
   "hag_m": {
@@ -1234,11 +1234,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "d7abbab90bbbbb390dcdf9a3122b16a6c11b8cdeb5f3bf42d670cfabe00e2dc0"
+    "sha256": "2c0053640e557bfb0baef563b25fc5eb14e8a03125ef505f25aba4e2ca461277"
    },
    "battle": {
-    "sha256": "ea0dd611eb15a18389b1fc90edcacddbdd4736eba7562f010ed405e64c7f9a48",
-    "jsonSha256": "bf15a4a7439af2ecc9274ac7c81ea3db1cd24dfbf94bc62f0325e61c4706dcae"
+    "sha256": "afe6441b02275d2d9d0db45dfaeccbaf18ecd1f27e2c2a35fd0f0d24c40416b7",
+    "jsonSha256": "773066d7029f60c677b255d7384d87d9b3370534977204323ed6bc7c20bd2517"
    }
   },
   "hammerhead": {
@@ -2129,11 +2129,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "e494242e66a2d54c02084c636e7bea7b4dcc1ea98db4510edbcfdf33835d6435"
+    "sha256": "a8a09483d00f1aaf1a28adecdd51b6444610a6337b9ef121d0d47f87c0c0e619"
    },
    "battle": {
-    "sha256": "0c0f7c17e4571f62f518fdb84b07998ed605ac12847c2ce9ab7f1568586cec6e",
-    "jsonSha256": "a80ff3bab5404412fe058832476bfa56c1804c059a62085bac66930d6b63d8b6"
+    "sha256": "3149553c14bc6e49044c3fb80224f67af74b6d64f4c2c1cac2d95552ba7b8ff5",
+    "jsonSha256": "6a9f269c631c4f1938f43b3d27d81a262ac3ab0645dbbd396600791f8f08f095"
    }
   },
   "secutor": {
@@ -2241,11 +2241,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "332df5ef973f27b19ce4c9b859f917e805171ded519bd09fa9a70eef802f0bd5"
+    "sha256": "4c9ac27650142d080856812776121e4802f154e2ea26e90c38509563635cd77d"
    },
    "battle": {
-    "sha256": "365bc47c43573cf11ba5090db7fd15c9d2e15ac3b4e588be07fb23c0dc41acc5",
-    "jsonSha256": "03a9eebaa64a652d1fe9861ebac163593aea8b6888482d360d380ea36d6607b2"
+    "sha256": "6a2318b14922b3b194218412c8a7f4d1874b3feea98cd77741d4d7f1ba5c4a6c",
+    "jsonSha256": "fca661150d03617ce90cff71628c71d57fe8c2519aacf31f1d48d88b07f85c75"
    }
   },
   "spha_t": {
