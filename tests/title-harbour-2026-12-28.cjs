@@ -14,7 +14,7 @@ test('every way in is on the first screen, the fleet battle by way of the sandbo
 test('nothing of the design screen shows through the title', () => {
   const css = read('js/design-ui.css'), hid = [...css.matchAll(/html body\.title-open :is\(([^)]+)\)(?:,html body\.trial-on :is\([^)]+\))?\{display:none!important\}/g)].flatMap(m => m[1].split(','));
   const made = [...new Set(app.slice(app.indexOf('class="ds-facts"') - 200).match(/class="ds-(?:facts|rail|hint|pop|gizmo|menu|nav|shelf)\b/g).map(x => '.' + x.slice(7)))]; assert.ok(made.length >= 6, made.join());
-  for (const k of made) assert.ok(hid.includes(k), k);
+  for (const k of [...made, '#inspBar']) assert.ok(hid.includes(k), k);
 });
 
 test('the picture is moved over the screen without looking askew', () => {
