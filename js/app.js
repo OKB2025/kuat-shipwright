@@ -19826,7 +19826,7 @@ function planDuty(u, w = voy.w) {
 const PLAN_HELP = {guns: '艦砲射撃', air: '航空支援', fires: '後方の砲'};
 function planAim(b, g, k) {
  const at = g.units.filter(u => u.landed && u.n > 0);if (!at.length) return {why: 'まだ降りていません'};const m = [0, 1].map(i => at.reduce((n, u) => n + u.pos[i], 0) / at.length), own = b.units.filter(u => u.side === 0 && u.landed && u.n > 0), d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
- const foes = b.units.filter(u => u.side === 1 && u.n > 0 && b.sides[0].vis.has(u.id)).map(u => ({u, d: d(u.pos, m)})).filter(e => e.d < 1500).sort((p, q) => p.d - q.d);if (!foes.length) return {why: '近くに見える敵がいません'};
+ const foes = b.units.filter(u => u.side === 1 && u.n > 0 && b.sides[0].vis.has(u.id)).map(u => ({u, d: d(u.pos, m)})).filter(e => e.d < 1500), go = (s => s.at || (s.to?.[0] === 'o' ? b.map.objectives[+s.to.slice(1)]?.pos : null))(planState(b, g)), on = go ? e => d(e.u.pos, go) < GD.OBJ_RADIUS + 150 ? 0 : 1 : () => 0;foes.sort((p, q) => on(p) - on(q) || p.d - q.d);/* those at the place it is bound for first, then the nearest */if (!foes.length) return {why: '近くに見える敵がいません'};
  const open = k === 'guns' ? foes.filter(e => !GD.warded(b, e.u.pos)) : foes;if (!open.length) return {why: '敵はシールドの内側です'};const safe = k === 'air' ? 200 : k === 'guns' ? GD.SUPPORT.safeM * Math.cbrt(GD.SUPPORT.yields[b.sides[0].yield || 0].k) : 250, t = open.find(e => own.every(u => d(u.pos, e.u.pos) > safe));return t ? {at: [...t.u.pos], d: t.d} : {why: '敵が味方に近すぎます'};
 }
 function planHelp(b, g) {
@@ -19935,8 +19935,8 @@ function planSign(ctx, q) {
  ctx.fillStyle = 'rgba(4,10,14,.8)';ctx.fillRect(x - w / 2, y + h / 2 + 3, w, 4);ctx.fillStyle = q.s.f > .75 ? '#5fc48a' : q.s.f > .5 ? '#e7b34d' : '#ec6a5c';ctx.fillRect(x - w / 2, y + h / 2 + 3, w * Math.max(.04, Math.min(1, q.s.f)), 4);
 }
 // While its window has the left half, what the fleet's view is on stands in the middle of the other.
-// The ship the view rides with stands in the middle of the part the map leaves free, clear of the deck at its foot.
-function planRide(c) { if (!PLAN.open || !deckOn()) return;c.target = tv.sub(c.target, tv.scale(trialCol(trial.camF, 1), c.r * TRIAL_CAM_LIFT));deckRaise(c); }
+// The ship the view rides with stands clear of the deck at the foot of the screen, and with the map open in the middle of the part it leaves free.
+function planRide(c) { if (!deckOn()) return;c.target = tv.sub(c.target, tv.scale(trialCol(trial.camF, 1), c.r * TRIAL_CAM_LIFT * (PLAN.open ? 1 : .7)));if (PLAN.open) deckRaise(c); }
 function planAside(c) { if (!PLAN.open || !deckOn()) return;const v = view?.canvas, W = v?.clientWidth || 0, H = v?.clientHeight || 1;if (W <= 760 && H > W) return;const k = 2 * c.r * Math.tan((c.fov || .8) / 2) * W / H * .25;c.target = tv.add(c.target, trialApply(trial.camF, [Math.sin(c.th), 0, -Math.cos(c.th)]), -k); }
 
 // ---------- flying a ship of a battle ----------
