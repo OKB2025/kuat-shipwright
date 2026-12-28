@@ -2121,7 +2121,8 @@ function sendEngineUpdate() {
   if (!eng.ready || dragSnap || !ship || ship._deferredPreparation || eng.sentGen === eng.gen) return;
   eng.waiting = true; eng.sentGen = eng.gen;
   const msg = {type: 'update', designId: ship.saveId, gen: eng.gen, reset: eng.reset, state: engineShipState(ship), ...(ship._structuralRecord?{structuralRecord: ship._structuralRecord}:{}),...(ship._armoredRecord?{armoredRecord: ship._armoredRecord}:{})/* 2026-11-28 the closed-door armoured area, beside the state as the structures' material */, what: [...eng.what], view: {coded: st.coded, deferSurfaces: true, structureFirst: true, plates: st.view === 'xray'/* 2026-12-24 #205 */, wire: YardEngineClient.mode === 'worker'/* 2026-12-28 answers without what is already here (YardWire) */}};
-  if (eng.settledGen === eng.gen) msg.stats = false;/* 2026-12-28 an undo whose figures are on the screen: the Worker brings its copy in line, no more */
+  if (eng.keptGen === eng.gen) msg.kept = true;/* what is on the screen did not come from the Worker's last answer */
+  if (eng.settledGen === eng.gen) Object.assign(msg, {stats: false, info: S?.info || null}/* and which parts overlap, for their color */);/* 2026-12-28 an undo whose figures are on the screen: the Worker brings its copy in line, no more */
   eng.platesAsked = msg.view.plates ? eng.gen : -1;
   eng.what.clear(); eng.reset = false;
   (eng.sentStates ||= new Map()).set(msg.gen, msg.state); while (eng.sentStates.size > 3) eng.sentStates.delete(eng.sentStates.keys().next().value);/* 2026-12-28 for the answer that names its source (authoringGeometry) */
@@ -2187,6 +2188,7 @@ function liveScale() {
 // 2026-12-28 The design as the engine left it, from the items it changed (engine.js statePatch): the others are the editor's own objects, which need no comparing.
 function shipFinder(){const maps={};return (list,id)=>list==='ship'?ship:((maps[list]||(maps[list]=new Map((ship[list]||[]).map(q=>[q.id,q])))).get(id)||null);}
 function patchedState(patch){
+  patch=structuredClone(patch);/* 2026-12-28 (review) it becomes the design's own and is edited; the piece it came in serves later answers (YardWire) */
   const out={nextId:patch.nextId,...(Object.hasOwn(patch,'surfaces')?{surfaces:patch.surfaces}:{})};
   for(const list of ['parts','fits','hatches']){const own=ship[list]||[],q=patch[list];if(!q){out[list]=own;continue;}const old=new Map(own.map(it=>[it.id,it])),made=new Map(q.changed.map(it=>[it.id,it]));out[list]=q.ids.map(id=>made.get(id)||old.get(id)).filter(Boolean);}
   return out;
@@ -2236,6 +2238,7 @@ function adoptEngineState(msg) {
     for(const list of Object.keys(lists))source[list]=lists[list];
     if(surfaceChanged)source.surfaces=src.surfaces;
     if(Number.isFinite(src.nextId))source.nextId=Math.max(source.nextId,src.nextId);
+    {const at=msg.patch?msg.patch.deckCuts:C.heightCuts?.(src)?.map(n=>n.at),own=at&&C.heightCuts(source);if(own?.length===at?.length&&own)own.forEach((n,i)=>{n.at=at[i];});}/* 2026-12-28 the height partitions stand on the decks the Worker found (snapDecksAfterEdit) */
     for(const k of Object.keys(source))if(k[0]==='_'&&k!=='_client')delete source[k];
     Object.assign(source,c.ship);source._editorSnapshot=c.editor||null;source._editorSnapshotGen=msg.gen;
     for(const list of ['parts','fits','hatches'])for(const it of source[list]){for(const k of Object.keys(it))if(k[0]==='_')delete it[k];const x=c.items[list][it.id];if(x)Object.assign(it,x);}
@@ -2837,7 +2840,10 @@ function showKept(kept) {
   for (const k of Object.keys(ship)) if (k[0] === '_') delete ship[k];
   Object.assign(ship, kept.ship); ship._client = true; ship._editorSnapshotGen = eng.gen;
   editorPartsRevision++; const context = currentEditorGeometryContext(); ship._editorGeometryContext = context;
-  for (const p of ship.parts) { if (C.isHullStructure?.(p)) hydrateEditorHull(p); p._editorGeometryContext = context; }
+  for (const p of ship.parts) {
+    if (C.isHullStructure?.(p) && p._hullShip) { p._hullShip = {...p._hullShip, hull: p.hullProfile, _hullData: p.hullData};/* the kept view looks at the profile as it was edited since; the step's is this one */ hydrateEditorHull(p); }
+    p._editorGeometryContext = context;
+  }
   if (kept.S && kept.deckHeatM3 > 0) ship.deckHeatM3 = kept.deckHeatM3;
   if (live.active || live.queued) clearPreview();
   const {geos, ...rest} = kept.mesh;
@@ -2846,7 +2852,7 @@ function showKept(kept) {
   meshStore.pendingGeometry = null; applyGeometry({gen: eng.gen, geos, ...Object.fromEntries(['glow', 'grid', 'ranges', 'fitRanges', 'districts', 'bounds', 'dims'].filter(k => rest[k] !== undefined).map(k => [k, rest[k]]))});
   editorMountCache = null; editorBounds.ship = null; editorCraft.ship = null;
   if (kept.S) onEngineStats({gen: eng.gen, stats: kept.S, profile: kept.profile, interior: kept.interior, statsMs: kept.statsMs, kept: true});
-  eng.settledGen = kept.S ? eng.gen : 0;/* sendEngineUpdate: these figures stand */
+  eng.keptGen = eng.gen; eng.settledGen = kept.S && eng.statsGen === eng.gen ? eng.gen : 0;/* sendEngineUpdate: these figures stand */
   finishEngineAdoption({gen: eng.gen}, true); requestDraw(); return true;
 }
 let dragResults = null, dragDecks;
@@ -2915,9 +2921,13 @@ function editorPartGeometryKey(p){const {label,airRole,aviationSurfaces,troopSea
 function editorGeometryContext(s){const bays=new Set((s.hatches||[]).map(h=>h.bay));return editorPublicKey([s.hull,s.hullSkin,s.hullBands,s.reference,s.cuts,s.subs,s.trenches,s.solidCuts,s.hatches,(s.parts||[]).filter(p=>bays.has(p.id)),(s.fits||[]).filter(f=>C.isShipLauncher?.(f)&&f.launcherEmbedded!==false||C.assetLauncherSunk?.(f))]);}
 const editorContext={ship:null,gen:-1,revision:-1,key:''};
 function currentEditorGeometryContext(){if(editorContext.ship!==ship||editorContext.gen!==eng.gen||editorContext.revision!==editorPartsRevision){Object.assign(editorContext,{ship,gen:eng.gen,revision:editorPartsRevision,key:editorGeometryContext(ship)});}return editorContext.key;}
+// 2026-12-28 (review): the page's own view of a hull structure's cache. What came from the Worker is kept there and here for later answers and undo steps (YardWire, keptResults), so it is never tied to the live
+// profile itself: a slider that writes into the profile would have changed it, and the hull was "not ready" after 元に戻す.
+const ownHullViews=new WeakMap();
 function hydrateEditorHull(p){
- const local=p?._hullShip;if(!C.isHullStructure?.(p)||!local)return false;
+ let local=p?._hullShip;if(!C.isHullStructure?.(p)||!local)return false;
  if(editorPublicKey(local.hull)!==editorPublicKey(p.hullProfile)||editorPublicKey(local._hullData)!==editorPublicKey(p.hullData))return false;
+ if(ownHullViews.get(local)!==p){p._hullShip=local={...local};ownHullViews.set(local,p);}
  local.hull=local._hullProfile=p.hullProfile;local._hullData=p.hullData;
  for(const k of ['cuts','trenches','solidCuts','subs','hatches'])Object.defineProperty(local,k,{enumerable:true,configurable:true,get:()=>p.hullData[k]||(p.hullData[k]=[]),set:v=>{p.hullData[k]=v;}});
  for(const k of ['hullSkin','hullBands','paint'/* 2026-12-11 'detail' retired: the sub-hull shows the standard detail */,'reference'])Object.defineProperty(local,k,{enumerable:true,configurable:true,get:()=>p.hullData[k],set:v=>{if(v==null)delete p.hullData[k];else p.hullData[k]=v;}});

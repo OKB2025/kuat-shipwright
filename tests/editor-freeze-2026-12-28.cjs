@@ -44,7 +44,7 @@ test('the figures in steps, a pass dropped half way and the heat converters sett
 
 test('after a structure is changed the decks are those of a design read anew',async()=>{
  const f=load(),{C}=f,ship=await example(f);C.remount(ship,{keepFitPose:true});C.settleDeckHeat(ship);widen(C,ship);const kept=C.computeStats(ship);
- const anew=again(f,C.publicJSON(ship));if(ship.deckHeatM3)anew.deckHeatM3=ship.deckHeatM3;const fresh=C.computeStats(anew);assert.equal(plain(kept.decks||null),plain(fresh.decks||null));assert.equal(kept.mass,fresh.mass);assert.equal(plain(kept.info),plain(fresh.info));
+ const anew=again(f,C.publicJSON(ship));if(ship.deckHeatM3)anew.deckHeatM3=ship.deckHeatM3;const fresh=C.computeStats(anew);assert.equal(plain(kept.deckPlan),plain(fresh.deckPlan));assert.equal(kept.mass,fresh.mass);assert.equal(plain(kept.info),plain(fresh.info));
 });
 
 test('an edit in the middle of a calculation: the old one is dropped, the present state is worked out at once and rightly',async()=>{
@@ -74,4 +74,20 @@ test('元に戻す shows the kept results and asks the engine for no figures; th
  assert.equal(run('eng.statsGen=5,resultsNow().S'),null,'figures that are still coming are not kept as those of the design');assert.equal(run('eng.geoGen=5,resultsNow()'),null);
  assert.match(app,/if \(eng\.settledGen === eng\.gen\) msg\.stats = false;/);
  run(`eng.geoGen=6;for(let i=0;i<30;i++)keepResults('s'+i,{bytes:10e6});`);assert.ok(run('keptResults.size')<=10);assert.equal(run("keptResults.has('s29')"),true);assert.equal(run("keptResults.has('A')"),false);
+});
+
+test('after 元に戻す the Worker meshes the earlier design with its own overlaps, and sends the decks a partition stands on',async()=>{
+ const f=engine(),{C,state,W}=f,ship=await example(f),dec=W.decoder();let gen=0;const ask=async(what,extra={},last='stats')=>{const from=f.messages.length;f.send({type:'update',designId:'d',gen:++gen,reset:gen===1,state:state(ship),what,view:{...VIEW,wire:true},...extra});await f.until(m=>m.type===last&&m.gen===gen);await new Promise(r=>setTimeout(r,50));const out={};for(const m of f.messages.slice(from)){const d=dec.decode(m);out[d.type]=d;}return out;};
+ const mesh=g=>Object.fromEntries(Object.entries(g).filter(([k,v])=>v&&!/hull/i.test(k)).map(([k,v])=>[k,plain([v.pos,v.col])]));
+ const first=await ask(['all']);const rooms=ship.parts.filter(p=>Array.isArray(p.room)&&!C.isShapePart(p)),a=rooms.find(p=>p.k==='gen')||rooms[0],b=rooms.find(p=>p.k!==a.k),was=b.c;
+ b.c=a.c.slice();const over=await ask(['parts']);assert.ok(Object.values(over.stats.stats.info).some(i=>i.overlap>0),'the edit makes an overlap');
+ b.c=was;const back=await ask(['all'],{stats:false,kept:true,info:first.stats.stats.info},'surfaceGeometry');assert.equal(back.stats,undefined,'no figures');
+ const plainWay=await ask(['view']);/* the figures of this design, worked out again */const now=mesh(back.geometry.geos),want=mesh({...back.geometry.geos,...plainWay.geometry.geos,...plainWay.stats.geos});for(const k in now)assert.equal(now[k],want[k],k);assert.ok(back.geometry.geos.hull,'the hull is sent again: another one was on the screen');
+ ship.zoning='decks';ship.zones={...(ship.zones||{}),root:{axis:1,at:9.3,a:{},b:{}}};const cut=await ask(['all']);const at=cut.geometry.patch.deckCuts;assert.equal(at?.length,1);assert.ok(Math.abs(at[0]-9.3)<=2+1e-9&&at[0]!==9.3,'on the nearest deck: '+at);
+});
+
+test('a hull whose profile was edited in place is ready again after 元に戻す, and what the Worker sent stays as it was',()=>{
+ const i=app.indexOf('const ownHullViews='),cx=vm.createContext({C:{isHullStructure:()=>true}});vm.runInContext(line('function editorPublicKey(')+app.slice(i,app.indexOf('function copyEditorHullCache(',i)),cx);
+ const ok=vm.runInContext(`const sent={hull:{W:10},_hullData:{cuts:[]},_cache:{geo:{}}},p={hullProfile:{W:10},hullData:{cuts:[]},_hullShip:sent},first=hydrateEditorHull(p),view=p._hullShip;p.hullProfile.W=12;[first,view!==sent,sent.hull.W,view.hull.W,hydrateEditorHull(p),p._hullShip===view]`,cx);assert.deepEqual([...ok],[true,true,10,12,true,true]);
+ assert.match(app,/p\._hullShip = \{\.\.\.p\._hullShip, hull: p\.hullProfile, _hullData: p\.hullData\}/);
 });

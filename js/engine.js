@@ -462,11 +462,12 @@ let settledState = null;
 // is a no-op for it.
 const retiredOut = state0 => { const state = C.migrateRetiredZoneBoxes ? C.migrateRetiredZoneBoxes(state0) : state0/* 2026-12-10 the withdrawn empty-zone box, as a load and a paste drop it (regression review) */, s = C.migrateRetiredRepulsorlift ? C.migrateRetiredRepulsorlift(state) : state, mid0 = C.migrateConsolidatedParts ? C.migrateConsolidatedParts(s) : s, mid1 = C.migrateReactorRooms ? C.migrateReactorRooms(mid0) : mid0/* extra review 2026-12-06: box reactors as the load converts them */, mid = C.migrateHypermatterTanks ? C.migrateHypermatterTanks(mid1) : mid1/* 2026-12-08 #90 tanks saved as cylinders or boxes (the editor's own state is marked capsule: a no-op) */, out = C.migrateUnknownParts ? C.migrateUnknownParts(mid) : mid/* 2026-12-06 the same stand-ins as the editor's load */; if (out !== s) delete out._consolidated; return out; };
 // 2026-12-28: what the engine made of the design it was sent: only the items it changed, so the editor neither reads nor compares the whole design for every answer.
-function sentState(state) { const s = JSON.parse(state), text = l => new Map((s[l] || []).map(p => [p.id, JSON.stringify(p)])); return {parts: text('parts'), fits: text('fits'), hatches: text('hatches'), order: ['parts', 'fits', 'hatches'].map(l => (s[l] || []).map(p => p.id).join()), surfaces: JSON.stringify(s.surfaces), nextId: s.nextId}; }
+function sentState(state) { const s = JSON.parse(state), text = l => new Map((s[l] || []).map(p => [p.id, JSON.stringify(p)])); return {parts: text('parts'), fits: text('fits'), hatches: text('hatches'), order: ['parts', 'fits', 'hatches'].map(l => (s[l] || []).map(p => p.id).join()), surfaces: JSON.stringify(s.surfaces), nextId: s.nextId, deckCuts: C.heightCuts(s).map(n => n.at).join()}; }
 function statePatch(sent) {
   const out = {nextId: ship.nextId};
   ['parts', 'fits', 'hatches'].forEach((l, i) => { const list = ship[l] || [], ids = list.map(p => p.id), changed = []; for (const p of list) { const t = C.publicJSON(p); if (sent[l].get(p.id) !== t) changed.push(JSON.parse(t)); } if (changed.length || ids.join() !== sent.order[i]) out[l] = {ids, changed}; });
   if (Object.hasOwn(ship, 'surfaces')) { const t = C.publicJSON(ship.surfaces); if (t !== sent.surfaces) out.surfaces = JSON.parse(t); }
+  { const at = C.heightCuts(ship).map(n => n.at); if (at.join() !== sent.deckCuts) out.deckCuts = at; }
   return out;
 }
 function applyState(job) {
@@ -475,6 +476,7 @@ function applyState(job) {
   if (job.reset || !ship) {
     if (!(ship && C.publicJSON(ship) === job.state)) { ship = retiredOut(JSON.parse(job.state)); hullKey = ''; authoringKey = null; lastInfo = null; lastOverlap = ''; settledState = null; }
   } else { C.patchShip(ship, retiredOut(JSON.parse(job.state))); settledState = null; }
+  if (job.kept) { hullKey = ''; if (job.info) lastInfo = job.info; }/* 2026-12-28 元に戻す put earlier meshes and figures on the screen: the hull is sent again, and the overlaps are that design's */
   // 2026-11-27 the structures' material record comes beside the state and is kept private (its own, made here, wins); C.structuralMaterial
   // uses it only while its key matches the shapes.
   if (job.structuralRecord && !ship._structuralRecord) ship._structuralRecord = job.structuralRecord;
@@ -1324,7 +1326,7 @@ function receive(msg) {
   if (msg.type === 'update') {
     // Only the newest design matters; merge the dirty flags of skipped edits.
     const old = queue.find(j => j.type === 'update');
-    if (old) { old.what = Array.from(new Set([...(old.what || []), ...(msg.what || [])])); old.reset = old.reset || msg.reset; Object.assign(old, {gen: msg.gen, designId: msg.designId/* 2026-12-25 review: an undo to another design that catches up with a waiting edit is that design's; with the edit's id its plates were taken for already sent */, state: msg.state, view: msg.view || old.view, stats: msg.stats, statsDelay: msg.statsDelay}); }
+    if (old) { old.what = Array.from(new Set([...(old.what || []), ...(msg.what || [])])); old.reset = old.reset || msg.reset; Object.assign(old, {gen: msg.gen, designId: msg.designId/* 2026-12-25 review: an undo to another design that catches up with a waiting edit is that design's; with the edit's id its plates were taken for already sent */, state: msg.state, view: msg.view || old.view, stats: msg.stats, kept: msg.kept, info: msg.info, statsDelay: msg.statsDelay}); }
     else queue.push(msg);
     // An edit should not wait for the previous generation's stats debounce.
     if (wakeStats) wakeStats();
