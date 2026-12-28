@@ -29579,7 +29579,7 @@ function tacticalOrders(w, sys, us) {
   const members = g.units.map(id => w.units.get(id)).filter(u => u && u.sys === sys && fighting(u) && !u.manual && !u.jump && !C.bridgeLost(u)/* v30 a ship without its bridge keeps its last order */);if (!members.length) continue;
   if (ai) { const guide = members.find(u => u.id === g.flag) || members[0], tgt = (doctrineOf(w, g.side) ? doctrineTarget : bestTarget)(w, us, guide, g.side, worth, g.auto?.target);
    g.auto = tgt ? {type: 'attack', target: tgt.id} : rememberedAttack(w,g.side,sys,g.auto)||(us.some(t => t.side !== g.side && alive(t))/* that there is an enemy somewhere in the system both sides are told as the battle begins */ ? searchOrder(w, g.side, guide) : {type: 'hold'}); }
-  if (ai && lockResponse(w, sys, us, g, members) !== 'leave') dryResponse(w, sys, us, g, members);
+  if (ai && dryResponse(w, sys, us, g, members) !== 'leave') lockResponse(w, sys, us, g, members);
   // v24 FORM-009/010 the task force AI's formation for the fight (AI sides; player groups only when left to choose it)
   if (w.sides[g.side].ai || g.autoForm) { const o = groupOrder(w, g), t = o.type === 'attack' ? w.units.get(o.target) : null; if (t && t.sys === sys) tfAutoForm(w, g, members.filter(u => u.order.type === 'group'), t, sys); }
  }
@@ -29626,6 +29626,7 @@ function lockResponse(w, sys, us, g, members) {
 // charges stands still), then with a jump to a system of its own side, where the supply lines fill its gas. A ship with missiles left stays. A player's ships do as they are told.
 const DRY = Object.freeze({share: .5/* ★ */, away: 30000/* ★ m off the nearest enemy before it charges its drive */, most: 300/* ★ s it runs for that at the most */});
 function gunsDry(u) { return u.laserGas === 0 && !(u.p.modules || []).some((m, i) => m.k === 'launcher' && u.mods[i] > 0 && u.ammo[i] >= 1); }
+function groupDry(w, g) { let all = 0, out = 0;for (const id of g.units) { const u = w.units.get(id);if (!fighting(u)) continue;const s = unitStrength(u);all += s;if (gunsDry(u)) out += s; } return out > 0 && out >= all * DRY.share; }
 function dryResponse(w, sys, us, g, members) {
  if (w.siege || g.spool || g.transit || g.waitJump) return null;const dry = members.filter(gunsDry);if (!dry.length) { if (g.dry) g.dry = null;return null; }
  const all = members.reduce((n, u) => n + unitStrength(u), 0), out = dry.reduce((n, u) => n + unitStrength(u), 0);
@@ -29826,26 +29827,30 @@ function departPace(w, g, lifted) {
 // stands on hold — at no more than its slowest ship can sustain (FORM-002), turning in the mode ordered (FORM-003/4).
 // The guide of a formation is its flagship, whichever place it has in the group's list: it is laid out from it when the group is set down as when it is flown.
 function flagFirst(g, l) { const i = l.findIndex(u => u.id === g.flag);if (i > 0) l.unshift(l.splice(i, 1)[0]);return l; }
-const PINCER = Object.freeze({angle: .9/* ★ rad to either side of the way to the enemy */, lesser: .25/* ★ the least share of the group's strength in the lesser half */, room: .7/* ★ of the distance chosen: the least way in on which the halves draw apart */, done: 350});
+// 2026-12-28 The pincer (user 「シールドの向きは一方向にしか向けられない」). Three Venators never broke three others from ahead: a field turned to its enemy takes all but a few hundredths, and the laser gas is gone in five minutes. So a group whose two halves are a match for each other
+// comes at the enemy from two sides, where the judgement says that leaves it better off (pincerFor): each half goes straight for a place at the distance chosen, PINCER.angle to its own side of the way, its main guns silent and its whole plant in its engines (plan.quiet), and opens fire once it is there.
+const PINCER = Object.freeze({angle: .9/* ★ rad to either side of the way to the enemy */, lesser: .25/* ★ the least share of the group's strength in the lesser half */, room: .7/* ★ of the distance chosen: the least way in on which the halves draw apart */, done: 350, meet: .7/* ★ of the distance chosen: a half that has an enemy this near stands and fights: the enemy has drawn apart as well */});
 // Two halves of a group side by side, by strength along the line. null where they would be no match (one great ship and its escorts, or a ship alone).
 function pincerHalves(list, lat) {
  const l = [...list].sort((a, b) => lat(a) - lat(b)), S = l.reduce((n, u) => n + unitStrength(u), 0);if (l.length < 2 || !(S > 0)) return null;
  let best = null, acc = 0;for (let i = 0; i < l.length - 1; i++) { acc += unitStrength(l[i]);const x = Math.min(acc, S - acc) / S;if (!best || x > best.x) best = {x, i}; }
  return best.x >= PINCER.lesser ? Object.fromEntries(l.map((u, i) => [u.id, i <= best.i ? 0 : 1])) : null;
 }
+const nearestFoe = (us, side, l) => { let d = Infinity;for (const x of us) if (x.side !== side && !x.warp && !x.out && !x.dead && !C.craftUnit(x)) for (const u of l) d = Math.min(d, hyp(x.pos[0] - u.pos[0], x.pos[2] - u.pos[2]));return d; };
 const foeDrift = (us, side, t) => { const l = us.filter(x => x.side !== side && x.group === t.group && !x.warp && !x.out);return l.length ? scale(l.reduce((n, x) => add(n, x.velocity || [0, 0, 0]), [0, 0, 0]), 1 / l.length) : [0, 0, 0]; };
 // Whether a group on its way to t is to come at it from two sides: where that is judged to leave it better off than coming on together (C.fleetGroupPick, by more than C.FIGHT_JUDGE.tie). Asked every FIGHT_JUDGE.everyS on the way in, not once the halves would have no room to draw apart.
 function pincerFor(w, tf, list, t, us, ac, e, h) {
- const key = t.group + '|' + list.map(u => u.id).join(), P = tf.pincer?.key === key ? tf.pincer : null, reach = Math.max(...list.map(u => C.fleetReach(u.p)), C.fleetReach(asSeen(w, list[0].side, t, list).p));if (P && (h < reach * 1.1 || w.time - P.at < C.FIGHT_JUDGE.everyS)) return P;/* once in reach it goes through with it */if (!P) tf.pincer = null;if (list.length < 2 || !P && tf.pinAt?.key === key && w.time - tf.pinAt.at < C.FIGHT_JUDGE.everyS) return null;tf.pinAt = {key, at: w.time};
+ if (list.length < 2) return tf.pincer = null;
+ const key = t.group + '|' + list.map(u => u.id).join(), P = tf.pincer?.key === key ? tf.pincer : null, reach = Math.max(...list.map(u => C.fleetReach(u.p)), C.fleetReach(asSeen(w, list[0].side, t, list).p));if (P && (h < reach * 1.1 || w.time - P.at < C.FIGHT_JUDGE.everyS)) return P;/* once in reach it goes through with it */if (!P) tf.pincer = null;if (!P && tf.pinAt?.key === key && w.time - tf.pinAt.at < C.FIGHT_JUDGE.everyS) return null;tf.pinAt = {key, at: w.time};
  const half = P?.half || pincerHalves(list, u => (u.pos[0] - ac[0]) * -e[2] + (u.pos[2] - ac[2]) * e[0]);if (!half) return null;
  const side = list[0].side, V = fightView(w, side, us), q = asSeen(w, side, t, list), ids = new Set(list.map(u => u.id)), wing = Object.fromEntries(list.map(u => [u.id, half[u.id] ? PINCER.angle : -PINCER.angle])), foes = V.foes.some(x => x.id === t.id) ? V.foes : [...V.foes, q], o = {allies: V.own.filter(x => !ids.has(x.id)), mark: foeMid(w, V.foes, t) || ac, damage: V.damage};
  const one = C.fleetGroupPick(list, foes, o), two = C.fleetGroupPick(list, foes, {...o, wing, axis: P?.e || e});if (P) { P.at = w.time;if (two) P.d = two.d;return P; }if (!two || h - two.d < two.d * PINCER.room || one && !(two.s > one.s + C.FIGHT_JUDGE.tie)) return null;
  blog(w, list[0].sys, `${w.groups.get(list[0].group)?.name || ''}：二手に分かれて挟みにかかる`, list[0]);return tf.pincer = {key, half, wing, d: two.d, at: w.time, e: [...e], there: [false, false]};
 }
-function pincerStep(tf, list, ac, ve/* the enemy's mean velocity */, sd, st, cap, acc, drag, dt) {
+function pincerStep(tf, list, ac, ve/* the enemy's mean velocity */, meet/* how near the nearest enemy is to ships of ours */, sd, st, cap, acc, drag, dt) {
  const P = tf.pincer, c = scale(list.reduce((n, u) => add(n, u.pos), [0, 0, 0]), 1 / list.length);
  const E = P.e, side = [-E[2], 0, E[0]], halt = 1 / Math.max(1e-3, drag), L = [0, 1].map(k => { const l = list.filter(u => P.half[u.id] === k), m = scale(l.reduce((n, u) => add(n, u.pos), [0, 0, 0]), 1 / l.length), f = (k ? 1 : -1) * PINCER.angle, d = [E[0] * Math.cos(f) + side[0] * Math.sin(f), 0, E[2] * Math.cos(f) + side[2] * Math.sin(f)], r = l.reduce((n, u) => n + hyp(u.pos[0] - ac[0], u.pos[2] - ac[2]), 0) / l.length, off = Math.abs(angle(Math.atan2(m[2] - ac[2], m[0] - ac[0]) - Math.atan2(E[2], E[0]))), T = Math.min(halt, Math.max(0, r - st) / Math.max(50, cap)), at = [ac[0] + ve[0] * T, clamp(ac[1], -15000, 15000), ac[2] + ve[2] * T]/* where the enemy will be by then */, G = add(at, scale(d, Math.min(st, Math.max(r, st * .6)))), way = sub(G, m), left = hyp(way[0], way[2]);
-  P.there[k] = r <= sd * (P.there[k] ? TF.band : 1) + 60 && off >= PINCER.angle - (P.there[k] ? .35 : .12) || left <= PINCER.done;const u = left > 1 ? scale(way, 1 / left) : [0, 0, 0], v = Math.max(0, l.reduce((n, x) => n + dot(x.velocity || [0, 0, 0], u), 0) / l.length);return {l, m, d, G, left, u, v, turn: f}; }), most = Math.max(...L.map((x, k) => P.there[k] ? 0 : x.left), 1);
+  P.there[k] = r <= sd * (P.there[k] ? TF.band : 1) + 60 && off >= PINCER.angle - (P.there[k] ? .35 : .12) || left <= PINCER.done || meet(l) <= sd * PINCER.meet;const u = left > 1 ? scale(way, 1 / left) : [0, 0, 0], v = Math.max(0, l.reduce((n, x) => n + dot(x.velocity || [0, 0, 0], u), 0) / l.length);return {l, m, d, G, left, u, v, turn: f}; }), most = Math.max(...L.map((x, k) => P.there[k] ? 0 : x.left), 1);
  L.forEach((x, k) => { x.there = P.there[k];x.speed = x.there ? 0 : Math.min(x.v + acc * dt * 4, cap * clamp(x.left / most, .3, 1), Math.sqrt(2 * acc * x.left), C.slowingSpeed(x.v, drag, x.left, dt)); });
  return P.now = {L, c, half: P.half, closing: !P.there[0] || !P.there[1]};
 }
@@ -29925,7 +29930,7 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
    else if (!follows && (hs <= sd + 60 || h < st)) { const near = hs <= sd + 60;let bx = 0, bz = 0, n = 0;for (const u of m) { if (broken.has(u.id) || away.has(u.id)) continue;const q = add(tf.ref, frameVec(hdgVec(tf.hdg), tfLocal(tf, u.id))), v = u.velocity || [0, 0, 0], way = hyp(v[0], v[2]) / Math.max(1, 2 * acc * .7 * brakeK);bx += u.pos[0] + v[0] * way - q[0];bz += u.pos[2] + v[2] * way - q[2];n++; }
     // In reach they stand where they are to fight, and their stations come all the way to them: a flagship 1.3 km beside its station turned off its bearing to get there, its engines taking half the power of its guns, and crept in to 1.7 km. Short of it, out along the line only.
     if (n) { bx /= n;bz /= n;const back = Math.min(st - h, (bx * dx + bz * dz) / h);if (near) tf.ref = add(tf.ref, [bx, 0, bz]);else if (back > 0) tf.ref = add(tf.ref, [dx / h * back, 0, dz / h * back]); } }
-   if (two) { pincer = pincerStep(tf, line, ac, foeDrift(us, g.side, t), sd, st, vSus * TF.margin, acc * .7 * (mute ? 1 : brakeK), line.reduce((n, u) => n + C.massDragRate(u) / line.length, 0), dt);
+   if (two) { pincer = pincerStep(tf, line, ac, foeDrift(us, g.side, t), l => nearestFoe(us, g.side, l), sd, st, vSus * TF.margin, acc * .7 * (mute ? 1 : brakeK), line.reduce((n, u) => n + C.massDragRate(u) / line.length, 0), dt);
     goal = null;tf.vel = [0, 0, 0];tf.closing = pincer.closing;tf.ref = sub(pincer.c, frameVec(hdgVec(tf.hdg), cen)); }
   } else if (o.type === 'move' && o.point) { t = null; goal = [...o.point]; hFinal = o.dir ? Math.atan2(o.dir[2], o.dir[0]) : Math.atan2(o.point[2] - tf.ref[2], o.point[0] - tf.ref[0]); if (o.inbound && len(sub(o.point, tf.ref)) < RULES.inboundDone) g.inbound = null; }
   else if (o.type === 'escort' && byId.get(o.target) && alive(byId.get(o.target))) {
@@ -32764,7 +32769,7 @@ function aiStrategic(w, side) {
  // Break off a battle lost locally; otherwise join or reinforce battles where our ships fight.
  for (const [k, f] of A.fights || []) if (!w.battles.has(k)) A.fights.delete(k);
  for (const [sys] of w.battles) { if (!sidePresent(w, side, sys)) continue; const us = systemUnits(w, sys), ours = us.filter(u => u.side === side && fighting(u)).reduce((n, u) => n + fightStrength(u), 0), theirs = seenStrength(w, side, us, true);
-  const there = mine.concat(raiders).filter(g => g.sys === sys && !g.spool && !g.transit && !(g.dry?.sys === sys)/* 2026-12-28 on its way out already */ && !(g.waitJump && (g.dockWait || g.craftWait || g.sidestep))/* Q-5 (Opus review of J12-b): one whose jump order is put off (its craft, docking ships, a side-step) is already leaving: not ordered, announced or counted as a flight again. A group only held back to arrive together with others (bodyJump, orderCtgJump) can still be ordered to retreat, as before (review 2026-12-09) */);
+  const there = mine.concat(raiders).filter(g => g.sys === sys && !g.spool && !g.transit && !(!w.siege && groupDry(w, g))/* 2026-12-28 it goes by itself (dryResponse) */ && !(g.waitJump && (g.dockWait || g.craftWait || g.sidestep))/* Q-5 (Opus review of J12-b): one whose jump order is put off (its craft, docking ships, a side-step) is already leaving: not ordered, announced or counted as a flight again. A group only held back to arrive together with others (bodyJump, orderCtgJump) can still be ordered to retreat, as before (review 2026-12-09) */);
   if (!own) { if (ours < theirs * strat.retreat && theirs > 0) { const safe = safeSystem(w, side, sys); if (safe != null) for (const g of there) { orderJump(w, g.id, safe); event(w, `${g.name} が撤退を開始`, {side}); } continue; } }
   else {
    let f = A.fights.get(sys);if (!f) A.fights.set(sys, f = {t0: w.time, s0: ours});
