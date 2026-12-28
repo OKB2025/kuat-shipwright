@@ -14794,6 +14794,7 @@ Object.assign(root.KS_EN.terms,{
  "惑星": "Planet",
  "降下地点": "Landing site",
  "乱数で決める": "By the seed",
+ "巨木の森": "Giant Forests",
  "{0}（平地）": "{0} (plain)",
  "{0}（丘陵）": "{0} (hills)",
  "指定しない（演習場）": "None (training ground)",

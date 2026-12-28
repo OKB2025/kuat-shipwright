@@ -18,7 +18,7 @@ test('every world of the galaxy map with ground has a map, and its countries hav
 
 test('planets told of as desert, ice, forest, swamp, lava, city are that', () => {
  const main = k => Object.entries(of(k).share).filter(([z]) => z !== 'sea').sort((a, b) => b[1] - a[1])[0][0];
- for (const [k, z] of [['tatooine', 'desert'], ['jakku', 'desert'], ['hoth', 'ice'], ['csilla', 'ice'], ['endor', 'forest'], ['kashyyyk', 'forest'], ['dagobah', 'swamp'], ['mustafar', 'lava'], ['yavin', 'jungle'], ['felucia', 'fungus'], ['christophsis', 'crystal'], ['umbara', 'gloom'], ['crait', 'salt'], ['geonosis', 'rock'], ['coruscant', 'city']]) assert.equal(main(k), z, k);
+ for (const [k, z] of [['tatooine', 'desert'], ['jakku', 'desert'], ['hoth', 'ice'], ['csilla', 'ice'], ['endor', 'giant'], ['kashyyyk', 'giant'], ['takodana', 'forest'], ['dagobah', 'swamp'], ['mustafar', 'lava'], ['yavin', 'jungle'], ['felucia', 'fungus'], ['christophsis', 'crystal'], ['umbara', 'gloom'], ['crait', 'salt'], ['geonosis', 'rock'], ['coruscant', 'city']]) assert.equal(main(k), z, k);
  for (const k of ['scarif', 'moncala']) assert.ok(of(k).share.sea > .9, k);for (const k of ['tatooine', 'jakku', 'geonosis']) assert.equal(of(k).share.sea, 0, k);
 });
 
@@ -71,6 +71,22 @@ test('a forest is trees as far as one sees, on the field and round it, with room
  for (const [k, key] of [['tatooine', 'desert'], ['hoth', 'mount']]) { const Q = planet(k), w = World.of(Q);assert.equal(X.landOf(w, S.at).woods, false, k); }
  const t2 = X.landWith(S, () => X.landTile(P.kind, 1, Math.floor(u / 1024), Math.floor(v / 1024), null));assert.ok(t2.wooded && t2.D.length === (33 * 33 + 4 * 33));assert.equal(X.landTile(2, 1, 3, 3, null).D, null, 'the land by kind has none');
  for (const T of Object.values(X.TREES)) for (const k of ['near', 'simple']) { const V = X.treeMesh(T[k]);assert.equal(V.length % 21, 0);assert.ok(V.length / 21 <= (k === 'simple' ? 26 : 70), 'light ones'); }
+});
+
+test('among giant trees the broad vehicles have to go round the dense stands, and one sees less far; nowhere else', () => {
+ const lie = 'flat', on = (key, biome) => { const P = planet(key), W = World.of(P), s = World.sites(W).find(q => q.key === biome), q = X.landSite(W, s.n, P.radius, World.terrainFor(biome, lie), {plain: true}), S = q.S, [u, v] = q.uv;S.clear = [{u, v: v + 820, w: 3200, d: 440}];
+  const land = {at: (x, y) => X.landWith(S, () => { const h = X.landAt(P.kind, u + x - 1500, v + y - 1000, 3.2), w = Math.abs(X.landAt.river) < 1.4 ? Math.max(0, X.landAt.water) : 0;return [h, w > h ? w : null]; }), cover: (x, y) => X.woodsAt(S, u + x - 1500, v + y - 1000) > .5 ? 1 : 0, stand: (x, y) => X.groveAt(S, u + x - 1500, v + y - 1000)};
+  return {S, m: G.createBattle(G.clashConfig('republic', 'empire', {seed: 3, kind: P.kind, land, ground: G.whereOf(P, s), guard: .5})).map}; };
+ const {S, m} = on('endor', 'giant'), cells = m.gap.length, tight = m.gap.filter(x => x < 13).length / cells, narrow = m.gap.filter(x => x < 10).length;assert.ok(tight > .05 && tight < .35, 'dense stands: ' + tight);assert.equal(narrow, 0, 'a tank, a speeder and men get through everywhere');assert.ok(m.woodM > 50);
+ for (const o of m.objectives) assert.equal(m.gap[Math.floor(o.pos[1] / 50) * 60 + Math.floor(o.pos[0] / 50)], 99, 'an objective lies free');
+ const wet = m.deep.filter(x => x > .1);assert.ok(wet.length / cells > .01 && wet.length / cells < .3, 'brooks');assert.ok(Math.max(...wet) < 6);assert.ok(X.GROVES.giant.gap[1] < X.GROVES.giant.gap[0]);
+ assert.equal(on('naboo', 'forest').m.gap, undefined, 'the trees of other forests are pushed over');assert.ok(S.groves && S.brooks);
+ for (const name of ['giant', 'pine', 'broad', 'thin', 'fern', 'bush', 'log', 'stone']) for (const l of [0, 1, 2, 3]) { const V = X.groveMeshes.make(name, l);assert.equal(V.length % 27, 0, name);assert.ok(V.every(Number.isFinite), name + l);assert.ok(V.length / 27 < [80, 150, 720, 60][l] || l !== 3 && !['giant', 'pine', 'broad', 'thin'].includes(name), `${name} ${l}: ${V.length / 27} triangles`); }
+});
+
+test('the planet a moon goes round stands in its sky, over a battle on the ground too', () => {
+ for (const [k, kind] of [['endor', 3], ['yavin', 3], ['ajankloss', 3], ['rishi', 2]]) assert.equal(R.sceneParent(k)?.kind, kind, k);for (const k of ['naboo', 'coruscant', 'bespin', null]) assert.equal(R.sceneParent(k), null, String(k));
+ const s = R.sceneForKey('endor', 6e6);assert.deepEqual(plain(s.parentDir), plain(R.sceneParent('endor').dir), 'where the space battle has it');assert.ok(app.includes('parent: groundParent(') && app.includes('{bodies:gs.parent}'));assert.ok(gfx.includes('for (const q of ground.bodies || []) this.drawPlanet('));
 });
 
 test('a landing in the fleet battle is fought in a country of the planet it is on, a siege always in the same', () => {
