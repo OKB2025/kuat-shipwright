@@ -2529,9 +2529,9 @@ function loadLayout(){
  Object.assign(load,{w,h,gap});el.style.setProperty('--ls-w',w+'px');el.style.setProperty('--ls-h',h+'px');el.style.setProperty('--ls-gap',gap+'px');
 }
 function loadTip(){const t=$('#lsTip');if(!t)return;load.tip=(load.tip+1)%LOAD_TIPS.length;t.textContent='ヒント：'+LOAD_TIPS[load.tip];}
-function loadFrame(it){const f=document.createElement('div');f.className='ls-frame';const img=new Image();img.alt='';img.decoding='async';img.src=it.src;f.append(img);const c=document.createElement('span');c.className='ls-cap';c.textContent=it.cap;f.append(c);return f;}
+function loadFrame(it){const f=document.createElement('div');f.className='ls-frame';let img;if(it.cv){/* 2026-12-28 a painted still is shown as it was painted; turning six of them into JPEG text held the page for 0.7 s before every first wait */img=document.createElement('canvas');img.width=it.cv.width;img.height=it.cv.height;img.getContext('2d').drawImage(it.cv,0,0);}else{img=new Image();img.alt='';img.decoding='async';img.src=it.src;}f.append(img);const c=document.createElement('span');c.className='ls-cap';c.textContent=it.cap;f.append(c);return f;}
 function loadFill(){
- const own=shots.list.map(s=>({src:s.u,cap:s.c})),painted=paintedStills().slice();for(let i=painted.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[painted[i],painted[j]]=[painted[j],painted[i]];}
+ const own=shots.list.map(s=>({src:s.u,cap:s.c})),painted=own.length>=4?[]:paintedStills().slice();for(let i=painted.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[painted[i],painted[j]]=[painted[j],painted[i]];}
  load.pool=own.length>=4?own:own.concat(painted);load.n=0;
  const strip=$('#lsStrip');strip.innerHTML='';for(let i=0;i<7;i++)strip.append(loadFrame(load.pool[load.n++%load.pool.length]));loadPlace(false);
 }
@@ -2572,7 +2572,7 @@ function shotTick(now){
 // group, a battle, the sector map and a hull plan, painted once per visit.
 function paintedStills(){
  if(shots.painted)return shots.painted;const out=[];let seed=(Date.now()%100000)+7;const R=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
- const mk=(fn,cap)=>{try{const c=document.createElement('canvas');c.width=480;c.height=270;const g=localCanvas(c.getContext('2d'));fn(g,480,270,R);out.push({src:c.toDataURL('image/jpeg',.82),cap});}catch(e){}};
+ const mk=(fn,cap)=>{try{const c=document.createElement('canvas');c.width=480;c.height=270;const g=localCanvas(c.getContext('2d'));fn(g,480,270,R);out.push({cv:c,cap});}catch(e){}};
  mk(paintOrbit,'記録 · クワット軌道');mk(paintHyper,'記録 · ハイパースペース');mk(paintFleet,'記録 · 第1合同任務群');mk(paintBattle,'記録 · 交戦');mk(paintMap,'作戦図 · クワット宙域');mk(paintPlan,'設計局 · 船体図');
  shots.painted=out;return out;
 }
