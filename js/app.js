@@ -2666,7 +2666,7 @@ function loop(now=performance.now()) {
         if(meshStore.glow&&view.glowKey!==(ship.engineGlow||'')){view.glowKey=ship.engineGlow||'';view.setGlow(meshStore.glow,C.engineGlowRGB(ship.engineGlow));}
         dirty.draw=false;/* the picture itself may ask for the next one (districts still to be made) */let drawn=false;if(dshelf.next)dsThumbStep();/* 2026-12-28 the shelf's picture, under this one */try{drawn=view.draw({mode: st.view, clip: null, paint:ship.paint,lights:C.hullLights(ship),engineGlow:ship.engineGlow,hullLength:ship.hull.L,reference:ship.reference, hidden: liveHidden(), meshScale: liveScale(),districts:meshStore.districts||null,districtsHold:!!meshStore.districts&&!!liveScale(),...(titleCam.base?{holo:{t:now/1000,still:titleStill()},noStars:true,mode:'solid'}:null)/* 2026-12-28 the menu's ship is a hologram */,...(typeof motionDraw==='function'?motionDraw():null)});}finally{if(drawn===false)dirty.draw=true;}
         if(drawn!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
-        dsGizmo();/* 2026-12-28 */
+        dsGizmo();shpDraw();/* 2026-12-28 */
       }
     } catch (e) { renderingFailed(e); }
   }
@@ -2698,6 +2698,7 @@ function selectInitialHull(){const p=C.primaryHullPart?.(ship);if(!p)return fals
 // paste of an older clipboard (save-format review 2026-12-05).
 function consolidationNotice(c) { const names = {aux: '補助反応炉→反応炉', pump: '反応物供給設備→ハイパーマター貯蔵庫', localShield: '局所シールド発生器→シールド発生器', targetComputer: '照準コンピューター→制御システム区画', navComputer: '航法コンピューター→制御システム区画', service: '航空整備・補給区画→格納庫', scanner: '指向性通信・走査アレイ（廃止）', pods: '艦橋ポッド（廃止）', lifeSupport: '生命維持装置→廃止部品（居住区画と座席に含まれます。行動日数は貯蔵区画の乗員物資で決まります）', laserGas: 'レーザーガス供給装置→廃止部品（レーザーガスは区画割で貯蔵区画に積みます）'/* 2026-12-08 #82 */, maneuver: '姿勢制御スラスター→廃止部品（構造物の面にスラスターを置いてください）'/* 2026-12-08 #81 */, ejectSeat: '射出座席・脱出装置→廃止部品（座席に含まれます）', bridges: '艦橋（小型・塔型・大型司令塔）→構造物＋指揮所', bridgesDropped: '変換できない艦橋（削除）'/* 2026-12-09 #88 */, integratedBridge: '大型統合艦橋→同じ形の構造物（中は指揮区画）'/* 2026-12-24 #209 */, inertial: '慣性制御装置→廃止部品', integrity: '構造維持装置→廃止部品', unknown: 'この版にない部品→廃止部品', unknownDropped: 'この版にない部品（ID が不正のため削除）', reactorRoom: '箱型の反応炉→箱に内接するカプセル型（体積が減るぶん出力も減ります）', hypermatterTank: '円筒・箱型のハイパーマター貯蔵庫→同じ容積のカプセル型（形が変わるためはみ出しと干渉を確認）', tankCompression: '上限を超える圧縮率→上限の圧縮率'/* 2026-12-08 #90 */, zoneEmpty: '空き区画（箱）→削除（区画割の空き区画と同じで働きがないため）'/* 2026-12-10 */, zoneCrew: '乗員区画の箱→削除（乗員は甲板の空きへ自動で割り当てます）', zoneHeat: '熱変換区画の箱→削除（熱変換は甲板の空きへ自動で割り当てます）'/* 2026-12-16 #135 */}; const list = Object.entries(c||{}).filter(([k, n]) => Object.hasOwn(names, k) && Number.isFinite(n))/* only the notes made on load, and only as numbers: this text goes to the page (save-format review 2026-12-06) */.map(([k, n]) => `${T(names[k])} ${Math.round(n)}`).join('、')/* 2026-12-08 each name is translated here: the notice's translation takes the list as one piece and does not read into it */; return `部品の整理（2026-12-05）に合わせて置き換えました：${list}。反応炉の出力は新しい出力密度（標準 1 m³ あたり 1.22e18 W）で計算します。生命維持装置・レーザーガス・制御システム区画・姿勢制御が足りない場合は警告を確認してください`; }
 function setShip(s, opts) {
+  if(ship&&typeof shpSettle==='function')shpSettle();
   if(typeof designUIEditApply==='function')designUIEditApply({close:true});
   C.ensurePrimaryHull?.(s,{newDesign:opts?.newDesign===true});
   if(fleet.mode!=='design')fleetSetMode('design');
@@ -2769,6 +2770,7 @@ function syncOwnedParts(){
   return true;
 }
 function mutate(label, fn, what, opts) {
+  if(typeof shpSettle==='function')shpSettle();
   const before = snap();
   let res;
   try { res = fn();if(typeof applyPlacementRepeat==='function')applyPlacementRepeat(before);if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit()&&what&&what!=='all')what='all'/* regression review 2026-12-16: a box the snap moved needs the whole preview redrawn */;if(typeof syncOwnedParts==='function'&&syncOwnedParts()&&snap()===before&&res==null)res='局点シールド発生器は ISD-72x に付いています。ISD-72x を動かすと一緒に動きます';/* 2026-12-04 the ISD-72x's own local field generator comes, moves and goes with its dome */ } catch (e) { if(st.repeatRollback===before){C.patchShip(ship,C.deserialize(JSON.parse(before),{deferPlacementGeometry:true}));ship._client=true;st.repeatRollback=null;st.sel=null;}console.error(e); sndUI('ui_error'); toast(esc(e.message||'操作できませんでした')); return false; }
@@ -2793,8 +2795,8 @@ function endDrag() {
   const resolution=meshStore.pendingPlacementResolution;meshStore.pendingPlacementResolution=null;if(resolution)onEnginePlacementResolution(resolution);
   kickEngine();
 }
-function undo() { if(typeof designUIEditSession==='function'&&designUIEditSession()){endDrag();if(undoStack.length<=designUIEditSession().undo.length)return;} if (!undoStack.length) return; redoStack.push(snap()); lastOp = '元に戻す'; restore(undoStack.pop()); }
-function redo() { if (!redoStack.length) return; undoStack.push(snap()); lastOp = 'やり直し'; restore(redoStack.pop()); }
+function undo() { if(typeof shpSettle==='function')shpSettle();if(typeof designUIEditSession==='function'&&designUIEditSession()){endDrag();if(undoStack.length<=designUIEditSession().undo.length)return;} if (!undoStack.length) return; redoStack.push(snap()); lastOp = '元に戻す'; restore(undoStack.pop()); }
+function redo() { if(typeof shpSettle==='function')shpSettle();if (!redoStack.length) return; undoStack.push(snap()); lastOp = 'やり直し'; restore(redoStack.pop()); }
 function updateUndo() { const session=typeof designUIEditSession==='function'?designUIEditSession():null;$('#btnUndo').disabled = !undoStack.length||!!session&&undoStack.length<=session.undo.length; $('#btnRedo').disabled = !redoStack.length; }
 function updateName() { const el = $('#shipName'); el.textContent = ship.name; el.setAttribute('aria-label', T('艦名と設計図')); }
 // Performance figures arrive from the engine after each edit settles.
@@ -3276,6 +3278,7 @@ function onTap(px, py, add, pointerType) {
   if(fleet.mode!=='design'){fleetTap(px,py);return;}
   if(!view)return;
   if(typeof motionTap==='function'&&motionTap(px,py))return;/* 2026-12-24 a movement on show ends; or a part is chosen for a joint */
+  if(typeof shpTap==='function'&&shpTap(px,py,!!add))return;/* 2026-12-28 a face, an edge or a corner of the part whose editor is open */
   if(designUIInspectMode()){const one=!add&&st.editTool!=='multi';designUIInspectTap(pick(px,py,{parts:true,fits:true,plates:one&&(!designUI.drawer||designUI.layout==='list')?true:one&&designUI.layout==='zones'?'cuts':false}/* #205: an open window stays open under a tap on the armor; the window 区画割 takes the armored partitions */),!!add);return;}
   if(veTap(px,py,add))return;
   const t = tool();
@@ -4354,7 +4357,7 @@ let saveT = 0, draftHeld = false;/* the campaign's design lessons use the drawin
 // (save-format review 2026-11-27: the key changed with the record alone, and a request made before them was refused).
 function draftDesignKey(data){const{structuralMaterial,armoredMaterial/* 2026-11-28 (regression review) the closed-door record arrives with the Worker's figures, as the structures' material does: it is not part of the design's identity */,...rest}=data||{};return 'draft-'+fleetHash(JSON.stringify(rest));}
 let autosavedRecordKey=null,autosavedSupportsKey=null/* 2026-12-26 the engine supports' volumes in that record */,autosavedArmoredKey=null;
-function autosave() { clearTimeout(saveT); saveT = setTimeout(() => { if (!ship || typeof draftHeld !== 'undefined' && draftHeld) return;const session=typeof designUIEditSession==='function'?designUIEditSession():null; const draft=snap(true);autosavedRecordKey=/"structuralMaterial":\{"v":\d+,"key":"([^"]+)"/.exec(draft)?.[1]||null;autosavedSupportsKey=/"structuralMaterial":\{"v":\d+,"key":"[^"]+","steps":\[[^\]]*\],"supports":\{"key":"([^"]+)"/.exec(draft)?.[1]||null;autosavedArmoredKey=/"armoredMaterial":\{"v":\d+,"key":"([^"]+)"/.exec(draft)?.[1]||null/* the record the draft really holds: one saved before the Worker's figures (designUISavedDesign's plain copy) has none (regression check 2026-11-27) */; LS.set('yard.draft3', draft); LS.set('yard.draft3.meta', JSON.stringify({name: session?.design.name||ship.name, L: session?.length??autosaveShipLength(), savedAt: Date.now()})); }, 1200); }
+function autosave() { clearTimeout(saveT); saveT = setTimeout(() => { if (typeof shp !== 'undefined' && shp.drag) { autosave(); return; }/* not a shape that is still being pulled */ if (!ship || typeof draftHeld !== 'undefined' && draftHeld) return;const session=typeof designUIEditSession==='function'?designUIEditSession():null; const draft=snap(true);autosavedRecordKey=/"structuralMaterial":\{"v":\d+,"key":"([^"]+)"/.exec(draft)?.[1]||null;autosavedSupportsKey=/"structuralMaterial":\{"v":\d+,"key":"[^"]+","steps":\[[^\]]*\],"supports":\{"key":"([^"]+)"/.exec(draft)?.[1]||null;autosavedArmoredKey=/"armoredMaterial":\{"v":\d+,"key":"([^"]+)"/.exec(draft)?.[1]||null/* the record the draft really holds: one saved before the Worker's figures (designUISavedDesign's plain copy) has none (regression check 2026-11-27) */; LS.set('yard.draft3', draft); LS.set('yard.draft3.meta', JSON.stringify({name: session?.design.name||ship.name, L: session?.length??autosaveShipLength(), savedAt: Date.now()})); }, 1200); }
 async function pack(obj) {
   const json = JSON.stringify(obj);
   if (typeof CompressionStream === 'function') {
@@ -4536,6 +4539,7 @@ async function completePendingSave() {
   return true;
 }
 async function saveCurrent() {
+  if(typeof shpSettle==='function')shpSettle();
   if(typeof designUIEditDirty==='function'&&designUIEditDirty()){toast('編集画面を閉じるか、取消してから保存してください');return;}
   if (!ship || savingCurrent) return;
   savingCurrent = true;
@@ -4888,6 +4892,7 @@ function attachControls(canvas) {
   let mode = null, start = null, last = null, pinch = null, moved = false;
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => {
+    if(typeof shpHand==='function'&&shpHand(e,'down'))return;/* 2026-12-28 a click sets down what a key took hold of */
     cancelQueuedHover();previewInput(true);
     canvas.setPointerCapture(e.pointerId);
     ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
@@ -4903,16 +4908,18 @@ function attachControls(canvas) {
       if(mode === 'pending' && !designUIInspectMode() && veDragStart(e.clientX,e.clientY,start.add)) mode='verts';
       else if(mode === 'pending' && !designUIInspectMode() && cutterDragStart(e.clientX,e.clientY)) mode='cutter';
       else if(mode === 'pending' && e.button === 0 && zoneDragStart(e.clientX,e.clientY)) mode='zone';
+      else if(mode === 'pending' && e.button === 0 && typeof shpDragStart==='function' && shpDragStart(e.clientX,e.clientY)) mode='shapePending';/* 2026-12-28 */
       else if(mode === 'pending' && e.button === 0 && dragItemStart(e.clientX,e.clientY)) mode='itemPending';
       if (e.pointerType !== 'mouse') onHover(e.clientX, e.clientY);
     } else if (ptrs.size === 2) {
-      cutterDragEnd(false);if(mode === 'zone')zoneDragEnd(true);/* 2026-12-05 a second finger ends the partition drag, as a cancel */if(mode === 'verts')veDragEnd(true);if(mode === 'item' || mode === 'itemPending')dragItemEnd(true);
+      cutterDragEnd(false);if(mode === 'zone')zoneDragEnd(true);/* 2026-12-05 a second finger ends the partition drag, as a cancel */if(mode === 'verts')veDragEnd(true);if(mode === 'item' || mode === 'itemPending')dragItemEnd(true);if(mode === 'shape' || mode === 'shapePending')shpDragEnd(true);
       const [a, b] = [...ptrs.values()];
       pinch = {d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2};
       mode = 'pinch'; clearHover();
     }
   });
   canvas.addEventListener('pointermove', e => {
+    if(typeof shpHand==='function'&&!ptrs.size&&shpHand(e,'move'))return;
     if (!ptrs.has(e.pointerId)) { if (e.pointerType === 'mouse') onHover(e.clientX, e.clientY); return; }
     previewInput(true);
     ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
@@ -4928,6 +4935,8 @@ function attachControls(canvas) {
     if(mode === 'zone'){zoneDragMove(e.clientX,e.clientY);last={x:e.clientX,y:e.clientY};moved=true;return;}
     if(mode === 'verts'){veDragMove(e.clientX,e.clientY);last={x:e.clientX,y:e.clientY};moved=true;return;}
     if(mode === 'itemPending' && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 7){mode='item';moved=true;clearHover();}
+    if(mode === 'shapePending' && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 7){mode='shape';moved=true;clearHover();}
+    if(mode === 'shape'){if(shp.drag)shp.drag.free=e.ctrlKey||e.metaKey;shpDragMove(e.clientX,e.clientY);last={x:e.clientX,y:e.clientY};return;}
     if(mode === 'item'){dragItemMove(e.clientX,e.clientY);last={x:e.clientX,y:e.clientY};return;}
     if ((mode === 'pending' || mode === 'trialPending') && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 7) { mode = 'rotate'; moved = true; clearHover(); }
     if (mode === 'rotate') {
@@ -4943,6 +4952,8 @@ function attachControls(canvas) {
     if(mode === 'zone')zoneDragEnd(false);
     if(mode === 'verts')veDragEnd(false);
     if(mode === 'item')dragItemEnd(false);
+    if(mode === 'shape')shpDragEnd(false);
+    if(mode === 'shapePending'){shp.drag=null;if(ptrs.size === 0)onTap(e.clientX, e.clientY, false, e.pointerType);}
     if(mode === 'itemPending'){itemDrag=null;if(ptrs.size === 0)onTap(e.clientX, e.clientY, false, e.pointerType);}
     if (mode === 'pending' && ptrs.size === 0 && !moved && performance.now() - start.t < 900) onTap(e.clientX, e.clientY, start.add, e.pointerType);
     // v23 Shift + click (no drag) adds to or removes from the selection; Shift + drag still pans.
@@ -4952,7 +4963,7 @@ function attachControls(canvas) {
     else if (ptrs.size === 1) { const p = [...ptrs.values()][0]; last = {x: p.x, y: p.y}; mode = 'rotate'; moved = true; }
   };
   canvas.addEventListener('pointerup', end);
-  canvas.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); if(mode==='cutter')cutterDragEnd(true); if(mode==='zone')zoneDragEnd(true); if(mode==='verts')veDragEnd(true); if(mode==='item'||mode==='itemPending')dragItemEnd(true); if (!ptrs.size) {mode = null;previewInput(false);} });
+  canvas.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); if(mode==='cutter')cutterDragEnd(true); if(mode==='zone')zoneDragEnd(true); if(mode==='verts')veDragEnd(true); if(mode==='item'||mode==='itemPending')dragItemEnd(true); if(mode==='shape'||mode==='shapePending')shpDragEnd(true); if (!ptrs.size) {mode = null;previewInput(false);} });
   canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !ptrs.size) clearHover(); });
   canvas.addEventListener('wheel', e => { cancelQueuedHover();previewInput(); e.preventDefault(); view.cam.r = Math.max(trialZoomMin(), Math.min(trialZoomMax(), view.cam.r * (1 + Math.sign(e.deltaY) * Math.min(0.25, Math.abs(e.deltaY) * 0.0015)))); requestDraw(); }, {passive: false});
   function pan(dx, dy) {
@@ -5398,6 +5409,7 @@ function bind() {
     if (shot.on && (e.key === 'Escape' || e.code === 'KeyH')) { e.preventDefault(); shotSet(false); return; }
     if (e.target.matches('input, textarea, select') || e.target.closest?.('#shotBar')) return;
     if (!mod && !e.altKey && e.code === 'KeyH' && !document.body.classList.contains('title-open')) { e.preventDefault(); shotSet(true); return; }
+    if(typeof shpKey==='function'&&shpKey(e))return;/* 2026-12-28 */
     if(designUIInspectMode()&&!(typeof dsItem==='function'&&dsItem())&&((mod&&['d','g','x','v'].includes(e.key.toLowerCase()))||['Delete','Backspace'].includes(e.key))){e.preventDefault();designUIOpen('edit');return;}
     if(!mod&&!e.altKey&&e.code==='KeyO'&&ship?.parts.some(C.isFoil)&&!document.body.classList.contains('title-open')){e.preventDefault();if(e.repeat)return;foilPreview(st.foilView!=='stow');renderPanel();return;}
     if (st.tab === 'edit' && ship) {   // v23 編集: Ctrl+G group, Ctrl+Shift+G ungroup, Ctrl+A all, Ctrl+D duplicate, Ctrl+C/X/V, Delete, Esc
@@ -5436,7 +5448,7 @@ const designUI={space:'exterior',category:'structure',drawer:false,details:false
 const DESIGN_MODE_NAMES={horizontal:'水平配置',vertical:'垂直配置',surface:'面配置',clip:'構造物範囲での切り取り','preserve-volume':'容積を保って配置',direct:'通常配置'};
 function designUIEditSession(){const q=designUI.editSession;return q?.source===ship?q:null;}
 function designUIEditDirty(){const q=designUIEditSession();return !!q&&snap()!==q.before;}
-function designUISavedDesign(){const q=designUIEditSession();if(q)return structuredClone(q.design);if(typeof S!=='undefined'&&!S||C.placementDraftStatus?.(ship)?.ready===false||typeof eng!=='undefined'&&(eng.adoptedGen<eng.gen||eng.statsGen<eng.gen))return JSON.parse(JSON.stringify({...ship,...(ship.surfaces?{surfaces:{...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??(ship.surfaces.armorOnly===1?undefined/* as engineShipState */:ship.armor?.hull??0)}}:{}),format:'starship-yard',v:3,saveId:undefined},(key,value)=>key.startsWith('_')?undefined:value));return C.serialize(ship);}
+function designUISavedDesign(){if(typeof shpSettle==='function')shpSettle();const q=designUIEditSession();if(q)return structuredClone(q.design);if(typeof S!=='undefined'&&!S||C.placementDraftStatus?.(ship)?.ready===false||typeof eng!=='undefined'&&(eng.adoptedGen<eng.gen||eng.statsGen<eng.gen))return JSON.parse(JSON.stringify({...ship,...(ship.surfaces?{surfaces:{...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??(ship.surfaces.armorOnly===1?undefined/* as engineShipState */:ship.armor?.hull??0)}}:{}),format:'starship-yard',v:3,saveId:undefined},(key,value)=>key.startsWith('_')?undefined:value));return C.serialize(ship);}
 function designUIEditBegin(){
  if(designUI.editRestoring||designUIEditSession()||!designUI.drawer||designUI.details||designUI.context==='battery'/* a battery is applied on its own through the Worker (batterySubmit) */||st.tab!=='edit'&&!designUI.context||designUI.layout&&designUI.layout!=='edit'||!st.sel||!designEntityEditable(st.sel.list,selItem()))return;
  const design=structuredClone(designUISavedDesign()),before=snap();designUI.editSession={source:ship,before,design,length:autosaveShipLength(),selected:{...st.sel},initialSelected:{...st.sel},undo:undoStack.slice(),redo:redoStack.slice()};
@@ -6273,9 +6285,9 @@ function dsRowsHTML(q){
  const i=Math.min(dshelf.sizeAt||0,rows.length-1),r=rows[i],max=r.max||Math.max(r.v*2,1);return (rows.length>1?pick(rows.map((x,k)=>[k,x.name]),i):'')+line(r.name,`<input type="range" min="${r.min??+Math.max(.02,r.v/4).toFixed(3)}" max="${max}" step="${r.step||'any'}" value="${r.v}" data-ds-range aria-label="${esc(T(r.name))}">`,r.v);
 }
 function dsItemHTML(q){
- const n=selN(),name=q.list==='fits'?C.FITS[q.it.k]?.name||q.it.k:C.partLabel(q.it),pair=q.it.tw!=null?'左右で一対':'',flag=(S?.warnings||[]).filter(w=>w.lv!=='info'&&(w.targets||[]).some(t=>t.list===q.list&&t.id===q.it.id)).length;
+ const n=selN(),name=q.list==='fits'?C.FITS[q.it.k]?.name||q.it.k:C.partLabel(q.it),pair=q.it.tw!=null?'左右で一対':'',shape=typeof shpPart==='function'&&!!shpPart(),flag=(S?.warnings||[]).filter(w=>w.lv!=='info'&&(w.targets||[]).some(t=>t.list===q.list&&t.id===q.it.id)).length;
  const b=(k,icon,label,on,cls='')=>`<button type="button" class="ds-tool${cls}" data-ds="${k}"${on==null?'':` aria-pressed="${on}"`}>${dsIcon(icon)}<span>${esc(T(label))}</span></button>`;
- return `<div class="ds-head"><button type="button" class="ds-name" data-ds="info" aria-expanded="${dshelf.pop==='info'}"><b>${esc(T(name))}</b><small>${esc([n>1?T(`${n} 個を選択`):'',T(pair),flag?T(`警告 ${flag}`):''].filter(Boolean).join(' · ')||T('押すと寸法と重さ'))}</small></button><button type="button" class="ds-x" data-ds="deselect" aria-label="${esc(T('選択を終える'))}">${dsIcon('close')}</button></div><div class="ds-tools">${b('move','move','動かす',dshelf.tool==='move')}${b('turn','turn','回す',dshelf.tool==='turn')}${b('size','size','大きさ',dshelf.tool==='size')}${b('copy','copy','複製')}${b('del','del','消す',null,' ds-danger')}${b('edit','more','編集')}</div><div class="ds-rows">${dsRowsHTML(q)}</div>`;
+ return `<div class="ds-head"><button type="button" class="ds-name" data-ds="info" aria-expanded="${dshelf.pop==='info'}"><b>${esc(T(name))}</b><small>${esc([n>1?T(`${n} 個を選択`):'',T(pair),flag?T(`警告 ${flag}`):''].filter(Boolean).join(' · ')||T('押すと寸法と重さ'))}</small></button><button type="button" class="ds-x" data-ds="deselect" aria-label="${esc(T('選択を終える'))}">${dsIcon('close')}</button></div><div class="ds-tools${shape?' ds-t7':''}">${b('move','move','動かす',dshelf.tool==='move')}${b('turn','turn','回す',dshelf.tool==='turn')}${b('size','size','大きさ',dshelf.tool==='size')}${shape?b('shape','shape','形'):''}${b('copy','copy','複製')}${b('del','del','消す',null,' ds-danger')}${b('edit','more','編集')}</div><div class="ds-rows">${dsRowsHTML(q)}</div>`;
 }
 // ---- drawing the shelf ----
 function dsPartsHTML(){
@@ -6302,14 +6314,14 @@ function dsFollow(){
  const s=st.sel&&['parts','fits'].includes(st.sel.list)?st.sel:null,l=s?.list||(st.multi?.parts?.size?'parts':st.multi?.fits?.size?'fits':null),id=s?.id??(l?[...st.multi[l]][0]:null);designUI.info=l&&ship[l].some(p=>p.id===id)?{source:ship,list:l,id}:null;
 }
 function shelfSync(){
- const box=$('#designShelf');if(!box)return;const on=dsOn(),B=document.body.classList;B.toggle('ds-on',on);if(!on){dshelf.pop=null;dshelf.drag=null;dsGizmo();return;}dsFollow();
+ const box=$('#designShelf');if(!box)return;const on=dsOn(),B=document.body.classList;B.toggle('ds-on',on);if(!on){dshelf.pop=null;dshelf.drag=null;dsGizmo();if(typeof shpDraw==='function'){shpSettle();shpDraw();}return;}dsFollow();if(typeof shpCheck==='function'&&!shp.drag)shpCheck();
  const q=dsItem(),open=designUI.drawer,fold=dshelf.fold&&!q;if(!q&&dshelf.pop==='info')dshelf.pop=null;
  B.toggle('ds-fold',fold);B.toggle('ds-item',!!q);B.toggle('ds-drawer',open);B.toggle('ds-quick',!!designUI.quick&&designUI.armed);for(const k of ['facts','info'])B.toggle('ds-pop-'+k,dshelf.pop===k||k==='facts'&&dshelf.pop==='issue');B.toggle('ds-pop-issue',dshelf.pop==='issue');
  // the window 区画割 looks through the ship; the look from before comes back with the shelf
  if(!open&&dshelf.window&&dshelf.zones&&dshelf.view==='normal'&&st.view==='xray'&&designUI.space==='exterior'&&!q){dshelf.window=null;st.view='normal';syncHud();requestDraw();}dshelf.zones=open&&(designUI.layout==='zones'||!!dshelf.zones);dshelf.window=open?designUI.layout:null;if(!open)dshelf.view=st.view;
  const body=$('#dsBody'),strip=body.querySelector('[data-ds-strip]'),at=strip&&[strip.scrollLeft,strip.scrollTop],cats=body.querySelector('.ds-cats')?.scrollLeft;
  const look=q?'item':['parts',designUI.space,designUI.category,designUI.weaponType,dshelf.find,dshelf.find?st.palQuery:'',I18N?.language||'',userParts().length,ship.id||'',ship.shipClass||'',ship.zoning||'',designUI.weaponOutput||''].join('|')+'|'+(dshelf.of===ship?dshelf.nth:(dshelf.of=ship,dshelf.nth=(dshelf.nth||0)+1));
- if(q){if(!dshelf.drag&&!(document.activeElement?.closest?.('#dsBody')&&document.activeElement.matches('input[type=number]')))setHTML(body,dsItemHTML(q));dshelf.look='';}
+ if(q){if(!dshelf.drag&&!(typeof shp!=='undefined'&&(shp.slide||shp.drag))&&!(document.activeElement?.closest?.('#dsBody')&&document.activeElement.matches('input[type=number]')))setHTML(body,typeof shpOn==='function'&&shpOn()?shpHTML(q):dsItemHTML(q));dshelf.look='';}
  else if(dshelf.look!==look){dshelf.look=look;body._sourceHTML=null;body.innerHTML=dsPartsHTML();const s=body.querySelector('[data-ds-strip]');if(s&&dshelf.shown===look&&dshelf.at){s.scrollLeft=dshelf.at[0];s.scrollTop=dshelf.at[1];}else if(at&&dshelf.shown==='item'&&dshelf.at&&s){s.scrollLeft=dshelf.at[0];}const c=body.querySelector('.ds-cats');if(c&&cats!=null)c.scrollLeft=cats;dshelf.shown=look;s?.addEventListener('scroll',()=>{dshelf.at=[s.scrollLeft,s.scrollTop];dsThumbs();},{passive:true});}
  if(!q){const cur=designUI.quick&&designUI.armed?dsCurrentKey():null;for(const c of body.querySelectorAll('[data-ds-pick]'))c.setAttribute('aria-pressed',String(c.dataset.dsPick===cur));dsThumbs();}
  for(const b of $$('#dsNav [data-ds-nav]')){const k=b.dataset.dsNav;b.setAttribute('aria-pressed',String(k==='parts'?!open&&!fold:k==='more'?dshelf.pop==='more':open&&designUI.layout===k));}
@@ -6362,7 +6374,7 @@ function dsThumbStep(){
 // ---- the arrows on the part ----
 const DS_ARROWS=[[0,1,'x'],[0,-1,'x'],[1,1,'y'],[1,-1,'y'],[2,1,'z'],[2,-1,'z']];
 function dsGizmo(){
- const g=$('#dsGizmo');if(!g)return;const q=view&&!trial.on&&dshelf.tool==='move'?dsItem():null;if(!q){g.setAttribute('hidden','');return;}
+ const g=$('#dsGizmo');if(!g)return;const q=view&&!trial.on&&dshelf.tool==='move'&&!(typeof shpOn==='function'&&shpOn())?dsItem():null;if(!q){g.setAttribute('hidden','');return;}
  const vp=$('#viewport').getBoundingClientRect(),p=C.add(dsPos(q),st.xf.d),o=view.project(p);if(!o||!(o[2]<1)){g.setAttribute('hidden','');return;}
  g.removeAttribute('hidden');const R=78,k=view.cam.r*.08,x0=o[0]-vp.left,y0=o[1]-vp.top;
  for(const [i,s,c] of DS_ARROWS){const e=g.querySelector(`[data-ds-arrow="${i}:${s}"]`),v=p.slice();v[i]+=k*s;const t=view.project(v),dx=t[0]-o[0],dy=t[1]-o[1],len=Math.hypot(dx,dy),show=len>k/dsPerPx()*.22;e.style.display=show?'':'none';if(!show)continue;
@@ -6394,12 +6406,14 @@ function dsIssuePick(w){
 }
 function dsEscape(){
  if(dshelf.pop){dshelf.pop=null;if(st.inspOpen){st.inspOpen=false;renderInspBar();}shelfSync();designUIInfoPanel();return true;}
+ if(typeof shpOn==='function'&&shpOn()){if(shp.drag)shpDragEnd(true);else shpPress('out');return true;}
  if(dsItem()){dsDeselect();return true;}return false;
 }
 function dsDeselect(){designUI.info=null;selClear();xfReset();st.editTool='select';hideInspect();designUIPanel();syncHud();refreshOverlay();requestDraw();}
 function dsPress(k){
  const q=dsItem();
  if(['move','turn','size'].includes(k)){dshelf.tool=k;xfReset();st.xf.ang=90;refreshOverlay();shelfSync();}
+ else if(k==='shape')shpPress('open');
  else if(k==='copy'){designUIInfoDuplicate();}
  else if(k==='del'){designUIInfoDelete();}
  else if(k==='edit'){dshelf.pop=null;designUIInfoEdit();}
@@ -6441,6 +6455,303 @@ function bindShelf(){
  body.addEventListener('change',e=>{const t=e.target;if('dsType'in t.dataset){designUI.weaponType=t.value;designUI.weaponOutput='all';shelfSync();return;}if('dsRange'in t.dataset||'dsNum'in t.dataset){dshelf.drag=null;const at=t.matches('[data-ds-range]')?'[data-ds-range]':'[data-ds-num]',kept=document.activeElement===t&&!window.matchMedia?.('(pointer: coarse)').matches;dsValue(t,true);t.blur?.();shelfSync();if(kept)$('#dsBody '+at)?.focus({preventScroll:true});}});
  for(const k of ['pointerup','pointercancel','touchend','touchcancel'])window.addEventListener(k,()=>{if(dshelf.drag?.range)setTimeout(()=>{if(!dshelf.drag?.range)return;const t=$('#dsBody [data-ds-range]');dshelf.drag=null;if(t)dsValue(t,true);shelfSync();},60);},true);/* a slider let go without a change event */
  const g=$('#dsGizmo');g.addEventListener('pointerdown',dsArrowDown);g.addEventListener('pointermove',dsArrowMove);g.addEventListener('pointerup',e=>dsArrowEnd(e,false));g.addEventListener('pointercancel',e=>dsArrowEnd(e,true));
+ if(typeof bindShape==='function')bindShape();
+}
+
+// ---------- shaping by hand (2026-12-28, user「3Dモデルを作るのと同じ操作感で作れるようにしたい」「1 じかにつかむ」; docs/shape-by-hand-2026-12-28.md) ----------
+// A structure whose editor the shelf shows is taken hold of where it is touched: a face, an edge or a corner. What was touched lights up and is pulled by the finger itself, by its arrow, by the slider or by a
+// number. The changes are Core's operations on closed shapes; a drag shows the shaded result as it goes and stops where the shape would break. The main hull keeps its sections: there a section is taken hold of.
+const shp={id:null,kind:null,ids:[],faces:[],tool:{face:'ext',edge:'move',vert:'move',sec:'w'},only:null,multi:false,sym:null,snap:true,axis:1,turn:2,val:{inset:0,bev:0,cut:50},drag:null,slide:false,at:0,cache:null,mouse:null};
+const SHP_KIND={face:'面',edge:'辺',vert:'角'},SHP_TOOLS={face:[['ext','push','押し引き'],['inset','inset','内側に枠'],['move','move','動かす'],['scale','size','大きさ'],['turn','turn','傾ける']],edge:[['move','move','動かす'],['bev','bevel','面取り'],['cut','cut','切り分け'],['scale','size','大きさ'],['del','del','消す']],vert:[['move','move','動かす'],['del','del','消す']],sec:[['w','size','幅'],['h','push','厚さ'],['y','move','上下'],['x','cut','前後']]};
+Object.assign(DS_ICON,{shape:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><circle cx="12" cy="3" r="1.6"/><circle cx="20" cy="7.5" r="1.6"/><circle cx="4" cy="7.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/>',push:'<path d="M5 20h14M5 15h14M12 15V4M8 8l4-4 4 4"/>',inset:'<path d="M3 3h18v18H3zM8 8h8v8H8z"/>',bevel:'<path d="M3 21V10l7-7h11"/><path d="M3 10L10 3"/>',cut:'<path d="M3 5h18v14H3z"/><path d="M12 2v20" stroke-dasharray="3 3"/>'});
+// How a part is shaped by hand: 'mesh', 'sec' (a hull by its sections), 'no' (a structure whose shape is made another way) or null.
+function shpWay(p){
+ if(!p||!C.isShapePart(p)||p.k==='thruster'||C.isRoundPart?.(p)||p.plate)return null;if(C.isHullStructure?.(p))return 'sec';if(p.form==='mesh')return p.mesh?'mesh':null;
+ return C.isAeroPart?.(p)||p.skinAsset||p.form==='reference'||p.form==='shell'?'no':'mesh';
+}
+function shpPart(){const q=dsItem();return q&&q.list==='parts'&&(selN()<=1||selSingle())&&['mesh','sec'].includes(shpWay(q.it))?q.it:null;}
+// The part as a mesh, in metres in its own frame. A box or a wedge is read as one here; it becomes one when its first change is made.
+function shpModel(p=shpPart()){
+ if(!p||shpWay(p)!=='mesh')return null;const sig=JSON.stringify(publicCopy({...p,mesh:0,placement:0})),c=shp.cache;if(c&&c.p===p&&c.src===p.mesh&&c.sig===sig)return c.m;
+ const mesh=p.form==='mesh'?p.mesh:C.structToMesh(p);if(!mesh)return null;const m=shpRead({k:p.k,id:p.id,form:'mesh',mesh,s:p.s.slice(),c:p.c.slice(),yaw:p.yaw,pitch:p.pitch,roll:p.roll,surfaceNormal:p.surfaceNormal});shp.cache={p,src:p.mesh,sig,m};return m;
+}
+function shpRead(q){
+ const V=C.meshMetres(q),f=q.mesh.f,N=f.map(t=>shpNormal(V,t)),E=new Map();f.forEach((t,fi)=>t.forEach((a,i)=>{const b=t[(i+1)%t.length],k=a<b?a+'_'+b:b+'_'+a,e=E.get(k);if(e)e.f.push(fi);else E.set(k,{a,b,f:[fi]});}));return {q,V,f,N,E:[...E.values()]};
+}
+function shpNormal(V,t){let n=[0,0,0];const o=V[t[0]];for(let i=1;i+1<t.length;i++)n=C.add(n,C.cross(C.sub(V[t[i]],o),C.sub(V[t[i+1]],o)));const l=C.len(n);return l>0?C.mul(n,1/l):[0,0,0];}
+const shpWorld=(m,l)=>C.worldStruct(m.q,l);
+function shpTurnOut(p,n){const f=C.structFrame(p);return C.norm(C.add(C.add(C.mul(f.fw,n[0]),C.mul(f.up,n[1])),C.mul(f.rt,n[2])));}
+function shpTurnIn(p,d){const f=C.structFrame(p);return [C.dot(d,f.fw),C.dot(d,f.up),C.dot(d,f.rt)];}
+const shpMid=l=>l.reduce((a,b)=>C.add(a,b),[0,0,0]).map(v=>v/l.length);
+const shpSym=p=>shp.sym??(ship.parts.find(q=>q.id===p.id)?.tw==null&&Math.abs(p.c[2])<.01&&!((p.yaw||0)%180));
+const shpOn=()=>!!shp.kind&&!!shpPart()&&shp.id===shpPart().id;
+const shpTool=()=>shp.tool[shp.kind]||null;
+// A pull writes into the design as it goes: whatever else is about to touch the design (undo, another edit, a save, another screen) first has it given up.
+function shpSettle(){if(!shp.drag)return false;shp.slide=false;shpDragEnd(true);return true;}
+function shpClear(){shpSettle();shp.sym=null;shp.kind=null;shp.ids=[];shp.faces=[];shp.id=null;shp.multi=false;}
+// What stays chosen after an undo or another edit: only what is still the same face, edge or corner.
+function shpCheck(){
+ if(!shp.kind)return;const p=shpPart();if(!p||p.id!==shp.id){shpClear();return;}if(shp.kind==='all')return;if(shpWay(p)==='sec'){if(shp.kind!=='sec')shpClear();else shp.at=Math.min(shp.at,shpRows().length-1);return;}
+ const m=shpModel(p);if(!m||shp.kind==='sec'){shpClear();return;}if(shp.ids.some(i=>i>=m.V.length)||shp.kind==='face'&&shp.faces.some((fi,i)=>!m.f[fi]||shp.sig&&shp.sig[i]!==m.f[fi].join())||shp.kind==='edge'&&!shp.edges?.every(([a,b])=>m.E.some(e=>e.a===a&&e.b===b||e.a===b&&e.b===a)))shpSet('all');
+}
+function shpSet(kind,list=[]){// list: face numbers, pairs of corners, or corners
+ shpSettle();const p=shpPart();if(!p)return;const m=shpModel(p);if(shp.id!==p.id)shp.sym=null;shp.id=p.id;shp.kind=kind;shp.faces=kind==='face'?list.slice():[];shp.edges=kind==='edge'?list.map(e=>e.slice()):[];shp.sig=shp.faces.map(i=>m.f[i].join());
+ shp.ids=kind==='face'?[...new Set(list.flatMap(i=>m.f[i]))]:kind==='edge'?[...new Set(list.flat())]:kind==='vert'?list.slice():[];const t=SHP_TOOLS[kind];if(t&&!t.some(x=>x[0]===shp.tool[kind]))shp.tool[kind]=t[0][0];
+ if(list.length>1&&['inset','bev','cut','del'].includes(shpTool()))shp.tool[kind]='move';shp.err='';
+}
+// ---- what lies under a finger ----
+function shpSight(){const c=$('#cv').getBoundingClientRect(),r=view.ray(c.left+c.width/2,c.top+c.height/2);return view.cam.ortho?{d:r.d}:{e:(e=>C.sub(e,view.off))(view.matrices().eye)};}
+const shpFaces=(n,at,s)=>C.dot(n,s.d||C.sub(at,s.e))<0;
+function shpInside(P,n,x){const a=n.map(Math.abs),k=a.indexOf(Math.max(...a)),u=(k+1)%3,v=(k+2)%3;let on=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const A=P[i],B=P[j];if((A[v]>x[v])!==(B[v]>x[v])&&x[u]<(B[u]-A[u])*(x[v]-A[v])/(B[v]-A[v])+A[u])on=!on;}return on;}
+const shpNear=(p,a,b)=>{const d=[b[0]-a[0],b[1]-a[1]],l=d[0]*d[0]+d[1]*d[1]||1,t=C.clamp(((p[0]-a[0])*d[0]+(p[1]-a[1])*d[1])/l,0,1);return {d:Math.hypot(p[0]-a[0]-d[0]*t,p[1]-a[1]-d[1]*t),t};};
+function shpFind(px,py,only=shp.only){
+ const p=shpPart(),m=shpModel(p);if(!m||!view)return null;const r=view.ray(px,py);if(!r)return null;const o=C.localStruct(p,r.o),d=shpTurnIn(p,r.d);let hit=null;
+ for(let i=0;i<m.f.length;i++){const n=m.N[i],k=C.dot(n,d);if(!(k<-1e-9))continue;const P=m.f[i].map(j=>m.V[j]),t=C.dot(n,C.sub(P[0],o))/k;if(t<=0||hit&&t>=hit.t)continue;if(shpInside(P,n,C.add(o,C.mul(d,t))))hit={i,t};}
+ const other=pick(px,py,{parts:true,fits:true,plates:true});if(other&&Number.isFinite(other.t)&&(other.fit||other.part?.id!==p.id)&&(!hit||other.t<hit.t*.9995||st.view==='xray'&&!shp.kind))return null;/* something else stands in front; looking through the ship, what is inside is meant until 「形」 is on */
+ const S=m.V.map(()=>null),at=i=>S[i]||(S[i]=view.project(shpWorld(m,m.V[i]))),sight=shpSight(),coarse=window.matchMedia?.('(pointer: coarse)').matches;let reach=coarse?20:11;
+ if(hit){const P=m.f[hit.i].map(at),b=[0,1].map(k=>Math.max(...P.map(q=>q[k]))-Math.min(...P.map(q=>q[k])));reach=only?reach*1.6:Math.min(reach,Math.max(5,Math.min(...b)*.27));}
+ // the middle of a small face stays the face's: a corner or an edge is meant when the finger is nearer to it than to the middle
+ const mid=hit&&!only?m.f[hit.i].map(at).reduce((a,q,i,l)=>[a[0]+q[0]/l.length,a[1]+q[1]/l.length],[0,0]):null,nearer=d=>!mid||d<Math.hypot(mid[0]-px,mid[1]-py)*.9;
+ const seen=new Map(),front=fi=>{if(!seen.has(fi))seen.set(fi,shpFaces(shpTurnOut(p,m.N[fi]),shpWorld(m,m.V[m.f[fi][0]]),sight));return seen.get(fi);},edges=m.E.filter(e=>hit?e.f.includes(hit.i):e.f.some(front));let best=null;
+ if(!only||only==='vert')for(const i of new Set(edges.flatMap(e=>[e.a,e.b]))){const s=at(i),k=Math.hypot(s[0]-px,s[1]-py),short=only?Infinity:Math.min(...edges.filter(e=>e.a===i||e.b===i).map(e=>{const o=at(e.a===i?e.b:e.a);return Math.hypot(o[0]-s[0],o[1]-s[1]);}));/* the middle of a short edge stays the edge's */if(s[2]<1&&k<Math.min(reach,Math.max(6,short*.33))&&nearer(k)&&(!best||k<best.d))best={kind:'vert',ref:i,d:k};}
+ if(!best&&(!only||only==='edge'))for(const e of edges){const s=shpNear([px,py],at(e.a),at(e.b));if(at(e.a)[2]<1&&at(e.b)[2]<1&&s.d<reach*.85&&nearer(s.d)&&(!best||s.d<best.d))best={kind:'edge',ref:[e.a,e.b],d:s.d};}
+ return best||(hit&&(!only||only==='face')?{kind:'face',ref:hit.i,d:0}:hit?{kind:null}:null);
+}
+function shpTap(px,py,add=false){
+ if(shp.drag)return true;const p=shpPart();if(!p||!view||designUI.drawer||st.editTool==='multi'||add&&!shp.kind)return false;if(shpWay(p)==='sec')return shpSecTap(px,py);
+ const h=shpFind(px,py);if(!h)return false;if(!h.kind)return true;const more=add||shp.multi,same=(a,b)=>Array.isArray(a)?a.includes(b[0])&&a.includes(b[1]):a===b;
+ if(more&&shp.kind===h.kind){const l=h.kind==='face'?shp.faces:h.kind==='edge'?shp.edges:shp.ids,on=l.some(x=>same(x,h.ref)),next=on?l.filter(x=>!same(x,h.ref)):[...l,h.ref];shpSet(next.length?h.kind:'all',next);}else shpSet(h.kind,[h.ref]);
+ dshelf.pop=null;xfReset();clearHover();shelfSync();requestDraw();return true;
+}
+// ---- one change, worked out ----
+// The step a drag goes by; 「吸い付く」 off: by the centimetre.
+const shpStep=()=>shp.snap!==!!shp.drag?.free?dsStep():.01;
+const shpRound=(v,s)=>+(Math.round(v/s)*s).toFixed(4);
+// Corners of a face or an edge found again by their places, after a change has numbered them anew.
+function shpSame(m,P){const e=1e-4*Math.max(1,...P.flat().map(Math.abs));return P.map(q=>m.V.findIndex(v=>Math.abs(v[0]-q[0])<e&&Math.abs(v[1]-q[1])<e&&Math.abs(v[2]-q[2])<e));}
+const shpFaceAt=(m,ids)=>m.f.findIndex(t=>t.length===ids.length&&ids.every(i=>t.includes(i)));
+const shpFlip=P=>P.map(q=>[q[0],q[1],-q[2]]);
+// tool, v -> {q: the part with its new mesh, sel: [kind, list], moved: [{P: a face as it was, d}]} or {error}
+function shpMake(tool,v,m=shpModel(),live=false){
+ const p=m.q,sym=shpSym(p),bad=error=>({error}),out=(mesh,sel,moved=[])=>({q:{...p,mesh},sel,moved}),rough=live&&m.f.length>700;
+ const place=fn=>{const at=new Map(shp.ids.map(i=>[i,fn(m.V[i])]));if([...at].every(([i,q])=>C.len(C.sub(q,m.V[i]))<1e-9))return {same:true};const r=C.meshPlaceVertices(p,at,{mirror:sym,live:rough});return r.error?bad(r.error):out(r.mesh,[shp.kind,shp.kind==='face'?shp.faces:shp.kind==='edge'?shp.edges:shp.ids],shpTouched(m,r.mesh));};
+ const faceMoved=(ids,d)=>ids.flatMap(i=>{const P=m.f[i].map(j=>m.V[j]),a=[{P,n:m.N[i],d}];if(sym&&P.some(q=>Math.abs(q[2])>1e-6))a.push({P:shpFlip(P),n:[m.N[i][0],m.N[i][1],-m.N[i][2]],d:[d[0],d[1],-d[2]]});return a;});
+ if(tool==='move'){const d=shpTurnIn(p,[0,1,2].map(k=>k===shp.axis?v:0));return v?place(q=>C.add(q,d)):{same:true};}
+ const mid=shpMid(shp.ids.map(i=>m.V[i]));
+ if(tool==='scale')return v>0&&v!==1?place(q=>C.add(mid,C.mul(C.sub(q,mid),v))):v===1?{same:true}:bad('大きさは0より大きくしてください');
+ if(tool==='turn'){const R=xfRot(shp.turn,v),own=p;return v?place(q=>C.add(mid,shpTurnIn(own,R(shpTurnOut3(own,C.sub(q,mid)))))):{same:true};}
+ if(tool==='del'){const gone=(q,ids)=>shp.kind==='edge'?C.meshRemoveEdge(q,...ids):C.meshCollapseVertex(q,ids[0]),W=(shp.kind==='edge'?shp.edges[0]:shp.ids).map(i=>m.V[i]);let r=gone(p.mesh,shp.kind==='edge'?shp.edges[0]:shp.ids);if(r.error)return bad(r.error);if(sym&&W.some(q=>Math.abs(q[2])>1e-6)){const n=shpRead({...p,mesh:r.mesh}),ids=shpSame(n,shpFlip(W));/* the other side too; none when it is the same edge */if(ids.every(i=>i>=0)&&(shp.kind!=='edge'||n.E.some(e=>ids.includes(e.a)&&ids.includes(e.b)))){r=gone(r.mesh,ids);if(r.error)return bad(r.error);}}return out(r.mesh,['all',[]]);}
+ const fi=shp.faces[0];
+ if(tool==='ext'){if(!v)return {same:true};const n=shp.faces.length>1?C.norm(shp.faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])):m.N[fi],d=C.mul(n,v),t=new Set(shp.ids);
+  // as in the drawing programs: a face whose sides stand upright on it is moved and they grow with it; any other face is pulled out of the shape, with new sides
+  const upright=shp.faces.length>1||m.E.every(e=>{if(t.has(e.a)===t.has(e.b))return true;const u=C.norm(C.sub(m.V[e.b],m.V[e.a]));return Math.abs(Math.abs(C.dot(u,n))-1)<1e-4;})&&m.E.some(e=>t.has(e.a)!==t.has(e.b));if(upright)return place(q=>C.add(q,d));}
+ const P=(tool==='ext'||tool==='inset'?m.f[fi]:shp.edges[0]).map(i=>m.V[i]),Q=sym&&P.some(q=>Math.abs(q[2])>1e-6)?shpFlip(P):null,twice=Q&&!Q.every(q=>P.some(r=>C.len(C.sub(q,r))<1e-6));
+ const one=(m,P,at=v)=>{const ids=shpSame(m,P);if(ids.some(i=>i<0))return bad('左右で重なる所です。「対称」を切ると、片側だけ変えられます');
+  if(tool==='bev')return C.meshBevelEdge(m.q,...ids,at);const f=shpFaceAt(m,ids);if(f<0)return bad('面がありません');if(tool==='inset')return C.meshInsetFace(m.q,f,at);const r=C.meshExtrudeFace(m.q,f,at);return r.error?r:{mesh:r.mesh,face:m.f.length-1};};
+ if(tool==='cut'){const x=C.add(P[0],C.mul(C.sub(P[1],P[0]),v)),r=C.meshLoopCut(p,...shp.edges[0],v);if(r.error)return bad(r.error);let m2=shpRead({...p,mesh:r.mesh}),done=r.mesh;const y=[x[0],x[1],-x[2]],loop=r.verts.map(i=>m2.V[i]);
+  if(sym&&Math.abs(x[2])>1e-6&&!loop.some(q=>C.len(C.sub(q,y))<1e-5)){const e=m2.E.find(e=>{const a=m2.V[e.a],b=m2.V[e.b],l=C.len(C.sub(b,a)),t=C.dot(C.sub(y,a),C.sub(b,a))/(l*l);return t>1e-4&&t<1-1e-4&&C.len(C.sub(C.add(a,C.mul(C.sub(b,a),t)),y))<1e-4*Math.max(1,l);});if(e){const a=m2.V[e.a],b=m2.V[e.b],s=C.meshLoopCut(m2.q,e.a,e.b,C.dot(C.sub(y,a),C.sub(b,a))/C.dot(C.sub(b,a),C.sub(b,a)));if(!s.error){done=s.mesh;m2=shpRead({...p,mesh:done});}}}
+  const at=shpSame(m2,loop),ring=m2.E.filter(e=>at.includes(e.a)&&at.includes(e.b)).map(e=>[e.a,e.b]);return out(done,ring.length?['edge',ring]:['all',[]]);}
+ let r=one(m,P);if(r.error)return bad(r.error);let m2=shpRead({...p,mesh:r.mesh}),F=m2.f[r.face].map(i=>m2.V[i]);if(twice){r=one(m2,Q);if(r.error)return bad(r.error);m2=shpRead({...p,mesh:r.mesh});}
+ const f=shpFaceAt(m2,shpSame(m2,F));return out(r.mesh,f<0?['all',[]]:['face',[f]],tool==='ext'?faceMoved([fi],C.mul(m.N[fi],v)):[]);
+}
+const shpTurnOut3=(p,v)=>{const f=C.structFrame(p);return C.add(C.add(C.mul(f.fw,v[0]),C.mul(f.up,v[1])),C.mul(f.rt,v[2]));};
+// ---- the change in the design ----
+function shpPeers(p){const out=[],find=id=>id==null?null:ship.parts.find(q=>q.id===id);for(const q of [st.mirror?find(p.tw):null,st.vmirror?find(p.vt):null,st.mirror&&st.vmirror?find(find(p.vt)?.tw):null])if(q&&q!==p&&q.k===p.k&&!out.includes(q))out.push(q);return out;}
+function shpWrite(p,mesh,bind){
+ const peers=shpPeers(p);for(const q of [p,...peers])if(q.form!=='mesh'){const m=q===p?mesh:C.structToMesh(q);if(bind)C.convertStructToMesh(ship,q);else{q.mesh=m;q.form='mesh';for(const k of SHP_FORMS)delete q[k];}}
+ const center=p.c.slice(),mine=new Set(peers.map(q=>q.id)),links=veSymmetryPeers(p).filter(x=>mine.has(x.id));p.mesh=mesh;C.refitStructMesh(p);for(const x of links)veFollow(p,ship.parts.find(q=>q.id===x.id),x,center);return [p,...peers];
+}
+const SHP_FORMS=['taper','angles','outline','loft','deckSlope','ridge','corner','aftWidth','foreWidth','offsetX','offsetZ','arcInner','arcStart','arcSweep','shellCurve','shellThick','shellFlip','skinAsset'];
+// What stands on a face that is moved goes with it, and what stands on that.
+// The faces that a move of corners changes, with where a place on each of them goes: all along with a face that moves as a whole; on one that is bent, turned or made larger a place that is still on it stays,
+// and any other goes with the corners around it.
+function shpTouched(m,mesh){
+ const V=C.meshMetres({...m.q,mesh}),out=[];m.f.forEach((t,i)=>{const P=t.map(j=>m.V[j]),Q=t.map(j=>V[j]),D=P.map((q,k)=>C.sub(Q[k],q));if(D.every(d=>C.len(d)<1e-9))return;const n2=shpNormal(V,t),n=m.N[i],size=Math.max(...Q.map(q=>C.len(C.sub(q,Q[0]))));
+  if(D.every(d=>C.len(C.sub(d,D[0]))<1e-7)){out.push({P,n,d:D[0]});return;}
+  out.push({P,n,n2,to:l=>{if(Math.abs(C.dot(C.sub(l,Q[0]),n2))<Math.max(.05,size*.004)&&shpInside(Q,n2,l))return null;let best=null;for(let k=1;k+1<P.length;k++){const a=P[0],u=C.sub(P[k],a),v=C.sub(P[k+1],a),w=C.sub(l,a),z=C.cross(u,v),q=C.dot(z,z);if(q<1e-12)continue;const g=C.dot(C.cross(w,v),z)/q,h=C.dot(C.cross(u,w),z)/q,f=1-g-h,off=Math.max(0,-g,-h,-f);if(!best||off<best.off)best={off,d:C.add(C.add(C.mul(D[0],f),C.mul(D[k],g)),C.mul(D[k+1],h))};}return best&&best.d;}});});return out;
+}
+// The turn that brings one direction onto another.
+function shpAim(a,b){const c=C.dot(a,b),x=C.cross(a,b);if(c>.999999||c<-.9999)return null;return v=>C.add(C.add(C.mul(v,c),C.cross(x,v)),C.mul(x,C.dot(x,v)/(1+c)));}
+// What stands on a face that moves (compartments, guns and what they carry), on this part and on its twins.
+function shpRiders(p,moved){
+ const rows=[],peers=shpPeers(p),seen=new Set([p.id,...peers.map(q=>q.id)]),fits=new Set(),units=[];if(!moved.length)return {rows,moved:new Set()};
+ const body=(q,d)=>{if(seen.has(q.id))return;seen.add(q.id);const fol=xfFollowers('parts',q).filter(f=>!seen.has(f.it.id));fol.forEach(f=>seen.add(f.it.id));units.push({d,drivers:[{list:'parts',it:q,fol}]});for(const x of ship.parts)if(x.placement?.parentStructureId===q.id)body(x,d);for(const f of ship.fits)if(f.host===q.id)gun(f,d);},gun=(f,d,R=null)=>{if(fits.has(f.id))return;fits.add(f.id);const fol=xfFollowers('fits',f).filter(x=>!fits.has(x.it.id));fol.forEach(x=>fits.add(x.it.id));units.push({d,R,drivers:[{list:'fits',it:f,fol}]});};
+ const flips=new Map([[p,false]]);for(const x of xfFollowers('parts',p))if(peers.includes(x.it))flips.set(x.it,x.z!==x.y);
+ for(const [host,flip] of flips){const F=v=>flip?[v[0],v[1],-v[2]]:v;for(const w of moved){const P=w.P,size=Math.max(...P.map(q=>C.len(C.sub(q,P[0])))),way=at=>{if(!at)return null;const l=F(C.localStruct(host,at));if(!(Math.abs(C.dot(C.sub(l,P[0]),w.n))<Math.max(.05,size*.004)&&shpInside(P,w.n,l)))return null;const d=w.to?w.to(l):w.d;return d&&shpTurnOut3(host,F(d));};
+  for(const q of ship.parts)if(q.placement?.parentStructureId===host.id&&!seen.has(q.id)){const up=C.structFrame(q).up,s=q.s?q.s[2]/2:(q.d||0)/2;for(const a of [q.placement.anchor,C.sub(q.c,C.mul(up,s)),C.add(q.c,C.mul(up,s))]){const d=Array.isArray(a)&&a.length===3?way(a):null;if(d){body(q,d);break;}}}
+  const R=w.n2?shpAim(shpTurnOut(host,F(w.n)),shpTurnOut(host,F(w.n2))):null;for(const f of ship.fits)if(f.host===host.id&&!fits.has(f.id)){const d=way(f.p);if(d)gun(f,d,R);}}}
+ const got=xfRows(units.flatMap(u=>u.drivers),units,u=>({pt:q=>C.add(q,u.d),R:u.R||null}));return got;
+}
+const SHP_LABEL={ext:'面を押し引き',inset:'面の内側に枠',bev:'辺の面取り',cut:'切り分け',move:'形を動かす',scale:'形の大きさ',turn:'面を傾ける',del:'辺や角を消す'};
+function shpCommit(tool,v){
+ const p=shpPart(),m=shpModel(p);if(!m)return false;const r=shpMake(tool,v,m);if(r.same)return false;if(r.error){sndUI('ui_error');toast(esc(T(r.error)));return false;}
+ const ride=shpRiders(p,r.moved),bad=ride.rows.find(x=>(x.list==='parts'?x.out.c:x.out.p).some(n=>!Number.isFinite(n)||Math.abs(n)>C.DESIGN_LIMITS.coordinate));if(bad){toast('設計範囲の外に出ます');return false;}let shown=[];
+ const ok=mutate(SHP_LABEL[tool],()=>{const q=ship.parts.find(x=>x.id===p.id);if(!st.mirror&&q.tw!=null){const t=ship.parts.find(x=>x.id===q.tw);if(t)delete t.tw;delete q.tw;}if(!st.vmirror&&q.vt!=null){const t=ship.parts.find(x=>x.id===q.vt);if(t)delete t.vt;delete q.vt;}shown=shpWrite(q,r.q.mesh,true);if(ride.rows.length)xfApply(ride.rows,ride.moved);},'all');
+ if(ok===false)return false;showPreview({parts:[...shown,...ride.rows.filter(x=>x.list==='parts').map(x=>x.it)],fits:ride.rows.filter(x=>x.list==='fits').map(x=>x.it)});shp.cache=null;shpSet(r.sel[0],r.sel[1]);renderPanel();refreshOverlay();requestDraw();return true;
+}
+// ---- pulling ----
+// screen: where the pull starts and which way it counts; a pull shows the shaded shape with the last value that holds.
+function shpGrab(px,py){
+ const p=shpPart(),m=shpModel(p);if(!shpOn()||!m||!['face','edge','vert'].includes(shp.kind)||shpTool()==='del')return null;const c=shpWorld(m,shpMid(shp.ids.map(i=>m.V[i]))),s=view.project(c);return {p,m,tool:shpTool(),x:px,y:py,c,s,v:null,far:Math.hypot(px-s[0],py-s[1])};
+}
+const shpAlong=(at,d)=>{const k=view.cam.r*.05,a=view.project(at),b=view.project(C.add(at,C.mul(d,k))),x=b[0]-a[0],y=b[1]-a[1],l=Math.hypot(x,y);return l*dsPerPx()>k*.16?{u:[x/l,y/l],k:k/l}:{u:[0,-1],k:dsPerPx()};};/* one that points at the eye is pulled up and down */
+const shpOut=(p,m)=>shp.faces.length?shpTurnOut(p,shp.faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])):[0,1,0];
+function shpDragStart(px,py){
+ if(shp.drag||!shpOn()||designUI.drawer||st.editTool==='multi')return false;if(shp.kind==='sec')return shpSecStart(px,py);if(!['face','edge','vert'].includes(shp.kind)||shp.multi||shpTool()==='del')return false;
+ const h=shpFind(px,py,shp.kind),on=h?.kind===shp.kind&&(shp.kind==='face'?shp.faces.includes(h.ref):shp.kind==='edge'?shp.edges.some(e=>e.includes(h.ref[0])&&e.includes(h.ref[1])):shp.ids.includes(h.ref));if(!on)return false;
+ shp.drag=shpGrab(px,py);if(shp.drag&&shp.drag.tool==='move')shp.drag.pickAxis=true;return !!shp.drag;
+}
+function shpValue(g,px,py){
+ const dx=px-g.x,dy=py-g.y,step=shpStep();
+ if(g.tool==='ext'){const a=shpAlong(g.c,shpOut(g.p,g.m));return shpRound((dx*a.u[0]+dy*a.u[1])*a.k,step);}
+ if(g.tool==='move'){if(g.pickAxis){if(Math.hypot(dx,dy)<10)return 0;let best=-1;for(const i of [0,1,2]){const d=[0,0,0];d[i]=1;const k=view.cam.r*.05,a=view.project(g.c),b=view.project(C.add(g.c,C.mul(d,k))),x=b[0]-a[0],y=b[1]-a[1],l=Math.hypot(x,y);if(l*dsPerPx()<k*.2)continue;const q=Math.abs(dx*x+dy*y)/l/Math.hypot(dx,dy);if(q>best){best=q;shp.axis=i;}}g.pickAxis=false;}
+  const d=[0,0,0];d[shp.axis]=1;const a=shpAlong(g.c,d);return shpRound((dx*a.u[0]+dy*a.u[1])*a.k,step);}
+ if(g.tool==='inset'||g.tool==='bev')return Math.max(0,shpRound(Math.hypot(dx,dy)*dsPerPx(),step));
+ if(g.tool==='scale')return Math.max(.05,shpRound(g.far>34?Math.hypot(px-g.s[0],py-g.s[1])/g.far:Math.exp((dx-dy)/160),shp.snap!==!!g.free?.05:.001));
+ if(g.tool==='turn')return shpRound((Math.abs(dx)>Math.abs(dy)?dx:-dy)*.4,shp.snap!==!!g.free?5:.1);
+ if(g.tool==='cut'){const [a,b]=shp.edges[0].map(i=>view.project(shpWorld(g.m,g.m.V[i])));return C.clamp(shpRound(shpNear([px,py],a,b).t,shp.snap!==!!g.free?.05:.001),.02,.98);}
+ return 0;
+}
+// However many moves the finger reports, the shape is worked out once a frame.
+function shpSoon(g,fn){g.next=fn;if(typeof requestAnimationFrame!=='function'){shpNow(g);return;}g.frame||=requestAnimationFrame(()=>{g.frame=0;if(shp.drag===g)shpNow(g);});}
+function shpNow(g){const fn=g.next;g.next=null;fn?.();}
+function shpDragMove(px,py){const g=shp.drag;if(!g)return;shpSoon(g,g.sec?()=>shpSecMove(px,py):()=>shpShow(shpValue(g,px,py)));}
+function shpShow(v){
+ const g=shp.drag;if(!g||g.v===v)return;g.v=v;const r=shpMake(g.tool,v,g.m,true);shp.err=r.error||'';if(r.error){shpNumber(v);requestDraw();return;}g.good=v;g.r=r.same?null:r;
+ // the part itself wears the new shape until the finger is lifted; what it was is kept beside it
+ const own=[g.p,...shpPeers(g.p)];g.kept||=[...own.map(q=>[q,{...q}])];shpBack(g);if(g.r){g.ride=r.moved.length?shpRiders(g.p,r.moved):null;shpWrite(g.p,r.q.mesh,false);
+  if(g.ride&&g.ride.rows.length<=80)for(const x of g.ride.rows){g.kept.push([x.it,{...x.it}]);if(x.list==='parts')x.it.c=x.out.c.slice();else{x.it.p=x.out.p.slice();if(x.out.n)x.it.n=x.out.n.slice();}}}
+ live.visualKey=null;/* the part itself is written, with no new generation of the engine: the preview is told to look again */queuePreview('parts',g.kept.filter(([q])=>ship.parts.includes(q)).map(x=>x[0]));queuePreview('fits',g.kept.filter(([q])=>ship.fits.includes(q)).map(x=>x[0]));g.now=g.r?shpRead({...g.r.q}):null;g.shift=null;shpNumber(v);requestDraw();
+}
+function shpBack(g){const all=g.kept||[];for(const [q,o] of all){for(const k of Object.keys(q))if(!(k in o))delete q[k];Object.assign(q,o);}g.kept=all.filter(([q])=>q===g.p||q.k===g.p.k&&shpPeers(g.p).includes(q));}
+function shpDragEnd(cancel){
+ const g=shp.drag;if(!g)return;if(cancel)g.next=null;else shpNow(g);if(g.frame){cancelAnimationFrame(g.frame);g.frame=0;}if(g.sec){shpSecEnd(cancel);return;}const v=g.good,items=(g.kept||[]).map(x=>x[0]);shpBack(g);shp.drag=null;shp.cache=null;shp.err='';if(cancel||!g.r||!shpCommit(g.tool,shpHolds(g,v))){if(items.length){live.visualKey=null;queuePreview('parts',items.filter(q=>ship.parts.includes(q)));queuePreview('fits',items.filter(q=>ship.fits.includes(q)));touch('parts');}shelfSync();requestDraw();}
+}
+function shpHolds(g,v){
+ if(g.m.f.length<=700||!shpMake(g.tool,v).error)return v;let lo=g.tool==='scale'?1:0,hi=v;for(let i=0;i<6;i++){const at=(lo+hi)/2;if(shpMake(g.tool,at).error)hi=at;else lo=at;}toast('ここまで');return lo;
+}
+function shpNumber(v){const n=$('#dsBody [data-shp-num]'),r=$('#dsBody [data-shp-range]'),u=shpUnit();if(n&&document.activeElement!==n)n.value=dsRound(v*u);if(r&&document.activeElement!==r)r.value=v*u;}
+const shpUnit=(t=shpTool())=>['scale','cut'].includes(t)?100:1;
+// ---- the hull's sections ----
+// A hull is made of sections from stern to bow (width and thickness as shares of its size); one of them is taken hold of at a time.
+const SHP_SEC={w:{name:'幅',j:1,axis:2,lo:.005,hi:1.5,of:hp=>hp.W},h:{name:'厚さ',j:2,axis:1,lo:.005,hi:1.5,of:hp=>hp.H},y:{name:'上下',j:3,axis:1,lo:-.5,hi:.8,of:hp=>hp.H},x:{name:'前後の位置',j:0,axis:0,lo:0,hi:1,of:hp=>hp.L}};
+// A round hull is given more sections, closer together at its ends, so that it is still round once they are written down.
+const shpFirst=hp=>(hp.plan==='ellipse'||hp.plan==='cigar'?[0,.02,.06,.13,.24,.38,.5,.62,.76,.87,.94,.98,1]:C.planStations(hp)).map(t=>C.profileAt(hp,t));
+function shpRows(){const hp=hullEditorProfile();return hp.stations||shpFirst(hp);}
+function shpRing(p,hp,row){const s=C.sectionBase({...hp,assembly:false},row[0]*hp.L),at=q=>C.worldStruct(p,[row[0]*hp.L-hp.L/2,q[1]-hp.H/2,q[0]]);const l=s.poly?.length>2?s.poly:[[-s.hw,s.yc],[0,s.ybot],[s.hw,s.yc],[0,s.ytop]];return {l:l.map(at),side:at([s.hw,s.yc]),port:at([-s.hw,s.yc]),top:at([0,s.ytop]),mid:at([0,s.yc])};}
+function shpRings(p=shpPart()){const hp=hullEditorProfile();return shpRows().map(r=>shpRing(p,hp,r));}
+function shpSecSet(i){shpSettle();const p=shpPart();shp.id=p.id;shp.kind='sec';shp.at=C.clamp(i,0,shpRows().length-1);shp.ids=[];shp.faces=[];if(!SHP_SEC[shp.tool.sec]||shpSecOff(shp.tool.sec))shp.tool.sec='w';}
+// What cannot be changed on this section: the ends stay where they are, and the bow is as thick as it is wide while the two are linked.
+function shpSecOff(k){const n=shpRows().length,end=shp.at===0||shp.at===n-1;return k==='x'?end:k==='h'?shp.at>=n-2&&!hullEditorProfile().bowFree:false;}
+function shpSecTap(px,py){
+ const p=shpPart(),other=pick(px,py,{parts:true,fits:true,plates:true});if(other&&(other.fit||other.part&&other.part.id!==p.id)||!other)return false;let best=null;shpRings(p).forEach((g,i)=>{const s=g.l.map(q=>view.project(q));for(let k=0;k<s.length;k++){const d=shpNear([px,py],s[k],s[(k+1)%s.length]).d;if(!best||d<best.d)best={i,d};}});if(!best)return false;
+ shpSecSet(best.i);dshelf.pop=null;clearHover();shelfSync();requestDraw();return true;
+}
+function shpSecWrite(j,v){
+ const hp=hullEditorProfile(),a=hp.stations||=shpFirst(hp),i=shp.at,row=a[i];while(row.length<=j)row.push(row.length===3?0:0);const s=Object.values(SHP_SEC).find(x=>x.j===j);if(j===0&&(i===0||i===a.length-1))return row[0];
+ row[j]=j===0?C.clamp(v,a[i-1][0]+.002,a[i+1][0]-.002):C.clamp(v,s.lo,s.hi);if(j===1&&hp.stations&&i>=a.length-2&&!hp.bowFree)row[2]=row[1];C.normalizeBow(hp);return row[j];
+}
+function shpSecGet(k=shp.tool.sec){const hp=hullEditorProfile(),s=SHP_SEC[k];return (shpRows()[shp.at]?.[s.j]??0)*s.of(hp);}
+function shpSecPut(v,going){const k=shp.tool.sec,s=SHP_SEC[k],hp=hullEditorProfile();if(!Number.isFinite(v))return;if(shpSecOff(k)||!going&&Math.abs(v-shpSecGet())<1e-9)return;const go=()=>shpSecWrite(s.j,v/s.of(hp));if(going){beginDrag('船体断面を調整');go();touch('hull');scheduleStats(350);/* the hull's lines follow the finger; its plates follow when the Worker answers */}else mutate('船体断面を調整',()=>{go();},'hull');requestDraw();}
+function shpSecStart(px,py,axis=null){
+ const p=shpPart(),g=shpRing(p,hullEditorProfile(),shpRows()[shp.at]);let k=axis;if(!k){const near=(q,r=24)=>{const s=view.project(q);return Math.hypot(s[0]-px,s[1]-py)<r;};k=near(g.side)||near(g.port)?'w':near(g.top)?'h':null;}if(!k)return false;if(shpSecOff(k))return false;
+ shp.tool.sec=k;const s=SHP_SEC[k],d=[0,0,0];d[s.axis]=1;if(k==='w'&&Math.hypot(...(q=>[q[0]-px,q[1]-py])(view.project(g.port)))<Math.hypot(...(q=>[q[0]-px,q[1]-py])(view.project(g.side))))d[2]=-1;
+ const from=k==='w'?d[2]>0?g.side:g.port:k==='h'?g.top:g.mid;shp.drag={sec:k,x:px,y:py,v0:shpSecGet(k),way:shpAlong(from,shpTurnOut3(p,d)),gain:k==='w'||k==='h'?2:1};return true;
+}
+function shpSecMove(px,py){const g=shp.drag,v=shpRound(g.v0+((px-g.x)*g.way.u[0]+(py-g.y)*g.way.u[1])*g.way.k*g.gain,shpStep());if(v===g.v)return;g.v=v;shpSecPut(v,true);shpNumber(shpSecGet());}
+function shpSecEnd(cancel){const g=shp.drag;shp.drag=null;if(g.v!=null){if(cancel&&dragSnap){const old=dragSnap;dragSnap=null;restore(old);}else endDrag();renderPanel();}shelfSync();requestDraw();}
+function shpSecAdd(){const a=shpRows();if(a.length>=32){toast('断面は32個までです');return;}const i=Math.min(shp.at,a.length-2),t=(a[i][0]+a[i+1][0])/2;mutate('船体断面を追加',()=>{const hp=hullEditorProfile();hp.stations||=shpFirst(hp);hp.stations.splice(i+1,0,C.profileAt(hp,t));C.normalizeBow(hp);},'hull');shp.at=i+1;renderPanel();requestDraw();}
+function shpSecDrop(){const a=shpRows(),i=shp.at;if(i<=0||i>=a.length-1)return;mutate('船体断面を削除',()=>{const hp=hullEditorProfile();hp.stations||=shpFirst(hp);hp.stations.splice(i,1);C.normalizeBow(hp);},'hull');shp.at=i-1;renderPanel();requestDraw();}
+// ---- the shelf's part of it ----
+function shpHTML(q){
+ const p=q.it,k=shp.kind,tool=shpTool(),n=k==='face'?shp.faces.length:k==='edge'?shp.edges.length:shp.ids.length,sec=k==='sec',hp=sec?hullEditorProfile():null,rows=sec?shpRows():null;
+ const flag=(id,label,on,say)=>`<button type="button" class="ds-flag" data-shp="${id}" aria-pressed="${on}" title="${esc(T(say))}">${esc(T(label))}</button>`;
+ const name=k==='all'?'形を変える':sec?`断面 ${shp.at+1} / ${rows.length}`:n>1?`${T(SHP_KIND[k])} × ${n}`:SHP_KIND[k],head=`<div class="ds-head"><p class="ds-name"><b>${esc(T(name))}</b><small>${esc(T(C.partLabel(p)))}${p.tw!=null&&st.mirror?' · '+esc(T('左右で一対')):''}</small></p>${sec?'':flag('sym','対称',shpSym(p),'この部品の左右を同じ形に保つ')}${flag('snap','吸い付く',shp.snap,'切りのよい値で止まる')}${sec||k==='all'?'':flag('multi','複数',shp.multi,'いくつも選ぶ')}<button type="button" class="ds-x" data-shp="out" aria-label="${esc(T('形の編集を終える'))}">${dsIcon('close')}</button></div>`;
+ if(k==='all')return head+`<div class="ds-rows"><div class="ds-seg" role="group" aria-label="${esc(T('つかむ所'))}">${[['','どこでも'],['face','面'],['edge','辺'],['vert','角']].map(([v,t])=>`<button type="button" data-shp-only="${v}" aria-pressed="${(shp.only||'')===v}">${esc(T(t))}</button>`).join('')}</div><p class="ds-note">${esc(T('艦の上で、変えたい面、辺、角をタップしてください。光った所を引くと形が変わります。'))}</p></div>`;
+ const tools=`<div class="ds-tools ds-t${SHP_TOOLS[k].length}">${SHP_TOOLS[k].map(([id,icon,label])=>`<button type="button" class="ds-tool${id==='del'?' ds-danger':''}" data-shp-tool="${id}"${id==='del'?'':` aria-pressed="${tool===id}"`}${n>1&&['inset','bev','cut','del'].includes(id)||sec&&shpSecOff(id)?` disabled title="${esc(T(id==='h'?'艦首は幅と厚さが連動しています。「編集」で連動を切ると変えられます':'艦首と艦尾の断面は前後に動かせません'))}"`:''}>${dsIcon(icon)}<span>${esc(T(label))}</span></button>`).join('')}</div>`;
+ const seg=(l,on,a)=>`<div class="ds-seg" role="group">${l.map(([v,t])=>`<button type="button" data-shp-${a}="${v}" aria-pressed="${v===on}">${esc(T(t))}</button>`).join('')}</div>`,label=SHP_TOOLS[k].find(t=>t[0]===tool)?.[2]||'';
+ const line=(lo,hi,v,step,unit,go)=>`<div class="ds-line${go?' ds-go':''}">${go?'':`<button type="button" class="ds-b" data-shp="less" aria-label="${esc(T(label+'を減らす'))}">−</button>`}<input type="range" min="${lo}" max="${hi}" step="${step}" value="${v}" data-shp-range aria-label="${esc(T(label))}">${go?'':`<button type="button" class="ds-b" data-shp="plus" aria-label="${esc(T(label+'を増やす'))}">＋</button>`}<label class="ds-num"><input type="number" step="any" inputmode="decimal" data-shp-num value="${dsRound(v)}" aria-label="${esc(T(label)+' '+unit)}"><i>${unit}</i></label>${go?`<button type="button" class="ds-b ds-do" data-shp="do">${esc(T('決める'))}</button>`:''}</div>`;
+ if(sec){const s=SHP_SEC[tool],v=shpSecGet(),w=s.of(hp),lo=tool==='x'?(rows[shp.at-1]?.[0]??0)*w:tool==='y'?-w/2:0,hi=tool==='x'?(rows[shp.at+1]?.[0]??1)*w:tool==='y'?w/2:Math.max(w*1.2,v*1.2);return head+tools+`<div class="ds-rows">${line(+lo.toFixed(2),+hi.toFixed(2),v,'any','m')}<div class="ds-seg"><button type="button" data-shp="prev"${shp.at?'':' disabled'}>${esc(T('艦尾側へ'))}</button><button type="button" data-shp="next"${shp.at<rows.length-1?'':' disabled'}>${esc(T('艦首側へ'))}</button><button type="button" data-shp="add"${rows.length>=32?' disabled':''}>${esc(T('断面を足す'))}</button><button type="button" data-shp="drop"${shp.at&&shp.at<rows.length-1?'':' disabled'}>${esc(T('断面を消す'))}</button></div></div>`;}
+ const big=Math.max(...p.s),r=big*.5;let body='';
+ if(tool==='move')body=seg(DS_AXES.map((t,i)=>[i,t]),shp.axis,'axis')+line(-r,r,0,'any','m');else if(tool==='turn')body=seg(DS_TURNS,shp.turn,'turn')+line(-60,60,0,1,'°');else if(tool==='scale')body=line(10,200,100,1,'%');else if(tool==='ext')body=line(-r,r,0,'any','m');
+ else if(tool==='cut')body=line(2,98,shp.val.cut,1,'%',1);else if(tool==='inset'||tool==='bev'){const top=shpRoom();if(!(shp.val[tool]>0&&shp.val[tool]<top))shp.val[tool]=+(top*.3).toPrecision(2);body=line(0,+top.toFixed(3),shp.val[tool],'any','m',1);}
+ return head+tools+`<div class="ds-rows">${body}</div>`;
+}
+// The widest frame or bevel that could fit here, for the slider's end.
+function shpRoom(){const m=shpModel();if(!m)return 1;if(shp.kind==='face'){const P=m.f[shp.faces[0]].map(i=>m.V[i]),c=shpMid(P);return Math.max(.02,Math.min(...P.map((a,i)=>{const b=P[(i+1)%P.length],u=C.norm(C.sub(b,a));return C.len(C.cross(C.sub(c,a),u));}))*.98);}const [a,b]=shp.edges[0],e=C.norm(C.sub(m.V[b],m.V[a]));let r=Infinity;for(const x of m.E)for(const [i,j] of [[x.a,x.b],[x.b,x.a]])if((i===a||i===b)&&j!==a&&j!==b){const s=C.len(C.cross(C.sub(m.V[j],m.V[i]),e));if(s>1e-6)r=Math.min(r,s);}return Number.isFinite(r)?Math.max(.02,r*.98):1;}
+function shpPress(k){
+ shpSettle();const p=shpPart();if(!p)return;
+ if(k==='open'){dshelf.pop=null;if(shpWay(p)==='sec')shpSecSet(shp.id===p.id&&shp.at?shp.at:Math.floor(shpRows().length/2));else shpSet('all');xfReset();}
+ else if(k==='out'){if(['all','sec'].includes(shp.kind))shpClear();else shpSet('all');}
+ else if(k==='sym'){shp.sym=!shpSym(p);}else if(k==='snap')shp.snap=!shp.snap;else if(k==='multi')shp.multi=!shp.multi;
+ else if(k==='prev')shpSecSet(shp.at-1);else if(k==='next')shpSecSet(shp.at+1);else if(k==='add')shpSecAdd();else if(k==='drop')shpSecDrop();
+ else if(k==='do')shpCommit(shpTool(),shp.val[shpTool()]/shpUnit());
+ else if(k==='less'||k==='plus'){const s=k==='less'?-1:1,t=shpTool();if(shp.kind==='sec'){shpSecPut(shpSecGet()+s*dsStep());renderPanel();}else shpCommit(t,t==='scale'?s>0?1.05:1/1.05:s*(t==='turn'?5:dsStep()));}
+ shelfSync();requestDraw();
+}
+function shpUse(tool){shpSettle();if(!SHP_TOOLS[shp.kind]?.some(t=>t[0]===tool))return;if(tool==='del'){shpCommit('del',0);shelfSync();return;}shp.tool[shp.kind]=tool;shelfSync();requestDraw();}
+// A slider shows the shape as it goes, like a finger; a number is made at once. Frame, bevel and cut are shown as lines first and made by 「決める」.
+function shpInput(t,done){
+ const v=Number(t.value),tool=shpTool();if(t.value===''||!Number.isFinite(v)||!shpOn())return;if(shp.kind==='sec'){if(done){if(dragSnap)endDrag();else shpSecPut(v);renderPanel();}else shpSecPut(v,true);}
+ else if(tool in shp.val)shp.val[tool]=v;
+ else if(done){if(shp.drag){if(!t.matches('[data-shp-range]')){shpDragEnd(true);shpCommit(tool,v/shpUnit());}else shpDragEnd(false);}else shpCommit(tool,v/shpUnit());}
+ else if(t.matches('[data-shp-range]')){if(!shp.drag){shp.drag=shpGrab(0,0);if(shp.drag)shp.drag.range=true;}if(shp.drag){const n=shpRound(v/shpUnit(),shp.snap&&shpUnit()===1&&tool!=='turn'?dsStep():.001);shpSoon(shp.drag,()=>shpShow(n));}}
+ if(!done){const o=t.closest('.ds-line')?.querySelector(t.matches('[data-shp-range]')?'[data-shp-num]':'[data-shp-range]');if(o)o.value=t.matches('[data-shp-range]')?dsRound(v):v;}requestDraw();
+}
+// ---- what is drawn over the part ----
+const SHP_ARROWS=['n',...DS_ARROWS.map(([i,s])=>`${i}:${s}`)];
+function shpDraw(){
+ const box=$('#shpLay');if(!box)return;const lay=box.querySelector('[data-shp-lines]'),hide=()=>{box.setAttribute('hidden','');if(lay.innerHTML)lay.innerHTML='';$('#shpSay').hidden=true;};box.classList.toggle('hand',!!shp.drag?.hand);if(!view||!ship||!dsOn()||trial.on||!shp.kind||!shpOn()||shot.on||document.body.classList.contains('title-open')){hide();return;}
+ const p=shpPart(),vp=$('#viewport').getBoundingClientRect(),S=w=>{const s=view.project(w);return s[2]<1?[s[0]-vp.left,s[1]-vp.top]:null;},path=(l,close)=>l.every(Boolean)?`M${l.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join('L')}${close?'Z':''}`:'';box.removeAttribute('hidden');let h='',arrows={},bubble='';
+ if(shp.kind==='sec'){
+  const R=shpRings(p),g=R[shp.at],tool=shp.tool.sec;R.forEach((r,i)=>{if(i!==shp.at)h+=`<path class="wire" d="${path(r.l.map(S),true)}"/>`;});h+=`<path class="on" d="${path(g.l.map(S),true)}"/>`;for(const q of [g.side,g.port,g.top]){const s=S(q);if(s)h+=`<circle class="dot on" cx="${s[0]}" cy="${s[1]}" r="8"/>`;}
+  const s=SHP_SEC[tool],d=[0,0,0];d[s.axis]=1;if(!shpSecOff(tool))arrows.n={at:tool==='w'?g.side:tool==='h'?g.top:g.mid,d:shpTurnOut3(p,d),sec:tool};if(shp.drag?.v!=null)bubble=[tool==='w'?g.side:g.top,fmtM(shpSecGet())];
+ }else{
+  const g=shp.drag,m=g?.now||shpModel(p);if(!m){hide();return;}const W=m.V.map(q=>shpWorld(m,q)),sight=shpSight(),P=W.map(S),front=m.f.map((t,i)=>shpFaces(shpTurnOut(p,m.N[i]),W[t[0]],sight)),base=shp.kind==='all';
+  if(m.E.length<=1500){let a='',b='';for(const e of m.E){if(!P[e.a]||!P[e.b])continue;if(e.f.some(i=>front[i]))a+=path([P[e.a],P[e.b]]);else if(m.E.length<200)b+=path([P[e.a],P[e.b]]);}h+=`<path class="wire back" d="${b}"/><path class="wire" d="${a}"/>`;}
+  const sel=g?.r?g.r.sel:null,kind=sel?sel[0]:shp.kind,faces=sel?kind==='face'?sel[1]:[]:shp.faces,edges=sel?kind==='edge'?sel[1]:[]:shp.edges||[],ids=kind==='vert'?sel?sel[1]:shp.ids:[],bad=shp.err?' bad':'';
+  for(const i of faces)if(m.f[i])h+=`<path class="on face${bad}${front[i]?'':' far'}" d="${path(m.f[i].map(j=>P[j]),true)}"/>`;for(const [a,b] of edges)h+=`<path class="on edge${bad}" d="${path([P[a],P[b]])}"/>`;for(const i of ids)if(P[i])h+=`<circle class="dot on${bad}" cx="${P[i][0]}" cy="${P[i][1]}" r="8"/>`;
+  if(base&&m.V.length<=160||shp.only==='vert'&&base)for(const e of new Set(m.E.filter(e=>e.f.some(i=>front[i])).flatMap(e=>[e.a,e.b])))if(P[e])h+=`<circle class="dot" cx="${P[e][0]}" cy="${P[e][1]}" r="3.6"/>`;
+  const tool=shpTool(),pts=kind==='face'?faces.flatMap(i=>m.f[i]||[]):kind==='edge'?edges.flat():ids;
+  if(!base&&pts.length){const at=shpMid([...new Set(pts)].map(i=>W[i]));if(tool==='ext')arrows.n={at,d:kind==='face'?shpTurnOut(p,faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])):[0,1,0]};if(tool==='move'&&(!g||g.range||!g.arrow&&g.pickAxis!==false||g.v==null))for(const [i,s] of DS_ARROWS){const d=[0,0,0];d[i]=s;arrows[`${i}:${s}`]={at,d};}else if(tool==='move'&&g)for(const s of [1,-1]){const d=[0,0,0];d[shp.axis]=s;arrows[`${shp.axis}:${s}`]={at,d};}
+   if(!g&&tool in shp.val){const v=shp.val[tool]/shpUnit(),key=[p.id,tool,v,shp.ids.join(),shpSym(p)].join('|');if(shp.ghost?.key!==key||shp.ghost.src!==m){const r=v>0?shpMake(tool,v,m,true):{};shp.ghost={key,src:m,r:r.q?shpRead(r.q):null,sel:r.sel,error:r.error||''};}const G=shp.ghost;if(G.r){let a='';const old=m.V.length;for(const e of G.r.E)if((e.a>=old||e.b>=old||tool==='bev')&&G.sel&&(G.sel[0]!=='edge'||e.a>=old&&e.b>=old)){const A=S(shpWorld(m,G.r.V[e.a])),B=S(shpWorld(m,G.r.V[e.b]));if(tool==='bev'){const F=G.r.f[G.sel[1][0]];if(!F||!F.includes(e.a)||!F.includes(e.b))continue;}if(A&&B)a+=path([A,B]);}h+=`<path class="ghost" d="${a}"/>`;}else if(G.error)bubble=[at,T(G.error)];}
+   if(g&&g.v!=null)bubble=[at,shp.err?T(g.good==null&&shp.err===C.MESH_SIDES?shp.err:'ここまで'):tool==='scale'||tool==='cut'?Math.round(g.v*100)+'%':tool==='turn'?`${g.v}°`:(g.v>0&&['ext','move'].includes(tool)?'+':'')+fmtM(g.v)];}
+ }
+ lay.innerHTML=h;for(const k of SHP_ARROWS){const e=box.querySelector(`[data-shp-arrow="${k}"]`),a=arrows[k],o=a&&S(a.at);if(!o){e.style.display='none';continue;}const w=shpAlong(a.at,a.d),raw=view.project(C.add(a.at,C.mul(a.d,view.cam.r*.05))),l=Math.hypot(raw[0]-vp.left-o[0],raw[1]-vp.top-o[1])*dsPerPx();if(k!=='n'&&l<view.cam.r*.05*.2){e.style.display='none';continue;}e.style.display='';e.setAttribute('transform',`translate(${o[0].toFixed(1)} ${o[1].toFixed(1)}) rotate(${(Math.atan2(w.u[1],w.u[0])*180/Math.PI).toFixed(1)})`);e._sec=a.sec||null;}
+ const b=$('#shpSay'),at=bubble&&S(bubble[0]);if(at){b.hidden=false;b.textContent=bubble[1];b.classList.toggle('bad',!!shp.err||!!shp.ghost?.error&&!shp.drag);b.style.left=C.clamp(at[0]+46,50,vp.width-60)+'px';b.style.top=C.clamp(at[1]-34,24,vp.height-24)+'px';}else b.hidden=true;
+}
+function shpArrowDown(e){
+ const h=e.target.closest?.('[data-shp-arrow]');if(!h||!shpOn())return;e.preventDefault();e.stopPropagation();if(shp.drag){if(shp.drag.hand)shpDragEnd(e.button!==0);return;}const k=h.dataset.shpArrow;let g;if(h._sec){if(!shpSecStart(e.clientX,e.clientY,h._sec))return;g=shp.drag;}else{if(k!=='n')shp.axis=+k.split(':')[0];g=shp.drag=shpGrab(e.clientX,e.clientY);if(!g)return;}g.arrow=k;g.id=e.pointerId;$('#shpLay').setPointerCapture?.(e.pointerId);h.classList.add('on');
+}
+function shpArrowMove(e){const g=shp.drag;if(!g||g.id!==e.pointerId)return;g.free=e.ctrlKey||e.metaKey;shpDragMove(e.clientX,e.clientY);}
+function shpArrowEnd(e,cancel){const g=shp.drag;if(!g||g.id!==e.pointerId)return;$$('#shpLay .on[data-shp-arrow]').forEach(h=>h.classList.remove('on'));shpDragEnd(cancel);}
+// ---- keys, as in the modelling programs: G move, R turn, S size, E pull, I frame, Ctrl+B bevel, K cut, 1 2 3 corners edges faces, X Y Z the way, digits, Enter or a click, Esc ----
+function shpKey(e){
+ const p=dsOn()&&!designUI.drawer&&!designUI.armed&&!document.body.classList.contains('title-open')?shpPart():null;if(!p||shpWay(p)!=='mesh')return false;const k=e.key.length===1?e.key.toLowerCase():e.key,mod=e.ctrlKey||e.metaKey,g=shp.drag?.hand?shp.drag:null,take=()=>{e.preventDefault();return true;};
+ if(g){
+  if(k==='Escape'){shpDragEnd(true);return take();}if(k==='Enter'){shpDragEnd(false);return take();}
+  if('xyz'.includes(k)&&k.length===1&&!mod){const i={x:0,y:2,z:1}[k];/* Z is up there; here the ship's own up */if(g.tool==='move'){shp.axis=i;g.pickAxis=false;}else if(g.tool==='turn')shp.turn=i;g.v=null;shpShow(g.typed?shpTyped(g):shp.mouse?shpValue(g,...shp.mouse):0);return take();}
+  if(/^[\d.\-]$/.test(k)&&!mod||k==='Backspace'){g.typed=k==='Backspace'?(g.typed||'').slice(0,-1):(g.typed||'')+k;shpShow(shpTyped(g));return take();}return take();
+ }
+ if(shp.drag)return take();if(e.altKey||e.shiftKey)return false;
+ if(!mod&&'123'.includes(k)&&k.length===1){shp.only={1:'vert',2:'edge',3:'face'}[k];if(!shp.kind)shpSet('all');shelfSync();requestDraw();return take();}
+ const tool=mod?{b:'bev'}[k]:{g:'move',r:'turn',s:'scale',e:'ext',i:'inset',k:'cut'}[k];if(!tool)return false;if(!['face','edge','vert'].includes(shp.kind)){const w={move:'move',turn:'turn',scale:'size'}[tool];if(w&&!shp.kind){dsPress(w);return take();}return mod?false:take();}
+ if(!SHP_TOOLS[shp.kind].some(t=>t[0]===tool))return take();shpUse(tool);const m=shp.mouse;if(m){shp.drag=shpGrab(...m);if(shp.drag){shp.drag.hand=true;shp.drag.pickAxis=tool==='move';}}return take();
+}
+const shpTyped=g=>{const v=parseFloat(g.typed);return Number.isFinite(v)?v/(g.tool==='cut'?100:1):g.tool==='scale'?1:0;};
+// The mouse moves what a key has taken hold of; a click sets it down, the other button lets go of it.
+function shpHand(e,kind){
+ if(e.pointerType==='mouse')shp.mouse=[e.clientX,e.clientY];const g=shp.drag;if(!g?.hand)return false;if(kind==='down'){e.preventDefault();shpDragEnd(e.button!==0);}else if(!g.typed){g.free=e.ctrlKey||e.metaKey;shpDragMove(e.clientX,e.clientY);}return true;
+}
+function bindShape(){
+ const vp=$('#viewport');if(!vp||$('#shpLay'))return;const cls=k=>k==='n'?'ds-a-n':'ds-a-'+'xyz'[+k[0]];
+ vp.insertAdjacentHTML('beforeend',`<svg class="ds-gizmo shp-lay" id="shpLay" hidden aria-hidden="true"><g data-shp-lines></g>${SHP_ARROWS.map(k=>`<g data-shp-arrow="${k}" class="${cls(k)}"><path d="M${k==='n'?'10':'20'} 0H62"/><path class="tip" d="M60 -10L82 0L60 10z"/><circle cx="66" cy="0" r="24"/></g>`).join('')}</svg><output class="shp-say" id="shpSay" hidden></output>`);
+ const g=$('#shpLay');g.addEventListener('pointerdown',shpArrowDown);g.addEventListener('pointermove',shpArrowMove);g.addEventListener('pointerup',e=>shpArrowEnd(e,false));g.addEventListener('pointercancel',e=>shpArrowEnd(e,true));
+ const body=$('#dsBody');body.addEventListener('click',e=>{const b=e.target.closest('[data-shp],[data-shp-tool],[data-shp-axis],[data-shp-turn],[data-shp-only]');if(!b||b.disabled)return;const d=b.dataset,held=document.activeElement===b,at=[...b.attributes].find(a=>a.name.startsWith('data-shp'));if(d.shp)shpPress(d.shp);else if(d.shpTool)shpUse(d.shpTool);else{shpSettle();if(d.shpAxis!=null)shp.axis=+d.shpAxis;else if(d.shpTurn!=null)shp.turn=+d.shpTurn;else shp.only=d.shpOnly||null;shelfSync();requestDraw();}if(held&&!b.isConnected)$(`#dsBody [${at.name}="${at.value}"]`)?.focus({preventScroll:true});});
+ body.addEventListener('input',e=>{if(e.target.matches('[data-shp-range]')){shp.slide=true;shpInput(e.target,false);}else if(e.target.matches('[data-shp-num]')&&shpTool()in shp.val)shpInput(e.target,false);});
+ body.addEventListener('change',e=>{const t=e.target;if(!t.matches('[data-shp-range],[data-shp-num]'))return;shp.slide=false;shpInput(t,true);t.blur?.();shelfSync();});
+ window.addEventListener('pointerdown',e=>{if(shp.drag?.hand&&!e.target.closest?.('#cv,#shpLay')){shpSettle();shelfSync();}},true);
+ for(const k of ['pointerup','pointercancel','touchend','touchcancel'])window.addEventListener(k,()=>{if(shp.slide)setTimeout(()=>{if(!shp.slide)return;shp.slide=false;if(shp.drag?.range)shpDragEnd(false);else if(shp.kind==='sec'&&dragSnap){endDrag();renderPanel();}shelfSync();},60);},true);/* a slider let go without a change event */
 }
 
 // ---------- joints, traverse mounts and triggers in the design screen ----------
@@ -6783,7 +7094,7 @@ function start(hot) {
     window.claude.hot.snapshot(() => ({design: ship ? designUISavedDesign() : null, ui: {tab: st.tab, part: st.part, partTool: st.partTool, mirror: st.mirror, view: st.view, coded: st.coded, fit: st.fit, equipmentId:st.equipmentId,group:st.group,ped: st.ped,batteryCaliber:st.batteryCaliber,batteryGuns:st.batteryGuns}}));
   }
   Store.init();
-  window.__yard = {veObject: () => veObject(), designUI, designUIOpen: w => designUIOpen(w), designUIArm: () => designUIArm(), designUIClose: k => designUIClose(k), tool: () => tool(), get ship() { return ship; }, editorAuthoringReady: () => !!ship && ship.parts.filter(p=>C.isHullStructure(p)).every(editorHullReady), get stats() { return S; }, get retryTimer() { return renderRetryTimer; }, kickLoop: () => requestAnimationFrame(loop), st, draw: requestDraw, renderPanel: () => renderPanel(), fleet, fleetSetMode, renderHealth, restoreRenderer, view: () => view, setShip, C, pick, onTap, touch, eng, openExample, title: titleApi, meshStore, trial, trialCommand, trialStep: dt => trialStep(dt), trialCamera: dt => trialCamera(dt), trialStart: o => trialStart(o), trialJump: k => trialJump(k), spaceBattleLaunch: () => spaceBattleLaunch(), spaceStep: dt => spaceStep(dt), fleetAsset: k => fleetAsset(k), SYSTEMS, JUMP};
+  window.__yard = {veObject: () => veObject(), designUI, designUIOpen: w => designUIOpen(w), designUIArm: () => designUIArm(), designUIClose: k => designUIClose(k), tool: () => tool(), get ship() { return ship; }, editorAuthoringReady: () => !!ship && ship.parts.filter(p=>C.isHullStructure(p)).every(editorHullReady), get stats() { return S; }, get retryTimer() { return renderRetryTimer; }, kickLoop: () => requestAnimationFrame(loop), st, draw: requestDraw, renderPanel: () => renderPanel(), fleet, fleetSetMode, renderHealth, restoreRenderer, view: () => view, setShip, C, pick, onTap, touch, eng, openExample, title: titleApi, meshStore, trial, trialCommand, trialStep: dt => trialStep(dt), trialCamera: dt => trialCamera(dt), trialStart: o => trialStart(o), trialJump: k => trialJump(k), spaceBattleLaunch: () => spaceBattleLaunch(), spaceStep: dt => spaceStep(dt), fleetAsset: k => fleetAsset(k), SYSTEMS, JUMP, shape: {state: shp, model: () => shpModel(), world: shpWorld, rings: () => shpRings()}};
   const boot = window.KSBoot, draft = readDraft(hot);
   const engineStart = YardEngineClient.start(boot ? null : collectSources(), boot ? {workerReady: boot.workerReady} : {});
   // 2026-11-27 (the trial of an Imperial or Venator dropped back to the title on an iPhone): measured in the browser, the background
@@ -7051,7 +7362,8 @@ function titleGalleryRender() {
 const patrolOpt = (() => { try { const o = JSON.parse(LS.get('yard.patrol1') || 'null'); if (o && typeof o === 'object') return {sys: typeof o.sys === 'string' ? o.sys : 'kuat', escorts: Array.isArray(o.escorts) ? o.escorts.filter(k => typeof k === 'string').slice(0, 4) : [], ...([0, 1, 2, 3].includes(o.civ) ? {civ: o.civ} : {}), ...(o.port === 'ground' ? {port: 'ground'} : {})}; } catch (e) {} return {sys: 'kuat', escorts: []}; })();
 function patrolSave() { LS.set('yard.patrol1', JSON.stringify(patrolOpt)); }
 // How many civil ships are about (want: at once, in a system of ordinary traffic) and how many different models they are drawn with. A phone starts with few.
-const PATROL_CIV_LEVELS = [{name: 'なし', want: 0, kinds: 0}, {name: '少なめ', want: 5, kinds: 2}, {name: '標準', want: 9, kinds: 3}, {name: '多め', want: 14, kinds: 5}];
+// big, bigKinds: the warships at a port with mooring devices (2026-12-28).
+const PATROL_CIV_LEVELS = [{name: 'なし', want: 0, kinds: 0, big: 0, bigKinds: 0}, {name: '少なめ', want: 5, kinds: 2, big: 5, bigKinds: 1}, {name: '標準', want: 9, kinds: 3, big: 10, bigKinds: 2}, {name: '多め', want: 14, kinds: 5, big: 16, bigKinds: 3}];
 function patrolCivLevel() { return [0, 1, 2, 3].includes(patrolOpt.civ) ? patrolOpt.civ : typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 1 : 2; }
 const PATROL_ESCORTS = 4;
 // 2026-12-27 (docs/ground-spaceport-2026-12-27.md) Which port the patrol begins at: the one in orbit, or one on the ground, where the system's planet has ground to stand on.
@@ -10360,6 +10672,7 @@ function trialCompositeReady(t,me){return trialCompositePart(t)||C.compositeRead
 function trialCompositeSpend(t,me){const c=t.composite;if(!me)return;me.hyperE=t.rechargeT>0?0/* the last of it */:Math.max(0,(me.hyperE||0)-C.hyperUnitNeedJ(me)/c.packets);if(t.rechargeT>0){me.compShots=(me.compShots||0)+1;trial.compSaid=true;toast('合成レーザーがハイパードライブの電力を使い切りました。充電し直すまで、ジャンプと次の照射はできません。');}}
 function trialCompositeNote(t){const me=trialSystemsUnit(),k=C.hyperCharged(me);return trialCompositePart(t)?'照射中':t.warm>0?'溜めています':k>=C.CRAFT_COMPOSITE.fullAt?`射撃可 · ${gunYieldText(t.composite.burnTT*C.KT_PER_TT)} · 1 回分`:`ハイパードライブの電力がありません（充電 ${num(k*100,0)}%）`;}
 async function trialStart(opts={}){
+ if(typeof shpSettle==='function')shpSettle();
  if(trial.on||trial.busy||!view||fleet.mode!=='design')return;if(!opts.design&&!ship)return;
  const ground=!opts.design&&!opts.battle&&!opts.rts&&!opts.patrol&&trialVehicle();/* #181 */
  if(ground){if(!trialReactorOn()){toast('電源がないため公試を行えません。充電区画を作るか、反応炉と燃料の供給を確認してください。');return;}}
@@ -11181,22 +11494,25 @@ function trialMarkers(){
  const hud=$('#trialHud'),box=hud?.querySelector('.th-tmarks');if(!box||!view)return;const rect=view.canvas.getBoundingClientRect(),hr=hud.getBoundingClientRect(),eye=view.eye(),B=trial.battle,items=[],seen=new Set();
  if(trial.jump?.phase!=='tunnel'&&!trial.jump?.follow){
   for(const t of trial.targets)if(t.alive&&!t.ship)items.push({id:'d'+t.id,pos:t.pos,cls:'',t});
-  if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null&&trial.specCam!=='fleet'/* 2026-12-28 the fleet view follows nobody: every ship has its mark */)continue;if(B.rts&&!voy3DSeen(u)/* Q-4 2026-12-07: flying too, not only watching */){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
+  if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null&&trial.specCam!=='fleet'/* 2026-12-28 the fleet view follows nobody: every ship has its mark */||B.spectate&&B.rts&&(u.warp&&u.warp.t<0||!u.team&&B.arrive?.get(u.id)?.t<.9)/* not out of hyperspace yet, or still coming in (spaceDrawUnits): nothing stands at its place */)continue;if(B.rts&&!voy3DSeen(u)/* Q-4 2026-12-07: flying too, not only watching */){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
   // v22 the squadrons in the air, a chevron each: tap one to ride with it (its wing is then drawn craft by craft)
   if(B?.spectate&&!B.left&&B.cf?.sqPos)for(const [id,x] of B.cf.sqPos){const s=x.s;if(!s||s.n<=0||B.followSq===id)continue;if(tv.len(tv.sub(x.pos,trial.P))>60000)continue;items.push({id:'q'+id,pos:x.pos,cls:'sq '+(x.team?'foe':'ally'),sq:true,lab:dist=>`${x.team?'敵':'友'} ${voySqLabel(s)}${x.team?' ·':''} ${s.n}機 · ${dist} km`});}}
  if(trial.pat&&trial.jump?.phase!=='tunnel')patrolMarks(items);
  // Every bracket is drawn; the names go to the nearest and the marked ones
  // first, each on the right or else the left of its bracket, and a name that
  // would lie over another is left out (its bracket stays).
+ const eyeM=B?.spectate&&B.rts?view.matrices():null,shell=u=>{const q=eyeM&&u&&!u.team?markRing(u,eyeM,rect.width,rect.height):null;return q&&{...q,x:q.x+rect.left-hr.left,y:q.y+rect.top-hr.top};};/* 2026-12-28 a ring lay the same 36 by 24 pixels on every ship, whatever its size, its heading and the distance */
  const picked=B?.spectate&&B.rts&&typeof deckOn==='function'?new Set(deckUnits().map(u=>u.id)):null;/* 2026-12-28 */const vis=[],arrows=[],follow=B?.spectate?B.follow:null,small=rect.width<720||rect.height<480,fs=small?9.5:11,maxLab=small?8:16,tagX=picked&&deck.edge?rect.right-hr.left-deck.edge.r:0;/* the names keep clear of the numbered tags */
  for(const it of items){let el=box.querySelector(`[data-tmark="${it.id}"]`);if(!el){el=document.createElement('div');el.className='th-tmark';el.dataset.tmark=it.id;el.innerHTML='<i></i><b></b><s><em class="sh"></em></s>';box.append(el);}
-  seen.add(it.id);const rel=tv.sub(it.pos,trial.P),q=view.project(rel),on=q[2]>-1&&q[2]<1&&q[0]>rect.left&&q[0]<rect.right&&q[1]>rect.top&&q[1]<rect.bottom;el.hidden=!on;if(!on){if(it.cls==='foe'||!it.u&&it.t)arrows.push({it,q,d:tv.len(tv.sub(rel,eye))});continue;}
+  seen.add(it.id);const rel=tv.sub(it.pos,trial.P),q=view.project(rel),mid=q[2]>-1&&q[2]<1&&q[0]>rect.left&&q[0]<rect.right&&q[1]>rect.top&&q[1]<rect.bottom,ring=shell(it.u),on=mid||!!ring&&ring.x+Math.sqrt(ring.xx)>rect.left-hr.left&&ring.x-Math.sqrt(ring.xx)<rect.right-hr.left&&ring.y+Math.sqrt(ring.yy)>rect.top-hr.top&&ring.y-Math.sqrt(ring.yy)<rect.bottom-hr.top/* the ring of a ship half out of the picture stays */;el.hidden=!on;if(!on){if(it.cls==='foe'||!it.u&&it.t)arrows.push({it,q,d:tv.len(tv.sub(rel,eye))});continue;}
   const x=q[0]-hr.left,y=q[1]-hr.top,d=tv.len(tv.sub(rel,eye)),u=it.u,km=d/1000,dist=km<10?km.toFixed(1):Math.round(km)+'',lock=!!(it.t&&(trial.aim?.lock===it.t||trial.heldLock===it.t));
   const lab=it.lab?it.lab(dist):B?.spectate&&B.rts?`${u.team?'敵 ':''}${voyKnown(u)?shipTag(u.name):'未識別'}${u.out==='電源喪失'?' · 電源喪失':u.out?' · 戦闘不能':shipLossTag(u)}${u.boarding?' · 移乗戦':u.tractor?.mode==='capture'&&u.tractor.lock?' · 接舷':''}`/* 2026-12-28 commanded from above, the name alone */:trial.ground?`${it.cls==='ally'?'友 '+shipTag(u.name):'標的'} · ${trialDistText(d)}`:u?`${u.team?'敵':'友'} ${shipTag(u.name)} · ${dist} km${u.out==='電源喪失'?' · 電源喪失':u.out?' · 戦闘不能':shipLossTag(u)}${u.boarding?' · 移乗戦':u.tractor?.mode==='capture'&&u.tractor.lock?' · 接舷':''}`:`標的 ${dist} km${it.t.hits?' · '+Math.round(it.t.hits/TRIAL_GUN.hitsToKill*100)+'%':''}`;
-  vis.push({el,it,x,y,lab,lock,pri:lock||(u&&u.id===follow&&B?.followSq==null)?-1:it.sq?d*2+1:d});}
+  vis.push({el,it,x,y,lab,lock,ring,mid,pri:lock||(u&&u.id===follow&&B?.followSq==null)?-1:it.sq?d*2+1:d});}
  vis.sort((a,b)=>a.pri-b.pri);const placed=[],hit=r=>placed.some(p=>r[0]<p[2]&&r[2]>p[0]&&r[1]<p[3]&&r[3]>p[1]);let nLab=0;
- for(const v of vis){const {el,it,x,y,lab,lock}=v,u=it.u;el.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
-  let side='';if(!lock){const w=Math.max(textWidthEst(lab,fs)+4,u?(small?48:64):0),top=y-7,bot=y+(u?12:7);const R=[x+15,top,x+15+w,bot],L=[x-15-w,top,x-15,bot];if(nLab>=maxLab)side=' nl';else if(!hit(R)&&(!tagX||R[2]<tagX||x>tagX)){placed.push(R);nLab++;}else if(x-15-w>0&&!hit(L)){placed.push(L);nLab++;side=' lf';}else side=' nl';}
+ for(const v of vis){const {el,it,x,y,lab,lock,ring,mid}=v,u=it.u;el.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+  if(eyeM&&u&&!u.team){const n=v=>Math.round(v*2)/2+'px'/* a layout is asked for only when it is seen */,box=!ring||ring.a>1.5*rect.width?'display:none'/* the eye is at the ship itself */:`left:${n(ring.x-x-ring.a)};top:${n(ring.y-y-ring.b)};width:${n(2*ring.a)};height:${n(2*ring.b)};transform:rotate(${ring.turn.toFixed(2)}rad)`;if(el._ring!==box){el._ring=box;el.querySelector('i').style.cssText=box;}}else if(el._ring){el._ring='';el.querySelector('i').style.cssText='';}/* taken by the enemy: its lozenge */
+  const gap=side=>ring?Math.min(rect.width*.22,ringReach(ring,ring.x-x,ring.y-y,side,-7,12))+5:15,gR=gap(1),gL=gap(-1);if(ring){const g=`${gR.toFixed(0)}px`,l=`${gL.toFixed(0)}px`;if(el._gap!==g+l){el._gap=g+l;el.style.setProperty('--mk-r',g);el.style.setProperty('--mk-l',l);}}
+  let side='';if(!lock){const w=Math.max(textWidthEst(lab,fs)+4,u?(small?48:64):0),top=y-7,bot=y+(u?12:7);const R=[x+gR,top,x+gR+w,bot],L=[x-gL-w,top,x-gL,bot],okR=!hit(R)&&(!tagX||R[2]<tagX||x>tagX),okL=L[0]>0&&!hit(L),near=ring?vis.filter(q=>q!==v&&q.ring&&Math.hypot(q.x-x,q.y-y)<150):[],left=near.length>0&&near.every(q=>x<q.x)/* the ship farthest left has its name on the left, the others on the right */,sides=(left?[[okL,L,' lf'],[okR,R,'']]:[[okR,R,''],[okL,L,' lf']]).filter(q=>q[0]),best=nLab>=maxLab||!mid?null:sides[0];if(best){placed.push(best[1]);nLab++;side=best[2];}else side=' nl';}
   placed.push([x-13,y-13,x+13,y+13]);
   const cls='th-tmark '+it.cls+(lock?' lock':'')+(u?.out?' out':'')+side+(trial.swInArc?.has(u||it.t)?' swin':'')+(!u&&it.t?.ionT>0?' ion':'')+(u&&picked?.has(u.id)?' sel':'');if(el.className!==cls)el.className=cls;
   const lb=el.querySelector('b');if(sourceText(lb) !== String(lab))lb.textContent=lab;
@@ -11986,14 +12302,14 @@ function trialYardHold(dt){
 // The shell in the trial's frame (about the planet's centre): {r, gates: [{at, a, b, rim, d, open}], k: how much of it is left, own: the flown ship is its station}, or null. In a battle of the menu it is the battle's (R.skyShieldWall);
 // the trial of a design that projects one puts it up where the design stands.
 function trialSky(){
- const t=trial.rts?trial.rts.w?.time:trial.t;/* a battle of the menu goes by its own clock */if(trial.skyAt===t&&trial.skyNow!==undefined)return trial.skyNow;trial.skyAt=t;return trial.skyNow=trialSkyFind();
+ const t=trial.rts?trial.rts.w?.time:trial.t;/* a battle of the menu goes by its own clock */const of=trial.rts?trial.battle:trial.P;/* another battle, or the station of a trial moved: found anew */if(trial.skyAt===t&&trial.skyOf===of&&trial.skyNow!==undefined)return trial.skyNow;trial.skyAt=t;trial.skyOf=of;return trial.skyNow=trialSkyFind();
 }
 function trialSkyFind(){
  const s=trialSys();if(s.noBody||trial.ground||trial.planetGone===s.key||trial.jump&&trial.jump.phase!=='spool')return null;
  if(trial.rts){const {w,sys}=trial.rts,B=trial.battle,S=w?.skyShields?.[sys];if(!S||!B)return null;const W=R.skyShieldWall(w,sys),k=W?1:C.clamp(1-(w.time-S.down.t)/2.5,0,1),y=R.skyShieldY(S);if(!(k>0))return null;
   const at=(x,z)=>tv.add(B.O,trialApply(B.E,[x,y,z]));return {own:S.sources.some(q=>q.id===trial.rts.uid),up:trialApply(B.E,[0,1,0])/* the battle's shield is level (R.skyShieldWall) */,r:tv.len(at(0,0)),o:at(0,0),a:trialApply(B.E,[1,0,0]),b:trialApply(B.E,[0,0,1]),k,gates:(W?.gates||[]).map((g,i)=>({at:at(g.x,g.z),a:trialApply(B.E,[Math.cos(g.yaw),0,Math.sin(g.yaw)]),b:trialApply(B.E,[-Math.sin(g.yaw),0,Math.cos(g.yaw)]),rim:g.rim,edges:g.edges,d:S.gates[i].d,open:g.open})),hits:(S.hits||[]).filter(h=>w.time-h.t<2.5).map(h=>({at:at(h.x,h.z),age:Math.max(0,w.time-h.t)}))};}
  const g=trial.p?.skyGate;if(!g?.cover||g.why?.includes('power')||!trial.p.cls?.station||trial.p.cls.ground||trial.battle&&!trial.sky&&!trial.battle.plan?.sandbox)return null;if(!trial.sky)trial.sky=C.planetShieldNew({side:0,sources:[{id:'me',kind:'station',name:trial.p.name}],gates:g.gate&&g.post&&C.gateFaces(g.gate)?[{unit:'me',d:g.gate.d,rim:[...g.gate.rim],edges:g.gate.edges,open:1,want:'open'}]:[]});
- const a=trialCol(trial.R,0),b=trialCol(trial.R,2),at=g.gate&&g.gate.dish==null?tv.add(trial.P,trialApply(trial.R,g.gate.at)):trial.P;return {r:tv.len(at),o:at,a,b,k:1,own:true,gates:trial.sky.gates.map(q=>({at,a,b,rim:q.rim,edges:q.edges,d:q.d,open:q.open})),hits:(trial.skyHits||[]).filter(h=>trial.t-h.t<2.5&&trial.t>=h.t).map(h=>({at:h.p,age:trial.t-h.t}))};
+ const a=trialCol(trial.R,0),b=trialCol(trial.R,2),at=g.gate?tv.add(trial.P,trialApply(trial.R,g.gate.at)):trial.P;return {r:tv.len(at),o:at,a,b,k:1,own:true,gates:trial.sky.gates.map(q=>({at,a,b,rim:q.rim,edges:q.edges,d:q.d,open:q.open})),hits:(trial.skyHits||[]).filter(h=>trial.t-h.t<2.5&&trial.t>=h.t).map(h=>({at:h.p,age:trial.t-h.t}))};
 }
 // Whether a point on the shell is in an open mouth, clear of its rim by r.
 function trialSkyMouth(Q,p,r=0){return C.planetShieldMouth({gates:Q.gates.map(g=>{const v=tv.sub(p,g.at);return {x:-tv.dot(v,g.a),z:-tv.dot(v,g.b),yaw:0,rim:g.rim,edges:g.edges,open:g.open};})},0,0,r);}
@@ -13478,6 +13794,23 @@ function deathBegin(u){
 }
 // Where a unit was struck of late, on the model as built: p, the link it is on (i, -1: the body), its size e (TT) and way d. Taken from the hits the battle is about to count (B.extra), which are not changed.
 const hitMarks=new WeakMap();
+// 2026-12-28 (user「実際の位置とシールドがズレてる」) An ellipsoid (centre in the view's frame, axes R, half-axes) as the eye m (Renderer.matrices) sees it on a picture w by h: the exact ellipse of its edge, {x, y: its
+// middle, a, b: half-axes, turn: rad, xx, xy, yy: its shape} in the picture's pixels (y down). null where it is no ellipse: the eye is in it or beside it. (A line of the picture touches the edge when the
+// plane through the eye does, n·An = (n·c)²: the dual conic A − ccᵀ.)
+function ellipsoidOutline(center,R,semi,m,w,h){
+ const V=m.V,P=m.P,turn=v=>[V[0]*v[0]+V[4]*v[1]+V[8]*v[2],V[1]*v[0]+V[5]*v[1]+V[9]*v[2],V[2]*v[0]+V[6]*v[1]+V[10]*v[2]];if(!(P[11]<0))return null;/* not a perspective */
+ const c=turn(center).map((v,i)=>v+V[12+i]),ax=[0,1,2].map(i=>tv.scale(turn(trialCol(R,i)),semi[i])),D=(i,j)=>ax[0][i]*ax[0][j]+ax[1][i]*ax[1][j]+ax[2][i]*ax[2][j]-c[i]*c[j],d=D(2,2);if(!(c[2]<0&&d<0))return null;
+ const fx=P[0]*w/2,fy=P[5]*h/2,u=D(0,2)/d,v=D(1,2)/d,xx=(u*u-D(0,0)/d)*fx*fx,yy=(v*v-D(1,1)/d)*fy*fy,xy=(D(0,1)/d-u*v)*fx*fy,k=Math.hypot((xx-yy)/2,xy),mid=(xx+yy)/2;if(!(mid-k>0))return null;
+ return {x:w/2-u*fx,y:h/2+v*fy,a:Math.sqrt(mid+k),b:Math.sqrt(mid-k),turn:Math.atan2(2*xy,xx-yy)/2,xx,xy,yy};
+}
+// The ring of a ship in the watched battle: the edge of its shield's shell (spaceShellFrame: where fire bursts), no smaller than can be seen. x, y from the picture's corner.
+const MARK_RING={a:11,b:7};
+function markRing(u,m,w,h){
+ const f=spaceShellFrame(u),q=f&&ellipsoidOutline(tv.sub(f.center,trial.P),f.R,f.semi,m,w,h);if(!q)return null;if(q.a>=MARK_RING.a&&q.b>=MARK_RING.b)return q;
+ const a=Math.max(q.a,MARK_RING.a),b=Math.max(q.b,MARK_RING.b),c=Math.cos(q.turn),s=Math.sin(q.turn);return {...q,a,b,xx:a*a*c*c+b*b*s*s,yy:a*a*s*s+b*b*c*c,xy:(a*a-b*b)*c*s};
+}
+// How far to the right (side 1) or left (−1) of (0, 0) the ring reaches at the heights y0 … y1; dx, dy: its middle from there.
+function ringReach(q,dx,dy,side,y0,y1){let far=0;for(let i=0;i<=6;i++){const y=y0+(y1-y0)*i/6-dy,k=1-y*y/q.yy;if(k>=0)far=Math.max(far,side*(dx+q.xy/q.yy*y)+Math.sqrt((q.xx-q.xy*q.xy/q.yy)*k));}return far;}
 function spaceMarks(){
  const B=trial.battle;if(!B?.extra?.size)return;for(const [id,x]of B.extra){if(!x.hits?.length)continue;const u=B.b.units.find(q=>q.id===id),g=u&&!u.dead&&(u.manual?trial.asset:flightAsset(u.key))?.geometry;if(!g?.links?.length||!g.center)continue;
   const l=hitMarks.get(u)||[],T=(u.manual?trial.rig:typeof spaceMountPose==='function'?spaceMountPose(u):null)?.T,own=Gfx.bodyBox(g),off=(p,b)=>b?Math.hypot(...[0,1,2].map(j=>Math.max(b[j]-p[j],0,p[j]-b[j+3]))):Infinity;
@@ -16836,7 +17169,7 @@ function voySiegeForce(ships) {
 // What a ship brings to take a planet: battalions of its faction with their vehicles, as many (four at most) as its quarters, the vehicles' seats and its hangar take together with the craft that land them.
 function voySiegeLoad(d, faction) {
  if (d.p?.cls?.station) return null;/* 2026-12-27 a station goes to no other planet: it lands nobody */
- const tpl = R.REGIMENT_TEMPLATES[faction] || R.REGIMENT_TEMPLATES[R.factionBase(faction)] || R.REGIMENT_TEMPLATES.empire, room = R.troopRoom(d.info, faction), per = R.COMPANY_TROOPS * tpl.companies.length;
+ const tpl = faction === 'empire' ? R.STORM_REGIMENT/* 2026-12-28 a planet's fortress is the walkers' to storm (docs/army-main-force-2026-12-28.md) */ : R.REGIMENT_TEMPLATES[faction] || R.REGIMENT_TEMPLATES[R.factionBase(faction)] || R.REGIMENT_TEMPLATES.empire, room = R.troopRoom(d.info, faction), per = R.COMPANY_TROOPS * tpl.companies.length;
  const fits = (air, ground) => { if (!d.info.stow) return true; const st = R.shipStow(d.info, air, [], ground); return !st.wings.some(q => q.unembarked > 0) && !st.vehicles.some(v => v.embarked < v.count); };
  for (let b = 4; b > 0; b--) for (const more of [2, 1]/* twice the walkers and tanks (not the speeders) where the hangar has the room: a fortress wears them down */) {
   const veh = {}; for (const t of tpl.companies) for (const [k, n] of Object.entries(tpl.vehicles[t] || {})) veh[k] = (veh[k] || 0) + n * b * (R.VEHICLES[k]?.size >= .1 ? more : 1);
@@ -18971,7 +19304,7 @@ async function voyEnter3D(sys, uid) {
  return voySpectate(sys, uid);
 }
 // Stops the 3D view without going back to the maps (to fly a ship, or to leave the battle).
-function voyStop3D() { if (!trial.on) return; voy.quiet = true; try { trialStop(); } finally { voy.quiet = false; } }
+function voyStop3D() { if (!trial.on) return; voy.quiet = true; try { trialStop(); } finally { voy.quiet = false; deckTalk(); } }
 // The system the 戦術図 tab opens: the one on show, the one the 3D view
 // follows, a battle of ours, or the selected task group's.
 function voyTacTarget() {
@@ -19050,12 +19383,11 @@ function voy3DOrderLayer() {
  // a selected ship's reach: its guns' and its point defence's
  if (ts.kind === 'ship') for (const u of ts.units) { ring(u.pos, C.fleetReach(u.p), 'rgba(127,211,255,.35)', [5, 5]); ring(u.pos, R.RULES.pdRange, 'rgba(160,255,160,.28)'); }
  ctx.lineWidth = 1.5;
- if (!(typeof deckOn === 'function' && deckOn())/* 2026-12-28 the ship's own mark is the ring there */) for (const u of voySelUnits(ts)) { if (!R.alive(u) || u.sys !== trial.rts.sys) continue; const a = P(u.pos), b = P(add3(u.pos, [u.p.len * .5, 0, 0])), r = C.clamp(Math.hypot(b[0] - a[0], b[1] - a[1]) || 0, 12, 60); ctx.strokeStyle = 'rgba(200,240,255,.75)'; ctx.beginPath(); ctx.arc(a[0], a[1], r + 4, 0, Math.PI * 2); ctx.stroke(); }
+ if (!(typeof deckOn === 'function' && deckOn())/* 2026-12-28 the ship's own mark is the ring there */) { const B = trial.battle, r = view.canvas.getBoundingClientRect(), m = view.matrices();/* the ship the view rides with has no mark of its own: the edge of its shield (markRing), as the others' marks have it */ for (const u of voySelUnits(ts)) { if (!R.alive(u) || u.sys !== trial.rts.sys || u.id !== B.follow || B.followSq != null || trial.specCam === 'fleet') continue; const q = markRing(u, m, r.width, r.height); if (!q || q.a > 1.5 * r.width) continue; ctx.strokeStyle = 'rgba(200,240,255,.75)'; ctx.beginPath(); ctx.ellipse(r.left - hr.left + q.x, r.top - hr.top + q.y, q.a, q.b, q.turn, 0, Math.PI * 2); ctx.stroke(); } }
  if (ts.kind === 'ship') for (const u of ts.units) voyOrderLine(ctx, P, u.pos, R.effectiveOrder(u, w), byId, u.order.type !== 'attack' && u.order.type !== 'move');
  else if (ts.kind) for (const g of ts.kind === 'tg' ? [ts.g] : voyCtgGroups(ts.c)) { const guide = byId.get(g.flag) || g.units.map(id => byId.get(id)).find(Boolean); if (guide) voyOrderLine(ctx, P, guide.pos, R.groupOrder(w, g), byId, g.order.type === 'auto'); }
  if (typeof deckOn === 'function' && deckOn()) deckLines(ctx, P);
 }
-const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 // The map window: choosing one of the player's task groups moves the 3D view to it (its flagship, wherever it is: in a system or under way).
 function voyOpsWinLook(gid) { const w = voy.w, g = w?.groups.get(gid);if (!g || g.side !== 0 || !voy3D() || voy.loading) return;const u = [w.units.get(g.flag), ...g.units.map(id => w.units.get(id))].find(x => x && R.alive(x));if (!u || u.id === trial.battle?.follow) return;voySpectateSwitch(u);voySpectateHudUpdate(true); }
 // 2026-12-03 The 2D tactical map is the reserve (user 2026-12-03「非常用として残す」: where the 3D view runs, the ways into the 2D tactical map go away; it opens
@@ -19271,12 +19603,23 @@ function deckLayout(hud) {
  const q = c.getBoundingClientRect(), a = t.getBoundingClientRect(), b = m.getBoundingClientRect(), d = k.getBoundingClientRect();deck.edge = {l: 10, r: Math.max(0, q.right - a.left), t: Math.max(0, d.bottom - q.top), b: Math.max(0, q.bottom - b.top)};
  const g = $('#vtut');g?.classList.toggle('vt-deck', true);const on = !!g && !g.hidden && !g.classList.contains('vt-b');hud.classList.toggle('dk-g1', on && g.classList.contains('min'));hud.classList.toggle('dk-g2', on && !g.classList.contains('min'));
 }
+// 2026-12-28 The campaign's captions (#campBox) lay over the deck's line 「番号札か艦をタップして選びます」 (user's picture): folded to one line they stand above what lies under them at the lower edge; while they are open that line waits.
+function deckTalk() {
+ const box = $('#campBox'), hud = $('#trialHud');if (!box) return;const on = deckOn() && !box.hidden, min = box.classList.contains('min');hud?.classList.toggle('dk-talk', on && !min);let up = '';
+ if (on && min && hud && view?.canvas) {
+  const a = box.getBoundingClientRect(), low = view.canvas.getBoundingClientRect().bottom;let y = Infinity;
+  for (const s of ['.dk-sel', '.dk-cmd', '.dk-map']) { const e = hud.querySelector(s), r = e && !e.hidden && e.getBoundingClientRect(); if (r && r.width > 1 && r.height > 1 && r.left < a.right + 6 && r.right > a.left - 6) y = Math.min(y, r.top); }
+  const g = $('#vtut'), r = g && !g.hidden && g.classList.contains('vt-b') && g.getBoundingClientRect();if (r && r.width > 1 && r.left < a.right + 6 && r.right > a.left - 6) y = Math.min(y, r.top);/* the guide, when it stands down there */
+  if (y < Infinity) up = Math.round(low - y + 7) + 'px';
+ }
+ if (box.style.bottom !== up) box.style.bottom = up;
+}
 function deckRender() {
  const hud = $('#trialHud');if (!hud?.querySelector('[data-dk="tags"]') || !trial.battle?.spectate || !voy.w) return;deckSync();const on = deckOn();
  hud.classList.toggle('dk-win', !!voy.orders);hud.classList.toggle('dk-off', !on);
  for (const [k, sel] of [['speed', '.spec-speed'], ['cam', '.dk-cam']]) { hud.querySelector(sel)?.classList.toggle('open', deck.pop === k); hud.querySelector(`[data-deck="${k}"]`)?.setAttribute('aria-expanded', String(deck.pop === k)); }
- if (!on) return;
- deckPart(hud, 'tags', deckTagsHTML());deckPart(hud, 'sel', deckSelHTML());deckPart(hud, 'cmd', deckCmdHTML());deckPart(hud, 'pop', deckPopHTML());
+ if (!on) { deckTalk(); return; }
+ deckPart(hud, 'tags', deckTagsHTML());deckPart(hud, 'sel', deckSelHTML());deckPart(hud, 'cmd', deckCmdHTML());deckPart(hud, 'pop', deckPopHTML());deckTalk();
  const now = performance.now();if (now - deck.mapT > 240) { deck.mapT = now; deckLayout(hud); deckMapDraw(); }
 }
 // The small map: the battle's plane from above (as the tactical map has it), what the player's side knows, and the part of it in view.
@@ -20678,6 +21021,16 @@ function patrolShips(era) {
  // (a craft's model is kept under a name of its own: only what is seen of it is loaded, and the rest of the game asks for the whole craft by its key)
  return rows.map(r => fleetExampleData(r.key) ? r : {...r, key: 'civ:' + r.key});
 }
+// 2026-12-28 (user「軌道上ノ宇宙港はこんな感じで」; docs/orbital-port-2026-12-28.md) The warships that lie at a port's mooring devices, by the side the patrol flies for: a table to add rows to. The flown ship's own design and its escorts' come first where they are in it: their models are there already.
+const PATROL_BIG = {
+ empire: [{key: 'imperial2', w: 4}, {key: 'imperial', w: 3}, {key: 'victory', w: 3}, {key: 'vindicator', w: 1}, {key: 'gladiator', w: 1}],
+ republic: [{key: 'venator', w: 4}, {key: 'acclamator', w: 3}, {key: 'victory_republic', w: 2}, {key: 'imperator', w: 1}],
+ rebel: [{key: 'nebula', w: 3}, {key: 'republic_sd', w: 3}, {key: 'mon_mothma', w: 2}],
+ cis: [{key: 'munificent', w: 4}, {key: 'recusant', w: 3}, {key: 'providence', w: 2}]};
+function patrolBig(fb, n) {
+ const rows = (PATROL_BIG[fb] || PATROL_BIG.empire).filter(r => fleetExampleData(r.key)), have = rows.filter(r => r.key === trial.asset?.design?.reference || (trial.escortKeys || []).includes(r.key));
+ const first = have.slice(0, n);return [...first, ...patrolPick(rows.filter(r => !first.includes(r)), n - first.length)].slice(0, n);
+}
 // The designs that stand as a system's port, the first that there is (any design with docking clamps will do: Core portBerths).
 const PATROL_PORTS = ['orbital_spaceport'];
 // Those that stand on the ground (any design with landing pads will do). start: how the flight begins; ahead: m from there to the port; turn: rad its lanes run aside from the flight's way; about: m round it in which a place is looked for, step: between the places tried; deck: m from the highest ground under it up to its pads.
@@ -20703,12 +21056,12 @@ const patrolExp = mean => -Math.log(1 - Math.random()) * mean;
 function patrolFaction() { if (trial.msnPatrol) return trial.msnPatrol.faction; const d = trial.asset?.design || {};if (d.faction !== 'any' && d.faction !== 'civil' && Object.hasOwn(C.DESIGN_FACTIONS, d.faction || '')) return d.faction; const ref = YardFleetData?.designs?.[d.reference]; return (ref?.faction !== 'civil' && ref?.faction) || (d.paint === 'republic' ? 'republic' : d.paint === 'cis' ? 'cis' : 'empire'); }
 // v22 The system's region sets how busy it is and how often the enemy comes (Galaxy.REGIONS traffic and threat:
 // the Core Worlds crowded and safe, the Outer Rim and Hutt Space thin and dangerous, the Unknown Regions all but empty).
-function patrolRegion() { const r = Galaxy.REGIONS[SYSTEMS[trial.sysKey]?.region] || {}; const w = PATROL_CIV_LEVELS[patrolCivLevel()].want;return {want: w ? Math.max(2, Math.round(w * (r.traffic ?? 1))) : 0, encK: 1 / Math.max(.3, r.threat ?? 1)}; }
+function patrolRegion() { const r = Galaxy.REGIONS[SYSTEMS[trial.sysKey]?.region] || {}; const w = PATROL_CIV_LEVELS[patrolCivLevel()].want;return {want: w ? Math.max(2, Math.round(w * (r.traffic ?? 1))) : 0, big: Math.round(PATROL_CIV_LEVELS[patrolCivLevel()].big * Math.min(1.25, r.traffic ?? 1)), encK: 1 / Math.max(.3, r.threat ?? 1)}; }
 // n of the kinds, each as often as its weight, no kind twice.
 function patrolPick(rows, n) { const left = rows.slice(), out = [];while (left.length && out.length < n) { let x = Math.random() * left.reduce((s, r) => s + (r.w || 1), 0), i = 0;while (i < left.length - 1 && (x -= left[i].w || 1) > 0) i++;out.push(left.splice(i, 1)[0]); } return out; }
 function patrolReset() {
- trial.pat = {ground: patrolGroundOn()};/* (the port's place and key ask for it) */const ground = trial.pat.ground, fac = patrolFaction(), fb = R.factionBase(fac), lv = PATROL_CIV_LEVELS[patrolCivLevel()], ships = patrolPick(patrolShips(fb === 'republic' || fb === 'cis' ? 'old' : 'new'), lv.kinds), civ = ships.map(s => s.key), rg = patrolRegion();
- const portAt = patrolPortAt();trial.pat = {ground, fac, foe: (R.isCustomFaction(fac) ? voyRival(fac) : PATROL_ENEMY[fac]) || 'rebel', civKeys: civ, ships: new Map(ships.map(s => [s.key, s])), portKey: patrolPortKey(), port: null, portAt, portGo: 0, moored: 0, queue: [patrolPortKey(), ...civ].filter(k => k && !fleet.assets.has(k))/* the port first, when it could not be made ready with the start */, loading: null, civ: [], uid: 1, names: new Set(), civNames: new Set(), failed: new Set(), seeded: false, nextCiv: 0, seen: 0, enc: 0, won: 0, sunk: 0, civHits: 0, civLost: 0, me: null, group: null, want: rg.want, encK: rg.encK, encAt: trial.t + (PATROL.first + patrolExp(PATROL.mean)) * rg.encK, alert: 0, alertText: ''};
+ trial.pat = {ground: patrolGroundOn()};/* (the port's place and key ask for it) */const ground = trial.pat.ground, fac = patrolFaction(), fb = R.factionBase(fac), lv = PATROL_CIV_LEVELS[patrolCivLevel()], ships = patrolPick(patrolShips(fb === 'republic' || fb === 'cis' ? 'old' : 'new'), lv.kinds), civ = ships.map(s => s.key), rg = patrolRegion(), portKey = patrolPortKey(), big = !ground && patrolPortP()?.berths?.length ? patrolBig(fb, lv.bigKinds) : [];
+ const portAt = patrolPortAt();trial.pat = {ground, bigKeys: big.map(s => s.key), big, bigGo: 0, bigSeeded: new Set(), bigWant: rg.big, fac, foe: (R.isCustomFaction(fac) ? voyRival(fac) : PATROL_ENEMY[fac]) || 'rebel', civKeys: civ, ships: new Map(ships.map(s => [s.key, s])), portKey: patrolPortKey(), port: null, portAt, portGo: 0, moored: 0, queue: [portKey, ...civ, ...big.map(s => s.key)].filter(k => k && !fleet.assets.has(k))/* the port first, when it could not be made ready with the start */, loading: null, civ: [], uid: 1, names: new Set(), civNames: new Set(), failed: new Set(), seeded: false, nextCiv: 0, seen: 0, enc: 0, won: 0, sunk: 0, civHits: 0, civLost: 0, me: null, group: null, want: rg.want, encK: rg.encK, encAt: trial.t + (PATROL.first + patrolExp(PATROL.mean)) * rg.encK, alert: 0, alertText: ''};
 }
 // The ships' 3D models are prepared one at a time in the background (never while the guns are firing or
 // in a fight, when the engine is wanted for the line-of-fire checks).
@@ -20769,7 +21122,7 @@ function patrolCivStep(c, dt) {
  if (c.pc) patrolPortShip(c);
  const rel = tv.sub(c.pos, trial.P), d = tv.len(rel);
  if (c.kind === 'hulk') { c.t += dt;c.pos = tv.add(c.pos, c.vel, dt);c.vel = tv.scale(c.vel, Math.exp(-dt * .02));c.R = m3Mul(trialAxisMatrix(c.axis, c.rate * dt), c.R);if (d > PATROL.range || c.t > 420) c.gone = true;return; }
- if (c.warp) { c.warp.t += dt;const tt = c.warp.t - c.warp.at;if (tt < 0) return;if (!c.vis) { c.vis = true;trial.pat.seen++;sndAt('hyperspace_in', c.pos, {gain: .4, far: 60000}); } if (tt >= .9) c.warp = null; }
+ if (c.warp) { c.warp.t += dt;const tt = c.warp.t - c.warp.at;if (tt < 0) return;if (!c.vis) { c.vis = true;if (c.kind === 'civ') trial.pat.seen++;sndAt('hyperspace_in', c.pos, {gain: .4, far: 60000}); } if (tt >= .9) c.warp = null; }
  if (c.pc) return;
  if (c.jumpT != null) { c.jumpT += dt;c.pos = tv.add(c.pos, c.h, c.spd * dt);if (c.jumpT >= .8) c.gone = true;return; }
  c.t += dt;const p = c.p, up = tv.norm(c.pos);let want = c.dir, top = c.cruise;
@@ -20795,18 +21148,20 @@ function patrolTraffic(dt) {
 }
 // ---- the port ----
 // It stands ahead of where the flight begins and to starboard, its lanes running the flight's way, so that the ships bound for it pass at a distance. The traffic itself is Core's (portStep), in the port's own frame.
-const PATROL_PORT = {ahead: 9000, aside: 3300, below: 500, above: 4000/* over a planet's shield that the flown station keeps up (2026-12-27) */, turn: -.2/* rad */, planet: .35/* the share that come from or go to the planet */, every: [5, 14]/* s between arrivals */};
+const PATROL_PORT = {ahead: 9000, aside: 3300, below: 500, above: 4000/* over a planet's shield that the flown station keeps up (2026-12-27) */, turn: -.2/* rad */, planet: .35/* the share that come from or go to the planet */, every: [5, 14]/* s between arrivals */,
+ big: [20, 50]/* s between the arrivals of the big ships, */, bigFirst: 45/* those whose models are ready within so many s of the start lie at their berths from the first */,
+ wide: 2500/* m: a port that reaches farther from its middle than this stands farther off, by these shares of the rest: */, more: {ahead: .5, aside: .15, below: .2}, wideTurn: -.55/* and more across the way, so that its ring is seen */};
 // The share of the traffic that comes from or goes to the planet: none while the flown station keeps the planet's shield up (trialSky).
 const patrolDown = () => typeof trialSky === 'function' && trialSky() ? 0 : PATROL_PORT.planet;
 function patrolPortAt() {
  if (trial.pat?.ground) return patrolGroundAt();
- const L = trial.p?.len || 0, up = tv.norm(trial.P), f0 = trialCol(trial.R, 0);let f = tv.add(f0, up, -tv.dot(f0, up));f = tv.len(f) > .1 ? tv.norm(f) : trialCol(trialFrame([1, 0, 0], up), 0);const r = tv.norm(tv.cross(f, up)), k = PATROL_PORT.turn;
- const O = tv.add(tv.add(tv.add(trial.P, f, PATROL_PORT.ahead + L * 1.5), r, PATROL_PORT.aside + L * 1.2), up, !patrolDown() ? PATROL_PORT.above : -PATROL_PORT.below);return {O, R: trialFrame(tv.add(tv.scale(f, Math.cos(k)), r, Math.sin(k)), up)};
+ const L = trial.p?.len || 0, up = tv.norm(trial.P), f0 = trialCol(trial.R, 0);let f = tv.add(f0, up, -tv.dot(f0, up));f = tv.len(f) > .1 ? tv.norm(f) : trialCol(trialFrame([1, 0, 0], up), 0);const r = tv.norm(tv.cross(f, up)), q = patrolPortP(), W = Math.max(0, (q?.len || 0) / 2 - PATROL_PORT.wide), m = PATROL_PORT.more, k = W ? PATROL_PORT.wideTurn : PATROL_PORT.turn;
+ const O = tv.add(tv.add(tv.add(trial.P, f, PATROL_PORT.ahead + W * m.ahead + L * 1.5), r, PATROL_PORT.aside + W * m.aside + L * 1.2), up, !patrolDown() ? PATROL_PORT.above + W * m.below : -PATROL_PORT.below - W * m.below);return {O, R: trialFrame(tv.add(tv.scale(f, Math.cos(k)), r, Math.sin(k)), up)};
 }
 // ---- a port on the ground ----
 // Where it stands: ahead of the flight on the evenest ground near there that is dry and not built on (a world that is one city keeps a field free for it), its foundation down in the ground and its pads a little over the highest place under it. The world's map (trialChart) holds the
 // place as {u, v: its middle, a: the way its lanes run, h: the height of its pads over the radius, deck: that height in its own frame}; over: how high, in its own frame, what stands about its lanes reaches.
-const patrolPortP = () => { const k = trial.pat?.portKey || patrolGroundKey();return fleet.assets.get(k)?.p || YardFleetData?.designs?.[k]?.p || null; };
+const patrolPortP = () => { const k = trial.pat?.portKey || patrolPortKey() || patrolGroundKey();return fleet.assets.get(k)?.p || YardFleetData?.designs?.[k]?.p || null; };
 function patrolGroundAt() {
  const p = patrolPortP(), s = trialSys(), kind = s.planet.kind, q = trialCityAt(trial.P), m = trialChart(), f = trialCol(trial.R, 0), w = Math.atan2(tv.dot(f, m.b), tv.dot(f, m.a)), K = PATROL_GROUND, L = trial.p?.len || 0, G = p && C.hullShape(p), hx = G?.hx || 800, hz = G?.hz || 600, deck = Math.min(...C.portBerths(p).map(b => b.m.p[1])), r = Math.hypot(hx, hz) + 60;
  if (typeof Gfx.cityWorld === 'function') Gfx.cityWorld(kind);const at = [q[0] + Math.cos(w) * (K.ahead + L * 1.5), q[1] + Math.sin(w) * (K.ahead + L * 1.5)], a = w + K.turn, c = Math.cos(a), t = Math.sin(a), land = !!Gfx.LAND?.kinds[kind], put = (u, v, x, z) => [u + x * c - z * t, v + x * t + z * c];
@@ -20856,34 +21211,46 @@ function patrolPortOthers() {
  if (trial.battle?.b) for (const u of trial.battle.b.units) if (!u.manual && !u.dead && !u.absent && !C.craftUnit(u)) put(spaceWorld(u), spaceRotU(trial.battle.E, u), u.p);
  return out;
 }
-function patrolPortNew(pc) {
- const P = trial.pat, s = P.ships.get(pc.u.key) || {tag: shipShort(pc.p.name), role: '民間船'}, A = P.portAt, h = trialApply(A.R, pc.f);
- const c = {id: P.uid++, kind: 'civ', key: pc.u.key, p: pc.p, name: patrolCivName(P), tag: s.tag, role: s.role, route: 'port', pos: portOut(A, pc.pos), h, dir: h, spd: pc.v, cruise: Math.min(700, (pc.p.maxSpeed || 400) * .5), vel: tv.scale(h, pc.v), R: A.R.slice(), warp: null, life: Infinity, t: 0, hits: 0, kill: Math.round(C.clamp(pc.p.len / 15, 4, 20)), glow: .3, vis: true, pc};
- pc.c = c;P.civ.push(c);P.seen++;return c;
+function patrolPortNew(pc, war = false) {
+ const P = trial.pat, s = !war && P.ships.get(pc.u.key) || {tag: shipShort(pc.p.name), role: '民間船'}, A = P.portAt, h = trialApply(A.R, pc.f);
+ const c = {id: P.uid++, kind: war ? 'moor'/* a warship at the port: no civil ship, and shots only end on it */ : 'civ', key: pc.u.key, p: pc.p, name: war ? '' : patrolCivName(P), tag: s.tag, role: s.role, route: 'port', pos: portOut(A, pc.pos), h, dir: h, spd: pc.v, cruise: Math.min(700, (pc.p.maxSpeed || 400) * .5), vel: tv.scale(h, pc.v), R: A.R.slice(), warp: null, life: Infinity, t: 0, hits: 0, kill: Math.round(C.clamp(pc.p.len / 15, 4, 20)), glow: .3, vis: true, pc};
+ pc.c = c;P.civ.push(c);if (!war) P.seen++;return c;
 }
 // One more ship for the port, of the kinds whose models are ready.
 function patrolPortCall(opt) {
  const P = trial.pat, rows = P.civKeys.filter(k => fleet.assets.get(k)?.p).map(k => P.ships.get(k));if (!rows.length) return null;const others = opt?.moored ? [] : patrolPortOthers();
- for (const s of patrolPick(rows, rows.length)) { const pc = C.portArrive(P.port, {key: s.key, p: fleet.assets.get(s.key).p}, {...opt, clear: at => !others.some(o => tv.len(tv.sub(o.pos, at)) < o.h[0] + 1500)}); if (pc) return pc; }
+ for (const s of patrolPick(rows, rows.length)) { const pc = C.portArrive(P.port, {key: s.key, p: fleet.assets.get(s.key).p}, {...opt, clear: at => !others.some(o => tv.len(tv.sub(o.pos, at)) < o.h[0] + 1500)}) || patrolMoorCall(s.key, opt, others, true); if (pc) return pc; }
  return null;
+}
+// One more at the mooring devices: a warship, or a freighter that no clamp of the port takes.
+function patrolMoorCall(key, opt, others = opt?.moored ? [] : patrolPortOthers(), last = false) {
+ const X = trial.pat.port, u = {key, p: fleet.assets.get(key)?.p};if (!u.p || !X.p.berths?.length || last && (opt?.below || C.portTakes(X, u))) return null;
+ return C.portMoorArrive(X, u, {...opt, clear: at => !others.some(o => tv.len(tv.sub(o.pos, at)) < o.h[0] + 3000)});
+}
+function patrolBigStep(calm) {
+ const P = trial.pat, X = P.port;if (!X.p.berths?.length || !P.bigWant) return;const ready = P.bigKeys.filter(k => fleet.assets.get(k)?.p);if (!calm || trial.jump || !ready.length) return;
+ for (const k of ready) if (!P.bigSeeded.has(k)) { P.bigSeeded.add(k);if (X.t < PATROL_PORT.bigFirst) for (let i = 0, m = Math.ceil(P.bigWant * .85 / P.bigKeys.length); i < m; i++) { const pc = patrolMoorCall(k, {moored: true});if (pc) patrolPortNew(pc, true); } }
+ if (P.civ.filter(c => c.kind === 'moor' && c.pc).length >= P.bigWant || X.t < P.bigGo) return;P.bigGo = X.t + PATROL_PORT.big[0] + Math.random() * (PATROL_PORT.big[1] - PATROL_PORT.big[0]);
+ const rows = P.big.filter(s => ready.includes(s.key)), pc = patrolMoorCall(patrolPick(rows, 1)[0].key);if (pc) { const c = patrolPortNew(pc, true);c.warp = {t: 0, at: .1};c.vis = false; }
 }
 function patrolPortStep(dt) {
  const P = trial.pat, a = P.portKey && !P.failed.has(P.portKey) && fleet.assets.get(P.portKey);if (!a?.p || !P.want) return;
  if (!P.port) {
   if (!C.portBerths(a.p).length) { P.portKey = null;return; }P.port = C.portNew(a.p, Math.random, P.ground ? {over: P.portAt.over} : {});P.portGo = 0;
  }
- const X = P.port, calm = !trial.battle, n = X.ships.length;if (P.ground) X.held = new Set(trial.land?.site?.pad != null ? [trial.land.site.pad] : []);
+ const X = P.port, calm = !trial.battle, n = X.ships.length + (X.big || []).filter(q => q.c?.kind === 'civ').length;if (P.ground) X.held = new Set(trial.land?.site?.pad != null ? [trial.land.site.pad] : []);
  // The first ships whose models are ready lie at the berths already, and more come in.
  if (calm && !P.seeded && P.civKeys.some(k => fleet.assets.get(k)?.p)) { P.seeded = true;for (let i = 0; i < Math.ceil(P.want * .55); i++) { const pc = patrolPortCall({moored: true});if (pc) patrolPortNew(pc); } }
  if (calm && !trial.jump && P.seeded && n < P.want && X.t >= P.portGo) {
   P.portGo = X.t + PATROL_PORT.every[0] + Math.random() * (PATROL_PORT.every[1] - PATROL_PORT.every[0]);const below = Math.random() < patrolDown(), pc = patrolPortCall({below});
   if (pc) { const c = patrolPortNew(pc);if (!below && !P.ground/* out of the sky, not out of hyperspace */) { c.warp = {t: 0, at: .1};c.vis = false;P.seen--;/* counted when it is seen */ } }
  }
- for (const {c: pc, ev} of C.portStep(X, dt, {others: patrolPortOthers(), alert: !calm})) if (ev === 'left' && pc.c) {
+ patrolBigStep(calm);const env = {others: patrolPortOthers(), alert: !calm};
+ for (const {c: pc, ev} of [...C.portStep(X, dt, env), ...C.portMoorStep(X, dt, env)]) if (ev === 'left' && pc.c) {
   // Out in the open: on to the planet, or away by hyperspace.
-  const c = pc.c;patrolPortShip(c);delete c.pc;c.spd = pc.v;if (P.ground) { const up = tv.norm(c.pos);c.route = 'up';c.dir = tv.norm(tv.add(tv.scale(c.h, Math.cos(PATROL_GROUND.up)), up, Math.sin(PATROL_GROUND.up)));c.life = c.t + 45 + Math.random() * 40; } else if (calm && Math.random() < patrolDown()) { const up = tv.norm(c.pos), th = (18 + Math.random() * 14) * Math.PI / 180;c.route = 'in';c.dir = tv.norm(tv.add(tv.scale(c.h, Math.cos(th)), up, -Math.sin(th))); } else { c.dir = c.h;c.spool = 1.6 + Math.random(); }
+  const c = pc.c;patrolPortShip(c);delete c.pc;c.spd = pc.v;if (P.ground) { const up = tv.norm(c.pos);c.route = 'up';c.dir = tv.norm(tv.add(tv.scale(c.h, Math.cos(PATROL_GROUND.up)), up, Math.sin(PATROL_GROUND.up)));c.life = c.t + 45 + Math.random() * 40; } else if (calm && !pc.moor && Math.random() < patrolDown()) { const up = tv.norm(c.pos), th = (18 + Math.random() * 14) * Math.PI / 180;c.route = 'in';c.dir = tv.norm(tv.add(tv.scale(c.h, Math.cos(th)), up, -Math.sin(th))); } else { c.dir = c.h;c.spool = 1.6 + Math.random(); }
  }
- P.moored = X.ships.filter(c => c.st === 'berth').length;
+ P.moored = [...X.ships, ...X.big || []].filter(c => c.st === 'berth').length;
 }
 // Where the port's reckoning has it, in the world.
 function patrolPortShip(c) {
@@ -20902,17 +21269,25 @@ function patrolBearing(E, O, R0, group, a0) {
 }
 // The port is solid, as the shipyard ring is: hulls are kept out of it, rounds and the aim end at it, and nothing of it can be shot away.
 const trialPortOf = () => trial.pat?.port && !(trial.jump && trial.jump.phase !== 'spool') ? trial.pat : null;
-function trialPortStruck(a, b) { const P = trialPortOf();if (!P) return null;const q = C.portStruck(P.port.p, portIn(P.portAt, a), portIn(P.portAt, b));return q && {t: q.t, n: trialApply(P.portAt.R, q.n)}; }
+// The warships at its mooring devices are as solid as it is.
+const patrolSolids = P => { if (!P.civ.some(c => c.kind === 'moor')) return [{p: P.port.p, O: P.portAt.O, R: P.portAt.R, r: P.port.s.R}];if (P.solids?.t !== trial.t || P.solids.civ !== P.civ) P.solids = {t: trial.t, civ: P.civ, list: [{p: P.port.p, O: P.portAt.O, R: P.portAt.R, r: P.port.s.R}, ...P.civ.filter(c => c.kind === 'moor' && c.vis && c.pc && !c.warp).map(c => ({p: c.p, O: c.pos, R: c.R, r: Math.hypot(...c.pc.h), ship: true}))]};return P.solids.list; };
+function trialPortStruck(a, b) {
+ const P = trialPortOf();if (!P) return null;const d = tv.sub(b, a), l2 = tv.dot(d, d);let best = null;
+ for (const S of patrolSolids(P)) { const v = tv.sub(S.O, a), t = l2 > 0 ? C.clamp(tv.dot(v, d) / l2, 0, 1) : 0;if (S.ship && tv.len(tv.sub(v, tv.scale(d, t))) > S.r) continue;const q = C.portStruck(S.p, portIn(S, a), portIn(S, b));if (q && (!best || q.t < best.t)) best = {t: q.t, n: trialApply(S.R, q.n), ...(S.ship ? {ship: true} : {})}; }
+ return best;
+}
 function trialPortPush(pos, R, h) {
- const P = trialPortOf();if (!P || tv.len(tv.sub(pos, P.portAt.O)) > P.port.s.R + Math.hypot(...h)) return null;const f = trialCol(R, 0), r = Math.min(h[0], Math.max(h[1], Math.min(h[1] * 2, h[2] * .7))), n = C.clamp(Math.ceil(h[0] / Math.max(.1, r)), 1, 9), out = [0, 0, 0];let any = false;
- for (let i = 0; i < n; i++) { const p = C.portPush(P.port.p, portIn(P.portAt, tv.add(tv.add(pos, f, n === 1 ? 0 : (i / (n - 1) * 2 - 1) * (h[0] - r)), out)), r);if (p) { any = true;const w = trialApply(P.portAt.R, p);for (let k = 0; k < 3; k++) out[k] += w[k]; } }return any ? out : null;
+ const P = trialPortOf();if (!P) return null;const f = trialCol(R, 0), r = Math.min(h[0], Math.max(h[1], Math.min(h[1] * 2, h[2] * .7))), n = C.clamp(Math.ceil(h[0] / Math.max(.1, r)), 1, 9), out = [0, 0, 0], H = Math.hypot(...h);let any = false;
+ for (const S of patrolSolids(P)) { if (tv.len(tv.sub(pos, S.O)) > S.r + H) continue;
+  for (let i = 0; i < n; i++) { const p = C.portPush(S.p, portIn(S, tv.add(tv.add(pos, f, n === 1 ? 0 : (i / (n - 1) * 2 - 1) * (h[0] - r)), out)), r);if (p) { any = true;const w = trialApply(S.R, p);for (let k = 0; k < 3; k++) out[k] += w[k];if (S.ship) out.ship = true; } } }
+ return any ? out : null;
 }
 function trialPortHold(dt) {
  const P = trialPortOf();if (!P) { trial.portWas = null;return; }const b = trial.asset?.geometry?.bounds, box = b ? [0, 1, 2].map(i => (b[i + 3] - b[i]) / 2) : trialCityBox(trial.p), was = trial.portWas, step = was ? tv.len(tv.sub(trial.P, was)) : 0, v = tv.len(trial.V);
  // One that goes farther in a step than it is thick ends on what it would have gone through.
- if (was && step > box[1] && step < v * dt * 2 + box[0]) { const q = trialPortStruck(was, trial.P);if (q && q.t > 0) { trial.P = tv.add(tv.add(was, tv.sub(trial.P, was), q.t), q.n, box[1]);trial.V = trialYardFree(trial.V, q.n);trial.warn = '宇宙港に接触'; } }
+ if (was && step > box[1] && step < v * dt * 2 + box[0]) { const q = trialPortStruck(was, trial.P);if (q && q.t > 0) { trial.P = tv.add(tv.add(was, tv.sub(trial.P, was), q.t), q.n, box[1]);trial.V = trialYardFree(trial.V, q.n);trial.warn = q.ship ? '港の艦に接触' : '宇宙港に接触'; } }
  const by = trialPortPush(trial.P, trial.R, box);
- if (by) { trial.P = tv.add(trial.P, by);trial.V = trialYardFree(trial.V, by);trial.warn = '宇宙港に接触';if (v - tv.len(trial.V) > 25) trial.hitFlash = Math.min(1, (trial.hitFlash || 0) + .4); }
+ if (by) { trial.P = tv.add(trial.P, by);trial.V = trialYardFree(trial.V, by);trial.warn = by.ship ? '港の艦に接触' : '宇宙港に接触';if (v - tv.len(trial.V) > 25) trial.hitFlash = Math.min(1, (trial.hitFlash || 0) + .4); }
  else if (v > 30 && !trial.warn && tv.len(tv.sub(trial.P, P.portAt.O)) < v * 8 + 3000 && trialPortStruck(trial.P, tv.add(trial.P, trial.V, 8))) trial.warn = '前方に宇宙港';
  trial.portWas = trial.P;
 }
@@ -20955,6 +21330,7 @@ function patrolMarks(items) {
  for (const c of trial.pat.civ) {
   if (c.gone || !c.vis || c.pc?.st === 'berth' && tv.len(tv.sub(c.pos, trial.P)) > 2500/* the port's own mark says how many lie there */) continue;
   if (c.kind === 'civ') items.push({id: 'p' + c.id, pos: c.pos, cls: 'civ' + (c.hits ? ' hit' : ''), lab: d => `民間 ${c.tag}「${c.name}」 · ${d} km${c.hits ? ' · 被弾' : ''}`});
+  else if (c.kind === 'moor') items.push({id: 'p' + c.id, pos: c.pos, cls: 'civ', lab: d => `${c.tag} · ${d} km`});
   else items.push({id: 'p' + c.id, pos: c.pos, cls: 'hulk', lab: d => `${c.ally ? '友' : '敵'} ${c.name} · ${d} km · 戦闘不能`});
  }
 }
@@ -21059,7 +21435,7 @@ function patrolBattleClose(B) {
 }
 // In a new system: fresh traffic; out of a fight by hyperspace, the escorts that jumped with the flagship rejoin.
 function patrolArrive() {
- const P = trial.pat, B = trial.battle, rg = patrolRegion();P.civ = [];P.seeded = false;P.nextCiv = trial.t + 2;P.port = null;P.portGo = 0;P.moored = 0;P.ground = false;/* it comes out of hyperspace in orbit */P.portKey = patrolPortKey();P.portAt = patrolPortAt();P.failed.delete(P.portKey);if (P.portKey && !fleet.assets.has(P.portKey) && !P.queue.includes(P.portKey)) P.queue.unshift(P.portKey);
+ const P = trial.pat, B = trial.battle, rg = patrolRegion();P.civ = [];P.seeded = false;P.nextCiv = trial.t + 2;P.port = null;P.portGo = 0;P.moored = 0;P.bigGo = 0;P.bigSeeded = new Set();P.bigWant = rg.big;P.ground = false;/* it comes out of hyperspace in orbit */P.portKey = patrolPortKey();P.portAt = patrolPortAt();for (const k of P.bigKeys) if (!fleet.assets.has(k) && !P.failed.has(k) && !P.queue.includes(k)) P.queue.push(k);P.failed.delete(P.portKey);if (P.portKey && !fleet.assets.has(P.portKey) && !P.queue.includes(P.portKey)) P.queue.unshift(P.portKey);
  // The new system's traffic and danger; an enemy not yet due comes as soon (or as late) as the new region has it.
  if (P.encAt != null && P.encK) P.encAt = trial.t + Math.max(20, P.encAt - trial.t) * rg.encK / P.encK;P.want = rg.want;P.encK = rg.encK;
  if (B?.patrol) {
@@ -21840,8 +22216,8 @@ function campSay(lines, at, skip = 'とばす') {
 }
 function campTalkShow() {
  const q = camp.talk, el = campBox();if (!q) { el.hidden = true; return; }const [who, text] = q.lines[q.i];el.hidden = false;if (q.told !== q.i) { q.told = q.i; try { q.at?.(q.i); } catch (e) { console.error(e); } }
- el.classList.toggle('min', !!q.min);if (q.min) { el.innerHTML = `<button type="button" class="tut-pill" data-camp-act="talk"><i aria-hidden="true">…</i><span>${q.i + 1}/${q.lines.length}</span><b>${esc(who)}</b></button><button type="button" class="tut-pill tut-act" data-camp-act="next">次へ</button>`; return; }
- el.innerHTML = `<p class="camp-who">${esc(who)}</p><p class="camp-line">${T(text)}</p><div class="camp-foot"><span>${q.i + 1}/${q.lines.length}</span><button type="button" class="btn sm ghost" data-camp-act="menu">メニュー</button>${q.i < q.lines.length - 1 ? `<button type="button" class="btn sm ghost" data-camp-act="skip">${q.skip}</button>` : ''}<button type="button" class="btn sm primary" data-camp-act="next">次へ</button></div>`;
+ el.classList.toggle('min', !!q.min);if (q.min) { el.innerHTML = `<button type="button" class="tut-pill" data-camp-act="talk"><i aria-hidden="true">…</i><span>${q.i + 1}/${q.lines.length}</span><b>${esc(who)}</b></button><button type="button" class="tut-pill tut-act" data-camp-act="next">次へ</button>`; deckTalk(); return; }
+ el.innerHTML = `<p class="camp-who">${esc(who)}</p><p class="camp-line">${T(text)}</p><div class="camp-foot"><span>${q.i + 1}/${q.lines.length}</span><button type="button" class="btn sm ghost" data-camp-act="menu">メニュー</button>${q.i < q.lines.length - 1 ? `<button type="button" class="btn sm ghost" data-camp-act="skip">${q.skip}</button>` : ''}<button type="button" class="btn sm primary" data-camp-act="next">次へ</button></div>`;deckTalk();
 }
 function campTalkNext(all) { const q = camp.talk;if (!q) return;if (all || q.i >= q.lines.length - 1) { campHush(); q.done(!!all); return; }q.i++;q.min = camp.folded = false;/* the next line is shown whole; folded to the last, the guide after it begins folded */campTalkShow(); }
 
@@ -22100,7 +22476,7 @@ document.addEventListener('click', e => {
  else if (a === 'again') { const {slot, st, stage} = camp; campLeave(false); campOpen(slot, st, stage); }
 });
 // After the result, over the field: the way back to it.
-function campBar() { const el = campBox();el.hidden = false;el.classList.remove('min');el.innerHTML = `<div class="camp-foot"><span>${camp.stage === 'mock' ? '演習は終わりました' : '任務は終わりました'}</span>`+'<button type="button" class="btn sm primary" data-camp-act="menu">メニュー</button></div>'; }
+function campBar() { const el = campBox();el.hidden = false;el.classList.remove('min');el.innerHTML = `<div class="camp-foot"><span>${camp.stage === 'mock' ? '演習は終わりました' : '任務は終わりました'}</span>`+'<button type="button" class="btn sm primary" data-camp-act="menu">メニュー</button></div>';deckTalk(); }
 // ---- the lines ----
 const CAMP_LINES = {
  arrive: [
