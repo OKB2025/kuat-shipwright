@@ -285,9 +285,9 @@
   },
   "dreadnaught_vwing": {
    "file": "assets/source/examples/dreadnaught_vwing.json.gz",
-   "gzip_sha256": "b8c58242fedf8973020a05c225f6a456fa4c08a9882f13af56419103f457ef37",
-   "source_sha256": "a209ad23dc86d97d2c621339e29a675baacf2e6b364d685af961cb0781bd53d3",
-   "source_bytes": 379779
+   "gzip_sha256": "94d2b3bf5c5e3de50671e17be0b7c3e4b12e61c0124be1f05e36772d5f5624a6",
+   "source_sha256": "9caa2137c4febda22e0650469a954a1b69c93705c168cd446110ef5602d0e792",
+   "source_bytes": 380019
   },
   "droch_boarder": {
    "file": "assets/source/examples/droch_boarder.json.gz",
@@ -531,9 +531,9 @@
   },
   "mon_mothma": {
    "file": "assets/source/examples/mon_mothma.json.gz",
-   "gzip_sha256": "7efa10dee9b66e186cfe7205535be69bae6f2c016d14ebdd6fd444169e751596",
-   "source_sha256": "77c5abb2af261d7b6074dd24987d48bbc0b42b7ec6e85d8fd79a1a48e4de8657",
-   "source_bytes": 553081
+   "gzip_sha256": "b7d3fe69ff963d6370224f797faa90675d25e510a8a6f2426394ac43f3363fc3",
+   "source_sha256": "a6e1e8282a8518aebb1475e1397bbc63ab06f08e56a44b4b9ed15fb27cf4ab91",
+   "source_bytes": 553313
   },
   "mtt": {
    "file": "assets/source/examples/mtt.json.gz",
@@ -555,9 +555,9 @@
   },
   "nebula": {
    "file": "assets/source/examples/nebula.json.gz",
-   "gzip_sha256": "4c4d18377c8e474c86cd7f96dbb1c20a31ad5be260b83421a470058522be5a80",
-   "source_sha256": "88c570664cdcc0e89519d3d4b8439c03273efbdab3867afea9c07f3213ff94c4",
-   "source_bytes": 722748
+   "gzip_sha256": "d02cebb8ba204738283c4f46511bd77aa19cc95e8fa954b0d1bb9a13a9b49d21",
+   "source_sha256": "3115efed86cfeec743037e1d3986ea9faf72c219240d32f17aa9b294edb55cfd",
+   "source_bytes": 723329
   },
   "nebulon_b": {
    "file": "assets/source/examples/nebulon_b.json.gz",
@@ -591,9 +591,9 @@
   },
   "proclamator": {
    "file": "assets/source/examples/proclamator.json.gz",
-   "gzip_sha256": "e27aab5e1502581622d1c3b7c878412484b61216b553c0476bc69d39a0fde670",
-   "source_sha256": "8d125abe82564f580957a82161b1fc4a0ff68d06b1b1b36803e6c308cdf9d27c",
-   "source_bytes": 1721288
+   "gzip_sha256": "5275276ddc12ddf9e2fc066f837f0eafea997e04994333abfce0f8061c30a19f",
+   "source_sha256": "b048958f5757f56feeefafa55fb4220616bdf5c0454eaca2f89af09d70ce6a90",
+   "source_bytes": 1722248
   },
   "procursator": {
    "file": "assets/source/examples/procursator.json.gz",
@@ -609,9 +609,9 @@
   },
   "provocator": {
    "file": "assets/source/examples/provocator.json.gz",
-   "gzip_sha256": "65db20874d9c52149f25f79a983ea1342adb3455695353e1d6cd0bd2e97842a1",
-   "source_sha256": "e73cc74f305e3136bfe1269698dae1c2b77bac8ba6359dbc331cb5159504c0e2",
-   "source_bytes": 616013
+   "gzip_sha256": "14b3245496130eec49f347bd8eae1233a1b95ec4632f12428a18d9ac074a31fd",
+   "source_sha256": "60c3100d1a09ece2075ec605be3eac703409c1c99ab8e22097e6c1bb39254cc9",
+   "source_bytes": 616973
   },
   "raider_ii": {
    "file": "assets/source/examples/raider_ii.json.gz",
@@ -627,9 +627,9 @@
   },
   "republic_sd": {
    "file": "assets/source/examples/republic_sd.json.gz",
-   "gzip_sha256": "9db575eed896aaf0cfe2c1f0944b686b4de6bcc2de814471b4534f6f9f4b7dab",
-   "source_sha256": "e95c866973425c5720bd834d06cae438617c8e6b736f6f278a7c80e502a5ab84",
-   "source_bytes": 350639
+   "gzip_sha256": "b0ef123b7fa65cf5a5d168cd1cd122af83be8a04dc1f4a87060561e4f27a77e3",
+   "source_sha256": "19c31585fa3c6728c3b68aef28e42c49a4a1b12b702f44ab4a2a6200b6606644",
+   "source_bytes": 351220
   },
   "rho_shuttle": {
    "file": "assets/source/examples/rho_shuttle.json.gz",
@@ -801,9 +801,9 @@
   },
   "venator": {
    "file": "assets/source/examples/venator.json.gz",
-   "gzip_sha256": "6be84a3a9b85689842dcd7429226ca560a6a7a43663b3b0d4370a83b01f6b7a7",
-   "source_sha256": "c59cf16bd53a9e0fe00c9d97dfa0e1497918d8fde7894748c0c1e1a1944b518b",
-   "source_bytes": 772712
+   "gzip_sha256": "0625ecdcebf835547e22e7bb6609764fe5a16d4a9761113359eea546fcf74b0a",
+   "source_sha256": "e8487bbb23be7c7d7e25f00bae4018588630b5184a6efa17324edb99ed55ad9c",
+   "source_bytes": 773428
   },
   "victory": {
    "file": "assets/source/examples/victory.json.gz",
