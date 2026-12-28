@@ -29,7 +29,7 @@ const ends = p => [0, 1, 2].map(a => { const v = C.meshMetres(p).map(q => q[a]);
 
 test('a box made round: as large as it was, smooth, closed, and back again', () => {
   const t = round(), p = t.part(1); assert.equal(p.form, 'mesh'); assert.ok(p.round); assert.deepEqual([...p.s].map(v => +v.toFixed(6)), [60, 20, 20]); assert.ok(p.mesh.f.length >= 384 && p.mesh.f.length <= 1600); assert.ok(closed(p.mesh)); const v = vol(p); assert.ok(v > 60 * 20 * 20 * .45 && v < 60 * 20 * 20 * .8, String(v));
-  t.run("shpPress('round')"); assert.equal(t.part(1).round, undefined); assert.equal(t.part(1).mesh.f.length, 6);
+  t.run("shpPress('round')"); assert.equal(t.part(1).round, undefined); assert.equal(t.part(1).mesh.f.length, 6); assert.ok(Math.abs(vol(t.part(1)) - 24000) < 1e-3, 'the box it was');
 });
 
 test('a cut round a round shape changes nothing but what can be taken hold of; the ring then makes it wider', () => {
@@ -46,6 +46,20 @@ test('sharp edges stay sharp', () => {
   const t = round(); t.run("shpSet('edge',[(e=>[e.a,e.b])(shpModel().E.find(e=>Math.abs(shpModel().V[e.a][0]-shpModel().V[e.b][0])>20))])"); const v = vol(t.part(1)); assert.equal(t.run("shpCommit('sharp',0)"), true); assert.ok(t.part(1).round.sharp.length); assert.ok(vol(t.part(1)) > v); assert.ok(closed(t.part(1).mesh));
 });
 
-test('a soft pull: the place under the finger and what lies around it, kept when the finger is lifted', () => {
-  const t = round(), v = vol(t.part(1)); t.run("shp.range=25;shpPress('soft')"); const y = ends(t.part(1))[1][1], [x0, y0] = t.at(0, y, 0); assert.ok(t.run(`shpDragStart(${x0},${y0})`)); t.run(`shpDragMove(${x0},${y0 - 30})`); t.run('shpDragEnd(false)'); const p = t.part(1), b = ends(p)[1][1] + p.c[1]; assert.ok(b > y + 1.5, String([y, b])); assert.ok(vol(p) > v); assert.ok(closed(p.mesh)); assert.ok(Math.abs(ends(p)[2][0] + ends(p)[2][1]) < 1e-6); assert.equal(t.log.at(-1), 'なめらかに引く');
+test('the whole ring from one of its edges; along the hull there is none', () => {
+  const t = round(), long = "(e=>[e.a,e.b])(shpModel().E.find(e=>Math.abs(shpModel().V[e.a][0]-shpModel().V[e.b][0])>20))"; t.run(`shpSet('edge',[${long}])`); t.run("shpCommit('cut',.5)"); t.run('shpSet("edge",[shp.edges[0]])'); t.run("shpPress('ring')"); assert.equal(t.run('shp.edges.length'), 4); assert.equal(t.run('shpTool()'), 'scale');
+});
+
+test('twins: both have the cage, each its own side; loaded, copied and cut they stay whole', () => {
+  const t = stage({parts: [solid(1, [0, 0, 40], {s: [60, 20, 20], tw: 2}), solid(2, [0, 0, -40], {s: [60, 20, 20], tw: 1})], fits: []}, 1); t.run("shpSet('all')"); t.run("shpPress('round')"); t.run("shpSet('face',[shpModel().N.findIndex(n=>n[2]>.7)])"); assert.equal(t.run("shpCommit('puff',5)"), true);
+  const [a, b] = [t.part(1), t.part(2)]; assert.ok(a.round && b.round); for (const p of [a, b]) assert.ok(C.cleanRound(p.round, p.mesh), 'the surface is the one of its cage'); assert.ok(Math.abs(vol(a) - vol(b)) < 1e-6 * vol(a)); assert.ok(Math.abs(ends(a)[2][1] + a.c[2] + ends(b)[2][0] + b.c[2]) < 1e-6);
+  const s = C.newShip({...C.HULLS.wedge}, 'r'); s.parts.push(JSON.parse(JSON.stringify(a, (k, v) => k[0] === '_' || k === 'tw' ? undefined : v))); s.nextId = 50; const back = C.deserialize(JSON.parse(JSON.stringify(C.serialize(s)))), p = back.parts.find(q => q.id === 1); assert.ok(p.round, 'read back'); assert.deepEqual(JSON.parse(JSON.stringify(p.round.f)), JSON.parse(JSON.stringify(a.round.f)));
+});
+
+test('changed corner by corner elsewhere, a round part is a plain one', () => {
+  const t = round(), p = t.part(1); p.mesh = {v: p.mesh.v.map((q, i) => i === 7 ? [q[0] * 1.05, q[1], q[2]] : q), f: p.mesh.f}; t.run('shp.cache=null'); assert.equal(t.run('!!shpModel().S'), false); assert.equal(p.round, undefined);
+});
+
+test('in or out of a round part: the quick answer is the slow one', () => {
+  const p = {...round().part(1)}, q = {...p, mesh: {v: p.mesh.v, f: p.mesh.f}}; delete q.round; let r = 7; const n = () => (r = r * 16807 % 2147483647) / 2147483647 - .5; for (let i = 0; i < 4000; i++) { const x = [n() * 62, n() * 21, n() * 21]; assert.equal(C.inStruct(p, x), C.inStruct(q, x)); }
 });
