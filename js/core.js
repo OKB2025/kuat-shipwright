@@ -12839,7 +12839,7 @@ function fleetStandoffDistances(p,q,floor){
 // ★ ours: throttle, the mean over a run (full ahead for half of it, then slowing: measured .5 to 1 at the start and .25 to .55 at its end); tie, the score within which the farther distance is taken; hull, what of a
 // hull's strength its unshielded side takes in fire (measured: a few TT that come through sink a cruiser); worth, the least part of the most fire a side could land at one of those distances that the one taken must bring (a ship does not hang about where only its longest gun carries); starve, the share of its engines' power under which a ship that fires cannot run; part, the least part of the fire on a ship for its bearing to count; merge, distances nearer
 // to each other than this share are weighed as one; everyS, how long a judgement in battle stands; maxS, the longest exchange weighed.
-const FIGHT_JUDGE=/*TUNE*/({throttle:.75,slow:.95/* of the way it slows down on, after which it counts as there (the last of it takes for ever) */,tie:.03,worth:.5,starve:.25,hull:1e-3,part:.1,merge:.015,gap:.3,local:2/* reaches of the longest gun there: farther from the middle of the enemies fought than this a ship is not in the fight */,everyS:5,maxS:1800,steps:60,
+const FIGHT_JUDGE=/*TUNE*/({throttle:.75,slow:.95/* of the way it slows down on, after which it counts as there (the last of it takes for ever) */,tie:.1/* a nearer place has to be worth this much more of a side: with .03 like sides came on for a lead of a few hundredths, which grows on the way as the bearings open */,give:.15,nearest:8,worth:.5,starve:.25,hull:1e-3,part:.1,merge:.015,gap:.3,local:2/* reaches of the longest gun there: farther from the middle of the enemies fought than this a ship is not in the fight */,everyS:5,maxS:1800,steps:60,
  // 2026-12-28 (user「逆噴射の後退ができるようにして」, docs/reverse-thrust-2026-12-28.md) backing off, the bow to the enemy: open, by how much more a farther distance must score than the best of those from here inwards; keep, the same once it backs already; follow, the share of the speed he can keep up while he fires (his engines on what his guns leave them: a Venator firing came after two Recusants at 560 of its 1,073 m/s) at which the enemy is taken to come after it; gain, the least it must gain on him, of its own top speed.
  open:.1,keep:.03,follow:1,gain:.05,kite:true,loss:.08/* of its fields a side must be behind the enemy before it backs off */,gainS:30,gainM:600,restS:120/* s, m, s: one that has won less than this in that time stops trying for so long */});
 // What of its plant's fire a design keeps while it runs: its guns' rated power, or what its engines leave when that is more (combatPowerDemand).
@@ -12876,15 +12876,22 @@ const freshShip=(p,pos)=>({p,pos,cap:Math.max(0,p?.shieldBuffer||0),shield:1,wea
 // What two sides do to each other from where their ships stand: each ship fires at the nearest enemy and faces its field to it (as shieldFaceStep). Per side: fire (TT/s landed: plant, run: of it while running, feed), emit, take: the fire it can
 // take before it is worn down (its fields' charge down to where the fire from the side comes through, over what a TT landed takes off them), alive: its ships that can fire.
 function fightExchange(A,Z,posA,slowThr=0/* of their top speed: the mean speed of A's ships while they slow down */){
- const near=(from,list,pos)=>{let b=-1,bd=Infinity;for(let j=0;j<list.length;j++){const q=pos?pos[j]:list[j].pos,d=Math.hypot(q[0]-from[0],q[1]-from[1],q[2]-from[2]);if(d<bd){bd=d;b=j;}}return [b,bd];};
+ // [enemy, distance, share] of the enemies a ship may be firing at: the nearest, and those about as near by (nearest / distance)^FIGHT_JUDGE.nearest
+ const near=(from,list,pos)=>{const d=[];let bd=Infinity;for(let j=0;j<list.length;j++){const q=pos?pos[j]:list[j].pos,v=Math.max(1,Math.hypot(q[0]-from[0],q[1]-from[1],q[2]-from[2]));d.push(v);if(v<bd)bd=v;}let l=[],n=0;for(let j=0;j<d.length;j++){const w=(bd/d[j])**FIGHT_JUDGE.nearest;if(w>.1)l.push([j,d[j],w]);}
+  if(l.length>4)l=l.sort((x,y)=>x[1]-y[1]).slice(0,4);for(const x of l)n+=x[2];for(const x of l)x[2]/=n;return l;};
  const pa=A.map((x,i)=>near(posA[i],Z)),pz=Z.map(x=>near(x.pos,A,posA)),at=(S,i)=>S===A?posA[i]:Z[i].pos;
- const side=(S,to,T,back)=>{const o={own:0,plant:0,run:0,slow:0,feed:0,emit:0,emitFeed:0,on:new Map()};S.forEach((x,i)=>{const [j,dc]=to[i];if(j<0)return;const d=Math.max(0,dc-len(hullHalf(T[j].p))*.5/* to the hull, not its middle (fleetFireDistance) */),f=pairFireAt(x.p,T[j].p,d),k=x.weapon,feed=x.storeCap>0&&f.hit>0?Math.min(x.storeCap/MAIN_FEED.burstS,x.store>0?Infinity:0)/weaponInputFactor(x.p):0,plant=f.plant*k+f.missiles;
-   o.plant+=plant;if(x.move)o.own+=plant+feed*f.hit*k;o.run+=f.plant*k*(x.move?f.run:1)+f.missiles;o.slow+=f.plant*k*(x.move&&!runsSilent(x.p)/* such a ship's guns are served first and leave its engines nothing */?gunRunShare(x.p,f.input,slowThr):1)+f.missiles;o.feed+=feed*f.hit*k;o.emit+=f.emit*k;o.emitFeed+=feed*k;if(plant+feed*f.hit*k>0){let l=o.on.get(j);if(!l)o.on.set(j,l=[]);l.push([i,plant+feed*f.hit*k]);}});return o;};
+ const side=(S,to,T)=>{const o={own:0,plant:0,run:0,slow:0,feed:0,emit:0,emitFeed:0,on:new Map()};S.forEach((x,i)=>{for(const [j,dc,w] of to[i]){const d=Math.max(0,dc-len(hullHalf(T[j].p))*.5/* to the hull, not its middle (fleetFireDistance) */),f=pairFireAt(x.p,T[j].p,d),k=x.weapon*w,mis=f.missiles*w,feed=x.storeCap>0&&f.hit>0?(x.store>0?x.storeCap/MAIN_FEED.burstS:0)/weaponInputFactor(x.p):0,plant=f.plant*k+mis,all=plant+feed*f.hit*k;
+   o.plant+=plant;if(x.move)o.own+=all;o.run+=f.plant*k*(x.move?f.run:1)+mis;o.slow+=f.plant*k*(x.move&&!runsSilent(x.p)/* such a ship's guns are served first and leave its engines nothing */?gunRunShare(x.p,f.input,slowThr):1)+mis;o.feed+=feed*f.hit*k;o.emit+=f.emit*k;o.emitFeed+=feed*k;if(all>0){const h=T[j].group??j,g=x.group??i;let l=o.on.get(h);if(!l)o.on.set(h,l=new Map());l.set(g,(l.get(g)||0)+all);}}});return o;};
  const a=side(A,pa,Z),z=side(Z,pz,A),k0=(1-SHIELD_MODEL.deflectMax)*(SHIELD_MODEL.debit||1);
- const take=(S,to,T,on)=>S.reduce((n,x,i)=>{const from=on.get(i),me=at(S,i),j=to[i][0];let worst=4;
-   if(from&&j>=0){const f=sub(at(T,j),me),fl=len(f)||1,all=from.reduce((v,q)=>v+q[1],0);for(const [m,v] of from){if(v<all*FIGHT_JUDGE.part)continue;const r=sub(at(T,m),me);worst=Math.min(worst,4*dot(f,r)/fl/(len(r)||1));}}
-   return n+x.cap*Math.max(0,x.shield-(worst>1?1/worst:1))/k0+Math.max(1e-9,(x.p.hp||0)*FIGHT_JUDGE.hull);},0);
- a.take=take(A,pa,Z,z.on);z.take=take(Z,pz,A,a.on);return {a,z};
+ // Its field faces the group of the ship it fires at, and the fire comes from the breadth of each group that fires at its own (one standard deviation to either side of the middle): two lines side by side open the bearings wider the nearer they are, and a pincer opens them from the start.
+ // Not from where each ship stands: how two lines will lie across from each other once they are there is not known, and read off the places of the ships three like ones a side came out .16 to .7 apart from 5 km in, whichever way a ship or two hung back, and each side in turn ran in on it.
+ const middle=(S)=>{const m=new Map();S.forEach((x,i)=>{const h=x.group??i,p=at(S,i);let l=m.get(h);if(!l)m.set(h,l={n:0,c:[0,0,0],at:[]});l.n++;l.c=add(l.c,p);l.at.push(p);});for(const l of m.values())l.c=mul(l.c,1/l.n);return m;},gA=middle(A),gZ=middle(Z);
+ const take=(S,to,T,on,gT)=>S.reduce((n,x,i)=>{const from=on.get(x.group??i),me=at(S,i);let left=0;if(!from||!to[i].length)left=Math.max(0,x.shield-.25);
+   else{let all=0;for(const v of from.values())all+=v;const rays=[];for(const [g,v] of from){if(v<all*FIGHT_JUDGE.part)continue;const l=gT.get(g),r=sub(l.c,me),d=len(r)||1,e=mul(r,1/d);if(l.n<2){rays.push(e);continue;}const ax=[-e[2],0,e[0]],k=len(ax);let q=0;if(k>1e-6)for(const p of l.at){const y=(dot(p,ax)-dot(l.c,ax))/k;q+=y*y;}q=k>1e-6?Math.sqrt(q/l.n)/k:0;for(const y of [-q,q]){const z=add(r,mul(ax,y));rays.push(mul(z,1/(len(z)||1)));}}
+    const w=new Map();for(const [j,,v] of to[i]){const g=T[j].group??j;w.set(g,(w.get(g)||0)+v);}
+    for(const [g,v] of w){const f=sub(gT.get(g).c,me),fl=len(f)||1;let worst=4;for(const r of rays)worst=Math.min(worst,4*dot(f,r)/fl);left+=v*Math.max(0,x.shield-(worst>1?1/worst:1));}}
+   return n+x.cap*left/k0+Math.max(1e-9,(x.p.hp||0)*FIGHT_JUDGE.hull);},0);
+ a.take=take(A,pa,Z,z.on,gZ);z.take=take(Z,pz,A,a.on,gA);return {a,z};
 }
 // The fight at each of the distances from the mark (the middle of the enemies fought), for A's ships that move: each of their groups goes straight for the mark as far as that. {rows: [{d, s, own, mine, theirs, a, z, t}]}, far to near:
 // s = what is left of A when Z is worn down, less what is left of Z when A is (-1..1); a, z: what is left of each; t: the seconds it takes; own: what the ships that move land there (TT/s), mine: with those beside them.
@@ -12901,16 +12908,19 @@ function fightJudge(A,Z,ds,o={}){
    const t1=Math.max(0,(q-v0/drag)/top),v=top-(top-v0)*Math.exp(-drag*t1),t2=Math.log(1/(1-FIGHT_JUDGE.slow))/drag,run=Math.max(0,L-v/drag)/Math.max(1,v);return {t:t1+t2,slow:t2/(t2+run),thr:clamp(FIGHT_JUDGE.slow*Math.min(q,v/drag)/t2/top,0,1)};},
   // where it can stop at the earliest with the speed it has
   first=from-(v0>0?deployedStopWay(v0,drag,acc<Infinity?acc*STOWED_STOP_SHARE:0):0);
+ // Its ships leave the fight one at a time (in twentieths of a side of more). `falls`: how much more a side can take until the next of them does: each step below ends there, so that two like sides lose theirs at the same moment.
+ // (steps of a tenth of a side let whichever was a hair ahead shoot at one fewer for a whole step: .07 of the score, now at one distance and now at another, and three Imperial II a side crept from 10.6 km to 0.9 on it)
+ const sharesOf=n=>Math.min(n,20),alive=(n,g)=>Math.ceil(sharesOf(n)*clamp(g,0,1)-1e-6)/sharesOf(n),falls=(n,g)=>Math.max(1e-4,g-(Math.ceil(sharesOf(n)*g-1e-6)-1)/sharesOf(n));
  let w={a:0,z:0,gA:gas(A),gZ:gas(Z),sA:store(A),sZ:store(Z)},last=null,lastD=null,reach=null,ran=0;const rows=[],k=o.damage??1;
  // one stretch of the exchange x over dt, A running or not: how much each side has taken, its gas and its charging zones
- const spend=(v,x,dt,run,slow=0)=>{const alive=(n,g)=>Math.ceil(n*clamp(g,0,1)-1e-9)/n,la=alive(A.length,1-v.a),lz=alive(Z.length,1-v.z),own=run?x.a.run+(x.a.slow-x.a.run)*slow:x.a.plant,fa=v.gA>0?own+(v.sA>0&&own>0?x.a.feed:0):0,fz=v.gZ>0?x.z.plant+(v.sZ>0?x.z.feed:0):0;
+ const spend=(v,x,dt,run,slow=0)=>{const la=alive(A.length,1-v.a),lz=alive(Z.length,1-v.z),own=run?x.a.run+(x.a.slow-x.a.run)*slow:x.a.plant,fa=v.gA>0?own+(v.sA>0&&own>0?x.a.feed:0):0,fz=v.gZ>0?x.z.plant+(v.sZ>0?x.z.feed:0):0;
    const share=x.a.plant>0?own/x.a.plant:1;v.z+=fa*la*k*dt/x.z.take;v.a+=fz*lz*k*dt/x.a.take;v.gA-=la*dt*(x.a.emit*share+(v.sA>0?x.a.emitFeed:0));v.gZ-=lz*dt*(x.z.emit+(v.sZ>0?x.z.emitFeed:0));v.sA-=la*dt*x.a.emitFeed;v.sZ-=lz*dt*x.z.emitFeed;return v;};
  // how long till one of a side's stocks (gas, charging zones) runs out: no step goes past it by more than half a second
  const lasts=(g,s,x)=>Math.min(g>0&&x.emit>0?Math.max(.5,g/(x.emit+(s>0?x.emitFeed:0))):Infinity,s>0&&g>0&&x.emitFeed>0?Math.max(.5,s/x.emitFeed):Infinity);
  // the exchange x at d from the state w on, until one side is worn down
  const settle=(w,x,d,ran,run=false/* the guns on what the engines leave them all along: it keeps its distance from an enemy that follows */)=>{
   const v={...w};let t=0;for(let i=0;i<FIGHT_JUDGE.steps&&v.a<1&&v.z<1&&t<FIGHT_JUDGE.maxS;i++){const own=run?x.a.run:x.a.plant,fa=v.gA>0?own+(v.sA>0&&own>0?x.a.feed:0):0,fz=v.gZ>0?x.z.plant+(v.sZ>0?x.z.feed:0):0;if(!(fa>0)&&!(fz>0))break;
-   const dt=Math.min(FIGHT_JUDGE.maxS-t,fa>0?x.z.take/(fa*k)*Math.max(.05,1-v.z>.2?.1:(1-v.z)):Infinity,fz>0?x.a.take/(fz*k)*Math.max(.05,1-v.a>.2?.1:(1-v.a)):Infinity,lasts(v.gA,v.sA,x.a),lasts(v.gZ,v.sZ,x.z));spend(v,x,dt,run);t+=dt;}
+   const la=alive(A.length,1-v.a),lz=alive(Z.length,1-v.z),dt=Math.min(FIGHT_JUDGE.maxS-t,fa>0&&la>0?x.z.take/(fa*la*k)*falls(Z.length,1-v.z):Infinity,fz>0&&lz>0?x.a.take/(fz*lz*k)*falls(A.length,1-v.a):Infinity,lasts(v.gA,v.sA,x.a),lasts(v.gZ,v.sZ,x.z));spend(v,x,dt,run);t+=dt;}
   const a=clamp(1-v.a,0,1),z=clamp(1-v.z,0,1);return {d,s:a-z,a,z,t:ran+t,own:x.a.own,mine:x.a.plant+x.a.feed,theirs:x.z.plant+x.z.feed};
  };
  const at=v0>0&&first<from?[...new Set(ds.map(d=>d<=from+1?Math.min(d,Math.max(first,Math.min(...ds))):d))]:[...ds];
@@ -12929,7 +12939,8 @@ function fightJudge(A,Z,ds,o={}){
  return {rows,out};
 }
 // Of the rows of a fightJudge, the one to fight at: the best score, and of those within FIGHT_JUDGE.tie of it the farthest at which the ships that go there land FIGHT_JUDGE.worth of the most they land at one of them.
-function fightPick(rows){const able=rows.filter(r=>r.own>0),top=Math.max(-Infinity,...able.map(r=>r.s)),near=able.filter(r=>r.s>=top-FIGHT_JUDGE.tie),most=Math.max(0,...near.map(r=>r.own));let best=null;for(const r of near)if(r.own>=most*FIGHT_JUDGE.worth&&(!best||r.d>best.d))best=r;return best;}
+// The score of a place is the worst from there to FIGHT_JUDGE.give of the way nearer: the enemy comes nearer if that suits it, so a place good for a few hundred metres only is none (four Imperial II stood at 11.6 km, where their guns alone reached, at a third of their fire, while the Separatist line came on into its own range).
+function fightPick(rows){const able=rows.filter(r=>r.own>0),holds=new Map(able.map(r=>[r,rows.reduce((n,x)=>x.d<=r.d&&x.d>=r.d*(1-FIGHT_JUDGE.give)?Math.min(n,x.s):n,r.s)])),top=Math.max(-Infinity,...holds.values()),near=able.filter(r=>holds.get(r)>=top-FIGHT_JUDGE.tie),most=Math.max(0,...near.map(r=>r.own));let best=null;for(const r of near)if(r.own>=most*FIGHT_JUDGE.worth&&(!best||r.d>best.d))best=r;return best;}
 function fleetStandoffJudge(p,q,floor){
  const ds=fleetStandoffDistances(p,q,floor),far=Math.max(...ds),near=Math.max(0,...ds.filter(d=>bandFireAt(p,d)+missileFireAt(p,d)>0||q&&bandFireAt(q,d)+missileFireAt(q,d)>0)),Z=freshShip(q||GUN_ACCURACY.reference,[0,0,0]),A=freshShip(p,[near||far,0,0]);
  const by=new Map(fightJudge([A],[Z],ds,{mark:[0,0,0]}).rows.map(r=>[r.d,r])),rows=ds.map(d=>{const mine=bandFireAt(p,d)+missileFireAt(p,d),theirs=q?bandFireAt(q,d)+missileFireAt(q,d):0,r=by.get(d);return {d,mine,own:mine,theirs,s:r?r.s:-1,score:r?r.s:-1};}),best=fightPick(rows);
@@ -29905,7 +29916,7 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
   const cen = [cx / m.length, cy / m.length, cz / m.length];rmax = 0;for (const u of m) { const q = tfLocal(tf, u.id); rmax = Math.max(rmax, hyp(q[0] - cen[0], q[2] - cen[2])); }
   const longX = x1 - x0 > (z1 - z0) * 1.2, mode = go ? 'simul' : turnModeOf(g);
   // the objective
-  let goal = null, hFinal = tf.hdg, t = null, sd = 0, course = null, brakeK = 1, lead = 0, inReach = false;
+  let goal = null, hFinal = tf.hdg, t = null, sd = 0, course = null, brakeK = 1, lead = 0, inReach = false, stands = null;
   const joint = jointPlan.get(g.id), follows = !!joint && joint.lead !== g.id;/* its place is by the group it follows */
   if (o.type === 'attack' && (t = byId.get(o.target)) && t.sys === sys) {
    // AI-001 at the task force's fighting distance off the target, its long side toward the enemy: a line ahead
@@ -29927,6 +29938,7 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
    const st = Math.max(sd * .5, sd - TF.short);/* 2026-12-28 the ships come to rest TF.short from their stations: the stations lie that much nearer, so that the ships stand at sd (two Venators bound for 9.3 km stood at 10.2, where their guns land an eighth) */
    let hs = 0;{ let n = 0;for (const u of m) if (!broken.has(u.id) && !away.has(u.id)) { hs += ((u.pos[0] - ac[0]) * dx + (u.pos[2] - ac[2]) * dz) / h;n++; } hs = n ? hs / n : h; }/* how far its ships are, along the line to the enemy: once they are there it stays, whatever its frame has left to go */
    // It sets out when its ships stand TF.band farther off than that and goes on until it is there (it used to stop at the edge of the band, where a gun of 9.4 km did not reach from 10.7).
+   /* 2026-12-28 how far along that line a ship may be and stay where it is while the group is not on its way: a ship keeps its bow on the enemy, so one 500 m beside its station could only get there running on, 1.2 km nearer */const stand = sd * TF.band + TF.short;stands = follows ? null : u => !tf.closing && !tf.opening && ((u.pos[0] - ac[0]) * dx + (u.pos[2] - ac[2]) * dz) / h <= stand;
    tf.closing = hs > sd * TF.band || wasClosing && hs > sd + 60 && h > st + 60;const to = Math.min(h, st + lead);
    // 2026-12-28 (user「逆噴射の後退ができるようにして」) Where the judgement would have it farther off (C.fleetGroupFight, open) the formation backs off to there as it lies, its bows to the enemy (moveShips), and gives it up for FIGHT_JUDGE.restS s when it gains nothing on him.
    if (tf.rng?.open && !follows && hs < sd * (wasOpening ? .95 : .9)) { const O = wasOpening || {at: w.time, h: hs};if (w.time - O.at >= C.FIGHT_JUDGE.gainS) { if (hs - O.h < C.FIGHT_JUDGE.gainM) tf.noOpen = w.time + C.FIGHT_JUDGE.restS;O.at = w.time;O.h = hs; } if (w.time < tf.noOpen) delete tf.rng;else tf.opening = O; }
@@ -30003,7 +30015,7 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
    // measured against is where the station is NOW, before this step's way. The reference has already been moved on by the step, and
    // against that a ship in its place read one step of way off (87 km at 350 km/s; metres at the deployed speeds, which keep the old reading).
    if (physFrame) { dest = sub(dest, stp); dest[1] = clamp(dest[1], -15000, 15000); }
-   if (o.ready && !(len(tf.vel) > 0)) dest = [...u.pos];/* 2026-12-23 while the group looks round or raises its shields every ship stands where it has come to rest: stations are taken when the group sets out */
+   if (o.ready && !(len(tf.vel) > 0) || t && !brk && stands?.(u)) dest = [...u.pos];/* 2026-12-23 while the group looks round or raises its shields every ship stands where it has come to rest: stations are taken when the group sets out */
    if (!brk && !away.has(u.id)) errs.push(len(sub(dest, u.pos)));tf.dest[u.id] = dest;
    plan.set(u.id, {dest, ff, fw: go ? hdgVec(o.head) : hdgVec(fh + (tf.sh[u.id] || 0)), depart: !!go, round: !!round, target: t, sd, guide: u === m[0], lead: tf.lead, cap: vw[ui], attack: !!t, run: t && (tf.closing || tf.opening) && !brk ? sd : 0, broken: brk, opens: !!tf.opening && !brk, near: Math.max(400, Math.min(2000, tf.gap * TF.nearK))});
   });

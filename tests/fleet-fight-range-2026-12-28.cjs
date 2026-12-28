@@ -80,3 +80,20 @@ test('what a design lands is what its guns land on one bearing', () => {
   const p = kinds.venator, sum = [0, 1, 2, 3, 4, 5].map(i => ['long', 'mid', 'close'].reduce((n, b) => n + (p.gunBands[b]?.[i] || 0), 0));
   assert.ok(C.bandFirePair(p, 3000).emit <= Math.max(...sum) * 1.001);
 });
+
+test('a hair\'s breadth of a lead does not bring even sides nearer: ships leave the reckoning when they fall, not a step later', () => {
+  const {a, z} = battle(['imperial2', 'imperial2', 'imperial2'], ['imperial2', 'imperial2', 'imperial2'], 10.7), mark = [z[0].pos[0], 0, 0];
+  for (const own of [.92, .85, .8, .75]) for (const lead of [0, .001, .002, .004]) { a.forEach(u => { u.shield = u.shieldMax * (own + lead); });z.forEach(u => { u.shield = u.shieldMax * own; });const d = C.fleetGroupRange(a, z, {damage: .7, mark});assert.ok(d > 10000, `${own}+${lead}: ${d}`); }
+});
+
+test('the menu\'s battle: three Imperial II a side keep their distance, their guns fed', () => {
+  const {w, us, a, z} = battle(['imperial2', 'imperial2', 'imperial2'], ['imperial2', 'imperial2', 'imperial2']);let near = Infinity;
+  run(w, 100/* later a field gives way and the side ahead closes for the decision */, () => { for (const p of a) for (const q of z) near = Math.min(near, dist(p, q)); });
+  assert.ok(near > 9500, `${near}`);assert.ok(us.every(u => !u.dead && !u.lastBump));
+});
+
+test('a place that is good only as long as the enemy comes no nearer is not taken', () => {
+  const r = (d, s, own) => ({d, s, own}), rows = [r(11600, .98, 5), r(11000, .6, 7), r(10400, -.4, 9), r(9000, .1, 14), r(8300, .28, 17), r(7200, .3, 18), r(6000, .33, 20), r(4400, .3, 23)];
+  assert.equal(C.fightPick(rows).d, 8300);
+  assert.equal(C.fightPick([r(12500, .5, 5), r(11600, .5, 6), r(10500, .45, 7), r(9000, -.4, 9)]).d, 12500, 'a lead that lasts is kept');
+});
