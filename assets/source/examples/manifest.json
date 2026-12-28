@@ -261,9 +261,9 @@
   },
   "dominator": {
    "file": "assets/source/examples/dominator.json.gz",
-   "gzip_sha256": "d87e3dd5bd8af4e1c5aef8e13233f288f8edca2f57eabda0a94aab890b7df597",
-   "source_sha256": "919da1207320e7e68803ad9968a6cba8f1b48152984c4b7b783068923edcb39a",
-   "source_bytes": 891715
+   "gzip_sha256": "056678ca966ca1a525e1880ab361eb1aff8be932fefc9328d06fa7d5dd08c12e",
+   "source_sha256": "49b9446f713ed752a6cc3029120c2b16450e178e57afc240e3f69aa697bd75e5",
+   "source_bytes": 944309
   },
   "dp20": {
    "file": "assets/source/examples/dp20.json.gz",

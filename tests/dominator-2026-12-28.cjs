@@ -11,7 +11,7 @@ test('guns of the weapon list, on the hull, the engines and the bridge of the Im
  const line=read('js/app.js').split('\n').find(l=>l.startsWith('const WEAPONS = [')),n={};
  for(const f of d.fits){n[f.k]=(n[f.k]||0)+1;assert.equal(!!C.FITS[f.k].catalogHidden,false,f.k);assert.ok(line.includes("'"+f.k+"'")||C.R24_NEW_GUN_KEYS.includes(f.k)&&line.includes('...(C.R24_NEW_GUN_KEYS||[])')||f.k==='trc',f.k+' is in the weapon list');}
  assert.deepEqual(n,{triple40:9,trc:2,quad70Side:2,pd:36,oct40:2,quad40:6});
- assert.equal(d.faction,'empire');assert.equal(row.faction,'empire');assert.ok(d.parts.every(p=>!p.skinAsset&&p.form!=='reference'),'no part shows a model of another work');
+ assert.equal(d.faction,'empire');assert.equal(row.faction,'empire');assert.ok(d.parts.every(p=>!p.skinAsset||p.equipmentId||p.k==='engine'),'only listed equipment and engines carry a model');
  near(row.p.len,F.designs.imperial.p.len,2,'length');near(row.p.width,F.designs.imperial.p.width,8,'width');assert.equal(d.parts.filter(p=>p.k==='engine').length,7);
  assert.equal(d.plannedAir.filter(w=>/TIE/.test(w.name)).reduce((t,w)=>t+w.count,0),72);assert.equal(d.plannedGround.find(g=>g.count===9216)?.count,9216);
  for(const list of ['parts','fits'])for(const p of d[list])if(C.techGenCarrier(list,p))assert.equal(p.techGen,['triple40','quad40','quad70Side'].includes(p.k)?3:5,p.label||p.k);
@@ -24,8 +24,9 @@ test('four spheres of the shared projector, one to a globe, and the widest well 
  for(const k of ['immobilizer418','mon_mothma'])assert.ok(w.radiusM>prepared(k).profile.gravityWell.radiusM*1.3,'wider than '+k);
  assert.ok(w.powerW<P.profile.grid.P*.5,'under half of the plant');
 });
-test('the stored figures carry no bad warning: guns, hangar, stores, fuel and heat fit',()=>{
- const w=(P.profile.warnings||row.info.warnings||[]).filter(x=>x.lv==='bad');assert.deepEqual(copy(w),[]);
+test('opened as the game opens it every gun keeps its seat, and the stored figures carry no bad warning',()=>{
+ const w=P.displayStats.warnings;assert.ok(Array.isArray(w),'the warnings are stored');assert.deepEqual(copy(w.filter(x=>x.lv==='bad'||x.lv==='warn')),[]);
+ const stored=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',KEY,'design.json.gz'))));assert.deepEqual((stored.fits||stored.design?.fits).filter(f=>f.float).map(f=>f.id),[]);near(P.displayStats.allGunVolleyTT,3240,1,'all its guns fire, TT');
  assert.ok(read('index.html').includes('ドミネーター級の作例も、作者の許可を得て'),'credited');assert.ok(read('js/lang-en.js').includes('"'+d.name+'":'),'its name in English');
 });
 test('in the menu\'s fleet battle it reaches a lane from the middle of the system and pulls out what passes, where the 418 does not reach',()=>{

@@ -882,22 +882,22 @@
   },
   "dominator": {
    "combat": {
-    "sha256": "519e606c6b2c7919816d391665ccf58f2e6f355d374b9c54cdd68cd3b796bdc2"
+    "sha256": "b82eaa895a8612fc4735208c45b849092a0ca6988af333e390a83a30bc45d991"
    },
    "design": {
-    "sha256": "93725cb88245f0180736fa30aa6887e341f20ba4bd42eb8bf3a90e8367d08c97",
-    "jsonSha256": "6edc45185b9c726a8c664a8930829c9ff1b361461106ac14f4fd29e4e5ac54e4",
-    "blueprintSha256": "5487e67e809d9712b213f7e0b30565edd3b11555240820a46f0725e62c916132"
+    "sha256": "00030604124a1bb8106ed8e1ab2395eeead4a893b55e27418692a420dbeb18fc",
+    "jsonSha256": "0ff4e9423f3226c1cc4679980f3ae8942d7b75751a4a419dca4d588de1821d05",
+    "blueprintSha256": "a70b173399c5efede6a2383c5fd55da1b902a12baf352bc5040957a1b5ec3f2d"
    },
    "prepared": {
-    "sha256": "dc82d15f0c5a5975ad4e46fcc3deff6ed28b9e0fb53ccdb90ba9577781f506f7",
-    "jsonSha256": "a8c19762fbe805c60355d2c21190aa038fdd9712b802375b7f63c9405929188f"
+    "sha256": "b379ca30291bc35ca7800899ccff8af571e18730ee1e42065afeb0a793f41b60",
+    "jsonSha256": "bc6f16a4d186e34d4382730e7b3a17ddd5dbe62e3bfa3e8e34b0f2294dc8976e"
    },
    "listing": {
     "name": "ドミネーター級スター・デストロイヤー",
     "faction": "empire",
     "len": 1600,
-    "cls": "軽スター・デストロイヤー",
+    "cls": "スター・デストロイヤー",
     "craft": false
    }
   },
