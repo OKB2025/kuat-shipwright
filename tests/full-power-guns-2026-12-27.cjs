@@ -74,5 +74,6 @@ test('the point defence fires from its own store, tens of seconds of it, which n
  C.fleetDefense(u,[t]);let s=0;for(;s<400;s++){const before=sum(),got=C.fundAutomaticPointDefense(u,[0,300,2000],dt,{});if(!(got>0)||!(sum()<before))break;}
  assert.ok(s*dt>=C.PD_STORE.burstS*.99&&s*dt<=C.PD_STORE.burstS*2.01,'it lasts '+s*dt+' s');
  for(const m of pd)u.surfaceBanks[m.id]=0;go(Math.ceil(C.PD_STORE.fillS/dt)+1);near(sum(),full,1e-4,'full again in fillS while the guns fire');
+ for(const m of pd)u.surfaceBanks[m.id]=0;for(let i=0;i<C.PD_STORE.fillS/dt+1;i++){u.order={...u.order,type:'hold',fire:false,launch:false};t.order={...t.order,type:'hold',fire:false,launch:false};C.fleetTick(b,dt);}near(sum(),full,1e-4,'and while they hold their fire');assert.ok(u.energy<=u.p.wCap*(1+1e-9),'the store is beside the volleys the ship keeps');
  for(const k of Object.keys(C.FITS)){const d=C.fitSpec({k});if(d&&C.weaponRoles(d).pointDefense&&d.tt>0)assert.ok(C.gunRoomless({k})&&C.pdStoreM3(d.tt)<50,k+' keeps it in its base: '+C.pdStoreM3(d.tt)+' m³');}
 });
