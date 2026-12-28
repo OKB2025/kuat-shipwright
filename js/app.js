@@ -5393,7 +5393,7 @@ function bind() {
     const rd = new FileReader(); rd.onload = () => importText(String(rd.result)); rd.readAsText(f); e.target.value = '';
   });
   window.addEventListener('keydown', e => {
-    if(fleet.mode!=='design'||trial.on||e.key==='Escape'&&e.defaultPrevented&&document.body.classList.contains('ds-on')/* 2026-12-28 the shelf has taken it */)return;
+    if(fleet.mode!=='design'||trial.on)return;if(e.key==='Escape'&&e.defaultPrevented&&document.body.classList.contains('ds-on'))return;/* 2026-12-28 the shelf has taken it */
     const mod = e.ctrlKey || e.metaKey;
     if (shot.on && (e.key === 'Escape' || e.code === 'KeyH')) { e.preventDefault(); shotSet(false); return; }
     if (e.target.matches('input, textarea, select') || e.target.closest?.('#shotBar')) return;
