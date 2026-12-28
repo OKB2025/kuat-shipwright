@@ -51,3 +51,53 @@ test('a soft pull bends a flat face: closed, highest in the middle, still at the
   const m = C.meshSoftMove(p, [0, 5, 10], [0, 4, 0], 8, {mirror: true}); assert.ok(!m.error, m.error); const W = C.meshMetres({...p, mesh: m.mesh}); assert.ok(closed(m.mesh)); const h = z => Math.max(...W.filter(x => Math.abs(x[0]) < 3 && Math.abs(x[2] - z) < 3).map(x => x[1])); assert.ok(Math.abs(h(10) - h(-10)) < .8, `${h(10)} ${h(-10)}`);
   const t = performance.now(); C.meshSoftMove({...p, mesh: C.meshRounded(p.mesh, 4)}, [0, 4, 0], [0, 3, 0], 10, {}); console.log('# soft pull on 1536 faces: ' + (performance.now() - t).toFixed(0) + ' ms');
 });
+
+// ---- the screen's part: what a finger takes hold of and what is written into the design ----
+const app = read('js/app.js'), block = app.slice(app.indexOf('const shp={'), app.indexOf('function bindShape(')), part = (n, e) => app.slice(app.indexOf(n), app.indexOf(e, app.indexOf(n)));
+function stage(ship, id) {
+  const st = {sel: {list: 'parts', id}, multi: {parts: new Set([id]), fits: new Set()}, mirror: true, vmirror: false, editTool: 'select', xf: {d: [0, 0, 0]}}, log = [], hud = {}, W = 400, H = 400;
+  // looked at from above, in front and to starboard, without perspective: 1 px is 0.1 m
+  const f = C.norm([-1, -1, -1]), r = C.norm(C.cross(f, [0, 1, 0])), u = C.cross(r, f), k = 10;
+  const view = {cam: {ortho: true, r: 100, fov: .7}, off: [0, 0, 0], project: p => [W / 2 + C.dot(p, r) * k, H / 2 - C.dot(p, u) * k, C.dot(p, f) / 1e4], ray: (x, y) => ({o: C.add(C.add(C.mul(r, (x - W / 2) / k), C.mul(u, (H / 2 - y) / k)), C.mul(f, -500)), d: f})};
+  const el = () => ({getBoundingClientRect: () => ({left: 0, top: 0, width: W, height: H}), clientHeight: H});
+  const g = vm.createContext({console, C, Core: C, structuredClone, Math, ship, st, log, view, DS_ICON: {}, DS_ARROWS: [[0, 1, 'x']], DS_AXES: ['前後', '上下', '左右'], DS_TURNS: [], window: {}, live: {}, designUI: {}, dshelf: {}, eng: {gen: 1}, $: s => s === '#cv' ? el() : null, $$: () => [], T: x => x, esc: x => String(x), publicCopy: o => JSON.parse(JSON.stringify(o, (k, v) => k[0] === '_' ? undefined : v)),
+    dsItem: () => ({list: 'parts', it: ship.parts.find(p => p.id === st.sel.id)}), dsOn: () => true, selN: () => 1, selSingle: () => true, pick: () => null, dsStep: () => .5, dsPerPx: () => 1 / k, dsRound: v => v, fitLinks: () => [], designEntityEditable: () => true, editorMountShip: () => ship, seatFit() {}, editorRayEnv: () => null,
+    mutate(label, fn) { log.push(label); fn(); return true; }, toast: x => log.push('! ' + x), sndUI() {}, renderPanel() {}, refreshOverlay() {}, requestDraw() {}, shelfSync() {}, showPreview() {}, queuePreview() {}, touch() {}, clearHover() {}, xfReset() {}, fmtM: v => v + ' m'});
+  vm.runInContext(part('function veSymmetryPeers(', 'function veUndoLocal(') + part('function xfFollowers(', 'const xfPos=') + part('const r6=', '// Which parts turn') + part('function xfTurns(', '// Preserve the heading') + "function xfFitOut(f,p){return {...publicCopy(f),p};}" + part('function seatThruster(', '// UI-002/003/004') + "function xfApply(rows){for(const r of rows)Object.assign(r.it,r.out);}" + block, g);
+  const run = s => vm.runInContext(s, g), at = (x, y, z) => run(`(s=>[s[0],s[1]])(view.project([${x},${y},${z}]))`), tap = (...p) => run(`shpTap(${at(...p)})`), pull = (from, dx, dy) => { const [x, y] = at(...from); assert.ok(run(`shpDragStart(${x},${y})`), 'the finger is on what is chosen'); for (const t of [.5, 1]) run(`shpDragMove(${x + dx * t},${y + dy * t})`); run('shpDragEnd(false)'); };
+  return {run, tap, pull, at, ship, st, log, part: i => ship.parts.find(p => p.id === i)};
+}
+const solid = (id, c, o = {}) => ({id, k: 'struct', form: 'box', c, s: [20, 10, 10], yaw: 0, taper: 0, ...o});
+
+test('touched where it is: a face, an edge or a corner; a box becomes a free shape only when it is changed', () => {
+  const t = stage({parts: [solid(1, [0, 0, 0])], fits: []}, 1);
+  t.tap(0, 5, 0); assert.equal(t.run('shp.kind'), 'face'); assert.equal(t.run('shp.ids.length'), 4); t.tap(0, 5, 5); assert.equal(t.run('shp.kind'), 'edge'); t.tap(10, 5, 5); assert.equal(t.run('shp.kind'), 'vert'); assert.equal(t.part(1).form, 'box'); assert.equal(t.log.length, 0);
+  t.run("shp.only='face'"); t.tap(10, 4.9, 4.9); assert.equal(t.run('shp.kind'), 'face', 'a face when only faces are asked for'); assert.equal(t.run('shpTap(5,5)'), false, 'beside it, the tap goes on to the ship');
+});
+
+test('a face pulled by the finger: the sides grow with it, one step of undo, the number in round steps', () => {
+  const t = stage({parts: [solid(1, [0, 0, 0])], fits: []}, 1); t.tap(0, 5, 0); t.pull([0, 5, 0], 0, -41); const p = t.part(1); assert.equal(p.form, 'mesh'); assert.equal(p.mesh.v.length, 8, 'no new corners'); assert.equal(p.s[2] % .5, 0); assert.ok(p.s[2] > 13 && p.s[2] < 16, String(p.s)); assert.ok(Math.abs(p.c[1] - (p.s[2] - 10) / 2) < 1e-6); assert.deepEqual(t.log, ['面を押し引き']); assert.equal(t.run('shp.kind'), 'face', 'it stays in the hand');
+  t.run("shp.tool.face='inset'"); t.run('shpCommit("inset",2)'); t.run('shpCommit("ext",3)'); assert.equal(t.part(1).mesh.f.length, 14, 'out of a frame it is pulled with new sides'); assert.ok(closed(t.part(1).mesh));
+});
+
+test('a drag that is given up, and one that would break the shape, leave the design as it was', () => {
+  const t = stage({parts: [solid(1, [0, 0, 0])], fits: []}, 1), own = () => JSON.stringify(Object.entries(t.part(1)).filter(([k]) => k[0] !== '_').sort()), was = own(); t.tap(0, 5, 0); const [x, y] = t.at(0, 5, 0); t.run(`shpDragStart(${x},${y})`); t.run(`shpDragMove(${x},${y - 60})`); assert.equal(t.part(1).form, 'mesh', 'it is worn while it is pulled'); t.run('shpDragEnd(true)'); assert.equal(own(), was); assert.equal(t.log.length, 0);
+  t.run(`shpDragStart(${x},${y})`); t.run(`shpDragMove(${x},${y + 40})`); t.run(`shpDragMove(${x},${y + 160})`); assert.ok(t.run('shp.err')); t.run('shpDragEnd(false)'); assert.ok(t.part(1).s[2] > 0 && t.part(1).s[2] < 10, 'the last shape that holds is kept'); assert.ok(closed(t.part(1).mesh));
+});
+
+test('the twin takes the mirrored shape; with symmetry off it is let go', () => {
+  const pair = () => ({parts: [solid(1, [0, 0, 20], {tw: 2, form: 'trap', taper: .2}), solid(2, [0, 0, -20], {tw: 1, form: 'trap', taper: .2})], fits: []}), t = stage(pair(), 1); t.run("shpSet('face',[shpModel().N.findIndex(n=>n[2]>.7)])"); t.run('shp.axis=2;shpCommit("move",4)'); const [a, b] = [t.part(1), t.part(2)];
+  assert.equal(b.form, 'mesh'); assert.ok(Math.abs(a.c[2] + b.c[2]) < 1e-6); assert.ok(Math.abs(vol(a) - vol(b)) < 1e-6 * vol(a)); const za = Math.max(...C.meshMetres(a).map(q => a.c[2] + q[2])), zb = Math.min(...C.meshMetres(b).map(q => b.c[2] + q[2])); assert.ok(Math.abs(za + zb) < 1e-6);
+  const o = stage(pair(), 1); o.st.mirror = false; o.run("shpSet('face',[shpModel().N.findIndex(n=>n[1]>.7)])"); o.run('shpCommit("ext",4)'); assert.equal(o.part(1).tw, undefined); assert.equal(o.part(2).form, 'trap');
+});
+
+test('a part on the middle keeps both its sides the same, and what stands on a face goes with it', () => {
+  const ship = {parts: [solid(1, [0, 0, 0]), {...solid(3, [0, 7, 0]), s: [4, 4, 4], placement: {parentStructureId: 1}}], fits: [{id: 9, k: 'g', host: 1, p: [6, 5, 2], n: [0, 1, 0]}, {id: 10, k: 'g', host: 1, p: [6, 0, 5], n: [0, 0, 1]}, {id: 11, k: 'g', host: 3, p: [0, 9, 0], n: [0, 1, 0]}]}, t = stage(ship, 1);
+  t.run("shpSet('face',[shpModel().N.findIndex(n=>n[1]>.7)])"); t.run('shpCommit("ext",3)'); assert.equal(t.part(3).c[1], 10); assert.deepEqual([...ship.fits.map(f => f.p[1])], [8, 0, 12]);
+  t.run("shpSet('face',[shpModel().N.findIndex(n=>n[2]>.7)])"); t.run('shpCommit("ext",2)'); assert.ok(Math.abs(t.part(1).s[1] - 14) < 1e-6, 'both sides'); assert.ok(Math.abs(t.part(1).c[2]) < 1e-9); assert.equal(ship.fits[1].p[2], 7);
+});
+
+test('keys: E, a number and Enter; Esc gives up; a wing keeps its own way', () => {
+  const t = stage({parts: [solid(1, [0, 0, 0]), solid(2, [0, 50, 0], {k: 'wing', form: 'airfoil'})], fits: []}, 1), key = (k, o = '{}') => t.run(`shpKey({key:${JSON.stringify(k)},preventDefault(){},...${o}})`); t.run('shp.mouse=[200,200]'); t.tap(0, 5, 0); for (const k of ['e', '1', '2', 'Enter']) key(k); assert.ok(Math.abs(t.part(1).s[2] - 22) < 1e-9); for (const k of ['g', 'x', '5', 'Escape']) key(k); assert.ok(Math.abs(t.part(1).s[0] - 20) < 1e-9); assert.equal(t.log.length, 1);
+  assert.equal(t.run('shpWay(ship.parts[1])'), 'no'); assert.equal(t.run("shpWay({k:'struct',form:'hull',hullProfile:{}})"), 'sec'); assert.equal(t.run("shpWay({k:'gen'})"), null);
+});
