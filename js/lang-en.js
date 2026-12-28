@@ -14870,7 +14870,7 @@ Object.assign(root.KS_EN.terms,{
  "射程外：あと {0}": "Out of range: {0} to go",
  "左右に倒す": "Push to a side",
  "左右に曲がる": "Turn",
- "押している間の左右をロールに切り替える（Q・E）": "While pressed, left and right roll the ship (Q · E)",
+ "押すと、操縦桿の左右が艦のロールに替わる。もう一度押すと舵に戻る（Q・E）": "Press: left and right on the stick roll the ship. Press again for the rudder (Q · E)",
  "指のボタン": "Thumb buttons",
  "指のボタン 自動": "Thumb buttons: auto",
  "指のボタン 出す": "Thumb buttons: show",
@@ -14920,6 +14920,10 @@ Object.assign(root.KS_EN.terms,{
  "左右で舵、上へ押すと艦首下げ、下へ引くと艦首上げ。離すと回転が止まる。": "Left and right are the rudder. Push up to lower the bow; pull down to raise it. Release to stop turning.",
  "左右に動かすと曲がり、離すと直進に戻る。上へずらすとアクセル、下へずらすとブレーキ。": "Move it to a side to turn; release to run straight. Slide up onto the accelerator, down onto the brake.",
  "アクセル（上まですべらせると固定）": "Accelerator (slide up over it to hold)",
- "アクセル（W）。上まで押すと固定": "Accelerator (W). Slide up over it to hold"
+ "アクセル（W）。上まで押すと固定": "Accelerator (W). Slide up over it to hold",
+ "カートリッジを交換中": "Changing the cartridge",
+ "砲を充填中": "The gun is filling up",
+ "発射の準備中": "Getting ready to fire",
+ "照準へ向けています": "The guns are turning to the sight"
  });
 })(typeof window!=='undefined'?window:globalThis);
