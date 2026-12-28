@@ -12943,9 +12943,9 @@ function fleetStandoff(u,t){
 // strategic AI's boarding (aiBoarding) follows once the field is down. ★ The figures are ours.
 // fleetPressJudge is the side's judgement that it can win there: at PRESS.range its ships' fire (bandFireAt, missileFireAt, as far
 // as their weapons work) outruns the enemy fields' return, and wears those fields through sooner than the enemy's fire does its
-// own (by PRESS.margin; a side already pressing keeps on until that is worse than PRESS.release). It reads the state of
+// own (by PRESS.margin; a side already pressing keeps on while it would still win). It reads the state of
 // the ships it is given: in the menu's battles those are what the side has made out of its enemies (Rts.asSeen, 2026-12-27).
-const PRESS=Object.freeze({range:3000,margin:.8,release:1.25,cost:.1/* ★ 2026-12-28 what of itself a side gives up at the most for a quick decision */});
+const PRESS=Object.freeze({range:3000,margin:.8,cost:.1/* ★ 2026-12-28 what of itself a side gives up at the most for a quick decision */});
 function fleetPressRange(u,t){return Math.max((u.p.len+(t?.p?.len||0))*.7,PRESS.range);}
 function fleetPressing(u){return !!(u?.order?.press||u?.press);}
 // Who is in the fight: of the enemies those about the mark (without one, about the enemy nearest to our ships) or in reach of our ships; of ours those no farther behind the nearest of them than that; of the allies those already there. A ship elsewhere in the system neither takes fire nor gives any.
@@ -12988,11 +12988,11 @@ function fleetFightRange(u,t,o=null){
  return press?Math.min(fleetPressRange(u,t),d):d;
 }
 // The side's judgement that it can win at close quarters (PRESS.range): by the same fight, the way in included. It goes in when it would wear the enemy down with more than 1 - PRESS.margin of itself left, and loses little by it against
-// the best distance it could fight at (PRESS.cost); a side already pressing keeps on until it would lose by more than PRESS.release - 1.
+// the best distance it could fight at (PRESS.cost); a side already pressing keeps on while it still comes out ahead, and no longer (2026-12-28: a Venator that had gone in while its equal's field was still going up stayed at 1 km for good).
 function fleetPressJudge(own,foes,was=false,o={}){
  const ships=list=>list.filter(u=>u&&!u.dead&&!u.out&&!craftUnit(u)&&Array.isArray(u.pos)),A=ships(own).filter(u=>!bridgeLost(u)),Z=ships(foes);if(!A.length||!Z.length)return false;
  const J=fleetFightRows(A,Z,{...o,press:true});if(!J.rows.length)return was;/* nothing of ours moves */const r=J.rows.reduce((b,x)=>!b||Math.abs(x.d-J.press)<Math.abs(b.d-J.press)?x:b,null);if(!(r.own>0))return false;const best=fightPick(J.rows);
- return was?r.s>-(PRESS.release-1):r.z<=0&&r.a>=1-PRESS.margin&&r.s>=(best?best.s:-1)-PRESS.cost;
+ return was?r.s>0:r.z<=0&&r.a>=1-PRESS.margin&&r.s>=(best?best.s:-1)-PRESS.cost;
 }
 // A ship that lands more fire with its beam than with its bow at its fighting
 // distance (as far as its reactor can feed the guns that bear) turns its side
@@ -29842,8 +29842,9 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
    tf.closing = hs > sd * TF.band || wasClosing && hs > sd + 60 && h > st + 60;const to = Math.min(h, st + lead);if (tf.closing) goal = sub([ac[0] + dx / h * to, clamp(ac[1], -15000, 15000), ac[2] + dz / h * to], frameVec(hdgVec(hFinal), cen));
    // Where the stations lie nearer to the enemy than the distance chosen while the ships are still short of them (the frame stood where they were bound for before they met it, or the enemy has come on meanwhile), the stations come out to them,
    // as far as that distance and less the way they need to stop: they ran on to places inside it (two Venators bound for 9.3 km ended at 6.2).
-   else if (h < st && !follows) { let back = 0, vin = 0, n = 0;for (const u of m) { if (broken.has(u.id) || away.has(u.id)) continue;const q = add(tf.ref, frameVec(hdgVec(tf.hdg), tfLocal(tf, u.id))), v = u.velocity || [0, 0, 0];back += ((u.pos[0] - q[0]) * dx + (u.pos[2] - q[2]) * dz) / h;vin -= (v[0] * dx + v[2] * dz) / h;n++; }
-    if (n) { back = Math.min(st - h, back / n - Math.max(0, vin / n) ** 2 / Math.max(1, 2 * acc * .7 * brakeK));if (back > 0) tf.ref = add(tf.ref, [dx / h * back, 0, dz / h * back]); } }
+   else if (!follows && (hs <= sd + 60 || h < st)) { const near = hs <= sd + 60;let bx = 0, bz = 0, n = 0;for (const u of m) { if (broken.has(u.id) || away.has(u.id)) continue;const q = add(tf.ref, frameVec(hdgVec(tf.hdg), tfLocal(tf, u.id))), v = u.velocity || [0, 0, 0], way = hyp(v[0], v[2]) / Math.max(1, 2 * acc * .7 * brakeK);bx += u.pos[0] + v[0] * way - q[0];bz += u.pos[2] + v[2] * way - q[2];n++; }
+    // In reach they stand where they are to fight, and their stations come all the way to them: a flagship 1.3 km beside its station turned off its bearing to get there, its engines taking half the power of its guns, and crept in to 1.7 km. Short of it, out along the line only.
+    if (n) { bx /= n;bz /= n;const back = Math.min(st - h, (bx * dx + bz * dz) / h);if (near) tf.ref = add(tf.ref, [bx, 0, bz]);else if (back > 0) tf.ref = add(tf.ref, [dx / h * back, 0, dz / h * back]); } }
   } else if (o.type === 'move' && o.point) { t = null; goal = [...o.point]; hFinal = o.dir ? Math.atan2(o.dir[2], o.dir[0]) : Math.atan2(o.point[2] - tf.ref[2], o.point[0] - tf.ref[0]); if (o.inbound && len(sub(o.point, tf.ref)) < RULES.inboundDone) g.inbound = null; }
   else if (o.type === 'escort' && byId.get(o.target) && alive(byId.get(o.target))) {
    // v21.1 A task group guarding a ship: its flagship's slot on the escort station, the formation facing the threat.
