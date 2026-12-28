@@ -124,6 +124,15 @@ test('static shadow tiles are skipped for a moving hinge and retained for the de
   assert.equal(shadowCalls, 1);
 });
 
+// 2026-12-28 (docs/ground-landing-wings-2026-12-28.md)
+test('a unit that asks for it casts its wings as they stand, and all that stand folded share one map', () => {
+  const geometry = G.fleetGeometry(fixture()), foil = geometry.foils[0], {r, asset} = gpu(geometry), seen = [];r.canvas.height = 512;r.look.shadow = true;r.shadowFleet = list => {seen.push(list);return null;};
+  const draw = d => {r.drawFleet({VP, eye: r.eye()}, {fleet: [{key: 'test', id: 'a', pos: [0, 0, 0], foilShade: true, foils: {1: d}}]});return seen.at(-1)[0].F;};
+  const F = draw(.5), T = G.foilTransform(foil, .5), v = [54, 15, 22], m = F.list[0].model;assert.deepEqual([...F.own].sort(), [...foil.meshes].sort());
+  near([0, 1, 2].map(i => m[i]*v[0]+m[4+i]*v[1]+m[8+i]*v[2]+m[12+i]), T.point(v), 'where the wing is drawn');for (let i = 0; i < 3; i++) assert.ok(F.box[i] <= asset.bounds[i] && F.box[i+3] >= asset.bounds[i+3]);
+  assert.equal(draw(1), null, 'deployed it is the design itself');foil.land = true;asset.foils[0].land = true;assert.equal(draw(0).folded, true);assert.equal(draw(.5).folded, false);
+});
+
 test('both renderers use the original turret mesh pivot with an already-posed aiming frame', () => {
   const data = G.fleetGeometry(fixture(), {trial: true}), foil = data.foils[0], turret = data.turrets.find(t => t.id === 6), T = G.foilTransform(foil, .5);
   const unit = {key: 'test', pos: [10, 20, 30], rot: I, foils: {1: .5}, turrets: [{mesh: turret.mesh, pivot: T.point(turret.pivot), rot: T.rot}]};
