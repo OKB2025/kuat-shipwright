@@ -74,6 +74,29 @@ test('the enemy\'s command follows a fleet that climbs away, and an attack is ca
  const b=world({own:['venator','venator','arquitens_republic','arquitens_republic'],foe:['munificent','munificent','munificent','munificent'],foeAt:[90000,0,20000]});R.orderGroup(b.w,b.g[0].id,{type:'course',hdg:.6,climb:.6});b.run(150);assert.ok(b.mine[0].pos[1]>15000,'up '+b.mine[0].pos[1]);assert.ok(Math.max(...b.his.map(u=>u.pos[1]))>4000,'after it');
  const c=world({own:['venator','venator'],foe:['munificent','munificent'],form:'abreast',foeAt:[60000,40000,0]});R.orderGroup(c.w,c.g[0].id,{type:'attack',target:c.his[0].id});c.run(110);assert.ok(c.mine[0].pos[1]>12000,'up to it '+c.mine[0].pos[1]);
 });
+// 2026-12-28 what the independent reviews of the first version found
+test('a jump: the bows come level before the drives burst, the ships come out level, and the course stays behind in the system it was given in',()=>{
+ const b=formed({own:['venator','venator','venator'],form:'wedge'}),g=b.g[0],S=b.w.sector.systems,dest=S[b.sys].links.map(i=>b.w.sector.edges[i]).map(q=>q.a===b.sys?q.b:q.a)[0],p=S[b.sys].pos,q=S[dest].pos,way=Math.atan2(q[1]-p[1],q[0]-p[0]);/* the heading of the jump already: only the bow is up */
+ R.orderGroup(b.w,g.id,{type:'course',hdg:way,climb:80*deg});b.run(130);assert.ok(b.mine[0].climb>1);for(const u of b.mine)u.hyperE=C.hyperUnitNeedJ(u);const r=R.orderJump(b.w,g.id,dest);assert.ok(r.ok,r.why);
+ let steep=0,burst=0;for(let i=0;i<4000&&g.sys===b.sys;i++){R.tick(b.w,.25);for(const u of b.mine)if(u.hyperBurst&&!u._seen){u._seen=true;burst++;steep=Math.max(steep,Math.abs(u.climb||0));}}
+ assert.equal(burst,3);assert.ok(steep<=5.1*deg,'bow at the burst '+steep/deg);for(let i=0;i<6000&&g.sys!==dest;i++)R.tick(b.w,1);assert.equal(g.sys,dest,'arrived');assert.equal(g.order.type,'auto');for(const u of b.mine)assert.equal(u.climb,undefined);
+});
+test('turned about while it climbs, every ship keeps its place in space',()=>{
+ for(const turn of ['auto','simul']){const b=formed({own:['venator','venator','venator','venator','venator'],form:'wedge',turn}),g=b.g[0];R.orderGroup(b.w,g.id,{type:'course',hdg:0,climb:45*deg});b.run(110);const at=()=>b.mine.map(u=>C.sub(g.tf.dest[u.id],g.tf.dest[g.flag]));const p=at();
+  R.orderGroup(b.w,g.id,{type:'course',hdg:Math.PI*.98,climb:45*deg});R.tick(b.w,.25);const q=at();assert.ok(Math.cos(g.tf.hdg)<0,'about at once');for(let i=0;i<p.length;i++)assert.ok(C.len(C.sub(p[i],q[i]))<200,`${turn}: the station of ship ${i} moved ${C.len(C.sub(p[i],q[i])).toFixed(0)} m`);b.run(60);assert.ok(!b.mine.some(u=>u.lastBump));}
+});
+test('a ship left by itself with its bow up comes level before its system goes to rest',()=>{
+ const b=formed({own:['venator']}),u=b.mine[0];R.orderUnit(b.w,u.id,{type:'course',hdg:0,climb:80*deg});b.run(70);assert.ok(u.climb>1.2);R.orderUnit(b.w,u.id,{type:'hold'});b.run(200);assert.ok(!u.climb,'bow '+(u.climb||0)/deg);
+});
+test('a new formation of climbing ships starts with the slope they have',()=>{
+ const b=formed({form:'column'}),g=b.g[0];R.orderGroup(b.w,g.id,{type:'course',hdg:0,climb:45*deg});b.run(110);delete g.tf;R.tick(b.w,.25);near(g.tf.climb,45*deg,.02);b.run(20);for(const u of b.mine)near(u.climb,45*deg,.1);
+});
+test('the middle of the fleet is where it is drawn: at cruise, between two steps of the battle, a tap beside it still means beside it',()=>{
+ const c=vm.createContext({C,R,console});vm.runInContext(`const tv={add:(a,b,k=1)=>a.map((x,i)=>x+b[i]*k),sub:(a,b)=>a.map((x,i)=>x-b[i]),len:a=>Math.hypot(...a),scale:(a,k)=>a.map(x=>x*k)},trialApply=(E,v)=>v,trialApplyT=(E,v)=>v,trial={battle:{E:null,O:[0,0,0],acc:0},P:[0,0,0]};let deck={c0:null,off:[0,0]};
+  const us=[0,1500,3000].map(x=>({p:{},pos:[x,50000,0],velocity:[15000,0,0],hp:1})),spaceWorld=u=>tv.add(u.pos,u.velocity,trial.battle.acc);let view;R={...R,alive:()=>true};
+  const look=()=>{const m=spaceWorld(us[1]),e=.77,D=8900,f=[Math.cos(e),-Math.sin(e),0],eye=tv.add(m,f,-D),z=[0,0,1],up=[Math.sin(e),Math.cos(e),0],T=Math.tan(.4);view={cam:{fov:.8,th:0,ph:.8},canvas:{getBoundingClientRect:()=>({left:0,top:0,width:874,height:402})},ray:(x,y)=>{const d=tv.add(tv.add(f,z,(x-437)/201*T),up,(201-y)/201*T);return {o:eye,d:tv.scale(d,1/tv.len(d))};}};};`+source('const voyStanding = ','function voyHeightRef(').replace(/^const voyStanding/,'const voyStanding')+source('function voyAim(','const voyWingHomes')+source('function deckPoint(','function deckPan('),c);
+ for(const acc of [0,.12,.24]){const h=(x,y)=>plain(vm.runInContext(`trial.battle.acc=${acc};look();(a=>({hdg:Math.atan2(a.dir[2],a.dir[0]),climb:a.climb}))(voyAim(${x},${y},us))`,c)),right=h(437+80,201),back=h(437,201+60),on=h(437,201-60);near(right.hdg,Math.PI/2,.02);assert.equal(right.climb,0);near(Math.abs(back.hdg),Math.PI,.02);near(on.hdg,0,.02);assert.equal(on.climb,0);}
+});
 // ---- the screen ----
 const ctx=(o={})=>{const c=vm.createContext({C,R,console,...o});return c;};
 test('the words: how far up or down stands with the heading, and heights beside the marks of the maps',()=>{
