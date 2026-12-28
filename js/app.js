@@ -20423,7 +20423,7 @@ function patrolTraffic(dt) {
 // It stands ahead of where the flight begins and to starboard, its lanes running the flight's way, so that the ships bound for it pass at a distance. The traffic itself is Core's (portStep), in the port's own frame.
 const PATROL_PORT = {ahead: 9000, aside: 3300, below: 500, above: 4000/* over a planet's shield that the flown station keeps up (2026-12-27) */, turn: -.2/* rad */, planet: .35/* the share that come from or go to the planet */, every: [5, 14]/* s between arrivals */,
  big: [20, 50]/* s between the arrivals of the big ships, */, bigFirst: 45/* those whose models are ready within so many s of the start lie at their berths from the first */,
- wide: 2500/* m: a port that reaches farther from its middle than this stands farther off, by these shares of the rest: */, more: {ahead: .75, aside: .15, below: .2}, wideTurn: -.55/* and more across the way, so that its ring is seen */};
+ wide: 2500/* m: a port that reaches farther from its middle than this stands farther off, by these shares of the rest: */, more: {ahead: .5, aside: .15, below: .2}, wideTurn: -.55/* and more across the way, so that its ring is seen */};
 // The share of the traffic that comes from or goes to the planet: none while the flown station keeps the planet's shield up (trialSky).
 const patrolDown = () => typeof trialSky === 'function' && trialSky() ? 0 : PATROL_PORT.planet;
 function patrolPortAt() {
