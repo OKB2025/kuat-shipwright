@@ -31283,8 +31283,9 @@ function hullSteerShips(s, want, speed, goal, gl) {
 // carriers, or coming down on its rally point past a neighbour, flew into it. Ships under way are met where they will be.
 const friendHull = (s, x) => s.side != null && x.u.side === s.side && x.u.id !== s.runOn && !x.u.rock;
 // frame: the velocity its way is reckoned against (a recovery, by its carrier), or null. [{x, V: the ship's velocity against it}].
+const FRIEND_GAIN = .75;/* ★ s of its engines' thrust: the mean of what it gains over the second and a half in which a craft passes its bow */
 function friendsNear(s, reach, frame) {
- let out = null;for (const x of HULLS.list) { if (!friendHull(s, x) || s.ops && x.u.id === s.ops.u) continue;const dx = x.u.pos[0] - s.pos[0], dy = x.u.pos[1] - s.pos[1], dz = x.u.pos[2] - s.pos[2], v = x.u.velocity || [0, 0, 0], V = frame ? sub(v, frame) : v, R = x.sh.R + reach + len(V) * ROCK.craftMost;if (dx * dx + dy * dy + dz * dz <= R * R) (out || (out = [])).push({x, V}); }return out;
+ let out = null;for (const x of HULLS.list) { if (!friendHull(s, x) || s.ops && x.u.id === s.ops.u) continue;const dx = x.u.pos[0] - s.pos[0], dy = x.u.pos[1] - s.pos[1], dz = x.u.pos[2] - s.pos[2], v = x.u.velocity || [0, 0, 0], V = frame ? sub(v, frame) : v, R = x.sh.R + reach + len(V) * ROCK.craftMost;if (dx * dx + dy * dy + dz * dz <= R * R) { (out || (out = [])).push({x, V});const sp = len(v);if (sp > 50 && sp < .95 * (x.u.p.maxSpeed || 0)) out.push({x, V: add(V, v, Math.min(FRIEND_GAIN * (C.propulsionMotion(x.u).acc0 || 0), x.u.p.maxSpeed - sp) / sp)});/* 2026-12-28 and where it is if it gathers way meanwhile: a carrier that set off again ran its bow into squadrons on their way past it */ } }return out;
 }
 // How far a craft gets from p along d at v (m/s), up to L, before it is within pad of one of the hulls; it starts T seconds from now.
 function friendClear(F, p, d, L, pad, v, T = 0) {
