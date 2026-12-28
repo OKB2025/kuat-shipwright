@@ -148,8 +148,12 @@ test('ground combat labels translate to English', () => {
 
 test('landing craft that stay aboard in a fleet battle still carry its landings', () => {
   const {G, R, D} = runtime(), acc = plain(D.acclamator), reg = R.makeRegiment('republic', 'R');
-  const ob = R.battleOrbat({ctgs: [{id: 'c', tgs: [{id: 't', ships: [{id: 's', key: 'acclamator', src: 'acclamator', name: 'A', air: [{craft: 'laatc', n: 4}], ground: [reg]}]}]}]}, ['t'], () => acc), e = ob.ctgs[0].tgs[0].ships[0];
-  assert.equal(e.air.length, 0, 'the LAAT/c carriers do not fly as squadrons');assert.deepEqual(plain(e.landers), [{craft: 'laatc', n: 4}]);
+  /* 2026-12-28 expectation changed (user「4つもまとめて」, docs/table-craft-to-designs-2026-12-28.md): the LAAT/c is its design now and flies as a squadron like the other designed craft; the C-9979 is one that stays aboard (without a hangar record: it is larger than the bays). Was: laatc for both. */
+  const flies = R.battleOrbat({ctgs: [{id: 'c', tgs: [{id: 't', ships: [{id: 's', key: 'acclamator', src: 'acclamator', name: 'A', air: [{craft: 'laatc', n: 4}], ground: [reg]}]}]}]}, ['t'], () => acc);assert.deepEqual(plain(flies.ctgs[0].tgs[0].ships[0].air.map(q => [q.craft, q.n])), [[R.craftKeyNow('laatc'), 4]]);
+  {const w = R.createWorld({mode: 'test', sensors: false, region: 'kuat', seed: 13, designs: [acc], sides: [{faction: 'republic'}, {faction: 'cis', ai: true}], fleets: [flies, []]}), c = G.landingCheck(w, [...w.groups.values()][0].id);assert.ok(c.lift.size > 0, 'a squadron of them lifts the vehicles too');}
+  acc.info = {...acc.info, stow: undefined};
+  const ob = R.battleOrbat({ctgs: [{id: 'c', tgs: [{id: 't', ships: [{id: 's', key: 'acclamator', src: 'acclamator', name: 'A', air: [{craft: 'c9979', n: 4}], ground: [reg]}]}]}]}, ['t'], () => acc), e = ob.ctgs[0].tgs[0].ships[0];
+  assert.equal(e.air.length, 0, 'the C-9979s do not fly as squadrons');assert.deepEqual(plain(e.landers), [{craft: 'c9979', n: 4}]);
   const w = R.createWorld({mode: 'test', sensors: false, region: 'kuat', seed: 13, designs: [acc], sides: [{faction: 'republic'}, {faction: 'cis', ai: true}], fleets: [ob, []]});
   const c = G.landingCheck(w, [...w.groups.values()][0].id);assert.ok(c.ok && c.lift.size > 0, 'their holds lift the vehicles: ' + JSON.stringify(c.lift));
 });

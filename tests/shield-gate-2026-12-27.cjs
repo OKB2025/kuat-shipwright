@@ -187,7 +187,7 @@ test('the ground shield gate station: an example of its own heading, its shield 
  const b = vm.runInContext('YardFleetData.blueprints', context).ground_shield_gate, raw = JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(root, b.url))));
  assert.deepEqual([b.listing.facility, b.listing.vehicle, b.listing.craft, b.listing.cls], [true, undefined, false, '地上施設']);assert.equal(D.ground_shield_gate, undefined, 'no fleet is offered it');assert.equal(b.ground, undefined);
  const s = C.deserialize(raw);C.remount(s, {keepFitPose: true});C.syncCompartments(s);const S = C.computeStats(s), g = S.skyGate;assert.deepEqual([S.cls.station, S.cls.ground], [true, true]);assert.deepEqual([g.cover, g.post, g.why.length], [true, true, 0]);near(g.gate.d, 234.6, 2);
- assert.deepEqual(plain(S.warnings.filter(w => w.lv !== 'info').map(w => w.text)), []);const r = S.heat.presets.reactor;assert.ok(r.supplyW > r.drawW && r.drawW > g.powerW, `${r.supplyW} ${r.drawW}`);assert.ok(r.cap >= r.gen);
+ assert.deepEqual(plain(S.warnings.filter(w => w.lv !== 'info').map(w => w.text.replace(/[\d.]+ 秒分.*/, ''))), ['レーザーガスは全砲の連続射撃 ']);/* 2026-12-28 (expectation changed; user「砲はただの蛇口のようなもの」, docs/full-power-guns-2026-12-27.md): was none; its eight small twins pour out the plant of the shield and empty its gas in about 5 s */const r = S.heat.presets.reactor;assert.ok(r.supplyW > r.drawW && r.drawW > g.powerW, `${r.supplyW} ${r.drawW}`);assert.ok(r.cap >= r.gen);
  assert.ok(C.gateFits(g.gate, 65, 40), 'a corvette');assert.equal(C.gateFits(g.gate, 975, 481), false, 'no star destroyer');
 });
 test('every new word has its English', () => {

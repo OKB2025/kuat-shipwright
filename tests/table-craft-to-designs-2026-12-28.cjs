@@ -18,6 +18,11 @@ test('rows of an older file that name one, by its key or by its name, open as th
  const g=C.normalizeGroundForces([{kind:'vehicle',type:'itt',count:15},{kind:'vehicle',type:'apc',count:2}]);assert.deepEqual(plain(g.map(r=>[r.type||'',r.dims,r.count])),[['',[11.85,5.3,3.23],15],['',[11.85,5.3,3.23],2]]);
  const t=R.canonGround([{kind:'troops',count:400},{kind:'vehicle',type:'itt',count:15}],'empire',1e9).map(q=>R.regimentTotals(q));assert.equal(t.reduce((n,q)=>n+(q.vehicles[APC]||0),0),15);
 });
+test('the companies of a saved unit hold the carrier under its present key, for the editor and for what the unit loses',()=>{
+ const reg=R.makeRegiment('empire','R'),c=reg.battalions[0].companies[0];c.vehicles={itt:4,apc:3,[APC]:1,atst:2};const [r]=R.fleetGroundRows({ground:[reg]});assert.deepEqual(plain(r.battalions[0].companies[0].vehicles),{[APC]:8,atst:2});
+ assert.deepEqual(plain(R.guestGround([{name:'G',battalions:[{name:'B',companies:[{name:'C',type:'infantry',troops:10,vehicles:{itt:2,apc:1}}]}]}])[0].battalions[0].companies[0].vehicles),{[APC]:3});
+ const {ground}=C.plannedScaleRows([],C.normalizeGroundForces([{kind:'vehicle',type:'itt',count:3}]));assert.equal(ground[0].heavy[0].troops,11,'its seats go with it');
+});
 test('no bundled ship, complement or army names one of them any more',()=>{
  for(const [k,d] of Object.entries(data.designs)){for(const r of d.air||[])assert.ok(!NOW[r.type],`${k} ${r.type}`);for(const r of d.ground||[])assert.ok(!['itt','apc'].includes(r.type),`${k} ${r.type}`);}
  assert.doesNotMatch(JSON.stringify([C.builtinComplement('imperial'),C.builtinComplement('venator'),R.REGIMENT_TEMPLATES]),/"(laat|laatc|lambda|sentinel|barge|itt|apc)"/);
