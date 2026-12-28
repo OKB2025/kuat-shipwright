@@ -23486,7 +23486,7 @@ function gsFrame(now, real, speed) {
  trialAdaptScale(real); if (gs.soldiers) gsEase(real);
 }
 // 2026-12-28 The land under the battle as it is seen from as high as the eye is, up to the ships' orbit: one ground, by the same rule from everywhere (Gfx drawGlobe).
-function gsHigh() { const turn = trialTurn(); if (!turn) return null; const h = tv.len(tv.add(trial.P, view.eye())) - gsR(); return {...trialPlaceView(), turn, h, air: Math.min(1, 1.3 * Math.pow(C.airShare(trialSys().planet, Math.max(0, h)), .3))}; }
+function gsHigh() { const turn = trialTurn(); if (!turn) return null; const h = tv.len(tv.add(trial.P, view.eye())) - gsR(); const s = trialSys(); return {...trialPlaceView(), turn, h, yard: typeof trialYardR === 'function' ? trialYardR(s) : 0, axis: turn.map(q => tv.dot(q, s.planet.axis || [0, 1, 0])), star: null, air: Math.min(1, 1.3 * Math.pow(C.airShare(trialSys().planet, Math.max(0, h)), .3))}; }
 // ---------- over the picture ----------
 function gsOverlay(ctx, V) {
  const b = GV.b, m = b.map; ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); ctx.clearRect(0, 0, V.W, V.H); const on = p => p[0] > -40 && p[0] < V.W + 40 && p[1] > -40 && p[1] < V.H + 40;
