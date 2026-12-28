@@ -39,12 +39,12 @@ test('the planet stands in the way of what lies behind it, and only of that', ()
  const q = S.look(F, 1500, 1000, 0, over);assert.ok(Math.abs(q.d - 240000) < 1e-6 && Math.abs(q.up - Math.PI / 2) < 1e-6);const e = S.look(F, 1500, 1000, 0, S.at(F, 51500, 1000, 40000));assert.ok(Math.abs(e.to) < 1e-6 && e.up > .6 && e.up < .7);
 });
 
-test('a landing keeps its place in the space of the fleets, and turning the planet moves only that', () => {
+test('a landing keeps its place in the space of the fleets, and the planet is turned so that it lies under them', () => {
  const {C, D} = run('({C:Core,D:YardFleetData.designs})'), ship = (k, o = {}) => ({design: k, name: k, air: [], ground: [], troops: 0, landers: [], ...o}), design = k => ({key: k, name: k, faction: D[k].faction, p: C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p, k)), info: D[k].info});
  const make = over => { const w = R.createWorld({region: 'kuat', seed: 7, designs: ['procursator', 'recusant'].map(design), sides: [{faction: 'empire', start: 3}, {faction: 'cis', ai: true, start: 5}], fleets: [[ship('procursator', {ground: [R.makeRegiment('empire', '第1連隊')], air: [{craft: R.exampleCraftKeys.walker_landing_craft, n: 4}]})], [ship('recusant')]].map((ships, i) => ({ctgs: [{name: String(i), tgs: [{name: i + 'g', ships}]}]}))});
   const g = [...w.groups.values()].find(q => q.side === 0);for (const id of g.units) delete w.units.get(id).warp;if (over) w.over = {[g.sys]: over};const q = G.orderLanding(w, g.id, {live: true});assert.equal(q.ok, true, q.why);return [w, q.landing]; };
  const [w, L] = make(null), P1 = R.sysPlanet(w, L.sys), n = L.b.planet.at.n, F = JSON.parse(JSON.stringify(L.place));assert.deepEqual(F, JSON.parse(JSON.stringify(L.place)), 'plain numbers: it can be saved');
- assert.ok(gap(F.n, World.unit(n)) < 1e-12);const p = S.at(F, 1500, 1000, 0);assert.ok(Math.abs(S.height(P1, p)) < 1e-6);
+ assert.ok(gap([...w.over[L.sys]], n) < 1e-12);const p = S.at(F, 1500, 1000, 0);assert.ok(Math.abs(S.height(P1, p)) < 1e-6);assert.ok(gap(p, [0, P1.center[1] + P1.radius, 0]) < 1e-6);
  const [w2, L2] = make(n);assert.ok(gap(S.at(L2.place, 1500, 1000, -P1.center[1] - P1.radius), [0, 0, 0]) < 1e-6, 'the fleets are over it');assert.deepEqual(JSON.stringify(L2.b.units.map(u => u.pos)), JSON.stringify(L.b.units.map(u => u.pos)), 'the battle on the ground is the same one');
 });
 

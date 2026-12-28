@@ -40,3 +40,15 @@ test('a siege with one: its fortress lies under the fleets, the gun stands besid
  u.n = 0;w.time++;R.groundHooks.landing(w, 1);assert.equal(g.down.why, 'ground');assert.ok(!G.garrisonLeft(L.b, 1).some(q => q.site === 'gun'));
  const none = world([troops('A')], [ship('munificent', 'M')]);assert.equal(none.skyGuns, undefined, 'only the great fortress has one (user「大要塞だけに置く」)');assert.ok(!none.siege.force.some(q => q.key === 'site'));
 });
+test('the ships of a siege fire at the ground from where they are: every shot of the picture ends on the ground of the battle, at the place the battle has it strike', () => {
+ const w = world([troops('A'), ship('imperial2', 'I')], [ship('munificent', 'M')], {siege: {attacker: 0, fort: 1}}), M = unit(w, 'M'), A = unit(w, 'A'), I = unit(w, 'I'), P = R.sysPlanet(w, w.siege.sys);M.sys = w.groups.get(M.group).sys = (w.siege.sys + 1) % w.sector.systems.length;
+ const L = G.orderLanding(w, A.group, {live: true}).landing;assert.ok(L);let shots = 0, off = 0, hill = 0;const seen = new Set();
+ for (let i = 0; i < 4 * 240 && shots < 60; i++) { R.step(w, .25);for (const u of [A, I]) { const g = u.groundFire;if (!g || seen.has(g)) continue;seen.add(g);
+  for (const q of g.shots) { const m = S.on(L.place, q.at);shots++;hill = Math.max(hill, Math.abs(m[2] - L.b.map.height(m[0], m[1])));assert.ok(S.clear(P, q.from, q.at));assert.ok(Math.hypot(...q.from.map((v, j) => v - u.pos[j])) < u.p.len, 'from the ship');assert.ok(q.s > .3 && q.s < 2, 'a flight of the real distance');
+   const s = (L.b.shells || []).find(s => Math.hypot(s.from[0] - q.from[0], s.from[1] - q.from[1], s.from[2] - q.from[2]) < 1e-9 && Math.hypot(s.at[0] - m[0], s.at[1] - m[1]) < .01);if (!s) off++; } } }
+ assert.ok(shots >= 20, `shots ${shots}`);assert.ok(off < shots * .5, `${off} of ${shots} not among the battle's shells (those that have landed are gone)`);assert.ok(hill < 400, `${hill} m off the ground`);
+});
+test('the stronghold of the generator is near the fortress, on dry land', () => {
+ for (const seed of [7, 8, 9]) { const w = world([troops('A')], [ship('munificent', 'M')], {seed, siege: {attacker: 0, fort: 1, shield: true}}), A = unit(w, 'A'), M = unit(w, 'M');M.sys = w.groups.get(M.group).sys = (w.siege.sys + 1) % w.sector.systems.length;w.skyShields[w.siege.sys].broken = {t: 0};w.skyShields[w.siege.sys].tt = 0;const r = G.orderLanding(w, A.group, {live: true, goal: 'shield'});assert.ok(r.ok, r.why);assert.ok(r.landing.gen);
+  const p = S.at(r.landing.place, 1500, 1000, 0);assert.ok(Math.hypot(p[0], p[2]) > 2e4 && Math.hypot(p[0], p[2]) < 1.9e5, String(p)); }
+});
