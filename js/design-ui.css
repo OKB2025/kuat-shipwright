@@ -570,21 +570,22 @@ html body.shot-mode :is(.ds-shelf,.ds-nav,.ds-facts,.ds-rail,.ds-hint,.ds-pop,.d
 html body.shot-mode.designer-ui.ds-on .viewport{inset:0}
 /* Wider than high: the shelf stands at the left. */
 @container ks (min-width:701px) and (orientation:landscape){
- html body.designer-ui.ds-on:is(.ds-on,.ds-item) .main{--ds-w:clamp(236px,29cqw,336px);--ds-h:0px}
+ html body.designer-ui.ds-on:is(.ds-on,.ds-item) .main{--ds-w:clamp(226px,26cqw,336px);--ds-h:0px}
  html body.designer-ui.ds-on:is(.ds-fold,.ds-drawer) .main{--ds-w:0px}
- html body.designer-ui.ds-on .viewport{left:calc(var(--ds-w) + var(--sa-left)*.6);bottom:0}
+ html body.designer-ui.ds-on .viewport{left:calc(var(--ds-w) + var(--sa-left));bottom:0}
  html body.designer-ui.ds-on:is(.ds-fold,.ds-drawer) .viewport{left:0}
- .ds-on .ds-shelf{right:auto;top:0;bottom:0;width:calc(var(--ds-w) + var(--sa-left)*.6);height:auto;border-top:0;border-right:1px solid var(--line-2)}
- .ds-body{padding:9px 9px calc(6px + var(--sa-bottom)*.5) max(9px,var(--sa-left)*.6)}
+ .ds-on .ds-shelf{right:auto;top:0;bottom:0;width:calc(var(--ds-w) + var(--sa-left));height:auto;border-top:0;border-right:1px solid var(--line-2)}
+ .ds-body{padding:9px 9px calc(6px + var(--sa-bottom)*.5) max(9px,var(--sa-left))}
  .ds-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));grid-auto-rows:98px;align-content:start;overflow-x:hidden;overflow-y:auto}
  .ds-card{min-height:0}
  .ds-tools{grid-template-columns:repeat(3,minmax(0,1fr))}.ds-line{grid-template-columns:38px minmax(0,1fr) 38px}.ds-line input[type=number]{grid-column:1/-1}
  .ds-on .ds-nav{left:auto;right:max(10px,var(--sa-right));bottom:max(8px,var(--sa-bottom)*.6);height:50px;padding:0;grid-template-columns:repeat(5,62px);gap:6px;background:none;border:0}
  .ds-nav button{border:1px solid var(--hud-line);border-radius:12px;background:var(--hud-bg);color:var(--fg)}
- html body.designer-ui.ds-on:not(.ds-drawer) .hudbottom{bottom:66px}
+ html body.designer-ui.ds-on:not(.ds-drawer) .hudbottom{bottom:66px}html body.designer-ui.ds-on.ds-quick:not(.ds-drawer) .hudbottom{bottom:122px}
+ .ds-top select{flex:0 0 58px;font-size:12px;padding:0 2px}
  .ds-on .ds-hint:not([hidden]){bottom:66px}
  .ds-pop[data-pop=more]{bottom:calc(max(8px,var(--sa-bottom)*.6) + 58px)}
- html body.designer-ui.ds-on .design-readouts{max-height:calc(100% - 124px)}html body.designer-ui.ds-on #designInfoWindow{left:8px}
+ html body.designer-ui.ds-on .design-readouts{max-height:calc(100% - 124px)}html body.designer-ui.ds-on #designInfoWindow{left:8px;bottom:68px;max-height:calc(100% - 118px)}
  .ds-on .ds-facts{left:10px}
 }
 @container ks (orientation:landscape) and (max-height:460px){
@@ -603,3 +604,4 @@ html body.designer-ui.ds-on.ds-pop-issue #designMetrics{display:none}
 html body.designer-ui.ds-on .design-readouts :is(.design-metrics,#inspBar),html body.designer-ui.ds-on #designInfoWindow{background:var(--panel)}
 .ds-card .sw{width:44px;height:44px}
 @container ks (max-width:700px){html body.ds-on.tut-on .ds-rail{top:106px}}
+html body.ds-on .design-window select{max-width:100%;box-sizing:border-box}

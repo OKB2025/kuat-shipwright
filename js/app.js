@@ -6198,7 +6198,7 @@ function bindDesignUI(){
 // ---------- the parts shelf (2026-12-28, user「1 下の棚」) ----------
 // The design screen keeps the ship in view: the parts stand as pictures on a shelf (at the bottom on an upright phone, at the left on a screen that is wider than high). A picture is picked and the ship is
 // tapped; a part of the ship that is tapped turns the shelf into its editor, with arrows on the part itself. The rules, the undo steps and the calculation are the ones of the windows (designUIRequest, xfPlan,
-// xfCommit, editSel), which stay one press away under 「詳しく」 and 「その他」.
+// xfCommit, editSel), which stay one press away under 「編集」 and 「その他」.
 const dshelf={pop:null,fold:false,tool:'move',axis:0,find:false,thumbs:new Map(),queue:[],busy:0,gl:null,glTimer:0,drag:null,shown:'',look:''};
 const DS_ICON={parts:'<path d="M3 15l4-6h10l4 6v4H3z"/><path d="M10 9V5h4v4"/>',list:'<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',zones:'<path d="M3 5h18v14H3zM10 5v14M10 12h11"/>',perf:'<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',more:'<path d="M5 12h.01M12 12h.01M19 12h.01"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
  cam:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',xray:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',mirror:'<path d="M12 3v18M4 7l5 5-5 5zM20 7l-5 5 5 5z"/>',find:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',close:'<path d="M6 6l12 12M18 6L6 18"/>',
@@ -6254,7 +6254,7 @@ function dsSetSize(row,v){
 }
 function dsMoveBy(axis,by){if(!dsItem()||!by)return;st.xf.d=[0,0,0];st.xf.d[axis]=by;xfCommit('move');xfReset();refreshOverlay();}
 function dsTurnBy(by){if(!dsItem()||!by)return;const x=st.xf;x.ang=by;xfCommit('rotate');x.ang=90;x.preview=null;xfCache=null;refreshOverlay();}
-const dsStep=()=>{const m=dsPerPx()*6;for(const s of [.01,.05,.1,.5,1,5,10])if(s>=m)return s;return 10;};
+const dsStep=()=>{const m=dsPerPx()*2;for(const s of [.01,.05,.1,.5,1,5,10])if(s>=m)return s;return 10;};
 const dsPerPx=()=>view?2*view.cam.r*Math.tan(view.cam.fov/2)/Math.max(1,$('#cv')?.clientHeight||1):1;
 function dsRange(q){// how far the slider goes: the ship's own box and a little more
  const b=meshStore.bounds||bounds,a=dshelf.axis,p=dsPos(q)[a],lo=Math.min(b[a],p),hi=Math.max(b[a+3],p),m=(hi-lo||10)*.1;return [Math.floor(lo-m),Math.ceil(hi+m)];
@@ -6264,13 +6264,13 @@ function dsRowsHTML(q){
  const pick=(rows,on)=>`<div class="ds-seg" role="group">${rows.map(([k,n])=>`<button type="button" data-ds-axis="${k}" aria-pressed="${k===on}">${esc(T(n))}</button>`).join('')}</div>`;
  if(t==='move'){const p=dsPos(q)[dshelf.axis],[lo,hi]=dsRange(q);return pick(DS_AXES.map((n,i)=>[i,n]),dshelf.axis)+line(DS_AXES[dshelf.axis],`<input type="range" min="${lo}" max="${hi}" step="any" value="${p}" data-ds-range aria-label="${esc(T(DS_AXES[dshelf.axis]+'の位置（m）'))}">`,p);}
  if(t==='turn'){const a=+st.xf.rax;return pick(DS_TURNS,a)+line('角度','<input type="range" min="-180" max="180" step="1" value="0" data-ds-range aria-label="'+esc(T('回す角度（度）'))+'">',0);}
- const rows=dsSizes(q);if(!rows.length)return `<p class="ds-note">${esc(T('ここで大きさを変えられない部品です。ほかの設定は「詳しく」にあります。'))}</p>`;
+ const rows=dsSizes(q);if(!rows.length)return `<p class="ds-note">${esc(T('ここで大きさを変えられない部品です。ほかの設定は「編集」にあります。'))}</p>`;
  const i=Math.min(dshelf.sizeAt||0,rows.length-1),r=rows[i],max=r.max||Math.max(r.v*2,1);return (rows.length>1?pick(rows.map((x,k)=>[k,x.name]),i):'')+line(r.name,`<input type="range" min="${r.min??+Math.max(.02,r.v/4).toFixed(3)}" max="${max}" step="${r.step||'any'}" value="${r.v}" data-ds-range aria-label="${esc(T(r.name))}">`,r.v);
 }
 function dsItemHTML(q){
  const n=selN(),name=q.list==='fits'?C.FITS[q.it.k]?.name||q.it.k:C.partLabel(q.it),pair=q.it.tw!=null?'左右で一対':'',flag=(S?.warnings||[]).filter(w=>w.lv!=='info'&&(w.targets||[]).some(t=>t.list===q.list&&t.id===q.it.id)).length;
  const b=(k,icon,label,on,cls='')=>`<button type="button" class="ds-tool${cls}" data-ds="${k}"${on==null?'':` aria-pressed="${on}"`}>${dsIcon(icon)}<span>${esc(T(label))}</span></button>`;
- return `<div class="ds-head"><button type="button" class="ds-name" data-ds="info" aria-expanded="${dshelf.pop==='info'}"><b>${esc(T(name))}</b><small>${esc([n>1?T(`${n} 個を選択`):'',T(pair),flag?T(`警告 ${flag}`):''].filter(Boolean).join(' · ')||T('押すと寸法と重さ'))}</small></button><button type="button" class="ds-x" data-ds="deselect" aria-label="${esc(T('選択を終える'))}">${dsIcon('close')}</button></div><div class="ds-tools">${b('move','move','動かす',dshelf.tool==='move')}${b('turn','turn','回す',dshelf.tool==='turn')}${b('size','size','大きさ',dshelf.tool==='size')}${b('copy','copy','複製')}${b('del','del','消す',null,' ds-danger')}${b('edit','more','詳しく')}</div><div class="ds-rows">${dsRowsHTML(q)}</div>`;
+ return `<div class="ds-head"><button type="button" class="ds-name" data-ds="info" aria-expanded="${dshelf.pop==='info'}"><b>${esc(T(name))}</b><small>${esc([n>1?T(`${n} 個を選択`):'',T(pair),flag?T(`警告 ${flag}`):''].filter(Boolean).join(' · ')||T('押すと寸法と重さ'))}</small></button><button type="button" class="ds-x" data-ds="deselect" aria-label="${esc(T('選択を終える'))}">${dsIcon('close')}</button></div><div class="ds-tools">${b('move','move','動かす',dshelf.tool==='move')}${b('turn','turn','回す',dshelf.tool==='turn')}${b('size','size','大きさ',dshelf.tool==='size')}${b('copy','copy','複製')}${b('del','del','消す',null,' ds-danger')}${b('edit','more','編集')}</div><div class="ds-rows">${dsRowsHTML(q)}</div>`;
 }
 // ---- drawing the shelf ----
 function dsPartsHTML(){
@@ -6296,7 +6296,7 @@ function shelfSync(){
  const q=dsItem(),open=designUI.drawer,fold=dshelf.fold&&!q;if(!q&&dshelf.pop==='info')dshelf.pop=null;
  B.toggle('ds-fold',fold);B.toggle('ds-item',!!q);B.toggle('ds-drawer',open);B.toggle('ds-quick',!!designUI.quick&&designUI.armed);for(const k of ['facts','info'])B.toggle('ds-pop-'+k,dshelf.pop===k||k==='facts'&&dshelf.pop==='issue');B.toggle('ds-pop-issue',dshelf.pop==='issue');
  // the window 区画割 looks through the ship; the look from before comes back with the shelf
- if(!open&&dshelf.window==='zones'&&dshelf.view==='normal'&&st.view==='xray'&&designUI.space==='exterior'&&!q){dshelf.window=null;st.view='normal';syncHud();requestDraw();}dshelf.window=open?designUI.layout:null;if(!open)dshelf.view=st.view;
+ if(!open&&dshelf.window&&dshelf.zones&&dshelf.view==='normal'&&st.view==='xray'&&designUI.space==='exterior'&&!q){dshelf.window=null;st.view='normal';syncHud();requestDraw();}dshelf.zones=open&&(designUI.layout==='zones'||!!dshelf.zones);dshelf.window=open?designUI.layout:null;if(!open)dshelf.view=st.view;
  const body=$('#dsBody'),strip=body.querySelector('[data-ds-strip]'),at=strip&&[strip.scrollLeft,strip.scrollTop],cats=body.querySelector('.ds-cats')?.scrollLeft;
  const look=q?'item':['parts',designUI.space,designUI.category,designUI.weaponType,dshelf.find,dshelf.find?st.palQuery:'',I18N?.language||'',userParts().length].join('|');
  if(q){if(!dshelf.drag&&!(document.activeElement?.closest?.('#dsBody')&&document.activeElement.matches('input[type=number]')))setHTML(body,dsItemHTML(q));dshelf.look='';}
@@ -15700,7 +15700,7 @@ function tutArm(){
 const TUT_SHELF={'#tabs [data-tab="spec"]':'#dsNav [data-ds-nav="performance"]','#tabs [data-tab="edit"]':'#dsNav [data-ds-nav="list"]','#btnMenu':'#dsMenu','#chipMirror':'#dsMirror'};
 function tutDecorate(){
  $$('.tut-focus').forEach(e=>e.classList.remove('tut-focus'));if(!tut.on)return;/* 2026-12-27 folded too: the box folds as the player begins */
- for(const f of tutList()[tut.i].focus||[]){const sel=typeof f==='function'?f():f;for(const e of $$(sel+(TUT_SHELF[sel]?','+TUT_SHELF[sel]:/^\[data-(part|fit)=/.test(sel)?',#dsBody [data-ds-pick][aria-pressed="true"]':'')))e.classList.add('tut-focus');}
+ for(const f of tutList()[tut.i].focus||[]){const sel=typeof f==='function'?f():f,own=$('#dsBody [data-ds="edit"]')&&sel==='#tabs [data-tab="edit"]'?'#dsBody [data-ds="edit"]':TUT_SHELF[sel];for(const e of $$(sel+(own?','+own:/^\[data-(part|fit)=/.test(sel)?',#dsBody [data-ds-pick][aria-pressed="true"]':'')))e.classList.add('tut-focus');}
 }
 let tutLast='';
 function tutTick(){
@@ -21503,7 +21503,7 @@ const CAMP_ARMS_STEPS = [
  campArmsStep({title: '自分で作る兵装', text: '副官「造船所の技師が兵装の設計も見てほしいそうです。」 まず偵察ウォーカー<b>AT-ST</b>を開きました。砲と装甲を作り変えて性能がどう変わるかを見ます。ここで変えた所は保存されないので思い切って試してください。', setup() { st.sel = null; st.view = 'normal'; syncHud(); tutCam('iso'); }, done: () => true}),
  campArmsStep({title: '砲身を延ばす', text: '顎の<b>レーザー砲</b>を選んであります。「編集」の<b>「長さ」</b>を延ばすと弾が速くなり射程と命中が伸びます。そのぶん重くなり出っ張ります。', focus: ['#tabs [data-tab="edit"]', '[data-craft-laser]'], ask: '長さを延ばしてください。', setup() { const g = campGun(); if (g) campPick('fits', g.id); tutCam('iso'); }, done: () => campGun()?.barrelM >= campBase().barrel * 1.2, auto() { campPick('fits', campGun().id); changeCraftLaser('barrelM', campBase().barrel * 1.5); }}),
  campArmsStep({title: '口径を広げる', text: '<b>「口径」</b>を広げると1発の威力が上がります。太い砲は熱がこもるので続けて撃てる数は減ります。下の欄に1発の威力と射程が出ます。', focus: ['#tabs [data-tab="edit"]', '[data-craft-laser]'], ask: '口径を広げてください。', setup() { const g = campGun(); if (g) campPick('fits', g.id); }, done: () => campGun()?.boreM >= campBase().bore * 1.15, auto() { campPick('fits', campGun().id); changeCraftLaser('boreM', campBase().bore * 1.3); }}),
- campArmsStep({title: '装甲と脚', text: 'ウォーカーは<b>脚</b>で全重量を支えます。何も選んでいない「編集」にある<b>外殻装甲</b>を厚くすると撃たれ強くなりますが脚の負担が増え歩みも遅くなります。少し厚くしてみてください。', focus: ['#tabs [data-tab="edit"]'], ask: '外殻装甲の厚さを変えてください。', setup() { st.sel = null; st.tab = 'edit'; st.view = 'normal'; syncHud(); tutCam('iso'); }, done: () => Math.abs(ship.armor.hull - campBase().plate) > 1e-4, auto() { mutate('外殻装甲を厚くする', () => { ship.armor.hull = Math.round(campBase().plate * 1250) / 1000; }, 'none'); renderPanel(); }, summary: () => { const f = campFigures(); return f ? `<dl class="tut-sum"><div><dt>外殻装甲</dt><dd>${num(ship.armor.hull * 1000)} mm</dd></div><div><dt>重さ</dt><dd>${num(f.mass, 1)} t</dd></div></dl>` : '<p class="tut-wait">性能を計算中…</p>'; }}),
+ campArmsStep({title: '装甲と脚', text: 'ウォーカーは<b>脚</b>で全重量を支えます。「設置一覧」の下のほうにある<b>外殻装甲</b>を厚くすると撃たれ強くなりますが脚の負担が増え歩みも遅くなります。少し厚くしてみてください。', focus: ['#tabs [data-tab="edit"]'], ask: '外殻装甲の厚さを変えてください。', setup() { st.sel = null; st.tab = 'edit'; st.view = 'normal'; syncHud(); tutCam('iso'); }, done: () => Math.abs(ship.armor.hull - campBase().plate) > 1e-4, auto() { mutate('外殻装甲を厚くする', () => { ship.armor.hull = Math.round(campBase().plate * 1250) / 1000; }, 'none'); renderPanel(); }, summary: () => { const f = campFigures(); return f ? `<dl class="tut-sum"><div><dt>外殻装甲</dt><dd>${num(ship.armor.hull * 1000)} mm</dd></div><div><dt>重さ</dt><dd>${num(f.mass, 1)} t</dd></div></dl>` : '<p class="tut-wait">性能を計算中…</p>'; }}),
  campArmsStep({title: 'エンジンを作り変える', text: '次は艦のエンジンです。<b>ノズル</b>を選んであります。「編集」の<b>「ノズル径」</b>を大きくすると受け止められる推力が増えます。', focus: ['#tabs [data-tab="edit"]', '#engine-nozzle-editor'], ask: 'ノズル径を大きくしてください。', setup() { const p = campNozzle(); if (p) { const b = campBase(); if (!b.nozzle) b.nozzle = p.d; campPick('parts', p.id); } tutCam('back'); }, done: () => campNozzle()?.d >= campBase().nozzle * 1.05, auto() { campPick('parts', campNozzle().id); engineSpecAction('d', Math.round(campBase().nozzle * 1.15 * 10) / 10); }}, 'ship'),
  campArmsStep({title: '技師の仕事を終える', text: '砲も装甲もエンジンもすべて同じ「編集」から作り変えられます。気に入った砲は「登録パーツ」にしてほかの設計でも使えます。', setup() { st.tab = 'spec'; st.sel = null; syncHud(); tutCam('iso'); }, done: () => true}, 'ship')
 ];

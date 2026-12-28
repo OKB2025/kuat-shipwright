@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"></noscript>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="js/design-ui.css?v=52c602a0d45b">
+<link rel="stylesheet" href="js/design-ui.css?v=ca2a82187636">
 
 
 
@@ -1673,7 +1673,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
     <section>
       <h3>設計の手順</h3><p class="note">①船体・構造物で外殻を作る → ②炉と艦尾ノズルを置く → ③機関と電源の接続を確認 → ④主要区画・格納区画・運用甲板を配置 → ⑤運用甲板に発着口を設け、「想定搭載」で搭載できる機数を確認 → ⑥武装・艦橋・装甲を付ける。</p><h3>計算の考え方</h3>
       <ul class="rules">
-        <li><b>移動と複製</b>　選択した区画・構造物・装備は、3D画面で枠ごとドラッグして動かせる。甲板に載った構造物は甲板に沿い、装備は面に沿って動く。「新規配置」で選んだ部品は、配置を終了するまで同じ設定で続けて置ける。</li>
+        <li><b>移動と複製</b>　選択した区画・構造物・装備は、3D画面で枠ごとドラッグして動かせる。甲板に載った構造物は甲板に沿い、装備は面に沿って動く。部品の棚で選んだ部品は、「やめる」を押すまで同じ設定で続けて置ける。</li>
         <li><b>艦橋とスキン</b>　スキンは外板の形状・塗装。艦橋は構造物で組み、その構造物の「構造物の区画」で指揮区画を選ぶと、艦橋として働く。指揮区画は部品として艦内に置くこともできる。</li>
         <li><b>出力</b>　反応炉の有効体積と出力密度で決まる。出力密度は Server Ship Sheet の値（1 m³ あたり 1.22e18 W）が標準で、炉ごとに 1e18・8e17 も選べる（低いほど安い）。干渉した炉は停止する。反応炉を積まない設計では、充電区画が電源になる：充電区画は 1 m³ あたり 0.05 TT のエネルギーを蓄え、満充電なら最大出力で 1 時間使用できる。放電は廃熱を出さず、シールドは張れない。</li>
         <li><b>内部区画</b>　船体と構造物の範囲で自動切取り。容量と質量は内側の実体積で計算する。指定寸法は保持され、構造物を広げると利用できる部分も増える。</li>
@@ -1690,8 +1690,8 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
       <dl class="howto">
         <dt>1本指ドラッグ</dt><dd>設計は回転、公試は艦の周りを見回す（マウスは左ドラッグ）</dd>
         <dt>2本指</dt><dd>拡大縮小と移動（マウスはホイールと右ドラッグ）</dd>
-        <dt>タップ</dt><dd>通常は部品の情報を表示する。「新規配置」で設置を選んだ後は、面をタップするたびに同じ設定で配置する</dd>
-        <dt>道具バー</dt><dd>画面下で外装・内装、新規配置、設置一覧、性能を選ぶ。左右対称・上下対称は新規配置の設定画面で選ぶ</dd>
+        <dt>タップ</dt><dd>付けた部品に触れると、動かす・回す・大きさ・複製・消す・編集のボタンと矢印が出る。棚で部品を選んだ後は、艦をタップするたびに付く</dd>
+        <dt>下のボタン</dt><dd>部品（棚）、設置一覧、区画割、性能、その他を選ぶ。「その他」に甲板、想定搭載、システム設計、新規配置、外装・内装、上下対称がある。左右対称は画面の右の「対称」で切り替える</dd>
         <dt>部品を探す</dt><dd>部品一覧の上の検索欄に名前や用途（反応炉・砲塔・格納庫など）を入れると、全分類から探して選べる。「最近」には最後に使った部品が並ぶ</dd>
         <dt>説明文</dt><dd>操作盤の説明は2行に縮めてある。タップで全文を表示</dd>
         <dt>区画の配置</dt><dd>面をタップし、配置深さを選ぶ。内部区画のうち、外殻からはみ出した部分は切り取られる。船体の外に区画を張り出させるには、先にその部分を覆う構造物を配置する。内部の位置は「座標を指定して配置」でも指定できる</dd>
@@ -1706,8 +1706,8 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
         <dt>星図とハイパードライブ</dt><dd>公試では「星図」（J キー）を開き、ジャンプ先の星系を選ぶ。艦隊戦では作戦マップから移動先を指定する。ハイパードライブのある艦は亜光速まで急加速して惑星や塵が後方へ流れ、星が流れてハイパースペースへ突入する。到着時は亜光速から一瞬で減速して実空間に戻る。ほかの艦の出現は、引き伸ばされた姿から実寸に戻って見える。戦闘中にジャンプすると戦域から離脱し、僚艦も続く</dd>
         <dt>艦隊戦の損害</dt><dd>シールドが落ちると装甲が削れ、抜けた弾は区画と装備に当たる。反応炉・シールド発生器・機関・砲塔・格納庫などは壊れるとその能力を失う。撃沈は船体破断、炉心誘爆、反応物誘爆、弾薬庫誘爆。戦闘不能は全反応炉の停止か充電区画の電力切れ（電源喪失）、艦橋・指揮所の全損、乗員が必要数の35%を割ったとき。主砲か機関の働きが1割以下に落ちた艦は「主砲沈黙」「航行不能」、両方なら「無力化」と出て、撃沈・戦闘不能とは別に数える。出力配分で炉を上げるほど、炉に被弾したときの誘爆率が上がる。攻撃の「照準」で部位を狙える（命中率は2割落ちる）</dd>
         <dt>対称の武装</dt><dd>左右対称・上下対称で置いた武装は、片方を調整すると対の武装（左右・上下・対角）も鏡写しに変わる。位置・支持台・大きさ・旋回角・砲塔の交換・撤去が対象。片側だけ変えたいときは編集欄の「対の武装も同時に編集」を切る</dd>
-        <dt>配置と編集</dt><dd>「新規配置」は全画面のカタログと設定。「設置」で3D表示へ戻り、面をタップして配置する。「設置一覧」は外装・内装それぞれの設置済み部品を表示する</dd><dt>複数選択・コピー</dt><dd>「編集」で Shift＋クリック（スマホは編集ウィンドウの「複数」）で区画・構造物・装備を選択に追加したり、選択から外したりして、まとめて移動・回転・整列・複製・撤去・コピー・切り取りができる。選択した部品は3D表示でドラッグしてもまとめて動く。コピーはこの端末に残るので、設計図から別の艦を開いて「貼り付け」できる（同じ座標／艦の寸法に合わせる）。Ctrl+C・Ctrl+X・Ctrl+V も使える</dd><dt>グループ</dt><dd>選んだ部品を Ctrl+G（または「グループ化」）で1つのグループにすると、タップ1回でまとめて選べる。もう一度タップすると中の部品を選ぶ。Ctrl+Shift+G で解除。グループは設計図に保存され、部品カタログには登録されない</dd><dt>点検</dt><dd>右側の諸元欄にエラー・警告・情報の件数を表示する。点検を開いて項目を押すと、該当部品の情報や編集へ移動する</dd>
-        <dt>横持ちの操作パネル</dt><dd>新規配置は全画面、情報と編集は小ウィンドウで表示する。ウィンドウを閉じると3D表示の全体を操作できる</dd>
+        <dt>配置と編集</dt><dd>部品の棚で写真を選び、艦をタップすると付く。置く前に大きさや親を決めたい時は「設定」を押す（全画面のカタログと設定が開き、「設置」で3D表示へ戻る）。「設置一覧」は外装・内装それぞれの設置済み部品を表示する</dd><dt>複数選択・コピー</dt><dd>「編集」で Shift＋クリック（スマホは編集ウィンドウの「複数」）で区画・構造物・装備を選択に追加したり、選択から外したりして、まとめて移動・回転・整列・複製・撤去・コピー・切り取りができる。選択した部品は3D表示でドラッグしてもまとめて動く。コピーはこの端末に残るので、設計図から別の艦を開いて「貼り付け」できる（同じ座標／艦の寸法に合わせる）。Ctrl+C・Ctrl+X・Ctrl+V も使える</dd><dt>グループ</dt><dd>選んだ部品を Ctrl+G（または「グループ化」）で1つのグループにすると、タップ1回でまとめて選べる。もう一度タップすると中の部品を選ぶ。Ctrl+Shift+G で解除。グループは設計図に保存され、部品カタログには登録されない</dd><dt>点検</dt><dd>画面の上に「警告」の件数が出る。押すと一覧が開き、項目を押すと、その部品が映って選ばれる</dd>
+        <dt>横持ちの操作パネル</dt><dd>部品の棚は画面の左に出る。「部品」をもう一度押すと棚が閉じて、3D表示が広くなる</dd>
       </dl>
     </section>
   </section>
@@ -1732,9 +1732,9 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
 
 <style>.ks-language{display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 0;color:#b7c9d2}.ks-language select{font:inherit;color:#eef4f7;background:#14232c;border:1px solid #34505e;border-radius:6px;padding:6px}.brand,.brand-txt{min-width:0}.brand-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html[lang=en] #tabs button{font-size:11px}.title-foot{flex-wrap:wrap}</style>
 <script>/* The English catalog (~0.9 MB) is loaded only when the page starts in English (same rule as js/i18n.js); a Japanese start goes on without it, and switching language fetches it then. */
-window.KS_EN_SRC="js/lang-en.js?v=ca336b3d2a";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
+window.KS_EN_SRC="js/lang-en.js?v=654f4414fa";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
 <script src="js/i18n.js?v=8c5b016a66"></script>
-<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8300,"data/reference.js":14828732,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":8831085,"js/core.js":6378251,"js/gfx.js":848287,"js/engine.js":104490,"js/app.js":3207129},"hashes":{"js/asset-cache.js":"eff56e2979d1777e0d7801724e2656b69e3fc15ad11cce8776ff7b4afa3c5a20","data/reference.js":"502cda36d02c8c630483b9fc456eb72034b78dbba7d62cd554aa4e52907c9224","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"7740f4a505e816de142c976a4c1617e56da3254d902203aeb1de6ca5111c0b29","js/core.js":"916a9705a67ee345642d8a8049464a611e32b975d687c6e6c471bca0dc7f9a96","js/gfx.js":"169259d060b65ee54eca848020ebb56ce4625144a7ee768a3c0477be916046c8","js/engine.js":"1ee743dd8cf80da4cb953bcc5cb7b1b383f254f4a97c289e18c933e04c71f006","js/app.js":"e0eff9fd166bd8e10957267a1d994bdab2599d9d4ab9b120503cb7c447805410"},"preload":"js/asset-cache.js"};</script>
+<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8300,"data/reference.js":14828732,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":8831085,"js/core.js":6378251,"js/gfx.js":848287,"js/engine.js":104490,"js/app.js":3207271},"hashes":{"js/asset-cache.js":"eff56e2979d1777e0d7801724e2656b69e3fc15ad11cce8776ff7b4afa3c5a20","data/reference.js":"502cda36d02c8c630483b9fc456eb72034b78dbba7d62cd554aa4e52907c9224","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"7740f4a505e816de142c976a4c1617e56da3254d902203aeb1de6ca5111c0b29","js/core.js":"916a9705a67ee345642d8a8049464a611e32b975d687c6e6c471bca0dc7f9a96","js/gfx.js":"169259d060b65ee54eca848020ebb56ce4625144a7ee768a3c0477be916046c8","js/engine.js":"1ee743dd8cf80da4cb953bcc5cb7b1b383f254f4a97c289e18c933e04c71f006","js/app.js":"2f5f2c394d2c0f5e7c0416a2356a398f9fcb90b38ca72ae54250d70be00a9094"},"preload":"js/asset-cache.js"};</script>
 <script src="js/asset-cache.js?v=eff56e2979d1"></script>
 <script>
 /* ============================================================

@@ -14544,6 +14544,30 @@ Object.assign(root.KS_EN.terms,{
  "敵の先遣隊を退けました。発生装置は無事です": "The enemy advance force is beaten. The generator stands",
  "惑星シールドを破れず、惑星の攻略に失敗しました。": "The planetary shield held, and the planet was not taken.",
  "惑星シールドを守り切り、惑星の防衛に成功しました。": "The planetary shield held, and the planet is safe.",
- "{0}・シールド発生装置の地上戦": "{0}: Shield Generator Ground Battle"
+ "{0}・シールド発生装置の地上戦": "{0}: Shield Generator Ground Battle",
+ // 2026-12-28 the parts shelf of the design screen
+ "選択した区画・構造物・装備は、3D画面で枠ごとドラッグして動かせる。甲板に載った構造物は甲板に沿い、装備は面に沿って動く。部品の棚で選んだ部品は、「やめる」を押すまで同じ設定で続けて置ける。": "Selected zones, structures and equipment can be dragged by their frame in the 3D view. Structures on a deck follow the deck, and equipment moves along its surface. A part picked on the parts shelf can be placed again and again with the same settings until you press Stop.",
+ "付けた部品に触れると、動かす・回す・大きさ・複製・消す・編集のボタンと矢印が出る。棚で部品を選んだ後は、艦をタップするたびに付く": "Touch a fitted part and the buttons to move, turn, resize, copy, remove and edit it appear, with arrows on the ship. After picking a part on the shelf, each tap on the ship fits one",
+ "下のボタン": "Buttons at the Bottom",
+ "部品（棚）、設置一覧、区画割、性能、その他を選ぶ。「その他」に甲板、想定搭載、システム設計、新規配置、外装・内装、上下対称がある。左右対称は画面の右の「対称」で切り替える": "Choose Parts (the shelf), Installed Parts, Zones, Performance or More. More holds Decks, Planned Load, System Design, New Placement, Exterior and Interior, and top/bottom symmetry. Left/right symmetry is switched with Mirror at the right",
+ "部品の棚で写真を選び、艦をタップすると付く。置く前に大きさや親を決めたい時は「設定」を押す（全画面のカタログと設定が開き、「設置」で3D表示へ戻る）。「設置一覧」は外装・内装それぞれの設置済み部品を表示する": "Pick a picture on the parts shelf and tap the ship to fit it. To set its size or parent first, press Settings (the full catalog and settings open; Place returns to the 3D view). Installed Parts lists the parts in the active Exterior or Interior space",
+ "部品の棚は画面の左に出る。「部品」をもう一度押すと棚が閉じて、3D表示が広くなる": "The parts shelf stands at the left of the screen. Press Parts again to close it and widen the 3D view",
+ "画面の上に「警告」の件数が出る。押すと一覧が開き、項目を押すと、その部品が映って選ばれる": "The number of warnings is shown at the top of the screen. Press it to open the list; press an entry to bring that part into view and select it",
+ "「部品」の「兵装」で<b>2連装重ターボレーザー</b>を選んであります。<b>甲板の左右の縁</b>を艦尾から艦首へ2〜3か所タップしてください。左右対称なので1回で両舷に付きます。": "A <b>Twin Heavy Turbolaser</b> is selected under Parts → Weapons. Tap two or three locations along the <b>deck edges</b>, working from stern to bow. Left/Right Symmetry installs guns on both sides with each tap.",
+ "「部品」の「兵装」で<b>トラクター・ビーム投射装置</b>を選んであります。<b>切り抜いた凹みの側面の壁</b>をタップしてください。左右対称なので 1 回で両側に付きます。戻ってくる機体を捉えて発着口へ導く、着艦補助の装備です。": "The <b>tractor beam projector</b> is selected under Parts → Weapons. Tap a <b>side wall of the cut-out recess</b>; it is mirrored, so one tap fits both sides. It catches returning craft and guides them to the flight deck opening.",
+ "まず<b>内蔵推進機関</b>を選んであります。<b>艦尾のすぐ前、甲板の中心線</b>をタップすると船内に収まります。続けて<b>ノズル</b>に持ち替え、艦尾から見る視点に変わります。<b>艦尾の面</b>をタップしてください。「左右対称」がオンなので、中心から離れた所をタップすると左右一対になります。中央にもう1基置けばインペリアル級らしい3基です。": "The <b>internal drive</b> comes first and is selected. Tap the <b>deck centreline just ahead of the stern</b> and it settles inside the hull. The selection then changes to the <b>nozzle</b> and the view to the stern. Tap the <b>stern face</b>. With Left/Right Symmetry on, a tap away from the centre gives a pair. One more in the middle makes the three of an Imperial-class ship.",
+ "注意点が {0} 件あります。画面の上の「警告」を押すと該当する部品が映ります。": "There are {0} issues. Press Warnings at the top of the screen to bring the parts concerned into view.",
+ "ごく簡素なインペリアル級の完成です。「性能」の窓で出力・加速・火力を確かめ、注意点は画面の上の「警告」を押して確かめます。「公試」でコルサント上空を操艦し、標的ブイへの射撃で砲塔の射界も確かめられます。艦名を付けて「設計図」から保存しましょう。次は装甲・トレンチ・航空隊や地上部隊の編成に挑戦できます。": "Your basic Imperial-class ship is complete. Check its power, acceleration and firepower in the Performance window, and press Warnings at the top of the screen for its issues. Sea Trial lets you fly it above Coruscant and check the turrets' arcs against target buoys. Name the ship and save it from Blueprints. Armor, trenches, squadrons and ground forces come next.",
+ "ウォーカーは<b>脚</b>で全重量を支えます。「設置一覧」の下のほうにある<b>外殻装甲</b>を厚くすると撃たれ強くなりますが脚の負担が増え歩みも遅くなります。少し厚くしてみてください。": "A walker carries its whole weight on its <b>legs</b>. Thicker <b>hull armor</b>, toward the bottom of Installed Parts, lets it take more fire, but loads the legs more and slows its walk. Make it a little thicker.",
+ "付けました": "Fitted",
+ "写真を撮る": "Take a Picture",
+ "厚み": "Thickness",
+ "回す角度（度）": "Angle to turn (°)",
+ "左右で一対": "a mirrored pair",
+ "後ろ": "Rear",
+ "直す": "Adjust",
+ "艦をタップすると付きます": "Tap the ship to fit it",
+ "音の入・切": "Sound On/Off",
+ "押すと寸法と重さ": "Press for size and mass"
  });
 })(typeof window!=='undefined'?window:globalThis);
