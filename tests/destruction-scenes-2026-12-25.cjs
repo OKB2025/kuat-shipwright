@@ -276,7 +276,7 @@ test('how a ship ends follows from what was destroyed and where: a detonation bu
 });
 test('a hull that breaks in two: two halves, each triangle in one of them or cut by the break, that turn against one another about it and drift apart, burning at the torn ends',async()=>{
  const {t,geometry:g}=await endStage(boomShip());frame(1/60);const s=t.dying[0];frames(s.T+4,()=>{});assert.equal(t.dying.length,0);const l=t.wrecks.filter(q=>q.piece),B=l[0].piece.B;assert.equal(l.length,2);assert.deepEqual(l.map(q=>q.piece.i).sort(),[0,1]);assert.ok(l.every(q=>q.piece.B===B&&!q.eat));
- const x=g._snap.at;assert.ok(x>300&&x<600,'at the boom: '+x);for(const [name,p]of Object.entries(B.lists)){const seen=new Set();for(let i=0;i<p.idx.length;i+=3)seen.add(p.idx[i]+','+p.idx[i+1]+','+p.idx[i+2]);const G0=g.meshes[name].geo;for(let i=0;i<G0.ni;i+=3)assert.ok(seen.has(G0.idx[i]+','+G0.idx[i+1]+','+G0.idx[i+2]));}
+ const x=[...g._snap.values()][0].at;assert.ok(x>300&&x<600,'at the boom: '+x);for(const [name,p]of Object.entries(B.lists)){const seen=new Set();for(let i=0;i<p.idx.length;i+=3)seen.add(p.idx[i]+','+p.idx[i+1]+','+p.idx[i+2]);const G0=g.meshes[name].geo;for(let i=0;i<G0.ni;i+=3)assert.ok(seen.has(G0.idx[i]+','+G0.idx[i+1]+','+G0.idx[i+2]));}
  const [a,b]=l.sort((p,q)=>p.piece.i-q.piece.i),gap=()=>C.len(C.sub(a.pos,b.pos)),d0=gap();assert.ok(C.dot(a.wv,b.wv)<0,'they turn against one another');frames(12);assert.ok(gap()>d0+30,`${d0} → ${gap()}`);assert.ok(l.every(q=>q.fl.length>0&&q.fl.every(p=>Math.abs(p[0]+g.center[0]-x)<200)),'the fires are at the break');flight.stop();
 });
 test('a hull that goes down: whole, fire out of its hatches and more and more places, its lifts failing one after another, faster and faster; at the end it bursts and only fragments are left',async()=>{
@@ -288,4 +288,12 @@ test('a hull that bursts is gone in its own fire: its tears fill with flame, eve
  const {t,geometry:g}=await endStage(slabShip(),{u:{secLost:[2,3]}});frame(1/60);const s=t.dying[0];frames(s.T*.93);assert.ok(s.open>0&&t.puffs.length>10,'the tears burn: '+t.puffs.length);frames(s.T*.1+.1);assert.equal(t.dying.length,0);const B=g._break,F=g._frag.B;assert.ok(t.wrecks.filter(q=>q.piece.B===B).every(q=>q.eat));assert.ok(t.puffs.some(q=>q.big&&q.wait>0),'the fire runs along it');
  const n=t.wrecks.filter(q=>q.piece.B===F).length;assert.ok(n>=3&&n<=6,n+' fragments');frames(6);assert.deepEqual([t.wrecks.length,t.wrecks.every(q=>q.piece.B===F)],[n,true],'all else is gone');assert.ok(t.puffs.every(q=>!(q.wait>0)));
  let all=0,some=0;for(const k in F.lists)some+=F.lists[k].idx.length;for(const k in B.lists)all+=B.lists[k].idx.length;assert.ok(some<all*3,`${some} of ${all}`);F.pieces.forEach((q,i)=>{if(!q)return;assert.equal(F.keep[i].length,4);assert.ok(q.r<=.2*900);});flight.stop();
+});
+
+test('two ships of one design that break at two places at once each get their halves; a gun that hangs on a limb is not on a half too',async()=>{
+ const {t,u,geometry:g}=await endStage(boomShip());frame(1/60);const s=t.dying[0],run=x=>flight.run(`snapPlan(trial.dying[0].g,${x},1)`);let a=null,b=null;for(let i=0;i<3000&&!(a&&b);i++){a=run(.4)||a;b=run(.6)||b;}assert.ok(a&&b&&a!==b,'both plans get done');assert.ok(g._snap.size<=3);
+ assert.match(app,/turrets:s\.turrets\.filter\(t=>!hung\.has\(t\)&&B\.cellOf/);flight.stop();
+});
+test('a hull that goes down with no plan of its break to come still has an end',async()=>{
+ const {t,geometry:g}=await endStage(slabShip());frame(1/60);frames(t.dying[0].T+.2);const q=t.wrecks[0];assert.ok(q.jets);g._break=null;g._breaking=null;g.wreck={count:0};q.life=q.t+.5;frames(25);assert.ok(!t.wrecks.includes(q),'it is gone: '+q.life+' '+q.t);flight.stop();
 });
