@@ -53,12 +53,30 @@ test('the stronger side closes for the decision, the weaker does not', () => {
 test('the menu\'s battle: two Venators stop at the distance they chose, bow on, with their plant in their guns', () => {
   const {w, a: [a], z: [z]} = battle(['venator'], ['venator']);let g = 0, n = 0, least = Infinity;
   run(w, 90, () => { least = Math.min(least, dist(a, z)); if (w.time > 40) for (const u of [a, z]) { n++; g += u.gunFiredTT * 4 * TT * C.weaponInputFactor(u.p) / (u.p.grid.P - u.p.grid.fixed); } });
-  assert.ok(least > 7000, `${least} m`); assert.ok(least < C.fleetReach(a.p)); assert.ok(g / n > .85, `guns ${g / n}`);
+  const sd = w.groups.get(a.group).tf.rng.d;assert.ok(least > 7000, `${least} m`); assert.ok(Math.abs(dist(a, z) - sd) < sd * .03, `at ${dist(a, z)} m, bound for ${sd} m`); assert.ok(g / n > .85, `guns ${g / n}`);
   for (const [u, t] of [[a, z], [z, a]]) assert.ok(turn(u.yaw - bearing(u, t)) < .1, 'the flagship keeps its bow on the enemy');
 });
 
-test('small ships run in with their guns silent, then fire', () => {
-  const {w, a: [a], z: [z]} = battle(['raider_ii'], ['raider_ii']);let held = 0, fired = 0, close = Infinity;
-  run(w, 60, () => { const d = dist(a, z);close = Math.min(close, d); if (d > 9000 && a.gunFiredTT > 0) held++; if (a.gunFiredTT > 0) fired++; });
-  assert.equal(held, 0); assert.ok(fired > 20); assert.ok(close < 1500, `${close} m`);
+test('small ships run in with their guns silent, and fire from where the holding force stops them at the end of their way', () => {
+  const {w, a: [a], z: [z]} = battle(['raider_ii'], ['raider_ii']);let first = null, fired = 0, close = Infinity, was = null;
+  run(w, 60, () => { const d = dist(a, z);close = Math.min(close, d); if (a.gunFiredTT > 0) { fired++; first ||= was; } was = {d, v: len(a.velocity)}; });
+  assert.ok(first && first.d < C.fleetReach(a.p) * 1.05 && first.v / C.deployedDrag(a.p) > (first.d - 2000) * .8, JSON.stringify(first)); assert.ok(fired > 20); assert.ok(close < 1500, `${close} m`);
+});
+
+test('all round the enemy, or beside it already, the stronger side presses on; ships far off do not count', () => {
+  const {a, z} = battle(['imperial2', 'imperial2', 'imperial2'], ['venator', 'venator']), [v, off] = z, far = [6e7, 0, 0];v.pos = [0, 0, 0];off.pos = far;
+  const ring = r => a.forEach((u, i) => { u.group = 'g' + i;u.pos = [Math.cos(i * 2.094) * r, 0, Math.sin(i * 2.094) * r]; });
+  for (const r of [15000, 5000, 1800]) { ring(r); assert.equal(C.fleetPressJudge(a, [v], false, {damage: .7}), true, `${r} m`); assert.equal(C.fleetPressJudge(a, [v, off], true, {damage: .7}), true, `${r} m, another far off`); assert.ok(C.fleetGroupRange(a, [v], {damage: .7}) > 0); }
+  const e = battle(['venator', 'venator', 'venator'], ['venator']), one = C.fleetGroupRange([e.a[0]], e.z, {damage: .7});for (const u of e.a.slice(1)) u.pos = far;
+  assert.equal(C.fleetGroupRange([e.a[0]], e.z, {damage: .7, allies: e.a.slice(1)}), one);
+});
+
+test('a ship ordered to attack comes up until its own guns land, with its friends in the fight already', () => {
+  const {a, z} = battle(['venator', 'venator', 'venator', 'venator'], ['imperial2', 'imperial2']);z.forEach((u, i) => { u.pos = [0, 0, i * 3000]; });a.forEach((u, i) => { u.pos = [i ? 9000 : 40000, 0, i * 2000]; });
+  const d = C.fleetGroupRange([a[0]], z, {damage: .7, allies: a.slice(1), mark: z[0].pos});assert.ok(d < C.fleetReach(a[0].p) * 1.06, `${d}`);
+});
+
+test('what a design lands is what its guns land on one bearing', () => {
+  const p = kinds.venator, sum = [0, 1, 2, 3, 4, 5].map(i => ['long', 'mid', 'close'].reduce((n, b) => n + (p.gunBands[b]?.[i] || 0), 0));
+  assert.ok(C.bandFirePair(p, 3000).emit <= Math.max(...sum) * 1.001);
 });
