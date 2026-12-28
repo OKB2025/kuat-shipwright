@@ -6,6 +6,7 @@
 - 試験を飛ばしたり消したりはしない。既知の失敗も毎回走る。
 - 文書（`*.md`）と `docs/images/` だけの変更では走らない。
 - 同じブランチに続けて push すると、古いほうの実行は止まる。
+- すでに push してある commit だけでまとめの枝を作った時は、GitHub が変わったファイルを見つけられず、自動では走らない（2026-12-28 に確かめた）。その時は手で始める。
 - ほかのブランチは自動では走らない。1つのPRだけを試す時は、手で始める：GitHub の Actions の「全試験」→ Run workflow でブランチを選ぶか、
   `gh api -X POST repos/OKB2025/kuat-shipwright/actions/workflows/all-tests.yml/dispatches -f ref=<ブランチ>`。
   1回で 16 台を使い、同時に動くのは公開（Pages）と合わせて 20 台までなので、先に順番待ちが無いかを見る。
