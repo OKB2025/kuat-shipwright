@@ -14028,8 +14028,10 @@ function planetShieldState(s){return !s||s.down||!s.sources?.length?'down':s.bro
 const PLANET_SHIELD=Object.freeze({fieldS:10/* s of the plant's output, as every field (user「シールドの値は基本的に反応炉の10倍」) */,calmS:30,refill:.25/* ★ of the plant's output goes into it */});
 // What one source brings: its plant's ten seconds and what its charging zones hold (the more of them, the more it stands), and a share of the plant's output to fill it again.
 function planetShieldSource({powerW=0,storeTT=0}={}){return {cap:Math.max(0,powerW)*PLANET_SHIELD.fieldS/TT+Math.max(0,storeTT),feed:Math.max(0,powerW)*PLANET_SHIELD.refill/TT};}
-function planetShieldStrike(s,tt,t=0){
- if(!(tt>0)||!(s?.cap>0)||s.down||s.broken)return false;const f=clamp(s.tt/s.cap,0,1);s.hitT=t;s.taken=(s.taken||0)+tt;s.tt=Math.max(0,s.tt-tt*(1-SHIELD_MODEL.deflectMax*f)*SHIELD_MODEL.debit);if(s.tt>s.cap*1e-6)return false;s.tt=0;s.broken={t};for(const g of s.gates)g.open=0;return true;
+// (closed form: one great shot takes what many small ones do) ion: TT of ion bolts, of which it loses ionShieldCost and turns nothing away, as a ship's (ionShieldEnergyJ).
+function planetShieldStrike(s,tt,t=0,ion=0){
+ if(!(tt>0||ion>0)||!(s?.cap>0)||s.down||s.broken)return false;const M=SHIELD_MODEL,a=M.deflectMax,f=clamp(s.tt/s.cap,0,1);s.hitT=t;s.taken=(s.taken||0)+Math.max(0,tt)+Math.max(0,ion);
+ const g=(1-a*f)*Math.exp(a*M.debit*Math.max(0,tt)/s.cap);s.tt=Math.max(0,(1-g)/a*s.cap-Math.max(0,ion)*M.ionShieldCost);if(s.tt>s.cap*1e-6)return false;s.tt=0;s.broken={t};for(const g of s.gates)g.open=0;return true;
 }
 // The fire (TT) that breaks a whole one of cap: planetShieldStrike's sum from full to empty.
 const planetShieldNeed=cap=>cap*Math.log(1/(1-SHIELD_MODEL.deflectMax))/(SHIELD_MODEL.deflectMax*SHIELD_MODEL.debit);
@@ -27559,8 +27561,8 @@ function skyShieldLose(w, sys, id) {
 }
 const skyShieldFree = (w, sys) => { for (const u of w.units.values()) if (u.sys === sys) { delete u.skyIn;delete u.skySide; } };/* another shield finds them where they are */
 // 2026-12-28 Fire on it: tt that reached it. It breaks when it is empty.
-function skyShieldStrike(w, sys, tt, p = null) {
- const s = w.skyShields?.[sys];if (p && s && !s.broken) skyShieldMark(w, sys, p);if (!C.planetShieldStrike(s, tt, w.time)) return false;skyShieldFree(w, sys);
+function skyShieldStrike(w, sys, tt, p = null, ion = 0) {
+ const s = w.skyShields?.[sys];if (p && s && !s.broken) skyShieldMark(w, sys, p);if (!C.planetShieldStrike(s, tt, w.time, ion)) return false;skyShieldFree(w, sys);
  event(w, `${w.sector.systems[sys].name}：惑星シールドを砲撃で破った。降下と艦砲の道が開いた${s.feed > 0 ? `（約${Math.max(1, Math.round(s.cap / s.feed / 60))}分で張り直される）` : ''}`, {sys, shield: true, alert: true});return true;
 }
 // It stands again: what is under it stays there, what is over it is held above.
@@ -27618,9 +27620,14 @@ function skyShieldRocks(w, sys, up = true) {
 function skyShieldClear(w) { for (const key of Object.keys(w.skyShields || {})) { const sys = +key, wall = skyShieldWall(w, sys);if (wall) skyShieldHold(w, sys, wall, systemUnits(w, sys)); } }
 // 2026-12-28 The guns of a side's fleet on an enemy's shield, as it is ordered (orderSky, kept with the shield: s.fire): 'on' (before any ship of his), 'auto' (the ships that have nothing else in reach of their guns) or 'hold', which is how it begins. The place it fires at lies on the shield (a stand-in for a target, never one of
 // the battle's units): where its guns bear best, straight below it, or ahead, astern or abeam at SKY_FIRE.slant times its height (SKY_FIRE.near of their reach at most). The fire is what its own guns give there and then (reactor, stores, heat, gas), as on a ship.
-const SKY_FIRE = Object.freeze({slant: 1.25/* ★ */, near: .95, lands: .47/* of what the laser gas aboard gives, what comes to the shield (measured 2026-12-28: imperial2 .478, venator .476) */, modes: Object.freeze(['auto', 'on', 'hold'])});
-// Whether the gas these ships (their performance records) carry is enough to break a shield of cap, as a share of what it takes.
-const skyGasShare = (ps, cap = SIEGE.generator.cap) => ps.reduce((n, p) => n + Math.max(0, p?.systems?.laserGasSeconds || 0) * C.laserGasRateTTs(p), 0) * SKY_FIRE.lands / C.planetShieldNeed(cap);
+const SKY_FIRE = Object.freeze({slant: 1.25/* ★ */, near: .95, modes: Object.freeze(['auto', 'on', 'hold'])});
+// Whether the gas these ships (their performance records) carry is enough to break a shield of cap, as a share of what it takes: the gas aboard, times what the guns of each that bear on it send there for the energy they ask (skyLands; measured 2026-12-28, ships came to 0.98 to 1.27 times as much).
+const SKY_LANDS = new WeakMap(), skyLands = p => {
+ if (SKY_LANDS.has(p)) return SKY_LANDS.get(p);let out = 0, best = -1;const u = C.fleetUnit('sky', 'sky', p, 0), h = Math.min(6000, C.fleetReach(p) * SKY_FIRE.near / SKY_FIRE.slant), side = h * Math.sqrt(SKY_FIRE.slant ** 2 - 1);u.pos = [0, h, 0];u.yaw = 0;
+ if (h > 0) for (const [x, z] of [[0, 0], [side, 0], [0, side], [0, -side], [-side, 0]]) { const T = {id: 'sky:0', sky: true, yaw: 0, velocity: [0, 0, 0], mods: [], order: {type: 'hold'}, p: SKY_TARGET, pos: [x, 0, z]}, F = C.fleetFire(u, T, C.fleetFireDistance(u, T));if (F.cost > 0 && F.gun > best * 1.02) { best = F.gun;out = (F.gun + F.ion * C.SHIELD_MODEL.ionShieldCost * C.planetShieldNeed(1)) / F.cost; } }
+ out *= RULES.damage;SKY_LANDS.set(p, out);return out;
+};
+const skyGasShare = (ps, cap = SIEGE.generator.cap) => ps.reduce((n, p) => { const g = Math.max(0, p?.systems?.laserGasSeconds || 0) * C.laserGasRateTTs(p);return g > 0 ? n + g * skyLands(p) : n; }, 0) / C.planetShieldNeed(cap);
 const skyMode = (w, u) => w.skyShields?.[u.sys]?.fire?.[u.side] || 'hold';
 function orderSky(w, sys, side, mode) { const s = w.skyShields?.[sys];if (!s || s.down || s.side === side || !(s.cap > 0) || !SKY_FIRE.modes.includes(mode)) return false;s.fire = {...(s.fire || {}), [side]: mode};return true; }
 function skyTarget(w, u, wall) {
@@ -27634,12 +27641,12 @@ const SKY_TARGET = Object.freeze({len: 60000, width: 60000, height: 20, modules:
 const skyShoot = (w, u, wall) => { const t = skyTarget(w, u, wall);if (!t) return null;const q = firingCandidates(u, [t], C.fleetReach(u.p), t)[0];return q?.armed ? q : null; };
 // What of a step's fire comes to the shield (TT): the ion bolts wear it by SHIELD_MODEL.ionShieldCost of theirs, as a ship's field.
 function skyHits(w, u, t, F, s, fire, vk, dt) {
- const gun = F.runtime ? u.surfaceLastFire?.gun || 0 : C.shellFeed(u, F.gun * s.weapon * fire * vk, dt), ion = F.runtime ? u.surfaceLastFire?.ion || 0 : F.ion * s.weapon * fire * vk, tt = (gun + ion * C.SHIELD_MODEL.ionShieldCost / C.SHIELD_MODEL.debit) * dt * RULES.damage;
- u.shots = (u.shots || 0) + (gun + ion) * dt;u.lastShot = tt > 0 ? {to: t.id, at: t.pos.slice(), gun: (gun + ion) * dt, ion: ion > gun, salvo: vk > 1, rounds: 1, roundHits: 1, fired: (gun + ion) * dt} : null;if (u.lastShot?.salvo) u.lastSalvo = {t: w.time, to: t.id, at: u.lastShot.at, gun: u.lastShot.gun, ion: u.lastShot.ion};if (tt > 0) skyShieldStrike(w, u.sys, tt, t.pos);return tt;
+ const gun = F.runtime ? u.surfaceLastFire?.gun || 0 : C.shellFeed(u, F.gun * s.weapon * fire * vk, dt), ion = F.runtime ? u.surfaceLastFire?.ion || 0 : F.ion * s.weapon * fire * vk, K = dt * RULES.damage, tt = (gun + ion) * K;
+ u.shots = (u.shots || 0) + (gun + ion) * dt;u.lastShot = tt > 0 ? {to: t.id, at: t.pos.slice(), gun: (gun + ion) * dt, ion: ion > gun, salvo: vk > 1, rounds: 1, roundHits: 1, fired: (gun + ion) * dt} : null;if (u.lastShot?.salvo) u.lastSalvo = {t: w.time, to: t.id, at: u.lastShot.at, gun: u.lastShot.gun, ion: u.lastShot.ion};if (tt > 0) skyShieldStrike(w, u.sys, gun * K, t.pos, ion * K);return tt;
 }
 // With no battle over the planet (nobody of his is left there): the ship's step of power and fire.
 function skyFireStep(w, u, dt) {
- const wall = w.skyShields ? skyShieldWall(w, u.sys) : null, q = wall ? skyShoot(w, u, wall) : null, s = C.fleetSystems(u);if (!q) { if (u.firingAt?.startsWith?.('sky:')) u.firingAt = null;C.fleetPowerStep(u, s, null, 0, dt);return; }
+ const wall = w.skyShields ? skyShieldWall(w, u.sys) : null, q = wall ? skyShoot(w, u, wall) : null, s = C.fleetSystems(u);if (!q) { if (u.firingAt?.startsWith?.('sky:')) u.firingAt = null;if (u.lastShot?.at) u.lastShot = null;C.fleetPowerStep(u, s, null, 0, dt);return; }
  let F = q.F, raw = F.cost * (F.runtime ? 1 : s.weapon);u.firingAt = q.target.id;if (C.laserGasStart(u) && !(u.laserGas > 0)) { F = {...F, gun: 0, ion: 0};raw = 0; }{ const r = C.mainFeedFire(u, q.target, F, raw, s);F = r.F;raw = r.raw; }
  const vk = C.volleyStep(u, dt, F.gun + F.ion > 0);if (F.runtime || u.p.energyModel?.version === 1) raw *= vk;if (C.laserGasStart(u)) { const rate = C.laserGasRateTTs(u.p);u.gasCapTT = rate > 0 ? Math.max(0, u.laserGas) * rate : null; }
  const fire = C.fleetPowerStep(u, s, q.target, raw, dt, vk);delete u.gasCapTT;if (F.gun + F.ion > 0) C.spendLaserGas(u, u.gunFiredTT, dt);skyHits(w, u, q.target, F, s, fire, vk, dt);
@@ -32699,7 +32706,7 @@ function mooringFor(w, h, u) {
  return best;
 }
 // The way out of a berth climbs (or sinks) to where the ship clears the shield that its station keeps up over the planet: m at the outer end.
-function mooringLift(w, h, u, seat) { const s = w.skyShields?.[h.sys];if (!s || s.down || !s.sources.some(q => q.id === h.id)) return 0;const y = skyShieldY(s), half = (u.p.height || u.p.len * .2) / 2 + 2, at = h.pos[1] + seat.at[1];return u.skySide < 0 ? Math.min(0, y - half - at) : Math.max(0, y + half - at); }
+function mooringLift(w, h, u, seat) { const s = w.skyShields?.[h.sys];if (!s || s.down || s.broken || !s.sources.some(q => q.id === h.id)) return 0;const y = skyShieldY(s), half = (u.p.height || u.p.len * .2) / 2 + 2, at = h.pos[1] + seat.at[1];return u.skySide < 0 ? Math.min(0, y - half - at) : Math.max(0, y + half - at); }
 const mooringEnd = (w, h, u, m, seat) => add(C.dockLocalToWorld(h, add(seat.at, scale(m.n, seat.out))), [0, mooringLift(w, h, u, seat), 0]);
 // One step of a ship at its berth: drawn in along the berth's line, held, or let out by it.
 function mooringStep(w, u, dt) {
@@ -35893,10 +35900,11 @@ function landingTick(w, dt) {
 // The rest of a landing at once, both sides under the AI, and its result written back. Returns the result.
 function landingEnd(w, L) { if (!L.done) { if (!L.b.result) autoResolve(L.b);if (L.b.result) landingDone(w, L); }return L.b.result; }
 // 2026-12-26 a siege: the ships its landing came from. One that is lost (or taken) takes what is still aboard with it; one that has left, or cannot act, keeps it, and its craft, until it is back.
+// 2026-12-28 When the planet's shield is up again and nobody is down there or on his way, the landing is called off: it would keep the next one waiting for nothing.
 function siegeShips(w, L) {
  const sd = L.b.sides[L.att], shut = !skyOpen(w, L.sys, L.side)/* 2026-12-27 the gate has shut behind those that are down */;let away = null;
  for (const id of L.units) { if (L.gone?.includes(id)) continue;const u = w.units.get(id);if (!u || u.dead || u.side !== L.side) { (L.gone ||= []).push(id);shipGone(L.b, L.att, id); }else if (shut || u.sys !== L.sys || !R.fighting(u)) { if (!sd.away?.has(id)) shipAway(L.b, L.att, id);(away ||= new Set()).add(id); } }
- sd.away = away;
+ sd.away = away;if (shut && L.b.time > 0 && !L.b.landers.some(q => q.side === L.att && q.lost == null) && !L.b.units.some(u => u.side === L.att && u.n > 0)) finish(L.b, 1 - L.att, 'withdraw');
 }
 // Whether the attacker of a siege has anything left that he could land: men (SIEGE.least) or vehicles on his ships that still fight, wherever they are, and craft on those ships that take them.
 function siegeForce(w) {
