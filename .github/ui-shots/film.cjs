@@ -49,7 +49,7 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
  const run=(name,f)=>async()=>{const m=await begin();await clean(m);await cam(m,.8,null,5200);await m.wait(600);await m.shot('start');say('AT',JSON.stringify(await mid(m)));await m.step(name,async()=>{await still(m,4);await f(m);await state(m);await m.shot('last');});await m.context.close();};
  const G={
   up:run('up',async m=>{const th=await m.js(()=>__yard.view().cam.th);await press(m,.12,.62,10);await sim(m,8,3);for(let k=1;k<=16;k++){await cam(m,.8+k*.036,th+k*.05);await sim(m,1,3);}await sim(m,22,3);}),
-  down:run('down',async m=>{const th=await m.js(()=>__yard.view().cam.th);await cam(m,1.38);await m.wait(400);await press(m,.3,-.4,2);await press(m,.4,.45,1);await skip(m,70);await cam(m,1.4,th+1.1,5200);await m.wait(500);await state(m);nf=0;fs.readdirSync('frames').forEach(f=>fs.unlinkSync('frames/'+f));await still(m,4);await press(m,.45,-.4,10);await sim(m,44,3);}),
+  down:run('down',async m=>{await cam(m,1.38);await m.wait(400);await press(m,.4,.45,1);await skip(m,80);await cam(m,1.4,null,5200);await m.wait(500);await state(m);nf=0;fs.readdirSync('frames').forEach(f=>fs.unlinkSync('frames/'+f));await still(m,4);await press(m,.42,-.4,10);await sim(m,30,7);await state(m);await sim(m,24,7);}),
   turn:run('turn',async m=>{await press(m,.6,.1,8);await sim(m,24,3);await state(m);await press(m,.42,.5,8);await sim(m,26,3);}),
   view:run('view',async m=>{const th=await m.js(()=>__yard.view().cam.th);await press(m,.1,.3,6);await sim(m,12,3);for(let k=1;k<=18;k++){await cam(m,.8+k*.032,th+k*.05);await sim(m,1,1);}await press(m,.4,.45,8);await sim(m,28,3);}),
  };

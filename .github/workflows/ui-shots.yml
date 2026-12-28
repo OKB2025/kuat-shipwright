@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [up, down, turn, view]
+        group: [down]
     steps:
       - uses: actions/checkout@v7
         with:
