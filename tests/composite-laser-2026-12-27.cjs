@@ -75,7 +75,7 @@ test('a wing sent out from its carrier lays its nose on the ship and burns on it
  const home=[...w.units.values()].find(u=>u.side===0),t=[...w.units.values()].find(u=>u.side===1),wing=[...w.wings.values()][0],s=w.squads.get([...wing.squads][0]);home.pos=[-60000,0,0];t.sys=home.sys;w.groups.get(t.group).sys=home.sys;t.pos=[0,0,0];t.yaw=0;t.velocity=[0,0,0];for(const u of [home,t]){u.warp=u.jump=null;R.orderUnit(w,u.id,{type:'hold'});u.order.fire=false;u.order.autoPointDefense=false;}
  R.orderWing(w,wing.id,{type:'strike',target:t.id});s.state='out';s.ops=null;s.n=s.n0;s.slots=[...Array(s.n0).keys()];s.t=0;s.pos=[-40000,3000,0];s.h=[1,0,0];s.vel=[2500,0,0];s.launched=w.time;wing.phase='go';let runs=0,last='',n=0;const seen=new Set();
  for(let i=0;i<4*160&&runs<2;i++){t.order.fire=false;t.order.autoPointDefense=false;R.tick(w,.25);if(wing.phase==='run'&&last!=='run')runs++;last=wing.phase;for(const b of w.craftBeams||[])if(!seen.has(b)){seen.add(b);n+=b.n;}}
- assert.equal(runs,1);assert.ok(s.n0>1);assert.equal(n,s.n0,'each craft once');
+ assert.ok(runs>=1);/* 2026-12-27 it turns onto the ship sooner now and its second run may begin within the 160 s; the loop stops there, so the beams counted are those of the first */assert.ok(s.n0>1);assert.equal(n,s.n0,'each craft once');
 });
 
 test('in the computed battle it glows, burns for its time along its nose, spends the drive, and holds its other guns',()=>{

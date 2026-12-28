@@ -1,0 +1,47 @@
+// 2026-12-27 (user「イモビライザーの実装に合わせてヴィンディケイターやエンフォーサーなども追加して」): the Vindicator and the Enforcer, on the Immobilizer 418's
+// hull, from Fractalsponge's pictures, and the frigate-size 25 TT triple turret (docs/vindicator-enforcer-2026-12-27.md).
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),read=f=>fs.readFileSync(path.join(root,f),'utf8'),cx=vm.createContext({console:{log(){},warn(){},error:console.error},performance});
+for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(read(f),cx,{filename:f});
+const {C,R,F}=vm.runInContext('({C:Core,R:Rts,F:YardFleetData})',cx),near=(a,b,e,what)=>assert.ok(Math.abs(a-b)<=e,`${what} ${a} != ${b}`),copy=v=>JSON.parse(JSON.stringify(v));
+const source=k=>JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/examples/'+k+'.json.gz')))),prepared=k=>{cx.raw=zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',k,'prepared.json.gz'))).toString();return vm.runInContext('JSON.parse(raw).profile',cx);};
+const SHIPS={vindicator:{fits:{single40:4,quad200:11,pd:14},engines:5,gen:4,air:72,TT:120},enforcer:{fits:{triple25F:4,quad500:3,ionL500MT:6,pd:10},engines:6,gen:5,air:36,TT:191}};
+
+test('the frigate-size triple turret is the listed 25 TT triple at .63 of its size, offered to every design',()=>{
+ const line=read('js/app.js').split('\n').find(l=>l.startsWith('const WEAPONS = [')),en=read('js/lang-en.js'),a=C.FITS.triple25,b=C.FITS.triple25F,A=C.REFERENCE_ASSETS[a.asset],B=C.REFERENCE_ASSETS[b.asset],k=.63;
+ assert.ok(line.includes('...(C.SCALED_GUN_KEYS||[])'),'in the weapon list');assert.deepEqual([...C.SCALED_GUN_KEYS],['triple25F']);assert.equal(!!b.catalogHidden,false);
+ for(const t of [b.name,b.short,b.desc])assert.ok(en.includes(JSON.stringify(t)+':'),'in English: '+t);
+ A.size.forEach((v,i)=>near(B.size[i],v*k,1e-9,'size '+i));near(b.fm,33.6,.1,'length');assert.ok(b.mass<a.mass*k,'lighter');near(b.cost/a.cost,k**3,1e-3,'price');near(b.crew,a.crew*k**3,.5,'crew');
+ A.barrelCenters.forEach((q,i)=>{near(B.barrelCenters[i].boreRadiusM,q.boreRadiusM*k,1e-9,'bore');q.muzzle.forEach((v,j)=>near(B.barrelCenters[i].muzzle[j],v*k,1e-9,'muzzle'));});
+ assert.equal(b.tt,a.tt,'the same shot');assert.ok(b.gunRule.rangeM<a.gunRule.rangeM,'a shorter barrel reaches less far');assert.ok(A.data&&B.data===A.data,'the mesh is the listed gun\'s own');
+});
+
+for(const [key,want] of Object.entries(SHIPS))test(key+': guns of the weapon list, engines, generation, craft and troops of the notes, on the hull the Immobilizer 418 has',()=>{
+ const d=source(key),row=F.designs[key],o=F.designs.immobilizer418,line=read('js/app.js').split('\n').find(l=>l.startsWith('const WEAPONS = ['));
+ assert.equal(d.faction,'empire');assert.equal(row.faction,'empire');assert.ok(d.parts.every(p=>!p.skinAsset&&p.form!=='reference'),'no part shows a model of another work');
+ const n={};for(const f of d.fits){n[f.k]=(n[f.k]||0)+1;assert.equal(!!C.FITS[f.k].catalogHidden,false,f.k);assert.ok(line.includes("'"+f.k+"'")||C.STRUCTURE_GUN_KEYS.includes(f.k)||C.SCALED_GUN_KEYS.includes(f.k),f.k+' is in the weapon list');}
+ assert.deepEqual(n,want.fits);assert.equal(d.parts.filter(p=>p.k==='engine').length,want.engines);
+ for(const list of ['parts','fits'])for(const p of d[list])if(C.techGenCarrier(list,p))assert.equal(p.techGen,want.gen,p.label||p.k);
+ assert.equal(d.plannedAir.reduce((t,w)=>t+w.count,0),want.air);assert.equal(d.plannedGround.reduce((t,w)=>t+w.count,0),576);
+ assert.equal(row.model.modelKey,C.profileModelKey(C.storedKinds(row.model)),'its stored figures are in use');near(row.p.len,o.p.len,.5,'length');near(row.p.width,o.p.width,4,'width');near(row.p.accel/9.80665*100/* the battle's metres are a hundredth */,3000,300,'acceleration (G)');
+ const P=prepared(key);near(P.grid.P/4.184e21,want.TT,6,'reactor output, TT/s');
+ assert.deepEqual(copy(C.EXAMPLE_DOCTRINES[key]),{type:'heavyFrigate',roles:['utility']});assert.deepEqual(copy(C.EXAMPLE_DOCTRINES.immobilizer418),{type:'heavyFrigate',roles:['interdictor']});
+});
+
+test('the stored figures carry no warning of the designs\' own: guns, hangar, stores and fuel fit',()=>{
+ for(const key of Object.keys(SHIPS)){const w=(prepared(key).warnings||F.designs[key].info.warnings||[]).filter(x=>x.lv==='bad');assert.deepEqual(copy(w),[],key);}
+});
+
+test('the Empire\'s patrols and escorts sail them',()=>{
+ const app=read('js/app.js'),foes=app.split('\n').find(l=>l.startsWith('const PATROL_FOES')),i=app.indexOf('const VOY_FLEET_DOCTRINE'),emp=app.slice(i,app.indexOf('republic:',i)),page=read('index.html');
+ for(const k of Object.keys(SHIPS)){assert.ok(foes.slice(foes.indexOf('empire:')).includes("'"+k+"'"),k+' on patrol');assert.ok(emp.slice(emp.indexOf('escorts:')).includes("'"+k+"'"),k+' as an escort');}
+ assert.ok(page.includes('ヴィンディケイター級とエンフォーサー級の作例も、作者の許可を得て'),'credited');
+});
+
+test('in the menu\'s fleet battle their main guns fire and hit',()=>{
+ for(const key of Object.keys(SHIPS)){const foe='munificent',w=R.createWorld({region:'kuat',seed:5,sensors:false,designs:[key,foe].map(k=>({key:k,name:k,p:prepared(k),info:copy(F.designs[k].info)})),sides:[{faction:'empire',ai:false},{faction:'cis',ai:false}],
+  fleets:[[{design:key,air:[],ground:[],troops:0}],[{design:foe,air:[],ground:[],troops:0}]]}),U=[...w.units.values()],home=w.sector.systems.findIndex(s=>s.gal==='kuat');
+ for(const u of U){const g=[...w.groups.values()].find(q=>q.units.includes(u.id));Object.assign(g,{sys:home,transit:null,inbound:null,order:{type:'hold'}});Object.assign(u,{sys:home,pos:[(u.side?1:-1)*4000,0,0],velocity:[0,0,0],yaw:u.side?Math.PI:0,warp:null,jump:null});}
+ const a=U.find(u=>u.side===0),b=U.find(u=>u.side===1);let fired=0;for(let t=0;t<30&&!b.dead;t+=.25){a.order={...a.order,type:'attack',target:b.id,fire:true};R.tick(w,.25);fired+=a.gunFiredTT||0;}
+ assert.ok(fired>0,key+' fired');assert.ok(a.dmgDone>0,key+' hit');}
+});

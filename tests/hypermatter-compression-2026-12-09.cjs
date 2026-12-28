@@ -73,8 +73,8 @@ test('a saved compression: under the ceiling it stays, beyond it loads at the ce
 
 test('the new wording has English, and the Lawson wording is gone',()=>{
  const fs=require('node:fs'),g={};require('node:vm').runInNewContext(fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8'),{window:g,globalThis:g});const E=g.KS_EN,has=k=>Object.hasOwn(E.messages||{},k)||Object.hasOwn(E.terms||{},k);
- for(const k of [C.PARTS.fuel.desc,'上限を超える圧縮率→上限の圧縮率','圧縮率は {0} 倍までです。これを超えると、保持の熱が同じ容積の反応炉の出力を上回ります。','貯蔵量 {0} m³（圧縮していない状態の容積）。保持電力 {1}（同じだけの熱が貯蔵庫で出ます）。この熱に要る熱変換装置 {2} m³。保持だけで空になるまで {3} 日。上限は {4} 倍です。','貯蔵量 {0} m³。圧縮していないので、保持電力は要りません。上限は {1} 倍です。'])assert.ok(has(k),k);
- assert.match(C.PARTS.fuel.desc,/圧縮で点火することはありません/);
+ for(const k of [C.partDescription('fuel')/* 2026-12-27 what the screen shows (PART_TEXTS) */,'上限を超える圧縮率→上限の圧縮率','圧縮率は {0} 倍までです。これを超えると、保持の熱が同じ容積の反応炉の出力を上回ります。','貯蔵量 {0} m³（圧縮していない状態の容積）。保持電力 {1}（同じだけの熱が貯蔵庫で出ます）。この熱に要る熱変換装置 {2} m³。保持だけで空になるまで {3} 日。上限は {4} 倍です。','貯蔵量 {0} m³。圧縮していないので、保持電力は要りません。上限は {1} 倍です。'])assert.ok(has(k),k);
+ assert.match(C.partDescription('fuel'),/圧縮で点火することはありません/);
  for(const f of ['js/app.js','js/lang-en.js'])assert.ok(!/ローソン|Lawson/.test(fs.readFileSync(path.join(root,f),'utf8')),f+' no longer speaks of the Lawson criterion');
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(app,/data-tanklog/,'the logarithmic slider');
  /* regression review 2026-12-09: letting go of the slider (change) must end the drag; its range has no data-sl, so the change listener names it */

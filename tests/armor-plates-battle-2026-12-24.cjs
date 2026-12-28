@@ -168,6 +168,6 @@ test('the record of a hit and its replay name the plates it destroyed inside',()
 });
 test('the notes on plating and salvos say what the rule does, in English too',()=>{
  const {english}=page(),texts=[...app.matchAll(/シールドを抜けた砲火は[^<'`]*?弾を止め(?:ない|ません)。/g)].map(m=>m[0]);assert.equal(texts.length,2);assert.doesNotMatch(app,/装甲に負荷として溜まり|一度に当たるので装甲を破りやすく/);
- const whole=[/<p class="note">(シールドを抜けた砲火は1発ごとに装甲板に当たる。[^<]*)<\/p>/,/<p class="note fleet-rules">([^<]*)<\/p>/,/'(斉射：同じ種類の砲がそろって撃ちます。[^']*合間は敵が射撃を受けません。)':'連続射撃/,/'(斉射：同じ種類の砲がそろって撃ちます。[^']*最初の斉射は[^']*)'/].map(re=>{const m=re.exec(app);assert.ok(m,String(re));return m[1];});
+ const whole=[/<p class="note">(シールドを抜けた砲火は1発ごとに装甲板に当たる。[^<]*)<\/p>/,/<p class="note fleet-rules">([^<]*)<\/p>/,/'(斉射：同じ種類の砲がそろって撃ちます。[^']*次の斉射まで間が空きます。)':'連続射撃/,/'(斉射：同じ種類の砲がそろって撃ちます。[^']*最初の斉射は[^']*)'/].map(re=>{const m=re.exec(app);assert.ok(m,String(re));return m[1];});
  for(const t of whole)english(t);assert.match(english(whole[0]),/half of its volume/);assert.match(english(whole[1]),/half of its volume/);assert.match(english(whole[2]),/shot by shot/);assert.match(english(whole[3]),/shot by shot/);
 });

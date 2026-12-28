@@ -81,8 +81,8 @@ test('engine efficiency: the bundled Venator turns 85 % of its input into drive;
   assert.ok((dd.ship || dd).parts.filter(p => p.k === 'engine').every(p => p.driveProfileId === 'old'), 'the bundled Dreadnaught uses old-type engines');
 });
 
-test('bundled Dreadnaughts are slower than the Imperial in acceleration and top speed; the Venator is faster in both', () => {
+test('bundled Dreadnaughts are slower than the Imperial in acceleration and top speed; the Venator is faster in acceleration and near its published 50 MGLT', () => {
   const a = k => data.designs[k].p.accel, m = k => data.designs[k].p.mglt;
   for (const k of ['dreadnaught', 'dreadnaught_vwing']) { assert.ok(a(k) < a('imperial'), `${k} ${a(k)} vs imperial ${a('imperial')}`); assert.ok(m(k) < m('imperial'), `${k} ${m(k)} MGLT`); }
-  assert.ok(a('venator') > a('imperial')); assert.ok(m('venator') > m('imperial'), `venator ${m('venator')} MGLT`);
+  assert.ok(a('venator') > a('imperial')); /* 2026-12-27 (expectation changed, user「加速も変える」, 「世代のまま遅くする」, docs/ship-generations-2026-12-27.md): was faster than the Imperial at top speed too (62 MGLT); with engines of generation 3 it comes to 53.7, nearer the published 50 (SUBLIGHT_REFERENCE) */ assert.ok(m('venator') > m('dreadnaught') && m('venator') < m('imperial') && Math.abs(m('venator') / 50 - 1) < .1, `venator ${m('venator')} MGLT`);
 });

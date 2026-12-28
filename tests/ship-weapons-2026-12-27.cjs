@@ -45,7 +45,7 @@ test('the figures come from the model by the rules of the other guns: barrel len
 });
 
 test('a gun added later leaves the stored figures of every design made without it in use',()=>{
- const old=C.storedKinds({}),now=C.modelKinds();assert.ok(!old.includes('|'));assert.deepEqual(now.split('|')[1].split(',').sort(),[...KEYS,...C.SMALL_FIT_KEYS,'ball960Ion'].sort()/* 2026-12-27 the small-ship weapons S01-S11 are later fittings too (old: the sixteen guns alone), and so is the single ball ion gun (#313) */);
+ const old=C.storedKinds({}),now=C.modelKinds();assert.ok(!old.includes('|'));assert.deepEqual(now.split('|')[1].split(',').sort(),[...KEYS,...C.SMALL_FIT_KEYS,'ball960Ion',...C.SCALED_GUN_KEYS].sort()/* 2026-12-27 the small-ship weapons S01-S11 are later fittings too (old: the sixteen guns alone), and so is the single ball ion gun (#313) and the frigate-size 25 TT triple */);
  const mark=C.profileModelKey(old),cost=C.costModelSignature(old),keep=C.FITS.twin1;assert.ok(mark&&mark!==C.profileModelKey());
  C.FITS.twin1={...keep,mass:keep.mass*2,cost:keep.cost*2};assert.equal(C.profileModelKey(old),mark);assert.equal(C.costModelSignature(old),cost);C.FITS.twin1=keep;
  assert.equal(C.profileModelKey(now+',goneGun'),null,'a gun that is gone ends a row that knew it');

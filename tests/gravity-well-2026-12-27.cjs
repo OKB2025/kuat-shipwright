@@ -6,8 +6,8 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),rt=require('./helpers/cruise-runtime.cjs').cruiseRuntime(root,{fast:true}),{C,R}=rt,D=require('./helpers/user-dreadnought.cjs');
 const W=C.GRAVITY_WELL,near=(a,b,rel,msg)=>assert.ok(Math.abs(a-b)<=rel*Math.max(Math.abs(a),Math.abs(b),1e-300),`${msg||''} ${a} vs ${b}`),copy=x=>JSON.parse(JSON.stringify(x));
 let made=null;const base=()=>made||(made=D.design(C).profile);
-// The same ship with projectors of 1.27 million m³ that take a share of its plant; fed from its reactor like any part.
-function carrier(share=.3){const p=copy(base()),V=1.27e6,gen=p.modules.find(m=>m.k==='reactor').part;p.modules.push({k:'well',name:'重力井戸発生装置',size:V,share:1,at:.4,y:0,z:0,r:.05,w:1e4,hits:4,crew:0,domain:p.modules.find(m=>m.k==='reactor').domain||'main',port:'p9999',part:9999,powerConnected:true});
+// The same ship with projectors of 3.49 million m³ (a reach of 5,000 km) that take a share of its plant; fed from its reactor like any part.
+function carrier(share=.3){const p=copy(base()),V=3.487e6,gen=p.modules.find(m=>m.k==='reactor').part;p.modules.push({k:'well',name:'重力井戸発生装置',size:V,share:1,at:.4,y:0,z:0,r:.05,w:1e4,hits:4,crew:0,domain:p.modules.find(m=>m.k==='reactor').domain||'main',port:'p9999',part:9999,powerConnected:true});
  p.gravityWell={volumeM3:V,powerW:share*p.grid.P,radiusM:C.gravityWellReach(V)};p.grid.powerPaths=[...p.grid.powerPaths,{kind:'power',from:'p'+gen,to:'p9999',cap:p.grid.P,auto:true,ok:true,routeId:'p'+gen+'>p9999',efficiency:1}];return p;}
 function world({ai=[false,false],sensors=false,share=.3}={}){const info={capital:false,sensor:1,hyper:1},row=k=>({design:k,air:[],ground:[],troops:0}),w=R.createWorld({region:'kuat',seed:13,sensors,designs:[{key:'own',name:'Own',p:base(),info},{key:'well',name:'Well',p:carrier(share),info}],sides:[{faction:'rebel',ai:ai[0]},{faction:'empire',ai:ai[1]}],fleets:[[row('own')],[row('well')]]});
  const g=[...w.groups.values()].find(x=>x.side===0),eg=[...w.groups.values()].find(x=>x.side===1),u=w.units.get(g.units[0]),e=w.units.get(eg.units[0]),S=w.sector.systems,sys=g.sys,dest=S[sys].links.map(i=>w.sector.edges[i]).map(q=>q.a===sys?q.b:q.a)[0];
@@ -17,19 +17,19 @@ const run=(w,s,stop=()=>false)=>{for(let i=0;i<s*4&&!stop();i++)R.tick(w,.25);},
 // One step of a ship by itself: the well, its power, and the heat that leaves it.
 function alone(u,on){C.wellStep(u,.25,{on,at:u.pos});C.fleetPowerStep(u,C.fleetSystems(u),null,0,.25);C.combatResolve({time:0,ev(){},out(){}},u,C.combatIncoming(),.25,C.fleetSystems(u));}
 
-test('the part: in the list for every design, its reach by the root of the volume, its power, heat, crew and mass by the volume',()=>{
+test('the part: in the list for every design, its reach by the volume to the power .75, its power, heat, crew and mass by the volume',()=>{
  const P=C.PARTS.gravityWell;assert.ok(P&&!P.catalogHidden&&!P.retired);assert.ok(C.CAPSULE_KINDS.has('gravityWell'));
  const ship=(ds)=>{const s=C.newShip({L:900,W:400,H:200,plan:'rect',sec:'rect',bowW:1,bowH:1,stern:1,assembly:false},'試し');ds.forEach((d,i)=>C.placePart(s,'gravityWell',[150+i*200,100,0],d[0],d[1]?{length:d[1],dir:[0,1,0]}:{}));return C.deserialize(copy(C.serialize(s)));};
  const none=C.computeStats(ship([])),one=C.computeStats(ship([[80]])),four=C.computeStats(ship([[80],[80],[80],[80]]));
- assert.equal(none.gravityWell,undefined);assert.equal(one.gravityWell.n,1);near(one.gravityWell.volumeM3,4/3*Math.PI*40**3,1e-9);near(four.gravityWell.radiusM/one.gravityWell.radiusM,2,1e-9,'four times the volume: twice the reach');
+ assert.equal(none.gravityWell,undefined);assert.equal(one.gravityWell.n,1);near(one.gravityWell.volumeM3,4/3*Math.PI*40**3,1e-9);near(four.gravityWell.radiusM/one.gravityWell.radiusM,2**1.5,1e-9,'four times the volume: 2.8 times the reach');
  near(one.gravityWell.powerW,one.gravityWell.volumeM3*W.powerWPerM3,1e-12);assert.ok(four.crew>one.crew&&one.crew>none.crew&&four.mass>one.mass&&one.mass>none.mass&&one.cost>none.cost);
- near(C.gravityWellReach(1.27e6),5e6,2e-3,'four globes of 40 m drawn out to 90 m: 5,000 km');
+ near(C.gravityWellReach(1.166e6),2.2e6,2e-3,'the four globes of a 600 m cruiser: 2,200 km (2026-12-28, expectation changed: user「イモビライザーはそこまで大きな重力井戸を生成できないように」; the reach went as the root of the volume, 4,800 km for it)');
  assert.ok(one.draw.hotel-none.draw.hotel<.05*one.gravityWell.powerW,'the standing load of the design counts its crew, not the well');assert.ok(one.warnings.some(w=>w.code==='gravity-well'),'no reactor to feed it: said');
  const c=ship([[80,90]]),p=c.parts.find(q=>q.k==='gravityWell');assert.equal(p.length,90);assert.deepEqual([...p.dir],[0,1,0],'a drawn-out globe is saved and read');near(C.partVolume(p),Math.PI*1600*10+4/3*Math.PI*40**3,1e-9);
 });
-test('the latest generation: a part of its own in the list, three times the mass a cubic metre for half as much again of the power; no stored figure of an example is put out of use by either',()=>{
- const A=C.PARTS.gravityWell,B=C.PARTS.gravityWellNew;assert.ok(B&&!B.catalogHidden&&!B.retired&&B.dens<A.dens&&B.cost>A.cost);near(C.gravityWellReach(1e5,1,'gravityWellNew')/C.gravityWellReach(3e5),1,1e-12);near(C.gravityWellPowerW({k:'gravityWellNew'},1e5)/C.gravityWellPowerW({k:'gravityWell'},3e5),.5,1e-12);
- const s=C.newShip({L:900,W:400,H:200,plan:'rect',sec:'rect',bowW:1,bowH:1,stern:1,assembly:false},'試し');C.placePart(s,'gravityWellNew',[300,100,0],60);C.placePart(s,'gravityWell',[600,100,0],60);const S=C.computeStats(s),V=4/3*Math.PI*30**3;near(S.gravityWell.radiusM,C.gravityWellReach(4*V),1e-9,'both together');near(S.gravityWell.powerW,2.5*V*W.powerWPerM3,1e-9);
+test('the latest generation: a part of its own in the list, the work of 6.4 cubic metres in one for half as much again of the power; no stored figure of an example is put out of use by either',()=>{
+ const A=C.PARTS.gravityWell,B=C.PARTS.gravityWellNew;assert.ok(B&&!B.catalogHidden&&!B.retired&&B.dens<A.dens&&B.cost>A.cost);near(C.gravityWellReach(1e5,1,'gravityWellNew')/C.gravityWellReach(6.4e5),1,1e-12);near(C.gravityWellPowerW({k:'gravityWellNew'},1e5)/C.gravityWellPowerW({k:'gravityWell'},6.4e5),1.5/6.4,1e-12);
+ const s=C.newShip({L:900,W:400,H:200,plan:'rect',sec:'rect',bowW:1,bowH:1,stern:1,assembly:false},'試し');C.placePart(s,'gravityWellNew',[300,100,0],60);C.placePart(s,'gravityWell',[600,100,0],60);const S=C.computeStats(s),V=4/3*Math.PI*30**3;near(S.gravityWell.radiusM,C.gravityWellReach(7.4*V),1e-9,'both together');near(S.gravityWell.powerW,2.5*V*W.powerWPerM3,1e-9);
  assert.ok(!C.storedKinds({}).includes('gravityWell'),'rows made before them are read over their own kinds');
 });
 test('the module: shot at by its own name, fed over its own line',()=>{
@@ -44,16 +44,16 @@ test('the strength: a minute to rise, ten seconds to fall; it takes its power on
 });
 test('it fails with its projectors and for want of power',()=>{
  const u=C.fleetUnit('a','a',carrier(),0);u.pos=[0,0,0];const step=()=>alone(u,true);for(let i=0;i<260;i++)step();near(u.well.k,1,1e-3);
- const i=u.p.modules.findIndex(m=>m.k==='well');u.mods[i]=.6;for(let k=0;k<20;k++)step();near(C.wellRadius(u),u.p.gravityWell.radiusM*Math.sqrt(.6),.01,'six tenths of the projectors: the root of it');u.mods[i]=0;for(let k=0;k<45;k++)step();assert.equal(C.wellRadius(u),0);
+ const i=u.p.modules.findIndex(m=>m.k==='well');u.mods[i]=.6;for(let k=0;k<20;k++)step();near(C.wellRadius(u),u.p.gravityWell.radiusM*.6**.75,.01,'six tenths of the projectors');u.mods[i]=0;for(let k=0;k<45;k++)step();assert.equal(C.wellRadius(u),0);
  const poor=C.fleetUnit('b','b',carrier(1.9),0);poor.pos=[0,0,0];for(let k=0;k<100;k++)alone(poor,true);assert.equal(C.wellRadius(poor),0,'under half of its need it is not raised');assert.equal(poor.well.short,true);
 });
 test('a projector the design does not count (overlapping) is not counted in the battle, and one cut off from its power gives nothing',()=>{
- const p=carrier(),V=1.27e6,m=p.modules.find(q=>q.k==='well');p.modules.push({...copy(m),part:9998,port:'p9998',powerConnected:false,off:1});const u=C.fleetUnit('a','a',p,0);u.pos=[0,0,0];for(let k=0;k<260;k++)alone(u,true);near(C.wellRadius(u),p.gravityWell.radiusM,1e-3);
+ const p=carrier(),V=3.487e6,m=p.modules.find(q=>q.k==='well');p.modules.push({...copy(m),part:9998,port:'p9998',powerConnected:false,off:1});const u=C.fleetUnit('a','a',p,0);u.pos=[0,0,0];for(let k=0;k<260;k++)alone(u,true);near(C.wellRadius(u),p.gravityWell.radiusM,1e-3);
  u.mods[p.modules.indexOf(m)]=0;for(let k=0;k<45;k++)alone(u,true);assert.equal(C.wellRadius(u),0);assert.ok(V>0);
  const h=()=>{const q=C.fleetUnit('b','b',carrier(),0);q.pos=[0,0,0];return q;},a=h(),b=h();for(let k=0;k<100;k++){alone(a,true);alone(b,false);}assert.ok(C.heatOf(a).qJ>=C.heatOf(b).qJ,'the well\'s waste stays aboard');near(a.pw.fixedFed,1,.01,'the services got all they asked for');
 });
 test('no jump begins in a well, charged or not; the ship runs out of it and jumps; one outside is not held',()=>{
- const x=world(),{w,g,u,e,dest}=x;x.put(x.eg,e,x.sys,[u.pos[0]+2e5,0,u.pos[2]+2e5]);run(w,90);assert.equal(C.wellRadius(e)>4.9e6,true,'an enemy found within reach: raised by itself');assert.equal(R.jumpBarred(w,u),'interdicted');assert.equal(R.jumpBarred(w,e),'interdicted','its own ship is held too');
+ const x=world(),{w,g,u,e,dest}=x;x.put(x.eg,e,x.sys,[u.pos[0]+2e5,0,u.pos[2]+2e5]);run(w,90);assert.equal(C.wellRadius(e)>4.9e6,true,'an enemy found within reach: raised by itself');assert.equal(R.jumpBarred(w,u),'interdicted');assert.notEqual(R.jumpBarred(w,e),'interdicted','the ship that projects it stands outside');/* 2026-12-28 (expectation changed): the well is projected (docs/well-projection-2026-12-28.md); it was laid about the ship itself, which it held too */
  charge(u);assert.equal(R.orderJump(w,g.id,dest).ok,true);run(w,20);assert.equal(g.spool.readiness.reason,'interdicted');assert.ok(!u.hyperBurst&&g.sys!=null,'charged and lifted, it still does not burst');
  let out=null;run(w,400,()=>{if(out==null&&R.jumpBarred(w,u)!=='interdicted')out=C.len(C.sub(u.pos,e.well.at));return g.sys==null;});assert.ok(g.transit,'out of the well it goes');near(out,5e6,.03);assert.ok(says(w,/重力井戸の中にいるためジャンプできません/));
 });
@@ -71,9 +71,10 @@ test('a fleet that comes in comes out at the edge of the well, without heat',()=
  const x=world(),{w,g,eg,u,e,put,dest}=x;put(eg,e,dest,[1e4,0,5e4]);e.order.well='on';run(w,75);charge(u);R.orderJump(w,g.id,dest);const heat=u.ht?.qJ||0;run(w,900,()=>g.sys===dest);assert.equal(g.sys,dest);
  const d=C.len(C.sub(u.pos,e.well.at));assert.ok(d>4.6e6&&d<5.6e6,'about 5,000 km out: '+d);assert.equal(u.emergencyStop,undefined);assert.ok(C.heatOf(u).qJ<C.heatOf(u).capacityJ*.1,'no emergency heat '+heat);assert.ok(says(w,/重力井戸により手前で通常空間に出ました/));
 });
-test('a found fleet that passes on a major lane is brought out where the well stands; one nobody has found passes',()=>{
+test('a found fleet that passes on a major lane is brought out by the well laid on its way; one nobody has found passes, no well being raised for it',()=>{
+ // 2026-12-28 (expectation changed): without a contact the well stays down on automatic. A well that stands on the way brings out a fleet nobody has found too (tests/well-projection-2026-12-28.cjs); one off the way brings out none.
  for(const found of [true,false]){const x=world(),{w,g,eg,u,e,put}=x,S=w.sector;let way=null;for(const a of S.systems)for(const b of S.systems){if(way||a===b)continue;const s=R.routeItinerary(S,a.id,b.id)?.segments?.[0];if(s?.path.length>=4)way=s.path;}assert.ok(way);
-  put(g,u,way[0],[7e4,0,0]);put(eg,e,way[2],[1e4,0,5e4]);if(!found)e.order.well='on';run(w,2);charge(u);assert.equal(R.orderJump(w,g.id,way.at(-1)).ok,true);run(w,200,()=>!!g.transit);
+  put(g,u,way[0],[7e4,0,0]);put(eg,e,way[2],[1e4,0,5e4]);run(w,2);charge(u);assert.equal(R.orderJump(w,g.id,way.at(-1)).ok,true);run(w,200,()=>!!g.transit);
   if(found)w.sides[1].contacts.set(g.id,{gid:g.id,sys:way.at(-1),time:w.time,transit:true,eta:g.transit.t1,strength:1,ships:1});else w.sides[1].contacts.delete(g.id);const hold=()=>{if(!found)w.sides[1].contacts.delete(g.id);return g.sys!=null;};run(w,3000,hold);
   assert.equal(g.sys,found?way[2]:way.at(-1),found?'pulled out':'let by');if(found){assert.equal(g.navigation?.final,way.at(-1),'it still knows where it was going');assert.equal(u.emergencyStop,undefined);assert.ok(says(w,/引き出されました/));}}
 });

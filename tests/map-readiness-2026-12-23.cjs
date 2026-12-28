@@ -47,7 +47,7 @@ test('under fire, or with the enemy at hand, a group does not wait for its shiel
 
 test('a group under way that is told to stand stays where its flagship comes to rest, its engines idle',()=>{
  const {w,g,h,us}=world(['munificent'],['recusant']);const u=us[0];u.pos=[0,0,0];u.yaw=0;h.sys=h.units.map(i=>w.units.get(i))[0].sys;assert.notEqual(h.sys,g.sys);
- R.orderGroup(w,g.id,{type:'move',point:[5e6,0,0]});for(let i=0;i<240;i++)R.tick(w,.25);assert.ok(C.len(u.velocity)>20e3,'normal travel: '+C.len(u.velocity));R.orderGroup(w,g.id,{type:'hold'});
+ R.orderGroup(w,g.id,{type:'move',point:[5e6,0,0]});for(let i=0;i<240;i++)R.tick(w,.25);assert.ok(C.len(u.velocity)>15e3/* 2026-12-27 (expectation changed, user「加速も変える」, 「世代のまま遅くする」, docs/ship-generations-2026-12-27.md): was 20e3; the Munificent is generation 1 and gains 1,921 G, not 3,018 */,'normal travel: '+C.len(u.velocity));R.orderGroup(w,g.id,{type:'hold'});
  let asked=0,n=0;for(let i=0;i<160;i++){R.tick(w,.25);if(i>=40){asked+=u.maneuver||0;n++;}}
  assert.ok(C.len(u.velocity)<1);assert.ok(C.len(C.sub(u.pos,g.tf.dest[u.id]))<100,'metres off its place: '+C.len(C.sub(u.pos,g.tf.dest[u.id])));assert.ok(asked/n<.05,'mean throttle at rest '+asked/n);
 });
