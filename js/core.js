@@ -31189,19 +31189,22 @@ function strikeLine(out, c, head, t, axis, cruise, V, wing, time) {
 // 2026-12-28 (user「航空機も艦同様基本的に動き続ける形に」) A wing with nothing to go for keeps moving at an even pace: round the place it guards, or round its fleet while it waits. It flew at its cruise speed through that place, was 20 km past it
 // before it had come about, slowed to a third in each turn and speeded up again, its engines at full all the way. Its circle and its pace are of the craft's own thrust and turn: thrust: the share of its engines' thrust that bends its way.
 // (user「発艦を待つのは停止ではなく艦隊の周りに並走、または停止してる場合は艦隊の周りを旋回しながら待つ形に」) Round a fleet that lies still it circles; beside one under way it keeps pace abeam of it, and between the two (slow, fast: shares of its pace) it goes over from one to the other.
-const WING_ROUND = Object.freeze({thrust: .1/* ★ */, turn: .5/* ★ of its turn rate */, ahead: 3/* ★ s: how far ahead of it the point lies that it makes for */, still: .15, along: .6/* ★ */, cap: .6/* ★ of the patrol's radius */, clear: 1500/* ★ m round the fleet's outermost ship */, reach: 9000/* ★ m: ships of its carrier's task group further off are not flown round */, height: 500, layer: 300/* ★ m above the highest of them (below, where its mouths open upward), each wing at its own height */, gather: 3000/* m */, refuel: .6/* ★ of its tank: a squadron that has burned more than the rest of it waiting for the others goes back for fuel */});
+const WING_ROUND = Object.freeze({thrust: .1/* ★ */, turn: .8/* ★ of its turn rate */, wide: 2/* ★: those that turn too slowly for the circle at the pace their engines hold fly one up to this much wider */, ahead: 3/* ★ s: how far ahead of it the point lies that it makes for */, still: .15, along: .6/* ★ */, cap: .6/* ★ of the patrol's radius */, clear: 1500/* ★ m round the fleet's outermost ship */, reach: 9000/* ★ m: ships of its carrier's task group further off are not flown round */, height: 500, layer: 300/* ★ m above the highest of them (below, where its mouths open upward), each wing at its own height */, gather: 3000/* m */, refuel: .6/* ★ of its tank: a squadron that has burned more than the rest of it waiting for the others goes back for fuel */});
 const smooth01 = x => { const k = clamp(x, 0, 1);return k * k * (3 - 2 * k); };
-// The pace on a circle of radius r of craft whose engines give a and which turn at up to w.
-const roundPace = (list, r) => { const a = Math.min(...list.map(s => s.drive ? C.propulsionMotion(s.drive).acc0 : 0)), w = Math.min(...list.map(sqTurnRate));return {a, v: Math.max(C.CRAFT_PASS.fightMin, Math.min(...list.map(sqCruise), Math.sqrt(WING_ROUND.thrust * a * r), WING_ROUND.turn * w * r))}; };
+// The circle that craft whose engines give a and which turn at up to w fly at about r, and their pace on it.
+function roundPace(list, r0) {
+ const a = Math.min(...list.map(s => s.drive ? C.propulsionMotion(s.drive).acc0 : 0)), w = WING_ROUND.turn * Math.min(...list.map(s => sqTurnRate(s) * (s.drive ? squadTurnFed(s) : 1)))/* some types' thrusters get a share of their power only: the V-wing's 23% */, top = Math.min(...list.map(sqCruise)), r = clamp(Math.min(top, Math.sqrt(WING_ROUND.thrust * a * r0)) / Math.max(1e-6, w), r0, r0 * WING_ROUND.wide);
+ return {a, r, v: Math.max(C.CRAFT_PASS.fightMin, Math.min(top, Math.sqrt(WING_ROUND.thrust * a * r), w * r))};
+}
 // Where a wing (or a squadron on its own; st holds which way round it goes) makes for and how fast, to go round c at r, or along with it when it moves at V.
-function roundAim(st, list, c, r, V = [0, 0, 0]) {
- const lead = list.reduce((a, b) => (b.slot ?? 0) < (a.slot ?? 0) ? b : a), {a, v} = roundPace(list, r), T = WING_ROUND.ahead, VV = hyp(V[0], V[2]), k = smooth01((VV / v - WING_ROUND.still) / (WING_ROUND.along - WING_ROUND.still)), top = Math.min(...list.map(sqSpeed));
+function roundAim(st, list, c, r0, V = [0, 0, 0]) {
+ const lead = list.reduce((a, b) => (b.slot ?? 0) < (a.slot ?? 0) ? b : a), {a, r, v} = roundPace(list, r0), T = WING_ROUND.ahead, VV = hyp(V[0], V[2]), k = smooth01((VV / v - WING_ROUND.still) / (WING_ROUND.along - WING_ROUND.still)), top = Math.min(...list.map(sqSpeed));
  const d = sub(lead.pos, c), h = Math.max(1, hyp(d[0], d[2])), rel = sub(lead.vel || scale(lead.h, v), V), spin = d[0] * rel[2] - d[2] * rel[0], far = h > r * 1.2;
  if (st.round == null || far && Math.abs(spin) > .2 * h * len(rel)) st.round = spin < 0 ? -1 : 1;
  let t = far ? st.round * Math.acos(clamp(r / h, -1, 1)) : st.round * v * T / r;const y = Math.atan2(d[2], d[0]);
  if (k > 0) { const beam = V[0] * d[2] - V[2] * d[0] < 0 ? -1 : 1, dy = Math.atan2(V[2], V[0]) + beam * Math.PI / 2 - y, off = Math.atan2(Math.sin(dy), Math.cos(dy)), most = far ? Math.PI : v * T / r;t = (1 - k) * t + k * clamp(off, -most, most);if (k > .5) st.round = -beam;/* it goes on the way it is flying when the fleet stops */ }
  const g = [Math.cos(y + t) * r - d[0], 0, Math.sin(y + t) * r - d[2]], gl = hyp(g[0], g[2]), cap = far ? Math.max(v, Math.min(Math.min(...list.map(sqCruise)), Math.sqrt(v * v + a * WING_ROUND.thrust * 4 * (h - r)))) : v, near = far ? cap : gl / T;
- let U = add(V, scale(g, gl > 1 ? Math.min(cap, near) / gl : 0));U[1] = 0;const ul = len(U), pace = Math.min(top, Math.max(ul, C.CRAFT_PASS.fightMin)), hd = ul > 1 ? scale(U, 1 / ul) : norm([lead.h[0], 0, lead.h[2]]), goal = add(lead.pos, hd, Math.max(pace * T, 600));goal[1] = c[1] + (V[1] || 0) * T;
+ let U = add(V, scale(g, gl > 1 ? Math.min(cap, near) / gl : 0));U[1] = 0;const ul = len(U), pace = Math.min(top, Math.max(ul, v * .5/* it does not hang while it goes over from the circle to the way of the fleet */, C.CRAFT_PASS.fightMin)), hd = ul > 1 ? scale(U, 1 / ul) : norm([lead.h[0], 0, lead.h[2]]), goal = add(lead.pos, hd, Math.max(pace * T, 600));goal[1] = c[1] + (V[1] || 0) * T;
  return {goal, pace, hd};
 }
 // The circle round the ships a carrier is with: {c, r, V}. It lies clear of them, over them, so that their mouths, the ways between them and their fields of fire stay free.
@@ -33286,7 +33289,8 @@ function raidTick(w, dt = TICK) {
    const ja = S[r.route?.path?.[0]]?.pos, jb = S[r.route?.path?.[1]]?.pos, jd = ja && jb ? norm([jb[0] - ja[0], 0, jb[1] - ja[1]]) : null;
    const rally = jd ? add(home.pos, scale(jd, C.hullShape(home.p).R + RULES.hullM + 3500)) : friendOver(home.side, add(home.pos, shipToWorld(home, [0, 1200, (home.p.width || home.p.len * .4) + 3500]))), free = [];
    for (const s of sq) { if (s.state !== 'out') continue; s.raid = wing.id; if (s.ops) launchStep(w, s, home); if (!s.ops) free.push(s); }
-   if (free.length&&!r.readyToJump) steerWing(free, rally, jd || norm([free[0].h[0], 0, free[0].h[2]]), dt, 1);
+   if (free.length && free.length < sq.length) { const f = fleetRound(w, home, wingLayer(w, wing)), q = roundAim(wing, free, f.c, f.r, f.V);steerWing(free, q.goal, q.hd, dt, 1, false, 1, q.pace); }/* 2026-12-28 round its fleet, or along with it, until the last is out */
+   else if (free.length&&!r.readyToJump) steerWing(free, rally, jd || norm([free[0].h[0], 0, free[0].h[2]]), dt, 1);
    HULLS = null;
    // 2026-12-20 #167: the minute it may wait for stragglers runs from when the last squadron came off its rails (was from the
    // last launch began: a wing that took longer than that on the rails was "formed" where it left them, beside its carrier).
