@@ -2728,8 +2728,9 @@ class Renderer {
     this.planetLight = !!opt.planet; if (opt.planet || opt.bodies?.length) { const eye = m.eye, far = q => Math.hypot(q.center[0] - eye[0], q.center[1] - eye[1], q.center[2] - eye[2]) - q.radius; for (const q of [...(opt.planet ? [opt.planet] : []), ...(opt.bodies || [])].sort((a, b) => far(b) - far(a))) this.drawPlanet(m, q, !!opt.skyShield && q === opt.planet); if (opt.planet?.yard) this.drawYard(m, opt.planet); }/* 2026-12-04 the scene's moons and a moon's primary drawn as the planet is, the farthest first */ if (opt.skyShield) this.drawSkyShield(m, opt.skyShield);/* 2026-12-27 */ if (opt.hyper) this.drawHyper(m, opt.hyper);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    if (!opt.holo && this.holo) this.holoDrop();
     if(opt.fleet){this.postMotion(m,opt);this.drawFleet(m,opt);this.shTile=null;this.postEnd(m,opt);if(gl.isContextLost())return false;this._lastDrawOptions=opt;return true;}
-    if (opt.holo && this.drawHolo(m, opt)) { this._lastDrawOptions = opt; return !gl.isContextLost(); } if (!opt.holo && this.holo) this.holoDrop();/* 2026-12-28 the title's ship */
+    if (opt.holo && this.drawHolo(m, opt)) { this._lastDrawOptions = opt; return !gl.isContextLost(); }/* 2026-12-28 the title's ship */
     if (this.look.shadow && !this.noShadow && !this.linkSet) this.shTile = this.shadowDesign(opt);
     this.drawLines('grid', m, 1);
     gl.disable(gl.BLEND); gl.depthMask(true);
@@ -3268,11 +3269,11 @@ float cover(vec2 o){vec4 s=texture2D(uT,vP+o*uPx);return s.b>0.996?0.0:1.0;}
 void main(){vec2 p=vP*2.0-1.0;vec3 r=uFz+uFx*p.x+uFy*p.y,c=vec3(0.0);float a=0.0;vec3 blue=vec3(0.22,0.62,1.0),pale=vec3(0.72,0.93,1.0);
  vec4 g=at(vec2(0.0));float ship=g.w>0.995?0.0:1.0;
  /* the projector: a low oval table, its rim, the rings on it and the lamp in the middle */
- vec2 o=(uE.xz-uP.xz)/uR.xy,d=r.xz/uR.xy;float tp=(uP.y-uE.y)/r.y;
- if(tp>0.0&&r.y<0.0){vec2 q=(o+d*tp)/uR.z;float m=length(q),w=fwid(m,tp);
+ vec2 o=(uE.xz-uP.xz)/uR.xy,d=r.xz/uR.xy,O=(uE.xz-uP.xz)/uR.x,D0=r.xz/uR.x;/* the table is round, the light as long and as wide as the ship */float tp=(uP.y-uE.y)/r.y;
+ if(tp>0.0&&r.y<0.0){vec2 q=(O+D0*tp)/uR.z;float m=length(q),w=fwid(m,tp);
   if(m<1.0){float ring=0.0;ring+=line(m-0.96,w)+0.7*line(m-0.80,w)+0.5*line(m-0.52,w);float an=atan(q.y,q.x)*7.6394373;ring+=0.6*step(0.80,m)*step(m,0.90)*step(fract(an+0.04),0.08);
    float lamp=exp(-m*m*26.0);c+=vec3(0.020,0.032,0.050)*(1.4-m)+blue*(0.10*exp(-m*m*3.0)+0.55*ring)*uH.z+pale*lamp*1.3*uH.z;a=0.94;}}
- if(a==0.0){float A=dot(d,d),B=dot(o,d),D=B*B-A*(dot(o,o)-uR.z*uR.z);if(D>0.0){float t=(-B-sqrt(D))/A,y=uE.y+r.y*t;if(t>0.0&&y<uP.y&&y>uP.y-uP.w){float h=(uP.y-y)/uP.w;c+=vec3(0.026,0.040,0.060)*(1.0-0.6*h)+blue*(0.75*exp(-h*22.0)+0.30*exp(-abs(h-0.62)*40.0))*uH.z;a=0.94;}}}
+ if(a==0.0){float A=dot(D0,D0),B=dot(O,D0),D=B*B-A*(dot(O,O)-uR.z*uR.z);if(D>0.0){float t=(-B-sqrt(D))/A,y=uE.y+r.y*t;if(t>0.0&&y<uP.y&&y>uP.y-uP.w){float h=(uP.y-y)/uP.w;c+=vec3(0.026,0.040,0.060)*(1.0-0.6*h)+blue*(0.75*exp(-h*22.0)+0.30*exp(-abs(h-0.62)*40.0))*uH.z;a=0.94;}}}
  /* the light: it opens from the lamp to the ship's width and goes on up through the ship; ten looks along the ray */
  {float A=dot(d,d),B=dot(o,d),D=B*B-A*(dot(o,o)-1.05),ry=abs(r.y)<1e-4?1e-4:r.y,ya=(uP.y-uE.y)/ry,yb=(uH.x-uE.y)/ry;if(D>0.0){float q=sqrt(D),t0=max(max((-B-q)/A,min(ya,yb)),0.0),t1=min((-B+q)/A,max(ya,yb));
   if(t1>t0){float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))),st=(t1-t0)*0.1,sum=0.0;for(int i=0;i<10;i++){float t=t0+(float(i)+n)*st;vec2 k=o+d*t;float y=uE.y+r.y*t,h=clamp((y-uP.y)/(uH.x-uP.y),0.0,1.0),w=mix(uR.w,1.0,clamp((y-uP.y)/(uR.x*0.34),0.0,1.0)),m=length(k)/w;
@@ -3286,7 +3287,7 @@ void main(){vec2 p=vP*2.0-1.0;vec3 r=uFz+uFx*p.x+uFy*p.y,c=vec3(0.0);float a=0.0
   c=c*0.72+(blue*face*(0.55+0.45*scan)*1.5+mix(blue,pale,0.35+0.65*edge)*edge*0.92*(0.84+0.16*scan)+blue*band*(0.10+0.35*edge))*uH.z;a=max(a,0.42);}
  else{float k=0.0;for(int i=0;i<8;i++){float q=float(i)*0.7853982;vec2 e=vec2(cos(q),sin(q));k+=cover(e*2.4)*0.6+cover(e*6.0)*0.4;}c+=mix(blue,pale,0.2)*k*0.075*uH.z;}
  gl_FragColor=vec4(min(c,vec3(1.0)),a);}`.replace('void main(){vec2 p', `float line(float x,float w){return 1.0-smoothstep(0.0,1.0,abs(x)/w);}
-float fwid(float m,float t){return max(0.007,uD.z*1.6*t/max(uD.x+uD.y*0.5,1.0)/(uR.y*uR.z)*(1.0+m));}
+float fwid(float m,float t){return max(0.007,uD.z*1.6*t/max(uD.x+uD.y*0.5,1.0)/(uR.x*uR.z)*(1.0+m));}
 void main(){vec2 p`);
 Renderer.prototype.holoTargets = function () {
   const gl = this.gl, k = Math.min(1, Math.sqrt(HOLO_PIXELS / Math.max(1, this.canvas.width * this.canvas.height))), w = Math.max(1, Math.round(this.canvas.width * k)), h = Math.max(1, Math.round(this.canvas.height * k)), S = this.holo;

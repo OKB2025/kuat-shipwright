@@ -4793,6 +4793,8 @@ root.KS_EN={
  "複数の任務群をまとめて合同任務群を編成します。1個任務群の上限は{2}隻です。{0}隻未満でも編成できますが、注意が表示されます。作戦図では任務群か合同任務群ごとにジャンプし、戦術図では任務群ごとに陣形と目標を指示します。艦名は自由に変えられます。いまの編成はシナリオから読み込んだものです。陣営と艦の設計は別々に選べます（どの陣営の艦も、保存した自作の設計も配備できます）。各任務群の先頭の艦が旗艦です。": "Several task forces together make a combined task force. A task force holds up to {2} ships. It can have fewer than {0}, with a notice. On the Operations Map, jump by task force or combined task force. On the Tactical Map, set formations and targets by task force. Ship names are editable. This fleet was loaded from a scenario. Faction and ship design are chosen independently (ships of any faction and your own saved designs can serve). The first ship of each task force is its flagship.",
  "敵軍は自軍と同じ編成枠（乗員数・資材）で自動で編成されます（出撃準備の「敵の戦力」）。手で編成するときは、いまの自動編成を写して編集するか、空の艦隊から始めます。": "The enemy fleet is generated automatically with the same personnel and material budget as yours (“Enemy Strength” in Sortie Setup). To organize it by hand, copy the current automatic fleet and edit it, or start from an empty fleet.",
  "敵軍は自軍とほぼ同じ推定戦力になるよう自動で編成されます（出撃準備の「敵の戦力」）。手で編成するときは、いまの自動編成を写して編集するか、空の艦隊から始めます。": "The enemy fleet is generated automatically to approximately match your estimated strength (“Enemy Strength” in Sortie Setup). To organize it by hand, copy the current automatic fleet and edit it, or start from an empty fleet.",
+ "敵軍は自軍の7割ほどの推定戦力になるよう自動で編成されます（出撃準備の「敵の戦力」）。手で編成するときは、いまの自動編成を写して編集するか、空の艦隊から始めます。": "The enemy fleet is generated automatically to about 70% of your estimated strength (“Enemy Strength” in Sortie Setup). To organize it by hand, copy the current automatic fleet and edit it, or start from an empty fleet.",
+ "敵軍は自軍の1.4倍ほどの推定戦力になるよう自動で編成されます（出撃準備の「敵の戦力」）。手で編成するときは、いまの自動編成を写して編集するか、空の艦隊から始めます。": "The enemy fleet is generated automatically to about 1.4 times your estimated strength (“Enemy Strength” in Sortie Setup). To organize it by hand, copy the current automatic fleet and edit it, or start from an empty fleet.",
  "この自動編成を手で編集する": "Edit This Fleet by Hand",
  "空の艦隊から編成する": "Start from an Empty Fleet",
  "{0} 隻 · {1}": "{0} Ships · {1}",
@@ -5224,7 +5226,7 @@ root.KS_EN={
   "同じタブを再タップ": "Tap the Current Tab Again",
   "下の操作盤をたたんで表示を広くする": "Collapse the lower control panel to enlarge the view.",
   "「性能」の「公試に出る」でコルサント低軌道を操艦する。左下の▲▼で速力通信機（後進〜全速）、◀▶で取舵・面舵（命令は保持）。右のスティックでピッチとロール（離すと中立）、右下の「射撃」で砲撃、その左の「ミサイル」で全発射管から8発ずつ斉射（20秒で再装填）。砲塔は視点の中心（照準）へ旋回し、大きな砲塔ほど遅い。射線が船体・構造物・他の砲塔に掛かる砲は撃てない。標的に照準を重ねるとロックし、ターボレーザーとイオン砲は見越し位置（◇）へ撃ち、ミサイルは追尾する。砲は充電装置に蓄えた「兵装エネルギー」で撃ち、1斉射ごとに減る。反応炉がシールド維持・推進の残りで再充電するので、停止中は速く、全速中は遅く撃てる。右上の「⚡」で出力配分（巡航・均衡・兵装優先・防御優先・全力）を選ぶ。兵装優先は推進を削って充電に回し、炉を上げるほど「炉心」負荷が高まる。キーボードは W/S 速力、A/D 舵、R/F・Q/E を押している間ピッチ・ロール、Space 射撃、M ミサイル、P 出力配分、Z 水平復帰、X 舵中央、V 視点": "Start a Trial from Performance to pilot in low Coruscant orbit. ▲▼ controls the engine telegraph from reverse to full ahead; ◀▶ controls the rudder, retaining its order. The right stick controls pitch and roll, returning to neutral when released. Fire uses the guns; Missiles fires eight rounds per launcher and reloads in 20 seconds. Turrets track the center reticle, with larger turrets turning more slowly. Hulls, structures, and other turrets block shots. Aim at a target to lock it: turbolasers and ion guns lead toward ◇ while missiles home. Salvos consume stored weapon energy. Reactors recharge it after supplying shields and propulsion, so firing is faster while stopped. Use ⚡ to allocate power: cruise, balanced, weapons, shields, or overload. More reactor output increases core load. Keys: W/S speed, A/D rudder, R/F pitch, Q/E roll, Space guns, M missiles, P power, Z level, X center rudder, V camera.",
-  "両軍を自由に編成して戦うには、タイトル画面から「サンドボックス」→「任務」→「カスタム」を選ぶ。旗艦は公試と同じ方法で操艦する。僚艦と敵艦はAIが操作する。敵艦隊は数秒後にハイパースペースから出現する（射撃または任意の操作で演出を飛ばせる）。主砲が「遮蔽・射界外」なら、艦首を下げるか、艦をロールさせて甲板を敵艦に向ける。敵の括弧は青がシールド、橙が船体": "To fight with both sides organized as you like, choose Sandbox, Missions, Custom from the title screen. Fly the flagship with the trial controls; AI runs the other ships on both sides. Enemies arrive from hyperspace after a short delay; any control input skips the arrival sequence. If main guns are blocked or out of arc, pitch down or roll the gun deck toward the target. Enemy brackets show shields in blue and hull in orange.",
+  "両軍を自由に編成して戦うには、最初の画面で「艦隊戦」を選ぶ。旗艦は公試と同じ方法で操艦する。僚艦と敵艦はAIが操作する。敵艦隊は数秒後にハイパースペースから出現する（射撃または任意の操作で演出を飛ばせる）。主砲が「遮蔽・射界外」なら、艦首を下げるか、艦をロールさせて甲板を敵艦に向ける。敵の括弧は青がシールド、橙が船体": "To fight with both sides organized as you like, choose Fleet battle on the first screen. Fly the flagship with the trial controls; AI runs the other ships on both sides. Enemies arrive from hyperspace after a short delay; any control input skips the arrival sequence. If main guns are blocked or out of arc, pitch down or roll the gun deck toward the target. Enemy brackets show shields in blue and hull in orange.",
   "星図とハイパードライブ": "Star Map and Hyperdrive",
   "公試では「星図」（J キー）を開き、ジャンプ先の星系を選ぶ。艦隊戦では作戦マップから移動先を指定する。ハイパードライブのある艦は亜光速まで急加速して惑星や塵が後方へ流れ、星が流れてハイパースペースへ突入する。到着時は亜光速から一瞬で減速して実空間に戻る。ほかの艦の出現は、引き伸ばされた姿から実寸に戻って見える。戦闘中にジャンプすると戦域から離脱し、僚艦も続く": "Use Star Map (J) in trials or fleet battles to travel between Coruscant and Kuat. Hyperdrive-equipped ships accelerate toward lightspeed, stars stretch, and the ship enters hyperspace. Arrival rapidly decelerates into realspace. Other arriving ships shrink from a stretched image to normal size. Jumping during combat withdraws your ship, followed by its wingmates.",
   "艦隊戦の損害": "Fleet Battle Damage",
@@ -6499,6 +6501,8 @@ root.KS_EN={
   "編成枠は総乗員数と資材で決まります。1回の出撃は各軍 {18} 隻までです。シナリオにコスト上限を設定した場合は、費用も上限内に収めてください。出撃させる任務群を下で選びます。": "The budget goes by total personnel and materials. Up to {18} ships a side deploy at once. If the scenario sets a cost limit, stay within it as well. Select task forces below.",
   "同じ編成枠（乗員数・資材）で": "with the same personnel and material budget",
   "自軍とほぼ同じ推定戦力になるよう": "to approximately match friendly estimated strength",
+  "自軍の7割ほどの推定戦力になるよう": "to about 70% of friendly estimated strength",
+  "自軍の1.4倍ほどの推定戦力になるよう": "to about 1.4 times friendly estimated strength",
   "{0}のドクトリン：{1}": "{0} Doctrine: {1}",
   "中隊は同じ機種12機が基本（大型キャリアは最大{4}機）。飛行隊の番号で中隊をまとめ、戦闘では飛行隊ごとに発艦・移動・攻撃・帰還します。標準機は公式寸法、自作機は保存した設計の寸法で、格納区画の内寸に入るか、ハッチを通れるかで搭載・発艦が決まります（設計画面と同じ判定）。シャトル・揚陸艇は地上部隊を降ろす輸送機で、艦隊戦では艦内に待機します。小型の艦も同じ一覧で積めます：格納区画に全長・全幅・全高とも {5} m の余裕をもって入る艦を、艦載機と同じ「サイズ」で積みます（艦の外形の容積 × {6} ÷ 艦載機1機分の格納容積）。戦闘が始まると発進して任務群に加わり、ジャンプの前に近くにいれば収容されます。": "A squadron normally contains 12 craft of one type, up to {4} on large carriers. Wing numbers group squadrons for launching, assembly, movement, attacks, and return. Official craft dimensions determine whether they fit a hangar and its hatches, using the same checks as the designer. Shuttles and landing craft carry ground troops and stay aboard during fleet battles. Small ships can also embark with {5} m of clearance in every dimension, using size units based on envelope volume × {6} divided by standard fighter storage volume. They deploy at battle start and recover before a jump if close enough.",
   "1回の降下：兵員 {0} 名{1}（{2}）": "Per Deployment: {0} Troops{1} ({2})",
@@ -14618,6 +14622,10 @@ Object.assign(root.KS_EN.terms,{
  "＋ 任務群を追加": "+ Add a task group",
  "＋ 合同任務群を追加": "+ Add a joint task group",
  "配置見本はまだありません。": "No layout samples yet.",
- "ほか {0} 種": "{0} more kinds"
+ "ほか {0} 種": "{0} more kinds",
+ "自軍より弱い": "Weaker than you",
+ "自軍より強い": "Stronger than you",
+ "自動の出撃を止めました": "Automatic sortie stopped",
+ "まだ出撃できません。艦隊と条件を確かめてください": "Not ready to sail yet. Check the fleet and the conditions"
  });
 })(typeof window!=='undefined'?window:globalThis);

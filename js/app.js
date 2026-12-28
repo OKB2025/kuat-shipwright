@@ -6660,9 +6660,9 @@ function titleShipView() {
 }
 // Where the ship and its projector stand: in the free part of the screen, right of the buttons (above them on a narrow one), whole at every turn.
 function titleFrame() {
-  const X = view.holoBox?.(), cw = view.canvas.clientWidth, ch = view.canvas.clientHeight; if (!X || !cw || !ch) return null; const wide = cw > 760, m = $('#titleMenu'), side = m && wide ? Math.min(.55, (m.offsetLeft + m.offsetWidth) / cw) : 0;/* (layout sizes: a turned page keeps them) */
+  const X = view.holoBox?.(), cw = view.canvas.clientWidth, ch = view.canvas.clientHeight; if (!X || !cw || !ch) return null; const wide = cw > 760 || cw > ch, m = $('#titleMenu'), side = m && wide ? Math.min(.55, (m.offsetLeft + m.offsetWidth) / cw) : 0;/* (layout sizes: a turned page keeps them) */
   const css = m && getComputedStyle(m.closest('.title-inner')), pad = css ? parseFloat(css.paddingRight) / cw || 0 : 0, low1 = ch < 480, x0 = wide ? side + .01 : .02, x1 = wide ? 1 - Math.max(.02, pad * .75) : .98, y0 = wide ? low1 ? .05 : .09 : .07, y1 = wide ? low1 ? .81 : .86 : .50, t = Math.tan(view.cam.fov / 2), asp = cw / ch, top = X.b[4], low = X.y - X.rim, h = top - low, half = Math.max(X.A * X.table, (X.b[3] - X.b[0]) / 2) * 1.04;
-  const w = (x1 - x0) * asp * t, d = Math.max(half * Math.sqrt(1 + 1 / (w * w))/* the bow stays inside when it swings toward the eye */, (h * .97 + 2 * X.B * X.table * .34) / 2 / ((y1 - y0) * t) + half * .5);
+  const w = (x1 - x0) * asp * t, d = Math.max(half * Math.sqrt(1 + 1 / (w * w))/* the bow stays inside when it swings toward the eye */, (h * .97 + 2 * X.A * X.table * .34) / 2 / ((y1 - y0) * t) + half * .5);
   return {d, at: [X.x, (top + low) / 2, X.z], px: (x0 + x1) / 2 * 2 - 1, py: 1 - (y0 + y1) / 2 * 2, t, asp};
 }
 function titleOrbit(now) {
@@ -6711,9 +6711,10 @@ function titleHomeRender(meta) {
 }
 // The last fleet battle's setup once more: its page opens and the fleet sails as soon as its ships are ready, unless the player touches the page first.
 async function titleAgain() {
-  hideTitle(); voy.saves = await Store.list().catch(() => []); voyOpen('setup', 'sortie'); const s = voy.setup, box = $('#voySetup'); let stop = false; const off = () => { stop = true; }; box?.addEventListener('pointerdown', off, {capture: true, once: true}); toast('同じ条件で出撃します。画面に触れると止まります');
-  for (let i = 0; i < 240 && !stop; i++) { await new Promise(r => setTimeout(r, 250)); if (!voy.open || voy.screen !== 'setup' || voy.setup !== s) break; const b = box?.querySelector('[data-voy="start"]'); if (i > 3 && b && !b.disabled && !stop) { box.removeEventListener('pointerdown', off, {capture: true}); b.click(); return; } }
-  box?.removeEventListener('pointerdown', off, {capture: true});
+  hideTitle(); voy.saves = await Store.list().catch(() => []); voyOpen('setup', 'sortie'); const s = voy.setup, box = $('#voySetup'), ON = ['pointerdown', 'keydown', 'change', 'click']; let stop = false, gone = false; const off = e => { if (!e.repeat) stop = true; }, done = () => ON.forEach(k => window.removeEventListener(k, off, true));
+  await new Promise(r => setTimeout(r, 0)); ON.forEach(k => window.addEventListener(k, off, true)); toast('同じ条件で出撃します。画面に触れると止まります');
+  for (let i = 0; i < 240 && !stop; i++) { await new Promise(r => setTimeout(r, 250)); if (!voy.open || voy.screen !== 'setup' || voy.setup !== s) { gone = true; break; } const b = box?.querySelector('[data-voy="start"]'); if (i > 3 && b && !b.disabled && !stop) { done(); b.click(); return; } }
+  done(); if (!gone) toast(stop ? '自動の出撃を止めました' : 'まだ出撃できません。艦隊と条件を確かめてください');
 }
 function titleGoLast(go) {
   if (go === 'draft') { if (ship) { prepareDeferredDraft(); hideTitle(); } } else if (go === 'msn') $('#titleMenu [data-msn="continue"]')?.click(); else if (go.startsWith('camp:')) { camp.page = 'continue'; campTitleAct('load:' + go.slice(5)); }
@@ -6789,7 +6790,7 @@ function titleGalleryRender() {
   const t = $('#title'); let el = $('#titleGallery'); if (titleState.panel !== 'examples') { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement('section'); el.id = 'titleGallery'; el.className = 'gal'; el.setAttribute('aria-label', '作例の艦'); t.appendChild(el);
     el.addEventListener('click', e => { const b = e.target.closest('[data-gal-faction],[data-gal-kind]'); if (!b) return; if (b.dataset.galFaction) galState.faction = b.dataset.galFaction; else galState.kind = b.dataset.galKind; galState.top = 0; titleGalleryRender(); });
-    el.addEventListener('input', e => { if (!('galFind' in e.target.dataset)) return; galState.q = e.target.value; const at = e.target.selectionStart; galState.top = 0; titleGalleryRender(); const n = el.querySelector('[data-gal-find]'); n.focus(); n.setSelectionRange?.(at, at); }); }
+    el.addEventListener('input', e => { if (!('galFind' in e.target.dataset)) return; galState.q = e.target.value; galState.top = 0; const x = document.createElement('div'); x.innerHTML = titleGalleryHTML(); const g = el.querySelector('.gal-grid'); g.innerHTML = x.querySelector('.gal-grid').innerHTML; g.scrollTop = 0;/* the box itself stays: a word may be half typed (kana to kanji) */ }); }
   const rows = [...el.querySelectorAll('.gal-seg')].map(x => x.scrollLeft); el.hidden = false; el.innerHTML = titleGalleryHTML(); const g = el.querySelector('.gal-grid'); g.scrollTop = galState.top; g.addEventListener('scroll', () => { galState.top = g.scrollTop; }, {passive: true}); el.querySelectorAll('.gal-seg').forEach((x, i) => { x.scrollLeft = rows[i] || 0; });
 }
 // Patrol: one ship flown through a system — the design on the board, a saved
@@ -6895,7 +6896,7 @@ function bindTitle() {
   t.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if ('landscape' in d) { landscapeTry(true); return; }
-    if (d.titleMode === 'design' || d.titleMode === 'voyage') landscapeTry(false);
+    if (d.titleMode === 'design' || d.titleMode === 'voyage' || d.title === 'sortie' || d.title === 'examples' || 'titleLast' in d || 'titleAgain' in d) landscapeTry(false);
     if ('titleCredits' in d) { titleState.panel = 'credits'; renderTitle(); return; }
     if ('titleSound' in d) { titleState.panel = 'sound'; renderTitle(); return; }
     if (d.titleLook) { const on = !lookSettings()[d.titleLook];lookSet(d.titleLook, on);e.target.closest('[data-title-look]')?.setAttribute('aria-pressed', String(on));return; }
@@ -16311,6 +16312,7 @@ function voyDefaultFoe(s) {
  return order[0];
 }
 // 2026-12-28 (user「母港」, 出撃準備) How strong the enemy made to match is against the own fleet.
+const voyFoeAim = s => s.foeScale === .7 ? '自軍の7割ほどの推定戦力になるよう' : s.foeScale === 1.4 ? '自軍の1.4倍ほどの推定戦力になるよう' : '自軍とほぼ同じ推定戦力になるよう';
 const VOY_FOE_SCALES = [[.7, '弱い'], [1, '同じ'], [1.4, '強い']];
 // The enemy's order of battle for the chosen navy, allowance and seed (kept while they stay the same).
 function voyFoeOrbat(s) {
@@ -16353,7 +16355,7 @@ function voySector(s) { const k = `${s.region}|${s.seed}`; if (voy.sector?.k !==
 // with its embarked armies runs to megabytes, too much for this browser's storage). JSON exports keep it.
 function voyScenarioOf(s, lean = false) {
  const fleets = [0, 1].map(i => lean && i && s.foeMode !== 'manual' ? null : voySideOb(s, i)), used = new Set(fleets.flatMap(ob => ob ? voyObTgs(ob).map(t => t.formation) : []));
- return R.normalizeScenario({name: s.name, region: s.region, formations: voyFormStore().filter(t => used.has('tpl:' + t.id)), seed: s.seed, seedFixed: s.seedFixed, scale: s.scale, victory: s.victory, costLimit: s.costLimit, siege: voy.msn ? null : s.siege, rocks: voy.msn ? null : s.rocks,
+ return R.normalizeScenario({name: s.name, region: s.region, formations: voyFormStore().filter(t => used.has('tpl:' + t.id)), seed: s.seed, seedFixed: s.seedFixed, scale: s.scale, victory: s.victory, costLimit: s.costLimit, siege: voy.msn ? null : s.siege, rocks: voy.msn ? null : s.rocks, foeScale: s.foeMode === 'match' ? s.foeScale : null,
   sides: [0, 1].map(i => ({faction: i ? s.foe : s.own, control: i ? 'ai' : 'player', strategy: s.ai[i].strategy, air: s.ai[i].air, start: s.start[i], auto: i && s.foeMode !== 'manual' ? s.foeMode : null, fleet: fleets[i], sel: voySideSel(s, i), deploy: s.deploy[i]}))});
 }
 // A loaded scenario fights as saved: its enemy fleet is kept as edited (manual), so the same seed gives the same battle.
@@ -16361,7 +16363,7 @@ function voyApplyScenario(sc, s = voy.setup, keep = true) {
  voyFactionsAdopt(sc.factions, keep);   // FACTION-001 the made factions it uses join this device's
  const [a, b] = sc.sides, has = ob => ob.ctgs.some(c => c.tgs.some(t => t.ships.length));
  Object.assign(s, {name: sc.name, region: sc.region, seed: sc.seed, seedFixed: sc.seedFixed, scale: VOY_SCALES[sc.scale] ? sc.scale : 'standard', victory: {...sc.victory}, costLimit: {...sc.costLimit}, siege: sc.siege ? {...sc.siege} : null, rocks: sc.rocks ? {...sc.rocks} : null, own: a.faction, foe: b.faction,
-  ownOb: a.fleet, sel: {...a.sel}, foeOb: has(b.fleet) || !b.auto ? b.fleet : null, foeSel: {...b.sel}, foeMode: has(b.fleet) || !b.auto ? 'manual' : b.auto, ai: sc.sides.slice(0, 2).map(x => ({strategy: x.strategy, air: x.air})), start: [a.start, b.start], deploy: [{...a.deploy}, {...b.deploy}], side: 0, editing: null});
+  ownOb: a.fleet, sel: {...a.sel}, foeOb: has(b.fleet) || !b.auto ? b.fleet : null, foeSel: {...b.sel}, foeMode: has(b.fleet) || !b.auto ? 'manual' : b.auto, ai: sc.sides.slice(0, 2).map(x => ({strategy: x.strategy, air: x.air})), start: [a.start, b.start], deploy: [{...a.deploy}, {...b.deploy}], side: 0, editing: null, foeScale: sc.foeScale || 1});
  // own formations the scenario uses join this device's (FORM-008 templates travel with it)
  const have = new Set(voyFormStore().map(t => t.id));for (const t of sc.formations || []) if (!have.has(t.id)) voyFormPut(t);
  voy.foeOb = null;voySetupFix(s);voyRetiredAirNotice(voyDropRetiredAir(s.ownOb, s.foeOb))/* 2026-12-20 #163 C */;voyEnsureDesigns(s.ownOb);voyEnsureDesigns(s.foeOb);
@@ -16461,12 +16463,12 @@ function voyRenderSetup() {
  const s = voy.setup, tab = ['faction', 'doctrine'].includes(s.tab) ? s.tab : ['sortie', 'scenario'].includes(s.tab) && !voy.msn ? s.tab : 'orbat', ob = voyEdOb(s), sortie = voySortieShips(s), cap = VOY_SCALES[s.scale], t = voyShipsTotals(sortie);
  // Ships whose design cannot be prepared (a saved design since deleted, say) stay behind.
  const costs = voyCostCheck(s), ready = sortie.some(voyShipDesign) && !voy.pending.size && !voyCraftPricesBlocked(), ok = ready && t.people <= cap.people && t.supply <= cap.supply && sortie.length <= VOY_SHIP_CAP && !costs.some(c => c.over) && (voy.msn || voyFoeTgs(s).some(x => x.ships.some(voyShipDesign)));
- $('#voySetup').innerHTML = `<header class="voy-head"><div><span class="eyebrow">サンドボックス · 任務 · カスタム</span><h2>${tab === 'orbat' ? '艦隊編成' : tab === 'sortie' ? '出撃準備' : tab === 'faction' ? '陣営' : tab === 'doctrine' ? 'ドクトリン' : 'シナリオ'}</h2></div>
+ $('#voySetup').innerHTML = `<header class="voy-head"><div><span class="eyebrow">艦隊戦</span><h2>${tab === 'orbat' ? '艦隊編成' : tab === 'sortie' ? '出撃準備' : tab === 'faction' ? '陣営' : tab === 'doctrine' ? 'ドクトリン' : 'シナリオ'}</h2></div>
  <div class="seg voy-tabs" role="tablist"><button type="button" role="tab" data-voy="tab:orbat" aria-pressed="${tab === 'orbat'}">艦隊編成</button>${voy.msn ? '' : `<button type="button" role="tab" data-voy="tab:sortie" aria-pressed="${tab === 'sortie'}">出撃準備</button><button type="button" role="tab" data-voy="tab:scenario" aria-pressed="${tab === 'scenario'}">シナリオ</button>`}<button type="button" role="tab" data-voy="tab:faction" aria-pressed="${tab === 'faction'}">陣営</button><button type="button" role="tab" data-voy="tab:doctrine" aria-pressed="${tab === 'doctrine'}">ドクトリン</button></div>
  <div class="voy-head-go">${voy.msn && ['faction', 'doctrine'].includes(tab) ? '' : `<button type="button" class="btn ghost" data-voy="back">${voy.home && !voy.msn ? '戻る' : '任務マップへ'}</button><button type="button" class="btn primary" data-voy="start" ${ok ? '' : 'disabled'}>出撃</button>`}</div></header>
  ${voyCraftPriceStatus()?`<p class="note" role="status">${esc(voyCraftPriceStatus())}</p>`:''}
  <div class="voy-setup ${tab}">${tab === 'orbat' ? voyOrbatHTML(s, ob) : tab === 'sortie' ? voySortieHTML(s, voySideOb(s, 0)) : tab === 'faction' ? voyFactionHTML(s) : tab === 'doctrine' ? voyDoctrineHTML() : voyScenarioHTML(s)}</div>`;
- { const go = tab === 'sortie' && $('#voySetup .vq-go'); if (go) go.disabled = !ok; const g = tab === 'orbat' && $('#voySetup .obq-grid'); if (g) g.scrollTop = obq.top; }
+ { const go = tab === 'sortie' && $('#voySetup .vq-go'); if (go) go.disabled = !ok; const g = tab === 'orbat' && $('#voySetup .obq-grid'); if (g) { g.scrollTop = obq.top; g.scrollLeft = obq.left; } }
  if (voy.msn && !['faction', 'doctrine'].includes(tab)) msDecorateEditor();
 }
 // Both sides' costs of what sails, and whether each is over the scenario's limit (when it is on).
@@ -16476,7 +16478,7 @@ function voyCostLine(c) { return `<p class="vs-sub ob-cost"><span>費用 ${voyCo
 function voySideSwitchHTML(s) { return voy.msn ? '' : `<div class="seg ob-sides" role="group" aria-label="編成する側">${[0, 1].map(i => `<button type="button" data-voy="side:${i}" aria-pressed="${voyEdSide(s) === i}">${i ? '敵軍' : '自軍'}<small>${esc(R.FACTIONS[i ? s.foe : s.own].name)}</small></button>`).join('')}</div>`; }
 // 2026-12-28 (user「母港」, 艦隊編成) The fleet by pictures: a press on a ship at the left puts one more into the task group that is lit at the right; a press on one there gives what is done with it. Names, load and the
 // rest are in the rows below (詳しい編成), as before.
-const obq = {tg: null, ship: null, all: false, top: 0, open: null};
+const obq = {tg: null, ship: null, all: false, top: 0, left: 0, open: null};
 function voyOrbQuickHTML(s, ob) {
  const fac = voyEdFac(s), tgs = voyObTgs(ob), now = tgs.find(t => t.id === obq.tg) || tgs.find(t => t.ships.length < TG_MAX) || tgs[0], pool = voyPool().filter(d => obq.all || voyServes(d, fac)).sort((a, b) => (a.info.len >= 5000) - (b.info.len >= 5000) || b.info.len - a.info.len), sh = obq.ship && voyFindShip(obq.ship); if (now) obq.tg = now.id;
  const pic = (d, x) => d?.src === 'example' || exampleOf(x?.src || x?.key || d?.key) ? shipPic(exampleOf(x?.src) ? x.src : exampleOf(x?.key) ? x.key : d.key) : '';
@@ -16486,7 +16488,7 @@ function voyOrbQuickHTML(s, ob) {
 }
 function voyOrbQuickPress(k) {
  const s = voy.setup, ob = voyEdOb(s), i = k.indexOf(':'), a = i < 0 ? k : k.slice(0, i), v = k.slice(i + 1), t = voyObTgs(ob).find(x => x.id === obq.tg);
- if (a === 'all') { obq.all = !obq.all; obq.top = 0; } else if (a === 'tg') { obq.tg = v; obq.ship = null; } else if (a === 'ship') { const f = voyFindShip(v); obq.ship = obq.ship === v ? null : v; if (f) obq.tg = f.t.id; }
+ if (a === 'all') { obq.all = !obq.all; obq.top = obq.left = 0; } else if (a === 'tg') { obq.tg = v; obq.ship = null; } else if (a === 'ship') { const f = voyFindShip(v); obq.ship = obq.ship === v ? null : v; if (f) obq.tg = f.t.id; }
  else if (a === 'add') { if (!t) return; obq.ship = null; toast('準備中…'); voyObAddShip(t, v).catch(e => { console.error(e); toast('艦を準備できません：' + esc(e.message || e)); }); return; }
  voyRenderSetup();
 }
@@ -16495,7 +16497,7 @@ function voyOrbatHTML(s, ob) {
  const head = `<section class="voy-card voy-wide ob-head">${voySideSwitchHTML(s)}<div class="voy-card-head"><h3>${esc(R.FACTIONS[fac].name)}の艦隊</h3><div class="voy-row"><label>陣営<select data-voyset="${side ? 'foe' : 'own'}">${voyFactionOptions(fac)}</select></label><button type="button" class="btn sm ghost" data-voy="facedit:${fac}" title="陣営を作る・編集する">陣営を編集</button>${side && s.foeMode !== 'manual' ? '' : `<button type="button" class="btn sm ghost" data-voy="auto">お任せ編成で作り直す</button><button type="button" class="btn sm" data-voy="ctgadd">合同任務群を追加</button>`}${side && s.foeMode === 'manual' ? '<button type="button" class="btn sm ghost" data-voy="foeauto">自動編成に戻す</button>' : ''}${!side && s.ownOb ? '<button type="button" class="btn sm ghost" data-voy="ownreset" title="シナリオから読み込んだ編成をやめ、この端末に保存された陣営の編成に戻す">端末の編成に戻す</button>' : ''}</div></div>
   <p class="note">複数の任務群をまとめて合同任務群を編成します。1個任務群の上限は${TG_MAX}隻です。${TG_MIN}隻未満でも編成できますが、注意が表示されます。作戦図では任務群か合同任務群ごとにジャンプし、戦術図では任務群ごとに陣形と目標を指示します。艦名は自由に変えられます。${side ? '敵軍も自軍と同じ画面で編成します。' : !s.ownOb ? '編成はこの端末に陣営ごとに保存されます。' : 'いまの編成はシナリオから読み込んだものです。'}陣営と艦の設計は別々に選べます（どの陣営の艦も、保存した自作の設計も配備できます）。各任務群の先頭の艦が旗艦です。</p>
   <p class="vs-sub">${all.length} 隻 · 乗員 ${num(t.people)} 名 · 資材 ${num(Math.round(t.supply))} t</p>${voyCostLine(cost)}${voy.msn ? '' : voyFleetLibHTML(s)}</section>`;
- if (side && s.foeMode !== 'manual') return head + `<section class="voy-card voy-wide"><h3>自動編成</h3><p class="note">敵軍は${s.foeMode === 'same' ? '自軍と同じ編成枠（乗員数・資材）で' : '自軍とほぼ同じ推定戦力になるよう'}自動で編成されます（出撃準備の「敵の戦力」）。手で編成するときは、いまの自動編成を写して編集するか、空の艦隊から始めます。</p>
+ if (side && s.foeMode !== 'manual') return head + `<section class="voy-card voy-wide"><h3>自動編成</h3><p class="note">敵軍は${s.foeMode === 'same' ? '自軍と同じ編成枠（乗員数・資材）で' : voyFoeAim(s)}自動で編成されます（出撃準備の「敵の戦力」）。手で編成するときは、いまの自動編成を写して編集するか、空の艦隊から始めます。</p>
   <div class="voy-row"><button type="button" class="btn sm" data-voy="foemanual">この自動編成を手で編集する</button><button type="button" class="btn sm ghost" data-voy="foeempty">空の艦隊から編成する</button>${voyChallengePick()}</div>
   <ul class="ob-auto">${voyObTgs(ob).map(x => `<li><b>${voyNameHTML(x)}</b><small>${x.ships.length} 隻 · ${x.ships.slice(0, 4).map(sh => esc(voyShort(voyShipDesign(sh)?.name || ''))).join(' · ')}${x.ships.length > 4 ? ' ほか' : ''}</small></li>`).join('')}</ul></section>`;
  return voyOrbQuickHTML(s, ob) + head + `<details class="vq-cond voy-wide" data-obq-open${obq.open ? ' open' : ''}><summary>詳しい編成（艦名・役割・陣形・搭載）</summary><div class="voy-setup orbat">${ob.ctgs.map(c => voyCtgHTML(s, ob, c)).join('') || '<p class="muted">合同任務群がありません。</p>'}</div></details>`;
@@ -16654,12 +16656,12 @@ function voySortieHTML(s, ob) {
  const cap = VOY_SCALES[s.scale], ships = voySortieShips(s), t = voyShipsTotals(ships), foe = voyFoeTgs(s).flatMap(x => x.ships), a = voyShipsStrength(ships), b = voyShipsStrength(foe), r = a > 0 ? b / a : 0, costs = voyCostCheck(s), manual = s.foeMode === 'manual';
  const word = !a ? '' : r > 1.4 ? '敵が優勢' : r > 1.15 ? '敵がやや優勢' : r < .7 ? '自軍が優勢' : r < .87 ? '自軍がやや優勢' : 'ほぼ互角', reg = R.REGIONS[s.region] || R.REGIONS.kuat;
  return voyQuickHTML(s, a, b, foe, word) + `<details class="vq-cond voy-wide" data-vq-cond${voy.cond || costs.some(c => c.over) || ships.length > VOY_SHIP_CAP || t.people > cap.people || t.supply > cap.supply ? ' open' : ''}><summary>詳しい条件</summary><div class="voy-setup sortie"><section class="voy-card"><h3>陣営と戦域</h3>
-   <div class="voy-row"><label>自軍<select data-voyset="own">${voyFactionOptions(s.own)}</select></label><label>敵軍<select data-voyset="foe">${voyFactionOptions(s.foe)}</select></label><label>戦域<select data-voyset="region">${voyRegionOptions(s.region)}</select></label><button type="button" class="btn sm ghost voy-mapbtn" data-voy="map">任務マップで選ぶ</button><label>編成枠<select data-voyset="scale">${Object.entries(VOY_SCALES).map(([k, v]) => `<option value="${k}" ${k === s.scale ? 'selected' : ''}>${v.name}</option>`).join('')}</select></label><label>敵の戦力<select data-voyset="foeMode"><option value="match" ${s.foeMode === 'match' ? 'selected' : ''}>自軍と同等</option><option value="same" ${s.foeMode === 'same' ? 'selected' : ''}>同じ編成枠</option><option value="manual" ${manual ? 'selected' : ''}>手で編成（艦隊編成の敵軍）</option></select></label></div>
+   <div class="voy-row"><label>自軍<select data-voyset="own">${voyFactionOptions(s.own)}</select></label><label>敵軍<select data-voyset="foe">${voyFactionOptions(s.foe)}</select></label><label>戦域<select data-voyset="region">${voyRegionOptions(s.region)}</select></label><button type="button" class="btn sm ghost voy-mapbtn" data-voy="map">任務マップで選ぶ</button><label>編成枠<select data-voyset="scale">${Object.entries(VOY_SCALES).map(([k, v]) => `<option value="${k}" ${k === s.scale ? 'selected' : ''}>${v.name}</option>`).join('')}</select></label><label>敵の戦力<select data-voyset="foeMode"><option value="match" ${s.foeMode === 'match' ? 'selected' : ''}>${s.foeScale === .7 ? '自軍より弱い' : s.foeScale === 1.4 ? '自軍より強い' : '自軍と同等'}</option><option value="same" ${s.foeMode === 'same' ? 'selected' : ''}>同じ編成枠</option><option value="manual" ${manual ? 'selected' : ''}>手で編成（艦隊編成の敵軍）</option></select></label></div>
    ${typeof voySiegeHTML === 'function' ? voySiegeHTML(s) : ''}
    ${typeof voyRocksHTML === 'function' ? voyRocksHTML(s) : ''}
-   <p class="note">${esc(reg.note)}（${esc(reg.routes.map(x => x.name).join('／'))}）。${voyHistHTML(s.region)}航路は主要幹線と、そこから分かれる支線だけ。艦隊は航路に沿ってジャンプし、幹線は速く、支線は遅く進みます。${manual ? '敵（AI）は「艦隊編成」の敵軍で手編成した艦隊です。' : `敵（AI）は${s.foeMode === 'same' ? '同じ編成枠（乗員数・資材）で' : '自軍とほぼ同じ推定戦力になるよう'}編成されます。`}</p>${[...new Set([s.own, s.foe])].map(f => R.DOCTRINE[f] ? `<p class="note"><b>${esc(R.FACTIONS[f].name)}のドクトリン：${esc(R.DOCTRINE[f].name)}</b>。自動交戦の艦はシールドの残る敵にイオン砲を集中し、爆撃機の飛行隊はシールドが落ちた艦だけを攻撃します。</p>` : '').join('')}</section>
+   <p class="note">${esc(reg.note)}（${esc(reg.routes.map(x => x.name).join('／'))}）。${voyHistHTML(s.region)}航路は主要幹線と、そこから分かれる支線だけ。艦隊は航路に沿ってジャンプし、幹線は速く、支線は遅く進みます。${manual ? '敵（AI）は「艦隊編成」の敵軍で手編成した艦隊です。' : `敵（AI）は${s.foeMode === 'same' ? '同じ編成枠（乗員数・資材）で' : voyFoeAim(s)}編成されます。`}</p>${[...new Set([s.own, s.foe])].map(f => R.DOCTRINE[f] ? `<p class="note"><b>${esc(R.FACTIONS[f].name)}のドクトリン：${esc(R.DOCTRINE[f].name)}</b>。自動交戦の艦はシールドの残る敵にイオン砲を集中し、爆撃機の飛行隊はシールドが落ちた艦だけを攻撃します。</p>` : '').join('')}</section>
   <section class="voy-card"><h3>編成枠</h3>
-   <div class="vbal"><span>推定戦力比</span><b>自軍 1 : 敵 ${a ? (r > 0 && r < .01 ? '0.01未満' : r.toFixed(2)) : '—'}</b><small>${esc(word)}（敵は${esc(R.FACTIONS[s.foe].name)}の艦 ${foe.length} 隻）${s.foeMode === 'match' && a && r < .85 ? `。${esc(R.FACTIONS[s.foe].name)}は出せる限りの艦（片軍 ${VOY_SHIP_CAP} 隻まで）でも自軍に届きません` : ''}</small></div>
+   <div class="vbal"><span>推定戦力比</span><b>自軍 1 : 敵 ${a ? (r > 0 && r < .01 ? '0.01未満' : r.toFixed(2)) : '—'}</b><small>${esc(word)}（敵は${esc(R.FACTIONS[s.foe].name)}の艦 ${foe.length} 隻）${s.foeMode === 'match' && a && r < .85 * (s.foeScale || 1) ? `。${esc(R.FACTIONS[s.foe].name)}は出せる限りの艦（片軍 ${VOY_SHIP_CAP} 隻まで）でも自軍に届きません` : ''}</small></div>
    <div class="vbal"><span>費用</span><b>自軍 ${voyCostText(costs[0]||{total:0})} · 敵軍 ${voyCostText(costs[1]||{total:0})}</b><small>${s.costLimit.on && s.costLimit.value > 0 ? `上限 ${fCr(s.costLimit.value)}（シナリオで設定）` : 'コスト上限なし（シナリオで設定できます）'}</small></div>${costs.map((c, i) => c.over ? `<p class="note bad">${i ? '敵軍' : '自軍'}の費用 ${voyCostText(c)} が上限 ${fCr(s.costLimit.value)} を超えています。</p>` : '').join('')}
    ${voyBar('総乗員数（乗組員・操縦士・陸戦隊）', t.people, cap.people)}${voyBar('資材（補給品・予備品）', t.supply, cap.supply, x => num(Math.round(x)) + ' t')}
    <p class="note">編成枠は総乗員数と資材で決まります。1回の出撃は各軍 ${VOY_SHIP_CAP} 隻までです。シナリオにコスト上限を設定した場合は、費用も上限内に収めてください。出撃させる任務群を下で選びます。</p>${ships.some(sh => !voyShipDesign(sh)) ? `<p class="note bad">設計を準備できない艦 ${ships.filter(sh => !voyShipDesign(sh)).length} 隻は出撃しません${voy.pending.size ? '（準備中）' : ''}。</p>` : ''}${ships.length > VOY_SHIP_CAP ? `<p class="note bad">${ships.length} 隻は多すぎます。任務群を減らしてください。</p>` : ''}</section>
@@ -16975,13 +16977,13 @@ function voyVehicleSelect(ri, bi, ci, c, faction) {
 function voyObChanged(render = true) { voyOrbatSave(); voyDraftSave(); if (render) voyRenderSetup(); }
 async function voyObAddShip(t, src) {
  const s = voy.setup, ob = voyEdOb(s), f = voyEdFac(s);if (t.ships.length >= TG_MAX) { toast(`任務群は${TG_MAX}隻までです`); return; }
- const d = voyFactionDesign(await voyPrepare(src), f), used = new Set(voyObShips(ob).map(x => x.name));
+ const d = voyFactionDesign(await voyPrepare(src), f), used = new Set(voyObShips(ob).map(x => x.name));if (t.ships.length >= TG_MAX) { toast(`任務群は${TG_MAX}隻までです`); return; }/* several quick presses may be waiting for their ships */
  t.ships.push({id: voyUid(ob), src: d.base ? d.key : src, key: d.key, name: voyNextName(f, used), ...voyPlannedLoad(d, f),troops:0});voyObChanged();
 }
 function voyBindSetup() {
  const root = $('#voyage');
  root.addEventListener('toggle', e => { const d = e.target.dataset; if (d && 'vqCond' in d) voy.cond = e.target.open; if (d && 'obqOpen' in d) obq.open = e.target.open; }, true);
- root.addEventListener('scroll', e => { if (e.target.classList?.contains('obq-grid')) obq.top = e.target.scrollTop; }, true);
+ root.addEventListener('scroll', e => { if (e.target.classList?.contains('obq-grid')) { obq.top = e.target.scrollTop; obq.left = e.target.scrollLeft; } }, true);
  root.addEventListener('change', async e => {
   const t = e.target, s = voy.setup;if (!s || voy.screen !== 'setup' && !t.closest('#voySheet')) return;
   if (t.dataset.fx != null || t.dataset.fxera || t.dataset.fxcraft != null || t.dataset.fxco != null || t.dataset.fxveh || t.dataset.fxadd) { voyFactionChange(t); return; }

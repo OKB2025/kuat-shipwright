@@ -35,6 +35,17 @@ test('a press on a picture adds to the lit group, a press on a ship opens its or
   c.go('ship:s1'); assert.equal(c.obq.ship, 's1'); assert.equal(c.obq.tg, 'a'); c.go('ship:s1'); assert.equal(c.obq.ship, null);
 });
 
+test('quick presses never fill a task group past its limit', async () => {
+  const src = part('async function voyObAddShip', '\nfunction voyBindSetup'), t = {ships: Array(7).fill({name: 'x'})}, c = vm.createContext({voy: {setup: {}}, TG_MAX: 8, voyEdOb: () => ({}), voyEdFac: () => 'empire', toast() {}, voyPrepare: () => new Promise(r => setTimeout(r, 5)), voyFactionDesign: () => ({key: 'k'}), voyObShips: () => t.ships, voyUid: () => 1, voyNextName: () => 'n', voyPlannedLoad: () => ({}), voyObChanged() {}});
+  vm.runInContext(src + ';this.add=voyObAddShip', c); await Promise.all([1, 2, 3, 4].map(() => c.add(t, 'k'))); assert.equal(t.ships.length, 8);
+});
+
+test('a scenario keeps how strong its enemy is, and an old one means equal', () => {
+  const c = vm.createContext({console, navigator: {language: 'ja'}, window: {}, document: undefined, performance}); for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js']) vm.runInContext(read(f), c, {filename: f});
+  const R = vm.runInContext('Rts', c), n = x => R.normalizeScenario({region: 'kuat', sides: [{}, {}], ...x}); assert.equal(n({foeScale: 1.4}).foeScale, 1.4); assert.equal(n({foeScale: .7}).foeScale, .7); assert.ok(!('foeScale' in n({}))); assert.ok(!('foeScale' in n({foeScale: 1})));
+  assert.match(app, /foeScale: sc\.foeScale \|\| 1\}/);
+});
+
 test('the example pictures are small webp files', () => {
   const dir = path.join(root, 'data/examples'), all = fs.readdirSync(dir).map(k => path.join(dir, k, 'pic.webp')).filter(f => fs.existsSync(f)); assert.ok(all.length > 0);
   for (const f of all) { const b = fs.readFileSync(f); assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12), 'RIFFWEBP', f); assert.ok(b.length < 30000, f); }
