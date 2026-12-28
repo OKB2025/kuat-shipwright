@@ -1,0 +1,36 @@
+'use strict';
+/* 2026-12-28 (user「またターボレーザーで対地軌道爆撃が出来るように」; docs/orbital-bombardment-2026-12-28.md): the ships over a landing fire with the power they are told to, as far as their guns' own bolts go; the harm and the distance kept from one's own men grow by the cube root of it; the landing can be held back while they fire. */
+const {test} = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), context = vm.createContext({console, structuredClone, performance, navigator: {language: 'en-US'}});
+for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js', 'js/lang-en.js', 'js/i18n.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, {filename: f});
+const {C, R, G, D, I} = vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData.designs,I:globalThis.KSI18n})', context), jp = /[぀-ヿ㐀-鿿]/, S = G.SUPPORT, BARGE = R.exampleCraftKeys.walker_landing_craft, plain = v => JSON.parse(JSON.stringify(v));
+const land = {at: (x, y) => [60 * Math.sin(x / 500) * Math.cos(y / 640), null]};
+function battle(yieldAt = 0, {ships = 3, key = 'imperial2', seed = 5, own = true} = {}) {
+ const b = G.createBattle({seed, planet: {kind: 2}, land, sides: [{faction: 'empire', assist: true, role: 'attack', forces: [{kind: 'inf', troops: 144, name: 'A'}, {kind: 'veh', key: 'atat', n: 4, name: 'W'}], lift: {craft: G.liftCraft([[BARGE, 2]])}}, {faction: 'cis', role: 'defend', ai: true, forces: G.garrison('cis', 4)}]});
+ b.support = {side: 0, ships: Array.from({length: ships}, (_, i) => G.supportShip({id: 'S' + i, name: 'S' + i, p: C.referenceSpeedProfile(D[key].p, key)})), busy: 0, strike: 0, cover: 0, craft: {}};G.start(b);if (yieldAt) assert.ok(G.setYield(b, 0, yieldAt));return b;
+}
+const steps = (b, n) => { for (let i = 0; i < n && !b.result; i++) G.step(b, 1); }, left = b => b.units.filter(u => u.side === 1 && u.n > 0), vehicles = b => left(b).filter(u => u.kind !== 'inf').reduce((n, u) => n + u.n, 0), men = b => left(b).filter(u => u.kind === 'inf').reduce((n, u) => n + u.n, 0);
+
+test('a gun gives what its own bolt can: the ship says how many of its guns can fire each power', () => {
+ assert.deepEqual(plain(S.yields.map(y => y.k)), [1, 8, 64]);const q = G.supportShip({id: 'a', name: 'a', p: D.imperial2.p});assert.deepEqual(plain(q.heavy), [q.guns, q.guns, q.guns], 'bolts of 40 TT');
+ const weak = {...D.imperial2.p, modules: D.imperial2.p.modules.map((m, i) => m.k === 'weapon' && !m.pd ? {...m, bolt: S.shotTT * (i % 2 ? 1 : 8)} : m)}, w = G.supportShip({id: 'b', name: 'b', p: weak});assert.ok(w.heavy[0] === w.guns && w.heavy[1] > 0 && w.heavy[1] < w.guns && w.heavy[2] === 0, JSON.stringify(w.heavy));
+});
+test('support is what it was: the same battle, shot by shot', () => {
+ const a = battle(), b = battle();b.support.ships.forEach(q => delete q.heavy);steps(a, 200);steps(b, 200);assert.equal(JSON.stringify(G.summary(a)), JSON.stringify(G.summary(b)));assert.ok(battle().shells === undefined);const c = battle();steps(c, 2);assert.ok(c.shells.length && c.shells.every(s => s.wide === undefined && s.shot === undefined));
+});
+test('the more power the wider the harm: vehicles and gun positions go first, many of the men hold out', () => {
+ const got = [0, 1, 2].map(i => { const b = battle(i), was = [vehicles(b), men(b)];steps(b, 100);return {veh: vehicles(b) / was[0], men: men(b) / was[1], wide: b.shells.find(s => s.ship)?.wide}; });assert.ok(got[0].veh > got[1].veh && got[1].veh >= got[2].veh, JSON.stringify(got));assert.ok(got[2].men > .15, 'ground troops are still needed: ' + JSON.stringify(got));
+});
+test('by themselves the guns keep the farther from their own men the stronger they fire', () => {
+ for (const i of [0, 1, 2]) {
+  const b = battle(i), z = Math.cbrt(S.yields[i].k), q = b.support.ships[0], u = b.units.find(u => u.side === 0 && u.kind === 'inf');Object.assign(u, {landed: true, n: 40, hp: 1, pos: [1500, 1500]});b.shells = [];steps(b, 1);assert.ok(u.n > 0);
+  for (const id of new Set(b.shells.map(s => s.ship))) { const l = b.shells.filter(s => s.ship === id), m = [0, 1].map(k => l.reduce((n, s) => n + s.at[k], 0) / l.length);assert.ok(Math.hypot(m[0] - u.pos[0], m[1] - u.pos[1]) > Math.max(S.safeM, S.safe * q.sigma) * z - 2 * q.sigma, `${i}: ${m}`); }
+ }
+});
+test('the landing can be held back while the guns fire, to a limit, and the battle has as much longer', () => {
+ const b = battle(), at = b.sides[0].hold, limit = b.timeLimit;assert.ok(G.holdLanding(b, 0));assert.equal(b.sides[0].hold, at + S.holdMore);assert.equal(b.timeLimit, limit + S.holdMore);while (G.holdLanding(b, 0));assert.equal(b.sides[0].hold, S.holdMost);assert.ok(G.landNow(b, 0));assert.equal(G.holdLanding(b, 0), false, 'they are on their way');
+ assert.equal(G.setYield(b, 1, 1), false);assert.equal(G.setYield(b, 0, 7), false);b.support = null;assert.equal(G.setYield(b, 0, 1), false);
+});
+test('its texts in English', () => {
+ const t = I?.t || (x => x);for (const s of [...S.yields.map(y => y.name), ...S.yields.map(y => '威力：' + y.name), '艦砲の威力', '砲撃を続ける', '砲撃を続けます。降下を遅らせました', 'これ以上は遅らせられません', '威力：重砲撃。着弾の広さは支援の2倍で、味方の近くには撃ちません', '威力：殲滅。着弾の広さは支援の4倍で、味方の近くには撃ちません', '威力：支援。味方の近くも撃てます']) assert.ok(!jp.test(t(s)), s);
+});
