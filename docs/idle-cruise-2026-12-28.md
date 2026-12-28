@@ -40,4 +40,4 @@
 
 ## 直した古い試験
 
-着いたら止まる前提の試験は、止まる指定（`stay`）か、誰も回らない世界（`w.idleCruise = false`）で同じことを測るようにした：`normal-space-cruise`、`normal-top-speed`、`traffic-control`、`approach-mark`。`map-readiness` は最初の射撃の上限を100秒から150秒に、`craft-friends-and-fuel` は帰艦の上限を300秒から420秒に、`traffic-control` の出現位置の下限を470 kmから460 kmに変えた（理由は各行）。`propulsion-motion` は旋回が主機でなくスラスターの仕事になったことを見る。
+着いたら止まる前提の試験は、止まる指定（`stay`）か、誰も回らない世界（`w.idleCruise = false`）で同じことを測るようにした：`normal-space-cruise`、`normal-top-speed`、`traffic-control`、`approach-mark`。`map-readiness` は最初の射撃の上限を100秒から150秒に、`craft-friends-and-fuel` は帰艦の上限を300秒から420秒に、`traffic-control` の出現位置の下限を470 kmから460 kmに変えた（理由は各行）。`siege` の動きの記録（1秒ごとの指紋）は取り直した。上陸の結果は同じ。`propulsion-motion` は旋回が主機でなくスラスターの仕事になったことを見る。
