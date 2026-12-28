@@ -66,6 +66,11 @@ test('names stand beside the rings, and on the side where no other ship lies',()
  assert.match(css,/\.th-tmark\.ally:not\(\.sq\):not\(\.lf\) :is\(b,s\)\{left:var\(--mk-r,22px\)\}/);assert.match(css,/\.th-tmark\.ally\.lf:not\(\.sq\) :is\(b,s\)\{right:var\(--mk-l,22px\)\}/);
  assert.match(css,/\.th-tmark\.ally:not\(\.sq\) i\{pointer-events:none\}/,'a ring as large as the ship takes no taps meant for another');
 });
+test('the user\'s own scene: four ships close together, the names do not cross over',()=>{
+ const us=scene([ship('インヴィクタ','dreadnaught_vwing',[-28525,17,-9210],.313),ship('フォルティス','dreadnaught_vwing',[-28635,131,-8910],.313),ship('アクィラ','dreadnaught_vwing',[-28456,167,-9558],.313),ship('ウィクトリクス','dreadnaught_vwing',[-28743,-169,-8581],.313),ship('クワット軌道基地','golan_m3185',[-20945,17,-6757],-2.829)]),side=u=>/ nl/.test(K.mark(u).className)?0:/ lf/.test(K.mark(u).className)?-1:1;
+ look([-25488,-1976,-7448],13525,.785,4.347);K.run();assert.equal(side(us[2]),-1,'アクィラ, farthest left');assert.equal(side(us[0]),1,'インヴィクタ, to the right of it');
+ look([-28456,167,-9558],1800,.9,3.9);K.run();assert.equal(side(us[2]),-1);assert.notEqual(side(us[0]),-1,'not over アクィラ');
+});
 test('the campaign\'s folded line stands above the deck\'s panels, whichever is there; open, the hint under it waits; without the deck it is where it was',()=>{
  const src=fn('deckTalk'),c=vm.createContext({});vm.runInContext(`const cls=()=>({s:new Set(),toggle(k,on){on?this.s.add(k):this.s.delete(k);},contains(k){return this.s.has(k);}}),R=(l,t,r,b)=>({left:l,top:t,right:r,bottom:b,width:r-l,height:b-t});
   const panel={'.dk-sel':null,'.dk-cmd':null,'.dk-map':R(62,286,196,392)},talk={hidden:false,classList:cls(),style:{bottom:''},getBoundingClientRect(){const b=402-(parseFloat(this.style.bottom)||33);return R(341,b-36,533,b);}};
