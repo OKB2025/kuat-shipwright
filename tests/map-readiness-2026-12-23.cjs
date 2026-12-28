@@ -23,8 +23,8 @@ function arrive(ours,theirs){
 test('a group left to itself comes out of hyperspace, looks round, and meets a waiting enemy with its shields up',()=>{
  for(const [ours,theirs] of [[['imperial'],['recusant']],[['munificent','recusant'],['venator']]]){
   const {w,g,us,en,full,near}=arrive(ours,theirs),t0=w.time;let first=null,stood=null;
-  while(w.time-t0<150&&first==null){R.tick(w,.25);const t=w.time-t0;if(stood==null&&us.every(u=>!u.warp&&C.len(u.velocity)<1))stood={t,m:Math.hypot(us[0].pos[0],us[0].pos[2])};if(us.concat(en).some(u=>u.firingAt))first=t;}
-  assert.ok(stood&&stood.t<15&&Math.abs(stood.m-R.RULES.arrive)<5e3,`${ours}: it runs in to its stop, 70 km from the middle, and stands there while the sensors look round and the shields rise: ${JSON.stringify(stood)}`);assert.ok(first>40&&first<150/* 2026-12-28 the one that waits goes round its post (docs/idle-cruise-2026-12-28.md): it may be on the far side */,`${ours}: the first shots fall after ${first} s`);
+  while(w.time-t0<150&&first==null){R.tick(w,.25);const t=w.time-t0;if(stood==null&&us.every(u=>!u.warp&&C.len(u.velocity)<.3*u.p.maxSpeed/* 2026-12-28 it stays under way, slowly (docs/steady-approach-2026-12-28.md); it stood */))stood={t,m:Math.hypot(us[0].pos[0],us[0].pos[2])};if(us.concat(en).some(u=>u.firingAt))first=t;}
+  assert.ok(stood&&stood.t<15&&Math.abs(stood.m-R.RULES.arrive)<5e3,`${ours}: it runs in to its stop, 70 km from the middle, and goes on slowly while the sensors look round and the shields rise: ${JSON.stringify(stood)}`);assert.ok(first>40&&first<150/* 2026-12-28 the one that waits goes round its post (docs/idle-cruise-2026-12-28.md): it may be on the far side */,`${ours}: the first shots fall after ${first} s`);
   assert.ok(near()>12e3,`at ${(near()/1000).toFixed(1)} km`);for(const u of us.concat(en))assert.ok(full(u)>.9,`${u.p.name}: ${(100*full(u)).toFixed(0)}% shield at the first shots`);
  }
 });
