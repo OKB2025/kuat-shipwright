@@ -17503,11 +17503,11 @@ function sideThrustAccel(u){
  const fed=u.p.grid?.attitude>0?attitudeFed(u):clamp(powerFactor(u,'engine'),0,1);return L*w/(6*clamp(STEER.tau*Math.sqrt(L/1600),STEER.least,STEER.most))*fed;
 }
 // The way to starboard to ask for with `metres` to go there (either sign): what it can still take off in time with .7 of that thrust.
-function sideWay(u,metres){const a=sideThrustAccel(u);return Math.sign(metres)*Math.sqrt(2*.7*a*Math.abs(metres));}
+function sideWay(u,metres,dt=0,share=1){const a=sideThrustAccel(u)*share,v=Math.sqrt(2*.7*a*Math.abs(metres));return Math.sign(metres)*(dt>0?Math.min(v,Math.abs(metres)/dt)/* it stands on its mark */:v);}
 // One step of that way: v m/s to starboard, `want` what is asked for. It is kept apart from the ship's way ahead, which the inertia control draws to the bow (integratePropulsionMotionPlain): this one lies across the bow, wherever it points,
-// and the thrusters take it off again as soon as nothing is asked. {v, gone: metres to starboard, use: the share of the thrust}.
-function sideStep(u,v,want,dt){
- const a=sideThrustAccel(u),kept=(v||0)*propulsionDragFactors(u,dt,[v||0,0,0]).decay,dv=clamp(want-kept,-a*dt,a*dt),now=kept+dv;return {v:now,gone:((v||0)+now)*dt/2,use:a>0&&dt>0?Math.abs(dv)/(a*dt):0};
+// and the thrusters take it off again as soon as nothing is asked. share: what of them the turn leaves, and what of the pushed mass is the ship's own. {v, gone: metres to starboard, use: the share of the whole thrust}.
+function sideStep(u,v,want,dt,share=1){
+ const a=sideThrustAccel(u)*clamp(share,0,1),kept=(v||0)*propulsionDragFactors(u,dt,[v||0,0,0]).decay,dv=clamp(want-kept,-a*dt,a*dt),now=kept+dv;return {v:now,gone:((v||0)+now)*dt/2,use:a>0&&dt>0?Math.abs(dv)/(a*dt)*clamp(share,0,1):0};
 }
 // What is left of it in the way a ship has: a blow or a beam may have taken it.
 function sideLeft(u,velocity,starboard){const have=dot(velocity,starboard),s=u?.sideV||0;return s*have>0?Math.sign(s)*Math.min(Math.abs(s),Math.abs(have)):0;}
@@ -30318,7 +30318,7 @@ function tractorTick(w, u, dt) {
 //  lethal / front: an even fight of 40 a side loses about one man every 2.5 s each — a company held in a corridor
 //  is spent in a few minutes; zoneSec: a compartment taken in 4 min at even odds, 1 min at 2 : 1;
 //  quality: stormtroopers 1, clone troopers 1.15, Rebel troopers 0.9, B1 battle droids 0.55, ship's crew 0.5.
-const BOARD = {alongside: 300/* ★ m: how near beside its target a boarding ship comes before its beam takes hold (2026-11-19) */, shieldMax: .25, recover: .4, projHold: 3e5, breakSec: 20, reel: 150, gap: 40, lane: 150/* ★ m: how far outside the beam's reach a ship lies parallel before it comes in sideways, 2026-12-28 */, settle: 40/* ★ m/s */, parallel: .09/* ★ rad: 5° */, dockSec: 45, cross: 6, tubeLen: 250, tubesMax: 6, craftTrip: 60,
+const BOARD = {alongside: 300/* ★ m: how near beside its target a boarding ship comes before its beam takes hold (2026-11-19) */, shieldMax: .25, recover: .4, projHold: 3e5, breakSec: 20, reel: 150, gap: 40, lane: 150/* ★ m: how far outside the beam's reach a ship lies parallel before it comes in sideways, 2026-12-28 */, near: 1200/* ★ m: from here it closes slowly, turning parallel */, close: 60/* ★ m/s, the most it closes at there */, settle: 40/* ★ m/s */, parallel: .09/* ★ rad: 5° */, patience: 180/* ★ s: longer than that it does not try to lie parallel to a ship that still moves by itself */, dockSec: 45, cross: 6, tubeLen: 250, tubesMax: 6, craftTrip: 60,
  front: 40, corridorLen: 200, lethal: .01, zoneSec: 240, home: 1.5, bridgeK: 1.5, crewArm: .3, crewQ: .5, droidArm: .6, droidQ: .35, wake: 25,
  q: {empire: 1, republic: 1.15, rebel: .9, cis: .55}, surrender: .3, repulse: .3, shutdown: 20, crewParty: .05, prize: .5,
  wreck: ['reactor', 'engine', 'shield', 'hyper', 'bridge', 'hangar', 'fire', 'battery'], aiOdds: 2, aiMin: 144, aiStrain: .8, holdResult: 900};
@@ -30689,16 +30689,30 @@ function backingFor(w, u, us, pl, o, dest, steer, near) {
  const foes = [];for (const x of us) if (x.side !== u.side && !x.warp && !x.out && !x.dead && !C.craftUnit(x) && known(w, u.side, x, 2) && seenFighting(w, u.side, x)) { const p = seenAt(w, u.side, x);if (p) foes.push({p: x.p, pos: p}); }
  return C.backingYaw(u, foes, way, steer ? 5 : u.astern ? 0 : near);
 }
-// 2026-12-28 (user「スラスターによる横移動もできるようにしたら拿捕がやりやすいのでは？」, docs/side-thrust-2026-12-28.md) How a ship comes alongside the one it is to board. It makes for a lane beside it, out of the beam's reach (round its end, when it comes from ahead or astern, not across it),
-// stops there, turns parallel, whichever way is the shorter, and comes in sideways on its manoeuvring thrusters. It used to run bow first at a point beside the target: an Imperial II passed 0 to 30 m from a stopped ship at 50 to 350 m/s, and from the quarters it ran into it and destroyed it.
+// 2026-12-28 (user「スラスターによる横移動もできるようにしたら拿捕がやりやすいのでは？」, docs/side-thrust-2026-12-28.md) How a ship comes alongside the one it is to board: bow first to a place beside it where its whole length has room to turn (round its end, when it comes from
+// ahead or astern, not across it); there, slowly, on its main engines while it turns parallel, whichever way is the shorter; and the last of it sideways on its manoeuvring thrusters. It used to run bow first at a point beside the target: an Imperial II passed 0 to 30 m from
+// a stopped ship at 50 to 350 m/s, and from the quarters it ran into it and destroyed it. Nothing is kept from tick to tick but the side, the last leg and where the target was: moved, turned or handed over meanwhile, a ship begins again from where it is.
+// {dest, steer: the way to have, head, whole: steer as it is, not along the bow, slide: m to starboard, tv: the target's own way}. null: the target turns or runs under its own power, so there is nothing to lie parallel to; it is closed as before.
 function boardApproach(w, u, t, acc0, dt) {
- const tr = u.tractor, f = [Math.cos(t.yaw || 0), 0, Math.sin(t.yaw || 0)], n = [-f[2], 0, f[0]], r = sub(u.pos, t.pos), base = boardHW(u) + boardHW(t) + BOARD.gap, lane = base + BOARD.alongside + BOARD.lane;
- const side = tr.beside ||= C.dot(r, n) < 0 ? -1 : 1, ab = C.dot(r, n) * side, al = C.dot(r, f), ends = (u.p.len + t.p.len) * .5 + BOARD.lane, round = Math.abs(al) > ends && ab < lane * .9, v = u.velocity || [0, 0, 0], rv = sub(v, t.velocity || [0, 0, 0]);
- const mark = add(t.pos, add(scale(n, side * lane), scale(f, round ? Math.sign(al) * ends : 0))), d = sub(mark, u.pos), l = len(d);
- if (!tr.abeam && !round && l < BOARD.lane && len(rv) < BOARD.settle) { tr.abeam = true;tr.lay = Math.cos((u.yaw || 0) - (t.yaw || 0)) >= 0 ? 0 : Math.PI; }
- if (!tr.abeam) { const left = l + (round ? ends : 0), yaw = Math.atan2(d[2], d[0]), sp = Math.min(Math.max(0, u.p.maxSpeed || 0), C.arrivalSpeed(u, acc0, left, 2, dt), C.approachTurnSpeed(l, angle(yaw - u.yaw), C.steerRate(u))/* no faster than it can come round to it: it went on into the target */);return {dest: mark, steer: add(scale(norm(d), sp), t.velocity || [0, 0, 0]), head: yaw, slide: null}; }
- const yaw = angle((t.yaw || 0) + tr.lay), err = Math.abs(angle(yaw - u.yaw)), in_ = err < BOARD.parallel, goal = add(t.pos, scale(n, side * (in_ ? base + BOARD.alongside * .5 : lane))), g = sub(goal, u.pos), b = [Math.cos(u.yaw), 0, Math.sin(u.yaw)], along = C.dot(g, b), sp = err < .5 ? Math.sign(along) * C.arrivalSpeed(u, acc0, Math.abs(along), 2, dt) : 0;
- return {dest: [goal[0], t.pos[1], goal[2]], steer: add([b[0] * sp, clamp((t.pos[1] - u.pos[1]) / 10, -60, 60), b[2] * sp], t.velocity || [0, 0, 0]), head: yaw, slide: C.dot(g, [-b[2], 0, b[0]]), astern: along < 0};
+ const tr = u.tractor, was = tr.seen, tv = was && was.t < w.time ? scale(sub(t.pos, was.p), 1 / (w.time - was.t)) : t.out && !t.fall ? [0, 0, 0] : (t.velocity || [0, 0, 0]).slice()/* what it really does: one out of action stands with the way it had still written in it */, spin = was && was.t < w.time ? Math.abs(angle((t.yaw || 0) - was.y)) / (w.time - was.t) : 0;
+ tr.seen = {t: w.time, p: t.pos.slice(), y: t.yaw || 0};tr.since ??= w.time;
+ if (!t.out && !boardHelpless(t) && (spin > .3 * C.steerRate(u) || w.time - tr.since > BOARD.patience)) { delete tr.last;return null; }
+ const f = [Math.cos(t.yaw || 0), 0, Math.sin(t.yaw || 0)], n = [-f[2], 0, f[0]], r = sub(u.pos, t.pos), hu = C.hullHalf(u.p), hw = boardHW(t), base = boardHW(u) + hw + BOARD.gap, out = base + BOARD.alongside + BOARD.lane, b = [Math.cos(u.yaw), 0, Math.sin(u.yaw)];
+ if (!tr.beside || Math.abs(C.dot(r, n)) > base) tr.beside = C.dot(r, n) < 0 ? -1 : 1;
+ const side = tr.beside, ab = C.dot(r, n) * side, al = C.dot(r, f), ends = (u.p.len + t.p.len) * .5 + BOARD.lane, wide = Math.max(out, hyp(hu[0], hu[2]) + hw + BOARD.gap + BOARD.lane), round = Math.abs(al) > ends && ab < wide * .9;
+ const lay = Math.cos((u.yaw || 0) - (t.yaw || 0)) >= 0 ? 0 : Math.PI, yaw = angle((t.yaw || 0) + lay), err = angle(yaw - u.yaw), up = clamp((t.pos[1] - u.pos[1]) / 10, -60, 60), rv = sub(u.velocity || [0, 0, 0], tv);
+ // the last leg, sideways: given up when it no longer lies as it did
+ if (tr.last && (ab > out + 2 * BOARD.lane || ab < base * .5 || Math.abs(al) > 2 * BOARD.lane || Math.abs(err) > .3)) delete tr.last;
+ if (!tr.last && Math.abs(err) < BOARD.parallel && ab < out + BOARD.lane * .5 && ab > 0 && Math.abs(al) < BOARD.lane && hyp(rv[0], rv[2]) < BOARD.settle) tr.last = true;
+ if (tr.last) { const g = sub(add(t.pos, scale(n, side * (base + BOARD.alongside * .5))), u.pos), along = C.dot(g, b), sp = Math.sign(along) * Math.min(C.arrivalSpeed(u, acc0, Math.abs(along), 2, dt), BOARD.close), steer = [b[0] * sp + tv[0], up + tv[1], b[2] * sp + tv[2]];
+  return {dest: add(u.pos, g), steer, whole: true, head: yaw, slide: C.dot(g, [-b[2], 0, b[0]]), tv}; }
+ // beside it: as near as the hull, lying as it does now, has room
+ const near = Math.max(out, Math.abs(Math.sin(err)) * hu[0] + Math.abs(Math.cos(err)) * hu[2] + hw + BOARD.gap + BOARD.lane), mark = lane => add(t.pos, add(scale(n, side * lane), scale(f, round ? Math.sign(al) * ends : 0))), far = sub(mark(wide), u.pos), l = hyp(far[0], far[2]);
+ if (!round && l < BOARD.near) { const g = sub(mark(near), u.pos), d = hyp(g[0], g[2]), sp = Math.min(C.arrivalSpeed(u, acc0, d, 2, dt), BOARD.close, d / 4);
+  return {dest: add(u.pos, g), steer: add([d > 1 ? g[0] / d * sp : 0, up, d > 1 ? g[2] / d * sp : 0], tv), whole: true, head: yaw, slide: null, tv}; }
+ const left = Math.max(0, l - (round ? 0 : BOARD.near * .5)) + (round ? ends : 0), way = [far[0] / l, 0, far[2] / l], full = add(scale(way, Math.min(Math.max(0, u.p.maxSpeed || 0), BOARD.close + C.arrivalSpeed(u, acc0, left, 2, dt))), tv), head = hyp(full[0], full[2]) > 5 ? Math.atan2(full[2], full[0]) : Math.atan2(way[2], way[0]);
+ const sp = Math.min(hyp(full[0], full[2]), C.approachTurnSpeed(l, angle(head - u.yaw), C.steerRate(u))/* no faster than it can come round to it: it went on into the target */);
+ return {dest: add(u.pos, far), steer: [Math.cos(head) * sp, up + tv[1], Math.sin(head) * sp], head, slide: null, tv};
 }
 function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
  const field = rocksOf(w, sys);
@@ -30731,7 +30745,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
   // (turnRateAt: acc / speed) as well as by the hull's own rate, and each radian turned takes TURN_BLEED of the kinetic energy, the thrust that
   // holds the turn not being there to win the speed back (below).
   const {acc0,acc,turn}=C.propulsionMotion(u,load),fed=C.shipTurnFed(u)/* 2026-12-28 */,wasRate=u.yawRate||0,turnRate=Math.min(C.steerRate(u)*(fed??turn),C.turnRateAt(fed!=null?C.turnAccelCan(u,acc,acc0):acc,len(u.velocity||[0,0,0]))),yaw0=u.yaw;u.yawRate=0;
-  let dest = null, head = null, speedCap = u.p.maxSpeed, near = 2000, attack = false, steer = null, ramming = null, charge = false, passing = false, runTo = 0, runSpeed = null, fleeDir = null, crossFloors = null, slide = null/* m to starboard to go by the manoeuvring thrusters */, slideTo = false;
+  let dest = null, head = null, speedCap = u.p.maxSpeed, near = 2000, attack = false, steer = null, ramming = null, charge = false, passing = false, runTo = 0, runSpeed = null, fleeDir = null, crossFloors = null, slide = null/* m to starboard to go by the manoeuvring thrusters */, whole = null/* boardApproach */;
   // v24 the engines' share of the reactor, smoothed (a task force paces itself on what its ships can keep up)
   // 2026-12-23: what the engines gave of what was asked of them. It took the throttle in use for what the engines can sustain: a group closing in
   // at .9 of its pace needed .8 of the throttle, was then given .8 of the pace, needed less, and so on, and one that had stood still never set out.
@@ -30787,7 +30801,9 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
     if (n) { const away = norm([u.pos[0] - cx / n, 0, u.pos[2] - cz / n]); dest = add(u.pos, scale(away, 30000)); head = Math.atan2(away[2], away[0]); } }
   } else if (u.tractor && !u.tractor.lock && byId.get(u.tractor.target)) {
    const t = byId.get(u.tractor.target), d = sub(u.pos, t.pos), l = len(d) || 1;
-   if (u.tractor.mode === 'capture') { const q = boardApproach(w, u, t, acc0, dt);dest = q.dest;steer = q.steer;head = q.head;slide = q.slide;slideTo = q.astern;attack = false;near = 0;speedCap = Math.max(0, u.p.maxSpeed || 0); }/* v30 a boarding ship comes right beside its target, parallel to it; 2026-12-28 parallel first, then sideways */
+   if (u.tractor.mode === 'capture') { const q = boardApproach(w, u, t, acc0, dt);attack = false;speedCap = Math.max(0, u.p.maxSpeed || 0);
+    if (q) { dest = q.dest;steer = q.steer;head = q.head;slide = q.slide;whole = q;near = 0; }
+    else { const n = [-Math.sin(t.yaw || 0), 0, Math.cos(t.yaw || 0)], sd = C.dot(d, n) < 0 ? -1 : 1;dest = add(t.pos, scale(n, sd * (boardHW(u) + boardHW(t) + BOARD.gap + BOARD.alongside * .5)));near = 150;head = len(sub(dest, u.pos)) < 150 ? (t.yaw || 0) : null; } }/* v30 a boarding ship comes right beside its target, parallel to it; 2026-12-28 parallel first, then sideways */
    else { dest = add(t.pos, scale(d, tractorReach(u, t) * .55 / l));attack = true; }
   } else if (!peace && dutyFlees(w, u) && !['move', 'dock', 'course'].includes(effectiveOrder(u, w).type) && (fleeDir = C.fleetFleeDir(u, us.filter(x => x.side !== u.side && !x.warp && !C.craftUnit(x) && known(w, u.side, x, 2)/* X-4 only the enemies its side has found (as bestTarget) */ && seenFighting(w, u.side, x)).map(x => asSeen(w, u.side, x))))) {
    // 2026-12-03 user「輸送艦としての艦は全力で逃げる形で」: a transport (C.transportUnit) leaves its station and runs straight away from the enemy
@@ -30856,13 +30872,13 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
   if (field && (dest || steer) && !charge) { const q = rockRoute(field, u, dest, steer, C.stowedAccelNow(u, acc, acc0), w.time); if (q) { dest = q.dest; steer = q.steer; if (q.yaw != null && !swAim && !u.jump/* the bow is on a target, or on its jump */) head = q.yaw; } }
   // 2026-12-28 (user「逆噴射の後退ができるようにして」) Away from an enemy in gun range it goes astern, its bow to him.
   const pb = plan.get(u.id), back = !peace && dest && !passing && !charge && !fleeDir && !u.jump && !u.tractor ? backingFor(w, u, us, pb, effectiveOrder(u, w), dest, steer, near) : null, bowSign = back != null ? -1 : 1;if (back != null && !swAim/* a beam at the helm keeps the bow on its target, and it backs all the same */) head = back;
-  if (back != null) { u.astern = true;u.backedTo = [dest[0], dest[2]]; } else if (slideTo) u.astern = true; else if (u.astern) { const v = u.velocity || [0, 0, 0];if (!(v[0] * Math.cos(u.yaw) + v[2] * Math.sin(u.yaw) < -1)) delete u.astern; }/* its way astern lasts until it is taken off */
+  if (back != null) { u.astern = true;u.backedTo = [dest[0], dest[2]]; } else if (whole?.whole) { u.astern = steer[0] * Math.cos(u.yaw) + steer[2] * Math.sin(u.yaw) < 0;if (!u.astern) delete u.astern; } else if (u.astern) { const v = u.velocity || [0, 0, 0];if (!(v[0] * Math.cos(u.yaw) + v[2] * Math.sin(u.yaw) < -1)) delete u.astern; }/* its way astern lasts until it is taken off */
   let want = [0, 0, 0], turned = 0, turnNeed = 0;
   // A ship blocked from its target by one of its own climbs or dives off the line of fire.
   if (dest && !passing && !charge/* 2026-12-03 (physics review) not on a pass or a run in to ram: the fleet battle has no such step, and it would aim 900 m over the hull */ && u.dodge && w.time < u.dodge.until) dest = [dest[0], clamp(dest[1] + u.dodge.dy, -15000, 15000), dest[2]];
   if (dest && steer && !(u.dodge && w.time < u.dodge.until)) {
    const err = angle(head - u.yaw), dy = C.steerStep(u, err, turnRate, dt, wasRate);turnNeed=Math.abs(err)/Math.max(1e-9,C.steerRate(u)*dt);u.yaw += dy;turned = dy;u.broadside = false;
-   const hs = C.stowedTurnSpeed(u, hyp(steer[0], steer[2]) * Math.max(.08, Math.cos(err)), Math.max(.08, Math.cos(err)), Math.cos(err), charge || passing || !!u.jump/* reviews 2026-12-06: as in the other branches; a ship running up to its jump keeps its way (v27) */);want = [Math.cos(u.yaw) * hs * bowSign, steer[1], Math.sin(u.yaw) * hs * bowSign];if (slide != null) want = steer.slice();/* 2026-12-28 alongside: with the other's own way too */
+   const hs = C.stowedTurnSpeed(u, hyp(steer[0], steer[2]) * Math.max(.08, Math.cos(err)), Math.max(.08, Math.cos(err)), Math.cos(err), charge || passing || !!u.jump/* reviews 2026-12-06: as in the other branches; a ship running up to its jump keeps its way (v27) */);want = [Math.cos(u.yaw) * hs * bowSign, steer[1], Math.sin(u.yaw) * hs * bowSign];if (whole?.whole) want = steer.slice();/* 2026-12-28 beside the ship it boards, with that ship's own way */
   } else if (dest) {
    const delta = sub(dest, u.pos), d = len(delta), yaw = head ?? Math.atan2(delta[2], delta[0]), err = angle(yaw - u.yaw), dy = C.steerStep(u, err, turnRate, dt, wasRate);turnNeed=Math.abs(err)/Math.max(1e-9,C.steerRate(u)*dt);u.yaw += dy;turned = dy;u.broadside = head != null && attack && back == null;
    // The bow can lead a turn; changing the velocity still spends the actual thrust budget below.
@@ -30884,7 +30900,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
   u.turnK = clamp(turned / Math.max(1e-6, (u.p.turnRate||0) * C.craftTurnSupport(u) * dt), -1, 1);
   const accM=C.stowedAccelNow(u,acc,acc0);let accLeft=accM,v0=u.velocity||[0,0,0],hold=0;{const dyA=Math.abs(angle(u.yaw-yaw0));if(dyA>0){const side=len(v0)*dyA/dt;if(fed!=null)hold=side;accLeft=Math.sqrt(Math.max(0,accM*accM-side*side));v0=scale(v0,Math.exp(-.5*(C.TURN_BLEED.energy)*dyA));}}
   // 2026-12-28 sideways by the manoeuvring thrusters alone (C.sideStep): the main engines have no part in it, nor it in their way
-  const starboard=[-Math.sin(u.yaw),0,Math.cos(u.yaw)],had=C.sideLeft(u,v0,starboard),side=slide!=null||had?C.sideStep(u,had,slide!=null?C.sideWay(u,slide):0,dt):null,v1=had?sub(v0,scale(starboard,had)):v0;if(side&&Math.abs(side.v)>.05)u.sideV=side.v;else if(u.sideV)delete u.sideV;
+  const starboard=[-Math.sin(u.yaw),0,Math.cos(u.yaw)],spare=1-clamp(turnNeed,0,1),had=C.sideLeft(u,slide!=null?sub(v0,whole.tv)/* against the ship it lies beside */:v0,starboard),side=slide!=null||had?C.sideStep(u,had,slide!=null?C.sideWay(u,slide,dt,spare):0,dt,spare*load):null,v1=had?sub(v0,scale(starboard,had)):v0;if(side&&Math.abs(side.v)>.05)u.sideV=side.v;else if(u.sideV)delete u.sideV;
   const required=C.propulsionTargetAcceleration(u,v1,want,dt),need=len(required),applied=scale(required,Math.min(1,accLeft/Math.max(1e-12,need))),motion=C.integratePropulsionMotion(u,v1,applied,dt);if(side){motion.velocity=add(motion.velocity,scale(starboard,side.v));motion.displacement=add(motion.displacement,scale(starboard,side.gone));}u._accUsed=len(applied);u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);
   u.maneuver = acc0 > 0 ? clamp(Math.max(C.stowedOrderThrottle(u,hyp(need,hold),acc0),fed!=null?0:turnNeed), 0, 1) : 0;u.turnUse=clamp(turnNeed+(side?.use||0),0,1);
  }
