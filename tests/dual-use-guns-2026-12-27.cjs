@@ -58,7 +58,7 @@ test('aircraft shot down on their way in drop nothing, and the fighters\' passes
 test('the same seed is the same battle', () => { const one = () => { const b = clash('cis', 'republic', {beam: 'one', flak: 'some'});G.start(b);while (!b.result && b.time < 1200) G.step(b, 1);return JSON.stringify(G.summary(b)); };assert.equal(one(), one()); });
 
 // user「どの程度の陣地なのかによるのでは？ 陣地を防衛してる部隊に軍団砲兵が含まれてれば居るはず」
-const corpsAt = (a, d, air, land = FLAT, seed = 15) => G.createBattle(G.clashConfig(a, d, {seed, kind: 2, land, mission: 'assault', air: {post: 'corps', ...air}}));
+const corpsAt = (a, d, air, land = FLAT, seed = 15, more = {}) => G.createBattle(G.clashConfig(a, d, {seed, kind: 2, land, mission: 'assault', air: {post: 'corps', ...air}, ...more}));
 test('what defends the sky goes by who holds the place: nothing of the higher formations up to a regiment, the division\'s positions, and the corps\' heavy guns only where a corps is', () => {
  const of = (d, air) => { const c = G.clashConfig('republic', d, {seed: 3, mission: 'assault', air}).sides[1];return JSON.parse(JSON.stringify([c.forces.filter(q => q.key === 'flak').length, (c.rear || []).map(q => [q.key, q.n]).flat()])); };
  assert.deepEqual(of('empire', {post: 'regiment', flak: 'full'}), [0, []]);assert.deepEqual(of('empire', {post: 'division', flak: 'full'}), [3, []]);assert.deepEqual(of('empire', {flak: 'full'}), [3, []]);
@@ -77,7 +77,7 @@ test('it sees what flies over the field where the land leaves the way free, and 
 });
 
 test('it fires at the craft, and the aircraft go for it once nothing against them is left on the field', () => {
- let fired = 0, hit = 0;for (const seed of [3, 7, 11]) { const b = corpsAt('republic', 'empire', {flak: 'none'}, FLAT, seed), u = b.rear[0], hp = u.hp;b.units = b.units.filter(q => q.side === 0 || q.kind !== 'veh');G.start(b);
+ let fired = 0, hit = 0;for (const seed of [3, 7, 11]) { const b = corpsAt('republic', 'empire', {flak: 'none'}, FLAT, seed, {armies: [null, 'empire']}/* 2026-12-28 the walkers' battalion: the Army's squads count on their carriers, so without its vehicles it is beaten at once (docs/imperial-squads-2026-12-28.md) */), u = b.rear[0], hp = u.hp;b.units = b.units.filter(q => q.side === 0 || q.kind !== 'veh');G.start(b);
   G.step(b, 2);assert.equal(b.airs[0].rear, u.id);while (!b.result && b.time < 700) { G.step(b, 1);if (b.fx.some(f => f.u === u.id && f.t === b.time)) fired++; }if (!(u.n > 0) || u.hp < hp) hit++; }
  assert.ok(fired > 0, 'it fires');assert.ok(hit > 0, 'and it is hit');
  const b = corpsAt('republic', 'empire', {flak: 'full'});G.start(b);G.step(b, 2);assert.ok(b.airs.length && !b.airs[0].rear);
