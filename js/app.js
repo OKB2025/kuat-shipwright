@@ -2664,8 +2664,9 @@ function loop(now=performance.now()) {
       if(typeof motionTick==='function')motionTick(now);
       if (dirty.draw || (renderHealth.mode==='webgl' && now-renderHealth.lastFrame>1500)) {
         if(meshStore.glow&&view.glowKey!==(ship.engineGlow||'')){view.glowKey=ship.engineGlow||'';view.setGlow(meshStore.glow,C.engineGlowRGB(ship.engineGlow));}
-        dirty.draw=false;/* the picture itself may ask for the next one (districts still to be made) */let drawn=false;try{drawn=view.draw({mode: st.view, clip: null, paint:ship.paint,lights:C.hullLights(ship),engineGlow:ship.engineGlow,hullLength:ship.hull.L,reference:ship.reference, hidden: liveHidden(), meshScale: liveScale(),districts:meshStore.districts||null,districtsHold:!!meshStore.districts&&!!liveScale(),...(typeof motionDraw==='function'?motionDraw():null)});}finally{if(drawn===false)dirty.draw=true;}
+        dirty.draw=false;/* the picture itself may ask for the next one (districts still to be made) */let drawn=false;if(dshelf.next)dsThumbStep();/* 2026-12-28 the shelf's picture, under this one */try{drawn=view.draw({mode: st.view, clip: null, paint:ship.paint,lights:C.hullLights(ship),engineGlow:ship.engineGlow,hullLength:ship.hull.L,reference:ship.reference, hidden: liveHidden(), meshScale: liveScale(),districts:meshStore.districts||null,districtsHold:!!meshStore.districts&&!!liveScale(),...(typeof motionDraw==='function'?motionDraw():null)});}finally{if(drawn===false)dirty.draw=true;}
         if(drawn!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
+        dsGizmo();/* 2026-12-28 */
       }
     } catch (e) { renderingFailed(e); }
   }
@@ -3310,7 +3311,7 @@ function designTouchPreviewCurrent(){
 function designTouchPlacementTap(t,px,py,pointerType){
  designUI.lastPointer=pointerType||'mouse';
  const hit=pick(px,py,tapWant(t));
- if(!pointerType||pointerType==='mouse'){designUI.touchPreview=null;return hit;}
+ if(!pointerType||pointerType==='mouse'||designUI.quick/* 2026-12-28 a picture picked from the shelf goes on at the first tap */){designUI.touchPreview=null;return hit;}
  const q=designTouchPreviewCurrent();
  if(q&&q.tool===t){
   // The preview's 3D point is projected again, so the confirming tap goes where the ghost is drawn now,
@@ -4628,7 +4629,7 @@ function closeSheet() { $('#sheet').hidden = true; $('#sheetBg').hidden = true; 
 let itemDrag = null, itemDragTouch = 0;
 function dragItemStart(px, py) {
   itemDrag = null;
-  if(designUIInspectMode())return false;
+  if(designUIInspectMode()&&!(typeof dsDrags==='function'&&dsDrags())/* 2026-12-28 the part whose editor the shelf shows */)return false;
   if (fleet.mode !== 'design' || !view || !ship?._geoProxy || !st.sel) return false;
   const t = tool(); if (t !== 'select' && t !== 'adjust' && t !== 'edit') return false;
   const it = selItem(), list = st.sel.list; if (!it || (list !== 'parts' && list !== 'fits') || !designEntityEditable(list,it)) return false;
@@ -5392,12 +5393,12 @@ function bind() {
     const rd = new FileReader(); rd.onload = () => importText(String(rd.result)); rd.readAsText(f); e.target.value = '';
   });
   window.addEventListener('keydown', e => {
-    if(fleet.mode!=='design'||trial.on)return;
+    if(fleet.mode!=='design'||trial.on)return;if(e.key==='Escape'&&e.defaultPrevented&&document.body.classList.contains('ds-on'))return;/* 2026-12-28 the shelf has taken it */
     const mod = e.ctrlKey || e.metaKey;
     if (shot.on && (e.key === 'Escape' || e.code === 'KeyH')) { e.preventDefault(); shotSet(false); return; }
     if (e.target.matches('input, textarea, select') || e.target.closest?.('#shotBar')) return;
     if (!mod && !e.altKey && e.code === 'KeyH' && !document.body.classList.contains('title-open')) { e.preventDefault(); shotSet(true); return; }
-    if(designUIInspectMode()&&((mod&&['d','g','x','v'].includes(e.key.toLowerCase()))||['Delete','Backspace'].includes(e.key))){e.preventDefault();designUIOpen('edit');return;}
+    if(designUIInspectMode()&&!(typeof dsItem==='function'&&dsItem())&&((mod&&['d','g','x','v'].includes(e.key.toLowerCase()))||['Delete','Backspace'].includes(e.key))){e.preventDefault();designUIOpen('edit');return;}
     if(!mod&&!e.altKey&&e.code==='KeyO'&&ship?.parts.some(C.isFoil)&&!document.body.classList.contains('title-open')){e.preventDefault();if(e.repeat)return;foilPreview(st.foilView!=='stow');renderPanel();return;}
     if (st.tab === 'edit' && ship) {   // v23 編集: Ctrl+G group, Ctrl+Shift+G ungroup, Ctrl+A all, Ctrl+D duplicate, Ctrl+C/X/V, Delete, Esc
       const k = e.key.toLowerCase();
@@ -5540,6 +5541,7 @@ function designUIInvalidatePending(message){
 function designUICancel(message){
  for(const item of designUI.stampQueue||[])item.invalidated=true;designUI.stampQueue=[];designUI.stampActive=null;
  const q=designUI.pending;if(q)YardEngineClient.post({type:'cancelPlacement',designId:q.designId,operationId:q.operationId});
+ if(designUI.quick){designUI.continuous=designUI.quick.was;designUI.quick=null;}/* 2026-12-28 */
  designUI.pending=null;designUI.lastStamp=null;designUI.sequence++;designUI.armed=false;designUI.pickParent=false;designUI.pickMoves=null;/* 2026-12-24 */if(designUI.motion&&typeof motionEnd==='function')motionEnd();designUI.touchPreview=null;hoverLines=null;
  view?.setPlacementDiagnostics?.(ship,null);if(message)toast(message);designUIBar();requestDraw();
 }
@@ -5567,7 +5569,7 @@ function designUIHatchAction(id,action){
  designUIInfoPanel();refreshOverlay();requestDraw();
 }
 function designUIInfoPanel(){
- const box=$('#designInfoWindow');if(!box)return;
+ const box=$('#designInfoWindow');if(!box)return;if(typeof shelfSync==='function')shelfSync();/* 2026-12-28 */
  const ref=designUI.info,active=!!ship&&fleet.mode==='design'&&!trial.on&&!voy.open&&!designUI.drawer&&!designUI.armed,part=ref?.source===ship?(ref.list?ship[ref.list]?.find(p=>p.id===ref.id):ref.part):null;
  if(ref?.source===ship&&ref.plate!=null){const html=active?armorPlateInfoHTML(ref):'';box.hidden=!html;document.body.classList.toggle('design-info-open',!!html);if(html)box.innerHTML=html;else if(active){designUI.info=null;plateFaceSync();}/* the plate is gone (its armor was undone) */return;}/* 2026-12-24 #205 */
  box.hidden=!active||!part;document.body.classList.toggle('design-info-open',!box.hidden);if(box.hidden)return;
@@ -5590,6 +5592,7 @@ function designUIInspectTap(hit,add=false){
  const multi=add||st.editTool==='multi',h=editHitItem(hit);
  if(hit?.part?.trenchChargeRow&&designUI.space==='interior'){designUIClose();selClear();designUI.info={source:ship,part:hit.part,trench:true};designUIPanel();refreshOverlay();return;}
  if(!multi&&hit?.plate!=null&&(designUI.drawer&&designUI.layout==='zones'?armorCutPick(hit.plate):armorPlateInfo(hit.plate)))return;/* 2026-12-24 #205 */
+ if(h?.it&&!designEntityEditable(h.list,h.it)&&designUI.space==='exterior'&&typeof dsOn==='function'&&dsOn()){designUISpace('interior');if(designEntityEditable(h.list,h.it)){designUIInspectTap(hit,add);return;}}/* 2026-12-28 a part inside the ship that is tapped is meant: no switch to press first */
  if(!h?.it||!designEntityEditable(h.list,h.it)){if(h?.it)designSpaceNotice();if(!multi){designUI.info=null;selClear();hideInspect();}designUIPanel();syncHud();refreshOverlay();requestDraw();return;}
  const selected={list:h.list,id:h.it.id};
  if(designUIEditSession())designUIEditApply({close:true});
@@ -5913,6 +5916,7 @@ function designUIPlacementName(){
 function designUIBar(){
  // A touch preview made with other settings (part, symmetry, mode) is dropped and its ghost removed.
  if(designUI.touchPreview&&!designTouchPreviewCurrent())refreshOverlay();
+ if(typeof shelfSync==='function')shelfSync();/* 2026-12-28 */
  const el=$('#designPlacementBar');if(!el)return;const q=designUI.pending,last=designUI.lastStamp?.source===ship?designUI.lastStamp:null,items=last?last.ids.map(id=>ship[last.list].find(item=>item.id===id)).filter(Boolean):[],armed=designUI.armed||designUI.pickParent||!!designUI.pickMoves;if(typeof document!=='undefined')document.body?.classList?.toggle('design-picking',!!designUI.pickMoves);/* 2026-12-24 */
  // 1b While placement is armed the 3D view glows (CSS only, no WebGL redraw).
  if(typeof document!=='undefined')document.body?.classList?.toggle('design-armed',!!armed&&!!ship&&fleet.mode==='design'&&!trial.on);
@@ -6188,7 +6192,255 @@ function bindDesignUI(){
  $('#panel').addEventListener('scroll',e=>{if(e.target.matches?.('[data-design-carousel-track]'))designUISyncCarousels();},true);
  globalThis.addEventListener?.('resize',()=>designUISyncCarousels());
  $('#panel').addEventListener('input',e=>{if('designSearch'in e.target.dataset){st.palQuery=e.target.value;const start=e.target.selectionStart;designUIPanel();const input=$('[data-design-search]');input?.focus();input?.setSelectionRange(start,start);}else if(designUI.drawer&&!e.target.dataset.sl)designUISchedulePreview();});
- document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.body.classList.contains('designer-ui')){designUIEditKey(e);return;}if(e.key!=='Escape'||!document.body.classList.contains('designer-ui'))return;if(designUI.armed||designUI.pickParent){e.preventDefault();designUICancel();st.tab='edit';renderPanel();}else if(designUI.drawer){e.preventDefault();designUIClose();}});
+ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.body.classList.contains('designer-ui')){designUIEditKey(e);return;}if(e.key!=='Escape'||!document.body.classList.contains('designer-ui'))return;if(designUI.armed||designUI.pickParent){e.preventDefault();designUICancel();st.tab='edit';renderPanel();}else if(designUI.drawer){e.preventDefault();designUIClose();}else if(typeof dsEscape==='function'&&dsEscape())e.preventDefault();});
+}
+
+// ---------- the parts shelf (2026-12-28, user「1 下の棚」) ----------
+// The design screen keeps the ship in view: the parts stand as pictures on a shelf (at the bottom on an upright phone, at the left on a screen that is wider than high). A picture is picked and the ship is
+// tapped; a part of the ship that is tapped turns the shelf into its editor, with arrows on the part itself. The rules, the undo steps and the calculation are the ones of the windows (designUIRequest, xfPlan,
+// xfCommit, editSel), which stay one press away under 「編集」 and 「その他」.
+const dshelf={pop:null,fold:false,tool:'move',axis:0,find:false,thumbs:new Map(),next:null,busy:0,drag:null,shown:'',look:''};
+const DS_ICON={parts:'<path d="M3 15l4-6h10l4 6v4H3z"/><path d="M10 9V5h4v4"/>',list:'<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',zones:'<path d="M3 5h18v14H3zM10 5v14M10 12h11"/>',perf:'<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',more:'<path d="M5 12h.01M12 12h.01M19 12h.01"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+ cam:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',xray:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',mirror:'<path d="M12 3v18M4 7l5 5-5 5zM20 7l-5 5 5 5z"/>',find:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',close:'<path d="M6 6l12 12M18 6L6 18"/>',
+ move:'<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',turn:'<path d="M20 12a8 8 0 11-3-6.2M20 3v5h-5"/>',size:'<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>',copy:'<path d="M8 8h12v12H8zM16 8V4H4v12h4"/>',del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',warn:'<path d="M12 3l10 18H2zM12 10v5M12 18h.01"/>'};
+const dsIcon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${DS_ICON[k]}</svg>`;
+const DS_AXES=['前後','上下','左右'],DS_TURNS=[[1,'向き'],[2,'前後の傾き'],[0,'左右の傾き']],DS_CAMS=[['iso','斜め'],['top','上'],['bottom','下'],['side','横'],['front','前'],['back','後ろ']];
+const DS_CATS=[['exterior','weapon','兵装'],['exterior','structure','構造物'],['exterior','propulsion','推進'],['interior','power','動力'],['exterior','command','指揮・通信'],['exterior','appearance','外観'],['exterior','equipment','その他設備']];
+const dsOn=()=>!!ship&&fleet.mode==='design'&&!trial.on&&!voy.open;
+// Kinds of parts of both spaces in one row: the ones outside first, then the ones that go into the ship.
+function dsCats(){
+ const space=designUI.space,out=[],has=(s,c)=>{designUI.space=s;try{return designUICatalog(c).length>0;}finally{designUI.space=space;}};
+ for(const c of DS_CATS)if(has(c[0],c[1]))out.push(c);
+ for(const [k,name] of [['support',C.GROUPS.support||'機能区画'],...Object.entries(C.GROUPS).filter(([k])=>!['shape','weapons','support','appearance','power'].includes(k))])if(has('interior',k))out.push(['interior',k,name]);
+ if(has(space,'user'))out.push([space,'user','ユーザー部品']);return out;
+}
+// The part whose editor the shelf shows: what was tapped on the ship, as the information window has it.
+function dsItem(){
+ const ref=typeof designUI!=='undefined'?designUI.info:null;if(!dsOn()||!ref||ref.source!==ship||ref.plate!=null||ref.trench||designUI.drawer||designUI.armed||!['parts','fits'].includes(ref.list))return null;
+ const it=ship[ref.list].find(q=>q.id===ref.id);if(!st.multi?.[ref.list]?.has(ref.id)&&!(st.sel?.list===ref.list&&st.sel.id===ref.id))return null;/* let go of elsewhere (Esc, undo, a paste): its editor goes too */return it&&designEntityEditable(ref.list,it)&&!C.isTrenchBatteryGroup?.(it)?{list:ref.list,it}:null;
+}
+// A gun or a small part follows the finger that is put on it. A structure does not: on a phone the ship itself is what a finger turns the view on, so it moves by its arrows only.
+function dsDrags(){const q=dsItem();return !!q&&dshelf.tool==='move'&&(q.list==='fits'||!C.isShapePart(q.it))&&![...st.multi.parts].some(id=>C.isShapePart(ship.parts.find(p=>p.id===id)||{}));}
+const dsCurrentKey=()=>st.tab!=='mod'?null:tool()==='userpart'?'user:'+st.userPart:st.listPreset?'preset:'+st.listPreset:activeEquipment()?'equipment:'+activeEquipment().id:['fit','adjust'].includes(tool())?'fit:'+curFit():'part:'+st.part;
+const dsRows=()=>{const q=String(dshelf.find?st.palQuery||'':'').trim().toLowerCase();if(q)return dsFound(q);return designUICatalog().filter(it=>(designUI.category!=='weapon'||designWeaponMatches(it))&&(!q||(it.name+' '+it.sub+' '+it.key+' '+T(it.name)).toLowerCase().includes(q)));};
+// The search looks through every kind of both spaces; a found part's picture takes the shelf to its kind.
+function dsFound(q){
+ const space=designUI.space,cat=designUI.category,seen=new Set(),out=[];try{for(const [s,c] of dsCats()){designUI.space=s;designUI.category=c;for(const it of designUICatalog(c)){const k=it.type+':'+it.key;if(seen.has(k)||!(it.name+' '+it.sub+' '+it.key+' '+T(it.name)).toLowerCase().includes(q))continue;seen.add(k);out.push({...it,at:[s,c]});}}}finally{designUI.space=space;designUI.category=cat;}
+ const here=it=>it.at[0]===space&&it.at[1]===cat?0:it.at[0]===space?1:2;return out.sort((a,b)=>here(a)-here(b)).slice(0,80);
+}
+// ---- picking and placing ----
+// A picked picture stays in the hand: each tap on the ship puts one more there, on touch too (undo is one press away). Another press on the picture, 「やめる」 or Esc lets go.
+function dsPick(type,key){
+ const held=designUI.quick&&dsCurrentKey()===`${type}:${key}`;designUIEditApply({close:true});designUICancel();if(held){st.tab='edit';renderPanel();return;}
+ designUI.info=null;designUI.drawer=false;designUI.layout=null;designUI.context=null;designUI.mode=null;designUI.replaceId=null;designUI.replaceList=null;selClear();xfReset();palettePick(type,key);dsArm();
+}
+function dsArm(){if(st.tab==='edit')return false;designUI.quick={was:!!designUI.continuous};designUI.continuous=true;designUIArm();shelfSync();return designUI.armed;}
+function dsFix(){// 「直す」: the part that was put there last
+ const last=designUI.lastStamp?.source===ship?designUI.lastStamp:null,it=last&&ship[last.list].find(q=>q.id===last.ids[0]);if(!it)return;designUICancel();st.tab='edit';st.editTool='select';designUIInspectTap(last.list==='parts'?{part:it}:{fit:it});
+}
+function dsCategory(space,cat){
+ const held=designUI.quick||designUI.armed;if(held)designUICancel();designUI.info=null;selClear();xfReset();if(space!==designUI.space)designUISpace(space);designUI.category=cat;designUI.mode=null;st.palQuery='';dshelf.find=false;dshelf.fold=false;dshelf.look='';st.tab='edit';renderPanel();refreshOverlay();
+}
+// ---- the editor of the tapped part ----
+const dsPos=q=>selN()>1&&!selSingle()?(b=>[0,1,2].map(k=>(b[k]+b[k+3])/2))(xfUnion(xfUnits(xfDrivers()).map(u=>u.box))):xfPos(q.list,q.it);
+const dsRound=v=>+v.toFixed(Math.abs(v)<10?2:1);
+function dsSizes(q){
+ const it=q.it;if(selN()>1&&!selSingle())return [];
+ if(q.list==='fits')return C.gunSizable?.(it.k)?[{key:'gun',name:'倍率',v:C.gunSizeOf(it),min:1,max:C.GUN_SIZE?.max||8,step:.1}]:[];
+ if(C.isHullStructure?.(it)||C.PARTS[it.k]?.fixed)return [];
+ if(Array.isArray(it.s)&&C.isShapePart(it)&&!(it.form==='reference'&&C.equipmentSpec(it))){const name=['長さ','幅','高さ'],round=C.isRoundPart?.(it);return it.s.map((v,i)=>({key:i,name:round?['直径','','厚み'][i]:name[i],v})).filter(r=>r.name);}
+ if(Number.isFinite(it.d)&&!it.room&&!(C.equipmentSpec(it)&&it.k!=='engine'))return [{key:'d',name:'直径',v:it.d}];
+ return [];
+}
+// The size goes through the edit window's own slider (a control of that name, held up to the panel for a moment), so limits, twins and what hangs on the part follow the same rules.
+function dsSetSize(row,v){
+ if(!(v>0)||!dsItem())return;const panel=$('#panel'),i=document.createElement('input');i.type='number';i.step='any';i.min=String(row.min??.02);i.max=String(row.max||C.DESIGN_LIMITS.partSize);i.dataset.sl=row.key==='gun'?'gunSize':row.key==='d'?'ed':['el','ew','eh'][row.key];i.value=String(v);i.hidden=true;
+ panel.append(i);i.dispatchEvent(new Event('input',{bubbles:true}));i.remove();
+}
+function dsMoveBy(axis,by){if(!dsItem()||!by)return;st.xf.d=[0,0,0];st.xf.d[axis]=by;xfCommit('move');xfReset();refreshOverlay();}
+function dsTurnBy(by){if(!dsItem()||!by)return;const x=st.xf;x.ang=by;xfCommit('rotate');x.ang=90;x.preview=null;xfCache=null;refreshOverlay();}
+const dsStep=()=>{const m=dsPerPx()*2;for(const s of [.01,.05,.1,.5,1,5,10])if(s>=m)return s;return 10;};
+const dsPerPx=()=>view?2*view.cam.r*Math.tan(view.cam.fov/2)/Math.max(1,$('#cv')?.clientHeight||1):1;
+function dsRange(q){// how far the slider goes: the ship's own box and a little more
+ const b=meshStore.bounds||bounds,a=dshelf.axis,p=dsPos(q)[a],lo=Math.min(b[a],p),hi=Math.max(b[a+3],p),m=(hi-lo||10)*.1;return [Math.floor(lo-m),Math.ceil(hi+m)];
+}
+function dsRowsHTML(q){
+ const t=dshelf.tool,num=(v,label)=>`<input type="number" step="any" inputmode="decimal" data-ds-num value="${dsRound(v)}" aria-label="${esc(T(label))}">`,line=(name,range,v)=>`<div class="ds-line"><button type="button" class="ds-b" data-ds="less" aria-label="${esc(T(name+'を減らす'))}">−</button>${range}<button type="button" class="ds-b" data-ds="plus" aria-label="${esc(T(name+'を増やす'))}">＋</button>${num(v,name)}</div>`;
+ const pick=(rows,on)=>`<div class="ds-seg" role="group">${rows.map(([k,n])=>`<button type="button" data-ds-axis="${k}" aria-pressed="${k===on}">${esc(T(n))}</button>`).join('')}</div>`;
+ if(t==='move'){const p=dsPos(q)[dshelf.axis],[lo,hi]=dsRange(q);return pick(DS_AXES.map((n,i)=>[i,n]),dshelf.axis)+line(DS_AXES[dshelf.axis],`<input type="range" min="${lo}" max="${hi}" step="any" value="${p}" data-ds-range aria-label="${esc(T(DS_AXES[dshelf.axis]+'の位置（m）'))}">`,p);}
+ if(t==='turn'){const a=+st.xf.rax;return pick(DS_TURNS,a)+line('角度','<input type="range" min="-180" max="180" step="1" value="0" data-ds-range aria-label="'+esc(T('回す角度（度）'))+'">',0);}
+ const rows=dsSizes(q);if(!rows.length)return `<p class="ds-note">${esc(T('ここで大きさを変えられない部品です。ほかの設定は「編集」にあります。'))}</p>`;
+ const i=Math.min(dshelf.sizeAt||0,rows.length-1),r=rows[i],max=r.max||Math.max(r.v*2,1);return (rows.length>1?pick(rows.map((x,k)=>[k,x.name]),i):'')+line(r.name,`<input type="range" min="${r.min??+Math.max(.02,r.v/4).toFixed(3)}" max="${max}" step="${r.step||'any'}" value="${r.v}" data-ds-range aria-label="${esc(T(r.name))}">`,r.v);
+}
+function dsItemHTML(q){
+ const n=selN(),name=q.list==='fits'?C.FITS[q.it.k]?.name||q.it.k:C.partLabel(q.it),pair=q.it.tw!=null?'左右で一対':'',flag=(S?.warnings||[]).filter(w=>w.lv!=='info'&&(w.targets||[]).some(t=>t.list===q.list&&t.id===q.it.id)).length;
+ const b=(k,icon,label,on,cls='')=>`<button type="button" class="ds-tool${cls}" data-ds="${k}"${on==null?'':` aria-pressed="${on}"`}>${dsIcon(icon)}<span>${esc(T(label))}</span></button>`;
+ return `<div class="ds-head"><button type="button" class="ds-name" data-ds="info" aria-expanded="${dshelf.pop==='info'}"><b>${esc(T(name))}</b><small>${esc([n>1?T(`${n} 個を選択`):'',T(pair),flag?T(`警告 ${flag}`):''].filter(Boolean).join(' · ')||T('押すと寸法と重さ'))}</small></button><button type="button" class="ds-x" data-ds="deselect" aria-label="${esc(T('選択を終える'))}">${dsIcon('close')}</button></div><div class="ds-tools">${b('move','move','動かす',dshelf.tool==='move')}${b('turn','turn','回す',dshelf.tool==='turn')}${b('size','size','大きさ',dshelf.tool==='size')}${b('copy','copy','複製')}${b('del','del','消す',null,' ds-danger')}${b('edit','more','編集')}</div><div class="ds-rows">${dsRowsHTML(q)}</div>`;
+}
+// ---- drawing the shelf ----
+function dsPartsHTML(){
+ const cats=dsCats(),types=designUI.category==='weapon'?[['all','種類'],['laser','レーザー砲'],['beam','ビーム砲'],['rail','レールキャノン'],['howitzer','重砲'],['ion','イオン砲'],['missile','ミサイル'],['payload','搭載兵器'],['point-defense','点防御'],['superweapon','超兵器'],['other','その他']].filter(([k])=>k==='all'||designUICatalog().some(it=>designWeaponType(it)===k)):[];
+ const head=dshelf.find?`<label class="ds-search">${dsIcon('find')}<input type="search" data-ds-find value="${esc(st.palQuery||'')}" placeholder="${esc(T('部品を探す'))}" aria-label="${esc(T('部品を探す'))}"></label><button type="button" class="ds-b" data-ds="find" aria-label="${esc(T('検索を閉じる'))}">${dsIcon('close')}</button>`
+  :`<div class="ds-cats" role="group" aria-label="${esc(T('部品の分類'))}">${cats.map(([s,k,n])=>`<button type="button" data-ds-cat="${s}:${k}" aria-pressed="${s===designUI.space&&k===designUI.category}">${esc(T(n))}</button>`).join('')}</div>${types.length>2?`<select data-ds-type aria-label="${esc(T('兵装の種類'))}">${types.map(([k,n])=>`<option value="${k}"${(designUI.weaponType||'all')===k?' selected':''}>${esc(T(n))}</option>`).join('')}</select>`:''}<button type="button" class="ds-b" data-ds="find" aria-label="${esc(T('部品を探す'))}">${dsIcon('find')}</button>`;
+ return `<div class="ds-top">${head}</div><div class="ds-strip" data-ds-strip>${dsRows().map(it=>{const key=`${it.type}:${it.key}`,src=dshelf.thumbs.get(key);return `<button type="button" class="ds-card" data-ds-pick="${esc(key)}" title="${esc(T(it.name))}"${it.at?` data-ds-at="${it.at.join(':')}"`:''}><i class="ds-pic">${src?`<img src="${src}" alt="">`:palIcon(it)}</i><span>${esc(T(it.name))}</span></button>`;}).join('')||`<p class="ds-note">${esc(T('対応する部品がありません。'))}</p>`}</div>`;
+}
+function dsFactsHTML(){
+ const M=S?catalogStats(S):null,n=st.ibCount||{bad:0,warn:0},wait=!eng.ready||eng.statsGen<eng.gen,issue=n.bad?T(`エラー ${n.bad}`):n.warn?T(`警告 ${n.warn}`):'';
+ return `<button type="button" data-ds="facts" aria-expanded="${dshelf.pop==='facts'}"${wait?' data-wait':''}><span>${esc(T('加速'))} <b>${M?fG(M.accelG):'—'}</b></span><span>${esc(T('質量'))} <b>${S?fMass(S.mass):'—'}</b></span></button>${issue?`<button type="button" class="ds-issue${n.bad?' bad':''}" data-ds="issue">${dsIcon('warn')}${esc(issue)}</button>`:''}`;
+}
+// Buttons of the old bars, gathered under one press; each presses its original, so what it does and when it is offered stay in one place.
+const DS_POPS={cam:()=>DS_CAMS.map(([k,n])=>[`#camSeg [data-cam="${k}"]`,n]),more:()=>[['#designMenu [data-design-open="decks"]','甲板'],['#designMenu [data-design-open="planned"]','想定搭載'],['#designMenu [data-design-open="gunsys"]','システム設計'],['#designMenu [data-design-open="new"]','新規配置'],['#designMenu [data-design-space="exterior"]','外装'],['#designMenu [data-design-space="interior"]','内装'],['#chipVMirror','上下対称'],['#chipCode','部品色'],['#chipWalk','歩く']],menu:()=>[['#btnMenu','設計図（保存・読み込み）'],['#btnHome','タイトルメニューに戻る'],['#btnShot','写真を撮る'],['.topbar [data-sound-toggle]','音の入・切']]};
+function dsPopHTML(){const list=DS_POPS[dshelf.pop]?.()||[];return list.map(([sel,n])=>{const o=$(sel);return !o||o.hidden?'':`<button type="button" data-ds-press="${esc(sel)}"${o.hasAttribute('aria-pressed')&&sel!=='#btnShot'?` aria-pressed="${o.getAttribute('aria-pressed')}"`:''}>${esc(T(n))}</button>`;}).join('');}
+function dsHintHTML(){
+ if(!designUI.quick||!designUI.armed)return '';
+ const q=designUI.pending,last=designUI.lastStamp?.source===ship&&designUI.lastStamp.ids.some(id=>ship[designUI.lastStamp.list].some(p=>p.id===id)),bad=q?.state==='failed',text=bad?q.result?.error||'配置を検証できませんでした':last?'付けました':'艦をタップすると付きます';
+ return `<p role="status"${bad?' class="bad"':''}>${esc(T(text))}</p><div>${last&&!bad?`<button type="button" data-ds="fix">${esc(T('直す'))}</button>`:''}<button type="button" data-ds="adjust">${esc(T('設定'))}</button><button type="button" data-ds="drop">${esc(T('やめる'))}</button></div>`;
+}
+// What a copy, a paste or an undo left selected is what the shelf shows, not the part of before.
+function dsFollow(){
+ const ref=designUI.info;if(!ref||ref.source!==ship||ref.plate!=null||ref.trench||designUI.drawer||designUI.armed||st.tab!=='edit'||st.multi?.[ref.list]?.has(ref.id)||st.sel?.list===ref.list&&st.sel.id===ref.id)return;
+ const s=st.sel&&['parts','fits'].includes(st.sel.list)?st.sel:null,l=s?.list||(st.multi?.parts?.size?'parts':st.multi?.fits?.size?'fits':null),id=s?.id??(l?[...st.multi[l]][0]:null);designUI.info=l&&ship[l].some(p=>p.id===id)?{source:ship,list:l,id}:null;
+}
+function shelfSync(){
+ const box=$('#designShelf');if(!box)return;const on=dsOn(),B=document.body.classList;B.toggle('ds-on',on);if(!on){dshelf.pop=null;dshelf.drag=null;dsGizmo();return;}dsFollow();
+ const q=dsItem(),open=designUI.drawer,fold=dshelf.fold&&!q;if(!q&&dshelf.pop==='info')dshelf.pop=null;
+ B.toggle('ds-fold',fold);B.toggle('ds-item',!!q);B.toggle('ds-drawer',open);B.toggle('ds-quick',!!designUI.quick&&designUI.armed);for(const k of ['facts','info'])B.toggle('ds-pop-'+k,dshelf.pop===k||k==='facts'&&dshelf.pop==='issue');B.toggle('ds-pop-issue',dshelf.pop==='issue');
+ // the window 区画割 looks through the ship; the look from before comes back with the shelf
+ if(!open&&dshelf.window&&dshelf.zones&&dshelf.view==='normal'&&st.view==='xray'&&designUI.space==='exterior'&&!q){dshelf.window=null;st.view='normal';syncHud();requestDraw();}dshelf.zones=open&&(designUI.layout==='zones'||!!dshelf.zones);dshelf.window=open?designUI.layout:null;if(!open)dshelf.view=st.view;
+ const body=$('#dsBody'),strip=body.querySelector('[data-ds-strip]'),at=strip&&[strip.scrollLeft,strip.scrollTop],cats=body.querySelector('.ds-cats')?.scrollLeft;
+ const look=q?'item':['parts',designUI.space,designUI.category,designUI.weaponType,dshelf.find,dshelf.find?st.palQuery:'',I18N?.language||'',userParts().length,ship.id||'',ship.shipClass||'',ship.zoning||'',designUI.weaponOutput||''].join('|')+'|'+(dshelf.of===ship?dshelf.nth:(dshelf.of=ship,dshelf.nth=(dshelf.nth||0)+1));
+ if(q){if(!dshelf.drag&&!(document.activeElement?.closest?.('#dsBody')&&document.activeElement.matches('input[type=number]')))setHTML(body,dsItemHTML(q));dshelf.look='';}
+ else if(dshelf.look!==look){dshelf.look=look;body._sourceHTML=null;body.innerHTML=dsPartsHTML();const s=body.querySelector('[data-ds-strip]');if(s&&dshelf.shown===look&&dshelf.at){s.scrollLeft=dshelf.at[0];s.scrollTop=dshelf.at[1];}else if(at&&dshelf.shown==='item'&&dshelf.at&&s){s.scrollLeft=dshelf.at[0];}const c=body.querySelector('.ds-cats');if(c&&cats!=null)c.scrollLeft=cats;dshelf.shown=look;s?.addEventListener('scroll',()=>{dshelf.at=[s.scrollLeft,s.scrollTop];dsThumbs();},{passive:true});}
+ if(!q){const cur=designUI.quick&&designUI.armed?dsCurrentKey():null;for(const c of body.querySelectorAll('[data-ds-pick]'))c.setAttribute('aria-pressed',String(c.dataset.dsPick===cur));dsThumbs();}
+ for(const b of $$('#dsNav [data-ds-nav]')){const k=b.dataset.dsNav;b.setAttribute('aria-pressed',String(k==='parts'?!open&&!fold:k==='more'?dshelf.pop==='more':open&&designUI.layout===k));}
+ $('#dsXray').setAttribute('aria-pressed',String(st.view==='xray'));$('#dsMirror').setAttribute('aria-pressed',String(!!st.mirror));
+ setHTML($('#dsFacts'),dsFactsHTML());const hint=$('#dsHint'),h=dsHintHTML();hint.hidden=!h;setHTML(hint,h);
+ const pop=$('#dsPop'),html=dsPopHTML();pop.hidden=!html;pop.dataset.pop=dshelf.pop||'';setHTML(pop,html);for(const b of $$('[data-ds-popper]'))b.setAttribute('aria-expanded',String(dshelf.pop===b.dataset.dsPopper));
+ dsGizmo();
+}
+// ---- the pictures ----
+// Each is the part's own shape, drawn once and kept. Only cards in view are drawn, one at a time.
+function dsThumbPart(it){
+ const keys=[...DESIGN_NEW_KEYS,'template','sel','listPreset'],keep={};for(const k of keys)keep[k]=st[k];const hit={p:[0,0,0],n:[0,1,0],kind:'section'};
+ try{
+  st.template=null;st.sel=null;st.listPreset=null;st.tab='mod';
+  const p=it.type==='preset'?C.listPresetPart(it.key):null,fit=it.type==='fit'||!!p&&!!C.listPreset(it.key)?.fit;
+  if(it.type==='user'){const t=userPartFind(it.key);return t?{parts:t.parts,fits:t.fits}:null;}
+  if(fit){st.group='weapons';st.weaponEntity='fit';st.fitTool='place';st.fit=p?p.k:it.key;st.gunYaw=st.gunPitch=0;st.gunSize=1;return {parts:[],fits:[{...designUIFitDraft(hit),...(p||{}),id:-1}]};}
+  st.weaponEntity='part';st.partTool='place';const e=it.type==='equipment'?C.EQUIPMENT[it.key]:null;st.equipmentId=e?it.key:null;st.part=p?p.k:e?e.k:it.key;st.group=C.PARTS[st.part].group;if(st.part!=='wing')st.structWing=null;if(st.part==='struct'){st.structForm='box';delete st.skinAsset;}
+  const q=partPreview(hit);return q?{parts:[{...q,...(p||{}),id:-1}],fits:[]}:null;
+ }finally{for(const k of keys)if(keep[k]===undefined)delete st[k];else st[k]=keep[k];}
+}
+// Drawn on the ship's own canvas just before the ship is drawn over it (the main loop), so it costs no second 3D view and no memory of one. null: not now (the 3D view is being restored); '': it has no outside, its sign stays.
+function dsThumbDraw(it){
+ const m=dsThumbPart(it);if(!m)return '';if(!view?.gl||view.gl.isContextLost())return null;
+ const model={...ship,parts:m.parts,fits:m.fits},mesh=Gfx.meshPreview(model,m.parts,m.fits,{coded:false}),keys=['preview','previewRef','previewFits','previewRefFits'],bs=keys.map(k=>mesh[k]?.previewBounds||mesh[k]?.bounds).filter(b=>b?.length===6&&b.every(Number.isFinite));if(!bs.length)return '';
+ const R=view,names=['meshes','lines','points','off','cam','noShadow','districtSets','surfaceSelection','_surfaceSelection','_lastDrawOptions','modelCenter','modelRot','modelYaw','glowKey'],keep={};for(const k of names)keep[k]=R[k];
+ const b=xfUnion(bs),size=Math.max(.2,...[0,1,2].map(i=>b[i+3]-b[i]));
+ try{
+  Object.assign(R,{meshes:{},lines:{},points:{},noShadow:true,districtSets:null,surfaceSelection:null,_surfaceSelection:null,off:[0,1,2].map(i=>-(b[i]+b[i+3])/2)});for(const k of keys)if(mesh[k])R.upload(k,mesh[k]);
+  const c=R.canvas,w=c.width,h=c.height,cw=Math.min(w,h*1.5),ch=cw/1.5;R.cam={...keep.cam,ortho:false,frame:null,th:.85,ph:1.05,min:.01,near:0,target:[0,0,0],r:size*2.1*h/ch};
+  if(R.draw({mode:'normal',paint:ship.paint,lights:C.hullLights(ship),hullLength:size,noStars:true})===false)return null;
+  const out=dshelf.canvas||(dshelf.canvas=document.createElement('canvas'));out.width=240;out.height=160;out.getContext('2d').drawImage(c,(w-cw)/2,(h-ch)/2,cw,ch,0,0,240,160);return out.toDataURL('image/jpeg',.82);
+ }finally{for(const k of Object.keys(R.meshes))R.drop?.(k);for(const k of names)R[k]=keep[k];}
+}
+// The next card in view that has no picture yet: noted here, drawn by the main loop (dsThumbStep), a few a second and none while a finger is on the ship.
+function dsThumbs(){
+ clearTimeout(dshelf.busy);if(!dsOn()||dshelf.fold||designUI.drawer||typeof renderHealth!=='undefined'&&renderHealth.mode!=='webgl')return;
+ dshelf.busy=setTimeout(()=>{
+  const strip=$('#dsBody [data-ds-strip]');if(!strip||!dsOn())return;const T0=view?.tex,early=T0?.reference&&T0.reference.a===T0.hull?.a&&(dshelf.waited=(dshelf.waited||0)+1)<30;/* the picture the measured guns are painted with is still on its way */if(live.pointerActive||dshelf.drag||renderHealth?.lost||early){dshelf.busy=setTimeout(dsThumbs,400);return;}
+  const r=strip.getBoundingClientRect(),card=[...strip.querySelectorAll('[data-ds-pick]')].find(c=>{if(dshelf.thumbs.has(c.dataset.dsPick))return false;const b=c.getBoundingClientRect();return b.right>r.left-60&&b.left<r.right+120&&b.bottom>r.top-60&&b.top<r.bottom+120;});
+  if(card){dshelf.next=card.dataset.dsPick;requestDraw();}
+ },40);
+}
+function dsThumbStep(){
+ const key=dshelf.next;if(!key)return;dshelf.next=null;if(!dsOn()||live.pointerActive||dshelf.drag){dsThumbs();return;}
+ const it=paletteItems().find(q=>`${q.type}:${q.key}`===key);let src='';try{if(it)src=dsThumbDraw(it);}catch(e){console.warn('shelf picture',key,e);}
+ if(src===null){dshelf.busy=setTimeout(dsThumbs,1500);return;}
+ dshelf.thumbs.set(key,src);if(src)for(const c of $$('#dsBody [data-ds-pick]'))if(c.dataset.dsPick===key)c.querySelector('.ds-pic').innerHTML=`<img src="${src}" alt="">`;dsThumbs();
+}
+// ---- the arrows on the part ----
+const DS_ARROWS=[[0,1,'x'],[0,-1,'x'],[1,1,'y'],[1,-1,'y'],[2,1,'z'],[2,-1,'z']];
+function dsGizmo(){
+ const g=$('#dsGizmo');if(!g)return;const q=view&&!trial.on&&dshelf.tool==='move'?dsItem():null;if(!q){g.setAttribute('hidden','');return;}
+ const vp=$('#viewport').getBoundingClientRect(),p=C.add(dsPos(q),st.xf.d),o=view.project(p);if(!o||!(o[2]<1)){g.setAttribute('hidden','');return;}
+ g.removeAttribute('hidden');const R=78,k=view.cam.r*.08,x0=o[0]-vp.left,y0=o[1]-vp.top;
+ for(const [i,s,c] of DS_ARROWS){const e=g.querySelector(`[data-ds-arrow="${i}:${s}"]`),v=p.slice();v[i]+=k*s;const t=view.project(v),dx=t[0]-o[0],dy=t[1]-o[1],len=Math.hypot(dx,dy),show=len>k/dsPerPx()*.22;e.style.display=show?'':'none';if(!show)continue;
+  const ux=dx/len,uy=dy/len,a=Math.atan2(uy,ux)*180/Math.PI;e.setAttribute('transform',`translate(${x0.toFixed(1)} ${y0.toFixed(1)}) rotate(${a.toFixed(1)})`);e._dir=[ux,uy,k/len];void c;}
+ g.dataset.len=R;
+}
+function dsArrowDown(e){
+ const h=e.target.closest?.('[data-ds-arrow]');if(!h||!h._dir||!dsItem())return;e.preventDefault();e.stopPropagation();const [i,s]=h.dataset.dsArrow.split(':').map(Number);
+ dshelf.axis=i;dshelf.drag={id:e.pointerId,x:e.clientX,y:e.clientY,i,s,dir:h._dir.slice(),step:dsStep()};h.setPointerCapture?.(e.pointerId);h.classList.add('on');st.xf.d=[0,0,0];st.xf.preview='move';
+}
+function dsArrowMove(e){
+ const D=dshelf.drag;if(!D||D.id!==e.pointerId)return;const m=((e.clientX-D.x)*D.dir[0]+(e.clientY-D.y)*D.dir[1])*D.dir[2]*D.s,v=Math.round(m/D.step)*D.step;if(st.xf.d[D.i]===v)return;st.xf.d=[0,0,0];st.xf.d[D.i]=+v.toFixed(3);dirty.overlay=true;requestDraw();
+ const q=dsItem(),n=$('#dsBody [data-ds-num]');if(q&&n)n.value=dsRound(dsPos(q)[D.i]+v);
+}
+function dsArrowEnd(e,cancel){
+ const D=dshelf.drag;if(!D||D.id!==e.pointerId)return;dshelf.drag=null;$$('#dsGizmo .on').forEach(h=>h.classList.remove('on'));const by=st.xf.d[D.i];xfReset();if(cancel||!by){refreshOverlay();shelfSync();return;}dsMoveBy(D.i,by);shelfSync();
+}
+// ---- presses ----
+function dsPop(k){dshelf.pop=dshelf.pop===k?null:k;shelfSync();designUIInfoPanel();}
+// 「警告」: its first parts are picked, brought into view and the list opens beside them.
+function dsIssue(){
+ if(dshelf.pop==='issue'){dsPop('issue');st.inspOpen=false;renderInspBar();return;}st.inspOpen=true;dshelf.pop='issue';renderInspBar();const i=(st.ibRows||[]).findIndex(w=>w.lv!=='info'&&(w.targets||[]).some(t=>['parts','fits'].includes(t.list)&&selFind(t.list,t.id)));if(i>=0)dsIssuePick(st.ibRows[i]);shelfSync();
+}
+function dsIssuePick(w){
+ const all=(w.targets||[]).filter(t=>['parts','fits'].includes(t.list)&&selFind(t.list,t.id));if(!all.length)return false;
+ if(!designEntityEditable(all[0].list,selFind(all[0].list,all[0].id)))designUISpace(designUI.space==='exterior'?'interior':'exterior');const ts=all.filter(t=>designEntityEditable(t.list,selFind(t.list,t.id)));if(!ts.length)return false;
+ designUIEditApply({close:true});designUICancel();designUI.drawer=false;designUI.layout=null;designUI.context=null;st.multi={parts:new Set(),fits:new Set()};for(const t of ts)st.multi[t.list].add(t.id);st.sel={list:ts[0].list,id:ts[0].id};st.tab='edit';st.editTool='select';xfReset();
+ if(ts.some(t=>t.list==='parts'&&C.isInternal(selFind('parts',t.id))))st.view='xray';designUI.info={source:ship,list:ts[0].list,id:ts[0].id};syncHud();renderPanel();edFocus(ts[0].list,ts[0].id);refreshOverlay();return true;
+}
+function dsEscape(){
+ if(dshelf.pop){dshelf.pop=null;if(st.inspOpen){st.inspOpen=false;renderInspBar();}shelfSync();designUIInfoPanel();return true;}
+ if(dsItem()){dsDeselect();return true;}return false;
+}
+function dsDeselect(){designUI.info=null;selClear();xfReset();st.editTool='select';hideInspect();designUIPanel();syncHud();refreshOverlay();requestDraw();}
+function dsPress(k){
+ const q=dsItem();
+ if(['move','turn','size'].includes(k)){dshelf.tool=k;xfReset();st.xf.ang=90;refreshOverlay();shelfSync();}
+ else if(k==='copy'){designUIInfoDuplicate();}
+ else if(k==='del'){designUIInfoDelete();}
+ else if(k==='edit'){dshelf.pop=null;designUIInfoEdit();}
+ else if(k==='deselect')dsDeselect();
+ else if(k==='info'||k==='facts'||k==='cam'||k==='more'||k==='menu')dsPop(k);
+ else if(k==='issue')dsIssue();
+ else if(k==='xray'){$(`#viewSeg [data-view="${st.view==='xray'?'normal':'xray'}"]`)?.click();shelfSync();}
+ else if(k==='mirror'){$('#chipMirror')?.click();shelfSync();}
+ else if(k==='find'){dshelf.find=!dshelf.find;if(!dshelf.find)st.palQuery='';shelfSync();if(dshelf.find)$('[data-ds-find]')?.focus();}
+ else if(k==='fix')dsFix();
+ else if(k==='adjust'){designUICancel();designUI.layout='new';designUI.drawer=true;renderPanel();}
+ else if(k==='drop'){designUICancel();st.tab='edit';renderPanel();refreshOverlay();}
+ else if((k==='less'||k==='plus')&&q){const s=k==='less'?-1:1;if(dshelf.tool==='move')dsMoveBy(dshelf.axis,s*dsStep());else if(dshelf.tool==='turn')dsTurnBy(s*15);else{const rows=dsSizes(q),r=rows[Math.min(dshelf.sizeAt||0,rows.length-1)];if(r){dsSetSize(r,r.key==='gun'?r.v+s*.1:r.v*(s>0?1.05:1/1.05));endDrag();renderPanel();}}shelfSync();}
+}
+function dsValue(t,done){
+ const q=dsItem(),v=Number(t.value);if(!q||t.value===''||!Number.isFinite(v))return;const box=t.closest('.ds-line'),other=box?.querySelector(t.type==='range'?'[data-ds-num]':'[data-ds-range]');
+ if(dshelf.tool==='move'){const by=v-dsPos(q)[dshelf.axis];if(done){xfReset();if(Math.abs(by)>1e-6)dsMoveBy(dshelf.axis,by);return;}st.xf.d=[0,0,0];st.xf.d[dshelf.axis]=by;st.xf.preview='move';}
+ else if(dshelf.tool==='turn'){if(done){xfReset();if(v)dsTurnBy(v);return;}st.xf.ang=v;st.xf.preview=v?'rotate':null;}
+ else{const rows=dsSizes(q),r=rows[Math.min(dshelf.sizeAt||0,rows.length-1)];if(r)dsSetSize(r,v);if(done){endDrag();renderPanel();}}
+ if(other)other.value=t.type==='range'?dsRound(v):v;if(!done)refreshOverlay();
+}
+function bindShelf(){
+ const main=document.querySelector('.main'),vp=$('#viewport'),bar=document.querySelector('.topbar');if(!main||!vp||!bar||$('#designShelf'))return;
+ const nav=[['parts','parts','部品'],['list','list','設置一覧'],['zones','zones','区画割'],['performance','perf','性能'],['more','more','その他']];
+ bar.insertAdjacentHTML('afterbegin',`<button type="button" class="ds-menu" id="dsMenu" data-ds="menu" data-ds-popper="menu" aria-label="${esc(T('メニュー'))}">${dsIcon('menu')}</button>`);
+ vp.insertAdjacentHTML('beforeend',`<div class="ds-facts" id="dsFacts" role="group" aria-label="${esc(T('艦艇の主要諸元'))}"></div><div class="ds-rail" role="toolbar" aria-label="${esc(T('視点と表示'))}"><button type="button" data-ds="cam" data-ds-popper="cam">${dsIcon('cam')}<span>${esc(T('視点'))}</span></button><button type="button" id="dsXray" data-ds="xray">${dsIcon('xray')}<span>${esc(T('透視'))}</span></button><button type="button" id="dsMirror" data-ds="mirror" aria-label="${esc(T('左右対称'))}">${dsIcon('mirror')}<span>${esc(T('対称'))}</span></button></div><div class="ds-hint" id="dsHint" hidden></div><svg class="ds-gizmo" id="dsGizmo" hidden aria-hidden="true">${DS_ARROWS.map(([i,s,c])=>`<g data-ds-arrow="${i}:${s}" class="ds-a-${c}"><path d="M20 0H62"/><path class="tip" d="M60 -10L82 0L60 10z"/><circle cx="66" cy="0" r="24"/></g>`).join('')}</svg>`);
+ main.insertAdjacentHTML('beforeend',`<section class="ds-shelf" id="designShelf" aria-label="${esc(T('部品の棚'))}"><div class="ds-body" id="dsBody"></div></section><nav class="ds-nav" id="dsNav" aria-label="${esc(T('艦艇設計'))}">${nav.map(([k,i,n])=>`<button type="button" data-ds-nav="${k}"${k==='more'?' data-ds-popper="more"':''}>${dsIcon(i)}<span>${esc(T(n))}</span></button>`).join('')}</nav><div class="ds-pop" id="dsPop" hidden></div>`);
+ document.addEventListener('click',e=>{
+  const b=e.target.closest?.('[data-ds],[data-ds-nav],[data-ds-cat],[data-ds-pick],[data-ds-press],[data-ds-axis]');if(!b){if(['cam','more','menu'].includes(dshelf.pop)&&!e.target.closest?.('#dsPop')){dshelf.pop=null;shelfSync();}return;}
+  const d=b.dataset;if(d.dsPress){const o=$(d.dsPress);dshelf.pop=null;o?.click();shelfSync();return;}if(['cam','more','menu'].includes(dshelf.pop)&&!d.dsPopper)dshelf.pop=null;
+  if(d.dsNav){const k=d.dsNav;if(k==='more'){dsPop('more');return;}dshelf.pop=null;if(k==='parts'){const was=!designUI.drawer&&!dsItem()&&!dshelf.fold;if(designUI.drawer)designUIClose();if(dsItem())dsDeselect();dshelf.fold=was;shelfSync();requestDraw();}else if(designUI.drawer&&designUI.layout===k)designUIClose();else designUIOpen(k);shelfSync();return;}
+  if(d.dsCat){const [s,c]=d.dsCat.split(':');dsCategory(s,c);return;}
+  if(d.dsPick){const i=d.dsPick.indexOf(':');if(d.dsAt){const [s,c]=d.dsAt.split(':');if(s!==designUI.space||c!==designUI.category){dsCategory(s,c);dsCurrentKey();}}dsPick(d.dsPick.slice(0,i),d.dsPick.slice(i+1));return;}
+  if(d.dsAxis!=null){if(dshelf.tool==='move')dshelf.axis=+d.dsAxis;else if(dshelf.tool==='turn')st.xf.rax=+d.dsAxis;else dshelf.sizeAt=+d.dsAxis;xfReset();refreshOverlay();shelfSync();return;}
+  const held=document.activeElement===b;dsPress(d.ds);if(held&&!b.isConnected&&d.ds!=='find')$(`#dsBody [data-ds="${d.ds}"]`)?.focus({preventScroll:true});
+ });
+ const body=$('#dsBody');
+ body.addEventListener('input',e=>{const t=e.target;if('dsFind'in t.dataset){st.palQuery=t.value;const at=t.selectionStart;shelfSync();const n=$('[data-ds-find]');n?.focus();n?.setSelectionRange?.(at,at);}else if('dsRange'in t.dataset){dshelf.drag=dshelf.drag||{range:true};dsValue(t,false);}});
+ body.addEventListener('change',e=>{const t=e.target;if('dsType'in t.dataset){designUI.weaponType=t.value;designUI.weaponOutput='all';shelfSync();return;}if('dsRange'in t.dataset||'dsNum'in t.dataset){dshelf.drag=null;const at=t.matches('[data-ds-range]')?'[data-ds-range]':'[data-ds-num]',kept=document.activeElement===t&&!window.matchMedia?.('(pointer: coarse)').matches;dsValue(t,true);t.blur?.();shelfSync();if(kept)$('#dsBody '+at)?.focus({preventScroll:true});}});
+ for(const k of ['pointerup','pointercancel','touchend','touchcancel'])window.addEventListener(k,()=>{if(dshelf.drag?.range)setTimeout(()=>{if(!dshelf.drag?.range)return;const t=$('#dsBody [data-ds-range]');dshelf.drag=null;if(t)dsValue(t,true);shelfSync();},60);},true);/* a slider let go without a change event */
+ const g=$('#dsGizmo');g.addEventListener('pointerdown',dsArrowDown);g.addEventListener('pointermove',dsArrowMove);g.addEventListener('pointerup',e=>dsArrowEnd(e,false));g.addEventListener('pointercancel',e=>dsArrowEnd(e,true));
 }
 
 // ---------- joints, traverse mounts and triggers in the design screen ----------
@@ -6518,7 +6770,7 @@ function start(hot) {
   $('#newHulls').innerHTML = Object.entries(C.HULLS).map(([k, v]) => `<button type="button" class="hullcard" data-newhull="${k}">${silhouette(v)}<span>${v.name}</span></button>`).join('');
   renderRefGrid();
   restoreRenderer(false,false);bindRendering();
-  bindDesignUI();bind();bindEngineering();bindWing();bindRealism();bindReference();bindAviation();bindFleet();bindSurface();bindPlanCuts();bindLayout();bindZones();bindSolidCuts();bindVertexEdit();bindUserParts();bindImport();bindTitle();bindFolds();bindTutorial();bindTrial();bindMulti();bindEdit();bindInspBar();bindDockToggle();bindShot();bindVoyage();bindRail();bindPalette();bindPlacementRepeat();bindSound();bindMotion();
+  bindDesignUI();bindShelf();bind();bindEngineering();bindWing();bindRealism();bindReference();bindAviation();bindFleet();bindSurface();bindPlanCuts();bindLayout();bindZones();bindSolidCuts();bindVertexEdit();bindUserParts();bindImport();bindTitle();bindFolds();bindTutorial();bindTrial();bindMulti();bindEdit();bindInspBar();bindDockToggle();bindShot();bindVoyage();bindRail();bindPalette();bindPlacementRepeat();bindSound();bindMotion();
   if (hot && hot.ui) { for (const k of ['tab', 'part', 'partTool', 'mirror', 'view', 'coded', 'fit', 'equipmentId', 'group', 'ped', 'batteryCaliber', 'batteryGuns']) if (hot.ui[k] != null) st[k] = hot.ui[k]; }
   st.fit=C.canonicalWeaponKind?.(st.fit)||st.fit;
   if(!Object.hasOwn(C.EQUIPMENT,st.equipmentId))st.equipmentId=null;
@@ -9284,12 +9536,12 @@ st.ibRows=[];
 function renderInspBar(){
  const bar=$('#inspBar');if(!bar)return;const on=!!ship&&fleet.mode==='design'&&!trial.on;bar.hidden=!on;if(!on)return;
  const draft=C.placementDraftStatus?.(ship)||{pending:[],failed:[]};
- if(!S&&!draft.pending.length&&!draft.failed.length){setHTML(bar,'<div class="ib-head"><b>点検</b><span class="ib-sum">計算中…</span></div>');return;}
+ if(!S&&!draft.pending.length&&!draft.failed.length){st.ibRows=[];st.ibCount=null;if(typeof shelfSync==='function')shelfSync();setHTML(bar,'<div class="ib-head"><b>点検</b><span class="ib-sum">計算中…</span></div>');return;}
  const W=(S?.warnings||[]).slice();
  if(draft.pending.length)W.push({lv:'info',code:'placement-background',text:T('配置した部品の形状・性能を計算しています。'),targets:draft.pending});
  for(const target of draft.failed){const item=ship[target.list]?.find(item=>item.id===target.id),name=item?target.list==='fits'?C.FITS[item.k]?.name:C.partLabel(item):'';W.push({lv:'bad',code:'placement-background-failed',text:(item?T(name)+' #'+item.id+'：':'')+T(C.placementFailureRecord?.(item)?.error||(item?.placement?.validationFailed?item?._placementFailureMessage:null)||'配置の計算で問題が見つかりました。位置や接続を修正してください。'),targets:[target]});}
  const rank={bad:0,warn:1,info:2};W.sort((a,b)=>(rank[a.lv]??3)-(rank[b.lv]??3));st.ibRows=W;
- const n={bad:0,warn:0,info:0};for(const w of W)n[w.lv]=(n[w.lv]||0)+1;
+ const n={bad:0,warn:0,info:0};for(const w of W)n[w.lv]=(n[w.lv]||0)+1;st.ibCount=n;if(typeof shelfSync==='function')shelfSync();/* 2026-12-28 */
  const flagged=new Set();for(const w of W)if(w.lv!=='info')for(const t of w.targets||[])if(t.list==='parts'||t.list==='fits')flagged.add(t.list+t.id);
  const total=ship.parts.length+ship.fits.length,okN=total-[...flagged].filter(k=>k.startsWith('parts')?ship.parts.some(p=>'parts'+p.id===k):ship.fits.some(f=>'fits'+f.id===k)).length;
  const open=st.inspOpen??false,lv=n.bad?'bad':n.warn?'warn':'ok',top=W.find(w=>w.lv!=='info');
@@ -9304,7 +9556,7 @@ function bindInspBar(){
    // 2026-12-25 #218 (user「横画面にすると省略されて見にくくなっちゃう」): on a phone held sideways the list opens below the figures with room for two lines, so its head goes to the top of the column.
    const box=st.inspOpen&&bar.closest?.('.design-readouts');if(box&&box.scrollHeight>box.clientHeight+1)box.scrollTop+=bar.getBoundingClientRect().top-box.getBoundingClientRect().top;
    return;}
-  if(b.dataset.ibpick!=null){const w=st.ibRows[+b.dataset.ibpick];if(!w)return;const ts=(w.targets||[]).filter(t=>(t.list==='parts'||t.list==='fits')&&designEntityEditable(t.list,selFind(t.list,t.id)));
+  if(b.dataset.ibpick!=null){const w=st.ibRows[+b.dataset.ibpick];if(!w)return;if(typeof dsIssuePick==='function'&&dsIssuePick(w))return;/* 2026-12-28 */const ts=(w.targets||[]).filter(t=>(t.list==='parts'||t.list==='fits')&&designEntityEditable(t.list,selFind(t.list,t.id)));
    if(ts.length){designUIEditApply({close:true});designUICancel();designUI.drawer=true;designUI.details=false;designUI.context=null;designUI.layout='edit';designUI.info=null;designUI.resetScroll=true;st.multi={parts:new Set(),fits:new Set()};for(const t of ts)st.multi[t.list].add(t.id);st.sel={list:ts[0].list,id:ts[0].id};st.tab='edit';st.editTool='select';st.edReveal=true;
     if(ts.some(t=>t.list==='parts'&&C.isInternal(selFind('parts',t.id))))st.view='xray';st.dockCollapsed=false;$('#dock').classList.remove('collapsed');syncHud();renderPanel();edFocus(ts[0].list,ts[0].id);refreshOverlay();}
    else{const t=(w.targets||[]).find(t=>t.list||t.part||t.patch||t.tab&&t.tab!=='systems');if(t)openLayoutTarget(t);else toast('この項目は数値の確認だけです（編集する対象はありません）');}}
@@ -15402,25 +15654,27 @@ const TUT_STEPS=[
   items:[{k:'gen',size:130,capsuleRatio:1/* the tutorial's reactor stays the 130 m sphere its text and figures describe */,mirror:false,at:()=>tutDeck(TUT_HULL.L*.3,0)}]}),
  tutPartStep({title:'ハイパーマターを積む',group:'power',text:'炉を動かし続けるには<b>ハイパーマター貯蔵庫</b>（燃料の貯蔵と供給を兼ねる円筒）が要ります。残っている限り炉を動かせます。炉の前の<b>甲板の中心線</b>をタップしてください。',
   items:[{k:'fuel',size:60,mirror:false,at:()=>tutDeck(TUT_HULL.L*.39,0)}]}),
- {title:'艦尾にエンジンを付ける',text:'<b>タービン内蔵型エンジン</b>を選び、艦尾から見る視点にしました。<b>艦尾の面</b>をタップします。「左右対称」がオンなので、中心から離れた所をタップすると左右一対になります。中央にもう1基置けばインペリアル級らしい3基です。炉とノズルの間の機関は自動でつながります。',
-  focus:['[data-part="engine"]','#chipMirror'],
-  setup(){chooseEquipment('internalTurbine');st.mirror=true;st.vmirror=false;st.engineDir=[-1,0,0];st.view='normal';syncHud();tutCam('back');},
-  done:()=>tutCount(p=>p.k==='engine')>=2,auto:()=>{tutTap(...tutStern(TUT_HULL.H*.5,150));tutTap(...tutStern(TUT_HULL.H*.5,0));}},
+ // 2026-12-28 A nozzle needs a drive inside the ship to feed it (since the drives became parts of their own): the step puts that in first, then turns to the stern.
+ {title:'艦尾にエンジンを付ける',text:'まず<b>内蔵推進機関</b>を選んであります。<b>艦尾のすぐ前、甲板の中心線</b>をタップすると船内に収まります。続けて<b>ノズル</b>に持ち替え、艦尾から見る視点に変わります。<b>艦尾の面</b>をタップしてください。「左右対称」がオンなので、中心から離れた所をタップすると左右一対になります。中央にもう1基置けばインペリアル級らしい3基です。',
+  focus:['[data-part="engine"]','#chipMirror'],phase:()=>tutCount(p=>p.k==='engineCore')?'nozzle':'core',
+  select(){st.vmirror=false;st.engineDir=[-1,0,0];if(this.phase()==='core'){st.tab='mod';st.group='power';st.part='engineCore';st.equipmentId=null;st.template=null;st.engineCoreSpec=null;st.partTool='place';st.sel=null;st.size.engineCore=90;st.mirror=false;st.view='xray';}else{chooseEquipment('internalTurbine');st.mirror=true;st.view='normal';}syncHud();tutCam(this.phase()==='core'?'iso':'back');},
+  setup(){this.select();},
+  done:()=>tutCount(p=>p.k==='engine')>=2,auto(){if(!tutCount(p=>p.k==='engineCore')){tutTap(...tutDeck(TUT_HULL.L*.1,0));this.select();}tutTap(...tutStern(TUT_HULL.H*.5,150));tutTap(...tutStern(TUT_HULL.H*.5,0));}},
  tutPartStep({title:'ハイパードライブを積む',group:'power',text:'<b>ハイパードライブ</b>がないとハイパースペースへ入れません。ハイパーマター貯蔵庫より前の<b>甲板の中心線</b>をタップして船内に収めます。',
   items:[{k:'hyper',size:60,mirror:false,at:()=>tutDeck(TUT_HULL.L*.48,0)}]}),
  tutPartStep({title:'シールド発生器を据える',group:'support',view:'normal',text:'<b>シールド発生器</b>を選んであります。<b>艦橋の上</b>を中心から少しずらしてタップすると、左右一対の球形ドームが据わります。インペリアル級の艦橋の上にある、あの2つの球です。',
   items:[{k:'shield',size:34,at:()=>{const b=tutBridge();return tutDeck(b?b.c[0]-b.s[0]*.25:TUT_HULL.L*.2,b?b.s[1]*.28:80);}}]}),
- {title:'主砲を並べる',text:'「配置 → 武装」で<b>2連装重ターボレーザー</b>を選んであります。<b>甲板の左右の縁</b>を艦尾から艦首へ2〜3か所タップしてください。左右対称なので1回で両舷に付きます。',
+ {title:'主砲を並べる',text:'「部品」の「兵装」で<b>2連装重ターボレーザー</b>を選んであります。<b>甲板の左右の縁</b>を艦尾から艦首へ2〜3か所タップしてください。左右対称なので1回で両舷に付きます。',
   focus:['[data-group="weapons"]','[data-fit="stl"]'],
   setup(){st.tab='mod';st.group='weapons';st.fit='stl';st.fitTool='place';st.weaponMount='auto';st.mirror=true;st.sel=null;st.view='normal';syncHud();tutCam('iso');},
   done:()=>ship&&ship.fits.filter(f=>C.FITS[f.k].cat==='w').length>=4,auto:()=>{for(const [x,z] of [[.22,300],[.36,230],[.5,160]])tutTap(...tutDeck(TUT_HULL.L*x,z));}},
  tutPartStep({title:'運用甲板を設ける',group:'air',cam:'bottom',text:'<b>運用甲板</b>を選び、下から見る視点にしました。<b>船底の中央</b>をタップすると船内に収まります。運用甲板の下面は滑走路で、発着口は上面か前後左右の面に開けます。続けて「腹面を切り抜いて発着口を開ける」を押すと、甲板の前の腹面を切り抜き、切り抜いた後ろの壁にシールド式の発着口を開けます。機体をしまう場所は「区画割」の格納区画、航空隊の編成は艦隊の画面で決めます。',
   items:[{k:'hangar',room:[240,120,40],mirror:false,at:()=>tutBelly(TUT_HULL.L*.42,0)}],extra:{label:'腹面を切り抜いて発着口を開ける',show:()=>!!tutClosedHangar(),run:()=>tutOpenHangar()},after:()=>tutOpenHangar()}),
- {title:'着艦補助のトラクター・ビーム',text:'「配置 → 武装」で<b>トラクター・ビーム投射装置</b>を選んであります。<b>切り抜いた凹みの側面の壁</b>をタップしてください。左右対称なので 1 回で両側に付きます。戻ってくる機体を捉えて発着口へ導く、着艦補助の装備です。',
+ {title:'着艦補助のトラクター・ビーム',text:'「部品」の「兵装」で<b>トラクター・ビーム投射装置</b>を選んであります。<b>切り抜いた凹みの側面の壁</b>をタップしてください。左右対称なので 1 回で両側に付きます。戻ってくる機体を捉えて発着口へ導く、着艦補助の装備です。',
   focus:['[data-group="weapons"]','[data-fit="trc"]'],
   setup(){st.tab='mod';st.group='weapons';st.fit='trc';st.fitTool='place';st.weaponMount='auto';st.mirror=true;st.sel=null;st.view='normal';syncHud();tutCam('bottom');tutCamBay();},
   done:()=>!!ship&&ship.fits.some(f=>f.k==='trc'),auto:()=>{/* from inside the cut, toward its starboard wall (found from the deck: the cut's own mark does not survive a reload) */const p=ship.parts.find(p=>p.k==='hangar'&&p.aviationSurfaces?.fore==='ray');if(p){const r=p.room||[p.d,p.d,p.d];tutTap([p.c[0]+r[0]/2+40,p.c[1],p.c[2]],[0,0,1]);}}},
- {title:'性能を確かめて完成',text:'ごく簡素なインペリアル級の完成です。「性能」タブと右の性能諸元で出力・加速・火力を確かめ、注意点は画面下の「点検」で確かめます。「公試に出る」でコルサント上空を操艦し、標的ブイへの射撃で砲塔の射界も確かめられます。艦名を付けて「設計図」から保存しましょう。次は装甲・トレンチ・航空隊や地上部隊の編成に挑戦できます。',
+ {title:'性能を確かめて完成',text:'ごく簡素なインペリアル級の完成です。「性能」の窓で出力・加速・火力を確かめ、注意点は画面の上の「警告」を押して確かめます。「公試」でコルサント上空を操艦し、標的ブイへの射撃で砲塔の射界も確かめられます。艦名を付けて「設計図」から保存しましょう。次は装甲・トレンチ・航空隊や地上部隊の編成に挑戦できます。',
   focus:['#tabs [data-tab="spec"]','#btnMenu'],setup(){st.tab='spec';st.view='normal';st.sel=null;tutCam('iso');},done:()=>true,summary:true}
 ];
 function tutStart(){
@@ -15435,14 +15689,14 @@ function tutStop(){tut.on=false;clearInterval(tut.timer);tut.timer=0;document.bo
 function tutOpen(steps,o={}){tutStop();Object.assign(tut,{on:true,i:0,min:false,steps,kicker:o.kicker||'',end:o.end||'',leave:o.leave||null});document.body.classList.add('tut-on');tutGo(o.at||0,true);}
 function tutGo(i,first){
  tut.i=C.clamp(i,0,tutList().length-1);const s=tutList()[tut.i];tut.phase=s.phase?.()??null;tut.full=false;
- const run=()=>{try{s.setup?.();}catch(e){console.error(e);}syncHud();renderPanel();requestDraw();tutRender();};
+ const run=()=>{try{s.setup?.();}catch(e){console.error(e);}syncHud();renderPanel();requestDraw();tutRender();tutArm();};
  if(first&&!ship?._geoProxy){tutRender();const wait=setInterval(()=>{if(!tut.on){clearInterval(wait);return;}if(ship?._geoProxy){clearInterval(wait);run();}},300);}else run();
  clearInterval(tut.timer);tut.timer=setInterval(tutTick,600);
 }
 function tutSummary(){
  if(!S)return '<p class="tut-wait">性能を計算中…</p>';
  const warn=(S.warnings||[]).filter(w=>w.lv!=='info').length;
- return `<dl class="tut-sum"><div><dt>艦橋</dt><dd>${S.bridges} 基</dd></div><div><dt>計画最大加速</dt><dd>${fG(designAccelerationG(S))}</dd></div><div><dt>一斉射</dt><dd>${fTT(totalVolleyTT(catalogStats(S)))}</dd></div><div><dt>ハイパードライブ</dt><dd>${S.hyperClass?'クラス '+S.hyperClass.toFixed(1):'なし'}</dd></div></dl><p class="tut-note">${warn?`注意点が ${warn} 件あります。画面下の「点検」から該当する部品へ移動できます。`:'大きな問題はありません。'}</p>`;
+ return `<dl class="tut-sum"><div><dt>艦橋</dt><dd>${S.bridges} 基</dd></div><div><dt>計画最大加速</dt><dd>${fG(designAccelerationG(S))}</dd></div><div><dt>一斉射</dt><dd>${fTT(totalVolleyTT(catalogStats(S)))}</dd></div><div><dt>ハイパードライブ</dt><dd>${S.hyperClass?'クラス '+S.hyperClass.toFixed(1):'なし'}</dd></div></dl><p class="tut-note">${warn?`注意点が ${warn} 件あります。画面の上の「警告」を押すと該当する部品が映ります。`:'大きな問題はありません。'}</p>`;
 }
 function tutRender(){
  let box=$('#tut');
@@ -15459,14 +15713,21 @@ function tutRender(){
  <div class="tut-actions"><button type="button" class="btn sm ghost" data-tut="prev" ${tut.i===0?'disabled':''}>戻る</button>${s.extra&&s.extra.show()?`<button type="button" class="btn sm" data-tut="extra">${esc(s.extra.label)}</button>`:''}${s.auto?`<button type="button" class="btn sm" data-tut="auto" ${ready?'':'disabled'}>おまかせで実行</button>`:''}<button type="button" class="btn sm primary" data-tut="${last?tut.leave?'finish':'close':'next'}">${last?tut.steps&&tut.end?esc(tut.end):'チュートリアルを終える':'次へ'}</button></div>`;
  tutDecorate();
 }
+// 2026-12-28 A step that has the player put something on the ship hands it over ready to place: the part is held as if its picture had been picked on the shelf. (A tap used to show only what was tapped.)
+function tutArm(){
+ if(!tut.on||!ship||typeof dsArm!=='function')return;const s=tutList()[tut.i];if(designUI.armed||designUI.quick){const tab=st.tab;designUICancel();st.tab=tab;}
+ if(!s.auto||st.tab!=='mod'||!DESIGN_PLACE_TOOLS.includes(tool()))return;const key=dsCurrentKey(),i=key.indexOf(':'),p=designPartDefinition();designUI.space=designCapability(p).space==='interior'?'interior':'exterior';designUI.category=designCategoryForPick(key.slice(0,i),key.slice(i+1));designUI.mode=null;dshelf.fold=false;dshelf.find=false;
+ if(dsArm())$('#dsBody [data-ds-pick][aria-pressed="true"]')?.scrollIntoView?.({inline:'center',block:'nearest'});
+}
+const TUT_SHELF={'#tabs [data-tab="spec"]':'#dsNav [data-ds-nav="performance"]','#tabs [data-tab="edit"]':'#dsNav [data-ds-nav="list"]','#btnMenu':'#dsMenu','#chipMirror':'#dsMirror'};
 function tutDecorate(){
  $$('.tut-focus').forEach(e=>e.classList.remove('tut-focus'));if(!tut.on)return;/* 2026-12-27 folded too: the box folds as the player begins */
- for(const f of tutList()[tut.i].focus||[]){const sel=typeof f==='function'?f():f;for(const e of $$(sel))e.classList.add('tut-focus');}
+ for(const f of tutList()[tut.i].focus||[]){const sel=typeof f==='function'?f():f,own=$('#dsBody [data-ds="edit"]')&&sel==='#tabs [data-tab="edit"]'?'#dsBody [data-ds="edit"]':TUT_SHELF[sel];for(const e of $$(sel+(own?','+own:/^\[data-(part|fit)=/.test(sel)?',#dsBody [data-ds-pick][aria-pressed="true"]':'')))e.classList.add('tut-focus');}
 }
 let tutLast='';
 function tutTick(){
  if(!tut.on){clearInterval(tut.timer);tut.timer=0;return;}
- const s=tutList()[tut.i];if(s.phase){const ph=s.phase();if(tut.phase!==ph){const was=tut.phase;tut.phase=ph;if(was!=null&&!s.done()){s.select();renderPanel();requestDraw();}}}
+ const s=tutList()[tut.i];if(s.phase){const ph=s.phase();if(tut.phase!==ph){const was=tut.phase;tut.phase=ph;if(was!=null&&!s.done()){s.select();renderPanel();requestDraw();tutArm();}}}
  const key=[tut.i,!!s.done(),!!ship?._geoProxy,tut.min,!!s.extra?.show(),typeof s.summary==='function'?s.summary():s.summary?JSON.stringify([S?.bridges,S?.accelG,S?.alphaTot,S?.hyperClass,S?.warnings?.length]):''].join('|');
  if(key!==tutLast){tutLast=key;tutRender();}else tutDecorate();
 }
@@ -21370,7 +21631,7 @@ const CAMP_ARMS_STEPS = [
  campArmsStep({title: '自分で作る兵装', text: '副官「造船所の技師が兵装の設計も見てほしいそうです。」 まず偵察ウォーカー<b>AT-ST</b>を開きました。砲と装甲を作り変えて性能がどう変わるかを見ます。ここで変えた所は保存されないので思い切って試してください。', setup() { st.sel = null; st.view = 'normal'; syncHud(); tutCam('iso'); }, done: () => true}),
  campArmsStep({title: '砲身を延ばす', text: '顎の<b>レーザー砲</b>を選んであります。「編集」の<b>「長さ」</b>を延ばすと弾が速くなり射程と命中が伸びます。そのぶん重くなり出っ張ります。', focus: ['#tabs [data-tab="edit"]', '[data-craft-laser]'], ask: '長さを延ばしてください。', setup() { const g = campGun(); if (g) campPick('fits', g.id); tutCam('iso'); }, done: () => campGun()?.barrelM >= campBase().barrel * 1.2, auto() { campPick('fits', campGun().id); changeCraftLaser('barrelM', campBase().barrel * 1.5); }}),
  campArmsStep({title: '口径を広げる', text: '<b>「口径」</b>を広げると1発の威力が上がります。太い砲は熱がこもるので続けて撃てる数は減ります。下の欄に1発の威力と射程が出ます。', focus: ['#tabs [data-tab="edit"]', '[data-craft-laser]'], ask: '口径を広げてください。', setup() { const g = campGun(); if (g) campPick('fits', g.id); }, done: () => campGun()?.boreM >= campBase().bore * 1.15, auto() { campPick('fits', campGun().id); changeCraftLaser('boreM', campBase().bore * 1.3); }}),
- campArmsStep({title: '装甲と脚', text: 'ウォーカーは<b>脚</b>で全重量を支えます。何も選んでいない「編集」にある<b>外殻装甲</b>を厚くすると撃たれ強くなりますが脚の負担が増え歩みも遅くなります。少し厚くしてみてください。', focus: ['#tabs [data-tab="edit"]'], ask: '外殻装甲の厚さを変えてください。', setup() { st.sel = null; st.tab = 'edit'; st.view = 'normal'; syncHud(); tutCam('iso'); }, done: () => Math.abs(ship.armor.hull - campBase().plate) > 1e-4, auto() { mutate('外殻装甲を厚くする', () => { ship.armor.hull = Math.round(campBase().plate * 1250) / 1000; }, 'none'); renderPanel(); }, summary: () => { const f = campFigures(); return f ? `<dl class="tut-sum"><div><dt>外殻装甲</dt><dd>${num(ship.armor.hull * 1000)} mm</dd></div><div><dt>重さ</dt><dd>${num(f.mass, 1)} t</dd></div></dl>` : '<p class="tut-wait">性能を計算中…</p>'; }}),
+ campArmsStep({title: '装甲と脚', text: 'ウォーカーは<b>脚</b>で全重量を支えます。「設置一覧」の下のほうにある<b>外殻装甲</b>を厚くすると撃たれ強くなりますが脚の負担が増え歩みも遅くなります。少し厚くしてみてください。', focus: ['#tabs [data-tab="edit"]'], ask: '外殻装甲の厚さを変えてください。', setup() { st.sel = null; st.tab = 'edit'; st.view = 'normal'; syncHud(); tutCam('iso'); }, done: () => Math.abs(ship.armor.hull - campBase().plate) > 1e-4, auto() { mutate('外殻装甲を厚くする', () => { ship.armor.hull = Math.round(campBase().plate * 1250) / 1000; }, 'none'); renderPanel(); }, summary: () => { const f = campFigures(); return f ? `<dl class="tut-sum"><div><dt>外殻装甲</dt><dd>${num(ship.armor.hull * 1000)} mm</dd></div><div><dt>重さ</dt><dd>${num(f.mass, 1)} t</dd></div></dl>` : '<p class="tut-wait">性能を計算中…</p>'; }}),
  campArmsStep({title: 'エンジンを作り変える', text: '次は艦のエンジンです。<b>ノズル</b>を選んであります。「編集」の<b>「ノズル径」</b>を大きくすると受け止められる推力が増えます。', focus: ['#tabs [data-tab="edit"]', '#engine-nozzle-editor'], ask: 'ノズル径を大きくしてください。', setup() { const p = campNozzle(); if (p) { const b = campBase(); if (!b.nozzle) b.nozzle = p.d; campPick('parts', p.id); } tutCam('back'); }, done: () => campNozzle()?.d >= campBase().nozzle * 1.05, auto() { campPick('parts', campNozzle().id); engineSpecAction('d', Math.round(campBase().nozzle * 1.15 * 10) / 10); }}, 'ship'),
  campArmsStep({title: '技師の仕事を終える', text: '砲も装甲もエンジンもすべて同じ「編集」から作り変えられます。気に入った砲は「登録パーツ」にしてほかの設計でも使えます。', setup() { st.tab = 'spec'; st.sel = null; syncHud(); tutCam('iso'); }, done: () => true}, 'ship')
 ];
