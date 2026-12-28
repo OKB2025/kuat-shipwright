@@ -18898,11 +18898,12 @@ function voySensHTML(list) {
 }
 // What our side knows of an enemy ship (SENS-003/004): its stage, and the estimated position and its error.
 // 2026-12-28 (user「艦隊戦で互いに視認してないのに戦闘中になるのはおかしく」; docs/unseen-enemy-2026-12-28.md) 交戦 on the screen is the player's side's own: from the moment it finds an enemy, is hit or strikes (Rts.engaged). With the sensor rules off it is the battle's record.
+const voyLogT0 = new WeakMap();
 const voyFight = sys => !!voy.w && R.engaged(voy.w, 0, sys), voyFightRec = sys => !voyFight(sys) ? null : voy.w.sides[0].fights?.get(sys) || voy.w.battles.get(sys), voyFights = (w = voy.w) => [...w.battles.keys()].filter(s => R.engaged(w, 0, s));
 // How many ships a contact on the operational map says: all identified, at least so many found, or about so many by a report.
 const voyCountText = (n, c) => c.exact ? `${n} 隻` : c.least ? `${n} 隻以上` : `約${n} 隻`;
-const voyStage = u => R.contactStage(voy.w, 0, u), voyContact = u => R.contactOf(voy.w, 0, u.id);
-function voyContactFix(u) { return !!u && voyStage(u) >= 4 && (u.side === 0 || voy.w?.sensors === false || voyContact(u)?.observed !== false); }
+const voyStage = u => Math.max(R.contactStage(voy.w, 0, u), R.raidFound?.(voy.w, 0, u) ? 3 : 0)/* what our craft on a strike see */, voyContact = u => R.contactOf(voy.w, 0, u.id);
+function voyContactFix(u) { return !!u && !!R.raidFound?.(voy.w, 0, u) || !!u && voyStage(u) >= 4 && (u.side === 0 || voy.w?.sensors === false || voyContact(u)?.observed !== false); }
 function voyContactPos(u) { if (!u || voyStage(u) < 1) return null;const p = voyContactFix(u) ? u.pos : voyContact(u)?.est;return Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) ? p : null; }
 function voyFoeName(u) { const st = voyStage(u); return st >= 5 ? u.name : `未識別（${C.SENS.stages[st]}）`; }
 // 2026-12-28 (user「戦術図に、まだ探知していない敵の戦闘機隊が母艦名つきで出ます」) An enemy squadron is shown as far as our side has found it (Rts.squadShown): 0 not at all, 1 where it is and how many craft, 2 also what
@@ -18910,14 +18911,14 @@ function voyFoeName(u) { const st = voyStage(u); return st >= 5 ? u.name : `未�
 const voySqSeen = s => s.side === 0 ? 2 : R.squadShown(voy.w, 0, s), voySqHomeKnown = s => { const h = voy.w.units.get(s.home); return !!h && voyStage(h) >= 5; };
 function voyFoeWingText(list) { const kinds = new Set(list.filter(s => voySqSeen(s) >= 2).map(s => s.craft));if (!list.every(s => voySqSeen(s) >= 2)) return kinds.size ? '航空隊' : '未識別機';return voySqHomeKnown(list[0]) ? voy.w.wings.get(list[0].wing)?.name || '航空隊' : kinds.size === 1 ? R.CRAFT[list[0].craft]?.name || '航空隊' : '航空隊'; }
 // A battle the player has no ship in is watched as it is, in the 3D view, as its ships are (voy3DSeen).
-const voyOnlooker = sys => !R.systemUnits(voy.w, sys).some(x => x.side === 0 && R.alive(x));
+const voyOnlooker = sys => !R.systemUnits(voy.w, sys).some(x => x.side === 0 && R.alive(x)) && !R.craftThere?.(voy.w, 0, sys)/* 2026-12-28 nor craft of ours on a strike */;
 function voySqLabel(s) { const k = voySqSeen(s);return s.side === 0 || voyOnlooker(s.sys) || k >= 2 && voySqHomeKnown(s) ? s.name : k >= 2 ? R.CRAFT[s.craft]?.name || '航空隊' : '未識別機'; }
 const voySq3DSeen = s => !voy.w || s.side === 0 || voySqSeen(s) > 0 || voyOnlooker(s.sys);
 // The battle's record as our side can write it: of an enemy squadron nothing where it had not been found (Rts blog: e.seen), nothing of what it was ordered or did at its carrier (e.own), and by the name it has for us.
 function voyLogText(e) {
  const s = e.sq != null && e.side !== 0 ? voy.w.squads.get(e.sq) : null;
  // 2026-12-28 of an enemy ship nothing while it had not been found, and not its name before it was identified
- if (!s) { const u = e.side != null && e.side !== 0 && e.id != null && e.seen != null ? voy.w.units.get(e.id) : null;if (!u || u.side === 0 || e.seen >= 5 || voyOnlooker(e.sys ?? u.sys)) return e.text;return e.seen >= 1 ? e.text.split(u.name).join('未識別艦') : null; }
+ if (!s) { const u = e.side != null && e.side !== 0 && e.id != null && e.seen != null ? voy.w.units.get(e.id) : null;if (!u || u.side === 0 || e.seen >= 5 || !e.sunk && voyOnlooker(e.sys ?? u.sys)) return e.text;return e.seen >= 1 ? e.text.split(u.name).join('未識別艦') : null; }
  if (e.own || !e.seen) return null;if (e.seen >= 2 && voySqHomeKnown(s)) return e.text;
  const as = e.seen >= 2 ? R.CRAFT[s.craft]?.name || '航空隊' : '未識別機', wing = voy.w.wings.get(s.wing)?.name;return (wing ? e.text.split(wing).join(as) : e.text).split(s.name).join(as);
 }
@@ -19056,7 +19057,7 @@ function voyTacSide() {
   const ctgEta = c => { const e = voyCtgGroups(c).filter(h => !h.transit && h.sys != null && h.sys !== sys).map(h => R.etaTo(w, h.id, sys)).filter(v => v != null); return e.length ? Math.max(...e) : null; };
   body += `<div class="vs-card vs-list"><h3>増援を呼ぶ</h3><ul class="vs-send">${ctgs.map(c => { const eta = ctgEta(c); return `<li><div><b>${esc(c.name)}</b><small>全任務群の到着まで ${eta == null ? '—' : voyClock(eta)}</small></div><button type="button" class="btn sm" data-vsendc="${c.id}" ${eta == null ? 'disabled' : ''}>合同で呼ぶ</button></li>`; }).join('')}${gs.map(h => { const eta = R.etaTo(w, h.id, sys); return `<li><div><b>${esc(h.name)}</b><small>${h.transit ? '航行中' : esc(w.sector.systems[h.sys]?.name || '')} · ${h.units.filter(id => R.alive(w.units.get(id))).length} 隻 · ${eta == null ? 'ジャンプ不能' : '到着まで ' + voyClock(eta)}</small></div><button type="button" class="btn sm" data-vsend="${h.id}" ${eta == null || h.transit || h.spool ? 'disabled' : ''}>呼び寄せる</button></li>`; }).join('') || '<li class="muted">ほかの部隊はありません</li>'}</ul><p class="note">到着時間は任務群で最も遅いハイパードライブで決まります。交戦中の任務群の基本準備時間は ${R.RULES.withdrawSpool} 秒で、全艦のハイパードライブが満充電になるまで続きます。砲撃や被弾だけで準備は止まりません。満充電の後、ドライブが自動で光速の50%まで加速してから突入します。通常航行の速度は問いません。</p></div>`;
  } else {
-  const b = w.battles.get(sys);body += `<div class="vs-card vs-list vs-log"><h3>戦闘記録</h3><ul>${(b?.log || []).map(e => ({...e, text: voyLogText(e)})).filter(e => e.text != null).slice(-40).reverse().map(e => `<li class="${e.side === 0 ? 'own' : e.side === 1 ? 'foe' : ''}"><span>${voyClock(Math.max(0, e.t - (voyFightRec(sys)?.t0 ?? e.t)))}</span>${esc(e.text)}</li>`).join('') || '<li class="muted">記録はまだありません</li>'}</ul></div>`;
+  const b = w.battles.get(sys), rows = (b?.log || []).map(e => ({...e, text: voyLogText(e)})).filter(e => e.text != null);if (b && rows.length && !voyLogT0.has(b)) voyLogT0.set(b, rows[0].t);const t0 = voyLogT0.get(b) ?? 0/* from the first thing our side knows of */;body += `<div class="vs-card vs-list vs-log"><h3>戦闘記録</h3><ul>${rows.slice(-40).reverse().map(e => `<li class="${e.side === 0 ? 'own' : e.side === 1 ? 'foe' : ''}"><span>${voyClock(Math.max(0, e.t - t0))}</span>${esc(e.text)}</li>`).join('') || '<li class="muted">記録はまだありません</li>'}</ul></div>`;
  }
  return tabs + body;
 }
@@ -19412,8 +19413,8 @@ function voy3DTap(px, py) {
 // What the player's side may see of a ship in the watched battle: its own ships, and enemies it holds a fix on.
 // Whom the view may be put on: the player's ships, enemies it holds a fix on, anyone in a battle the player has no ship in (high-effort review: choosing a ship to
 // follow showed an unfound enemy where it is).
-function voySpecCan(u) { return !!u && (u.side === 0 || voyContactFix(u) || !R.systemUnits(voy.w, u.sys).some(x => x.side === 0 && R.alive(x))); }
-function voy3DSeen(u) { const B = trial.battle; return !voy.w || u.side === 0 || voyContactFix(u) || (B?.spectate && u.id === B.follow)/* the ship the view is on */ || !R.systemUnits(voy.w, u.sys).some(x => x.side === 0 && R.alive(x))/* a battle the player has no ship in is watched as it is */; }
+function voySpecCan(u) { return !!u && (u.side === 0 || voyContactFix(u) || !R.systemUnits(voy.w, u.sys).some(x => x.side === 0 && R.alive(x)) && !R.craftThere?.(voy.w, 0, u.sys)); }
+function voy3DSeen(u) { const B = trial.battle; return !voy.w || u.side === 0 || voyContactFix(u) || (B?.spectate && u.id === B.follow)/* the ship the view is on */ || !R.systemUnits(voy.w, u.sys).some(x => x.side === 0 && R.alive(x)) && !R.craftThere?.(voy.w, 0, u.sys)/* a battle the player has no ship in is watched as it is */; }
 // 2026-12-03 What the tactical map showed of the selection, in the 3D view (towards retiring the 2D map, handoff 2026-11-20 §10): a ring on each selected
 // ship, the dashed line of its order to the point it is sent to (a small circle there) or to the ship it is to attack (where the sensors hold it). Drawn on a
 // canvas over the view, under the marks; only for the watched system's selection.
@@ -19776,8 +19777,8 @@ function voyPilotInit() {
  const B = {rts: true, O, E, acc: 0, extra: new Map(), seen: w.battles.get(sys)?.log.at(-1)?.n || 0, result: null, orderT: 0, me, plan: null, ticker: [], kills: 0, disabled: 0, cined: true, hadBattle: R.engaged(w, 0, sys), arrive: new Map(), ghosts: [],
   modIndex: new Map((me.p.modules || []).map((m, i) => [m.fit, i]).filter(([f]) => f != null)), b: {get units() { return R.systemUnits(w, sys); }, get time() { return w.time; }, get ionBolts() { return (w.ionBolts || []).filter(b => b.sys === sys); }}};
  trial.battle = B;trial.targets = [];trial.vbolts = [];trial.hatchBeams = null;trial.foeCraft = [];trial.foeMissiles = [];trial.ownCraft = [];spaceRefresh();
- let near = null, nd = Infinity;for (const u of R.systemUnits(w, sys)) { if (u.side === me.side || !R.fighting(u)) continue; const d = Math.hypot(u.pos[0] - me.pos[0], u.pos[1] - me.pos[1], u.pos[2] - me.pos[2]); if (d < nd) { nd = d; near = u; } }
- trial.lookAt = near;
+ let near = null, nd = Infinity;for (const u of R.systemUnits(w, sys)) { if (u.side === me.side || !R.fighting(u) || !voyContactPos(u)/* 2026-12-28 the view turned to an enemy nobody had found */) continue; const d = Math.hypot(u.pos[0] - me.pos[0], u.pos[1] - me.pos[1], u.pos[2] - me.pos[2]); if (d < nd) { nd = d; near = u; } }
+ trial.lookAt = near && {...near, pos: voyContactPos(near).slice()};
 }
 // Craft and missiles in 3D. v21.2 Near the camera each squadron flies in its formation (R.craftFormation, along
 // its heading), one point per craft still flying, and fights as the battle says: its guns fire at the squadron it is
@@ -20573,12 +20574,12 @@ function voyGhost(u) { const B = trial.battle, p = spaceWorld(u); B.ghosts.push(
 // Ships coming out of hyperspace, each when its turn comes (warp.t from 0), timed on the screen's clock;
 // and the streaks of ships that jumped out, fading.
 function voyWarpFx(B, w, sys, dt, skip) {
- for (const u of R.systemUnits(w, sys)) if (u.warp && u.warp.t >= 0 && !B.arrive.has(u.id) && !skip?.(u)) { B.arrive.set(u.id, {t: 0, run: u.warp.run || 0}); sndAt('hyperspace_in', spaceWorld(u), {gain: .5, far: 90000}); }
+ for (const u of R.systemUnits(w, sys)) if (u.warp && u.warp.t >= 0 && !B.arrive.has(u.id) && !skip?.(u)) { B.arrive.set(u.id, {t: 0, run: u.warp.run || 0}); if (B.spectate && !voy3DSeen(u)) continue; sndAt('hyperspace_in', spaceWorld(u), {gain: .5, far: 90000}); }
  for (const [id, a] of B.arrive) { a.t += dt; if (a.t > 1.2 && !w.units.get(id)?.warp) B.arrive.delete(id); }
  for (const g of B.ghosts) g.t += dt;B.ghosts = B.ghosts.filter(g => g.t < (g.burstDone?.15:.8));
 }
 function voySpectateStep(dt) {
- const B = trial.battle;if (!B?.spectate) return;const w = trial.rts.w, sys = trial.rts.sys, here = R.systemUnits(w, sys), before = new Map(here.map(u => [u.id, {dead: u.dead}])), t0 = w.time;
+ const B = trial.battle;if (!B?.spectate) return;const w = trial.rts.w, sys = trial.rts.sys, here = R.systemUnits(w, sys), before = new Map(here.map(u => [u.id, {dead: u.dead, seen: voy3DSeen(u)}])), t0 = w.time;
  voyTick(dt);if (!trial.on || trial.battle !== B) return;B.acc = w.acc;B.woundT = (B.woundT || 0) + dt;if (w.time > t0) { fxWounds(Math.min(B.woundT, w.time - t0));B.woundT = 0; }/* however fast the battle runs, fires burst at the pace of the clock on the wall. 2026-12-27 what breaks and burns inside the units shows here too (before: only in a battle of the trial) */
  const j0 = trial.jump?.follow ? trial.jump : null, away = j0 && !j0.arrived;
  // Ships that left: a followed ship of ours takes the camera with its task group; the rest streak away.
@@ -20586,7 +20587,7 @@ function voySpectateStep(dt) {
  if (gone.length) {
   const f = w.units.get(B.follow), fly = !j0 && f && f.side === 0 && f.sys == null && gone.includes(f) ? gone.filter(u => u.group === f.group) : [];
   if (fly.length) { const ahead = (w.groups.get(f.group)?.units || []).map(id => w.units.get(id)).filter(x => x && R.alive(x) && x.sys == null && !fly.includes(x)); voyFollowDepart(f, fly.filter(u => u !== f), ahead); }
-  for (const u of gone) if (!fly.includes(u)) { voyGhost(u); if (away && u.group === j0.gid && j0.P0) j0.mates.push({u, off: tv.sub(spaceWorld(u), j0.P0), rot: spaceRot(B.E, u.yaw), tunnel: true}); }
+  for (const u of gone) if (!fly.includes(u)) { if (!before.get(u.id)?.seen) continue;/* 2026-12-28 one not found leaves unseen */voyGhost(u); if (away && u.group === j0.gid && j0.P0) j0.mates.push({u, off: tv.sub(spaceWorld(u), j0.P0), rot: spaceRot(B.E, u.yaw), tunnel: true}); }
  }
  if (!away) {
   if (w.time > t0) { const shots = []; for (const u of R.systemUnits(w, sys)) { const x = voyShotOf(u, t0); if (x) shots.push(x); } for (const x of w.swShots || []) if (x.sys === sys && x.t > t0) shots.push({...x, sw: true}); spaceShots(shots); }

@@ -26,8 +26,14 @@ test('the fight begins for a side as it finds the enemy, and ends after he is lo
  const w=world(4e7,{foeAi:false}),[foe]=units(w,1);run(w,3);hold(w,0,foe,1);R.engageTick(w);w.time+=2;R.engageTick(w);assert.equal(R.engaged(w,0,SYS),false,'a faint return is no ship yet');
  hold(w,0,foe,2);w.time+=2;R.engageTick(w);assert.equal(R.engaged(w,0,SYS),true);assert.equal(R.engaged(w,1,SYS),false,'he does not know');assert.deepEqual(told(w,0).filter(t=>/交戦開始/.test(t)).length,1);assert.deepEqual(told(w,1).filter(t=>/交戦/.test(t)),[]);
  w.sides[0].tc.clear();w.time+=R.ENGAGE.holdS/2;R.engageTick(w);assert.equal(R.engaged(w,0,SYS),true,'it goes on for a while');w.time+=R.ENGAGE.holdS;R.engageTick(w);assert.equal(R.engaged(w,0,SYS),false);assert.ok(told(w,0).some(t=>/交戦終了：敵の反応なし/.test(t)));
- // every ship it had found is lost: at once
- hold(w,0,foe,5);w.time+=2;R.engageTick(w);assert.equal(R.engaged(w,0,SYS),true);w.sides[0].tc.clear();foe.dead=true;w.time+=2;R.engageTick(w);assert.equal(R.engaged(w,0,SYS),false);
+});
+test('it ends at once when every ship it had found is lost, and alike whether one lies hidden or not; the loss clears the map and the supply line',()=>{
+ for(const hidden of [true,false]){const w=world(4e7,{foeAi:false}),us=units(w,1);run(w,3);if(!hidden)us[1].dead=true;hold(w,0,us[0],5);run(w,3);assert.equal(R.engaged(w,0,SYS),true);const c=w.sides[0].contacts.get(us[0].group);assert.equal(c.ships,1);
+  R.shipLost(w,SYS,us[0],'沈む');us[0].dead=true;w.sides[0].tc.delete(us[0].id);let n=0;while(R.engaged(w,0,SYS)&&n++<30)R.step(w,1);assert.ok(n<4,`hidden ${hidden}: ${n} s`);run(w,3);assert.equal(w.sides[0].contacts.size,0);for(const u of units(w,0))u.sys=1;R.supplyLines(w);assert.equal(w.sides[0].supply.foe.has(SYS),false);}
+});
+test('a ship to be boarded is gone up to, and a wing sent at a faint contact flies',()=>{
+ const w=world(2e5,{foeAi:false}),[u]=units(w,0),[t]=units(w,1),x=[...w.wings.values()].find(x=>x.side===0);hold(w,0,t,1);t.out='航行不能';u.tractor={target:t.id,mode:'capture'};const at=t.pos.slice();R.step(w,1);assert.ok(Math.hypot(...t.pos.map((v,i)=>v-at[i]))<5e3);assert.ok(!u.tractor?.lock);
+ const q=world(2e5,{foeAi:false}),e=units(q,1)[0],y=[...q.wings.values()].find(x=>x.side===0);let out=false;for(let i=0;i<60&&!out;i++){hold(q,0,e,1);if(!i)assert.equal(R.orderWing(q,y.id,{type:'strike',target:e.id}),true);R.step(q,1);out=y.squads.some(id=>q.squads.get(id).state==='out');}assert.ok(out);
 });
 test('the computer, charging for a jump when it finds the enemy, turns to fight; outmatched it goes on',()=>{
  const w=world(5e4,{ai:true,hold:false});R.step(w,1);assert.ok([...w.groups.values()].every(g=>g.spool),'they were leaving');assert.ok(run(w,40,()=>R.engaged(w,0,SYS)&&R.engaged(w,1,SYS)));run(w,3);assert.ok([...w.groups.values()].every(g=>!g.spool));
@@ -70,7 +76,7 @@ test('with the sensor rules off a battle is one for both from the start, as befo
 });
 test('the screen: the record leaves out an enemy ship not found, and does not name one not identified',()=>{
  const src=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),from=src.indexOf('const voyFight ='),to=src.indexOf('// Superweapons of the ships chosen',from);assert.ok(from>0&&to>from);const w=world(4e7,{foeAi:false}),[u]=units(w,1),voy={w},A=new Function('voy','R','C',src.slice(from,to)+';return {voyLogText,voyFight,voyCountText,voyFights};')(voy,R,C);
- const e=seen=>({side:1,id:u.id,sys:SYS,seen,text:`${u.name}：主砲沈黙`});assert.equal(A.voyLogText(e(0)),null);assert.equal(A.voyLogText(e(3)),'未識別艦：主砲沈黙');assert.equal(A.voyLogText(e(5)),`${u.name}：主砲沈黙`);
+ const e=seen=>({side:1,id:u.id,sys:SYS,seen,text:`${u.name}：主砲沈黙`});assert.equal(A.voyLogText(e(0)),null);assert.equal(A.voyLogText({...e(0),sys:20,sunk:true}),null,'nor its loss where nobody of ours is');assert.equal(A.voyLogText(e(3)),'未識別艦：主砲沈黙');assert.equal(A.voyLogText(e(5)),`${u.name}：主砲沈黙`);
  run(w,3);assert.equal(A.voyFight(SYS),false);assert.deepEqual(A.voyFights(),[]);assert.deepEqual([A.voyCountText(3,{exact:true}),A.voyCountText(3,{least:true}),A.voyCountText(3,{})],['3 隻','3 隻以上','約3 隻']);
  assert.match(src,/n \? `敵 \$\{n\}\+` : '敵 不明'/);
  assert.ok(!/w\.battles\.has/.test(src),'the screen asks its own side, not the record');
