@@ -26957,6 +26957,191 @@ function move(F,k,pos){drop(F,k);k.pos=pos.slice();enter(F,k);if(k.unit)k.unit.p
 return {RULES,DENSITY,WHERE,option,field,near,first,clear,mass,shotShare,hurt,unit,move};
 })();
 
+// ============================================================
+// World: the one map of a planet that both its picture and its ground are made from (2026-12-28, user「惑星の外観とバイオームを連動させて」; docs/planet-biomes-2026-12-28.md)
+// A place is a direction n from the planet's middle (a unit vector). What is there — how high it lies over or under the sea, how warm, how wet, how rugged, which country (biome) — follows from n and a few numbers of the planet alone: nothing is stored. The same
+// sums are done here and, pixel by pixel, in the picture from orbit (js/gfx.js GLSL_WORLD): the noise is made of whole numbers below 2^24, which a 32-bit float holds exactly, so both come to the same land. Only + − × ÷ and square roots are used, the same on every machine.
+// A planet's climate (CLIMATES) names its countries and how much of the dry land each has; where they lie follows from the warmth, the wet and the ruggedness each belongs to (BIOMES at), with biases worked out so that the shares come true (solve).
+// ============================================================
+const World = (() => {
+'use strict';
+const {Number,Object,Array,JSON,Map,Set,Float64Array,Uint8Array,String}=globalThis,Infinity=globalThis.Infinity; // v13 PERF see Core
+const floor = Math.floor, clamp = (x, a, b) => x < a ? a : x > b ? b : x, step = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1);return t * t * (3 - 2 * t); };
+const unit = v => { const l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1;return [v[0] / l, v[1] / l, v[2] / l]; };
+// ---------- the countries ----------
+// at: the warmth, wet and ruggedness (about 0 … 1) it belongs to. terrain: shares of woods (or crystals, or blocks), hills and water on the battle's map of cells (Ground.makeMap), 4th: they are blocks. c: the low ground (two colours), the rock, the heights, the shore, what flows.
+// tree: what grows in its woods, [colour, about how high (m), its shape, how wide against others of it]; without it what the shares call woods are rocks or crystals. A forest is trees as far as one sees, with clearings (Gfx.landWoods).
+// land: the relief one stands on (Gfx.landAt, its K): low, hill, high (m), share of mountains, wide (half a river, m), vale; dunes (m), steps (mesas), craters, dry (beds without water). ★ all of it.
+const BIOMES = Object.freeze({
+ grass: {name: '草原', at: [.55, .5, .3], terrain: [.14, .08, .04], tree: [[.13, .23, .08], 14, 'broad'], c: [[.18, .27, .11], [.36, .35, .19], [.38, .34, .29], [.92, .94, .97], [.66, .60, .45], [.045, .16, .22]], land: {low: 80, hill: 110, high: 1500, share: .24, wide: 70, vale: 2600}},
+ forest: {name: '森林', at: [.5, .78, .45], terrain: [.78, .10, .05], tree: [[.056, .118, .042], 28, 'pine'], c: [[.055, .14, .045], [.10, .19, .06], [.25, .24, .20], [.16, .22, .10], [.33, .29, .20], [.05, .12, .12]], land: {low: 70, hill: 210, high: 1400, share: .34, wide: 70, vale: 2200, wood: 1, brook: .55}},
+ // 2026-12-28 (user「森の地形について」): trees that dwarf all others, with a floor of ferns, brooks and banks (Gfx: the groves).
+ giant: {name: '巨木の森', at: [.55, .95, .36], terrain: [.86, .08, .03], tree: [[.058, .108, .040], 78, 'giant'], c: [[.050, .115, .040], [.090, .150, .052], [.20, .18, .15], [.15, .21, .09], [.30, .27, .22], [.05, .10, .095]], land: {low: 70, hill: 170, high: 1200, share: .28, wide: 60, vale: 2200, wood: 1, brook: 1}},
+ jungle: {name: '密林', at: [.95, .85, .4], terrain: [.82, .08, .07], tree: [[.062, .155, .040], 28, 'broad', 1.5], c: [[.05, .16, .035], [.13, .23, .05], [.27, .24, .19], [.18, .26, .09], [.38, .33, .21], [.06, .13, .10]], land: {low: 60, hill: 220, high: 1200, share: .32, wide: 80, vale: 2000, wood: 1}},
+ swamp: {name: '湿地', at: [.8, 1.05, .05], terrain: [.46, .02, .18], tree: [[.115, .150, .065], 17, 'broad', 1.35], c: [[.10, .13, .055], [.20, .19, .10], [.22, .20, .15], [.18, .20, .11], [.20, .17, .11], [.055, .07, .045]], land: {low: 14, hill: 24, high: 300, share: .08, wide: 120, vale: 3200, wood: .7}},
+ steppe: {name: '乾いた草地', at: [.72, .28, .3], terrain: [.05, .10, .01], tree: [[.29, .28, .13], 8, 'broad'], c: [[.38, .34, .18], [.50, .43, .25], [.42, .35, .26], [.55, .50, .40], [.60, .52, .36], [.10, .18, .20]], land: {low: 100, hill: 120, high: 1500, share: .28, wide: 40, vale: 1800}},
+ desert: {name: '砂漠', at: [.95, .05, .2], terrain: [0, .10, 0], c: [[.80, .64, .42], [.70, .50, .32], [.58, .36, .23], [.76, .56, .38], [.72, .58, .40], [.12, .24, .22]], land: {low: 150, hill: 60, high: 700, share: .28, wide: 34, vale: 1000, dry: 1, dunes: 16}},
+ rock: {name: '岩石砂漠', at: [.85, .05, .8], terrain: [0, .22, 0], c: [[.68, .50, .33], [.56, .38, .24], [.50, .31, .20], [.70, .50, .34], [.62, .47, .32], [.12, .24, .22]], land: {low: 150, hill: 80, high: 1000, share: .58, wide: 34, vale: 1000, dry: 1, steps: 1}},
+ tundra: {name: 'ツンドラ', at: [.2, .4, .3], terrain: [.08, .10, .06], tree: [[.18, .23, .16], 7, 'cone'], c: [[.34, .34, .25], [.47, .45, .38], [.38, .36, .33], [.90, .92, .95], [.50, .47, .40], [.10, .20, .26]], land: {low: 70, hill: 130, high: 1500, share: .28, wide: 80, vale: 2600}},
+ ice: {name: '氷原', at: [0, .5, .35], terrain: [.02, .12, .02], c: [[.84, .89, .95], [.70, .79, .89], [.40, .43, .48], [.95, .97, 1], [.74, .83, .92], [.40, .60, .72]], land: {low: 120, hill: 170, high: 2300, share: .36, wide: 210, vale: 3000, snow: 1}},
+ mount: {name: '山岳', at: [.45, .5, 1.05], terrain: [.26, .30, .02], tree: [[.075, .145, .070], 18, 'cone'], c: [[.27, .28, .17], [.38, .35, .26], [.36, .33, .29], [.92, .94, .97], [.50, .46, .38], [.06, .17, .23]], land: {low: 120, hill: 220, high: 3000, share: .74, wide: 50, vale: 2200}},
+ barren: {name: '荒野', at: [.6, .2, .4], terrain: [.02, .22, 0], c: [[.42, .36, .31], [.26, .23, .21], [.31, .27, .25], [.50, .45, .40], [.36, .31, .27], [.2, .2, .2]], land: {low: 60, hill: 200, high: 1500, share: .40, wide: 0, vale: 0, craters: 1}},
+ lava: {name: '溶岩地帯', at: [1, .3, .7], terrain: [0, .16, .14], c: [[.115, .090, .082], [.21, .155, .130], [.17, .13, .115], [.24, .19, .17], [.15, .10, .085], [.9, .3, .05]], land: {low: 70, hill: 150, high: 2100, share: .50, wide: 120, vale: 2000}},
+ ash: {name: '火山灰の平原', at: [.7, .3, .2], terrain: [0, .14, .03], c: [[.17, .15, .14], [.28, .25, .23], [.14, .12, .11], [.30, .27, .25], [.13, .11, .10], [.9, .3, .05]], land: {low: 80, hill: 130, high: 1300, share: .30, wide: 30, vale: 1600}},
+ salt: {name: '塩原', at: [.8, .1, .1], terrain: [0, .06, 0], c: [[.90, .89, .87], [.80, .77, .74], [.52, .24, .17], [.88, .86, .84], [.62, .25, .17], [.5, .2, .15]], land: {low: 60, hill: 20, high: 700, share: .16, wide: 34, vale: 1000, dry: 1}},
+ crystal: {name: '結晶の原', at: [.3, .3, .5], terrain: [.14, .12, .01], c: [[.42, .60, .66], [.60, .72, .76], [.30, .44, .52], [.80, .92, .96], [.52, .64, .68], [.30, .55, .66]], land: {low: 90, hill: 120, high: 1500, share: .34, wide: 60, vale: 2000}},
+ fungus: {name: '菌類の森', at: [.85, .85, .4], terrain: [.60, .08, .06], tree: [[.44, .22, .30], 22, 'cap'], c: [[.12, .20, .10], [.38, .27, .28], [.30, .24, .20], [.42, .34, .26], [.40, .34, .26], [.06, .16, .16]], land: {low: 60, hill: 160, high: 1000, share: .28, wide: 80, vale: 2000, wood: .8}},
+ gloom: {name: '影の森', at: [.6, .8, .4], terrain: [.70, .10, .05], tree: [[.050, .055, .110], 26, 'cone'], c: [[.035, .045, .075], [.075, .075, .13], [.12, .12, .16], [.10, .10, .18], [.10, .10, .14], [.02, .05, .10]], land: {low: 60, hill: 190, high: 1300, share: .34, wide: 60, vale: 2000, wood: 1}},
+ // What lies over the countries: by the water, where a city stands, where the ships' guns have burnt the ground (scars).
+ coast: {name: '海岸', terrain: [.10, .06, .14], c: null, land: null},
+ city: {name: '都市', terrain: [.30, .04, .01, true], c: null, land: null},
+ burnt: {name: '焼けた地表', terrain: [0, .12, 0], c: [[.050, .046, .044], [.12, .10, .09], [.09, .08, .075], [.16, .14, .13], [.08, .07, .065], [.9, .3, .05]], land: null}});
+// The part of each country that is a plain (the rest is hills); the mountains have none. 2026-12-28 user「起伏の多い地形が多すぎるので平地も生成されるようにして」 ★
+const FLAT = Object.freeze({grass: .72, forest: .6, giant: .62, jungle: .55, swamp: 1, steppe: .75, desert: .65, rock: .3, tundra: .65, ice: .6, mount: 0, barren: .5, lava: .4, ash: .7, salt: 1, crystal: .5, fungus: .5, gloom: .5});
+const KEYS = Object.keys(BIOMES), ZONES = 6;
+// ---------- the climates ----------
+// sea: the share of the globe under water; z: its countries and their parts of the land; city: the part of the land that is built over; cloud: 0 … 1, air: their colour; lat: how much colder the poles are; size: of its continents; pal: other colours for a country ({low ground 1, 2, rock}). The planets of the map by what is told of their climate; ★ the numbers are estimates.
+const RED = [[.62, .33, .20], [.50, .24, .15], [.40, .19, .13]], PALE = [[.74, .70, .62], [.60, .56, .49], [.46, .43, .38]], DARK = [[.17, .17, .19], [.10, .10, .115], [.08, .08, .09]], GREY = [[.44, .44, .46], [.30, .30, .32], [.27, .27, .29]];
+const CLIMATES = Object.freeze({
+ chandrila: {sea: .5, z: {grass: 55, forest: 20, mount: 18, ice: 7}, city: .03}, brentaal: {sea: .4, z: {grass: 38, steppe: 32, mount: 20, ice: 10}, city: .18}, alderaan: {sea: .35, z: {grass: 42, mount: 33, forest: 19, ice: 6}, city: .03},
+ kuat: {sea: .45, z: {forest: 40, grass: 40, mount: 11, ice: 9}, city: .1}, corellia: {sea: .5, z: {grass: 36, forest: 30, steppe: 14, mount: 14, ice: 6}, city: .12}, duro: {z: {barren: 80, rock: 20}, pal: {barren: GREY, rock: GREY}},
+ hosnianprime: {sea: .2, z: {grass: 72, mount: 18, ice: 10}, city: .75}, abregado: {sea: .45, z: {grass: 40, steppe: 32, mount: 18, ice: 10}, city: .12}, byss: {z: {barren: 60, rock: 40}, pal: {barren: DARK, rock: DARK}},
+ catoneimoidia: {air: [.86, .80, .74], sea: .2, z: {forest: 50, mount: 36, jungle: 14}, city: .03, cloud: .8}, fondor: {sea: .4, z: {steppe: 48, grass: 30, rock: 22}, city: .2}, thyferra: {sea: .25, z: {jungle: 85, swamp: 15}, lat: .5}, yagdhul: {sea: .7, z: {rock: 50, steppe: 50}}, bilbringi: {z: {barren: 85, rock: 15}},
+ jakku: {z: {desert: 85, rock: 15}, cloud: .05}, onderon: {sea: .2, z: {jungle: 75, mount: 15, grass: 10}, lat: .5}, umbara: {air: [.30, .31, .40], sea: .1, z: {gloom: 85, mount: 15}, lat: .4, cloud: .7, pal: {mount: DARK}}, mimban: {air: [.66, .65, .60], sea: .15, z: {swamp: 74, jungle: 16, mount: 10}, cloud: .9, lat: .5}, pasaana: {z: {desert: 70, rock: 30}, cloud: .05},
+ kashyyyk: {sea: .3, z: {giant: 62, forest: 18, mount: 11, swamp: 9}, lat: .6, tall: 1.25}, naboo: {sea: .35, z: {grass: 42, forest: 20, swamp: 16, mount: 15, ice: 7}, city: .02}, malastare: {sea: .15, z: {grass: 40, forest: 24, steppe: 20, mount: 16}, city: .02}, mandalore: {z: {desert: 72, rock: 28}, city: .01, cloud: .05, pal: {desert: PALE, rock: PALE}},
+ ordmantell: {sea: .3, z: {steppe: 40, rock: 25, mount: 20, grass: 15}, city: .04}, dathomir: {air: [.66, .40, .36], z: {rock: 65, barren: 35}, cloud: .45, pal: {rock: [[.40, .16, .13], [.27, .10, .09], [.22, .09, .08]], barren: [[.33, .15, .13], [.20, .09, .09], [.18, .08, .08]]}}, bothawui: {sea: .35, z: {grass: 40, forest: 30, steppe: 14, mount: 10, ice: 6}, city: .08},
+ takodana: {sea: .35, z: {forest: 85, mount: 15}, lat: .6}, kijimi: {sea: .05, z: {mount: 50, ice: 45, tundra: 5}, lat: .4}, anaxes: {sea: .4, z: {grass: 40, forest: 35, mount: 15, ice: 10}, city: .1}, tatooine: {z: {desert: 62, rock: 34, salt: 4}, cloud: 0}, geonosis: {z: {rock: 75, barren: 25}, cloud: .08, pal: {rock: RED, barren: RED}},
+ ryloth: {z: {rock: 55, desert: 28, steppe: 11, forest: 6}, cloud: .08, pal: {rock: RED}}, rodia: {sea: .35, z: {jungle: 60, swamp: 40}, lat: .4}, christophsis: {sea: .04, z: {crystal: 82, mount: 18}, city: .02}, kessel: {z: {barren: 75, rock: 25}, pal: {barren: GREY, rock: GREY}}, teth: {sea: .15, z: {jungle: 78, mount: 22}, lat: .4},
+ nalhutta: {air: [.62, .62, .48], sea: .15, z: {swamp: 90, steppe: 10}, city: .04, lat: .4}, toydaria: {sea: .2, z: {swamp: 88, jungle: 12}, lat: .4}, hoth: {sea: .06, z: {ice: 72, mount: 25, tundra: 3}, lat: .3, cloud: .5}, dagobah: {air: [.66, .70, .62], sea: .12, z: {swamp: 94, jungle: 6}, lat: .3, cloud: .9}, mustafar: {air: [.34, .28, .25], sea: .16, z: {lava: 50, ash: 35, rock: 15}, pal: {rock: DARK}},
+ utapau: {z: {rock: 52, desert: 28, steppe: 20}, cloud: .12, pal: {rock: PALE, desert: PALE}}, endor: {sea: .08, z: {giant: 62, forest: 20, mount: 11, grass: 7}, lat: .5}, yavin: {sea: .2, z: {jungle: 88, mount: 7, swamp: 5}, lat: .3}, lothal: {sea: .25, z: {grass: 68, mount: 15, steppe: 12, ice: 5}, city: .02}, scarif: {sea: .93, z: {jungle: 100}, lat: .2, cloud: .3, size: 2.6},
+ felucia: {sea: .2, z: {fungus: 88, swamp: 12}, lat: .3}, saleucami: {sea: .1, z: {steppe: 45, desert: 25, swamp: 20, rock: 10}}, mygeeto: {sea: .04, z: {crystal: 55, ice: 30, mount: 15}, city: .06}, dantooine: {sea: .25, z: {grass: 68, steppe: 15, forest: 11, mount: 6}}, malachor: {z: {barren: 78, rock: 22}, pal: {barren: DARK, rock: DARK}},
+ lianna: {sea: .35, z: {grass: 40, steppe: 30, forest: 12, mount: 10, ice: 8}, city: .2}, moncala: {sea: .985, z: {forest: 60, grass: 40}, cloud: .5, size: 2.6}, eriadu: {sea: .4, z: {steppe: 40, grass: 20, mount: 20, forest: 15, ice: 5}, city: .22}, sullust: {air: [.38, .33, .30], sea: .06, z: {ash: 45, lava: 30, rock: 25}, pal: {rock: DARK}}, crait: {z: {salt: 82, rock: 18}, pal: {rock: [[.60, .22, .15], [.48, .16, .11], [.42, .15, .10]]}},
+ dqar: {sea: .25, z: {forest: 75, grass: 15, mount: 10}}, bonadan: {z: {rock: 50, desert: 50}, city: .3, pal: {rock: RED}}, ferrix: {z: {rock: 55, steppe: 30, desert: 15}, city: .02, pal: {rock: PALE}}, ajankloss: {sea: .15, z: {jungle: 90, mount: 10}, lat: .3}, exegol: {air: [.24, .27, .36], z: {barren: 80, rock: 20}, cloud: .9, pal: {barren: DARK, rock: DARK}},
+ csilla: {sea: .05, z: {ice: 76, mount: 20, tundra: 4}, lat: .3, city: .03}, ilum: {sea: .02, z: {ice: 50, mount: 35, crystal: 15}, lat: .3}, ahchto: {sea: .95, z: {grass: 60, mount: 40}, cloud: .5, size: 2.4}, batuu: {sea: .3, z: {forest: 60, mount: 30, grass: 10}}, bakura: {sea: .4, z: {grass: 40, forest: 40, mount: 14, ice: 6}},
+ muunilinst: {sea: .4, z: {grass: 45, forest: 20, mount: 20, steppe: 15}, city: .15}, serenno: {sea: .3, z: {forest: 58, grass: 22, mount: 20}, city: .01}, jabiim: {air: [.62, .64, .66], sea: .15, z: {swamp: 70, steppe: 20, rock: 10}, cloud: 1, lat: .4, pal: {rock: GREY}}, florrum: {z: {rock: 40, desert: 35, salt: 25}, cloud: .1, pal: {salt: [[.72, .62, .28], [.60, .47, .22], [.50, .33, .18]]}},
+ zygerria: {z: {steppe: 40, rock: 35, desert: 25}, city: .02, cloud: .15}, raxus: {sea: .35, z: {grass: 45, forest: 20, mount: 20, steppe: 15}, city: .1}, ruusan: {sea: .25, z: {grass: 50, forest: 30, mount: 14, ice: 6}}});
+// On an ice world its mountains and its bare ground lie under snow too.
+const FROZEN = {mount: [[.80, .85, .92], [.58, .67, .78], [.33, .36, .42], [.95, .97, 1], [.72, .80, .89], [.40, .60, .72]], tundra: [[.66, .71, .76], [.52, .56, .60], [.36, .38, .42], [.95, .97, 1], [.62, .68, .74], [.40, .60, .72]]};
+// A world that has no line of its own, by its kind and its look (Galaxy's v): seed, a, b.
+function climateOf(kind, l) {
+ const a = l?.[1] ?? 0, b = l?.[2] ?? .4;
+ if (kind === 1) return CLIMATES.kuat;if (kind === 2) return {sea: clamp(.42 + 2.4 * a, .1, .8), z: {grass: 38, forest: 27, mount: 15, steppe: 11, ice: 9}, city: clamp(b * .06, 0, .3)};
+ if (kind === 4) return a > .4 ? {sea: .04, z: {crystal: 60, ice: 25, mount: 15}, city: b * .04} : {sea: .06, z: {ice: 72, mount: 23, tundra: 5}, lat: .3, city: b * .04};
+ if (kind === 5) return {z: {barren: 78, rock: 22}, ...(a > .5 ? {pal: a > 2.5 ? {barren: RED, rock: RED} : a > 1.5 ? {barren: DARK, rock: DARK} : {barren: GREY, rock: GREY}} : {})};
+ if (kind === 6) return a > 2.5 ? CLIMATES.crait : {z: a > 1.5 ? {rock: 60, desert: 40} : {desert: 64, rock: 36}, cloud: b * .5, ...(a > 1.5 ? {pal: {rock: RED}} : a > .5 ? {pal: {rock: PALE, desert: PALE}} : {})};
+ if (kind === 7) return {sea: clamp(.98 - .5 * a * a, .7, .985), z: {jungle: 60, grass: 40}, cloud: clamp(b, .2, .8), size: 2};
+ if (kind === 8) return a > 2.5 ? {sea: .1, z: {gloom: 100}, cloud: b} : a > 1.5 ? {sea: .15, z: {swamp: 90, jungle: 10}, cloud: b, lat: .4} : a > .5 ? {sea: .2, z: {jungle: 86, swamp: 6, mount: 8}, cloud: b, lat: .4} : {sea: .22, z: {forest: 80, mount: 12, grass: 8}, cloud: b, lat: .6};
+ if (kind === 9) return {sea: .12, z: {lava: 40, ash: 40, rock: 20}, pal: {rock: DARK}};return null;
+}
+// ---------- the noise ----------
+const M289 = x => x - floor((x + .5) / 289) * 289, perm = x => M289((34 * x + 1) * x);
+// Values at the whole places, 0 … 288 of 289, and between them smoothly: 0 … 1.
+function noise(x, y, z) {
+ const i = floor(x), j = floor(y), k = floor(z);let u = x - i, v = y - j, w = z - k;u = u * u * (3 - 2 * u);v = v * v * (3 - 2 * v);w = w * w * (3 - 2 * w);
+ const I = M289(i), J = M289(j), K = M289(k), a = perm(I), b = perm(I + 1), aa = perm(a + J), ab = perm(a + J + 1), ba = perm(b + J), bb = perm(b + J + 1);
+ const e = perm(aa + K), f = perm(ba + K), g = perm(ab + K), h = perm(bb + K), E = perm(aa + K + 1), F = perm(ba + K + 1), G = perm(ab + K + 1), H = perm(bb + K + 1);
+ const p = (e + (f - e) * u) * (1 - v) + (g + (h - g) * u) * v, q = (E + (F - E) * u) * (1 - v) + (G + (H - G) * u) * v;return (p + (q - p) * w) / 288;
+}
+// Octaves, each twice as fine as the one before and turned, so that the squares of the noise do not show.
+function sum(n, f, o, c) { let s = 0, a = .5, x = n[0] * f + o[0], y = n[1] * f + o[1], z = n[2] * f + o[2];for (let i = 0; i < c; i++) { s += a * noise(x, y, z);const X = (2 * x - y + 2 * z) * TURN + 17, Y = (2 * x + 2 * y - z) * TURN + 31;z = (2 * y + 2 * z - x) * TURN + 53;x = X;y = Y;a *= .5; }return s; }
+const TURN = 2 / 3;
+// OCT: how many octaves each of them has; the height's last four (from FINE on) only make the coasts and the borders of the countries finer.
+const OCT = Object.freeze({e: 9, fine: 5, t: 3, m: 4, r: 4}), NEAR = Object.freeze([1.6, 1, .8]), BLEND = .10, CITY = Object.freeze([23, 71]);
+// What is at n: e (over the sea, < 0 under it), t, m, r, and d: how far it is from each country, the bias taken off.
+const spot = {e: 0, t: 0, m: 0, r: 0, city: 0, d: new Float64Array(ZONES), w: new Float64Array(ZONES)};
+function feel(W, n, S = spot) {
+ const o = W.o, lat = n[0] * W.axis[0] + n[1] * W.axis[1] + n[2] * W.axis[2], f = W.f;let e0 = 0, e1 = 0, a = .5, x = n[0] * f + o[0][0], y = n[1] * f + o[0][1], z = n[2] * f + o[0][2];
+ for (let i = 0; i < OCT.e; i++) { const v = noise(x, y, z), X = (2 * x - y + 2 * z) * TURN + 17, Y = (2 * x + 2 * y - z) * TURN + 31;if (i < OCT.fine) e0 += a * v;else e1 += a * (v - .5);a *= .5;z = (2 * y + 2 * z - x) * TURN + 53;x = X;y = Y; }
+ S.e = e0 + e1 - W.sea;const up = Math.max(0, e0 - Math.max(W.sea, .3));
+ S.t = 1 - lat * lat * W.lat + (sum(n, 2.3, o[1], OCT.t) - .4375) * .45 - up * .4 + e1 * 2;S.m = .5 + (sum(n, 2.9, o[2], OCT.m) - .46875) * 2.2 + e1 * 5;S.r = .5 + (sum(n, 6.1, o[3], OCT.r) - .46875) * 2.4 - e1 * 5;
+ S.city = W.cityAt < 9 ? .62 * noise(n[0] * CITY[0] + o[4][0], n[1] * CITY[0] + o[4][1], n[2] * CITY[0] + o[4][2]) + .38 * noise(n[0] * CITY[1] + o[4][0], n[1] * CITY[1] + o[4][1], n[2] * CITY[1] + o[4][2]) : 0;return S;
+}
+function near(W, S) {
+ const Z = W.zones;let q = Infinity, all = 0, best = 0;for (let i = 0; i < Z.length; i++) { const z = Z[i], a = S.t - z.at[0], b = S.m - z.at[1], c = S.r - z.at[2], d = NEAR[0] * a * a + NEAR[1] * b * b + NEAR[2] * c * c - z.bias;S.d[i] = d;if (d < q) { q = d; best = i; } }
+ for (let i = 0; i < Z.length; i++) { const x = 1 - (S.d[i] - q) / BLEND, w = x > 0 ? x * x : 0;S.w[i] = w;all += w; }for (let i = 0; i < Z.length; i++) S.w[i] /= all;return best;
+}
+// ---------- a planet's map ----------
+// Places spread evenly enough over the globe: the squares of a cube, blown up.
+const GRID = 20, POINTS = [];
+function points() { if (!POINTS.length) for (let s = 0; s < 6; s++) for (let i = 0; i < GRID; i++) for (let j = 0; j < GRID; j++) { const a = (i + .5) / GRID * 2 - 1, b = (j + .5) / GRID * 2 - 1, x = a * (1.2 - .2 * a * a), y = b * (1.2 - .2 * b * b), g = s & 1 ? -1 : 1, v = [g, x, y], n = unit([v[(3 - (s >> 1)) % 3], v[(4 - (s >> 1)) % 3], v[(5 - (s >> 1)) % 3]]), q = 1 + x * x + y * y;POINTS.push({n, a: (1.2 - .6 * a * a) * (1.2 - .6 * b * b) / (q * Math.sqrt(q))}); }return POINTS; }
+function quantile(rows, share) { rows.sort((p, q) => p[0] - q[0]);let all = 0, s = 0;for (const q of rows) all += q[1];for (const q of rows) { s += q[1];if (s >= share * all) return q[0]; }return rows.at(-1)?.[0] ?? 0; }
+const made = new Map();
+// planet: {world: its key on the map or null, kind, look, axis}. null where there is no ground (a gas giant) or nothing says which world it is.
+function of(planet) {
+ if (!planet || planet.world == null || planet.kind === 3) return null;const kind = Math.round(planet.kind || 0), axis = unit(planet.axis || [0, 0, 1]), key = [planet.world, kind, planet.look || '', axis].join('|');let W = made.get(key);if (W) return W;
+ const own = Object.hasOwn(CLIMATES, planet.world), cl = kind === 0 ? {z: {}, city: 1} : own ? CLIMATES[planet.world] : climateOf(kind, planet.look);if (!cl) return null;
+ let h = 2166136261;for (const ch of String(planet.world)) { h ^= ch.charCodeAt(0);h = Math.imul(h, 16777619); }const s = (i, m = 230) => { h = Math.imul(h ^ (h >>> 15), 2246822519) ^ i * 40503;h ^= h >>> 13;return (h >>> 0) % m; };
+ const all = Object.values(cl.z).reduce((a, b) => a + b, 0) || 1, lat = cl.lat ?? 1.05;
+ W = {key, world: planet.world, kind, axis, wet: cl.sea > 0, f: 1.7 * (cl.size || 1), o: Array.from({length: 5}, (_, i) => [s(i), s(i + 9), s(i + 19)]), lat, sea: 0, cityAt: 9, cityShare: cl.city || 0, cloud: cl.cloud ?? (cl.sea > 0 ? .45 : kind === 5 ? 0 : .08), cloudCol: cl.air || [.92, .94, .97], tall: cl.tall || 1/* how high its trees are, against other worlds' */, air: cl.air || null, off: [(s(77) - 115) * 64000, (s(78) - 115) * 64000]/* where on the pattern of the small relief it lies (Gfx.landAt) */,
+  zones: Object.entries(cl.z).slice(0, ZONES).map(([k, n], _, all0) => { const grows = kind !== 4 && (k !== 'mount' || all0.some(([q]) => q !== 'mount' && BIOMES[q].tree))/* no trees on an ice world, nor on mountains where nothing else grows */;return {k, share: n / all, at: BIOMES[k].at, bias: 0, flatAt: -9/* below this ruggedness it is a plain */, tree: grows && BIOMES[k].tree || null, wood: grows && BIOMES[k].tree ? BIOMES[k].terrain[0] : 0, c: (kind === 4 && FROZEN[k] || BIOMES[k].c).map((c, i) => i < 3 && cl.pal?.[k]?.[i] || c), land: kind === 4 ? {...BIOMES[k].land, snow: 1} : BIOMES[k].land}; })};
+ if (kind === 0) { W.share = {city: 1};made.set(key, W);return W; }
+ const P = points(), rows = P.map(p => { const S = feel(W, p.n);return {a: p.a, e: S.e, t: S.t, m: S.m, r: S.r}; });W.sea = cl.sea > 0 ? quantile(rows.map(q => [q.e, q.a]), cl.sea) : -9;
+ // The warmth hangs on the level of the sea (up): felt again with it.
+ const land = [];P.forEach((p, i) => { const S = feel(W, p.n);if (S.e > 0) land.push({n: p.n, a: p.a, e: S.e, t: S.t, m: S.m, r: S.r}); });
+ if (!land.length) { const i = rows.reduce((b, q, i) => q.e > rows[b].e ? i : b, 0), S = feel(W, P[i].n);land.push({n: P[i].n, a: P[i].a, e: S.e, t: S.t, m: S.m, r: S.r}); }
+ solve(W, land);{ const own = W.zones.map(() => []);for (const q of land) own[near(W, Object.assign(spot, {t: q.t, m: q.m, r: q.r}))].push([q.r, q.a]);W.zones.forEach((z, i) => { const f = cl.flat?.[z.k] ?? FLAT[z.k];z.flatAt = f >= 1 ? 9 : f > 0 && own[i].length ? quantile(own[i], f) : -9; }); }
+ if (cl.city > 0) { W.cityAt = 0;W.cityAt = quantile(P.map(p => [feel(W, p.n).city, p.a]), 1 - cl.city); }
+ W.share = shares(W, land);made.set(key, W);if (made.size > 300) made.delete(made.keys().next().value);return W;
+}
+// The biases by which each country gets its part of the land: raised where it has too little, in smaller and smaller steps.
+function solve(W, land) {
+ const Z = W.zones, all = land.reduce((s, q) => s + q.a, 0);if (Z.length < 2) return;let k = .5;
+ for (let it = 0; it < 90; it++) { const got = Z.map(() => 0);for (const q of land) { const i = near(W, Object.assign(spot, {t: q.t, m: q.m, r: q.r}));got[i] += q.a / all; }let off = 0;Z.forEach((z, i) => { const d = z.share - got[i];off = Math.max(off, Math.abs(d));z.bias += k * d; });if (off < .004) break;k = Math.max(.06, k * .97); }
+ const mean = Z.reduce((s, z) => s + z.bias, 0) / Z.length;for (const z of Z) z.bias = Math.round((z.bias - mean) * 1e5) / 1e5;
+}
+// How much of the globe (sea) and of the dry land (the others) each has.
+function shares(W, land) { const out = {}, all = land.reduce((s, q) => s + q.a, 0);let g = 0;for (const p of points()) g += p.a;out.sea = W.wet ? Math.max(0, 1 - all / g) : 0;for (const q of land) { const b = at(W, q.n).biome;out[b] = (out[b] || 0) + q.a / all; }return out; }
+// Where the ground was burnt from orbit: scars, [{n, r: m, deep: 0 … 1, k: 'shot' | 'bdz', t}], or one with `all`, the share of the whole globe that is molten → 0 … 1.
+function burntAt(scars, n, R, spread) {
+ let b = 0;for (const s of scars || []) { if (s.all > 0) { b = Math.max(b, step(1 - s.all - .02, 1 - s.all + .02, spread ?? .5));continue; }if (!s.n || !(s.r > 0)) continue;const d = [n[0] - s.n[0], n[1] - s.n[1], n[2] - s.n[2]], l = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) * R;b = Math.max(b, (s.deep ?? 1) * (1 - step(.8, 1.05, l / s.r))); }return b;
+}
+// The order in which a globe melts as a whole: by a noise of its own (0 … 1 of the surface).
+const meltAt = (W, n) => clamp(.5 + (sum(n, 4.3, W.o[4], 4) - .46875) * 2.6, 0, 1);
+const COAST = .006;
+// What a country is called where it is a plain and where it has hills; those that are always the one go by their name alone.
+const nameOf = (k, lie) => BIOMES[k].name + (k === 'burnt' || !(FLAT[k] > 0 && FLAT[k] < 1) ? '' : lie === 'flat' ? '（平地）' : '（丘陵）');
+// The country at n: lie: 'flat' a plain, 'hills', 'high' the mountains. → {biome, name, sea, e, t, m, r, city, burnt, urban}. scars, R (m): see burntAt.
+function at(W, n, scars = null, R = 6e6) {
+ if (W.kind === 0) return {biome: 'city', lie: 'flat', name: BIOMES.city.name, sea: false, e: 1, t: .6, m: .3, r: .5, city: 1, burnt: burntAt(scars, n, R), urban: true};
+ const S = feel(W, n), z = near(W, S), burnt = scars?.length ? burntAt(scars, n, R, meltAt(W, n)) : 0, sea = S.e <= 0, urban = !sea && S.city > W.cityAt, k = burnt > .5 ? 'burnt' : urban ? 'city' : W.wet && W.kind !== 4 && W.kind !== 9 && S.e < COAST ? 'coast' : W.zones[z].k;
+ const lie = W.zones[z].k === 'mount' ? 'high' : S.r < W.zones[z].flatAt ? 'flat' : 'hills';
+ return {biome: k, lie, zone: W.zones[z].k, name: nameOf(k, lie), sea, e: S.e, t: S.t, m: S.m, r: S.r, city: S.city, burnt, urban: k === 'city'};
+}
+// ---------- places to come down at ----------
+const latOf = (W, n) => n[0] * W.axis[0] + n[1] * W.axis[1] + n[2] * W.axis[2];
+function where(W, n) { const l = latOf(W, n), a = Math.abs(l);return a > .86 ? l > 0 ? '北極圏' : '南極圏' : a < .22 ? '赤道付近' : l > 0 ? '北半球' : '南半球'; }
+const placeKey = q => q.lie === 'hills' && FLAT[q.biome] > 0 && FLAT[q.biome] < 1 ? q.biome + ':hills' : q.biome;
+// One place for each country, its plains and its hills (and by the sea, and in a city) of which there is any, the largest first: → [{n, biome, name, share}].
+function sites(W, scars = null, R = 6e6) {
+ if (W.kind === 0) return [{n: [0, 1, 0], key: 'city', biome: 'city', lie: 'flat', name: BIOMES.city.name, share: 1}];const best = new Map(), P = points();let all = 0;
+ for (const p of P) { const q = at(W, p.n, scars, R);if (q.sea) continue;all += p.a;const S = feel(W, p.n);near(W, S);const pure = Math.max(...S.w.slice(0, W.zones.length)) + Math.min(.5, q.e * 8) * (q.biome === 'coast' ? 0 : 1) - Math.abs(latOf(W, p.n)) * .2, key = placeKey(q), b = best.get(key) || {n: null, s: -Infinity, a: 0, key, biome: q.biome, lie: q.lie, name: q.name};b.a += p.a;if (pure > b.s) { b.s = pure; b.n = p.n; }best.set(key, b); }
+ if (!all) { let b = null;for (const p of P) { const e = feel(W, p.n).e;if (!b || e > b.e) b = {e, n: p.n}; }return [{n: b.n, key: 'coast', biome: 'coast', lie: 'flat', name: `${where(W, b.n)}の島`, share: 1}]; }
+ return [...best.values()].map(b => ({n: b.n, key: b.key, biome: b.biome, lie: b.lie, name: `${where(W, b.n)}の${b.name}`, share: b.a / all})).sort((a, b) => b.share - a.share);
+}
+// A place on dry land by chance (rand: 0 … 1 each time it is asked), each country as often as it has land.
+function pick(W, rand, scars = null, R = 6e6) { if (W.kind === 0) return sites(W)[0];const P = points();let all = 0;const dry = P.filter(p => feel(W, p.n).e > 0);if (!dry.length) return sites(W)[0];for (const p of dry) all += p.a;let x = rand() * all;for (const p of dry) if ((x -= p.a) <= 0) return placed(W, p.n, scars, R);return placed(W, dry.at(-1).n, scars, R); }
+const placed = (W, n, scars = null, R = 6e6) => { const q = at(W, n, scars, R);return {n, key: placeKey(q), biome: q.biome, lie: q.lie, name: `${where(W, n)}の${q.name}`, share: null}; };
+// The shares of woods, hills and water of a whole world, as its countries have them: for comparing with what its kind had.
+function terrainOf(W) { const s = [0, 0, 0];let all = 0;for (const p of points()) { const q = at(W, p.n);if (q.sea) continue;all += p.a;terrainFor(q.biome, q.lie).slice(0, 3).forEach((x, i) => { s[i] += x * p.a; }); }return s.map(x => x / (all || 1)); }
+// Of a country's shares a plain has hardly a hill.
+function terrainFor(k, lie) { const T = BIOMES[k].terrain;return lie === 'flat' ? [T[0], T[1] * .1, T[2], T[3]] : T; }
+// How much of the dry land lies flat, in hills, in the mountains.
+function liesOf(W) { const s = {flat: 0, hills: 0, high: 0};let all = 0;for (const p of points()) { const q = at(W, p.n);if (q.sea) continue;all += p.a;s[q.lie] += p.a; }for (const k in s) s[k] /= all || 1;return s; }
+// The planet of a system of the sector, as it is drawn and fought on: {world, kind, look, axis, ring, radius}. Those that the galaxy map does not name take a look of their kind from their name.
+function lookOf(sy) {
+ if (sy.planet?.gal || !sy.planet) return null;const h = Galaxy.hash(sy.name), seed = (h % 997) / 13, k = sy.planet.kind;
+ if (k === 2) { const pick = [[2, [seed, .02, .5, 1]], [2, [seed, -.06, .3, 1]], [8, [seed, 0, .5, 1]], [7, [seed, .45, .4, 1]], [6, [seed, 0, .1, 1]], [8, [seed, 1, .6, 1]]][h % 6];return {kind: pick[0], look: pick[1]}; }
+ if (k === 5) { const pick = [[5, [seed, 0, 0, 1]], [5, [seed, 1, 0, 1]], [6, [seed, 1, .1, 1]], [9, [seed, 0, 0, 1]], [5, [seed, 2, 0, 1]]][h % 5];return {kind: pick[0], look: pick[1]}; }
+ if (k === 4) return {kind: 4, look: [seed, (h >>> 5) % 3 === 0 ? .5 : 0, 0, 1]};
+ return null;
+}
+const RING_AXIS = [-0.9396926207859084, 0.3420201433256687, 0];
+function planetOf(sy) {
+ const p = sy?.planet;if (!p) return null;const l = p.look || lookOf(sy), g = Galaxy.BY[p.gal]?.v;
+ return {world: p.gal || sy.name, kind: l?.kind ?? p.kind ?? 1, look: l?.look || l || null, axis: p.ring ? RING_AXIS : g?.axis || (g?.ring ? RING_AXIS : [0, 0, 1]), ring: p.ring || null, radius: p.radius || 6e6};
+}
+return {lookOf, planetOf, FLAT, terrainFor, liesOf, BIOMES, KEYS, ZONES, OCT, NEAR, BLEND, CITY, COAST, CLIMATES, climateOf, noise, sum, feel, near, of, at, sites, pick, placed, where, burntAt, meltAt, terrainOf, unit, points};
+})();
 /* ============================================================
    rts.js — fleet operations in real time (v13).
    A sector of star systems; task groups that jump between them at
@@ -29321,11 +29506,17 @@ const TF = {
  tau: 25,
  nearK: .35,          // at rest a ship within this many intervals of its slot turns to fight (broadside) instead of closing it             // s: under way, a ship closes its slot error over about this long (feed-forward plus correction)
  breakOff: .33,
- cripple: .35,        // ...or whose sustainable speed is below this share of the task force's median       // hull integrity below which a ship in battle falls out of line, on the side away from the enemy
+ cripple: .35, crippleRest: .05/* ★ 2026-12-28 out of battle nobody presses the group: only a ship that can hardly move is left */,        // ...or whose sustainable speed is below this share of the task force's median       // hull integrity below which a ship in battle falls out of line, on the side away from the enemy
  cooldown: 90,        // s between formation changes the task force AI makes itself (FORM-009/010)
  hysteresis: .2,
  reformCost: 240,     // s: re-forming that would take this long at the sustained speed costs the whole current score      // ...and a new formation must score this much better than the one it is in
 };
+// 2026-12-28 (user「任務群は1番遅い艦に合わせるようにして」) The ships whose drives have failed them: under TF.cripple of the others' speed AND of what the others still make of their own top speeds.
+// By the speed alone a sound but slow design counted as fallen out beside fast ones (a Tector, 7.6 km/s, with a Vigil, 28.5: left 7,200 km behind in 400 s of an ordinary move).
+function tfCrippled(m, vs, battle) {
+ const mid = l => l.slice().sort((a, b) => a - b)[l.length >> 1], share = m.map((u, i) => vs[i] / Math.max(1, u.p.maxSpeed || 0)), v = mid(vs), s = mid(share), k = battle ? TF.cripple : TF.crippleRest;
+ return m.map((u, i) => vs[i] < v * k && share[i] < s * k);
+}
 // How a task group turns onto a new course (FORM-003/004). 'auto': sequential in line ahead, else holding formation.
 // 2026-12-23 (#184): out of hyperspace, and the readiness to close in. Normal travel goes to the ships' MGLT since 2026-12-22 (Imperial 18 km/s). A
 // group left to itself came out 84 to 116 km from the middle of the system and headed in at that speed at once, when its sensors had not looked round
@@ -29398,13 +29589,47 @@ function ctgStations(w,sys,groups,sysOf,battle){
   c.formState||={};let state=c.formState[sys];const sig=c.formation+'|'+battle+'|'+entries.map(e=>e.g.id+':'+e.g.formation+':'+e.m.map(u=>u.id).join(',')).join('|');
   if(!state||state.sig!==sig)state=c.formState[sys]={...ctgLayout(w,c,entries,battle),sig,lead:entries[0].g.id};
   const lead=entries[0],F=lead.m.find(u=>u.id===lead.g.flag)||lead.m[0],lt=lead.g.tf,ref=lt?.sys===sys?lt.ref:F.pos,hdg=lt?.sys===sys?lt.hdg:F.yaw;
-  let slow=Infinity,lag=0;for(const {g,m} of entries){const vs=m.map(u=>sustainSpeed(u,sysOf.get(u.id)||C.fleetSystems(u),false,w)),med=vs.slice().sort((a,b)=>a-b)[vs.length>>1],active=vs.filter((v,i)=>!(battle&&unitStruct(m[i])<TF.breakOff)&&v>=med*TF.cripple);slow=Math.min(slow,...(active.length?active:vs).map(v=>v*(SPEEDS[g.speed]??1)));const f=m.find(u=>u.id===g.flag)||m[0],p=g.tf?.sys===sys?g.tf.ref:f.pos;lag=Math.max(lag,len(sub(p,add(ref,frameVec(hdgVec(hdg),state.slot[g.id])))));}
+  let slow=Infinity,lag=0;for(const {g,m} of entries){const vs=m.map(u=>sustainSpeed(u,sysOf.get(u.id)||C.fleetSystems(u),false,w)),lame=tfCrippled(m,vs,battle),active=vs.filter((v,i)=>!(battle&&unitStruct(m[i])<TF.breakOff)&&!lame[i]);slow=Math.min(slow,...(active.length?active:vs).map(v=>v*(SPEEDS[g.speed]??1)));const f=m.find(u=>u.id===g.flag)||m[0],p=g.tf?.sys===sys?g.tf.ref:f.pos;lag=Math.max(lag,len(sub(p,add(ref,frameVec(hdgVec(hdg),state.slot[g.id])))));}
   state.cap=Math.max(0,slow)*.85*clamp(1-lag/Math.max(1,state.gap*5),.25,1);state.t=w.time;state.groups=entries.map(e=>e.g.id);
   for(const {g} of entries)plan.set(g.id,{lead:state.lead,slot:state.slot[g.id],cap:state.cap});
  }
  return plan;
 }
 function ctgFormationInfo(w,id,sys){const c=w.ctgs.get(id);if(!c)return null;const state=c.formState?.[sys];return {formation:c.formation||null,name:c.formation?formationName(w,c.formation):'',lead:state?.lead||null,groups:state?.groups||[],speed:state?.cap??null};}
+// 2026-12-28 (user「任務群は1番遅い艦に合わせるようにして、ハイパードライブさせようとすると普通に置いていく」) While a group prepares its jump its ships keep their formation, as on any
+// other way: the frame goes the way each ship used to run by itself (moveShips, u.jump), at the pace of the slowest. Each ran at its own top speed (a Procursator at 19.4 km/s, a Vigil
+// at 28.5: 16,000 km apart when they were charged). They still leave the jump-exclusion zone as they charge (#97 B), and coast on outside it (v27); it costs the charge nothing.
+// null: every ship by itself, as before — a lone ship; one that has its shield and holding force up (in battle it holds the way it has: its engines would take what the drive charges from);
+// under 80 km (straight up); and once all are charged with nothing to hold them: they turn their bows, and the drives take them out one after another.
+const DEPART = Object.freeze({turned: .9995/* ★ cos (1.8°): the group sets out once every bow lies this near to the way — under way while they turned, ships ran across each other's bows and struck */, bend: .35/* ★ rad: a way that shifts by more is a new one; they stop and come round first */, close: .3/* ★ */, apart: 2e4/* ★ m */, edge: .93/* ★ of the space's radius: it goes no farther out */});
+const departAble = u => C.powerFactor(u, 'engine') > 0 && C.powerFactor(u, 'reactor') > 0 && u.p.turnRate > 0;/* a ship that cannot move or turn is not waited for on the way */
+const departWays = new WeakMap();
+function departOrder(w, g) {
+ const sp = g?.spool;if (!sp || sp.burstStarted || g.sys == null) return null;const kept = departWays.get(sp);if (kept?.t === w.time) return kept.o;const way = {t: w.time, o: null}, towed = towedIn(w, g);departWays.set(sp, way);/* reckoned once a tick */
+ const us = g.units.map(id => w.units.get(id)).filter(u => alive(u) && u.sys === g.sys && u.jump && !u.out && !u.manual && !u.warp && !towed.has(u.id) && departAble(u));if (us.length < 2 || us.some(u => !C.cruising(u))) return null;
+ const F = us.find(u => u.id === g.flag) || us[0], v = jumpVector(w, F);if (!v) return null;const sc = systemScene(w, g.sys), bars = us.map(u => jumpBarred(w, u));if (bars.includes('low-altitude') || sp.lifted && !bars.some(b => b && b !== 'jump-exclusion')) return null;
+ const go = (d, held = false, edge = true/* out of a well or a barred half it goes on to the rim, as each ship did */) => {
+  const out = edge && us.some(u => { const r = sub(u.pos, sc.center);return hyp(r[0], r[2]) > sc.radius * DEPART.edge && r[0] * d[0] + r[2] * d[2] > 0; }), hdg = Math.atan2(d[2], d[0]);
+  if (sp.course != null && Math.abs(angle(hdg - sp.course)) > DEPART.bend) delete sp.course;if (sp.course != null || !(len(g.tf?.sys === g.sys ? g.tf.vel : F.velocity || [0, 0, 0]) > 1) && us.every(u => Math.cos(angle(hdg - (u.yaw || 0))) >= DEPART.turned)) sp.course = hdg;
+  if (!held) delete sp.coast;else if (sp.coast == null && sp.course != null) sp.coast = g.tf?.sys === g.sys ? len(g.tf.vel) : len(F.velocity || [0, 0, 0]);/* it holds the way it has */
+  return out || sp.course == null ? {type: 'hold', depart: true, head: hdg, cap: 0} : {type: 'course', depart: true, hdg, head: hdg, cap: held ? sp.coast : Infinity}; };
+ const stop = () => { delete sp.coast;delete sp.course;return {type: 'hold', depart: true, head: Math.atan2(v[2], v[0]), cap: 0}; };
+ if (bars.includes('interdicted')) { let u = us.find(x => x.id === sp.wellLead), z = u && C.inGravityWell(sc, u.pos);if (!z) for (const x of us) { const q = C.inGravityWell(sc, x.pos);if (q && (!z || q.depth > z.depth)) { u = x;z = q; } }
+  sp.wellLead = u.id;return way.o = go(runClear(w, u, wellWayOut(z, u.pos, v, sc)), false, false); }/* the one deepest in it leads the way out, until it is out itself: with the middle of a well among them, two on either side of it would turn the group back and forth */
+ if (bars.includes('primary-side')) return way.o = go(scale(sc.parentDir, -1), false, false);
+ const pdir = sc.parentDir, toward = pdir ? v[0] * pdir[0] + v[2] * pdir[2] : 0;
+ if (us.some((u, i) => !bars[i] && jumpVectorIntoZone(sc, u.pos, v, sc.radius * 2))) return way.o = stop();/* outside, with the zone before them: they wait there */
+ if (!bars.some(Boolean)) return way.o = toward > 0 ? stop() : go(v, true);
+ const rv = toward > 0 ? (q => len(q) > 1e-3 ? norm(q) : scale(pdir, -1))([v[0] - pdir[0] * toward, 0, v[2] - pdir[2] * toward]) : v, foe = us.find(u => departureFoe(w, u, rv, u.side));
+ return way.o = go(foe ? runClear(w, foe, rv) : rv, spoolCraftOut(w, g));
+}
+// The speed a ship by itself keeps to for the others of its group as they prepare a jump. Ships with their holding force up hold the way they have as they charge (v27): all of them the
+// least any of them has, and those without it wait for them. Charged and on their way out of a well, they go no faster than the slowest. A group under fire is left to it, as before.
+function departPace(w, g, lifted) {
+ const us = g ? g.units.map(id => w.units.get(id)).filter(u => alive(u) && u.sys === g.sys && u.jump && !u.out && !u.manual && !u.warp && !u.towedBy) : [];if (us.length < 2) return Infinity;
+ const hot = us.some(u => u.underFire);if (lifted) return hot ? Infinity : Math.min(...us.map(u => C.cruising(u) ? C.unitSpeedLimit(u, unitControl(w, u)) : u.p.maxSpeed || 0).filter(x => x > 0));
+ const held = us.filter(u => !C.cruising(u));return held.length && !(hot && held.length === us.length) ? Math.min(...held.map(u => hyp((u.velocity || [0, 0, 0])[0], (u.velocity || [0, 0, 0])[2]))) : Infinity;
+}
 // Stations of the ships following their group (AI-001 / FORM-001): the task force's reference moves toward its
 // objective — its fighting distance off the target, the point ordered, a course, the escort station, or where it
 // stands on hold — at no more than its slowest ship can sustain (FORM-002), turning in the mode ordered (FORM-003/4).
@@ -29412,7 +29637,7 @@ function ctgFormationInfo(w,id,sys){const c=w.ctgs.get(id);if(!c)return null;con
 function flagFirst(g, l) { const i = l.findIndex(u => u.id === g.flag);if (i > 0) l.unshift(l.splice(i, 1)[0]);return l; }
 function groupStations(w, sys, us, byId, sysOf, dt = 0) {
  const plan = new Map(), groups = new Map(), battle = w.battles.has(sys);
- for (const u of us) { if (u.manual || u.out || u.jump || u.towedBy || u.order.type !== 'group') continue; { const o = effectiveOrder(u, w);if (o.type === 'escort' || o.apart) continue; } const g = w.groups.get(u.group); if (!g) continue; let a = groups.get(g.id); if (!a) groups.set(g.id, a = {g, m: [], late: []}); (u.warp ? a.late : a.m).push(u); }
+ for (const u of us) { if (u.manual || u.out || u.towedBy) continue;const g = w.groups.get(u.group), go = u.jump ? departOrder(w, g) : null;if (u.jump ? !go || !departAble(u) : u.order.type !== 'group') continue; if (!go) { const o = effectiveOrder(u, w);if (o.type === 'escort' || o.apart) continue; } if (!g) continue; let a = groups.get(g.id); if (!a) groups.set(g.id, a = {g, m: [], late: []}); (u.warp ? a.late : a.m).push(u); }
  for (const [id, a] of groups) if (!a.m.length) groups.delete(id);
  const foeC = new Map();
  const foeCentre = side => { if (foeC.has(side)) return foeC.get(side); let x = 0, z = 0, n = 0; for (const f of us) if (f.side !== side && !f.warp && known(w, side, f, 2) && seenFighting(w, side, f)) { const p = seenAt(w, side, f); if (!p) continue; x += p[0]; z += p[2]; n++; } const c = n ? [x / n, 0, z / n] : null; foeC.set(side, c); return c; };
@@ -29421,17 +29646,20 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
   flagFirst(g, m.sort((a, b) => g.units.indexOf(a.id) - g.units.indexOf(b.id)));
   // 2026-12-28 The ships of the group still to come out of hyperspace (one after another: JUMP_STAGGER) have their slots from the first: shared out anew each time one more was there, ships were sent across each other to the far side of the formation.
   const all = late.length ? flagFirst(g, g.units.map(id => m.find(u => u.id === id) || late.find(u => u.id === id)).filter(Boolean)) : m;
-  const o = groupOrder(w, g), sig = tfSig(g, all);
+  const go = departOrder(w, g), o = go || groupOrder(w, g), sig = tfSig(g, all);
   let tf = g.tf;if (!tf || tf.sys !== sys) { tf = g.tf = tfInit(m, sys, w.time, g.arriveVel?.sys === sys && w.time - g.arriveVel.t < 5 ? g.arriveVel : null); delete g.arriveVel; }
   // a controller not run for a while (out of battle the system rests) starts again from rest
-  if (w.time - (tf.t ?? w.time) > 1) tf.vel = [0, 0, 0];tf.t = w.time;
-  if (tf.form !== g.formation || tf.open !== battle || tf.sig !== sig) { const change = tf.form != null && tf.form !== g.formation; tfSlots(w, g, tf, all, battle, tf.form != null); if (change) { tf.reform = true; tf.formT = w.time; } }
+  if (w.time - (tf.t ?? w.time) > 1) { tf.vel = go ? [...(m[0].velocity || [0, 0, 0])] : [0, 0, 0];if (go) tf.ref = sub(m[0].pos, frameVec(hdgVec(tf.hdg), tfLocal(tf, m[0].id)));/* 2026-12-28 its ships went by themselves meanwhile */ }tf.t = w.time;
+  if (tf.form !== g.formation || tf.open !== battle || tf.sig !== sig) { const change = tf.form != null && tf.form !== g.formation; tfSlots(w, g, tf, all, battle, tf.form != null); if (go) delete g.spool.lies;if (change) { tf.reform = true; tf.formT = w.time; } }
+  // 2026-12-28 A group that prepares its jump leaves as it lies: nobody changes places on the way out (a frame laid anew sent ships across each other); only one farther off than DEPART.apart closes up.
+  if (go && g.spool.lies !== tf.sig) { g.spool.lies = tf.sig;const c = Math.cos(tf.rot), s = Math.sin(tf.rot);
+   for (const u of all) { const q = scale(toLocal(tf.hdg, sub(u.pos, tf.ref)), 1 / tf.spread);if (len(sub(q, tfLocal({...tf, spread: 1}, u.id))) <= DEPART.apart) tf.slot[u.id] = [q[0] * c + q[2] * s, q[1], -q[0] * s + q[2] * c]; } }
   // FORM-002 the sustained speed: that of the slowest ship still in line (damage and power included); ships fallen out of line do not hold it back
   let vSus = Infinity, slow = null, acc = Infinity, accNow = Infinity, wmin = Infinity, vDep = Infinity, vTop = 0, vNow = 0, vNext = 0, nNow = 0, deployed = false;const broken = new Set(), away = new Set();
   // (a ship whose drives can no longer make TF.cripple of the others' median speed falls out of line too: it is not
   // allowed to stop the whole task force)
-  const vw = m.map(u => sustainSpeed(u, sysOf.get(u.id) || C.fleetSystems(u), false, w)), vs = m.map((u,i) => C.cruising(u) ? sustainSpeed(u, null, true) : vw[i])/* physics review 2026-12-06: who has fallen out, the figure shown and the cost of a new formation go by the deployed speeds; only the frame's own speed takes what the wake allows */, vMed = vs.slice().sort((a, b) => a - b)[vs.length >> 1];
-  m.forEach((u, i) => { if (battle && unitStruct(u) < TF.breakOff || vs[i] < vMed * TF.cripple) { broken.add(u.id); return; } const gone = battle && (u.fleeing || u.pass || u.ram);if (gone) away.add(u.id);/* 2026-12-03 (physics review) a ship that has left the formation to run, to fly passes or to ram: the formation neither paces itself on it nor waits for it (its speed and its distance off station are left out); what the frame can do is still bounded by its engines and its turn, so with every ship away the frame can still brake */ const motion=C.propulsionMotion(u),v = vw[i]; if (!gone && v < vSus) { vSus = v; slow = u.id; } if (!gone) { vDep = Math.min(vDep, vs[i]);vTop = Math.max(vTop, u.p.maxSpeed || 0);{ const sp0 = len(u.velocity || [0, 0, 0]); vNow += sp0;vNext += sp0 * Math.exp(-C.massDragRate(u) * dt)/* 2026-12-10 #102 (physics review): exact decay; 1 - k dt went to 0 with k near 1/s and the map's 2 s step */; } nNow++;if (!C.cruising(u)) deployed = true; } acc = Math.min(acc,motion.acc0);if (motion.acc > 0) accNow = Math.min(accNow, motion.acc);/* a ship with no thrust just now does not stop the frame turning (it is not moving by the frame) */ wmin = Math.min(wmin,u.p.turnRate||0); });
+  const vw = m.map(u => sustainSpeed(u, sysOf.get(u.id) || C.fleetSystems(u), false, w)), vs = m.map((u,i) => C.cruising(u) ? sustainSpeed(u, null, true) : vw[i])/* physics review 2026-12-06: who has fallen out, the figure shown and the cost of a new formation go by the deployed speeds; only the frame's own speed takes what the wake allows */, lame = tfCrippled(m, vs, battle);
+  m.forEach((u, i) => { if (battle && unitStruct(u) < TF.breakOff || lame[i]) { broken.add(u.id); return; } const gone = battle && (u.fleeing || u.pass || u.ram);if (gone) away.add(u.id);/* 2026-12-03 (physics review) a ship that has left the formation to run, to fly passes or to ram: the formation neither paces itself on it nor waits for it (its speed and its distance off station are left out); what the frame can do is still bounded by its engines and its turn, so with every ship away the frame can still brake */ const motion=C.propulsionMotion(u),v = vw[i]; if (!gone && v < vSus) { vSus = v; slow = u.id; } if (!gone) { vDep = Math.min(vDep, vs[i]);vTop = Math.max(vTop, u.p.maxSpeed || 0);{ const sp0 = len(u.velocity || [0, 0, 0]); vNow += sp0;vNext += sp0 * Math.exp(-C.massDragRate(u) * dt)/* 2026-12-10 #102 (physics review): exact decay; 1 - k dt went to 0 with k near 1/s and the map's 2 s step */; } nNow++;if (!C.cruising(u)) deployed = true; } acc = Math.min(acc,motion.acc0);if (motion.acc > 0) accNow = Math.min(accNow, motion.acc);/* a ship with no thrust just now does not stop the frame turning (it is not moving by the frame) */ wmin = Math.min(wmin,u.p.turnRate||0); });
   /* 2026-12-08 (user「巡航は艦隊で1番燃料を使わず遠くへ行ける速度になる」): with every ship of the group stowed, the frame's speed is the group's cruise
      (C.groupCruise: the speed at which the ship that gets least far gets farthest), not the least of each ship's own; as each ship's own limit,
      not under the way the group already has, and scaled by the worst engine state as before. */
@@ -29448,7 +29676,7 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
   let cx = 0, cy = 0, cz = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, rmax = 0;
   for (const u of m) { const q = tfLocal(tf, u.id); cx += q[0]; cy += q[1]; cz += q[2]; x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[2]); z1 = Math.max(z1, q[2]); rmax = Math.max(rmax, hyp(q[0], q[2])); }
   const cen = [cx / m.length, cy / m.length, cz / m.length];rmax = 0;for (const u of m) { const q = tfLocal(tf, u.id); rmax = Math.max(rmax, hyp(q[0] - cen[0], q[2] - cen[2])); }
-  const longX = x1 - x0 > (z1 - z0) * 1.2, mode = turnModeOf(g);
+  const longX = x1 - x0 > (z1 - z0) * 1.2, mode = go ? 'simul' : turnModeOf(g);
   // the objective
   let goal = null, hFinal = tf.hdg, t = null, sd = 0, course = null;
   if (o.type === 'attack' && (t = byId.get(o.target)) && t.sys === sys) {
@@ -29471,6 +29699,7 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
    const P = byId.get(o.target), th = C.escortThreat(P, us.filter(x => x.side !== g.side && !x.warp && known(w, g.side, x, 2)).map(x => asSeen(w, g.side, x, us)));goal = C.escortStation(m[0], P, th, 0, 1);hFinal = th ? Math.atan2(th[2] - P.pos[2], th[0] - P.pos[0]) : P.yaw;
   }
   else if (o.type === 'course' && Number.isFinite(o.hdg)) { course = o.hdg; hFinal = o.hdg; }
+  else if (go) hFinal = o.head;
   const joint=jointPlan.get(g.id);if(joint&&joint.lead!==g.id){const lg=w.groups.get(joint.lead),lt=lg?.tf,F=byId.get(lg?.flag);if(lt?.sys===sys||F){const h=lt?.sys===sys?lt.hdg:F.yaw,p=lt?.sys===sys?lt.ref:F.pos;goal=add(p,frameVec(hdgVec(h),joint.slot));hFinal=h;course=null;}}
   if (!(Number.isFinite(hFinal))) hFinal = tf.hdg;
   const dist = goal ? len(sub(goal, tf.ref)) : 0, far = goal && dist > Math.max(4000, 3 * tf.gap), hWant = course != null ? course : far ? Math.atan2(goal[2] - tf.ref[2], goal[0] - tf.ref[0]) : hFinal;
@@ -29478,7 +29707,7 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
   // bearing) as hold turns. Only the frame turns here: the ships' bows follow in moveShips.
   const dh = angle(hWant - tf.hdg);let vk = 1;tf.turning = null;
   if (Math.abs(dh) > 1e-3) {
-   let md = Math.abs(dh) > TF.jumpTurn ? mode : mode === 'seq' ? 'seq' : 'hold';
+   let md = go ? 'simul'/* every bow comes round where it is */ : Math.abs(dh) > TF.jumpTurn ? mode : mode === 'seq' ? 'seq' : 'hold';
    // left to itself (turn mode 自動), a broad formation reverses course by turning every ship together (a battle
    // turn-away) rather than swinging the whole line round, which would take minutes and close the enemy meanwhile
    if (md === 'hold' && (TURN_MODES[g.turnMode] ? g.turnMode : 'auto') === 'auto' && Math.abs(dh) > TF.reverse) md = 'simul';
@@ -29498,7 +29727,7 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
   }
   tf.spread += clamp((tf.turning === 'safe' ? TF.safeSpread : 1) - tf.spread, -.02 * dt, .02 * dt);
   // the reference's speed: sustained speed × the speed ordered, less while turning or re-forming, less again while ships lag behind
-  let vCap = vSus * TF.margin * (SPEEDS[g.speed] ?? 1) * vk;if(joint?.lead===g.id)vCap=Math.min(vCap,joint.cap);
+  let vCap = vSus * TF.margin * (SPEEDS[g.speed] ?? 1) * vk;if(joint?.lead===g.id)vCap=Math.min(vCap,joint.cap);if(go)vCap=Math.min(vSus*TF.margin,go.cap);
   if (mode !== 'fast') { if (tf.reform) vCap *= TF.reform; vCap *= clamp(1 - (tf.err / Math.max(1, tf.gap, deployed ? 0 : hyp(tf.vel[0], tf.vel[2]) * TF.lagStowedS/* 2026-12-08 stowed, on the physical scale: where the frame's acceleration changes the ships are together some kilometres off it for a second or two (measured 12 km at 750 km/s); a ship is behind when it is off by more than the way made in TF.lagStowedS */) - TF.lagStart) / TF.lagSpan, TF.lagMin, 1); }
   let tv = [0, 0, 0];
   if (course != null) tv = scale(hdgVec(tf.hdg), vCap);
@@ -29532,7 +29761,7 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
    if (physFrame) { dest = sub(dest, stp); dest[1] = clamp(dest[1], -15000, 15000); }
    if (o.ready && !(len(tf.vel) > 0)) dest = [...u.pos];/* 2026-12-23 while the group looks round or raises its shields every ship stands where it has come to rest: stations are taken when the group sets out */
    if (!brk && !away.has(u.id)) errs.push(len(sub(dest, u.pos)));tf.dest[u.id] = dest;
-   plan.set(u.id, {dest, ff, fw: hdgVec(fh + (tf.sh[u.id] || 0)), target: t, sd, guide: u === m[0], lead: tf.lead, cap: vw[ui], attack: !!t, broken: brk, near: Math.max(400, Math.min(2000, tf.gap * TF.nearK))});
+   plan.set(u.id, {dest, ff, fw: go ? hdgVec(o.head) : hdgVec(fh + (tf.sh[u.id] || 0)), depart: !!go, target: t, sd, guide: u === m[0], lead: tf.lead, cap: vw[ui], attack: !!t, broken: brk, near: Math.max(400, Math.min(2000, tf.gap * TF.nearK))});
   });
   errs.sort((a, b) => a - b);tf.err = errs.length ? errs.reduce((n, x) => n + x, 0) / errs.length : 0;tf.errMed = errs.length ? errs[errs.length >> 1] : 0;
   if (tf.reform && tf.errMed < TF.reformDone * tf.gap) tf.reform = false;
@@ -30024,7 +30253,13 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
   // 2026-12-23: what the engines gave of what was asked of them. It took the throttle in use for what the engines can sustain: a group closing in
   // at .9 of its pace needed .8 of the throttle, was then given .8 of the pace, needed less, and so on, and one that had stood still never set out.
   { const asked = u.propulsion?.throttleAsked ?? 1, share = asked > .02 ? Math.min(1, turn / asked) * Math.min(clamp(u._thrGov ?? 1, 0, 1), clamp(u._thrCap ?? 1, 0, 1))/* what the heat lets through: throttleAsked is asked after it */ : u.engS ?? 1;u.engS = (u.engS ?? share) + (share - (u.engS ?? share)) * Math.min(1, dt / 20); }
-  if (u.jump) {
+  if (u.jump && plan.get(u.id)?.depart) {
+   // 2026-12-28 It keeps its station in the group on the way it leaves by (departOrder); its bow is on that way when the group stands.
+   // It closes on its station at no more than DEPART.close of the group's way, so that its bow stays near it: turned farther, the frame would wait for it, and its engines would take the charge's power.
+   const pl = plan.get(u.id), dd = len(sub(pl.dest, u.pos)), way = hyp(pl.ff[0], pl.ff[2]), c = Math.min(dd / TF.tauStowed, Math.sqrt(2 * acc0 * dd), way * DEPART.close);speedCap = Math.max(0, pl.cap);near = pl.near;head = Math.atan2(pl.fw[2], pl.fw[0]);
+   if (way > 15) { const v = add(pl.lead ? add(pl.ff, pl.lead) : pl.ff, scale(norm(sub(pl.dest, u.pos)), c)), l = len(v);dest = pl.dest;steer = l > speedCap ? scale(v, speedCap / l) : v;head = Math.atan2(steer[2], steer[0]); }
+   else dest = [...u.pos];
+  } else if (u.jump) {
    // Spooling the hyperdrive: no fire. v21.2 The ship comes round onto its hyperspace vector — the bearing, on the
    // galaxy map, of the next system on its route, the way it is seen to go. v27 (2026-11-17) It holds the way it has: the
    // hyperdrive, not the engines, takes it to 0.5c, so the reactors' spare goes into the charge. A ship at rest only turns.
@@ -30034,7 +30269,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
    if (bar === 'interdicted') {
     // 2026-12-27 In a gravity well: straight out of it. Stowed it runs as it charges; deployed it keeps the way it has until it is charged (its engines would take what the drive charges from), then goes at its deployed top speed.
     const way = runClear(w, u, wellWayOut(C.inGravityWell(systemScene(w, sys), u.pos), u.pos, v, systemScene(w, sys))), vel = u.velocity || [0, 0, 0];
-    dest = add(u.pos, scale(way, 30000)); head = Math.atan2(way[2], way[0]); speedCap = C.cruising(u) ? C.unitSpeedLimit(u, unitControl(w, u, dt)) : sp?.lifted ? Math.max(0, u.p.maxSpeed || 0) : Math.min(hyp(vel[0], vel[2]), C.propulsionTerminalSpeed(u) * load); steer = scale(way, speedCap); }
+    dest = add(u.pos, scale(way, 30000)); head = Math.atan2(way[2], way[0]); speedCap = C.cruising(u) ? C.unitSpeedLimit(u, unitControl(w, u, dt)) : sp?.lifted ? Math.max(0, u.p.maxSpeed || 0) : Math.min(hyp(vel[0], vel[2]), C.propulsionTerminalSpeed(u) * load); speedCap = Math.min(speedCap, departPace(w, w.groups.get(u.group), sp?.lifted)); steer = scale(way, speedCap); }
    else if (bar === 'primary-side') { const out = scale(systemScene(w, sys).parentDir, -1); dest = add(u.pos, scale(out, 30000)); head = Math.atan2(out[2], out[0]); }
    else if (bar === 'low-altitude') { const sc = systemScene(w, sys), up = norm(sub(u.pos, sc.center)); dest = add(u.pos, scale(up, 30000)); }
    else if (v) {
@@ -30058,6 +30293,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
      // (Opus review 2026-12-09) not lifted (charging, or the lift taken back: a burst cut, a charge lost, the order given anew at speed): stowed it is
      // under the control wherever it is — outside the zone too it held the hundreds of km/s it had and ran to the edge of the space.
      if (!lifted && stowed && sp && !sp.burstStarted) speedCap = Math.min(speedCap, C.unitSpeedLimit(u, unitControl(w, u, dt)));
+     if (!lifted && sp && !sp.burstStarted) speedCap = Math.min(speedCap, departPace(w, w.groups.get(u.group), false));/* 2026-12-28 */
      steer = lifted ? (u.velocity || [0, 0, 0]).slice()/* the way it has: the burst turns the velocity, the ship only its bow */ : scale(way, speedCap); }
     // #97 B: outside the zone with its jump vector leading into it, it comes to rest there and turns (as for the barred half below): running on
     // along v it would be barred.
@@ -31681,6 +31917,8 @@ const SPACE = Object.freeze({radius: 5e7, half: 2e7, bigBody: 1e7, moonRing: Obj
 const NO_BODY_MODES = Object.freeze(['route_junction', 'nebula_space']), DEEP_LAYERS = Object.freeze([Object.freeze({key: 'deep', name: '深宇宙', top: Infinity})]);
 function sceneNoBody(key) { return !!key && Object.hasOwn(SYSTEM_SCENES, key) && NO_BODY_MODES.includes(SYSTEM_SCENES[key].mode); }
 function sysNoBody(w, sys) { return sceneNoBody(w.sector?.systems?.[sys]?.gal); }
+// 2026-12-28 The body a moon goes round, for the skies: {id, name, kind (Galaxy's v.k), dir: where it stands, as systemScene has it} or null.
+function sceneParent(key) { const def = key && Object.hasOwn(SYSTEM_SCENES, key) ? SYSTEM_SCENES[key] : null;if (def?.mode !== 'moon_orbit' || !def.parent) return null;const a = Galaxy.hash(`${key}:${def.parent.id}`) / 4294967296 * Math.PI * 2;return {id: def.parent.id, name: def.parent.name, kind: def.parent.type === 'gas_giant' ? 3 : 2, dir: [Math.cos(a), 0, Math.sin(a)]}; }
 function systemScene(w, sys) {
  const cache = w._scenes || (w._scenes = new Map());if (cache.has(sys)) return cache.get(sys);
  const sy = w.sector?.systems?.[sys], none = sceneNoBody(sy?.gal), P = none ? {center: [0, 0, 0], radius: 0} : sysPlanet(w, sys), scene = sceneFor(sy?.gal, P, sys);
@@ -33721,7 +33959,7 @@ function campaignRecord(w) {
  return {winner: w.result ? w.result.winner : null, reason: w.result?.reason || null, time: Math.max(0, (w.result?.time ?? w.time) - (w.exercise?.t0 || 0)), sides: [side(0), side(1)]};
 }
 
-return {CHALLENGE_FORMAT, CHALLENGE_VERSION, CHALLENGE_MAX, challengeOf, challengeHead, challengeDesigns, challengeIn, guestGround, groundKeysNow, tracMoves, huntTarget, dutyPosts, exampleCraftKeys, setVehicleDuty, rolesOf, DUTY, setCraftDuty, shipConduct, withDoctrine, shipDuty, servesCapital, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, vehicleKeyNow, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, CAMPAIGN_STAGE_INFO, CAMPAIGN_OPENING, campaignMap, campaignNew, normalizeCampaign, campaignAdvance, campaignWorld, campaignReported, campaignStand, campaignCharge, campaignBegin, campaignRecord, CAMPAIGN_BUILD, campaignOdds, campaignAssess, campaignBreaks, CAMPAIGN_DOCK, campaignBase, campaignSupplied, campaignOrderBuild, campaignDeliver, CAMPAIGN_PATROL, campaignRoute, campaignUnknown, campaignMeet, campaignHail, campaignAnswer, campaignWatch, CAMPAIGN_REFIT, campaignShips, campaignRefitPrice, campaignSendRefit, campaignJoin, campaignYardDone, campaignYardReturn, campaignRootMark, campaignRootChange, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, STORM_REGIMENT, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
+return {CHALLENGE_FORMAT, CHALLENGE_VERSION, CHALLENGE_MAX, challengeOf, challengeHead, challengeDesigns, challengeIn, guestGround, groundKeysNow, tracMoves, huntTarget, dutyPosts, exampleCraftKeys, setVehicleDuty, rolesOf, DUTY, setCraftDuty, shipConduct, withDoctrine, shipDuty, servesCapital, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, vehicleKeyNow, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, sceneParent, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, CAMPAIGN_STAGE_INFO, CAMPAIGN_OPENING, campaignMap, campaignNew, normalizeCampaign, campaignAdvance, campaignWorld, campaignReported, campaignStand, campaignCharge, campaignBegin, campaignRecord, CAMPAIGN_BUILD, campaignOdds, campaignAssess, campaignBreaks, CAMPAIGN_DOCK, campaignBase, campaignSupplied, campaignOrderBuild, campaignDeliver, CAMPAIGN_PATROL, campaignRoute, campaignUnknown, campaignMeet, campaignHail, campaignAnswer, campaignWatch, CAMPAIGN_REFIT, campaignShips, campaignRefitPrice, campaignSendRefit, campaignJoin, campaignYardDone, campaignYardReturn, campaignRootMark, campaignRootChange, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, STORM_REGIMENT, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
   rocksOf, rockCover, rockSystems, rockClear, rockCollide, rockSteer, craftSteer,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, isGateStation, gateGroups, gateRole, skyShieldInit, skyShieldGround, skyShieldLose, skyShieldTick, skyShieldPasses, skyShieldGate, skyShieldWall, skyShieldHold, skyShieldInfo, skyShieldY, orderGate, mooringFor, mooringTaken, mooringStep, mooringTick, depotStart, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
  detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, LANE_WAY, systemLanes, systemLane, lanePoint, lanePath, laneOff, pathEnters, wellWanted, wellAimOf, jumpOffLane, wellStation, wellCastLane, departureWell, departureWellWarning, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
@@ -34060,8 +34298,11 @@ function noiseField(rand, gx, gy) {
  return (x, y) => { const fx = x * gx, fy = y * gy, i = Math.min(gx - 1, Math.floor(fx)), j = Math.min(gy - 1, Math.floor(fy)), u = fx - i, v = fy - j, s = t => t * t * (3 - 2 * t), a = g[j * (gx + 1) + i], b = g[j * (gx + 1) + i + 1], c = g[(j + 1) * (gx + 1) + i], d = g[(j + 1) * (gx + 1) + i + 1];
   return (a * (1 - s(u)) + b * s(u)) * (1 - s(v)) + (c * (1 - s(u)) + d * s(u)) * s(v); };
 }
-function makeMap(seed, kind = 2) {
- const rand = R.rng((seed >>> 0) * 31 + 7), p = PLANET_TERRAIN[kind] || PLANET_TERRAIN[2], t = new Uint8Array(COLS * ROWS);
+// biome: the country of the planet's map in which the battle is fought (World.BIOMES); without one the shares are those of the planet's kind.
+// lie: 'flat', a plain: hardly a hill.
+const terrainShares = (kind, biome, lie = null) => { if (!biome || !Object.hasOwn(World.BIOMES, biome)) return PLANET_TERRAIN[kind] || PLANET_TERRAIN[2];return World.terrainFor(biome, lie); };
+function makeMap(seed, kind = 2, biome = null, lie = null) {
+ const rand = R.rng((seed >>> 0) * 31 + 7), p = terrainShares(kind, biome, lie), t = new Uint8Array(COLS * ROWS);
  const layers = [noiseField(rand, 6, 4), noiseField(rand, 5, 4), noiseField(rand, 4, 3)], fine = noiseField(rand, 15, 10);
  const val = (L, c, r) => L((c + .5) / COLS, (r + .5) / ROWS) * .8 + fine((c + .5) / COLS, (r + .5) / ROWS) * .2;
  // Each layer takes exactly its share of the cells (its highest values): water first, then hills, then woods.
@@ -34073,8 +34314,10 @@ function makeMap(seed, kind = 2) {
  const objectives = [0, 1, 2].map(i => { let best = null; for (let k = 0; k < 24; k++) { const c = Math.floor(COLS * (i + .2 + rand() * .6) / 3), r = 2 + Math.floor(rand() * (ROWS * .5)); const v = t[r * COLS + c]; if (v === 3) continue; const sc = (v === 2 ? 2 : v === 1 ? 1 : 0) + rand(); if (!best || sc > best.sc) best = {c, r, sc}; } best ||= {c: Math.floor(COLS * (i + .5) / 3), r: 4};
   for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const r = best.r + dr, c = best.c + dc; if (r >= 0 && r < ROWS && c >= 0 && c < COLS && t[r * COLS + c] === 3) t[r * COLS + c] = 0; }
   return {id: i, name: '目標' + 'ABC'[i], pos: [(best.c + .5) * MAP.cell, (best.r + .5) * MAP.cell], owner: null, prog: 0, by: null}; });
- return {kind, urban: !!p[3], cols: COLS, rows: ROWS, cell: MAP.cell, W: MAP.W, H: MAP.H, t, objectives};
+ const m = {kind, ...(biome ? {biome, lie} : {}), urban: !!p[3], cols: COLS, rows: ROWS, cell: MAP.cell, W: MAP.W, H: MAP.H, t, objectives};if (biome) clearings(m);return m;
 }
+// In a country's woods the ground about an objective is clear: the squares round it.
+function clearings(m) { for (const o of m.objectives) { const c = Math.floor(o.pos[0] / m.cell), r = Math.floor(o.pos[1] / m.cell);for (let y = r - 1; y <= r + 1; y++) for (let x = c - 1; x <= c + 1; x++) if (x >= 0 && y >= 0 && x < m.cols && y < m.rows && m.t[y * m.cols + x] === 1) m.t[y * m.cols + x] = 0; }m.goers?.clear(); }
 const cellOf = (m, x, y) => { const c = clamp(Math.floor(x / m.cell), 0, m.cols - 1), r = clamp(Math.floor(y / m.cell), 0, m.rows - 1);return r * m.cols + c; };
 const terrainAt = (m, x, y) => m.t[cellOf(m, x, y)];
 // Line of sight between two points with eye heights ha, hb (m above their ground): hills stand HILL_M above the
@@ -34106,8 +34349,8 @@ function inField(m) { const W = m?.W || FIELD.W, H = m?.H || FIELD.H;if (MAP.W =
 const groundSizeOf = f => { if (!Array.isArray(f)) return null;const [W, H] = [0, 1].map(i => clamp(Math.round((+f[i] || 0) / 100) * 100, i ? FIELD.H : FIELD.W, FIELD.most[i]));return {W, H}; };
 const navOf = (x, y) => clamp(Math.floor(y / LAND.step), 0, NR - 1) * NC + clamp(Math.floor(x / LAND.step), 0, NC - 1);
 const navMid = c => [(c % NC + .5) * LAND.step, (Math.floor(c / NC) + .5) * LAND.step];
-function landMap(seed, kind, land) {
- const m = makeMap(seed, kind), s = LAND.step, X = NC + 1, H = new Float32Array(X * (NR + 1)), W = new Float32Array(H.length).fill(-Infinity), slope = new Float32Array(NN), deep = new Float32Array(NN), mid = new Float32Array(NN), fall = new Float32Array(NN * 2)/* the way it rises, a unit vector */;
+function landMap(seed, kind, land, biome = null, lie = null) {
+ const m = makeMap(seed, kind, biome, lie), s = LAND.step, X = NC + 1, H = new Float32Array(X * (NR + 1)), W = new Float32Array(H.length).fill(-Infinity), slope = new Float32Array(NN), deep = new Float32Array(NN), mid = new Float32Array(NN), fall = new Float32Array(NN * 2)/* the way it rises, a unit vector */;
  for (let j = 0; j <= NR; j++) for (let i = 0; i <= NC; i++) { const q = land.at(i * s, j * s) || [0, null], k = j * X + i;H[k] = Number.isFinite(q[0]) ? q[0] : 0;if (q[1] != null && q[1] > H[k]) W[k] = q[1]; }
  const nc = NC, nr = NR, spot = (x, y) => { const fx = clamp(x / s, 0, nc - 1e-6), fy = clamp(y / s, 0, nr - 1e-6), i = Math.floor(fx), j = Math.floor(fy);return [j * X + i, fx - i, fy - j]; };
  const height = (x, y) => { const [k, u, v] = spot(x, y);return (H[k] * (1 - u) + H[k + 1] * u) * (1 - v) + (H[k + X] * (1 - u) + H[k + X + 1] * u) * v; };
@@ -34117,16 +34360,19 @@ function landMap(seed, kind, land) {
   slope[c] = Math.atan(hyp(Math.max(Math.abs(b - a), Math.abs(e - d)), Math.max(Math.abs(d - a), Math.abs(e - b))) / s) / RAD;deep[c] = Math.max(0, W[k] - a, W[k + 1] - b, W[k + X] - d, W[k + X + 1] - e);mid[c] = (a + b + d + e) / 4;const gx = b + e - a - d, gy = d + e - a - b, g = hyp(gx, gy);if (g > 0) { fall[2 * c] = gx / g; fall[2 * c + 1] = gy / g; } }
  // The codes of the 100 m cells: 3 where a man cannot wade, 2 where the ground is steep or broken, 1 woods or blocks.
  for (let r = 0; r < m.rows; r++) for (let c = 0; c < m.cols; c++) { const n = 2 * r * NC + 2 * c, q = [n, n + 1, n + NC, n + NC + 1], wood = land.cover ? !!land.cover((c + .5) * m.cell, (r + .5) * m.cell) : m.t[r * m.cols + c] === 1;
+  // 2026-12-28 (user「森の地形について」) Among giant trees (land.stand): gap, the width that passes between the trunks, and see, how many metres of the wood hide what is behind; woodM: how high it stands.
+  if (wood && land.stand) { const g = land.stand((c + .5) * m.cell, (r + .5) * m.cell);if (g) { (m.gap ||= new Float32Array(NN).fill(99));(m.see ||= new Float32Array(m.t.length).fill(100))[r * m.cols + c] = g.sight;m.woodM = Math.max(m.woodM || 0, g.tall * .8);for (const k of q) m.gap[k] = g.gap; } }
   m.t[r * m.cols + c] = q.filter(k => deep[k] > LAND.manWade).length > 1 ? 3 : q.filter(k => slope[k] > LAND.climb).length > 1 ? 2 : wood ? 1 : 0; }
- Object.assign(m, {land: true, poor: false, at: land.at/* also past its edge */, height, water, slope, deep, mid, fall, goers: new Map()});landPlaces(m, seed);return m;
+ Object.assign(m, {land: true, poor: false, at: land.at/* also past its edge */, height, water, slope, deep, mid, fall, goers: new Map()});landPlaces(m, seed);if (m.biome) clearings(m);if (m.gap) for (let c = 0; c < NN; c++) if (terrainAt(m, ...navMid(c)) !== 1) m.gap[c] = 99;return m;
 }
 // Where a unit of this climb and wade can be, and how fast it goes in each square of 50 m (v: the share of its speed on open level ground, 0: not there at all); comp: the number of the
 // connected country a square belongs to, size: the squares each has; nb: the squares one can step to from each (four straight, four across a corner that is not barred; −1 none). Units alike
 // share one table. 2026-12-26 walk {side, pace}: a walker's (Core.groundRecord). It slows on a slope only by what its strides lose there on the way it goes (up, down, side: speedOn), and on one steeper than `side` it goes up or down but not across: lean, the sine of the most it may turn off the way the square rises (0: any way).
-function goTable(m, climb, wade, rough, wet, walk = null) {
- const key = [climb, wade, rough, wet, ...(walk ? [walk.side, JSON.stringify(walk.pace)] : [])].join();let K = m.goers.get(key);if (K) return K;
+// width (m): what is broader than the gaps between giant trunks does not get through there.
+function goTable(m, climb, wade, rough, wet, walk = null, width = 0) {
+ const tight = m.gap && width > 0 ? Math.ceil(width) : 0, key = [climb, wade, rough, wet, ...(walk ? [walk.side, JSON.stringify(walk.pace)] : []), ...(tight ? ['w' + tight] : [])].join();let K = m.goers.get(key);if (K) return K;
  const v = new Float32Array(NN), comp = new Int16Array(NN), size = [0], q = [], nb = new Int16Array(NN * 8).fill(-1), [lean, up, down, side] = [0, 0, 0, 0].map(() => walk ? new Float32Array(NN) : null), fall = m.fall;
- for (let c = 0; c < NN; c++) if (m.slope[c] <= climb && m.deep[c] <= wade) { const [x, y] = navMid(c);if (lean && m.slope[c] > walk.side) { const s = Math.tan(m.slope[c] * RAD) ** 2, A = s / Math.tan(climb * RAD) ** 2;lean[c] = Math.max(1e-3, Math.sqrt(Math.max(0, 1 - A) / Math.max(1e-9, s / Math.tan(walk.side * RAD) ** 2 - A))); }/* the slopes it stands on, ahead and across, fill about an ellipse */const ease = (terrainAt(m, x, y) === 1 ? rough : 1) * (m.deep[c] > .1 ? wet : 1);if (walk) { for (const [l, p] of [[up, walk.pace.up], [down, walk.pace.down], [side, walk.pace.side]]) l[c] = Math.max(.1, paceAt(p, m.slope[c]) * ease);v[c] = 2 / (1 / up[c] + 1 / down[c]); }else v[c] = Math.max(.1, (1 - .6 * m.slope[c] / climb) * ease); }
+ for (let c = 0; c < NN; c++) if (m.slope[c] <= climb && m.deep[c] <= wade && !(tight && m.gap[c] < tight)) { const [x, y] = navMid(c);if (lean && m.slope[c] > walk.side) { const s = Math.tan(m.slope[c] * RAD) ** 2, A = s / Math.tan(climb * RAD) ** 2;lean[c] = Math.max(1e-3, Math.sqrt(Math.max(0, 1 - A) / Math.max(1e-9, s / Math.tan(walk.side * RAD) ** 2 - A))); }/* the slopes it stands on, ahead and across, fill about an ellipse */const ease = (terrainAt(m, x, y) === 1 ? rough : 1) * (m.deep[c] > .1 ? wet : 1);if (walk) { for (const [l, p] of [[up, walk.pace.up], [down, walk.pace.down], [side, walk.pace.side]]) l[c] = Math.max(.1, paceAt(p, m.slope[c]) * ease);v[c] = 2 / (1 / up[c] + 1 / down[c]); }else v[c] = Math.max(.1, (1 - .6 * m.slope[c] / climb) * ease); }
  K = {lean, up, down, side, fall};
  for (let y = 0; y < NR; y++) for (let x = 0; x < NC; x++) { const a = y * NC + x;if (v[a] > 0) [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([dx, dy], i) => { const X = x + dx, Y = y + dy, z = Y * NC + X;if (X >= 0 && Y >= 0 && X < NC && Y < NR && v[z] > 0 && (i < 4 || v[y * NC + X] > 0 && v[Y * NC + x] > 0) && along(K, a, dx, dy) && along(K, z, dx, dy)) nb[a * 8 + i] = z; }); }
  Object.assign(K, {key, climb, wade, v, comp, size, nb, flows: new Map()});
@@ -34146,7 +34392,7 @@ const waysOn = (K, h, way, wide) => K.lean ? [[h, false], [way, false], [h + .5,
 function goer(b, u) {
  if (u.go) return u.go;const p = u.prof;
  return u.go = u.kind === 'inf' ? goTable(b.map, LAND.manClimb, LAND.manWade, .7, .5)
-  : goTable(b.map, p.climb > 0 ? p.climb : 25, Number.isFinite(p.wade) ? p.wade : p.water > 0 ? DRIVES[p.drive]?.hover ? 1e4 : .2 * p.dims[2] : 0, p.rough || 1, p.water || .5, p.legs && p.pace?.up ? p : null);
+  : goTable(b.map, p.climb > 0 ? p.climb : 25, Number.isFinite(p.wade) ? p.wade : p.water > 0 ? DRIVES[p.drive]?.hover ? 1e4 : .2 * p.dims[2] : 0, p.rough || 1, p.water || .5, p.legs && p.pace?.up ? p : null, p.dims?.[1] || 0);
 }
 const turnRate = u => (u.kind === 'inf' ? 120 : u.prof.turn > 0 ? u.prof.turn : 30) * RAD;
 // The way of every square to the square g, for units of one table: next, the square to go to; dist, the way (m, longer where one is slower). Kept: many units make for one place.
@@ -34207,7 +34453,7 @@ function losLand(b, a, z, ha, hb) {
  const m = b.map;let ca = navOf(a[0], a[1]), cz = navOf(z[0], z[1]), ea = eyeClass(ha), ez = eyeClass(hb);if (ca === cz) return true;if (ca > cz) { [ca, cz] = [cz, ca]; [ea, ez] = [ez, ea]; }
  const key = (ca * 4 + ea) * 131072 + cz * 4 + ez;let v = b.los.get(key);if (v !== undefined) return v;
  const [xa, ya] = navMid(ca), [xz, yz] = navMid(cz), za = m.mid[ca] + EYE[ea], zz = m.mid[cz] + EYE[ez], d = hyp(xz - xa, yz - ya), n = Math.ceil(d / 40), ta = cellOf(m, xa, ya), tz = cellOf(m, xz, yz);let woods = 0;v = true;
- for (let i = 1; i < n; i++) { const f = i / n, x = xa + (xz - xa) * f, y = ya + (yz - ya) * f, h = za + (zz - za) * f, g = m.height(x, y);if (h < g) { v = false; break; }const c = cellOf(m, x, y);if (h < g + WOOD_M && m.t[c] === 1 && c !== ta && c !== tz && (woods += d / n) > 100) { v = false; break; } }
+ for (let i = 1; i < n; i++) { const f = i / n, x = xa + (xz - xa) * f, y = ya + (yz - ya) * f, h = za + (zz - za) * f, g = m.height(x, y);if (h < g) { v = false; break; }const c = cellOf(m, x, y);if (h < g + (m.woodM || WOOD_M) && m.t[c] === 1 && c !== ta && c !== tz && (woods += d / n * (m.see ? 100 / m.see[c] : 1)) > 100) { v = false; break; } }
  if (b.los.size > 4e5) b.los.clear();b.los.set(key, v);return v;
 }
 const angleOff = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
@@ -34933,7 +35179,7 @@ function clashConfig(a, d, opt = {}) {
  const M = Object.hasOwn(MISSIONS, opt.mission) ? MISSIONS[opt.mission] : null, guard = opt.guard ?? M?.guard ?? .6;
  const site = M?.site ? Object.hasOwn(SITES, opt.site) ? opt.site : M.site : null, cond = byAir(M) && opt.craft !== null ? airOf(opt.air) : null;
  const side = (faction, role, i) => { const first = armyFor(opt.mission, faction), key = opt.armies?.[i] || (ARMIES[first].base === R.factionBase(faction) ? first : null), A = armyOf(faction, key) || ARMIES.empire, mass = opt.mass?.[i] ?? (M?.mass && A.mass || role === 'attack' && M?.craft !== false && opt.craft !== null && A.flown || (A.groups || 1) * (role === 'attack' && A.attack || 1)), regs = Array.from({length: Math.ceil(mass)}, () => makeArmy(faction, key) || makeArmy('empire')), army = forcesFromRegiments(regs, faction, 'clash' + i), runs = army.filter(q => M?.legs !== false || q.kind !== 'veh' || !(vehicleProfile(q.key)?.legs > 0)), all = runs.some(q => q.kind === 'veh') ? runs : army/* a group of walkers alone, chosen by hand, comes as it is */, heads = all.reduce((n, q) => n + (q.kind === 'inf' ? q.troops : 0), 0), forces = part(all, (role === 'attack' && M?.wave ? Math.min(1, M.wave * (A.wave || 1) / Math.max(1, heads)) : 1) * (role === 'defend' ? M && opt.guard == null ? Math.min(1, guard * (A.guard || 1) * (cond ? AIR.alert[cond.alert].here : 1)) : guard : 1) * mass / Math.ceil(mass)), list = role === 'attack' && opt.craft !== null && M?.craft !== false ? opt.craft || (A.craft ? airLift(A.craft, forces) : null) || drillCraft(faction, forces) : null, lift = list ? liftOf(list) : null;if (lift) lift.craft = liftCraft(list);if (site && role === 'defend') forces.unshift(...strongholdForts(site));const by = cond && role === 'defend' ? standby(cond, guard * AIR.alert[cond.alert].here) : null;if (by) forces.unshift(...Array.from({length: Math.round(by.flak * AIR.flak[cond.flak].left)}, (_, i) => ({kind: 'fort', name: `${FLAK.name}（目標${'ABC'[2 - i % 3]}）`, key: 'flak', obj: 2 - i % 3, ring: 150 + 60 * Math.floor(i / 3)})));const rear = [];if (by?.guns) { const key = guardKey(faction, opt), far = !opt.near/* a test's: on the field */ && Math.max(0, ...vehicleProfile(key).weapons.map(w => w.range)) >= CORPS.reach, q = {kind: 'veh', key, n: by.guns, name: `${R.VEHICLES[key].name}（広域防空）`, obj: 2, ...(opt.role ? {role: opt.role} : {})};if (far) rear.push(q);else if (AIR.beam[cond.beam].n) forces.unshift(q); }return {faction, name: opt.names?.[i] || `${R.FACTIONS[faction].name} · ${A.name}`, ai: true, role, forces, air: {sorties: A.air}, ...((fires => fires.length ? {fires, ...(A.way === 'deep' ? {} : {onCall: true})} : {})(firesOf(A, opt.craft !== null && M?.craft !== false, role, opt.fires?.[i]))), ...(lift ? {lift} : {}), ...(rear.length ? {rear} : {})}; };
- return {seed: opt.seed ?? 24, planet: {kind: opt.kind ?? 2, name: opt.planetName || '演習場'}, timeLimit: M?.time || RULES.timeLimit, ...(M ? {mission: opt.mission} : {}), ...(site ? {site} : {}), ...(cond ? {air: cond} : {}), land: opt.land, ...(opt.overhead ? {overhead: opt.overhead} : {}), sides: [side(a, 'attack', 0), side(d, 'defend', 1)]};
+ return {seed: opt.seed ?? 24, planet: {kind: opt.kind ?? 2, name: opt.planetName || '演習場', ...(opt.ground || {})}, timeLimit: M?.time || RULES.timeLimit, ...(M ? {mission: opt.mission} : {}), ...(site ? {site} : {}), ...(cond ? {air: cond} : {}), land: opt.land, ...(opt.overhead ? {overhead: opt.overhead} : {}), sides: [side(a, 'attack', 0), side(d, 'defend', 1)]};
 }
 
 // 2026-12-28 The battle groups that storm a planet's shield generator in a siege, where one would not do. ★
@@ -35019,8 +35265,8 @@ function garrisonLeft(b, side) {
 // 2026-12-26 land: {at, cover?} — the battle is on the real land (LAND above); lift.craft: the landing craft fly themselves (FLIGHT below); sides[i].assist: the AI leads the units the player has not ordered (command).
 function createBattle(cfg) {
  const M0 = Object.hasOwn(MISSIONS, cfg.mission) ? MISSIONS[cfg.mission] : null;inField(groundSizeOf(cfg.field || M0?.field));
- const seed = (cfg.seed >>> 0) || 1, map = cfg.land ? landMap(seed, cfg.planet?.kind ?? 2, cfg.land) : makeMap(seed, cfg.planet?.kind ?? 2), rand = R.rng(seed * 7919 + 13);
- const b = {version: 1, seed, rand, time: 0, acc: 0, map, planet: {kind: map.kind, name: str(cfg.planet?.name, 40, '')}, los: new Map(), units: [], nextId: 1, sides: [], airs: [], fx: [], log: [], result: null,
+ const seed = (cfg.seed >>> 0) || 1, biome = Object.hasOwn(World.BIOMES, cfg.planet?.biome || '') ? cfg.planet.biome : null, lie = biome && ['flat', 'hills', 'high'].includes(cfg.planet.lie) ? cfg.planet.lie : null, map = cfg.land ? landMap(seed, cfg.planet?.kind ?? 2, cfg.land, biome, lie) : makeMap(seed, cfg.planet?.kind ?? 2, biome, lie), rand = R.rng(seed * 7919 + 13);
+ const b = {version: 1, seed, rand, time: 0, acc: 0, map, planet: {kind: map.kind, name: str(cfg.planet?.name, 40, ''), ...(biome ? {biome, lie, place: str(cfg.planet.place, 40, World.BIOMES[biome].name), ...(cfg.planet.at ? {at: cfg.planet.at} : {})} : {})}, los: new Map(), units: [], nextId: 1, sides: [], airs: [], fx: [], log: [], result: null,
   mission: Object.hasOwn(MISSIONS, cfg.mission) ? cfg.mission : null, paths: new Map(), phase: 'deploy', timeLimit: num(cfg.timeLimit, 300, 86400, RULES.timeLimit), timers: {vis: 0, ai: 0}, orders: {}, holdT: 0, landers: [], nextLander: 1, falls: []};
  if (!map.land) Object.assign(map, {land: false, height: () => 0, water: () => null});else b.built = new Map(BODIES);
  (cfg.sides || []).slice(0, 2).forEach((s, i) => {
@@ -36107,7 +36353,7 @@ function drillConfig(opt = {}) {
  const list = opt.craft || (opt.land ? drillCraft(faction, forces) : drillLift()), lift = liftOf(list);if (opt.land) lift.craft = liftCraft(list);
  const droid = foe === 'cis', tank = foe === 'cis' ? 'aat' : 'tx130', opfor = [0, 1, 2].map(i => ({kind: 'inf', name: `仮想敵 第${i + 1}中隊`, troops: R.COMPANY_TROOPS, droid, obj: i}));
  opfor.push({kind: 'veh', key: tank, n: 1, name: `仮想敵 ${R.VEHICLES[tank].name}`, obj: 0}, {kind: 'veh', key: tank, n: 1, name: `仮想敵 ${R.VEHICLES[tank].name}`, obj: 2}, {kind: 'fort', name: '演習用陣地', obj: 1});
- return {seed: opt.seed ?? 24, planet: {kind: opt.kind ?? 2, name: opt.planetName || '演習場'}, timeLimit: opt.land ? RULES.timeLimit : 3000, ...(opt.land ? {land: opt.land} : {}),
+ return {seed: opt.seed ?? 24, planet: {kind: opt.kind ?? 2, name: opt.planetName || '演習場', ...(opt.ground || {})}, timeLimit: opt.land ? RULES.timeLimit : 3000, ...(opt.land ? {land: opt.land} : {}),
   sides: [{faction, name: R.FACTIONS[faction].name + '（演習部隊）', ai: false, role: 'attack', forces, air: {sorties: 3}, lift}, {faction: foe, name: '仮想敵部隊', ai: true, role: 'defend', forces: opfor, air: {sorties: 0}}]};
 }
 // The campaign's ground exercise (PLAN-025, stage 7): two companies, two AT-TE and three TX-130 come down by gunship and carrier and take one position from two companies of training droids and a tank. Small and with one objective, so that
@@ -36192,7 +36438,15 @@ function liftCraft(list) {
 function landingCraft(w, units, won) {
  return units.flatMap(u => { const d = w.designs.get(u.design), air = landingAir(w, u, won), st = d?.info?.stow ? R.shipStow(d.info, air, [], u.ground) : null;return [...liftCraft(air.map((q, i) => ({...q, n: st ? Math.min(q.n, st.wings[i]?.deployable ?? 0) : q.n}))), skyDown(w, u) ? shipCraft(u) : null].filter(Boolean); });
 }
-// opt: live — the page shows or commands it: it is not fought out at once when the fleet battle ends (landingTick goes on with it, landingEnd ends it); assist — the attacker's units are the
+// 2026-12-28 (docs/planet-biomes-2026-12-28.md) Where on the planet a battle of this system is fought: at the place n that was chosen (a direction from the planet's middle, World.sites), else on dry land by chance, each country as often as it has land. → {kind, where: {biome, place, at: {planet, n}} (none where the planet
+// has no map), land: what the page's R.groundHooks.land gives for it, or null}. That hook is asked with the place too; where it gives a land of its own (it says no biome) the battle is on that, as before.
+// A place (World.sites, pick, placed) of the planet P as createBattle's cfg.planet has it.
+const whereOf = (P, site) => ({biome: site.biome, lie: site.lie, place: site.name, at: {planet: {world: P.world, kind: P.kind, look: P.look, axis: P.axis, radius: P.radius}, n: site.n}});
+function groundOf(w, sys, seed, n = null) {
+ const s = w.sector.systems[sys], P = World.planetOf(s), W = P && World.of(P), scars = w.scars?.[sys] || null, site = !W ? null : n ? World.placed(W, World.unit(n), scars, P.radius) : World.pick(W, R.rng((seed ^ 0x5bd1e995) >>> 0), scars, P.radius);
+ const at = site && whereOf(P, site), g = R.groundHooks.land?.(w, sys, seed, at) || null;return {kind: g?.kind ?? P?.kind ?? 2, land: g?.land || null, where: at && (!g || g.biome) ? at : {}};
+}
+// opt: place — the place chosen to come down at (groundOf: n); live — the page shows or commands it: it is not fought out at once when the fleet battle ends (landingTick goes on with it, landingEnd ends it); assist — the attacker's units are the
 // player's to order, the AI leads the rest; land, kind — the land to fight on (else what the page's R.groundHooks.land gives for this system). On the real land the landing craft fly.
 function orderLanding(w, groupId, opt = {}) {
  const c = landingCheck(w, groupId);if (!c.ok) return c;const g = w.groups.get(groupId), s = w.sector.systems[c.sys], faction = w.sides[g.side].faction, foe = landingDefender(w, c.sys, g.side), won = landingWon(w, g), Z = w.siege?.sys === c.sys ? w.siege : null;
@@ -36206,9 +36460,9 @@ function orderLanding(w, groupId, opt = {}) {
   return {ok: true, landing: L, joined: n};
  }
  // A siege is fought on the same ground at every attempt, and there the landing craft fly on any land.
- const seed = ((w.seed || 1) * 131 + c.sys * 17 + (Z ? 0 : Math.round(w.time))) >>> 0, ground = opt.land ? {kind: opt.kind ?? s.planet?.kind ?? 2, land: opt.land} : R.groundHooks.land?.(w, c.sys, seed) || null, craft = Z || ground?.land ? landingCraft(w, c.units, won) : [];air = attackers(craft);
+ const seed = ((w.seed || 1) * 131 + c.sys * 17 + (Z ? 0 : Math.round(w.time))) >>> 0, ground = opt.land ? {kind: opt.kind ?? s.planet?.kind ?? 2, land: opt.land} : groundOf(w, c.sys, seed, opt.place), craft = Z || ground.land ? landingCraft(w, c.units, won) : [];air = attackers(craft);
  const other = w.sides.find(sd => sd.id !== g.side && sd.home?.includes(c.sys)) || w.sides[s.held], att = Z ? g.side : 0, own = Z ? 0 : g.side === 0 ? 0 : other?.id === 0 ? 1 : null;/* where the landing side, and side 0 of the fleet battle, are in b.sides */
- const b = Z ? createBattle({seed, planet: {kind: ground?.kind ?? s.planet?.kind ?? 2, name: s.name}, ...(ground?.land ? {land: ground.land} : {}), sides: w.sides.map(sd => ({faction: sd.faction, name: sd.name, ai: !!sd.ai, assist: !sd.ai, ...(sd.id === g.side ? {role: 'attack', forces, air: {sorties: Math.min(12, Math.ceil(air / 4))}, lift: craft.length ? {...c.lift, craft} : c.lift} : {role: 'defend', forces: Z.force, air: {sorties: 0}})}))}) : createBattle({seed, planet: {kind: ground?.kind ?? s.planet?.kind ?? 2, name: s.name}, ...(ground?.land ? {land: ground.land} : {}), sides: [{faction, name: w.sides[g.side].name, ai: !opt.assist, assist: !!opt.assist, role: 'attack', forces, air: {sorties: Math.min(12, Math.ceil(air / 4))}, lift: craft.length ? {...c.lift, craft} : c.lift}, {faction: foe, name: foe === 'neutral' ? `${s.name}防衛軍` : R.FACTIONS[foe].name, ai: true, role: 'defend', forces: garrison(foe, s.pop || 1), air: {sorties: 0}}]});
+ const b = Z ? createBattle({seed, planet: {kind: ground.kind, name: s.name, ...ground.where}, ...(ground.land ? {land: ground.land} : {}), sides: w.sides.map(sd => ({faction: sd.faction, name: sd.name, ai: !!sd.ai, assist: !sd.ai, ...(sd.id === g.side ? {role: 'attack', forces, air: {sorties: Math.min(12, Math.ceil(air / 4))}, lift: craft.length ? {...c.lift, craft} : c.lift} : {role: 'defend', forces: Z.force, air: {sorties: 0}})}))}) : createBattle({seed, planet: {kind: ground.kind, name: s.name, ...ground.where}, ...(ground.land ? {land: ground.land} : {}), sides: [{faction, name: w.sides[g.side].name, ai: !opt.assist, assist: !!opt.assist, role: 'attack', forces, air: {sorties: Math.min(12, Math.ceil(air / 4))}, lift: craft.length ? {...c.lift, craft} : c.lift}, {faction: foe, name: foe === 'neutral' ? `${s.name}防衛軍` : R.FACTIONS[foe].name, ai: true, role: 'defend', forces: garrison(foe, s.pop || 1), air: {sorties: 0}}]});
  if (Z && !b.units.some(u => u.side === g.side)) return {ok: false, why: 'hold'};/* nobody would come down: a battle without an attacker has no end but its time */
  if (Z) b.sides[att].shipsDown = !c.contested;if (b.sides[att].lift?.craft && (Z || b.map.land)) b.support = supportOver(w, {sys: c.sys, side: g.side, att});start(b);const L = {id: 'L' + (w.nextId++), sys: c.sys, side: g.side, group: g.id, units: c.units.map(u => u.id), b, t0: w.time, acc: 0, done: false, live: !!opt.live, att, own};
  (w.landings ||= []).push(L);if (Z) { Z.landing = L;Z.tries++;Z.state = 'fight'; }for (const x of craft) if (x.src.squad) w.squads.get(x.src.squad).landing = L.id;/* those craft do not fly sorties meanwhile */
@@ -36233,8 +36487,8 @@ function landingDone(w, L) {
 // 2026-12-28 (docs/shield-gate-2026-12-27.md) A planet's shield generator in a siege (w.siege.shield): it stands in a stronghold elsewhere on the planet, and the attacker's men who were down before the shield went up storm it while the fleets fight. When it is destroyed the shield falls (Rts.skyShieldLose), as it does with
 // a station that keeps it up; then the way is open for the landing. w.siege.van: {landing: the battle for it (in w.landings, van: true), tries, force: what is left of its garrison, at: when the next attack begins, won, lost}.
 function vanguard(w) {
- const Z = w.siege, V = Z.van, s = w.sector.systems[Z.sys], A = w.sides[Z.attacker], D = w.sides[Z.defender], seed = ((w.seed || 1) * 131 + Z.sys * 17 + 7) >>> 0, ground = R.groundHooks.land?.(w, Z.sys, seed) || null;
- const cfg = clashConfig(A.faction, D.faction, {mission: 'stronghold', site: 'shield', seed, kind: ground?.kind ?? s.planet?.kind ?? 2, planetName: s.name, ...(ground?.land ? {land: ground.land} : {}), names: [A.name, D.name], mass: [VAN_MASS[R.factionBase(A.faction)] || null, null]});
+ const Z = w.siege, V = Z.van, s = w.sector.systems[Z.sys], A = w.sides[Z.attacker], D = w.sides[Z.defender], seed = ((w.seed || 1) * 131 + Z.sys * 17 + 7) >>> 0, ground = groundOf(w, Z.sys, seed);
+ const cfg = clashConfig(A.faction, D.faction, {mission: 'stronghold', site: 'shield', seed, kind: ground.kind, planetName: s.name, ground: ground.where, ...(ground.land ? {land: ground.land} : {}), names: [A.name, D.name], mass: [VAN_MASS[R.factionBase(A.faction)] || null, null]});
  cfg.sides.forEach((q, i) => { const sd = i ? D : A;q.ai = !!sd.ai;q.assist = !sd.ai; });if (V.force) cfg.sides[1].forces = V.force;if (Z.attacker === 1) cfg.sides.reverse();/* (side 0 of the fleet battle is side 0 here too, as in the landing) */
  const b = createBattle(cfg);start(b);V.tries++;V.at = null;V.landing = {id: 'L' + (w.nextId++), sys: Z.sys, side: Z.attacker, group: null, units: [], b, t0: w.time, acc: 0, done: false, live: false, att: Z.attacker, own: 0, van: true};(w.landings ||= []).push(V.landing);
  R.logEvent(w, `${s.name}：${A.name}の先遣隊が${SITES.shield.name}への${V.tries > 1 ? `第${V.tries}次` : ''}攻撃を開始`, {side: Z.attacker, sys: Z.sys});
@@ -36292,5 +36546,5 @@ const ALL = {VD_FORMAT, VD_VERSION, PLATFORMS, DRIVES, BODY_FORMS, MOUNTS, VWEAP
  recordsFor, FIRES, firesOf, prepare, fireAt, firesLeft, LOB, lobWay, artillery, artilleryOf, heaviest, landable, dutyOf, MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
  gunsStep, lobFire, DRILL_STEPS, drillConfig, campaignDrill, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, SWIFT, aside, FLIGHT, SHIP_DOWN, shipLift, shipCraft, shipSpot, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, wholeOf, BIRD, birdLoads, birdOf, birdsOf, SQUAD, DRILL, makeArmy, clashConfig, armyFor, SITES, WAVE, HOP, MEN_NAME, MISSIONS, DEEP, RANK, RAID, JEDI, INFANTRY, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyOver, AIR, FLAK, CORPS, standby, groundAt, skyFree, airOf, byAir, SKYFIRE, SKY_GUARD, CRAFT_WAY, craftWay, skyGun, skyRole, skyMarks, skyRow, skyShot, skyRate, skyHeavy, fieldOf, skyView, skySweep, skyLine, skyMuzzle, garrisonLeft, SUPPORT, supportOver, supportShip, holdFor, landNow, bombard, shipGone, shipAway};
 for (const k of Object.keys(ALL)) if (k !== 'makeMap' && k !== 'createBattle') ALL[k] = onField_(ALL[k]);
-ALL.makeMap = (seed, kind) => { inField(null);return makeMap(seed, kind); };ALL.FIELD = FIELD;return ALL;
+ALL.makeMap = (seed, kind, biome, lie) => { inField(null);return makeMap(seed, kind, biome, lie); };ALL.whereOf = whereOf;ALL.groundOf = groundOf;ALL.terrainShares = terrainShares;ALL.FIELD = FIELD;return ALL;
 })();
