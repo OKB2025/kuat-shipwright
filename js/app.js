@@ -13962,7 +13962,7 @@ function spaceMountPose(a){
  let q=spaceMounts.get(a);if(q?.rig!==rig){q={rig,center:asset.geometry.center,state:[],T:[],at:null,t:0,shots:new Map(),volleys:0};C.Motion.place(rig,q.T,q.state);spaceMounts.set(a,q);}return q;
 }
 function spaceMountStep(a,dt){
- const q=spaceMountPose(a);if(!q)return;const B=trial.battle,t=a.firingAt!=null&&!a.out?B.b.units.find(t=>t.id===a.firingAt&&!t.dead):null;q.t+=dt;
+ const q=spaceMountPose(a);if(!q)return;const B=trial.battle,t=a.firingAt!=null&&!a.out?B.b.units.find(t=>t.id===a.firingAt&&!t.dead)||spaceSkyMark(a):null;q.t+=dt;
  q.rig.links.forEach((l,i)=>{if(l.kind!=='gun')return;const s=q.shots.get(l.id);q.state[i]=s&&q.t>=s.t?C.Motion.kick(l,q.t-s.t,s.cycle):0;});
  C.Motion.aim(q.rig,q.T,q.state,t?tv.add(trialApplyT(spaceRotU(B.E,a),tv.sub(spaceAimWorld(a,t),spaceWorld(a))),q.center):null,a.out?0:dt);
 }
@@ -13974,6 +13974,9 @@ const spaceMountIndex=new WeakMap();
 function spaceMountById(mounts,id){let x=spaceMountIndex.get(mounts);if(!x||x.length!==mounts.length){const at=new Map();for(const m of mounts)if(!at.has(m.id))at.set(m.id,m);x={length:mounts.length,at};spaceMountIndex.set(mounts,x);}return x.at.get(id);}
 // Where ship a's guns are laid on ship t (hullAimAt), in the world, from where both stand now. (2026-12-25 review: it was kept for the moment by the trial's clock, which stands still while a battle is watched and
 // at the end of a jump: the place then stayed where the first shot had found it while the ships turned. Core keeps the place on the hull for each direction, so little is left to save.)
+// 2026-12-28 What a ship that fires on a planet's shield aims at (R.skyShoot), as far as its guns' picture asks: the place on the shield.
+const spaceSkyPlace=(id,pos)=>({id,sky:true,pos,yaw:0,p:{len:0,width:0,height:0},mods:[]});
+function spaceSkyMark(u){return typeof u.firingAt==='string'&&u.firingAt.startsWith('sky:')&&u._skyAim?.at?spaceSkyPlace(u.firingAt,u._skyAim.at):undefined;}
 function spaceAimWorld(a,t){const w=spaceWorld(t);return t.p?.hf&&C.hullAim?hullAimAt(t,w,t.manual&&trial.R||spaceRotU(trial.battle.E,t),spaceWorld(a)):w;}
 function spaceSurfaceTurrets(a,target){
  if(!a.p?.surface)return undefined;const asset=a.key===trial.asset?.key?trial.asset:(typeof flightAsset==='function'?flightAsset(a.key):fleet.assets.get(a.key));if(!asset?.geometry?.turrets)return undefined;
@@ -13993,6 +13996,7 @@ function spaceShotEmitter(a,t,index,ion=false,sourceFit,sourceMuzzle){
 }
 function spaceShots(shots){
  for(const s of shots)if(s.rock&&typeof rockBolts==='function')rockBolts(s);/* 2026-12-27 */
+ for(const s of shots)if(s.sky)skyBolts(s);shots=shots.filter(s=>!s.sky);/* 2026-12-28 */
  shots=shots.flatMap(s=>s.packets?.length?s.packets.map(p=>({...s,...p,packets:undefined})):s);
  const B=trial.battle,byId=new Map(B.b.units.map(u=>[u.id,u]));
  for(const s of shots)if(s.sw)swShotFx(s,byId);else if(s.composite)compositeShotFx(s,byId);
@@ -14076,6 +14080,11 @@ function rockSeenHit(a,b,tt,vel){
  if(old){old.left=0;return true;}if(!h)return false;const way=tv.norm(vel);rockSpark(tv.add(a,way,h.at),h.rock,way,tt);return true;
 }
 function rockSpark(at,k,way,tt){spaceImpact(at,[0,0,0],null,Math.max(8,k.r*.06),{E:tt||0,way,n:tv.norm(tv.sub(at,spaceWorldPos(k.pos))),look:'ground',col:[150,138,122]});}
+// 2026-12-28 A ship's fire on a planet's shield (R.skyShoot): bolts from its guns to the place on the shield it fires at.
+function skyBolts(s){
+ const a=trial.battle.b.units.find(x=>x.id===s.from);if(!a||a.manual||!(s.gun>0))return;const v=C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed,n=C.clamp(Math.round(s.gun/30),1,8),t=spaceSkyPlace(s.to,s.sky);sndAt(sndSalvo(s,a.p.len),spaceWorld(a),{gain:.7,...sndGunRange(a.p.len),fac:sndFac(a)});
+ for(let i=0;i<n;i++){const e=spaceShotEmitter(a,t,i,!!s.ion);if(!e)continue;const j=a.p.len*.4,at=spaceWorldPos([s.sky[0]+(Math.random()-.5)*j,s.sky[1],s.sky[2]+(Math.random()-.5)*j]),d=tv.sub(at,e.pos),l=tv.len(d);if(!(l>1))continue;trial.vbolts.push({pos:e.pos,vel:tv.scale(d,v/l),life:l/v+.05,delay:Math.random()*SPACE_RULES.step,len:Math.max(80,a.p.len*.06),size:Math.max(6,a.p.len*.007),col:s.ion?[120,170,255]:a.team?[255,95,70]:[110,255,140],ion:!!s.ion,target:null,from:a.pos.slice(),tt:s.gun/n,dmg:null});}
+}
 // The bolts of a ship's fire that the rocks on its line take (Rts.rockStop).
 function rockBolts(s){
  const byId=u=>trial.battle.b.units.find(x=>x.id===u),a=byId(s.from),t=byId(s.to);if(!a||!t||a.manual||!(s.rock.tt>0))return;const v=C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed,n=C.clamp(Math.round(s.rock.tt/30),1,6);if(!(s.gun>0))sndAt(sndSalvo(s,a.p.len),spaceWorld(a),{gain:.7,...sndGunRange(a.p.len),fac:sndFac(a)});
@@ -14225,7 +14234,7 @@ function spaceDrawUnits(){
   else if(u.absent&&!u.depart)continue;
   if(u.hyperBurst){const k=C.clamp(tv.len(u.velocity||[0,0,0])/SUBLIGHT,0,1);stretch=1+12*k;flash=.35*k;}
   if(u.depart&&u.depart.t>0){const t=u.depart.t;w=tv.add(w,f,u.p.len*40*(t/.8)**3);stretch=1+25*t*t;flash=C.clamp((stretch-1)/16,0,.45);}
-  const turned=u.sling?.rig||(typeof spaceMountPose==='function'?spaceMountPose(u):null)/* 2026-12-26 a walker let down stands and walks on its own legs */;out.push({key:u.key,...(turned?{id:'b'+u.id,links:trialRigLinks(turned)}:{}),foils:unitFoilDeployments(u),turrets:spaceSurfaceTurrets(u,B.b.units.find(t=>t.id===u.firingAt)),pos:tv.sub(w,trial.P),rot:R,vel:B.follow===u.id&&B.followSq==null?null:spaceVel(u),burns:hullBurns(u),glow:u.depart?1:glowOf(u.id,C.engineLevel(u)),hatchOpen:u.hatchOpen||0,hatchOpenById:u.hatchOpenById,hatchLegacy:u.hatchLegacy,districtsLeft:typeof districtsLeftOf==='function'?districtsLeftOf(u):null,dead:false,stretch,flash});}   // Carriers use the actual launch/landing door state, including the piloted ship.
+  const turned=u.sling?.rig||(typeof spaceMountPose==='function'?spaceMountPose(u):null)/* 2026-12-26 a walker let down stands and walks on its own legs */;out.push({key:u.key,...(turned?{id:'b'+u.id,links:trialRigLinks(turned)}:{}),foils:unitFoilDeployments(u),turrets:spaceSurfaceTurrets(u,B.b.units.find(t=>t.id===u.firingAt)||spaceSkyMark(u)),pos:tv.sub(w,trial.P),rot:R,vel:B.follow===u.id&&B.followSq==null?null:spaceVel(u),burns:hullBurns(u),glow:u.depart?1:glowOf(u.id,C.engineLevel(u)),hatchOpen:u.hatchOpen||0,hatchOpenById:u.hatchOpenById,hatchLegacy:u.hatchLegacy,districtsLeft:typeof districtsLeftOf==='function'?districtsLeftOf(u):null,dead:false,stretch,flash});}   // Carriers use the actual launch/landing door state, including the piloted ship.
  // Ships that jumped out, seen from outside: stretched along their heading and gone.
  for(const g of B.ghosts||[]){const t=g.t,stretch=g.burstDone?13:1+25*t*t;out.push({key:g.key,pos:tv.sub(g.burstDone?g.w:tv.add(g.w,g.f,g.L*40*(t/.8)**3),trial.P),rot:g.rot,glow:.55,hatchOpen:0,dead:false,stretch,flash:C.clamp((stretch-1)/16,0,.45)});}
  out.push(...spaceWreckDraw());
@@ -16877,50 +16886,52 @@ function voyRocksHTML(s) {
  return `<div class="voy-row"><label>小惑星帯<select data-voyrocks="where">${pick('where', g?.where || '')}</select></label>${g ? `<label>岩の密度<select data-voyrocks="density">${pick('density', g.density)}</select></label>` : ''}</div>${known ? `<p class="note${known.length ? '' : ' bad'}">${known.length ? `この戦域で小惑星帯のある星系：${esc(known.join('、'))}。` : 'この戦域に小惑星帯の記録がある星系はありません。'}</p>` : ''}${g ? `<p class="note">岩は射線と赤外線・レーダーを遮り、ターボレーザーが当たると消えます。艦がぶつかると損害を受け、航空機は失われます。</p>` : ''}`;
 }
 function voyRocksSet(s, k, v) { const g = s.rocks || {where: '', density: 'standard'}; g[k] = v; s.rocks = Rocks.option(g); voyDraftSave(); voyRenderSetup(); }
+// 2026-12-28 The laser gas of our fleet against what the planet's shield stands (R.skyGasShare).
+const voySkyShare = s => R.skyGasShare(voySortieShips(s).map(sh => voyShipDesign(sh)?.p));
 function voySiegeHTML(s) {
  const g = s.siege, opt = (v, t, on) => `<option value="${v}" ${on ? 'selected' : ''}>${esc(t)}</option>`; if (!R.normalizeSiege) return '';
  const kind = `<label>戦いの形<select data-voysiege="kind">${opt('', '艦隊戦', !g)}${opt(0, '惑星攻略戦（自軍が攻撃）', g?.attacker === 0)}${opt(1, '惑星攻略戦（自軍が防御）', g?.attacker === 1)}</select></label>`;
  if (!g) return `<div class="voy-row">${kind}</div>`;
  const f = voySiegeForce(g.attacker ? voyFoeTgs(s).flatMap(t => t.ships) : voySortieShips(s)), none = !(f.troops + f.vehicles) || !(f.landers + f.down), hand = !g.attacker || s.foeMode === 'manual';
  return `<div class="voy-row">${kind}<label>惑星<select data-voysiege="sys">${opt('', '自動', g.sys == null)}${voySiegePlanets(voySector(s)).map(x => opt(x.id, x.name, g.sys === x.id)).join('')}</select></label><label>守りの要塞<select data-voysiege="fort">${VOY_FORTS.map(([v, t]) => opt(v, t, g.fort === v)).join('')}</select></label><label>惑星シールド<select data-voysiege="shield">${opt('', 'なし', !g.shield)}${opt(1, '地上の発生装置', !!g.shield)}</select></label></div>
-   <p class="note">艦隊戦と地上戦が同時に進みます。${g.attacker ? '敵は惑星の攻略を目指します。自軍は要塞の守備隊と艦隊で守ります。' : '敵の艦隊と戦いながら揚陸艇を降ろし、要塞を落とします。'}攻撃側は目標をすべて奪えば勝利です。防御側は、制限時間まで惑星を守り切れば勝利です。揚陸作戦中でなければ、攻撃側の艦隊が敗北条件を満たすか、攻撃側が揚陸能力を失った場合にも勝利します。上陸は、上空の艦の艦砲射撃と航空機の攻撃で守備を叩いてから始まります。敵艦が近くにいる間は艦砲射撃ができません。上空に敵戦闘機や敵艦が残っていると、揚陸艇は降下中や帰投中に撃墜されるおそれがあります。</p>${g.shield ? `<p class="note">惑星シールドがある間は、艦も揚陸艇も艦砲も地上に届きません。先に降りていた${g.attacker ? '敵の' : ''}先遣隊が、要塞に守られた発生装置を攻めます。発生装置が壊れるか、シールドを張るステーションが失われると、降下の道が開きます。先遣隊が2回とも敗れ、ほかに道がなければ、防御側の勝利です。</p>` : ''}
+   <p class="note">艦隊戦と地上戦が同時に進みます。${g.attacker ? '敵は惑星の攻略を目指します。自軍は要塞の守備隊と艦隊で守ります。' : '敵の艦隊と戦いながら揚陸艇を降ろし、要塞を落とします。'}攻撃側は目標をすべて奪えば勝利です。防御側は、制限時間まで惑星を守り切れば勝利です。揚陸作戦中でなければ、攻撃側の艦隊が敗北条件を満たすか、攻撃側が揚陸能力を失った場合にも勝利します。上陸は、上空の艦の艦砲射撃と航空機の攻撃で守備を叩いてから始まります。敵艦が近くにいる間は艦砲射撃ができません。上空に敵戦闘機や敵艦が残っていると、揚陸艇は降下中や帰投中に撃墜されるおそれがあります。</p>${g.shield ? `<p class="note">惑星シールドがある間は、艦も揚陸艇も艦砲も地上に届きません。${g.attacker ? '敵の艦隊は、砲撃でシールドを破りに来ます。' : '艦隊の砲撃でシールドを破ってください。'}破れたシールドは約${Math.round(R.SIEGE.generator.cap / R.SIEGE.generator.feed / 60)}分で張り直されます。その間に${g.attacker ? '敵の' : ''}部隊が降りて発生装置を壊すと、シールドは戻りません。</p>${!g.attacker && voySkyShare(s) < 1 ? '<p class="note bad">この艦隊のレーザーガスでは、惑星シールドを破り切れない見込みです。主力艦を増やしてください。</p>' : ''}` : ''}
    <p class="note${none ? ' bad' : ''}">${g.attacker ? '敵' : '自軍'}の上陸部隊：${none && !(f.troops + f.vehicles) ? '陸戦隊がいません' : `${num(f.troops)} 名 · 車両 ${num(f.vehicles)} 両`} · ${[f.landers ? `揚陸艇 ${num(f.landers)} 機` : f.down ? '' : '揚陸艇がありません', f.down ? `着陸できる艦 ${num(f.down)} 隻` : ''].filter(Boolean).join(' · ')}${hand ? ` <button type="button" class="btn sm ghost" data-voy="siegeload">陸戦隊と揚陸艇を積む</button>` : ''}</p>`;
 }
 // ---- during the battle ----
 const voySiegeInfo = w => { if (!w?.siege || !R.siegeInfo) return null; const k = `${Math.floor(w.time)}|${w.siege.state}`; if (voy.sgK !== k || voy.sgW !== w) { voy.sgK = k; voy.sgW = w; voy.sg = R.siegeInfo(w); } return voy.sg; };
-function voySiegeStart(w) { const q = voySiegeInfo(w); return q ? `${q.name}の攻略戦：${q.own === 'attack' ? q.van ? '惑星シールドが降下を阻んでいます。先遣隊に発生装置を壊させてから、陸戦隊を降ろしてください。' : '敵艦隊と戦いながら陸戦隊を降ろし、要塞を落としてください。' : q.van ? 'シールドの発生装置と要塞を守り切ってください。' : '敵の降下を防ぎ、要塞を守り切ってください。'}` : ''; }
+function voySiegeStart(w) { const q = voySiegeInfo(w); return q ? `${q.name}の攻略戦：${q.own === 'attack' ? q.gen?.alive ? '惑星シールドが降下を阻んでいます。艦隊の砲撃で破り、陸戦隊を降ろしてください。' : '敵艦隊と戦いながら陸戦隊を降ろし、要塞を落としてください。' : q.gen?.alive ? 'シールドの発生装置と要塞を守り切ってください。' : '敵の降下を防ぎ、要塞を守り切ってください。'}` : ''; }
 // The groups of ours that could send troops down now (the check packs every ship's hangars: every five seconds of battle).
-function voySiegeCan(w) { const k = Math.floor(w.time / 5); if (voy.sgcK !== k || voy.sgcW !== w) { voy.sgcK = k; voy.sgcW = w; voy.sgc = w.siege.attacker === 0 && !w.result ? [...w.groups.values()].filter(g => g.side === 0 && g.sys === w.siege.sys && GD.landingCheck(w, g.id).ok).map(g => g.id) : []; } return voy.sgc; }
+// goal 'shield': 2026-12-28 to the shield's generator, not the fortress.
+function voySiegeCan(w, goal = null) { const k = Math.floor(w.time / 5); if (voy.sgcK !== k || voy.sgcW !== w) { voy.sgcK = k; voy.sgcW = w; const gs = w.siege.attacker === 0 && !w.result ? [...w.groups.values()].filter(g => g.side === 0 && g.sys === w.siege.sys) : [], of = a => gs.filter(g => GD.landingCheck(w, g.id, a).ok).map(g => g.id); voy.sgc = of(null); voy.sgcGen = w.siege.gen?.alive ? of('shield') : []; } return goal ? voy.sgcGen || [] : voy.sgc; }
 const voySiegeMarks = q => (q.objectives || []).map(o => o === 0 ? '■' : '□').join('');
-const voySiegeVan = q => q?.van?.landing && !q.van.landing.done && !(q.landing && !q.landing.done) ? q.van.landing : null;/* 2026-12-28 the fight for the planet's shield generator, as long as nobody else is down */
-function voySiegeButton(w) { const q = voySiegeInfo(w); if (!q) return ''; const on = q.landing && !q.landing.done; return voySiegeVan(q) ? '発生装置の地上戦 ▸' : on ? `${q.name}の地上戦 ${voySiegeMarks(q)} ▸` : voySiegeCan(w).length ? `${q.name}へ降下 ▸` : ''; }
-function voySiegeGo(w) {
- const q = voySiegeInfo(w); if (!q) return; const L = q.landing; if (L && !L.done) { voyLandingShow(L); return; } if (voySiegeVan(q)) { voyLandingShow(voySiegeVan(q)); return; }
- let first = null, why = ''; for (const id of voySiegeCan(w)) { const r = GD.orderLanding(w, id, {live: true, assist: true}); if (r.ok) first = first || r.landing; else why = r.why; } voy.sgcK = null;
- if (first) { const F = first.b.support, h = first.b.sides[0].hold; toast(h > 0 ? `${esc(q.name)}へ${F?.ships.length ? '艦砲射撃' : '航空攻撃'}を始めました。守備を叩いてから、揚陸艇が降ります` : `${esc(q.name)}へ降下を始めました${q.contested ? '。上空に敵艦がいるため、揚陸艇が撃たれます' : ''}`); voyLandingShow(first); } else toast(esc(GD.LANDING_WHY[why] || '揚陸できません'));
+const voySiegeOn = q => !!q?.landing && !q.landing.done;
+function voySiegeButton(w) { const q = voySiegeInfo(w); if (!q) return ''; return voySiegeOn(q) ? q.landing.gen ? '発生装置の地上戦 ▸' : `${q.name}の地上戦 ${voySiegeMarks(q)} ▸` : voySiegeCan(w).length ? `${q.name}へ降下 ▸` : ''; }
+const voySiegeGenButton = w => { const q = voySiegeInfo(w); return q && !voySiegeOn(q) && voySiegeCan(w, 'shield').length ? '発生装置へ降下 ▸' : ''; };/* 2026-12-28 */
+function voySiegeGo(w, goal = null) {
+ const q = voySiegeInfo(w); if (!q) return; if (voySiegeOn(q)) { voyLandingShow(q.landing); return; }
+ let first = null, why = ''; for (const id of voySiegeCan(w, goal)) { const r = GD.orderLanding(w, id, {live: true, assist: true, ...(goal ? {goal} : {})}); if (r.ok) first = first || r.landing; else why = r.why; } voy.sgcK = null; voy.sgK = null;
+ if (first) { const F = first.b.support, h = first.b.sides[0].hold; toast(first.gen ? `${esc(q.name)}のシールド発生装置へ降下を始めました${q.contested ? '。上空に敵艦がいるため、揚陸艇が撃たれます' : ''}` : h > 0 ? `${esc(q.name)}へ${F?.ships.length ? '艦砲射撃' : '航空攻撃'}を始めました。守備を叩いてから、揚陸艇が降ります` : `${esc(q.name)}へ降下を始めました${q.contested ? '。上空に敵艦がいるため、揚陸艇が撃たれます' : ''}`); voyLandingShow(first); } else toast(esc(GD.LANDING_WHY[why] || '揚陸できません'));
 }
 // 2026-12-27 (docs/shield-gate-2026-12-27.md) The shield over a planet: its state, and for ours the orders to its gates. sys: which system, else the siege's, else the first of ours.
 const VOY_GATE = {auto: '自動', open: '開く', shut: '閉じる'};
+// 2026-12-28 over an enemy's: how strong it is, when a broken one stands again, and the order to the fleet's guns (R.orderSky).
+const VOY_SKYFIRE = {hold: '撃たない', auto: '手の空いた艦', on: '全艦で撃つ'};
 function voySkyHTML(w, sys = null) {
- if (!w?.skyShields) return ''; const at = sys ?? (w.siege && w.skyShields[w.siege.sys] ? w.siege.sys : Object.keys(w.skyShields).map(Number).find(k => w.skyShields[k].side === 0) ?? null), q = at == null ? null : R.skyShieldInfo(w, at); if (!q) return ''; const own = q.side === 0, name = w.sector.systems[at].name;
- const text = q.state === 'down' ? '消滅' : q.state === 'gate' ? '展開中 · 門は開' : q.gates.some(g => g.open > 0) ? '展開中 · 門は作動中' : q.gates.length ? '展開中 · 門は閉' : '展開中';
- return `<div class="vh-siege vh-sky"><span>惑星シールド</span><b>${esc(name)}</b><small>${own ? '' : '敵の'}${text}</small>${own && q.state !== 'down' ? q.gates.map(g => `<div class="seg vh-gate" role="group" aria-label="${esc(g.name)}の門">${Object.entries(VOY_GATE).map(([k, n]) => `<button type="button" data-vgo="gate:${esc(g.unit)}:${k}" aria-pressed="${g.want === k}" ${g.ok ? '' : 'disabled'}>${n}</button>`).join('')}</div>`).join('') : ''}${!own && q.state !== 'down' ? '<em>艦も艦砲も通れません。ステーションか地上の発生装置を壊すと消えます</em>' : ''}</div>`;
+ if (!w?.skyShields) return ''; const all = Object.keys(w.skyShields).map(Number), ours = k => R.systemUnits(w, k).some(u => u.side === 0 && R.fighting(u)), at = sys ?? (w.siege && w.skyShields[w.siege.sys] ? w.siege.sys : all.find(k => w.skyShields[k].side === 0) ?? all.find(k => w.skyShields[k].side > 0 && !w.skyShields[k].down && ours(k)) ?? null), q = at == null ? null : R.skyShieldInfo(w, at); if (!q) return ''; const own = q.side === 0, name = w.sector.systems[at].name;
+ const gate = q.state === 'gate' ? ' · 門は開' : q.gates.some(g => g.open > 0) ? ' · 門は作動中' : q.gates.length ? ' · 門は閉' : '', left = q.cap > 0 && !['down', 'broken'].includes(q.state) ? `<small>強さ ${Math.ceil(q.tt / q.cap * 100)}%</small>` : '';
+ const text = q.state === 'down' ? '消滅' : q.state === 'broken' ? '砲撃で破れた' : '展開中' + gate, fire = !own && q.cap > 0 && !['down', 'broken'].includes(q.state) && ours(at);
+ return `<div class="vh-siege vh-sky"><span>惑星シールド</span><b>${esc(name)}</b><small>${own || q.state === 'broken' ? '' : '敵の'}${text}</small>${left}${own && !['down', 'broken'].includes(q.state) ? q.gates.map(g => `<div class="seg vh-gate" role="group" aria-label="${esc(g.name)}の門">${Object.entries(VOY_GATE).map(([k, n]) => `<button type="button" data-vgo="gate:${esc(g.unit)}:${k}" aria-pressed="${g.want === k}" ${g.ok ? '' : 'disabled'}>${n}</button>`).join('')}</div>`).join('') : ''}${fire ? `<div class="seg vh-gate" role="group" aria-label="シールドへの砲撃">${Object.entries(VOY_SKYFIRE).map(([k, n]) => `<button type="button" data-vgo="skyfire:${at}:${k}" aria-pressed="${(q.fire?.[0] || 'hold') === k}">${n}</button>`).join('')}</div>` : ''}${q.state === 'broken' && q.back != null ? `<em>張り直しまで ${gdT(q.back)}</em>${own ? '' : '<em>発生装置を壊すと戻りません</em>'}` : ''}${!own && !['down', 'broken'].includes(q.state) ? '<em>艦も艦砲も通れません。砲撃で破るか、張っている装置を壊すと道が開きます</em>' : ''}</div>`;
 }
 function voySiegeHud(w) {
- const q = voySiegeInfo(w); if (!q) return ''; const on = q.landing && !q.landing.done, b = voySiegeButton(w), g = q.garrison || {};
- return `<div class="vh-siege"><span>${q.own === 'attack' ? '攻略目標' : '防衛目標'}</span><b>${esc(q.name)}</b><small>${on ? `地上戦 ${voySiegeMarks(q)} · ` : ''}守備隊 ${num(g.troops || 0)} 名${g.vehicles ? ` · ${num(g.vehicles)} 両` : ''} · ${q.own === 'attack' ? `艦内 ${num(q.aboard?.troops ?? 0)} 名` : `敵の上陸 ${num(q.ashore?.troops ?? 0)} 名`}</small>${b ? `<button type="button" class="btn sm warn" data-vgo="siege">${esc(b)}</button>` : ''}${on && q.support?.hold > 40 ? `<em>上陸前の${q.support.ships ? '艦砲射撃' : '航空攻撃'}中。降下まで ${gdT(q.support.hold)}</em>` : ''}${b && !on && !voySiegeVan(q) && q.contested ? q.support && !q.support.ships && q.support.busy ? '<em>敵艦と交戦中。艦砲射撃ができず、降下中に撃たれます</em>' : '<em>上空に敵艦。いま降ろすと降下中に撃たれます</em>' : ''}${q.unfit && q.own === 'attack' ? '<em>降ろせる陸戦隊と揚陸艇がありません。敵艦隊を破っても、惑星は攻略できません</em>' : ''}${voySiegeVanSaid(q)}</div>`;
-}
-// 2026-12-28 How the attack on the shield generator stands, in a line; nothing once the shield is down.
-function voySiegeVanSaid(q) {
- const v = q.van; if (!v || v.won || !v.landing && !v.wait && !v.lost) return ''; const own = q.own === 'attack';
- return `<em>${v.landing ? `${own ? '先遣隊が' : '敵の先遣隊が'}シールドの発生装置を攻撃中` : v.wait ? `${own ? '先遣隊' : '敵の先遣隊'}の${v.tries ? '次の' : ''}攻撃まで ${gdT(v.wait)}` : own ? '先遣隊は敗れました。シールドを張るステーションを壊せば降りられます' : '敵の先遣隊を退けました。発生装置は無事です'}</em>`;
+ const q = voySiegeInfo(w); if (!q) return ''; const on = voySiegeOn(q), b = voySiegeButton(w), gb = voySiegeGenButton(w), g = q.garrison || {}, down = !on && (b || gb);
+ return `<div class="vh-siege"><span>${q.own === 'attack' ? '攻略目標' : '防衛目標'}</span><b>${esc(q.name)}</b><small>${on && !q.landing.gen ? `地上戦 ${voySiegeMarks(q)} · ` : ''}守備隊 ${num(g.troops || 0)} 名${g.vehicles ? ` · ${num(g.vehicles)} 両` : ''} · ${q.own === 'attack' ? `艦内 ${num(q.aboard?.troops ?? 0)} 名` : `敵の上陸 ${num(q.ashore?.troops ?? 0)} 名`}</small>${gb ? `<button type="button" class="btn sm warn" data-vgo="siege:shield">${gb}</button>` : ''}${b ? `<button type="button" class="btn sm warn" data-vgo="siege">${esc(b)}</button>` : ''}${on && !q.landing.gen && q.support?.hold > 40 ? `<em>上陸前の${q.support.ships ? '艦砲射撃' : '航空攻撃'}中。降下まで ${gdT(q.support.hold)}</em>` : ''}${down && q.contested ? q.support && !q.support.ships && q.support.busy ? '<em>敵艦と交戦中。艦砲射撃ができず、降下中に撃たれます</em>' : '<em>上空に敵艦。いま降ろすと降下中に撃たれます</em>' : ''}${q.unfit && q.own === 'attack' ? '<em>降ろせる陸戦隊と揚陸艇がありません。敵艦隊を破っても、惑星は攻略できません</em>' : ''}${on && q.landing.gen ? `<em>${q.own === 'attack' ? '' : '敵が'}シールドの発生装置を攻撃中</em>` : ''}</div>`;
 }
 // What goes on overhead, for the ground battle's panel.
 function voySiegeSky(w) { if (!w?.siege) return ''; const us = R.systemUnits(w, w.siege.sys).filter(R.fighting), own = us.filter(u => u.side === 0).length, q = voySiegeInfo(w); const F = q.support; return `上空：自軍 ${own} 隻 · 敵 ${us.length - own} 隻${F?.ships ? ` · ${q.own === 'attack' ? '艦砲射撃' : '敵の艦砲射撃'} ${F.ships} 隻` : ''}${F?.cover ? ` · ${q.own === 'attack' ? '援護' : '敵の援護'} ${num(F.cover)} 機` : ''} · ${q.own === 'attack' ? `艦内 ${num(q.aboard?.troops ?? 0)} 名` : `敵の上陸 ${num(q.ashore?.troops ?? 0)} 名`}`; }
 // Why a siege ended, from the player's side.
 function voySiegeSaid(w, r) {
  if (!w.siege) return ''; const n = w.sector.systems[w.siege.sys].name, a = w.siege.attacker === 0;
- return {taken: a ? `${n}の要塞を落とし、惑星を攻略しました。` : `${n}の要塞が落ち、惑星を奪われました。`, break: a ? '攻撃側の艦隊が戦闘力を失い、攻略に失敗しました。' : '敵の艦隊を退け、惑星を守り切りました。', sealed: a ? '惑星シールドを破れず、惑星の攻略に失敗しました。' : '惑星シールドを守り切り、惑星の防衛に成功しました。', spent: a ? '揚陸能力を失い、惑星の攻略に失敗しました。' : '敵が揚陸能力を失い、惑星の防衛に成功しました。', held: a ? '制限時間までに要塞を落とせませんでした。' : '制限時間まで惑星を守り切りました。'}[r.reason] || '';
+ return {taken: a ? `${n}の要塞を落とし、惑星を攻略しました。` : `${n}の要塞が落ち、惑星を奪われました。`, break: a ? '攻撃側の艦隊が戦闘力を失い、攻略に失敗しました。' : '敵の艦隊を退け、惑星を守り切りました。', spent: a ? '揚陸能力を失い、惑星の攻略に失敗しました。' : '敵が揚陸能力を失い、惑星の防衛に成功しました。', held: a ? '制限時間までに要塞を落とせませんでした。' : '制限時間まで惑星を守り切りました。'}[r.reason] || '';
 }
 // The models of the vehicles and landing craft that may come down (a few seconds each) are fetched before anybody looks at the ground: in a siege ahead of the ships' own, which can take minutes, in another battle behind them (only what our ships could land).
 async function voyGroundWarm() {
@@ -18706,7 +18717,8 @@ function voyGo(where) {
  if (where === 'ops') { voy.cmd = null; voy.opsWin = !!voy.over3d; voyShow('ops'); if (voy.over3d) { voy.side = true; voyRenderSide(); setTimeout(voyMapResize, 30); } return; }
  if (where === 'fullops') { voy.cmd = null; voyOver3D(false); voyShow('ops'); setTimeout(voyMapResize, 30); return; }
  if (where === 'cmdwin') { voyOrdersOpen(); return; }
- if (where === 'siege') { voySiegeGo(w); return; }
+ if (where === 'siege' || where === 'siege:shield') { voySiegeGo(w, where === 'siege' ? null : 'shield'); return; }
+ if (where.startsWith('skyfire:')) { const [, sys, mode] = where.split(':'); if (R.orderSky(w, +sys, 0, mode)) voyRenderHud(); return; }
  if (where.startsWith('gate:')) { const at = where.lastIndexOf(':'), unit = where.slice(5, at), want = where.slice(at + 1); if (R.orderGate(w, unit, want)) voyRenderHud(); return; }
  if (where === 'fulltac') { const sys = voy.tac.sys; voyOver3D(false); if (sys != null) { voyShow('tac'); setTimeout(voyMapResize, 30); } return; }
  if (where === 'side') { voy.side = !voy.side; voyRenderSide(); voyRenderHud(); setTimeout(voyMapResize, 30); return; }
@@ -20154,7 +20166,7 @@ function voyFollowDraw(j) {
 // (several ticks run in one frame when time is sped up, and a salvo lands on one of them only).
 function voyShotOf(u, t0) {
  const v = u.lastSalvo;if (v && v.t > t0) return {from: u.id, to: v.to, gun: v.gun, ion: v.ion, salvo: true,...(v.rock?{rock:v.rock}:{}),...(v.packets?.length?{packets:v.packets}:{})};
- const s = u.lastShot;return s && !s.salvo ? {from: u.id, to: s.to, gun: s.gun, ion: s.ion,...(s.rock?{rock:s.rock}:{}),...(s.packets?.length?{packets:s.packets}:{})} : null;
+ const s = u.lastShot;return s && !s.salvo ? {from: u.id, to: s.to, gun: s.gun, ion: s.ion,...(s.at?{sky:s.at}:{}),...(s.rock?{rock:s.rock}:{}),...(s.packets?.length?{packets:s.packets}:{})} : null;
 }
 // v26 Tractor beams and boarding in the 3D view: a stream of glowing motes along each beam (violet for a boarding,
 // green for a tow), sparks at the boarding tubes of a ship docked alongside, and flashes of small-arms fire inside a
@@ -20226,7 +20238,7 @@ function voySpectateCmd(c) {
  const B = trial.battle;if (!B?.spectate) return;const {w} = trial.rts;
  if (c.startsWith('speed:') || c.startsWith('cam:')) deck.pop = null;/* 2026-12-28 a choice made shuts its list */
  if (c === 'orders') { if (voy.orders && voy.over3d) voyOrdersClose(); else voyOrdersOpen(); return; }
- if (c === 'siege') { voySiegeGo(w); return; }
+ if (c === 'siege') { voySiegeGo(w, voySiegeButton(w) && !voySiegeGenButton(w) ? null : 'shield'); return; }
  if (c === 'alert') { const s = voy.battleAlert, u = s != null && R.systemUnits(w, s).find(x => x.side === 0 && !x.out); if (u) { B.followSq = null; voySpectateSwitch(u); } voy.battleAlert = null; voySpectateHudUpdate(true); return; }
  if ((c === 'next' || c === 'prev' || c === 'side' || c.startsWith('sq:') || c.startsWith('follow:')) && trial.specCam === 'fleet' && !trial.jump?.follow) trial.specCam = 'chase';/* choosing a ship to watch leaves the fleet view */
  if (c === 'next' || c === 'prev') { if (trial.jump?.follow) return; if (B.followSq != null) { const q = voySqNext(c === 'next' ? 1 : -1); if (q) voySqFollow(B, w, q.id); } else { const u = voySpectateNext(c === 'next' ? 1 : -1); if (u) voySpectateFollow(u, true); } }
@@ -20297,7 +20309,7 @@ function voySpectateHudUpdate(full) {
  for (const b of hud.querySelectorAll('[data-spec="prev"],[data-spec="next"],[data-spec="side"]')) b.disabled = !!trial.jump?.follow;
  const hy = q('hyper'), ht = voySpectateHyperText(f);if (hy) { hy.hidden = !ht; if (ht) { if (sourceText(hy) !== String(ht.text)) hy.textContent = ht.text; hy.dataset.phase = ht.phase; } }
  const al = q('alert'), as = voy.battleAlert, show = as != null && w.battles.has(as) && as !== sys && !ride;if (al) { al.hidden = !show; if (show) { const t = `交戦中：${w.sector.systems[as].name} ▸`; if (sourceText(al) !== String(t)) al.textContent = t; } }
- const sg = q('siege');if (sg && w.siege) { const t = voySiegeButton(w);sg.hidden = !t || !!ride;if (t && sourceText(sg) !== t) sg.textContent = t; }
+ const sg = q('siege');if (sg && w.siege) { const t = voySiegeGenButton(w) || voySiegeButton(w);sg.hidden = !t || !!ride;if (t && sourceText(sg) !== t) sg.textContent = t; }
  const lg = q('log');if (lg) { const now = performance.now(), html = B.ticker.slice(-3).filter(t => !voy.speed || !(now - t.at > 20000)).reverse().map(t => `<li class="${t.team ? 'foe' : t.team === 0 ? 'own' : ''}"><button type="button" data-deck="jump:${esc(t.id ?? '')}">${esc(t.text)}</button></li>`).join(''); if(full)lg._sourceHTML=null;setHTML(lg,html); }/* 2026-12-28 what has just happened, a press on it brings the view there; the whole list is the command window's 記録 */
  if (typeof deckRender === 'function') deckRender();
 }
@@ -23591,7 +23603,7 @@ function voyLandingShow(L) {
  const w = voy.w, s = w.sector.systems[L.sys], own = voyLandingMine(L) && !L.done, from3D = voy3D();let sys = null;try { sys = voySysDesc(w, L.sys); } catch (e) {}
  voyStop3D();$('#voyage').hidden = false;voyToast(true);voy.orders = false, voyOver3D(false);$('#voySheet').hidden = true;
  if (own) { L.live = true; GD.command?.(L.b, 0, 'assist'); }
- const speed = voy.speed;gdBattle(null, {battle: L.b, fleet: !L.done, spectate: !own, title: L.van ? `${s.name}・シールド発生装置の地上戦` : `${s.name}の地上戦`, sys, done: () => voyLandingLeave(L, own, from3D, speed)});
+ const speed = voy.speed;gdBattle(null, {battle: L.b, fleet: !L.done, spectate: !own, title: L.gen ? `${s.name}・シールド発生装置の地上戦` : `${s.name}の地上戦`, sys, done: () => voyLandingLeave(L, own, from3D, speed)});
  if (!L.done && GD_SPEEDS.includes(speed) && !(typeof gsOn === 'function' && gsOn() && !L.b.time)) GV.speed = speed;gdHud(true);
 }
 function voyLandingLeave(L, own, from3D, speed) {
