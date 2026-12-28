@@ -34471,7 +34471,7 @@ function stepLand(b, u, K, sp, dt, veh) {
  const aim = u.path.length > 1 ? u.path[0] : u.goal, dx = aim[0] - u.pos[0], dy = aim[1] - u.pos[1], d = hyp(dx, dy);if (d < .5) { u.path.shift(); return false; }
  // Own vehicles, and own companies, keep out of one another's way, and all of them out of that of a craft on the ground: a unit with one close before it goes round it.
  const way = Math.atan2(dy, dx), hull = b.landers.length ? b.landers.filter(L => L.lost == null && b.time > L.t1 - 5 && b.time < L.t3 + 3) : b.landers, wu = widthOf(u);let side = 0;
- const round = (p, r, less) => { const ex = p[0] - u.pos[0], ey = p[1] - u.pos[1], e = hyp(ex, ey);if (e >= r || e > d + r / 2) return;const f = angleOff(Math.atan2(ey, ex) - way);if (Math.abs(f) < 1.9) side += (f > 0 || f === 0 && less ? -1 : 1) * (1 - e / r) * 1.4; };
+ const round = (p, r, less) => { const ex = p[0] - u.pos[0], ey = p[1] - u.pos[1];if (ex * ex + ey * ey > r * r * 1.001) return;const e = hyp(ex, ey);if (e >= r || e > d + r / 2) return;const f = angleOff(Math.atan2(ey, ex) - way);if (Math.abs(f) < 1.9) side += (f > 0 || f === 0 && less ? -1 : 1) * (1 - e / r) * 1.4; };
  const one = u.line?.length === 1 ? u.line[0] : null, body = one && bodyOf(u), hulls = one && hullsOf(b);/* 2026-12-26 a vehicle by itself: clear of the body of every other one, as those of a platoon are (goCar) */
  if (one) { for (const o of bodies(b)) if (o.q !== one) round([o.q.x, o.q.y], body + o.r + Math.max(8, body * .6), false); }
  else if (!(u.vain > FORM.vain)) for (const x of b.units) if (x !== u && x.side === u.side && x.kind === u.kind && onField(x)) round(x.pos, wu + widthOf(x), u.id < x.id);
@@ -34503,8 +34503,8 @@ function bodies(b) { if (b.bodies?.t === b.time && b.bodies.n === b.units.length
 function hullGap(L, x, y) { const c = Math.cos(L.heading), s = Math.sin(L.heading), dx = x - L.at[0], dy = y - L.at[1];return hyp(Math.max(0, Math.abs(dx * c + dy * s) - L.dims[0] / 2), Math.max(0, Math.abs(dy * c - dx * s) - L.dims[1] / 2)); }
 const hullsOf = b => b.landers.length ? b.landers.filter(L => L.lost == null && b.time < L.t3 + 3) : b.landers;
 // May the vehicle q (radius r) go to x, y? Not into another body; out of one it touches already it may.
-function barred(b, q, r, x, y, hulls) {
- for (const o of bodies(b)) { if (o.q === q) continue;const dx = x - o.q.x, dy = y - o.q.y, e = dx * dx + dy * dy;if (e < (r + o.r) ** 2 && (q.x == null || e < (q.x - o.q.x) ** 2 + (q.y - o.q.y) ** 2)) return true; }
+function barred(b, q, r, x, y, hulls, all = bodies(b)) {
+ for (const o of all) { if (o.q === q) continue;const dx = x - o.q.x, dy = y - o.q.y, e = dx * dx + dy * dy;if (e < (r + o.r) ** 2 && (q.x == null || e < (q.x - o.q.x) ** 2 + (q.y - o.q.y) ** 2)) return true; }
  for (const L of hulls) { const g = hullGap(L, x, y);if (g < r && (q.x == null || g < hullGap(L, q.x, q.y) || g === 0 && hyp(x - L.at[0], y - L.at[1]) < hyp(q.x - L.at[0], q.y - L.at[1]))) return true; }
  return false;
 }
@@ -34586,14 +34586,16 @@ function formUp(b, u, dt) {
  }else f.dir = null;
  const gx = gapsOf(u).gx, z = K.comp[navOf(u.pos[0], u.pos[1])], places = u.line.map((q, i) => { const p = f.kind === 'column' ? behind(u, i * gx) : atPlace(u, f.h, f.offs[i]);return p[0] >= 5 && p[1] >= 5 && p[0] <= MAP.W - 5 && p[1] <= MAP.H - 5 && K.comp[navOf(p[0], p[1])] === z ? p : fitTo(K, p, u.pos); }), hulls = hullsOf(b);let lag = 0;
  u.line.forEach((q, i) => {
-  const p = places[i], o = f.slots?.[i], v = o ? [(p[0] - o[0]) / dt, (p[1] - o[1]) / dt] : [mx / dt, my / dt], k = hyp(...v) > V ? V / hyp(...v) : 1;if (q.ok) goCar(b, u, q, K, p, [v[0] * k, v[1] * k], dt, hulls);
+  const p = places[i], o = f.slots?.[i], v = o ? [(p[0] - o[0]) / dt, (p[1] - o[1]) / dt] : [mx / dt, my / dt], vv = hyp(v[0], v[1]), k = vv > V ? V / vv : 1;if (q.ok) goCar(b, u, q, K, p, [v[0] * k, v[1] * k], dt, hulls);
   q.off = hyp(p[0] - q.x, p[1] - q.y);if (q.ok) lag = Math.max(lag, q.off);
  });
  f.slots = places;f.lag = lag;if (lag <= FORM.near) f.busy = false;
 }
 // One vehicle toward its place p, which moves on at v: as a platoon does it (stepLand), it turns at its own rate, on the spot first where it has far to turn, and goes about where it faces, over ground it can be on and round what stands in its way.
 function goCar(b, u, q, K, p, v, dt, hulls) {
- const V = u.prof.speedMs, r = bodyOf(u), n = Math.max(1, Math.ceil(V * dt / 15)), s = dt / n, rest = hyp(...v) < .05, w = turnRate(u) * s, away = hyp(p[0] - q.x, p[1] - q.y), turn = to => { q.h = angleOff(q.h + clamp(angleOff(to - q.h), -w, w));return angleOff(to - q.h); };
+ const V = u.prof.speedMs, r = bodyOf(u), n = Math.max(1, Math.ceil(V * dt / 15)), s = dt / n, rest = hyp(v[0], v[1]) < .05, w = turnRate(u) * s, away = hyp(p[0] - q.x, p[1] - q.y), turn = to => { q.h = angleOff(q.h + clamp(angleOff(to - q.h), -w, w));return angleOff(to - q.h); };
+ // Only what it can come near in this step: it alone moves meanwhile, V · dt at most, and looks 3 r round it when it is shut in.
+ const reach = V * dt * 1.5 + 5 * r + 20, by = [];for (const o of bodies(b)) { const ex = o.q.x - q.x, e = reach + o.r;if (o.q === q || ex > e || ex < -e) continue;const ey = o.q.y - q.y;if (ex * ex + ey * ey < e * e) by.push(o); }
  let shut = false;if (!rest) q.best = null;else if (q.best == null || away < q.best - 1) { q.best = away;q.vain = 0; }else q.vain += dt;/* s for which it has come no nearer to a place that stands still: something else is there, and it stays where it is */
  for (let i = 1; i <= n; i++) {
   const T = [p[0] - v[0] * (dt - i * s), p[1] - v[1] * (dt - i * s)], dx = T[0] - q.x, dy = T[1] - q.y, d = hyp(dx, dy);let way, go = V, near = d;
@@ -34601,12 +34603,12 @@ function goCar(b, u, q, K, p, v, dt, hulls) {
   if (d > 20 && lineCost(K, [q.x, q.y], T) === Infinity) { const g = navOf(T[0], T[1]);if (q.to !== g || !q.path?.length) { q.to = g;q.path = wayTo(b, {go: K, pos: [q.x, q.y]}, T) || [T]; }while (q.path.length > 1 && hyp(q.path[0][0] - q.x, q.path[0][1] - q.y) < 8) q.path.shift();way = Math.atan2(q.path[0][1] - q.y, q.path[0][0] - q.x);near = hyp(q.path[0][1] - q.y, q.path[0][0] - q.x); }
   else { q.path = null;const x = v[0] + dx / FORM.tau, y = v[1] + dy / FORM.tau;go = hyp(x, y);way = Math.atan2(y, x);if (rest) go = Math.max(go, .35 * V);else if (d < 30 && x * v[0] + y * v[1] < .15 * (v[0] * v[0] + v[1] * v[1])) { turn(Math.atan2(v[1], v[0]));continue; }/* it is ahead of its place, and waits for it */ }
   // Shut in behind others for some seconds, it goes off to the side that is open, and tries again from there.
-  if (q.jam > FORM.jam) { q.jam = 0;q.round = null;for (let k = 1; k < 15 && !q.round; k++) { const a = way + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .35;if ([r * .5, r, r * 2, r * 3].every(e => { const x = q.x + Math.cos(a) * e, y = q.y + Math.sin(a) * e;return x > 5 && y > 5 && x < MAP.W - 5 && y < MAP.H - 5 && goes(K, x, y, a) && !barred(b, q, r, x, y, hulls); })) q.round = {h: a, t: b.time + Math.max(4, 3 * r / V)}; } }
+  if (q.jam > FORM.jam) { q.jam = 0;q.round = null;for (let k = 1; k < 15 && !q.round; k++) { const a = way + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .35;if ([r * .5, r, r * 2, r * 3].every(e => { const x = q.x + Math.cos(a) * e, y = q.y + Math.sin(a) * e;return x > 5 && y > 5 && x < MAP.W - 5 && y < MAP.H - 5 && goes(K, x, y, a) && !barred(b, q, r, x, y, hulls, by); })) q.round = {h: a, t: b.time + Math.max(4, 3 * r / V)}; } }
   if (q.round) { if (b.time > q.round.t) q.round = null;else { way = q.round.h;go = Math.min(V, 3 * r / 4);near = 3 * r; } }
-  let side = 0;for (const o of bodies(b)) { if (o.q === q) continue;const ex = o.q.x - q.x, ey = o.q.y - q.y, R0 = r + o.r + Math.max(8, r * .6), e2 = ex * ex + ey * ey;if (e2 >= R0 * R0) continue;const e = Math.sqrt(e2);if (e > near + R0 / 2) continue;const a = angleOff(Math.atan2(ey, ex) - way);if (Math.abs(a) < 1.6) side += (a > 0 ? -1 : 1) * (1 - e / R0) * 1.6; }
+  let side = 0;for (const o of by) { const ex = o.q.x - q.x, ey = o.q.y - q.y, R0 = r + o.r + Math.max(8, r * .6), e2 = ex * ex + ey * ey;if (e2 >= R0 * R0) continue;const e = Math.sqrt(e2);if (e > near + R0 / 2) continue;const a = angleOff(Math.atan2(ey, ex) - way);if (Math.abs(a) < 1.6) side += (a > 0 ? -1 : 1) * (1 - e / R0) * 1.6; }
   const to = way + clamp(side, -1, 1), left = turn(to);if (Math.abs(left) > .9) continue;shut = true;
   const st = Math.min(rest ? near : Infinity, Math.min(go, V * (speedOn(K, navOf(q.x, q.y), Math.cos(way), Math.sin(way)) || .1)) * s * Math.max(.3, Math.cos(left))), h = q.h + clamp(left, -.45, .45);
-  for (const [a, free] of waysOn(K, h, way, [1, -1])) { if (Math.abs(angleOff(a - q.h)) > 1.05) continue;const sf = free ? st * .4 : st, x = q.x + Math.cos(a) * sf, y = q.y + Math.sin(a) * sf;if (x < 5 || y < 5 || x > MAP.W - 5 || y > MAP.H - 5 || !(free ? K.v[navOf(x, y)] > 0 : goes(K, x, y, a)) || barred(b, q, r, x, y, hulls)) continue;q.x = x;q.y = y;shut = false;break; }
+  for (const [a, free] of waysOn(K, h, way, [1, -1])) { if (Math.abs(angleOff(a - q.h)) > 1.05) continue;const sf = free ? st * .4 : st, x = q.x + Math.cos(a) * sf, y = q.y + Math.sin(a) * sf;if (x < 5 || y < 5 || x > MAP.W - 5 || y > MAP.H - 5 || !(free ? K.v[navOf(x, y)] > 0 : goes(K, x, y, a)) || barred(b, q, r, x, y, hulls, by)) continue;q.x = x;q.y = y;shut = false;break; }
  }
  q.jam = shut ? (q.jam || 0) + dt : 0;
 }

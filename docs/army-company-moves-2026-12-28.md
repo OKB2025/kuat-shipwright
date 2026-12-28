@@ -57,3 +57,7 @@
 ## 作り
 
 `js/core.js` の `Ground.MARCH`（数）、`companies`（中隊と役）、`relieve`（交代）、`sectors`・`inFile`（並びと縦隊）、`drawUp`（始まりの並び）。動かすのは前からの `leadDeep`。試験は `tests/army-company-moves-2026-12-28.cjs`。`ground-shell-shot-down-2026-12-28` の 1 件は種を 4 から 6 に替えた（車両が投げた弾の分も一緒に数えられる戦いになり、落ちた弾の数と合わなくなったため。調べる中身は同じ）。
+
+## 軽さ
+
+陸軍の大隊は 51 部隊の車両が全部走るので、歩兵の多いウォーカーの守備隊（走るのは 28 部隊ほど）より 1 秒あたりの計算が多い。`three-armies-2026-12-26` の「a big clash stays light」が GitHub の main で 4.44 ms（決まりは 4 ms）になった。車両 1 両ごとに戦場の全車両との間合いを何度も見ていたのを、その 1 秒で届く範囲の車両だけにした（`goCar` の `by`、`stepLand` の `round`）。動きと結果は前と同じで、同じ機械で 2.41 ms が 1.95 ms（main は 2.10 ms）。
