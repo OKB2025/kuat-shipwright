@@ -27138,7 +27138,27 @@ function planetOf(sy) {
  const p = sy?.planet;if (!p) return null;const l = p.look || lookOf(sy), g = Galaxy.BY[p.gal]?.v;
  return {world: p.gal || sy.name, kind: l?.kind ?? p.kind ?? 1, look: l?.look || l || null, axis: p.ring ? RING_AXIS : g?.axis || (g?.ring ? RING_AXIS : [0, 0, 1]), ring: p.ring || null, radius: p.radius || 6e6};
 }
-return {lookOf, planetOf, FLAT, terrainFor, liesOf, BIOMES, KEYS, ZONES, OCT, NEAR, BLEND, CITY, COAST, CLIMATES, climateOf, noise, sum, feel, near, of, at, sites, pick, placed, where, burntAt, meltAt, terrainOf, unit, points};
+// ---------- the sheets of the map ----------
+// 2026-12-28 (user「上空からの地形の簡略化は艦の簡略化と同じものと考えて」, 「連動させるのではなく実質的に同じ空間で戦わせて」; docs/one-land-2026-12-28.md) What lies finer than the countries (hills, rivers, woods, towns: Gfx.landAt) is worked out on a plane, u, v in metres. The globe is covered by SHEETS.n such planes, each about a fixed place (the corners of a
+// ball of triangles), and a place belongs to the sheet whose middle is nearest: so whoever asks, from orbit, from the air or on the battlefield, names the same place by the same numbers. sheet: {id, n: its middle, a, b: the ways of u and v there, u, v: the numbers of its middle (each sheet has its own part of the pattern)}; frame adds the planet's radius R (m).
+const SHEETS = Object.freeze({f: 4, n: 162, step: 2621440/* m between the numbers of two sheets: more than any of them is wide */}), SHEET = [];
+function sheets() {
+ if (SHEET.length) return SHEET;const t = (1 + Math.sqrt(5)) / 2, V = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]];
+ const T = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]], F = SHEETS.f, seen = new Set(), dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+ for (const [p, q, r] of T) for (let i = 0; i <= F; i++) for (let j = 0; j <= F - i; j++) { const k = F - i - j, n = unit([0, 1, 2].map(m => (V[p][m] * k + V[q][m] * i + V[r][m] * j) / F)), key = n.map(x => Math.round(x * 1e6)).join();if (seen.has(key)) continue;seen.add(key);
+  const e = Math.abs(n[1]) < .9 ? [0, 1, 0] : [1, 0, 0], a = unit([e[1] * n[2] - e[2] * n[1], e[2] * n[0] - e[0] * n[2], e[0] * n[1] - e[1] * n[0]]), id = SHEET.length;
+  SHEET.push({id, n, a, b: [a[1] * n[2] - a[2] * n[1], a[2] * n[0] - a[0] * n[2], a[0] * n[1] - a[1] * n[0]], u: (id % 13 - 6) * SHEETS.step, v: (floor(id / 13) - 6) * SHEETS.step}); }
+ // Whom a place near its edge may belong to as well, the nearest first; free: the cosine of how far out no other sheet is as near.
+ for (const s of SHEET) { const l = SHEET.filter(q => q !== s).map(q => [dot(q.n, s.n), q.id]).sort((x, y) => y[0] - x[0]);s.kin = l.slice(0, 18).map(q => q[1]);s.half = Math.acos(l[0][0]) / 2; }return SHEET;
+}
+function sheetAt(n) { let best = null, d = -2;for (const s of sheets()) { const x = s.n[0] * n[0] + s.n[1] * n[1] + s.n[2] * n[2];if (x > d) { d = x; best = s; } }return best; }
+const frameOf = (s, R) => ({id: s.id, n: s.n, a: s.a, b: s.b, u: s.u, v: s.v, R}), frameAt = (n, R) => frameOf(sheetAt(n), R);
+// The direction from the planet's middle of a place u, v of a sheet (q: a frame): along the great circle from its middle. And back.
+function dirAt(q, u, v) { const x = u - q.u, y = v - q.v, l = Math.sqrt(x * x + y * y);if (l < 1e-6) return q.n;const c = Math.cos(l / q.R), k = Math.sin(l / q.R) / l;return [0, 1, 2].map(i => q.n[i] * c + (q.a[i] * x + q.b[i] * y) * k); }
+function spotAt(q, n) { const x = n[0] * q.a[0] + n[1] * q.a[1] + n[2] * q.a[2], y = n[0] * q.b[0] + n[1] * q.b[1] + n[2] * q.b[2], l = Math.sqrt(x * x + y * y), d = Math.atan2(l, n[0] * q.n[0] + n[1] * q.n[1] + n[2] * q.n[2]) * q.R;return l > 1e-12 ? [q.u + x / l * d, q.v + y / l * d] : [q.u, q.v]; }
+// The two ways of the sheet at a place n of it, level there and at right angles.
+function waysAt(q, n) { const c = n[0] * q.n[0] + n[1] * q.n[1] + n[2] * q.n[2], t = i => n[i] + q.n[i], m = d => { const k = (d[0] * n[0] + d[1] * n[1] + d[2] * n[2]) / (1 + c);return unit([0, 1, 2].map(i => d[i] - k * t(i))); };return [m(q.a), m(q.b)]; }
+return {SHEETS, sheets, sheetAt, frameOf, frameAt, dirAt, spotAt, waysAt, lookOf, planetOf, FLAT, terrainFor, liesOf, BIOMES, KEYS, ZONES, OCT, NEAR, BLEND, CITY, COAST, CLIMATES, climateOf, noise, sum, feel, near, of, at, sites, pick, placed, where, burntAt, meltAt, terrainOf, unit, points};
 })();
 /* ============================================================
    rts.js — fleet operations in real time (v13).
