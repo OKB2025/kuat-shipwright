@@ -1699,23 +1699,44 @@
   },
   "lucrehulk": {
    "combat": {
-    "sha256": "cb750f5bf417f25f9aac31f357250a13dba1a100811a202cf00a549e442184ac"
+    "sha256": "c23a1b6b46f46bcf3d79bcac1f859c468d9b6a89a6f03e77bab904feb36a0038"
    },
    "design": {
-    "sha256": "8a0e9b5f2e4839fadb16001640a85b367e8c1b8786f86633c7ac35c95bcb0536",
-    "jsonSha256": "cb25c06bd3d9f17984ab59a7f3e2dd052b5e4814ae20bc106d3e27bd6fbaee2e",
-    "blueprintSha256": "e477166fc3670dca4b291d463164dc667808ba32204258fe10780e070c3ef28e"
+    "sha256": "f653d815c7145dc51630b40469bc1a524afa1a63dee4b82ab49ef3cc1bc016e3",
+    "jsonSha256": "073fb0ec5a03dc3ceede9c9d91fe3706914e29924d154ad4926df6354ad951d4",
+    "blueprintSha256": "ad939311ef448dc8d8933559cf2b679ca2700d5b9a4cd9b3399d3ca51e232a0c"
    },
    "listing": {
-    "name": "Lucrehulk-class Droid Control Ship",
+    "name": "Lucrehulk-class Battleship",
     "faction": "cis",
     "len": 3170,
     "cls": "スター・フリゲート",
     "craft": false
    },
    "prepared": {
-    "sha256": "4fe0825f1a16bbadd95ebf2788e6298eca69c86e1972114e2a2e1c12e6fd5843",
-    "jsonSha256": "7b8141603c3520f0efb9736021abd4059fcc5fbc70a7f146e281464bd5f5afb8"
+    "sha256": "0d685789ddcf7ac5b5c1c738cb2725bef685c5317822ef17b44f6372bab6d4f3",
+    "jsonSha256": "930bca69f27af75f50679b127e944f8660c25395fc6a5b8878a2a28466057f22"
+   }
+  },
+  "lucrehulk_transport": {
+   "combat": {
+    "sha256": "d6337879c30fe178ee203c68fbc77cace846e7d68d29998ca7c179e30d4be7bd"
+   },
+   "design": {
+    "sha256": "a13e48a174331abea24067e7f25be70a5bd4bfb30116599ba16a99a98051d64b",
+    "jsonSha256": "4fe198a7e404accb478aa6cc1b121e8f235912f7edf1314a351d6b6969386a14",
+    "blueprintSha256": "2db68d35eb4dc06d269055cca532a44b161f34053250a924fad6f255594b4a74"
+   },
+   "prepared": {
+    "sha256": "3264511a3f102d69b7b2e6615d0d4245d6cca9483f7355fe52708dd24309be9d",
+    "jsonSha256": "a8b8e7333a64d882f1486e4b6a2a680c6d4e723a25368b618d3e8c30d12845d2"
+   },
+   "listing": {
+    "name": "Lucrehulk-class LH-3210 Transport",
+    "faction": "cis",
+    "len": 3170,
+    "cls": "コルベット",
+    "craft": false
    }
   },
   "marauder": {
