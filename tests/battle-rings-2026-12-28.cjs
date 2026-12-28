@@ -17,7 +17,7 @@ vm.runInContext(`
  const spaceRot=(E,yaw)=>{const c=Math.cos(yaw),s=Math.sin(yaw);return [c,0,s,0,1,0,-s,0,c];},spaceRotU=(E,u)=>spaceRot(E,u.yaw||0);
  const units=[],trial={P:[0,0,0],targets:[],specCam:'fleet',battle:{rts:true,spectate:true,acc:0,O:[0,0,0],E:[1,0,0,0,1,0,0,0,1],follow:null,followSq:null,b:{units}}};
  const Rd=Gfx.Renderer.prototype,view={off:[0,0,0],canvas:{width:W,height:H,getBoundingClientRect:()=>rect},cam:{th:0,ph:.8,r:12000,target:[0,0,0],fov:.72,far:4e5},eye:Rd.eye,matrices:Rd.matrices,project:Rd.project};
- ${['spaceWorld','spaceShellFrame','ellipsoidOutline','markRing','ringReach','ringTouches','trialMarkers'].map(fn).join('\n')}
+ ${['spaceWorld','spaceShellFrame','ellipsoidOutline','markRing','ringReach','trialMarkers'].map(fn).join('\n')}
  ${line('const MARK_RING=')}
  globalThis.K={units,trial,view,box,picked,run:()=>trialMarkers(),ring:u=>markRing(u,view.matrices(),W,H),edge:u=>{const f=spaceShellFrame(u);return ellipsoidOutline(tv.sub(f.center,trial.P),f.R,f.semi,view.matrices(),W,H);},mark:u=>box.list.find(e=>e.dataset.tmark==='u'+u.id)};
 `,cx,{filename:'rings'});
@@ -58,7 +58,7 @@ test('a ship half out of the picture keeps its ring, without a name at the edge'
  const [a]=scene([ship('A','dreadnaught_vwing',[0,0,0],0)]);let was=null;
  for(let x=0;x<2500;x+=20){look([x,0,0],1500,.05,Math.PI/2);K.run();const q=K.view.project([0,0,0]),m=K.mark(a);if(q[0]<=0){was=m;const r=K.ring(a);assert.equal(m.hidden,!(r.x+Math.sqrt(r.xx)>0));if(!m.hidden)assert.match(m.className,/ nl/);if(m.hidden)return;}}assert.fail('it never left: '+!!was);
 });
-test('names stand beside the rings, and on the side where no other ship lies',()=>{
+test('names stand beside the rings, the left ship\'s on the left',()=>{
  const [a,b]=scene([ship('Aquila','dreadnaught_vwing',[0,0,0],0),ship('Invicta','dreadnaught_vwing',[1100,0,0],0)]);look([500,0,0],6000,.05,-Math.PI/2);K.run();
  const xa=K.view.project([0,0,0])[0],xb=K.view.project([1100,0,0])[0],[l,r]=xa<xb?[a,b]:[b,a];
  assert.match(K.mark(l).className,/ lf/,'the left one\'s name goes left');assert.doesNotMatch(K.mark(r).className,/ lf| nl/);
@@ -68,7 +68,7 @@ test('names stand beside the rings, and on the side where no other ship lies',()
 });
 test('the user\'s own scene: four ships close together, the names do not cross over',()=>{
  const us=scene([ship('インヴィクタ','dreadnaught_vwing',[-28525,17,-9210],.313),ship('フォルティス','dreadnaught_vwing',[-28635,131,-8910],.313),ship('アクィラ','dreadnaught_vwing',[-28456,167,-9558],.313),ship('ウィクトリクス','dreadnaught_vwing',[-28743,-169,-8581],.313),ship('クワット軌道基地','golan_m3185',[-20945,17,-6757],-2.829)]),side=u=>/ nl/.test(K.mark(u).className)?0:/ lf/.test(K.mark(u).className)?-1:1;
- look([-25488,-1976,-7448],13525,.785,4.347);K.run();assert.equal(side(us[2]),-1,'アクィラ, farthest left');assert.equal(side(us[0]),1,'インヴィクタ, to the right of it');
+ for(const at of [[-25488,-1976,-7448],[-26198,0,-9298],[-26198,-700,-9298],[-27200,0,-9000],[-24500,0,-7000]]){look(at,11500,.785,4.347);K.run();assert.equal(side(us[2]),-1,'アクィラ, farthest left');assert.equal(side(us[0]),1,'インヴィクタ, to the right of it');}
  look([-28456,167,-9558],1800,.9,3.9);K.run();assert.equal(side(us[2]),-1);assert.notEqual(side(us[0]),-1,'not over アクィラ');
 });
 test('the campaign\'s folded line stands above the deck\'s panels, whichever is there; open, the hint under it waits; without the deck it is where it was',()=>{
