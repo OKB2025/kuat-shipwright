@@ -66,6 +66,30 @@ test('a force that is destroyed fails its step; when nothing more can come of th
 test('without a plan nothing is different, and one can be waited for by a condition of somebody else’s', () => {
  const w = world([], {come: [big('P'), ship('imperial2', 'I')], siege: {shield: false}});assert.equal(w.plans, undefined);assert.equal(G.planInfo(w, 0).over, null);const p = G.planDraft(w, 0);let open = false;G.PLAN_WHEN.testFuel = () => open;p.steps[0].when = [{k: 'testFuel', v: .3}];assert.ok(G.planSet(w, 0, p));go(w, 3, () => false);assert.equal(plan(w).steps[0].state, 'wait');open = true;go(w, 3, () => false);assert.equal(plan(w).steps[0].state, 'on');delete G.PLAN_WHEN.testFuel;
 });
+test('a correction to an objective is over when it is taken: they go on with the plan; and after a stop they can be sent to the same place again', () => {
+ const w = ashore(), b = w.siege.landing.b, one = G.planInfo(w, 0).units[0], adv = () => plan(w).steps.filter(q => q.act === 'advance'), a = adv()[0].to.obj, next = adv()[1].to.obj, of = () => b.units.filter(u => u.side === 0 && u.n > 0 && u.landed && u.src.bi === one.bi && !u.in && !u.join);assert.ok(G.armyOrder(w, 0, {who: [who(one)], act: 'rush'}).ok);b.map.objectives[a].owner = 0;go(w, 10, () => false);assert.equal(adv()[1].state, 'on');assert.equal(b.sides[0].tasks[one.key].obj, next);assert.ok(!G.planInfo(w, 0).units[0].corrected);
+ for (let i = 0; i < 2; i++) { assert.ok(G.armyOrder(w, 0, {who: [who(one)], act: 'goal', to: {at: [1500, 1500]}}).ok);go(w, 6, () => false);assert.ok(of().some(u => u.order.type === 'move'), 'time ' + i);assert.ok(G.armyOrder(w, 0, {who: [who(one)], act: 'stop'}).ok);go(w, 6, () => false);assert.ok(of().every(u => u.order.type === 'hold')); }
+ assert.ok(G.armyOrder(w, 0, {who: [who(one)], act: 'support'}).near >= 0, 'where the plan has them go');assert.ok(G.planSet(w, 0, null));assert.equal(b.sides[0].byPlan, undefined);
+});
+test('landed by hand, or a plan made when they are down: what was to come before is passed over, and they go for their objectives', () => {
+ for (const late of [false, true]) {
+  const w = world([], {come: [big('P'), ship('imperial2', 'I')]}), p = G.planDraft(w, 0);if (!late) assert.ok(G.planSet(w, 0, p));breakIt(w);const L = G.orderLanding(w, unit(w, 'P').group, {assist: true}).landing;assert.ok(L && !L.gen);if (late) { for (let i = 0; i < 900 && !L.b.units.some(u => u.side === 0 && u.n > 0 && u.landed); i++) G.step(L.b, 1);assert.ok(G.planSet(w, 0, p)); }
+  assert.ok(go(w, 700, () => plan(w).steps.some(q => q.act === 'advance' && q.to.site === 'fort' && q.state === 'on')), JSON.stringify(plan(w).steps.map(q => q.act + q.state)));assert.equal(stepOf(w, 'advance', 'generator').skip, true);go(w, 10, () => false);assert.ok(L.b.units.some(u => u.side === 0 && u.n > 0 && ['capture', 'attack'].includes(u.order.type)));
+ }
+});
+test('whatever a page sends, nothing throws and the battle goes on', () => {
+ const w = ashore(), P = G.planDraft(w, 0), key = who(G.planInfo(w, 0).units[0]);
+ const odd = [{who: 'g1'}, {who: {role: 'x'}}, {who: [null]}, {who: [{ship: 1}]}, {to: null}, {to: {at: 5}}, {to: {obj: 9}}, {to: {obj: 'length'}}, {when: [{k: '__proto__'}, null, {k: 'time', v: 'x'}]}, {after: 'a'}, {s: NaN, yield: 77}, {f: () => 1}];
+ for (const o of odd) { const p = plain(P);p.steps = p.steps.map(q => ({...q, ...o}));p.roles = [null, {role: 'reserve', who: {role: 'reserve'}}, {role: 'reserve', who: [null]}];G.planSet(w, 0, p);go(w, 3, () => false);G.planInfo(w, 0); }
+ for (const p of [undefined, 5, 'x', [], {steps: [null, 5]}]) assert.equal(p === undefined ? G.planSet(w, 0, {}) : G.planSet(w, 0, p), false);assert.ok(G.planSet(w, 0, P));for (const o of [null, undefined, 5, {who: [null], act: 'stop'}, {who: [key], act: '__proto__'}, {who: [key], act: 'goal', to: {obj: 'length'}}, {who: [key], act: 'goal'}, {who: [key], act: 'reserve', to: [null]}, {who: [key]}]) assert.equal(G.armyOrder(w, 0, o).ok, false, JSON.stringify(o));
+ for (const c of [null, 5, {to: 5}, {who: 7}]) G.planEdit(w, 0, 's9', c);go(w, 5, () => false);assert.ok(!w.siege.landing.b.result);
+});
+test('troops whose ship comes later go down to the battle under way', () => {
+ const w = world([], {come: [big('P'), ship('imperial2', 'I'), big('Q')], siege: {shield: false}}), q = unit(w, 'Q'), g = R.splitGroup?.(w, q.group, [q.id]);unit(w, 'M').sys = null;const was = q.ground;q.ground = [];assert.ok(G.planSet(w, 0, G.planDraft(w, 0)));go(w, 30, () => false);const L = w.siege.landing;assert.ok(L && !L.units.includes(q.id));q.ground = was;go(w, 20, () => false);assert.ok(L.units.includes(q.id));assert.ok(L.b.units.some(u => u.src?.tag === q.id));
+});
+test('the Separatists’ line: the largest force draws up in it, and falls out when it is stopped', () => {
+ R.groundHooks.land = () => ({kind: 2, land: {at: (x, y) => [20 * Math.sin(x / 500) * Math.cos(y / 640), null]}});let w;try { w = ashore(); } finally { R.groundHooks.land = null; }const b = w.siege.landing.b, sd = b.sides[0];sd.way = 'line';assert.ok(go(w, 600, () => b.units.some(u => u.side === 0 && u.rank)));const all = G.planInfo(w, 0).units.map(who);assert.ok(G.armyOrder(w, 0, {who: all, act: 'stop'}).ok);go(w, 6, () => false);assert.ok(!b.units.some(u => u.side === 0 && u.n > 0 && u.rank));
+});
 test('its texts in English', () => {
  const t = I?.t || (x => x);for (const s of [...Object.values(G.PLAN_ACTS), ...Object.values(G.PLAN_WHY), 'Aを取る', 'Bを取る', 'Cを取る', '発生装置を壊す', '部隊が壊滅', '艦が敵と交戦中で、地上を撃てません', '惑星シールドに阻まれています', '敵艦と交戦中']) assert.ok(!jp.test(t(s)), s);
 });

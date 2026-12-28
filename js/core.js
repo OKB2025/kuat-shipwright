@@ -34706,7 +34706,7 @@ function gather(b, sd) {
  if (!sd.off && !(sd.fires?.until > b.time)/* its guns prepare the attack */ && (sd.mass ? massed(b, sd, next) : next - b.time > 90 || strength(b, sd.id, false) >= sd.initial * .5)) sd.off = true;return wait;
 }
 // The objective the force makes for: the nearest by the way there it does not hold, kept until it is taken.
-function aimAt(b, sd, mine) { const objs = b.map.objectives;if (b.goal) { sd.focus = b.goal.obj;return goalOf(b); }let f = objs[sd.focus];if (f && f.owner !== sd.id) return f;const todo = objs.filter(o => o.owner !== sd.id), some = mine.slice(0, 8);let bd = Infinity;f = null;for (const o of todo.length ? todo : objs) { const d = some.reduce((n, u) => n + Math.min(1e5, leftTo(b, u, o.pos)), 0);if (d < bd) { bd = d;f = o; } }sd.focus = f?.id;return f; }
+function aimAt(b, sd, mine) { const objs = b.map.objectives;if (b.goal) { sd.focus = b.goal.obj;return goalOf(b); }let f = objs[sd.focus];if (f && (sd.only || f.owner !== sd.id)) return f;const todo = objs.filter(o => o.owner !== sd.id), some = mine.slice(0, 8);let bd = Infinity;f = null;for (const o of todo.length ? todo : objs) { const d = some.reduce((n, u) => n + Math.min(1e5, leftTo(b, u, o.pos)), 0);if (d < bd) { bd = d;f = o; } }sd.focus = f?.id;return f; }
 // Two echelons on one axis. The first breaks in with its men aboard; the second follows and goes through it to the next objective when that one falls or the first is worn down, and the first becomes the second.
 function leadDeep(b, sd, mine, vis) {
  const objs = b.map.objectives, late = pastHq(b, sd), veh = mine.filter(u => u.kind === 'veh'), all = b.units.filter(u => u.side === sd.id && u.kind === 'inf' && u.n > 0 && u.landed && (sd.ai || !u.byHand)), wait = gather(b, sd);
@@ -36239,7 +36239,7 @@ function siegeLead(w) {
 // step: {id, act: PLAN_ACTS, who: the groups (fleet) or [{ship, ri, bi}] or {role} (troops; none: all), to: {site: 'generator'|'fort', obj}|{at}, after: [id], when: [{k: PLAN_WHEN, v}], yield, s, eta: s it is reckoned to take, state: 'wait'|'on'|'done'|'stuck', t0, t1, why}.
 // roles, places and relief are kept for what comes after (reserves, trains, command posts, relief of units); a field nobody knows stays as it is.
 // ★ tick: s between two looks; land: the share of the force that is down when a landing counts as done (gen: at the generator, where they set out together); most: s after which it does whatever is down; worn: the share left of a force below which its step has failed; mark: s between two orders to the guns; margin: how much longer than reckoned is late.
-const PLAN = Object.freeze({v: 1, tick: 2, land: .6, gen: .85, most: 900, worn: .15, mark: 45, bombard: 180, margin: 60, reserve: 4/* so many battalions, and the last of them is kept back */, landS: 300, look: 240});
+const PLAN = Object.freeze({v: 1, tick: 2, land: .6, gen: .85, most: 900, worn: .15, mark: 45, bombard: 180, margin: 60, reserve: 4/* so many battalions, and the last of them is kept back */, landS: 300, join: 10});
 const PLAN_ACTS = Object.freeze({go: '進入', sky: '制宙権', shield: 'シールドを破る', bombard: '艦砲射撃', land: '降下', advance: '取る', hold: '守る'}), PLAN_FLEET = new Set(['go', 'sky', 'shield', 'bombard']);
 const planUnits = (w, side) => [...w.units.values()].filter(u => u.side === side && !u.dead), bnKey = q => `${q.ship}/${q.ri}/${q.bi}`, unitBn = u => u.src?.tag == null ? null : `${u.src.tag}/${u.src.ri}/${u.bn ?? u.src.bi}`;
 // What a step can wait for: (w, plan, v) => whether it holds. Others may add theirs.
@@ -36280,44 +36280,52 @@ function planDraft(w, side = 0) {
  }
  return planClean(w, {v: PLAN.v, side, sys: Z.sys, steps, roles: back.map(q => ({who: [{ship: q.ship, ri: q.ri, bi: q.bi}], role: 'reserve'})), places: [], relief: []});
 }
-// A plan as it may be kept: what cannot be is left out. null: nothing of it is left.
-function planClean(w, P) {
- if (!P || typeof P !== 'object' || !Array.isArray(P.steps)) return null;const ids = new Set(), steps = [];
+// A plan as it may be kept, whatever a page gave: plain data, what cannot be left out. null: nothing of it is left.
+const plainOf = x => { try { return JSON.parse(JSON.stringify(x)) ?? null; } catch { return null; } }, bnOk = q => !!q && typeof q === 'object' && typeof q.ship === 'string' && Number.isInteger(q.ri) && Number.isInteger(q.bi), bnList = l => (Array.isArray(l) ? l : []).filter(bnOk).map(({ship, ri, bi}) => ({ship, ri, bi}));
+const atOk = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite), objOk = i => Number.isInteger(i) && i >= 0 && i < 3;
+function planClean(w, P0) {
+ const P = plainOf(P0);if (!P || typeof P !== 'object' || !Array.isArray(P.steps)) return null;const ids = new Set(), steps = [], num = (v, a, b) => Number.isFinite(v) ? clamp(v, a, b) : null;
  for (const q of P.steps.slice(0, 40)) {
-  if (!q || !Object.hasOwn(PLAN_ACTS, q.act) || typeof q.id !== 'string' || ids.has(q.id)) continue;ids.add(q.id);
-  steps.push({...structuredClone(q), after: (Array.isArray(q.after) ? q.after : []).filter(x => typeof x === 'string' && x !== q.id), when: (Array.isArray(q.when) ? q.when : []).filter(c => c && typeof c.k === 'string').slice(0, 8), state: ['on', 'done', 'stuck'].includes(q.state) ? q.state : 'wait'});
+  if (!q || typeof q !== 'object' || !Object.hasOwn(PLAN_ACTS, q.act) || typeof q.id !== 'string' || ids.has(q.id)) continue;const fleet = PLAN_FLEET.has(q.act), t = q.to && typeof q.to === 'object' ? q.to : {}, site = t.site === 'generator' ? 'generator' : 'fort';
+  if (['advance', 'hold'].includes(q.act) && site === 'fort' && !objOk(t.obj) && !atOk(t.at)) continue;/* nowhere to go */ids.add(q.id);
+  if (fleet) { if (Array.isArray(q.who)) q.who = q.who.filter(x => typeof x === 'string');if (!Array.isArray(q.who) || !q.who.length) delete q.who; }else if (q.who?.role != null) q.who = {role: String(q.who.role)};else { q.who = bnList(q.who);if (!q.who.length) delete q.who; }
+  if (!fleet || q.act === 'bombard') q.to = {...t, site, obj: objOk(t.obj) ? t.obj : null, ...(atOk(t.at) ? {} : {at: undefined})};if (q.to && !q.to.at) delete q.to.at;
+  for (const [k, a, b] of [['yield', 0, SUPPORT.yields.length - 1], ['s', 1, SUPPORT.holdMost], ['eta', 0, 1e5], ['v', 0, 1], ['t0', 0, 1e9], ['t1', 0, 1e9], ['until', 0, 1e9]]) if (k in q) { const v = num(q[k], a, b);if (v == null) delete q[k];else q[k] = k === 'yield' ? Math.round(v) : v; }
+  steps.push({...q, after: (Array.isArray(q.after) ? q.after : []).filter(x => typeof x === 'string' && x !== q.id), when: (Array.isArray(q.when) ? q.when : []).filter(c => c && typeof c.k === 'string').slice(0, 8), state: ['on', 'done', 'stuck'].includes(q.state) ? q.state : 'wait'});
  }
  for (const q of steps) q.after = q.after.filter(id => ids.has(id));
  // A ring of steps that wait for one another would never begin: the wait that closes it is dropped.
  const by = new Map(steps.map(q => [q.id, q])), done = new Set();const walk = (q, path) => { if (done.has(q.id)) return;path.add(q.id);q.after = q.after.filter(id => { if (path.has(id)) return false;walk(by.get(id), path);return true; });path.delete(q.id);done.add(q.id); };for (const q of steps) walk(q, new Set());
- return steps.length ? {...structuredClone(P), v: PLAN.v, side: P.side === 1 ? 1 : 0, sys: w.siege?.sys ?? P.sys, steps, roles: Array.isArray(P.roles) ? structuredClone(P.roles) : [], places: Array.isArray(P.places) ? structuredClone(P.places) : [], relief: Array.isArray(P.relief) ? structuredClone(P.relief) : []} : null;
+ const list = k => (Array.isArray(P[k]) ? P[k] : []).filter(x => x && typeof x === 'object');
+ return steps.length ? {...P, v: PLAN.v, side: P.side === 1 ? 1 : 0, sys: w.siege?.sys ?? P.sys, steps, roles: list('roles').filter(r => typeof r.role === 'string').map(r => ({...r, who: bnList(r.who)})), places: list('places'), relief: list('relief')} : null;
 }
 // The plan is followed from now on (null: none is; the AI leads them as before).
 function planSet(w, side, P) { if (!w?.siege || w.siege.attacker !== side || w.result) return false;if (P == null) { if (w.plans) w.plans[side] = null;const L = w.siege.landing;if (L) planFree(L.b, L.att);return true; }const q = planClean(w, {...P, side});if (!q) return false;(w.plans ||= [])[side] = {...q, t0: q.t0 ?? w.time, over: false};planTick(w, Infinity);return true; }
 const planOf = (w, side = 0) => w?.plans?.[side] || null;
-const planFree = (b, side) => { const sd = b.sides[side];delete sd.tasks;delete sd.forces;for (const u of b.units) if (u.side === side) { delete u.force;delete u.hurry; } };
+const planFree = (b, side) => { const sd = b.sides[side];for (const k of ['tasks', 'forces', 'byPlan', 'planned', 'only']) delete sd[k];for (const u of b.units) if (u.side === side) { delete u.force;delete u.hurry;delete u.sentTo; } };
 // Whom a step (or a role) names: the keys of battalions; null: all of them.
-function planWho(P, who) { if (who?.role) return P.roles.filter(r => r.role === who.role).flatMap(r => planWho(P, r.who) || []);return Array.isArray(who) && who.length && typeof who[0] === 'object' ? who.map(bnKey) : null; }
-const planRole = (P, key) => { const r = P.roles.find(r => (planWho(P, r.who) || []).includes(key));return r?.role || 'fight'; };
+function planWho(P, who) { if (who?.role) return P.roles.filter(r => r.role === who.role).flatMap(r => r.who.map(bnKey));return Array.isArray(who) && who.length && typeof who[0] === 'object' ? who.map(bnKey) : null; }
+const planRole = (P, key) => { const r = P.roles.find(r => r.who.some(q => bnKey(q) === key));return r?.role || 'fight'; };
 // One step changed, before it is over. A step that is on goes on by the new terms.
 function planEdit(w, side, id, change) {
- const P = planOf(w, side), q = P?.steps.find(q => q.id === id);if (!q || !change || q.state === 'done') return false;const keep = {id: q.id, state: q.state === 'stuck' ? 'wait' : q.state, t0: q.t0, L: q.L, until: q.until};
- const n = planClean(w, {...P, steps: P.steps.map(x => x === q ? {...q, ...structuredClone(change), ...keep, act: q.act} : x)});if (!n) return false;P.steps = n.steps;P.over = false;planTick(w, Infinity);return true;
+ const P = planOf(w, side), q = P?.steps.find(q => q.id === id);change = plainOf(change);if (!q || !change || typeof change !== 'object' || q.state === 'done') return false;const on = q.state === 'on', keep = {id: q.id, state: on ? 'on' : 'wait', t0: on ? q.t0 : undefined, L: on ? q.L : undefined/* one that had failed begins anew */, until: on && q.until > 0 ? q.until + (Number.isFinite(change.s) ? change.s - (q.s > 0 ? q.s : PLAN.bombard) : 0) : undefined, why: undefined, t1: undefined};
+ const n = planClean(w, {...P, steps: P.steps.map(x => x === q ? {...q, ...change, ...keep, act: q.act} : x)});if (!n || !n.steps.some(x => x.id === id)) return false;P.steps = n.steps;P.over = false;planTick(w, Infinity);return true;
 }
-// The small corrections while it goes on. who: battalions ([{ship, ri, bi}]); act: 'rush' (does not wait for its turn or for the slow ones), 'goal' (to: {obj}|{at}), 'reserve' (the reserve goes where they go; to: which of it), 'support' (the ships fire where they go; ship: which), 'stop' (they stand and fire), 'go' (back to the plan). Returns {ok, why}.
-const PLAN_WHY = Object.freeze({battle: '地上戦が始まっていません', who: '選んだ部隊がいません', reserve: '予備がありません', ship: '今撃てる艦がありません', goal: '目標がありません', ward: '要塞のシールドの内側には届きません'});
-function armyOrder(w, side, o = {}) {
+// The small corrections while it goes on. who: battalions ([{ship, ri, bi}]); act: 'rush' (does not wait for its turn or for the slow ones), 'goal' (to: {obj}|{at}), 'reserve' (the reserve goes where they go; to: which of it), 'support' (the ships fire where they go; ship: which), 'stop' (they stand and fire), 'go' (back to the plan). Returns {ok, why, near: for 'support': the men of ours close to where it falls}. A correction to an objective is over when that is taken, one to a place when another is given.
+const PLAN_WHY = Object.freeze({battle: '地上戦が始まっていません', who: '選んだ部隊がいません', reserve: '予備がありません', ship: '今撃てる艦がありません', guns: 'この艦の砲は地上を撃てません', goal: '目標がありません', ward: '要塞のシールドの内側には届きません'});
+function armyOrder(w, side, order_ = {}) {
+ const o = plainOf(order_) || {};
  const P = planOf(w, side) || (w.siege?.attacker === side ? {side, sys: w.siege.sys, steps: [], roles: [], over: true} : null), L = P && planLanding(w, P), no = why => ({ok: false, why: PLAN_WHY[why]});if (!L) return no('battle');
- const b = L.b, sd = b.sides[L.att], keys = new Set((Array.isArray(o.who) ? o.who : []).map(bnKey)), own = b.units.filter(u => u.side === L.att && keys.has(unitBn(u)) && u.n + u.pending > 0);if (!own.length) return no('who');inField(b.map);
- sd.byPlan ||= {};const now = k => sd.byPlan[k] || sd.tasks?.[k] || {}, give = (k, t) => { sd.byPlan[k] = t;for (const u of b.units) if (u.side === L.att && unitBn(u) === k) { u.byHand = false;if (u.order.plan) u.order = {type: 'hold'}; } }, first = [...keys].map(now).find(t => t.obj != null || t.at) || {obj: sd.focus ?? b.goal?.obj ?? null};let done = true;
+ const b = L.b, sd = b.sides[L.att], keys = new Set(bnList(o.who).map(bnKey)), own = b.units.filter(u => u.side === L.att && keys.has(unitBn(u)) && u.n + u.pending > 0);if (!own.length) return no('who');inField(b.map);
+ sd.byPlan ||= {};const goes = t => !!t && (t.obj != null || !!t.at), now = k => goes(sd.byPlan[k]) ? sd.byPlan[k] : goes(sd.planned?.[k]) ? sd.planned[k] : {}, give = (k, t) => { sd.byPlan[k] = t;for (const u of b.units) if (u.side === L.att && unitBn(u) === k) { u.byHand = false;delete u.sentTo;if (u.order.plan) u.order = {type: 'hold'}; } }, first = [...keys].map(now).find(goes) || {obj: sd.focus ?? b.goal?.obj ?? null};let done = true, close = 0;
  if (o.act === 'rush') for (const k of keys) { const t = now(k), next = t.act === 'go' ? t : P.steps.find(q => q.act === 'advance' && ['wait', 'on'].includes(q.state) && (planWho(P, q.who)?.includes(k) ?? true))?.to || {};give(k, {act: 'go', obj: next.obj ?? b.goal?.obj ?? first.obj ?? null, ...(next.at ? {at: next.at} : {}), rush: true}); }
- else if (o.act === 'goal') { const at = Array.isArray(o.to?.at) && o.to.at.length === 2 && o.to.at.every(Number.isFinite) ? [clamp(o.to.at[0], 10, MAP.W - 10), clamp(o.to.at[1], 10, MAP.H - 10)] : null;if (!at && !b.map.objectives[o.to?.obj]) return no('goal');for (const k of keys) give(k, at ? {act: 'go', at} : {act: 'go', obj: o.to.obj}); }
+ else if (o.act === 'goal') { const at = atOk(o.to?.at) ? [clamp(o.to.at[0], 10, MAP.W - 10), clamp(o.to.at[1], 10, MAP.H - 10)] : null;if (!at && !(objOk(o.to?.obj) && b.map.objectives[o.to.obj])) return no('goal');for (const k of keys) give(k, at ? {act: 'go', at} : {act: 'go', obj: o.to.obj}); }
  else if (o.act === 'stop') for (const k of keys) give(k, {act: 'stop'});
- else if (o.act === 'go') for (const k of keys) { delete sd.byPlan[k];for (const u of b.units) if (u.side === L.att && unitBn(u) === k) u.byHand = false; }
- else if (o.act === 'reserve') { const want = Array.isArray(o.to) ? new Set(o.to.map(bnKey)) : null, all = [...new Set(b.units.filter(u => u.side === L.att && u.n + u.pending > 0).map(unitBn))].filter(k => k && !keys.has(k) && planRole(P, k) === 'reserve' && !sd.byPlan[k] && (!want || want.has(k)));if (!all.length) return no('reserve');if (first.obj == null && !first.at) return no('goal');for (const k of want ? all : all.slice(0, 1)) give(k, {act: 'go', ...(first.at ? {at: first.at} : {obj: first.obj}), rush: true}); }
- else if (o.act === 'support') { const at = first.at || b.map.objectives[first.obj]?.pos, F = b.support;if (!at) return no('goal');if (!F?.ships.length || o.ship != null && !F.ships.some(q => q.id === o.ship)) return no('ship');if (warded(b, at)) return no('ward');done = bombard(b, L.att, at, o.ship ?? null); }
+ else if (o.act === 'go') for (const k of keys) { delete sd.byPlan[k];for (const u of b.units) if (u.side === L.att && unitBn(u) === k) { u.byHand = false;delete u.sentTo; } }
+ else if (o.act === 'reserve') { const want = Array.isArray(o.to) ? new Set(bnList(o.to).map(bnKey)) : null, all = [...new Set(b.units.filter(u => u.side === L.att && u.n + u.pending > 0).map(unitBn))].filter(k => k && !keys.has(k) && planRole(P, k) === 'reserve' && !sd.byPlan[k] && (!want || want.has(k)));if (!all.length) return no('reserve');if (first.obj == null && !first.at) return no('goal');for (const k of want ? all : all.slice(0, 1)) give(k, {act: 'go', ...(first.at ? {at: first.at} : {obj: first.obj}), rush: true}); }
+ else if (o.act === 'support') { const at = first.at || b.map.objectives[first.obj]?.pos, F = b.support;if (!at) return no('goal');if (!F?.ships.length || o.ship != null && !F.ships.some(q => q.id === o.ship)) return no('ship');if (warded(b, at)) return no('ward');close = b.units.reduce((n, u) => n + (u.side === L.att && u.kind === 'inf' && onField(u) && hyp(u.pos[0] - at[0], u.pos[1] - at[1]) < SUPPORT.safeM ? u.n : 0), 0);done = bombard(b, L.att, at, o.ship ?? null); }
  else return no('who');
- planTasks(w, P, L);b.timers.ai = 0;logB(b, `${sd.name}：${{rush: '急がせる', goal: '目標を変更', reserve: '予備を投入', support: '艦砲の支援を要請', stop: '停止を命令', go: '作戦図に戻る'}[o.act]}`, L.att);return {ok: !!done, why: done ? '' : PLAN_WHY.ship};
+ planTasks(w, P, L);b.timers.ai = 0;logB(b, `${sd.name}：${{rush: '急がせる', goal: '目標を変更', reserve: '予備を投入', support: '艦砲の支援を要請', stop: '停止を命令', go: '作戦図に戻る'}[o.act]}`, L.att);return {ok: !!done, why: done ? '' : PLAN_WHY.ship, ...(o.act === 'support' ? {near: close} : {})};
 }
 // What each battalion does just now, from the steps (and from what the player has corrected, which goes before them): sd.tasks[key] = {act: 'go'|'stay'|'stop', obj|at, rush}. A battalion with nothing to come is led by the AI as before.
 function planTasks(w, P, L) {
@@ -36327,24 +36335,28 @@ function planTasks(w, P, L) {
   for (const k of who) { const t = T[k];if (q.state === 'on' || q.state === 'done' && q.act === 'hold') T[k] = {act: 'go', step: q.id, ...(q.to?.at ? {at: q.to.at} : {obj}), ...(q.rush ? {rush: true} : {})};else if (q.state === 'done' && !(t?.act === 'go' && !t.done)) T[k] = {act: 'go', step: q.id, ...(q.to?.at ? {at: q.to.at} : {obj}), done: true};else if (q.state === 'wait' && !t) T[k] = {act: 'stay'}; }
  }
  if (!P.over) for (const k of mine) if (!T[k] && planRole(P, k) !== 'fight') T[k] = {act: 'stay'};/* the reserve, and whoever has another role */
- Object.assign(T, sd.byPlan || {});sd.tasks = T;
+ for (const [k, t] of Object.entries(sd.byPlan || {})) if (t.act === 'go' && t.obj != null && !t.at && !b.goal && b.map.objectives[t.obj]?.owner === L.att) delete sd.byPlan[k];/* done: back to the plan */
+ sd.planned = {...T};sd.tasks = Object.assign(T, sd.byPlan || {});
 }
 // How much is left of those who are to do it, 0–1.
 function planLeft(b, side, keys) { let n = 0, of = 0;for (const u of b.units) if (u.side === side && (!keys || keys.includes(unitBn(u)))) { n += unitValue(u, u.n + u.pending);of += unitValue(u, u.n0); }return of > 0 ? n / of : 0; }
 function planTick(w, dt) {
  for (const P of w.plans || []) {
   if (!P || w.result || w.siege?.sys !== P.sys) continue;if (dt !== Infinity && w.time < (P.next || 0)) continue;P.next = w.time + PLAN.tick;
-  const by = new Map(P.steps.map(q => [q.id, q])), over = q => q.state === 'done';
+  const by = new Map(P.steps.map(q => [q.id, q])), over = q => q.state === 'done', L0 = planLanding(w, P);
+  // The player has landed them by hand, or the plan came when they were down: what was to come before is behind them.
+  if (L0 && P.seen !== L0.id) { P.seen = L0.id;const site = L0.gen ? 'generator' : 'fort', first = P.steps.some(q => q.L === L0.id) ? null : P.steps.find(q => q.state === 'wait' && ['land', 'advance'].includes(q.act) && q.to?.site === site), pass = id => { const q = by.get(id);if (q.state === 'done') return;q.after.forEach(pass);q.state = 'done';q.skip = true;q.t1 = w.time; };if (first) first.after.forEach(pass); }
   for (let again = true, n = 0; again && n < P.steps.length + 1; n++) {
    again = false;
    for (const q of P.steps) {
-    if (q.state === 'wait' && q.after.every(id => over(by.get(id))) && q.when.every(c => PLAN_WHEN[c.k]?.(w, P, c.v) ?? true/* one nobody here knows does not keep it back */)) { q.state = 'on';q.t0 = w.time;delete q.why;again = true; }
+    if (q.state === 'wait' && q.after.every(id => over(by.get(id))) && q.when.every(c => (Object.hasOwn(PLAN_WHEN, c.k) ? PLAN_WHEN[c.k](w, P, c.v) : true) ?? true/* one nobody here knows does not keep it back */)) { q.state = 'on';q.t0 = w.time;delete q.why;again = true; }
     if (q.state !== 'on') continue;const r = PLAN_DO[q.act](w, P, q);if (r === true) { q.state = 'done';q.t1 = w.time;delete q.why;again = true; }else if (r === false) { q.state = 'stuck';q.t1 = w.time;again = true; }
    }
   }
   // Nothing more can come of it: whoever is left goes on as the AI leads them.
   const dead = q => q.state === 'stuck' || q.state === 'wait' && q.after.some(id => dead(by.get(id)));P.over = P.steps.every(q => q.state === 'done' || dead(q));
-  const L = planLanding(w, P);if (L) planTasks(w, P, L);
+  const L = planLanding(w, P);if (!L) continue;if (P.seen == null || P.steps.some(q => q.L === L.id)) P.seen = L.id;planTasks(w, P, L);
+  if (w.time >= (P.join || 0)) { P.join = w.time + PLAN.join;for (const id of planLands(w, P)) if (w.groups.get(id).units.some(x => { const u = w.units.get(x);return u && R.fighting(u) && u.ground?.length && !L.units.includes(x); })) orderLanding(w, id, {assist: true}); }/* those whose ship came later go down too */
  }
 }
 // What is done for a step that is on, each PLAN.tick: true: it is over; false: it has failed; anything else: it goes on (step.why: what keeps it).
@@ -36354,14 +36366,15 @@ function planOpen(w, P, q) {
  let why = 'troops', got = null;for (const id of planLands(w, P)) { const r = orderLanding(w, id, {assist: true, ...(site === 'generator' ? {goal: 'shield'} : {})});if (r.ok) got = r.landing;else if (why === 'troops') why = r.why; }
  if (got) { delete q.why;return got; }q.why = LANDING_WHY[why] || '';return null;
 }
+const planGroups = (w, P, q) => (Array.isArray(q.who) ? q.who.map(id => w.groups.get(id)) : [...w.groups.values()]).filter(g => g && g.side === P.side && !g.convoy);
 const PLAN_DO = {
- go(w, P, q) { const gs = (q.who || []).map(id => w.groups.get(id)).filter(g => g && g.side === P.side && g.units.some(id => R.fighting(w.units.get(id))));if (!gs.length) return false;let there = true;
+ go(w, P, q) { const gs = planGroups(w, P, q).filter(g => g && g.side === P.side && g.units.some(id => R.fighting(w.units.get(id))));if (!gs.length) return false;let there = true;
   for (const g of gs) { if (g.sys === P.sys && !g.transit) continue;there = false;if (g.sys == null || g.transit || g.spool || g.waitJump || w.sides[P.side].ai/* its own AI takes it there */) continue;const r = R.orderJump(w, g.id, P.sys);if (!r.ok) q.why = r.why || ''; }return there; },
- sky(w, P, q) { if (!q.told && !w.sides[P.side].ai) for (const id of q.who || []) { const g = w.groups.get(id);if (g?.side === P.side && g.order?.type !== 'auto') R.orderGroup(w, id, {type: 'auto'}); }q.told = true;if (!R.systemUnits(w, P.sys).some(u => u.side === P.side && R.fighting(u))) return;return PLAN_WHEN.sky(w, P) || undefined; },
+ sky(w, P, q) { if (!q.told && !w.sides[P.side].ai) for (const g of planGroups(w, P, q)) if (g.order?.type !== 'auto') R.orderGroup(w, g.id, {type: 'auto'});q.told = true;if (!R.systemUnits(w, P.sys).some(u => u.side === P.side && R.fighting(u))) return;return PLAN_WHEN.sky(w, P) || undefined; },
  shield(w, P) { if (PLAN_WHEN.broken(w, P)) { if (!w.sides[P.side].ai) R.orderSky(w, P.sys, P.side, 'auto');return true; }R.orderSky(w, P.sys, P.side, 'on'); },
  bombard(w, P, q) {
   const L = planOpen(w, P, q);if (!L) { if (q.to?.site === 'generator' && !genOpen(w)) return true;return; }const b = L.b, sd = b.sides[L.att], F = b.support;if (q.L !== L.id) { q.L = L.id;q.until = b.time + (q.s > 0 ? q.s : PLAN.bombard);if (q.yield > 0) setYield(b, L.att, q.yield); }
-  if (b.time >= q.until) return true;if (!F?.ships.length) { q.why = F?.busy ? '艦が敵と交戦中で、地上を撃てません' : PLAN_WHY.ship;if (!(sd.hold > b.time + FLIGHT.view)) return true;return; }delete q.why;
+  if (b.time >= q.until || q.to?.obj == null && !q.to?.at && !(sd.hold > b.time) && b.units.some(u => u.side === L.att && u.landed && u.n > 0)/* they are down already, and no place is named */) return true;if (!F?.ships.length) { q.why = F?.busy ? '艦が敵と交戦中で、地上を撃てません' : PLAN_WHY.ship;if (!(sd.hold > b.time + FLIGHT.view)) return true;return; }delete q.why;
   while (sd.hold > b.time + FLIGHT.view && sd.hold < q.until + FLIGHT.view && holdLanding(b, L.att));
   const at = q.to?.at || (q.to?.obj != null ? b.map.objectives[q.to.obj]?.pos : null);if (at && b.time >= (q.next || 0)) { q.next = b.time + PLAN.mark;bombard(b, L.att, at, q.ship ?? null); } },
  land(w, P, q) {
@@ -36384,7 +36397,7 @@ function planInfo(w, side = 0) {
   const pos = on.length ? [0, 1].map(i => Math.round(on.reduce((n, u) => n + u.pos[i], 0) / on.length)) : null, state = !us.length ? 'aboard' : !(val > 0) ? 'lost' : !on.length ? us.some(u => (u.aboard || 0) > 0) ? 'down' : 'aboard' : on.filter(u => doing(b, u) === 'fight').length * 3 >= on.length ? 'fight' : t.act === 'stop' ? 'stop' : t.act === 'stay' ? 'stay' : on.some(u => doing(b, u) === 'take') ? 'take' : 'go';
   units.push({key: q.key, ship: q.ship, ri: q.ri, bi: q.bi, name: q.name, role: P ? planRole(P, q.key) : 'fight', state, obj: t.obj ?? null, at: t.at || null, pos, n: us.length ? us.reduce((n, u) => n + (u.kind === 'inf' ? u.n + u.pending : 0), 0) : q.troops, vehicles: us.length ? us.reduce((n, u) => n + (u.kind === 'veh' ? u.n + u.pending : 0), 0) : q.vehicles, left: of > 0 ? val / of : 1, late: step?.late || 0, corrected: !!sd?.byPlan?.[q.key]});
  }
- const F = b?.support, ready = new Set((F?.ships || []).map(q => q.id));return {over: P ? P.over : null, steps, units, ships: planUnits(w, side).filter(u => u.sys === w.siege.sys && landGuns(u) > 0).map(u => ({id: u.id, name: u.name, ready: ready.has(u.id), why: ready.has(u.id) ? '' : F?.shield ? '惑星シールドに阻まれています' : F?.busy ? '敵艦と交戦中' : PLAN_WHY.battle})), roles: P?.roles || [], places: P?.places || [], relief: P?.relief || []};
+ const F = b?.support, ready = new Set((F?.ships || []).map(q => q.id));return {over: P ? P.over : null, steps, units, ships: planUnits(w, side).filter(u => u.sys === w.siege.sys && landGuns(u) > 0).map(u => ({id: u.id, name: u.name, ready: ready.has(u.id), why: ready.has(u.id) ? '' : F?.shield ? '惑星シールドに阻まれています' : F?.busy ? '敵艦と交戦中' : b ? PLAN_WHY.guns : PLAN_WHY.battle})), roles: P?.roles || [], places: P?.places || [], relief: P?.relief || []};
 }
 // (on a field without real land)
 function thinkFlat(b, us, vis, o) {
@@ -36395,13 +36408,15 @@ function leadPlan(b, sd, mine, vis) {
  const T = sd.tasks, free = [], force = new Map();
  for (const u of mine) {
   const t = T[unitBn(u)];u.hurry = !!t?.rush;if (!t) { delete u.force;free.push(u);continue; }
-  if (t.act !== 'go') { delete u.force;if (u.order.type !== 'hold' && !(u.order.type === 'move' && !u.order.plan && !(t.act === 'stop'))/* clear of the ramp (flightTick) */ && !(u.join && t.act === 'stay' && u.order.type === 'join')) u.order = {type: 'hold'};continue; }
+  if (u.rank && (t.act !== 'go' || t.at)) u.rank = null;/* out of the line */
+  if (t.act !== 'go') { delete u.force;delete u.sentTo;if (u.order.type !== 'hold' && !(u.order.type === 'move' && !u.order.plan && !(t.act === 'stop'))/* clear of the ramp (flightTick) */ && !(u.join && t.act === 'stay' && u.order.type === 'join')) u.order = {type: 'hold'};continue; }
   const k = t.at ? 'p' + t.at.map(Math.round).join() : 'o' + t.obj;if (!force.has(k)) force.set(k, {t, us: []});force.get(k).us.push(u);u.force = k;
  }
- sd.forces ||= {};
+ sd.forces ||= {};const main = sd.way === 'line' ? [...force].filter(([, f]) => !f.t.at).sort((p, q) => q[1].us.length - p[1].us.length)[0]?.[0] : null;delete sd.only;
  for (const [k, {t, us}] of force) {
   if (t.at) { const go = us.filter(u => u.sentTo !== k && !(u.aboard > 0));if (go.length) { const to = b.map.land ? settle(b, go, go.length > 1 ? arrange(b, go, t.at) : [t.at]) : go.map((u, i) => [clamp(t.at[0] + (i - (go.length - 1) / 2) * 70, 10, MAP.W - 10), t.at[1]]);go.forEach((u, i) => { u.order = {type: 'move', to: [clamp(to[i][0], 10, MAP.W - 10), clamp(to[i][1], 10, MAP.H - 10)], plan: true};u.sentTo = k;u.dig = 0;u.pathTo = null; }); }continue; }
   const o = b.map.objectives[t.obj];if (!o) { free.push(...us);continue; }for (const u of us) delete u.sentTo;
+  if (k === main && b.map.land) { sd.focus = o.id;sd.only = sd.off = true;lead(b, sd, us, vis);sd.forces[k] = {};continue; }/* the Separatists' line: the largest of the forces draws up in it */for (const u of us) if (u.rank) { u.rank = null;u.order = {type: 'hold'}; }
   const q = Object.assign(Object.create(sd), sd.forces[k], {focus: o.id, off: true, only: true});if (b.map.land) thinkLand(b, q, us, vis);else thinkFlat(b, us, vis, o);
   sd.forces[k] = {van: q.van ?? null, rear: q.rear ?? null};
  }

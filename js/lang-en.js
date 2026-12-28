@@ -14622,6 +14622,7 @@ Object.assign(root.KS_EN.terms,{
  "発生装置を壊す": "Destroy the generator",
  "地上戦が始まっていません": "The ground battle has not begun",
  "選んだ部隊がいません": "None of the chosen units is there",
+ "この艦の砲は地上を撃てません": "This ship's guns cannot fire on the ground",
  "予備がありません": "There is no reserve",
  "今撃てる艦がありません": "No ship can fire now",
  "要塞のシールドの内側には届きません": "They do not reach inside the fortress's shield",
