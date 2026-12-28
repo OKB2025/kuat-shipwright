@@ -2664,7 +2664,7 @@ function loop(now=performance.now()) {
       if(typeof motionTick==='function')motionTick(now);
       if (dirty.draw || (renderHealth.mode==='webgl' && now-renderHealth.lastFrame>1500)) {
         if(meshStore.glow&&view.glowKey!==(ship.engineGlow||'')){view.glowKey=ship.engineGlow||'';view.setGlow(meshStore.glow,C.engineGlowRGB(ship.engineGlow));}
-        dirty.draw=false;/* the picture itself may ask for the next one (districts still to be made) */let drawn=false;try{drawn=view.draw({mode: st.view, clip: null, paint:ship.paint,lights:C.hullLights(ship),engineGlow:ship.engineGlow,hullLength:ship.hull.L,reference:ship.reference, hidden: liveHidden(), meshScale: liveScale(),districts:meshStore.districts||null,districtsHold:!!meshStore.districts&&!!liveScale(),...(typeof motionDraw==='function'?motionDraw():null)});}finally{if(drawn===false)dirty.draw=true;}
+        dirty.draw=false;/* the picture itself may ask for the next one (districts still to be made) */let drawn=false;if(dshelf.next)dsThumbStep();/* 2026-12-28 the shelf's picture, under this one */try{drawn=view.draw({mode: st.view, clip: null, paint:ship.paint,lights:C.hullLights(ship),engineGlow:ship.engineGlow,hullLength:ship.hull.L,reference:ship.reference, hidden: liveHidden(), meshScale: liveScale(),districts:meshStore.districts||null,districtsHold:!!meshStore.districts&&!!liveScale(),...(typeof motionDraw==='function'?motionDraw():null)});}finally{if(drawn===false)dirty.draw=true;}
         if(drawn!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
         dsGizmo();/* 2026-12-28 */
       }
@@ -5393,7 +5393,7 @@ function bind() {
     const rd = new FileReader(); rd.onload = () => importText(String(rd.result)); rd.readAsText(f); e.target.value = '';
   });
   window.addEventListener('keydown', e => {
-    if(fleet.mode!=='design'||trial.on)return;
+    if(fleet.mode!=='design'||trial.on||e.key==='Escape'&&e.defaultPrevented&&document.body.classList.contains('ds-on')/* 2026-12-28 the shelf has taken it */)return;
     const mod = e.ctrlKey || e.metaKey;
     if (shot.on && (e.key === 'Escape' || e.code === 'KeyH')) { e.preventDefault(); shotSet(false); return; }
     if (e.target.matches('input, textarea, select') || e.target.closest?.('#shotBar')) return;
@@ -6199,7 +6199,7 @@ function bindDesignUI(){
 // The design screen keeps the ship in view: the parts stand as pictures on a shelf (at the bottom on an upright phone, at the left on a screen that is wider than high). A picture is picked and the ship is
 // tapped; a part of the ship that is tapped turns the shelf into its editor, with arrows on the part itself. The rules, the undo steps and the calculation are the ones of the windows (designUIRequest, xfPlan,
 // xfCommit, editSel), which stay one press away under 「編集」 and 「その他」.
-const dshelf={pop:null,fold:false,tool:'move',axis:0,find:false,thumbs:new Map(),queue:[],busy:0,gl:null,glTimer:0,drag:null,shown:'',look:''};
+const dshelf={pop:null,fold:false,tool:'move',axis:0,find:false,thumbs:new Map(),next:null,busy:0,drag:null,shown:'',look:''};
 const DS_ICON={parts:'<path d="M3 15l4-6h10l4 6v4H3z"/><path d="M10 9V5h4v4"/>',list:'<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',zones:'<path d="M3 5h18v14H3zM10 5v14M10 12h11"/>',perf:'<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',more:'<path d="M5 12h.01M12 12h.01M19 12h.01"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
  cam:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',xray:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',mirror:'<path d="M12 3v18M4 7l5 5-5 5zM20 7l-5 5 5 5z"/>',find:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',close:'<path d="M6 6l12 12M18 6L6 18"/>',
  move:'<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',turn:'<path d="M20 12a8 8 0 11-3-6.2M20 3v5h-5"/>',size:'<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>',copy:'<path d="M8 8h12v12H8zM16 8V4H4v12h4"/>',del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',warn:'<path d="M12 3l10 18H2zM12 10v5M12 18h.01"/>'};
@@ -6217,12 +6217,17 @@ function dsCats(){
 // The part whose editor the shelf shows: what was tapped on the ship, as the information window has it.
 function dsItem(){
  const ref=typeof designUI!=='undefined'?designUI.info:null;if(!dsOn()||!ref||ref.source!==ship||ref.plate!=null||ref.trench||designUI.drawer||designUI.armed||!['parts','fits'].includes(ref.list))return null;
- const it=ship[ref.list].find(q=>q.id===ref.id);return it&&designEntityEditable(ref.list,it)&&!C.isTrenchBatteryGroup?.(it)?{list:ref.list,it}:null;
+ const it=ship[ref.list].find(q=>q.id===ref.id);if(!st.multi?.[ref.list]?.has(ref.id)&&!(st.sel?.list===ref.list&&st.sel.id===ref.id))return null;/* let go of elsewhere (Esc, undo, a paste): its editor goes too */return it&&designEntityEditable(ref.list,it)&&!C.isTrenchBatteryGroup?.(it)?{list:ref.list,it}:null;
 }
 // A gun or a small part follows the finger that is put on it. A structure does not: on a phone the ship itself is what a finger turns the view on, so it moves by its arrows only.
 function dsDrags(){const q=dsItem();return !!q&&dshelf.tool==='move'&&(q.list==='fits'||!C.isShapePart(q.it))&&![...st.multi.parts].some(id=>C.isShapePart(ship.parts.find(p=>p.id===id)||{}));}
 const dsCurrentKey=()=>st.tab!=='mod'?null:tool()==='userpart'?'user:'+st.userPart:st.listPreset?'preset:'+st.listPreset:activeEquipment()?'equipment:'+activeEquipment().id:['fit','adjust'].includes(tool())?'fit:'+curFit():'part:'+st.part;
-const dsRows=()=>{const q=String(dshelf.find?st.palQuery||'':'').trim().toLowerCase();return designUICatalog().filter(it=>(designUI.category!=='weapon'||designWeaponMatches(it))&&(!q||(it.name+' '+it.sub+' '+it.key+' '+T(it.name)).toLowerCase().includes(q)));};
+const dsRows=()=>{const q=String(dshelf.find?st.palQuery||'':'').trim().toLowerCase();if(q)return dsFound(q);return designUICatalog().filter(it=>(designUI.category!=='weapon'||designWeaponMatches(it))&&(!q||(it.name+' '+it.sub+' '+it.key+' '+T(it.name)).toLowerCase().includes(q)));};
+// The search looks through every kind of both spaces; a found part's picture takes the shelf to its kind.
+function dsFound(q){
+ const space=designUI.space,cat=designUI.category,seen=new Set(),out=[];try{for(const [s,c] of dsCats()){designUI.space=s;designUI.category=c;for(const it of designUICatalog(c)){const k=it.type+':'+it.key;if(seen.has(k)||!(it.name+' '+it.sub+' '+it.key+' '+T(it.name)).toLowerCase().includes(q))continue;seen.add(k);out.push({...it,at:[s,c]});}}}finally{designUI.space=space;designUI.category=cat;}
+ const here=it=>it.at[0]===space&&it.at[1]===cat?0:it.at[0]===space?1:2;return out.sort((a,b)=>here(a)-here(b)).slice(0,80);
+}
 // ---- picking and placing ----
 // A picked picture stays in the hand: each tap on the ship puts one more there, on touch too (undo is one press away). Another press on the picture, 「やめる」 or Esc lets go.
 function dsPick(type,key){
@@ -6277,7 +6282,7 @@ function dsPartsHTML(){
  const cats=dsCats(),types=designUI.category==='weapon'?[['all','種類'],['laser','レーザー砲'],['beam','ビーム砲'],['rail','レールキャノン'],['howitzer','重砲'],['ion','イオン砲'],['missile','ミサイル'],['payload','搭載兵器'],['point-defense','点防御'],['superweapon','超兵器'],['other','その他']].filter(([k])=>k==='all'||designUICatalog().some(it=>designWeaponType(it)===k)):[];
  const head=dshelf.find?`<label class="ds-search">${dsIcon('find')}<input type="search" data-ds-find value="${esc(st.palQuery||'')}" placeholder="${esc(T('部品を探す'))}" aria-label="${esc(T('部品を探す'))}"></label><button type="button" class="ds-b" data-ds="find" aria-label="${esc(T('検索を閉じる'))}">${dsIcon('close')}</button>`
   :`<div class="ds-cats" role="group" aria-label="${esc(T('部品の分類'))}">${cats.map(([s,k,n])=>`<button type="button" data-ds-cat="${s}:${k}" aria-pressed="${s===designUI.space&&k===designUI.category}">${esc(T(n))}</button>`).join('')}</div>${types.length>2?`<select data-ds-type aria-label="${esc(T('兵装の種類'))}">${types.map(([k,n])=>`<option value="${k}"${(designUI.weaponType||'all')===k?' selected':''}>${esc(T(n))}</option>`).join('')}</select>`:''}<button type="button" class="ds-b" data-ds="find" aria-label="${esc(T('部品を探す'))}">${dsIcon('find')}</button>`;
- return `<div class="ds-top">${head}</div><div class="ds-strip" data-ds-strip>${dsRows().map(it=>{const key=`${it.type}:${it.key}`,src=dshelf.thumbs.get(key);return `<button type="button" class="ds-card" data-ds-pick="${esc(key)}" title="${esc(T(it.name))}"><i class="ds-pic">${src?`<img src="${src}" alt="">`:palIcon(it)}</i><span>${esc(T(it.name))}</span></button>`;}).join('')||`<p class="ds-note">${esc(T('対応する部品がありません。'))}</p>`}</div>`;
+ return `<div class="ds-top">${head}</div><div class="ds-strip" data-ds-strip>${dsRows().map(it=>{const key=`${it.type}:${it.key}`,src=dshelf.thumbs.get(key);return `<button type="button" class="ds-card" data-ds-pick="${esc(key)}" title="${esc(T(it.name))}"${it.at?` data-ds-at="${it.at.join(':')}"`:''}><i class="ds-pic">${src?`<img src="${src}" alt="">`:palIcon(it)}</i><span>${esc(T(it.name))}</span></button>`;}).join('')||`<p class="ds-note">${esc(T('対応する部品がありません。'))}</p>`}</div>`;
 }
 function dsFactsHTML(){
  const M=S?catalogStats(S):null,n=st.ibCount||{bad:0,warn:0},wait=!eng.ready||eng.statsGen<eng.gen,issue=n.bad?T(`エラー ${n.bad}`):n.warn?T(`警告 ${n.warn}`):'';
@@ -6291,14 +6296,19 @@ function dsHintHTML(){
  const q=designUI.pending,last=designUI.lastStamp?.source===ship&&designUI.lastStamp.ids.some(id=>ship[designUI.lastStamp.list].some(p=>p.id===id)),bad=q?.state==='failed',text=bad?q.result?.error||'配置を検証できませんでした':last?'付けました':'艦をタップすると付きます';
  return `<p role="status"${bad?' class="bad"':''}>${esc(T(text))}</p><div>${last&&!bad?`<button type="button" data-ds="fix">${esc(T('直す'))}</button>`:''}<button type="button" data-ds="adjust">${esc(T('設定'))}</button><button type="button" data-ds="drop">${esc(T('やめる'))}</button></div>`;
 }
+// What a copy, a paste or an undo left selected is what the shelf shows, not the part of before.
+function dsFollow(){
+ const ref=designUI.info;if(!ref||ref.source!==ship||ref.plate!=null||ref.trench||designUI.drawer||designUI.armed||st.tab!=='edit'||st.multi?.[ref.list]?.has(ref.id)||st.sel?.list===ref.list&&st.sel.id===ref.id)return;
+ const s=st.sel&&['parts','fits'].includes(st.sel.list)?st.sel:null,l=s?.list||(st.multi?.parts?.size?'parts':st.multi?.fits?.size?'fits':null),id=s?.id??(l?[...st.multi[l]][0]:null);designUI.info=l&&ship[l].some(p=>p.id===id)?{source:ship,list:l,id}:null;
+}
 function shelfSync(){
- const box=$('#designShelf');if(!box)return;const on=dsOn(),B=document.body.classList;B.toggle('ds-on',on);if(!on){dshelf.pop=null;dsGizmo();return;}
+ const box=$('#designShelf');if(!box)return;const on=dsOn(),B=document.body.classList;B.toggle('ds-on',on);if(!on){dshelf.pop=null;dshelf.drag=null;dsGizmo();return;}dsFollow();
  const q=dsItem(),open=designUI.drawer,fold=dshelf.fold&&!q;if(!q&&dshelf.pop==='info')dshelf.pop=null;
  B.toggle('ds-fold',fold);B.toggle('ds-item',!!q);B.toggle('ds-drawer',open);B.toggle('ds-quick',!!designUI.quick&&designUI.armed);for(const k of ['facts','info'])B.toggle('ds-pop-'+k,dshelf.pop===k||k==='facts'&&dshelf.pop==='issue');B.toggle('ds-pop-issue',dshelf.pop==='issue');
  // the window 区画割 looks through the ship; the look from before comes back with the shelf
  if(!open&&dshelf.window&&dshelf.zones&&dshelf.view==='normal'&&st.view==='xray'&&designUI.space==='exterior'&&!q){dshelf.window=null;st.view='normal';syncHud();requestDraw();}dshelf.zones=open&&(designUI.layout==='zones'||!!dshelf.zones);dshelf.window=open?designUI.layout:null;if(!open)dshelf.view=st.view;
  const body=$('#dsBody'),strip=body.querySelector('[data-ds-strip]'),at=strip&&[strip.scrollLeft,strip.scrollTop],cats=body.querySelector('.ds-cats')?.scrollLeft;
- const look=q?'item':['parts',designUI.space,designUI.category,designUI.weaponType,dshelf.find,dshelf.find?st.palQuery:'',I18N?.language||'',userParts().length].join('|');
+ const look=q?'item':['parts',designUI.space,designUI.category,designUI.weaponType,dshelf.find,dshelf.find?st.palQuery:'',I18N?.language||'',userParts().length,ship.id||'',ship.shipClass||'',ship.zoning||'',designUI.weaponOutput||''].join('|')+'|'+(dshelf.of===ship?dshelf.nth:(dshelf.of=ship,dshelf.nth=(dshelf.nth||0)+1));
  if(q){if(!dshelf.drag&&!(document.activeElement?.closest?.('#dsBody')&&document.activeElement.matches('input[type=number]')))setHTML(body,dsItemHTML(q));dshelf.look='';}
  else if(dshelf.look!==look){dshelf.look=look;body._sourceHTML=null;body.innerHTML=dsPartsHTML();const s=body.querySelector('[data-ds-strip]');if(s&&dshelf.shown===look&&dshelf.at){s.scrollLeft=dshelf.at[0];s.scrollTop=dshelf.at[1];}else if(at&&dshelf.shown==='item'&&dshelf.at&&s){s.scrollLeft=dshelf.at[0];}const c=body.querySelector('.ds-cats');if(c&&cats!=null)c.scrollLeft=cats;dshelf.shown=look;s?.addEventListener('scroll',()=>{dshelf.at=[s.scrollLeft,s.scrollTop];dsThumbs();},{passive:true});}
  if(!q){const cur=designUI.quick&&designUI.armed?dsCurrentKey():null;for(const c of body.querySelectorAll('[data-ds-pick]'))c.setAttribute('aria-pressed',String(c.dataset.dsPick===cur));dsThumbs();}
@@ -6309,7 +6319,7 @@ function shelfSync(){
  dsGizmo();
 }
 // ---- the pictures ----
-// Each is the part's own shape, drawn once by one small renderer that is let go when the queue is empty. Only cards in view are drawn, one at a time between frames, and none while a finger is on the ship.
+// Each is the part's own shape, drawn once and kept. Only cards in view are drawn, one at a time.
 function dsThumbPart(it){
  const keys=[...DESIGN_NEW_KEYS,'template','sel','listPreset'],keep={};for(const k of keys)keep[k]=st[k];const hit={p:[0,0,0],n:[0,1,0],kind:'section'};
  try{
@@ -6321,24 +6331,33 @@ function dsThumbPart(it){
   const q=partPreview(hit);return q?{parts:[{...q,...(p||{}),id:-1}],fits:[]}:null;
  }finally{for(const k of keys)if(keep[k]===undefined)delete st[k];else st[k]=keep[k];}
 }
+// Drawn on the ship's own canvas just before the ship is drawn over it (the main loop), so it costs no second 3D view and no memory of one. null: not now (the 3D view is being restored); '': it has no outside, its sign stays.
 function dsThumbDraw(it){
- const m=dsThumbPart(it);if(!m)return '';
- const model={...ship,parts:m.parts,fits:m.fits},mesh=Gfx.meshPreview(model,m.parts,m.fits,{coded:false}),keys=['preview','previewRef','previewFits','previewRefFits'],bs=keys.map(k=>mesh[k]?.previewBounds||mesh[k]?.bounds).filter(b=>b?.length===6&&b.every(Number.isFinite));if(!bs.length)return ''/* a tank or a drive has no outside: its sign stays */;let c=dshelf.gl?.canvas;
- if(!dshelf.gl){c=document.createElement('canvas');c.className='ds-thumb-gl';c.setAttribute('aria-hidden','true');document.body.append(c);dshelf.gl=new Gfx.Renderer(c);dshelf.gl.noShadow=true;}
- const R=dshelf.gl;
- for(const k of keys)if(mesh[k])R.upload(k,mesh[k]);else R.drop?.(k);
+ const m=dsThumbPart(it);if(!m)return '';if(!view?.gl||view.gl.isContextLost())return null;
+ const model={...ship,parts:m.parts,fits:m.fits},mesh=Gfx.meshPreview(model,m.parts,m.fits,{coded:false}),keys=['preview','previewRef','previewFits','previewRefFits'],bs=keys.map(k=>mesh[k]?.previewBounds||mesh[k]?.bounds).filter(b=>b?.length===6&&b.every(Number.isFinite));if(!bs.length)return '';
+ const R=view,names=['meshes','lines','points','off','cam','noShadow','districtSets','surfaceSelection','_surfaceSelection','_lastDrawOptions','modelCenter','modelRot','modelYaw','glowKey'],keep={};for(const k of names)keep[k]=R[k];
  const b=xfUnion(bs),size=Math.max(.2,...[0,1,2].map(i=>b[i+3]-b[i]));
- R.off=[0,1,2].map(i=>-(b[i]+b[i+3])/2);R.cam.target=[0,0,0];R.cam.min=.01;R.cam.r=size*2.1;R.draw({mode:'normal',paint:ship.paint,lights:C.hullLights(ship),hullLength:size});return c.toDataURL('image/jpeg',.82);
+ try{
+  Object.assign(R,{meshes:{},lines:{},points:{},noShadow:true,districtSets:null,surfaceSelection:null,_surfaceSelection:null,off:[0,1,2].map(i=>-(b[i]+b[i+3])/2)});for(const k of keys)if(mesh[k])R.upload(k,mesh[k]);
+  const c=R.canvas,w=c.width,h=c.height,cw=Math.min(w,h*1.5),ch=cw/1.5;R.cam={...keep.cam,ortho:false,frame:null,th:.85,ph:1.05,min:.01,near:0,target:[0,0,0],r:size*2.1*h/ch};
+  if(R.draw({mode:'normal',paint:ship.paint,lights:C.hullLights(ship),hullLength:size,noStars:true})===false)return null;
+  const out=dshelf.canvas||(dshelf.canvas=document.createElement('canvas'));out.width=240;out.height=160;out.getContext('2d').drawImage(c,(w-cw)/2,(h-ch)/2,cw,ch,0,0,240,160);return out.toDataURL('image/jpeg',.82);
+ }finally{for(const k of Object.keys(R.meshes))R.drop?.(k);for(const k of names)R[k]=keep[k];}
 }
+// The next card in view that has no picture yet: noted here, drawn by the main loop (dsThumbStep), a few a second and none while a finger is on the ship.
 function dsThumbs(){
  clearTimeout(dshelf.busy);if(!dsOn()||dshelf.fold||designUI.drawer||typeof renderHealth!=='undefined'&&renderHealth.mode!=='webgl')return;
  dshelf.busy=setTimeout(()=>{
-  const strip=$('#dsBody [data-ds-strip]');if(!strip||!dsOn())return;if(live.pointerActive||dshelf.drag){dsThumbs();return;}
+  const strip=$('#dsBody [data-ds-strip]');if(!strip||!dsOn())return;const T0=view?.tex,early=T0?.reference&&T0.reference.a===T0.hull?.a&&(dshelf.waited=(dshelf.waited||0)+1)<30;/* the picture the measured guns are painted with is still on its way */if(live.pointerActive||dshelf.drag||renderHealth?.lost||early){dshelf.busy=setTimeout(dsThumbs,400);return;}
   const r=strip.getBoundingClientRect(),card=[...strip.querySelectorAll('[data-ds-pick]')].find(c=>{if(dshelf.thumbs.has(c.dataset.dsPick))return false;const b=c.getBoundingClientRect();return b.right>r.left-60&&b.left<r.right+120&&b.bottom>r.top-60&&b.top<r.bottom+120;});
-  if(!card){clearTimeout(dshelf.glTimer);dshelf.glTimer=setTimeout(()=>{const g=dshelf.gl;dshelf.gl=null;if(g){const c=g.canvas;try{g.dispose?.();}catch(e){}c?.remove?.();}},20000);return;}
-  clearTimeout(dshelf.glTimer);const key=card.dataset.dsPick,it=paletteItems().find(q=>`${q.type}:${q.key}`===key);let src='';try{if(it)src=dsThumbDraw(it);}catch(e){console.warn('shelf picture',key,e);}
-  dshelf.thumbs.set(key,src);if(src)for(const c of $$('#dsBody [data-ds-pick]'))if(c.dataset.dsPick===key)c.querySelector('.ds-pic').innerHTML=`<img src="${src}" alt="">`;dsThumbs();
+  if(card){dshelf.next=card.dataset.dsPick;requestDraw();}
  },40);
+}
+function dsThumbStep(){
+ const key=dshelf.next;if(!key)return;dshelf.next=null;if(!dsOn()||live.pointerActive||dshelf.drag){dsThumbs();return;}
+ const it=paletteItems().find(q=>`${q.type}:${q.key}`===key);let src='';try{if(it)src=dsThumbDraw(it);}catch(e){console.warn('shelf picture',key,e);}
+ if(src===null){dshelf.busy=setTimeout(dsThumbs,1500);return;}
+ dshelf.thumbs.set(key,src);if(src)for(const c of $$('#dsBody [data-ds-pick]'))if(c.dataset.dsPick===key)c.querySelector('.ds-pic').innerHTML=`<img src="${src}" alt="">`;dsThumbs();
 }
 // ---- the arrows on the part ----
 const DS_ARROWS=[[0,1,'x'],[0,-1,'x'],[1,1,'y'],[1,-1,'y'],[2,1,'z'],[2,-1,'z']];
@@ -6413,13 +6432,14 @@ function bindShelf(){
   const d=b.dataset;if(d.dsPress){const o=$(d.dsPress);dshelf.pop=null;o?.click();shelfSync();return;}if(['cam','more','menu'].includes(dshelf.pop)&&!d.dsPopper)dshelf.pop=null;
   if(d.dsNav){const k=d.dsNav;if(k==='more'){dsPop('more');return;}dshelf.pop=null;if(k==='parts'){const was=!designUI.drawer&&!dsItem()&&!dshelf.fold;if(designUI.drawer)designUIClose();if(dsItem())dsDeselect();dshelf.fold=was;shelfSync();requestDraw();}else if(designUI.drawer&&designUI.layout===k)designUIClose();else designUIOpen(k);shelfSync();return;}
   if(d.dsCat){const [s,c]=d.dsCat.split(':');dsCategory(s,c);return;}
-  if(d.dsPick){const i=d.dsPick.indexOf(':');dsPick(d.dsPick.slice(0,i),d.dsPick.slice(i+1));return;}
+  if(d.dsPick){const i=d.dsPick.indexOf(':');if(d.dsAt){const [s,c]=d.dsAt.split(':');if(s!==designUI.space||c!==designUI.category){dsCategory(s,c);dsCurrentKey();}}dsPick(d.dsPick.slice(0,i),d.dsPick.slice(i+1));return;}
   if(d.dsAxis!=null){if(dshelf.tool==='move')dshelf.axis=+d.dsAxis;else if(dshelf.tool==='turn')st.xf.rax=+d.dsAxis;else dshelf.sizeAt=+d.dsAxis;xfReset();refreshOverlay();shelfSync();return;}
-  dsPress(d.ds);
+  const held=document.activeElement===b;dsPress(d.ds);if(held&&!b.isConnected&&d.ds!=='find')$(`#dsBody [data-ds="${d.ds}"]`)?.focus({preventScroll:true});
  });
  const body=$('#dsBody');
  body.addEventListener('input',e=>{const t=e.target;if('dsFind'in t.dataset){st.palQuery=t.value;const at=t.selectionStart;shelfSync();const n=$('[data-ds-find]');n?.focus();n?.setSelectionRange?.(at,at);}else if('dsRange'in t.dataset){dshelf.drag=dshelf.drag||{range:true};dsValue(t,false);}});
- body.addEventListener('change',e=>{const t=e.target;if('dsType'in t.dataset){designUI.weaponType=t.value;designUI.weaponOutput='all';shelfSync();return;}if('dsRange'in t.dataset||'dsNum'in t.dataset){dshelf.drag=null;dsValue(t,true);t.blur?.();shelfSync();}});
+ body.addEventListener('change',e=>{const t=e.target;if('dsType'in t.dataset){designUI.weaponType=t.value;designUI.weaponOutput='all';shelfSync();return;}if('dsRange'in t.dataset||'dsNum'in t.dataset){dshelf.drag=null;const at=t.matches('[data-ds-range]')?'[data-ds-range]':'[data-ds-num]',kept=document.activeElement===t&&!window.matchMedia?.('(pointer: coarse)').matches;dsValue(t,true);t.blur?.();shelfSync();if(kept)$('#dsBody '+at)?.focus({preventScroll:true});}});
+ for(const k of ['pointerup','pointercancel','touchend','touchcancel'])window.addEventListener(k,()=>{if(dshelf.drag?.range)setTimeout(()=>{if(!dshelf.drag?.range)return;const t=$('#dsBody [data-ds-range]');dshelf.drag=null;if(t)dsValue(t,true);shelfSync();},60);},true);/* a slider let go without a change event */
  const g=$('#dsGizmo');g.addEventListener('pointerdown',dsArrowDown);g.addEventListener('pointermove',dsArrowMove);g.addEventListener('pointerup',e=>dsArrowEnd(e,false));g.addEventListener('pointercancel',e=>dsArrowEnd(e,true));
 }
 
@@ -9516,7 +9536,7 @@ st.ibRows=[];
 function renderInspBar(){
  const bar=$('#inspBar');if(!bar)return;const on=!!ship&&fleet.mode==='design'&&!trial.on;bar.hidden=!on;if(!on)return;
  const draft=C.placementDraftStatus?.(ship)||{pending:[],failed:[]};
- if(!S&&!draft.pending.length&&!draft.failed.length){setHTML(bar,'<div class="ib-head"><b>点検</b><span class="ib-sum">計算中…</span></div>');return;}
+ if(!S&&!draft.pending.length&&!draft.failed.length){st.ibRows=[];st.ibCount=null;if(typeof shelfSync==='function')shelfSync();setHTML(bar,'<div class="ib-head"><b>点検</b><span class="ib-sum">計算中…</span></div>');return;}
  const W=(S?.warnings||[]).slice();
  if(draft.pending.length)W.push({lv:'info',code:'placement-background',text:T('配置した部品の形状・性能を計算しています。'),targets:draft.pending});
  for(const target of draft.failed){const item=ship[target.list]?.find(item=>item.id===target.id),name=item?target.list==='fits'?C.FITS[item.k]?.name:C.partLabel(item):'';W.push({lv:'bad',code:'placement-background-failed',text:(item?T(name)+' #'+item.id+'：':'')+T(C.placementFailureRecord?.(item)?.error||(item?.placement?.validationFailed?item?._placementFailureMessage:null)||'配置の計算で問題が見つかりました。位置や接続を修正してください。'),targets:[target]});}

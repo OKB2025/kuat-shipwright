@@ -24,7 +24,7 @@ test('the kinds of both spaces stand in one row, each once, and what each space 
   const {run} = stage(), cats = JSON.parse(run('JSON.stringify(dsCats())')); assert.deepEqual(cats.map(x => x[1]), ['weapon', 'structure', 'propulsion', 'power', 'support']); assert.equal(new Set(cats.map(x => x[1])).size, cats.length); assert.equal(run('designUI.space'), 'exterior', 'looking does not switch the space');
 });
 test('the arrows and the buttons move and turn through the same step as the edit window', () => {
-  const it = {id: 7, k: 'gen', c: [10, 2, 0], d: 30}, {c, run, log} = stage({ship: {parts: [it], fits: []}}); c.designUI.info = {source: c.ship, list: 'parts', id: 7};
+  const it = {id: 7, k: 'gen', c: [10, 2, 0], d: 30}, {c, st, run, log} = stage({ship: {parts: [it], fits: []}}); c.designUI.info = {source: c.ship, list: 'parts', id: 7}; st.sel = {list: 'parts', id: 7};
   run('dsMoveBy(0,5)'); run('dsTurnBy(15)'); assert.deepEqual(JSON.parse(JSON.stringify(log)), [['move', [5, 0, 0], 90], ['rotate', [0, 0, 0], 15]]); assert.equal(run('st.xf.ang'), 90, 'the edit window keeps its own step');
 });
 test('sizes: a structure has three, a reactor one, a hull none here', () => {
@@ -32,7 +32,7 @@ test('sizes: a structure has three, a reactor one, a hull none here', () => {
   assert.deepEqual(names({list: 'parts', it: {id: 1, k: 'struct', form: 'trap', s: [30, 20, 10], c: [0, 0, 0]}}), ['長さ', '幅', '高さ']); assert.deepEqual(names({list: 'parts', it: {id: 1, k: 'gen', d: 30, c: [0, 0, 0]}}), ['直径']); assert.deepEqual(names({list: 'parts', it: {id: 1, k: 'struct', form: 'hull', s: [30, 20, 10], c: [0, 0, 0]}}), []);
 });
 test('a structure is not carried off by the finger that turns the view', () => {
-  const it = {id: 7, k: 'struct', form: 'trap', s: [30, 20, 10], c: [10, 2, 0]}, gun = {id: 9, k: 'g', c: [0, 0, 0]}, {c, run} = stage({ship: {parts: [it], fits: [gun]}}); c.designUI.info = {source: c.ship, list: 'parts', id: 7}; assert.equal(run('dsDrags()'), false); c.designUI.info = {source: c.ship, list: 'fits', id: 9}; assert.equal(run('dsDrags()'), true);
+  const it = {id: 7, k: 'struct', form: 'trap', s: [30, 20, 10], c: [10, 2, 0]}, gun = {id: 9, k: 'g', c: [0, 0, 0]}, {c, st, run} = stage({ship: {parts: [it], fits: [gun]}}); c.designUI.info = {source: c.ship, list: 'parts', id: 7}; st.sel = {list: 'parts', id: 7}; assert.equal(run('dsDrags()'), false); c.designUI.info = {source: c.ship, list: 'fits', id: 9}; st.sel = {list: 'fits', id: 9}; assert.equal(run('dsDrags()'), true);
 });
 test('the shelf\'s sizes are set on the page\'s parts: a container is never found by a query on itself', () => {
   const own = css.slice(css.indexOf('the parts shelf (2026-12-28)')); assert.doesNotMatch(own, /ds-on(:is\([^)]*\)|\.[\w-]+)*\{--ds/); assert.match(own, /\.ds-on \.main\{--ds-h/);
@@ -44,4 +44,18 @@ test('every button of the old bars is behind a button of the new ones', () => {
 });
 test('the lesson puts a drive inside the ship before the nozzles, as the rules ask', () => {
   const i = app.indexOf("title:'艦尾にエンジンを付ける'"), step = app.slice(i, app.indexOf("tutPartStep({title:'ハイパードライブを積む'", i)); assert.match(step, /engineCore/); assert.ok(step.indexOf("st.part='engineCore'") < step.indexOf("chooseEquipment('internalTurbine')")); assert.match(step, /done:\(\)=>tutCount\(p=>p\.k==='engine'\)>=2/);
+});
+test('the editor follows what is selected: let go with it, over to a copy with it', () => {
+  const a = {id: 7, k: 'gen', c: [0, 0, 0], d: 9}, b = {...a, id: 8}, {c, st, run} = stage({ship: {parts: [a, b], fits: []}}); c.designUI.info = {source: c.ship, list: 'parts', id: 7}; st.sel = {list: 'parts', id: 7}; assert.equal(run('dsItem().it.id'), 7);
+  st.sel = {list: 'parts', id: 8}; assert.equal(run('dsItem()'), null); run('dsFollow()'); assert.equal(run('dsItem().it.id'), 8, 'the copy'); st.sel = null; run('dsFollow()'); assert.equal(c.designUI.info, null); assert.equal(run('dsItem()'), null);
+});
+test('the search looks through every kind, and the space on screen is left as it was', () => {
+  const rows = {weapon: [{type: 'fit', key: 'g', name: '砲', sub: ''}], power: [{type: 'part', key: 'gen', name: '反応炉', sub: ''}], structure: [], propulsion: [], support: []}, {c, run} = stage({globals: {designUICatalog: k => rows[k] || []}});
+  const got = JSON.parse(run("JSON.stringify(dsFound('反応'))")); assert.deepEqual(got.map(x => [x.key, x.at]), [['gen', ['interior', 'power']]]); assert.equal(c.designUI.space, 'exterior'); assert.equal(c.designUI.category, 'weapon');
+});
+test('a part\'s picture is drawn by the ship\'s own 3D view, which gets everything of its own back', () => {
+  const R = {gl: {isContextLost: () => false}, canvas: {width: 300, height: 200}, meshes: {hull: {}}, lines: {grid: 1}, points: {stars: 1}, off: [1, 2, 3], cam: {r: 900, th: 1}, districtSets: {a: 1}, dropped: [], upload(k) { this.meshes[k] = {}; }, drop(k) { this.dropped.push(k); delete this.meshes[k]; }, draw() { this.seen = Object.keys(this.meshes); return this.ok; }};
+  const g = {view: R, Gfx: {meshPreview: () => ({preview: {bounds: [0, 0, 0, 4, 2, 2]}})}, xfUnion: b => b[0]}, {c, run} = stage({globals: g}); c.C.hullLights = () => null; c.document.createElement = () => ({getContext: () => ({drawImage() {}}), toDataURL: () => 'data:x'}); run('dsThumbPart=()=>({parts:[{}],fits:[]})');
+  for (const ok of [true, false]) { R.ok = ok; assert.equal(run('dsThumbDraw({})'), ok ? 'data:x' : null, 'a failed drawing is not kept'); assert.deepEqual(R.seen, ['preview']); assert.deepEqual([Object.keys(R.meshes), R.off, R.cam.r, R.lines.grid, !!R.districtSets], [['hull'], [1, 2, 3], 900, 1, true]); }
+  assert.deepEqual(R.dropped, ['preview', 'preview']);
 });

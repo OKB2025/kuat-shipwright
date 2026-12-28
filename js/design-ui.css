@@ -505,7 +505,6 @@ html #trialHud.spectate .th-hitcam{left:var(--th-gl);right:auto;top:calc(var(--d
    Upright: the ship above, the shelf below it, one row of windows at the bottom. Wider than high: the shelf at the left, the windows at the bottom right. The 3D view takes what the shelf leaves, so nothing lies over
    the ship. The old bars stay in the page (the shelf presses them) but are not shown. */
 .ds-shelf,.ds-nav,.ds-facts,.ds-rail,.ds-hint,.ds-pop,.ds-menu{display:none}
-.ds-thumb-gl{position:fixed;left:-600px;top:0;width:150px;height:100px;pointer-events:none}
 /* (set on the page's parts, not on the body: the body is the container the queries below ask) */
 html body.designer-ui.ds-on .main{--ds-h:214px;--ds-nav:54px}
 html body.designer-ui.ds-on.ds-item .main{--ds-h:222px}
@@ -569,7 +568,7 @@ html body.designer-ui.ds-on.ds-quick .hudbottom{bottom:64px}
 html body.shot-mode :is(.ds-shelf,.ds-nav,.ds-facts,.ds-rail,.ds-hint,.ds-pop,.ds-gizmo,.ds-menu),html body.title-open :is(.ds-shelf,.ds-nav,.ds-pop){display:none!important}
 html body.shot-mode.designer-ui.ds-on .viewport{inset:0}
 /* Wider than high: the shelf stands at the left. */
-@container ks (min-width:701px) and (orientation:landscape){
+@container ks (min-width:560px) and (orientation:landscape){
  html body.designer-ui.ds-on:is(.ds-on,.ds-item) .main{--ds-w:clamp(226px,26cqw,336px);--ds-h:0px}
  html body.designer-ui.ds-on:is(.ds-fold,.ds-drawer) .main{--ds-w:0px}
  html body.designer-ui.ds-on .viewport{left:calc(var(--ds-w) + var(--sa-left));bottom:0}
@@ -588,6 +587,7 @@ html body.shot-mode.designer-ui.ds-on .viewport{inset:0}
  html body.designer-ui.ds-on .design-readouts{max-height:calc(100% - 124px)}html body.designer-ui.ds-on #designInfoWindow{left:8px;bottom:68px;max-height:calc(100% - 118px)}
  .ds-on .ds-facts{left:10px}
 }
+@container ks (min-width:560px) and (max-width:800px) and (orientation:landscape){.ds-on .ds-nav{grid-template-columns:repeat(5,54px);gap:4px}.ds-nav button{font-size:10px}html body.designer-ui.ds-on:is(.ds-on,.ds-item) .main{--ds-w:208px}html body.designer-ui.ds-on:is(.ds-fold,.ds-drawer) .main{--ds-w:0px}.ds-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container ks (orientation:landscape) and (max-height:460px){
  html body.designer-ui.ds-on .topbar :is(.ds-menu,#btnUndo,#btnRedo,#btnTrialQuick){height:38px;min-height:38px}html body.designer-ui.ds-on .topbar .ship-name{padding:4px 0}
  .ds-cats button{min-height:36px;padding:0 11px}.ds-top select,.ds-top .ds-b{min-height:36px;height:36px}.ds-tool{height:44px}.ds-body{gap:6px}.ds-seg button{min-height:32px}.ds-line input,.ds-line .ds-b{height:36px!important}

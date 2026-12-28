@@ -14568,6 +14568,20 @@ Object.assign(root.KS_EN.terms,{
  "直す": "Adjust",
  "艦をタップすると付きます": "Tap the ship to fit it",
  "音の入・切": "Sound On/Off",
- "押すと寸法と重さ": "Press for size and mass"
+ "押すと寸法と重さ": "Press for size and mass",
+ "回す": "Turn",
+ "消す": "Remove",
+ "部品の棚": "Parts Shelf",
+ "検索を閉じる": "Close Search",
+ "選択を終える": "End Selection",
+ "{0}を増やす": "Increase {0}",
+ "{0}を減らす": "Decrease {0}",
+ "{0}の位置（m）": "{0} position (m)",
+ "回す角度（度）を増やす": "Increase the angle to turn (°)",
+ "回す角度（度）を減らす": "Decrease the angle to turn (°)",
+ "ここで大きさを変えられない部品です。ほかの設定は「編集」にあります。": "This part's size cannot be changed here. Its other settings are under Edit.",
+ "前後の位置（m）": "Fore/aft position (m)",
+ "上下の位置（m）": "Height position (m)",
+ "左右の位置（m）": "Port/starboard position (m)"
  });
 })(typeof window!=='undefined'?window:globalThis);
