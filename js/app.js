@@ -13225,8 +13225,10 @@ function deathEnd(u,g,lost){
  const bend=g?.wreck?.bend,cuts=[0,...(u.p?.sectionCuts||[.2,.4,.6,.8]),1];let v=0,x=null;
  if(bend)for(const si of lost)bend.forEach((b,i)=>{const at=(i+.5)/bend.length;if(b>=END.slim&&b>v&&at>=cuts[si]&&at<=cuts[si+1]){v=b;x=at;}});
  if(x!=null)return {end:'snap',at:x};
- return {end:lost.length<=1&&!trialSys().noBody&&!(typeof trialBodyGone==='function'&&trialBodyGone())?'fall':'burst'};
+ // Over a planet, a hull with nothing left alight in it to go off (its power was gone before it broke), or with one section gone and no more, burns out and goes down. A reactor still running when the hull gives way takes it along.
+ return {end:(deathDark(u)||lost.length<=1)&&!trialSys().noBody&&!(typeof trialBodyGone==='function'&&trialBodyGone())?'fall':'burst'};
 }
+function deathDark(u){if(u.powerLossDisabled||u.out==='電源喪失')return true;let n=0;for(const [i,m]of(u.p?.modules||[]).entries())if(m.k==='reactor'){if(u.mods?.[i]>0)return false;n++;}return n>0;}
 // The fragments its fireball leaves (Gfx.chunkSteps), made as the plan of its break is: a little in every picture. null: not yet, or none.
 function fragPlan(g,ms=3){
  if(!g?._break||!Gfx.chunkSteps)return null;const q=g._frag||(g._frag={B:null,done:false,it:Gfx.chunkSteps(g,g._break)});if(q.done)return q.B;
