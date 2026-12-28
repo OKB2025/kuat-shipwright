@@ -281,6 +281,11 @@ body.title-open .design-readouts,body.shot-mode .design-readouts,body.trial-on .
 /* Flight controls retain native range input for mouse, touch and keyboard. */
 #trialHud .th-throttle-control{display:grid;grid-row:1;justify-items:center;gap:5px;font-size:10px;color:var(--hud-dim);min-width:68px}
 #trialHud [data-th-throttle]{appearance:auto;-webkit-appearance:slider-vertical;writing-mode:vertical-lr;direction:rtl;width:36px;height:min(120px,28cqh);min-height:72px;margin:0;padding:0;accent-color:var(--hud-on);touch-action:none;cursor:ns-resize;pointer-events:auto}
+/* 2026-12-28 (user「逆噴射の後退ができるようにして」): the lever's lower third is astern; the mark stands at 0 (the thumb, 16px, keeps inside the track). */
+#trialHud .th-lever{position:relative;display:inline-block;line-height:0}
+#trialHud .th-lever .zero{position:absolute;left:0;right:0;bottom:calc(8px + (100% - 16px)/3);height:0;border-top:1px solid var(--hud-dim);pointer-events:none}
+#trialHud .th-lever .zero::after{content:'0';position:absolute;right:-7px;top:-6px;font:normal 10px/12px system-ui,sans-serif;color:var(--hud-dim)}
+#trialHud .th-lever.astern [data-th-throttle]{accent-color:#ffb454}
 #trialHud .th-throttle-control .th-btn{font-size:10px;min-height:30px;padding:4px 6px}
 #trialHud .th-power-policy,#trialHud .th-jump-ready{font-size:11px;line-height:1.5;max-width:100%;overflow-wrap:anywhere}
 #trialHud .th-jumpbtn [data-jump-readiness]{display:block;font-size:10px;line-height:1.5;white-space:normal;margin-top:4px}
