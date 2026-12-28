@@ -7268,7 +7268,7 @@ function titleLast(meta) {
   return out.sort((a, b) => b.at - a.at)[0] || null;
 }
 function titleHomeRender(meta) {
-  const home = $('#titleHome'); if (!home) return; const top = (titleState.mode || 'top') === 'top' && !titleState.panel, last = titleLast(meta), again = !!(typeof voy === 'object' && (voy.draft || voy.custom || voy.setup && !voy.msn));
+  const home = $('#titleHome'); if (!home) return; const top = ['top', 'sandbox'].includes(titleState.mode || 'top') && !titleState.panel, last = titleLast(meta), again = !!(typeof voy === 'object' && (voy.draft || voy.custom || voy.setup && !voy.msn));
   document.body.classList.toggle('title-home', top); home.hidden = !top;
   const go = home.querySelector('[data-title-last]'), re = home.querySelector('[data-title-again]'); re.hidden = !again; go.hidden = !last; if (last) { go.dataset.titleLast = last.go; go.disabled = false; go.querySelector('small').textContent = `${last.text} · ${last.name}${last.at > 1 ? ' · ' + new Date(last.at).toLocaleString(I18N?.locale || 'ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : ''}`; }
 }
@@ -17292,7 +17292,8 @@ function voyQuickHTML(s, a, b, foe, word) {
 }
 // Why the fleet cannot sail as it stands, in a line.
 function voyWhyNot(s) {
- const ships = voySortieShips(s), n = voyFoeTgs(s).reduce((k, t) => k + t.ships.length, 0), t = voyShipsTotals(ships), cap = VOY_SCALES[s.scale], why = !ships.length ? '自軍の任務群がありません' : !n ? '敵の任務群がありません' : ships.length > VOY_SHIP_CAP ? `自軍が${VOY_SHIP_CAP}隻を超えています。任務群を外してください` : t.people > cap.people || t.supply > cap.supply ? '編成枠を超えています。詳しい条件で枠を広げるか、任務群を外してください' : '';
+ const ships = voySortieShips(s), n = voyFoeTgs(s).reduce((k, t) => k + t.ships.length, 0), t = voyShipsTotals(ships), cap = VOY_SCALES[s.scale], why = !ships.length ? '自軍の任務群がありません' : !n ? '敵の任務群がありません' : ships.length > VOY_SHIP_CAP ? `自軍が${VOY_SHIP_CAP}隻を超えています。任務群を外してください` : t.people > cap.people || t.supply > cap.supply ? '編成枠を超えています。詳しい条件で枠を広げるか、任務群を外してください' : '', left = new Set([...ships, ...voyFoeTgs(s).flatMap(x => x.ships)].filter(sh => voyProfileStale(voyShipDesign(sh))).map(sh => sh.key)).size;
+ if (!why && left && voy.pending.size) return `<p class="note" role="status">艦の性能を準備しています（あと${num(left)}種）。終わると出撃できます。</p>`;
  return why ? `<p class="note bad" role="status">${why}</p>` : '';
 }
 function voySortieHTML(s, ob) {
@@ -21604,7 +21605,7 @@ function voyUnitsOpen(kind) {
 function voyUnitsRender() {
  const el = $('#voyUnits'); if (!el) return; const keep = new Map([...el.querySelectorAll('[data-keep]')].map(x => [x.dataset.keep, [x.scrollTop, x.scrollLeft]])), at = document.activeElement?.closest?.('#voyUnits [data-fm]')?.dataset.fm;
  el.innerHTML = vfm.edit ? ({tg: fmTgHTML, air: fmAirHTML, ground: fmGroundHTML})[vfm.edit.u.kind](vfm.edit) : fmListHTML();
- for (const x of el.querySelectorAll('[data-keep]')) { const p = keep.get(x.dataset.keep); if (p) { x.scrollTop = p[0]; x.scrollLeft = p[1]; } } if (at) el.querySelector(`[data-fm="${CSS.escape(at)}"]`)?.focus({preventScroll: true});
+ for (const x of el.querySelectorAll('[data-keep]')) { const p = keep.get(x.dataset.keep); if (p) { x.scrollTop = p[0]; x.scrollLeft = p[1]; } } if (vfm.edit?.ship != null) { const box = el.querySelector('.fm-strip'), b = box?.querySelector('[aria-pressed=true]'); if (b) box.scrollLeft = C.clamp(box.scrollLeft, b.offsetLeft - box.offsetLeft + b.offsetWidth - box.clientWidth, b.offsetLeft - box.offsetLeft); } if (at) el.querySelector(`[data-fm="${CSS.escape(at)}"]`)?.focus({preventScroll: true});
 }
 function fmListHTML() {
  const k = vfm.kind, list = voyCadresOf(vfm.fac, k), u = list.find(x => x.id === vfm.sel[k]) || list.find(x => x.std) || list[0]; if (u) vfm.sel[k] = u.id;
@@ -21614,8 +21615,8 @@ function fmListHTML() {
 function fmDetailHTML(u) {
  let body = '', sub = cadreCount(u);
  if (u.kind === 'tg') { const by = new Map(); for (const sh of u.body.ships) { const k = sh.src || sh.key; if (!by.has(k)) by.set(k, {sh, n: 0, air: 0}); const q = by.get(k); q.n++; q.air += sh.air.reduce((a, x) => a + x.n, 0); }
-  sub = `${num(u.body.ships.length)}隻 · 乗員 ${num(Math.round(voyShipsTotals(u.body.ships).people))}名`; body = `<div class="fm-g2">${[...by.values()].map(q => fmRow(fmImg(cadreShipPic(q.sh)), cadreShipName(q.sh), q.air ? `航空 ${num(q.air)}機` : '', `<b>×${q.n}</b>`)).join('')}</div>`; }
- if (u.kind === 'air') body = `<div class="fm-g2">${u.body.map((q, i) => fmRow(fmImg(cadrePic(cadreCraftRef(q))), cadreCraftName(q), `第${i + 1}中隊`, `<b>${num(q.n)}機</b>`)).join('')}</div><p class="fm-mu">${fmFitsSaid(u)}</p>`;
+  sub = `${num(u.body.ships.length)}隻 · 乗員 ${num(Math.round(voyShipsTotals(u.body.ships).people))}名`; body = `<div class="fm-g2">${[...by.values()].map(q => fmRow(fmImg(cadreShipPic(q.sh)), cadreShipName(q.sh), `<strong>×${q.n}</strong>${q.air ? ` <span>航空 ${num(q.air)}機</span>` : ''}`)).join('')}</div>`; }
+ if (u.kind === 'air') body = `<div class="fm-g2">${u.body.map((q, i) => fmRow(fmImg(cadrePic(cadreCraftRef(q))), cadreCraftName(q), `<strong>${num(q.n)}機</strong> <span>第${i + 1}中隊</span>`)).join('')}</div><p class="fm-mu">${fmFitsSaid(u)}</p>`;
  if (u.kind === 'ground') { const veh = {}; for (const r of u.body) for (const [k, n] of Object.entries(R.regimentTotals(r).vehicles)) veh[k] = (veh[k] || 0) + n;
   body = `${Object.keys(veh).length ? `<div class="fm-pcs">${Object.entries(veh).map(([k, n]) => `<div class="fm-pc">${fmImg(cadrePic(cadreVehRef(k)))}<span>${cadreVehName(k)}<b>×${num(n)}</b></span></div>`).join('')}</div>` : ''}${u.body.flatMap(r => fmBattalions(r)).map(([n, said]) => fmRow('', esc(n), said, '', {c: 'txt'})).join('')}`; }
  const sure = vfm.sure === u.id, foot = vfm.use ? fmB('use:0', '自軍に入れる') + fmB('use:1', '敵に入れる') + fmB('use:x', 'やめる') : u.std ? fmB(u.kind === 'tg' ? 'use' : 'aboard', u.kind === 'tg' ? '艦隊戦で使う' : '艦に載せる') + fmB('copy', fmIc('copy', 18) + '写して改造', {main: true}) : fmB(u.kind === 'tg' ? 'use' : 'aboard', u.kind === 'tg' ? '艦隊戦で使う' : '艦に載せる') + fmB('copy', '写す', {c: 'sm'}) + fmB('del', sure ? '本当に消す' : '消す', {c: 'sm' + (sure ? ' bad' : '')}) + fmB('edit', '直す', {main: true});
@@ -21638,7 +21639,7 @@ function cadreNew(kind, f) { const n = voyCadreList().filter(u => u.kind === kin
 const fmStep = (act, n, label) => `<span class="fm-st">${fmB(act + ':-', '−', {label: label + 'を減らす'})}<b>${num(n)}</b>${fmB(act + ':+', '＋', {label: label + 'を増やす'})}</span>`;
 function fmAirHTML(e) {
  const air = e.u.body, i = Math.min(e.at, air.length - 1), f = e.u.faction, base = R.factionBase(f), rank = c => ['fighter', 'gunship', 'bomber', 'transport'].indexOf(c.role), pool = Object.entries(R.CRAFT).filter(([, c]) => c.example && [f, base, 'any'].includes(c.faction)).sort((a, b) => (a[1].faction === 'any') - (b[1].faction === 'any') || rank(a[1]) - rank(b[1])), own = voyEmbarkedSources().filter(r => ['fighter', 'shuttle'].includes(r.kind) && [f, base, 'any'].includes(r.faction));
- const row = (q, j) => j === i ? `<div class="fm-rw on">${fmImg(cadrePic(cadreCraftRef(q)))}<span class="n">${cadreCraftName(q)}<small>第${j + 1}中隊</small></span>${fmStep('n', q.n, '機数')}${fmB('sqdel', fmIc('x', 18), {label: 'この中隊を外す', c: 'ic'})}</div>` : fmRow(fmImg(cadrePic(cadreCraftRef(q))), cadreCraftName(q), `第${j + 1}中隊`, `<b>${num(q.n)}機</b>`, {act: 'sq:' + j});
+ const row = (q, j) => j === i ? `<div class="fm-rw on">${fmImg(cadrePic(cadreCraftRef(q)))}<span class="n">${cadreCraftName(q)}<small>第${j + 1}中隊</small></span>${fmStep('n', q.n, '機数')}${fmB('sqdel', fmIc('x', 18), {label: 'この中隊を外す', c: 'ic'})}</div>` : fmRow(fmImg(cadrePic(cadreCraftRef(q))), cadreCraftName(q), `<strong>${num(q.n)}機</strong> <span>第${j + 1}中隊</span>`, '', {act: 'sq:' + j});
  return `${fmEdHead(e)}<div class="fm-main ed air"><section class="fm-pan pool"><p class="fm-mu">押すと中隊が1つ増えます</p><div class="fm-scroll fm-grid" data-keep="craft">${own.map(r => `<button type="button" class="fm-pc" data-fm="own:${esc(r.source)}">${fmImg(fmIc('air', 26))}<span>${cadreOwnName(r.name)}</span></button>`).join('')}${pool.map(([k, c]) => `<button type="button" class="fm-pc" data-fm="add:${esc(k)}">${fmImg(cadrePic(c.example))}<span>${cadreCraftName({craft: k})}</span></button>`).join('')}</div></section>
  <div class="fm-col r"><div class="fm-sub"><b>${num(air.reduce((n, q) => n + q.n, 0))}機</b><small>${num(air.length)}個中隊</small></div><div class="fm-scroll fm-g2 sq" data-keep="sq">${air.map(row).join('') || '<p class="muted">中隊がありません。機体を押すと入ります。</p>'}</div><p class="fm-mu">${fmFitsSaid(e.u)}</p></div></div>`;
 }
@@ -21652,7 +21653,7 @@ function fmGroundHTML(e) {
 const fmMark = (t, unit = '') => `<b class="fm-ms ${t.in >= t.n ? 'ok' : 'bad'}">${fmIc(t.in >= t.n ? 'ok' : 'warn', 17)}${num(t.in)} / ${num(t.n)}${unit}</b>`;
 function fmTgHTML(e) {
  const ships = e.u.body.ships, sh = ships[e.ship], put = e.put && voyCadreGet(e.put), f = e.u.faction;
- const strip = `<div class="fm-strip" data-keep="strip" role="group" aria-label="任務群の艦">${ships.map((x, i) => { const t = put && voyCadreTry(x, put), l = put ? null : voyCadreLoad(x), bad = l && (l.air.in < l.air.n || l.men.in < l.men.n || l.veh.in < l.veh.n); return `<button type="button" data-fm="ship:${i}" aria-pressed="${i === e.ship}">${fmImg(cadreShipPic(x))}<small>${i ? '' : '<em>旗艦</em> '}${cadreShipName(x)}</small>${t ? fmMark(t) : bad ? `<u>${fmIc('warn', 15)}</u>` : ''}</button>`; }).join('')}${ships.length < TG_MAX ? fmB('pool', fmIc('plus') + '艦を足す', {on: e.ship == null && !put, c: 'addship'}) : ''}</div>`;
+ const strip = `<div class="fm-strip" data-keep="strip" role="group" aria-label="任務群の艦">${ships.map((x, i) => { const t = put && voyCadreTry(x, put), l = put ? null : voyCadreLoad(x), bad = l && (l.air.in < l.air.n || l.men.in < l.men.n || l.veh.in < l.veh.n); return `<button type="button" data-fm="ship:${i}" aria-pressed="${i === e.ship}">${fmImg(cadreShipPic(x))}<small>${cadreShipName(x)}${i ? '' : ' <em>旗艦</em>'}</small>${t ? fmMark(t) : bad ? `<u>${fmIc('warn', 15)}</u>` : ''}</button>`; }).join('')}${ships.length < TG_MAX ? fmB('pool', fmIc('plus') + '艦を足す', {on: e.ship == null && !put, c: 'addship'}) : ''}</div>`;
  let left, right;
  if (put) { left = `<section class="fm-pan"><div class="fm-sub"><b>${cadreNameHTML(put)}</b><small>${cadreCount(put)}</small></div><p class="fm-mu">載せる艦を上から選びます。数字は、その艦に入る数です。</p><div class="fm-ft">${fmB('putx', 'やめる')}</div></section>`; right = ''; }
  else if (!sh) {

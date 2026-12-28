@@ -33326,8 +33326,8 @@ function putShipCadre(sh, unit, {slot = 0, cut = false, fit = null} = {}) {
  const L = {slot: no, kind: k, id: unit.id, name: unit.name, from: cadreSig(k, unit.body), sig: cadreSig(k, rows), ...(cut ? {cut: true} : {})};
  sh.cadres = [...(sh.cadres || []).filter(x => x.slot !== no), L].sort((a, b) => a.slot - b.slot); return L;
 }
-// The ships of a task group unit for an order of battle: names stay with the ships that stay.
-function cadreShips(unit, {uid, name, old = []}) { return cadreCopy(unit.body.ships).map((sh, i) => { const o = old[i] && (old[i].src || old[i].key) === (sh.src || sh.key) ? old[i] : null; return {...sh, id: o?.id || uid(), ...(sh.customName ? {} : o ? {name: o.name, ...(o.customName ? {customName: true} : {})} : {name: name()})}; }); }
+// The ships of a task group unit for an order of battle: a ship of the same class that was there stays, with its name.
+function cadreShips(unit, {uid, name, old = []}) { const left = [...old], used = new Set(old.map(x => x.name)), fresh = () => { let n = name(); for (let i = 0; i < 40 && used.has(n); i++) n = name(); used.add(n); return n; }; return cadreCopy(unit.body.ships).map(sh => { const i = left.findIndex(x => (x.src || x.key) === (sh.src || sh.key)), o = i < 0 ? null : left.splice(i, 1)[0]; return {...sh, id: o?.id || uid(), ...(sh.customName ? {} : o ? {name: o.name, ...(o.customName ? {customName: true} : {})} : {name: fresh()})}; }); }
 function putCadreTg(t, unit, how) { t.ships = cadreShips(unit, {...how, old: t.ships}); if (!t.cadre || t.name === t.cadre.name) { t.name = unit.name; delete t.customName; } t.formation = unit.body.formation; if (unit.body.role) t.role = unit.body.role; else delete t.role; const s = cadreSig('tg', t); t.cadre = {id: unit.id, name: unit.name, from: s, sig: s}; return t; }
 // Every link of these ships. get(id) → unit or null. → {changed, freed}
 function syncShipCadres(ships, get, fit = null) {

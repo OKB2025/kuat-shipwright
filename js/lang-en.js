@@ -14821,6 +14821,7 @@ Object.assign(root.KS_EN.terms,{
  "この任務群を外す": "Leave this task group out",
  "任務群がありません。編成を足してください。": "No task groups. Add units.",
  "自軍の任務群がありません": "Your side has no task groups",
+ "艦の性能を準備しています（あと{0}種）。終わると出撃できます。": "Getting the ships' figures ready ({0} kinds left). You can sail when it is done.",
  "敵の任務群がありません": "The enemy has no task groups",
  "自軍が{0}隻を超えています。任務群を外してください": "More than {0} ships on your side. Leave a task group out",
  "編成枠を超えています。詳しい条件で枠を広げるか、任務群を外してください": "Over the fleet allowance. Widen it under More conditions, or leave a task group out",
