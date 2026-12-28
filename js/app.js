@@ -4897,6 +4897,7 @@ function attachControls(canvas) {
     canvas.setPointerCapture(e.pointerId);
     ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
     if (trial.on || shot.on) {   // trial flights and screenshots: drag only looks around, pinch only zooms
+      if (typeof trialMouseHeld === 'function' && trialMouseHeld(e)) { ptrs.delete(e.pointerId);return; }/* 2026-12-28 the mouse is the sight's */
       if (ptrs.size === 1) { start = {x: e.clientX, y: e.clientY, t: performance.now(), other: e.button > 0 && !!trial.spectate}; last = {x: e.clientX, y: e.clientY}; moved = false; mode = e.button && trial.spectate && trial.specCam === 'fleet' ? 'pan' : 'trialPending'; }
       else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = {d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2}; mode = 'pinch'; }
       return;
@@ -4919,6 +4920,7 @@ function attachControls(canvas) {
     }
   });
   canvas.addEventListener('pointermove', e => {
+    if (trial.on && typeof trialMouse === 'function' && trialMouse(e, 'move')) return;
     if(typeof shpHand==='function'&&!ptrs.size&&shpHand(e,'move'))return;
     if (!ptrs.has(e.pointerId)) { if (e.pointerType === 'mouse') onHover(e.clientX, e.clientY); return; }
     previewInput(true);
@@ -4939,7 +4941,8 @@ function attachControls(canvas) {
     if(mode === 'shape'){if(shp.drag)shp.drag.free=e.ctrlKey||e.metaKey;shpDragMove(e.clientX,e.clientY);last={x:e.clientX,y:e.clientY};return;}
     if(mode === 'item'){dragItemMove(e.clientX,e.clientY);last={x:e.clientX,y:e.clientY};return;}
     if ((mode === 'pending' || mode === 'trialPending') && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 7) { mode = 'rotate'; moved = true; clearHover(); }
-    if (mode === 'rotate') {
+    if (mode === 'rotate' && trial.on && !trial.spectate && !shot.on) trialLookBy(dx, dy);/* 2026-12-28 half as quick as over a design: this drag aims */
+    else if (mode === 'rotate') {
       view.cam.th += dx * 0.009; view.cam.ph = Math.max(0.0006, Math.min(Math.PI - 0.02, view.cam.ph - dy * 0.009)); requestDraw();
     } else if (mode === 'pan') { if (trial.on && trial.spectate && trial.specCam === 'fleet') deckPan(last.x, last.y, e.clientX, e.clientY); else pan(dx, dy); requestDraw(); moved = true; }
     last = {x: e.clientX, y: e.clientY};
@@ -4958,7 +4961,7 @@ function attachControls(canvas) {
     if (mode === 'pending' && ptrs.size === 0 && !moved && performance.now() - start.t < 900) onTap(e.clientX, e.clientY, start.add, e.pointerType);
     // v23 Shift + click (no drag) adds to or removes from the selection; Shift + drag still pans.
     if (mode === 'pan' && ptrs.size === 0 && start?.add && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 7 && performance.now() - start.t < 900) onTap(e.clientX, e.clientY, true);
-    if (mode === 'trialPending' && ptrs.size === 0 && !start.other && performance.now() - start.t < 600 && !shot.on) { if (voy.orders && voy.over3d && trial.rts) voy3DTap(e.clientX, e.clientY); else if (trial.spectate && trial.rts) deckTap(e.clientX, e.clientY); else trialCommand('fireTap'); }
+    if (mode === 'trialPending' && ptrs.size === 0 && !start.other && performance.now() - start.t < 600 && !shot.on) { if (voy.orders && voy.over3d && trial.rts) voy3DTap(e.clientX, e.clientY); else if (trial.spectate && trial.rts) deckTap(e.clientX, e.clientY); else trialSkyTap(e.clientX, e.clientY, e.pointerType); }
     if (ptrs.size === 0) { mode = null; pinch = null; if (e.pointerType !== 'mouse') clearHover(); }   // a touch preview (designUI.touchPreview) stays drawn by refreshOverlay
     else if (ptrs.size === 1) { const p = [...ptrs.values()][0]; last = {x: p.x, y: p.y}; mode = 'rotate'; moved = true; }
   };
@@ -10027,7 +10030,7 @@ async function shotSavePNG(){
  }catch(e){console.error('Screenshot export failed',e);shot.status='画像を保存できませんでした。画質を下げて再試行してください。';toast(shot.status);}
  finally{shot.busy=false;if(shot.on){shotBarRender();shotWake();}requestDraw();}
 }
-function trialPause(on){trial.paused=on==null?!trial.paused:!!on;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;trial.last=0;shotBarRender();if(!shot.on)toast(trial.paused?'一時停止（K で再開）':'再開');}
+function trialPause(on){trial.paused=on==null?!trial.paused:!!on;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;trial.last=0;shotBarRender();if(!shot.on)toast(trial.paused?'一時停止（もう一度押すと再開）':'再開');}
 function bindShot(){
  $('#btnShot')?.addEventListener('click',()=>shotSet(!shot.on));
  $('#shotBar')?.addEventListener('click',e=>{const b=e.target.closest('[data-shot]');if(!b)return;e.preventDefault();if(b.dataset.shot==='pause')trialPause();else if(b.dataset.shot==='foil')trialCommand('foil');else if(b.dataset.shot==='save')shotSavePNG();else shotSet(false);shotWake();});
@@ -10042,7 +10045,7 @@ function bindShot(){
 
 const TRIAL_TELEGRAPH=[['後進 25%',-.25],['出力0%',0],['25%',.25],['50%',.5],['75%',.75],['100%',1]];
 const TRIAL_RUDDER=['取舵一杯','取舵','舵中央','面舵','面舵一杯'],TRIAL_STEER=['左いっぱい','左','直進','右','右いっぱい'];/* #181 a vehicle's */
-const trialRudderText=()=>(trial.ground?TRIAL_STEER:TRIAL_RUDDER)[Math.round(trial.rudder||0)+2];/* a wheel turned by hand stands between them */
+const trialRudderText=()=>(trial.ground?TRIAL_STEER:TRIAL_RUDDER)[Math.round(Number.isFinite(trial.helm)?trial.helm*2:trial.rudder||0)+2];/* a wheel or a stick turned by hand stands between them */
 // The orbit centre floats above the ship and the default view is nearly level,
 // so the reticle (screen centre) looks at the horizon with the ship below it.
 const TRIAL_CAM_PH=1.54,TRIAL_CAM_LIFT=.2;
@@ -10256,7 +10259,7 @@ function trialCruiseHTML(u){
 function trialReset(){
  const flown=trial.fly?trialFlyRestore():false;if(flown)setTimeout(()=>{if(trial.on)trialHudRemount();},0);
  trial.sky=null;trial.skyNow=undefined;trial.skySide=0;trial.skyIn=false;trial.skyHits=null;trial.resetGen=(trial.resetGen||0)+1;trial.planetBlast=null;trial.planetGone=null;
- if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{controlBrake:false,controlSpeed:null,recoilAt:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,drive:null,pedal:null,pad:null,level:false,t:0,last:0,scrapeT:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],dying:[],puffs:[],shocks:[],blasts:[],booms:[],wounds:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null,air0:0,low:false,fell:0,land:null,chart:null,ruins:null,cityThru:null,field:trial.ground?{u:pose.P[0],v:pose.P[2],r:trialFieldR()}:null});if(typeof wreckSweep==='function')wreckSweep();if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
+ if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{controlBrake:false,controlSpeed:null,recoilAt:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,helm:null,course:null,banked:false,rollStick:false,zoom:false,zoomK:0,freeLook:null,watch:null,targetSeen:null,askedAt:null,skyTap:null,drive:null,pedal:null,pad:null,level:false,t:0,last:0,scrapeT:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],dying:[],puffs:[],shocks:[],blasts:[],booms:[],wounds:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null,air0:0,low:false,fell:0,land:null,chart:null,ruins:null,cityThru:null,field:trial.ground?{u:pose.P[0],v:pose.P[2],r:trialFieldR()}:null});if(typeof wreckSweep==='function')wreckSweep();if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
  trial.rec={top:0,accel:null,run:null,turn:null,turnSpeed:0};trial.gun={shots:0,hits:0,kills:0,missiles:0};for(const l of trial.launchers){l.reload=0;l.queue=0;l.next=0;if(l.ammo0!=null)l.ammo=l.ammo0;}
  // The charging banks start full; their size is one volley per gun (more where a gun stores extra salvos).
  const bank=trial.p.wCap||trial.turrets.reduce((n,t)=>n+t.power*t.cycle*t.charge/TT_J,0);trial.energy={E:bank,cap:bank};trial.engF=0;trial.thrustWant=0;trial.mainThrustShare=0;trial.steeringWant=0;trial.turnUse=0;trial.power=null;trial.propulsion=null;
@@ -10747,7 +10750,7 @@ async function trialStart(opts={}){
  requestAnimationFrame(()=>{requestDraw();});loadHideSoon();
 }
 function trialStop(){
- if(!trial.on)return;if(trial.battle?.me)delete trial.battle.me.trackId;/* regression review 2026-12-04 */if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.sky=null;trial.skyNow=undefined;trial.hitcam=null;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;if(typeof trialWeaponSwitchBack==='function')trialWeaponSwitchBack();trial.rig=trial.walk=trial.weapon=trial.weaponSets=trial.weaponSwitch=null;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};
+ if(!trial.on)return;if(trial.battle?.me)delete trial.battle.me.trackId;/* regression review 2026-12-04 */if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.sky=null;trial.skyNow=undefined;trial.hitcam=null;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;if(typeof trialWeaponSwitchBack==='function')trialWeaponSwitchBack();trial.rig=trial.walk=trial.weapon=trial.weaponSets=trial.weaponSwitch=null;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};trial.helm=trial.course=trial.watch=trial.freeLook=trial.targetSeen=null;trial.zoom=false;trial.zoomK=0;if(document.pointerLockElement)document.exitPointerLock?.();
  document.body.classList.remove('trial-on');const hud=$('#trialHud');hud.hidden=true;hud.innerHTML='';hud.classList.remove('spectate');if(view)view.renderScale=1;
  if(view){if(trial.designCamera){view.cam=trial.designCamera.cam;view.off=trial.designCamera.off;}delete view.cam.frame;delete view.cam.far;delete view.cam.near;}
  trial.modelSeq=(trial.modelSeq||0)+1;try{YardEngineClient.post({type:'trialEnd'});}catch(e){}
@@ -10755,9 +10758,9 @@ function trialStop(){
  Object.assign(trial,{air0:0,low:false,land:null,landFold:null,yardWas:null,landUV:null,chart:null,ruins:null,cityThru:null,field:null});if(view)view.dropWorld?.();/* 2026-12-25 the ground, its city and their buffers go with the flight */
  if(view)view.setPuffs?.('trialPuffs',[]);
  if(typeof wreckForget==='function')wreckForget();
- if(view){view.setShocks?.('trialShocks',[]);view.setShocks?.('trialFlashes',[]);}
+ if(view){view.setScrap?.([]);view.setShocks?.('trialShocks',[]);view.setShocks?.('trialFlashes',[]);}
  trial.shocksOn=trial.wreckWarm=false;trial.hitQuota=null;trial.puffCut=1;
- trial.fly=null;trial.wing=null;trial.deck=null;trial.asset=null;trial.turrets=[];trial.launchers=[];trial.bolts=[];trial.standing=null;trial.hatchBeams=null;trial.missiles=[];trial.fx=[];trial.wrecks=[];trial.dying=[];trial.puffs=[];trial.shocks=[];trial.blasts=[];trial.booms=[];trial.wounds=[];trial.vbolts=[];trial.targets=[];trial.battle=null;trial.jump=null;trial.navigation=null;trial.cine=null;trial.pat=null;
+ trial.fly=null;trial.wing=null;trial.deck=null;trial.asset=null;trial.turrets=[];trial.launchers=[];trial.bolts=[];trial.standing=null;trial.hatchBeams=null;trial.missiles=[];trial.fx=[];trial.wrecks=[];trial.dying=[];trial.puffs=[];trial.shocks=[];trial.blasts=[];trial.scraps=[];trial.booms=[];trial.wounds=[];trial.vbolts=[];trial.targets=[];trial.battle=null;trial.jump=null;trial.navigation=null;trial.cine=null;trial.pat=null;
  const back=trial.returnTo,wasRts=!!trial.rts;trial.spectate=false;trial.returnTo=null;trial.battlePlan=null;trial.rts=null;trial.mode='trial';if(trial.beforeGround)Object.assign(trial,trial.beforeGround);trial.ground=trial.still=trial.grounded=false;trial.beforeGround=null;/* #181 */trial.foeCraft=[];trial.ownCraft=[];trial.foeMissiles=[];trial.cbolts=[];trial.craftGhosts=[];trial.cord=[];fleetPrune();renderPanel();renderSpecTargets();syncHud();requestDraw();if(back==='tactical')fleetSetMode('tactical');if(back==='voyage'||wasRts)voyPilotEnd();else if(back==='title'){if(msp)msPatrolDone(msp);else showTitle('missions');}
 }
 function trialAttitude(){
@@ -10859,7 +10862,8 @@ function trialStep(dt){
  if(Math.abs(stick.x)>.05||Math.abs(stick.y)>.05)trial.level=false;
  // A craft's stick is shaped (gentle near the centre) so its fast rates still allow fine aim.
  const sh=v=>cr?v*(.35+.65*v*v):v,tau=trialRateBase(p,cr).tau,lg=Math.min(cr?3:.9,.9/tau);/* 2026-12-26 no quicker than the ship can stop at the level */
- const want=blocked?[0,0,0]:[sh(stick.x)*max[0],trial.rudder/2*max[1],sh(stick.y)*max[2]];
+ const turns=cr&&!trial.ground&&typeof trialBankTurn==='function',want=blocked?[0,0,0]:[sh(turns?trial.keyStick.x:stick.x)*max[0],(typeof trialHelm==='function'?trialHelm():trial.rudder/2)*max[1],sh(stick.y)*max[2]];
+ if(turns&&!blocked)trialBankTurn(want,a,max,sh(trialTurnInput()),lg);if(trial.course&&!blocked)trialCourseStep(want,a,max,lg,tv.dot(trial.V,a.f)/Math.max(1,tv.len(trial.P)));/* 2026-12-28 */
  if(trial.level&&!blocked){const sink=tv.dot(trial.V,a.f)/Math.max(1,tv.len(trial.P));/* 2026-12-26 the horizon turns away under a ship that runs on (its way ahead over the distance to the centre, rad/s): the level is held against it, or near its top speed the ship hung a quarter of a degree high and the levelling never came to its end */want[0]=C.clamp(-a.bank*lg,-max[0],max[0]);want[2]=C.clamp(-a.pitch*lg-sink,-max[2]||-.01,max[2]||.01);if(Math.abs(a.bank)<.003&&Math.abs(a.pitch)<.003&&Math.abs(trial.w[0])<.003&&Math.abs(trial.w[2]+sink)<.003){trial.level=false;trial.w[0]=trial.w[2]=0;}}
  // 2026-12-26 (user「回転したらそのままではなく逆方向の力をかけて慣性でそのまま回らないように(FBY的な)」): the turn is flown by wire. The controls order a rate; the thrusters work with their full force (from rest to the full rate in
  // tau) until the ship has it, against the turn too as soon as the controls are let go, and ease off only within `near` of the full rate ★. Their force was asked for in the measure of what was still missing, and the rate then closed in
@@ -10898,7 +10902,7 @@ trial.thrust=trialMainOutput(unit);trial.engF=trial.thrust;
  const d=trial.dust,H=d.H,mv=tv.scale(trial.V,dt);for(let i=0;i<d.pos.length;i+=3)for(let j=0;j<3;j++){let x=d.pos[i+j]-mv[j];if(x>H)x-=2*H*Math.ceil((x-H)/(2*H));else if(x<-H)x+=2*H*Math.ceil((-H-x)/(2*H));d.pos[i+j]=x;}
  const r=trial.rec,vmax=trial.controlSpeed>0?trial.controlSpeed:p.maxSpeed;/* 2026-12-23 #184: in normal travel full speed is what the ship is held to there (it was the battle's, a fifteenth of it) */r.top=Math.max(r.top,trial.vf);
  const cruise=!!unit&&C.cruising(unit);if(trialThrottleCommand()>=.999&&!r.run&&trial.vf<.02*vmax)r.run={t0:trial.t,cruise};if(r.run&&(trialThrottleCommand()<.999||r.run.cruise!==cruise/* 2026-12-23 the holding force came on or off: another full speed */))r.run=null;if(r.run&&trial.vf>=.98*vmax){r.accel=trial.t-r.run.t0;r.run=null;}
- if(Math.abs(trial.rudder)===2&&Math.abs(trial.vf)>.05*vmax&&Math.abs(Math.abs(trial.w[1])-max[1])<.03*max[1]){r.turn=2*Math.abs(trial.vf)/Math.abs(trial.w[1]);r.turnSpeed=trial.vf;}
+ if(Math.abs(typeof trialHelm==='function'?trialHelm():trial.rudder/2)>.99&&Math.abs(trial.vf)>.05*vmax&&Math.abs(Math.abs(trial.w[1])-max[1])<.03*max[1]){r.turn=2*Math.abs(trial.vf)/Math.abs(trial.w[1]);r.turnSpeed=trial.vf;}
 }
 // ---- gunnery ----
 function authoredTurretPose(g,yaw=0,elevation=0,X=null){
@@ -10922,7 +10926,7 @@ const trialLimits=t=>t.trenchAggregate&&!t.pilot?{yaw:(C.TRENCH_BATTERY_ARC?.yaw
 // The guns still fire where the player aims; bolts and missiles still strike it (trial.targets keeps it).
 function trialUnseenFoe(t){const B=trial.battle,u=t?.unit;return !!(B?.rts&&t.ship&&u&&!t.ally&&!voy3DSeen(u));}
 function trialAim(){
- if(!view)return null;const eye=view.eye(),dir=tv.norm(tv.sub(view.cam.target,eye));let dist=Math.max(TRIAL_GUN.aim,trial.p.len*1.5),lock=null,best=Infinity;
+ if(!view)return null;const {eye,dir}=typeof trialSight==='function'?trialSight():{eye:view.eye(),dir:tv.norm(tv.sub(view.cam.target,view.eye()))};let dist=Math.max(TRIAL_GUN.aim,trial.p.len*1.5),lock=null,best=Infinity;
  for(const t of trial.targets){if(!t.alive||t.ally||trialUnseenFoe(t))continue;const v=tv.sub(tv.sub(t.pos,trial.P),eye),d=tv.len(v),ang=Math.acos(C.clamp(tv.dot(v,dir)/d,-1,1)),cone=Math.atan((t.radius||trial.asset.geometry.targetRadius*1.6)/d)+.006;if(ang<cone&&ang<best){best=ang;lock=t;dist=d;}}
  // A manually aimed ship can track hostile craft and missiles too. The guns
  // still require the trigger and their own range, traverse and energy budget.
@@ -11400,32 +11404,6 @@ function trialSolidBars(solid,glow,beams=[],standing=null){
  for(const e of glow){const c=tv.sub(e.pos,P),E=tv.sub(c,eye),p=tv.add(c,E,-.2*e.size/Math.max(1,tv.len(E)))/* a little toward the eye: the edge of the barrel does not cut into it */,k=Math.min(1,e.life/e.max*1.4);bars.push({a:p,b:p,ra:e.size*.5,rb:e.size*.5,ka:k,kb:k,col:e.col});}
  view.setBars?.('trialBars',bars);
 }
-// The turret status runs along the bottom edge between the throttle pad and the
-// fire buttons. When it is too long for that band it switches to short labels,
-// then wraps onto two lines; only where no band is wide enough (a phone held
-// upright) does it go above the pad, and never into the middle of the screen,
-// where it would cover the reticle: then it moves under the top bar instead.
-let trialGunsLaidAt=0;
-function trialGunsLayout(hud,gn,force){
- const now=performance.now();if(!force&&now-trialGunsLaidAt<400)return;trialGunsLaidAt=now;
- // Measure translated labels before the observer's asynchronous update.
- window.KSI18n?.localize(hud);
- const hr=hud.getBoundingClientRect(),box=s=>{const e=hud.querySelector(s);if(!e||e.hidden)return null;const r=e.getBoundingClientRect();return r.width?r:null;};
- // 2026-11-13 layout (user request): helm column at the left edge (throttle, gauges, rudder below), stick and
- // fire buttons at the right, menu buttons at the top right, the fire-control status small along the bottom edge.
- const left=box('.th-left'),right=[box('.th-fire'),box('.th-fire2'),box('.th-msl'),box('.th-sw'),box('.th-swmode')].filter(Boolean),keys=box('.th-keys'),top=box('.th-top'),actions=box('.th-actions'),stick=box('.th-stick')||box('.th-pedals'),handle=box('.th-handle')/* 2026-12-26 a vehicle's wheel, at the lower left */;if(!hr.width)return;
- // Own-ship damage reports sit on the right, between the menu buttons and the stick.
- const self=hud.querySelector('.th-self');if(self&&!self.hidden&&!trial.spectate){const y=(actions?actions.bottom:top?top.bottom:hr.top+60)+6,limit=stick?stick.top-8:hr.top+hr.height/2;Object.assign(self.style,{top:(y-hr.top)+'px',transform:'none',maxHeight:Math.max(48,limit-y)+'px'});}
- const edge=parseFloat(getComputedStyle(hud).getPropertyValue('--th-gb'))||8,band=36,
-  lo=(handle?handle.right:left&&left.bottom>hr.bottom-edge-band?left.right:hr.left)+10,hi=(right.length?Math.min(...right.map(r=>r.left)):hr.right)-10,gap=Math.max(0,hi-lo);
- const fit=(compact,wrap)=>{gn.classList.toggle('compact',compact);Object.assign(gn.style,{width:wrap?Math.floor(wrap)+'px':'auto',maxWidth:'none',whiteSpace:wrap?'normal':'nowrap',flexWrap:wrap?'wrap':'nowrap'});return {w:gn.offsetWidth,h:gn.offsetHeight};};
- // On an upright phone the wheel and the buttons fill the bottom: the status goes over the wheel.
- if(handle&&gap<170){const w=(stick?stick.left:hr.right)-hr.left-20;let m=fit(true,0);if(m.w>w)m=fit(true,w);Object.assign(gn.style,{top:'auto',left:(10+m.w/2).toFixed(0)+'px',bottom:(hr.bottom-Math.min(handle.top,box('.th-mslaim')?.top??Infinity)+6).toFixed(0)+'px'});return;}
- let m=fit(true,0);if(m.w>gap)m=fit(true,Math.max(160,gap));
- const x=C.clamp(hr.left+hr.width/2,lo+m.w/2,Math.max(lo+m.w/2,hi-m.w/2));let bottom=edge;
- if(keys&&keys.left<x+m.w/2&&keys.right>x-m.w/2)bottom=hr.bottom-keys.top+6;
- Object.assign(gn.style,{top:'auto',left:(x-hr.left).toFixed(0)+'px',bottom:bottom.toFixed(0)+'px'});
-}
 // v21.3 The views of a flight: 追従 (the chase camera turns with the ship),
 // 操縦席／艦橋 (from the cockpit of a craft or the bridge of a ship) and 水平
 // (the chase camera keeps to the local horizon).
@@ -11457,14 +11435,14 @@ function trialCamera(dt){
  // While coasting out of the system and in the tunnel the camera keeps the frame it had.
  // The cockpit is fixed to the airframe; the chase camera stays close behind a craft's quick turns.
  if(!trial.camF||eye)trial.camF=[...F];else if(trialFast()||trial.jump?.phase==='tunnel'||(trial.spectate&&(trial.specCam==='free'||trial.specCam==='fleet'))){}else{const k=1-Math.exp(-dt*(trial.craft&&trial.camMode==='ship'?12:4)),x=tv.add(trialCol(trial.camF,0),tv.add(trialCol(F,0),trialCol(trial.camF,0),-1),k),y=tv.add(trialCol(trial.camF,1),tv.add(trialCol(F,1),trialCol(trial.camF,1),-1),k);trial.camF=trialFrame(x,y);}
- const c=view.cam;c.frame=trial.camF;c.ortho=false;
+ const c=view.cam;c.frame=trial.camF;c.ortho=false;if(typeof trialViewStep==='function'&&!trial.spectate)trialViewStep(c,dt);
  // Joining a battle: the view turns once toward the nearest enemy.
  if(trial.lookAt){const t=trial.lookAt;trial.lookAt=null;const d=tv.norm(tv.sub(spaceWorld(t),trial.P)),loc=trialApplyT(trial.camF,d);c.ph=Math.acos(C.clamp(-loc[1],-1,1));c.th=Math.atan2(-loc[2],-loc[0]);}
  if(typeof camp!=='undefined'&&camp.fly){campCamera(c,dt);return;}/* PLAN-019 the shuttle's window */
  // From the cockpit the eye stays put and a drag turns the head: the orbit centre is put ahead of the eye.
  if(eye){c.r=TRIAL_EYE_R;c.ph=C.clamp(c.ph,.12,2.9);c.near=eye.near;c.far=Math.max(90000,trial.p.len*30);const s=Math.sin(c.ph);c.target=tv.sub(eye.pos,trialApply(trial.camF,[c.r*s*Math.cos(c.th),c.r*Math.cos(c.ph),c.r*s*Math.sin(c.th)]));return;}
  if(c.near){delete c.near;if(c.r===TRIAL_EYE_R&&trial.chaseR)c.r=trial.chaseR;}
- c.r=trialCamRange(c.r);c.ph=C.clamp(c.ph,.12,2.9);c.far=Math.max(90000,trial.p.len*30);const up=trialCol(trial.camF,1);c.target=tv.scale(up,c.r*TRIAL_CAM_LIFT);if(trial.walk)c.target=tv.add(c.target,trial.walk.calm);
+ c.r=trialCamRange(c.r);c.ph=C.clamp(c.ph,.12,2.9);c.far=Math.max(90000,trial.p.len*30);const up=trialCol(trial.camF,1);c.target=tv.scale(up,c.r*TRIAL_CAM_LIFT);if(trial.walk)c.target=tv.add(c.target,trial.walk.calm);if(typeof trialZoomNear==='function')trialZoomNear(c);
  if(trial.ground||trial.low){const e=tv.add(trial.P,view.eye()),v=tv.norm(e),low=trialSys().planet.radius+(typeof trialLandAt==='function'?trialLandAt(e):0)+C.clamp(trial.p.len*.05,.5,5)-tv.len(e);if(low>0)c.target=tv.add(c.target,v,low);}/* #181 the eye stays above the ground: the view is raised, not turned */
  if(typeof trialYardEye==='function')trialYardEye(c);
  if(typeof trialPortEye==='function')trialPortEye(c);
@@ -11502,14 +11480,14 @@ function trialLoop(now){
  if(dt>0){escortsStep(dt);trialSpaceHoldEscorts()/* X-6 */;trialGroundHoldEscorts();if(trial.spectate)voySpectateStep(dt);else if(!tunnel){if(trialCoasting())trialSublight(dt);else if(ph==='exit'||ph==='brake'){}else{const n=dt>.025?2:1;for(let i=0;i<n;i++)trialStep(dt/n);}trialSwSyncFrame();if(trial.rts)voyPilotStep(dt);else if(trial.battle)spaceStep(dt);}if(!tunnel){spaceBolts(dt);if(typeof rockSeenStep==='function')rockSeenStep(dt);trialFxStep(dt);trialWrecksStep(dt);trialSwSoloStep(dt);}}
  if(dt>0&&typeof trialRuinsStep==='function'&&trial.ruins)trialRuinsStep(dt);
   if(dt>0&&typeof deathStep==='function'){deathStep(dt);trialPuffStep(dt);}
- if(dt>0&&typeof fxGreatStep==='function'){fxGreatStep(dt);fxHitStep(dt);fxWoundsQ(dt);wreckReady();}
+ if(dt>0&&typeof fxGreatStep==='function'){fxGreatStep(dt);fxHitStep(dt);fxWoundsQ(dt);hurtStep(dt);wreckReady();}
  if(trial.battle&&!tunnel){spaceAttStep(dt);spaceDeaths();trialSwBeamCheck();}
  trialJumpStep(dt);tunnel=trial.jump?.phase==='tunnel';ph=trial.jump?.phase;
  if(trial.pat)patrolStep(dt,tunnel);
  trial.flash=Math.max(0,(trial.flash||0)-dt*2.2);trial.hitFlash=Math.max(0,(trial.hitFlash||0)-dt*1.6);
  trialPoseFoilMounts();
  const d=trial.dust;view.setPoints('trialDust',d.pos,d.col,d.size);trialRenderSets();
- const me=trial.battle?.me,unit={key:trial.asset.key,burns:me?hullBurns(me):null,...(trial.rig?{id:'me',links:trialRigLinks()}:{}),foils:trialFoilDeployments(),pos:[0,0,0],yaw:0,rot:trial.R,glow:trialMainOutput(),hatchOpen:me?.hatchOpen||0,hatchOpenById:me?.hatchOpenById,hatchLegacy:me?.hatchLegacy,districtsLeft:typeof districtsLeftOf==='function'?districtsLeftOf(me):null,...(typeof trialLandDoors==='function'?trialLandDoors(me):null)/* 2026-12-27 its ramps on the ground */,dead:!!me?.dead,noInner:trial.camMode==='cockpit'&&!!trialCockpitEye(),
+ const me=trial.battle?.me,unit={key:trial.asset.key,burns:me?hullBurns(me):null,char:me?hurtChar(me):0,...(trial.rig?{id:'me',links:trialRigLinks()}:{}),foils:trialFoilDeployments(),pos:[0,0,0],yaw:0,rot:trial.R,glow:trialMainOutput(),hatchOpen:me?.hatchOpen||0,hatchOpenById:me?.hatchOpenById,hatchLegacy:me?.hatchLegacy,districtsLeft:typeof districtsLeftOf==='function'?districtsLeftOf(me):null,...(typeof trialLandDoors==='function'?trialLandDoors(me):null)/* 2026-12-27 its ramps on the ground */,dead:!!me?.dead,noInner:trial.camMode==='cockpit'&&!!trialCockpitEye(),
   turrets:trial.turrets.flatMap(trialTurretDrawParts),targets:trial.targets.filter(t=>t.alive&&!t.ship).map(t=>({pos:tv.sub(t.pos,trial.P),rot:t.rot}))};
  // The stars stretch around the direction of travel; the tunnel covers them.
  const j=trial.jump,dir=j?.dir||trialCol(trial.R,0),hk=trialTunnelK(j);
@@ -11517,7 +11495,7 @@ function trialLoop(now){
  if(view.draw({motion:trialMotion(dt),fleet:trial.spectate?spaceDrawUnits():[unit,...escortsDraw(),...spaceDrawUnits(),...patrolDraw()],mode:'trial',lod:!!trial.battle||!!trial.pat?.port,blast:(typeof fxBlastLight==='function'?fxBlastLight():null)||(typeof trialSkyLight==='function'?trialSkyLight():null),planet:hk>=1||trialSys().noBody?null:trialPlanet(),bodies:hk>=1?null:trialSceneBodies(),skyShield:hk>=1||typeof trialSkyView!=='function'?null:trialSkyView(),rocks:hk>=1||typeof rockView!=='function'?null:rockView()/* 2026-12-27 */,hyper,sky,noDust:trialFast()||tunnel||!!trial.ground||trial.air0>.01,ground:trial.landUV?trialPlaceView():trial.ground?{P:trial.P,R:trialSys().planet.radius,sun:trialSys().sun,clear:trial.field,ruins:trial.ruins,now:trial.t}:hk>=1||typeof trialAirView!=='function'?null:trialAirView()/* #181; 2026-12-25 */})!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
  trialAdaptScale(real);if(dt>0)shotTick(now);
  const hud=$('#trialHud'),fl=hud?.querySelector('[data-th="flash"]'),hf=hud?.querySelector('[data-th="hit"]');if(fl)fl.style.opacity=trial.flash.toFixed(3);if(hf)hf.style.opacity=(trial.hitFlash*.8).toFixed(3);
- trialMarkers();try{voy3DOrderLayer();}catch(e){console.error(e);}/* the guides are not the renderer: their failure does not stop the view */trialCockpitHud();if(trial.battle)hitcamStep(now);
+ trialMarkers();try{voy3DOrderLayer();}catch(e){console.error(e);}/* the guides are not the renderer: their failure does not stop the view */trialCockpitHud();trialWayHud();if(trial.battle)hitcamStep(now);
  if(now-trial.hud>120){trial.hud=now;if(trial.spectate)voySpectateHudUpdate();else trialHudUpdate();}
  if(trial.pat&&trial.hud===now)patrolHud();
 }
@@ -11714,7 +11692,7 @@ function trialJumpReadinessText(r=trialJumpReadiness()){const j=trial.jump;if(j&
 function trialFlightReadouts(hud){
  const unit=trialSystemsUnit(),heat=C.heatStatus(unit),el=hud.querySelector('[data-th="heat"]');if(el){const ok=heat&&Number.isFinite(heat.qJ)&&heat.capacityJ>0,frac=ok?C.clamp(heat.qJ/heat.capacityJ,0,1):0,text=ok?`蓄熱 ${Math.round(frac*100)}%`:'蓄熱 —',full=storedHeatText(heat);if(sourceText(el)!==text)el.textContent=text;el.dataset.heatJ=String(heat?.qJ??'');el.dataset.capacityJ=String(heat?.capacityJ??'');
   // The gauge beside the reactor-load meter: the bar is the stored heat's share of the ship's capacity, the full figures are its title.
-  const g=hud.querySelector('[data-th-heat]'),bar=hud.querySelector('[data-th="heatbar"]');if(g){g.title=full;g.setAttribute('aria-valuenow',String(Math.round(frac*100)));g.dataset.level=!ok?'none':frac>=.9?'ng':frac>=.7?'wait':'ok';}if(bar)bar.style.height=(frac*100).toFixed(1)+'%';}
+  const g=hud.querySelector('[data-th-heat]'),bar=hud.querySelector('[data-th="heatbar"]');if(g){g.title=full;g.setAttribute('aria-valuenow',String(Math.round(frac*100)));g.dataset.level=!ok?'none':frac>=.9?'ng':frac>=.7?'wait':'ok';}if(bar)bar.style.setProperty('--k',(frac*100).toFixed(1)+'%');}
  {const b=hud.querySelector('[data-th="skygate"]'),g=b&&trialGateOf();if(b){b.hidden=!g;if(g){const t=trialGateText(g);if(sourceText(b)!==t)b.textContent=t;b.setAttribute('aria-pressed',String(g.open>=1));}}}
  const pd=hud.querySelector('[data-trial-cmd="pd-auto"]'),enabled=trialDefenseEnabled();if(pd){pd.setAttribute('aria-pressed',String(enabled));const text=enabled?'自動迎撃 ON':'自動迎撃 OFF';if(sourceText(pd)!==text)pd.textContent=text;}
  const readiness=trialJumpReadiness();for(const target of hud.querySelectorAll('[data-th="jump-ready"],[data-jump-readiness]')){const text=trialJumpReadinessText(readiness);if(sourceText(target)!==text)target.textContent=text;target.dataset.ready=String(!!readiness?.ready);}
@@ -11730,68 +11708,240 @@ function trialMissileStateOf(launchers){/* 2026-12-24 also of the launchers of o
  const next=powered.reduce((a,l)=>!a||wait(l)<wait(a)?l:a,null);
  return {text:`${Math.ceil(wait(next))} 秒`,fill:C.clamp(1-wait(next)/Math.max(.001,next.cycle||20),0,1),ready:false};
 }
+// 2026-12-28 (user「地上兵器や艦船、航空機の操作UIも他のゲームなどを参考に作り直して」, 「1 操縦桿」; docs/control-ui-2026-12-28.md): the left thumb moves the craft, the right one aims and fires, whatever is flown. Before, the stick (on the ground the
+// accelerator) and the trigger were both under the right thumb. What is pressed once in a while (switches, records, the way out) is in the menu at the top left, the figures in the window of the own ship at the right.
+const TRIAL_ICON={menu:'M4 7h16M4 12h16M4 17h16',pause:'M9 5v14M15 5v14',eye:'M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6zM12 9.4a2.6 2.6 0 1 0 .01 0',map:'M12 3a9 9 0 1 0 .01 0M3 12h18M12 3c4 5 4 13 0 18M12 3c-4 5-4 13 0 18',zoom:'M10.5 4a6.5 6.5 0 1 0 .01 0M15.4 15.4L21 21M10.5 7.6v5.8M7.6 10.5h5.8',lock:'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M12 10.5a1.5 1.5 0 1 0 .01 0',level:'M3 12h6l3 3 3-3h6',turn:'M4 14a8 8 0 0 1 16 0M20 14l-3-2M20 14l2-3',fire:'M12 3v5M12 16v5M3 12h5M16 12h5M12 9.5a2.5 2.5 0 1 0 .01 0',msl:'M5 19l3-7 8-8 4-1-1 4-8 8-6 4zM8 12l-3 1M12 16l-1 3'};
+const trialIcon=k=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${TRIAL_ICON[k]}"/></svg>`;
+const trialKind=()=>trial.ground?trial.still?'still':'drive':trial.craft?'craft':'ship';
 function trialHudHTML(){
- const G=!!trial.ground,still=!!trial.still,walk=!!trial.walk,sea=x=>G?'':x,moving=x=>still?'':x,drive=!!G&&!still,fly=x=>still||walk?'':x,air=x=>drive?'':fly(x),lever=x=>drive?'':moving(x),own=typeof trialWeaponSets==='function',second=own&&trialWeaponSets().some(s=>s.second),many=own&&trialWeaponMany();/* #181 on the ground: no orbit, star map or other ships; a vehicle that cannot move has no helm */
- return `<div class="th-canopy" aria-hidden="true"></div><div class="th-top"><div class="th-card th-bar"><div class="th-id"><b>${esc(trial.p?.name||ship?.name||'設計艦')}</b><small><span data-th="where">${trialWhere()}</span> <span data-th="clock">T+0:00</span></small></div>
- <dl class="th-read">${moving(`<div><dt>${G?'速度':'速力'}</dt><dd data-th="speed">0</dd></div>`)}<div><dt>方位</dt><dd data-th="head">090°</dd></div><div><dt>${!G?'高度':trial.walk?'傾き':'地面から'}</dt><dd data-th="alt">160 km</dd></div><div data-th-air hidden><dt>大気</dt><dd data-th="air">0%</dd></div><div data-th-air hidden title="この推力で、ここでの最高速度の9割に届きます。それ以上の推力は、旋回や上昇で失う速さを取り戻すのに効きます。"><dt>巡航推力</dt><dd data-th="aircruise">0%</dd></div><div class="th-att"><dt>ピッチ</dt><dd data-th="pitch">0.0°</dd></div><div class="th-att"><dt>ロール</dt><dd data-th="bank">0.0°</dd></div></dl></div>
- <div class="th-actions">${trialFoilButtonHTML()}${typeof trialLandButtonHTML==='function'?trialLandButtonHTML():''}${typeof trialGateButtonHTML==='function'?trialGateButtonHTML():''}${trial.rts||G?'':'<button type="button" class="th-btn th-mapbtn" data-trial-cmd="map" aria-expanded="false" aria-controls="thMap" aria-label="星図とハイパードライブ">星図</button>'}<button type="button" class="th-btn th-cambtn" data-trial-cmd="cam" aria-label="視点の切り替え（V）" title="視点の切り替え（V）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg><span data-th="camq">${trialCamName(trial.camMode)}</span></button><button type="button" class="th-btn snd-btn" data-trial-cmd="mute" data-sound-toggle aria-pressed="false" aria-label="音を切る"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="snd-wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="snd-x" d="M16 9l5 6M21 9l-5 6"/></svg></button><button type="button" class="th-btn th-more" data-trial-cmd="menu" aria-expanded="false" aria-controls="thMenu" aria-label="その他の操作">⋯</button>
- <button type="button" class="th-btn th-exit" data-trial-cmd="exit">${trial.rts?'操艦終了':trial.mode==='battle'&&!trialSandbox()?'戦闘終了':trial.returnTo==='title'?'帰還':'公試終了'}</button>
- <div class="th-card th-menu th-map" id="thMap" hidden></div>
- <div class="th-card th-menu" id="thMenu" hidden><button type="button" class="th-btn" data-trial-cmd="cam" data-th="cam">視点 ${trialCamName(trial.camMode)}</button><button type="button" class="th-btn" data-trial-cmd="gunmode" data-th="gunmenu">主砲 ${GUN_MODES[trial.gunMode||'free'].name} <kbd>G</kbd></button><button type="button" class="th-btn" data-trial-cmd="shot">スクリーンショット <kbd>H</kbd></button>${fly('<button type="button" class="th-btn" data-trial-cmd="level">水平復帰 <kbd>Z</kbd></button>')}${lever('<button type="button" class="th-btn" data-trial-cmd="center">舵中央 <kbd>X</kbd></button>')}<button type="button" class="th-btn" data-trial-cmd="records" data-th="recbtn">記録を表示</button><button type="button" class="th-btn" data-trial-cmd="reset">再開始</button>${trial.ground&&typeof trialPlaceCan==='function'&&trialPlaceCan()?`<button type="button" class="th-btn" data-trial-cmd="place" data-th="placebtn">場所 ${trialSys().name}</button>`:''}${!trialStartFree()?'':`<button type="button" class="th-btn" data-trial-cmd="start" data-th="startbtn">開始位置 ${trialStartOpt().name}</button>`}${trialCanSpawn()?'<button type="button" class="th-btn" data-trial-cmd="spawn" aria-controls="thSpawn">艦を出す</button>':''}${typeof trialSlingCan==='function'&&trialSlingCan()?'<button type="button" class="th-btn" data-trial-cmd="sling" aria-controls="thSling">吊り荷</button>':''}${trialWingCan()?'<button type="button" class="th-btn" data-trial-cmd="wing-launch">小型機を発艦</button>':''}${trialWingCan()||typeof trialSlingCan==='function'&&trialSlingCan()?'<button type="button" class="th-btn" data-trial-cmd="wing-attack">小型機：攻撃</button><button type="button" class="th-btn" data-trial-cmd="wing-recall">小型機：帰還</button><button type="button" class="th-btn" data-trial-cmd="wing-fly">小型機を操縦</button>':''}${trialFlyingCraft()?'<button type="button" class="th-btn" data-trial-cmd="wing-home">母艦の操縦に戻る</button>':''}</div>
- <div class="th-card th-menu th-spawn" id="thSpawn" hidden></div><div class="th-card th-menu th-spawn" id="thSling" hidden></div></div></div>
+ const G=!!trial.ground,still=!!trial.still,walk=!!trial.walk,sea=x=>G?'':x,moving=x=>still?'':x,drive=!!G&&!still,fly=x=>still||walk?'':x,air=x=>drive?'':fly(x),lever=x=>drive?'':moving(x),own=typeof trialWeaponSets==='function',second=own&&trialWeaponSets().some(s=>s.second),many=own&&trialWeaponMany(),kind=trialKind(),craft=kind==='craft',cell=(dt,k,v='—',a='')=>`<div${a}><dt>${dt}</dt><dd data-th="${k}">${v}</dd></div>`,cmd=(c,t,a='')=>`<button type="button" class="th-btn" data-trial-cmd="${c}"${a}>${t}</button>`;/* #181 on the ground: no orbit, star map or other ships; a vehicle that cannot move has no helm */
+ const gate=typeof trialGateButtonHTML==='function'?trialGateButtonHTML():'',land=typeof trialLandButtonHTML==='function'?trialLandButtonHTML():'';
+ return `<div class="th-canopy" aria-hidden="true"></div>
+ <div class="th-corner"><button type="button" class="th-ic th-more" data-trial-cmd="menu" aria-expanded="false" aria-controls="thMenu" aria-label="その他の操作">${trialIcon('menu')}</button><button type="button" class="th-ic th-pause" data-trial-cmd="pause" data-th="pausebtn" aria-pressed="false" aria-label="一時停止" title="一時停止（K）">${trialIcon('pause')}</button></div>
+ <dl class="th-bar th-read">${moving(cell(G?'速度':'速力','speed','0'))}${cell(!G?'高度':trial.walk?'傾き':'地面から','alt',G?'':'160 km')}${craft?`${typeof trialHasFoils==='function'&&trialHasFoils()?cell('Sフォイル','foilnow'):''}`:G?cell('砲塔','turretnow'):cell('停止力','holdnow')}</dl>
+ <div class="th-actions">${land}${gate}${trial.rts||G?'':`<button type="button" class="th-ic th-mapbtn" data-trial-cmd="map" aria-expanded="false" aria-controls="thMap" aria-label="星図とハイパードライブ">${trialIcon('map')}<span>星図</span></button>`}<button type="button" class="th-ic th-cambtn" data-trial-cmd="cam" data-th-look aria-label="視点の切り替え（V）。押したまますべらせると、照準を動かさずに見回す" title="視点の切り替え（V）。押したまますべらせると、照準を動かさずに見回します">${trialIcon('eye')}<span data-th="camq">${trialCamName(trial.camMode)}</span></button>
+ <div class="th-card th-menu th-map" id="thMap" hidden></div><div class="th-card th-menu th-spawn" id="thSpawn" hidden></div><div class="th-card th-menu th-spawn" id="thSling" hidden></div></div>
+ <div class="th-card th-menu th-sheet" id="thMenu" hidden><div class="th-id"><b>${esc(trial.p?.name||ship?.name||'設計艦')}</b><small><span data-th="where">${trialWhere()}</span> <span data-th="clock">T+0:00</span></small></div>
+ <p class="th-mhead">砲とシールド</p>${trialGunSwitchButtons()}<button type="button" class="th-gmode" data-trial-cmd="pd-auto" aria-pressed="${trialDefenseEnabled()}" aria-label="点防御の自動迎撃">${trialDefenseEnabled()?'自動迎撃 ON':'自動迎撃 OFF'}</button><button type="button" class="th-gmode" data-trial-cmd="gunmode" data-th="gunmode" title="主砲の照準方式（G で切替）">主砲 ${GUN_MODES[trial.gunMode||'free'].name}</button><button type="button" class="th-gmode" data-trial-cmd="volley" data-th="volley" title="射撃の型（C で切替）">${C.VOLLEY.name[trial.volley==='salvo'?'salvo':'stream']}</button><button type="button" class="th-gmode" data-trial-cmd="mslaim" data-th="mslaim" title="ミサイルの照準（L）" ${trial.launchers.length?'':'hidden'}>ミサイル ${TRIAL_MSL_AIM_NAME[trial.mslAim||'auto']}</button><button type="button" class="th-gmode" data-trial-cmd="escort" data-th="escort" hidden title="随伴艦の行動（T で切替）">随伴艦 護衛</button>
+ <p class="th-mhead">操縦と画面</p>${fly(cmd('level','水平復帰 <kbd>Z</kbd>'))}${lever(cmd('center','舵中央 <kbd>X</kbd>'))}${lever(cmd('idle','出力0%'))}${cmd('cam',`視点 ${trialCamName(trial.camMode)}`,' data-th="cam"')}${cmd('shot','スクリーンショット <kbd>H</kbd>')}<button type="button" class="th-btn snd-btn" data-trial-cmd="mute" data-sound-toggle aria-pressed="false" aria-label="音を切る"><span>音</span><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="snd-wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="snd-x" d="M16 9l5 6M21 9l-5 6"/></svg></button>${cmd('records','記録を表示',' data-th="recbtn"')}${cmd('thumbs','指のボタン',' data-th="thumbs"')}${cmd('reset','再開始')}${trial.ground&&typeof trialPlaceCan==='function'&&trialPlaceCan()?cmd('place',`場所 ${trialSys().name}`,' data-th="placebtn"'):''}${!trialStartFree()?'':cmd('start',`開始位置 ${trialStartOpt().name}`,' data-th="startbtn"')}${trialCanSpawn()?cmd('spawn','艦を出す',' aria-controls="thSpawn"'):''}${typeof trialSlingCan==='function'&&trialSlingCan()?cmd('sling','吊り荷',' aria-controls="thSling"'):''}${trialWingCan()?cmd('wing-launch','小型機を発艦'):''}${trialWingCan()||typeof trialSlingCan==='function'&&trialSlingCan()?cmd('wing-attack','小型機：攻撃')+cmd('wing-recall','小型機：帰還')+cmd('wing-fly','小型機を操縦'):''}${trialFlyingCraft()?cmd('wing-home','母艦の操縦に戻る'):''}
+ <button type="button" class="th-btn th-exit" data-trial-cmd="exit">${trial.rts?'操艦終了':trial.mode==='battle'&&!trialSandbox()?'戦闘終了':trial.returnTo==='title'?'帰還':'公試終了'}</button></div>
  <div class="th-flash" data-th="flash" aria-hidden="true"></div>${trial.mode==='battle'||trial.pat?'<div class="th-cine" aria-hidden="true"><i class="bar top"></i><i class="bar bot"></i><b>敵艦隊　ハイパースペースより出現</b></div>':''}<div class="th-hit" data-th="hit" aria-hidden="true"></div>
- ${still?`<p class="th-still" data-th="still">${trialStillText()}</p>`:''}<p class="th-records" data-th="records"></p><p class="th-warn" data-th="warn" hidden></p><p class="th-hyper" data-th="hyper" hidden aria-live="polite"></p>
- ${trial.mode==='battle'||trial.pat?'<div class="th-card th-self" data-th="self"></div><div class="th-hitcam" data-th="hitcam" hidden><canvas></canvas></div>':''}<div class="th-result" data-th="result" hidden></div>
- <i class="th-nose" data-th="nose" hidden aria-hidden="true"></i>
- <div class="th-reticle" aria-hidden="true"><i class="h"></i><i class="v"></i><b data-th="range">20.0 km</b></div>
- <div class="th-guns" data-th="guns" aria-live="off">${trialGunSwitchButtons()}<button type="button" class="th-gmode" data-trial-cmd="pd-auto" aria-pressed="${trialDefenseEnabled()}" aria-label="点防御の自動迎撃">${trialDefenseEnabled()?'自動迎撃 ON':'自動迎撃 OFF'}</button><button type="button" class="th-gmode" data-trial-cmd="gunmode" data-th="gunmode" title="主砲の照準方式（G で切替）"><em class="l">主砲 ${GUN_MODES[trial.gunMode||'free'].name}</em><em class="s">${GUN_MODES[trial.gunMode||'free'].short}</em></button><button type="button" class="th-gmode th-vol" data-trial-cmd="volley" data-th="volley" title="射撃の型（C で切替）"><em class="l">${C.VOLLEY.name[trial.volley==='salvo'?'salvo':'stream']}</em><em class="s">${trial.volley==='salvo'?'斉射':'連続'}</em></button><button type="button" class="th-gmode th-vol" data-trial-cmd="escort" data-th="escort" hidden title="随伴艦の行動（T で切替）"><em class="l">随伴艦 護衛</em><em class="s">護衛</em></button><span class="th-gstat" data-th="gunstat"></span></div><div class="th-tmarks" aria-hidden="true"></div>
- <div class="th-left" data-th-left><div class="th-card th-pad${still?' still':drive?' drive':''}">${lever(`<label class="th-throttle-control"><span>スロットル</span><input type="range" data-th-throttle min="0" max="100" step="0.1" value="${trialThrottleCommand()*100}" aria-label="スロットル出力（0%から100%）" orient="vertical"><button type="button" class="th-btn" data-trial-cmd="idle">出力0%</button></label>`)}${moving(`<div class="th-tele-bar" aria-hidden="true"><i data-th="speedbar"></i></div>`)}<div class="th-load" data-th-load role="meter" aria-label="炉心負荷" aria-valuemin="0" aria-valuemax="150" aria-valuenow="0" title="炉心負荷（使用中の電力÷現在の発電可能出力・全反応炉）"><div class="th-load-bar"><i data-th="loadbar"></i><b class="th-load-full"></b></div><small data-th="load">炉心 —</small></div><div class="th-load th-heatg" data-th-heat role="meter" aria-label="蓄熱" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="th-load-bar"><i data-th="heatbar"></i></div><small data-th="heat">蓄熱 —</small></div>${moving(`<b class="th-dmid" data-th="tele">${drive?'停止':'出力0%'}</b>`)}</div>
- ${lever(`<div class="th-card th-rudderbar" data-th-rudderbar><button type="button" class="th-arrow left" data-trial-cmd="rudder-" aria-label="取舵">◀</button><div class="th-rudder"><div class="th-gauge" data-th-row="rudder" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><i class="ord"></i><i class="act"></i></div><b class="th-order" data-th="rudder">${trialRudderText()}</b></div><button type="button" class="th-arrow right" data-trial-cmd="rudder+" aria-label="面舵">▶</button></div>`)}</div>
- ${drive?`<div class="th-handle" data-th-handle role="slider" tabindex="0" aria-label="ハンドル" aria-description="左右に動かすと曲がり、離すと直進に戻る。" title="左右に動かすと曲がり、離すと直進に戻る（A・D）" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" aria-valuetext="直進"><i class="turn" aria-hidden="true"></i><svg class="knob" viewBox="-24 -24 48 48" aria-hidden="true"><circle r="19"/><circle class="hub" r="6"/><path d="M-18.6 -2H-6M18.6 -2H6M0 6V19"/></svg></div>
- <div class="th-pedals"><button type="button" class="th-pedal brake" data-th-brake title="止まってからもう一度押すと後退（S）" aria-label="ブレーキ（止まってからもう一度押すと後退）">ブレーキ<small data-th="brake">停止中に押すと後退</small></button><button type="button" class="th-pedal go" data-th-go title="アクセル（W）">アクセル</button></div>`:''}
- ${air(`<div class="th-stick" data-th-stick role="slider" aria-label="操縦桿（ピッチとロール）" aria-description="上へ押すと機首下げ、下へ引くと機首上げ。左右はロール、離すと中立。" title="上へ押すと機首下げ、下へ引くと機首上げ。左右はロール、離すと中立。" aria-valuetext="中立"><span class="lab up">下げ</span><span class="lab down">上げ</span><span class="lab left">左</span><span class="lab right">右</span><i class="knob"></i></div>
- <button type="button" class="th-btn th-level" data-trial-cmd="neutral" aria-keyshortcuts="Z X" title="水平に戻し、舵を中央に戻す（Z・X）">水平・舵中央</button>`)}
- <button type="button" class="th-fire" data-th-fire aria-label="射撃">射撃${many?'<em data-th="fire1"></em>':''}<small>Space</small></button>${second?'<button type="button" class="th-fire th-fire2" data-th-fire2 aria-label="第2の引き金">射撃2<em data-th="fire2"></em><small>U</small></button>':''}
- ${many?'<button type="button" class="th-wsel" data-trial-cmd="weapons" aria-expanded="false" aria-controls="thWeapons" title="射撃ボタンで撃つ武装を選ぶ（Y で次へ）"><span>武装</span><b data-th="weapon"></b></button><div class="th-card th-menu th-weapons" id="thWeapons" hidden></div>':''}
- <button type="button" class="th-msl" data-trial-cmd="missile" data-th="msl" aria-label="ミサイル発射" ${trial.launchers.length?'':'disabled'}>ミサイル<small data-th="mslstate">${trialMissileHudState().text}</small></button><button type="button" class="th-mslaim" data-trial-cmd="mslaim" data-th="mslaim" title="ミサイルの照準（L）" aria-label="ミサイルの照準を切り替え" ${trial.launchers.length?'':'hidden'}>${TRIAL_MSL_AIM_NAME[trial.mslAim||'auto']}</button>
+ <div class="th-lines">${still?`<p class="th-still" data-th="still">${trialStillText()}</p>`:''}<p class="th-records" data-th="records"></p><p class="th-warn" data-th="warn" hidden></p><p class="th-hyper" data-th="hyper" hidden aria-live="polite"></p></div>
+ ${trial.mode==='battle'||trial.pat?'<div class="th-hitcam" data-th="hitcam" hidden><canvas></canvas></div>':''}<div class="th-result" data-th="result" hidden></div>
+ <div class="th-tmarks" aria-hidden="true"></div><i class="th-nose" data-th="nose" hidden aria-hidden="true"></i><b class="th-way bow" data-th="bow" hidden aria-hidden="true"><i></i><em>${craft?'機首':'艦首'}</em></b><b class="th-way drift" data-th="drift" hidden aria-hidden="true"><i></i><em></em></b><b class="th-way course" data-th="course" hidden aria-hidden="true"><i></i><em></em></b><i class="th-lead" data-th="lead" hidden aria-hidden="true"></i>
+ <div class="th-reticle" aria-hidden="true"><i class="h"></i><i class="v"></i><b data-th="range">20.0 km</b></div><button type="button" class="th-why" data-th="why" hidden></button>
+ <button type="button" class="th-own" data-trial-cmd="own" aria-expanded="false" aria-controls="thOwn" aria-label="${G?'自車':craft?'自機':'自艦'}の状態を開く"><svg viewBox="-24 -24 48 48" aria-hidden="true"><path class="arc" data-th="ownarc" d="M-20.7 -3.6A21 21 0 0 1 20.7 -3.6"/>${G?'<rect class="hull" x="-7" y="-11" width="14" height="22" rx="3"/><g data-th="ownturret"><circle class="gun" r="5"/><path class="gun" d="M0 0V-17"/></g>':craft?'<path class="hull" d="M0 -13l3 11 10 6v4l-10 -2 -3 6 -3 -6 -10 2v-4l10 -6z"/>':'<path class="hull" d="M0 -14l9 25h-18z"/>'}</svg><span class="th-bars" data-th="ownbars"></span></button><div class="th-chips" data-th="chips" aria-live="polite"></div>
+ <div class="th-card th-figures" id="thOwn" hidden><dl class="th-read th-att">${cell('方位','head','090°')}${cell('ピッチ','pitch','0.0°')}${cell('ロール','bank','0.0°')}${cell('大気','air','0%',' data-th-air hidden')}${cell('巡航推力','aircruise','0%',' data-th-air hidden title="この推力で、ここでの最高速度の9割に届きます。それ以上の推力は、旋回や上昇で失う速さを取り戻すのに効きます。"')}</dl>
+ <div class="th-meters"><div class="th-load" data-th-load role="meter" aria-label="炉心負荷" aria-valuemin="0" aria-valuemax="150" aria-valuenow="0" title="炉心負荷（使用中の電力÷現在の発電可能出力・全反応炉）"><div class="th-load-bar"><i data-th="loadbar"></i><b class="th-load-full"></b></div><small data-th="load">炉心 —</small></div><div class="th-load th-heatg" data-th-heat role="meter" aria-label="蓄熱" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="th-load-bar"><i data-th="heatbar"></i></div><small data-th="heat">蓄熱 —</small></div></div>
+ <div class="th-gstat" data-th="gunstat"></div>${trial.mode==='battle'||trial.pat?'<div class="th-self" data-th="self"></div>':''}</div>
+ ${lever(`<div class="th-lever" data-th-lever><div class="slot" aria-hidden="true"><i class="real" data-th="speedbar"></i><i class="fill" data-th="leverfill"></i><i class="grip" data-th="grip"></i></div><div class="stops" data-th="stops" aria-hidden="true"></div><input type="range" data-th-throttle min="0" max="100" step="0.1" value="${trialThrottleCommand()*100}" aria-label="スロットル出力（0%から100%）" orient="vertical"><b class="th-dmid" data-th="tele">出力0%</b></div>`)}
+ ${air(`<div class="th-stick" data-th-stick role="slider" aria-label="${craft?'操縦桿':'舵'}" aria-description="${craft?'左右に倒すと、機体を傾けて曲がる。上へ押すと機首下げ、下へ引くと機首上げ。離すと水平に戻る。':'左右で舵、上へ押すと艦首下げ、下へ引くと艦首上げ。離すと回転が止まる。'}" title="${craft?'左右に倒すと、機体を傾けて曲がる。上へ押すと機首下げ、下へ引くと機首上げ。離すと水平に戻る。':'左右で舵、上へ押すと艦首下げ、下へ引くと艦首上げ。離すと回転が止まる。'}" aria-valuetext="中立"><span class="lab up">下げ</span><span class="lab down">上げ</span><span class="lab left">${craft?'左':'取舵'}</span><span class="lab right">${craft?'右':'面舵'}</span><i class="knob"></i></div>
+ <div class="th-above"><button type="button" class="th-ic th-level" data-trial-cmd="neutral" aria-keyshortcuts="Z X" title="水平に戻し、舵を中央に戻す（Z・X）">${trialIcon('level')}<span>水平</span></button>${craft?trialFoilButtonHTML():`<button type="button" class="th-ic th-roll" data-trial-cmd="rollstick" data-th="rollbtn" aria-pressed="false" title="押している間の左右をロールに切り替える（Q・E）">${trialIcon('turn')}<span>ロール</span></button>`}</div>`)}${lever(`<div class="th-rudder"><div class="th-gauge" data-th-row="rudder" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><i class="ord"></i><i class="act"></i></div><b class="th-order" data-th="rudder">${trialRudderText()}</b></div>`)}
+ ${drive?`<div class="th-drive"><button type="button" class="th-pedal go" data-th-go title="アクセル（W）。上まで押すと固定" aria-label="アクセル（上まですべらせると固定）">アクセル<small data-th="golock">上まで押すと固定</small></button><div class="th-handle" data-th-handle role="slider" tabindex="0" aria-label="ハンドル" aria-description="左右に動かすと曲がり、離すと直進に戻る。上へずらすとアクセル、下へずらすとブレーキ。" title="左右に動かすと曲がり、離すと直進に戻る（A・D）" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" aria-valuetext="直進"><svg class="knob" viewBox="-24 -24 48 48" aria-hidden="true"><circle r="19"/><circle class="hub" r="6"/><path d="M-18.6 -2H-6M18.6 -2H6M0 6V19"/></svg></div><button type="button" class="th-pedal brake" data-th-brake title="止まってからもう一度押すと後退（S）" aria-label="ブレーキ（止まってからもう一度押すと後退）">ブレーキ<small data-th="brake">停止中に押すと後退</small></button></div>`:''}
+ <div class="th-tags" data-th="tags"></div>${many?'<div class="th-card th-menu th-weapons" id="thWeapons" hidden></div>':''}
+ <button type="button" class="th-fire" data-th-fire aria-label="射撃">${trialIcon('fire')}射撃${many?'<em data-th="fire1"></em>':''}</button>${second?`<button type="button" class="th-fire th-fire2" data-th-fire2 aria-label="第2の引き金">${trialIcon('fire')}射撃2<em data-th="fire2"></em></button>`:''}
+ <button type="button" class="th-msl" data-trial-cmd="missile" data-th="msl" aria-label="ミサイル発射" ${trial.launchers.length?'':'hidden'}>${trialIcon('msl')}ミサイル<small data-th="mslstate">${trialMissileHudState().text}</small></button>
+ <button type="button" class="th-rb th-zoom" data-trial-cmd="zoom" data-th="zoom" aria-pressed="false" title="拡大">${trialIcon('zoom')}<span>拡大</span></button><button type="button" class="th-rb th-target" data-th-target aria-label="目標（押すと次の敵、押し続けると敵の方を見る）" title="目標（Tab）。押し続けると敵の方を見ます">${trialIcon('lock')}<span>目標</span></button><button type="button" class="th-free" data-trial-cmd="gun:free" data-th="free" hidden>固定を解く</button>
  ${trialSwKinds().length?`<button type="button" class="th-sw" data-trial-cmd="sw" data-th="sw" aria-label="超兵器発射">超兵器<small data-th="swstate">充電</small></button>${(trial.p?.sw?.length||0)>1?`<button type="button" class="th-swmode" data-trial-cmd="swnext" data-th="swmode" aria-label="発射する超兵器を選択">全門</button>`:''}<p class="th-swinfo${trialSwKinds().includes('sbeam')?'':' low'}" data-th="swinfo" aria-live="off" hidden></p>`:''}
- <i class="th-lead" data-th="lead" hidden aria-hidden="true"></i>
- <p class="th-keys">${drive?'W アクセル · S ブレーキ（止まってから押すと後退） · A/D ハンドル · ':''}${air('W/S スロットル · A/D 舵 · ')}${fly('R/F 上げ下げ · Q/E ロール · ')}Space 射撃${second?' · U 射撃2':''}${many?' · Y 武装を選ぶ':''} · C 斉射/連続${sea(' · T 随伴艦')} · M ミサイル · L ミサイル照準${trialSwKinds().length?' · B 超兵器'+((trial.p?.sw?.length||0)>1?' · N 発射する砲を選択':''):''}${trialHasFoils()?' · O Sフォイル':''} · G 主砲照準${sea(' · J 星図')} · H スクリーンショット${fly(' · Z 水平復帰')}${lever(' · X 舵中央')} · V 視点 · ドラッグで照準 · ホイールで距離</p>`;
+ <button type="button" class="th-keyq" data-trial-cmd="keys" data-th="keyq" aria-controls="thKeys" aria-label="キーの説明を開く">キー</button><dl class="th-keys" id="thKeys" data-th="keys">${trialKeyRows({drive,craft,still,walk,sea:!G,second,many}).map(([k,t])=>`<div><dt>${k.map(x=>`<kbd>${x}</kbd>`).join('')}</dt><dd>${t}</dd></div>`).join('')}</dl>`;
+}
+function trialKeyRows({drive,craft,still,walk,sea,second,many}){
+ const fly=!drive&&!still&&!walk,sw=trialSwKinds().length;
+ return [...(drive?[[['W','S'],'アクセル、ブレーキ'],[['A','D'],'ハンドル']]:fly?[[['W','S'],'スロットル'],[['A','D'],craft?'左右に曲がる':'舵'],[['R','F'],'上げ下げ'],[['Q','E'],'ロール'],[['Z'],'水平']]:[]),[['マウス'],'照準'],[['左クリック'],'射撃'],...(second?[[['U'],'射撃2']]:[]),[['右クリック'],'拡大'],[['Tab'],'目標'],[['M'],'ミサイル'],...(many?[[['1','2','Y'],'武装を選ぶ']]:[]),...(sw?[[['B'],'超兵器']]:[]),...(craft&&typeof trialHasFoils==='function'&&trialHasFoils()?[[['O'],'Sフォイル']]:[]),...(sea&&!craft&&fly?[[['P'],'照準の向きへ進路']]:[]),[['G'],'主砲の照準方式'],...(sea?[[['J'],'星図']]:[]),[['V'],'視点'],[['K'],'一時停止']];
 }
 function trialBindHud(hud){
  const throttle=hud.querySelector('[data-th-throttle]');
  for(const event of ['pointerdown','pointermove','pointerup','pointercancel','keydown'])throttle?.addEventListener(event,e=>e.stopPropagation());
  throttle?.addEventListener('input',e=>{trialSetThrottle(e.currentTarget.valueAsNumber/100);trialHudUpdate(true);});
- if(typeof trialBindDrive==='function')trialBindDrive(hud);
+ if(typeof trialBindDrive==='function')trialBindDrive(hud);if(typeof trialBindThumbs==='function')trialBindThumbs(hud);
  const stick=hud.querySelector('[data-th-stick]'),knob=stick?.querySelector('.knob'),fire=hud.querySelector('[data-th-fire]');
- // Aircraft joystick: pushing forward lowers the nose; pulling back raises it.
- let sid=null;const move=e=>{const r=stick.getBoundingClientRect(),R=r.width/2,dx=(e.clientX-r.left-R)/R,dy=(e.clientY-r.top-R)/R,l=Math.hypot(dx,dy),k=l>1?1/l:1;trial.stick={x:dx*k,y:dy*k};knob.style.transform=`translate(${(dx*k*R*.62).toFixed(1)}px,${(dy*k*R*.62).toFixed(1)}px)`;};
- const end=()=>{sid=null;trial.stick={x:0,y:0};knob.style.transform='';stick.classList.remove('on');};
+ // Aircraft joystick: pushing forward lowers the nose; pulling back raises it. 2026-12-28 to the sides it banks a craft into a turn (trialBankTurn) and puts a ship's rudder over (trial.helm), or rolls the ship with 「ロール」 on.
+ let sid=null;const move=e=>{const r=stick.getBoundingClientRect(),R=r.width/2,dx=(e.clientX-r.left-R)/R,dy=(e.clientY-r.top-R)/R,l=Math.hypot(dx,dy),k=l>1?1/l:1,helm=!trial.craft&&!trial.rollStick;trial.stick={x:helm?0:dx*k,y:dy*k};trial.helm=helm?dx*k:null;if(helm&&Math.abs(dx*k)>.05)trial.rudder=0;knob.style.transform=`translate(${(dx*k*R*.62).toFixed(1)}px,${(dy*k*R*.62).toFixed(1)}px)`;};
+ const end=()=>{sid=null;trial.stick={x:0,y:0};trial.helm=null;knob.style.transform='';stick.classList.remove('on');};
  stick?.addEventListener('pointerdown',e=>{e.preventDefault();sid=e.pointerId;stick.setPointerCapture(e.pointerId);stick.classList.add('on');move(e);});
  stick?.addEventListener('pointermove',e=>{if(e.pointerId===sid)move(e);});
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])stick?.addEventListener(ev,e=>{if(e.pointerId===sid)end();});
- fire?.addEventListener('pointerdown',e=>{e.preventDefault();fire.setPointerCapture(e.pointerId);trial.fire=true;fire.classList.add('on');});
- for(const ev of ['pointerup','pointercancel','lostpointercapture'])fire?.addEventListener(ev,()=>{trial.fire=false;fire.classList.remove('on');});
- fire?.addEventListener('contextmenu',e=>e.preventDefault());
- const fire2=hud.querySelector('[data-th-fire2]');fire2?.addEventListener('pointerdown',e=>{e.preventDefault();fire2.setPointerCapture(e.pointerId);trial.fire2=true;fire2.classList.add('on');});
- for(const ev of ['pointerup','pointercancel','lostpointercapture'])fire2?.addEventListener(ev,()=>{trial.fire2=false;fire2.classList.remove('on');});
- fire2?.addEventListener('contextmenu',e=>e.preventDefault());if(typeof trialWeaponHud==='function')trialWeaponHud();
+ // The thumb that fires also aims: slid on the button, it moves the view, so that a target can be followed without letting the trigger go.
+ const trigger=(b,k)=>{let at=null;b?.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);trial[k]=true;at=[e.clientX,e.clientY];b.classList.add('on');});b?.addEventListener('pointermove',e=>{if(!at||!trial[k]||typeof trialLookBy!=='function')return;trialLookBy(e.clientX-at[0],e.clientY-at[1]);at=[e.clientX,e.clientY];});
+  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b?.addEventListener(ev,()=>{trial[k]=false;at=null;b.classList.remove('on');});b?.addEventListener('contextmenu',e=>e.preventDefault());};
+ trigger(fire,'fire');trigger(hud.querySelector('[data-th-fire2]'),'fire2');if(typeof trialWeaponHud==='function')trialWeaponHud();
 }
-// The wheel and the pedals under the fingers. The thumb's place on the bar is the wheel's angle; let go, it comes back to straight on.
+// The wheel and the pedals under the left thumb. The thumb's place on the wheel is its angle; let go, it comes back to straight on. 2026-12-28 The thumb slides from the wheel up onto the accelerator or down onto the brake and
+// steers on meanwhile; from a pedal it steers by how far it is slid to the side. Slid out over the top of the accelerator, that stays down (pedal.lock) until it is pressed again or the brake is.
 function trialBindDrive(hud){
- const hold=o=>{trial.pedal={...(trial.pedal||{}),...o};},bar=hud.querySelector('[data-th-handle]');
- let id=null;const move=e=>{const r=bar.getBoundingClientRect(),x=C.clamp((e.clientX-r.left-r.width/2)/(r.width*.36),-1,1);hold({steer:Math.abs(x)<.06?0:x});trialDriveHud(hud);},end=e=>{if(e.pointerId!==id)return;id=null;hold({steer:null});bar.classList.remove('on');};
+ const hold=o=>{trial.pedal={...(trial.pedal||{}),...o};if(typeof trialDriveHud==='function')trialDriveHud(hud);},bar=hud.querySelector('[data-th-handle]'),go=hud.querySelector('[data-th-go]'),brake=hud.querySelector('[data-th-brake]'),steer=x=>Math.abs(x)<.08?0:C.clamp(x,-1,1);
+ let id=null;const move=e=>{const r=bar.getBoundingClientRect(),y=e.clientY,o={steer:steer((e.clientX-r.left-r.width/2)/(r.width*.42))};if(Number.isFinite(y)&&r.height){o.go=y<r.top-4?1:0;o.brake=y>r.top+r.height+4?1:0;if(o.brake)o.lock=false;}hold(o);},end=e=>{if(e.pointerId!==id)return;id=null;hold({steer:null,go:0,brake:0});bar.classList.remove('on');};
  bar?.addEventListener('pointerdown',e=>{if(id!=null)return;e.preventDefault();id=e.pointerId;bar.setPointerCapture(id);bar.classList.add('on');move(e);});bar?.addEventListener('pointermove',e=>{if(e.pointerId===id)move(e);});
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])bar?.addEventListener(ev,end);bar?.addEventListener('contextmenu',e=>e.preventDefault());
- for(const k of ['go','brake']){const b=hud.querySelector(`[data-th-${k}]`);let on=null;b?.addEventListener('pointerdown',e=>{if(on!=null)return;e.preventDefault();on=e.pointerId;b.setPointerCapture(on);hold({[k]:1});b.classList.add('on');});
-  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b?.addEventListener(ev,e=>{if(e.pointerId!==on)return;on=null;hold({[k]:0});b.classList.remove('on');});b?.addEventListener('contextmenu',e=>e.preventDefault());}
+ for(const [k,b] of [['go',go],['brake',brake]]){let on=null,x0=0,was=false;b?.addEventListener('pointerdown',e=>{if(on!=null)return;e.preventDefault();on=e.pointerId;x0=e.clientX;was=!!trial.pedal?.lock;b.setPointerCapture(on);hold({[k]:1,lock:false});});
+  b?.addEventListener('pointermove',e=>{if(e.pointerId!==on)return;const r=b.getBoundingClientRect(),over=k==='go'&&e.clientY<r.top-6;if(over)was=false;hold({steer:steer((e.clientX-x0)/(r.width*.45)),...(k==='go'?{lock:!was&&(over||!!trial.pedal?.lock)}:{})});});
+  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b?.addEventListener(ev,e=>{if(e.pointerId!==on)return;on=null;hold({[k]:0,steer:null});});b?.addEventListener('contextmenu',e=>e.preventDefault());}
 }
 // What they show: the wheel turned as far as it is, keys and gamepad too, and whether the brake drives backwards.
 function trialDriveHud(hud){
  const bar=hud.querySelector('[data-th-handle]');if(!bar)return;const d=trial.drive,q=trialPedals(),s=q.hand?q.steer:d?.steer||0,n=String(Math.round(s*100));
  if(bar.getAttribute('aria-valuenow')!==n){bar.setAttribute('aria-valuenow',n);bar.setAttribute('aria-valuetext',n==='0'?'直進':`${s<0?'左':'右'} ${Math.abs(+n)}%`);bar.style.setProperty('--turn',s.toFixed(3));}
- const go=hud.querySelector('[data-th-go]'),brake=hud.querySelector('[data-th-brake]'),word=brake?.querySelector('[data-th="brake"]'),still=Math.abs(trial.vf)<.3,text=d?.back?'後退中':'停止中に押すと後退';go?.classList.toggle('on',q.go>.05);brake?.classList.toggle('on',q.brake>.05);brake?.classList.toggle('back',!!d?.back);brake?.classList.toggle('ready',still&&!d?.held);if(word&&sourceText(word)!==text)word.textContent=text;
+ const go=hud.querySelector('[data-th-go]'),brake=hud.querySelector('[data-th-brake]'),word=brake?.querySelector('[data-th="brake"]'),still=Math.abs(trial.vf)<.3,text=d?.back?'後退中':'停止中に押すと後退',lock=!!trial.pedal?.lock,gl=go?.querySelector('[data-th="golock"]'),gt=lock?'固定中・押すと解除':'上まで押すと固定';go?.classList.toggle('on',q.go>.05);go?.classList.toggle('lock',lock);if(gl&&sourceText(gl)!==gt)gl.textContent=gt;brake?.classList.toggle('on',q.brake>.05);brake?.classList.toggle('back',!!d?.back);brake?.classList.toggle('ready',still&&!d?.held);if(word&&sourceText(word)!==text)word.textContent=text;
 }
+// ---- 2026-12-28 flown with two thumbs: what the stick, the lever and the view do ----
+// ★ ours. bank: a full stick to the side leans a craft over so far (rad); steep: nearer the vertical than this the stick rolls it as before (a bank has no meaning there); course: within this of its course (rad) a ship is on it; zoom: how much larger
+// 「拡大」 shows; look: radians the view turns for a pixel the finger slides (at 「拡大」 as much less); hold: ms until a press is a long one; again: ms between the two taps that set a course.
+const TRIAL_HAND={bank:75*Math.PI/180,steep:70*Math.PI/180,course:.004,zoom:3,look:.0045,hold:320,again:340};
+// A craft's stick to the side, x (−1 left to 1 right): it leans over by as much and turns with the lean, in height: pitch and yaw share the turn as the bank has it. Let go, it comes back upright. want: the rates asked for (trialStep), changed here.
+function trialBankTurn(want,a,max,x,lg){
+ if(!trial.craft||trial.ground)return;const s=Math.sign(x),h=Math.abs(x),free=Math.abs(a.pitch)>TRIAL_HAND.steep;
+ if(h<=.05){if(!trial.banked||want[0])return;if(free){trial.banked=false;return;}want[0]=C.clamp(-a.bank*lg,-max[0],max[0]);if(Math.abs(a.bank)<.01&&Math.abs(trial.w[0])<.05){trial.banked=false;want[0]=0;}return;}
+ trial.banked=true;trial.level=false;if(free){want[0]+=x*max[0];return;}
+ const lean=s*h*TRIAL_HAND.bank,sb=Math.sin(a.bank),cb=Math.cos(a.bank),cp=Math.cos(a.pitch),W=h*Math.min(max[2]/Math.max(.05,Math.abs(sb)),max[1]/Math.max(.05,Math.abs(cb)))*C.clamp(s*a.bank/Math.abs(lean)+.1,0,1)*s;
+ want[0]=C.clamp((lean-a.bank)*lg-W*Math.sin(a.pitch),-max[0],max[0]);want[1]=C.clamp(want[1]+W*cb*cp,-max[1],max[1]);want[2]=C.clamp(want[2]+W*sb*cp,-max[2],max[2]);
+}
+// The turn asked of a craft: the stick, or A and D while they are held.
+function trialTurnInput(){const k=trial.keys,x=(k?.has('KeyD')||k?.has('ArrowRight')?1:0)-(k?.has('KeyA')||k?.has('ArrowLeft')?1:0);return Math.abs(trial.stick.x)>=Math.abs(x)?trial.stick.x:x;}
+const trialHelm=()=>Number.isFinite(trial.helm)?trial.helm:(trial.rudder||0)/2;
+// A course given to a ship (a double tap on the sky, P for where the sight points): heading and climb in radians against its own horizon; it turns there by itself, upright, and any touch of the helm takes it back.
+function trialCourseSet(dir){
+ if(trial.craft||trial.ground||trial.jump||trialSystemsUnit()?.out||trialSystemsUnit()?.dead)return false;const a=trialAttitude(),d=tv.norm(dir),north=tv.add([0,0,-1],a.up,a.up[2]),n=tv.len(north)>1e-6?tv.norm(north):[1,0,0],e=tv.cross(n,a.up);
+ trial.course={hdg:Math.atan2(tv.dot(d,e),tv.dot(d,n)),climb:C.clamp(Math.asin(C.clamp(tv.dot(d,a.up),-1,1)),-1.3,1.3)};trial.rudder=0;trial.level=false;return true;
+}
+function trialCourseDir(q=trial.course){const up=tv.norm(trial.P),north=tv.add([0,0,-1],up,up[2]),n=tv.len(north)>1e-6?tv.norm(north):[1,0,0],e=tv.cross(n,up),c=Math.cos(q.climb);return tv.add(tv.add(tv.scale(n,c*Math.cos(q.hdg)),e,c*Math.sin(q.hdg)),up,Math.sin(q.climb));}
+const trialCourseOff=a=>[trialWrap(trial.course.hdg-a.heading*Math.PI/180),trial.course.climb-a.pitch];
+function trialCourseStep(want,a,max,lg,sink=0){
+ const q=trial.course;if(!q)return;const s=trialStickInput();if(trial.jump||trial.level||Math.abs(trialHelm())>.05||Math.abs(s.x)>.05||Math.abs(s.y)>.05){trial.course=null;return;}
+ const [y,p]=trialCourseOff(a),to=(v,m)=>C.clamp(v,-m||-.01,m||.01);want[0]=to(-a.bank*lg,max[0]);want[1]=to(y*lg,max[1]);want[2]=to(p*lg-sink,max[2]);
+ if(Math.max(Math.abs(y),Math.abs(p))<TRIAL_HAND.course&&Math.abs(trial.w[1])<.003&&Math.abs(trial.w[2]+sink)<.003){trial.course=null;toast('進路に乗りました');}
+}
+// The lever: its stops, from the bottom up. least: how far it goes below 「停止」 (0: not at all).
+const trialThrottleLeast=()=>typeof trialLeverOf==='function'&&!trial.ground?-1:0;/* with the reverse thrust (docs/reverse-thrust-2026-12-28.md): full astern */
+function trialLeverStops(){
+ const low=trialThrottleLeast();if(!trial.craft)return [[1,'全速'],[.75,'3/4'],[.5,'1/2'],[.25,'1/4'],[0,'停止'],...(low<0?[[low,'後退','back']]:[])];
+ const u=trialSystemsUnit(),k=trial.air0>0&&u&&!u.out&&!u.dead&&typeof C.airCruiseThrust==='function'?C.airCruiseThrust(u):0;return [[1,'全速'],...(k>.03&&k<.9?[[k,'巡航','cruise']]:[[.5,'1/2']]),[0,'0'],...(low<0?[[low,'後退','back']]:[])];
+}
+const TRIAL_LEVER_ZERO=.25;/* ★ the part of the lever below 「停止」, where there is one */
+const trialLeverAt=v=>{const low=trialThrottleLeast(),z=low<0?TRIAL_LEVER_ZERO:0;return v<0?low<0?z*(1-v/low):0:z+(1-z)*v;},trialLeverValue=k=>{const low=trialThrottleLeast(),z=low<0?TRIAL_LEVER_ZERO:0;return C.clamp(k<z?low*(1-k/z):(k-z)/(1-z),low,1);};
+// The view turns by a finger's or a mouse's way (pixels), finer while 「拡大」 is on.
+function trialLookBy(dx,dy,k=1){if(!view)return;const g=TRIAL_HAND.look*k*(view.cam.fov||.72)/.72;view.cam.th+=dx*g;view.cam.ph=C.clamp(view.cam.ph-dy*g,.0006,Math.PI-.02);if(typeof requestDraw==='function')requestDraw();}
+// Looking about with 「視点」 held: the guns stay on what the sight was on. The line of sight (from, along) as it was then, or as the view has it.
+function trialSight(){
+ const eye=view.eye(),q=trial.freeLook;if(!q)return {eye,dir:tv.norm(tv.sub(view.cam.target,eye))};
+ const s=Math.sin(q.ph),dir=tv.scale(trialApply(trial.camF,[s*Math.cos(q.th),Math.cos(q.ph),s*Math.sin(q.th)]),-1),seat=trialCockpitEye();return {eye:seat?seat.pos:tv.add(view.cam.target,dir,-view.cam.r),dir};
+}
+function trialFreeLook(on){if(!view||!!trial.freeLook===!!on)return;if(on)trial.freeLook={th:view.cam.th,ph:view.cam.ph};else{view.cam.th=trial.freeLook.th;view.cam.ph=trial.freeLook.ph;trial.freeLook=null;}$('#trialHud')?.classList.toggle('looking',!!on);}
+// 「目標」: each press fixes the guns on the next enemy, the nearest first, and after the last one frees them again.
+function trialTargetList(){return (trial.targets||[]).filter(t=>t.alive&&!t.ally&&!trialUnseenFoe(t)).sort((a,b)=>tv.len(tv.sub(a.pos,trial.P))-tv.len(tv.sub(b.pos,trial.P)));}
+function trialTargetNext(){
+ const ts=trialTargetList();if(!ts.length){toast('目標がありません');return;}const seen=trial.targetSeen||(trial.targetSeen=new Set()),now=trial.gunMode==='enemy'&&trial.gunTarget;if(!now)seen.clear();
+ const t=ts.find(t=>!seen.has(t)&&t!==now);if(!t){seen.clear();trialCommand('gun:free');return;}
+ if(trial.gunMode!=='enemy'){trial.gunMode='enemy';}trial.gunTarget=trial.gunSighted=t;seen.add(t);toast(`目標：${esc(trialTargetName(t))}（${trialDistText(tv.len(tv.sub(t.pos,trial.P)))}）`);
+}
+const trialTargetName=t=>t.unit?.name?shipShort(t.unit.name):t.name||t.label||'標的';
+// What the view turns to while 「目標」 is held: the one the guns are fixed on, else the one in the sight, else the nearest.
+function trialWatch(on){trial.watch=on?(trial.gunMode==='enemy'&&trial.gunTarget?.alive?trial.gunTarget:trial.aim?.lock)||trialTargetList()[0]||null:null;}
+function trialViewStep(c,dt){
+ // Called by trialCamera with the camera it is about to set: 「目標」 held, and the larger picture. In it the own ship is not drawn before the target: the picture begins past it.
+ if(trial.watch?.alive&&trial.camF){const seat=trialCockpitEye(),from=seat?seat.pos:tv.scale(trialCol(trial.camF,1),c.r*TRIAL_CAM_LIFT),d=tv.norm(tv.sub(tv.sub(trial.watch.pos,trial.P),from)),l=trialApplyT(trial.camF,d),ph=Math.acos(C.clamp(-l[1],-1,1)),th=Math.atan2(-l[2],-l[0]),k=1-Math.exp(-dt*9);c.ph+=(ph-c.ph)*k;c.th+=trialWrap(th-c.th)*k;}
+ const want=trial.zoom&&!trial.cine?1:0,z=trial.zoomK||0;trial.zoomK=want>z?Math.min(want,z+dt*7):Math.max(want,z-dt*7);c.fov=2*Math.atan(Math.tan(.36)/(1+(TRIAL_HAND.zoom-1)*trial.zoomK));
+}
+const trialZoomNear=c=>{if(trial.zoomK>.5&&!trial.spectate)c.near=c.r+Math.max(3,(trial.p?.len||0)*.6);};
+// Why the guns under the trigger do not fire now: {text, cmd: what a press on the line does}, or null when they can, or when nobody asks (no target in the sight and no trigger pulled).
+function trialWhyNot(){
+ const u=trialSystemsUnit(),lock=trial.heldLock||trial.aim?.lock,asked=trial.fire||trial.fireKey||trial.fire2||trial.fireKey2;if(asked)trial.askedAt=trial.t;if(trial.jump||trial.freeLook||u?.dead||u?.out||trial.battle?.result||!lock&&!(trial.t-(trial.askedAt??-9)<1.5))return null;
+ const s=trialWeaponChosen();if(s&&!s.gun){const q=trialMissileStateOf(s.items);return q.ready||q.text==='発射中'?null:{text:q.text==='残弾なし'?`${s.name}：残弾なし`:q.text==='給電停止'?`${s.name}：給電が止まっています`:`${s.name}：再装填中 ${q.text}`};}
+ const all=(trial.turrets||[]).filter(t=>!t.pd&&trialGunPulled(t,true,false)&&!trialGunAuto(t)),ts=all.filter(t=>!t.dead);if(!all.length)return null;if(!ts.length)return {text:'この砲はすべて壊れています'};
+ if(trial.gunMode==='home')return {text:'砲を初期位置に固定中。押すと解除',cmd:'gun:free'};
+ const off=ts.find(t=>!trialGunOrdered(t));if(off&&ts.every(t=>!trialGunOrdered(t))){const k=trialSwitchKind(off);return {text:`${{laser:'ターボレーザー',ion:'イオン砲',heavy:'艦首砲'}[k]}が切れています。押すと入れます`,cmd:k+'-toggle'};}
+ if(ts.every(trialRecoilGun)&&u&&C.cruising(u))return C.holdingState(u)==='braking'?{text:'減速中：停止力が入ると撃てます'}:{text:'停止力が切れています。押すと入れます',cmd:'holding-toggle'};
+ const en=trial.energy,dry=t=>t.starved||en&&en.E<trialShotEnergyTT(t)*(t.costK??1),reach=t=>t.reach||TRIAL_GUN.range,far=lock?tv.len(tv.sub(lock.pos,trial.P))-(lock.radius||0):0;
+ if(ts.some(t=>t.ready&&!t.held&&(t.reload<=0||t.reload<2&&!dry(t))&&!dry(t)))return null;
+ const why=t=>t.held?'friend':t.far?'far':!t.arc?'arc':t.clearDir&&!t.clear?'hull':t.gasStarved?'gas':!(t.charge>0)?'cell':u&&(C.powerFactor?.(u,'weapon')===0)?'power':u&&C.heatLim?.(u,'weapon')===0?'heat':!t.aimed?'turn':dry(t)?'dry':t.reload>0?'load':'turn',n=new Map();for(const t of ts){const k=why(t);n.set(k,(n.get(k)||0)+1);}
+ const k=[...n].sort((a,b)=>b[1]-a[1])[0][0],G=!!trial.ground,least=Math.min(...ts.map(t=>t.reload>0?t.reload:Infinity));
+ return {friend:{text:'味方が射線にいます'},far:{text:`射程外：あと ${trialDistText(Math.max(0,far-Math.max(...ts.map(reach))))}`},arc:{text:trial.still?'射界の外です':G?'射界の外：車体の向きを変えてください':trial.craft?'射界の外：機首を敵へ向けてください':'射界の外：艦首を下げるか、ロールで甲板を敵へ向けてください'},hull:{text:G?'自分の車体が射線をふさいでいます':trial.craft?'自分の機体が射線をふさいでいます':'自分の船体が射線をふさいでいます'},gas:{text:'レーザーガス切れ：帰還して補給してください'},cell:{text:'砲の充電装置がありません'},power:{text:'砲へ電力が届いていません'},heat:{text:'過熱：砲が止まっています'},turn:{text:'砲塔を回しています'},dry:{text:`砲を充電中 ${en?.cap>0?Math.round(C.clamp(en.E/en.cap,0,1)*100)+'%':''}`},load:{text:Number.isFinite(least)?`装填中 あと ${Math.max(1,Math.ceil(least))} 秒`:'装填中'}}[k];
+}
+// The weapons beside the own ship: the chosen one (orange) and the others, each with how many of its guns can fire. Three at most, two on a phone; the rest behind 「ほか」 (the list of before).
+function trialTagsHud(hud){
+ const box=hud.querySelector('[data-th="tags"]');if(!box||typeof trialWeaponSets!=='function')return;const sets=trialWeaponSets(),c=trialWeaponChoices(),many=trialWeaponMany(),W=hud.clientWidth||900,H=hud.clientHeight||600,most=W<900||H<500?2:4,on=Math.max(0,c.findIndex(([k])=>k===trial.weapon));if(!sets.length){setHTML(box,'');return;}
+ let show=(many?c:c.slice(0,1)).map((x,i)=>({k:x[0],name:x[1],i}));if(show.length>most){const cur=show[on],rest=show.slice(0,most-1);show=[...(rest.includes(cur)?show.slice(0,most-1):[...rest.slice(0,most-2),cur]),{more:c.length-(most-1)}];}
+ const tag=x=>{if(x.more)return `<button type="button" class="th-tag more" data-trial-cmd="weapons" aria-controls="thWeapons" aria-expanded="${!($('#thWeapons')?.hidden??true)}"><b>武装の一覧</b><small>ほか ${x.more}</small></button>`;
+  const s=sets.find(s=>s.key===x.k),items=(s?s.items:sets.filter(s=>s.gun).flatMap(s=>s.items)).filter(t=>!t.dead);let text,k=1,cls='ok';
+  if(s&&!s.gun){const q=trialMissileStateOf(items);text=q.text;k=q.fill;cls=q.ready?'ok':'wait';}
+  else if(items.length&&items.every(trialGunAuto)){const n=items.filter(t=>t.firing).length;text=`自動 ${n}/${items.length}`;k=n/items.length;}
+  else{const ok=items.filter(t=>t.ready&&t.reload<=0&&!t.starved).length;text=items.length?!trialGunOrdered(items[0])&&s?'スイッチ OFF':`射撃可 ${ok}/${items.length}`:'破壊';k=items.length?ok/items.length:0;cls=k>=.5?'ok':k>0?'wait':'ng';}
+  return `<button type="button" class="th-tag ${cls}" ${many?`data-trial-cmd="weapon:${x.i}"`:'disabled'} aria-pressed="${x.i===on}"><b>${esc(x.name)}</b><small>${text}</small><i style="--k:${k.toFixed(2)}"></i></button>`;};
+ setHTML(box,show.map(tag).join(''));
+}
+// The own ship seen from above: the side its shield stands on, its turret, three bars; and beside it only what wants care.
+function trialOwnHud(hud){
+ const u=trialSystemsUnit(),el=k=>hud.querySelector(`[data-th="${k}"]`),box=el('ownbars');if(!u||!box)return;const pc=x=>Math.round(C.clamp(x||0,0,1)*100),bar=(name,k,cls)=>`<span class="${cls}${k<.35?' low':k<.7?' mid':''}"><em>${name}</em><i><u style="width:${pc(k)}%"></u></i></span>`;
+ const heat=C.heatStatus(u),hot=heat?.capacityJ>0&&Number.isFinite(heat.qJ)?C.clamp(heat.qJ/heat.capacityJ,0,1):0,fuel=typeof C.shipFuelGauge==='function'?C.shipFuelGauge(u):null,cr=crewShare(u),sh=u.shieldMax>0?C.clamp(u.shield/u.shieldMax,0,1):null;
+ setHTML(box,(sh==null?'':bar('シールド',sh,'sh'))+bar(trial.craft?'機体':'装甲',u.armor??1,'ar')+(trial.craft&&fuel?.reactorW>0?bar('燃料',fuel.share,'fu'):cr!=null&&!trial.craft?bar('乗員',cr,'cr'):`<span class="he${hot>=.9?' low':hot>=.7?' mid':''}"><em>蓄熱</em><i><u style="width:${pc(hot)}%"></u></i></span>`));
+ const arc=el('ownarc');if(arc){const f=u.shieldFace,B=trial.battle,up=sh>0&&!C.shieldStowed(u),d=Array.isArray(f)?trialApplyT(trial.R,B?.E?trialApply(B.E,f):f):[1,0,0];arc.style.opacity=up?(.35+.65*sh).toFixed(2):'0';arc.style.transform=`rotate(${(Math.atan2(d[2],d[0])*180/Math.PI).toFixed(0)}deg)`;}
+ const g=el('ownturret'),t=(trial.turrets||[]).find(t=>!t.dead&&!t.pd&&!t.pilot)||(trial.turrets||[]).find(t=>!t.dead&&!t.pd),way=t?.bd?Math.atan2(t.bd[2],t.bd[0])*180/Math.PI:0;if(g)g.style.transform=`rotate(${way.toFixed(0)}deg)`;
+ const put=(k,v,cls)=>{const e=el(k);if(!e)return;if(sourceText(e)!==v)e.textContent=v;if(cls!=null&&e.className!==cls)e.className=cls;};
+ put('turretnow',Math.abs(way)<1.5?'正面':`${way<0?'左':'右'} ${Math.abs(way).toFixed(0)}°`);{const h=C.holdingState(u);put('holdnow',{cruise:'切',braking:'減速中',holding:'入'}[h],h==='holding'?'ok':h==='braking'?'wait':'');}
+ if(el('foilnow')){const open=trialFoilTarget(),q=u&&trialFoilUnit()?.fo,d=q?.d?.length?q.d.reduce((a,b)=>a+b,0)/q.d.length:open?1:0;put('foilnow',d>.99?'開':d<.01?'閉':'動作中',d>.99?'ok':d<.01?'':'wait');}
+ const chips=[],load=trial.power?.load||0,r=trial.systemsRuntime;if(hot>=.9)chips.push(['ng','過熱']);else if(hot>=.7)chips.push(['wait',`蓄熱 ${pc(hot)}%`]);if(load>=1.15)chips.push(['wait',`電力不足 ${Math.round(load*100)}%`]);if(fuel?.reactorW>0&&fuel.share<.2)chips.push([fuel.leftJ<=0?'ng':'wait',fuel.leftJ<=0?'燃料切れ':`燃料 ${pc(fuel.share)}%`]);if(r?.gasSeconds===0)chips.push(['ng','レーザーガス切れ']);if(r?.lifeSeconds===0)chips.push(['ng','物資切れ']);if(C.shieldStowed(u)&&u.shieldMax>0&&trial.battle&&!trial.battlePlan?.targets)chips.push(['','シールド収納中']);if(u.fire?.some?.(f=>f>0))chips.push(['ng','火災']);
+ setHTML(el('chips'),chips.map(([c,t])=>`<span class="${c}">${t}</span>`).join(''));
+}
+function trialLeverHud(hud){
+ const box=hud.querySelector('[data-th-lever]');if(!box)return;const v=trialThrottleCommand(),k=trialLeverAt(v),z=trialLeverAt(0),pc=x=>(x*100).toFixed(1)+'%',el=q=>box.querySelector(`[data-th="${q}"]`),g=el('grip'),f=el('leverfill');
+ if(g)g.style.bottom=pc(k);if(f){f.style.bottom=pc(Math.min(k,z));f.style.height=pc(Math.abs(k-z));f.classList.toggle('back',v<0);}setHTML(el('stops'),trialLeverStops().map(([q,l,c])=>`<span class="${c||''}" style="bottom:${pc(trialLeverAt(q))}">${l}</span>`).join(''));
+}
+// Where the bow points, where the ship really goes, and the course it is turning to, drawn over the view. All three stand far away (the direction alone counts).
+function trialWayHud(){
+ const hud=$('#trialHud');if(!hud||!view||trial.spectate)return;const hr=hud.getBoundingClientRect(),eye=view.eye(),W=hr.width,H=hr.height,el=k=>hud.querySelector(`[data-th="${k}"]`),fwd=trialCol(trial.R,0),v=tv.len(trial.V),fast=!!trial.jump&&trial.jump.phase!=='spool',free=!trial.ground&&!trial.still&&!fast;
+ const at=d=>{const p=view.project(tv.add(eye,d,2e5));return p&&p[2]>-1&&p[2]<1&&p[0]>hr.left+8&&p[0]<hr.right-8&&p[1]>hr.top+8&&p[1]<hr.bottom-8?[p[0]-hr.left,p[1]-hr.top]:null;},put=(k,q,text)=>{const e=el(k);if(!e)return;if(e.hidden===!!q)e.hidden=!q;if(!q)return;e.style.transform=`translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`;const m=e.querySelector('em');if(m&&text!=null&&sourceText(m)!==text)m.textContent=text;};
+ const mid=q=>q&&Math.hypot(q[0]-W/2,q[1]-H/2)<16;let b=free&&el('nose')?.hidden!==false?at(fwd):null;if(mid(b)&&!trial.zoom)b=null;put('bow',b);
+ const go=v>Math.max(1,(trial.p?.maxSpeed||0)*.01)?tv.scale(trial.V,1/v):null,off=go?Math.acos(C.clamp(tv.dot(go,fwd),-1,1)):0,l=go?trialApplyT(trial.R,go):null;put('drift',free&&go&&off>.02?at(go):null,l?(()=>{const y=Math.round(Math.atan2(l[2],l[0])*180/Math.PI);return l[0]<0?'流れ 後ろ':Math.abs(y)>=3?`流れ ${y<0?'左':'右'}へ${Math.abs(y)}°`:'流れ';})():'');
+ const c=trial.course;if(!c){put('course',null);return;}const a=trialAttitude(),max=trialMaxRates(),[y,p]=trialCourseOff(a),d=x=>Math.round(Math.abs(x)*180/Math.PI),s=Math.max(Math.abs(y)/(max[1]||1e-3),Math.abs(p)/(max[2]||1e-3));put('course',at(trialCourseDir()),`進路 ${d(y)?`${y<0?'左':'右'}${d(y)}°`:''}${d(p)?` ${p<0?'下':'上'}${d(p)}°`:''}${s>=1?`・あと ${trialDurText(Math.ceil(s))}`:''}`);
+}
+// The rest of what the buttons show; called with trialHudUpdate.
+function trialThumbsHud(hud){
+ trialLeverHud(hud);trialTagsHud(hud);trialOwnHud(hud);const el=k=>hud.querySelector(`[data-th="${k}"]`),why=trialWhyNot(),w=el('why');if(w){if(w.hidden!==!why)w.hidden=!why;if(why){if(sourceText(w)!==why.text)w.textContent=why.text;w.disabled=!why.cmd;if(why.cmd)w.dataset.trialCmd=why.cmd;else delete w.dataset.trialCmd;}}
+ const press=(k,on)=>{const e=el(k);if(e&&e.getAttribute('aria-pressed')!==String(!!on))e.setAttribute('aria-pressed',String(!!on));};press('zoom',trial.zoom);press('rollbtn',trial.rollStick);press('pausebtn',trial.paused);
+ const fixed=trial.gunMode==='enemy',f=el('free');if(f)f.hidden=!fixed;hud.querySelector('[data-th-target]')?.classList.toggle('on',fixed||!!trial.aim?.lock);
+ const ts=(trial.turrets||[]).filter(t=>!t.dead&&!t.pd&&trialGunPulled(t,true,false)&&!trialGunAuto(t)),k=ts.length?ts.filter(t=>t.ready&&t.reload<=0&&!t.starved).length/ts.length:0,b=hud.querySelector('[data-th-fire]');if(b){b.style.setProperty('--fill',k.toFixed(2));b.classList.toggle('off',!!why);}
+ const keys=trialByKeys();if(hud.classList.contains('keys')!==keys)hud.classList.toggle('keys',keys);const t=el('thumbs'),text='指のボタン '+({auto:'自動',on:'出す',off:'隠す'}[trialThumbs()]);if(t&&sourceText(t)!==text)t.textContent=text;const h=hud.classList.contains('nokeys');if(h!==!!trial.keysShut)hud.classList.toggle('nokeys',!!trial.keysShut);
+}
+// Flown by keys and mouse, the buttons for the thumbs are not shown: by what the player used last, a finger or not, unless the menu says otherwise.
+const TRIAL_THUMBS='yard.thumbs';
+function trialThumbs(){if(!trial.thumbs){let v=null;try{v=LS.get(TRIAL_THUMBS);}catch(e){}trial.thumbs=['auto','on','off'].includes(v)?v:'auto';}return trial.thumbs;}
+function trialByKeys(){const t=trialThumbs();return t==='off'||t==='auto'&&!(trial.touched??(typeof matchMedia==='function'&&!matchMedia('(hover:hover) and (pointer:fine)').matches));}
+function trialOwnOpen(){if(trial.ownOpen==null)trial.ownOpen=(window.innerWidth||0)>=1000;return trial.ownOpen;}
+function trialOwnShow(on){trial.ownOpen=on;const p=$('#thOwn'),b=document.querySelector('[data-trial-cmd="own"]');if(p)p.hidden=!on;b?.setAttribute('aria-expanded',String(on));}
+function trialBindThumbs(hud){
+ const lever=hud.querySelector('[data-th-lever]'),look=hud.querySelector('[data-th-look]'),tgt=hud.querySelector('[data-th-target]');trialOwnShow(trialOwnOpen());trialKeysBegin();
+ if(lever){let id=null;const set=e=>{const r=lever.getBoundingClientRect(),pad=10,k=C.clamp(1-(e.clientY-r.top-pad)/Math.max(1,r.height-2*pad),0,1);let v=trialLeverValue(k);for(const [q] of trialLeverStops())if(Math.abs(trialLeverAt(q)-k)<.035)v=q;/* ★ it catches on its stops */trialSetThrottle(v);trialHudUpdate(true);};
+  lever.addEventListener('pointerdown',e=>{if(id!=null||e.target.matches?.('input'))return;e.preventDefault();id=e.pointerId;lever.setPointerCapture(id);lever.classList.add('on');set(e);});lever.addEventListener('pointermove',e=>{if(e.pointerId===id)set(e);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])lever.addEventListener(ev,e=>{if(e.pointerId===id){id=null;lever.classList.remove('on');}});}
+ if(look){let at=null,far=false;look.addEventListener('pointerdown',e=>{look.setPointerCapture(e.pointerId);at=[e.clientX,e.clientY];far=false;});look.addEventListener('pointermove',e=>{if(!at)return;if(!far&&Math.hypot(e.clientX-at[0],e.clientY-at[1])<8)return;if(!far){far=true;trialFreeLook(true);}trialLookBy(e.clientX-at[0],e.clientY-at[1],1.6);at=[e.clientX,e.clientY];});
+  for(const ev of ['pointerup','pointercancel','lostpointercapture'])look.addEventListener(ev,()=>{at=null;if(far)trialFreeLook(false);});look.addEventListener('click',e=>{if(far){far=false;e.preventDefault();e.stopPropagation();}});}
+ if(tgt){let timer=0,long=false;const up=()=>{clearTimeout(timer);timer=0;trialWatch(false);tgt.classList.remove('hold');};tgt.addEventListener('pointerdown',e=>{e.preventDefault();tgt.setPointerCapture(e.pointerId);long=false;clearTimeout(timer);timer=setTimeout(()=>{long=true;trialWatch(true);tgt.classList.add('hold');},TRIAL_HAND.hold);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])tgt.addEventListener(ev,up);tgt.addEventListener('click',()=>{if(long){long=false;return;}trialTargetNext();trialHudUpdate(true);});tgt.addEventListener('contextmenu',e=>e.preventDefault());}
+}
+// Two quick taps on the sky give a ship a course that way; one alone does nothing under a finger. A click of the mouse takes hold of it: from then on its way aims, the left button fires, the right one shows the picture larger, and Esc gives the
+// pointer back. Where the browser refuses that, a click fires and a drag aims, as before.
+function trialSkyTap(x,y,type){
+ if(type==='mouse'){const cv=$('#cv');trialKeysSeen();if(trial.noLock||typeof cv?.requestPointerLock!=='function'){trialCommand('fireTap');return;}try{cv.requestPointerLock()?.catch?.(()=>{trial.noLock=true;});}catch(e){trial.noLock=true;}return;}
+ const now=performance.now(),q=trial.skyTap;trial.skyTap={x,y,t:now};if(!q||now-q.t>TRIAL_HAND.again||Math.hypot(x-q.x,y-q.y)>40)return;trial.skyTap=null;if(trial.craft||trial.ground)return;const r=view?.ray(x,y);if(r)trialCourseOrder(r.d);
+}
+function trialCourseOrder(d){if(trialCourseSet(d))toast('進路を変えます。舵に触れると取り消します');}
+const trialMouseOn=()=>trial.on&&!trial.spectate&&!shot.on&&document.pointerLockElement===$('#cv');
+const trialMouseHeld=e=>trial.on&&!trial.spectate&&!shot.on&&e.pointerType==='mouse'&&(trialMouseOn()||e.button===2);
+function trialMouse(e,kind){
+ if(kind==='move'){if(!trialMouseOn())return false;trialLookBy(e.movementX||0,e.movementY||0,.5);return true;}
+ if(e.button===2)trial.zoom=kind==='down'&&trial.on&&!trial.spectate;else if(e.button===0&&(kind==='up'?trial.mouseFire:trialMouseOn()))trial.fire=trial.mouseFire=kind==='down';return true;
+}
+function trialBindMouse(){
+ const cv=$('#cv');cv?.addEventListener?.('mousedown',e=>{if(trialMouseOn()||trial.on&&e.button===2)trialMouse(e,'down');});window.addEventListener('mouseup',e=>{if(trial.on)trialMouse(e,'up');});
+ document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)return;trial.unlockedAt=performance.now();if(trial.mouseFire)trial.fire=trial.mouseFire=false;});document.addEventListener('pointerlockerror',()=>{trial.noLock=true;});
+ document.addEventListener('pointerdown',e=>{if(e.pointerType)trial.touched=e.pointerType!=='mouse';},true);
+}
+// Esc shuts what is open, or has just given the mouse back; only then does it end the flight.
+function trialEscape(){
+ for(const [id,cmd] of [['thMenu','menu'],['thWeapons','weapons']]){const m=document.getElementById(id);if(m&&!m.hidden){trialCommand(cmd);return true;}}
+ return trial.unlockedAt>0&&performance.now()-trial.unlockedAt<900;
+}
+// The table of the keys stands there until the first of them is used (user 2026-12-27「操作する時にヘルプの窓が閉じて見やすくなるようにして」), and from then on, in later flights too, behind its button.
+const TRIAL_KEYS_SEEN='yard.keysSeen';
+function trialKeysSeen(){if(trial.keysShut==null){let v=null;try{v=LS.get(TRIAL_KEYS_SEEN);if(!v)LS.set(TRIAL_KEYS_SEEN,'1');}catch(e){}}if(trial.keysShut==null)trial.keysShut=true;}
+function trialKeysBegin(){if(trial.keysShut==null){try{if(LS.get(TRIAL_KEYS_SEEN))trial.keysShut=true;}catch(e){}}}
 // 4c The reactor load next to the throttle: power in use ÷ the generation currently available from all reactors
 // (aux included, after damage, heat and fuel limits) (trial.power.load, the figure the
 // 炉心負荷 status already shows). The bar fills to 150%; the mark is 100%. Power order stays fixed.
@@ -11799,7 +11949,7 @@ function trialLoadMeter(hud,pw){
  const box=hud?.querySelector?.('[data-th-load]');if(!box)return;
  // With no reactor output (power lost: P is 0 and load reads 0) there is no load to show: 「—」, not 0 %.
  const load=Number.isFinite(pw?.load)&&pw.P>0?Math.max(0,pw.load):null,pct=load==null?null:Math.round(load*100),level=load==null?'none':load>=1.15?'ng':load>=.95?'wait':'ok';
- const bar=box.querySelector('[data-th="loadbar"]');if(bar)bar.style.height=(load==null?0:Math.min(load,1.5)/1.5*100).toFixed(1)+'%';
+ const bar=box.querySelector('[data-th="loadbar"]');if(bar){const k=(load==null?0:Math.min(load,1.5)/1.5*100).toFixed(1)+'%';bar.style.height=k;bar.style.setProperty?.('--k',k);}
  if(box.dataset.level!==level)box.dataset.level=level;const v=String(Math.min(150,pct??0));if(box.getAttribute('aria-valuenow')!==v)box.setAttribute('aria-valuenow',v);
  const store=pw?.store===true/* 2026-12-23 #192: no reactor aboard, the charging zones' output */,label=box.querySelector('[data-th="load"]'),text=store?pct==null?'電源 —':`電源 ${pct}%`:pct==null?'炉心 —':`炉心 ${pct}%`;if(label&&sourceText(label)!==text)label.textContent=text;
  if(pw&&store!==(box.dataset.plant==='store')){box.dataset.plant=store?'store':'reactor';box.setAttribute('aria-label',store?'電源の負荷':'炉心負荷');box.setAttribute('title',store?'電源の負荷（使用中の電力÷充電区画の出力）':'炉心負荷（使用中の電力÷現在の発電可能出力・全反応炉）');}
@@ -11815,32 +11965,27 @@ function trialHudUpdate(full){
  const s=Math.floor(trial.t);set('clock',`T+${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`);set('cam','視点 '+trialCamName(trial.camMode));set('camq',trialCamName(trial.camMode));
  const r=trial.rec,g=trial.gun;const B=trial.battle;if(B&&!B.plan?.targets){const foes=B.b.units.filter(u=>u.team===1&&!u.sortie/* 2026-12-18 #127 ships, not their craft */),up=foes.filter(u=>!u.dead&&!C.outOfAction(u)&&!u.absent).length,last=B.ticker[B.ticker.length-1];set('records',`戦況　敵 ${up}/${foes.length} 隻 · 撃沈 ${foes.filter(u=>u.dead).length} · 戦闘不能 ${foes.filter(u=>!u.dead&&u.out).length} · 無力化 ${foes.filter(shipNeutral).length} · 射撃 ${num(g.shots)} 発 / 命中 ${num(Math.round(g.hits))}${last?' ｜ '+last.text:''}`);}else set('records',`公試記録　${trial.still?'':`${trial.ground?'最高速度':'最高速力'} ${trial.walk?trialWalkText(r.top):trialSpeedText(r.top)} · 0→全速 ${r.accel==null?(r.run?'計測中…':'—'):Math.round(r.accel)+' 秒'} · ${trial.ground?'旋回径':'全舵旋回径'} ${r.turn==null?'—':trial.walk?trialDistText(r.turn):(r.turn/1000).toFixed(1)+' km'} · `}射撃 ${num(g.shots)} 発${g.missiles?` · ミサイル ${num(g.missiles)} 発`:''} / 命中 ${num(Math.round(g.hits))} / 撃破 ${g.kills}${g.pdKills?` · 点防御 撃墜 ${g.pdKills}`:''}${trialSwRecord()}`);
  const rp=q('records');if(rp)rp.hidden=!trialRecordsOn();set('recbtn',trialRecordsOn()?'記録を隠す':'記録を表示');set('swarcbtn',trial.swArc===false?'超兵器の射界を表示':'超兵器の射界を隠す');
- const w=q('warn');if(w){const hint=trialArcHint(),txt=trialPropulsionWarning()||trialCraftSystemsWarning()||trial.warn||(trial.controlBrake?trial.controlSpeed>=trialTopSpeed(trialSystemsUnit())*(1-1e-9)?'最高速度まで減速中':'管制速度まで減速中':'')/* 2026-12-09 #97 the governor's notice, after every warning of the step (the atmosphere, the edge, a friend in the line of fire, a patrol alert): trial.warn is cleared each step and the others test it, so set there it either never showed or hid them (browser check, regression review) */||(trial.level?'姿勢を水平に戻しています…':'')||hint;w.hidden=!txt;if(sourceText(w) !== String(txt))w.textContent=txt;}
+ const w=q('warn');if(w){const txt=trialPropulsionWarning()||trialCraftSystemsWarning()||trial.warn||(trial.controlBrake?trial.controlSpeed>=trialTopSpeed(trialSystemsUnit())*(1-1e-9)?'最高速度まで減速中':'管制速度まで減速中':'')/* 2026-12-09 #97 the governor's notice, after every warning of the step (the atmosphere, the edge, a friend in the line of fire, a patrol alert): trial.warn is cleared each step and the others test it, so set there it either never showed or hid them (browser check, regression review) */||(trial.level?'姿勢を水平に戻しています…':'')/* 2026-12-28 why the guns do not bear is told under the sight (trialWhyNot) */;w.hidden=!txt;if(sourceText(w) !== String(txt))w.textContent=txt;}
  const bar=q('speedbar');if(bar)bar.style.height=((trial.walk?Math.abs(trial.walk.w.go):trialMainOutput())*100).toFixed(1)+'%';
  const throttle=trialThrottleCommand(),lever=hud.querySelector('[data-th-throttle]');if(lever&&Number(lever.value)!==throttle*100)lever.value=String(throttle*100);
- const row=hud.querySelector('[data-th-row="rudder"]');if(row){row.querySelector('.ord').style.left=((trial.rudder+2)/4*100)+'%';row.querySelector('.act').style.left=(C.clamp(trial.w[1]/(max[1]||1),-1,1)*50+50).toFixed(1)+'%';}set('rudder',trialRudderText());
+ const row=hud.querySelector('[data-th-row="rudder"]');if(row){row.querySelector('.ord').style.left=((trialHelm()+1)*50).toFixed(1)+'%';row.querySelector('.act').style.left=(C.clamp(trial.w[1]/(max[1]||1),-1,1)*50+50).toFixed(1)+'%';}set('rudder',trialRudderText());
  const aim=trial.aim,held=trial.heldLock;if(held&&held!==aim?.lock)set('range',`${GUN_MODES.enemy.name} · ${held.ship&&!trial.ground?'敵艦':'標的'} ${trialDistText(tv.len(tv.sub(held.pos,trial.P)))}`);else set('range',aim?(aim.lock?(aim.lock.ship&&!trial.ground?'敵艦 ':aim.lock.kind==='craft'?(trial.battle?'敵機 ':'標的機 '):'標的 '):'')+trialDistText(aim.dist)+trialAirLossText(aim.dist):'—');hud.querySelector('.th-reticle')?.classList.toggle('lock',!!aim?.lock);
  const all=trial.turrets,every=trial.weapon==null||typeof trialGunPulled!=='function'||trialWeaponChosen()?.gun===false,ts=all.filter(t=>!t.pd&&(every||trialGunPulled(t,true,false))&&!(typeof trialGunAuto==='function'&&trialGunAuto(t))/* 2026-12-24 the guns of the weapon chosen (every gun of a craft while a launcher is; a ship's fire by themselves then) */),pdl=all.filter(t=>t.pd&&!t.dead),pdOn=pdl.filter(t=>t.pdTarget).length,pdFire=pdl.filter(t=>t.firing).length,autos=typeof trialGunAuto==='function'?all.filter(t=>!t.dead&&trialGunAuto(t)):[],ready=ts.filter(t=>t.ready).length,loaded=ts.filter(t=>t.ready&&t.reload<=0).length,blocked=ts.filter(t=>t.arc&&t.clearDir&&!t.clear).length,out=ts.filter(t=>!t.arc).length,turning=ts.length-ready-blocked-out;
  const pw=trial.power,en=trial.energy,ef=en&&en.cap>0?Math.min(1,en.E/en.cap)/* 2026-12-27 firing guns hold more than a volley for a moment */:0,load=pw?.load||0,nochg=ts.filter(t=>t.charge<=0).length,starved=ts.filter(t=>t.ready&&t.reload<=0&&en&&en.E<trialShotEnergyTT(t)*(t.costK??1)).length,fireable=Math.max(0,loaded-starved),thrust=pw?.engF??0;
  trialLoadMeter(hud,pw);
  // The throttle readout under the lever, with the thrust limit when the reactor cannot feed the whole order.
  if(trial.ground&&!trial.still){const t=trial.walk?trial.walk.w.go:trialThrottleCommand();trialDriveHud(hud);set('tele',Math.abs(trial.vf)<.05&&Math.abs(t)<.005?'停止':trial.vf<-.05?'後退':trial.drive?.held?'制動':trial.walk?`${Math.round(t*100)}%`:`推力 ${Math.round(Math.max(0,t)*100)}%`);}else{const t=trialThrottleCommand();set('tele',(t<0?'後進 ':'')+(Math.abs(t)*100).toFixed(1)+'%'+(thrust<.98&&Math.abs(t)>0?` · 推力 ${Math.round(thrust*100)}%`:''));}
- const gn=q('guns'),gs=q('gunstat');if(gn&&gs){
-  // Each figure carries a full and a short label; the layout picks which shows.
-  const it=(cls,l,sh,v)=>`<span class="${cls}"><em class="l">${l}</em><em class="s">${sh}</em> ${v}</span>`,eCls=ef<.25?'ng':ef<.6?'wait':'ok',lCls=load>=1.15?'ng':load>=.95?'wait':'ok';
-  const html=(ts.length?it('ok','● 射撃可','射撃可',fireable)+it('wait','● 装填・旋回','装填',Math.max(0,ready-loaded+turning-nochg))+(starved?it('wait','● 充電待ち','充電',starved):'')+it('ng','● 遮蔽・射界外','射界外',blocked+out)+(nochg?it('ng','● 充電装置なし','充電なし',nochg):''):autos.length?'':'<span class="ng">主砲なし</span>')+(autos.length?it(autos.some(t=>t.autoFoe)?'wait':'ok','● 自動射撃','自動',`${autos.filter(t=>t.firing).length}/${autos.length}`):'')+(pdl.length?(C.automaticPointDefenseEnabled(trialSystemsUnit())===false?it('wait','● 点防御（自動迎撃 OFF・待機）','点防御','OFF')/* 2026-12-07 Q-3: OFF, the point defence stands idle (high-effort review of J12-a: it showed ready) */:it(pdOn?'wait':'ok','● 点防御','点防御',pdOn?`射撃 ${pdFire}/${pdl.length}`:pdl.length)):'')+it(eCls,'⚡ 兵装エネルギー','⚡',Math.round(ef*100)+'%')+trialCraftSystemsHTML()+trialFuelHTML();
-  const grew=gs._sourceHTML?.length!==html.length;setHTML(gs,html);const gm=q('gunmode'),M=GUN_MODES[trial.gunMode||'free'],gl=`<em class="l">主砲 ${M.name}</em><em class="s">${M.short}</em>`;if(gm)setHTML(gm,gl);gm?.classList.toggle('on',(trial.gunMode||'free')!=='free');const vb=q('volley'),vs=trial.volley==='salvo',vl=`<em class="l">${vs?'斉射':'連続射撃'}</em><em class="s">${vs?'斉射':'連続'}</em>`;if(vb)setHTML(vb,vl);vb?.classList.toggle('on',vs);
+ const gs=q('gunstat');if(gs){
+  const it=(cls,l,v)=>`<span class="${cls}"><em>${l}</em> ${v}</span>`,eCls=ef<.25?'ng':ef<.6?'wait':'ok',lCls=load>=1.15?'ng':load>=.95?'wait':'ok';
+  const html=(ts.length?it('ok','● 射撃可',fireable)+it('wait','● 装填・旋回',Math.max(0,ready-loaded+turning-nochg))+(starved?it('wait','● 充電待ち',starved):'')+it('ng','● 遮蔽・射界外',blocked+out)+(nochg?it('ng','● 充電装置なし',nochg):''):autos.length?'':'<span class="ng">主砲なし</span>')+(autos.length?it(autos.some(t=>t.autoFoe)?'wait':'ok','● 自動射撃',`${autos.filter(t=>t.firing).length}/${autos.length}`):'')+(pdl.length?(C.automaticPointDefenseEnabled(trialSystemsUnit())===false?it('wait','● 点防御（自動迎撃 OFF・待機）','OFF')/* 2026-12-07 Q-3: OFF, the point defence stands idle (high-effort review of J12-a: it showed ready) */:it(pdOn?'wait':'ok','● 点防御',pdOn?`射撃 ${pdFire}/${pdl.length}`:pdl.length)):'')+it(eCls,'⚡ 兵装エネルギー',Math.round(ef*100)+'%')+trialCraftSystemsHTML()+trialFuelHTML();
+  setHTML(gs,html);const gm=q('gunmode'),M=GUN_MODES[trial.gunMode||'free'],gl=`主砲 ${M.name}`;if(gm)setHTML(gm,gl);gm?.classList.toggle('on',(trial.gunMode||'free')!=='free');const vb=q('volley'),vs=trial.volley==='salvo',vl=vs?'斉射':'連続射撃';if(vb)setHTML(vb,vl);vb?.classList.toggle('on',vs);
   // v21.1 Escorts' behaviour (shown in a battle with escorts of ours).
-  const eb=q('escort'),B=trial.battle,hasEsc=!!(B&&!trial.rts&&B.me&&B.b.units.some(u=>!u.manual&&!u.sortie&&u.team===B.me.team&&!u.dead&&!u.absent));if(eb){if(eb.hidden===hasEsc)eb.hidden=!hasEsc;const ef=!!trial.escortFree,el=`<em class="l">随伴艦 ${ef?'自由攻撃':'護衛'}</em><em class="s">${ef?'攻撃':'護衛'}</em>`;setHTML(eb,el);eb.classList.toggle('on',!ef);}
-  trialGunsLayout(hud,gn,grew);}
- trialSwHud(q,set);
+  const eb=q('escort'),B=trial.battle,hasEsc=!!(B&&!trial.rts&&B.me&&B.b.units.some(u=>!u.manual&&!u.sortie&&u.team===B.me.team&&!u.dead&&!u.absent));if(eb){if(eb.hidden===hasEsc)eb.hidden=!hasEsc;const ef=!!trial.escortFree,el=`随伴艦 ${ef?'自由攻撃':'護衛'}`;setHTML(eb,el);eb.classList.toggle('on',!ef);}}
+ if(typeof trialThumbsHud==='function')trialThumbsHud(hud);trialSwHud(q,set);
  const ml=q('msl');if(ml){const m=trialMissileHudState();ml.style.setProperty('--fill',m.fill.toFixed(3));set('mslstate',m.text);ml.classList.toggle('ready',m.ready);}
  const ld=q('lead');if(ld){const p=trial.lead&&view?view.project(trial.lead):null,hr=hud.getBoundingClientRect(),ok=p&&p[2]>-1&&p[2]<1;ld.hidden=!ok;if(ok)ld.style.transform=`translate(${(p[0]-hr.left).toFixed(1)}px,${(p[1]-hr.top).toFixed(1)}px) rotate(45deg)`;}
- const st=hud.querySelector('[data-th-stick]'),si=trialStickInput();if(st){const txt=Math.abs(si.x)<.05&&Math.abs(si.y)<.05?'中立':`${si.y>0?'上げ':'下げ'} ${Math.round(Math.abs(si.y)*100)}% · ${si.x>0?'右':'左'}ロール ${Math.round(Math.abs(si.x)*100)}%`;if(st.getAttribute('aria-valuetext')!==txt)st.setAttribute('aria-valuetext',txt);}
+ const st=hud.querySelector('[data-th-stick]'),sq=trialStickInput(),si=trial.helm!=null?{x:trial.helm,y:sq.y}:sq,side=trial.craft?'':trial.helm!=null?'舵':'ロール';if(st){const txt=Math.abs(si.x)<.05&&Math.abs(si.y)<.05?'中立':`${si.y>0?'上げ':'下げ'} ${Math.round(Math.abs(si.y)*100)}% · ${si.x>0?'右':'左'}${side} ${Math.round(Math.abs(si.x)*100)}%`;if(st.getAttribute('aria-valuetext')!==txt)st.setAttribute('aria-valuetext',txt);}
 }
-// In a battle, a locked enemy that most guns cannot reach gets a hint: the
-// batteries bear when the target is above the deck, so pitch or roll toward it.
-function trialArcHint(){const B=trial.battle,ts=trial.turrets,lk=trial.aim?.lock;if(!B||B.result||!lk?.ship||!ts.length||trial.jump)return '';const every=trial.weapon==null||trialWeaponChosen()?.gun===false,live=ts.filter(t=>!t.dead&&!t.pd&&(every||trialGunPulled(t,true,false))&&!trialGunAuto(t)),bad=live.filter(t=>!t.arc||t.arc&&t.clearDir&&!t.clear).length;return live.length&&bad>=live.length*.7?trial.ground?trial.still?'主砲の射界外です':'主砲の射界外 — 車体の向きを変えてください':'主砲の射界外 — 艦首を下げるか、艦をロールさせて、甲板を敵艦に向けてください':'';}
 function trialWhere(){const s=trialSys();if(trial.ground)return `公試 · ${s.name} 地上`;if(trial.jump?.phase==='tunnel')return 'ハイパースペース';return (trial.mode==='battle'&&!trial.battlePlan?.sandbox?'艦隊戦':trial.returnTo==='title'?'パトロール':'公試')+' · '+s.name+(s.planet.ring&&!(trial.air0>.001)?'軌道 · '+(s.planet.ringName||'造船リング'):trial.rts?'星系':s.noBody?'深宇宙':trialOrbitName(s));}
 // 2026-12-02 The orbit layer the ship is in (R.SPACE.layers, by altitude over the surface): a trial begun far out no longer reads "low orbit".
 function trialOrbitName(s){if(trial.air0>.001)return ' 大気圏内';/* 2026-12-25 from about 58 km down (Core AIR.holdShare) */const L=Rts.SPACE.layers,P=trial.P,h=Array.isArray(P)&&s.planet?.radius>0?Math.hypot(P[0],P[1],P[2])-s.planet.radius:0;return (L.find(l=>h<l.top)||L[0]).name;}/* (a system with no radius given, or no ship placed yet, reads low orbit, as before) */
@@ -11884,7 +12029,7 @@ function surfaceRuntimeHTML(u){
  return html.length?`<div class="surface-runtime" data-surface-runtime>${html.join('')}</div>`:'';
 }
 function trialSelfUpdate(hud){
- const el=hud.querySelector('[data-th="self"]'),B=trial.battle,me=B?.me||trial.systemsUnit;if(!el)return;if(!me){if(el.innerHTML)el.innerHTML='';el.hidden=true;return;}el.hidden=false;
+ if($('#thOwn')?.hidden&&!trial.spectate)return;/* 2026-12-28 its window is shut */const el=hud.querySelector('[data-th="self"]'),B=trial.battle,me=B?.me||trial.systemsUnit;if(!el)return;if(!me){if(el.innerHTML)el.innerHTML='';el.hidden=true;return;}el.hidden=false;
  const pc=x=>Math.round(C.clamp(x,0,1)*100),sh=me.shieldMax>0?me.shield/me.shieldMax:0,bar=(lab,f,cls)=>`<div class="ts-row"><span>${lab}</span><i class="${cls}"><em style="width:${pc(f)}%"></em></i><small>${pc(f)}%</small></div>`;
  const lost=(me.mods||[]).map((h,i)=>h<=0?trial.p.modules?.[i]:null).filter(m=>m&&m.k!=='hull').concat(typeof C.lostPlates==='function'?C.lostPlates(me):[]/* 2026-12-24 #205 the armour plates, after the modules */),lostTxt=lost.length?'損傷 '+[...new Set(lost.map(m=>m.name))].slice(0,3).join('・')+(lost.length>3?` ほか`:''):'損傷なし';
  const allies=(B?.b.units||[]).filter(u=>u.team===0&&!u.manual&&!u.sortie/* 2026-12-18 #127 */),log=(B?.ticker||[]).slice(-3).reverse();
@@ -11932,6 +12077,14 @@ function trialCommand(cmd){
  else if(cmd==='level')trial.level=true;
  else if(cmd==='center'){trial.rudder=0;trial.level=false;}
  else if(cmd==='neutral'){trial.rudder=0;trial.level=true;}
+ else if(cmd==='zoom')trial.zoom=!trial.zoom;
+ else if(cmd==='target')trialTargetNext();
+ else if(cmd==='course'){if(trial.craft||trial.ground){toast('進路を置けるのは艦だけです');return;}if(trial.aim)trialCourseOrder(trial.aim.dir);}
+ else if(cmd==='rollstick'){trial.rollStick=!trial.rollStick;trial.helm=null;}
+ else if(cmd==='lever+'||cmd==='lever-'){const v=trialThrottleCommand(),up=cmd==='lever+',l=trialLeverStops().map(([q])=>q).sort((a,b)=>a-b);trialSetThrottle((up?l.find(q=>q>v+.005):l.reverse().find(q=>q<v-.005))??(up?1:trialThrottleLeast()));}
+ else if(cmd==='own'){trialOwnShow(!trialOwnOpen());trialHudUpdate(true);return;}
+ else if(cmd==='keys'){trial.keysShut=!trial.keysShut;}
+ else if(cmd==='thumbs'){const l=['auto','on','off'];trial.thumbs=l[(l.indexOf(trialThumbs())+1)%3];try{LS.set(TRIAL_THUMBS,trial.thumbs);}catch(e){}}
  else if(cmd==='cam'){trialSetCam(TRIAL_CAMS[(TRIAL_CAMS.indexOf(trial.camMode)+1)%TRIAL_CAMS.length]);toast('視点：'+trialCamName(trial.camMode));}
  else if(cmd==='reset'){if(trial.rts){toast('艦隊戦の途中では再開始できません');return;}if(trialSandbox()){trialSandboxEnd();return;}trialReset();}
  else if(cmd==='start'){if(!trialStartFree()){toast('戦闘の途中では開始位置を変えられません');return;}const l=trialStarts(),i=l.indexOf(trialStartOpt());trial.start=l[(i+1)%l.length].k;if(trialSandbox())trialSandboxEnd();else{trialReset();trialHudRemount();}const alt=trialStartAltitude(trialSys());toast('開始位置：'+trialStartOpt().name+(alt?`（高度 ${alt<1e4?alt/1000:num(Math.round(alt/1000))} km）`:''));}
@@ -11946,12 +12099,12 @@ function trialCommand(cmd){
  else if(cmd==='records'){trial.showRecords=!trialRecordsOn();}
  else if(cmd==='volley'){trialVolley();}
  else if(cmd==='escort'){trialEscortMode();}
- else if(cmd==='gunmode'||cmd.startsWith('gun:')){const ks=Object.keys(GUN_MODES),k=cmd==='gunmode'?ks[(ks.indexOf(trial.gunMode||'free')+1)%ks.length]:cmd.slice(4);if(!GUN_MODES[k])return;trial.gunMode=k;trial.gunTarget=trial.gunSighted=null;const M=GUN_MODES[k];toast(`主砲：${M.name} — ${M.note}`);const mb=document.querySelector('[data-th="gunmenu"]');if(mb)mb.innerHTML=`主砲 ${M.name} <kbd>G</kbd>`;}
+ else if(cmd==='gunmode'||cmd.startsWith('gun:')){const ks=Object.keys(GUN_MODES),k=cmd==='gunmode'?ks[(ks.indexOf(trial.gunMode||'free')+1)%ks.length]:cmd.slice(4);if(!GUN_MODES[k])return;trial.gunMode=k;trial.gunTarget=trial.gunSighted=null;const M=GUN_MODES[k];toast(`主砲：${M.name} — ${M.note}`);}
  else if(cmd==='shot'){shotSet(!shot.on);return;}
  else if(cmd==='mute'){sndToggle();return;}
  else if(cmd==='pause'){trialPause();return;}
  else if(cmd==='missile'){if(!trial.launchers.length){toast('ミサイル発射管がありません');return;}if(typeof trialCompositeOn==='function'&&trialCompositeOn()){toast('合成レーザーを撃っている間は、ミサイルを撃てません。');return;}trial.mslOrder=true;trial.mslAgain=false;}
- else if(cmd==='mslaim'){const i=(TRIAL_MSL_AIM.indexOf(trial.mslAim||'auto')+1)%TRIAL_MSL_AIM.length;trial.mslAim=TRIAL_MSL_AIM[i];toast('ミサイルの照準：'+TRIAL_MSL_AIM_NAME[trial.mslAim]);const b=$('#trialHud [data-th="mslaim"]');if(b)b.textContent=TRIAL_MSL_AIM_NAME[trial.mslAim];}
+ else if(cmd==='mslaim'){const i=(TRIAL_MSL_AIM.indexOf(trial.mslAim||'auto')+1)%TRIAL_MSL_AIM.length;trial.mslAim=TRIAL_MSL_AIM[i];toast('ミサイルの照準：'+TRIAL_MSL_AIM_NAME[trial.mslAim]);const b=$('#trialHud [data-th="mslaim"]');if(b)b.textContent='ミサイル '+TRIAL_MSL_AIM_NAME[trial.mslAim];}
  else if(cmd==='sw')trialSwFire();
  else if(cmd==='swmode'||cmd==='swnext')trialSwMode();
  else if(cmd.startsWith('swselect:'))trialSwSelect(cmd.slice(9));
@@ -12775,7 +12928,7 @@ function trialJumpStep(dt){
   if(!j.follow&&!j.burst){next('spool');return;}
   if(bursting&&j.block&&j.t>=j.block.at-1e-9){trialEmergencyDeparture(j);return;}/* X-3 */
   if(bursting&&!C.hyperspaceReadiness(unit,trial.V,j.dir,{forwardDirection:trialCol(trial.R,0),hyperClass:trialHyperClass()}).powerReady){trialCancelJump(true);return;}
-  if(j.follow?j.t>=JUMP.enter:j.burst.t>=j.burst.duration&&(trial.escorts||[]).every(e=>e.burst?.t>=e.burst?.duration)&&!trialInExclusion(trial.P)&&!(trial.escorts||[]).some(e=>e.pos&&trialInExclusion(e.pos))/* (regression review 2026-12-10) its escorts out of the zone too */ /* 2026-12-10 #97: a burst begun in the jump-exclusion zone enters once out of it, running on at its speed (trialSublight) */){next('tunnel');shotSoon('hyper',1.1);trial.flash=Math.max(trial.flash||0,.8);trial.bolts=[];trial.missiles=[];trial.fx=[];trial.wrecks=[];trial.dying=[];trial.puffs=[];trial.shocks=[];trial.blasts=[];trial.booms=[];trial.wounds=[];trial.vbolts=[];if(j.follow)j.end=null;else{if(unit)unit.hyperE=0;for(const e of trial.escorts||[]){const eu=escortSystemsUnit(e);if(eu)eu.hyperE=0;}j.end=j.tunnel;if(trial.battle?.jumpCarry)trialTargetsTake()/* a trial's target battle goes along (trialTargetsCarry) */;else if(trial.battle&&!trial.battle.result)spaceWithdraw();}}
+  if(j.follow?j.t>=JUMP.enter:j.burst.t>=j.burst.duration&&(trial.escorts||[]).every(e=>e.burst?.t>=e.burst?.duration)&&!trialInExclusion(trial.P)&&!(trial.escorts||[]).some(e=>e.pos&&trialInExclusion(e.pos))/* (regression review 2026-12-10) its escorts out of the zone too */ /* 2026-12-10 #97: a burst begun in the jump-exclusion zone enters once out of it, running on at its speed (trialSublight) */){next('tunnel');shotSoon('hyper',1.1);trial.flash=Math.max(trial.flash||0,.8);trial.bolts=[];trial.missiles=[];trial.fx=[];trial.wrecks=[];trial.dying=[];trial.puffs=[];trial.shocks=[];trial.blasts=[];trial.scraps=[];trial.booms=[];trial.wounds=[];trial.vbolts=[];if(j.follow)j.end=null;else{if(unit)unit.hyperE=0;for(const e of trial.escorts||[]){const eu=escortSystemsUnit(e);if(eu)eu.hyperE=0;}j.end=j.tunnel;if(trial.battle?.jumpCarry)trialTargetsTake()/* a trial's target battle goes along (trialTargetsCarry) */;else if(trial.battle&&!trial.battle.result)spaceWithdraw();}}
  }
  else if(j.phase==='tunnel'){
   if(!j.arrived&&!j.follow&&trialTunnelLeft(j)<=JUMP.close){j.arrived=true;trialArrive(j.dest);}
@@ -13019,7 +13172,7 @@ const trialSpawnJumping=()=>!!trial.jump;
 function trialHudRemount(){const hud=$('#trialHud');if(!hud||!trial.on||trial.spectate)return;
  // The controls being held belong to the elements that go away: their release would never arrive.
  /* 2026-11-26 the spawn card stays open over a remount: the trial's targets arrive a few seconds into the flight and remount the HUD, which closed a card the player had just opened (its buttons went away under the finger) */const spawnOpen=!!$('#thSpawn')&&!$('#thSpawn').hidden,slingOpen=!!$('#thSling')&&!$('#thSling').hidden,weaponsOpen=!!$('#thWeapons')&&!$('#thWeapons').hidden/* 2026-12-24 and so does the weapon list */;
- trial.stick={x:0,y:0};trial.pedal=null;trial.fire=trial.fire2=false;hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);if(spawnOpen){const c=$('#thSpawn');if(c){c.hidden=false;trialSpawnRender();}}if(slingOpen&&typeof trialSlingCan==='function'&&trialSlingCan()){const c=$('#thSling');if(c){c.hidden=false;trialSlingRender();}}if(weaponsOpen)trialWeaponList(true);}
+ trial.stick={x:0,y:0};trial.helm=null;trial.watch=null;if(trial.freeLook)trialFreeLook(false);trial.pedal=null;trial.fire=trial.fire2=false;hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);if(spawnOpen){const c=$('#thSpawn');if(c){c.hidden=false;trialSpawnRender();}}if(slingOpen&&typeof trialSlingCan==='function'&&trialSlingCan()){const c=$('#thSling');if(c){c.hidden=false;trialSlingRender();}}if(weaponsOpen)trialWeaponList(true);}
 function trialSandboxEnd(){const put=!!trial.battle?.b?.units?.some(u=>u.trialSpawned||u.wing)/* ships or craft put out */;trial.mode='trial';trial.battlePlan=null;trial.hitcam=null;trialReset();trialHudRemount();toast(put?'追加した艦や機体を除き、公試を最初からやり直しました':'公試を再開始しました');}
 // A stationary target holds still and fires nothing: guns, launchers, superweapons (which Core fires and turns the
 // bow for unless order.sw is false) and automatic point defence.
@@ -13519,7 +13672,7 @@ function fireReentry(out,key,p,pos,R,depth,L,now){
 // charges — throws it apart in burning chunks; a ship lost in its fall goes on
 // falling whole, down to the ground if that is near enough (2026-12-25; it used
 // to flare and be gone). Wrecks are only seen: the battle model is done with them.
-const WRECK={life:95,chunkLife:40,seamT:24,most:130/* pieces at once; fewer when frames take longer */};/* 2026-12-25 the pieces fall under the planet's own gravity (trialWrecksStep), no longer by two figures of their own */
+const WRECK={life:95,chunkLife:40,seamT:24,plate:1.5/* ★ how much more a piece weighs all plated with the design's heavy armour */,most:130/* pieces at once; fewer when frames take longer */};/* 2026-12-25 the pieces fall under the planet's own gravity (trialWrecksStep), no longer by two figures of their own */
 // The points of a model's skin (Gfx.skinPoints) as its links stand now; only: of these links (-1: its body).
 function skinPosed(q){const g=flightAsset(q.key)?.geometry;return g?.meshes?Gfx.skinPoints(g).filter(s=>!q.only||q.only.includes(s.i)).map(s=>s.i>=0&&q.links?.[s.i]?C.Motion.at(q.links[s.i],s.p):s.p):[];}
 // A piece of a wreck: the part of the model inside lo…hi (or the links only of it), about its middle c with the half sizes e. lift: the share its repulsorlift had lost when it broke; it goes on fading (GRAVITY.liftFade). null: it has none.
@@ -13531,7 +13684,7 @@ function wreckPiece(o,list){
  else if(a){const l=skinPosed(q).filter(p=>(!q.lo||p.every((v,i)=>v>=q.lo[i]&&v<=q.hi[i])));for(let k=0;k<6&&l.length;k++)q.fl.push(tv.sub(l[Math.floor(Math.random()*l.length)],a.center));}
  list.push(q);return q;
 }
-function wreckKeep(pieces){(trial.wrecks=trial.wrecks||[]).push(...pieces);const most=Math.round(WRECK.most*(typeof fxLoad==='function'?fxLoad():1));if(trial.wrecks.length>most)trial.wrecks.splice(0,trial.wrecks.length-most);}
+function wreckKeep(pieces){(trial.wrecks=trial.wrecks||[]).push(...pieces);const most=Math.round(WRECK.most*(typeof fxLoad==='function'?fxLoad():1));let over=trial.wrecks.length-most;if(over>0)trial.wrecks=trial.wrecks.filter(q=>q.jets||over--<=0);/* the oldest first; a hull that is going down whole stays */}
 // 2026-12-25 (user「輪切りでは無くパーツごとに分裂」) The plan of a design's break (Gfx.wreckParts, breakSteps): its bridge, engines, wings and plates as pieces of their own, its great hull torn into cells. Made once for each
 // design, a little in every picture while a battle is on (wait: at once); kept with its geometry until the trial ends.
 function wreckPlan(g,wait=true,ms=3){
@@ -13549,14 +13702,14 @@ function wreckReady(){
  // First what is waiting to come apart, when it is near enough to be seen (after the battle too).
  const w=(trial.wrecks||[]).find(q=>q.wait&&tv.len(tv.sub(q.pos,trial.P))<Math.max(6e4,q.L*60));if(w){const g=w.wait.g;if(!wreckPlan(g,false,4)){if(!g._breaking)w.wait=null;return;}trial.wrecks=trial.wrecks.filter(q=>q!==w);wreckKeep(w.wait.run(w));wreckSweep();return;}
  const B=trial.battle;if(!B?.b?.units)return;if(!trial.wreckWarm){trial.wreckWarm=true;view.wreckProgram?.();}
- for(const u of B.b.units){const g=wreckGeometry(u.manual?trial.asset?.key:u.key);if(g&&!g._break&&(!g.wreck||g.wreck.count)){wreckPlan(g,false,2);return;}}
+ for(const u of B.b.units){const g=wreckGeometry(u.manual?trial.asset?.key:u.key);if(g&&!g._break&&(!g.wreck||g.wreck.count)){wreckPlan(g,false,2);return;}if(g?._break&&g.length>=40&&!g._frag?.done){if(fragPlan(g,2))g._scrap??=Gfx.scrapMesh?.(g)||0;return;}}
 }
 // The plan of a break is not ready yet (a design lost before its turn came): nothing waits for it. The hull goes on whole (the last of list) and comes apart as soon as the plan is there, from where it has got to:
 // make(d, plan, pieces), with the place, the attitude and the speed it has then.
 function wreckLater(list,g,d,make){const q=list[list.length-1];if(q&&g&&g._breaking)q.wait={g,run(q){const R=[...q.rot],p=[];make({...d,pos:tv.sub(q.pos,trialApply(R,tv.sub(q.c,g.center))),R,vel:[...q.vel],on:null},g._break,p);return p;}};}
 // The lists of a plan that nothing is drawn from any more are given back to the graphics card.
-function wreckSweep(){const live=new Set(flightAssets().map(a=>a?.geometry?._break));for(const q of trial.wrecks||[])live.add(q.piece?.B);for(const s of trial.dying||[])live.add(s.g?._break);for(const B of [...(view?.breaks?.keys()||[])])if(!live.has(B))view.dropBreak(B);}
-function wreckForget(){for(const B of [...(view?.breaks?.keys()||[])])view.dropBreak(B);for(const a of flightAssets())if(a?.geometry){a.geometry._break=null;a.geometry._breaking=null;}}
+function wreckSweep(){const live=new Set(flightAssets().flatMap(a=>[a?.geometry?._break,a?.geometry?._frag?.B]));for(const q of trial.wrecks||[])live.add(q.piece?.B);for(const s of trial.dying||[]){live.add(s.g?._break);live.add(s.halves);}for(const B of [...(view?.breaks?.keys()||[])])if(!live.has(B))view.dropBreak(B);}
+function wreckForget(){for(const B of [...(view?.breaks?.keys()||[])])view.dropBreak(B);for(const a of flightAssets())if(a?.geometry){a.geometry._break=null;a.geometry._breaking=null;a.geometry._snap=null;a.geometry._frag=null;a.geometry._scrap=null;}if(view)view.setScrap?.([]);}
 // The piece a drawn turret stands on; null when it goes with a link of its own.
 function wreckTurret(g,B,t){const q=(g.turrets||[]).find(q=>q.mesh===t.mesh||q.bodyMesh===t.mesh||q.baseMesh===t.mesh),to=q?g.wreck.tur[q.id]:-1;return q?.link!=null&&g.wreck.out.includes(q.link)?null:to>=0?to:g.wreck.seeds.length?B.cellOf(t.pivot).i:0;}
 // What hangs on a body by joints and turntables is no part of the plan of its break (Gfx.wreckParts: out): each root goes by itself, with all it carries. deathPose: where every link of the model stands when the unit is lost.
@@ -13579,27 +13732,140 @@ function wreckLimb(d,q,o,list){
  return wreckPiece({key:d.key,c:m,e:[0,1,2].map(i=>Math.max(.01*d.L,(b[i+3]-b[i])/2*.92)),pos:at,vel:tv.add(d.vel,out,speed*rnd(.7,1.3)),rot:[...d.R],wv:tv.scale(rndDir(),spin*rnd(.5,1.4)),L:Math.max(...[0,1,2].map(i=>b[i+3]-b[i])),p:d.p,burns:d.burns,links:d.links,only:q.ids,foils:d.foils,turrets:q.turrets,seed:d.seed+q.ids[0]*31,boomT:rnd(1,6),...more},list);
 }
 // One piece of a broken unit leaves it: s {key,g,p,pos,R,vel,foils,turrets,seed,L}; o {from: what it is thrown away from (world), speed, spin (the lighter the piece, the more), up, lift, life, …wreckPiece's own}.
+// 2026-12-28 Heavy armour weighs on it (Gfx.wreckParts: hold, 0…1): a slab of it goes slowly and hardly turns.
 function wreckOff(s,B,i,o,list){
- const q=B.pieces[i],c=s.g.center,at=tv.add(s.pos,trialApply(s.R,tv.sub(q.mid,c))),mean=B.mean||(B.mean=B.pieces.reduce((n,x)=>n+(x?.area||0),0)/Math.max(1,B.pieces.filter(Boolean).length)),light=C.clamp(Math.cbrt(mean/Math.max(1e-9,q.area)),.55,2),
-  out=tv.norm(tv.add(tv.add(tv.sub(at,o.from||s.pos),rndDir(),s.L*.12),o.up||[0,0,0],o.up?s.L*.15:0)),{from,speed=0,spin=0,up,toss=0,...more}=o;s.on=s.on||new Map(s.turrets.map(t=>[t,wreckTurret(s.g,B,t)]));
+ const q=B.pieces[i],c=s.g.center,at=tv.add(s.pos,trialApply(s.R,tv.sub(q.mid,c)),1+(s.open||0)),{hold,way}=s.g.wreck||{},heft=k=>(B.pieces[k]?.area||0)*(1+WRECK.plate*(hold?.[k]||0)),mean=B.mean||(B.mean=B.pieces.reduce((n,_,k)=>n+heft(k),0)/Math.max(1,B.pieces.filter(Boolean).length)),light=C.clamp(Math.cbrt(mean/Math.max(1e-9,heft(i))),hold?.35:.55,2),
+  off=tv.norm(tv.add(tv.add(tv.sub(at,o.from||s.pos),rndDir(),s.L*.12),o.up||[0,0,0],o.up?s.L*.15:0)),out=way?.[i]?tv.norm(tv.add(tv.scale(off,.4),trialApply(s.R,way[i])))/* a slab goes the way it faces: two of them do not pass through one another */:off,{from,speed=0,spin=0,up,toss=0,...more}=o;s.on=s.on||new Map(s.turrets.map(t=>[t,wreckTurret(s.g,B,t)]));
  return wreckPiece({key:s.key,piece:{B,i},c:q.mid,e:[0,1,2].map(k=>Math.max(.01*s.L,(q.box[k+3]-q.box[k])/2*.92)),pos:at,vel:tv.add(tv.add(s.vel,out,speed*light*rnd(.7,1.3)),up||[0,0,0],toss*light*rnd(.6,1.2)),rot:[...s.R],wv:tv.scale(rndDir(),spin*light*rnd(.4,1.3)),L:q.len,p:s.p,burns:s.burns,foils:s.foils,seed:s.seed+i*17,boomT:rnd(1,6),turrets:s.turrets.filter(t=>s.on.get(t)===i),...more},list);
 }
+// ---------- the three ends of a ship (2026-12-28, user「分裂するときに爆発で満たす、その後火球に巻かれて複数の破片のみ残り蒸発」「真ん中や細い支持部が破壊される時はそこから真っ二つになって漂う」「外見上は保つがハッチなどから爆炎が吹き…リパルサーが切れていき惑星に落ちていく」) ----------
+// Which it is follows from what was destroyed and where, not from chance and not from the design's name (docs/destruction-scenes-2026-12-25.md has the table). slim: how strained the skin must be at a place of a
+// lost section for the hull to break in two there (Gfx.wreckParts: bend). keep: how many fragments outlast the fireball. fall: s a hull goes down before it bursts; cut: s from one of its repulsorlifts to the next.
+const END=Object.freeze({slim:3.3/* ★ */,keep:13/* ★ at 30 m, by the length to the .36: some 25 of a 200 m ship, 45 of a Star Destroyer (2026-12-28 user「もっと発生する破片を増やしていい」; 9 to 13 before) */,throw:.42/* ★ lengths a second, of a fragment of middling weight 200 m long together (user「もっと勢いよく飛ばして」; .08 before) */,burn:Object.freeze([4,17])/* ★ s until a fragment has burnt away */,flash:1.75/* ★ 2026-12-28 user「もっと爆発を明るく、強く」 */,fall:75/* ★ s */,cut:Object.freeze([.6,1.5])/* ★ s; 2026-12-28 user「もっとガッツリ落下する」: they all go within seconds */,dive:.05/* ★ how much faster than by the planet's pull alone it goes down, m/s² for each metre of its length: its drives still push, bow down, and push more and more (13 s: twice as much). By the pull alone a Star Destroyer takes 18 s for its own length; so it is in the air in some 45 s from where the menu's battles are fought, 200 km up */,turn0:.085/* ★ rad/s, at 600 m */,burst:4.2e4/* ★ m over the ground: it does not last further down */,turn:.034/* ★ rad/s, of halves 300 m long together */});
+const END_BOOM=['reactor','fuel','magazine','heat','shield'];
+function deathEnd(u,g,lost){
+ if(END_BOOM.includes(u.fate))return {end:'burst'};
+ const bend=g?.wreck?.bend,cuts=[0,...(u.p?.sectionCuts||[.2,.4,.6,.8]),1];let v=0,x=null;
+ if(bend)for(const si of lost)bend.forEach((b,i)=>{const at=(i+.5)/bend.length;if(b>=END.slim&&b>v&&at>=cuts[si]&&at<=cuts[si+1]){v=b;x=at;}});
+ if(x!=null)return {end:'snap',at:x};
+ // Over a planet, a hull with nothing left alight in it to go off (its power was gone before it broke), or with one section gone and no more, burns out and goes down. A reactor still running when the hull gives way takes it along.
+ return {end:(deathDark(u)||lost.length<=1)&&!trialSys().noBody&&!(typeof trialBodyGone==='function'&&trialBodyGone())?'fall':'burst'};
+}
+function deathDark(u){if(u.powerLossDisabled||u.out==='電源喪失')return true;let n=0;for(const [i,m]of(u.p?.modules||[]).entries())if(m.k==='reactor'){if(u.mods?.[i]>0)return false;n++;}return n>0;}
+// The fragments its fireball leaves (Gfx.chunkSteps), made as the plan of its break is: a little in every picture. null: not yet, or none.
+function fragPlan(g,ms=3){
+ if(!g?._break||!Gfx.chunkSteps)return null;const q=g._frag||(g._frag={B:null,done:false,it:Gfx.chunkSteps(g,g._break)});if(q.done)return q.B;
+ const t=performance.now();try{let r;do r=q.it.next();while(!r.done&&performance.now()-t<ms);if(r.done){q.done=true;q.it=null;q.B=r.value;}}catch(e){console.error(e);q.done=true;q.it=null;}return q.B;
+}
+// The hull is gone in its own fire, each piece eaten away from its tears, those next to the burst first (wreckPiece: eat {t: from when, T: how long, to: how much of it}); a few fragments come out of it. o: as wreckOff's.
+function deathBurn(d,B,at,boom,o,list,gone=null){
+ const F=fragPlan(d.g,10),slow=C.clamp(Math.pow(d.L/30,.3),.6,3),force=END.throw*C.clamp(Math.pow(200/d.L,.08),.8,1.2)*(boom?1.2:1)*(o.up?.5:1),keep=F?null:new Set(B.pieces.map((q,i)=>q&&!gone?.has(i)?i:-1).filter(i=>i>=0).sort((a,b)=>B.pieces[b].area-B.pieces[a].area).slice(0,9));
+ B.pieces.forEach((q,i)=>{if(!q||gone?.has(i))return;const far=tv.len(tv.sub(tv.add(d.pos,trialApply(d.R,tv.sub(q.mid,d.g.center))),at))/d.L;wreckOff(d,B,i,{...o,speed:force*d.L*.55,spin:(o.spin||0)*2,eat:{t:slow*(.03+.16*far),T:slow*rnd(.2,.32),to:keep?.has(i)?.45:1}},list);});scrapThrow(d,at,force,o.up);
+ for(const q of gone?trial.wrecks||[]:[])if((q.piece?.B===B||F&&q.piece?.B===F)&&q.eat&&!(q.gone>.3)&&tv.len(tv.sub(q.pos,d.pos))<d.L*1.2){q.vel=tv.add(q.vel,tv.norm(tv.add(tv.sub(q.pos,at),rndDir(),d.L*.1)),d.L*force*rnd(.5,1));q.wv=tv.add(q.wv,rndDir(),rnd(.2,.6));const k=C.clamp((q.t-q.eat.t)/q.eat.T,0,1),T=slow*.4;if(T<q.eat.T)q.eat={t:q.t-k*T,T,to:1};}/* what came off before is swept along and burns with it */
+ let lit=0;if(!F)return;const l=F.pieces.map((q,i)=>q?i:-1).filter(i=>i>=0),n=Math.min(l.length,Math.max(6,Math.round(Math.min(END.keep*Math.pow(d.L/30,.36)*rnd(.9,1.1)*(.4+.6*fxLoad())*C.clamp(hitPx(d.pos,d.L)/260,.3,1),(WRECK.most*fxLoad()-(trial.wrecks?.length||0)-list.length)*.6))));/* fewer where they are small on the screen, or where many burst at once */l.sort((a,b)=>F.pieces[b].r*(.6+.8*fireHash(Math.floor(d.seed),b))-F.pieces[a].r*(.6+.8*fireHash(Math.floor(d.seed),a)));
+ for(const i of l.slice(0,n)){const q=F.pieces[i],w=tv.add(d.pos,trialApply(d.R,tv.sub(q.mid,d.g.center)),1+(d.open||0)),out=tv.norm(tv.add(tv.add(tv.sub(w,tv.add(d.pos,tv.sub(at,d.pos),.45))/* from between the burst and its middle: to all sides */,rndDir(),d.L*.15),o.up||[0,0,0],o.up?d.L*.15:0)),light=C.clamp(Math.pow(d.L*.04/q.r,.8)*(1.15-.45*(q.hold||0)),.6,2.1)/* the small ones fast, heavy armour slow */,{from,speed=0,spin=0,up,toss=0,eat,...more}=o;
+  wreckPiece({key:d.key,piece:{B:F,i},c:q.mid,e:q.e,pos:w,vel:tv.add(tv.add(d.vel,out,d.L*force*light*rnd(.7,1.4)),up||[0,0,0],toss*light*rnd(.6,1.2)),rot:[...d.R],wv:tv.scale(rndDir(),(spin+.45)*light*rnd(.5,1.5)),L:q.len,p:d.p,burns:d.burns,foils:d.foils,seed:d.seed+i*31,boomT:lit<6?rnd(2,7):1e9,turrets:[],...more,char:.85},list);const w1=list[list.length-1],T=rnd(...END.burn);w1.eat={t:slow*.5+T*.25,T,to:1};w1.life=w1.eat.t+T+.5;w1.flame=C.clamp(q.r/(d.L*.04),.4,1.6);w1.fl.length=Math.min(w1.fl.length,3);w1.v0=d.vel;if(++lit<=8)w1.vents=[{at:tv.scale(rndDir(),q.r*.4),n:tv.norm(tv.add(tv.scale(out,-1),rndDir(),.5)),r:d.L*.012,wound:true,from:0,n0:0,a:rnd(0,6.28),w:rnd(1.4,3)}];/* the greatest burn as they go */}
+}
+// 2026-12-28 The small stuff between the fragments (Gfx.scrapMesh): one buffer for a design, moved by the shader; here only where and when each burst was. force: as deathBurn's.
+function scrapThrow(d,at,force,up){
+ const px=hitPx(d.pos,d.L);if(px<30||!Gfx.scrapMesh||!d.g?.wreck?.skin?.length)return;const data=d.g._scrap??=Gfx.scrapMesh(d.g)||0;if(!data)return;const l=trial.scraps||(trial.scraps=[]),air=trialAirAt(d.pos);
+ l.push({data,n:Gfx.SCRAP.n*C.clamp(.3+.7*Math.sqrt(d.L/1200),.3,1)*(.4+.6*fxLoad())*C.clamp(px/260,.2,1),pos:[...d.pos],vel:[...d.vel],R:[...d.R],from:tv.scale(tv.sub(at,d.pos),.45),L:d.L,t:0,v:force*2.1,drag:air>.05?.9*Math.min(1,air):0,pull:trialPull(d.pos)});if(l.length>12)l.shift();
+}
+// The fireball takes the whole hull in: fire all along it, from where it burst outwards, thick enough to hide what goes on inside.
+function fxEngulf(d,B,at,boom){
+ const L=d.L,slow=C.clamp(Math.pow(L/30,.3),.6,3),air=trialAirAt(d.pos);if(hitPx(d.pos,L)<3)return;
+ const l=d.g?.wreck?.skin||[],n=Math.round((boom?60:52)*(.5+.5*fxLoad())),q=trial.booms||(trial.booms=[]);fxLight(at,d.vel,L*1.5,.75*slow);
+ for(let i=0;i<n;i++){const m=l[Math.floor((i+Math.random())/n*l.length)],p=m?tv.sub(m,d.g.center):tv.scale(rndDir(),L*.3),r1=L*rnd(.15,.25),up=[0,0,0];if(m)up[m[3]]=m[4]*r1*rnd(.15,.6);/* over the skin, not under it */const pos=tv.add(d.pos,trialApply(d.R,tv.add(p,up))),off=tv.sub(pos,at),out=tv.norm(tv.add(off,rndDir(),L*.15));
+  const wait=tv.len(off)/L*.32*slow*rnd(.6,1.15);if(i%9===4&&q.length<76)q.push({t:wait+.05,pos,vel:d.vel,L:L*rnd(.10,.17),flash:.09*slow+.08});/* flashes run along it */
+  fxPuff({big:true,wait,base:d.vel,pos,vel:tv.add(d.vel,out,L*rnd(.10,.34)/slow*(boom?1.35:1)),max:slow*rnd(.7,1.2),r0:L*rnd(.055,.09),r1,heat:1.28,fire:1.15,cool:rnd(.85,1.1),drag:air>.05?1.8/slow:1.1/slow,rise:air>.05?1.2*air:0,k:Math.max(.38,air*.7),col:[62,34,22]});}
+}
+// The two halves of a hull that breaks at x (a share of its length): a plan of their own (Gfx.breakSteps with a seed on either side), made a little in every picture. null: not yet.
+function snapPlan(g,x,ms=4){
+ const all=g._snap||(g._snap=new Map());let q=all.get(x);/* two ships of a design may break at two places at once */if(!q){for(const [k,v]of all)if(all.size>2&&!v.it)all.delete(k);const b=g.bounds,L=b[3]-b[0],at=b[0]+x*L,m=[1,2].map(i=>(b[i]+b[i+3])/2);q={x,at,B:null,it:Gfx.breakSteps(g,{seeds:[[at-L*.25,...m],[at+L*.25,...m]],whole:[],out:g.wreck?.out||[],count:2},{amp:.045,glow:.010})};all.set(x,q);}
+ if(q.B||q.bad)return q.B;const t=performance.now();try{let r;do r=q.it.next();while(!r.done&&performance.now()-t<ms);if(r.done){q.it=null;if(r.value.pieces[0]&&r.value.pieces[1])q.B=r.value;else q.bad=true;}}catch(e){console.error(e);q.it=null;q.bad=true;}return q.B;
+}
+// How the halves stand while the hull gives way: turned about the break against one another by a small angle, more and more.
+function snapPose(s,i){
+ const q=s.halves.pieces[i],c=s.g.center,at=tv.add(s.pos,trialApply(s.R,tv.sub(s.snapAt,c))),k=C.clamp((s.t/s.T-.72)/.28,0,1),R=trialAxisMatrix(s.hinge,(i?1:-1)*.03*k*k),mid=tv.sub(tv.add(s.pos,trialApply(s.R,tv.sub(q.mid,c))),at);return {at,mid:trialApply(R,mid),rot:m3Mul(R,s.R),heat:.35+.65*k};
+}
+function snapReady(s){
+ if(s.halves||s.noSnap)return;const B=snapPlan(s.g,s.at,5);if(!B){if(s.g._snap?.get(s.at)?.bad){s.noSnap=true;s.end='burst';}return;}
+ const x=s.g._snap.get(s.at).at,near=skinPosed(s).filter(p=>Math.abs(p[0]-x)<s.L*.035),b=near.length>5?[1,2].map(i=>[Math.min(...near.map(p=>p[i])),Math.max(...near.map(p=>p[i]))]):[1,2].map(i=>[s.g.center[i],s.g.center[i]]);
+ s.halves=B;s.snapAt=[x,(b[0][0]+b[0][1])/2,(b[1][0]+b[1][1])/2];s.neck=C.clamp(Math.max(b[0][1]-b[0][0],b[1][1]-b[1][0]),s.L*.085,s.L*.3);s.hinge=tv.norm(trialApply(s.R,[0,rnd(-.6,.6),Math.random()<.5?-1:1]));
+}
+// It breaks in two: a blast in the break, and the halves drift apart, turning, their fires at the torn ends.
+function deathSnap(s){
+ const hung=s.links?new Set(deathLimbs(s).flatMap(q=>q.turrets)):new Set();/* what stands on a limb goes with the limb */
+ const B=s.halves,L=s.L,w=END.turn*Math.pow(300/L,.4)*rnd(.8,1.25),list=[],ax=trialCol(s.R,0),a=view.fleetCache?.get(s.key),x=s.snapAt[0],at=tv.add(s.pos,trialApply(s.R,tv.sub(s.snapAt,s.g.center)));
+ const D=s.neck;fxGreat(at,s.vel,C.clamp(D*3,L*.3,L*.55),{k:1,fire:1.3,flash:END.flash,n:ax,chain:12,spread:.4});trial.fx.push({pos:at,vel:s.vel,life:.5,max:.5,size:D*4,col:[255,248,228]});sndAt(sndPick('ship_breakup','explosion_large'),s.pos,{near:Math.max(1500,L*2),far:Math.max(60000,L*40),gain:1});
+ for(const i of [0,1]){const q=B.pieces[i],p=snapPose(s,i),sg=i?1:-1,wv=tv.add(tv.scale(s.hinge,sg*w*(i===(B.pieces[0].area>B.pieces[1].area?1:0)?1.25:.8)),ax,w*rnd(-.5,.5)),k=wreckPiece({key:s.key,piece:{B,i},c:q.mid,e:[0,1,2].map(j=>Math.max(.01*L,(q.box[j+3]-q.box[j])/2*.92)),pos:tv.add(p.at,p.mid),rot:p.rot,vel:tv.add(tv.add(s.vel,tv.cross(wv,p.mid)),ax,sg*L*rnd(.006,.011)),wv,L:q.len,p:s.p,burns:s.burns,foils:s.foils,seed:s.seed+i*17,boomT:rnd(1.5,4),turrets:s.turrets.filter(t=>!hung.has(t)&&B.cellOf(t.pivot).i===i),life:WRECK.life+45,lift:1-(s.u?.lift??1),seamT:WRECK.seamT*1.6,char:.4,flame:1.9},list);
+  k.vents=[0,1,2].map(j=>({at:tv.sub(tv.add(s.snapAt,[0,rnd(-.3,.3)*D,rnd(-.3,.3)*D]),q.mid),n:tv.norm([-sg,rnd(-.5,.5),rnd(-.5,.5)]),r:C.clamp(D*.3,L*.012,L*.04),wound:true,from:j*.6,n0:0,a:rnd(0,6.28),w:rnd(1.4,3)}));
+  // What burns on it burns at the break.
+  if(a)k.fl=q.pts.slice().sort((m,n)=>Math.abs(m[0]-x)-Math.abs(n[0]-x)).slice(0,8).map(m=>tv.sub([x+(m[0]-x)*.35,...[1,2].map(j=>s.snapAt[j]+(m[j]-s.snapAt[j])*Math.min(1,D*.5/Math.max(1e-6,Math.hypot(m[1]-s.snapAt[1],m[2]-s.snapAt[2]))))],a.center));}
+ for(const q of deathLimbs(s))wreckLimb(s,q,{from:at,speed:L*.02,spin:.1,life:WRECK.life,char:.5},list);
+ wreckKeep(list);shotSoon('wreck',.5);
+}
+// It keeps its shape and goes down: fire out of its hatches and its wounds, one repulsorlift after another failing; it sinks by the end it has lost, faster and faster, and bursts at last (END.fall), or where it strikes.
+// d: as wreckOff's s, with u (the unit), out: its lifts had failed already (Core's fate 'fall').
+function deathFall(d){
+ const a=d.a,b=a.bounds,L=d.L,lost=d.lost||[],cuts=[0,...(d.p?.sectionCuts||[.2,.4,.6,.8]),1],share=lost.reduce((n,i)=>n+(cuts[i+1]-cuts[i]||0),0),end=lost.length?lost.reduce((n,i)=>n+(cuts[i]+cuts[i+1])/2-.5,0)/lost.length:rnd(-.3,.3),hurt=!d.out||lost.length>0||(d.u?.mods||[]).some(v=>v<=0);
+ const half=[0,1,2].map(i=>(b[i+3]-b[i])/2),w=.017*Math.pow(600/L,.4),wv=tv.add(tv.scale(trialCol(d.R,2),-Math.sign(end||1)*w*(.5+Math.min(1,Math.abs(end)*2))),trialCol(d.R,0),w*rnd(-.5,.5));
+ d.burns=burnsOf.get(d.u)||d.burns;const q=wreckPiece({key:d.key,c:[...a.center],e:half,pos:[...d.pos],vel:[...d.vel],rot:[...d.R],wv,char:hurt?.42:.25,L,p:d.p,burns:d.burns,secs:hurt&&lost.length?[...lost]:[0,1,2,3,4],near:Infinity,seed:d.seed,boomT:2,foils:d.foils,turrets:d.turrets,...(d.links?{links:d.links}:{}),life:END.fall*rnd(.9,1.1),...(d.out?{}:{lift:Math.min(.6,Math.max(.15,share)+1-(d.u?.lift??1))})},[]);
+ const on=o=>tv.add(d.pos,trialApply(d.R,o)),sk=d.g?.wreck?.skin||[];fxGreat(on(deathPoint(d,lost)),d.vel,L*.5,{k:1,flash:END.flash,n:trialCol(d.R,1),chain:3,spread:.2,pts:sk.length?[0,1,2,3,4,5,6,7].map(()=>on(tv.sub(sk[Math.floor(Math.random()*sk.length)],d.g.center))):null});/* it gives way with a blast in the wound, and more along the hull */q.d=d;q.jets=hurt?fallJets(d,lost):[];q.cutT=rnd(1.5,3);q.pull=Math.sign(end||1);wreckKeep([q]);return q;
+}
+// Where fire comes out: the openings the design has (Core.launchMouths, four at most, the greatest first), then wounds in what was lost and beside it. {at: about the model's middle, n, r: m, a, w: how it surges}
+function fallJets(d,lost){
+ const L=d.L,l=C.launchMouths(d.p).map(m=>({at:[...m.p],n:tv.norm(m.n||[0,-1,0]),r:C.clamp(Math.sqrt(Math.max(1,(m.o?.[0]||10)*(m.o?.[1]||10)))*.5,L*.012,L*.035)})).sort((a,b)=>b.r-a.r).slice(0,4),near=lost.flatMap(i=>[i-1,i,i+1]).filter(i=>i>=0&&i<5);
+ const skin=d.g?.wreck?.skin||[],b=d.a.bounds,sec=x=>{const v=(x-b[0])/Math.max(1e-6,b[3]-b[0]);let i=0;while(i<4&&v>=(d.p?.sectionCuts||[.2,.4,.6,.8])[i])i++;return i;};
+ for(let k=0;k<18;k++){const up=k%2?skin.filter(m=>m[3]===1&&m[4]>0):skin/* half of them on its back, where they are seen */,own=k<3?skin.filter(m=>lost.includes(sec(m[0]))):k<5?skin.filter(m=>near.includes(sec(m[0]))):up.filter(m=>Math.abs((m[0]-b[0])/Math.max(1e-6,b[3]-b[0])-((k-5)%8+.5)/8)<.07)/* and all along it */,m=own.length?own[Math.floor(Math.random()*own.length)]:null,p=m?tv.sub(m,d.g.center):deathPoint(d,null),n=[rnd(-.35,.35),rnd(-.35,.35),rnd(-.35,.35)];if(m)n[m[3]]=m[4];else n[1]=p[1]||.2;l.push({at:p,n:tv.norm(n),r:L*rnd(.02,.036),wound:true,from:k<3?0:rnd(.3,11)});}/* the fire spreads */
+  return l.map(j=>({...j,n0:0,a:rnd(0,6.28),w:rnd(1.1,2.6)}));
+}
+// Fire blown out of the jets of a piece, in surges.
+function jetStep(q,dt,L,grow=1){
+ if(hitPx(q.pos,L)<HURT.px*.6)return false;/* too small to be seen, however far that is */const slow=C.clamp(Math.pow(L/30,.3),.6,3),air=trialAirAt(q.pos),thin=q.cutT!=null?C.clamp(1.3-q.t/35,.45,1):1;/* one that falls leaves its fire behind it, along its whole length: less of it, or the hull is not seen any more */
+ // Now and then one of them blows out: a tongue of flame a fifth of the hull long, out of a hatch above all.
+ if(q.jets&&(q.blow=(q.blow??1)-dt)<=0){q.blow=rnd(.7,1.9)/Math.max(.5,fxLoad());const on=q.jets.filter(j=>q.t>=(j.from||0)),hat=on.filter(j=>!j.wound),j=hat.length&&Math.random()<.5?hat[Math.floor(Math.random()*hat.length)]:on[Math.floor(Math.random()*on.length)];
+  if(j){const n=trialApply(q.rot,j.n),p=tv.add(q.pos,trialApply(q.rot,j.at)),v=L*rnd(.13,.23)*grow,R=j.r*(j.wound?1.3:1.7);for(let i=0;i<8;i++){const u=i/7;fxPuff({pos:tv.add(tv.add(p,n,j.r*u*2.4),rndDir(),j.r*.2),vel:tv.add(tv.add(q.vel,n,v*(.2+.8*u)),rndDir(),v*.07),max:slow*rnd(.5,.85),r0:R*(.75-.25*u),r1:R*(2-.7*u),heat:1.5,fire:1.2,cool:rnd(.6,.85),drag:air>.05?1.6:.9,rise:air>.05?1.5*air:0,k:.3+.4*air,col:[40,30,26]});}(trial.shocks||(trial.shocks=[])).push({kind:0,pos:tv.add(p,n,j.r),vel:q.vel,t:0,T:.28,R:R*4.5,seed:Math.random()});fxLight(tv.add(p,n,j.r*3),q.vel,j.r*18,.16);}}
+ for(const j of q.jets||q.vents){if(q.t<(j.from||0))continue;const s=Math.max(0,.45+.4*Math.sin(q.t*j.w+j.a)+.35*Math.sin(q.t*j.w*2.7+j.a*3))*grow;if(s<.12)continue;j.n0+=dt*(j.wound?9:15)*(.4+.6*s)*fxLoad()*thin;
+  while(j.n0>=1){j.n0--;const n=trialApply(q.rot,j.n),p=tv.add(q.pos,trialApply(q.rot,j.at));fxPuff({pos:tv.add(p,rndDir(),j.r*.3),vel:tv.add(tv.add(q.v0?tv.add(tv.scale(q.vel,.55),q.v0,.45)/* a fragment leaves its fire behind it */:q.vel,n,L*rnd(.05,.12)*s),rndDir(),L*.012),max:slow*rnd(.4,.8)*(air>.05?1.8:1),r0:j.r*rnd(.4,.7),r1:j.r*rnd(1.5,2.5)*(.6+.6*s)*(.4+.6*thin),heat:1.25,fire:1.1,cool:rnd(.6,.9),drag:air>.05?1.4:.5,rise:air>.05?1.5*air:0,k:.3+.4*air,col:[40,30,26]});if((j.lit=(j.lit||0)-1)<=0){j.lit=7;fxLight(tv.add(p,n,j.r*2),q.vel,j.r*5,.07);}}}
+ return true;
+}
+function fallStep(q,dt,struck){
+ // The end that is hurt goes first (its bow, where neither is): it turns towards the planet, and is steered no more by anything.
+ if(!q.still){const up=tv.norm(q.pos),d=tv.scale(trialCol(q.rot,0),q.pull>0||!q.pull?1:-1),flat=tv.sub(d,tv.scale(up,tv.dot(d,up))),to=tv.norm(tv.add(tv.scale(up,-1),flat,.35)),ax=tv.cross(d,to),sn=tv.len(ax),an=Math.atan2(sn,tv.dot(d,to)),w=END.turn0*Math.pow(600/q.L,.35)*C.clamp((q.t-.3)/4,0,1)*Math.min(1,an*1.6),k=1-Math.exp(-dt*.9);
+  if(sn>1e-5)q.wv=tv.add(tv.scale(q.wv,1-k),tv.add(tv.scale(ax,w/sn),d,(q.roll??=rnd(-.03,.03))),k);
+  // Into the air at speed: it glows from below and drags its fire behind it.
+  const v=tv.len(q.vel),air=trialAirAt(q.pos),hot=C.clamp(Math.sqrt(air)*v/900*6,0,1);q.hot=hot;if(hot>.04){const m=tv.scale(q.vel,1/Math.max(1,v)),sk=q.d?.g?.wreck?.skin||[];q.hotN=(q.hotN||0)+dt*22*hot*fxLoad();while(q.hotN>=1){q.hotN--;let b=null,most=-9;for(let i=0;i<4&&sk.length;i++){const s=sk[Math.floor(Math.random()*sk.length)],o=trialApply(q.rot,tv.sub(s,q.d.g.center)),k=tv.dot(o,m)+q.L*rnd(0,.25);if(k>most){most=k;b=o;}}if(!b)break;
+    fxPuff({pos:tv.add(tv.add(q.pos,b),m,q.L*.02),vel:tv.add(tv.scale(q.vel,.80),rndDir(),q.L*.03),max:rnd(.7,1.4),r0:q.L*rnd(.03,.06),r1:q.L*rnd(.05,.09),heat:.8+.5*hot,fire:.35+.65*hot,cool:rnd(.7,1),k:.25*hot,col:[60,40,30]});}
+   if((q.streak=(q.streak||0)-dt)<=0){q.streak=.05;trial.fx.push({pos:tv.add(q.pos,m,q.L*.25),vel:tv.scale(q.vel,.55),life:1.5,max:1.5,size:q.L*(.35+.5*hot),col:[255,150+Math.round(70*hot),80+Math.round(60*hot)]});}/* seen from far above: a streak of light */
+   if(Math.random()<dt*8*hot)fxLight(tv.add(q.pos,m,q.L*.6),q.vel,q.L*1.1*hot,.2);}
+  if(tv.len(q.pos)-(trialSys().planet?.radius||0)<END.burst&&hot>.5&&q.t>12)q.life=Math.min(q.life,q.t+rnd(2,4));}
+ const L=q.L,at=p=>tv.add(q.pos,trialApply(q.rot,p));
+ if(jetStep(q,dt,L,Math.min(1,.6+q.t/12))){
+  // One lift after another goes, with a burst under the keel, and the hull sags.
+  if((q.cutT-=dt)<=0&&(q.lift??1)<1){q.cutT=rnd(...END.cut);q.lift=Math.min(1,(q.lift??0)+rnd(.13,.22));const x=rnd(-.4,.4),b=view.fleetCache?.get(q.key)?.bounds;if(b){const p=at([x*L,-(b[4]-b[1])*.22,(b[5]-b[2])*rnd(-.15,.15)]),l=L*rnd(.09,.15);fxBlast(p,q.vel,l,{});(trial.shocks||(trial.shocks=[])).push({kind:0,pos:p,vel:q.vel,t:0,T:.4,R:l*3.4,seed:Math.random()});fxLight(tv.add(p,trialCol(q.rot,1),-l),q.vel,l*3,.12);sndAt('explosion_small',p,{gain:.6,near:Math.max(500,L*2),far:Math.max(2e4,L*25)});q.wv=tv.add(q.wv,trialCol(q.rot,2),(x>0?-1:1)*.0026*Math.pow(600/L,.4));}}}
+ else if((q.cutT-=dt)<=0){q.cutT=rnd(...END.cut);if(q.lift!=null)q.lift=Math.min(1,q.lift+.1);}
+ // The end of it: what is left bursts.
+ if((struck||q.t>=q.life-dt)&&!q.over){q.over=true;q.life=Math.min(q.life,q.t);const d={...q.d,pos:[...q.pos],vel:struck?[0,0,0]:tv.scale(q.vel,1-.75*(q.hot||0))/* in pieces the air stops it all at once */,R:[...q.rot],on:null,gone:null,open:0},B=d.g&&wreckPlan(d.g,false,6),up=struck||q.still?tv.norm(q.pos):null;if(!B){if(!struck&&d.g?._breaking){q.over=false;q.life=q.t+1;}else{q.life=q.t+20;q.jets=null;}/* no plan is coming: a wreck as any other */return;}
+  fxEngulf(d,B,d.pos,true);fxGreat(d.pos,d.vel,L,{k:1,flash:END.flash,fire:up?.8:.6,up,n:trialCol(d.R,1),chain:8});const l=[];deathBurn(d,B,d.pos,true,{from:d.pos,speed:L*.04,spin:.12,life:WRECK.chunkLife,lift:1,seamT:16,char:.75,up:up||undefined,toss:up?L*.06:0},l);for(const k of deathLimbs(d))wreckLimb(d,k,{from:d.pos,speed:L*.04,spin:.12,life:WRECK.chunkLife,lift:1,char:.75,up:up||undefined,toss:up?L*.06:0},l);wreckKeep(l);sndAt('ship_destroyed',d.pos,{near:Math.max(1500,L*2),far:Math.max(60000,L*40),gain:1});}
+}
 function spaceWreck(u,s=null/* the scene of its death, over now (deathStep) */){
- const B=trial.battle;if(!B||!view)return;const key=s?s.key:u.manual?trial.asset?.key:u.key,a=view.fleetCache?.get(key);
+ const B=trial.battle;if(!B||!view)return;for(const b of burnsOf.get(u)||[])b.dead??=burnTime();const key=s?s.key:u.manual?trial.asset?.key:u.key,a=view.fleetCache?.get(key);
  const pos=s?s.pos:u.manual?[...trial.P]:spaceWorld(u),att=spaceAtt.get(u),vel=s?s.vel:u.manual?[...trial.V]:trialApply(B.E,att?.v||u.velocity||[0,0,0]),R=s?s.R:u.manual?[...trial.R]:spaceRotU(B.E,u),L=u.p.len,foils=s?.foils||(u.manual?trialFoilDeployments():unitFoilDeployments(u)),turrets=s?.turrets||(u.manual?trial.turrets.flatMap(trialTurretDrawParts):spaceSurfaceTurrets(u,null))||[],lift0=u.lift??1;
- const fate=u.fate||'hull',boom=['reactor','fuel','magazine','scuttle'].includes(fate);
+ const fate=u.fate||'hull',boom=fate==='scuttle'||END_BOOM.includes(fate);
  const pose=s||deathPose(u,wreckGeometry(key),!!u.manual),links=pose.links?{links:pose.links}:{};
- if(fate==='fall'){trialExplosion(pos,vel,L*.6,false);trial.flash=Math.max(trial.flash||0,.15);if(a?.bounds)wreckKeep([wreckPiece({key,c:[...a.center],e:[0,1,2].map(i=>(a.bounds[i+3]-a.bounds[i])/2),pos,vel,rot:[...R],wv:tv.add(tv.scale(trialCol(R,2),-.02),rndDir(),.01),char:.4,L,p:u.p,secs:[0,1,2,3,4],near:Infinity,seed:Math.random()*1000,boomT:2,foils,turrets,...links},[])]);return;}/* 2026-12-25 it goes on falling, whole, to the ground if that is near enough */
+ if(fate==='fall'){trialExplosion(pos,vel,L*.6,false);trial.flash=Math.max(trial.flash||0,.15);if(a?.bounds)deathFall({key,g:wreckGeometry(key),a,p:u.p,burns:hullBurns(u),pos,vel,R,L,foils,turrets,seed:Math.random()*1e3,lost:[...(u.secLost||[])],u,out:true,...links});return;}/* 2026-12-25 it goes on falling, whole, to the ground if that is near enough */
+ if(s?.end==='snap'&&s.halves){deathSnap(s);return;}if(s?.end==='fall'&&a?.bounds){deathFall(s);return;}
  // Where it gives way: where it was broken; its reactor, when that goes.
  const g=s?.g||wreckGeometry(key),d=s||{key,g,a,p:u.p,burns:hullBurns(u),pos,vel,R,L,foils,turrets,seed:Math.random()*1e3,lost:[...(u.secLost||[])],...links},at=a?.bounds&&!boom?tv.add(pos,trialApply(R,deathPoint(d,d.lost))):pos,k=boom?1:.75,plan=g&&wreckPlan(g,false,6)/* never waited for: a great hull's takes up to two seconds */;
  sndAt(boom&&fate!=='scuttle'?'ship_destroyed':'explosion_large',pos,{near:Math.max(1500,L*2),far:Math.max(60000,L*40),gain:1});if(!boom&&L>150)sndAt(sndPick('ship_breakup','explosion_large'),pos,{near:Math.max(1500,L*2),far:Math.max(50000,L*35),gain:.9});
- fxGreat(at,vel,L,{k,n:trialCol(R,1),chain:boom?10:7,pts:plan&&plan.pieces.flatMap((q,i)=>q&&!s?.gone?.has(i)&&q.len>L*.08?[tv.add(pos,trialApply(R,tv.sub(q.mid,g.center)))]:[])});trial.fx.push({pos:at,vel,life:.7,max:.7,size:L*1.6*k,col:[255,250,235]});if(!a?.bounds)return;
+ fxEngulf(d,plan,at,boom);fxGreat(at,vel,L,{k,fire:.6,flash:END.flash,n:trialCol(R,1),chain:boom?10:7,pts:plan&&plan.pieces.flatMap((q,i)=>q&&!s?.gone?.has(i)&&q.len>L*.08?[tv.add(pos,trialApply(R,tv.sub(q.mid,g.center)))]:[])});trial.fx.push({pos:at,vel,life:.7,max:.7,size:L*1.6*k,col:[255,250,235]});if(!a?.bounds)return;
  // Its parts fly apart from there, the lighter the faster; a great hull only drifts open, unless its reactor went up. What lift it still had leaves the pieces slowly.
  const pieces=[],o=boom?{speed:L*(fate==='scuttle'?.03:.055),spin:.16,life:WRECK.chunkLife+20,seamT:16,char:.75}:{speed:C.clamp(L*.028,3,60),spin:.045,life:WRECK.life,lift:1-lift0,seamT:WRECK.seamT,char:.55};
- const part=(d,B,list)=>{const from=tv.add(d.pos,tv.sub(at,pos));B.pieces.forEach((q,i)=>{if(q&&!s?.gone?.has(i))wreckOff(d,B,i,{...o,from},list);});for(const q of deathLimbs(d))wreckLimb(d,q,{...o,from},list);};
+ const part=(d,B,list)=>{const from=tv.add(d.pos,tv.sub(at,pos));deathBurn(d,B,from,boom,{...o,from},list,s?.gone);for(const q of deathLimbs(d))wreckLimb(d,q,{...o,from},list);};
  if(plan)part(d,plan,pieces);
  else wreckPiece({key,c:[...a.center],e:[0,1,2].map(i=>(a.bounds[i+3]-a.bounds[i])/2),pos,vel,rot:[...R],wv:tv.scale(rndDir(),.02),char:.8,life:WRECK.life,lift:1-lift0,L,p:u.p,burns:d.burns,seed:d.seed,boomT:2,foils,turrets,...links},pieces);
- if(!plan)wreckLater(pieces,g,d,part);
+ if(!plan)wreckLater(pieces,g,d,(d,B,l)=>{fxEngulf(d,B,d.pos,boom);part(d,B,l);});
  wreckKeep(pieces);
  shotSoon('wreck',.5);
 }
@@ -13613,22 +13879,22 @@ function trialWrecksStep(dt){
  const city=R1!=null&&typeof trialCityOn==='function'&&trialCityOn();
  for(const q of ws){q.t+=dt;const R0=land?R1+trialLandAt(q.pos):city?R1+wreckRoof(q,R1):R1;
   // Its own fall, and the ground where there is one: it strikes, tumbles and comes to lie (Core Motion.tumble). At its end it goes into the ground.
-  const up=tv.norm(q.pos),near=R0!=null&&tv.len(q.pos)-R0<tv.len(q.e)+tv.len(q.vel)*dt+1,was=q.still,blow=C.Motion.tumble(q,dt,tv.scale(trialPull(q.pos),q.lift==null?1:Math.min(1,q.lift+q.t/C.GRAVITY.liftFade)),near?{n:up,d:R0}:null);
+  const up=tv.norm(q.pos),near=R0!=null&&tv.len(q.pos)-R0<tv.len(q.e)+tv.len(q.vel)*dt+1,was=q.still,pull=tv.scale(trialPull(q.pos),q.lift==null?1:Math.min(1,q.lift+q.t/C.GRAVITY.liftFade)),blow=C.Motion.tumble(q,dt,q.jets&&!q.still&&R1!=null?tv.add(pull,up,-END.dive*C.clamp(q.L,120,900)*C.clamp((q.t-.8)/6,0,1)*(1+(q.t/13)**2)*Math.min(1,q.lift??1)):pull,near?{n:up,d:R0}:null);
   if(blow>2&&!was&&(q.blowT=(q.blowT||0)-dt)<=0){q.blowT=.35;const at=tv.scale(up,R0);fxSlam(at,up,tv.len(q.e)*1.2,Math.min(blow,30)*.6);if(blow>60){fxBlast(at,[0,0,0],q.L*.6,{big:true,up});q.boomT=.1;}}
-  if(q.still&&q.life-q.t<5)q.pos=tv.add(q.pos,up,-Math.min(...q.e)*2.2/5*dt);
+  if(q.still&&!q.jets/* it bursts where it lies */&&q.life-q.t<5)q.pos=tv.add(q.pos,up,-Math.min(...q.e)*2.2/5*dt);
   // What burns in air smokes.
   if(q.fl?.length&&(q.smokeT-=dt)<=0){const air=trialAirAt(q.pos),k=Math.max(0,1-q.t/(q.life*.9));q.smokeT=(q.still?.26:.13)*Math.max(1,ws.length/8);if(air>.02&&k>0){const a=view?.fleetCache?.get(q.key),an=q.fl[Math.floor(Math.random()*q.fl.length)],l=C.clamp(q.L,2,400);if(a)fxPuff({pos:tv.add(q.pos,trialApply(q.rot,tv.sub(tv.add(an,a.center),q.c))),vel:tv.add(tv.scale(q.vel,.25),up,rnd(1.2,2.6)*Math.sqrt(l/12)),max:rnd(4,7.5)*(q.still?1:.5),r0:l*.07,r1:l*rnd(.28,.55),heat:.75*k,fire:.9,cool:.22,drag:.25,k:.62*Math.min(1,air*1.6)*(.35+.65*k),col:[34,31,29]});}}
-  q.seam[3]=Math.max(0,1-q.t/q.seamT);
+  q.seam[3]=Math.max(0,1-q.t/q.seamT);if(q.eat){const k=C.clamp((q.t-q.eat.t)/q.eat.T,0,1);q.gone=q.eat.to*k*k*(3-2*k);}if(q.jets){if(q.d?.u?.sec&&q.d.g?.wreck?.skin&&!q.still){if(q.t<25)hurtUnit(q.d.u,q.d.g,dt,q);for(const b of q.burns||[])b.dead=null;hurtFlames(q.burns,q.d.g,q.pos,q.rot,q.vel,q.L,dt,1.4);}fallStep(q,dt,blow>25);}else if(q.vents&&q.t<22)jetStep(q,dt,q.eat?q.p.len*.4:q.p.len,1-q.t/(q.eat?q.life:22));
   // Secondary explosions while the fires still reach something.
   if(q.t<20&&(q.boomT-=dt)<=0){q.boomT=1.5+Math.random()*5;const an=q.fl?.length?q.fl[Math.floor(Math.random()*q.fl.length)]:null,a=view?.fleetCache?.get(q.key);if(an&&a){const w=tv.add(q.pos,trialApply(q.rot,tv.sub(tv.add(an,a.center),q.c))),L=Math.max(Math.min(30,q.L*.3),q.L*.15);trial.fx.push({pos:w,vel:q.vel,life:.5,max:.5,size:L*1.4,col:[255,236,200]});fxBlast(w,q.vel,L*1.1,{small:true});sndAt(sndPick('wreck_boom','explosion_small'),w,{near:Math.max(800,L*4),far:Math.max(25000,L*120),gain:.55});for(let k=0;k<14;k++)trial.fx.push({pos:w,vel:tv.add(q.vel,tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),L*(.4+Math.random()*1.2)),life:.8+Math.random()*.8,max:1.6,size:L*(.08+Math.random()*.1),col:[255,150+(Math.random()*80|0),60]});}}}
- trial.wrecks=ws.filter(q=>q.t<q.life&&tv.len(tv.sub(q.pos,trial.P))<4e5);if(!trial.wrecks.length)wreckSweep();
+ trial.wrecks=trial.wrecks.filter(q=>q.t<q.life&&!(q.gone>=1)&&tv.len(tv.sub(q.pos,trial.P))<4e5);if(!trial.wrecks.length)wreckSweep();
 }
 // Wreck pieces as the renderer draws them (relative to the camera's ship).
-function spaceWreckDraw(){return (trial.wrecks||[]).map(q=>({key:q.key,pos:tv.sub(q.pos,trial.P),rot:q.rot,center:q.c,...(q.lo?{clip:{lo:q.lo,hi:q.hi}}:{}),...(q.links?{links:q.links}:{}),...(q.only?{only:q.only}:{}),...(q.piece?{piece:{...q.piece,heat:Math.pow(q.seam[3],1.4)}}:{}),foils:q.foils,turrets:q.turrets,vel:q.vel,burns:burnsNow(q.burns),seam:q.seam,char:q.char,wreck:true,glow:0,hatchOpen:0,dead:false,stretch:1,flash:0}));}
+function spaceWreckDraw(){return (trial.wrecks||[]).map(q=>({key:q.key,pos:tv.sub(q.pos,trial.P),rot:q.rot,center:q.c,...(q.lo?{clip:{lo:q.lo,hi:q.hi}}:{}),...(q.links?{links:q.links}:{}),...(q.only?{only:q.only}:{}),...(q.piece?{piece:{...q.piece,heat:q.eat&&q.gone<q.eat.to?1:Math.pow(q.seam[3],1.4),...(q.gone>0?{gone:q.gone}:{})}}:{}),foils:q.foils,turrets:q.gone>.3?[]:q.turrets,vel:q.vel,burns:burnsNow(q.burns),seam:q.seam,char:q.char,wreck:true,glow:0,hatchOpen:0,dead:false,stretch:1,flash:0,...(q.hot>.02?{hot:{d:tv.norm(q.vel),k:q.hot}}:{})}));}
 // Fires of wreck pieces: along the torn edges, dying down.
 function wreckFireEmit(out,now){
- for(const q of trial.wrecks||[]){if(!q.fl?.length)continue;const a=view?.fleetCache?.get(q.key);if(!a)continue;const k=Math.max(0,1-q.t/(q.life*.8));if(!(k>0))continue;const n=Math.min(q.fl.length,2+Math.round(5*k));
-  for(let j=0;j<n;j++){const an=q.fl[Math.floor(fireHash(q.seed,j*131+Math.floor(now/2.6+j*.41))*q.fl.length)],w=tv.add(q.pos,trialApply(q.rot,tv.sub(tv.add(an,a.center),q.c))),fl=.7+.2*Math.sin(now*12.7+j*2.3+q.seed)+.1*Math.sin(now*31+j),s=C.clamp(q.p.len*.04,Math.min(10,q.p.len*.07),140)*(.5+k)*fl;
+ for(const q of trial.wrecks||[]){if(!q.fl?.length)continue;const a=view?.fleetCache?.get(q.key);if(!a)continue;const k=Math.max(0,1-q.t/(q.life*.8))*(1-(q.gone||0));if(!(k>0))continue;const n=Math.min(q.fl.length,2+Math.round(5*k));
+  for(let j=0;j<n;j++){const an=q.fl[Math.floor(fireHash(q.seed,j*131+Math.floor(now/2.6+j*.41))*q.fl.length)],w=tv.add(q.pos,trialApply(q.rot,tv.sub(tv.add(an,a.center),q.c))),fl=.7+.2*Math.sin(now*12.7+j*2.3+q.seed)+.1*Math.sin(now*31+j),s=C.clamp(q.p.len*.04,Math.min(10,q.p.len*.07),140)*(.5+k)*fl*(q.flame||1);
    out.push([tv.sub(w,trial.P),[255,220,140,230],s*.5],[tv.sub(w,trial.P),[255,96,30,150],s*1.6]);}}
 }
 // Every flame in view this frame: burning ships, the flown ship, falling
@@ -13682,12 +13948,12 @@ const puffWeight=q=>(q.big?1e9:1)*q.r1*Math.min(1,q.life/q.max/.45);
 function fxPuffRoom(l){while(l.length>=DEATH.puffs){let k=0,least=Infinity;for(let i=0;i<l.length;i++){const w=puffWeight(l[i]);if(w<least){least=w;k=i;}}l.splice(k,1);}}
 function fxPuff(o){const l=trial.puffs||(trial.puffs=[]);fxPuffRoom(l);l.push({vel:[0,0,0],life:o.max,heat:1,fire:1,cool:.6,k:0,col:[52,48,45],seed:Math.random(),drag:0,rise:0,...o});}
 function trialPuffStep(dt){
- const l=trial.puffs;if(!l?.length)return;for(const q of l){q.life-=dt;if(q.life<=0)continue;if(q.rise)q.vel=tv.add(q.vel,tv.norm(q.pos),q.rise*dt);const s=q.drag?Math.exp(-q.drag*dt):1;q.pos=tv.add(q.pos,q.vel,q.drag?(1-s)/q.drag:dt);if(q.drag)q.vel=tv.scale(q.vel,s);}
+ const l=trial.puffs;if(!l?.length)return;for(const q of l){if(q.wait>0){q.wait-=dt;if(q.base)q.pos=tv.add(q.pos,q.base,dt);continue;}q.life-=dt;if(q.life<=0)continue;if(q.rise)q.vel=tv.add(q.vel,tv.norm(q.pos),q.rise*dt);const s=q.drag?Math.exp(-q.drag*dt):1;q.pos=tv.add(q.pos,q.vel,q.drag?(1-s)/q.drag:dt);if(q.drag)q.vel=tv.scale(q.vel,s);}
  trial.puffs=l.filter(q=>q.life>0);
 }
 function trialPuffSet(){
  const l=trial.puffs||[];if(!l.length&&!trial.puffsOn)return;trial.puffsOn=l.length>0;const eye=view.eye(),sun=trialSys().sun,day=trialSys().noBody||!sun?.dir&&!Array.isArray(sun)?1:C.clamp(.18+1.1*tv.dot(tv.norm(trial.P),Array.isArray(sun)?tv.norm(sun):sun.dir),typeof trialCityOn==='function'&&trialCityOn()?.38/* the lamps of the city */:.12,1);
- view.setPuffs?.('trialPuffs',puffCap(l.map(q=>{const t=1-q.life/q.max,p=tv.sub(q.pos,trial.P),g=1-Math.pow(1-t,2.2),heat=q.heat*Math.max(0,1-t/q.cool),end=1-C.clamp((t-.55)/.45,0,1)**1.5;
+ view.setPuffs?.('trialPuffs',puffCap(l.filter(q=>!(q.wait>0)).map(q=>{const t=1-q.life/q.max,p=tv.sub(q.pos,trial.P),g=1-Math.pow(1-t,2.2),heat=q.heat*Math.max(0,1-t/q.cool),end=1-C.clamp((t-.55)/.45,0,1)**1.5;
   return {p,r:q.r0+(q.r1-q.r0)*g,col:q.col.map(v=>v*day),k:q.k*C.clamp(t*6,0,1)*end,heat,fire:q.fire*Math.min(1,heat*2)**1.5*end,seed:q.seed,age:t*q.max*.35,d:tv.len(tv.sub(p,eye)),src:q};}),trial.frameS||1/60).sort((a,b)=>b.d-a.d));
 }
 // A blast of size L (m): its fireball, sparks, and in air the smoke it leaves; on the ground (up: which way that is) the dust it drives out.
@@ -13775,32 +14041,102 @@ function hullBurn(u,pos,D,k=.55){
  // What strikes beside a mark widens and blackens it; past eight the faintest gives way.
  let to=null,near=Infinity;for(const b of l){const d=tv.len(tv.sub(b.p,p));if(d<Math.max(b.r,r)*.7&&d<near){to=b;near=d;}}
  if(to){const w=r**3/(to.r**3+r**3);to.p=tv.add(to.p,tv.sub(p,to.p),w);to.r=Math.min(L*BURNS.wide*1.25,Math.cbrt(to.r**3+r**3*.5));to.k=Math.min(1,to.k+k*.35);to.t=t;return;}
- if(l.length>=BURNS.most){let i=0;for(let j=1;j<l.length;j++)if(l[j].r*l[j].k<l[i].r*l[i].k)i=j;if(l[i].r*l[i].k>r*k)return;l.splice(i,1);}l.push({p,r,k,t});
+ if(l.length>=BURNS.most){let i=0;for(let j=1;j<l.length;j++)if(l[j].r*l[j].k*(1+9*(l[j].open||0))<l[i].r*l[i].k*(1+9*(l[i].open||0)))i=j;if(l[i].r*l[i].k*(1+9*(l[i].open||0))>r*k)return;l.splice(i,1);}l.push({p,r,k,t});
 }
-function hullBurns(u){return burnsNow(burnsOf.get(u));}
+function hullBurns(u){return burnsNow(burnsOf.get(u));}/* 2026-12-28 with the holes that hurtStep keeps in them */
 // The marks with the heat they have left, worked out as they are drawn: on a wreck too, whose unit is gone.
-function burnsNow(l){if(!l?.length)return null;const now=burnTime();for(const b of l){const x=1-(now-b.t)/BURNS.cool;b.heat=x>0&&x<=1?x*x:0;}return l;}
+function burnsNow(l){if(!l?.length)return null;const now=burnTime();for(const b of l){const x=1-(now-b.t)/BURNS.cool;b.heat=x>0&&x<=1?x*x:0;if(b.dead!=null)b.fire=(b.fire0||0)*C.clamp(1-(now-b.dead)/HURT.out,0,1);}return l;}
+// ---------- how damage adds up on a hull (2026-12-28, user「撃沈で専用表現を作るよりダメージの破壊表現の末に撃沈がある形に」) ----------
+// The marks of a hull (hullBurn: where it was struck) open as Core's own account of it goes down, and nothing is made up beside it: the plating of the zone a mark lies in (u.zi) gone, a hole into the rooms behind; the
+// section's structure (u.sec) worn, the greatest mark of the section widens; the section lost (u.secLost), it is torn open there; fire aboard (u.fire), it burns in the holes and flames come out of them. The scene of its
+// death (deathStep) goes on from the same marks, and so do the pieces of the wreck. The renderer cuts the holes (gfx: uBurnK.z). A later account of how deep a beam has melted would only have to set a mark's want, r and way.
+// plate: what is left of the plating (share) when a hole begins; deep: of the structure when the great hole begins; reach: how far that goes at last (share of the length); lost: the same for a section that is gone;
+// near: hulls further off than so many lengths keep their soot only; ease: how fast a hole opens (1/s); puffs: flames of all of them at once; out: s a wreck's holes burn on. All ★.
+const HURT=Object.freeze({plate:.8,deep:.8,reach:.055,lost:.10,near:60,ease:.9,puffs:150,out:45,px:46}),hurtOf=new WeakMap();
+const hurtSec=(p,b,x)=>{const c=p?.sectionCuts||[.2,.4,.6,.8],v=(x-b[0])/Math.max(1e-6,b[3]-b[0]);let i=0;while(i<c.length&&v>=c[i])i++;return i;};
+function hurtMain(u,si){const l=burnsOf.get(u),a=view?.fleetCache?.get(u.manual?trial.asset?.key:u.key);if(!l||!a?.bounds)return null;let m=null;for(const b of l)if(hurtSec(u.p,a.bounds,b.p[0])===si&&b.k>=.35&&(!m||b.r*b.k*(1+(b.open||0))>m.r*m.k*(1+(m.open||0))))m=b;return m;}
+// The way out of the hull at a mark, the section and the zone it lies in, and how thick the hull is there (half of the lesser width).
+function hurtPlace(b,g,p){
+ const S=g?.wreck?.skin,B=g?.bounds;if(!S?.length||!B)return false;const L=B[3]-B[0];let n=[0,0,0],y0=1e9,y1=-1e9,z0=1e9,z1=-1e9,near=1e9,c=null;const l=S.map(m=>[Math.hypot(m[0]-b.p[0],m[1]-b.p[1],m[2]-b.p[2]),m]).sort((a,c)=>a[0]-c[0]);if(l[0][0]>L*.05)b.p=l[0][1].slice(0,3);/* (a point off the hull, where the shape Core measures by is wider than the ship) */
+ for(const [d,m]of l.slice(0,5))n[m[3]]+=m[4]/(d+L*.004);for(const [,m]of l)if(Math.abs(m[0]-b.p[0])<L*.045){y0=Math.min(y0,m[1]);y1=Math.max(y1,m[1]);z0=Math.min(z0,m[2]);z1=Math.max(z1,m[2]);}
+ b.n=tv.norm(n);b.si=hurtSec(p,B,b.p[0]);const a=n.map(Math.abs),f=a[0]>=a[1]&&a[0]>=a[2]?(n[0]>0?0:1):a[2]>=a[1]?(n[2]>0?2:3):(n[1]>0?4:5);b.z=b.si*6+f;b.half=y1>y0?Math.max(L*.006,Math.min(y1-y0,z1-z0)/2):L*.05;return true;
+}
+// u: the unit; g: its geometry; dying: s of its last scene (null: it lives).
+function hurtUnit(u,g,dt,dying=null){
+ let l=burnsOf.get(u);const L=u.p.len,B=g.bounds,N=u.sec?.length||5,lost=u.secLost||[],mains=[];if(!u.sec)return;
+ for(let si=0;si<N;si++){const x=u.sec[si],h=x?.max>0?C.clamp(x.s/x.max,0,1):1,gone=lost.indexOf(si)>=0&&(!dying||!(dying.T>0)||dying.t>dying.T*(.22+.2*lost.indexOf(si)));let m=hurtMain(u,si);
+  // Worn from inside, by fire or by what went up aboard: it opens where the plating is weakest.
+  if((h<.7||gone)&&g.wreck?.skin?.length&&(!m||(h<.45||gone)&&(l||[]).length<BURNS.most&&l.filter(b=>b.si===si&&b.k>=.35).length<2)){const own=g.wreck.skin.filter(q=>hurtSec(u.p,B,q[0])===si);if(own.length){const zi=q=>u.zi?.[si*6+(q[3]===0?(q[4]>0?0:1):q[3]===2?(q[4]>0?2:3):q[4]>0?4:5)]??1;let q=own[Math.floor(Math.random()*own.length)];for(let k=0;k<3;k++){const o=own[Math.floor(Math.random()*own.length)];if(zi(o)<zi(q))q=o;}
+    if(!l)burnsOf.set(u,l=[]);if(l.length>=BURNS.most){let i=0;for(let j=1;j<l.length;j++)if(l[j].r*(1+9*(l[j].open||0))<l[i].r*(1+9*(l[i].open||0)))i=j;l.splice(i,1);}const b={p:q.slice(0,3),r:L*.03,k:.85,t:burnTime()};l.push(b);m||=b;}}
+  mains[si]=m;}
+ if(!l)return;const own=Math.max(.001,dt);
+ let fresh=0;for(const b of l){if(!b.n&&(++fresh>2||!hurtPlace(b,g,u.p)))continue;const x=u.sec[b.si],h=x?.max>0?C.clamp(x.s/x.max,0,1):1,gone=lost.indexOf(b.si)>=0&&(!dying||!(dying.T>0)||dying.t>dying.T*(.22+.2*lost.indexOf(b.si))),main=mains[b.si]===b,zi=u.zi?.[b.z],bare=zi==null?0:C.clamp((HURT.plate-zi)/HURT.plate,0,1),deep=gone?1:C.clamp((HURT.deep-h)/HURT.deep,0,1)*(dying&&lost.includes(b.si)?.55:1);
+  if(b.k<.3)continue;/* only blackened */
+  const R=main?L*(gone?HURT.lost:.024+HURT.reach*deep):b.hit?L*.042:C.clamp(b.r*.6,L*.014,L*.034)*Math.max(bare,gone?.9:deep*.7),to=Math.min(R*(main?Math.max(.35+.65*deep,b.hit?.6:0)*(deep>0||b.hit?1:bare):1),b.half*(gone?.95:.8));/* m: never quite through a slender place: that is for the break */
+  const q=b.hole||0,want=Math.max(to,0),e=1-Math.exp(-own*(gone||dying?HURT.ease*2.2:HURT.ease));b.hole=want>q?q+(want-q)*e:q+(want-q)*(1-Math.exp(-own*.05))/* mended slowly */;
+  b.r=Math.max(b.r,b.hole*3.4);b.open=b.hole/b.r;const f=dying?1:gone?.55:C.clamp((u.fire?.[b.si]||0)*1.15,0,1);b.fire=(b.fire||0)+((b.open>.02?f*(main?1:.75):0)-(b.fire||0))*(1-Math.exp(-own*1.2));b.fire0=b.fire;}
+}
+// How scorched it is all over, by the structure it has lost.
+const hurtChar=u=>u.sec?.length?.5*C.clamp(1-u.sec.reduce((n,x)=>n+Math.max(0,x.s)/Math.max(1e-30,x.max),0)/u.sec.length,0,1):0;
+// Flames out of the holes: as many as the picture bears (HURT.puffs, fxLoad), the greater ones of what is near first.
+function hurtFlames(l,g,pos,R,vel,L,dt,k=1){
+ const px=hitPx(pos,L);if(!l||px<HURT.px)return;const air=trialAirAt(pos),slow=C.clamp(Math.pow(L/30,.3),.6,3);
+ for(const b of l){const s=(b.fire||0)*k;if(!(s>.08)||!(b.hole>L*.003)||!b.n)continue;b.due=Math.min(3,(b.due||0)+dt*(3+9*s)*fxLoad()*Math.min(1,px/260));
+  while(b.due>=1){b.due--;if((trial.hurtN||0)>=HURT.puffs)return;trial.hurtN=(trial.hurtN||0)+1;const n=trialApply(R,b.n),h=b.hole,at=tv.add(pos,trialApply(R,tv.sub(tv.add(tv.add(b.p,rndDir(),h*.5),b.n,h*.1),g.center))),gust=.6+.5*Math.sin(burnTime()*2.1+b.p[0])+(Math.random()<.12?1.1:0);
+   fxPuff({hurt:true,pos:at,vel:tv.add(tv.add(vel,n,(h*1.5+L*.012)*rnd(.6,1.3)*gust/Math.sqrt(slow)),rndDir(),h*.35),max:slow*rnd(.35,.75)*(air>.05?1.8:1),r0:Math.max(L*.004,h*rnd(.35,.6)),r1:Math.max(L*.010,h*rnd(.9,1.6))*(.7+.4*s),heat:1.05+.35*s,fire:1,cool:rnd(.55,.85),drag:air>.05?1.4:.6,rise:air>.05?1.5*air:0,k:.3+.4*air,col:[36,28,24]});
+   if(Math.random()<.16)fxLight(tv.add(at,n,h*1.6),vel,h*4.5,.10);}}
+}
+// Every picture: the hulls in sight. What goes with a section is thrown out as it is lost, and one plate stays hanging.
+function hurtStep(dt){
+ const B=trial.battle;if(!B?.b?.units||!view||!(dt>0))return;let n=0;for(const q of trial.puffs||[])if(q.hurt)n++;trial.hurtN=n;
+ for(const u of B.b.units){if(u.dead||u.absent||u.hidden||!u.sec)continue;const g=wreckGeometry(u.manual?trial.asset?.key:u.key);if(!g?.wreck?.skin||!(u.p.len>=40)||u.p.surface?.walk)continue;
+  const pos=u.manual?trial.P:spaceWorld(u),L=u.p.len;if(tv.len(tv.sub(pos,trial.P))>Math.max(4e4,L*HURT.near))continue;let h=hurtOf.get(u);if(!h)hurtOf.set(u,h={due:-Math.random()*.1/* not all in one picture */,lost:u.secLost.length});
+  h.due+=dt;if(h.due>=.1){hurtUnit(u,g,h.due);h.due=0;}const R=u.manual?trial.R:spaceRotU(B.E,u);
+  if(u.secLost.length>h.lost){for(const si of u.secLost.slice(h.lost))hurtTear({u,key:u.manual?trial.asset?.key:u.key,g,p:u.p,burns:burnsOf.get(u),pos,vel:spaceVel(u),R,L,foils:{},seed:Math.random()*1e3},si,h);h.lost=u.secLost.length;}
+  hurtFlames(burnsOf.get(u),g,pos,R,spaceVel(u),L,dt);}
+}
+// Section si is gone: fragments of it fly off (Gfx.chunkSteps), one more hangs by its edge from the hole's rim. h: the unit's record (hurtOf) or the scene of its death.
+function hurtTear(d,si,h,most=3){
+ const F=fragPlan(d.g,2),m=hurtMain(d.u,si);if(!F||!m)return;const L=d.L,l=F.pieces.map((q,i)=>q&&hurtSec(d.p,d.g.bounds,q.mid[0])===si?i:-1).filter(i=>i>=0).sort((a,b)=>tv.len(tv.sub(F.pieces[a].mid,m.p))-tv.len(tv.sub(F.pieces[b].mid,m.p))),list=[],from=tv.add(d.pos,trialApply(d.R,tv.sub(m.p,d.g.center)));
+ l.slice(0,most).forEach((i,j)=>{const q=F.pieces[i],w=tv.add(d.pos,trialApply(d.R,tv.sub(m.p,d.g.center)));const out=tv.norm(tv.add(trialApply(d.R,m.n||[0,1,0]),rndDir(),.8));wreckPiece({key:d.key,piece:{B:F,i},c:q.mid,e:q.e,pos:tv.add(w,out,q.r*.6),vel:tv.add(d.vel,out,L*rnd(.02,.05)),rot:[...d.R],wv:tv.scale(rndDir(),rnd(.1,.35)),L:q.len,p:d.p,burns:[],foils:{},seed:d.seed+i*31,boomT:rnd(1,3),turrets:[],life:rnd(16,26),lift:1,seamT:14,char:.8,eat:{t:rnd(5,9),T:rnd(5,9),to:1},flame:1.3},list);});
+ wreckKeep(list);if(l.length&&!h.hang){const q=F.pieces[l[0]],n=m.n||[0,1,0],side=tv.norm(tv.cross(n,[1,0,0]).some(v=>Math.abs(v)>.2)?tv.cross(n,[1,0,0]):tv.cross(n,[0,0,1]));h.hang={B:F,i:l[0],r:q.r,m,n,side,a:rnd(.7,1.25),w:0,ph:rnd(0,6)};}
+}
+// Most great ships go from whole to lost in one salvo of Core's (their fields give way, and what comes through guts them). The scene shows what that salvo did, in order: each place it went in (u.hitLog: the section, and what
+// aboard it reached) bursts open, then the sections it took fall in, and only then comes the end that follows (deathEnd).
+function hurtBegin(s){
+ const u=s.u,now=trial.battle?.b?.time,l=[],a=view?.fleetCache?.get(s.key);s.salvo=l;if(s.kind!=='ship'||!a?.center)return;const near=p=>l.some(q=>tv.len(tv.sub(q.p,p))<s.L*.045);
+ for(const h of (u.hitLog||[]).slice(-8).reverse()){if(!(h.sec>=0)||Number.isFinite(now)&&Number.isFinite(h.t)&&now-h.t>6)continue;for(const m of (h.path||[]).filter((_,i,x)=>i%Math.max(1,Math.floor(x.length/3))===0).slice(0,3)){const w=woundPoint(u,h.sec,m);if(!w)continue;const p=tv.add(trialApplyT(s.R,tv.sub(w.pos,s.pos)),a.center);if(!near(p))l.push({p});}if(l.length>=6)break;}
+ for(const si of s.lost)if(!l.some(q=>hurtSec(s.p,a.bounds,q.p[0])===si)&&l.length<7){const w=woundPoint(u,si);if(w){const p=tv.add(trialApplyT(s.R,tv.sub(w.pos,s.pos)),a.center);l.push({p});}}
+ l.forEach((q,i)=>{q.t=s.T*(.02+.46*i/Math.max(1,l.length));});
+}
+function hurtSalvo(s){while(s.salvo?.length&&s.t>=s.salvo[0].t){const q=s.salvo.shift(),pos=tv.add(s.pos,trialApply(s.R,tv.sub(q.p,s.g.center))),D=s.L*rnd(.09,.14);
+ hurtMarkAt(s.u,q.p,s.L*.05);const n=tv.norm(tv.sub(pos,s.pos));fxBlast(tv.add(pos,n,D*.2),tv.add(s.vel,n,D*.3),D,{});(trial.shocks||(trial.shocks=[])).push({kind:0,pos:tv.add(pos,n,D*.2),vel:s.vel,t:0,T:.32,R:D*2.6,seed:Math.random()});fxLight(tv.add(pos,n,D),s.vel,D*3.4,.14);sndAt(sndPick('explosion_large','wreck_boom'),pos,{gain:.8,near:Math.max(600,s.L*2),far:Math.max(2e4,s.L*30)});}}
+function hurtMarkAt(u,p,r){let l=burnsOf.get(u);if(!l)burnsOf.set(u,l=[]);const m=l.find(b=>tv.len(tv.sub(b.p,p))<Math.max(b.r,r)*.7);if(m){m.k=1;m.r=Math.max(m.r,r);m.t=burnTime();m.hit=true;return m;}if(l.length>=BURNS.most){let i=0;for(let j=1;j<l.length;j++)if(l[j].r*(1+9*(l[j].open||0))<l[i].r*(1+9*(l[i].open||0)))i=j;l.splice(i,1);}const b={p:[...p],r,k:1,t:burnTime(),hit:true};l.push(b);return b;}
+// The plate that hangs from the rim of a hole, turned about it and swaying.
+function hurtHang(h,o){const q=h?.hang;if(!q||!(q.m.hole>0))return [];const F=q.B.pieces[q.i],R=trialAxisMatrix(q.side,q.a+.09*Math.sin(burnTime()*.8+q.ph)),rim=tv.add(tv.add(q.m.p,tv.cross(q.side,q.n),q.m.hole*1.02),q.n,F.r*.1),mid=tv.add(rim,trialApply(R,tv.scale(tv.cross(q.side,q.n),-1)),-F.r*.55);
+ return [{key:o.key,pos:tv.add(o.pos,trialApply(o.R,tv.sub(mid,o.g.center))),rot:m3Mul(o.R,R),center:F.mid,piece:{B:q.B,i:q.i,heat:.35},foils:{},turrets:[],vel:o.vel,char:.75,wreck:true,glow:0,hatchOpen:0,dead:false,stretch:1}];}
 // Those of a unit just lost: with one over each section it lost in the same blow.
-function deathBurns(u,lost){const L=u.p?.len||0;for(const si of lost.slice(0,4)){const p=woundPoint(u,si);if(p)hullBurn(u,p.pos,L*.24,1);}return hullBurns(u);}
+function deathBurns(u,lost){const L=u.p?.len||0;for(const si of lost.slice(0,4)){if(hurtMain(u,si))continue;/* it is gone where it was struck */const p=woundPoint(u,si);if(p)hullBurn(u,p.pos,L*.24,1);}return hullBurns(u);}
 // Core's rounds that struck in the step just taken (at: where each was before it) burst on the skin of what they met.
 function hitRounds(at){for(const [m,p]of at)if(m.hit>0){const h=hitRound(m,p);if(!h)continue;fxHit({pos:h.pos,vel:spaceVel(h.u),way:h.way,n:hitNormal(h.u,h.pos,h.way,false),E:(m.tt||0)*m.hit,L:h.u.p.len,look:'hull',ion:!!m.ion,war:true});hullBurn(h.u,h.pos,hitSize((m.tt||0)*m.hit,h.u.p.len)*1.35,m.ion?.2:.6);if(h.u.manual)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+.35);}}
 // ---------- a great blast (2026-12-25, user「巨大な爆発」) ----------
 // A flash, a shell of light and a ring that run out from it (gfx setShocks), the light it throws on every hull about it (opt.blast), and more blasts after the first. L: the length of what blows up (m), k: how much of it (1: its reactor), up: on the ground, the way up, pts: places in it that go up one after another, as the blast runs through it.
-function fxGreat(pos,vel,L,{k=1,up=null,n=null,chain=8,spread=.35,pts=null}={}){
+function fxGreat(pos,vel,L,{k=1,fire=1/* of its own fireball, where another goes with it (fxEngulf) */,up=null,n=null,chain=8,spread=.35,pts=null,flash=1/* how much greater its flash and its light are (the ends of a ship, END.flash) */}={}){
  if(tv.len(tv.sub(pos,trial.P))>Math.max(1.5e5,L*80))return;const air=trialAirAt(pos),slow=C.clamp(Math.pow(L/30,.3),.6,3),list=trial.shocks||(trial.shocks=[]),R=L*k,seed=Math.random();
- fxBlast(pos,vel,R*1.1,{big:true,up});list.push({kind:0,pos,vel,t:0,T:.16*slow+.12,R:R*1.25,seed});
+ fxBlast(pos,vel,R*1.1*fire,{big:true,up});list.push({kind:0,pos,vel,t:0,T:(.16*slow+.12)*Math.sqrt(flash),R:R*1.25*flash,seed});
  if(air<.05){const T=.9*slow;list.push({kind:1,pos,vel,t:0,T,R:R*1.05,seed},{kind:2,pos,vel,t:0,T,R:R*1.3,n:n||rndDir(),w:.07,col:[255,214,170],seed});}
  else if(up)list.push({kind:2,pos:tv.add(pos,up,L*.03),vel:[0,0,0],t:0,T:.55*slow+.3,R:R*1.1,n:up,w:.2,col:[214,190,160],soft:.35,seed});
- fxLight(pos,vel,R*1.3,.17*slow);
+ fxLight(pos,vel,R*1.3*flash,.17*slow*flash);
  const q=trial.booms||(trial.booms=[]);if(pts?.length)for(const p of pts)q.push({t:tv.len(tv.sub(p,pos))/(L/(1.1*slow))+rnd(.05,.35),pos:p,vel,L:L*rnd(.12,.24)});else for(let i=0;i<chain;i++)q.push({t:(.1+.15*i)*rnd(.7,1.3)*Math.min(1.6,slow),pos:tv.add(pos,rndDir(),L*spread*rnd(.4,1.3)),vel,L:R*rnd(.16,.34)});if(q.length>80)q.splice(0,q.length-80);
 }
 function fxLight(pos,vel,R,T){trial.blasts=[...(trial.blasts||[]).filter(b=>b.t<b.T*3),{pos,vel,t:0,T,R}].sort((a,b)=>b.R-a.R).slice(0,6);}
 function fxGreatStep(dt){
- const move=l=>l?.length?l.filter(q=>{q.t+=dt;q.pos=tv.add(q.pos,q.vel,dt);return q.t<q.T*(q.kind==null?3:1);}):l||[];trial.shocks=move(trial.shocks);trial.blasts=move(trial.blasts);
- if(trial.booms?.length)trial.booms=trial.booms.filter(b=>{b.t-=dt;b.pos=tv.add(b.pos,b.vel,dt);if(b.t>0)return true;fxBlast(b.pos,b.vel,b.L*1.7,{small:true});trial.fx.push({pos:b.pos,vel:b.vel,life:.2,max:.2,size:b.L*2,col:[255,240,205]});sndAt(b.L>60?'wreck_boom':'explosion_small',b.pos,{gain:.6,near:Math.max(300,b.L*6),far:Math.max(9e3,b.L*150)});return false;});
+ const move=l=>l?.length?l.filter(q=>{q.t+=dt;q.pos=tv.add(q.pos,q.vel,dt);return q.t<q.T*(q.kind==null?3:1);}):l||[];trial.shocks=move(trial.shocks);trial.blasts=move(trial.blasts);if(trial.scraps?.length)trial.scraps=trial.scraps.filter(q=>{q.t+=dt;q.pos=tv.add(q.pos,q.vel,dt);return q.t<9;});
+ if(trial.booms?.length)trial.booms=trial.booms.filter(b=>{b.t-=dt;b.pos=tv.add(b.pos,b.vel,dt);if(b.t>0)return true;fxBlast(b.pos,b.vel,b.L*1.7,{small:true});if(b.flash){(trial.shocks||(trial.shocks=[])).push({kind:0,pos:b.pos,vel:b.vel,t:0,T:b.flash,R:b.L*3.2,seed:Math.random()});fxLight(b.pos,b.vel,b.L*4,b.flash);}else trial.fx.push({pos:b.pos,vel:b.vel,life:.2,max:.2,size:b.L*2,col:[255,240,205]});sndAt(b.L>60?'wreck_boom':'explosion_small',b.pos,{gain:.6,near:Math.max(300,b.L*6),far:Math.max(9e3,b.L*150)});return false;});
 }
 // What of it the renderer draws: the shells and rings behind the fire, the flashes before it.
 function fxGreatDraw(){
+ if(view.setScrap)view.setScrap((trial.scraps||[]).map(q=>({...q,p:tv.sub(q.pos,trial.P)})));
  const l=trial.shocks||[];if(!l.length&&!trial.shocksOn)return;trial.shocksOn=l.length>0;const back=[],front=[];
  for(const q of l){const u=q.t/q.T,o={p:tv.sub(q.pos,trial.P),kind:q.kind,seed:q.seed,n:q.n,w:q.w};if(q.kind===0)front.push({...o,r:q.R*(.9+.5*u),col:[255,236,206],k:Math.pow(1-u,1.3)});else back.push({...o,r:q.R*(.3+1.5*(1-Math.exp(-2.2*u))),col:q.col||[150,190,255],k:(q.kind===1?.24:.75)*(q.soft||1)*Math.pow(1-u,q.kind===1?2:1.2)});}
  view.setShocks?.('trialShocks',back);view.setShocks?.('trialFlashes',front);
@@ -13829,22 +14165,22 @@ function fxPlough(pos,up,ahead,L,speed,n){
   fxPuff({pos:p,vel:v,max:rnd(.9,2.4),r0:L*.02,r1:L*rnd(.06,.15),heat:0,fire:0,drag:1.9,rise:-.5,k:.55,col:[150,137,120]});if(i%2)trial.fx.push({pos:p,vel:tv.scale(v,1.2),life:1.2,max:1.2,size:L*rnd(.003,.008),col:[120,106,88],g:9.8,drag:.4});}
 }
 // Where on the unit something bursts: a point of its skin in one of the sections (stern to bow), about the model's middle.
-function deathPoint(s,secs){const b=s.a.bounds,cuts=s.p?.sectionCuts||[.2,.4,.6,.8],l=skinPosed(s),sec=x=>cuts.filter(c=>(x-b[0])/Math.max(1e-6,b[3]-b[0])>=c).length,own=secs?.length?l.filter(p=>secs.includes(sec(p[0]))):l,p=own.length?own:l;return p.length?tv.sub(p[Math.floor(Math.random()*p.length)],s.a.center):[0,0,0];}
+function deathPoint(s,secs){{const l=(s.burns||[]).filter(m=>m.open>.02&&(!secs?.length||secs.includes(m.si)));if(l.length&&Math.random()<.7){const m=l[Math.floor(Math.random()*l.length)];return tv.sub(tv.add(m.p,rndDir(),m.hole*.7),s.a.center);}}/* 2026-12-28 where it is open already */const b=s.a.bounds,cuts=s.p?.sectionCuts||[.2,.4,.6,.8],l=skinPosed(s),sec=x=>cuts.filter(c=>(x-b[0])/Math.max(1e-6,b[3]-b[0])>=c).length,own=secs?.length?l.filter(p=>secs.includes(sec(p[0]))):l,p=own.length?own:l;return p.length?tv.sub(p[Math.floor(Math.random()*p.length)],s.a.center):[0,0,0];}
 // The scene of a unit that has just died: null when it has none (its charges were set off, or too many die at once or too far away).
 function deathBegin(u){
  const B=trial.battle,list=trial.dying||(trial.dying=[]);if(!B||!view||u.fate==='scuttle'||u.fate==='fall'||list.length>=DEATH.most)return null;
  const own=!!u.manual,key=own?trial.asset?.key:u.key,a=view.fleetCache?.get(key),g=flightAsset(key)?.geometry;if(!a?.bounds||!g)return null;
  const pos=own?[...trial.P]:spaceWorld(u),L=u.p.len;if(tv.len(tv.sub(pos,trial.P))>Math.max(6e4,L*60))return null;
- const M=C.Motion,R=own?[...trial.R]:spaceRotU(B.E,u),vel=own?[...trial.V]:trialApply(B.E,spaceAtt.get(u)?.v||u.velocity||[0,0,0]),lost=[...(u.secLost||[])],boom=['reactor','fuel','magazine'].includes(u.fate),low=!trialSys().noBody&&trial.ground&&trialOver(pos)<L*1.2/* 2026-12-25 what stands on the ground; a ship lost low over it burns and parts as any other */,
+ const M=C.Motion,R=own?[...trial.R]:spaceRotU(B.E,u),vel=own?[...trial.V]:trialApply(B.E,spaceAtt.get(u)?.v||u.velocity||[0,0,0]),lost=[...(u.secLost||[])],boom=END_BOOM.includes(u.fate),low=!trialSys().noBody&&trial.ground&&trialOver(pos)<L*1.2/* 2026-12-25 what stands on the ground; a ship lost low over it burns and parts as any other */,
   s={u,own,key,p:u.p,burns:deathBurns(u,lost),g,a,L,pos,vel,R,lost,boom,t:0,T:0,char:0,next:0,seed:Math.random()*1e3,turrets:own?trial.turrets.flatMap(trialTurretDrawParts):spaceSurfaceTurrets(u,null)||[],foils:own?trialFoilDeployments():unitFoilDeployments(u)};
  if(g.rig?.links?.length){s.rig=g.rig;Object.assign(s,deathPose(u,g,own));}
  const w=low&&s.rig&&!trialDriven(u.p)?own&&trial.walk?trial.walk.w:M.walker(s.rig):null;
  if(w&&!w.wheels){const body=Gfx.bodyBox(g);if(body){s.kind='walker';s.w=w;s.F=own&&trial.walk?[...trial.walk.F]:[...R];s.G=own&&trial.walk?[...trial.walk.G]:tv.sub(pos,trialApply(s.F,tv.sub(g.center,w.c)));s.body=body;const keel=Gfx.bodyKeel(g);
    s.fall=M.fall({...w,feet:w.feet.map(f=>({...f}))},{links:s.links,box:body,keel:keel.points,boxes:g.links.map(l=>l.box),areas:keel.areas,hurt:deathHurt(s,w),seed:s.seed,speed:w.go*w.speed*(w.hill?w.hill.k:1)||0,up:trialApplyT(s.F,tv.norm(s.G))});s.T=9*Math.sqrt(w.h/13.6);}}
- if(!s.kind){s.kind=low?'vehicle':C.craftUnit(u)||L<40?'craft':'ship';s.T=low?rnd(.35,.9):s.kind==='craft'?boom||lost.length>1?rnd(0,.12):rnd(...DEATH.craft):C.clamp(.9*Math.pow(L/100,.55),...DEATH.ship)*(boom?.55:1)*rnd(.85,1.15);
+ if(!s.kind){s.kind=low?'vehicle':C.craftUnit(u)||L<40?'craft':'ship';s.T=low?rnd(.35,.9):s.kind==='craft'?boom||lost.length>1?rnd(0,.12):rnd(...DEATH.craft):C.clamp(.9*Math.pow(L/100,.55),...DEATH.ship)*(boom?.55:1)*rnd(.85,1.15);if(s.kind==='ship'){Object.assign(s,deathEnd(u,g,lost));s.T=s.end==='fall'?Math.max(1.6,s.T*.75):s.T*(boom?1.25:1.45)/* 2026-12-28 long enough to see it give way */;}
   s.spin=s.kind==='craft'?tv.add(tv.scale(trialCol(R,0),rnd(2,6)*(Math.random()<.5?-1:1)),rndDir(),rnd(.4,1.6)):s.kind==='ship'?tv.add(tv.scale(trialCol(R,2),rnd(-.012,.004)),trialCol(R,0),rnd(-.012,.012)):[0,0,0];}
  fxBlast(tv.add(pos,trialApply(R,deathPoint(s,lost))),vel,s.kind==='ship'?C.clamp(L*.12,8,260):L*.35,{small:L<300});sndAt(sndPick(L>150?'explosion_large':'explosion_craft','explosion_small'),pos,{gain:.8,near:Math.max(600,L*2),far:Math.max(2e4,L*30)});
- list.push(s);return s;
+ if(s.kind==='ship')hurtBegin(s);list.push(s);return s;
 }
 // Where a unit was struck of late, on the model as built: p, the link it is on (i, -1: the body), its size e (TT) and way d. Taken from the hits the battle is about to count (B.extra), which are not changed.
 const hitMarks=new WeakMap();
@@ -13892,13 +14228,17 @@ function deathRoll(s,dt){
 // The light of one of the blasts on a dying hull falls on what lies near it and faces it. (2026-12-25, the user of a still: 「一瞬影が飛んでない？」: the whole hull was lifted toward white at each of them before, its shaded side too.)
 function deathLight(s,at,l){const o=tv.sub(at,s.pos),d=tv.len(o);fxLight(d>1e-6?tv.add(at,o,l*.5/d):at,s.vel,l*1.1,.05);}
 // A ship comes apart while it burns: from the middle of the scene on its tears glow, and its parts leave it one after another, those next to the wound first, each with a blast at its joint and with all that hangs on it.
+// 2026-12-28 (user「重装甲の一面はなるべくまとまってるといいかも 軽装甲のところから分裂していく」): what is thinly plated goes first, the torn cells of a thin hull too; the slabs of its heavy armour (Gfx.wreckParts: slabs, the first of the cells) stay until the last blast.
 function deathCrack(s){
  const B=wreckPlan(s.g,false,4),k=s.t/Math.max(1e-6,s.T),w=s.g.wreck;if(!B||k<.5)return;
- if(!s.gone){s.gone=new Set();s.wound=tv.add(deathPoint(s,s.lost),s.g.center);let own=B.pieces.map((q,i)=>i).filter(i=>i>=w.seeds.length&&B.pieces[i]);if(own.length<3)/* one great hull with next to nothing on it: its ends break off */own=own.concat(B.pieces.map((q,i)=>i).filter(i=>i<w.seeds.length&&B.pieces[i]).sort((a,b)=>tv.len(tv.sub(B.pieces[b].mid,s.g.center))-tv.len(tv.sub(B.pieces[a].mid,s.g.center))).slice(0,3));const far=i=>tv.len(tv.sub(w.joint[i]?.p||B.pieces[i].mid,s.wound));own.sort((a,b)=>far(a)-far(b));s.go=own.slice(0,Math.ceil(own.length*.6)).map((i,j,l)=>({i,k:.55+.4*(j+rnd(0,.7))/l.length}));}
+ if(!s.gone){s.gone=new Set();s.wound=tv.add(deathPoint(s,s.lost),s.g.center);let own=B.pieces.map((q,i)=>i).filter(i=>i>=(w.slabs||w.seeds.length)&&B.pieces[i]);if(own.length<3)/* one great hull with next to nothing on it: its ends break off */own=w.slabs?own/* the slabs wait for the last blast */:own.concat(B.pieces.map((q,i)=>i).filter(i=>i<w.seeds.length&&B.pieces[i]).sort((a,b)=>tv.len(tv.sub(B.pieces[b].mid,s.g.center))-tv.len(tv.sub(B.pieces[a].mid,s.g.center))).slice(0,3));const far=i=>tv.len(tv.sub(w.joint[i]?.p||B.pieces[i].mid,s.wound))/s.L+1.2*(w.hold?.[i]||0);own.sort((a,b)=>far(a)-far(b));s.go=own.slice(0,Math.ceil(own.length*.4))/* 2026-12-28 the rest wait for the fireball */.map((i,j,l)=>({i,k:.55+.4*(j+rnd(0,.7))/l.length}));}
  s.crack=C.clamp((k-.5)/.4,0,1);
+ // The hull swells and its tears fill with fire: from every place along them, more and more until it bursts.
+ {const c=C.clamp((k-.55)/.45,0,1);s.open=.045*c*c;B.tears||=[...(w.skin||[]).filter(p=>B.cellOf(p).torn),...(w.skin||[]).filter((_,i)=>i%6===0),...B.pieces.flatMap((q,i)=>q&&w.joint[i]?[w.joint[i].p]:[])];const slow=C.clamp(Math.pow(s.L/30,.3),.6,3);s.fill=(s.fill||0)+(s.dt||0)*(12+110*c*c)*fxLoad();
+  while(s.fill>=1){s.fill--;const p=B.tears[Math.floor(Math.random()*B.tears.length)];if(!p)break;const o=tv.sub(p,s.g.center),at0=tv.add(s.pos,trialApply(s.R,o)),out=trialApply(s.R,p.length>3?[0,1,2].map(a=>a===p[3]?p[4]:0):tv.norm([o[0]*.25,o[1],o[2]])),at=tv.add(at0,out,s.L*.008);fxPuff({pos:tv.add(at,rndDir(),s.L*.012),vel:tv.add(s.vel,tv.norm(tv.add(out,rndDir(),.6)),s.L*rnd(.015,.06)),max:slow*rnd(.3,.6),r0:s.L*rnd(.010,.02),r1:s.L*rnd(.03,.055)*(.7+.9*c),heat:1.2+.4*c,fire:1.1,cool:rnd(.7,1),k:.3,col:[62,34,22]});}}
  for(const e of s.go){if(k<e.k||s.gone.has(e.i))continue;const all=[e.i];for(let n=0;n<all.length;n++)w.up.forEach((to,i)=>{if(to===all[n]&&i>=w.seeds.length&&B.pieces[i]&&!s.gone.has(i)&&!all.includes(i))all.push(i);});
   const j=tv.add(s.pos,trialApply(s.R,tv.sub(w.joint[e.i]?.p||B.pieces[e.i].mid,s.g.center))),l=C.clamp(B.pieces[e.i].len*.6,s.L*.06,s.L*.26),list=[];fxBlast(j,s.vel,l,{});trial.fx.push({pos:j,vel:s.vel,life:.25,max:.25,size:l*1.7,col:[255,240,210]});sndAt(s.L>300?'explosion_large':'explosion_small',j,{gain:.7,near:Math.max(300,s.L*1.5),far:Math.max(9e3,s.L*30)});deathLight(s,j,l);
-  for(const i of all){s.gone.add(i);wreckOff(s,B,i,{from:tv.add(s.pos,tv.sub(j,s.pos),.6),speed:C.clamp(s.L*.05,3,90),spin:.14,life:WRECK.life*.8,lift:1-(s.u.lift??1),seamT:WRECK.seamT,char:.5},list);}wreckKeep(list);}
+  for(const i of all){s.gone.add(i);wreckOff(s,B,i,{from:tv.add(s.pos,tv.sub(j,s.pos),.6),speed:C.clamp(s.L*.05,3,90),spin:.14,life:WRECK.life*.8,lift:1-(s.u.lift??1),seamT:WRECK.seamT,char:.5,eat:{t:rnd(.8,1.8),T:rnd(1.5,3),to:B.pieces[i].len<s.L*.12?.35:1}},list);}wreckKeep(list);}
 }
 // The guns on what a joint moves go with it as it falls: where they stood at first (s.guns), carried by the way their link has gone since.
 function deathTurrets(s,links){
@@ -13908,9 +14248,9 @@ function deathTurrets(s,links){
 // A ship that dies low: it lies on what is under it, and does not go in.
 function deathFloor(s){if(!(trial.low||trial.ground)||trialSys().noBody)return;const h=(s.p.height||s.L*.2)*.5-trialOver(s.pos);if(!(h>0))return;const up=tv.norm(s.pos),v=tv.dot(s.vel,up);s.pos=tv.add(s.pos,up,h);if(v<0)s.vel=tv.add(s.vel,up,-v);}
 function deathStep(dt){
- const list=trial.dying;if(!list?.length||!(dt>0))return;
+ const list=trial.dying;if(!list?.length||!(dt>0))return;let plan=4;/* ms a picture for the fragments of all that are dying */
  for(const s of list){
-  s.t+=dt;const M=C.Motion,flown=s.own&&trial.battle?.me===s.u;/* the scene goes with the flown unit while it is flown: a lost craft's pilot is back in the ship before it ends */let done=s.t>=s.T;
+  s.t+=dt;s.dt=dt;const M=C.Motion,flown=s.own&&trial.battle?.me===s.u;/* the scene goes with the flown unit while it is flown: a lost craft's pilot is back in the ship before it ends */let done=s.t>=s.T;
   if(s.kind==='walker'){
    // Gravity, its joints and the ground (Motion.sink) say how it falls.
    const f=M.sink(s.fall,dt);deathTurrets(s,f.links);s.R=m3Mul(s.F,f.body.R);const at0=tv.sub(M.at(f.body,s.g.center),s.w.c);s.pos=tv.add(s.G,trialApply(s.F,at0));if(s.land??=!!trial.landUV&&typeof trialWalkOff==='function'){/* 2026-12-26 it falls on the plane it stood on; where that has carried it off, the real ground there takes it up or down */const o=s.slope||=(n=>({G:s.G,F:s.F,cos:tv.dot(n,tv.norm(s.G)),k:{floor:null}}))(trialCol(s.F,1)),y=trialWalkOff(o,at0[0],at0[2]);s.off0??=y;s.pos=tv.add(s.pos,trialCol(s.F,1),y-s.off0);}const up=tv.norm(s.pos);
@@ -13919,21 +14259,25 @@ function deathStep(dt){
    if(s.fall.rest>DEATH.wait)done=true;
   }else if(s.kind==='vehicle'){if(flown){s.pos=[...trial.P];s.vel=[...trial.V];}else deathRoll(s,dt);}
   else{if(flown){s.pos=[...trial.P];s.vel=[...trial.V];}else{s.vel=tv.add(s.vel,trialPull(s.pos),dt*Math.min(1,s.t/C.GRAVITY.liftFade));s.pos=tv.add(s.pos,s.vel,dt);if(typeof deathFloor==='function')deathFloor(s);}const a=tv.len(s.spin),k=s.kind==='craft'?Math.min(1,s.t*2.5):Math.min(1,s.t/Math.max(.5,s.T));if(a>1e-6)s.R=m3Mul(trialAxisMatrix(tv.scale(s.spin,1/a),a*k*dt),s.R);}
-  s.char=Math.min(.5,s.t/Math.min(s.T,4)*.5);
-  if(!done)s.kind==='ship'?deathCrack(s):wreckPlan(s.g,false,4);
+  s.char=Math.max(hurtChar(s.u),Math.min(.45,s.t/Math.max(1,Math.min(s.T,4))*.35));
+  if(s.kind==='ship'&&s.g.wreck?.skin&&s.u.sec){const h=s.hurt||={hang:hurtOf.get(s.u)?.hang,lost:hurtOf.get(s.u)?.lost??0};hurtSalvo(s);hurtUnit(s.u,s.g,dt,s);while(h.lost<s.lost.length&&s.t>s.T*(.22+.2*h.lost)){hurtTear({...s,u:s.u},s.lost[h.lost],h,2);h.lost++;}hurtFlames(s.burns=burnsOf.get(s.u)||s.burns,s.g,s.pos,s.R,s.vel,s.L,dt,1.3);}/* the same marks open further */
+  if(s.end==='snap'){if(s.t>.1)snapReady(s);if(done&&!s.halves&&s.end==='snap'&&s.t<s.T+4)done=false;/* the halves are still being made */}
+  if(s.kind==='ship'&&s.g._break&&s.end!=='snap'&&!s.g._frag?.done&&plan>0){const p=performance.now();fragPlan(s.g,Math.min(3,plan));plan-=performance.now()-p;}
+  if(!done)s.kind==='ship'&&s.end==='burst'?deathCrack(s):wreckPlan(s.g,false,s.end==='snap'?1:4);
   // It bursts from the inside: first where it was broken, then all along, faster and faster.
-  if((s.next-=dt)<=0&&!done){const ship=s.kind==='ship',k=C.clamp(s.t/s.T,0,1),at=tv.add(s.pos,trialApply(s.R,deathPoint(s,k<.45?s.lost:null)));
+  if((s.next-=dt)<=0&&!done){const ship=s.kind==='ship',k=C.clamp(s.t/s.T,0,1),at=tv.add(s.pos,trialApply(s.R,s.snapAt&&Math.random()<.3+.6*k?tv.sub(tv.add(s.snapAt,rndDir(),s.neck*.45),s.g.center)/* where it will break */:deathPoint(s,k<.45||s.end==='fall'||s.end==='snap'?s.lost:null)));
    s.next=s.kind==='craft'?.05:ship?Math.max(.04,s.T/(14+40*k)):rnd(.18,.5);
    if(s.kind==='craft'){const l=s.L;fxPuff({pos:tv.add(s.pos,rndDir(),l*.12),vel:tv.scale(s.vel,trialAirAt(s.pos)>.05?.2:.96),max:rnd(.8,1.7),r0:l*.07,r1:l*rnd(.2,.34),cool:.4,k:Math.min(1,trialAirAt(s.pos)*1.4)*.6});}
-   else{const l=ship?C.clamp(s.L*rnd(.07,.2),6,320):s.L*rnd(.14,.26);fxBlast(at,s.vel,l,{small:true});deathLight(s,at,l);sndAt(sndPick(s.L>300?'wreck_boom':'explosion_small'),at,{gain:.5,near:Math.max(300,s.L*1.5),far:Math.max(9e3,s.L*30)});}}
+   else{const l=ship?C.clamp((s.end==='snap'&&s.neck?Math.min(s.L*.2,s.neck*1.3):s.L*(s.end==='fall'?.6:1))*rnd(.07,.2)*(s.end==='snap'&&s.neck?5:1),6,320):s.L*rnd(.14,.26);fxBlast(at,s.vel,l,{small:true});deathLight(s,at,l);sndAt(sndPick(s.L>300?'wreck_boom':'explosion_small'),at,{gain:.5,near:Math.max(300,s.L*1.5),far:Math.max(9e3,s.L*30)});}}
   if(done){s.done=true;if(flown)trial.flash=Math.max(trial.flash||0,.5);if(s.kind==='ship')spaceWreck(s.u,s);else deathPieces(s);}
  }
  trial.dying=list.filter(s=>!s.done);
 }
 // The dying as the renderer draws them, whole and as they stand.
-function deathDraw(){return (trial.dying||[]).flatMap(s=>s.crack>0&&s.g._break?deathPiecesDraw(s):[{key:s.key,id:'d'+s.seed,pos:tv.sub(s.pos,trial.P),rot:s.R,...(s.links?{links:s.links}:{}),foils:s.foils,turrets:s.turrets,char:s.char,vel:s.vel,burns:burnsNow(s.burns),glow:0,hatchOpen:0,dead:false,stretch:1}]);}
+function deathDraw(){return (trial.dying||[]).flatMap(s=>s.halves&&s.end==='snap'&&s.t>s.T*.72?snapDraw(s):s.crack>0&&s.g._break?deathPiecesDraw(s):[{key:s.key,id:'d'+s.seed,pos:tv.sub(s.pos,trial.P),rot:s.R,...(s.links?{links:s.links}:{}),foils:s.foils,turrets:s.turrets,char:s.char,vel:s.vel,burns:burnsNow(s.burns),glow:0,hatchOpen:0,dead:false,stretch:1},...hurtHang(s.hurt,{key:s.key,g:s.g,pos:tv.sub(s.pos,trial.P),R:s.R,vel:s.vel})]);}
+function snapDraw(s){const ids=s.links&&s.g.wreck?.out,B=s.halves,on=t=>{const i=turretLink(s.g,t);return i!=null&&ids?.includes(i)?null:B.cellOf(t.pivot).i;},all={key:s.key,foils:s.foils,char:s.char,vel:s.vel,burns:burnsNow(s.burns),wreck:true,glow:0,hatchOpen:0,dead:false,stretch:1};return [...(ids?.length?[{...all,pos:tv.sub(s.pos,trial.P),rot:s.R,links:s.links,only:ids,turrets:s.turrets.filter(t=>on(t)===null)}]:[]),...[0,1].map(i=>{const p=snapPose(s,i);return {...all,pos:tv.sub(tv.add(p.at,p.mid),trial.P),rot:p.rot,center:B.pieces[i].mid,piece:{B,i,heat:p.heat},turrets:s.turrets.filter(t=>on(t)===i)};})];}
 // A ship on the point of parting: its pieces where they were, the tears between them glowing.
-function deathPiecesDraw(s){const B=s.g._break,ids=s.links&&s.g.wreck.out;s.on=s.on||new Map(s.turrets.map(t=>[t,wreckTurret(s.g,B,t)]));return [...(ids?.length?[{key:s.key,pos:tv.sub(s.pos,trial.P),rot:s.R,links:s.links,only:ids,foils:s.foils,turrets:s.turrets.filter(t=>s.on.get(t)===null),char:s.char,vel:s.vel,burns:burnsNow(s.burns),wreck:true,glow:0,hatchOpen:0,dead:false,stretch:1}]:[])/* what hangs on it by joints */,...B.pieces.flatMap((q,i)=>!q||s.gone.has(i)?[]:[{key:s.key,pos:tv.add(tv.sub(s.pos,trial.P),trialApply(s.R,tv.sub(q.mid,s.g.center))),rot:s.R,center:q.mid,piece:{B,i,heat:s.crack},foils:s.foils,turrets:s.turrets.filter(t=>s.on.get(t)===i),char:s.char,vel:s.vel,burns:burnsNow(s.burns),wreck:true,glow:0,hatchOpen:0,dead:false,stretch:1}])];}
+function deathPiecesDraw(s){const B=s.g._break,ids=s.links&&s.g.wreck.out;s.on=s.on||new Map(s.turrets.map(t=>[t,wreckTurret(s.g,B,t)]));return [...(ids?.length?[{key:s.key,pos:tv.sub(s.pos,trial.P),rot:s.R,links:s.links,only:ids,foils:s.foils,turrets:s.turrets.filter(t=>s.on.get(t)===null),char:s.char,vel:s.vel,burns:burnsNow(s.burns),wreck:true,glow:0,hatchOpen:0,dead:false,stretch:1}]:[])/* what hangs on it by joints */,...B.pieces.flatMap((q,i)=>!q||s.gone.has(i)?[]:[{key:s.key,pos:tv.add(tv.sub(s.pos,trial.P),trialApply(s.R,tv.sub(q.mid,s.g.center)),1+(s.open||0)),rot:s.R,center:q.mid,piece:{B,i,heat:s.crack},foils:s.foils,turrets:s.turrets.filter(t=>s.on.get(t)===i),char:s.char,vel:s.vel,burns:burnsNow(s.burns),wreck:true,glow:0,hatchOpen:0,dead:false,stretch:1}])];}
 // The end of a walker, a vehicle or a small craft: the blast, and the parts it comes to. A walker's legs and head, and what turns on any vehicle, are parts of their own (the links of its model); a craft goes in its wings, nose and tail.
 function deathPieces(s){
  const up=tv.norm(s.pos),low=!trialSys().noBody&&trialOver(s.pos)<s.L*1.5&&s.kind!=='craft',b=s.a.bounds,c=s.g.center,mid=tv.add(s.pos,trialApply(s.R,tv.sub(s.body?[(s.body[0]+s.body[3])/2,(s.body[1]+s.body[4])/2,(s.body[2]+s.body[5])/2]:c,c))),L=s.L,pieces=[];
@@ -14612,7 +14956,7 @@ function spaceDrawUnits(){
   else if(u.absent&&!u.depart)continue;
   if(u.hyperBurst){const k=C.clamp(tv.len(u.velocity||[0,0,0])/SUBLIGHT,0,1);stretch=1+12*k;flash=.35*k;}
   if(u.depart&&u.depart.t>0){const t=u.depart.t;w=tv.add(w,f,u.p.len*40*(t/.8)**3);stretch=1+25*t*t;flash=C.clamp((stretch-1)/16,0,.45);}
-  const turned=u.sling?.rig||(typeof spaceMountPose==='function'?spaceMountPose(u):null)/* 2026-12-26 a walker let down stands and walks on its own legs */;out.push({key:u.key,...(turned?{id:'b'+u.id,links:trialRigLinks(turned)}:{}),foils:unitFoilDeployments(u),turrets:spaceSurfaceTurrets(u,B.b.units.find(t=>t.id===u.firingAt)),pos:tv.sub(w,trial.P),rot:R,vel:B.follow===u.id&&B.followSq==null?null:spaceVel(u),burns:hullBurns(u),glow:u.depart?1:glowOf(u.id,C.engineLevel(u)),hatchOpen:u.hatchOpen||0,hatchOpenById:u.hatchOpenById,hatchLegacy:u.hatchLegacy,districtsLeft:typeof districtsLeftOf==='function'?districtsLeftOf(u):null,dead:false,stretch,flash});}   // Carriers use the actual launch/landing door state, including the piloted ship.
+  const turned=u.sling?.rig||(typeof spaceMountPose==='function'?spaceMountPose(u):null)/* 2026-12-26 a walker let down stands and walks on its own legs */;out.push({key:u.key,...(turned?{id:'b'+u.id,links:trialRigLinks(turned)}:{}),foils:unitFoilDeployments(u),turrets:spaceSurfaceTurrets(u,B.b.units.find(t=>t.id===u.firingAt)),pos:tv.sub(w,trial.P),rot:R,vel:B.follow===u.id&&B.followSq==null?null:spaceVel(u),burns:hullBurns(u),char:hurtChar(u),glow:u.depart?1:glowOf(u.id,C.engineLevel(u)),hatchOpen:u.hatchOpen||0,hatchOpenById:u.hatchOpenById,hatchLegacy:u.hatchLegacy,districtsLeft:typeof districtsLeftOf==='function'?districtsLeftOf(u):null,dead:false,stretch,flash});if(stretch===1&&hurtOf.get(u)?.hang)out.push(...hurtHang(hurtOf.get(u),{key:u.key,g:wreckGeometry(u.key),pos:tv.sub(w,trial.P),R,vel:spaceVel(u)}));}   // Carriers use the actual launch/landing door state, including the piloted ship.
  // Ships that jumped out, seen from outside: stretched along their heading and gone.
  for(const g of B.ghosts||[]){const t=g.t,stretch=g.burstDone?13:1+25*t*t;out.push({key:g.key,pos:tv.sub(g.burstDone?g.w:tv.add(g.w,g.f,g.L*40*(t/.8)**3),trial.P),rot:g.rot,glow:.55,hatchOpen:0,dead:false,stretch,flash:C.clamp((stretch-1)/16,0,.45)});}
  out.push(...spaceWreckDraw());
@@ -14654,11 +14998,11 @@ async function spaceBattleLaunch(){
  await fleetSetMode('design');await trialStart({design:asset.design,battle:plan,system:fleet.system||'coruscant',returnTo:'tactical'});
 }
 function trialSetPower(){trial.powerMode='balanced';toast('給電優先順：シールド・艦内設備 → 兵装 → 航行');/* 2026-12-16 J12-c-0 第2弾 (user, asked which order: 「全部「兵装が先」」): a craft too (was engines before lasers, CRAFT_FLIGHT_POWER_POLICY) */}
-const TRIAL_KEYS={KeyO:'foil',KeyT:'escort',KeyB:'sw',KeyN:'swnext',KeyC:'volley',KeyG:'gunmode',KeyH:'shot',KeyK:'pause',KeyM:'missile',KeyL:'mslaim',KeyW:'tele+',ArrowUp:'tele+',KeyS:'tele-',ArrowDown:'tele-',KeyA:'rudder-',ArrowLeft:'rudder-',KeyD:'rudder+',ArrowRight:'rudder+',KeyZ:'level',KeyX:'center',KeyV:'cam',KeyJ:'map',KeyY:'wnext',Escape:'exit'};
+const TRIAL_KEYS={KeyO:'foil',KeyT:'escort',KeyB:'sw',KeyN:'swnext',KeyC:'volley',KeyG:'gunmode',KeyH:'shot',KeyK:'pause',KeyM:'missile',KeyL:'mslaim',KeyW:'tele+',ArrowUp:'tele+',KeyS:'tele-',ArrowDown:'tele-',KeyA:'rudder-',ArrowLeft:'rudder-',KeyD:'rudder+',ArrowRight:'rudder+',KeyZ:'level',KeyX:'center',KeyV:'cam',KeyJ:'map',KeyY:'wnext',Tab:'target',KeyP:'course',Escape:'exit'};
 const TRIAL_HOLD={KeyR:['y',1],KeyF:['y',-1],KeyQ:['x',-1],KeyE:['x',1]};
 function trialKeyStick(){const s={x:0,y:0};for(const k of trial.keys){const h=TRIAL_HOLD[k];if(h)s[h[0]]+=h[1];}trial.keyStick={x:C.clamp(s.x,-1,1),y:C.clamp(s.y,-1,1)};}
 function bindTrial(){
- document.addEventListener('click',e=>{const b=e.target.closest('[data-trial],[data-trial-cmd]');const m=$('#thMenu');if(m&&!m.hidden&&!e.target.closest('#thMenu,[data-trial-cmd="menu"]')){m.hidden=true;document.querySelector('[data-trial-cmd="menu"]')?.setAttribute('aria-expanded','false');}const pm=$('#thPower');if(pm&&!pm.hidden&&!e.target.closest('#thPower,[data-trial-cmd="power"]')){pm.hidden=true;document.querySelector('[data-trial-cmd="power"]')?.setAttribute('aria-expanded','false');}const mp=$('#thMap');if(mp&&!mp.hidden&&!e.target.closest('#thMap,[data-trial-cmd="map"]'))trialMapShow(false);const wl=$('#thWeapons');if(wl&&!wl.hidden&&!e.target.closest('[data-trial-cmd="weapons"]')&&(!e.target.closest('#thWeapons')||e.target.closest('.th-wrow')))setTimeout(()=>trialWeaponList(false),0);if(!b||b.disabled)return;if(b.dataset.trial==='start'){e.preventDefault();trialStart();return;}if(b.dataset.trialCmd){e.preventDefault();const inMenu=!!b.closest('#thMenu');trialCommand(b.dataset.trialCmd);if(inMenu&&m){m.hidden=true;document.querySelector('[data-trial-cmd="menu"]')?.setAttribute('aria-expanded','false');}}});
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-trial],[data-trial-cmd]');const m=$('#thMenu');if(m&&!m.hidden&&!e.target.closest('#thMenu,[data-trial-cmd="menu"]')){m.hidden=true;document.querySelector('[data-trial-cmd="menu"]')?.setAttribute('aria-expanded','false');}const pm=$('#thPower');if(pm&&!pm.hidden&&!e.target.closest('#thPower,[data-trial-cmd="power"]')){pm.hidden=true;document.querySelector('[data-trial-cmd="power"]')?.setAttribute('aria-expanded','false');}const mp=$('#thMap');if(mp&&!mp.hidden&&!e.target.closest('#thMap,[data-trial-cmd="map"]'))trialMapShow(false);const wl=$('#thWeapons');if(wl&&!wl.hidden&&!e.target.closest('[data-trial-cmd="weapons"]')&&(!e.target.closest('#thWeapons')||e.target.closest('.th-wrow')))setTimeout(()=>trialWeaponList(false),0);if(!b||b.disabled)return;if(b.dataset.trial==='start'){e.preventDefault();trialStart();return;}if(b.dataset.trialCmd){e.preventDefault();const inMenu=!!b.closest('#thMenu')&&!b.matches('.th-gmode,[data-trial-cmd="thumbs"],[data-trial-cmd="mute"]')/* 2026-12-28 a switch is pressed and looked at: the menu stays */;trialCommand(b.dataset.trialCmd);if(inMenu&&m){m.hidden=true;document.querySelector('[data-trial-cmd="menu"]')?.setAttribute('aria-expanded','false');}}});
  window.addEventListener('keydown',e=>{if(!trial.on||e.ctrlKey||e.metaKey||e.altKey)return;
   // The maps over a fleet battle's 3D view take the keys.
   if(trial.spectate&&voy.orders)return;
@@ -14666,15 +15010,17 @@ function bindTrial(){
   if(e.target.closest?.('#shotBar')||e.target.isContentEditable||e.target.matches?.('input,textarea,select')&&!(e.target.matches?.('[data-th-throttle]')&&['KeyW','KeyS'].includes(e.code)))return;
   if(e.target.closest?.('[data-foil-control]')&&['Space','Enter'].includes(e.code))return;
   if(trial.spectate){if(!e.target.matches?.('input,textarea,select')&&voySpectateKey(e)){e.preventDefault();e.stopImmediatePropagation();}return;}
-  if(['KeyW','KeyS','ArrowUp','ArrowDown'].includes(e.code)||trial.ground&&!trial.still&&['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)/* 2026-12-26 the wheel: as long as it is held */){e.preventDefault();e.stopImmediatePropagation();trial.keys.add(e.code);return;}
+  if(['KeyW','KeyS','ArrowUp','ArrowDown'].includes(e.code)||(trial.ground&&!trial.still||trial.craft)&&['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)/* 2026-12-26 the wheel, 2026-12-28 and a craft's turn: as long as it is held */){e.preventDefault();e.stopImmediatePropagation();trial.keys.add(e.code);return;}
+  if(typeof trialKeysSeen==='function')trialKeysSeen();
   if(TRIAL_HOLD[e.code]){e.preventDefault();e.stopImmediatePropagation();trial.keys.add(e.code);trialKeyStick();return;}
   if(e.code==='Space'){e.preventDefault();e.stopImmediatePropagation();trial.fireKey=true;return;}
   if(e.code==='KeyU'){e.preventDefault();e.stopImmediatePropagation();trial.fireKey2=trialSecondTrigger();return;}/* 2026-12-24 the second trigger */
   if(/^Digit[0-9]$/.test(e.code)&&!trial.spectate){const i=+e.code.slice(5);if(i<trialWeaponChoices().length&&trialWeaponMany()){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)trialCommand('weapon:'+i);}return;}
-  const cmd=TRIAL_KEYS[e.code];if(!cmd)return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)trialCommand(cmd);},true);
+  const cmd=TRIAL_KEYS[e.code];if(!cmd||e.code==='Tab'&&e.shiftKey)return;if(e.code==='Escape'&&typeof trialEscape==='function'&&trialEscape()){e.preventDefault();e.stopImmediatePropagation();return;}e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)trialCommand(cmd);},true);
  window.addEventListener('keyup',e=>{if(!trial.on)return;trial.keys.delete(e.code);if(TRIAL_HOLD[e.code])trialKeyStick();if(e.code==='Space')trial.fireKey=false;if(e.code==='KeyU')trial.fireKey2=false;},true);
- window.addEventListener('blur',()=>{trial.keys.clear();trial.pedal=null;trialKeyStick();trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;});
+ window.addEventListener('blur',()=>{trial.keys.clear();trial.pedal=null;trial.helm=null;trialKeyStick();trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;});
  document.addEventListener('visibilitychange',()=>{trial.last=0;});
+ if(typeof trialBindMouse==='function')trialBindMouse();
 }
 function updateAviationUI(){
  if(!ship||fleet.mode!=='design'||!['mod','edit'].includes(st.tab))return;
@@ -16434,12 +16780,15 @@ const PAD_HOST = {
       const menu = padHudMenu();
       if (menu && ['confirm', 'up', 'down', 'left', 'right'].includes(a)) return false;   // the focus ring works the open menu
       if (a === 'cancel') { if (menu) { if (menu.id === 'thMap') trialMapShow(false); else if (menu.id === 'thWeapons') trialWeaponList(false); else if (menu.id) padClose(menu); else menu.hidden = true; } else if (!repeat) trial.fire2 = typeof trialSecondTrigger !== 'function' || trialSecondTrigger();/* 2026-12-24 B: the second trigger */ return true; }
-      if (trialDriveOn() && ['left', 'right', 'trigL', 'trigR'].includes(a)) { if (a === 'left' || a === 'right') padIn.turn = a === 'left' ? -1 : 1; return true; }   // 2026-12-26 on the ground: the wheel and the pedals (analog)
-      const cmd = {up: 'level', down: 'center', left: 'rudder-', right: 'rudder+', trigL: 'tele-', trigR: 'tele+', mode: 'gunmode', menu: 'menu', l3: 'missile', r3: 'cam', select: 'wnext'/* 2026-12-24 the next weapon */}[a];
-      if (a === 'confirm') { if (!repeat) trial.fire = true; return true; }
+      // 2026-12-28 The same for all that is flown: R2 fires, L2 shows larger, R1 the second trigger or a missile, L1 the next weapon, Y the next target; the cross works the throttle. On the ground the left stick is the pedals too (analog).
+      if (trialDriveOn() && ['up', 'down', 'left', 'right'].includes(a)) { if (a === 'left' || a === 'right') padIn.turn = a === 'left' ? -1 : 1; else if (!repeat) trial.pedal = {...(trial.pedal || {}), lock: a === 'up'}; return true; }
+      if (a === 'confirm' || a === 'trigR') { if (!repeat) trial.fire = true; return true; }
+      if (a === 'trigL') { trial.zoom = true; return true; }
+      if (a === 'next' && typeof trialSecondTrigger === 'function' && trialSecondTrigger()) { if (!repeat) trial.fire2 = true; return true; }
+      if (repeat && !['up', 'down'].includes(a)) return true;
+      const cmd = {up: 'lever+', down: 'lever-', left: 'neutral', right: trial.craft ? 'foil' : 'rollstick', prev: 'wnext', next: 'missile', mode: 'target', menu: 'menu', l3: 'missile', r3: 'cam', select: 'pause'}[a];
       if (a === 'action') { padTarget(0); return true; }
-      if (a === 'prev' || a === 'next') { padTarget(a === 'next' ? 1 : -1); return true; }
-      if (cmd) { if (!repeat || /^rudder/.test(cmd)) trialCommand(cmd); return true; }
+      if (cmd) { trialCommand(cmd); return true; }
       return false;
     }
     if (ctx === 'spectate') {
@@ -16487,7 +16836,9 @@ const PAD_HOST = {
   },
   release(a, ctx) {
     if (a === 'confirm' && ctx === 'pilot') { trial.fire = false; return !padHudMenu(); }
-    if (a === 'cancel' && ctx === 'pilot') { trial.fire2 = false; return true; }
+    if (a === 'trigR' && ctx === 'pilot') { trial.fire = false; return true; }
+    if (a === 'trigL' && ctx === 'pilot') { trial.zoom = false; return true; }
+    if ((a === 'cancel' || a === 'next') && ctx === 'pilot') { trial.fire2 = false; return true; }
     if ((a === 'left' || a === 'right') && padIn.turn) { padIn.turn = 0; return false; }
     return false;
   },
@@ -16496,13 +16847,13 @@ const PAD_HOST = {
     if (ctx === 'pilot') {
       // Left stick = the touch stick (roll and pitch, same command); the pad lets go of it at rest so touch still works.
       const x = ax.moveX, y = -ax.moveY;
-      if (trialDriveOn()) { trial.pad = {go: btn.trigR || 0, brake: btn.trigL || 0, steer: x, turn: padIn.turn || 0}; } else
-      if (x || y) { trial.stick = {x: C.clamp(x, -1, 1), y: C.clamp(y, -1, 1)}; padIn.stick = true; } else if (padIn.stick) { trial.stick = {x: 0, y: 0}; padIn.stick = false; }
-      padLook(ax, dt, 0);
+      if (trialDriveOn()) { trial.pad = {go: C.clamp(y * -1.4, 0, 1), brake: C.clamp(y * 1.4, 0, 1), steer: x, turn: padIn.turn || 0}; } else
+      if (x || y) { const helm = !trial.craft && !trial.rollStick; trial.stick = {x: helm ? 0 : C.clamp(x, -1, 1), y: C.clamp(y, -1, 1)}; trial.helm = helm ? C.clamp(x, -1, 1) : null; if (helm && Math.abs(x) > .05) trial.rudder = 0; padIn.stick = true; } else if (padIn.stick) { trial.stick = {x: 0, y: 0}; trial.helm = null; padIn.stick = false; }
+      { const k = trial.zoomK ? 1 / (1 + (TRIAL_HAND.zoom - 1) * trial.zoomK) : 1; padLook({lookX: ax.lookX * k, lookY: ax.lookY * k}, dt, 0); }
       if ((trial.hitFlash || 0) > padIn.hit + .15) KSInput.rumble(Math.min(1, trial.hitFlash), 160);padIn.hit = trial.hitFlash || 0;
       return {move: true, look: true, trig: true};
     }
-    if (padIn.stick) { trial.stick = {x: 0, y: 0}; padIn.stick = false; }
+    if (padIn.stick) { trial.stick = {x: 0, y: 0}; trial.helm = null; padIn.stick = false; }
     trial.pad = null;
     if (ctx === 'spectate') { padLook(ax, dt, padTrig(btn, .35)); return {look: true, trig: true}; }
     if (ctx === 'design') { padLook(ax, dt, padTrig(btn, .35)); return {look: true, trig: true}; }
@@ -22332,10 +22683,10 @@ function campJump(to = voy.w.campaign.field, say = '演習宙域へ発進しま�
 const CAMP_HELM_STEPS = (stop, field) => [
  {title: '速力を上げる', text: '左の<b>スロットル</b>を上げると艦が進みます。キーボードでは<b>W</b>で上げて<b>S</b>で下げます。大きな艦は止まるのにも時間がかかります。まず前へ進めてください。', done: () => !campHelming() || Math.abs(trial.vf || 0) > 120, auto: () => trialSetThrottle(1), adv: true,
   focus: () => ({sel: '#trialHud [data-th-throttle]', hint: 'スロットルを上げる'})},
- {title: '舵を切る', text: '<b>◀ ▶</b>（キーボードでは<b>A</b>と<b>D</b>）で舵を切ります。舵は切ったまま残るので曲がり終えたら<b>「水平・舵中央」</b>で戻します。ドレッドノート級は舷側にいちばん多くの砲を向けられます。', enter: () => { const u = campFlag(); camp.yaw = u?.yaw || 0; }, done: () => { const u = campFlag(); return !campHelming() || !u || Math.abs(Math.atan2(Math.sin(u.yaw - camp.yaw), Math.cos(u.yaw - camp.yaw))) > .25; }, auto: () => { trialCommand('rudder+'); trialCommand('rudder+'); }, adv: true,
-  focus: () => ({sel: '#trialHud [data-trial-cmd="rudder+"]', hint: '舵を切る'})},
- {title: '艦橋から艦隊へ', text: '旗艦の動きはつかめました。<b>「操艦終了」</b>を押すと艦隊を見る視点に戻ります。操艦をやめた艦は任務群の命令で動きます。', done: () => !campHelming() && !voy.loading, auto: () => trialCommand('exit'), adv: true,
-  focus: () => campHelming() ? {sel: '#trialHud [data-trial-cmd=exit]', hint: '「操艦終了」を押す'} : null},
+ {title: '舵を切る', text: '左の丸い<b>舵</b>を左右に倒すと艦が曲がり、離すと回転が止まります。キーボードでは<b>A</b>と<b>D</b>で、舵は切ったまま残るので<b>X</b>で中央に戻します。ドレッドノート級は舷側にいちばん多くの砲を向けられます。', enter: () => { const u = campFlag(); camp.yaw = u?.yaw || 0; }, done: () => { const u = campFlag(); return !campHelming() || !u || Math.abs(Math.atan2(Math.sin(u.yaw - camp.yaw), Math.cos(u.yaw - camp.yaw))) > .25; }, auto: () => { trialCommand('rudder+'); trialCommand('rudder+'); }, adv: true,
+  focus: () => trialByKeys() ? null : ({sel: '#trialHud [data-th-stick]', hint: '左右に倒す'})},
+ {title: '艦橋から艦隊へ', text: '旗艦の動きはつかめました。左上のメニューの<b>「操艦終了」</b>を押すと艦隊を見る視点に戻ります。操艦をやめた艦は任務群の命令で動きます。', done: () => !campHelming() && !voy.loading, auto: () => trialCommand('exit'), adv: true,
+  focus: () => !campHelming() ? null : $('#thMenu')?.hidden ? {sel: '#trialHud .th-more', hint: 'メニューを開く'} : {sel: '#trialHud [data-trial-cmd=exit]', hint: '「操艦終了」を押す'}},
  {title: '星系図を開く', text: '第55任務群との模擬戦が数時間後に控えています。<b>「命令」</b>を押して窓を開き<b>「作戦マップ」</b>で星系図に切り替えてください。', done: () => voy.screen === 'ops' && (!!voy.orders || !voy3D()), auto: () => { if (!voy.orders && voy3D()) voyOrdersOpen(); voyGo('ops'); }, adv: true,
   focus: () => vtutMaps('ops')},
  {title: '主要幹線と支線', text: `太い線が<b>主要幹線</b>です。速く飛べるうえ途中の星系に止まりません。細い線の<b>支線</b>は速さが半分で星系ごとに止まります。演習宙域の<b>${field}</b>へは幹線で<b>${stop}</b>まで行きそこから支線に入ります。`, done: () => true},
@@ -22972,7 +23323,7 @@ function gsOpen(b, o = {}) {
 }
 function gsClose() {
  if (!gs.on) return; gs.on = false; document.body.classList.remove('gnd-3d'); const w = gs.was;
- if (view) { view.setFigures?.([]); view.setSoldiers?.([]); for (const n of ['trialBolts', 'trialFx', 'trialPuff', 'trialCraft']) view.setPoints?.(n, new Float32Array(0), new Uint8Array(0), new Float32Array(0)); view.setPuffs?.('trialPuffs', []); view.setShocks?.('trialShocks', []); view.setShocks?.('trialFlashes', []); view.dropWorld?.(); view.cam = w.cam; view.off = w.off; view.renderScale = w.scale; }
+ if (view) { view.setFigures?.([]); view.setSoldiers?.([]); view.setScrap?.([]); for (const n of ['trialBolts', 'trialFx', 'trialPuff', 'trialCraft']) view.setPoints?.(n, new Float32Array(0), new Uint8Array(0), new Float32Array(0)); view.setPuffs?.('trialPuffs', []); view.setShocks?.('trialShocks', []); view.setShocks?.('trialFlashes', []); view.dropWorld?.(); view.cam = w.cam; view.off = w.off; view.renderScale = w.scale; }
  Object.assign(trial, {fx: [], puffs: [], dying: [], wrecks: [], blasts: [], shocks: [], standing: null}); if (typeof wreckForget === 'function') wreckForget(); Object.assign(trial, w.trial); if (w.sys) SYSTEMS.gs = w.sys; else delete SYSTEMS.gs;
  for (const k of Object.keys(gs)) if (k !== 'on') delete gs[k]; fleetPrune(); if (view?.fleetCache) view.pruneFleet(new Set([...view.fleetCache.keys()].filter(k => !String(k).startsWith('gs:')))); requestDraw();
 }
