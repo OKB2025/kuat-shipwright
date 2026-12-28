@@ -16465,6 +16465,7 @@ function voyRenderSetup() {
  <div class="voy-head-go">${voy.msn && ['faction', 'doctrine'].includes(tab) ? '' : `<button type="button" class="btn ghost" data-voy="back">${voy.home && !voy.msn ? '戻る' : '任務マップへ'}</button><button type="button" class="btn primary" data-voy="start" ${ok ? '' : 'disabled'}>出撃</button>`}</div></header>
  ${voyCraftPriceStatus()?`<p class="note" role="status">${esc(voyCraftPriceStatus())}</p>`:''}
  <div class="voy-setup ${tab}">${tab === 'orbat' ? voyOrbatHTML(s, ob) : tab === 'sortie' ? voySortieHTML(s, voySideOb(s, 0)) : tab === 'faction' ? voyFactionHTML(s) : tab === 'doctrine' ? voyDoctrineHTML() : voyScenarioHTML(s)}</div>`;
+ { const g = tab === 'orbat' && $('#voySetup .obq-grid'); if (g) g.scrollTop = obq.top; }
  if (voy.msn && !['faction', 'doctrine'].includes(tab)) msDecorateEditor();
 }
 // Both sides' costs of what sails, and whether each is over the scenario's limit (when it is on).
@@ -16472,6 +16473,22 @@ function voyCostCheck(s) { if (voy.msn) return []; return [voySortieShips(s), vo
 function voyCostLine(c) { return `<p class="vs-sub ob-cost"><span>費用 ${voyCostText(c)}</span>${c.air || c.carried ? `<small>${[`艦艇 ${fCr(c.ships)}`, c.air ? `艦載機 ${fCr(c.air)}` : '', c.carried ? `搭載艦 ${fCr(c.carried)}` : ''].filter(Boolean).join(' · ')}</small>` : ''}</p>`; }
 // The two sides of the editor (not in a mission, whose enemy is met on the map).
 function voySideSwitchHTML(s) { return voy.msn ? '' : `<div class="seg ob-sides" role="group" aria-label="編成する側">${[0, 1].map(i => `<button type="button" data-voy="side:${i}" aria-pressed="${voyEdSide(s) === i}">${i ? '敵軍' : '自軍'}<small>${esc(R.FACTIONS[i ? s.foe : s.own].name)}</small></button>`).join('')}</div>`; }
+// 2026-12-28 (user「母港」, 艦隊編成) The fleet by pictures: a press on a ship at the left puts one more into the task group that is lit at the right; a press on one there gives what is done with it. Names, load and the
+// rest are in the rows below (詳しい編成), as before.
+const obq = {tg: null, ship: null, all: false, top: 0, open: null};
+function voyOrbQuickHTML(s, ob) {
+ const fac = voyEdFac(s), tgs = voyObTgs(ob), now = tgs.find(t => t.id === obq.tg) || tgs.find(t => t.ships.length < TG_MAX) || tgs[0], pool = voyPool().filter(d => obq.all || voyServes(d, fac)).sort((a, b) => (a.info.len >= 5000) - (b.info.len >= 5000) || b.info.len - a.info.len), sh = obq.ship && voyFindShip(obq.ship); if (now) obq.tg = now.id;
+ const pic = (d, x) => d?.src === 'example' || exampleOf(x?.src || x?.key || d?.key) ? shipPic(exampleOf(x?.src) ? x.src : exampleOf(x?.key) ? x.key : d.key) : '';
+ const act = sh && now ? `<div class="obq-act" data-tg="${sh.t.id}" data-ship="${sh.sh.id}"><b>${voyNameHTML(sh.sh)}</b>${sh.t.ships[0] === sh.sh ? '<i>旗艦</i>' : '<button type="button" class="btn sm" data-ob="lead">旗艦に</button>'}<button type="button" class="btn sm" data-ob="shipdup">もう1隻</button><button type="button" class="btn sm" data-ob="air">航空</button><button type="button" class="btn sm" data-ob="ground">陸戦</button><button type="button" class="btn sm" data-ob="shipdel">外す</button></div>` : '';
+ return `<section class="obq voy-wide"><div class="obq-pool"><div class="obq-h"><b>押すと右の部隊に入る</b><button type="button" class="btn sm ghost" data-obq="all" aria-pressed="${obq.all}">全陣営</button></div><div class="obq-grid">${pool.map(d => `<button type="button" class="gal-card" data-obq="add:${esc(d.saveId ? 'save:' + d.saveId : d.key)}">${pic(d)}<span><b${d.saveId ? ' data-l10n-skip' : ''}>${esc(voyShort(d.name))}</b><small>${fLen(d.info.len)}</small></span></button>`).join('') || '<p class="muted">この陣営の艦がありません。</p>'}</div></div>
+ <div class="obq-tgs">${ob.ctgs.map(c => c.tgs.map(t => `<div class="obq-tg${t === now ? ' on' : ''}" data-ctg="${c.id}"><button type="button" class="obq-pick" data-obq="tg:${t.id}" aria-pressed="${t === now}"><b>${voyNameHTML(t)}</b><small>${t.ships.length} / ${TG_MAX} 隻</small></button><div class="obq-row">${t.ships.map((x, i) => `<button type="button" class="obq-ship${sh?.sh === x ? ' on' : ''}" data-obq="ship:${x.id}" title="${esc(voyDisplayName(x))}">${pic(voyShipDesign(x), x)}<small${i ? '' : ' class="flag"'}>${i ? '' : '旗 '}${esc(voyShort(voyShipDesign(x)?.name || '準備中…'))}</small></button>`).join('') || '<span class="muted">左の艦を押すと入ります</span>'}</div>${sh?.t === t ? act : ''}</div>`).join('') + `<div data-ctg="${c.id}"><button type="button" class="btn obq-new" data-ob="tgadd">＋ 任務群を追加</button></div>`).join('') || '<button type="button" class="btn obq-new" data-voy="ctgadd">＋ 合同任務群を追加</button>'}</div></section>`;
+}
+function voyOrbQuickPress(k) {
+ const s = voy.setup, ob = voyEdOb(s), i = k.indexOf(':'), a = i < 0 ? k : k.slice(0, i), v = k.slice(i + 1), t = voyObTgs(ob).find(x => x.id === obq.tg);
+ if (a === 'all') { obq.all = !obq.all; obq.top = 0; } else if (a === 'tg') { obq.tg = v; obq.ship = null; } else if (a === 'ship') { const f = voyFindShip(v); obq.ship = obq.ship === v ? null : v; if (f) obq.tg = f.t.id; }
+ else if (a === 'add') { if (!t) return; obq.ship = null; toast('準備中…'); voyObAddShip(t, v).catch(e => { console.error(e); toast('艦を準備できません：' + esc(e.message || e)); }); return; }
+ voyRenderSetup();
+}
 function voyOrbatHTML(s, ob) {
  const side = voyEdSide(s), fac = voyEdFac(s), all = voyObShips(ob), t = voyShipsTotals(all), cost = voyFleetCost(all);
  const head = `<section class="voy-card voy-wide ob-head">${voySideSwitchHTML(s)}<div class="voy-card-head"><h3>${esc(R.FACTIONS[fac].name)}の艦隊</h3><div class="voy-row"><label>陣営<select data-voyset="${side ? 'foe' : 'own'}">${voyFactionOptions(fac)}</select></label><button type="button" class="btn sm ghost" data-voy="facedit:${fac}" title="陣営を作る・編集する">陣営を編集</button>${side && s.foeMode !== 'manual' ? '' : `<button type="button" class="btn sm ghost" data-voy="auto">お任せ編成で作り直す</button><button type="button" class="btn sm" data-voy="ctgadd">合同任務群を追加</button>`}${side && s.foeMode === 'manual' ? '<button type="button" class="btn sm ghost" data-voy="foeauto">自動編成に戻す</button>' : ''}${!side && s.ownOb ? '<button type="button" class="btn sm ghost" data-voy="ownreset" title="シナリオから読み込んだ編成をやめ、この端末に保存された陣営の編成に戻す">端末の編成に戻す</button>' : ''}</div></div>
@@ -16480,7 +16497,7 @@ function voyOrbatHTML(s, ob) {
  if (side && s.foeMode !== 'manual') return head + `<section class="voy-card voy-wide"><h3>自動編成</h3><p class="note">敵軍は${s.foeMode === 'same' ? '自軍と同じ編成枠（乗員数・資材）で' : '自軍とほぼ同じ推定戦力になるよう'}自動で編成されます（出撃準備の「敵の戦力」）。手で編成するときは、いまの自動編成を写して編集するか、空の艦隊から始めます。</p>
   <div class="voy-row"><button type="button" class="btn sm" data-voy="foemanual">この自動編成を手で編集する</button><button type="button" class="btn sm ghost" data-voy="foeempty">空の艦隊から編成する</button></div>
   <ul class="ob-auto">${voyObTgs(ob).map(x => `<li><b>${voyNameHTML(x)}</b><small>${x.ships.length} 隻 · ${x.ships.slice(0, 4).map(sh => esc(voyShort(voyShipDesign(sh)?.name || ''))).join(' · ')}${x.ships.length > 4 ? ' ほか' : ''}</small></li>`).join('')}</ul></section>`;
- return head + (ob.ctgs.map(c => voyCtgHTML(s, ob, c)).join('') || '<p class="muted">合同任務群がありません。</p>');
+ return voyOrbQuickHTML(s, ob) + head + `<details class="vq-cond voy-wide" data-obq-open${obq.open ? ' open' : ''}><summary>詳しい編成（艦名・役割・陣形・搭載）</summary><div class="voy-setup orbat">${ob.ctgs.map(c => voyCtgHTML(s, ob, c)).join('') || '<p class="muted">合同任務群がありません。</p>'}</div></details>`;
 }
 // PLAN-003 The fleet library: orders of battle saved by name (any faction), loaded into either side.
 function voyFleetLibHTML(s) {
@@ -16884,7 +16901,8 @@ async function voyObAddShip(t, src) {
 }
 function voyBindSetup() {
  const root = $('#voyage');
- root.addEventListener('toggle', e => { if (e.target.dataset && 'vqCond' in e.target.dataset) voy.cond = e.target.open; }, true);
+ root.addEventListener('toggle', e => { const d = e.target.dataset; if (d && 'vqCond' in d) voy.cond = e.target.open; if (d && 'obqOpen' in d) obq.open = e.target.open; }, true);
+ root.addEventListener('scroll', e => { if (e.target.classList?.contains('obq-grid')) obq.top = e.target.scrollTop; }, true);
  root.addEventListener('change', async e => {
   const t = e.target, s = voy.setup;if (!s || voy.screen !== 'setup' && !t.closest('#voySheet')) return;
   if (t.dataset.fx != null || t.dataset.fxera || t.dataset.fxcraft != null || t.dataset.fxco != null || t.dataset.fxveh || t.dataset.fxadd) { voyFactionChange(t); return; }
@@ -16960,6 +16978,7 @@ function voyBindSetup() {
   if (d.voy === 'ctgadd') { const ob = voyEdOb(s), n = ob.ctgs.length + 1; ob.ctgs.push({id: voyUid(ob), name: `第${n}合同任務群`, tgs: [{id: voyUid(ob), name: `第${n}1任務群`, formation: 'abreast', ships: []}]}); voyObChanged(); return; }
   if (d.voy === 'selall') { s.sel = {}; voyRenderSetup(); return; }
   if (d.voy === 'start') { voyStartBattle(); return; }
+  if (d.obq) { voyOrbQuickPress(d.obq); return; }
   if (d.ob) {
    const ob = voyEdOb(s), fac = voyEdFac(s), ce = b.closest('[data-ctg]'), te = b.closest('[data-tg]'), se = b.closest('[data-ship]'), c = ce && ob.ctgs.find(x => x.id === ce.dataset.ctg), t = te && voyObTgs(ob).find(x => x.id === te.dataset.tg), f = se && voyFindShip(se.dataset.ship);
    if (d.ob === 'tgadd' && c) { const n = ob.ctgs.indexOf(c) + 1; c.tgs.push({id: voyUid(ob), name: `第${n}${c.tgs.length + 1}任務群`, formation: 'abreast', ships: []}); }
