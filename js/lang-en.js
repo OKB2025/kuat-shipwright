@@ -6663,6 +6663,7 @@ root.KS_EN={
   "第{0}バトル・ドロイド連隊": "Battle Droid Regiment {0}",
   "第{0}新共和国軍歩兵連隊": "New Republic Infantry Regiment {0}",
   "ドロイド格納（空き容積）": "Droid Storage (Available Volume)",
+  "ドロイド格納（空き容積と車両の席）": "Droid Storage (Available Volume and Vehicle Seats)",
   "車両はありません。": "No vehicles embarked.",
   "輸送機（シャトル・揚陸艇）が搭載されていません。地上部隊は輸送機で降ろします（「航空隊」で輸送機の中隊を加えてください）。": "No transports (shuttles or landing craft) are embarked. Ground forces need transports to land; add a transport squadron in the Air Wing tab.",
   "{0} / {1} 隻（{2}隻未満）": "{0} / {1} ships (fewer than {2})",
