@@ -244,6 +244,8 @@ test('a face of heavy armour stays one piece and the tears go through what is th
   for(let t=0;t<geo.ni/3;t++){const I=[0,1,2].map(j=>geo.idx[t*3+j]),rows=by.get(key(...I));assert.ok(rows?.length,`${name} ${t} is in no piece`);if(rows.some(r=>!r.cut)){assert.equal(new Set(rows.map(r=>r.p)).size,1);continue;}assert.equal(new Set(rows.map(r=>r.p)).size,rows.length,'once in each');
    for(const [u,v] of [[.33,.33],[.02,.02],[.96,.02],[.02,.96],[.5,.48],[.1,.6]]){const P=[0,1,2].map(i=>geo.pos[I[0]*3+i]*(1-u-v)+geo.pos[I[1]*3+i]*u+geo.pos[I[2]*3+i]*v),at=B.cellOf(P).i;assert.ok(rows.some(r=>r.p===at),`${name} ${t}: ${at} of ${rows.map(r=>r.p)}`);assert.equal(Array.from({length:K},(_,i)=>B.has(i,...P)).filter(Boolean).length,1);torn++;}}}
  assert.ok(torn>0);assert.deepEqual(plain(G.wreckParts(G.fleetGeometry(slabShip(),{trial:true}))),w,'the same every time');
+ // One thickness, but sides and ends left bare: the plated faces are the heavy ones.
+ const open=slabShip(1,0),bare=plain(G.wreckParts(G.fleetGeometry(open,{trial:true})));assert.ok(bare.slabs>=2&&bare.hold.length===bare.count&&Math.min(...bare.hold.slice(0,bare.slabs))>Math.max(...bare.hold.slice(bare.slabs)),`${bare.slabs}: ${bare.hold}`);
  // Alike all over, or with nothing known of its plating: as before.
  const even=G.fleetGeometry(slabShip(1,1),{trial:true}),a=plain(G.wreckParts(even));assert.deepEqual([a.slabs,a.more,a.hold],[undefined,undefined,undefined]);for(const q of even.parts)delete q.plate;assert.deepEqual(plain(G.wreckParts(even)),a);
 });
@@ -253,4 +255,10 @@ test('what is thinly plated leaves a burning ship first; the slabs of its heavy 
  u.dead=true;u.fate='hull';u.secLost=[4];frame(1/60);const s=t.dying[0],order=[],speed={};for(let i=0;i<900&&t.dying.length;i++){for(const q of t.wrecks)if(!order.includes(q.piece.i))order.push(q.piece.i);frame(1/60);}
  assert.ok(order.length>=2&&order.every(i=>i>=slabs),'before the end only what is light: '+order);const early=order.slice(0,2).map(i=>hold[i]);assert.ok(Math.max(...early)<Math.min(...hold.slice(0,slabs)));assert.ok(s.done);
  assert.deepEqual(plain(t.wrecks.map(q=>q.piece.i).sort((a,b)=>a-b)),all,'every piece once');for(const q of t.wrecks)speed[q.piece.i]=C.len(C.sub(q.vel,s.vel));const mean=l=>l.reduce((a,i)=>a+speed[i],0)/l.length;assert.ok(mean(all.filter(i=>i<slabs))<.7*mean(all.filter(i=>i>=slabs)),JSON.stringify(speed));flight.stop();
+});
+
+test('a hull of nothing but its slabs and little else still holds them to the end',async()=>{
+ const w=made(),{t,u}=await stage(w.s,{len:900,space:9e5}),bare=slabShip();bare.parts.length=1;const geometry=G.fleetGeometry(bare,{trial:true});flight.x.asset.geometry=geometry;flight.run('view.fleetCache.set("other",asset.geometry);wreckPlan(asset.geometry);');const {slabs}=geometry.wreck,all=plain(geometry._break.pieces.map((q,i)=>q?i:-1).filter(i=>i>=0));assert.ok(slabs>=2);
+ u.dead=true;u.fate='hull';u.secLost=[4];frame(1/60);const s=t.dying[0],early=new Set();for(let i=0;i<900&&t.dying.length;i++){for(const q of t.wrecks)early.add(q.piece.i);frame(1/60);}
+ assert.ok(s.done);assert.ok([...early].every(i=>i>=slabs),'a slab left before the end: '+[...early]);assert.deepEqual(plain(t.wrecks.map(q=>q.piece.i).sort((a,b)=>a-b)),all,'every piece once');flight.stop();
 });
