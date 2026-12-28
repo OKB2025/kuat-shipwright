@@ -75,7 +75,7 @@ test('fleets saved before this read as they did', () => {
 
 test('every ship, craft and vehicle of the four navies has a name in katakana or its number', () => {
  for (const f of NAVIES) {
-  for (const n of J(`[...voyExampleDesigns(true).filter(d => voyServes(d, '${f}')).map(d => cadreShipName(d)), ...Object.entries(R.CRAFT).filter(([, c]) => c.example && c.faction === '${f}').map(([k]) => cadreCraftName({craft: k})), ...Object.keys(R.VEHICLES).filter(k => R.vehicleServes(k, '${f}')).map(cadreVehName)]`).map(x => x.replace(/<[^>]*>/g, ''))) { assert.doesNotMatch(n, /[a-z]{3}|class/, n); assert.ok(n.length <= 15, 'short enough to stand whole: ' + n); }
+  for (const n of J(`[...voyStockDesigns().filter(d => voyServes(d, '${f}')).map(d => cadreShipName(d)), ...Object.entries(R.CRAFT).filter(([, c]) => c.example && c.faction === '${f}').map(([k]) => cadreCraftName({craft: k})), ...Object.keys(R.VEHICLES).filter(k => R.vehicleServes(k, '${f}')).map(cadreVehName)]`).map(x => x.replace(/<[^>]*>/g, ''))) { assert.doesNotMatch(n, /[a-z]{3}|class/, n); assert.ok(n.length <= 15, 'short enough to stand whole: ' + n); }
  }
 });
 
