@@ -15105,6 +15105,7 @@ Object.assign(root.KS_EN.terms,{
  "右{0}°": "right {0}°",
  "左{0}°": "left {0}°",
  "上{0}°": "up {0}°",
- "下{0}°": "down {0}°"
+ "下{0}°": "down {0}°",
+ "出力を砲の充電へ回しています。その間は推力が出ません。": "The power is going to charge the guns. There is no thrust meanwhile."
  });
 })(typeof window!=='undefined'?window:globalThis);
