@@ -5,7 +5,7 @@ on:
   push:
     branches: [main, 'claude/joint-**'] # ほかの枝は手で始める（下の workflow_dispatch）。1本で16台を使い、枝ごとに流すと順番待ちが数時間になるため
     paths-ignore: ['**.md', 'docs/images/**']
-  workflow_dispatch:
+  workflow_dispatch: # 手で始める時
 permissions:
   contents: read
 concurrency: # 同じブランチに続けて push したら、古いほうは止める
