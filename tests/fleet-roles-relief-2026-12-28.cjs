@@ -12,12 +12,33 @@ function field({a=2,b=1,per=1,roles=[],gap=30000,ai=[true,true],seed=5}={}){
 const sure=w=>{w.sensors=false;};/* everybody knows where everybody is */
 const tick=(w)=>R.reliefTick(w,8,R.systemUnits(w,8));
 
-test('the reserve waits 60 km from the enemy and holds its guns, and goes in when those in front are worn down',()=>{
- const {w,G,us}=field({a:3,b:1,roles:['line','line','reserve']});sure(w);const [f0,f1,r]=G(0);tick(w);assert.equal(R.reliefOn(w,r).st,'wait');const at=r.relief.at.point,foe=us(G(1)[0])[0];assert.ok(Math.abs(C.len(C.sub(at,foe.pos))-R.RELIEF.rearM)<9000&&at[0]<0,`${at}`);
+// 2026-12-28 user「互角なら有力な予備部隊を投入しつつ戦ってた艦艇を下げたりするべきだし劣勢ならむしろ牽制や逆襲に使いつつ撤退を支援するべきでは？ 移動と攻撃に各部隊を使う感じ」
+const brain=w=>{w.timers.ai=0;R.tick(w,.25);w.timers.ai=1e9;},force=(w,s=0)=>w.battles.get(8).force[s].st;
+test('stronger: the reserve stays behind with its guns silent, and goes in when those in front are worn down',()=>{
+ const {w,G,us}=field({a:3,b:1,roles:['line','line','reserve']});sure(w);const [f0,f1,r]=G(0);tick(w);assert.equal(force(w),'strong');assert.equal(R.reliefOn(w,r).st,'wait');assert.equal(R.groupOrder(w,r).type,'hold');
  for(let i=0;i<8;i++)R.tick(w,.25);assert.equal(us(r)[0].firingAt??null,null);
  us(f0)[0].dead=true;us(f0)[0].status='dead';tick(w);assert.equal(R.reliefOn(w,r).st,'in');assert.ok(w.events.some(e=>/予備を投入$/.test(e.text)));assert.equal(R.reliefOn(w,f1),null);
 });
-test('between equals nobody is held back',()=>{const {w,G}=field({a:3,b:3,roles:['line','line','reserve']});sure(w);tick(w);assert.equal(R.reliefOn(w,G(0)[2]).st,'in');});
+test('between equals the reserve comes up to just outside the guns with its shields raised, and goes in once the lines are in fire and the shields of ours give way',()=>{
+ const {w,G,us}=field({a:3,b:3,roles:['line','line','reserve'],gap:30000});sure(w);const [f0,f1,r]=G(0),front=[f0,f1].flatMap(us),B=w.battles.get(8);tick(w);assert.equal(force(w),'even');assert.equal(R.reliefOn(w,r).st,'wait');assert.equal(r.relief.go,true,'it comes up');
+ for(const u of us(r))u.pos=[12000,0,u.pos[2]];tick(w);assert.equal(r.relief.go,false,'18 km off it stands');assert.equal(R.reliefOn(w,r).st,'wait');
+ for(const u of front){u.shield=u.shieldMax;delete u.stowed;u.firingAt=us(G(1)[0])[0].id;}tick(w);assert.equal(R.reliefOn(w,r).st,'wait','not yet');for(const u of front)u.shield=u.shieldMax*.5;tick(w);assert.equal(R.reliefOn(w,r).st,'in');assert.ok(front.every(u=>u.raised===B.t0));
+});
+test('a ship whose shields are down falls back, its guns silent, and comes again when they are up; no more than a third of them at a time',()=>{
+ const {w,G,us}=field({a:2,b:2,per:3,gap:12000});sure(w);const l=G(0).flatMap(us),a=l[0];for(const u of l){u.shield=u.shieldMax;delete u.stowed;}tick(w);assert.ok(l.every(u=>!u.drawn));for(const u of l.slice(0,4))u.shield=u.shieldMax*.05;tick(w);const back=l.filter(u=>u.drawn);assert.equal(back.length,2);
+ const u=back[0],o=R.effectiveOrder(u,w);assert.equal(o.type,'move');assert.ok(o.point[0]<u.pos[0],'away from the enemy');u.shield=u.shieldMax*.9;tick(w);assert.ok(!u.drawn);void a;
+});
+test('weaker: the groups that can get clear run, one covers them and goes last; one with no way out fights on',()=>{
+ const {w,G,us}=field({a:2,b:4,gap:75000,roles:['line','reserve']});sure(w);brain(w);const r=G(0).find(x=>x.role==='reserve'),g=G(0).find(x=>x!==r);tick(w);assert.equal(force(w),'weak');assert.equal(R.reliefOn(w,g).st,'leave');assert.equal(R.reliefOn(w,r).st,'cover');assert.ok(w.events.some(e=>/味方の撤退を援護$/.test(e.text)));
+ const u=us(g)[0];assert.equal(R.effectiveOrder(u,w).type,'move');for(let i=0;i<8;i++)R.tick(w,.25);assert.ok(u.runOff&&u.stowed,'its shields are stowed for the run');u.pos=[-400000,0,0];tick(w);assert.equal(R.reliefOn(w,r).st,'leave','the others are clear: it goes too');assert.ok(g.spool||g.waitJump,'far off it charges its drives');
+ const near=field({a:2,b:4,gap:9000,roles:['line','reserve']});sure(near.w);brain(near.w);tick(near.w);assert.ok(near.G(0).every(x=>R.reliefOn(near.w,x)?.st!=='leave'));
+});
+test('how a battle stands is judged from the enemy that is seen, and the adjutant proposes the same moves to the player',()=>{
+ const {w,G,us}=field({a:2,b:4,gap:75000,ai:[false,true]});sure(w);tick(w);assert.equal(force(w),'weak');assert.ok(G(0).every(g=>!R.reliefOn(w,g)),'nothing is done unasked');
+ const A=R.advise(w,0,8);assert.equal(A.st,'weak');assert.deepEqual(J(A.moves.map(m=>m.do)).sort(),['cover','leave']);assert.equal(R.takeAdvice(w,0,8),2);assert.deepEqual(J(G(0).map(g=>R.reliefOn(w,g).st)).sort(),['cover','leave']);
+ const h=field({a:2,b:4,gap:75000,ai:[false,true]});h.w.sensors=true;for(const sd of h.w.sides){sd.tc?.clear?.();}tick(h.w);assert.notEqual(h.w.battles.get(8).force?.[0]?.st,'weak','unseen, they do not count');void us;
+});
+test('a side told to throw everything in keeps to the old way',()=>{const {w,G}=field({a:3,b:3,roles:['line','line','reserve']});sure(w);w.sides[0].allIn=true;for(const g of G(0))delete g.relief;tick(w);assert.ok(G(0).every(g=>!R.reliefOn(w,g)));});
 test('a group short of fuel or gas is relieved, goes back once the other is there, fills up and is the reserve',()=>{
  for(const what of ['fuel','gas']){const {w,G,us}=field({a:3,b:1,roles:['line','line','reserve']});sure(w);const [f0,,r]=G(0),u=us(f0)[0],foe=us(G(1)[0])[0];tick(w);assert.equal(R.reliefOn(w,r).st,'wait');
   if(what==='fuel')drain(u,.25);else u.laserGas=u.p.systems.laserGasSeconds*.1;tick(w);assert.equal(R.reliefOn(w,f0).st,'next',what);assert.equal(R.reliefOn(w,r).st,'in');
