@@ -10,19 +10,19 @@ const C=vm.runInContext('Core',cx),plain=v=>JSON.parse(JSON.stringify(v));
 test('a catalogue type row becomes a scale row (its box, its known figures, its drives) and keeps its count',()=>{
  // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the catalogue keeps only landers, so the type row is a lambda
  // (2 seats, no rounds, shield and hyperdrive in CRAFT_DRIVES). Was: {type:'xwing',count:12}, its dims, spec.torpedoes 4, shield and hyper true.
- const {air}=C.plannedScaleRows(C.normalizeAirWings([{type:'lambda',count:12},{name:'箱',dims:[12,10,3],count:24,spec:{massT:10}}]),[]);
- assert.equal(air[0].type,undefined);assert.deepEqual(plain(air[0].dims),plain(C.craftDims('lambda')));assert.equal(air[0].count,12);
- assert.equal(air[0].spec.seats,2);assert.equal(air[0].spec.torpedoes,0);assert.equal(air[0].spec.missiles,0);assert.equal(air[0].shield,true);assert.equal(air[0].hyper,true);assert.notEqual(air[0].name,'航空隊 1','the type\'s name for a default name');
+ const {air}=C.plannedScaleRows(C.normalizeAirWings([{type:'c9979'/* 2026-12-28 expectation changed (user「設計のないLAAT/iはあるものに統合して」「4つもまとめて」, docs/table-craft-to-designs-2026-12-28.md): was lambda, a design now; the C-9979 is still a row of the table (88 seats, no drives of its own) */,count:12},{name:'箱',dims:[12,10,3],count:24,spec:{massT:10}}]),[]);
+ assert.equal(air[0].type,undefined);assert.deepEqual(plain(air[0].dims),plain(C.craftDims('c9979')));assert.equal(air[0].count,12);
+ assert.equal(air[0].spec.seats,88);assert.equal(air[0].spec.torpedoes,0);assert.equal(air[0].spec.missiles,0);assert.equal(air[0].shield,false);assert.equal(air[0].hyper,false);assert.notEqual(air[0].name,'航空隊 1','the type\'s name for a default name');
  assert.deepEqual(plain(air[1]),{...plain(C.normalizeAirWings([{name:'箱',dims:[12,10,3],count:24,spec:{massT:10}}])[0]),id:air[1].id},'a scale row is left as it is');
- const rows=C.plannedAirRows({plannedAir:air});assert.equal(rows[0].shield,true);assert.equal(rows[1].shield,false,'a scale row without drives');
+ const rows=C.plannedAirRows({plannedAir:air});assert.equal(rows[0].shield,false);assert.equal(C.plannedAirRows({plannedAir:[{name:'盾',dims:[12,10,3],count:4,shield:true,hyper:true}]})[0].shield,true,'a scale row that says it has one');assert.equal(rows[1].shield,false,'a scale row without drives');
 });
 
 // 2026-12-20 #163 C (user「何故設計にない機体の機種表が存在するのか」「機種表と航空機の価格表の後始末も進めて」): a row naming a retired type
 // (a fighter of the old table) is not converted to a scale row: it is dropped when read, and the design counts the dropped rows (retiredCraftRows).
 test('an old serial naming a retired craft type loads without that row and counts it',()=>{
  assert.ok(C.RETIRED_CRAFT_TYPES.has('xwing')&&C.RETIRED_CRAFT_TYPES.has('tie_ln'));assert.equal(C.normalizeAirWings([{type:'xwing',count:12}]).length,0);
- const s=C.newShip({L:600,W:200,H:100},'T'),o=plain(C.serialize(s));o.plannedAir=[{name:'X',type:'xwing',count:12},{name:'L',type:'lambda',count:4},{name:'T',type:'tie_ln',count:24}];
- const b=C.deserialize(o);assert.equal(b.retiredCraftRows,2);assert.equal(b.plannedAir.length,1);assert.equal(b.plannedAir[0].count,4);assert.deepEqual(plain(b.plannedAir[0].dims),plain(C.craftDims('lambda')));
+ const s=C.newShip({L:600,W:200,H:100},'T'),o=plain(C.serialize(s));o.plannedAir=[{name:'X',type:'xwing',count:12},{name:'L',type:'c9979'/* 2026-12-28 expectation changed (user「設計のないLAAT/iはあるものに統合して」「4つもまとめて」, docs/table-craft-to-designs-2026-12-28.md): was lambda */,count:4},{name:'T',type:'tie_ln',count:24}];
+ const b=C.deserialize(o);assert.equal(b.retiredCraftRows,2);assert.equal(b.plannedAir.length,1);assert.equal(b.plannedAir[0].count,4);assert.deepEqual(plain(b.plannedAir[0].dims),plain(C.craftDims('c9979')));
  const old=plain(C.serialize(s));delete old.plannedAir;old.airWings=[{name:'X',type:'xwing',count:12}];const m=C.deserialize(old);
  assert.equal(m.retiredCraftRows,1,'the old airWings key too');assert.equal(m.plannedAir,undefined,'nothing left to plan');
  assert.equal(C.deserialize(plain(C.serialize(b))).retiredCraftRows,undefined,'a second load has nothing to drop');
@@ -65,16 +65,19 @@ test('converted rows keep a transport\'s lift, the combat role, one group per ty
  const s=C.newShip({L:900,W:300,H:150},'T');
  // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the combat rows of one type are LAAT/i gunships (role gunship, a
  // combat role) for the retired X-wing. Was: {id:'a',name:'X1',type:'xwing',count:6},{id:'b',name:'X2',type:'xwing',count:6}.
- s.plannedAir=[{id:'a',name:'L1',type:'laat',count:6},{id:'b',name:'L2',type:'laat',count:6},{id:'c',name:'S',type:'sentinel',count:4},{id:'d',name:'B',type:'barge',count:2}];
+ // 2026-12-28 expectation changed (user「設計のないLAAT/iはあるものに統合して」「4つもまとめて」, docs/table-craft-to-designs-2026-12-28.md): the LAAT/i, the Sentinel and the barge are designs now. The combat rows are LAAT/i scale rows as an older file
+ // holds them (converted before), the landers the two types left in the table. Was: laat 6 and 6, sentinel 4, barge 2 by type.
+ const gun={dims:[17.69,17,6.94],lift:{troops:30,size:.072,box:[1.5,1.5,4.57]},role:'gunship',group:'laat'};
+ s.plannedAir=[{id:'a',name:'L1',...gun,count:6},{id:'b',name:'L2',...gun,count:6},{id:'c',name:'S',type:'c9979',count:1},{id:'d',name:'B',type:'chi',count:1}];
  s.plannedGround=[{id:'t',kind:'troops',count:300},{id:'v',kind:'vehicle',type:'atat',count:2},{id:'w',kind:'vehicle',type:'speeder',count:12}];
  const before=C.computeStats(s),back=C.deserialize(plain(C.serialize(s))),after=C.computeStats(back);
  assert.ok(back.plannedAir.every(r=>!r.type),'converted');assert.equal(back.plannedAir.find(r=>r.id==='c').role,'lander');
  const pick=S=>plain({lift:S.plannedAviation?.lift&&{troops:S.plannedAviation.lift.troops,inVeh:S.plannedAviation.lift.troopsInVehicles,veh:S.plannedAviation.lift.vehicleSize,loaded:S.plannedAviation.lift.loadedSize},combat:S.plannedAviation?.combatDeployable,maint:S.plannedAirWing?.maintenance,sq:S.plannedAirWing?.squadrons,aircrew:S.plannedAirWing?.aircrew});
  assert.deepEqual(pick(after),pick(before),'the same lift, combat craft and air-wing headcount after the conversion');
  assert.ok(pick(before).sq===1+1+1,'two LAAT/i rows of 6 are one squadron, as before (lift is 0 here: this bare ship has no hangar zones)');
- // the same rows through the stowage the stats use (aviationStatus), with a 200×100×50 m bay with doors, so the lift is not zero
+ // the same rows through the stowage the stats use (aviationStatus), with a bay with doors that takes them, so the lift is not zero
  // (physics re-review: the ship above has no hangar, so its lift was 0 on both sides)
- const bays=[{id:0,dims:[200,100,50],capacity:1000,connected:true,vol:1e6,doors:[[60,60]]}];
+ const bays=[{id:0,dims:[600,500,150],capacity:20000,connected:true,vol:4.5e7,doors:[[450,140]]}];
  const stow=sh=>{const air=C.normalizeAirWings(sh.plannedAir).map(r=>({...r,kind:'craft',dims:r.dims||C.airWingDims(r)})),veh=C.expandGroundForces(sh.plannedGround).filter(r=>r.kind==='vehicle').map(r=>({...r,kind:'vehicle',dims:C.groundDims(r),size:r.size}));const st=C.stowLoad(bays,air,veh);return plain({troops:st.lift.troops,inVeh:st.lift.troopsInVehicles,loaded:st.lift.loadedSize,veh:st.lift.vehicleSize,combat:st.wings.filter(C.isCombatRow).reduce((n,w)=>n+w.deployable,0),dep:st.wings.reduce((n,w)=>n+w.deployable,0),vehLoaded:st.vehicles.map(v=>v.loaded)});};
  const sb=stow(s),sa=stow(back);
  assert.ok(sb.troops>0&&sb.inVeh>0&&sb.loaded>0&&sb.combat>0,'lift, troops in vehicles, loaded vehicles and combat craft are not zero: '+JSON.stringify(sb));

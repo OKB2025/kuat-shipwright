@@ -76,7 +76,7 @@ test('carried landers take troops and vehicles from the carrier; one larger than
  const byRow=C.stowLoad(bays,[wing({design:snap})],[speeders(3)]);assert.equal(byRow.lift.troops,480,'a planned row that holds the design reads the same carry');
  assert.equal(C.rowLift({kind:'ship',type:key}),null,'a carried ship does not land');
  assert.equal(C.rowLift({kind:'craft',design:{craft:{carry:{troops:5,size:1,seatSize:.1}}}}),null,'a carry with no deck shape lifts nothing');
- const itt={id:'v:itt',kind:'vehicle',type:'itt',name:'ITT',dims:C.VEHICLE_TYPES.itt.dims,size:C.vehicleStowSize(C.VEHICLE_TYPES.itt.dims),count:1};
+ /* 2026-12-28 expectation changed (user「砲塔無しのシャリオットのAPCタイプを作って」, docs/table-craft-to-designs-2026-12-28.md): the ITT is the Chariot now; its old box, 3.5 m tall, is what is tried here (was: by the type itt) */const box=[8.77,4.5,3.5],itt={id:'v:itt',kind:'vehicle',name:'ITT',dims:box,size:C.vehicleStowSize(box),count:1};
  st=C.stowLoad(bays,[wing({type:key},4)],[itt]);assert.equal(st.vehicles[0].loaded,1,'an ITT (3.5 m tall) rides on the decks');assert.equal(st.lift.troopsInVehicles,0,'its troops are the decks\' seats, not counted again');assert.equal(st.lift.troops,960);
  const fleet=R.shipStow({stow:{bays:[{d:[200,100,50],cap:1000,c:true,doors:[[60,60]],vol:1e6}]}},[{craft:key,n:2}],[],[]);assert.equal(fleet.lift.troops,480,'the fleet reads it too');
  // The old short key of a design (fleet saves before 2026-11) lifts the same.

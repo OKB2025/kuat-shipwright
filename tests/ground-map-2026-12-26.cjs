@@ -14,7 +14,7 @@ const landOf = kind => { const [u0, v0] = SPOTS[kind], got = LANDS[kind] ||= new
 const flat = {at: () => [100, null]};
 // An Imperial regiment on the ground, and ten men in a corner who see nothing.
 function regiment(land = flat, kind = 2, seed = 5) {
- const b = G.createBattle({seed, planet: {kind}, land, sides: [{faction: 'empire', role: 'attack', forces: G.forcesFromRegiments([R.makeRegiment('empire', '第1連隊')], 'empire', 'A'), lift: null}, {faction: 'cis', role: 'defend', forces: [{kind: 'inf', name: '守備', troops: 10}]}]}), foe = b.units.find(u => u.side === 1);
+ const b = G.createBattle({seed, planet: {kind}, land, sides: [{faction: 'empire', role: 'attack', forces: G.forcesFromRegiments([R.makeRegiment('empire', '第1連隊', R.STORM_REGIMENT)], 'empire', 'A'), lift: null}, {faction: 'cis', role: 'defend', forces: [{kind: 'inf', name: '守備', troops: 10}]}]}), foe = b.units.find(u => u.side === 1);
  b.go = n => { for (let i = 0; i < n && !b.result; i++) { foe.pos = [2995, 5];foe.sight = 1;foe.sup = 1;G.step(b, 1); } };return b;
 }
 const own = b => b.units.filter(u => u.side === 0);
@@ -74,7 +74,7 @@ test('a finger takes the nearest sign within 22 pixels; a second tap takes its w
 });
 test('a battalion of which only vehicles are here has its name, and a platoon can go with it', () => {
  // The walkers' own regiment, a landing of vehicles alone, and a battalion whose men stayed aboard.
- const all = G.forcesFromRegiments([R.makeRegiment('empire', '第1連隊')], 'empire', 'A'), battle = forces => G.createBattle({seed: 5, planet: {kind: 2}, land: flat, sides: [{faction: 'empire', role: 'attack', forces, lift: null}, {faction: 'cis', role: 'defend', forces: [{kind: 'inf', name: '守備', troops: 10}]}]});
+ const all = G.forcesFromRegiments([R.makeRegiment('empire', '第1連隊', R.STORM_REGIMENT)], 'empire', 'A'), battle = forces => G.createBattle({seed: 5, planet: {kind: 2}, land: flat, sides: [{faction: 'empire', role: 'attack', forces, lift: null}, {faction: 'cis', role: 'defend', forces: [{kind: 'inf', name: '守備', troops: 10}]}]});
  for (const forces of [all.filter(f => f.kind === 'veh'), all.filter(f => f.kind === 'veh' || f.src.bi !== 0)]) {
   const b = battle(forces), g = G.groups(b, 0), us = own(b);assert.ok(us.some(u => u.line));assert.equal(g.reduce((n, q) => n + q.units.length, 0), us.length);
   for (const q of g) { assert.equal(q.reg, '第1連隊');assert.equal(q.name, q.bi == null ? '連隊直轄' : `第${q.bi + 1}大隊`); }
@@ -171,7 +171,7 @@ test('at an objective: later ones stand behind those that are there, each says t
  const b = regiment();G.start(b);const g = G.groups(b, 0).filter(q => q.bi != null).slice(0, 3);for (const q of g) G.order(b, q.units.map(u => u.id), {type: 'capture', obj: 1});const us = g.flatMap(q => q.units), at = us.map(u => u.order.off), men = us.filter(u => u.kind === 'inf').map(u => u.order.off), cars = us.filter(u => u.line).map(u => u.order.off);
  assert.equal(new Set(men.map(String)).size, men.length, 'every company a place of its own');assert.equal(new Set(cars.map(String)).size, cars.length);assert.ok(at.every(Boolean));G.order(b, g[0].units.map(u => u.id), {type: 'capture', obj: 1});assert.deepEqual(plain(us.map(u => u.order.off)), plain(at), 'the same order again: the same places');
  // Two regiments at one objective: those far out are at their places.
- const two = G.createBattle({seed: 5, planet: {kind: 2}, land: flat, sides: [{faction: 'empire', role: 'attack', forces: G.forcesFromRegiments([R.makeRegiment('empire', '第1連隊'), R.makeRegiment('empire', '第2連隊')], 'empire', 'A'), lift: null}, {faction: 'cis', role: 'defend', forces: [{kind: 'inf', name: '守備', troops: 10}]}]}), foe = two.units.find(u => u.side === 1);
+ const two = G.createBattle({seed: 5, planet: {kind: 2}, land: flat, sides: [{faction: 'empire', role: 'attack', forces: G.forcesFromRegiments([R.makeRegiment('empire', '第1連隊', R.STORM_REGIMENT), R.makeRegiment('empire', '第2連隊', R.STORM_REGIMENT)], 'empire', 'A'), lift: null}, {faction: 'cis', role: 'defend', forces: [{kind: 'inf', name: '守備', troops: 10}]}]}), foe = two.units.find(u => u.side === 1);
  G.start(two);const ids = own(two).map(u => u.id);G.order(two, ids, {type: 'capture', obj: 1});for (let i = 0; i < 3000 && !two.result; i++) { foe.pos = [2995, 5];foe.sight = 1;foe.sup = 1;G.step(two, 1); }const says = {};for (const u of own(two)) if (!u.moving && u.path?.length < 2 && hyp(u.goal[0] - u.pos[0], u.goal[1] - u.pos[1]) <= 15) says[G.doing(two, u)] = (says[G.doing(two, u)] || 0) + 1;assert.ok(says.take > 30, JSON.stringify(says));assert.ok(!says.shut && !says.noway, JSON.stringify(says));
  // An island in deep water.
  const ring = {at: (x, y) => { const d = hyp(x - 1500, y - 900);return d > 200 && d < 420 ? [60, 100] : [100, null]; }}, c = regiment(ring);c.map.objectives[0].pos = [1500, 900];G.start(c);c.go(2);const few = own(c).filter(u => u.kind === 'inf').slice(0, 4);G.order(c, few.map(u => u.id), {type: 'capture', obj: 0});c.go(1200);for (const u of few) assert.equal(G.doing(c, u), 'noway', u.name);

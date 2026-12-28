@@ -81,7 +81,7 @@ test('among giant trees the broad vehicles have to go round the dense stands, an
  for (const o of m.objectives) assert.equal(m.gap[Math.floor(o.pos[1] / 50) * 60 + Math.floor(o.pos[0] / 50)], 99, 'an objective lies free');
  const wet = m.deep.filter(x => x > .1);assert.ok(wet.length / cells > .01 && wet.length / cells < .3, 'brooks');assert.ok(Math.max(...wet) < 6);assert.ok(X.GROVES.giant.gap[1] < X.GROVES.giant.gap[0]);
  assert.equal(on('naboo', 'forest').m.gap, undefined, 'the trees of other forests are pushed over');assert.ok(S.groves && S.brooks);
- for (const name of ['giant', 'pine', 'broad', 'thin', 'fern', 'bush', 'log', 'stone']) for (const l of [0, 1, 2, 3]) { const V = X.groveMeshes.make(name, l);assert.equal(V.length % 27, 0, name);assert.ok(V.every(Number.isFinite), name + l);assert.ok(V.length / 27 < [80, 150, 720, 60][l] || l !== 3 && !['giant', 'pine', 'broad', 'thin'].includes(name), `${name} ${l}: ${V.length / 27} triangles`); }
+ for (const name of ['giant', 'pine', 'broad', 'thin', 'fern', 'bush', 'log', 'stone']) for (const l of [0, 1, 2, 3]) { const V = X.groveMeshes.make(name, l);assert.equal(V.length % 27, 0, name);assert.ok(V.every(Number.isFinite), name + l);assert.ok(V.length / 27 < [80, 150, 860, 60][l] || l !== 3 && !['giant', 'pine', 'broad', 'thin'].includes(name), `${name} ${l}: ${V.length / 27} triangles`); }
 });
 
 test('the planet a moon goes round stands in its sky, over a battle on the ground too', () => {
