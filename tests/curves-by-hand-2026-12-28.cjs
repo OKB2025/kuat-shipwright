@@ -45,3 +45,7 @@ test('a face of a round shape swells by what the finger asks; a gun on it goes a
 test('sharp edges stay sharp', () => {
   const t = round(); t.run("shpSet('edge',[(e=>[e.a,e.b])(shpModel().E.find(e=>Math.abs(shpModel().V[e.a][0]-shpModel().V[e.b][0])>20))])"); const v = vol(t.part(1)); assert.equal(t.run("shpCommit('sharp',0)"), true); assert.ok(t.part(1).round.sharp.length); assert.ok(vol(t.part(1)) > v); assert.ok(closed(t.part(1).mesh));
 });
+
+test('a soft pull: the place under the finger and what lies around it, kept when the finger is lifted', () => {
+  const t = round(), v = vol(t.part(1)); t.run("shp.range=25;shpPress('soft')"); const y = ends(t.part(1))[1][1], [x0, y0] = t.at(0, y, 0); assert.ok(t.run(`shpDragStart(${x0},${y0})`)); t.run(`shpDragMove(${x0},${y0 - 30})`); t.run('shpDragEnd(false)'); const p = t.part(1), b = ends(p)[1][1] + p.c[1]; assert.ok(b > y + 1.5, String([y, b])); assert.ok(vol(p) > v); assert.ok(closed(p.mesh)); assert.ok(Math.abs(ends(p)[2][0] + ends(p)[2][1]) < 1e-6); assert.equal(t.log.at(-1), 'なめらかに引く');
+});

@@ -6605,7 +6605,7 @@ function shpGive(m,ids,dir,n,mid){const sc=[m.q.s[0],m.q.s[2],m.q.s[1]],c=m.q.me
 function shpSharp(a,b){const l=a.sharp||[];if(!l.length)return [];const same=b.v.length>=a.v.length&&a.v.length&&a.f.length<=b.f.length,to=i=>same?i:b.v.findIndex(q=>q.every((x,k)=>Math.abs(x-a.v[i][k])<1e-7)),has=(x,y)=>C.meshEdgeFaces(b,x,y).every(i=>i>=0),out=[];for(const e of l){const [x,y]=e.map(to);if(x<0||y<0)continue;if(has(x,y)){out.push([x,y]);continue;}const u=C.sub(b.v[y],b.v[x]),mid=b.v.findIndex((q,i)=>i!==x&&i!==y&&has(x,i)&&has(i,y)&&C.len(C.cross(C.sub(q,b.v[x]),u))<1e-7);if(mid>=0)out.push([x,mid],[mid,y]);}return out;}
 // A soft pull: the surface under the finger comes along its own way out, less and less towards the edge of the range.
 function shpSoftMake(v,m,live){
- const g=shp.drag;if(!g?.spot||!v)return {same:true};const p=m.S?{...m.q,round:false,mesh:{v:m.S.V.map(q=>q.map((x,k)=>x/[m.q.s[0],m.q.s[2],m.q.s[1]][k])),f:m.S.f}}:m.q,r=C.meshSoftMove(p,g.spot.at,C.mul(g.spot.n,v),shpRange(),{mirror:shpSym(p),live:live&&p.mesh.f.length>400});return r.error?{error:r.error}:{q:{...p,mesh:r.mesh},sel:['soft',[]],moved:[]};
+ const g=shp.drag||shp.last;if(!g?.spot||!v)return {same:true};const p=m.S?{...m.q,round:false,mesh:{v:m.S.V.map(q=>q.map((x,k)=>x/[m.q.s[0],m.q.s[2],m.q.s[1]][k])),f:m.S.f}}:m.q,r=C.meshSoftMove(p,g.spot.at,C.mul(g.spot.n,v),shpRange(),{mirror:shpSym(p),live:live&&p.mesh.f.length>400});return r.error?{error:r.error}:{q:{...p,mesh:r.mesh},sel:['soft',[]],moved:[]};
 }
 const shpRange=()=>Math.max(...shpPart().s)*shp.range/100;
 const SHP_LABEL={round:'丸める',sharp:'角を立てる',puff:'面を膨らませる',soft:'なめらかに引く',ext:'面を押し引き',inset:'面の内側に枠',bev:'辺の面取り',cut:'切り分け',move:'形を動かす',scale:'形の大きさ',turn:'面を傾ける',del:'辺や角を消す'};
@@ -6652,10 +6652,10 @@ function shpShow(v){
 }
 function shpBack(g){const all=g.kept||[];for(const [q,o] of all){for(const k of Object.keys(q))if(!(k in o))delete q[k];Object.assign(q,o);}g.kept=all.filter(([q])=>q===g.p||q.k===g.p.k&&shpPeers(g.p).includes(q));}
 function shpDragEnd(cancel){
- const g=shp.drag;if(!g)return;if(cancel)g.next=null;else shpNow(g);if(g.frame){cancelAnimationFrame(g.frame);g.frame=0;}if(g.sec){shpSecEnd(cancel);return;}const v=g.good,items=(g.kept||[]).map(x=>x[0]);shpBack(g);shp.drag=null;shp.cache=null;shp.err='';if(cancel||!g.r||!shpCommit(g.tool,shpHolds(g,v))){if(items.length){live.visualKey=null;queuePreview('parts',items.filter(q=>ship.parts.includes(q)));queuePreview('fits',items.filter(q=>ship.fits.includes(q)));touch('parts');}shelfSync();requestDraw();}
+ const g=shp.drag;if(!g)return;if(cancel)g.next=null;else shpNow(g);if(g.frame){cancelAnimationFrame(g.frame);g.frame=0;}if(g.sec){shpSecEnd(cancel);return;}const v=g.good,items=(g.kept||[]).map(x=>x[0]);shpBack(g);shp.drag=null;shp.last=g;shp.cache=null;shp.err='';if(cancel||!g.r||!shpCommit(g.tool,shpHolds(g,v))){if(items.length){live.visualKey=null;queuePreview('parts',items.filter(q=>ship.parts.includes(q)));queuePreview('fits',items.filter(q=>ship.fits.includes(q)));touch('parts');}shelfSync();requestDraw();}
 }
 function shpHolds(g,v){
- if(g.m.f.length<=700||!shpMake(g.tool,v).error)return v;let lo=g.tool==='scale'?1:0,hi=v;for(let i=0;i<6;i++){const at=(lo+hi)/2;if(shpMake(g.tool,at).error)hi=at;else lo=at;}toast('ここまで');return lo;
+ if(g.m.f.length<=700&&g.tool!=='soft'||!shpMake(g.tool,v).error)return v;let lo=g.tool==='scale'?1:0,hi=v;for(let i=0;i<6;i++){const at=(lo+hi)/2;if(shpMake(g.tool,at).error)hi=at;else lo=at;}toast('ここまで');return lo;
 }
 function shpNumber(v){const n=$('#dsBody [data-shp-num]'),r=$('#dsBody [data-shp-range]'),u=shpUnit();if(n&&document.activeElement!==n)n.value=dsRound(v*u);if(r&&document.activeElement!==r)r.value=v*u;}
 const shpUnit=(t=shpTool())=>['scale','cut'].includes(t)?100:1;
