@@ -50,6 +50,11 @@ test('tankers come up behind a battle, not to a ship under the enemy or one that
  const step=()=>R.fuelTick(w,w.sides[0],10,new Map());step();assert.ok(share(p)>.5005&&p.laserGas>0);assert.ok(share(q)===q0&&q.laserGas===0,'30 km from the enemy');
  const had=share(p);p.firingAt='x';step();assert.equal(share(p),had);p.firingAt=null;sp.front.delete(8);step();assert.equal(share(p),had);
 });
+test('short of the enemy\'s strength, but not lost, the reserve joins the first salvo',()=>{const {w,G}=field({a:3,b:4,roles:['line','line','reserve'],gap:60000});sure(w);const r=G(0)[2];tick(w);assert.equal(force(w),'even');assert.equal(R.reliefOn(w,r).st,'in');});
+test('a group whose shields have worn down changes places with the reserve and is ready again only when they are up',()=>{
+ const {w,G,us}=field({a:3,b:1,roles:['line','line','reserve']});sure(w);const [f0,,r]=G(0),u=us(f0)[0];u.shield=u.shieldMax;delete u.stowed;tick(w);assert.equal(R.reliefOn(w,f0),null);u.shield=u.shieldMax*.3;tick(w);assert.equal(R.reliefOn(w,f0).st,'next');assert.equal(R.reliefOn(w,r).st,'in');assert.ok(w.events.some(e=>/シールドの減った/.test(e.text)));
+ f0.relief.st='out';u.pos=[-90000,0,0];tick(w);assert.equal(R.reliefOn(w,f0).st,'out');u.shield=u.shieldMax*.9;tick(w);assert.equal(R.reliefOn(w,f0).st,'wait');
+});
 test('without a jump home left it is relieved sooner where no tanker comes',()=>{const {us,G}=field(),u=us(G(0)[0])[0];drain(u,.5);assert.ok(R.jumpShare(u)>.4,`${R.jumpShare(u)}`);assert.equal(R.shipSpent(u,true).short,false);assert.equal(R.shipSpent(u,false).short,true);});
 test('all in and no end to it: one group after another goes back to fill up',()=>{const {w,G,us,B}=field({a:3,b:3});sure(w);R.supplyLines(w);for(const u of w.units.values())drain(u,.55);tick(w);assert.ok(G(0).every(g=>!R.reliefOn(w,g)));B.t0=w.time-R.RELIEF.long-1;tick(w);tick(w);assert.equal(G(0).filter(g=>R.reliefOn(w,g)?.st==='out').length,1);});
 test('what the player orders himself stands',()=>{
