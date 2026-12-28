@@ -27578,8 +27578,11 @@ function skyShieldInit(w) {
   skyShieldUp(w, sys, side, us, [], low);
  }
 }
+// 2026-12-28 (user「シールドステーションの位置が惑星シールドの輪=入り口からズレてる」) A station that keeps the shield up stands where its own mouth is in the shield, before anything moves too; whoever puts it elsewhere calls this.
+const skyShieldAt = (s, u) => { const g = gateRole(u)?.gate;return g ? skyShieldY(s) - (g.at?.[1] || 0) : s.y ?? -C.GATE.below; };
+function skyShieldStand(s, u) { const y = skyShieldAt(s, u);if (u.manual || !Array.isArray(u.pos) || u.pos[1] === y) return;u.pos = [u.pos[0], y, u.pos[2]];if (u.velocity) u.velocity = [u.velocity[0], 0, u.velocity[2]]; }
 function skyShieldUp(w, sys, side, us, ground = [], y = -C.GATE.below) {
- (w.skyShields ||= {})[sys] = C.planetShieldNew({side, sources: [...ground, ...us.map(u => ({id: u.id, kind: 'station', name: u.name}))], gates: us.filter(u => gateRole(u).gate).map(u => { const g = gateRole(u).gate;return {unit: u.id, d: g.d, rim: [...g.rim], at: g.dish == null ? [g.at[0], g.at[2]] : [0, 0]/* m from the station's middle, along it and across */, ...(g.edges ? {edges: g.edges.map(e => [...e])} : {}), open: 0}; })});w.skyShields[sys].y = y;{ const g = us.map(u => gateRole(u).gate).find(g => g && g.dish == null);if (g?.at?.[1]) w.skyShields[sys].lift = g.at[1]; }/* m from the stations' height to the shield, at the projectors of the first */for (const q of ground) groundGate(w.skyShields[sys], q);skyShieldRocks(w, sys);
+ (w.skyShields ||= {})[sys] = C.planetShieldNew({side, sources: [...ground, ...us.map(u => ({id: u.id, kind: 'station', name: u.name}))], gates: us.filter(u => gateRole(u).gate).map(u => { const g = gateRole(u).gate;return {unit: u.id, d: g.d, rim: [...g.rim], at: [g.at[0], g.at[2]]/* m from the station's middle, along it and across: where the design has its mouth, an opening's or a dish's */, ...(g.edges ? {edges: g.edges.map(e => [...e])} : {}), open: 0}; })});w.skyShields[sys].y = y;{ const g = us.map(u => gateRole(u).gate).find(g => g);if (g?.at?.[1]) w.skyShields[sys].lift = g.at[1]; }/* m from the first station's height to the shield, at its mouth */for (const u of us) skyShieldStand(w.skyShields[sys], u);for (const q of ground) groundGate(w.skyShields[sys], q);skyShieldRocks(w, sys);
  event(w, `${w.sector.systems[sys].name}：惑星シールドを展開（${us.length ? us.map(u => u.name).join('・') : ground.map(g => g.name).join('・')}）`, {side, sys});
 }
 // A gate thrown up from the ground (a dish: C.gateFigures' gate), under the name of its source; over the middle of the battle unless it says where (x, z).
@@ -27607,7 +27610,7 @@ function gateThreat(w, sys, side) {
 function skyShieldTick(w, dt) {
  for (const key of Object.keys(w.skyShields || {})) {
   const sys = +key, s = w.skyShields[key];if (s.down) continue;
-  for (const q of s.sources) if (q.kind === 'station' && q.alive) { const u = w.units.get(q.id), r = gateRole(u) || {shield: true};if (!u || u.sys !== sys || u.side !== s.side || !gateHolds(u, r) || (q.dry = Number(u.pw?.fixedFed) < C.GATE.need ? (q.dry || 0) + dt : 0) > C.GATE.dryS) { if (skyShieldLose(w, sys, q.id)) break; } }
+  for (const q of s.sources) if (q.kind === 'station' && q.alive) { const u = w.units.get(q.id), r = gateRole(u) || {shield: true};if (!u || u.sys !== sys || u.side !== s.side || !gateHolds(u, r) || (q.dry = Number(u.pw?.fixedFed) < C.GATE.need ? (q.dry || 0) + dt : 0) > C.GATE.dryS) { if (skyShieldLose(w, sys, q.id)) break; } else skyShieldStand(s, u); }
   if (s.down) continue;
   for (const g of s.gates) { if (g.ground) continue;/* (set by those who fight over it: skyShieldGate) */const u = w.units.get(g.unit);g.ok = !!u && alive(u) && shareOf(u, 'gatepost') >= C.GATE.need; }
   const calm = s.gates.length > 0 && !gateThreat(w, sys, s.side);
@@ -27618,7 +27621,7 @@ function skyShieldTick(w, dt) {
 const skyShieldY = s => (s.y ?? -C.GATE.below) + (s.lift || 0);
 function skyShieldWall(w, sys) {
  const s = w.skyShields?.[sys];if (!s || s.down) return null;
- return {y: skyShieldY(s), base: s.y ?? -C.GATE.below, own: new Set(s.sources.map(q => q.id)), gates: s.gates.map(g => { const u = w.units.get(g.unit), c = Math.cos(u?.yaw || 0), z = Math.sin(u?.yaw || 0), [a, b] = g.at || [0, 0];return {x: (u?.pos[0] ?? g.x ?? 0) + a * c - b * z, z: (u?.pos[2] ?? g.z ?? 0) + a * z + b * c, yaw: u?.yaw || 0, rim: g.rim, edges: g.edges, open: g.ok ? g.open : 0}; })};
+ return {y: skyShieldY(s), own: new Set(s.sources.map(q => q.id)), gates: s.gates.map(g => { const u = w.units.get(g.unit), c = Math.cos(u?.yaw || 0), z = Math.sin(u?.yaw || 0), [a, b] = g.at || [0, 0];return {x: (u?.pos[0] ?? g.x ?? 0) + a * c - b * z, z: (u?.pos[2] ?? g.z ?? 0) + a * z + b * c, yaw: u?.yaw || 0, rim: g.rim, edges: g.edges, open: g.ok ? g.open : 0}; })};
 }
 // Whether p is beside a station that keeps the shield up: what it sends out starts on both sides of the shield.
 const skyShieldBeside = (w, wall, p) => { for (const id of wall.own) { const u = w.units.get(id);if (u && Math.abs(p[1] - u.pos[1]) <= (u.p.height || u.p.len * .2) * .6 + 50 && Math.hypot(p[0] - u.pos[0], p[2] - u.pos[2]) <= u.p.len * .6 + 50) return true; }return false; };
@@ -27631,7 +27634,7 @@ function skyShieldHold(w, sys, wall, us) {
  for (const u of us) {
   if (u.warp || u.docked || !alive(u) || !Array.isArray(u.pos)) { delete u.skyIn;continue; }
   if (u.moored && wall.own.has(u.moored.host)) continue;/* at the station's side it stands in the shield as the station does */
-  if (wall.own.has(u.id)) { if (!u.manual && u.pos[1] !== wall.base) { u.pos = [u.pos[0], wall.base, u.pos[2]];if (u.velocity) u.velocity[1] = 0; }continue; }
+  if (wall.own.has(u.id)) { skyShieldStand(w.skyShields[sys], u);continue; }
   const down = Math.abs(u.velocity?.[1] || 0);if (C.planetShieldHold(wall, u, (u.p.height || u.p.len * .2) / 2, Math.hypot(u.p.width || u.p.len * .4, u.p.height || u.p.len * .2) / 2 * (1 + C.GATE.margin) + C.GATE.marginM) && (down > 25 || u.skyIn)) skyShieldMark(w, sys, u.pos);
  }
  for (const s of w.squads.values()) {
@@ -29840,7 +29843,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
   const required=C.propulsionTargetAcceleration(u,v0,want,dt),need=len(required),applied=scale(required,Math.min(1,accLeft/Math.max(1e-12,need))),motion=C.integratePropulsionMotion(u,v0,applied,dt);u._accUsed=len(applied);u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);
   u.maneuver = acc0 > 0 ? clamp(Math.max(C.stowedOrderThrottle(u,need,acc0),turnNeed), 0, 1) : 0;u.turnUse=clamp(turnNeed,0,1);
  }
- {const scene = systemScene(w, sys);for (const u of us) { if (!alive(u) || u.warp || u.hyperBurst || u.towedBy) continue; if (!spaceHold(scene, u)) u.atEdge = false; }}/* 2026-12-01 the edge of the system's space */
+ {const scene = systemScene(w, sys);for (const u of us) { if (!alive(u) || u.warp || u.hyperBurst || u.towedBy) continue; if (!spaceHold(scene, u)) u.atEdge = false;ringHold(w, sys, u); }}/* 2026-12-01 the edge of the system's space */
  // Hulls that meet are pushed apart, and the impact damages both (C.hullCollide).
 
  const contacts = C.hullCollide(us.filter(u => !u.warp&&!u.hyperBurst), {skip: (a, z) => a.towedBy === z.id || z.towedBy === a.id || dockingAt(w, a, z) || dockingAt(w, z, a)/* v28 a ship entering a hangar passes its host's hull at the mouth */, fixed: u => !!u.towedBy, joins: w.joins || (w.joins = {}), time: w.time, prev: u => C.hullSweepMark(u, w.time - dt, w.time) || start.get(u.id)/* w.time is advanced at the start of the tick (tick): the mark made after the last tick is w.time − dt *//* the flown ship from where the trial last marked it (app.js spaceSweepMark) */, dt});
@@ -31346,7 +31349,22 @@ function shipLost(w, sys, u, text, ev) {
 }
 // v30 The planet of a system in its battle's frame: the battle is fought above it at the height the patrol view uses (the larger
 // of 200 km and 4% of its radius), with the frame's y axis pointing away from its centre.
-function sysPlanet(w, sys) { const sy = w.sector?.systems?.[sys], radius = sy?.planet?.radius || 6e6; return {center: [0, -(radius + Math.max(200000, radius * .04)), 0], radius}; }
+// 2026-12-28 (user「キャンペーンのクアットの基地は軌道リングに係留ポイントを作って」; docs/kuat-ring-berths-2026-12-28.md) A system whose battle plane lies at the planet's ring of shipyards: sy.berth = {hub, alt}, the stretch of the ring under it (Gfx.YARD.berth) and how high
+// the plane is over the ground (m). x is the way along the ring, y away from the planet, z across it. Everything else about the space is as in any other system.
+function sysPlanet(w, sys) { const sy = w.sector?.systems?.[sys], radius = sy?.planet?.radius || 6e6; return {center: [0, -(radius + (sy?.berth?.alt ?? Math.max(200000, radius * .04))), 0], radius}; }
+// ★ of the ring, in m from the circle its middle lies on (Gfx.yardParts has what stands there; tests/kuat-ring-berths-2026-12-28.cjs holds the two together): hub: the stretch with the terrace; deck: the terrace's floor; foot: how far the station's middle is over it; out, inn, half: the band no ship under orders goes into
+// (out: the outer side near the terrace, by its floor; far: elsewhere, where some of the piers stand higher; near: m along the ring that counts as near it).
+const RING = Object.freeze({hub: 352, deck: 100900, foot: 387, out: 101000, far: 114000, near: 60000, inn: -112000, half: 52000});
+const ringRadius = sy => Array.isArray(sy?.planet?.ring) && sy.planet.ring[0] > 1 ? sy.planet.radius * (sy.planet.ring[0] + sy.planet.ring[1]) / 2 : 0;
+// Lays the system's battle plane at the ring: its height, so that a station whose middle is at `up` stands on the terrace.
+function ringBerth(sy, up = 0) { const r = ringRadius(sy);if (!r) return false;sy.berth = {hub: RING.hub, alt: r + RING.deck + RING.foot - up - sy.planet.radius};return true; }
+// The ring is solid for the ships under orders too: one that is in its band is put out on the nearest side, and what it had of speed into it is lost. (The ship flown by hand meets the ring's own shapes: app trialYardHold.)
+function ringHold(w, sys, u) {
+ const sy = w.sector?.systems?.[sys], r = sy?.berth && ringRadius(sy);if (!r || u.manual || u.moored || !Array.isArray(u.pos)) return false;
+ const P = sysPlanet(w, sys), h = (u.p.height || u.p.len * .2) / 2, half = u.p.len / 2, y = u.pos[1] - P.center[1], x = u.pos[0], q = hyp(x, y), side = RING.half + half - Math.abs(u.pos[2]), out = r + (Math.abs(x) < RING.near && y > 0 ? RING.out : RING.far) + h - q, inn = q - (r + RING.inn - h);
+ if (side <= 0 || out <= 0 || inn <= 0) return false;const by = Math.min(side, out, inn), n = by === side ? [0, 0, Math.sign(u.pos[2]) || 1] : scale([x / q, y / q, 0], by === out ? 1 : -1);
+ u.pos = add(u.pos, scale(n, by));if (u.velocity) { const v = dot(u.velocity, n);if (v < 0) u.velocity = sub(u.velocity, scale(n, v)); }return true;
+}
 // 2026-12-01 The space of a system (docs/space-hyperspace-spec-2026-11-30.md §3; user 2026-11-30: every system, the body the battle is
 // centred on at the middle of a disc 50,000 km in radius, 20,000 km up and 20,000 km down; the orbit layers and the moons inside it
 // follow the user's table, SYSTEM_SCENES). The battle plane (y = 0) stands at the low-orbit altitude over the body, as before; the disc is
@@ -31648,7 +31666,7 @@ function fuelTick(w, sd, st, memo) {
  const sp = sd.supply, short = new Map();
  for (const u of w.units.values()) {
   if (u.side !== sd.id) continue;u.fuelling = 0;if (!alive(u) || u.sys == null || u.status === 'carried') continue;const g = C.shipFuelGauge(u);if (!g || !(g.capacityJ > 0) || !(g.reactorW > 0)) continue;
-  const ln = sp.lines.get(u.sys), on = ln && !u.warp && !u.hyperBurst && !w.battles.has(u.sys) && !(w.campaign?.base && !u.moored)/* as the rest of the supply */;
+  const ln = sp.lines.get(u.sys), on = ln && !u.warp && !u.hyperBurst && !w.battles.has(u.sys) && !(w.campaign?.stage === 'dock' && !u.moored)/* as the rest of the supply */;
   if (on && g.share < 1) {
    u.fuelling = ln.eff * (sp.harass.size ? supplyReach(sp, u.sys, memo) : 1) / SUPPLY.fuelS;
    if (u.out && !(g.leftJ > 0)) { u.fuelWait = (u.fuelWait || 0) + u.fuelling * st;if (u.fuelWait >= SUPPLY.fuelStart) { C.shipFuelTake(u, u.fuelWait);delete u.fuelWait;supplyRevive(w, u, '給油を受けて'); } }/* a dead plant starts on SUPPLY.fuelStart of a load, not on the first drops: it would stop again at once */
@@ -31656,7 +31674,7 @@ function fuelTick(w, sd, st, memo) {
   } else { delete u.fuelWait;if (u.out && !(g.leftJ > 0) && w.battles.has(u.sys)) u.fuelDryT = w.time; }
   if (u.fuelLow) { if (g.share > SUPPLY.fuelOk) delete u.fuelLow; } else if (g.share < SUPPLY.fuelLow) { u.fuelLow = true;const l = short.get(u.group) || [];l.push(u);short.set(u.group, l); }
  }
- for (const [gid, l] of short) { const u = l[0], G = w.groups.get(gid), why = u.fuelling > 0 ? '給油中' : w.battles.has(u.sys) && sp.lines.has(u.sys) ? '戦闘が終わると給油を受けます' : w.campaign?.base ? '基地に着くと給油を受けます' : '補給線が届いていません';if (G) { if (G.fuelNote?.why === why && w.time - G.fuelNote.t < SUPPLY.fuelNote) continue;G.fuelNote = {t: w.time, why}; }event(w, `${G?.name || u.name}：${l.length > 1 ? `${l.length} 隻の` : `${u.name}の`}燃料が残りわずか（${why}）`, {side: sd.id, sys: u.sys}); }
+ for (const [gid, l] of short) { const u = l[0], G = w.groups.get(gid), why = u.fuelling > 0 ? '給油中' : w.battles.has(u.sys) && sp.lines.has(u.sys) ? '戦闘が終わると給油を受けます' : w.campaign?.stage === 'dock' ? '基地に着くと給油を受けます' : '補給線が届いていません';if (G) { if (G.fuelNote?.why === why && w.time - G.fuelNote.t < SUPPLY.fuelNote) continue;G.fuelNote = {t: w.time, why}; }event(w, `${G?.name || u.name}：${l.length > 1 ? `${l.length} 隻の` : `${u.name}の`}燃料が残りわずか（${why}）`, {side: sd.id, sys: u.sys}); }
 }
 function supplyTick(w, dt) {
  if ((w.timers.sup = (w.timers.sup ?? 0) - dt) <= 0) { w.timers.sup = SUPPLY.lines; supplyLines(w); }
@@ -31665,7 +31683,7 @@ function supplyTick(w, dt) {
   supplyHarass(w, sd, st);const memo = new Map();fuelTick(w, sd, st, memo);
   const asks = [];let want = 0, need = 0, got = 0, lost = 0;
   for (const u of w.units.values()) {
-   if (u.side !== sd.id) continue;if (!alive(u) || u.sys == null || u.jump || w.campaign?.base && !u.moored/* the campaign's return: what the exercise used up is taken in at the base's berth */) { u.supplyNeed = null; continue; }
+   if (u.side !== sd.id) continue;if (!alive(u) || u.sys == null || u.jump || w.campaign?.stage === 'dock' && !u.moored/* the campaign's return: what the exercise used up is taken in at the base's berth */) { u.supplyNeed = null; continue; }
    const ln = sp.lines.get(u.sys), nd = supplyNeeds(w, u, ln);u.supplyNeed = nd;if (!nd.total) continue;need += nd.total;
    if (sp.convoy) { if (w.battles.has(u.sys) || u.convoy) continue; const pool = ln?.home ? 'store' : sp.dump.has(u.sys) ? u.sys : null; if (pool == null) continue; const take = Math.min(nd.total, Math.max(5, unitSupplyOf(u) * SUPPLY.intake) * st); asks.push({u, nd, take, pool}); want += take; continue; }
    if (!ln || w.battles.has(u.sys)) continue;
@@ -32233,12 +32251,12 @@ function checkResult(w) {
  // Ships at the yards count for half of what they will bring back.
  const rear = u => u.status === 'rear' && !u.dead, aboard = u => u.status === 'carried' && !u.dead;
  // Ships docked in a carrier are its strength still.
- const now = w.sides.map(sd => [...w.units.values()].filter(u => u.side === sd.id && !u.convoy && (fighting(u) || rear(u) || aboard(u))).reduce((n, u) => n + unitStrength(u) * (rear(u) ? .5 : 1), 0));
+ const now = w.sides.map(sd => [...w.units.values()].filter(u => u.side === sd.id && !u.convoy && u.id !== w.campaign?.base && (fighting(u) || rear(u) || aboard(u))).reduce((n, u) => n + unitStrength(u) * (rear(u) ? .5 : 1), 0));
  w.sides.forEach((sd, i) => sd.now = now[i]);
  // SBOX The victory conditions (w.victory): a side is broken below breakAt of its fighting value at the start (0.25 as
  // before; 0 = to the last ship), or with no ship left able to fight. The last side unbroken wins (any number of sides).
  // With a time limit, when it runs out the side keeping the largest share of its strength wins (a draw within 5 points).
- const V = w.victory || VICTORY_DEFAULT, broken = w.sides.map((sd, i) => now[i] < sd.initial * V.breakAt || ![...w.units.values()].some(u => u.side === sd.id && !u.convoy && (fighting(u) || rear(u))));
+ const V = w.victory || VICTORY_DEFAULT, broken = w.sides.map((sd, i) => now[i] < sd.initial * V.breakAt || ![...w.units.values()].some(u => u.side === sd.id && !u.convoy && u.id !== w.campaign?.base && (fighting(u) || rear(u))));
  if (w.siege) { siegeResult(w, broken);return; }/* 2026-12-26 */
  const standing = w.sides.filter((sd, i) => !broken[i]);let winner = null, reason = 'break';
  if (standing.length <= 1 && broken.some(Boolean)) winner = standing.length ? standing[0].id : -1;
@@ -32685,7 +32703,7 @@ const mooringWorks = (h, i) => { const b = h.p.berths?.[i], k = (h.p.modules || 
 // Where a ship on its way to a berth steers: the outer end of the way in; from behind the station, round it on a circle clear of the ships that lie there, each berth's at a height of its own.
 function mooringWay(w, h, u, m, seat) {
  const end = add(seat.at, scale(m.n, seat.out)), at = C.dockWorldToLocal(h, u.pos), R = Math.hypot(end[0], end[2]) * 1.25, a = Math.atan2(at[2], at[0]), d = angle(Math.atan2(end[2], end[0]) - a), i = h.p.berths.indexOf(m), v = [end[0] - at[0], end[2] - at[2]], L = Math.hypot(...v) || 1, k = clamp(-(at[0] * v[0] + at[2] * v[1]) / (L * L), 0, 1);
- const near = Math.hypot(at[0] + v[0] * k, at[2] + v[1] * k), up = (i - (h.p.berths.length - 1) / 2) * 600, wide = Math.hypot(at[0], at[2]);
+ const near = Math.hypot(at[0] + v[0] * k, at[2] + v[1] * k), up = h.fixed ? 250 + i * 150/* it stands on the ring: nobody goes round under it */ : (i - (h.p.berths.length - 1) / 2) * 600, wide = Math.hypot(at[0], at[2]);
  const to = Math.abs(d) > .45 && near < Math.hypot(end[0], end[2]) * .97 ? (b => [Math.cos(b) * R, end[1] + up, Math.sin(b) * R])(a + Math.sign(d) * Math.min(Math.abs(d), wide > R * 1.6 ? Math.acos(R / wide) : .6)) : [end[0], end[1] + (L > 2500 ? up : 0), end[2]];
  const q = [to[0] - at[0], to[2] - at[2]], far = Math.hypot(...q), lane = end[1] + up;let c = far > 4000 ? 4000 / far : 1;
  // Of ships that set out together, the one nearest to its berth goes first; the next stands until it is out of the way.
@@ -33230,15 +33248,15 @@ function campaignAdvance(st, stage = st.stage) { if (stage !== st.stage) return 
 // every gun silent until the exercise begins (campaignBegin). designOf(row): the design of a ship of the fleet, {key, name, p, info}.
 function campaignWorld(st, stage, designOf) {
  const O = CAMPAIGN_OPENING, P = CAMPAIGN_PATROL, M = campaignMap(), patrol = stage === 'patrol' || stage === 'capture', route = patrol ? campaignRoute(M) : null;if (route) { M.field = route[route.length - 1]; M.stop = route[route.length - 2]; }
- const own = normalizeFleet(st.fleet), foe = patrol ? normalizeFleet({ctgs: [{name: P.side, tgs: [{name: P.side, formation: 'abreast', ships: [{key: P.design, name: P.ship, customName: true, air: []}]}]}]}) : campaignOrbat(O.foe), at = stage === 'mock' || stage === 'capture' ? M.field : M.home, dock = stage === 'dock';
- if (dock) { const B = CAMPAIGN_DOCK, q = normalizeFleet({ctgs: [{name: B.name, tgs: [{name: B.name, formation: 'abreast', ships: [{key: B.design, name: B.name, customName: true, air: []}]}]}]});own.ctgs.push(...q.ctgs.map(c => ({...c, id: 'base-' + c.id, tgs: c.tgs.map(t => ({...t, id: 'base-' + t.id, ships: t.ships.map(s => ({...s, id: 'base-' + s.id}))}))}))); }
+ const own = normalizeFleet(st.fleet), foe = patrol ? normalizeFleet({ctgs: [{name: P.side, tgs: [{name: P.side, formation: 'abreast', ships: [{key: P.design, name: P.ship, customName: true, air: []}]}]}]}) : campaignOrbat(O.foe), at = stage === 'mock' || stage === 'capture' ? M.field : M.home, dock = stage === 'dock', home = stage !== 'mock';
+ if (home) { ringBerth(M.sector.systems[M.home], CAMPAIGN_DOCK.up); const B = CAMPAIGN_DOCK, q = normalizeFleet({ctgs: [{name: B.name, tgs: [{name: B.name, formation: 'abreast', ships: [{key: B.design, name: B.name, customName: true, air: []}]}]}]});own.ctgs.push(...q.ctgs.map(c => ({...c, id: 'base-' + c.id, tgs: c.tgs.map(t => ({...t, id: 'base-' + t.id, ships: t.ships.map(s => ({...s, id: 'base-' + s.id}))}))}))); }
  const sides = [own, foe].map(ob => battleOrbat(ob, null, designOf));
- sides.forEach((o, i) => { for (const c of o.ctgs) for (const t of c.tgs) t.deploy = {sys: i ? M.field : at}; });
+ sides.forEach((o, i) => { for (const c of o.ctgs) for (const t of c.tgs) t.deploy = {sys: i ? M.field : c.name === CAMPAIGN_DOCK.name ? M.home : at}; });
  const designs = new Map();for (const ob of [own, foe]) for (const c of ob.ctgs) for (const t of c.tgs) for (const sh of t.ships) { const d = designOf(sh); if (d) designs.set(d.key, {key: d.key, name: d.name, p: d.p, info: d.info}); }
  const w = createWorld({seed: O.seed, region: O.region, sector: M.sector, convoyMode: false, designs: [...designs.values()], sides: [{faction: 'republic', name: O.own.name, ai: false, start: M.home}, {faction: patrol ? 'cis' : 'republic', name: patrol ? P.side : O.foe.name, ai: false, start: M.field}], fleets: sides});
  w.campaign = {stage, home: M.home, stop: M.stop, field: M.field, ...(route ? {route, unknown: campaignFoe(w)[0].units[0]} : {})};
- if (patrol) { w.mode = 'campaign'/* one ship out of the fight is not the end of the stage (checkResult) */; for (const u of w.units.values()) if (u.side === 0) u.troops = Math.max(u.troops || 0, Math.min(P.troops, u.info?.troopCap || P.troops)); if (![...w.units.values()].some(u => u.side === 0 && u.p.trac > 0)) { const u = w.units.get(campaignOwn(w)[0].flag); u.p = {...u.p, trac: 1}; }/* a group without a refit in it: the flagship's docking beam has to do */ }
- if (dock) { const b = [...w.units.values()].find(u => u.side === 0 && u.p.berths?.length);if (b) { w.campaign.base = b.id;campaignBerth(w); } }
+ if (patrol) { w.mode = 'campaign'/* one ship out of the fight is not the end of the stage (checkResult) */; for (const u of w.units.values()) if (u.side === 0 && u.name !== CAMPAIGN_DOCK.name) u.troops = Math.max(u.troops || 0, Math.min(P.troops, u.info?.troopCap || P.troops)); if (![...w.units.values()].some(u => u.side === 0 && u.p.trac > 0)) { const u = w.units.get(campaignOwn(w)[0].flag); u.p = {...u.p, trac: 1}; }/* a group without a refit in it: the flagship's docking beam has to do */ }
+ if (home && campaignHome(w)) { if (dock) campaignBerth(w);else if (stage === 'patrol') campaignMoor(w);else if (at === M.home) campaignPlace(w, campaignOwn(w)[0], [0, 0, -CAMPAIGN_DOCK.off], 0); }
  if (patrol) campaignWorn(campaignUnknown(w));
  if (stage === 'mock') campaignStand(w);else campaignAway(w);
  for (const u of w.units.values()) u.order = {...u.order, fire: false};
@@ -33276,14 +33294,31 @@ function campaignBegin(w) {
  w.sides[1].ai = true;event(w, `${w.sides[0].name}と${w.sides[1].name}の模擬戦を開始`, {sys: at});return true;
 }
 // ---------- the return to the base (PLAN-021) ----------
-// ★ ours: the base (the station a great ship can lie at: docs/golan-gate-2026-12-27.md), how far before it the group comes to a stop (stand, m) and what the exercise has used up (rounds: the share of the missiles left).
-const CAMPAIGN_DOCK = Object.freeze({design: 'golan_m3185', name: 'クワット軌道基地', stand: 7000, rounds: .4});
+// 2026-12-28 (user「キャンペーンのクアットの基地は軌道リングに係留ポイントを作って」; docs/kuat-ring-berths-2026-12-28.md) The group's home is a place at Kuat's ring of shipyards: the station of eight berths that stands on the terrace of one of the ring's hubs (RING). It is there in every stage that begins or ends at home.
+// ★ ours: the station's middle over the battle's plane (up, m), how far before the berths the group comes to a stop as it returns (stand, m from the station's middle), where it lies off at the start of the campaign (off, m, along the ring), and what the exercise has used up (rounds: the share of the missiles left).
+const CAMPAIGN_DOCK = Object.freeze({design: 'kuat_ring_berths', name: 'クワット造船リング', up: 60, stand: 7000, off: 5200, rounds: .4});
 const campaignBase = w => w.campaign?.base ? w.units.get(w.campaign.base) : null;
-// The base before the group's bows, one of its berths toward them; the ships' tubes part empty.
+// A group moved as it stands: its flagship to `to`, its bows to `yaw`.
+function campaignPlace(w, g, to, yaw) {
+ const a = w.units.get(g.flag), t = yaw - a.yaw, c = Math.cos(t), s = Math.sin(t), o = a.pos.slice();
+ for (const id of g.units) { const u = w.units.get(id);if (!u || !Array.isArray(u.pos)) continue;const d = sub(u.pos, o);u.pos = add(to, [d[0] * c - d[2] * s, d[1], d[0] * s + d[2] * c]);u.yaw = angle(u.yaw + t);u.velocity = [0, 0, 0]; }
+}
+// The base on its terrace, its spine along the ring; it neither moves nor counts in the exercise.
+function campaignHome(w) {
+ const b = [...w.units.values()].find(u => u.side === 0 && u.p.berths?.length && u.name === CAMPAIGN_DOCK.name);if (!b) return null;
+ w.campaign.base = b.id;b.fixed = true;b.pos = [0, CAMPAIGN_DOCK.up, 0];b.yaw = 0;b.velocity = [0, 0, 0];w.sides[0].initial -= unitStrength(b);return b;
+}
+// The group before the base, bows to it, on the sunlit side of the ring; the ships' tubes part empty.
 function campaignBerth(w) {
- const b = campaignBase(w), g = campaignOwn(w)[0], a = g && w.units.get(g.flag);if (!b || !a) return;const c = Math.cos(a.yaw), s = Math.sin(a.yaw), n = b.p.berths[0].n, d = CAMPAIGN_DOCK.stand + b.p.len / 2;
- b.pos = add(a.pos, [c * d, 0, s * d]);b.yaw = angle(a.yaw + Math.PI - Math.atan2(n[2], n[0]));b.velocity = [0, 0, 0];
+ const g = campaignOwn(w)[0];if (!campaignBase(w) || !g) return;campaignPlace(w, g, [0, 0, -CAMPAIGN_DOCK.stand], Math.PI / 2);
  for (const id of g.units) { const u = w.units.get(id);u.spare = 0/* the spare rounds went first */;(u.p.modules || []).forEach((m, i) => { if (m.k === 'launcher' && u.ammo?.[i] > 0) u.ammo[i] = Math.floor((m.stock || 0) * CAMPAIGN_DOCK.rounds); }); }
+}
+// The group at its berths, as it lies between two missions: an order to jump lets it go (orderJump). A ship that finds no berth lies off.
+function campaignMoor(w) {
+ const b = campaignBase(w), g = campaignOwn(w)[0];if (!b || !g) return 0;campaignPlace(w, g, [0, 0, -CAMPAIGN_DOCK.stand], Math.PI / 2);let n = 0;
+ for (const id of g.units) { const u = w.units.get(id), m = mooringFor(w, b, u);if (!m) continue;const f = C.bodyToWorld(b, m.seat.f);
+  u.pos = C.dockLocalToWorld(b, m.seat.at);u.yaw = Math.atan2(f[2], f[0]);u.velocity = [0, 0, 0];u.order = {...u.order, type: 'dock', target: b.id, berth: m.i, held: true, dockSince: w.time};u.moored = {host: b.id, i: m.i, phase: 'held'};n++; }
+ return n;
 }
 const campaignSupplied = (w, u) => u?.moored?.phase === 'held' && C.dockNeed(u) <= C.DOCK.full;
 // ---------- a new ship: the request, the assessment and the order (PLAN-024) ----------
@@ -33386,11 +33421,11 @@ function campaignRootMark(s) {
 function campaignRootChange(mark, s) { const now = campaignRootMark(s), out = [];for (const k of new Set([...Object.keys(mark), ...Object.keys(now)])) if (mark[k] !== now[k]) out.push(k === 'hull' ? 'hull' : !(k in now) ? 'gone' : !(k in mark) ? 'new' : 'part');return out; }
 // What the exercise came to, for the save and the result page.
 function campaignRecord(w) {
- const side = i => { const us = [...w.units.values()].filter(u => u.side === i), sq = [...w.squads.values()].filter(s => s.side === i); return {ships: us.length, judged: us.filter(u => u.judged || u.dead || u.out).length, craft: Math.round(sq.reduce((n, s) => n + s.n0, 0)), left: Math.round(sq.reduce((n, s) => n + s.n, 0)), kills: Math.round(sq.reduce((n, s) => n + (s.kills || 0), 0) + us.reduce((n, u) => n + (u.craftKills || 0), 0))}; };
+ const side = i => { const us = [...w.units.values()].filter(u => u.side === i && u.id !== w.campaign?.base), sq = [...w.squads.values()].filter(s => s.side === i); return {ships: us.length, judged: us.filter(u => u.judged || u.dead || u.out).length, craft: Math.round(sq.reduce((n, s) => n + s.n0, 0)), left: Math.round(sq.reduce((n, s) => n + s.n, 0)), kills: Math.round(sq.reduce((n, s) => n + (s.kills || 0), 0) + us.reduce((n, u) => n + (u.craftKills || 0), 0))}; };
  return {winner: w.result ? w.result.winner : null, reason: w.result?.reason || null, time: Math.max(0, (w.result?.time ?? w.time) - (w.exercise?.t0 || 0)), sides: [side(0), side(1)]};
 }
 
-return {CHALLENGE_FORMAT, CHALLENGE_VERSION, CHALLENGE_MAX, challengeOf, challengeHead, challengeDesigns, challengeIn, guestGround, tracMoves, huntTarget, dutyPosts, exampleCraftKeys, setVehicleDuty, rolesOf, DUTY, setCraftDuty, shipConduct, withDoctrine, shipDuty, servesCapital, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, CAMPAIGN_STAGE_INFO, CAMPAIGN_OPENING, campaignMap, campaignNew, normalizeCampaign, campaignAdvance, campaignWorld, campaignReported, campaignStand, campaignCharge, campaignBegin, campaignRecord, CAMPAIGN_BUILD, campaignOdds, campaignAssess, campaignBreaks, CAMPAIGN_DOCK, campaignBase, campaignSupplied, campaignOrderBuild, campaignDeliver, CAMPAIGN_PATROL, campaignRoute, campaignUnknown, campaignMeet, campaignHail, campaignAnswer, campaignWatch, CAMPAIGN_REFIT, campaignShips, campaignRefitPrice, campaignSendRefit, campaignJoin, campaignYardDone, campaignYardReturn, campaignRootMark, campaignRootChange, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
+return {CHALLENGE_FORMAT, CHALLENGE_VERSION, CHALLENGE_MAX, challengeOf, challengeHead, challengeDesigns, challengeIn, guestGround, tracMoves, huntTarget, dutyPosts, exampleCraftKeys, setVehicleDuty, rolesOf, DUTY, setCraftDuty, shipConduct, withDoctrine, shipDuty, servesCapital, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, CAMPAIGN_STAGE_INFO, CAMPAIGN_OPENING, campaignMap, campaignNew, normalizeCampaign, campaignAdvance, campaignWorld, campaignReported, campaignStand, campaignCharge, campaignBegin, campaignRecord, CAMPAIGN_BUILD, campaignOdds, campaignAssess, campaignBreaks, CAMPAIGN_DOCK, campaignBase, campaignSupplied, campaignMoor, RING, ringRadius, ringBerth, ringHold, campaignOrderBuild, campaignDeliver, CAMPAIGN_PATROL, campaignRoute, campaignUnknown, campaignMeet, campaignHail, campaignAnswer, campaignWatch, CAMPAIGN_REFIT, campaignShips, campaignRefitPrice, campaignSendRefit, campaignJoin, campaignYardDone, campaignYardReturn, campaignRootMark, campaignRootChange, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
   rocksOf, rockCover, rockSystems, rockClear, rockCollide, rockSteer, craftSteer,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, isGateStation, gateGroups, gateRole, skyShieldInit, skyShieldGround, skyShieldLose, skyShieldTick, skyShieldPasses, skyShieldGate, skyShieldWall, skyShieldHold, skyShieldInfo, skyShieldY, orderGate, mooringFor, mooringTaken, mooringStep, mooringTick, depotStart, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
  detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, LANE_WAY, systemLanes, systemLane, lanePoint, lanePath, laneOff, pathEnters, wellWanted, wellAimOf, jumpOffLane, wellStation, wellCastLane, departureWell, departureWellWarning, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,

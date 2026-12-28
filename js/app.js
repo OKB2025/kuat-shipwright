@@ -11987,14 +11987,14 @@ function trialYardHold(dt){
 // The shell in the trial's frame (about the planet's centre): {r, gates: [{at, a, b, rim, d, open}], k: how much of it is left, own: the flown ship is its station}, or null. In a battle of the menu it is the battle's (R.skyShieldWall);
 // the trial of a design that projects one puts it up where the design stands.
 function trialSky(){
- const t=trial.rts?trial.rts.w?.time:trial.t;/* a battle of the menu goes by its own clock */if(trial.skyAt===t&&trial.skyNow!==undefined)return trial.skyNow;trial.skyAt=t;return trial.skyNow=trialSkyFind();
+ const t=trial.rts?trial.rts.w?.time:trial.t;/* a battle of the menu goes by its own clock */const of=trial.rts?trial.battle:trial.P;/* another battle, or the station of a trial moved: found anew */if(trial.skyAt===t&&trial.skyOf===of&&trial.skyNow!==undefined)return trial.skyNow;trial.skyAt=t;trial.skyOf=of;return trial.skyNow=trialSkyFind();
 }
 function trialSkyFind(){
  const s=trialSys();if(s.noBody||trial.ground||trial.planetGone===s.key||trial.jump&&trial.jump.phase!=='spool')return null;
  if(trial.rts){const {w,sys}=trial.rts,B=trial.battle,S=w?.skyShields?.[sys];if(!S||!B)return null;const W=R.skyShieldWall(w,sys),k=W?1:C.clamp(1-(w.time-S.down.t)/2.5,0,1),y=R.skyShieldY(S);if(!(k>0))return null;
   const at=(x,z)=>tv.add(B.O,trialApply(B.E,[x,y,z]));return {own:S.sources.some(q=>q.id===trial.rts.uid),up:trialApply(B.E,[0,1,0])/* the battle's shield is level (R.skyShieldWall) */,r:tv.len(at(0,0)),o:at(0,0),a:trialApply(B.E,[1,0,0]),b:trialApply(B.E,[0,0,1]),k,gates:(W?.gates||[]).map((g,i)=>({at:at(g.x,g.z),a:trialApply(B.E,[Math.cos(g.yaw),0,Math.sin(g.yaw)]),b:trialApply(B.E,[-Math.sin(g.yaw),0,Math.cos(g.yaw)]),rim:g.rim,edges:g.edges,d:S.gates[i].d,open:g.open})),hits:(S.hits||[]).filter(h=>w.time-h.t<2.5).map(h=>({at:at(h.x,h.z),age:Math.max(0,w.time-h.t)}))};}
  const g=trial.p?.skyGate;if(!g?.cover||g.why?.includes('power')||!trial.p.cls?.station||trial.p.cls.ground||trial.battle&&!trial.sky&&!trial.battle.plan?.sandbox)return null;if(!trial.sky)trial.sky=C.planetShieldNew({side:0,sources:[{id:'me',kind:'station',name:trial.p.name}],gates:g.gate&&g.post&&C.gateFaces(g.gate)?[{unit:'me',d:g.gate.d,rim:[...g.gate.rim],edges:g.gate.edges,open:1,want:'open'}]:[]});
- const a=trialCol(trial.R,0),b=trialCol(trial.R,2),at=g.gate&&g.gate.dish==null?tv.add(trial.P,trialApply(trial.R,g.gate.at)):trial.P;return {r:tv.len(at),o:at,a,b,k:1,own:true,gates:trial.sky.gates.map(q=>({at,a,b,rim:q.rim,edges:q.edges,d:q.d,open:q.open})),hits:(trial.skyHits||[]).filter(h=>trial.t-h.t<2.5&&trial.t>=h.t).map(h=>({at:h.p,age:trial.t-h.t}))};
+ const a=trialCol(trial.R,0),b=trialCol(trial.R,2),at=g.gate?tv.add(trial.P,trialApply(trial.R,g.gate.at)):trial.P;return {r:tv.len(at),o:at,a,b,k:1,own:true,gates:trial.sky.gates.map(q=>({at,a,b,rim:q.rim,edges:q.edges,d:q.d,open:q.open})),hits:(trial.skyHits||[]).filter(h=>trial.t-h.t<2.5&&trial.t>=h.t).map(h=>({at:h.p,age:trial.t-h.t}))};
 }
 // Whether a point on the shell is in an open mouth, clear of its rim by r.
 function trialSkyMouth(Q,p,r=0){return C.planetShieldMouth({gates:Q.gates.map(g=>{const v=tv.sub(p,g.at);return {x:-tv.dot(v,g.a),z:-tv.dot(v,g.b),yaw:0,rim:g.rim,edges:g.edges,open:g.open};})},0,0,r);}
@@ -19352,6 +19352,11 @@ async function voyPilot(id) {
 function voyPilotBusy(on, text) { const el = $('#voyBusy'); if (!el) return; el.hidden = !on; if (on) el.querySelector('span').innerHTML = text || '準備中…'; }
 // The flight's world is laid on the system's planet as the strategic side has it (Rts.sysPlanet), so a ship is where it was left: before 2026-12-25 each view began 240 km over the planet, whatever height the ship had, and a ship
 // flown down to the ground twice stood hundreds of kilometres inside it. → the frame's origin. Without a planet it is laid on the ship. A ship a save has inside the planet is put on it.
+// 2026-12-28 The frame of the battle's axes in the flight's world: as the view lies, or, at the planet's ring of shipyards (R.ringBerth), x along the ring and y away from the planet at the stretch that carries the moorings.
+function voyFrame(f, up) {
+ const at = trial.rts?.w.sector?.systems?.[trial.rts.sys]?.berth, s = trialSys(), yard = at ? trialYardR(s) : 0;if (!(yard > 0) || typeof Gfx.yardOf !== 'function') return trialFrame(f, up);
+ const F = Gfx.yardFrame(Gfx.yardOf({radius: s.planet.radius, axis: s.planet.axis, yard}), at.hub);return trialFrame(F[0], F[2]);
+}
 function voyAnchor(E, u) {
  if (trialSys().noBody) return tv.sub(trial.P, trialApply(E, u.pos));const {center, radius} = R.sysPlanet(trial.rts.w, trial.rts.sys);
  for (const x of trial.rts.w.units.values()) { if (x.sys !== trial.rts.sys || !Array.isArray(x.pos)) continue;const d = tv.sub(x.pos, center), l = tv.len(d);if (l < radius) x.pos = tv.add(center, l > 1 ? d : [0, 1, 0], (radius + (x.p?.len || 0) * .5) / (l > 1 ? l : 1)); }
@@ -19366,7 +19371,7 @@ function voyPilotInit() {
  const {w, sys, uid} = trial.rts, me = w.units.get(uid);me.manual = true;me.order = {...me.order, power: trial.powerMode};trial.volley = C.volleyMode(me);
  // The battle's frame (x east, y up, z south) is laid into the flight's world so
  // the ship keeps its position and heading: forward = its bearing in the battle.
- const up = tv.norm(trial.P), f0 = trialCol(trial.R, 0), E = trialFrame(f0, up), fw = trialApply(E, [Math.cos(me.yaw), 0, Math.sin(me.yaw)]);
+ const up = tv.norm(trial.P), f0 = trialCol(trial.R, 0), E = voyFrame(f0, up), fw = trialApply(E, [Math.cos(me.yaw), 0, Math.sin(me.yaw)]);
  const O = voyAnchor(E, me);trial.P = tv.add(O, trialApply(E, me.pos));trial.R = trialFrame(voyLevel(fw, trial.P, trialCol(E, 1)), tv.norm(trial.P));
  trial.V = trialApply(E, me.velocity || [0, 0, 0]);trial.vf = tv.dot(trial.V, trialCol(trial.R, 0));
  const B = {rts: true, O, E, acc: 0, extra: new Map(), seen: w.battles.get(sys)?.log.at(-1)?.n || 0, result: null, orderT: 0, me, plan: null, ticker: [], kills: 0, disabled: 0, cined: true, hadBattle: w.battles.has(sys), arrive: new Map(), ghosts: [],
@@ -20042,7 +20047,7 @@ function voyWorldLook(sy) {
 }
 function voySpectateInit(snap = true) {
  const {w, sys, uid} = trial.rts, f = w.units.get(uid) && w.units.get(uid).sys === sys ? w.units.get(uid) : R.systemUnits(w, sys).find(R.alive);
- const up = tv.norm(trial.P), E = trialFrame(trialCol(trial.R, 0), up), O = voyAnchor(E, f);
+ const up = tv.norm(trial.P), E = voyFrame(trialCol(trial.R, 0), up), O = voyAnchor(E, f);
  const B = {rts: true, spectate: true, hadBattle: w.battles.has(sys), O, E, acc: 0, extra: new Map(), seen: w.battles.get(sys)?.log.at(-1)?.n || 0, result: null, me: null, follow: f.id, ticker: [], kills: 0, disabled: 0, cined: true, modIndex: new Map(), arrive: new Map(), ghosts: [], b: {get units() { return R.systemUnits(w, sys); }, get time() { return w.time; }, get ionBolts() { return (w.ionBolts || []).filter(b => b.sys === sys); }}};
  // Ships still coming out of hyperspace as the view opens arrive as seen from outside.
  for (const u of R.systemUnits(w, sys)) if (u.warp && u.warp.t >= 0) B.arrive.set(u.id, {t: Math.min(.9, u.warp.t), run: u.warp.run || 0});
@@ -21517,9 +21522,9 @@ async function campOpen(slot, st, stage) {
  if (camp.busy || !CAMP_STAGES[stage]) return;const run = camp.runs = (camp.runs || 0) + 1;camp.busy = true;/* until the stage is on: from then on it may be left or begun again */
  try {
   hideTitle();voyEnsureExamples();if (stage === 'patrol' && st.stage === stage) { const back = R.campaignYardReturn(st); if (back.length) toast(`工廠から ${esc(back.join('、'))} が戻りました`); }
-  await campPrepare(st);const patrol = stage === 'patrol' || stage === 'capture', need = [...new Set(st.fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.map(sh => sh.key || sh.src).filter(k => !k.startsWith('save:')).map(k => k.split('#')[0]))).concat(R.CAMPAIGN_OPENING.design, patrol ? R.CAMPAIGN_PATROL.design : stage === 'dock' ? R.CAMPAIGN_DOCK.design : []))];
+  await campPrepare(st);const patrol = stage === 'patrol' || stage === 'capture', home = stage !== 'mock'/* the base is there wherever the stage begins or ends at home */, need = [...new Set(st.fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.map(sh => sh.key || sh.src).filter(k => !k.startsWith('save:')).map(k => k.split('#')[0]))).concat(R.CAMPAIGN_OPENING.design, patrol ? R.CAMPAIGN_PATROL.design : [], home ? R.CAMPAIGN_DOCK.design : []))];
   if (need.some(k => !voyDesign(k))) { toast('作例の艦を準備できません'); campTitle(); return; }
-  if (stage === 'dock') await campLite(R.CAMPAIGN_DOCK.design);
+  if (home) await campLite(R.CAMPAIGN_DOCK.design);
   if (voyProfilesStale(need) && !await voyRequireProfiles(need)) { campTitle(); return; }
   Object.assign(camp, {on: true, slot, st, stage, fly: null, talk: null, ready: false, note: '', record: null, field: false});
   if (st.stage === stage) campSave(slot, st);

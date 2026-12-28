@@ -1746,7 +1746,7 @@ function cityMesh(kind, fine, pick) {
 // Nothing is stored: the ring is cut into stretches of about 109 km, and what stands in a stretch follows from its number; what stands on a face of it, from the face's and the square's. What is drawn is what a hull or a round meets.
 // In a stretch's own frame x runs along the ring, y along the planet's axis, z outward; its middle lies on the circle of radius r0.
 // rail: the two great beams (z); fit, fine: the squares (m) on which fittings stand; reach, close: how far off they are drawn; near: stretches to each side that are models in the ships' own picture, the rest is drawn behind them; from: nearer than this (m) to the ring there are such.
-const YARD = Object.freeze({long: 109000, wide: 114000, high: 52000, rail: [-68000, 60000], fit: 2048, fine: 512, reach: 26000, close: 5000, near: 3, from: 4.2e5, far: 7.5e5, tall: 1600/* no fitting is higher */, over: 13000/* no body stands farther out over the end of its stretch */});
+const YARD = Object.freeze({long: 109000, wide: 114000, high: 52000, rail: [-68000, 60000], fit: 2048, fine: 512, reach: 26000, close: 5000, near: 3, from: 4.2e5, far: 7.5e5, tall: 1600/* no fitting is higher */, over: 13000/* no body stands farther out over the end of its stretch */, berth: 352/* the hub whose outer tower carries the terrace that the moorings stand on (2026-12-28; Rts.RING, docs/kuat-ring-berths-2026-12-28.md), where the ring has so many stretches */});
 // The shapes: planes n·p ≤ d of a body in the cube −1 … 1, its own way up +y. 0 box, 1 blunt pyramid, 2 ramp, 3 drum, 4 a hull on the stocks.
 const YARD_TOP = .62, YARD_SHAPES = (() => { const box = [[1, 0, 0, 1], [-1, 0, 0, 1], [0, 1, 0, 1], [0, -1, 0, 1], [0, 0, 1, 1], [0, 0, -1, 1]], s = (1 - YARD_TOP) / 2, m = 1 - s;
   return [box, [[1, s, 0, m], [-1, s, 0, m], [0, 1, 0, 1], [0, -1, 0, 1], [0, s, 1, m], [0, s, -1, m]], [[1, 0, 0, 1], [-1, 0, 0, 1], [0, 1, 0, 1], [0, -1, 0, 1], [0, 0, -1, 1], [0, .5, 1, .5]],
@@ -1791,6 +1791,8 @@ function yardParts(Y, i) {
   // Masts toward the planet, some with a dish.
   for (let k = 0; k < 3; k++) if (r() < .5) { const h = 5000 + 8000 * r(), t = 420 + 500 * r(), x = (r() - .5) * 1.8 * L; put(x, (r() - .5) * 3000, zi - 8500 - h, t, t, h, {s: 3, d: 3, big: h > 9000}); if (r() < .5) put(x, 0, zi - 8500 - 2 * h, t * 4.5, t * 4.5, t * .8, {s: 1, d: 2}); }
   if (hub) { put(0, 8200, mid + 2000, 27000, 8800, 47000, {...B, s: 1}); put(0, -8200, mid + 2000, 27000, 8800, 47000, {...B, s: 1, d: 1}); put(0, 22000, mid, 12000, 5600, 21000, {...B, s: 1}); put(0, -21000, mid, 10000, 4600, 17000, {...B, s: 1, d: 1}); for (const [x, z, h] of [[0, mid, 11500], [-7000, mid + 14000, 7000], [6000, mid - 13000, 8000]]) put(x, 26000 + h, z, 1300, h, 1300, {...B, s: 3}); put(0, 0, zo + 24000, 15000, 7000, 16000, {...B, s: 1, d: 2}); }
+  // The terrace of the moorings: two smooth steps on the tower's flat top, clear of its fittings, blue lights along the edge.
+  if (i === YARD.berth) { put(0, 0, zo + 40000, 4150, 4150, 420, {...B, s: 3, d: 2}); put(0, 0, zo + 40000, 3500, 3500, 900, {...B, s: 3, d: 2}); for (let k = 0; k < 10; k++) { const a = (k + .5) * Math.PI / 5, c = Math.cos(a), n = Math.sin(a); put(c * 3780, n * 3780, zo + 40425, 90, 90, 30, {m: 1}); } }
   return Y.parts[i] = out;
 }
 // The faces that carry fittings: [way, half along a, half along b, height of the face over the middle]; a and b: which of x, y, z they run along.
