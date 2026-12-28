@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [fmLand, fmPort, fmSe, fmDesk, fmEn]
+        group: [fmPort, fmLand, fmSe]
     steps:
       - uses: actions/checkout@v7
         with:
