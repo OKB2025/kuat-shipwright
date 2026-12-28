@@ -6533,7 +6533,7 @@ const shpFlip=P=>P.map(q=>[q[0],q[1],-q[2]]);
 function shpMake(tool,v,m=shpModel(),live=false){
  const smooth=!!m.S,seen=m;if(tool==='soft')return shpSoftMake(v,m,live);if(smooth)m={...m,V:m.C};/* the cage is what is worked on; what the finger measures is the surface */
  const p={...m.q,round:false},sym=shpSym(p),bad=error=>({error}),out=(mesh,sel,moved=[])=>({q:{...p,round:smooth,mesh:smooth?{v:mesh.v,f:mesh.f,sharp:shpSharp(m.q.mesh,mesh)}:mesh},sel,moved:smooth?[]:moved}),rough=live&&m.f.length>700;
- if(tool==='round')return smooth?{q:{...p,mesh:{v:m.q.mesh.v,f:m.q.mesh.f}},sel:['all',[]],moved:[]}:m.f.reduce((n,t)=>n+t.length,0)>512?bad('面が多い形は、これ以上丸められません'):{q:{...p,round:true,mesh:{v:p.mesh.v,f:p.mesh.f}},sel:['all',[]],moved:[]};
+ if(tool==='round')return smooth?{q:{...p,mesh:{v:m.q.mesh.v,f:m.q.mesh.f}},sel:['all',[]],moved:[]}:m.f.reduce((n,t)=>n+t.length,0)>512?bad('面が多い形は、これ以上丸められません'):{q:{...p,round:true,mesh:C.roundFull(p.mesh)},sel:['all',[]],moved:[]};
  if(tool==='sharp'){const l=m.q.mesh.sharp||[],on=e=>l.some(x=>x.includes(e[0])&&x.includes(e[1])),all=shp.edges.every(on),pick=shp.edges.flatMap(e=>{const o=sym?C.meshMirrorVerts(p.mesh,e):null;return o?[e,o]:[e];}),rest=l.filter(x=>!pick.some(e=>x.includes(e[0])&&x.includes(e[1])));return {q:{...p,round:true,mesh:{v:p.mesh.v,f:p.mesh.f,sharp:all?rest:[...rest,...pick]}},sel:['edge',shp.edges],moved:[]};}
  if(smooth&&v){// the surface gives way less than its cage: the cage goes further, so that the surface keeps up with the finger
   const ids=[...new Set(shp.ids)],n=tool==='move'?shpTurnIn(p,[0,1,2].map(k=>+(k===shp.axis))):tool==='puff'?C.norm(shp.faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])):null;
@@ -6556,7 +6556,9 @@ function shpMake(tool,v,m=shpModel(),live=false){
   if(tool==='bev')return C.meshBevelEdge(m.q,...ids,at);const f=shpFaceAt(m,ids);if(f<0)return bad('面がありません');if(tool==='inset')return C.meshInsetFace(m.q,f,at);const r=C.meshExtrudeFace(m.q,f,at);return r.error?r:{mesh:r.mesh,face:m.f.length-1};};
  if(tool==='cut'){const x=C.add(P[0],C.mul(C.sub(P[1],P[0]),v)),r=C.meshLoopCut(p,...shp.edges[0],v);if(r.error)return bad(r.error);let m2=shpRead({...p,mesh:r.mesh}),done=r.mesh;const y=[x[0],x[1],-x[2]],loop=r.verts.map(i=>m2.V[i]);
   if(sym&&Math.abs(x[2])>1e-6&&!loop.some(q=>C.len(C.sub(q,y))<1e-5)){const e=m2.E.find(e=>{const a=m2.V[e.a],b=m2.V[e.b],l=C.len(C.sub(b,a)),t=C.dot(C.sub(y,a),C.sub(b,a))/(l*l);return t>1e-4&&t<1-1e-4&&C.len(C.sub(C.add(a,C.mul(C.sub(b,a),t)),y))<1e-4*Math.max(1,l);});if(e){const a=m2.V[e.a],b=m2.V[e.b],s=C.meshLoopCut(m2.q,e.a,e.b,C.dot(C.sub(y,a),C.sub(b,a))/C.dot(C.sub(b,a),C.sub(b,a)));if(!s.error){done=s.mesh;m2=shpRead({...p,mesh:done});}}}
-  const at=shpSame(m2,loop),ring=m2.E.filter(e=>at.includes(e.a)&&at.includes(e.b)).map(e=>[e.a,e.b]);return out(done,ring.length?['edge',ring]:['all',[]]);}
+  const at=shpSame(m2,loop),ring=m2.E.filter(e=>at.includes(e.a)&&at.includes(e.b)).map(e=>[e.a,e.b]);const o=out(done,ring.length?['edge',ring]:['all',[]]);
+  if(smooth)o.q.mesh=C.roundHold(p,o.q.mesh,m.q.mesh);// the round shape stays as it was; only something to take hold of is added
+  return o;}
  let r=one(m,P);if(r.error)return bad(r.error);let m2=shpRead({...p,mesh:r.mesh}),F=m2.f[r.face].map(i=>m2.V[i]);if(twice){r=one(m2,Q);if(r.error)return bad(r.error);m2=shpRead({...p,mesh:r.mesh});}
  const f=shpFaceAt(m2,shpSame(m2,F));return out(r.mesh,f<0?['all',[]]:['face',[f]],tool==='ext'?faceMoved([fi],C.mul(m.N[fi],v)):[]);
 }
