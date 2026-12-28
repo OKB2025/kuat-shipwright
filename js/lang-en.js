@@ -7908,6 +7908,7 @@ root.KS_EN={
   "格納庫の空きか配置が足りず {0} 隻が未搭載。": "{0} ships could not embark because of insufficient space or unsuitable hangar layout.",
   "{0} 隻は、通れる大きさのハッチ（開口 {1} 以上）につながる区画に入らないため発進できません。": "{0} ships cannot launch because they are not in a compartment linked to a large enough hatch (opening at least {1}).",
   "外形 {0}{1} · 1機 サイズ {2} · 搭載 {3} / {4} 機{5}": "Dimensions {0}{1} · Size per Craft {2} · Embarked {3} / {4} Craft{5}",
+  "翼を畳んだ外形 {0}{1} · 1機 サイズ {2} · 搭載 {3} / {4} 機{5}": "Dimensions with the wings folded {0}{1} · Size per Craft {2} · Embarked {3} / {4} Craft{5}",
   "· 発艦可能 {0} 機": "· {0} Craft Can Launch",
   "輸送機：1機で兵員 {0} 名{1}を降ろします。": "Transport: each craft lands {0} troops{1}.",
   "、車両 {0} サイズ（{1} まで）": " and {0} vehicle size units (up to {1})",
