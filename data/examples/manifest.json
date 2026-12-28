@@ -1607,6 +1607,91 @@
     "craft": false
    }
   },
+  "kuat_harbor_control": {
+   "combat": {
+    "sha256": "4cec5a08211f99396b9dffa856b9b64decc8a31b903f0d6d3e5c30685dd18963"
+   },
+   "design": {
+    "sha256": "8d17f0530f37d2fa9a3a0088f0e03a4634c3fcca2c87dfd4f3717b2e0ece6aeb",
+    "jsonSha256": "2782593d4371a99e2b9ffa6792279ef149f4d598fe4ace21938a2d2f544d6bb8",
+    "blueprintSha256": "bc06f6a17c94b8e0e0f160a6743f794fc885ab50d4c8ccceb84b4d6a9e083209"
+   },
+   "listing": {
+    "name": "クワット軍港・管制塔と動力部",
+    "faction": "empire",
+    "len": 1136.622,
+    "cls": "宇宙港・宇宙ステーション",
+    "craft": false
+   }
+  },
+  "kuat_harbor_tier_l": {
+   "combat": {
+    "sha256": "c23c38e2a2ce5441c9d38af94d1626a021646e5a4ebc7ffdd9e9cc6bb25a1466"
+   },
+   "design": {
+    "sha256": "e9fedede25217ea2ae20a7a30284f4b8f286311cc4c968373ec90c1c7c811241",
+    "jsonSha256": "47452e2bd285971eb118eef723c4f8eb16cd32d54f99137e1777a0d430eab174",
+    "blueprintSha256": "4f1fb1cd18b59017fc693dbaca9b74bfb5735e74cddb13a6f734524b590f0f7d"
+   },
+   "listing": {
+    "name": "クワット軍港・係留リング（大型艦）",
+    "faction": "empire",
+    "len": 6156.785,
+    "cls": "宇宙港・宇宙ステーション",
+    "craft": false
+   }
+  },
+  "kuat_harbor_tier_m": {
+   "combat": {
+    "sha256": "4738abf1942767df6e5761d338e67fd595c2284f0d25aae8db25a4e39f2833e5"
+   },
+   "design": {
+    "sha256": "39dca3ca13be243bc33194a5b5d6aa106a96979fafbab2748fe6269c9fed4882",
+    "jsonSha256": "15d58cc5068570be73c82fd1125fd5871b28b356abba1fdf459d0b591838c0ff",
+    "blueprintSha256": "b2b906dcb5f614ce52c8206ccdf7b1e36201eeca98576127a64ae4add869775c"
+   },
+   "listing": {
+    "name": "クワット軍港・係留リング（中型艦）",
+    "faction": "empire",
+    "len": 5368.939,
+    "cls": "宇宙港・宇宙ステーション",
+    "craft": false
+   }
+  },
+  "kuat_harbor_tier_xl": {
+   "combat": {
+    "sha256": "ea927d30491ac7d1be445570cfd311bd2e397fd587dbd2264d89dbddf8e5d6a7"
+   },
+   "design": {
+    "sha256": "977e7b1e05483d7167511bd7fbecc3820ebd76d30413ca4f98605f4e5491413d",
+    "jsonSha256": "abc6c4ab44ac43911ae444feac69bab6586ea1728142eaa54993f576f3f5530e",
+    "blueprintSha256": "f9843d8e82c177d350b3e455fb723a3b4e87311b1dbf6d6da0562f3697ce17cf"
+   },
+   "listing": {
+    "name": "クワット軍港・係留リング（最大級）",
+    "faction": "empire",
+    "len": 6742.142,
+    "cls": "宇宙港・宇宙ステーション",
+    "craft": false
+   }
+  },
+  "kuat_ring_gate": {
+   "combat": {
+    "sha256": "4e44d6840a9edb0c4f05d6c2ca46ed8abc4cfa1b673dfd0dcc9ca13dd20246a5"
+   },
+   "design": {
+    "sha256": "81e63a8959d8f03b1dab5f8212608199bc3117326c1b4b94b2a4a1a64b7fd48c",
+    "jsonSha256": "d16446e82937fb7f3242c3c86cd16f97360184d0c62cf40fc20fa43a4068bda0",
+    "blueprintSha256": "d9da89c88ae830adddb4a1f88263e64916fdb5bc0198275d49bbf1c3b271e08d"
+   },
+   "listing": {
+    "name": "造船リングのシールドゲート",
+    "faction": "empire",
+    "len": 5203,
+    "cls": "宇宙港・宇宙ステーション",
+    "craft": false
+   }
+  },
   "laat_c_carrier": {
    "design": {
     "sha256": "ec618223e44de4ac3a4777d017a34c7d6f013f166f767c90074b32fe67c73419",
