@@ -16334,7 +16334,7 @@ function padContext() {
   if (!$('#sheet').hidden) return 'sheet';
   if (trial.on && !trial.spectate) return 'pilot';
   if (trial.on && trial.spectate && !voy.orders) return 'spectate';
-  if (voy.open) return voy.screen === 'setup' ? 'voysetup' : !$('#voySheet').hidden ? 'voysheet' : 'voymap';
+  if (voy.open) return ['setup', 'units'].includes(voy.screen) ? 'voysetup' : !$('#voySheet').hidden ? 'voysheet' : 'voymap';
   if (fleet.mode === 'tactical') return 'fleetmap';
   if (fleet.mode === 'design' && ship) return 'design';
   return 'page';
@@ -16478,9 +16478,9 @@ const voy = {open: false, screen: null, setup: null, w: null, speed: 1, last: 0,
 // ---------- designs ----------
 // Examples come with precomputed profiles; saved and current designs are
 // prepared by the engine (the same request also builds their 3D models).
-function voyExampleDesigns(plain = false/* 2026-12-28 without the player's choices of use: what the 標準 of 編成 are made from */) {
+function voyExampleDesigns() {
  const out = [];
- for (const d of Object.values(YardFleetData?.designs || {})) if (!C.exampleFleetHidden(d.key)) out.push({key: d.key, name: d.name, faction: d.faction || R.SIDE_OF[d.side] || 'empire', side: d.side, cls: d.cls, p: C.emptyDesignProfile(C.referenceSpeedProfile(d.p,d.key)), info: !plain && typeof voyDoctrineOf === 'function' ? R.withDoctrine(d.info, voyDoctrineOf(d.key)) : d.info, doctrineSet: !plain && typeof voyDoctrineStore === 'function' && voyDoctrineStore()[d.key] !== undefined, model: d.model, loadPreset: {air:d.air||[],ground:d.ground||[]}, src: 'example'});
+ for (const d of Object.values(YardFleetData?.designs || {})) if (!C.exampleFleetHidden(d.key)) out.push({key: d.key, name: d.name, faction: d.faction || R.SIDE_OF[d.side] || 'empire', side: d.side, cls: d.cls, p: C.emptyDesignProfile(C.referenceSpeedProfile(d.p,d.key)), info: typeof voyDoctrineOf === 'function' ? R.withDoctrine(d.info, voyDoctrineOf(d.key)) : d.info, doctrineSet: typeof voyDoctrineStore === 'function' && voyDoctrineStore()[d.key] !== undefined, model: d.model, loadPreset: {air:d.air||[],ground:d.ground||[]}, src: 'example'});
  return out.sort((a, b) => (a.faction > b.faction) - (a.faction < b.faction) || b.info.len - a.info.len);
 }
 function voyDesign(key) { const d = voy.designs.get(key);if (d) return d;const m = /^([A-Za-z0-9_]+)#(republic|neutral|dark|cis)$/.exec(key || '');if (!m) return null;const b = voy.designs.get(m[1]);return b ? voyRegister({...b, key, base: b.key, paint: m[2], faction: Object.entries(VOY_PAINT[b.key] || {}).find(([, p]) => p === m[2])?.[0] || b.faction}) : null; }
@@ -16883,7 +16883,7 @@ const VOY_ROLE_TF = {
 };
 function voyAutoOrbat(faction, scale, rand = Math.random, opt = {}) {
  // (a made faction with no designs of its own sails its base's; the player's saved designs join as the examples do)
- const cap = VOY_SCALES[scale] || VOY_SCALES.standard, pool = (opt.stock ? voyExampleDesigns(true) : voyPool()).filter(voyMoves), mine = pool.filter(d => voyServes(d, faction)), mb = mine.length ? mine : pool.filter(d => voyServes(d, R.factionBase(faction))), use = mb.length ? mb : pool;
+ const cap = VOY_SCALES[scale] || VOY_SCALES.standard, pool = (opt.stock ? voyStockDesigns()/* 2026-12-28 編成 */ : voyPool()).filter(voyMoves), mine = pool.filter(d => voyServes(d, faction)), mb = mine.length ? mine : pool.filter(d => voyServes(d, R.factionBase(faction))), use = mb.length ? mb : pool;
  const memo = new Map(), str = d => { if (!memo.has(d.key)) memo.set(d.key, R.unitStrength(C.fleetUnit('x', d.key, d.p, 0))); return memo.get(d.key); };
  const load = d => voyAutoLoad(d, faction), people = d => voyShipDemand({key: d.key, ...load(d)}).people;
  // 2026-12-27 A design whose use the player chose goes where that says (voyDoctrinePlace), one without as before.
@@ -17285,10 +17285,10 @@ function voyQuickHTML(s, a, b, foe, word) {
  const manual = s.foeMode === 'manual', share = a + b > 0 ? a / (a + b) : .5, r = a > 0 ? b / a : 0, reg = R.REGIONS[s.region] || R.REGIONS.kuat, scale = VOY_FOE_SCALES.some(x => x[0] === s.foeScale) ? s.foeScale : 1, own = voySortieTgs(s), them = voyFoeTgs(s);
  // 2026-12-28 (user「艦隊戦はこれらを組み合わせてる感じ」) each side is the task groups put into it, from 編成 or made here
  const side = (i, tgs) => `<div class="vq-side ${i ? 'foe' : 'own'}"><div class="vq-h"><b>${i ? '敵' : '自軍'}</b><select data-voyset="${i ? 'foe' : 'own'}" aria-label="${i ? '敵' : '自軍'}の陣営">${voyFactionOptions(i ? s.foe : s.own)}</select><small>${num(tgs.reduce((n, t) => n + t.ships.length, 0))}隻</small></div><div class="vq-tgs">${tgs.map(t => vqCard(t, i)).join('') || '<p class="muted">任務群がありません。編成を足してください。</p>'}</div>${fmB('add1:' + i, fmIc('plus', 17) + '編成を足す')}${!i ? '' : manual ? '<button type="button" class="btn" data-voy="foeauto">自動の敵に戻す</button>' : `<div class="seg vq-scale" role="group" aria-label="敵の強さ">${VOY_FOE_SCALES.map(([v, n]) => `<button type="button" data-voy="foescale:${v}" aria-pressed="${s.foeMode === 'match' && v === scale}">${n}</button>`).join('')}</div>`}</div>`;
- return `<section class="vq voy-wide">${side(0, own)}
+ return `<section class="vq voy-wide">${voyWhyNot(s)}${side(0, own)}
  <button type="button" class="vq-map" data-voy="map">${voyQuickMap(s.region)}<span><b>${esc(reg.name)}</b><small>押すと戦場を選ぶ</small></span></button>
  ${side(1, them)}
- <div class="vq-foot"><div class="vq-bar"><span><b>戦力</b> <em>自軍 1 : 敵 ${a ? (r > 0 && r < .01 ? '0.01未満' : r.toFixed(2)) : '—'}</em><small>${esc(word)}</small></span><i><em style="width:${(share * 100).toFixed(1)}%"></em></i>${voyWhyNot(s)}</div><button type="button" class="vq-go" data-voy="start">出撃</button></div></section>`;
+ <div class="vq-foot"><div class="vq-bar"><span><b>戦力</b> <em>自軍 1 : 敵 ${a ? (r > 0 && r < .01 ? '0.01未満' : r.toFixed(2)) : '—'}</em><small>${esc(word)}</small></span><i><em style="width:${(share * 100).toFixed(1)}%"></em></i></div><button type="button" class="vq-go" data-voy="start">出撃</button></div></section>`;
 }
 // Why the fleet cannot sail as it stands, in a line.
 function voyWhyNot(s) {
@@ -17919,7 +17919,7 @@ function voyBattleOrbat(ob, tgs, faction) { return R.battleOrbat(ob, tgs.map(t =
 // SBOX The custom battle is its scenario: R.scenarioWorld builds the same world the headless tests do.
 async function voyStartBattle() {
  if(voyCraftPricesBlocked()){toast('機体の価格を更新中です');return;}
- const s = voy.setup;await voyStorePrime();if(voy.setup!==s)return;voyCadreSync()/* 2026-12-28 as its 編成 are now */;let sc=voyScenarioOf(s);
+ const s = voy.setup;let sc=voyScenarioOf(s);
  // Refresh only the ships that will sail. A changed friendly profile can also
  // change the automatically generated enemy, so resolve its final roster too.
  for(;;){
@@ -17980,7 +17980,7 @@ function voyNote(text, sys) { const t = voy.w?.time || 0; if (voy.notes.some(n =
 
 // ---------- the clock and the main loop ----------
 function voyLoop(now) {
- const w = voy.w;if (!w || !voy.open || voy.screen === 'setup') { voy.last = now; return; }
+ const w = voy.w;if (!w || !voy.open || ['setup', 'units'].includes(voy.screen)) { voy.last = now; return; }
  const real = voy.last ? Math.min(.1, (now - voy.last) / 1000) : 0;voy.last = now;
  if (!voy.loading) voyTick(real);
  voyDraw();
@@ -19269,7 +19269,7 @@ function voyBindMap() {
  voyFedBind();
  const side = $('#voySide');side.addEventListener('click', voySidebarClick);side.addEventListener('pointerenter', () => { voy.sidePause = true; });side.addEventListener('pointerleave', () => { voy.sidePause = false; });
  $('#voyHud').addEventListener('click', voySidebarClick);$('#voySheet').addEventListener('click', e => { if (voy.screen !== 'setup') voySidebarClick(e); });
- window.addEventListener('keydown', e => { if (!voy.open || voy.screen === 'setup' || trial.on && !voy.orders || e.target.matches('input,textarea,select')) return; if (e.code === 'Space') { e.preventDefault(); voy.speed = voy.speed ? 0 : voy.lastSpeed || 1; if (voy.speed) voy.lastSpeed = voy.speed; voyRenderHud(); } else if (e.key === 'Escape') { if (!$('#voySheet').hidden && voy.result) return; if (voy.cmd) { voy.cmd = null; voyRenderSide(); } else if (voy.over3d) voyOrdersClose(); else if (voy.screen === 'tac') voyGo('ops'); else if (voy3D()) voyOrdersClose(); } else if (e.code === 'KeyM' && voy3D()) voyOrdersClose(); else if (/^Digit[1-7]$/.test(e.code)) { voy.speed = VOY_SPEEDS[+e.code.slice(5) - 1]; if (voy.speed) voy.lastSpeed = voy.speed; voyRenderHud(); } else if (e.key === 'Shift') voy.multi = true; });
+ window.addEventListener('keydown', e => { if (!voy.open || ['setup', 'units'].includes(voy.screen) || trial.on && !voy.orders || e.target.matches('input,textarea,select')) return; if (e.code === 'Space') { e.preventDefault(); voy.speed = voy.speed ? 0 : voy.lastSpeed || 1; if (voy.speed) voy.lastSpeed = voy.speed; voyRenderHud(); } else if (e.key === 'Escape') { if (!$('#voySheet').hidden && voy.result) return; if (voy.cmd) { voy.cmd = null; voyRenderSide(); } else if (voy.over3d) voyOrdersClose(); else if (voy.screen === 'tac') voyGo('ops'); else if (voy3D()) voyOrdersClose(); } else if (e.code === 'KeyM' && voy3D()) voyOrdersClose(); else if (/^Digit[1-7]$/.test(e.code)) { voy.speed = VOY_SPEEDS[+e.code.slice(5) - 1]; if (voy.speed) voy.lastSpeed = voy.speed; voyRenderHud(); } else if (e.key === 'Shift') voy.multi = true; });
  window.addEventListener('keyup', e => { if (e.key === 'Shift') voy.multi = false; });
 }
 
@@ -21512,6 +21512,8 @@ const cadrePic = key => { const k = String(key || '').split('#')[0]; return k &&
 const cadreShipPic = sh => cadrePic(voyShipDesign(sh)?.base || sh.src || sh.key);
 
 // ---- the units there are ----
+// (the examples without the uses the player chose for them)
+const voyStockDesigns = () => voyExampleDesigns().map(d => ({...d, info: YardFleetData.designs[d.key]?.info || d.info, doctrineSet: false}));
 const cadreStd = new Map();
 function voyStdCadres(f) {
  const memo = f + (R.isCustomFaction(f) ? JSON.stringify(R.factionDef(f)) : ''); if (cadreStd.has(memo)) return cadreStd.get(memo);
@@ -21618,7 +21620,7 @@ function fmDetailHTML(u) {
   sub = `${num(u.body.ships.length)}隻 · 乗員 ${num(Math.round(voyShipsTotals(u.body.ships).people))}名`; body = `<div class="fm-g2">${[...by.values()].map(q => fmRow(fmImg(cadreShipPic(q.sh)), cadreShipName(q.sh), `<strong>×${q.n}</strong>${q.air ? ` <span>航空 ${num(q.air)}機</span>` : ''}`)).join('')}</div>`; }
  if (u.kind === 'air') body = `<div class="fm-g2">${u.body.map((q, i) => fmRow(fmImg(cadrePic(cadreCraftRef(q))), cadreCraftName(q), `<strong>${num(q.n)}機</strong> <span>第${i + 1}中隊</span>`)).join('')}</div><p class="fm-mu">${fmFitsSaid(u)}</p>`;
  if (u.kind === 'ground') { const veh = {}; for (const r of u.body) for (const [k, n] of Object.entries(R.regimentTotals(r).vehicles)) veh[k] = (veh[k] || 0) + n;
-  body = `${Object.keys(veh).length ? `<div class="fm-pcs">${Object.entries(veh).map(([k, n]) => `<div class="fm-pc">${fmImg(cadrePic(cadreVehRef(k)))}<span>${cadreVehName(k)}<b>×${num(n)}</b></span></div>`).join('')}</div>` : ''}${u.body.flatMap(r => fmBattalions(r)).map(([n, said]) => fmRow('', esc(n), said, '', {c: 'txt'})).join('')}`; }
+  body = `${Object.keys(veh).length ? `<div class="fm-pcs">${Object.entries(veh).map(([k, n]) => `<div class="fm-pc">${fmImg(cadrePic(cadreVehRef(k)) || fmIc('ground', 24))}<span>${cadreVehName(k)}<b>×${num(n)}</b></span></div>`).join('')}</div>` : ''}${u.body.flatMap(r => fmBattalions(r)).map(([n, said]) => fmRow('', esc(n), said, '', {c: 'txt'})).join('')}`; }
  const sure = vfm.sure === u.id, foot = vfm.use ? fmB('use:0', '自軍に入れる') + fmB('use:1', '敵に入れる') + fmB('use:x', 'やめる') : u.std ? fmB(u.kind === 'tg' ? 'use' : 'aboard', u.kind === 'tg' ? '艦隊戦で使う' : '艦に載せる') + fmB('copy', fmIc('copy', 18) + '写して改造', {main: true}) : fmB(u.kind === 'tg' ? 'use' : 'aboard', u.kind === 'tg' ? '艦隊戦で使う' : '艦に載せる') + fmB('copy', '写す', {c: 'sm'}) + fmB('del', sure ? '本当に消す' : '消す', {c: 'sm' + (sure ? ' bad' : '')}) + fmB('edit', '直す', {main: true});
  return `<section class="fm-pan det"><div class="fm-sub"><b>${cadreNameHTML(u)}</b><small>${sub}</small></div><div class="fm-scroll" data-keep="det:${esc(u.id)}">${body}</div><div class="fm-ft">${foot}</div></section>`;
 }
@@ -21646,14 +21648,14 @@ function fmAirHTML(e) {
 const fmCos = body => body.flatMap((r, ri) => r.battalions.flatMap((b, bi) => b.companies.map((c, ci) => ({r, b, c, ri, bi, ci}))));
 function fmGroundHTML(e) {
  const cos = fmCos(e.u.body), i = Math.max(0, Math.min(e.at, cos.length - 1)), x = cos[i], f = e.u.faction, veh = Object.entries(x?.c.vehicles || {}).filter(([k, n]) => n > 0 && R.VEHICLES[k]), pool = Object.keys(R.VEHICLES).filter(k => R.vehicleServes(k, f) && !(x?.c.vehicles?.[k] > 0)), t = e.u.body.map(R.regimentTotals); let last = null;
- const said = c => [c.troops ? `${num(c.troops)}名` : '', ...Object.entries(c.vehicles || {}).filter(([k, n]) => n > 0 && R.VEHICLES[k]).map(([k, n]) => `${cadreVehName(k)} ${num(n)}`)].filter(Boolean).join('・') || '空';
+ const said = c => [c.troops ? `${num(c.troops)}名` : '', ...Object.entries(c.vehicles || {}).filter(([k, n]) => n > 0 && R.VEHICLES[k]).map(([k, n]) => `${cadreVehName(k)} ×${num(n)}`)].filter(Boolean).join('・') || '空';
  return `${fmEdHead(e)}<div class="fm-main ed gnd"><div class="fm-col l"><div class="fm-sub"><b>兵員 ${num(t.reduce((n, q) => n + q.troops, 0))}名</b><small>車両 ${num(t.reduce((n, q) => n + Object.values(q.vehicles).reduce((a, b) => a + b, 0), 0))}両</small></div><div class="fm-scroll" data-keep="cos">${cos.map((q, j) => { const head = q.b === last ? '' : `<h3>${esc(q.b.name)}</h3>`; last = q.b; return head + fmRow('', esc(q.c.name), said(q.c), '', {act: 'co:' + j, on: j === i, c: 'txt'}); }).join('')}</div><div class="fm-ft">${fmB('coadd', fmIc('plus', 17) + '中隊')}${fmB('batadd', fmIc('plus', 17) + '大隊')}</div></div>
- ${x ? `<section class="fm-pan"><div class="fm-sub"><b>${esc(x.c.name)}</b><small>${esc(x.b.name)}</small><span class="sp"></span>${fmB('codel', '外す', {c: 'sm', off: cos.length < 2})}</div><div class="fm-scroll" data-keep="co:${i}">${fmRow(fmImg(fmIc('ground', 24)), '兵員', '', fmStep('men', x.c.troops || 0, '兵員'))}${veh.map(([k, n]) => fmRow(fmImg(cadrePic(cadreVehRef(k))), cadreVehName(k), '', fmStep('veh:' + k, n, '車両'))).join('')}<p class="fm-mu">押すと車両が1両入ります</p><div class="fm-grid">${pool.map(k => `<button type="button" class="fm-pc" data-fm="veh:${esc(k)}:+">${fmImg(cadrePic(cadreVehRef(k)))}<span>${cadreVehName(k)}</span></button>`).join('')}</div></div></section>` : ''}</div>`;
+ ${x ? `<section class="fm-pan"><div class="fm-sub"><b>${esc(x.c.name)}</b><small>${esc(x.b.name)}</small><span class="sp"></span>${fmB('codel', '外す', {c: 'sm', off: cos.length < 2})}</div><div class="fm-scroll" data-keep="co:${i}">${fmRow(fmImg(fmIc('ground', 24)), '兵員', '', fmStep('men', x.c.troops || 0, '兵員'))}${veh.map(([k, n]) => fmRow(fmImg(cadrePic(cadreVehRef(k)) || fmIc('ground', 24)), cadreVehName(k), '', fmStep('veh:' + k, n, '車両'))).join('')}<p class="fm-mu">押すと車両が1両入ります</p><div class="fm-grid">${pool.map(k => `<button type="button" class="fm-pc" data-fm="veh:${esc(k)}:+">${fmImg(cadrePic(cadreVehRef(k)) || fmIc('ground', 24))}<span>${cadreVehName(k)}</span></button>`).join('')}</div></div></section>` : ''}</div>`;
 }
 const fmMark = (t, unit = '') => `<b class="fm-ms ${t.in >= t.n ? 'ok' : 'bad'}">${fmIc(t.in >= t.n ? 'ok' : 'warn', 17)}${num(t.in)} / ${num(t.n)}${unit}</b>`;
 function fmTgHTML(e) {
  const ships = e.u.body.ships, sh = ships[e.ship], put = e.put && voyCadreGet(e.put), f = e.u.faction;
- const strip = `<div class="fm-strip" data-keep="strip" role="group" aria-label="任務群の艦">${ships.map((x, i) => { const t = put && voyCadreTry(x, put), l = put ? null : voyCadreLoad(x), bad = l && (l.air.in < l.air.n || l.men.in < l.men.n || l.veh.in < l.veh.n); return `<button type="button" data-fm="ship:${i}" aria-pressed="${i === e.ship}">${fmImg(cadreShipPic(x))}<small>${cadreShipName(x)}${i ? '' : ' <em>旗艦</em>'}</small>${t ? fmMark(t) : bad ? `<u>${fmIc('warn', 15)}</u>` : ''}</button>`; }).join('')}${ships.length < TG_MAX ? fmB('pool', fmIc('plus') + '艦を足す', {on: e.ship == null && !put, c: 'addship'}) : ''}</div>`;
+ const strip = `<div class="fm-strip" data-keep="strip" role="group" aria-label="任務群の艦">${ships.map((x, i) => { const t = put && voyCadreTry(x, put), l = put ? null : voyCadreLoad(x), bad = l && (l.air.in < l.air.n || l.men.in < l.men.n || l.veh.in < l.veh.n); return `<button type="button" data-fm="ship:${i}" aria-pressed="${i === e.ship}">${fmImg(cadreShipPic(x))}<small>${cadreShipName(x)}</small>${i ? '' : '<em>旗艦</em>'}${t ? fmMark(t) : bad ? `<u>${fmIc('warn', 15)}</u>` : ''}</button>`; }).join('')}${ships.length < TG_MAX ? fmB('pool', fmIc('plus') + '艦を足す', {on: e.ship == null && !put, c: 'addship'}) : ''}</div>`;
  let left, right;
  if (put) { left = `<section class="fm-pan"><div class="fm-sub"><b>${cadreNameHTML(put)}</b><small>${cadreCount(put)}</small></div><p class="fm-mu">載せる艦を上から選びます。数字は、その艦に入る数です。</p><div class="fm-ft">${fmB('putx', 'やめる')}</div></section>`; right = ''; }
  else if (!sh) {
