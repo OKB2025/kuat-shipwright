@@ -2662,6 +2662,7 @@ class Renderer {
     const e = this.eye();
     const up = c.frame ? [c.frame[3], c.frame[4], c.frame[5]] : Math.abs(Math.sin(c.ph)) < 1e-3 ? [Math.cos(c.th + Math.PI), 0, Math.sin(c.th + Math.PI)] : [0, 1, 0];
     const P = c.ortho?M4.ortho(2*c.r*Math.tan(c.fov/2),w/h,Math.max(.5,c.r*.02),c.r*8+6000):M4.persp(c.fov, w / h, c.near || Math.max(0.5, c.r * 0.02), Math.max(c.far || c.r * 8 + 6000, this._fleetFar || 0));
+    if (c.shift && !c.ortho) { P[8] -= c.shift[0]; P[9] -= c.shift[1]; }/* the middle of the picture moved over the screen, without looking at the thing askew */
     const V = M4.lookAt(e, c.target, up);
     return {P, V, VP: M4.mul(P, V), eye: e};
   }
@@ -3316,7 +3317,7 @@ Renderer.prototype.drawHolo = function (m, opt) {
   const t = opt.holo.still ? 0 : (opt.holo.t || 0) % 600, tan = Math.tan(this.cam.fov / 2), asp = this.canvas.width / this.canvas.height, ax = (i, k) => [V[i] * k, V[i + 4] * k, V[i + 8] * k], mid = (lo + hi) / 2, line = Math.max(1, this.canvas.height / Math.max(1, this.canvas.clientHeight || this.canvas.height)) * .75;
   const k = opt.holo.still ? 1 : 1 - .025 * (1 + Math.sin(t * 11.3) * Math.sin(t * 7.1)) - (Math.sin(t * .83) * Math.sin(t * 1.37) > .93 ? .10 * Math.abs(Math.sin(t * 47)) : 0);
   gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(q.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, S.t); gl.uniform1i(q.u.uT, 0); gl.uniform2f(q.u.uPx, line / this.canvas.width, line / this.canvas.height);
-  gl.uniform3fv(q.u.uE, e); gl.uniform3fv(q.u.uFx, ax(0, tan * asp)); gl.uniform3fv(q.u.uFy, ax(1, tan)); gl.uniform3fv(q.u.uFz, ax(2, -1)); gl.uniform4f(q.u.uD, lo, hi - lo, 2 * tan * mid / this.canvas.height * line, t); gl.uniform3f(q.u.uUp, V[4], V[5], V[6]);
+  gl.uniform3fv(q.u.uE, e); gl.uniform3fv(q.u.uFx, ax(0, tan * asp)); gl.uniform3fv(q.u.uFy, ax(1, tan)); { const s = this.cam.shift || [0, 0], X0 = ax(0, tan * asp), Y0 = ax(1, tan); gl.uniform3fv(q.u.uFz, ax(2, -1).map((v, i) => v - X0[i] * s[0] - Y0[i] * s[1])); } gl.uniform4f(q.u.uD, lo, hi - lo, 2 * tan * mid / this.canvas.height * line, t); gl.uniform3f(q.u.uUp, V[4], V[5], V[6]);
   gl.uniform4f(q.u.uP, X.x, X.y, X.z, X.rim); gl.uniform4f(q.u.uR, X.A, X.B, X.table, X.lamp); const H = b[4] - b[1]; gl.uniform4f(q.u.uH, b[4], b[1], k, opt.holo.still ? -1e9 : b[1] - H * .3 + H * 1.8 * (t / 5.5 % 1));
   gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(q.a.aP); gl.vertexAttribPointer(q.a.aP, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(q.a.aP); gl.bindTexture(gl.TEXTURE_2D, null); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); return true;
 };
