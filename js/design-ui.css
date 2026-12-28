@@ -313,6 +313,8 @@ body.designer-ui .design-metrics>.design-power{grid-template-columns:none}
 #trialHud .th-why[data-trial-cmd]{pointer-events:auto;min-height:44px;border-color:var(--hud-on);color:#ffd9a4;touch-action:manipulation}#trialHud .th-why[hidden]{display:none}
 #trialHud .th-reticle{width:48px;height:48px;margin:-24px 0 0 -24px}#trialHud.looking .th-reticle{opacity:.25}#trialHud .th-reticle.lock{border-color:var(--bad);box-shadow:none}#trialHud .th-reticle.lock b{color:#ffb3a9}#trialHud .th-reticle b{top:calc(100% + 15px)}
 #trialHud .th-lead{border:2px solid var(--warn);box-shadow:0 0 0 1px rgba(4,10,16,.6)}
+/* what is laid over the panel stays over it */
+#trialHud:not(.spectate) .th-result{z-index:8}#trialHud:not(.spectate) .th-actions:has(.th-menu:not([hidden])){z-index:7}
 /* bow, true way, course */
 #trialHud .th-way{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;will-change:transform;z-index:1;font:700 12px/1.2 var(--font-ui);color:var(--good)}#trialHud .th-way[hidden]{display:none}
 #trialHud .th-way em{position:absolute;font-style:normal;white-space:nowrap;text-shadow:0 0 3px #04090f,0 0 3px #04090f,0 0 5px #04090f}

@@ -13,7 +13,8 @@ test('a craft\'s stick to the side leans it over and turns it that way, in heigh
  const {t,go,at}=await fly('x_wing_remodel');assert.equal(t.craft,true);
  for(const x of [.8,-.8]){const a=at();t.stick={x,y:0};go(3);const b=at();assert.equal(Math.sign(b.b),Math.sign(x));assert.ok(Math.abs(b.b)>35&&Math.abs(b.b)<60,`leans ${b.b}`);assert.ok(turned(a.h,b.h)*Math.sign(x)>30,`turns ${turned(a.h,b.h)}`);assert.ok(Math.abs(b.p)<2,`keeps its height ${b.p}`);
   t.stick={x:0,y:0};go(4);const c=at();assert.ok(Math.abs(c.b)<1.5);assert.ok(Math.abs(turned(c.h,(go(1),at().h)))<.2,'and flies straight on');}
- t.stick={x:0,y:1};go(1);assert.ok(at().p>10,'pulled, the nose rises');t.stick={x:1,y:0};go(2);assert.ok(Math.abs(at().p)<80);flight.stop();
+ t.stick={x:0,y:1};go(1);assert.ok(at().p>10,'pulled, the nose rises');t.stick={x:1,y:0};go(2);assert.ok(Math.abs(at().p)<80);
+ const w=[3,0,0],m=[3,1,1];call('trialBankTurn',w,{pitch:1.4,bank:0},m,1,1);assert.equal(w[0],3,'near the vertical it rolls no faster than it can');flight.stop();
 });
 test('half over it turns less than full over; keys held turn it and Q and E roll it as before, without coming back by itself',async()=>{
  const {t,go,at}=await fly('x_wing_remodel'),of=x=>{const a=at().h;t.stick={x,y:0};go(3);t.stick={x:0,y:0};const d=turned(a,at().h);go(3);return d;};assert.ok(of(.5)<of(1)*.6);
@@ -26,7 +27,7 @@ test('a ship\'s stick is her helm: she turns as far as it is over and straighten
 test('a course: she comes to it by herself, upright, and says so; a touch of the helm takes it back; craft and vehicles take none',async()=>{
  const {t,go,at}=await fly('cr90'),dir=call('trialCourseDir',{hdg:130/deg,climb:8/deg});assert.equal(call('trialCourseSet',dir),true);for(let i=0;i<30&&t.course;i++)go(2);const a=at();assert.equal(t.course,null);assert.ok(Math.abs(turned(130,a.h))<.6&&Math.abs(a.p-8)<.6&&Math.abs(a.b)<.6,JSON.stringify(a));assert.ok([...notes].some(n=>/進路に乗りました/.test(n)));
  call('trialCourseSet',call('trialCourseDir',{hdg:0,climb:0}));go(1);assert.ok(t.course);t.helm=.3;go(.1);assert.equal(t.course,null);t.helm=null;
- call('trialCourseSet',call('trialCourseDir',{hdg:0,climb:0}));call('trialReset');assert.equal(t.course,null,'nor is it kept by a new start');flight.stop();const x=await fly('x_wing_remodel');assert.equal(call('trialCourseSet',dir),false);assert.ok(x.t.on);flight.stop();
+ call('trialCourseSet',call('trialCourseDir',{hdg:0,climb:0}));call('trialReset');assert.equal(t.course,null,'nor is it kept by a new start');flight.stop();const x=await fly('x_wing_remodel');assert.equal(call('trialCourseSet',dir),false);x.t.course={hdg:4,climb:0};const h=x.at().h;x.go(1);assert.equal(x.t.course,null,'nor does one take over the ship\'s it came out of');assert.ok(Math.abs(turned(h,x.at().h))<.2);flight.stop();
 });
 test('the lever: its stops run from stop to full, what is shown and what a finger sets agree, one step up and down goes from stop to stop',async()=>{
  const {t}=await fly('cr90',0),stops=[...call('trialLeverStops')].map(s=>[...s]);assert.deepEqual(stops.map(s=>s[1]).slice(0,5),['全速','3/4','1/2','1/4','停止']);
@@ -39,12 +40,14 @@ test('「拡大」 shows it three times as large and leaves the sight where it w
 });
 test('「目標」 goes through the enemies from the nearest on, then frees the guns again; friends and the lost are left out',async()=>{
  const {t}=await fly('cr90'),foe=(name,x,more={})=>({name,alive:true,pos:[t.P[0]+x,t.P[1],t.P[2]],radius:10,...more});t.targets=[foe('far',9000),foe('near',2000),foe('friend',500,{ally:true}),foe('gone',100,{alive:false})];
- const seq=[];for(let i=0;i<3;i++){call('trialTargetNext');seq.push([t.gunMode,t.gunTarget?.name]);}assert.deepEqual(seq,[['enemy','near'],['enemy','far'],['free',undefined]]);t.targets=[];notes.length=0;call('trialTargetNext');assert.match(notes[0],/目標がありません/);flight.stop();
+ const seq=[];for(let i=0;i<3;i++){call('trialTargetNext');seq.push([t.gunMode,t.gunTarget?.name]);}assert.deepEqual(seq,[['enemy','near'],['enemy','far'],['free',undefined]]);
+ const [far,near]=t.targets;t.gunMode='enemy';t.gunTarget=near;t.aim={lock:near};call('trialTargetNext');assert.equal(t.gunTarget,far);assert.equal(call('trialGunTarget',near),far,'the one still in the sight does not take the guns back');call('trialGunTarget',null);assert.equal(call('trialGunTarget',near),near,'until the sight has left it');t.gunMode='free';t.aim={lock:null};t.targets=[];notes.length=0;call('trialTargetNext');assert.match(notes[0],/目標がありません/);flight.stop();
 });
 test('why the guns are silent is said in words, one reason at a time, and only when they are asked to fire',async()=>{
  const {t,u}=await fly('cr90'),gun=o=>({id:1,k:'stl',pd:false,dead:false,ready:false,held:false,reload:0,starved:false,charge:1,power:1,arc:true,clearDir:[1,0,0],clear:true,aimed:true,cycle:1,barrels:1,...o}),why=o=>{t.turrets=[gun(o)];t.weaponSets=null;return call('trialWhyNot');};t.energy={E:1e9,cap:1e9};u.order={};t.fire=false;t.askedAt=null;t.aim={lock:null};assert.equal(why({arc:false}),null,'nobody asks');t.fire=true;
  const cruising=C.cruising;C.cruising=()=>false;try{
-  assert.equal(why({ready:true}),null,'they fire');for(const [o,re] of [[{held:true},/味方が射線/],[{arc:false},/射界の外/],[{clear:false},/自分の船体/],[{gasStarved:true},/ガス切れ/],[{charge:0},/充電装置/],[{aimed:false},/回しています/],[{reload:4.2},/装填中 あと 5 秒/],[{starved:true},/充電中/]])assert.match(why(o).text,re,JSON.stringify(o));
+  assert.equal(why({ready:true}),null,'they fire');for(const [o,re] of [[{held:true},/味方が射線/],[{arc:false},/射界の外/],[{clear:false},/自分の船体/],[{gasStarved:true},/ガス切れ/],[{charge:0},/充電装置/],[{aimed:false},/回しています/],[{reload:4.2},/装填中 あと 5 秒/],[{starved:true},/砲を充電中/],[{rechargeT:2,aimed:false},/充填中/],[{rule:{beam:{feed:{}}},starved:true},/準備中/],[{},/準備中/]])assert.match(why(o).text,re,JSON.stringify(o));
+  u.p.shellGuns=[{id:1,shells:0}];assert.equal(why({rule:{rail:{}},starved:true}).text,'弾切れ');delete u.p.shellGuns;
   t.gunMode='home';assert.deepEqual({...why({arc:false})},{text:'砲を初期位置に固定中。押すと解除',cmd:'gun:free'});t.gunMode='free';assert.match(why({dead:true}).text,/壊れています/);t.jump={phase:'spool'};assert.equal(why({arc:false}),null,'nor in the middle of a jump');t.jump=null;
  }finally{C.cruising=cruising;}
  t.turrets=[];flight.stop();
