@@ -28369,7 +28369,7 @@ function bdzTick(w, dt) {
  const could = l.reduce((t, q) => t + q.k, 0);
  if (!k) { B.why = !open ? 'shield' : l.length && !ready ? 'turn' : systemUnits(w, Z.sys).some(u => u.side !== B.side && fighting(u) && !u.convoy) ? 'enemy' : 'ships';B.left = null;return; }
  B.why = null;Z.timeLimit += dt;/* the clock of the siege stands still while they fire: nothing on the planet can hold out against it */const first = B.first < BDZ.firstS;
- if (first) { B.first += dt;if (B.first >= BDZ.firstS) { Z.force = [];if (Z.gen?.alive) { Z.gen.alive = false;Z.gen.force = [];skyShieldLose(w, Z.sys, SIEGE.generator.id); }event(w, `${name}：要塞と守備隊が消滅`, {side: B.side, sys: Z.sys, bdz: true}); }B.left = BDZ.firstS - B.first + n.soloS / could;return; }
+ if (first) { B.first += dt;if (B.first >= BDZ.firstS) { Z.force = [];if (Z.gen?.alive) { Z.gen.alive = false;Z.gen.force = [];skyShieldLose(w, Z.sys, SIEGE.generator.id); }Rts.skyGunLose?.(w, 'fort:' + Z.sys, 'bdz');Rts.airBaseHit?.(w, 'base:' + Z.sys, 9, 'bdz');/* the great fortress's orbital gun and air base go with it (docs/one-space) */event(w, `${name}：要塞と守備隊が消滅`, {side: B.side, sys: Z.sys, bdz: true}); }B.left = BDZ.firstS - B.first + n.soloS / could;return; }
  B.done = Math.min(1, B.done + k * dt / n.soloS);B.left = (1 - B.done) * n.soloS / could;const S = (w.scars ||= {})[Z.sys] ||= [];let m = S.find(q => q.k === 'bdz');if (!m) S.push(m = {k: 'bdz', all: 0, t: w.time});m.all = B.done;m.t = w.time;
  if (B.done >= 1) { Z.state = 'burnt';const sy = w.sector.systems[Z.sys];sy.burnt = true;sy.pop = 0;sy.held = null;for (const {u} of l) bdzQuiet(w, u); }
 }
