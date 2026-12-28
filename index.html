@@ -1077,7 +1077,7 @@ html[lang="en"] .th-sw{font-size:9px;letter-spacing:-.04em}
 .ls-strip{position:absolute;left:50%;top:0;display:flex;gap:var(--ls-gap,20px);will-change:transform}
 .ls-frame{position:relative;flex:0 0 var(--ls-w,356px);height:var(--ls-h,200px);background:#0b0f12;border-radius:3px;overflow:hidden;opacity:.34;transform:scale(.82);filter:saturate(.7);transition:opacity .8s ease,transform .8s cubic-bezier(.62,.04,.24,1),filter .8s;box-shadow:0 14px 44px rgba(0,0,0,.65)}
 .ls-frame.on{opacity:1;transform:scale(1);filter:none;box-shadow:0 0 0 1px rgba(104,194,219,.35),0 18px 60px rgba(0,0,0,.75)}
-.ls-frame img{display:block;width:100%;height:100%;object-fit:cover}
+.ls-frame img,.ls-frame canvas{display:block;width:100%;height:100%;object-fit:cover}
 .ls-frame::before,.ls-frame::after{content:"";position:absolute;left:0;right:0;height:11px;z-index:2;background:repeating-linear-gradient(90deg,rgba(6,8,10,.86) 0 7px,rgba(220,232,238,.2) 7px 15px,rgba(6,8,10,.86) 15px 22px)}
 .ls-frame::before{top:0}.ls-frame::after{bottom:0}
 .ls-cap{position:absolute;left:12px;bottom:17px;z-index:3;display:flex;gap:7px;align-items:center;font:600 11px/1.3 var(--font-mono);letter-spacing:.05em;color:#eef5f8;text-shadow:0 1px 3px #000;max-width:calc(100% - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
