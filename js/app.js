@@ -31,7 +31,7 @@ const BUTTON_ACTIONS = ['confirm', 'cancel', 'action', 'mode', 'prev', 'next', '
 const AXIS_ACTIONS = ['moveX', 'moveY', 'lookX', 'lookY'];
 // Labels shown in the diagnostics / remap screen (Japanese keys; English in 60_lang_en.js).
 const LABEL = {confirm: '決定（A/×）', cancel: '戻る・取消（B/○）', action: '選択の追加・解除／目標（X/□）', mode: 'モード切替（Y/△）',
-  prev: '前へ（L1）', next: '次へ（R1）', trigL: '縮小・減速（L2）', trigR: '拡大・加速（R2）', select: 'セレクト（Back）', menu: 'メニュー（Start）',
+  prev: '前へ（L1）', next: '次へ（R1）', trigL: '縮小・操艦中は拡大（L2）', trigR: '拡大・操艦中は射撃（R2）', select: 'セレクト（Back）', menu: 'メニュー（Start）',
   l3: '左スティック押し込み（L3）', r3: '右スティック押し込み（R3）', up: '十字キー上', down: '十字キー下', left: '十字キー左', right: '十字キー右', home: 'ホーム',
   moveX: '左スティック 左右', moveY: '左スティック 上下', lookX: '右スティック 左右', lookY: '右スティック 上下'};
 // What the remap wizard asks the player to do for an axis (the direction that reads as +1).
@@ -341,9 +341,9 @@ function apiStatus() {
 }
 const DEFAULT_TABLE = [
   ['左スティック', '移動・操舵（機体種別に応じる）', '仮想カーソル・選択対象の移動'], ['右スティック', 'カメラ', '3Dビュー回転'],
-  ['A/×', '決定・選択（操艦中は射撃）', '配置・選択確定'], ['B/○', '戻る（操艦中は射撃2）', 'キャンセル'], ['X/□', '目標/アクション', '選択の追加・解除'],
-  ['Y/△', '操作モード切替', '移動/回転/編集モード切替'], ['L1/R1', '目標・編隊切替', '設備・カテゴリ切替'], ['L2/R2', '減速/加速', 'ズームアウト/イン'],
-  ['十字キー', '戦術命令/UI移動', 'フォーカス・数値微調整'], ['Start', 'ポーズ/メニュー', 'メニュー'], ['Back', '次の武装（操艦中）', '外観・透視の切替'], ['Back＋Start', 'ゲームパッド診断', 'ゲームパッド診断']];
+  ['A/×', '決定・選択（操艦中は射撃）', '配置・選択確定'], ['B/○', '戻る（操艦中は射撃2）', 'キャンセル'], ['X/□', '近い目標/アクション', '選択の追加・解除'],
+  ['Y/△', '次の目標（操艦中）', '移動/回転/編集モード切替'], ['L1/R1', '次の武装/射撃2かミサイル（操艦中）', '設備・カテゴリ切替'], ['L2/R2', '拡大/射撃（操艦中）', 'ズームアウト/イン'],
+  ['十字キー', '上下でスロットルの段、左で水平、右でロールかSフォイル（地上は上でアクセルの固定）', 'フォーカス・数値微調整'], ['Start', 'ポーズ/メニュー', 'メニュー'], ['Back', '一時停止（操艦中）', '外観・透視の切替'], ['Back＋Start', 'ゲームパッド診断', 'ゲームパッド診断']];
 function el(tag, cls, text) { const e = D.createElement(tag);if (cls) e.className = cls;if (text != null) e.textContent = text;return e; }
 function openDiag() {
   if (!S.diag) {
@@ -10825,7 +10825,8 @@ const TRIAL_DRIVE=Object.freeze({lock:.22,still:{pace:.02,jet:.3},roll:.4,walk:{
 const trialDriveOn=()=>!!(trial.ground&&!trial.still);
 function trialPedals(){
  const k=trial.keys,on=(...c)=>c.some(x=>k?.has(x))?1:0,p=trial.pedal||{},g=trial.pad||{},key=on('KeyD','ArrowRight')-on('KeyA','ArrowLeft'),hand=p.steer??(Math.abs(g.steer||0)>.02?g.steer:null);
- return {go:C.clamp(Math.max(on('KeyW','ArrowUp'),p.go||0,g.go||0),0,1),brake:C.clamp(Math.max(on('KeyS','ArrowDown'),p.brake||0,g.brake||0),0,1),steer:C.clamp(key||(hand??(g.turn||0)),-1,1),hand:!key&&hand!=null};
+ const brake=C.clamp(Math.max(on('KeyS','ArrowDown'),p.brake||0,g.brake||0),0,1);if(brake>.05&&p.lock)p.lock=false;/* 2026-12-28 held on (「上まで押すと固定」) until any brake */
+ return {go:C.clamp(Math.max(on('KeyW','ArrowUp'),p.lock?1:p.go||0,g.go||0),0,1),brake,steer:C.clamp(key||(hand??(g.turn||0)),-1,1),hand:!key&&hand!=null};
 }
 function trialDriveStep(dt){
  if(!trialDriveOn())return false;if(!(dt>0))return true;const q=trialPedals(),W=TRIAL_DRIVE;if(!trial.drive){if(!(q.go>0||q.brake>0||q.steer))return true;trial.drive={steer:0,back:false,held:false};}
@@ -11811,13 +11812,13 @@ function trialCourseStep(want,a,max,lg,sink=0){
  if(Math.max(Math.abs(y),Math.abs(p))<TRIAL_HAND.course&&Math.abs(trial.w[1])<.003&&Math.abs(trial.w[2]+sink)<.003){trial.course=null;toast('進路に乗りました');}
 }
 // The lever: its stops, from the bottom up. least: how far it goes below 「停止」 (0: not at all).
-const trialThrottleLeast=()=>typeof trialReverseMost==='function'&&!trial.craft?-Math.abs(trialReverseMost()):0;
+const trialThrottleLeast=()=>typeof trialLeverOf==='function'&&!trial.ground?-1:0;/* with the reverse thrust (docs/reverse-thrust-2026-12-28.md): full astern */
 function trialLeverStops(){
- const low=trialThrottleLeast();if(!trial.craft)return [[1,'全速'],[.75,'3/4'],[.5,'1/2'],[.25,'1/4'],[0,'停止'],...(low<0?[[low,'後進','back']]:[])];
- const u=trialSystemsUnit(),k=trial.air0>0&&u&&!u.out&&!u.dead&&typeof C.airCruiseThrust==='function'?C.airCruiseThrust(u):0;return [[1,'全速'],...(k>.03&&k<.9?[[k,'巡航','cruise']]:[[.5,'1/2']]),[0,'0']];
+ const low=trialThrottleLeast();if(!trial.craft)return [[1,'全速'],[.75,'3/4'],[.5,'1/2'],[.25,'1/4'],[0,'停止'],...(low<0?[[low,'後退','back']]:[])];
+ const u=trialSystemsUnit(),k=trial.air0>0&&u&&!u.out&&!u.dead&&typeof C.airCruiseThrust==='function'?C.airCruiseThrust(u):0;return [[1,'全速'],...(k>.03&&k<.9?[[k,'巡航','cruise']]:[[.5,'1/2']]),[0,'0'],...(low<0?[[low,'後退','back']]:[])];
 }
-const TRIAL_LEVER_ZERO=.18;/* ★ the part of the lever below 「停止」, where there is one */
-const trialLeverAt=v=>{const low=trialThrottleLeast(),z=low<0?TRIAL_LEVER_ZERO:0;return v<0?low<0?z*(1-v/low):0:z+(1-z)*v;},trialLeverValue=k=>{const low=trialThrottleLeast(),z=low<0?TRIAL_LEVER_ZERO:0;return C.clamp(k<z?low*(1-k/z):(k-z)/(1-z),low,1);};
+const TRIAL_LEVER_ZERO=.25;/* ★ the part of the lever below 「停止」, where there is one */
+const trialLeverAt=v=>{const low=trialThrottleLeast(),z=low<0?TRIAL_LEVER_ZERO:0;return v<0?low<0?z*(1-v/low):0:z+(1-z)*v;},trialLeverValue=k=>{const low=trialThrottleLeast(),z=low<0?TRIAL_LEVER_ZERO:0;return C.clamp(k<z&&z>0?low*(1-k/z):(k-z)/(1-z),low,1);};
 // The view turns by a finger's or a mouse's way (pixels), finer while 「拡大」 is on.
 function trialLookBy(dx,dy,k=1){if(!view)return;const g=TRIAL_HAND.look*k*(view.cam.fov||.72)/.72;view.cam.th+=dx*g;view.cam.ph=C.clamp(view.cam.ph-dy*g,.0006,Math.PI-.02);if(typeof requestDraw==='function')requestDraw();}
 // Looking about with 「視点」 held: the guns stay on what the sight was on. The line of sight (from, along) as it was then, or as the view has it.
@@ -11872,7 +11873,7 @@ function trialTagsHud(hud){
 function trialOwnHud(hud){
  const u=trialSystemsUnit(),el=k=>hud.querySelector(`[data-th="${k}"]`),box=el('ownbars');if(!u||!box)return;const pc=x=>Math.round(C.clamp(x||0,0,1)*100),bar=(name,k,cls)=>`<span class="${cls}${k<.35?' low':k<.7?' mid':''}"><em>${name}</em><i><u style="width:${pc(k)}%"></u></i></span>`;
  const heat=C.heatStatus(u),hot=heat?.capacityJ>0&&Number.isFinite(heat.qJ)?C.clamp(heat.qJ/heat.capacityJ,0,1):0,fuel=typeof C.shipFuelGauge==='function'?C.shipFuelGauge(u):null,cr=crewShare(u),sh=u.shieldMax>0?C.clamp(u.shield/u.shieldMax,0,1):null;
- setHTML(box,(sh==null?'':bar('シールド',sh,'sh'))+bar(trial.craft?'機体':'装甲',u.armor??1,'ar')+(trial.craft&&fuel?.reactorW>0?bar('燃料',fuel.share,'fu'):cr!=null&&!trial.craft?bar('乗員',cr,'cr'):`<span class="he${hot>=.9?' low':hot>=.7?' mid':''}"><em>蓄熱</em><i><u style="width:${pc(hot)}%"></u></i></span>`));
+ setHTML(box,(sh==null?'':bar('シールド',sh,'sh'))+bar('装甲',u.armor??1,'ar')+(trial.craft&&fuel?.reactorW>0?bar('燃料',fuel.share,'fu'):cr!=null&&!trial.craft?bar('乗員',cr,'cr'):`<span class="he${hot>=.9?' low':hot>=.7?' mid':''}"><em>蓄熱</em><i><u style="width:${pc(hot)}%"></u></i></span>`));
  const arc=el('ownarc');if(arc){const f=u.shieldFace,B=trial.battle,up=sh>0&&!C.shieldStowed(u),d=Array.isArray(f)?trialApplyT(trial.R,B?.E?trialApply(B.E,f):f):[1,0,0];arc.style.opacity=up?(.35+.65*sh).toFixed(2):'0';arc.style.transform=`rotate(${(Math.atan2(d[2],d[0])*180/Math.PI).toFixed(0)}deg)`;}
  const g=el('ownturret'),t=(trial.turrets||[]).find(t=>!t.dead&&!t.pd&&!t.pilot)||(trial.turrets||[]).find(t=>!t.dead&&!t.pd),way=t?.bd?Math.atan2(t.bd[2],t.bd[0])*180/Math.PI:0;if(g)g.style.transform=`rotate(${way.toFixed(0)}deg)`;
  const put=(k,v,cls)=>{const e=el(k);if(!e)return;if(sourceText(e)!==v)e.textContent=v;if(cls!=null&&e.className!==cls)e.className=cls;};
