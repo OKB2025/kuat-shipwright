@@ -26,13 +26,12 @@ test('a fast fed gun fires more than its one stored volley in a step, and its in
  const {a,b}=duel('cr90');let fired=0,steps=0,over=0;const fed=a.p.surface.mounts.filter(m=>m.heat);
  for(let s=0;s<120;s++){C.fleetTick(b,.25,{});const L=a.surfaceLastFire||{};for(const c of L.cells||[]){const m=fed.find(m=>m.id===c.fit);if(m&&c.energy>m.capacity*(1+1e-9))over++;}fired+=L.spent||0;steps++;}
  assert.ok(fired>0,'the corvette fires');assert.ok(over>0,'some step fired more than the one volley a fed gun keeps (1a held every gun to it)');
- assert.ok(fed.some(m=>C.surfaceTurretFill(a,m)>0),'the turrets warm up');
+ /* 2026-12-27 expectation removed (user「砲はただの蛇口のようなもので実質的な火力は艦そのものの反応炉で基本決まる」, docs/full-power-guns-2026-12-27.md): a turret keeps no heat of its own; it goes to the ship's store at once */assert.ok(a.surfaceTurretHeatJ===undefined);
 });
 
-test('the turret heat is the battle copy\'s own: a plan committed twice does not share it',()=>{
- const {a,b}=duel('cr90');for(let s=0;s<40;s++)C.fleetTick(b,.25,{});const heat=a.surfaceTurretHeatJ;assert.ok(heat&&Object.values(heat).some(J=>J>0));
- const clone=C.combatClone(a);assert.notEqual(clone.surfaceTurretHeatJ,heat,'deep-copied with the banks');assert.deepEqual(copy(clone.surfaceTurretHeatJ),copy(heat));
- const before=copy(heat);clone.surfaceTurretHeatJ[Object.keys(heat)[0]]+=1e30;assert.deepEqual(copy(a.surfaceTurretHeatJ),before);
+// 2026-12-27 expectation changed (the same decision): was that a clone kept its own copy of the turrets' heat (surfaceTurretHeatJ). A record saved with it hands it to the ship's store once, and none is kept.
+test('the turret heat of an older record goes to the ship\'s store once',()=>{
+ const {a,b}=duel('victory'),m=a.p.surface.mounts.find(m=>m.heat);C.fleetTick(b,.25,{});a.surfaceTurretHeatJ={[m.id]:3e21};C.fleetTick(b,.25,{});assert.equal(a.surfaceTurretHeatJ,undefined);assert.ok(a.surfaceLastFire.turretHeatJ>=3e21);
 });
 
 test('a turbolaser\'s charging room only takes room: losing it does not stop the gun',()=>{
