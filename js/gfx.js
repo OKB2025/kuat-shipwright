@@ -4973,7 +4973,9 @@ function appendGeo(target,g){
  for(let i=0;i<g.ni;i++)target.idx[target.ni+i]=base+g.idx[i];
  target.n+=g.n;target.ni+=g.ni;
 }
-function meshHatches(ship){
+// 2026-12-28 every point of a mouth's field and trim asks for the ship's envelope, whose key is the ship's shape written out: it is written once here, as nothing in this step changes the shape (the MC70's mouth: 10 of 42 s).
+function meshHatches(ship){return C.withHeldTexts(ship,['aviation'],()=>meshHatchesHeld(ship));}
+function meshHatchesHeld(ship){
   const out=v3MeshHatches({...ship,hatches:ship.hatches.filter(h=>!h.portal&&!h.skinAsset)});
   for(const h of ship.hatches.filter(h=>h.portal&&!h.skinAsset)){
     const b=C.openingBounds(ship,h);if(!b)continue;
