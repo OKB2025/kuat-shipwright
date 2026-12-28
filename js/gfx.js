@@ -4973,7 +4973,9 @@ function appendGeo(target,g){
  for(let i=0;i<g.ni;i++)target.idx[target.ni+i]=base+g.idx[i];
  target.n+=g.n;target.ni+=g.ni;
 }
-function meshHatches(ship){
+// (the openings change no shape: the text that tells one shape from another, some millions of characters, is written once for all their points and not at each)
+function meshHatches(ship){return C.withHeldTexts(ship,['aviation'],()=>meshHatchesOf(ship));}
+function meshHatchesOf(ship){
   const out=v3MeshHatches({...ship,hatches:ship.hatches.filter(h=>!h.portal&&!h.skinAsset)});
   for(const h of ship.hatches.filter(h=>h.portal&&!h.skinAsset)){
     const b=C.openingBounds(ship,h);if(!b)continue;
@@ -5762,7 +5764,7 @@ function splitFoilGeometry(meshes,ranges,foils,owners,links){
 }
 // Fleet geometry is built by the background engine; the renderer only uploads it.
 function fleetGeometry(ship,opts){
- const sliding=ship.hatches.some(h=>C.isSlidingHatch(ship,h)),model=sliding?C.surfaceRenderClone(ship):ship;
+ const sliding=ship.hatches.some(h=>C.isSlidingHatch(ship,h)),model=sliding?C.surfaceRenderClone(ship,{rooms:true}):ship;
  if(sliding)for(const h of model.hatches)if(C.isSlidingHatch(model,h)){h.open=1;h._doorDetached=true;
   // Public owned-hull handles normally synchronize only editable settings.
   // Their render-only local counterparts must also omit the moving door skin.
