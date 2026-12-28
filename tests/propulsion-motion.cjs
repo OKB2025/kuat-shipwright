@@ -237,10 +237,10 @@ test('a legacy combined acceleration remains only an upper bound on real powered
  delete p.accel;near(C.legacyPropulsionProfile(p,1000).accelerationLimitMps2,fullAcceleration);for(const invalid of [NaN,Infinity,-1]){p.accel=invalid;assert.equal(C.legacyPropulsionProfile(p,1000),null);}
 });
 
-test('stationary turning keeps requesting engine power until the heading is reached', () => {
+test('stationary turning is the manoeuvring thrusters' work, on their own supply, until the heading is reached', () => {
   const u=unit();u.yaw=1;u.order={...u.order,type:'move',point:[0,0,0]};
   const b=C.fleetBattle([u],false);let yaw=u.yaw;
-  for(let i=0;i<4;i++){C.fleetTick(b,.25,{collide:false});assert.ok(u.yaw<yaw);assert.ok(u.propulsion.actualInputW>0);yaw=u.yaw;}
+  for(let i=0;i<4;i++){C.fleetTick(b,.25,{collide:false});assert.ok(u.yaw<yaw);assert.ok(u.turnUse>0);if(i>1&&C.shipTurnFed(u)!=null)assert.equal(u.maneuver,0,'2026-12-28: as the ship flown in the trial since 2026-12-26, its engines are not asked for it');yaw=u.yaw;}
   assert.deepEqual(plain(u.velocity),[0,0,0]);
   const r=unit();r.yaw=1;r.sys=0;r.side=0;r.info={mass:1000};r.order={...r.order,type:'move',point:[0,0,0]};
   const w={time:10,units:new Map([[r.id,r]]),groups:new Map(),ctgs:new Map(),battles:new Map(),sides:[],sensors:false};
