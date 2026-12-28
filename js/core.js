@@ -29415,19 +29415,21 @@ function ctgFormationInfo(w,id,sys){const c=w.ctgs.get(id);if(!c)return null;con
 // null: every ship by itself, as before — a lone ship; one that has its shield and holding force up (in battle it holds the way it has: its engines would take what the drive charges from);
 // under 80 km (straight up); and once all are charged with nothing to hold them: they turn their bows, and the drives take them out one after another.
 const DEPART = Object.freeze({turned: .9995/* ★ cos (1.8°): the group sets out once every bow lies this near to the way — under way while they turned, ships ran across each other's bows and struck */, bend: .35/* ★ rad: a way that shifts by more is a new one; they stop and come round first */, close: .3/* ★ */, apart: 2e4/* ★ m */, edge: .93/* ★ of the space's radius: it goes no farther out */});
+const departAble = u => C.powerFactor(u, 'engine') > 0 && C.powerFactor(u, 'reactor') > 0 && u.p.turnRate > 0;/* a ship that cannot move or turn is not waited for on the way */
 const departWays = new WeakMap();
 function departOrder(w, g) {
  const sp = g?.spool;if (!sp || sp.burstStarted || g.sys == null) return null;const kept = departWays.get(sp);if (kept?.t === w.time) return kept.o;const way = {t: w.time, o: null}, towed = towedIn(w, g);departWays.set(sp, way);/* reckoned once a tick */
- const us = g.units.map(id => w.units.get(id)).filter(u => alive(u) && u.sys === g.sys && u.jump && !u.out && !u.manual && !u.warp && !towed.has(u.id));if (us.length < 2 || us.some(u => !C.cruising(u))) return null;
+ const us = g.units.map(id => w.units.get(id)).filter(u => alive(u) && u.sys === g.sys && u.jump && !u.out && !u.manual && !u.warp && !towed.has(u.id) && departAble(u));if (us.length < 2 || us.some(u => !C.cruising(u))) return null;
  const F = us.find(u => u.id === g.flag) || us[0], v = jumpVector(w, F);if (!v) return null;const sc = systemScene(w, g.sys), bars = us.map(u => jumpBarred(w, u));if (bars.includes('low-altitude') || sp.lifted && !bars.some(b => b && b !== 'jump-exclusion')) return null;
- const go = (d, held = false) => {
-  if (!held) delete sp.coast;else if (sp.coast == null && sp.course != null) sp.coast = g.tf?.sys === g.sys ? len(g.tf.vel) : len(F.velocity || [0, 0, 0]);/* it holds the way it has */
-  const out = us.some(u => { const r = sub(u.pos, sc.center);return hyp(r[0], r[2]) > sc.radius * DEPART.edge && r[0] * d[0] + r[2] * d[2] > 0; }), hdg = Math.atan2(d[2], d[0]);
+ const go = (d, held = false, edge = true/* out of a well or a barred half it goes on to the rim, as each ship did */) => {
+  const out = edge && us.some(u => { const r = sub(u.pos, sc.center);return hyp(r[0], r[2]) > sc.radius * DEPART.edge && r[0] * d[0] + r[2] * d[2] > 0; }), hdg = Math.atan2(d[2], d[0]);
   if (sp.course != null && Math.abs(angle(hdg - sp.course)) > DEPART.bend) delete sp.course;if (sp.course != null || !(len(g.tf?.sys === g.sys ? g.tf.vel : F.velocity || [0, 0, 0]) > 1) && us.every(u => Math.cos(angle(hdg - (u.yaw || 0))) >= DEPART.turned)) sp.course = hdg;
+  if (!held) delete sp.coast;else if (sp.coast == null && sp.course != null) sp.coast = g.tf?.sys === g.sys ? len(g.tf.vel) : len(F.velocity || [0, 0, 0]);/* it holds the way it has */
   return out || sp.course == null ? {type: 'hold', depart: true, head: hdg, cap: 0} : {type: 'course', depart: true, hdg, head: hdg, cap: held ? sp.coast : Infinity}; };
  const stop = () => { delete sp.coast;delete sp.course;return {type: 'hold', depart: true, head: Math.atan2(v[2], v[0]), cap: 0}; };
- if (bars.includes('interdicted')) { let u = null, z = null;for (const x of us) { const q = C.inGravityWell(sc, x.pos);if (q && (!z || q.depth > z.depth)) { u = x;z = q; } }return way.o = go(runClear(w, u, wellWayOut(z, u.pos, v, sc))); }/* the one deepest in it leads the way out */
- if (bars.includes('primary-side')) return way.o = go(scale(sc.parentDir, -1));
+ if (bars.includes('interdicted')) { let u = us.find(x => x.id === sp.wellLead), z = u && C.inGravityWell(sc, u.pos);if (!z) for (const x of us) { const q = C.inGravityWell(sc, x.pos);if (q && (!z || q.depth > z.depth)) { u = x;z = q; } }
+  sp.wellLead = u.id;return way.o = go(runClear(w, u, wellWayOut(z, u.pos, v, sc)), false, false); }/* the one deepest in it leads the way out, until it is out itself: with the middle of a well among them, two on either side of it would turn the group back and forth */
+ if (bars.includes('primary-side')) return way.o = go(scale(sc.parentDir, -1), false, false);
  const pdir = sc.parentDir, toward = pdir ? v[0] * pdir[0] + v[2] * pdir[2] : 0;
  if (us.some((u, i) => !bars[i] && jumpVectorIntoZone(sc, u.pos, v, sc.radius * 2))) return way.o = stop();/* outside, with the zone before them: they wait there */
  if (!bars.some(Boolean)) return way.o = toward > 0 ? stop() : go(v, true);
@@ -29448,7 +29450,7 @@ function departPace(w, g, lifted) {
 function flagFirst(g, l) { const i = l.findIndex(u => u.id === g.flag);if (i > 0) l.unshift(l.splice(i, 1)[0]);return l; }
 function groupStations(w, sys, us, byId, sysOf, dt = 0) {
  const plan = new Map(), groups = new Map(), battle = w.battles.has(sys);
- for (const u of us) { if (u.manual || u.out || u.towedBy) continue;const g = w.groups.get(u.group), go = u.jump ? departOrder(w, g) : null;if (u.jump ? !go : u.order.type !== 'group') continue; if (!go) { const o = effectiveOrder(u, w);if (o.type === 'escort' || o.apart) continue; } if (!g) continue; let a = groups.get(g.id); if (!a) groups.set(g.id, a = {g, m: [], late: []}); (u.warp ? a.late : a.m).push(u); }
+ for (const u of us) { if (u.manual || u.out || u.towedBy) continue;const g = w.groups.get(u.group), go = u.jump ? departOrder(w, g) : null;if (u.jump ? !go || !departAble(u) : u.order.type !== 'group') continue; if (!go) { const o = effectiveOrder(u, w);if (o.type === 'escort' || o.apart) continue; } if (!g) continue; let a = groups.get(g.id); if (!a) groups.set(g.id, a = {g, m: [], late: []}); (u.warp ? a.late : a.m).push(u); }
  for (const [id, a] of groups) if (!a.m.length) groups.delete(id);
  const foeC = new Map();
  const foeCentre = side => { if (foeC.has(side)) return foeC.get(side); let x = 0, z = 0, n = 0; for (const f of us) if (f.side !== side && !f.warp && known(w, side, f, 2) && seenFighting(w, side, f)) { const p = seenAt(w, side, f); if (!p) continue; x += p[0]; z += p[2]; n++; } const c = n ? [x / n, 0, z / n] : null; foeC.set(side, c); return c; };
@@ -29461,7 +29463,7 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
   let tf = g.tf;if (!tf || tf.sys !== sys) { tf = g.tf = tfInit(m, sys, w.time, g.arriveVel?.sys === sys && w.time - g.arriveVel.t < 5 ? g.arriveVel : null); delete g.arriveVel; }
   // a controller not run for a while (out of battle the system rests) starts again from rest
   if (w.time - (tf.t ?? w.time) > 1) { tf.vel = go ? [...(m[0].velocity || [0, 0, 0])] : [0, 0, 0];if (go) tf.ref = sub(m[0].pos, frameVec(hdgVec(tf.hdg), tfLocal(tf, m[0].id)));/* 2026-12-28 its ships went by themselves meanwhile */ }tf.t = w.time;
-  if (tf.form !== g.formation || tf.open !== battle || tf.sig !== sig) { const change = tf.form != null && tf.form !== g.formation; tfSlots(w, g, tf, all, battle, tf.form != null); if (change) { tf.reform = true; tf.formT = w.time; } }
+  if (tf.form !== g.formation || tf.open !== battle || tf.sig !== sig) { const change = tf.form != null && tf.form !== g.formation; tfSlots(w, g, tf, all, battle, tf.form != null); if (go) delete g.spool.lies;if (change) { tf.reform = true; tf.formT = w.time; } }
   // 2026-12-28 A group that prepares its jump leaves as it lies: nobody changes places on the way out (a frame laid anew sent ships across each other); only one farther off than DEPART.apart closes up.
   if (go && g.spool.lies !== tf.sig) { g.spool.lies = tf.sig;const c = Math.cos(tf.rot), s = Math.sin(tf.rot);
    for (const u of all) { const q = scale(toLocal(tf.hdg, sub(u.pos, tf.ref)), 1 / tf.spread);if (len(sub(q, tfLocal({...tf, spread: 1}, u.id))) <= DEPART.apart) tf.slot[u.id] = [q[0] * c + q[2] * s, q[1], -q[0] * s + q[2] * c]; } }

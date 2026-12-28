@@ -50,3 +50,23 @@ test('a sound but slow design sets the pace of an ordinary move',()=>{
  const x=world(['tector','vigil','vigil']);R.orderGroup(x.w,x.g.id,{type:'move',point:[2e7,0,0]});for(let i=0;i<960;i++)R.tick(x.w,.25);
  assert.ok(x.spread()<10e3,`${(x.spread()/1e3).toFixed(1)} km apart after 240 s`);assert.ok(C.len(x.us[0].velocity)>5e3&&C.len(x.us[1].velocity)<C.normalTopSpeed(x.us[0])*1.01);assert.equal(R.taskForceInfo(x.w,x.g.id).slow,x.us[0].id);
 });
+
+// Review of the change, 2026-12-28: places where the group's one way out could hold it.
+const well=(x,at,reach)=>{x.scene.wells=[{kind:'well',id:'w',side:1,center:at,radius:1e5,g0:.7*(reach/1e5)**2}];assert.ok(Math.abs(C.jumpExclusionRadius(x.scene.wells[0])/reach-1)<1e-9);};
+const within=x=>x.us.some(u=>C.inGravityWell(x.scene,u.pos));
+test('at rest outside the zone a group stays where it is as it charges, and its frame stays a number',()=>{
+ const x=world(['procursator','vigil'],{charge:.5}),a=x.S[x.sys].pos,b=x.S[x.nb[0]].pos,d=C.norm([b[0]-a[0],0,b[1]-a[1]]);x.us.forEach((u,i)=>{u.pos=[d[0]*4e7-d[2]*3e3*i,0,d[2]*4e7+d[0]*3e3*i];u.yaw=Math.atan2(d[2],d[0]);u.velocity=[0,0,0];});
+ assert.equal(R.jumpBarred(x.w,x.us[0]),null);assert.ok(R.orderJump(x.w,x.g.id,x.nb[0]).ok);for(let i=0;i<200;i++){R.tick(x.w,.25);assert.ok(x.g.tf.ref.concat(x.g.tf.vel).every(Number.isFinite),'tick '+i);}assert.ok(x.us.every(u=>C.len(u.velocity)<1));assert.ok(x.spread()<4e3);
+});
+test('a battle that opens as they charge lays no new places: nobody is sent across another',()=>{
+ const x=world(['imperial','vigil','victory','tector'],{charge:.5});assert.ok(R.orderJump(x.w,x.g.id,x.nb[0]).ok);for(let i=0;i<200;i++)R.tick(x.w,.25);const q=x.us.map(u=>C.sub(u.pos,x.us[0].pos));x.h.sys=x.sys;x.en.forEach(e=>{e.sys=x.sys;e.pos=[1.5e7,0,1.5e7];});
+ for(let i=0;i<600;i++)R.tick(x.w,.25);assert.ok(x.us.every(u=>!u.lastBump&&!u.out),'nobody struck');x.us.forEach((u,i)=>assert.ok(C.len(C.sub(C.sub(u.pos,x.us[0].pos),q[i]))<2e3,u.p.name+' keeps its place'));
+});
+test('out of a gravity well the group goes together: with its middle between the ships, and by the rim of the space',()=>{
+ for(const [name,at,ship,reach] of [['the middle between them',[4e7,0,0],i=>[4e7,0,i?4e3:-4e3],2e6],['by the rim',[.9,0,0],i=>[.925,0,i*3e3],2.5e6]]){const x=world(['procursator','vigil'],{charge:.2}),E=x.scene.radius,m=v=>Math.abs(v[0])<2?[v[0]*E,0,v[2]]:v;
+  x.us.forEach((u,i)=>{u.pos=m(ship(i));u.velocity=[0,0,0];});well(x,m(at),reach);assert.ok(within(x));assert.ok(R.orderJump(x.w,x.g.id,x.nb[0]).ok);let far=0;for(let i=0;i<4*500&&within(x);i++){R.tick(x.w,.25);far=Math.max(far,x.spread());}
+  assert.ok(!within(x),name+': they are out of it');assert.ok(far<12e3,`${name}: ${(far/1e3).toFixed(1)} km apart at most`);assert.ok(x.us.every(u=>!u.lastBump));}
+});
+test('a ship that cannot come about does not keep the others standing',()=>{
+ const x=world(['procursator','vigil','victory'],{charge:.2}),lame=x.us[2];lame.p={...lame.p,turnRate:0};assert.ok(R.orderJump(x.w,x.g.id,x.nb[0]).ok);for(let i=0;i<480;i++)R.tick(x.w,.25);assert.ok(C.len(x.us[0].velocity)>1e4&&C.len(x.us[1].velocity)>1e4);assert.ok(C.len(C.sub(x.us[0].pos,x.us[1].pos))<6e3);
+});
