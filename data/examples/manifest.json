@@ -1720,16 +1720,16 @@
   },
   "lucrehulk_transport": {
    "combat": {
-    "sha256": "d6337879c30fe178ee203c68fbc77cace846e7d68d29998ca7c179e30d4be7bd"
+    "sha256": "7786efd7b87f2cce28a6f8822a3f1a245627c1531e149363cbb9a03c365abcca"
    },
    "design": {
-    "sha256": "a13e48a174331abea24067e7f25be70a5bd4bfb30116599ba16a99a98051d64b",
-    "jsonSha256": "4fe198a7e404accb478aa6cc1b121e8f235912f7edf1314a351d6b6969386a14",
-    "blueprintSha256": "2db68d35eb4dc06d269055cca532a44b161f34053250a924fad6f255594b4a74"
+    "sha256": "dd7aeaf9614c076e8e40597d800f24e2357422976c04f3a1940ac12333067756",
+    "jsonSha256": "e5e33dc8cae262d9f9d227f8b88710eb92cb72b3b67e88a78df113a3f0cc4237",
+    "blueprintSha256": "cd460871c582e7054f87c934f176b0e8ba38efa4e9a11c9e4c2c0b0dfca7aa82"
    },
    "prepared": {
-    "sha256": "3264511a3f102d69b7b2e6615d0d4245d6cca9483f7355fe52708dd24309be9d",
-    "jsonSha256": "a8b8e7333a64d882f1486e4b6a2a680c6d4e723a25368b618d3e8c30d12845d2"
+    "sha256": "c1dc4a732e8feb5f6281dd28f66fa4956a14c1c59d7f69d308f2456fc283a17a",
+    "jsonSha256": "cff715932eef648e1db9365856fa3c4d69c06dd3bc4a9748ff5be756521cc155"
    },
    "listing": {
     "name": "Lucrehulk-class LH-3210 Transport",

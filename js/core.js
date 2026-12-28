@@ -9981,7 +9981,7 @@ function normalizeGroundForces(rows){
   const kind=Object.hasOwn(GROUND_KINDS,r.kind)?r.kind:'troops',size=kind!=='vehicle'?1:Number.isFinite(r.size)?Math.round(clamp(r.size,GROUND_LIMITS.minSize,GROUND_LIMITS.maxSize)*100)/100:1;
   const count=Number.isFinite(r.count)?Math.floor(clamp(r.count,0,GROUND_LIMITS.maxCount)):0;
   const name=(typeof r.name==='string'?r.name:'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,GROUND_LIMITS.nameLength)||({troops:'歩兵部隊 ',droids:'ドロイド部隊 ',vehicle:'車両隊 '})[kind]+(i+1);
-  if(kind!=='vehicle'){const heavy=cleanGroundHeavy(r.heavy);return heavy.length?{id,name,kind,size,count,heavy}:{id,name,kind,size,count};}
+  if(kind!=='vehicle'){const heavy=cleanGroundHeavy(r.heavy);return heavy.length?{id,name,kind,size,count,...(kind==='droids'&&r.folded===true?{folded:true}/* 2026-12-28 (user「車両に詰め込めばいいのでは？」) they travel folded in the seats of the row's vehicles (foldedDroids) */:{}),heavy}:{id,name,kind,size,count};}
   // v20 vehicles ride in the hangars: a type, or a box (old rows: their size in 600 m³ units).
   const type=Object.hasOwn(VEHICLE_TYPES,r.type)?r.type:(r.type===undefined&&!cleanDims(r.dims)?hintType(VEHICLE_HINTS,name):null);
   if(type)return {id,name,kind,type,size:vehicleStowSize(VEHICLE_TYPES[type].dims),count};
@@ -9999,8 +9999,10 @@ function cleanGroundHeavy(list){
   const m=Number.isFinite(h.massT)?h.massT:design?.craft?.mass;if(Number.isFinite(m)&&m>=0&&Number.isFinite(Math.round(m*1e6)))o.massT=Math.round(m*1e6)/1e6/* no cap: an air row's design mass has none (physics review 2026-12-17) */;if(Number.isFinite(h.troops)&&h.troops>0)o.troops=Math.floor(clamp(h.troops,0,GROUND_LIMITS.maxCount))/* troops the vehicle carries (a converted catalogue vehicle's) */;if(design)o.design=design;return o;}).filter(Boolean);
 }
 // The rows the loading rules read: a unit's heavy equipment becomes vehicle rows of their own (id "<unit>~h<k>", unit = the unit's id).
+// 2026-12-28 The droids of a planned row that travel in the seats of its own vehicles: they ask no room of the ship.
+function foldedDroids(r){return r?.kind==='droids'&&r.folded===true?Math.min(r.count,(r.heavy||[]).reduce((n,h)=>n+h.count*(h.troops||0),0)):0;}
 function expandGroundForces(rows){
- const out=[];for(const r of normalizeGroundForces(rows)){if(!r.heavy){out.push(r);continue;}const {heavy,...u}=r;out.push(u);
+ const out=[];for(const r of normalizeGroundForces(rows)){if(!r.heavy){out.push(r);continue;}const {heavy,folded,...u}=r,inVehicles=foldedDroids(r);if(inVehicles)u.inVehicles=inVehicles;out.push(u);
   heavy.forEach((h,k)=>out.push({id:r.id+'~h'+(k+1),name:h.name,kind:'vehicle',dims:h.dims.slice(),size:vehicleStowSize(h.dims),count:h.count,unit:r.id,...(Number.isFinite(h.massT)?{massT:h.massT}:{}),...(h.troops?{troops:h.troops}:{}),...(h.design?{design:h.design}:{})}));}
  return out;
 }
@@ -10008,14 +10010,14 @@ function groundStatus(ship,S){
  const rows=expandGroundForces(ship.plannedGround??ship.groundForces)/* 2026-12-11 #112 a design's planned load, or the rows of a manifest given as groundForces (a design keeps none: clearDesignLoadouts) */,K=S?.personVolume||personVolume(ship.hull?.L),room=Math.max(0,S?.plannedTroopVolume??S?.troopVolume??0)/* 2026-12-11 #112 the troop space the planned air wing leaves */,seats=Math.max(0,S?.seatTroops||0)/* 2026-12-05 phase B (physics review): a troop bay's seats carry one soldier or one droid each (seatCrew), the living volume the rest — the same count as S.troopCapacity and S.droidCapacity */,stowed=new Map(((S?.plannedAviation||S?.aviation)?.vehicles||[]).map(r=>[r.id,r])),veh=((S?.plannedAviation||S?.aviation)?.vehicleSize||0)+((S?.plannedAviation||S?.aviation)?.freeSize||0),used={troops:0,droids:0,vehicle:0};
  let left=room,seatsLeft=seats,usedV=0/* the volume asked of the living space; the seated ask none */;
  // Soldiers take the seats first (a droid in store asks 5 m³, a soldier the living space of one person), whatever the order of the rows (physics review 2026-12-05).
- const seatOf=new Map();for(const r of rows)if(r.kind==='troops'){const n=Math.min(r.count,seatsLeft);seatOf.set(r.id,n);seatsLeft-=n;}for(const r of rows)if(r.kind==='droids'){const n=Math.min(r.count,seatsLeft);seatOf.set(r.id,n);seatsLeft-=n;}
+ const seatOf=new Map();for(const r of rows)if(r.kind==='troops'){const n=Math.min(r.count,seatsLeft);seatOf.set(r.id,n);seatsLeft-=n;}for(const r of rows)if(r.kind==='droids'){const n=Math.min(r.count-(r.inVehicles||0),seatsLeft);seatOf.set(r.id,n);seatsLeft-=n;}
  const out=rows.map(r=>{let fit;used[r.kind]+=r.kind==='vehicle'?r.size*r.count:r.count;
   if(r.kind==='vehicle'){const q=stowed.get(r.id);fit=q?.embarked??0;return {...r,embarked:fit,unembarked:r.count-fit,loaded:q?.loaded||0,stowed:q?.stowed||0,landable:!!q?.landable,tooLarge:!!q?.tooLarge,dims:q?.dims||groundDims(r)};}
-  else{const per=r.kind==='droids'?DROID_STORE_M3:K,seated=seatOf.get(r.id)||0,inRoom=Math.min(r.count-seated,Math.max(0,Math.floor((left+1e-6)/per)));left-=inRoom*per;fit=seated+inRoom;usedV+=(r.count-seated)*per;}
+  else{const per=r.kind==='droids'?DROID_STORE_M3:K,seated=(seatOf.get(r.id)||0)+(r.inVehicles||0),inRoom=Math.min(r.count-seated,Math.max(0,Math.floor((left+1e-6)/per)));left-=inRoom*per;fit=seated+inRoom;usedV+=(r.count-seated)*per;}
   return {...r,embarked:fit,unembarked:r.count-fit};});
  const sum=(k,f)=>out.filter(r=>r.kind===k).reduce((n,r)=>n+r[f],0);
  return {rows:out,personVolume:K,droidVolume:DROID_STORE_M3,space:{used:usedV,capacity:room,left:Math.max(0,left)},
-  troops:{used:used.troops,capacity:seats+Math.floor(room/K+1e-9),embarked:sum('troops','embarked')},droids:{used:used.droids,capacity:seats+Math.floor(room/DROID_STORE_M3+1e-9),embarked:sum('droids','embarked')},
+  troops:{used:used.troops,capacity:seats+Math.floor(room/K+1e-9),embarked:sum('troops','embarked')},droids:{used:used.droids,capacity:seats+rows.reduce((n,r)=>n+(r.inVehicles||0),0)+Math.floor(room/DROID_STORE_M3+1e-9),embarked:sum('droids','embarked')},
   vehicles:{used:used.vehicle,capacity:veh,count:sum('vehicle','count'),embarked:sum('vehicle','embarked'),loaded:sum('vehicle','loaded')},lift:(S?.plannedAviation||S?.aviation)?.lift||{troops:0,troopsInVehicles:0,vehicleSize:0,loadedSize:0,boxes:[],transports:[],vehicles:0,vehicleBox:null}};
 }
 // Craft types taken out of the catalogue: rows that name one are dropped when a complement is read (user decision
@@ -21399,7 +21401,7 @@ function deckCrewQuarters(ship,need,habitable){
 // What the crew needs on the decks: the ship's crew, the planned air wing and its support, the planned troops (each with its share of mess and
 // recreation), raised by the share the conduits take (S.habitableVolume = the allotted room less the conduits' share of it).
 function deckCrewNeed(ship,S,lostVolume,interiorVolume){/* lostVolume: the conduits' and (#170) the plating's */
- const oV=officerVolume(),rV=personVolume(),air=airWingHeadcount(plannedAirRows(ship)),troops=normalizeGroundForces(ship.plannedGround).filter(r=>r.kind==='troops').reduce((n,r)=>n+r.count,0),droids=normalizeGroundForces(ship.plannedGround).filter(r=>r.kind==='droids').reduce((n,r)=>n+r.count,0)/* physics review 2026-12-16: the planned droids are stored in the troop space (groundStatus, DROID_STORE_M3 each), which the decks now give out only on demand */,man=CREW_PROFILES.manual;
+ const oV=officerVolume(),rV=personVolume(),air=airWingHeadcount(plannedAirRows(ship)),troops=normalizeGroundForces(ship.plannedGround).filter(r=>r.kind==='troops').reduce((n,r)=>n+r.count,0),droids=normalizeGroundForces(ship.plannedGround).filter(r=>r.kind==='droids').reduce((n,r)=>n+r.count-foldedDroids(r),0)/* physics review 2026-12-16: the planned droids are stored in the troop space (groundStatus, DROID_STORE_M3 each), which the decks now give out only on demand */,man=CREW_PROFILES.manual;
  /* 2026-12-16 #135 physics review round 4: the planned troops (then droids) a troop deck seats are housed there (groundStatus seats them first), so the decks build quarters for the rest only */
  const seatsLeft0=troopSeatCount(ship,S),seatedT=Math.min(troops,seatsLeft0),seatedD=Math.min(droids,seatsLeft0-seatedT);
  const support=(air.total+troops)*man.support,supportOfficers=support*man.officers.support,crew=Math.max(0,S.crew||0),crewO=Math.min(crew,Math.max(0,S.crewOfficers||0));
@@ -28134,6 +28136,8 @@ function normalizeFormation(t) {
  return {id, version: 1, name: String(t.name || '自作陣形').slice(0, 40), slots};
 }
 // A ship's role and size class for slot matching (provisional thresholds).
+// 2026-12-28 Who leads when the flagship is gone: the first that can fight, a transport only where there is no other.
+const nextFlag = (w, g) => { const ok = g.units.filter(x => fighting(w.units.get(x)));return ok.find(x => shipConduct(w.units.get(x)) !== 'flee') || ok[0] || g.units[0] || null; };
 const shipSize = u => (u.p.len || 0) >= 1000 ? 'large' : (u.p.len || 0) >= 300 ? 'medium' : 'small';
 // 2026-12-27 (docs/design-doctrine-2026-12-27.md) What the player chose the ship to be used as (Core.cleanDoctrine, on its design's info), or null: then every rule here goes by the design, as before.
 const NO_ROLES = Object.freeze([]), shipDuty = u => { const d = u?.info?.doctrine;return d && (d.type || d.roles?.length) ? d : null; }, rolesOf = u => shipDuty(u)?.roles || NO_ROLES;
@@ -31752,7 +31756,7 @@ function orderDetach(w, id) {
  const h = makeGroup(w, g.side, g.name.replace(/（分離）$/, '') + '（分離）', g.sys);h.units = [id];h.ctg = null/* out of the joint group: its jump orders do not wait for a ship that cannot come about */;h.formation = g.formation;h.turnMode = g.turnMode;h.speed = g.speed;g.units = g.units.filter(x => x !== id);u.group = h.id;h.flag = id;
  u.jump = null;/* (physics review 2026-12-10) it no longer takes part in the jump: back under orders */
  const sp = g.spool;if (sp?.seq) { const k = sp.seq.indexOf(id);if (k >= 0) { sp.seq = sp.seq.filter(x => x !== id);if (k < sp.left) sp.left--; } }
- if (g.flag === id) g.flag = g.units.find(x => fighting(w.units.get(x))) || g.units[0] || null;
+ if (g.flag === id) g.flag = nextFlag(w, g);
  g.spool.readiness = {...g.spool.readiness, units: (g.spool.readiness?.units || []).filter(x => x.id !== id)};
  event(w, `${g.name}：針路を合わせられない ${u.name} を分離`, {side: g.side, sys: g.sys});
  return {ok: true, group: h.id};
@@ -31775,7 +31779,7 @@ const rearSeconds = u => Math.round(900 + 2700 * clamp(1 - unitStruct(u) + (u.se
 function orderRecover(w, id) {
  const u = w.units.get(id), why = recoverCheck(w, u);if (why) return {ok: false, why};
  const from = u.sys, g = w.groups.get(u.group), dur = rearSeconds(u);
- if (g) { g.units = g.units.filter(x => x !== u.id); if (g.flag === u.id) g.flag = g.units.find(x => fighting(w.units.get(x))) || g.units[0] || null; }
+ if (g) { g.units = g.units.filter(x => x !== u.id); if (g.flag === u.id) g.flag = nextFlag(w, g); }
  if (u.towedBy) { const t = w.units.get(u.towedBy); if (t) releaseTractor(w, t); u.towedBy = null; }
  u.status = 'rear';u.rear = {from, at: w.time, back: w.time + dur, group: g?.name || ''};u.sys = null;u.group = null;u.velocity = [0, 0, 0];u.fall = null;u.supplyNeed = null;
  for (const sid of u.squads) { const q = w.squads.get(sid); if (q && q.state === 'docked') q.sys = null; }
@@ -32208,7 +32212,7 @@ function aiDisperse(w, side, A, P) {
  const bySys = new Map();for (const u of pool) { let a = bySys.get(u.sys); if (!a) bySys.set(u.sys, a = []); a.push(u); }
  for (const list of bySys.values()) for (let i = 0; i < list.length; i += P.raidSize) {
   const part = list.slice(i, i + P.raidSize), lead = part[0], h = makeGroup(w, side, `${lead.name} 襲撃隊`, lead.sys);
-  for (const u of part) { const g = w.groups.get(u.group); if (g) { g.units = g.units.filter(x => x !== u.id); if (g.flag === u.id) g.flag = g.units.find(x => fighting(w.units.get(x))) || g.units[0] || null; } h.units.push(u.id); u.group = h.id; }
+  for (const u of part) { const g = w.groups.get(u.group); if (g) { g.units = g.units.filter(x => x !== u.id); if (g.flag === u.id) g.flag = nextFlag(w, g); } h.units.push(u.id); u.group = h.id; }
   h.flag = lead.id;h.formation = 'column';A.raiders.push(h.id);
  }
  for (const g of gs) if (!g.units.length) { w.groups.delete(g.id); A.main = A.main.filter(x => x !== g.id); A.det = A.det.filter(x => x !== g.id); }

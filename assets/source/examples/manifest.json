@@ -525,9 +525,9 @@
   },
   "lucrehulk_transport": {
    "file": "assets/source/examples/lucrehulk_transport.json.gz",
-   "gzip_sha256": "91e259577592607f24e8368d97f54986b856fc8a624240c1bf282ea71e817445",
-   "source_sha256": "edcb20c96930d3adc919d2dcb4c448973ea4aabc26bf821a19a88f552569788f",
-   "source_bytes": 793290
+   "gzip_sha256": "e43a500fd6d62c2bb97dcaa20184a72af65c4cd02a575a01104b989b479fb34c",
+   "source_sha256": "5755ceb3d06a61705eaf83add424f9f4bd5840c60336d62e2bbebd279d73b50e",
+   "source_bytes": 793302
   },
   "marauder": {
    "file": "assets/source/examples/marauder.json.gz",
