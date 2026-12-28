@@ -1982,6 +1982,12 @@ function yardPush(Y, pos, r) {
   if (!any) return null; const F = yardFrame(Y, i), d = p.map((v, k) => v - start[k]); return [0, 1, 2].map(k => F[0][k] * d[0] + F[1][k] * d[1] + F[2][k] * d[2]);
 }
 // Where a straight path a → b (about the planet's centre) first meets the ring: {t: its share of the way, n: the way out of what it struck}, or null.
+// Whether the picture can show the harbour (S.k 0) or the yard (1): not from within the other one's walls, nor where the ball about it lies outside the view.
+function yardPortSeen(Y, S, E, m, fov, wide) {
+  const q = YARD_PORT, e = yardIn(Y, Y.port.i, E), W = q.works, x = e[0] - Y.port.at[0], y = e[1] - Y.port.at[1], d = q.lip - e[2], room = Math.hypot(x, d - q.room.z * -1) < q.room.r && Math.abs(y) < q.room.high || Math.abs(x) < q.mouths[3] + q.half && Math.abs(y) < q.high && d > q.hall && d < q.end, works = Math.abs(x - W.x) < W.half && Math.abs(y - W.y) < W.high && d > q.hall && d < W.deep;
+  if (S.k ? room : works) return false; const c = yardOut(Y, Y.port.i, S.mid).map((v, k) => v - E[k] + m.eye[k]), V = m.V, at = k => V[k] * c[0] + V[4 + k] * c[1] + V[8 + k] * c[2] + V[12 + k], t = Math.tan(fov / 2), z = -at(2), side = (v, t) => (Math.abs(v) - z * t) / Math.hypot(1, t) < S.r;
+  return z > -S.r && side(at(0), t * wide) && side(at(1), t);
+}
 function yardStruck(Y, a, b, fine = false) {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (!(l > 0) || Math.min(yardOff(Y, a), yardOff(Y, b)) > l + YARD.tall) return null; const steps = Math.max(1, Math.ceil(l / 9000)); let best = null;
   for (let s = 0; s < steps && !best; s++) { const at = t => [0, 1, 2].map(k => a[k] + (b[k] - a[k]) * t), t0 = s / steps, t1 = (s + 1) / steps, A = at(t0), B = at(t1); if (Math.min(yardOff(Y, A), yardOff(Y, B)) > l / steps + YARD.tall) continue; const set = new Set(); for (const e of [A, B]) { const i = yardIndex(Y, e), x = yardIn(Y, i, e)[0]; set.add(i); if (Math.abs(x) > Y.L / 2 - YARD.over) set.add((i + (x > 0 ? 1 : Y.n - 1)) % Y.n); }
@@ -3448,7 +3454,7 @@ class Renderer {
       for (const [s, first, n] of S.sets) { const M = Q.mesh[s]; gl.bindBuffer(gl.ARRAY_BUFFER, M.b); gl.vertexAttribPointer(a.aPos, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(a.aNor, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ARRAY_BUFFER, S.b); many.forEach((k, j) => gl.vertexAttribPointer(a[k], 4, gl.FLOAT, false, 48, first * 48 + j * 16)); X.drawArraysInstancedANGLE(gl.TRIANGLES, 0, M.n, n); this.yardDrawn += M.n / 3 * n; } };
     const P = M4.persp(this.cam.fov, this.canvas.width / Math.max(1, this.canvas.height), Math.max(1500, off * .4), Math.hypot(...E) + Y.r0 * 1.1), back = M4.mul(P, m.V); gl.uniformMatrix4fv(p.u.uVP, false, back); const whole = () => { put(Q.whole); if (off < 4e6) put(Q.mid); };
     if (air > 0) { gl.colorMask(false, false, false, false); whole(); gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); whole(); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT); }
-    else { whole(); gl.clear(gl.DEPTH_BUFFER_BIT); if (off < YARD.from) { this.yardNear(Y, Q, E, i0, off); gl.uniformMatrix4fv(p.u.uVP, false, m.VP); put(Q.near); if (Q.port && Y.port && Q.portOn) put(Q.port); put(Q.fit); } }
+    else { whole(); gl.clear(gl.DEPTH_BUFFER_BIT); if (off < YARD.from) { this.yardNear(Y, Q, E, i0, off); gl.uniformMatrix4fv(p.u.uVP, false, m.VP); put(Q.near); if (Q.port && Y.port && Q.portOn) for (const S of Q.port) if (yardPortSeen(Y, S, E, m, this.cam.fov, this.canvas.width / Math.max(1, this.canvas.height))) put(S); put(Q.fit); } }
     for (const k of many) X.vertexAttribDivisorANGLE(a[k], 0); for (const k of all) gl.disableVertexAttribArray(a[k]); gl.disable(gl.CULL_FACE);
   }
   // Bodies [stretch, body, reach] as one buffer, those of a shape together; about the middle of the stretch `at`, or (null) about the planet's centre.
@@ -3460,12 +3466,12 @@ class Renderer {
   // What stands near by, bodies and fittings: gathered anew when the eye has gone a little way, a few milliseconds of each picture at the most.
   yardNear(Y, Q, E, i0, off) {
     const gl = this.gl; if (!Q.near || Q.near.at !== i0) { const l = []; for (let k = -YARD.near; k <= YARD.near; k++) { const i = (i0 + k + Y.n) % Y.n; for (const q of yardParts(Y, i)) l.push([i, q, 0]); } if (Q.near) gl.deleteBuffer(Q.near.b); Q.near = this.yardSet(Y, i0, l); }
-    if (Y.port) { Q.portOn = Math.hypot(...yardOut(Y, Y.port.i, Y.port.at).map((v, k) => v - E[k])) < YARD_PORT.near; if (Q.portOn && !Q.port) Q.port = this.yardSet(Y, Y.port.i, Y.port.list.filter(q => !q.ghost).map(q => [Y.port.i, q, q.reach || 6000 + Math.max(...q.h) * 60])); }
+    if (Y.port) { Q.portOn = Math.hypot(...yardOut(Y, Y.port.i, Y.port.at).map((v, k) => v - E[k])) < YARD_PORT.near; if (Q.portOn && !Q.port) Q.port = [0, 1].map(k => { const W = YARD_PORT.works, l = Y.port.list.filter(q => !q.ghost && +(q.p[0] > Y.port.at[0] + W.x - W.half * 1.5) === k), lo = [0, 1, 2].map(j => Math.min(...l.map(q => q.p[j] - Math.max(...q.h)))), hi = [0, 1, 2].map(j => Math.max(...l.map(q => q.p[j] + Math.max(...q.h))));/* the harbour and the yard, each left out of the picture where it is not seen */ return Object.assign(this.yardSet(Y, Y.port.i, l.map(q => [Y.port.i, q, q.reach || 6000 + Math.max(...q.h) * 60])), {k, mid: lo.map((v, j) => (v + hi[j]) / 2), r: Math.hypot(...lo.map((v, j) => hi[j] - v)) / 2}); }); }
     if (off > YARD.reach) { if (Q.fit) { gl.deleteBuffer(Q.fit.b); Q.fit = null; } Q.work = null; return; }
     if (!Q.work && (!Q.fit || Math.hypot(...E.map((v, k) => v - Q.fit.eye[k])) > 260)) { const l = []; Q.work = {l, eye: E, at: i0, go: yardSquares(Y, i0, yardIn(Y, i0, E), l)}; }
     if (Q.work) { const t = performance.now(), w = Q.work; let done = false; while (!(done = w.go.next().done) && performance.now() - t < 4); if (done) { if (Q.fit) gl.deleteBuffer(Q.fit.b); Q.fit = this.yardSet(Y, w.at, w.l); Q.fit.eye = w.eye; Q.work = null; } }
   }
-  dropYard() { const Q = this.yard, gl = this.gl; if (!Q) return; for (const M of [...Q.mesh, Q.whole, Q.mid, Q.near, Q.port, Q.fit]) if (M) gl.deleteBuffer(M.b); this.yard = null; }
+  dropYard() { const Q = this.yard, gl = this.gl; if (!Q) return; for (const M of [...Q.mesh, Q.whole, Q.mid, Q.near, ...(Q.port || []), Q.fit]) if (M) gl.deleteBuffer(M.b); this.yard = null; }
   // The land of the other worlds, tile by tile: the nearer, the finer. Q.leaf: the tiles that make up the ground now, on which hulls and rounds are felt too (landGround).
   drawLand(m, ground, E, h, shadow) {
     const kind = ground.kind || 0, K = LAND.kinds[kind]; if (!K || ground.air == null || h > LAND.from * 1.07) return; const gl = this.gl;
