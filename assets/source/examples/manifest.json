@@ -259,6 +259,12 @@
    "source_sha256": "7d3e769c4211e26aa03516f5af5b9eb74d44682a05caf0abb8928ae9a8b759a8",
    "source_bytes": 300318
   },
+  "dominator": {
+   "file": "assets/source/examples/dominator.json.gz",
+   "gzip_sha256": "d87e3dd5bd8af4e1c5aef8e13233f288f8edca2f57eabda0a94aab890b7df597",
+   "source_sha256": "919da1207320e7e68803ad9968a6cba8f1b48152984c4b7b783068923edcb39a",
+   "source_bytes": 891715
+  },
   "dp20": {
    "file": "assets/source/examples/dp20.json.gz",
    "gzip_sha256": "02ee3eb3cc87f4a386056d87ad5ace99635f642c6a0f8dfe7e7f3076b14d91d1",

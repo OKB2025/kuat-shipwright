@@ -1,6 +1,6 @@
 {
  "schemaVersion": 2,
- "built": "2026-12-27",
+ "built": "2026-12-28",
  "ships": {
   "a_sf_01_b_wing": {
    "design": {
@@ -877,6 +877,27 @@
     "faction": "rebel",
     "len": 149.636,
     "cls": "コルベット",
+    "craft": false
+   }
+  },
+  "dominator": {
+   "combat": {
+    "sha256": "519e606c6b2c7919816d391665ccf58f2e6f355d374b9c54cdd68cd3b796bdc2"
+   },
+   "design": {
+    "sha256": "93725cb88245f0180736fa30aa6887e341f20ba4bd42eb8bf3a90e8367d08c97",
+    "jsonSha256": "6edc45185b9c726a8c664a8930829c9ff1b361461106ac14f4fd29e4e5ac54e4",
+    "blueprintSha256": "5487e67e809d9712b213f7e0b30565edd3b11555240820a46f0725e62c916132"
+   },
+   "prepared": {
+    "sha256": "dc82d15f0c5a5975ad4e46fcc3deff6ed28b9e0fb53ccdb90ba9577781f506f7",
+    "jsonSha256": "a8c19762fbe805c60355d2c21190aa038fdd9712b802375b7f63c9405929188f"
+   },
+   "listing": {
+    "name": "ドミネーター級スター・デストロイヤー",
+    "faction": "empire",
+    "len": 1600,
+    "cls": "軽スター・デストロイヤー",
     "craft": false
    }
   },
