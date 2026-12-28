@@ -38,7 +38,7 @@ test('each fights a Venator in the computed battle: it hits, is hit, and no figu
  for(const k of KEYS){const d=J(D[k]),e=J(D.venator);d.key='A';e.key='B';
   const w=R.createWorld({mode:'test',region:'kuat',seed:11,sensors:false,designs:[d,e],sides:[{faction:NINE[k][1],ai:false},{faction:'republic',ai:false}],fleets:[[{design:'A',air:[]}],[{design:'B',air:[]}]]}),us=[...w.units.values()],a=us.find(u=>u.side===0),b=us.find(u=>u.side===1);
   w.groups.get(b.group).sys=a.sys;b.sys=a.sys;b.pos=C.add(a.pos,[15000,0,1000]);R.orderGroup(w,a.group,{type:'attack',target:b.id});R.orderGroup(w,b.group,{type:'attack',target:a.id});assert.ok(a.shieldMax>0,k);
-  for(let s=0;s<420/* 2026-12-28 was 300: a ship at rest turns at .45 of its rate as in the trial (docs/steady-approach-2026-12-28.md), and the Venator, set down with its stern to the Arquitens, is back in range after 320 s, not 105 */&&!(a.dmgDone>0&&b.dmgDone>0&&s>=120);s+=.5)R.tick(w,.5);
+  for(let s=0;s<300&&!(a.dmgDone>0&&b.dmgDone>0&&s>=120);s+=.5)R.tick(w,.5);
   assert.ok(a.dmgDone>0,k+' hits');assert.ok(b.dmgDone>0,k+' is hit');for(const u of [a,b])for(const v of [u.shield,u.shieldMax,u.dmgDone,...u.pos])assert.ok(Number.isFinite(v),`${k}: ${v}`);}
 });
 test('craft come home to the Nebula and the Republic-class: both hangars look aft with nothing of the ship in the way',()=>{

@@ -7,10 +7,10 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,
 const design=k=>({key:k,name:k,p:plain(data.designs[k].p),info:plain(data.designs[k].info||{}),side:data.designs[k].side,cls:data.designs[k].cls}),V=u=>C.len(u.velocity||[0,0,0]);
 const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),cut=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i);assert.ok(i>=0&&j>i,a);return app.slice(i,j);};
 
-test('its rate of turn is the one the trial gives the same design at the same speed',()=>{
+test('at its top speed it turns at the rate the trial gives the same design, at every speed at no less, and takes as long to have it',()=>{
  const x=vm.createContext({C,Math,Number,trial:{}});vm.runInContext(cut('function trialRateBase(p,craft){','// Touch stick and held keys'),x);
  for(const k of ['imperial','vigil','venator','munificent'])for(const part of [0,.3,1,3]){const p=data.designs[k].p,u=C.fleetUnit('a','a',p,0);u.velocity=[p.maxSpeed*part,0,0];Object.assign(x.trial,{p,craft:false,vf:p.maxSpeed*part,walk:null});
-  const yaw=vm.runInContext('trialMaxRates()[1]',x),tau=vm.runInContext('trialRateBase(trial.p,false).tau',x);assert.ok(Math.abs(C.steerRate(u)/yaw-1)<1e-9,`${k} at ${part}: ${C.steerRate(u)} for ${yaw}`);
+  const yaw=vm.runInContext('trialMaxRates()[1]',x),tau=vm.runInContext('trialRateBase(trial.p,false).tau',x);assert.ok(part>=1?Math.abs(C.steerRate(u)/yaw-1)<1e-9:C.steerRate(u)>yaw,`${k} at ${part}: ${C.steerRate(u)} for ${yaw}`);
   assert.ok(Math.abs(Math.min(C.STEER.most,Math.max(C.STEER.least,C.STEER.tau*Math.sqrt(p.len/1600)))/tau-1)<1e-9,`${k}: the seconds to its full rate`);}
 });
 test('a turn begins and ends over some seconds and stops on its mark, whatever its size and the step',()=>{
