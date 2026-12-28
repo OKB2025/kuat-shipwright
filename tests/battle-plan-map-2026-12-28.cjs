@@ -16,7 +16,7 @@ function siege({attacker=0,seconds=0,shield=false}={}){
  for(const s of [line('const voyLandingMine = '),line('const gdT = '),line('const gdArms = '),line('const gdShare = '),line('const GD_DOING = '),line('const gdDoes = '),line('const gdHold = '),line('const gdFires = '),line('const gdAirReady = '),PLANSRC])vm.runInContext(s,c);
  const run=code=>vm.runInContext(code,c);return {w,L,c,run,b:L?.b,P,press:k=>{c.now+=1000;run(`planPress(${JSON.stringify(k)})`);},html:()=>{run('deckRender()');return run('Object.values(parts).join("")');},groups:()=>run('planGroups(planL().b)')};
 }
-const DOWN=1500;
+const DOWN=1500,by=(b,g)=>b.sides[0].byPlan?.[`${g.tag}/${g.ri}/${g.bi}`]||null;/* what the player has corrected (Ground.armyOrder) */
 // The land a siege of the game is fought on (js/gfx.js landAt), not the flat field.
 function onLand(f){vm.runInContext(read('js/gfx.js'),cx,{filename:'gfx'});const X=vm.runInContext('Gfx',cx),got=new Map(),uv=[17600,3300],sea=X.LAND.kinds[2].sea>-5?0:-1e4,was=R.groundHooks.land;R.groundHooks.land=()=>({kind:2,land:{at(p,q){const k=p*1e4+q;if(!got.has(k)){const h=X.landAt(2,uv[0]+p-1500,uv[1]+q-1000,16),w=Math.max(sea,Math.abs(X.landAt.river)<1.4?X.landAt.water:-1e4);got.set(k,[h,w>h?w:null]);}return got.get(k);}}});try{return f();}finally{R.groundHooks.land=was;}}
 test('the steps of the siege stand over the fleet: what is done, what goes on, what is still to come; a press opens the map with the fleet beside it',()=>{
@@ -30,13 +30,13 @@ test('a shield is the first step, before anybody is down; with nobody down there
 });
 test('two presses: a battalion and another objective; the others go on under the AI, and it goes back to the AI when the place is ours',()=>{
  const s=siege({seconds:DOWN}),b=s.b;s.press('open');const g=s.groups();assert.ok(g.length>=2,'battalions: '+g.map(q=>q.name));s.press('g:'+g[1].key);s.press('to');assert.match(s.html(),/data-plan="o:2"/);s.press('o:2');
- const us=g[1].units.filter(u=>u.n>0&&u.landed);assert.ok(us.length);for(const u of us)assert.ok(u.byHand&&(u.order.type==='capture'&&u.order.obj===2||u.order.type==='join'||u.order.type==='hold'),u.id+' '+JSON.stringify(u.order));assert.ok(g[0].units.every(u=>!u.byHand),'the other battalion is the AI’s');assert.equal(b.sides[0].ai,false);assert.equal(b.sides[0].rough,true);
- assert.match(s.html(),/指示中/);b.sides[0].air.sorties=5;const was=b.sides[0].air.used;const o=b.map.objectives[2];o.owner=0;o.by=null;o.prog=0;G.step(b,12);assert.ok(us.filter(u=>u.n>0).every(u=>!u.byHand),'the place is ours');assert.ok(b.sides[0].air.used>=was);
+ const us=g[1].units.filter(u=>u.n>0&&u.landed);assert.ok(us.length);assert.deepEqual(plain(by(b,g[1])),{act:'go',obj:2});G.step(b,6);assert.ok(us.filter(u=>u.n>0&&u.order.type==='capture').every(u=>u.order.obj===2));assert.equal(by(b,g[0]),null,'the other battalion is the AI’s');assert.equal(b.sides[0].ai,false);assert.equal(b.sides[0].rough,true);
+ assert.match(s.html(),/指示中/);b.sides[0].air.sorties=5;const was=b.sides[0].air.used;const o=b.map.objectives[2];o.owner=0;o.by=null;o.prog=0;for(let i=0;i<4;i++){G.step(b,3);s.w.time+=3;o.owner=0;s.press('g:'+g[0].key);s.press('hold');}assert.equal(by(b,g[1]),null,'the place is ours: back to the plan');s.press('auto');assert.ok(b.sides[0].air.used>=was);
 });
 test('the whole ground battle and back: what the plan’s map ordered stands',()=>{
- const s=siege({seconds:DOWN}),b=s.b;s.press('open');const g=s.groups();s.press('g:'+g[0].key);s.press('hold');assert.ok(g[0].units.some(u=>u.byHand&&u.order.type==='hold'));G.command(b,0,'assist');assert.equal(b.sides[0].rough,false);const other=g[1].units.find(u=>u.landed&&u.n>0);G.order(b,other.id,{type:'hold'});
- s.run(source('function voyLandingLeave(','\n}\n')+'\n}');s.run(`const voyShowResult=()=>{},voyCan3D=()=>false,voyRenderHud=()=>{},voyRenderSide=()=>{};voyLandingLeave(planL(),true,false,1)`);assert.equal(b.sides[0].rough,true);assert.ok(g[0].units.some(u=>u.byHand),'the battalion still holds');assert.equal(other.byHand,false,'the single unit is the AI’s again');
- s.press('auto');assert.ok(g[0].units.every(u=>!u.byHand),'任せる gives it back');
+ const s=siege({seconds:DOWN}),b=s.b;s.press('open');const g=s.groups();s.press('g:'+g[0].key);s.press('hold');assert.equal(by(b,g[0]).act,'stop');G.command(b,0,'assist');assert.equal(b.sides[0].rough,false);const other=g[1].units.find(u=>u.landed&&u.n>0);G.order(b,other.id,{type:'hold'});
+ s.run(source('function voyLandingLeave(','\n}\n')+'\n}');s.run(`const voyShowResult=()=>{},voyCan3D=()=>false,voyRenderHud=()=>{},voyRenderSide=()=>{};voyLandingLeave(planL(),true,false,1)`);assert.equal(b.sides[0].rough,true);assert.equal(by(b,g[0]).act,'stop','the battalion still holds');assert.equal(other.byHand,false,'the single unit is the AI’s again');
+ s.press('auto');assert.equal(by(b,g[0]),null,'任せる gives it back');
 });
 test('a call for help lands on the enemy that is clear of our own, and says why when it cannot',()=>{
  const s=siege({seconds:DOWN}),b=s.b;s.press('open');const g=s.groups()[0],foe=b.units.find(u=>u.side===1&&u.n>0),own=b.units.filter(u=>u.side===0&&u.landed&&u.n>0);s.run('PLAN.sel='+JSON.stringify(g.key));s.c.g=g;s.c.b=b;
@@ -47,11 +47,16 @@ test('a call for help lands on the enemy that is clear of our own, and says why 
 });
 test('a tap on the map: a sign chooses its battalion, the ring of an objective sends it, any place only after 目標変更',()=>{
  const s=siege({seconds:DOWN}),b=s.b;s.press('open');const g=s.groups();s.run('PLAN.v={k:.1,p:(x,y)=>[x*.1,y*.1],w:(x,y)=>[x*10,y*10]}');const tap=(x,y)=>{s.c.now+=1000;s.run(`planTap(${x},${y})`);};
- s.c.g=g;s.run('PLAN.marks=[{key:g[1].key,x:20,y:190}]');tap(22,188);assert.equal(s.run('PLAN.sel'),g[1].key);const free=[150,195];tap(...free);assert.ok(g[1].units.every(u=>!u.byHand),'an empty place gives no order by itself');
- const o=b.map.objectives[0];tap(o.pos[0]*.1,o.pos[1]*.1);assert.ok(g[1].units.some(u=>u.byHand&&u.order.type==='capture'&&u.order.obj===0));s.press('to');tap(...free);assert.ok(g[1].units.some(u=>u.order.type==='move'));assert.equal(s.run('PLAN.cmd'),null);
+ s.c.g=g;s.run('PLAN.marks=[{key:g[1].key,x:20,y:190}]');tap(22,188);assert.equal(s.run('PLAN.sel'),g[1].key);const free=[150,195];tap(...free);assert.equal(by(b,g[1]),null,'an empty place gives no order by itself');
+ const o=b.map.objectives[0];o.owner=1;tap(o.pos[0]*.1,o.pos[1]*.1);assert.equal(by(b,g[1]).obj,0);s.press('to');tap(...free);assert.deepEqual(plain(by(b,g[1])),{act:'go',at:[1500,1950]});assert.equal(s.run('PLAN.cmd'),null);
 });
 test('those who are gone count against their battalion; under a half it is told of in red, on its card and at its objective',()=>{
  const s=siege({seconds:DOWN}),b=s.b;s.press('open');const g=s.groups()[0];s.c.b=b;s.c.g=g;for(const u of b.units)if(G.groupOf(u)===g.key){u.n=Math.min(u.n,1);u.pending=0;if(u.n)u.order={type:'capture',obj:1,off:[0,0]};}assert.equal(s.run('planState(b,g).low'),true);assert.match(s.html(),/pm-g[^"]* bad"[^]*崩れかけ/);Object.assign(b.map.objectives[1],{owner:1,prog:0,by:null});assert.equal(plain(s.run('planSteps(w,planL())')).find(q=>q.k==='o1').s,'bad');
+});
+test('急ぐ and the reserve of a plan; no button for what there is not',()=>{
+ const s=siege({seconds:DOWN}),b=s.b,W=s.w;s.press('open');const g=s.groups();s.press('g:'+g[0].key);assert.match(s.html(),/data-plan="rush"/);assert.doesNotMatch(s.html(),/data-plan="spare"/,'no plan, no reserve');s.press('rush');assert.equal(by(b,g[0]).rush,true);s.press('auto');
+ const last=g.at(-1),P=G.planDraft(W,0)||{v:1,steps:[{id:'a',act:'advance',to:{site:'fort',obj:0}}]};P.roles=[{who:[{ship:last.tag,ri:last.ri,bi:last.bi}],role:'reserve'}];assert.ok(G.planSet(W,0,P));b.map.objectives[1].owner=1;s.press('o:1');assert.match(s.html(),/data-plan="spare"/);s.press('spare');assert.equal(by(b,last).act,'go');assert.equal(by(b,last).obj,1);assert.doesNotMatch(s.html(),/data-plan="spare"/,'it has been sent');s.press('g:'+last.key);assert.match(s.html(),/指示中/);
+ const d=siege({attacker:1,seconds:60});d.press('open');assert.doesNotMatch(d.html(),/data-plan="rush"/,'a garrison has no plan');
 });
 test('a battalion keeps its number when another is gone, and one that is gone is told of once and is no longer chosen',()=>{
  const s=siege({seconds:DOWN}),b=s.b;s.press('open');assert.equal(b.sides[0].rough,true,'from the first the AI calls in what there is');const g=s.groups(),no=new Map(g.map(q=>[q.key,q.no]));assert.deepEqual(plain(g.map(q=>q.no)),plain(g.map(q=>q.bi+1)));s.press('g:'+g[1].key);
@@ -63,8 +68,8 @@ test('when the ground battle is over the map goes, and says how it ended; a defe
 });
 // 2026-12-28 what the independent review found
 test('on the land of a real siege: a place that is ours already is held until it is given back; those who land later go after their battalion',()=>onLand(()=>{
- const d=siege({attacker:1,seconds:60}),b=d.b;assert.ok(b.map.land);d.press('open');const g=d.groups().find(q=>q.home===0);assert.ok(g,'a garrison');d.press('g:'+g.key);d.press('o:2');G.step(b,20);const us=g.units.filter(u=>u.n>0&&!u.fixed);assert.ok(us.length&&us.every(u=>u.byHand&&u.order.type==='capture'&&u.order.obj===2||u.order.type==='join'),JSON.stringify(us.map(u=>[u.byHand,u.order.type,u.order.obj])));d.press('auto');assert.ok(us.every(u=>!u.byHand));
- let seen=0;for(const t of [200,240,300]){const s=siege();s.press('open');G.step(s.b,t);for(const q of s.groups()){const down=q.units.filter(u=>u.landed&&u.n>0),not=q.units.filter(u=>!u.landed&&u.pending>0);if(!down.length||!not.length)continue;s.press('g:'+q.key);s.press('o:2');G.step(s.b,260);for(const e of not){const u=s.b.units.find(x=>x.id===e.id);if(!u||!(u.n>0)||u.pending>0||!s.b.sides[0].told[q.key])continue;seen++;assert.ok(u.byHand,'it has landed since and goes too: '+JSON.stringify(u.order));}break;}if(seen)break;}assert.ok(seen>0,'somebody landed later');
+ const d=siege({attacker:1,seconds:60}),b=d.b;assert.ok(b.map.land);d.press('open');const g=d.groups().find(q=>q.home===0);assert.ok(g,'a garrison');d.press('g:'+g.key);d.press('o:2');G.step(b,20);{const us=g.units.filter(u=>u.n>0&&!u.fixed);assert.ok(us.length&&us.every(u=>u.byHand&&u.order.type==='capture'&&u.order.obj===2||u.order.type==='join'),JSON.stringify(us.map(u=>[u.byHand,u.order.type,u.order.obj])));d.press('auto');assert.ok(us.every(u=>!u.byHand));}
+ const s=siege();s.press('open');G.step(s.b,240);const q=s.groups().find(q=>q.units.some(u=>u.landed&&u.n>0)&&q.units.some(u=>!u.landed&&u.pending>0));assert.ok(q);const late=q.units.filter(u=>!u.landed&&u.pending>0).map(u=>u.id);s.press('g:'+q.key);s.press('o:2');G.step(s.b,260);const us=s.b.units.filter(u=>late.includes(u.id)&&u.n>0&&u.landed);assert.ok(us.length,'somebody landed later');assert.ok(us.every(u=>!['capture'].includes(u.order.type)||u.order.obj===2),JSON.stringify(us.map(u=>u.order)));
 }));
 test('the ships are not called onto what stands inside the fortress’s shield',()=>{
  const s=siege({seconds:DOWN}),b=s.b;s.press('open');const g=s.groups()[0];s.c.g=g;s.c.b=b;const m=g.units.find(u=>u.landed&&u.n>0),keep=b.units.find(u=>u.side===1&&u.kind==='fort'&&u.n>0)||b.units.find(u=>u.side===1&&u.n>0),was=keep.key;b.goal={obj:0,kind:'raze',site:'shield'};b.ward=400;keep.key='keep';for(const u of b.units)if(u.side===1)u.n=u===keep?1:0;

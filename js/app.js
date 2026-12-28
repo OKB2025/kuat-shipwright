@@ -19707,8 +19707,8 @@ const planMost = l => { const m = new Map();for (const x of l) m.set(x, (m.get(x
 // A battalion as it is told of: where it goes, what is left of it (those that are gone count), what it does. low: half of it is gone.
 function planState(b, g) {
  const all = b.units.filter(u => u.side === 0 && u.kind !== 'fort' && !b.merged?.[u.id] && GD.groupOf(u) === g.key), f = all.reduce((n, u) => n + (u.n + u.pending > 0 ? Math.min(1, gdShare(u)) : 0), 0) / Math.max(1, all.length), here = g.units.filter(u => u.landed && u.n > 0), low = f < .5;
- const to = planMost(here.map(u => u.order.type === 'capture' ? 'o' + u.order.obj : u.order.type === 'attack' ? 'a' : u.order.type === 'move' ? 'm' : null).filter(Boolean)), hand = g.units.some(u => u.byHand);
- return {f, low, hand, here, to, text: !here.length ? '降下待ち' : low ? '崩れかけ' : g.units.some(u => !u.landed && u.pending > 0) ? '降下中' : gdDoes(b, here.find(u => gdDoes(b, u) === planMost(here.map(u => gdDoes(b, u))))) || '待機中'};
+ const T0 = b.sides[0].tasks?.[planBn(g)], by = !!b.sides[0].byPlan?.[planBn(g)], to = T0 ? T0.act === 'go' ? T0.at ? 'm' : T0.obj != null ? 'o' + T0.obj : null : null : planMost(here.map(u => u.order.type === 'capture' ? 'o' + u.order.obj : u.order.type === 'attack' ? 'a' : u.order.type === 'move' ? 'm' : null).filter(Boolean)), hand = by || g.units.some(u => u.byHand);
+ return {f, low, hand, here, to, at: T0?.act === 'go' && T0.at || null, stay: T0?.act === 'stay', text: !here.length ? '降下待ち' : low ? '崩れかけ' : g.units.some(u => !u.landed && u.pending > 0) ? '降下中' : T0?.act === 'stay' ? '待機中' : gdDoes(b, here.find(u => gdDoes(b, u) === planMost(here.map(u => gdDoes(b, u))))) || '待機中'};
 }
 // The steps of the siege, in order: {k, name, note, s: 'done' | 'on' | 'bad' | 'wait'}.
 function planSteps(w, L) {
@@ -19728,8 +19728,14 @@ function planStripHTML() {
  return !l ? '' : L ? `<button type="button" class="pm-strip" data-plan="open" aria-label="地上の作戦図を開く"><span>${l}</span><em>作戦図 ▸</em></button>` : `<div class="pm-strip">${l}</div>`;
 }
 // ---- its orders ----
+// In a siege of ours a correction goes by the operation plan (Ground.armyOrder: it stands before the plan's step, and the battalion goes back to that after it); a garrison and a landing without a siege have no plan (Ground.tell).
+const PLAN_ACT = {capture: 'goal', move: 'goal', hold: 'stop', auto: 'go', rush: 'rush', reserve: 'reserve'};
+const planByPlan = (w, L, g) => w.siege?.attacker === 0 && w.siege.landing === L && g.tag != null && g.bi != null, planBn = g => `${g.tag}/${g.ri}/${g.bi}`;
+// The battalions the plan keeps back, that are still there.
+const planSpare = (w, b) => { const l = w.plans?.[0]?.roles?.filter(r => r.role === 'reserve').flatMap(r => r.who.map(q => `${q.ship}/${q.ri}/${q.bi}`)) || [];return l.length ? planGroups(b).filter(g => l.includes(planBn(g)) && !b.sides[0].byPlan?.[planBn(g)]) : []; };
 function planOrder(o) {
- const L = planL(), g = L && planPick(L.b);return g ? GD.tell(L.b, 0, g.key, o) : 0;
+ const L = planL(), g = L && planPick(L.b);if (!g) return 0;if (!planByPlan(voy.w, L, g)) return PLAN_ACT[o.type] === o.type ? 0 : GD.tell(L.b, 0, g.key, o);
+ const at = o.type === 'capture' ? L.b.map.objectives[o.obj]?.owner === 0 ? {at: [...L.b.map.objectives[o.obj].pos]}/* ours already: they go there and stay */ : {obj: o.obj} : o.type === 'move' ? {at: o.to} : undefined, r = GD.armyOrder(voy.w, 0, {who: [{ship: g.tag, ri: g.ri, bi: g.bi}], act: PLAN_ACT[o.type], ...(at ? {to: at} : {})});if (!r.ok && r.why) PLAN.why = r.why;return r.ok ? 1 : 0;
 }
 // What can be called in to help a battalion, and onto whom: the nearest of the enemy it could meet that stands clear of all of our own.
 const PLAN_HELP = {guns: '艦砲射撃', air: '航空支援', fires: '後方の砲'};
@@ -19739,13 +19745,13 @@ function planAim(b, g, k) {
  const open = k === 'guns' ? foes.filter(e => !GD.warded(b, e.u.pos)) : foes;if (!open.length) return {why: '敵はシールドの内側です'};const safe = k === 'air' ? 200 : k === 'guns' ? GD.SUPPORT.safeM * Math.cbrt(GD.SUPPORT.yields[b.sides[0].yield || 0].k) : 250, t = open.find(e => own.every(u => d(u.pos, e.u.pos) > safe));return t ? {at: [...t.u.pos], d: t.d} : {why: '敵が味方に近すぎます'};
 }
 function planHelp(b, g) {
- const S = b.sides[0], out = [];if (b.support?.side === 0) out.push({k: 'guns', no: b.support.ships.length ? null : '撃てる艦がいません', note: b.support.ships.length ? `${b.support.ships.length} 隻` : ''});
+ const S = b.sides[0], out = [], name = id => voy.w.units.get(id)?.name || '';if (b.support?.side === 0) { const l = b.support.ships;if (!l.length) out.push({k: 'guns', no: '撃てる艦がいません', note: ''});else for (const q of l.length > 1 ? l.slice(0, 4) : [null]) out.push({k: q ? 'guns/' + q.id : 'guns', ship: q?.id ?? null, name: q ? name(q.id) : '', no: null, note: q ? '艦砲射撃' : ''}); }
  if (S.air?.sorties > 0) out.push({k: 'air', no: S.air.used >= S.air.sorties ? '使い切りました' : gdAirReady(b) ? null : '準備中', note: `残り ${S.air.sorties - S.air.used} 回`});
- if (S.fires) out.push({k: 'fires', no: gdFires(b) ? null : '弾がありません', note: ''});return out.map(q => { const a = q.no ? {why: q.no} : planAim(b, g, q.k);return {...q, no: a.at ? null : a.why, at: a.at, d: a.d}; });
+ if (S.fires) out.push({k: 'fires', no: gdFires(b) ? null : '弾がありません', note: ''});return out.map(q => { const a = q.no ? {why: q.no} : planAim(b, g, q.k.split('/')[0]);return {...q, no: a.at ? null : a.why, at: a.at, d: a.d}; });
 }
 function planCall(q) {
- const L = planL();if (!L || !q?.at) return false;const b = L.b, ok = q.k === 'guns' ? GD.bombard(b, 0, q.at) : q.k === 'air' ? GD.airStrike(b, 0, q.at) : GD.fireAt(b, 0, q.at);
- PLAN.shot = ok ? {at: q.at, t: b.time} : null;toast(T(ok ? q.k === 'air' ? '航空支援を呼びました（約20秒後に到着）' : `${PLAN_HELP[q.k]}を呼びました（約1分間）` : 'いまは呼べません'));PLAN.cmd = null;return ok;
+ const L = planL();if (!L || !q?.at) return false;const b = L.b, kind = q.k.split('/')[0], ok = kind === 'guns' ? GD.bombard(b, 0, q.at, q.ship ?? null) : q.k === 'air' ? GD.airStrike(b, 0, q.at) : GD.fireAt(b, 0, q.at);
+ PLAN.shot = ok ? {at: q.at, t: b.time} : null;toast(T(ok ? q.k === 'air' ? '航空支援を呼びました（約20秒後に到着）' : `${PLAN_HELP[kind]}を呼びました（約1分間）` : 'いまは呼べません'));PLAN.cmd = null;return ok;
 }
 // ---- its window ----
 function planOpen(L) {
@@ -19760,6 +19766,8 @@ function planPress(c) {
  if (c.startsWith('g:')) { PLAN.sel = c.slice(2);PLAN.cmd = null; }
  else if (c === 'to' || c === 'help') { const g = planPick(b), l = c === 'help' && g ? planHelp(b, g) : [];if (l.length === 1 && l[0].at) planCall(l[0]);else PLAN.cmd = PLAN.cmd === c ? null : c; }
  else if (c === 'hold') { if (planOrder({type: 'hold'})) toast(T('その場で止まります'));PLAN.cmd = null; }
+ else if (c === 'rush') { toast(T(planOrder({type: 'rush'}) ? '急いで進みます' : PLAN.why || 'いまは急げません'));PLAN.cmd = null; }
+ else if (c === 'spare') { const s = planSpare(voy.w, b)[0];toast(T(s && planOrder({type: 'reserve'}) ? `予備の${s.name}を同じ目標へ送りました` : PLAN.why || '予備がありません'));PLAN.cmd = null; }
  else if (c === 'auto') { planOrder({type: 'auto'});PLAN.cmd = null; }
  else if (c.startsWith('o:')) planGo(b, {type: 'capture', obj: +c.slice(2)});
  else if (c.startsWith('h:')) { const g = planPick(b);if (g) planCall(planHelp(b, g).find(q => q.k === c.slice(2))); }
@@ -19785,12 +19793,13 @@ function planCardsHTML(b) {
 const planBtn = (k, icon, text, on, off) => `<button type="button" class="dk-c${on ? ' on' : ''}" data-plan="${k}" aria-pressed="${!!on}"${off ? ' disabled' : ''}>${deckIcon(icon)}<span>${text}</span></button>`;
 function planCmdHTML(b) {
  const g = planPick(b), can = g?.units.some(u => u.landed && u.n > 0 && !u.fixed), held = can && g.units.every(u => !u.landed || u.order.type === 'hold' || u.order.type === 'join');
- return planBtn('to', 'way', '目標変更', PLAN.cmd === 'to', !can) + planBtn('help', 'guns', '支援', PLAN.cmd === 'help', !can || !planHelp(b, g).length) + planBtn('hold', 'hold', '止まる', held && g.units.some(u => u.byHand), !can) + planBtn('auto', 'auto', '任せる', !!g && !g.units.some(u => u.byHand), !g?.units.some(u => u.byHand));
+ const mine = g && planByPlan(voy.w, planL(), g), by = mine && b.sides[0].byPlan?.[planBn(g)], spare = mine && !planSpare(voy.w, b).some(q => q.key === g.key) ? planSpare(voy.w, b).length : 0, told = !!g && (!!by || g.units.some(u => u.byHand));
+ return (mine ? planBtn('rush', 'fast', '急ぐ', !!by?.rush, !can) : '') + planBtn('to', 'way', '目標変更', PLAN.cmd === 'to', !can) + (spare ? planBtn('spare', 'plus', '予備投入', false, !can) : '') + planBtn('help', 'guns', '支援', PLAN.cmd === 'help', !can || !planHelp(b, g).length) + planBtn('hold', 'hold', '止まる', by ? by.act === 'stop' : held && told, !can) + planBtn('auto', 'auto', '任せる', !!g && !told, !told);
 }
 function planPopHTML(b) {
  const g = planPick(b);if (!g || !PLAN.cmd) return '';
  if (PLAN.cmd === 'to') return `<p><b>${esc(g.name)}の行き先</b><small>地図にも触れます</small></p><div>${planGoals(b).map(o => `<button type="button" class="dk-w" data-plan="o:${o.id}">${esc(planPlace(b, o))}<small>${o.owner === 0 ? '確保' : '敵'}</small></button>`).join('')}</div>`;
- return `<p><b>${esc(g.name)}を支援</b><small>近くの敵を撃つ</small></p><div>${planHelp(b, g).map(q => `<button type="button" class="dk-w" data-plan="h:${q.k}" ${q.no ? 'disabled' : ''}>${PLAN_HELP[q.k]}<small>${esc(q.no || [q.note, `${Math.round(q.d / 10) * 10} m先の敵`].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>`;
+ return `<p><b>${esc(g.name)}を支援</b><small>近くの敵を撃つ</small></p><div>${planHelp(b, g).map(q => `<button type="button" class="dk-w" data-plan="h:${esc(q.k)}" ${q.no ? 'disabled' : ''}>${esc(q.name || PLAN_HELP[q.k])}<small>${esc(q.no || [q.note, `${Math.round(q.d / 10) * 10} m先の敵`].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>`;
 }
 function planRender(hud) {
  const box = hud.querySelector('[data-pm]');if (!box) return;const L = planL();
@@ -19822,7 +19831,7 @@ function planDraw(cv, b) {
  const front = planFront(b);if (front) { const o = V.p(0, 0), X = V.p(1000, 0), Y = V.p(0, 1000);ctx.save();ctx.setTransform(V.dpr * (X[0] - o[0]) / 1000, V.dpr * (X[1] - o[1]) / 1000, V.dpr * (Y[0] - o[0]) / 1000, V.dpr * (Y[1] - o[1]) / 1000, V.dpr * o[0], V.dpr * o[1]);ctx.setLineDash([]);ctx.strokeStyle = 'rgba(255,232,180,.75)';ctx.lineWidth = 1.8 / V.k;ctx.stroke(front);ctx.restore(); }
  // the enemy as the whole map has it, ours as one sign a battalion
  const foe = gdMarks(b, (u, p) => V.p(p[0], p[1])).filter(q => q.side === 1), own = planGroups(b).map(g => ({g, s: planState(b, g)})).filter(q => q.s.here.length).map(q => ({...q, key: q.g.key, side: 0, us: q.s.here, at: q.s.here.reduce((m, u) => [m[0] + u.pos[0] / q.s.here.length, m[1] + u.pos[1] / q.s.here.length], [0, 0])})).map(q => { const p = V.p(...q.at);return {...q, at: undefined, x: p[0], y: p[1], p}; });
- for (const q of own) { const u = q.us.find(e => (e.order.type === 'capture' ? 'o' + e.order.obj : e.order.type === 'attack' ? 'a' : 'm') === q.s.to && e.order.type !== 'hold' && e.order.type !== 'join'), to = !u ? null : u.order.type === 'capture' ? b.map.objectives[u.order.obj]?.pos : u.order.type === 'attack' ? GD.aimOf(b, u) : u.order.type === 'move' ? u.order.to : null;if (!to) continue;
+ for (const q of own) { const u = q.us.find(e => (e.order.type === 'capture' ? 'o' + e.order.obj : e.order.type === 'attack' ? 'a' : 'm') === q.s.to && e.order.type !== 'hold' && e.order.type !== 'join'), to = q.s.at ? q.s.at : q.s.to?.[0] === 'o' ? b.map.objectives[q.s.to.slice(1)]?.pos : !u ? null : u.order.type === 'capture' ? b.map.objectives[u.order.obj]?.pos : u.order.type === 'attack' ? GD.aimOf(b, u) : u.order.type === 'move' ? u.order.to : null;if (!to) continue;
   const z = V.p(to[0], to[1]), dx = z[0] - q.x, dy = z[1] - q.y, d = Math.hypot(dx, dy);if (d < 34) continue;const e = [z[0] - dx / d * 12, z[1] - dy / d * 12], c = q.key === PLAN.sel ? '#f0a03a' : q.s.low ? '#ff8a72' : 'rgba(255,236,190,.9)', a = Math.atan2(dy, dx);
   ctx.strokeStyle = 'rgba(4,10,14,.6)';ctx.lineWidth = 5;ctx.beginPath();ctx.moveTo(q.x, q.y);ctx.lineTo(...e);ctx.stroke();ctx.strokeStyle = ctx.fillStyle = c;ctx.lineWidth = 2.4;ctx.stroke();ctx.beginPath();ctx.moveTo(e[0] + Math.cos(a) * 7, e[1] + Math.sin(a) * 7);ctx.lineTo(e[0] + Math.cos(a + 2.4) * 8, e[1] + Math.sin(a + 2.4) * 8);ctx.lineTo(e[0] + Math.cos(a - 2.4) * 8, e[1] + Math.sin(a - 2.4) * 8);ctx.closePath();ctx.fill(); }
  gdRoom(own);for (const q of foe) gdMark(ctx, q);for (const q of foe) gdTally(ctx, q);own.sort((p, q) => (p.key === PLAN.sel) - (q.key === PLAN.sel));for (const q of own) planSign(ctx, q);PLAN.marks = own;
