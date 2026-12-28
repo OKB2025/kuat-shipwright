@@ -19845,7 +19845,7 @@ function planSign(ctx, q) {
  ctx.fillStyle = 'rgba(4,10,14,.8)';ctx.fillRect(x - w / 2, y + h / 2 + 3, w, 4);ctx.fillStyle = q.s.f > .75 ? '#5fc48a' : q.s.f > .5 ? '#e7b34d' : '#ec6a5c';ctx.fillRect(x - w / 2, y + h / 2 + 3, w * Math.max(.04, Math.min(1, q.s.f)), 4);
 }
 // While its window has the left half, what the fleet's view is on stands in the middle of the other.
-function planAside(c) { if (!PLAN.open || !deckOn()) return;const v = view?.canvas, W = v?.clientWidth || 0, H = v?.clientHeight || 1;if (W <= 760) return;const k = 2 * c.r * Math.tan((c.fov || .8) / 2) * W / H * .25;c.target = tv.add(c.target, trialApply(trial.camF, [Math.sin(c.th), 0, -Math.cos(c.th)]), -k); }
+function planAside(c) { if (!PLAN.open || !deckOn()) return;const v = view?.canvas, W = v?.clientWidth || 0, H = v?.clientHeight || 1;if (W <= 760 && H > W) return;const k = 2 * c.r * Math.tan((c.fov || .8) / 2) * W / H * .25;c.target = tv.add(c.target, trialApply(trial.camF, [Math.sin(c.th), 0, -Math.cos(c.th)]), -k); }
 
 // ---------- flying a ship of a battle ----------
 // The piloted ship becomes a manual unit of the battle: the flight model moves
