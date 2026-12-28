@@ -63,7 +63,7 @@ test('support by a ship: it goes to its place first, and the card, the button an
  const s=siege(),w=s.w,P=s.P,duty=()=>plain(s.run('planDuty(w.units.get(PID))'));s.run(`const PID=${JSON.stringify(P.id)}`);P.pos=[60000,P.pos[1],0];P.velocity=[0,0,0];let seen={};s.press('open');
  for(let t=0;t<900&&!seen.fire;t++){R.step(w,1);s.c.now+=1000;const q=duty();if(q&&!seen[q.s])seen[q.s]={...q,t};if(q?.s==='way'&&q.wait&&!seen.word){seen.word=1;const g=s.groups()[0];if(g){const l=plain(s.run('planHelp(planL().b,planGroups(planL().b)[0])'));assert.ok(l.some(e=>e.k==='guns'),'a ship on its way can be asked');assert.match(l.find(e=>e.k==='guns').note,/砲撃位置まで/);s.run('planCall({k:"guns",ship:null,at:[1500,900]})');assert.match(s.c.calls.at(-1)[1],/砲撃位置へ動いています。約\d+(秒|分)で撃ち始めます/);}}}
  assert.ok(seen.way,JSON.stringify(seen));assert.match(seen.way.text,/砲撃位置まで \d/);assert.ok(seen.fire,'it fires in the end: '+JSON.stringify(seen));assert.equal(seen.fire.short,'砲撃中');assert.ok(seen.fire.t>seen.way.t);
- for(const t of ['砲撃位置まで 12 km、約3分','砲撃位置まで 1.2 km、約20秒','砲撃位置まで 800 m','砲撃へ 約2分','砲撃へ 約30秒','砲撃へ 12 km','砲撃中','砲撃位置','向き合わせ','砲撃位置で向きを合わせています','地上を砲撃しています','砲撃位置で待っています','Pが砲撃位置へ動いています。約2分で撃ち始めます','Pが砲撃位置へ動いています。着いたら撃ちます'])assert.doesNotMatch(KSI18n.english(t),/[\u3040-\u30ff\u4e00-\u9fff]/,t);
+ for(const t of ['砲撃位置まで 12 km、約3分','砲撃位置まで 1.2 km、約20秒','砲撃位置まで 800 m','砲撃へ 2分','砲撃へ 30秒','砲撃へ 12 km','砲撃中','砲撃位置','向き合わせ','砲撃位置で向きを合わせています','地上を砲撃しています','砲撃位置で待っています','Pが砲撃位置へ動いています。約2分で撃ち始めます','Pが砲撃位置へ動いています。着いたら撃ちます'])assert.doesNotMatch(KSI18n.english(t),/[\u3040-\u30ff\u4e00-\u9fff]/,t);
 });
 test('急ぐ and the reserve of a plan; no button for what there is not',()=>{
  const s=siege({seconds:DOWN}),b=s.b,W=s.w;s.press('open');const g=s.groups();s.press('g:'+g[0].key);assert.match(s.html(),/data-plan="rush"/);assert.doesNotMatch(s.html(),/data-plan="spare"/,'no plan, no reserve');s.press('rush');assert.equal(by(b,g[0]).rush,true);s.press('auto');
@@ -98,4 +98,8 @@ test('every word of it has an English form, its keys and its layer are there',()
  {const s=siege({shield:true});eat(s.html());const k=s.w.skyShields[s.w.siege.sys];eat('<p>'+s.html()+'</p>');}
  for(const m of PLANSRC.matchAll(/'([^'\n]*[぀-ヿ㐀-鿿][^'\n]*)'/g))if(!/\$\{|</.test(m[1]))words.add(m[1]);eat(source('function voySpectateHudHTML()','\n}').replace(/\$\{[^{}]*\}/g,''));
  const bad=[...words].filter(x=>jp.test(x)&&!/\$\{/.test(x)).map(x=>[x,KSI18n.english(x)]).filter(([,e])=>jp.test(e));assert.deepEqual(bad,[]);assert.match(app,/k === 'KeyT'/);assert.match(css,/\.pm\{position:absolute/);
+});
+test('the ships of the fleet stay in the view as they draw apart to their firing positions; a view brought nearer by hand stays as it was put',()=>{
+ const code=source("const k=typeof deckOn==='function'&&deckOn()?3:2.6;",'c.target=tv.sub(f.c,trial.P);'),v=vm.createContext({console,trial:{fleetFit:true,camLen:400,P:[0,0,0]},trialCamRange:r=>r,c:{},span:4000}),go=(n=v.span)=>{v.span=n;vm.runInContext(`(()=>{const f={span,c:[0,0,0]};${code}})()`,v);return v.c.r;};
+ assert.equal(go(),4000*2.6);assert.equal(go(9000),9000*2.6,'wider, with the ships');assert.equal(go(5000),9000*2.6,'and not in again by itself');v.c.r=3000;assert.equal(go(12000),3000,'the player has gone near');v.trial.fleetFit=true;assert.equal(go(),12000*2.6);
 });
