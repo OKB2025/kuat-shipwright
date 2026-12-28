@@ -17142,10 +17142,10 @@ const VOY_FLEET_DOCTRINE = {
 // order, a reconnaissance, a raiding, an escort and a reconnaissance-in-force task force made up as below (classes the
 // navy has), and then battle line again. The Alliance puts raiders first; big ships stay with the battle line.
 const VOY_ROLE_TF = {
- empire: {seq: ['line', 'line', 'recon', 'raid', 'line', 'escort', 'line', 'reconf'], recon: ['arquitens_546', 'gozanti', 'gozanti', 'arquitens_546'], raid: ['arquitens_546', 'arquitens_546', 'arquitens_546', 'gozanti'], escort: ['arquitens_546', 'gozanti', 'arquitens_546', 'gozanti'], reconf: ['imperial', 'arquitens_546', 'arquitens_546', 'arquitens_546', 'gozanti']},
- republic: {seq: ['line', 'line', 'recon', 'raid', 'line', 'escort', 'line', 'reconf'], recon: ['arquitens_republic', 'arquitens_republic', 'arquitens_republic', 'arquitens_republic'], raid: ['acclamator', 'arquitens_republic', 'acclamator', 'arquitens_republic'], escort: ['arquitens_republic', 'dreadnaught_vwing', 'arquitens_republic', 'dreadnaught_vwing'], reconf: ['venator', 'acclamator', 'arquitens_republic', 'arquitens_republic']},
- cis: {seq: ['line', 'line', 'raid', 'recon', 'line', 'escort', 'line', 'reconf'], recon: ['munificent', 'munificent', 'munificent', 'munificent'], raid: ['munificent', 'munificent', 'munificent', 'munificent'], escort: ['munificent', 'recusant', 'munificent', 'munificent'], reconf: ['recusant', 'recusant', 'munificent', 'munificent']},
- rebel: {seq: ['line', 'line', 'raid', 'recon', 'raid', 'escort', 'line', 'reconf'], recon: ['cr90', 'hammerhead', 'cr90', 'hammerhead'], raid: ['mc30c', 'mc30c', 'cr90', 'cr90'], escort: ['nebulonb', 'cr90', 'nebulonb', 'cr90'], reconf: ['mc75', 'mc30c', 'mc30c', 'nebulonb']}
+ empire: {seq: ['line', 'line', 'recon', 'raid', 'reserve', 'escort', 'line', 'reconf'], recon: ['arquitens_546', 'gozanti', 'gozanti', 'arquitens_546'], raid: ['arquitens_546', 'arquitens_546', 'arquitens_546', 'gozanti'], escort: ['arquitens_546', 'gozanti', 'arquitens_546', 'gozanti'], reconf: ['imperial', 'arquitens_546', 'arquitens_546', 'arquitens_546', 'gozanti']},
+ republic: {seq: ['line', 'line', 'recon', 'raid', 'reserve', 'escort', 'line', 'reconf'], recon: ['arquitens_republic', 'arquitens_republic', 'arquitens_republic', 'arquitens_republic'], raid: ['acclamator', 'arquitens_republic', 'acclamator', 'arquitens_republic'], escort: ['arquitens_republic', 'dreadnaught_vwing', 'arquitens_republic', 'dreadnaught_vwing'], reconf: ['venator', 'acclamator', 'arquitens_republic', 'arquitens_republic']},
+ cis: {seq: ['line', 'line', 'raid', 'recon', 'reserve', 'escort', 'line', 'reconf'], recon: ['munificent', 'munificent', 'munificent', 'munificent'], raid: ['munificent', 'munificent', 'munificent', 'munificent'], escort: ['munificent', 'recusant', 'munificent', 'munificent'], reconf: ['recusant', 'recusant', 'munificent', 'munificent']},
+ rebel: {seq: ['line', 'line', 'raid', 'recon', 'raid', 'escort', 'reserve', 'reconf'], recon: ['cr90', 'hammerhead', 'cr90', 'hammerhead'], raid: ['mc30c', 'mc30c', 'cr90', 'cr90'], escort: ['nebulonb', 'cr90', 'nebulonb', 'cr90'], reconf: ['mc75', 'mc30c', 'mc30c', 'nebulonb']}
 };
 function voyAutoOrbat(faction, scale, rand = Math.random, opt = {}) {
  // (a made faction with no designs of its own sails its base's; the player's saved designs join as the examples do)
@@ -17180,7 +17180,7 @@ function voyAutoOrbat(faction, scale, rand = Math.random, opt = {}) {
  const roles = [];
  for (let k = 0; k < 60 && !done; k++) {
   let plan = k === 0 ? supers.slice() : [];
-  const RT = VOY_ROLE_TF[faction], role0 = RT?.seq[k] || 'line', tpl = role0 !== 'line' ? [...(role0 === 'raid' ? normal.filter(d => place.get(d) && !isLine(d) && d.info.doctrine.roles?.includes('hunter')).slice(0, 2) : []), ...pick(RT[role0]).filter(d => place.get(d) !== 'aux')] : [], role = tpl.length >= 2 ? role0 : 'line';
+  const RT = VOY_ROLE_TF[faction], seq = RT?.seq[k] || 'line', held = seq === 'reserve'/* 2026-12-28 made up as the line is, and held behind it */, role0 = held ? 'line' : seq, tpl = role0 !== 'line' ? [...(role0 === 'raid' ? normal.filter(d => place.get(d) && !isLine(d) && d.info.doctrine.roles?.includes('hunter')).slice(0, 2) : []), ...pick(RT[role0]).filter(d => place.get(d) !== 'aux')] : [], role = tpl.length >= 2 ? role0 : 'line';
   if (role !== 'line') plan = tpl.slice(); else {
   for (let i = 0; i < (caps.length ? 2 : 0); i++) plan.push(caps[ci++ % caps.length]);
   // (the Empire lines up its big ships: more Star Destroyers to a group, fewer small escorts)
@@ -17190,7 +17190,7 @@ function voyAutoOrbat(faction, scale, rand = Math.random, opt = {}) {
   const tg = [];for (const d of plan) { if (opt.target && tot.str >= opt.target) { done = true; break; } const sh = take(d); if (sh) tg.push(sh); }
   // (a big-ship navy forms no group of escorts alone: when its line ships no longer fit, the fleet is complete)
   if (role === 'line' && VOY_FLEET_DOCTRINE[faction]?.perTg && !away && tg.length && !tg.some(sh => caps.some(d => voyFactionDesign(d, faction).key === sh.key))) { for (const sh of tg) { ships.splice(ships.indexOf(sh), 1); tot.people -= voyShipDemand(sh).people; tot.supply -= voyShipDemand(sh).supply; } break; }
-  if (!tg.length) break;tgs.push(tg);roles.push(role);if (opt.target && tot.str >= opt.target) done = true;
+  if (!tg.length) break;tgs.push(tg);roles.push(held ? 'reserve' : role);if (opt.target && tot.str >= opt.target) done = true;
  }
  if (!ships.length && use.length) { const d = use.slice().sort((a, b) => people(a) - people(b))[0], sh = {id: '', src: d.key, key: d.key, name: voyNextName(faction, used, rand), ...load(d)}; ships.push(sh); tgs.push([sh]); }
  // A last group of fewer than four ships joins the one before it where there is room.
@@ -18786,7 +18786,7 @@ function voyStuckHTML(g) {
  return `<div class="vs-dis"><p class="vs-sub bad">針路を合わせられない艦 ${list.length} 隻：分離するか自沈させるまで、この任務群はジャンプできません</p>${list.map(u => `<div class="vs-disrow"><p><b>${esc(u.name)}</b><small>機関の推力がなく、向きを変えられません</small></p><div class="vs-acts"><button type="button" class="btn sm" data-vdetach="${u.id}">分離</button><button type="button" class="btn sm ${armed(u.id) ? 'warn' : 'ghost'}" data-vscuttle="${u.id}">${armed(u.id) ? '自沈を確定' : '自沈'}</button></div><p class="note">分離すると、この艦だけの任務群として残り、ほかの艦はジャンプします。</p></div>`).join('')}</div>`;
 }
 // The supply line to a system as a short phrase, and what a ship still lacks.
-function voySupplyLine(sys) { const ln = voy.w.sides[0].supply?.lines.get(sys); return !ln ? '遮断' : ln.home ? '母港（工廠あり）' : `効率 ${Math.round(ln.eff * 100)}%`; }
+function voySupplyLine(sys) { const sp = voy.w.sides[0].supply, ln = sp?.lines.get(sys); return !ln ? R.supplyFront(sp, sys) ? '敵から 50 km 以上離れた後方まで' : '遮断' : ln.home ? '母港（工廠あり）' : `効率 ${Math.round(ln.eff * 100)}%`; }
 function voyNeedText(u) {
  const nd = u.supplyNeed;if (!nd?.total) return '補給・修理は不要';const parts = [];
  const mend = nd.hull + nd.mods + nd.plate + (nd.plateLost || 0)/* 2026-12-24 #205 */;if (mend > .5) parts.push(`修理 ${num(Math.round(mend))} t`);if (nd.parts > .5) parts.push(`機器交換 ${num(Math.round(nd.parts))} t`);
@@ -18829,6 +18829,17 @@ function voyConvoyHTML(g) {
 // 2026-12-28 (user「戦略マップでは燃料が補給されず」) What is left in a ship's tanks, how long it lasts at full power, and whether it is being filled (Rts.fuelTick).
 function voyFuelText(u) { const g = C.shipFuelGauge(u);if (!g || !(g.capacityJ > 0) || !(g.reactorW > 0) || g.store) return '';return `燃料 ${g.leftJ <= 0 ? 'なし' : `${Math.max(1, Math.round(g.share * 100))}%${Number.isFinite(g.fullPowerSeconds) ? `（全力で ${trialDurText(g.fullPowerSeconds)}）` : ''}`}${u.fuelling > 0 && g.share < 1 ? '・給油中' : ''} · `; }
 function voyGroupFuelText(us) { const l = us.map(u => ({u, g: C.shipFuelGauge(u)})).filter(x => x.g?.capacityJ > 0 && x.g.reactorW > 0 && !x.g.store);if (!l.length) return '';const m = l.reduce((a, b) => b.g.share < a.g.share ? b : a), n = l.filter(x => x.u.fuelling > 0 && x.g.share < .995).length;return `燃料 最も少ない艦で ${Math.round(m.g.share * 100)}%${n ? ` · 給油中 ${n} 隻` : ''}`; }
+// 2026-12-28 (user「しっかり戦闘する部隊と予備と補給線を護衛してる部隊と…分けれるように」「しっかり部隊の交代なども行う」) What the group is for, where it stands in the turn of those that fight and those that fill up (Rts.reliefTick), and the player's own word on it.
+const VOY_RELIEF = {wait: '後方で待機中', in: '前へ出ている', next: '交代の部隊を待っている', out: '後方で給油と補給', cover: '味方の撤退を援護している', leave: '撤退中。充填が済んだら、行き先の星系を選んでください'}, VOY_FORCE = {strong: '優勢', even: '互角', weak: '劣勢'}, VOY_ADVICE = {in: '前へ出す', out: '後ろへ下げて給油', wait: '予備として残す', cover: '撤退を援護させる', leave: '撤退させる'};
+// What the adjutant proposes for the battle (Rts.advise): how it stands by the enemy that is seen, and what this group should do. Nothing happens until the player presses.
+function voyAdviceHTML(g) {
+ const A = R.advise(voy.w, 0, g.sys);if (!A) return '';const m = A.moves.find(x => x.group === g.id);
+ return `<p class="vs-sub">副官 · ${VOY_FORCE[A.st]}${A.ratio != null ? `（見えている敵の ${A.ratio.toFixed(1)} 倍）` : ''}${m ? ` · ${esc(m.why)}` : ''}</p>${A.moves.length ? `<div class="vs-acts">${m ? `<button type="button" class="btn sm" data-vact="advice">${VOY_ADVICE[m.do]}</button>` : ''}${A.moves.length > 1 || !m ? `<button type="button" class="btn sm ghost" data-vact="adviceall">提案どおり全部隊に命じる（${A.moves.length}）</button>` : ''}</div>` : ''}`;
+}
+function voyReliefHTML(g) {
+ const w = voy.w;if (g.convoy || g.side !== 0) return '';const R1 = R.reliefOn(w, g), fight = g.sys != null && w.battles.has(g.sys), q = R.groupStores(w, g, true);
+ return `<div class="vs-acts" role="group" aria-label="任務群の役割">${['line', 'reserve', 'escort'].map(k => `<button type="button" class="btn sm ghost" data-vrole="${k}" aria-pressed="${g.role === k}">${R.TF_ROLES[k]}</button>`).join('')}</div>${q.gas < 1 ? `<p class="vs-sub">レーザーガス 最も少ない艦で ${Math.round(q.gas * 100)}%</p>` : ''}${fight && R1 ? `<p class="vs-sub">${VOY_RELIEF[R1.st]}</p>` : ''}${fight ? `<div class="vs-acts">${['wait', 'out'].includes(R1?.st) ? '<button type="button" class="btn sm" data-vact="reliefin">前へ出す</button>' : '<button type="button" class="btn sm ghost" data-vact="reliefout">後ろへ下げて給油</button>'}</div>${voyAdviceHTML(g)}` : ''}`;
+}
 function voyTgOpsCard(g) {
  const w = voy.w, S = w.sector, us = g.units.map(id => w.units.get(id)).filter(R.alive), hc = R.groupHyper(w, g), c = R.ctgOf(w, g), tow = us.filter(u => u.tractor?.lock && u.tractor.mode === 'tow').length, held = R.groupDisabled(w, g), stay = R.groupStay(w, g);
  const dest = voy.sel.dest != null && voy.sel.dest !== g.sys ? voy.sel.dest : g.navigation?.waiting?g.navigation.final:null, from = g.sys ?? g.transit?.to, eta = dest != null ? R.etaTo(w, g.id, dest) : null, free = !g.transit && !g.spool && !g.waitJump;
@@ -18837,6 +18848,7 @@ function voyTgOpsCard(g) {
   <p class="vs-sub">ハイパードライブ ${hc == null ? (held.length ? 'ジャンプ不能（航行不能艦あり）' : 'ジャンプできる艦がありません') : 'クラス ' + hc.toFixed(1) + '（任務群で最も遅い艦）'}${tow ? ` · 牽引中 ${tow} 隻（同行）` : ''}${stay.length ? ` · ハイパードライブを失った ${stay.length} 隻は残置` : ''}</p>
   ${g.sys != null ? `<p class="vs-sub">補給線 ${voySupplyLine(g.sys)}${us.some(u => u.supplyNeed?.total) ? ` · 補給待ち ${us.filter(u => u.supplyNeed?.total).length} 隻` : ''}</p>` : ''}
   ${g.sys != null && voyGroupFuelText(us) ? `<p class="vs-sub">${esc(voyGroupFuelText(us))}</p>` : ''}
+  ${voyReliefHTML(g)}
   ${voyConvoyHTML(g)}
   ${voyDisabledHTML(held)}${voyStuckHTML(g)}
   <ul class="vs-ships">${us.map(u => `<li><label>${voy.split ? `<input type="checkbox" data-vsplit="${u.id}" ${voy.splitSel?.has(u.id) ? 'checked' : ''}>` : ''}<b>${u.id === g.flag ? '旗 ' : ''}${esc(u.name)}</b></label>${voyCrewHTML(u)}<small>${voyUnitState(u,true)}</small></li>`).join('')}</ul>
@@ -19424,6 +19436,8 @@ function voySidebarClick(e) {
   if (d.vact === 'cancel') { let late = false; for (const h of g ? [g] : voyCtgGroups(c)) { if (R.cancelJump(w, h.id) === false) late = true; else h.waitJump = null; } if (late) toast('艦が順にジャンプしている最中のため中止できません'); voyRenderSide(); return; }
   if (d.vact === 'split' && g) { if (!voy.split) { voy.split = true; voy.splitSel = new Set(); } else { const h = R.splitGroup(w, g.id, [...voy.splitSel], g.name + '分遣隊'); voy.split = false; if (h) { voySelect({group: h.id}); toast(`${esc(h.name)}を編成しました`); } else toast('分ける艦を選んでください（全艦は選べません）'); } voyRenderSide(); return; }
   if (d.vact === 'convoy' && g) { const r = R.requestConvoy(w, g.id); toast(r.ok ? `補給船団を派遣：資材 ${num(Math.round(r.cargo))} t・補給船 ${r.ships} 隻・護衛 ${r.escorts} 隻（到着まで約 ${voyClock(r.eta)}）` : esc(r.why)); voyRenderSide(); return; }
+  if ((d.vact === 'advice' || d.vact === 'adviceall') && g) { const n = R.takeAdvice(w, 0, g.sys, d.vact === 'advice' ? g.id : null);toast(n ? `${n} 個の任務群に命じました` : '今は命じることがありません');voyRenderSide(); return; }
+  if ((d.vact === 'reliefin' || d.vact === 'reliefout') && g) { const back = d.vact === 'reliefout';if (R.orderRelief(w, g.id, back ? 'out' : 'in')) toast(back ? `${esc(g.name)}：後方へ下がります` : `${esc(g.name)}：前へ出ます`);voyRenderSide(); return; }
   if (d.vact === 'convoyauto' && g) { g.noAutoConvoy = !g.noAutoConvoy; voyRenderSide(); return; }
   if (d.vact === 'nocmd') { voy.cmd = null; voyRenderSide(); return; }
   if (d.vact === 'nofoe') { voy.sel.foe = null; voyRenderSide(); return; }
@@ -19439,6 +19453,7 @@ function voySidebarClick(e) {
  if (d.vfoe) { const u = w.units.get(d.vfoe), at = voyContactPos(u); if (at) voyCenterTac(at, false); if (['attack', 'strike', 'capture'].includes(voy.cmd?.type)) voyTapUnit(u); else { voy.sel.foe = d.vfoe; voyRenderSide(); } return; }
  if (d.vord) { voyApply({type: d.vord}); voy.cmd = null; voyRenderSide(); return; }
  if (d.vctgform) { const s=voyTacSel();if(s.kind==='ctg')R.orderCtg(w,s.c.id,{ctgFormation:d.vctgform});voyRenderSide();return; }
+ if (d.vrole) { const h = voySelGroup();if (h && R.orderGroup(w, h.id, {role: d.vrole})) voyRenderSide();return; }/* 2026-12-28 */
  if (d.vform) { const tp = d.vform.startsWith('tpl:') ? voyFormStore().find(t => 'tpl:' + t.id === d.vform) : null; if (d.vform.startsWith('tpl:') && !tp) return; voyApply(tp ? {template: tp, formation: d.vform} : {formation: d.vform}); voyRenderSide(); return; }
  // v24 task force movement: course changes, how to turn, speed, the formation chosen by the AI
  if (d.vturn) { voyTurn(+d.vturn); voyRenderSide(); return; }
