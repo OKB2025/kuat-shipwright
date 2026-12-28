@@ -73,4 +73,4 @@
 
 ## 試験
 
-`tests/operation-plan-2026-12-28.cjs`（15 件）。
+`tests/operation-plan-2026-12-28.cjs`（17 件）。

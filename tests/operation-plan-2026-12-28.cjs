@@ -98,3 +98,9 @@ test('the Separatists’ line: the largest force draws up in it, and falls out w
 test('its texts in English', () => {
  const t = I?.t || (x => x);for (const s of [...Object.values(G.PLAN_ACTS), ...Object.values(G.PLAN_WHY), 'Aを取る', 'Bを取る', 'Cを取る', '発生装置を壊す', '部隊が壊滅', '艦が敵と交戦中で、地上を撃てません', '惑星シールドに阻まれています', '敵艦と交戦中']) assert.ok(!jp.test(t(s)), s);
 });
+test('found in review: what the plan points out is not the player’s word, and it does not wait for ever for a ship that never gets there', () => {
+ const begin = () => { const w = world([], {come: [big('P'), ship('imperial2', 'I')]}), p = G.planDraft(w, 0);p.steps.find(q => q.act === 'bombard').to.at = [1500, 700];assert.ok(G.planSet(w, 0, p));breakIt(w);unit(w, 'M').sys = null;assert.ok(go(w, 20, () => stepOf(w, 'bombard', 'generator').state === 'on'));return w; };
+ const w = begin(), b = w.siege.landing.b;assert.ok(go(w, 60, () => b.sides[0].mark));assert.equal(b.sides[0].mark.plan, true);assert.ok(G.bombard(b, 0, [1500, 700]));assert.equal(b.sides[0].mark.plan, undefined);
+ const v = begin(), I = unit(v, 'I'), at = [I.pos[0] + 6e5, I.pos[1], 0], g = () => stepOf(v, 'bombard', 'generator');let t = 0;for (;t < 3000 && g().state === 'on' && !v.result; t += 2) { v.time += 2;I.pos = at.slice();R.skyShieldTick(v, 2);R.groundHooks.plan(v, 2);R.groundHooks.landing(v, 2); }
+ assert.ok(g().state !== 'on', 'it goes on without them');assert.ok(t > G.PLAN.bombard, `${t}`);
+});
