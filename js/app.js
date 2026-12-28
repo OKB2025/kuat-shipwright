@@ -18273,8 +18273,12 @@ function roomApart(w) {
 
 // ---- a room on the screen ----
 function roomFail(e) { console.warn('room', e?.why || e);room.busy = '';room.err = e instanceof RoomError ? e.message : /[ぁ-ん]/.test(e?.message || '') ? e.message : ROOM_WHY.state;if (e?.why === 'room' && room.cur) { roomForget(room.cur.code);roomClose();room.err = ROOM_WHY.room; } roomDraw(); }
-async function roomDo(what, f) { if (room.busy) return;room.busy = what;room.err = '';roomDraw();try { await f();room.busy = ''; } catch (e) { roomFail(e);return; } roomDraw(); }
-function roomTake(v) { if (!v || typeof v !== 'object' || !room.cur) return;if (v.gone) { roomFail(new RoomError('room'));return; } room.off = (v.now || Date.now()) - Date.now();room.view = v;room.fail = 0;roomDraw();roomGo().catch(roomFail); }
+async function roomDo(what, f) { if (room.busy) return;const r = room.cur, here = () => room.cur === r;room.busy = what;room.err = '';roomDraw();try { await f();if (here()) room.busy = ''; } catch (e) { if (here()) roomFail(e);return; } roomDraw(); }
+// A request whose answer is the room as it stands now: taken up once the wait it came out of has ended, if that room is still the one on the screen.
+async function roomSay(method, path, o) { const r = room.cur, v = await roomAsk(method, roomPath(path), o);setTimeout(() => roomTake(v, r));return v; }
+// (two answers may overtake each other on the way: the room's own clock tells which is the newer)
+function roomSet(v) { if (room.view && v.now < room.view.now) return false;room.off = (v.now || Date.now()) - Date.now();room.view = v;return true; }
+function roomTake(v, r = room.cur) { if (!v || typeof v !== 'object' || !r || room.cur !== r) return;if (v.gone) { roomFail(new RoomError('room'));return; } if (!roomSet(v)) return;room.fail = 0;room.err = '';roomDraw();roomGo(); }
 async function roomOpen(r) {
  roomClose();room.cur = {...r};room.tab = 'room';room.err = '';
  await roomDo('部屋を開いています', async () => { const v = await roomAsk('GET', roomPath());roomKeep(room.cur);roomListen();room.view = v; });if (room.view) roomTake(room.view);
@@ -18283,32 +18287,41 @@ async function roomOpen(r) {
 function roomListen() {
  clearTimeout(room.again);const r = room.cur;if (!r || room.ws) return;let ws;try { ws = new WebSocket(roomServer().replace(/^http/, 'ws') + `/rooms/${r.code}/live`, ['ks-room', r.key]); } catch (e) { return; }
  room.ws = ws;ws.onmessage = e => { if (room.cur !== r || e.data === 'pong') return;try { roomTake(JSON.parse(e.data)); } catch (x) { /* no message of the room's */ } };
- ws.onclose = () => { if (room.ws !== ws) return;room.ws = null;if (room.cur !== r) return;room.again = setTimeout(async () => { if (room.cur !== r) return;if (document.hidden) { room.again = setTimeout(roomListen, 5000);return; } try { roomTake(await roomAsk('GET', roomPath())); } catch (e) { if (e.why === 'room' || e.why === 'key') { roomFail(e);return; } } roomListen(); }, Math.min(60000, 2000 * 2 ** Math.min(5, room.fail++))); };
+ ws.onclose = () => { if (room.ws !== ws) return;room.ws = null;if (room.cur !== r) return;room.again = setTimeout(async () => { if (room.cur !== r) return;if (document.hidden) { room.again = setTimeout(roomListen, 5000);return; } try { roomTake(await roomAsk('GET', roomPath()), r); } catch (e) { if (room.cur !== r) return;if (e.why === 'room' || e.why === 'key') { roomFail(e);return; } } roomListen(); }, Math.min(60000, 2000 * 2 ** Math.min(5, room.fail++))); };
 }
-function roomClose() { clearTimeout(room.again);const ws = room.ws;room.ws = null;try { ws?.close(); } catch (e) { /* closed */ } if (room.game) roomLeaveBattle();room.cur = room.view = null;room.tab = 'list';roomDraw(); }
+function roomClose() { clearTimeout(room.again);const ws = room.ws;room.ws = null;try { ws?.close(); } catch (e) { /* closed */ } roomLeaveBattle();room.cur = room.view = null;room.busy = '';room.tab = 'list';roomDraw(); }
 // Leaving the battle's screen: the room stays, and the battle is found there again.
-function roomLeaveBattle() { const g = room.game;room.game = null;if (!g) return;g.b.hush();voyDoctrineApply();if (voy.w === g.b.w) { voyStop3D();voy.orders = false, voyOver3D(false);voy.w = null;voy.result = null; } }
+function roomLeaveBattle() { const g = room.game;room.game = null;room.play = false;/* (it opens again when the player goes back to it, not when the friend has moved) */if (!g) return;g.b.hush();voyDoctrineApply();if (voy.w === g.b.w) { voyStop3D();voy.orders = false, voyOver3D(false);voy.w = null;voy.result = null; } }
 
 // The next thing to be done with the room as it stands; called whenever something changed, and never twice at once.
 async function roomGo() {
  if (room.going) { room.anew = true;return; } room.going = true;
- try { do { room.anew = false;await roomNext(); } while (room.anew); } finally { room.going = false; }
+ try { do { room.anew = false;const r = room.cur;try { await roomNext(); } catch (e) { if (r && room.cur === r) roomFail(e); else console.warn('room left', e?.message); } } while (room.anew); } finally { room.going = false; }
+}
+// The battle made ready from the two fleets. False when the player has gone elsewhere meanwhile: then nothing of it stays.
+async function roomStart(r, v) {
+ const here = () => room.cur === r && room.play, busy = room.busy = '戦場を用意しています';roomDraw();
+ try {
+  await roomPlay();if (!here()) return false;const texts = await Promise.all([0, 1].map(i => roomAsk('GET', roomPath('/fleet/' + i), {raw: true})));if (!here()) return false;const w = await roomWorld(texts, r.code);if (!here()) return false;
+  const b = new RoomPlay.Battle(w, r.seat, v.cfg.turn);room.game = {code: r.code, b, start: b.kept.text, first: true};voy.lastSpeed = 1;return true;
+ } finally { if (!room.game) voyDoctrineApply();if (room.cur === r && room.busy === busy) room.busy = ''; }
 }
 async function roomNext() {
  const v = room.view, r = room.cur;if (!v || !r || !v.fleets[0] || !v.fleets[1] || !room.play) { roomDraw();return; }
- if (!room.game) { room.busy = '戦場を用意しています';roomDraw();await roomPlay();const texts = await Promise.all([0, 1].map(i => roomAsk('GET', roomPath('/fleet/' + i), {raw: true}))), w = await roomWorld(texts, r.code);if (room.cur !== r) return;{ const b = new RoomPlay.Battle(w, r.seat, v.cfg.turn);room.game = {code: r.code, b, start: b.kept.text, first: true};voy.lastSpeed = 1; }room.busy = ''; }
- const g = room.game, b = g.b;if (b.mode === 'run') return;let watch = null;
+ if (!room.game && !await roomStart(r, v)) return;
+ const g = room.game, b = g.b, here = () => room.game === g;if (b.mode === 'run' || g.closing) return;let watch = null;
+ // A turn that has run here and is not in the room yet (the line was down): handed in now, never run a second time.
+ if (b.n > v.t && !v.result) { await roomHand(g);room.anew = true;return; }
  if (b.n < v.t) {
   // The turn before is watched where it is still kept and has not been seen; else the battle is taken up where it stands.
-  const n = v.t - 1, seen = r.seen >= v.t;if (!seen && (b.n === n || n === 0 || v.has.includes(n))) { if (b.n !== n) roomScene(b.take(n, await roomState(n)));watch = await roomOrders(n).catch(() => null); }
-  if (!watch) { roomScene(b.take(v.t, await roomState(v.t)));r.seen = v.t;roomKeep(r); }
- } else if (b.n > v.t) { b.n = v.t; }
- if (!watch && b.n === v.t && v.ready) watch = await roomOrders(v.t);
- if (room.game !== g) return;
- if (watch) { b.run(watch);voy.speed = voy.lastSpeed || 1; }
- else if (v.result && !b.w.result || b.w.result) { b.still();b.show(); }
- else if (b.mode !== 'plan' || g.sent !== (v.mine ? v.t : null)) { if (b.mode !== 'plan') { const l = roomDraft(b.n);b.plan(l); } g.sent = v.mine ? v.t : null; }
- b.locked = !!v.mine;b.onRefuse = why => { const t = Date.now();if (t - (room.told || 0) > 2500) { room.told = t;toast(why); } };if (b.w.onHit !== voyOnHit) b.w.onHit = voyOnHit;b.listen();roomScene(b.w);roomDraw();
+  const n = v.t - 1, seen = r.seen >= v.t;if (!seen && (b.n === n || n === 0 || v.has.includes(n))) { if (b.n !== n) { const t = await roomState(n);if (!here()) return;b.take(n, t); } watch = await roomOrders(n).catch(() => null);if (!here()) return; }
+  if (!watch) { const t = await roomState(v.t);if (!here()) return;b.take(v.t, t);r.seen = v.t;roomKeep(r); }
+ }
+ if (!watch && b.n === v.t && v.ready && !v.result) { watch = await roomOrders(v.t);if (!here()) return; }
+ if (watch) b.run(watch);
+ else if (v.result || b.w.result) { b.still();b.show(); }
+ else if (b.mode !== 'plan') b.plan(roomDraft(b.n));
+ b.locked = !!v.mine;b.onOrder = () => { if (here()) roomDraft(b.n, b.list); };b.onRefuse = why => { const t = Date.now();if (t - (room.told || 0) > 2500) { room.told = t;toast(why); } };b.listen();roomScene(b.w);if (watch) voy.speed = voy.lastSpeed || 1;roomDraw();
 }
 // A battle state travels packed (a sixth of its length), and is what its sender said it is, or it is not taken.
 async function roomState(n) {
@@ -18319,31 +18332,40 @@ const roomOrders = async n => { const l = JSON.parse(await roomAsk('GET', roomPa
 function roomDraft(n, put) { const k = 'yard.room.draft', id = room.cur.code + ':' + n;if (put) { LS.set(k, JSON.stringify({id, list: put}));return put; } try { const o = JSON.parse(LS.get(k) || 'null');return o?.id === id && Array.isArray(o.list) ? o.list : []; } catch (e) { return []; } }
 // The battle on the screen: opened the first time, and opened anew when it was read back from the room (its ships are other objects then).
 function roomScene(w) {
- if (!room.game.first && voy.w === w) { voyRenderHud();voyRenderSide();return; }
- const again = !room.game.first;room.game.first = false;if (voy3D()) voyStop3D();w.onHit = voyOnHit;if (!voy.open) voyOpen('setup');
+ if (w.onHit !== voyOnHit) w.onHit = voyOnHit;if (!room.game.first && voy.w === w) { voyRenderHud();voyRenderSide();return; }
+ const again = !room.game.first;room.game.first = false;room.game.on = w;if (voy3D()) voyStop3D();if (!voy.open) voyOpen('setup');
  voy.w = w;voy.speed = 0;voy.seenEv = w.events.at(-1)?.n || 0;voy.notes = [];voy.cmd = null;voy.result = null;voy.resultDismissed = false;
  if (!again) { voy.sel = {group: null, ctg: null, sys: null, dest: null, units: [], wing: null, foe: null};voy.ops.fitted = false;voy.tac = {sys: null, c: [0, 0], mpp: 300, fitted: false};const first = [...w.ctgs.values()].find(c => c.side === 0);if (first) voy.sel.ctg = first.id; }
  if (room.sheet) roomSheet(false);voyShow('ops');if (voyCan3D()) voyEnter3D();
 }
 // One frame of a battle by turns: it runs while a turn is carried out, and stands still else.
 function roomSim(real, speed) {
- const b = room.game.b, w = b.w;if (b.mode !== 'run') { voy.eff = 0;if (speed > 0) { voy.speed = 0;if (b.mode === 'plan') toast('両方の命令がそろうと、時間が進みます'); } return; }
+ const b = room.game.b, w = b.w;if (voy.w !== w) return;/* (about to be shown) */if (b.mode !== 'run') { voy.eff = 0;if (speed > 0) { voy.speed = 0;if (b.mode === 'plan') toast('両方の命令がそろうと、時間が進みます'); } return; }
  if (speed > 0 && real > 0) { const t0 = performance.now(), n = b.step(real * speed, voy.tickCap || 4), ms = performance.now() - t0;if (n > 0) voy.tickMs = voy.tickMs ? voy.tickMs * .8 + ms / n * .2 : ms / n;voy.tickCap = C.clamp(Math.floor(VOY_SIM_MS / Math.max(.02, voy.tickMs || 1)), 1, 40);voy.eff = speed; }
- if (b.over && !room.game.closing) { room.game.closing = true;roomTurnDone().catch(roomFail).finally(() => { if (room.game) room.game.closing = false; }); }
+ if (b.over && !room.game.closing) { roomTurnDone(); }
  const s = Math.ceil(b.end - w.time);if (s !== room.step) { room.step = s;roomBar(); }
 }
 // The turn has run here: the first of the two devices to say so opens the next one. Should the other have come to something else, his (the first) counts, and this battle is read back from it.
 async function roomTurnDone() {
- const g = room.game, r = room.cur, b = g.b, d = b.done();b.show();voy.speed = 0;r.seen = d.n;roomKeep(r);let v = room.view;
- if (v.t < d.n && !v.result) {
-  const o = await roomAsk('PUT', roomPath('/state/' + d.n), {body: await pack(d.text), headers: {'x-hash': d.hash, 'x-build': roomBuild(), 'x-result': d.result == null ? '' : String(d.result)}});if (room.game !== g) return;v = room.view = o.room;
- }
- if (v.last?.t === d.n && v.last.hash !== d.hash) { console.warn('room: the turn came out otherwise here', d.n, v.last.build, roomBuild());room.apart = (room.apart || 0) + 1;const t = await roomState(d.n);if (room.game !== g) return;roomScene(b.take(d.n, t));b.show(); }
- await roomGo();
+ const g = room.game, r = room.cur, b = g.b;g.closing = true;g.done = b.done();b.show();voy.speed = 0;r.seen = g.done.n;roomKeep(r);
+ try { await roomHand(g); } catch (e) { if (room.game === g) roomFail(e); } finally { g.closing = false; }
+ if (room.game === g && !room.err) roomGo();
 }
-function roomSend() { const b = room.game?.b;if (!b || b.mode !== 'plan' || room.view.mine) return;roomDo('命令を送っています', async () => { roomDraft(b.n, b.list);const v = await roomAsk('PUT', roomPath('/orders/' + b.n), {body: JSON.stringify(b.list)});setTimeout(() => roomTake(v)); }); }
-function roomBack() { const b = room.game?.b;if (!b || !room.view.mine) return;roomDo('命令を戻しています', async () => { const v = await roomAsk('DELETE', roomPath('/orders/' + b.n));setTimeout(() => roomTake(v)); }); }
-const roomOn = w => !!room.game && w === room.game.b.w;
+async function roomHand(g) {
+ const d = g.done, b = g.b, here = () => room.game === g;if (!d || d.n !== b.n) throw new RoomError('state');
+ if (room.view.t < d.n && !room.view.result) {
+  let v;try { v = (await roomAsk('PUT', roomPath('/state/' + d.n), {body: await pack(d.text), headers: {'x-hash': d.hash, 'x-build': roomBuild(), 'x-result': d.result == null ? '' : String(d.result)}})).room; }
+  catch (e) { if (e.why !== 'turn' || !here()) throw e;v = await roomAsk('GET', roomPath()); }/* (given up by the friend meanwhile) */
+  if (!here()) return;roomSet(v);
+ }
+ const v = room.view;if (v.last?.t !== d.n || v.last.hash === d.hash) return;
+ console.warn('room: the turn came out otherwise here', d.n, v.last.build, roomBuild());room.apart = (room.apart || 0) + 1;const t = await roomState(d.n);if (!here()) return;b.take(d.n, t);b.show();roomScene(b.w);
+}
+function roomSend() { const b = room.game?.b;if (!b || b.mode !== 'plan' || room.view.mine) return;roomDo('命令を送っています', () => roomSay('PUT', '/orders/' + b.n, {body: JSON.stringify(b.list)})); }
+function roomBack() { const b = room.game?.b;if (!b || !room.view.mine) return;roomDo('命令を戻しています', () => roomSay('DELETE', '/orders/' + b.n)); }
+const roomOn = w => !!room.game && (w === room.game.b.w || w === room.game.on);
+// Nothing may be told the ships now: a turn is running, or the orders are in.
+function roomLocked() { const b = room.game?.b;if (!b || !roomOn(voy.w) || b.mode === 'plan' && !b.locked) return false;b.onRefuse?.(b.locked && b.mode === 'plan' ? RoomPlay.SET : RoomPlay.NOW);return true; }
 
 // ---- the screens ----
 const roomLink = (code, more = '') => location.origin + location.pathname + '#room=' + code + more;
@@ -18404,15 +18426,14 @@ async function roomPress(d, b) {
  else if (k === 'copy') roomCopy(roomLink(room.cur.code), '招待のリンクをコピーしました');
  else if (k === 'mykey') roomCopy(roomLink(room.cur.code, `.${room.cur.seat}.${room.cur.key}`), '自分の席のリンクをコピーしました');
  else if (k === 'orbat') { roomSheet(false);if (!voy.open || voy.screen !== 'setup') voyOpen('setup', 'orbat'); else { s.tab = 'orbat';s.side = 0;voyRenderSetup(); } }
- else if (k === 'fleet') await roomDo('艦隊を送っています', async () => { const x = await roomFleetText(s);if (x.left) toast(`設計が見つからない艦 ${x.left} 隻は入っていません`);roomTake2(await roomAsk('PUT', roomPath('/fleet'), {body: x.text})); });
+ else if (k === 'fleet') await roomDo('艦隊を送っています', async () => { const x = await roomFleetText(s);if (x.left) toast(`設計が見つからない艦 ${x.left} 隻は入っていません`);await roomSay('PUT', '/fleet', {body: x.text}); });
  else if (k === 'play') { room.play = true;room.err = '';if (room.game) roomSheet(false);roomGo().catch(roomFail); }
  else if (k === 'send') roomSend();
  else if (k === 'back') roomBack();
- else if (k === 'skip') roomDo('進めています', async () => roomTake2(await roomAsk('POST', roomPath('/skip'))));
- else if (k === 'retry') { room.err = '';room.fail = 0;try { roomTake(await roomAsk('GET', roomPath())); } catch (e) { roomFail(e);return; } roomListen(); }
- else if (k === 'leave') { if (!b.dataset.sure) { b.dataset.sure = '1';b.textContent = 'もう一度押すと決まります';return; } await roomDo('部屋を出ています', async () => { const o = await roomAsk('POST', roomPath('/leave'));if (o.gone) { roomForget(room.cur.code);roomClose();roomSheet(); } else roomTake2(o); }); }
+ else if (k === 'skip') roomDo('進めています', () => roomSay('POST', '/skip'));
+ else if (k === 'retry') { room.err = '';room.fail = 0;{ const r = room.cur;try { roomTake(await roomAsk('GET', roomPath()), r); } catch (e) { if (room.cur === r) roomFail(e);return; } } roomListen(); }
+ else if (k === 'leave') { if (!b.dataset.sure) { b.dataset.sure = '1';b.textContent = 'もう一度押すと決まります';return; } await roomDo('部屋を出ています', async () => { const r = room.cur, o = await roomAsk('POST', roomPath('/leave'));if (o.gone) { roomForget(r.code);if (room.cur === r) { roomClose();roomSheet(); } } else roomTake(o, r); }); }
 }
-const roomTake2 = v => { setTimeout(() => roomTake(v)); };/* after the wait it came out of has ended */
 // A link a friend sent (#room=合言葉), or one of the player's own seat (合言葉.席.鍵). It is taken off the address at once: the key is not left where a picture of the screen shows it.
 function roomFromAddress() {
  const m = /^#room=([A-HJ-NP-Z2-9]{12})(?:\.([01])\.([0-9a-f]{48}))?$/.exec(location.hash);if (!m || !roomServer()) return false;history.replaceState(null, '', location.pathname + location.search);
@@ -19342,7 +19363,7 @@ function voySwHTML(list) {
  return `<div class="vs-tr"><p class="vs-sub">超兵器</p>${rows}<div class="vs-acts"><button type="button" class="btn sm${hold===false?' on':''}" data-vsw="free">全門を自由発射</button><button type="button" class="btn sm${hold===true?' on':''}" data-vsw="hold">全門を発射待機</button><button type="button" class="btn sm" data-vsw="all">全門を発射</button></div><p class="note">各砲を個別に発射できます。合成ビームは砲軸上へ10秒間照射するため、艦そのものを向けて照準します。イオン砲はそれぞれの舷側射界を使います。給電炉の過負荷は共有します。</p></div>`;
 }
 function voySwAction(command,list){
- const all=command==='free'||command==='hold';if(!all&&typeof roomOn==='function'&&roomOn(voy.w)){toast('対戦部屋では「自由射撃」と「射撃中止」だけを使えます');return;}if(all){for(const u of list){C.superweaponSetAuto(u,null,command==='free');R.orderUnit(voy.w,u.id,{sw:command==='free'});}return;}
+ const all=command==='free'||command==='hold';if(typeof roomLocked==='function'&&roomLocked())return;if(!all&&typeof roomOn==='function'&&roomOn(voy.w)){toast('対戦部屋では「自由射撃」と「射撃中止」だけを使えます');return;}if(all){for(const u of list){C.superweaponSetAuto(u,null,command==='free');R.orderUnit(voy.w,u.id,{sw:command==='free'});}return;}
  if(command==='all'){for(const u of list)C.superweaponCommand(u,null,{free:true});return;}
  const [kind,id,index]=command.split(':'),u=list.find(u=>String(u.id)===decodeURIComponent(id||'')),i=Number(index);if(!u||!trialSwIndexes(u,i).length)return;
  if(kind==='auto'){const enabled=u.order.sw===false||!!u.sw[i]?.hold;if(enabled&&u.order.sw===false)C.superweaponSetAuto(u,null,false);C.superweaponSetAuto(u,{indexes:[i]},enabled);if(enabled)R.orderUnit(voy.w,u.id,{sw:true});}
@@ -19600,7 +19621,7 @@ function voySidebarClick(e) {
   const g = voySelGroup(), c = g ? null : voySelCtg();
   if ((d.vact === 'land' || d.vact === 'landview') && g) { voyLandingAct(d.vact, g); return; }
   if (d.vact === 'pickdest') { voy.cmd = voy.cmd?.type === 'jump' ? null : {type: 'jump'}; voyRenderSide(); return; }
-  if (d.vact === 'nodest') { if(g?.navigation?.waiting)g.navigation=null;voy.sel.dest = null; voy.cmd = null; voyRenderSide(); return; }
+  if (d.vact === 'nodest') { if(g?.navigation?.waiting&&!(typeof roomOn==='function'&&roomOn(w)))g.navigation=null;voy.sel.dest = null; voy.cmd = null; voyRenderSide(); return; }
   if (d.vact === 'jump' && g) { const dest = voy.sel.dest??g.navigation?.final, r = R.orderJump(w, g.id, dest); toast(r.ok ? r.deferred ? `${esc(g.name)}：${esc(w.sector.systems[dest].name)}へ（${voyJumpWaitText(r)}）` : `${esc(g.name)}：${esc(w.sector.systems[r.next].name)}へジャンプ（今回の停止まで ${voyClock(r.eta)}）` : esc(r.why)); voy.sel.dest = null; voy.cmd = null; voyRenderSide(); return; }
   if ((d.vact === 'ctgjump' || d.vact === 'ctgjump1') && c) { const dest = voy.sel.dest, r = R.orderCtgJump(w, c.id, dest, d.vact === 'ctgjump'); toast(r.ok ? `${esc(c.name)}：${esc(w.sector.systems[dest].name)}へ（全任務群の到着まで ${voyClock(r.eta)}）` : esc(r.why)); voy.sel.dest = null; voy.cmd = null; voyRenderSide(); return; }
   if (d.vact === 'cancel') { let late = false; for (const h of g ? [g] : voyCtgGroups(c)) { if (R.cancelJump(w, h.id) === false) late = true; else h.waitJump = null; } if (late) toast('艦が順にジャンプしている最中のため中止できません'); voyRenderSide(); return; }

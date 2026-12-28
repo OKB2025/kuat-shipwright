@@ -108,12 +108,11 @@ const plain = a => { a = a.slice(); while (a.length && a[a.length - 1] === undef
 const alike = f => { const was = Core.plainHulls(true); try { return f(); } finally { Core.plainHulls(was); } };
 function carryOut(w, side, list) { return alike(() => carry(w, side, list)); }
 function carry(w, side, list) {
- const names = new Map(), known = v => typeof v === 'string' && names.has(v) ? names.get(v) : Array.isArray(v) ? v.map(known) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, known(x)])) : v;let done = 0;
+ const names = new Map(), known = (v, d = 0) => d > 8 ? null : typeof v === 'string' && names.has(v) ? names.get(v) : Array.isArray(v) ? v.map(x => known(x, d + 1)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, known(x, d + 1)])) : v;let done = 0;
  for (const e of (Array.isArray(list) ? list : []).slice(0, MAX_ORDERS)) {
   if (!Array.isArray(e) || typeof e[0] !== 'string' || !own(ORDERS, e[0]) || !Array.isArray(e[1])) continue;
-  const a = known(e[1]), it = w[ORDERS[e[0]][0]].get(a[0]);if (!it || it.side !== side) continue;
-  // (an order that cannot be carried out is passed over, the same on both devices)
-  try { const made = CALL[e[0]](w, ...a);if (made) done++;const id = e[0] === 'splitGroup' ? made?.id : e[0] === 'orderDetach' ? w.units.get(a[0])?.group : null;if (id && typeof e[2] === 'string') names.set(e[2], id); } catch (err) { console.warn('order passed over', e[0], err?.message); }
+  // (an order that cannot be carried out, or nested without end, is passed over, the same on both devices)
+  try { const a = known(e[1]), it = w[ORDERS[e[0]][0]].get(a[0]);if (!it || it.side !== side) continue;const made = CALL[e[0]](w, ...a);if (made) done++;const id = e[0] === 'splitGroup' ? made?.id : e[0] === 'orderDetach' ? w.units.get(a[0])?.group : null;if (id && typeof e[2] === 'string') names.set(e[2], id); } catch (err) { console.warn('order passed over', e[0], err?.message); }
  }
  return done;
 }
@@ -125,7 +124,7 @@ function listen(b) {
   if (!live || w !== live.w) return f(w, ...a);const say = ORDERS[k][1], stop = why => { live.onRefuse?.(why);return typeof say === 'function' ? say(why) : say; };
   if (live.mode !== 'plan') return stop(NOW);if (live.locked) return stop(SET);if (live.list.length >= MAX_ORDERS) return stop(NOW);
   const p = plain(a), it = w[ORDERS[k][0]].get(p[0]);if (!it || it.side !== 0) return stop('命令できません');
-  const made = f(w, ...p), ok = typeof say === 'function' ? made?.ok : made;if (ok) { const id = k === 'splitGroup' ? made.id : k === 'orderDetach' ? w.units.get(p[0])?.group : null;live.list.push(id ? [k, p, id] : [k, p]); }
+  const made = f(w, ...p), ok = typeof say === 'function' ? made?.ok : made;if (ok) { const id = k === 'splitGroup' ? made.id : k === 'orderDetach' ? w.units.get(p[0])?.group : null;live.list.push(id ? [k, p, id] : [k, p]);live.onOrder?.(); }
   return made;
  }; }
 }

@@ -44,6 +44,10 @@ test('a group split off by both at once: each list goes on with its own new grou
  assert.equal(both[1].at(-2)[0],'splitGroup');for(const d of [P,Q])for(const l of [0,1]){d.x.both_=both;d.run('B.run(both_)');const got=plain(d.run(`(()=>{B.show(false);const r=[...B.w.groups.values()].filter(g=>g.name==='別働隊').map(g=>[g.side,g.order.type,g.units.length]);B.show();return r;})()`));assert.deepEqual(got.sort(),[[0,'course',1],[1,'course',1]]);}
  assert.equal(P.go(both).hash,Q.go(both).hash);
 });
+test('a list of orders nested without end stops nobody: it is passed over on both',()=>{
+ A.run('B.plan()');const deep='['.repeat(60000)+']'.repeat(60000);A.x.deep_=deep;assert.equal(A.run(`RoomPlay.carryOut(B.w,0,[['orderGroup',[mine()[0].id,JSON.parse(deep_)]],['orderGroup',JSON.parse(deep_)]])`)<=1,true);A.run('B.still()');
+});
+
 test('a text that is no battle, one cut short, of ways that lead nowhere or with markup in it',()=>{
  const D=device(0),no=(t,why)=>{D.x.t_=t;assert.throws(()=>D.run('B.take(2,t_)'),why);assert.equal(D.run('B.w===B.base'),true);};
  no('',/JSON/);no(text2.slice(0,-9),/JSON/);no('{}',/format/);no('{"v":1,"xs":[],"nodes":[]}',/format/);no('{"v":1,"xs":[["designs","constructor"]],"nodes":[[0,{}]]}',/version/);no('{"v":1,"xs":[["craft","__proto__"]],"nodes":[[0,{}]]}',/version/);no('{"v":1,"xs":[],"nodes":[[0,{"a":[9,2]}]]}',/broken/);no('{"v":1,"xs":[],"nodes":[[4,"Function",[1]]]}',/broken/);no('{"v":1,"xs":[],"nodes":[[0,{"a":{"b":1}}]]}',/broken/);no('{"v":1,"xs":[],"nodes":[[0,{"__proto__":[0,2]}]]}',/broken|undefined|units/);

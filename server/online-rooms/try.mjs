@@ -56,6 +56,18 @@ if (serve) { console.log('ready', String(await mf.ready)); } else {
   for (let i = 0; i < 30; i++) why(await ask('POST', 'rooms/ABCDEFGHJKLM/join'), 404, 'room'); why(await ask('POST', `rooms/${last.j.code}/join`), 429, 'many');
   let n = 0; for (let i = 0; i < 90; i++) if ((await ask('GET', `rooms/${last.j.code}`, last.j.key)).status === 429) n++; assert.ok(n > 5 && n < 40, String(n));
  });
+ await test('a request that is none makes no room; one household counts as one, whatever its address of the newer kind', async () => {
+  ip = '10.0.0.11'; for (const b of ['null', '7', '{', '[']) assert.ok((await ask('POST', 'rooms', null, b)).status === 400, b);
+  for (let i = 0; i < 10; i++) { ip = '2001:db8:1:2::' + (i + 1); assert.equal((await ask('POST', 'rooms', null, '{}')).status, 200); } ip = '2001:db8:1:2:9::1'; why(await ask('POST', 'rooms', null, '{}'), 429, 'many');
+ });
+ await test('given up with both orders in: the battle is over, and nothing more is taken', async () => {
+  ip = '10.0.0.12'; const r = await begun(); for (const k of [r.a, r.b]) await ask('PUT', `rooms/${r.code}/orders/0`, k, '[]'); assert.deepEqual((await ask('POST', `rooms/${r.code}/leave`, r.b)).j.result, {winner: 0, why: 'left'}); why(await done(1, r.a, r.code), 409, 'turn');
+ });
+ await test('all rooms taken: the oldest where nobody has come in gives way, one with two players never', async () => {
+  await mf.dispose(); mf = start({DAY_MS: '24000'}); await mf.ready; ip = '10.0.1.0'; const two = await begun(), first = await room(); await ask('POST', `rooms/${first.code}/leave`, first.b);
+  for (let i = 1; i < 20; i++) { ip = '10.0.1.' + i; await Promise.all(Array.from({length: 10}, () => ask('POST', 'rooms', null, '{}'))); } ip = '10.0.1.77'; await Promise.all(Array.from({length: 8}, () => ask('POST', 'rooms', null, '{}')));
+  await new Promise(f => setTimeout(f, 1200)); ip = '10.0.1.99'; const n = await ask('POST', 'rooms', null, '{}'); assert.equal(n.status, 200, n.t); why(await ask('GET', `rooms/${first.code}`, first.a), 404, 'room'); assert.equal((await ask('GET', `rooms/${two.code}`, two.a)).status, 200);
+ });
  await test('with a day of 300 ms: a room nobody uses is deleted after fourteen, one alone after three; the wait runs out and the turn goes on', async () => {
   await mf.dispose(); mf = start({DAY_MS: '300'}); await mf.ready; ip = '10.0.0.4'; const r = await begun({wait: 24}), e = await room(), rest = ms => new Promise(f => setTimeout(f, ms)); await ask('POST', `rooms/${e.code}/leave`, e.b);
   await ask('PUT', `rooms/${r.code}/orders/0`, r.a, '[["go"]]'); await rest(350); const v = (await ask('POST', `rooms/${r.code}/skip`, r.a)).j; assert.equal(v.ready, true); assert.deepEqual(v.miss, [0, 1]); assert.equal((await ask('GET', `rooms/${r.code}/orders/0`, r.b)).t, '[[["go"]],[]]');
