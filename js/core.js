@@ -27973,7 +27973,7 @@ const SIEGE = Object.freeze({
  generator: Object.freeze({id: 'generator', name: '惑星シールド発生装置', d: 234.6, cap: 50000, feed: 86}),
  sky: Object.freeze({hunt: 2.1e-4, guns: 3.6e-4, many: 60, ships: 20, leak: .1, busy: 3, craftM: Object.freeze([60000, 200000]), shipM: Object.freeze([20000, 60000]), pack: 10})
 });
-const SIEGE_REASONS = Object.freeze({taken: '惑星を攻略', break: '攻略艦隊が壊滅', spent: '攻略側が揚陸能力を失った', held: '制限時間まで守り抜いた'});
+const SIEGE_REASONS = Object.freeze({taken: '惑星を攻略', burnt: 'ベース・デルタ・ゼロで焦土', break: '攻略艦隊が壊滅', spent: '攻略側が揚陸能力を失った', held: '制限時間まで守り抜いた'});
 // The siege of a scenario, cleaned: {attacker, sys, fort}, or null when it is none; shield (2026-12-28): the planet has a shield generator on the ground (there only when it does).
 function normalizeSiege(v) { if (!v || typeof v !== 'object' || ![0, 1].includes(v.attacker)) return null;const f = Math.round(+v.fort);return {attacker: v.attacker, sys: Number.isInteger(v.sys) && v.sys >= 0 ? v.sys : null, fort: v.fort != null && Number.isFinite(f) ? clamp(f, 1, 3) : 2, ...(v.shield ? {shield: true} : {})}; }
 // A planet troops can land on (as Ground.landingCheck asks): people live there, and it is no gas giant.
@@ -28002,11 +28002,11 @@ function siegeStart(w) {
 // The attacker of a siege has his fleet burn the whole face of the planet, instead of taking it: Z.bdz = {side, t0, done: 0–1 of its face, first: s the guns have been at the fortress, ships, why}. How long it takes is how long the ships need to pass over all of it, not the energy: from a low orbit a ship reaches the
 // ground on both sides of its track as far as it stands elevDeg above the horizon there. ★ elevDeg; deepM: m of rock that is melted (heatJ a kg, kgM3); firstS: s for the fortress and the shield's generator, which come first; clearM: an enemy ship so near keeps a ship from it, as with the support of a landing.
 const BDZ = Object.freeze({elevDeg: 10, deepM: 1, kgM3: 2700, heatJ: 1.6e6, firstS: 60, clearM: 40000, aim: 30000});
-const bdzNeed = (w, sys) => { const r = w.sector?.systems?.[sys]?.planet?.radius || 6e6, h = Math.max(200000, r * .04)/* as sysPlanet */, e = BDZ.elevDeg * Math.PI / 180, W = 2 * r * (Math.acos(r * Math.cos(e) / (r + h)) - e), v = Math.sqrt(9.80665 * r * r / (r + h)), A = 4 * Math.PI * r * r;return {soloS: A / (W * v)/* s one ship needs */, tt: A * BDZ.deepM * BDZ.kgM3 * BDZ.heatJ / C.TT/* TT for all of it */}; };
+const bdzNeed = (w, sys) => { const r = w.sector?.systems?.[sys]?.planet?.radius || 6e6, h = Math.max(200000, r * .04)/* as sysPlanet */, e = BDZ.elevDeg * Math.PI / 180, W = 2 * r * (Math.acos(r * Math.cos(e) / (r + h)) - e), v = Math.sqrt(9.80665 * r * r / (r + h)), A = 4 * Math.PI * r * r;return {soloS: A / (W * v * r / (r + h))/* s one ship needs: the ground passes below it slower than it flies */, tt: A * BDZ.deepM * BDZ.kgM3 * BDZ.heatJ / C.TT/* TT for all of it */}; };
 // The ships that fire on it now, each with its share of what one ship can cover (a ship whose guns give less than that asks covers less).
 function bdzShips(w, side, sys) {
  const here = systemUnits(w, sys), foes = here.filter(u => u.side !== side && fighting(u) && !u.convoy), n = bdzNeed(w, sys), ask = n.tt / n.soloS, out = [];
- for (const u of here) { if (u.side !== side || !fighting(u) || u.out || u.warp || u.docked || C.hyperspaceCommitted(u.jump) || u.order?.fire === false || u.firingAt && !String(u.firingAt).startsWith('sky:')/* its guns are at a ship */ || C.laserGasStart(u) && !(u.laserGas > 0) || foes.some(e => len(sub(e.pos, u.pos)) < BDZ.clearM)) continue;const rate = C.laserGasRateTTs(u.p) * (C.fleetSystems(u).weapon ?? 1);if (rate > 0) out.push({u, k: Math.min(1, rate / ask)}); }
+ for (const u of here) { if (u.side !== side || !fighting(u) || u.out || u.warp || u.docked || C.hyperspaceCommitted(u.jump) || u.order?.fire === false || foes.some(e => e.id === u.firingAt)/* its guns are at a ship (the name of one it has beaten may stay with it) */ || C.laserGasStart(u) && !(u.laserGas > 0) || foes.some(e => len(sub(e.pos, u.pos)) < BDZ.clearM)) continue;const rate = C.laserGasRateTTs(u.p) * (C.fleetSystems(u).weapon ?? 1);if (rate > 0) out.push({u, k: Math.min(1, rate / ask)}); }
  return out;
 }
 const BDZ_WHY = Object.freeze({siege: '惑星攻略戦の攻撃側だけが命令できます', over: '攻略戦は終わりました', on: 'すでに始まっています', landing: '地上で自軍が戦っています', enemy: '近くに敵艦がいます', shield: '惑星シールドに阻まれています', ships: '地上を撃てる艦がいません'});
