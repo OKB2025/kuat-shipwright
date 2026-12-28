@@ -764,6 +764,28 @@
     "jsonSha256": "3b4eb35fccd50e745c2c312265167333df9ba6a2cafdf0aa8404266656e83403"
    }
   },
+  "chariot_lavr_apc": {
+   "design": {
+    "sha256": "6fc28bd7e5129d61b76c47a5ceee4d5d03947996f7db26e32b113edbae2cd5c2",
+    "jsonSha256": "cd466090867915559c3904f6082c6c59aaddb353e06f036e51b16b27b68a4fbc",
+    "blueprintSha256": "8e8f4183d38f543655689b4ed96ddbf07c6ea7e5b895f316d4eecdfb8112abc3"
+   },
+   "listing": {
+    "name": "Chariot LAVr (APC)",
+    "faction": "empire",
+    "len": 11.85,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "29cbd7697ea542b40652762d8821e07aa396c971609bbbafa55e588c7298c5a9"
+   },
+   "battle": {
+    "sha256": "03462525a43d74f3769a7577d6efe3eda3e17fd76df301222aba0f6b9fa64d54",
+    "jsonSha256": "904b8d056cc3a18a6e5394cda066c047ff1ae23326549129366fc2340ad2f584"
+   }
+  },
   "chariot_lavr_turret": {
    "design": {
     "sha256": "e4ef9d225bb10a7ba1e392c05bf63f5255e25931073a9113aa7483996f4601e3",
@@ -1903,17 +1925,17 @@
   },
   "orbital_spaceport": {
    "combat": {
-    "sha256": "af8167b3022333849e67cb6e10bc2f2c34182982f38866e3a529e886fd542049"
+    "sha256": "3897ac224c709a7c32d68aca5bac9636e35734658373ac1a7b8e1a02163190a9"
    },
    "design": {
-    "sha256": "972ec8329ac5e33fba0c4ab621ffae693f5d238dee9dbba145423238cd0a8d71",
-    "jsonSha256": "6bbf83373b55cbb6328bba5d1e8eca09d65e7b7ed60c3c05a02cdf11b97cb2be",
-    "blueprintSha256": "e7ac8d6a90accea72b1b78181d1529e22ef51b78cb6ef895eb819c74d5d1dd04"
+    "sha256": "6c8ab681b4f64a29adf5a6502c4c1facbe4aa3efb960bd19fc02e42c440ac68b",
+    "jsonSha256": "029c8cf5a87fb975390de8c7f72ac88b374bb5ebc86e58a3c1dc3ff55ad7bb8f",
+    "blueprintSha256": "58ff540ce6337e0e18f87c06bad7fbfd4c702684751d70b5ee96145672ec008d"
    },
    "listing": {
     "name": "軌道宇宙港",
     "faction": "empire",
-    "len": 382.4,
+    "len": 13685,
     "cls": "宇宙港・宇宙ステーション",
     "craft": false
    }

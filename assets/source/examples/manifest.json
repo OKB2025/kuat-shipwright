@@ -223,6 +223,12 @@
    "source_sha256": "7e4d4184817c82cc781df0501e518753c1ddc4e91c274cd2813228a863b91431",
    "source_bytes": 367413
   },
+  "chariot_lavr_apc": {
+   "file": "assets/source/examples/chariot_lavr_apc.json.gz",
+   "gzip_sha256": "87ab40934bc13c043f36796202cde43a13bd28cc3c20d05ef571c1a3d88eb4f2",
+   "source_sha256": "f0d9b4779f03586d5fb05ccb8c4584d1c3d70450244cfc0729ae34b40a8d85f0",
+   "source_bytes": 290041
+  },
   "chariot_lavr_turret": {
    "file": "assets/source/examples/chariot_lavr_turret.json.gz",
    "gzip_sha256": "d3c17ad3764e5379ef780e31dbdae23a6d75162636a9f37e9529c690ec6eaeed",
@@ -579,9 +585,9 @@
   },
   "orbital_spaceport": {
    "file": "assets/source/examples/orbital_spaceport.json.gz",
-   "gzip_sha256": "e1deaeef8763adbed5b3e7bd308b6ea0f3a9bc79c677b1a565474bd659241489",
-   "source_sha256": "3119e558094c5cc45bfe467c481f6c4afe0e9128fc0ecfe73cf6500cdbb69b6e",
-   "source_bytes": 1065865
+   "gzip_sha256": "900de04a6ed7917f3f4f75273454c91a9d83d95eb61da1c2701398edf2ec50e1",
+   "source_sha256": "faf3803b7652b235d2f1482ff4580d5ae93afc470e1d96a6e3e5687b06a04542",
+   "source_bytes": 2029944
   },
   "proclamator": {
    "file": "assets/source/examples/proclamator.json.gz",
