@@ -17938,7 +17938,7 @@ async function voyStartBattle() {
  const keys = [...new Set([...voy.w.units.values()].map(u => u.design).concat(convoyKeys))];
  voy.speed = 4;voy.seenEv = 0;voy.notes = [];voy.sel = {group: null, ctg: null, sys: null, dest: null, units: [], wing: null, foe: null};voy.cmd = null;voy.ops.fitted = false;voy.tac = {sys: null, c: [0, 0], mpp: 300, fitted: false};voy.result = null;voy.resultDismissed = false;
  // 2026-12-28 A siege of ours begins with its plan: the clock stands until it is settled (oprOpen). false: back to the preparations.
- if (typeof oprOpen === 'function' && voy.w.siege?.attacker === 0 && !(await oprOpen(voy.w))) { voy.w = null;voyShow('setup');return; }
+ if (typeof oprOpen === 'function' && voy.w.siege?.attacker === 0) { const w = voy.w, go = await oprOpen(w);if (voy.w !== w) return;if (!go || voy.setup !== s || !voy.open) { voy.w = null;if (voy.open && voy.setup === s) voyShow('setup');return; } }
  const first = [...voy.w.ctgs.values()].find(c => c.side === 0);if (first) voy.sel.ctg = first.id;
  voyShow('ops');voyNote(typeof voySiegeStart === 'function' && voySiegeStart(voy.w) || `作戦開始：${voy.w.sector.name}。敵艦隊（${R.FACTIONS[s.foe].name}）の位置は不明です。任務群を航路に沿ってジャンプさせて探してください。`);
  if (!s.seedFixed) s.seed = (Math.random() * 1e6) | 0;voyDraftSave();
@@ -19895,8 +19895,11 @@ function oprLink(l, par) { let last = [], row = [];l.forEach((q, i) => { if (i &
 function oprOk(l) {
  const at = f => l.findIndex(f), go = at(q => q.act === 'go'), sh = at(q => q.act === 'shield');if (go > 0) return false;if (sh >= 0 && l.some((q, i) => i < sh && (q.act === 'bombard' || q.act === 'land' || oprGround(q)))) return false;
  for (const s of ['generator', 'fort']) { const d = at(q => q.act === 'land' && oprAt(q) === s);if (d >= 0 && l.some((q, i) => i < d && oprGround(q) && oprAt(q) === s)) return false; }
- const f = at(q => oprAt(q) === 'fort' && (q.act === 'land' || oprGround(q)));return f < 0 || !l.some((q, i) => i > f && oprAt(q) === 'generator' && (q.act === 'land' || oprGround(q)));
+ const down = q => q.act === 'bombard' || q.act === 'land' || oprGround(q), f = at(q => down(q) && oprAt(q) === 'fort');return f < 0 || !l.some((q, i) => i > f && down(q) && oprAt(q) === 'generator');/* there is one landing at a time: whatever is done at the fortress comes after all that is done at the generator */
 }
+// Once troops are down the ships fire at one place, not at the whole of it (the battle ends such a step at once).
+const oprAfterLand = q => { const l = oprSteps(), i = l.indexOf(q);return l.some((e, k) => k < i && e.act === 'land' && oprAt(e) === oprAt(q)); };
+function oprAims() { for (const q of oprSteps()) if (q.act === 'bombard' && oprAt(q) === 'fort' && q.to?.obj == null && !q.to?.at && !oprFixed(q) && oprAfterLand(q)) { const l = oprSteps(), n = l.slice(l.indexOf(q) + 1).find(e => oprGround(e) && e.to?.obj != null) || l.find(e => oprGround(e) && e.to?.obj != null);q.to = {...q.to, obj: n?.to.obj ?? 0}; } }
 function oprMoved(i, by) { const l = oprSteps(), j = i + by;if (j < 0 || j >= l.length || oprFixed(l[i]) || oprFixed(l[j])) return null;const n = [...l];[n[i], n[j]] = [n[j], n[i]];return oprOk(n) ? n : null; }
 const oprCanDrop = q => !oprFixed(q) && (q.act === 'bombard' || q.act === 'sky' || oprGround(q) && oprSteps().filter(e => oprGround(e) && oprAt(e) === oprAt(q)).length > 1);
 function oprKeep() { OPR.past.push(JSON.stringify(OPR.P));if (OPR.past.length > 40) OPR.past.shift(); }
@@ -19904,21 +19907,23 @@ function oprPar() { return oprSteps().map((q, i) => oprWith(i)); }
 // ---- opening and leaving ----
 // Gives true: the battle begins (by the plan, or without one); false: back to the preparations.
 function oprOpen(w, run = false) {
+ if (OPR.open) return Promise.resolve(false);
  const cur = run ? GD.planOf(w, 0) : null, P = cur && !cur.over ? JSON.parse(JSON.stringify(cur)) : GD.planDraft(w, 0), el = $('#opRoom');if (!P || !el || !P.steps.some(oprGround)) return Promise.resolve(true);
  const one = new Set(), rows = GD.planInfo(w, 0).units.filter(u => u.state !== 'lost');for (const r of rows) one.add(`${r.ship}/${r.ri}`);rows.forEach((r, i) => { r.no = one.size <= 1 ? r.bi + 1 : i + 1; });
  Object.assign(OPR, {open: true, w, P, past: [], tab: 'move', sel: null, site: P.steps.some(q => oprAt(q) === 'generator' && !['done', 'stuck'].includes(q.state) && !['go', 'sky', 'shield'].includes(q.act)) ? 'generator' : 'fort', fields: {}, rows, run, speed: voy.speed, add: false, focus: document.activeElement});
- OPR.first = JSON.stringify(P);voy.speed = 0;gdStyle();el.hidden = false;document.body.classList.add('opr-on');{ const t = $('#toast');if (t) { OPR.toast = [t.parentNode, t.nextSibling];el.appendChild(t); } }oprRender();el.querySelector('[data-opr="start"]')?.focus({preventScroll: true});return new Promise(res => { OPR.done = res; });
+ OPR.first = JSON.stringify(P);voy.speed = 0;gdStyle();el.hidden = false;document.body.classList.add('opr-on');{ const t = $('#toast');if (t) { OPR.toast = [t.parentNode, t.nextSibling];el.appendChild(t); } }oprRender();OPR.since = performance.now();OPR.sure = false;(run ? el.querySelector('[data-opr="back"]') : el.querySelector('[data-opr="start"]'))?.focus({preventScroll: true});return new Promise(res => { OPR.done = res; });
 }
 function oprLeave(how) {
  const {w, P, run, done} = OPR;if (!OPR.open) return;Object.assign(OPR, {open: false, w: null, fields: {}, done: null, v: null, cv: null});$('#opRoom').hidden = true;document.body.classList.remove('opr-on');if (OPR.toast) { const [p, n] = OPR.toast;OPR.toast = null;p?.insertBefore($('#toast'), n?.parentNode === p ? n : null); }voy.speed = OPR.speed;
- if (how === 'start') GD.planSet(w, 0, P);else if (how === 'none' && run) GD.planSet(w, 0, null);
+ if (how === 'start') { const L = w.siege.landing, sd = run && L && !L.done ? L.b.sides[L.att] : null, told = Object.keys(sd?.byPlan || {}).map(k => k.split('/')).map(([ship, ri, bi]) => ({ship, ri: +ri, bi: +bi}));GD.planSet(w, 0, P);if (told.length) GD.armyOrder(w, 0, {who: told, act: 'go'});/* the new plan holds for everybody */ }else if (how === 'none' && run) GD.planSet(w, 0, null);
  if (run) { if (how !== 'back') toast(T(how === 'start' ? '新しい作戦で進めます' : '作戦図をやめました。艦隊は今の命令のまま、地上はAIが動かします'));if (typeof deckRender === 'function' && deckOn()) deckRender(); }
  OPR.focus?.isConnected && OPR.focus.focus?.({preventScroll: true});done?.(how !== 'back');
 }
 // ---- what is pressed ----
 function oprPress(c) {
  if (!OPR.open) return;const [k, v] = [c.split(':')[0], c.slice(c.indexOf(':') + 1)], l = oprSteps(), q = oprPick(), i = q ? l.indexOf(q) : -1;
- if (k === 'start' || k === 'none' || k === 'back') { oprLeave(k);return; }
+ if (k === 'start' && performance.now() - OPR.since < 500) return;/* the second tap of the button that opened it */
+ if (k === 'none' && OPR.run && !OPR.sure) { OPR.sure = true;oprRender();return; }if (k === 'start' || k === 'none' || k === 'back') { oprLeave(k);return; }OPR.sure = false;
  if (k === 'undo') { const s = OPR.past.pop();if (s) { OPR.P = JSON.parse(s);if (!oprPick()) OPR.sel = null; } }
  else if (k === 'tab') { OPR.tab = v;OPR.add = false; }
  else if (k === 'site') { OPR.site = v;OPR.sel = null; }
@@ -19927,18 +19932,18 @@ function oprPress(c) {
  else if (k === 'plus') { OPR.add = !OPR.add;OPR.sel = null; }
  else if (k === 'add') oprAdd(v);
  else if (k === 'role') { const r = OPR.rows.find(e => e.key === v);if (r) oprRole(r); }
- else if (!q || oprFixed(q) && !(k === 'obj' || k === 'who')) ;
+ else if (!q || oprFixed(q) && !(oprGround(q) && (k === 'obj' || k === 'who'))) ;
  else if (q.state === 'done' || q.state === 'stuck') ;
- else if (k === 'obj') { oprKeep();q.to = {...q.to, site: oprAt(q), obj: v === 'all' ? null : +v};delete q.to.at; }
+ else if (k === 'obj') { if ((v === 'all' ? null : +v) === (q.to?.obj ?? null) && !q.to?.at || v === 'all' && oprAfterLand(q)) return;oprKeep();q.to = {...q.to, site: oprAt(q), obj: v === 'all' ? null : +v};delete q.to.at; }
  else if (k === 'who') oprToggle(q, v);
  else if (k === 'fleet') { const g = oprGroups().map(e => e.id), on = new Set(Array.isArray(q.who) ? q.who : g);if (on.has(v)) on.delete(v);else on.add(v);if (on.size) { oprKeep();q.who = g.filter(e => on.has(e)); } }
- else if (k === 'yield') { oprKeep();q.yield = +v; }
- else if (k === 'long') { oprKeep();q.s = +v; }
- else if (k === 'when') { oprKeep();q.when = v === 'sky' ? [...q.when.filter(e => e.k !== 'sky'), {k: 'sky'}] : q.when.filter(e => e.k !== 'sky'); }
+ else if (k === 'yield') { if ((q.yield || 0) === +v) return;oprKeep();q.yield = +v; }
+ else if (k === 'long') { if ((q.s || 180) === +v) return;oprKeep();q.s = +v; }
+ else if (k === 'when') { if ((v === 'sky') === q.when.some(e => e.k === 'sky')) return;oprKeep();q.when = v === 'sky' ? [...q.when.filter(e => e.k !== 'sky'), {k: 'sky'}] : q.when.filter(e => e.k !== 'sky'); }
  else if (k === 'with') { oprKeep();const p = oprPar();p[i] = !p[i];oprLink(l, p); }
  else if (k === 'move') { const n = oprMoved(i, +v);if (n) { oprKeep();const p = oprPar();[p[i], p[i + +v]] = [p[i + +v], p[i]];p[0] = false;OPR.P.steps = n;oprLink(n, p); } }
  else if (k === 'drop') { if (oprCanDrop(q)) { oprKeep();const p = oprPar();if (!p[i] && i + 1 < p.length) p[i + 1] = false;p.splice(i, 1);l.splice(i, 1);p[0] = false;oprLink(l, p);OPR.sel = null; } }
- oprRender();
+ if (OPR.open) oprAims();oprRender();
 }
 function oprToggle(q, key) {
  const r = OPR.rows.find(e => e.key === key);if (!r || !oprGround(q)) return;if (oprBack(key)) { toast(T('予備の大隊です。「役割」で戦う側に移せます'));return; }const on = new Set(oprWho(q).map(e => e.key));if (on.has(key)) on.delete(key);else on.add(key);if (!on.size) { toast(T('1つは残してください'));return; }
@@ -19966,7 +19971,7 @@ function oprCardHTML(q) {
   if (!gen) rows.push(oprRow('行き先', [0, 1, 2].map(o => oprB('obj:' + o, 'ABC'[o], {on: q.to?.obj === o, off: over})).join('')));
   const on = new Set(oprWho(q).map(r => r.key));rows.push(oprRow('大隊', OPR.rows.map(r => oprB('who:' + r.key, `${r.no}${oprBack(r.key) ? '<small>予備</small>' : ''}`, {on: on.has(r.key), off: over, label: r.name, cls: oprBack(r.key) ? 'dim' : ''})).join('')));
  }else if (q.act === 'bombard') {
-  if (!gen) rows.push(oprRow('狙い', oprB('obj:all', '全体', {on: q.to?.obj == null, off: fixed}) + [0, 1, 2].map(o => oprB('obj:' + o, 'ABC'[o], {on: q.to?.obj === o, off: fixed})).join('')));
+  if (!gen) rows.push(oprRow('狙い', oprB('obj:all', '要塞全体', {on: q.to?.obj == null, off: fixed || oprAfterLand(q)}) + [0, 1, 2].map(o => oprB('obj:' + o, 'ABC'[o], {on: q.to?.obj === o, off: fixed})).join('')));
   rows.push(oprRow('威力', GD.SUPPORT.yields.map((y, n) => oprB('yield:' + n, esc(y.name), {on: (q.yield || 0) === n, off: fixed})).join('')), oprRow('長さ', OPR_LONG.map(s => oprB('long:' + s, `${s / 60}分`, {on: (q.s || 180) === s, off: fixed})).join('')));
  }else if (q.act === 'land') rows.push(oprRow('降りる時', oprB('when:now', '順番が来たら', {on: !q.when.some(e => e.k === 'sky'), off: fixed}) + oprB('when:sky', '敵艦がいなくなってから', {on: q.when.some(e => e.k === 'sky'), off: fixed})));
  else if (q.act === 'shield') rows.push('<p>全艦の砲でシールドを撃ち、破ります。</p>');
@@ -19980,12 +19985,12 @@ function oprMoveHTML() {
   <nav class="opr-steps" aria-label="作戦の段">${oprSteps().map((e, i) => `<button type="button" class="opr-st ${e.state || 'wait'}${e.id === OPR.sel ? ' on' : ''}${oprWith(i) ? ' with' : ''}" data-opr="step:${esc(e.id)}" aria-pressed="${e.id === OPR.sel}"><b><i>${e.state === 'done' ? '✓' : e.state === 'stuck' ? '!' : i + 1}</i>${esc(oprName(e))}</b><small>${esc(oprSub(e))}</small></button>`).join('')}${oprB('plus', deckIcon('plus'), {label: '段を足す', cls: 'opr-plus', on: OPR.add})}</nav>`;
 }
 function oprRolesHTML() {
- const col = (name, note, back) => { const l = OPR.rows.filter(r => oprBack(r.key) === back);return `<section class="opr-col"><header><b>${name}</b><small>${note}</small></header><div>${l.map(r => oprB('role:' + r.key, `<i>${r.no}</i><b>${esc(r.name)}</b><small>${[r.n ? `${num(r.n)}名` : '', r.vehicles ? `車両${num(r.vehicles)}両` : ''].filter(Boolean).join('・')}</small>`, {cls: 'opr-u'})).join('') || '<p>いません</p>'}</div></section>`; };
+ const col = (name, note, back) => { const l = OPR.rows.filter(r => oprBack(r.key) === back);return `<section class="opr-col"><header><b>${name}</b><small>${note}</small></header><div>${l.map(r => oprB('role:' + r.key, `<i>${r.no}</i><b>${esc(r.name)}</b><small>${r.n ? `<span>${num(r.n)}名</span>` : ''}${r.vehicles ? `<span>車両${num(r.vehicles)}両</span>` : ''}</small>`, {cls: 'opr-u'})).join('') || '<p>いません</p>'}</div></section>`; };
  return `<div class="opr-cols">${col('戦う', '目標へ進む', false)}${col('予備', '降りた所で待ち、「予備投入」で出る', true)}</div><p class="opr-note">大隊を押すと、もう一方の列へ移ります</p>`;
 }
 function oprRender() {
  const el = $('#opRoom .opr-in');if (!OPR.open || !el) return;const nav = el.querySelector('.opr-steps')?.scrollLeft || 0, act = document.activeElement, key = act && el.contains(act) ? act.dataset?.opr : null, dirty = JSON.stringify(OPR.P) !== OPR.first;
- el.innerHTML = `<header class="opr-top">${oprB('back', deckIcon('undo'), {label: OPR.run ? '変えずに戦闘へ戻る' : '出撃準備へ戻る', cls: 'ic'})}<b>作戦図</b><div class="opr-seg" role="group">${oprB('tab:move', '動き', {on: OPR.tab === 'move'})}${oprB('tab:roles', '役割', {on: OPR.tab === 'roles'})}</div><small>${OPR.run ? '時間は止まっています' : dirty ? '変更あり' : '副官の下書き'}</small><span></span>${oprB('undo', '元に戻す', {off: !OPR.past.length})}${oprB('none', OPR.run ? '作戦図をやめる' : '使わずに始める')}${oprB('start', OPR.run ? 'この作戦に変える' : 'この作戦で始める', {cls: 'go', off: OPR.run && !dirty})}</header>${OPR.tab === 'roles' ? oprRolesHTML() : oprMoveHTML()}`;
+ el.innerHTML = `<header class="opr-top">${oprB('back', deckIcon('undo'), {label: OPR.run ? '変えずに戦闘へ戻る' : '出撃準備へ戻る', cls: 'ic'})}<b>作戦図</b><div class="opr-seg" role="group">${oprB('tab:move', '動き', {on: OPR.tab === 'move'})}${oprB('tab:roles', '役割', {on: OPR.tab === 'roles'})}</div><small>${OPR.run ? '時間は止まっています' : dirty ? '変更あり' : '副官の下書き'}</small><span></span>${oprB('undo', '元に戻す', {off: !OPR.past.length})}${oprB('none', OPR.run ? OPR.sure ? 'もう一度押すとやめる' : '作戦図をやめる' : '使わずに始める', {cls: OPR.sure ? 'bad' : ''})}${oprB('start', OPR.run ? 'この作戦に変える' : 'この作戦で始める', {cls: 'go', off: OPR.run && !dirty})}</header>${OPR.tab === 'roles' ? oprRolesHTML() : oprMoveHTML()}`;
  const n = el.querySelector('.opr-steps');if (n) { n.scrollLeft = nav;const on = n.querySelector('.on');if (on && OPR.shown !== OPR.sel) on.scrollIntoView?.({block: 'nearest', inline: 'nearest'}); }OPR.shown = OPR.sel;if (key) [...el.querySelectorAll('[data-opr]')].find(e => e.dataset.opr === key && !e.disabled)?.focus({preventScroll: true});oprDraw();
 }
 // ---- its two pictures ----
@@ -20039,7 +20044,7 @@ function oprTap(px, py) {
 }
 function bindOpRoom() {
  document.addEventListener('click', e => { if (!OPR.open) return;const el = $('#opRoom');if (!el.contains(e.target)) return;const cv = e.target.closest('[data-oprcv]');if (cv) { if (cv.dataset.oprcv === 'map') { const r = cv.getBoundingClientRect(), k = cv.clientWidth / (r.width || 1);oprTap((e.clientX - r.left) * (k || 1), (e.clientY - r.top) * (k || 1)); }return; }const b = e.target.closest('[data-opr]');if (b && !b.disabled) oprPress(b.dataset.opr); });
- document.addEventListener('keydown', e => { if (!OPR.open) return;if (e.key === 'Escape') { if (OPR.sel || OPR.add) oprPress('close');else oprPress('back'); }else if (e.key === 'z' && (e.ctrlKey || e.metaKey)) oprPress('undo');else { if (['Tab', 'Enter', ' '].includes(e.key)) e.stopPropagation();else if (!e.ctrlKey && !e.metaKey) { e.stopPropagation(); }return; }e.preventDefault();e.stopPropagation(); }, true);
+ document.addEventListener('keydown', e => { if (!OPR.open) return;if (e.key === 'Escape') { if (OPR.sel || OPR.add) oprPress('close');else oprPress('back'); }else if (e.key === 'z' && (e.ctrlKey || e.metaKey)) oprPress('undo');else { e.stopPropagation();const el = $('#opRoom');if (e.key === 'Tab') { const l = [...el.querySelectorAll('button:not(:disabled)')].filter(x => x.getClientRects().length), i = l.indexOf(document.activeElement);if (l.length && (i < 0 || i === (e.shiftKey ? 0 : l.length - 1))) { e.preventDefault();l[e.shiftKey ? l.length - 1 : 0].focus(); } }else if (['Enter', ' '].includes(e.key) && !el.contains(document.activeElement)) e.preventDefault();return; }e.preventDefault();e.stopPropagation(); }, true);
  window.addEventListener('resize', () => { if (OPR.open) oprDraw(); });
 }
 
