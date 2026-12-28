@@ -3276,7 +3276,7 @@ void main(){vec2 p=vP*2.0-1.0;vec3 r=uFz+uFx*p.x+uFy*p.y,c=vec3(0.0);float a=0.0
  {float A=dot(d,d),B=dot(o,d),D=B*B-A*(dot(o,o)-1.05),ry=abs(r.y)<1e-4?1e-4:r.y,ya=(uP.y-uE.y)/ry,yb=(uH.x-uE.y)/ry;if(D>0.0){float q=sqrt(D),t0=max(max((-B-q)/A,min(ya,yb)),0.0),t1=min((-B+q)/A,max(ya,yb));
   if(t1>t0){float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))),st=(t1-t0)*0.1,sum=0.0;for(int i=0;i<10;i++){float t=t0+(float(i)+n)*st;vec2 k=o+d*t;float y=uE.y+r.y*t,h=clamp((y-uP.y)/(uH.x-uP.y),0.0,1.0),w=mix(uR.w,1.0,clamp((y-uP.y)/(uR.x*0.34),0.0,1.0)),m=length(k)/w;
     if(m<1.0){float an=atan(k.y,k.x),ray=0.72+0.28*sin(an*19.0+uD.w*0.23)*sin(an*7.0-uD.w*0.17);sum+=(1.0-smoothstep(0.55,1.0,m))*ray*(0.10+pow(1.0-h,1.6))/(w*w+0.05);}}
-   c+=mix(blue,pale,0.25)*min(0.60,sum*st*sqrt(A)*0.105)*uH.z;}}}
+   c+=mix(blue,pale,0.25)*min(0.70,sum*st*sqrt(A)*0.30)*uH.z;}}}
  if(ship>0.5){float z=uD.x+g.w*uD.y;vec3 P=uE+r*z;vec4 l=at(vec2(-1.0,0.0)),R=at(vec2(1.0,0.0)),u=at(vec2(0.0,1.0)),v=at(vec2(0.0,-1.0));
   float rim=step(0.995,max(max(l.w,R.w),max(u.w,v.w))),bend=max(1.0-dot(l.xyz,R.xyz),1.0-dot(u.xyz,v.xyz)),fold=max(abs(l.w+R.w-2.0*g.w),abs(u.w+v.w-2.0*g.w))*uD.y/uD.z;
   float edge=max(rim,max(0.62*smoothstep(0.05,0.42,bend),0.80*smoothstep(7.0,26.0,fold))),up=dot(g.xyz,uUp),glance=pow(1.0-g.z,2.0),low=1.0-clamp((P.y-uH.y)/(uH.x-uH.y),0.0,1.0);
