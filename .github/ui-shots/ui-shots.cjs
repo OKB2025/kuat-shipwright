@@ -40,7 +40,7 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
     
     await m.js(()=>document.querySelector('[data-spec="speed:1"]')?.click());await m.wait(20000);await m.js(()=>document.querySelector('[data-spec="speed:0"]')?.click());await m.wait(2000);
     await m.js(()=>document.querySelector('[data-deck="tutx"],.dk-guide-x')?.click());await m.shot('raw');await m.js(()=>document.querySelector('[data-deck^="tag:g"]')?.click());await m.wait(900);await m.shot('sel');
-    for(const k of ['card','melee','hand','flank','post','doc']){if(k==='hand'){await m.js(()=>{__mx.show('');__mx.away();});await m.wait(1500);}say('AT',k,await m.js(k=>__mx.show(k),k));await m.wait(400);await m.shot(k);}await m.js(()=>__mx.show(''));});await m.context.close();},
+    for(const k of ['card','melee','hand','flank','contact','post','doc']){if(k==='hand'){await m.js(()=>{__mx.show('');__mx.away();});await m.wait(1500);}say('AT',k,await m.js(k=>__mx.show(k),k));await m.wait(400);await m.shot(k);}await m.js(()=>__mx.show(''));});await m.context.close();},
  };
  await G[group]();await browser.close();
 })().catch(e=>{console.error(e);process.exit(1);});
