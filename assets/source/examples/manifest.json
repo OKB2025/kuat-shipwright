@@ -249,9 +249,9 @@
   },
   "compellor": {
    "file": "assets/source/examples/compellor.json.gz",
-   "gzip_sha256": "6d717c8b4e1d27b86bcc894a761f8647f24bec0bb34d34fe6f3ef9d70b448ef2",
-   "source_sha256": "2c8c7f1afb823a9a288936ef15ba22544f20fb698ba0dafa9c798f6c0cbf7a1b",
-   "source_bytes": 1068545
+   "gzip_sha256": "03b840f2a766b9d55f4d962fe8452d27034eb083c6d9b96f4076525bef018a6f",
+   "source_sha256": "e78f47b72ce1434461fe177208c3cf89fb1b10dadc7e41ec54c3eb6b52c65526",
+   "source_bytes": 1068553
   },
   "consular": {
    "file": "assets/source/examples/consular.json.gz",
@@ -435,8 +435,8 @@
   },
   "impellor": {
    "file": "assets/source/examples/impellor.json.gz",
-   "gzip_sha256": "3ab7dc4acb3292ae858df157ccf17372e85c65245f67738c1e84a78bcf147556",
-   "source_sha256": "90f1bdb7125bf45cc2940f705e7ba3e85be0611d1d439b5e27d6c049e37dd127",
+   "gzip_sha256": "e1d239e64ff19bb22f30a660542eab69a67f29ad1ac405af1e3ee6ebbf5b405f",
+   "source_sha256": "59226f3fc690eb1361d632ebc1ccfc7d4e5b43e2bb22eb885268ce980406aba3",
    "source_bytes": 2568682
   },
   "imperial": {
