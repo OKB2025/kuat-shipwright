@@ -11943,10 +11943,6 @@ function trialSceneBodies(){if(trial.jump)return null;const rts=!!trial.rts;if(r
  const out=sc.moons.map(m=>body(rel(m.pos),m.radius,SCENE_SKY.moonKind));
  if(sp)out.push({...body(rel(tv.add(sc.center,tv.scale(sp.dir,SCENE_SKY.parentDist))),SCENE_SKY.parentDist*Math.sin(SCENE_SKY.parentAng),sp.kind),parent:true});
  return out;}
-// 2026-12-28 (user「確認してなければ空にも描いて」) The same body over a battle on the ground: up while it is fought, across the sky from the sun so that its lit side is seen, at a height and bearing of the place's own (n) ★.
-function groundParent(key,n,sun){
- const sp=R.sceneParent(key);if(!sp)return null;const x=n?Math.abs(tv.dot(n,sp.dir)):.5,q=n?n[0]*7.3+n[2]*4.1:0,el=(12+6*x)*Math.PI/180/* low, so that it is seen over the trees and by an eye that looks along the ground */,az=Math.atan2(-sun[2],-sun[0])+.75*Math.sin(q*2.7),dir=[Math.cos(el)*Math.cos(az),Math.sin(el),Math.cos(el)*Math.sin(az)];
- return [{center:tv.scale(dir,SCENE_SKY.parentDist),radius:SCENE_SKY.parentDist*Math.sin(SCENE_SKY.parentAng),sun,kind:sp.kind,axis:tv.norm([.32,.92,.2]),ring:[0,0],look:null,star:null,parent:true}];}
 // The clock by which burnt ground cools: the fleet battle's, else the flight's.
 const trialScarNow=()=>trial.rts?.w?.time??trialSys().planet.now??trial.t??0;
 const trialPlanet=()=>{const s=trialSys(),gone=trial.planetGone===s.key?trial.planetBlast?Math.max(1e-6,1-trial.planetBlast.age/PLANET_BLAST.shrink):1e-6:1;return {center:tv.scale(trial.P,-1),radius:s.planet.radius*gone,sun:s.sun,kind:s.planet.kind,axis:s.planet.axis,ring:s.planet.ring,yard:typeof trialYardR==='function'&&gone===1?trialYardR(s):0,look:s.planet.look||null,world:s.planet.world??null,...(s.planet.scars?.length?{scars:s.planet.scars,now:trialScarNow()}:{}),star:s.star?{dir:s.sun,ang:s.star.ang,color:s.star.color}:null};};
@@ -12043,7 +12039,7 @@ function trialAirLossText(d){
 // What the renderer draws the ground and the sky of this world from. chart: the plane its pattern is laid on, kept while the ship is low (it would jump); chosen anew above the height where the ground can be seen.
 function trialAirView(){
  const s=trialSys();if(s.noBody||trialBodyGone()||trial.jump?.phase==='tunnel')return null;const R=s.planet.radius,h=tv.len(trial.P)-R;if(!(h<TRIAL_AIR.view))return null;const q=trialChart();
- return {P:trial.P,R,sun:s.sun,kind:s.planet.kind,...(trial.field?{clear:trial.field}:{})/* 2026-12-27 the field kept free for ships */,a:q.a,b:q.b,uv:[q.u,q.v],bodies:(trialSceneBodies()||[]).filter(b=>b.parent),ruins:typeof trialRuins==='function'?trialRuins():null,yard:typeof trialYardR==='function'&&trial.planetGone!==s.key?trialYardR(s):0,axis:s.planet.axis,land:q.land||null,...(s.planet.scars?.length?{scars:s.planet.scars,now:trialScarNow()}:{now:trial.t}),air:Math.min(1,1.3*Math.pow(trialAirAt(trial.P),.3))};
+ return {P:trial.P,R,sun:s.sun,kind:s.planet.kind,...(trial.field?{clear:trial.field}:{})/* 2026-12-27 the field kept free for ships */,a:q.a,b:q.b,uv:[q.u,q.v],bodies:typeof trialSceneBodies==='function'?(trialSceneBodies()||[]).filter(b=>b.parent):null,ruins:typeof trialRuins==='function'?trialRuins():null,yard:typeof trialYardR==='function'&&trial.planetGone!==s.key?trialYardR(s):0,axis:s.planet.axis,land:q.land||null,...(s.planet.scars?.length?{scars:s.planet.scars,now:trialScarNow()}:{now:trial.t}),air:Math.min(1,1.3*Math.pow(trialAirAt(trial.P),.3))};
 }
 // The map under the flight: a and b, its two ways (level, at right angles), and u, v, how far along them the ship is (m). It is carried along with the ship, so what stands on the ground stays where it is; a jump begins it anew, from the place's longitude and latitude.
 // 2026-12-28 (docs/planet-biomes-2026-12-28.md) It also holds the land that lies there (land: Gfx.landOf, by the planet's map; null where the planet has none): it is fixed where the map is begun, and again after a long way, high up where the ground is not seen. trial.chartFrom: a map begun before the flight is there (trialTownStart).
@@ -22916,6 +22912,10 @@ const gsMap = p => { const s = gsR() / tv.len(p); return [p[0] * s + 1500, p[2] 
 // The ground a figure stands on: as it is drawn there now (far off the land is drawn coarser), the ramp and the hold of the landing craft it comes out of over it.
 function gsGround(x, y, far) { if (!gs.land?.site.uv) return 0; const s = gs.land.site; if (far) return Gfx.landWith(s.S || null, () => Gfx.landGround(s.kind, s.uv[0] + x - 1500, s.uv[1] + y - 1000, view.land)); return gsFloor(gs.land, x, y)[0]; }
 
+// 2026-12-28 (user「確認してなければ空にも描いて」) The same body over a battle on the ground: up while it is fought, across the sky from the sun so that its lit side is seen, at a height and bearing of the place's own (n) ★.
+function groundParent(key,n,sun){
+ const sp=R.sceneParent(key);if(!sp)return null;const x=n?Math.abs(tv.dot(n,sp.dir)):.5,q=n?n[0]*7.3+n[2]*4.1:0,el=(12+6*x)*Math.PI/180/* low, so that it is seen over the trees and by an eye that looks along the ground */,az=Math.atan2(-sun[2],-sun[0])+.75*Math.sin(q*2.7),dir=[Math.cos(el)*Math.cos(az),Math.sin(el),Math.cos(el)*Math.sin(az)];
+ return [{center:tv.scale(dir,SCENE_SKY.parentDist),radius:SCENE_SKY.parentDist*Math.sin(SCENE_SKY.parentAng),sun,kind:sp.kind,axis:tv.norm([.32,.92,.2]),ring:[0,0],look:null,star:null,parent:true}];}
 // ---------- opening and closing ----------
 const GS_BORROWS = ['ground', 'landUV', 'landS', 'landBox', 'sysKey', 'P', 't', 'fx', 'puffs', 'dying', 'wrecks', 'blasts', 'shocks', 'bolts', 'vbolts', 'cbolts', 'missiles', 'battle', 'asset', 'field', 'ruins', 'air0', 'low', 'turrets', 'booms', 'wounds', 'chart', 'foeCraft', 'ownCraft', 'foeMissiles', 'craftGhosts', 'cord', 'targets', 'drones', 'camF'];
 // b: the battle; o.sys: the description of the world for the 3D views (voySysDesc), without it a world of its kind. true: the scene is on.
@@ -23870,16 +23870,16 @@ function gdOverhead(s) { const k = s.over === 'ship' && GD_CAPITAL[R.factionBase
 const gdFiresFor = army => { const has = (GD.ARMIES[army]?.fires || []).map(q => q[0]), top = has.at(-1), own = Object.entries(GD_FIRES).filter(([a]) => a !== 'all' && a !== 'none' && a !== top && has.includes(a)).map(([a, z]) => [a, z[0]]);return [['all', (GD_FIRES[top] || GD_FIRES.all)[0]], ...own, ['none', has.length > 1 ? GD_FIRES.none[0] : 'なし']]; };
 const GD_FIRES = {all: ['軍団砲まで', null], division: ['師団砲まで', ['regiment', 'division']], regiment: ['連隊砲まで', ['regiment']], none: ['大隊砲だけ', []]};
 // 2026-12-28 The planets of the galaxy map a battle can be held on, by their regions' order there; the places of the chosen one (World.sites: one for each country of it), for a battle in the open only those that are level.
-const gdPlanets = () => Object.values(SYSTEMS).filter(q => q.key !== 'rts' && q.key !== 'gs' && q.planet?.world != null && !q.noBody && q.planet.kind !== 3).map(q => [q.key, q.name]);
+const gdSystems = () => typeof SYSTEMS === 'undefined' ? {} : SYSTEMS, gdPlanets = () => Object.values(gdSystems()).filter(q => q.key !== 'rts' && q.key !== 'gs' && q.planet?.world != null && !q.noBody && q.planet.kind !== 3).map(q => [q.key, q.name]);
 const gdOpenAir = s => s.game === 'clash' && !!GD.MISSIONS[s.mission]?.flat;
 // Without a planet the exercise is held on a world of the chosen kind that is on no map: the same countries, plains, hills and woods as such worlds have.
-const gdWorld = s => { const P = s.planet && SYSTEMS[s.planet]?.planet; if (P?.world != null) return P;const kind = +s.kind;return {world: 'drill' + kind, kind, look: null, axis: [0, 0, 1], radius: 6e6}; };
+const gdWorld = s => { const P = s.planet && gdSystems()[s.planet]?.planet; if (P?.world != null) return P;const kind = +s.kind;return {world: 'drill' + kind, kind, look: null, axis: [0, 0, 1], radius: 6e6}; };
 const gdLevel = q => { const t = World.terrainFor(q.biome, q.lie);return !t[3] && t[1] <= .06 && t[2] <= .07 && t[0] <= .16; };
 const gdAll = new Map();
 function gdSites(s) { const P = gdWorld(s), W = World.of(P);if (!W) return [];let l = gdAll.get(W.key);if (!l) gdAll.set(W.key, l = World.sites(W));return gdOpenAir(s) ? l.filter(gdLevel) : l; }
 // The ground of the exercise as it is set up: {kind, where (Ground.createBattle's planet: biome, lie, place, at), name}. Without a place chosen: by the seed, each country as often as it has land.
 function gdPlaceOf(s) {
- const l = gdSites(s), P = gdWorld(s), sys = SYSTEMS[s.planet], name = sys?.name || GD_KINDS[s.kind] + 'の演習場';let q = l.find(x => x.key === s.place);if (!q && l.length) { let x = R.rng(s.seed * 31 + 7)() * l.reduce((n, z) => n + z.share, 0);q = l.find(z => (x -= z.share) <= 0) || l[0]; }
+ const l = gdSites(s), P = gdWorld(s), sys = gdSystems()[s.planet], name = sys?.name || GD_KINDS[s.kind] + 'の演習場';let q = l.find(x => x.key === s.place);if (!q && l.length) { let x = R.rng(s.seed * 31 + 7)() * l.reduce((n, z) => n + z.share, 0);q = l.find(z => (x -= z.share) <= 0) || l[0]; }
  return q ? {kind: P.kind, where: GD.whereOf(P, q), name, sys} : {kind: +s.kind, where: {}, name};
 }
 const gdKinds = s => gdOpenAir(s) ? Object.keys(GD_KINDS).filter(k => gdSites({...s, planet: '', kind: +k}).length) : Object.keys(GD_KINDS);
