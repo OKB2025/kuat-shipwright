@@ -18454,6 +18454,8 @@ const voyTargetText = (prefix, u, html) => voyKnown(u) ? voyStateName(prefix, u?
 const voyCourseText = o => `進路 ${Math.round(((o.hdg * 180 / Math.PI) % 360 + 360) % 360)}°${o.climb ? ' ' + voyClimbText(o.climb) : ''}`;
 // How far over or under the level a course goes.
 const voyClimbText = c => { const n = Math.round(Math.abs(c || 0) * 180 / Math.PI); return n ? (c > 0 ? `上へ${n}°` : `下へ${n}°`) : '水平'; };
+// 2026-12-28 why a course goes level where up or down was tapped (R.aimHeld)
+const voyBarText = m => m.bar === 'ground' ? '水平（これより下へは降りられません）' : m.up ? '水平（上は惑星シールド）' : '水平（下は惑星シールド）';
 function voyOrderText(o,html=false) { if (o.type === 'course') return voyCourseText(o); return o.type === 'attack' ? voyTargetText('攻撃：',voy.w.units.get(o.target),html) : o.type === 'escort' ? voyStateName('護衛：',voy.w.units.get(o.target)?.name || '—',html) : o.type === 'dock' ? voyStateName(o.berth == null ? '入渠：' : o.held ? '係留中：' : '係留へ：',voy.w.units.get(o.target)?.name || '—',html) : VOY_ORDER[o.type] || ''; }
 // why a group told to attack, or left to itself, stands (Core groupOrder's ready)
 const VOY_READY = {shield: '（シールドを張ってから接近）', look: '（到着後の索敵中）'};
@@ -19520,6 +19522,11 @@ function deckPick(t) {
 }
 // The fleet view brought to some of the ships, or to a place of the battle's plane; pulled back over the whole fleet without either.
 function deckFocus(ids) { if (trial.battle) trial.battle.followSq = null;deck.at = ids?.length ? [...ids] : null;deck.off = [0, 0];voyFleetCam(); }
+// 2026-12-28 The fleet view goes along with ships sent off on a course (they run on, and left the view that stood by the middle of all the player's ships); nothing on the screen moves as it takes hold of them.
+function deckRide(ids) {
+ if (trial.specCam !== 'fleet' || !ids?.length) return;const f = voyFleetView();if (!f) return;const at = deck.off.length ? [...deck.off] : [0, 0];deckLook(f);const was = deck.c0;deck.at = [...ids];deckLook(f);const now = deck.c0;
+ if (was && now) deck.off = [was[0] + at[0] - now[0], was[2] + at[1] - now[2], was[1] + (at[2] || 0) - now[1]];
+}
 function deckLook(f) {
  if (!f || deck.w !== voy.w) return f;let {c, span} = f;
  if (deck.at) { const us = deckHere(deck.at).filter(u => !R.pendingWarp(u)); if (us.length) { const ps = us.map(u => spaceWorld(u)); c = ps.reduce((a, p) => tv.add(a, p, 1 / ps.length), [0, 0, 0]); span = Math.max(...us.map((u, i) => tv.len(tv.sub(ps[i], c)) + u.p.len)); } else deck.at = null; }
@@ -19532,7 +19539,8 @@ function deckRaise(c) { if (!deckOn()) return;const k = c.r * 2 * Math.tan((c.fo
 // What a point of the screen says on the unseen sphere round the middle of these ships (R.sphereAim): the way there, how far over the level, the point.
 function voyAim(px, py, us, cap = false/* squadrons: a place to hold. Seen from above it is the one under the finger on their carriers' level, however far off; from the side a point of the sphere, up or down */) {
  const B = trial.battle, r = view?.ray(px, py);us = voyStanding(us);if (!r || !us.length) return null;
- const eye = trialApplyT(B.E, tv.sub(tv.add(trial.P, r.o), B.O)), dir = trialApplyT(B.E, r.d), c = voyMiddle(us), q = view.canvas.getBoundingClientRect(), D = tv.len(tv.sub(c, eye)), aim = R.sphereAim(eye, dir, c, R.sphereRadius(D, view.cam.fov || .8, q.width / Math.max(1, q.height)));
+ const eye = trialApplyT(B.E, tv.sub(tv.add(trial.P, r.o), B.O)), dir = trialApplyT(B.E, r.d), c = voyMiddle(us), q = view.canvas.getBoundingClientRect(), D = tv.len(tv.sub(c, eye));let aim = R.sphereAim(eye, dir, c, R.sphereRadius(D, view.cam.fov || .8, q.width / Math.max(1, q.height)));
+ if (aim && !cap && aim.climb) aim = R.aimHeld(voy.w, us[0].sys, c, aim);
  if (aim && (aim.level || cap && aim.above)) { const p = deckPoint(px, py, 0, c[1]); if (p) { aim.point = p; if (cap) Object.assign(aim, {climb: 0, dir: tv.len(tv.sub(p, c)) > 1 ? tv.scale(tv.sub(p, c), 1 / tv.len(tv.sub(p, c))) : aim.dir}); } }
  return aim && {...aim, c, D, x: px, y: py, px: px - q.left, py: py - q.top, th: view.cam.th, ph: view.cam.ph};
 }
@@ -19589,7 +19597,7 @@ function deckTap(px, py) {
 }
 function deckCourse(aim) {
  const g = voyTacSel(), lead = g.kind === 'tg' ? g.g : g.kind === 'ctg' ? voyCtgGroups(g.c)[0] : null, u = deckUnits()[0], hdg0 = lead?.tf && lead.tf.sys === trial.rts.sys ? lead.tf.hdg : u?.yaw || 0;
- voyApply(R.courseTo(aim, hdg0));voy.cmd = null;deck.ping = {aim, t: performance.now()};
+ voyApply(R.courseTo(aim, hdg0));voy.cmd = null;deck.ping = {aim, t: performance.now()};deckRide(aim.us);
 }
 function deckSend(pt, aim) {
  const w = voy.w, wings = deckWings();if (wings.length) { for (const x of wings) R.orderWing(w, x.id, {type: 'cap', point: pt, radius: 15000}); toast('この場所を制空します'); } else voyApplyMove(pt);
@@ -19743,9 +19751,9 @@ function deckLines(ctx, P) {
  { if (deck.aim) deck.aim = deckAim(deck.aim.x, deck.aim.y) || deck.aim;/* the fleet goes on under the finger */
   const held = deck.aim, m = held || deck.ping?.aim, old = held ? 0 : m ? (now - deck.ping.t) / 1800 : 2;
   if (m && old < 1) {
-   const us = voyStanding((m.us || []).map(id => w.units.get(id))), c = us.length ? voyMiddle(us) : m.c, W = ctx.canvas.clientWidth, H = ctx.canvas.clientHeight, a = P(c), still = m.th === view.cam.th && m.ph === view.cam.ph, b = still ? [m.px, m.py]/* to the finger */ : P(tv.add(c, m.dir, tv.len(tv.sub(m.point, m.c))));
+   const us = voyStanding((m.us || []).map(id => w.units.get(id))), c = us.length ? voyMiddle(us) : m.c, W = ctx.canvas.clientWidth, H = ctx.canvas.clientHeight, a = P(c), still = m.th === view.cam.th && m.ph === view.cam.ph, b = still && !m.bar ? [m.px, m.py]/* to the finger */ : P(tv.add(c, m.dir, tv.len(tv.sub(m.point, m.c))));
    if (!Number.isNaN(b[0])) { ctx.globalAlpha = held ? .9 : 1 - old * old;ctx.lineWidth = 2.5;ctx.strokeStyle = m.cap ? '#7fe3a0' : '#8fdcff';if (!Number.isNaN(a[0])) { ctx.beginPath();ctx.moveTo(a[0], a[1]);ctx.lineTo(b[0], b[1]);ctx.stroke();voyArrowHead(ctx, a, b, 11); }
-    const s = voyClimbText(m.climb) + (m.cap ? ` · ${(tv.len(tv.sub(m.point, m.c)) / 1000).toFixed(0)} km` : '');ctx.font = '700 15px ' + (voy3DOrderLayer.font || 'sans-serif');const half = ctx.measureText(s).width / 2 + 6, x = Math.max(half, Math.min(W - half, b[0])), y = Math.max(20, Math.min(H - 8, b[1] + (b[1] > a[1] ? 26 : b[1] < 40 ? 34 : -18)));
+    const s = (m.bar ? voyBarText(m) : voyClimbText(m.climb)) + (m.cap ? ` · ${(tv.len(tv.sub(m.point, m.c)) / 1000).toFixed(0)} km` : '');ctx.font = '700 15px ' + (voy3DOrderLayer.font || 'sans-serif');const half = ctx.measureText(s).width / 2 + 6, side = b[0] > W * .6 ? -1 : 1, x = Math.max(half, Math.min(W - half, b[0] + side * (half + 26)))/* beside the finger: over it is the clock, under it the hand */, y = Math.max(20, Math.min(H - 8, b[1] + 5));
     ctx.textAlign = 'center';ctx.lineWidth = 4;ctx.strokeStyle = 'rgba(6,14,20,.85)';ctx.strokeText(s, x, y);ctx.fillStyle = '#eaf6ff';ctx.fillText(s, x, y);ctx.textAlign = 'left';ctx.globalAlpha = 1; } } }
  const q = deck.ping, age = q && !q.aim ? (now - q.t) / 900 : 2;
  if (q && age < 1) { const u = q.id != null && w.units.get(q.id), at = u ? voyContactPos(u) : q.p, p = at && P(at); if (p && !Number.isNaN(p[0])) { ctx.globalAlpha = 1 - age; ctx.lineWidth = 3; ctx.strokeStyle = u ? '#ff7a5c' : '#7fe3a0'; ctx.beginPath(); ctx.arc(p[0], p[1], 14 + age * 26, 0, 7); ctx.stroke(); } }

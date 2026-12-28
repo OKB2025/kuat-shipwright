@@ -56,6 +56,15 @@ test('down toward the planet: the fleet levels off 90 km over it and goes on alo
  const b=formed({form:'wedge'}),g=b.g[0],P=R.sysPlanet(b.w,b.sys);R.orderGroup(b.w,g.id,{type:'course',hdg:0,climb:-50*deg});let low=Infinity;b.run(150,()=>{for(const u of b.mine)low=Math.min(low,C.len(C.sub(u.pos,P.center))-P.radius);});
  assert.ok(low>80000/* the hyperdrive's lowest */,'lowest '+low);assert.ok(low<R.CLIMB.floor*1.6,'it did come down '+low);assert.ok(C.len(b.mine[0].velocity)>3000,'and goes on');assert.ok(!b.mine.some(u=>u.lastBump));
 });
+test('right over a planet\'s shield, or as low as a course goes, a tap downward is a level course and says why; up is free',()=>{
+ const b=formed(),p=[-28000,0,-9000],down={dir:[Math.cos(.6)*.6,-Math.sin(.6),Math.cos(.6)*.8],climb:-.6,point:[0,-5000,0]},up={...down,dir:[down.dir[0],-down.dir[1],down.dir[2]],climb:.6};
+ assert.equal(plain(R.aimHeld(b.w,b.sys,p,down)).climb,-.6,'no shield here: down it goes');
+ b.w.skyShields={[b.sys]:{...plain(C.planetShieldNew({side:0,sources:[{id:'x',kind:'ground',name:'x'}]})),y:-400}};const h=plain(R.aimHeld(b.w,b.sys,p,down));
+ assert.equal(h.bar,'shield');assert.equal(h.up,false);const o=plain(R.courseTo(h,0));assert.equal(o.climb,undefined);near(o.hdg,Math.atan2(.8,.6),1e-9);assert.equal(h.point[1],p[1]);
+ assert.equal(plain(R.aimHeld(b.w,b.sys,p,up)).climb,.6);assert.equal(plain(R.aimHeld(b.w,b.sys,[p[0],-1500,p[2]],up)).bar,'shield','from under it, up is barred');assert.equal(plain(R.aimHeld(b.w,b.sys,[p[0],30000,p[2]],down)).climb,-.6,'from high over it there is room to come down');
+ near(plain(R.courseTo(R.aimHeld(b.w,b.sys,p,{dir:[.01,-1,0],climb:-89*deg,point:[0,-5000,0]}),1.2)).hdg,1.2,1e-9,'straight down: the heading it has');
+ b.w.skyShields=null;const P=R.sysPlanet(b.w,b.sys);assert.equal(plain(R.aimHeld(b.w,b.sys,[P.center[0],P.center[1]+P.radius+R.CLIMB.floor+500,P.center[2]],down)).bar,'ground');
+});
 test('one ship, some ships and a joint group take such a course too',()=>{
  const a=formed();a.mine.slice(0,2).forEach(u=>assert.ok(R.orderUnit(a.w,u.id,{type:'course',hdg:.5,climb:.6})));a.run(60);for(const u of a.mine.slice(0,2)){near(u.climb,.6,.05);near(u.yaw,.5,.05);assert.ok(u.pos[1]>50000);}assert.ok(Math.abs(a.mine[2].pos[1])<2000,'the others stay');
  const b=formed({groups:[['venator','venator'],['arquitens_republic','arquitens_republic']],form:'abreast'}),c=[...b.w.ctgs.values()].find(x=>x.side===0);R.orderCtg(b.w,c.id,{type:'course',hdg:.3,climb:.5});b.run(150);for(const u of b.mine){near(u.climb||0,.5,.08);assert.ok(u.pos[1]>100000);}assert.ok(!b.mine.some(u=>u.lastBump));
@@ -100,9 +109,9 @@ test('the middle of the fleet is where it is drawn: at cruise, between two steps
 // ---- the screen ----
 const ctx=(o={})=>{const c=vm.createContext({C,R,console,...o});return c;};
 test('the words: how far up or down stands with the heading, and heights beside the marks of the maps',()=>{
- const c=ctx();vm.runInContext(source('const voyCourseText = ','function voyOrderText(')+source('const voyHeightText = ','const voyTagSuffix')+'globalThis.o={voyCourseText,voyClimbText,voyHeightText};',c);
+ const c=ctx();vm.runInContext(source('const voyCourseText = ','function voyOrderText(')+source('const voyHeightText = ','const voyTagSuffix')+'globalThis.o={voyBarText,voyCourseText,voyClimbText,voyHeightText};',c);
  assert.equal(c.o.voyCourseText({hdg:40*deg}),'進路 40°');assert.equal(c.o.voyCourseText({hdg:40*deg,climb:32*deg}),'進路 40° 上へ32°');assert.equal(c.o.voyClimbText(-10*deg),'下へ10°');assert.equal(c.o.voyClimbText(0),'水平');
- assert.equal(c.o.voyHeightText(1500),'');assert.equal(c.o.voyHeightText(3240),'▲3.2km');assert.equal(c.o.voyHeightText(-42000),'▼42km');
+ assert.equal(c.o.voyBarText({bar:'shield'}),'水平（下は惑星シールド）');assert.equal(c.o.voyHeightText(1500),'');assert.equal(c.o.voyHeightText(3240),'▲3.2km');assert.equal(c.o.voyHeightText(-42000),'▼42km');
 });
 test('the sphere is never drawn: only the line of the course and its angle, while the finger rests and a moment after',()=>{
  const f=source('function deckLines(ctx, P) {','// Keys beside the clock');assert.match(f,/voyClimbText\(m\.climb\)/);assert.match(f,/1800/);assert.ok(!/sphere|SPHERE/.test(f.replace(/\/\/[^\n]*/g,'')));
