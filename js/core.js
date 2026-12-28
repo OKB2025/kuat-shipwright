@@ -26662,7 +26662,7 @@ function squadFuelHomeS(s,home,run=false){
 // The way home flown out: the seconds of full power it takes.
 // Beside a carrier that makes way faster than a craft flies with its shield up it is stowed, as its carrier is, and is reckoned as it flies now: at the shield-up speed it would never catch it.
 function squadWayHomeS(s,home,hurt){
- const p=s.drive.p,m=p.propulsion,top=Math.max(1,C.propulsionTerminalSpeed(p)),fed=s.ind?squadTurnFed(s):1,v=top*(hurt?1:C.CRUISE_SPEED_TARGET.target),a=Math.max(1,Math.min(m.ratedAccelMps2,Number.isFinite(m.accelerationLimitMps2)?m.accelerationLimitMps2:Infinity)*C.FLEET_RULES.accelScale);/* with its shield up, whatever it flies with now: stowed it is far faster, and would have to come home at this once an enemy is found */
+ const p=s.drive.p,m=p.propulsion,has=s.thrustFull??1,top=Math.max(1,C.propulsionTerminalSpeed(p)*Math.sqrt(has)),fed=s.ind?squadTurnFed(s):1,v=top*(hurt?1:C.CRUISE_SPEED_TARGET.target),a=Math.max(1,Math.min(m.ratedAccelMps2,Number.isFinite(m.accelerationLimitMps2)?m.accelerationLimitMps2:Infinity)*C.FLEET_RULES.accelScale*has);/* with its shield up, whatever it flies with now: stowed it is far faster, and would have to come home at this once an enemy is found */
  const d=sub(home.pos,s.pos),l=len(d),V=home.velocity||[0,0,0],e=l>1?scale(d,1/l):[1,0,0],vel=sub(s.vel||[0,0,0],V)/* all of it as its carrier sees it: beside one at the controlled speed a squadron has hardly any way to go */,over=sub(vel,scale(e,dot(vel,e))),f=len(over)>1?norm(over):norm(C.cross(e,Math.abs(e[1])<.9?[0,1,0]:[1,0,0])),hx=dot(V,e),hy=dot(V,f),rate=Math.max(.01,sqTurnRate(s));
  if(C.cruising(s.drive)&&len(V)>v){const u=sqSpeed(s);return Math.PI/rate+l/Math.max(u*.25,u-Math.max(0,dot(V,e)));}/* stowed it has its way in a second or two: it comes about and closes */
  let x=l,y=0/* its carrier from it */,sp=Math.min(top,len(vel)),h=sp>1?Math.atan2(dot(vel,f),dot(vel,e)):Math.PI,need=0,t=0;
@@ -26672,9 +26672,13 @@ function squadWayHomeS(s,home,hurt){
  return need+1.1*sp/a/* braking to its carrier */;
 }
 const FUEL_HOME_MAX_S=600;/* past any craft's tank */
+// 2026-12-28 (docs/no-unset-generation-2026-12-28.md) The share of their rated thrust its engines really give at full throttle with its shield up: where shield and guns leave them short of power (the Vulture of the second generation: 0.69 to 0.88) the way home takes longer than at the rating, and its tanks ran dry at its carrier.
+function squadThrustRead(s){
+ const m=s.drive.propulsion,p=s.drive.p.propulsion,full=Math.min(p.ratedAccelMps2,Number.isFinite(p.accelerationLimitMps2)?p.accelerationLimitMps2:Infinity);if(C.cruising(s.drive)||!(m?.throttleAsked>=.9)||!(full>0)||!Number.isFinite(m.actualAccelMps2))return;const now=clamp(m.actualAccelMps2/(m.throttleAsked*full),.3,1);s.thrustFull=s.thrustFull===undefined?now:s.thrustFull+(now-s.thrustFull)*.1;/* read once a second, over about ten: its guns draw their charge for some seconds after a shot */
+}
 function squadFuelLow(w,s){
  if(s.state!=='out'||s.ops||s.follow||!s.drive||w.wings.get(s.wing)?.raid)return false;const home=w.units.get(s.home);if(!home||home.dead||home.sys!==s.sys)return false;
- const g=C.shipFuelGauge(s.drive);if(!g||!Number.isFinite(g.fullPowerSeconds))return false;const all=s.drive.p.grid?.P||0;if(all>0&&all-g.reactorW>=all*FUEL_HOME.solarK)return false;
+ const g=C.shipFuelGauge(s.drive);if(!g||!Number.isFinite(g.fullPowerSeconds))return false;const all=s.drive.p.grid?.P||0;if(all>0&&all-g.reactorW>=all*FUEL_HOME.solarK)return false;squadThrustRead(s);
  return g.fullPowerSeconds<squadFuelHomeS(s,home,w.wings.get(s.wing)?.phase==='run'&&!s.ran);
 }
 // Called once by the world clock, including peaceful flight and hyperspace.
@@ -30369,8 +30373,13 @@ function steer(s, goal, speed, dt, flyThrough = false, slow = .08, approach = nu
 // the craft whose places in its formation lie inside are lost (craftDown 'hull', logged) and the rest pull clear. A
 // squadron on a hatch mouth's rails (launching, holding, landing) is clear of its own carrier.
 let HULLS = null;
+// 2026-12-28 (docs/no-unset-generation-2026-12-28.md) How a ship gathers way, by its velocity a step before: a carrier that speeds up faster than its own craft ran into them, since they looked for it where its speed of the moment would take it.
+const SHIP_WAY = new WeakMap(), NO_GAIN = Object.freeze([0, 0, 0]);
+function shipGain(w, u) {
+ const v = u.velocity || NO_GAIN, q = SHIP_WAY.get(u);if (q && q.t === w.time) return q.a;const dt = q ? w.time - q.t : 0, a = dt > 0 && dt <= 1 ? scale(sub(v, q.v), 1 / dt) : NO_GAIN;SHIP_WAY.set(u, {t: w.time, v: [...v], a});return a;
+}
 function hullsFor(w, sys, us) {
- const list = [];for (const u of us || systemUnits(w, sys)) { if (!u || u.sys !== sys || !alive(u) || pendingWarp(u)) continue; list.push({u, sh: C.hullShape(u.p), c: Math.cos(u.yaw || 0), s: Math.sin(u.yaw || 0)}); }
+ const list = [];for (const u of us || systemUnits(w, sys)) { if (!u || u.sys !== sys || !alive(u) || pendingWarp(u)) continue; list.push({u, a: shipGain(w, u), sh: C.hullShape(u.p), c: Math.cos(u.yaw || 0), s: Math.sin(u.yaw || 0)}); }
  return HULLS = {w, sys, list, field: rocksOf(w, sys)};
 }
 // The hulls craft at p look at, the rocks within reach of them included (2026-12-27: a rock is a ball, C.hullTB).
@@ -30399,9 +30408,11 @@ function hullSteerShips(s, want, speed, goal, gl) {
 // nearest direction that is clear for as far as they look. hullSteerShips looks 1.3 s ahead and pushes up or down a little: enough on a run at an enemy, whose hull it is to come close to, but a squadron let go between two
 // carriers, or coming down on its rally point past a neighbour, flew into it. Ships under way are met where they will be.
 const friendHull = (s, x) => s.side != null && x.u.side === s.side && x.u.id !== s.runOn && !x.u.rock;
+// ★ ours: a ship that gathers way is met at the speed it will have this many seconds on.
+const FRIEND_GAIN_S = 2;
 // frame: the velocity its way is reckoned against (a recovery, by its carrier), or null. [{x, V: the ship's velocity against it}].
 function friendsNear(s, reach, frame) {
- let out = null;for (const x of HULLS.list) { if (!friendHull(s, x) || s.ops && x.u.id === s.ops.u) continue;const dx = x.u.pos[0] - s.pos[0], dy = x.u.pos[1] - s.pos[1], dz = x.u.pos[2] - s.pos[2], v = x.u.velocity || [0, 0, 0], V = frame ? sub(v, frame) : v, R = x.sh.R + reach + len(V) * ROCK.craftMost;if (dx * dx + dy * dy + dz * dz <= R * R) (out || (out = [])).push({x, V}); }return out;
+ let out = null;for (const x of HULLS.list) { if (!friendHull(s, x) || s.ops && x.u.id === s.ops.u) continue;const dx = x.u.pos[0] - s.pos[0], dy = x.u.pos[1] - s.pos[1], dz = x.u.pos[2] - s.pos[2], v = add(x.u.velocity || [0, 0, 0], x.a || NO_GAIN, FRIEND_GAIN_S), V = frame ? sub(v, frame) : v, R = x.sh.R + reach + len(V) * ROCK.craftMost;if (dx * dx + dy * dy + dz * dz <= R * R) (out || (out = [])).push({x, V}); }return out;
 }
 // How far a craft gets from p along d at v (m/s), up to L, before it is within pad of one of the hulls; it starts T seconds from now.
 function friendClear(F, p, d, L, pad, v, T = 0) {

@@ -39,7 +39,7 @@ test('each base quantity works by its factor (Dreadnought parts)',()=>{
  {const p=pick('fuel'),V=C.partVolume(p),t=(V*C.PARTS.fuel.dens-V*.25)*(Number.isFinite(p.compress)?p.compress:1),c=C.partCrewBase(s,p),a=C.partCrewBase(s,auto(p));assert.equal(c.role,'tanks');rel(c.n,t/1e5,1e-9);rel(a.n,t/5e5,1e-9);}
  {const p=pick('hangar'),area=C.deckFloor(p).area,c=C.partCrewBase(s,p),a=C.partCrewBase(s,auto(p));assert.equal(c.role,'deckCrew');rel(c.n,area/30,1e-12);rel(a.n,area/60,1e-12);}
  {const p=s.parts.find(p=>p.k==='struct');assert.equal(C.partCrewBase(s,p),null,'a structure takes no crew');}
- {const f=s.fits.find(f=>f.k==='quad200'),fm=s.fits.find(f=>f.k==='shipMsl');assert.equal(C.fitMountCrew(f),C.FITS.quad200.crew*M.gunMountK);assert.equal(C.fitMountCrew({...f,crewProfile:'automated'}),C.FITS.quad200.crew*A.gunMountK);assert.equal(C.fitMountCrew(fm),60);assert.equal(C.fitMountCrew({k:'claser'}),0,'a small craft\'s weapon takes none');}
+ {const f={...s.fits.find(f=>f.k==='quad200'),techGen:1}/* 2026-12-28 (user「等級「なし」はなくして」, docs/no-unset-generation-2026-12-28.md): one without a generation counts as the fourth now, whose crew is smaller; the base quantity is the first's */,fm=s.fits.find(f=>f.k==='shipMsl');assert.equal(C.fitMountCrew(f),C.FITS.quad200.crew*M.gunMountK);assert.equal(C.fitMountCrew({...f,crewProfile:'automated'}),C.FITS.quad200.crew*A.gunMountK);assert.equal(C.fitMountCrew(fm),60);assert.equal(C.fitMountCrew({k:'claser'}),0,'a small craft\'s weapon takes none');}
 });
 
 test('the hull\'s and the structures\' volume do not change the crew',()=>{
