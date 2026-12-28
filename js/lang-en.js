@@ -4725,6 +4725,8 @@ root.KS_EN={
  "仮想敵 第{0}中隊": "OPFOR Company {0}",
  // 2026-12-26 platoons on the ground
  "{0} 第{1}小隊": "{0} Platoon {1}",
+ "{0} 第{1}分隊": "{0} Squad {1}",
+ "乗員を含めて {0} 名（徒歩で戦う兵 {1} 名）": "{0} men with the crews ({1} of them fight on foot)",
  "横隊": "Line Abreast",
  "縦隊": "Column",
  "斜行": "Oblique",
