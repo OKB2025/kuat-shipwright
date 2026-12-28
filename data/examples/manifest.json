@@ -1,6 +1,6 @@
 {
  "schemaVersion": 2,
- "built": "2026-12-27",
+ "built": "2026-12-28",
  "ships": {
   "a_sf_01_b_wing": {
    "design": {
@@ -1899,17 +1899,17 @@
   },
   "proclamator": {
    "combat": {
-    "sha256": "4ce8f8ac021d18517a8196be466a07f6c066953f9834934169d1b906f003c595"
+    "sha256": "aeb52343c6a6cba2a2e06b1f029775d9cb9fc4862d09e8142d31d501ac7ae14e"
    },
    "design": {
-    "sha256": "0b3c854a581e682f758fdc822268da63c4f619afc5d91df768b178605e2d2a02",
-    "jsonSha256": "a012bc2545c673e72c17b8520177e1ff08600bca3347b7c79ead76a4d0e6ede0",
-    "blueprintSha256": "8aa7959d88212066f52fb48bc51c854b9912075bf76cab339f262a4e4d4b8a4a"
+    "sha256": "71e7a0bb74cbaded47a2ee07515f2ad569d18824a8f2342ae0213a77a00b84ba",
+    "jsonSha256": "f22b011e78dc5787b5e814dadbbff8a0fda02728f0d047ee4ad0f88ff9776bb8",
+    "blueprintSha256": "95b48df474d3a9ffdf5437ecfa74ad8bc102c98b9e4c30559d2b242a4c554874"
    },
    "listing": {
     "name": "Proclamator-class Star Frigate",
     "faction": "republic",
-    "len": 889.6,
+    "len": 889.684,
     "cls": "スター・フリゲート",
     "craft": false
    }

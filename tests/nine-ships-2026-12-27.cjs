@@ -6,7 +6,7 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{ru
 const gz=f=>JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,f)))),given=k=>gz(`assets/source/examples/${k}.json.gz`),stored=k=>gz(`data/examples/${k}/design.json.gz`);
 // key: name, faction, whole length (m), parts, guns and launchers, hatches: as in the files received, but for the Nebula class, made again the same evening (docs/nebula-rebuild-2026-12-27.md; tests/nebula-rebuild-2026-12-27.cjs)
 const NINE={arquitens_546:['Arquitens-class Command Cruiser (Type 546)','empire',399,559,16,3],gladiator:['Gladiator-class Star Destroyer','empire',614.947,556,25,3],kontos:['Kontos-class Star Frigate','empire',546.2,131,25,2],
- nebula:['Nebula-class Star Destroyer','rebel',1275,262,13,3],proclamator:['Proclamator-class Star Frigate','republic'/* 2026-12-28 user「プロクラメイターは共和国艦」; it came as the Empire's */,889.6,547,45,4],provocator:['Provocator-class Star Destroyer','republic',883.999,603,63,2],
+ nebula:['Nebula-class Star Destroyer','rebel',1275,262,13,3],proclamator:['Proclamator-class Star Frigate','republic'/* 2026-12-28 user「プロクラメイターは共和国艦」; it came as the Empire's */,889.684/* made again 2026-12-28 */,339,45,4],provocator:['Provocator-class Star Destroyer','republic',883.999,603,63,2],
  republic_sd:['Republic-class Star Destroyer','rebel',1436,389,50,1],secutor:['Secutor-class Star Destroyer','empire',2200,667,356,6],ton_falk:['Ton-Falk-class Escort Carrier','empire',553,301,14,4]},KEYS=Object.keys(NINE);
 
 test('the nine are listed with their names, sides and lengths, and nothing of the design moved between the file received and the one the game opens',()=>{
