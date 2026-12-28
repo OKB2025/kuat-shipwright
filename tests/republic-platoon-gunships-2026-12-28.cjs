@@ -79,5 +79,5 @@ test('what the screen says of it', () => {
  const once = clash('empire', 'assault', 15);G.start(once);while (!once.landers.length) G.step(once, 1);for (const m of men(once)) assert.notEqual(G.birdOf(once, m).state, 'back', 'it has not been away yet');
  for (const s of ['ready', 'fly', 'down', 'back']) assert.ok(seen.has(s), s);assert.equal(G.birdOf(b, b.units.find(m => m.side === 1)), null);
  for (const t of ['乗機 3番機（艦で待機）', '乗機 12番機（帰艦中）', '乗機 3番機（飛行中）', '乗機 3番機（着陸中）', '空から攻める時は、27名の小隊に専用のガンシップが1機ずつ付く（1個戦闘団で 18 機）', ...b.log.map(l => l.text), ...b.units.map(m => m.name)]) assert.doesNotMatch(I.t(t), jp, t + ' => ' + I.t(t));
- const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');assert.match(app, /乗機 \$\{q\.no\}番機/);assert.match(app, /GD\.birdsOf\(k\)/);
+ const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');assert.match(app, /乗機 \$\{q\.no\}番機/);assert.match(app, /n\.split\(' · '\)\.pop\(\)\/\* 2026-12-28/);assert.match(app, /GD\.birdsOf\(k\)/);
 });
