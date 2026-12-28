@@ -487,18 +487,6 @@
    "source_sha256": "f55c5d4ca3cf2b664c36755ed645d401d3ea03541c9a6a24a980d9ce5d860a59",
    "source_bytes": 109108
   },
-  "kuat_ring_berths": {
-   "file": "assets/source/examples/kuat_ring_berths.json.gz",
-   "gzip_sha256": "6c0c667a53d44958be2ec910adeb4a0948292fa1cecb3501beff52da4afcee08",
-   "source_sha256": "a01902b0f434bb8a314d8c8835baca7338eace0512ec9d6f995901bec76f3cea",
-   "source_bytes": 839321
-  },
-  "kuat_ring_gate": {
-   "file": "assets/source/examples/kuat_ring_gate.json.gz",
-   "gzip_sha256": "5a08fd50f4c42062f835c50deb879169e9156f96d56a5b60f9e72c9f0c21af23",
-   "source_sha256": "8affa2e5b3e6254f6bfeea85cf3a6eb1ee41f4f4e879c4284e620b9737cabe5f",
-   "source_bytes": 553331
-  },
   "laat_c_carrier": {
    "file": "assets/source/examples/laat_c_carrier.json.gz",
    "gzip_sha256": "12d85452c1d0ac78e35929a5a59232aee21d6082a64ca5b764669cec4b9d2363",
