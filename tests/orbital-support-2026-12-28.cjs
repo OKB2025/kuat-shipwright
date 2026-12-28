@@ -71,3 +71,9 @@ test('a design none of whose guns can be laid on the ground is said to be one, a
  const p = built('providence'), q = G.supportShip({id: 'a', name: 'a', p});assert.equal(C.skyShotGuns(q.unit, [0, 0, 0], K.shotTT).length, 0);assert.ok(q.unit.pos.every(Number.isFinite));
  const {b} = begin();b.support = {...b.support, ships: [], coming: [{...G.supportShip({id: 'n', name: 'n', p: built('nebulon_b_imperial')}), state: 'way', m: 5e4}]};assert.equal(G.setYield(b, 0, 2), false);
 });
+test('found in review: engines lost on the way, a place pointed out before they are there, the AI with an enemy coming, a landing settled at once', () => {
+ const q = begin(), {w, u, b} = q;fly(q, 4);assert.equal(R.missionState(u), 'way');u.p = {...u.p, maxSpeed: 0};fly(q, 4);assert.ok(hyp(u.fireMission.post[0] - u.pos[0], u.fireMission.post[2] - u.pos[2]) < 20000 && b.support.coming.every(z => z.state !== 'way'), 'it does not go on for ever');
+ const p = begin();G.bombard(p.b, 0, [1500, 700]);p.b.timeLimit += 500;fly(p, 100);const l = shots(p, 40);assert.ok(l.some(s => hyp(s.at[0] - 1500, s.at[1] - 700) < 100), 'the minute runs from when they can fire');fly(p, 80);assert.equal(p.b.sides[0].mark, null);
+ const a = begin();a.w.sides[0].ai = true;R.missionEnd(a.w, a.u);a.m.pos = [a.u.pos[0] + 8e4, a.u.pos[1], 0];const F = G.supportOver(a.w, a.L);assert.deepEqual([F.ships.length, F.busy], [0, 1]);
+ const s = begin({x: -20000});fly(s, 4);const had = JSON.stringify([s.u.ht, s.u.fuelState, s.u.surfaceBanks]);G.autoResolve(s.b, s.b.time + 60);assert.equal(JSON.stringify([s.u.ht, s.u.fuelState, s.u.surfaceBanks]), had, 'the ship up there is as it was');
+});
