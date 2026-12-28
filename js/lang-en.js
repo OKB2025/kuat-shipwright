@@ -13364,7 +13364,7 @@ Object.assign(root.KS_EN.terms,{
  "{0}：第2梯団を投入": "{0}: the 2nd echelon is committed",
  "{0}：中隊ごとの縦隊で進む": "{0}: the companies advance in column",
  "{0}：小隊ごとの縦隊に開く": "{0}: they open into platoon columns",
- "{0}：横隊に開く": "{0}: they deploy into line",
+ "{0}：横に開く": "{0}: they deploy into line",
  "{0}：{1}が{2}と交代して前へ出る": "{0}: {1} relieves {2} and goes forward",
  "{0}：予備を前へ出す": "{0}: the reserve goes forward",
  "{0}：指揮部隊を失った": "{0}: its headquarters is lost",

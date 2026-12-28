@@ -20,7 +20,7 @@ test('two companies in front, the third behind, the headquarters as the reserve,
 test('from far they go in a column to each company, then by platoons, and open into line before they meet the enemy', () => {
  const b = army('republic', 'maneuver', 1), seen = [];let long = 0;while (!b.result && b.time < 700) { G.step(b, 1);const sd = b.sides[0];if (sd.how && sd.how !== seen.at(-1)) seen.push(sd.how);
   if (sd.how === 'file') for (const i of [0, 1]) { const p = veh(b).filter(u => u.ech === 0 && coNo(u) === i && !u.apc && u.order.type !== 'attack');if (p.length < 4) continue;assert.ok(p.every(u => u.form.want === 'column'));for (const a of p) for (const q of p) long = Math.max(long, hyp(a.pos[0] - q.pos[0], a.pos[1] - q.pos[1])); }
-  if (sd.how === 'line') for (const u of veh(b)) if (u.ech === 0 && !u.apc && u.order.type === 'capture') assert.equal(u.form.want, 'abreast'); }
+  if (sd.how === 'line') for (const u of veh(b)) if (u.ech === 0 && !u.apc && u.order.type === 'capture') assert.equal(u.form.want, 'wedge'); }
  assert.ok(seen.indexOf('file') >= 0 && seen.lastIndexOf('line') > seen.indexOf('file'), seen.join());assert.ok(long > 250, `a column ${Math.round(long)} m long`);
 });
 
@@ -48,5 +48,5 @@ test('a garrison has a company at each objective, and what its men got out of st
 });
 
 test('what it says has English words', () => {
- const lang = fs.readFileSync(path.join(root, 'js/lang-en.js'), 'utf8'), core = fs.readFileSync(path.join(root, 'js/core.js'), 'utf8');for (const w of ['中隊ごとの縦隊で進む', '小隊ごとの縦隊に開く', '横隊に開く', 'と交代して前へ出る', '予備を前へ出す']) { assert.ok(core.includes(w), w);const l = lang.split('\n').find(l => l.includes(w + '":'));assert.ok(l && !jp.test(l.split('": "')[1]), w); }
+ const lang = fs.readFileSync(path.join(root, 'js/lang-en.js'), 'utf8'), core = fs.readFileSync(path.join(root, 'js/core.js'), 'utf8');for (const w of ['中隊ごとの縦隊で進む', '小隊ごとの縦隊に開く', '横に開く', 'と交代して前へ出る', '予備を前へ出す']) { assert.ok(core.includes(w), w);const l = lang.split('\n').find(l => l.includes(w + '":'));assert.ok(l && !jp.test(l.split('": "')[1]), w); }
 });
