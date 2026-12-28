@@ -6539,14 +6539,14 @@ const shpFlip=P=>P.map(q=>[q[0],q[1],-q[2]]);
 // tool, v -> {q: the part with its new mesh, sel: [kind, list], moved: [{P: a face as it was, d}]} or {error}
 function shpMake(tool,v,m=shpModel(),live=false){
  const smooth=!!m.S,seen=m;if(tool==='soft')return shpSoftMake(v,m,live);if(smooth)m={...m,V:m.C};/* the cage is what is worked on; what the finger measures is the surface */
- const p={...m.q,round:false},sym=shpSym(p),bad=error=>({error}),out=(mesh,sel,moved=[])=>({q:{...p,round:smooth,mesh:smooth?{v:mesh.v,f:mesh.f,sharp:shpSharp(m.q.mesh,mesh)}:mesh},sel,moved:smooth?[]:moved}),rough=live&&m.f.length>700;
+ const p={...m.q,round:false},sym=shpSym(p),bad=error=>({error}),out=(mesh,sel,moved=[])=>({q:{...p,round:smooth,mesh:smooth?{v:mesh.v,f:mesh.f,sharp:shpSharp(m.q.mesh,mesh)}:mesh},sel,moved}),rough=live&&m.f.length>700;
  if(tool==='round')return smooth?{q:{...p,mesh:{v:m.q.mesh.v,f:m.q.mesh.f}},sel:['all',[]],moved:[]}:m.f.reduce((n,t)=>n+t.length,0)>512?bad('面が多い形は、これ以上丸められません'):{q:{...p,round:true,mesh:C.roundFull(p.mesh)},sel:['all',[]],moved:[]};
  if(tool==='sharp'){const l=m.q.mesh.sharp||[],on=e=>l.some(x=>x.includes(e[0])&&x.includes(e[1])),all=shp.edges.every(on),pick=shp.edges.flatMap(e=>{const o=sym?C.meshMirrorVerts(p.mesh,e):null;return o?[e,o]:[e];}),rest=l.filter(x=>!pick.some(e=>x.includes(e[0])&&x.includes(e[1])));return {q:{...p,round:true,mesh:{v:p.mesh.v,f:p.mesh.f,sharp:all?rest:[...rest,...pick]}},sel:['edge',shp.edges],moved:[]};}
  if(smooth&&v){// the surface gives way less than its cage: the cage goes further, so that the surface keeps up with the finger
   const ids=[...new Set(shp.ids)],n=tool==='move'?shpTurnIn(p,[0,1,2].map(k=>+(k===shp.axis))):tool==='puff'?C.norm(shp.faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])):null;
   if(n){const g=shpGive(m,ids,()=>n,n);v/=g;}else if(tool==='scale'){const c=shpMid(ids.map(i=>m.V[i])),s=shpMid(ids.map(i=>seen.V[i])),rc=ids.reduce((a,i)=>a+C.len(C.sub(m.V[i],c)),0),rs=ids.reduce((a,i)=>a+C.len(C.sub(seen.V[i],s)),0),g=shpGive(m,ids,q=>C.norm(C.sub(q,c)),null,c);v=Math.max(.02,1+(v-1)*rs/Math.max(1e-9,rc*g));}
  }
- const place=fn=>{const at=new Map(shp.ids.map(i=>[i,fn(m.V[i])]));if([...at].every(([i,q])=>C.len(C.sub(q,m.V[i]))<1e-9))return {same:true};const r=C.meshPlaceVertices(p,at,{mirror:sym,live:rough});return r.error?bad(r.error):out(r.mesh,[shp.kind,shp.kind==='face'?shp.faces:shp.kind==='edge'?shp.edges:shp.ids],shpTouched(m,r.mesh));};
+ const place=fn=>{const at=new Map(shp.ids.map(i=>[i,fn(m.V[i])]));if([...at].every(([i,q])=>C.len(C.sub(q,m.V[i]))<1e-9))return {same:true};const r=C.meshPlaceVertices(p,at,{mirror:sym,live:rough});return r.error?bad(r.error):out(r.mesh,[shp.kind,shp.kind==='face'?shp.faces:shp.kind==='edge'?shp.edges:shp.ids],shpTouched(m,smooth?{...r.mesh,sharp:m.q.mesh.sharp}:r.mesh));};
  const faceMoved=(ids,d)=>ids.flatMap(i=>{const P=m.f[i].map(j=>m.V[j]),a=[{P,n:m.N[i],d}];if(sym&&P.some(q=>Math.abs(q[2])>1e-6))a.push({P:shpFlip(P),n:[m.N[i][0],m.N[i][1],-m.N[i][2]],d:[d[0],d[1],-d[2]]});return a;});
  if(tool==='move'){const d=shpTurnIn(p,[0,1,2].map(k=>k===shp.axis?v:0));return v?place(q=>C.add(q,d)):{same:true};}
  if(tool==='puff'){const d=C.mul(C.norm(shp.faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])),v);return v?place(q=>C.add(q,d)):{same:true};}
@@ -6567,7 +6567,7 @@ function shpMake(tool,v,m=shpModel(),live=false){
   if(smooth)o.q.mesh=C.roundHold(p,o.q.mesh,m.q.mesh);// the round shape stays as it was; only something to take hold of is added
   return o;}
  let r=one(m,P);if(r.error)return bad(r.error);let m2=shpRead({...p,mesh:r.mesh}),F=m2.f[r.face].map(i=>m2.V[i]);if(twice){r=one(m2,Q);if(r.error)return bad(r.error);m2=shpRead({...p,mesh:r.mesh});}
- const f=shpFaceAt(m2,shpSame(m2,F));return out(r.mesh,f<0?['all',[]]:['face',[f]],tool==='ext'?faceMoved([fi],C.mul(m.N[fi],v)):[]);
+ const f=shpFaceAt(m2,shpSame(m2,F));return out(r.mesh,f<0?['all',[]]:['face',[f]],tool==='ext'&&!smooth?faceMoved([fi],C.mul(m.N[fi],v)):[]);
 }
 const shpTurnOut3=(p,v)=>{const f=C.structFrame(p);return C.add(C.add(C.mul(f.fw,v[0]),C.mul(f.up,v[1])),C.mul(f.rt,v[2]));};
 // ---- the change in the design ----
@@ -6581,7 +6581,7 @@ const SHP_FORMS=['taper','angles','outline','loft','deckSlope','ridge','corner',
 // The faces that a move of corners changes, with where a place on each of them goes: all along with a face that moves as a whole; on one that is bent, turned or made larger a place that is still on it stays,
 // and any other goes with the corners around it.
 function shpTouched(m,mesh){
- const V=C.meshMetres({...m.q,mesh}),out=[];m.f.forEach((t,i)=>{const P=t.map(j=>m.V[j]),Q=t.map(j=>V[j]),D=P.map((q,k)=>C.sub(Q[k],q));if(D.every(d=>C.len(d)<1e-9))return;const n2=shpNormal(V,t),n=m.N[i],size=Math.max(...Q.map(q=>C.len(C.sub(q,Q[0]))));
+ let V=C.meshMetres({...m.q,mesh});const out=[];if(m.S){const sc=C.meshMetres({...m.q,mesh:{v:[[1,1,1]],f:[]}})[0],r=C.meshRounded(mesh,C.roundLevels(mesh),mesh.sharp||[]);if(r.v.length!==m.S.V.length)return out;V=r.v.map(q=>q.map((x,k)=>x*sc[k]));m={f:m.S.f,V:m.S.V,N:m.S.N};}m.f.forEach((t,i)=>{const P=t.map(j=>m.V[j]),Q=t.map(j=>V[j]),D=P.map((q,k)=>C.sub(Q[k],q));if(D.every(d=>C.len(d)<1e-9))return;const n2=shpNormal(V,t),n=m.N[i],size=Math.max(...Q.map(q=>C.len(C.sub(q,Q[0]))));
   if(D.every(d=>C.len(C.sub(d,D[0]))<1e-7)){out.push({P,n,d:D[0]});return;}
   out.push({P,n,n2,to:l=>{if(Math.abs(C.dot(C.sub(l,Q[0]),n2))<Math.max(.05,size*.004)&&shpInside(Q,n2,l))return null;let best=null;for(let k=1;k+1<P.length;k++){const a=P[0],u=C.sub(P[k],a),v=C.sub(P[k+1],a),w=C.sub(l,a),z=C.cross(u,v),q=C.dot(z,z);if(q<1e-12)continue;const g=C.dot(C.cross(w,v),z)/q,h=C.dot(C.cross(u,w),z)/q,f=1-g-h,off=Math.max(0,-g,-h,-f);if(!best||off<best.off)best={off,d:C.add(C.add(C.mul(D[0],f),C.mul(D[k],g)),C.mul(D[k+1],h))};}return best&&best.d;}});});return out;
 }
@@ -6592,9 +6592,11 @@ function shpRiders(p,moved){
  const rows=[],peers=shpPeers(p),seen=new Set([p.id,...peers.map(q=>q.id)]),fits=new Set(),units=[];if(!moved.length)return {rows,moved:new Set()};
  const body=(q,d)=>{if(seen.has(q.id))return;seen.add(q.id);const fol=xfFollowers('parts',q).filter(f=>!seen.has(f.it.id));fol.forEach(f=>seen.add(f.it.id));units.push({d,drivers:[{list:'parts',it:q,fol}]});for(const x of ship.parts)if(x.placement?.parentStructureId===q.id)body(x,d);for(const f of ship.fits)if(f.host===q.id)gun(f,d);},gun=(f,d,R=null)=>{if(fits.has(f.id))return;fits.add(f.id);const fol=xfFollowers('fits',f).filter(x=>!fits.has(x.it.id));fol.forEach(x=>fits.add(x.it.id));units.push({d,R,drivers:[{list:'fits',it:f,fol}]});};
  const flips=new Map([[p,false]]);for(const x of xfFollowers('parts',p))if(peers.includes(x.it))flips.set(x.it,x.z!==x.y);
- for(const [host,flip] of flips){const F=v=>flip?[v[0],v[1],-v[2]]:v;for(const w of moved){const P=w.P,size=Math.max(...P.map(q=>C.len(C.sub(q,P[0])))),way=at=>{if(!at)return null;const l=F(C.localStruct(host,at));if(!(Math.abs(C.dot(C.sub(l,P[0]),w.n))<Math.max(.05,size*.004)&&shpInside(P,w.n,l)))return null;const d=w.to?w.to(l):w.d;return d&&shpTurnOut3(host,F(d));};
-  for(const q of ship.parts)if(q.placement?.parentStructureId===host.id&&!seen.has(q.id)){const up=C.structFrame(q).up,s=q.s?q.s[2]/2:(q.d||0)/2;for(const a of [q.placement.anchor,C.sub(q.c,C.mul(up,s)),C.add(q.c,C.mul(up,s))]){const d=Array.isArray(a)&&a.length===3?way(a):null;if(d){body(q,d);break;}}}
-  const R=w.n2?shpAim(shpTurnOut(host,F(w.n)),shpTurnOut(host,F(w.n2))):null;for(const f of ship.fits)if(f.host===host.id&&!fits.has(f.id)){const d=way(f.p);if(d)gun(f,d,R);}}}
+ for(const [host,flip] of flips){const F=v=>flip?[v[0],v[1],-v[2]]:v,at=q=>Array.isArray(q)&&q.length===3?F(C.localStruct(host,q)):null,
+  own=ship.parts.filter(q=>q.placement?.parentStructureId===host.id).map(q=>{const up=C.structFrame(q).up,s=q.s?q.s[2]/2:(q.d||0)/2;return {q,l:[q.placement.anchor,C.sub(q.c,C.mul(up,s)),C.add(q.c,C.mul(up,s))].map(at).filter(Boolean)};}),guns=ship.fits.filter(f=>f.host===host.id).map(f=>({f,l:at(f.p)}));if(!own.length&&!guns.length)continue;
+  for(const w of moved){const P=w.P,near=Math.max(.05,Math.max(...P.map(q=>C.len(C.sub(q,P[0]))))*.004),way=l=>{if(!l||!(Math.abs(C.dot(C.sub(l,P[0]),w.n))<near&&shpInside(P,w.n,l)))return null;const d=w.to?w.to(l):w.d;return d&&shpTurnOut3(host,F(d));};
+   for(const {q,l} of own)if(!seen.has(q.id))for(const x of l){const d=way(x);if(d){body(q,d);break;}}
+   let R;for(const {f,l} of guns)if(!fits.has(f.id)){const d=way(l);if(d){if(R===undefined)R=w.n2?shpAim(shpTurnOut(host,F(w.n)),shpTurnOut(host,F(w.n2))):null;gun(f,d,R);}}}}
  const got=xfRows(units.flatMap(u=>u.drivers),units,u=>({pt:q=>C.add(q,u.d),R:u.R||null}));return got;
 }
 // How far the surface at these corners goes when the cage's corners go one metre.
@@ -6711,7 +6713,7 @@ function shpPress(k){
  else if(k==='out'){if(['all','sec'].includes(shp.kind)&&!shp.multi)shpClear();else shpSet('all');}
  else if(k==='sym'){shp.sym=!shpSym(p);}else if(k==='snap')shp.snap=!shp.snap;else if(k==='multi')shp.multi=!shp.multi;
  else if(k==='prev')shpSecSet(shp.at-1);else if(k==='next')shpSecSet(shp.at+1);else if(k==='add')shpSecAdd();else if(k==='drop')shpSecDrop();
- else if(k==='round'){shpCommit('round',1);}else if(k==='soft'){shpSet('soft');}
+ else if(k==='round'){if(shpCommit('round',1)){shp.tool.face=p.round?'puff':'ext';}}else if(k==='soft'){shpSet('soft');}
  else if(k==='do')shpCommit(shpTool(),shp.val[shpTool()]/shpUnit());
  else if(k==='less'||k==='plus'){const s=k==='less'?-1:1,t=shpTool();if(shp.kind==='sec'){shpSecPut(shpSecGet()+s*dsStep());renderPanel();}else shpCommit(t,t==='scale'?s>0?1.05:1/1.05:s*(t==='turn'?5:dsStep()));}
  shelfSync();requestDraw();
