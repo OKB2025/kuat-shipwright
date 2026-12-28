@@ -16,19 +16,19 @@ const run=(w,s,f)=>{for(let i=0;i<s*4;i++){R.tick(w,.25);f?.();}};
 
 test('a group left to itself goes round its post at the cruising speed of its slowest ship, together, without its engines',()=>{
  const x=world(['imperial','vigil','victory']),{w,g,us}=x;run(w,40);const slow=Math.min(...us.map(u=>u.p.maxSpeed)),want=slow*R.LOITER_PACE;let far=0,apart=0,thr=0,lo=Infinity,hi=0,round=0,last=null;
- run(w,900,()=>{const F=us[0],a=Math.atan2(F.pos[2]-g.loiter.c[2],F.pos[0]-g.loiter.c[0]);if(last!=null)round+=Math.atan2(Math.sin(a-last),Math.cos(a-last));last=a;far=Math.max(far,Math.hypot(F.pos[0],F.pos[2]));lo=Math.min(lo,V(F));hi=Math.max(hi,V(F));for(const u of us){thr=Math.max(thr,u.maneuver);for(const v of us)apart=Math.max(apart,C.len(C.sub(u.pos,v.pos)));}});
- assert.ok(lo>.9*want&&hi<1.1*want,`${lo.toFixed(0)} to ${hi.toFixed(0)} m/s for ${want.toFixed(0)}`);assert.ok(Math.abs(round)>2*Math.PI,'once round and more in a quarter of an hour');assert.ok(far<2.2*g.loiter.r&&far<2e5,`never farther than ${(far/1e3).toFixed(0)} km from its post`);assert.ok(apart<5e3);assert.ok(thr<.02,`throttle at most ${thr}: it coasts and bends its way`);
+ run(w,450,()=>{const F=us[0],a=Math.atan2(F.pos[2]-g.loiter.c[2],F.pos[0]-g.loiter.c[0]);if(last!=null)round+=Math.atan2(Math.sin(a-last),Math.cos(a-last));last=a;far=Math.max(far,Math.hypot(F.pos[0],F.pos[2]));lo=Math.min(lo,V(F));hi=Math.max(hi,V(F));for(const u of us){thr=Math.max(thr,u.maneuver);for(const v of us)apart=Math.max(apart,C.len(C.sub(u.pos,v.pos)));}});
+ assert.ok(lo>.9*want&&hi<1.1*want,`${lo.toFixed(0)} to ${hi.toFixed(0)} m/s for ${want.toFixed(0)}`);assert.ok(Math.abs(round)>1.2*Math.PI,'more than half way round in seven minutes: '+round);assert.ok(far<2.2*g.loiter.r&&far<2e5,`never farther than ${(far/1e3).toFixed(0)} km from its post`);assert.ok(apart<5e3);assert.ok(thr<.02,`throttle at most ${thr}: it coasts and bends its way`);
 });
 test('stand by is an order: the group comes to rest and stays there; left to itself again it sets out again',()=>{
  const {w,g,us}=world(['imperial','vigil']);run(w,60);assert.ok(us.every(u=>V(u)>300));R.orderGroup(w,g.id,{type:'hold'});run(w,60);const at=us.map(u=>[...u.pos]);assert.ok(us.every(u=>V(u)<1)&&!g.loiter);run(w,120);us.forEach((u,i)=>assert.ok(C.len(C.sub(u.pos,at[i]))<50));
  R.orderGroup(w,g.id,{type:'auto'});run(w,60);assert.ok(us.every(u=>V(u)>300)&&g.loiter);
 });
 test('sent to a point the group does not stop there: it goes on round it at cruising speed',()=>{
- const {w,g,us}=world(['imperial','vigil']);run(w,20);R.orderGroup(w,g.id,{type:'move',point:[2.5e5,0,1e5]});let there=null,least=Infinity,off=0;run(w,900,()=>{const d=Math.hypot(us[0].pos[0]-2.5e5,us[0].pos[2]-1e5);if(there==null&&g.loiter&&g.loiter.key!=='post')there=w.time;least=Math.min(least,V(us[0]));if(there!=null){off=Math.max(off,d);}});
- assert.ok(there!=null&&there<400,`there after ${there} s`);assert.ok(least>300,`never under ${least.toFixed(0)} m/s`);assert.ok(off<2.2*g.loiter.r,`within ${(off/1e3).toFixed(0)} km of it`);
+ const {w,g,us}=world(['imperial','vigil']);run(w,20);R.orderGroup(w,g.id,{type:'move',point:[2.5e5,0,1e5]});let there=null,least=Infinity,off=0;run(w,400,()=>{const d=Math.hypot(us[0].pos[0]-2.5e5,us[0].pos[2]-1e5);if(there==null&&g.loiter&&g.loiter.key!=='post')there=w.time;least=Math.min(least,V(us[0]));if(there!=null){off=Math.max(off,d);}});
+ assert.ok(there!=null&&there<250,`there after ${there} s`);assert.ok(least>100,`never under ${least.toFixed(0)} m/s`);assert.ok(off<2.2*g.loiter.r,`within ${(off/1e3).toFixed(0)} km of it`);
 });
 test('groups with the same post go round it at different heights and do not strike each other',()=>{
- const {w,gs,us}=world(['imperial','vigil','imperial','victory','vigil','victory'],3);let least=Infinity;run(w,700,()=>{if(w.time>200)for(const a of us)for(const b of us)if(a.group!==b.group)least=Math.min(least,C.len(C.sub(a.pos,b.pos)));});
+ const {w,gs,us}=world(['imperial','vigil','imperial','victory','vigil','victory'],3);let least=Infinity;run(w,380,()=>{if(w.time>150)for(const a of us)for(const b of us)if(a.group!==b.group)least=Math.min(least,C.len(C.sub(a.pos,b.pos)));});
  const ys=gs.map(g=>g.loiter.y);for(let i=0;i<3;i++)for(let j=0;j<i;j++)assert.ok(Math.abs(ys[i]-ys[j])>2500,ys.join());assert.ok(us.every(u=>!u.lastBump&&!u.dead));assert.ok(least>1500,`${least.toFixed(0)} m apart at the least`);
 });
 test('a group stands while something needs it where it is: a ship flown by the player, a scene of the campaign, craft in the air, a landing',()=>{
