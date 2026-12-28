@@ -19,5 +19,6 @@ test('garrisons and the regiments that are raised are the Army\'s; a ship that p
  assert.deepEqual(Object.keys(R.regimentTotals(R.makeRegiment('empire', 'x', R.STORM_REGIMENT)).vehicles).sort(), ['atat', 'atst', 'speeder']);
  const isd = R.canonGround([{kind: 'troops', count: 9216}, {kind: 'vehicle', type: 'atat', count: 20}, {kind: 'vehicle', type: 'atst', count: 30}], 'empire'), army = R.canonGround([{kind: 'troops', count: 576}, {kind: 'vehicle', type: 'dv_scythe_havr', count: 2}], 'empire');
  assert.match(isd[0].name, /ストームトルーパー連隊/);assert.match(army[0].name, /帝国陸軍連隊/);assert.deepEqual([R.regimentTotals(isd[0]).troops > 0, isd.reduce((n, q) => n + (R.regimentTotals(q).vehicles.atat || 0), 0)], [true, 20]);
+ assert.match(fs.readFileSync(path.join(root, 'js/app.js'), 'utf8'), /function voySiegeLoad[\s\S]{0,400}faction === 'empire' \? R\.STORM_REGIMENT/, 'what is sent against a fortress');
  assert.ok(!/[぀-ヿ㐀-鿿]/.test(I.t('第1帝国陸軍連隊')), I.t('第1帝国陸軍連隊'));
 });
