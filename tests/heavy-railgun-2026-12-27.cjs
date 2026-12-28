@@ -15,7 +15,7 @@ test('the SPHA\'s chassis carries it: lighter than the SPHA-T, as fast on the sa
  const a=B.spha_rail,b=B.spha_t,A=a.ground,T=b.ground;assert.deepEqual([a.listing.vehicle,a.listing.faction,A.legs,A.speed],[true,'empire',T.legs,T.speed]);assert.ok(A.mass<T.mass&&A.climb>=T.climb);assert.ok(a.battle?.url);
  assert.deepEqual([rail.name,rail.shell,rail.rounds,rail.cycle],['重砲','proton',17,6]);assert.ok(Math.abs(rail.kt/1e6-343.6)<.1);assert.ok(rail.lob[0]>38000);assert.ok(T.guns[0].beam&&T.mass>44000)/* 2026-12-27 44,750 t with the volumes of the closed solids (#332); 45,371 t before */;
  // One shot pushes the vehicle by a third of a metre a second, and with the gun held fast its push is a quarter of the weight.
- const q=C.fitSpec(C.listPresetPart('gunRailgunHeavy')).gunRule,kg=A.mass*1000;assert.ok(q.rail.kgms/kg<.35*C.RAIL_KICK.k);/* 2026-12-28 the kick is twice the shell's momentum */assert.ok(C.CRAFT_SHELL.lobPa*Math.PI/4*q.boreM**2/(kg*C.CRAFT_SHELL.g)<.3);
+ const q=C.fitSpec(C.listPresetPart('gunRailgunHeavy')).gunRule,kg=A.mass*1000;assert.ok(q.rail.kgms/kg<.35*C.RAIL_KICK.k);/* 2026-12-28 the kick is three times the shell's momentum */assert.ok(C.CRAFT_SHELL.lobPa*Math.PI/4*q.boreM**2/(kg*C.CRAFT_SHELL.g)<.3);
  // Its shells lie in two magazines each long enough for a shell; nothing of the beam's dish is left ahead of the barrel's housing.
  const d=design('spha_rail'),mags=d.parts.filter(p=>p.k==='shellMag');assert.equal(mags.length,2);for(const m of mags)assert.ok(m.room[0]>=rail.size[1]);assert.equal(d.parts.filter(p=>p.k==='gen').length,1);assert.ok(!rail.dish&&!d.parts.some(p=>p.k==='struct'&&p.c[0]>52));
 });

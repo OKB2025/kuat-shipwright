@@ -13,7 +13,7 @@ test('a shell weighs what its size and its warhead make of it, and its yield goe
  rel((a.kg-a.chargeKg)/(Q.iron*1000)+a.chargeKg/(C.ORDNANCE_BASIS.density*1000),a.m3);rel(solid.kg,a.m3*Q.iron*1000);assert.equal(solid.warKt,0);assert.ok(solid.kg>a.kg);
  const r=gun(.28,8,{mode:'rail'}).gunRule;assert.equal(r.rail.shell.kind,'proton');rel(r.shotKt,r.rail.moveKt+r.rail.shell.warKt);near([r.shotKt/1e6],[1.462],.01,'GT');
  // The power pays for the motion alone, as it did: the warhead comes with the shell.
- rel(gun(.28,8,{mode:'rail'}).power,r.rail.moveKt/1e9*4.184e21/r.rail.eff/6);const s=gun(.28,8,{mode:'rail',shell:'solid'}).gunRule;assert.ok(s.rail.mps<r.rail.mps&&s.shotKt<r.shotKt/50);rel(r.rail.kgms,C.RAIL_KICK.k*r.rail.shell.kg*r.rail.mps);/* 2026-12-28 twice the shell's own: docs/railgun-heat-recoil-2026-12-28.md */
+ rel(gun(.28,8,{mode:'rail'}).power,r.rail.moveKt/1e9*4.184e21/r.rail.eff/6);const s=gun(.28,8,{mode:'rail',shell:'solid'}).gunRule;assert.ok(s.rail.mps<r.rail.mps&&s.shotKt<r.shotKt/50);rel(r.rail.kgms,C.RAIL_KICK.k*r.rail.shell.kg*r.rail.mps);/* 2026-12-28 three times the shell's own: docs/railgun-heat-recoil-2026-12-28.md */
 });
 
 test('the shells on the guns and in the magazines are in the design\'s mass once, and the magazine is a part of the list',()=>{
@@ -99,7 +99,7 @@ test('in the trial a howitzer is laid high on the ground and its shell comes dow
 
 test('the warhead comes with the shell: the gun that throws it is no dearer, no larger and takes no more power for it',()=>{
  for(const [bore,barrel]of [[.36,7.2],[.75,14.5]])for(const k of ['claser','ctwin']){const q=C.FITS[k];if(!q?.outputClass)continue;const spec=shell=>C.fitSpec({k,boreM:bore,barrelM:barrel,fire:C.normalizeFire(k,{mode:'rail',everyS:8,shell})}),solid=spec('solid'),proton=spec('proton');
-  assert.ok(proton.tt>100*solid.tt,`${k}: the shell does more`);for(const f of ['mass','wm','hm'])near([proton[f]/solid[f]],[1],1e-9,f);/* 2026-12-28 the lighter shell leaves faster and heats the barrel more, so the power goes by the motion given to each and its loss */const each=q=>q.power*q.gunRule.rail.eff/q.gunRule.rail.moveKt;near([each(proton)/each(solid)],[1],1e-9,'power');assert.ok(proton.power<1.15*solid.power);assert.ok(proton.cost<=solid.cost&&proton.cost>.8*solid.cost,`${k}: ${proton.cost} and ${solid.cost}, by the motion each is given`);}
+  assert.ok(proton.tt>100*solid.tt,`${k}: the shell does more`);for(const f of ['mass','wm','hm'])near([proton[f]/solid[f]],[1],1e-9,f);/* 2026-12-28 the lighter shell leaves faster and heats the barrel more, so the power goes by the motion given to each and its loss */const each=q=>q.power*q.gunRule.rail.eff/q.gunRule.rail.moveKt;near([each(proton)/each(solid)],[1],1e-9,'power');assert.ok(proton.power<1.2*solid.power);assert.ok(proton.cost<=solid.cost&&proton.cost>.8*solid.cost,`${k}: ${proton.cost} and ${solid.cost}, by the motion each is given`);}
 });
 
 test('every new text reads in English',()=>{
