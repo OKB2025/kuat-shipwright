@@ -261,9 +261,9 @@
   },
   "dominator": {
    "file": "assets/source/examples/dominator.json.gz",
-   "gzip_sha256": "f6d3f7268e0a42b4c3244320469a5b5b4bc24bc79755131e945096b03c023bad",
-   "source_sha256": "04afbdcf26367a3e3253113414336533db66d3e5c82c33dd2a46a1797e9976d8",
-   "source_bytes": 944455
+   "gzip_sha256": "179cb6dab09fe7f7b0f96251dfc263c90d6a7913d78b014017ce0a04aa5cc9e0",
+   "source_sha256": "ce7fd6715bb2039a7b7a495ffb3db03826f8e4dc9438eddbd3236a6cb58b1a12",
+   "source_bytes": 944459
   },
   "dp20": {
    "file": "assets/source/examples/dp20.json.gz",
@@ -423,14 +423,14 @@
   },
   "imperial": {
    "file": "assets/source/examples/imperial.json.gz",
-   "gzip_sha256": "eae3543a161e9a98bd2ffbe72c43ee0a2bd9417addeda8359e66d9aca62011f8",
-   "source_sha256": "cd83254d1e87c3f4d6e15477e277a4875f4b7605b596985734886370e62458d8",
+   "gzip_sha256": "27746a418a2d549870a61f15915b5fca88bbce0ccd6eae717b1621b28f6ae2d6",
+   "source_sha256": "02c4510150e512342afacebb0b3b6efeda4389e27d1999b063a67d57c7dc6512",
    "source_bytes": 580870
   },
   "imperial2": {
    "file": "assets/source/examples/imperial2.json.gz",
-   "gzip_sha256": "2325a4a0c870540036643bf48d48844bb6cfd7569a8ef0763ab564ab9b5350d9",
-   "source_sha256": "d09cb851abff324f437492ce5b6cb55b572264d458d59a1abb01e1eac29d1a90",
+   "gzip_sha256": "e49540a63a86422b1ad57399a2a81b34467d46ec7c5383c54249798d50d8310d",
+   "source_sha256": "368ff9abd06a9771c5a34ceea9d7c395f3b2b61c779e8eb1fd6554aded727152",
    "source_bytes": 563234
   },
   "interior_shuttle": {
@@ -441,9 +441,9 @@
   },
   "invisible_hand": {
    "file": "assets/source/examples/invisible_hand.json.gz",
-   "gzip_sha256": "1b9c5d915300c481e58c96643a1110e37f4f2eb86d8240df3288f6fcd9a551ea",
-   "source_sha256": "3751c614b3a182b40e87b6e472fc201607a556d22c80b643cc6afae14b741d3a",
-   "source_bytes": 801079
+   "gzip_sha256": "6a9c3999b941fab86844f3a66249bd384c11c92d890841978ebdd040371c745e",
+   "source_sha256": "7b5c26a556bf70de1d8714dd07c23f0081e0a4ac487e26ff22a72d7e3c2946e0",
+   "source_bytes": 801080
   },
   "j_1": {
    "file": "assets/source/examples/j_1.json.gz",
@@ -513,8 +513,8 @@
   },
   "lucrehulk": {
    "file": "assets/source/examples/lucrehulk.json.gz",
-   "gzip_sha256": "98d68c57c601adb51f2cf52e176252bfcbf5546c6dbe395ee8598c6e3ef737f7",
-   "source_sha256": "160d14f7d0349574893302070eeb8d6121e17edce78b7ad75503c870a54d19a8",
+   "gzip_sha256": "9d1d016e1398ea47a12ba1fd79d467a4e4f1c35e5a5bd7667ee0f9dab006c714",
+   "source_sha256": "c19a3f78b2cfaf39ad6d50780b5f5deaae9a7439a4dbacbef33d572b6d6e50bb",
    "source_bytes": 972234
   },
   "marauder": {
@@ -525,8 +525,8 @@
   },
   "mon_mothma": {
    "file": "assets/source/examples/mon_mothma.json.gz",
-   "gzip_sha256": "8c7a1292d78e6232af31988c1902485ca546b4ade71d280a958a40569cfd2941",
-   "source_sha256": "bb9b705cebbb94ef9ca60d0caa2ed97e5db73ed7e9f54469c77d43f7f772c0d2",
+   "gzip_sha256": "9b884b2f40d83e43e7251d576c863b9ddf796702900b3d3ce8c137bacdcb4659",
+   "source_sha256": "e4de0f0e35f63cec9f0b9b6a627064dbf841c7d62bb55d540bca828b154319bf",
    "source_bytes": 552414
   },
   "mtt": {
@@ -651,8 +651,8 @@
   },
   "secutor": {
    "file": "assets/source/examples/secutor.json.gz",
-   "gzip_sha256": "902fb89b74add90ec0493732dccd36663f1a9411c58ecf2bdea9366d0a48d2d5",
-   "source_sha256": "ee0d6a35b81604d60987a7129dff1b31da0c8049046ab15c78b4fa7685c8eceb",
+   "gzip_sha256": "de3f3dbf1652eea5c0b5c54da536eeaa624a67da6b6f71c42c531f14f0d8ee95",
+   "source_sha256": "af903d566fe428d93091189bc32c5c99ff476c4ee3869e81bb5bb464c415dbe3",
    "source_bytes": 1158488
   },
   "sentinel_lander": {
@@ -711,8 +711,8 @@
   },
   "tector": {
    "file": "assets/source/examples/tector.json.gz",
-   "gzip_sha256": "93041c5cc2f28722897a1b8050125fef782b6d9379a3958d1c02c171d378057e",
-   "source_sha256": "3a5abf8d857b459fd52b3aba2016bb1da2c1e8040de57ec567839989d1d6e18d",
+   "gzip_sha256": "77b4111b2e8b9e33a5529c081cd737e1ed43efc109323f521fecf6bc2fbd75a2",
+   "source_sha256": "57cbb4a465717e7a98f2c447cfec922cc575bb534e6d0d29d131be105e6f0c66",
    "source_bytes": 546426
   },
   "theta_barge": {
