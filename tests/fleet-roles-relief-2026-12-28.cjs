@@ -33,6 +33,11 @@ test('weaker: the groups that can get clear run, one covers them and goes last; 
  const u=us(g)[0];assert.equal(R.effectiveOrder(u,w).type,'move');for(let i=0;i<8;i++)R.tick(w,.25);assert.ok(u.runOff&&u.stowed,'its shields are stowed for the run');u.pos=[-400000,0,0];tick(w);assert.equal(R.reliefOn(w,r).st,'leave','the others are clear: it goes too');assert.ok(g.spool||g.waitJump,'far off it charges its drives');
  const near=field({a:2,b:4,gap:9000,roles:['line','reserve']});sure(near.w);brain(near.w);tick(near.w);assert.ok(near.G(0).every(x=>R.reliefOn(near.w,x)?.st!=='leave'));
 });
+test('at a home system the computer stands: it goes only when half of what it had is lost, or the enemy is out of all proportion',()=>{
+ for(const home of [true,false]){const {w,G,us}=field({a:2,b:4,gap:75000,roles:['line','reserve']});sure(w);w.sides[0].home=home?[8]:[3];brain(w);tick(w);assert.equal(R.guards(w,0,8),home);assert.equal(force(w)==='weak',!home);assert.equal(G(0).some(g=>['leave','cover'].includes(R.reliefOn(w,g)?.st)),!home);
+  if(home){const u=us(G(0)[0])[0];u.dead=true;u.status='dead';tick(w);tick(w);assert.equal(force(w),'weak','half of it is gone');}}
+ const h=field({a:1,b:8,gap:75000});sure(h.w);h.w.sides[0].home=[8];brain(h.w);tick(h.w);assert.equal(force(h.w),'weak','eight to one');
+});
 test('how a battle stands is judged from the enemy that is seen, and the adjutant proposes the same moves to the player',()=>{
  const {w,G,us}=field({a:2,b:4,gap:75000,ai:[false,true]});sure(w);tick(w);assert.equal(force(w),'weak');assert.ok(G(0).every(g=>!R.reliefOn(w,g)),'nothing is done unasked');
  const A=R.advise(w,0,8);assert.equal(A.st,'weak');assert.deepEqual(J(A.moves.map(m=>m.do)).sort(),['cover','leave']);assert.equal(R.takeAdvice(w,0,8),2);assert.deepEqual(J(G(0).map(g=>R.reliefOn(w,g).st)).sort(),['cover','leave']);
