@@ -267,8 +267,8 @@
   },
   "dominator": {
    "file": "assets/source/examples/dominator.json.gz",
-   "gzip_sha256": "482237eaa4ea9fd5c2a1d1fec618df2f644ddf1f77d19e01f75d21122e43f1e0",
-   "source_sha256": "b266e02108af559daa619bc3167984cd2db39f7f42f17dfbd5932b85f5da3e14",
+   "gzip_sha256": "04078ec1ee5e4bd76467803fc458e009c96147cef3944376b055f1437800de73",
+   "source_sha256": "5430623eb2f7ea83c17aa50ae34593f7a325dd41b82e120a3d4e1293983ed795",
    "source_bytes": 1087753
   },
   "dp20": {
@@ -429,14 +429,14 @@
   },
   "imperial": {
    "file": "assets/source/examples/imperial.json.gz",
-   "gzip_sha256": "1f89a9444f93e5813fe17899f812df0c3cba2b9ae77abf29b45ace34b30f998c",
-   "source_sha256": "3117578a412578313c5dbc2abc0bc43dba3377a54e1a69368bd81898777b2b80",
+   "gzip_sha256": "4e5330717ec257df80a8c78321ac13894e89a43d75899c1b61abe8009bafbe5d",
+   "source_sha256": "f850d25146b24da20f147548994c551580112ae4aa92dadc01faa5654c946d8e",
    "source_bytes": 724164
   },
   "imperial2": {
    "file": "assets/source/examples/imperial2.json.gz",
-   "gzip_sha256": "f3815d8e010e7a0897e89de22f4f9fcec69564bfdf166ea88f7ec699642c99c5",
-   "source_sha256": "a7eda33d14ebc4ce67d678f7d4c64f723de32e10171069d0d3e5ef5b90d78e5f",
+   "gzip_sha256": "da4a76baaba1f10a1548f2fd7f618cdf93a7da6f4091efd2e2e25175c69f0f03",
+   "source_sha256": "8ca3bc42a518b4b005facaa6f2ffbb454332639fa329db02dce9291fb08a525e",
    "source_bytes": 706528
   },
   "interior_shuttle": {
@@ -531,8 +531,8 @@
   },
   "mon_mothma": {
    "file": "assets/source/examples/mon_mothma.json.gz",
-   "gzip_sha256": "2afd30bdd5e5b692114dbc0e637ff074f08138962e84ac7471456b5381317fdc",
-   "source_sha256": "7968e2e8f67503185d0df18dfa0ca6dcfd2fed43b0cba07fc38a4aad7141ac50",
+   "gzip_sha256": "955fb1adab0c0a080821b06249aed0718125316ab1160f7d854bb6d3e7dd3c21",
+   "source_sha256": "28b54ee91a5bfa73769e96d6f514bd9747c3778e95fc4b4de68f24714ec03701",
    "source_bytes": 695755
   },
   "mtt": {
@@ -597,8 +597,8 @@
   },
   "procursator": {
    "file": "assets/source/examples/procursator.json.gz",
-   "gzip_sha256": "784c48bddb701bfcab133563ab8fc91cb1706898cd1b99440c7db3436ffd86fa",
-   "source_sha256": "650d15493f24c93d120d19032b70839bc21309e6b7e1c97b5961b9899a5c5889",
+   "gzip_sha256": "1cb4a83b463a713468c38e5abf2d8506e0c280551b824235f090bbec3c556bfa",
+   "source_sha256": "2a66c05d96d16960f439c6cfe39ee44d3b37912b5cb2cf81c496b8cd8935094b",
    "source_bytes": 722972
   },
   "providence": {
