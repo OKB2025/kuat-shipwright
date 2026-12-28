@@ -585,9 +585,9 @@
   },
   "proclamator": {
    "file": "assets/source/examples/proclamator.json.gz",
-   "gzip_sha256": "f67f8671a63b23f99c64b27f8de90a604ec9bc6e0a7cba3a4c58877cd6b31fb2",
-   "source_sha256": "58fa0b210c954ab276852aceef4e933ee95dcc73702b468bcbfe26de72c2e01c",
-   "source_bytes": 417156
+   "gzip_sha256": "f206e8600c8ff1c49197e991ceba754ab8765c04fc2764e9415c7c05e23f653d",
+   "source_sha256": "18b7178199d975e0e96371c7b3f1a4c032cb0831d998dafabf9dd50fb29943a8",
+   "source_bytes": 1682801
   },
   "procursator": {
    "file": "assets/source/examples/procursator.json.gz",
