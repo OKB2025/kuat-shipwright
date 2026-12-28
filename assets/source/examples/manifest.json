@@ -579,9 +579,9 @@
   },
   "orbital_spaceport": {
    "file": "assets/source/examples/orbital_spaceport.json.gz",
-   "gzip_sha256": "daa02ab52663f01f1df4761b4e3ff62eab7591e61ed96d1acb6c6b14f9de67a3",
-   "source_sha256": "77150772be393fca889f644389e2317d68f5eee31499b25635b046738829538e",
-   "source_bytes": 1065733
+   "gzip_sha256": "1b59f6d6ef96514bcce6d3effc5e9024fccada3bb8ab4e24cff49e396c6f7338",
+   "source_sha256": "698d1065f28e96879e72c067d0c6e97ea8c9245e7fb1efe237c55091773bce13",
+   "source_bytes": 2029500
   },
   "proclamator": {
    "file": "assets/source/examples/proclamator.json.gz",
