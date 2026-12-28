@@ -28575,7 +28575,7 @@ function stowUrgent(w,u){if(!C.cruising(u)){delete u.arriveFast;return true;}con
  if(u.arriveFast||u.underFire||u.towedBy)return true;
  {const a=C.stowedUsableAccel(u,C.propulsionMotion(u).acc0);if(!(a>0)||(v-top)/a>C.SHIELD_STOW.brakeMaxS)return true;/* it cannot brake in time: the deployed field's resistance has to */}
  const R2=C.FLEET_RULES.engagementDistance**2;for(const e of w.units.values()){if(!alive(e)||e.sys!==u.sys||e.side===u.side||!(contactStage(w,u.side,e)>0)||trailOnly(w,u.side,e))continue;const q=seenAt(w,u.side,e);if(!q)continue;const d=sub(q,u.pos);if(dot(d,d)<=R2)return true;}return false;}
-function stowDetected(w,u){if(u.sys==null||u.runOff&&runsOff(w,u)/* 2026-12-28 withdrawing, out of gun range */||wellRun(w,u)/* 2026-12-27 */||wellRound(w,u))return false;const g=w.groups.get(u.group);return g&&g.sys===u.sys?groupCombat(w,g):sideSeenSystems(w,u.side).has(u.sys);}
+function stowDetected(w,u){if(u.sys==null||u.runOff&&runsOff(w,u)/* 2026-12-28 withdrawing, out of gun range */||missionRuns(w,u)||wellRun(w,u)/* 2026-12-27 */||wellRound(w,u))return false;const g=w.groups.get(u.group);return g&&g.sys===u.sys?groupCombat(w,g):sideSeenSystems(w,u.side).has(u.sys);}
 const inBattleGroup = (w, g) => g.units.some(id => { const u = w.units.get(id); return alive(u) && w.battles.has(u.sys); });
 // A jump is plotted along the lanes. Preparation keeps normal combat and power allocation active; departure requires a
 // full hyperdrive charge and the bow on the jump vector (v27, 2026-11-17): the drive itself takes the ship to 0.5c.
@@ -29435,6 +29435,7 @@ function tacticalOrders(w, sys, us) {
   if (ai) { const guide = members.find(u => u.id === g.flag) || members[0], tgt = (doctrineOf(w, g.side) ? doctrineTarget : bestTarget)(w, us, guide, g.side, worth, g.auto?.target);
    g.auto = tgt ? {type: 'attack', target: tgt.id} : rememberedAttack(w,g.side,sys,g.auto)||(us.some(t => t.side !== g.side && alive(t))/* that there is an enemy somewhere in the system both sides are told as the battle begins */ ? searchOrder(w, g.side, guide) : {type: 'hold'}); }
   if (ai) lockResponse(w, sys, us, g, members);
+  if (ai && g.missions && leftToItself(w, g)) { missionStep(w, sys, us, g, members, worth);missionRun(w, us, g, members); }/* 2026-12-28 what its mission wants instead */
   // v24 FORM-009/010 the task force AI's formation for the fight (AI sides; player groups only when left to choose it)
   if (w.sides[g.side].ai || g.autoForm) { const o = groupOrder(w, g), t = o.type === 'attack' ? w.units.get(o.target) : null; if (t && t.sys === sys) tfAutoForm(w, g, members.filter(u => u.order.type === 'group'), t, sys); }
  }
@@ -29575,12 +29576,12 @@ function reliefTick(w, sys, us) {
   if (sd.allIn) continue;const gs = [...w.groups.values()].filter(g => g.side === sd.id && g.sys === sys && !g.convoy && !g.transit && !g.spool && g.units.some(id => fighting(w.units.get(id))));if (!gs.length) continue;
   for (const g of gs) { if (g.relief && !reliefOn(w, g)) delete g.relief;if (!g.relief && g.role === 'reserve') g.relief = {sys, b: B.t0, st: 'wait', t: w.time}; }
   if (!gs.some(g => g.relief) && !gs.some(g => leftToItself(w, g))) continue;
-  const foes = us.filter(u => u.side !== sd.id && !u.warp && seenFighting(w, sd.id, u)).map(u => seenAt(w, sd.id, u)).filter(Boolean), fed = !!supplyFront(sd.supply, sys), st = g => reliefOn(w, g)?.st || 'in', put = (g, k, more) => { g.relief = {sys, b: B.t0, t: w.time, ...(g.relief?.at ? {at: g.relief.at} : {}), ...more, st: k}; };
+  const foes = us.filter(u => u.side !== sd.id && !u.warp && seenFighting(w, sd.id, u)).map(u => seenAt(w, sd.id, u)).filter(Boolean), fed = !!supplyFront(sd.supply, sys), st = g => reliefOn(w, g)?.st || 'in', put = (g, k, more) => { g.relief = {sys, b: B.t0, t: w.time, ...(g.relief?.at ? {at: g.relief.at} : {}), ...(g.relief?.held && k !== 'in' ? {held: true}/* 2026-12-28 by its mission: not thrown in by itself */ : {}), ...more, st: k}; };
   const inFight = gs.filter(g => !['wait', 'out', 'leave'].includes(st(g))), shipsOf = l => l.flatMap(g => g.units.map(id => w.units.get(id))).filter(fighting), worth = shipsOf(inFight).reduce((n, u) => n + unitStrength(u), 0), top = B.top ||= {};top[sd.id] = Math.max(top[sd.id] || 0, worth);
   // Filled up again: from now on it is the reserve.
   for (const g of gs) if (st(g) === 'out' && groupStores(w, g, fed).least(RELIEF.back) >= RELIEF.half && !(fieldsOf(w, g) < RELIEF.up)) { put(g, 'wait');event(w, `${g.name}：補給を終え、予備として待機`, {side: sd.id, sys}); }
   const near = g => { let d = Infinity;for (const u of shipsOf([g])) for (const p of foes) d = Math.min(d, len(sub(u.pos, p)));return d; };
-  let waiting = gs.filter(g => st(g) === 'wait' && leftToItself(w, g));
+  let waiting = gs.filter(g => st(g) === 'wait' && leftToItself(w, g) && !(g.relief.held && near(g) >= RELIEF.gunsM));
   const foe = seenStrength(w, sd.id, us, true);
   for (const g of gs) if (!['leave'].includes(g.relief?.st)) for (const id of g.units) { const u = w.units.get(id);if (u?.runOff) delete u.runOff; }
   if (inFight.some(g => g.units.some(id => { const u = w.units.get(id);return u && (u.firingAt || u.underFire); }))) (B.met ||= {})[sd.id] ??= w.time;
@@ -29625,6 +29626,115 @@ function advise(w, side, sys) {
 function takeAdvice(w, side, sys, gid = null) { const A = advise(w, side, sys);let n = 0;for (const m of A?.moves || []) if (gid == null || m.group === gid) { if (m.do === 'wait') { const g = w.groups.get(m.group);if (w.sides[side].ai) continue;orderRelief(w, m.group, 'in');g.role = 'reserve';g.relief.st = 'wait';n++; } else n += orderRelief(w, m.group, m.do) ? 1 : 0; }return n; }
 // Whether tankers come up to a ship in a battle: no enemy ship able to fight within RELIEF.clearM of it, and its own guns are silent.
 function rearSafe(w, u) { if (u.firingAt) return false;for (const x of w.units.values()) if (x.side !== u.side && x.sys === u.sys && !x.warp && fighting(x) && len(sub(x.pos, u.pos)) < RELIEF.clearM) return false;return true; }
+// ---------- 2026-12-28 missions of task groups (docs/fleet-missions-2026-12-28.md) ----------
+// user「艦隊は移動と攻撃をいちいち指示するというより任務を付与してそれにより動く形にして」, 「牽制かどうかは指揮官が決めることで任務群の動きとしては射撃になるはずだ」. A group has a list of missions (g.missions), each one of eight actions with a target, the distance, the loss it bears and the cue it starts at.
+// The first that is not done is the one it follows, and it follows it only while it is left to itself (g.order 'auto', or the computer's): any other order is the player's own correction, and the mission waits. A mission only chooses the group's order (g.auto) and its distance; the ships' own work, the relief and everything else are as they were.
+// A group without a mission does exactly what it did. What the staff means by a mission (g.intent: the main effort, a feint) is a mark for the plan and is read by nothing here. The words (m.why) and every decision go by what the side has found.
+// All ★: ringM: m round the place kept within which an enemy is attacked, leashM: how far from it the group goes for that, wardM: the same round a ship guarded, scoutM: the distance a scouting group keeps, standM: that of one waiting outside the guns, runM: m from every enemy beyond which a group going to a place runs with its shields stowed (under fire no ship does), rush: the share of its best distance at which it presses in, inM: it is there.
+const MISSION = {ringM: 60000, leashM: 45000, wardM: 45000, scoutM: 60000, standM: 62000, runM: 60000, rush: .4, inM: 4000, limit: Object.freeze({light: .75, half: .5, last: 0})};
+const MISSIONS = Object.freeze({
+ fire: Object.freeze({name: '射撃', line: '敵を間合いに入れて撃ち続ける', to: 'foe', pick: Object.freeze(['reach', 'limit'])}),
+ rush: Object.freeze({name: '突入', line: '間合いを詰めて、敵の列に入り込む', to: 'foe', pick: Object.freeze(['limit'])}),
+ keep: Object.freeze({name: '確保', line: '場所を押さえ、近づく敵を撃つ', to: 'place', pick: Object.freeze(['limit'])}),
+ ward: Object.freeze({name: '護衛', line: '味方のそばを離れず、寄る敵を撃つ', to: 'friend', pick: Object.freeze(['limit'])}),
+ scout: Object.freeze({name: '偵察', line: '撃ち合わずに近づき、敵を見分ける', to: 'any', pick: Object.freeze([])}),
+ land: Object.freeze({name: '対地射撃', line: '地上の目標を撃つ', to: 'ground', pick: Object.freeze(['limit'])}),
+ wait: Object.freeze({name: '待機', line: '砲の射程の外で、出番を待つ', to: 'none', pick: Object.freeze([])}),
+ back: Object.freeze({name: '後退', line: '後方へ下がるか、星系を離れる', to: 'none', pick: Object.freeze([])})
+});
+const MISSION_CUES = Object.freeze({now: 'すぐ', fires: '味方の群が撃ち始めたら', falls: '目標が倒れたら', loss: '味方の群が削られたら', near: '敵が近づいたら', hand: '合図を出したら'});
+const missionNow = g => g?.missions?.find(m => m.state !== 'done') || null;
+const midOf = l => l.length ? scale(l.reduce((n, p) => add(n, p), [0, 0, 0]), 1 / l.length) : null;
+const flat = (a, b) => hyp(a[0] - b[0], 0, a[2] - b[2]);
+const fightersOf = (w, g) => g ? g.units.map(id => w.units.get(id)).filter(u => u && fighting(u)) : [];
+// The enemy ships a side has found in a system, where it holds them to be: [{u, p}].
+function foundFoes(w, side, us) { const l = [];for (const u of us) { if (u.side === side || u.warp || !known(w, side, u, 2) || !seenFighting(w, side, u)) continue;const p = seenAt(w, side, u);if (p) l.push({u, p}); }return l; }
+// Why a group cannot be given a mission now, in words for the player, or null.
+function missionBar(w, g, kind, to = null) {
+ if (!g || !MISSIONS[kind]) return 'その任務はありません';if (g.convoy) return '補給船団には任務を与えられません';const l = fightersOf(w, g);if (!l.length) return '戦える艦がありません';
+ if (kind === 'land') return '地上の目標がありません';
+ if (['fire', 'rush'].includes(kind)) { if (!l.some(u => C.fleetReach(u.p) > 0)) return '敵艦を撃てる砲がありません';if (to?.unit != null) { const t = w.units.get(to.unit);if (!t || t.side === g.side || !known(w, g.side, t, 1)) return '目標が見つかっていません'; } }
+ if (kind === 'ward') { const t = to?.unit != null ? w.units.get(to.unit) : to?.group != null ? fightersOf(w, w.groups.get(to.group))[0] : null;if (!t || t.side !== g.side || !alive(t)) return '守る味方を選んでください';if (g.units.includes(t.id)) return '自分の群は守れません'; }
+ return null;
+}
+function cleanMission(m, from = 'player') {
+ if (!m || !MISSIONS[m.kind]) return null;const to = m.to || {}, t = {};if (to.unit != null) t.unit = to.unit;else if (to.group != null) t.group = to.group;else if (Array.isArray(to.point) && to.point.length === 3 && to.point.every(Number.isFinite)) t.point = [...to.point];if (to.leave) t.leave = true;
+ const s = m.start && MISSION_CUES[m.start.on] ? {on: m.start.on, ...(m.start.gid != null ? {gid: m.start.gid} : {}), ...(m.start.unit != null ? {unit: m.start.unit} : {}), ...(Number.isFinite(m.start.v) ? {v: m.start.v} : {})} : {on: 'now'};
+ return {v: 1, kind: m.kind, to: Object.keys(t).length ? t : null, reach: m.kind === 'rush' ? 'rush' : m.reach === 'edge' ? 'edge' : 'best', limit: MISSION.limit[m.limit] != null ? m.limit : 'half', start: s, from: m.from || from, ...(Number.isFinite(m.ring) ? {ring: m.ring} : {}), ...(Number.isFinite(m.stand) ? {stand: m.stand} : {}), state: 'wait', now: '', why: ''};
+}
+// Gives a group its missions (one, a list, or null to take them back). {ok, why}
+function orderMission(w, gid, list, from = 'player') {
+ const g = w.groups.get(gid), own = from === 'player';if (!g || own && w.sides[g.side].ai) return {ok: false, why: '命令できません'};
+ if (g.relief?.held) delete g.relief;
+ if (list == null) { delete g.missions;stir(w, g.sys);return {ok: true}; }
+ const l = (Array.isArray(list) ? list : [list]).slice(0, 6).map(m => cleanMission(m, from));if (!l.length || l.some(m => !m)) return {ok: false, why: 'その任務はありません'};
+ for (const m of l) { const why = missionBar(w, g, m.kind, m.to);if (why) return {ok: false, why}; }
+ g.missions = l;
+ if (own || w.sides[g.side].ai !== true) { g.order = {type: 'auto'};g.holdPos = null;for (const id of g.units) { const u = w.units.get(id);if (u && alive(u) && (own || u.order.type === 'auto')) { u.order = {...u.order, type: 'group'};delete u.order.target;delete u.order.point; } } }
+ stir(w, g.sys);return {ok: true};
+}
+// The player gives the cue (start 'hand').
+function cueMission(w, gid) { const m = missionNow(w.groups.get(gid));if (!m || m.state !== 'wait') return false;m.start = {on: 'now'};return true; }
+// How much of the most it had in this battle a group still has.
+function groupLeft(w, g) { const B = w.battles.get(g.sys), v = fightersOf(w, g).reduce((n, u) => n + unitStrength(u), 0), k = B ? B.t0 : null;if (!g.had || g.had.b !== k || g.had.sys !== g.sys) g.had = {b: k, sys: g.sys, v};g.had.v = Math.max(g.had.v, v);return g.had.v > 0 ? v / g.had.v : 0; }
+function missionDue(w, g, m, c, foes) {
+ const s = m.start, h = s.gid != null ? w.groups.get(s.gid) : null;
+ if (s.on === 'now') return true;if (s.on === 'hand') return false;
+ if (s.on === 'fires') return !h || !fightersOf(w, h).length || fightersOf(w, h).some(u => u.firingAt);
+ if (s.on === 'falls') { const t = w.units.get(s.unit);return !t || seenDown(w, g.side, t) || t.dead; }
+ if (s.on === 'loss') return !h || !fightersOf(w, h).length || groupLeft(w, h) < (s.v ?? .6);
+ return foes.some(f => len(sub(f.p, c)) < (s.v ?? RULES.range));
+}
+const kmOf = d => Math.max(1, Math.round(d / 1000));
+// The order that keeps a group `d` m from the nearest enemy found, its bow to him: it backs off when he comes on and follows when he goes.
+function standOff(foes, c, d) { const e = foes.reduce((a, f) => !a || len(sub(f.p, c)) < len(sub(a.p, c)) ? f : a, null);if (!e) return {type: 'hold'};const r = len(sub(e.p, c)), dir = norm([c[0] - e.p[0], 0, c[2] - e.p[2]]);return r < d * .92 || r > d * 1.3 ? {type: 'move', point: add(e.p, scale(dir, d)), dir: scale(dir, -1), stand: true} : {type: 'hold', stand: true}; }
+// What a group with a mission does for the next two seconds. g.auto holds what a group left to itself would do (tacticalOrders); it is replaced where the mission wants something else.
+function missionStep(w, sys, us, g, members, worth) {
+ const m = missionNow(g);if (!m) return;const S = g.side, c = midOf(members.map(u => u.pos)), foes = foundFoes(w, S, us), near = foes.reduce((n, f) => Math.min(n, len(sub(f.p, c))), Infinity), B = w.battles.get(sys);
+ const say = (state, now, why = '') => { m.state = state;m.now = now;m.why = why; }, end = why => { say('done', '', why);if (g.relief?.held) delete g.relief;m.t1 = w.time;const n = missionNow(g);if (n) missionStep(w, sys, us, g, members, worth); };
+ const attack = t => { g.auto = {type: 'attack', target: t.id}; }, pick = l => (doctrineOf(w, S) ? doctrineTarget : bestTarget)(w, l, members.find(u => u.id === g.flag) || members[0], S, worth, g.auto?.type === 'attack' ? g.auto.target : m.last);
+ if (g.lockAnswer?.away) return;/* its way off under a gun lock comes first (lockResponse) */
+ if (g.inbound && !['fire', 'rush'].includes(m.kind)) g.inbound = null;/* its place is the mission's, not the middle of the system */
+ if (m.state === 'wait') { if (!missionDue(w, g, m, c, foes)) { m.now = MISSION_CUES[m.start.on];m.why = '';g.auto = foes.length ? standOff(foes, c, m.stand || MISSION.standM) : {type: 'hold'};return; }m.state = 'go';m.t0 = w.time; }
+ // Down to the loss it was to bear: it goes to the rear, and stays there.
+ const left = groupLeft(w, g);if (!['back', 'wait'].includes(m.kind) && left < MISSION.limit[m.limit] && !w.sides[S].allIn && B) { event(w, `${g.name}：損害が許した所まで来たため後退`, {side: S, sys});g.missions = [{...cleanMission({kind: 'back'}, m.from), was: m.kind, state: 'go', t0: w.time}];g.relief = {sys, b: B.t0, st: 'out', t: w.time, held: true};g.missions[0].put = true;g.missions[0].now = '後退中';g.missions[0].why = `戦力 ${Math.round(left * 100)}%`;return; }
+ if (m.kind === 'fire' || m.kind === 'rush') {
+  let l = foes;if (m.to?.unit != null) { const t = w.units.get(m.to.unit);if (!t || t.dead || t.sys !== sys || seenDown(w, S, t)) return end('目標が戦えなくなった');l = foes.filter(f => f.u.id === t.id); } else if (m.to?.group != null) { l = foes.filter(f => f.u.group === m.to.group);if (l.length) m.seen = true;else if (m.seen && !rememberedAttack(w, S, sys, g.auto)) return end('目標の群が見えなくなった'); }
+  const t = l.length ? pick(l.map(f => f.u)) : null;if (t) { attack(t);m.last = t.id; } else if (!g.auto || g.auto.type === 'attack' && m.to && !l.length && !rememberedAttack(w, S, sys, g.auto)) g.auto = searchOrder(w, S, members[0]);
+  if (B?.air?.[S]?.on && m.kind === 'fire' && ['draft', 'ai'].includes(m.from) && near > RULES.range) { g.auto = standOff(foes, c, MISSION.standM);return say('on', '射程の外を保つ', '攻撃隊が飛んでいる'); }
+  const d = t ? len(sub(seenAt(w, S, t) || t.pos, c)) : 0;return say(members.some(u => u.firingAt) ? 'on' : 'go', t ? members.some(u => u.firingAt) ? m.kind === 'rush' ? '乱戦' : '射撃中' : '接近中' : '敵を探している', t ? `敵まで ${kmOf(d)} km` : '');
+ }
+ if (m.kind === 'keep') {
+  if (m.stand) { g.auto = standOff(foes, c, m.stand);return say('on', '距離を保つ', near < Infinity ? `敵まで ${kmOf(near)} km` : ''); }
+  const u0 = m.to?.unit != null ? w.units.get(m.to.unit) : null, at = m.to?.point || (u0 && (u0.side === S ? alive(u0) && u0.pos : seenAt(w, S, u0))) || (m.at ||= [...c]), off = flat(at, c), ring = m.ring || MISSION.ringM, l = foes.filter(f => flat(f.p, at) < ring), t = l.length ? pick(l.map(f => f.u)) : null;
+  if (t && off < Math.max(MISSION.leashM, ring * .75)) { attack(t);m.last = t.id;return say('on', members.some(u => u.firingAt) ? '近づく敵を射撃中' : '近づく敵へ', `敵まで ${kmOf(len(sub(seenAt(w, S, t) || t.pos, c)))} km`); }
+  const e = near < Infinity ? foes.reduce((a, f) => len(sub(f.p, c)) < len(sub(a.p, c)) ? f : a) : null, dir = e ? norm([e.p[0] - at[0], 0, e.p[2] - at[2]]) : null;
+  g.auto = off > MISSION.inM ? {type: 'move', point: [...at], ...(dir ? {dir} : {})} : {type: 'hold'};return say(off > MISSION.inM ? 'go' : 'on', off > MISSION.inM ? '目標へ移動中' : '押さえている', off > MISSION.inM ? `あと ${kmOf(off)} km` : '');
+ }
+ if (m.kind === 'ward') {
+  const h = m.to?.group != null ? w.groups.get(m.to.group) : null, F = m.to?.unit != null ? w.units.get(m.to.unit) : h && (fightersOf(w, h).find(u => u.id === h.flag) || fightersOf(w, h)[0]);if (!F || !alive(F) || F.sys !== sys) return end('守る味方がいなくなった');
+  const l = foes.filter(f => len(sub(f.p, F.pos)) < MISSION.wardM), t = l.length ? l.reduce((a, f) => len(sub(f.p, F.pos)) < len(sub(a.p, F.pos)) ? f : a).u : null;
+  if (t && len(sub(c, F.pos)) < MISSION.leashM) { attack(t);return say('on', '寄る敵へ', `${F.name}のそば`); }
+  g.auto = {type: 'escort', target: F.id};return say('on', '護衛中', `${F.name}のそば`);
+ }
+ if (m.kind === 'scout') {
+  const l = foes.filter(f => !known(w, S, f.u, 5)), e = (l.length ? l : foes).reduce((a, f) => !a || len(sub(f.p, c)) < len(sub(a.p, c)) ? f : a, null);
+  g.auto = e ? near < RULES.range * 1.1 ? standOff(foes, c, MISSION.scoutM) : l.length ? {type: 'move', point: add(e.p, scale(norm([c[0] - e.p[0], 0, c[2] - e.p[2]]), RULES.range * 1.15)), search: true} : standOff(foes, c, MISSION.scoutM) : searchOrder(w, S, members[0]);
+  return say(e && !l.length ? 'on' : 'go', e ? l.length ? '見分けに近づく' : '見張っている' : '敵を探している', e ? l.length ? `見分けていない反応 ${l.length}` : `敵まで ${kmOf(near)} km` : '');
+ }
+ if (m.kind === 'wait') { if (!m.put && B && !w.sides[S].allIn) { m.put = true;g.relief = {sys, b: B.t0, st: 'wait', t: w.time, held: true}; } const st = reliefOn(w, g)?.st;return say('on', st === 'wait' ? '予備として待つ' : '敵が近く、応戦中', near < Infinity ? `敵まで ${kmOf(near)} km` : ''); }
+ if (m.kind === 'back') { if (!m.put && B && !w.sides[S].allIn) { m.put = true;if (m.to?.leave) leaveGroup(w, g);else g.relief = {sys, b: B.t0, st: 'out', t: w.time, held: true}; }return say('back', m.to?.leave ? '星系を離れる' : reliefOn(w, g)?.st === 'wait' ? '後方で待つ' : '後方へ', m.why); }
+ say('stuck', '', '地上の目標がありません');
+}
+// Going to its place, a ship well out of the enemy's reach runs with its shields stowed, as a group that withdraws does (runsOff): with them up it makes a fiftieth of that. u.runIn is judged every two seconds, and ends at once under fire.
+// (Not to press in on him: tried so, ships ran through his line at 18 km/s and lay without shields under his guns.)
+function missionRun(w, us, g, members) {
+ const m = missionNow(g), go = m && g.auto?.type === 'move' && !g.auto.search && !reliefOn(w, g), foes = go ? foundFoes(w, g.side, us) : null;
+ for (const u of members) { const run = go && foes.length && !u.underFire && foes.every(f => len(sub(f.p, u.pos)) > MISSION.runM);if (run) u.runIn = w.time;else delete u.runIn; }
+}
+const missionRuns = (w, u) => u.runIn != null && w.time - u.runIn <= RULES.aiTactical + 1 && !u.underFire;
+// The distance a mission has a group fight at, from the best one `d` and the `reach` of most of its guns.
+function missionRange(w, u, d, reach, least) { const g = w.groups.get(u.group), m = g?.missions && leftToItself(w, g) ? missionNow(g) : null;return !m || m.reach === 'best' || m.state === 'wait' ? d : m.reach === 'edge' ? Math.max(d, reach * .9) : Math.max(least, d * MISSION.rush); }
 function groupOrder(w, g) {
  if (!g) return {type: 'hold'};{const back = g.relief ? reliefOrder(w, g) : null;if (back) return back;}const o = g.order.type === 'auto' ? (g.auto || {type: 'hold'}) : g.order;
  // 2026-12-23 a group closing in on an enemy raises its shields first; one left to itself looks round before it heads in (arrivalLook, groupReadying)
@@ -29749,7 +29859,7 @@ function tfRange(w, tf, m, t) {
  let acc = 0, d = r[r.length - 1][0];for (const [x, s] of r) { acc += s; if (acc >= tot / 2) { d = x; break; } }
  // ...and never beyond the reach of most of its guns (the same weighted median of C.fleetReach, less 10%)
  const rr = m.map(u => [C.fleetReach(u.p), unitStrength(u) + 1e-6]).sort((a, b) => a[0] - b[0]);acc = 0;let reach = rr[rr.length - 1][0];for (const [x, s] of rr) { acc += s; if (acc >= tot / 2) { reach = x; break; } }
- d = Math.min(d, Math.max(reach * .9, (m[0].p.len + t.p.len) * .7));
+ d = missionRange(w, m[0], Math.min(d, Math.max(reach * .9, (m[0].p.len + t.p.len) * .7)), reach, (m[0].p.len + t.p.len) * .7);
  tf.rng = {t: t.id, at: w.time, d};return d;
 }
 // Each system has its own joint controller, so groups in transit never drag another system's formation.
@@ -34239,7 +34349,7 @@ function campaignRecord(w) {
 return {CADRE_KINDS, cadreCopy, cadreSig, normalizeCadre, putShipCadre, dropShipCadre, cadreRows, cadreShips, putCadreTg, syncShipCadres, syncCadres, freeCadres, CHALLENGE_FORMAT, CHALLENGE_VERSION, CHALLENGE_MAX, challengeOf, challengeHead, challengeDesigns, challengeIn, guestGround, groundKeysNow, tracMoves, huntTarget, dutyPosts, exampleCraftKeys, setVehicleDuty, rolesOf, DUTY, setCraftDuty, shipConduct, withDoctrine, shipDuty, servesCapital, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, vehicleKeyNow, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, sceneParent, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, CAMPAIGN_STAGE_INFO, CAMPAIGN_OPENING, campaignMap, campaignNew, normalizeCampaign, campaignAdvance, campaignWorld, campaignReported, campaignStand, campaignCharge, campaignBegin, campaignRecord, CAMPAIGN_BUILD, campaignOdds, campaignAssess, campaignBreaks, CAMPAIGN_DOCK, campaignBase, campaignSupplied, campaignOrderBuild, campaignDeliver, CAMPAIGN_PATROL, campaignRoute, campaignUnknown, campaignMeet, campaignHail, campaignAnswer, campaignWatch, CAMPAIGN_REFIT, campaignShips, campaignRefitPrice, campaignSendRefit, campaignJoin, campaignYardDone, campaignYardReturn, campaignRootMark, campaignRootChange, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, STORM_REGIMENT, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
   rocksOf, rockCover, rockSystems, rockClear, rockCollide, rockSteer, craftSteer,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, isGateStation, gateGroups, gateRole, skyShieldInit, skyShieldGround, skyShieldLose, skyShieldTick, skyShieldPasses, skyShieldGate, skyShieldWall, skyShieldHold, skyShieldInfo, skyShieldY, orderGate, mooringFor, mooringTaken, mooringStep, mooringTick, depotStart, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
- DIVIDE, divideFleet, aiGuards, supplyHarass, RELIEF, reliefTick, reliefOn, orderRelief, guards, advise, takeAdvice, forceOf, runWay, withdraw, groupStores, shipSpent, gasShare, jumpShare, rearSafe, supplyFront, guardAt, detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, LANE_WAY, systemLanes, systemLane, lanePoint, lanePath, laneOff, pathEnters, wellWanted, wellAimOf, jumpOffLane, wellStation, wellCastLane, departureWell, departureWellWarning, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
+ MISSION, MISSIONS, MISSION_CUES, missionNow, missionBar, cleanMission, orderMission, cueMission, missionStep, groupLeft, foundFoes, DIVIDE, divideFleet, aiGuards, supplyHarass, RELIEF, reliefTick, reliefOn, orderRelief, guards, advise, takeAdvice, forceOf, runWay, withdraw, groupStores, shipSpent, gasShare, jumpShare, rearSafe, supplyFront, guardAt, detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, LANE_WAY, systemLanes, systemLane, lanePoint, lanePath, laneOff, pathEnters, wellWanted, wellAimOf, jumpOffLane, wellStation, wellCastLane, departureWell, departureWellWarning, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
  orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, registerPlannedCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
  squadFireArc,sceneOf,squadLaserEnergy,squadWeaponEnergy,strafeLand,STRAFE_LAND,strafeGasShare,runAim,craftLaserArcs,ctgFormationInfo,steer,squadPropulsion,craftPowerOf,
  craftFormation, AIR_FIGHT, squadPlaces, launchRail, mouthWay, wayAt, gateDist, defaultAir, troopRoom, defaultGround, makeRegiment, regimentTotals, fleetGroundRows, airTotals, airWingPeople, battleTick, sectorGal, sideBearing, sideStarts,
