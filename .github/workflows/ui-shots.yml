@@ -30,3 +30,4 @@ jobs:
           (python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
           sleep 1
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" GROUP=${{ matrix.group }} node .github/ui-shots/ui-shots.cjs http://127.0.0.1:8765/
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node .github/ui-shots/sheet.cjs
