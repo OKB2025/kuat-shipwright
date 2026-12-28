@@ -17109,7 +17109,7 @@ function voyCraftOptions(opt,first){
  return foldOptions(foldRows(bundled,{first}))+`<optgroup label="標準機種">${all.filter(([,c])=>!c.design).map(opt).join('')}</optgroup>`;
 }
 function voySquadTypeOptions(q){
- return voyCraftOptions(([k,c])=>`<option value="${k}" ${k===R.craftKeyNow(q.craft)?'selected':''}>${esc(c.name)}（${R.ROLE_NAME[c.role]}）</option>`,voy.setup?voyEdFac(voy.setup):null)+voyEmbarkedDesignOptions(q);
+ return voyCraftOptions(([k,c])=>`<option value="${k}" ${c===R.CRAFT[q.craft]?'selected':''}>${esc(c.name)}（${R.ROLE_NAME[c.role]}）</option>`,voy.setup?voyEdFac(voy.setup):null)+voyEmbarkedDesignOptions(q);
 }
 function voyNextSquadNumbers(air){
  const last=air[air.length-1],groupNo=last?.groupNo||1,wingNo=last?.wingNo||1;
