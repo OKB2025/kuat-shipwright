@@ -22,6 +22,7 @@ section('function voyClock(', '\n// ---- tactical map');
 run(`let stage=5,found=2;R.contactStage=()=>stage;R.squadShown=()=>found;R.CRAFT.fixtureBomber={name:'Hyena-class Droid Bomber'};`);
 run('const C=Core;');
 section('const voyStage =', 'const VOY_SW_STATE =');
+section('const voyKnown =', '\n');
 section('function voyWingOrderText(', '\n// ---------- input ----------');
 section('function voyBattleWingListHTML(', 'function voySetWingMission(');
 section('function voyOpsSide(', 'function voyTgOpsCard(');
