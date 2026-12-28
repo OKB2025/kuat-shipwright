@@ -5257,6 +5257,10 @@ function appendGeo(target,g){
  target.n+=g.n;target.ni+=g.ni;
 }
 function meshHatches(ship){
+  // 2026-12-28 drawing the openings asks for the ship's skin at every point of every mouth; hull and structures stay as they are meanwhile, so their text is written once (60 of the 84 s a Compellor took)
+  return C.withHeldTexts(ship,['aviation'],()=>meshHatchesHeld(ship));
+}
+function meshHatchesHeld(ship){
   const out=v3MeshHatches({...ship,hatches:ship.hatches.filter(h=>!h.portal&&!h.skinAsset)});
   for(const h of ship.hatches.filter(h=>h.portal&&!h.skinAsset)){
     const b=C.openingBounds(ship,h);if(!b)continue;
