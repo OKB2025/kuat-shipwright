@@ -6462,6 +6462,7 @@ function bindShelf(){
 // A structure whose editor the shelf shows is taken hold of where it is touched: a face, an edge or a corner. What was touched lights up and is pulled by the finger itself, by its arrow, by the slider or by a
 // number. The changes are Core's operations on closed shapes; a drag shows the shaded result as it goes and stops where the shape would break. The main hull keeps its sections: there a section is taken hold of.
 const shp={id:null,kind:null,ids:[],faces:[],tool:{face:'ext',edge:'move',vert:'move',sec:'w'},only:null,multi:false,sym:null,snap:true,axis:1,turn:2,val:{inset:0,bev:0,cut:50},drag:null,slide:false,at:0,cache:null,mouse:null};
+const SHP_ROUND={face:[['puff','push','膨らます'],['ext','inset','押し出す'],['scale','size','大きさ'],['move','move','動かす'],['turn','turn','傾ける']],edge:[['move','move','動かす'],['sharp','bevel','角を残す'],['cut','cut','切り分け'],['scale','size','大きさ'],['del','del','消す']]},shpIsRound=p=>p?.form==='mesh'&&!!p.round,shpTools=(k=shp.kind)=>shpIsRound(shpPart())&&SHP_ROUND[k]||SHP_TOOLS[k];
 const SHP_KIND={face:'面',edge:'辺',vert:'角'},SHP_TOOLS={face:[['ext','push','押し引き'],['inset','inset','内側に枠'],['move','move','動かす'],['scale','size','大きさ'],['turn','turn','傾ける']],edge:[['move','move','動かす'],['bev','bevel','面取り'],['cut','cut','切り分け'],['scale','size','大きさ'],['del','del','消す']],vert:[['move','move','動かす'],['del','del','消す']],sec:[['w','size','幅'],['h','push','厚さ'],['y','move','上下'],['x','cut','前後']]};
 Object.assign(DS_ICON,{shape:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><circle cx="12" cy="3" r="1.6"/><circle cx="20" cy="7.5" r="1.6"/><circle cx="4" cy="7.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/>',push:'<path d="M5 20h14M5 15h14M12 15V4M8 8l4-4 4 4"/>',inset:'<path d="M3 3h18v18H3zM8 8h8v8H8z"/>',bevel:'<path d="M3 21V10l7-7h11"/><path d="M3 10L10 3"/>',cut:'<path d="M3 5h18v14H3z"/><path d="M12 2v20" stroke-dasharray="3 3"/>'});
 // How a part is shaped by hand: 'mesh', 'sec' (a hull by its sections), 'no' (a structure whose shape is made another way) or null.
@@ -6472,12 +6473,15 @@ function shpWay(p){
 function shpPart(){const q=dsItem();return q&&q.list==='parts'&&(selN()<=1||selSingle())&&['mesh','sec'].includes(shpWay(q.it))?q.it:null;}
 // The part as a mesh, in metres in its own frame. A box or a wedge is read as one here; it becomes one when its first change is made.
 function shpModel(p=shpPart()){
- if(!p||shpWay(p)!=='mesh')return null;const sig=JSON.stringify(publicCopy({...p,mesh:0,placement:0})),c=shp.cache;if(c&&c.p===p&&c.src===p.mesh&&c.sig===sig)return c.m;
- const mesh=p.form==='mesh'?p.mesh:C.structToMesh(p);if(!mesh)return null;const m=shpRead({k:p.k,id:p.id,form:'mesh',mesh,s:p.s.slice(),c:p.c.slice(),yaw:p.yaw,pitch:p.pitch,roll:p.roll,surfaceNormal:p.surfaceNormal});shp.cache={p,src:p.mesh,sig,m};return m;
+ if(!p||shpWay(p)!=='mesh')return null;const sig=JSON.stringify(publicCopy({...p,mesh:0,round:0,placement:0})),c=shp.cache;if(c&&c.p===p&&c.src===p.mesh&&c.sig===sig)return c.m;
+ if(p.round&&(p.form!=='mesh'||!C.cleanRound(p.round,p.mesh)))delete p.round;/* changed elsewhere, corner by corner: a plain shape now */const mesh=p.form==='mesh'?p.round||p.mesh:C.structToMesh(p);if(!mesh)return null;const m=shpRead({k:p.k,id:p.id,form:'mesh',mesh,s:p.s.slice(),c:p.c.slice(),yaw:p.yaw,pitch:p.pitch,roll:p.roll,surfaceNormal:p.surfaceNormal,round:!!p.round});shp.cache={p,src:p.mesh,sig,m};return m;
 }
 function shpRead(q){
- const V=C.meshMetres(q),f=q.mesh.f,N=f.map(t=>shpNormal(V,t)),E=new Map();f.forEach((t,fi)=>t.forEach((a,i)=>{const b=t[(i+1)%t.length],k=a<b?a+'_'+b:b+'_'+a,e=E.get(k);if(e)e.f.push(fi);else E.set(k,{a,b,f:[fi]});}));return {q,V,f,N,E:[...E.values()]};
+ const V=C.meshMetres(q),f=q.mesh.f,N=f.map(t=>shpNormal(V,t)),E=new Map();f.forEach((t,fi)=>t.forEach((a,i)=>{const b=t[(i+1)%t.length],k=a<b?a+'_'+b:b+'_'+a,e=E.get(k);if(e)e.f.push(fi);else E.set(k,{a,b,f:[fi]});}));const m={q,V,f,N,E:[...E.values()]};if(q.round)shpSmooth(m);return m;
 }
+// A rounded part is touched where its surface is, not at the corners of the cage it is made from: S has the surface's own corners, the cage face each small face belongs to and the line each cage edge runs along.
+function shpSmooth(m){const t={},c=m.q.mesh,r=C.meshRounded(c,C.roundLevels(c),c.sharp||[],t),sc=[m.q.s[0],m.q.s[2],m.q.s[1]],V=r.v.map(q=>q.map((x,k)=>x*sc[k]));m.S={V,f:r.f,from:t.from,lines:t.lines,N:r.f.map(x=>shpNormal(V,x))};m.N=m.f.map((x,i)=>{const n=[0,0,0];m.S.from.forEach((j,k)=>{if(j===i)for(let a=0;a<3;a++)n[a]+=m.S.N[k][a];});return C.norm(n);});m.C=m.V;m.V=m.V.map((_,i)=>V[i]);}
+const shpLine=(m,e)=>m.S?m.S.lines.get(e.a<e.b?e.a+'_'+e.b:e.b+'_'+e.a).map(i=>m.S.V[i]):[m.V[e.a],m.V[e.b]];
 function shpNormal(V,t){let n=[0,0,0];const o=V[t[0]];for(let i=1;i+1<t.length;i++)n=C.add(n,C.cross(C.sub(V[t[i]],o),C.sub(V[t[i+1]],o)));const l=C.len(n);return l>0?C.mul(n,1/l):[0,0,0];}
 const shpWorld=(m,l)=>C.worldStruct(m.q,l);
 function shpTurnOut(p,n){const f=C.structFrame(p);return C.norm(C.add(C.add(C.mul(f.fw,n[0]),C.mul(f.up,n[1])),C.mul(f.rt,n[2])));}
@@ -6496,7 +6500,7 @@ function shpCheck(){
 }
 function shpSet(kind,list=[]){// list: face numbers, pairs of corners, or corners
  shpSettle();const p=shpPart();if(!p)return;const m=shpModel(p);if(shp.id!==p.id)shp.sym=null;shp.id=p.id;shp.kind=kind;shp.faces=kind==='face'?list.slice():[];shp.edges=kind==='edge'?list.map(e=>e.slice()):[];shp.sig=shp.faces.map(i=>m.f[i].join());
- shp.ids=kind==='face'?[...new Set(list.flatMap(i=>m.f[i]))]:kind==='edge'?[...new Set(list.flat())]:kind==='vert'?list.slice():[];const t=SHP_TOOLS[kind];if(t&&!t.some(x=>x[0]===shp.tool[kind]))shp.tool[kind]=t[0][0];
+ shp.ids=kind==='face'?[...new Set(list.flatMap(i=>m.f[i]))]:kind==='edge'?[...new Set(list.flat())]:kind==='vert'?list.slice():[];const t=shpTools(kind);if(t&&!t.some(x=>x[0]===shp.tool[kind]))shp.tool[kind]=t[0][0];
  if(list.length>1&&['inset','bev','cut','del'].includes(shpTool()))shp.tool[kind]='move';shp.err='';
 }
 // ---- what lies under a finger ----
@@ -6506,15 +6510,16 @@ function shpInside(P,n,x){const a=n.map(Math.abs),k=a.indexOf(Math.max(...a)),u=
 const shpNear=(p,a,b)=>{const d=[b[0]-a[0],b[1]-a[1]],l=d[0]*d[0]+d[1]*d[1]||1,t=C.clamp(((p[0]-a[0])*d[0]+(p[1]-a[1])*d[1])/l,0,1);return {d:Math.hypot(p[0]-a[0]-d[0]*t,p[1]-a[1]-d[1]*t),t};};
 function shpFind(px,py,only=shp.only){
  const p=shpPart(),m=shpModel(p);if(!m||!view)return null;const r=view.ray(px,py);if(!r)return null;const o=C.localStruct(p,r.o),d=shpTurnIn(p,r.d);let hit=null;
- for(let i=0;i<m.f.length;i++){const n=m.N[i],k=C.dot(n,d);if(!(k<-1e-9))continue;const P=m.f[i].map(j=>m.V[j]),t=C.dot(n,C.sub(P[0],o))/k;if(t<=0||hit&&t>=hit.t)continue;if(shpInside(P,n,C.add(o,C.mul(d,t))))hit={i,t};}
+ const X=m.S||m;for(let i=0;i<X.f.length;i++){const n=X.N[i],k=C.dot(n,d);if(!(k<-1e-9))continue;const P=X.f[i].map(j=>X.V[j]),t=C.dot(n,C.sub(P[0],o))/k;if(t<=0||hit&&t>=hit.t)continue;if(shpInside(P,n,C.add(o,C.mul(d,t))))hit={i,t,n,at:C.add(o,C.mul(d,t))};}
+ if(hit&&m.S)hit.i=m.S.from[hit.i];
  const other=pick(px,py,{parts:true,fits:true,plates:true});if(other&&Number.isFinite(other.t)&&(other.fit||other.part?.id!==p.id)&&(!hit||other.t<hit.t*.9995||st.view==='xray'&&!shp.kind))return null;/* something else stands in front; looking through the ship, what is inside is meant until 「形」 is on */
  const S=m.V.map(()=>null),at=i=>S[i]||(S[i]=view.project(shpWorld(m,m.V[i]))),sight=shpSight(),coarse=window.matchMedia?.('(pointer: coarse)').matches;let reach=coarse?20:11;
  if(hit){const P=m.f[hit.i].map(at),b=[0,1].map(k=>Math.max(...P.map(q=>q[k]))-Math.min(...P.map(q=>q[k])));reach=only?reach*1.6:Math.min(reach,Math.max(5,Math.min(...b)*.27));}
  // the middle of a small face stays the face's: a corner or an edge is meant when the finger is nearer to it than to the middle
- const mid=hit&&!only?m.f[hit.i].map(at).reduce((a,q,i,l)=>[a[0]+q[0]/l.length,a[1]+q[1]/l.length],[0,0]):null,nearer=d=>!mid||d<Math.hypot(mid[0]-px,mid[1]-py)*.9;
+ const mid=!hit||only?null:m.S?view.project(shpWorld(m,m.S.V[m.V.length+hit.i])):m.f[hit.i].map(at).reduce((a,q,i,l)=>[a[0]+q[0]/l.length,a[1]+q[1]/l.length],[0,0]),nearer=d=>!mid||d<Math.hypot(mid[0]-px,mid[1]-py)*.9;
  const seen=new Map(),front=fi=>{if(!seen.has(fi))seen.set(fi,shpFaces(shpTurnOut(p,m.N[fi]),shpWorld(m,m.V[m.f[fi][0]]),sight));return seen.get(fi);},edges=m.E.filter(e=>hit?e.f.includes(hit.i):e.f.some(front));let best=null;
- if(!only||only==='vert')for(const i of new Set(edges.flatMap(e=>[e.a,e.b]))){const s=at(i),k=Math.hypot(s[0]-px,s[1]-py),short=only?Infinity:Math.min(...edges.filter(e=>e.a===i||e.b===i).map(e=>{const o=at(e.a===i?e.b:e.a);return Math.hypot(o[0]-s[0],o[1]-s[1]);}));/* the middle of a short edge stays the edge's */if(s[2]<1&&k<Math.min(reach,Math.max(6,short*.33))&&nearer(k)&&(!best||k<best.d))best={kind:'vert',ref:i,d:k};}
- if(!best&&(!only||only==='edge'))for(const e of edges){const s=shpNear([px,py],at(e.a),at(e.b));if(at(e.a)[2]<1&&at(e.b)[2]<1&&s.d<reach*.85&&nearer(s.d)&&(!best||s.d<best.d))best={kind:'edge',ref:[e.a,e.b],d:s.d};}
+ if(!only||only==='vert')for(const i of new Set(edges.flatMap(e=>[e.a,e.b]))){const s=at(i),k=Math.hypot(s[0]-px,s[1]-py),short=only?Infinity:Math.min(...edges.filter(e=>e.a===i||e.b===i).map(e=>{const o=at(e.a===i?e.b:e.a);return Math.hypot(o[0]-s[0],o[1]-s[1]);}));/* the middle of a short edge stays the edge's */if(s[2]<1&&k<Math.min(m.S?reach*.65:reach,Math.max(6,short*.33))&&nearer(k)&&(!best||k<best.d))best={kind:'vert',ref:i,d:k};}
+ if(!best&&(!only||only==='edge'))for(const e of edges){const l=m.S?shpLine(m,e).map(q=>view.project(shpWorld(m,q))):[at(e.a),at(e.b)],s=l.slice(1).map((q,i)=>shpNear([px,py],l[i],q)).sort((a,b)=>a.d-b.d)[0];if(at(e.a)[2]<1&&at(e.b)[2]<1&&s.d<reach*.85&&nearer(s.d)&&(!best||s.d<best.d))best={kind:'edge',ref:[e.a,e.b],d:s.d};}
  return best||(hit&&(!only||only==='face')?{kind:'face',ref:hit.i,d:0}:hit?{kind:null}:null);
 }
 function shpTap(px,py,add=false){
@@ -6533,14 +6538,23 @@ const shpFaceAt=(m,ids)=>m.f.findIndex(t=>t.length===ids.length&&ids.every(i=>t.
 const shpFlip=P=>P.map(q=>[q[0],q[1],-q[2]]);
 // tool, v -> {q: the part with its new mesh, sel: [kind, list], moved: [{P: a face as it was, d}]} or {error}
 function shpMake(tool,v,m=shpModel(),live=false){
- const p=m.q,sym=shpSym(p),bad=error=>({error}),out=(mesh,sel,moved=[])=>({q:{...p,mesh},sel,moved}),rough=live&&m.f.length>700;
- const place=fn=>{const at=new Map(shp.ids.map(i=>[i,fn(m.V[i])]));if([...at].every(([i,q])=>C.len(C.sub(q,m.V[i]))<1e-9))return {same:true};const r=C.meshPlaceVertices(p,at,{mirror:sym,live:rough});return r.error?bad(r.error):out(r.mesh,[shp.kind,shp.kind==='face'?shp.faces:shp.kind==='edge'?shp.edges:shp.ids],shpTouched(m,r.mesh));};
+ const smooth=!!m.S,seen=m;if(smooth)m={...m,V:m.C};/* the cage is what is worked on; what the finger measures is the surface */
+ const p={...m.q,round:false},sym=shpSym(p),bad=error=>({error}),out=(mesh,sel,moved=[])=>({q:{...p,round:smooth,mesh:smooth?{v:mesh.v,f:mesh.f,sharp:shpSharp(m.q.mesh,mesh)}:mesh},sel,moved}),rough=live&&m.f.length>700,land=o=>({...o,moved:shpLand(seen,o.q)});
+ if(tool==='round')return smooth?land({q:{...p,mesh:C.roundOff(m.q.mesh)},sel:['all',[]]}):m.f.reduce((n,t)=>n+t.length,0)>512?bad('面が多い形は、これ以上丸められません'):land({q:{...p,round:true,mesh:C.roundFull(p.mesh)},sel:['all',[]]});
+ if(tool==='sharp'){const l=m.q.mesh.sharp||[],on=e=>l.some(x=>x.includes(e[0])&&x.includes(e[1])),all=shp.edges.every(on),pick=shp.edges.flatMap(e=>{const o=sym?C.meshMirrorVerts(p.mesh,e):null;return o?[e,o]:[e];}),rest=l.filter(x=>!pick.some(e=>x.includes(e[0])&&x.includes(e[1])));return {q:{...p,round:true,mesh:{v:p.mesh.v,f:p.mesh.f,sharp:all?rest:[...rest,...pick]}},sel:['edge',shp.edges],moved:[]};}
+ if(smooth&&v){// the surface gives way less than its cage: the cage goes further, so that the surface keeps up with the finger
+  const ids=[...new Set(shp.ids)],n=tool==='move'?shpTurnIn(p,[0,1,2].map(k=>+(k===shp.axis))):tool==='puff'?C.norm(shp.faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])):null;
+  if(n){const g=shpGive(m,ids,()=>n,n);v/=g;}else if(tool==='scale'){const c=shpMid(ids.map(i=>m.V[i])),s=shpMid(ids.map(i=>seen.V[i])),rc=ids.reduce((a,i)=>a+C.len(C.sub(m.V[i],c)),0),rs=ids.reduce((a,i)=>a+C.len(C.sub(seen.V[i],s)),0),g=shpGive(m,ids,q=>C.norm(C.sub(q,c)),null,c);v=Math.max(.02,1+(v-1)*rs/Math.max(1e-9,rc*g));}
+ }
+ const place=fn=>{const at=new Map(shp.ids.map(i=>[i,fn(m.V[i])]));if([...at].every(([i,q])=>C.len(C.sub(q,m.V[i]))<1e-9))return {same:true};const r=C.meshPlaceVertices(p,at,{mirror:sym,live:rough});return r.error?bad(r.error):out(r.mesh,[shp.kind,shp.kind==='face'?shp.faces:shp.kind==='edge'?shp.edges:shp.ids],shpTouched(m,smooth?{...r.mesh,sharp:m.q.mesh.sharp}:r.mesh));};
  const faceMoved=(ids,d)=>ids.flatMap(i=>{const P=m.f[i].map(j=>m.V[j]),a=[{P,n:m.N[i],d}];if(sym&&P.some(q=>Math.abs(q[2])>1e-6))a.push({P:shpFlip(P),n:[m.N[i][0],m.N[i][1],-m.N[i][2]],d:[d[0],d[1],-d[2]]});return a;});
  if(tool==='move'){const d=shpTurnIn(p,[0,1,2].map(k=>k===shp.axis?v:0));return v?place(q=>C.add(q,d)):{same:true};}
+ if(tool==='puff'){const d=C.mul(C.norm(shp.faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])),v);return v?place(q=>C.add(q,d)):{same:true};}
  const mid=shpMid(shp.ids.map(i=>m.V[i]));
  if(tool==='scale')return v>0&&v!==1?place(q=>C.add(mid,C.mul(C.sub(q,mid),v))):v===1?{same:true}:bad('大きさは0より大きくしてください');
  if(tool==='turn'){const R=xfRot(shp.turn,v),own=p;return v?place(q=>C.add(mid,shpTurnIn(own,R(shpTurnOut3(own,C.sub(q,mid)))))):{same:true};}
- if(tool==='del'){const gone=(q,ids)=>shp.kind==='edge'?C.meshRemoveEdge(q,...ids):C.meshCollapseVertex(q,ids[0]),W=(shp.kind==='edge'?shp.edges[0]:shp.ids).map(i=>m.V[i]);let r=gone(p.mesh,shp.kind==='edge'?shp.edges[0]:shp.ids);if(r.error)return bad(r.error);if(sym&&W.some(q=>Math.abs(q[2])>1e-6)){const n=shpRead({...p,mesh:r.mesh}),ids=shpSame(n,shpFlip(W));/* the other side too; none when it is the same edge */if(ids.every(i=>i>=0)&&(shp.kind!=='edge'||n.E.some(e=>ids.includes(e.a)&&ids.includes(e.b)))){r=gone(r.mesh,ids);if(r.error)return bad(r.error);}}return out(r.mesh,['all',[]]);}
+ if(tool==='del'&&smooth&&shp.kind==='edge'){const ring=shpLoop(m,shp.edges[0]);let r=C.roundDrop(m.q.mesh,ring);if(r.error)return bad(r.error);if(sym){const W=ring.map(e=>shpFlip(e.map(i=>m.V[i])));if(W.some(e=>e.some(q=>Math.abs(q[2])>1e-6))){const n=shpRead({...p,mesh:r.mesh}),other=W.map(e=>shpSame(n,e));/* the ring on the other side too; none when it is the same one */if(other.every(e=>e.every(i=>i>=0))){r=C.roundDrop(r.mesh,other);if(r.error)return bad(r.error);}}}return land({q:{...p,round:true,mesh:C.roundHold(p,r.mesh,m.q.mesh,live)},sel:['all',[]]});}
+ if(tool==='del'){const gone=(q,ids)=>shp.kind==='edge'?C.meshRemoveEdge(q,...ids):C.meshCollapseVertex(q,ids[0]),W=(shp.kind==='edge'?shp.edges[0]:shp.ids).map(i=>m.V[i]);let r=gone(p.mesh,shp.kind==='edge'?shp.edges[0]:shp.ids);if(r.error)return bad(r.error);if(sym&&W.some(q=>Math.abs(q[2])>1e-6)){const n=shpRead({...p,mesh:r.mesh}),ids=shpSame(n,shpFlip(W));/* the other side too; none when it is the same edge */if(ids.every(i=>i>=0)&&(shp.kind!=='edge'||n.E.some(e=>ids.includes(e.a)&&ids.includes(e.b)))){r=gone(r.mesh,ids);if(r.error)return bad(r.error);}}const o=out(r.mesh,['all',[]]);return smooth?land(o):o;}
  const fi=shp.faces[0];
  if(tool==='ext'){if(!v)return {same:true};const n=shp.faces.length>1?C.norm(shp.faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])):m.N[fi],d=C.mul(n,v),t=new Set(shp.ids);
   // as in the drawing programs: a face whose sides stand upright on it is moved and they grow with it; any other face is pulled out of the shape, with new sides
@@ -6550,25 +6564,35 @@ function shpMake(tool,v,m=shpModel(),live=false){
   if(tool==='bev')return C.meshBevelEdge(m.q,...ids,at);const f=shpFaceAt(m,ids);if(f<0)return bad('面がありません');if(tool==='inset')return C.meshInsetFace(m.q,f,at);const r=C.meshExtrudeFace(m.q,f,at);return r.error?r:{mesh:r.mesh,face:m.f.length-1};};
  if(tool==='cut'){const x=C.add(P[0],C.mul(C.sub(P[1],P[0]),v)),r=C.meshLoopCut(p,...shp.edges[0],v);if(r.error)return bad(r.error);let m2=shpRead({...p,mesh:r.mesh}),done=r.mesh;const y=[x[0],x[1],-x[2]],loop=r.verts.map(i=>m2.V[i]);
   if(sym&&Math.abs(x[2])>1e-6&&!loop.some(q=>C.len(C.sub(q,y))<1e-5)){const e=m2.E.find(e=>{const a=m2.V[e.a],b=m2.V[e.b],l=C.len(C.sub(b,a)),t=C.dot(C.sub(y,a),C.sub(b,a))/(l*l);return t>1e-4&&t<1-1e-4&&C.len(C.sub(C.add(a,C.mul(C.sub(b,a),t)),y))<1e-4*Math.max(1,l);});if(e){const a=m2.V[e.a],b=m2.V[e.b],s=C.meshLoopCut(m2.q,e.a,e.b,C.dot(C.sub(y,a),C.sub(b,a))/C.dot(C.sub(b,a),C.sub(b,a)));if(!s.error){done=s.mesh;m2=shpRead({...p,mesh:done});}}}
-  const at=shpSame(m2,loop),ring=m2.E.filter(e=>at.includes(e.a)&&at.includes(e.b)).map(e=>[e.a,e.b]);return out(done,ring.length?['edge',ring]:['all',[]]);}
+  const at=shpSame(m2,loop),ring=m2.E.filter(e=>at.includes(e.a)&&at.includes(e.b)).map(e=>[e.a,e.b]);const o=out(done,ring.length?['edge',ring]:['all',[]]);
+  if(smooth){if(o.q.mesh.v.length>C.ROUND_CAGE)return bad('面が多い形は、これ以上切り分けられません');o.q.mesh=C.roundHold(p,o.q.mesh,m.q.mesh,live);return land(o);}// the round shape stays as it was; only something to take hold of is added
+  return o;}
  let r=one(m,P);if(r.error)return bad(r.error);let m2=shpRead({...p,mesh:r.mesh}),F=m2.f[r.face].map(i=>m2.V[i]);if(twice){r=one(m2,Q);if(r.error)return bad(r.error);m2=shpRead({...p,mesh:r.mesh});}
- const f=shpFaceAt(m2,shpSame(m2,F));return out(r.mesh,f<0?['all',[]]:['face',[f]],tool==='ext'?faceMoved([fi],C.mul(m.N[fi],v)):[]);
+ const f=shpFaceAt(m2,shpSame(m2,F)),o=out(r.mesh,f<0?['all',[]]:['face',[f]],tool==='ext'&&!smooth?faceMoved([fi],C.mul(m.N[fi],v)):[]);return smooth?land(o):o;
 }
 const shpTurnOut3=(p,v)=>{const f=C.structFrame(p);return C.add(C.add(C.mul(f.fw,v[0]),C.mul(f.up,v[1])),C.mul(f.rt,v[2]));};
 // ---- the change in the design ----
 function shpPeers(p){const out=[],find=id=>id==null?null:ship.parts.find(q=>q.id===id);for(const q of [st.mirror?find(p.tw):null,st.vmirror?find(p.vt):null,st.mirror&&st.vmirror?find(find(p.vt)?.tw):null])if(q&&q!==p&&q.k===p.k&&!out.includes(q))out.push(q);return out;}
-function shpWrite(p,mesh,bind){
- const peers=shpPeers(p);for(const q of [p,...peers])if(q.form!=='mesh'){const m=q===p?mesh:C.structToMesh(q);if(bind)C.convertStructToMesh(ship,q);else{q.mesh=m;q.form='mesh';for(const k of SHP_FORMS)delete q[k];}}
- const center=p.c.slice(),mine=new Set(peers.map(q=>q.id)),links=veSymmetryPeers(p).filter(x=>mine.has(x.id));p.mesh=mesh;C.refitStructMesh(p);for(const x of links)veFollow(p,ship.parts.find(q=>q.id===x.id),x,center);return [p,...peers];
+function shpWrite(p,mesh,bind,round=false){
+ const peers=shpPeers(p);for(const q of [p,...peers])if(q.form!=='mesh'){const m=q===p&&!round?mesh:C.structToMesh(q);if(bind)C.convertStructToMesh(ship,q);else{q.mesh=m;q.form='mesh';for(const k of SHP_FORMS)delete q[k];}}
+ const center=p.c.slice(),mine=new Set(peers.map(q=>q.id)),links=veSymmetryPeers(p).filter(x=>mine.has(x.id));if(round)C.setRound(p,mesh);else{p.mesh=mesh;delete p.round;C.refitStructMesh(p);}for(const x of links){const q=ship.parts.find(q=>q.id===x.id);veFollow(p,q,x,center);if(p.round){q.round=x.z!==x.y?C.mirrorRound(p.round):JSON.parse(JSON.stringify(p.round));q.mesh=C.roundMesh(q.round);}else delete q.round;}return [p,...peers];
 }
 const SHP_FORMS=['taper','angles','outline','loft','deckSlope','ridge','corner','aftWidth','foreWidth','offsetX','offsetZ','arcInner','arcStart','arcSweep','shellCurve','shellThick','shellFlip','skinAsset'];
 // What stands on a face that is moved goes with it, and what stands on that.
 // The faces that a move of corners changes, with where a place on each of them goes: all along with a face that moves as a whole; on one that is bent, turned or made larger a place that is still on it stays,
 // and any other goes with the corners around it.
 function shpTouched(m,mesh){
- const V=C.meshMetres({...m.q,mesh}),out=[];m.f.forEach((t,i)=>{const P=t.map(j=>m.V[j]),Q=t.map(j=>V[j]),D=P.map((q,k)=>C.sub(Q[k],q));if(D.every(d=>C.len(d)<1e-9))return;const n2=shpNormal(V,t),n=m.N[i],size=Math.max(...Q.map(q=>C.len(C.sub(q,Q[0]))));
+ let V=C.meshMetres({...m.q,mesh});const out=[];if(m.S){const sc=C.meshMetres({...m.q,mesh:{v:[[1,1,1]],f:[]}})[0],r=C.meshRounded(mesh,C.roundLevels(mesh),mesh.sharp||[]);if(r.v.length!==m.S.V.length)return out;V=r.v.map(q=>q.map((x,k)=>x*sc[k]));m={f:m.S.f,V:m.S.V,N:m.S.N};}m.f.forEach((t,i)=>{const P=t.map(j=>m.V[j]),Q=t.map(j=>V[j]),D=P.map((q,k)=>C.sub(Q[k],q));if(D.every(d=>C.len(d)<1e-9))return;const n2=shpNormal(V,t),n=m.N[i],size=Math.max(...Q.map(q=>C.len(C.sub(q,Q[0]))));
   if(D.every(d=>C.len(C.sub(d,D[0]))<1e-7)){out.push({P,n,d:D[0]});return;}
   out.push({P,n,n2,to:l=>{if(Math.abs(C.dot(C.sub(l,Q[0]),n2))<Math.max(.05,size*.004)&&shpInside(Q,n2,l))return null;let best=null;for(let k=1;k+1<P.length;k++){const a=P[0],u=C.sub(P[k],a),v=C.sub(P[k+1],a),w=C.sub(l,a),z=C.cross(u,v),q=C.dot(z,z);if(q<1e-12)continue;const g=C.dot(C.cross(w,v),z)/q,h=C.dot(C.cross(u,w),z)/q,f=1-g-h,off=Math.max(0,-g,-h,-f);if(!best||off<best.off)best={off,d:C.add(C.add(C.mul(D[0],f),C.mul(D[k],g)),C.mul(D[k+1],h))};}return best&&best.d;}});});return out;
+}
+// A round shape made another way (rounded, cut, a face drawn out): what stands on it goes straight up or down onto the new surface, and where that misses, to the nearest place on it.
+function shpLand(m,q){
+ const sc=C.meshMetres({...m.q,mesh:{v:[[1,1,1]],f:[]}})[0],was=m.S||m,r=q.round?C.meshRounded(q.mesh,C.roundLevels(q.mesh),q.mesh.sharp||[]):q.mesh,V=r.v.map(a=>a.map((x,k)=>x*sc[k])),N=r.f.map(t=>shpNormal(V,t)),got=new Map();
+ const find=(l,n)=>{const key=l.join();if(got.has(key))return got.get(key);let up=null,by=null;r.f.forEach((t,i)=>{const k=C.dot(N[i],n);for(let j=1;j+1<t.length;j++){const a=V[t[0]],u=C.sub(V[t[j]],a),v=C.sub(V[t[j+1]],a),w=C.sub(l,a),z=C.cross(u,v),q=C.dot(z,z);if(q<1e-12)continue;
+   if(k>.2){const h=C.dot(C.sub(a,l),z)/C.dot(n,z),x=C.add(w,C.mul(n,h)),g=C.dot(C.cross(x,v),z)/q,f=C.dot(C.cross(u,x),z)/q;if(g>-1e-6&&f>-1e-6&&g+f<1+1e-6&&(!up||Math.abs(h)<Math.abs(up.h)))up={h,d:C.mul(n,h),n:N[i]};}
+   if(k>-.2){let g=C.clamp(C.dot(C.cross(w,v),z)/q,0,1),f=C.clamp(C.dot(C.cross(u,w),z)/q,0,1);const e=g+f;if(e>1){g/=e;f/=e;}const d=C.sub(C.add(C.mul(u,g),C.mul(v,f)),w),h=C.len(d);if(!by||h<by.h)by={h,d,n:N[i]};}}});const out=up&&(!by||Math.abs(up.h)<by.h*4+1e-6)?up:by;got.set(key,out);return out;};
+ return was.f.map((t,i)=>({P:t.map(j=>was.V[j]),n:was.N[i],to:l=>find(l,was.N[i])?.d,turn:l=>find(l,was.N[i])?.n}));
 }
 // The turn that brings one direction onto another.
 function shpAim(a,b){const c=C.dot(a,b),x=C.cross(a,b);if(c>.999999||c<-.9999)return null;return v=>C.add(C.add(C.mul(v,c),C.cross(x,v)),C.mul(x,C.dot(x,v)/(1+c)));}
@@ -6577,16 +6601,24 @@ function shpRiders(p,moved){
  const rows=[],peers=shpPeers(p),seen=new Set([p.id,...peers.map(q=>q.id)]),fits=new Set(),units=[];if(!moved.length)return {rows,moved:new Set()};
  const body=(q,d)=>{if(seen.has(q.id))return;seen.add(q.id);const fol=xfFollowers('parts',q).filter(f=>!seen.has(f.it.id));fol.forEach(f=>seen.add(f.it.id));units.push({d,drivers:[{list:'parts',it:q,fol}]});for(const x of ship.parts)if(x.placement?.parentStructureId===q.id)body(x,d);for(const f of ship.fits)if(f.host===q.id)gun(f,d);},gun=(f,d,R=null)=>{if(fits.has(f.id))return;fits.add(f.id);const fol=xfFollowers('fits',f).filter(x=>!fits.has(x.it.id));fol.forEach(x=>fits.add(x.it.id));units.push({d,R,drivers:[{list:'fits',it:f,fol}]});};
  const flips=new Map([[p,false]]);for(const x of xfFollowers('parts',p))if(peers.includes(x.it))flips.set(x.it,x.z!==x.y);
- for(const [host,flip] of flips){const F=v=>flip?[v[0],v[1],-v[2]]:v;for(const w of moved){const P=w.P,size=Math.max(...P.map(q=>C.len(C.sub(q,P[0])))),way=at=>{if(!at)return null;const l=F(C.localStruct(host,at));if(!(Math.abs(C.dot(C.sub(l,P[0]),w.n))<Math.max(.05,size*.004)&&shpInside(P,w.n,l)))return null;const d=w.to?w.to(l):w.d;return d&&shpTurnOut3(host,F(d));};
-  for(const q of ship.parts)if(q.placement?.parentStructureId===host.id&&!seen.has(q.id)){const up=C.structFrame(q).up,s=q.s?q.s[2]/2:(q.d||0)/2;for(const a of [q.placement.anchor,C.sub(q.c,C.mul(up,s)),C.add(q.c,C.mul(up,s))]){const d=Array.isArray(a)&&a.length===3?way(a):null;if(d){body(q,d);break;}}}
-  const R=w.n2?shpAim(shpTurnOut(host,F(w.n)),shpTurnOut(host,F(w.n2))):null;for(const f of ship.fits)if(f.host===host.id&&!fits.has(f.id)){const d=way(f.p);if(d)gun(f,d,R);}}}
+ for(const [host,flip] of flips){const F=v=>flip?[v[0],v[1],-v[2]]:v,at=q=>Array.isArray(q)&&q.length===3?F(C.localStruct(host,q)):null,
+  own=ship.parts.filter(q=>q.placement?.parentStructureId===host.id).map(q=>{const up=C.structFrame(q).up,s=q.s?q.s[2]/2:(q.d||0)/2;return {q,l:[q.placement.anchor,C.sub(q.c,C.mul(up,s)),C.add(q.c,C.mul(up,s))].map(at).filter(Boolean)};}),guns=ship.fits.filter(f=>f.host===host.id).map(f=>({f,l:at(f.p)}));if(!own.length&&!guns.length)continue;
+  for(const w of moved){const P=w.P,near=Math.max(.05,Math.max(...P.map(q=>C.len(C.sub(q,P[0]))))*.004),way=l=>{if(!l||!(Math.abs(C.dot(C.sub(l,P[0]),w.n))<near&&shpInside(P,w.n,l)))return null;const d=w.to?w.to(l):w.d;return d&&shpTurnOut3(host,F(d));};
+   for(const {q,l} of own)if(!seen.has(q.id))for(const x of l){const d=way(x);if(d){body(q,d);break;}}
+   let R;for(const {f,l} of guns)if(!fits.has(f.id)){const d=way(l);if(d){if(w.turn){const n=w.turn(l);gun(f,d,n?shpAim(shpTurnOut(host,F(w.n)),shpTurnOut(host,F(n))):null);continue;}if(R===undefined)R=w.n2?shpAim(shpTurnOut(host,F(w.n)),shpTurnOut(host,F(w.n2))):null;gun(f,d,R);}}}}
  const got=xfRows(units.flatMap(u=>u.drivers),units,u=>({pt:q=>C.add(q,u.d),R:u.R||null}));return got;
 }
-const SHP_LABEL={ext:'面を押し引き',inset:'面の内側に枠',bev:'辺の面取り',cut:'切り分け',move:'形を動かす',scale:'形の大きさ',turn:'面を傾ける',del:'辺や角を消す'};
+// How far the surface at these corners goes when the cage's corners go one metre.
+function shpGive(m,ids,dir,n,mid){const sc=[m.q.s[0],m.q.s[2],m.q.s[1]],c=m.q.mesh,at=new Set(ids),L=C.roundLevels(c),v=c.v.map((q,i)=>at.has(i)?C.sub(q.map((x,k)=>x*sc[k]),C.mul(dir(m.V[i]),-1)).map((x,k)=>x/sc[k]):q),r=C.meshRounded({v,f:c.f},L,c.sharp||[]);let g=0;for(const i of ids){const d=C.sub(r.v[i].map((x,k)=>x*sc[k]),m.S.V[i]);g+=C.dot(d,n||dir(m.V[i]));}return C.clamp(g/ids.length,.15,1);}
+// Sharp edges after a change: the same corners where they stand at the same place, both halves where a cut went through.
+function shpSharp(a,b){const l=a.sharp||[];if(!l.length)return [];const same=b.v.length>=a.v.length&&a.v.length&&a.f.length<=b.f.length,to=i=>same?i:b.v.findIndex(q=>q.every((x,k)=>Math.abs(x-a.v[i][k])<1e-7)),has=(x,y)=>C.meshEdgeFaces(b,x,y).every(i=>i>=0),out=[];for(const e of l){const [x,y]=e.map(to);if(x<0||y<0)continue;if(has(x,y)){out.push([x,y]);continue;}const o=b.v[x],u=C.sub(b.v[y],o),L=C.dot(u,u),on=b.v.flatMap((q,i)=>{const w=C.sub(q,o),t=C.dot(w,u)/L;return i!==x&&i!==y&&t>0&&t<1&&C.len(C.sub(w,C.mul(u,t)))<1e-7?[[t,i]]:[];}).sort((a,b)=>a[0]-b[0]).map(e=>e[1]),way=[x,...on,y];if(on.length&&way.every((i,k)=>!k||has(way[k-1],i)))for(let k=1;k<way.length;k++)out.push([way[k-1],way[k]]);}return out;}
+const SHP_LABEL={round:'丸める',sharp:'角を残す',puff:'面を膨らます',ext:'面を押し引き',inset:'面の内側に枠',bev:'辺の面取り',cut:'切り分け',move:'形を動かす',scale:'形の大きさ',turn:'面を傾ける',del:'辺や角を消す'};
 function shpCommit(tool,v){
  const p=shpPart(),m=shpModel(p);if(!m)return false;const r=shpMake(tool,v,m);if(r.same)return false;if(r.error){sndUI('ui_error');toast(esc(T(r.error)));return false;}
+ if(r.q.round){// a round surface may cross itself where its cage does not
+  const face=q=>C.meshEditCheck(C.meshRounded(q,C.roundLevels(q),q.sharp||[])),err=face(r.q.mesh);if(err&&!(m.S&&face(m.q.mesh))){sndUI('ui_error');toast(esc(T(err)));return false;}}
  const ride=shpRiders(p,r.moved),bad=ride.rows.find(x=>(x.list==='parts'?x.out.c:x.out.p).some(n=>!Number.isFinite(n)||Math.abs(n)>C.DESIGN_LIMITS.coordinate));if(bad){toast('設計範囲の外に出ます');return false;}let shown=[];
- const ok=mutate(SHP_LABEL[tool],()=>{const q=ship.parts.find(x=>x.id===p.id);if(!st.mirror&&q.tw!=null){const t=ship.parts.find(x=>x.id===q.tw);if(t)delete t.tw;delete q.tw;}if(!st.vmirror&&q.vt!=null){const t=ship.parts.find(x=>x.id===q.vt);if(t)delete t.vt;delete q.vt;}shown=shpWrite(q,r.q.mesh,true);if(ride.rows.length)xfApply(ride.rows,ride.moved);},'all');
+ const ok=mutate(SHP_LABEL[tool],()=>{const q=ship.parts.find(x=>x.id===p.id);if(!st.mirror&&q.tw!=null){const t=ship.parts.find(x=>x.id===q.tw);if(t)delete t.tw;delete q.tw;}if(!st.vmirror&&q.vt!=null){const t=ship.parts.find(x=>x.id===q.vt);if(t)delete t.vt;delete q.vt;}shown=shpWrite(q,r.q.mesh,true,r.q.round);if(ride.rows.length)xfApply(ride.rows,ride.moved);},'all');
  if(ok===false)return false;showPreview({parts:[...shown,...ride.rows.filter(x=>x.list==='parts').map(x=>x.it)],fits:ride.rows.filter(x=>x.list==='fits').map(x=>x.it)});shp.cache=null;shpSet(r.sel[0],r.sel[1]);renderPanel();refreshOverlay();requestDraw();return true;
 }
 // ---- pulling ----
@@ -6603,7 +6635,7 @@ function shpDragStart(px,py){
 }
 function shpValue(g,px,py){
  const dx=px-g.x,dy=py-g.y,step=shpStep();
- if(g.tool==='ext'){const a=shpAlong(g.c,shpOut(g.p,g.m));return shpRound((dx*a.u[0]+dy*a.u[1])*a.k,step);}
+ if(g.tool==='ext'||g.tool==='puff'){const a=shpAlong(g.c,shpOut(g.p,g.m));return shpRound((dx*a.u[0]+dy*a.u[1])*a.k,step);}
  if(g.tool==='move'){if(g.pickAxis){if(Math.hypot(dx,dy)<10)return 0;let best=-1;for(const i of [0,1,2]){const d=[0,0,0];d[i]=1;const k=view.cam.r*.05,a=view.project(g.c),b=view.project(C.add(g.c,C.mul(d,k))),x=b[0]-a[0],y=b[1]-a[1],l=Math.hypot(x,y);if(l*dsPerPx()<k*.2)continue;const q=Math.abs(dx*x+dy*y)/l/Math.hypot(dx,dy);if(q>best){best=q;shp.axis=i;}}g.pickAxis=false;}
   const d=[0,0,0];d[shp.axis]=1;const a=shpAlong(g.c,d);return shpRound((dx*a.u[0]+dy*a.u[1])*a.k,step);}
  if(g.tool==='inset'||g.tool==='bev')return Math.max(0,shpRound(Math.hypot(dx,dy)*dsPerPx(),step));
@@ -6619,7 +6651,7 @@ function shpDragMove(px,py){const g=shp.drag;if(!g)return;shpSoon(g,g.sec?()=>sh
 function shpShow(v){
  const g=shp.drag;if(!g||g.v===v)return;g.v=v;const r=shpMake(g.tool,v,g.m,true);shp.err=r.error||'';if(r.error){shpNumber(v);requestDraw();return;}g.good=v;g.r=r.same?null:r;
  // the part itself wears the new shape until the finger is lifted; what it was is kept beside it
- const own=[g.p,...shpPeers(g.p)];g.kept||=[...own.map(q=>[q,{...q}])];shpBack(g);if(g.r){g.ride=r.moved.length?shpRiders(g.p,r.moved):null;shpWrite(g.p,r.q.mesh,false);
+ const own=[g.p,...shpPeers(g.p)];g.kept||=[...own.map(q=>[q,{...q}])];shpBack(g);if(g.r){g.ride=r.moved.length?shpRiders(g.p,r.moved):null;shpWrite(g.p,r.q.mesh,false,r.q.round);
   if(g.ride&&g.ride.rows.length<=80)for(const x of g.ride.rows){g.kept.push([x.it,{...x.it}]);if(x.list==='parts')x.it.c=x.out.c.slice();else{x.it.p=x.out.p.slice();if(x.out.n)x.it.n=x.out.n.slice();}}}
  live.visualKey=null;/* the part itself is written, with no new generation of the engine: the preview is told to look again */queuePreview('parts',g.kept.filter(([q])=>ship.parts.includes(q)).map(x=>x[0]));queuePreview('fits',g.kept.filter(([q])=>ship.fits.includes(q)).map(x=>x[0]));g.now=g.r?shpRead({...g.r.q}):null;g.shift=null;shpNumber(v);requestDraw();
 }
@@ -6667,14 +6699,15 @@ function shpHTML(q){
  const p=q.it,k=shp.kind,tool=shpTool(),n=k==='face'?shp.faces.length:k==='edge'?shp.edges.length:shp.ids.length,sec=k==='sec',hp=sec?hullEditorProfile():null,rows=sec?shpRows():null;
  const flag=(id,label,on,say)=>`<button type="button" class="ds-flag" data-shp="${id}" aria-pressed="${on}" title="${esc(T(say))}">${esc(T(label))}</button>`;
  const name=k==='all'?'形を変える':sec?`断面 ${shp.at+1} / ${rows.length}`:n>1?`${T(SHP_KIND[k])} × ${n}`:SHP_KIND[k],head=`<div class="ds-head"><p class="ds-name"><b>${esc(T(name))}</b><small>${esc(T(C.partLabel(p)))}${p.tw!=null&&st.mirror?' · '+esc(T('左右で一対')):''}</small></p>${sec?'':flag('sym','対称',shpSym(p),'この部品の左右を同じ形に保つ')}${flag('snap','吸い付く',shp.snap,'切りのよい値で止まる')}${sec||k==='all'?'':flag('multi','複数',shp.multi,'いくつも選ぶ')}<button type="button" class="ds-x" data-shp="out" aria-label="${esc(T('形の編集を終える'))}">${dsIcon('close')}</button></div>`;
- if(k==='all')return head+`<div class="ds-rows"><div class="ds-seg" role="group" aria-label="${esc(T('つかむ所'))}">${[['','どこでも'],['face','面'],['edge','辺'],['vert','角']].map(([v,t])=>`<button type="button" data-shp-only="${v}" aria-pressed="${(shp.only||'')===v}">${esc(T(t))}</button>`).join('')}</div><p class="ds-note">${esc(T('艦の上で、変えたい面、辺、角をタップしてください。光った所を引くと形が変わります。'))}</p></div>`;
- const tools=`<div class="ds-tools ds-t${SHP_TOOLS[k].length}">${SHP_TOOLS[k].map(([id,icon,label])=>`<button type="button" class="ds-tool${id==='del'?' ds-danger':''}" data-shp-tool="${id}"${id==='del'?'':` aria-pressed="${tool===id}"`}${n>1&&['inset','bev','cut','del'].includes(id)||sec&&shpSecOff(id)?` disabled title="${esc(T(id==='h'?'艦首は幅と厚さが連動しています。「編集」で連動を切ると変えられます':'艦首と艦尾の断面は前後に動かせません'))}"`:''}>${dsIcon(icon)}<span>${esc(T(label))}</span></button>`).join('')}</div>`;
- const seg=(l,on,a)=>`<div class="ds-seg" role="group">${l.map(([v,t])=>`<button type="button" data-shp-${a}="${v}" aria-pressed="${v===on}">${esc(T(t))}</button>`).join('')}</div>`,label=SHP_TOOLS[k].find(t=>t[0]===tool)?.[2]||'';
+ if(k==='all')return head+`<div class="ds-rows"><div class="ds-seg"><button type="button" data-shp="round" aria-pressed="${shpIsRound(p)}">${esc(T('丸める'))}</button></div><div class="ds-seg" role="group" aria-label="${esc(T('つかむ所'))}">${[['','どこでも'],['face','面'],['edge','辺'],['vert','角']].map(([v,t])=>`<button type="button" data-shp-only="${v}" aria-pressed="${(shp.only||'')===v}">${esc(T(t))}</button>`).join('')}</div><p class="ds-note">${esc(T('艦の上で、変えたい面、辺、角をタップしてください。光った所を引くと形が変わります。'))}</p></div>`;
+ const tools=`<div class="ds-tools ds-t${shpTools(k).length}">${shpTools(k).map(([id,icon,label])=>`<button type="button" class="ds-tool${id==='del'?' ds-danger':''}" data-shp-tool="${id}"${id==='del'?'':` aria-pressed="${id==='sharp'?shp.edges.every(e=>(p.round?.sharp||[]).some(x=>x.includes(e[0])&&x.includes(e[1]))):tool===id}"`}${n>1&&['inset','bev','cut',...(shpIsRound(p)&&k==='edge'?[]:['del'])].includes(id)||sec&&shpSecOff(id)?` disabled title="${esc(T(id==='h'?'艦首は幅と厚さが連動しています。「編集」で連動を切ると変えられます':'艦首と艦尾の断面は前後に動かせません'))}"`:''}>${dsIcon(icon)}<span>${esc(T(label))}</span></button>`).join('')}</div>`;
+ const seg=(l,on,a)=>`<div class="ds-seg" role="group">${l.map(([v,t])=>`<button type="button" data-shp-${a}="${v}" aria-pressed="${v===on}">${esc(T(t))}</button>`).join('')}</div>`,label=shpTools(k).find(t=>t[0]===tool)?.[2]||'';
  const line=(lo,hi,v,step,unit,go)=>`<div class="ds-line${go?' ds-go':''}">${go?'':`<button type="button" class="ds-b" data-shp="less" aria-label="${esc(T(label+'を減らす'))}">−</button>`}<input type="range" min="${lo}" max="${hi}" step="${step}" value="${v}" data-shp-range aria-label="${esc(T(label))}">${go?'':`<button type="button" class="ds-b" data-shp="plus" aria-label="${esc(T(label+'を増やす'))}">＋</button>`}<label class="ds-num"><input type="number" step="any" inputmode="decimal" data-shp-num value="${dsRound(v)}" aria-label="${esc(T(label)+' '+unit)}"><i>${unit}</i></label>${go?`<button type="button" class="ds-b ds-do" data-shp="do">${esc(T('決める'))}</button>`:''}</div>`;
  if(sec){const s=SHP_SEC[tool],v=shpSecGet(),w=s.of(hp),lo=tool==='x'?(rows[shp.at-1]?.[0]??0)*w:tool==='y'?-w/2:0,hi=tool==='x'?(rows[shp.at+1]?.[0]??1)*w:tool==='y'?w/2:Math.max(w*1.2,v*1.2);return head+tools+`<div class="ds-rows">${line(+lo.toFixed(2),+hi.toFixed(2),v,'any','m')}<div class="ds-seg"><button type="button" data-shp="prev"${shp.at?'':' disabled'}>${esc(T('艦尾側へ'))}</button><button type="button" data-shp="next"${shp.at<rows.length-1?'':' disabled'}>${esc(T('艦首側へ'))}</button><button type="button" data-shp="add"${rows.length>=32?' disabled':''}>${esc(T('断面を足す'))}</button><button type="button" data-shp="drop"${shp.at&&shp.at<rows.length-1?'':' disabled'}>${esc(T('断面を消す'))}</button></div></div>`;}
  const big=Math.max(...p.s),r=big*.5;let body='';
- if(tool==='move')body=seg(DS_AXES.map((t,i)=>[i,t]),shp.axis,'axis')+line(-r,r,0,'any','m');else if(tool==='turn')body=seg(DS_TURNS,shp.turn,'turn')+line(-60,60,0,1,'°');else if(tool==='scale')body=line(10,200,100,1,'%');else if(tool==='ext')body=line(-r,r,0,'any','m');
+ if(tool==='move')body=seg(DS_AXES.map((t,i)=>[i,t]),shp.axis,'axis')+line(-r,r,0,'any','m');else if(tool==='turn')body=seg(DS_TURNS,shp.turn,'turn')+line(-60,60,0,1,'°');else if(tool==='scale')body=line(10,200,100,1,'%');else if(tool==='ext'||tool==='puff')body=line(-r,r,0,'any','m');
  else if(tool==='cut')body=line(2,98,shp.val.cut,1,'%',1);else if(tool==='inset'||tool==='bev'){const top=shpRoom();if(!(shp.val[tool]>0&&shp.val[tool]<top))shp.val[tool]=+(top*.3).toPrecision(2);body=line(0,+top.toFixed(3),shp.val[tool],'any','m',1);}
+ if(shpIsRound(p)&&k==='edge'&&n===1)body+=`<div class="ds-seg"><button type="button" data-shp="ring">${esc(T('この輪を全部選ぶ'))}</button></div>`;
  return head+tools+`<div class="ds-rows">${body}</div>`;
 }
 // The widest frame or bevel that could fit here, for the slider's end.
@@ -6682,14 +6715,21 @@ function shpRoom(){const m=shpModel();if(!m)return 1;if(shp.kind==='face'){const
 function shpPress(k){
  shpSettle();const p=shpPart();if(!p)return;
  if(k==='open'){dshelf.pop=null;if(shpWay(p)==='sec')shpSecSet(shp.id===p.id&&shp.at?shp.at:Math.floor(shpRows().length/2));else shpSet('all');xfReset();}
- else if(k==='out'){if(['all','sec'].includes(shp.kind))shpClear();else shpSet('all');}
+ else if(k==='out'){if(['all','sec'].includes(shp.kind)&&!shp.multi)shpClear();else shpSet('all');}
  else if(k==='sym'){shp.sym=!shpSym(p);}else if(k==='snap')shp.snap=!shp.snap;else if(k==='multi')shp.multi=!shp.multi;
  else if(k==='prev')shpSecSet(shp.at-1);else if(k==='next')shpSecSet(shp.at+1);else if(k==='add')shpSecAdd();else if(k==='drop')shpSecDrop();
+ else if(k==='ring'){const l=shpLoop(shpModel(p),shp.edges[0]);if(l.length>1){shpSet('edge',l);shp.tool.edge='scale';}else toast('ここから続く輪がありません');}else if(k==='round'){if(shpCommit('round',1)){shp.tool.face=p.round?'puff':'ext';}}
  else if(k==='do')shpCommit(shpTool(),shp.val[shpTool()]/shpUnit());
  else if(k==='less'||k==='plus'){const s=k==='less'?-1:1,t=shpTool();if(shp.kind==='sec'){shpSecPut(shpSecGet()+s*dsStep());renderPanel();}else shpCommit(t,t==='scale'?s>0?1.05:1/1.05:s*(t==='turn'?5:dsStep()));}
  shelfSync();requestDraw();
 }
-function shpUse(tool){shpSettle();if(!SHP_TOOLS[shp.kind]?.some(t=>t[0]===tool))return;if(tool==='del'){shpCommit('del',0);shelfSync();return;}shp.tool[shp.kind]=tool;shelfSync();requestDraw();}
+// The edges that go on in one line from a chosen one, over corners where four edges meet: round a hull, the whole ring.
+function shpLoop(m,[a,b]){
+ const at=new Map();for(const e of m.E)for(const i of [e.a,e.b])(at.get(i)||at.set(i,[]).get(i)).push(e);const out=[m.E.find(e=>(e.a===a&&e.b===b)||(e.a===b&&e.b===a))];if(!out[0])return [];
+ for(const from of [b,a]){let e=out[0],i=from;for(let g=0;g<m.E.length;g++){const l=at.get(i);if(l.length!==4)break;const n=l.find(x=>x!==e&&!x.f.some(f=>e.f.includes(f)));if(!n||out.includes(n))break;out.push(n);e=n;i=n.a===i?n.b:n.a;}}
+ return out.map(e=>[e.a,e.b]);
+}
+function shpUse(tool){shpSettle();if(!shpTools()?.some(t=>t[0]===tool))return;if(tool==='del'||tool==='sharp'){shpCommit(tool,0);shelfSync();return;}shp.tool[shp.kind]=tool;shelfSync();requestDraw();}
 // A slider shows the shape as it goes, like a finger; a number is made at once. Frame, bevel and cut are shown as lines first and made by 「決める」.
 function shpInput(t,done){
  const v=Number(t.value),tool=shpTool();if(t.value===''||!Number.isFinite(v)||!shpOn())return;if(shp.kind==='sec'){if(done){if(dragSnap)endDrag();else shpSecPut(v);renderPanel();}else shpSecPut(v,true);}
@@ -6707,15 +6747,15 @@ function shpDraw(){
   const R=shpRings(p),g=R[shp.at],tool=shp.tool.sec;R.forEach((r,i)=>{if(i!==shp.at)h+=`<path class="wire" d="${path(r.l.map(S),true)}"/>`;});h+=`<path class="on" d="${path(g.l.map(S),true)}"/>`;for(const q of [g.side,g.port,g.top]){const s=S(q);if(s)h+=`<circle class="dot on" cx="${s[0]}" cy="${s[1]}" r="8"/>`;}
   const s=SHP_SEC[tool],d=[0,0,0];d[s.axis]=1;if(!shpSecOff(tool))arrows.n={at:tool==='w'?g.side:tool==='h'?g.top:g.mid,d:shpTurnOut3(p,d),sec:tool};if(shp.drag?.v!=null)bubble=[tool==='w'?g.side:g.top,fmtM(shpSecGet())];
  }else{
-  const g=shp.drag,m=g?.now||shpModel(p);if(!m){hide();return;}const W=m.V.map(q=>shpWorld(m,q)),sight=shpSight(),P=W.map(S),front=m.f.map((t,i)=>shpFaces(shpTurnOut(p,m.N[i]),W[t[0]],sight)),base=shp.kind==='all';
-  if(m.E.length<=1500){let a='',b='';for(const e of m.E){if(!P[e.a]||!P[e.b])continue;if(e.f.some(i=>front[i]))a+=path([P[e.a],P[e.b]]);else if(m.E.length<200)b+=path([P[e.a],P[e.b]]);}h+=`<path class="wire back" d="${b}"/><path class="wire" d="${a}"/>`;}
+  const g=shp.drag,m=g?.now||shpModel(p),around=t=>m.S?t.flatMap((a,i)=>{const b=t[(i+1)%t.length],l=shpLine(m,{a,b});return (a<b?l:l.slice().reverse()).slice(0,-1).map(q=>S(shpWorld(m,q)));}):t.map(j=>P[j]);if(!m){hide();return;}const W=m.V.map(q=>shpWorld(m,q)),sight=shpSight(),P=W.map(S),front=m.f.map((t,i)=>shpFaces(shpTurnOut(p,m.N[i]),W[t[0]],sight)),base=shp.kind==='all';
+  if(m.E.length<=1500){let a='',b='';for(const e of m.E){if(!P[e.a]||!P[e.b])continue;if(e.f.some(i=>front[i]))a+=path(m.S?shpLine(m,e).map(q=>S(shpWorld(m,q))):[P[e.a],P[e.b]]);else if(m.E.length<200)b+=path([P[e.a],P[e.b]]);}h+=`<path class="wire back" d="${b}"/><path class="wire" d="${a}"/>`;}
   const sel=g?.r?g.r.sel:null,kind=sel?sel[0]:shp.kind,faces=sel?kind==='face'?sel[1]:[]:shp.faces,edges=sel?kind==='edge'?sel[1]:[]:shp.edges||[],ids=kind==='vert'?sel?sel[1]:shp.ids:[],bad=shp.err?' bad':'';
-  for(const i of faces)if(m.f[i])h+=`<path class="on face${bad}${front[i]?'':' far'}" d="${path(m.f[i].map(j=>P[j]),true)}"/>`;for(const [a,b] of edges)h+=`<path class="on edge${bad}" d="${path([P[a],P[b]])}"/>`;for(const i of ids)if(P[i])h+=`<circle class="dot on${bad}" cx="${P[i][0]}" cy="${P[i][1]}" r="8"/>`;
+  for(const i of faces)if(m.f[i])h+=`<path class="on face${bad}${front[i]?'':' far'}" d="${path(around(m.f[i]),true)}"/>`;for(const [a,b] of edges)h+=`<path class="on edge${bad}" d="${path(shpLine(m,{a,b}).map(q=>S(shpWorld(m,q))))}"/>`;for(const i of ids)if(P[i])h+=`<circle class="dot on${bad}" cx="${P[i][0]}" cy="${P[i][1]}" r="8"/>`;
   if(base&&m.V.length<=160||shp.only==='vert'&&base)for(const e of new Set(m.E.filter(e=>e.f.some(i=>front[i])).flatMap(e=>[e.a,e.b])))if(P[e])h+=`<circle class="dot" cx="${P[e][0]}" cy="${P[e][1]}" r="3.6"/>`;
   const tool=shpTool(),pts=kind==='face'?faces.flatMap(i=>m.f[i]||[]):kind==='edge'?edges.flat():ids;
-  if(!base&&pts.length){const at=shpMid([...new Set(pts)].map(i=>W[i]));if(tool==='ext')arrows.n={at,d:kind==='face'?shpTurnOut(p,faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])):[0,1,0]};if(tool==='move'&&(!g||g.range||!g.arrow&&g.pickAxis!==false||g.v==null))for(const [i,s] of DS_ARROWS){const d=[0,0,0];d[i]=s;arrows[`${i}:${s}`]={at,d};}else if(tool==='move'&&g)for(const s of [1,-1]){const d=[0,0,0];d[shp.axis]=s;arrows[`${shp.axis}:${s}`]={at,d};}
-   if(!g&&tool in shp.val){const v=shp.val[tool]/shpUnit(),key=[p.id,tool,v,shp.ids.join(),shpSym(p)].join('|');if(shp.ghost?.key!==key||shp.ghost.src!==m){const r=v>0?shpMake(tool,v,m,true):{};shp.ghost={key,src:m,r:r.q?shpRead(r.q):null,sel:r.sel,error:r.error||''};}const G=shp.ghost;if(G.r){let a='';const old=m.V.length;for(const e of G.r.E)if((e.a>=old||e.b>=old||tool==='bev')&&G.sel&&(G.sel[0]!=='edge'||e.a>=old&&e.b>=old)){const A=S(shpWorld(m,G.r.V[e.a])),B=S(shpWorld(m,G.r.V[e.b]));if(tool==='bev'){const F=G.r.f[G.sel[1][0]];if(!F||!F.includes(e.a)||!F.includes(e.b))continue;}if(A&&B)a+=path([A,B]);}h+=`<path class="ghost" d="${a}"/>`;}else if(G.error)bubble=[at,T(G.error)];}
-   if(g&&g.v!=null)bubble=[at,shp.err?T(g.good==null&&shp.err===C.MESH_SIDES?shp.err:'ここまで'):tool==='scale'||tool==='cut'?Math.round(g.v*100)+'%':tool==='turn'?`${g.v}°`:(g.v>0&&['ext','move'].includes(tool)?'+':'')+fmtM(g.v)];}
+  if(!base&&pts.length){const at=shpMid([...new Set(pts)].map(i=>W[i]));if(tool==='ext'||tool==='puff')arrows.n={at,d:kind==='face'?shpTurnOut(p,faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])):[0,1,0]};if(tool==='scale'&&pts.length>1){let far=null;for(const i of new Set(pts)){const q=P[i],o=S(at);if(q&&o){const k=Math.hypot(q[0]-o[0],q[1]-o[1])+(o[1]-q[1])*.5;if(!far||k>far.k)far={k,i};}}if(far)arrows.n={at:W[far.i],d:C.norm(C.sub(W[far.i],at))};}if(tool==='move'&&(!g||g.range||!g.arrow&&g.pickAxis!==false||g.v==null))for(const [i,s] of DS_ARROWS){const d=[0,0,0];d[i]=s;arrows[`${i}:${s}`]={at,d};}else if(tool==='move'&&g)for(const s of [1,-1]){const d=[0,0,0];d[shp.axis]=s;arrows[`${shp.axis}:${s}`]={at,d};}
+   if(!g&&tool in shp.val){const v=shp.val[tool]/shpUnit(),key=[p.id,tool,v,shp.ids.join(),shpSym(p)].join('|');if(shp.ghost?.key!==key||shp.ghost.src!==m){const r=v>0?shpMake(tool,v,m,true):{};shp.ghost={key,src:m,r:r.q?shpRead(r.q):null,sel:r.sel,error:r.error||''};}const G=shp.ghost;if(G.r){let a='';const old=m.V.length;for(const e of G.r.E)if((e.a>=old||e.b>=old||tool==='bev')&&G.sel&&(G.sel[0]!=='edge'||e.a>=old&&e.b>=old)){const A=S(shpWorld(m,G.r.V[e.a])),B=S(shpWorld(m,G.r.V[e.b]));if(tool==='bev'){const F=G.r.f[G.sel[1][0]];if(!F||!F.includes(e.a)||!F.includes(e.b))continue;}if(A&&B)a+=path(G.r.S?shpLine(G.r,e).map(q=>S(shpWorld(m,q))):[A,B]);}h+=`<path class="ghost" d="${a}"/>`;}else if(G.error)bubble=[at,T(G.error)];}
+   if(g&&g.v!=null)bubble=[at,shp.err?T(g.good==null&&shp.err===C.MESH_SIDES?shp.err:'ここまで'):tool==='scale'||tool==='cut'?Math.round(g.v*100)+'%':tool==='turn'?`${g.v}°`:(g.v>0&&['ext','puff','move'].includes(tool)?'+':'')+fmtM(g.v)];}
  }
  lay.innerHTML=h;for(const k of SHP_ARROWS){const e=box.querySelector(`[data-shp-arrow="${k}"]`),a=arrows[k],o=a&&S(a.at);if(!o){e.style.display='none';continue;}const w=shpAlong(a.at,a.d),raw=view.project(C.add(a.at,C.mul(a.d,view.cam.r*.05))),l=Math.hypot(raw[0]-vp.left-o[0],raw[1]-vp.top-o[1])*dsPerPx();if(k!=='n'&&l<view.cam.r*.05*.2){e.style.display='none';continue;}e.style.display='';e.setAttribute('transform',`translate(${o[0].toFixed(1)} ${o[1].toFixed(1)}) rotate(${(Math.atan2(w.u[1],w.u[0])*180/Math.PI).toFixed(1)})`);e._sec=a.sec||null;}
  const b=$('#shpSay'),at=bubble&&S(bubble[0]);if(at){b.hidden=false;b.textContent=bubble[1];b.classList.toggle('bad',!!shp.err||!!shp.ghost?.error&&!shp.drag);b.style.left=C.clamp(at[0]+46,50,vp.width-60)+'px';b.style.top=C.clamp(at[1]-34,24,vp.height-24)+'px';}else b.hidden=true;
@@ -6736,7 +6776,7 @@ function shpKey(e){
  if(shp.drag)return take();if(e.altKey||e.shiftKey)return false;
  if(!mod&&'123'.includes(k)&&k.length===1){shp.only={1:'vert',2:'edge',3:'face'}[k];if(!shp.kind)shpSet('all');shelfSync();requestDraw();return take();}
  const tool=mod?{b:'bev'}[k]:{g:'move',r:'turn',s:'scale',e:'ext',i:'inset',k:'cut'}[k];if(!tool)return false;if(!['face','edge','vert'].includes(shp.kind)){const w={move:'move',turn:'turn',scale:'size'}[tool];if(w&&!shp.kind){dsPress(w);return take();}return mod?false:take();}
- if(!SHP_TOOLS[shp.kind].some(t=>t[0]===tool))return take();shpUse(tool);const m=shp.mouse;if(m){shp.drag=shpGrab(...m);if(shp.drag){shp.drag.hand=true;shp.drag.pickAxis=tool==='move';}}return take();
+ if(!shpTools(shp.kind).some(t=>t[0]===tool))return take();shpUse(tool);const m=shp.mouse;if(m){shp.drag=shpGrab(...m);if(shp.drag){shp.drag.hand=true;shp.drag.pickAxis=tool==='move';}}return take();
 }
 const shpTyped=g=>{const v=parseFloat(g.typed);return Number.isFinite(v)?v/(g.tool==='cut'?100:1):g.tool==='scale'?1:0;};
 // The mouse moves what a key has taken hold of; a click sets it down, the other button lets go of it.
@@ -8271,7 +8311,7 @@ function bindEngineering(){
     if(d.group){if(d.group==='weapons')st.weaponEntity='fit';st.equipmentId=null;if(st.structForm==='reference'){st.structForm='trap';delete st.skinAsset;}st.tab='mod';st.group=d.group;if(st.group!=='weapons')st.part=PART_KEYS.find(k=>C.PARTS[k].group===st.group);st.partTool='place';renderPanel();}
     if(d.structform){st.structForm=d.structform;renderPanel();}
     if(d.pcapaxis){st.capsuleAxis=d.pcapaxis;renderPanel();updateHint();}
-    if(d.editform){if(d.editform==='hull'&&!C.isHullStructure?.(selItem()))return;mutate('構造物の形状',()=>editSel(p=>{p.form=d.editform;if(d.editform!=='reference'){delete p.skinAsset;delete p.equipmentId;}}),'parts');renderPanel();}
+    if(d.editform){if(d.editform==='hull'&&!C.isHullStructure?.(selItem()))return;mutate('構造物の形状',()=>editSel(p=>{p.form=d.editform;delete p.round;if(d.editform!=='reference'){delete p.skinAsset;delete p.equipmentId;}}),'parts');renderPanel();}
     if(d.partaxis){mutate(C.CAPSULE_KINDS.has(selItem()?.k)&&!selItem()?.room?'カプセルの向き':'円筒の向き',()=>editSel(p=>p.dir=d.partaxis==='y'?[0,1,0]:d.partaxis==='z'?[0,0,1]:[1,0,0]),'parts');renderPanel();}
     if(d.duplicate){const p=selItem();if(!p)return;st.multi={parts:new Set([p.id]),fits:new Set()};st.sel={list:'parts',id:p.id};editDuplicate();renderPanel();}
     if('trenchArmamentEdit'in d){trenchArmamentChoose(Number(d.trenchArmamentEdit));return;}
@@ -8808,9 +8848,9 @@ function aviationSize(v){return num(Number.isFinite(v)?v:0,2);}
 // v21.2 The designer shows only room: what the ship's hangars and troop space can take. What it carries — craft,
 // small ships, troops and vehicles — is chosen in the fleet's 編成 screen (お任せ gives the class's canon complement).
 // 2026-12-20 #163 C the built-in fighters are gone: room is told in a reference craft's box (C.DECK_REF_CRAFT_DIMS, the size the TIE/LN row had) and the LAAT/i.
-const ROOM_REF_CRAFT=[[null,'小型機（7.24×6.4×8.82 m）'],['laat','LAAT/i']];
+const ROOM_REF_CRAFT=[[null,'小型機（7.24×6.4×8.82 m）'],['laat_i_gunship','LAAT/i']];
 function aviationRoomHTML(a){
- const bays=ship.parts.filter(p=>p.k==='hangar'),flight=bays.filter(p=>['flight','dock'].includes(p.airRole)).length,eq=ROOM_REF_CRAFT.filter(([k])=>!k||C.CRAFT_TYPES[k]).map(([k,n])=>`${n} 約 ${num(Math.floor(a.capacity/Math.max(.05,C.stowSize(k?C.craftDims(k):C.DECK_REF_CRAFT_DIMS))))} 機`).join('・');
+ const bays=ship.parts.filter(p=>p.k==='hangar'),flight=bays.filter(p=>['flight','dock'].includes(p.airRole)).length,craftBox=k=>k?YardFleetData?.blueprints?.[k]?.craft?.dims:C.DECK_REF_CRAFT_DIMS,eq=ROOM_REF_CRAFT.filter(([k])=>craftBox(k)).map(([k,n])=>`${n} 約 ${num(Math.floor(a.capacity/Math.max(.05,C.stowSize(craftBox(k)))))} 機`).join('・');
  return `<div class="aviation-budget"><span>格納容量（航空機・搭載艦・車両で共用）</span><strong>${aviationSize(a.capacity)} <small>サイズ</small></strong><p>格納・兼用区画 ${num(bays.length-flight)} · 発着・ドック区画 ${num(flight)}</p><p>航空管制 <b>${num(S?.airCtl||1)} 中隊</b>（同時に飛ばせる中隊の数。艦橋・指揮所・センサーと通信アレイで決まり、指揮所と艦橋の容積に応じて増えます）</p>${a.capacity>0?`<p class="note">目安：${eq}（機種ごとの格納サイズで割った数。実際の搭載は区画の内寸と出入口で決まります）</p>`:''}</div>`;
 }
 // v20 Sizes and shapes: a craft is its type's official box; it fits a bay with STOW_GAP clear on every side.
@@ -11931,19 +11971,21 @@ function trialCommand(cmd){
 // systems keep their planets and suns; the others take their sun from their name.
 const SYSTEMS={};
 for(const g of Galaxy.SYSTEMS){const v=g.v,ring=v.ring||null,alt=v.alt||Math.round(C.clamp(v.r*.027,120000,190000)),h=Galaxy.hash(g.key),az=(h%3600)/3600*Math.PI*2,el=.36+((h>>>12)%100)/100*.18;
- SYSTEMS[g.key]={key:g.key,noBody:Rts.sceneNoBody(g.key)/* 2026-12-02 a scene with no body (Terminus, the Kaliida Nebula): no planet is drawn, nothing pulls and nothing stops a descent */,name:g.name,note:g.note,short:g.short,region:g.region,planet:{radius:v.r,kind:v.k,axis:(v.axis||(ring?[-Math.cos(20*Math.PI/180),Math.sin(20*Math.PI/180),0]:[0,0,1])).slice(),ring,ringName:v.ringName||null,look:v.look||null},altitude:alt,floor:v.fl||Math.round(alt*.28),sun:(v.sun||[Math.cos(az),el,Math.sin(az)]).slice(),map:g.at,star:v.star?{name:v.star.name,kind:v.star.kind,ang:v.star.ang,color:v.star.color.slice()}:null};}
+ SYSTEMS[g.key]={key:g.key,noBody:Rts.sceneNoBody(g.key)/* 2026-12-02 a scene with no body (Terminus, the Kaliida Nebula): no planet is drawn, nothing pulls and nothing stops a descent */,name:g.name,note:g.note,short:g.short,region:g.region,planet:{radius:v.r,kind:v.k,axis:(v.axis||(ring?[-Math.cos(20*Math.PI/180),Math.sin(20*Math.PI/180),0]:[0,0,1])).slice(),ring,ringName:v.ringName||null,look:v.look||null,world:g.key/* its map (Core World) */},altitude:alt,floor:v.fl||Math.round(alt*.28),sun:(v.sun||[Math.cos(az),el,Math.sin(az)]).slice(),map:g.at,star:v.star?{name:v.star.name,kind:v.star.kind,ang:v.star.ang,color:v.star.color.slice()}:null};}
 for(const s of Object.values(SYSTEMS))if(s.planet?.axis){const l=Math.hypot(...s.planet.axis)||1;s.planet.axis=s.planet.axis.map(x=>x/l);}
 for(const s of Object.values(SYSTEMS)){const l=Math.hypot(...s.sun);s.sun=s.sun.map(x=>x/l);}
 const trialSys=()=>SYSTEMS[trial.sysKey]||SYSTEMS.coruscant;
 // 2026-12-04 (docs/space-hyperspace-spec-2026-11-30.md「3D の月と背景の天体」) in a system battle the scene's moons (barren ★) and, around
 // a moon, its gas giant in the sky (★ SCENE_SKY: its bearing is the scene's, its distance and size ours) are drawn with the planet.
 const SCENE_SKY={moonKind:5,parentKind:3,parentDist:4e9,parentAng:.16};
-function trialSceneBodies(){if(trial.jump)return null;const rts=!!trial.rts;if(rts&&(!trial.battle?.rts||!trial.rts.w))return null;const sc=rts?R.systemScene(trial.rts.w,trial.rts.sys):trialScene(),s=trialSys();if(!sc||(!sc.moons.length&&!sc.parentDir))return null;
- const c0=rts?spaceWorldPos(sc.center):sc.center,rel=p=>tv.sub(tv.sub(rts?spaceWorldPos(p):p,c0),trial.P),body=(center,radius,kind)=>({center,radius,sun:s.sun,kind,axis:[0,1,0],ring:[0,0],look:null,star:null});
+function trialSceneBodies(){if(trial.jump)return null;const rts=!!trial.rts;if(rts&&(!trial.battle?.rts||!trial.rts.w))return null;const sc=rts?R.systemScene(trial.rts.w,trial.rts.sys):trialScene(),s=trialSys();if(!sc||(!sc.moons.length&&!R.sceneParent(sc.key)))return null;
+ const c0=rts?spaceWorldPos(sc.center):sc.center,rel=p=>tv.sub(tv.sub(rts?spaceWorldPos(p):p,c0),trial.P),body=(center,radius,kind)=>({center,radius,sun:s.sun,kind,axis:[0,1,0],ring:[0,0],look:null,star:null}),sp=R.sceneParent(sc.key);
  const out=sc.moons.map(m=>body(rel(m.pos),m.radius,SCENE_SKY.moonKind));
- if(sc.parentDir)out.push(body(rel(tv.add(sc.center,tv.scale(sc.parentDir,SCENE_SKY.parentDist))),SCENE_SKY.parentDist*Math.sin(SCENE_SKY.parentAng),SCENE_SKY.parentKind));
+ if(sp)out.push({...body(rel(tv.add(sc.center,tv.scale(sp.dir,SCENE_SKY.parentDist))),SCENE_SKY.parentDist*Math.sin(SCENE_SKY.parentAng),sp.kind),parent:true});
  return out;}
-const trialPlanet=()=>{const s=trialSys(),gone=trial.planetGone===s.key?trial.planetBlast?Math.max(1e-6,1-trial.planetBlast.age/PLANET_BLAST.shrink):1e-6:1;return {center:tv.scale(trial.P,-1),radius:s.planet.radius*gone,sun:s.sun,kind:s.planet.kind,axis:s.planet.axis,ring:s.planet.ring,yard:typeof trialYardR==='function'&&gone===1?trialYardR(s):0,look:s.planet.look||null,star:s.star?{dir:s.sun,ang:s.star.ang,color:s.star.color}:null};};
+// The clock by which burnt ground cools: the fleet battle's, else the flight's.
+const trialScarNow=()=>trial.rts?.w?.time??trialSys().planet.now??trial.t??0;
+const trialPlanet=()=>{const s=trialSys(),gone=trial.planetGone===s.key?trial.planetBlast?Math.max(1e-6,1-trial.planetBlast.age/PLANET_BLAST.shrink):1e-6:1;return {center:tv.scale(trial.P,-1),radius:s.planet.radius*gone,sun:s.sun,kind:s.planet.kind,axis:s.planet.axis,ring:s.planet.ring,yard:typeof trialYardR==='function'&&gone===1?trialYardR(s):0,look:s.planet.look||null,world:s.planet.world??null,...(s.planet.scars?.length?{scars:s.planet.scars,now:trialScarNow()}:{}),star:s.star?{dir:s.sun,ang:s.star.ang,color:s.star.color}:null};};
 // 2026-12-02 (user「公試でも遠くに出現できるようにして」) Where the trial begins: the usual low orbit, 1,000 km or 10,000 km up, or near the edge of the
 // system's space (the same disc as the fleet game's: R.SPACE; a body over R.SPACE.bigBody across is measured from its surface). A far
 // start faces the planet. Chosen in the trial menu (開始位置); the choice lasts for the session.
@@ -12037,15 +12079,19 @@ function trialAirLossText(d){
 // What the renderer draws the ground and the sky of this world from. chart: the plane its pattern is laid on, kept while the ship is low (it would jump); chosen anew above the height where the ground can be seen.
 function trialAirView(){
  const s=trialSys();if(s.noBody||trialBodyGone()||trial.jump?.phase==='tunnel')return null;const R=s.planet.radius,h=tv.len(trial.P)-R;if(!(h<TRIAL_AIR.view))return null;const q=trialChart();
- return {P:trial.P,R,sun:s.sun,kind:s.planet.kind,...(trial.field?{clear:trial.field}:{})/* 2026-12-27 the field kept free for ships */,a:q.a,b:q.b,uv:[q.u,q.v],ruins:typeof trialRuins==='function'?trialRuins():null,yard:typeof trialYardR==='function'&&trial.planetGone!==s.key?trialYardR(s):0,axis:s.planet.axis,now:trial.t,air:Math.min(1,1.3*Math.pow(trialAirAt(trial.P),.3))};
+ return {P:trial.P,R,sun:s.sun,kind:s.planet.kind,...(trial.field?{clear:trial.field}:{})/* 2026-12-27 the field kept free for ships */,a:q.a,b:q.b,uv:[q.u,q.v],bodies:typeof trialSceneBodies==='function'?(trialSceneBodies()||[]).filter(b=>b.parent):null,ruins:typeof trialRuins==='function'?trialRuins():null,yard:typeof trialYardR==='function'&&trial.planetGone!==s.key?trialYardR(s):0,axis:s.planet.axis,land:q.land||null,...(s.planet.scars?.length?{scars:s.planet.scars,now:trialScarNow()}:{now:trial.t}),air:Math.min(1,1.3*Math.pow(trialAirAt(trial.P),.3))};
 }
 // The map under the flight: a and b, its two ways (level, at right angles), and u, v, how far along them the ship is (m). It is carried along with the ship, so what stands on the ground stays where it is; a jump begins it anew, from the place's longitude and latitude.
+// 2026-12-28 (docs/planet-biomes-2026-12-28.md) It also holds the land that lies there (land: Gfx.landOf, by the planet's map; null where the planet has none): it is fixed where the map is begun, and again after a long way, high up where the ground is not seen. trial.chartFrom: a map begun before the flight is there (trialTownStart).
+const trialLandUse=S=>{if(typeof Gfx.landUse==='function')Gfx.landUse(S||null);};
+function trialChartLand(s,q){return typeof Gfx.landOf==='function'&&typeof World!=='undefined'&&s.planet.world!=null?Gfx.landOf(World.of(s.planet),{n:tv.norm(q.P),a:[...q.a],b:[...q.b],u:q.u,v:q.v,R:s.planet.radius}):null;}
+function trialChartAt(s,P){const R=s.planet.radius,up=tv.norm(P),e=Math.abs(up[1])<.9?[0,1,0]:[1,0,0],a=tv.norm(tv.cross(e,up)),q={key:s.key,P:[...P],a,b:tv.cross(a,up),u:Math.atan2(P[2],P[0])*R,v:Math.asin(C.clamp(up[1],-1,1))*R};q.land=trialChartLand(s,q);return q;}
 function trialChart(){
  const s=trialSys(),R=s.planet.radius,d=tv.len(trial.P),up=tv.scale(trial.P,1/d),q=trial.chart;
- if(q?.key!==s.key){const e=Math.abs(up[1])<.9?[0,1,0]:[1,0,0],a=tv.norm(tv.cross(e,up));return trial.chart={key:s.key,P:[...trial.P],a,b:tv.cross(a,up),u:Math.atan2(trial.P[2],trial.P[0])*R,v:Math.asin(C.clamp(up[1],-1,1))*R};}
+ if(q?.key!==s.key){const f=trial.chartFrom;trial.chartFrom=null;trial.chart=f?.key===s.key&&tv.len(tv.sub(tv.norm(f.P),up))<1e-6?{...f,P:[...trial.P]}:trialChartAt(s,trial.P);trialLandUse(trial.chart.land);return trial.chart;}
  // Along the great circle from where it was last looked at, however far that is: after a climb into space the same land lies under the way.
  const was=tv.norm(q.P),side=tv.cross(was,up),sin=tv.len(side);if(sin>1e-13){const cos=tv.dot(was,up),way=tv.scale(tv.cross(side,was),1/sin),k=R*Math.atan2(sin,cos),x=tv.dot(way,q.a),on=tv.add(tv.scale(way,cos),was,-sin);q.u+=x*k;q.v+=tv.dot(way,q.b)*k;q.a=tv.add(tv.add(q.a,way,-x),on,x);q.a=tv.norm(tv.add(q.a,up,-tv.dot(q.a,up)));q.b=tv.cross(q.a,up);}
- q.P=[...trial.P];return q;
+ q.P=[...trial.P];if(q.land&&d-R>2*Gfx.LAND.from&&Math.hypot(q.u-q.land.at.u,q.v-q.land.at.v)>8e5)q.land=trialChartLand(s,q);trialLandUse(q.land);return q;
 }
 // ---------- The land of the other worlds is solid ----------
 // User 2026-12-25「他の星は山や川、谷等の地形も生成させて」. Its shape is the renderer's (Gfx.landAt); where none is drawn (no 3D view, the vehicles' ground), the ground is the smooth sphere it was. Heights are over the planet's radius, the level of its sea.
@@ -12073,7 +12119,7 @@ function trialLandHold(){
 function trialLandScrape(pos,n,v){if((trial.scrapeT||0)>trial.t)return;trial.scrapeT=trial.t+.25;const L=C.clamp(trial.p.len,8,900),at=tv.add(pos,n,-Math.max(0,tv.len(pos)-trialSys().planet.radius-trialLandAt(pos)));sndAt('explosion_small',at,{near:Math.max(400,L*4),far:2e4,gain:C.clamp(v/200,.2,.8)});
  for(let k=10;k--;){const d=tv.norm(tv.add(n,rndDir(),1));fxPuff({hit:true,pos:tv.add(at,d,L*.05),vel:tv.scale(d,C.clamp(v*.25,4,40)),max:rnd(1.6,3.4),r0:L*.06,r1:L*rnd(.18,.4),heat:0,fire:0,drag:1.1,rise:.2,k:.5,col:trialLandDust(at)});}}
 // The colour of what a shot or a hull throws up there: spray over water, else of the ground.
-function trialLandDust(pos){const k=trialLandKind();if(k==null)return null;const q=trialCityAt(pos),h=Gfx.landAt(k,q[0],q[1],16),K=Gfx.LAND.kinds[k];if(!K.lava&&(K.sea>-5&&h<0||Math.abs(Gfx.landAt.river)<1))return [214,224,232];const c=h>K.snow?K.c[3]:K.c[1];return c.map((x,i)=>Math.round(255*Math.min(1,.18+.8*Math.pow(x*.5+[.27,.24,.2][i],.8))));}
+function trialLandDust(pos){const k=trialLandKind();if(k==null)return null;const q=trialCityAt(pos),h=Gfx.landAt(k,q[0],q[1],16),K=Gfx.landLook?Gfx.landLook(k,q[0],q[1]):Gfx.LAND.kinds[k],sea=Gfx.LAND.kinds[k].sea;if(!K.lava&&(sea>-5&&h<0||Math.abs(Gfx.landAt.river)<1))return [214,224,232];const c=h>K.snow?K.c[3]:K.c[1];return c.map((x,i)=>Math.round(255*Math.min(1,.18+.8*Math.pow(x*.5+[.27,.24,.2][i],.8))));}
 // A ship of the battle or an escort, after it was kept above the smooth ground (g).
 function trialLandKeep(g,pos,vel,p,R){
  if(!trialLandOn())return g;const at=g?.pos||pos,V=g?g.vel:vel;if(tv.len(at)-trialSys().planet.radius>Gfx.landTop(trialLandKind())+p.len)return g;const q=trialLandUnder(at,R,trialCityBox(p),trialKeep(p.len)*.5);if(!(q.lift>0))return g;
@@ -12087,12 +12133,15 @@ function trialLandHit(origin,axis,range,t0){
 // In the air a flight begins over the land, not in it.
 // Where a world has towns, a flight that begins in the air has one ahead of it: the place P (its way f) is moved to a few km before the edge of the nearest.
 function trialTownStart(s,P,f){
- const kind=s.planet.kind,R=s.planet.radius,h=tv.len(P)-R;if(!view?.gl||typeof Gfx.townIn!=='function'||!Gfx.LAND.kinds[kind]?.towns||h>TRIAL_AIR.low)return P;const up=tv.norm(P),e=Math.abs(up[1])<.9?[0,1,0]:[1,0,0],a=tv.norm(tv.cross(e,up)),b=tv.cross(a,up),u=Math.atan2(P[2],P[0])*R,v=Math.asin(C.clamp(up[1],-1,1))*R,S=Gfx.TOWN.cell,i=Math.floor(u/S),j=Math.floor(v/S);let best=null;
- for(let x=-3;x<=3;x++)for(let y=-3;y<=3;y++){const t=Gfx.townIn(kind,i+x,j+y);if(!t)continue;const d=Math.hypot(t.u-u,t.v-v)-t.r*4/* rather a large one */;if(!best||d<best.d)best={d,t};}if(!best)return P;const w=[tv.dot(f,a),tv.dot(f,b)],l=Math.hypot(...w)||1,far=best.t.r+Math.max(5000,h*2.6)/* so that it lies in the picture, not under the ship */,x=far*.36/* beside the bow, not behind the ship */,U=best.t.u-w[0]/l*far-w[1]/l*x,V=best.t.v-w[1]/l*far+w[0]/l*x,lat=V/R,lon=U/R;return tv.scale([Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon)],R+h);
+ const kind=s.planet.kind,R=s.planet.radius,h=tv.len(P)-R;if(!view?.gl||typeof Gfx.townIn!=='function'||!Gfx.LAND.kinds[kind]?.towns||h>TRIAL_AIR.low)return P;const up=tv.norm(P),e=Math.abs(up[1])<.9?[0,1,0]:[1,0,0],a=tv.norm(tv.cross(e,up)),b=tv.cross(a,up),u=Math.atan2(P[2],P[0])*R,v=Math.asin(C.clamp(up[1],-1,1))*R,S=Gfx.TOWN.cell,i=Math.floor(u/S),j=Math.floor(v/S),here=typeof trialChartAt==='function'&&s.planet.world!=null?trialChartAt(s,P):null;let best=null;if(here)trialLandUse(here.land);
+ for(let x=-3;x<=3;x++)for(let y=-3;y<=3;y++){const t=Gfx.townIn(kind,i+x,j+y);if(!t)continue;const d=Math.hypot(t.u-u,t.v-v)-t.r*4/* rather a large one */;if(!best||d<best.d)best={d,t};}if(!best)return P;const w=[tv.dot(f,a),tv.dot(f,b)],l=Math.hypot(...w)||1,far=best.t.r+Math.max(5000,h*2.6)/* so that it lies in the picture, not under the ship */,x=far*.36/* beside the bow, not behind the ship */,U=best.t.u-w[0]/l*far-w[1]/l*x,V=best.t.v-w[1]/l*far+w[0]/l*x,lat=V/R,lon=U/R;
+ if(here?.land){/* on its map the place lies where the plane begun here has it, and the flight's map goes on from this one */const n=Gfx.landDir(here.land,U,V),m=tv.sub(Gfx.landDir(here.land,U+1000,V),n),a2=tv.norm(tv.add(m,n,-tv.dot(m,n)));trial.chartFrom={key:s.key,P:tv.scale(n,R+h),a:a2,b:tv.cross(a2,n),u:U,v:V,land:here.land};return trial.chartFrom.P;}
+ return tv.scale([Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon)],R+h);
 }
 function trialLandStart(s,P){
+ let from=null/* the map the flight will go on from: it says where on the land P is */;if(typeof trialLandUse==='function'&&s.planet.world!=null){const f=trial.chartFrom;from=f?.key===s.key&&tv.len(tv.sub(tv.norm(f.P),tv.norm(P)))<1e-6?f:null;trialLandUse((from||trialChartAt(s,P)).land);}
  const kind=s.planet.kind,h=tv.len(P)-s.planet.radius;if(typeof Gfx.cityWorld==='function')Gfx.cityWorld(kind);/* the city of this world, not of the one before */if(kind===3&&h<TRIAL_AIR.gas+1000)return tv.scale(P,(s.planet.radius+TRIAL_AIR.gas+1000)/tv.len(P));/* over the lowest place above the clouds */if(view?.gl&&kind===0&&h<TRIAL_AIR.low&&typeof Gfx.citySquare==='function'){const R=s.planet.radius,u=Math.atan2(P[2],P[0])*R,v=Math.asin(C.clamp(P[1]/tv.len(P),-1,1))*R,L=trial.p?.len||100,far=L*.5+400,K=Gfx.CITY.cell;let top=Gfx.CITY.roof*2.2;/* over the towers under the hull */for(let i=Math.floor((u-far)/K);i<=Math.floor((u+far)/K);i++)for(let j=Math.floor((v-far)/K);j<=Math.floor((v+far)/K);j++)for(const t of Gfx.citySquare(i,j).towers)if(Math.hypot(t.u-u,t.v-v)<far+t.w*.5)top=Math.max(top,t.h);return tv.scale(P,(R+Math.max(h,top+60+(trial.p?.height||L*.2)*.5))/tv.len(P));}
- if(!view||typeof Gfx.landHeight!=='function'||!Gfx.LAND.kinds[kind]||h>TRIAL_AIR.low)return P;const R=s.planet.radius,u=Math.atan2(P[2],P[0])*R,v=Math.asin(C.clamp(P[1]/tv.len(P),-1,1))*R;let top=0;for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++)top=Math.max(top,Gfx.landHeight(kind,u+i*500,v+j*500,60));
+ if(!view||typeof Gfx.landHeight!=='function'||!Gfx.LAND.kinds[kind]||h>TRIAL_AIR.low)return P;const R=s.planet.radius,u=from?from.u:Math.atan2(P[2],P[0])*R,v=from?from.v:Math.asin(C.clamp(P[1]/tv.len(P),-1,1))*R;let top=0;for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++)top=Math.max(top,Gfx.landHeight(kind,u+i*500,v+j*500,60));
  return tv.scale(P,(R+Math.max(h,top+Math.min(h,900)))/tv.len(P));
 }
 // ---------- The vehicles' trial on the land of other worlds (2026-12-25, user「起伏のある地形でもウォーカーは動ける？」) ----------
@@ -12109,7 +12158,7 @@ function trialPlaceNext(){
 // The 3D view, or its program for the land, was lost on the way: the trial begins again on the level deck, not on hills that are no longer drawn.
 function trialPlaceLost(){trial.place='coruscant';if(SYSTEMS.coruscant)trial.sysKey='coruscant';trialPlaceSet();trialReset();trialHudRemount();toast('3D表示が切り替わったため、場所をコルサントに戻しました');}
 // What the renderer draws the land under the vehicle from.
-function trialPlaceView(){const s=trialSys(),o=trial.landUV;return {P:trial.P,R:s.planet.radius,sun:s.sun,kind:s.planet.kind,a:[1,0,0],b:[0,0,1],uv:[trial.P[0]+o[0],trial.P[2]+o[1]],air:1,now:trial.t};}
+function trialPlaceView(){const s=trialSys(),o=trial.landUV;return {P:trial.P,R:s.planet.radius,sun:s.sun,kind:s.planet.kind,a:[1,0,0],b:[0,0,1],uv:[trial.P[0]+o[0],trial.P[2]+o[1]],air:1,now:trial.t,...(gs.on&&gs.parent?{bodies:gs.parent}:{}),...(trial.landS?{land:trial.landS,box:trial.landBox,thin:typeof gsPhone==='function'&&gsPhone(),...(gs.on?{see:view.cam.target||[0,0,0]/* what the eye looks at: trees before it are left out */}:{}),...(s.planet.scars?.length?{scars:s.planet.scars,now:trialScarNow()}:{})}:{})};}
 // The targets stand on the ground as it is drawn from here.
 function trialMarksStand(){
  const B=trial.battle;if(!trial.landUV||!B?.b)return;for(const u of B.b.units){if(u.trialTarget==null||u.dead||!Array.isArray(u.pos))continue;const w=spaceWorld(u),up=tv.norm(w),p=tv.scale(up,trialSys().planet.radius+trialLandAt(w)+trialGroundClear(spaceRotU(B.E,u),up));u.pos=trialApplyT(B.E,tv.sub(p,B.O));if(u.trialAt)u.trialAt.pos=u.pos.slice();}
@@ -12203,7 +12252,7 @@ function trialWalkLand(landed,all,k=trial.walk,dt=0){
 // User 2026-12-25「コルサントは地表を覆うビル群や交通の光点を自動生成できるようにして」. What stands where is worked out by the renderer (Gfx.citySquare); where nothing is drawn (no 3D view), nothing stands in the way.
 const trialCityOn=()=>!!view?.city&&(trial.ground||trial.low)&&typeof Gfx.cityPush==='function'&&(typeof Gfx.cityWorld==='function'?Gfx.cityWorld(trialSys().planet.kind):trialSys().planet.kind===0);// 2026-12-25 also the towns of a world with land (Gfx TOWN)
 // A place about the planet's centre → [u, v, height].
-function trialCityAt(pos){const R=trialSys().planet.radius;if(trial.ground){const o=trial.landUV||[0,0];return [pos[0]+o[0],pos[2]+o[1],tv.len(pos)-R];}const q=trialChart(),d=tv.sub(pos,q.P);return [q.u+tv.dot(d,q.a),q.v+tv.dot(d,q.b),tv.len(pos)-R];}
+function trialCityAt(pos){const R=trialSys().planet.radius;if(trial.ground){const o=trial.landUV||[0,0];if(typeof trialLandUse==='function')trialLandUse(trial.landS);return [pos[0]+o[0],pos[2]+o[1],tv.len(pos)-R];}const q=trialChart(),d=tv.sub(pos,q.P);return [q.u+tv.dot(d,q.a),q.v+tv.dot(d,q.b),tv.len(pos)-R];}
 // The same with the height over the streets there: a town stands on the land, the city on the smooth sphere.
 const trialStreetAt=pos=>{const q=trialCityAt(pos);if(typeof Gfx.cityBase==='function')q[2]-=Gfx.cityBase(q[0],q[1]);return q;};
 // A hull is felt as upright rounds that fill its plan, h: its half sizes (length, height, width), p: whose hull it is. → {by: the way out of what it stands in, up: whether it lies on a roof} or null.
@@ -12451,10 +12500,15 @@ function trialLandDust2(q){
  const L=C.clamp(trial.p.len,8,900),w=(trial.p.width||L*.5)*.5,g=trialLandGear(),low=tv.add(q.P,q.n,-(trial.asset.geometry.center[1]-g.G.low+q.b));sndAt('walker_step',q.P,{near:Math.max(400,L*3),far:2e4,gain:1,pitch:C.clamp(Math.pow(20/L,.25),.4,1.4)});
  for(let k=34;k--;){const a=k/34*Math.PI*2,d=tv.add(tv.scale(trialCol(q.R,0),Math.cos(a)),trialCol(q.R,2),Math.sin(a)),at=tv.add(tv.add(tv.add(low,trialCol(q.R,0),Math.cos(a)*L*.4),trialCol(q.R,2),Math.sin(a)*w),q.n,L*.01);fxPuff({hit:true,pos:at,vel:tv.scale(d,L*.04+4),max:rnd(4,8),r0:L*.02,r1:L*rnd(.06,.13),heat:0,fire:0,drag:.7,rise:.25,k:.4,col:trialLandDust(at)||[132,124,114]});}
 }
+// 2026-12-28 A flight that begins in the air begins over the dry land of the planet's map: round the sun's way, so that it stands as high as was asked, to the nearest such place.
+function trialStartDry(s,up,sun){
+ const W=typeof World!=='undefined'&&s.planet.world!=null&&s.planet.kind?World.of(s.planet):null;if(!W?.wet)return up;const c=tv.dot(up,sun),x=tv.add(up,sun,-c),y=tv.cross(sun,x);
+ for(let k=0;k<72;k++){const t=(k&1?1:-1)*Math.ceil(k/2)*Math.PI/36,n=tv.add(tv.add(tv.scale(sun,c),x,Math.cos(t)),y,Math.sin(t)),q=World.at(W,n);if(q.e>.012)return tv.norm(n);}return up;
+}
 function trialInitialPose(s){
  if(trial.ground){const up=[0,1,0],R=trialFrame([0,0,-1],up);return {P:tv.scale(up,s.planet.radius+trialGroundClear(R,up)+(trial.landUV?trialLandAt(tv.scale(up,s.planet.radius)):0)),R};}/* #181 on the day side, the sun 24° up */
  if(trialStartFree()&&trialStartOpt().ring){const q=trialYardStart(s);if(q)return q;}
- const port=typeof patrolGroundOn==='function'&&patrolGroundOn()?PATROL_GROUND.start:null/* 2026-12-27 a patrol that begins at a port on the ground */,low=(port||trialStartOpt()).sun/* how high the sun stands (the sine, nearly) where one begins in the air */,far=port?port.alt:trialStartFree()&&!(low!=null&&s.noBody)?trialStartAltitude(s):null;if(far&&low!=null){const sun=tv.norm(s.sun),base=Math.abs(sun[1])<.99?[0,1,0]:[0,0,1],up=tv.norm(tv.add(tv.norm(tv.add(base,sun,-tv.dot(base,sun))),sun,low));const ahead=tv.norm(tv.cross(sun,up)),at=typeof trialTownStart==='function'?trialTownStart(s,tv.scale(up,s.planet.radius+far),ahead):tv.scale(up,s.planet.radius+far),over=tv.norm(at);const level=tv.norm(tv.add(ahead,over,-tv.dot(ahead,over)));return {P:trialLandStart(s,at),R:trialFrame(port?.dip?tv.add(tv.scale(level,Math.cos(port.dip)),over,-Math.sin(port.dip)):level,over)};}if(far&&!port)return trialStartOpt().k==='edge'?{P:[(s.noBody?0:s.planet.radius)+far,0,0],R:trialFrame([-1,0,0],[0,1,0])}/* 2026-12-04 the edge of the disc lies sideways (R.SPACE.half is only 20,000 km up) */:{P:[0,s.planet.radius+far,0],R:trialFrame([0,-1,0],[1,0,0])};
+ const port=typeof patrolGroundOn==='function'&&patrolGroundOn()?PATROL_GROUND.start:null/* 2026-12-27 a patrol that begins at a port on the ground */,low=(port||trialStartOpt()).sun/* how high the sun stands (the sine, nearly) where one begins in the air */,far=port?port.alt:trialStartFree()&&!(low!=null&&s.noBody)?trialStartAltitude(s):null;if(far&&low!=null){const sun=tv.norm(s.sun),base=Math.abs(sun[1])<.99?[0,1,0]:[0,0,1];let up=tv.norm(tv.add(tv.norm(tv.add(base,sun,-tv.dot(base,sun))),sun,low));up=trialStartDry(s,up,sun);const ahead=tv.norm(tv.cross(sun,up)),at=typeof trialTownStart==='function'?trialTownStart(s,tv.scale(up,s.planet.radius+far),ahead):tv.scale(up,s.planet.radius+far),over=tv.norm(at);const level=tv.norm(tv.add(ahead,over,-tv.dot(ahead,over)));return {P:trialLandStart(s,at),R:trialFrame(port?.dip?tv.add(tv.scale(level,Math.cos(port.dip)),over,-Math.sin(port.dip)):level,over)};}if(far&&!port)return trialStartOpt().k==='edge'?{P:[(s.noBody?0:s.planet.radius)+far,0,0],R:trialFrame([-1,0,0],[0,1,0])}/* 2026-12-04 the edge of the disc lies sideways (R.SPACE.half is only 20,000 km up) */:{P:[0,s.planet.radius+far,0],R:trialFrame([0,-1,0],[1,0,0])};
  const radius=s.planet.radius+s.altitude;
  if(s.key!=='coruscant')return {P:[0,radius,0],R:[1,0,0,0,1,0,0,0,1]};
  // Begin above the evening/night side, with the sun four degrees below the
@@ -15676,7 +15730,7 @@ function veCommit(o,moves,label){
   let r;if(same)r=C.meshMoveVertices(p,ids,d,{mirror:st.ve.mirror});else{let cur=p;r={mesh:p.mesh};for(const i of ids){r=C.meshSetVertex({...cur,mesh:r.mesh},i,moves.get(i),{mirror:st.ve.mirror,planar:false});if(r.error)break;}}
   if(r.error){sndUI('ui_error');toast(esc(r.error));return false;}
   const center=p.c.slice(),peers=veSymmetryPeers(p);
-  const ok=mutate(label||'頂点を移動',()=>{const q=ship.parts.find(x=>x.id===p.id);q.mesh=r.mesh;C.refitStructMesh(q);for(const peer of peers){const t=ship.parts.find(x=>x.id===peer.id);if(t)veFollow(q,t,peer,center);}},'parts');
+  const ok=mutate(label||'頂点を移動',()=>{const q=ship.parts.find(x=>x.id===p.id);q.mesh=r.mesh;delete q.round;C.refitStructMesh(q);for(const peer of peers){const t=ship.parts.find(x=>x.id===peer.id);if(t)veFollow(q,t,peer,center);}},'parts');
   return ok!==false;
  }
  const local=o.local.map((l,i)=>moves.has(i)?moves.get(i):l);
@@ -15702,7 +15756,7 @@ function veSymmetryPeers(src){
 function veFollow(src,twin,peer,center){
  if(twin.form!=='mesh')return;let m=src.mesh;if(peer.z)m=C.mirrorStructMesh(m);if(peer.y)m=C.mirrorStructMesh(m);
  const reflect=p=>{let q=p;if(peer.y)q=C.vmirrorPoint(ship,q);if(peer.z)q=C.mirrorP(q);return q;};
- twin.mesh=m;twin.s=src.s.slice();twin.c=C.add(reflect(src.c),C.sub(peer.c,reflect(center)));
+ twin.mesh=m;if(src.round){let r=src.round;if(peer.z)r=C.mirrorRound(r);if(peer.y)r=C.mirrorRound(r);twin.round=r===src.round?structuredClone(r):r;}else delete twin.round;twin.s=src.s.slice();twin.c=C.add(reflect(src.c),C.sub(peer.c,reflect(center)));
 }
 function veUndoLocal(){if(st.ve.target?.kind!=='cutter'||!st.ve.hist.length)return false;Object.assign(st.solidCutter,JSON.parse(st.ve.hist.pop()));updateCutterDraft(true);return true;}
 function veBoundaryEdge(f,a,b){return f.some((v,i)=>v===a&&f[(i+1)%f.length]===b||v===b&&f[(i+1)%f.length]===a);}
@@ -15760,7 +15814,7 @@ function veChangeEdge(o,sel,remove=false){
  if(o.kind!=='struct'||sel.length!==2)return false;const action=remove?C.meshRemoveEdge:C.meshAddEdge;if(!action)return false;const pairs=[sel.slice()],verts=o.p.mesh.v;
  if(st.ve.mirror){const mirror=i=>verts.findIndex(v=>Math.abs(v[0]-verts[i][0])<1e-7&&Math.abs(v[1]-verts[i][1])<1e-7&&Math.abs(v[2]+verts[i][2])<1e-7),pair=sel.map(mirror);if(pair.every(i=>i>=0)&&pair.slice().sort((a,b)=>a-b).join(',')!==sel.slice().sort((a,b)=>a-b).join(',')){const source=o.faces.findIndex(f=>sel.every(i=>f.includes(i))),target=o.faces.findIndex(f=>pair.every(i=>f.includes(i)));if(remove?o.faces.some(f=>veBoundaryEdge(f,...pair)):target>=0&&target!==source)pairs.push(pair);}}
  let mesh=o.p.mesh;for(const[a,b]of pairs){const result=action(mesh,a,b);if(result.error){sndUI('ui_error');toast(esc(result.error));return false;}mesh=result.mesh;}
- const center=o.p.c.slice(),peers=veSymmetryPeers(o.p);return mutate(remove?'辺を削除して面を結合':'辺を追加して面を分割',()=>{const q=ship.parts.find(p=>p.id===o.p.id);q.mesh=mesh;for(const peer of peers){const twin=ship.parts.find(p=>p.id===peer.id);if(twin)veFollow(q,twin,peer,center);}},'parts')!==false;
+ const center=o.p.c.slice(),peers=veSymmetryPeers(o.p);return mutate(remove?'辺を削除して面を結合':'辺を追加して面を分割',()=>{const q=ship.parts.find(p=>p.id===o.p.id);q.mesh=mesh;delete q.round;for(const peer of peers){const twin=ship.parts.find(p=>p.id===peer.id);if(twin)veFollow(q,twin,peer,center);}},'parts')!==false;
 }
 function veButton(a){
  const o=veObject();if(!o)return;const sel=st.ve.sel.filter(i=>i<o.local.length);
@@ -15776,15 +15830,15 @@ function veButton(a){
    // User report 2026-11-14: the two ends of a diagonal drawn across a face are not an edge yet (the line is the
    // face's own division). The diagonal is first added as an edge, then the vertex goes on its middle.
    if(!o.faces.some(f=>veBoundaryEdge(f,x,y))){if(!o.faces.some(f=>f.includes(x)&&f.includes(y))){toast('辺でつながった2頂点、または同じ面の2頂点を選んでください');return;}const r=C.meshAddEdge(base,x,y);if(r.error){sndUI('ui_error');toast(esc(r.error));return;}base=r.mesh;}
-   const m=C.meshSplitEdge(base,x,y);mutate('辺に頂点を追加',()=>{ship.parts.find(q=>q.id===o.p.id).mesh=m;},'parts');st.ve.sel=[m.v.length-1];}
+   const m=C.meshSplitEdge(base,x,y);mutate('辺に頂点を追加',()=>{{const q=ship.parts.find(q=>q.id===o.p.id);q.mesh=m;delete q.round;}},'parts');st.ve.sel=[m.v.length-1];}
   else{const [x,y]=sel,mid=o.local[x].map((v,k)=>(v+o.local[y][k])/2),local=o.local.concat([mid]);const r=C.solidCutFromLocal(o.q,local);if(r.error){toast(esc(r.error));return;}st.ve.hist.push(JSON.stringify(o.q));Object.assign(st.solidCutter,r.cut);st.ve.sel=[local.length-1];updateCutterDraft(false);}
  }
  else if(a==='drop'&&sel.length===1){
-  if(o.kind==='struct'){const r=C.meshCollapseVertex(o.p.mesh,sel[0]);if(r.error){toast(esc(r.error));return;}mutate('頂点を削除',()=>{const q=ship.parts.find(x=>x.id===o.p.id);q.mesh=r.mesh;C.refitStructMesh(q);},'parts');}
+  if(o.kind==='struct'){const r=C.meshCollapseVertex(o.p.mesh,sel[0]);if(r.error){toast(esc(r.error));return;}mutate('頂点を削除',()=>{const q=ship.parts.find(x=>x.id===o.p.id);q.mesh=r.mesh;delete q.round;C.refitStructMesh(q);},'parts');}
   else{const local=o.local.filter((_,i)=>i!==sel[0]);const r=C.solidCutFromLocal(o.q,local);if(r.error){toast(esc(r.error));return;}st.ve.hist.push(JSON.stringify(o.q));Object.assign(st.solidCutter,r.cut);updateCutterDraft(false);}
   st.ve.sel=[];
  }
- else if(a==='extrude'&&sel.length>=3&&o.kind==='struct'){const fi=veSelectedFace(o,sel);if(fi<0){toast('1つの面の頂点をすべて選んでください');return;}const r=C.meshExtrudeFace(o.p,fi,+st.ve.face||0);if(r.error){toast(esc(r.error));return;}mutate('面を押し出す',()=>{const q=ship.parts.find(x=>x.id===o.p.id);q.mesh=r.mesh;C.refitStructMesh(q);},'parts');st.ve.sel=[];}
+ else if(a==='extrude'&&sel.length>=3&&o.kind==='struct'){const fi=veSelectedFace(o,sel);if(fi<0){toast('1つの面の頂点をすべて選んでください');return;}const r=C.meshExtrudeFace(o.p,fi,+st.ve.face||0);if(r.error){toast(esc(r.error));return;}mutate('面を押し出す',()=>{const q=ship.parts.find(x=>x.id===o.p.id);q.mesh=r.mesh;delete q.round;C.refitStructMesh(q);},'parts');st.ve.sel=[];}
  renderPanel();refreshVertexOverlay();
 }
 function bindVertexEdit(){
@@ -16235,7 +16289,7 @@ function sndSalvo(s, len) {
 const SND_PASS = new Map();
 function sndPassName(q) {
  if (q.kind === 'missile' || q.kind === 'ord') return 'pass_ord';
- const c = q.craft ? R.CRAFT[q.craft] : null, role = c?.role, heavy = q.craft && /sentinel|barge|c9979|laatc/.test(q.craft);
+ const c = q.craft ? R.CRAFT[q.craft] : null, role = c?.role, heavy = q.craft && /sentinel|barge|c9979|laat_c/.test(c?.example || q.craft)/* 2026-12-28 by the design's name: the landing craft are designs now */;
  if (role === 'shuttle' || role === 'lander' || role === 'gunship' || role === 'transport') return sndPick(heavy ? 'shuttle_heavy' : 'shuttle_light', 'flyby');
  return sndPick(q.craft ? craftFly(q.craft).pass || 'flyby_fighter' : 'flyby_fighter', 'flyby_fighter', 'flyby');
 }
@@ -16688,6 +16742,7 @@ function voyRestoreEmbarked(data){
 // squadrons counted as nothing outside a fleet battle (no landing craft, no air support, no hangar room, no price): each is entered under today's key, as the order of battle's are
 // above. A craft of the player's own whose figures have to be worked out anew from its plans is left to the first battle, as before.
 function voyCraftNow(ob) {
+ for (const sh of voyObShips(ob)) R.groundKeysNow(sh?.ground);
  for (const sh of voyObShips(ob)) for (const q of Array.isArray(sh?.air) ? sh.air : []) {
   if (!q || q.design?.blueprint && q.design.craft?.powerProfile?.profileVersion !== C.FLEET_PROFILE_VERSION) continue;
   const key = q.design ? R.registerDesignCraft(q.design) : R.craftKeyNow(q.craft);if (key && R.CRAFT[key]) { q.craft = key; if (R.CRAFT[key].snapshot) q.design = R.CRAFT[key].snapshot; }
@@ -17441,7 +17496,7 @@ function voyCraftOptions(opt,first){
  return foldOptions(foldRows(bundled,{first}))+`<optgroup label="標準機種">${all.filter(([,c])=>!c.design).map(opt).join('')}</optgroup>`;
 }
 function voySquadTypeOptions(q){
- return voyCraftOptions(([k,c])=>`<option value="${k}" ${k===q.craft?'selected':''}>${esc(c.name)}（${R.ROLE_NAME[c.role]}）</option>`,voy.setup?voyEdFac(voy.setup):null)+voyEmbarkedDesignOptions(q);
+ return voyCraftOptions(([k,c])=>`<option value="${k}" ${c===R.CRAFT[q.craft]?'selected':''}>${esc(c.name)}（${R.ROLE_NAME[c.role]}）</option>`,voy.setup?voyEdFac(voy.setup):null)+voyEmbarkedDesignOptions(q);
 }
 function voyNextSquadNumbers(air){
  const last=air[air.length-1],groupNo=last?.groupNo||1,wingNo=last?.wingNo||1;
@@ -17539,7 +17594,7 @@ function voyOrbatSheet() {
   <div class="voy-row">${voyEmbarkAddHTML(e, d)}<button type="button" class="btn sm ghost" data-vo="airdefault">航空隊・搭載艦を自動編成</button><button type="button" class="btn sm ghost" data-vo="airclear">航空隊をすべて外す</button></div>
   <p class="note">飛行団 → 飛行隊 → 中隊の順に編成します。同じ飛行団・飛行隊の番号を指定した中隊は、まとめて発艦・移動・攻撃・帰還します。</p>
   <p class="note">「設計した機体・小型艦」から追加すると、機種や艦種にかかわらず中隊として編成します。選択時の形状と性能を編成に保存するので、元の設計を変更・削除しても搭載済みの機体は変わりません。</p>
-  <p class="note">格納区画に入っても、出入口のハッチを通れない機体は発艦できません。シャトル・揚陸艇は地上部隊を降ろす輸送機で、艦隊戦では艦内に待機します。「艦艇」から追加した搭載艦は独立した艦として発進し、任務群に加わります。「航空隊・搭載艦を自動編成」を押すと、現在の編成が置き換わります。</p>`;
+  <p class="note">格納区画に入っても、出入口のハッチを通れない機体は発艦できません。シャトル・揚陸艇は地上部隊を降ろす輸送機です。C-9979とカイ級は、艦隊戦では艦内に待機します。「艦艇」から追加した搭載艦は独立した艦として発進し、任務群に加わります。「航空隊・搭載艦を自動編成」を押すと、現在の編成が置き換わります。</p>`;
  } else {
   const gs = (e.ground || []).map(r => R.regimentTotals(r)), troops = gs.reduce((n, x) => n + x.troops, 0), veh = gs.reduce((n, x) => n + x.size, 0), L = stow?.lift;
   const vehRows = stow ? stow.vehicles.map(v => `<li class="${v.unembarked || !v.landable ? 'bad' : ''}"><b>${esc(v.name)}</b> ${num(v.embarked)} / ${num(v.count)} 両${v.loaded ? `（輸送機に ${num(v.loaded)}）` : ''}${v.unembarked ? ` · ${num(v.unembarked)} 両入らず` : ''}${v.embarked && !v.landable ? ' · 積める輸送機なし' : ''}</li>`).join('') : '';
@@ -20388,15 +20443,9 @@ async function voySpectate(sys, followId) {
 // worlds take a look of their kind from their name.
 function voySysDesc(w, id) {
  const sy = w.sector.systems[id], radius = sy.planet?.radius || 6e6, gal = SYSTEMS[sy.planet?.gal], look = sy.planet?.look || voyWorldLook(sy);
- return {key: 'rts', noBody: Rts.sysNoBody(w, id), name: sy.name, note: sy.note || '', short: sy.name, planet: {radius, kind: look?.kind ?? sy.planet?.kind ?? 1, axis: sy.planet?.ring ? [-Math.cos(20 * Math.PI / 180), Math.sin(20 * Math.PI / 180), 0] : gal?.planet.axis || [0, 0, 1], ring: sy.planet?.ring || null, look: look?.look || look || null}, altitude: Math.max(200000, radius * .04), floor: 60000, sun: gal ? gal.sun.slice() : [-0.384, 0.5, 0.776], star: gal?.star ? {...gal.star,color:gal.star.color.slice()} : null, map: [0, 0]};
+ return {key: 'rts', noBody: Rts.sysNoBody(w, id), name: sy.name, note: sy.note || '', short: sy.name, planet: {radius, kind: look?.kind ?? sy.planet?.kind ?? 1, axis: sy.planet?.ring ? [-Math.cos(20 * Math.PI / 180), Math.sin(20 * Math.PI / 180), 0] : gal?.planet.axis || [0, 0, 1], ring: sy.planet?.ring || null, look: look?.look || look || null, world: sy.planet ? sy.planet.gal || sy.name : null/* 2026-12-28 its map (Core World) */, ...(w.scars?.[id]?.length ? {scars: w.scars[id], now: w.time} : {})/* where ships have burnt it */}, altitude: Math.max(200000, radius * .04), floor: 60000, sun: gal ? gal.sun.slice() : [-0.384, 0.5, 0.776], star: gal?.star ? {...gal.star,color:gal.star.color.slice()} : null, map: [0, 0]};
 }
-function voyWorldLook(sy) {
- if (sy.planet?.gal || !sy.planet) return null;const h = Galaxy.hash(sy.name), seed = (h % 997) / 13, k = sy.planet.kind;
- if (k === 2) { const pick = [[2, [seed, .02, .5, 1]], [2, [seed, -.06, .3, 1]], [8, [seed, 0, .5, 1]], [7, [seed, .45, .4, 1]], [6, [seed, 0, .1, 1]], [8, [seed, 1, .6, 1]]][h % 6]; return {kind: pick[0], look: pick[1]}; }
- if (k === 5) { const pick = [[5, [seed, 0, 0, 1]], [5, [seed, 1, 0, 1]], [6, [seed, 1, .1, 1]], [9, [seed, 0, 0, 1]], [5, [seed, 2, 0, 1]]][h % 5]; return {kind: pick[0], look: pick[1]}; }
- if (k === 4) return {kind: 4, look: [seed, (h >>> 5) % 3 === 0 ? .5 : 0, 0, 1]};
- return null;
-}
+function voyWorldLook(sy) { return World.lookOf(sy); /* 2026-12-28 in Core, where the ground battle needs it too */ }
 function voySpectateInit(snap = true) {
  const {w, sys, uid} = trial.rts, f = w.units.get(uid) && w.units.get(uid).sys === sys ? w.units.get(uid) : R.systemUnits(w, sys).find(R.alive);
  const up = tv.norm(trial.P), E = trialFrame(trialCol(trial.R, 0), up), O = voyAnchor(E, f);
@@ -20419,7 +20468,7 @@ function voySpectateRebase(u) {
  if (voy.over3d && voy.screen === 'tac') voyOrdersClose();/* 2026-12-02 (regression review) the command window was the old system's; the map window stays */
  const w = voy.w;trial.rts.sys = u.sys;trial.rts.uid = u.id;SYSTEMS.rts = voySysDesc(w, u.sys);trial.sysKey = 'rts';
  const s = trialSys();trial.P = [0, s.planet.radius + s.altitude, 0];trial.R = [1, 0, 0, 0, 1, 0, 0, 0, 1];trial.V = [0, 0, 0];trial.w = [0, 0, 0];
- trial.bolts = [];trial.vbolts = [];trial.fx = [];trial.wrecks = [];trial.dying = [];trial.puffs = [];trial.missiles = [];trial.hitcam = null;trialDust();spaceCineEnd();
+ trial.bolts = [];trial.vbolts = [];trial.fx = [];trial.wrecks = [];trial.dying = [];trial.puffs = [];trial.missiles = [];trial.hitcam = null;trial.chart = null/* the land of the old system's planet */;trialDust();spaceCineEnd();
  voySpectateInit(false);
 }
 // Follow u wherever it is: in this system, another one, or in hyperspace.
@@ -22887,22 +22936,29 @@ const gsPhone = () => document.body.classList.contains('touch') || Math.min(inne
 const gsWrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a <= -Math.PI) a += 2 * Math.PI; return a; };
 const gsRnd = (a, b) => a + Math.random() * (b - a);
 // Where a battle on this kind of world is fought: {kind, uv: the land under the middle of its map} (uv null: the city's level deck); null: no such ground is drawn (a gas giant, or no 3D view).
-function gsSite(kind, seed, flat = false, wide = false) {
+// 2026-12-28 at: {planet, n}, a place of a planet that has a map (Core Ground.groundOf, World): the field is then sought near that place, on the land that the picture from orbit shows there (Gfx.landSite), and S is that land; its terrain: the shares of its country. on: only whether there is such a ground, not where.
+function gsSite(kind, seed, flat = false, wide = false, at = null, biome = null, on = false, lie = null) {
  if (!view?.gl || typeof Gfx.landAt !== 'function' || typeof view.setFigures !== 'function' || view.canFigures?.() === false) return null; if (kind === 0) return {kind, uv: null};
+ const W = at && typeof Gfx.landSite === 'function' && World.of(at.planet);if (W && W.kind === kind && Gfx.LAND.kinds[kind] && trialPlaceCan()) { if (on) return {kind, uv: [0, 0]};const q = Gfx.landSite(W, at.n, at.planet.radius, GD.terrainShares(kind, biome, lie), {flat: flat || wide, plain: flat || wide || lie === 'flat', ...(wide ? {w: 6000, d: 4000} : {})});if (q) return {kind, uv: q.uv, S: q.S}; }
  const l = wide && GS_WIDE[kind] || flat && GS_FLATS[kind] || GS_SITES[kind]; return l && Gfx.LAND.kinds[kind] && trialPlaceCan() ? {kind, uv: l[(seed >>> 0) % l.length]} : null;
 }
 // The ground as Core asks for it (cfg.land): [height of the ground, of the water over it or null] at a place of the battle's map. What was worked out for a site is kept.
 const gsLands = new Map();
 const gsFlat = b => !!GD.MISSIONS[b?.mission]?.flat, gsWide = b => !!GD.MISSIONS[b?.mission]?.field;
-function gsLand(kind, seed, flat = false, wide = false) {
- const s = gsSite(kind, seed, flat, wide); if (!s) return null; const key = kind + '|' + s.uv; let g = gsLands.get(key); if (!g) gsLands.set(key, g = {site: s, cells: new Map(), at: (x, y) => s.uv ? gsFloor(g, x, y) : [0, null]}); return g;
+function gsLand(kind, seed, flat = false, wide = false, at = null, biome = null, lie = null) {
+ const place = at && [at.planet.world, at.n, kind, flat, wide, biome].join('|'), was = place && gsLands.get(place);if (was) { if (was.free && !(gs.on && gs.land === was)) was.site.S.clear = was.free/* not where the battle before this one had its objectives */;return was; }const s = gsSite(kind, seed, flat, wide, at, biome, false, lie); if (!s) return null; const key = s.S ? place : kind + '|' + s.uv; if (gsLands.size > 24) gsLands.clear(); let g = gsLands.get(key); if (!g) gsLands.set(key, g = {site: s, cells: new Map(), at: (x, y) => s.uv ? gsFloor(g, x, y) : [0, null]}); if (s.S?.woods) gsWoods(g, wide ? [6000, 4000] : [3000, 2000], biome); return g;
+}
+// 2026-12-28 (user「森林もバイオームを作って」) The woods of the field are those that are drawn there (Gfx.landWoods), clear where one comes down (its southern end) and, once Core has chosen them, about the objectives (gsOpen); none where a city stands.
+function gsWoods(g, [w, d], biome) {
+ const S = g.site.S, [u, v] = g.site.uv, u0 = u - 1500, v0 = v - 1000; g.box = [u0, v0, u0 + w, v0 + d]; g.zone = {u: u0 + w / 2, v: v0 + d - 180, w: w + 200, d: 440}; const none = biome === 'city' || biome === 'burnt'; S.clear = none ? [{u: u0 + w / 2, v: v0 + d / 2, w: w + 300, d: d + 300}] : [g.zone]; g.free = S.clear; if (!none) { g.cover = (x, y) => Gfx.woodsAt(S, u0 + x, v0 + y) > .5 ? 1 : 0; g.stand = (x, y) => Gfx.groveAt(S, u0 + x, v0 + y); }
 }
 // One point of the grid the ground is drawn on, and the ground between four of them.
 function gsCorner(g, a, b) {
- const k = (a + 32768) * 65536 + b + 32768; let q = g.cells.get(k); if (!q) { const c = GS.step, K = Gfx.LAND.kinds[g.site.kind], h = Gfx.landAt(g.site.kind, a * c, b * c, c * .8), w = Math.max(K.sea > -5 ? 0 : -1e4, Math.abs(Gfx.landAt.river) < 1.4 ? Gfx.landAt.water : -1e4); g.cells.set(k, q = [h, w]); } return q;
+ const k = (a + 4194304) * 8388608 + b + 4194304; let q = g.cells.get(k); if (!q) { const c = gsStep(g), K = Gfx.LAND.kinds[g.site.kind]; q = Gfx.landWith(g.site.S || null, () => { const h = Gfx.landAt(g.site.kind, a * c, b * c, c * .8); return [h, Math.max(K.sea > -5 ? 0 : -1e4, Math.abs(Gfx.landAt.river) < 1.4 ? Gfx.landAt.water : -1e4)]; }); g.cells.set(k, q); } return q;
 }
+const gsStep = g => g.site.S?.brooks ? GS.step / 4/* the floor of a wood has banks and brooks, and is drawn finer (Gfx drawLand: least) */ : GS.step;
 function gsFloor(g, x, y) {
- const u = (g.site.uv[0] + x - 1500) / GS.step, v = (g.site.uv[1] + y - 1000) / GS.step, a = Math.floor(u), b = Math.floor(v), p = u - a, q = v - b, A = gsCorner(g, a, b), B = gsCorner(g, a + 1, b), C1 = gsCorner(g, a, b + 1), D = gsCorner(g, a + 1, b + 1), m = i => (A[i] * (1 - p) + B[i] * p) * (1 - q) + (C1[i] * (1 - p) + D[i] * p) * q, h = m(0), w = m(1);
+ const s = gsStep(g), u = (g.site.uv[0] + x - 1500) / s, v = (g.site.uv[1] + y - 1000) / s, a = Math.floor(u), b = Math.floor(v), p = u - a, q = v - b, A = gsCorner(g, a, b), B = gsCorner(g, a + 1, b), C1 = gsCorner(g, a, b + 1), D = gsCorner(g, a + 1, b + 1), m = i => (A[i] * (1 - p) + B[i] * p) * (1 - q) + (C1[i] * (1 - p) + D[i] * p) * q, h = m(0), w = m(1);
  return [h, w > h ? w : null];
 }
 // ---- the scene's places ----
@@ -22910,18 +22966,22 @@ const gsR = () => trialSys().planet.radius;
 const gsAt = (x, y, h) => { const R = gsR(), X = x - 1500, Z = y - 1000, s = (R + h) / R; return [X * s, Math.sqrt(R * R - X * X - Z * Z) * s, Z * s]; };
 const gsMap = p => { const s = gsR() / tv.len(p); return [p[0] * s + 1500, p[2] * s + 1000]; };
 // The ground a figure stands on: as it is drawn there now (far off the land is drawn coarser), the ramp and the hold of the landing craft it comes out of over it.
-function gsGround(x, y, far) { if (!gs.land?.site.uv) return 0; const s = gs.land.site; if (far) { const h = Gfx.landGround(s.kind, s.uv[0] + x - 1500, s.uv[1] + y - 1000, view.land); return h; } return gsFloor(gs.land, x, y)[0]; }
+function gsGround(x, y, far) { if (!gs.land?.site.uv) return 0; const s = gs.land.site; if (far) return Gfx.landWith(s.S || null, () => Gfx.landGround(s.kind, s.uv[0] + x - 1500, s.uv[1] + y - 1000, view.land)); return gsFloor(gs.land, x, y)[0]; }
 
+// 2026-12-28 (user「確認してなければ空にも描いて」) The same body over a battle on the ground: up while it is fought, across the sky from the sun so that its lit side is seen, at a height and bearing of the place's own (n) ★.
+function groundParent(key,n,sun){
+ const sp=R.sceneParent(key);if(!sp)return null;const x=n?Math.abs(tv.dot(n,sp.dir)):.5,q=n?n[0]*7.3+n[2]*4.1:0,el=(12+6*x)*Math.PI/180/* low, so that it is seen over the trees and by an eye that looks along the ground */,az=Math.atan2(-sun[2],-sun[0])+.75*Math.sin(q*2.7),dir=[Math.cos(el)*Math.cos(az),Math.sin(el),Math.cos(el)*Math.sin(az)];
+ return [{center:tv.scale(dir,SCENE_SKY.parentDist),radius:SCENE_SKY.parentDist*Math.sin(SCENE_SKY.parentAng),sun,kind:sp.kind,axis:tv.norm([.32,.92,.2]),ring:[0,0],look:null,star:null,parent:true}];}
 // ---------- opening and closing ----------
-const GS_BORROWS = ['ground', 'landUV', 'sysKey', 'P', 't', 'fx', 'puffs', 'dying', 'wrecks', 'blasts', 'shocks', 'bolts', 'vbolts', 'cbolts', 'missiles', 'battle', 'asset', 'field', 'ruins', 'air0', 'low', 'turrets', 'booms', 'wounds', 'chart', 'foeCraft', 'ownCraft', 'foeMissiles', 'craftGhosts', 'cord', 'targets', 'drones', 'camF'];
+const GS_BORROWS = ['ground', 'landUV', 'landS', 'landBox', 'sysKey', 'P', 't', 'fx', 'puffs', 'dying', 'wrecks', 'blasts', 'shocks', 'bolts', 'vbolts', 'cbolts', 'missiles', 'battle', 'asset', 'field', 'ruins', 'air0', 'low', 'turrets', 'booms', 'wounds', 'chart', 'foeCraft', 'ownCraft', 'foeMissiles', 'craftGhosts', 'cord', 'targets', 'drones', 'camF'];
 // b: the battle; o.sys: the description of the world for the 3D views (voySysDesc), without it a world of its kind. true: the scene is on.
 function gsOpen(b, o = {}) {
- if (gs.on) gsClose(); const kind = b?.map?.kind; if (trial.on || !view || renderHealth.lost || renderRetryTimer) return false; const land = gsLand(kind, b.seed, gsFlat(b), gsWide(b)); if (!land) return false;
+ if (gs.on) gsClose(); const kind = b?.map?.kind; if (trial.on || !view || renderHealth.lost || renderRetryTimer) return false; const at = b.planet?.at || null, land = gsLand(kind, b.seed, gsFlat(b), gsWide(b), at, b.map.biome, b.map.lie); if (!land) return false; if (land.cover) land.site.S.clear = [land.zone, ...b.map.objectives.map(o => { const c = b.map.cell, mid = x => (Math.floor(x / c) + .5) * c; return {u: land.box[0] + mid(o.pos[0]), v: land.box[1] + mid(o.pos[1]), r: 165}; })];
  const was = {cam: JSON.parse(JSON.stringify(view.cam)), off: [...view.off], scale: view.renderScale, sys: SYSTEMS.gs, trial: Object.fromEntries(GS_BORROWS.map(k => [k, trial[k]]))}, like = Object.values(SYSTEMS).find(s => s.key !== 'gs' && !s.noBody && s.planet?.kind === kind && !s.planet.ring);
- const S = o.sys || like || SYSTEMS.coruscant, sun = tv.norm(Array.isArray(S.sun) ? S.sun : S.sun?.dir || [-.384, .5, .776]);
- SYSTEMS.gs = {...S, key: 'gs', noBody: false, planet: {...S.planet, kind, look: S.planet.kind === kind ? S.planet.look : null}, sun: sun[1] > .25 ? sun : tv.norm([sun[0], .42, sun[2]])/* a battle is fought by day */};
- Object.assign(gs, {on: true, b, land, was, time: b.time + (b.acc || 0), last: 0, sweeps: null, hud: 0, seen: new WeakSet(b.fx || []), fell: new WeakSet(b.falls || []), figs: new Map(), cars: new Map(), downed: new Map(), dead: [], flights: [], assets: new Map(), landers: new Map(), pend: [], buf: {}, focus: [1500, 1300], h: null, touched: 0, follow: null, prey: null, trees: null, frameMs: 0, soldiers: !!view.canSoldiers?.(), ...gsAmple()});
- Object.assign(trial, {ground: true, landUV: land.site.uv, sysKey: 'gs', P: gsAt(1500, 1300, 0), t: 0, fx: [], puffs: [], dying: [], wrecks: [], blasts: [], shocks: [], bolts: [], vbolts: [], cbolts: [], missiles: [], battle: null, asset: null, field: land.site.uv ? null : {u: 0, v: 0, r: TRIAL_FIELD}, ruins: null, air0: 0, low: false, turrets: [], booms: [], wounds: [], chart: null, foeCraft: [], ownCraft: [], foeMissiles: [], craftGhosts: [], cord: [], targets: [], drones: []});
+ const own = at && SYSTEMS[at.planet.world], S = o.sys || (own?.planet?.kind === kind ? own : null) || like || SYSTEMS.coruscant, sun = tv.norm(Array.isArray(S.sun) ? S.sun : S.sun?.dir || [-.384, .5, .776]);
+ SYSTEMS.gs = {...S, key: 'gs', noBody: false, planet: {...S.planet, kind, look: at ? at.planet.look : S.planet.kind === kind ? S.planet.look : null, world: at ? at.planet.world : null, axis: at ? at.planet.axis : S.planet.axis, radius: at ? at.planet.radius : S.planet.radius}, sun: sun[1] > .25 ? sun : tv.norm([sun[0], .42, sun[2]])/* a battle is fought by day */};
+ Object.assign(gs, {on: true, b, land, parent: groundParent(at ? at.planet.world : S.planet?.world, at?.n, SYSTEMS.gs.sun), was, time: b.time + (b.acc || 0), last: 0, sweeps: null, hud: 0, seen: new WeakSet(b.fx || []), fell: new WeakSet(b.falls || []), figs: new Map(), cars: new Map(), downed: new Map(), dead: [], flights: [], assets: new Map(), landers: new Map(), pend: [], buf: {}, focus: [1500, 1300], h: null, touched: 0, follow: null, prey: null, trees: null, frameMs: 0, soldiers: !!view.canSoldiers?.(), ...gsAmple()});
+ Object.assign(trial, {ground: true, landUV: land.site.uv, landS: land.site.S || null, landBox: land.box || null, sysKey: 'gs', P: gsAt(1500, 1300, 0), t: 0, fx: [], puffs: [], dying: [], wrecks: [], blasts: [], shocks: [], bolts: [], vbolts: [], cbolts: [], missiles: [], battle: null, asset: null, field: land.site.uv ? null : {u: 0, v: 0, r: TRIAL_FIELD}, ruins: null, air0: 0, low: false, turrets: [], booms: [], wounds: [], chart: null, foeCraft: [], ownCraft: [], foeMissiles: [], craftGhosts: [], cord: [], targets: [], drones: []});
  view.off = [0, 0, 0]; view.renderScale = 1; view.cam = {...view.cam, target: [0, 0, 0], ortho: false, th: Math.PI / 2, ph: 1.12, r: 620}; delete view.cam.near; view.dropWorld?.(); document.body.classList.add('gnd-3d');
  gsModels(); gsStart(); return true;
 }
@@ -23366,10 +23426,17 @@ function gsFigures() {
  for (const o of b.map.objectives) { const P = gsAt(o.pos[0], o.pos[1], gsGround(o.pos[0], o.pos[1], tv.len(tv.sub(gsAt(o.pos[0], o.pos[1], 0), eye)) > 620)); gsPut('mast', P, [1, 0, 0], tv.norm(P), [3, 16, 3], o.owner === 0 ? [.3, .72, .86] : o.owner === 1 ? [.9, .35, .3] : [.8, .8, .8], trial.t); }
  gsScenery(eye); units.push(...gsLanders(gs.dt), ...gsFlights()); const l = Object.entries(gs.buf).filter(([, B]) => B.n > 0); view.setFigures(l.filter(([m]) => !m.includes(':')).map(([m, B]) => ({m, n: B.n, d: B.d}))); if (gs.soldiers) view.setSoldiers(l.filter(([m]) => m.includes(':')).map(([m, B]) => ({m: m.slice(0, -2), l: +m.slice(-1), n: B.n, d: B.d}))); return units;
 }
+// 2026-12-28 What stands in the woods of each country of a planet's map (World.BIOMES): m: the figure, n: how many to a square, S: its least size and what chance adds (m), c: its colour and what chance adds.
+const GS_WOODS = {
+ giant: {m: 'tree', n: 6, S: [16, 60, 8, 24], c: [.10, .20, .07, .06]}, grass: {m: 'tree', n: 12, S: [6, 11, 5, 9], c: [.15, .26, .10, .08]}, forest: {m: 'tree', n: 15, S: [11, 22, 8, 17], c: [.09, .19, .07, .06]}, jungle: {m: 'tree', n: 16, S: [14, 18, 11, 15], c: [.10, .22, .06, .06]}, swamp: {m: 'tree', n: 11, S: [10, 11, 8, 10], c: [.13, .17, .08, .05]},
+ steppe: {m: 'tree', n: 6, S: [5, 5, 4, 4], c: [.30, .29, .13, .08]}, tundra: {m: 'tree', n: 6, S: [3, 5, 2, 4], c: [.20, .25, .17, .06]}, mount: {m: 'tree', n: 11, S: [5, 10, 4, 9], c: [.10, .18, .10, .06]}, coast: {m: 'tree', n: 11, S: [6, 9, 5, 8], c: [.17, .30, .10, .07]},
+ fungus: {m: 'tree', n: 11, S: [12, 13, 12, 16], c: [.44, .22, .30, .16]}, gloom: {m: 'tree', n: 13, S: [9, 19, 8, 14], c: [.07, .08, .15, .05]}, crystal: {m: 'rock', n: 8, S: [4, 9, 5, 16], c: [.48, .68, .76, .14]},
+ desert: {m: 'rock', n: 6, S: [5, 3, 9, 9], c: [.60, .42, .28, .06]}, rock: {m: 'rock', n: 7, S: [6, 5, 10, 14], c: [.52, .34, .22, .06]}, salt: {m: 'rock', n: 4, S: [4, 2, 6, 4], c: [.56, .28, .20, .06]}, ice: {m: 'rock', n: 6, S: [5, 3, 9, 9], c: [.62, .68, .76, .06]}, barren: {m: 'rock', n: 6, S: [5, 3, 9, 9], c: [.34, .30, .27, .05]},
+ lava: {m: 'rock', n: 6, S: [5, 4, 9, 12], c: [.13, .11, .10, .04]}, ash: {m: 'rock', n: 5, S: [5, 3, 9, 7], c: [.17, .15, .14, .04]}, burnt: {m: 'rock', n: 4, S: [4, 2, 7, 4], c: [.07, .06, .06, .03]}};
 // What the woods and the blocks of the map look like: trees, rocks where nothing grows, and houses, placed once by the battle's own seed.
 function gsScenery(eye) {
- const m = gs.b.map; if (!gs.trees) { const l = gs.trees = [], rand = R.rng(gs.b.seed * 131 + 5), most = GS.trees[gsPhone() ? 1 : 0], cells = []; m.t.forEach((c, i) => { if (c === 1) cells.push(i); }); const houses = m.urban || m.kind === 0, bare = [4, 5, 6, 9].includes(m.kind), each = Math.max(2, Math.min(houses ? 4 : bare ? 6 : 14, Math.floor(most / Math.max(1, cells.length))));
-  for (const i of cells) for (let k = 0; k < each; k++) { const x = (i % m.cols + rand()) * m.cell, y = (Math.floor(i / m.cols) + rand()) * m.cell, s = rand(); l.push(houses ? {m: 'block', x, y, S: [14 + s * 16, 10 + rand() * 13, 14 + rand() * 16], a: Math.floor(rand() * 4) * Math.PI / 2, c: [.46 + s * .12, .46 + s * .1, .46 + s * .08]} : bare ? {m: 'rock', x, y, S: [5 + s * 9, 3 + s * 9, 5 + rand() * 8], a: rand() * 6.28, c: ({4: [.62, .68, .76], 6: [.60, .42, .28], 9: [.16, .13, .12]})[m.kind] || [.34, .30, .27]} : {m: 'tree', x, y, S: [6 + s * 5, 11 + s * 9, 6 + s * 5], a: rand() * 6.28, c: m.kind === 8 ? [.10 + s * .05, .22 + s * .08, .07] : [.15 + s * .08, .26 + s * .08, .10]}); } }
+ const m = gs.b.map; if (!gs.trees) { const l = gs.trees = [], rand = R.rng(gs.b.seed * 131 + 5), most = GS.trees[gsPhone() ? 1 : 0], cells = []; m.t.forEach((c, i) => { if (c === 1) cells.push(i); }); const houses = m.urban || m.kind === 0, bare = [4, 5, 6, 9].includes(m.kind), own = houses ? null : GS_WOODS[gs.land?.site.S && !gs.land.cover && m.biome && World.BIOMES[m.biome].tree ? m.kind === 4 ? 'ice' : 'rock' : m.biome], grown = own && gs.land?.cover/* its trees are the land's own (Gfx drawTrees) */, each = Math.max(2, Math.min(houses ? 4 : own ? own.n : bare ? 6 : 14, Math.floor(most / Math.max(1, cells.length))));
+  if (!grown) for (const i of cells) for (let k = 0; k < each; k++) { const x = (i % m.cols + rand()) * m.cell, y = (Math.floor(i / m.cols) + rand()) * m.cell, s = rand(); l.push(houses ? {m: 'block', x, y, S: [14 + s * 16, 10 + rand() * 13, 14 + rand() * 16], a: Math.floor(rand() * 4) * Math.PI / 2, c: [.46 + s * .12, .46 + s * .1, .46 + s * .08]} : own ? {m: own.m, x, y, S: [own.S[0] + s * own.S[2], own.S[1] + s * own.S[3], own.S[0] + rand() * own.S[2]], a: rand() * 6.28, c: [0, 1, 2].map(i => own.c[i] + (s - .5) * own.c[3])} : bare ? {m: 'rock', x, y, S: [5 + s * 9, 3 + s * 9, 5 + rand() * 8], a: rand() * 6.28, c: ({4: [.62, .68, .76], 6: [.60, .42, .28], 9: [.16, .13, .12]})[m.kind] || [.34, .30, .27]} : {m: 'tree', x, y, S: [6 + s * 5, 11 + s * 9, 6 + s * 5], a: rand() * 6.28, c: m.kind === 8 ? [.10 + s * .05, .22 + s * .08, .07] : [.15 + s * .08, .26 + s * .08, .10]}); } }
  for (const t of gs.trees) { const d = Math.hypot(t.x - gs.focus[0], t.y - gs.focus[1]); if (d > 2300) continue; const far = d > 420; if (t.h == null || t.far !== far || far && gs.moved) { t.h = gsGround(t.x, t.y, far) - (t.m === 'block' ? 2.6 : .4)/* a house stands into the slope */; t.far = far; } const P = gsAt(t.x, t.y, t.h); gsPut(t.m, P, [Math.cos(t.a), 0, Math.sin(t.a)], tv.norm(P), t.S, t.c); }
 }
 // ---- the eye ----
@@ -23435,7 +23502,7 @@ function gsBind(box) {
 // The fleet battle goes on behind a landing that is shown (the main loop calls this in place of the maps' own loop).
 function gsWorld(now) { const w = voy.w; if (!w || !voy.open || !GV.fleet) return; const real = voy.last ? Math.min(.1, (now - voy.last) / 1000) : 0; voy.last = now; if (GV.paused) return; voy.speed = GV.speed; if (!w.result) voyTick(real); /* once that battle is over the landing has its own clock (gdFleetStep) */ }
 // The land of a system of the fleet battle, for Core's landings there: the world as it is drawn from orbit (voySysDesc), so the armies meet on what one saw from the bridge.
-if (R.groundHooks) R.groundHooks.land = (w, sys, seed) => { let d = null; try { d = voySysDesc(w, sys); } catch (e) { return null; } if (!d || d.noBody) return null; const land = gsLand(d.planet.kind, seed); return land ? {kind: d.planet.kind, land} : null; };
+if (R.groundHooks) R.groundHooks.land = (w, sys, seed, at) => { let d = null; try { d = voySysDesc(w, sys); } catch (e) { return null; } if (!d || d.noBody) return null; const land = gsLand(d.planet.kind, seed, false, false, at?.at || null, at?.biome, at?.lie); return land ? {kind: d.planet.kind, land, ...(at ? {biome: at.biome} : {})} : null; };
 
 // ============================================================
 // v26 PLAN-007 ground combat (v27: the players' walker and vehicle designer was retired): the ground battle view (a 2D
@@ -23528,7 +23595,7 @@ function gdBattle(cfg, opt = {}) {
 // 2026-12-26 The battle in 3D on its world's land (gsOpen), or on the flat map: where there is no such view, or by the button.
 const gd3 = () => typeof gsOn === 'function' && gsOn();
 function gd3D(on) {
- const b = GV.b, el = GV.el;if (typeof gsOpen !== 'function' || !b || !el) return;let can = !!gsSite(b.map.kind, b.seed, gsFlat(b), gsWide(b));
+ const b = GV.b, el = GV.el;if (typeof gsOpen !== 'function' || !b || !el) return;let can = !!gsSite(b.map.kind, b.seed, gsFlat(b), gsWide(b), b.planet?.at || null, b.map.biome, true);
  if (on && can && !gd3()) { try { can = gsOpen(b, {sys: GV.sys}); } catch (e) { console.error(e); gsClose(); can = false; }/* what it borrowed goes back */ if (can && !b.time) GV.speed = 1; else if (can) { const s = gdChosen(b);if (s.length && gs) { const m = [0, 1].map(k => s.reduce((n, u) => n + u.pos[k], 0) / s.length), d = u => Math.hypot(u.pos[0] - m[0], u.pos[1] - m[1]);gs.focus = [...s.reduce((p, u) => d(u) < d(p) ? u : p).pos];gs.h = null;gs.touched = 1; } } } else if (!on) gsClose();
  const t = el.querySelector('[data-gv="view3d"]'), z = el.querySelector('[data-gv="zoom"]');t.hidden = !can;t.textContent = T(gd3() ? '地図' : '3D');z.hidden = gd3();GV.z = 1;GV.pan = [0, 0];
 }
@@ -23571,7 +23638,7 @@ function gdRelief(b) {
  if (hi > lo) for (let l = Math.ceil(lo / by) * by; l < hi; l += by) cross(Math.round(l / by) % 5 ? line : bold, h, l);
  cross(shore, w, 0);for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const k = j * nx + i, A = [[0, 0, w[k]], [1, 0, w[k + 1]], [1, 1, w[k + nx + 1]], [0, 1, w[k + nx]]], poly = [];if (A.every(q => q[2] < 0)) continue;A.forEach((q, e) => { const n = A[(e + 1) % 4];if (q[2] >= 0) poly.push([q[0], q[1]]);if (q[2] >= 0 !== n[2] >= 0) { const r = q[2] / (q[2] - n[2]);poly.push([q[0] + (n[0] - q[0]) * r, q[1] + (n[1] - q[1]) * r]); } });poly.forEach((q, e) => sea[e ? 'lineTo' : 'moveTo']((i + q[0]) * S, (j + q[1]) * S));sea.closePath(); }
  // The light comes from the upper left of the map; the woods, hills and open ground keep their colours.
- const cv = document.createElement('canvas'), c = cv.getContext('2d'), pal = (GD_PAL[m.kind] || GD_PAL[2]).map(q => [1, 3, 5].map(i => parseInt(q.slice(i, i + 2), 16)));cv.width = nx - 1;cv.height = ny - 1;const im = c.createImageData(nx - 1, ny - 1);
+ const cv = document.createElement('canvas'), c = cv.getContext('2d'), pal = gdPal(m).map(q => [1, 3, 5].map(i => parseInt(q.slice(i, i + 2), 16)));cv.width = nx - 1;cv.height = ny - 1;const im = c.createImageData(nx - 1, ny - 1);
  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const k = j * nx + i, t = m.t[Math.min(m.rows - 1, Math.floor((j + .5) * S / m.cell)) * m.cols + Math.min(m.cols - 1, Math.floor((i + .5) * S / m.cell))], col = pal[t === 3 ? 0 : t] || pal[0], gx = (h[k + 1] - h[k]) / S, gy = (h[k + nx] - h[k]) / S, lit = Math.max(.55, Math.min(1.5, 1 + (gx + gy) * 1.6 + ((h[k] - lo) / Math.max(1, hi - lo) - .5) * .3)), o = (j * (nx - 1) + i) * 4;for (let e = 0; e < 3; e++) im.data[o + e] = Math.min(255, col[e] * lit);im.data[o + 3] = 255; }
  const woods = new Path2D(), q = m.cell;for (let i = 0; i < m.t.length; i++) if (m.t[i] === 1) { const x = i % m.cols * q, y = Math.floor(i / m.cols) * q;if (m.urban) { woods.rect(x + q * .15, y + q * .15, q * .3, q * .3);woods.rect(x + q * .55, y + q * .5, q * .3, q * .35); } else for (const [a, d] of [[.25, .3], [.7, .25], [.45, .7]]) { woods.moveTo(x + q * (a + .13), y + q * d);woods.arc(x + q * a, y + q * d, q * .13, 0, 7); } }
  c.putImageData(im, 0, 0);return GV.relief = {b, by, line, bold, sea, shore, woods, cv, hatch: new Map(), id: (GV.reliefs = (GV.reliefs || 0) + 1)};
@@ -23588,12 +23655,18 @@ function gdSheet(b, V, rel, sel) {
  const cv = S.cv, c = cv.getContext('2d'), m = b.map, M = m, X = V.p(1000, 0), Y = V.p(0, 1000), k = V.k, on = () => c.setTransform(V.dpr * (X[0] - o[0]) / 1000, V.dpr * (X[1] - o[1]) / 1000, V.dpr * (Y[0] - o[0]) / 1000, V.dpr * (Y[1] - o[1]) / 1000, V.dpr * o[0], V.dpr * o[1]);cv.width = Math.round(V.W * V.dpr);cv.height = Math.round(V.H * V.dpr);
  c.setTransform(1, 0, 0, 1, 0, 0);c.fillStyle = '#05090c';c.fillRect(0, 0, cv.width, cv.height);on();c.save();c.beginPath();c.rect(0, 0, M.W, M.H);c.clip();c.imageSmoothingEnabled = true;c.drawImage(rel.cv, 0, 0, M.W, M.H);
  c.fillStyle = 'rgba(0,0,0,.2)';c.fill(rel.woods);
- c.fillStyle = (GD_PAL[m.kind] || GD_PAL[2])[3];c.strokeStyle = c.fillStyle;c.lineWidth = .7 / k;c.fill(rel.sea);c.stroke(rel.sea);c.strokeStyle = 'rgba(170,215,240,.6)';c.lineWidth = 1.1 / k;c.stroke(rel.shore);
+ c.fillStyle = gdPal(m)[3];c.strokeStyle = c.fillStyle;c.lineWidth = .7 / k;c.fill(rel.sea);c.stroke(rel.sea);c.strokeStyle = 'rgba(170,215,240,.6)';c.lineWidth = 1.1 / k;c.stroke(rel.shore);
  c.strokeStyle = 'rgba(255,240,205,.2)';c.lineWidth = .8 / k;c.stroke(rel.line);c.strokeStyle = 'rgba(255,240,205,.4)';c.lineWidth = 1.2 / k;c.stroke(rel.bold);
  if (hatch) { c.strokeStyle = 'rgba(255,120,95,.34)';c.lineWidth = 1 / k;c.stroke(hatch); }c.restore();return cv;
 }
+// The same for a battle in a country of a planet's map, from the colours it has seen from orbit and on the ground.
+const gdPals = new Map();
+function gdPal(m) {
+ const own = GD_PAL[m.biome ? {7: 9, 9: 7}[m.kind] ?? m.kind : m.kind]/* the old table has the seas' world and the fires' the one in the other's place */ || GD_PAL[2], B = m.biome && World.BIOMES[m.biome];if (!B?.c || m.urban) return own;const key = m.kind + m.biome;let q = gdPals.get(key);if (q) return q;
+ const hex = (c, k) => '#' + c.map(x => Math.round(Math.max(18, Math.min(205, 255 * Math.pow(x, 1 / 1.7) * k))).toString(16).padStart(2, '0')).join(''), wood = GS_WOODS[m.biome];gdPals.set(key, q = [hex(B.c[0], .72), wood ? hex(wood.c.slice(0, 3), .52) : own[1], hex(B.c[1], .8), own[3]]);return q;
+}
 function gdDraw() {
- const b = GV.b, ctx = GV.ctx, cv = ctx?.canvas;if (!b || !cv) return;if (gd3()) { GV.v = gsView(cv); gsOverlay(ctx, GV.v); return; }const V = gdView(cv), m = b.map, pal = GD_PAL[m.kind] || GD_PAL[2], rel = gdRelief(b);GV.v = V;
+ const b = GV.b, ctx = GV.ctx, cv = ctx?.canvas;if (!b || !cv) return;if (gd3()) { GV.v = gsView(cv); gsOverlay(ctx, GV.v); return; }const V = gdView(cv), m = b.map, pal = gdPal(m), rel = gdRelief(b);GV.v = V;
  if (rel) { ctx.setTransform(1, 0, 0, 1, 0, 0);ctx.drawImage(gdSheet(b, V, rel, gdChosen(b)), 0, 0);ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); }
  else { ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);ctx.fillStyle = '#05090c';ctx.fillRect(0, 0, V.W, V.H);
  const cs = m.cell * V.k;
@@ -23691,6 +23764,8 @@ function gdWhy(ctx, q) {
 // What a unit is doing (Ground.doing), in words.
 const gdCountUnits = us => us.filter(u => u.order.type !== 'join').length || us.length;/* those that catch up with their platoon are part of it */
 const GD_DOING = {move: '移動中', form: '隊形調整中', join: '小隊に合流中', fight: '交戦中', take: '目標地点に到着', land: '未着', hold: '待機中', noway: '経路なし', shut: '前がふさがれている', lame: '損傷で移動不可', ride: '乗車中', rank: '戦列で前進中', volley: '一斉射撃中'};
+// 2026-12-28 The gunship that a platoon has to itself (docs/republic-platoon-gunships-2026-12-28.md).
+const GD_BIRD = {ready: '艦で待機', back: '帰艦中', fly: '飛行中', down: '着陸中'}, gdBird = (b, u) => { const q = u.flies && u.n + u.pending > 0 ? GD.birdOf(b, u) : null;return q ? `乗機 ${q.no}番機（${GD_BIRD[q.state]}）` : ''; };
 const gdDoes = (b, u) => u.kind === 'fort' ? '' : GD_DOING[b.map.land ? GD.doing(b, u) : !u.landed || !(u.n > 0) ? 'land' : u.moving ? 'move' : u.order.type === 'attack' ? 'fight' : 'hold'];
 // 2026-12-26 a gun position or a fortress is one thing with a strength of its own; any other unit counts its men or vehicles.
 // 2026-12-27 The chosen vehicles whose beam can be for the ground or for the sky (Ground SKYFIRE), and how one stands.
@@ -23700,7 +23775,7 @@ const gdWait = u => Math.max(0, u.pending - (u.back || 0))/* on their way or to 
 // 2026-12-26 (stage B) The guns a platoon still has, where some are shot away (Ground.gunsOf): 「砲 3/4」.
 const gdArms = u => { const g = u.body && GD.gunsOf(u);return g && g.up < g.all ? g : null; }, gdGuns = u => { const g = gdArms(u);return g ? `砲 ${g.up}/${g.all}` : ''; };
 const gdShare = u => { if (u.kind === 'fort') return u.hp / u.hpEach;const g = gdArms(u);return (u.n * (g ? g.up / g.all : 1) + u.pending) / Math.max(1, u.n0); }, gdCount = u => u.kind === 'fort' ? `耐久 ${Math.max(1, Math.round(100 * gdShare(u)))}%` : u.kind === 'inf' ? `${u.n} 名` : `${u.n} 両`;
-function gdShortName(u) { const n = u.name || '';const m = /([A-D]中隊（[^）]*）|第\d+中隊)/.exec(n);const v = u.kind === 'veh' ? (R.VEHICLES[u.key]?.name || u.key) : '';return (u.kind === 'veh' ? u.line && n.split(' · ').pop() || v : m ? m[1] : n).slice(0, 24)/* 2026-12-26 「IG-227 ヘイルファイア級ドロイド・タンク」 is 23 letters */; }
+function gdShortName(u) { const n = u.name || '';const m = /([A-D]中隊（[^）]*）|第\d+中隊)/.exec(n);const v = u.kind === 'veh' ? (R.VEHICLES[u.key]?.name || u.key) : '';return (u.kind === 'veh' ? u.line && n.split(' · ').pop() || v : m ? m[1] : n.split(' · ').pop()/* 2026-12-28 a battle group's own names are longer than the row: 「第1空挺中隊 第2小隊」 */).slice(0, 24)/* 2026-12-26 「IG-227 ヘイルファイア級ドロイド・タンク」 is 23 letters */; }
 // 2026-12-26 a landing begins with the guns of the ships overhead and the aircraft (Ground.SUPPORT): seconds until the first craft touch down (0: they are on their way, or nothing of the kind).
 const gdHold = b => { const h = b?.sides.find(s => s.role === 'attack')?.hold; return b && !b.result && h > b.time + 40 ? h - b.time : 0; };
 // 2026-12-27 (docs/ground-deep-fires-2026-12-27.md) Whether the guns behind our own have shells left.
@@ -23727,7 +23802,7 @@ function gdGoal(b) {
 function gdHud(full) {
  const b = GV.b, el = GV.el;if (!b || !el) return;const own = b.sides[0], foe = b.sides[1], q = s => el.querySelector(`[data-gv="${s}"]`);
  q('title').textContent = GV.title || `${b.planet.name || '惑星'}の地上戦`;
- q('sub').textContent = `自軍 ${gdF(own.faction)} · 敵軍 ${gdF(foe.faction)} · ${gdT(b.time)} / ${gdT(b.timeLimit)} · ${gdGoal(b)}${own.air.sorties ? ` · 航空支援 残り ${own.air.sorties - own.air.used}` : ''}`;
+ q('sub').textContent = `${b.planet.place ? b.planet.place + ' · ' : ''}自軍 ${gdF(own.faction)} · 敵軍 ${gdF(foe.faction)} · ${gdT(b.time)} / ${gdT(b.timeLimit)} · ${gdGoal(b)}${own.air.sorties ? ` · 航空支援 残り ${own.air.sorties - own.air.used}` : ''}`;
  const sp = q('speed');if (sp && !GV.spectate && (full || sp.dataset.k !== `${GV.paused}${GV.speed}`)) { sp.dataset.k = `${GV.paused}${GV.speed}`; sp.innerHTML = `<button type="button" class="gnd-b" data-gv="pause" aria-pressed="${GV.paused}" aria-label="一時停止">${GV.paused ? '▶' : 'Ⅱ'}</button>${GD_SPEEDS.map(v => `<button type="button" class="gnd-b" data-gv="spd:${v}" aria-pressed="${!GV.paused && GV.speed === v}">${v}×</button>`).join('')}`; }
  const ban = q('banner'), att = b.sides.find(s => s.role === 'attack'), mineAttack = att?.id === 0 && !GV.spectate;
  if (b.phase === 'deploy' && mineAttack) { ban.hidden = false; ban.innerHTML = `${esc(T(own.lift ? '降下地点：破線の帯（揚陸帯）沿いをタップして位置を決め、「作戦開始」を押します。' : '部隊は地上に並んでいます。「作戦開始」を押します。'))}`; }
@@ -23746,14 +23821,14 @@ function gdHud(full) {
  const sel = [...GV.sel].map(id => b.units.find(u => u.id === id)).filter(u => u && u.n + u.pending > 0), si = q('selinfo');
  const does = [...new Set(sel.map(u => gdDoes(b, u)).filter(Boolean))].slice(0, 3), bat = sel.length > 1 ? GD.groups(b, 0).find(g => gdCountUnits(g.units) === gdCountUnits(sel) && g.units.every(u => u.order.type === 'join' || GV.sel.has(u.id)) && sel.every(u => g.units.includes(u))) : null;
  const what = sel.length === 1 ? GD.ORDER_TYPES[sel[0].order.type] || '' : '', home = sel.length === 1 && sel[0].src ? GD.groups(b, 0).find(g => g.units.includes(sel[0])) : null;/* two lines hold it: its regiment is over the list, and an order that is only what it is doing is not said twice */
- si.textContent = sel.length === 1 ? `${home ? `${home.name} · ` : ''}${gdShortName(sel[0])} · ${gdCount(sel[0])}${gdWait(sel[0]) ? `（未着 ${gdWait(sel[0])}）` : ''}${gdGuns(sel[0]) ? ` · ${gdGuns(sel[0])}` : ''}${sel[0].form && sel[0].line ? ` · ${GD.FORMS[sel[0].form.want]}` : ''}${what && (!does[0] || ['attack', 'capture'].includes(sel[0].order.type)) ? ` · ${what}` : ''}${does[0] && does[0] !== what ? ` · ${does[0]}` : ''}${sel[0].kind === 'veh' && sel[0].fixed ? ` · 射程 ${num(sel[0].prof.range)} m` : sel[0].kind === 'veh' ? ` · ${num(sel[0].prof.speed)} km/h · 射程 ${num(sel[0].prof.range)} m` : ''}${gdBeamText(b, sel[0])}` : sel.length ? `${bat ? `${bat.reg ? bat.reg + ' · ' : ''}${bat.name} · ` : ''}${gdCountUnits(sel)} 部隊を選択中${does.length ? ` · ${does.join(' · ')}` : ''}` : (b.phase === 'deploy' || !b.units.some(u => u.side === 0 && u.landed && u.kind !== 'fort')) && b.units.some(u => gdHosts(b, u).length) ? T('下の一覧で小隊を選ぶと、配属先と隊形を変更できます。') : own.assist ? T('部隊はAIが動かします。部隊をタップして選び（もう一度で大隊全体）、地面をタップすると自分で動かせます。') : T('部隊をタップして選び（もう一度で大隊全体）、地図をタップして移動。敵をタップで攻撃。');
+ si.textContent = sel.length === 1 ? `${home ? `${home.name} · ` : ''}${gdShortName(sel[0])} · ${gdCount(sel[0])}${gdWait(sel[0]) ? `（未着 ${gdWait(sel[0])}）` : ''}${gdGuns(sel[0]) ? ` · ${gdGuns(sel[0])}` : ''}${gdBird(b, sel[0]) ? ` · ${gdBird(b, sel[0])}` : ''}${sel[0].form && sel[0].line ? ` · ${GD.FORMS[sel[0].form.want]}` : ''}${what && (!does[0] || ['attack', 'capture'].includes(sel[0].order.type)) ? ` · ${what}` : ''}${does[0] && does[0] !== what ? ` · ${does[0]}` : ''}${sel[0].kind === 'veh' && sel[0].fixed ? ` · 射程 ${num(sel[0].prof.range)} m` : sel[0].kind === 'veh' ? ` · ${num(sel[0].prof.speed)} km/h · 射程 ${num(sel[0].prof.range)} m` : ''}${gdBeamText(b, sel[0])}` : sel.length ? `${bat ? `${bat.reg ? bat.reg + ' · ' : ''}${bat.name} · ` : ''}${gdCountUnits(sel)} 部隊を選択中${does.length ? ` · ${does.join(' · ')}` : ''}` : (b.phase === 'deploy' || !b.units.some(u => u.side === 0 && u.landed && u.kind !== 'fort')) && b.units.some(u => gdHosts(b, u).length) ? T('下の一覧で小隊を選ぶと、配属先と隊形を変更できます。') : own.assist ? T('部隊はAIが動かします。部隊をタップして選び（もう一度で大隊全体）、地面をタップすると自分で動かせます。') : T('部隊をタップして選び（もう一度で大隊全体）、地図をタップして移動。敵をタップで攻撃。');
  const follow = gd3() ? sel.length === 1 && gs.follow === sel[0].id : null/* only the 3D view has an eye that goes with a unit */, or = q('orders'), dep = b.phase === 'deploy' && mineAttack, k = `${b.phase}|${GV.cmd}|${sel.length}|${sel.filter(u => u.fixed).length}|${GV.multi}|${own.air.used}|${gdAirReady(b)}|${!!b.result}|${b.support?.side === 0 ? b.support.ships.length > 0 : ''}|${gdHold(b) > 0}${own.assist ? '|' + sel.map(u => !!u.byHand).join() : ''}${follow == null ? '' : `|${follow}${sel.map(u => u.id + u.landed)}`}|${sel.map(u => u.role || '')}|${GV.forms}${sel.map(u => `${u.id}${u.form?.want || ''}${u.bn ?? ''}${gdHosts(b, u).length}`)}`;
  if (or && (full || or.dataset.k !== k)) { or.dataset.k = k; const has = sel.some(u => !u.fixed)/* one that has lost a leg takes no orders */, lined = sel.filter(u => u.form && u.line), more = gdMore(b, sel), form = lined.length || b.phase !== 'deploy' && b.units.some(u => u.side === 0 && u.line)/* the same buttons whatever is chosen: the map keeps its size under the finger */ ? `<button type="button" class="gnd-b" data-gv="forms" aria-expanded="${!!GV.forms}" ${lined.length || GV.forms ? '' : 'disabled'}>隊形</button>`/* one width; which it is: in the row, and in the words above */ : '';
   or.innerHTML = dep ? `<button type="button" class="gnd-b pri" data-gv="start">作戦開始</button><button type="button" class="gnd-b" data-gv="auto">自動で決着</button>${form}${more}` : b.phase === 'deploy' ? `<button type="button" class="gnd-b pri" data-gv="start">作戦開始</button>${form}${more}` :
    `<button type="button" class="gnd-b" data-gv="cmd:move" aria-pressed="${GV.cmd === 'move'}" ${has ? '' : 'disabled'}>移動</button><button type="button" class="gnd-b" data-gv="cmd:attack" aria-pressed="${GV.cmd === 'attack'}" ${has ? '' : 'disabled'}>攻撃</button><button type="button" class="gnd-b" data-gv="hold" ${has ? '' : 'disabled'}>待機</button><button type="button" class="gnd-b" data-gv="cmd:capture" aria-pressed="${GV.cmd === 'capture'}" ${has ? '' : 'disabled'}>目標奪取</button>${gdBeams(b).length ? [['sky', '対空'], ['ground', '対地']].map(([r, t]) => `<button type="button" class="gnd-b" data-gv="role:${r}" aria-pressed="${gdBeams(b).every(u => u.role === r)}">${t}</button>`).join('') : ''}${form}
    <button type="button" class="gnd-b" data-gv="cmd:air" aria-pressed="${GV.cmd === 'air'}" ${gdAirReady(b) ? '' : 'disabled'}>航空支援</button>${b.support?.side === 0 ? `<button type="button" class="gnd-b" data-gv="cmd:guns" aria-pressed="${GV.cmd === 'guns'}" ${b.support.ships.length ? '' : 'disabled'}>艦砲射撃</button>` : ''}${own.fires && !own.fires.onCall ? `<button type="button" class="gnd-b" data-gv="fires" ${gdFires(b) && !(own.fires.until > b.time) ? '' : 'disabled'}>全縦深射撃</button>` : ''}${own.fires ? `<button type="button" class="gnd-b" data-gv="cmd:fires" aria-pressed="${GV.cmd === 'fires'}" ${gdFires(b) ? '' : 'disabled'}>後方の砲</button>` : ''}${own.role === 'attack' && gdHold(b) ? '<button type="button" class="gnd-b" data-gv="landnow">すぐ降ろす</button>' : ''}<button type="button" class="gnd-b" data-gv="all">全部隊</button>${own.assist ? `<button type="button" class="gnd-b" data-gv="lead" ${sel.some(u => u.byHand) ? '' : 'disabled'}>AIに任せる</button>` : ''}<button type="button" class="gnd-b" data-gv="multi" aria-pressed="${GV.multi}">複数選択</button>${follow == null ? '' : `<button type="button" class="gnd-b" data-gv="follow" aria-pressed="${follow}" ${sel.length === 1 && sel[0].landed ? '' : 'disabled'}>視点を合わせる</button>`}${more}`; }
- const un = q('units');if (un) { const gs1 = GD.groups(b, 0), regs = new Set(gs1.filter(g => g.ri != null).map(g => `${g.tag}/${g.ri}`)).size, k2 = gs1.map(g => g.key + ':' + g.units.map(u => `${u.id}${u.kind === 'fort' ? gdCount(u) : u.n}${u.pending}${GV.sel.has(u.id)}${u.landed}${gdDoes(b, u)}${gdGuns(u)}`).join('|')).join('/');
-  if (full || un.dataset.k !== k2) { un.dataset.k = k2; un.innerHTML = gs1.map(g => `<div class="gnd-g" role="group">${g.units[0].kind === 'fort' ? '' : `<button type="button" class="gnd-b gnd-gh" data-gvg="${esc(g.key)}" aria-pressed="${g.units.every(u => GV.sel.has(u.id))}"><b>${esc(g.name)}</b><small>${regs > 1 && g.reg ? `${esc(g.reg)} · ` : ''}${gdCountUnits(g.units)} 部隊</small></button>`}${g.units.map(u => `<button type="button" class="gnd-b gnd-u" data-gvu="${u.id}" aria-pressed="${GV.sel.has(u.id)}"><b>${esc(gdShortName(u))}</b><small>${gdCount(u)}${gdWait(u) ? ` · 未着 ${gdWait(u)}` : ''}${gdGuns(u) ? ` · ${gdGuns(u)}` : ''}${u.kind !== 'fort' && u.landed && u.n > 0 ? ` · ${gdDoes(b, u)}` : ''}</small><i style="width:${Math.round(100 * Math.min(1, gdShare(u)))}%"></i></button>`).join('')}</div>`).join('') || `<p class="note">${esc(T('部隊がありません'))}</p>`; } }
+ const un = q('units');if (un) { const gs1 = GD.groups(b, 0), regs = new Set(gs1.filter(g => g.ri != null).map(g => `${g.tag}/${g.ri}`)).size, k2 = gs1.map(g => g.key + ':' + g.units.map(u => `${u.id}${u.kind === 'fort' ? gdCount(u) : u.n}${u.pending}${GV.sel.has(u.id)}${u.landed}${gdDoes(b, u)}${gdGuns(u)}${gdBird(b, u)}`).join('|')).join('/');
+  if (full || un.dataset.k !== k2) { un.dataset.k = k2; un.innerHTML = gs1.map(g => `<div class="gnd-g" role="group">${g.units[0].kind === 'fort' ? '' : `<button type="button" class="gnd-b gnd-gh" data-gvg="${esc(g.key)}" aria-pressed="${g.units.every(u => GV.sel.has(u.id))}"><b>${esc(g.name)}</b><small>${regs > 1 && g.reg ? `${esc(g.reg)} · ` : ''}${gdCountUnits(g.units)} 部隊</small></button>`}${g.units.map(u => `<button type="button" class="gnd-b gnd-u" data-gvu="${u.id}" aria-pressed="${GV.sel.has(u.id)}"><b>${esc(gdShortName(u))}</b><small>${gdCount(u)}${gdWait(u) ? ` · 未着 ${gdWait(u)}` : ''}${gdGuns(u) ? ` · ${gdGuns(u)}` : ''}${u.kind !== 'fort' && u.landed && u.n > 0 ? ` · ${gdDoes(b, u)}` : ''}${gdBird(b, u) ? ` · ${gdBird(b, u)}` : ''}</small><i style="width:${Math.round(100 * Math.min(1, gdShare(u)))}%"></i></button>`).join('')}</div>`).join('') || `<p class="note">${esc(T('部隊がありません'))}</p>`; } }
 }
 function gdDrillState(b) { const o = b.orders || {};return {deploy: !!o.deploy || b.phase === 'battle', move: !!o.move, attack: !!o.attack, vehicle: !!o.vehicle, air: !!o.air, capture: b.map.objectives.some(x => x.owner === 0)}; }
 // The sign a finger is on: the nearest of those whose 44 pixels it is in.
@@ -23847,13 +23922,13 @@ document.addEventListener('click', e => {
 
 // ---------- the drill and the sandbox ground battle (PLAN-025 stage 7) ----------
 function gdDrillSetup(opt = {}) {
- const el = gdOpen('setup');if (!el) return;GV.setup = {game: opt.game || GV.setup?.game || 'drill', foe: GV.setup?.foe || 'cis', army: GV.setup?.army || '', foeArmy: GV.setup?.foeArmy || '', guard: GV.setup?.guard || 60, lead: GV.setup?.lead || 'assist', mission: GV.setup?.mission || '', site: GV.setup?.site || 'gun', ...GD.airOf(GV.setup), faction: opt.faction || GV.setup?.faction || 'republic', kind: opt.kind ?? GV.setup?.kind ?? 2, seed: GV.setup?.seed ?? 24, extra: {...(GV.setup?.extra || {}), ...(opt.extra || {})}};
+ const el = gdOpen('setup');if (!el) return;GV.setup = {game: opt.game || GV.setup?.game || 'drill', foe: GV.setup?.foe || 'cis', army: GV.setup?.army || '', foeArmy: GV.setup?.foeArmy || '', guard: GV.setup?.guard || 60, lead: GV.setup?.lead || 'assist', mission: GV.setup?.mission || '', site: GV.setup?.site || 'gun', ...GD.airOf(GV.setup), faction: opt.faction || GV.setup?.faction || 'republic', planet: opt.planet ?? (opt.kind != null ? '' : GV.setup?.planet) ?? '', place: opt.place ?? (opt.kind != null ? '' : GV.setup?.place) ?? '', kind: opt.kind ?? GV.setup?.kind ?? 2, seed: GV.setup?.seed ?? 24, extra: {...(GV.setup?.extra || {}), ...(opt.extra || {})}};
  gdSetupRender();
 }
 const GD_KINDS = {2: '温帯（草原と森）', 8: '密林', 6: '砂漠', 4: '氷原', 5: '岩石', 0: '都市惑星', 7: '海と島', 9: '火山'}/* 2026-12-26 the two were the wrong way round: Kamino and Scarif are 7, Mustafar is 9 */;
 // 2026-12-27 The kinds of battle between two battle groups (Ground.MISSIONS; '' is the landing for the three objectives), what each is about, and the lands a level field is found on.
 const GD_MISSIONS = {stronghold: '対車両砲台を並べた要塞が、地上の施設を守っている。施設はそれだけを覆うシールドの下にあり、揚陸艇も航空機も近づけない。攻撃側は地上を進んで要塞を落とし、施設を壊すか奪う。制限時間は45分。', sweep: '攻撃側が揚陸艇で降り、3つの目標を40分以内に次々と奪う。空中機動の部隊は、1つ片づくたびに揚陸艇へ乗って次の目標へ飛ぶ。', front: '両軍が全力で地上に並び、正面からぶつかる。隠れて近づくことはできない。', push: '両軍が平地で全力を挙げて戦う。バトル・ドロイド戦列連隊を選ぶと、通常より多くの兵力を投入できる。', maneuver: '6×4 kmの広い平地で、脚のない車両と、それに乗る兵だけで戦う。速い車両は回り込み、離れ、別の敵へ移る。ウォーカーは出ない。', assault: '攻撃側は揚陸艇で降下し、敵陣最奥の目標を奪取する。制限時間の25分以内に、奪取した目標を60秒間連続で保持する。一度に降ろせる兵は900名まで（折りたためるドロイドは2160体まで）。ほかの場所の守備隊は、しばらく駆けつけない。', behead: '攻撃側は揚陸艇で降下し、25分以内に敵陣最奥の司令部を撃破する。一度に降ろせる兵は900名まで（折りたためるドロイドは2160体まで）。ほかの場所の守備隊は、しばらく駆けつけない。'};
-const gdClashOpt = s => ({seed: s.seed, kind: s.kind, armies: [s.army, s.foeArmy], overhead: gdOverhead(s), fires: [GD_FIRES[s.fires]?.[1], GD_FIRES[s.foeFires]?.[1]], ...(s.mission ? {mission: s.mission, ...(GD.MISSIONS[s.mission]?.site ? {site: s.site} : {}), ...(GD.byAir(GD.MISSIONS[s.mission]) ? {air: {sky: s.sky, post: s.post, flak: s.flak, alert: s.alert, beam: s.beam}} : {})} : {guard: s.guard / 100})});
+const gdClashOpt = s => ({seed: s.seed, kind: gdPlaceOf(s).kind, armies: [s.army, s.foeArmy], overhead: gdOverhead(s), fires: [GD_FIRES[s.fires]?.[1], GD_FIRES[s.foeFires]?.[1]], ...(s.mission ? {mission: s.mission, ...(GD.MISSIONS[s.mission]?.site ? {site: s.site} : {}), ...(GD.byAir(GD.MISSIONS[s.mission]) ? {air: {sky: s.sky, post: s.post, flak: s.flak, alert: s.alert, beam: s.beam}} : {})} : {guard: s.guard / 100})});
 // 2026-12-27 The guns behind a battle group that answer it (Ground.FIRES), where it has any: the levels, null: as its organization has them.
 // What stands over the field for the attacker (Ground.supportShip): the ship his faction carries its war with (user「帝国はインペリアル CISはルクレハルク、共和国の主要な戦力投射はアクラメイターとヴェネター」), or none.
 const GD_SKY = {none: 'なし', ship: '主力艦 1 隻'}, GD_CAPITAL = {empire: 'imperial', republic: 'venator', cis: 'lucrehulk'};
@@ -23861,19 +23936,33 @@ function gdOverhead(s) { const k = s.over === 'ship' && GD_CAPITAL[R.factionBase
 // What an army has behind it, from all of it down to none.
 const gdFiresFor = army => { const has = (GD.ARMIES[army]?.fires || []).map(q => q[0]), top = has.at(-1), own = Object.entries(GD_FIRES).filter(([a]) => a !== 'all' && a !== 'none' && a !== top && has.includes(a)).map(([a, z]) => [a, z[0]]);return [['all', (GD_FIRES[top] || GD_FIRES.all)[0]], ...own, ['none', has.length > 1 ? GD_FIRES.none[0] : 'なし']]; };
 const GD_FIRES = {all: ['軍団砲まで', null], division: ['師団砲まで', ['regiment', 'division']], regiment: ['連隊砲まで', ['regiment']], none: ['大隊砲だけ', []]};
-const gdKinds = s => s.game === 'clash' && GD.MISSIONS[s.mission]?.flat ? Object.keys(GD_KINDS).filter(k => GS_FLATS[k]) : Object.keys(GD_KINDS);
+// 2026-12-28 The planets of the galaxy map a battle can be held on, by their regions' order there; the places of the chosen one (World.sites: one for each country of it), for a battle in the open only those that are level.
+const gdSystems = () => typeof SYSTEMS === 'undefined' ? {} : SYSTEMS, gdPlanets = () => Object.values(gdSystems()).filter(q => q.key !== 'rts' && q.key !== 'gs' && q.planet?.world != null && !q.noBody && q.planet.kind !== 3).map(q => [q.key, q.name]);
+const gdOpenAir = s => s.game === 'clash' && !!GD.MISSIONS[s.mission]?.flat;
+// Without a planet the exercise is held on a world of the chosen kind that is on no map: the same countries, plains, hills and woods as such worlds have.
+const gdWorld = s => { const P = s.planet && gdSystems()[s.planet]?.planet; if (P?.world != null) return P;const kind = +s.kind;return {world: 'drill' + kind, kind, look: null, axis: [0, 0, 1], radius: 6e6}; };
+const gdLevel = q => { const t = World.terrainFor(q.biome, q.lie);return !t[3] && t[1] <= .06 && t[2] <= .07 && t[0] <= .16; };
+const gdAll = new Map();
+function gdSites(s) { const P = gdWorld(s), W = World.of(P);if (!W) return [];let l = gdAll.get(W.key);if (!l) gdAll.set(W.key, l = World.sites(W));return gdOpenAir(s) ? l.filter(gdLevel) : l; }
+// The ground of the exercise as it is set up: {kind, where (Ground.createBattle's planet: biome, lie, place, at), name}. Without a place chosen: by the seed, each country as often as it has land.
+function gdPlaceOf(s) {
+ const l = gdSites(s), P = gdWorld(s), sys = gdSystems()[s.planet], name = sys?.name || GD_KINDS[s.kind] + 'の演習場';let q = l.find(x => x.key === s.place);if (!q && l.length) { let x = R.rng(s.seed * 31 + 7)() * l.reduce((n, z) => n + z.share, 0);q = l.find(z => (x -= z.share) <= 0) || l[0]; }
+ return q ? {kind: P.kind, where: GD.whereOf(P, q), name, sys} : {kind: +s.kind, where: {}, name};
+}
+const gdKinds = s => gdOpenAir(s) ? Object.keys(GD_KINDS).filter(k => gdSites({...s, planet: '', kind: +k}).length) : Object.keys(GD_KINDS);
 // The designs whose battle records the exercise as it is set up needs; what an earlier choice brought in is let go.
 const gdNeeds = s => GD.recordsFor((s.game === 'clash' ? GD.clashConfig(s.faction, s.foe, gdClashOpt(s)) : GD.drillConfig({faction: s.faction, kind: s.kind, seed: s.seed, extra: s.extra})).sides.flatMap(q => [...q.forces, ...(q.rear || [])]));
 function gdSetupRender() {
  const el = GV.el, s = GV.setup;if (!el || GV.mode !== 'setup') return;
  for (const k of Object.keys(s.extra)) if (!R.VEHICLES[k]) delete s.extra[k];
- if (!GD.MISSIONS[s.mission]) s.mission = '';{ const l = gdKinds(s);if (!l.includes(String(s.kind))) s.kind = +l[0]; }
+ if (!GD.MISSIONS[s.mission]) s.mission = '';{ const l = gdKinds(s);if (!l.includes(String(s.kind))) s.kind = +l[0]; }const places = gdSites(s);if (s.planet && !places.length) s.lack = SYSTEMS[s.planet]?.name || '';else s.lack = '';if (s.lack) s.planet = '';if (!places.some(q => q.key === s.place)) s.place = '';
  const clash = s.game === 'clash', opts = (list, at) => list.map(([k, n]) => `<option value="${esc(String(k))}" ${String(k) === String(at) ? 'selected' : ''}>${esc(n)}</option>`).join(''), facs = Object.entries(R.FACTIONS).map(([k, f]) => [k, f.name]);
  // 2026-12-26 Two battle groups against each other, each with its faction's way of war (Ground.ARMIES; docs/three-armies-2026-12-26.md).
  const groups = f => GD.armiesOf(f).map(k => [k, `${GD.ARMIES[k].name}（${GD.wayName(GD.ARMIES[k].way)}）`]), pick = (f, k) => GD.ARMIES[k] ? k : GD.armyFor(s.mission, f)/* the group that faction sends to such a battle */;if (clash) { s.army = pick(s.faction, s.army);s.foeArmy = pick(s.foe, s.foeArmy); }
- const tell = k => { const r = GD.makeArmy('empire', k), n = {};let men = 0;for (const b of r.battalions) for (const c of b.companies) { men += c.troops;for (const [v, m] of Object.entries(c.vehicles)) n[v] = (n[v] || 0) + m; }return `<b>${esc(GD.ARMIES[k].name)}</b><br>${esc(GD_WAYS[GD.ARMIES[k].way])}<br>${esc(`${GD.ARMIES[k].crewed ? `乗員を含めて ${num(GD.wholeOf(k))} 名（徒歩で戦う兵 ${num(men)} 名）` : `兵員 ${num(men)} 名`} · 車両 · ${Object.entries(n).map(([v, m]) => `${R.VEHICLES[v]?.name || v} ${m}`).join(' · ')}`)}`; };
+ const tell = k => { const r = GD.makeArmy('empire', k), n = {};let men = 0;for (const b of r.battalions) for (const c of b.companies) { men += c.troops;for (const [v, m] of Object.entries(c.vehicles)) n[v] = (n[v] || 0) + m; }return `<b>${esc(GD.ARMIES[k].name)}</b><br>${esc(GD_WAYS[GD.ARMIES[k].way])}<br>${esc(`${GD.ARMIES[k].crewed ? `乗員を含めて ${num(GD.wholeOf(k))} 名（徒歩で戦う兵 ${num(men)} 名）` : `兵員 ${num(men)} 名`} · 車両 · ${Object.entries(n).map(([v, m]) => `${R.VEHICLES[v]?.name || v} ${m}`).join(' · ')}`)}${GD.ARMIES[k].birds ? `<br>${esc(`空から攻める時は、${GD.BIRD.men}名の小隊に専用のガンシップが1機ずつ付く（1個戦闘団で ${GD.birdsOf(k)} 機）`)}` : ''}`; };
  el.innerHTML = `<header class="gnd-top"><div class="gnd-t"><h2>地上戦演習</h2><small>${clash ? s.mission ? '戦闘団どうしの戦い' : '戦闘団どうしの戦い。攻撃側が揚陸艇で降り、3つの目標を奪う' : '大隊を揚陸艇で降ろし、仮想敵が守る3つの目標を奪う'}</small></div><button type="button" class="gnd-b" data-gdsx="close">閉じる</button></header>
-  <div class="gnd-body"><div class="gnd-grid"><label>演習の種類<select data-gds="game">${opts([['drill', '基本の演習'], ['clash', '戦闘団どうしの戦い']], s.game)}</select></label><label>${clash ? '攻撃側の陣営' : '陣営'}<select data-gds="faction">${opts(facs, s.faction)}</select></label>${clash ? `<label>戦い方<select data-gds="mission">${opts([['', '上陸（3つの目標）'], ...Object.entries(GD.MISSIONS).map(([k, m]) => [k, m.name])], s.mission)}</select></label>${GD.MISSIONS[s.mission]?.site ? `<label>攻める施設<select data-gds="site">${opts(Object.entries(GD.SITES).map(([k, q]) => [k, q.name]), s.site)}</select></label>` : ''}${GD.byAir(GD.MISSIONS[s.mission]) ? Object.entries({sky: '制空権', post: '敵の陣地', flak: '敵の防空網', alert: '奇襲', beam: '広域防空'}).map(([k, n]) => `<label>${n}<select data-gds="${k}">${opts(Object.entries(GD.AIR[k]).map(([v, q]) => [v, q.name]), GD.airOf(s)[k])}</select></label>`).join('') : ''}<label>攻撃側の戦闘団<select data-gds="army">${opts(groups(s.faction), s.army)}</select></label><label>防御側の陣営<select data-gds="foe">${opts(facs, s.foe)}</select></label><label>防御側の戦闘団<select data-gds="foeArmy">${opts(groups(s.foe), s.foeArmy)}</select></label>${s.mission ? '' : `<label>防御側の規模<select data-gds="guard">${opts([[40, '4割'], [60, '6割'], [100, '全部']], s.guard)}</select></label>`}${[['fires', '攻撃側の後方の砲', s.army, 'attack'], ['foeFires', '防御側の後方の砲', s.foeArmy, 'defend']].filter(q => GD.firesOf(GD.ARMIES[q[2]], GD.MISSIONS[s.mission]?.craft !== false, q[3], GD.MISSIONS[s.mission]?.craft !== false ? ['regiment'] : null).length).map(([k, n, army]) => `<label>${n}<select data-gds="${k}">${GD.MISSIONS[s.mission]?.craft !== false ? opts([['all', 'なし'], ['regiment', GD_FIRES.regiment[0]]], s[k] === 'regiment' ? 'regiment' : 'all') : opts(gdFiresFor(army), s[k] || 'all')}</select></label>`).join('')}${GD_CAPITAL[R.factionBase(s.faction)] ? `<label>攻撃側の上空の艦<select data-gds="over">${opts(Object.entries(GD_SKY), s.over || 'none')}</select></label>` : ''}<label>自軍の指揮<select data-gds="lead">${opts([['assist', '命令のない部隊はAIが指揮'], ['ai', '全部隊をAIが指揮'], ['hand', '全部隊を自分で指揮']], s.lead)}</select></label>` : ''}<label>地形<select data-gds="kind">${opts(Object.entries(GD_KINDS).filter(([k]) => gdKinds(s).includes(k)), s.kind)}</select></label><label>乱数シード<input type="number" data-gds="seed" value="${s.seed}" min="1" max="999999"></label></div>
+  <div class="gnd-body"><div class="gnd-grid"><label>演習の種類<select data-gds="game">${opts([['drill', '基本の演習'], ['clash', '戦闘団どうしの戦い']], s.game)}</select></label><label>${clash ? '攻撃側の陣営' : '陣営'}<select data-gds="faction">${opts(facs, s.faction)}</select></label>${clash ? `<label>戦い方<select data-gds="mission">${opts([['', '上陸（3つの目標）'], ...Object.entries(GD.MISSIONS).map(([k, m]) => [k, m.name])], s.mission)}</select></label>${GD.MISSIONS[s.mission]?.site ? `<label>攻める施設<select data-gds="site">${opts(Object.entries(GD.SITES).map(([k, q]) => [k, q.name]), s.site)}</select></label>` : ''}${GD.byAir(GD.MISSIONS[s.mission]) ? Object.entries({sky: '制空権', post: '敵の陣地', flak: '敵の防空網', alert: '奇襲', beam: '広域防空'}).map(([k, n]) => `<label>${n}<select data-gds="${k}">${opts(Object.entries(GD.AIR[k]).map(([v, q]) => [v, q.name]), GD.airOf(s)[k])}</select></label>`).join('') : ''}<label>攻撃側の戦闘団<select data-gds="army">${opts(groups(s.faction), s.army)}</select></label><label>防御側の陣営<select data-gds="foe">${opts(facs, s.foe)}</select></label><label>防御側の戦闘団<select data-gds="foeArmy">${opts(groups(s.foe), s.foeArmy)}</select></label>${s.mission ? '' : `<label>防御側の規模<select data-gds="guard">${opts([[40, '4割'], [60, '6割'], [100, '全部']], s.guard)}</select></label>`}${[['fires', '攻撃側の後方の砲', s.army, 'attack'], ['foeFires', '防御側の後方の砲', s.foeArmy, 'defend']].filter(q => GD.firesOf(GD.ARMIES[q[2]], GD.MISSIONS[s.mission]?.craft !== false, q[3], GD.MISSIONS[s.mission]?.craft !== false ? ['regiment'] : null).length).map(([k, n, army]) => `<label>${n}<select data-gds="${k}">${GD.MISSIONS[s.mission]?.craft !== false ? opts([['all', 'なし'], ['regiment', GD_FIRES.regiment[0]]], s[k] === 'regiment' ? 'regiment' : 'all') : opts(gdFiresFor(army), s[k] || 'all')}</select></label>`).join('')}${GD_CAPITAL[R.factionBase(s.faction)] ? `<label>攻撃側の上空の艦<select data-gds="over">${opts(Object.entries(GD_SKY), s.over || 'none')}</select></label>` : ''}<label>自軍の指揮<select data-gds="lead">${opts([['assist', '命令のない部隊はAIが指揮'], ['ai', '全部隊をAIが指揮'], ['hand', '全部隊を自分で指揮']], s.lead)}</select></label>` : ''}<label>惑星<select data-gds="planet">${opts([['', '指定しない（演習場）'], ...gdPlanets()], s.planet)}</select></label>${s.planet ? '' : `<label>地形<select data-gds="kind">${opts(Object.entries(GD_KINDS).filter(([k]) => gdKinds(s).includes(k)), s.kind)}</select></label>`}<label>降下地点<select data-gds="place">${opts([['', '乱数で決める'], ...places.map(q => [q.key, q.name])], s.place)}</select></label><label>乱数シード<input type="number" data-gds="seed" value="${s.seed}" min="1" max="999999"></label></div>
+  ${s.lack ? `<p class="note">${esc(s.lack)}には、この戦い方に向く開けた平地がありません。下の地形の演習場で戦います。</p>` : ''}
   ${clash ? `${s.mission ? `<p class="note">${esc(GD_MISSIONS[s.mission])}</p>` : ''}${GD.byAir(GD.MISSIONS[s.mission]) ? `<p class="note">${esc(GD_AIR)}</p>` : ''}<p class="note">${tell(s.army)}</p><p class="note">${tell(s.foeArmy)}</p>` : `<p class="note">演習部隊：${esc(R.REGIMENT_TEMPLATES[s.faction].name)}の1個大隊（4個中隊と所属車両）。LAAT/i 12機・LAAT/c 2機で降下し、航空支援は3回。仮想敵は3個中隊・戦車2両・陣地1か所。手順（展開・移動・攻撃・車両への命令・航空支援・目標奪取）を順に試します。</p>`}
   <div class="gnd-acts"><button type="button" class="gnd-b pri" data-gdsx="play">演習を始める</button><button type="button" class="gnd-b" data-gdsx="auto">自動で決着</button></div></div>`;
  const need = gdNeeds(s);gdLetGo(need);gdBodies(need);
@@ -23890,12 +23979,12 @@ document.addEventListener('click', e => {
  if (a === 'close') { gdClose(); return; }
  const need = gdNeeds(s);gdLetGo(need);
  gdWhenBuilt(() => {
- const land = typeof gsLand === 'function' ? gsLand(+s.kind, s.seed, s.game === 'clash' && !!GD.MISSIONS[s.mission]?.flat, s.game === 'clash' && !!GD.MISSIONS[s.mission]?.field) : null, cfg = GD.drillConfig({faction: s.faction, kind: s.kind, seed: s.seed, extra: s.extra, planetName: GD_KINDS[s.kind] + 'の演習場', ...(land ? {land} : {})});
+ const at = gdPlaceOf(s), land = typeof gsLand === 'function' ? gsLand(at.kind, s.seed, gdOpenAir(s), s.game === 'clash' && !!GD.MISSIONS[s.mission]?.field, at.where.at || null, at.where.biome, at.where.lie) : null, cfg = GD.drillConfig({faction: s.faction, kind: at.kind, ground: at.where, seed: s.seed, extra: s.extra, planetName: at.name, ...(land ? {land} : {})});
   if (s.game === 'clash') {
-  const c = GD.clashConfig(s.faction, s.foe, {...gdClashOpt(s), planetName: GD_KINDS[s.kind] + 'の演習場', land}), me = c.sides[0];me.ai = s.lead === 'ai';me.assist = s.lead === 'assist';
-  const b = gdBattle(c, {title: s.mission ? GD.MISSIONS[s.mission].name : '戦闘団どうしの戦い'});if (b && a === 'auto') GD.autoResolve(b);return;
+  const c = GD.clashConfig(s.faction, s.foe, {...gdClashOpt(s), planetName: at.name, ground: at.where, land}), me = c.sides[0];me.ai = s.lead === 'ai';me.assist = s.lead === 'assist';
+  const b = gdBattle(c, {title: s.mission ? GD.MISSIONS[s.mission].name : '戦闘団どうしの戦い', ...(at.sys ? {sys: at.sys} : {})});if (b && a === 'auto') GD.autoResolve(b);return;
  }
- const b = gdBattle(cfg, {drill: true, title: '地上戦演習'});if (b && a === 'auto') { GD.autoResolve(b); }
+ const b = gdBattle(cfg, {drill: true, title: '地上戦演習', ...(at.sys ? {sys: at.sys} : {})});if (b && a === 'auto') { GD.autoResolve(b); }
  }, () => GV.mode === 'setup' && GV.setup === s, need);
 });
 
@@ -23930,8 +24019,8 @@ function msLandingGo(sys, auto) {
  const st = MS;if (!st) return;const L = msLandingInfo(st, sys);if (!L.can) { toast(esc(L.why || '揚陸できません')); return; }
  const F = msLandingForces(st, L), g = Galaxy.BY[sys], foe = L.owner && R.FACTIONS[L.owner] ? L.owner : 'neutral';
  if (!(F.lift.troops > 0)) { toast('揚陸艇がありません'); return; }
- const seed = 1 + (Math.random() * 1e6) | 0, land = typeof gsLand === 'function' ? gsLand(g.v?.k ?? 2, seed) : null;
- const cfg = {seed, planet: {kind: g.v?.k ?? 2, name: msSysName(sys)}, ...(land ? {land} : {}), sides: [{faction: st.faction, name: gdF(st.faction), ai: false, role: 'attack', forces: F.forces, air: {sorties: F.air}, lift: land && F.craft.length ? {...F.lift, craft: F.craft} : F.lift}, {faction: foe, name: foe === 'neutral' ? `${msSysName(sys)}防衛軍` : gdF(foe), ai: true, role: 'defend', forces: GD.garrison(foe, g.pop || 2)}]};
+ const seed = 1 + (Math.random() * 1e6) | 0, P = SYSTEMS[sys]?.planet, W = P?.world != null ? World.of(P) : null, site = W && World.pick(W, Rts.rng(seed)), where = site ? GD.whereOf(P, site) : {}/* 2026-12-28 on dry land of the planet's map */, land = typeof gsLand === 'function' ? gsLand(g.v?.k ?? 2, seed, false, false, where.at || null, where.biome, where.lie) : null;
+ const cfg = {seed, planet: {kind: g.v?.k ?? 2, name: msSysName(sys), ...where}, ...(land ? {land} : {}), sides: [{faction: st.faction, name: gdF(st.faction), ai: false, role: 'attack', forces: F.forces, air: {sorties: F.air}, lift: land && F.craft.length ? {...F.lift, craft: F.craft} : F.lift}, {faction: foe, name: foe === 'neutral' ? `${msSysName(sys)}防衛軍` : gdF(foe), ai: true, role: 'defend', forces: GD.garrison(foe, g.pop || 2)}]};
  const done = b => msLandingDone(st, sys, L, b);
  const b = gdBattle(cfg, {title: `${msSysName(sys)}揚陸作戦`, done, sys: SYSTEMS[sys]});if (b?.sides[0].lift?.craft) b.support = msLandingSupport(L);/* 2026-12-26 user「艦砲射撃と航空機の援護で上陸を始める形に」 */if (b && !auto) GD.command?.(b, 0, 'assist');if (b && auto) GD.autoResolve(b);
 }
