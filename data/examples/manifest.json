@@ -1925,17 +1925,17 @@
   },
   "orbital_spaceport": {
    "combat": {
-    "sha256": "af8167b3022333849e67cb6e10bc2f2c34182982f38866e3a529e886fd542049"
+    "sha256": "d1cf83b657b326c86be0138b47efd4df69af77be92105e8e4143d4a3766aa374"
    },
    "design": {
-    "sha256": "f5c6bc33da3038b84e94e50ba850fc4b6df10730e626b762d35c25aa1d53ca77",
-    "jsonSha256": "208fb5f1f9dd7e67bc57c90468cad4a99f23426af04350b8505164713403f512",
-    "blueprintSha256": "c29d68faf1fdfaf3fe57f408e029fe7ffc8987df8e54e1080573e0dc71aeed4c"
+    "sha256": "6c8ab681b4f64a29adf5a6502c4c1facbe4aa3efb960bd19fc02e42c440ac68b",
+    "jsonSha256": "029c8cf5a87fb975390de8c7f72ac88b374bb5ebc86e58a3c1dc3ff55ad7bb8f",
+    "blueprintSha256": "58ff540ce6337e0e18f87c06bad7fbfd4c702684751d70b5ee96145672ec008d"
    },
    "listing": {
     "name": "軌道宇宙港",
     "faction": "empire",
-    "len": 382.4,
+    "len": 13685,
     "cls": "宇宙港・宇宙ステーション",
     "craft": false
    }
