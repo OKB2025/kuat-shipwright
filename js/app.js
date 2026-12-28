@@ -6661,7 +6661,7 @@ function titleShipView() {
 // Where the ship and its projector stand: in the free part of the screen, right of the buttons (above them on a narrow one), whole at every turn.
 function titleFrame() {
   const X = view.holoBox?.(), cw = view.canvas.clientWidth, ch = view.canvas.clientHeight; if (!X || !cw || !ch) return null; const wide = cw > 760, m = $('#titleMenu'), side = m && wide ? Math.min(.55, (m.offsetLeft + m.offsetWidth) / cw) : 0;/* (layout sizes: a turned page keeps them) */
-  const css = m && getComputedStyle(m.closest('.title-inner')), pad = css ? parseFloat(css.paddingRight) / cw || 0 : 0, low1 = ch < 480, x0 = wide ? side + .01 : .02, x1 = wide ? 1 - Math.max(.02, pad * .75) : .98, y0 = wide ? low1 ? .05 : .09 : .07, y1 = wide ? low1 ? .84 : .88 : .50, t = Math.tan(view.cam.fov / 2), asp = cw / ch, top = X.b[4], low = X.y - X.rim, h = top - low, half = Math.max(X.A * X.table, (X.b[3] - X.b[0]) / 2) * 1.04;
+  const css = m && getComputedStyle(m.closest('.title-inner')), pad = css ? parseFloat(css.paddingRight) / cw || 0 : 0, low1 = ch < 480, x0 = wide ? side + .01 : .02, x1 = wide ? 1 - Math.max(.02, pad * .75) : .98, y0 = wide ? low1 ? .05 : .09 : .07, y1 = wide ? low1 ? .81 : .86 : .50, t = Math.tan(view.cam.fov / 2), asp = cw / ch, top = X.b[4], low = X.y - X.rim, h = top - low, half = Math.max(X.A * X.table, (X.b[3] - X.b[0]) / 2) * 1.04;
   const w = (x1 - x0) * asp * t, d = Math.max(half * Math.sqrt(1 + 1 / (w * w))/* the bow stays inside when it swings toward the eye */, (h * .97 + 2 * X.B * X.table * .34) / 2 / ((y1 - y0) * t) + half * .5);
   return {d, at: [X.x, (top + low) / 2, X.z], px: (x0 + x1) / 2 * 2 - 1, py: 1 - (y0 + y1) / 2 * 2, t, asp};
 }
@@ -6676,7 +6676,7 @@ function showTitle(panel) {
   const t = $('#title'); if (!t) return;
   t.hidden = false; document.body.classList.add('title-open'); titleCam.base = null; titleCam.last = 0; titleShipView();
   hideBusyOverlay(); if (panel === 'voyage' || panel === 'design') { titleState.mode = panel; titleState.panel = null; } else if (panel === 'missions' || panel === 'msn') { titleState.mode = 'voyage'; titleState.panel = panel; } else { titleState.panel = panel || null; if (panel) titleState.mode = 'design'; } renderTitle();
-  setTimeout(() => t.querySelector('.tmenu:not([disabled])')?.focus?.({preventScroll: true}), 30);
+  if (!window.matchMedia?.('(pointer: coarse)').matches) setTimeout(() => t.querySelector('.tmenu:not([disabled])')?.focus?.({preventScroll: true}), 30);
 }
 function hideTitle() {
   const t = $('#title'); if (!t) return;
