@@ -14662,6 +14662,7 @@ Object.assign(root.KS_EN.terms,{
  "始めたら取り消せません。陸戦隊も降ろせなくなります。": "It cannot be called off once begun, and no troops can land any more.",
  "実行する": "Execute",
  "ベース・デルタ・ゼロで焦土": "Scorched by Base Delta Zero",
+ "艦が止まって姿勢を合わせています": "the ships are coming to rest and round",
  "ベース・デルタ・ゼロを開始しました": "Base Delta Zero has begun",
  "ベース・デルタ・ゼロを終えました。{0}は焦土になり、拠点として使えません。": "Base Delta Zero is complete. {0} is scorched and of no use as a base.",
  "{0}はベース・デルタ・ゼロで焦土になりました。": "{0} was scorched by Base Delta Zero.",

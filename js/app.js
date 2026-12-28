@@ -14474,7 +14474,7 @@ function skyBolts(s){
 }
 // 2026-12-28 (user「実際にそこに射撃して」) Its fire on the ground: the very shots the computed battle fired (Ground.askTick: from which muzzle, to where, how long on the way), one line of light each. They fly as fast as the guns' sheet says, 300 km a second: what is seen in a frame is the way it went in it.
 function groundBolts(){
- const W=trial.rts?.w,B=trial.battle;if(!W?.landings?.length||!B?.b?.units)return;
+ const W=trial.rts?.w,B=trial.battle;if(!(W?.landings?.length||W?.siege?.bdz)||!B?.b?.units)return;
  for(const u of B.b.units){const g=u.groundFire;if(!g||u._groundSeen===g)continue;const first=u._groundSeen===undefined;u._groundSeen=g;if(first&&W.time-g.t>3||W.time-g.t>5)continue;const t=spaceSkyPlace('ground',g.at);sndAt(sndSalvo({gun:1},u.p.len),spaceWorld(u),{gain:.7,...sndGunRange(u.p.len),fac:sndFac(u)});
   g.shots.forEach((q,i)=>{const e=u.p?.surface?spaceShotEmitter(u,t,i,false):null,from=e?.pos||spaceWorldPos(q.from),d=tv.sub(spaceWorldPos(q.at),from),l=tv.len(d);if(!(l>1))return;const v=l/Math.max(.05,q.s);
    trial.vbolts.push({pos:from,vel:tv.scale(d,v/l),life:q.s,delay:q.wait,len:Math.min(6000,v/60),size:Math.max(6,u.p.len*.007),col:u.team?[255,95,70]:[110,255,140],ion:false,target:null,from:u.pos.slice(),tt:q.tt,dmg:null});});}
