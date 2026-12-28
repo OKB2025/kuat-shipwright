@@ -8851,7 +8851,7 @@ function aviationSize(v){return num(Number.isFinite(v)?v:0,2);}
 // 2026-12-20 #163 C the built-in fighters are gone: room is told in a reference craft's box (C.DECK_REF_CRAFT_DIMS, the size the TIE/LN row had) and the LAAT/i.
 const ROOM_REF_CRAFT=[[null,'小型機（7.24×6.4×8.82 m）'],['laat_i_gunship','LAAT/i']];
 function aviationRoomHTML(a){
- const bays=ship.parts.filter(p=>p.k==='hangar'),flight=bays.filter(p=>['flight','dock'].includes(p.airRole)).length,craftBox=k=>k?YardFleetData?.blueprints?.[k]?.craft?.dims:C.DECK_REF_CRAFT_DIMS,eq=ROOM_REF_CRAFT.filter(([k])=>craftBox(k)).map(([k,n])=>`${n} 約 ${num(Math.floor(a.capacity/Math.max(.05,C.stowSize(craftBox(k)))))} 機`).join('・');
+ const bays=ship.parts.filter(p=>p.k==='hangar'),flight=bays.filter(p=>['flight','dock'].includes(p.airRole)).length,craftBox=k=>{const c=k&&YardFleetData?.blueprints?.[k]?.craft;return k?C.foldedDims(c)||c?.dims:C.DECK_REF_CRAFT_DIMS;},eq=ROOM_REF_CRAFT.filter(([k])=>craftBox(k)).map(([k,n])=>`${n} 約 ${num(Math.floor(a.capacity/Math.max(.05,C.stowSize(craftBox(k)))))} 機`).join('・');
  return `<div class="aviation-budget"><span>格納容量（航空機・搭載艦・車両で共用）</span><strong>${aviationSize(a.capacity)} <small>サイズ</small></strong><p>格納・兼用区画 ${num(bays.length-flight)} · 発着・ドック区画 ${num(flight)}</p><p>航空管制 <b>${num(S?.airCtl||1)} 中隊</b>（同時に飛ばせる中隊の数。艦橋・指揮所・センサーと通信アレイで決まり、指揮所と艦橋の容積に応じて増えます）</p>${a.capacity>0?`<p class="note">目安：${eq}（機種ごとの格納サイズで割った数。実際の搭載は区画の内寸と出入口で決まります）</p>`:''}</div>`;
 }
 // v20 Sizes and shapes: a craft is its type's official box; it fits a bay with STOW_GAP clear on every side.
@@ -8869,7 +8869,7 @@ function aviationWingStatusHTML(w){
  if(!w)return '';
  if(w.kind==='ship'){let h=`<p>外形 ${dimsText(w.dims)} · サイズ ${aviationSize(w.size)} · 搭載 ${num(w.embarked)} / 指定 ${num(w.count)} 隻</p>`;if(w.count>0&&w.tooLarge)h+=`<p class="note neg">この艦が入る格納区画がありません。全長・全幅・全高とも ${C.SHIP_STOW_CLEAR} m の余裕が要ります。</p>`;else if(w.unembarked>0)h+=`<p class="note neg">格納庫の空きか配置が足りず ${num(w.unembarked)} 隻が未搭載。</p>`;if(w.undeployable>0)h+=`<p class="note neg">${num(w.undeployable)} 隻は、通れる大きさのハッチ（開口 ${dimsText(exitNeed(w.dims))} 以上）につながる区画に入らないため発進できません。</p>`;return h+placedHTML(w);}
  const t=C.CRAFT_TYPES[w.type],L=t?.carry?C.craftLift(w.type):null;
- let h=`<p>外形 ${dimsText(w.dims)}${t?.approx?'（推定）':''} · 1機 サイズ ${aviationSize(w.size)} · 搭載 ${num(w.embarked)} / ${num(w.count)} 機${w.deployable<w.embarked?` · 発艦可能 ${num(w.deployable)} 機`:''}${Number.isFinite(w.waiting)&&w.embarked>0?` · 発艦待機 ${num(Math.min(w.waiting,w.deployable??w.embarked))} 機`:''}</p>`;
+ let h=`<p>${w.folded?'翼を畳んだ外形':'外形'} ${dimsText(w.dims)}${t?.approx?'（推定）':''} · 1機 サイズ ${aviationSize(w.size)} · 搭載 ${num(w.embarked)} / ${num(w.count)} 機${w.deployable<w.embarked?` · 発艦可能 ${num(w.deployable)} 機`:''}${Number.isFinite(w.waiting)&&w.embarked>0?` · 発艦待機 ${num(Math.min(w.waiting,w.deployable??w.embarked))} 機`:''}</p>`;
  if(L)h+=`<p class="note">輸送機：1機で兵員 ${num(L.troops)} 名${L.size>0?`、車両 ${aviationSize(L.size)} サイズ（${dimsText(L.box.slice().reverse())} まで）`:''}を降ろします。</p>`;
  if(w.count>0&&w.tooLarge)h+=`<p class="note neg">この機体が入る格納区画がありません。全長・全幅・全高とも ${C.STOW_GAP} m の余裕をもって入る内寸の区画が要ります（機首はどちらの水平方向にも向けられます）。</p>`;
  else if(w.unembarked>0)h+=`<p class="note neg">格納庫の空きか配置が足りず ${num(w.unembarked)} 機が未搭載。上の航空隊から順に収容します。</p>`;
@@ -20409,7 +20409,7 @@ function deckAtt(sh, bay, n, turn, k) {
 }
 function deckRiseY(bay, H, k) { return (bay.hang ? 1 : -1) * (H + 1) * (1 - smoothstep(k)); }
 function deckRail(w, s, o, m, sh, bay, X, off, bend/* the carrier, where the mouth's way turns */) {
- const V = R.RULES.hatchV, v0 = Core.DECK_OPS.speed, lift = Core.DECK_OPS.lift, a = DECK_WAY.a, e1 = (V - v0) / a, c0 = (V - v0) ** 2 / (2 * a), run = e => e < e1 ? v0 * e + a * e * e / 2 : V * e - c0, dims = R.CRAFT[s.craft].dims || [10, 8, 3], tc = w.time + (w.acc || 0), gate = (bend ? R.gateDist(bend, m) : R.RULES.gateD) + 300 * (o.stack || 0), land = o.k === 'land', at = p => tv.add(sh.c, trialApply(sh.R, p)), side = bay.hang || bay.up;
+ const V = R.RULES.hatchV, v0 = Core.DECK_OPS.speed, lift = Core.DECK_OPS.lift, a = DECK_WAY.a, e1 = (V - v0) / a, c0 = (V - v0) ** 2 / (2 * a), run = e => e < e1 ? v0 * e + a * e * e / 2 : V * e - c0, dims = R.standDims(R.CRAFT[s.craft]), tc = w.time + (w.acc || 0), gate = (bend ? R.gateDist(bend, m) : R.RULES.gateD) + 300 * (o.stack || 0), land = o.k === 'land', at = p => tv.add(sh.c, trialApply(sh.R, p)), side = bay.hang || bay.up;
  return i => {
   const T = o.t0 + i * o.per, q = o.sp[i];if (!q) return {hide: true};const way = Core.deckWay(bay, m, q, dims), e = land ? T - tc : tc - T;/* seconds outside the mouth (< 0: inside) */
   if (e <= 0) { const d = -e * v0, k = way.len > 0 ? C.clamp(d / way.len, 0, 1) : 1, l = C.clamp((-e - way.len / v0) / lift, 0, 1);let p = k < 1 ? tv.add(way.out, tv.sub(way.via, way.out), k) : tv.add(way.via, tv.sub(q, way.via), smoothstep(l));/* on its way across, or on its lift over its place */const by = land ? tv.scale(m.n, -1) : m.n;
@@ -20427,12 +20427,12 @@ function deckDraw(w, hulls, eye, focal, cand) {
   const u = x.u;if (!u.board || !voy3DSeen(u) || Math.hypot(x.c[0] - eye[0], x.c[1] - eye[1], x.c[2] - eye[2]) > x.H.R + 9000) continue;const B = R.deckBaysOf(u);if (!B) continue;
   const open = B.bays.map(b => b.mouths.some(i => R.mouthOpen(u, B.ms[i], i) > .02));if (!open.some(Boolean)) continue;
   if (!(u._parked?.t === w.time)) Object.defineProperty(u, '_parked', {value: {t: w.time, list: R.deckParked(w, u)}, enumerable: false, configurable: true, writable: true});
-  for (const p of u._parked.list) { if (!open[p.bay]) continue;const mk = voyCraftModel(p.craft);if (!mk) continue;const b = B.bays[p.bay], dims = R.CRAFT[p.craft].dims || [10, 8, 3], rise = (w.time + (w.acc || 0) - p.t) / DECK_RISE;if (rise < 0) continue;
+  for (const p of u._parked.list) { if (!open[p.bay]) continue;const mk = voyCraftModel(p.craft);if (!mk) continue;const b = B.bays[p.bay], dims = R.standDims(R.CRAFT[p.craft]), rise = (w.time + (w.acc || 0) - p.t) / DECK_RISE;if (rise < 0) continue;
    const at = tv.add(x.c, trialApply(x.R, rise < 1 ? tv.add(p.at, [0, deckRiseY(b, dims[2], rise), 0]) : p.at)), d = Math.hypot(at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]), px = dims[0] * focal / Math.max(1, d);voyCraftWant(mk, d);if (px < 4) continue;
-   cand.push({q: {pos: at, ...deckAtt(x, b, [0, 0, 0], p.turn, 0), sq: p.sq, team: 0, parked: true}, mk, d, pri: 3, px}); }
+   cand.push({q: {pos: at, ...deckAtt(x, b, [0, 0, 0], p.turn, 0), sq: p.sq, craft: p.craft, team: 0, parked: true}, mk, d, pri: 3, px}); }
   // those lifting off, until the first is at the mouth and the squadron is out (craftRail)
   for (const id of u.squads) { const s = w.squads.get(id);if (!s || !R.lifting(w, s) || !s.lift.sp || w.time > s.lift.t0) continue;/* past it the squadron is out, or stays */const mk = voyCraftModel(s.craft), rail = mk && craftRail(w, s, u, s.lift);if (!rail) continue;const L = R.CRAFT[s.craft].dims?.[0] || 10;
-   for (let i = 0; i < s.n; i++) { const r = rail(i);if (r.hide) continue;const d = Math.hypot(r.p[0] - eye[0], r.p[1] - eye[1], r.p[2] - eye[2]), px = L * focal / Math.max(1, d);if (px >= 4) cand.push({q: {pos: r.p, ...(r.h ? r : deckAtt(x, B.bays[s.lift.bay], [0, 0, 0], 0, 0)), sq: id, team: 0, parked: true}, mk, d, pri: 3, px}); } }
+   for (let i = 0; i < s.n; i++) { const r = rail(i);if (r.hide) continue;const d = Math.hypot(r.p[0] - eye[0], r.p[1] - eye[1], r.p[2] - eye[2]), px = L * focal / Math.max(1, d);if (px >= 4) cand.push({q: {pos: r.p, ...(r.h ? r : deckAtt(x, B.bays[s.lift.bay], [0, 0, 0], 0, 0)), sq: id, craft: s.craft, team: 0, parked: true}, mk, d, pri: 3, px}); } }
  }
 }
 // 2026-12-27 The vehicles that stand in the hatches (u.hatchGuns), as they are built, on the deck behind the opening; on the move they walk between their place and the back of the deck. Where each stands is the battle's (Core.hatchSpot, hatchBack).
@@ -20652,9 +20652,9 @@ function voyCraftDraw(B, cand) {
  B.cfDraw = [];voyCraftLoad();if (!view || !cand.length) return;const P = trial.P, bud = voyCraftBudget(), left = [bud.sel, bud.lead, bud.near, bud.deck ?? 0];
  cand.sort((a, b) => a.pri - b.pri || a.d - b.d);
  for (const {q, mk, pri, px} of cand) { if (left[pri] <= 0 || !fleet.assets.has(mk)) continue;
-  left[pri]--;if (px >= 7) q.model = mk;const asset=fleet.assets.get(mk),s=trial.rts?.w?.squads.get(q.sq),deployment=q.parked?0/* 2026-12-27 folded on the deck */:Number.isFinite(s?.foil)?C.clamp(s.foil,0,1):1;
-  const foils=asset.geometry?.foils?.length?Object.fromEntries(asset.geometry.foils.map(f=>[f.id,deployment])):undefined;
-  B.cfDraw.push({key: mk, pos: tv.sub(q.pos, P), rot: trialFrame(q.h, q.up || [0, 1, 0]), vel: q.parked || q.sq === B.followSq ? null : q.vel, glow: q.parked ? 0 : .85, hatchOpen: 0, dead: false,...(foils?{foils}:{})}); }
+  left[pri]--;if (px >= 7) q.model = mk;const asset=fleet.assets.get(mk),s=trial.rts?.w?.squads.get(q.sq),F=asset.geometry?.foils,out=!F?.length?null:q.parked?{land:0,foil:0}/* 2026-12-27 folded on the deck */:s?R.foldShare(trial.rts.w,s,q.k||0,trial.rts.w.time+(trial.rts.w.acc||0)):{land:1,foil:1}/* 2026-12-28 folded through the hatch, landing wings too */;
+  const foils=out?Object.fromEntries(F.map(f=>[f.id,f.land?out.land:out.foil])):undefined,fold=out&&R.CRAFT[q.craft||s?.craft]?.foldAt,rot=trialFrame(q.h,q.up||[0,1,0]),at=fold?tv.add(q.pos,trialApply(rot,fold),-(1-(F.some(f=>f.land)?out.land:out.foil)))/* its place is the middle of its folded box */:q.pos;
+  B.cfDraw.push({key: mk, pos: tv.sub(at, P), rot, vel: q.parked || q.sq === B.followSq ? null : q.vel, glow: q.parked ? 0 : .85, hatchOpen: 0, dead: false,...(foils?{foils}:{})}); }
  B.cfN = B.cfDraw.length;
 }
 // The camera on the squadron it follows: at the squadron's lead place, along its heading (the craft weave about it).

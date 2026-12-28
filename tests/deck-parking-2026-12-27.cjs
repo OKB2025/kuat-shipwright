@@ -12,10 +12,10 @@ function world(ship,air,edit={}){
 const wing=(craft,sq,n=12)=>Array.from({length:sq},(_,i)=>({craft,n,wingNo:1+Math.floor(i/6)}));
 const go=(w,type='auto')=>{for(const g of w.wings.values())assert.equal(R.orderWing(w,g.id,{type}),true);};
 const doors=u=>{u.hatchOpen=1;u.hatchOpenById=Object.fromEntries(u.p.mouths.map((m,i)=>[String(m.hatchId??'mouth:'+i),1]));};
-const box=q=>{const d=R.CRAFT[q.craft].dims,along=(q.ax===0)!==!!q.turn;return along?[d[0]/2,d[1]/2]:[d[1]/2,d[0]/2];};
+const box=q=>{const d=R.standDims(R.CRAFT[q.craft]),along=(q.ax===0)!==!!q.turn;return along?[d[0]/2,d[1]/2]:[d[1]/2,d[0]/2];};
 function clear(list){for(let i=0;i<list.length;i++)for(let j=0;j<i;j++){const p=list[i],q=list[j];if(p.bay!==q.bay)continue;const a=box(p),b=box(q);assert.ok(Math.abs(p.at[0]-q.at[0])>=a[0]+b[0]-.11||Math.abs(p.at[2]-q.at[2])>=a[1]+b[1]-.11,`${p.sq}:${p.id} stands in ${q.sq}:${q.id}`);}}
 test('the places on the decks are as many as the count of craft that stand ready, none in another and all inside the bay',()=>{
- for(const ship of ['imperial','procursator','dreadnaught','venator','victory','tector'])for(const craft of [TIE,X,VULTURE]){const {w,u}=world(ship,wing(craft,30,36)),n=R.deckStand(w,u).n,want=C.deckReadyFor(u.p.deckFloors,[{dims:R.CRAFT[craft].dims,count:1080}]),P=R.deckParked(w,u),B=R.deckBaysOf(u).bays;
+ for(const ship of ['imperial','procursator','dreadnaught','venator','victory','tector'])for(const craft of [TIE,X,VULTURE]){const {w,u}=world(ship,wing(craft,30,36)),n=R.deckStand(w,u).n,want=C.deckReadyFor(u.p.deckFloors,[{dims:R.standDims(R.CRAFT[craft])/* 2026-12-28 with its wings folded (docs/hangar-folded-wings-2026-12-28.md) */,count:1080}]),P=R.deckParked(w,u),B=R.deckBaysOf(u).bays;
   assert.equal(n,Math.min(1080,want),`${ship} ${craft}`);assert.equal(P.length,n);clear(P.slice(0,200));
   for(const q of P){const b=B[q.bay],h=box(q);assert.ok(Math.abs(q.at[0]-b.c[0])<=b.L/2-h[0]+.11&&Math.abs(q.at[2]-b.c[2])<=b.W/2-h[1]+.11,`${ship}: outside its bay`);}}
 });
@@ -53,9 +53,9 @@ test('a squadron earlier in the wing that gets ready does not end the lift of on
  const {w,u,S}=world('dreadnaught',wing(X,2));S[0].t=5;go(w);for(let t=0;t<30&&!S[1].lift;t+=.25)R.tick(w,.25);assert.ok(S[1].lift);S[0].t=0;const at=S[1].lift.t0;while(S[1].state==='docked'&&w.time<at+20)R.tick(w,.25);assert.equal(S[1].state,'out');assert.equal(S[1].ops.t0,at);
 });
 test('a deck full of others is cleared below at the feed\'s rate before a squadron comes up on it',()=>{
- // 9 X-wings fill the deck of a Procursator: of two squadrons of 9 one stands; the other goes first
- const {w,u,S}=world('procursator',[{craft:X,n:9,wingNo:1},{craft:X,n:9,wingNo:2}],{deckFeed:.5});R.deckBoard(w,u);assert.deepEqual([...new Set(R.deckParked(w,u).map(q=>q.sq))],[S[0].id]);
- doors(u);assert.equal(R.launchSquad(w,u,S[1],1),false);const o=S[1].lift;assert.ok(o,'it is on its way');assert.equal(o.up,0,'none of it stood ready');const gone=9-R.deckParked(w,u).length;
+ // 6 X-wings fill the deck of a Procursator (2026-12-28: 9 before they stood with their S-foils closed, 12.1 m wide and not 11.7): of two squadrons of 6 one stands; the other goes first
+ const {w,u,S}=world('procursator',[{craft:X,n:6,wingNo:1},{craft:X,n:6,wingNo:2}],{deckFeed:.5});R.deckBoard(w,u);assert.deepEqual([...new Set(R.deckParked(w,u).map(q=>q.sq))],[S[0].id]);
+ doors(u);assert.equal(R.launchSquad(w,u,S[1],1),false);const o=S[1].lift;assert.ok(o,'it is on its way');assert.equal(o.up,0,'none of it stood ready');const gone=6-R.deckParked(w,u).length;
  assert.ok(gone>0,'some went below to make room');assert.ok(o.t0-w.time>=gone/.5,'which takes its time');assert.ok(o.per>=1/.5-1e-9,'one after another as the zones bring them up');
 });
 test('squadrons at the gate each wait for what was taken below for them, and all come aboard: a tapered deck with craft of several types, and a deck with no feed',()=>{
@@ -65,7 +65,7 @@ test('squadrons at the gate each wait for what was taken below for them, and all
   assert.ok(back.every(s=>s.state==='docked'&&s.n===12),`${ship} ${land} squadrons: ${back.filter(s=>s.state!=='docked').length} still outside after ${t} s`);R.deckBoard(w,u);const P=R.deckParked(w,u);clear(P.slice(0,300));assert.equal(new Set(P.map(q=>q.sq+':'+q.id)).size,P.length,'no craft in two places');}
 });
 test('with nothing coming up from below, every squadron that stands goes out, also one that stands in two bays',()=>{
- const {w,u,S}=world('imperial',wing(X,2,14),{deckFeed:0});R.deckBoard(w,u);assert.equal(R.deckParked(w,u).length,28,'both stand');let t=0;for(;t<200&&S.some(s=>s.state==='docked');t+=.25){w.time+=.25;doors(u);for(const s of S)if(s.state==='docked')R.launchSquad(w,u,s,1);}assert.ok(S.every(s=>s.state==='out'),'out by '+t);
+ const {w,u,S}=world('imperial',wing(X,2,12),{deckFeed:0});R.deckBoard(w,u);assert.equal(R.deckParked(w,u).length,24/* 2026-12-28 the bays take 18 and 6 with the S-foils closed (24 and 6 before, with squadrons of 14) */,'both stand');let t=0;for(;t<200&&S.some(s=>s.state==='docked');t+=.25){w.time+=.25;doors(u);for(const s of S)if(s.state==='docked')R.launchSquad(w,u,s,1);}assert.ok(S.every(s=>s.state==='out'),'out by '+t);
 });
 test('on a low deck open at both ends only what stands between a squadron and its own mouth goes below',()=>{
  const {w,u,S}=world('providence',wing(TIE,4),{});u.p={...u.p,deckFloors:[{length:60,width:60,height:16,area:3600}],mouths:u.p.mouths.map(m=>({...m,p:[m.in[0],m.p[1],m.in[2]+30*Math.sign(m.n[2])],bs:[60,16,60]}))};R.deckBoard(w,u);
