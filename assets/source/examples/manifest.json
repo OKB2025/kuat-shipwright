@@ -327,8 +327,8 @@
   },
   "golan_m3185": {
    "file": "assets/source/examples/golan_m3185.json.gz",
-   "gzip_sha256": "4940d8e0c38403ae26e5e184ec284050308ce97cf67cbbb5b7b0923d02ac10be",
-   "source_sha256": "d6a960048efd0a6a69fbc4eca56c25ca194865d7bbb9d262693d839612ed976e",
+   "gzip_sha256": "363c0f364e43aed002c4305b8097ea1bf41ca2eb220e4e199852ea2c14440cd3",
+   "source_sha256": "ac34025ab1937ea5cb9d90c5b3b7199763e9ddef2def58189546f02a2bf1bde8",
    "source_bytes": 1192177
   },
   "gozanti": {
@@ -579,8 +579,8 @@
   },
   "proclamator": {
    "file": "assets/source/examples/proclamator.json.gz",
-   "gzip_sha256": "f67f8671a63b23f99c64b27f8de90a604ec9bc6e0a7cba3a4c58877cd6b31fb2",
-   "source_sha256": "58fa0b210c954ab276852aceef4e933ee95dcc73702b468bcbfe26de72c2e01c",
+   "gzip_sha256": "4fc70757dd45570807addecb340f1c266d73daf494511d80dd5d18c50b047fc0",
+   "source_sha256": "6649567fe6da1947b0b9be3af172aeb499f4aef8172ac4d73a4611e310331517",
    "source_bytes": 417156
   },
   "procursator": {
