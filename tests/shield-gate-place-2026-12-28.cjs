@@ -28,7 +28,7 @@ const named=(w,n)=>[...w.units.values()].find(u=>u.name===n);
 
 test('the return to the base: the gate is in the opening of the base from the first picture on, and no order moves the base',()=>{
  const w=dock(),b=R.campaignBase(w),f=[...w.units.values()].filter(u=>u.side===0&&u!==b),at=b.pos.slice();inPlace(w,b,'before anything moves');
- const d=Math.hypot(b.pos[0]-f[0].pos[0],b.pos[2]-f[0].pos[2]);assert.ok(Math.abs(d-R.CAMPAIGN_DOCK.stand-b.p.len/2)<1,'as far before the bows as before');assert.ok(f.every(u=>u.pos[1]-(u.p.height||u.p.len*.2)/2>R.skyShieldWall(w,b.sys).y),'the ships are over the shield');
+ const d=Math.hypot(b.pos[0]-f[0].pos[0],b.pos[2]-f[0].pos[2]);assert.ok(Math.abs(d-R.CAMPAIGN_DOCK.stand-b.p.len/2)<1,'as far before the bows as before');assert.ok(f.every(u=>u.pos[1]-(u.p.height||u.p.len*.2)/2>R.skyShieldWall(w,b.sys).y),'the ships are over the shield');assert.ok(Math.abs(b.pos[1]-f[0].pos[1])<800,'and it lies before the bows, not deep under the ships');
  for(let i=0;i<20;i++)R.step(w,1);assert.deepEqual(plain(b.pos),plain(at),'while all is quiet');inPlace(w,b);
  assert.equal(R.orderDock(w,f[0].id,b.id).ok,true);for(let i=0;i<4000&&f[0].moored?.phase!=='held';i++){R.step(w,.25);assert.deepEqual(plain(b.pos),plain(at));inPlace(w,b);}
  assert.equal(f[0].moored?.phase,'held');for(let i=0;i<20;i++)R.step(w,1);assert.ok(C.len(C.sub(f[0].pos,b.pos))<b.p.len,'and the ship lies at it');

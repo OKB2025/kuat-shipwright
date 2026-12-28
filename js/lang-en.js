@@ -13837,7 +13837,7 @@ Object.assign(root.KS_EN.terms,{
   "視点を回して旗艦を画面に入れてください。": "Turn the view until the flagship is on the screen.",
   "旗艦の行を押す": "Press the flagship's row",
   "旗艦を選ぶ": "Select the flagship",
-  "前方の下にあるのが<b>クワット軌道基地</b>です。大きな艦は格納庫に入れないので腕の間に艦首を差し込んで<b>係留</b>します。旗艦を<b>2回タップ</b>してください。1回目で任務群を選び2回目でその艦だけを選びます。": "Ahead and below lies <b>Kuat Orbital Base</b>. A large ship does not fit in its hangars, so it <b>moors</b> with its bow between the base's arms. <b>Tap the flagship twice</b>: the first tap selects the task force, the second that ship alone.",
+  "前方にあるのが<b>クワット軌道基地</b>です。大きな艦は格納庫に入れないので腕の間に艦首を差し込んで<b>係留</b>します。旗艦を<b>2回タップ</b>してください。1回目で任務群を選び2回目でその艦だけを選びます。": "Ahead lies <b>Kuat Orbital Base</b>. A large ship does not fit in its hangars, so it <b>moors</b> with its bow between the base's arms. <b>Tap the flagship twice</b>: the first tap selects the task force, the second that ship alone.",
   "入渠を命じる": "Order it to dock",
   "<b>「入渠」</b>を押してから基地をタップします。艦は空いている係留場所へ自分で進み最後は基地の装置がまっすぐ引き寄せます。": "Press <b>“Dock”</b>, then tap the base. The ship makes its own way to a free berth, and at the end the base draws it straight in.",
   "「入渠」を押す": "Press Dock",

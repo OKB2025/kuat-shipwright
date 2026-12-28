@@ -33050,12 +33050,14 @@ function campaignBegin(w) {
 }
 // ---------- the return to the base (PLAN-021) ----------
 // ★ ours: the base (the station a great ship can lie at: docs/golan-gate-2026-12-27.md), how far before it the group comes to a stop (stand, m) and what the exercise has used up (rounds: the share of the missiles left).
-const CAMPAIGN_DOCK = Object.freeze({design: 'golan_m3185', name: 'クワット軌道基地', stand: 7000, rounds: .4});
+const CAMPAIGN_DOCK = Object.freeze({design: 'golan_m3185', name: 'クワット軌道基地', stand: 7000, clear: 150/* m from the lowest of the ships to the shield */, rounds: .4});
 const campaignBase = w => w.campaign?.base ? w.units.get(w.campaign.base) : null;
 // The base before the group's bows, one of its berths toward them, in the planet's shield that it keeps up (its gate is in its own opening: skyShieldStand); the ships' tubes part empty.
 function campaignBerth(w) {
  const b = campaignBase(w), g = campaignOwn(w)[0], a = g && w.units.get(g.flag);if (!b || !a) return;const c = Math.cos(a.yaw), s = Math.sin(a.yaw), n = b.p.berths[0].n, d = CAMPAIGN_DOCK.stand + b.p.len / 2;
- b.pos = add(a.pos, [c * d, 0, s * d]);b.yaw = angle(a.yaw + Math.PI - Math.atan2(n[2], n[0]));b.velocity = [0, 0, 0];const sky = w.skyShields?.[b.sys];if (sky && sky.sources.some(q => q.id === b.id)) skyShieldStand(sky, b);
+ b.pos = add(a.pos, [c * d, 0, s * d]);b.yaw = angle(a.yaw + Math.PI - Math.atan2(n[2], n[0]));b.velocity = [0, 0, 0];
+ // It stands in the planet's shield, and here the shield is close under the group: so the base lies before the bows, not 6 km below (C.GATE.below) and out of sight behind the ships.
+ const sky = w.skyShields?.[b.sys];if (sky && sky.sources.some(q => q.id === b.id)) { sky.y = Math.min(...g.units.map(id => { const u = w.units.get(id);return u.pos[1] - (u.p.height || u.p.len * .2) / 2; })) - CAMPAIGN_DOCK.clear - (sky.lift || 0);skyShieldStand(sky, b); }
  for (const id of g.units) { const u = w.units.get(id);u.spare = 0/* the spare rounds went first */;(u.p.modules || []).forEach((m, i) => { if (m.k === 'launcher' && u.ammo?.[i] > 0) u.ammo[i] = Math.floor((m.stock || 0) * CAMPAIGN_DOCK.rounds); }); }
 }
 const campaignSupplied = (w, u) => u?.moored?.phase === 'held' && C.dockNeed(u) <= C.DOCK.full;
