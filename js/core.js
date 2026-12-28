@@ -27140,6 +27140,43 @@ function planetOf(sy) {
 }
 return {lookOf, planetOf, FLAT, terrainFor, liesOf, BIOMES, KEYS, ZONES, OCT, NEAR, BLEND, CITY, COAST, CLIMATES, climateOf, noise, sum, feel, near, of, at, sites, pick, placed, where, burntAt, meltAt, terrainOf, unit, points};
 })();
+// ============================================================
+// Globe: the one space in which ships, aircraft, landing craft, vehicles, men and shots all are (2026-12-28, user「連動させるのではなく実質的に同じ空間で戦わせて」; docs/one-space-2026-12-28.md)
+// It is the fleet battle's: metres, y up over the middle of the battle, the planet a ball {center, radius} in it (Rts.sysPlanet). A battle on the ground keeps its own map (x east, y south, h metres over the radius) because its rules are written on it; a field F says where on
+// the ball that map lies, and at/on take a place from the one to the other and back without loss. Nothing here depends on the picture: + − × ÷, square roots and Core's own sin, cos, atan2 only, the same on every machine.
+// Directions of the planet (World's n) and of the battle's space are the same as long as the planet is not turned; T (face) turns it so that a chosen place lies under the middle of the battle.
+// ============================================================
+const Globe = (() => {
+'use strict';
+const {Number,Object,Array}=globalThis,clamp=(x,a,b)=>x<a?a:x>b?b:x,hyp=Math.hypot; // v13 PERF see Core
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=v=>{const l=hyp(v[0],v[1],v[2])||1;return [v[0]/l,v[1]/l,v[2]/l];};
+// The east (a) and south (b) of a map that is laid on the ball at n, as Gfx.landSite has them.
+function axes(n){const a=unit(cross(Math.abs(n[1])<.9?[0,1,0]:[1,0,0],n));return {a,b:cross(a,n)};}
+// The planet turned so that its place n lies straight under the battle, the map's south there towards the battle's +z: rows of a matrix (toSpace: T·n). null for a planet that is not turned.
+function face(n){if(!n)return null;n=unit(n);const {a,b}=axes(n),q=[[0,0,0],[0,0,0],[0,0,0]];for(let j=0;j<3;j++){q[0][j]=a[j];q[1][j]=n[j];q[2][j]=b[j];}return q;}
+const toSpace=(T,n)=>T?[dot(T[0],n),dot(T[1],n),dot(T[2],n)]:n.slice(),toPlanet=(T,d)=>T?[0,1,2].map(j=>T[0][j]*d[0]+T[1][j]*d[1]+T[2][j]*d[2]):d.slice();
+// The field of a battle at the place n (a direction of the planet) of the ball P. o: which point of its map lies at n (by itself the middle of the first 3 × 2 km); T: how the planet is turned.
+function field(P,n,{o=[1500,1000],T=null}={}){n=unit(n);const q=axes(n);return {R:P.radius,center:P.center.slice(),n:toSpace(T,n),a:toSpace(T,q.a),b:toSpace(T,q.b),o:[o[0],o[1]]};}
+// From the map to the space: the way goes along the great circle that begins at n (Gfx.landDir).
+function dirAt(F,x,y){const u=x-F.o[0],v=y-F.o[1],l=hyp(u,v);if(l<1e-9)return F.n.slice();const c=Math.cos(l/F.R),k=Math.sin(l/F.R)/l;return [0,1,2].map(i=>F.n[i]*c+(F.a[i]*u+F.b[i]*v)*k);}
+function at(F,x,y,h=0){const d=dirAt(F,x,y),r=F.R+h;return [F.center[0]+d[0]*r,F.center[1]+d[1]*r,F.center[2]+d[2]*r];}
+// From the space to the map: [x, y, h]. A ship over the far side has a place on the map too, up to half the way round.
+function on(F,p){const d=[p[0]-F.center[0],p[1]-F.center[1],p[2]-F.center[2]],r=hyp(d[0],d[1],d[2]);if(!(r>0))return [F.o[0],F.o[1],-F.R];const x=dot(d,F.a),y=dot(d,F.b),l=hyp(x,y),s=l>1e-9?Math.atan2(l,dot(d,F.n))*F.R/l:0;return [F.o[0]+x*s,F.o[1]+y*s,r-F.R];}
+// East, south and up at a place of the map, in the space.
+function basis(F,x,y){const u=x-F.o[0],v=y-F.o[1],l=hyp(u,v);if(l<1e-9)return {e:F.a.slice(),s:F.b.slice(),up:F.n.slice()};
+ const p=u/l,q=v/l,c=Math.cos(l/F.R),k=Math.sin(l/F.R),t=[0,1,2].map(i=>F.a[i]*p+F.b[i]*q),w=[0,1,2].map(i=>F.b[i]*p-F.a[i]*q),r=[0,1,2].map(i=>t[i]*c-F.n[i]*k);
+ return {e:r.map((z,i)=>z*p-w[i]*q),s:r.map((z,i)=>z*q+w[i]*p),up:[0,1,2].map(i=>F.n[i]*c+t[i]*k)};}
+// A speed or a direction [east, south, up] at a place of the map, to the space and back.
+const turn=(F,x,y,v)=>{const B=basis(F,x,y);return [0,1,2].map(i=>B.e[i]*v[0]+B.s[i]*v[1]+B.up[i]*(v[2]||0));},back=(F,x,y,v)=>{const B=basis(F,x,y);return [dot(v,B.e),dot(v,B.s),dot(v,B.up)];};
+const height=(P,p)=>hyp(p[0]-P.center[0],p[1]-P.center[1],p[2]-P.center[2])-P.radius;
+// Whether the straight line from p to q passes clear of the ball (by m metres; less: through the ground): what one sees, hears by radar or shoots at does not lie behind the planet. The land's own hills are the battle map's matter (Ground.los, skyFree).
+function clear(P,p,q,m=0){const a=[p[0]-P.center[0],p[1]-P.center[1],p[2]-P.center[2]],d=[q[0]-p[0],q[1]-p[1],q[2]-p[2]],l=dot(d,d),t=l>0?clamp(-dot(a,d)/l,0,1):0,r=P.radius+m;/* an end that stands on the ground is not in its own way */if(t<=0||t>=1)return true;const x=a[0]+d[0]*t,y=a[1]+d[1]*t,z=a[2]+d[2]*t;return x*x+y*y+z*z>=r*r;}
+// Where the line from p to q first goes into the ball grown by h metres: its share of the way, or null. With h = the height of a planetary shield it is where a shot meets that.
+function strike(P,p,q,h=0){const a=[p[0]-P.center[0],p[1]-P.center[1],p[2]-P.center[2]],d=[q[0]-p[0],q[1]-p[1],q[2]-p[2]],A=dot(d,d),B=dot(a,d),r=P.radius+h,C=dot(a,a)-r*r;if(!(A>0))return null;const D=B*B-A*C;if(D<0)return null;const s=Math.sqrt(D),t=(-B-s)/A;if(t>=0&&t<=1)return t;/* from inside: where it leaves is no way in */return null;}
+// How a place p looks from a place of the map: {d: m off, up: how high over the level (radians), to: its bearing on the map (radians, 0 east, a quarter turn south)}.
+function look(F,x,y,h,p){const m=at(F,x,y,h),v=back(F,x,y,[p[0]-m[0],p[1]-m[1],p[2]-m[2]]),d=hyp(v[0],v[1],v[2]);return {d,up:d>0?Math.asin(clamp(v[2]/d,-1,1)):0,to:Math.atan2(v[1],v[0])};}
+return {axes,face,toSpace,toPlanet,field,dirAt,at,on,basis,turn,back,height,clear,strike,look};
+})();
 /* ============================================================
    rts.js — fleet operations in real time (v13).
    A sector of star systems; task groups that jump between them at
@@ -36393,6 +36430,11 @@ function groundOf(w, sys, seed, n = null) {
  const s = w.sector.systems[sys], P = World.planetOf(s), W = P && World.of(P), scars = w.scars?.[sys] || null, site = !W ? null : n ? World.placed(W, World.unit(n), scars, P.radius) : World.pick(W, R.rng((seed ^ 0x5bd1e995) >>> 0), scars, P.radius);
  const at = site && whereOf(P, site), g = R.groundHooks.land?.(w, sys, seed, at) || null;return {kind: g?.kind ?? P?.kind ?? 2, land: g?.land || null, where: at && (!g || g.biome) ? at : {}};
 }
+// 2026-12-28 (docs/one-space-2026-12-28.md) Where in the space of the fleets the map of a battle on the ground lies: a field of Globe. ground: what groundOf gave, or a battle (its planet.at); a battle on no place of the planet's map lies straight under the fleets. w.over[sys]: the place (a direction of the planet)
+// that is turned under the middle of the system's battle; without it the planet stands as it always did. A landing keeps its own (L.place), so every shot, craft and look goes by the same one.
+function placeOf(w, sys, at, land = null) {
+ const P = R.sysPlanet(w, sys), T = Globe.face(w.over?.[sys] || null), S = land?.site?.S?.at, uv = land?.site?.uv;return Globe.field(P, at?.n || Globe.toPlanet(T, [0, 1, 0]), {T, o: at?.n && S && uv ? [1500 - (uv[0] - S.u), 1000 - (uv[1] - S.v)]/* the field was looked for near the place, not on it */ : [1500, 1000]});
+}
 // opt: place — the place chosen to come down at (groundOf: n); live — the page shows or commands it: it is not fought out at once when the fleet battle ends (landingTick goes on with it, landingEnd ends it); assist — the attacker's units are the
 // player's to order, the AI leads the rest; land, kind — the land to fight on (else what the page's R.groundHooks.land gives for this system). On the real land the landing craft fly.
 function orderLanding(w, groupId, opt = {}) {
@@ -36411,7 +36453,7 @@ function orderLanding(w, groupId, opt = {}) {
  const other = w.sides.find(sd => sd.id !== g.side && sd.home?.includes(c.sys)) || w.sides[s.held], att = Z ? g.side : 0, own = Z ? 0 : g.side === 0 ? 0 : other?.id === 0 ? 1 : null;/* where the landing side, and side 0 of the fleet battle, are in b.sides */
  const b = Z ? createBattle({seed, planet: {kind: ground.kind, name: s.name, ...ground.where}, ...(ground.land ? {land: ground.land} : {}), sides: w.sides.map(sd => ({faction: sd.faction, name: sd.name, ai: !!sd.ai, assist: !sd.ai, ...(sd.id === g.side ? {role: 'attack', forces, air: {sorties: Math.min(12, Math.ceil(air / 4))}, lift: craft.length ? {...c.lift, craft} : c.lift} : {role: 'defend', forces: Z.force, air: {sorties: 0}})}))}) : createBattle({seed, planet: {kind: ground.kind, name: s.name, ...ground.where}, ...(ground.land ? {land: ground.land} : {}), sides: [{faction, name: w.sides[g.side].name, ai: !opt.assist, assist: !!opt.assist, role: 'attack', forces, air: {sorties: Math.min(12, Math.ceil(air / 4))}, lift: craft.length ? {...c.lift, craft} : c.lift}, {faction: foe, name: foe === 'neutral' ? `${s.name}防衛軍` : R.FACTIONS[foe].name, ai: true, role: 'defend', forces: garrison(foe, s.pop || 1), air: {sorties: 0}}]});
  if (Z && !b.units.some(u => u.side === g.side)) return {ok: false, why: 'hold'};/* nobody would come down: a battle without an attacker has no end but its time */
- if (Z) b.sides[att].shipsDown = !c.contested;if (b.sides[att].lift?.craft && (Z || b.map.land)) b.support = supportOver(w, {sys: c.sys, side: g.side, att});start(b);const L = {id: 'L' + (w.nextId++), sys: c.sys, side: g.side, group: g.id, units: c.units.map(u => u.id), b, t0: w.time, acc: 0, done: false, live: !!opt.live, att, own};
+ if (Z) b.sides[att].shipsDown = !c.contested;if (b.sides[att].lift?.craft && (Z || b.map.land)) b.support = supportOver(w, {sys: c.sys, side: g.side, att});start(b);const L = {id: 'L' + (w.nextId++), sys: c.sys, side: g.side, group: g.id, units: c.units.map(u => u.id), b, t0: w.time, acc: 0, done: false, live: !!opt.live, att, own, place: placeOf(w, c.sys, ground.where?.at, ground.land)};
  (w.landings ||= []).push(L);if (Z) { Z.landing = L;Z.tries++;Z.state = 'fight'; }for (const x of craft) if (x.src.squad) w.squads.get(x.src.squad).landing = L.id;/* those craft do not fly sorties meanwhile */
  R.logEvent(w, `${s.name}へ揚陸作戦を開始（${g.name}、陸戦兵力 ${c.troops} 名）`, {side: g.side, sys: c.sys});
  if (w.result && !L.live) landingEnd(w, L);/* the fleet battle's clock stands still by now: there is nothing left that would fight it out */
@@ -36437,7 +36479,7 @@ function vanguard(w) {
  const Z = w.siege, V = Z.van, s = w.sector.systems[Z.sys], A = w.sides[Z.attacker], D = w.sides[Z.defender], seed = ((w.seed || 1) * 131 + Z.sys * 17 + 7) >>> 0, ground = groundOf(w, Z.sys, seed);
  const cfg = clashConfig(A.faction, D.faction, {mission: 'stronghold', site: 'shield', seed, kind: ground.kind, planetName: s.name, ground: ground.where, ...(ground.land ? {land: ground.land} : {}), names: [A.name, D.name], mass: [VAN_MASS[R.factionBase(A.faction)] || null, null]});
  cfg.sides.forEach((q, i) => { const sd = i ? D : A;q.ai = !!sd.ai;q.assist = !sd.ai; });if (V.force) cfg.sides[1].forces = V.force;if (Z.attacker === 1) cfg.sides.reverse();/* (side 0 of the fleet battle is side 0 here too, as in the landing) */
- const b = createBattle(cfg);start(b);V.tries++;V.at = null;V.landing = {id: 'L' + (w.nextId++), sys: Z.sys, side: Z.attacker, group: null, units: [], b, t0: w.time, acc: 0, done: false, live: false, att: Z.attacker, own: 0, van: true};(w.landings ||= []).push(V.landing);
+ const b = createBattle(cfg);start(b);V.tries++;V.at = null;V.landing = {id: 'L' + (w.nextId++), sys: Z.sys, side: Z.attacker, group: null, units: [], b, t0: w.time, acc: 0, done: false, live: false, att: Z.attacker, own: 0, van: true, place: placeOf(w, Z.sys, ground.where?.at, ground.land)};(w.landings ||= []).push(V.landing);
  R.logEvent(w, `${s.name}：${A.name}の先遣隊が${SITES.shield.name}への${V.tries > 1 ? `第${V.tries}次` : ''}攻撃を開始`, {side: Z.attacker, sys: Z.sys});
 }
 function vanDone(w, L) {
@@ -36493,5 +36535,5 @@ const ALL = {VD_FORMAT, VD_VERSION, PLATFORMS, DRIVES, BODY_FORMS, MOUNTS, VWEAP
  recordsFor, FIRES, firesOf, prepare, fireAt, firesLeft, LOB, lobWay, artillery, artilleryOf, heaviest, landable, dutyOf, MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
  gunsStep, lobFire, DRILL_STEPS, drillConfig, campaignDrill, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, SWIFT, aside, FLIGHT, SHIP_DOWN, shipLift, shipCraft, shipSpot, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, wholeOf, BIRD, birdLoads, birdOf, birdsOf, SQUAD, DRILL, makeArmy, clashConfig, armyFor, SITES, WAVE, HOP, MEN_NAME, MISSIONS, DEEP, RANK, RAID, JEDI, INFANTRY, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyOver, AIR, FLAK, CORPS, standby, groundAt, skyFree, airOf, byAir, SKYFIRE, SKY_GUARD, CRAFT_WAY, craftWay, skyGun, skyRole, skyMarks, skyRow, skyShot, skyRate, skyHeavy, fieldOf, skyView, skySweep, skyLine, skyMuzzle, garrisonLeft, SUPPORT, supportOver, supportShip, holdFor, landNow, bombard, shipGone, shipAway};
 for (const k of Object.keys(ALL)) if (k !== 'makeMap' && k !== 'createBattle') ALL[k] = onField_(ALL[k]);
-ALL.makeMap = (seed, kind, biome, lie) => { inField(null);return makeMap(seed, kind, biome, lie); };ALL.whereOf = whereOf;ALL.groundOf = groundOf;ALL.terrainShares = terrainShares;ALL.FIELD = FIELD;return ALL;
+ALL.makeMap = (seed, kind, biome, lie) => { inField(null);return makeMap(seed, kind, biome, lie); };ALL.whereOf = whereOf;ALL.groundOf = groundOf;ALL.placeOf = placeOf;ALL.terrainShares = terrainShares;ALL.FIELD = FIELD;return ALL;
 })();
