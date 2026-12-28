@@ -249,9 +249,9 @@
   },
   "consolidator": {
    "file": "assets/source/examples/consolidator.json.gz",
-   "gzip_sha256": "ab0151c2cd4ea293e01f4a816b417ad92d15770b9f4ac2857c8fa11a87e876b5",
-   "source_sha256": "e65574420ff1c79dcbdd0b8f09c7ffc322cec8c2b9299a807fabbb6e29ffab10",
-   "source_bytes": 1074105
+   "gzip_sha256": "a283b0969b7e76c5340548a4ca007af2cc2b650dec3b79e7f86dd5c3afac06eb",
+   "source_sha256": "a682022e90246e1054b491c63d9cdb9a0c6964a00a6bb01f671d9a0697c3f049",
+   "source_bytes": 684425
   },
   "consular": {
    "file": "assets/source/examples/consular.json.gz",

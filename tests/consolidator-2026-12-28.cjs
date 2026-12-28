@@ -11,6 +11,7 @@ test('guns of the weapon list, the size of the pictures, and a design no heavier
  const line=read('js/app.js').split('\n').find(l=>l.startsWith('const WEAPONS = [')),n={};
  for(const f of d.fits){n[f.k]=(n[f.k]||0)+1;assert.equal(!!C.FITS[f.k].catalogHidden,false,f.k);assert.ok(line.includes("'"+f.k+"'")||C.R24_NEW_GUN_KEYS.includes(f.k),f.k+' is in the weapon list');}
  assert.deepEqual(n,{ball720:3,quad200:46,pd:160});assert.equal(d.faction,'empire');assert.equal(row.faction,'empire');near(row.p.len,1854,6,'length');assert.deepEqual(copy(d.doctrine),{roles:['transport','support']});
+ /* user「窓のパーツなど細いパーツはなくていい。窓はどうせ生成されるでしょ？」: the game draws the windows, as on the other Imperial ships */assert.notEqual(C.hullLights(C.deserialize(copy(d))),'off');assert.ok(!d.parts.some(p=>/窓|灯火|誘導灯|空中線|配管/.test(p.label||'')),'no parts for windows');
  const D=gz('assets/source/examples/dominator.json.gz');assert.ok(d.parts.length<D.parts.length,'parts '+d.parts.length);assert.ok(tris(d)<tris(D),'triangles '+tris(d));assert.ok(JSON.stringify(d).length<1.2e6,'text '+JSON.stringify(d).length);
  assert.equal(row.model.modelKey,C.profileModelKey(C.storedKinds(row.model)),'its stored figures are in use');
  assert.ok(read('index.html').includes('コンソリデーター級の作例も、作者の許可を得て'),'credited');assert.ok(read('js/lang-en.js').includes('"'+d.name+'":'),'its name in English');
