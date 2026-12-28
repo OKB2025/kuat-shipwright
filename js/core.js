@@ -35360,7 +35360,7 @@ function trainTick(b, sd, u, own, dt) {
 // One vehicle of a platoon made whole: its guns, legs and drive. One that stood where it broke down can move again.
 function mendOne(b, u) {
  const q = u.line?.find(q => (q.lost || 0) > 0) || u.line?.[0];if (!q) return;if (q.v) { const w = C.fleetUnit(q.id, u.prof.ref, u.body, u.side);w.pos = q.v.pos;w.yaw = q.v.yaw;q.v = w; }q.lost = 0;q.hurt = false;q.sore = [];
- if (u.fixed) { u.fixed = false;u.order = {type: 'hold'};logB(b, `${u.name}：段列が動けない車両を直した`, u.side); }else logB(b, `${u.name}：段列が1両を直した`, u.side);b.bodies = null;
+ if (u.fixed) { u.fixed = false;u.order = {type: 'hold'};logB(b, `${u.name.split(' · ').pop()}：段列が動けない車両を直した`, u.side); }else logB(b, `${u.name.split(' · ').pop()}：段列が1両を直した`, u.side);b.bodies = null;
 }
 function clashConfig(a, d, opt = {}) {
  const part = (list, f) => { const n = {};return f >= 1 ? list : list.map(q => { const k = q.kind === 'veh' ? q.key : 'inf' + (q.men || '') + (q.sq ? '/' + q.sq : ''), m = q.kind === 'veh' ? q.n : 1, was = n[k] || 0;n[k] = was + m;if (q.hq) return q;const more = Math.ceil(n[k] * f - 1e-9) - Math.ceil(was * f - 1e-9);return q.kind === 'veh' ? {...q, n: more} : more ? q : null; }).filter(q => q && (q.kind !== 'veh' || q.n > 0)); };
