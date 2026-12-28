@@ -28,8 +28,16 @@ for(const [key,want] of Object.entries(SHIPS))test(key+': guns of the weapon lis
  assert.deepEqual(copy(C.EXAMPLE_DOCTRINES[key]),{type:'heavyFrigate',roles:['utility']});assert.deepEqual(copy(C.EXAMPLE_DOCTRINES.immobilizer418),{type:'heavyFrigate',roles:['interdictor']});
 });
 
-test('the stored figures carry no warning of the designs\' own: guns, hangar, stores and fuel fit',()=>{
- for(const key of Object.keys(SHIPS)){const w=(prepared(key).warnings||F.designs[key].info.warnings||[]).filter(x=>x.lv==='bad');assert.deepEqual(copy(w),[],key);}
+// 2026-12-28: four guns on each ship's belly had sunk into the hull when their seats were drawn, and the game took them as out of use. This test read a list the stored
+// figures do not have, so it saw nothing; it now looks at the stored design the game opens, which keeps the mark, and at every bundled ship.
+const stored=k=>{const j=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',k,'design.json.gz'))));return j.ship||j;};
+test('every gun and fitting of every bundled design stands on a surface',()=>{
+ const dir=path.join(root,'data/examples'),keys=fs.readdirSync(dir).filter(k=>fs.existsSync(path.join(dir,k,'design.json.gz')));assert.ok(keys.length>100&&Object.keys(SHIPS).every(k=>keys.includes(k)));
+ const off=keys.flatMap(k=>(stored(k).fits||[]).filter(f=>f.float).map(f=>`${k}: ${f.id} ${f.k}`));assert.deepEqual(off,[]);
+});
+test('the four belly guns stand below the plate over them, on pedestals that reach into the hull',()=>{
+ const Y={vindicator:{pd:[[369,41.1],[38.7,43.3]]},enforcer:{ionL500MT:[[369,41.1]],pd:[[38.7,45.2]]}};
+ for(const key of Object.keys(SHIPS))for(const [k,at] of Object.entries(Y[key]))for(const [x,y] of at){const g=stored(key).fits.filter(f=>f.k===k&&Math.abs(f.p[0]-x)<.05&&f.n[1]<-.9&&Math.abs(f.p[2])>40);assert.equal(g.length,2,`${key} ${k} at ${x}`);for(const f of g)near(f.p[1],y,.05,`${key} ${k} at ${x}`);}
 });
 
 test('the Empire\'s patrols and escorts sail them',()=>{
