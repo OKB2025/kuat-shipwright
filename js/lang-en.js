@@ -12605,6 +12605,7 @@ Object.assign(root.KS_EN.messages,{
  "射程別の持続火力": "Sustained Fire by Range",
  "持続火力": "Sustained fire",
  "蓄電を使う火力": "Fire with stored energy",
+ "専用の充電区画に自動射撃 {0} 秒分を溜め、そこから撃ちます。主砲はこの電力を使えません。大きさは {1}で、砲の台座に収まり、船内の区画を使いません。": "Its own charge store holds {0} s of automatic fire and it fires from there. The main guns cannot draw on it. At {1} it fits in the gun's base and takes no room in the ship.",
  "蓄電の再充電": "Store recharge",
  "{0}/秒（{1} 秒）": "{0}/s (for {1} s)",
  "冷却が足りず上乗せできません": "Not enough cooling to add it",

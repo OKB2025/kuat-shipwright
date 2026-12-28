@@ -58,3 +58,22 @@ test('a design without surface settings pours out its plant in battle as one wit
  const none=C.newShip({L:300,W:120,H:80},'No plant');none.parts=[];none.fits=[{id:3,k:'triple40',p:[100,80,0],a:2,ped:0,base:0,low:0,float:false,gunRole:'main'}];none.nextId=4;const N=C.computeStats(none);assert.equal(C.gunSustained(none,N).tt,0);assert.equal(C.gunBurst(none,N),null);
  const ion=ship(2,{kind:'ion'}),I=C.computeStats(ion);near(C.gunSustained(ion,I).tt,C.gunSustained(s,S).tt,.1,'ion cannons alone are outlets too');
 });
+test('a ship that pours its plant into the guns still fills its point defence\'s volley every step, before them (2026-12-28)',()=>{
+ const p=JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(root,'data/examples/victory/prepared.json.gz')))).profile,u=C.fleetUnit('me','v',p,0),t=C.fleetUnit('t','v',plain(p),1);u.pos=[0,0,0];t.pos=[0,600,5000];
+ const pd=p.surface.mounts.filter(m=>m.dualPurpose),b=C.fleetBattle([u,t],true);b.seed=7;assert.ok(pd.length>0);let least=1,fired=0;
+ for(let i=0;i<60;i++){u.order={...u.order,type:'hold',fire:true,launch:false};t.order={...t.order,type:'hold',fire:false,launch:false};if(i>=20)for(const m of pd)u.surfaceBanks[m.id]=0;C.fleetTick(b,.25);t.shield=t.shieldMax;t.dead=t.out=false;t.mods=t.mods.map(()=>1);
+  if(i>=20){fired+=u.surfaceLastFire?.spent||0;for(const m of pd)least=Math.min(least,u.surfaceBanks[m.id]/m.capacity);}}
+ assert.ok(fired/10>300,'the guns fire: '+fired/10);assert.ok(least>.99,'a volley emptied is there again a step later: '+least);
+});
+test('the point defence fires from its own store, tens of seconds of it, which no other gun draws from; it is full again soon and needs no room in the ship (user 2026-12-28)',()=>{
+ const p=JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(root,'data/examples/victory/prepared.json.gz')))).profile,mk=()=>{const u=C.fleetUnit('me','v',plain(p),0),t=C.fleetUnit('t','v',plain(p),1);u.pos=[0,0,0];t.pos=[0,600,5000];const b=C.fleetBattle([u,t],true);b.seed=7;return {u,t,b};};
+ const {u,t,b}=mk(),pd=u.p.surface.mounts.filter(m=>m.dualPurpose),sum=()=>pd.reduce((n,m)=>n+u.surfaceBanks[m.id],0),full=pd.reduce((n,m)=>n+C.pdStoreTT(u,m),0),dt=.25;
+ let shot=0;const go=n=>{for(let i=0;i<n;i++){u.order={...u.order,type:'hold',fire:true,launch:false};t.order={...t.order,type:'hold',fire:false,launch:false};C.fleetTick(b,dt);shot+=u.surfaceLastFire?.spent||0;t.shield=t.shieldMax;t.dead=t.out=false;t.mods=t.mods.map(()=>1);}};
+ go(24);near(sum(),full,1e-6,'full beside guns that take all the plant leaves');assert.ok(shot>0);
+ // Cut off from the plant: every step at a round straight ahead, until nothing comes.
+ C.fleetDefense(u,[t]);let s=0;for(;s<400;s++){const before=sum(),got=C.fundAutomaticPointDefense(u,[0,300,2000],dt,{});if(!(got>0)||!(sum()<before))break;}
+ assert.ok(s*dt>=C.PD_STORE.burstS*.99&&s*dt<=C.PD_STORE.burstS*2.01,'it lasts '+s*dt+' s');
+ for(const m of pd)u.surfaceBanks[m.id]=0;go(Math.ceil(C.PD_STORE.fillS/dt)+1);near(sum(),full,1e-4,'full again in fillS while the guns fire');
+ for(const m of pd)u.surfaceBanks[m.id]=0;for(let i=0;i<C.PD_STORE.fillS/dt+1;i++){u.order={...u.order,type:'hold',fire:false,launch:false};t.order={...t.order,type:'hold',fire:false,launch:false};C.fleetTick(b,dt);}near(sum(),full,1e-4,'and while they hold their fire');assert.ok(u.energy<=u.p.wCap*(1+1e-9),'the store is beside the volleys the ship keeps');
+ for(const k of Object.keys(C.FITS)){const d=C.fitSpec({k});if(d&&C.weaponRoles(d).pointDefense&&d.tt>0)assert.ok(C.gunRoomless({k})&&C.pdStoreM3(d.tt)<50,k+' keeps it in its base: '+C.pdStoreM3(d.tt)+' m³');}
+});
