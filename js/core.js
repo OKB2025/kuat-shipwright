@@ -31256,6 +31256,7 @@ function squadBreak(w, s, run = null) { const was = s.ind && s.indJoin != null ?
 // nose) and the same care for hulls (hullSteer, skimming the hull it runs on). ★ The run itself (release, strafe, bombs, breaking
 // away) is still the squadron's, read at the middle of its craft.
 function indFly(s, goal, speed, dt, join = false) {
+ friendDt = dt;
  const d = s.drive;let ip = null;if (d) { if (d._ipOf !== d.p) { d._ip = Object.create(d.p); d._ip.cls = {...(d.p.cls || {}), craft: true}; d._ipOf = d.p; } ip = d._ip; ip.maxSpeed = sqSpeed(s); ip.accel = C.propulsionMotion(d).acc0; ip.turnRate = sqTurnRate(s); }
  const base = squadPropulsion(s, 1, dt), motion = {acc: base.acc, acc0: base.acc0, turn: base.turn, nominalTurn: sqTurnRate(s)}, skimOn = HULLS && s.runOn != null ? HULLS.list.find(x => x.u.id === s.runOn) : null;let ask = 0, jets = 0;
  // Its manoeuvring thrusters get nothing (its tank is empty) but its engines still give thrust: its craft turn by their engines, as the formation does (steer). They flew straight on, away from their carrier, for the two minutes a squadron may take to form up.
@@ -31288,6 +31289,7 @@ function indOff(s) { s.ind = null; if (s.drive) s.drive.indTurn = 0; s.indRun = 
 function squadForm(s) { if (!s.ind?.length) { squadRejoin(s); return; } s.indRun = null;s.indJoin = 0;s.indQuiet = 0;leaveRun(s);for (const q of s.ind) { q.st = {}; q.foe = null; } joinPoint(s); }
 function squadRejoin(s) { s.indJoin = null; if (s.drive) s.drive.indTurn = 0;const L = s.ind, sp = L?.length ? L.reduce((n, q) => n + len(q.vel), 0) / L.length : 0;squadMean(s);s.indRun = null;if (sp > 1 && len(s.vel) > 1) s.vel = scale(norm(s.vel), sp);/* the formation goes on at its craft's average speed, along their average way: craft turning every way average to almost no velocity, and the squadron would stop dead (review 2026-12-03) */ s.ind = null; s.indQuiet = 0; }
 function airFight(w, sys, sq, dt) {
+ friendDt = dt;
  const homing = [];for (const s of sq) { if (!s.ind || !(s.state !== 'out' || s.ops || !(s.n > 0))) continue;const home = w.units.get(s.home);
   if (s.state === 'return' && !s.ops && s.n > 0 && !s.raid && !s.follow && home && !home.dead && home.sys === sys && len(sub(home.pos, s.pos)) > joinHomeM(home, s)) { if (s.indJoin == null) squadForm(s); if (s.ind && !s.joinFlown) indFly(s, home.pos, sqCruise(s), dt, true);/* sent home in this step's wing loop: nothing has flown it yet */ s.joinFlown = false; if (s.ind) homing.push(s); continue; }
   squadRejoin(s); }
@@ -31404,7 +31406,7 @@ function steerWing(out, goal, hd, dt, tight = 1, fast = false, slow = .08, pace 
  for (const s of out) { if (s.leave && overShip(s, dt)) continue;if (s.ind && !s.indRun && s.indJoin == null) continue;/* 2026-12-03 its craft are in an air fight, each on its own (airFight) */ const k = s.slot ?? 0, row = Math.ceil(k / 2), sg = k % 2 ? 1 : -1, off = add(scale(hd, -row * 420 * tight), right, sg * row * 520 * tight), own = each?.get(s.id), g = own ? own.goal : add(goal, off), lag = own ? 0 : len(sub(g, s.pos)) - leadLag, vo = own ? own.pace : vmin; if (s.ind) { const join = !s.indRun; indFly(s, g, Math.min(sqSpeed(s), vo * (lag > 1500 ? 1.15 : 1)), dt, join); if (join && s.ind) s.joinFlown = true; continue; }/* on its attack run, or coming back into formation after it or after a fight: craft by craft */ steer(s, g, Math.min(sqSpeed(s), vo * (lag > 1500 ? 1.15 : 1)), dt, true, slow); }/* one behind its place closes at up to 15 % over the wing's speed, within its own top speed */
 }
 function steer(s, goal, speed, dt, flyThrough = false, slow = .08, approach = null) {
- if(!(dt>0))return;const d = sub(goal, s.pos), l = len(d),profile=craftPowerOf(CRAFT[s.craft]),descriptor=profile?.propulsion,frame=approach?.frame||null;
+ if(!(dt>0))return;friendDt=dt;const d = sub(goal, s.pos), l = len(d),profile=craftPowerOf(CRAFT[s.craft]),descriptor=profile?.propulsion,frame=approach?.frame||null;
  let want=l>=1?scale(d,1/l):s.h.slice();const agile = HULLS && rockAgile(s);if (HULLS) want = hullSteer(s, want, speed, goal, l, frame, agile);
  let v=l<1&&!flyThrough?0:flyThrough?speed:approach?brakeSpeed(s,speed,l,dt,dot(sub(s.vel||[0,0,0],frame||[0,0,0]),want),frame):Math.min(speed,l/dt);const nose=frame&&len(frame)>1?norm(add(frame,scale(want,v))):want/* 2026-12-27 beside a carrier under way: its engines carry it where its nose points, so the nose goes along the way it is to have, not at the place it makes for. Pointed at that place it slid across at a share of the carrier's own speed and swung to and fro past it */;v*=approach?Math.max(0,dot(s.h,nose))/* a recovery comes to rest against the carrier and turns, it does not fly on away */:Math.max(slow,dot(s.h,want));/* 2026-12-03 off its heading it slows, so the turn is tighter (fleetTick: the cos of the error, no less than .08 on a move and CRAFT_PASS.slow on an attack) */if(HULLS)v=Math.min(v,hullFree(s,v*dt)/dt);if(HULLS?.field)v=rockPace(HULLS.field,s,v);if(HULLS)v=friendPace(s,v,frame,agile);
  const before=s.vel||[0,0,0],rated=s.drive?C.propulsionMotion(s.drive).acc0/* 2026-12-16 J12-c-0 第4弾 (physics review): on the scale the drive moves on now (stowed: physical; deployed: the battle's) — a stowed squadron asked 500x its throttle against the battle-scale figure */:descriptor?Math.min(descriptor.ratedAccelMps2,descriptor.accelerationLimitMps2)*C.FLEET_RULES.accelScale:0,change=len(C.propulsionTargetAcceleration(s.drive||profile,before,frame?add(frame,scale(want,v)):scale(want,v),dt)),ang=Math.acos(clamp(dot(s.h,nose),-1,1)),rate=sqTurnRate(s),fed=s.drive&&s.drive.p.grid?.attitude>0&&Number.isFinite(s.drive.pw?.fixedFed)&&s.drive.pw.fixedFed>0?C.attitudeFed(s.drive):null/* 2026-12-28 (user「航空機も艦同様基本的に動き続ける形に」) its manoeuvring thrusters swing it on their own supply, as they do a craft flown singly or in the trial (Core.craftTurnFed): each turn of the formation asked its engines for everything, and a patrol burned its tank in three minutes */,request=rated>0?clamp(fed!=null?change/rated:Math.max(change/rated,ang/Math.max(1e-9,rate*dt)),0,1):0;
@@ -31412,7 +31414,7 @@ function steer(s, goal, speed, dt, flyThrough = false, slow = .08, approach = nu
  if (ang > 1e-4) { const turn=Math.min(ang,maxA);turned=turn;let axis=C.cross(s.h,nose);if(len(axis)<1e-8)axis=C.cross(s.h,Math.abs(s.h[1])<.9?[0,1,0]:[1,0,0]);axis=norm(axis);s.h=norm(add(scale(s.h,Math.cos(turn)),C.cross(axis,s.h),Math.sin(turn))); }
  // 2026-12-03 a turn costs way as in a fleet battle (Core.fleetTick): each radian takes TURN_BLEED.energy of the kinetic energy, and the thrust that holds the turn is not there to win speed back.
  const rel0=frame?sub(before,frame):before/* 2026-12-16 a recovery (physics review, moving carrier): the turn bleeds and bends the way it has against its carrier, not the carrier's own way it shares */,v0=turned>0?(frame?add(frame,scale(rel0,Math.exp(-.5*C.TURN_BLEED.energy*turned))):scale(before,Math.exp(-.5*C.TURN_BLEED.energy*turned))):before,side=turned>0?len(rel0)*turned/dt:0,accLeft=Math.sqrt(Math.max(0,motion.acc*motion.acc-side*side));
- const required=C.propulsionTargetAcceleration(s.drive||profile,v0,frame?add(frame,scale(want,v))/* 2026-12-16 a recovery: the speed is taken against the carrier, toward its goal (physics review, moving carrier: along its nose, still turning, it was driven sideways and circled the carrier) */:scale(s.h,v),dt),need=len(required),applied=scale(required,Math.min(1,accLeft/Math.max(1e-12,need))),advance=C.integratePropulsionMotion(s.drive||profile,v0,applied,dt,{forward:s.h}),p0=s.pos;s.vel=advance.velocity;s.pos=add(s.pos,advance.displacement);if(HULLS){hullContact(s,p0);s._motionTime=HULLS.w.time;}
+ const required=C.propulsionTargetAcceleration(s.drive||profile,v0,frame?add(frame,scale(want,v))/* 2026-12-16 a recovery: the speed is taken against the carrier, toward its goal (physics review, moving carrier: along its nose, still turning, it was driven sideways and circled the carrier) */:scale(s.h,v),dt),need=len(required),applied=scale(required,Math.min(1,accLeft/Math.max(1e-12,need))),advance=C.integratePropulsionMotion(s.drive||profile,v0,applied,dt,{forward:s.h}),p0=s.pos;s.vel=advance.velocity;s.pos=add(s.pos,advance.displacement);if(HULLS){hullContact(s,p0,dt);s._motionTime=HULLS.w.time;}
 }
 // ---------- craft and hulls (v23) ----------
 // Craft fly round the ships of their system (the battle's, or HULLS set for the system they are in): they look ahead
@@ -31456,20 +31458,22 @@ function hullSteerShips(s, want, speed, goal, gl) {
 // carriers, or coming down on its rally point past a neighbour, flew into it. Ships under way are met where they will be.
 const friendHull = (s, x) => s.side != null && x.u.side === s.side && x.u.id !== s.runOn && !x.u.rock;
 // frame: the velocity its way is reckoned against (a recovery, by its carrier), or null. [{x, V: the ship's velocity against it}].
+const FRIEND_GAIN = .75;/* ★ s of its engines' thrust: the mean of what it gains over the second and a half in which a craft passes its bow */
+let friendDt = 0;/* 2026-12-28 s: the step the craft are flown. The ships have made theirs already, so a craft stands against each of them where it will have been carried by the ship's own way (o): looked at from where it still was, a carrier at 1 km/s lay 270 m further on than it was, and craft beside it struck its tower */
 function friendsNear(s, reach, frame) {
- let out = null;for (const x of HULLS.list) { if (!friendHull(s, x) || s.ops && x.u.id === s.ops.u) continue;const dx = x.u.pos[0] - s.pos[0], dy = x.u.pos[1] - s.pos[1], dz = x.u.pos[2] - s.pos[2], v = x.u.velocity || [0, 0, 0], V = frame ? sub(v, frame) : v, R = x.sh.R + reach + len(V) * ROCK.craftMost;if (dx * dx + dy * dy + dz * dz <= R * R) (out || (out = [])).push({x, V}); }return out;
+ let out = null;for (const x of HULLS.list) { if (!friendHull(s, x) || s.ops && x.u.id === s.ops.u) continue;const dx = x.u.pos[0] - s.pos[0], dy = x.u.pos[1] - s.pos[1], dz = x.u.pos[2] - s.pos[2], v = x.u.velocity || [0, 0, 0], V = frame ? sub(v, frame) : v, R = x.sh.R + reach + len(V) * ROCK.craftMost;if (dx * dx + dy * dy + dz * dz <= R * R) { (out || (out = [])).push({x, V, o: scale(v, friendDt)});const sp = len(v);if (sp > 50 && sp < .95 * (x.u.p.maxSpeed || 0)) out.push({x, V: add(V, v, Math.min(FRIEND_GAIN * (C.propulsionMotion(x.u).acc0 || 0), x.u.p.maxSpeed - sp) / sp), o: scale(v, friendDt)});/* 2026-12-28 and where it is if it gathers way meanwhile: a carrier that set off again ran its bow into squadrons on their way past it */ } }return out;
 }
 // How far a craft gets from p along d at v (m/s), up to L, before it is within pad of one of the hulls; it starts T seconds from now.
 function friendClear(F, p, d, L, pad, v, T = 0) {
- let free = L;for (const {x, V} of F) {
-  const q = hullL(x, [p[0] - V[0] * T, p[1] - V[1] * T, p[2] - V[2] * T]), a = d[0] - V[0] / v, b = d[1] - V[1] / v, c = d[2] - V[2] / v, r = [a * x.c + c * x.s, b, -a * x.s + c * x.c], h = [x.sh.hx + pad, x.sh.hy + pad, x.sh.hz + pad];let t0 = 0, t1 = free;
+ let free = L;for (const {x, V, o} of F) {
+  const q = hullL(x, [p[0] - V[0] * T + o[0], p[1] - V[1] * T + o[1], p[2] - V[2] * T + o[2]]), a = d[0] - V[0] / v, b = d[1] - V[1] / v, c = d[2] - V[2] / v, r = [a * x.c + c * x.s, b, -a * x.s + c * x.c], h = [x.sh.hx + pad, x.sh.hy + pad, x.sh.hz + pad];let t0 = 0, t1 = free;
   for (let i = 0; i < 3 && t0 <= t1; i++) { if (Math.abs(r[i]) < 1e-9) { if (Math.abs(q[i]) > h[i]) t1 = -1;continue; } const m = (-h[i] - q[i]) / r[i], n = (h[i] - q[i]) / r[i];t0 = Math.max(t0, Math.min(m, n));t1 = Math.min(t1, Math.max(m, n)); }
   if (!(t0 <= t1)) continue;const step = clamp(Math.min(x.sh.hx, x.sh.hz) / 6, 25, 90) / Math.max(.2, len(r));
   for (let t = t0; ; t += step) { const e = Math.min(t, t1), l = [q[0] + r[0] * e, q[1] + r[1] * e, q[2] + r[2] * e];if (inHullTB(C.hullTB(x.sh, l, pad), l, pad)) { free = Math.max(0, e - (e > t0 ? step : 0));break; } if (e >= t1) break; }
  }return free;
 }
 // The room it keeps: RULES.hullM, or what it has where it is nearer than that already.
-function friendPad(F, p) { for (const m of [1, .6, .3]) { const M = RULES.hullM * m;if (!F.some(({x}) => { const l = hullL(x, p);return inHullTB(C.hullTB(x.sh, l, M), l, M); })) return M; }return 15; }
+function friendPad(F, p) { for (const m of [1, .6, .3]) { const M = RULES.hullM * m;if (!F.some(({x, o}) => { const l = hullL(x, add(p, o));return inHullTB(C.hullTB(x.sh, l, M), l, M); })) return M; }return 15; }
 function friendSteer(s, want, speed, gl, frame = null, g = rockAgile(s)) {
  const V = frame ? sub(s.vel || [0, 0, 0], frame) : s.vel || [0, 0, 0], l = len(V), fast = Math.max(speed, l), look = Math.min(Math.max(gl, l * 2) + 200, fast * rockTurnS(g, fast) + 500), F = friendsNear(s, look + RULES.hullM, frame);if (!F) return want;
  const pad = friendPad(F, s.pos), v = Math.max(50, l, Math.min(speed, l + 2 * g.a)), h0 = l > 1 ? scale(V, 1 / l) : s.h || want, w = Math.min(g.w, g.a / Math.max(1, l));
@@ -31477,7 +31481,7 @@ function friendSteer(s, want, speed, gl, frame = null, g = rockAgile(s)) {
   if (a > .1 && l * a / Math.max(.01, w) > 150) { let side = sub(d, scale(h0, dot(h0, d)));if (len(side) < 1e-6) side = Math.abs(h0[1]) < .9 ? [0, 1, 0] : [1, 0, 0];side = norm(side);const n = Math.ceil(a / .3), q = a / n, step = l * q / Math.max(.01, w);
    for (let i = 0; i < n && gone < look; i++) { const t = (i + .5) * q, h = add(scale(h0, Math.cos(t)), side, Math.sin(t)), c = friendClear(F, p, h, step, pad, Math.max(50, l), gone / Math.max(50, l));gone += c;if (c < step - .5) return gone;p = add(p, h, step); } }
   return gone >= look ? look : gone + friendClear(F, p, d, look - gone, pad, v, gone / v); };
- if (pad <= 15) for (const {x} of F) { const q = hullL(x, s.pos), tb = C.hullTB(x.sh, q, pad);if (inHullTB(tb, q, pad)) return norm(add(want, [0, q[1] >= (tb[0] + tb[1]) / 2 ? 1 : -1, 0], 1.5)); }/* against the plating, no way is clear: off it, over or under */
+ if (pad <= 15) for (const {x, o} of F) { const q = hullL(x, add(s.pos, o)), tb = C.hullTB(x.sh, q, pad);if (inHullTB(tb, q, pad)) return norm(add(want, [0, q[1] >= (tb[0] + tb[1]) / 2 ? 1 : -1, 0], 1.5)); }/* against the plating, no way is clear: off it, over or under */
  const f0 = free(want);if (f0 >= look - 1) return want;let best = f0 / look + .1, way = want;
  for (const b of dot(h0, want) < .8 ? [want, h0] : [want]) { const yaw = Math.atan2(b[2], b[0]), pitch = Math.asin(clamp(b[1], -1, 1)), off = b === want ? 0 : .5;
   for (const q of ROCK_WAYS) { const cost = q.cost + off;if (1 - .15 * cost <= best) break;const y = yaw + q.y, p = clamp(pitch + q.p, -1.45, 1.45), d = [Math.cos(y) * Math.cos(p), Math.sin(p), Math.sin(y) * Math.cos(p)], k = free(d) / look - .15 * cost;if (k > best) { best = k;way = d; } } }
@@ -31505,10 +31509,11 @@ function hullFree(s, D) {
  }
  return free;
 }
-function hullContact(s, p0) {
- const p1 = s.pos, d = sub(p1, p0), L2 = dot(d, d);
- for (const x of hullList(p1, Math.sqrt(L2) + 30)) {
+function hullContact(s, from, dt = 0) {
+ const p1 = s.pos;
+ for (const x of hullList(p1, len(sub(p1, from)) + 30)) {
   if (s.ops && x.u.id === s.ops.u) continue;
+  const p0 = add(from, x.u.velocity || [0, 0, 0], dt), d = sub(p1, p0), L2 = dot(d, d);/* 2026-12-28 its way past the ship as the ship saw it: the ship has made its step already. Taken against where the ship is now, a squadron beside a fleet at 1 km/s struck what lay 270 m behind it */
   const t = L2 > 0 ? clamp(dot(sub(x.u.pos, p0), d) / L2, 0, 1) : 0;if (len(sub(add(p0, d, t), x.u.pos)) > x.sh.R + 30) continue;
   const run = x.u.id === s.runOn, n = Math.min(16, Math.max(1, Math.ceil(Math.sqrt(L2) / 40)));
   for (let i = 1; i <= n; i++) { const p = add(p0, d, i / n), l = hullL(x, p), tb = C.hullTB(x.sh, l, 0);if (!inHullTB(tb, l)) continue;if (run) break;hullCrash(HULLS.w, HULLS.sys, s, x, p, l, tb);return; }
@@ -31841,7 +31846,7 @@ function squadHome(w, s, u, dt, k = 1) {
  if (s.landM == null || !ms[s.landM]) { let bt = Infinity;const behind = ms.some(m => mouthWay(u, m))/* 2026-12-27 its gates lie above and below it: one that its own hull hides from the squadron only where there is no other */;ms.forEach((m, i) => { if (fit && !fitsMouth(c, m) || !shut && !hatchTakes(u, s.craft, i)) return; const t = (behind && hullBetween(u, m, s.pos, gateOf(m)) ? 1e6 : 0) + Math.max(len(sub(gateOf(m), s.pos)) / Math.max(100, c.speed), (q[i] || 0) - w.time) + s.n * c.size / Math.max(.02, m.r * k); if (t < bt) { bt = t; s.landM = i; } }); }
  const i = s.landM ?? 0, m = ms[i];
  if (!s.ops && homeRound(w, s, u, i, m, k, shut, gateOf(m), dt)) return;
- if (!s.ops && s.landHold?.at != null && hullBetween(u, m, s.pos, gateOf(m))) { const uv = u.velocity || [0, 0, 0], out = add(gateOf(m), shipToWorld(u, m.n), C.hullShape(u.p).R * 1.5);if (!hullBetween(u, m, out, gateOf(m))) { steer(s, add(out, uv, WING_ROUND.ahead), Math.min(sqCruise(s), len(uv) + roundPace([s], C.hullShape(u.p).R + WING_ROUND.clear).v), dt, true, .3);return; } }/* from the circle round to the side its gate is on, clear of the hull: it cut the corner of a carrier in a turn */
+ if (!s.ops && s.landHold?.at != null && hullBetween(u, m, s.pos, gateOf(m))) { const uv = u.velocity || [0, 0, 0], out = add(gateOf(m), shipToWorld(u, m.n), C.hullShape(u.p).R * 1.5);if (!hullBetween(u, m, out, gateOf(m))) { steer(s, sub(out, scale(uv, dt)), roundPace([s], C.hullShape(u.p).R + WING_ROUND.clear).v, dt, true, .3, {frame: uv});return; } }/* from the circle round to the side its gate is on, clear of the hull: it cut the corner of a carrier in a turn */
  if (!s.ops && len(sub(gateOf(m), add(s.pos, u.velocity || [0, 0, 0], dt))) > 300/* (physics review) the gate has the carrier's step already: judged where the carrier carries the squad */) { squadRecover(w, s, u, gateOf(m), dt)/* 2026-12-16 J12-c-0 第4弾: brake by thrust against the carrier, the tractor beam's capture (squadRecover); stowed, the deployed top speed (c.speed) is no limit */; return; }
  s.recoverTow = null;s.recoverNear = null;
  requestHatch(w,u,m,i);
