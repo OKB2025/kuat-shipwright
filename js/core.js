@@ -35118,15 +35118,16 @@ function order(b, ids, o) { inField(b.map);
   else if (o.type === 'hold') u.order = {type: 'hold'};
   else if (o.type === 'capture') { const ob = b.map.objectives[o.obj]; if (!ob) return;u.order = {type: 'capture', obj: ob.id, off: there.includes(u) ? u.order.off : post ? post.get(u) : [off, (i % 2) * 50 - 25]}; }
   else return;
-  if (pack) u.order.pack = pack;if (o.type !== 'hold') u.dig = 0;if (L) { u.noway = false;u.pathTo = null; }hand(u);
+  if (pack) u.order.pack = pack;if (o.rough) u.order.rough = true;if (o.type !== 'hold') u.dig = 0;if (L) { u.noway = false;u.pathTo = null; }hand(u);
  });
- for (const u of late) { if (!(u.aboard > 0)) { if (u.order.type !== 'join') { u.order = {type: 'join'};u.pathTo = null; } }else if (u.order.type !== 'move'/* clear of the ramp (flightTick) */) u.order = {type: 'hold'};hand(u); }
+ for (const u of late) { if (!(u.aboard > 0)) { if (u.order.type !== 'join') { u.order = {type: 'join'};u.pathTo = null; } }else if (u.order.type !== 'move'/* clear of the ramp (flightTick) */) u.order = {type: 'hold'};if (o.rough) u.order.rough = true;hand(u); }
  if (k) b.orders[o.type] = (b.orders[o.type] || 0) + 1;
  if (k && list.some(u => u.kind === 'veh')) b.orders.vehicle = (b.orders.vehicle || 0) + 1;
  return k;
 }
+// 2026-12-28 'rough' (docs/battle-plan-map-2026-12-28.md): the AI leads and calls in the aircraft as by itself, but what the player has ordered in passing it does first (order.rough), and goes back to the AI once that is done.
 // Who leads a side: 'ai' the AI alone, 'assist' the AI the units the player has not ordered (and no air strikes), 'hand' the player alone.
-function command(b, side, mode) { const sd = b.sides[side];if (!sd || !['ai', 'assist', 'hand'].includes(mode)) return false;sd.ai = mode === 'ai';sd.assist = mode === 'assist';if (sd.ai) for (const u of b.units) if (u.side === sd.id) u.byHand = false;if (mode === 'hand') for (const u of b.units) if (u.side === sd.id) { if (u.rush) u.rush = false;if (u.shade) { u.shade = null;u.pathTo = null; } }if (mode !== 'hand') b.timers.ai = 0;return true; }
+function command(b, side, mode) { const sd = b.sides[side];if (!sd || !['ai', 'assist', 'hand', 'rough'].includes(mode)) return false;sd.ai = mode === 'ai';sd.rough = mode === 'rough';if (sd.rough) sd.rough0 = true;sd.assist = mode === 'assist' || sd.rough;if (sd.ai) for (const u of b.units) if (u.side === sd.id) u.byHand = false;if (mode === 'hand') for (const u of b.units) if (u.side === sd.id) { if (u.rush) u.rush = false;if (u.shade) { u.shade = null;u.pathTo = null; } }if (mode !== 'hand') b.timers.ai = 0;return true; }
 // The landing zone for the attacker's next sorties (x along the southern edge), and the start of the battle.
 function deploy(b, side, x) { inField(b.map); const sd = b.sides[side];if (!sd || sd.role !== 'attack') return false;sd.lz = clamp(+x || MAP.W / 2, 350, MAP.W - 350);b.orders.deploy = (b.orders.deploy || 0) + 1;return true; }
 function start(b) { inField(b.map); if (b.phase === 'deploy') { b.phase = 'battle'; lineUp(b, true); logB(b, '戦闘開始');for (const sd of b.sides) if (sd.fires) planFires(b, sd);if (b.support) holdFor(b, b.support.side); } }
@@ -35972,6 +35973,7 @@ function resultText(b) { const r = b.result;return r ? `${b.sides[r.winner].name
 // see on the way; defenders hold their objectives and counter-attack an enemy close to one with their vehicles.
 // Both call air strikes on the largest group of enemies they can see.
 function think(b, sd) {
+ if (sd.rough) for (const u of b.units) if (u.side === sd.id && u.byHand && u.order.rough && u.order.type === 'capture' && b.map.objectives[u.order.obj]?.owner === sd.id && !b.map.objectives[u.order.obj].by) u.byHand = false;/* the place it was sent to is ours */
  const mine = b.units.filter(u => u.side === sd.id && onField(u) && u.kind !== 'fort' && !u.fixed && !u.sky && !u.lift/* on its way to a craft (pickUp) */ && (sd.ai || !u.byHand)), objs = b.map.objectives, vis = b.units.filter(e => sd.vis.has(e.id) && onField(e) && !e.P?.blade/* 2026-12-27 nobody is sent after one person */);
  // 2026-12-27 Taken by surprise: those that are not at the place that is struck stay where they are for a while (they fire at what they see).
  if (b.surprise && sd.role === 'defend') { if (b.alarm == null && vis.length) { b.alarm = b.time;logB(b, `${sd.name}：奇襲を受けた`, sd.id); }if (b.alarm == null || b.time < b.alarm + b.surprise) { const g = goalOf(b);for (let i = mine.length - 1; i >= 0; i--) { const u = mine[i];if (hyp(u.pos[0] - g.pos[0], u.pos[1] - g.pos[1]) > 450) { if (u.order.type !== 'hold') halt(u);mine.splice(i, 1); } } } }
@@ -35997,7 +35999,7 @@ function think(b, sd) {
   }
  }
  const A = sd.air;
- if (sd.ai && A.used < A.sorties && b.time >= A.ready && vis.length) {
+ if ((sd.ai || sd.rough) && A.used < A.sorties && b.time >= A.ready && vis.length) {
   let best = null, bs = 0;for (const e of vis) { let s = 0; for (const f of vis) if (hyp(f.pos[0] - e.pos[0], f.pos[1] - e.pos[1]) < RULES.airRadius + 40) s += unitValue(f); if (b.units.some(m => m.side === sd.id && onField(m) && hyp(m.pos[0] - e.pos[0], m.pos[1] - e.pos[1]) < 200)) s *= .1; if (s > bs) { bs = s; best = e; } }
   if (best && bs >= 20) airStrike(b, sd.id, [...best.pos]);
  }
