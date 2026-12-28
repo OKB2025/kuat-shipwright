@@ -16276,6 +16276,7 @@ function wingTable(u){
  for(let i=0;i<W.length;i++){const r=W[i],live=at[i]>=0?clamp(u.mods?.[at[i]]??1,0,1):1,d=r.fo>=0?clamp(u.fo?.d?.[r.fo]??1,0,1):1;if(!(live>0))continue;for(let k=0;k<6;k++)M[k]+=live*(r.s&&r.fo>=0?r.s[k]+(r.o[k]-r.s[k])*d:r.o[k]);}
  return M;
 }
+const wingAirSound=q=>q===null||q?.v===WING_AIR.version&&Array.isArray(q.w)&&q.w.length<=WING_AIR.most&&q.w.every(r=>r&&[r.o,...('s' in r?[r.s]:[])].every(t=>Array.isArray(t)&&t.length===6&&t.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e9)));/* a saved table that can be reckoned with */
 const airPressure=(u,v)=>{const a=u?.inAir?.share;return a>0&&v>0?.5*AIR.rho0*1e3*a*v*v:0;};/* N/m² */
 // The most its wings give toward dir (a unit vector), m/s², the hull turned to the best angle for it. f, up: its bow and its top, in the frame dir and vel are in.
 function wingReach(u,f,up,vel,dir){
@@ -16283,7 +16284,7 @@ function wingReach(u,f,up,vel,dir){
 }
 // What the wings of a hull without power give against its fall (m/s² toward out), by the angle its bow and its way happen to make: nobody trims it.
 function wingGlide(u,f,up,vel,out){
- const M=wingTable(u),v=len(vel||[0,0,0]),q=M?airPressure(u,v):0,m=q>0?hullMassKg(u):0;if(!(m>0))return 0;const r=cross(f,up),h=mul(vel,1/v),x=dot(h,f),y=dot(h,up),z=dot(h,r);if(!(x>0))return 0;
+ const M=wingTable(u),v=len(vel||[0,0,0]),q=M?airPressure(u,v):0,m=q>0?hullMassKg(u):0;if(!(m>0))return 0;const r=cross(f,up),h=mul(vel,1/v),x=dot(h,f),y=dot(h,up),z=dot(h,r);if(!(x>0)||dot(vel,out)>=0)return 0;
  const side=Math.hypot(y,z),k=side>0?Math.min(1,Math.sin(WING_AIR.alpha)/side):1,F=tensorOn(M,[0,-y*k,-z*k]);return Math.max(0,q*(F[1]*dot(up,out)+F[2]*dot(r,out))/m);
 }
 const airGravity=u=>{const A=u?.inAir;return A?GRAVITY.g0*(A.radius/(A.radius+Math.max(0,A.up)))**2:0;};
@@ -16300,13 +16301,13 @@ function wingTurnShare(u,f,up,vel,turn,out){const g=airGravity(u);if(!(g>0)||!u.
 // speed against the air, and as the bow comes up, or room (m left under it) runs short, it is caught again. om: how it turns (rad/s). → the acceleration that comes of it (m/s²).
 function airFlown(u,dt,f,up,vel,out,om,room=Infinity){
  if(!u?.inAir||u.dead||u.out){if(u){delete u.borne;delete u.sinks;}return [0,0,0];}const g=airGravity(u),down=Math.max(0,-dot(f,out)),turn=om?cross(om,vel):null;
- if(craftUnit(u)){const pull=mul(f,g*down*airEase(u,down>1e-4?1:0,dt));airHoldStep(u,dt,f,up,vel,add(mul(out,g),pull),turn);return pull;}
- const W=WING_AIR,s=dot(vel,f)*dot(f,out)-dot(vel,out)/* how much faster it goes down than along its bow */,want=Math.min(W.sink*Math.min(1,down/W.bow),Math.sqrt(W.ease*g*Math.max(0,room)));let e=0;
- if(want>.05||u.sinks!==undefined){const was=u.sinks||0,to=clamp((want-s)/W.settleS/g,s>0?-W.ease:0,W.ease),step=W.rise*Math.max(0,dt);e=was+clamp(to-was,-step,step);if(!(want>.05)&&s<.05&&Math.abs(e)<=step){delete u.sinks;e=0;}else u.sinks=e;}
- airHoldStep(u,dt,f,up,vel,mul(out,g*Math.min(REPULSORLIFT.margin,1-e)),turn);return mul(out,-e*g);
+ if(craftUnit(u)){const pull=mul(f,g*down*airEase(u,down>1e-4?1:0,dt)*clamp(room/WING_AIR.near0,0,1)/* on the ground there is no way down */);airHoldStep(u,dt,f,up,vel,add(mul(out,g),pull),turn);return pull;}
+ const W=WING_AIR,spare=REPULSORLIFT.margin-1/* all it has over the weight to catch the ship with */,s=Math.min(0,dot(vel,f)*dot(f,out))-dot(vel,out)/* how much faster it goes down than along its bow; with the bow up, than level: it catches a ship and never raises one */,want=Math.min(W.sink*Math.min(1,down/W.bow),Math.sqrt(2*spare*g*Math.max(0,room)));let e=0;
+ if(want>.05||u.sinks!==undefined){const was=u.sinks||0,to=clamp((want-s)/W.settleS/g,s>0?-spare:0,W.ease),step=W.rise*Math.max(0,dt);e=was+clamp(to-was,-step,step);if(!(want>.05)&&s<.05&&Math.abs(e)<=step){delete u.sinks;e=0;}else u.sinks=e;}
+ airHoldStep(u,dt,f,up,vel,mul(out,g*(1-e)),turn);return mul(out,-e*g);
 }
 // The electricity (W) its repulsorlift does not take at the moment, of what the design counts for it (REPULSORLIFT.powerWm3).
-function liftIdleW(u){const k=u?.borne?.lift;if(!(k<1)||!u.inAir)return 0;return hullMassKg(u)/1000*REPULSORLIFT.margin/REPULSORLIFT.supportTperM3*REPULSORLIFT.powerWm3*(1-k);}
+function liftIdleW(u){const k=u?.borne?.lift;if(!(k<1)||!u.inAir||u.out||u.dead)return 0;return hullMassKg(u)/1000*REPULSORLIFT.margin/REPULSORLIFT.supportTperM3*REPULSORLIFT.powerWm3*(1-k);}
 const fixedIdleW=(u,g)=>attitudeIdleW(u,g)+Math.min(liftIdleW(u),Math.max(0,(g?.fixed||0)-(g?.cooling||0)-(g?.attitude||0)));
 // One step of a hull under the planet's gravity with what lift it has left. Returns true when it strikes the surface.
 function planetFall(u,dt,P,rand=Math.random){
@@ -18026,6 +18027,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
  const moveFleet=()=>{
  for(const u of alive){const flee=transportUnit(u)&&u.order.type!=='move'&&u.order.type!=='dock'?fleetFleeDir(u,before.filter(x=>x.team!==u.team&&!x.dead&&!x.absent&&!x.out&&!craftUnit(x))):null,o=flee?{type:'move',point:add(u.pos,mul(flee,30000))}/* 2026-12-03 a transport runs from the enemy ships at full speed (transportUnit) */:u.order,t=byId.get(o.target),old=byId.get(u.id),s=sys.get(u.id);if(u.att)u.att=null;/* v30 set again below by the branches that fly in three dimensions; elsewhere the craft flies level by its heading */
   if(!u.manual)shieldStowUpdate(u,true)/* stage 2 (reviews 2026-12-06): a fleet battle is a battle — automatic means deployed there, with an enemy left or not, so its motion is as it was; stowed only by order. The flown ship (manual) is decided by the trial */;
+  if(u.borne&&!u.manual&&(u.docked||u.clampIn!=null||u.out||powerFactor(u,'engine')<=0||powerFactor(u,'reactor')<=0)){delete u.borne;delete u.sinks;}/* 2026-12-28 its lift bears the whole of it (or is gone) */
   if(u.manual||u.docked||u.clampIn!=null)continue;/* v26 a docked ship rides with its host (after the moves) */
   if(opts.planet&&!u.out){liftStep(u,dt);if(u.fall&&u.lift>=1)u.fall=null;}
   if(u.out&&opts.planet){u.velocity=[...old.velocity];u.pos=[...old.pos];const down=planetFall(u,dt,opts.planet,()=>fleetRandom(b));if(!down&&!u.fall){const motion=integratePropulsionMotion(u,old.velocity,[0,0,0],dt);u.velocity=motion.velocity;u.pos=add(old.pos,motion.displacement);}/* held by its lift: it drifts on and slows, as without a planet (reviews 2026-11-19: it stood still with its speed) */if(!u.dead&&(down||u.lift<=0)){u.dead=true;u.fate='fall';u.fire=(u.fire||[]).map(()=>0);b.events.push({time:b.time+dt,text:down?crashText(u):`${u.name}：リパルサーリフトを失い撃墜（惑星へ落下）`,id:u.id,sunk:true});}u.maneuver=0;u.turnUse=0;continue;}
@@ -21877,6 +21879,7 @@ function cleanCraftPowerProfile(raw,blueprint=null){
  let count=0;const copy=(v,depth=0)=>{if(++count>200000||depth>16)throw new Error('power snapshot too large');if(v==null||typeof v==='boolean')return v;if(typeof v==='number')return Number.isFinite(v)&&Math.abs(v)<=1e40?v:null;if(typeof v==='string')return v.slice(0,200);if(Array.isArray(v))return v.slice(0,12000).map(q=>copy(q,depth+1));if(typeof v!=='object')return undefined;const q={};for(const k of Object.keys(v))if(!k.startsWith('_')&&!['__proto__','constructor','prototype'].includes(k))q[k]=copy(v[k],depth+1);return q;};
  try{
   const p={};for(const k of ['profileVersion','referencePhysicalRevision','name','modules','grid','propulsion','heat','foils','surface','energyModel','D','shieldBuffer','shieldDissipationW','wCap','fuel','crewCapacity','crewNeed','crewMax','crewHoused','troopSeats','hp','len','width','height','mglt','maxSpeed','turnRate','speedReference','motionResistance','tankContentKg','genPowerK','weaponWaste','shieldInputK','wingAir'])if(Object.hasOwn(raw,k))p[k]=copy(raw[k]);
+  if(p.wingAir!==undefined&&!wingAirSound(p.wingAir))delete p.wingAir;
   let descriptor=p.propulsion;const nominalAccelerationOnly=!engineConversionCurrent(descriptor)&&Number.isFinite(descriptor.ratedAccelMps2)&&Number.isFinite(descriptor.accelerationLimitMps2)&&Math.abs(descriptor.accelerationLimitMps2-descriptor.ratedAccelMps2)<=Math.max(1,Math.abs(descriptor.ratedAccelMps2))*1e-12;const mass=descriptor.massKg;descriptor.massKg=Number.isFinite(mass)&&mass>0?mass:0;descriptor.engines=descriptor.engines.slice(0,DESIGN_LIMITS.parts);
   const inputCurrent=q=>q?.inputModelVersion===ENGINE_INPUT_MODEL_VERSION&&q.inputLimitModel==='reactor-supply',finiteW=v=>Number.isFinite(v)&&v>=0?v:0;
   const retiredReasons=new Set(['invalid-rated-input','machinery-density-exceeded','legacy-refit-required','invalid-machinery-grade']);
@@ -21893,7 +21896,7 @@ function cleanCraftPowerProfile(raw,blueprint=null){
    // Only new-model capacity restrictions are authored snapshot restrictions;
    // old nameplate-derived cache ceilings must not cap the rebuilt source.
    const previous=descriptor,derived=canonical.powerProfile;if(canonical.hasCore&&!(Array.isArray(previous.cores)&&previous.cores.length))return null;
-   for(const key of ['modules','grid','heat','foils','surface','energyModel','fuel','crewCapacity','crewNeed','crewMax','crewHoused','troopSeats'/* 2026-12-06 physics re-review: the crew fields follow the blueprint too */,'motionResistance','maxSpeed','genPowerK','weaponWaste','shieldInputK']){if(Object.hasOwn(derived,key))p[key]=copy(derived[key]);else delete p[key];}
+   for(const key of ['modules','grid','heat','foils','surface','energyModel','fuel','crewCapacity','crewNeed','crewMax','crewHoused','troopSeats','wingAir'/* 2026-12-06 physics re-review: the crew fields follow the blueprint too */,'motionResistance','maxSpeed','genPowerK','weaponWaste','shieldInputK']){if(Object.hasOwn(derived,key))p[key]=copy(derived[key]);else delete p[key];}
    descriptor=p.propulsion=copy(derived.propulsion);
    if(Number.isFinite(previous.massKg)&&previous.massKg>descriptor.massKg)descriptor.massKg=previous.massKg;
    for(const limit of ['accelerationLimitMps2','structuralAccelerationLimitMps2','inertialFactor'])if(Number.isFinite(previous[limit])&&previous[limit]>=0&&Number.isFinite(descriptor[limit]))descriptor[limit]=Math.min(descriptor[limit],previous[limit]);
@@ -21977,9 +21980,10 @@ function blueprintAircraftLaser(blueprint){return Array.isArray(blueprint?.fits)
 // 2026-12-23 (additional review): a design that carries a craft bundled with the game keeps that craft's figures, which name it (ref) and hold no blueprint. After a
 // change of the figures' version they cannot be worked out anew: the craft counted without its fuel, and the loss was written back with the next save. Today's stand in.
 function bundledCraftNow(d){
- if(!d||typeof d!=='object'||d.blueprint||typeof d.ref!=='string'||!d.craft||d.craft.powerProfile?.profileVersion===FLEET_PROFILE_VERSION)return d;
+ if(!d||typeof d!=='object'||d.blueprint||typeof d.ref!=='string'||!d.craft)return d;
  const all=typeof YardFleetData!=='undefined'&&YardFleetData?.blueprints||null,own=all&&Object.hasOwn(all,d.ref)?all[d.ref]?.craft:null;
- return own?.craft?.powerProfile?.profileVersion===FLEET_PROFILE_VERSION?{...own,name:typeof d.name==='string'&&d.name?d.name:own.name}:d;
+ const now=own?.craft?.powerProfile,kept=d.craft.powerProfile;if(kept?.profileVersion===FLEET_PROFILE_VERSION&&!(now?.wingAir&&kept.wingAir===undefined)/* 2026-12-28 nor does one saved before know its wings */)return d;
+ return now?.profileVersion===FLEET_PROFILE_VERSION?{...own,name:typeof d.name==='string'&&d.name?d.name:own.name}:d;
 }
 function cleanDesignCraft(d){
  if(!d||typeof d!=='object')return null;d=bundledCraftNow(migrateWeaponDesign(d));let c=d.craft;if(!c||typeof c!=='object'||!Object.values(CRAFT_ROLE_RTS).includes(c.role))return null;
@@ -21999,8 +22003,6 @@ function cleanDesignCraft(d){
  // 2026-12-16 #95 (regression review): only the carry is worked out for such a record — its other saved figures (cost, crew, speed, power) stay as saved —
  // and a blueprint that cannot be read leaves the record as it is with no carry (null: it lands nothing) rather than dropping the craft.
  if(needsCarry&&c.carry===undefined){let carry=null;try{const ship=deserialize(blueprint);syncCompartments(ship);remount(ship,{keepFitPose:true});syncCompartments(ship);carry=designCarry(ship,computeStats(ship))||null;}catch(e){carry=null;}c={...c,carry};}
- // 2026-12-28 A record saved before its wings were told of (WING_AIR) gets that table from its blueprint, once (null: a design whose wings do nothing for it); its other figures stay as saved.
- if(c.powerProfile&&c.powerProfile.wingAir===undefined&&blueprint&&Array.isArray(blueprint.parts)&&blueprint.parts.some(isWing)){let w=null;try{const ship=deserialize(blueprint);w=wingAir(ship);}catch(e){w=null;}c={...c,powerProfile:{...c.powerProfile,wingAir:w}};}
  const str=(v,n)=>(typeof v==='string'?v:'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,n),num=(v,lo,hi,def)=>Number.isFinite(v)?clamp(v,lo,hi):def;
  const stations=(Array.isArray(c.stations)?c.stations:[]).filter(st=>st&&FITS[st.fit]?.store&&Number.isInteger(st.count)&&st.count>=1&&st.count<=DESIGN_LIMITS.fits).slice(0,8).map(st=>({fit:st.fit,mount:FITS[st.fit].store.mount,count:st.count,...(st.store?.mount==='bay'&&Array.isArray(st.store.box)&&st.store.box.length===3&&st.store.box.every(v=>Number.isFinite(v)&&v>0&&v<=40)?{store:{mount:'bay',box:st.store.box.slice(),...(st.store.ring===true?{ring:true,devices:clamp(Math.floor(+st.store.devices||0),0,64)}:{})}}:st.store?.mount==='tube'&&FITS[st.fit].store.craftTube&&Number.isFinite(st.store.rounds)?{store:{...FITS[st.fit].store,rounds:clamp(Math.floor(st.store.rounds),0,1+CRAFT_BAY.magazineMax)}}/* 2026-11-26 a launcher's one round and its magazine's; a ring bay and its drop devices */:{}),
   // A multi-cell ship launcher keeps its store (6 rounds per cell, as fitSpec): validated, bore and length from FITS.
@@ -24948,10 +24950,10 @@ function foilPose(ship,w,a){
 // ---------- 2026-12-28 the wings in the air (user「主翼は大気圏内で実際に主翼として働けるようにして」; docs/wing-lift-2026-12-28.md) ----------
 // What a design's own wings make of the air: each wing and solar panel part by its shape, size and place, whatever craft it is on. A thin surface of area A and normal n that meets the air at the small angle a gives the force
 // q·A·CLa·a along n (q: ½·density·speed²), so a whole wing is a symmetric table over the three axes of the hull, the sum of A·CLa·n·nᵀ (m² a radian), and a panel on edge to the way it is wanted gives nothing there: a TIE's collectors lift only
-// a TIE that lies on its side. alpha ★: the angle at which the flow leaves a wing (15°), so no wing gives more. root ★: a wing's aspect ratio is counted with its image across the hull it stands on. CLa: Helmbold's rule for a wing of that ratio, 2πA ÷ (2 + √(A² + 4)).
+// a TIE that lies on its side. alpha ★: the angle at which the flow leaves a wing (15°), so no wing gives more. root ★: the aspect ratio of a wing that begins at the hull is counted with its image across it. CLa: Helmbold's rule for a wing of that ratio, 2πA ÷ (2 + √(A² + 4)).
 // Two surfaces closer than a chord share the air between them: lying on one another (closed S-foils) they are one wing. rise ★ (1/s): how fast the repulsorlift gives way or comes back; ease ★: the most of its weight a ship lets go to sink (a craft: all of it, as the dive
-// of craftEnergyStep has always been); sink ★ (m/s), bow ★, settleS ★: how fast a flown ship settles with its bow 20° (0.34) down or more, and the time in which it takes that speed up; most: panels kept for a design.
-const WING_AIR=Object.freeze({version:1,alpha:15*Math.PI/180,root:2,near:.7,rise:.5,ease:.5,sink:40,bow:.34,settleS:2.5,most:64,samples:60});
+// of craftEnergyStep has always been); near0 ★ (m): over the ground a craft's dive ends within it; sink ★ (m/s), bow ★, settleS ★: how fast a flown ship settles with its bow 20° (0.34) down or more, and the time in which it takes that speed up; most: panels kept for a design.
+const WING_AIR=Object.freeze({version:1,alpha:15*Math.PI/180,root:2,near:.7,rise:.5,ease:.5,sink:40,bow:.34,near0:50,settleS:2.5,most:64,samples:60});
 const tensorAdd=(M,n,k)=>{M[0]+=k*n[0]*n[0];M[1]+=k*n[1]*n[1];M[2]+=k*n[2]*n[2];M[3]+=k*n[0]*n[1];M[4]+=k*n[0]*n[2];M[5]+=k*n[1]*n[2];return M;};
 const tensorOn=(M,d)=>[M[0]*d[0]+M[3]*d[1]+M[4]*d[2],M[3]*d[0]+M[1]*d[1]+M[5]*d[2],M[4]*d[0]+M[5]*d[1]+M[2]*d[2]];
 // The triangles of one wing in a pose: [{c, n, a}], a: half the triangle's area (each side of a thin wing counts once).
@@ -24960,8 +24962,10 @@ function wingSheet(plates){
  const M=[0,0,0,0,0,0];for(const t of plates)tensorAdd(M,t.n,t.a);let n=[.3,.8,.52];for(let i=0;i<60;i++){const w=tensorOn(M,n),l=len(w);if(!(l>0))return null;n=mul(w,1/l);}/* the way most of it faces */
  const A=len(tensorOn(M,n)),s=cross(n,[1,0,0]),l=len(s);if(!(A>1e-6)||l<.1)return null;/* it stands across the way: a brake, not a wing */const S=mul(s,1/l);let lo=Infinity,hi=-Infinity,sum=[0,0,0],w=0;
  for(const t of plates){for(const v of t.q){const x=dot(v,S);lo=Math.min(lo,x);hi=Math.max(hi,x);}if(Math.abs(dot(t.n,n))>.5){sum=add(sum,mul(t.c,t.a));w+=t.a;}}
- const b=hi-lo,ar=WING_AIR.root*b*b/A;return b>0&&w>0?{plates,M,n,A,b,chord:A/b,c:mul(sum,1/w),slope:2*Math.PI*ar/(2+Math.sqrt(ar*ar+4))}:null;
+ const b=hi-lo;return b>0&&w>0?{plates,M,n,A,S,lo,hi,b,chord:A/b,c:mul(sum,1/w)}:null;
 }
+// How it turns an angle into lift (1/rad). whole: it reaches past the hull on both sides (a TIE's collector, held by its middle; a wing across the back) and has no image there.
+const wingSlope=(w,whole)=>{const ar=(whole?1:WING_AIR.root)*w.b*w.b/w.A;return 2*Math.PI*ar/(2+Math.sqrt(ar*ar+4));};
 // How much of a wing has the air to itself, among the others in the same pose.
 function wingAlone(w,all){
  const broad=w.plates.filter(t=>dot(t.n,w.n)>.5).sort((x,y)=>y.a-x.a).slice(0,WING_AIR.samples);let sum=0,got=0;
@@ -24973,8 +24977,8 @@ function wingAlone(w,all){
 // {v, w: [{id, fo: its place among the profile's S-foils (absent: fixed), o, s: its table deployed and stowed}]}, or null for a design without wings.
 const WING_AIR_CACHE=new WeakMap();
 function wingAir(ship){
- const wings=(ship?.parts||[]).filter(isWing);if(!wings.length)return null;const T=wings.map(w=>{try{return w.surfaceUnplaced?null:unpiercedStructTriangles(w);}catch(e){return null;}}),old=WING_AIR_CACHE.get(ship),key=wings.map((w,i)=>[w.id,T[i]?.length,w.wing?.open,w.wing?.stow,w.wing?.pivot,w.wing?.along,w.wing?.axis]).join('|');
- if(old&&old.key===key&&T.every((t,i)=>t===old.T[i]))return old.value;const foils=wings.filter(w=>w.wing?.foil),pose=stowed=>{const all=wings.map((w,i)=>{if(!T[i]?.length)return null;let turn=null;if(stowed&&w.wing?.foil){const F=foilFrame(ship,w);turn=v=>foilAt(F,w,v,w.wing.stow);}return wingSheet(wingPlates(T[i],turn));}),on=all.filter(Boolean);return all.map(w=>w?w.M.map(v=>+(v*w.slope*wingAlone(w,on)).toPrecision(4)):null);};
+ const wings=(ship?.parts||[]).filter(isWing);if(!wings.length)return null;const T=wings.map(w=>{try{return w.surfaceUnplaced?null:unpiercedStructTriangles(w);}catch(e){return null;}}),old=WING_AIR_CACHE.get(ship),key=wings.map((w,i)=>[w.id,T[i]?.length,w.wing?.open,w.wing?.stow,w.wing?.pivot,w.wing?.along,w.wing?.axis,w.wing?.foil?JSON.stringify(foilFrame(ship,w)):0]).join('|');
+ if(old&&old.key===key&&T.every((t,i)=>t===old.T[i]))return old.value;const foils=wings.filter(w=>w.wing?.foil),sheetOf=(w,i,turn)=>T[i]?.length?wingSheet(wingPlates(T[i],turn)):null,open=wings.map((w,i)=>sheetOf(w,i,null)),there=open.filter(Boolean),area=there.reduce((n,w)=>n+w.A,0),mid=area>0?there.reduce((n,w)=>n+w.c[1]*w.A,0)/area:0/* the height of the hull's middle, as its wings stand about it */,whole=open.map(w=>{const c=w?w.S[1]*mid:0;return !!w&&w.lo<c-.3*w.b&&w.hi>c+.3*w.b;}),pose=stowed=>{const all=wings.map((w,i)=>{if(!stowed||!w.wing?.foil)return open[i];const F=foilFrame(ship,w);return sheetOf(w,i,v=>foilAt(F,w,v,w.wing.stow));}),on=all.filter(Boolean).sort((a,b)=>b.A-a.A).slice(0,WING_AIR.most)/* of very many, the largest */,had=new Set(on);return all.map((w,i)=>w&&had.has(w)?w.M.map(v=>+(v*wingSlope(w,whole[i])*wingAlone(w,on)).toPrecision(4)):null);};
  const o=pose(false),s=foils.length?pose(true):o,rows=wings.map((w,i)=>({id:w.id,...(w.wing?.foil?{fo:foils.indexOf(w)}:{}),o:o[i],...(foils.length?{s:s[i]}:{})})).filter(r=>r.o||r.s).map(r=>({...r,o:r.o||[0,0,0,0,0,0],...('s' in r?{s:r.s||[0,0,0,0,0,0]}:{})})).slice(0,WING_AIR.most),value=rows.length?{v:WING_AIR.version,w:rows}:null;
  WING_AIR_CACHE.set(ship,{key,T,value});return value;
 }

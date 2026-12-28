@@ -12120,7 +12120,7 @@ function trialLandMove(dt,disabled){
  trial.w=[0,0,0];trial.vf=tv.dot(trial.V,trialCol(trial.R,0));trial.t+=dt;trial.thrust=trial.engF=0;if(C.aimMotion)trial.aimMotion=C.aimMotion(0,0);trial.fell=0;if(trial.land)trialLandShape(L,g);else trialLandShape({out:g.G.legs.map(()=>0),leaf:0},g);return true;
 }
 // 2026-12-28 What of its weight the repulsorlift bears meanwhile: less as it lets the ship sink, a little more (its margin) to stop it and to rise, and what the legs leave while it stands.
-function trialLandHoldShare(u,to,dt){const was=u.borne?.lift??1,k=C.WING_AIR.rise*2*dt;u.borne={w:0,wing:0,lift:was+C.clamp(to-was,-k,k)};delete u.sinks;}
+function trialLandHoldShare(u,to,dt){const was=u.borne?.lift??1,k=C.WING_AIR.rise*2*dt,wing=Math.max(0,(u.borne?.wing||0)-k)/* what the wings still gave goes over to it */;u.borne={w:0,wing,lift:was+C.clamp(Math.max(0,to-wing)-was,-k,k)};delete u.sinks;}
 // How far out each leg is with the ship y m over its stand: just touching, a little longer until the weight is on it.
 function trialLandLegs(q,y){const g=trialLandGear();return g.G.legs.map((l,i)=>C.clamp((q.b+q.need[i]+(y>0?Math.min(y,TRIAL_LAND.press):y))/q.down[i],0,l.reach));}
 function trialLandRun(L,want,dt){const g=trialLandGear();L.out=L.out.map((x,i)=>{const w=want?want[i]:0,k=g.G.legs[i].reach/TRIAL_LAND.legs*dt;return w<x&&want?w:x+C.clamp(w-x,-k,k);});}
@@ -19996,7 +19996,7 @@ function voyPilotStep(dt) {
 // in the 3D view, following the ship that was flown; the maps are shown when
 // there is no 3D view to go back to.
 function voyPilotEnd() {
- const p = voy.pilot;voy.pilot = null;if (voy.w && p && p.uid != null) { const u = voy.w.units.get(p.uid); if (u) { u.manual = false; u.extra = null; delete u.trackId;/* the player's lock goes with the player (regression review 2026-12-04) */ delete u.inAir;/* 2026-12-25 (extra review) nor the air it was flown in: the strategic step never marks a unit anew */ trialHoldingLeave(u); } }
+ const p = voy.pilot;voy.pilot = null;if (voy.w && p && p.uid != null) { const u = voy.w.units.get(p.uid); if (u) { u.manual = false; u.extra = null; delete u.trackId;/* the player's lock goes with the player (regression review 2026-12-04) */ delete u.inAir;delete u.borne;delete u.sinks;/* 2026-12-25 (extra review) nor the air it was flown in: the strategic step never marks a unit anew */ trialHoldingLeave(u); } }
  trial.hatchBeams = null;trial.foeCraft = [];trial.ownCraft = [];trial.foeMissiles = [];trial.cbolts = [];trial.craftGhosts = [];trial.cord = [];voy.orders = false, voyOver3D(false);
  if (!voy.w || voy.quiet) return;
  if (p && !p.spectate && voyCan3D()) { const u = voy.w.units.get(p.uid), ok = u && R.alive(u) && u.sys != null; voyEnter3D(ok ? u.sys : null, ok ? u.id : null).then(r => { if (!r && !trial.on) voyShowMaps(p); }); return; }
