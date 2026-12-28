@@ -34,17 +34,15 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
  const RTS=()=>require('fs').readFileSync(__dirname+'/rts.js','utf8');
  const G={
   async siege(){const m=await open('land');
-   await m.step('start',async()=>{await m.js(()=>{const c=Rts.createWorld;Rts.createWorld=o=>{if(window.__ws||o.fleets?.[1]?.ctgs?.[0]?.name!=='分離主義艦隊')return c(o);
-      const D=YardFleetData.designs,row=k=>({key:k,name:k,faction:D[k].faction,p:Core.emptyDesignProfile(Core.referenceSpeedProfile(D[k].p,k)),info:D[k].info}),K=Rts.exampleCraftKeys;
+   await m.step('start',async()=>{await m.js(()=>{const c=Rts.createWorld;Rts.scenarioWorld=(sc,designs)=>{
+      const K=Rts.exampleCraftKeys;
       const force=(f,n)=>{const out=[];while(n>0){const r=Rts.makeRegiment(f,`第${out.length+1}連隊`);r.battalions=r.battalions.map(b=>({...b,companies:b.companies.filter(()=>n-->0)})).filter(b=>b.companies.length);out.push(r);}return out;};
       const S=(design,name,q={})=>({design,name,air:q.air||[],ground:q.ground||[],troops:0,landers:[]}),F=(l,n)=>({ctgs:[{name:n,tgs:[{name:n,ships:l}]}]});
       const A=['アヴェンジャー','デヴァステイター','チャイメラ'].map(n=>S('imperial2',n,{air:[[K.tie_ln_remodel,12],[K.tie_ln_remodel,12],[K.tie_ln_remodel,12],[K.tie_ln_remodel,12],[K.tie_in_remodel,12],[K.tie_sa,12]].map(([craft,n])=>({craft,n}))})).concat(['ブレイザー','ガーディアン'].map(n=>S('procursator',n,{ground:force('empire',12),air:[{craft:K.walker_landing_craft,n:6}]})));
-      const w=c({region:'kuat',seed:4,keepEnds:true,designs:['imperial2','procursator','recusant','munificent'].map(row),siege:{attacker:0,fort:3},sides:[{faction:'empire',ai:false},{faction:'cis',ai:true}],fleets:[F(A,'第1艦隊'),F([S('recusant','シナジー'),S('munificent','レバレッジ')],'守備艦隊')]});
-      window.__ws={w,pos:[...w.units.values()].map(u=>[u.id,u.sys,u.pos.slice()]),gs:[...w.groups.values()].map(g=>[g.id,g.sys])};return w;};
+      const w=c({region:'kuat',seed:4,designs,siege:{attacker:0,fort:3},sides:[{faction:'empire',ai:false},{faction:'cis',ai:true}],fleets:[F(A,'第1艦隊'),F([S('recusant','シナジー'),S('munificent','レバレッジ')],'守備艦隊')]});window.__ws={w};return w;};
      __yard.title.show();document.querySelector('[data-title-mode="top"]').click();});
-    await m.js(()=>document.querySelector('[data-title-mode="learn"]')?.click());await m.click('[data-vtut="start"]');await m.until(()=>window.__ws,240000);say('world');
-    await m.js(()=>{const {w,pos,gs}=window.__ws;for(const [id,sys] of gs){const g=w.groups.get(id);g.sys=sys;}for(const [id,sys,p] of pos){const u=w.units.get(id);u.sys=sys;u.pos=p;}});
-    await m.until(()=>__yard.trial.on&&__yard.trial.battle?.spectate,300000);await m.settle();await m.js(()=>document.querySelector('[data-vtut="close"]')?.click());await m.wait(800);await m.shot('0-start');});
+    await m.js(()=>document.querySelector('[data-title-mode="voyage"]')?.click());await m.wait(3000);await m.shot('0-setup');await m.click('[data-voy="start"]',240000);await m.until(()=>window.__ws,240000);say('world');
+    await m.until(()=>__yard.trial.on&&__yard.trial.battle?.spectate,400000);await m.js(()=>document.querySelector('[data-spec="speed:0"],[data-spec="pause"]')?.click());await m.settle();await m.wait(800);await m.shot('0-start');});
    const info=()=>m.js(()=>{const {w}=window.__ws,L=w.siege.landing,sys=w.siege.sys;return JSON.stringify({t:w.time,land:L?.b.time,fly:Rts.groundHooks.landers(w,sys).length,wing:Rts.siegeInfo(w)?.wing,shots:w.skyGuns?.[0]?.shots,ships:[...w.units.values()].map(u=>u.name+' '+u.sys+' '+u.pos.map(v=>Math.round(v/1000))+(u.out?' out':'')+(u.dead?' dead':'')),res:w.result});});
    const run=(s)=>m.js(s=>{const {w}=window.__ws;for(let i=0;i<s*4&&!w.result;i++)Rts.step(w,.25);},s);
    const follow=n=>m.js(n=>{const t=__yard.trial,u=[...window.__ws.w.units.values()].find(u=>u.name===n);for(let i=0;i<9&&t.battle.follow!==u.id;i++)document.querySelector('[data-spec="next"]')?.click();return [t.battle.follow,u.id,t.specCam].join();},n);
