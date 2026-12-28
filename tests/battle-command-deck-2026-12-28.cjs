@@ -17,7 +17,7 @@ function battle(){
   const tv={add:(a,b,k=1)=>a.map((x,i)=>x+b[i]*k),sub:(a,b)=>a.map((x,i)=>x-b[i]),len:a=>Math.hypot(...a),scale:(a,k)=>a.map(x=>x*k)};
   const voy={w,sel:{group:null,ctg:null,sys:null,dest:null,units:[],wing:null,foe:null},cmd:null,orders:false,multi:false,screen:'ops',tac:{sys:null,c:[0,0],mpp:300},tab:'ships'};
   const trial={on:true,spectate:true,rts:{w,sys},battle:{spectate:true,E:null,O:[0,0,0],follow:null,followSq:null},P:[0,0,0],jump:null,specCam:'fleet',camLen:100};
-  const view={canvas:{getBoundingClientRect:()=>({left:0,top:0,right:874,bottom:402})},cam:{r:20000},project:p=>[400+p[0]/100,200+p[2]/100,0],ray:(x,y)=>({o:[(x-400)*100,9000,(y-200)*100],d:[0,-1,0]})};
+  const view={canvas:{getBoundingClientRect:()=>({left:0,top:0,right:874,bottom:402,width:874,height:402})},cam:{r:20000,fov:.8},project:p=>[400+p[0]/100,200+p[2]/100,0],ray:(x,y)=>{const p=[(x-400)*100,-40000,(y-200)*100],l=Math.hypot(...p);return {o:[0,40000,0],d:p.map(v=>v/l)};}/* 2026-12-28 an eye 40 km over the middle (it was a parallel view: the sphere round a fleet needs one) */};
   const spaceWorld=u=>u.pos,spaceWorldPos=p=>p,trialApply=(E,v)=>v,trialApplyT=(E,v)=>v,voyFleetCam=()=>{trial.specCam='fleet';trial.fleetFit=true;},voySpecCan=()=>true,voy3DSeen=()=>true,voyContactPos=u=>u&&!u.unseen?u.pos:null,voyStage=()=>5,voyFoeName=u=>u.name,voyWeakArc=()=>'stern',voyShort=String,shipTag=String,voyClock=String,crewShare=()=>null;
   const voyRenderSide=()=>calls.push(['side']),voyOrdersOpen=()=>{voy.orders=true;calls.push(['window']);},voyGo=x=>calls.push(['go',x]),voyPilot=id=>calls.push(['pilot',id]),voySpectateCmd=x=>calls.push(['spec',x]),voyFormHTML=()=>'<p>form</p>',voyTgStatus=g=>g.name,voySidebarClick=()=>{};
   const voyFleetView=()=>{const us=R.systemUnits(w,sys).filter(u=>u.side===0),c=us.reduce((a,u)=>tv.add(a,u.pos,1/us.length),[0,0,0]);return {c,span:Math.max(...us.map(u=>tv.len(tv.sub(u.pos,c)))),n:us.length};};
@@ -26,11 +26,11 @@ function battle(){
  const run=code=>vm.runInContext(code,c),at=u=>`${400+u.pos[0]/100},${200+u.pos[2]/100}`;run('deckSync()');
  return {run,w,by,c,at,tap:u=>{c.now+=1000;run(`deckTap(${at(u)})`);},place:(x,z)=>{c.now+=1000;run(`deckTap(${400+x/100},${200+z/100})`);},press:k=>{c.now+=1000;run(`deckPress(${JSON.stringify(k)})`);},group:n=>[...w.groups.values()].find(g=>g.name===n),wings:[...w.wings.values()]};
 }
-test('a numbered tag and an enemy: two taps send the task group to attack; an empty place moves it there',()=>{
+test('a numbered tag and an enemy: two taps send the task group to attack; an empty place turns it that way',()=>{
  const b=battle(),tags=b.run('deckTags().map(t=>[t.no,t.k[0],t.name])');assert.deepEqual(plain(tags),[[1,'g','第11任務群'],[2,'g','第12任務群'],[3,'w','飛行隊']],'the task groups, then the squadrons');
  b.press('tag:g:'+b.group('第12任務群').id);assert.deepEqual(plain(b.run('deckUnits().map(u=>u.name)')),['Beta','Gamma']);
  b.tap(b.by('Tyrant'));assert.equal(b.group('第12任務群').order.type,'attack');assert.equal(b.group('第12任務群').order.target,b.by('Tyrant').id);assert.notEqual(b.group('第11任務群').order.type,'attack','the other group is left alone');
- b.place(-5000,-9000);const o=b.group('第12任務群').order;assert.equal(o.type,'move');assert.deepEqual(plain(o.point),[-5000,0,-9000]);
+ b.place(-9000,-5000);const o=b.group('第12任務群').order;/* 2026-12-28 the user: a tap turns the fleet (docs/sphere-heading-2026-12-28.md); it was a move to the place */assert.equal(o.type,'course');assert.ok(Math.abs(o.hdg-Math.atan2(-9000,3000))<1e-6,'from the group\'s middle toward the place');assert.ok(!o.climb,'seen from above, a place beside the fleet is level');
 });
 test('nothing selected: a tap gives no order; an enemy is looked at, and lets go again',()=>{
  const b=battle(),was=plain([...b.w.groups.values()].map(g=>g.order));b.place(3000,3000);b.tap(b.by('Victor'));assert.equal(b.run('voy.sel.foe'),b.by('Victor').id);assert.match(b.run('deckSelHTML()'),/敵 Victor/);b.tap(b.by('Victor'));assert.equal(b.run('voy.sel.foe'),null);
@@ -46,7 +46,7 @@ test('ships: the first tap takes the task group, the second the ship, two quick 
 test('the squadrons as one: strike, hold the air over a place, stay by a ship, come home; one of them alone',()=>{
  const b=battle();assert.equal(b.wings.length,2);b.press('tag:w');b.tap(b.by('Tyrant'));for(const x of b.wings){assert.equal(x.order.type,'strike');assert.equal(x.order.target,b.by('Tyrant').id);assert.equal(x.order.approach,'stern','from where its defence is weakest');}
  b.press('appr:bow');assert.ok(b.wings.every(x=>x.order.approach==='bow'));
- b.place(4000,-4000);for(const x of b.wings)assert.deepEqual([x.order.type,plain(x.order.point)],['cap',[4000,0,-4000]]);
+ b.place(4000,-4000);for(const x of b.wings)assert.deepEqual([x.order.type,plain(x.order.point).map(v=>Math.round(v)+0)],['cap',[4000,0,-4000]]);
  b.press('cmd:escort');assert.equal(b.run('voy.cmd.type'),'escort');b.tap(b.by('Alpha'));assert.ok(b.wings.every(x=>x.order.type==='escort'&&x.order.target===b.by('Alpha').id));assert.equal(b.run('voy.cmd'),null);
  b.press('cmd:standby');assert.ok(b.wings.every(x=>x.order.type==='standby'));
  b.press('wing:'+b.wings[1].id);b.tap(b.by('Victor'));assert.equal(b.wings[1].order.type,'strike');assert.equal(b.wings[0].order.type,'standby');
