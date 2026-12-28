@@ -100,6 +100,6 @@ test('every word of it has an English form, its keys and its layer are there',()
  const bad=[...words].filter(x=>jp.test(x)&&!/\$\{/.test(x)).map(x=>[x,KSI18n.english(x)]).filter(([,e])=>jp.test(e));assert.deepEqual(bad,[]);assert.match(app,/k === 'KeyT'/);assert.match(css,/\.pm\{position:absolute/);
 });
 test('the ships of the fleet stay in the view as they draw apart to their firing positions; a view brought nearer by hand stays as it was put',()=>{
- const code=source("const k=typeof deckOn==='function'&&deckOn()?3:2.6;",'c.target=tv.sub(f.c,trial.P);'),v=vm.createContext({console,trial:{fleetFit:true,camLen:400,P:[0,0,0]},trialCamRange:r=>r,c:{},span:4000}),go=(n=v.span)=>{v.span=n;vm.runInContext(`(()=>{const f={span,c:[0,0,0]};${code}})()`,v);return v.c.r;};
- assert.equal(go(),4000*2.6);assert.equal(go(9000),9000*2.6,'wider, with the ships');assert.equal(go(5000),9000*2.6,'and not in again by itself');v.c.r=3000;assert.equal(go(12000),3000,'the player has gone near');v.trial.fleetFit=true;assert.equal(go(),12000*2.6);
+ const code=source("const k=typeof deckOn==='function'&&deckOn()?3:2.6;",'c.target=tv.sub(f.c,trial.P);'),v=vm.createContext({console,C,trial:{fleetFit:true,camLen:400,P:[0,0,0]},trialCamRange:r=>r,c:{},span:4000}),go=(n=v.span)=>{v.span=n;vm.runInContext(`(()=>{const f={span,c:[0,0,0]};${code}})()`,v);return v.c.r;};
+ assert.equal(go(),4000*2.6);assert.ok(go(4100)<4100*2.7,'without a jump');const wide=9000*2.6*1.3;assert.ok(Math.abs(go(9000)-wide)<1e-6,'wider, with the ships');assert.ok(Math.abs(go(5000)-wide)<1e-6,'and not in again by itself');v.c.r=3000;assert.equal(go(12000),3000,'the player has gone near');v.trial.fleetFit=true;assert.equal(go(),12000*2.6);
 });
