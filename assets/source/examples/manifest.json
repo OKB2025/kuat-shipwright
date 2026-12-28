@@ -223,6 +223,12 @@
    "source_sha256": "9570211320ebb211cc598e82aa9e5e4ca60b119b5393e9f139dec461751fc6f5",
    "source_bytes": 367401
   },
+  "chariot_lavr_apc": {
+   "file": "assets/source/examples/chariot_lavr_apc.json.gz",
+   "gzip_sha256": "85c4d73fc13316885c7ce3f7f9169f8d618f2b5b886dd822bc984eda463ee3d1",
+   "source_sha256": "8f3aa3b31f870dd397c5f3731071b701cf1fbd0979445d53ea12310fea9dec14",
+   "source_bytes": 290029
+  },
   "chariot_lavr_turret": {
    "file": "assets/source/examples/chariot_lavr_turret.json.gz",
    "gzip_sha256": "481be88d8c38c404ee272042244c936eef7a0c4dbbd2b9aa57308e5a1525cdb7",

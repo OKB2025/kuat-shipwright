@@ -10114,7 +10114,8 @@ const VEHICLE_LOADS=Object.freeze({
  broadsword_mavr_howitzer:{code:'A7 Broadsword (Howitzer)',dims:[16.51,7.54,5.52],massT:1524.7,gasM3:0.288},
  hag:{code:'HAG',dims:[31.05,20.38,11.75],massT:7568.7,gasM3:1.6016},
  hag_m:{code:'HAG-M',dims:[10.38,7.79,4.76],massT:573.9,gasM3:0},
- j_1:{code:'J-1',dims:[13.46,9.5,6.48],massT:434,gasM3:0.18547}
+ j_1:{code:'J-1',dims:[13.46,9.5,6.48],massT:434,gasM3:0.18547},
+ chariot_lavr_apc:{code:'Chariot LAVr (APC)',dims:[11.85,5.3,3.23],massT:451.9,gasM3:0.12}/* docs/chariot-apc-2026-12-28.md */
 });
 const VEHICLE_LOAD_CODES=Object.keys(VEHICLE_LOADS).sort((a,b)=>VEHICLE_LOADS[b].code.length-VEHICLE_LOADS[a].code.length),VEHICLE_LOAD_BY_TYPE=Object.freeze(Object.fromEntries(Object.entries(VEHICLE_LOADS).filter(([,v])=>v.type).map(([k,v])=>[v.type,k])));
 // The bundled design a vehicle of this name or type is, or null. The code stands in the name as a word of its own (AT-ST/A before AT-ST).
