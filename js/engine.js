@@ -331,7 +331,7 @@ function packCaches(s, options) {
     if (v instanceof Set) { o = new Set(); memo.set(v, o); for (const x of v) o.add(conv(x)); return o; }
     if (Array.isArray(v)) { o = new Array(v.length); memo.set(v, o); for (let i = 0; i < v.length; i++) o[i] = conv(v[i]); return o; }
     o = {}; memo.set(v, o);
-    for (const k of Object.keys(v)) { const x = v[k]; if (typeof x === 'function') continue; o[k] = conv(x, k); }
+    for (const k of Object.keys(v)) { const x = v[k]; if (typeof x === 'function' || k === '_lockedCache'/* 2026-12-28 a hull's cache is locked while this runs (withDesignHeld), never on the page */) continue; o[k] = conv(x, k); }
     return o;
   };
   const out = {ship: {}, items: {parts: {}, fits: {}, hatches: {}}};
