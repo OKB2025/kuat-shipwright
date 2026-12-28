@@ -11468,6 +11468,7 @@ function trialCamera(dt){
  if(trial.ground||trial.low){const e=tv.add(trial.P,view.eye()),v=tv.norm(e),low=trialSys().planet.radius+(typeof trialLandAt==='function'?trialLandAt(e):0)+C.clamp(trial.p.len*.05,.5,5)-tv.len(e);if(low>0)c.target=tv.add(c.target,v,low);}/* #181 the eye stays above the ground: the view is raised, not turned */
  if(typeof trialYardEye==='function')trialYardEye(c);
  if(typeof trialPortEye==='function')trialPortEye(c);
+ if(trial.spectate&&trial.specCam!=='fleet'&&!trial.cine&&typeof planRide==='function')planRide(c);
  const k=trial.cine;if(k){const us=(trial.battle?.b.units||[]).filter(u=>k.ids.includes(u.id)&&!u.dead);if(!us.length)spaceCineEnd();else{const cw=us.reduce((a,u)=>tv.add(a,spaceWorld(u),1/us.length),[0,0,0]),loc=trialApplyT(trial.camF,k.dirW);c.target=tv.add(tv.sub(cw,trial.P),k.lead,-k.L*.6);c.r=k.r;c.ph=Math.acos(C.clamp(loc[1],-1,1));c.th=Math.atan2(loc[2],loc[0]);c.far=Math.max(c.far,k.r*14);}}
  // 2026-12-02 The fleet view (handoff 2026-11-20 §10: 味方艦隊全体を俯瞰する操作可能なカメラ視点): the orbit centre is the middle of the player's ships in the
  // system, not the followed ship; a drag turns it and the wheel or a pinch zooms it, as in every other view.
@@ -19934,6 +19935,8 @@ function planSign(ctx, q) {
  ctx.fillStyle = 'rgba(4,10,14,.8)';ctx.fillRect(x - w / 2, y + h / 2 + 3, w, 4);ctx.fillStyle = q.s.f > .75 ? '#5fc48a' : q.s.f > .5 ? '#e7b34d' : '#ec6a5c';ctx.fillRect(x - w / 2, y + h / 2 + 3, w * Math.max(.04, Math.min(1, q.s.f)), 4);
 }
 // While its window has the left half, what the fleet's view is on stands in the middle of the other.
+// The ship the view rides with stands in the middle of the part the map leaves free, clear of the deck at its foot.
+function planRide(c) { if (!PLAN.open || !deckOn()) return;c.target = tv.sub(c.target, tv.scale(trialCol(trial.camF, 1), c.r * TRIAL_CAM_LIFT));deckRaise(c); }
 function planAside(c) { if (!PLAN.open || !deckOn()) return;const v = view?.canvas, W = v?.clientWidth || 0, H = v?.clientHeight || 1;if (W <= 760 && H > W) return;const k = 2 * c.r * Math.tan((c.fov || .8) / 2) * W / H * .25;c.target = tv.add(c.target, trialApply(trial.camF, [Math.sin(c.th), 0, -Math.cos(c.th)]), -k); }
 
 // ---------- flying a ship of a battle ----------

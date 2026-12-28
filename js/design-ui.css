@@ -529,6 +529,7 @@ html #trialHud.spectate .th-hitcam{left:var(--th-gl);right:auto;top:calc(var(--d
  .pm{width:auto;right:0;top:36%;padding:8px var(--th-gr) var(--dk-b) var(--th-gl);border-right:0;border-top:1px solid rgba(150,180,190,.4)}.pm-g{flex-basis:98px}.pm-cs .dk-c{height:52px}
  #trialHud.spectate.pm-on .dk-mid{left:var(--th-gl);max-width:none;top:var(--dk-t)}#trialHud.spectate.pm-on :is(.dk-tags,.dk-cmd,.dk-sel){display:none!important}
 }
+@container ks (max-width:1099px){#trialHud.spectate.pm-on .dk-head b+span{display:none}}
 @container ks (min-width:1100px) and (min-height:561px){.pm{width:min(50%,760px)}#trialHud.spectate.pm-on .dk-mid{left:50%;transform:translateX(0)}#trialHud.spectate.pm-on .dk-sel{left:calc(min(50%,760px) + 12px)}.pm-g b{font-size:13px}.pm-g span{font-size:11.5px}}
 @container ks (max-width:760px) and (orientation:landscape){.dk-map{width:112px}.dk-sel{left:calc(var(--th-gl) + 118px);max-width:calc(100% - var(--th-gl) - var(--th-gr) - 118px - 204px)}.pm-pop p small{display:none}#trialHud.spectate.pm-on .dk-cmd{grid-template-columns:repeat(3,52px)}#trialHud.spectate.pm-on .dk-sel{max-width:calc(50% - var(--th-gl) * .5 - var(--th-gr) - 178px)}}
 @container ks (max-width:760px) and (orientation:landscape){.pm-st{min-width:0;padding:3px 7px 3px 6px}.pm-st.done small{display:none}.pm-strip em{padding:0 8px}.pm-st b{font-size:11.5px}}
