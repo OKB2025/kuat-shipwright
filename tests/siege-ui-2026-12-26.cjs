@@ -52,6 +52,11 @@ test('a planet with a shield: the choice, the warning to a fleet whose gas canno
  }finally{x.R=was;x.GD=gd;}
  const e=english();for(const t of [...h.flatMap(t=>t.replace(/<select[\s\S]*?<\/select>/g,'').split(/<[^>]*>/)).filter(t=>/発生装置|シールド|張り直し|強さ|艦|撃/.test(t)),'地上の発生装置','クワットの攻略戦：惑星シールドが降下を阻んでいます。艦隊の砲撃で破り、陸戦隊を降ろしてください。','クワットの攻略戦：シールドの発生装置と要塞を守り切ってください。','クワット・シールド発生装置の地上戦','シールドへの砲撃','クワット：惑星シールドが張り直された','クワット：惑星シールドを砲撃で破った。降下と艦砲の道が開いた（約10分で張り直される）'])assert.doesNotMatch(e.KSI18n.english(t).replace('クワット',''),/[ぁ-んァ-ヶ一-龠]/,t);
 });
+test('a ship’s fire on the shield is drawn from its guns to the place on the shield',()=>{
+ const y=vm.createContext({Math});vm.runInContext(`var C={clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),fleetBoltMps:()=>1000},tv={sub:(a,b)=>a.map((v,i)=>v-b[i]),len:a=>Math.hypot(...a),scale:(a,k)=>a.map(v=>v*k)},SPACE_RULES={step:.25},TRIAL_GUN={boltSpeed:1},sndAt=()=>{},sndSalvo=()=>'',sndGunRange=()=>({}),sndFac=()=>0,spaceWorld=u=>u.pos,spaceWorldPos=p=>p,aimed=[],spaceShotEmitter=(a,t)=>{aimed.push(t);return {pos:a.pos};},trial={vbolts:[],battle:{b:{units:[{id:'a',team:0,pos:[0,10000,0],p:{len:1600}}]}}};`,y);
+ vm.runInContext(cut('const spaceSkyPlace=','function spaceAimWorld')+cut('function skyBolts(s){','// The bolts of a ship')+`;skyBolts({from:'a',to:'sky:0',sky:[0,0,0],gun:300});`,y);const b=vm.runInContext('trial.vbolts',y);assert.equal(b.length,8);for(const q of b){assert.ok(q.vel[1]<-990);assert.ok(Math.abs(q.life-10)<.2);assert.equal(q.dmg,null);}assert.equal(vm.runInContext('aimed[0].id',y),'sky:0');
+ assert.deepEqual(plain(vm.runInContext(`spaceSkyMark({firingAt:'sky:0',_skyAim:{at:[1,2,3]}}).pos`,y)),[1,2,3]);assert.equal(vm.runInContext(`spaceSkyMark({firingAt:'u3'})`,y),undefined);
+});
 test('the end says why, from the player’s side',()=>{
  run(`w={siege:{sys:0,attacker:0},sector:{systems:[{name:'クワット'}]}}`);const t=(a,r)=>{x.a=a;x.r=r;return run('w.siege.attacker=a,voySiegeSaid(w,{reason:r})');};
  const all=[0,1].flatMap(a=>['taken','break','spent','held'].map(r=>t(a,r)));assert.equal(new Set(all).size,8);assert.ok(all.every(Boolean));assert.match(t(0,'taken'),/攻略しました/);assert.match(t(1,'taken'),/奪われました/);run('w.siege=null');assert.equal(run(`voySiegeSaid(w,{reason:'taken'})`),'');

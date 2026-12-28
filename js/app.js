@@ -12007,7 +12007,7 @@ function trialSkyHold(dt){
  else if(!trial.warn&&v<-10&&out*side<-v*8+500)trial.warn='前方に惑星シールド';
 }
 // A round ends on it.
-function trialSkyCut(b){const Q=b.life>0&&!b.gnd?trialSky():null;if(!Q||Q.k<1)return;const u=trialSkyOut(Q,b.prev),v=trialSkyOut(Q,b.pos);if(Q.own&&Math.abs(u)<(trial.p.height||trial.p.len*.2))return;/* (from its own station's guns) */if(u>=0?v>=0:v<0)return;const p=tv.add(b.prev,tv.sub(b.pos,b.prev),u/(u-v));if(trialSkyMouth(Q,p))return;b.gnd=b.yard=true;b.yardN=tv.scale(Q.up||tv.norm(p),u>=0?1:-1);b.pos=p;trialSkyMark(p);}
+function trialSkyCut(b){const Q=b.life>0&&!b.gnd?trialSky():null;if(!Q||Q.k<1)return;const u=trialSkyOut(Q,b.prev),v=trialSkyOut(Q,b.pos);if(Q.own&&Math.abs(u)<(trial.p.height||trial.p.len*.2))return;/* (from its own station's guns) */if(u>=0?v>=0:v<0)return;const p=tv.add(b.prev,tv.sub(b.pos,b.prev),u/(u-v));if(trialSkyMouth(Q,p))return;b.gnd=b.yard=true;b.yardN=tv.scale(Q.up||tv.norm(p),u>=0?1:-1);b.pos=p;trialSkyMark(p);if(trial.rts&&u>=0&&b.tt>0&&trial.rts.w.skyShields?.[trial.rts.sys]?.side>0)R.skyShieldStrike(trial.rts.w,trial.rts.sys,b.tt*R.RULES.damage*(b.ion?C.SHIELD_MODEL.ionShieldCost/C.SHIELD_MODEL.debit:1));/* 2026-12-28 the flown ship's fire wears it as the others' (R.skyHits) */}
 // Where something has just struck it (the picture shows a ring of light run out from there), the last four.
 function trialSkyMark(p){const l=trial.skyHits||(trial.skyHits=[]);l.push({p,t:trial.t});if(l.length>4)l.shift();}
 // What the picture needs of it (Renderer.drawSkyShield).
@@ -20165,7 +20165,7 @@ function voyFollowDraw(j) {
 // What a ship fired in the step just run: its last tick's fire, or a salvo it fired earlier in the step
 // (several ticks run in one frame when time is sped up, and a salvo lands on one of them only).
 function voyShotOf(u, t0) {
- const v = u.lastSalvo;if (v && v.t > t0) return {from: u.id, to: v.to, gun: v.gun, ion: v.ion, salvo: true,...(v.rock?{rock:v.rock}:{}),...(v.packets?.length?{packets:v.packets}:{})};
+ const v = u.lastSalvo;if (v && v.t > t0) return {from: u.id, to: v.to, gun: v.gun, ion: v.ion, salvo: true,...(v.at?{sky:v.at}:{}),...(v.rock?{rock:v.rock}:{}),...(v.packets?.length?{packets:v.packets}:{})};
  const s = u.lastShot;return s && !s.salvo ? {from: u.id, to: s.to, gun: s.gun, ion: s.ion,...(s.at?{sky:s.at}:{}),...(s.rock?{rock:s.rock}:{}),...(s.packets?.length?{packets:s.packets}:{})} : null;
 }
 // v26 Tractor beams and boarding in the 3D view: a stream of glowing motes along each beam (violet for a boarding,

@@ -27635,7 +27635,7 @@ const skyShoot = (w, u, wall) => { const t = skyTarget(w, u, wall);if (!t) retur
 // What of a step's fire comes to the shield (TT): the ion bolts wear it by SHIELD_MODEL.ionShieldCost of theirs, as a ship's field.
 function skyHits(w, u, t, F, s, fire, vk, dt) {
  const gun = F.runtime ? u.surfaceLastFire?.gun || 0 : C.shellFeed(u, F.gun * s.weapon * fire * vk, dt), ion = F.runtime ? u.surfaceLastFire?.ion || 0 : F.ion * s.weapon * fire * vk, tt = (gun + ion * C.SHIELD_MODEL.ionShieldCost / C.SHIELD_MODEL.debit) * dt * RULES.damage;
- u.shots = (u.shots || 0) + (gun + ion) * dt;u.lastShot = tt > 0 ? {to: t.id, at: t.pos.slice(), gun: (gun + ion) * dt, ion: ion > gun, salvo: vk > 1, rounds: 1, roundHits: 1, fired: (gun + ion) * dt} : null;if (tt > 0) skyShieldStrike(w, u.sys, tt, t.pos);return tt;
+ u.shots = (u.shots || 0) + (gun + ion) * dt;u.lastShot = tt > 0 ? {to: t.id, at: t.pos.slice(), gun: (gun + ion) * dt, ion: ion > gun, salvo: vk > 1, rounds: 1, roundHits: 1, fired: (gun + ion) * dt} : null;if (u.lastShot?.salvo) u.lastSalvo = {t: w.time, to: t.id, at: u.lastShot.at, gun: u.lastShot.gun, ion: u.lastShot.ion};if (tt > 0) skyShieldStrike(w, u.sys, tt, t.pos);return tt;
 }
 // With no battle over the planet (nobody of his is left there): the ship's step of power and fire.
 function skyFireStep(w, u, dt) {
