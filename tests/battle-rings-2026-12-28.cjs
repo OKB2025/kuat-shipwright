@@ -43,11 +43,16 @@ for(const key of ['dreadnaught_vwing','golan_m3185','venator'])test('the ring is
 test('the marks carry it: middle, size and turn follow the ship; near it is large, far away it stays as large as can be seen; an enemy keeps its diamond',()=>{
  const [a,b,e]=scene([ship('A','dreadnaught_vwing',[0,0,0],.3),ship('B','golan_m3185',[7000,0,2000],-2.8),ship('E','munificent',[0,0,3000],1,1)]);
  const box=u=>{const s=K.mark(u).kids.i.style.cssText,n=k=>+new RegExp(k+':(-?[\\d.]+)').exec(s)[1],t=/translate\((-?[\d.]+)px,(-?[\d.]+)px\)/.exec(K.mark(u).style.transform);return {w:n('width'),h:n('height'),x:+t[1]+n('left')+n('width')/2,y:+t[2]+n('top')+n('height')/2,turn:+/rotate\((-?[\d.]+)rad/.exec(s)[1]};};
- look([2000,0,500],13000,.8,4);K.run();for(const u of [a,b]){const q=K.ring(u),r=box(u);assert.ok(Math.hypot(r.x-q.x,r.y-q.y)<.3&&Math.abs(r.w-2*q.a)<.2&&Math.abs(r.h-2*q.b)<.2&&Math.abs(r.turn-q.turn)<.002);}
+ look([2000,0,500],13000,.8,4);K.run();for(const u of [a,b]){const q=K.ring(u),r=box(u);assert.ok(Math.hypot(r.x-q.x,r.y-q.y)<.6&&Math.abs(r.w-2*q.a)<.3&&Math.abs(r.h-2*q.b)<.3&&Math.abs(r.turn-q.turn)<.006);}
  assert.ok(box(b).w>1.8*box(a).w,'the station\'s ring is larger than a ship\'s');assert.equal(K.mark(e).kids.i.style.cssText,undefined);
  const far=box(a).w;look([0,0,0],2500,.8,4);K.run();assert.ok(box(a).w>4*far,'closer, larger');
  look([0,0,0],300000,.8,4);K.run();assert.ok(Math.abs(box(a).w-22)<.2&&Math.abs(box(a).h-14)<.2);
  look([0,0,0],200,.8,4);K.run();assert.match(K.mark(a).kids.i.style.cssText,/display:none/,'the eye inside the shield: no ring');look([0,0,0],2500,.8,4);K.run();assert.doesNotMatch(K.mark(a).kids.i.style.cssText,/display/);
+});
+test('a ship taken by the enemy lets go of its ring; one not yet out of hyperspace, or still coming in, has no mark',()=>{
+ const [a,b]=scene([ship('A','dreadnaught_vwing',[0,0,0],.3),ship('B','dreadnaught_vwing',[2000,0,0],.3)]);look([0,0,0],6000,.8,4);K.run();assert.match(K.mark(a).kids.i.style.cssText,/width/);
+ a.team=1;K.run();assert.equal(K.mark(a).kids.i.style.cssText,'','the enemy\'s lozenge as the style sheet has it');assert.match(K.mark(a).className,/foe/);
+ b.warp={t:-1};K.run();assert.equal(K.mark(b).hidden,true);b.warp={t:.2};K.trial.battle.arrive=new Map([['B',{t:.2}]]);K.run();assert.equal(K.mark(b).hidden,true);K.trial.battle.arrive.get('B').t=1;K.run();assert.equal(K.mark(b).hidden,false);K.trial.battle.arrive=null;
 });
 test('a ship half out of the picture keeps its ring, without a name at the edge',()=>{
  const [a]=scene([ship('A','dreadnaught_vwing',[0,0,0],0)]);let was=null;
@@ -64,10 +69,11 @@ test('names stand beside the rings, and on the side where no other ship lies',()
 test('the campaign\'s folded line stands above the deck\'s panels, whichever is there; open, the hint under it waits; without the deck it is where it was',()=>{
  const src=fn('deckTalk'),c=vm.createContext({});vm.runInContext(`const cls=()=>({s:new Set(),toggle(k,on){on?this.s.add(k):this.s.delete(k);},contains(k){return this.s.has(k);}}),R=(l,t,r,b)=>({left:l,top:t,right:r,bottom:b,width:r-l,height:b-t});
   const panel={'.dk-sel':null,'.dk-cmd':null,'.dk-map':R(62,286,196,392)},talk={hidden:false,classList:cls(),style:{bottom:''},getBoundingClientRect(){const b=402-(parseFloat(this.style.bottom)||33);return R(341,b-36,533,b);}};
-  const hud={classList:cls(),querySelector:s=>panel[s]&&{hidden:false,getBoundingClientRect:()=>panel[s]}},view={canvas:{getBoundingClientRect:()=>R(0,0,874,402)}};let on=true;const deckOn=()=>on,$=s=>s==='#campBox'?talk:hud;${src}`,c);
+  const hud={classList:cls(),querySelector:s=>panel[s]&&{hidden:false,getBoundingClientRect:()=>panel[s]}},view={canvas:{getBoundingClientRect:()=>R(0,0,874,402)}};let on=true;const deckOn=()=>on,guide={hidden:true,classList:cls(),getBoundingClientRect:()=>R(300,238,560,274)},$=s=>s==='#campBox'?talk:s==='#vtut'?guide:hud;${src}`,c);
  const go=s=>vm.runInContext(s+';deckTalk();talk.style.bottom',c),clear=()=>vm.runInContext(`{const a=talk.getBoundingClientRect();Object.values(panel).every(r=>!r||a.right<=r.left||a.left>=r.right||a.bottom<=r.top)}`,c);
  go(`talk.classList.toggle('min',true);panel['.dk-sel']=R(204,358,420,392)`);assert.ok(clear(),'above the hint');go(`panel['.dk-sel']=R(204,300,610,392)`);assert.ok(clear(),'above a selection');const y=go('0');assert.equal(go('0'),y,'it stands still');
+ go(`guide.hidden=false;guide.classList.toggle('vt-b',true)`);assert.ok(vm.runInContext('talk.getBoundingClientRect().bottom<=238',c),'above the guide, when it stands down there');go('guide.hidden=true');
  assert.equal(go(`panel['.dk-sel']=null`),'','nothing under it: its own place');
  go(`panel['.dk-sel']=R(204,358,420,392);talk.classList.toggle('min',false)`);assert.equal(vm.runInContext(`hud.classList.contains('dk-talk')`,c),true);assert.match(css,/\.dk-talk \.dk-sel:has\(>\.dk-hint:only-child\)\{visibility:hidden\}/);
- assert.equal(go(`talk.classList.toggle('min',true);on=false`),'');assert.equal(vm.runInContext(`hud.classList.contains('dk-talk')`,c),false);
+ assert.equal(go(`talk.classList.toggle('min',true);on=false`),'');assert.match(fn('voyStop3D'),/deckTalk\(\)/,'and when the view is left');assert.equal(vm.runInContext(`hud.classList.contains('dk-talk')`,c),false);
 });

@@ -10844,7 +10844,7 @@ function trialMarkers(){
  const hud=$('#trialHud'),box=hud?.querySelector('.th-tmarks');if(!box||!view)return;const rect=view.canvas.getBoundingClientRect(),hr=hud.getBoundingClientRect(),eye=view.eye(),B=trial.battle,items=[],seen=new Set();
  if(trial.jump?.phase!=='tunnel'&&!trial.jump?.follow){
   for(const t of trial.targets)if(t.alive&&!t.ship)items.push({id:'d'+t.id,pos:t.pos,cls:'',t});
-  if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null&&trial.specCam!=='fleet'/* 2026-12-28 the fleet view follows nobody: every ship has its mark */)continue;if(B.rts&&!voy3DSeen(u)/* Q-4 2026-12-07: flying too, not only watching */){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
+  if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null&&trial.specCam!=='fleet'/* 2026-12-28 the fleet view follows nobody: every ship has its mark */||B.spectate&&B.rts&&(u.warp&&u.warp.t<0||!u.team&&B.arrive?.get(u.id)?.t<.9)/* not out of hyperspace yet, or still coming in (spaceDrawUnits): nothing stands at its place */)continue;if(B.rts&&!voy3DSeen(u)/* Q-4 2026-12-07: flying too, not only watching */){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
   // v22 the squadrons in the air, a chevron each: tap one to ride with it (its wing is then drawn craft by craft)
   if(B?.spectate&&!B.left&&B.cf?.sqPos)for(const [id,x] of B.cf.sqPos){const s=x.s;if(!s||s.n<=0||B.followSq===id)continue;if(tv.len(tv.sub(x.pos,trial.P))>60000)continue;items.push({id:'q'+id,pos:x.pos,cls:'sq '+(x.team?'foe':'ally'),sq:true,lab:dist=>`${x.team?'敵':'友'} ${s.name} ${s.n}機 · ${dist} km`});}}
  if(trial.pat&&trial.jump?.phase!=='tunnel')patrolMarks(items);
@@ -10860,7 +10860,7 @@ function trialMarkers(){
   vis.push({el,it,x,y,lab,lock,ring,mid,pri:lock||(u&&u.id===follow&&B?.followSq==null)?-1:it.sq?d*2+1:d});}
  vis.sort((a,b)=>a.pri-b.pri);const placed=[],hit=r=>placed.some(p=>r[0]<p[2]&&r[2]>p[0]&&r[1]<p[3]&&r[3]>p[1]);let nLab=0;
  for(const v of vis){const {el,it,x,y,lab,lock,ring,mid}=v,u=it.u;el.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
-  if(eyeM&&u&&!u.team){const box=!ring||ring.a>3*rect.width?'display:none'/* the eye is at the ship itself */:`left:${(ring.x-x-ring.a).toFixed(1)}px;top:${(ring.y-y-ring.b).toFixed(1)}px;width:${(2*ring.a).toFixed(1)}px;height:${(2*ring.b).toFixed(1)}px;transform:rotate(${ring.turn.toFixed(3)}rad)`;if(el._ring!==box){el._ring=box;el.querySelector('i').style.cssText=box;}}
+  if(eyeM&&u&&!u.team){const n=v=>Math.round(v*2)/2+'px'/* a layout is asked for only when it is seen */,box=!ring||ring.a>1.5*rect.width?'display:none'/* the eye is at the ship itself */:`left:${n(ring.x-x-ring.a)};top:${n(ring.y-y-ring.b)};width:${n(2*ring.a)};height:${n(2*ring.b)};transform:rotate(${ring.turn.toFixed(2)}rad)`;if(el._ring!==box){el._ring=box;el.querySelector('i').style.cssText=box;}}else if(el._ring){el._ring='';el.querySelector('i').style.cssText='';}/* taken by the enemy: its lozenge */
   const gap=side=>ring?Math.min(rect.width*.22,ringReach(ring,ring.x-x,ring.y-y,side,-7,12))+5:15,gR=gap(1),gL=gap(-1);if(ring){const g=`${gR.toFixed(0)}px`,l=`${gL.toFixed(0)}px`;if(el._gap!==g+l){el._gap=g+l;el.style.setProperty('--mk-r',g);el.style.setProperty('--mk-l',l);}}
   let side='';if(!lock){const w=Math.max(textWidthEst(lab,fs)+4,u?(small?48:64):0),top=y-7,bot=y+(u?12:7);const R=[x+gR,top,x+gR+w,bot],L=[x-gL-w,top,x-gL,bot],okR=!hit(R)&&(!tagX||R[2]<tagX||x>tagX),okL=L[0]>0&&!hit(L),bare=r=>!eyeM||!vis.some(q=>q!==v&&q.ring&&ringTouches(q.ring,r))/* rather on the side where no other ship lies */;if(nLab>=maxLab||!mid)side=' nl';else if(okR&&(!okL||bare(R)||!bare(L))){placed.push(R);nLab++;}else if(okL){placed.push(L);nLab++;side=' lf';}else side=' nl';}
   placed.push([x-13,y-13,x+13,y+13]);
@@ -18586,7 +18586,7 @@ async function voyEnter3D(sys, uid) {
  return voySpectate(sys, uid);
 }
 // Stops the 3D view without going back to the maps (to fly a ship, or to leave the battle).
-function voyStop3D() { if (!trial.on) return; voy.quiet = true; try { trialStop(); } finally { voy.quiet = false; } }
+function voyStop3D() { if (!trial.on) return; voy.quiet = true; try { trialStop(); } finally { voy.quiet = false; deckTalk(); } }
 // The system the 戦術図 tab opens: the one on show, the one the 3D view
 // follows, a battle of ours, or the selected task group's.
 function voyTacTarget() {
@@ -18665,7 +18665,7 @@ function voy3DOrderLayer() {
  // a selected ship's reach: its guns' and its point defence's
  if (ts.kind === 'ship') for (const u of ts.units) { ring(u.pos, C.fleetReach(u.p), 'rgba(127,211,255,.35)', [5, 5]); ring(u.pos, R.RULES.pdRange, 'rgba(160,255,160,.28)'); }
  ctx.lineWidth = 1.5;
- if (!(typeof deckOn === 'function' && deckOn())/* 2026-12-28 the ship's own mark is the ring there */) { const B = trial.battle, r = view.canvas.getBoundingClientRect(), m = view.matrices();/* the ship the view rides with has no mark of its own: the edge of its shield (markRing), as the others' marks have it */ for (const u of voySelUnits(ts)) { if (!R.alive(u) || u.sys !== trial.rts.sys || u.id !== B.follow || B.followSq != null || trial.specCam === 'fleet') continue; const q = markRing(u, m, r.width, r.height); if (!q || q.a > 3 * r.width) continue; ctx.strokeStyle = 'rgba(200,240,255,.75)'; ctx.beginPath(); ctx.ellipse(r.left - hr.left + q.x, r.top - hr.top + q.y, q.a, q.b, q.turn, 0, Math.PI * 2); ctx.stroke(); } }
+ if (!(typeof deckOn === 'function' && deckOn())/* 2026-12-28 the ship's own mark is the ring there */) { const B = trial.battle, r = view.canvas.getBoundingClientRect(), m = view.matrices();/* the ship the view rides with has no mark of its own: the edge of its shield (markRing), as the others' marks have it */ for (const u of voySelUnits(ts)) { if (!R.alive(u) || u.sys !== trial.rts.sys || u.id !== B.follow || B.followSq != null || trial.specCam === 'fleet') continue; const q = markRing(u, m, r.width, r.height); if (!q || q.a > 1.5 * r.width) continue; ctx.strokeStyle = 'rgba(200,240,255,.75)'; ctx.beginPath(); ctx.ellipse(r.left - hr.left + q.x, r.top - hr.top + q.y, q.a, q.b, q.turn, 0, Math.PI * 2); ctx.stroke(); } }
  if (ts.kind === 'ship') for (const u of ts.units) voyOrderLine(ctx, P, u.pos, R.effectiveOrder(u, w), byId, u.order.type !== 'attack' && u.order.type !== 'move');
  else if (ts.kind) for (const g of ts.kind === 'tg' ? [ts.g] : voyCtgGroups(ts.c)) { const guide = byId.get(g.flag) || g.units.map(id => byId.get(id)).find(Boolean); if (guide) voyOrderLine(ctx, P, guide.pos, R.groupOrder(w, g), byId, g.order.type === 'auto'); }
  if (typeof deckOn === 'function' && deckOn()) deckLines(ctx, P);
@@ -18891,6 +18891,7 @@ function deckTalk() {
  if (on && min && hud && view?.canvas) {
   const a = box.getBoundingClientRect(), low = view.canvas.getBoundingClientRect().bottom;let y = Infinity;
   for (const s of ['.dk-sel', '.dk-cmd', '.dk-map']) { const e = hud.querySelector(s), r = e && !e.hidden && e.getBoundingClientRect(); if (r && r.width > 1 && r.height > 1 && r.left < a.right + 6 && r.right > a.left - 6) y = Math.min(y, r.top); }
+  const g = $('#vtut'), r = g && !g.hidden && g.classList.contains('vt-b') && g.getBoundingClientRect();if (r && r.width > 1 && r.left < a.right + 6 && r.right > a.left - 6) y = Math.min(y, r.top);/* the guide, when it stands down there */
   if (y < Infinity) up = Math.round(low - y + 7) + 'px';
  }
  if (box.style.bottom !== up) box.style.bottom = up;
