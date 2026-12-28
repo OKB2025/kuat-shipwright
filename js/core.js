@@ -30236,9 +30236,9 @@ function boardTractor(w, u, t, tr, dt) {
   const side = (tr.off?.[2] || 0) < 0 ? -1 : 1, dock = [0, 0, side * (boardHW(u) + boardHW(t) + BOARD.gap)], d = sub(dock, tr.off), l = len(d);
   const v = BOARD.reel * clamp(1 - k, 0, 1) * tracShare(u) * clamp(Math.cbrt((u.info?.mass || 1) / Math.max(1, t.info?.mass || 1)), .25, 2);
   if (l > 1) tr.off = add(tr.off, scale(d, Math.min(1, v * dt / l)));
-  tr.dyaw = (tr.dyaw || 0) * Math.max(0, 1 - dt * .1);
+  const lies = Math.cos(tr.dyaw || 0) < 0 ? Math.PI : 0;tr.dyaw = lies + angle((tr.dyaw || 0) - lies) * Math.max(0, 1 - dt * .1);/* 2026-12-28 parallel, bow to bow or bow to stern as they lie: one that lay the other way was swung half round beside the boarder's hull */
   tr.progress = .05 + .15 * clamp(1 - len(sub(dock, tr.off)) / Math.max(1, tr.d0 || 1), 0, 1);
-  if (len(sub(dock, tr.off)) < 5) { tr.off = dock; tr.dyaw = 0; tr.phase = 'dock'; tr.t = 0; blog(w, u.sys, `${u.name}：${t.name}に強制接舷`, u); }
+  if (len(sub(dock, tr.off)) < 5) { tr.off = dock; tr.dyaw = lies; tr.phase = 'dock'; tr.t = 0; blog(w, u.sys, `${u.name}：${t.name}に強制接舷`, u); }
  } else if (tr.phase === 'dock') { tr.progress = .2 + .1 * clamp(tr.t / BOARD.dockSec, 0, 1); if (tr.t >= BOARD.dockSec) { tr.phase = 'cross'; tr.t = 0; blog(w, u.sys, `${u.name}：移乗チューブを${t.name}に接続`, u); } }
  // The party crosses: through the tubes once docked, by boarding craft from the lock (losses to point defence).
  const b = t.boarding;
@@ -30524,7 +30524,7 @@ function boardApproach(w, u, t, acc0, dt) {
  const mark = add(t.pos, add(scale(n, side * lane), scale(f, round ? Math.sign(al) * ends : 0))), d = sub(mark, u.pos), l = len(d);
  if (!tr.abeam && !round && l < BOARD.lane && len(rv) < BOARD.settle) { tr.abeam = true;tr.lay = Math.cos((u.yaw || 0) - (t.yaw || 0)) >= 0 ? 0 : Math.PI; }
  if (!tr.abeam) { const left = l + (round ? ends : 0), yaw = Math.atan2(d[2], d[0]), sp = Math.min(Math.max(0, u.p.maxSpeed || 0), C.arrivalSpeed(u, acc0, left, 2, dt), C.approachTurnSpeed(l, angle(yaw - u.yaw), C.steerRate(u))/* no faster than it can come round to it: it went on into the target */);return {dest: mark, steer: add(scale(norm(d), sp), t.velocity || [0, 0, 0]), head: yaw, slide: null}; }
- const yaw = angle((t.yaw || 0) + tr.lay), err = Math.abs(angle(yaw - u.yaw)), in_ = err < BOARD.parallel, goal = add(t.pos, scale(n, side * (in_ ? base + BOARD.alongside * .5 : lane))), g = sub(goal, u.pos), b = [Math.cos(u.yaw), 0, Math.sin(u.yaw)], along = C.dot(g, b), sp = err < .5 ? C.arrivalSpeed(u, acc0, Math.abs(along), 2, dt) : 0;
+ const yaw = angle((t.yaw || 0) + tr.lay), err = Math.abs(angle(yaw - u.yaw)), in_ = err < BOARD.parallel, goal = add(t.pos, scale(n, side * (in_ ? base + BOARD.alongside * .5 : lane))), g = sub(goal, u.pos), b = [Math.cos(u.yaw), 0, Math.sin(u.yaw)], along = C.dot(g, b), sp = err < .5 ? Math.sign(along) * C.arrivalSpeed(u, acc0, Math.abs(along), 2, dt) : 0;
  return {dest: [goal[0], t.pos[1], goal[2]], steer: add([b[0] * sp, clamp((t.pos[1] - u.pos[1]) / 10, -60, 60), b[2] * sp], t.velocity || [0, 0, 0]), head: yaw, slide: C.dot(g, [-b[2], 0, b[0]]), astern: along < 0};
 }
 function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
@@ -30682,14 +30682,14 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
   // 2026-12-27 Round the rocks: the way is bent before the ship turns onto it (rockRoute); what it still meets it brakes for and slips past (rockGuard).
   if (field && (dest || steer) && !charge) { const q = rockRoute(field, u, dest, steer, C.stowedAccelNow(u, acc, acc0), w.time); if (q) { dest = q.dest; steer = q.steer; if (q.yaw != null && !swAim && !u.jump/* the bow is on a target, or on its jump */) head = q.yaw; } }
   // 2026-12-28 (user「逆噴射の後退ができるようにして」) Away from an enemy in gun range it goes astern, its bow to him.
-  const pb = plan.get(u.id), back = !peace && dest && !passing && !charge && !fleeDir && !u.jump && !u.tractor ? backingFor(w, u, us, pb, effectiveOrder(u, w), dest, steer, near) : null, bowSign = back != null || slideTo ? -1 : 1;if (back != null && !swAim/* a beam at the helm keeps the bow on its target, and it backs all the same */) head = back;
+  const pb = plan.get(u.id), back = !peace && dest && !passing && !charge && !fleeDir && !u.jump && !u.tractor ? backingFor(w, u, us, pb, effectiveOrder(u, w), dest, steer, near) : null, bowSign = back != null ? -1 : 1;if (back != null && !swAim/* a beam at the helm keeps the bow on its target, and it backs all the same */) head = back;
   if (back != null) { u.astern = true;u.backedTo = [dest[0], dest[2]]; } else if (slideTo) u.astern = true; else if (u.astern) { const v = u.velocity || [0, 0, 0];if (!(v[0] * Math.cos(u.yaw) + v[2] * Math.sin(u.yaw) < -1)) delete u.astern; }/* its way astern lasts until it is taken off */
   let want = [0, 0, 0], turned = 0, turnNeed = 0;
   // A ship blocked from its target by one of its own climbs or dives off the line of fire.
   if (dest && !passing && !charge/* 2026-12-03 (physics review) not on a pass or a run in to ram: the fleet battle has no such step, and it would aim 900 m over the hull */ && u.dodge && w.time < u.dodge.until) dest = [dest[0], clamp(dest[1] + u.dodge.dy, -15000, 15000), dest[2]];
   if (dest && steer && !(u.dodge && w.time < u.dodge.until)) {
    const err = angle(head - u.yaw), dy = C.steerStep(u, err, turnRate, dt, wasRate);turnNeed=Math.abs(err)/Math.max(1e-9,C.steerRate(u)*dt);u.yaw += dy;turned = dy;u.broadside = false;
-   const hs = C.stowedTurnSpeed(u, hyp(steer[0], steer[2]) * Math.max(.08, Math.cos(err)), Math.max(.08, Math.cos(err)), Math.cos(err), charge || passing || !!u.jump/* reviews 2026-12-06: as in the other branches; a ship running up to its jump keeps its way (v27) */);want = [Math.cos(u.yaw) * hs * bowSign, steer[1], Math.sin(u.yaw) * hs * bowSign];
+   const hs = C.stowedTurnSpeed(u, hyp(steer[0], steer[2]) * Math.max(.08, Math.cos(err)), Math.max(.08, Math.cos(err)), Math.cos(err), charge || passing || !!u.jump/* reviews 2026-12-06: as in the other branches; a ship running up to its jump keeps its way (v27) */);want = [Math.cos(u.yaw) * hs * bowSign, steer[1], Math.sin(u.yaw) * hs * bowSign];if (slide != null) want = steer.slice();/* 2026-12-28 alongside: with the other's own way too */
   } else if (dest) {
    const delta = sub(dest, u.pos), d = len(delta), yaw = head ?? Math.atan2(delta[2], delta[0]), err = angle(yaw - u.yaw), dy = C.steerStep(u, err, turnRate, dt, wasRate);turnNeed=Math.abs(err)/Math.max(1e-9,C.steerRate(u)*dt);u.yaw += dy;turned = dy;u.broadside = head != null && attack && back == null;
    // The bow can lead a turn; changing the velocity still spends the actual thrust budget below.
