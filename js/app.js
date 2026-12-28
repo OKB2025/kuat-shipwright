@@ -14491,7 +14491,7 @@ function rockShot(a,b,shot){
 }
 function rockBeamCut(b){const F=rockField(),h=F&&Rocks.first(F,rockLocal(b.prev),rockLocal(b.pos));if(!h)return;const s=tv.sub(b.pos,b.prev),l=tv.len(s);if(!rockShot(b.prev,b.pos,{vel:s,tt:b.tt,ion:b.ion}))return;b.pos=tv.add(b.prev,tv.scale(s,1/l),h.at);b.vel=tv.scale(b.vel,h.at/l);b.gnd=false;b.end=b.pos;}
 function spaceBolts(dt){
- groundBolts();
+ if(typeof groundBolts==='function')groundBolts();
  trial.vbolts=trial.vbolts.filter(b=>{
   if(b.delay>0){b.delay-=dt;return true;}const previous=b.pos,step=Math.min(dt,Math.max(0,b.life));b.pos=tv.add(b.pos,b.vel,step);const t=b.target;if(!b.ion&&typeof rockSeenHit==='function'&&rockSeenHit(previous,b.pos,b.tt||0,b.vel))return false;/* 2026-12-27 it ends on a rock (Core has reckoned what that rock took) */if(b.dmg&&t?.manual&&(trial.low||trial.ground)&&typeof trialGroundCut==='function'){b.prev=previous;trialGroundCut(b);}/* 2026-12-25 fire at the flown ship ends at a hill or a wall in its way. (Between the others Core has counted the damage already.) */if(b.dmg&&t?.manual&&typeof trialYardCut==='function'){b.prev=previous;trialYardCut(b);if(typeof trialPortCut==='function')trialPortCut(b);}/* or at the ring of the yards, or the port */b.life-=dt;
   // Fleet damage is already accounted for in Core, except for fire at the flown ship (b.dmg): a visible bolt
