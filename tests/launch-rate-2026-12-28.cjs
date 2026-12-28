@@ -29,12 +29,12 @@ test('the Imperial II: twelve craft within three seconds of the first, 72 in und
  const {out}=run(world('imperial2',wing(TIE,6)),60),t=n=>out[n-1].T-out[0].T;assert.ok(t(12)<=3,`${t(12)} s`);assert.ok(t(72)<10,`${t(72)} s`);assert.ok(out[35].T<10,`${out[35].T} s after the order, the doors included`);
 });
 test('the hatch still decides: a narrower one is slower, a ray shield lets six tenths through, and a hatch that looks at its own ship keeps the old speed on its bend',()=>{
- const time=o=>{const ms=J(data.designs.imperial2.p.mouths).map(m=>({...m,o:[m.o[0]*o,m.o[1]]}));const {out}=run(world('imperial2',wing(TIE,6),{mouths:ms}),120);return out.at(-1).T-out[0].T;};const wide=time(1),half=time(.5),third=time(.25);assert.ok(half>wide*1.2&&third>half*1.2,`${wide} ${half} ${third} s`);
+ const time=o=>{const ms=J(data.designs.imperial2.p.mouths).map(m=>({...m,o:[m.o[0]*o,m.o[1]]}));const {out}=run(world('imperial2',wing(TIE,4),{mouths:ms}),120);return out.at(-1).T-out[0].T;};const wide=time(1),half=time(.5),third=time(.25);assert.ok(half>wide*1.2&&third>half*1.2,`${wide} ${half} ${third} s`);
  const {u}=world('imperial2',[]),m=R.mouthsOf(u)[0],ray={...m,r:C.K.launchRay*m.o[0]*m.o[1]};assert.ok(Math.abs(R.laneGap(u,m,1)/R.laneGap(u,ray,1)-.6)<1e-6);assert.ok(Math.abs(R.laneGap(u,m,.5)-2*R.laneGap(u,m,1))<1e-9,'half the hangar, half the pace');
  assert.equal(R.launchSpeed(u,m),R.RULES.launchV);const l=world('lucrehulk',[]).u,bent=R.mouthsOf(l).filter(m=>R.mouthWay(l,m));assert.ok(bent.length);assert.ok(bent.every(m=>R.launchSpeed(l,m)===R.RULES.hatchV));
 });
 test('the way up from the hangar zones still decides: no more are out than stood ready and came up since, at the feed\'s rate, and a slower feed makes the whole wing slower',()=>{
- for(const [ship,air] of [['imperial2',wing(TIE,16)],['procursator',wing(TIE,6)],['dreadnaught',wing(X,3)],['venator',wing(key(/^ARC-170/),16)]]){const x=world(ship,air),{out,stood}=run(x,300),f=x.u.p.deckFeed*(C.fleetSystems(x.u).hangar??1);assert.equal(out.length,x.S.length*12,ship);
+ for(const [ship,air] of [['imperial2',wing(TIE,16)],['procursator',wing(TIE,6)],['dreadnaught',wing(X,3)],['venator',wing(key(/^ARC-170/),16)]]){const x=world(ship,air),{out,stood}=run(x,300),f=x.u.p.deckFeed*R.RULES.deckUp*(C.fleetSystems(x.u).hangar??1);assert.equal(out.length,x.S.length*12,ship);
   out.forEach((q,i)=>assert.ok(i+1<=stood+f*q.T+1.01,`${ship}: ${i+1} out at ${q.T.toFixed(1)} s, ${stood} stood, ${f.toFixed(2)} a second`));}
  const all=feed=>run(world('imperial2',wing(TIE,16),{deckFeed:feed}),600).out.at(-1).T,a=all(6),b=all(3);assert.ok(b>a*1.4,`${a} s, at half the feed ${b} s`);
 });
@@ -49,4 +49,8 @@ test('off the rails a squadron flies on at the speed it went out at, and none is
 test('recalled while it waits for its place, for the hatch or to come up, a squadron stays aboard whole, and goes when sent again',()=>{
  for(const at of [.5,1,3,5]){const {w,S}=world('imperial2',wing(TIE,10));for(let t=0;t<at;t+=.25)R.tick(w,.25);for(const g of w.wings.values())g.recall=true;for(let t=0;t<200;t+=.25)R.tick(w,.25);assert.ok(S.every(s=>s.state==='docked'&&s.n===12),`after ${at} s`);
   for(const s of S)s.t=0;for(const g of w.wings.values())g.recall=false;for(let t=0;t<90;t+=.25)R.tick(w,.25);assert.ok(S.every(s=>s.state==='out'),`after ${at} s: ${S.filter(s=>s.state!=='out').length} still aboard`);}
+});
+test('where little comes up at a time the squadrons still go in their turn, and one coming home is not kept out by those that are to come up',()=>{
+ for(const [ship,air] of [['tector',wing(TIE,8)],['dreadnaught',[...wing(TIE,2),...wing(X,2),...wing(VULTURE,1,36)]]]){const x=world(ship,air),{w,u,S}=x;R.deckBoard(w,u);const up=new Set(R.deckParked(w,u).map(q=>q.sq)),t0=new Map();let ahead=0;for(let t=0;t<900&&t0.size<S.length;t+=.25){R.tick(w,.25);for(const s of S){if(s.lift)ahead=Math.max(ahead,s.lift.t0-w.time);if(s.ops?.k==='launch'&&!t0.has(s.id))t0.set(s.id,s.ops.t0);}}
+  assert.equal(t0.size,S.length,ship+': all out');const T=S.filter(s=>!up.has(s.id)).map(s=>t0.get(s.id));for(let i=1;i<T.length;i++)assert.ok(T[i]>=T[i-1]-1e-6,`${ship}: ${T.map(v=>v.toFixed(0))}`);assert.ok(ahead<20,`${ship}: the hatch is kept ${ahead.toFixed(1)} s ahead`);}
 });
