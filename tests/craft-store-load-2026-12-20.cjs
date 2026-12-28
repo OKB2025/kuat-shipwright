@@ -22,7 +22,7 @@ test('a design keeps its store loads through save and load, and drops a load tha
 });
 test('planned rows naming a retired craft type are dropped and the design says how many',()=>{
  const o=plain(C.serialize(C.deserialize(source('a_sf_01_b_wing.json.gz'))));o.plannedAir=[{type:'xwing',count:2},{type:'tie_ln',count:3},{type:'lambda',count:1}];
- const s=C.deserialize(o);assert.equal(s.retiredCraftRows,2);assert.deepEqual(plain(s.plannedAir.map(r=>r.group)),['lambda']);
+ const s=C.deserialize(o);assert.equal(s.retiredCraftRows,2);/* 2026-12-28 expectation changed (user「設計のないLAAT/iはあるものに統合して」「4つもまとめて」, docs/table-craft-to-designs-2026-12-28.md): the kept row is the designed Lambda (was a scale row of the group 'lambda') */assert.deepEqual(plain(s.plannedAir.map(r=>r.design?.ref)),['lambda_shuttle']);
 });
 test('a bomb bay keeps a load other than its default through save and load, and a round the store cannot take falls back to the default',()=>{
  // physics review 2026-12-20: the bay's default is 8 bombs, so a stored 5 shows the part load survives; a tube naming bombs (a hand-edited file) carries its default.

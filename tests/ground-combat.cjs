@@ -71,7 +71,7 @@ test('a ground battle replays exactly from its seed', () => {
 });
 
 test('landing craft bring the attackers down in sorties; what does not fit stays aboard', () => {
-  const {G, R} = runtime(), reg = R.makeRegiment('empire', 'R');reg.battalions = reg.battalions.slice(0, 1);
+  const {G, R} = runtime(), reg = R.makeRegiment('empire', 'R', R.STORM_REGIMENT);reg.battalions = reg.battalions.slice(0, 1);
   const forces = G.forcesFromRegiments([reg], 'empire');
   const b = G.createBattle({seed: 3, sides: [{faction: 'empire', role: 'attack', forces, lift: {troops: 100, size: 50, boxes: [[1.5, 1.5, 3.3]]}}, {faction: 'rebel', role: 'defend', forces: G.garrison('rebel', 1)}]});
   assert.ok(b.sides[0].stranded.some(s => s.key === 'atat'), 'an AT-AT does not fit a speeder bike hold');
@@ -148,8 +148,12 @@ test('ground combat labels translate to English', () => {
 
 test('landing craft that stay aboard in a fleet battle still carry its landings', () => {
   const {G, R, D} = runtime(), acc = plain(D.acclamator), reg = R.makeRegiment('republic', 'R');
-  const ob = R.battleOrbat({ctgs: [{id: 'c', tgs: [{id: 't', ships: [{id: 's', key: 'acclamator', src: 'acclamator', name: 'A', air: [{craft: 'laatc', n: 4}], ground: [reg]}]}]}]}, ['t'], () => acc), e = ob.ctgs[0].tgs[0].ships[0];
-  assert.equal(e.air.length, 0, 'the LAAT/c carriers do not fly as squadrons');assert.deepEqual(plain(e.landers), [{craft: 'laatc', n: 4}]);
+  /* 2026-12-28 expectation changed (user「4つもまとめて」, docs/table-craft-to-designs-2026-12-28.md): the LAAT/c is its design now and flies as a squadron like the other designed craft; the C-9979 is one that stays aboard (without a hangar record: it is larger than the bays). Was: laatc for both. */
+  const flies = R.battleOrbat({ctgs: [{id: 'c', tgs: [{id: 't', ships: [{id: 's', key: 'acclamator', src: 'acclamator', name: 'A', air: [{craft: 'laatc', n: 4}], ground: [reg]}]}]}]}, ['t'], () => acc);assert.deepEqual(plain(flies.ctgs[0].tgs[0].ships[0].air.map(q => [q.craft, q.n])), [[R.craftKeyNow('laatc'), 4]]);
+  {const w = R.createWorld({mode: 'test', sensors: false, region: 'kuat', seed: 13, designs: [acc], sides: [{faction: 'republic'}, {faction: 'cis', ai: true}], fleets: [flies, []]}), c = G.landingCheck(w, [...w.groups.values()][0].id);assert.ok(c.lift.size > 0, 'a squadron of them lifts the vehicles too');}
+  acc.info = {...acc.info, stow: undefined};
+  const ob = R.battleOrbat({ctgs: [{id: 'c', tgs: [{id: 't', ships: [{id: 's', key: 'acclamator', src: 'acclamator', name: 'A', air: [{craft: 'c9979', n: 4}], ground: [reg]}]}]}]}, ['t'], () => acc), e = ob.ctgs[0].tgs[0].ships[0];
+  assert.equal(e.air.length, 0, 'the C-9979s do not fly as squadrons');assert.deepEqual(plain(e.landers), [{craft: 'c9979', n: 4}]);
   const w = R.createWorld({mode: 'test', sensors: false, region: 'kuat', seed: 13, designs: [acc], sides: [{faction: 'republic'}, {faction: 'cis', ai: true}], fleets: [ob, []]});
   const c = G.landingCheck(w, [...w.groups.values()][0].id);assert.ok(c.ok && c.lift.size > 0, 'their holds lift the vehicles: ' + JSON.stringify(c.lift));
 });
