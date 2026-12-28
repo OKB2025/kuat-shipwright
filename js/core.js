@@ -17317,7 +17317,7 @@ function shipTurnFed(u){return !craftUnit(u)&&u?.p?.grid?.attitude>0&&Number.isF
 function turnAccelCan(u,acc,acc0){const a=Math.min(1,u?.propulsion?.throttleAsked??0);return a>.02?Math.min(acc0,acc/a):acc0;}
 // The rate a ship turns at (rad/s), as the one flown in the trial (trialMaxRates): its design's full rate at its top speed, STEER.rest of it at rest. A craft: its own rules.
 const STEER=Object.freeze({rest:.45,tau:1.3,least:.5,most:5});
-function steerRate(u){const r=(u?.p?.turnRate||0)*craftTurnSupport(u);if(!u||craftUnit(u))return r;const top=u.p.maxSpeed||0,k=top>0?Math.min(1,len(u.velocity||[0,0,0])/top):1;return r*(STEER.rest+(1-STEER.rest)*k);}
+function steerRate(u){const r=(u?.p?.turnRate||0)*craftTurnSupport(u);if(!u||craftUnit(u)||u.order?.type==='dock'/* ★ coming in to a berth or a hangar the host's tractor beams help it round: at .45 of its rate it took twice as long to come in, and a damaged ship had mended itself before it was there */)return r;const top=u.p.maxSpeed||0,k=top>0?Math.min(1,len(u.velocity||[0,0,0])/top):1;return r*(STEER.rest+(1-STEER.rest)*k);}
 // One step of a ship's turn by err (rad) at no more than rate: it has its rate after some seconds (tau, by its length: 1.3 s for an Imperial, as in the trial), and takes it off in time. Returns what it turns (rad); u.yawRate: what it has.
 function steerStep(u,err,rate,dt,was=u.yawRate||0){
  if(craftUnit(u)||!(dt>0)||!(rate>0)){const dy=clamp(err,-rate*dt,rate*dt);u.yawRate=0;return dy;}
