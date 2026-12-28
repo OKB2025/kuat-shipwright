@@ -82,9 +82,9 @@ test('a dedicated gravity-wave set is better at it than a neutrino set, and neve
 test('losing sight of a fleet, or meeting one ship of a fleet reported, does not make it small', () => {
  const w = world([9e4, 0, 0], {ai: false}), sd = w.sides[0], foes = units(w, 1), g = w.groups.get(foes[0].group);sd.tc = new Map();assert.ok(foes.every(u => u.group === g.id));
  for (const u of foes) hold(w, 0, u, 5);R.noteContact(w, 0, g, {sys: g.sys, src: 'own'});const full = plain({...sd.contacts.get(g.id), by: 0});assert.equal(full.ships, 3);assert.equal(full.exact, true);
- w.time += 60;sd.tc.clear();hold(w, 0, foes[0], 1);R.noteContact(w, 0, g, {sys: g.sys, src: 'own'});let c = sd.contacts.get(g.id);assert.equal(c.ships, 3);near(c.strength, full.strength);
+ w.time += 60;sd.tc.clear();hold(w, 0, foes[0], 2);R.noteContact(w, 0, g, {sys: g.sys, src: 'own'});let c = sd.contacts.get(g.id);assert.equal(c.ships, 3);near(c.strength, full.strength);
  foes[1].dead = true;R.noteContact(w, 0, g, {sys: g.sys, src: 'own'});assert.equal(sd.contacts.get(g.id).ships, 2, 'one sunk is gone');foes[1].dead = false;
- w.time += R.GUESS.keep + 1;hold(w, 0, foes[0], 1);R.noteContact(w, 0, g, {sys: g.sys, src: 'own'});assert.equal(sd.contacts.get(g.id).ships, 1, 'in time it is forgotten');
+ w.time += R.GUESS.keep + 1;hold(w, 0, foes[0], 2);R.noteContact(w, 0, g, {sys: g.sys, src: 'own'});assert.equal(sd.contacts.get(g.id).ships, 1, 'in time it is forgotten');
  sd.contacts.clear();R.noteContact(w, 0, g, {sys: g.sys, src: 'report'});const told = sd.contacts.get(g.id);assert.equal(told.exact, false);R.noteContact(w, 0, g, {sys: g.sys, src: 'own'});c = sd.contacts.get(g.id);assert.ok(c.ships >= Math.floor(told.ships * Math.exp(-R.GUESS.from.report.n)) && c.ships > 1);assert.equal(c.exact, false);
 });
 
