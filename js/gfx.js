@@ -5322,9 +5322,9 @@ function* breakSteps(geometry,{seeds,more=[],whole=[],out=[],count=0},{amp=.034,
 }
 // 2026-12-28 (user「その後火球に巻かれて複数の破片のみ残り蒸発」) The fragments that a design's fireball leaves: ragged chunks of its pieces (B: breakSteps's plan), each only what lies about one place of a piece, with index lists of its own, so that a
 // fragment costs what is seen of it and not the hull it came from. The heavily plated pieces give the most and the greatest. The same for a design every time. → a plan as breakSteps's, with keep: [x, y, z, 1/r] for each.
-function* chunkSteps(geometry,B,{most=8,hold=geometry.wreck?.hold||null}={}){
+function* chunkSteps(geometry,B,{most=16,hold=geometry.wreck?.hold||null}={}){
  const L=geometry.length||Math.max(...[0,1,2].map(i=>geometry.bounds[i+3]-geometry.bounds[i])),R=rng(4711),O=B.O,at=[],w=B.pieces.map((q,i)=>q&&q.len>L*.1?q.area*(.5+(hold?.[i]??.5)):0),sum=w.reduce((a,b)=>a+b,0);if(!(sum>0))return null;
- for(let k=0;k<most*12&&at.length<most;k++){let x=R()*sum,i=0;while(i<w.length-1&&(x-=w[i])>0)i++;const q=B.pieces[i];if(!q?.pts?.length)continue;const c=q.pts[Math.floor(R()*q.pts.length)],r=Math.min(L*(.06+.085*R()*(.6+.8*(hold?.[i]??.5))),q.len*.6);if(at.some(p=>Math.hypot(...[0,1,2].map(a=>p.c[a]-c[a]))<(p.r+r)*.8))continue;at.push({i,c,r});}
+ for(let k=0;k<most*12&&at.length<most;k++){let x=R()*sum,i=0;while(i<w.length-1&&(x-=w[i])>0)i++;const q=B.pieces[i];if(!q?.pts?.length)continue;const c=q.pts[Math.floor(R()*q.pts.length)],r=Math.min(L*(.028+.05*R()*(.6+.8*(hold?.[i]??.5))),q.len*.6);if(at.some(p=>Math.hypot(...[0,1,2].map(a=>p.c[a]-c[a]))<(p.r+r)*.8))continue;at.push({i,c,r});}
  at.sort((a,b)=>b.r-a.r);const n=at.length,lists={},box=at.map(()=>[1e9,1e9,1e9,-1e9,-1e9,-1e9]),area=at.map(()=>0),pts=at.map(()=>[]);if(!n)return null;
  for(const name in B.lists){const g=geometry.meshes[name].geo,P=g.pos,l=B.lists[name],runs=[],out=[];let total=0;
   for(let k=0;k<n;k++){const {i,c,r}=at[k],far=r*1.55,run=l.runs[i],mine=[[],[]];for(const h of [0,1]){const from=run[h*2],to=from+run[h*2+1];for(let t=from;t<to;t+=3){if((t&16383)<3)yield;const a=l.idx[t]*3,b=l.idx[t+1]*3,d=l.idx[t+2]*3;let near=true;for(let x=0;x<3&&near;x++){const lo=Math.min(P[a+x],P[b+x],P[d+x]),hi=Math.max(P[a+x],P[b+x],P[d+x]);if(lo>c[x]+far||hi<c[x]-far)near=false;}if(!near)continue;mine[h].push(l.idx[t],l.idx[t+1],l.idx[t+2]);
