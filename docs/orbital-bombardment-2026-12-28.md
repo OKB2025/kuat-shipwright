@@ -109,4 +109,4 @@
 
 ## 試験
 
-`tests/orbital-support-2026-12-28.cjs`（11 件：実際に飛んで位置につく、弾の出どころ、払うもの、止まる時、時計、自動で決着、動けない艦。砲を付けた完成済みの作例で見る）と `tests/orbital-bombardment-2026-12-28.cjs`（7 件）、`tests/siege-generator-2026-12-28.cjs`。前からの試験のうち、地上の時計だけを進めるものは、`tests/helpers/on-post.cjs` で艦を位置に置く。本物のブラウザの画面は見ていない（この環境にブラウザがない）。
+`tests/orbital-support-2026-12-28.cjs`（12 件：実際に飛んで位置につく、弾の出どころ、払うもの、止まる時、時計、自動で決着、動けない艦。砲を付けた完成済みの作例で見る）と `tests/orbital-bombardment-2026-12-28.cjs`（7 件）、`tests/siege-generator-2026-12-28.cjs`。前からの試験のうち、地上の時計だけを進めるものは、`tests/helpers/on-post.cjs` で艦を位置に置く。本物のブラウザの画面は見ていない（この環境にブラウザがない）。
