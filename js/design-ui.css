@@ -321,6 +321,8 @@ body.designer-ui .design-metrics>.design-power{grid-template-columns:none}
 #trialHud .th-left .th-rudderbar{position:static;transform:none;width:auto;min-width:0;display:flex;align-items:center;gap:6px;padding:4px 6px}
 #trialHud .th-left .th-rudderbar .th-rudder{flex:1 1 auto;min-width:96px}
 #trialHud .th-left .th-rudderbar .th-arrow{flex:none;width:34px;height:34px;font-size:15px}
+/* 2026-12-28 pushed sideways: held, one button to each side */
+#trialHud .th-left .th-sidebar{justify-content:space-between}#trialHud .th-left .th-sidebar .th-order{flex:1 1 auto;text-align:center}#trialHud .th-left .th-sidebar .th-arrow{touch-action:none}#trialHud .th-left .th-sidebar .th-arrow.on{background:var(--hud-on);color:#0b111c}
 #trialHud .th-level{right:calc(var(--th-gr) + 146px);top:50%;bottom:auto;transform:translateY(-50%);min-height:30px;padding:4px 10px;white-space:nowrap}
 #trialHud .th-guns{font-size:10px;gap:6px;padding:2px 8px}#trialHud .th-guns .th-gmode{font-size:10px;padding:1px 6px}
 #trialHud .th-top{flex-wrap:nowrap}#trialHud .th-top .th-bar{flex:0 1 auto;min-width:0;max-width:none}#trialHud .th-actions{margin-left:auto;flex:0 1 auto;justify-content:flex-end}
