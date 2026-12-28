@@ -6505,9 +6505,11 @@ function shpFind(px,py,only=shp.only){
  const other=pick(px,py,{parts:true,fits:true});if(other&&Number.isFinite(other.t)&&(other.fit||other.part?.id!==p.id)&&(!hit||other.t<hit.t*.9995))return null;/* something else stands in front */
  const S=m.V.map(()=>null),at=i=>S[i]||(S[i]=view.project(shpWorld(m,m.V[i]))),sight=shpSight(),coarse=window.matchMedia?.('(pointer: coarse)').matches;let reach=coarse?20:11;
  if(hit){const P=m.f[hit.i].map(at),b=[0,1].map(k=>Math.max(...P.map(q=>q[k]))-Math.min(...P.map(q=>q[k])));reach=only?reach*1.6:Math.min(reach,Math.max(5,Math.min(...b)*.27));}
+ // the middle of a small face stays the face's: a corner or an edge is meant when the finger is nearer to it than to the middle
+ const mid=hit&&!only?m.f[hit.i].map(at).reduce((a,q,i,l)=>[a[0]+q[0]/l.length,a[1]+q[1]/l.length],[0,0]):null,nearer=d=>!mid||d<Math.hypot(mid[0]-px,mid[1]-py)*.9;
  const seen=new Map(),front=fi=>{if(!seen.has(fi))seen.set(fi,shpFaces(shpTurnOut(p,m.N[fi]),shpWorld(m,m.V[m.f[fi][0]]),sight));return seen.get(fi);},edges=m.E.filter(e=>hit?e.f.includes(hit.i):e.f.some(front));let best=null;
- if(!only||only==='vert')for(const i of new Set(edges.flatMap(e=>[e.a,e.b]))){const s=at(i),k=Math.hypot(s[0]-px,s[1]-py),short=only?Infinity:Math.min(...edges.filter(e=>e.a===i||e.b===i).map(e=>{const o=at(e.a===i?e.b:e.a);return Math.hypot(o[0]-s[0],o[1]-s[1]);}));/* the middle of a short edge stays the edge's */if(s[2]<1&&k<Math.min(reach,Math.max(6,short*.33))&&(!best||k<best.d))best={kind:'vert',ref:i,d:k};}
- if(!best&&(!only||only==='edge'))for(const e of edges){const s=shpNear([px,py],at(e.a),at(e.b));if(at(e.a)[2]<1&&at(e.b)[2]<1&&s.d<reach*.85&&(!best||s.d<best.d))best={kind:'edge',ref:[e.a,e.b],d:s.d};}
+ if(!only||only==='vert')for(const i of new Set(edges.flatMap(e=>[e.a,e.b]))){const s=at(i),k=Math.hypot(s[0]-px,s[1]-py),short=only?Infinity:Math.min(...edges.filter(e=>e.a===i||e.b===i).map(e=>{const o=at(e.a===i?e.b:e.a);return Math.hypot(o[0]-s[0],o[1]-s[1]);}));/* the middle of a short edge stays the edge's */if(s[2]<1&&k<Math.min(reach,Math.max(6,short*.33))&&nearer(k)&&(!best||k<best.d))best={kind:'vert',ref:i,d:k};}
+ if(!best&&(!only||only==='edge'))for(const e of edges){const s=shpNear([px,py],at(e.a),at(e.b));if(at(e.a)[2]<1&&at(e.b)[2]<1&&s.d<reach*.85&&nearer(s.d)&&(!best||s.d<best.d))best={kind:'edge',ref:[e.a,e.b],d:s.d};}
  return best||(hit&&(!only||only==='face')?{kind:'face',ref:hit.i,d:0}:hit?{kind:null}:null);
 }
 function shpTap(px,py,add=false){
