@@ -37,7 +37,7 @@ test('S-foils, damage and space',()=>{
 });
 test('level flight: the wings and the repulsorlift bear the weight together, the faster the less for the repulsorlift, and the craft neither sinks nor loses its speed by it',()=>{
  const share=(key,o)=>{const u=fly(key,o),h=high();steps(20);within(u.borne.wing+u.borne.lift,.999,1.001,key+' the whole weight');within(high()-h,-2,8,key+' keeps its height');assert.equal(u.lift,1);assert.ok(!u.out);return {...u.borne,v:C.len(trial.V)};};
- const fast=share('x_wing_remodel',{throttle:1,speed:250}),slow=share('x_wing_remodel',{throttle:.02,speed:120});within(fast.v*3.6,1040,1052,'as fast as before');within(fast.wing,.65,.8);assert.ok(slow.lift>fast.lift+.2,`${slow.lift} at ${slow.v} m/s, ${fast.lift} at ${fast.v}`);
+ const fast=share('x_wing_remodel',{throttle:1,speed:250}),slow=share('x_wing_remodel',{throttle:.02,speed:120});within(fast.v*3.6,1040,1105,'as fast as before (2026-12-28 with its S-foils closed: docs/foils-in-air-2026-12-28.md, was 1,040-1,052)');within(fast.wing,.65,.8);assert.ok(slow.lift>fast.lift+.2,`${slow.lift} at ${slow.v} m/s, ${fast.lift} at ${fast.v}`);
  assert.ok(share('x_wing_remodel',{throttle:1,speed:250,height:9000}).lift>fast.lift,'higher up more is left to it');within(share('tie_ln_remodel',{throttle:1,speed:250}).lift,.9,1);assert.equal(share('imperial',{throttle:.3,speed:100}).wing,0);
 });
 test('with the bow down a ship lets a part of its weight go and settles; level again it is caught without a swing, and stops short of the ground',()=>{

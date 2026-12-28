@@ -16398,7 +16398,7 @@ function airDragRate(u,v){const a=u?.inAir?.share;return a>0&&v>0?a*v/AIR.reachM
 function airWall(v){return v>0?AIR.slip+Math.min(AIR.wallMax,Math.pow(v/AIR.wallMps,AIR.wallN)):AIR.slip;}
 // The same for a unit whose S-foils stand as they do now (FOIL_AIR): one that has none meets airWall. Nothing known of them: closed, as they fly.
 function airWallOf(u){
- const F=u?.p?.foils;if(!F?.length)return airWall;let k=0,n=0,out=0;for(let i=0;i<F.length;i++){const a=F[i].air;if(!a)continue;const d=clamp(u.fo?.d?.[i]??0,0,1);k+=a.k*d;out+=d;n++;}if(!n)return airWall;
+ const F=u?.p?.foils;if(!F?.length)return airWall;let k=0,n=0,out=0;for(let i=0;i<F.length;i++){const a=F[i].air,live=a?foilLive(u,F[i]):0;if(!(live>0))continue;/* gone, or no such foil */const d=clamp(u.fo?.d?.[i]??0,0,1);k+=a.k*d*live;out+=d*live;n+=live;}if(!n)return airWall;
  const d=out/n,at=1+FOIL_AIR.clean*(1-d)-FOIL_AIR.wave0*d-FOIL_AIR.waveK*Math.min(1,k);return v=>v>0?(AIR.slip+Math.min(AIR.wallMax,Math.pow(v/(AIR.wallMps*at),AIR.wallN)))*(1+k):AIR.slip*(1+k);
 }
 // The speed at which the thrust acceleration a (m/s²) is used up by the resistance k (1/s) and the air a unit is in: a = k·v + (air ÷ reachM)·airWall(v)·v². The right side grows with v throughout, so there is one.
@@ -18206,7 +18206,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   if(u.out&&opts.planet){u.velocity=[...old.velocity];u.pos=[...old.pos];const down=planetFall(u,dt,opts.planet,()=>fleetRandom(b));if(!down&&!u.fall){const motion=integratePropulsionMotion(u,old.velocity,[0,0,0],dt);u.velocity=motion.velocity;u.pos=add(old.pos,motion.displacement);}/* held by its lift: it drifts on and slows, as without a planet (reviews 2026-11-19: it stood still with its speed) */if(!u.dead&&(down||u.lift<=0)){u.dead=true;u.fate='fall';u.fire=(u.fire||[]).map(()=>0);b.events.push({time:b.time+dt,text:down?crashText(u):`${u.name}：リパルサーリフトを失い撃墜（惑星へ落下）`,id:u.id,sunk:true});}u.maneuver=0;u.turnUse=0;continue;}
   if(u.out){if(opts.gravity){u.velocity=[...old.velocity];u.pos=[...old.pos];if(hullFall(u,dt,()=>fleetRandom(b))&&!u.dead){u.dead=true;u.fate='fall';u.fire=(u.fire||[]).map(()=>0);b.events.push({time:b.time+dt,text:`${u.name}：大気圏に落下して喪失`,id:u.id,sunk:true});}}else{const motion=integratePropulsionMotion(u,old.velocity,[0,0,0],dt);u.velocity=motion.velocity;u.pos=add(old.pos,motion.displacement);}u.maneuver=0;u.turnUse=0;continue;}
   if(powerFactor(u,'engine')<=0||powerFactor(u,'reactor')<=0){const motion=integratePropulsionMotion(u,old.velocity,[0,0,0],dt);u.engF=0;u.maneuver=0;u.turnUse=0;u.velocity=motion.velocity;u.pos=add(old.pos,motion.displacement);continue;}
-  const slowFor=u.p.foils?.length&&(u.inAir||u.fo?.flown)?foilFly(u,dt,u.order.type==='attack'&&!!byId.get(u.order.target)&&!byId.get(u.order.target).dead&&len(sub(byId.get(u.order.target).pos,old.pos))<(u.fo?.want?.some((w,i)=>w&&u.p.foils[i].air)?FOIL_AIR.part:FOIL_AIR.near),text=>b.events.push({time:b.time+dt,text:`${u.name}：${text}`,id:u.id})):null/* 2026-12-28 its S-foils in the air */;
+  const slowFor=u.p.foils?.length&&(u.inAir||u.fo?.flown)?foilFly(u,dt,foilFight(u,byId.get(u.order.target),old.pos,dt),text=>b.events.push({time:b.time+dt,text:`${u.name}：${text}`,id:u.id})):null/* 2026-12-28 its S-foils in the air */;
   if(slowFor!=null||u.fo?.trim){const a=old.att,roll=foilUpset(u,dt,len(old.velocity))*dt;if(a&&Math.abs(roll)>1e-6)old.att={...a,up:norm(add(mul(a.up,Math.cos(roll)),mul(cross(a.f,a.up),Math.sin(roll))))};}
   const {acc0,acc,turn}=propulsionMotion(u),nominalTurn=(u.p.turnRate||0)*craftTurnSupport(u),turnRate=Math.min(nominalTurn*turn,turnRateAt(acc,len(old.velocity)));/* v30 the turn is bounded by what its engines can do for its mass at its speed */let turnNeed=0,jetNeed=0/* 2026-12-26 the turn its thrusters make on their own supply (craftTurnFed) */,dest=o.type==='move'?o.point:o.type==='attack'&&t?t.pos:null;let want=[0,0,0];const v0=[...old.velocity],turnToward=yaw=>{const err=fleetAngle(yaw-u.yaw);turnNeed=Math.max(turnNeed,Math.abs(err)/Math.max(1e-9,nominalTurn*dt));u.yaw+=clamp(err,-turnRate*dt,turnRate*dt);};
   // v21.1 Escort: keep station on the threat side of the guarded ship; there, keep its pace, bow on the threat.
@@ -22055,7 +22055,7 @@ function cleanCraftPowerProfile(raw,blueprint=null){
  let count=0;const copy=(v,depth=0)=>{if(++count>200000||depth>16)throw new Error('power snapshot too large');if(v==null||typeof v==='boolean')return v;if(typeof v==='number')return Number.isFinite(v)&&Math.abs(v)<=1e40?v:null;if(typeof v==='string')return v.slice(0,200);if(Array.isArray(v))return v.slice(0,12000).map(q=>copy(q,depth+1));if(typeof v!=='object')return undefined;const q={};for(const k of Object.keys(v))if(!k.startsWith('_')&&!['__proto__','constructor','prototype'].includes(k))q[k]=copy(v[k],depth+1);return q;};
  try{
   const p={};for(const k of ['profileVersion','referencePhysicalRevision','name','modules','grid','propulsion','heat','foils','surface','energyModel','D','shieldBuffer','shieldDissipationW','wCap','fuel','crewCapacity','crewNeed','crewMax','crewHoused','troopSeats','hp','len','width','height','mglt','maxSpeed','turnRate','speedReference','motionResistance','tankContentKg','genPowerK','weaponWaste','shieldInputK','wingAir'])if(Object.hasOwn(raw,k))p[k]=copy(raw[k]);
-  if(p.wingAir!==undefined&&!wingAirSound(p.wingAir))delete p.wingAir;
+  if(p.wingAir!==undefined&&!wingAirSound(p.wingAir))delete p.wingAir;if(Array.isArray(p.foils))for(const f of p.foils)if(f?.air!==undefined&&!foilAirSound(f.air))delete f.air;
   let descriptor=p.propulsion;const nominalAccelerationOnly=!engineConversionCurrent(descriptor)&&Number.isFinite(descriptor.ratedAccelMps2)&&Number.isFinite(descriptor.accelerationLimitMps2)&&Math.abs(descriptor.accelerationLimitMps2-descriptor.ratedAccelMps2)<=Math.max(1,Math.abs(descriptor.ratedAccelMps2))*1e-12;const mass=descriptor.massKg;descriptor.massKg=Number.isFinite(mass)&&mass>0?mass:0;descriptor.engines=descriptor.engines.slice(0,DESIGN_LIMITS.parts);
   const inputCurrent=q=>q?.inputModelVersion===ENGINE_INPUT_MODEL_VERSION&&q.inputLimitModel==='reactor-supply',finiteW=v=>Number.isFinite(v)&&v>=0?v:0;
   const retiredReasons=new Set(['invalid-rated-input','machinery-density-exceeded','legacy-refit-required','invalid-machinery-grade']);
@@ -22158,7 +22158,7 @@ function blueprintAircraftLaser(blueprint){return Array.isArray(blueprint?.fits)
 function bundledCraftNow(d){
  if(!d||typeof d!=='object'||d.blueprint||typeof d.ref!=='string'||!d.craft)return d;
  const all=typeof YardFleetData!=='undefined'&&YardFleetData?.blueprints||null,own=all&&Object.hasOwn(all,d.ref)?all[d.ref]?.craft:null;
- const now=own?.craft?.powerProfile,kept=d.craft.powerProfile;if(kept?.profileVersion===FLEET_PROFILE_VERSION&&!(now?.wingAir&&kept.wingAir===undefined)/* 2026-12-28 nor does one saved before know its wings */)return d;
+ const now=own?.craft?.powerProfile,kept=d.craft.powerProfile;if(kept?.profileVersion===FLEET_PROFILE_VERSION&&!(now?.wingAir&&kept.wingAir===undefined||now?.foils?.some?.(f=>f?.air)&&!kept.foils?.some?.(f=>f?.air))/* 2026-12-28 nor does one saved before know its wings, or the hinges of its S-foils */)return d;
  return now?.profileVersion===FLEET_PROFILE_VERSION?{...own,name:typeof d.name==='string'&&d.name?d.name:own.name}:d;
 }
 function cleanDesignCraft(d){
@@ -25233,17 +25233,18 @@ function wingStats(ship,S){try{return wingStatsRaw(ship,S);}catch(e){S.wings=[];
 // ---------- 2026-12-28 the S-foils in the air (user「そうする」 to: closed as a rule in the air, open they cost resistance, and moved or held open too fast they jam or break; docs/foils-in-air-2026-12-28.md) ----------
 // What each S-foil that opens for battle (not a landing wing) means in the air, from its own shape: m, h: the dynamic pressure (N/m²) that its drive can still move it against and that its hinge bears while it is open. The flow's moment about the hinge is q × arm (m³: its
 // area and the way from the hinge, for the angle lift ★ of the flow, and the resistance drag ★ of a wing swept fore and aft); the drive's strength goes with its mass (drive ★, N·m a tonne), the root's with the wing's own mass times its span (root ★, N·m a tonne-metre; more with its reinforcement), of
-// which the drive can lean on a part (lean ★). k: the resistance it adds when it stands out alone in the stream, its two faces against the skin of the hull. z: how far out to the side it lies, open and stowed.
-// near, part ★ (m): a craft that attacks opens them within near of its target and shuts them beyond part. trimS ★: the time in which its thrusters take up the roll of an uneven pair.
+// which the drive can lean on a part (lean ★). k: the resistance it adds when it stands out alone in the stream: its area against the skin of a cube as large as the hull ★. z: how far out to the side it lies, open and stowed.
+// near, part ★ (m): a craft that attacks opens them within near of its target and shuts them beyond part. after ★ (s): so long they stay open after the last shot of one that guards or holds a place. held, heldS, heatS ★: the heat governor holds the engines at that share or less for heldS while it is slow: they open to shed the heat for heatS at least.
+// trimS ★: the time in which its thrusters take up the roll of an uneven pair; rollS ★: how long the uneven pull works before the hull's own damping and theirs hold the rate.
 // clean, wave0, waveK ★: closed, the flow piles up at a speed .05 higher than it does for a hull at large (the speeds the user gave for the X-wing, 1,050 km/h, are met as it flies now, closed), open at one lower by wave0 and more with k: air caught between the wings.
 // vary ★: no two hinges are quite as strong; jamS, breakS: how long a load twice too great takes to jam or break one; torn: what is left of the wing's strength when it breaks.
-const FOIL_AIR=Object.freeze({version:1,lift:.25,drag:.05,drive:57e3,root:26e3,lean:.4,clean:.05,wave0:.03,waveK:.05,vary:.08,jamS:1,breakS:1.5,torn:.4,safe:.92,poses:4,near:5000,part:8000,trimS:4});
+const FOIL_AIR=Object.freeze({version:1,lift:.25,drag:.05,drive:57e3,root:26e3,lean:.4,clean:.05,wave0:.03,waveK:.05,vary:.08,jamS:1,breakS:1.5,torn:.4,safe:.92,poses:4,near:5000,part:8000,after:10,held:.15,heldS:3,heatS:30,trimS:4,rollS:.5});
 function foilAirRow(ship,p,x,volume){
  const W=p.wing;let T=null;try{T=unpiercedStructTriangles(p);}catch(e){}if(!T?.length||!(volume>0))return null;
  const F=foilFrame(ship,p),ax=Array.isArray(F.ax)?F.ax:[F.ax==='x'?1:0,F.ax==='y'?1:0,F.ax==='z'?1:0],at=a=>wingSheet(wingPlates(T,v=>foilAt(F,p,v,a))),N=FOIL_AIR.poses;let arm=0,open=null,shut=null;
  for(let i=0;i<=N;i++){const w=at(W.stow+(W.open-W.stow)*i/N);if(!w)continue;if(i===0)shut=w;if(i===N)open=w;const o=sub(w.c,F.pv);arm=Math.max(arm,Math.abs(dot(ax,cross(o,mul(w.n,w.A*FOIL_AIR.lift))))+Math.abs(dot(ax,cross(o,[-w.A*FOIL_AIR.drag,0,0]))));}
  const w=open||shut;if(!w||!(arm>0))return null;const root=FOIL_AIR.root*x.mass*w.b*(1+.5*(W.reinf||0))/arm,drive=FOIL_AIR.drive*x.act/arm;
- return {m:+(drive+FOIL_AIR.lean*root).toPrecision(4),h:+Math.max(root,drive).toPrecision(4),k:+(w.A/(6*Math.pow(volume,2/3))).toPrecision(4),z:[+w.c[2].toPrecision(4),+(shut||w).c[2].toPrecision(4)]};
+ const h=Math.max(root,drive);return {m:+Math.min(h,drive+FOIL_AIR.lean*root).toPrecision(4),h:+h.toPrecision(4),k:+(w.A/(6*Math.pow(volume,2/3))).toPrecision(4),z:[+w.c[2].toPrecision(4),+(shut||w).c[2].toPrecision(4)]};
 }
 function wingStatsRaw(ship,S){
  const wings=ship.parts.filter(isWing);if(!wings.length){S.wings=[];return S;}
@@ -26222,38 +26223,52 @@ function foilStep(u,dt,want,ev,q=0){
  for(let i=0;i<F.length;i++){const f=F[i],load=q>0&&f.air?foilLoad(u,i,q):null;
   if(!s.jam[i]){const sec=u.sec?.[f.sec];if(sec&&(sec.s<sec.max*f.jam||u.secLost?.includes(f.sec))){s.jam[i]=true;ev?.(`${f.n}：Sフォイル駆動部が損傷・固着（${Math.round(s.d[i]*100)}% 展開）`);}}
   const ask=s.jam[i]?s.want[i]:want(i),t=ask===null?s.want[i]:ask?1:0;s.want[i]=t;const moving=!s.jam[i]&&ask!==null/* null: it stays where it is */&&s.d[i]!==t;
-  if(load||s.wear?.[i]>0){const w=s.wear||(s.wear=new Array(F.length).fill(0)),over=load&&(u.mods?.[foilModule(u,f)]??1)>0?Math.max(moving?(load.move-1)/FOIL_AIR.jamS:0,s.d[i]>.02?(load.hold*s.d[i]-1)/FOIL_AIR.breakS:0):0;w[i]=over>0?w[i]+over*dt:Math.max(0,w[i]-.2*dt);
+  if(load||s.wear?.[i]>0){const w=s.wear||(s.wear=new Array(F.length).fill(0)),over=load&&foilLive(u,f)>0&&!(s.jam[i]&&foilModule(u,f)<0)?Math.max(moving?(load.move-1)/FOIL_AIR.jamS:0,s.d[i]>.02?(load.hold*s.d[i]-1)/FOIL_AIR.breakS:0):0;w[i]=over>0?w[i]+over*dt:Math.max(0,w[i]-.2*dt);
    if(w[i]>=1){w[i]=0;if(moving&&load.move>1&&!(load.hold*s.d[i]>1)){s.jam[i]=true;ev?.(`${f.n}：風圧でSフォイルが固着（${Math.round(s.d[i]*100)}% 展開）`);}else{const m=foilModule(u,f);const had=m>=0?u.mods?.[m]??1:0;s.jam[i]=true;if(m>=0){if(!u.mods)u.mods=u.p.modules.map(()=>1);u.mods[m]=had>FOIL_AIR.torn+.01?FOIL_AIR.torn:0;}ev?.(had>FOIL_AIR.torn+.01?`${f.n}：風圧でSフォイルが破損・固着`:`${f.n}：風圧でSフォイルを失った`);}continue;}}
   if(!moving)continue;const step=dt/Math.max(.1,f.T||WING.actT)*(load?clamp(1.15-load.move*load.move,0,1):1)/* the nearer the drive is to its strength, the slower */;s.d[i]=t>s.d[i]?Math.min(t,s.d[i]+step):Math.max(t,s.d[i]-step);}
 }
 const FOIL_MODULE=new WeakMap();
+// Whether a saved profile's row can be reckoned with.
+const foilAirSound=a=>!!a&&typeof a==='object'&&[a.m,a.h,a.k].every(v=>Number.isFinite(v)&&v>=0&&v<=1e12)&&a.m>0&&a.h>0&&a.k<=100&&Array.isArray(a.z)&&a.z.length===2&&a.z.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e6);
+// What is left of the wing: 1 whole … 0 gone.
+function foilLive(u,f){const m=u.mods?foilModule(u,f):-1;return m>=0?clamp(u.mods[m]??1,0,1):1;}
 function foilModule(u,f){const mods=u.p?.modules||[];if(!FOIL_MODULE.has(f))FOIL_MODULE.set(f,mods.findIndex(m=>m.part===f.id));return FOIL_MODULE.get(f);}
 // The load on one of them as a share of what it stands: move, while its drive turns it; hold, while it is open. Each hinge is a little stronger or weaker than drawn, the same one each time.
 function foilLoad(u,i,q){const a=u.p.foils[i].air;let h=2166136261;for(const c of String(u.id)+':'+i)h=Math.imul(h^c.charCodeAt(0),16777619);h^=h>>>13;const k=1+FOIL_AIR.vary*(((h>>>0)%2001)/1000-1);return {move:q/(a.m*k),hold:q/(a.h*k)};}
-// The speeds (m/s) in the air it is in up to which its S-foils can be moved and kept open: of the weakest that still works, with a margin. null: none that the air can harm, or no air.
+// The speeds (m/s) in the air it is in, with a margin: move, up to which those that still work can be moved (null: none does); hold, up to which they can be kept open; now, up to which they stand as they are (Infinity: all closed). null: none that the air can harm, or no air.
 function foilSafeSpeed(u){
- const a=u?.inAir?.share,F=u?.p?.foils;if(!(a>0)||!F?.length)return null;let m=Infinity,h=Infinity;for(let i=0;i<F.length;i++)if(F[i].air&&!u.fo?.jam?.[i]){m=Math.min(m,F[i].air.m);h=Math.min(h,F[i].air.h);}if(!(m<Infinity))return null;
- const v=q=>FOIL_AIR.safe*Math.sqrt(2*q/(AIR.rho0*1e3*a));return {move:v(m),hold:v(h)};
+ const a=u?.inAir?.share,F=u?.p?.foils;if(!(a>0)||!F?.length)return null;let m=Infinity,h=Infinity,n=Infinity;
+ for(let i=0;i<F.length;i++){const f=F[i].air;if(!f||!(foilLive(u,F[i])>0))continue;const jam=!!u.fo?.jam?.[i],d=u.fo?.d?.[i]??0,at=d>.02?f.h/d:Infinity;n=Math.min(n,at);if(jam)h=Math.min(h,at);else{m=Math.min(m,f.m);h=Math.min(h,f.h);}}
+ if(!(Math.min(m,h)<Infinity))return null;const k=2/(AIR.rho0*1e3*a),v=q=>FOIL_AIR.safe*Math.sqrt(q*k);return {move:m<Infinity?v(m):null,hold:v(h),now:v(n)};
 }
 // How unevenly its S-foils lift: the moment about its length for a pull of 1 radian and 1 N/m² (m³). 0 while both sides stand alike.
 function foilSkew(u){
- const F=u?.p?.foils,W=u?.p?.wingAir?.w;if(!F?.length||!W?.length||!u.fo?.d)return 0;let n=0;for(const r of W){const f=r.fo>=0?F[r.fo]:null;if(!f?.air||!r.s)continue;const d=clamp(u.fo.d[r.fo]??1,0,1),m=foilModule(u,f),live=m>=0?clamp(u.mods?.[m]??1,0,1):1;n+=live*(r.s[1]+(r.o[1]-r.s[1])*d)*(f.air.z[1]+(f.air.z[0]-f.air.z[1])*d);}return n;
+ const F=u?.p?.foils,W=u?.p?.wingAir?.w;if(!F?.length||!W?.length||!u.fo?.d)return 0;let n=0;for(const r of W){const f=r.fo>=0?F[r.fo]:null;if(!f?.air||!r.s)continue;const d=clamp(u.fo.d[r.fo]??1,0,1);n+=foilLive(u,f)*(r.s[1]+(r.o[1]-r.s[1])*d)*(f.air.z[1]+(f.air.z[0]-f.air.z[1])*d);}return n;
 }
 // The roll (rad/s²) that the uneven lift gives while its wings bear what they do now (u.borne): the angle of the wings it takes for that, over a hull whose mass lies within a quarter of its width.
 function foilRoll(u,v){
  const k=u?.borne?.wing,q=k>0&&u.fo?.jam?.some(Boolean)?airPressure(u,v):0,M=q>0?wingTable(u):null,m=q>0?hullMassKg(u):0;if(!(m>0)||!(M?.[1]>0))return 0;const n=foilSkew(u);if(!(Math.abs(n)>1e-6))return 0;
  const a=Math.min(WING_AIR.alpha,k*airGravity(u)*m/(q*M[1])),r=Math.max(1,(u.p.width||u.p.len||8)/4);return -q*a*n/(m*r*r);
 }
-// The S-foils of a ship or craft that a battle's own calculation flies in the air (fleetTick): closed as it flies; opened for a fight or to shed heat, once it is slow enough. Out of the air they open again, as they always stood there. -> the speed it keeps to for their sake, or null.
+// The S-foils of a ship or craft that a battle's own calculation flies in the air (fleetTick): closed as it flies; opened for a fight (near) or to shed heat, once it is slow enough. Out of the air they open again, as they always stood there. -> the speed it keeps to for their sake, or null.
 function foilFly(u,dt,near,ev){
  const F=u.p?.foils;if(!F?.some(f=>f.air))return null;if(!u.inAir){if(!u.fo?.flown)return null;foilStep(u,dt,()=>1,ev);if(u.fo.d.every(d=>d>=1)&&!u.fo.jam.some(Boolean))delete u.fo;return null;}
- if(!u.fo){foilInit(u);const d=u.inAir.share<.02?1:0/* just come in from space, where they stand open */;F.forEach((f,i)=>{if(f.air)u.fo.d[i]=u.fo.want[i]=d;});}u.fo.flown=true;
- const v=len(u.velocity||[0,0,0]),S=foilSafeSpeed(u),ask=!!S&&!u.out&&(near||(u.ht?.peak||0)>.3);
- foilStep(u,dt,i=>F[i].land||!F[i].air?1:!S||v>S.move?null:ask,ev,airPressure(u,v));if(!S)return null;
- const out=F.map((f,i)=>!f.air||u.fo.jam[i]?null:u.fo.d[i]).filter(d=>d!=null),open=out.some(d=>d>.02);return !ask&&!open?null:ask&&out.every(d=>d>=1)?Math.min(S.hold,S.move*1.1):S.move*.97;
+ if(!u.fo){foilInit(u);const d=u.inAir.share<.02?1:0/* just come in from space, where they stand open */;F.forEach((f,i)=>{if(f.air)u.fo.d[i]=u.fo.want[i]=d;});}const s=u.fo,v=len(u.velocity||[0,0,0]),S=foilSafeSpeed(u);s.flown=true;
+ // Closed they reject about a third of the heat: one that the governor holds at its floor while it is slow opens them to win its speed back.
+ if(s.heat>0)s.heat=Math.max(0,s.heat-dt);else{s.hot=S?.move&&v<.9*S.move&&(u.heatGov?.engine??1)<=FOIL_AIR.held?(s.hot||0)+dt:0;if(s.hot>=FOIL_AIR.heldS){s.hot=0;s.heat=FOIL_AIR.heatS;}}
+ const ask=!!S?.move&&!u.out&&(near||s.heat>0);foilStep(u,dt,i=>F[i].land||!F[i].air?1:!S?.move||v>S.move?null:ask,ev,airPressure(u,v));if(!S)return null;
+ let all=true,some=false;F.forEach((f,i)=>{if(!f.air||s.jam[i]||!(foilLive(u,f)>0))return;if(s.d[i]<1)all=false;if(s.d[i]>.02)some=true;});
+ const cap=S.move==null||!ask&&!some?S.now*.97:ask&&all?Math.min(S.hold,S.move*1.1):Math.min(S.move*.97,S.now);return cap<Infinity?cap:null;
 }
-// The roll rate (rad/s) by which an uneven pair of wings gets away from its thrusters until they have taken it up (FOIL_AIR.trimS).
-function foilUpset(u,dt,v){if(!u?.fo)return 0;const a=foilRoll(u,v),t=u.fo.trim||0;if(!a&&!t)return 0;const n=t+(a-t)*Math.min(1,dt/FOIL_AIR.trimS);if(Math.abs(n)<1e-6&&!a)delete u.fo.trim;else u.fo.trim=n;return a-n;}
+// Whether one that a battle flies is in a fight for which it opens them: near what it is ordered to attack, or firing at what comes by as it guards, follows or holds its place.
+function foilFight(u,target,at,dt){
+ const s=u.fo,o=u.order?.type;if(o==='attack')return !!target&&!target.dead&&len(sub(target.pos,at))<(s?.want?.some((w,i)=>w&&u.p.foils[i].air)?FOIL_AIR.part:FOIL_AIR.near);
+ if(!s||o==='move'||o==='dock')return false;s.fired=u.engaging?FOIL_AIR.after:Math.max(0,(s.fired||0)-dt);return s.fired>0;
+}
+// The roll rate (rad/s) by which an uneven pair of wings gets away from its thrusters until they have taken it up (FOIL_AIR.trimS): the mean over the step.
+function foilUpset(u,dt,v){
+ if(!u?.fo||!(dt>0))return 0;const a=foilRoll(u,v),t=u.fo.trim||0;if(!a&&!t)return 0;const T=FOIL_AIR.trimS,e=Math.exp(-dt/T),n=a+(t-a)*e;if(Math.abs(n)<1e-6&&!a)delete u.fo.trim;else u.fo.trim=n;return (a-t)*T*(1-e)/dt*FOIL_AIR.rollS;
+}
 function foilState(u){const s=u?.fo,F=u?.p?.foils;if(!s||!F?.length)return null;return F.map((f,i)=>({name:f.n,d:s.d[i],jam:s.jam[i],want:s.want[i]}));}
 
 

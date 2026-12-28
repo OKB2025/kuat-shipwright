@@ -10101,8 +10101,9 @@ function trialFoilProgress(){
 }
 // 2026-12-28 In the air the wind can jam or break them (Core FOIL_AIR): how fast they may be moved, or kept open, here. level: 0 safe, 1 near it, 2 over it.
 function trialFoilLimit(){
- const u=trialFoilShip(),q=u&&trial.air0>0&&!trial.ground&&typeof C.foilSafeSpeed==='function'?C.foilSafeSpeed(u):null;if(!q)return null;const v=tv.len(trial.V),F=u.p.foils,d=u.fo?.d||[],open=F.some((f,i)=>f.air&&d[i]>.02),still=F.every((f,i)=>!f.air||d[i]===(u.fo?.want?.[i]??0)||u.fo?.jam?.[i]),top=open&&still?q.hold:q.move,kmh=x=>Math.floor(x*3.6/10)*10;
- return {level:v>top?2:v>top*.93?1:0,open,moving:!still,text:open&&still?`開いたままは時速${kmh(q.hold)} km、開閉は時速${kmh(q.move)} kmまで`:`開閉は時速${kmh(q.move)} kmまで`};
+ const u=trialFoilShip(),q=u&&trial.air0>0&&!trial.ground&&typeof C.foilSafeSpeed==='function'?C.foilSafeSpeed(u):null;if(!q)return null;const v=tv.len(trial.V),F=u.p.foils,d=u.fo?.d||[],open=q.now<Infinity,still=F.every((f,i)=>!f.air||d[i]===(u.fo?.want?.[i]??0)||u.fo?.jam?.[i]),kmh=x=>Math.floor(x*3.6/10)*10;
+ if(q.move==null&&!open)return null;const top=still&&open?q.now:Math.min(q.move??Infinity,q.now),far=v>top?2:v>top*.93?1:0;
+ return {level:still&&!open?Math.min(1,far)/* closed and at rest: nothing is at risk yet */:far,open,moving:!still,text:q.move==null?`開いたままは時速${kmh(q.now)} kmまで`:open&&still?`開いたままは時速${kmh(q.now)} km、開閉は時速${kmh(q.move)} kmまで`:`開閉は時速${kmh(q.move)} kmまで`};
 }
 function trialFoilButtonHTML(kind='hud'){
  if(!trialHasFoils())return '';const open=trialFoilTarget(),action=open?'Sフォイルを収納':'Sフォイルを展開',attr=kind==='shot'?'data-shot="foil"':'data-trial-cmd="foil"';

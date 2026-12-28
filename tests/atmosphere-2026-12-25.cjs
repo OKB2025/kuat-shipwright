@@ -20,7 +20,7 @@ test('the resistance of the air is its density × the speed ÷ the way of 320 m 
 });
 test('at full thrust near the ground: a big ship and a fighter alike come to about 1,000 km/h, higher up to more, and that is where their motion ends',()=>{
  // User 2026-11-28: Imperial and Venator 975, X-wing 1,050 km/h; one law for all of them gives these. 2026-12-26 changed with the law (the user's words above): was Imperial 840-890, Venator 1,120-1,180, X-wing 1,000-1,090.
- const top=(k,h)=>C.propulsionTerminalSpeed(unit(k,h))*3.6;within(top('imperial',0),1000,1040,'Imperial');within(top('venator',0),1025,1070,'Venator');within(top('x_wing_remodel',0),1015,1065,'X-wing');
+ const top=(k,h)=>C.propulsionTerminalSpeed(unit(k,h))*3.6;within(top('imperial',0),1000,1040,'Imperial');within(top('venator',0),1025,1070,'Venator');within(top('x_wing_remodel',0),1065,1105,'X-wing');/* 2026-12-28 (expectation changed; docs/foils-in-air-2026-12-28.md): with its S-foils closed, was 1,015-1,065 for any pose. What its heat leaves of its thrust so gives the user's 1,050 */
  for(const k of ['imperial','venator','munificent','x_wing_remodel']){let last=0;for(const h of [0,1e3,5e3,1e4,2e4,4e4]){const v=top(k,h);assert.ok(v>last,`${k} at ${h} m`);last=v;}assert.ok(top(k,2e5)>last,k+' in space');}
  for(const [k,h] of [['imperial',0],['x_wing_remodel',0],['venator',1e4]]){const u=unit(k,h),a=150;let v=[0,0,0];for(let i=0;i<6000;i++)v=C.integratePropulsionMotion(u,v,[a,0,0],.05,{forward:[1,0,0]}).velocity;const t=C.propulsionTerminalSpeed(u,a);within(v[0]/t,.97,1.01,k);}
  // One that comes in fast is slowed down without being thrown back.
