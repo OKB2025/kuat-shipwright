@@ -3117,7 +3117,9 @@ const EXAMPLE_DOCTRINES=Object.freeze(Object.fromEntries(Object.entries({
  // the same ships in the Republic's colours (docs/republic-colors-2026-12-27.md)
  imperator:'lineDestroyer hunter wing line',tector_republic:'heavyDestroyer hunter wing line',victory_republic:'lightDestroyer line',secutor_republic:'heavyDestroyer hunter carrier',arquitens_republic:'lightFrigate utility',
  // the three ships of one 600 m hull (docs/vindicator-enforcer-2026-12-27.md)
- immobilizer418:'heavyFrigate interdictor',vindicator:'heavyFrigate utility',enforcer:'heavyFrigate utility'
+ immobilizer418:'heavyFrigate interdictor',vindicator:'heavyFrigate utility',enforcer:'heavyFrigate utility',
+ // the interdictor on the Imperial's hull (docs/dominator-2026-12-28.md)
+ dominator:'lineDestroyer hunter interdictor'
 }).map(([k,v])=>{const [type,...roles]=v.split(' ');return [k,Object.freeze({type,roles:Object.freeze(roles)})];})));
 function cleanDoctrine(d){
  if(!d||typeof d!=='object'||Array.isArray(d))return null;const o={};
