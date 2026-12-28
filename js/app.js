@@ -13284,16 +13284,19 @@ function deathFall(d){
 }
 // Where fire comes out: the openings the design has (Core.launchMouths, four at most, the greatest first), then wounds in what was lost and beside it. {at: about the model's middle, n, r: m, a, w: how it surges}
 function fallJets(d,lost){
- const L=d.L,l=C.launchMouths(d.p).map(m=>({at:[...m.p],n:tv.norm(m.n||[0,-1,0]),r:C.clamp(Math.sqrt(Math.max(1,(m.o?.[0]||10)*(m.o?.[1]||10)))*.5,L*.008,L*.035)})).sort((a,b)=>b.r-a.r).slice(0,4),near=lost.flatMap(i=>[i-1,i,i+1]).filter(i=>i>=0&&i<5);
+ const L=d.L,l=C.launchMouths(d.p).map(m=>({at:[...m.p],n:tv.norm(m.n||[0,-1,0]),r:C.clamp(Math.sqrt(Math.max(1,(m.o?.[0]||10)*(m.o?.[1]||10)))*.5,L*.012,L*.035)})).sort((a,b)=>b.r-a.r).slice(0,4),near=lost.flatMap(i=>[i-1,i,i+1]).filter(i=>i>=0&&i<5);
  const skin=d.g?.wreck?.skin||[],b=d.a.bounds,sec=x=>{const v=(x-b[0])/Math.max(1e-6,b[3]-b[0]);let i=0;while(i<4&&v>=(d.p?.sectionCuts||[.2,.4,.6,.8])[i])i++;return i;};
- for(let k=0;k<13;k++){const own=k<3?skin.filter(m=>lost.includes(sec(m[0]))):k<5?skin.filter(m=>near.includes(sec(m[0]))):skin.filter(m=>Math.abs((m[0]-b[0])/Math.max(1e-6,b[3]-b[0])-(k-4.5)/8)<.07)/* and all along it */,m=own.length?own[Math.floor(Math.random()*own.length)]:null,p=m?tv.sub(m,d.g.center):deathPoint(d,null),n=[rnd(-.35,.35),rnd(-.35,.35),rnd(-.35,.35)];if(m)n[m[3]]=m[4];else n[1]=p[1]||.2;l.push({at:p,n:tv.norm(n),r:L*rnd(.014,.027),wound:true,from:k<3?0:rnd(.5,15)});}/* the fire spreads */
+ for(let k=0;k<18;k++){const own=k<3?skin.filter(m=>lost.includes(sec(m[0]))):k<5?skin.filter(m=>near.includes(sec(m[0]))):skin.filter(m=>Math.abs((m[0]-b[0])/Math.max(1e-6,b[3]-b[0])-((k-5)%8+.5)/8)<.07)/* and all along it */,m=own.length?own[Math.floor(Math.random()*own.length)]:null,p=m?tv.sub(m,d.g.center):deathPoint(d,null),n=[rnd(-.35,.35),rnd(-.35,.35),rnd(-.35,.35)];if(m)n[m[3]]=m[4];else n[1]=p[1]||.2;l.push({at:p,n:tv.norm(n),r:L*rnd(.015,.03),wound:true,from:k<3?0:rnd(.3,11)});}/* the fire spreads */
  return l.map(j=>({...j,n0:0,a:rnd(0,6.28),w:rnd(1.1,2.6)}));
 }
 // Fire blown out of the jets of a piece, in surges.
 function jetStep(q,dt,L,grow=1){
  if(tv.len(tv.sub(q.pos,trial.P))>Math.max(4e4,L*50))return false;const slow=C.clamp(Math.pow(L/30,.3),.6,3),air=trialAirAt(q.pos);
+ // Now and then one of them blows out: a tongue of flame a fifth of the hull long, out of a hatch above all.
+ if(q.jets&&(q.blow=(q.blow??1)-dt)<=0){q.blow=rnd(.7,1.9)/Math.max(.5,fxLoad());const on=q.jets.filter(j=>q.t>=(j.from||0)),hat=on.filter(j=>!j.wound),j=hat.length&&Math.random()<.5?hat[Math.floor(Math.random()*hat.length)]:on[Math.floor(Math.random()*on.length)];
+  if(j){const n=trialApply(q.rot,j.n),p=tv.add(q.pos,trialApply(q.rot,j.at)),v=L*rnd(.1,.17)*grow,R=j.r*(j.wound?1:1.25);for(let i=0;i<8;i++){const u=i/7;fxPuff({pos:tv.add(tv.add(p,n,j.r*u*2.4),rndDir(),j.r*.2),vel:tv.add(tv.add(q.vel,n,v*(.2+.8*u)),rndDir(),v*.07),max:slow*rnd(.5,.85),r0:R*(.75-.25*u),r1:R*(2-.7*u),heat:1.1,fire:1,cool:rnd(.45,.7),drag:air>.05?1.6:.9,rise:air>.05?1.5*air:0,k:.3+.4*air,col:[40,30,26]});}fxLight(tv.add(p,n,j.r*3),q.vel,j.r*9,.12);}}
  for(const j of q.jets||q.vents){if(q.t<(j.from||0))continue;const s=Math.max(0,.45+.4*Math.sin(q.t*j.w+j.a)+.35*Math.sin(q.t*j.w*2.7+j.a*3))*grow;if(s<.12)continue;j.n0+=dt*(j.wound?9:15)*(.4+.6*s)*fxLoad();
-  while(j.n0>=1){j.n0--;const n=trialApply(q.rot,j.n),p=tv.add(q.pos,trialApply(q.rot,j.at));fxPuff({pos:tv.add(p,rndDir(),j.r*.3),vel:tv.add(tv.add(q.vel,n,L*rnd(.05,.12)*s),rndDir(),L*.012),max:slow*rnd(.35,.7)*(air>.05?1.8:1),r0:j.r*rnd(.35,.6),r1:j.r*rnd(1.5,2.6)*(.6+.6*s),heat:1,fire:1,cool:rnd(.55,.85),drag:air>.05?1.4:.5,rise:air>.05?1.5*air:0,k:.3+.4*air,col:[40,30,26]});if((j.lit=(j.lit||0)-1)<=0){j.lit=7;fxLight(tv.add(p,n,j.r*2),q.vel,j.r*5,.07);}}}
+  while(j.n0>=1){j.n0--;const n=trialApply(q.rot,j.n),p=tv.add(q.pos,trialApply(q.rot,j.at));fxPuff({pos:tv.add(p,rndDir(),j.r*.3),vel:tv.add(tv.add(q.vel,n,L*rnd(.05,.12)*s),rndDir(),L*.012),max:slow*rnd(.4,.8)*(air>.05?1.8:1),r0:j.r*rnd(.4,.7),r1:j.r*rnd(1.5,2.5)*(.6+.6*s),heat:1,fire:1,cool:rnd(.55,.85),drag:air>.05?1.4:.5,rise:air>.05?1.5*air:0,k:.3+.4*air,col:[40,30,26]});if((j.lit=(j.lit||0)-1)<=0){j.lit=7;fxLight(tv.add(p,n,j.r*2),q.vel,j.r*5,.07);}}}
  return true;
 }
 function fallStep(q,dt,struck){

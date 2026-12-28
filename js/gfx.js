@@ -5329,7 +5329,7 @@ function* chunkSteps(geometry,B,{most=8,hold=geometry.wreck?.hold||null}={}){
  for(const name in B.lists){const g=geometry.meshes[name].geo,P=g.pos,l=B.lists[name],runs=[],out=[];let total=0;
   for(let k=0;k<n;k++){const {i,c,r}=at[k],far=r*1.55,run=l.runs[i],mine=[[],[]];for(const h of [0,1]){const from=run[h*2],to=from+run[h*2+1];for(let t=from;t<to;t+=3){if((t&16383)<3)yield;const a=l.idx[t]*3,b=l.idx[t+1]*3,d=l.idx[t+2]*3;let near=true;for(let x=0;x<3&&near;x++){const lo=Math.min(P[a+x],P[b+x],P[d+x]),hi=Math.max(P[a+x],P[b+x],P[d+x]);if(lo>c[x]+far||hi<c[x]-far)near=false;}if(!near)continue;mine[h].push(l.idx[t],l.idx[t+1],l.idx[t+2]);
       const m=[0,1,2].map(x=>(P[a+x]+P[b+x]+P[d+x])/3);if(Math.hypot(m[0]-c[0],m[1]-c[1],m[2]-c[2])<r*.8){area[k]++;if(pts[k].length<16)pts[k].push(m);for(let x=0;x<3;x++){box[k][x]=Math.min(box[k][x],m[x]);box[k][x+3]=Math.max(box[k][x+3],m[x]);}}}}
-   runs.push([total,mine[0].length,total+mine[0].length,mine[1].length]);total+=mine[0].length+mine[1].length;out.push(mine[0],mine[1]);}
+   runs.push([total,mine[0].length,total+mine[0].length,mine[1].length]);total+=mine[0].length+mine[1].length;out.push(mine[0],mine[1]);yield;}
   if(!total)continue;const idx=new Uint32Array(total);let o=0;for(const m of out){idx.set(m,o);o+=m.length;}lists[name]={idx,runs};yield;}
  const pieces=at.map(({i,c,r},k)=>area[k]?{of:i,mid:c,r,area:area[k],pts:pts[k],len:2*r,box:[0,1,2].map(x=>Math.max(c[x]-r*1.5,B.pieces[i].box[x])).concat([0,1,2].map(x=>Math.min(c[x]+r*1.5,B.pieces[i].box[x+3]))),e:[0,1,2].map(x=>Math.max(r*.12,Math.min(r,(box[k][x+3]-box[k][x])/2)))}:null);
  return {O,amp:B.amp,glow:B.glow,lists,pieces,seedsOf:at.map(q=>B.seedsOf[q.i]),keep:at.map(q=>[...[0,1,2].map(x=>(q.c[x]-O[x])*O[3]),1/(q.r*O[3])])};
