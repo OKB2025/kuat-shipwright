@@ -36274,10 +36274,10 @@ function planArmy(w, side) {
 }
 // The ground a landing would be fought on, before anybody has landed: {map, lz, forts: [{pos, key}]} (the page draws the plan on it); the same as the battle's (orderLanding's seed).
 function planField(w, site = 'fort') {
- const Z = w?.siege;if (!Z) return null;const L = Z.landing;if (L && !!L.gen === (site === 'generator')) return {map: L.b.map, lz: L.b.sides[L.att].lz, forts: L.b.units.filter(u => u.kind === 'fort' && u.n > 0).map(u => ({pos: [...u.pos], key: u.key || 'fort'}))};
+ const Z = w?.siege;if (!Z) return null;const L = Z.landing;if (L && !!L.gen === (site === 'generator')) return {map: L.b.map, goal: L.b.goal || null, lz: L.b.sides[L.att].lz, forts: L.b.units.filter(u => u.kind === 'fort' && u.n > 0).map(u => ({pos: [...u.pos], key: u.key || 'fort'}))};
  const gen = site === 'generator';if (gen && !genOpen(w)) return null;const s = w.sector.systems[Z.sys], seed = ((w.seed || 1) * 131 + Z.sys * 17 + (gen ? 7 : 0)) >>> 0, ground = R.groundHooks.land?.(w, Z.sys, seed) || null, men = [{kind: 'inf', name: '', troops: 1}];
  const b = gen ? genBattle(w, seed, ground, {forces: men}) : createBattle({seed, planet: {kind: ground?.kind ?? s.planet?.kind ?? 2, name: s.name}, ...(ground?.land ? {land: ground.land} : {}), sides: w.sides.map(sd => ({faction: sd.faction, name: sd.name, ai: true, ...(sd.id === Z.attacker ? {role: 'attack', forces: men} : {role: 'defend', forces: Z.force, air: {sorties: 0}})}))});
- return {map: b.map, lz: b.sides[Z.attacker].lz, forts: b.units.filter(u => u.kind === 'fort' && u.n > 0).map(u => ({pos: [...u.pos], key: u.key || 'fort'}))};
+ return {map: b.map, goal: b.goal || null, lz: b.sides[Z.attacker].lz, forts: b.units.filter(u => u.kind === 'fort' && u.n > 0).map(u => ({pos: [...u.pos], key: u.key || 'fort'}))};
 }
 // A plan to begin with, from the fleet and the troops there are: into the system, the enemy's ships, the shield, its generator, then the fortress, one objective after another, the last battalion of four or more kept back.
 function planDraft(w, side = 0) {
