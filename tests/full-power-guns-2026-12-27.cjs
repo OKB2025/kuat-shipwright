@@ -58,3 +58,10 @@ test('a design without surface settings pours out its plant in battle as one wit
  const none=C.newShip({L:300,W:120,H:80},'No plant');none.parts=[];none.fits=[{id:3,k:'triple40',p:[100,80,0],a:2,ped:0,base:0,low:0,float:false,gunRole:'main'}];none.nextId=4;const N=C.computeStats(none);assert.equal(C.gunSustained(none,N).tt,0);assert.equal(C.gunBurst(none,N),null);
  const ion=ship(2,{kind:'ion'}),I=C.computeStats(ion);near(C.gunSustained(ion,I).tt,C.gunSustained(s,S).tt,.1,'ion cannons alone are outlets too');
 });
+test('a ship that pours its plant into the guns still fills its point defence\'s volley every step, before them (2026-12-28)',()=>{
+ const p=JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(root,'data/examples/victory/prepared.json.gz')))).profile,u=C.fleetUnit('me','v',p,0),t=C.fleetUnit('t','v',plain(p),1);u.pos=[0,0,0];t.pos=[0,600,5000];
+ const pd=p.surface.mounts.filter(m=>m.dualPurpose),b=C.fleetBattle([u,t],true);b.seed=7;assert.ok(pd.length>0);let least=1,fired=0;
+ for(let i=0;i<60;i++){u.order={...u.order,type:'hold',fire:true,launch:false};t.order={...t.order,type:'hold',fire:false,launch:false};if(i>=20)for(const m of pd)u.surfaceBanks[m.id]=0;C.fleetTick(b,.25);t.shield=t.shieldMax;t.dead=t.out=false;t.mods=t.mods.map(()=>1);
+  if(i>=20){fired+=u.surfaceLastFire?.spent||0;for(const m of pd)least=Math.min(least,u.surfaceBanks[m.id]/m.capacity);}}
+ assert.ok(fired/10>300,'the guns fire: '+fired/10);assert.ok(least>.99,'a volley emptied is there again a step later: '+least);
+});

@@ -6206,6 +6206,8 @@ function surfacePowerStep(u,s,t,raw,dt,chargingW,volley=1,manual=false,bankUp=fa
  // 2026-12-25 (user 2026-11-28「射撃管制で射撃を行うときは管制してる砲が最優先で配分される」; the guns the player lays are those of the weapon chosen): the flown
  // ship's chosen guns (u._gunsFirst, the mounts' ids) and its point defence are charged first, a turbolaser or an ion cannon by no more than its rated power, then every gun shares what is left.
  if(manual&&u._gunsFirst?.size)distribute(mounts.map((m,i)=>pdMount(u,m)?Infinity:u._gunsFirst.has(m.id)?Math.max(0,m.power)*state[i].operable*Math.max(0,dt)/TT:0));
+ // 2026-12-28 a ship in a fight keeps its point defence's volley full before the guns take all that is left: they share by the volley, and one of 1 MT beside those of the turbolasers got next to nothing.
+ else if(firing&&!craftUnit(t))distribute(mounts.map((m,i)=>m.heat&&pdMount(u,m)?Math.max(0,state[i].effectiveCapacity-(banks[m.id]||0))*kOf(i):0));
  distribute();
  // 2026-12-19 #156 the main-gun feed: the charging zones' store tops the main guns up, on top of what the plant gave them, into the room they have (a bearing fed gun
  // fires it all). 2026-12-27: by what the store gives (mainStoreFeedW: empty in MAIN_FEED.burstS), shared by the guns' rated power, not by each gun's own rated input. The same factor in and the
@@ -13454,7 +13456,7 @@ function shipCombatPowerDemand(u,want={},dt=0){
  if(p.surface?.mounts&&step>0){
   surfaceCapacitorSync(u);
   const mounts=p.surface.mounts,banks=surfaceBanks(u),factor=weaponInputFactor(p),shared={},states=mounts.map(m=>surfaceMountState(u,m,shared)),target=want.weaponTarget,query=target?surfaceFireQuery(u,target):null,distance=target?len(sub(target.pos,u.pos)):0,weights=mounts.map((m,i)=>positive(m.power)*states[i].operable*states[i].capacitorK),total=weights.reduce((a,b)=>a+b,0),byModule=new Map();
-  let actualFireW=0,ratedAsk=0;const fedRows=[],first=u.manual&&u._gunsFirst?.size?u._gunsFirst:null,ratedW=[new Map(),new Map()]/* 2026-12-25 what the flown ship's guns ask for within their rated power, by load: its point defence and chosen guns, then the others */;
+  let actualFireW=0,ratedAsk=0,pdAsk=0;const pdW=new Map()/* 2026-12-28 what the point defence asks for, by load */,fedRows=[],first=u.manual&&u._gunsFirst?.size?u._gunsFirst:null,ratedW=[new Map(),new Map()]/* 2026-12-25 what the flown ship's guns ask for within their rated power, by load: its point defence and chosen guns, then the others */;
   for(let i=0;i<mounts.length;i++){
    const m=mounts[i],state=states[i],maxW=weights[i],roomTT=Math.max(0,state.effectiveCapacity-(banks[m.id]||0)),kIn=m.inputK>0?m.inputK:factor/* physics re-review 2026-11-25: a mount asks for its own input */,room=roomTT>weaponEnergyEpsilon(state.effectiveCapacity)?roomTT*TT*kIn/step:0;
    const firing=fireW>0?(target?(m.open?pdMount(u,m)?0:openShare(u,target,m,fleetFireDistance(u,target,distance),query)*positive(m.gun+m.ion):mountFireGate(u,target,m,distance)/* stage 2: its switch, and by eye only within sight */*(pdMount(u,m)?0:1)/* Q-3 */*positive(m.gun+m.ion)*surfaceMountArc(u,target,m,distance,query))*state.operable*Math.max(0,want.weaponVolley??1)*TT*kIn:total>0?fireW*maxW/total:0):0;
@@ -13467,6 +13469,7 @@ function shipCombatPowerDemand(u,want={},dt=0){
    const mi=m.module,mod=p.modules?.[mi],id='weapons:'+mi,previous=byModule.get(id);
    if(!fed)ratedAsk+=Math.min(requestedInputW,maxW);
    if(first){const q=ratedW[pdMount(u,m)||first.has(m.id)?0:1];q.set(id,(q.get(id)||0)+Math.min(requestedInputW,maxW));}
+   if(!u.manual&&m.heat&&pdMount(u,m)){pdAsk+=requestedInputW;pdW.set(id,(pdW.get(id)||0)+requestedInputW);}
    if(previous)previous.requestedInputW+=requestedInputW;
    else byModule.set(id,{id,port:mod?.port||(mod?.part!=null?'p'+mod.part:undefined),domain:mod?.domain||'main',requestedInputW});
   }
@@ -13487,8 +13490,10 @@ function shipCombatPowerDemand(u,want={},dt=0){
   // guns are served first, up to their rated power, then the other guns up to theirs, and what is left goes to all of them by what they still ask for (the tiers of a computed ship, above).
   // The allocator does it (upToW, weaponBudgetW), since it alone knows what the sources, the feeds and a shield being refilled leave: each gun is granted its own share, and surfacePowerStep moves none of it to another.
   if(first)for(const l of weaponLoads){const lead=ratedW[0].get(l.id)||0;l.upToW=[lead,lead+(ratedW[1].get(l.id)||0)];}
-  if(first)want={...want,weaponBudgetW:weapons};const scale=totalRequest>0?Math.min(1,weapons/totalRequest):0;
-  if(!first)for(const load of weaponLoads)load.requestedInputW*=scale;
+  if(first)want={...want,weaponBudgetW:weapons};const scale=totalRequest>0?Math.min(1,weapons/totalRequest):0,
+   // 2026-12-28 The point defence's volleys come before the guns that take all that is left: scaled with their volleys, a volley of 1 MT took seconds to charge, and missiles came through while the ship fired.
+   lead=pdAsk>0&&pdAsk<weapons&&scale<1,restK=lead?(weapons-pdAsk)/Math.max(1e-30,totalRequest-pdAsk):scale;
+  if(!first)for(const load of weaponLoads){const pd=lead?pdW.get(load.id)||0:0;load.requestedInputW=pd+(load.requestedInputW-pd)*restK;}
   weapons=totalRequest*scale;fireW=Math.min(fireW,actualFireW);
  }else if(Number.isFinite(u.energy)&&Number.isFinite(p.wCap)&&step>0){
   const rows=(p.modules||[]).map((m,i)=>({m,i})).filter(x=>x.m.k==='weapon'),physical=rows.length?rows.reduce((n,{m,i})=>n+Math.max(0,m.share||0)*Math.max(0,u.mods?.[i]??1),0):1,capacity=Math.max(0,p.wCap*physical)+Math.max(0,want.weaponBankTT||0)+(u._tapGuns?.size&&p.gunTap===1?Math.max(0,g.P||0)*Math.max(step,TAP.boltGapS)/TT:0)/* 2026-12-27 a flown ship's guns that fire past their rated pace */,roomTT=Math.max(0,capacity-u.energy),room=roomTT>weaponEnergyEpsilon(capacity)?roomTT*TT*weaponInputFactor(p)/step:0;
