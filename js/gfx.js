@@ -2324,6 +2324,44 @@ vec3 c=vC.rgb*(0.62+0.38*clamp(0.5+0.7*vQ.y+(n-0.5),0.0,1.0));float q=a*vF.y*0.7
 
 // 2026-12-25 What a great blast sends out, each one a flat square: a flash (kind 0, turned to the eye), a thin shell of light seen edge on (1, the outline of a sphere), a ring in a plane of its own (2, aAx: the way it faces).
 // aAt: the corner (±1), its radius; aCol: its colour and strength; aWay: kind, the ring's width as a share of its radius, its chance.
+// 2026-12-28 (user「爆発四散はもっと発生する破片を増やしていい そしてもっと勢いよく飛ばして」) The small stuff of a burst hull. Each is a bent sliver of four faces that starts at a point of the design's skin (aO, from its middle), flies off from
+// the burst (aD: its own turn from that way, and the axis it spins about) and burns up. aK: its size as a share of the hull's length, its speed as a share of the burst's, s it lasts, and 1 for a spark (drawn out along its way), else 0.
+const SCRAP = Object.freeze({n: 900});
+let SCRAP_ALL = null;
+function scrapMesh(geometry) {
+  const S = geometry.wreck?.skin; if (!S?.length) return null; const {F: A, on} = SCRAP_ALL || (SCRAP_ALL = scrapShapes(SCRAP.n)), F = A.slice(), c = geometry.center;
+  for (let i = 0, o = 6; i < on.length; i++) { const s = S[Math.floor(on[i] * S.length)], x = s[0] - c[0], y = s[1] - c[1], z = s[2] - c[2]; for (let k = 0; k < 12; k++, o += 16) { F[o] = x; F[o + 1] = y; F[o + 2] = z; } }
+  return F;
+}
+// The slivers themselves, the same for every design: only where each starts differs (on: which share of the way along the list of its skin).
+function scrapShapes(n) {
+  const R = rng(9173), F = new Float32Array(n * 12 * 16), on = new Float32Array(n); let o = 0;
+  const dir = () => { const z = R() * 2 - 1, a = R() * 6.2831853, r = Math.sqrt(1 - z * z); return [r * Math.cos(a), r * Math.sin(a), z]; };
+  for (let i = 0; i < n; i++) {
+    on[i] = R(); const d = dir(), spark = i % 4 === 3, u = R(), size = spark ? .0016 + .0022 * R() : .0034 + .0186 * Math.pow(u, 2.6), fast = spark ? .5 + 1.9 * R() : (.35 + .95 * R()) * (1.35 - .8 * u), life = spark ? 1 + 2 * R() : 3 + 6 * R();
+    // Three corners of a ragged plate and a fourth that bends it; a splinter in three is long and thin.
+    const long = !spark && R() < .33, turn = R() * 6.28, q = [0, 1, 2].map(k => { const a = turn + k * 2.0944 + (R() - .5) * .9, r = .65 + .55 * R(); return [Math.cos(a) * r * (long ? 2.4 : 1), Math.sin(a) * r * (long ? .4 : 1), (R() - .5) * .25]; }); q.push([(R() - .5) * .5, (R() - .5) * .3, .22 + .25 * R()]);
+    for (const f of [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]]) { const [a, b, e] = f.map(k => q[k]), x = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], y = [e[0] - a[0], e[1] - a[1], e[2] - a[2]], N = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], l = Math.hypot(...N) || 1;
+      for (const v of [a, b, e]) { for (let k = 0; k < 3; k++) { F[o + k] = v[k]; F[o + 3 + k] = N[k] / l; F[o + 9 + k] = d[k]; } F[o + 12] = size; F[o + 13] = fast; F[o + 14] = life; F[o + 15] = spark ? 1 : 0; o += 16; } }
+  }
+  return {F, on};
+}
+const VS_SCRAP = `attribute vec3 aP;attribute vec3 aN;attribute vec3 aO;attribute vec3 aD;attribute vec4 aK;uniform mat4 uVP;uniform vec3 uEye;uniform float uPix;uniform vec3 uAt;uniform mat3 uRot;uniform vec3 uFrom;uniform vec4 uGo;uniform vec3 uPull;varying vec3 vW;varying vec3 vN;varying vec4 vK;
+vec3 spin(vec3 v,vec3 k,float a){float c=cos(a),s=sin(a);return v*c+cross(k,v)*s+k*dot(k,v)*(1.0-c);}
+void main(){float L=uGo.x,t=uGo.y,u=t/aK.z;vec3 o=uRot*aO,w=normalize(o-uFrom+aD*L*0.22),g=w*L*uGo.z*aK.y;float k=uGo.w>0.0?(1.0-exp(-uGo.w*t))/uGo.w:t;vec3 c=uAt+o+g*k+uPull*(0.5*t*t);
+ float far=length(c-uEye),r=max(L*aK.x,uPix*far*0.75),a=6.2831853*fract(aK.y*13.7+aK.x*911.0)+t*(3.0+9.0*fract(aK.z*7.3))*(aK.y>0.7?1.0:0.5);r*=1.0-smoothstep(0.6,1.0,u);vec3 p=spin(aP,aD,a),n=spin(aN,aD,a);
+ if(aK.w>0.5){vec3 s=normalize(cross(w,uEye-c)+vec3(1e-6));p=w*aP.x*(6.0+20.0*exp(-t*1.1))+s*aP.y*1.2;n=w;}
+ vW=c+p*r;vN=n;vK=vec4(u,aK.w,length(aP.xy),fract(aK.y*37.0));gl_Position=u<1.0?uVP*vec4(vW,1.0):vec4(2.0,2.0,2.0,1.0);}`;
+const FS_SCRAP = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec3 uL1;uniform vec3 uC1;uniform vec3 uSky;uniform vec3 uGnd;uniform vec4 uBlast;varying vec3 vW;varying vec3 vN;varying vec4 vK;
+void main(){float u=vK.x;if(vK.y>0.5){float h=1.0-u;gl_FragColor=vec4(mix(vec3(1.0,0.34,0.06),vec3(1.0,0.93,0.72),h*h)*(0.6+1.1*h),1.0);return;}
+ vec3 n=normalize(gl_FrontFacing?vN:-vN),base=vec3(mix(0.16,0.46,vK.w));vec3 c=base*(uC1*max(dot(n,uL1),0.0)+mix(uGnd,uSky,n.y*0.5+0.5));
+ if(uBlast.w>0.0){vec3 b=uBlast.xyz-vW;float d=dot(b,b);c+=base*vec3(1.0,0.8,0.55)*(0.2+0.8*max(dot(n,b)/sqrt(d+1.0),0.0))*uBlast.w/(d+0.06*uBlast.w);}
+ float h=clamp(exp(-u*4.0)*0.8+smoothstep(0.5,1.0,vK.z)*exp(-u*1.5)*0.7,0.0,1.0);/* white hot at first, its edges the longest */c+=mix(vec3(0.75,0.10,0.01),vec3(1.0,0.72,0.34),h)*h*1.35;gl_FragColor=vec4(min(c,vec3(1.0)),1.0);}`;
 const VS_SHOCK = `attribute vec3 aPos;attribute vec3 aAx;attribute vec3 aAt;attribute vec4 aCol;attribute vec3 aWay;uniform mat4 uVP;uniform vec3 uEye;varying vec2 vQ;varying vec4 vC;varying vec3 vK;
 void main(){vec3 e=aPos-uEye,s,t;float l=length(e),r=aAt.z,k=1.0;
  if(aWay.x>1.5){s=normalize(abs(aAx.y)<0.9?cross(aAx,vec3(0.0,1.0,0.0)):cross(aAx,vec3(1.0,0.0,0.0)));t=cross(aAx,s);}
@@ -2567,6 +2605,19 @@ class Renderer {
     gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uVP, false, m.VP); gl.uniform3fv(p.u.uEye, this.eye());
     gl.bindBuffer(gl.ARRAY_BUFFER, b.pos); for (const [k, n, o] of at) { gl.enableVertexAttribArray(p.a[k]); gl.vertexAttribPointer(p.a[k], n, gl.FLOAT, false, 64, o); }
     gl.drawArrays(gl.TRIANGLES, 0, b.count); for (const [k] of at) gl.disableVertexAttribArray(p.a[k]);
+  }
+  // 2026-12-28 What a burst hull throws out besides its fragments: plates, splinters and sparks by the hundred (scrapMesh), all of one ship in one draw. Their buffer is the design's and stays; the shader moves them.
+  // list: [{data: scrapMesh's, n: how many of them, p: where the hull's middle was, R: how it stood, from: the burst, from p, L: its length, t: s since, v: how fast (lengths a second), drag: of the air, pull: m/s²}].
+  setScrap(list) { this.scrap = list; }
+  drawScrap(m, blast) {
+    const l = this.scrap; if (!l?.length) return; const gl = this.gl, at = [['aP', 3, 0], ['aN', 3, 12], ['aO', 3, 24], ['aD', 3, 36], ['aK', 4, 48]], lk = this.look || LOOKS.flat;
+    if (this.pscrap === undefined) { try { this.pscrap = compile(gl, VS_SCRAP, FS_SCRAP); } catch (e) { console.error(e); this.pscrap = null; } } const p = this.pscrap; if (!p) return; const kept = this.scrapBufs || (this.scrapBufs = new Map());
+    gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uVP, false, m.VP); gl.uniform3fv(p.u.uEye, this.eye()); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform3fv(p.u.uL1, lk.L1); gl.uniform3fv(p.u.uC1, lk.C1); gl.uniform3fv(p.u.uSky, lk.sky); gl.uniform3fv(p.u.uGnd, lk.gnd); gl.uniform4fv(p.u.uBlast, blast ? [...blast.p, blast.r * blast.r] : [0, 0, 0, 0]);
+    for (const [k] of at) gl.enableVertexAttribArray(p.a[k]);
+    for (const q of l) { let b = kept.get(q.data); if (!b) { if (kept.size >= 16) { const [k, v] = kept.entries().next().value; gl.deleteBuffer(v); kept.delete(k); } b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, q.data, gl.STATIC_DRAW); kept.set(q.data, b); } gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      for (const [k, n, o] of at) gl.vertexAttribPointer(p.a[k], n, gl.FLOAT, false, 64, o);
+      gl.uniform3fv(p.u.uAt, q.p); gl.uniformMatrix3fv(p.u.uRot, false, q.R); gl.uniform3fv(p.u.uFrom, q.from); gl.uniform4fv(p.u.uGo, [q.L, q.t, q.v, q.drag || 0]); gl.uniform3fv(p.u.uPull, q.pull || [0, 0, 0]); gl.drawArrays(gl.TRIANGLES, 0, Math.min(q.data.length / 16, Math.round(q.n) * 12)); }
+    for (const [k] of at) gl.disableVertexAttribArray(p.a[k]);
   }
   // The hull program with the tears of a wreck in it, made when the first ship breaks (or before: warmWreck). null where it cannot be: the pieces are then drawn with the plain one, their tears not cut.
   wreckProgram() {
@@ -5347,16 +5398,19 @@ function* breakSteps(geometry,{seeds,more=[],whole=[],out=[],count=0},{amp=.034,
 }
 // 2026-12-28 (user「その後火球に巻かれて複数の破片のみ残り蒸発」) The fragments that a design's fireball leaves: ragged chunks of its pieces (B: breakSteps's plan), each only what lies about one place of a piece, with index lists of its own, so that a
 // fragment costs what is seen of it and not the hull it came from. The heavily plated pieces give the most and the greatest. The same for a design every time. → a plan as breakSteps's, with keep: [x, y, z, 1/r] for each.
-function* chunkSteps(geometry,B,{most=16,hold=geometry.wreck?.hold||null}={}){
+function* chunkSteps(geometry,B,{most=(geometry.length||0)<60?16:48/* 2026-12-28 user「破片を増やしていい」: 16 before */,hold=geometry.wreck?.hold||null}={}){
  const L=geometry.length||Math.max(...[0,1,2].map(i=>geometry.bounds[i+3]-geometry.bounds[i])),R=rng(4711),O=B.O,at=[],w=B.pieces.map((q,i)=>q&&q.len>L*.1?q.area*(.5+(hold?.[i]??.5)):0),sum=w.reduce((a,b)=>a+b,0);if(!(sum>0))return null;
- for(let k=0;k<most*12&&at.length<most;k++){let x=R()*sum,i=0;while(i<w.length-1&&(x-=w[i])>0)i++;const q=B.pieces[i];if(!q?.pts?.length)continue;const c=q.pts[Math.floor(R()*q.pts.length)],r=Math.min(L*(.028+.05*R()*(.6+.8*(hold?.[i]??.5))),q.len*.6);if(at.some(p=>Math.hypot(...[0,1,2].map(a=>p.c[a]-c[a]))<(p.r+r)*.8))continue;at.push({i,c,r});}
- at.sort((a,b)=>b.r-a.r);const n=at.length,lists={},box=at.map(()=>[1e9,1e9,1e9,-1e9,-1e9,-1e9]),area=at.map(()=>0),pts=at.map(()=>[]);if(!n)return null;
+ const own=B.pieces.map(q=>q?.pts?[...q.pts]:[]);for(const p of geometry.wreck?.skin||[]){const i=B.cellOf(p.slice(0,3)).i;if(B.pieces[i])own[i].push(p.slice(0,3));}/* a great slab has too few points of its own */
+ for(let k=0;k<most*12&&at.length<most;k++){let x=R()*sum,i=0;while(i<w.length-1&&(x-=w[i])>0)i++;const q=B.pieces[i];if(!own[i].length)continue;const c=own[i][Math.floor(R()*own[i].length)],r=Math.min(L*(most>16?.017+.056*Math.pow(R(),1.2)*(.6+.8*(hold?.[i]??.5)):.028+.05*R()*(.6+.8*(hold?.[i]??.5))),q.len*.6);if(at.some(p=>Math.hypot(...[0,1,2].map(a=>p.c[a]-c[a]))<(p.r+r)*.75))continue;at.push({i,c,r});}
+ at.sort((a,b)=>b.r-a.r);const n=at.length,lists={},box=at.map(()=>[1e9,1e9,1e9,-1e9,-1e9,-1e9]),area=at.map(()=>0),pts=at.map(()=>[]);if(!n)return null;const of=new Map();at.forEach((q,k)=>of.has(q.i)?of.get(q.i).push(k):of.set(q.i,[k]));
  for(const name in B.lists){const g=geometry.meshes[name].geo,P=g.pos,l=B.lists[name],runs=[],out=[];let total=0;
-  for(let k=0;k<n;k++){const {i,c,r}=at[k],far=r*1.55,run=l.runs[i],mine=[[],[]];for(const h of [0,1]){const from=run[h*2],to=from+run[h*2+1];for(let t=from;t<to;t+=3){if((t&16383)<3)yield;const a=l.idx[t]*3,b=l.idx[t+1]*3,d=l.idx[t+2]*3;let near=true;for(let x=0;x<3&&near;x++){const lo=Math.min(P[a+x],P[b+x],P[d+x]),hi=Math.max(P[a+x],P[b+x],P[d+x]);if(lo>c[x]+far||hi<c[x]-far)near=false;}if(!near)continue;mine[h].push(l.idx[t],l.idx[t+1],l.idx[t+2]);
-      const m=[0,1,2].map(x=>(P[a+x]+P[b+x]+P[d+x])/3);if(Math.hypot(m[0]-c[0],m[1]-c[1],m[2]-c[2])<r*.8){area[k]++;if(pts[k].length<16)pts[k].push(m);for(let x=0;x<3;x++){box[k][x]=Math.min(box[k][x],m[x]);box[k][x+3]=Math.max(box[k][x+3],m[x]);}}}}
-   runs.push([total,mine[0].length,total+mine[0].length,mine[1].length]);total+=mine[0].length+mine[1].length;out.push(mine[0],mine[1]);yield;}
+  // Each piece's triangles are gone through once, against all the fragments that come from it.
+  const mine=at.map(()=>[[],[]]);for(const [i,ks]of of)for(const h of [0,1]){const from=l.runs[i][h*2],to=from+l.runs[i][h*2+1];for(let t=from;t<to;t+=3){if(((t-from)&8191)<3)yield;const I0=l.idx[t],I1=l.idx[t+1],I2=l.idx[t+2],a=I0*3,b=I1*3,d=I2*3,x0=Math.min(P[a],P[b],P[d]),x1=Math.max(P[a],P[b],P[d]),y0=Math.min(P[a+1],P[b+1],P[d+1]),y1=Math.max(P[a+1],P[b+1],P[d+1]),z0=Math.min(P[a+2],P[b+2],P[d+2]),z1=Math.max(P[a+2],P[b+2],P[d+2]);
+    for(const k of ks){const {c,r}=at[k],far=r*1.55;if(x0>c[0]+far||x1<c[0]-far||y0>c[1]+far||y1<c[1]-far||z0>c[2]+far||z1<c[2]-far)continue;mine[k][h].push(I0,I1,I2);
+      const m=[(P[a]+P[b]+P[d])/3,(P[a+1]+P[b+1]+P[d+1])/3,(P[a+2]+P[b+2]+P[d+2])/3];if(Math.hypot(m[0]-c[0],m[1]-c[1],m[2]-c[2])<r*.8){area[k]++;if(pts[k].length<16)pts[k].push(m);for(let x=0;x<3;x++){box[k][x]=Math.min(box[k][x],m[x]);box[k][x+3]=Math.max(box[k][x+3],m[x]);}}}}}
+  for(const [p,q]of mine){runs.push([total,p.length,total+p.length,q.length]);total+=p.length+q.length;out.push(p,q);}
   if(!total)continue;const idx=new Uint32Array(total);let o=0;for(const m of out){idx.set(m,o);o+=m.length;}lists[name]={idx,runs};yield;}
- const pieces=at.map(({i,c,r},k)=>area[k]?{of:i,mid:c,r,area:area[k],pts:pts[k],len:2*r,box:[0,1,2].map(x=>Math.max(c[x]-r*1.5,B.pieces[i].box[x])).concat([0,1,2].map(x=>Math.min(c[x]+r*1.5,B.pieces[i].box[x+3]))),e:[0,1,2].map(x=>Math.max(r*.12,Math.min(r,(box[k][x+3]-box[k][x])/2)))}:null);
+ const pieces=at.map(({i,c,r},k)=>area[k]?{of:i,hold:hold?.[i]??0,mid:c,r,area:area[k],pts:pts[k],len:2*r,box:[0,1,2].map(x=>Math.max(c[x]-r*1.5,B.pieces[i].box[x])).concat([0,1,2].map(x=>Math.min(c[x]+r*1.5,B.pieces[i].box[x+3]))),e:[0,1,2].map(x=>Math.max(r*.12,Math.min(r,(box[k][x+3]-box[k][x])/2)))}:null);
  return {O,amp:B.amp,glow:B.glow,lists,pieces,seedsOf:at.map(q=>B.seedsOf[q.i]),keep:at.map(q=>[...[0,1,2].map(x=>(q.c[x]-O[x])*O[3]),1/(q.r*O[3])])};
 }
 // 2026-12-25 (user「輪切りでは無くパーツごとに分裂」) What a design comes apart into: its own parts, taken together as they lie on one another — a bridge, an engine, a wing — and what is far too big to be one part torn into cells.
@@ -5951,6 +6005,7 @@ Renderer.prototype.drawFleet=function(m,opt){
  for(const {u,a,names} of shields){if((u.stretch||1)!==1)continue;this.meshes=a.meshes;this.off=u.pos;this.modelCenter=a.center;this.modelYaw=u.yaw||0;this.modelRot=u.rot||null;this.drawRays(m,names,1);}
  }finally{this.piece=null;this.blast=null;this.linkSet=null;this.shTile=null;this.meshes=old;this.off=off;this.modelCenter=null;this.modelYaw=0;this.modelRot=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.hurt=null;this.unitMove=null;this.engineTint=null;this.engineK=1;}
  {const T=this.figShade;this.figShade=null;/* of this picture only */if(this.figs?.n)this.drawFigures(m,opt,T);/* 2026-12-26 */if(this.men?.n)this.drawSoldiers(m,opt,T);/* 2026-12-27 */}
+ if(this.scrap?.length){gl.disable(gl.CULL_FACE);this.drawScrap(m,this.blast);}
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.disable(gl.CULL_FACE);if(!opt.planet){this.drawLines('fleetGrid',m,.65);gl.disable(gl.DEPTH_TEST);this.drawLines('fleetOrders',m,.8);gl.enable(gl.DEPTH_TEST);this.drawLines('fleetShots',m,1);}
  // Drive glow and the aft plume rise continuously from zero with actual
  // output. Removing idle floors also extinguishes a just-stopped drive.
@@ -7214,6 +7269,6 @@ Renderer.prototype.drawSoldiers = function (m, opt, shade) {
 };
 // ---------- end of soldiers ----------
 
-return {linkSpans, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, chunkSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose};
+return {scrapMesh, SCRAP, linkSpans, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, chunkSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose};
 })();
 
