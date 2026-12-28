@@ -247,6 +247,12 @@
    "source_sha256": "9aaf21f4f4628d3332609950348cc9013a0ed095e61d97ebfce87f5e23a302f3",
    "source_bytes": 38554
   },
+  "consolidator": {
+   "file": "assets/source/examples/consolidator.json.gz",
+   "gzip_sha256": "ab0151c2cd4ea293e01f4a816b417ad92d15770b9f4ac2857c8fa11a87e876b5",
+   "source_sha256": "e65574420ff1c79dcbdd0b8f09c7ffc322cec8c2b9299a807fabbb6e29ffab10",
+   "source_bytes": 1074105
+  },
   "consular": {
    "file": "assets/source/examples/consular.json.gz",
    "gzip_sha256": "ff6fda79b27adc43c7eaffab4d18c865f7afd5b9403e9d06dd8c0aa76ecfde16",
