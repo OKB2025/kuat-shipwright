@@ -20613,7 +20613,7 @@ function voySpectateStep(dt) {
    // A followed ship that is lost: the camera stays with its wreck a few seconds before moving on.
    if (f?.dead && f.sys === sys && (!B.hold || B.hold.id !== f.id)) { B.hold = {id: f.id, t: 0}; toast(`${esc(f.name)}は${f.fate === 'scuttle' ? '自沈しました' : f.fate === 'fall' ? '大気圏に落下しました' : '撃沈されました'}`); }
    if (B.hold && f && B.hold.id === f.id && (B.hold.t += dt) < 6) { trial.P = tv.add(trial.P, trial.V, dt); f = null; }
-   else { B.hold = null; const next = voySpectateNext(1); if (next && next !== f) { if (f && !f.dead) toast(f.sys === sys ? `追っていた敵艦を見失いました。${esc(next.name)}を追います` : `${esc(f.name)}は星系を離れました — ${esc(next.name)}を追います`); f = next; voySpectateFollow(f, true); } } }
+   else { B.hold = null; const next = voySpectateNext(1) || (f && !f.dead && !voySpecCan(f) ? R.systemUnits(w, sys).find(u => u.side === 0 && R.alive(u) && !u.warp) : null); if (next && next !== f) { if (f && !f.dead) toast(f.sys === sys ? `追っていた敵艦を見失いました。${esc(next.name)}を追います` : `${esc(f.name)}は星系を離れました — ${esc(next.name)}を追います`); f = next; voySpectateFollow(f, true); } } }
   if (f && !f.dead && f.sys === trial.rts.sys && !trial.jump) voySpectateFollow(f, false);
   }
  }
