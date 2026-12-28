@@ -5056,8 +5056,8 @@ function appendGeo(target,g){
  for(let i=0;i<g.ni;i++)target.idx[target.ni+i]=base+g.idx[i];
  target.n+=g.n;target.ni+=g.ni;
 }
-// (the openings change no shape: the text that tells one shape from another, some millions of characters, is written once for all their points and not at each)
 function meshHatches(ship){return C.withHeldTexts(ship,['aviation'],()=>meshHatchesOf(ship));}
+// (the openings change no shape: the text that tells one shape from another, some millions of characters, is written once for all their points and not at each)
 function meshHatchesOf(ship){
   const out=v3MeshHatches({...ship,hatches:ship.hatches.filter(h=>!h.portal&&!h.skinAsset)});
   for(const h of ship.hatches.filter(h=>h.portal&&!h.skinAsset)){
