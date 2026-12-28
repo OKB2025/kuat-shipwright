@@ -17082,12 +17082,12 @@ function integratePropulsionMotionStep(unit,velocity,acceleration,dt,options={})
  return r;
 }
 function integratePropulsionMotionPlain(unit,velocity,acceleration,dt,options={}){
- const f=propulsionDragFactors(unit,dt,velocity),a=Array.isArray(acceleration)&&acceleration.length===3&&acceleration.every(Number.isFinite)?acceleration:[0,0,0],baseVelocity=add(mul(velocity,f.decay),mul(a,f.gain)),baseDisplacement=add(mul(velocity,f.gain),mul(a,f.distanceGain)),forward=inertiaForward(unit,options),result={velocity:baseVelocity,displacement:baseDisplacement,dragRate:f.rate,appliedAcceleration:a,thrustFraction:1,alignmentRate:0};
+ const f=propulsionDragFactors(unit,dt,velocity),a=Array.isArray(acceleration)&&acceleration.length===3&&acceleration.every(Number.isFinite)?acceleration:[0,0,0],baseVelocity=add(mul(velocity,f.decay),mul(a,f.gain)),baseDisplacement=add(mul(velocity,f.gain),mul(a,f.distanceGain)),nose=inertiaForward(unit,options),astern=!!nose&&(options.astern??unit?.astern===true),forward=astern&&dot(velocity,nose)<0?mul(nose,-1):nose/* 2026-12-28 (user「逆噴射の後退ができるようにして」): a ship driven astern on purpose keeps its way in line with its stern, as one going ahead does with its bow. Drawn to the bow, as before, a ship backing off was swung round and ran forward. Not a ship that has come about with way still on (no `astern`): its way follows the bow as ever */,result={velocity:baseVelocity,displacement:baseDisplacement,dragRate:f.rate,appliedAcceleration:a,thrustFraction:1,alignmentRate:0};
  if(!forward||!(f.time>0))return result;
  const force=len(a),parallel=v=>len(cross(v,forward))<=Math.max(1,len(v))*1e-12;
  // Straight flight keeps the exact original force/drag solution and does not
  // allocate quadrature work for the common case of large aligned fleets.
- if(parallel(velocity)&&parallel(a)&&dot(velocity,forward)>=0&&dot(baseVelocity,forward)>=0)return result;
+ if(parallel(velocity)&&parallel(a)&&(astern||dot(velocity,forward)>=0&&dot(baseVelocity,forward)>=0))return result;/* (astern: straight through a stand, too) */
  const rate=inertiaControlLive(unit)?inertiaAlignmentRate(unit):0;result.alignmentRate=rate;if(!(rate>0))return result;
  let position=[0,0,0];
  if(!(force>0)){
