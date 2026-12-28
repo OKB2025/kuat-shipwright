@@ -843,16 +843,16 @@
   },
   "container_transport": {
    "combat": {
-    "sha256": "6de420804e722bef5e5a71e53d327b623c289a3ce752a25b0fc94ae63c267cb1"
+    "sha256": "84f352c15517bdf51054c8e7fd75bcf53458b1bd8504295e9ee97839ed62ed30"
    },
    "design": {
-    "sha256": "8135202a3a73c88dbb080ac43716479743b102aed3a2de8438be7d73b90a84e2",
-    "jsonSha256": "94c8fbef85fcce22923292b20c2f39758eea620b77b00d065c533dfef0c25d86",
-    "blueprintSha256": "71cad8d0fa894cae90361d58d9243d04a37a8e2635e0c0292ff8b093d1ae6d76"
+    "sha256": "13ba60c7103434e322ab2f40b88dfb58867855071f8043f4b5797ebf252d3a8e",
+    "jsonSha256": "9bf3f0597d62d60054199e33ae88cfbddd935c5167e909b300c933046513ea11",
+    "blueprintSha256": "740b32716488c0841c16e6ec1a4ab761abf2c5cf2073f2273a725c23591d93c0"
    },
    "prepared": {
-    "sha256": "e2be0cbe0088c972066c1d865146f4cefe61846a7d8fb10f930e26d24df9601a",
-    "jsonSha256": "8e7ecd3f96c2dea72f6dfa4ccba62db14b3d2bba9cf6d1c4504f96dd6a5c609a"
+    "sha256": "a8f573f52fed6094f2ba1237bcbd9fc8ad65a6b1b4eb1ac92b37c72ca2ca3fde",
+    "jsonSha256": "7905b8a06eb3411d7f2c3070262f0de362ee66023800b77871eb6799a295493b"
    },
    "listing": {
     "name": "Container Transport",
@@ -1091,12 +1091,12 @@
   },
   "golan_m3185": {
    "combat": {
-    "sha256": "69fa733387dd671c9ef897d0134bd133f5c1a61aa122936bb7e8d5569a37893b"
+    "sha256": "eb50fdfe9ab09f7180ee3dcb299935a3660ece793421b8ff6ae95cb9b619fedb"
    },
    "design": {
-    "sha256": "e2ffaff5a49b9a771d2d72e07296465734f28229b9d606fca73600daf1d56253",
-    "jsonSha256": "25ec3cf36aa23c962b2a6276053f94724bfc8e98fc66738dd35370862e2458cf",
-    "blueprintSha256": "201d997a973048aab01b10d87157a89daab8d686ec6faeab6ac4941ccc17c170"
+    "sha256": "563f76dfd92aa4e66136d7264ade6a8b1871b22bd86ade9278a9c581bfbd74b1",
+    "jsonSha256": "3d7c01097ca74b5c1fe83470037fb46623901a3f27c5388d8957042531a413d1",
+    "blueprintSha256": "ec6bb6f8d61fa5916763d2751ef30365f03bb8ef2f5b6e8fbabb301621f55709"
    },
    "listing": {
     "name": "ゴラン M3185 シールドゲート・ステーション R79",
@@ -1146,9 +1146,9 @@
   },
   "ground_shield_gate": {
    "design": {
-    "sha256": "5ff99be49c972d7cf634e8291c1ca416acbb85bfd336c159379c71eace400831",
-    "jsonSha256": "4fcabc3d93eb425a9286520b13c58e2294083e7c455697b3be0b605538b9d186",
-    "blueprintSha256": "ea2f983e5c601c08179804805ad4b9d0835659bf54a4f8172e769bb00a595c87"
+    "sha256": "c2e687b0128dcfd74a93096bb21b7b2cd7866c02a1284cb7c943782a0f79cb63",
+    "jsonSha256": "046cc77455478e043b5f45c03f6520370b207d87888ec04519287e4c50c0459d",
+    "blueprintSha256": "be7a6bb188ed7ea853ae3dc9d37ec823cc634619add9243eb3b297c36a6388e9"
    },
    "listing": {
     "name": "地上シールドゲートステーション",
@@ -1762,16 +1762,16 @@
   },
   "munificent_container": {
    "combat": {
-    "sha256": "26fb58679d98653196a11421ff0d57a2e3f19d9474edf3e56f18c7c383a7826b"
+    "sha256": "c7e894f1e8497e6a0ae01b62776d699ee93fbfd9057b035ead7e4318ced04a25"
    },
    "design": {
-    "sha256": "7f38319f46e63f48cc2135f7d3426a03eac210d626865ff78081c80432fb8982",
-    "jsonSha256": "0a7afddba4e6435ba868721fe161be6453b1da8992ddeeae2f2b97bbd9d48b8d",
-    "blueprintSha256": "1949cd4a78ceb2b6a8a3b95d2d6f8cc37ba143f86f4f0e12bd48a34a43636c59"
+    "sha256": "8a677ce5a1d204b904500a8e907cf1d1eeb4b1cdf3bb5e96088d8dac19419c0f",
+    "jsonSha256": "778d0784953036b06b38c145c67c3ff2ec6d37b76163659d41afbeca3d22a203",
+    "blueprintSha256": "f180c318e5d821a74194d1fe3a55135b4b6f871189b81372033ff0851cc92942"
    },
    "prepared": {
-    "sha256": "7540c70ec4d9508e1efac7d788ff2dc9747561c6fb35c3d0cd6c7cff516259cf",
-    "jsonSha256": "2be1fd7067a611c9ae3a2149507ca104a05f034beb1ae498cb534684b622fbde"
+    "sha256": "4dd9cde8d33b87503df588ec1f8021981dc660e3a806f5a0dd7cab13b2635a0c",
+    "jsonSha256": "fe984bd66d5189d5d0eb43c12a330d79fe0e97d36f8707fd72fc65c0475b83bf"
    },
    "listing": {
     "name": "Munificent-class Container Conversion",

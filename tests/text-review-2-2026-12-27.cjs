@@ -50,3 +50,8 @@ test('sentences of the check kept in stored figures read as today\'s',()=>{
 test('the note on what the main guns aim at takes its numbers from the battle rules, and reads in English',()=>{
  const src=app.match(/aim === 'auto' \? ('自動：ふだんは.*?') : aim === 'bridge'/)[1],s=run(src);assert.match(s,/敵艦の全長が自艦の2\.5倍以上で、シールド残量が92%以下の場合/);assert.doesNotMatch(s,/\$\{/);noJa(s);
 });
+test('texts that came in beside the review: the spare ships of the campaign and the hoop wheels',()=>{
+ assert.ok(!app.includes('級重巡洋艦'));noJa('ドレッドノート級重クルーザー');noJa('ドレッドノート級重クルーザー · Z-95 6機');
+ const src=read('js/core.js').match(/S\.roll\?\.wheels\) add2\('info', (`ノズルはありません。.*?0 です。`)\)/)[1];
+ for(const hoop of [true,false])for(const circleM of [24,0]){x.S={roll:{hoop,wheels:2,speedMps:12.5,circleM}};noJa(run(src));}
+});
