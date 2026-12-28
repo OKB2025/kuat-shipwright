@@ -23,6 +23,14 @@ test('a frontal battle: both at full strength on the ground, the defender drawn 
  }
 });
 
+test('the Separatists attack with a tenth less than the group they stand up; who defends, their garrisons and the numbers of a push are as they were', () => {
+ // 2026-12-28 (user「攻める数を1割減らす」; docs/ground-deep-fires-2026-12-27.md)
+ const A = G.ARMIES.cis, one = R.regimentTotals(G.makeArmy('cis')).troops, full = one * A.groups;assert.equal(A.attack, .9);
+ for (const d of ['empire', 'republic']) { const n = men(clash('cis', d, 'front'), 0) / full;assert.ok(Math.abs(n - .9) < .04, `${n.toFixed(3)} of the group`); }
+ for (const [m, more] of [['front', {}], ['assault', {}], ['stronghold', {}], [null, {}]]) { const c = G.clashConfig('empire', 'cis', {seed: 3, kind: 6, land: landOf(6), mission: m, ...more}).sides[1].forces, B = {...A}, sum = l => l.reduce((n, q) => n + (q.kind === 'inf' ? q.troops : q.count || 1), 0);assert.ok(sum(c) > 0);const share = m ? Math.min(1, G.MISSIONS[m].guard * B.guard) : .6, got = c.filter(q => q.kind === 'inf').reduce((n, q) => n + q.troops, 0) / full;if (m !== 'assault') assert.ok(Math.abs(got - share) < .06, `${m}: ${got.toFixed(3)} of ${share}`); }
+ for (const f of ['empire', 'empireArmy', 'republic']) assert.equal(G.ARMIES[f].attack, undefined, f);
+});
+
 test('a push on the plain: level ground, and the Separatists bring more than a regiment', () => {
  const one = R.regimentTotals(G.makeArmy('cis')).troops, b = clash('cis', 'empire', 'push'), more = men(b, 0) / one;assert.ok(Math.abs(more - G.ARMIES.cis.mass) < .06 && more > 1.2, `${more.toFixed(2)} regiments`);assert.equal(men(b, 1), R.regimentTotals(G.makeArmy('empire')).troops);assert.equal(b.sides[0].stranded.length, 0);
  for (const [k, l] of Object.entries(FLATS)) for (const uv of l) { const c = clash('empire', 'republic', null, 3, +k, {land: landOf(+k, uv)}), s = [...c.map.slope].sort((p, q) => p - q);assert.ok(s[Math.floor(s.length * .9)] < 9, `${k} ${uv}: ${s[Math.floor(s.length * .9)].toFixed(1)}° at nine in ten`);assert.ok(!c.map.poor); }
