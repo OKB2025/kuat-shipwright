@@ -43,12 +43,12 @@ test('row figures and store settings survive save and load; designs carried in a
  // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the design row is read back as it is (only catalogue rows become scale
  // rows, #144), so its spec is again exactly {seats:2} and its design stays; the #144 conversion is checked on a lander row (lambda, 2 seats, no
  // rounds) given 4 seats. Was: one row of type 'xwing' whose read-back spec had seats 2 and the type's 4 torpedoes.
- const s=ship({plannedAir:[{...AIR[0],spec:{seats:2}},{id:'l',name:'L',type:'lambda',count:4,spec:{seats:4}}],plannedStores:{groundDays:30,bogus:1}}),saved=C.serialize(s);
+ const s=ship({plannedAir:[{...AIR[0],spec:{seats:2}},{id:'l',name:'L',type:'c9979'/* 2026-12-28 expectation changed (user「設計のないLAAT/iはあるものに統合して」「4つもまとめて」, docs/table-craft-to-designs-2026-12-28.md): was lambda, a design now; the C-9979 is still a row of the table */,count:4,spec:{seats:4}}],plannedStores:{groundDays:30,bogus:1}}),saved=C.serialize(s);
  assert.deepEqual(plain(saved.plannedStores),{groundDays:30});assert.deepEqual(plain(saved.plannedAir[0].spec),{seats:2});
  const back=C.deserialize(plain(saved));assert.deepEqual(plain(back.plannedStores),{groundDays:30});/* 2026-12-17 #144 (user「今の無いはずの航空機を搭載する想定はやめて」): was spec deep-equal {seats:2}; now a type row read back becomes a
     scale row whose spec carries the type's other known figures too (rounds; a catalogue type has no mass), so the row's own seats must survive and win. */
  assert.deepEqual(plain(back.plannedAir[0].spec),{seats:2});assert.equal(back.plannedAir[0].design?.ref,XW.ref,'the design row keeps its design');
- const bs=plain(back.plannedAir[1].spec);assert.equal(bs.seats,4,'the row\'s own seats win over the type\'s 2');assert.equal(back.plannedAir[1].type,undefined);assert.equal(bs.torpedoes,0,'the type\'s rounds (a lambda has none) kept as the scale\'s figure');
+ const bs=plain(back.plannedAir[1].spec);assert.equal(bs.seats,4,'the row\'s own seats win over the type\'s 88');assert.equal(back.plannedAir[1].type,undefined);assert.equal(bs.torpedoes,0,'the type\'s rounds (a C-9979 has none) kept as the scale\'s figure');
  assert.equal(C.serialize(ship()).plannedStores,undefined,'nothing written when nothing is set');
  const bp=C.cleanDesignBlueprint?C.cleanDesignBlueprint(plain(saved)):null;if(bp){assert.equal(bp.plannedStores,undefined);assert.equal(bp.plannedAir,undefined);}
 });

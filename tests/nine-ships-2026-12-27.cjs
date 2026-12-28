@@ -52,7 +52,7 @@ test('craft come home to the Nebula and the Republic-class: both hangars look af
    assert.ok(until(()=>S.every(s=>s.state==='docked'),300),`${k} ${type} ${turn}: all home: ${S.map(s=>s.state)}`);assert.equal(S.reduce((a,s)=>a+s.n,0),n,k+': none lost');}}
 });
 test('the two that the user made the Republic\'s carry its craft and troops, all of them aboard, and no list of the Empire\'s names them',()=>{
- for(const k of ['proclamator','provocator']){const d=stored(k),refs=[...new Set(d.plannedAir.map(r=>r.design?.ref||r.group))].sort();assert.deepEqual(refs,['laat','v_wing_remodel'],k);assert.equal(d.plannedAir.reduce((n,r)=>n+r.count,0),56,k);
+ for(const k of ['proclamator','provocator']){const d=stored(k),refs=[...new Set(d.plannedAir.map(r=>r.design?.ref||r.group))].sort();/* 2026-12-28 expectation changed (user「設計のないLAAT/iはあるものに統合して」「4つもまとめて」, docs/table-craft-to-designs-2026-12-28.md): the LAAT/i row carries its design (was a scale row of the group 'laat') */assert.deepEqual(refs,['laat_i_gunship','v_wing_remodel'],k);assert.equal(d.plannedAir.reduce((n,r)=>n+r.count,0),56,k);
   assert.ok(d.plannedGround.every(g=>/^クローン・トルーパー/.test(g.name)),k);assert.equal(d.plannedGround[0].count,k==='proclamator'?1728:576);
   const empire=J(run("[...VOY_FLEET_DOCTRINE.empire.caps,...VOY_FLEET_DOCTRINE.empire.escorts,...Object.values(VOY_ROLE_TF.empire).flat(),...PATROL_FOES.empire]"));assert.ok(!empire.includes(k),k);assert.equal(run(`voyServes(voyDesign('${k}'),'empire')`),false,k);
   const p=C.deserialize(d);C.remount(p,{keepFitPose:true});C.syncCompartments(p);const a=C.computeStats(p).plannedAviation;assert.equal(a.embarkedCount,56,k);assert.equal(a.combatDeployable,56,k);}

@@ -10491,7 +10491,7 @@ Object.assign(root.KS_EN.terms,{
 "設計した機体・小型艦を読み込めません": "Unable to load the custom aircraft or small ship",
 "飛行団 → 飛行隊 → 中隊の順に編成します。同じ飛行団・飛行隊の番号を指定した中隊は、まとめて発艦・移動・攻撃・帰還します。": "Organize craft into air groups, wings, and squadrons. Squadrons with the same air group and wing numbers launch, move, attack, and return together.",
 "「設計した機体・小型艦」から追加すると、機種や艦種にかかわらず中隊として編成します。選択時の形状と性能を編成に保存するので、元の設計を変更・削除しても搭載済みの機体は変わりません。": "Entries from Custom Aircraft & Small Ships form squadrons regardless of craft or ship class. Their shape and performance are saved when assigned, so editing or deleting the source design does not change craft already embarked.",
-"格納区画に入っても、出入口のハッチを通れない機体は発艦できません。シャトル・揚陸艇は地上部隊を降ろす輸送機で、艦隊戦では艦内に待機します。「艦艇」から追加した搭載艦は独立した艦として発進し、任務群に加わります。「航空隊・搭載艦を自動編成」を押すと、現在の編成が置き換わります。": "Craft must fit through the hangar hatch to launch, even if they fit inside the compartment. Shuttles and landing craft transport ground troops and stay aboard during fleet battles. Ships added under Ships launch independently and join the task force. Organize Air Wing and Embarked Ships Automatically replaces what is organized now."
+"格納区画に入っても、出入口のハッチを通れない機体は発艦できません。シャトル・揚陸艇は地上部隊を降ろす輸送機です。C-9979とカイ級は、艦隊戦では艦内に待機します。「艦艇」から追加した搭載艦は独立した艦として発進し、任務群に加わります。「航空隊・搭載艦を自動編成」を押すと、現在の編成が置き換わります。": "Craft must fit through the hangar hatch to launch, even if they fit inside the compartment. Shuttles and landing craft transport ground troops. The C-9979 and the Chi-class stay aboard during fleet battles. Ships added under Ships launch independently and join the task force. Organize Air Wing and Embarked Ships Automatically replaces what is organized now."
 });
 Object.assign(root.KS_EN.messages,{
 "第{0}飛行団": "Air Group {0}",
@@ -13347,6 +13347,12 @@ Object.assign(root.KS_EN.terms,{
  "本部小隊": "Headquarters Platoon",
  "重ウォーカー隊": "Heavy Walker Troop",
  "{0} 第{1}隊": "{0} Team {1}",
+ "乗機 {0}番機（{1}）": "Gunship {0} ({1})",
+ "艦で待機": "ready aboard",
+ "帰艦中": "returning to its ship",
+ "飛行中": "in flight",
+ "空から攻める時は、{0}名の小隊に専用のガンシップが1機ずつ付く（1個戦闘団で {1} 機）": "In an attack from the air every platoon of {0} has a gunship of its own ({1} to a battle group)",
+ "{0}：{1}に代わりの{2}が付く": "{0}: another {2} is assigned to {1}",
  "ドロイデカ": "Droideka",
  "DSD1 ドワーフ・スパイダー・ドロイド": "DSD1 Dwarf Spider Droid",
  "AT-AP 全地形対応攻撃ポッド": "AT-AP All Terrain Attack Pod",
@@ -14660,6 +14666,23 @@ Object.assign(root.KS_EN.terms,{
  "前後の位置（m）": "Fore/aft position (m)",
  "上下の位置（m）": "Height position (m)",
  "左右の位置（m）": "Port/starboard position (m)",
+ // 2026-12-28 round shapes
+ "面が多い形は、これ以上切り分けられません": "A shape with this many faces cannot be cut further",
+ "切り分けで足した輪だけを消せます": "Only a ring added by Cut can be removed",
+ "箱などの構造物を選び、「形」から<b>丸める</b>を押すと、全体がなめらかな丸い形になる。面を引くと膨らみ、辺を<b>切り分け</b>ると、つかめる輪が増える。輪を引くと、そこだけ太くも細くもなる。<b>角を残す</b>で、選んだ辺だけ角を残せる。もう一度「丸める」で元の角ばった形に戻る。全部丸い艦は、丸めた構造物を船体にして、要らなくなった元の船体を消す": "Select a box or another structure and press <b>Round</b> under Shape: the whole of it becomes a smooth round form. Pull a face to swell it; <b>Cut</b> an edge to add a ring that can be taken hold of. Pull the ring to make the hull wider or narrower there. <b>Sharpen</b> keeps the chosen edges sharp. Press Round again for the angular shape. For a ship that is round all over, use the rounded structure as the hull and delete the first hull if it is not needed",
+ "丸い形を作る": "Round Shapes",
+ "丸める": "Round",
+ "膨らます": "Swell",
+ "押し出す": "Extrude",
+ "角を残す": "Sharpen",
+ "この輪を全部選ぶ": "Select the whole ring",
+ "ここから続く輪がありません": "No ring goes on from here",
+ "面を膨らます": "Swell the face",
+ "面が多い形は、これ以上丸められません": "A shape with this many faces cannot be rounded",
+ "膨らますを増やす": "Swell more",
+ "膨らますを減らす": "Swell less",
+ "押し出すを増やす": "Extrude more",
+ "押し出すを減らす": "Extrude less",
  // 2026-12-28 shaping by hand
  "構造物を選んで、もう一度その<b>面・辺・角</b>をタップすると、そこだけをつかめる。光った所か矢印を引くと形が変わり、押し引き・内側に枠・面取り・切り分け・大きさ・傾けるを下で選べる。数字でも決められる。主船体は「形」を押すと断面をつかめる": "Select a structure, then tap one of its <b>faces, edges or corners</b> to take hold of just that. Pull the lit part or its arrow to change the shape; Push/Pull, Inset, Bevel, Cut, Size and Tilt are chosen below, and a number can be typed too. For the main hull, press Shape to take hold of its sections",
  "<b>1・2・3</b> で角・辺・面を選び分ける。<b>G</b> 動かす、<b>S</b> 大きさ、<b>R</b> 傾ける、<b>E</b> 押し引き、<b>I</b> 内側に枠、<b>Ctrl+B</b> 面取り、<b>K</b> 切り分け。続けて <b>X・Y・Z</b> で向き、数字で量を入れ、Enter かクリックで決める。Esc でやめる": "<b>1, 2, 3</b> pick corners, edges or faces. <b>G</b> move, <b>S</b> size, <b>R</b> tilt, <b>E</b> push/pull, <b>I</b> inset, <b>Ctrl+B</b> bevel, <b>K</b> cut. Then <b>X, Y, Z</b> for the direction and digits for the amount; Enter or a click sets it, Esc cancels",
