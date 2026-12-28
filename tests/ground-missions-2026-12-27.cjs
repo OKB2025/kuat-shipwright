@@ -32,7 +32,7 @@ test('the Separatists attack with a tenth less than the group they stand up; who
 });
 
 test('a push on the plain: level ground, and the Separatists bring more than a regiment', () => {
- const one = R.regimentTotals(G.makeArmy('cis')).troops, b = clash('cis', 'empire', 'push'), more = men(b, 0) / one;assert.ok(Math.abs(more - G.ARMIES.cis.mass) < .06 && more > 1.2, `${more.toFixed(2)} regiments`);assert.equal(men(b, 1), R.regimentTotals(G.makeArmy('empire')).troops);assert.equal(b.sides[0].stranded.length, 0);
+ const one = R.regimentTotals(G.makeArmy('cis')).troops, b = clash('cis', 'empire', 'push'), more = men(b, 0) / one;assert.ok(Math.abs(more - G.ARMIES.cis.mass) < .06 && more > 1.2, `${more.toFixed(2)} regiments`);assert.equal(men(b, 1), R.regimentTotals(G.makeArmy('empire', 'empireArmy'/* 2026-12-28 the group that fights here; it had as many men on foot as the walkers' until its crews were counted among them (docs/imperial-squads-2026-12-28.md) */)).troops);assert.equal(b.sides[0].stranded.length, 0);
  for (const [k, l] of Object.entries(FLATS)) for (const uv of l) { const c = clash('empire', 'republic', null, 3, +k, {land: landOf(+k, uv)}), s = [...c.map.slope].sort((p, q) => p - q);assert.ok(s[Math.floor(s.length * .9)] < 9, `${k} ${uv}: ${s[Math.floor(s.length * .9)].toFixed(1)}° at nine in ten`);assert.ok(!c.map.poor); }
 });
 

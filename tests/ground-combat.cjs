@@ -71,7 +71,7 @@ test('a ground battle replays exactly from its seed', () => {
 });
 
 test('landing craft bring the attackers down in sorties; what does not fit stays aboard', () => {
-  const {G, R} = runtime(), reg = R.makeRegiment('empire', 'R');reg.battalions = reg.battalions.slice(0, 1);
+  const {G, R} = runtime(), reg = R.makeRegiment('empire', 'R', R.STORM_REGIMENT);reg.battalions = reg.battalions.slice(0, 1);
   const forces = G.forcesFromRegiments([reg], 'empire');
   const b = G.createBattle({seed: 3, sides: [{faction: 'empire', role: 'attack', forces, lift: {troops: 100, size: 50, boxes: [[1.5, 1.5, 3.3]]}}, {faction: 'rebel', role: 'defend', forces: G.garrison('rebel', 1)}]});
   assert.ok(b.sides[0].stranded.some(s => s.key === 'atat'), 'an AT-AT does not fit a speeder bike hold');
