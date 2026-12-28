@@ -2017,12 +2017,12 @@
   },
   "republic_sd": {
    "combat": {
-    "sha256": "ede0e43d463489826627384c8e58c035b5e2a42df44bdd6e97bafd81159c896a"
+    "sha256": "ce90df1c9b2e4e1e1fb086cbc3655bbd56661277a319ecd3151f230a71292407"
    },
    "design": {
-    "sha256": "db0e6e1b97840801946dcd66d74cfa939978eabbf0acbbc7015cf931b7e94020",
-    "jsonSha256": "29416c0ceef706b49f53cd4f2f5eaae0fb05dcb96c546c4604548ea58e4ce739",
-    "blueprintSha256": "38806e8abe26fdf65c73b56ecf39059e7aa3c8cd8984ec77b4602fe1631d4c61"
+    "sha256": "b79f149ed979206033ad25b71ae10c413dee36e6af11c2338d002a53200455ec",
+    "jsonSha256": "e2bad2c5db92d456141a26e737a207f0033e0875d77e4b5aa343bcd7d65fda4b",
+    "blueprintSha256": "b4931bf9b1387d3688390381a1b62317588d9e1ffd075a1d8c8ee5ae9927f0ef"
    },
    "listing": {
     "name": "Republic-class Star Destroyer",
