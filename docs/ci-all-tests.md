@@ -1,11 +1,14 @@
 # 全試験の自動実行と、既知の失敗の台帳
 
-`main` か `claude/` で始まるブランチに push すると、GitHub のマシン 16 台が `tests/*.cjs` を全部分担して走らせる（`.github/workflows/all-tests.yml`）。セッションの利用枠もマシンも使わない。公開リポジトリなので無料。
+`main` か `claude/joint-` で始まるブランチ（まとめて試す枝）に push すると、GitHub のマシン 16 台が `tests/*.cjs` を全部分担して走らせる（`.github/workflows/all-tests.yml`）。セッションの利用枠もマシンも使わない。公開リポジトリなので無料。
 
 - 台帳（`tests/known-failures.json`）に**無い**失敗があると赤になる。台帳にある失敗は赤にせず、一覧に出す。
 - 試験を飛ばしたり消したりはしない。既知の失敗も毎回走る。
 - 文書（`*.md`）と `docs/images/` だけの変更では走らない。
 - 同じブランチに続けて push すると、古いほうの実行は止まる。
+- ほかのブランチは自動では走らない。1つのPRだけを試す時は、手で始める：GitHub の Actions の「全試験」→ Run workflow でブランチを選ぶか、
+  `gh api -X POST repos/OKB2025/kuat-shipwright/actions/workflows/all-tests.yml/dispatches -f ref=<ブランチ>`。
+  1回で 16 台を使い、同時に動くのは公開（Pages）と合わせて 20 台までなので、先に順番待ちが無いかを見る。
 
 ## 結果の読み方（セッション向け）
 
