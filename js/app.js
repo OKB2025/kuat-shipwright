@@ -6679,7 +6679,7 @@ function shpSecWrite(j,v){
  row[j]=j===0?C.clamp(v,a[i-1][0]+.002,a[i+1][0]-.002):C.clamp(v,s.lo,s.hi);if(j===1&&hp.stations&&i>=a.length-2&&!hp.bowFree)row[2]=row[1];C.normalizeBow(hp);return row[j];
 }
 function shpSecGet(k=shp.tool.sec){const hp=hullEditorProfile(),s=SHP_SEC[k];return (shpRows()[shp.at]?.[s.j]??0)*s.of(hp);}
-function shpSecPut(v,going){const k=shp.tool.sec,s=SHP_SEC[k],hp=hullEditorProfile();if(!Number.isFinite(v))return;if(shpSecOff(k)||!going&&Math.abs(v-shpSecGet())<1e-9)return;const go=()=>shpSecWrite(s.j,v/s.of(hp));if(going){beginDrag('船体断面を調整');go();touch('hull');live.visualKey=null;queuePreview('parts',[shpPart()]);scheduleStats(350);}else mutate('船体断面を調整',()=>{go();},'hull');requestDraw();}
+function shpSecPut(v,going){const k=shp.tool.sec,s=SHP_SEC[k],hp=hullEditorProfile();if(!Number.isFinite(v))return;if(shpSecOff(k)||!going&&Math.abs(v-shpSecGet())<1e-9)return;const go=()=>shpSecWrite(s.j,v/s.of(hp));if(going){beginDrag('船体断面を調整');go();touch('hull');scheduleStats(350);/* the hull's lines follow the finger; its plates follow when the Worker answers */}else mutate('船体断面を調整',()=>{go();},'hull');requestDraw();}
 function shpSecStart(px,py,axis=null){
  const p=shpPart(),g=shpRing(p,hullEditorProfile(),shpRows()[shp.at]);let k=axis;if(!k){const near=(q,r=24)=>{const s=view.project(q);return Math.hypot(s[0]-px,s[1]-py)<r;};k=near(g.side)||near(g.port)?'w':near(g.top)?'h':null;}if(!k)return false;if(shpSecOff(k))return false;
  shp.tool.sec=k;const s=SHP_SEC[k],d=[0,0,0];d[s.axis]=1;if(k==='w'&&Math.hypot(...(q=>[q[0]-px,q[1]-py])(view.project(g.port)))<Math.hypot(...(q=>[q[0]-px,q[1]-py])(view.project(g.side))))d[2]=-1;
