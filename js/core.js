@@ -14212,7 +14212,7 @@ function planetShieldStep(s,dt,open=()=>false){
 // 2026-12-27 (user「惑星シールドは物理も防ぐ」) The shield as a thing in the way, in a battle over the planet: the battle is above it, and it stops ships, craft, rounds and rocks as it stops bolts. gates: [{x, z, yaw, rim, open}], open 0…1.
 // 2026-12-28 (user「実質的に同じ空間で戦わせて」) It is a ball about the planet's centre, R m in radius, whose top is at y (m); without R (a battle saved before) it is the level y was.
 // How far p is above it, m (below: less than 0), reckoned so that nothing is lost against R; planetShieldUp: which way is up there.
-function planetShieldGap(W,p){const d=p[1]-W.y;if(!(W.R>0))return d;const q=p[0]*p[0]+p[2]*p[2]+d*(2*W.R+d);return q/(Math.sqrt(q+W.R*W.R)+W.R);}
+function planetShieldGap(W,p){const d=p[1]-W.y;if(!(W.R>0))return d;const q=p[0]*p[0]+p[2]*p[2]+d*(2*W.R+d);const g=q/(Math.sqrt(q+W.R*W.R)+W.R);return Math.abs(g)<1e-6?0:g;/* what lies on it is on it, whatever the rounding */}
 function planetShieldUp(W,p){return W.R>0?norm([p[0],p[1]-W.y+W.R,p[2]]):[0,1,0];}
 // Through an open mouth: what goes by (x, z) inside its rim, r (m) round it clear of the rim too.
 function planetShieldMouth(W,x,z,r=0){
@@ -28215,15 +28215,18 @@ const SKY_GUN = Object.freeze({name: '軌道砲', fit: Object.freeze({k: 'ball96
 let SKY_GUN_SPEC = null;
 const skyGunSpec = () => { if (!SKY_GUN_SPEC) { const f = C.fitSpec(SKY_GUN.fit);SKY_GUN_SPEC = Object.freeze({tt: f.ion, ...C.realBolt(f.gunRule)}); }return SKY_GUN_SPEC; };
 // What of a bolt is left after d m of its way (the ion guns' own fall-off).
+// Whether a ship has nothing left that drives or fires: the gun lets it be.
+const skyStopped = u => !!u.out || !(u.p.modules || []).some((m, i) => (m.k === 'engine' || m.k === 'weapon' && !m.pd) && (u.mods?.[i] ?? 1) > 0);
 const skyGunLeft = d => 1 / (1 + (d / skyGunSpec().halfM) * (d / skyGunSpec().halfM));
 function skyGunAdd(w, q) { const id = String(q.id);if ((w.skyGuns ||= []).some(g => g.id === id && !g.down) || !Array.isArray(q.pos)) return null;w.skyGuns = w.skyGuns.filter(g => g.id !== id);const g = {id, sys: q.sys, side: q.side, name: q.name || SKY_GUN.name, pos: q.pos.slice(), wait: q.wait ?? SKY_GUN.first, shots: 0, down: null};w.skyGuns.push(g);return g; }
 function skyGunLose(w, id, why = 'ground') { const g = w.skyGuns?.find(g => g.id === String(id));if (!g || g.down) return false;g.down = {t: w.time, why};event(w, `${w.sector.systems[g.sys].name}：${g.name}が破壊された。上空の艦はもう狙われない`, {sys: g.sys, alert: true});return true; }
 // What it can fire at now: [{u, d, k: what one shot at it is worth}], the best first.
+const skyGunHit = (g, u, d) => C.gunHitChance({pos: g.pos, p: C.POINT_DEFENSE_AIM.p/* a gun of its own fire control, settled on its mark */, aim: 1}, u, d, SKY_GUN.reachM, 1, SKY_GUN.reachM, skyGunSpec().mps);
 function skyGunMarks(w, g) {
  const P = sysPlanet(w, g.sys), S = skyGunSpec(), out = [];if (!C.planetShieldPasses(w.skyShields?.[g.sys] || null, {side: g.side, kind: 'groundGun'}).ok) return out;
  for (const u of systemUnits(w, g.sys)) {
-  if (u.side === g.side || u.out || u.warp || !Array.isArray(u.pos)) continue;const d = len(sub(u.pos, g.pos));if (d > SKY_GUN.reachM || !Globe.clear(P, g.pos, u.pos)) continue;
-  out.push({u, d, k: unitStrength(u) * (S.tt * RULES.damage * skyGunLeft(d) > Math.max(0, u.shield || 0) ? 1 : SKY_GUN.weak)});
+  if (u.side === g.side || skyStopped(u) || u.warp || !Array.isArray(u.pos)) continue;const d = len(sub(u.pos, g.pos));if (d > SKY_GUN.reachM || !Globe.clear(P, g.pos, u.pos)) continue;
+  const hit = skyGunHit(g, u, d);out.push({u, d, hit, k: hit * unitStrength(u) * (S.tt * RULES.damage * skyGunLeft(d) > Math.max(0, u.shield || 0) * Math.min(1, C.shieldFaceK(u, g.pos) ?? 1)/* the side of its field that faces the planet */ ? 1 : SKY_GUN.weak)});
  }
  return out.sort((a, b) => b.k - a.k || (a.u.id < b.u.id ? -1 : 1));
 }
@@ -28231,13 +28234,13 @@ function skyGunTick(w, dt) {
  const S = skyGunSpec();
  for (const g of w.skyGuns) {
   if (g.down || (g.wait -= dt) > 0) continue;const m = skyGunMarks(w, g)[0];if (!m) { g.wait = 0;continue; }
-  const t = m.u, hit = w.rand() < C.gunHitChance({pos: g.pos, p: C.POINT_DEFENSE_AIM.p/* a gun of its own fire control, settled on its mark */, aim: 1}, t, m.d, SKY_GUN.reachM, 1, SKY_GUN.reachM, S.mps), F = rocksOf(w, g.sys), k = F ? Rocks.first(F, g.pos, t.pos) : null;
+  const t = m.u, hit = w.rand() < m.hit, F = rocksOf(w, g.sys), k = F ? Rocks.first(F, g.pos, t.pos) : null;
   g.wait = SKY_GUN.every;g.shots++;(w.skyShots ||= []).push({id: 'S' + (w.nextId++), sys: g.sys, side: g.side, gun: g.id, to: t.id, from: g.pos.slice(), end: k ? g.pos.map((v, i) => v + (t.pos[i] - v) * k.at / m.d) : t.pos.slice(), t: w.time, at: w.time + (k ? k.at : m.d) / S.mps, tt: S.tt * skyGunLeft(k ? k.at : m.d), hit: hit && !k, ...(k ? {rock: k.rock.id ?? true} : {})});
   if (g.shots === 1) event(w, `${w.sector.systems[g.sys].name}：${g.name}が${t.name}を砲撃`, {sys: g.sys, alert: true});
  }
  for (const q of w.skyShots || []) {
   if (q.done || w.time < q.at) continue;q.done = true;const t = w.units.get(q.to);if (!q.hit || !t || !alive(t) || t.sys !== q.sys) continue;q.end = t.pos.slice();
-  const tt = q.tt * RULES.damage, o = t.extra || (t.extra = C.combatIncoming());C.combatAdd(o, t, q.from, {sf: C.COMBAT.ionShield * tt, hull: C.COMBAT.ionHull * tt, ion: tt, shot: tt}, null, q.gun);blog(w, q.sys, `${t.name}に${w.skyGuns.find(g => g.id === q.gun)?.name || SKY_GUN.name}が命中`, t);
+  const tt = q.tt * RULES.damage, o = t.extra || (t.extra = C.combatIncoming());C.combatAdd(o, t, q.from, {sf: C.COMBAT.ionShield * tt, hull: C.COMBAT.ionHull * tt, ion: tt, shot: tt}, null, q.gun);blog(w, q.sys, `${t.name}：${w.skyGuns.find(g => g.id === q.gun)?.name || SKY_GUN.name}の弾が命中`, t);
  }
  if (w.skyShots) w.skyShots = w.skyShots.filter(q => w.time - q.at < SKY_GUN.keepS);
 }

@@ -65,3 +65,6 @@ test('the shield is a ball about the planet: ways, bodies and a long way that di
  // a mouth is over the battle, not on the far side of the planet
  const M = {...W, gates: [{x: 0, z: 0, yaw: 0, rim: Array(48).fill(115), open: 1}]};assert.equal(C.planetShieldStop(M, [0, 0, 0], [0, -9000, 0]), null);assert.ok(C.planetShieldStop(M, [0, -2 * R0 - 9000, 0], [0, -2 * R0 + 9000, 0]));
 });
+test('what lies on the ball is on it: a craft held there is not taken for one under it', () => {
+ const W = {y: -6000, R: 6.2e6, gates: []}, r = R.rng(9);for (let i = 0; i < 3000; i++) { const q = {pos: [(r() - .5) * 1e5, -9000, (r() - .5) * 1e5], vel: [0, -300, 0]};C.planetShieldHold(W, q, 0, 10, q.vel);assert.ok(C.planetShieldGap(W, q.pos) >= 0);assert.equal(C.planetShieldStop(W, q.pos, [q.pos[0], q.pos[1] + 500, q.pos[2]]), null, 'what it sends up goes up'); }
+});

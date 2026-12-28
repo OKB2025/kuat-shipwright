@@ -4890,7 +4890,7 @@ root.KS_EN={
   "敵の軌道砲が上空の艦を狙っています（次の一発まで {0} 秒）。降りた部隊が壊すと止まります": "The enemy's orbital gun is firing at the ships overhead (next shot in {0} s). Troops who land can destroy it",
   "軌道砲が上空の敵艦を狙っています（次の一発まで {0} 秒）": "The orbital gun is firing at the enemy ships overhead (next shot in {0} s)",
   "{0}：軌道砲が{1}を砲撃": "{0}: the orbital gun fires at {1}",
-  "{0}に軌道砲が命中": "{0} is hit by the orbital gun",
+  "{0}：軌道砲の弾が命中": "{0}: hit by the orbital gun",
   "{0}：軌道砲が破壊された。上空の艦はもう狙われない": "{0}: the orbital gun is destroyed. Ships overhead are no longer its target",
   "{0} 秒": "{0} s",
   "{0} 分": "{0} min",

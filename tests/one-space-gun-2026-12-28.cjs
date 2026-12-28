@@ -16,7 +16,7 @@ test('its bolt flies over the real distance: the figures of the 960 TT ball ion 
 test('it takes ships of the other side that stand over its horizon, the best it can stop first', () => {
  const w = world([ship('imperial2', 'I'), ship('imperial2', 'J'), ship('procursator', 'P')], [ship('munificent', 'M')]), g = add(w), [I, J, P, M] = ['I', 'J', 'P', 'M'].map(n => unit(w, n)), E = R.sysPlanet(w, g.sys);
  I.pos = [0, 0, 0];J.pos = [9000, 0, 0];P.pos = [-9000, 0, 0];M.pos = [0, 500, 0];const names = () => R.skyGunMarks(w, g).map(q => q.u.name);assert.deepEqual(plain(names()).slice().sort(), ['I', 'J', 'P'], 'not its own');assert.notEqual(names()[0], 'P', 'the greater first');
- I.out = '電源喪失';assert.ok(!names().includes('I'), 'one that is stopped is let be');I.out = null;
+ I.out = '電源喪失';assert.ok(!names().includes('I'), 'one that is stopped is let be');I.out = null;{ const had = [...I.mods];I.p.modules.forEach((m, i) => { if (m.k === 'engine' || m.k === 'weapon' && !m.pd) I.mods[i] = 0; });assert.ok(!names().includes('I'), 'nor one with its power left, but neither drive nor guns');I.mods = had; }
  J.pos = [0, 2 * E.center[1], 0];assert.ok(!names().includes('J'), 'on the other side of the planet');J.pos = [2.2e6, 0, 0];assert.ok(!names().includes('J'), 'too far');
  J.pos = [1.1e6, E.center[1] + Math.sqrt(E.radius * E.radius - 1.1e6 * 1.1e6) + 2000, 0];assert.ok(!names().includes('J'), 'under the horizon');I.shield = 1e6;assert.equal(names()[0], 'P', 'one shot does nothing to a field so thick');
 });
