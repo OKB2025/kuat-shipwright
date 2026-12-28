@@ -11156,7 +11156,7 @@ function trialLoop(now){
  trial.flash=Math.max(0,(trial.flash||0)-dt*2.2);trial.hitFlash=Math.max(0,(trial.hitFlash||0)-dt*1.6);
  trialPoseFoilMounts();
  const d=trial.dust;view.setPoints('trialDust',d.pos,d.col,d.size);trialRenderSets();
- const me=trial.battle?.me,unit={key:trial.asset.key,burns:me?hullBurns(me),char:hurtChar(me):null,...(trial.rig?{id:'me',links:trialRigLinks()}:{}),foils:trialFoilDeployments(),pos:[0,0,0],yaw:0,rot:trial.R,glow:trialMainOutput(),hatchOpen:me?.hatchOpen||0,hatchOpenById:me?.hatchOpenById,hatchLegacy:me?.hatchLegacy,districtsLeft:typeof districtsLeftOf==='function'?districtsLeftOf(me):null,...(typeof trialLandDoors==='function'?trialLandDoors(me):null)/* 2026-12-27 its ramps on the ground */,dead:!!me?.dead,noInner:trial.camMode==='cockpit'&&!!trialCockpitEye(),
+ const me=trial.battle?.me,unit={key:trial.asset.key,burns:me?hullBurns(me):null,char:me?hurtChar(me):0,...(trial.rig?{id:'me',links:trialRigLinks()}:{}),foils:trialFoilDeployments(),pos:[0,0,0],yaw:0,rot:trial.R,glow:trialMainOutput(),hatchOpen:me?.hatchOpen||0,hatchOpenById:me?.hatchOpenById,hatchLegacy:me?.hatchLegacy,districtsLeft:typeof districtsLeftOf==='function'?districtsLeftOf(me):null,...(typeof trialLandDoors==='function'?trialLandDoors(me):null)/* 2026-12-27 its ramps on the ground */,dead:!!me?.dead,noInner:trial.camMode==='cockpit'&&!!trialCockpitEye(),
   turrets:trial.turrets.flatMap(trialTurretDrawParts),targets:trial.targets.filter(t=>t.alive&&!t.ship).map(t=>({pos:tv.sub(t.pos,trial.P),rot:t.rot}))};
  // The stars stretch around the direction of travel; the tunnel covers them.
  const j=trial.jump,dir=j?.dir||trialCol(trial.R,0),hk=trialTunnelK(j);
