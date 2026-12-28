@@ -645,9 +645,9 @@
   },
   "secutor": {
    "file": "assets/source/examples/secutor.json.gz",
-   "gzip_sha256": "23d796e2254c5d2a246752a9aa7e17072fff228c8c9c4db87b7dafc01ff71bbf",
-   "source_sha256": "2d7c39f53f180438450608b9dd779ef9229b31add0e7f457b79aa9532de72487",
-   "source_bytes": 1208319
+   "gzip_sha256": "0d9743839af3257ebbbd9a8353efa61a301421f750f7d608f26a5ff84936f404",
+   "source_sha256": "5716e72f4f14d5cd1faccf82297fa3c6dee23cfd5d726040765fb30c27b8c67e",
+   "source_bytes": 1158488
   },
   "sentinel_lander": {
    "file": "assets/source/examples/sentinel_lander.json.gz",

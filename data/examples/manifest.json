@@ -1,6 +1,6 @@
 {
  "schemaVersion": 2,
- "built": "2026-12-27",
+ "built": "2026-12-28",
  "ships": {
   "a_sf_01_b_wing": {
    "design": {
@@ -2117,16 +2117,16 @@
   },
   "secutor": {
    "combat": {
-    "sha256": "ba4c252a4a9b877c9e7bccf664a87b6ebbf542c6d37e1710c105176febcb907f"
+    "sha256": "5b9ecc6b851ffbdad8d5c826a5cb2f6926d37ecc3b02a5f5f3e742722d0c6366"
    },
    "design": {
-    "sha256": "355812cf7a5d9898fe3de373843c331e700c7f3c3363813518443a33dad3da7c",
-    "jsonSha256": "c5ac1d34a59b55a74b0bc18430461c9f3063a377604552a4c07b478cf6e2e5fb",
-    "blueprintSha256": "d83bffbd5b7e9f11d2d648236dfe562964313f9f338e709bb279011492f88274"
+    "sha256": "39c3173daaeffe2f152924ff12a21f3785cc455ee63c6acc59740aa2bb8ed37e",
+    "jsonSha256": "d8f104fa05a0e38f672c7615d1fce16386109834a4dbd3d62ca82babd08652e8",
+    "blueprintSha256": "c7bfc3c64c79a1036b57aee4d8a332d7b82d25980450bd7709383f850211ff11"
    },
    "prepared": {
-    "sha256": "77fd8280edaa9c2360fb83721e6706eefdd153fd56714e948ddfd54f3e06b035",
-    "jsonSha256": "3b13a4458243ebf101ae0c4c221cdeb3a76ef76bb479228bffb0770221e1a41a"
+    "sha256": "c1f867d3fcb727c72ef845d6302650a41d5c1e567e6aea8821f25df3591080b3",
+    "jsonSha256": "b2593a8fb3e806948531095f6e4eb77692c1d321ad3584615d3072f08cf9bbe1"
    },
    "listing": {
     "name": "Secutor-class Star Destroyer",
