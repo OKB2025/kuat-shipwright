@@ -14813,6 +14813,7 @@ Object.assign(root.KS_EN.terms,{
  "大隊への命令": "Orders to the battalion",
  "目標変更": "New target",
  "軌道砲を壊す": "Destroy the orbital gun",
+ "発生装置": "Generator",
  "発生装置を壊す": "Destroy the generator",
  "宇宙港を取る": "Take the spaceport",
  "軌道砲を守る": "Hold the orbital gun",
