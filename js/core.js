@@ -36342,6 +36342,7 @@ function armyOrder(w, side, order_ = {}) {
  planTasks(w, P, L);b.timers.ai = 0;logB(b, `${sd.name}：${{rush: '急がせる', goal: '目標を変更', reserve: '予備を投入', support: '艦砲の支援を要請', stop: '停止を命令', go: '作戦図に戻る'}[o.act]}`, L.att);return {ok: !!done, why: done ? '' : PLAN_WHY.ship, ...(o.act === 'support' ? {near: close} : {})};
 }
 // What each battalion does just now, from the steps (and from what the player has corrected, which goes before them): sd.tasks[key] = {act: 'go'|'stay'|'stop', obj|at, rush}. A battalion with nothing to come is led by the AI as before.
+const byPlanDone = (b, sd, t) => t.act === 'go' && t.obj != null && !t.at && !b.goal && b.map.objectives[t.obj]?.owner === sd.id;/* a correction that is carried out: back to the plan */
 function planTasks(w, P, L) {
  const b = L.b, sd = b.sides[L.att], T = {}, site = L.gen ? 'generator' : 'fort', mine = [...new Set(b.units.filter(u => u.side === L.att).map(unitBn).filter(Boolean))];
  if (!P.over) for (const q of P.steps) {
@@ -36349,7 +36350,7 @@ function planTasks(w, P, L) {
   for (const k of who) { const t = T[k];if (q.state === 'on' || q.state === 'done' && q.act === 'hold') T[k] = {act: 'go', step: q.id, ...(q.to?.at ? {at: q.to.at} : {obj}), ...(q.rush ? {rush: true} : {})};else if (q.state === 'done' && !(t?.act === 'go' && !t.done)) T[k] = {act: 'go', step: q.id, ...(q.to?.at ? {at: q.to.at} : {obj}), done: true};else if (q.state === 'wait' && !t) T[k] = {act: 'stay'}; }
  }
  if (!P.over) for (const k of mine) if (!T[k] && planRole(P, k) !== 'fight') T[k] = {act: 'stay'};/* the reserve, and whoever has another role */
- for (const [k, t] of Object.entries(sd.byPlan || {})) if (t.act === 'go' && t.obj != null && !t.at && !b.goal && b.map.objectives[t.obj]?.owner === L.att) delete sd.byPlan[k];/* done: back to the plan */
+ for (const [k, t] of Object.entries(sd.byPlan || {})) if (byPlanDone(b, sd, t)) delete sd.byPlan[k];
  sd.planned = {...T};sd.tasks = Object.assign(T, sd.byPlan || {});
 }
 // How much is left of those who are to do it, 0–1.
@@ -36419,7 +36420,7 @@ function thinkFlat(b, us, vis, o) {
 }
 // The units of a side with a plan, led force by force: those with the same goal go together, as the AI leads a whole side (think). Returns those without a task, whom the AI leads as before.
 function leadPlan(b, sd, mine, vis) {
- const T = sd.tasks, free = [], force = new Map();
+ const T = sd.tasks, free = [], force = new Map();for (const [k, t] of Object.entries(sd.byPlan || {})) if (byPlanDone(b, sd, t)) { delete sd.byPlan[k];if (sd.planned?.[k]) T[k] = sd.planned[k];else delete T[k]; }/* also where no plan is followed (planTick) */
  for (const u of mine) {
   const t = T[unitBn(u)];u.hurry = !!t?.rush;if (!t) { delete u.force;free.push(u);continue; }
   if (u.rank && (t.act !== 'go' || t.at)) u.rank = null;/* out of the line */
