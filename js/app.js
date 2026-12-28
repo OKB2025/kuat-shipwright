@@ -19920,8 +19920,8 @@ function craftClear(p, near, skip, span) {
 // single file and into the bay — eased from and to its place in the formation; inside the bay it is not drawn.
 function craftRail(w, s, home, o = s.ops) {
  if (!o || (o.k !== 'launch' && o.k !== 'land') || !home || !R.alive(home)) return null;const m = R.mouthsOf(home)[o.m];if (!m) return null;
- const sh = craftShip(home), at = tv.add(sh.c, trialApply(sh.R, m.p)), n = trialApply(sh.R, m.n), ax = trialApply(sh.R, m.ax || [1, 0, 0]), V = R.RULES.hatchV, X = o.k === 'launch' && o.exit > 0 ? o.exit : R.RULES.exitD, off = o.k === 'launch' && o.off ? tv.scale(trialApply(sh.R, [0, 1, 0]), o.off) : null/* 2026-12-03 a rail out of a recessed mouth runs on, or slants, until it is clear of the hull (R launchRail) */, depth = m.d || 10, bend = R.mouthWay(home, m)/* 2026-12-27 a mouth that looks at another part of its own ship: out and in along its way (R mouthWay) */, on = d => tv.add(sh.c, trialApply(sh.R, R.wayAt(home, m, d)));
- const B = o.sp && R.deckBaysOf(home), bay = B?.bays[o.bay];if (bay) return deckRail(w, s, o, m, sh, bay, X, off, bend && home);
+ const sh = craftShip(home), at = tv.add(sh.c, trialApply(sh.R, m.p)), n = trialApply(sh.R, m.n), ax = trialApply(sh.R, m.ax || [1, 0, 0]), V = o.k === 'launch' ? R.launchSpeed(home, m) : R.RULES.hatchV, X = o.k === 'launch' && o.exit > 0 ? o.exit : R.RULES.exitD, off = o.k === 'launch' && o.off ? tv.scale(trialApply(sh.R, [0, 1, 0]), o.off) : null/* 2026-12-03 a rail out of a recessed mouth runs on, or slants, until it is clear of the hull (R launchRail) */, depth = m.d || 10, bend = R.mouthWay(home, m)/* 2026-12-27 a mouth that looks at another part of its own ship: out and in along its way (R mouthWay) */, on = d => tv.add(sh.c, trialApply(sh.R, R.wayAt(home, m, d)));
+ const B = o.sp && R.deckBaysOf(home), bay = B?.bays[o.bay];if (bay) return deckRail(w, s, o, m, sh, bay, X, off, bend && home, V);
  const tc = w.time + (w.acc || 0), gate = R.gateDist(home, m) + 300 * (o.stack || 0), lat = Math.min(12, (m.o?.[0] || 30) * .2);
  return i => {
   const T = o.t0 + i * o.per, side = (i % 2 ? 1 : -1) * lat;
@@ -19939,8 +19939,8 @@ function deckAtt(sh, bay, n, turn, k) {
  return {h: trialApply(sh.R, h), up: trialFrame(trialApply(sh.R, h), trialApply(sh.R, up)).slice(3, 6)};
 }
 function deckRiseY(bay, H, k) { return (bay.hang ? 1 : -1) * (H + 1) * (1 - smoothstep(k)); }
-function deckRail(w, s, o, m, sh, bay, X, off, bend/* the carrier, where the mouth's way turns */) {
- const V = R.RULES.hatchV, v0 = Core.DECK_OPS.speed, lift = Core.DECK_OPS.lift, a = DECK_WAY.a, e1 = (V - v0) / a, c0 = (V - v0) ** 2 / (2 * a), run = e => e < e1 ? v0 * e + a * e * e / 2 : V * e - c0, dims = R.standDims(R.CRAFT[s.craft]), tc = w.time + (w.acc || 0), gate = (bend ? R.gateDist(bend, m) : R.RULES.gateD) + 300 * (o.stack || 0), land = o.k === 'land', at = p => tv.add(sh.c, trialApply(sh.R, p)), side = bay.hang || bay.up;
+function deckRail(w, s, o, m, sh, bay, X, off, bend/* the carrier, where the mouth's way turns */, V) {
+ const v0 = Core.DECK_OPS.speed, lift = Core.DECK_OPS.lift, a = DECK_WAY.a * (V / R.RULES.hatchV) ** 2/* the same way to its speed, whichever it is */, e1 = (V - v0) / a, c0 = (V - v0) ** 2 / (2 * a), run = e => e < e1 ? v0 * e + a * e * e / 2 : V * e - c0, dims = R.standDims(R.CRAFT[s.craft]), tc = w.time + (w.acc || 0), gate = (bend ? R.gateDist(bend, m) : R.RULES.gateD) + 300 * (o.stack || 0), land = o.k === 'land', at = p => tv.add(sh.c, trialApply(sh.R, p)), side = bay.hang || bay.up;
  return i => {
   const T = o.t0 + i * o.per, q = o.sp[i];if (!q) return {hide: true};const way = Core.deckWay(bay, m, q, dims), e = land ? T - tc : tc - T;/* seconds outside the mouth (< 0: inside) */
   if (e <= 0) { const d = -e * v0, k = way.len > 0 ? C.clamp(d / way.len, 0, 1) : 1, l = C.clamp((-e - way.len / v0) / lift, 0, 1);let p = k < 1 ? tv.add(way.out, tv.sub(way.via, way.out), k) : tv.add(way.via, tv.sub(q, way.via), smoothstep(l));/* on its way across, or on its lift over its place */const by = land ? tv.scale(m.n, -1) : m.n;
