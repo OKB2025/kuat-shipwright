@@ -12019,7 +12019,7 @@ function trialLowest(){return trialGasWorld()?TRIAL_AIR.gas:trialGroundClear()+t
 function trialAirWarning(up,h){
  const sink=-tv.dot(trial.V,up),u=trialSystemsUnit(),v=tv.len(trial.V);if(h<Math.max(150,sink*10))return trialGasWorld()?'雲の底に接近中':'地表に接近中';
  if(!(trial.air0>0))return h<130000&&sink>0?'大気圏に接近中':'';
- {const q=trialFoilLimit?.();if(q?.level===2&&(q.open||q.moving))return '速すぎます：Sフォイルが風圧で壊れます。減速してください';}/* 2026-12-28 */
+ {const q=typeof trialFoilLimit==='function'?trialFoilLimit():null;if(q?.level===2&&(q.open||q.moving))return '速すぎます：Sフォイルが風圧で壊れます。減速してください';}/* 2026-12-28 */
  return u&&!u.out&&v>600&&C.airDragRate(u,v)*v>10?'大気圏突入：空気の抵抗で減速中':'';/* the air alone takes more than 1 G off */
 }
 // The units of a battle, and the escorts: none goes into the ground; what it had of speed downward is lost. One that falls without power does (Core planetFall).
