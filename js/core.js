@@ -30896,13 +30896,14 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
    for(const e of centres){if(e.side===wing.side||!e.c)continue;const d2=dot(sub(e.c,ref),sub(e.c,ref));if(d2>engageR*engageR||!seenWing(w,wing.side,e,sys)/* 2026-12-27 */)continue;const rank=d2*(e.id===o.airTarget ? .25 : 1);if(rank<score){score=rank;best=e;}}
    wing.engaged=best?best.id:null;if(best){const info=seenWing(w,wing.side,best,sys);const cruise=Math.min(...out.map(sqCruise));fast=!!info&&len(sub(best.c,wing.c||lead.pos))>C.CRAFT_PASS.chaseRange&&len(info.v||[0,0,0])>=cruise*C.CRAFT_PASS.chase;/* as Core.craftBaseSpeed: top speed only after a fast one far off */goal=info?airInterceptPoint(wing.c||lead.pos,info,fast?Math.min(...out.map(sqSpeed)):cruise):best.c;tight=.35;}
   } else wing.engaged = null;
+  if (wing.engaged && HULLS?.field) pace = Math.sqrt(AIR_FIGHT.rockGap * Math.min(...out.map(s => s.drive ? C.propulsionMotion(s.drive).acc0 : 0)));/* 2026-12-28 among rocks no faster than its craft, parted for the fight, can turn out of a rock's way */
   // 2026-12-27 On its way to a ship not tracked yet the wing makes for where its side holds it, until it sees the ship itself.
   if (o.type === 'strike' && wing.phase === 'go' && !wing.engaged && goal) { const t = byId.get(o.target), c = wing.c || lead.pos, far = t && len(sub(t.pos, c)) > GUESS.sight, p = far ? seenAt(w, wing.side, t) : null; if (p) wing.lastFix = {id: t.id, p: p.slice()}; const at = p || (far && wing.lastFix?.id === t.id ? wing.lastFix.p : null)/* lost: to where it was last held */; if (at && at !== t.pos) goal = add(goal, sub(at, t.pos)); }
   if (o.type !== 'strike' && !wing.engaged && goal) {
    const e = o.type === 'cap' ? null : byId.get(o.target) || home, x = o.escortWing ? wingAirInfo(w, w.wings.get(o.escortWing), sys) : null, q = x ? roundAim(wing, out, goal, WING_ROUND.clear, x.v) : e && !(o.type === 'auto' && o.point) ? (f => roundAim(wing, out, f.c, f.r, f.V))(fleetRound(w, e, wingLayer(w, wing))) : roundAim(wing, out, goal, (o.radius || 15000) * WING_ROUND.cap);
    goal = q.goal;pace = q.pace;hd = q.hd;
   }
-  steerWing(out, goal, hd, dt, tight, fast, o.type === 'strike' ? C.CRAFT_PASS.slow : wing.engaged ? .08 : 1, wing.engaged ? null : pace);
+  steerWing(out, goal, hd, dt, tight, fast, o.type === 'strike' ? C.CRAFT_PASS.slow : wing.engaged ? .08 : 1, wing.engaged && !HULLS?.field ? null : pace);
   // 2026-11-23 An above/below run keeps to its side of the hull through the pass and the egress: a faster craft (the TIE/ln remodel,
   // 1,789 m/s) turned through the target's mid-plane and came out on the far side (tests/fighter-attack-runs.cjs).
   {const r=wing.attackRun,t=o.type==='strike'?byId.get(o.target):null;if((wing.phase==='run'&&r?.lineReady||wing.phase==='egress')&&r&&APPROACH[o.approach]?.[1]&&t&&!t.dead){const floor=t.pos[1]+r.side*(C.hullShape(t.p).hy+RULES.hullM);const up=q=>{const m=len(q.vel||[0,0,0])*dt;q.pos[1]+=clamp(floor-q.pos[1],-m,m);if(q.vel&&q.vel[1]*r.side<0)q.vel[1]=0;}/* no faster than it flies: it was lifted there at once, from wherever it was */;for(const q of out){if((q.pos[1]-floor)*r.side<0)up(q);for(const c of q.indRun?q.ind:[]/* craft in an air fight are not held to the run's floor */)if((c.pos[1]-floor)*r.side<0)up(c);}}}
@@ -31023,7 +31024,7 @@ function craftFormation(k, role, dims) {
 // With no enemy craft within .leave x .range for .rejoinS seconds it is one formation again at its craft's mean place and way; the
 // flight back into the formation's places is not flown (★: the view eases it). No more than RULES.airFightMax craft fly singly in a system at
 // once (★ a safety valve: air control keeps a battle far below it); squadrons past it fight as formations, as before this stage.
-const AIR_FIGHT = Object.freeze({range: C.CRAFT_PASS.fightRange, leave: 1.5, rejoinS: 3, every: C.FLEET_AIR.every, crowd: .5});
+const AIR_FIGHT = Object.freeze({range: C.CRAFT_PASS.fightRange, leave: 1.5, rejoinS: 3, every: C.FLEET_AIR.every, crowd: .5, rockGap: 3000/* ★ m between the rocks of a field that a craft turns in */});
 // Each craft's place in its formation, in the world.
 function squadPlaces(s) {
  const c = CRAFT[s.craft], fw = norm(s.h || [1, 0, 0]), alt = Math.abs(fw[1]) > .97 ? [0, 0, 1] : [0, 1, 0], rt = norm(C.cross(fw, alt)), up = norm(C.cross(rt, fw));
