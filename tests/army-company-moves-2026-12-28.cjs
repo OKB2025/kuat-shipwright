@@ -31,7 +31,7 @@ test('the second echelon keeps its distance and goes through a worn company, whi
  const kill = c => { for (const u of veh(b).filter(u => u.co === c.id && !u.apc).slice(1)) { u.n = 0;u.line.length = 0;u.wait.length = 0; } };const first = C.find(c => c.e === 0);sd.went = -1e9;kill(first);const t = b.time;while (first.e === 0 && b.time < t + 20 && !b.result) G.step(b, 1);
  assert.equal(first.e, 1, 'it is relieved');assert.equal(C.filter(c => c.e === 0).length, 2);assert.ok(b.log.some(l => /と交代して前へ出る/.test(l.text)));
  // Then the other two as well: the reserve is all there is.
- for (const c of C.filter(c => c.e === 0)) kill(c);sd.went = -1e9;const t2 = b.time;while (!sd.sent && b.time < t2 + 20 && !b.result) G.step(b, 1);assert.ok(sd.sent || b.result, 'the reserve goes in');
+ for (const c of C.filter(c => c.e === 0)) kill(c);sd.went = -1e9;const t2 = b.time;while (!sd.resOut && b.time < t2 + 20 && !b.result) G.step(b, 1);assert.ok(sd.resOut || b.result, 'the reserve goes in');
 });
 
 test('the guns fire no nearer to the men than 400 m, to carriers 300 and to tanks 200', () => {
@@ -49,4 +49,23 @@ test('a garrison has a company at each objective, and what its men got out of st
 
 test('what it says has English words', () => {
  const lang = fs.readFileSync(path.join(root, 'js/lang-en.js'), 'utf8'), core = fs.readFileSync(path.join(root, 'js/core.js'), 'utf8');for (const w of ['中隊ごとの縦隊で進む', '小隊ごとの縦隊に開く', '横に開く', 'と交代して前へ出る', '予備を前へ出す']) { assert.ok(core.includes(w), w);const l = lang.split('\n').find(l => l.includes(w + '":'));assert.ok(l && !jp.test(l.split('": "')[1]), w); }
+});
+
+test('a landing keeps its fighter cover, and its headquarters stays the reserve after the last wave', () => {
+ const b = army('cis', 'sweep', 1), sd = b.sides[0], seen = new Set();b.support = {side: 0, ships: [], busy: 0, strike: 4, cover: 8, craft: {strike: null, cover: null}};
+ while (!b.result && b.time < 420) { G.step(b, 1);for (const a of b.airs) if (a.pass) seen.add(a); }
+ assert.ok(seen.size >= 1, 'fighters pass over the craft');assert.ok(sd.sent > 0, 'waves have flown');const hq = b.units.filter(u => u.side === 0 && u.kind === 'veh' && /大隊本部/.test(u.name));assert.ok(hq.length && (sd.resOut || hq.every(u => u.ech === 'res')), hq.map(u => u.ech).join());
+});
+
+test('what the player orders by hand stands: the order of a platoon in a company that relieves another, and the formation', () => {
+ const b = army('cis', 'maneuver', 15), sd = b.sides[0];G.command(b, 0, 'assist');while (b.time < 60) G.step(b, 1);const C = G.companies(b, sd), l = veh(b).filter(u => !u.apc), first = l.filter(u => u.co === C[0].id), one = l.find(u => u.co === C[2].id);
+ G.formation(b, first.map(u => u.id), 'abreast');G.order(b, [one.id], {type: 'move', to: [300, 3500]});for (let i = 0; i < 20; i++) G.step(b, 1);assert.ok(first.every(u => u.form.want === 'abreast'));
+ for (const u of first.slice(1)) { u.n = 0;u.line.length = 0;u.wait.length = 0; }
+ sd.went = -1e9;while (!b.log.some(e => /交代/.test(e.text)) && b.time < 200) { G.step(b, 1);if (b.time < 130) assert.equal(one.order.type, 'move'); }
+ assert.ok(one.byHand);assert.notEqual(one.order.type, 'hold');
+});
+
+test('a regiment without such companies beside the Army keeps its own two echelons', () => {
+ const cfg = G.clashConfig('empire', 'cis', {seed: 1, kind: 2, land: FLAT, mission: 'front', armies: ['empireArmy', null], mass: [1, 2]});cfg.sides[0].forces = G.forcesFromRegiments([G.makeArmy('empire', 'empire'), G.makeArmy('empire', 'empireArmy')], 'empire', 'x');
+ const b = G.createBattle(cfg);G.start(b);for (let i = 0; i < 40; i++) G.step(b, 1);const w = veh(b).filter(u => /^(atat|atst|dv_at_)/.test(u.key));assert.ok(w.length > 8 && w.every(u => u.ech === 0 || u.ech === 1), [...new Set(w.map(u => u.ech))].join());
 });
