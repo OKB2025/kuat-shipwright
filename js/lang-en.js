@@ -4887,7 +4887,7 @@ root.KS_EN={
   "{0} 本（専用 {1}・共用 {2}）": "{0} paths ({1} dedicated, {2} shared)",
   "{0} 基 · {1}": "{0} units · {1}",
   "{0} 系統が蓄熱": "{0} systems storing heat",
-  "敵の軌道砲が上空の艦を狙っています（次の一発まで {0} 秒）。降りた部隊が壊すと止まります": "The enemy's orbital gun is firing at the ships overhead (next shot in {0} s). Troops who land can destroy it",
+  "敵の軌道砲が上空の艦を狙っています（次の一発まで {0} 秒）。艦砲射撃か降りた部隊で壊すと止まります": "The enemy's orbital gun is firing at the ships overhead (next shot in {0} s). The ships' guns or troops who land can destroy it",
   "軌道砲が上空の敵艦を狙っています（次の一発まで {0} 秒）": "The orbital gun is firing at the enemy ships overhead (next shot in {0} s)",
   "{0}：軌道砲が{1}を砲撃": "{0}: the orbital gun fires at {1}",
   "{0}：軌道砲の弾が命中": "{0}: hit by the orbital gun",
