@@ -53,6 +53,8 @@ test('a unit is looked at for streaks only when it moves against the followed on
 test('the marks go to the shader in the model frame, eight at most',()=>{
  const f=new Function(cut('const BURN_AT =','// How far a unit goes against')+';return burnUniforms;')();assert.equal(f(null),null);assert.equal(f([]),null);
  const u=f(Array.from({length:10},(_,i)=>({p:[i,2,3],r:4+i,k:.5,heat:.25})));near([...u.at.slice(28)],[7,2,3,11]);near([...u.k.slice(0,2)],[.5,.25]);const one=f([{p:[1,1,1],r:2,k:1}]);near([...one.at.slice(0,8)],[1,1,1,2,0,0,0,0]);near([...one.k.slice(0,4)],[1,0,0,0]);
+ // 2026-12-28 four figures a mark: soot, glow, how much of it is a hole, how it burns in there (docs/destruction-scenes-2026-12-25.md); a hull without a hole is drawn as before.
+ assert.equal(one.open,false);const hole=f([{p:[1,1,1],r:2,k:1},{p:[5,1,1],r:4,k:.8,open:.4,fire:.6,n:[0,1,0]}]);assert.equal(hole.open,true);near([...hole.k.slice(4,8)],[.8,0,.4,.6]);near([...hole.d.slice(3,6)],[0,1,0]);
 });
 test('without the switches, in the design view and in a list, the picture goes straight to the canvas',()=>{
  const G=page.x.Gfx||page.run('Gfx'),calls=[],make=fx=>Object.assign(Object.create(G.Renderer.prototype),{fx,gl:{FRAMEBUFFER:1,bindFramebuffer:(...a)=>calls.push(a)},postProgram:()=>({}),postTargets:()=>({fb:'aside'}),post:null});
