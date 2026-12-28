@@ -29083,7 +29083,7 @@ const foundShip = (w, side, u) => !!u && alive(u) && (contactStage(w, side, u) >
 function raidLook(w) {
  for (const x of w.wings.values()) { if (x.raid?.phase !== 'strike') continue;const saw = w.sides[x.side].craftSaw || (w.sides[x.side].craftSaw = new Map());for (const u of systemUnits(w, x.raid.to)) if (u.side !== x.side && alive(u) && !u.warp && raidSees(w, x, u)) saw.set(u.id, {t: w.time, sys: u.sys}); }
 }
-const raidFound = (w, side, u) => { const k = u && w.sides[side]?.craftSaw?.get(u.id);return !!k && k.sys === u.sys && w.time - k.t <= 2 * RULES.detectEvery; };
+const raidFound = (w, side, u) => { const k = u && w.sides?.[side]?.craftSaw?.get(u.id);return !!k && k.sys === u.sys && w.time - k.t <= 2 * RULES.detectEvery; };
 function noteContact(w, side, g, o) {
  const us = g.units.map(id => w.units.get(id)).filter(alive), sd = w.sides[side], had = sd.contacts.get(g.id), base = {gid: g.id, sys: o.sys, time: w.time, transit: !!o.transit, eta: o.eta || null};let c;
  // 2026-12-27 What the record holds is what this source can tell (docs/sensing-ai-2026-12-27.md); it was a copy of the group's true numbers.
