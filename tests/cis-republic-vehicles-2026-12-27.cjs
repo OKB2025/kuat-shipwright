@@ -8,7 +8,7 @@ const OWN = {atte: 'at_te', atrt: 'at_rt', atap: 'at_ap', av7: 'av_7', spha: 'sp
 
 test('each walker of the table goes by its own design, and no design by a type that is not its own', () => {
  for (const [type, ref] of Object.entries(OWN)) { const p = G.vehicleProfile(type);assert.equal(p.ref, ref);assert.equal(p.hp, Y.blueprints[ref].ground.hp);assert.equal(R.VEHICLES['dv_' + ref].stands, true, ref + ' is chosen by its type'); }
- for (const k of ['droideka', 't2b', 't47', 'itt', 'speeder', 'apc']/* 2026-12-27 the AAT, the MTT, the Hailfire, the TX-130 and the BARC go by designs of their own now (tests/ground-every-vehicle-2026-12-27.cjs) */) assert.equal(G.vehicleProfile(k).ref, null, k);
+ for (const k of ['droideka', 't2b', 't47', 'speeder']/* 2026-12-28 expectation changed (user「砲塔無しのシャリオットのAPCタイプを作って」, docs/table-craft-to-designs-2026-12-28.md): the ITT and the APC are the Chariot (was: with them) *//* 2026-12-27 the AAT, the MTT, the Hailfire, the TX-130 and the BARC go by designs of their own now (tests/ground-every-vehicle-2026-12-27.cjs) */) assert.equal(G.vehicleProfile(k).ref, null, k);
  assert.deepEqual([G.vehicleProfile('atat').ref, G.vehicleProfile('atst').ref], ['at_at', 'at_st']);
  const all = Object.keys(R.VEHICLES).filter(k => !R.VEHICLES[k].ground).map(k => G.vehicleProfile(k)?.ref).filter(Boolean);assert.equal(new Set(all).size, all.length, 'one type to a design');
 });
@@ -23,7 +23,7 @@ test('the designs are whole: vehicles of their side, with no riders in them', ()
 test('a battle asks for the records of its own vehicles only', () => {
  const of = (a, d, i) => plain(G.recordsFor(G.clashConfig(a, d, {armies: i || []}).sides.flatMap(s => s.forces))).sort();
  // 2026-12-27 each army's own companies (docs/army-doctrine-2026-12-27.md): the walkers' regiment has AT-ACTs, AT-ST/As and AT-SWs, the Republic's battalion AV-7s, the Separatists' regiment two HAG-Ms
- assert.deepEqual(of('empire', 'cis'), ['aat', 'at_act', 'at_at', 'at_st', 'at_st_a', 'at_sw', 'dsd1', 'hag_m', 'ig_227', 'mtt', 'og_9']);assert.deepEqual(of('republic', 'cis'), ['aat', 'at_rt', 'at_te', 'av_7', 'barc_speeder', 'dsd1', 'hag_m', 'ig_227', 'mtt', 'og_9', 'tx_130']);
+ assert.deepEqual(of('empire', 'cis', ['empire'])/* 2026-12-28 the walkers' battalion; without a choice the Army's stands there (docs/army-main-force-2026-12-28.md) */, ['aat', 'at_act', 'at_at', 'at_st', 'at_st_a', 'at_sw', 'dsd1', 'hag_m', 'ig_227', 'mtt', 'og_9']);assert.deepEqual(of('republic', 'cis'), ['aat', 'at_rt', 'at_te', 'av_7', 'barc_speeder', 'dsd1', 'hag_m', 'ig_227', 'mtt', 'og_9', 'tx_130']);
  assert.deepEqual(plain(G.recordsFor(['t2b', 'atst', 'atst', 'none', {kind: 'inf'}])), ['at_st']);assert.deepEqual(plain(G.recordsFor(['dv_aat'])), ['aat']);
 });
 test('the page fetches what is asked for once, and lets go of what the next battle does not need', async () => {
