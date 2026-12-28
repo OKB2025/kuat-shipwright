@@ -27,7 +27,7 @@ test('the profile table: manual and automated, with the factors of the user\'s t
 });
 
 test('each base quantity works by its factor (Dreadnought parts)',()=>{
- const {s}=ref(),pick=k=>s.parts.find(p=>p.k===k),auto=p=>({...p,crewProfile:'automated'});
+ const {s}=ref(),pick=k=>({...s.parts.find(p=>p.k===k),techGen:1})/* 2026-12-28 (user「等級「なし」はなくして」): the base quantities are the first generation's; one with none written is of the fourth now */,auto=p=>({...p,crewProfile:'automated'});
  {const p=pick('command'),V=C.partVolume(p),c=C.partCrewBase(s,p),a=C.partCrewBase(s,auto(p));assert.equal(c.role,'command');near(c.n,V*.08,1e-9);near(a.n,V*.04,1e-9);}
  {const p=pick('firecontrol'),V=C.partVolume(p),c=C.partCrewBase(s,p),a=C.partCrewBase(s,auto(p));assert.equal(c.role,'control');near(c.n,V*.08,1e-9);near(a.n,V*.06,1e-9);}
  {const p=pick('gen'),W=C.ratedReactorPower(p),c=C.partCrewBase(s,p),a=C.partCrewBase(s,auto(p));assert.equal(c.role,'engineering');near(c.transferW,W,W*1e-12);rel(c.n,100+W*1.5e-21,1e-12);rel(a.n,20+W*.2e-21,1e-12);}

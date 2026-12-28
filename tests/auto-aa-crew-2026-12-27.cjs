@@ -11,7 +11,7 @@ const load=k=>C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join
 test('every point defence gun, automated: at most 5 a mount, and never more than before',()=>{
  let n=0;for(const k in C.FITS){const d=C.FITS[k];if(d.cat!=='w'||d.craft||k==='shipMsl')continue;const f={k,s:1},auto=C.fitMountCrew({...f,crewProfile:'automated'}),was=(C.fitSpec(f).crew||0)*A.gunMountK,pd=C.weaponRoles(C.fitSpec(f)).pointDefense;
   if(pd){n++;near(auto,Math.min(was,5),k);}else near(auto,was,k+' is not a point defence gun');
-  near(C.fitMountCrew(f),(C.fitSpec(f).crew||0)*M.gunMountK,k+' manned');}
+  near(C.fitMountCrew({...f,techGen:1}),(C.fitSpec(f).crew||0)*M.gunMountK,k+' manned');/* 2026-12-28 (user「等級「なし」はなくして」, docs/no-unset-generation-2026-12-28.md): the full hands are the first generation's; one with none written is of the fourth now */}
  assert.ok(n>=7,`${n} point defence guns`);
 });
 
