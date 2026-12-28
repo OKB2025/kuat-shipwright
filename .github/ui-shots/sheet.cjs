@@ -1,6 +1,6 @@
 // The proposal sheets put together from the pictures taken before (in/*.jpg).
 const pw=require('playwright'),fs=require('fs'),path=require('path');
-const im=n=>`<img src="data:image/jpeg;base64,${fs.readFileSync(path.join(__dirname,'in',n+'.jpg')).toString('base64')}">`;
+const im=n=>!fs.existsSync(path.join(__dirname,'in',n+'.jpg'))?'':`<img src="data:image/jpeg;base64,${fs.readFileSync(path.join(__dirname,'in',n+'.jpg')).toString('base64')}">`;
 const css=`*{box-sizing:border-box;margin:0}body{background:#0e151a;color:#e8f0f2;font:500 25px/1.5 "Zen Kaku Gothic New","Noto Sans CJK JP","Noto Sans JP",sans-serif;padding:26px}h1{font-size:38px;margin-bottom:4px}h2{font-size:29px;color:#ffb54a;margin:22px 0 6px}p{color:#b9c8ce;margin-bottom:8px}img{display:block;width:100%;border-radius:12px;border:1px solid #2c3d46}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #2c3d46;padding:12px 10px;text-align:left;vertical-align:top}th{color:#8fa3ab;font-weight:500;font-size:21px;white-space:nowrap}td b{color:#ffcf8a;font-size:29px;white-space:nowrap}td.s{color:#a9bcc5;font-size:22px}`;
 const row=(a,b,c)=>`<tr><td><b>${a}</b></td><td>${b}</td><td class="s">${c}</td></tr>`;
 const two=(a,b)=>`<tr><td><b>${a}</b></td><td>${b}</td></tr>`,CARDS=require('./cards.js');
