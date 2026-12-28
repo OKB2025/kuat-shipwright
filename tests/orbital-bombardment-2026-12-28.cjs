@@ -16,10 +16,10 @@ test('a gun gives what its own bolt can: the ship says how many of its guns can 
  const weak = {...D.imperial2.p, modules: D.imperial2.p.modules.map((m, i) => m.k === 'weapon' && !m.pd ? {...m, bolt: S.shotTT * (i % 2 ? 1 : 8)} : m)}, w = G.supportShip({id: 'b', name: 'b', p: weak});assert.ok(w.heavy[0] === w.guns && w.heavy[1] > 0 && w.heavy[1] < w.guns && w.heavy[2] === 0, JSON.stringify(w.heavy));
 });
 test('support is what it was: the same battle, shot by shot', () => {
- const a = battle(), b = battle();b.support.ships.forEach(q => delete q.heavy);steps(a, 200);steps(b, 200);assert.equal(JSON.stringify(G.summary(a)), JSON.stringify(G.summary(b)));assert.ok(battle().shells === undefined);const c = battle();steps(c, 2);assert.ok(c.shells.length && c.shells.every(s => s.wide === undefined && s.shot === undefined));
+ const a = battle(), b = battle();b.support.ships.forEach(q => delete q.heavy);steps(a, 200);steps(b, 200);assert.equal(JSON.stringify(G.summary(a)), JSON.stringify(G.summary(b)));assert.ok(battle().shells === undefined);const c = battle();steps(c, 3);assert.ok(c.shells.length && c.shells.every(s => s.wide === 1 && s.shot === undefined));/* 2026-12-28 each comes from a gun (from, module), one after another (user「実際にそこに射撃して」) */assert.ok(c.shells.every(s => s.from[1] > 2e5 && Number.isInteger(s.module) && s.t - s.t0 > .5 && s.t - s.t0 < 1.5));
 });
-test('the more power the wider the harm: vehicles and gun positions go first, many of the men hold out', () => {
- const got = [0, 1, 2].map(i => { const b = battle(i), was = [vehicles(b), men(b)];steps(b, 100);return {veh: vehicles(b) / was[0], men: men(b) / was[1], wide: b.shells.find(s => s.ship)?.wide}; });assert.ok(got[0].veh > got[1].veh && got[1].veh >= got[2].veh, JSON.stringify(got));assert.ok(got[2].men > .15, 'ground troops are still needed: ' + JSON.stringify(got));
+test('the more power the wider the harm: more of the men about the place are hit, many of them hold out; what is laid on is hit at any power', () => {
+ const got = [0, 1, 2].map(i => { const b = battle(i, {ships: 1}), was = [vehicles(b), men(b)];steps(b, 46);return {veh: vehicles(b) / was[0], men: men(b) / was[1]}; });/* 2026-12-28 expectation changed: with a spread of some 10 m and not 140 the weakest shot too hits the gun position it is laid on (was: fewer vehicles left with more power) */assert.ok(got.every(q => q.veh < .1) && got[0].men > got[1].men && got[1].men > got[2].men, JSON.stringify(got));assert.ok(got[2].men > .15, 'ground troops are still needed: ' + JSON.stringify(got));
 });
 test('by themselves the guns keep the farther from their own men the stronger they fire', () => {
  for (const i of [0, 1, 2]) {
