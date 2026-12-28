@@ -23,8 +23,8 @@ test('planets told of as desert, ice, forest, swamp, lava, city are that', () =>
 });
 
 test('the same place is the same country each time, and the places to come down at are what they are called', () => {
- for (const k of ['naboo', 'hoth', 'ryloth', 'scarif', 'coruscant', 'moncala']) { const W = of(k), l = World.sites(W);assert.ok(l.length >= 1);assert.equal(new Set(l.map(q => q.biome)).size, l.length);
-  for (const s of l) if (k !== 'moncala') { const q = World.at(W, s.n);assert.equal(q.biome, s.biome);assert.equal(q.sea, false);assert.equal(World.at(W, s.n).e, q.e); }
+ for (const k of ['naboo', 'hoth', 'ryloth', 'scarif', 'coruscant', 'moncala']) { const W = of(k), l = World.sites(W);assert.ok(l.length >= 1);assert.equal(new Set(l.map(q => q.key)).size, l.length);
+  for (const s of l) if (k !== 'moncala') { const q = World.at(W, s.n);assert.equal(q.biome, s.biome);assert.equal(q.lie, s.lie);assert.equal(q.sea, false);assert.equal(World.at(W, s.n).e, q.e); }
   for (let i = 0; i < 12; i++) { const p = World.pick(W, R.rng(i));if (k !== 'moncala') assert.equal(World.at(W, p.n).sea, false); } }
  const names = World.sites(of('naboo')).map(q => q.biome);for (const b of ['grass', 'forest', 'swamp', 'mount']) assert.ok(names.includes(b), b);
 });
@@ -46,10 +46,31 @@ test('without a place a battle has the land its kind had, step for step', () => 
 });
 
 test('a battle in a country has its shares of woods, hills and water', () => {
- for (const k of World.KEYS) { const T = World.BIOMES[k].terrain;let n = [0, 0, 0, 0];for (let s = 1; s <= 6; s++) { const m = G.makeMap(s, 2, k);assert.equal(m.biome, k);assert.equal(m.urban, !!T[3]);m.t.forEach(x => n[x]++); }
-  const all = n.reduce((p, q) => p + q);assert.ok(Math.abs(n[2] / all - T[1]) < .02, k);assert.ok(n[1] / all <= T[0] + .01 && n[1] / all >= T[0] * .55 - .01, `${k} ${n[1] / all}`);assert.ok(n[3] / all <= T[2] + .01, k); }
+ for (const k of World.KEYS) { const T = World.BIOMES[k].terrain;let n = [0, 0, 0, 0];for (let s = 1; s <= 6; s++) { const m = G.makeMap(s, 2, k);assert.equal(m.biome, k);assert.equal(m.urban, !!T[3]);m.t.forEach(x => n[x]++); }/* the squares by the landing zone and the objectives are clear of woods */
+  const all = n.reduce((p, q) => p + q);assert.ok(Math.abs(n[2] / all - T[1]) < .02, k);assert.ok(n[1] / all <= T[0] + .01 && n[1] / all >= T[0] * .5 - .01, `${k} ${n[1] / all}`);assert.ok(n[3] / all <= T[2] + .01, k); }
  const b = G.createBattle(G.drillConfig({seed: 7, kind: 2, ground: {biome: 'desert', place: '赤道付近の砂漠', at: {planet: planet('tatooine'), n: [1, 0, 0]}}}));assert.equal(b.map.biome, 'desert');assert.equal(b.planet.place, '赤道付近の砂漠');assert.ok(!b.map.t.includes(1), 'no woods in the desert');
  assert.equal(G.createBattle(G.drillConfig({seed: 7, ground: {biome: 'constructor'}})).map.biome, undefined, 'a name that is no country is none');
+});
+
+test('plains are as usual as the climate says: flat grassland, desert, ice and forest, and the heights in the mountains', () => {
+ let flat = 0, high = 0;for (const k of solid) { const l = World.liesOf(of(k));assert.ok(Math.abs(l.flat + l.hills + l.high - 1) < 1e-9);flat += l.flat / solid.length;high += l.high / solid.length; }
+ assert.ok(flat > .45 && flat < .75, `a plain every other time: ${flat}`);assert.ok(high > .05 && high < .25, String(high));
+ const lies = k => World.liesOf(of(k));assert.ok(lies('tatooine').flat > .45);assert.ok(lies('kijimi').high > .4, 'a world of mountains stays one');assert.ok(lies('alderaan').high > .25);
+ const slope = (k, key) => { const P = planet(k), W = World.of(P), s = World.sites(W).find(q => q.key === key);assert.ok(s, `${k} ${key}`);return X.landSite(W, s.n, P.radius, World.terrainFor(s.biome, s.lie), {plain: s.lie === 'flat'}); };
+ for (const [k, key] of [['naboo', 'grass'], ['tatooine', 'desert'], ['hoth', 'ice'], ['endor', 'forest']]) { const a = slope(k, key), b = slope(k, key + ':hills');assert.ok(a.slope < 2 && a.steep < .02, `${k} ${key} ${a.slope}`);assert.ok(b.slope > a.slope * 1.5, `${k} ${key}: ${b.slope}`); }
+ assert.ok(slope('naboo', 'mount').slope > 5);assert.equal(G.terrainShares(2, 'grass', 'flat')[1] < .01, true);
+});
+
+test('a forest is trees as far as one sees, on the field and round it, with room to land and about the objectives', () => {
+ const P = planet('endor'), W = World.of(P), s = World.sites(W).find(q => q.key === 'forest'), q = X.landSite(W, s.n, P.radius, World.terrainFor('forest', 'flat'), {plain: true}), S = q.S, [u, v] = q.uv;
+ const share = (x0, y0, w, d) => { let n = 0, all = 0;for (let y = y0; y < y0 + d; y += 90) for (let x = x0; x < x0 + w; x += 90) { all++;n += X.woodsAt(S, u + x, v + y) > .5; }return n / all; };
+ S.clear = [];const near = share(-1500, -1000, 3000, 2000), far = share(-6000, -6000, 12000, 12000);assert.ok(near > .6 && far > .6, `${near} ${far}`);
+ S.clear = [{u, v: v + 820, w: 3200, d: 440}];assert.ok(share(-1500, 660, 3000, 320) < .02, 'the landing zone is clear');assert.ok(share(-1500, -1000, 3000, 1500) > .55);
+ const T = World.BIOMES.forest.terrain;assert.ok(T[0] > .7);const m = G.makeMap(3, 2, 'forest', 'flat');for (const o of m.objectives) assert.notEqual(m.t[Math.floor(o.pos[1] / 100) * m.cols + Math.floor(o.pos[0] / 100)], 1);
+ // None in the desert, on an ice world, in the water; and a tile that is drawn has them at its points.
+ for (const [k, key] of [['tatooine', 'desert'], ['hoth', 'mount']]) { const Q = planet(k), w = World.of(Q);assert.equal(X.landOf(w, S.at).woods, false, k); }
+ const t2 = X.landWith(S, () => X.landTile(P.kind, 1, Math.floor(u / 1024), Math.floor(v / 1024), null));assert.ok(t2.wooded && t2.D.length === (33 * 33 + 4 * 33));assert.equal(X.landTile(2, 1, 3, 3, null).D, null, 'the land by kind has none');
+ for (const T of Object.values(X.TREES)) for (const k of ['near', 'simple']) { const V = X.treeMesh(T[k]);assert.equal(V.length % 21, 0);assert.ok(V.length / 21 <= (k === 'simple' ? 26 : 70), 'light ones'); }
 });
 
 test('a landing in the fleet battle is fought in a country of the planet it is on, a siege always in the same', () => {
@@ -65,7 +86,7 @@ test('a landing in the fleet battle is fought in a country of the planet it is o
 });
 
 test('the land one stands on follows the map: its relief, its colours, its water', () => {
- const site = (k, biome) => { const P = planet(k), W = World.of(P), s = World.sites(W).find(q => q.biome === biome) || World.sites(W)[0];return {P, W, s, q: X.landSite(W, s.n, P.radius, World.BIOMES[s.biome].terrain)}; };
+ const site = (k, biome) => { const P = planet(k), W = World.of(P), s = World.sites(W).find(q => q.biome === biome) || World.sites(W)[0];return {P, W, s, q: X.landSite(W, s.n, P.radius, World.terrainFor(s.biome, s.lie), {plain: s.lie === 'flat'})}; };
  const look = o => X.landWith(o.q.S, () => X.landLook(o.P.kind, o.q.uv[0], o.q.uv[1]));const a = look(site('tatooine', 'desert')), b = look(site('endor', 'forest')), c = look(site('hoth', 'ice'));
  assert.ok(a.c[0][0] > a.c[0][2] * 1.5, 'sand');assert.ok(b.c[0][1] > b.c[0][0] * 1.3 && b.wood > .5, 'green, wooded');assert.ok(c.c[0][2] > .7, 'white');
  for (const [k, z] of [['naboo', 'grass'], ['naboo', 'mount'], ['endor', 'forest'], ['tatooine', 'desert'], ['hoth', 'ice'], ['mustafar', 'lava']]) { const o = site(k, z);assert.ok(o.q.wet < .2 && o.q.steep < .4, `${k} ${z} ${o.q.wet} ${o.q.steep}`); }
@@ -79,5 +100,5 @@ test('the page: drills choose a planet and a place; every new word is in English
  assert.match(app, /data-gds="planet"/);assert.match(app, /data-gds="place"/);assert.match(app, /World\.lookOf\(sy\)/);const kana = /[ぁ-んァ-ヶ一-龠]/;
  for (const k of World.KEYS) assert.ok(!kana.test(t(World.BIOMES[k].name)), World.BIOMES[k].name);
  for (const p of ['naboo', 'hoth', 'tatooine', 'scarif', 'mustafar']) for (const s of World.sites(of(p))) assert.ok(!kana.test(t(s.name)), t(s.name));
- for (const s of ['惑星', '降下地点', '指定しない（演習場）']) assert.ok(!kana.test(t(s)), s);
+ for (const s of ['惑星', '降下地点', '指定しない（演習場）', '乱数で決める']) assert.ok(!kana.test(t(s)), s);
 });

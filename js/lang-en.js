@@ -14729,6 +14729,9 @@ Object.assign(root.KS_EN.terms,{
  "島": "Island",
  "惑星": "Planet",
  "降下地点": "Landing site",
+ "乱数で決める": "By the seed",
+ "{0}（平地）": "{0} (plain)",
+ "{0}（丘陵）": "{0} (hills)",
  "指定しない（演習場）": "None (training ground)",
  "{0}には、この戦い方に向く開けた平地がありません。下の地形の演習場で戦います。": "{0} has no open level ground suited to this kind of battle. It will be fought on a training ground of the terrain below."
  });

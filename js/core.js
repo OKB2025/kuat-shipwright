@@ -26649,29 +26649,32 @@ const floor = Math.floor, clamp = (x, a, b) => x < a ? a : x > b ? b : x, step =
 const unit = v => { const l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1;return [v[0] / l, v[1] / l, v[2] / l]; };
 // ---------- the countries ----------
 // at: the warmth, wet and ruggedness (about 0 … 1) it belongs to. terrain: shares of woods (or crystals, or blocks), hills and water on the battle's map of cells (Ground.makeMap), 4th: they are blocks. c: the low ground (two colours), the rock, the heights, the shore, what flows.
+// tree: what grows in its woods, [colour, about how high (m), its shape, how wide against others of it]; without it what the shares call woods are rocks or crystals. A forest is trees as far as one sees, with clearings (Gfx.landWoods).
 // land: the relief one stands on (Gfx.landAt, its K): low, hill, high (m), share of mountains, wide (half a river, m), vale; dunes (m), steps (mesas), craters, dry (beds without water). ★ all of it.
 const BIOMES = Object.freeze({
- grass: {name: '草原', at: [.55, .5, .3], terrain: [.10, .08, .04], c: [[.18, .27, .11], [.36, .35, .19], [.38, .34, .29], [.92, .94, .97], [.66, .60, .45], [.045, .16, .22]], land: {low: 80, hill: 110, high: 1500, share: .24, wide: 70, vale: 2600}},
- forest: {name: '森林', at: [.5, .78, .45], terrain: [.36, .10, .05], c: [[.055, .14, .045], [.10, .19, .06], [.25, .24, .20], [.16, .22, .10], [.33, .29, .20], [.05, .12, .12]], land: {low: 70, hill: 210, high: 1400, share: .34, wide: 70, vale: 2200, wood: 1}},
- jungle: {name: '密林', at: [.95, .85, .4], terrain: [.40, .08, .07], c: [[.05, .16, .035], [.13, .23, .05], [.27, .24, .19], [.18, .26, .09], [.38, .33, .21], [.06, .13, .10]], land: {low: 60, hill: 220, high: 1200, share: .32, wide: 80, vale: 2000, wood: 1}},
- swamp: {name: '湿地', at: [.8, 1.05, .05], terrain: [.22, .02, .18], c: [[.10, .13, .055], [.20, .19, .10], [.22, .20, .15], [.18, .20, .11], [.20, .17, .11], [.055, .07, .045]], land: {low: 14, hill: 24, high: 300, share: .08, wide: 120, vale: 3200, wood: .7}},
- steppe: {name: '乾いた草地', at: [.72, .28, .3], terrain: [.05, .10, .01], c: [[.38, .34, .18], [.50, .43, .25], [.42, .35, .26], [.55, .50, .40], [.60, .52, .36], [.10, .18, .20]], land: {low: 100, hill: 120, high: 1500, share: .28, wide: 40, vale: 1800}},
+ grass: {name: '草原', at: [.55, .5, .3], terrain: [.14, .08, .04], tree: [[.13, .23, .08], 14, 'ball'], c: [[.18, .27, .11], [.36, .35, .19], [.38, .34, .29], [.92, .94, .97], [.66, .60, .45], [.045, .16, .22]], land: {low: 80, hill: 110, high: 1500, share: .24, wide: 70, vale: 2600}},
+ forest: {name: '森林', at: [.5, .78, .45], terrain: [.78, .10, .05], tree: [[.060, .145, .045], 26, 'cone'], c: [[.055, .14, .045], [.10, .19, .06], [.25, .24, .20], [.16, .22, .10], [.33, .29, .20], [.05, .12, .12]], land: {low: 70, hill: 210, high: 1400, share: .34, wide: 70, vale: 2200, wood: 1}},
+ jungle: {name: '密林', at: [.95, .85, .4], terrain: [.82, .08, .07], tree: [[.062, .155, .040], 28, 'ball', 1.5], c: [[.05, .16, .035], [.13, .23, .05], [.27, .24, .19], [.18, .26, .09], [.38, .33, .21], [.06, .13, .10]], land: {low: 60, hill: 220, high: 1200, share: .32, wide: 80, vale: 2000, wood: 1}},
+ swamp: {name: '湿地', at: [.8, 1.05, .05], terrain: [.46, .02, .18], tree: [[.115, .150, .065], 17, 'ball', 1.35], c: [[.10, .13, .055], [.20, .19, .10], [.22, .20, .15], [.18, .20, .11], [.20, .17, .11], [.055, .07, .045]], land: {low: 14, hill: 24, high: 300, share: .08, wide: 120, vale: 3200, wood: .7}},
+ steppe: {name: '乾いた草地', at: [.72, .28, .3], terrain: [.05, .10, .01], tree: [[.29, .28, .13], 8, 'ball'], c: [[.38, .34, .18], [.50, .43, .25], [.42, .35, .26], [.55, .50, .40], [.60, .52, .36], [.10, .18, .20]], land: {low: 100, hill: 120, high: 1500, share: .28, wide: 40, vale: 1800}},
  desert: {name: '砂漠', at: [.95, .05, .2], terrain: [0, .10, 0], c: [[.80, .64, .42], [.70, .50, .32], [.58, .36, .23], [.76, .56, .38], [.72, .58, .40], [.12, .24, .22]], land: {low: 150, hill: 60, high: 700, share: .28, wide: 34, vale: 1000, dry: 1, dunes: 16}},
  rock: {name: '岩石砂漠', at: [.85, .05, .8], terrain: [0, .22, 0], c: [[.68, .50, .33], [.56, .38, .24], [.50, .31, .20], [.70, .50, .34], [.62, .47, .32], [.12, .24, .22]], land: {low: 150, hill: 80, high: 1000, share: .58, wide: 34, vale: 1000, dry: 1, steps: 1}},
- tundra: {name: 'ツンドラ', at: [.2, .4, .3], terrain: [.04, .10, .06], c: [[.34, .34, .25], [.47, .45, .38], [.38, .36, .33], [.90, .92, .95], [.50, .47, .40], [.10, .20, .26]], land: {low: 70, hill: 130, high: 1500, share: .28, wide: 80, vale: 2600}},
+ tundra: {name: 'ツンドラ', at: [.2, .4, .3], terrain: [.08, .10, .06], tree: [[.18, .23, .16], 7, 'cone'], c: [[.34, .34, .25], [.47, .45, .38], [.38, .36, .33], [.90, .92, .95], [.50, .47, .40], [.10, .20, .26]], land: {low: 70, hill: 130, high: 1500, share: .28, wide: 80, vale: 2600}},
  ice: {name: '氷原', at: [0, .5, .35], terrain: [.02, .12, .02], c: [[.84, .89, .95], [.70, .79, .89], [.40, .43, .48], [.95, .97, 1], [.74, .83, .92], [.40, .60, .72]], land: {low: 120, hill: 170, high: 2300, share: .36, wide: 210, vale: 3000, snow: 1}},
- mount: {name: '山岳', at: [.45, .5, 1.05], terrain: [.10, .30, .02], c: [[.27, .28, .17], [.38, .35, .26], [.36, .33, .29], [.92, .94, .97], [.50, .46, .38], [.06, .17, .23]], land: {low: 120, hill: 220, high: 3000, share: .74, wide: 50, vale: 2200}},
+ mount: {name: '山岳', at: [.45, .5, 1.05], terrain: [.26, .30, .02], tree: [[.075, .145, .070], 18, 'cone'], c: [[.27, .28, .17], [.38, .35, .26], [.36, .33, .29], [.92, .94, .97], [.50, .46, .38], [.06, .17, .23]], land: {low: 120, hill: 220, high: 3000, share: .74, wide: 50, vale: 2200}},
  barren: {name: '荒野', at: [.6, .2, .4], terrain: [.02, .22, 0], c: [[.42, .36, .31], [.26, .23, .21], [.31, .27, .25], [.50, .45, .40], [.36, .31, .27], [.2, .2, .2]], land: {low: 60, hill: 200, high: 1500, share: .40, wide: 0, vale: 0, craters: 1}},
  lava: {name: '溶岩地帯', at: [1, .3, .7], terrain: [0, .16, .14], c: [[.115, .090, .082], [.21, .155, .130], [.17, .13, .115], [.24, .19, .17], [.15, .10, .085], [.9, .3, .05]], land: {low: 70, hill: 150, high: 2100, share: .50, wide: 120, vale: 2000}},
  ash: {name: '火山灰の平原', at: [.7, .3, .2], terrain: [0, .14, .03], c: [[.17, .15, .14], [.28, .25, .23], [.14, .12, .11], [.30, .27, .25], [.13, .11, .10], [.9, .3, .05]], land: {low: 80, hill: 130, high: 1300, share: .30, wide: 30, vale: 1600}},
  salt: {name: '塩原', at: [.8, .1, .1], terrain: [0, .06, 0], c: [[.90, .89, .87], [.80, .77, .74], [.52, .24, .17], [.88, .86, .84], [.62, .25, .17], [.5, .2, .15]], land: {low: 60, hill: 20, high: 700, share: .16, wide: 34, vale: 1000, dry: 1}},
  crystal: {name: '結晶の原', at: [.3, .3, .5], terrain: [.14, .12, .01], c: [[.42, .60, .66], [.60, .72, .76], [.30, .44, .52], [.80, .92, .96], [.52, .64, .68], [.30, .55, .66]], land: {low: 90, hill: 120, high: 1500, share: .34, wide: 60, vale: 2000}},
- fungus: {name: '菌類の森', at: [.85, .85, .4], terrain: [.34, .08, .06], c: [[.12, .20, .10], [.38, .27, .28], [.30, .24, .20], [.42, .34, .26], [.40, .34, .26], [.06, .16, .16]], land: {low: 60, hill: 160, high: 1000, share: .28, wide: 80, vale: 2000, wood: .8}},
- gloom: {name: '影の森', at: [.6, .8, .4], terrain: [.34, .10, .05], c: [[.035, .045, .075], [.075, .075, .13], [.12, .12, .16], [.10, .10, .18], [.10, .10, .14], [.02, .05, .10]], land: {low: 60, hill: 190, high: 1300, share: .34, wide: 60, vale: 2000, wood: 1}},
+ fungus: {name: '菌類の森', at: [.85, .85, .4], terrain: [.60, .08, .06], tree: [[.44, .22, .30], 22, 'cap'], c: [[.12, .20, .10], [.38, .27, .28], [.30, .24, .20], [.42, .34, .26], [.40, .34, .26], [.06, .16, .16]], land: {low: 60, hill: 160, high: 1000, share: .28, wide: 80, vale: 2000, wood: .8}},
+ gloom: {name: '影の森', at: [.6, .8, .4], terrain: [.70, .10, .05], tree: [[.050, .055, .110], 26, 'cone'], c: [[.035, .045, .075], [.075, .075, .13], [.12, .12, .16], [.10, .10, .18], [.10, .10, .14], [.02, .05, .10]], land: {low: 60, hill: 190, high: 1300, share: .34, wide: 60, vale: 2000, wood: 1}},
  // What lies over the countries: by the water, where a city stands, where the ships' guns have burnt the ground (scars).
  coast: {name: '海岸', terrain: [.10, .06, .14], c: null, land: null},
  city: {name: '都市', terrain: [.30, .04, .01, true], c: null, land: null},
  burnt: {name: '焼けた地表', terrain: [0, .12, 0], c: [[.050, .046, .044], [.12, .10, .09], [.09, .08, .075], [.16, .14, .13], [.08, .07, .065], [.9, .3, .05]], land: null}});
+// The part of each country that is a plain (the rest is hills); the mountains have none. 2026-12-28 user「起伏の多い地形が多すぎるので平地も生成されるようにして」 ★
+const FLAT = Object.freeze({grass: .72, forest: .6, jungle: .55, swamp: 1, steppe: .75, desert: .65, rock: .3, tundra: .65, ice: .6, mount: 0, barren: .5, lava: .4, ash: .7, salt: 1, crystal: .5, fungus: .5, gloom: .5});
 const KEYS = Object.keys(BIOMES), ZONES = 6;
 // ---------- the climates ----------
 // sea: the share of the globe under water; z: its countries and their parts of the land; city: the part of the land that is built over; cloud: 0 … 1, air: their colour; lat: how much colder the poles are; size: of its continents; pal: other colours for a country ({low ground 1, 2, rock}). The planets of the map by what is told of their climate; ★ the numbers are estimates.
@@ -26682,12 +26685,12 @@ const CLIMATES = Object.freeze({
  hosnianprime: {sea: .2, z: {grass: 72, mount: 18, ice: 10}, city: .75}, abregado: {sea: .45, z: {grass: 40, steppe: 32, mount: 18, ice: 10}, city: .12}, byss: {z: {barren: 60, rock: 40}, pal: {barren: DARK, rock: DARK}},
  catoneimoidia: {air: [.86, .80, .74], sea: .2, z: {forest: 50, mount: 36, jungle: 14}, city: .03, cloud: .8}, fondor: {sea: .4, z: {steppe: 48, grass: 30, rock: 22}, city: .2}, thyferra: {sea: .25, z: {jungle: 85, swamp: 15}, lat: .5}, yagdhul: {sea: .7, z: {rock: 50, steppe: 50}}, bilbringi: {z: {barren: 85, rock: 15}},
  jakku: {z: {desert: 85, rock: 15}, cloud: .05}, onderon: {sea: .2, z: {jungle: 75, mount: 15, grass: 10}, lat: .5}, umbara: {air: [.30, .31, .40], sea: .1, z: {gloom: 85, mount: 15}, lat: .4, cloud: .7, pal: {mount: DARK}}, mimban: {air: [.66, .65, .60], sea: .15, z: {swamp: 74, jungle: 16, mount: 10}, cloud: .9, lat: .5}, pasaana: {z: {desert: 70, rock: 30}, cloud: .05},
- kashyyyk: {sea: .3, z: {forest: 80, mount: 11, swamp: 9}, lat: .6}, naboo: {sea: .35, z: {grass: 42, forest: 20, swamp: 16, mount: 15, ice: 7}, city: .02}, malastare: {sea: .15, z: {grass: 40, forest: 24, steppe: 20, mount: 16}, city: .02}, mandalore: {z: {desert: 72, rock: 28}, city: .01, cloud: .05, pal: {desert: PALE, rock: PALE}},
+ kashyyyk: {sea: .3, z: {forest: 80, mount: 11, swamp: 9}, lat: .6, tall: 1.7}, naboo: {sea: .35, z: {grass: 42, forest: 20, swamp: 16, mount: 15, ice: 7}, city: .02}, malastare: {sea: .15, z: {grass: 40, forest: 24, steppe: 20, mount: 16}, city: .02}, mandalore: {z: {desert: 72, rock: 28}, city: .01, cloud: .05, pal: {desert: PALE, rock: PALE}},
  ordmantell: {sea: .3, z: {steppe: 40, rock: 25, mount: 20, grass: 15}, city: .04}, dathomir: {air: [.66, .40, .36], z: {rock: 65, barren: 35}, cloud: .45, pal: {rock: [[.40, .16, .13], [.27, .10, .09], [.22, .09, .08]], barren: [[.33, .15, .13], [.20, .09, .09], [.18, .08, .08]]}}, bothawui: {sea: .35, z: {grass: 40, forest: 30, steppe: 14, mount: 10, ice: 6}, city: .08},
  takodana: {sea: .35, z: {forest: 85, mount: 15}, lat: .6}, kijimi: {sea: .05, z: {mount: 50, ice: 45, tundra: 5}, lat: .4}, anaxes: {sea: .4, z: {grass: 40, forest: 35, mount: 15, ice: 10}, city: .1}, tatooine: {z: {desert: 62, rock: 34, salt: 4}, cloud: 0}, geonosis: {z: {rock: 75, barren: 25}, cloud: .08, pal: {rock: RED, barren: RED}},
  ryloth: {z: {rock: 55, desert: 28, steppe: 11, forest: 6}, cloud: .08, pal: {rock: RED}}, rodia: {sea: .35, z: {jungle: 60, swamp: 40}, lat: .4}, christophsis: {sea: .04, z: {crystal: 82, mount: 18}, city: .02}, kessel: {z: {barren: 75, rock: 25}, pal: {barren: GREY, rock: GREY}}, teth: {sea: .15, z: {jungle: 78, mount: 22}, lat: .4},
  nalhutta: {air: [.62, .62, .48], sea: .15, z: {swamp: 90, steppe: 10}, city: .04, lat: .4}, toydaria: {sea: .2, z: {swamp: 88, jungle: 12}, lat: .4}, hoth: {sea: .06, z: {ice: 72, mount: 25, tundra: 3}, lat: .3, cloud: .5}, dagobah: {air: [.66, .70, .62], sea: .12, z: {swamp: 94, jungle: 6}, lat: .3, cloud: .9}, mustafar: {air: [.34, .28, .25], sea: .16, z: {lava: 50, ash: 35, rock: 15}, pal: {rock: DARK}},
- utapau: {z: {rock: 52, desert: 28, steppe: 20}, cloud: .12, pal: {rock: PALE, desert: PALE}}, endor: {sea: .08, z: {forest: 82, mount: 11, grass: 7}, lat: .5}, yavin: {sea: .2, z: {jungle: 88, mount: 7, swamp: 5}, lat: .3}, lothal: {sea: .25, z: {grass: 68, mount: 15, steppe: 12, ice: 5}, city: .02}, scarif: {sea: .93, z: {jungle: 100}, lat: .2, cloud: .3, size: 2.6},
+ utapau: {z: {rock: 52, desert: 28, steppe: 20}, cloud: .12, pal: {rock: PALE, desert: PALE}}, endor: {sea: .08, z: {forest: 82, mount: 11, grass: 7}, lat: .5, tall: 1.5}, yavin: {sea: .2, z: {jungle: 88, mount: 7, swamp: 5}, lat: .3}, lothal: {sea: .25, z: {grass: 68, mount: 15, steppe: 12, ice: 5}, city: .02}, scarif: {sea: .93, z: {jungle: 100}, lat: .2, cloud: .3, size: 2.6},
  felucia: {sea: .2, z: {fungus: 88, swamp: 12}, lat: .3}, saleucami: {sea: .1, z: {steppe: 45, desert: 25, swamp: 20, rock: 10}}, mygeeto: {sea: .04, z: {crystal: 55, ice: 30, mount: 15}, city: .06}, dantooine: {sea: .25, z: {grass: 68, steppe: 15, forest: 11, mount: 6}}, malachor: {z: {barren: 78, rock: 22}, pal: {barren: DARK, rock: DARK}},
  lianna: {sea: .35, z: {grass: 40, steppe: 30, forest: 12, mount: 10, ice: 8}, city: .2}, moncala: {sea: .985, z: {forest: 60, grass: 40}, cloud: .5, size: 2.6}, eriadu: {sea: .4, z: {steppe: 40, grass: 20, mount: 20, forest: 15, ice: 5}, city: .22}, sullust: {air: [.38, .33, .30], sea: .06, z: {ash: 45, lava: 30, rock: 25}, pal: {rock: DARK}}, crait: {z: {salt: 82, rock: 18}, pal: {rock: [[.60, .22, .15], [.48, .16, .11], [.42, .15, .10]]}},
  dqar: {sea: .25, z: {forest: 75, grass: 15, mount: 10}}, bonadan: {z: {rock: 50, desert: 50}, city: .3, pal: {rock: RED}}, ferrix: {z: {rock: 55, steppe: 30, desert: 15}, city: .02, pal: {rock: PALE}}, ajankloss: {sea: .15, z: {jungle: 90, mount: 10}, lat: .3}, exegol: {air: [.24, .27, .36], z: {barren: 80, rock: 20}, cloud: .9, pal: {barren: DARK, rock: DARK}},
@@ -26746,14 +26749,15 @@ function of(planet) {
  const own = Object.hasOwn(CLIMATES, planet.world), cl = kind === 0 ? {z: {}, city: 1} : own ? CLIMATES[planet.world] : climateOf(kind, planet.look);if (!cl) return null;
  let h = 2166136261;for (const ch of String(planet.world)) { h ^= ch.charCodeAt(0);h = Math.imul(h, 16777619); }const s = (i, m = 230) => { h = Math.imul(h ^ (h >>> 15), 2246822519) ^ i * 40503;h ^= h >>> 13;return (h >>> 0) % m; };
  const all = Object.values(cl.z).reduce((a, b) => a + b, 0) || 1, lat = cl.lat ?? 1.05;
- W = {key, world: planet.world, kind, axis, wet: cl.sea > 0, f: 1.7 * (cl.size || 1), o: Array.from({length: 5}, (_, i) => [s(i), s(i + 9), s(i + 19)]), lat, sea: 0, cityAt: 9, cityShare: cl.city || 0, cloud: cl.cloud ?? (cl.sea > 0 ? .45 : kind === 5 ? 0 : .08), cloudCol: cl.air || [.92, .94, .97], air: cl.air || null, off: [(s(77) - 115) * 64000, (s(78) - 115) * 64000]/* where on the pattern of the small relief it lies (Gfx.landAt) */,
-  zones: Object.entries(cl.z).slice(0, ZONES).map(([k, n]) => ({k, share: n / all, at: BIOMES[k].at, bias: 0, c: (kind === 4 && FROZEN[k] || BIOMES[k].c).map((c, i) => i < 3 && cl.pal?.[k]?.[i] || c), land: kind === 4 ? {...BIOMES[k].land, snow: 1} : BIOMES[k].land}))};
+ W = {key, world: planet.world, kind, axis, wet: cl.sea > 0, f: 1.7 * (cl.size || 1), o: Array.from({length: 5}, (_, i) => [s(i), s(i + 9), s(i + 19)]), lat, sea: 0, cityAt: 9, cityShare: cl.city || 0, cloud: cl.cloud ?? (cl.sea > 0 ? .45 : kind === 5 ? 0 : .08), cloudCol: cl.air || [.92, .94, .97], tall: cl.tall || 1/* how high its trees are, against other worlds' */, air: cl.air || null, off: [(s(77) - 115) * 64000, (s(78) - 115) * 64000]/* where on the pattern of the small relief it lies (Gfx.landAt) */,
+  zones: Object.entries(cl.z).slice(0, ZONES).map(([k, n], _, all0) => { const grows = kind !== 4 && (k !== 'mount' || all0.some(([q]) => q !== 'mount' && BIOMES[q].tree))/* no trees on an ice world, nor on mountains where nothing else grows */;return {k, share: n / all, at: BIOMES[k].at, bias: 0, flatAt: -9/* below this ruggedness it is a plain */, tree: grows && BIOMES[k].tree || null, wood: grows && BIOMES[k].tree ? BIOMES[k].terrain[0] : 0, c: (kind === 4 && FROZEN[k] || BIOMES[k].c).map((c, i) => i < 3 && cl.pal?.[k]?.[i] || c), land: kind === 4 ? {...BIOMES[k].land, snow: 1} : BIOMES[k].land}; })};
  if (kind === 0) { W.share = {city: 1};made.set(key, W);return W; }
  const P = points(), rows = P.map(p => { const S = feel(W, p.n);return {a: p.a, e: S.e, t: S.t, m: S.m, r: S.r}; });W.sea = cl.sea > 0 ? quantile(rows.map(q => [q.e, q.a]), cl.sea) : -9;
  // The warmth hangs on the level of the sea (up): felt again with it.
  const land = [];P.forEach((p, i) => { const S = feel(W, p.n);if (S.e > 0) land.push({n: p.n, a: p.a, e: S.e, t: S.t, m: S.m, r: S.r}); });
  if (!land.length) { const i = rows.reduce((b, q, i) => q.e > rows[b].e ? i : b, 0), S = feel(W, P[i].n);land.push({n: P[i].n, a: P[i].a, e: S.e, t: S.t, m: S.m, r: S.r}); }
- solve(W, land);if (cl.city > 0) { W.cityAt = 0;W.cityAt = quantile(P.map(p => [feel(W, p.n).city, p.a]), 1 - cl.city); }
+ solve(W, land);{ const own = W.zones.map(() => []);for (const q of land) own[near(W, Object.assign(spot, {t: q.t, m: q.m, r: q.r}))].push([q.r, q.a]);W.zones.forEach((z, i) => { const f = cl.flat?.[z.k] ?? FLAT[z.k];z.flatAt = f >= 1 ? 9 : f > 0 && own[i].length ? quantile(own[i], f) : -9; }); }
+ if (cl.city > 0) { W.cityAt = 0;W.cityAt = quantile(P.map(p => [feel(W, p.n).city, p.a]), 1 - cl.city); }
  W.share = shares(W, land);made.set(key, W);if (made.size > 300) made.delete(made.keys().next().value);return W;
 }
 // The biases by which each country gets its part of the land: raised where it has too little, in smaller and smaller steps.
@@ -26771,27 +26775,35 @@ function burntAt(scars, n, R, spread) {
 // The order in which a globe melts as a whole: by a noise of its own (0 … 1 of the surface).
 const meltAt = (W, n) => clamp(.5 + (sum(n, 4.3, W.o[4], 4) - .46875) * 2.6, 0, 1);
 const COAST = .006;
-// The country at n: → {biome, name, sea, e, t, m, r, city, burnt, urban}. scars, R (m): see burntAt.
+// What a country is called where it is a plain and where it has hills; those that are always the one go by their name alone.
+const nameOf = (k, lie) => BIOMES[k].name + (k === 'burnt' || !(FLAT[k] > 0 && FLAT[k] < 1) ? '' : lie === 'flat' ? '（平地）' : '（丘陵）');
+// The country at n: lie: 'flat' a plain, 'hills', 'high' the mountains. → {biome, name, sea, e, t, m, r, city, burnt, urban}. scars, R (m): see burntAt.
 function at(W, n, scars = null, R = 6e6) {
- if (W.kind === 0) return {biome: 'city', name: BIOMES.city.name, sea: false, e: 1, t: .6, m: .3, r: .5, city: 1, burnt: burntAt(scars, n, R), urban: true};
+ if (W.kind === 0) return {biome: 'city', lie: 'flat', name: BIOMES.city.name, sea: false, e: 1, t: .6, m: .3, r: .5, city: 1, burnt: burntAt(scars, n, R), urban: true};
  const S = feel(W, n), z = near(W, S), burnt = scars?.length ? burntAt(scars, n, R, meltAt(W, n)) : 0, sea = S.e <= 0, urban = !sea && S.city > W.cityAt, k = burnt > .5 ? 'burnt' : urban ? 'city' : W.wet && W.kind !== 4 && W.kind !== 9 && S.e < COAST ? 'coast' : W.zones[z].k;
- return {biome: k, zone: W.zones[z].k, name: BIOMES[k].name, sea, e: S.e, t: S.t, m: S.m, r: S.r, city: S.city, burnt, urban: k === 'city'};
+ const lie = W.zones[z].k === 'mount' ? 'high' : S.r < W.zones[z].flatAt ? 'flat' : 'hills';
+ return {biome: k, lie, zone: W.zones[z].k, name: nameOf(k, lie), sea, e: S.e, t: S.t, m: S.m, r: S.r, city: S.city, burnt, urban: k === 'city'};
 }
 // ---------- places to come down at ----------
 const latOf = (W, n) => n[0] * W.axis[0] + n[1] * W.axis[1] + n[2] * W.axis[2];
 function where(W, n) { const l = latOf(W, n), a = Math.abs(l);return a > .86 ? l > 0 ? '北極圏' : '南極圏' : a < .22 ? '赤道付近' : l > 0 ? '北半球' : '南半球'; }
-// One place for each country (and by the sea, and in a city) of which there is any, the largest first: → [{n, biome, name, share}].
+const placeKey = q => q.lie === 'hills' && FLAT[q.biome] > 0 && FLAT[q.biome] < 1 ? q.biome + ':hills' : q.biome;
+// One place for each country, its plains and its hills (and by the sea, and in a city) of which there is any, the largest first: → [{n, biome, name, share}].
 function sites(W, scars = null, R = 6e6) {
- if (W.kind === 0) return [{n: [0, 1, 0], biome: 'city', name: BIOMES.city.name, share: 1}];const best = new Map(), P = points();let all = 0;
- for (const p of P) { const q = at(W, p.n, scars, R);if (q.sea) continue;all += p.a;const S = feel(W, p.n);near(W, S);const pure = Math.max(...S.w.slice(0, W.zones.length)) + Math.min(.5, q.e * 8) * (q.biome === 'coast' ? 0 : 1) - Math.abs(latOf(W, p.n)) * .2, b = best.get(q.biome) || {n: null, s: -Infinity, a: 0};b.a += p.a;if (pure > b.s) { b.s = pure; b.n = p.n; }best.set(q.biome, b); }
- if (!all) { let b = null;for (const p of P) { const e = feel(W, p.n).e;if (!b || e > b.e) b = {e, n: p.n}; }return [{n: b.n, biome: 'coast', name: `${where(W, b.n)}の島`, share: 1}]; }
- return [...best].map(([biome, b]) => ({n: b.n, biome, name: `${where(W, b.n)}の${BIOMES[biome].name}`, share: b.a / all})).sort((a, b) => b.share - a.share);
+ if (W.kind === 0) return [{n: [0, 1, 0], key: 'city', biome: 'city', lie: 'flat', name: BIOMES.city.name, share: 1}];const best = new Map(), P = points();let all = 0;
+ for (const p of P) { const q = at(W, p.n, scars, R);if (q.sea) continue;all += p.a;const S = feel(W, p.n);near(W, S);const pure = Math.max(...S.w.slice(0, W.zones.length)) + Math.min(.5, q.e * 8) * (q.biome === 'coast' ? 0 : 1) - Math.abs(latOf(W, p.n)) * .2, key = placeKey(q), b = best.get(key) || {n: null, s: -Infinity, a: 0, key, biome: q.biome, lie: q.lie, name: q.name};b.a += p.a;if (pure > b.s) { b.s = pure; b.n = p.n; }best.set(key, b); }
+ if (!all) { let b = null;for (const p of P) { const e = feel(W, p.n).e;if (!b || e > b.e) b = {e, n: p.n}; }return [{n: b.n, key: 'coast', biome: 'coast', lie: 'flat', name: `${where(W, b.n)}の島`, share: 1}]; }
+ return [...best.values()].map(b => ({n: b.n, key: b.key, biome: b.biome, lie: b.lie, name: `${where(W, b.n)}の${b.name}`, share: b.a / all})).sort((a, b) => b.share - a.share);
 }
 // A place on dry land by chance (rand: 0 … 1 each time it is asked), each country as often as it has land.
 function pick(W, rand, scars = null, R = 6e6) { if (W.kind === 0) return sites(W)[0];const P = points();let all = 0;const dry = P.filter(p => feel(W, p.n).e > 0);if (!dry.length) return sites(W)[0];for (const p of dry) all += p.a;let x = rand() * all;for (const p of dry) if ((x -= p.a) <= 0) return placed(W, p.n, scars, R);return placed(W, dry.at(-1).n, scars, R); }
-const placed = (W, n, scars = null, R = 6e6) => { const q = at(W, n, scars, R);return {n, biome: q.biome, name: `${where(W, n)}の${q.name}`, share: null}; };
+const placed = (W, n, scars = null, R = 6e6) => { const q = at(W, n, scars, R);return {n, key: placeKey(q), biome: q.biome, lie: q.lie, name: `${where(W, n)}の${q.name}`, share: null}; };
 // The shares of woods, hills and water of a whole world, as its countries have them: for comparing with what its kind had.
-function terrainOf(W) { const s = [0, 0, 0];for (const [k, a] of Object.entries(W.share)) if (k !== 'sea') BIOMES[k].terrain.slice(0, 3).forEach((x, i) => { s[i] += x * a; });return s; }
+function terrainOf(W) { const s = [0, 0, 0];let all = 0;for (const p of points()) { const q = at(W, p.n);if (q.sea) continue;all += p.a;terrainFor(q.biome, q.lie).slice(0, 3).forEach((x, i) => { s[i] += x * p.a; }); }return s.map(x => x / (all || 1)); }
+// Of a country's shares a plain has hardly a hill.
+function terrainFor(k, lie) { const T = BIOMES[k].terrain;return lie === 'flat' ? [T[0], T[1] * .1, T[2], T[3]] : T; }
+// How much of the dry land lies flat, in hills, in the mountains.
+function liesOf(W) { const s = {flat: 0, hills: 0, high: 0};let all = 0;for (const p of points()) { const q = at(W, p.n);if (q.sea) continue;all += p.a;s[q.lie] += p.a; }for (const k in s) s[k] /= all || 1;return s; }
 // The planet of a system of the sector, as it is drawn and fought on: {world, kind, look, axis, ring, radius}. Those that the galaxy map does not name take a look of their kind from their name.
 function lookOf(sy) {
  if (sy.planet?.gal || !sy.planet) return null;const h = Galaxy.hash(sy.name), seed = (h % 997) / 13, k = sy.planet.kind;
@@ -26805,7 +26817,7 @@ function planetOf(sy) {
  const p = sy?.planet;if (!p) return null;const l = p.look || lookOf(sy), g = Galaxy.BY[p.gal]?.v;
  return {world: p.gal || sy.name, kind: l?.kind ?? p.kind ?? 1, look: l?.look || l || null, axis: p.ring ? RING_AXIS : g?.axis || (g?.ring ? RING_AXIS : [0, 0, 1]), ring: p.ring || null, radius: p.radius || 6e6};
 }
-return {lookOf, planetOf, BIOMES, KEYS, ZONES, OCT, NEAR, BLEND, CITY, COAST, CLIMATES, climateOf, noise, sum, feel, near, of, at, sites, pick, placed, where, burntAt, meltAt, terrainOf, unit, points};
+return {lookOf, planetOf, FLAT, terrainFor, liesOf, BIOMES, KEYS, ZONES, OCT, NEAR, BLEND, CITY, COAST, CLIMATES, climateOf, noise, sum, feel, near, of, at, sites, pick, placed, where, burntAt, meltAt, terrainOf, unit, points};
 })();
 /* ============================================================
    rts.js — fleet operations in real time (v13).
@@ -33903,9 +33915,10 @@ function noiseField(rand, gx, gy) {
   return (a * (1 - s(u)) + b * s(u)) * (1 - s(v)) + (c * (1 - s(u)) + d * s(u)) * s(v); };
 }
 // biome: the country of the planet's map in which the battle is fought (World.BIOMES); without one the shares are those of the planet's kind.
-const terrainShares = (kind, biome) => biome && Object.hasOwn(World.BIOMES, biome) ? World.BIOMES[biome].terrain : PLANET_TERRAIN[kind] || PLANET_TERRAIN[2];
-function makeMap(seed, kind = 2, biome = null) {
- const rand = R.rng((seed >>> 0) * 31 + 7), p = terrainShares(kind, biome), t = new Uint8Array(COLS * ROWS);
+// lie: 'flat', a plain: hardly a hill.
+const terrainShares = (kind, biome, lie = null) => { if (!biome || !Object.hasOwn(World.BIOMES, biome)) return PLANET_TERRAIN[kind] || PLANET_TERRAIN[2];return World.terrainFor(biome, lie); };
+function makeMap(seed, kind = 2, biome = null, lie = null) {
+ const rand = R.rng((seed >>> 0) * 31 + 7), p = terrainShares(kind, biome, lie), t = new Uint8Array(COLS * ROWS);
  const layers = [noiseField(rand, 6, 4), noiseField(rand, 5, 4), noiseField(rand, 4, 3)], fine = noiseField(rand, 15, 10);
  const val = (L, c, r) => L((c + .5) / COLS, (r + .5) / ROWS) * .8 + fine((c + .5) / COLS, (r + .5) / ROWS) * .2;
  // Each layer takes exactly its share of the cells (its highest values): water first, then hills, then woods.
@@ -33917,8 +33930,10 @@ function makeMap(seed, kind = 2, biome = null) {
  const objectives = [0, 1, 2].map(i => { let best = null; for (let k = 0; k < 24; k++) { const c = Math.floor(COLS * (i + .2 + rand() * .6) / 3), r = 2 + Math.floor(rand() * (ROWS * .5)); const v = t[r * COLS + c]; if (v === 3) continue; const sc = (v === 2 ? 2 : v === 1 ? 1 : 0) + rand(); if (!best || sc > best.sc) best = {c, r, sc}; } best ||= {c: Math.floor(COLS * (i + .5) / 3), r: 4};
   for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const r = best.r + dr, c = best.c + dc; if (r >= 0 && r < ROWS && c >= 0 && c < COLS && t[r * COLS + c] === 3) t[r * COLS + c] = 0; }
   return {id: i, name: '目標' + 'ABC'[i], pos: [(best.c + .5) * MAP.cell, (best.r + .5) * MAP.cell], owner: null, prog: 0, by: null}; });
- return {kind, ...(biome ? {biome} : {}), urban: !!p[3], cols: COLS, rows: ROWS, cell: MAP.cell, W: MAP.W, H: MAP.H, t, objectives};
+ const m = {kind, ...(biome ? {biome, lie} : {}), urban: !!p[3], cols: COLS, rows: ROWS, cell: MAP.cell, W: MAP.W, H: MAP.H, t, objectives};if (biome) clearings(m);return m;
 }
+// In a country's woods the ground about an objective is clear: the squares round it.
+function clearings(m) { for (const o of m.objectives) { const c = Math.floor(o.pos[0] / m.cell), r = Math.floor(o.pos[1] / m.cell);for (let y = r - 1; y <= r + 1; y++) for (let x = c - 1; x <= c + 1; x++) if (x >= 0 && y >= 0 && x < m.cols && y < m.rows && m.t[y * m.cols + x] === 1) m.t[y * m.cols + x] = 0; }m.goers?.clear(); }
 const cellOf = (m, x, y) => { const c = clamp(Math.floor(x / m.cell), 0, m.cols - 1), r = clamp(Math.floor(y / m.cell), 0, m.rows - 1);return r * m.cols + c; };
 const terrainAt = (m, x, y) => m.t[cellOf(m, x, y)];
 // Line of sight between two points with eye heights ha, hb (m above their ground): hills stand HILL_M above the
@@ -33950,8 +33965,8 @@ function inField(m) { const W = m?.W || FIELD.W, H = m?.H || FIELD.H;if (MAP.W =
 const groundSizeOf = f => { if (!Array.isArray(f)) return null;const [W, H] = [0, 1].map(i => clamp(Math.round((+f[i] || 0) / 100) * 100, i ? FIELD.H : FIELD.W, FIELD.most[i]));return {W, H}; };
 const navOf = (x, y) => clamp(Math.floor(y / LAND.step), 0, NR - 1) * NC + clamp(Math.floor(x / LAND.step), 0, NC - 1);
 const navMid = c => [(c % NC + .5) * LAND.step, (Math.floor(c / NC) + .5) * LAND.step];
-function landMap(seed, kind, land, biome = null) {
- const m = makeMap(seed, kind, biome), s = LAND.step, X = NC + 1, H = new Float32Array(X * (NR + 1)), W = new Float32Array(H.length).fill(-Infinity), slope = new Float32Array(NN), deep = new Float32Array(NN), mid = new Float32Array(NN), fall = new Float32Array(NN * 2)/* the way it rises, a unit vector */;
+function landMap(seed, kind, land, biome = null, lie = null) {
+ const m = makeMap(seed, kind, biome, lie), s = LAND.step, X = NC + 1, H = new Float32Array(X * (NR + 1)), W = new Float32Array(H.length).fill(-Infinity), slope = new Float32Array(NN), deep = new Float32Array(NN), mid = new Float32Array(NN), fall = new Float32Array(NN * 2)/* the way it rises, a unit vector */;
  for (let j = 0; j <= NR; j++) for (let i = 0; i <= NC; i++) { const q = land.at(i * s, j * s) || [0, null], k = j * X + i;H[k] = Number.isFinite(q[0]) ? q[0] : 0;if (q[1] != null && q[1] > H[k]) W[k] = q[1]; }
  const nc = NC, nr = NR, spot = (x, y) => { const fx = clamp(x / s, 0, nc - 1e-6), fy = clamp(y / s, 0, nr - 1e-6), i = Math.floor(fx), j = Math.floor(fy);return [j * X + i, fx - i, fy - j]; };
  const height = (x, y) => { const [k, u, v] = spot(x, y);return (H[k] * (1 - u) + H[k + 1] * u) * (1 - v) + (H[k + X] * (1 - u) + H[k + X + 1] * u) * v; };
@@ -33962,7 +33977,7 @@ function landMap(seed, kind, land, biome = null) {
  // The codes of the 100 m cells: 3 where a man cannot wade, 2 where the ground is steep or broken, 1 woods or blocks.
  for (let r = 0; r < m.rows; r++) for (let c = 0; c < m.cols; c++) { const n = 2 * r * NC + 2 * c, q = [n, n + 1, n + NC, n + NC + 1], wood = land.cover ? !!land.cover((c + .5) * m.cell, (r + .5) * m.cell) : m.t[r * m.cols + c] === 1;
   m.t[r * m.cols + c] = q.filter(k => deep[k] > LAND.manWade).length > 1 ? 3 : q.filter(k => slope[k] > LAND.climb).length > 1 ? 2 : wood ? 1 : 0; }
- Object.assign(m, {land: true, poor: false, at: land.at/* also past its edge */, height, water, slope, deep, mid, fall, goers: new Map()});landPlaces(m, seed);return m;
+ Object.assign(m, {land: true, poor: false, at: land.at/* also past its edge */, height, water, slope, deep, mid, fall, goers: new Map()});landPlaces(m, seed);if (m.biome) clearings(m);return m;
 }
 // Where a unit of this climb and wade can be, and how fast it goes in each square of 50 m (v: the share of its speed on open level ground, 0: not there at all); comp: the number of the
 // connected country a square belongs to, size: the squares each has; nb: the squares one can step to from each (four straight, four across a corner that is not barred; −1 none). Units alike
@@ -34783,8 +34798,8 @@ function garrisonLeft(b, side) {
 // 2026-12-26 land: {at, cover?} — the battle is on the real land (LAND above); lift.craft: the landing craft fly themselves (FLIGHT below); sides[i].assist: the AI leads the units the player has not ordered (command).
 function createBattle(cfg) {
  const M0 = Object.hasOwn(MISSIONS, cfg.mission) ? MISSIONS[cfg.mission] : null;inField(groundSizeOf(cfg.field || M0?.field));
- const seed = (cfg.seed >>> 0) || 1, biome = Object.hasOwn(World.BIOMES, cfg.planet?.biome || '') ? cfg.planet.biome : null, map = cfg.land ? landMap(seed, cfg.planet?.kind ?? 2, cfg.land, biome) : makeMap(seed, cfg.planet?.kind ?? 2, biome), rand = R.rng(seed * 7919 + 13);
- const b = {version: 1, seed, rand, time: 0, acc: 0, map, planet: {kind: map.kind, name: str(cfg.planet?.name, 40, ''), ...(biome ? {biome, place: str(cfg.planet.place, 40, World.BIOMES[biome].name), ...(cfg.planet.at ? {at: cfg.planet.at} : {})} : {})}, los: new Map(), units: [], nextId: 1, sides: [], airs: [], fx: [], log: [], result: null,
+ const seed = (cfg.seed >>> 0) || 1, biome = Object.hasOwn(World.BIOMES, cfg.planet?.biome || '') ? cfg.planet.biome : null, lie = biome && ['flat', 'hills', 'high'].includes(cfg.planet.lie) ? cfg.planet.lie : null, map = cfg.land ? landMap(seed, cfg.planet?.kind ?? 2, cfg.land, biome, lie) : makeMap(seed, cfg.planet?.kind ?? 2, biome, lie), rand = R.rng(seed * 7919 + 13);
+ const b = {version: 1, seed, rand, time: 0, acc: 0, map, planet: {kind: map.kind, name: str(cfg.planet?.name, 40, ''), ...(biome ? {biome, lie, place: str(cfg.planet.place, 40, World.BIOMES[biome].name), ...(cfg.planet.at ? {at: cfg.planet.at} : {})} : {})}, los: new Map(), units: [], nextId: 1, sides: [], airs: [], fx: [], log: [], result: null,
   mission: Object.hasOwn(MISSIONS, cfg.mission) ? cfg.mission : null, paths: new Map(), phase: 'deploy', timeLimit: num(cfg.timeLimit, 300, 86400, RULES.timeLimit), timers: {vis: 0, ai: 0}, orders: {}, holdT: 0, landers: [], nextLander: 1, falls: []};
  if (!map.land) Object.assign(map, {land: false, height: () => 0, water: () => null});else b.built = new Map(BODIES);
  (cfg.sides || []).slice(0, 2).forEach((s, i) => {
@@ -35946,9 +35961,11 @@ function landingCraft(w, units, won) {
 }
 // 2026-12-28 (docs/planet-biomes-2026-12-28.md) Where on the planet a battle of this system is fought: at the place n that was chosen (a direction from the planet's middle, World.sites), else on dry land by chance, each country as often as it has land. → {kind, where: {biome, place, at: {planet, n}} (none where the planet
 // has no map), land: what the page's R.groundHooks.land gives for it, or null}. That hook is asked with the place too; where it gives a land of its own (it says no biome) the battle is on that, as before.
+// A place (World.sites, pick, placed) of the planet P as createBattle's cfg.planet has it.
+const whereOf = (P, site) => ({biome: site.biome, lie: site.lie, place: site.name, at: {planet: {world: P.world, kind: P.kind, look: P.look, axis: P.axis, radius: P.radius}, n: site.n}});
 function groundOf(w, sys, seed, n = null) {
  const s = w.sector.systems[sys], P = World.planetOf(s), W = P && World.of(P), scars = w.scars?.[sys] || null, site = !W ? null : n ? World.placed(W, World.unit(n), scars, P.radius) : World.pick(W, R.rng((seed ^ 0x5bd1e995) >>> 0), scars, P.radius);
- const at = site && {biome: site.biome, place: site.name, at: {planet: P, n: site.n}}, g = R.groundHooks.land?.(w, sys, seed, at) || null;return {kind: g?.kind ?? P?.kind ?? 2, land: g?.land || null, where: at && (!g || g.biome) ? at : {}};
+ const at = site && whereOf(P, site), g = R.groundHooks.land?.(w, sys, seed, at) || null;return {kind: g?.kind ?? P?.kind ?? 2, land: g?.land || null, where: at && (!g || g.biome) ? at : {}};
 }
 // opt: place — the place chosen to come down at (groundOf: n); live — the page shows or commands it: it is not fought out at once when the fleet battle ends (landingTick goes on with it, landingEnd ends it); assist — the attacker's units are the
 // player's to order, the AI leads the rest; land, kind — the land to fight on (else what the page's R.groundHooks.land gives for this system). On the real land the landing craft fly.
@@ -36050,5 +36067,5 @@ const ALL = {VD_FORMAT, VD_VERSION, PLATFORMS, DRIVES, BODY_FORMS, MOUNTS, VWEAP
  recordsFor, FIRES, firesOf, prepare, fireAt, firesLeft, LOB, lobWay, artillery, artilleryOf, heaviest, landable, dutyOf, MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
  gunsStep, lobFire, DRILL_STEPS, drillConfig, campaignDrill, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, SWIFT, aside, FLIGHT, SHIP_DOWN, shipLift, shipCraft, shipSpot, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, makeArmy, clashConfig, armyFor, SITES, WAVE, HOP, MEN_NAME, MISSIONS, DEEP, RANK, RAID, JEDI, INFANTRY, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyOver, AIR, FLAK, CORPS, standby, groundAt, skyFree, airOf, byAir, SKYFIRE, SKY_GUARD, CRAFT_WAY, craftWay, skyGun, skyRole, skyMarks, skyRow, skyShot, skyRate, skyHeavy, fieldOf, skyView, skySweep, skyLine, skyMuzzle, garrisonLeft, SUPPORT, supportOver, supportShip, holdFor, landNow, bombard, shipGone, shipAway};
 for (const k of Object.keys(ALL)) if (k !== 'makeMap' && k !== 'createBattle') ALL[k] = onField_(ALL[k]);
-ALL.makeMap = (seed, kind, biome) => { inField(null);return makeMap(seed, kind, biome); };ALL.groundOf = groundOf;ALL.terrainShares = terrainShares;ALL.FIELD = FIELD;return ALL;
+ALL.makeMap = (seed, kind, biome, lie) => { inField(null);return makeMap(seed, kind, biome, lie); };ALL.whereOf = whereOf;ALL.groundOf = groundOf;ALL.terrainShares = terrainShares;ALL.FIELD = FIELD;return ALL;
 })();
