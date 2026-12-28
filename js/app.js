@@ -10207,7 +10207,7 @@ function trialStep(dt){
  trial.steeringWant=steering;trial.turnUse=blocked?0:C.clamp(Math.max(steering,...trial.w.map((v,i)=>Math.abs(v)/Math.max(.001,max[i]))),0,1);/* 2026-12-05 the manoeuvring thrusters draw while the ship turns or is asked to */trial.mainThrustShare=planned.acc0>0&&total>0?main/total:0;trial.thrustWant=planned.acc0>0?total:0;if(trial.controlBrake&&planned.acc0>0&&!blocked){trial.mainThrustShare=1;trial.thrustWant=1;}/* 2026-12-09 #97 braking to the controlled speed: the engines at their rating, whatever the lever says */
  if(trial.walk)trial.steeringWant=trial.turnUse=trial.mainThrustShare=trial.thrustWant=0;/* 2026-12-24 on foot neither the engines nor the thrusters are asked for anything */
  const unit=trialSystemsUnit();if(unit)unit.mainThrustShare=trial.mainThrustShare;if(typeof trialStowUpdate==='function')trialStowUpdate(unit);/* (as trialSystemsUnit elsewhere: harnesses that run the step alone have no HUD part) */
- trialGunnery(dt);trialRockStep(dt);
+ trialGunnery(dt);if(trial.sway)trialRockStep(dt);
  const disabled=!!(unit?.out||unit?.dead);if(disabled){trial.w=[0,0,0];trial.turnUse=0;trial.mainThrustShare=0;trial.thrustWant=0;}
  if(trial.walk){trialWalkMove(dt,disabled);return;}
  if(trial.landFold&&typeof trialLandFolds==='function')trialLandFolds(dt);if(trial.land&&typeof trialLandMove==='function'&&trialLandMove(dt,disabled))return;/* 2026-12-27 it comes down, stands on its legs or rises */
