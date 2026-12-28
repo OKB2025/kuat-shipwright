@@ -20161,14 +20161,6 @@ function craftClear(p, near, skip, span) {
 // v23 A squadron on a hatch mouth's rails (launching, landing; R.opsPlace): each craft on the line through the mouth in
 // the carrier's frame as drawn — out of the bay one after another to where the squadron forms, or in from the gate in
 // single file and into the bay — eased from and to its place in the formation; inside the bay it is not drawn.
-// 2026-12-28 (user「何故一度発艦してから停止するのか」) A craft that has come out of its hatch, where the battle has it (R.launchCraft: along the way of the mouth and on, closing up to its place in the squadron), handed over to the
-// squadron's formation once that flies on its own (after o.t1). Out of a hatch in the floor it comes down as it hangs and turns its nose to the way it goes; else its nose leads along the way.
-function launchView(w, s, o, home, sh, i, tc, stand = null) {
- const q = R.launchCraft(home, s, o, i, tc);if (!q) return null;const z = 1 - smoothstep((tc - o.t1) / Math.max(1.2, Math.min(4, R.joinT(o, i)))), lie = q.T && Math.abs(q.T.dir[0][1]) > .7;let h = q.h, up = [0, 1, 0];
- if (lie) { const f = stand || [1, 0, 0], g = q.T.g, k = smoothstep(q.e / 1.6), a = Math.atan2(f[2], f[0]), b = Math.hypot(g[0], g[2]) > .1 ? Math.atan2(g[2], g[0]) : a, t = a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k, y = Math.asin(C.clamp(q.h[1], -1, 1)) * k * k;h = [Math.cos(t) * Math.cos(y), Math.sin(y), Math.sin(t) * Math.cos(y)]; }
- else if (q.T && q.e < .8) h = tv.norm(tv.add(R.mouthsOf(home)[o.m].n, tv.sub(h, R.mouthsOf(home)[o.m].n), smoothstep(q.e / .8)));
- h = trialApply(sh.R, h);return {p: tv.add(sh.c, trialApply(sh.R, q.p)), k: z, h, up: trialFrame(h, trialApply(sh.R, up)).slice(3, 6)};
-}
 function craftRail(w, s, home, o = s.ops) {
  if (!o || (o.k !== 'launch' && o.k !== 'land') || !home || !R.alive(home)) return null;const m = R.mouthsOf(home)[o.m];if (!m) return null;
  const sh = craftShip(home), at = tv.add(sh.c, trialApply(sh.R, m.p)), n = trialApply(sh.R, m.n), ax = trialApply(sh.R, m.ax || [1, 0, 0]), V = o.k === 'launch' ? R.launchSpeed(home, m) : R.RULES.hatchV, X = o.k === 'launch' && o.exit > 0 ? o.exit : R.RULES.exitD, off = o.k === 'launch' && o.off ? tv.scale(trialApply(sh.R, [0, 1, 0]), o.off) : null/* 2026-12-03 a rail out of a recessed mouth runs on, or slants, until it is clear of the hull (R launchRail) */, depth = m.d || 10, bend = R.mouthWay(home, m)/* 2026-12-27 a mouth that looks at another part of its own ship: out and in along its way (R mouthWay) */, on = d => tv.add(sh.c, trialApply(sh.R, R.wayAt(home, m, d)));
@@ -20179,6 +20171,14 @@ function craftRail(w, s, home, o = s.ops) {
   if (o.k === 'launch') { const d = (tc - T) * V;if (d < -depth) return {hide: true};return tc < T ? {p: tv.add(at, n, d), k: 1} : launchView(w, s, o, home, sh, i, tc); }/* 2026-12-28 out and on, never at rest (R launchCraft) */
   const d = (T - tc) * V;if (d < -depth) return {hide: true};return {p: tv.add(bend ? on(Math.min(d, gate)) : tv.add(at, n, Math.min(d, gate)), ax, side * C.clamp(d / 120, 0, 1)), k: smoothstep((gate + 150 - d) / 300)};
  };
+}
+// 2026-12-28 (user「何故一度発艦してから停止するのか」) A craft that has come out of its hatch, where the battle has it (R.launchCraft: along the way of the mouth and on, closing up to its place in the squadron), handed over to the
+// squadron's formation once that flies on its own (after o.t1). Out of a hatch in the floor it comes down as it hangs and turns its nose to the way it goes; else its nose leads along the way.
+function launchView(w, s, o, home, sh, i, tc, stand = null) {
+ const q = R.launchCraft(home, s, o, i, tc);if (!q) return null;const z = 1 - smoothstep((tc - o.t1) / Math.max(1.2, Math.min(4, R.joinT(o, i)))), lie = q.T && Math.abs(q.T.dir[0][1]) > .7;let h = q.h, up = [0, 1, 0];
+ if (lie) { const f = stand || [1, 0, 0], g = q.T.g, k = smoothstep(q.e / 1.6), a = Math.atan2(f[2], f[0]), b = Math.hypot(g[0], g[2]) > .1 ? Math.atan2(g[2], g[0]) : a, t = a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k, y = Math.asin(C.clamp(q.h[1], -1, 1)) * k * k;h = [Math.cos(t) * Math.cos(y), Math.sin(y), Math.sin(t) * Math.cos(y)]; }
+ else if (q.T && q.e < .8) h = tv.norm(tv.add(R.mouthsOf(home)[o.m].n, tv.sub(h, R.mouthsOf(home)[o.m].n), smoothstep(q.e / .8)));
+ h = trialApply(sh.R, h);return {p: tv.add(sh.c, trialApply(sh.R, q.p)), k: z, h, up: trialFrame(h, trialApply(sh.R, up)).slice(3, 6)};
 }
 // 2026-12-27 (user「航空機の着陸と離陸を作り、実際に運用甲板に着陸状態でおいてから発艦させる」) The same where the carrier's decks have their places (R.deckBoard): each craft lifts off its own place (o.sp), flies across the deck and out through the
 // mouth abreast of where it stood, or comes in through it and settles on the place kept for it. The way and its times are the battle's (Core.deckWay); it gathers way outside the mouth, or loses it there. Those that come up from below meanwhile rise through the deck.

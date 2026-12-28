@@ -54,3 +54,26 @@ test('where little comes up at a time the squadrons still go in their turn, and 
  for(const [ship,air] of [['tector',wing(TIE,8)],['dreadnaught',[...wing(TIE,2),...wing(X,2),...wing(VULTURE,1,36)]]]){const x=world(ship,air),{w,u,S}=x;R.deckBoard(w,u);const up=new Set(R.deckParked(w,u).map(q=>q.sq)),t0=new Map();let ahead=0;for(let t=0;t<900&&t0.size<S.length;t+=.25){R.tick(w,.25);for(const s of S){if(s.lift)ahead=Math.max(ahead,s.lift.t0-w.time);if(s.ops?.k==='launch'&&!t0.has(s.id))t0.set(s.id,s.ops.t0);}}
   assert.equal(t0.size,S.length,ship+': all out');const T=S.filter(s=>!up.has(s.id)).map(s=>t0.get(s.id));for(let i=1;i<T.length;i++)assert.ok(T[i]>=T[i-1]-1e-6,`${ship}: ${T.map(v=>v.toFixed(0))}`);assert.ok(ahead<20,`${ship}: the hatch is kept ${ahead.toFixed(1)} s ahead`);}
 });
+// 2026-12-28 (user「何故一度発艦してから停止するのか」「滑走路があるのだから進みながら斜め前に出ていけばいい」)
+const place=(x,s,o,i,t)=>R.launchCraft(x.u,s,o,i,t);
+test('no craft stops once it is out: each gathers speed without a break until it is in its place, and none is slower than it was let go at once it is clear of the hatch',()=>{
+ for(const [ship,craft,n] of [['imperial2',TIE,4],['venator',X,6],['providence',VULTURE,4],['lucrehulk',VULTURE,4],['dreadnaught',X,1],['nebula',X,3],['secutor',TIE,4],['golan_m3185',TIE,2]]){const x=world(ship,wing(craft,n)),{w,u,S}=x;const seen=new Map();let least=1e9,squad=1e9;
+  for(let t=0;t<90;t+=.25){R.tick(w,.25);for(const s of S){if(s.state==='out')squad=Math.min(squad,!s.ops||w.time>s.ops.t0+1.5?C.len(C.sub(s.vel,u.velocity||[0,0,0])):1e9);const o=s.ops?.k==='launch'?s.ops:null;if(o)seen.set(s.id,[s,o]);}if(S.every(s=>s.state==='out'&&!s.ops&&!s.off))break;}
+  assert.equal(seen.size,S.length,ship);assert.ok(squad>100,`${ship}: a squadron at ${squad} m/s`);
+  for(const [s,o] of seen.values())for(const i of [0,1,5,11]){const T=o.t0+i*o.per,end=T+R.joinT(o,i)+1;let was=place(x,s,o,i,T+.8);for(let t=T+.85;t<=end;t+=.05){const q=place(x,s,o,i,t),v=C.len(C.sub(q.p,was.p))/.05;least=Math.min(least,v);assert.ok(v>.55*R.launchSpeed(u,R.mouthsOf(u)[o.m]),`${ship} ${i}: ${v.toFixed(0)} m/s ${(t-T).toFixed(2)} s after it came out`);assert.ok(v<R.LAUNCH.most,`${ship} ${i}: ${v}`);was=q;}
+   const L=R.launchLead(u,o,end),F=R.craftFormation(i,R.CRAFT[s.craft].role,R.CRAFT[s.craft].dims);assert.ok(Math.abs(C.len(C.sub(place(x,s,o,i,end).p,L.p))-Math.hypot(...F))<Math.max(25,.2*Math.hypot(...F)),`${ship} ${i}: in its place`);}
+ }
+});
+test('the way out turns, clear of the hull, to where the ship is going; out of a hatch that looks aft it goes straight on',()=>{
+ for(const ship of ['imperial2','imperial','venator','providence','secutor','victory','kontos','nebula','republic_sd','lucrehulk','golan_m3185','acclamator']){const {u}=world(ship,[]),sh=C.hullShape(u.p);R.mouthsOf(u).forEach((m,i)=>{const T=R.launchTrack(u,m);if(m.n[0]>-.5||R.mouthWay(u,m))assert.ok(T.g[0]>.9,`${ship} ${i}: ${T.g}`);else assert.ok(C.dot(T.g,m.n)>.9);
+   for(let d=T.clear;d<T.L+2*sh.R;d+=10){const p=R.trackAt(T,d).p,tb=C.hullTB(sh,p,R.RULES.hullM*.5);assert.ok(!tb||p[1]>=tb[0]+R.RULES.hullM*.5-1e-6||p[1]<=tb[1]-R.RULES.hullM*.5+1e-6,`${ship} ${i}: in the hull ${d} m out`);}
+   for(let d=5;d<T.L+100;d+=5)assert.ok(C.dot(R.trackAt(T,d).h,R.trackAt(T,d-5).h)>.9,`${ship} ${i}: a corner ${d} m out`);});}
+});
+test('a deck under a long opening is a runway: craft run along it to the bow, over what stands and over the end of the opening, and no two run into one another; other decks are not',()=>{
+ for(const ship of ['imperial2','providence','victory','secutor','kontos','lucrehulk'])assert.ok(R.deckBaysOf(world(ship,[]).u).bays.every(b=>!b.run),ship);
+ for(const air of [wing(X,3),[...wing(X,10),...wing(key(/^ARC-170/),10),...wing(key(/^BTL-B/),8)]]){const x=world('venator',air),{w,u,S}=x,B=R.deckBaysOf(u),b=B.bays[0],m=B.ms[0];assert.ok(b.run);const seen=new Map();for(let t=0;t<60;t+=.25){R.tick(w,.25);for(const s of S)if(s.ops?.k==='launch'&&s.ops.run)seen.set(s.id,[s,s.ops]);}assert.ok(seen.size>=1);
+  const all=[...seen.values()].flatMap(([s,o])=>o.sp.map((q,i)=>({s,o,i,S:o.t0+i*o.per-C.DECK_RUN.t,z:box(s.craft),turn:q[3]}))),end=m.p[0]+m.o[0]/2,rim=m.p[1];
+  for(const c of all){let was=null,over=false;for(let t=c.S+.01;t<c.S+4;t+=.02){const p=place(x,c.s,c.o,c.i,t).p;if(was)assert.ok(p[0]>was[0]&&p[1]>=was[1]-1e-6,'forward, and never down');was=p;const nose=p[0]+c.z[0]/2,belly=p[1]-c.z[2]/2;if(nose>end&&p[0]-c.z[0]/2<end)assert.ok(belly>rim-.01,`${R.CRAFT[c.s.craft].name} ${c.i}: ${(rim-belly).toFixed(1)} m under the end of the opening`);if(belly>rim)over=true;if(p[0]>end+300)break;}assert.ok(over);}
+  for(let a=0;a<all.length;a++)for(let d=a+1;d<all.length;d++){const p=all[a],q=all[d];if(Math.abs(p.S-q.S)>4)continue;for(let t=Math.max(p.S,q.S)+.01;t<Math.min(p.S,q.S)+2;t+=.04){const u1=place(x,p.s,p.o,p.i,t).p,u2=place(x,q.s,q.o,q.i,t).p,r=k=>(p.z[k]+q.z[k])/2;assert.ok(Math.abs(u1[0]-u2[0])>=Math.min(r(0),r(1))-.5||Math.abs(u1[1]-u2[1])>=r(2)-.5||Math.abs(u1[2]-u2[2])>=Math.min(r(0),r(1))-.5,`${p.s.id}:${p.i} and ${q.s.id}:${q.i} touch`);}}
+ }
+});
