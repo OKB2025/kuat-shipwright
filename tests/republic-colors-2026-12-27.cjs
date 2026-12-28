@@ -12,7 +12,7 @@ const OF={imperator:['imperial','Imperator-class Star Destroyer'],tector_republi
 test('each is the listed design in the Republic\'s name and colours: the same file, the same figures, and the Empire\'s own is untouched',()=>{
  for(const [k,[of,name]] of Object.entries(OF)){const b=B[k],o=B[of];assert.equal(b.listing.name,name);assert.equal(b.listing.faction,'republic');assert.equal(o.listing.faction,'empire',of);
   for(const f of ['url','sha256','jsonSha256','blueprintSha256'])assert.equal(b[f],o[f],`${k} ${f}`);assert.ok(!o.variant,of);
-  const {name:n1,...p}=J(D[k].p),{name:n2,...q}=J(D[of].p);assert.equal(n1,name);assert.deepEqual(p,q,k);assert.deepEqual(J(D[k].info),J(D[of].info),k);if(D[of].ground)assert.ok(D[k].ground.every(r=>!['atat','atst','itt'].includes(r.type)),k+' lands its own navy\'s vehicles');assert.equal(D[k].side,'銀河共和国');assert.equal(D[k].key,k);assert.equal(D[k].paint,'republic');assert.equal(D[k].air,undefined,'no shuttles of the other navy');}
+  const {name:n1,...p}=J(D[k].p),{name:n2,...q}=J(D[of].p);assert.equal(n1,name);assert.deepEqual(p,q,k);assert.deepEqual(J(D[k].info),J(D[of].info),k);if(D[of].ground)assert.ok(D[k].ground.every(r=>!['atat','atst','itt','dv_chariot_lavr_apc'/* 2026-12-28 what the ITT is now */].includes(r.type)),k+' lands its own navy\'s vehicles');assert.equal(D[k].side,'銀河共和国');assert.equal(D[k].key,k);assert.equal(D[k].paint,'republic');assert.equal(D[k].air,undefined,'no shuttles of the other navy');}
  for(const k of ['dreadnaught_vwing','provocator','proclamator']){assert.equal(B[k].listing.faction,'republic',k);assert.equal(D[k].paint,'republic',k);}
 });
 test('the design that opens has the name, side, paint and bands, keeps them through a save, and nothing else has moved',()=>{
