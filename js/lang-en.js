@@ -6403,6 +6403,7 @@ root.KS_EN={
   "艦の設計の参考：": "Ship designs based on: ",
   "作例の Immobilizer 418（インターディクター級）とネビュラ級は、作者の許可を得て、サイトに掲載された画像をもとに作っています。": "The Immobilizer 418 (Interdictor class) and Nebula-class examples are modelled from pictures on the site, with the author's permission.",
   "ヴィンディケイター級とエンフォーサー級の作例も、作者の許可を得て、サイトに掲載された画像をもとに作っています。": "The Vindicator-class and Enforcer-class examples are also modelled from pictures on the site, with the author's permission.",
+  "リパブリック級の格納庫も、作者の許可を得て、サイトに掲載された画像をもとに作り直しています。": "The hangar of the Republic-class example has also been remade from pictures on the site, with the author's permission.",
   "車両モード用に配布する地上車両の設計（MAVr A7 ブロードソード、HAVw A6 ジャガーノート、AT-SP など）は、作者の許可を得て、サイトに掲載された画像をもとに作っています。": "The ground vehicle designs distributed for the game's vehicle mode (MAVr A7 Broadsword, HAVw A6 Juggernaut, AT-SP and others) are modelled from pictures on the site, with the author's permission.",
   "レイダー II 級、ヴィジル級、マローダー級のコルベット、ネビュロンB護衛フリゲート（帝国版と新共和国版）と、シータ級など一部のシャトルとガンシップの設計も、作者の許可を得て、サイトに掲載された画像をもとに作っています。": "The Raider II-class, Vigil-class and Marauder-class corvettes, the Imperial and New Republic Nebulon-B escort frigates and some of the shuttles and gunships (Theta-class and others) are also modelled from pictures on the site, with the author's permission.",
   "サイトの画像や3Dモデルは含みません。": "No picture or 3D model from the site is included.",
