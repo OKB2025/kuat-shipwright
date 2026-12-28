@@ -34,6 +34,20 @@ test('over the fleet’s views: what is left on both sides, a warning while enem
  const L={id:1,done:false};Object.assign(q,{landing:L,state:'fight',objectives:[0,1,1]});run('voy.sgK=null');h=run('voySiegeHud(w)');assert.match(h,/地上戦 ■□□/);run('voySiegeGo(w)');assert.equal(run('shown'),L,'the button leads to the battle under way');
  run('w.siege.attacker=1;voy.sgK=null');q.own='defend';assert.match(run('voySiegeHud(w)'),/防衛目標.*敵の上陸 0 名/s);
 });
+// 2026-12-28 (docs/shield-gate-2026-12-27.md) the planet's shield generator on the ground
+test('a shield generator on the planet: the choice, how the attack on it stands, and the way to that battle',()=>{
+ x.s=run(`({own:'empire',foe:'republic',siege:{attacker:0,sys:null,fort:2},own_:[],foe_:[]})`);assert.match(run('voySiegeHTML(s)'),/data-voysiege="shield"/);assert.doesNotMatch(run('voySiegeHTML(s)'),/先遣隊/);run(`voySiegeSet(s,'shield','1')`);assert.equal(x.s.siege.shield,true);
+ const h=[run('voySiegeHTML(s)')];assert.match(h[0],/先に降りていた先遣隊/);run(`voySiegeSet(s,'kind','1')`);assert.equal(x.s.siege.shield,true,'it stays when the sides change');h.push(run('voySiegeHTML(s)'));assert.match(h[1],/敵の先遣隊/);run(`voySiegeSet(s,'shield','')`);assert.equal('shield' in x.s.siege,false);
+ const q={sys:0,name:'クワット',attacker:0,defender:1,own:'attack',state:'open',landing:null,garrison:{troops:1872,vehicles:14},aboard:{troops:2304,vehicles:36},ashore:{troops:0,vehicles:0},objectives:null,contested:false,van:{landing:null,tries:0,lost:false,won:false,wait:180}};x.q=q;const was=x.R;
+ x.gdT=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+ try{run(`R={...R,siegeInfo:()=>q};w={time:10,siege:{sys:0,attacker:0,state:'open'},units:new Map()}`);const hud=(own,v)=>{q.own=own;Object.assign(q.van,{landing:null,tries:0,lost:false,won:false,wait:0},v);run('voy.sgK=null;voy.sgcK=2;voy.sgcW=w;voy.sgc=[]');const t=run('voySiegeHud(w)');h.push(t);return t;};
+  assert.match(hud('attack',{wait:180}),/先遣隊の攻撃まで/);assert.match(hud('defend',{wait:90,tries:1}),/敵の先遣隊の次の攻撃まで/);assert.match(hud('attack',{lost:true,tries:2}),/ステーションを壊せば/);assert.match(hud('defend',{lost:true,tries:2}),/無事です/);assert.doesNotMatch(hud('attack',{won:true,tries:1}),/先遣隊/);
+  const L={id:2,done:false,van:true};assert.match(hud('attack',{landing:L,tries:1}),/発生装置の地上戦 ▸.*発生装置を攻撃中/s);run('voySiegeGo(w)');assert.equal(run('shown'),L);q.contested=true;assert.doesNotMatch(hud('attack',{landing:L,tries:1}),/いま降ろすと/,'nobody comes down now');q.contested=false;const M={id:3,done:false};q.landing=M;q.objectives=[1,1,1];run('voy.sgK=null');run('voySiegeGo(w)');assert.equal(run('shown'),M,'the landing itself comes first');
+ }finally{x.R=was;}
+ run(`w={siege:{sys:0,attacker:0},sector:{systems:[{name:'クワット'}]}}`);const said=[0,1].map(a=>{x.a=a;return run(`w.siege.attacker=a,voySiegeSaid(w,{reason:'sealed'})`);});assert.ok(said[0]&&said[1]&&said[0]!==said[1]);
+ const e=vm.createContext({console,navigator:{language:'en'},localStorage:{getItem(){return null;}}});for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(read(f),e);
+ for(const t of [...said,...h.flatMap(t=>t.replace(/<select[\s\S]*?<\/select>/g,'').split(/<[^>]*>/)).filter(t=>/先遣隊|発生装置|惑星シールド/.test(t)),'地上の発生装置','クワットの攻略戦：シールドの発生装置と要塞を守り切ってください。','クワット・シールド発生装置の地上戦'])assert.doesNotMatch(e.KSI18n.english(t).replace('クワット',''),/[ぁ-んァ-ヶ一-龠]/,t);
+});
 test('the end says why, from the player’s side',()=>{
  run(`w={siege:{sys:0,attacker:0},sector:{systems:[{name:'クワット'}]}}`);const t=(a,r)=>{x.a=a;x.r=r;return run('w.siege.attacker=a,voySiegeSaid(w,{reason:r})');};
  const all=[0,1].flatMap(a=>['taken','break','spent','held'].map(r=>t(a,r)));assert.equal(new Set(all).size,8);assert.ok(all.every(Boolean));assert.match(t(0,'taken'),/攻略しました/);assert.match(t(1,'taken'),/奪われました/);run('w.siege=null');assert.equal(run(`voySiegeSaid(w,{reason:'taken'})`),'');
