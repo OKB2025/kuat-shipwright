@@ -17323,7 +17323,7 @@ function voySiegeHud(w) {
  return `<div class="vh-siege"><span>${q.own === 'attack' ? '攻略目標' : '防衛目標'}</span><b>${esc(q.name)}</b><small>${on && !q.landing.gen ? `地上戦 ${voySiegeMarks(q)} · ` : ''}守備隊 ${num(g.troops || 0)} 名${g.vehicles ? ` · ${num(g.vehicles)} 両` : ''} · ${q.own === 'attack' ? `艦内 ${num(q.aboard?.troops ?? 0)} 名` : `敵の上陸 ${num(q.ashore?.troops ?? 0)} 名`}</small>${gb ? `<button type="button" class="btn sm warn" data-vgo="siege:shield">${gb}</button>` : ''}${b ? `<button type="button" class="btn sm warn" data-vgo="siege">${esc(b)}</button>` : ''}${on && !q.landing.gen && q.support?.hold > 40 ? `<em>${q.support.coming && !q.support.ships ? '艦が砲撃位置へ移動中' : `上陸前の${q.support.ships ? '艦砲射撃' : '航空攻撃'}中`}。降下まで ${gdT(q.support.hold)}</em>` : ''}${on && q.own === 'attack' && (q.support?.ships || q.support?.coming) ? `<div class="seg vh-gate" role="group" aria-label="艦砲の威力">${GD.SUPPORT.yields.map((y, i) => `<button type="button" data-vgo="yield:${i}" aria-pressed="${(q.support.yield || 0) === i}">${y.name}</button>`).join('')}</div>` : ''}${down && q.contested ? q.support && !q.support.ships && q.support.busy ? '<em>敵艦と交戦中。艦砲射撃ができず、降下中に撃たれます</em>' : '<em>上空に敵艦。いま降ろすと降下中に撃たれます</em>' : ''}${q.unfit && q.own === 'attack' ? '<em>降ろせる陸戦隊と揚陸艇がありません。敵艦隊を破っても、惑星は攻略できません</em>' : ''}${on && q.landing.gen ? `<em>${q.own === 'attack' ? '' : '敵が'}シールドの発生装置を攻撃中</em>` : ''}</div>`;
 }
 // What goes on overhead, for the ground battle's panel.
-function voySiegeSky(w) { if (!w?.siege) return ''; const us = R.systemUnits(w, w.siege.sys).filter(R.fighting), own = us.filter(u => u.side === 0).length, q = voySiegeInfo(w); const F = q.support; return `上空：自軍 ${own} 隻 · 敵 ${us.length - own} 隻${F?.ships ? ` · ${q.own === 'attack' ? '艦砲射撃' : '敵の艦砲射撃'} ${F.ships} 隻` : ''}${F?.coming ? ` · 砲撃位置へ移動中 ${F.coming} 隻` : ''}${F?.cover ? ` · ${q.own === 'attack' ? '援護' : '敵の援護'} ${num(F.cover)} 機` : ''} · ${q.own === 'attack' ? `艦内 ${num(q.aboard?.troops ?? 0)} 名` : `敵の上陸 ${num(q.ashore?.troops ?? 0)} 名`}`; }
+function voySiegeSky(w) { if (!w?.siege) return ''; const us = R.systemUnits(w, w.siege.sys).filter(R.fighting), own = us.filter(u => u.side === 0).length, q = voySiegeInfo(w); const F = q.support; return `上空：自軍 ${own} 隻 · 敵 ${us.length - own} 隻${F?.ships ? ` · ${q.own === 'attack' ? '艦砲射撃' : '敵の艦砲射撃'} ${F.ships} 隻` : ''}${F?.coming ? ` · 砲撃位置へ移動中 ${F.coming} 隻` : ''}${F?.blind ? ` · 砲が地上に向かない艦 ${F.blind} 隻` : ''}${F?.cover ? ` · ${q.own === 'attack' ? '援護' : '敵の援護'} ${num(F.cover)} 機` : ''} · ${q.own === 'attack' ? `艦内 ${num(q.aboard?.troops ?? 0)} 名` : `敵の上陸 ${num(q.ashore?.troops ?? 0)} 名`}`; }
 // Why a siege ended, from the player's side.
 function voySiegeSaid(w, r) {
  if (!w.siege) return ''; const n = w.sector.systems[w.siege.sys].name, a = w.siege.attacker === 0;
@@ -23942,7 +23942,9 @@ const gdClashOpt = s => ({seed: s.seed, kind: gdPlaceOf(s).kind, armies: [s.army
 // 2026-12-27 The guns behind a battle group that answer it (Ground.FIRES), where it has any: the levels, null: as its organization has them.
 // What stands over the field for the attacker (Ground.supportShip): the ship his faction carries its war with (user「帝国はインペリアル CISはルクレハルク、共和国の主要な戦力投射はアクラメイターとヴェネター」), or none.
 const GD_SKY = {none: 'なし', ship: '主力艦 1 隻'}, GD_CAPITAL = {empire: 'imperial', republic: 'venator', cis: 'lucrehulk'};
-function gdOverhead(s) { const k = s.over === 'ship' && GD_CAPITAL[R.factionBase(s.faction)], d = k && typeof YardFleetData !== 'undefined' && YardFleetData.designs?.[k], q = d?.p && GD.supportShip({id: k, name: d.name, p: d.p});return q ? {side: 0, ships: [q]} : null; }
+function gdOverhead(s) { const k = s.over === 'ship' && GD_CAPITAL[R.factionBase(s.faction)], d = k && (typeof voyDesign === 'function' && voyDesign(k) || typeof YardFleetData !== 'undefined' && YardFleetData.designs?.[k]), q = d?.p && GD.supportShip({id: k, name: d.name, p: d.p});return q ? {side: 0, ships: [q]} : null; }
+// 2026-12-28 The ships that fire at the ground do it with their guns as built: their full figures have to be there first, as before a fleet battle (voyRequireProfiles). Then: then().
+function gdShipsReady(keys, then) { const k = [...new Set(keys)].filter(q => q && typeof voyDesign === 'function' && voyDesign(q)?.p?.catalogOnly);if (!k.length) { then();return; }voyRequireProfiles(k).then(ok => { if (ok) then(); }); }
 // What an army has behind it, from all of it down to none.
 const gdFiresFor = army => { const has = (GD.ARMIES[army]?.fires || []).map(q => q[0]), top = has.at(-1), own = Object.entries(GD_FIRES).filter(([a]) => a !== 'all' && a !== 'none' && a !== top && has.includes(a)).map(([a, z]) => [a, z[0]]);return [['all', (GD_FIRES[top] || GD_FIRES.all)[0]], ...own, ['none', has.length > 1 ? GD_FIRES.none[0] : 'なし']]; };
 const GD_FIRES = {all: ['軍団砲まで', null], division: ['師団砲まで', ['regiment', 'division']], regiment: ['連隊砲まで', ['regiment']], none: ['大隊砲だけ', []]};
@@ -23988,14 +23990,14 @@ document.addEventListener('click', e => {
  const t = e.target.closest?.('[data-gdsx]');if (!t) return;const a = t.dataset.gdsx, s = GV.setup;
  if (a === 'close') { gdClose(); return; }
  const need = gdNeeds(s);gdLetGo(need);
- gdWhenBuilt(() => {
+ gdShipsReady(s.game === 'clash' && s.over === 'ship' ? [GD_CAPITAL[R.factionBase(s.faction)]] : [], () => gdWhenBuilt(() => {
  const at = gdPlaceOf(s), land = typeof gsLand === 'function' ? gsLand(at.kind, s.seed, gdOpenAir(s), s.game === 'clash' && !!GD.MISSIONS[s.mission]?.field, at.where.at || null, at.where.biome, at.where.lie) : null, cfg = GD.drillConfig({faction: s.faction, kind: at.kind, ground: at.where, seed: s.seed, extra: s.extra, planetName: at.name, ...(land ? {land} : {})});
   if (s.game === 'clash') {
   const c = GD.clashConfig(s.faction, s.foe, {...gdClashOpt(s), planetName: at.name, ground: at.where, land}), me = c.sides[0];me.ai = s.lead === 'ai';me.assist = s.lead === 'assist';
   const b = gdBattle(c, {title: s.mission ? GD.MISSIONS[s.mission].name : '戦闘団どうしの戦い', ...(at.sys ? {sys: at.sys} : {})});if (b && a === 'auto') GD.autoResolve(b);return;
  }
  const b = gdBattle(cfg, {drill: true, title: '地上戦演習', ...(at.sys ? {sys: at.sys} : {})});if (b && a === 'auto') { GD.autoResolve(b); }
- }, () => GV.mode === 'setup' && GV.setup === s, need);
+ }, () => GV.mode === 'setup' && GV.setup === s, need));
 });
 
 // ---------- PLAN-007 landings in a mission ----------
@@ -24024,7 +24026,7 @@ function msLandingForces(st, L) {
 }
 // The designs that may meet in a landing: the ships' troops' and the garrison's.
 function msLandingNeeds(sys) { const L = msLandingInfo(MS, sys);return GD.recordsFor([...(L.ships || []).flatMap(sh => GD.forcesFromRegiments(sh.ground, MS.faction, sh.id)), ...GD.garrison(R.FACTIONS[L.owner] ? L.owner : 'neutral', Galaxy.BY[sys]?.pop || 2)]); }
-function msLandingStart(sys, auto) { const seen = () => [MS, titleState.panel, titleVisible(), voy.screen, voy.w]/* a fleet battle hides the title and leaves its panel as it was */, was = seen();if (MS) gdWhenBuilt(() => msLandingGo(sys, auto), () => !GV.mode && seen().every((q, i) => q === was[i]), typeof msLandingNeeds === 'function' ? msLandingNeeds(sys) : undefined); }
+function msLandingStart(sys, auto) { const seen = () => [MS, titleState.panel, titleVisible(), voy.screen, voy.w]/* a fleet battle hides the title and leaves its panel as it was */, was = seen();if (MS) (typeof gdShipsReady === 'function' ? gdShipsReady : (k, f) => f())(typeof msReadyShips === 'function' ? (msLandingInfo(MS, sys).tgs || []).flatMap(t => msReadyShips(t)).map(sh => sh.key || sh.src) : [], () => gdWhenBuilt(() => msLandingGo(sys, auto), () => !GV.mode && seen().every((q, i) => q === was[i]), typeof msLandingNeeds === 'function' ? msLandingNeeds(sys) : undefined)); }
 function msLandingGo(sys, auto) {
  const st = MS;if (!st) return;const L = msLandingInfo(st, sys);if (!L.can) { toast(esc(L.why || '揚陸できません')); return; }
  const F = msLandingForces(st, L), g = Galaxy.BY[sys], foe = L.owner && R.FACTIONS[L.owner] ? L.owner : 'neutral';
