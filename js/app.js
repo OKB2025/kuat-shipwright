@@ -22190,7 +22190,7 @@ const GS_HULL = {empire: [.55, .57, .60], republic: [.72, .72, .70], cis: [.55, 
 const gsFac = f => R.isCustomFaction?.(f) ? R.factionBase(f) : f;
 // How a vehicle without a design is drawn.
 // 2026-12-26 The light figures of the types that have one of their own (docs/three-armies-2026-12-26.md); a design that stands for a type goes by that type's.
-const GS_SHAPE = {aat: 'aat', mtt: 'mtt', ig227: 'hoop', dsd1: 'orb4', og9: 'orb4', lm432: 'crab', droideka: 'tridroid', tx130: 'tx130', atrt: 'scout2', barc: 'bike', atte: 'atte', atap: 'atap', av7: 'gun4', spha: 'spha', dv_chariot_lavr: 'carrier'};
+const GS_SHAPE = {aat: 'aat', mtt: 'mtt', ig227: 'hoop', dsd1: 'orb4', og9: 'orb4', lm432: 'crab', droideka: 'tridroid', tx130: 'tx130', atrt: 'scout2', barc: 'bike', atte: 'atte', atap: 'atap', av7: 'gun4', spha: 'spha', dv_chariot_lavr: 'carrier', dv_chariot_lavr_apc: 'carrier'};
 // The OG-9 of the table is 15 × 15 m over its feet; its figure keeps the proportions of the ball on legs, by its height.
 const GS_DIMS = {og9: [8.26, 6.48, 7.32]};
 // 2026-12-27 The works of a fortress: the figure and its size (m).

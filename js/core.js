@@ -10114,7 +10114,8 @@ const VEHICLE_LOADS=Object.freeze({
  broadsword_mavr_howitzer:{code:'A7 Broadsword (Howitzer)',dims:[16.51,7.54,5.52],massT:1524.7,gasM3:0.288},
  hag:{code:'HAG',dims:[31.05,20.38,11.75],massT:7568.7,gasM3:1.6016},
  hag_m:{code:'HAG-M',dims:[10.38,7.79,4.76],massT:573.9,gasM3:0},
- j_1:{code:'J-1',dims:[13.46,9.5,6.48],massT:434,gasM3:0.18547}
+ j_1:{code:'J-1',dims:[13.46,9.5,6.48],massT:434,gasM3:0.18547},
+ chariot_lavr_apc:{code:'Chariot LAVr (APC)',dims:[11.85,5.3,3.23],massT:451.9,gasM3:0.12}/* docs/chariot-apc-2026-12-28.md */
 });
 const VEHICLE_LOAD_CODES=Object.keys(VEHICLE_LOADS).sort((a,b)=>VEHICLE_LOADS[b].code.length-VEHICLE_LOADS[a].code.length),VEHICLE_LOAD_BY_TYPE=Object.freeze(Object.fromEntries(Object.entries(VEHICLE_LOADS).filter(([,v])=>v.type).map(([k,v])=>[v.type,k])));
 // The bundled design a vehicle of this name or type is, or null. The code stands in the name as a word of its own (AT-ST/A before AT-ST).
@@ -33997,7 +33998,7 @@ const DEEP_FIRES = Object.freeze([['regiment', 'dv_broadsword_mavr_howitzer', 6,
 // 2026-12-28 (user「1個分隊あたり一両の兵員輸送車を配当したい。ソ連みたいに」「操作要員は分隊員の中に含むのでは？／車長が分隊長」; docs/imperial-squads-2026-12-28.md) A squad with a carrier of its own: men: with its leader, who commands the carrier, the driver and the gunner; stay: those who stay in it when the squad gets out;
 // platoon: carriers that go together, of one company. A company's row says how many squads ride so, and in what (its last entry). A battle group that is `crewed` gives whole strengths, crews and all, as the user's order of battle does (page 7): on foot are those that are nobody's crew, and the leaders of the squads.
 const SQUAD = Object.freeze({men: 10, stay: 2, platoon: 3});
-const SQUAD_CAR = 'dv_chariot_lavr'/* STAND-IN until the design without a turret is there */;
+const SQUAD_CAR = 'dv_chariot_lavr_apc'/* docs/chariot-apc-2026-12-28.md: a crew of 3 and 11 seats */;
 const ARMIES = {
  // 2026-12-27 (user「ウォーカーのストームトルーパー部隊は強力な要塞などに守られた宇宙港インフラや惑星シールド発生装置、軌道砲を撃破する強襲部隊／リパルサーの陸軍部隊は惑星でその後の戦闘を行う」「編成に関してはPDFの内容を参考に」; docs/army-doctrine-2026-12-27.md):
  // the two battalions of 統合編制案 page 8, five hundred men each, with its vehicles. 2026-12-28 (user「3 輸送18と砲塔18」) The Army's has a carrier for each of its 18 squads besides its 18 Chariots with turrets, whose crews make it 554. Not here: the repair vehicles (8 and 12, they do not fight); AT-ST/As stand in the place of the AT-DPs, for which there is no design.

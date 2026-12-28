@@ -13,7 +13,7 @@ const squads = b => b.units.filter(u => u.sq && u.n > 0 && u.landed), carOf = (b
 test('a carrier to each squad of ten, its crew among them; the strength counts the crews of all vehicles', () => {
  for (const key of ['empireArmy', 'empireEarly']) {
   const r = G.makeArmy('empire', key), cs = r.battalions.flatMap(b => b.companies), with_ = cs.filter(c => c.squads);assert.ok(with_.length >= 3, key);
-  for (const c of with_) assert.equal(c.vehicles[c.squads.car], c.squads.n, `${c.name}: as many carriers as squads`);
+  for (const c of with_) assert.equal(c.vehicles[c.squads.car], c.squads.n, `${c.name}: as many carriers as squads`);assert.ok(R.VEHICLES[with_[0].squads.car].crew + R.VEHICLES[with_[0].squads.car].seats >= S.men, 'room for all ten');
   const crews = cs.reduce((n, c) => n + Object.entries(c.vehicles).reduce((m, [k, v]) => m + v * R.VEHICLES[k].crew, 0), 0), foot = cs.reduce((n, c) => n + c.troops, 0), cars = with_.reduce((n, c) => n + c.squads.n, 0);
   // The leader commands the carrier while they ride and gets out with the squad: he is in both numbers.
   const whole = foot + crews - cars * (R.VEHICLES[with_[0].squads.car].crew - S.stay), recon = cs.filter(c => !G.ARMIES[key].battalions.some(([, l]) => l.some(q => q[0] === c.name && q[1] > 0))).reduce((n, c) => n + Object.entries(c.vehicles).reduce((m, [k, v]) => m + v * R.VEHICLES[k].crew, 0), 0);
