@@ -10713,11 +10713,11 @@ function trialCompositeSpend(t,me){const c=t.composite;if(!me)return;me.hyperE=t
 function trialCompositeNote(t){const me=trialSystemsUnit(),k=C.hyperCharged(me);return trialCompositePart(t)?'照射中':t.warm>0?'溜めています':k>=C.CRAFT_COMPOSITE.fullAt?`射撃可 · ${gunYieldText(t.composite.burnTT*C.KT_PER_TT)} · 1 回分`:`ハイパードライブの電力がありません（充電 ${num(k*100,0)}%）`;}
 async function trialStart(opts={}){
  if(typeof shpSettle==='function')shpSettle();
- if(trial.on||trial.busy||!view||fleet.mode!=='design')return;if(!opts.design&&!ship)return;
- const ground=!opts.design&&!opts.battle&&!opts.rts&&!opts.patrol&&trialVehicle();/* #181 */
+ if(trial.on||trial.busy||!view||fleet.mode!=='design')return;if(!opts.design&&!ship&&!opts.watch)return;
+ const ground=!opts.design&&!opts.battle&&!opts.rts&&!opts.patrol&&trialVehicle(),watch=opts.watch||null;/* #181 */
  if(ground){if(!trialReactorOn()){toast('電源がないため公試を行えません。充電区画を作るか、反応炉と燃料の供給を確認してください。');return;}}
- else if(!opts.design){const f=trialFigures(trialProfile());if(!f.ok&&!(typeof trialStands==='function'&&trialStands(S?{skyGate:S.skyGate,cls:S.cls}:null))){toast(S?.runningGear&&S.engN===0?S.runningGear.actuator?'ノズルがないため公試を行えません。脚で歩く公試は、「車両」として作った設計で行えます。':'ノズルがないため公試を行えません。車輪で走る公試は、「車両」として作った設計で行えます。'/* 2026-12-24 */:'加速度が 0 G のため公試を行えません');return;}}
- trial.busy=true;loadShow(opts.rts?.spectate?'3D視点の準備中…（この星系の艦の3Dモデル）':opts.battle||opts.rts?'艦隊戦の準備中…（旗艦の砲塔と射界を計算）':opts.patrol?'パトロールの準備中…（砲塔の旋回軸と射界を計算）':'公試の準備中…（砲塔の旋回軸と射界を計算）',opts.rts?.spectate?'3D視点':opts.rts?'操艦準備':opts.battle?'艦隊戦':opts.patrol?'パトロール':'公試');
+ else if(!opts.design&&!watch){const f=trialFigures(trialProfile());if(!f.ok&&!(typeof trialStands==='function'&&trialStands(S?{skyGate:S.skyGate,cls:S.cls}:null))){toast(S?.runningGear&&S.engN===0?S.runningGear.actuator?'ノズルがないため公試を行えません。脚で歩く公試は、「車両」として作った設計で行えます。':'ノズルがないため公試を行えません。車輪で走る公試は、「車両」として作った設計で行えます。'/* 2026-12-24 */:'加速度が 0 G のため公試を行えません');return;}}
+ trial.busy=true;if(!watch)loadShow(opts.battle||opts.rts?'艦隊戦の準備中…（旗艦の砲塔と射界を計算）':opts.patrol?'パトロールの準備中…（砲塔の旋回軸と射界を計算）':'公試の準備中…（砲塔の旋回軸と射界を計算）',opts.rts?'操艦準備':opts.battle?'艦隊戦':opts.patrol?'パトロール':'公試');
  // v13 LOAD A ship of a fleet battle that is an example flies with the battle's precomputed profile; its figures
  // (seconds for a large ship) follow in the background (turret charge, hyperdrive class, craft systems).
  const exKey=opts.rts&&opts.design?opts.rts.w?.units?.get(opts.rts.uid)?.design:null,ex=exKey?fleetExampleData(exKey):null;
@@ -10728,10 +10728,11 @@ async function trialStart(opts={}){
  // screen: the editor already holds its battle profile and display figures for the current edit (engine 'stats' message: the same
  // C.fleetProfile and statsOut as the fleet job), so they are not sent back either.
  const known=opts.design?(fleet.assets?[...fleet.assets.values()].find(x=>x.design===opts.design&&x.p&&!x.p.catalogOnly)||null:null):!ground&&C.worksInAir(ship)?null/* #201 the editor holds a vehicle's figures in the air */:trialEditorKnown();
- let a=null;try{const data=opts.design||C.serialize(ship),key='trial-'+fleetHash(JSON.stringify(data)),r=await (trial.modelSeq=(trial.modelSeq||0)+1/* counted as trialModelAsk counts */,YardEngineClient.request('fleet',{design:data,trial:true,...(ground?{ground:true}/* #201 the figures of the atmosphere */:{}),lite:!!ex&&!ex.p?.catalogOnly,...(known?{profileKnown:true,statsKnown:!!known.stats}:{})})),profile=r.profile||(known?{...known.p}:null)||(ex?.p?.catalogOnly?null:ex?.p);if(!profile||profile.catalogOnly)throw new Error('catalogue-only fleet profile');a={key,design:r.design,stats:r.stats||known?.stats||null,p:profile,geometry:r.geometry};C.setHullRadial?.(key,r.radial||null);if(view)view.loadFleet(key,r.geometry);
+ // (a ship that is only watched, in a fleet battle: its unit has the figures, the view draws the battle's own models, and nobody lays its guns)
+ let a=null;try{if(watch)a={key:'watch-'+watch.key,design:{name:watch.name},stats:null,p:watch.p,geometry:{meshes:{},doors:[],rays:[],turrets:[],center:[0,0,0],bounds:null,length:watch.p.len}};else{const data=opts.design||C.serialize(ship),key='trial-'+fleetHash(JSON.stringify(data)),r=await (trial.modelSeq=(trial.modelSeq||0)+1/* counted as trialModelAsk counts */,YardEngineClient.request('fleet',{design:data,trial:true,...(ground?{ground:true}/* #201 the figures of the atmosphere */:{}),lite:!!ex&&!ex.p?.catalogOnly,...(known?{profileKnown:true,statsKnown:!!known.stats}:{})})),profile=r.profile||(known?{...known.p}:null)||(ex?.p?.catalogOnly?null:ex?.p);if(!profile||profile.catalogOnly)throw new Error('catalogue-only fleet profile');a={key,design:r.design,stats:r.stats||known?.stats||null,p:profile,geometry:r.geometry};C.setHullRadial?.(key,r.radial||null);if(view)view.loadFleet(key,r.geometry);
   if(!a.stats)YardEngineClient.request('fleet',{design:data,statsOnly:true,...(ground?{ground:true}:{}),...(known?{profileKnown:true}:{})}).then(r=>{a.stats=r.stats;if(trial.asset!==a)return;for(const t of trial.turrets)if(t.cap)t.charge=Math.max(t.charge||0,C.clamp(r.stats?.chargeInfo?.[t.id]?.ratio??0,0,1));}).catch(e=>console.warn('trial figures',e));
   if(opts.escorts?.length){$('#lsText').textContent='随伴艦の3Dモデルを準備中…';for(const k of opts.escorts)await fleetAsset(k,{lite:true});}
-  if(opts.patrol&&typeof patrolPortKey==='function'){const k=patrolPortKey(opts.system);if(k){$('#lsText').textContent='宇宙港の3Dモデルを準備中…';try{await patrolLoad(k);}catch(e){console.warn('patrol: no port',e);}}}}
+  if(opts.patrol&&typeof patrolPortKey==='function'){const k=patrolPortKey(opts.system);if(k){$('#lsText').textContent='宇宙港の3Dモデルを準備中…';try{await patrolLoad(k);}catch(e){console.warn('patrol: no port',e);}}}}}
  catch(e){console.error(e);toast('公試を開始できません：'+esc(e.message||e));}finally{trial.busy=false;hideBusyOverlay();}
  if(!a||trial.on||fleet.mode!=='design'){loadHide();return;}
  if(!ground&&!(a.p.accel>0&&a.p.maxSpeed>0)&&!(typeof trialStands==='function'&&trialStands(a.p))){loadHide();toast('加速度が 0 G のため公試を行えません');return;}
@@ -14604,7 +14605,7 @@ function spaceDrawUnits(){
  for(const u of B.b.units){if(u.manual||u.dead||u.hidden||skip?.has(u.id))continue;
   // (in a fleet battle, a ship whose turn to come out of hyperspace has not yet come is not there)
   if(B.rts&&u.warp&&u.warp.t<0)continue;
-  if(B.rts&&B.spectate&&!voy3DSeen(u))continue;/* 2026-12-02 an enemy the player's side holds no fix on is not drawn (the tactical map never showed it where it is) */
+  if(B.rts&&B.spectate&&!voy3DSeen(u))continue;if(B.rts&&B.standAt!==trial.last&&voyStandIn(u))B.standAt=trial.last;/* 2026-12-02 an enemy the player's side holds no fix on is not drawn (the tactical map never showed it where it is) */
   let w=spaceWorld(u),stretch=1,flash=0;const R=spaceRotU(B.E,u),f=trialCol(R,0);
   // A ship dropping out of hyperspace, timed on the battle's clock (or, watching a fleet battle, the screen's).
   const aw=B.rts?B.arrive?.get(u.id):null,tt=B.rts?(aw?aw.t:null):u.warp?(u.warp.at!=null?u.warp.t-u.warp.at:u.warp.t):null;
@@ -14746,7 +14747,7 @@ function bindFleetMap(){const canvas=$('#fleetMap');if(!canvas?.addEventListener
  canvas.addEventListener('keydown',e=>{if(fleet.mode!=='tactical')return;const moves={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]};if(moves[e.key]){e.preventDefault();fleetMap.center=fleetMap.center.map((n,i)=>n+moves[e.key][i]*fleetMap.metresPerPixel*60);fleetMapClamp();requestDraw();}else if(e.key==='+'||e.key==='='){e.preventDefault();fleetMapZoom(.75);}else if(e.key==='-'){e.preventDefault();fleetMapZoom(1/.75);}else if(e.key==='0'){e.preventDefault();fleetMapFit();}});
 }
 
-const fleet={mode:'design',review:[],battle:null,assets:new Map(),saves:[],selected:null,next:1,busy:false,form:'line',gap:800,command:'select',altitude:0,moveX:0,moveZ:0,speed:2,elapsed:0,playing:false,replay:false,frame:null,lastClock:0,labels:true,ranges:true,orbit:false,clean:false,designCamera:null,sceneCamera:{},source:'current',team:0,flagship:null,system:'coruscant'};
+const fleet={mode:'design',review:[],battle:null,assets:new Map(),figures:new Map()/* examples' profiles a battle took before their models (voyExampleFigures) */,saves:[],selected:null,next:1,busy:false,form:'line',gap:800,command:'select',altitude:0,moveX:0,moveZ:0,speed:2,elapsed:0,playing:false,replay:false,frame:null,lastClock:0,labels:true,ranges:true,orbit:false,clean:false,designCamera:null,sceneCamera:{},source:'current',team:0,flagship:null,system:'coruscant'};
 // The friendly ship the player flies in a space battle (the first one unless chosen).
 function fleetFlag(){const fr=(fleet.battle?.units||[]).filter(u=>u.team===0);return fr.find(u=>u.id===fleet.flagship)||fr[0]||null;}
 const fleetUnits=()=>fleet.mode==='review'?fleet.review:fleet.battle?.units||[];
@@ -14799,7 +14800,8 @@ async function fleetAssetLoad(source,opts={}){
  if(!asset){
   // Stats and meshes for fleet ships are prepared by the engine in the background.
   const ex=opts.lite&&payload?.key?fleetExampleData(key):null;if(ex)payload.lite=true;
-  const r=await YardEngineClient.request('fleet',payload);let profile=r.profile||(ex?.p?.catalogOnly?null:ex?.p);
+  const held=ex&&!payload.paint?fleet.figures?.get(key):null;/* 2026-12-28 the battle took its figures already (voyExampleFigures): only the model is asked for */
+  const r=await YardEngineClient.request('fleet',held?{...payload,profileKnown:true,statsKnown:true}:payload);let profile=held||r.profile||(ex?.p?.catalogOnly?null:ex?.p);
   /* the engine had no current prepared profile for it (another model key, a surface design): its figures are computed */
   if(!profile&&ex){const full=await YardEngineClient.request('fleet',{...payload,lite:false,statsOnly:true});profile=full.profile;r.stats=full.stats;}
   if(!profile&&ex||profile?.catalogOnly/* 2026-12-27 (was: whenever the first answer had none, so the figures just worked out were refused and the trial had no targets) */)throw new Error('catalogue-only fleet profile');
@@ -16552,6 +16554,16 @@ function voyCostStale(d) {
  return !!C.FLEET_PROFILE_VERSION&&d.p?.profileVersion!==C.FLEET_PROFILE_VERSION||VOY_COST_SIGNATURE!=null&&(d.model?.profileVersion!==C.FLEET_PROFILE_VERSION||d.model?.costVersion!==C.COST_MODEL?.version||d.model?.costSignature!==voyRowSignature(d.model))||C.EXAMPLE_PROFILE_VERSION!=null&&d.model?.exampleProfileVersion!==C.EXAMPLE_PROFILE_VERSION||!!blueprint&&d.model?.blueprintSha256!==blueprint;
 }
 const voyPlainKey=s=>{const {doctrine,...rest}=C.serialize(s);return draftDesignKey(rest);};
+const voyModelNow=p=>({profileVersion:p.profileVersion,costVersion:C.COST_MODEL?.version,costSignature:VOY_COST_SIGNATURE,exampleProfileVersion:C.EXAMPLE_PROFILE_VERSION,kinds:C.modelKinds?.()/* 2026-12-26 the part kinds this signature is over (all of today's): a model that names none reads as made before the later kinds (Core.storedKinds, #178), so a row just refreshed was refused as stale and no battle with an example began */});
+// An example as a battle takes it, from the figures that ship with the game, or null where they are not the current ones (its model is then made and measured, as for any design). What came with them is kept in
+// fleet.figures for the model that follows (fleetAssetLoad): the profile is tens of megabytes and is sent once.
+const voyFiguresAsked=new Map();
+function voyFiguresAsk(source){let q=voyFiguresAsked.get(source);if(!q){q=YardEngineClient.request('figures',{key:source});q.catch(()=>{});voyFiguresAsked.set(source,q);}return q;}
+async function voyExampleFigures(previous,source){
+ let f=null;try{f=await voyFiguresAsk(source);}catch(e){console.warn('example figures',source,e?.message);}finally{voyFiguresAsked.delete(source);}
+ if(!f?.profile)return null;const p=C.emptyDesignProfile(f.profile),d={...previous,key:source,name:p.name||previous.name,cls:f.cls??previous.cls,p,info:f.info?R.withDoctrine(f.info,voyDoctrineOf(previous.base||source)):previous.info,doctrineSet:!!previous.doctrineSet,anyFaction:false,model:voyModelNow(p),planned:f.planned||null,src:'example'};
+ if(voyProfileStale(d))return null;fleet.figures.set(source,f.profile);return d;
+}
 async function voyPrepare(source) {
  // source: 'current' | 'save:<id>' | example key
  const previous=voy.designs.get(source);
@@ -16560,6 +16572,9 @@ async function voyPrepare(source) {
  if (previous&&!voyProfileStale(previous)) return previous;
  if (voy.pending.has(source)) return voy.pending.get(source);
  const job = (async () => {
+  // 2026-12-28 (user「先に置いて計算はバックグランドで動かすようにして」, docs/battle-start-2026-12-28.md) An example's figures ship with the game: a battle takes them without its 3D model, which is made in the background (it used to wait
+  // for the model of every class, one after another).
+  if(previous?.src==='example'&&!previous.paint&&typeof fleetExampleData==='function'&&fleetExampleData(source)&&!fleet.assets.get(source)?.stats){const d=await voyExampleFigures(previous,source);if(d){voy.designs.set(source,d);return d;}}
   const plain = source==='current'&&typeof voyPlainKey==='function'&&ship?voyPlainKey(ship):null, a = await fleetAsset(source), S = a.stats, p = C.emptyDesignProfile(a.p);
   if(p.catalogOnly||previous?.src==='example'&&p.profileVersion!==C.FLEET_PROFILE_VERSION){
    // fleetAsset has already cached this response and uploaded its geometry.
@@ -16569,7 +16584,7 @@ async function voyPrepare(source) {
   }
   // (a design of a made faction this device does not know serves every faction, as 全陣営 does)
   const df = C.DESIGN_FACTIONS[a.design?.faction] && a.design.faction !== 'any' && a.design.faction !== 'civil'/* 2026-12-27 no side's own */ ? a.design.faction : null, sv = /^save:(.+)-\d+$/.exec(a.key);
-  const example=previous?.src==='example',d = {...(example?previous:{}),key: a.key, name: p.name || S.name || '設計艦', faction: example?previous.faction:df || voy.setup?.own || 'empire', anyFaction: example?false:!df, side: example?previous.side:'自作艦', cls: S.cls?.name || '', p, info: typeof voyDoctrineOf === 'function' ? R.withDoctrine(R.designInfo(S, p), example ? voyDoctrineOf(previous.base || source) : a.design?.doctrine) : R.designInfo(S, p), doctrineSet: example ? !!previous.doctrineSet : !!a.design?.doctrine, model: {profileVersion:p.profileVersion,costVersion:C.COST_MODEL?.version,costSignature:VOY_COST_SIGNATURE,exampleProfileVersion:C.EXAMPLE_PROFILE_VERSION,kinds:C.modelKinds?.()/* 2026-12-26 the part kinds this signature is over (all of today's): a model that names none reads as made before the later kinds (Core.storedKinds, #178), so a row just refreshed was refused as stale and no battle with an example began */}, loadPreset: example?previous.loadPreset:source==='current'||source.startsWith('save:')?null:C.builtinComplement(source), planned: C.designPlannedLoad(a.design)/* 2026-12-11 #112 the design's planned load: the ORBAT row's default */, src: source.startsWith('save:') ? 'save' : source === 'current' ? 'current' : 'example', ...(sv ? {saveId: sv[1], craft: !!(a.design && C.isCraft(a.design)), ...(a.design?.shipClass === 'vehicle' ? {vehicle: true} : {})} : {})};
+  const example=previous?.src==='example',d = {...(example?previous:{}),key: a.key, name: p.name || S.name || '設計艦', faction: example?previous.faction:df || voy.setup?.own || 'empire', anyFaction: example?false:!df, side: example?previous.side:'自作艦', cls: S.cls?.name || '', p, info: typeof voyDoctrineOf === 'function' ? R.withDoctrine(R.designInfo(S, p), example ? voyDoctrineOf(previous.base || source) : a.design?.doctrine) : R.designInfo(S, p), doctrineSet: example ? !!previous.doctrineSet : !!a.design?.doctrine, model: voyModelNow(p), loadPreset: example?previous.loadPreset:source==='current'||source.startsWith('save:')?null:C.builtinComplement(source), planned: C.designPlannedLoad(a.design)/* 2026-12-11 #112 the design's planned load: the ORBAT row's default */, src: source.startsWith('save:') ? 'save' : source === 'current' ? 'current' : 'example', ...(sv ? {saveId: sv[1], craft: !!(a.design && C.isCraft(a.design)), ...(a.design?.shipClass === 'vehicle' ? {vehicle: true} : {})} : {})};
   if(plain)d.plain=plain;voy.designs.set(source, d);voy.designs.set(a.key, d);return d;
  })();
  voy.pending.set(source, job);try { return await job; } finally { voy.pending.delete(source); }
@@ -18012,11 +18027,13 @@ async function voyPrewarmRun() {
 function voyPrewarmSetup() {
  const s = voy.setup;if (!s || voy.w) return;const keys = [];
  for (const t of voySortieTgs(s)) for (const sh of t.ships) for (const x of [sh, ...(sh.carried || [])]) { const d = voyShipDesign(x);if (d && !keys.includes(d.key)) keys.push(d.key); }
+ // 2026-12-28 The figures of both sides' ships are read first, beside the models: the battle waits for them alone (voyRequireProfiles).
+ const both = new Set([...keys, ...voyFoeTgs(s).flatMap(t => t.ships).map(sh => voyShipDesign(sh)?.key)]);for (const k of [...both].slice(0, 24)) if (k && fleetExampleData(k) && !k.includes('#') && voyProfileStale(voyDesign(k)) && !voy.pending.has(k)) voyFiguresAsk(k);
  voyPrewarm('setup', keys.slice(0, 16).map(k => ({k})));
 }
 // The 3D models of every design in the battle are built in the background, so
 // that flying a ship later does not wait for them.
-async function voyWarm(keys) { for (const k of keys) { if (!voy.w) return; try { await fleetAsset(k, LITE); } catch (e) { console.warn('model not ready', k, e.message); } } }
+async function voyWarm(keys) { const lead = voy.warmFirst || [];for (const k of [...new Set([...lead, ...keys])]) { if (!voy.w) return; try { await fleetAsset(k, LITE); } catch (e) { console.warn('model not ready', k, e.message); } } }
 function voyNote(text, sys) { const t = voy.w?.time || 0; if (voy.notes.some(n => n.text === text && t - n.t < 30)) return; voy.notes.unshift({t, text, sys}); voy.notes = voy.notes.slice(0, 6); voyRenderLog(); }
 
 // ---------- the clock and the main loop ----------
@@ -20401,6 +20418,8 @@ function voyShowMaps(p) { if (!voy.w) return; voy.orders = false, voyOver3D(fals
 // ---------- watching in 3D ----------
 // Every ship fights under its commander's orders; the camera follows any ship
 // of either side (tap a bracket, or step through them), or stays free.
+// A stand-in for ship u's model while that is being made (Gfx standFleet). Making one takes a moment on this thread (up to some 0.15 s for the largest skins), so the ones that come into view are made one a frame.
+function voyStandIn(u) { return !!(u?.p && u.key && !fleet.assets.has(u.key) && view?.standFleet?.(u.key, u.p)); }
 async function voySpectate(sys, followId) {
  const w = voy.w;if (!w || sys == null) return false;
  // Already in 3D: close the maps and follow the ship (in whatever system it is).
@@ -20410,12 +20429,12 @@ async function voySpectate(sys, followId) {
  if (!us.length) { toast('この星系に艦がいません'); return false; }
  const first = (followId != null && us.find(u => u.id === followId)) || us.find(u => u.side === 0 && !u.out) || us[0];
  $('#voyage').hidden = false;voyToast(true);voy.orders = false, voyOver3D(false);voy.loading = true;
- loadShow('3D視点の準備中…（この星系の艦の3Dモデル）', `${w.sector.systems[sys]?.name || ''}星系`);
  try {
-  for (const k of [...new Set([...R.systemUnits(w, sys), ...[...w.units.values()].filter(x => x.status === 'carried' && x.sys === sys)].map(x => x.design))]) await fleetAsset(k, LITE);
-  const a = await fleetAsset(first.design, LITE);if (!a?.design) throw new Error('設計を準備できません');
+  // 2026-12-28 (user「先に置いて計算はバックグランドで動かすようにして」, docs/battle-start-2026-12-28.md) The view opens at once: a ship whose model is not ready is drawn as its outer skin (voyStandIn) and its model follows from the
+  // background (voyWarm), the watched ship's first. The view waited for the model of every class in the system, and then for a second model of the watched ship, for guns that nobody flies here.
+  voyStandIn(first);voy.warmFirst = [...new Set([first, ...R.systemUnits(w, sys)].map(x => x.design))];
   voy.pilot = {uid: null, sys, spectate: true};$('#voyage').hidden = true;voyToast(false);
-  await trialStart({design: a.design, rts: {w, sys, uid: first.id, spectate: true}, returnTo: 'voyage'});
+  await trialStart({watch: first, rts: {w, sys, uid: first.id, spectate: true}, returnTo: 'voyage'});
   voy.loading = false;
   if (!trial.on) throw new Error('3D視点を開始できませんでした');
   return true;
