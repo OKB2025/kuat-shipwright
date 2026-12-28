@@ -132,8 +132,8 @@ test('the model key changes with the Rts craft tables',()=>{
  const runtime=()=>require('../scripts/update-ship-examples.cjs').loadRuntime(root);
  // 2026-11-24 expectation changed: the BTL-A4 Y-wing is now a modelled example (craft_ywing) whose figures come from its design,
  // not the table, so the table change is made on the B-wing, which is still table-only.
- /* 2026-11-26 test changed: the B-wing is a modelled example now too (the user's design), so the table change is made on the U-wing, which is still table-only *//* 2026-11-27 expectation changed (the user's refit of the craft, KUAT_18_Aircraft_Refit.zip, now the examples' sources: tests/craft-remodel-source.cjs): the U-wing is a modelled example too; the table change is made on the LAAT/i, still table-only */const plain=runtime(),changed=runtime();assert.ok(changed.R?.CRAFT?.laat,'Rts.CRAFT.laat');
- changed.R.CRAFT.laat.aa=(changed.R.CRAFT.laat.aa||0)+2;
+ /* 2026-11-26 test changed: the B-wing is a modelled example now too (the user's design), so the table change is made on the U-wing, which is still table-only *//* 2026-11-27 expectation changed (the user's refit of the craft, KUAT_18_Aircraft_Refit.zip, now the examples' sources: tests/craft-remodel-source.cjs): the U-wing is a modelled example too; the table change is made on the LAAT/i, still table-only *//* 2026-12-28 expectation changed (user「設計のないLAAT/iはあるものに統合して」「4つもまとめて」, docs/table-craft-to-designs-2026-12-28.md): the LAAT/i is its design now; the change is made on the C-9979, still a row of the table */const plain=runtime(),changed=runtime();assert.ok(changed.R?.CRAFT?.c9979,'Rts.CRAFT.c9979');
+ changed.R.CRAFT.c9979.aa=(changed.R.CRAFT.c9979.aa||0)+2;
  assert.notEqual(changed.C.profileModelKey(),plain.C.profileModelKey());
 });
 // 2026-12-25 The fixed .i part says that data/imperial2.js gives the calculation nothing. Meshes put back into it would change figures under an unchanged key.

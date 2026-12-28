@@ -88,7 +88,8 @@ test('the store zones: 10 sorties of fuel, laser gas, bombs and missiles, 2 of t
  // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): the planned rows are designs, whose fuel and gas are known; the
  // catalogue case is a lander row (lambda) on a ship of its own. Was: L.missing.fuel non-empty and a planned-missing warning on S1 (catalogue X-wing/TIE rows).
  assert.deepEqual(plain(L.missing.fuel),[],'a design\'s fuel is known');assert.deepEqual(plain(L.missing.gas),[],'a design\'s gas is known');
- {const lam=U.ship(C);lam.plannedAir=[{name:'L',type:'lambda',count:4}];const SL=C.computeStats(lam);
+ /* 2026-12-28 expectation changed (user「設計のないLAAT/iはあるものに統合して」「4つもまとめて」, docs/table-craft-to-designs-2026-12-28.md): the Lambda is a design now, so the catalogue case is the C-9979, still a row of the table (was lambda) */
+ {const lam=U.ship(C);lam.plannedAir=[{name:'L',type:'c9979',count:4}];const SL=C.computeStats(lam);
   assert.ok(SL.planned.missing.fuel.length>0,'catalogue craft have no fuel or gas value: listed');assert.ok(SL.planned.missing.gas.length>0);assert.ok(SL.warnings.some(w=>w.code==='planned-missing'));}
  for(const k of Object.keys(L.short))assert.equal(L.short[k]>0,S1.warnings.some(w=>w.code==='planned-stores'&&w.kind===k)||S1.warnings.some(w=>w.code==='planned-stores'&&w.text.includes(String(Math.ceil(L.short[k])))),k);
 });
@@ -153,7 +154,7 @@ test('one sortie of a designed craft, through the saved snapshot: its rounds by 
  assert.ok(want.torpedo>0,'the craft carries torpedoes');assert.deepEqual(plain(L.need.rounds.byKind),want);
  near(L.need.gas.m3,c.systems.laserGasSeconds*c.systems.gasTTs/C.LASER_GAS_TT_M3*10,1e-9,'gas');assert.deepEqual(plain(L.missing.gas),[],'a designed craft\'s gas is known');
  // 2026-12-20 #163 C (user「機種表と航空機の価格表の後始末も進めて」): a lander for the catalogue case; xwing is no longer a type. Was: {type:'xwing',count:1}.
- assert.equal(C.plannedSortie({type:'lambda',count:1}).gasM3,null,'a catalogue craft: unknown');
+ assert.equal(C.plannedSortie({type:'c9979',count:1}/* 2026-12-28 expectation changed (user「設計のないLAAT/iはあるものに統合して」「4つもまとめて」, docs/table-craft-to-designs-2026-12-28.md): was lambda, a design now */).gasM3,null,'a catalogue craft: unknown');
  // a snapshot's own drives decide maintenance
  assert.deepEqual(plain(C.airWingDrives({design:{craft:{shield:1,hyper:2}}})),{shield:true,hyper:true});
  // planned-full takes the craft fuel (it rides in the free stores, which weigh nothing in the design's mass)
@@ -200,7 +201,7 @@ test('an old serial with airWings only moves to the planned load through deseria
  assert.equal(out.airWings,undefined);assert.equal(out.groundForces,undefined);
  /* 2026-12-17 #144 (user「今の無いはずの航空機を搭載する想定はやめて」, answer「寸法と質量と中隊数」): was [type, count] = ['xwing',24],['tie_ln',48];
     now the catalogue rows become scale rows (no type, the type's box as dims, the same count) because the planned load holds scales only. */
- const scale=k=>plain(C.craftDims(k));assert.deepEqual(out.plannedAir.map(r=>[r.type,r.dims,r.count]),[[undefined,scale('lambda'),24],[undefined,scale('sentinel'),48]])/* 2026-12-20 #163 C: was scale('xwing') 24, scale('tie_ln') 48 */;assert.equal(out.plannedGround[0].count,500);
+ /* 2026-12-28 expectation changed (user「設計のないLAAT/iはあるものに統合して」「4つもまとめて」, docs/table-craft-to-designs-2026-12-28.md): these two types are designs now, so their rows carry the design and its box (was: scale rows of the types' boxes) */const scale=k=>plain(C.cleanDesignCraft(data.blueprints[({lambda:'lambda_shuttle',sentinel:'sentinel_lander'})[k]].craft).dims);assert.deepEqual(out.plannedAir.map(r=>r.design?.ref),['lambda_shuttle','sentinel_lander']);assert.deepEqual(out.plannedAir.map(r=>[r.type,r.dims,r.count]),[[undefined,scale('lambda'),24],[undefined,scale('sentinel'),48]])/* 2026-12-20 #163 C: was scale('xwing') 24, scale('tie_ln') 48 */;assert.equal(out.plannedGround[0].count,500);
  assert.deepEqual(plain(C.designPlannedLoad(s)),plain(C.designPlannedLoad(C.deserialize(plain(out)))),'a second load gives the same planned load');
 
  // 2026-12-15 independent save check: a null new key or a file with only plannedGround reads the old air rows too, and says so.
