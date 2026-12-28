@@ -49,6 +49,7 @@ test('the port is solid: the way out of it, and where a line meets it',()=>{
 });
 
 // ---- the patrol ----
+x.dice=dice(11);run('Math.random=dice');/* the same traffic every run: with real dice about one run in thirty has half the ships */
 run(`view={cam:{target:[0,0,0],r:900,th:0,ph:1.5,frame:null},eye:()=>[-900,0,0],canvas:{},loadFleet(){},yardOn:()=>false};`);
 // (every kind the patrol may pick has its model ready: the table's and the civil examples)
 x.given={ships:Object.fromEntries([...new Set([...ships.map(u=>u.key),...['old','new'].flatMap(e=>[...run(`patrolShips('${e}')`)].map(s=>s.key.replace(/^civ:/,'')))])].map(k=>[k,prof(k)])),port,KEY};
