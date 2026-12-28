@@ -108,7 +108,7 @@ test('who gives up the field leaves behind on it what cannot walk; the winner br
 });
 
 test('the losses go to the companies the vehicles came from', () => {
- const reg = on.R.makeRegiment('empire', '第1連隊');reg.battalions = reg.battalions.slice(0, 1);const b = start(on, 41, G.forcesFromRegiments([reg], 'empire', 'A'), TANKS);
+ const reg = on.R.makeRegiment('empire', '第1連隊', on.R.STORM_REGIMENT);reg.battalions = reg.battalions.slice(0, 1);const b = start(on, 41, G.forcesFromRegiments([reg], 'empire', 'A'), TANKS);
  while (!b.result && b.time < 1200) G.step(b, 60);G.withdraw(b, 0);const all = k => reg.battalions.flatMap(q => q.companies).reduce((n, c) => n + (c.vehicles?.[k] || 0), 0), had = {atat: all('atat'), atst: all('atst')}, lost = plain(b.sides[0].lost.vehicles), out = G.applyLosses(b, 0, [reg], 'A');assert.ok(lost.atat || lost.atst);assert.deepEqual(plain(out.vehicles), lost);for (const k of ['atat', 'atst']) assert.equal(all(k), had[k] - (lost[k] || 0));
 });
 
@@ -119,7 +119,7 @@ test('in a siege one that loses a leg before its platoon is down stays behind, t
  try {
   R.groundHooks.land = () => ({kind: 6, land: FLAT});
   for (let seed = 3; seed <= 5 || seed <= 20 && !(alone > 0 && stood > 0 && after > 0 && rounds > 0); seed++) {/* 2026-12-27 was the first three: a walker with rounds is seldom among those that stand there now (docs/ground-every-vehicle-2026-12-27.md), so it goes on until one is */
-   const ground = [R.makeRegiment('empire', '第1連隊')], fleet = l => ({ctgs: l.length ? [{name: '艦隊', tgs: [{name: '群', ships: l}]}] : []}), w = R.createWorld({region: 'kuat', seed, designs: [design('procursator')], siege: {attacker: 0, fort: 3}, sides: [{faction: 'empire'}, {faction: 'cis'}], fleets: [fleet([{design: 'procursator', name: '甲', air: [{craft: R.exampleCraftKeys.walker_landing_craft, n: 4}/* 2026-12-27 (6 before) an AT-AT has its craft to itself: with four craft the AT-STs come in the next wave, when the way is clear, and not one by one before the guns */], ground, troops: 0, landers: []}]), fleet([])]});
+   const ground = [R.makeRegiment('empire', '第1連隊', R.STORM_REGIMENT)], fleet = l => ({ctgs: l.length ? [{name: '艦隊', tgs: [{name: '群', ships: l}]}] : []}), w = R.createWorld({region: 'kuat', seed, designs: [design('procursator')], siege: {attacker: 0, fort: 3}, sides: [{faction: 'empire'}, {faction: 'cis'}], fleets: [fleet([{design: 'procursator', name: '甲', air: [{craft: R.exampleCraftKeys.walker_landing_craft, n: 4}/* 2026-12-27 (6 before) an AT-AT has its craft to itself: with four craft the AT-STs come in the next wave, when the way is clear, and not one by one before the guns */], ground, troops: 0, landers: []}]), fleet([])]});
    for (const u of w.units.values()) delete u.warp;const g = [...w.groups.values()].find(g => g.side === 0), of = () => cars([...w.units.values()].filter(u => u.side === 0).flatMap(u => u.ground || [])), before = of(), r = G.orderLanding(w, g.id);assert.ok(r.ok, r.why);const b = r.landing.b, marked = new Map();assert.ok(b.built.size === 2 && b.units.some(u => u.body && u.pending > 0));
    for (let t = 0; t < 4500 && !b.result; t++) {
     w.time += 1;R.groundHooks.landing(w, 1);

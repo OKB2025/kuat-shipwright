@@ -1467,6 +1467,7 @@ root.KS_EN={
   "体": "Droids",
   "帝国軍兵員輸送車": "Imperial Troop Transport",
   "ストームトルーパー連隊": "Stormtrooper Regiment",
+  "帝国陸軍連隊": "Imperial Army Regiment",
   "クローン連隊": "Clone Regiment",
   "重要区画の防護": "Critical Compartment Protection",
   "ラムダ級シャトル": "Lambda-class Shuttle",
