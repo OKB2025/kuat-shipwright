@@ -587,6 +587,14 @@ async function platesMake() {
   platesOut = {ship, bodies};
 }
 
+// 2026-12-28 (user「前の計算を終えてから次にではなく直接今の状態を計算するようにして」): the figures in steps (Core.statsWork). Every STEP_MS the messages that wait are let in, and an edit among them drops
+// the rest: null. What was kept with the design along the way (zones, solids, sections) serves the next pass. The heat converters' room is settled in the same pass (deckHeatM3 goes with the answer).
+const STEP_MS = 25;
+async function steppedStats() {
+  const work = C.steppedWork(C.statsWork(ship, {settleHeat: true})); let began = now(), step;
+  while (!(step = work.next()).done) if (now() - began > STEP_MS) { await phaseYield(); if (queue.some(j => j.type === 'update')) { work.stop(); return null; } began = now(); }
+  return step.value;
+}
 async function handleUpdate(job) {
   const t0 = now();
   applyState(job); stateGen = job.gen; if (job.reset || job.designId !== stateDesign/* undo to another design: the page has let its plates go */) platesOut = null; stateDesign = job.designId;
@@ -643,7 +651,8 @@ async function handleUpdate(job) {
   if (delay > 0) await waitForStats(delay);
   if (queue.some(j => j.type === 'update')) return;
   const t1 = now();
-  const S = C.computeStats(ship);
+  const S = await steppedStats();
+  if (!S) { abandoned.push({gen: job.gen, phase: 'stats'}); return; }
   const statsMs = now() - t1;
   // An edit that arrived during the calculation makes these figures obsolete: never post them.
   await phaseYield();
@@ -652,7 +661,7 @@ async function handleUpdate(job) {
   const placementDraftStatus = typeof C.placementDraftStatus === 'function' ? C.placementDraftStatus(ship) : {ok: true, ready: true, pending: [], failed: []};
   const profile = placementDraftStatus.ok ? C.fleetProfile(S, ship.name, ship) : null;
   lastStats = {S, profile, gen: shipGen};
-  const msg = {type: 'stats', gen: job.gen, stats: statsOut(S,ship), armoredRecord: C.cleanArmoredRecord((ship._surfaceSource||ship)._armoredRecord)/* 2026-11-28 the closed-door armoured area, kept with the design by the editor (beside the figures, not in them) */, profile, provisional: !placementDraftStatus.ok, placementDraftStatus, statsMs};
+  const msg = {type: 'stats', gen: job.gen, stats: statsOut(S,ship), armoredRecord: C.cleanArmoredRecord((ship._surfaceSource||ship)._armoredRecord)/* 2026-11-28 the closed-door armoured area, kept with the design by the editor (beside the figures, not in them) */, profile, provisional: !placementDraftStatus.ok, placementDraftStatus, statsMs, deckHeatM3: ship.deckHeatM3 > 0 ? ship.deckHeatM3 : 0/* the converters' room these figures are for */};
   const transfer = [];
   msg.interior = interiorOut(ship,S,transfer);
   if (overlapSig(S.info) !== lastOverlap) {
