@@ -51,6 +51,10 @@ test('a tap on the map: a sign chooses its battalion, the ring of an objective s
 test('those who are gone count against their battalion; under a half it is told of in red, on its card and at its objective',()=>{
  const s=siege({seconds:DOWN}),b=s.b;s.press('open');const g=s.groups()[0];s.c.b=b;s.c.g=g;for(const u of b.units)if(G.groupOf(u)===g.key){u.n=Math.min(u.n,1);u.pending=0;if(u.n)u.order={type:'capture',obj:1,off:[0,0]};}assert.equal(s.run('planState(b,g).low'),true);assert.match(s.html(),/pm-g[^"]* bad"[^]*崩れかけ/);Object.assign(b.map.objectives[1],{owner:1,prog:0,by:null});assert.equal(plain(s.run('planSteps(w,planL())')).find(q=>q.k==='o1').s,'bad');
 });
+test('a battalion keeps its number when another is gone, and one that is gone is told of once and is no longer chosen',()=>{
+ const s=siege({seconds:DOWN}),b=s.b;s.press('open');assert.equal(b.sides[0].rough,true,'from the first the AI calls in what there is');const g=s.groups(),no=new Map(g.map(q=>[q.key,q.no]));assert.deepEqual(plain(g.map(q=>q.no)),plain(g.map(q=>q.bi+1)));s.press('g:'+g[1].key);
+ for(const u of b.units)if(G.groupOf(u)===g[1].key)u.n=u.pending=0;s.run('deckRender()');s.run('deckRender()');assert.equal(s.c.calls.filter(q=>/戦えなくなりました/.test(q[1])).length,1);assert.notEqual(s.run('PLAN.sel'),g[1].key);for(const q of s.groups())assert.equal(q.no,no.get(q.key));
+});
 test('when the ground battle is over the map goes, and says how it ended; a defended planet has its line too',()=>{
  const s=siege({seconds:DOWN});s.press('open');s.b.result={winner:0,reason:Object.keys(G.REASONS)[0]};s.run('deckRender()');assert.equal(s.run('PLAN.open'),false);assert.match(s.c.calls.at(-1)[1],/の勝利/);
  const d=siege({attacker:1,seconds:60});if(d.run('!!planL()')){const l=plain(d.run('planSteps(w,planL())'));assert.ok(l.every(q=>/を守る$/.test(q.name)),JSON.stringify(l));assert.ok(l.every(q=>q.s==='done'));}

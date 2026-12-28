@@ -19690,10 +19690,15 @@ function bindDeck() {
 // 2026-12-28 (user「地上戦の指揮は艦隊メニューからも呼び出せる地図型で」「艦隊戦をしつつ地上軍を大まかに指揮する」「小修正の命令をわかりやすいUIで」, of two drawings 「1 半分の窓」; docs/battle-plan-map-2026-12-28.md)
 // Over the watched fleet battle: how the siege goes, step by step, and a press on it opens the ground battle's map in half of the screen; the fleet stands in the other half and fights on. There the ground is led by battalions: one is chosen (its card
 // or its sign), and the order after it. What is not ordered the AI leads, and what has done its order goes back to it (Ground.command 'rough'). The corner button opens the whole ground battle (voyLandingShow).
-const PLAN = {open: false, L: null, sel: null, cmd: null, fit: null, v: null, marks: [], front: null, at: 0, back: false};
+const PLAN = {open: false, L: null, sel: null, cmd: null, fit: null, v: null, marks: [], front: null, at: 0, back: false, nos: null};
 // The player's own ground battle under the fleet that is watched.
 function planL() { const w = voy.w;if (!w || !trial.rts || typeof GD === 'undefined' || !GD?.landingAt) return null;const L = GD.landingAt(w, trial.rts.sys);return L && !L.done && L.b && !L.b.result && voyLandingMine(L) ? L : null; }
-const planGroups = b => GD.groups(b, 0).filter(g => g.units[0].kind !== 'fort').map((g, i) => ({...g, no: i + 1}));
+// The battalions, each with a number that stays its own: the one in its name, where one regiment is down there, else the next.
+function planGroups(b) {
+ const l = GD.groups(b, 0).filter(g => g.units[0].kind !== 'fort'), N = PLAN.nos?.b === b ? PLAN.nos : PLAN.nos = {b, m: new Map(), one: new Set(l.map(g => `${g.tag}/${g.ri}`)).size <= 1}, used = new Set([...N.m.values()].map(q => q.no));
+ for (const g of l) if (!N.m.has(g.key)) { let no = N.one && g.bi != null && !used.has(g.bi + 1) ? g.bi + 1 : 0;if (!no) { no = 1;while (used.has(no) || N.one && l.some(q => q.bi === no - 1)) no++; }used.add(no);N.m.set(g.key, {no, name: g.name}); }
+ return l.map(g => ({...g, no: N.m.get(g.key).no}));
+}
 const planPick = b => planGroups(b).find(g => g.key === PLAN.sel) || null;
 // The places the battle is about: the one that decides it, where there is one.
 const planGoals = b => b.goal && b.map.objectives[b.goal.obj] ? [b.map.objectives[b.goal.obj]] : b.map.objectives;
@@ -19746,7 +19751,7 @@ function planCall(q) {
 // ---- its window ----
 function planOpen(L) {
  if (typeof deckOn !== 'function' || !deckOn() || !L || planL() !== L) return false;if (!$('#trialHud [data-pm]')) return false;gdStyle();if (!GV.mode) GV.spectate = false;
- Object.assign(PLAN, {open: true, L, cmd: null, fit: null, front: null, at: 0, shot: null, back: false});if (!planPick(L.b)) { const g = planGroups(L.b), s = g.map(q => planState(L.b, q));PLAN.sel = (g.find((q, i) => s[i].low) || g[0])?.key ?? null; }
+ Object.assign(PLAN, {open: true, L, cmd: null, fit: null, front: null, at: 0, shot: null, back: false});if (!L.b.sides[0].ai && !L.b.sides[0].rough) GD.command(L.b, 0, 'rough');/* nobody stands over it: the AI calls in the aircraft too */if (!planPick(L.b)) { const g = planGroups(L.b), s = g.map(q => planState(L.b, q));PLAN.sel = (g.find((q, i) => s[i].low) || g[0])?.key ?? null; }
  deck.pop = null;deckRender();return true;
 }
 function planClose() { PLAN.open = false;PLAN.cmd = null;PLAN.back = false;deckRender(); }
@@ -19785,14 +19790,15 @@ function planCmdHTML(b) {
 }
 function planPopHTML(b) {
  const g = planPick(b);if (!g || !PLAN.cmd) return '';
- if (PLAN.cmd === 'to') return `<p>どこへ向けますか？ 地図の好きな所にも触れます</p><div>${planGoals(b).map(o => `<button type="button" class="dk-w" data-plan="o:${o.id}">${esc(planPlace(b, o))}<small>${o.owner === 0 ? '確保' : '敵'}</small></button>`).join('')}</div>`;
- return `<p>何で支援しますか？</p><div>${planHelp(b, g).map(q => `<button type="button" class="dk-w" data-plan="h:${q.k}" ${q.no ? 'disabled' : ''}>${PLAN_HELP[q.k]}<small>${esc(q.no || [q.note, `${Math.round(q.d / 10) * 10} m先の敵`].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>`;
+ if (PLAN.cmd === 'to') return `<p><b>${esc(g.name)}の行き先</b><small>地図にも触れます</small></p><div>${planGoals(b).map(o => `<button type="button" class="dk-w" data-plan="o:${o.id}">${esc(planPlace(b, o))}<small>${o.owner === 0 ? '確保' : '敵'}</small></button>`).join('')}</div>`;
+ return `<p><b>${esc(g.name)}を支援</b><small>近くの敵を撃つ</small></p><div>${planHelp(b, g).map(q => `<button type="button" class="dk-w" data-plan="h:${q.k}" ${q.no ? 'disabled' : ''}>${PLAN_HELP[q.k]}<small>${esc(q.no || [q.note, `${Math.round(q.d / 10) * 10} m先の敵`].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>`;
 }
 function planRender(hud) {
  const box = hud.querySelector('[data-pm]');if (!box) return;const L = planL();
  if (PLAN.open && PLAN.L !== L) { const was = PLAN.L;PLAN.open = false;PLAN.L = null;if (was?.b?.result) toast(esc(`${T('地上戦')}：${T(GD.resultText(was.b))}`)); }
  if (PLAN.back && L && PLAN.L === L) planOpen(L);
  box.hidden = !PLAN.open;hud.classList.toggle('pm-on', PLAN.open);const s = planStripHTML();deckPart(hud, 'plan', s);hud.classList.toggle('pm-has', !!s);if (!PLAN.open) return;
+ for (const [k, q] of PLAN.nos?.b === L.b ? PLAN.nos.m : []) if (!q.out && !planGroups(L.b).some(g => g.key === k)) { q.out = true;toast(T(`${q.name}は戦えなくなりました`));if (PLAN.sel === k) { PLAN.sel = planGroups(L.b)[0]?.key ?? null;PLAN.cmd = null; } }
  deckPart(hud, 'pmh', planHeadHTML(L.b));deckPart(hud, 'pmg', planCardsHTML(L.b));deckPart(hud, 'pmc', planCmdHTML(L.b));deckPart(hud, 'pmp', planPopHTML(L.b));
  const now = performance.now();if (now - PLAN.at > 240) { PLAN.at = now;planDraw(box.querySelector('canvas'), L.b); }
 }
@@ -19808,7 +19814,7 @@ function planFit(cv, b) {
 function planFront(b) {
  if (PLAN.front?.b === b && Math.abs(b.time - PLAN.front.t) < 2) return PLAN.front.path;const S = 125, nx = Math.floor(b.map.W / S) + 1, ny = Math.floor(b.map.H / S) + 1, v = new Float32Array(nx * ny), own = b.units.filter(u => u.side === 0 && u.landed && u.n > 0).map(u => u.pos), foe = b.units.filter(u => u.side === 1 && u.n > 0 && b.sides[0].vis.has(u.id)).map(u => u.pos);
  for (const [id, s] of b.sides[0].seen) if (!b.sides[0].vis.has(id) && !s.over && b.time - s.t < 120) foe.push(s.pos);for (const o of b.map.objectives) (o.owner === 0 ? own : foe).push(o.pos);
- let path = null;if (own.length && foe.length && typeof Path2D === 'function') { const f = (l, x, y) => { let m = 0;for (const p of l) { const d = ((p[0] - x) ** 2 + (p[1] - y) ** 2) / 90000;m += 1 / (.05 + d * d); }return m; };path = new Path2D();for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) v[j * nx + i] = f(own, i * S, j * S) - f(foe, i * S, j * S);
+ let path = null;if (own.length && foe.length && typeof Path2D === 'function') { const f = (l, x, y) => { let m = Infinity;for (const p of l) m = Math.min(m, Math.hypot(p[0] - x, p[1] - y));return -m; };path = new Path2D();for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) v[j * nx + i] = f(own, i * S, j * S) - f(foe, i * S, j * S);
   for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], at = [];q.forEach((a, e) => { const c = q[(e + 1) % 4], p = v[a[1] * nx + a[0]], n = v[c[1] * nx + c[0]];if (p >= 0 !== n >= 0) { const r = p / (p - n);at.push([(a[0] + (c[0] - a[0]) * r) * S, (a[1] + (c[1] - a[1]) * r) * S]); } });for (let e = 0; e + 1 < at.length; e += 2) { path.moveTo(...at[e]);path.lineTo(...at[e + 1]); } } }
  PLAN.front = {b, t: b.time, path};return path;
 }
@@ -20776,7 +20782,7 @@ function voySpectateHudHTML() {
  <div class="dk-news"><button type="button" class="th-btn spec-alert" data-spec="alert" data-sp="alert" hidden></button><button type="button" class="th-btn spec-alert spec-siege" data-spec="siege" data-sp="siege" hidden></button><ol class="spec-log" data-sp="log"></ol></div>
  <div class="dk-map"><canvas data-dk="map" role="img" aria-label="小地図 — 触れた所へ視点を移します"></canvas><button type="button" class="dk-mapbig" data-deck="ops" aria-label="作戦マップを開く">${ic('map')}</button></div>
  <div class="dk-sel" data-dk="sel" hidden></div><div class="dk-tags" data-dk="tags" role="group" aria-label="部隊の番号札"></div><div class="dk-cmd" data-dk="cmd" role="group" aria-label="命令" hidden></div><div class="dk-pop th-card" data-dk="pop" hidden></div>
- <div class="pm-at" data-dk="plan" hidden></div><section class="pm" data-pm aria-label="作戦図" hidden><header data-dk="pmh"></header><div class="pm-map"><canvas data-plan="map" role="img" aria-label="作戦図の地図 — 大隊や目標に触れて選びます"></canvas><div class="pm-pop" data-dk="pmp" hidden></div></div><div class="pm-gs" data-dk="pmg" role="group" aria-label="大隊"></div><div class="pm-cs" data-dk="pmc" role="group" aria-label="大隊への命令"></div></section>`;
+ <div class="pm-at" data-dk="plan" hidden></div><section class="pm" data-pm aria-label="作戦図" hidden><header data-dk="pmh"></header><div class="pm-map"><canvas data-plan="map" role="img" aria-label="作戦図の地図 — 大隊や目標に触れて選びます"></canvas></div><div class="pm-pop" data-dk="pmp" role="group" hidden></div><div class="pm-gs" data-dk="pmg" role="group" aria-label="大隊"></div><div class="pm-cs" data-dk="pmc" role="group" aria-label="大隊への命令"></div></section>`;
 }
 // The status line of the followed ship's jump: its spool, then the ride.
 function voySpectateHyperText(f) {
