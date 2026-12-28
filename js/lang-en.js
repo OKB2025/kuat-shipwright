@@ -10466,6 +10466,7 @@ Object.assign(root.KS_EN.messages,{
   "レーザーガス 最も少ない艦で {0}%": "Laser gas: {0}% in the lowest ship",
   "{0}：補給を終え、予備として待機": "{0}: resupplied, waiting as the reserve",
   "{0}：予備を投入": "{0}: the reserve goes in",
+  "{0}：シールドの減った{1}と交代するため前へ": "{0}: going in to relieve {1}, whose shields are low",
   "{0}：給油のため後方へ下がる": "{0}: pulling back to refuel",
   "{0}：{1}と交代して後方へ下がる": "{0}: relieved by {1}, pulling back",
   "{0}：後方へ下がる": "{0}: pulling back",
