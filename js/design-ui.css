@@ -426,3 +426,76 @@ body.designer-ui.tut-min #designInfoWindow{top:94px;max-height:min(240px,calc(10
  body.designer-ui.tut-min #designInfoWindow{top:92px}
  body.designer-ui.tut-min .design-readouts{top:92px;max-height:calc(100% - 162px - var(--sa-bottom))}
 }
+/* 2026-12-28 the command deck (司令盤; user, of three proposals after RTS games: 「1 司令盤」): the clock, the balance and the view above, the news on the left, and
+   below them the small map, what is selected, six orders, and the numbered tags at the right edge. docs/battle-command-deck-2026-12-28.md */
+#trialHud.spectate{--dk-b:max(8px,var(--sa-bottom,0px) * .5);--dk-t:max(8px,var(--sa-top,0px));display:block}
+#trialHud.spectate [hidden]{display:none!important}
+.dk-i{width:22px;height:22px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.dk-hull{width:28px;height:15px;fill:currentColor;stroke:none}
+.dk-b,.dk-c,.dk-tag,.dk-chip,.dk-w,.dk-x,.dk-mapbig,.dk-link{pointer-events:auto;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;box-sizing:border-box;margin:0;font-family:var(--font-ui);color:var(--hud-fg);cursor:pointer;border:1px solid rgba(150,180,190,.34);background:rgba(8,14,19,.68)}
+:is(.dk-b,.dk-c,.dk-tag,.dk-chip,.dk-w,.dk-x):active{background:rgba(240,160,58,.6);color:#1a1006}:is(.dk-b,.dk-c,.dk-tag,.dk-chip,.dk-w,.dk-x,.dk-mapbig,.dk-link):focus-visible{outline:2px solid #ffd59a;outline-offset:2px}
+.dk-time,.dk-right{position:absolute;top:var(--dk-t);display:flex;gap:6px;z-index:3}.dk-time{left:var(--th-gl)}.dk-right{right:var(--th-gr)}
+.dk-b{display:grid;place-items:center;align-content:center;min-width:44px;height:44px;padding:0 4px;border-radius:12px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}.dk-b.on{border-color:var(--hud-on);color:var(--hud-on)}
+.dk-orders{grid-auto-flow:column;gap:5px;padding:0 11px;border-color:rgba(240,170,70,.85);color:#ffe2b0}.dk-orders small{font:700 13px/1 var(--font-ui);letter-spacing:.08em}
+#trialHud.spectate .spec-speed{position:absolute;left:var(--th-gl);top:calc(var(--dk-t) + 50px);display:none;gap:5px;z-index:9;padding:6px;border-radius:12px;background:rgba(8,14,19,.94);border:1px solid rgba(150,180,190,.34);pointer-events:auto}#trialHud.spectate .spec-speed.open{display:flex}
+#trialHud.spectate .spec-speed .th-btn{min-width:46px;min-height:44px;font-size:13px}
+.dk-mid{position:absolute;left:50%;top:var(--dk-t);transform:translateX(-50%);display:grid;justify-items:center;gap:3px;max-width:calc(100% - 2*var(--th-gl) - 330px);pointer-events:none}
+.dk-mid p{margin:0}.dk-score{display:flex;align-items:center;gap:9px;padding:5px 13px;border-radius:12px;white-space:nowrap;font-size:13.5px;font-weight:700;background:rgba(8,14,19,.68);border:1px solid rgba(150,180,190,.3);font-variant-numeric:tabular-nums}.dk-score .foe{color:#ffb8a8}.dk-score i{display:block;width:110px;height:8px;border-radius:4px;overflow:hidden;background:#e2685a}.dk-score em{display:block;height:100%;width:50%;background:#58c4e8}
+#trialHud.spectate .th-records{margin:0;padding:0 8px;border:0;background:none;font-size:11px;color:var(--hud-dim);text-shadow:0 0 3px #000,0 0 3px #000}
+.dk-follow{display:grid;justify-items:center;max-width:100%;text-align:center;text-shadow:0 0 3px #000,0 0 3px #000}.dk-follow b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dk-follow small{font-size:10.5px;color:var(--hud-dim)}
+.dk-news{position:absolute;left:var(--th-gl);top:calc(var(--dk-t) + 52px);display:grid;gap:5px;justify-items:start;max-width:min(260px,34cqw);z-index:2;pointer-events:none}
+html #trialHud.spectate .spec-alert{margin:0;min-height:40px;justify-self:start;pointer-events:auto}
+html #trialHud.spectate .spec-log{display:grid;gap:4px;max-width:100%;justify-items:start}html #trialHud.spectate .spec-log li{display:block;max-width:100%;padding:0;border:0;background:none;border-radius:8px;font-size:12px}
+.spec-log button{pointer-events:auto;touch-action:manipulation;display:block;max-width:100%;min-height:30px;padding:3px 10px 3px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font:600 11.5px/1.3 var(--font-ui);color:#d8eef6;background:rgba(8,14,19,.66);border:0;border-left:3px solid #58c4e8;border-radius:7px}.spec-log .foe button{border-left-color:#ff7a5c;color:#ffc3b3}
+.dk-map{position:absolute;left:var(--th-gl);bottom:var(--dk-b);width:134px;height:106px;border-radius:12px;overflow:hidden;background:rgba(8,14,19,.68);border:1px solid rgba(150,180,190,.34);z-index:2;pointer-events:auto}.dk-map canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;-webkit-touch-callout:none}
+.dk-mapbig{position:absolute;right:0;top:0;width:40px;height:40px;display:grid;place-items:start end;padding:5px;border:0;background:none;color:rgba(232,240,242,.85)}.dk-mapbig .dk-i{width:16px;height:16px}
+.dk-sel{position:absolute;left:calc(var(--th-gl) + 142px);bottom:var(--dk-b);max-width:calc(100% - var(--th-gl) - var(--th-gr) - 142px - 200px);box-sizing:border-box;padding:7px 46px 8px 10px;border-radius:12px;background:rgba(8,14,19,.7);border:1px solid rgba(150,180,190,.34);pointer-events:auto;z-index:2}
+.dk-sel{min-width:min(290px,40cqw)}.dk-head{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;width:0;min-width:100%;font-size:12.5px;white-space:nowrap}.dk-head b{flex:0 1 auto;min-width:min(7em,60%);overflow:hidden;text-overflow:ellipsis;font-size:13px}.dk-head span{flex:none;font-size:11.5px;color:var(--hud-dim)}.dk-head em{font-style:normal;color:#ffcf8a;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 9 auto}.dk-head.foe b{color:#ffb8a8}
+.dk-link{padding:4px 8px;min-height:32px;border-radius:8px;font-size:11px;margin-block:-8px}
+.dk-chips{display:flex;gap:5px;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none}.dk-chips::-webkit-scrollbar{display:none}
+.dk-chip{flex:none;display:grid;justify-items:center;align-content:center;gap:3px;width:74px;min-height:52px;padding:4px 3px;border-radius:9px;color:#8fdcff;font-size:10px;font-weight:600}.dk-chip span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e8f0f2}.dk-chip small{font-size:9.5px;color:var(--hud-dim);white-space:nowrap}.dk-chip .dk-i:not(.dk-hull){width:18px;height:18px}.dk-chip.on{border:2px solid #f0a03a;padding:3px 2px;background:rgba(66,42,10,.86)}.dk-chip.out{opacity:.55}
+.dk-bar{display:block;width:100%;height:4px;border-radius:2px;overflow:hidden;background:rgba(255,255,255,.18)}.dk-bar em{display:block;height:100%;background:#7fe3a0}.dk-bar.sh{height:3px}.dk-bar.sh em{background:#58c4e8}.dk-bar.lo:not(.sh) em{background:#f09a4a}
+.dk-x{position:absolute;right:0;top:0;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;background:none}.dk-x .dk-i{width:16px;height:16px}.dk-x.wide{position:static;width:auto;min-width:64px;padding:0 12px;border:1px solid rgba(150,180,190,.34);border-radius:10px;font-size:12px;font-weight:700}
+.dk-hint{margin:0;font-size:12.5px;line-height:1.45}.dk-sel:has(>.dk-hint){min-width:0}.dk-sel:has(>.dk-hint:only-child){padding:7px 12px;background:rgba(8,14,19,.5);border-color:transparent}.dk-sel:has(>.dk-x.wide){display:flex;align-items:center;gap:10px;padding:6px 6px 6px 12px}
+.dk-row{display:flex;flex-wrap:wrap;gap:6px}.dk-w{min-height:44px;min-width:52px;padding:4px 12px;border-radius:10px;font-size:12.5px;font-weight:700}.dk-w[aria-pressed="true"]:not(.snd-btn){border-color:var(--hud-on);color:var(--hud-on)}.dk-w svg:not(.dk-i){width:20px;height:20px}
+.dk-cmd{position:absolute;right:var(--th-gr);bottom:var(--dk-b);display:grid;grid-template-columns:repeat(3,58px);gap:6px;z-index:2}
+.dk-c{display:grid;justify-items:center;align-content:center;gap:2px;height:50px;padding:2px;border-radius:10px;background:rgba(18,28,35,.9);font-size:11px;font-weight:700;white-space:nowrap}.dk-c .dk-i{width:20px;height:20px}.dk-c.on{border:2px solid #f0a03a;color:#ffcf8a}.dk-c:disabled{opacity:.4;cursor:default}
+.dk-tags{position:absolute;right:var(--th-gr);top:calc(var(--dk-t) + 52px);bottom:calc(var(--dk-b) + 112px);display:flex;flex-direction:column;justify-content:flex-end;gap:5px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;z-index:2;pointer-events:none}.dk-tags::-webkit-scrollbar{display:none}.dk-tags>:first-child{margin-top:auto}
+.dk-tag{flex:none;display:grid;grid-template-columns:auto auto;place-content:center;align-items:center;gap:2px 6px;width:64px;height:44px;padding:2px 5px;border-radius:10px;color:#8fdcff;background:rgba(14,38,54,.86);border-color:rgba(110,200,240,.5)}.dk-tag b{font-size:17px;line-height:1;color:#fff}.dk-tag .dk-hull{width:25px}.dk-tag .dk-bar{grid-column:1/3}.dk-tag.on{border:2px solid #f0a03a;background:rgba(66,42,10,.9);color:#ffcf8a}.dk-add{grid-template-columns:auto;opacity:.85}
+.dk-cam,.dk-pop{position:absolute;z-index:8;background:rgba(8,14,19,.95)!important}.dk-cam{display:none;right:var(--th-gr);top:calc(var(--dk-t) + 50px);gap:7px;padding:10px;width:min(250px,70cqw);box-sizing:border-box}.dk-cam.open{display:grid}.dk-cam .dk-row>.dk-w{flex:1}.dk-cam .vs-sub{margin:0}
+.dk-pop{right:calc(var(--th-gr) + 72px);bottom:calc(var(--dk-b) + 114px);width:min(330px,60cqw);max-height:calc(100% - var(--dk-t) - var(--dk-b) - 122px);box-sizing:border-box;padding:4px 4px 8px 12px!important;display:flex;flex-direction:column}.dk-phead{position:relative;flex:none;height:42px;display:flex;align-items:center;font-size:13px}.dk-pbody{overflow-y:auto;overscroll-behavior:contain;display:grid;gap:8px;padding-right:8px}.dk-pbody>*{margin:0}
+.dk-pbody .btn.sm{min-height:40px;padding:4px 11px;font-size:12px}
+/* more tags than the edge holds: two rows of them */
+.dk-tags.two{display:grid;grid-template-columns:repeat(2,auto);justify-content:end;align-content:safe end;gap:5px}.dk-tags.two>:first-child{margin-top:0}
+/* off the screen: an enemy's arrow, pressed, brings the view to it; in the fleet view the marks let the finger through to the view, which finds the ship itself (deckHit), so a drag may start on one */
+#trialHud.spectate:not(.dk-off) .th-tarrow{pointer-events:auto;cursor:pointer}#trialHud.spectate:not(.dk-off) .th-tarrow::after{content:"";position:absolute;left:-22px;top:-22px;width:44px;height:44px}
+html #trialHud.spectate:not(.dk-off) .th-tmark:not(.sq){pointer-events:none}
+/* what is said in passing stands above the lower panels */
+#trialHud.spectate:not([hidden]):not(.dk-off)~.hudbottom{z-index:7;bottom:calc(max(8px,var(--sa-bottom,0px) * .5) + 114px)!important}
+@container ks (min-width:1100px) and (min-height:561px){#trialHud.spectate:not([hidden]):not(.dk-off)~.hudbottom{bottom:calc(max(8px,var(--sa-bottom,0px) * .5) + 150px)!important}}
+@container ks (max-width:760px){#trialHud.spectate:not([hidden]):not(.dk-off)~.hudbottom{bottom:calc(max(8px,var(--sa-bottom,0px) * .5) + 320px)!important}}
+.dk-off :is(.dk-map,.dk-sel,.dk-cmd,.dk-tags,.dk-pop){display:none}.dk-win .dk-news{display:none}
+html #trialHud.spectate .th-hitcam{left:var(--th-gl);right:auto;top:calc(var(--dk-t) + 168px)}
+/* the marks of the watched battle: a ring round a ship of ours (amber when selected), a lozenge on an enemy; a finger's width to press */
+#trialHud.spectate .th-tmark:not(.sq)::after{content:"";position:absolute;left:-23px;top:-23px;width:46px;height:46px;border-radius:50%}
+#trialHud.spectate .th-tmark.ally:not(.sq) i{left:-18px;top:-12px;width:36px;height:24px;border-width:1.5px}#trialHud.spectate .th-tmark.ally.sel:not(.sq) i{border:2.5px solid #f0a03a}#trialHud.spectate .th-tmark.ally.sel b{color:#ffcf8a}
+#trialHud.spectate .th-tmark.foe:not(.sq) i{left:-9px;top:-9px;width:18px;height:18px;clip-path:none;border-radius:2px;border-width:2px;transform:rotate(45deg)}
+#trialHud.spectate .th-tmark.ally:not(.sq):not(.lf) :is(b,s){left:22px}#trialHud.spectate .th-tmark.ally.lf:not(.sq) :is(b,s){right:22px}
+/* the command window takes the whole height on a phone, and its buttons a finger's width */
+@container ks (orientation:landscape) and (max-height:560px){
+ .voy.over3d .voy-side{top:calc(max(8px,var(--sa-top,0px)) + 50px)!important;bottom:max(6px,var(--sa-bottom,0px) * .5)!important;max-height:none!important}
+ .voy.over3d .voy-side :is(.vs-acts,.vs-winbar,.vs-tabs) :is(.btn,button){min-height:38px;font-size:12px}
+ .voy.over3d.opswin #voyMap{top:calc(max(8px,var(--sa-top,0px)) + 50px);height:auto;bottom:max(6px,var(--sa-bottom,0px) * .5)}
+ html #trialHud.spectate .spec-log li:nth-child(n+3){display:none}.dk-g1 .dk-news{top:calc(var(--dk-t) + 100px)}.dk-g2 .dk-news{display:none}
+ html #trialHud.spectate .th-hitcam{top:calc(var(--dk-t) + 116px);height:min(130px,34cqh)}
+}
+@container ks (max-width:760px){
+ .dk-score i{width:64px}.dk-score{padding:5px 9px;gap:7px;font-size:12px}.dk-mid{top:calc(var(--dk-t) + 50px)}.dk-news{top:calc(var(--dk-t) + 104px);max-width:60cqw}
+ .dk-map{bottom:calc(var(--dk-b) + 118px);width:104px;height:84px}.dk-sel{left:var(--th-gl);right:var(--th-gr);bottom:calc(var(--dk-b) + 118px + 92px);max-width:none}.dk-cmd{left:var(--th-gl);grid-template-columns:repeat(3,minmax(0,1fr))}
+ .dk-tags{bottom:calc(var(--dk-b) + 300px)}.dk-pop{right:var(--th-gr);left:var(--th-gl);width:auto}
+}
+@container ks (min-width:1100px) and (min-height:561px){
+ #trialHud.spectate .spec-speed{display:flex;top:var(--dk-t);padding:0;border:0;background:none;gap:4px}#trialHud.spectate .dk-time{display:none}
+ .dk-map{width:230px;height:176px}.dk-sel{left:calc(var(--th-gl) + 242px);max-width:calc(100% - var(--th-gl) - var(--th-gr) - 242px - 260px)}.dk-chip{width:92px;min-height:60px;font-size:11.5px}.dk-chip small{font-size:10.5px}
+ .dk-cmd{grid-template-columns:repeat(3,76px)}.dk-c{height:58px;font-size:12.5px}.dk-tags{bottom:calc(var(--dk-b) + 134px)}.dk-tag{width:74px;height:50px}.dk-pop{bottom:calc(var(--dk-b) + 134px);right:calc(var(--th-gr) + 84px);max-height:calc(100% - 260px)}.dk-news{max-width:380px}.dk-head{font-size:14px}.dk-head b{font-size:15px}
+}
+@container ks (orientation:landscape) and (max-height:560px){.voy.over3d .voy-side{width:min(320px,44cqw)!important}}
