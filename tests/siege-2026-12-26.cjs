@@ -1,6 +1,6 @@
 // 2026-12-26 (user「艦隊戦と並行して攻略戦を行う形」「片方の陣営が防御、惑星の要塞を守っていて片方の陣営が攻撃、惑星の攻略を目指す。」; docs/ground-combat.md): a siege. A fleet battle and a ground battle over one planet
 // at the same time: the scenario, the world, the garrison, landings under fire, what a lost ship takes with it, how it ends, both AIs. Without a siege everything is what it was.
-const {test} = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), crypto = require('node:crypto');
+const {test} = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), onPost = require('./helpers/on-post.cjs'), vm = require('node:vm'), crypto = require('node:crypto');
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), context = vm.createContext({console, structuredClone, performance, navigator: {language: 'en-US'}});
 for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js', 'js/lang-en.js', 'js/i18n.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, {filename: f});
 const {C, R, G, D, T} = vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData.designs,T:KSI18n.t})', context), plain = v => JSON.parse(JSON.stringify(v)), hyp = Math.hypot;
@@ -18,7 +18,7 @@ function world(a, b, o = {}) {
 const units = (w, side) => [...w.units.values()].filter(of(side)), groups = (w, side) => [...w.groups.values()].filter(of(side)), landed = w => { for (const u of w.units.values()) delete u.warp;return w; };
 const men = (w, side) => units(w, side).reduce((n, u) => n + (u.ground || []).reduce((m, r) => m + R.regimentTotals(r).troops, 0), 0), texts = w => w.events.map(e => e.text);
 // The fleet battle's clock without the fleets: only the landings and the result (R.tick's last lines), dt at a time.
-function run(w, seconds, dt = 2) { for (let t = 0; t < seconds && !w.result; t += dt) { w.time += dt;R.groundHooks.landing(w, dt);R.checkResult(w);if (w.result) R.groundHooks.landing(w, Infinity); } }
+function run(w, seconds, dt = 2) { for (let t = 0; t < seconds && !w.result; t += dt) { w.time += dt;onPost(w);R.groundHooks.landing(w, dt);R.checkResult(w);if (w.result) R.groundHooks.landing(w, Infinity); } }
 
 test('a scenario keeps its siege, cleaned; one without is what it was', () => {
  const n = v => plain(R.normalizeSiege(v));
@@ -95,9 +95,9 @@ test('the attacker lands while the fleets fight; what is left of the garrison wa
 function descent(n, set) {
  let lost = 0, flown = 0, sky = null;
  for (let i = 0; i < n; i++) {
-  const w = landed(world([[troopShip('P', 16, 10, {air: [{craft: WLC, n: 10}, ...Array.from({length: set.own || 0}, () => ({craft: ESCORT, n: 12}))]})]], [[ship('munificent', 'M', {air: Array.from({length: set.foe || 0}, () => ({craft: FIGHTER, n: 12}))})]], {seed: 50 + i})), [p] = units(w, 0), [m] = units(w, 1);
+  const w = landed(world([[troopShip('P', 16, 10, {air: [{craft: WLC, n: 10}, ...Array.from({length: set.own || 0}, () => ({craft: ESCORT, n: 12}))]})]], [[ship('munificent', 'M', {air: Array.from({length: set.foe || 0}, () => ({craft: FIGHTER, n: 12}))})]], {seed: 50 + i})), [p] = units(w, 0), [m] = units(w, 1);p.pos = [0, p.pos[1], 0];/* 2026-12-28 over the field already: from there it fires (tests/helpers/on-post.cjs) */
   w.siege.force = [{kind: 'inf', name: '守備隊', troops: 100, obj: 1}];m.pos = [p.pos[0] + (set.near ?? 3e5), 0, p.pos[2]];for (const q of w.squads.values()) if (!q.keep) Object.assign(q, {state: 'out', pos: [p.pos[0] + 5000, 0, p.pos[2]]}, set.busy ? {dogfight: 1e9} : {});
-  const L = G.orderLanding(w, p.group).landing, craft = L.b.sides[0].lift.craft;while (L.b.time < 700 && !L.b.result && !(L.b.time > 50 && !L.b.landers.some(q => q.wave === 1 && q.lost == null))) R.groundHooks.landing(w, 2);
+  const L = G.orderLanding(w, p.group).landing, craft = L.b.sides[0].lift.craft;while (L.b.time < 700 && !L.b.result && !(L.b.time > 50 && !L.b.landers.some(q => q.wave === 1 && q.lost == null))) { onPost(w);R.groundHooks.landing(w, 2); }
   flown += craft.filter(c => c.trips).length;lost += craft.filter(c => c.lost != null).length;sky = L.b.sky;
  }
  return {share: lost / flown, sky};
