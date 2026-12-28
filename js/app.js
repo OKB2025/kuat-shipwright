@@ -18308,7 +18308,7 @@ async function roomNext() {
  if (watch) { b.run(watch);voy.speed = voy.lastSpeed || 1; }
  else if (v.result && !b.w.result || b.w.result) { b.still();b.show(); }
  else if (b.mode !== 'plan' || g.sent !== (v.mine ? v.t : null)) { if (b.mode !== 'plan') { const l = roomDraft(b.n);b.plan(l); } g.sent = v.mine ? v.t : null; }
- if (b.w.onHit !== voyOnHit) b.w.onHit = voyOnHit;b.listen();roomScene(b.w);roomDraw();
+ b.locked = !!v.mine;b.onRefuse = why => { const t = Date.now();if (t - (room.told || 0) > 2500) { room.told = t;toast(why); } };if (b.w.onHit !== voyOnHit) b.w.onHit = voyOnHit;b.listen();roomScene(b.w);roomDraw();
 }
 // A battle state travels packed (a sixth of its length), and is what its sender said it is, or it is not taken.
 async function roomState(n) {
@@ -18343,7 +18343,7 @@ async function roomTurnDone() {
 }
 function roomSend() { const b = room.game?.b;if (!b || b.mode !== 'plan' || room.view.mine) return;roomDo('命令を送っています', async () => { roomDraft(b.n, b.list);const v = await roomAsk('PUT', roomPath('/orders/' + b.n), {body: JSON.stringify(b.list)});setTimeout(() => roomTake(v)); }); }
 function roomBack() { const b = room.game?.b;if (!b || !room.view.mine) return;roomDo('命令を戻しています', async () => { const v = await roomAsk('DELETE', roomPath('/orders/' + b.n));setTimeout(() => roomTake(v)); }); }
-const roomOn = w => !!room.game && w === room.game.b.w, roomLocked = () => !!room.game && (room.game.b.mode !== 'plan' || !!room.view?.mine);
+const roomOn = w => !!room.game && w === room.game.b.w;
 
 // ---- the screens ----
 const roomLink = (code, more = '') => location.origin + location.pathname + '#room=' + code + more;
@@ -18375,7 +18375,7 @@ function roomBar() {
  const v = room.view, g = room.game, e = roomEl('roomBar', 'room-bar'), show = !!g && !!v && voy.w === g.b.w && !voy.loading;if (e.hidden === show) e.hidden = !show;document.body.classList.toggle('room-on', show);if (!show) return;
  const b = g.b, run = b.mode === 'run', n = (run ? b.n : v.t) + 1, wait = v.skipAt ? v.skipAt - (Date.now() + (room.off || 0)) : null, left = wait > 36e5 ? `あと${Math.ceil(wait / 36e5)}時間` : `あと${Math.max(1, Math.ceil(wait / 6e4))}分`;
  const said = room.busy ? esc(room.busy) + '…' : run ? `実行中 残り${Math.max(0, Math.ceil(b.end - b.w.time))}秒` : esc(roomSaid(v)), act = v.result && !run ? '' : run ? '' : v.mine ? `${wait != null && wait <= 0 ? '<button type="button" class="btn sm primary" data-room="skip">待たずに進める</button>' : ''}${v.ready ? '' : '<button type="button" class="btn sm" data-room="back">命令を直す</button>'}` : `<button type="button" class="btn sm primary" data-room="send" ${room.busy ? 'disabled' : ''}>命令を確定</button>`;
- const h = `<b>第${n}ターン</b><span>${said}${v.mine && !run && wait > 0 ? `（${left}で待たずに進めます）` : ''}${room.err ? ` · ${esc(room.err)}` : ''}</span>${act}${room.err ? '<button type="button" class="btn sm" data-room="retry">つなぎ直す</button>' : ''}<button type="button" class="btn sm ghost" data-room="show">部屋</button>`;
+ const h = `${v.result && !run ? '' : `<b>第${n}ターン</b>`}<span>${said}</span>${v.mine && !run && !v.ready && !v.result && wait > 0 ? `<small>${left}で、待たずに進められます</small>` : ''}${room.err ? `<small class="bad">${esc(room.err)}</small>` : ''}${act}${room.err ? '<button type="button" class="btn sm" data-room="retry">つなぎ直す</button>' : ''}<button type="button" class="btn sm ghost" data-room="show">部屋</button>`;
  if (e.dataset.html !== h) { e.innerHTML = h;e.dataset.html = h; }
 }
 function roomDraw() {
@@ -18384,9 +18384,16 @@ function roomDraw() {
  if (voy.open && voy.screen === 'setup' && voy.setup?.tab === 'scenario' && !room.sheet && !voy.w) { const c = document.querySelector('[data-room="new"]');if (c && !!roomList().length !== !!document.querySelector('#voySetup [data-room="list"]')) voyRenderSetup(); }
 }
 const roomCopy = (t, said) => navigator.clipboard?.writeText(t).then(() => toast(said), () => { prompt('コピーして送ってください', t); });
+// How the rooms in the list stand now: those used last, one after the other.
+async function roomsAsk() {
+ for (const r of roomList().slice(0, 6)) {
+  try { const v = await roomAsk('GET', '/' + r.code, {key: r.key}), l = roomList(), x = l.find(q => q.code === r.code);if (x) { x.said = roomSaid(v);LS.set(ROOM_KEY, JSON.stringify(l)); } } catch (e) { if (e.why === 'room' || e.why === 'key') roomForget(r.code); else return; }
+  if (room.tab !== 'list' || !room.sheet) return;roomDraw();
+ }
+}
 async function roomPress(d, b) {
  const i = d.indexOf(':'), k = i < 0 ? d : d.slice(0, i), a = i < 0 ? '' : d.slice(i + 1), s = voy.setup;
- if (k === 'new' || k === 'enter' || k === 'list') { room.tab = k;room.err = '';roomSheet(); }
+ if (k === 'new' || k === 'enter' || k === 'list') { room.tab = k;room.err = '';roomSheet();if (k === 'list') roomsAsk(); }
  else if (k === 'shut') roomSheet(false);
  else if (k === 'show') { room.tab = 'room';roomSheet(); }
  else if (k === 'turn') { room.turn = +a;roomDraw(); }
@@ -18398,7 +18405,7 @@ async function roomPress(d, b) {
  else if (k === 'mykey') roomCopy(roomLink(room.cur.code, `.${room.cur.seat}.${room.cur.key}`), '自分の席のリンクをコピーしました');
  else if (k === 'orbat') { roomSheet(false);if (!voy.open || voy.screen !== 'setup') voyOpen('setup', 'orbat'); else { s.tab = 'orbat';s.side = 0;voyRenderSetup(); } }
  else if (k === 'fleet') await roomDo('艦隊を送っています', async () => { const x = await roomFleetText(s);if (x.left) toast(`設計が見つからない艦 ${x.left} 隻は入っていません`);roomTake2(await roomAsk('PUT', roomPath('/fleet'), {body: x.text})); });
- else if (k === 'play') { room.play = true;room.err = '';roomGo().catch(roomFail); }
+ else if (k === 'play') { room.play = true;room.err = '';if (room.game) roomSheet(false);roomGo().catch(roomFail); }
  else if (k === 'send') roomSend();
  else if (k === 'back') roomBack();
  else if (k === 'skip') roomDo('進めています', async () => roomTake2(await roomAsk('POST', roomPath('/skip'))));

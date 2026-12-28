@@ -50,7 +50,7 @@ function save(w, at = shared(w)) {
   else if (o instanceof Map) { const l = []; for (const [k, v] of o) l.push(val(k, 'key'), val(v, 'map')); n = [2, l]; }
   else if (o instanceof Set) n = [3, [...o].map(v => val(v, 'set'))];
   else if (Array.isArray(o)) { const l = new Array(o.length);for (let j = 0; j < o.length; j++) l[j] = j in o ? val(o[j], j) : [0, 'hole'];n = [1, l];const more = Object.keys(o).slice(l.length - l.filter(v => Array.isArray(v) && v[1] === 'hole').length);if (more.length) n[2] = more.flatMap(k => [k, val(o[k], k)]); }
-  else { const e = {}, hid = [];for (const k of Object.getOwnPropertyNames(o)) { if (SCREEN.has(k) || k === '__proto__') continue;const d = Object.getOwnPropertyDescriptor(o, k);if (d.get) { lost.push(k); continue; } if (typeof d.value === 'function' && !d.value.at) { if (i) lost.push(k); continue; } if (d.enumerable) e[k] = val(d.value, k); else hid.push(k, d.value); } for (let j = 1; j < hid.length; j += 2) hid[j] = val(hid[j], hid[j - 1]);/* (after the others, wherever they stood) */n = hid.length ? [0, e, hid] : [0, e];if (Object.isFrozen(o)) { n[2] = n[2] || 0; n[3] = 1; } }
+  else { const e = {}, hid = [], names = Object.getOwnPropertyNames(o);if (!i) names.sort();/* (what the battle itself holds comes to it in any order: a screen may ask for a thing first) */for (const k of names) { if (SCREEN.has(k) || k === '__proto__') continue;const d = Object.getOwnPropertyDescriptor(o, k);if (d.get) { lost.push(k); continue; } if (typeof d.value === 'function' && !d.value.at) { if (i) lost.push(k); continue; } if (d.enumerable) e[k] = val(d.value, k); else hid.push(k, d.value); } for (let j = 1; j < hid.length; j += 2) hid[j] = val(hid[j], hid[j - 1]);/* (after the others, wherever they stood) */n = hid.length ? [0, e, hid] : [0, e];if (Object.isFrozen(o)) { n[2] = n[2] || 0; n[3] = 1; } }
   nodes.push(n);
  }
  const text = JSON.stringify({v: FORMAT, xs, nodes});return {text, hash: hash(text), objs, lost};
@@ -101,7 +101,7 @@ function flip(w) {
 // flying a ship by hand and the guns' hand controls are left out of these battles.
 const no = why => ({ok: false, why}), ORDERS = {orderUnit: ['units', false], orderGroup: ['groups', false], orderCtg: ['ctgs', false], orderCtgJump: ['ctgs', no], orderJump: ['groups', no], cancelJump: ['groups', false], setArrival: ['groups', false], orderTractor: ['units', no], orderBoard: ['units', no], orderBoardRecall: ['units', no],
  orderHatch: ['units', no], orderHatchFire: ['units', false], orderDetach: ['units', no], orderScuttle: ['units', no], orderRecover: ['units', no], orderDock: ['units', no], orderCarried: ['units', no], orderWing: ['wings', false], orderRaid: ['wings', no], splitGroup: ['groups', null], mergeGroups: ['groups', false], requestConvoy: ['groups', no]};
-const NOW = '命令はターンの始めに出します', MAX_ORDERS = 2000;
+const NOW = '命令はターンの始めに出します', SET = '命令は確定してあります。変えるときは「命令を直す」を押します', MAX_ORDERS = 2000;
 // As the other device will read it: what goes through JSON. A missing last word stays missing (some have a value of their own for it).
 const plain = a => { a = a.slice(); while (a.length && a[a.length - 1] === undefined) a.pop(); return JSON.parse(JSON.stringify(a)); };
 // (without the ships' drawn shapes: Core plainHulls)
@@ -122,8 +122,8 @@ const CALL = {};let live = null;
 function listen(b) {
  if (live) hush();live = b;
  for (const k of Object.keys(ORDERS)) { const f = CALL[k];Rts[k] = (w, ...a) => {
-  if (!live || w !== live.w) return f(w, ...a);const say = ORDERS[k][1], stop = why => typeof say === 'function' ? say(why) : say;
-  if (live.mode !== 'plan') return stop(NOW);if (live.list.length >= MAX_ORDERS) return stop(NOW);
+  if (!live || w !== live.w) return f(w, ...a);const say = ORDERS[k][1], stop = why => { live.onRefuse?.(why);return typeof say === 'function' ? say(why) : say; };
+  if (live.mode !== 'plan') return stop(NOW);if (live.locked) return stop(SET);if (live.list.length >= MAX_ORDERS) return stop(NOW);
   const p = plain(a), it = w[ORDERS[k][0]].get(p[0]);if (!it || it.side !== 0) return stop('命令できません');
   const made = f(w, ...p), ok = typeof say === 'function' ? made?.ok : made;if (ok) { const id = k === 'splitGroup' ? made.id : k === 'orderDetach' ? w.units.get(p[0])?.group : null;live.list.push(id ? [k, p, id] : [k, p]); }
   return made;
@@ -135,7 +135,7 @@ for (const k of Object.keys(ORDERS)) CALL[k] = Rts[k];
 // ---------- one battle by turns ----------
 // base: the battle made from the two fleets (js/app.js voyRoomWorld), at its start. seat: 0 or 1, whose device this is. seconds: the length of a turn.
 class Battle {
- constructor(base, seat, seconds) { this.base = this.w = base;this.seat = seat;this.seconds = seconds;this.n = 0;this.list = [];this.mode = 'still';this.turned = false;this.at = shared(base);for (const k of MEMORY) base[k] = undefined;/* (there from the start: their place among the others is the same on both devices) */this.kept = save(base, this.at); }
+ constructor(base, seat, seconds) { this.base = this.w = base;this.seat = seat;this.seconds = seconds;this.n = 0;this.list = [];this.mode = 'still';this.turned = false;this.at = shared(base);for (const k of [...MEMORY, '_rocks', '_scenes', '_wellSys']) if (!own(base, k)) base[k] = undefined;/* (there from the start, whoever asks first) */this.kept = save(base, this.at); }
  // The battle at the start of turn n as the room keeps it. The very state it is in already is not taken up again.
  take(n, text) { this.still();if (hash(text) !== this.kept.hash) { const f = this.w.onHit;this.w = load(text, this.base);if (f) this.w.onHit = f;this.eyes = null;this.kept = save(this.w, this.at); } this.n = n;this.list = [];return this.w; }
  // Back to the start of the turn, in the same objects: the screens go on showing the ships they hold.
@@ -158,5 +158,5 @@ class Battle {
  listen() { listen(this); }
  hush() { if (live === this) hush(); }
 }
-return {FORMAT, save, load, hash, flip, chance, shared, carryOut, ORDERS, NOW, Battle, hush};
+return {FORMAT, save, load, hash, flip, chance, shared, carryOut, ORDERS, NOW, SET, Battle, hush};
 })();
