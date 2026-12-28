@@ -1587,29 +1587,29 @@
   },
   "kuat_ring_berths": {
    "combat": {
-    "sha256": "fb4baf236cabfa5aa9a893bed58b55a52588e71c26df02839ec3d192efc40917"
+    "sha256": "f66e88f743994f099692c76479835032cd28cd94c9e003b553369a16e1edb18c"
    },
    "design": {
-    "sha256": "b5c9e797e40856adc149f7944c61afe6c11a51f8c9562b4ce84815a790333ec4",
-    "jsonSha256": "136ef30ade619a0e1fd590c23c92071d472df0eb8d7d6799475ff69c14201565",
-    "blueprintSha256": "07f6997bed7bb06e948dcdf6ef88901a7ab0fd29c92910994dbde43635ce9f8d"
+    "sha256": "a73e861182a5adaab8206d662b5eea448ef1db2ff863beb33ce70c6e20219ba5",
+    "jsonSha256": "3e02f2d1af43566e9c1349bb33cbaee0f803b09ddabed03663d7f664ef71ca4c",
+    "blueprintSha256": "9bacde8291101f84006f6f552058d9f77488c9dcf50e84e8bf5b3aade981e71d"
    },
    "listing": {
     "name": "造船リング係留区画",
     "faction": "empire",
-    "len": 5233.42,
+    "len": 5184.84,
     "cls": "宇宙港・宇宙ステーション",
     "craft": false
    }
   },
   "kuat_ring_gate": {
    "combat": {
-    "sha256": "0c38decfd5c91d414f3f50a76d73fe780802aaceac64423b779bead6ed6d07e6"
+    "sha256": "f8f3e30a546ec1079b2b54e4bc145a560e8efb79771676fb4e59eaead3cd9efc"
    },
    "design": {
-    "sha256": "88d2f93c0e51e3642e39cfd41234207123a1dddd3ab216c7979ffc2b42a84f75",
-    "jsonSha256": "5aef5a669d29d5705f8362ed2543db90a7f0e5b5b369929801bb0757009acc42",
-    "blueprintSha256": "815fb7e1abf1ba29a5485414a51f6b93df9d214c05a2285fd5903d1b776ed53b"
+    "sha256": "d73f615ba2e6998122ad1ddcf022dd9d0e241238bea7ff1f6e904eb4d0a524d2",
+    "jsonSha256": "c04bf7f6a8b9a1ff775dda9f241904b038e2d68505702f53d790b98f99dd7d64",
+    "blueprintSha256": "116366c14dbbd2203ba3ee440212d785cdd4fb7dded7e073b498cea6709c2420"
    },
    "listing": {
     "name": "造船リングのシールドゲート",
