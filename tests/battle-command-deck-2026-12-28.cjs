@@ -70,6 +70,12 @@ test('「＋」 makes a numbered tag of ships picked one by one, across task gro
  b.by('Alpha').dead=true;b.by('Gamma').dead=true;assert.equal(b.run('deckTags().length'),3,'a tag with nobody left goes away');
  b.by('Alpha').dead=false;b.press('tag:s:0');b.press('drop');assert.equal(b.run('deck.sets.length'),0);
 });
+// 2026-12-28 docs/sphere-heading-2026-12-28.md
+test('sent off on a course, a group keeps its place on the screen: the view goes along with it',()=>{
+ const b=battle(),look=()=>plain(b.run('deckLook(voyFleetView())')).c,was=look();b.press('tag:g:'+b.group('第12任務群').id);b.place(-9000,-5000);assert.equal(b.group('第12任務群').order.type,'course');const now=look();for(let i=0;i<3;i++)assert.ok(Math.abs(now[i]-was[i])<1e-6,'nothing jumps');
+ for(const n of ['Beta','Gamma']){const p=b.by(n).pos;b.by(n).pos=[p[0]+50000,p[1]+30000,p[2]-7000];}const on=look();assert.deepEqual([0,1,2].map(i=>Math.round(on[i]-was[i])),[50000,30000,-7000]);
+ b.run('deckFocus(null)');assert.deepEqual(plain(b.run('deck.off')),[0,0]);
+});
 test('the fleet view goes to a group, along with two fingers and to a place of the small map',()=>{
  const b=battle(),look=()=>plain(b.run('deckLook(voyFleetView())'));assert.deepEqual(look().c,[-6000,0,4000],'the whole fleet');
  b.c.now+=1000;const k=JSON.stringify('tag:g:'+b.group('第12任務群').id);b.run(`deckPress(${k})`);b.c.now+=150;b.run(`deckPress(${k})`);assert.deepEqual(look().c,[-12000,0,4000]);assert.ok(look().span<b.run('voyFleetView().span'));
