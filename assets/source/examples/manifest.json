@@ -585,8 +585,8 @@
   },
   "proclamator": {
    "file": "assets/source/examples/proclamator.json.gz",
-   "gzip_sha256": "f206e8600c8ff1c49197e991ceba754ab8765c04fc2764e9415c7c05e23f653d",
-   "source_sha256": "18b7178199d975e0e96371c7b3f1a4c032cb0831d998dafabf9dd50fb29943a8",
+   "gzip_sha256": "b0b4dc1fb74ec1b66136ef9ae420cf25dccdcab8cd2d930f2e73099075f100c1",
+   "source_sha256": "8428ee36c01ddfc06d0b9e024fc297bf3726d2b0a0298a81888efc0509e8d4ce",
    "source_bytes": 1682801
   },
   "procursator": {
