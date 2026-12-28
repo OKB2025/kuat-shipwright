@@ -1585,6 +1585,23 @@
     "craft": false
    }
   },
+  "kuat_ring_berths": {
+   "combat": {
+    "sha256": "5fd698e9dea6280af97cf2c60bac7819fcf564bbabfd087856a7c131bd7934f1"
+   },
+   "design": {
+    "sha256": "d96a1480410b86949a89181d4f4d231f07e075bd21034b75faa0f65d8e3b5be2",
+    "jsonSha256": "31db5bf20346af06f87fa132ef08935168eee5bfff2051b1cb384671c4565415",
+    "blueprintSha256": "3376fc0931dc806b82032bb2af440240841baf1b00224bd63971dfcdbbf94c33"
+   },
+   "listing": {
+    "name": "造船リング係留区画",
+    "faction": "empire",
+    "len": 3120,
+    "cls": "宇宙港・宇宙ステーション",
+    "craft": false
+   }
+  },
   "laat_c_carrier": {
    "design": {
     "sha256": "ec618223e44de4ac3a4777d017a34c7d6f013f166f767c90074b32fe67c73419",

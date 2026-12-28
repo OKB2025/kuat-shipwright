@@ -16165,9 +16165,10 @@ const voy = {open: false, screen: null, setup: null, w: null, speed: 1, last: 0,
 // ---------- designs ----------
 // Examples come with precomputed profiles; saved and current designs are
 // prepared by the engine (the same request also builds their 3D models).
+const voyExampleRow = d => ({key: d.key, name: d.name, faction: d.faction || R.SIDE_OF[d.side] || 'empire', side: d.side, cls: d.cls, p: C.emptyDesignProfile(C.referenceSpeedProfile(d.p,d.key)), info: typeof voyDoctrineOf === 'function' ? R.withDoctrine(d.info, voyDoctrineOf(d.key)) : d.info, doctrineSet: typeof voyDoctrineStore === 'function' && voyDoctrineStore()[d.key] !== undefined, model: d.model, loadPreset: {air:d.air||[],ground:d.ground||[]}, src: 'example'});
 function voyExampleDesigns() {
  const out = [];
- for (const d of Object.values(YardFleetData?.designs || {})) if (!C.exampleFleetHidden(d.key)) out.push({key: d.key, name: d.name, faction: d.faction || R.SIDE_OF[d.side] || 'empire', side: d.side, cls: d.cls, p: C.emptyDesignProfile(C.referenceSpeedProfile(d.p,d.key)), info: typeof voyDoctrineOf === 'function' ? R.withDoctrine(d.info, voyDoctrineOf(d.key)) : d.info, doctrineSet: typeof voyDoctrineStore === 'function' && voyDoctrineStore()[d.key] !== undefined, model: d.model, loadPreset: {air:d.air||[],ground:d.ground||[]}, src: 'example'});
+ for (const d of Object.values(YardFleetData?.designs || {})) if (!C.exampleFleetHidden(d.key)) out.push(voyExampleRow(d));
  return out.sort((a, b) => (a.faction > b.faction) - (a.faction < b.faction) || b.info.len - a.info.len);
 }
 function voyDesign(key) { const d = voy.designs.get(key);if (d) return d;const m = /^([A-Za-z0-9_]+)#(republic|neutral|dark|cis)$/.exec(key || '');if (!m) return null;const b = voy.designs.get(m[1]);return b ? voyRegister({...b, key, base: b.key, paint: m[2], faction: Object.entries(VOY_PAINT[b.key] || {}).find(([, p]) => p === m[2])?.[0] || b.faction}) : null; }
@@ -21546,12 +21547,14 @@ function campDesign(row) {
  const key = row.key || row.src;if (key.startsWith('save:')) { const d = voy.designs.get(key); return d && {...d, key, base: key, faction: 'republic'}; }const [base, paint] = key.split('#'), b = voy.designs.get(base);if (!b || b.p?.catalogOnly) return null;
  if (base === R.CAMPAIGN_PATROL.design || base === R.CAMPAIGN_DOCK.design) return {...b, key, base};const d = {...b, key, base, faction: 'republic', name: 'ドレッドノート級重クルーザー'};return paint ? voyRegister({...d, paint}) : d;
 }
+// The base is a port, which no fleet's list offers (C.exampleFleetHidden): it is entered here for the campaign alone.
+function campBaseDesign() { const k = R.CAMPAIGN_DOCK.design, d = YardFleetData?.designs?.[k];if (d && !voy.designs.has(k)) voyRegister(voyExampleRow(d)); }
 // A bundled ship is taken with the figures stored with it (fleetExampleOptions): working a great station's out on the device takes minutes, and only its 3D model is wanted.
 async function campLite(k) { const d = voyDesign(k);if (!d?.p?.catalogOnly) return;showBusyOverlay('基地を準備中…');try { const a = await fleetAsset(k, fleetExampleOptions(k)), p = a.p && !a.p.catalogOnly ? C.emptyDesignProfile(a.p) : null;if (p && !p.catalogOnly) voy.designs.set(k, {...d, p}); } finally { hideBusyOverlay(); } }
 async function campOpen(slot, st, stage) {
  if (camp.busy || !CAMP_STAGES[stage]) return;const run = camp.runs = (camp.runs || 0) + 1;camp.busy = true;/* until the stage is on: from then on it may be left or begun again */
  try {
-  hideTitle();voyEnsureExamples();if (stage === 'patrol' && st.stage === stage) { const back = R.campaignYardReturn(st); if (back.length) toast(`工廠から ${esc(back.join('、'))} が戻りました`); }
+  hideTitle();voyEnsureExamples();campBaseDesign();if (stage === 'patrol' && st.stage === stage) { const back = R.campaignYardReturn(st); if (back.length) toast(`工廠から ${esc(back.join('、'))} が戻りました`); }
   await campPrepare(st);const patrol = stage === 'patrol' || stage === 'capture', home = stage !== 'mock'/* the base is there wherever the stage begins or ends at home */, need = [...new Set(st.fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.map(sh => sh.key || sh.src).filter(k => !k.startsWith('save:')).map(k => k.split('#')[0]))).concat(R.CAMPAIGN_OPENING.design, patrol ? R.CAMPAIGN_PATROL.design : [], home ? R.CAMPAIGN_DOCK.design : []))];
   if (need.some(k => !voyDesign(k))) { toast('作例の艦を準備できません'); campTitle(); return; }
   if (home) await campLite(R.CAMPAIGN_DOCK.design);
@@ -22037,16 +22040,16 @@ const campMark = (u, hint, wait) => { const pt = u && vtutUnitPt(u);return pt ? 
 const campFlagPicked = () => { const s = voyTacSel(), f = campFlag();return s.kind === 'ship' && s.units.length === 1 && s.units[0]?.id === f?.id; }, campDocking = () => { const f = campFlag();return !!f && (f.moored || f.order?.type === 'dock'); };
 const campPickFocus = () => { const m = vtutMaps(voy.w.campaign.home), f = campFlag();return m || (vtutUnitPt(f) ? campMark(f, voyTacSel().kind ? 'もう一度タップ' : '旗艦をタップ', '視点を回して旗艦を画面に入れてください。') : vtutSide(voyTacSel().kind ? `#voySide [data-vunit="${f?.id}"]` : '#voySide [data-vgroup]', voyTacSel().kind ? '旗艦の行を押す' : '任務群を選ぶ')); };
 const CAMP_DOCK_STEPS = [
- {title: '旗艦を選ぶ', text: '前方にあるのが<b>クワット軌道基地</b>です。大きな艦は格納庫に入れないので腕の間に艦首を差し込んで<b>係留</b>します。旗艦を<b>2回タップ</b>してください。1回目で任務群を選び2回目でその艦だけを選びます。', done: () => campFlagPicked() || campDocking(), auto: () => { const f = campFlag(); if (voy3D() && !voy.orders) voyOrdersOpen(); voyGo('tac:' + voy.w.campaign.home); voy.sel.group = f.group; voy.sel.units = [f.id]; voyRenderSide(); }, adv: true, focus: campPickFocus},
- {title: '入渠を命じる', text: '<b>「入渠」</b>を押してから基地をタップします。艦は空いている係留場所へ自分で進み最後は基地の装置がまっすぐ引き寄せます。', done: campDocking, auto: () => { const r = R.orderDock(voy.w, campFlag().id, campBaseUnit().id); if (!r.ok) toast(esc(r.why)); voyRenderSide(); }, adv: true,
+ {title: '旗艦を選ぶ', text: '前方の桟橋が<b>クワット造船リング</b>の係留区画です。大きな艦は桟橋の間に艦首から入って<b>係留</b>します。旗艦を<b>2回タップ</b>してください。1回目で任務群を選び2回目でその艦だけを選びます。', done: () => campFlagPicked() || campDocking(), auto: () => { const f = campFlag(); if (voy3D() && !voy.orders) voyOrdersOpen(); voyGo('tac:' + voy.w.campaign.home); voy.sel.group = f.group; voy.sel.units = [f.id]; voyRenderSide(); }, adv: true, focus: campPickFocus},
+ {title: '入渠を命じる', text: '<b>「入渠」</b>を押してから係留区画をタップします。艦は空いている係留席へ自分で進み最後はリングの装置がまっすぐ引き寄せます。', done: campDocking, auto: () => { const r = R.orderDock(voy.w, campFlag().id, campBaseUnit().id); if (!r.ok) toast(esc(r.why)); voyRenderSide(); }, adv: true,
   focus: () => { if (!campFlagPicked()) return campPickFocus(); if (voy.cmd?.type !== 'dock') return vtutSide('#voySide [data-vact="cmd:dock"]', '「入渠」を押す'); return campMark(campBaseUnit(), '基地をタップ', '視点を回して基地を画面に入れてタップします。'); }},
- {title: '係留を見守る', text: '艦首が基地の腕の間に入ると係留が終わります。待ち時間は<b>「4×」</b>で速められます。係留場所は2つあるのでほかの艦も同じ手順で入れます。', enter: () => { if (!voy3D()) return;if (voy.orders) voyOrdersClose();trial.specCam = 'follow';voySpectateHudUpdate(true); }, done: () => campFlag()?.moored?.phase === 'held', focus: () => campDocking() ? {wait: campFlag()?.moored ? '引き寄せられています。' : '係留場所へ向かっています。'} : CAMP_DOCK_STEPS[1].focus()},
+ {title: '係留を見守る', text: '艦首が桟橋の付け根の受け台に着くと係留が終わります。待ち時間は<b>「4×」</b>で速められます。係留席は8つあるのでほかの艦も同じ手順で入れます。', enter: () => { if (!voy3D()) return;if (voy.orders) voyOrdersClose();trial.specCam = 'follow';voySpectateHudUpdate(true); }, done: () => campFlag()?.moored?.phase === 'held', focus: () => campDocking() ? {wait: campFlag()?.moored ? '引き寄せられています。' : '係留場所へ向かっています。'} : CAMP_DOCK_STEPS[1].focus()},
  {title: '補給を受ける', text: '係留した艦は<b>修理と補給</b>を受けます。演習で撃ったミサイルを積み直しています。戦いの後で傷んだ艦も同じように基地で直せます。', done: () => camp.over, last: true, focus: () => { const f = campFlag(); return f?.moored?.phase === 'held' ? {wait: `補給の残り ${Math.round(C.dockNeed(f) * 100)}%`} : campDocking() ? {wait: '係留場所へ向かっています。'} : CAMP_DOCK_STEPS[1].focus(); }}
 ];
 function campDocked(w) {
  camp.over = true;voy.speed = 0;vtutStop();voyRenderHud();if (voy3D()) voySpectateHudUpdate(true);const r = camp.st.flags.mock;
- if (camp.st.stage === 'dock') campDone('dock', '軌道基地で補給を終えた');
- campSheet(`<b class="vr-big win">補給完了</b><p class="note">${esc(campFlag().name)} が軌道基地で補給を終えました。残りの艦も順に入港します。</p>${r ? `<dl class="vr-dl"><dt>演習の結果</dt><dd>${esc(campRecordText(r).replace(/^模擬戦の記録：/, ''))}</dd></dl>` : ''}<p class="note">これからは<b>拠点</b>の画面で編成や設計や次の任務を選べます。</p><div class="vs-acts"><button type="button" class="btn primary" data-camp-act="hub">拠点へ</button></div>`, '入港の結果');
+ if (camp.st.stage === 'dock') campDone('dock', '造船リングで補給を終えた');
+ campSheet(`<b class="vr-big win">補給完了</b><p class="note">${esc(campFlag().name)} が造船リングで補給を終えました。残りの艦も順に入港します。</p>${r ? `<dl class="vr-dl"><dt>演習の結果</dt><dd>${esc(campRecordText(r).replace(/^模擬戦の記録：/, ''))}</dd></dl>` : ''}<p class="note">これからは<b>拠点</b>の画面で編成や設計や次の任務を選べます。</p><div class="vs-acts"><button type="button" class="btn primary" data-camp-act="hub">拠点へ</button></div>`, '入港の結果');
 }
 
 // ---- 境界宙域の哨戒と国籍不明艦の拿捕 (PLAN-023) ----
@@ -22173,7 +22176,7 @@ function campBar() { const el = campBox();el.hidden = false;el.classList.remove(
 // ---- the lines ----
 const CAMP_LINES = {
  arrive: [
-  ['シャトル操縦士', 'クワットの軌道に入りました。前方に見える4隻があなたの任務群です。'],
+  ['シャトル操縦士', 'クワットの造船リングに着きました。前方に見える4隻があなたの任務群です。'],
   ['副官', 'お待ちしていました、司令。分離主義の宣言から銀河の緊張は高まる一方です。司法軍とクワットはこの4隻で新しい艦隊運用を試します。'],
   ['副官', 'ドレッドノート級重クルーザー。全長600 mの古い艦ですが改修を重ねて今も現役です。4隻とも艦載機の運用設備を備えています。'],
   ['副官', '主砲は両舷に並んでいます。艦首を向けるより舷側を向けたほうが多くの砲で撃てます。'],
@@ -22187,7 +22190,7 @@ const CAMP_LINES = {
   ['副官', 'すべての武装は<b>演習出力</b>です。命中時の損害はシミュレーションで判定します。実際に艦が損傷することはありません。'],
   ['副官', '沈むか戦えなくなると判定された艦は<b>撃破認定</b>を受けてその場で止まります。画面では相手を「敵」と表示します。']],
  dock: [
-  ['基地管制', 'こちらクワット軌道基地。共同実験任務群の帰投を確認しました。係留場所は空いています。'],
+  ['基地管制', 'こちらクワット造船リングの係留管制。共同実験任務群の帰投を確認しました。係留席は8つとも空いています。'],
   ['副官', 'おかえりなさい、司令。演習で減ったミサイルを積み直しましょう。まず旗艦を基地に着けてください。']],
  patrol: [
   ['司法軍本部', '境界宙域の哨戒を命じます。所属の分からない艦が出入りしているという知らせが続いています。'],

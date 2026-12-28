@@ -31527,7 +31527,7 @@ const ringRadius = sy => Array.isArray(sy?.planet?.ring) && sy.planet.ring[0] > 
 function ringBerth(sy, up = 0) { const r = ringRadius(sy);if (!r) return false;sy.berth = {hub: RING.hub, alt: r + RING.deck + RING.foot - up - sy.planet.radius};return true; }
 // The ring is solid for the ships under orders too: one that is in its band is put out on the nearest side, and what it had of speed into it is lost. (The ship flown by hand meets the ring's own shapes: app trialYardHold.)
 function ringHold(w, sys, u) {
- const sy = w.sector?.systems?.[sys], r = sy?.berth && ringRadius(sy);if (!r || u.manual || u.moored || !Array.isArray(u.pos)) return false;
+ const sy = w.sector?.systems?.[sys], r = sy?.berth && ringRadius(sy);if (!r || u.manual || u.moored || u.fixed || !Array.isArray(u.pos)) return false;
  const P = sysPlanet(w, sys), h = (u.p.height || u.p.len * .2) / 2, half = u.p.len / 2, y = u.pos[1] - P.center[1], x = u.pos[0], q = hyp(x, y), side = RING.half + half - Math.abs(u.pos[2]), out = r + (Math.abs(x) < RING.near && y > 0 ? RING.out : RING.far) + h - q, inn = q - (r + RING.inn - h);
  if (side <= 0 || out <= 0 || inn <= 0) return false;const by = Math.min(side, out, inn), n = by === side ? [0, 0, Math.sign(u.pos[2]) || 1] : scale([x / q, y / q, 0], by === out ? 1 : -1);
  u.pos = add(u.pos, scale(n, by));if (u.velocity) { const v = dot(u.velocity, n);if (v < 0) u.velocity = sub(u.velocity, scale(n, v)); }return true;
@@ -33374,7 +33374,7 @@ const CAMPAIGN_STAGE_INFO = Object.freeze({
  assign: {name: '司法軍実験任務群への着任', note: 'シャトルから4隻を見て回り、旗艦に着艦する', ready: true},
  helm: {name: '操艦とハイパードライブ', note: '旗艦を動かし、星系図で演習宙域へ向かう', ready: true},
  mock: {name: '第55任務群との模擬戦', note: 'ドレッドノート級4対4。演習出力で戦い、撃破認定で止まる', ready: true},
- dock: {name: '基地への入港と補給', note: '軌道基地に係留し、演習で使った分を補給する', ready: true},
+ dock: {name: '基地への入港と補給', note: '造船リングの係留区画に着けて、演習で使った分を補給する', ready: true},
  refit: {name: '議長予算による改修設計', note: '議長の特別予算でドレッドノート級の格納庫と砲を増やし、トラクター・ビームを載せる', ready: true},
  yard: {name: '2隻の工廠送りと交代艦の編入', note: '改修に出す2隻を選んで予算を承認し、交代の2隻を任務群に加える', ready: true}, ground: {name: '陸戦部隊の演習', note: '2個中隊とAT-TEを降ろし、航空支援を呼んで目標を奪う', ready: true}, patrol: {name: '境界宙域の哨戒', note: '星系図に引かれた道筋をたどり、経由点を1つずつ回る', ready: true},
  capture: {name: 'ミュニフィセント級の拿捕', note: '警告に撃ち返してきた国籍不明艦を沈めずに止め、陸戦隊で奪って連れ帰る', ready: true}, newbuild: {name: '新造艦の設計と予算要求', note: 'ルーサン体制の制限の中で新しい艦を設計し、査定に合わせて直してから発注する', ready: true}, arms: {name: '兵装・エンジン・地上車両の設計', note: 'ウォーカーの砲身と装甲、新造艦のエンジンを自分で作り変えてみる', ready: true}, station: {name: 'バトルステーションと3D設計', note: '国境を守るステーションを組み、3Dデータの形を取り込む', ready: true}, free: {name: '自由任務', note: '新造艦を加えた任務群で好きな任務に出る', ready: true}});
