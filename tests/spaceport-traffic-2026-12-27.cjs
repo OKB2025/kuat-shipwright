@@ -7,13 +7,13 @@ const KEY='orbital_spaceport',port=D.designs[KEY]?.p,dice=seed=>()=>{seed=(seed*
 const prof=k=>{if(D.designs[k])return D.designs[k].p;const c=D.blueprints[k].craft;return {name:c.name,len:c.dims[0],width:c.dims[1],height:c.dims[2],maxSpeed:c.craft.speed,accel:40,turnRate:.2,propulsion:{massKg:c.craft.mass*1000}};};
 const ships=['gozanti','chi_dropship','lambda_shuttle','zeta_carryall','sentinel_lander','munificent','rho_shuttle','kappa_shuttle','sheathipede_shuttle'].map(key=>({key,p:prof(key)}));
 
-test('the bundled port: a station by its class, sixteen berths, and no ship of a fleet',()=>{
- assert.ok(port,'bundled');assert.equal(port.cls.port,true);assert.equal(port.cls.station,true);assert.equal(C.portBerths(port).length,16);assert.equal(C.exampleFleetHidden(KEY),true);assert.equal(C.exampleFleetHidden('gozanti'),false);
+test('the bundled port: a station by its class, thirty-six berths, and no ship of a fleet',()=>{
+ assert.ok(port,'bundled');assert.equal(port.cls.port,true);assert.equal(port.cls.station,true);assert.equal(C.portBerths(port).length,36);assert.equal(C.exampleFleetHidden(KEY),true);assert.equal(C.exampleFleetHidden('gozanti'),false);
  const s=C.newShip({...C.HULLS.block,L:300,W:100,H:80},'t','port');s.shipClass='port';assert.equal(C.shipClassFor(300,'port').id,'port');assert.equal(C.shipClassFor(300).id,'frigate','no length makes a ship one');assert.equal(C.shipClassFor(5000,'station').name,'バトルステーション');
 });
 
 test('every ship has a berth of its size or none; its way in ends hanging under the clamp, and the port stands nowhere in it',()=>{
- const B=C.portBerths(port),s=C.hullShape(port);for(const u of ships){const ways=B.map(b=>[b,C.portWay(port,b,u,B)]).filter(q=>q[1]);if(u.key==='munificent'){assert.equal(ways.length,0,'too large');continue;}assert.ok(ways.length>0,u.key);
+ const B=C.portBerths(port),s=C.hullShape(port);for(const u of ships){const ways=B.map(b=>[b,C.portWay(port,b,u,B)]).filter(q=>q[1]);if(u.key==='munificent')assert.equal(ways.length,2,'the two largest');assert.ok(ways.length>0,u.key);
   for(const [b,w] of ways){assert.deepEqual(J(w.seat),J(C.clampSeat(b.m,u,0)));assert.deepEqual(J(w.way.at(-1)),J(w.seat));assert.ok(w.way[0][0]<-s.hx&&w.out.at(-1)[0]>s.hx,'in from astern, out ahead');
    // (the last box, up into the clamp, ends at the clamp's plane; the level ones are checked whole)
    for(const [p,q] of [[w.way[0],w.way[1]],[w.out[1],w.out[2]]])for(let k=0;k<=80;k++){const m=p.map((v,i)=>v+(q[i]-v)*k/80);for(const dx of [-1,0,1])for(const dy of [-1,1])for(const dz of [-1,1])assert.ok(!(C.hullIn(s,[m[0]+dx*w.h[0],m[1]+dy*w.h[1],m[2]+dz*w.h[2]])>0),`${u.key} berth ${b.id}`);}}}

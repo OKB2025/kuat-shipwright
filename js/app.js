@@ -7051,7 +7051,8 @@ function titleGalleryRender() {
 const patrolOpt = (() => { try { const o = JSON.parse(LS.get('yard.patrol1') || 'null'); if (o && typeof o === 'object') return {sys: typeof o.sys === 'string' ? o.sys : 'kuat', escorts: Array.isArray(o.escorts) ? o.escorts.filter(k => typeof k === 'string').slice(0, 4) : [], ...([0, 1, 2, 3].includes(o.civ) ? {civ: o.civ} : {}), ...(o.port === 'ground' ? {port: 'ground'} : {})}; } catch (e) {} return {sys: 'kuat', escorts: []}; })();
 function patrolSave() { LS.set('yard.patrol1', JSON.stringify(patrolOpt)); }
 // How many civil ships are about (want: at once, in a system of ordinary traffic) and how many different models they are drawn with. A phone starts with few.
-const PATROL_CIV_LEVELS = [{name: 'なし', want: 0, kinds: 0}, {name: '少なめ', want: 5, kinds: 2}, {name: '標準', want: 9, kinds: 3}, {name: '多め', want: 14, kinds: 5}];
+// big, bigKinds: the warships at a port with mooring devices (2026-12-28).
+const PATROL_CIV_LEVELS = [{name: 'なし', want: 0, kinds: 0, big: 0, bigKinds: 0}, {name: '少なめ', want: 5, kinds: 2, big: 5, bigKinds: 1}, {name: '標準', want: 9, kinds: 3, big: 10, bigKinds: 2}, {name: '多め', want: 14, kinds: 5, big: 16, bigKinds: 3}];
 function patrolCivLevel() { return [0, 1, 2, 3].includes(patrolOpt.civ) ? patrolOpt.civ : typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 1 : 2; }
 const PATROL_ESCORTS = 4;
 // 2026-12-27 (docs/ground-spaceport-2026-12-27.md) Which port the patrol begins at: the one in orbit, or one on the ground, where the system's planet has ground to stand on.
@@ -11181,22 +11182,25 @@ function trialMarkers(){
  const hud=$('#trialHud'),box=hud?.querySelector('.th-tmarks');if(!box||!view)return;const rect=view.canvas.getBoundingClientRect(),hr=hud.getBoundingClientRect(),eye=view.eye(),B=trial.battle,items=[],seen=new Set();
  if(trial.jump?.phase!=='tunnel'&&!trial.jump?.follow){
   for(const t of trial.targets)if(t.alive&&!t.ship)items.push({id:'d'+t.id,pos:t.pos,cls:'',t});
-  if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null&&trial.specCam!=='fleet'/* 2026-12-28 the fleet view follows nobody: every ship has its mark */)continue;if(B.rts&&!voy3DSeen(u)/* Q-4 2026-12-07: flying too, not only watching */){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
+  if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null&&trial.specCam!=='fleet'/* 2026-12-28 the fleet view follows nobody: every ship has its mark */||B.spectate&&B.rts&&(u.warp&&u.warp.t<0||!u.team&&B.arrive?.get(u.id)?.t<.9)/* not out of hyperspace yet, or still coming in (spaceDrawUnits): nothing stands at its place */)continue;if(B.rts&&!voy3DSeen(u)/* Q-4 2026-12-07: flying too, not only watching */){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
   // v22 the squadrons in the air, a chevron each: tap one to ride with it (its wing is then drawn craft by craft)
   if(B?.spectate&&!B.left&&B.cf?.sqPos)for(const [id,x] of B.cf.sqPos){const s=x.s;if(!s||s.n<=0||B.followSq===id)continue;if(tv.len(tv.sub(x.pos,trial.P))>60000)continue;items.push({id:'q'+id,pos:x.pos,cls:'sq '+(x.team?'foe':'ally'),sq:true,lab:dist=>`${x.team?'敵':'友'} ${voySqLabel(s)}${x.team?' ·':''} ${s.n}機 · ${dist} km`});}}
  if(trial.pat&&trial.jump?.phase!=='tunnel')patrolMarks(items);
  // Every bracket is drawn; the names go to the nearest and the marked ones
  // first, each on the right or else the left of its bracket, and a name that
  // would lie over another is left out (its bracket stays).
+ const eyeM=B?.spectate&&B.rts?view.matrices():null,shell=u=>{const q=eyeM&&u&&!u.team?markRing(u,eyeM,rect.width,rect.height):null;return q&&{...q,x:q.x+rect.left-hr.left,y:q.y+rect.top-hr.top};};/* 2026-12-28 a ring lay the same 36 by 24 pixels on every ship, whatever its size, its heading and the distance */
  const picked=B?.spectate&&B.rts&&typeof deckOn==='function'?new Set(deckUnits().map(u=>u.id)):null;/* 2026-12-28 */const vis=[],arrows=[],follow=B?.spectate?B.follow:null,small=rect.width<720||rect.height<480,fs=small?9.5:11,maxLab=small?8:16,tagX=picked&&deck.edge?rect.right-hr.left-deck.edge.r:0;/* the names keep clear of the numbered tags */
  for(const it of items){let el=box.querySelector(`[data-tmark="${it.id}"]`);if(!el){el=document.createElement('div');el.className='th-tmark';el.dataset.tmark=it.id;el.innerHTML='<i></i><b></b><s><em class="sh"></em></s>';box.append(el);}
-  seen.add(it.id);const rel=tv.sub(it.pos,trial.P),q=view.project(rel),on=q[2]>-1&&q[2]<1&&q[0]>rect.left&&q[0]<rect.right&&q[1]>rect.top&&q[1]<rect.bottom;el.hidden=!on;if(!on){if(it.cls==='foe'||!it.u&&it.t)arrows.push({it,q,d:tv.len(tv.sub(rel,eye))});continue;}
+  seen.add(it.id);const rel=tv.sub(it.pos,trial.P),q=view.project(rel),mid=q[2]>-1&&q[2]<1&&q[0]>rect.left&&q[0]<rect.right&&q[1]>rect.top&&q[1]<rect.bottom,ring=shell(it.u),on=mid||!!ring&&ring.x+Math.sqrt(ring.xx)>rect.left-hr.left&&ring.x-Math.sqrt(ring.xx)<rect.right-hr.left&&ring.y+Math.sqrt(ring.yy)>rect.top-hr.top&&ring.y-Math.sqrt(ring.yy)<rect.bottom-hr.top/* the ring of a ship half out of the picture stays */;el.hidden=!on;if(!on){if(it.cls==='foe'||!it.u&&it.t)arrows.push({it,q,d:tv.len(tv.sub(rel,eye))});continue;}
   const x=q[0]-hr.left,y=q[1]-hr.top,d=tv.len(tv.sub(rel,eye)),u=it.u,km=d/1000,dist=km<10?km.toFixed(1):Math.round(km)+'',lock=!!(it.t&&(trial.aim?.lock===it.t||trial.heldLock===it.t));
   const lab=it.lab?it.lab(dist):B?.spectate&&B.rts?`${u.team?'敵 ':''}${voyKnown(u)?shipTag(u.name):'未識別'}${u.out==='電源喪失'?' · 電源喪失':u.out?' · 戦闘不能':shipLossTag(u)}${u.boarding?' · 移乗戦':u.tractor?.mode==='capture'&&u.tractor.lock?' · 接舷':''}`/* 2026-12-28 commanded from above, the name alone */:trial.ground?`${it.cls==='ally'?'友 '+shipTag(u.name):'標的'} · ${trialDistText(d)}`:u?`${u.team?'敵':'友'} ${shipTag(u.name)} · ${dist} km${u.out==='電源喪失'?' · 電源喪失':u.out?' · 戦闘不能':shipLossTag(u)}${u.boarding?' · 移乗戦':u.tractor?.mode==='capture'&&u.tractor.lock?' · 接舷':''}`:`標的 ${dist} km${it.t.hits?' · '+Math.round(it.t.hits/TRIAL_GUN.hitsToKill*100)+'%':''}`;
-  vis.push({el,it,x,y,lab,lock,pri:lock||(u&&u.id===follow&&B?.followSq==null)?-1:it.sq?d*2+1:d});}
+  vis.push({el,it,x,y,lab,lock,ring,mid,pri:lock||(u&&u.id===follow&&B?.followSq==null)?-1:it.sq?d*2+1:d});}
  vis.sort((a,b)=>a.pri-b.pri);const placed=[],hit=r=>placed.some(p=>r[0]<p[2]&&r[2]>p[0]&&r[1]<p[3]&&r[3]>p[1]);let nLab=0;
- for(const v of vis){const {el,it,x,y,lab,lock}=v,u=it.u;el.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
-  let side='';if(!lock){const w=Math.max(textWidthEst(lab,fs)+4,u?(small?48:64):0),top=y-7,bot=y+(u?12:7);const R=[x+15,top,x+15+w,bot],L=[x-15-w,top,x-15,bot];if(nLab>=maxLab)side=' nl';else if(!hit(R)&&(!tagX||R[2]<tagX||x>tagX)){placed.push(R);nLab++;}else if(x-15-w>0&&!hit(L)){placed.push(L);nLab++;side=' lf';}else side=' nl';}
+ for(const v of vis){const {el,it,x,y,lab,lock,ring,mid}=v,u=it.u;el.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+  if(eyeM&&u&&!u.team){const n=v=>Math.round(v*2)/2+'px'/* a layout is asked for only when it is seen */,box=!ring||ring.a>1.5*rect.width?'display:none'/* the eye is at the ship itself */:`left:${n(ring.x-x-ring.a)};top:${n(ring.y-y-ring.b)};width:${n(2*ring.a)};height:${n(2*ring.b)};transform:rotate(${ring.turn.toFixed(2)}rad)`;if(el._ring!==box){el._ring=box;el.querySelector('i').style.cssText=box;}}else if(el._ring){el._ring='';el.querySelector('i').style.cssText='';}/* taken by the enemy: its lozenge */
+  const gap=side=>ring?Math.min(rect.width*.22,ringReach(ring,ring.x-x,ring.y-y,side,-7,12))+5:15,gR=gap(1),gL=gap(-1);if(ring){const g=`${gR.toFixed(0)}px`,l=`${gL.toFixed(0)}px`;if(el._gap!==g+l){el._gap=g+l;el.style.setProperty('--mk-r',g);el.style.setProperty('--mk-l',l);}}
+  let side='';if(!lock){const w=Math.max(textWidthEst(lab,fs)+4,u?(small?48:64):0),top=y-7,bot=y+(u?12:7);const R=[x+gR,top,x+gR+w,bot],L=[x-gL-w,top,x-gL,bot],okR=!hit(R)&&(!tagX||R[2]<tagX||x>tagX),okL=L[0]>0&&!hit(L),near=ring?vis.filter(q=>q!==v&&q.ring&&Math.hypot(q.x-x,q.y-y)<150):[],left=near.length>0&&near.every(q=>x<q.x)/* the ship farthest left has its name on the left, the others on the right */,sides=(left?[[okL,L,' lf'],[okR,R,'']]:[[okR,R,''],[okL,L,' lf']]).filter(q=>q[0]),best=nLab>=maxLab||!mid?null:sides[0];if(best){placed.push(best[1]);nLab++;side=best[2];}else side=' nl';}
   placed.push([x-13,y-13,x+13,y+13]);
   const cls='th-tmark '+it.cls+(lock?' lock':'')+(u?.out?' out':'')+side+(trial.swInArc?.has(u||it.t)?' swin':'')+(!u&&it.t?.ionT>0?' ion':'')+(u&&picked?.has(u.id)?' sel':'');if(el.className!==cls)el.className=cls;
   const lb=el.querySelector('b');if(sourceText(lb) !== String(lab))lb.textContent=lab;
@@ -11986,14 +11990,14 @@ function trialYardHold(dt){
 // The shell in the trial's frame (about the planet's centre): {r, gates: [{at, a, b, rim, d, open}], k: how much of it is left, own: the flown ship is its station}, or null. In a battle of the menu it is the battle's (R.skyShieldWall);
 // the trial of a design that projects one puts it up where the design stands.
 function trialSky(){
- const t=trial.rts?trial.rts.w?.time:trial.t;/* a battle of the menu goes by its own clock */if(trial.skyAt===t&&trial.skyNow!==undefined)return trial.skyNow;trial.skyAt=t;return trial.skyNow=trialSkyFind();
+ const t=trial.rts?trial.rts.w?.time:trial.t;/* a battle of the menu goes by its own clock */const of=trial.rts?trial.battle:trial.P;/* another battle, or the station of a trial moved: found anew */if(trial.skyAt===t&&trial.skyOf===of&&trial.skyNow!==undefined)return trial.skyNow;trial.skyAt=t;trial.skyOf=of;return trial.skyNow=trialSkyFind();
 }
 function trialSkyFind(){
  const s=trialSys();if(s.noBody||trial.ground||trial.planetGone===s.key||trial.jump&&trial.jump.phase!=='spool')return null;
  if(trial.rts){const {w,sys}=trial.rts,B=trial.battle,S=w?.skyShields?.[sys];if(!S||!B)return null;const W=R.skyShieldWall(w,sys),k=W?1:C.clamp(1-(w.time-S.down.t)/2.5,0,1),y=R.skyShieldY(S);if(!(k>0))return null;
   const at=(x,z)=>tv.add(B.O,trialApply(B.E,[x,y,z]));return {own:S.sources.some(q=>q.id===trial.rts.uid),up:trialApply(B.E,[0,1,0])/* the battle's shield is level (R.skyShieldWall) */,r:tv.len(at(0,0)),o:at(0,0),a:trialApply(B.E,[1,0,0]),b:trialApply(B.E,[0,0,1]),k,gates:(W?.gates||[]).map((g,i)=>({at:at(g.x,g.z),a:trialApply(B.E,[Math.cos(g.yaw),0,Math.sin(g.yaw)]),b:trialApply(B.E,[-Math.sin(g.yaw),0,Math.cos(g.yaw)]),rim:g.rim,edges:g.edges,d:S.gates[i].d,open:g.open})),hits:(S.hits||[]).filter(h=>w.time-h.t<2.5).map(h=>({at:at(h.x,h.z),age:Math.max(0,w.time-h.t)}))};}
  const g=trial.p?.skyGate;if(!g?.cover||g.why?.includes('power')||!trial.p.cls?.station||trial.p.cls.ground||trial.battle&&!trial.sky&&!trial.battle.plan?.sandbox)return null;if(!trial.sky)trial.sky=C.planetShieldNew({side:0,sources:[{id:'me',kind:'station',name:trial.p.name}],gates:g.gate&&g.post&&C.gateFaces(g.gate)?[{unit:'me',d:g.gate.d,rim:[...g.gate.rim],edges:g.gate.edges,open:1,want:'open'}]:[]});
- const a=trialCol(trial.R,0),b=trialCol(trial.R,2),at=g.gate&&g.gate.dish==null?tv.add(trial.P,trialApply(trial.R,g.gate.at)):trial.P;return {r:tv.len(at),o:at,a,b,k:1,own:true,gates:trial.sky.gates.map(q=>({at,a,b,rim:q.rim,edges:q.edges,d:q.d,open:q.open})),hits:(trial.skyHits||[]).filter(h=>trial.t-h.t<2.5&&trial.t>=h.t).map(h=>({at:h.p,age:trial.t-h.t}))};
+ const a=trialCol(trial.R,0),b=trialCol(trial.R,2),at=g.gate?tv.add(trial.P,trialApply(trial.R,g.gate.at)):trial.P;return {r:tv.len(at),o:at,a,b,k:1,own:true,gates:trial.sky.gates.map(q=>({at,a,b,rim:q.rim,edges:q.edges,d:q.d,open:q.open})),hits:(trial.skyHits||[]).filter(h=>trial.t-h.t<2.5&&trial.t>=h.t).map(h=>({at:h.p,age:trial.t-h.t}))};
 }
 // Whether a point on the shell is in an open mouth, clear of its rim by r.
 function trialSkyMouth(Q,p,r=0){return C.planetShieldMouth({gates:Q.gates.map(g=>{const v=tv.sub(p,g.at);return {x:-tv.dot(v,g.a),z:-tv.dot(v,g.b),yaw:0,rim:g.rim,edges:g.edges,open:g.open};})},0,0,r);}
@@ -13478,6 +13482,23 @@ function deathBegin(u){
 }
 // Where a unit was struck of late, on the model as built: p, the link it is on (i, -1: the body), its size e (TT) and way d. Taken from the hits the battle is about to count (B.extra), which are not changed.
 const hitMarks=new WeakMap();
+// 2026-12-28 (user「実際の位置とシールドがズレてる」) An ellipsoid (centre in the view's frame, axes R, half-axes) as the eye m (Renderer.matrices) sees it on a picture w by h: the exact ellipse of its edge, {x, y: its
+// middle, a, b: half-axes, turn: rad, xx, xy, yy: its shape} in the picture's pixels (y down). null where it is no ellipse: the eye is in it or beside it. (A line of the picture touches the edge when the
+// plane through the eye does, n·An = (n·c)²: the dual conic A − ccᵀ.)
+function ellipsoidOutline(center,R,semi,m,w,h){
+ const V=m.V,P=m.P,turn=v=>[V[0]*v[0]+V[4]*v[1]+V[8]*v[2],V[1]*v[0]+V[5]*v[1]+V[9]*v[2],V[2]*v[0]+V[6]*v[1]+V[10]*v[2]];if(!(P[11]<0))return null;/* not a perspective */
+ const c=turn(center).map((v,i)=>v+V[12+i]),ax=[0,1,2].map(i=>tv.scale(turn(trialCol(R,i)),semi[i])),D=(i,j)=>ax[0][i]*ax[0][j]+ax[1][i]*ax[1][j]+ax[2][i]*ax[2][j]-c[i]*c[j],d=D(2,2);if(!(c[2]<0&&d<0))return null;
+ const fx=P[0]*w/2,fy=P[5]*h/2,u=D(0,2)/d,v=D(1,2)/d,xx=(u*u-D(0,0)/d)*fx*fx,yy=(v*v-D(1,1)/d)*fy*fy,xy=(D(0,1)/d-u*v)*fx*fy,k=Math.hypot((xx-yy)/2,xy),mid=(xx+yy)/2;if(!(mid-k>0))return null;
+ return {x:w/2-u*fx,y:h/2+v*fy,a:Math.sqrt(mid+k),b:Math.sqrt(mid-k),turn:Math.atan2(2*xy,xx-yy)/2,xx,xy,yy};
+}
+// The ring of a ship in the watched battle: the edge of its shield's shell (spaceShellFrame: where fire bursts), no smaller than can be seen. x, y from the picture's corner.
+const MARK_RING={a:11,b:7};
+function markRing(u,m,w,h){
+ const f=spaceShellFrame(u),q=f&&ellipsoidOutline(tv.sub(f.center,trial.P),f.R,f.semi,m,w,h);if(!q)return null;if(q.a>=MARK_RING.a&&q.b>=MARK_RING.b)return q;
+ const a=Math.max(q.a,MARK_RING.a),b=Math.max(q.b,MARK_RING.b),c=Math.cos(q.turn),s=Math.sin(q.turn);return {...q,a,b,xx:a*a*c*c+b*b*s*s,yy:a*a*s*s+b*b*c*c,xy:(a*a-b*b)*c*s};
+}
+// How far to the right (side 1) or left (−1) of (0, 0) the ring reaches at the heights y0 … y1; dx, dy: its middle from there.
+function ringReach(q,dx,dy,side,y0,y1){let far=0;for(let i=0;i<=6;i++){const y=y0+(y1-y0)*i/6-dy,k=1-y*y/q.yy;if(k>=0)far=Math.max(far,side*(dx+q.xy/q.yy*y)+Math.sqrt((q.xx-q.xy*q.xy/q.yy)*k));}return far;}
 function spaceMarks(){
  const B=trial.battle;if(!B?.extra?.size)return;for(const [id,x]of B.extra){if(!x.hits?.length)continue;const u=B.b.units.find(q=>q.id===id),g=u&&!u.dead&&(u.manual?trial.asset:flightAsset(u.key))?.geometry;if(!g?.links?.length||!g.center)continue;
   const l=hitMarks.get(u)||[],T=(u.manual?trial.rig:typeof spaceMountPose==='function'?spaceMountPose(u):null)?.T,own=Gfx.bodyBox(g),off=(p,b)=>b?Math.hypot(...[0,1,2].map(j=>Math.max(b[j]-p[j],0,p[j]-b[j+3]))):Infinity;
@@ -18971,7 +18992,7 @@ async function voyEnter3D(sys, uid) {
  return voySpectate(sys, uid);
 }
 // Stops the 3D view without going back to the maps (to fly a ship, or to leave the battle).
-function voyStop3D() { if (!trial.on) return; voy.quiet = true; try { trialStop(); } finally { voy.quiet = false; } }
+function voyStop3D() { if (!trial.on) return; voy.quiet = true; try { trialStop(); } finally { voy.quiet = false; deckTalk(); } }
 // The system the 戦術図 tab opens: the one on show, the one the 3D view
 // follows, a battle of ours, or the selected task group's.
 function voyTacTarget() {
@@ -19050,12 +19071,11 @@ function voy3DOrderLayer() {
  // a selected ship's reach: its guns' and its point defence's
  if (ts.kind === 'ship') for (const u of ts.units) { ring(u.pos, C.fleetReach(u.p), 'rgba(127,211,255,.35)', [5, 5]); ring(u.pos, R.RULES.pdRange, 'rgba(160,255,160,.28)'); }
  ctx.lineWidth = 1.5;
- if (!(typeof deckOn === 'function' && deckOn())/* 2026-12-28 the ship's own mark is the ring there */) for (const u of voySelUnits(ts)) { if (!R.alive(u) || u.sys !== trial.rts.sys) continue; const a = P(u.pos), b = P(add3(u.pos, [u.p.len * .5, 0, 0])), r = C.clamp(Math.hypot(b[0] - a[0], b[1] - a[1]) || 0, 12, 60); ctx.strokeStyle = 'rgba(200,240,255,.75)'; ctx.beginPath(); ctx.arc(a[0], a[1], r + 4, 0, Math.PI * 2); ctx.stroke(); }
+ if (!(typeof deckOn === 'function' && deckOn())/* 2026-12-28 the ship's own mark is the ring there */) { const B = trial.battle, r = view.canvas.getBoundingClientRect(), m = view.matrices();/* the ship the view rides with has no mark of its own: the edge of its shield (markRing), as the others' marks have it */ for (const u of voySelUnits(ts)) { if (!R.alive(u) || u.sys !== trial.rts.sys || u.id !== B.follow || B.followSq != null || trial.specCam === 'fleet') continue; const q = markRing(u, m, r.width, r.height); if (!q || q.a > 1.5 * r.width) continue; ctx.strokeStyle = 'rgba(200,240,255,.75)'; ctx.beginPath(); ctx.ellipse(r.left - hr.left + q.x, r.top - hr.top + q.y, q.a, q.b, q.turn, 0, Math.PI * 2); ctx.stroke(); } }
  if (ts.kind === 'ship') for (const u of ts.units) voyOrderLine(ctx, P, u.pos, R.effectiveOrder(u, w), byId, u.order.type !== 'attack' && u.order.type !== 'move');
  else if (ts.kind) for (const g of ts.kind === 'tg' ? [ts.g] : voyCtgGroups(ts.c)) { const guide = byId.get(g.flag) || g.units.map(id => byId.get(id)).find(Boolean); if (guide) voyOrderLine(ctx, P, guide.pos, R.groupOrder(w, g), byId, g.order.type === 'auto'); }
  if (typeof deckOn === 'function' && deckOn()) deckLines(ctx, P);
 }
-const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 // The map window: choosing one of the player's task groups moves the 3D view to it (its flagship, wherever it is: in a system or under way).
 function voyOpsWinLook(gid) { const w = voy.w, g = w?.groups.get(gid);if (!g || g.side !== 0 || !voy3D() || voy.loading) return;const u = [w.units.get(g.flag), ...g.units.map(id => w.units.get(id))].find(x => x && R.alive(x));if (!u || u.id === trial.battle?.follow) return;voySpectateSwitch(u);voySpectateHudUpdate(true); }
 // 2026-12-03 The 2D tactical map is the reserve (user 2026-12-03「非常用として残す」: where the 3D view runs, the ways into the 2D tactical map go away; it opens
@@ -19271,12 +19291,23 @@ function deckLayout(hud) {
  const q = c.getBoundingClientRect(), a = t.getBoundingClientRect(), b = m.getBoundingClientRect(), d = k.getBoundingClientRect();deck.edge = {l: 10, r: Math.max(0, q.right - a.left), t: Math.max(0, d.bottom - q.top), b: Math.max(0, q.bottom - b.top)};
  const g = $('#vtut');g?.classList.toggle('vt-deck', true);const on = !!g && !g.hidden && !g.classList.contains('vt-b');hud.classList.toggle('dk-g1', on && g.classList.contains('min'));hud.classList.toggle('dk-g2', on && !g.classList.contains('min'));
 }
+// 2026-12-28 The campaign's captions (#campBox) lay over the deck's line 「番号札か艦をタップして選びます」 (user's picture): folded to one line they stand above what lies under them at the lower edge; while they are open that line waits.
+function deckTalk() {
+ const box = $('#campBox'), hud = $('#trialHud');if (!box) return;const on = deckOn() && !box.hidden, min = box.classList.contains('min');hud?.classList.toggle('dk-talk', on && !min);let up = '';
+ if (on && min && hud && view?.canvas) {
+  const a = box.getBoundingClientRect(), low = view.canvas.getBoundingClientRect().bottom;let y = Infinity;
+  for (const s of ['.dk-sel', '.dk-cmd', '.dk-map']) { const e = hud.querySelector(s), r = e && !e.hidden && e.getBoundingClientRect(); if (r && r.width > 1 && r.height > 1 && r.left < a.right + 6 && r.right > a.left - 6) y = Math.min(y, r.top); }
+  const g = $('#vtut'), r = g && !g.hidden && g.classList.contains('vt-b') && g.getBoundingClientRect();if (r && r.width > 1 && r.left < a.right + 6 && r.right > a.left - 6) y = Math.min(y, r.top);/* the guide, when it stands down there */
+  if (y < Infinity) up = Math.round(low - y + 7) + 'px';
+ }
+ if (box.style.bottom !== up) box.style.bottom = up;
+}
 function deckRender() {
  const hud = $('#trialHud');if (!hud?.querySelector('[data-dk="tags"]') || !trial.battle?.spectate || !voy.w) return;deckSync();const on = deckOn();
  hud.classList.toggle('dk-win', !!voy.orders);hud.classList.toggle('dk-off', !on);
  for (const [k, sel] of [['speed', '.spec-speed'], ['cam', '.dk-cam']]) { hud.querySelector(sel)?.classList.toggle('open', deck.pop === k); hud.querySelector(`[data-deck="${k}"]`)?.setAttribute('aria-expanded', String(deck.pop === k)); }
- if (!on) return;
- deckPart(hud, 'tags', deckTagsHTML());deckPart(hud, 'sel', deckSelHTML());deckPart(hud, 'cmd', deckCmdHTML());deckPart(hud, 'pop', deckPopHTML());
+ if (!on) { deckTalk(); return; }
+ deckPart(hud, 'tags', deckTagsHTML());deckPart(hud, 'sel', deckSelHTML());deckPart(hud, 'cmd', deckCmdHTML());deckPart(hud, 'pop', deckPopHTML());deckTalk();
  const now = performance.now();if (now - deck.mapT > 240) { deck.mapT = now; deckLayout(hud); deckMapDraw(); }
 }
 // The small map: the battle's plane from above (as the tactical map has it), what the player's side knows, and the part of it in view.
@@ -20678,6 +20709,16 @@ function patrolShips(era) {
  // (a craft's model is kept under a name of its own: only what is seen of it is loaded, and the rest of the game asks for the whole craft by its key)
  return rows.map(r => fleetExampleData(r.key) ? r : {...r, key: 'civ:' + r.key});
 }
+// 2026-12-28 (user「軌道上ノ宇宙港はこんな感じで」; docs/orbital-port-2026-12-28.md) The warships that lie at a port's mooring devices, by the side the patrol flies for: a table to add rows to. The flown ship's own design and its escorts' come first where they are in it: their models are there already.
+const PATROL_BIG = {
+ empire: [{key: 'imperial2', w: 4}, {key: 'imperial', w: 3}, {key: 'victory', w: 3}, {key: 'vindicator', w: 1}, {key: 'gladiator', w: 1}],
+ republic: [{key: 'venator', w: 4}, {key: 'acclamator', w: 3}, {key: 'victory_republic', w: 2}, {key: 'imperator', w: 1}],
+ rebel: [{key: 'nebula', w: 3}, {key: 'republic_sd', w: 3}, {key: 'mon_mothma', w: 2}],
+ cis: [{key: 'munificent', w: 4}, {key: 'recusant', w: 3}, {key: 'providence', w: 2}]};
+function patrolBig(fb, n) {
+ const rows = (PATROL_BIG[fb] || PATROL_BIG.empire).filter(r => fleetExampleData(r.key)), have = rows.filter(r => r.key === trial.asset?.design?.reference || (trial.escortKeys || []).includes(r.key));
+ const first = have.slice(0, n);return [...first, ...patrolPick(rows.filter(r => !first.includes(r)), n - first.length)].slice(0, n);
+}
 // The designs that stand as a system's port, the first that there is (any design with docking clamps will do: Core portBerths).
 const PATROL_PORTS = ['orbital_spaceport'];
 // Those that stand on the ground (any design with landing pads will do). start: how the flight begins; ahead: m from there to the port; turn: rad its lanes run aside from the flight's way; about: m round it in which a place is looked for, step: between the places tried; deck: m from the highest ground under it up to its pads.
@@ -20703,12 +20744,12 @@ const patrolExp = mean => -Math.log(1 - Math.random()) * mean;
 function patrolFaction() { if (trial.msnPatrol) return trial.msnPatrol.faction; const d = trial.asset?.design || {};if (d.faction !== 'any' && d.faction !== 'civil' && Object.hasOwn(C.DESIGN_FACTIONS, d.faction || '')) return d.faction; const ref = YardFleetData?.designs?.[d.reference]; return (ref?.faction !== 'civil' && ref?.faction) || (d.paint === 'republic' ? 'republic' : d.paint === 'cis' ? 'cis' : 'empire'); }
 // v22 The system's region sets how busy it is and how often the enemy comes (Galaxy.REGIONS traffic and threat:
 // the Core Worlds crowded and safe, the Outer Rim and Hutt Space thin and dangerous, the Unknown Regions all but empty).
-function patrolRegion() { const r = Galaxy.REGIONS[SYSTEMS[trial.sysKey]?.region] || {}; const w = PATROL_CIV_LEVELS[patrolCivLevel()].want;return {want: w ? Math.max(2, Math.round(w * (r.traffic ?? 1))) : 0, encK: 1 / Math.max(.3, r.threat ?? 1)}; }
+function patrolRegion() { const r = Galaxy.REGIONS[SYSTEMS[trial.sysKey]?.region] || {}; const w = PATROL_CIV_LEVELS[patrolCivLevel()].want;return {want: w ? Math.max(2, Math.round(w * (r.traffic ?? 1))) : 0, big: Math.round(PATROL_CIV_LEVELS[patrolCivLevel()].big * Math.min(1.25, r.traffic ?? 1)), encK: 1 / Math.max(.3, r.threat ?? 1)}; }
 // n of the kinds, each as often as its weight, no kind twice.
 function patrolPick(rows, n) { const left = rows.slice(), out = [];while (left.length && out.length < n) { let x = Math.random() * left.reduce((s, r) => s + (r.w || 1), 0), i = 0;while (i < left.length - 1 && (x -= left[i].w || 1) > 0) i++;out.push(left.splice(i, 1)[0]); } return out; }
 function patrolReset() {
- trial.pat = {ground: patrolGroundOn()};/* (the port's place and key ask for it) */const ground = trial.pat.ground, fac = patrolFaction(), fb = R.factionBase(fac), lv = PATROL_CIV_LEVELS[patrolCivLevel()], ships = patrolPick(patrolShips(fb === 'republic' || fb === 'cis' ? 'old' : 'new'), lv.kinds), civ = ships.map(s => s.key), rg = patrolRegion();
- const portAt = patrolPortAt();trial.pat = {ground, fac, foe: (R.isCustomFaction(fac) ? voyRival(fac) : PATROL_ENEMY[fac]) || 'rebel', civKeys: civ, ships: new Map(ships.map(s => [s.key, s])), portKey: patrolPortKey(), port: null, portAt, portGo: 0, moored: 0, queue: [patrolPortKey(), ...civ].filter(k => k && !fleet.assets.has(k))/* the port first, when it could not be made ready with the start */, loading: null, civ: [], uid: 1, names: new Set(), civNames: new Set(), failed: new Set(), seeded: false, nextCiv: 0, seen: 0, enc: 0, won: 0, sunk: 0, civHits: 0, civLost: 0, me: null, group: null, want: rg.want, encK: rg.encK, encAt: trial.t + (PATROL.first + patrolExp(PATROL.mean)) * rg.encK, alert: 0, alertText: ''};
+ trial.pat = {ground: patrolGroundOn()};/* (the port's place and key ask for it) */const ground = trial.pat.ground, fac = patrolFaction(), fb = R.factionBase(fac), lv = PATROL_CIV_LEVELS[patrolCivLevel()], ships = patrolPick(patrolShips(fb === 'republic' || fb === 'cis' ? 'old' : 'new'), lv.kinds), civ = ships.map(s => s.key), rg = patrolRegion(), portKey = patrolPortKey(), big = !ground && patrolPortP()?.berths?.length ? patrolBig(fb, lv.bigKinds) : [];
+ const portAt = patrolPortAt();trial.pat = {ground, bigKeys: big.map(s => s.key), big, bigGo: 0, bigSeeded: new Set(), bigWant: rg.big, fac, foe: (R.isCustomFaction(fac) ? voyRival(fac) : PATROL_ENEMY[fac]) || 'rebel', civKeys: civ, ships: new Map(ships.map(s => [s.key, s])), portKey: patrolPortKey(), port: null, portAt, portGo: 0, moored: 0, queue: [portKey, ...civ, ...big.map(s => s.key)].filter(k => k && !fleet.assets.has(k))/* the port first, when it could not be made ready with the start */, loading: null, civ: [], uid: 1, names: new Set(), civNames: new Set(), failed: new Set(), seeded: false, nextCiv: 0, seen: 0, enc: 0, won: 0, sunk: 0, civHits: 0, civLost: 0, me: null, group: null, want: rg.want, encK: rg.encK, encAt: trial.t + (PATROL.first + patrolExp(PATROL.mean)) * rg.encK, alert: 0, alertText: ''};
 }
 // The ships' 3D models are prepared one at a time in the background (never while the guns are firing or
 // in a fight, when the engine is wanted for the line-of-fire checks).
@@ -20769,7 +20810,7 @@ function patrolCivStep(c, dt) {
  if (c.pc) patrolPortShip(c);
  const rel = tv.sub(c.pos, trial.P), d = tv.len(rel);
  if (c.kind === 'hulk') { c.t += dt;c.pos = tv.add(c.pos, c.vel, dt);c.vel = tv.scale(c.vel, Math.exp(-dt * .02));c.R = m3Mul(trialAxisMatrix(c.axis, c.rate * dt), c.R);if (d > PATROL.range || c.t > 420) c.gone = true;return; }
- if (c.warp) { c.warp.t += dt;const tt = c.warp.t - c.warp.at;if (tt < 0) return;if (!c.vis) { c.vis = true;trial.pat.seen++;sndAt('hyperspace_in', c.pos, {gain: .4, far: 60000}); } if (tt >= .9) c.warp = null; }
+ if (c.warp) { c.warp.t += dt;const tt = c.warp.t - c.warp.at;if (tt < 0) return;if (!c.vis) { c.vis = true;if (c.kind === 'civ') trial.pat.seen++;sndAt('hyperspace_in', c.pos, {gain: .4, far: 60000}); } if (tt >= .9) c.warp = null; }
  if (c.pc) return;
  if (c.jumpT != null) { c.jumpT += dt;c.pos = tv.add(c.pos, c.h, c.spd * dt);if (c.jumpT >= .8) c.gone = true;return; }
  c.t += dt;const p = c.p, up = tv.norm(c.pos);let want = c.dir, top = c.cruise;
@@ -20795,18 +20836,20 @@ function patrolTraffic(dt) {
 }
 // ---- the port ----
 // It stands ahead of where the flight begins and to starboard, its lanes running the flight's way, so that the ships bound for it pass at a distance. The traffic itself is Core's (portStep), in the port's own frame.
-const PATROL_PORT = {ahead: 9000, aside: 3300, below: 500, above: 4000/* over a planet's shield that the flown station keeps up (2026-12-27) */, turn: -.2/* rad */, planet: .35/* the share that come from or go to the planet */, every: [5, 14]/* s between arrivals */};
+const PATROL_PORT = {ahead: 9000, aside: 3300, below: 500, above: 4000/* over a planet's shield that the flown station keeps up (2026-12-27) */, turn: -.2/* rad */, planet: .35/* the share that come from or go to the planet */, every: [5, 14]/* s between arrivals */,
+ big: [20, 50]/* s between the arrivals of the big ships, */, bigFirst: 45/* those whose models are ready within so many s of the start lie at their berths from the first */,
+ wide: 2500/* m: a port that reaches farther from its middle than this stands farther off, by these shares of the rest: */, more: {ahead: .5, aside: .15, below: .2}, wideTurn: -.55/* and more across the way, so that its ring is seen */};
 // The share of the traffic that comes from or goes to the planet: none while the flown station keeps the planet's shield up (trialSky).
 const patrolDown = () => typeof trialSky === 'function' && trialSky() ? 0 : PATROL_PORT.planet;
 function patrolPortAt() {
  if (trial.pat?.ground) return patrolGroundAt();
- const L = trial.p?.len || 0, up = tv.norm(trial.P), f0 = trialCol(trial.R, 0);let f = tv.add(f0, up, -tv.dot(f0, up));f = tv.len(f) > .1 ? tv.norm(f) : trialCol(trialFrame([1, 0, 0], up), 0);const r = tv.norm(tv.cross(f, up)), k = PATROL_PORT.turn;
- const O = tv.add(tv.add(tv.add(trial.P, f, PATROL_PORT.ahead + L * 1.5), r, PATROL_PORT.aside + L * 1.2), up, !patrolDown() ? PATROL_PORT.above : -PATROL_PORT.below);return {O, R: trialFrame(tv.add(tv.scale(f, Math.cos(k)), r, Math.sin(k)), up)};
+ const L = trial.p?.len || 0, up = tv.norm(trial.P), f0 = trialCol(trial.R, 0);let f = tv.add(f0, up, -tv.dot(f0, up));f = tv.len(f) > .1 ? tv.norm(f) : trialCol(trialFrame([1, 0, 0], up), 0);const r = tv.norm(tv.cross(f, up)), q = patrolPortP(), W = Math.max(0, (q?.len || 0) / 2 - PATROL_PORT.wide), m = PATROL_PORT.more, k = W ? PATROL_PORT.wideTurn : PATROL_PORT.turn;
+ const O = tv.add(tv.add(tv.add(trial.P, f, PATROL_PORT.ahead + W * m.ahead + L * 1.5), r, PATROL_PORT.aside + W * m.aside + L * 1.2), up, !patrolDown() ? PATROL_PORT.above + W * m.below : -PATROL_PORT.below - W * m.below);return {O, R: trialFrame(tv.add(tv.scale(f, Math.cos(k)), r, Math.sin(k)), up)};
 }
 // ---- a port on the ground ----
 // Where it stands: ahead of the flight on the evenest ground near there that is dry and not built on (a world that is one city keeps a field free for it), its foundation down in the ground and its pads a little over the highest place under it. The world's map (trialChart) holds the
 // place as {u, v: its middle, a: the way its lanes run, h: the height of its pads over the radius, deck: that height in its own frame}; over: how high, in its own frame, what stands about its lanes reaches.
-const patrolPortP = () => { const k = trial.pat?.portKey || patrolGroundKey();return fleet.assets.get(k)?.p || YardFleetData?.designs?.[k]?.p || null; };
+const patrolPortP = () => { const k = trial.pat?.portKey || patrolPortKey() || patrolGroundKey();return fleet.assets.get(k)?.p || YardFleetData?.designs?.[k]?.p || null; };
 function patrolGroundAt() {
  const p = patrolPortP(), s = trialSys(), kind = s.planet.kind, q = trialCityAt(trial.P), m = trialChart(), f = trialCol(trial.R, 0), w = Math.atan2(tv.dot(f, m.b), tv.dot(f, m.a)), K = PATROL_GROUND, L = trial.p?.len || 0, G = p && C.hullShape(p), hx = G?.hx || 800, hz = G?.hz || 600, deck = Math.min(...C.portBerths(p).map(b => b.m.p[1])), r = Math.hypot(hx, hz) + 60;
  if (typeof Gfx.cityWorld === 'function') Gfx.cityWorld(kind);const at = [q[0] + Math.cos(w) * (K.ahead + L * 1.5), q[1] + Math.sin(w) * (K.ahead + L * 1.5)], a = w + K.turn, c = Math.cos(a), t = Math.sin(a), land = !!Gfx.LAND?.kinds[kind], put = (u, v, x, z) => [u + x * c - z * t, v + x * t + z * c];
@@ -20856,34 +20899,46 @@ function patrolPortOthers() {
  if (trial.battle?.b) for (const u of trial.battle.b.units) if (!u.manual && !u.dead && !u.absent && !C.craftUnit(u)) put(spaceWorld(u), spaceRotU(trial.battle.E, u), u.p);
  return out;
 }
-function patrolPortNew(pc) {
- const P = trial.pat, s = P.ships.get(pc.u.key) || {tag: shipShort(pc.p.name), role: '民間船'}, A = P.portAt, h = trialApply(A.R, pc.f);
- const c = {id: P.uid++, kind: 'civ', key: pc.u.key, p: pc.p, name: patrolCivName(P), tag: s.tag, role: s.role, route: 'port', pos: portOut(A, pc.pos), h, dir: h, spd: pc.v, cruise: Math.min(700, (pc.p.maxSpeed || 400) * .5), vel: tv.scale(h, pc.v), R: A.R.slice(), warp: null, life: Infinity, t: 0, hits: 0, kill: Math.round(C.clamp(pc.p.len / 15, 4, 20)), glow: .3, vis: true, pc};
- pc.c = c;P.civ.push(c);P.seen++;return c;
+function patrolPortNew(pc, war = false) {
+ const P = trial.pat, s = !war && P.ships.get(pc.u.key) || {tag: shipShort(pc.p.name), role: '民間船'}, A = P.portAt, h = trialApply(A.R, pc.f);
+ const c = {id: P.uid++, kind: war ? 'moor'/* a warship at the port: no civil ship, and shots only end on it */ : 'civ', key: pc.u.key, p: pc.p, name: war ? '' : patrolCivName(P), tag: s.tag, role: s.role, route: 'port', pos: portOut(A, pc.pos), h, dir: h, spd: pc.v, cruise: Math.min(700, (pc.p.maxSpeed || 400) * .5), vel: tv.scale(h, pc.v), R: A.R.slice(), warp: null, life: Infinity, t: 0, hits: 0, kill: Math.round(C.clamp(pc.p.len / 15, 4, 20)), glow: .3, vis: true, pc};
+ pc.c = c;P.civ.push(c);if (!war) P.seen++;return c;
 }
 // One more ship for the port, of the kinds whose models are ready.
 function patrolPortCall(opt) {
  const P = trial.pat, rows = P.civKeys.filter(k => fleet.assets.get(k)?.p).map(k => P.ships.get(k));if (!rows.length) return null;const others = opt?.moored ? [] : patrolPortOthers();
- for (const s of patrolPick(rows, rows.length)) { const pc = C.portArrive(P.port, {key: s.key, p: fleet.assets.get(s.key).p}, {...opt, clear: at => !others.some(o => tv.len(tv.sub(o.pos, at)) < o.h[0] + 1500)}); if (pc) return pc; }
+ for (const s of patrolPick(rows, rows.length)) { const pc = C.portArrive(P.port, {key: s.key, p: fleet.assets.get(s.key).p}, {...opt, clear: at => !others.some(o => tv.len(tv.sub(o.pos, at)) < o.h[0] + 1500)}) || patrolMoorCall(s.key, opt, others, true); if (pc) return pc; }
  return null;
+}
+// One more at the mooring devices: a warship, or a freighter that no clamp of the port takes.
+function patrolMoorCall(key, opt, others = opt?.moored ? [] : patrolPortOthers(), last = false) {
+ const X = trial.pat.port, u = {key, p: fleet.assets.get(key)?.p};if (!u.p || !X.p.berths?.length || last && (opt?.below || C.portTakes(X, u))) return null;
+ return C.portMoorArrive(X, u, {...opt, clear: at => !others.some(o => tv.len(tv.sub(o.pos, at)) < o.h[0] + 3000)});
+}
+function patrolBigStep(calm) {
+ const P = trial.pat, X = P.port;if (!X.p.berths?.length || !P.bigWant) return;const ready = P.bigKeys.filter(k => fleet.assets.get(k)?.p);if (!calm || trial.jump || !ready.length) return;
+ for (const k of ready) if (!P.bigSeeded.has(k)) { P.bigSeeded.add(k);if (X.t < PATROL_PORT.bigFirst) for (let i = 0, m = Math.ceil(P.bigWant * .85 / P.bigKeys.length); i < m; i++) { const pc = patrolMoorCall(k, {moored: true});if (pc) patrolPortNew(pc, true); } }
+ if (P.civ.filter(c => c.kind === 'moor' && c.pc).length >= P.bigWant || X.t < P.bigGo) return;P.bigGo = X.t + PATROL_PORT.big[0] + Math.random() * (PATROL_PORT.big[1] - PATROL_PORT.big[0]);
+ const rows = P.big.filter(s => ready.includes(s.key)), pc = patrolMoorCall(patrolPick(rows, 1)[0].key);if (pc) { const c = patrolPortNew(pc, true);c.warp = {t: 0, at: .1};c.vis = false; }
 }
 function patrolPortStep(dt) {
  const P = trial.pat, a = P.portKey && !P.failed.has(P.portKey) && fleet.assets.get(P.portKey);if (!a?.p || !P.want) return;
  if (!P.port) {
   if (!C.portBerths(a.p).length) { P.portKey = null;return; }P.port = C.portNew(a.p, Math.random, P.ground ? {over: P.portAt.over} : {});P.portGo = 0;
  }
- const X = P.port, calm = !trial.battle, n = X.ships.length;if (P.ground) X.held = new Set(trial.land?.site?.pad != null ? [trial.land.site.pad] : []);
+ const X = P.port, calm = !trial.battle, n = X.ships.length + (X.big || []).filter(q => q.c?.kind === 'civ').length;if (P.ground) X.held = new Set(trial.land?.site?.pad != null ? [trial.land.site.pad] : []);
  // The first ships whose models are ready lie at the berths already, and more come in.
  if (calm && !P.seeded && P.civKeys.some(k => fleet.assets.get(k)?.p)) { P.seeded = true;for (let i = 0; i < Math.ceil(P.want * .55); i++) { const pc = patrolPortCall({moored: true});if (pc) patrolPortNew(pc); } }
  if (calm && !trial.jump && P.seeded && n < P.want && X.t >= P.portGo) {
   P.portGo = X.t + PATROL_PORT.every[0] + Math.random() * (PATROL_PORT.every[1] - PATROL_PORT.every[0]);const below = Math.random() < patrolDown(), pc = patrolPortCall({below});
   if (pc) { const c = patrolPortNew(pc);if (!below && !P.ground/* out of the sky, not out of hyperspace */) { c.warp = {t: 0, at: .1};c.vis = false;P.seen--;/* counted when it is seen */ } }
  }
- for (const {c: pc, ev} of C.portStep(X, dt, {others: patrolPortOthers(), alert: !calm})) if (ev === 'left' && pc.c) {
+ patrolBigStep(calm);const env = {others: patrolPortOthers(), alert: !calm};
+ for (const {c: pc, ev} of [...C.portStep(X, dt, env), ...C.portMoorStep(X, dt, env)]) if (ev === 'left' && pc.c) {
   // Out in the open: on to the planet, or away by hyperspace.
-  const c = pc.c;patrolPortShip(c);delete c.pc;c.spd = pc.v;if (P.ground) { const up = tv.norm(c.pos);c.route = 'up';c.dir = tv.norm(tv.add(tv.scale(c.h, Math.cos(PATROL_GROUND.up)), up, Math.sin(PATROL_GROUND.up)));c.life = c.t + 45 + Math.random() * 40; } else if (calm && Math.random() < patrolDown()) { const up = tv.norm(c.pos), th = (18 + Math.random() * 14) * Math.PI / 180;c.route = 'in';c.dir = tv.norm(tv.add(tv.scale(c.h, Math.cos(th)), up, -Math.sin(th))); } else { c.dir = c.h;c.spool = 1.6 + Math.random(); }
+  const c = pc.c;patrolPortShip(c);delete c.pc;c.spd = pc.v;if (P.ground) { const up = tv.norm(c.pos);c.route = 'up';c.dir = tv.norm(tv.add(tv.scale(c.h, Math.cos(PATROL_GROUND.up)), up, Math.sin(PATROL_GROUND.up)));c.life = c.t + 45 + Math.random() * 40; } else if (calm && !pc.moor && Math.random() < patrolDown()) { const up = tv.norm(c.pos), th = (18 + Math.random() * 14) * Math.PI / 180;c.route = 'in';c.dir = tv.norm(tv.add(tv.scale(c.h, Math.cos(th)), up, -Math.sin(th))); } else { c.dir = c.h;c.spool = 1.6 + Math.random(); }
  }
- P.moored = X.ships.filter(c => c.st === 'berth').length;
+ P.moored = [...X.ships, ...X.big || []].filter(c => c.st === 'berth').length;
 }
 // Where the port's reckoning has it, in the world.
 function patrolPortShip(c) {
@@ -20902,17 +20957,25 @@ function patrolBearing(E, O, R0, group, a0) {
 }
 // The port is solid, as the shipyard ring is: hulls are kept out of it, rounds and the aim end at it, and nothing of it can be shot away.
 const trialPortOf = () => trial.pat?.port && !(trial.jump && trial.jump.phase !== 'spool') ? trial.pat : null;
-function trialPortStruck(a, b) { const P = trialPortOf();if (!P) return null;const q = C.portStruck(P.port.p, portIn(P.portAt, a), portIn(P.portAt, b));return q && {t: q.t, n: trialApply(P.portAt.R, q.n)}; }
+// The warships at its mooring devices are as solid as it is.
+const patrolSolids = P => { if (!P.civ.some(c => c.kind === 'moor')) return [{p: P.port.p, O: P.portAt.O, R: P.portAt.R, r: P.port.s.R}];if (P.solids?.t !== trial.t || P.solids.civ !== P.civ) P.solids = {t: trial.t, civ: P.civ, list: [{p: P.port.p, O: P.portAt.O, R: P.portAt.R, r: P.port.s.R}, ...P.civ.filter(c => c.kind === 'moor' && c.vis && c.pc && !c.warp).map(c => ({p: c.p, O: c.pos, R: c.R, r: Math.hypot(...c.pc.h), ship: true}))]};return P.solids.list; };
+function trialPortStruck(a, b) {
+ const P = trialPortOf();if (!P) return null;const d = tv.sub(b, a), l2 = tv.dot(d, d);let best = null;
+ for (const S of patrolSolids(P)) { const v = tv.sub(S.O, a), t = l2 > 0 ? C.clamp(tv.dot(v, d) / l2, 0, 1) : 0;if (S.ship && tv.len(tv.sub(v, tv.scale(d, t))) > S.r) continue;const q = C.portStruck(S.p, portIn(S, a), portIn(S, b));if (q && (!best || q.t < best.t)) best = {t: q.t, n: trialApply(S.R, q.n), ...(S.ship ? {ship: true} : {})}; }
+ return best;
+}
 function trialPortPush(pos, R, h) {
- const P = trialPortOf();if (!P || tv.len(tv.sub(pos, P.portAt.O)) > P.port.s.R + Math.hypot(...h)) return null;const f = trialCol(R, 0), r = Math.min(h[0], Math.max(h[1], Math.min(h[1] * 2, h[2] * .7))), n = C.clamp(Math.ceil(h[0] / Math.max(.1, r)), 1, 9), out = [0, 0, 0];let any = false;
- for (let i = 0; i < n; i++) { const p = C.portPush(P.port.p, portIn(P.portAt, tv.add(tv.add(pos, f, n === 1 ? 0 : (i / (n - 1) * 2 - 1) * (h[0] - r)), out)), r);if (p) { any = true;const w = trialApply(P.portAt.R, p);for (let k = 0; k < 3; k++) out[k] += w[k]; } }return any ? out : null;
+ const P = trialPortOf();if (!P) return null;const f = trialCol(R, 0), r = Math.min(h[0], Math.max(h[1], Math.min(h[1] * 2, h[2] * .7))), n = C.clamp(Math.ceil(h[0] / Math.max(.1, r)), 1, 9), out = [0, 0, 0], H = Math.hypot(...h);let any = false;
+ for (const S of patrolSolids(P)) { if (tv.len(tv.sub(pos, S.O)) > S.r + H) continue;
+  for (let i = 0; i < n; i++) { const p = C.portPush(S.p, portIn(S, tv.add(tv.add(pos, f, n === 1 ? 0 : (i / (n - 1) * 2 - 1) * (h[0] - r)), out)), r);if (p) { any = true;const w = trialApply(S.R, p);for (let k = 0; k < 3; k++) out[k] += w[k];if (S.ship) out.ship = true; } } }
+ return any ? out : null;
 }
 function trialPortHold(dt) {
  const P = trialPortOf();if (!P) { trial.portWas = null;return; }const b = trial.asset?.geometry?.bounds, box = b ? [0, 1, 2].map(i => (b[i + 3] - b[i]) / 2) : trialCityBox(trial.p), was = trial.portWas, step = was ? tv.len(tv.sub(trial.P, was)) : 0, v = tv.len(trial.V);
  // One that goes farther in a step than it is thick ends on what it would have gone through.
- if (was && step > box[1] && step < v * dt * 2 + box[0]) { const q = trialPortStruck(was, trial.P);if (q && q.t > 0) { trial.P = tv.add(tv.add(was, tv.sub(trial.P, was), q.t), q.n, box[1]);trial.V = trialYardFree(trial.V, q.n);trial.warn = '宇宙港に接触'; } }
+ if (was && step > box[1] && step < v * dt * 2 + box[0]) { const q = trialPortStruck(was, trial.P);if (q && q.t > 0) { trial.P = tv.add(tv.add(was, tv.sub(trial.P, was), q.t), q.n, box[1]);trial.V = trialYardFree(trial.V, q.n);trial.warn = q.ship ? '港の艦に接触' : '宇宙港に接触'; } }
  const by = trialPortPush(trial.P, trial.R, box);
- if (by) { trial.P = tv.add(trial.P, by);trial.V = trialYardFree(trial.V, by);trial.warn = '宇宙港に接触';if (v - tv.len(trial.V) > 25) trial.hitFlash = Math.min(1, (trial.hitFlash || 0) + .4); }
+ if (by) { trial.P = tv.add(trial.P, by);trial.V = trialYardFree(trial.V, by);trial.warn = by.ship ? '港の艦に接触' : '宇宙港に接触';if (v - tv.len(trial.V) > 25) trial.hitFlash = Math.min(1, (trial.hitFlash || 0) + .4); }
  else if (v > 30 && !trial.warn && tv.len(tv.sub(trial.P, P.portAt.O)) < v * 8 + 3000 && trialPortStruck(trial.P, tv.add(trial.P, trial.V, 8))) trial.warn = '前方に宇宙港';
  trial.portWas = trial.P;
 }
@@ -20955,6 +21018,7 @@ function patrolMarks(items) {
  for (const c of trial.pat.civ) {
   if (c.gone || !c.vis || c.pc?.st === 'berth' && tv.len(tv.sub(c.pos, trial.P)) > 2500/* the port's own mark says how many lie there */) continue;
   if (c.kind === 'civ') items.push({id: 'p' + c.id, pos: c.pos, cls: 'civ' + (c.hits ? ' hit' : ''), lab: d => `民間 ${c.tag}「${c.name}」 · ${d} km${c.hits ? ' · 被弾' : ''}`});
+  else if (c.kind === 'moor') items.push({id: 'p' + c.id, pos: c.pos, cls: 'civ', lab: d => `${c.tag} · ${d} km`});
   else items.push({id: 'p' + c.id, pos: c.pos, cls: 'hulk', lab: d => `${c.ally ? '友' : '敵'} ${c.name} · ${d} km · 戦闘不能`});
  }
 }
@@ -21059,7 +21123,7 @@ function patrolBattleClose(B) {
 }
 // In a new system: fresh traffic; out of a fight by hyperspace, the escorts that jumped with the flagship rejoin.
 function patrolArrive() {
- const P = trial.pat, B = trial.battle, rg = patrolRegion();P.civ = [];P.seeded = false;P.nextCiv = trial.t + 2;P.port = null;P.portGo = 0;P.moored = 0;P.ground = false;/* it comes out of hyperspace in orbit */P.portKey = patrolPortKey();P.portAt = patrolPortAt();P.failed.delete(P.portKey);if (P.portKey && !fleet.assets.has(P.portKey) && !P.queue.includes(P.portKey)) P.queue.unshift(P.portKey);
+ const P = trial.pat, B = trial.battle, rg = patrolRegion();P.civ = [];P.seeded = false;P.nextCiv = trial.t + 2;P.port = null;P.portGo = 0;P.moored = 0;P.bigGo = 0;P.bigSeeded = new Set();P.bigWant = rg.big;P.ground = false;/* it comes out of hyperspace in orbit */P.portKey = patrolPortKey();P.portAt = patrolPortAt();for (const k of P.bigKeys) if (!fleet.assets.has(k) && !P.failed.has(k) && !P.queue.includes(k)) P.queue.push(k);P.failed.delete(P.portKey);if (P.portKey && !fleet.assets.has(P.portKey) && !P.queue.includes(P.portKey)) P.queue.unshift(P.portKey);
  // The new system's traffic and danger; an enemy not yet due comes as soon (or as late) as the new region has it.
  if (P.encAt != null && P.encK) P.encAt = trial.t + Math.max(20, P.encAt - trial.t) * rg.encK / P.encK;P.want = rg.want;P.encK = rg.encK;
  if (B?.patrol) {
@@ -21840,8 +21904,8 @@ function campSay(lines, at, skip = 'とばす') {
 }
 function campTalkShow() {
  const q = camp.talk, el = campBox();if (!q) { el.hidden = true; return; }const [who, text] = q.lines[q.i];el.hidden = false;if (q.told !== q.i) { q.told = q.i; try { q.at?.(q.i); } catch (e) { console.error(e); } }
- el.classList.toggle('min', !!q.min);if (q.min) { el.innerHTML = `<button type="button" class="tut-pill" data-camp-act="talk"><i aria-hidden="true">…</i><span>${q.i + 1}/${q.lines.length}</span><b>${esc(who)}</b></button><button type="button" class="tut-pill tut-act" data-camp-act="next">次へ</button>`; return; }
- el.innerHTML = `<p class="camp-who">${esc(who)}</p><p class="camp-line">${T(text)}</p><div class="camp-foot"><span>${q.i + 1}/${q.lines.length}</span><button type="button" class="btn sm ghost" data-camp-act="menu">メニュー</button>${q.i < q.lines.length - 1 ? `<button type="button" class="btn sm ghost" data-camp-act="skip">${q.skip}</button>` : ''}<button type="button" class="btn sm primary" data-camp-act="next">次へ</button></div>`;
+ el.classList.toggle('min', !!q.min);if (q.min) { el.innerHTML = `<button type="button" class="tut-pill" data-camp-act="talk"><i aria-hidden="true">…</i><span>${q.i + 1}/${q.lines.length}</span><b>${esc(who)}</b></button><button type="button" class="tut-pill tut-act" data-camp-act="next">次へ</button>`; deckTalk(); return; }
+ el.innerHTML = `<p class="camp-who">${esc(who)}</p><p class="camp-line">${T(text)}</p><div class="camp-foot"><span>${q.i + 1}/${q.lines.length}</span><button type="button" class="btn sm ghost" data-camp-act="menu">メニュー</button>${q.i < q.lines.length - 1 ? `<button type="button" class="btn sm ghost" data-camp-act="skip">${q.skip}</button>` : ''}<button type="button" class="btn sm primary" data-camp-act="next">次へ</button></div>`;deckTalk();
 }
 function campTalkNext(all) { const q = camp.talk;if (!q) return;if (all || q.i >= q.lines.length - 1) { campHush(); q.done(!!all); return; }q.i++;q.min = camp.folded = false;/* the next line is shown whole; folded to the last, the guide after it begins folded */campTalkShow(); }
 
@@ -22100,7 +22164,7 @@ document.addEventListener('click', e => {
  else if (a === 'again') { const {slot, st, stage} = camp; campLeave(false); campOpen(slot, st, stage); }
 });
 // After the result, over the field: the way back to it.
-function campBar() { const el = campBox();el.hidden = false;el.classList.remove('min');el.innerHTML = `<div class="camp-foot"><span>${camp.stage === 'mock' ? '演習は終わりました' : '任務は終わりました'}</span>`+'<button type="button" class="btn sm primary" data-camp-act="menu">メニュー</button></div>'; }
+function campBar() { const el = campBox();el.hidden = false;el.classList.remove('min');el.innerHTML = `<div class="camp-foot"><span>${camp.stage === 'mock' ? '演習は終わりました' : '任務は終わりました'}</span>`+'<button type="button" class="btn sm primary" data-camp-act="menu">メニュー</button></div>';deckTalk(); }
 // ---- the lines ----
 const CAMP_LINES = {
  arrive: [
