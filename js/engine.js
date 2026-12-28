@@ -421,7 +421,8 @@ function meshPartsRanged(s, opt) {
   const m = G.meshParts(s, opt);
   return m;
 }
-function geometryPass(job, flags) {
+// In steps (2026-12-28): between two groups of meshes an edit that waits is let in and drops the rest (handleUpdate).
+function* geometryPass(job, flags) {
   const transfer = [], geos = {}, out = {type: 'geometry', gen: job.gen, geos, transfer};
   const t0 = now();
   if (flags.hull) {
@@ -430,18 +431,21 @@ function geometryPass(job, flags) {
     const key = (ship._cache && ship._cache.key) + JSON.stringify([ship.hullSkin || null, ship.paint || null, ship.detail ?? 1,hullSurfaces,ship.surfaces?.partitions||null]);
     if (key !== hullKey) { geos.hull = geoOut(G.meshHull(ship), transfer); geos.refHull = geoOut(G.meshReferenceHull(ship), transfer); hullKey = key; }
     out.dims = [ship.hull.L, ship.hull.W, ship.hull.H];
+    yield;
   }
   if (flags.parts) {
     const m = meshPartsRanged(ship, {coded: !!view.coded, info: lastInfo});
     for (const k of Object.keys(m.g)) geos[k] = geoOut(m.g[k], transfer);
     out.glow = m.glow; out.ranges = m.ranges || null;
+    yield;
     out.bounds = G.shipBounds(ship); out.grid = linesOut(G.gridLines(ship, out.bounds), transfer);
     lastOverlap = overlapSig(lastInfo);
+    yield;
   }
-  if (flags.hatches) { const h = C.withDesignHeld(ship, () => G.meshHatches(ship)); geos.hatchOpen = geoOut(h.open, transfer); geos.hatchRay = geoOut(h.ray, transfer); geos.refHatches = geoOut(G.meshReferenceHatches(ship), transfer); }
+  if (flags.hatches) { const h = C.withDesignHeld(ship, () => G.meshHatches(ship)); geos.hatchOpen = geoOut(h.open, transfer); geos.hatchRay = geoOut(h.ray, transfer); geos.refHatches = geoOut(G.meshReferenceHatches(ship), transfer); yield; }
   // 2026-11-22 Painted shapes and emblems lie on the hull and structures: rebuilt with them or on their own edit.
   if (flags.decals || flags.hull || flags.parts) geos.decals = geoOut(G.meshDecals(ship), transfer);
-  if (flags.fits) { const fr = {}; geos.fits = geoOut(G.meshFits(ship, null, fr), transfer); geos.refFits = geoOut(G.meshReferenceFits(ship, fr), transfer); out.fitRanges = fr; }
+  if (flags.fits) { const fr = {}; geos.fits = geoOut(G.meshFits(ship, null, fr), transfer); geos.refFits = geoOut(G.meshReferenceFits(ship, fr), transfer); out.fitRanges = fr; yield; }
   if (flags.hull || flags.parts || flags.fits) out.districts = G.districtsOf(ship); if (out.districts) out.districts.report = C.districtReport(ship)/* the edit screen's list */;/* 2026-12-27 the districts of a great hull, null without any */
   out.meshMs = now() - t0;
   return out;
@@ -522,9 +526,18 @@ function phaseYield() { return new Promise(resolve => setTimeout(resolve, 0)); }
 // 2026-12-28 (user「前の計算を終えてから次にではなく直接今の状態を計算するようにして」): long work in steps (Core.steppedWork). Every STEP_MS the messages that wait are let in, and an edit among them drops the
 // rest: null. What was kept with the design along the way (zones, solids, sections) serves the next pass. done: the answer of work that has none.
 const STEP_MS = 25, EDIT_WAITS = () => queue.some(j => j.type === 'update');
+// A placement that is being tried waits for its own check alone, not for the figures of the design before it: it works on a copy of its own (placementCandidate).
+async function placementsFirst() {
+  for (let i; (i = queue.findIndex(isPlacementJob)) >= 0;) await runJob(queue.splice(i, 1)[0], job => job.type === 'placement' ? handlePlacement(job) : handleTrenchArmament(job));
+}
+async function runJob(job, run) {
+  try { await run(job); } catch (e) {
+    post({type: 'error', job: job.type, id: job.id, gen: job.gen, message: String(e && e.message || e), stack: String(e && e.stack || ''), ...(e?.code ? {code: e.code} : {})});
+  }
+}
 async function inSteps(steps, stop, done) {
   const work = C.steppedWork(steps); let began = now(), step;
-  while (!(step = work.next()).done) if (now() - began > STEP_MS) { await phaseYield(); if (stop()) { work.stop(); return null; } began = now(); }
+  while (!(step = work.next()).done) if (now() - began > STEP_MS) { await phaseYield(); if (!stop()) await placementsFirst(); if (stop()) { work.stop(); return null; } began = now(); }
   return step.value ?? done;
 }
 function abandonedAt(job, phase) { abandoned.push({gen: job.gen, phase}); if (abandoned.length > 32) abandoned.shift(); }
@@ -626,7 +639,9 @@ async function handleUpdate(job) {
   const any = Object.values(d.flags).some(Boolean);
   const deferSurfaces = job.view?.deferSurfaces === true;
   if (any || d.touched || job.reset) {
-    const out = geometryPass(job, d.flags);
+    const keys = [hullKey, lastOverlap], out = await inSteps(geometryPass(job, d.flags), EDIT_WAITS);
+    if (out) await phaseYield();
+    if (!out || EDIT_WAITS()) { [hullKey, lastOverlap] = keys;/* its meshes were not sent */ supersede(job, 'geometry'); return; }
     finishGeometry(job, out, {deferSurfaces});
     out.syncMs = d.syncMs; out.totalMs = now() - t0;
     const transfer = out.transfer; delete out.transfer;
@@ -640,6 +655,7 @@ async function handleUpdate(job) {
     if (queue.some(j => j.type === 'update')) return;
     const started = now(), out = {type: 'surfaceGeometry', gen: job.gen};
     if (!await inSteps(C.surfacePatchesWork(ship), EDIT_WAITS)) { abandonedAt(job, 'surfaces'); return; }
+    await phaseYield(); if (EDIT_WAITS()) { abandonedAt(job, 'surfaces'); return; }
     finishGeometry(job, out);
     out.surfaceMs = now() - started; out.totalMs = now() - t0;
     postEdit(out);
@@ -1266,8 +1282,7 @@ async function pump() {
   if (running) return; running = true;
   try {
     while (queue.length) {
-      const job = queue.shift();
-      try {
+      await runJob(queue.shift(), async job => {
         if (job.type === 'update') await handleUpdate(job);
         else if (job.type === 'build') await handleBuild(job);
         else if (job.type === 'fleet') await handleFleet(job);
@@ -1279,9 +1294,7 @@ async function pump() {
         else if (job.type === 'op') handleOp(job);
         else if (job.type === 'hullPlates') { if (ship && stateGen != null && view.plates) await platesPass(); }
         else if (job.type === 'ping') post({type: 'pong', id: job.id});
-      } catch (e) {
-        post({type: 'error', job: job.type, id: job.id, gen: job.gen, message: String(e && e.message || e), stack: String(e && e.stack || ''), ...(e?.code ? {code: e.code} : {})});
-      }
+      });
     }
   } finally { running = false; }
 }
