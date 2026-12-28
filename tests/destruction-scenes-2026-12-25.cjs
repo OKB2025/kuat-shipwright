@@ -227,3 +227,30 @@ test('a gun on the head of a walker goes with the head as it falls, and with the
   const s=t.dying[0];s.turrets=flight.x.gun;delete s.guns;let most=0,turned=0;for(let i=0;i<60*8&&t.dying.length;i++){frame(1/60);if(!t.dying.length)break;const d=plain(call('deathDraw'))[0],X=G.linkTransform(d.links[q.link]);most=Math.max(most,C.len(C.sub(X.point(q.pivot),d.turrets[0].pivot)));near(d.turrets[0].rot,X.rot,1e-6,'turned as the head is');turned=Math.max(turned,Math.abs(X.rot[1]));}
   assert.ok(turned>.03,'the head moves: '+turned);assert.ok(most<1e-6,`${most} m off its place`);const k=t.wrecks.find(k=>k.turrets?.some(z=>z.mesh===q.mesh));assert.ok(k&&(!k.only||k.only.includes(q.link)));assert.ok(C.len(C.sub(G.linkTransform(k.links[q.link]).point(q.pivot),k.turrets[0].pivot))<1e-6);flight.stop();}
 });
+
+// 2026-12-28 (user「撃破された時のパーツの分離方法について、重装甲の一面はなるべくまとまってるといいかも 軽装甲のところから分裂していく」).
+const slabShip=(thick=3,thin=.3)=>{const s=C.newShip({L:900,W:320,H:140,prof:'wedge'},'艦','cruiser'),all=t=>Object.fromEntries(['fore','aft','top','bottom','stbd','port'].map(k=>[k,t]));s.hull.assembly=true;s.fits=[];s.hatches=[];
+ s.parts=[{id:1,k:'struct',form:'box',c:[450,70,0],s:[900,300,120],faceArmor:{...all(thin),top:thick,bottom:thick}},{id:2,k:'struct',form:'box',c:[200,170,0],s:[200,160,80],faceArmor:all(thin)},{id:3,k:'struct',form:'box',c:[-40,70,0],s:[80,120,60],faceArmor:all(thin)}];return s;};
+test('a face of heavy armour stays one piece and the tears go through what is thin; a ship plated alike all over is torn as it always was; every triangle still belongs to one piece',()=>{
+ const g=G.fleetGeometry(slabShip(),{trial:true}),row=g.parts.find(q=>q.id===1);assert.ok(row.plate.m[2]>9*row.plate.m[4]&&row.plate.m[2]===row.plate.m[3],'its plating as designed: '+row.plate.m);
+ const w=plain(G.wreckParts(g)),B=G.breakUp(g,w),K=w.seeds.length;assert.equal(w.slabs,2,'the top and the bottom');assert.ok(w.more.length>0&&w.more.every(q=>q.to>=0&&q.to<K));assert.ok(K+w.more.length<=16,'no more seeds than the shader has room for');
+ // Whole faces: all over the top the one piece, all over the bottom the other.
+ const over=y=>{const by={};for(let x=60;x<=840;x+=30)for(let z=-130;z<=130;z+=20){if(y>100&&x>80&&x<320&&Math.abs(z)<100)continue;/* under the tower */const i=B.cellOf([x,y,z]).i;by[i]=(by[i]||0)+1;}const n=Object.values(by).reduce((a,b)=>a+b,0),[i,most]=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];return {i:+i,share:most/n};},top=over(129),low=over(11);
+ assert.ok(top.share>.95&&low.share>.95,`${top.share} ${low.share}`);assert.ok(top.i<2&&low.i<2&&top.i!==low.i);assert.ok(w.hold[top.i]>.7&&w.hold[low.i]>.7&&w.hold.slice(2).every(v=>v<.5),'heavy and light: '+w.hold);
+ // What the shader is given of a piece: all its own seeds first (-1), then those of the others, and nothing after the first empty place.
+ B.seedsOf.slice(0,K).forEach((q,i)=>{const rows=Array.from({length:16},(_,k)=>Array.from(q.others.slice(k*4,k*4+4))),n=1+w.more.filter(m=>m.to===i).length,own=n>1?n:0,used=own+K+w.more.length-n;rows.forEach((r,k)=>assert.ok(k<own?r[3]===-1:k<used?r[3]>0:r.every(v=>v===0),`${i} ${k} ${r}`));});
+ // Each triangle: in one piece whole, or in every piece that has a part of it.
+ let torn=0;for(const [name,l] of Object.entries(B.lists)){const geo=g.meshes[name].geo,by=new Map(),key=(a,b,c)=>a+','+b+','+c;l.runs.forEach((r,p)=>{for(const [s,n,cut] of [[r[0],r[1],false],[r[2],r[3],true]])for(let i=s;i<s+n;i+=3){const k=key(l.idx[i],l.idx[i+1],l.idx[i+2]);(by.get(k)||by.set(k,[]).get(k)).push({p,cut});}});
+  for(let t=0;t<geo.ni/3;t++){const I=[0,1,2].map(j=>geo.idx[t*3+j]),rows=by.get(key(...I));assert.ok(rows?.length,`${name} ${t} is in no piece`);if(rows.some(r=>!r.cut)){assert.equal(new Set(rows.map(r=>r.p)).size,1);continue;}assert.equal(new Set(rows.map(r=>r.p)).size,rows.length,'once in each');
+   for(const [u,v] of [[.33,.33],[.02,.02],[.96,.02],[.02,.96],[.5,.48],[.1,.6]]){const P=[0,1,2].map(i=>geo.pos[I[0]*3+i]*(1-u-v)+geo.pos[I[1]*3+i]*u+geo.pos[I[2]*3+i]*v),at=B.cellOf(P).i;assert.ok(rows.some(r=>r.p===at),`${name} ${t}: ${at} of ${rows.map(r=>r.p)}`);assert.equal(Array.from({length:K},(_,i)=>B.has(i,...P)).filter(Boolean).length,1);torn++;}}}
+ assert.ok(torn>0);assert.deepEqual(plain(G.wreckParts(G.fleetGeometry(slabShip(),{trial:true}))),w,'the same every time');
+ // Alike all over, or with nothing known of its plating: as before.
+ const even=G.fleetGeometry(slabShip(1,1),{trial:true}),a=plain(G.wreckParts(even));assert.deepEqual([a.slabs,a.more,a.hold],[undefined,undefined,undefined]);for(const q of even.parts)delete q.plate;assert.deepEqual(plain(G.wreckParts(even)),a);
+});
+
+test('what is thinly plated leaves a burning ship first; the slabs of its heavy armour go last, and more slowly than what is light',async()=>{
+ const w=made(),{t,u}=await stage(w.s,{len:900,space:9e5}),geometry=G.fleetGeometry(slabShip(),{trial:true});flight.x.asset.geometry=geometry;flight.run('view.fleetCache.set("other",asset.geometry);wreckPlan(asset.geometry);');const {slabs,hold}=geometry.wreck,all=plain(geometry._break.pieces.map((q,i)=>q?i:-1).filter(i=>i>=0));
+ u.dead=true;u.fate='hull';u.secLost=[4];frame(1/60);const s=t.dying[0],order=[],speed={};for(let i=0;i<900&&t.dying.length;i++){for(const q of t.wrecks)if(!order.includes(q.piece.i))order.push(q.piece.i);frame(1/60);}
+ assert.ok(order.length>=2&&order.every(i=>i>=slabs),'before the end only what is light: '+order);const early=order.slice(0,2).map(i=>hold[i]);assert.ok(Math.max(...early)<Math.min(...hold.slice(0,slabs)));assert.ok(s.done);
+ assert.deepEqual(plain(t.wrecks.map(q=>q.piece.i).sort((a,b)=>a-b)),all,'every piece once');for(const q of t.wrecks)speed[q.piece.i]=C.len(C.sub(q.vel,s.vel));const mean=l=>l.reduce((a,i)=>a+speed[i],0)/l.length;assert.ok(mean(all.filter(i=>i<slabs))<.7*mean(all.filter(i=>i>=slabs)),JSON.stringify(speed));flight.stop();
+});

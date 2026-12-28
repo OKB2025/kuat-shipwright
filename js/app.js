@@ -13211,8 +13211,8 @@ function wreckLimb(d,q,o,list){
 // One piece of a broken unit leaves it: s {key,g,p,pos,R,vel,foils,turrets,seed,L}; o {from: what it is thrown away from (world), speed, spin (the lighter the piece, the more), up, lift, life, …wreckPiece's own}.
 // 2026-12-28 Heavy armour weighs on it (Gfx.wreckParts: hold, 0…1): a slab of it goes slowly and hardly turns.
 function wreckOff(s,B,i,o,list){
- const q=B.pieces[i],c=s.g.center,at=tv.add(s.pos,trialApply(s.R,tv.sub(q.mid,c))),hold=s.g.wreck?.hold,heft=k=>(B.pieces[k]?.area||0)*(1+WRECK.plate*(hold?.[k]||0)),mean=B.mean||(B.mean=B.pieces.reduce((n,_,k)=>n+heft(k),0)/Math.max(1,B.pieces.filter(Boolean).length)),light=C.clamp(Math.cbrt(mean/Math.max(1e-9,heft(i))),hold?.35:.55,2),
-  out=tv.norm(tv.add(tv.add(tv.sub(at,o.from||s.pos),rndDir(),s.L*.12),o.up||[0,0,0],o.up?s.L*.15:0)),{from,speed=0,spin=0,up,toss=0,...more}=o;s.on=s.on||new Map(s.turrets.map(t=>[t,wreckTurret(s.g,B,t)]));
+ const q=B.pieces[i],c=s.g.center,at=tv.add(s.pos,trialApply(s.R,tv.sub(q.mid,c))),{hold,way}=s.g.wreck||{},heft=k=>(B.pieces[k]?.area||0)*(1+WRECK.plate*(hold?.[k]||0)),mean=B.mean||(B.mean=B.pieces.reduce((n,_,k)=>n+heft(k),0)/Math.max(1,B.pieces.filter(Boolean).length)),light=C.clamp(Math.cbrt(mean/Math.max(1e-9,heft(i))),hold?.35:.55,2),
+  off=tv.norm(tv.add(tv.add(tv.sub(at,o.from||s.pos),rndDir(),s.L*.12),o.up||[0,0,0],o.up?s.L*.15:0)),out=way?.[i]?tv.norm(tv.add(tv.scale(off,.4),trialApply(s.R,way[i])))/* a slab goes the way it faces: two of them do not pass through one another */:off,{from,speed=0,spin=0,up,toss=0,...more}=o;s.on=s.on||new Map(s.turrets.map(t=>[t,wreckTurret(s.g,B,t)]));
  return wreckPiece({key:s.key,piece:{B,i},c:q.mid,e:[0,1,2].map(k=>Math.max(.01*s.L,(q.box[k+3]-q.box[k])/2*.92)),pos:at,vel:tv.add(tv.add(s.vel,out,speed*light*rnd(.7,1.3)),up||[0,0,0],toss*light*rnd(.6,1.2)),rot:[...s.R],wv:tv.scale(rndDir(),spin*light*rnd(.4,1.3)),L:q.len,p:s.p,burns:s.burns,foils:s.foils,seed:s.seed+i*17,boomT:rnd(1,6),turrets:s.turrets.filter(t=>s.on.get(t)===i),...more},list);
 }
 function spaceWreck(u,s=null/* the scene of its death, over now (deathStep) */){
