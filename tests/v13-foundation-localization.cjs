@@ -7,7 +7,7 @@ section('function voyStateName(','function voyRenderSide(');
 run('const voySqLabel=s=>s.name,voySqSeen=()=>2;'/* the squadron it follows is its own */);section('function voySpectateWhereHTML(','// ---------- penetration records');
 const htmlSetter=app.match(/^function setHTML\(.*$/m);assert.ok(htmlSetter);run(htmlSetter[0]);
 run(`const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const voyFightRec=()=>null/* 2026-12-28 no fight of our side here */;const voy={w:{units:new Map([['target',{name:'Target'}]]),groups:new Map(),squads:new Map(),wings:new Map(),battles:new Map(),sides:[{faction:'republic'}],sector:{systems:[{name:'Test System'}]},time:0},speed:1};
+ const voyFightRec=()=>null,voyOnlooker=()=>false/* 2026-12-28 no fight of our side here */;const voy={w:{units:new Map([['target',{name:'Target'}]]),groups:new Map(),squads:new Map(),wings:new Map(),battles:new Map(),sides:[{faction:'republic'}],sector:{systems:[{name:'Test System'}]},time:0},speed:1};
  const u={id:'own',name:'自作艦',side:0,sys:0,group:'g',order:{type:'move'},shield:100,shieldMax:100};voy.w.units.set(u.id,u);
  function state(type,extra={},html=false){u.order={type,...extra};return voyUnitState(u,html);}
  const R={FACTIONS:{republic:{short:'共和国'}},systemUnits:()=>[u],fighting:()=>true},crewShare=()=>null,crewPct=()=>0,voySwBrief=()=>'',voyClock=String,voySpectateHyperText=()=>null,voyWingStateText=()=>"Patrol";
