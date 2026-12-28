@@ -36580,10 +36580,10 @@ function planArmy(w, side) {
  return out;
 }
 // The ground a landing would be fought on, before anybody has landed: {map, lz, forts: [{pos, key}]} (the page draws the plan on it); the same as the battle's (orderLanding's seed).
-function planField(w, site = 'fort') {
+function planField(w, site = 'fort', place = null) {
  const Z = w?.siege;if (!Z) return null;const L = Z.landing;if (L && !!L.gen === (site === 'generator')) return {map: L.b.map, lz: L.b.sides[L.att].lz, forts: L.b.units.filter(u => u.kind === 'fort' && u.n > 0).map(u => ({pos: [...u.pos], key: u.key || 'fort'}))};
- const gen = site === 'generator';if (gen && !genOpen(w)) return null;const s = w.sector.systems[Z.sys], seed = ((w.seed || 1) * 131 + Z.sys * 17 + (gen ? 7 : 0)) >>> 0, ground = R.groundHooks.land?.(w, Z.sys, seed) || null, men = [{kind: 'inf', name: '', troops: 1}];
- const b = gen ? genBattle(w, seed, ground, {forces: men}) : createBattle({seed, planet: {kind: ground?.kind ?? s.planet?.kind ?? 2, name: s.name}, ...(ground?.land ? {land: ground.land} : {}), sides: w.sides.map(sd => ({faction: sd.faction, name: sd.name, ai: true, ...(sd.id === Z.attacker ? {role: 'attack', forces: men} : {role: 'defend', forces: Z.force, air: {sorties: 0}})}))});
+ const gen = site === 'generator';if (gen && !genOpen(w)) return null;const s = w.sector.systems[Z.sys], seed = ((w.seed || 1) * 131 + Z.sys * 17 + (gen ? 7 : 0)) >>> 0, ground = groundOf(w, Z.sys, seed, place), men = [{kind: 'inf', name: '', troops: 1}];
+ const b = gen ? genBattle(w, seed, ground, {forces: men}) : createBattle({seed, planet: {kind: ground.kind, name: s.name, ...ground.where}, ...(ground.land ? {land: ground.land} : {}), sides: w.sides.map(sd => ({faction: sd.faction, name: sd.name, ai: true, ...(sd.id === Z.attacker ? {role: 'attack', forces: men} : {role: 'defend', forces: Z.force, air: {sorties: 0}})}))});
  return {map: b.map, lz: b.sides[Z.attacker].lz, forts: b.units.filter(u => u.kind === 'fort' && u.n > 0).map(u => ({pos: [...u.pos], key: u.key || 'fort'}))};
 }
 // A plan to begin with, from the fleet and the troops there are: into the system, the enemy's ships, the shield, its generator, then the fortress, one objective after another, the last battalion of four or more kept back.
@@ -36603,7 +36603,7 @@ function planDraft(w, side = 0) {
 }
 // A plan as it may be kept, whatever a page gave: plain data, what cannot be left out. null: nothing of it is left.
 const plainOf = x => { try { return JSON.parse(JSON.stringify(x)) ?? null; } catch { return null; } }, bnOk = q => !!q && typeof q === 'object' && typeof q.ship === 'string' && Number.isInteger(q.ri) && Number.isInteger(q.bi), bnList = l => (Array.isArray(l) ? l : []).filter(bnOk).map(({ship, ri, bi}) => ({ship, ri, bi}));
-const atOk = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite), objOk = i => Number.isInteger(i) && i >= 0 && i < 3;
+const atOk = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite), objOk = i => Number.isInteger(i) && i >= 0 && i < 3, placeOk = n => Array.isArray(n) && n.length === 3 && n.every(Number.isFinite) && n.some(v => v !== 0);
 function planClean(w, P0) {
  const P = plainOf(P0);if (!P || typeof P !== 'object' || !Array.isArray(P.steps)) return null;const ids = new Set(), steps = [], num = (v, a, b) => Number.isFinite(v) ? clamp(v, a, b) : null;
  for (const q of P.steps.slice(0, 40)) {
@@ -36684,7 +36684,7 @@ function planTick(w, dt) {
 const planLands = (w, P) => [...w.groups.values()].filter(g => g.side === P.side && g.sys === P.sys && !g.transit && !g.convoy).map(g => g.id);
 function planOpen(w, P, q) {
  const site = q.to?.site || 'fort', L = planLanding(w, P);if (L) { if (!!L.gen === (site === 'generator')) return L;q.why = LANDING_WHY.busy;return null; }
- let why = 'troops', got = null;for (const id of planLands(w, P)) { const r = orderLanding(w, id, {assist: true, ...(site === 'generator' ? {goal: 'shield'} : {})});if (r.ok) got = r.landing;else if (why === 'troops') why = r.why; }
+ const place = [q, ...P.steps].find(o => (o.to?.site || 'fort') === site && placeOk(o.to?.place))?.to.place;/* (the ships' fire that comes first opens the same battle) */let why = 'troops', got = null;for (const id of planLands(w, P)) { const r = orderLanding(w, id, {assist: true, ...(site === 'generator' ? {goal: 'shield'} : {}), ...(place ? {place} : {})});if (r.ok) got = r.landing;else if (why === 'troops') why = r.why; }
  if (got) { delete q.why;return got; }q.why = LANDING_WHY[why] || '';return null;
 }
 const planGroups = (w, P, q) => (Array.isArray(q.who) ? q.who.map(id => w.groups.get(id)) : [...w.groups.values()]).filter(g => g && g.side === P.side && !g.convoy);

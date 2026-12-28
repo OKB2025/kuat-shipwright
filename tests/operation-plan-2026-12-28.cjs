@@ -31,6 +31,11 @@ test('the draft: the way in, the enemy’s ships, the shield, its generator and 
 test('the ground of the plan is the ground of the battle', () => {
  const w = world([], {come: [big('P'), ship('imperial2', 'I')], siege: {shield: false}}), f = G.planField(w), at = plain(f.map.objectives.map(o => o.pos));unit(w, 'M').sys = null;const b = G.orderLanding(w, unit(w, 'P').group, {assist: true}).landing.b;assert.deepEqual(plain(b.map.objectives.map(o => o.pos)), at);assert.equal(f.lz, b.sides[0].lz);assert.ok(f.forts.length > 0);
 });
+// (docs/planet-biomes-2026-12-28.md) a place on the planet chosen in the plan: to.place, the direction from its middle
+test('the landing goes to the place the plan names', () => {
+ const go = place => { const w = world([], {come: [big('P'), ship('imperial2', 'I')], siege: {shield: false}}), p = plain(G.planDraft(w, 0));unit(w, 'M').sys = null;for (const q of p.steps) if (q.act === 'land') q.to = {...q.to, place};G.planSet(w, 0, p);for (let i = 0; i < 400 && !w.siege.landing; i++) R.step(w, 1);return {w, b: w.siege.landing.b}; };
+ const n = [0, .2, 1], {w, b} = go(n), f = G.planField(w, 'fort', n);assert.equal(b.planet.place, G.groundOf(w, w.siege.sys, 1, n).where.place);assert.deepEqual(plain(f.map.objectives.map(o => o.pos)), plain(b.map.objectives.map(o => o.pos)));assert.ok(go([0, 0, 0]).b, 'nowhere: by chance');
+});
 test('what cannot be is left out, what nobody here knows is kept, and a ring of steps is opened', () => {
  const w = world([], {come: [big('P')]});assert.equal(G.planSet(w, 0, {steps: [{id: 'a', act: 'dance'}]}), false);assert.equal(G.planSet(w, 1, G.planDraft(w, 0)), false);
  assert.ok(G.planSet(w, 0, {steps: [{id: 'a', act: 'land', to: {site: 'fort'}, after: ['c', 'zz'], relay: 7}, {id: 'b', act: 'advance', to: {obj: 1}, after: ['a']}, {id: 'c', act: 'advance', to: {obj: 2}, after: ['b']}, {id: 'c', act: 'sky'}], places: [{id: 'q', kind: 'train', at: [1, 2]}], relief: [{id: 'r', order: []}]}));
