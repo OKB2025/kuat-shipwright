@@ -71,5 +71,5 @@ test('a craft saved with a design keeps the table of its wings; one saved before
  const s=ship('x_wing_remodel'),S=C.computeStats(s),p=C.craftPowerProfile(s,S);assert.deepEqual(copy(p.wingAir),copy(C.wingAir(s)));
  for(const k of ['x_wing_remodel','tie_in_remodel']){const own=run('YardFleetData').blueprints[k].craft,w=copy(own.craft.powerProfile.wingAir);assert.ok(w.w.length,k);assert.deepEqual(copy(C.wingAir(ship(k))),w,k+': the stored figures are those of the design');
   const old=copy(own);delete old.craft.powerProfile.wingAir;assert.deepEqual(copy(C.cleanDesignCraft(old).craft.powerProfile.wingAir),w,k+' saved before');
-  if(old.blueprint)continue;const bad=copy(own);bad.ref=undefined;bad.craft.powerProfile.wingAir={v:1,w:[{id:1}]};assert.equal(C.cleanDesignCraft(bad)?.craft.powerProfile.wingAir,undefined);}
+  if(old.blueprint)continue;const bad=copy(own);bad.ref=undefined;for(const w of [[{id:1}],[1],[null],'x'])for(const v of [1]){const c=copy(bad);c.craft.powerProfile.wingAir={v,w};const got=C.cleanDesignCraft(c);assert.ok(got?.craft.powerProfile.modules.length);assert.equal(got.craft.powerProfile.wingAir,undefined);}}
 });

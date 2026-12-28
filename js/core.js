@@ -16444,7 +16444,7 @@ function wingTable(u){
  for(let i=0;i<W.length;i++){const r=W[i],live=at[i]>=0?clamp(u.mods?.[at[i]]??1,0,1):1,d=r.fo>=0?clamp(u.fo?.d?.[r.fo]??1,0,1):1;if(!(live>0))continue;for(let k=0;k<6;k++)M[k]+=live*(r.s&&r.fo>=0?r.s[k]+(r.o[k]-r.s[k])*d:r.o[k]);}
  return M;
 }
-const wingAirSound=q=>q===null||q?.v===WING_AIR.version&&Array.isArray(q.w)&&q.w.length<=WING_AIR.most&&q.w.every(r=>r&&[r.o,...('s' in r?[r.s]:[])].every(t=>Array.isArray(t)&&t.length===6&&t.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e9)));/* a saved table that can be reckoned with */
+const wingAirSound=q=>q===null||q?.v===WING_AIR.version&&Array.isArray(q.w)&&q.w.length<=WING_AIR.most&&q.w.every(r=>r&&typeof r==='object'&&[r.o,...('s' in r?[r.s]:[])].every(t=>Array.isArray(t)&&t.length===6&&t.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e9)));/* a saved table that can be reckoned with */
 const airPressure=(u,v)=>{const a=u?.inAir?.share;return a>0&&v>0?.5*AIR.rho0*1e3*a*v*v:0;};/* N/m² */
 // The most its wings give toward dir (a unit vector), m/s², the hull turned to the best angle for it. f, up: its bow and its top, in the frame dir and vel are in.
 function wingReach(u,f,up,vel,dir){
@@ -27512,7 +27512,8 @@ const FORMER_CRAFT_KEYS = Object.freeze({
  dsnzablc4_gqzcp9:'tie_sa',dsn1gx4wm4_1y64jwh:'trade_light_freighter',dsni63v1o_13t8fzz:'u_wing',dsnqioqpa_rho12d:'v_19_torrent_remodel',
  dsnidzdvu_qvyud9:'v_wing_remodel',dsnlb19dx_o56egy:'vcx100',dsn1mupbci_1ljyqbh:'vulture_droid_remodel',dsn1y0h03r_1cbmw7y:'walker_landing_craft',
  dsn1mqnwuh_162eiky:'x_wing_remodel',dsn11flnjy_qk1a2v:'yt1300',dsnb7p2xl_1wroark:'yt2400',dsn1hlcuxd_15qg3xm:'yt_950',
- dsntclvgk_1jpl25j:'zeta_carryall'});
+ dsntclvgk_1jpl25j:'zeta_carryall', // 2026-12-28 version 88, before the wings were told of (WING_AIR); a craft without wings keeps its key
+ dsn1i53izf_1qgn5rc: 'a_sf_01_b_wing', dsn1priggj_n3zutk: 'arc_170', dsn11l5hhd_dhzgre: 'blade_wing', dsnnutpen_18337yk: 'btl_a4', dsn1jrefs2_a2y27z: 'btl_b', dsn1lkemkh_1rp77ls: 'clone_z_95_remodel', dsn19fhmup_wn20b8: 'droch_boarder', dsn1rhzg27_12j7eea: 'droid_tri_fighter', dsnyiohko_33w6nn: 'hyena_bomber_remodel', dsn1bo304o_z9rjwv: 'jv7_shuttle', dsne297a9_puwdcy: 'lambda_shuttle', dsn1kryjk0_la1g3z: 'nu_shuttle', dsnz5x00s_1wn2hlz: 'rho_shuttle', dsnwooxvw_4f1si3: 'sentinel_lander', dsn7zovjq_1av9uej: 'sheathipede_shuttle', dsn1ts920f_op6vfw: 'tie_avenger_prototype', dsnvake41_vavvkm: 'tie_d', dsn1l2iu48_1obhr4z: 'tie_in_remodel', dsnpiy464_fq033d: 'tie_ln_remodel', dsn19ynogr_1p1silo: 'tie_sa', dsn1epwo2z_1m3yice: 'u_wing', dsn1yp43o3_1su1vty: 'v_19_torrent_remodel', dsn13ddqw3_rr0d8e: 'v_wing_remodel', dsn1fwgly3_l11m0u: 'vulture_droid_remodel', dsn1vskr18_1gldw0j: 'x_wing_remodel'});
 const craftKeyNow = (k, ref) => typeof k !== 'string' || !k || Object.hasOwn(CRAFT, k) ? k : exampleCraftKeys[typeof ref === 'string' && Object.hasOwn(exampleCraftKeys, ref) ? ref : Object.hasOwn(FORMER_CRAFT_KEYS, k) ? FORMER_CRAFT_KEYS[k] : ''] || k;
 // A definition as stored, with every field checked and missing ones taken from its base faction.
 function normalizeFactionDef(o) {   // (2026-12-28 Object.hasOwn: it may come in a file from another person, and 'constructor' is no home world)
