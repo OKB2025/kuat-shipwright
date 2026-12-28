@@ -2120,9 +2120,12 @@ function sendEngineUpdate() {
   eng.scheduled = false;
   if (!eng.ready || dragSnap || !ship || ship._deferredPreparation || eng.sentGen === eng.gen) return;
   eng.waiting = true; eng.sentGen = eng.gen;
-  const msg = {type: 'update', designId: ship.saveId, gen: eng.gen, reset: eng.reset, state: engineShipState(ship), ...(ship._structuralRecord?{structuralRecord: ship._structuralRecord}:{}),...(ship._armoredRecord?{armoredRecord: ship._armoredRecord}:{})/* 2026-11-28 the closed-door armoured area, beside the state as the structures' material */, what: [...eng.what], view: {coded: st.coded, deferSurfaces: true, structureFirst: true, plates: st.view === 'xray'/* 2026-12-24 #205 */}};
+  const msg = {type: 'update', designId: ship.saveId, gen: eng.gen, reset: eng.reset, state: engineShipState(ship), ...(ship._structuralRecord?{structuralRecord: ship._structuralRecord}:{}),...(ship._armoredRecord?{armoredRecord: ship._armoredRecord}:{})/* 2026-11-28 the closed-door armoured area, beside the state as the structures' material */, what: [...eng.what], view: {coded: st.coded, deferSurfaces: true, structureFirst: true, plates: st.view === 'xray'/* 2026-12-24 #205 */, wire: YardEngineClient.mode === 'worker'/* 2026-12-28 answers without what is already here (YardWire) */}};
+  if (eng.keptGen === eng.gen) msg.kept = true;/* what is on the screen did not come from the Worker's last answer */
+  if (eng.settledGen === eng.gen) Object.assign(msg, {stats: false, info: S?.info || null}/* and which parts overlap, for their color */);/* 2026-12-28 an undo whose figures are on the screen: the Worker brings its copy in line, no more */
   eng.platesAsked = msg.view.plates ? eng.gen : -1;
   eng.what.clear(); eng.reset = false;
+  (eng.sentStates ||= new Map()).set(msg.gen, msg.state); while (eng.sentStates.size > 3) eng.sentStates.delete(eng.sentStates.keys().next().value);/* 2026-12-28 for the answer that names its source (authoringGeometry) */
   YardEngineClient.post(msg);
 }
 function engineShipState(s) { return JSON.stringify({...s,...(s.surfaces?{surfaces:{...s.surfaces,legacyArmor:s.surfaces.legacyArmor??(s.surfaces.armorOnly===1?undefined/* 2026-12-22 (review): such a record without a thickness of its own follows the hull plating's slider; written out here it came back from the engine and froze the faces at that thickness */:s.armor?.hull??0)}}:{}),armoredMaterial:undefined,structuralMaterial:undefined/* 2026-11-27 the structures' material record goes beside the state (msg.structuralRecord), never in it: the state is compared as public JSON (regression review) */,saveId:undefined},(key,value)=>key.startsWith('_')?undefined:value); }
@@ -2149,6 +2152,7 @@ function uploadStored() {
 function applyGeometry(msg, guard) {
   const source=ship,entries=Object.entries(msg.geos||{}).filter(([,g])=>g),clock=()=>typeof performance!=='undefined'?performance.now():Date.now();
   const large=entries.length>8||entries.reduce((n,[,g])=>n+(g.pos?.byteLength||0)+(g.idx?.byteLength||0),0)>2e6;
+  const sameMesh=(a,b)=>a===b||!!a&&!!b&&Object.keys(b).every(q=>a[q]===b[q])&&Object.keys(a).length===Object.keys(b).length;/* its arrays are the ones that were sent before (YardWire) */
   let index=0,settled=false;if(large)eng.uploading=(eng.uploading||0)+1;
   const settle=ok=>{if(!settled){settled=true;if(large)eng.uploading=Math.max(0,(eng.uploading||0)-1);engineStatus();}return ok;};
   const valid=()=>ship===source&&(msg.gen==null||msg.gen===eng.gen)&&(!guard||guard());
@@ -2166,7 +2170,7 @@ function applyGeometry(msg, guard) {
   const upload=()=>{
     if(!valid())return settle(false);
     const began=clock();
-    do{const[k,g]=entries[index++]||[];if(g){meshStore.geos[k]=g;if(view){if(k==='decals')view.setDecalImages?.(ship?.decalImages);view.upload(k,g);}}}while(index<entries.length&&(!large||clock()-began<6));
+    do{const[k,g]=entries[index++]||[];if(g){meshStore.geos[k]=g;if(view&&!(view.meshes?.[k]?.count&&sameMesh(view.meshes[k]._from,g))/* 2026-12-28 the same mesh as is on the screen */){if(k==='decals')view.setDecalImages?.(ship?.decalImages);view.upload(k,g);if(view.meshes?.[k])view.meshes[k]._from=g;}}}while(index<entries.length&&(!large||clock()-began<6));
     if(index<entries.length)return new Promise(resolve=>setTimeout(()=>resolve(upload()),0));
     return finish();
   };
@@ -2181,21 +2185,30 @@ function liveScale() {
   if (s.every(v => Math.abs(v - 1) < 1e-6)) return null;
   const out = {}; for (const k of HULL_MESHES) out[k] = s; return out;
 }
+// 2026-12-28 The design as the engine left it, from the items it changed (engine.js statePatch): the others are the editor's own objects, which need no comparing.
+function shipFinder(){const maps={};return (list,id)=>list==='ship'?ship:((maps[list]||(maps[list]=new Map((ship[list]||[]).map(q=>[q.id,q])))).get(id)||null);}
+function patchedState(patch){
+  patch=structuredClone(patch);/* 2026-12-28 (review) it becomes the design's own and is edited; the piece it came in serves later answers (YardWire) */
+  const out={nextId:patch.nextId,...(Object.hasOwn(patch,'surfaces')?{surfaces:patch.surfaces}:{})};
+  for(const list of ['parts','fits','hatches']){const own=ship[list]||[],q=patch[list];if(!q){out[list]=own;continue;}const old=new Map(own.map(it=>[it.id,it])),made=new Map(q.changed.map(it=>[it.id,it]));out[list]=q.ids.map(id=>made.get(id)||old.get(id)).filter(Boolean);}
+  return out;
+}
 // Derived state from the engine (mounts, bay openings, clipped and merged rooms)
 // is adopted only when the design has not changed since the request.
 function adoptEngineState(msg) {
-  const source=ship,serial=adoptEngineState.serial=(adoptEngineState.serial||0)+1,clock=()=>typeof performance!=='undefined'?performance.now():Date.now(),started=clock(),src=JSON.parse(msg.state),c=msg.caches;
+  const source=ship,serial=adoptEngineState.serial=(adoptEngineState.serial||0)+1,clock=()=>typeof performance!=='undefined'?performance.now():Date.now(),started=clock(),c=msg.caches;
   if(!c)return false;
+  const src=msg.patch?patchedState(msg.patch):JSON.parse(msg.state);
   const valid=()=>ship===source&&eng.gen===msg.gen&&!dragSnap&&serial===adoptEngineState.serial;
   const lists={},patches=[],ids={};
   // Prepare public changes against existing identities without changing the
   // live design. Input can advance the generation between preparation slices.
   for(const list of ['parts','fits','hatches']){
     const old=new Map((source[list]||[]).map(it=>[it.id,it]));
-    lists[list]=(src[list]||[]).map(it=>{const current=old.get(it.id);if(!current)return it;if(C.publicJSON(current)!==C.publicJSON(it))patches.push({list,current,next:it});return current;});
+    lists[list]=(src[list]||[]).map(it=>{const current=old.get(it.id);if(!current)return it;if(it!==current&&(msg.patch||C.publicJSON(current)!==C.publicJSON(it)))patches.push({list,current,next:it});return current;});
     ids[list]=new Map(lists[list].map(it=>[it.id,it]));
   }
-  const surfaceChanged=Object.hasOwn(src,'surfaces')&&C.publicJSON(source.surfaces)!==C.publicJSON(src.surfaces),publicPrepared=clock();
+  const surfaceChanged=msg.patch?Object.hasOwn(msg.patch,'surfaces'):Object.hasOwn(src,'surfaces')&&C.publicJSON(source.surfaces)!==C.publicJSON(src.surfaces),publicPrepared=clock();
   // Phase A1: record every authored field the design engine changed (only the changed, added and removed
   // items are compared again). Adoption itself is unchanged in this phase.
   // Recording is a diagnostic: off by default (on a large ship the comparison costs tens of ms on the main thread
@@ -2214,17 +2227,18 @@ function adoptEngineState(msg) {
     if(Array.isArray(v)&&v.every(x=>!x||typeof x!=='object'))return;
     frames.push({v,iterator:v instanceof Map?v.entries():null,keys:Array.isArray(v)?null:Object.keys(v),i:0});
   };
-  visit(c);let slices=0,largestSliceMs=0;
+  if(!msg.$marks)visit(c);let slices=0,largestSliceMs=0;
   const commit=()=>{
     if(!valid())return false;
     // The geometry and the surface answer of one generation both adopt: the second sees no part change, so the
     // records of one generation are joined, not replaced.
     if(recordDrift){const designId=msg.designId??ship?.saveId??null,prev=eng.authoredDrift?.gen===msg.gen&&eng.authoredDrift?.designId===designId?eng.authoredDrift:null,seen=new Set((prev?.items||[]).map(d=>d.list+'#'+d.id+'#'+d.kind)),items=(prev?.items||[]).concat((driftItems||[]).filter(d=>!seen.has(d.list+'#'+d.id+'#'+d.kind))),error=driftError||prev?.error||null;eng.authoredDrift=error?{gen:msg.gen,designId,items,error}:{gen:msg.gen,designId,items};}
-    const began=clock();
+    const began=clock();if(msg.$marks)YardWire.relink(msg.$marks,(list,id)=>ref({$r:list,id}));/* the pieces an earlier answer brought too: an item may have been made anew since */
     for(const {current,next}of patches){for(const k of Object.keys(current))if(k[0]!=='_')delete current[k];for(const[k,v]of Object.entries(next))if(k[0]!=='_')current[k]=v;}
     for(const list of Object.keys(lists))source[list]=lists[list];
     if(surfaceChanged)source.surfaces=src.surfaces;
     if(Number.isFinite(src.nextId))source.nextId=Math.max(source.nextId,src.nextId);
+    {const at=msg.patch?msg.patch.deckCuts:C.heightCuts?.(src)?.map(n=>n.at),own=at&&C.heightCuts(source);if(own?.length===at?.length&&own)own.forEach((n,i)=>{n.at=at[i];});}/* 2026-12-28 the height partitions stand on the decks the Worker found (snapDecksAfterEdit) */
     for(const k of Object.keys(source))if(k[0]==='_'&&k!=='_client')delete source[k];
     Object.assign(source,c.ship);source._editorSnapshot=c.editor||null;source._editorSnapshotGen=msg.gen;
     for(const list of ['parts','fits','hatches'])for(const it of source[list]){for(const k of Object.keys(it))if(k[0]==='_')delete it[k];const x=c.items[list][it.id];if(x)Object.assign(it,x);}
@@ -2270,7 +2284,7 @@ function retainGeometry(msg) {
   for (const key of ['glow', 'grid', 'ranges', 'fitRanges', 'districts', 'bounds', 'dims']) if (msg[key] !== undefined) pending[key] = msg[key];
 }
 function onEngineGeometry(msg) {
-  eng.waiting=false;
+  eng.waiting=false;if(msg.$bytes!==undefined)noteBytes(msg);
   if(msg.gen<eng.gen||dragSnap)retainGeometry(msg);
   else if(msg.gen===eng.gen&&meshStore.pendingGeometry){const pending=meshStore.pendingGeometry;meshStore.pendingGeometry=null;msg={...pending,...msg,geos:{...pending.geos,...msg.geos}};}
   const ready=applied=>{
@@ -2280,7 +2294,7 @@ function onEngineGeometry(msg) {
     const statsGeometry=meshStore.pendingStatsGeometry;if(statsGeometry?.gen===msg.gen){meshStore.pendingStatsGeometry=null;applyGeometry(statsGeometry);}
     const surfaces=meshStore.pendingSurfaceGeometry;if(surfaces?.gen===msg.gen)meshStore.pendingSurfaceGeometry=null;
     const state=surfaces?.gen===msg.gen?surfaces:msg;
-    if(state.state){const adopted=adoptEngineState(state),finish=ok=>{if(!ok&&dragSnap&&msg.gen===eng.gen)retainGeometry(msg);finishEngineAdoption(state,ok);};if(adopted&&typeof adopted.then==='function')return adopted.then(finish);finish(adopted);}
+    if(state.state||state.patch){const adopted=adoptEngineState(state),finish=ok=>{if(!ok&&dragSnap&&msg.gen===eng.gen)retainGeometry(msg);finishEngineAdoption(state,ok);};if(adopted&&typeof adopted.then==='function')return adopted.then(finish);finish(adopted);}
     engineStatus();
   };
   let completion;
@@ -2318,7 +2332,9 @@ function onEngineStructureGeometry(msg) {
   const applied=applyGeometry({gen:msg.gen,geos:msg.geos,ranges},()=>current()&&!dragSnap);
   return applied&&typeof applied.then==='function'?applied.then(done):done(applied);
 }
+function noteBytes(msg){if(eng.genBytes?.gen!==msg.gen)eng.genBytes={gen:msg.gen,n:0};eng.genBytes.n+=msg.$bytes;}/* what the answers of a generation brought anew (resultsNow) */
 function onEngineSurfaceGeometry(msg) {
+  if(msg.$bytes!==undefined)noteBytes(msg);
   if(!ship||msg.gen!==eng.gen)return;
   if(dragSnap||msg.gen!==eng.geoGen){meshStore.pendingSurfaceGeometry=msg;return;}
   const completesGeometry=eng.adoptedGen<msg.gen,adopted=adoptEngineState(msg),finish=applied=>{if(!applied&&dragSnap&&msg.gen===eng.gen)meshStore.pendingSurfaceGeometry=msg;if(completesGeometry)finishEngineAdoption(msg,applied);else if(applied){if(st.plateFace)plateFaceShow(st.plateFace.id,st.plateFace.face);refreshDerivedPanel();engineStatus();}};
@@ -2338,6 +2354,7 @@ function deckHeatFollow(){
 }
 var deckHeatBase=null/* the figures before the follow-up began, so the edit's change toast compares the user's edit with its settled result */;
 function onEngineStats(msg) {
+  if(msg.$bytes!==undefined)noteBytes(msg);
   if (dragSnap || msg.gen < eng.gen) return;
   if(msg.geos&&msg.gen>=eng.geoGen){if(msg.gen>eng.geoGen)meshStore.pendingStatsGeometry=msg;else applyGeometry(msg);}
   if (msg.gen < eng.statsGen) return;
@@ -2356,6 +2373,7 @@ function onEngineStats(msg) {
   updateAviationUI();if(typeof refreshZoneOverlay==='function')refreshZoneOverlay();
   if (JSON.stringify(S?.ungrounded || null) !== JSON.stringify(prevS?.ungrounded || null)) refreshOverlay();
   if (msg.gen === eng.gen) {
+    if (msg.deckHeatM3 !== undefined && ship) { if (msg.deckHeatM3 > 0) ship.deckHeatM3 = msg.deckHeatM3; else delete ship.deckHeatM3; }/* 2026-12-28 settled by the Worker in the same pass (Core.statsWork) */
     if (deckHeatFollow()) return;
     if (typeof pendingSave !== 'undefined' && pendingSave) completePendingSave();
     {const before=deckHeatBase||prevS;deckHeatBase=null;if (before && eng.label && !eng.quiet && msg.gen >= eng.labelGen) toastDiff(eng.label, before, S);}
@@ -2726,6 +2744,7 @@ function setShip(s, opts) {
   if(opts?.newDesign||st.tab==='hull')selectInitialHull();
   eng.profile = null; eng.profileGen = -1;
   // Loading another design remains undoable. The engine starts from scratch.
+  if (typeof keptResults !== 'undefined') keptResults.clear();/* 2026-12-28 */
   eng.designGen = eng.gen + 1; eng.reset = true; eng.fitOnGeometry = true; eng.keepCam = !!(opts && opts.keepCam);
   meshStore.geos = {}; meshStore.ranges = null; meshStore.bounds = null; meshStore.dims = null; meshStore.districts = null; view?.dropDistricts?.(view); meshStore.pendingGeometry = null; meshStore.pendingSurfaceGeometry = null; meshStore.plates = null; if (view) { if (view.lines?.armorPlates) view.lines.armorPlates.count = 0; for (const k of Object.keys(view.meshes || {})) if (view.meshes[k]) view.meshes[k].count = 0; }
   if(!s._deferredPreparation){showBusyOverlay(opts?.busyText,true);touch('all');if(view)previewDraft();}
@@ -2739,10 +2758,11 @@ function prepareDeferredDraft() {
 }
 function snap(portable=false) {
   if (!ship.saveId) ship.saveId = newSaveId();
-  if(portable)return JSON.stringify({...typeof designUISavedDesign==='function'?designUISavedDesign():C.serialize(ship),_historySaveId:ship.saveId});
+  const plain=portable&&typeof designUISavedDesign==='function'&&designUISavedDesign('plain')===true;/* 2026-12-28 written once, not written, read and written again */
+  if(portable&&!plain)return JSON.stringify({...typeof designUISavedDesign==='function'?designUISavedDesign():C.serialize(ship),_historySaveId:ship.saveId});
   // History is the same public authoring state sent to the worker. Restoring
   // it uses the normal loader; pending exports keep this editable source too.
-  const state=JSON.stringify({...ship,...(ship.surfaces?{surfaces:{...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??(ship.surfaces.armorOnly===1?undefined/* as engineShipState */:ship.armor?.hull??0)}}:{}),format:'starship-yard',v:3},(key,value)=>key.startsWith('_')?undefined:value);
+  const state=JSON.stringify({...ship,...(ship.surfaces?{surfaces:{...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??(ship.surfaces.armorOnly===1?undefined/* as engineShipState */:ship.armor?.hull??0)}}:{}),format:'starship-yard',v:3,...(plain?{saveId:undefined}:{})},(key,value)=>key.startsWith('_')?undefined:value);
   return state.slice(0,-1)+',"_historySaveId":'+JSON.stringify(ship.saveId)+'}';
 }
 function newSaveId() {
@@ -2750,8 +2770,11 @@ function newSaveId() {
 }
 function restore(json) {
   // Undo keeps the editor's objects (and their caches) and patches the design.
-  const before = view ? JSON.parse(JSON.stringify(ship,(key,value)=>key.startsWith('_')?undefined:value)) : null;
-  const state = JSON.parse(json), s = C.deserialize(state,{deferPlacementGeometry:true,history:true}), src = JSON.parse(JSON.stringify(s,(key,value)=>key.startsWith('_')?undefined:value));
+  const kept = typeof keptResults !== 'undefined' ? keptResults.get(json) : null, before = view && !kept ? JSON.parse(JSON.stringify(ship,(key,value)=>key.startsWith('_')?undefined:value)) : null;
+  const state = JSON.parse(json);let src;
+  // 2026-12-28: a step of this session whose results are kept is the design as it stood then; the loader's repairs, half of the wait after 元に戻す, have nothing to find in it.
+  if (kept) { src = {...state}; delete src._historySaveId; for (const k of ['format', 'v'])/* written by snap */ if (Object.hasOwn(ship, k)) src[k] = ship[k]; else delete src[k]; }
+  else src = JSON.parse(JSON.stringify(C.deserialize(state,{deferPlacementGeometry:true,history:true}),(key,value)=>key.startsWith('_')?undefined:value));
   delete src.deckMigration; /* 2026-12-17 #135 regression review round 6: the load's notice record is setShip's, not the edited design's */
   delete src.consolidatedParts; /* 2026-12-05 save-format review: the load's conversion record is for setShip's notice, not a field of the edited design */
   src.saveId = state._historySaveId || newSaveId();
@@ -2759,7 +2782,7 @@ function restore(json) {
   const nameChanged = ship.name !== src.name;
   C.patchShip(ship, src); ship._client = true; reconcileSolidCutter();
   const sel = st.sel; st.sel = sel && findSel(sel) ? sel : null; st.hatchA = null;
-  touch('all'); if(before)previewHistory(before); hideInspect(); if (nameChanged) updateName(); renderPanel(); scheduleStats(60); updateUndo(); autosave();
+  touch('all'); scheduleStats(60); if (!(kept && showKept(kept)) && before) previewHistory(before); hideInspect(); if (nameChanged) updateName(); renderPanel(); updateUndo(); autosave();
 }
 // 2026-12-04 Parts that belong to another part (the ISD-72x dome's local field generator) are brought in line with their owner after every edit:
 // mutate, the end of a drag, and each step of a live edit (regression review: drags and sliders do not pass through mutate). Returns whether anything changed.
@@ -2771,32 +2794,83 @@ function syncOwnedParts(){
 }
 function mutate(label, fn, what, opts) {
   if(typeof shpSettle==='function')shpSettle();
-  const before = snap();
+  const before = snap(), had = typeof resultsNow === 'function' ? resultsNow() : null, decks = typeof deckBoxesText === 'function' ? deckBoxesText() : undefined;
   let res;
-  try { res = fn();if(typeof applyPlacementRepeat==='function')applyPlacementRepeat(before);if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit()&&what&&what!=='all')what='all'/* regression review 2026-12-16: a box the snap moved needs the whole preview redrawn */;if(typeof syncOwnedParts==='function'&&syncOwnedParts()&&snap()===before&&res==null)res='局点シールド発生器は ISD-72x に付いています。ISD-72x を動かすと一緒に動きます';/* 2026-12-04 the ISD-72x's own local field generator comes, moves and goes with its dome */ } catch (e) { if(st.repeatRollback===before){C.patchShip(ship,C.deserialize(JSON.parse(before),{deferPlacementGeometry:true}));ship._client=true;st.repeatRollback=null;st.sel=null;}console.error(e); sndUI('ui_error'); toast(esc(e.message||'操作できませんでした')); return false; }
+  try { res = fn();if(typeof applyPlacementRepeat==='function')applyPlacementRepeat(before);if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit(decks)&&what&&what!=='all')what='all'/* regression review 2026-12-16: a box the snap moved needs the whole preview redrawn */;if(typeof syncOwnedParts==='function'&&syncOwnedParts()&&snap()===before&&res==null)res='局点シールド発生器は ISD-72x に付いています。ISD-72x を動かすと一緒に動きます';/* 2026-12-04 the ISD-72x's own local field generator comes, moves and goes with its dome */ } catch (e) { if(st.repeatRollback===before){C.patchShip(ship,C.deserialize(JSON.parse(before),{deferPlacementGeometry:true}));ship._client=true;st.repeatRollback=null;st.sel=null;}console.error(e); sndUI('ui_error'); toast(esc(e.message||'操作できませんでした')); return false; }
   if (snap() === before) { if (!(opts && opts.silent)) toast(typeof res === 'string' ? res : '変化はありません'); return false; }
   sndEdit(label);
 
-  undoStack.push(before); if (undoStack.length > 60 && (typeof designUIEditSession!=='function'||!designUIEditSession())) undoStack.shift(); redoStack.length = 0;
+  undoStack.push(before); if (had) keepResults(before, had); if (undoStack.length > 60 && (typeof designUIEditSession!=='function'||!designUIEditSession())) undoStack.shift(); redoStack.length = 0;
   lastOp = label; touch(what || 'all'); scheduleStats(opts && opts.quiet ? -1 : 60); updateUndo(); autosave();
   return res == null ? true : res;
 }
 /* 2026-12-16 #135 (user「格納・貯蔵・運用は複数甲板を跨ぐ区画」): a pasted, moved or mirrored hangar or storage box, operations deck or height partition lands on the deck boundaries in the same undo step as the edit (the Worker snaps its own copy as well, so the editor would otherwise show the box off the decks) */
-function snapDecksAfterEdit(){try{if(ship&&ship.parts.some(p=>C.deckSnapPart(p))/* only a design with deck-snapped boxes measures its decks after an edit (test immediate-placement-no-main-geometry) */&&C.shipZoning?.(ship)==='decks'&&C.snapDeckParts(ship)){ship._cache=null;delete ship._interiorKey;return true;}}catch(e){}return false;}
-function beginDrag(label) { if (!dragSnap) { dragSnap = snap(); dragLabel = label; } }
+// 2026-12-28 (user「パーツ1つ設置したり設定弄る度に3〜5秒くらい固まるのはなぜ？」): the deck boundaries come from a survey of the whole ship's inside, 0.6 s for an Imperial, and it was made anew here after every structure placed or
+// changed. Here only an edit of those boxes and partitions themselves lands on the decks at once; where the ship's shape moved the decks under them, the Worker's answer to the edit brings them along.
+function deckBoxesText(){return JSON.stringify([(ship?.parts||[]).filter(p=>C.zoneBoxKind?.(p)||C.deckSnapPart?.(p)),ship?.zones,ship?.zoning],(k,v)=>k[0]==='_'?undefined:v);}
+function snapDecksAfterEdit(before){try{if(before!==undefined&&before===deckBoxesText())return false;if(ship&&ship.parts.some(p=>C.deckSnapPart(p))/* only a design with deck-snapped boxes measures its decks after an edit (test immediate-placement-no-main-geometry) */&&C.shipZoning?.(ship)==='decks'&&C.snapDeckParts(ship)){ship._cache=null;delete ship._interiorKey;return true;}}catch(e){}return false;}
+// 2026-12-28 (user「一つ動かして戻るを押したら計算がキャンセルされて元に戻るようにして」): what had been worked out for a design is kept beside the undo step that brings it back: its meshes, the caches of its parts, its figures. 元に戻す
+// and やり直し show that at once and the Worker drops what it was at; it then brings its own copy in line behind (view.settled: no figures are worked out again). Only references are held; an answer brings new only what
+// changed (YardWire), so a step weighs what its edit changed. The oldest go once the kept ones weigh more than KEPT_BYTES together.
+const KEPT_BYTES = 96e6, KEPT_STEPS = 12, keptResults = new Map();
+const privatesOf = o => { const out = {}; for (const k of Object.keys(o)) if (k[0] === '_') out[k] = o[k]; return out; };
+function resultsNow() {
+  if (!ship?._client || !ship._geoProxy?.surfaces || eng.error || eng.uploading || !eng.gen || eng.adoptedGen !== eng.gen || eng.geoGen !== eng.gen || meshStore.pendingGeometry || live.active || C.placementDraftStatus?.(ship)?.pending?.length) return null;
+  const kept = {ship: privatesOf(ship), items: {}, mesh: {...meshStore, geos: {...meshStore.geos}}, bytes: eng.genBytes?.gen === eng.gen ? eng.genBytes.n : 16e6, S: null};
+  for (const k of ['pendingGeometry', 'pendingSurfaceGeometry', 'pendingStatsGeometry', 'pendingPlacementResolution', 'plates']) delete kept.mesh[k];
+  for (const list of ['parts', 'fits', 'hatches']) kept.items[list] = new Map((ship[list] || []).map(o => [o.id, {o, own: privatesOf(o)}]));
+  if (S && eng.statsGen === eng.gen) Object.assign(kept, {S, profile: eng.profile, interior: eng.interior, statsMs: eng.statsMs, deckHeatM3: ship.deckHeatM3 || 0});
+  return kept;
+}
+function keepResults(step, kept) {
+  if (!kept) return; keptResults.delete(step); keptResults.set(step, kept);
+  let sum = 0; for (const q of keptResults.values()) sum += q.bytes;
+  for (const [k, q] of keptResults) { if (keptResults.size <= 1 || keptResults.size <= KEPT_STEPS && sum <= KEPT_BYTES) break; keptResults.delete(k); sum -= q.bytes; }
+}
+// The design has been put back to a step (restore, after touch): its kept results are shown as the answers of this generation. False: there are none, the Worker works it out.
+function showKept(kept) {
+  if (!kept || !ship?._client) return false;
+  for (const list of ['parts', 'fits', 'hatches']) { const at = kept.items[list]; if ((ship[list] || []).length !== at.size || (ship[list] || []).some(o => !at.has(o.id))) return false; }
+  for (const list of ['parts', 'fits', 'hatches']) ship[list] = (ship[list] || []).map(now => {
+    const {o, own} = kept.items[list].get(now.id);/* the very item its caches speak of; one that had been removed was read from the step as a new one */
+    for (const k of Object.keys(o)) if (k[0] === '_' || o !== now) delete o[k];
+    if (o !== now) for (const k of Object.keys(now)) if (k[0] !== '_') o[k] = now[k];
+    return Object.assign(o, own);
+  });
+  for (const k of Object.keys(ship)) if (k[0] === '_') delete ship[k];
+  Object.assign(ship, kept.ship); ship._client = true; ship._editorSnapshotGen = eng.gen;
+  editorPartsRevision++; const context = currentEditorGeometryContext(); ship._editorGeometryContext = context;
+  for (const p of ship.parts) {
+    if (C.isHullStructure?.(p) && p._hullShip) { p._hullShip = {...p._hullShip, hull: p.hullProfile, _hullData: p.hullData};/* the kept view looks at the profile as it was edited since; the step's is this one */ hydrateEditorHull(p); }
+    p._editorGeometryContext = context;
+  }
+  if (kept.S && kept.deckHeatM3 > 0) ship.deckHeatM3 = kept.deckHeatM3;
+  if (live.active || live.queued) clearPreview();
+  const {geos, ...rest} = kept.mesh;
+  for (const k of Object.keys(meshStore.geos)) if (!geos[k] && k !== 'armorPlates') { delete meshStore.geos[k]; if (view?.meshes?.[k]) { view.meshes[k].count = 0; view.meshes[k]._from = null; } }
+  eng.geoGen = eng.structGen = eng.fullGeoGen = eng.adoptedGen = eng.gen; eng.genBytes = {gen: eng.gen, n: kept.bytes};
+  meshStore.pendingGeometry = null; applyGeometry({gen: eng.gen, geos, ...Object.fromEntries(['glow', 'grid', 'ranges', 'fitRanges', 'districts', 'bounds', 'dims'].filter(k => rest[k] !== undefined).map(k => [k, rest[k]]))});
+  editorMountCache = null; editorBounds.ship = null; editorCraft.ship = null;
+  if (kept.S) onEngineStats({gen: eng.gen, stats: kept.S, profile: kept.profile, interior: kept.interior, statsMs: kept.statsMs, kept: true});
+  eng.keptGen = eng.gen; eng.settledGen = kept.S && eng.statsGen === eng.gen ? eng.gen : 0;/* sendEngineUpdate: these figures stand */
+  finishEngineAdoption({gen: eng.gen}, true); requestDraw(); return true;
+}
+let dragResults = null, dragDecks;
+function beginDrag(label) { if (!dragSnap) { if (typeof resultsNow === 'function') { dragResults = resultsNow(); dragDecks = deckBoxesText(); } dragSnap = snap(); dragLabel = label; } }
 function endDrag() {
   if (!dragSnap) return;
   if(typeof syncOwnedParts==='function'&&syncOwnedParts())touch('all');
-  if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit())touch('all');
-  if (snap() !== dragSnap) { undoStack.push(dragSnap); if (undoStack.length > 60 && (typeof designUIEditSession!=='function'||!designUIEditSession())) undoStack.shift(); redoStack.length = 0; lastOp = dragLabel; scheduleStats(30); updateUndo(); autosave(); }
-  dragSnap = null;
+  if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit(typeof dragDecks!=='undefined'?dragDecks:undefined))touch('all');
+  if (snap() !== dragSnap) { undoStack.push(dragSnap); if (typeof dragResults !== 'undefined' && dragResults) keepResults(dragSnap, dragResults); if (undoStack.length > 60 && (typeof designUIEditSession!=='function'||!designUIEditSession())) undoStack.shift(); redoStack.length = 0; lastOp = dragLabel; scheduleStats(30); updateUndo(); autosave(); }
+  dragSnap = null; if (typeof dragResults !== 'undefined') dragResults = null;
   const surface = meshStore.pendingSurfaceGeometry; meshStore.pendingSurfaceGeometry = null;
   if (surface) onEngineSurfaceGeometry(surface);
   const resolution=meshStore.pendingPlacementResolution;meshStore.pendingPlacementResolution=null;if(resolution)onEnginePlacementResolution(resolution);
   kickEngine();
 }
-function undo() { if(typeof shpSettle==='function')shpSettle();if(typeof designUIEditSession==='function'&&designUIEditSession()){endDrag();if(undoStack.length<=designUIEditSession().undo.length)return;} if (!undoStack.length) return; redoStack.push(snap()); lastOp = '元に戻す'; restore(undoStack.pop()); }
-function redo() { if(typeof shpSettle==='function')shpSettle();if (!redoStack.length) return; undoStack.push(snap()); lastOp = 'やり直し'; restore(redoStack.pop()); }
+function undo() { if(typeof shpSettle==='function')shpSettle();if(typeof designUIEditSession==='function'&&designUIEditSession()){endDrag();if(undoStack.length<=designUIEditSession().undo.length)return;} if (!undoStack.length) return; if (typeof stepAside === 'function') stepAside(redoStack); else redoStack.push(snap()); lastOp = '元に戻す'; restore(undoStack.pop()); }
+function redo() { if(typeof shpSettle==='function')shpSettle();if (!redoStack.length) return; if (typeof stepAside === 'function') stepAside(undoStack); else undoStack.push(snap()); lastOp = 'やり直し'; restore(redoStack.pop()); }
+function stepAside(stack) { const had = resultsNow(), now = snap(); stack.push(now); keepResults(now, had); }
 function updateUndo() { const session=typeof designUIEditSession==='function'?designUIEditSession():null;$('#btnUndo').disabled = !undoStack.length||!!session&&undoStack.length<=session.undo.length; $('#btnRedo').disabled = !redoStack.length; }
 function updateName() { const el = $('#shipName'); el.textContent = ship.name; el.setAttribute('aria-label', T('艦名と設計図')); }
 // Performance figures arrive from the engine after each edit settles.
@@ -2847,9 +2921,13 @@ function editorPartGeometryKey(p){const {label,airRole,aviationSurfaces,troopSea
 function editorGeometryContext(s){const bays=new Set((s.hatches||[]).map(h=>h.bay));return editorPublicKey([s.hull,s.hullSkin,s.hullBands,s.reference,s.cuts,s.subs,s.trenches,s.solidCuts,s.hatches,(s.parts||[]).filter(p=>bays.has(p.id)),(s.fits||[]).filter(f=>C.isShipLauncher?.(f)&&f.launcherEmbedded!==false||C.assetLauncherSunk?.(f))]);}
 const editorContext={ship:null,gen:-1,revision:-1,key:''};
 function currentEditorGeometryContext(){if(editorContext.ship!==ship||editorContext.gen!==eng.gen||editorContext.revision!==editorPartsRevision){Object.assign(editorContext,{ship,gen:eng.gen,revision:editorPartsRevision,key:editorGeometryContext(ship)});}return editorContext.key;}
+// 2026-12-28 (review): the page's own view of a hull structure's cache. What came from the Worker is kept there and here for later answers and undo steps (YardWire, keptResults), so it is never tied to the live
+// profile itself: a slider that writes into the profile would have changed it, and the hull was "not ready" after 元に戻す.
+const ownHullViews=new WeakMap();
 function hydrateEditorHull(p){
- const local=p?._hullShip;if(!C.isHullStructure?.(p)||!local)return false;
+ let local=p?._hullShip;if(!C.isHullStructure?.(p)||!local)return false;
  if(editorPublicKey(local.hull)!==editorPublicKey(p.hullProfile)||editorPublicKey(local._hullData)!==editorPublicKey(p.hullData))return false;
+ if(ownHullViews.get(local)!==p){p._hullShip=local={...local};ownHullViews.set(local,p);}
  local.hull=local._hullProfile=p.hullProfile;local._hullData=p.hullData;
  for(const k of ['cuts','trenches','solidCuts','subs','hatches'])Object.defineProperty(local,k,{enumerable:true,configurable:true,get:()=>p.hullData[k]||(p.hullData[k]=[]),set:v=>{p.hullData[k]=v;}});
  for(const k of ['hullSkin','hullBands','paint'/* 2026-12-11 'detail' retired: the sub-hull shows the standard detail */,'reference'])Object.defineProperty(local,k,{enumerable:true,configurable:true,get:()=>p.hullData[k],set:v=>{if(v==null)delete p.hullData[k];else p.hullData[k]=v;}});
@@ -2928,11 +3006,11 @@ function resolveEditorCacheReferences(c){
  const fix=v=>{if(!v||typeof v!=='object'||ArrayBuffer.isView(v)||seen.has(v))return;seen.add(v);if(Object.prototype.toString.call(v)==='[object Map]'){for(const[k,x]of v){if(x?.$r)v.set(k,ref(x));else fix(x);}return;}for(const k of Object.keys(v)){const x=v[k];if(x?.$r)v[k]=ref(x);else fix(x);}};fix(c);return c;
 }
 function onEngineAuthoringGeometry(msg){
- if(!ship||msg.gen<(eng.designGen||0)||msg.gen>eng.gen||!msg.sourceState||!msg.caches)return false;
- let src;try{src=JSON.parse(msg.sourceState);}catch(e){return false;}
- const context=currentEditorGeometryContext();if(editorGeometryContext(src)!==context)return false;
- const originals=new Map((src.parts||[]).map(p=>[p.id,p])),c=resolveEditorCacheReferences(msg.caches);
- for(const p of ship.parts){const cache=c.items?.parts?.[p.id],source=originals.get(p.id);if(!cache||!source||editorPublicKey(source)!==editorPublicKey(p))continue;Object.assign(p,cache);p._solidCutShip=ship;if(C.isHullStructure?.(p)&&!hydrateEditorHull(p))continue;p._editorGeometryContext=context;const q=requestedPart(p);Object.assign(q,cache);q._solidCutShip=ship;if(C.isHullStructure?.(q)&&!copyEditorHullCache(p,q))continue;const record=requestedParts.records.get(p.id);if(record)record.geometryContext=context;}
+ if(!ship||msg.gen<(eng.designGen||0)||msg.gen>eng.gen||!msg.caches)return false;
+ const now=msg.gen===eng.gen,sourceState=msg.sourceState??eng.sentStates?.get(msg.gen);if(!sourceState)return false;let src;try{src=now?ship:JSON.parse(sourceState);}catch(e){return false;}/* 2026-12-28 the design of this very edit needs no comparing with itself */
+ const context=currentEditorGeometryContext();if(!now&&editorGeometryContext(src)!==context)return false;
+ const originals=new Map((src.parts||[]).map(p=>[p.id,p])),c=msg.$marks?(YardWire.relink(msg.$marks,shipFinder()),msg.caches):resolveEditorCacheReferences(msg.caches);
+ for(const p of ship.parts){const cache=c.items?.parts?.[p.id],source=originals.get(p.id);if(!cache||!source||source!==p&&editorPublicKey(source)!==editorPublicKey(p))continue;Object.assign(p,cache);p._solidCutShip=ship;if(C.isHullStructure?.(p)&&!hydrateEditorHull(p))continue;p._editorGeometryContext=context;const q=requestedPart(p);Object.assign(q,cache);q._solidCutShip=ship;if(C.isHullStructure?.(q)&&!copyEditorHullCache(p,q))continue;const record=requestedParts.records.get(p.id);if(record)record.geometryContext=context;}
  if(c.geoProxy){ship._geoProxy={...ship._geoProxy,...c.geoProxy};if(ship._editorGeometryContext!==context){delete ship._geoProxy.surfaces;delete ship._geoProxy.surfacePartitions;}ship._editorGeometryContext=context;}
  editorMountCache=null;editorBounds.ship=null;editorCraft.ship=null;dirty.overlay=true;requestDraw();return true;
 }
@@ -3224,6 +3302,8 @@ function refreshOverlay() {
     ls.part(shape(it), cy); const tw = twinOfItem('parts', it); if (tw) ls.part(shape(tw), [105, 195, 220, 140]);
     const vt = it.vt != null ? ship.parts.find(q => q.id === it.vt) : null; if (vt) { ls.part(shape(vt), [105, 195, 220, 140]); const vtw = twinOfItem('parts', vt); if (vtw) ls.part(shape(vtw), [105, 195, 220, 100]); }
   }
+  // 2026-12-28 a part put down that turned out not to stand there (designFaultBar).
+  if (fleet.mode === 'design') for (const t of C.placementDraftStatus?.(ship)?.failed || []) { const q = selFind(t.list, t.id); if (q) t.list === 'parts' ? ls.part(shape(q), [255, 86, 76, 255]) : ls.fit(q, [255, 86, 76, 255], ship); }
   // Parts that touch neither the hull nor anything connected to it are outlined in red.
   if (S?.ungrounded && fleet.mode === 'design') { const red = [255, 86, 76, 255], gp = new Set(S.ungrounded.parts), gf = new Set(S.ungrounded.fits); for (const p of ship.parts) if (gp.has(p.id)) ls.part(shape(p), red); for (const f of ship.fits) if (gf.has(f.id)) ls.box(C.fitAABB(f), red); }
   if(typeof designUI!=='undefined'&&designUI.drawer&&designUI.parentId!=null){const parent=designParent(designUI.parentId);if(parent?.c)ls.part(shape(parent),[240,170,70,220]);}
@@ -5448,7 +5528,7 @@ const designUI={space:'exterior',category:'structure',drawer:false,details:false
 const DESIGN_MODE_NAMES={horizontal:'水平配置',vertical:'垂直配置',surface:'面配置',clip:'構造物範囲での切り取り','preserve-volume':'容積を保って配置',direct:'通常配置'};
 function designUIEditSession(){const q=designUI.editSession;return q?.source===ship?q:null;}
 function designUIEditDirty(){const q=designUIEditSession();return !!q&&snap()!==q.before;}
-function designUISavedDesign(){if(typeof shpSettle==='function')shpSettle();const q=designUIEditSession();if(q)return structuredClone(q.design);if(typeof S!=='undefined'&&!S||C.placementDraftStatus?.(ship)?.ready===false||typeof eng!=='undefined'&&(eng.adoptedGen<eng.gen||eng.statsGen<eng.gen))return JSON.parse(JSON.stringify({...ship,...(ship.surfaces?{surfaces:{...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??(ship.surfaces.armorOnly===1?undefined/* as engineShipState */:ship.armor?.hull??0)}}:{}),format:'starship-yard',v:3,saveId:undefined},(key,value)=>key.startsWith('_')?undefined:value));return C.serialize(ship);}
+function designUISavedDesign(ask){if(typeof shpSettle==='function')shpSettle();const q=designUIEditSession(),away=!!(typeof S!=='undefined'&&!S||C.placementDraftStatus?.(ship)?.ready===false||typeof eng!=='undefined'&&(eng.adoptedGen<eng.gen||eng.statsGen<eng.gen));if(ask==='plain')return !q&&away;/* the design as it stands, nothing worked out of it (snap) */if(q)return structuredClone(q.design);if(away)return JSON.parse(JSON.stringify({...ship,...(ship.surfaces?{surfaces:{...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??(ship.surfaces.armorOnly===1?undefined/* as engineShipState */:ship.armor?.hull??0)}}:{}),format:'starship-yard',v:3,saveId:undefined},(key,value)=>key.startsWith('_')?undefined:value));return C.serialize(ship);}
 function designUIEditBegin(){
  if(designUI.editRestoring||designUIEditSession()||!designUI.drawer||designUI.details||designUI.context==='battery'/* a battery is applied on its own through the Worker (batterySubmit) */||st.tab!=='edit'&&!designUI.context||designUI.layout&&designUI.layout!=='edit'||!st.sel||!designEntityEditable(st.sel.list,selItem()))return;
  const design=structuredClone(designUISavedDesign()),before=snap();designUI.editSession={source:ship,before,design,length:autosaveShipLength(),selected:{...st.sel},initialSelected:{...st.sel},undo:undoStack.slice(),redo:redoStack.slice()};
@@ -5885,7 +5965,7 @@ function toggleDesignMetrics(){const open=!designMetricsOpen();st.metricsOpen=op
 function designUIMetrics(){
  designUIInfoPanel();
  const el=$('#designMetrics');if(!el)return;
- const stage=designUIPlacementStage(),pending=!eng.ready||eng.statsGen<eng.gen||stage.pending.length>0,failed=!!eng.error||stage.failed.length>0;
+ const stage=designUIPlacementStage();if(typeof designFaultBar==='function')designFaultBar(stage);const pending=!eng.ready||eng.statsGen<eng.gen||stage.pending.length>0,failed=!!eng.error||stage.failed.length>0;
  el.dataset.state=failed?'failed':pending?'pending':'current';
  const M=S?catalogStats(S):null;
  const thermal=C.heatReadoutRates?.(S?.heat),heatTitle=T('各設備の計算済み負荷条件における最大発熱の合計です。'),rejectionTitle=T('艦内の熱エネルギー変換装置や主翼の放出面など、排熱設備の定格能力の合計です。実際の排熱量は、熱の種類や輸送経路によって変わります。');
@@ -5894,6 +5974,23 @@ function designUIMetrics(){
  if(!open){el.innerHTML=head;return;}
  const gen=S?.generation??(typeof ship!=='undefined'&&ship?C.shipGeneration(ship):0);/* 2026-12-27 */
  el.innerHTML=`${head}<div><dt>${T('全長')}</dt><dd>${S?.dims?fLen(S.dims[0]):'—'}</dd></div>${gen?`<div data-design-metric="generation"><dt>${T('艦の世代')}</dt><dd title="${esc(techGenName(gen))}">${T(`第${gen}世代`)}</dd></div>`:''}<div><dt>${T('質量')}</dt><dd>${S?fMass(S.mass):'—'}</dd></div><div><dt>${T('出力')}</dt><dd>${M?fW(M.power):'—'}</dd></div><div><dt>${T('最大加速')}</dt><dd>${M?fG(M.accelG):'—'}</dd></div><div data-design-metric="equipment-heat"><dt title="${esc(heatTitle)}" aria-label="${esc(T('設備の最大発熱量'))}">${T('設備の最大発熱量')}</dt><dd>${thermal?.equipmentMaxHeatW!=null?fW(thermal.equipmentMaxHeatW):'—'}</dd></div><div data-design-metric="rejection-capacity"><dt title="${esc(rejectionTitle)}" aria-label="${esc(T('排熱能力'))}">${T('排熱能力')}</dt><dd>${thermal?.rejectionCapacityW!=null?fW(thermal.rejectionCapacityW):'—'}</dd></div>`/* 2026-12-07 Q-20: the compact combat power-split bar is gone with the estimate */;
+}
+// 2026-12-28 (user「先に置いて計算はバックグランドで動かすようにして」): a part is put down before it is worked out. One that turns out not to stand there stays where it is, outlined in red (refreshOverlay), and this bar names it with the
+// reason: 直す selects it; 元に戻す takes back the edit that put it there or moved it, when that was the last one; after other edits only the part itself is taken off (外す). Saving and launching keep their rules.
+const designFault={shut:'',key:'',html:''};
+function designFaultText(item,list){return (list==='fits'?T(C.FITS[item.k]?.name||item.k):T(C.partLabel(item)))+' #'+item.id+'：'+T(C.placementFailureRecord?.(item)?.error||item._placementFailureMessage||'配置の計算で問題が見つかりました。位置や接続を修正してください。');}
+function designFaultLast(item,list){const step=undoStack[undoStack.length-1];if(!step)return false;try{const was=JSON.parse(step)[list]?.find(q=>q.id===item.id);return !was||C.placementPendingInputKey(was)!==C.placementPendingInputKey(item);}catch(e){return false;}}
+function designFaultBar(stage){
+ const el=$('#designFaultBar');if(!el)return;const rows=(stage.failed||[]).map(t=>({list:t.list,item:selFind(t.list,t.id)})).filter(r=>r.item),session=designUIEditSession(),on=rows.length>0&&fleet.mode==='design'&&!trial.on&&!session&&!titleVisible();
+ const key=on?rows.map(r=>r.list+r.item.id+r.item.placement?.validationSourceKey).join():'';if(!on||designFault.shut===key){el.hidden=true;designFault.key='';return;}el.hidden=false;const at=key+'|'+undoStack.length;if(designFault.key===at)return;designFault.key=at;
+ const {list,item}=rows[0],back=designFaultLast(item,list);
+ el.innerHTML=`<p role="alert">${esc(designFaultText(item,list))}${rows.length>1?esc(T(`（ほか ${rows.length-1} 個）`)):''}</p><div class="design-fault-actions"><button type="button" class="btn primary" data-design-fault="fix">${esc(T('直す'))}</button><button type="button" class="btn" data-design-fault="${back?'undo':'drop'}">${esc(T(back?'元に戻す':'外す'))}</button><button type="button" class="btn ghost" data-design-fault="shut" aria-label="${esc(T('この知らせを閉じる'))}">×</button></div>`;
+}
+function designFaultPress(what){
+ const t=designUIPlacementStage().failed.find(t=>selFind(t.list,t.id));if(!t)return;
+ if(what==='shut'){designFault.shut=designUIPlacementStage().failed.map(t=>[t,selFind(t.list,t.id)]).filter(r=>r[1]).map(([t,q])=>t.list+q.id+q.placement?.validationSourceKey).join();designUIMetrics();return;}
+ if(what==='undo'){designUICancel();undo();return;}
+ dsIssuePick({targets:[t]});if(what==='drop')editDelete();
 }
 function designUISchedulePreview(){
  cancelAnimationFrame(designUI.previewFrame);designUI.previewFrame=requestAnimationFrame(()=>{
@@ -6033,7 +6130,7 @@ function designUIPlaceDraft(rows,request,list){
   if(made.some(item=>item.landingEquipment||C.CRAFT_SYSTEM_KEYS?.includes(item.k)))ship.systemsVersion=1;
   /* 2026-12-16 #135 (user「格納・貯蔵・運用は複数甲板を跨ぐ区画」): a new operations deck stands on the decks (a saved one keeps its height until its deck fields are set) */
   if(list==='parts'&&made.some(item=>item.k==='hangar')&&C.shipZoning(ship)==='decks')for(const item of made)if(item.k==='hangar'&&Array.isArray(item.room)&&!Number.isInteger(item.deckSpan)){const f=C.deckFitOf(ship,item);if(f)Object.assign(item,f);}
-  if(list==='parts')try{C.snapDeckParts(ship);}catch(e){}
+  if(list==='parts'&&made.some(item=>C.zoneBoxKind?.(item)||C.deckSnapPart?.(item))/* 2026-12-28 as deckBoxesText */)try{C.snapDeckParts(ship);}catch(e){}
  },list);}finally{designUI.committing=false;}
  if(!ok)return false;
  if(list==='parts'&&typeof rememberEngineCore==='function')for(const item of made)if(item.k==='engineCore')rememberEngineCore(item);
@@ -6077,7 +6174,7 @@ function onEnginePlacementResolution(msg){
  }
  live.derivedRevision=(live.derivedRevision||0)+1;
  for(const list of ['parts','fits'])if(changed[list].length)queuePreview(list,changed[list]);
- designUIBar();designUIMetrics();designUIEditStatus();renderInspBar();autosave();requestDraw();return true;
+ designUIBar();designUIMetrics();designUIEditStatus();renderInspBar();if(accepted.some(row=>row.error))refreshOverlay();/* 2026-12-28 in red */autosave();requestDraw();return true;
 }
 
 // Each tap owns a transaction. A stamp rebases against all earlier accepted
@@ -6183,8 +6280,9 @@ function designUIConfirm(){
 function bindDesignUI(){
  $('#btnTrialQuick')?.addEventListener('click',()=>designUITrialStart());
  const viewport=$('#viewport'),dock=$('#dock');if(!viewport||!dock)return;
- viewport.insertAdjacentHTML('beforeend','<aside id="designInfoWindow" data-design-info class="design-info" hidden aria-label="部品情報"></aside><aside class="design-readouts" id="designReadouts" aria-label="艦艇の諸元と点検"><dl class="design-metrics" id="designMetrics" aria-label="艦艇の主要諸元"></dl><section id="designInspection" class="design-inspection"></section></aside><div class="design-placement-bar" id="designPlacementBar" hidden></div><div class="design-motion-bar" id="designMotionBar" role="group" aria-label="動きを見る" hidden></div>');
+ viewport.insertAdjacentHTML('beforeend','<aside id="designInfoWindow" data-design-info class="design-info" hidden aria-label="部品情報"></aside><aside class="design-readouts" id="designReadouts" aria-label="艦艇の諸元と点検"><dl class="design-metrics" id="designMetrics" aria-label="艦艇の主要諸元"></dl><section id="designInspection" class="design-inspection"></section></aside><div class="design-placement-bar" id="designPlacementBar" hidden></div><div class="design-fault-bar" id="designFaultBar" hidden></div><div class="design-motion-bar" id="designMotionBar" role="group" aria-label="動きを見る" hidden></div>');
  const inspection=$('#inspBar');if(inspection)$('#designInspection').append(inspection);
+ $('#designFaultBar')?.addEventListener?.('click',e=>{const b=e.target.closest?.('[data-design-fault]');if(b)designFaultPress(b.dataset.designFault);});
  $('#designMetrics')?.addEventListener('click',e=>{if(e.target.closest?.('[data-dmtoggle]'))toggleDesignMetrics();});
  document.querySelector('.main').insertAdjacentHTML('beforeend','<nav class="design-menu" id="designMenu" aria-label="艦艇設計"><div class="seg" role="group" aria-label="配置する空間"><button type="button" data-design-space="exterior" aria-pressed="true">外装</button><button type="button" data-design-space="interior" aria-pressed="false">内装</button></div><button type="button" class="btn" data-design-open="new">新規配置</button><button type="button" class="btn ghost" data-design-open="list">設置一覧</button><button type="button" class="btn ghost" data-design-open="zones">区画割</button><button type="button" class="btn ghost" data-design-open="decks">甲板</button><button type="button" class="btn ghost" data-design-open="planned">想定搭載</button><button type="button" class="btn ghost" data-design-open="gunsys">システム設計</button><button type="button" class="btn ghost" data-design-open="performance">性能</button></nav>');
  dock.insertAdjacentHTML('beforeend','<div class="design-edit-footer" id="designEditFooter" data-design-edit-footer hidden></div>');

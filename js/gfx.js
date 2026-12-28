@@ -5161,6 +5161,10 @@ function buildSurfaceLayers(ship,ranges,opt,key){
  return {surfaceArmor:armor,surfaceDevices:devices,surfaceDetail:detail};
 }
 function meshParts(ship,opt){
+  if(!ship._client&&!ship._lockedCache&&C.withDesignHeld){C.syncCompartments(ship);return C.withDesignHeld(ship,()=>meshPartsHeld(ship,opt));}/* 2026-12-28 */
+  return meshPartsHeld(ship,opt);
+}
+function meshPartsHeld(ship,opt){
   const result=v3MeshParts(ship,opt);Object.assign(result.g,meshReferenceParts(ship,result.ranges));structureDetails(ship,result);
   routeBuriedApparatus(ship,result);
   Object.assign(result.g,meshSurfaceLayers(ship,result.ranges,{coded:!!opt.coded}));
