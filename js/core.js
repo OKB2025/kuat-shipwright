@@ -12887,11 +12887,12 @@ function fightShip(u,move=true){
 const freshShip=(p,pos)=>({p,pos,cap:Math.max(0,p?.shieldBuffer||0),shield:1,weapon:1,gas:Number.isFinite(p?.systems?.laserGasSeconds)?Math.max(0,p.systems.laserGasSeconds)*laserGasRateTTs(p):Infinity,store:Math.max(0,p?.mainStore?.tt||0),storeCap:Math.max(0,p?.mainStore?.tt||0),move:true});
 // What two sides do to each other from where their ships stand: each ship fires at the nearest enemy and faces its field to it (as shieldFaceStep). Per side: fire (TT/s landed: plant, run: of it while running, feed), emit, take: the fire it can
 // take before it is worn down (its fields' charge down to where the fire from the side comes through, over what a TT landed takes off them), alive: its ships that can fire.
-function fightExchange(A,Z,posA,slowThr=0/* of their top speed: the mean speed of A's ships while they slow down */){
+const NEAR_CUT=Math.pow(.1,-1/FIGHT_JUDGE.nearest)*1.001;
+function fightExchange(A,Z,posA,slowThr=0/* of their top speed: the mean speed of A's ships while they slow down */,memo=null/* between the distances of one judgement: what does not move stays as far apart as it was */){
  // [enemy, distance, share] of the enemies a ship may be firing at: the nearest, and those about as near by (nearest / distance)^FIGHT_JUDGE.nearest
- const near=(from,list,pos)=>{const d=[];let bd=Infinity;for(let j=0;j<list.length;j++){const q=pos?pos[j]:list[j].pos,v=Math.max(1,Math.hypot(q[0]-from[0],q[1]-from[1],q[2]-from[2]));d.push(v);if(v<bd)bd=v;}let l=[],n=0;for(let j=0;j<d.length;j++){const w=Math.pow(bd/d[j],FIGHT_JUDGE.nearest);if(w>.1)l.push([j,d[j],w]);}
+ const near=(from,list,pos,was)=>{const d=was||new Array(list.length);let bd=Infinity;for(let j=0;j<list.length;j++){const q=pos?pos[j]:list[j].pos;let v;if(was&&was.on&&q===list[j].pos)v=d[j];else{const x=q[0]-from[0],y=q[1]-from[1],z=q[2]-from[2];d[j]=v=Math.max(1,Math.sqrt(x*x+y*y+z*z));}if(v<bd)bd=v;}if(was)was.on=true;let l=[],n=0;for(let j=0;j<d.length;j++){if(d[j]>bd*NEAR_CUT)continue;const w=Math.pow(bd/d[j],FIGHT_JUDGE.nearest);if(w>.1)l.push([j,d[j],w]);}
   if(l.length>4)l=l.sort((x,y)=>x[1]-y[1]).slice(0,4);for(const x of l)n+=x[2];for(const x of l)x[2]/=n;return l;};
- const pa=A.map((x,i)=>near(posA[i],Z)),pz=Z.map(x=>near(x.pos,A,posA)),at=(S,i)=>S===A?posA[i]:Z[i].pos;
+ const keep=memo&&(memo.z||(memo.z=Z.map(()=>new Array(A.length)))),kept=memo&&(memo.a||(memo.a=new Array(A.length))),pa=A.map((x,i)=>kept&&posA[i]===x.pos?kept[i]||(kept[i]=near(posA[i],Z)):near(posA[i],Z)),pz=Z.map((x,i)=>near(x.pos,A,posA,keep&&keep[i])),at=(S,i)=>S===A?posA[i]:Z[i].pos;
  const side=(S,to,T)=>{const o={own:0,plant:0,run:0,slow:0,feed:0,emit:0,emitFeed:0,on:new Map()};S.forEach((x,i)=>{for(const [j,dc,w] of to[i]){const d=Math.max(0,dc-len(hullHalf(T[j].p))*.5/* to the hull, not its middle (fleetFireDistance) */),f=pairFireAt(x.p,T[j].p,d),k=x.weapon*w,mis=f.missiles*w,feed=x.storeCap>0&&f.hit>0?(x.store>0?x.storeCap/MAIN_FEED.burstS:0)/weaponInputFactor(x.p):0,plant=f.plant*k+mis,all=plant+feed*f.hit*k;
    o.plant+=plant;if(x.move)o.own+=all;o.run+=f.plant*k*(x.move?f.run:1)+mis;o.slow+=f.plant*k*(x.move&&!runsSilent(x.p)/* such a ship's guns are served first and leave its engines nothing */?gunRunShare(x.p,f.input,slowThr):1)+mis;o.feed+=feed*f.hit*k;o.emit+=f.emit*k;o.emitFeed+=feed*k;if(all>0){const h=T[j].group??j,g=x.group??i;let l=o.on.get(h);if(!l)o.on.set(h,l=new Map());l.set(g,(l.get(g)||0)+all);}}});return o;};
  const a=side(A,pa,Z),z=side(Z,pz,A),k0=(1-SHIELD_MODEL.deflectMax)*(SHIELD_MODEL.debit||1);
@@ -12932,9 +12933,9 @@ function fightJudge(A,Z,ds,o={}){
  // how long till one of a side's stocks (gas, charging zones) runs out: no step goes past it by more than half a second
  const lasts=(g,s,x)=>Math.min(g>0&&x.emit>0?Math.max(.5,g/(x.emit+(s>0?x.emitFeed:0))):Infinity,s>0&&g>0&&x.emitFeed>0?Math.max(.5,s/x.emitFeed):Infinity);
  const at=v0>0&&first<from?[...new Set(ds.map(d=>d<=from+1?Math.min(d,Math.max(first,Math.min(...ds))):d))]:[...ds];
- for(const d of at.sort((x,y)=>y-x)){
+ const memo={};for(const d of at.sort((x,y)=>y-x)){
   if(d>from+1)continue;const way=wayIn(d,reach??d),to=new Map();for(const x of cl){const c=spot(x,d);for(const y of x.l)to.set(y,add(y.pos,sub(c,x.c)));}
-  const posA=A.map(x=>to.get(x)||x.pos),x=fightExchange(A,Z,posA,way.thr);if(reach==null&&x.a.plant+x.a.feed+x.z.plant+x.z.feed>0)reach=lastD??d;
+  const posA=A.map(x=>to.get(x)||x.pos),x=fightExchange(A,Z,posA,way.thr,memo);if(reach==null&&x.a.plant+x.a.feed+x.z.plant+x.z.feed>0)reach=lastD??d;
   if(last){const dt=Math.max(0,way.t-ran),n=Math.max(1,Math.min(8,Math.ceil(dt/3)));for(let i=0;i<n;i++)spend(w,i<n/2?last:x,dt/n,true,way.slow);}ran=Math.max(ran,way.t);last=x;lastD=d;
   const v={...w};let t=0;for(let i=0;i<FIGHT_JUDGE.steps&&v.a<1&&v.z<1&&t<FIGHT_JUDGE.maxS;i++){const fa=v.gA>0?x.a.plant+(v.sA>0?x.a.feed:0):0,fz=v.gZ>0?x.z.plant+(v.sZ>0?x.z.feed:0):0;if(!(fa>0)&&!(fz>0))break;
    const la=alive(A.length,1-v.a),lz=alive(Z.length,1-v.z),dt=Math.min(FIGHT_JUDGE.maxS-t,fa>0&&la>0?x.z.take/(fa*la*k)*falls(Z.length,1-v.z):Infinity,fz>0&&lz>0?x.a.take/(fz*lz*k)*falls(A.length,1-v.a):Infinity,lasts(v.gA,v.sA,x.a),lasts(v.gZ,v.sZ,x.z));spend(v,x,dt,false);t+=dt;}
@@ -30002,11 +30003,11 @@ const foeDrift = (us, side, t) => { const l = us.filter(x => x.side !== side && 
 // Whether a group on its way to t is to come at it from two sides: where that is judged to leave it better off than coming on together (C.fleetGroupPick, by more than C.FIGHT_JUDGE.tie). Asked every FIGHT_JUDGE.everyS on the way in, not once the halves would have no room to draw apart.
 function pincerFor(w, tf, list, t, us, ac, e, h) {
  if (list.length < 2) return tf.pincer = null;
- const key = t.group + '|' + list.map(u => u.id).join(), P = tf.pincer?.key === key ? tf.pincer : null, reach = Math.max(...list.map(u => C.fleetReach(u.p)), C.fleetReach(asSeen(w, list[0].side, t, list).p));if (P && (h < reach * 1.1 || w.time - P.at < C.FIGHT_JUDGE.everyS)) return P;/* once in reach it goes through with it */if (!P) tf.pincer = null;if (!P && tf.pinAt?.key === key && w.time - tf.pinAt.at < C.FIGHT_JUDGE.everyS) return null;tf.pinAt = {key, at: w.time};
+ const key = t.group + '|' + list.map(u => u.id).join(), P = tf.pincer?.key === key ? tf.pincer : null;if (P && (h < P.reach * 1.1 || w.time - P.at < C.FIGHT_JUDGE.everyS)) return P;/* once in reach it goes through with it */if (!P) tf.pincer = null;if (!P && tf.pinAt?.key === key && w.time - tf.pinAt.at < C.FIGHT_JUDGE.everyS) return null;tf.pinAt = {key, at: w.time};
  const half = P?.half || pincerHalves(list, u => (u.pos[0] - ac[0]) * -e[2] + (u.pos[2] - ac[2]) * e[0]);if (!half) return null;
  const side = list[0].side, V = fightView(w, side, us), q = asSeen(w, side, t, list), ids = new Set(list.map(u => u.id)), wing = Object.fromEntries(list.map(u => [u.id, half[u.id] ? PINCER.angle : -PINCER.angle])), foes = V.foes.some(x => x.id === t.id) ? V.foes : [...V.foes, q], o = {allies: V.own.filter(x => !ids.has(x.id)), mark: foeMid(w, V.foes, t) || ac, damage: V.damage};
  const one = C.fleetGroupPick(list, foes, o), two = C.fleetGroupPick(list, foes, {...o, wing, axis: P?.e || e});if (P) { P.at = w.time;if (two) P.d = two.d;return P; }if (!two || h - two.d < two.d * PINCER.room || one && !(two.s > one.s + C.FIGHT_JUDGE.tie)) return null;
- blog(w, list[0].sys, `${w.groups.get(list[0].group)?.name || ''}：二手に分かれて挟みにかかる`, list[0]);return tf.pincer = {key, half, wing, d: two.d, at: w.time, e: [...e], there: [false, false]};
+ blog(w, list[0].sys, `${w.groups.get(list[0].group)?.name || ''}：二手に分かれて挟みにかかる`, list[0]);return tf.pincer = {key, half, wing, d: two.d, reach: Math.max(...list.map(u => C.fleetReach(u.p)), C.fleetReach(q.p)), at: w.time, e: [...e], there: [false, false]};
 }
 function pincerStep(tf, list, ac, ve/* the enemy's mean velocity */, meet/* how near the nearest enemy is to ships of ours */, sd, st, cap, acc, drag, dt) {
  const P = tf.pincer, c = scale(list.reduce((n, u) => add(n, u.pos), [0, 0, 0]), 1 / list.length);
