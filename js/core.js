@@ -34296,7 +34296,7 @@ const DEEP = Object.freeze({follow: 380, commit: .6, out: 350, home: 190, again:
 const RANK = Object.freeze({wide: 42, deep: 55, files: 6, pace: 1.8, fire: 300, every: 6, volley: 2.2, shock: .25, open: 1.15, bomb: 1.5, halt: 30, close: 130, worn: .35, lost: 60, fog: [.5, .75], even: [3, 9]});
 // raid: airDelay, airAgain: s for a strike that men on the spot lead in, bomb: what it drops, on the spot it is to hit; hunt: m within which a team goes for a heavy walker with its charges; hurt: the strength at which a unit breaks off, since the last time (of what it had then); back: m it goes, rest: s it stays away; watch: m from an objective at which the teams lie; from: m
 // of the fear of an enemy they know of (they go round it); insert: m from an objective at which a craft sets a team down.
-const RAID = Object.freeze({airDelay: 12, airAgain: 25, bomb: Object.freeze({pen: 130, dmg: 75, ion: false}), hurt: .7, back: 450, rest: 60, watch: 420, from: 480, insert: [450, 800, 1500], hunt: 750});
+const RAID = Object.freeze({airDelay: 12, airAgain: 25, bomb: Object.freeze({pen: 130, dmg: 75, ion: false}), hurt: .7, back: 450, rest: 60, watch: 420, from: 480, insert: [800, 1500], hunt: 750});
 // 2026-12-28 The squads and their carriers (docs/imperial-squads-2026-12-28.md; the way they fight after the user's 「これの動き方を参考にできない？」, Grau and Bartles, The Russian Way of War, pages 104-120). u.sq: the type a squad's carrier is of, u.car: the one it has (the id of a vehicle of a platoon, q.id), v.apc: a platoon of them.
 // out: m from the enemy at which they get out at the least (the book: some 400), clear: beyond the reach of his men's rockets, far: at the most (a kilometre there); arms: launchers and vehicles near by under which they stay in and drive on; again: so many m farther he must be for them to get in; back: m the carriers keep behind their squads, near enough to fire over them, and out of reach
 // of the rockets as far as that goes; hop: m they go from one place to fire from to the next; heads: men that a squad counts for with those who ask how strong an enemy is (its platoon). tanks: m that they follow behind the tanks; fetch, wait: squads farther off than so many m, or for so many s on the way to them, are fetched; calm: s without an enemy near before a squad gets in again. ★ clear, arms, again, hop, tanks, fetch, wait, calm.
@@ -34490,8 +34490,8 @@ function shade(b, sd, K) {
  for (let c = 0; c < NN; c++) if (v[c] > 0) { const [x, y] = navMid(c);let f = 0;for (const p of foes) f = Math.max(f, 1 - hyp(p[0] - x, p[1] - y) / RAID.from);if (f > 0) v[c] *= 1 / (1 + 5 * f); }
  const S = {...K, v, flows: new Map()};m.set(K.key, {t: b.time, K: S});return S;
 }
-// Where a craft of the raiders comes down: teams that hide go in near an objective each, the rest where any force would.
-function insertAt(b, sd, us, k) { const todo = b.goal ? [goalOf(b)] : b.map.objectives.filter(o => o.owner !== sd.id), team = us.length && us.every(u => u.men === 'commando'), o = todo[team ? k % Math.max(1, todo.length) : 0];return o ? {at: o.pos, lo: RAID.insert[team ? 0 : 1], hi: RAID.insert[team ? 1 : 2]} : null; }
+// Where a craft of the raiders comes down: out of reach of the next objective, the teams that hide with the others (set down alone nearer in, they fell before the platoons came).
+function insertAt(b, sd) { const o = b.goal ? goalOf(b) : b.map.objectives.find(q => q.owner !== sd.id);return o ? {at: o.pos, lo: RAID.insert[0], hi: RAID.insert[1]} : null; }
 // The Jedi goes at the head of a platoon, and leaves it for a vehicle or men close by.
 function leadJedi(b, sd, u, go, vis) {
  const men = go.filter(q => q.kind === 'inf' && !q.P.blade), t = nearest(b, u, vis, JEDI.hunt, e => e.kind !== 'inf') || nearest(b, u, vis, JEDI.foe, e => e.kind === 'inf');if (t) { setOn(u, t);return; }
@@ -35217,7 +35217,7 @@ function flightTick(b, sd) {
  }
  const busy = mine.filter(L => L.lost == null), go = holds.filter(h => h.cargo.size).sort((p, q) => q.c.dims[0] * q.c.dims[1] - p.c.dims[0] * p.c.dims[1]), wave = sd.waves && T - sd.sent < 90 ? sd.waves/* those free a little later belong to it */ : (sd.waves || 0) + 1, memo = new Map();let k = 0;
  for (const h of go) {
-  const c = h.c, s = c.stand ? shipSpot(b, sd, c, busy) : landingSpot(b, sd, c.dims, busy, sd.way === 'raid' ? insertAt(b, sd, [...h.cargo.keys()], k) : null, memo);if (!s) { for (const [u, m] of h.cargo) u.aboard -= m;c.back = T + FLIGHT.view + 10;if (c.stand) shipWaits(b, sd, c, busy);continue; }
+  const c = h.c, s = c.stand ? shipSpot(b, sd, c, busy) : landingSpot(b, sd, c.dims, busy, sd.way === 'raid' ? insertAt(b, sd) : null, memo);if (!s) { for (const [u, m] of h.cargo) u.aboard -= m;c.back = T + FLIGHT.view + 10;if (c.stand) shipWaits(b, sd, c, busy);continue; }
   if (s.exits) { const n = Math.max(1, Math.floor(s.exits.reduce((n, e) => n + e.wide, 0) / SHIP_DOWN.lane));h.run *= h.lanes / n;h.lanes = n; }/* only the ramps that lead somewhere there */
   const doors = c.doors > 1 ? c.doors : 0/* 2026-12-27 its men have doors of their own: they come out beside the vehicles, so many files at once */, t1 = Math.max(T + FLIGHT.view, c.trips ? c.back + h.run/* loading takes as long as letting out */ : 0) + (c.stand ? SHIP_DOWN.after : 0) + k * Math.min(4, 60 / go.length), t2 = t1 + FLIGHT.ramp * (c.stand ? 1.5 : 1);let t = t2, tm = t2;
   const cargo = [...h.cargo].sort((p, q) => (q[0].kind === 'veh') - (p[0].kind === 'veh')).map(([u, m]) => { if (doors && u.kind === 'inf') { const a = tm;tm += outTime(u, m) / doors;return {u: u.id, m, out: 0, a, e: tm}; }const a = t;t += outTime(u, m) / h.lanes;return {u: u.id, m, out: 0, a, e: t, ...(s.exits ? {x: h.x = ((h.x ?? -1) + 1) % s.exits.length} : {})}; });t = Math.max(t, tm);

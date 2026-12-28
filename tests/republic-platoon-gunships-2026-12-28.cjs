@@ -49,6 +49,12 @@ test('in a sweep a platoon is taken up and set down again by its own gunship', (
  assert.ok(hops >= 5, `${hops} flights`);
 });
 
+test('in a sweep the commandos, who have craft of their own now, still come down with the platoons and not alone by an objective further on', () => {
+ const b = clash('empire', 'sweep', 15), first = b.map.objectives.find(o => o.owner !== 0).pos, far = p => Math.hypot(p[0] - first[0], p[1] - first[1]);G.start(b);while (!b.landers.length) G.step(b, 1);const at = {commando: [], rest: []};
+ for (const q of b.landers) if (q.side === 0) { const us = each(b, q);if (us.length) (us.every(u => u.men === 'commando') ? at.commando : at.rest).push(far(q.pos || q.at)); }
+ assert.ok(at.commando.length >= 3 && at.rest.length >= 20, JSON.stringify(at));assert.ok(Math.max(...at.commando) <= Math.max(...at.rest) + 200, JSON.stringify(at));
+});
+
 const li = vm.runInContext("Object.keys(Rts.CRAFT).find(k=>Rts.CRAFT[k].example==='laat_i_gunship')", x), lc = vm.runInContext("Object.keys(Rts.CRAFT).find(k=>Rts.CRAFT[k].example==='laat_c_carrier')", x);
 const paired = b => { const n = new Map();for (const us of loadsOf(b)) if (us[0].bird != null && heads(us) > 0) n.set(us[0].bird, (n.get(us[0].bird) || 0) + 1);return [...n.values()]; }, aboard = b => men(b).reduce((n, u) => n + u.pending, 0);
 
