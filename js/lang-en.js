@@ -14467,3 +14467,34 @@ Object.assign(root.KS_EN.terms,{
  "この星系の惑星には、降りられる地面がありません。": "The planet of this system has no ground to land on."
  });
 })(typeof window!=='undefined'?window:globalThis);
+// <challenge-fleet-2026-12-28> A friend's fleet from a file (docs/challenge-fleet-2026-12-28.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "艦隊が入っていません": "There is no fleet in it",
+ "艦が多すぎます（{0} 隻まで）": "Too many ships (up to {0})",
+ "艦に載せた部隊が多すぎます": "Too many units aboard the ships",
+ "この版で使える艦が入っていません": "It holds no ship that this version can use",
+ "出撃させる艦がありません": "No ship is chosen to sail",
+ "自作の設計が多すぎます（{0} 種まで）": "Too many designs of your own (up to {0})",
+ "ファイルが大きすぎます": "The file is too large",
+ "挑戦状のファイルではないか、途中で切れています": "This is not a challenge file, or it is cut short",
+ "挑戦状のファイルではありません": "This is not a challenge file",
+ "新しい版のゲームで作られた挑戦状です。ページを読み込み直してから、もう一度読み込んでください": "This challenge was made with a newer version of the game. Reload the page, then load it again",
+ "挑戦状の中身が壊れています": "The contents of the challenge are damaged",
+ "このブラウザーでは挑戦状を開けません。ブラウザーを新しくしてください": "This browser cannot open challenges. Please update it",
+ "設計が大きすぎます": "The design is too large",
+ "艦隊が大きすぎて、1つのファイルに入りません": "The fleet is too large for one file",
+ "挑戦状を調べています": "Checking the challenge",
+ "「{0}」が敵軍になりました": "“{0}” is now the enemy fleet",
+ "挑戦状を読み込む": "Load a Challenge",
+ "届いた艦隊と戦います。指揮は AI がとります。": "You fight the fleet you were sent. The AI commands it.",
+ "この版で使えない艦 {0} 隻と機体 {1} 個中隊は外しました。": "Left out {0} ships and {1} squadrons that this version cannot use.",
+ "送った人のゲームとは版が違います。艦の性能はこの端末の版で計算します。": "It was made with another version of the game. The ships’ figures are worked out with the version on this device.",
+ "挑戦状（友だちの艦隊と戦う）": "Challenge (Fight a Friend’s Fleet)",
+ "自軍の艦隊を挑戦状にする": "Make My Fleet a Challenge",
+ "自軍の出撃させる任務群をファイルにします。友だちに送り、友だちが読み込むと、その艦隊が敵軍になり、AI の指揮で戦えます。届いた挑戦状も、ここで読み込みます。自作艦は設計図ごと入るので、受け取った人はその設計を開けます。": "Puts the task groups you chose to sail into a file. Send it to a friend: when they load it, your fleet becomes their enemy, commanded by the AI. Load a challenge you were sent here too. Ships of your own go in with their blueprints, so whoever receives the file can open those designs.",
+ "挑戦状を書き出しました（艦 {0} 隻・自作の設計 {1} 種）": "Challenge saved ({0} ships, {1} designs of your own)",
+ "挑戦状を書き出しました（艦 {0} 隻・自作の設計 {1} 種）。設計が見つからない艦 {2} 隻は入っていません": "Challenge saved ({0} ships, {1} designs of your own). {2} ships whose design was not found are not in it",
+ "挑戦状を作れません：{0}": "Cannot make the challenge: {0}"
+ });
+})(typeof window!=='undefined'?window:globalThis);

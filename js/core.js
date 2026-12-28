@@ -32757,6 +32757,73 @@ function normalizeScenario(raw) {
 }
 const scenarioJSON = sc => JSON.stringify(storedDesignsOut(normalizeScenario(sc)), null, 1);
 function scenarioFromJSON(text) { let raw; try { raw = JSON.parse(String(text)); } catch (e) { throw new Error('JSON を読めません'); } return normalizeScenario(storedDesignsIn(raw)); }
+// ---------- 2026-12-28 a challenge: a fleet sent as a file, fought under the AI (user「作り始める」, docs/challenge-fleet-2026-12-28.md) ----------
+// The file comes from another person. Nothing in it is taken as it stands: the sizes are checked before anything is worked out, a row keeps only the fields below, each of its own kind,
+// and a ship, craft or vehicle that this version does not have stays out (left says how many). The figures of a ship are not in the file: they are worked out here from its design.
+const CHALLENGE_FORMAT = 'ks-challenge', CHALLENGE_VERSION = 1;
+const CHALLENGE_MAX = Object.freeze({file: 16e6/* characters of the file */, text: 64e6/* and of what is packed in it */, design: 2e6, designText: 24e6/* the same of one design */, designs: 40, ships: 60/* a side, as in a sortie */, wings: 24000, regiments: 2400, carried: 3600/* what sixty ships may hold (normalizeFleet) */});
+const rowsOf = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object' && !Array.isArray(x)) : [], whole = (v, a, b) => Number.isFinite(+v) ? clamp(Math.round(+v), a, b) : a;
+function guestGround(rows) {
+ return rowsOf(rows).slice(0, 40).map(r => ({name: str(r.name, 60, '地上部隊'), ...(Object.hasOwn(FACTIONS, r.faction) ? {faction: r.faction} : {}), battalions: rowsOf(r.battalions).slice(0, 400).map(b => ({name: str(b.name, 60), companies: rowsOf(b.companies).slice(0, 24).map(c => {
+  const vehicles = {}, vdesigns = {};
+  for (const [k, n] of Object.entries(c.vehicles && typeof c.vehicles === 'object' ? c.vehicles : {}).slice(0, 40)) {
+   const own = c.vdesigns && typeof c.vdesigns === 'object' && Object.hasOwn(c.vdesigns, k) ? c.vdesigns[k] : null, key = Object.hasOwn(VEHICLES, k) ? k : own && groundHooks.register ? groundHooks.register(own) : null;
+   if (key && whole(n, 0, 200) > 0) { vehicles[key] = whole(n, 0, 200); if (VEHICLES[key].design) vdesigns[key] = VEHICLES[key].design; }
+  }
+  return {name: str(c.name, 60), type: Object.hasOwn(COMPANY_TYPES, c.type) ? c.type : 'infantry', troops: whole(c.troops, 0, 600), vehicles, ...(Object.keys(vdesigns).length ? {vdesigns} : {})};
+ })}))}));
+}
+function guestWing(q) {
+ if (!Object.hasOwn(CRAFT, q.craft)) return null;
+ const load = Array.isArray(q.load) ? q.load.slice(0, 24).map(l => l && Object.hasOwn(C.ORDNANCE, l.k) ? {k: l.k, n: whole(l.n, 0, 1000)} : null) : null;
+ return {craft: q.craft, n: q.n, name: str(q.name, 80), wingNo: q.wingNo, groupNo: q.groupNo, ...(q.wingName ? {wingName: q.wingName} : {}), ...(q.groupName ? {groupName: q.groupName} : {}), ...(typeof q.pilotOfficer === 'boolean' ? {pilotOfficer: q.pilotOfficer} : {}), ...(load?.length && load.every(Boolean) ? {load} : {}), ...(q.design ? {design: q.design} : {})};
+}
+// refOf(row) gives {src, key} of the design a row stands for on this device, or null.
+function guestFleet(ob, refOf) {
+ const ships = rowsOf(ob?.ctgs).flatMap(c => rowsOf(c.tgs)).flatMap(t => rowsOf(t.ships)), n = k => ships.reduce((m, sh) => m + (Array.isArray(sh[k]) ? sh[k].length : 0), 0), left = {ships: 0, craft: 0};
+ if (!ships.length) throw new Error('艦隊が入っていません');
+ if (ships.length > CHALLENGE_MAX.ships) throw new Error(`艦が多すぎます（${CHALLENGE_MAX.ships} 隻まで）`);
+ if (n('air') > CHALLENGE_MAX.wings || n('ground') > CHALLENGE_MAX.regiments || n('carried') > CHALLENGE_MAX.carried) throw new Error('艦に載せた部隊が多すぎます');
+ const fleet = normalizeFleet({ctgs: rowsOf(ob.ctgs).map(c => ({...c, tgs: rowsOf(c.tgs).map(t => ({...t, ships: rowsOf(t.ships).map(sh => { left.craft += Array.isArray(sh.air) ? sh.air.length : 0; return {...sh, air: rowsOf(sh.air), ground: guestGround(sh.ground), carried: rowsOf(sh.carried)}; })}))}))});
+ for (const c of fleet.ctgs) for (const t of c.tgs) t.ships = t.ships.map(sh => {
+  const ref = refOf(sh);if (!ref) { left.ships++; left.craft -= sh.air.length; return null; }
+  const air = sh.air.map(guestWing).filter(Boolean), carried = sh.carried.map(x => { const r = refOf(x); if (!r) left.ships++; return r && {...x, ...r}; }).filter(Boolean);left.craft -= air.length;return {...sh, ...ref, air, carried};
+ }).filter(Boolean);
+ for (const c of fleet.ctgs) c.tgs = c.tgs.filter(t => t.ships.length);fleet.ctgs = fleet.ctgs.filter(c => c.tgs.length);
+ if (!fleet.ctgs.length) throw new Error('この版で使える艦が入っていません');
+ return {fleet, left: {ships: left.ships, craft: Math.max(0, left.craft)}};
+}
+const guestAI = ai => ({strategy: Object.hasOwn(AI_STRATEGY, ai?.strategy) ? ai.strategy : 'balanced', air: Object.hasOwn(AIR_DOCTRINES, ai?.air) ? ai.air : 'faction'});
+// What goes into the file: the fleet as it would sail, with the made faction and the formations it uses; designs as the app packs them, game: the version that wrote it.
+function challengeOf(o) {
+ const fleet = normalizeFleet(o.fleet), used = new Set(fleet.ctgs.flatMap(c => c.tgs.map(t => t.formation).concat(c.formation || []))), n = fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships)).length;
+ if (!n) throw new Error('出撃させる艦がありません');if (n > CHALLENGE_MAX.ships) throw new Error(`艦が多すぎます（${CHALLENGE_MAX.ships} 隻まで）`);
+ if ((o.designs || []).length > CHALLENGE_MAX.designs) throw new Error(`自作の設計が多すぎます（${CHALLENGE_MAX.designs} 種まで）`);
+ return storedDesignsOut({name: str(o.name, 60), faction: o.faction, ...(isCustomFaction(o.faction) ? {factionDef: JSON.parse(JSON.stringify(factionDef(o.faction)))} : {}), ai: guestAI(o.ai), formations: (o.formations || []).filter(t => used.has('tpl:' + t.id)), fleet, designs: o.designs || [], game: o.game});
+}
+// The head of the file, before anything in it is unpacked.
+function challengeHead(text) {
+ if (typeof text !== 'string' || text.length > CHALLENGE_MAX.file) throw new Error('ファイルが大きすぎます');
+ let o;try { o = JSON.parse(text); } catch (e) { throw new Error('挑戦状のファイルではないか、途中で切れています'); }
+ if (!o || typeof o !== 'object' || o.format !== CHALLENGE_FORMAT || typeof o.data !== 'string') throw new Error('挑戦状のファイルではありません');
+ if (!(Number.isInteger(o.version) && o.version >= 1)) throw new Error('挑戦状のファイルではありません');
+ if (o.version > CHALLENGE_VERSION) throw new Error('新しい版のゲームで作られた挑戦状です。ページを読み込み直してから、もう一度読み込んでください');
+ return o;
+}
+// The unpacked file, checked. The designs come first (the app checks and keeps them), then the fleet with refOf.
+function challengeDesigns(raw) {
+ if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('挑戦状の中身が壊れています');
+ const list = rowsOf(raw.designs);if (list.length > CHALLENGE_MAX.designs) throw new Error(`自作の設計が多すぎます（${CHALLENGE_MAX.designs} 種まで）`);
+ const out = [], seen = new Set();for (const d of list) { if (typeof d.ref !== 'string' || !/^d\d{1,3}$/.test(d.ref) || seen.has(d.ref) || typeof d.data !== 'string') continue;seen.add(d.ref);out.push({ref: d.ref, name: str(d.name, 60, '設計艦') || '設計艦', cls: str(d.cls, 60), data: d.data}); }
+ return out;
+}
+function challengeIn(raw, refOf) {
+ challengeDesigns(raw);raw = storedDesignsIn(raw);
+ const def = raw.factionDef ? normalizeFactionDef(raw.factionDef) : null, fresh = def && !Object.hasOwn(FACTIONS, def.id);if (fresh) registerFaction(def);
+ let got;try { got = guestFleet(raw.fleet, refOf); } catch (e) { if (fresh) unregisterFaction(def.id);throw e; }
+ const {fleet, left} = got, faction = typeof raw.faction === 'string' && Object.hasOwn(FACTIONS, raw.faction) ? raw.faction : 'rebel';
+ return {name: str(raw.name, 60) || `${FACTIONS[faction].name}の艦隊`, faction, factions: def && def.id === faction ? [def] : [], ai: guestAI(raw.ai), formations: rowsOf(raw.formations).slice(0, 64).map(normalizeFormation).filter(Boolean), fleet, left, ships: fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships)).length, game: raw.game && typeof raw.game === 'object' ? {profile: whole(raw.game.profile, 0, 1e6)} : null};
+}
 // The order of battle the battle model takes from an editor's: the chosen task groups (pick: ids, or all), the ships
 // whose design is ready, each wing cut to what its hangars can launch (shipStow), the first ship of each task group its
 // flagship, and the task group's deployment.
@@ -33003,7 +33070,7 @@ function campaignRecord(w) {
  return {winner: w.result ? w.result.winner : null, reason: w.result?.reason || null, time: Math.max(0, (w.result?.time ?? w.time) - (w.exercise?.t0 || 0)), sides: [side(0), side(1)]};
 }
 
-return {tracMoves, huntTarget, dutyPosts, exampleCraftKeys, setVehicleDuty, rolesOf, DUTY, setCraftDuty, shipConduct, withDoctrine, shipDuty, servesCapital, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, CAMPAIGN_STAGE_INFO, CAMPAIGN_OPENING, campaignMap, campaignNew, normalizeCampaign, campaignAdvance, campaignWorld, campaignReported, campaignStand, campaignCharge, campaignBegin, campaignRecord, CAMPAIGN_BUILD, campaignOdds, campaignAssess, campaignBreaks, CAMPAIGN_DOCK, campaignBase, campaignSupplied, campaignOrderBuild, campaignDeliver, CAMPAIGN_PATROL, campaignRoute, campaignUnknown, campaignMeet, campaignHail, campaignAnswer, campaignWatch, CAMPAIGN_REFIT, campaignShips, campaignRefitPrice, campaignSendRefit, campaignJoin, campaignYardDone, campaignYardReturn, campaignRootMark, campaignRootChange, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
+return {CHALLENGE_FORMAT, CHALLENGE_VERSION, CHALLENGE_MAX, challengeOf, challengeHead, challengeDesigns, challengeIn, guestGround, tracMoves, huntTarget, dutyPosts, exampleCraftKeys, setVehicleDuty, rolesOf, DUTY, setCraftDuty, shipConduct, withDoctrine, shipDuty, servesCapital, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, CAMPAIGN_STAGE_INFO, CAMPAIGN_OPENING, campaignMap, campaignNew, normalizeCampaign, campaignAdvance, campaignWorld, campaignReported, campaignStand, campaignCharge, campaignBegin, campaignRecord, CAMPAIGN_BUILD, campaignOdds, campaignAssess, campaignBreaks, CAMPAIGN_DOCK, campaignBase, campaignSupplied, campaignOrderBuild, campaignDeliver, CAMPAIGN_PATROL, campaignRoute, campaignUnknown, campaignMeet, campaignHail, campaignAnswer, campaignWatch, CAMPAIGN_REFIT, campaignShips, campaignRefitPrice, campaignSendRefit, campaignJoin, campaignYardDone, campaignYardReturn, campaignRootMark, campaignRootChange, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
   rocksOf, rockCover, rockSystems, rockClear, rockCollide, rockSteer, craftSteer,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, isGateStation, gateGroups, gateRole, skyShieldInit, skyShieldGround, skyShieldLose, skyShieldTick, skyShieldPasses, skyShieldGate, skyShieldWall, skyShieldHold, skyShieldInfo, skyShieldY, orderGate, mooringFor, mooringTaken, mooringStep, mooringTick, depotStart, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
  detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, LANE_WAY, systemLanes, systemLane, lanePoint, lanePath, laneOff, pathEnters, wellWanted, wellAimOf, jumpOffLane, wellStation, wellCastLane, departureWell, departureWellWarning, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,

@@ -16142,8 +16142,9 @@ const voyDocKeys = doc => doc ? [...(doc.caps || []), ...(doc.escorts || []), ..
 function voyListed(faction, d) { if (!R.isCustomFaction(faction)) return false; const rt = VOY_ROLE_TF[faction], ks = [...voyDocKeys(VOY_FLEET_DOCTRINE[faction]), ...(rt ? ['recon', 'raid', 'escort', 'reconf'].flatMap(k => rt[k] || []) : [])], k = d.base || d.key; return ks.includes(k) || !!d.saveId && ks.includes('save:' + d.saveId); }
 // The player's saved ship designs as prepared for the fleet (aircraft designs fly from carriers instead), the current
 // save of each. They serve their 所属陣営 (or every faction, 全陣営) in the lists and in お任せ, like the examples.
+const voyIsGuest = id => !!(voy.saves || []).find(r => r.id === id)?.guest;   // 2026-12-28 a design that came with a friend's challenge: it sails for him, not in the player's own lists of お任せ
 const voySaveKey = r => 'save:' + r.id + '-' + r.savedAt;
-function voyPlayerDesigns() { const live = new Set((voy.saves || []).map(voySaveKey)); return [...new Set(voy.designs.values())].filter(d => d.src === 'save' && d.saveId && !d.craft && !d.p?.cls?.ground/* 2026-12-27 a building on the ground is in no fleet */ && live.has(d.key)); }
+function voyPlayerDesigns() { const live = new Set((voy.saves || []).map(voySaveKey)); return [...new Set(voy.designs.values())].filter(d => d.src === 'save' && d.saveId && !voyIsGuest(d.saveId) && !d.craft && !d.p?.cls?.ground/* 2026-12-27 a building on the ground is in no fleet */ && live.has(d.key)); }
 const voyPool = () => [...voyExampleDesigns(), ...voyPlayerDesigns()];
 const voyMoves = d => !((d.vehicle || d.p?.cls?.station) && d.p?.accel === 0);/* 2026-12-22 #178 a vehicle on wheels or legs is not chosen for a fleet by itself; 2026-12-27 nor a station that cannot leave its place (the Golan, whatever role the player gives it): it goes into a fleet by hand; every ship is, as before */
 // Prepare every saved design (once; the engine computes its profile) so that it can join lists and お任せ fleets; the
@@ -16151,7 +16152,7 @@ const voyMoves = d => !((d.vehicle || d.p?.cls?.station) && d.p?.accel === 0);/*
 voy.poolGen = 0;
 async function voyPrepareSaves(onItem) {
  voyEnsureExamples();
- const recs = (voy.saves || []).filter(r => r && r.id && r.kind === 'ship' && !voy.designs.has(voySaveKey(r)) && !voy.badSave?.has(voySaveKey(r)));if (!recs.length) return 0;
+ const recs = (voy.saves || []).filter(r => r && r.id && r.kind === 'ship' && !r.guest && !voy.designs.has(voySaveKey(r)) && !voy.badSave?.has(voySaveKey(r)));if (!recs.length) return 0;
  let n = 0;for (const [i, r] of recs.entries()) { onItem?.(i + 1, recs.length, r.name || ''); try { await voyPrepare('save:' + r.id); n++; } catch (e) { (voy.badSave || (voy.badSave = new Set())).add(voySaveKey(r)); } }
  if (n) { voy.poolGen++; if (voy.open && voy.screen === 'setup') voyRenderSetup(); }
  return n;
@@ -16427,7 +16428,7 @@ function voyOrbatHTML(s, ob) {
   <p class="note">複数の任務群をまとめて合同任務群を編成します。1個任務群の上限は${TG_MAX}隻です。${TG_MIN}隻未満でも編成できますが、注意が表示されます。作戦図では任務群か合同任務群ごとにジャンプし、戦術図では任務群ごとに陣形と目標を指示します。艦名は自由に変えられます。${side ? '敵軍も自軍と同じ画面で編成します。' : !s.ownOb ? '編成はこの端末に陣営ごとに保存されます。' : 'いまの編成はシナリオから読み込んだものです。'}陣営と艦の設計は別々に選べます（どの陣営の艦も、保存した自作の設計も配備できます）。各任務群の先頭の艦が旗艦です。</p>
   <p class="vs-sub">${all.length} 隻 · 乗員 ${num(t.people)} 名 · 資材 ${num(Math.round(t.supply))} t</p>${voyCostLine(cost)}${voy.msn ? '' : voyFleetLibHTML(s)}</section>`;
  if (side && s.foeMode !== 'manual') return head + `<section class="voy-card voy-wide"><h3>自動編成</h3><p class="note">敵軍は${s.foeMode === 'same' ? '自軍と同じ編成枠（乗員数・資材）で' : '自軍とほぼ同じ推定戦力になるよう'}自動で編成されます（出撃準備の「敵の戦力」）。手で編成するときは、いまの自動編成を写して編集するか、空の艦隊から始めます。</p>
-  <div class="voy-row"><button type="button" class="btn sm" data-voy="foemanual">この自動編成を手で編集する</button><button type="button" class="btn sm ghost" data-voy="foeempty">空の艦隊から編成する</button></div>
+  <div class="voy-row"><button type="button" class="btn sm" data-voy="foemanual">この自動編成を手で編集する</button><button type="button" class="btn sm ghost" data-voy="foeempty">空の艦隊から編成する</button>${voyChallengePick()}</div>
   <ul class="ob-auto">${voyObTgs(ob).map(x => `<li><b>${voyNameHTML(x)}</b><small>${x.ships.length} 隻 · ${x.ships.slice(0, 4).map(sh => esc(voyShort(voyShipDesign(sh)?.name || ''))).join(' · ')}${x.ships.length > 4 ? ' ほか' : ''}</small></li>`).join('')}</ul></section>`;
  return head + (ob.ctgs.map(c => voyCtgHTML(s, ob, c)).join('') || '<p class="muted">合同任務群がありません。</p>');
 }
@@ -16574,7 +16575,7 @@ function voySortieHTML(s, ob) {
    <p class="note">編成枠は総乗員数と資材で決まります。1回の出撃は各軍 ${VOY_SHIP_CAP} 隻までです。シナリオにコスト上限を設定した場合は、費用も上限内に収めてください。出撃させる任務群を下で選びます。</p>${ships.some(sh => !voyShipDesign(sh)) ? `<p class="note bad">設計を準備できない艦 ${ships.filter(sh => !voyShipDesign(sh)).length} 隻は出撃しません${voy.pending.size ? '（準備中）' : ''}。</p>` : ''}${ships.length > VOY_SHIP_CAP ? `<p class="note bad">${ships.length} 隻は多すぎます。任務群を減らしてください。</p>` : ''}</section>
   <section class="voy-card voy-wide"><div class="voy-card-head"><h3>出撃させる任務群</h3><div class="vs-acts"><button type="button" class="btn sm ghost" data-voy="selall">すべて選ぶ</button><button type="button" class="btn sm ghost" data-voy="tab:orbat">編成を変える</button></div></div>
    ${ob.ctgs.map(c => `<div class="ob-pick"><label class="ob-pick-ctg"><input type="checkbox" data-pickctg="${c.id}" ${c.tgs.every(x => s.sel[x.id] !== false) ? 'checked' : ''}><b>${voyNameHTML(c)}</b></label><div class="ob-pick-tgs">${c.tgs.map(x => { const tt = voyShipsTotals(x.ships); return `<label class="ob-pick-tg"><input type="checkbox" data-picktg="${x.id}" ${s.sel[x.id] !== false ? 'checked' : ''}><span><b>${voyNameHTML(x)}</b><small>${x.ships.length} 隻 · ${esc(R.FORMATIONS[x.formation] || '')} · 乗員 ${num(tt.people)} · ${x.ships.slice(0, 4).map(voyNameHTML).join(' · ')}${x.ships.length > 4 ? ' ほか' : ''}</small></span></label>`; }).join('')}</div></div>`).join('') || '<p class="muted">編成がありません。「艦隊編成」で作ってください。</p>'}</section>
-  ${manual ? `<section class="voy-card voy-wide"><div class="voy-card-head"><h3>出撃させる敵の任務群</h3><div class="vs-acts"><button type="button" class="btn sm ghost" data-voy="foeselall">すべて選ぶ</button><button type="button" class="btn sm ghost" data-voy="foeedit">敵軍を編成する</button></div></div>
+  ${manual ? `<section class="voy-card voy-wide"><div class="voy-card-head"><h3>出撃させる敵の任務群</h3><div class="vs-acts"><button type="button" class="btn sm ghost" data-voy="foeselall">すべて選ぶ</button><button type="button" class="btn sm ghost" data-voy="foeedit">敵軍を編成する</button></div></div>${voyChallengeSaid(s)}
    ${voySideOb(s, 1).ctgs.map(c => `<div class="ob-pick"><div class="ob-pick-tgs">${c.tgs.map(x => `<label class="ob-pick-tg"><input type="checkbox" data-pickfoe="${x.id}" ${s.foeSel[x.id] !== false ? 'checked' : ''}><span><b>${voyNameHTML(x)}</b><small>${x.ships.length} 隻 · ${esc(R.FORMATIONS[x.formation] || '')} · 費用 ${voyCostText(voyFleetCost(x.ships))}</small></span></label>`).join('')}</div></div>`).join('') || '<p class="muted">敵軍の編成がありません。「艦隊編成」の敵軍で作ってください。</p>'}</section>` : ''}`;
 }
 // ---- SBOX the scenario tab: AI, deployment, victory conditions, cost limit, seed, save/load and JSON ----
@@ -16587,7 +16588,7 @@ function voyScenarioHTML(s) {
   return `<section class="voy-card sc-side"><h3>${i ? '敵軍' : '自軍'} · ${esc(R.FACTIONS[f].name)}</h3>
   <div class="voy-row"><label>指揮<select disabled aria-label="指揮"><option>${i ? 'AI' : 'プレイヤー'}</option></select></label>${i ? `<label>AIの方針<select data-scai="${i}.strategy">${Object.entries(R.AI_STRATEGY).map(([k, v]) => `<option value="${k}" ${ai.strategy === k ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>` : ''}<label>航空ドクトリン<select data-scai="${i}.air">${Object.entries(R.AIR_DOCTRINES).map(([k, v]) => `<option value="${k}" ${ai.air === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label><label>開始星系<select data-scstart="${i}">${sysOpts(s.start[i])}</select></label></div>
   <div class="sc-dep">${tgs.map(t => { const d = dep[t.id] || {}; return `<div class="sc-tg" data-sctg="${i}:${t.id}"><b>${voyNameHTML(t)}</b><label>星系<select data-scdep="sys">${sysOpts(d.sys ?? null)}</select></label><label>方位<input type="number" data-scdep="heading" min="0" max="359" step="15" value="${d.heading ?? ''}" placeholder="自動" aria-label="方位（度）"></label><label>速度<input type="number" data-scdep="speed" min="0" max="5000" step="50" value="${d.speed || ''}" placeholder="0" aria-label="速度（m/s）"></label></div>`; }).join('') || '<p class="muted">出撃する任務群がありません。</p>'}</div></section>`; };
- return `<section class="voy-card voy-wide"><div class="voy-card-head"><h3>シナリオ</h3><div class="voy-row"><input class="sc-name" data-scname maxlength="60" value="${esc(s.name || '')}" placeholder="シナリオの名前" aria-label="シナリオの名前"><button type="button" class="btn sm" data-voy="scsave">保存</button></div></div>
+ return `${voyChallengeHTML(s)}<section class="voy-card voy-wide"><div class="voy-card-head"><h3>シナリオ</h3><div class="voy-row"><input class="sc-name" data-scname maxlength="60" value="${esc(s.name || '')}" placeholder="シナリオの名前" aria-label="シナリオの名前"><button type="button" class="btn sm" data-voy="scsave">保存</button></div></div>
   ${lib.length ? `<div class="voy-row"><select data-scpick aria-label="保存したシナリオ">${lib.map(r => `<option value="${esc(r.id)}">${esc(r.name)}（${esc(new Date(r.at || 0).toLocaleDateString(I18N?.locale || 'ja-JP'))}）</option>`).join('')}</select><button type="button" class="btn sm" data-voy="scload">読み込む</button><button type="button" class="btn sm ghost" data-voy="scdel">削除</button></div>` : '<p class="muted">保存したシナリオはありません。</p>'}
   <div class="voy-row"><button type="button" class="btn sm ghost" data-voy="scexport">JSON を書き出す</button><button type="button" class="btn sm ghost" data-voy="sccopy">JSON をコピー</button><label class="btn sm ghost sc-file">JSON ファイルを読み込む<input type="file" accept=".json,application/json" data-scfile hidden></label></div>
   <details class="sc-paste"><summary>JSON を貼り付けて読み込む</summary><textarea data-scpaste rows="4" aria-label="シナリオの JSON"></textarea><button type="button" class="btn sm" data-voy="scpaste">読み込む</button></details>
@@ -16606,12 +16607,88 @@ function voyScenarioExport(s) {
  const designs = (voy.saves || []).filter(r => ids.has(r.id));return JSON.stringify(R.storedDesignsOut({...sc, designs}), null, 1);
 }
 async function voyScenarioImport(text) {
- let raw;try { raw = R.storedDesignsIn(JSON.parse(String(text))); } catch (e) { toast('JSON を読めません'); return false; }
+ let raw;try { if (String(text).length > R.CHALLENGE_MAX.text) throw new Error('too large'); raw = R.storedDesignsIn(JSON.parse(String(text))); } catch (e) { toast('JSON を読めません'); return false; }
+ // 2026-12-28 a scenario may come from another person: the troops of its ships field by field (R.guestGround), its designs opened before they are kept
+ try { for (const sd of Array.isArray(raw?.sides) ? raw.sides : []) for (const c of sd?.fleet?.ctgs || []) for (const t of c?.tgs || []) for (const sh of t?.ships || []) if (Array.isArray(sh?.ground)) sh.ground = R.guestGround(sh.ground); } catch (e) { toast('JSON を読めません'); return false; }
  let sc;try { sc = R.normalizeScenario(raw); } catch (e) { toast(esc(e.message)); return false; }
  // Saved designs carried in the file are added to the designs on this device when missing.
- const recs = Array.isArray(raw.designs) ? raw.designs.filter(r => r && typeof r.id === 'string' && r.kind === 'ship' && typeof r.data === 'string') : [];
- if (recs.length) { const have = new Set((await Store.list().catch(() => [])).map(r => r.id));let n = 0; for (const r of recs) if (!have.has(r.id)) { try { await Store.save(r); n++; } catch (e) { console.warn('design not added', r.id, e.message); } } if (n) { voy.saves = await Store.list().catch(() => voy.saves); fleet.saves = voy.saves; toast(`設計図 ${n} 件を追加しました`); } }
+ const recs = Array.isArray(raw.designs) ? raw.designs.filter(r => r && typeof r.id === 'string' && /^[\w-]{1,80}$/.test(r.id) && r.kind === 'ship' && typeof r.data === 'string') : [];
+ if (recs.length) { const have = new Set((await Store.list().catch(() => [])).map(r => r.id));let n = 0; for (const r of recs) if (!have.has(r.id)) { try { await Store.save(await voyDesignRecord(r)); n++; } catch (e) { console.warn('design not added', r.id, e.message); } } if (n) { voy.saves = await Store.list().catch(() => voy.saves); fleet.saves = voy.saves; toast(`設計図 ${n} 件を追加しました`); } }
  voyApplyScenario(sc);voyObChanged();return true;
+}
+// ---------- 2026-12-28 a challenge: the player's fleet as a file for a friend, and a friend's fleet as the enemy (user「作り始める」, docs/challenge-fleet-2026-12-28.md) ----------
+// The checks are R.challengeOf / challengeHead / challengeIn (js/core.js); here the packing, the designs of the ships and the screen.
+// Unpack at most max characters' worth of bytes: a small file must not grow without end in the browser's memory.
+async function unpackCapped(str, max) {
+ if (str.startsWith('j1:')) { if (str.length > max) throw new Error('ファイルが大きすぎます'); return str.slice(3); }
+ if (!str.startsWith('z1:')) throw new Error('挑戦状の中身が壊れています');
+ let out = '', n = 0;const broken = () => new Error('挑戦状の中身が壊れています');let u;
+ try { const b = atob(str.slice(3));u = new Uint8Array(b.length);for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); } catch (e) { throw broken(); }
+ if (typeof DecompressionStream !== 'function') throw new Error('このブラウザーでは挑戦状を開けません。ブラウザーを新しくしてください');
+ const rd = new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), dec = new TextDecoder();
+ for (;;) { let q;try { q = await rd.read(); } catch (e) { throw broken(); } if (q.done) break;n += q.value.length;if (n > max) { rd.cancel().catch(() => {});throw new Error('ファイルが大きすぎます'); } out += dec.decode(q.value, {stream: true}); }
+ return out + dec.decode();
+}
+// A design from another person as a saved record: it must open here, and only these fields are kept.
+async function voyDesignRecord(r, text = null) {
+ if (r.data.length > R.CHALLENGE_MAX.design) throw new Error('設計が大きすぎます');
+ text = text ?? await unpackCapped(r.data, R.CHALLENGE_MAX.designText);const s = C.deserialize(JSON.parse(text), {deferPlacementGeometry: true}), len = Number.isFinite(+r.len) && +r.len > 0 ? +r.len : s.hull?.L || 0;
+ return {id: r.id, kind: 'ship', name: String(r.name || s.name || '設計艦').slice(0, 60), savedAt: Number.isFinite(+r.savedAt) && +r.savedAt > 0 ? Math.round(+r.savedAt) : Date.now(), cls: typeof r.cls === 'string' ? r.cls.slice(0, 60) : '', len, faction: typeof r.faction === 'string' && Object.hasOwn(C.DESIGN_FACTIONS, r.faction) ? r.faction : 'any', data: r.data, ...(r.guest ? {guest: r.guest} : {})};
+}
+// The file of what the player's side would sail with. left: the ships whose design could not be put in.
+async function voyChallengeExport(s) {
+ const ob = voySideOb(s, 0), designs = [], refs = new Map();let left = 0;
+ const own = async sh => {
+  const src = String(sh.src || sh.key), at = refs.get(src);if (at !== undefined) return at;let ref = null;
+  if (/^save:/.test(src) || src === 'current' || /^draft-/.test(src)) {
+   const rec = /^save:/.test(src) ? findSave(voy.saves, src) : null, d = voyShipDesign(sh), made = rec ? null : fleet.assets.get(d?.key)?.design || (ship && src === 'current' ? C.serialize(ship) : null), data = rec?.data || (made ? await pack(made) : null);
+   if (data && data.length <= R.CHALLENGE_MAX.design) { ref = 'd' + (designs.length + 1);designs.push({ref, name: rec?.name || d?.name || made?.name || '設計艦', cls: rec?.cls || d?.cls || '', data});ref = {src: 'save:' + ref, key: 'save:' + ref}; }
+  } else if (voyExampleKey(src)) ref = {src, key: voyExampleKey(sh.key) ? sh.key : src};
+  refs.set(src, ref);return ref;
+ };
+ const ctgs = [];for (const c of ob.ctgs) { const tgs = [];for (const t of c.tgs) { if (s.sel[t.id] === false) continue;const ships = [];
+  for (const sh of t.ships) { const r = await own(sh);if (!r) { left++; continue; } const carried = [];for (const x of sh.carried || []) { const q = await own(x); if (q) carried.push({...x, ...q}); else left++; } ships.push({...sh, ...r, carried}); }
+  if (ships.length) tgs.push({...t, ships}); } if (tgs.length) ctgs.push({...c, tgs}); }
+ const name = (s.name || `${R.FACTIONS[s.own].name}の艦隊`).slice(0, 60), body = R.challengeOf({name, faction: s.own, ai: s.ai[0], formations: voyFormStore(), fleet: {ctgs, next: ob.next}, designs, game: {profile: C.FLEET_PROFILE_VERSION}});
+ const text = JSON.stringify({format: R.CHALLENGE_FORMAT, version: R.CHALLENGE_VERSION, name, data: await pack(body)});if (text.length > R.CHALLENGE_MAX.file) throw new Error('艦隊が大きすぎて、1つのファイルに入りません');
+ return {name, text, left, ships: ctgs.flatMap(c => c.tgs.flatMap(t => t.ships)).length, designs: designs.length};
+}
+// An example this version has, in its own colours or another side's.
+const voyExampleKey = k => { const m = /^([A-Za-z0-9_]+)(#(republic|neutral|dark|cis))?$/.exec(typeof k === 'string' ? k : '');return !!m && Object.hasOwn(YardFleetData?.designs || {}, m[1]) && !!voyDesign(k); };
+// A friend's file: everything is checked first, then his designs are kept (as guests) and his fleet becomes the enemy.
+async function voyChallengeImport(text, s = voy.setup) {
+ const head = R.challengeHead(text);let raw;
+ const body = await unpackCapped(head.data, R.CHALLENGE_MAX.text);try { raw = JSON.parse(body); } catch (e) { throw new Error('挑戦状の中身が壊れています'); }
+ voyEnsureExamples();const all = await Store.list(), ready = new Map(), saves = [];let bad = 0;
+ for (const d of R.challengeDesigns(raw)) {
+  try {
+   const t = await unpackCapped(d.data, R.CHALLENGE_MAX.designText), guest = t.length.toString(36) + 'x' + fleetHash(t) + fleetHash(t.slice(t.length >> 1) + t.length), old = all.find(r => r.guest === guest) || saves.find(r => r.guest === guest);
+   const rec = old || await voyDesignRecord({...d, id: 'guest' + guest, name: d.name + '（挑戦状）', savedAt: Date.now(), guest}, t);if (!old) saves.push(rec);ready.set(d.ref, rec.id);
+  } catch (e) { bad++;console.warn('challenge design refused', d.ref, e?.message); }
+ }
+ const used = new Set(), refOf = sh => { const m = /^save:(d\d{1,3})$/.exec(sh.src);if (m) { const id = ready.get(m[1]); if (!id) return null; used.add(id); return {src: 'save:' + id, key: 'save:' + id}; } return voyExampleKey(sh.src) ? {src: sh.src, key: voyExampleKey(sh.key) ? sh.key : sh.src} : null; };
+ let ch;try { ch = R.challengeIn(raw, refOf); } catch (e) { throw /[ぁ-ん]/.test(e?.message || '') ? e : new Error('挑戦状の中身が壊れています'); }
+ for (const r of saves) if (used.has(r.id)) await Store.save(r);
+ voy.saves = await Store.list();fleet.saves = voy.saves;
+ voyFactionsAdopt(ch.factions);const have = new Set(voyFormStore().map(t => t.id));for (const t of ch.formations) if (!have.has(t.id)) voyFormPut(t);
+ Object.assign(s, {foe: ch.faction, foeOb: ch.fleet, foeMode: 'manual', foeSel: {}, side: 0, editing: null, siege: null});s.ai[1] = ch.ai;s.start[1] = null;s.deploy[1] = {};voy.foeOb = null;voyEnsureDesigns(s.foeOb);
+ voy.challenge = {setup: s, ob: ch.fleet, name: ch.name, ships: ch.ships, left: ch.left, bad, other: ch.game?.profile !== C.FLEET_PROFILE_VERSION};return voy.challenge;
+}
+async function voyChallengeFile(f) {
+ const s = voy.setup;if (!f || !s || voy.msn) return;
+ try { if (f.size > R.CHALLENGE_MAX.file * 3) throw new Error('ファイルが大きすぎます');toast('挑戦状を調べています');const c = await voyChallengeImport(await f.text(), s);if (voy.setup !== s) return;s.tab = 'sortie';toast(`「${esc(c.name)}」が敵軍になりました`);voyObChanged(); }
+ catch (e) { toast('読み込めません：' + esc(e?.message || e)); }
+}
+const voyChallengePick = () => '<label class="btn sm ghost sc-file">挑戦状を読み込む<input type="file" accept=".json,application/json" data-chfile hidden></label>';
+// What came with the enemy fleet now on the screen, while it is that one.
+function voyChallengeSaid(s) {
+ const c = voy.challenge;if (!c || c.setup !== s || c.ob !== s.foeOb || s.foeMode !== 'manual') return '';
+ return `<p class="note ch-now"><b data-l10n-skip translate="no">${esc(c.name)}</b><span>届いた艦隊と戦います。指揮は AI がとります。</span></p>${c.left.ships || c.left.craft ? `<p class="note bad">この版で使えない艦 ${num(c.left.ships)} 隻と機体 ${num(c.left.craft)} 個中隊は外しました。</p>` : ''}${c.other ? '<p class="note">送った人のゲームとは版が違います。艦の性能はこの端末の版で計算します。</p>' : ''}`;
+}
+function voyChallengeHTML(s) {
+ const n = voySortieShips(s).length;
+ return `<section class="voy-card voy-wide"><h3>挑戦状（友だちの艦隊と戦う）</h3><div class="voy-row"><button type="button" class="btn sm" data-voy="chout" ${n ? '' : 'disabled'}>自軍の艦隊を挑戦状にする</button>${voyChallengePick()}</div>${voyChallengeSaid(s)}
+  <p class="note">自軍の出撃させる任務群をファイルにします。友だちに送り、友だちが読み込むと、その艦隊が敵軍になり、AI の指揮で戦えます。届いた挑戦状も、ここで読み込みます。自作艦は設計図ごと入るので、受け取った人はその設計を開けます。</p></section>`;
 }
 function voyDownload(name, text) { try { const a = document.createElement('a'), url = URL.createObjectURL(new Blob([text], {type: 'application/json'}));a.href = url;a.download = name;document.body.appendChild(a);a.click();setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);return true; } catch (e) { return false; } }
 // Saved/current designs can fly in the same squadrons as the stock craft. Each row keeps
@@ -16837,6 +16914,7 @@ function voyBindSetup() {
   if ('scseed' in t.dataset) { s.seed = C.clamp(Math.round(+t.value || 0), 0, 2147483646); t.value = s.seed; voyDraftSave(); voyRenderSetup(); return; }
   if ('scfix' in t.dataset) { s.seedFixed = t.checked; voyDraftSave(); return; }
   if ('scname' in t.dataset) { s.name = t.value.trim().slice(0, 60); voyDraftSave(); return; }
+  if ('chfile' in t.dataset) { const f = t.files?.[0];t.value = '';voyChallengeFile(f);return; }
   if ('scfile' in t.dataset) { const f = t.files?.[0]; if (!f) return; f.text().then(voyScenarioImport).then(ok => { if (ok) toast('シナリオを読み込みました'); }).catch(err => toast('読み込めません：' + esc(err.message || err))); t.value = ''; return; }
   if (t.dataset.obname != null) { const kind = t.dataset.obname, el = t.closest(kind === 'ctg' ? '[data-ctg]' : kind === 'tg' ? '[data-tg]' : '[data-ship]');
    const row = kind === 'ctg' ? ob.ctgs.find(x => x.id === el.dataset.ctg) : kind === 'tg' ? voyObTgs(ob).find(x => x.id === el.dataset.tg) : voyFindShip(el.dataset.ship)?.sh;
@@ -16879,6 +16957,8 @@ function voyBindSetup() {
    if (d.voy === 'scdel') { if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '削除する'; return; } voyLibWrite(SCN_KEY, list.filter(x => x !== r)); voyRenderSetup(); return; }
    try { voyApplyScenario(R.normalizeScenario(r.scenario)); } catch (err) { toast('読み込めません：' + esc(err.message || err)); return; } s.tab = 'scenario';toast(`シナリオ「${esc(r.name)}」を読み込みました`);voyObChanged();return; }
   if (d.voy === 'scexport') { const name = (s.name || 'scenario').replace(/[\\/:*?"<>|]+/g, '_') + '.json'; if (!voyDownload(name, voyScenarioExport(s))) toast('書き出せません'); return; }
+  if (d.voy === 'chout') {
+   b.disabled = true;try { const x = await voyChallengeExport(s);toast(voyDownload(`挑戦状_${x.name.replace(/[\\/:*?"<>|\s]+/g, '_')}.json`, x.text) ? `挑戦状を書き出しました（艦 ${x.ships} 隻・自作の設計 ${x.designs} 種）${x.left ? `。設計が見つからない艦 ${x.left} 隻は入っていません` : ''}` : '書き出せません'); } catch (e) { toast('挑戦状を作れません：' + esc(e?.message || e)); } b.disabled = false;return; }
   if (d.voy === 'sccopy') { navigator.clipboard?.writeText(voyScenarioExport(s)).then(() => toast('シナリオの JSON をコピーしました'), () => toast('コピーできません')); return; }
   if (d.voy === 'scpaste') { const txt = $('#voySetup [data-scpaste]')?.value || ''; if (!txt.trim()) return; if (await voyScenarioImport(txt)) toast('シナリオを読み込みました'); return; }
   if (d.voy === 'scnewseed') { s.seed = (Math.random() * 1e6) | 0; voyDraftSave(); voyRenderSetup(); return; }
