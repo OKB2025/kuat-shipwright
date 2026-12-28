@@ -5423,7 +5423,7 @@ function wreckSlabs(G,P,{face,mass},keys,index,NEAR,total,size){
 function wreckFit(P,near,parts,v,heavy,side,slabs,size){
  const n=P.length,to=new Int32Array(n).fill(-1);
  const regions=[],put=(l,k,heavy)=>{for(const c of k>1?kMeans(l.map(i=>P[i]),k).sets:[l.map((_,q)=>q)]){if(!c.length)continue;const m=c.map(i=>l[i]);for(const i of m)to[i]=regions.length;regions.push({l:m,heavy});}};
- const from=[]/* the slab each of the first regions is of */;slabs.forEach((l,q)=>{const h=l.reduce((a,i)=>a+v[i],0)/l.length;put(l,Math.max(1,Math.min(SLAB.pieces-regions.length-(slabs.length-1-q),Math.round(l.length/size/(1+SLAB.whole*h**3)))),true);while(from.length<regions.length)from.push(q);});const thick=regions.length;
+ const from=[]/* the slab each of the first regions is of */;slabs.forEach((l,q)=>{const h=l.reduce((a,i)=>a+v[i],0)/l.length;put(l,Math.max(1,Math.min(SLAB.pieces-regions.length-(slabs.length-1-q),Math.round(l.length/size/(1+SLAB.whole*Math.pow(h,3))))),true);while(from.length<regions.length)from.push(q);});const thick=regions.length;
  // What is thin, in chunks of about a torn piece; the small rest goes with what it lies on.
  const thin=parts((j)=>!heavy[j]).filter(l=>l.length>=.35*size).sort((a,b)=>b.length-a.length);let left=SLAB.pieces-regions.length;
  thin.forEach((l,q)=>{if(left<=0)return;put(l,Math.max(1,Math.min(left-Math.min(left-1,Math.min(2,thin.length-1-q)),Math.round(l.length/size))),false);left=SLAB.pieces-regions.length;});
