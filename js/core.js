@@ -31581,6 +31581,23 @@ function deckLaunch(w, u, s, k) {
 }
 function launchStep(w, s, u) { if (!u || !alive(u) || u.sys !== s.sys) { s.ops = null; return; } opsPlace(w, s, u); if (w.time < s.ops?.t1) return;
  const m = s.ops && mouthsOf(u)[s.ops.m], way = m && mouthWay(u, m);s.ops = null;if (way) { s.h = shipToWorld(u, way.out);s.vel = add(s.vel, s.h, RULES.hatchV); }/* 2026-12-27 let go still on its way out of the gap, not at rest facing the far wall */ }
+// 2026-12-28 (user「性能の六角形のグラフは今のシステムに即してないのでは？」, docs/stat-hexagon-2026-12-28.md) How many craft of its usual complement a design sends out in its first minute: its squadrons are asked to go
+// at every step as a battle asks them (squadsStep), through its own mouths, doors and decks (launchSquad, hatchTick), and nothing else of a battle runs. Air control is left out: it says how many squadrons may be directed at
+// once, not how fast they leave. d: a design record ({info, p, faction}). {out, n: craft aboard}, or null where it carries none.
+const MINUTE = {s: 60, dt: .25/* ★ s a step */, many: 120, dtMany: .5/* a carrier with that many squadrons (the Lucrehulk) is counted in longer steps */};let minuteSector = null;
+function* launchMinuteSteps(d, air = null) {
+ if (!d?.p || !(d.p.launch > 0) || !d.info) return null;air = (air || defaultAir(d.info, d.faction)).filter(q => q.n > 0 && CRAFT[q.craft] && !CRAFT[q.craft].stay);if (!air.length) return null;
+ minuteSector ||= makeSector('kuat', 13);const w = createWorld({mode: 'test', seed: 13, sector: minuteSector, sensors: false, convoyMode: false, designs: [{...d, key: 'launchMinute'}], sides: [{faction: d.faction || 'empire', ai: false}], fleets: [[{design: 'launchMinute', air}]]});
+ const u = [...w.units.values()][0];if (!u) return null;let wait = u.squads.map(id => w.squads.get(id)).filter(s => s?.n > 0), out = 0;const t0 = w.time, gone = new Set(), n = wait.reduce((a, s) => a + s.n, 0), dt = w.stepDt = wait.length > MINUTE.many ? MINUTE.dtMany : MINUTE.dt;
+ for (let i = 0; i * dt < MINUTE.s && wait.length; i++) {
+  const wings = new Map();for (const s of wait) { const l = wings.get(s.wing);if (l) l.push(s);else wings.set(s.wing, [s]); }
+  for (const [, l] of [...wings].sort((a, b) => gone.has(b[0]) - gone.has(a[0]))/* those with squadrons out are completed first (wingPrio) */) for (const s of liftFirst(w, l)) { s.wait = null;if (!launchSquad(w, u, s) && !['deck', 'lift', 'hatch'].includes(s.wait)) break; }
+  for (const s of wait) if (s.ops?.k === 'launch') { gone.add(s.wing);out += clamp(Math.floor((t0 + MINUTE.s - s.ops.t0) / s.ops.per + 1e-9) + 1, 0, s.ops.n); }
+  wait = wait.filter(s => s.ops?.k !== 'launch');hatchTick(w, dt);w.time += dt;yield;
+ }
+ return {out, n};
+}
+function launchMinute(d, air = null) { const g = launchMinuteSteps(d, air);for (;;) { const r = g.next();if (r.done) return r.value; } }
 // Where a squadron on a mouth's rails is, in its carrier's frame (it moves and turns with it): launching, out along the
 // mouth's normal to where it forms (RULES.exitD; where that is inside the hull, launchRail); holding, at the gate (stacked out behind others holding there);
 // landing, on the line in, at the middle of the craft still outside.
@@ -34243,7 +34260,7 @@ return {CADRE_KINDS, cadreCopy, cadreSig, normalizeCadre, putShipCadre, dropShip
  orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, registerPlannedCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
  squadFireArc,sceneOf,squadLaserEnergy,squadWeaponEnergy,strafeLand,STRAFE_LAND,strafeGasShare,runAim,craftLaserArcs,ctgFormationInfo,steer,squadPropulsion,craftPowerOf,
  craftFormation, AIR_FIGHT, squadPlaces, launchRail, mouthWay, wayAt, gateDist, defaultAir, troopRoom, defaultGround, makeRegiment, regimentTotals, fleetGroundRows, airTotals, airWingPeople, battleTick, sectorGal, sideBearing, sideStarts,
- squadShown, fuelTick, aiDisposeDisabled, squadPlaces, JOIN, sysPlanet, wingHyper, raidCheck, orderRaid, recallRaid, raidMapPos, followMapPos, wingOrder, airCtlOf, airCtlCap, airCtlUsed, deckStand, launchSquad, deckBoard, deckBaysOf, deckCount, deckParked, lifting, builtMouths, hatchKinds, hatchOpenings, gunPlaces, hatchHolds, hatchInfo, hatchDesign, orderHatch, orderHatchFire, hatchCharge, hatchHelm, hatchOut, fedGuns, FED, hatchTime, hatchMoves, hatchGunTick, hatchStruck, hatchBefore, hatchFaces, hatchDrop, aiHatch, HATCH_WHY, squadHome, shipToWorld, mouthOpen, opsDone, mouthsOf, opsDone, runGoal, groundHooks, logEvent: event, SIEGE, SIEGE_REASONS, normalizeSiege, siegeInfo, seenStrength, seenForce, seenAt, seenDown, seenShield, asSeen, squadSeen, wakeMarks, gravitySource, noteContact, departureFoe, GUESS};
+ squadShown, fuelTick, aiDisposeDisabled, squadPlaces, JOIN, sysPlanet, wingHyper, raidCheck, orderRaid, recallRaid, raidMapPos, followMapPos, wingOrder, airCtlOf, airCtlCap, airCtlUsed, deckStand, launchSquad, launchMinute, launchMinuteSteps, deckBoard, deckBaysOf, deckCount, deckParked, lifting, builtMouths, hatchKinds, hatchOpenings, gunPlaces, hatchHolds, hatchInfo, hatchDesign, orderHatch, orderHatchFire, hatchCharge, hatchHelm, hatchOut, fedGuns, FED, hatchTime, hatchMoves, hatchGunTick, hatchStruck, hatchBefore, hatchFaces, hatchDrop, aiHatch, HATCH_WHY, squadHome, shipToWorld, mouthOpen, opsDone, mouthsOf, opsDone, runGoal, groundHooks, logEvent: event, SIEGE, SIEGE_REASONS, normalizeSiege, siegeInfo, seenStrength, seenForce, seenAt, seenDown, seenShield, asSeen, squadSeen, wakeMarks, gravitySource, noteContact, departureFoe, GUESS};
 })();
 
 /* ============================================================
