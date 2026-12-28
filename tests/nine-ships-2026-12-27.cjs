@@ -17,6 +17,11 @@ test('the nine are listed with their names, sides and lengths, and nothing of th
   const p=D[k].p;assert.ok(D[k].info.mass>0&&D[k].info.cost>0&&p.shieldBuffer>0&&p.accel>0,k);}
  for(const k of ['nebula','republic_sd'])assert.equal(stored(k).plannedGround[0].name,'新共和国陸戦隊・第1連隊');
 });
+// 2026-12-28 (user「セキューターの汚れとそうみたいなのは外して」): 58 pictures lay on the hull (dark spots and streaks, painted windows and landing lights), in the Empire's grey and the Republic's bands alike
+test('the Secutor carries no pictures on its hull, under either flag, and keeps the Republic\'s bands',()=>{
+ for(const d of [given('secutor'),stored('secutor')]){assert.equal(d.decals?.length||0,0);assert.equal(Object.keys(d.decalImages||{}).length,0);}
+ assert.equal(B.secutor_republic.url,B.secutor.url);assert.ok(!B.secutor.variant);assert.equal(B.secutor_republic.variant.livery.marks.length,2);
+});
 test('the fleet battles offer them to their own side, and the automatic fleets and the patrol know them',()=>{
  run('voyEnsureExamples()');const pool=run('voyPool().map(d=>[d.key,d.faction])');for(const k of KEYS)assert.ok(pool.some(([q,f])=>q===k&&f===NINE[k][1]),k);
  const doc=run('VOY_FLEET_DOCTRINE'),foes=f=>run(`PATROL_FOES['${f}']`)/* what a patrol's enemies are drawn from for the four navies */;for(const k of KEYS){const f=NINE[k][1];assert.ok([...doc[f].caps,...doc[f].escorts].includes(k),k);assert.ok(foes(f).includes(k),k);}
