@@ -2290,6 +2290,23 @@ void main(){
  for(int i=0;i<4;i++){float a=uX[i].w;if(a<0.0)continue;float l=length(p-uX[i].xyz),r=60.0+340.0*a,k=exp(-a*1.9),w=18.0+70.0*a;float rip=k*exp(-(l-r)*(l-r)/(w*w)),fl=k*k*exp(-l/90.0);al=max(al,(1.0-hole)*max(rip*0.8,fl));col=mix(col,vec3(0.75,0.98,1.0),clamp((rip+fl)*(1.0-hole),0.0,1.0));}
  float g=clamp(halo+line,0.0,1.0);col=mix(col,mix(vec3(0.30,0.80,1.0),vec3(0.93,0.99,1.0),line),g);al=max(al,g*0.97);
  gl_FragColor=vec4(col,clamp(al*uK,0.0,0.98));}`;
+// 2026-12-28 (user「自動生成されてる青いところをそのままシールドゲートにして」; docs/kuat-ring-berths-2026-12-28.md) The shield gate of a dock (Core.gateDoor): a film of the planet's shield's light across one opening. aT: 0 in its middle … 1 at its rim, aR: m from the middle to the rim that way; it opens from the middle outward.
+const VS_DOOR = `attribute vec3 aPos;attribute vec4 aT;uniform mat4 uVP;uniform vec3 uEye;varying vec4 vT;varying vec3 vE;void main(){vT=aT;vE=aPos-uEye;gl_Position=uVP*vec4(aPos,1.0);}`;
+const FS_DOOR = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec4 vT;varying vec3 vE;uniform vec3 uN;uniform float uOpen;uniform float uT;uniform float uPix;
+float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float n2(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1.0,0.0)),f.x),mix(h2(i+vec2(0.0,1.0)),h2(i+vec2(1.0,1.0)),f.x),f.y);}
+float fb(vec2 p){float s=0.55*n2(p);p=p*2.03+vec2(17.1,9.2);s+=0.29*n2(p);return s+0.16*n2(p*2.01+vec2(3.7,21.4));}
+void main(){float d=length(vE),f=min(1.0,abs(dot(vE,uN))/d),px=d*uPix,R=vT.y,e=(1.0-vT.x)*R,k=max(R*0.006,px*1.2);vec2 q=vT.zw;
+ float jit=(n2(vec2(vT.x*30.0+uT*1.7,atan(q.y,q.x)*9.0))-0.5)*min(R*0.02,30.0),sd=(vT.x-uOpen)*R+jit*step(0.001,uOpen),film=uOpen<=0.0?1.0:smoothstep(-k,k,sd);
+ vec2 g=q/420.0,w=vec2(fb(g+vec2(uT*0.05,-uT*0.035)),fb(g+vec2(5.2-uT*0.04,1.3+uT*0.05)));float m=fb(g*1.3+w*2.4),st=smoothstep(0.30,0.80,m),fade=1.0-smoothstep(40.0,260.0,px);
+ float al=film*(0.20+0.20*st*fade+0.30*pow(1.0-f,3.0)+0.30*exp(-e/(R*0.10)));vec3 col=mix(vec3(0.10,0.52,0.74),vec3(0.50,0.90,1.0),st*fade*0.8+0.4*pow(1.0-f,3.0));
+ float rim=0.62*exp(-e/max(R*0.020,px*2.0)),line=uOpen>0.0&&uOpen<1.0?(1.0-smoothstep(k*0.6,k*1.8,abs(sd))):0.0,halo=uOpen>0.0&&uOpen<1.0?0.5*exp(-abs(sd)/max(R*0.03,px*2.5)):0.0;
+ float o=clamp(rim+line+halo,0.0,1.0);col=mix(col,mix(vec3(0.36,0.74,1.0),vec3(0.93,0.99,1.0),line),o);al=max(al,o*0.92);if(al<0.004)discard;gl_FragColor=vec4(col,min(al,0.95));}`;
 const VS_BG = `attribute vec2 aP;varying vec2 vP;void main(){vP=aP;gl_Position=vec4(aP,0.9999,1.0);}`;
 const FS_BG = `precision mediump float;varying vec2 vP;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -2924,6 +2941,15 @@ class Renderer {
     (q.hits || []).slice(-4).forEach((x, i) => { for (let k = 0; k < 3; k++) X[i * 4 + k] = x.p[k] - m.eye[k]; X[i * 4 + 3] = x.age; });
     gl.uniform4fv(u('uG'), g); gl.uniform3fv(u('uN'), N); gl.uniform4fv(u('uS'), S); gl.uniform4fv(u('uX'), X); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform1f(p.u.uK, q.k); gl.uniform1f(p.u.uT, (q.t || 0) % 3600);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(p.a.aP);
+  }
+  // q: [{p: the middle of the opening about the view's origin, a, b: the two ways across it, rim: m to its edge in so many directions from a toward b, open: 0…1, t: s}]. After the ships, among them by depth.
+  drawDoors(m, list) {
+    const gl = this.gl; if (this.pdoor === undefined) { try { this.pdoor = compile(gl, VS_DOOR, FS_DOOR); } catch (e) { console.error(e); this.pdoor = null; } } const p = this.pdoor; if (!p) return;
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uVP, false, m.VP); gl.uniform3fv(p.u.uEye, m.eye); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); if (!this.doorBuf) this.doorBuf = gl.createBuffer();
+    for (const q of list) { const n = q.rim.length, F = new Float32Array(n * 21), at = (u, v) => q.p.map((x, k) => x + q.a[k] * u + q.b[k] * v); let i = 0; const put = (u, v, t, r) => { F.set([...at(u, v), t, r, u, v], i); i += 7; };
+      for (let k = 0; k < n; k++) { const j = (k + 1) % n, A = k / n * 2 * Math.PI, B = j / n * 2 * Math.PI; put(0, 0, 0, (q.rim[k] + q.rim[j]) / 2); put(Math.cos(A) * q.rim[k], Math.sin(A) * q.rim[k], 1, q.rim[k]); put(Math.cos(B) * q.rim[j], Math.sin(B) * q.rim[j], 1, q.rim[j]); }
+      const N = [q.a[1] * q.b[2] - q.a[2] * q.b[1], q.a[2] * q.b[0] - q.a[0] * q.b[2], q.a[0] * q.b[1] - q.a[1] * q.b[0]]; gl.uniform3fv(p.u.uN, N); gl.uniform1f(p.u.uOpen, q.open); gl.uniform1f(p.u.uT, (q.t || 0) % 3600);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.doorBuf); gl.bufferData(gl.ARRAY_BUFFER, F, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(p.a.aPos); gl.enableVertexAttribArray(p.a.aT); gl.vertexAttribPointer(p.a.aPos, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(p.a.aT, 4, gl.FLOAT, false, 28, 12); gl.drawArrays(gl.TRIANGLES, 0, n * 3); gl.disableVertexAttribArray(p.a.aPos); gl.disableVertexAttribArray(p.a.aT); }
   }
   drawPlanet(m, planet, near) {
     const gl = this.gl;
@@ -5847,7 +5873,7 @@ Renderer.prototype.drawFleet=function(m,opt){
  for(const {u,a,names} of shields){if((u.stretch||1)!==1)continue;this.meshes=a.meshes;this.off=u.pos;this.modelCenter=a.center;this.modelYaw=u.yaw||0;this.modelRot=u.rot||null;this.drawRays(m,names,1);}
  }finally{this.piece=null;this.blast=null;this.linkSet=null;this.shTile=null;this.meshes=old;this.off=off;this.modelCenter=null;this.modelYaw=0;this.modelRot=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.unitMove=null;this.engineTint=null;this.engineK=1;}
  {const T=this.figShade;this.figShade=null;/* of this picture only */if(this.figs?.n)this.drawFigures(m,opt,T);/* 2026-12-26 */if(this.men?.n)this.drawSoldiers(m,opt,T);/* 2026-12-27 */}
- gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.disable(gl.CULL_FACE);if(!opt.planet){this.drawLines('fleetGrid',m,.65);gl.disable(gl.DEPTH_TEST);this.drawLines('fleetOrders',m,.8);gl.enable(gl.DEPTH_TEST);this.drawLines('fleetShots',m,1);}
+ if(opt.doors?.length)this.drawDoors(m,opt.doors);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.disable(gl.CULL_FACE);if(!opt.planet){this.drawLines('fleetGrid',m,.65);gl.disable(gl.DEPTH_TEST);this.drawLines('fleetOrders',m,.8);gl.enable(gl.DEPTH_TEST);this.drawLines('fleetShots',m,1);}
  // Drive glow and the aft plume rise continuously from zero with actual
  // output. Removing idle floors also extinguishes a just-stopped drive.
  const gp=[],gc=[],gs=[];for(const u of opt.fleet){if(u.dead||u.hidden||u.wreck||(u.stretch||1)>1.05)continue;const a=this.fleetCache?.get(u.key);if(!a)continue;
