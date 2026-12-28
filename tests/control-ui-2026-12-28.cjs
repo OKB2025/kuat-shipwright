@@ -48,6 +48,7 @@ test('why the guns are silent is said in words, one reason at a time, and only w
  const cruising=C.cruising;C.cruising=()=>false;try{
   assert.equal(why({ready:true}),null,'they fire');for(const [o,re] of [[{held:true},/味方が射線/],[{arc:false},/射界の外/],[{clear:false},/自分の船体/],[{gasStarved:true},/ガス切れ/],[{charge:0},/充電装置/],[{aimed:false},/回しています/],[{reload:4.2},/装填中 あと 5 秒/],[{starved:true},/砲を充電中/],[{rechargeT:2,aimed:false},/充填中/],[{rule:{beam:{feed:{}}},starved:true},/準備中/],[{},/準備中/]])assert.match(why(o).text,re,JSON.stringify(o));
   u.p.shellGuns=[{id:1,shells:0}];assert.equal(why({rule:{rail:{}},starved:true}).text,'弾切れ');delete u.p.shellGuns;
+  assert.equal(why({starved:true,shotAt:t.t-.5}),null,'between two shots of steady fire nothing is said');assert.ok(why({starved:true,shotAt:t.t-2}));
   t.gunMode='home';assert.deepEqual({...why({arc:false})},{text:'砲を固定中：押すと解除',cmd:'gun:free'});t.gunMode='free';assert.match(why({dead:true}).text,/壊れています/);t.jump={phase:'spool'};assert.equal(why({arc:false}),null,'nor in the middle of a jump');t.jump=null;
  }finally{C.cruising=cruising;}
  t.turrets=[];flight.stop();
