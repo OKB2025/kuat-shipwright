@@ -2671,11 +2671,65 @@ function scarUniforms(gl, p, scars, planet) {
   scars.filter(s => s.n && s.r > 0).sort((a, b) => b.r * (b.deep ?? 1) - a.r * (a.deep ?? 1)).slice(0, SCAR_MOST).forEach((s, i) => { C4.set([...s.n, s.r / planet.radius], i * 4); D.set([s.deep ?? 1, hot(s)], i * 2); });
   gl.uniform4fv(u('uSc'), C4); gl.uniform2fv(u('uSd'), D); gl.uniform2f(u('uSa'), all ? Math.min(1, all.all) : 0, all ? hot(all) : 0);
 }
+// 2026-12-28 (user「そのような根本的解決を行い軽くできるところを探して」) Every mesh of a picture told WebGL all of its state again: some 60 calls a mesh, 18,000 a
+// picture in a battle of nine ships, nearly all of them the value already there. The context now remembers what it was told and passes on only what changes. The pictures are the same.
+// It keeps: the program, each uniform's value (with its location, which belongs to one program), the buffers, the attributes' arrays (switched on and off just before a drawing), the textures
+// of each unit, and the switches. What it does not know (any other call) goes straight through, after the unit in hand is made the real one where it matters.
+// docs/gl-state-2026-12-28.md, tests/gl-state-2026-12-28.cjs
+function thriftyGL(gl) {
+  if (!gl || typeof WebGLRenderingContext === 'undefined' || !(gl instanceof WebGLRenderingContext)) return gl;
+  if (gl._thrift) { gl._thrift(); return gl; }/* the same canvas after its context came back: nothing of before holds */
+  const own = n => gl[n].bind(gl), put = (n, f) => { gl[n] = f; }, same = (a, b) => a === b && (a !== 0 || 1 / a === 1 / b);
+  let prog, buf, caps, units, want, unit, arr, on, live, blend, dmask, dfunc, epoch = 0;
+  const reset = () => { prog = undefined; buf = new Map(); caps = new Map(); units = []; want = unit = undefined; arr = []; on = []; live = []; blend = dmask = dfunc = undefined; epoch++; };
+  reset(); Object.defineProperty(gl, '_thrift', {value: reset});
+  const useProgram = own('useProgram'); put('useProgram', p => { if (p === prog) return; prog = p; useProgram(p); });
+  for (const n of ['linkProgram', 'deleteProgram']) { const f = own(n); put(n, p => { f(p); prog = undefined; epoch++; }); }
+  // Uniforms: the last value lies on the location itself. One that the program does not have (null) is ignored by WebGL too.
+  const keep = (l, n) => { const k = l._ks; return k && k.epoch === epoch && k.v.length === n ? k.v : (l._ks = {epoch, v: new Array(n).fill(undefined)}).v; };
+  for (const t of ['f', 'i']) {
+    const f1 = own('uniform1' + t), f2 = own('uniform2' + t), f3 = own('uniform3' + t), f4 = own('uniform4' + t);
+    put('uniform1' + t, (l, a) => { if (!l) return; const v = keep(l, 1); if (same(v[0], a)) return; v[0] = a; f1(l, a); });
+    put('uniform2' + t, (l, a, b) => { if (!l) return; const v = keep(l, 2); if (same(v[0], a) && same(v[1], b)) return; v[0] = a; v[1] = b; f2(l, a, b); });
+    put('uniform3' + t, (l, a, b, c) => { if (!l) return; const v = keep(l, 3); if (same(v[0], a) && same(v[1], b) && same(v[2], c)) return; v[0] = a; v[1] = b; v[2] = c; f3(l, a, b, c); });
+    put('uniform4' + t, (l, a, b, c, d) => { if (!l) return; const v = keep(l, 4); if (same(v[0], a) && same(v[1], b) && same(v[2], c) && same(v[3], d)) return; v[0] = a; v[1] = b; v[2] = c; v[3] = d; f4(l, a, b, c, d); });
+  }
+  const list = (l, x) => { const n = x.length, v = keep(l, n); let i = 0; while (i < n && same(v[i], x[i])) i++; if (i === n) return false; for (; i < n; i++) v[i] = x[i]; return true; };
+  for (const n of ['uniform1fv', 'uniform2fv', 'uniform3fv', 'uniform4fv', 'uniform1iv', 'uniform2iv', 'uniform3iv', 'uniform4iv']) { const f = own(n); put(n, (l, x) => { if (l && list(l, x)) f(l, x); }); }
+  for (const n of ['uniformMatrix2fv', 'uniformMatrix3fv', 'uniformMatrix4fv']) { const f = own(n); put(n, (l, t, x) => { if (l && list(l, x)) f(l, t, x); }); }
+  // Buffers and the attributes' arrays. An array that is switched off after one mesh and on before the next stays on.
+  const bindBuffer = own('bindBuffer'), deleteBuffer = own('deleteBuffer'), pointer = own('vertexAttribPointer'), enableA = own('enableVertexAttribArray'), disableA = own('disableVertexAttribArray');
+  put('bindBuffer', (t, b) => { if (buf.get(t) === b && buf.has(t)) return; buf.set(t, b); bindBuffer(t, b); });
+  put('deleteBuffer', b => { deleteBuffer(b); if (!b) return; for (const [t, x] of buf) if (x === b) buf.set(t, null); arr = arr.map(a => a && a.b === b ? null : a); });
+  put('vertexAttribPointer', (l, n, t, z, st, off) => { const b = buf.get(gl.ARRAY_BUFFER), a = arr[l]; if (a && b && a.b === b && a.n === n && a.t === t && a.z === z && a.st === st && a.off === off) return; arr[l] = {b, n, t, z, st, off}; pointer(l, n, t, z, st, off); });
+  put('enableVertexAttribArray', l => { on[l] = true; }); put('disableVertexAttribArray', l => { on[l] = false; });
+  const arrays = () => { for (let l = 0; l < on.length; l++) { const x = !!on[l]; if (x === !!live[l]) continue; live[l] = x; x ? enableA(l) : disableA(l); } };
+  const drawA = own('drawArrays'), drawE = own('drawElements'); put('drawArrays', (m, a, n) => { arrays(); drawA(m, a, n); }); put('drawElements', (m, n, t, o) => { arrays(); drawE(m, n, t, o); });
+  // Textures: the unit is changed only when something is really bound on it or done to what it holds.
+  const activeTexture = own('activeTexture'), bindTexture = own('bindTexture'), deleteTexture = own('deleteTexture'), there = () => { if (want !== undefined && want !== unit) { unit = want; activeTexture(want); } };
+  put('activeTexture', u => { want = u; });
+  put('bindTexture', (t, x) => { const k = want ?? gl.TEXTURE0, U = units[k - gl.TEXTURE0] ||= new Map(); if (U.has(t) && U.get(t) === x) return; there(); U.set(t, x); bindTexture(t, x); });
+  put('deleteTexture', x => { deleteTexture(x); if (x) for (const U of units) if (U) for (const [t, y] of U) if (y === x) U.set(t, null); });
+  for (const n of ['texImage2D', 'texSubImage2D', 'texParameteri', 'texParameterf', 'generateMipmap', 'copyTexImage2D', 'copyTexSubImage2D', 'compressedTexImage2D', 'compressedTexSubImage2D', 'getTexParameter']) { const f = own(n); put(n, (...a) => { there(); return f(...a); }); }
+  // Switches.
+  const enable = own('enable'), disable = own('disable'), blendFunc = own('blendFunc'), depthMask = own('depthMask'), depthFunc = own('depthFunc');
+  put('enable', c => { if (caps.get(c) === true) return; caps.set(c, true); enable(c); }); put('disable', c => { if (caps.get(c) === false) return; caps.set(c, false); disable(c); });
+  put('blendFunc', (a, b) => { if (blend && blend[0] === a && blend[1] === b) return; blend = [a, b]; blendFunc(a, b); }); { const f = own('blendFuncSeparate'); put('blendFuncSeparate', (...a) => { blend = undefined; f(...a); }); }
+  put('depthMask', x => { if (dmask === x) return; dmask = x; depthMask(x); }); put('depthFunc', x => { if (dfunc === x) return; dfunc = x; depthFunc(x); });
+  return gl;
+}
+// Where the picture lies on the page, asked once for all the points of one run of the page (2026-12-28). It was asked for every point, and between two of them the marks over the picture had
+// been moved, so that the browser laid the whole page out again each time (a tenth of the page's work in a battle). Nothing that marks move carries the picture; the next run asks anew.
+function viewRect(view) {
+  if (view._rect) return view._rect;const r = view.canvas.getBoundingClientRect();
+  if (typeof queueMicrotask === 'function') { view._rect = r; queueMicrotask(() => { view._rect = null; }); }
+  return r;
+}
 class Renderer {
   constructor(canvas) {
     this.canvas = canvas;this.kind='webgl';this.disposed=false;this.ownedTextures=new Set();
-    const gl = this.gl = canvas.getContext('webgl', {antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'default'})
-      || canvas.getContext('experimental-webgl');
+    const gl = this.gl = thriftyGL(canvas.getContext('webgl', {antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'default'})
+      || canvas.getContext('experimental-webgl'));
     if (!gl) throw new Error('WebGL が使えません');
     this.u32 = !!gl.getExtension('OES_element_index_uint');
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
@@ -2967,7 +3021,7 @@ class Renderer {
   }
   project(p) {
     const m = this.matrices(), q = M4.xf(m.VP, [p[0] + this.off[0], p[1] + this.off[1], p[2] + this.off[2]]);
-    const rect = this.canvas.getBoundingClientRect();
+    const rect = viewRect(this);
     return [rect.left + (q[0] + 1) / 2 * rect.width, rect.top + (1 - q[1]) / 2 * rect.height, q[2]];
   }
   pickSurface(px,py,ship=this.surfaceShip){const r=this.ray(px,py);return ship&&r&&typeof C.surfacePick==='function'?C.surfacePick(ship,r.o,r.d):null;}
@@ -7478,6 +7532,6 @@ Renderer.prototype.drawSoldiers = function (m, opt, shade) {
 };
 // ---------- end of soldiers ----------
 
-return {linkSpans, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose};
+return {thriftyGL, linkSpans, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose};
 })();
 
