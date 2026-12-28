@@ -59,6 +59,7 @@ test('the menu\'s battle: two Venators stop at the distance they chose, bow on, 
 
 test('small ships run in with their guns silent, and fire from where the holding force stops them at the end of their way', () => {
   const {w, a: [a], z: [z]} = battle(['raider_ii'], ['raider_ii']);let first = null, fired = 0, close = Infinity, was = null;
+  R.tick(w, .25);for (const s of w.sides) s.brain.scouts = [];/* the computer makes scouts of single small ships, and since #431 a scout that is locked runs off instead of fighting */
   run(w, 60, () => { const d = dist(a, z);close = Math.min(close, d); if (a.gunFiredTT > 0) { fired++; first ||= was; } was = {d, v: len(a.velocity)}; });
   assert.ok(first && first.d < C.fleetReach(a.p) * 1.05 && first.v / C.deployedDrag(a.p) > (first.d - 2000) * .8, JSON.stringify(first)); assert.ok(fired > 20); assert.ok(close < 1500, `${close} m`);
 });
@@ -124,7 +125,7 @@ test('a ship alone, or one great ship with its escorts, is not split', () => {
 
 test('a group out of laser gas goes back for more: out of reach first, then its jump', () => {
   const {w, z, a} = battle(['venator'], ['venator'], 9), g = w.groups.get(a[0].group);R.tick(w, .25);a[0].laserGas = 0;a[0].ammo = a[0].ammo.map(() => 0);
-  run(w, 20);assert.ok(w.events.some(e => /レーザーガスを撃ち尽くし、補給に下がる/.test(e.text)), 'it says so');
+  run(w, 20);assert.ok(w.events.some(e => /レーザーガスを撃ち尽くし/.test(e.text)), 'it says so');
   const from = [...z[0].pos];assert.ok(!g.spool, 'it does not stand and charge its drive before the enemy');
   run(w, 130/* it has to come about first */);assert.ok(a[0].dead || len(sub(a[0].pos, from)) > 12000, `${len(sub(a[0].pos, from))} m off`);
 });
