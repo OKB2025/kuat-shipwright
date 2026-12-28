@@ -33614,15 +33614,89 @@ function fleetGroundRows(sh){
  if(rows.length>40)rows[39].battalions.push(...rows.splice(40).flatMap(r=>r.battalions));
  return rows;
 }
+// ---------- 2026-12-28 編成 (user「艦隊戦をサンドボックスにして、艦隊戦と並列に編成メニューを置く」「1 反映する」; docs/formations-sandbox-2026-12-28.md) ----------
+// A cadre (a "unit" is a ship in battle here) is a task group, an air wing or a ground force made on its own: {id, kind, name, faction, at, body}. What uses one keeps the whole content (so it fights, is saved and travels as before) and beside it a link:
+// {id, name, from: the unit's content when it was last taken, sig: the content as it stands here}. A task group has it in tg.cadre; a ship one for every wing and ground force aboard in sh.cadres, with the slot (u) that
+// its squadron rows or regiments bear. syncCadres brings a changed unit into whatever still holds it as it was taken; what was changed by hand here keeps its own content and lets go of the unit.
+const CADRE_KINDS = {tg: '任務群', air: '航空隊', ground: '地上部隊'};
+function textKey(s) { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909); b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909); return ((2097151 & b) * 4294967296 + (a >>> 0)).toString(36); }
+// (a craft by its design's name, not by its key: the key follows its figures, which are worked out anew with each version)
+const cadreCraft = q => CRAFT[q.craft]?.example || q.craftRef || q.design?.name || CRAFT[q.craft]?.name || q.craft;
+const cadreAirSaid = rows => { const at = new Map(); return (rows || []).map(q => { const w = `${q.groupNo || 1}.${q.wingNo || 1}`; if (!at.has(w)) at.set(w, at.size); return [cadreCraft(q), q.n, at.get(w), q.load || 0]; }); };
+const cadreGroundSaid = rows => (rows || []).map(r => [r.name, (r.battalions || []).map(b => [b.name, (b.companies || []).map(c => [c.name, c.type || '', c.troops || 0, Object.entries(c.vehicles || {}).filter(x => x[1] > 0).sort((x, y) => x[0] < y[0] ? -1 : 1), c.team || 0, c.men || 0, c.hq ? 1 : 0, c.squads || 0])])]);
+const cadreTgSaid = t => [t.formation || 'abreast', t.role || '', (t.ships || []).map(sh => [sh.src || sh.key, cadreAirSaid(sh.air), cadreGroundSaid(sh.ground), (sh.carried || []).map(c => c.src || c.key)])];
+const cadreSig = (kind, body) => textKey(JSON.stringify(kind === 'tg' ? cadreTgSaid(body) : kind === 'air' ? cadreAirSaid(body) : cadreGroundSaid(body)));
+const cadreId = v => typeof v === 'string' && /^[A-Za-z0-9_:.-]{1,60}$/.test(v) ? v : null;
+const cadreLink = L => { const id = cadreId(L?.id); return id ? {id, name: str(L.name, 48), from: str(L.from, 20), sig: str(L.sig, 20)} : null; };
+function shipCadres(list) { const out = []; for (const L of Array.isArray(list) ? list.slice(0, 60) : []) { const k = cadreLink(L), slot = Math.floor(+L?.slot); if (k && (L.kind === 'air' || L.kind === 'ground') && slot > 0 && !out.some(x => x.slot === slot)) out.push({slot, kind: L.kind, ...k, ...(L.cut ? {cut: true} : {})}); } return out; }
+// (a craft's or vehicle's design is a record nobody changes: it is shared, not copied, so that it need not be worked through again)
+const cadreCopy = x => Array.isArray(x) ? x.map(cadreCopy) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(e => e[1] !== undefined).map(([k, v]) => [k, k === 'design' || k === 'vdesigns' ? (k === 'design' ? v : {...v}) : cadreCopy(v)])) : x;
+const cadreBare = (rows, slot = 0) => rows.map(q => { if (slot && q.u !== slot) return q; const r = {...q}; delete r.u; return r; });
+// The unit as it is kept: only what these fields hold, in the forms an order of battle has them. A task group's ships keep no names but those the player gave.
+function normalizeCadre(u) {
+ const id = cadreId(u?.id); if (!id || !Object.hasOwn(CADRE_KINDS, u.kind)) return null;
+ const base = {id, kind: u.kind, name: str(u.name, 48) || CADRE_KINDS[u.kind], faction: str(u.faction, 40) || 'empire', at: Number.isFinite(+u.at) ? +u.at : 0};
+ if (u.kind === 'air') return {...base, body: cadreBare((Array.isArray(u.body) ? u.body : []).slice(0, 120).map(q => normalizeSquadRow(q)).filter(Boolean))};
+ if (u.kind === 'ground') return {...base, body: cadreBare(fleetGroundRows({ground: Array.isArray(u.body) ? u.body.slice(0, 12) : []}))};
+ const t = normalizeFleet({ctgs: [{tgs: [{...(u.body && typeof u.body === 'object' ? u.body : {}), name: base.name}]}]}).ctgs[0].tgs[0];
+ return {...base, body: {formation: t.formation, ...(t.role ? {role: t.role} : {}), ships: t.ships.map(({id, name, customName, ...sh}) => ({...sh, ...(customName ? {name, customName} : {})}))}};
+}
+const slotRows = (sh, L) => (L.kind === 'air' ? sh.air : sh.ground) || [];
+const cadreRows = (sh, L) => slotRows(sh, L).filter(q => q.u === L.slot);
+// Lets go of a wing or ground force aboard: what it brought stays (or, take: goes too).
+function dropShipCadre(sh, slot, take = false) {
+ const L = (sh.cadres || []).find(x => x.slot === slot); if (!L) return false; const k = L.kind === 'air' ? 'air' : 'ground';
+ if (take) sh[k] = slotRows(sh, L).filter(q => q.u !== slot); else sh[k] = cadreBare(slotRows(sh, L), slot)/* (new rows: the old ones may stand in another fleet too, as a scenario's regiments do) */;
+ sh.cadres = sh.cadres.filter(x => x !== L); if (!sh.cadres.length) delete sh.cadres; return true;
+}
+// Puts a unit aboard (into the slot of the one it follows, else a new one). cut: only what fits, by fit(ship without it, kind, rows) → rows.
+function putShipCadre(sh, unit, {slot = 0, cut = false, fit = null} = {}) {
+ if (unit.kind !== 'air' && unit.kind !== 'ground') return null;
+ const k = unit.kind, was = (sh.cadres || []).find(x => x.slot === slot && x.kind === k), no = was ? slot : Math.max(0, ...(sh.cadres || []).map(x => x.slot)) + 1, all = sh[k] || [], at = was ? all.findIndex(q => q.u === no) : -1, rest = all.filter(q => q.u !== no);
+ let rows = cadreCopy(unit.body); if (cut && fit) rows = fit({...sh, [k]: rest}, k, rows);
+ if (k === 'air') { // its wings after those already aboard, under its name
+  const top = Math.max(0, ...rest.filter(q => (q.groupNo || 1) === 1).map(q => q.wingNo || 1)), no2 = new Map();
+  for (const q of rows) { const w = `${q.groupNo || 1}.${q.wingNo || 1}`; if (!no2.has(w)) no2.set(w, Math.min(99, top + no2.size + 1)); q.groupNo = 1; q.wingNo = no2.get(w); }
+  if (no2.size === 1) for (const q of rows) q.wingName = unit.name;
+ }
+ for (const q of rows) q.u = no;
+ const i = at < 0 ? rest.length : all.slice(0, at).filter(q => q.u !== no).length; sh[k] = [...rest.slice(0, i), ...rows, ...rest.slice(i)];
+ const L = {slot: no, kind: k, id: unit.id, name: unit.name, from: cadreSig(k, unit.body), sig: cadreSig(k, rows), ...(cut ? {cut: true} : {})};
+ sh.cadres = [...(sh.cadres || []).filter(x => x.slot !== no), L].sort((a, b) => a.slot - b.slot); return L;
+}
+// The ships of a task group unit for an order of battle: a ship of the same class that was there stays, with its name.
+function cadreShips(unit, {uid, name, old = []}) { const left = [...old], used = new Set(old.map(x => x.name)), fresh = () => { let n = name(); for (let i = 0; i < 40 && used.has(n); i++) n = name(); used.add(n); return n; }; return cadreCopy(unit.body.ships).map(sh => { const i = left.findIndex(x => (x.src || x.key) === (sh.src || sh.key)), o = i < 0 ? null : left.splice(i, 1)[0]; return {...sh, id: o?.id || uid(), ...(sh.customName ? {} : o ? {name: o.name, ...(o.customName ? {customName: true} : {})} : {name: fresh()})}; }); }
+function putCadreTg(t, unit, how) { t.ships = cadreShips(unit, {...how, old: t.ships}); if (!t.cadre || t.name === t.cadre.name) { t.name = unit.name; delete t.customName; } t.formation = unit.body.formation; if (unit.body.role) t.role = unit.body.role; else delete t.role; const s = cadreSig('tg', t); t.cadre = {id: unit.id, name: unit.name, from: s, sig: s}; return t; }
+// Every link of these ships. get(id) → unit or null. → {changed, freed}
+function syncShipCadres(ships, get, fit = null) {
+ const n = {changed: 0, freed: 0};
+ for (const sh of ships) for (const L of [...(sh.cadres || [])]) {
+  if (L.cut && fit?.ready && !fit.ready(sh)) continue;/* how much fits is not known yet: at the next look */
+  const u = get(L.id), rows = cadreRows(sh, L);
+  if (!u || u.kind !== L.kind || cadreSig(L.kind, rows) !== L.sig) { dropShipCadre(sh, L.slot); n.freed++; continue; }
+  if (cadreSig(L.kind, u.body) !== L.from || u.name !== L.name) { putShipCadre(sh, u, {slot: L.slot, cut: L.cut, fit}); n.changed++; }
+ }
+ return n;
+}
+// An order of battle: its task groups first, then the ships' own. how: {uid, name}: a new id and ship's name.
+function syncCadres(ob, get, {uid, name, fit = null} = {}) {
+ const n = {changed: 0, freed: 0};
+ for (const t of ob.ctgs.flatMap(c => c.tgs)) { const L = t.cadre; if (!L) continue; const u = get(L.id);
+  if (!u || u.kind !== 'tg' || cadreSig('tg', t) !== L.sig) { delete t.cadre; n.freed++; }
+  else if (cadreSig('tg', u.body) !== L.from || u.name !== L.name) { putCadreTg(t, u, {uid, name}); n.changed++; } }
+ const m = syncShipCadres(ob.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships)), get, fit); return {changed: n.changed + m.changed, freed: n.freed + m.freed};
+}
+// A fleet that goes somewhere of its own (a mission, a file for a friend) takes the content alone.
+function freeCadres(ob) { for (const t of (ob?.ctgs || []).flatMap(c => c.tgs)) { delete t.cadre; for (const sh of t.ships) for (const L of [...(sh.cadres || [])]) dropShipCadre(sh, L.slot); } return ob; }
 function normalizeFleet(ob) {
  const out = {ctgs: [], next: 1}, used = new Set(), uid = (id) => { let x = typeof id === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(id) && !used.has(id) ? id : null; while (!x || used.has(x)) x = 'o' + (++out.next); used.add(x); return x; };
  const named = (o, d) => ({name: str(o?.name, 48, d) || d, ...(o?.customName ? {customName: true} : {})});
  const shipRow = sh => { if (!sh || typeof sh !== 'object') return null; const src = str(sh.src, 80) || str(sh.key, 80);if (!src) return null;
   return {id: uid(sh.id), src, key: str(sh.key, 80) || src, ...named(sh, '無名艦'), air: Array.isArray(sh.air) ? sh.air.slice(0,400).map(q=>normalizeSquadRow(q)).filter(Boolean) : [],
-   ground: fleetGroundRows(sh), carried: Array.isArray(sh.carried) ? sh.carried.filter(x => x && (typeof x.src === 'string' || typeof x.key === 'string')).slice(0, 60).map(x => ({src: str(x.src, 80) || str(x.key, 80), key: str(x.key, 80) || str(x.src, 80), name: str(x.name, 48)})) : []}; };
+   ground: fleetGroundRows(sh), carried: Array.isArray(sh.carried) ? sh.carried.filter(x => x && (typeof x.src === 'string' || typeof x.key === 'string')).slice(0, 60).map(x => ({src: str(x.src, 80) || str(x.key, 80), key: str(x.key, 80) || str(x.src, 80), name: str(x.name, 48)})) : [], ...(sh.cadres ? {cadres: shipCadres(sh.cadres)} : {})}; };
  for (const c of Array.isArray(ob?.ctgs) ? ob.ctgs.slice(0, 40) : []) {
   const ctg = {id: uid(c?.id), ...named(c, `第${out.ctgs.length + 1}合同任務群`), ...(Object.hasOwn(FORMATIONS,c?.formation)||/^tpl:[\w-]{1,40}$/.test(c?.formation||'')?{formation:c.formation}:{}), tgs: []};
-  for (const t of Array.isArray(c?.tgs) ? c.tgs.slice(0, 40) : []) ctg.tgs.push({id: uid(t?.id), ...named(t, `第${out.ctgs.length + 1}${ctg.tgs.length + 1}任務群`), formation: Object.hasOwn(FORMATIONS, t?.formation) || /^tpl:[\w-]{1,40}$/.test(t?.formation || '') ? t.formation : 'abreast', ...(Object.hasOwn(TF_ROLES, t?.role) ? {role: t.role} : {}), ships: (Array.isArray(t?.ships) ? t.ships.slice(0, 40) : []).map(shipRow).filter(Boolean), ...(Object.hasOwn(TURN_MODES, t?.turnMode) ? {turnMode: t.turnMode} : {}), ...(t?.autoForm != null ? {autoForm: !!t.autoForm} : {})});
+  for (const t of Array.isArray(c?.tgs) ? c.tgs.slice(0, 40) : []) ctg.tgs.push({id: uid(t?.id), ...named(t, `第${out.ctgs.length + 1}${ctg.tgs.length + 1}任務群`), formation: Object.hasOwn(FORMATIONS, t?.formation) || /^tpl:[\w-]{1,40}$/.test(t?.formation || '') ? t.formation : 'abreast', ...(Object.hasOwn(TF_ROLES, t?.role) ? {role: t.role} : {}), ships: (Array.isArray(t?.ships) ? t.ships.slice(0, 40) : []).map(shipRow).filter(Boolean), ...(Object.hasOwn(TURN_MODES, t?.turnMode) ? {turnMode: t.turnMode} : {}), ...(t?.autoForm != null ? {autoForm: !!t.autoForm} : {}), ...(cadreLink(t?.cadre) ? {cadre: cadreLink(t.cadre)} : {})});
   out.ctgs.push(ctg);
  }
  const nums = [...used].map(x => /^o(\d+)$/.exec(x)).filter(Boolean).map(m => +m[1]);out.next = Math.max(out.next, ...nums, 1);
@@ -33694,7 +33768,7 @@ function guestFleet(ob, refOf) {
  if (ships.length > CHALLENGE_MAX.ships) throw new Error(`艦が多すぎます（${CHALLENGE_MAX.ships} 隻まで）`);
  if (n('air') > CHALLENGE_MAX.wings || n('ground') > CHALLENGE_MAX.regiments || n('carried') > CHALLENGE_MAX.carried) throw new Error('艦に載せた部隊が多すぎます');
  guestWingsCheck(ships);
- const fleet = normalizeFleet({ctgs: rowsOf(ob.ctgs).map(c => ({...c, tgs: rowsOf(c.tgs).map(t => ({...t, ships: rowsOf(t.ships).map(sh => { left.craft += Array.isArray(sh.air) ? sh.air.length : 0; return {...sh, air: rowsOf(sh.air), ground: guestGround(sh.ground), carried: rowsOf(sh.carried)}; })}))}))});
+ const fleet = freeCadres(normalizeFleet({ctgs: rowsOf(ob.ctgs).map(c => ({...c, tgs: rowsOf(c.tgs).map(t => ({...t, ships: rowsOf(t.ships).map(sh => { left.craft += Array.isArray(sh.air) ? sh.air.length : 0; return {...sh, air: rowsOf(sh.air), ground: guestGround(sh.ground), carried: rowsOf(sh.carried)}; })}))}))}));
  for (const c of fleet.ctgs) for (const t of c.tgs) t.ships = t.ships.map(sh => {
   const ref = refOf(sh);if (!ref) { left.ships++; left.craft -= sh.air.length; return null; }
   const air = sh.air.map(guestWing).filter(Boolean), carried = sh.carried.map(x => { const r = refOf(x); if (!r) left.ships++; return r && {...x, ...r}; }).filter(Boolean);left.craft -= air.length;return {...sh, ...ref, air, carried};
@@ -33706,7 +33780,7 @@ function guestFleet(ob, refOf) {
 const guestAI = ai => ({strategy: Object.hasOwn(AI_STRATEGY, ai?.strategy) ? ai.strategy : 'balanced', air: Object.hasOwn(AIR_DOCTRINES, ai?.air) ? ai.air : 'faction'});
 // What goes into the file: the fleet as it would sail, with the made faction and the formations it uses; designs as the app packs them, game: the version that wrote it.
 function challengeOf(o) {
- const fleet = normalizeFleet(o.fleet), used = new Set(fleet.ctgs.flatMap(c => c.tgs.map(t => t.formation).concat(c.formation || []))), n = fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships)).length;
+ const fleet = freeCadres(normalizeFleet(o.fleet)), used = new Set(fleet.ctgs.flatMap(c => c.tgs.map(t => t.formation).concat(c.formation || []))), n = fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships)).length;
  if (!n) throw new Error('出撃させる艦がありません');if (n > CHALLENGE_MAX.ships) throw new Error(`艦が多すぎます（${CHALLENGE_MAX.ships} 隻まで）`);
  if ((o.designs || []).length > CHALLENGE_MAX.designs) throw new Error(`自作の設計が多すぎます（${CHALLENGE_MAX.designs} 種まで）`);
  return storedDesignsOut({name: str(o.name, 60), faction: o.faction, ...(isCustomFaction(o.faction) ? {factionDef: JSON.parse(JSON.stringify(factionDef(o.faction)))} : {}), ai: guestAI(o.ai), formations: (o.formations || []).filter(t => used.has('tpl:' + t.id)), fleet, designs: o.designs || [], game: o.game});
@@ -33982,7 +34056,7 @@ function campaignRecord(w) {
  return {winner: w.result ? w.result.winner : null, reason: w.result?.reason || null, time: Math.max(0, (w.result?.time ?? w.time) - (w.exercise?.t0 || 0)), sides: [side(0), side(1)]};
 }
 
-return {CHALLENGE_FORMAT, CHALLENGE_VERSION, CHALLENGE_MAX, challengeOf, challengeHead, challengeDesigns, challengeIn, guestGround, groundKeysNow, tracMoves, huntTarget, dutyPosts, exampleCraftKeys, setVehicleDuty, rolesOf, DUTY, setCraftDuty, shipConduct, withDoctrine, shipDuty, servesCapital, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, vehicleKeyNow, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, sceneParent, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, CAMPAIGN_STAGE_INFO, CAMPAIGN_OPENING, campaignMap, campaignNew, normalizeCampaign, campaignAdvance, campaignWorld, campaignReported, campaignStand, campaignCharge, campaignBegin, campaignRecord, CAMPAIGN_BUILD, campaignOdds, campaignAssess, campaignBreaks, CAMPAIGN_DOCK, campaignBase, campaignSupplied, campaignOrderBuild, campaignDeliver, CAMPAIGN_PATROL, campaignRoute, campaignUnknown, campaignMeet, campaignHail, campaignAnswer, campaignWatch, CAMPAIGN_REFIT, campaignShips, campaignRefitPrice, campaignSendRefit, campaignJoin, campaignYardDone, campaignYardReturn, campaignRootMark, campaignRootChange, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, STORM_REGIMENT, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
+return {CADRE_KINDS, cadreCopy, cadreSig, normalizeCadre, putShipCadre, dropShipCadre, cadreRows, cadreShips, putCadreTg, syncShipCadres, syncCadres, freeCadres, CHALLENGE_FORMAT, CHALLENGE_VERSION, CHALLENGE_MAX, challengeOf, challengeHead, challengeDesigns, challengeIn, guestGround, groundKeysNow, tracMoves, huntTarget, dutyPosts, exampleCraftKeys, setVehicleDuty, rolesOf, DUTY, setCraftDuty, shipConduct, withDoctrine, shipDuty, servesCapital, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, vehicleKeyNow, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, sceneParent, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, CAMPAIGN_STAGE_INFO, CAMPAIGN_OPENING, campaignMap, campaignNew, normalizeCampaign, campaignAdvance, campaignWorld, campaignReported, campaignStand, campaignCharge, campaignBegin, campaignRecord, CAMPAIGN_BUILD, campaignOdds, campaignAssess, campaignBreaks, CAMPAIGN_DOCK, campaignBase, campaignSupplied, campaignOrderBuild, campaignDeliver, CAMPAIGN_PATROL, campaignRoute, campaignUnknown, campaignMeet, campaignHail, campaignAnswer, campaignWatch, CAMPAIGN_REFIT, campaignShips, campaignRefitPrice, campaignSendRefit, campaignJoin, campaignYardDone, campaignYardReturn, campaignRootMark, campaignRootChange, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, STORM_REGIMENT, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
   rocksOf, rockCover, rockSystems, rockClear, rockCollide, rockSteer, craftSteer,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, isGateStation, gateGroups, gateRole, skyShieldInit, skyShieldGround, skyShieldLose, skyShieldTick, skyShieldPasses, skyShieldGate, skyShieldWall, skyShieldHold, skyShieldInfo, skyShieldY, orderGate, mooringFor, mooringTaken, mooringStep, mooringTick, depotStart, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
  detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, LANE_WAY, systemLanes, systemLane, lanePoint, lanePath, laneOff, pathEnters, wellWanted, wellAimOf, jumpOffLane, wellStation, wellCastLane, departureWell, departureWellWarning, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,

@@ -3,10 +3,11 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8'), app = read('js/app.js'), html = read('index.html');
 const part = (a, b) => { const i = app.indexOf(a), j = app.indexOf(b, i + a.length); assert.ok(i >= 0 && j > i, a); return app.slice(i, j); };
 
-test('every way in is on the first screen, and nothing asks for the old sandbox page', () => {
+// (later on 2026-12-28 the user put 編成 and 艦隊戦 side by side in サンドボックス: docs/formations-sandbox-2026-12-28.md)
+test('every way in is on the first screen, the fleet battle by way of the sandbox', () => {
   const top = html.slice(html.indexOf('data-tgroup="top"'), html.indexOf('data-tgroup="', html.indexOf('data-tgroup="top"') + 20));
-  for (const k of ['data-title="sortie"', 'data-title-mode="design"', 'data-title-mode="campaign"', 'data-gnd="drill"', 'data-title="examples"', 'data-title-mode="learn"', 'data-title-mode="voyage"']) assert.ok(top.includes(k), k);
-  assert.ok(!/data-(tgroup|title-mode)="sandbox"/.test(html));
+  for (const k of ['data-title-mode="sandbox"', 'data-title-mode="design"', 'data-title-mode="campaign"', 'data-gnd="drill"', 'data-title="examples"', 'data-title-mode="learn"', 'data-title-mode="voyage"']) assert.ok(top.includes(k), k);
+  const box = html.slice(html.indexOf('data-tgroup="sandbox"'), html.indexOf('data-tgroup="learn"')); for (const k of ['data-title="units"', 'data-title="sortie"']) assert.ok(box.includes(k), k);
   for (const k of ['data-tut="start"', 'data-vtut="start"']) assert.ok(html.includes(k), k);
 });
 
