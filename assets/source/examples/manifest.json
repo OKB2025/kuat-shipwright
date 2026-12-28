@@ -543,9 +543,9 @@
   },
   "nebula": {
    "file": "assets/source/examples/nebula.json.gz",
-   "gzip_sha256": "4ebd6e5d92daaeecb97de4a4553b8b63a94e5cef991ae3dc35f6752b0bb65f0a",
-   "source_sha256": "a2fe9fb877e3a872fd87649758f004754ef935087319f4afb4aaea723ba5d36a",
-   "source_bytes": 1754573
+   "gzip_sha256": "60150884d483c2da9314f25e43b4bc005f470003b355f8b7951f0ea3685c3652",
+   "source_sha256": "0c586fbbb043e634c180a31b653e6b9fa92ecee8d3ed56bfe1d9f29059099c88",
+   "source_bytes": 721473
   },
   "nebulon_b": {
    "file": "assets/source/examples/nebulon_b.json.gz",
