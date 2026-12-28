@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [land, port]
+        group: [land]
         ver: [before, after]
     steps:
       - uses: actions/checkout@v7
@@ -28,7 +28,7 @@ jobs:
       - run: |
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps chromium
       - run: |
-          D=.; if [ ${{ matrix.ver }} = before ]; then git fetch -q --depth 1 origin 92260336b485988b25f73b1ee3080e0c174ac09a && git worktree add -q ../before FETCH_HEAD && D=../before; fi
+          D=.; if [ ${{ matrix.ver }} = before ]; then git fetch -q --depth 1 origin c5db97134e847fe4d1b89967a658a2abb87a4b6c && git worktree add -q ../before FETCH_HEAD && D=../before; fi
           (python3 -m http.server --directory $D 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
           sleep 1
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" VER=${{ matrix.ver }} GROUP=${{ matrix.group }} node .github/ui-shots/ui-shots.cjs http://127.0.0.1:8765/
