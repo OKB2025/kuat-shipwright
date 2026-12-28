@@ -19,13 +19,13 @@ test('men have doors of their own only where the design has seat rooms with hatc
 });
 
 test('each kind of vehicle goes by the craft that does it best: walkers of the Empire and the Republic under their own craft, the Separatists by the C-9979', () => {
- const names = f => landing(f, f === 'cis' ? 'empire' : 'cis').sides[0].lift.craft;const E = names('empire'), P = names('republic'), S = names('cis');
+ const names = f => landing(f, f === 'cis' ? 'empire' : 'cis', {armies: [f]}).sides[0].lift.craft;const E = names('empire'), P = names('republic'), S = names('cis');
  assert.ok(E.filter(c => c.hung > 0).length >= 2 && E.every(c => !/C-9979/.test(c.name)));assert.ok(P.some(c => c.hung > 0 && /LAAT/.test(c.name)));assert.ok(S.every(c => c.key === 'c9979' && c.doors === 10));
- for (const b of [landing('empire', 'cis'), landing('republic', 'cis'), landing('cis', 'empire')]) assert.equal(b.sides[0].stranded.filter(q => q.key !== 'dv_at_act'/* 2026-12-27 (docs/army-doctrine-2026-12-27.md) no craft takes an AT-ACT */).length, 0, 'every vehicle has a craft that takes it');
+ for (const b of [landing('empire', 'cis', {armies: ['empire']}), landing('empire', 'cis'), landing('republic', 'cis'), landing('cis', 'empire')]) assert.equal(b.sides[0].stranded.filter(q => q.key !== 'dv_at_act'/* 2026-12-27 (docs/army-doctrine-2026-12-27.md) no craft takes an AT-ACT */).length, 0, 'every vehicle has a craft that takes it');
 });
 
 test('what hangs is set down where it hung; no craft brings more than its clamps hold; a walker is never lost on the way for want of room', () => {
- const b = landing('empire', 'cis');let hung = 0;for (let i = 0; i < 260 && !b.result; i++) { G.step(b, 1);for (const L of b.landers) if (L.hung) { hung++;const c = b.sides[0].lift.craft[L.craft], n = L.cargo.reduce((n, q) => n + (b.units.find(u => u.id === q.u)?.kind === 'veh' ? q.m : 0), 0);assert.ok(n <= c.hung, `${n} of ${c.hung}`); } }
+ const b = landing('empire', 'cis', {armies: ['empire']}/* 2026-12-28 the walkers' battalion; the Army's lands without a choice (docs/army-main-force-2026-12-28.md) */);let hung = 0;for (let i = 0; i < 260 && !b.result; i++) { G.step(b, 1);for (const L of b.landers) if (L.hung) { hung++;const c = b.sides[0].lift.craft[L.craft], n = L.cargo.reduce((n, q) => n + (b.units.find(u => u.id === q.u)?.kind === 'veh' ? q.m : 0), 0);assert.ok(n <= c.hung, `${n} of ${c.hung}`); } }
  assert.ok(hung > 0);assert.ok(b.units.some(u => u.side === 0 && u.key === 'atat' && u.landed));
 });
 

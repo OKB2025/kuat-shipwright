@@ -12,10 +12,10 @@ function world(ship,faction,ground,foe=[]){
 const run=(w,s,f)=>{for(let t=0;t<s;t+=.25){f?.(t);R.tick(w,.25);}},of=(veh,faction)=>R.canonGround(Object.entries(veh).map(([type,count])=>({kind:'vehicle',type,count})),faction);
 
 test('the standard regiments\' tanks stand in the hatches by their designs, on repulsors and wheels too, and fire from there',()=>{
- for(const [ship,faction,key] of [['venator','republic','tx130'],['providence','cis','aat'],['imperial','empire','atat']]){
-  const {w,u,F}=world(ship,faction,[R.makeRegiment(faction,'第1連隊')],[{craft:X,n:12,wingNo:1}]),k=R.hatchKinds(u).find(k=>k.key===key);assert.ok(k?.aboard>0&&k.can,`${ship} ${key}`);
+ for(const [ship,faction,key,tpl] of [['venator','republic','tx130'],['providence','cis','aat'],['imperial','empire','atat',R.STORM_REGIMENT/* 2026-12-28 the regiment of a load with AT-ATs; the standard one is the Army's (docs/army-main-force-2026-12-28.md) */],['imperial','empire','dv_scythe_havr']]){
+  const {w,u,F}=world(ship,faction,[R.makeRegiment(faction,'第1連隊',tpl)],[{craft:X,n:12,wingNo:1}]),k=R.hatchKinds(u).find(k=>k.key===key);assert.ok(k?.aboard>0&&k.can,`${ship} ${key}`);
   const o=R.hatchOpenings(u,key).filter(o=>o.room&&!o.foot).pop();assert.ok(o,`${key} has a place in ${ship}`);const r=R.orderHatch(w,u.id,o.m,key,2);assert.equal(r.ok,true);assert.equal(r.n,Math.min(2,k.aboard));run(w,r.t+1);assert.equal(u.hatchGuns[0].n,r.n);
-  const b=C.hatchBay(R.builtMouths(u)[o.m]),down=ship==='imperial'?-180:0,s=F[0];let shots=0;run(w,20,()=>{s.state='out';s.ops=null;s.ind=null;s.vel=[0,0,0];s.pos=C.add(u.pos,R.shipToWorld(u,C.add(b.p,C.add(C.mul(b.n,500),[0,down,0]))));if(u.hatchGuns?.[0]?.shot)shots++;});assert.ok(shots>10,`${key} fires from ${ship}: ${shots}`);
+  const b=C.hatchBay(R.builtMouths(u)[o.m]),down=ship==='imperial'?(key==='atat'?-180:-60/* a tank's gun goes down less than a walker's */):0,s=F[0];let shots=0;run(w,20,()=>{s.state='out';s.ops=null;s.ind=null;s.vel=[0,0,0];s.pos=C.add(u.pos,R.shipToWorld(u,C.add(b.p,C.add(C.mul(b.n,500),[0,down,0]))));if(u.hatchGuns?.[0]?.shot)shots++;});assert.ok(shots>10,`${key} fires from ${ship}: ${shots}`);
  }
  assert.equal(R.groundHooks.design('tx130').ref,'tx_130');assert.equal(R.groundHooks.design('juggernaut').ref,'havw_a6');assert.equal(R.groundHooks.design('speeder'),null,'no design, no place');
 });

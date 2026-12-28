@@ -91,7 +91,7 @@ test('a craft of the player\'s own design flies as what was chosen in it',()=>{
 // ---- on the ground: the attackers' vehicles only, on gentle open land ----
 function ground(c,duties,faction,seed,men=false){
  run(`for(const k of Object.keys(R.VEHICLES))if(k.startsWith('dv_'))R.setVehicleDuty(k,(${JSON.stringify(duties)})[k]||null);
-  var cfg=Ground.clashConfig('${faction}',${faction==='cis'?"'republic'":"'cis'"},{seed:${seed},kind:2,land:{at:(x,y)=>[Math.sin(x/400)*6+Math.cos(y/300)*5,null]}});${men?'':"cfg.sides[0].forces=cfg.sides[0].forces.filter(f=>f.kind==='veh');"}
+  var cfg=Ground.clashConfig('${faction}',${faction==='cis'?"'republic'":"'cis'"},{seed:${seed},kind:2,armies:['${faction}']/* 2026-12-28 the walkers' battalion of the Empire, not the Army's (docs/army-main-force-2026-12-28.md) */,land:{at:(x,y)=>[Math.sin(x/400)*6+Math.cos(y/300)*5,null]}});${men?'':"cfg.sides[0].forces=cfg.sides[0].forces.filter(f=>f.kind==='veh');"}
   var gb=Ground.createBattle(cfg);Ground.start(gb);var mine=()=>gb.units.filter(u=>u.side===0&&u.n>0);`,c);
 }
 const REST={atat:'dv_at_at',atst:'dv_at_st'};
