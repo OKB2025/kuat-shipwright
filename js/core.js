@@ -36207,15 +36207,28 @@ function order(b, ids, o) { inField(b.map);
   else if (o.type === 'hold') u.order = {type: 'hold'};
   else if (o.type === 'capture') { const ob = b.map.objectives[o.obj]; if (!ob) return;u.order = {type: 'capture', obj: ob.id, off: there.includes(u) ? u.order.off : post ? post.get(u) : [off, (i % 2) * 50 - 25]}; }
   else return;
-  if (pack) u.order.pack = pack;if (o.type !== 'hold') u.dig = 0;if (L) { u.noway = false;u.pathTo = null; }hand(u);
+  if (pack) u.order.pack = pack;if (o.rough) u.order.rough = true;if (o.type !== 'hold') u.dig = 0;if (L) { u.noway = false;u.pathTo = null; }hand(u);
  });
- for (const u of late) { if (!(u.aboard > 0)) { if (u.order.type !== 'join') { u.order = {type: 'join'};u.pathTo = null; } }else if (u.order.type !== 'move'/* clear of the ramp (flightTick) */) u.order = {type: 'hold'};hand(u); }
+ for (const u of late) { if (!(u.aboard > 0)) { if (u.order.type !== 'join') { u.order = {type: 'join'};u.pathTo = null; } }else if (u.order.type !== 'move'/* clear of the ramp (flightTick) */) u.order = {type: 'hold'};if (o.rough) u.order.rough = true;hand(u); }
  if (k) b.orders[o.type] = (b.orders[o.type] || 0) + 1;
  if (k && list.some(u => u.kind === 'veh')) b.orders.vehicle = (b.orders.vehicle || 0) + 1;
  return k;
 }
+// 2026-12-28 'rough' (docs/battle-plan-map-2026-12-28.md): the AI leads and calls in the aircraft as by itself, but what the player has ordered in passing it does first (order.rough), and goes back to the AI once that is done.
+// 2026-12-28 An order in passing to a battalion (its groupOf): those that are down go by it at once, those still to land when they are down (not: to halt, which is for where one stands). A place that is taken gives them back to the AI; one that was ours
+// already they hold until they are given back ('auto').
+function tell(b, side, key, o) {
+ const sd = b.sides[side];if (!sd) return 0;if (!sd.rough) command(b, side, 'rough');sd.told ||= {};const us = b.units.filter(u => u.side === side && u.kind !== 'fort' && u.n + u.pending > 0 && groupOf(u) === key), ids = us.map(u => u.id);
+ if (o.type === 'auto') { delete sd.told[key];return order(b, ids, o); }
+ const n = order(b, us.filter(onField).map(u => u.id), {...o, rough: true});if (!n) return 0;sd.told[key] = {o: {...o}, back: o.type === 'capture' && b.map.objectives[o.obj]?.owner !== side, done: us.filter(onField).map(u => u.id)};return n;
+}
+function toldOn(b, sd) {
+ for (const key in sd.told) { const q = sd.told[key], us = b.units.filter(u => u.side === sd.id && u.kind !== 'fort' && onField(u) && groupOf(u) === key), ob = q.back && b.map.objectives[q.o.obj];
+  if (ob && ob.owner === sd.id && !ob.by) { delete sd.told[key];for (const u of us) if (u.byHand && u.order.rough) u.byHand = false;continue; }
+  const late = us.filter(u => !q.done.includes(u.id) && !(u.pending > 0)).map(u => u.id);if (late.length) { q.done.push(...late);if (q.o.type !== 'hold') order(b, late, {...q.o, rough: true}); } }
+}
 // Who leads a side: 'ai' the AI alone, 'assist' the AI the units the player has not ordered (and no air strikes), 'hand' the player alone.
-function command(b, side, mode) { const sd = b.sides[side];if (!sd || !['ai', 'assist', 'hand'].includes(mode)) return false;sd.ai = mode === 'ai';sd.assist = mode === 'assist';if (sd.ai) for (const u of b.units) if (u.side === sd.id) u.byHand = false;if (mode === 'hand') for (const u of b.units) if (u.side === sd.id) { if (u.rush) u.rush = false;if (u.shade) { u.shade = null;u.pathTo = null; } }if (mode !== 'hand') b.timers.ai = 0;return true; }
+function command(b, side, mode) { const sd = b.sides[side];if (!sd || !['ai', 'assist', 'hand', 'rough'].includes(mode)) return false;sd.ai = mode === 'ai';sd.rough = mode === 'rough';if (sd.rough) sd.rough0 = true;sd.assist = mode === 'assist' || sd.rough;if (sd.ai) for (const u of b.units) if (u.side === sd.id) u.byHand = false;if (mode === 'hand') for (const u of b.units) if (u.side === sd.id) { if (u.rush) u.rush = false;if (u.shade) { u.shade = null;u.pathTo = null; } }if (mode !== 'hand') b.timers.ai = 0;return true; }
 // The landing zone for the attacker's next sorties (x along the southern edge), and the start of the battle.
 function deploy(b, side, x) { inField(b.map); const sd = b.sides[side];if (!sd || sd.role !== 'attack') return false;sd.lz = clamp(+x || MAP.W / 2, 350, MAP.W - 350);b.orders.deploy = (b.orders.deploy || 0) + 1;return true; }
 function start(b) { inField(b.map); if (b.phase === 'deploy') { b.phase = 'battle'; lineUp(b, true); logB(b, '戦闘開始');for (const sd of b.sides) if (sd.fires) planFires(b, sd);if (b.support) holdFor(b, b.support.side); } }
@@ -37152,6 +37165,7 @@ function resultText(b) { const r = b.result;return r ? `${b.sides[r.winner].name
 // see on the way; defenders hold their objectives and counter-attack an enemy close to one with their vehicles.
 // Both call air strikes on the largest group of enemies they can see.
 function think(b, sd) {
+ if (sd.rough && sd.told) toldOn(b, sd);
  let mine = b.units.filter(u => u.side === sd.id && onField(u) && u.kind !== 'fort' && !u.fixed && !u.sky && !u.lift/* on its way to a craft (pickUp) */ && (sd.ai || !u.byHand) && (!b.depth || led(b, u))/* 2026-12-28 those its command posts reach, and whose turn it is to fight */), objs = b.map.objectives, vis = b.units.filter(e => sd.vis.has(e.id) && onField(e) && !e.P?.blade/* 2026-12-27 nobody is sent after one person */);
  // 2026-12-27 Taken by surprise: those that are not at the place that is struck stay where they are for a while (they fire at what they see).
  if (b.surprise && sd.role === 'defend') { if (b.alarm == null && vis.length) { b.alarm = b.time;logB(b, `${sd.name}：奇襲を受けた`, sd.id); }if (b.alarm == null || b.time < b.alarm + b.surprise) { const g = goalOf(b);for (let i = mine.length - 1; i >= 0; i--) { const u = mine[i];if (hyp(u.pos[0] - g.pos[0], u.pos[1] - g.pos[1]) > 450) { if (u.order.type !== 'hold') halt(u);mine.splice(i, 1); } } } }
@@ -37179,7 +37193,7 @@ function think(b, sd) {
   }
  }
  const A = sd.air;
- if (sd.ai && A.used < A.sorties && b.time >= A.ready && vis.length) {
+ if ((sd.ai || sd.rough) && A.used < A.sorties && b.time >= A.ready && vis.length) {
   let best = null, bs = 0;for (const e of vis) { let s = 0; for (const f of vis) if (hyp(f.pos[0] - e.pos[0], f.pos[1] - e.pos[1]) < RULES.airRadius + 40) s += unitValue(f); if (b.units.some(m => m.side === sd.id && onField(m) && hyp(m.pos[0] - e.pos[0], m.pos[1] - e.pos[1]) < 200)) s *= .1; if (s > bs) { bs = s; best = e; } }
   if (best && bs >= 20) airStrike(b, sd.id, [...best.pos]);
  }
@@ -37519,6 +37533,7 @@ function armyOrder(w, side, order_ = {}) {
  planTasks(w, P, L);b.timers.ai = 0;logB(b, `${sd.name}：${{rush: '急がせる', goal: '目標を変更', reserve: '予備を投入', support: '艦砲の支援を要請', stop: '停止を命令', go: '作戦図に戻る'}[o.act]}`, L.att);return {ok: !!done, why: done ? '' : PLAN_WHY.ship, ...(o.act === 'support' ? {near: close} : {})};
 }
 // What each battalion does just now, from the steps (and from what the player has corrected, which goes before them): sd.tasks[key] = {act: 'go'|'stay'|'stop', obj|at, rush}. A battalion with nothing to come is led by the AI as before.
+const byPlanDone = (b, sd, t) => t.act === 'go' && t.obj != null && !t.at && !b.goal && b.map.objectives[t.obj]?.owner === sd.id;/* a correction that is carried out: back to the plan */
 function planTasks(w, P, L) {
  const b = L.b, sd = b.sides[L.att], T = {}, site = L.gen ? 'generator' : 'fort', mine = [...new Set(b.units.filter(u => u.side === L.att).map(unitBn).filter(Boolean))];
  if (!P.over) for (const q of P.steps) {
@@ -37526,7 +37541,7 @@ function planTasks(w, P, L) {
   for (const k of who) { const t = T[k];if (q.state === 'on' || q.state === 'done' && q.act === 'hold') T[k] = {act: 'go', step: q.id, ...(q.to?.at ? {at: q.to.at} : {obj}), ...(q.rush ? {rush: true} : {})};else if (q.state === 'done' && !(t?.act === 'go' && !t.done)) T[k] = {act: 'go', step: q.id, ...(q.to?.at ? {at: q.to.at} : {obj}), done: true};else if (q.state === 'wait' && !t) T[k] = {act: 'stay'}; }
  }
  if (!P.over) for (const k of mine) if (!T[k] && planRole(P, k) !== 'fight') T[k] = {act: 'stay'};/* the reserve, and whoever has another role */
- for (const [k, t] of Object.entries(sd.byPlan || {})) if (t.act === 'go' && t.obj != null && !t.at && !b.goal && b.map.objectives[t.obj]?.owner === L.att) delete sd.byPlan[k];/* done: back to the plan */
+ for (const [k, t] of Object.entries(sd.byPlan || {})) if (byPlanDone(b, sd, t)) delete sd.byPlan[k];
  sd.planned = {...T};sd.tasks = Object.assign(T, sd.byPlan || {});
 }
 // How much is left of those who are to do it, 0–1.
@@ -37596,7 +37611,7 @@ function thinkFlat(b, us, vis, o) {
 }
 // The units of a side with a plan, led force by force: those with the same goal go together, as the AI leads a whole side (think). Returns those without a task, whom the AI leads as before.
 function leadPlan(b, sd, mine, vis) {
- const T = sd.tasks, free = [], force = new Map();
+ const T = sd.tasks, free = [], force = new Map();for (const [k, t] of Object.entries(sd.byPlan || {})) if (byPlanDone(b, sd, t)) { delete sd.byPlan[k];if (sd.planned?.[k]) T[k] = sd.planned[k];else delete T[k]; }/* also where no plan is followed (planTick) */
  for (const u of mine) {
   const t = T[unitBn(u)];u.hurry = !!t?.rush;if (!t) { delete u.force;free.push(u);continue; }
   if (u.rank && (t.act !== 'go' || t.at)) u.rank = null;/* out of the line */
@@ -37619,7 +37634,7 @@ const landingAt = (w, sys) => (w.landings || []).filter(L => L.sys === sys).slic
 // What is asked from outside about a battle (or a map) is worked out on its own field.
 const onField_ = f => typeof f !== 'function' ? f : function (x, ...a) { const m = x?.map?.W ? x.map : x?.W && x?.t ? x : null;if (m) inField(m);return f(x, ...a); };
 const ALL = {VD_FORMAT, VD_VERSION, PLATFORMS, DRIVES, BODY_FORMS, MOUNTS, VWEAPONS, VD_LIMITS, VD_K, EXAMPLE_KEYS, normalizeVehicleDesign, groundWeapon, vehicleStats, exampleDesign, vehicleKey, registerVehicleDesign, vehicleProfile,
- recordsFor, FIRES, firesOf, prepare, fireAt, firesLeft, LOB, lobWay, artillery, artilleryOf, heaviest, landable, dutyOf, MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
+  tell, warded, recordsFor, FIRES, firesOf, prepare, fireAt, firesLeft, LOB, lobWay, artillery, artilleryOf, heaviest, landable, dutyOf, MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
  gunsStep, lobFire, DEPTH, TASKS, depthForces, depthOf, depthOrder, depthUnit, DRILL_STEPS, drillConfig, campaignDrill, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, SWIFT, aside, FLIGHT, SHIP_DOWN, shipLift, shipCraft, shipSpot, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, wholeOf, BIRD, birdLoads, birdOf, birdsOf, SQUAD, DRILL, makeArmy, clashConfig, armyFor, SITES, WAVE, HOP, MEN_NAME, MISSIONS, MARCH, companies, DEEP, RANK, RAID, JEDI, INFANTRY, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyOver, AIR, FLAK, CORPS, standby, groundAt, skyFree, airOf, byAir, SKYFIRE, SKY_GUARD, CRAFT_WAY, craftWay, skyGun, skyRole, skyMarks, skyRow, skyShot, skyRate, skyHeavy, fieldOf, skyView, skySweep, skyLine, skyMuzzle, garrisonLeft, SUPPORT, supportOver, supportShip, skyThere, skyPlace, skyField, skyPost, skyDuty, holdFor, landNow, setYield, holdLanding, bombard, shipGone, shipAway, PLAN, PLAN_ACTS, PLAN_WHY, PLAN_WHEN, planArmy, planField, planDraft, planSet, planOf, planEdit, planInfo, planTick, armyOrder};
 for (const k of Object.keys(ALL)) if (k !== 'makeMap' && k !== 'createBattle') ALL[k] = onField_(ALL[k]);
 ALL.makeMap = (seed, kind, biome, lie) => { inField(null);return makeMap(seed, kind, biome, lie); };ALL.whereOf = whereOf;ALL.groundOf = groundOf;ALL.terrainShares = terrainShares;ALL.FIELD = FIELD;return ALL;
