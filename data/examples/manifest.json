@@ -788,7 +788,7 @@
   },
   "chi_dropship": {
    "combat": {
-    "sha256": "74149a5b6ddbc054dac0285934a35e1a3ebe0a6158ac42888fb3b0f18655b74d"
+    "sha256": "e4a3f55c7288b410f603eb9261270bd22daa381b31038e8797180e6041e0e939"
    },
    "design": {
     "sha256": "d30c8cec6ea868d9dd12ec17a7f51da8a6d4c48f48044b461b207ae85977777f",
@@ -796,8 +796,8 @@
     "blueprintSha256": "0899c4b83278b96bf4123ec6d9ceb1f71b3aba2f2d6bc64f11f76c33127a31e4"
    },
    "prepared": {
-    "sha256": "f6bd7a75729290b93a51961ea9b0de605efd32df38e2780b27b25c426736d9be",
-    "jsonSha256": "261cdcdec1ff8740ef62d7cd0102bd9bc9e874ff241d6b3a33ac8c8788c2d653"
+    "sha256": "c657898f0285f3498748604452e7c69d29871b08f50fff40f7a60dae1a042081",
+    "jsonSha256": "4aee4a286210490785ab7254afd7624f9ed7aaa394ae298192b1219bdfe71276"
    },
    "listing": {
     "name": "カイ級重降下艇",
@@ -991,7 +991,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "cc3990a2cf38199d2b8217139fb1175e91a6ab58d0001ad5b3e72afa9650d063"
+    "sha256": "2f46797805ecee6bc57079de25af095f01d71ff2ea0df8c5d310970328a0b757"
    }
   },
   "dsd1": {
@@ -2375,7 +2375,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "0e7c45c20886218de06d5b4b100ed031650ef4208d658f3e81181aa87ff09b1a"
+    "sha256": "8e2bf76712b82e4361d453a95f6559da35613c51741f2f53b2e74645859530a2"
    }
   },
   "tie_d": {
@@ -2392,7 +2392,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "4abc078c09e293c790993ca45f1b58bd4f9c10e87663cb3e7cc307766aa2651c"
+    "sha256": "a8963b04de95cf05f5b872dc6a7028153dc8b26f5c2331a6113d4a00205b51e9"
    }
   },
   "tie_in_remodel": {
@@ -2409,7 +2409,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "466fee3b0c773c0479febbdbc8e0665f075c7dc3ec02ebf6cc775621cc3d1687"
+    "sha256": "ccec31288345b1bfc862c201ffbe365c9f3387a521b6a9fb735e267b9437c20a"
    }
   },
   "tie_ln_remodel": {
@@ -2426,7 +2426,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "f931ea886aa3027c457e08a9efc098a11150b91660e667235f4597c4c6b3695d"
+    "sha256": "8d00f4f4c5bd7591928a09976173de82b4c0c53b5701b490213ba4578182e0ee"
    }
   },
   "tie_sa": {
@@ -2443,7 +2443,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "3c54a8762352b54545d7508fd60fd86bb696e3cfcb36e8300446b8b51c13dfb8"
+    "sha256": "c04fb7914ede87fdcef5042f62e7ad1cf0818358d8b04df3fba9e2177982ecb8"
    }
   },
   "ton_falk": {
@@ -2534,7 +2534,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "6ac75f7ddb45e32cce172413058ae2548576deb87eb9811d36dfb630bc377d08"
+    "sha256": "7db7848286278a442f97edca13c77e6bb197a6efcffe1f8f919bc6ecb6f09132"
    }
   },
   "v_wing_remodel": {

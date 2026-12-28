@@ -16303,7 +16303,7 @@ function airFlown(u,dt,f,up,vel,out,om,room=Infinity){
  if(!u?.inAir||u.dead||u.out){if(u){delete u.borne;delete u.sinks;}return [0,0,0];}const g=airGravity(u),down=Math.max(0,-dot(f,out)),turn=om?cross(om,vel):null;
  if(craftUnit(u)){const pull=mul(f,g*down*airEase(u,down>1e-4?1:0,dt)*clamp(room/WING_AIR.near0,0,1)/* on the ground there is no way down */);airHoldStep(u,dt,f,up,vel,add(mul(out,g),pull),turn);return pull;}
  const W=WING_AIR,spare=REPULSORLIFT.margin-1/* all it has over the weight to catch the ship with */,s=Math.min(0,dot(vel,f)*dot(f,out))-dot(vel,out)/* how much faster it goes down than along its bow; with the bow up, than level: it catches a ship and never raises one */,want=Math.min(W.sink*Math.min(1,down/W.bow),Math.sqrt(2*spare*g*Math.max(0,room)));let e=0;
- if(want>.05||u.sinks!==undefined){const was=u.sinks||0,to=clamp((want-s)/W.settleS/g,s>0?-spare:0,W.ease),step=W.rise*Math.max(0,dt);e=was+clamp(to-was,-step,step);if(!(want>.05)&&s<.05&&Math.abs(e)<=step){delete u.sinks;e=0;}else u.sinks=e;}
+ if(want>.05||u.sinks!==undefined){const was=u.sinks||0,to=clamp((want-s)/W.settleS/g,s>0?-spare:0,want>.05?W.ease:0/* bow up again: it lets nothing go */),step=W.rise*Math.max(0,dt);e=was+clamp(to-was,-step,step);if(!(want>.05)&&s<.05&&Math.abs(e)<=step){delete u.sinks;e=0;}else u.sinks=e;}
  airHoldStep(u,dt,f,up,vel,mul(out,g*(1-e)),turn);return mul(out,-e*g);
 }
 // The electricity (W) its repulsorlift does not take at the moment, of what the design counts for it (REPULSORLIFT.powerWm3).

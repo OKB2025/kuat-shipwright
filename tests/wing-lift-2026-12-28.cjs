@@ -43,11 +43,16 @@ test('level flight: the wings and the repulsorlift bear the weight together, the
 test('with the bow down a ship lets a part of its weight go and settles; level again it is caught without a swing, and stops short of the ground',()=>{
  const u=fly('imperial',{height:12000,throttle:.15,speed:100,down:10});let least=1,most=0,was=null,jump=0;const look=s=>{for(let i=0;i<s*30;i++){steps(DT);const k=u.borne.lift;least=Math.min(least,k);most=Math.max(most,k);if(was!=null)jump=Math.max(jump,Math.abs(k-was));was=k;}};
  look(20);within(least,.45,.55,'it lets go of half at the most');assert.ok(climb()<-30,'and sinks: '+climb());nose(0);look(15);within(most,1,1.1001,'the lift it has to spare stops it');assert.ok(jump<.03,'no sudden change: '+jump);within(climb(),-.3,.3,'level');within(u.borne.lift,.999,1.001);const h=high();look(20);within(high()-h,-6,6,'and it stays there (its bow is set level once, and the ground curves away)');assert.equal(u.lift,1);assert.equal(u.fall,undefined);
+ // What it is caught with is what the repulsorlift has to spare over the weight, not more: against the same ship without any (its way is bent by its hull and engines alone).
+ const caught=ease=>{const u=fly('imperial',{height:12000,throttle:.15,speed:170});C.airMark(u,PLANET,trial.P);trial.V=[170,-40,0];if(ease)u.sinks=.01;const v=climb();let e=0;for(let i=0;i<30;i++){if(!ease)delete u.sinks;steps(DT);e=Math.max(e,-(u.sinks||0));}return {dv:climb()-v,e};},with_=caught(true),alone=caught(false);within(with_.e,.099,.1001,'the margin');within(with_.dv-alone.dv,.2,1.0,'m/s in the first second');
+ // A dip before a climb gives no push upward.
+ const rise=dip=>{const u=fly('imperial',{height:3000,throttle:.3,speed:170});if(dip){nose(1);steps(1);}nose(-10);steps(10);return climb();};within(rise(true)-rise(false),-1.5,1.5,'it does not raise the ship');
  fly('imperial',{height:900,throttle:0,speed:60,down:20});let low=Infinity,v=0;for(let i=0;i<60*30;i++){steps(DT);low=Math.min(low,high());v=climb();}assert.ok(low>=0&&v>-6,`it eases down over the ground: ${low} m, ${v} m/s`);
 });
 test('a craft with its bow down goes faster by its own weight, its repulsorlift weaker the whole way',()=>{
  fly('x_wing_remodel',{height:12000,throttle:0,speed:200});steps(15);const level=C.len(trial.V),u=fly('x_wing_remodel',{height:12000,throttle:0,speed:200,down:45});steps(15);assert.ok(C.len(trial.V)>1.5*level,`without thrust, ${C.len(trial.V)} m/s against ${level} level`);assert.ok(u.borne.lift<.71,'at the most what is across its way: the repulsorlift bears '+u.borne.lift);assert.equal(u.lift,1);
 });
+test('a craft on the ground with its bow down is not driven along it',()=>{fly('x_wing_remodel',{height:0,throttle:0,speed:0,down:45});steps(30);within(C.len(trial.V),0,1);});
 test('ships of a fleet battle go down on their repulsorlift and stop at their height; what it does not take leaves the plant to the rest',()=>{
  const u=C.fleetUnit('a','a',copy(profile('imperial')),0),z=C.fleetUnit('z','z',copy(profile('tie_ln_remodel')),1);u.pos=[0,GROUND+6000,0];u.velocity=[100,0,0];z.pos=[0,GROUND+1e6,0];z.order={...z.order,type:'hold',fire:false};u.order={...u.order,type:'move',point:[15000,GROUND+3000,0],fire:false};const b=C.fleetBattle([u,z],true);b.seed=3;let least=1,low=Infinity,asked=[];
  for(let t=0;t<120;t+=.5){C.fleetTick(b,.5,{planet:PLANET});least=Math.min(least,u.borne.lift);low=Math.min(low,C.len(u.pos)-GROUND);if(u.borne.lift<.6)asked.push(C.liftIdleW(u));}
@@ -58,7 +63,13 @@ test('without power the wings let it glide, and it still comes down; a hull shot
  const drop=(key,o)=>{const u=C.fleetUnit('a','a',copy(profile(key)),0);u.pos=[0,GROUND+12000,0];u.velocity=[270,0,0];Object.assign(u,o);let t=0;for(;t<600&&!u.crash;t+=.5){C.airMark(u,PLANET);C.planetFall(u,.5,PLANET,()=>.5);}assert.ok(u.crash,key+' comes down');return t;};
  const out={out:'電源喪失',powerLossDisabled:true};assert.ok(drop('x_wing_remodel',out)>drop('x_wing_remodel',{dead:true})+3);assert.equal(drop('imperial',out),drop('imperial',{dead:true}));
 });
-test('a saved craft keeps the table of its wings, and one saved before gets it from its design',()=>{
+test('no share is left behind: a reactor shot out, a hull out of action',()=>{
+ for(const [name,hit] of [['reactor',u=>{u.mods=u.p.modules.map(m=>m.k==='reactor'?0:1);}],['out',u=>{u.out='艦橋喪失';}]]){const u=C.fleetUnit('a','a',copy(profile('imperial')),0),z=C.fleetUnit('z','z',copy(profile('tie_ln_remodel')),1);u.pos=[0,GROUND+6000,0];u.velocity=[100,0,0];z.pos=[0,GROUND+1e6,0];z.order={...z.order,type:'hold',fire:false};u.order={...u.order,type:'move',point:[15000,GROUND+3000,0],fire:false};const b=C.fleetBattle([u,z],true);
+  for(let t=0;t<10;t+=.5)C.fleetTick(b,.5,{planet:PLANET});assert.ok(u.borne.lift<.6);hit(u);C.fleetTick(b,.5,{planet:PLANET});assert.equal(u.borne,undefined,name);assert.equal(u.sinks,undefined,name);assert.equal(C.liftIdleW(u),0);}
+});
+test('a craft saved with a design keeps the table of its wings; one saved before gets it, from its own blueprint or from today\'s bundled craft; a table that is none is dropped',()=>{
  const s=ship('x_wing_remodel'),S=C.computeStats(s),p=C.craftPowerProfile(s,S);assert.deepEqual(copy(p.wingAir),copy(C.wingAir(s)));
- for(const k of ['x_wing_remodel','tie_in_remodel'])if(DATA[k])assert.ok(DATA[k].p.wingAir?.w.length,k);
+ for(const k of ['x_wing_remodel','tie_in_remodel']){const own=run('YardFleetData').blueprints[k].craft,w=copy(own.craft.powerProfile.wingAir);assert.ok(w.w.length,k);assert.deepEqual(copy(C.wingAir(ship(k))),w,k+': the stored figures are those of the design');
+  const old=copy(own);delete old.craft.powerProfile.wingAir;assert.deepEqual(copy(C.cleanDesignCraft(old).craft.powerProfile.wingAir),w,k+' saved before');
+  if(old.blueprint)continue;const bad=copy(own);bad.ref=undefined;bad.craft.powerProfile.wingAir={v:1,w:[{id:1}]};assert.equal(C.cleanDesignCraft(bad)?.craft.powerProfile.wingAir,undefined);}
 });
