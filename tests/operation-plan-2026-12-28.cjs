@@ -1,6 +1,6 @@
 'use strict';
 /* 2026-12-28 (user「最初に艦隊の動きを含めて大きな作戦図を作る。その後小修正の命令をわかりやすいUIで出来るように」; docs/operation-plan-2026-12-28.md): one plan of ordered steps for the fleet and the troops, both follow it, and small corrections change it while it goes on. */
-const {test} = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const {test} = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), onPost = require('./helpers/on-post.cjs'), vm = require('node:vm');
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), context = vm.createContext({console, structuredClone, performance, navigator: {language: 'en-US'}});
 for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js', 'js/lang-en.js', 'js/i18n.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, {filename: f});
 const {C, R, G, D, I} = vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData.designs,I:globalThis.KSI18n})', context), plain = v => JSON.parse(JSON.stringify(v)), jp = /[぀-ヿ㐀-鿿]/;
@@ -15,10 +15,10 @@ function world(more = [], {siege = {}, st, attacker = 0, come: list, ...o} = {})
 }
 const unit = (w, n) => [...w.units.values()].find(u => u.name === n), said = (w, re) => w.events.some(e => re.test(e.text)), info = w => R.skyShieldInfo(w, w.siege.sys), can = (w, goal) => G.landingCheck(w, unit(w, 'P').group, goal), strike = (w, tt) => R.skyShieldStrike(w, w.siege.sys, tt);
 // The fleet battle's clock without the fleets: the shield, the landings and the result.
-function run(w, seconds, dt = 2) { for (let t = 0; t < seconds && !w.result; t += dt) { w.time += dt;R.skyShieldTick(w, dt);R.groundHooks.landing(w, dt);R.checkResult(w);if (w.result) R.groundHooks.landing(w, Infinity); } }
+function run(w, seconds, dt = 2) { for (let t = 0; t < seconds && !w.result; t += dt) { w.time += dt;onPost(w);R.skyShieldTick(w, dt);R.groundHooks.landing(w, dt);R.checkResult(w);if (w.result) R.groundHooks.landing(w, Infinity); } }
 // All the fire it takes to break a whole one, a second at a time.
 function breakIt(w, step = GEN.cap / 100) { let n = 0;while (!strike(w, step)) if (++n > 5000) assert.fail('it does not break');return (n + 1) * step; }
-const plan = w => G.planOf(w, 0), stepOf = (w, act, site, obj) => plan(w).steps.find(q => q.act === act && (site == null || q.to?.site === site) && (obj == null || q.to?.obj === obj)), go = (w, n, ok) => { for (let i = 0; i < n && !w.result && !ok(); i++) { w.time += 2;R.skyShieldTick(w, 2);R.groundHooks.plan(w, 2);R.groundHooks.landing(w, 2);R.checkResult(w); }return ok(); }, who = u => ({ship: u.ship, ri: u.ri, bi: u.bi});
+const plan = w => G.planOf(w, 0), stepOf = (w, act, site, obj) => plan(w).steps.find(q => q.act === act && (site == null || q.to?.site === site) && (obj == null || q.to?.obj === obj)), go = (w, n, ok) => { for (let i = 0; i < n && !w.result && !ok(); i++) { w.time += 2;onPost(w);R.skyShieldTick(w, 2);R.groundHooks.plan(w, 2);R.groundHooks.landing(w, 2);R.checkResult(w); }return ok(); }, who = u => ({ship: u.ship, ri: u.ri, bi: u.bi});
 const big = name => { const r = R.makeRegiment('empire', '第1連隊', {...R.STORM_REGIMENT});return ship('procursator', name, {ground: [r], air: [{craft: WLC, n: 6}]}); };
 // Over the planet with the enemy's ships gone; the fortress alone, as the generator is not the matter here.
 function ashore(P = null) { const w = world([], {come: [big('P'), ship('imperial2', 'I')], siege: {shield: false}});unit(w, 'M').sys = null;const p = P ? P(w, G.planDraft(w, 0)) : G.planDraft(w, 0);for (const q of p.steps) if (q.act === 'bombard') q.s = 20;assert.ok(G.planSet(w, 0, p));assert.ok(go(w, 700, () => stepOf(w, 'land', 'fort').state === 'done'), JSON.stringify(plan(w).steps.map(q => q.act + q.state + (q.why || ''))));return w; }
@@ -30,6 +30,11 @@ test('the draft: the way in, the enemy’s ships, the shield, its generator and 
 });
 test('the ground of the plan is the ground of the battle', () => {
  const w = world([], {come: [big('P'), ship('imperial2', 'I')], siege: {shield: false}}), f = G.planField(w), at = plain(f.map.objectives.map(o => o.pos));unit(w, 'M').sys = null;const b = G.orderLanding(w, unit(w, 'P').group, {assist: true}).landing.b;assert.deepEqual(plain(b.map.objectives.map(o => o.pos)), at);assert.equal(f.lz, b.sides[0].lz);assert.ok(f.forts.length > 0);
+});
+// (docs/planet-biomes-2026-12-28.md) a place on the planet chosen in the plan: to.place, the direction from its middle
+test('the landing goes to the place the plan names', () => {
+ const go = place => { const w = world([], {come: [big('P'), ship('imperial2', 'I')], siege: {shield: false}}), p = plain(G.planDraft(w, 0));unit(w, 'M').sys = null;for (const q of p.steps) if (q.act === 'land') q.to = {...q.to, place};G.planSet(w, 0, p);for (let i = 0; i < 400 && !w.siege.landing; i++) R.step(w, 1);return {w, b: w.siege.landing.b}; };
+ const n = [0, .2, 1], {w, b} = go(n), f = G.planField(w, 'fort', n);assert.equal(b.planet.place, G.groundOf(w, w.siege.sys, 1, n).where.place);assert.deepEqual(plain(f.map.objectives.map(o => o.pos)), plain(b.map.objectives.map(o => o.pos)));assert.ok(go([0, 0, 0]).b, 'nowhere: by chance');
 });
 test('what cannot be is left out, what nobody here knows is kept, and a ring of steps is opened', () => {
  const w = world([], {come: [big('P')]});assert.equal(G.planSet(w, 0, {steps: [{id: 'a', act: 'dance'}]}), false);assert.equal(G.planSet(w, 1, G.planDraft(w, 0)), false);
