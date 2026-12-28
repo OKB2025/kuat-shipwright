@@ -506,9 +506,10 @@ html #trialHud.spectate .th-hitcam{left:var(--th-gl);right:auto;top:calc(var(--d
    the ship. The old bars stay in the page (the shelf presses them) but are not shown. */
 .ds-shelf,.ds-nav,.ds-facts,.ds-rail,.ds-hint,.ds-pop,.ds-menu{display:none}
 .ds-thumb-gl{position:fixed;left:-600px;top:0;width:150px;height:100px;pointer-events:none}
-html body.designer-ui.ds-on{--ds-h:214px;--ds-nav:54px}
-html body.designer-ui.ds-on.ds-item{--ds-h:222px}
-html body.designer-ui.ds-on.ds-fold,html body.designer-ui.ds-on.ds-drawer{--ds-h:0px}
+/* (set on the page's parts, not on the body: the body is the container the queries below ask) */
+html body.designer-ui.ds-on .main{--ds-h:214px;--ds-nav:54px}
+html body.designer-ui.ds-on.ds-item .main{--ds-h:222px}
+html body.designer-ui.ds-on:is(.ds-fold,.ds-drawer) .main{--ds-h:0px}
 html body.designer-ui.ds-on .viewport{bottom:calc(var(--ds-h) + var(--ds-nav) + var(--sa-bottom))}
 html body.designer-ui.ds-on :is(.design-menu,.toolrail,.hudbar,.hudrow,.viewport-guide),html body.designer-ui.ds-on .topbar :is(.mark,.brand-name,#btnDock,.snd-btn,#btnShot,#btnHome,#btnMenu){display:none}
 html body.designer-ui.ds-on:not(.ds-pop-facts) .design-readouts{display:none}
@@ -532,7 +533,7 @@ html body.designer-ui.ds-on .topbar #btnTrialQuick{height:44px;min-height:44px;p
 .ds-cats{display:flex;gap:6px;flex:1;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:none}
 .ds-cats button,.ds-seg button{flex:0 0 auto;min-height:40px;padding:0 13px;border:1px solid var(--line-2);border-radius:20px;background:var(--panel-2);font-size:13px;font-weight:600;white-space:nowrap}
 .ds-cats button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
-.ds-top select{flex:0 1 104px;min-width:76px;min-height:40px;padding:0 6px;border:1px solid var(--line-2);border-radius:11px;background:var(--panel-2);color:var(--fg);font-size:13px}
+.ds-top select{flex:0 0 84px;min-width:0;min-height:40px;padding:0 6px;border:1px solid var(--line-2);border-radius:11px;background:var(--panel-2);color:var(--fg);font-size:13px}
 .ds-b{display:grid;place-items:center;flex:none;width:42px;height:40px;padding:0;border:1px solid var(--line-2);border-radius:11px;background:var(--panel-2);font-size:19px;font-weight:700}
 .ds-search{display:flex;align-items:center;gap:8px;flex:1;min-width:0;height:40px;padding:0 11px;border:1px solid var(--line-2);border-radius:11px;background:var(--bg);box-sizing:border-box}.ds-search input{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:var(--fg);font:inherit;font-size:16px}
 .ds-strip{display:flex;gap:8px;flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;scrollbar-width:none}
@@ -556,7 +557,7 @@ html body.designer-ui.ds-on .topbar #btnTrialQuick{height:44px;min-height:44px;p
 html body.ds-on.ds-pop-facts .ds-rail{display:none}
 .ds-on .ds-hint:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px;position:absolute;z-index:20;left:50%;bottom:10px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 20px);padding:7px 9px 7px 13px;border:1px solid var(--accent);border-radius:13px;background:var(--hud-bg);box-sizing:border-box}
 .ds-hint p{margin:0;font-size:12.5px;font-weight:700;color:#ffc27a}.ds-hint p.bad{color:var(--bad)}.ds-hint div{display:flex;gap:6px}.ds-hint button{min-height:38px;padding:0 13px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel-2);font-size:12.5px;font-weight:600}
-html body.ds-on.ds-quick .hudbottom{bottom:68px}
+html body.designer-ui.ds-on.ds-quick .hudbottom{bottom:64px}
 .ds-on .ds-pop:not([hidden]){display:grid;gap:7px;position:absolute;z-index:40;padding:9px;border:1px solid var(--line-2);border-radius:14px;background:var(--panel);box-shadow:0 10px 34px #000a;max-width:calc(100% - 20px);box-sizing:border-box}
 .ds-pop button{min-height:44px;padding:0 13px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel-2);font-size:13px;font-weight:600;white-space:nowrap}.ds-pop button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .ds-pop[data-pop=more]{right:max(8px,var(--sa-right));bottom:calc(var(--ds-nav) + 8px + var(--sa-bottom));grid-template-columns:repeat(2,minmax(0,1fr));width:min(300px,86cqw)}
@@ -569,8 +570,8 @@ html body.shot-mode :is(.ds-shelf,.ds-nav,.ds-facts,.ds-rail,.ds-hint,.ds-pop,.d
 html body.shot-mode.designer-ui.ds-on .viewport{inset:0}
 /* Wider than high: the shelf stands at the left. */
 @container ks (min-width:701px) and (orientation:landscape){
- html body.designer-ui.ds-on{--ds-w:clamp(236px,29cqw,336px);--ds-h:0px}
- html body.designer-ui.ds-on:is(.ds-fold,.ds-drawer){--ds-w:0px}
+ html body.designer-ui.ds-on:is(.ds-on,.ds-item) .main{--ds-w:clamp(236px,29cqw,336px);--ds-h:0px}
+ html body.designer-ui.ds-on:is(.ds-fold,.ds-drawer) .main{--ds-w:0px}
  html body.designer-ui.ds-on .viewport{left:calc(var(--ds-w) + var(--sa-left)*.6);bottom:0}
  html body.designer-ui.ds-on:is(.ds-fold,.ds-drawer) .viewport{left:0}
  .ds-on .ds-shelf{right:auto;top:0;bottom:0;width:calc(var(--ds-w) + var(--sa-left)*.6);height:auto;border-top:0;border-right:1px solid var(--line-2)}
@@ -597,3 +598,8 @@ html body.shot-mode.designer-ui.ds-on .viewport{inset:0}
  .ds-pop[data-pop=cam]{top:66px}.ds-strip{grid-auto-rows:112px}
  html body.designer-ui.ds-on.ds-pop-facts .design-readouts{width:300px}
 }
+html body.ds-on :is(.ds-nav,.ds-tool) path[d^="M5 12h.01"]{stroke-width:4.5}
+html body.designer-ui.ds-on.ds-pop-issue #designMetrics{display:none}
+html body.designer-ui.ds-on .design-readouts :is(.design-metrics,#inspBar),html body.designer-ui.ds-on #designInfoWindow{background:var(--panel)}
+.ds-card .sw{width:44px;height:44px}
+@container ks (max-width:700px){html body.ds-on.tut-on .ds-rail{top:106px}}

@@ -4998,13 +4998,6 @@ function syncFitTwin(from, to, link) {
   if(C.isShipLauncher?.(from)){const m=(link.z?-1:1)*(link.y?-1:1);to.launchYaw=(from.launchYaw||0)*m;if(from.launchRoll)to.launchRoll=from.launchRoll*m;else delete to.launchRoll;/* a mirror turns the other way (regression review 2026-11-21) */}
   refreshFitSupport(to);
 }
-// What a size slider does to a part: the edit window's and the shelf's.
-const EDIT_SIZE = {
-  ed: (it, v) => { if (C.PARTS[it.k]?.fixed || (C.equipmentSpec(it) && it.k !== 'engine')) return; if (C.CAPSULE_KINDS.has(it.k) && !it.room && Number.isFinite(it.length) && it.d > 0) it.length *= v / it.d;/* 2026-12-05 a capsule keeps its proportions; so does one set back to a sphere (length = diameter), which otherwise turned into a capsule when its diameter shrank */ it.d = v; },
-  el: (it, v) => { if (it.form === 'reference' && C.equipmentSpec(it)) return; it.s[0] = v; if (C.isRoundPart?.(it)) it.s[1] = v; },
-  ew: (it, v) => { if (it.form === 'reference' && C.equipmentSpec(it)) return; it.s[1] = v; },
-  eh: (it, v) => { if (it.form === 'reference' && C.equipmentSpec(it)) return; if(it.k==='thruster'||it.k==='wheel'/* #178 a wheel widens outward: its inner face stays */){const up=C.structFrame(it).up,d=(v-it.s[2])*(it.k==='wheel'?-1:1);it.c=it.c.map((x,i)=>x-up[i]*d/2);it.s[2]=v;return;}/* 2026-12-10 a thruster's depth grows into the structure: its outer face stays where it is */ if(!C.resizeStructureHeightAtContact||!C.resizeStructureHeightAtContact(it,v))it.s[2]=v; },
-};
 function editSel(fn) {   // live edit of the selected part/fit (and its mirrored twins)
   const it = selItem(); if (!it||typeof designEntityEditable==='function'&&!designEntityEditable(st.sel.list,it)) return;
   if (st.sel.list === 'fits') { const links = fitLinks(it); fn(it); C.enforceEquipment(it); refreshFitSupport(it); for (const l of links) syncFitTwin(it, l.fit, l); queuePreview('fits', [it, ...links.map(l => l.fit)]); return; }
@@ -5292,10 +5285,10 @@ function bind() {
       case 'ex': live('移動', 'parts', () => editSel(it => { it.c[0] = v; }), fmtM(v)); break;
       case 'ey': live('移動', 'parts', () => editSel(it => { it.c[1] = v; }), fmtM(v)); break;
       case 'ez': live('移動', 'parts', () => editSel(it => { it.c[2] = v; }), fmtM(v)); break;
-      case 'ed': live('大きさ', 'parts', () => editSel(it => EDIT_SIZE.ed(it, v)), precisePartSize(selItem() || {}) ? num(v, 2) + ' m' : fmtM(v)); break;
-      case 'el': live('大きさ', 'parts', () => editSel(it => EDIT_SIZE.el(it, v)), fmtM(v)); break;
-      case 'ew': live('大きさ', 'parts', () => editSel(it => EDIT_SIZE.ew(it, v)), fmtM(v)); break;
-      case 'eh': live('大きさ', 'parts', () => editSel(it => EDIT_SIZE.eh(it, v)), fmtM(v)); break;
+      case 'ed': live('大きさ', 'parts', () => editSel(it => { if (C.PARTS[it.k]?.fixed || (C.equipmentSpec(it) && it.k !== 'engine')) return; if (C.CAPSULE_KINDS.has(it.k) && !it.room && Number.isFinite(it.length) && it.d > 0) it.length *= v / it.d;/* 2026-12-05 a capsule keeps its proportions; so does one set back to a sphere (length = diameter), which otherwise turned into a capsule when its diameter shrank */ it.d = v; }), precisePartSize(selItem() || {}) ? num(v, 2) + ' m' : fmtM(v)); break;
+      case 'el': live('大きさ', 'parts', () => editSel(it => { if (it.form === 'reference' && C.equipmentSpec(it)) return; it.s[0] = v; if (C.isRoundPart?.(it)) it.s[1] = v; }), fmtM(v)); break;
+      case 'ew': live('大きさ', 'parts', () => editSel(it => { if (it.form === 'reference' && C.equipmentSpec(it)) return; it.s[1] = v; }), fmtM(v)); break;
+      case 'eh': live('大きさ', 'parts', () => editSel(it => { if (it.form === 'reference' && C.equipmentSpec(it)) return; if(it.k==='thruster'||it.k==='wheel'/* #178 a wheel widens outward: its inner face stays */){const up=C.structFrame(it).up,d=(v-it.s[2])*(it.k==='wheel'?-1:1);it.c=it.c.map((x,i)=>x-up[i]*d/2);it.s[2]=v;return;}/* 2026-12-10 a thruster's depth grows into the structure: its outer face stays where it is */ if(!C.resizeStructureHeightAtContact||!C.resizeStructureHeightAtContact(it,v))it.s[2]=v; }), fmtM(v)); break;
       case 'et': live('すぼまり', 'parts', () => editSel(it => { it.taper = v / 100; }), v + '%'); break;
       case 'pedsel': if (st.sel?.list !== 'fits' || !fitPedestalAllowed(selItem())) break; live('支持台の高さ', 'fits', () => { editSel(it => { it.ped = v; }); }, `${v.toFixed(1)} m`); { const it = selItem(), pi = $('#pedinfo'); if (it && pi) pi.textContent = `傾斜に合わせた自動の高さ ${it.base.toFixed(1)} m ＋ 追加 ${it.ped.toFixed(1)} m。高くすると射界が開けますが、標的にもなりやすくなります。`; } break;
       case 'arh': live('外殻装甲', 'none', () => { C.setShipFaceArmor(ship, v); }, craftDesign() ? `${(v * 1000).toFixed(0)} mm` : `${v.toFixed(2)} m`); break;
@@ -6254,11 +6247,10 @@ function dsSizes(q){
  if(Number.isFinite(it.d)&&!it.room&&!(C.equipmentSpec(it)&&it.k!=='engine'))return [{key:'d',name:'直径',v:it.d}];
  return [];
 }
+// The size goes through the edit window's own slider (a control of that name, held up to the panel for a moment), so limits, twins and what hangs on the part follow the same rules.
 function dsSetSize(row,v){
- if(!(v>0))return;const q=dsItem();if(!q)return;
- if(row.key==='gun'){changeGunSize(String(v),'selected');return;}
- v=Math.min(C.DESIGN_LIMITS.partSize,Math.max(.02,v));beginDrag('大きさ');
- editSel(it=>{if(row.key==='d')EDIT_SIZE.ed(it,v);else EDIT_SIZE[['el','ew','eh'][row.key]](it,v);});touch(q.list);scheduleStats(350);
+ if(!(v>0)||!dsItem())return;const panel=$('#panel'),i=document.createElement('input');i.type='number';i.step='any';i.min=String(row.min??.02);i.max=String(row.max||C.DESIGN_LIMITS.partSize);i.dataset.sl=row.key==='gun'?'gunSize':row.key==='d'?'ed':['el','ew','eh'][row.key];i.value=String(v);i.hidden=true;
+ panel.append(i);i.dispatchEvent(new Event('input',{bubbles:true}));i.remove();
 }
 function dsMoveBy(axis,by){if(!dsItem()||!by)return;st.xf.d=[0,0,0];st.xf.d[axis]=by;xfCommit('move');xfReset();refreshOverlay();}
 function dsTurnBy(by){if(!dsItem()||!by)return;const x=st.xf;x.ang=by;xfCommit('rotate');x.ang=90;x.preview=null;xfCache=null;refreshOverlay();}
@@ -6272,7 +6264,7 @@ function dsRowsHTML(q){
  const pick=(rows,on)=>`<div class="ds-seg" role="group">${rows.map(([k,n])=>`<button type="button" data-ds-axis="${k}" aria-pressed="${k===on}">${esc(T(n))}</button>`).join('')}</div>`;
  if(t==='move'){const p=dsPos(q)[dshelf.axis],[lo,hi]=dsRange(q);return pick(DS_AXES.map((n,i)=>[i,n]),dshelf.axis)+line(DS_AXES[dshelf.axis],`<input type="range" min="${lo}" max="${hi}" step="any" value="${p}" data-ds-range aria-label="${esc(T(DS_AXES[dshelf.axis]+'の位置（m）'))}">`,p);}
  if(t==='turn'){const a=+st.xf.rax;return pick(DS_TURNS,a)+line('角度','<input type="range" min="-180" max="180" step="1" value="0" data-ds-range aria-label="'+esc(T('回す角度（度）'))+'">',0);}
- const rows=dsSizes(q);if(!rows.length)return `<p class="ds-note">${esc(T('この部品の大きさは、「詳しく」で変えられるか、決まった大きさです。'))}</p>`;
+ const rows=dsSizes(q);if(!rows.length)return `<p class="ds-note">${esc(T('ここで大きさを変えられない部品です。ほかの設定は「詳しく」にあります。'))}</p>`;
  const i=Math.min(dshelf.sizeAt||0,rows.length-1),r=rows[i],max=r.max||Math.max(r.v*2,1);return (rows.length>1?pick(rows.map((x,k)=>[k,x.name]),i):'')+line(r.name,`<input type="range" min="${r.min??+Math.max(.02,r.v/4).toFixed(3)}" max="${max}" step="${r.step||'any'}" value="${r.v}" data-ds-range aria-label="${esc(T(r.name))}">`,r.v);
 }
 function dsItemHTML(q){
@@ -6296,13 +6288,15 @@ const DS_POPS={cam:()=>DS_CAMS.map(([k,n])=>[`#camSeg [data-cam="${k}"]`,n]),mor
 function dsPopHTML(){const list=DS_POPS[dshelf.pop]?.()||[];return list.map(([sel,n])=>{const o=$(sel);return !o||o.hidden?'':`<button type="button" data-ds-press="${esc(sel)}"${o.hasAttribute('aria-pressed')&&sel!=='#btnShot'?` aria-pressed="${o.getAttribute('aria-pressed')}"`:''}>${esc(T(n))}</button>`;}).join('');}
 function dsHintHTML(){
  if(!designUI.quick||!designUI.armed)return '';
- const q=designUI.pending,last=designUI.lastStamp?.source===ship&&designUI.lastStamp.ids.some(id=>ship[designUI.lastStamp.list].some(p=>p.id===id)),bad=q?.state==='failed',text=bad?q.result?.error||'配置を検証できませんでした':last?'付けました。続けて付けられます':'艦をタップすると付きます';
+ const q=designUI.pending,last=designUI.lastStamp?.source===ship&&designUI.lastStamp.ids.some(id=>ship[designUI.lastStamp.list].some(p=>p.id===id)),bad=q?.state==='failed',text=bad?q.result?.error||'配置を検証できませんでした':last?'付けました':'艦をタップすると付きます';
  return `<p role="status"${bad?' class="bad"':''}>${esc(T(text))}</p><div>${last&&!bad?`<button type="button" data-ds="fix">${esc(T('直す'))}</button>`:''}<button type="button" data-ds="adjust">${esc(T('設定'))}</button><button type="button" data-ds="drop">${esc(T('やめる'))}</button></div>`;
 }
 function shelfSync(){
  const box=$('#designShelf');if(!box)return;const on=dsOn(),B=document.body.classList;B.toggle('ds-on',on);if(!on){dshelf.pop=null;dsGizmo();return;}
  const q=dsItem(),open=designUI.drawer,fold=dshelf.fold&&!q;if(!q&&dshelf.pop==='info')dshelf.pop=null;
- B.toggle('ds-fold',fold);B.toggle('ds-item',!!q);B.toggle('ds-drawer',open);B.toggle('ds-quick',!!designUI.quick&&designUI.armed);for(const k of ['facts','info'])B.toggle('ds-pop-'+k,dshelf.pop===k);
+ B.toggle('ds-fold',fold);B.toggle('ds-item',!!q);B.toggle('ds-drawer',open);B.toggle('ds-quick',!!designUI.quick&&designUI.armed);for(const k of ['facts','info'])B.toggle('ds-pop-'+k,dshelf.pop===k||k==='facts'&&dshelf.pop==='issue');B.toggle('ds-pop-issue',dshelf.pop==='issue');
+ // the window 区画割 looks through the ship; the look from before comes back with the shelf
+ if(!open&&dshelf.window==='zones'&&dshelf.view==='normal'&&st.view==='xray'&&designUI.space==='exterior'&&!q){dshelf.window=null;st.view='normal';syncHud();requestDraw();}dshelf.window=open?designUI.layout:null;if(!open)dshelf.view=st.view;
  const body=$('#dsBody'),strip=body.querySelector('[data-ds-strip]'),at=strip&&[strip.scrollLeft,strip.scrollTop],cats=body.querySelector('.ds-cats')?.scrollLeft;
  const look=q?'item':['parts',designUI.space,designUI.category,designUI.weaponType,dshelf.find,dshelf.find?st.palQuery:'',I18N?.language||'',userParts().length].join('|');
  if(q){if(!dshelf.drag&&!(document.activeElement?.closest?.('#dsBody')&&document.activeElement.matches('input[type=number]')))setHTML(body,dsItemHTML(q));dshelf.look='';}
@@ -6328,11 +6322,12 @@ function dsThumbPart(it){
  }finally{for(const k of keys)if(keep[k]===undefined)delete st[k];else st[k]=keep[k];}
 }
 function dsThumbDraw(it){
- const m=dsThumbPart(it);if(!m)return '';let c=dshelf.gl?.canvas;
+ const m=dsThumbPart(it);if(!m)return '';
+ const model={...ship,parts:m.parts,fits:m.fits},mesh=Gfx.meshPreview(model,m.parts,m.fits,{coded:false}),keys=['preview','previewRef','previewFits','previewRefFits'],bs=keys.map(k=>mesh[k]?.previewBounds||mesh[k]?.bounds).filter(b=>b?.length===6&&b.every(Number.isFinite));if(!bs.length)return ''/* a tank or a drive has no outside: its sign stays */;let c=dshelf.gl?.canvas;
  if(!dshelf.gl){c=document.createElement('canvas');c.className='ds-thumb-gl';c.setAttribute('aria-hidden','true');document.body.append(c);dshelf.gl=new Gfx.Renderer(c);dshelf.gl.noShadow=true;}
- const R=dshelf.gl,model={...ship,parts:m.parts,fits:m.fits},mesh=Gfx.meshPreview(model,m.parts,m.fits,{coded:false}),keys=['preview','previewRef','previewFits','previewRefFits'];
+ const R=dshelf.gl;
  for(const k of keys)if(mesh[k])R.upload(k,mesh[k]);else R.drop?.(k);
- const bs=keys.map(k=>mesh[k]?.previewBounds||mesh[k]?.bounds).filter(b=>b?.length===6&&b.every(Number.isFinite)),b=bs.length?xfUnion(bs):xfUnion([...m.parts.map(q=>C.partAABB(q)),...m.fits.map(q=>C.fitAABB(q))]),size=Math.max(.2,...[0,1,2].map(i=>b[i+3]-b[i]));
+ const b=xfUnion(bs),size=Math.max(.2,...[0,1,2].map(i=>b[i+3]-b[i]));
  R.off=[0,1,2].map(i=>-(b[i]+b[i+3])/2);R.cam.target=[0,0,0];R.cam.min=.01;R.cam.r=size*2.1;R.draw({mode:'normal',paint:ship.paint,lights:C.hullLights(ship),hullLength:size});return c.toDataURL('image/jpeg',.82);
 }
 function dsThumbs(){
@@ -6348,9 +6343,9 @@ function dsThumbs(){
 // ---- the arrows on the part ----
 const DS_ARROWS=[[0,1,'x'],[0,-1,'x'],[1,1,'y'],[1,-1,'y'],[2,1,'z'],[2,-1,'z']];
 function dsGizmo(){
- const g=$('#dsGizmo');if(!g)return;const q=view&&!trial.on&&dshelf.tool==='move'?dsItem():null;if(!q){if(!g.hidden)g.hidden=true;return;}
- const vp=$('#viewport').getBoundingClientRect(),p=C.add(dsPos(q),st.xf.d),o=view.project(p);if(!o||!(o[2]<1)){g.hidden=true;return;}
- g.hidden=false;const R=78,k=view.cam.r*.08,x0=o[0]-vp.left,y0=o[1]-vp.top;
+ const g=$('#dsGizmo');if(!g)return;const q=view&&!trial.on&&dshelf.tool==='move'?dsItem():null;if(!q){g.setAttribute('hidden','');return;}
+ const vp=$('#viewport').getBoundingClientRect(),p=C.add(dsPos(q),st.xf.d),o=view.project(p);if(!o||!(o[2]<1)){g.setAttribute('hidden','');return;}
+ g.removeAttribute('hidden');const R=78,k=view.cam.r*.08,x0=o[0]-vp.left,y0=o[1]-vp.top;
  for(const [i,s,c] of DS_ARROWS){const e=g.querySelector(`[data-ds-arrow="${i}:${s}"]`),v=p.slice();v[i]+=k*s;const t=view.project(v),dx=t[0]-o[0],dy=t[1]-o[1],len=Math.hypot(dx,dy),show=len>k/dsPerPx()*.22;e.style.display=show?'':'none';if(!show)continue;
   const ux=dx/len,uy=dy/len,a=Math.atan2(uy,ux)*180/Math.PI;e.setAttribute('transform',`translate(${x0.toFixed(1)} ${y0.toFixed(1)}) rotate(${a.toFixed(1)})`);e._dir=[ux,uy,k/len];void c;}
  g.dataset.len=R;
@@ -6367,10 +6362,10 @@ function dsArrowEnd(e,cancel){
  const D=dshelf.drag;if(!D||D.id!==e.pointerId)return;dshelf.drag=null;$$('#dsGizmo .on').forEach(h=>h.classList.remove('on'));const by=st.xf.d[D.i];xfReset();if(cancel||!by){refreshOverlay();shelfSync();return;}dsMoveBy(D.i,by);shelfSync();
 }
 // ---- presses ----
-function dsPop(k){dshelf.pop=dshelf.pop===k?null:k;if(dshelf.pop!=='facts'&&st.inspOpen&&k==='facts'){st.inspOpen=false;renderInspBar();}shelfSync();designUIInfoPanel();}
+function dsPop(k){dshelf.pop=dshelf.pop===k?null:k;shelfSync();designUIInfoPanel();}
 // 「警告」: its first parts are picked, brought into view and the list opens beside them.
 function dsIssue(){
- st.inspOpen=true;dshelf.pop='facts';renderInspBar();const i=(st.ibRows||[]).findIndex(w=>w.lv!=='info'&&(w.targets||[]).some(t=>['parts','fits'].includes(t.list)&&selFind(t.list,t.id)));if(i>=0)dsIssuePick(st.ibRows[i]);shelfSync();
+ if(dshelf.pop==='issue'){dsPop('issue');st.inspOpen=false;renderInspBar();return;}st.inspOpen=true;dshelf.pop='issue';renderInspBar();const i=(st.ibRows||[]).findIndex(w=>w.lv!=='info'&&(w.targets||[]).some(t=>['parts','fits'].includes(t.list)&&selFind(t.list,t.id)));if(i>=0)dsIssuePick(st.ibRows[i]);shelfSync();
 }
 function dsIssuePick(w){
  const all=(w.targets||[]).filter(t=>['parts','fits'].includes(t.list)&&selFind(t.list,t.id));if(!all.length)return false;
@@ -15637,25 +15632,27 @@ const TUT_STEPS=[
   items:[{k:'gen',size:130,capsuleRatio:1/* the tutorial's reactor stays the 130 m sphere its text and figures describe */,mirror:false,at:()=>tutDeck(TUT_HULL.L*.3,0)}]}),
  tutPartStep({title:'ハイパーマターを積む',group:'power',text:'炉を動かし続けるには<b>ハイパーマター貯蔵庫</b>（燃料の貯蔵と供給を兼ねる円筒）が要ります。残っている限り炉を動かせます。炉の前の<b>甲板の中心線</b>をタップしてください。',
   items:[{k:'fuel',size:60,mirror:false,at:()=>tutDeck(TUT_HULL.L*.39,0)}]}),
- {title:'艦尾にエンジンを付ける',text:'<b>タービン内蔵型エンジン</b>を選び、艦尾から見る視点にしました。<b>艦尾の面</b>をタップします。「左右対称」がオンなので、中心から離れた所をタップすると左右一対になります。中央にもう1基置けばインペリアル級らしい3基です。炉とノズルの間の機関は自動でつながります。',
-  focus:['[data-part="engine"]','#chipMirror'],
-  setup(){chooseEquipment('internalTurbine');st.mirror=true;st.vmirror=false;st.engineDir=[-1,0,0];st.view='normal';syncHud();tutCam('back');},
-  done:()=>tutCount(p=>p.k==='engine')>=2,auto:()=>{tutTap(...tutStern(TUT_HULL.H*.5,150));tutTap(...tutStern(TUT_HULL.H*.5,0));}},
+ // 2026-12-28 A nozzle needs a drive inside the ship to feed it (since the drives became parts of their own): the step puts that in first, then turns to the stern.
+ {title:'艦尾にエンジンを付ける',text:'まず<b>内蔵推進機関</b>を選んであります。<b>艦尾のすぐ前、甲板の中心線</b>をタップすると船内に収まります。続けて<b>ノズル</b>に持ち替え、艦尾から見る視点に変わります。<b>艦尾の面</b>をタップしてください。「左右対称」がオンなので、中心から離れた所をタップすると左右一対になります。中央にもう1基置けばインペリアル級らしい3基です。',
+  focus:['[data-part="engine"]','#chipMirror'],phase:()=>tutCount(p=>p.k==='engineCore')?'nozzle':'core',
+  select(){st.vmirror=false;st.engineDir=[-1,0,0];if(this.phase()==='core'){st.tab='mod';st.group='power';st.part='engineCore';st.equipmentId=null;st.template=null;st.engineCoreSpec=null;st.partTool='place';st.sel=null;st.size.engineCore=90;st.mirror=false;st.view='xray';}else{chooseEquipment('internalTurbine');st.mirror=true;st.view='normal';}syncHud();tutCam(this.phase()==='core'?'iso':'back');},
+  setup(){this.select();},
+  done:()=>tutCount(p=>p.k==='engine')>=2,auto(){if(!tutCount(p=>p.k==='engineCore')){tutTap(...tutDeck(TUT_HULL.L*.1,0));this.select();}tutTap(...tutStern(TUT_HULL.H*.5,150));tutTap(...tutStern(TUT_HULL.H*.5,0));}},
  tutPartStep({title:'ハイパードライブを積む',group:'power',text:'<b>ハイパードライブ</b>がないとハイパースペースへ入れません。ハイパーマター貯蔵庫より前の<b>甲板の中心線</b>をタップして船内に収めます。',
   items:[{k:'hyper',size:60,mirror:false,at:()=>tutDeck(TUT_HULL.L*.48,0)}]}),
  tutPartStep({title:'シールド発生器を据える',group:'support',view:'normal',text:'<b>シールド発生器</b>を選んであります。<b>艦橋の上</b>を中心から少しずらしてタップすると、左右一対の球形ドームが据わります。インペリアル級の艦橋の上にある、あの2つの球です。',
   items:[{k:'shield',size:34,at:()=>{const b=tutBridge();return tutDeck(b?b.c[0]-b.s[0]*.25:TUT_HULL.L*.2,b?b.s[1]*.28:80);}}]}),
- {title:'主砲を並べる',text:'「配置 → 武装」で<b>2連装重ターボレーザー</b>を選んであります。<b>甲板の左右の縁</b>を艦尾から艦首へ2〜3か所タップしてください。左右対称なので1回で両舷に付きます。',
+ {title:'主砲を並べる',text:'「部品」の「兵装」で<b>2連装重ターボレーザー</b>を選んであります。<b>甲板の左右の縁</b>を艦尾から艦首へ2〜3か所タップしてください。左右対称なので1回で両舷に付きます。',
   focus:['[data-group="weapons"]','[data-fit="stl"]'],
   setup(){st.tab='mod';st.group='weapons';st.fit='stl';st.fitTool='place';st.weaponMount='auto';st.mirror=true;st.sel=null;st.view='normal';syncHud();tutCam('iso');},
   done:()=>ship&&ship.fits.filter(f=>C.FITS[f.k].cat==='w').length>=4,auto:()=>{for(const [x,z] of [[.22,300],[.36,230],[.5,160]])tutTap(...tutDeck(TUT_HULL.L*x,z));}},
  tutPartStep({title:'運用甲板を設ける',group:'air',cam:'bottom',text:'<b>運用甲板</b>を選び、下から見る視点にしました。<b>船底の中央</b>をタップすると船内に収まります。運用甲板の下面は滑走路で、発着口は上面か前後左右の面に開けます。続けて「腹面を切り抜いて発着口を開ける」を押すと、甲板の前の腹面を切り抜き、切り抜いた後ろの壁にシールド式の発着口を開けます。機体をしまう場所は「区画割」の格納区画、航空隊の編成は艦隊の画面で決めます。',
   items:[{k:'hangar',room:[240,120,40],mirror:false,at:()=>tutBelly(TUT_HULL.L*.42,0)}],extra:{label:'腹面を切り抜いて発着口を開ける',show:()=>!!tutClosedHangar(),run:()=>tutOpenHangar()},after:()=>tutOpenHangar()}),
- {title:'着艦補助のトラクター・ビーム',text:'「配置 → 武装」で<b>トラクター・ビーム投射装置</b>を選んであります。<b>切り抜いた凹みの側面の壁</b>をタップしてください。左右対称なので 1 回で両側に付きます。戻ってくる機体を捉えて発着口へ導く、着艦補助の装備です。',
+ {title:'着艦補助のトラクター・ビーム',text:'「部品」の「兵装」で<b>トラクター・ビーム投射装置</b>を選んであります。<b>切り抜いた凹みの側面の壁</b>をタップしてください。左右対称なので 1 回で両側に付きます。戻ってくる機体を捉えて発着口へ導く、着艦補助の装備です。',
   focus:['[data-group="weapons"]','[data-fit="trc"]'],
   setup(){st.tab='mod';st.group='weapons';st.fit='trc';st.fitTool='place';st.weaponMount='auto';st.mirror=true;st.sel=null;st.view='normal';syncHud();tutCam('bottom');tutCamBay();},
   done:()=>!!ship&&ship.fits.some(f=>f.k==='trc'),auto:()=>{/* from inside the cut, toward its starboard wall (found from the deck: the cut's own mark does not survive a reload) */const p=ship.parts.find(p=>p.k==='hangar'&&p.aviationSurfaces?.fore==='ray');if(p){const r=p.room||[p.d,p.d,p.d];tutTap([p.c[0]+r[0]/2+40,p.c[1],p.c[2]],[0,0,1]);}}},
- {title:'性能を確かめて完成',text:'ごく簡素なインペリアル級の完成です。「性能」タブと右の性能諸元で出力・加速・火力を確かめ、注意点は画面下の「点検」で確かめます。「公試に出る」でコルサント上空を操艦し、標的ブイへの射撃で砲塔の射界も確かめられます。艦名を付けて「設計図」から保存しましょう。次は装甲・トレンチ・航空隊や地上部隊の編成に挑戦できます。',
+ {title:'性能を確かめて完成',text:'ごく簡素なインペリアル級の完成です。「性能」の窓で出力・加速・火力を確かめ、注意点は画面の上の「警告」を押して確かめます。「公試」でコルサント上空を操艦し、標的ブイへの射撃で砲塔の射界も確かめられます。艦名を付けて「設計図」から保存しましょう。次は装甲・トレンチ・航空隊や地上部隊の編成に挑戦できます。',
   focus:['#tabs [data-tab="spec"]','#btnMenu'],setup(){st.tab='spec';st.view='normal';st.sel=null;tutCam('iso');},done:()=>true,summary:true}
 ];
 function tutStart(){
@@ -15677,7 +15674,7 @@ function tutGo(i,first){
 function tutSummary(){
  if(!S)return '<p class="tut-wait">性能を計算中…</p>';
  const warn=(S.warnings||[]).filter(w=>w.lv!=='info').length;
- return `<dl class="tut-sum"><div><dt>艦橋</dt><dd>${S.bridges} 基</dd></div><div><dt>計画最大加速</dt><dd>${fG(designAccelerationG(S))}</dd></div><div><dt>一斉射</dt><dd>${fTT(totalVolleyTT(catalogStats(S)))}</dd></div><div><dt>ハイパードライブ</dt><dd>${S.hyperClass?'クラス '+S.hyperClass.toFixed(1):'なし'}</dd></div></dl><p class="tut-note">${warn?`注意点が ${warn} 件あります。画面下の「点検」から該当する部品へ移動できます。`:'大きな問題はありません。'}</p>`;
+ return `<dl class="tut-sum"><div><dt>艦橋</dt><dd>${S.bridges} 基</dd></div><div><dt>計画最大加速</dt><dd>${fG(designAccelerationG(S))}</dd></div><div><dt>一斉射</dt><dd>${fTT(totalVolleyTT(catalogStats(S)))}</dd></div><div><dt>ハイパードライブ</dt><dd>${S.hyperClass?'クラス '+S.hyperClass.toFixed(1):'なし'}</dd></div></dl><p class="tut-note">${warn?`注意点が ${warn} 件あります。画面の上の「警告」を押すと該当する部品が映ります。`:'大きな問題はありません。'}</p>`;
 }
 function tutRender(){
  let box=$('#tut');
