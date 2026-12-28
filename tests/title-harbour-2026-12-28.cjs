@@ -11,6 +11,12 @@ test('every way in is on the first screen, the fleet battle by way of the sandbo
   for (const k of ['data-tut="start"', 'data-vtut="start"']) assert.ok(html.includes(k), k);
 });
 
+test('nothing of the design screen shows through the title', () => {
+  const css = read('js/design-ui.css'), hid = [...css.matchAll(/html body\.title-open :is\(([^)]+)\)(?:,html body\.trial-on :is\([^)]+\))?\{display:none!important\}/g)].flatMap(m => m[1].split(','));
+  const made = [...new Set(app.slice(app.indexOf('class="ds-facts"') - 200).match(/class="ds-(?:facts|rail|hint|pop|gizmo|menu|nav|shelf)\b/g).map(x => '.' + x.slice(7)))]; assert.ok(made.length >= 6, made.join());
+  for (const k of made) assert.ok(hid.includes(k), k);
+});
+
 test('the picture is moved over the screen without looking askew', () => {
   const c = vm.createContext({console, navigator: {language: 'ja'}, window: {}, document: undefined, performance}); for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js', 'js/gfx.js']) vm.runInContext(read(f), c, {filename: f});
   const G = vm.runInContext('Gfx', c); assert.ok(G?.Renderer, 'renderer');
