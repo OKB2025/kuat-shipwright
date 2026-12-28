@@ -3592,7 +3592,7 @@ function partInfoHTML(pt) {
   if (pt.k === 'hyper') h += `<div class="ins-row" data-equipment-performance>有効容量 ${ja(C.hyperCapacity(pt))} m³・ジャンプ消費 ${fW(C.hyperCapacity(pt) * C.K.hyperW * C.techGenK(pt, 'power'))}</div>${S ? `<div class="ins-row">艦全体の主機クラス ${S.hyperClass == null ? 'なし' : num(S.hyperClass, 1)}</div>` : ''}`;
   if (C.gravityWellKind(pt.k)) h += `<div class="ins-row" data-equipment-performance>井戸の半径 ${num(C.gravityWellReach(V, 1, pt.k) / 1000)} km（この装置だけ）<br>働いている間の電力 ${fW(C.gravityWellPowerW(pt, V))}</div>${S?.gravityWell ? `<div class="ins-row" data-well-total>艦全体 ${S.gravityWell.n} 基で半径 ${num(S.gravityWell.radiusM / 1000)} km・${fW(S.gravityWell.powerW)}（反応炉の ${fPct(S.gravityWell.powerW / Math.max(1, S.power || 0))}）</div>` : ''}<div class="ins-row">艦から井戸の半径の ${C.GRAVITY_WELL.castK} 倍（${num(C.gravityWellReach(V, 1, pt.k) * C.GRAVITY_WELL.castK / 1000)} km）先まで投射できます。展開に ${C.GRAVITY_WELL.riseS} 秒かかり、範囲の中では敵も味方もジャンプできません。</div>`;/* 2026-12-27 */
   if (['engine','engineCore'].includes(pt.k)) h += `<div class="ins-row" data-equipment-performance>${enginePerformance(pt)}</div>`;
-  if (pt.k === 'hangar') h += `<div class="ins-row">${esc(C.AVIATION_ROLES[pt.airRole]||'格納・発着兼用')} · 容量 ${C.hangarCapacity(pt).toFixed(2)} サイズ${inf ? (inf.acc ? '・発着路接続' : '・発着路未接続') : ''}</div>`;
+  if (pt.k === 'hangar') h += `<div class="ins-row">${esc(C.AVIATION_ROLES[pt.airRole]||'格納・発着兼用')} · 容量 ${C.hangarCapacity(pt).toFixed(2)} サイズ${inf ? (inf.cut ? '・格納区画につながっていません' : inf.acc ? '・発着路接続' : '・発着路未接続') : ''}</div>`;
   if (pt.k === 'hangar' && !pt._zone) h += `<label class="field-label"><input type="checkbox" data-troop-seats="${pt.id}" ${pt.troopSeats ? 'checked' : ''}> 兵員を乗せる（船体内の ${C.TROOP_SEAT_M3} m³ に 1 名 · ${num(Math.floor(V / C.TROOP_SEAT_M3 + 1e-9))} 名）</label>${pt.troopSeats ? `<div class="ins-row">${S && S.troopRamp ? 'フラップドアのハッチから兵員と車両を降ろせます' : 'フラップドアのハッチが無いと、兵員と車両を自分で降ろせません'}</div>` : ''}`;
   if(['engine','engineCore'].includes(pt.k)){const r=C.plantFor(ship,pt);h+=`<div class="ins-row">${!r?C.storePlant(ship).length?'電源に未接続':'炉に未接続':C.isReactor(r)?'接続炉 #'+r.id:`電源：${esc(C.partLabel(r))}`}</div>`;}
   if(['chargeStore','zoneCharge'].includes(pt.k)){const rm=S?.mainCharge?.rooms?.find(r=>r.id===pt.id||r.id===C.ZONE_ID_BASE+C.ZONE_STRUCT_BASE+pt.id);if(rm)h+=`<div class="ins-row" data-charge-output>蓄電量 ${fTT(rm.tt)}</div>${S.storeRun?`<div class="ins-row">電源として出せる電力 ${fW(rm.tt*C.TT/C.STORE_RUN.fullPowerS)}（全出力で ${fuelHoursText(C.STORE_RUN.fullPowerS)}）</div>`:''}`;}/* 2026-12-23 #192 */
@@ -8892,7 +8892,7 @@ function aviationSurfacesHTML(p){
 /* The deck card's lines on its contact with the hangar zones: the worker's figure while it is of the latest state (written again by onEngineStats when it arrives). */
 function deckContactHTML(p){
  const fresh=eng.statsGen>=eng.gen,d=fresh?S?.decks?.[p.id]:null,a=d?d.contact:null;
- return `${a==null?(fresh&&S?.decks?'<p>格納区画との接触 <b>数に入っていません</b>（未配置か、ほかの部品と重なっています）</p>':'<p>格納区画との接触 <b>計算中…</b></p>'):`<p>格納区画との接触 <b>${num(a)} m²</b>${a>0?` · 甲板へ上げる速さ 毎秒 ${num(a*C.K.launchOpen,2)} 機`:''}</p>`}<p class="note">機体をしまうのは格納区画（区画割）だけで、運用甲板は発艦待機の場所です。待機している機体を出し切ったあとは、格納区画がこの甲板に接している広さに応じた速さで次の機体が上がります。${a===0?'<b>いまは格納区画に接していません。</b>':''}</p>`;
+ return `${a==null?(fresh&&S?.decks?'<p>格納区画との接触 <b>数に入っていません</b>（未配置か、ほかの部品と重なっています）</p>':'<p>格納区画との接触 <b>計算中…</b></p>'):`<p>格納区画との接触 <b>${num(a)} m²</b>${a>0?` · 甲板へ上げる速さ 毎秒 ${num(a*C.K.launchOpen,2)} 機`:''}</p>`}<p class="note">機体をしまうのは格納区画（区画割）だけで、運用甲板は発艦待機の場所です。待機している機体を出し切ったあとは、格納区画がこの甲板に接している広さに応じた速さで次の機体が上がります。${a===0?'<b>いまは格納区画に接していません。</b>':''}</p>${fresh&&S?.info?.[p.id]?.cut?'<p class="note neg keep">この甲板は、どの格納区画にもつながっていません（接していないか、間が装甲板や構造物で閉じています）。この甲板の口は、発艦の速さにも発艦待機の機数にも数えません。</p>':''}`;
 }
 function aviationPartHTML(p){
  if(!p||p.k!=='hangar')return '';
@@ -8913,7 +8913,7 @@ function paintDoor(id,color){
 // Saved designs need their outer dimensions once: hull and structures, from the save.
 // v21.2 Ships and aircraft are embarked in one list: every row's type list (and the add control) offers the craft
 // types, the craft of the player's design and the ships that fit a storage bay whole.
-function bayText(p,a){const b=a.bays.find(x=>x.id===p.id),info=S?.info?.[p.id],doors=info?.doors||[];/* 2026-12-06 the operations deck stores nothing: its line does not speak of a use or a capacity */if(p.k==='hangar'&&!p._zone)return `運用甲板 · 内寸 ${dimsText(C.roomShape(p).s)} · 格納なし（発艦待機の場所） · ${info?.acc?`出入口 ${doors.length?doors.map(o=>dimsText(o)).join('・'):'—'}`:'ハッチにつながっていません'}`;return `${C.AVIATION_ROLES[p.airRole||'mixed']||''} · 内寸 ${dimsText(C.roomShape(p).s)} · ${b?`容量 ${aviationSize(b.capacity)}・空き ${aviationSize(Math.max(0,b.sizeLeft))} サイズ`:'格納容量なし'} · ${info?.acc?`出入口 ${doors.length?doors.map(o=>dimsText(o)).join('・'):'—'}`:'ハッチにつながっていません'}`;}
+function bayText(p,a){const b=a.bays.find(x=>x.id===p.id),info=S?.info?.[p.id],doors=info?.doors||[];/* 2026-12-06 the operations deck stores nothing: its line does not speak of a use or a capacity */if(p.k==='hangar'&&!p._zone)return `運用甲板 · 内寸 ${dimsText(C.roomShape(p).s)} · 格納なし（発艦待機の場所） · ${info?.cut?'格納区画につながっていません':info?.acc?`出入口 ${doors.length?doors.map(o=>dimsText(o)).join('・'):'—'}`:'ハッチにつながっていません'}`;return `${C.AVIATION_ROLES[p.airRole||'mixed']||''} · 内寸 ${dimsText(C.roomShape(p).s)} · ${b?`容量 ${aviationSize(b.capacity)}・空き ${aviationSize(Math.max(0,b.sizeLeft))} サイズ`:'格納容量なし'} · ${info?.acc?`出入口 ${doors.length?doors.map(o=>dimsText(o)).join('・'):'—'}`:'ハッチにつながっていません'}${info?.pieces?.some(q=>!q.acc)?` · ${Math.max(1,Math.round(100*info.pieces.reduce((n,q)=>n+(q.acc?0:q.share),0)))}% は装甲板などで切れています`:''}`;}
 // ---------- ground forces ----------
 function groundNumbers(){return S?.ground||C.groundStatus(ship,S);}
 // The troop space is shared: soldiers take a person's volume, stored droids DROID_STORE_M3.
@@ -15298,7 +15298,7 @@ function zonesHTML(){
  // 2026-12-08 #82 (user「貯蔵庫の内容編集が欲しい。ミサイルやガス、乗員物資等」「設計で区画ごと」): each storage zone's usable room is shared out between
  // laser gas, spare rounds and crew supplies; what is left is free hold (cargo). Saved with the design (ship.zoneContents).
  const store=zoneStoreHTML;
- const zrow=z=>zrow0(z)+store(z);
+ const zrow=z=>zrow0(z)+zoneCutNote(z)+store(z);
  const zrow0=z=>z.structure!=null?`<div class="zone-row${st.zone.leaf===z.id?' on':''}"><button type="button" class="zone-pick" data-zone-pick="${z.id}"><i style="background:${css(z.kind)}"></i><span>構造物 ${z.structure}（${esc(C.ZONE_KINDS[z.kind].name)}）</span><b>${zoneM3(z.volume)}</b></button>${z.kind==='empty'?''/* #206: the fold and the window's first lines say it */:'<span class="note">構造物の設定で決まります</span>'}</div>`:`<div class="zone-row${st.zone.leaf===z.id?' on':''}"><button type="button" class="zone-pick" data-zone-pick="${z.id}"><i style="background:${css(z.kind)}"></i><span>区画 ${z.id}</span><b>${zoneM3(z.volume)}</b></button><select data-zone-kind="${z.id}" aria-label="区画 ${z.id} の種類">${kinds.map(([k,v])=>`<option value="${k}"${k===z.kind?' selected':''}>${v.name}</option>`).join('')}</select><span class="zone-split">${ZONE_AXES.map((n,a)=>`<button type="button" class="btn" data-zone-split="${z.id}:${a}">${n}に割る</button>`).join('')}</span></div>`;
  const crow=c=>{const [lo,hi]=c.range;return `<div class="zone-cut${st.zone.cut===c.id?' on':''}"><button type="button" class="zone-pick" data-zone-cut-pick="${c.id}"><span>仕切り ${c.id}（${ZONE_AXES[c.axis]}）</span><b data-zone-cut-label="${c.id}">${zonePos(c.at)}</b></button><input type="range" data-zone-cut="${c.id}" min="${lo}" max="${hi}" step="any" value="${c.at}" aria-label="仕切り ${c.id} の位置"${hi>lo?'':' disabled'}><button type="button" class="btn" data-zone-merge="${c.id}">仕切りを外す</button>${zoneCutArmorRow(c)/* 2026-12-22 #186 (user「区画壁の装甲は区画メニューの仕切りに装甲圧を決められるようにして」): on every partition's card, not only the picked one's */}</div>`;};
  const totals=Object.entries(C.ZONE_KINDS).filter(([k,v])=>!v.structureOnly||R.total[k]>0||R.zones.some(z=>z.kind===k&&!Number.isFinite(z.volume))).map(([k,v])=>`<div><dt><i class="zone-dot" style="background:${css(k)}"></i>${v.name}</dt><dd>${zoneM3(R.total[k]??0)}</dd></div>`).join('');
@@ -15309,8 +15309,14 @@ function zoneOverlayLines(){
  for(const z of R.zones){if(!(z.volume>0))continue;const c=C.ZONE_KINDS[z.kind].color,on=st.zone.leaf===z.id;if(!on&&emptyStructureZone(z))continue/* 2026-12-24 #206 */;ls.box(z.box,[c[0],c[1],c[2],on?255:150]);if(on){const b=z.box,g=1e-3;ls.box([b[0]+g,b[1]+g,b[2]+g,b[3]-g,b[4]-g,b[5]-g],[255,255,255,220]);}}
  for(const q of R.cuts){const b=q.box.slice(),on=st.zone.cut===q.id,col=on?[255,235,120,255]:[255,255,255,110];b[q.axis]=b[q.axis+3]=q.at;ls.box(b,col);
   if(on){const u=(q.axis+1)%3,v=(q.axis+2)%3,P=(a,c)=>{const o=[0,0,0];o[q.axis]=q.at;o[u]=a;o[v]=c;return o;};ls.seg(P(b[u],b[v]),P(b[u+3],b[v+3]),col);ls.seg(P(b[u+3],b[v]),P(b[u],b[v+3]),col);}}
+ for(const b of cutBoxes()){ls.box(b,[255,90,80,255]);for(const [i,j] of [[1,4],[4,1]]){ls.seg([b[0],b[i],b[2]],[b[3],b[j],b[2]],[255,90,80,255]);ls.seg([b[0],b[i],b[5]],[b[3],b[j],b[5]],[255,90,80,255]);}}
  return ls.out();
 }
+// 2026-12-28 (user「装甲で区切られててどこの運用甲板にも繋がってない格納区画とどこの格納区画にも繋がってない運用甲板がある」): what no craft gets out of, marked red with a cross: the pieces of
+// the hangar zones that reach no mouth, and the decks with a mouth that no hangar zone reaches. The figures are the worker's (S.info), of the design's latest state only.
+function zoneCutShare(id){const i=eng.statsGen>=eng.gen?S?.info?.[C.ZONE_ID_BASE+id]:null;return !i?0:i.pieces?i.pieces.reduce((n,q)=>n+(q.acc?0:q.share),0):i.acc?0:1;}
+function cutBoxes(){return eng.statsGen>=eng.gen&&S?.cutBoxes||[];}
+function zoneCutNote(z){if(z.kind!=='hangar')return '';const v=zoneCutShare(z.id);return v>0?`<span class="note neg keep">${v<1?`この区画の ${Math.max(1,Math.round(100*v))}% は`:'この区画は'}どの発着口にもつながっていません（透視の赤い箱）</span>`:'';}
 // 2026-12-06 (user「区画は内装構造物として確認でき、実際に詰められてるようにして」): in the see-through view,
 // every zone is drawn as the solid it is (2026-12-11 #110: whatever parts stand in it; parts belong in the empty zone).
 let zoneFillKey='',zoneFillShell=null,zoneFillLate=0;
@@ -15369,7 +15375,7 @@ function refreshZoneFill(force){
  view.upload('zoneCrew',geo?.crew||new Gfx.Geo(4));view.upload('zoneFill',geo?.other||new Gfx.Geo(4));view.upload('zoneCmd',geo?.cmd||new Gfx.Geo(4))/* #153 */;view.upload('zonePick',geo?.pick||new Gfx.Geo(4));requestDraw();
 }
 function refreshZoneOverlay(force){
- if(!view)return;refreshZoneFill(force);const key=zoneActive()?JSON.stringify([ship.zones||null,st.zone.leaf,st.zone.cut,eng.adoptedGen]):'off';if(!force&&key===zoneOverlayKey)return;zoneOverlayKey=key;view.setLines('zones',zoneOverlayLines());requestDraw();
+ if(!view)return;refreshZoneFill(force);const key=zoneActive()?JSON.stringify([ship.zones||null,st.zone.leaf,st.zone.cut,eng.adoptedGen,cutBoxes()]):'off';if(!force&&key===zoneOverlayKey)return;zoneOverlayKey=key;view.setLines('zones',zoneOverlayLines());requestDraw();
 }
 function zoneMoveLive(id,at){
  beginDrag('仕切りを動かす');const r=C.zoneMove(ship,id,at);if(!r.ok)return null;clearTimeout(zoneArmorLater);zoneArmorLater=-1;

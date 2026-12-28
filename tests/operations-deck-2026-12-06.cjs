@@ -114,7 +114,7 @@ test('an old-form belly port (parts[].airPorts.bottom) is carried over when the 
 });
 test('a hangar zone that lies against a deck with a mouth is connected through it; one that does not is not; each deck\'s own figures are in the design\'s figures',()=>{
  for(const [x,on] of [[300,true],[380,true],[120,false]]){const {s,p}=carrier(x),S=C.computeStats(s),bay=S.aviation.bays.find(b=>b.id>=9e8);assert.ok(bay&&bay.capacity>10);assert.equal(!!bay.connected,on,'deck at '+x);assert.equal(S.deckContactArea>0,on);
-  const d=S.decks[p.id];assert.ok(d&&d.open&&d.area===6000&&Math.abs(d.contact-S.deckContactArea)<1e-9);}
+  const d=S.decks[p.id];assert.ok(d&&d.open===on/* 2026-12-28 (expectation changed; user「装甲で区切られててどこの格納区画にも繋がってない運用甲板がある」, docs/hangar-links-2026-12-28.md): a deck no hangar zone reaches sends nothing out, whatever mouth it has; was open for every deck with a mouth */&&d.area===6000&&Math.abs(d.contact-S.deckContactArea)<1e-9);}
  /* 58: a hangar zone's volume under a deck changed (see the last tests); 59 (2026-12-06): an undivided design is an empty zone, so crew and life support of unchanged designs change *//* 2026-12-07 expectation changed from equal to 59 to at least 59: J12-a (Q-9, PR #153) raised the version to 60 for its own figures; this
     test asks only that the version was raised for these (as tests/weapon-catalog-migration.cjs and capital-turret-core.cjs do). It was not in
     the full-suite list used for J12-a and Q-20, so its failure there went unseen. */assert.ok(C.FLEET_PROFILE_VERSION>=59,'the profile carries new figures: its version is raised');
