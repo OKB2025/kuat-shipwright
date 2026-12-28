@@ -9,15 +9,20 @@ run(`const R=Rts,esc=String,voy={sel:{wing:'one',sys:null},cmd:null,w:null};
  const VOY_RAID_PHASE={back:'ハイパースペースで帰還中'},voySelGroup=()=>null,voySelCtg=()=>null,voyForceTree=()=>'';
  function fixture(){
   const wing={id:'one',name:'Blue Wing',side:0,home:'home',squads:['a','b','c','dead'],order:{type:'auto'},phase:'return',groupNo:1,no:1};
-  const w={time:100,units:new Map([['home',{id:'home',name:'Home Carrier',side:0,sys:null}]]),groups:new Map(),wings:new Map([['one',wing],['foe',{id:'foe',name:'Enemy Bombers'}],['strike',{id:'strike',name:'Gold Wing'}]]),squads:new Map(),sector:{systems:[{id:0,name:'Kuat'},{id:1,name:'Corellia'}]}};
+  const w={time:100,units:new Map([['home',{id:'home',name:'Home Carrier',side:0,sys:null}]]),groups:new Map(),wings:new Map([['one',wing],['foe',{id:'foe',name:'Enemy Bombers',side:1,home:'foeShip',squads:['x']}],['strike',{id:'strike',name:'Gold Wing'}]]),squads:new Map(),sector:{systems:[{id:0,name:'Kuat'},{id:1,name:'Corellia'}]}};
   w.squads.set('a',{id:'a',name:'Blue One',n:4,n0:4,state:'return',follow:{phase:'spool',from:0,dest:1}});
   w.squads.set('b',{id:'b',name:'Blue Two',n:3,n0:6,state:'follow',follow:{phase:'back',from:0,dest:1,t1:160}});
   w.squads.set('c',{id:'c',name:'Blue Three',n:2,n0:2,state:'follow',follow:{phase:'wait',from:0,dest:1}});
   w.squads.set('dead',{id:'dead',name:'Blue Four',n:0,n0:4,state:'lost',follow:{phase:'back',from:0,dest:1,t1:900}});
-  voy.w=w;return wing;
+  w.units.set('foeShip',{id:'foeShip',name:'Enemy Carrier',side:1,sys:0});w.squads.set('x',{id:'x',name:'Bomber One',craft:'fixtureBomber',side:1,wing:'foe',home:'foeShip',n:3,n0:3,state:'out',sys:0});
+  voy.w=w;stage=5;found=2;return wing;
  }
 `);
 section('function voyClock(', '\n// ---- tactical map');
+run(`let stage=5,found=2;R.contactStage=()=>stage;R.squadShown=()=>found;R.CRAFT.fixtureBomber={name:'Hyena-class Droid Bomber'};`);
+run('const C=Core;');
+section('const voyStage =', 'const VOY_SW_STATE =');
+section('const voyKnown =', '\n');
 section('function voyWingOrderText(', '\n// ---------- input ----------');
 section('function voyBattleWingListHTML(', 'function voySetWingMission(');
 section('function voyOpsSide(', 'function voyTgOpsCard(');
@@ -35,6 +40,13 @@ test('automatic mission labels show interception, superiority, strike escort and
   ['null',/Cover Carrier/]
  ];
  for(const [auto,expected]of cases){const text=run(`(()=>{const x=voy.w.wings.get('one');x.auto=${auto};return voyWingOrderText(x);})()`);assert.match(translated(text),expected);}
+});
+
+test('an order names an enemy only as far as our side has found it',()=>{
+ const text=(x,more='')=>run(`(()=>{fixture();${more};const x=voy.w.wings.get('one');Object.assign(x,${x});return voyWingOrderText(x);})()`),air='{auto:{type:"cap",airMission:"intercept",airTarget:"foe"}}',ship='{auto:{type:"strike",target:"foeShip"}}';
+ assert.match(text(air),/Enemy Bombers/);assert.match(text(air,'stage=4'),/Hyena-class Droid Bomber/);assert.match(text(air,'stage=0;found=1'),/未識別機/);assert.match(text(air,'stage=0;found=0'),/敵攻撃隊/);
+ assert.match(text(ship),/Enemy Carrier/);assert.doesNotMatch(text(ship,'stage=3'),/Enemy Carrier/);assert.doesNotMatch(text('{order:{type:"strike",target:"foeShip",approach:"bow"}}','stage=3'),/Enemy Carrier/);
+ for(const more of ['','stage=4','stage=3;found=1','stage=1;found=0'])for(const x of [air,ship])translated(text(x,more));
 });
 
 test('explicit missions take precedence over automatic mission descriptions',()=>{

@@ -13,7 +13,7 @@ test('a shell weighs what its size and its warhead make of it, and its yield goe
  rel((a.kg-a.chargeKg)/(Q.iron*1000)+a.chargeKg/(C.ORDNANCE_BASIS.density*1000),a.m3);rel(solid.kg,a.m3*Q.iron*1000);assert.equal(solid.warKt,0);assert.ok(solid.kg>a.kg);
  const r=gun(.28,8,{mode:'rail'}).gunRule;assert.equal(r.rail.shell.kind,'proton');rel(r.shotKt,r.rail.moveKt+r.rail.shell.warKt);near([r.shotKt/1e6],[1.462],.01,'GT');
  // The power pays for the motion alone, as it did: the warhead comes with the shell.
- rel(gun(.28,8,{mode:'rail'}).power,r.rail.moveKt/1e9*4.184e21/r.rail.eff/6);const s=gun(.28,8,{mode:'rail',shell:'solid'}).gunRule;assert.ok(s.rail.mps<r.rail.mps&&s.shotKt<r.shotKt/50);rel(r.rail.kgms,r.rail.shell.kg*r.rail.mps);
+ rel(gun(.28,8,{mode:'rail'}).power,r.rail.moveKt/1e9*4.184e21/r.rail.eff/6);const s=gun(.28,8,{mode:'rail',shell:'solid'}).gunRule;assert.ok(s.rail.mps<r.rail.mps&&s.shotKt<r.shotKt/50);rel(r.rail.kgms,C.RAIL_KICK.k*r.rail.shell.kg*r.rail.mps);/* 2026-12-28 three times the shell's own: docs/railgun-heat-recoil-2026-12-28.md */
 });
 
 test('the shells on the guns and in the magazines are in the design\'s mass once, and the magazine is a part of the list',()=>{
@@ -59,9 +59,9 @@ test('a unit\'s own railcannons fire shells in the fleet battle: they are shot a
  const {S,g,p}=railWing(1),row=p.shellGuns[0];assert.equal(p.shellGuns.length,1);assert.equal(row.shells,40);rel(row.volleyTT,D.fitSpec(g[0]).tt);assert.equal(railWing(0).p.shellGuns,undefined);
  const u=D.fleetUnit('a','x',plain(p),0),t=D.fleetUnit('b','imperial',plain(data.designs.imperial.p),1);t.pos=[4900,0,0];const b=D.fleetBattle([u,t],true);b.seed=3;for(let i=0;i<160;i++)D.fleetTick(b,.25,{});
  assert.ok(t.shellsMet>1&&t.shellsDowned>0&&t.shellsDowned<=t.shellsMet,`${t.shellsMet} met`);assert.ok(D.shellsLeft(u,row)<39);near([40-D.shellsLeft(u,row)],[t.shellsMet],1.5);
- for(const n of [1,4]){const q=railWing(n).p,v=D.fleetUnit('a','x',plain(q),0),o=D.fleetUnit('b','imperial',plain(data.designs.imperial.p),1);o.pos=[4900,0,0];const c=D.fleetBattle([v,o],true);c.seed=3;for(let i=0;i<160;i++)D.fleetTick(c,.25,{});const each=40-D.shellsLeft(v,q.shellGuns[0]);assert.ok(each>.8*40/6&&each<1.05*40/6,`${n} railcannons: ${each} shells each in 40 s`);}
+ for(const n of [1,4]){const q=railWing(n).p,v=D.fleetUnit('a','x',plain(q),0),o=D.fleetUnit('b','imperial',plain(data.designs.imperial.p),1);o.pos=[4900,0,0];const c=D.fleetBattle([v,o],true);c.seed=3;for(let i=0;i<160;i++)D.fleetTick(c,.25,{});const each=40-D.shellsLeft(v,q.shellGuns[0]);assert.ok(each>.8*40/6*D.gunSteadyShare(q.shellGuns[0].cool)/* 2026-12-28 as its barrel heats up, its cooler takes part of the power (docs/railgun-heat-recoil-2026-12-28.md) */&&each<1.05*40/6,`${n} railcannons: ${each} shells each in 40 s`);}
  // Out of shells it fires no more of them, and what its other guns fire stays.
- const all=p.shellAll,k=row.w/all;D.shellsSpend(u,row,99);near([D.shellFeed(u,1,.25)],[1-k],1e-9);assert.equal(D.unitShells(u,.25),null);D.shellsRefill(u);assert.equal(D.shellFeed(u,1e-9,.25),1e-9);near([D.unitShells(u,.25).share],[k],1e-9);
+ const all=p.shellAll,k=row.w/all;D.shellsSpend(u,row,99);near([D.shellFeed(u,1,.25)],[1-k],1e-9);assert.equal(D.unitShells(u,.25),null);D.shellsRefill(u);delete u.surfaceBarrelHeat;assert.equal(D.shellFeed(u,1e-9,.25),1e-9);near([D.unitShells(u,.25).share],[k],1e-9);
  // The power it draws is for the shells' motion: with the plant it has, every gun fires at its own rate.
  assert.ok(S.weaponChargeFactor<.2&&p.weaponCharge===S.weaponChargeFactor);
  for(const n of [0,1,4]){const q=railWing(n),key='rail-wing-'+n,c=R.registerDesignCraft({name:key,dims:q.S.dims,craft:{role:'fighter',speed:1000,speedMode:'ship',aa:1,gun:1000,strike:1000,armor:1,crew:0,mass:q.S.mass,powerProfile:q.p,fireArcs:q.g.map(f=>({k:f.k,cycle:D.fitSpec(f).cycle,fixed:true,dir:[1,0,0],up:[0,1,0],pos:[0,0,0],gun:1,aa:1,fire:f.fire,boreM:f.boreM,barrelM:f.barrelM}))}}),s={id:key,craft:c,side:0,pos:[0,0,0],h:[1,0,0],vel:[0,0,0],laserGas:100,weaponDemand:true};
@@ -99,7 +99,7 @@ test('in the trial a howitzer is laid high on the ground and its shell comes dow
 
 test('the warhead comes with the shell: the gun that throws it is no dearer, no larger and takes no more power for it',()=>{
  for(const [bore,barrel]of [[.36,7.2],[.75,14.5]])for(const k of ['claser','ctwin']){const q=C.FITS[k];if(!q?.outputClass)continue;const spec=shell=>C.fitSpec({k,boreM:bore,barrelM:barrel,fire:C.normalizeFire(k,{mode:'rail',everyS:8,shell})}),solid=spec('solid'),proton=spec('proton');
-  assert.ok(proton.tt>100*solid.tt,`${k}: the shell does more`);for(const f of ['mass','wm','hm','power'])near([proton[f]/solid[f]],[1],1e-9,f);assert.ok(proton.cost<=solid.cost&&proton.cost>.8*solid.cost,`${k}: ${proton.cost} and ${solid.cost}, by the motion each is given`);}
+  assert.ok(proton.tt>100*solid.tt,`${k}: the shell does more`);for(const f of ['mass','wm','hm'])near([proton[f]/solid[f]],[1],1e-9,f);/* 2026-12-28 the lighter shell leaves faster and heats the barrel more, so the power goes by the motion given to each and its loss */const each=q=>q.power*q.gunRule.rail.eff/q.gunRule.rail.moveKt;near([each(proton)/each(solid)],[1],1e-9,'power');assert.ok(proton.power<1.2*solid.power);assert.ok(proton.cost<=solid.cost&&proton.cost>.8*solid.cost,`${k}: ${proton.cost} and ${solid.cost}, by the motion each is given`);}
 });
 
 test('every new text reads in English',()=>{

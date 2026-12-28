@@ -25,7 +25,9 @@ function section(start, end) {
 test('3D aircraft markers translate real generated squadrons with intact numbers and roles', () => {
   const marker = app.match(/lab:dist=>(`\$\{x\.team[^`]+`)/);
   assert.ok(marker, 'actual 3D marker template');
-  const label = vm.runInContext('(x,s,dist)=>' + marker[1], c);
+  const label = vm.runInContext('voySqLabel => (x,s,dist)=>' + marker[1], c)(s => s.name);
+  // an enemy squadron goes by its kind until its carrier is identified, and by neither until its kind is plain
+  for (const name of ['未識別機', '航空隊', ...Object.values(R.CRAFT).map(k => k.name)]) { translated(label({team: 1}, {name, n: 12}, '5.3')); translated(`敵 ${name} · 12機`); translated(`敵 · ${name}`); }
   let count = 0;
   for (const design of Object.values(designs)) {
     for (const sq of R.defaultAir(design.info, design.faction || 'empire', design.air)) {
