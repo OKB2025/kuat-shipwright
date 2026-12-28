@@ -28538,11 +28538,11 @@ function sideSeenSystems(w,side){let m=w._stowSeen;if(!m||m.time!==w.time){m=w._
 // 2026-12-28 (user「艦隊戦で互いに視認してないのに戦闘中になるのはおかしく」; docs/unseen-enemy-2026-12-28.md) w.battles is the reckoning's own record: ships of two sides in one system, whoever knows of it. Whether a side is IN A FIGHT
 // there is that side's own affair (sd.fights): it begins when it finds an enemy ship (放射源検知 or better: ENGAGE.stage), is hit, or strikes, and ends ENGAGE.holdS after the last of that. Whatever a side is told, may do or decides goes by engaged(),
 // so that nothing gives away an enemy it has not found. With the sensor rules off everybody is found, and it is the record.
-const ENGAGE=Object.freeze({stage:2,holdS:60,step:1});// ★ holdS, step (s): enemy craft are looked for once a step
+const ENGAGE=Object.freeze({stage:2,holdS:60,step:1,lookS:10});// ★ holdS, step (s): enemy craft are looked for once a step; lookS (s): how long a computer's side looks round before it sends a disabled ship to the rear
 function engaged(w,side,sys){return sys!=null&&(sensorsOn(w)?!!w.sides?.[side]?.fights?.has(sys):w.battles.has(sys));}
 function sideFights(w,sd,sys,look,ids){
  let on=false;for(const c of sd.tc?.values()||[])if(c.sys===sys&&markedSt(w,c)>=ENGAGE.stage&&(!c.trail||lockMarked(w,c))){on=true;ids.add(c.id);}if(on)return true;
- for(const u of w.units.values())if(u.side===sd.id&&u.sys===sys&&u.underFire&&alive(u))return true;
+ for(const u of w.units.values())if(u.side===sd.id&&u.sys===sys&&alive(u)&&(u.underFire||u.boarding||u.towedBy&&(w.units.get(u.towedBy)?.side??sd.id)!==sd.id/* held or boarded by the other side */))return true;
  for(const x of w.wings.values())if(x.side===sd.id&&x.raid?.phase==='strike'&&x.raid.to===sys&&x.raid.order?.type==='strike')return true;
  if(look)for(const s of w.squads.values())if(s.side!==sd.id&&s.sys===sys&&(s.state==='out'||s.state==='return')&&s.n>0&&squadSeen(w,sd.id,s)>0)return true;
  return false;
@@ -32049,7 +32049,7 @@ function rearTick(w, dt = 0) {
 }
 // The AI deals with its disabled ships: sent to the rear when a supply line
 // reaches them out of battle, otherwise scuttled once their group must move.
-function aiDisposeDisabled(w, u) { if (!u || !alive(u) || !u.out || u.towedBy || u.fuelWait > 0 || w.time - (u.fuelDryT ?? -Infinity) < SUPPLY.dryWait/* 2026-12-28 only its tanks are dry: the tankers are at it, or the battle has only just ended */) return; if (!recoverCheck(w, u)) orderRecover(w, u.id); else orderScuttle(w, u.id); }
+function aiDisposeDisabled(w, u) { if (!u || !alive(u) || !u.out || u.towedBy || sensorsOn(w) && w.time - (w.groups.get(u.group)?.arrivedAt ?? 0) < ENGAGE.lookS/* 2026-12-28 it looks round first: nobody is found in the first moment */ || u.fuelWait > 0 || w.time - (u.fuelDryT ?? -Infinity) < SUPPLY.dryWait/* 2026-12-28 only its tanks are dry: the tankers are at it, or the battle has only just ended */) return; if (!recoverCheck(w, u)) orderRecover(w, u.id); else orderScuttle(w, u.id); }
 
 // ---------- supply (v17) ----------
 // A side's fleet train brings materiel up the lanes from its home systems.
