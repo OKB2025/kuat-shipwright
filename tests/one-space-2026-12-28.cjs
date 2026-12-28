@@ -2,7 +2,7 @@
 const {test} = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), context = vm.createContext({console, structuredClone, performance, navigator: {language: 'en-US'}});
 for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js', 'js/gfx.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, {filename: f});
-const run = code => vm.runInContext(code, context), {G, R, X, World, S} = run('({R:Rts,G:Ground,X:Gfx,World,S:Globe})'), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = v => Math.hypot(...v), gap = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
+const run = code => vm.runInContext(code, context), {C, G, R, X, World, S} = run('({C:Core,R:Rts,G:Ground,X:Gfx,World,S:Globe})'), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = v => Math.hypot(...v), gap = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
 const P = {center: [0, -6.24e6, 0], radius: 6e6}, rnd = R.rng(5), dir = () => World.unit([rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1]);
 
 test('a place of the battle map goes to the space and back without loss, anywhere on the ball', () => {
@@ -46,4 +46,22 @@ test('a landing keeps its place in the space of the fleets, and turning the plan
  const [w, L] = make(null), P1 = R.sysPlanet(w, L.sys), n = L.b.planet.at.n, F = JSON.parse(JSON.stringify(L.place));assert.deepEqual(F, JSON.parse(JSON.stringify(L.place)), 'plain numbers: it can be saved');
  assert.ok(gap(F.n, World.unit(n)) < 1e-12);const p = S.at(F, 1500, 1000, 0);assert.ok(Math.abs(S.height(P1, p)) < 1e-6);
  const [w2, L2] = make(n);assert.ok(gap(S.at(L2.place, 1500, 1000, -P1.center[1] - P1.radius), [0, 0, 0]) < 1e-6, 'the fleets are over it');assert.deepEqual(JSON.stringify(L2.b.units.map(u => u.pos)), JSON.stringify(L.b.units.map(u => u.pos)), 'the battle on the ground is the same one');
+});
+
+// ---------- the planet's shield is a ball ----------
+test('the shield is a ball about the planet: ways, bodies and a long way that dips', () => {
+ const R0 = 6.2e6, W = {y: -6000, R: R0, gates: []}, flat = {y: -6000, gates: []}, c = [0, -6000 - R0, 0], far = p => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) - R0;
+ for (const p of [[0, 0, 0], [30000, -7000, -12000], [4e5, -20000, 1e5], [0, -6000, 0]]) assert.ok(Math.abs(C.planetShieldGap(W, p) - far(p)) < 1e-6);
+ // near the middle it is where the level one was
+ const a = [500, 0, 0], b = [900, -9000, 300], f = C.planetShieldStop(flat, a, b), g = C.planetShieldStop(W, a, b);assert.ok(Math.hypot(...f.map((v, i) => v - g[i])) < .2);
+ // 200 km off, a place under the old level is still over the ball: the shield has gone down with the planet's face
+ assert.ok(C.planetShieldGap(W, [2e5, -8000, 0]) > 1000);assert.equal(C.planetShieldStop(W, [2e5, 0, 0], [2e5, -8000, 0]), null);assert.ok(C.planetShieldStop(flat, [2e5, 0, 0], [2e5, -8000, 0]));
+ // two places over it with the planet's swell between them; both under it, never
+ const dip = C.planetShieldStop(W, [-1e6, -50000, 0], [1e6, -50000, 0]);assert.ok(dip && dip[0] < 0);assert.ok(Math.abs(far(dip)) < 1e-3);assert.equal(C.planetShieldStop(W, [-3e5, -20000, 0], [3e5, -20000, 0]), null);
+ // up from the ground
+ const up = C.planetShieldStop(W, [3e5, -3e5, 0], [3.2e5, 0, 0]);assert.ok(Math.abs(far(up)) < 1e-3);
+ // a body is set back along the way up there, and keeps its speed along the shield
+ const q = {pos: [3e5, C.planetShieldGap(W, [3e5, -6000, 0]) * -1 - 6100, 0], velocity: [100, -50, 7]};assert.equal(C.planetShieldHold(W, q, 200, 0), true);assert.ok(Math.abs(far(q.pos) - 200) < 1e-3);assert.ok(Math.abs(C.dot(q.velocity, C.planetShieldUp(W, q.pos))) < 1e-9);assert.equal(q.velocity[2], 7);
+ // a mouth is over the battle, not on the far side of the planet
+ const M = {...W, gates: [{x: 0, z: 0, yaw: 0, rim: Array(48).fill(115), open: 1}]};assert.equal(C.planetShieldStop(M, [0, 0, 0], [0, -9000, 0]), null);assert.ok(C.planetShieldStop(M, [0, -2 * R0 - 9000, 0], [0, -2 * R0 + 9000, 0]));
 });

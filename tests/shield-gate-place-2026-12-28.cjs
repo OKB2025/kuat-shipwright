@@ -20,7 +20,7 @@ const row=k=>({key:k,name:k,faction:D[k].faction,p:C.emptyDesignProfile(C.refere
 const dock=()=>R.campaignWorld(R.campaignNew(1),'dock',r=>{const k=r.key||r.design||r.src;return {key:k,name:D[k].name,p:D[k].p,info:D[k].info};});
 // the middle of the mouth in the station's design, set where the station stands
 const mouth=u=>{const [x,y,z]=u.p.skyGate.gate.at,c=Math.cos(u.yaw),s=Math.sin(u.yaw);return [u.pos[0]+x*c-z*s,u.pos[1]+y,u.pos[2]+x*s+z*c];};
-const inPlace=(w,u,m)=>{const W=R.skyShieldWall(w,u.sys),g=W.gates[w.skyShields[u.sys].gates.findIndex(g=>g.unit===u.id)];near([g.x,W.y,g.z],mouth(u),1e-6,m);assert.equal(g.yaw,u.yaw,m);};
+const inPlace=(w,u,m)=>{const W=R.skyShieldWall(w,u.sys),g=W.gates[w.skyShields[u.sys].gates.findIndex(g=>g.unit===u.id)];near([g.x,R.skyShieldY(w.skyShields[u.sys],g.x,g.z)/* 2026-12-28: the shield is a ball about the planet's centre (docs/one-space-2026-12-28.md); it was level at W.y */,g.z],mouth(u),1e-6,m);assert.equal(g.yaw,u.yaw,m);};
 const golan=(at=D.golan_m3185.p.skyGate.gate.at,key='golan')=>{const d=row('golan_m3185');return {...d,key,name:key,p:{...d.p,skyGate:{...plain(d.p.skyGate),gate:{...plain(d.p.skyGate.gate),at}}}};};
 const ship=(design,name)=>({design,name,air:[],ground:[],troops:0,landers:[]}),fleet=(l,n)=>({ctgs:l.length?[{name:n,tgs:[{name:n,ships:l}]}]:[]});
 const world=(own,ds)=>{const w=R.createWorld({region:'kuat',seed:7,designs:ds,siege:null,sides:[{faction:'republic',ai:false},{faction:'cis',ai:false}],fleets:[fleet(own,'甲'),fleet([ship('munificent','敵')],'乙')]});for(const u of w.units.values())delete u.warp;const foe=[...w.units.values()].find(u=>u.side===1);foe.sys=w.groups.get(foe.group).sys=([...w.units.values()].find(u=>u.side===0).sys+1)%w.sector.systems.length;return w;};
@@ -40,8 +40,8 @@ test('put elsewhere or turned, the station has its gate with it; what was put at
 });
 test('other stations: a mouth off the middle, two stations with their mouths at different heights, a dish',()=>{
  const w=world([ship('a','甲門'),ship('b','乙門')],[golan([310,-94,-120],'a'),golan([-40,55,200],'b'),row('munificent')]);
- for(const n of ['甲門','乙門']){const u=named(w,n);u.yaw=n==='甲門'?1.1:-2;inPlace(w,u,n);}for(let i=0;i<5;i++)R.step(w,1);for(const n of ['甲門','乙門'])inPlace(w,named(w,n),n+' later');
- assert.ok(Math.abs(named(w,'甲門').pos[1]-named(w,'乙門').pos[1]-149)<1e-6,'each stands as high as its own mouth asks');
+ for(const n of ['甲門','乙門']){const u=named(w,n);u.yaw=n==='甲門'?1.1:-2;R.step(w,.25);/* 2026-12-28: turned, its mouth is over another place of the ball */inPlace(w,u,n);}for(let i=0;i<5;i++)R.step(w,1);for(const n of ['甲門','乙門'])inPlace(w,named(w,n),n+' later');
+ {const [a,b]=['甲門','乙門'].map(n=>named(w,n)),low=u=>{const m=mouth(u);return R.skyShieldY(w.skyShields[u.sys])-R.skyShieldY(w.skyShields[u.sys],m[0],m[2]);};assert.ok(low(b)>100&&low(b)<300,'40 km off the ball lies lower');assert.ok(Math.abs(a.pos[1]+low(a)-b.pos[1]-low(b)-149)<1e-6,'each stands as high as its own mouth asks');}
  const q=golan([250,-180,60],'c');Object.assign(q.p.skyGate.gate,{dish:9,dir:[0,-1,0]});delete q.p.skyGate.gate.edges;const v=world([ship('c','皿')],[q,row('munificent')]),u=named(v,'皿');u.yaw=.6;R.step(v,1);inPlace(v,u,'a dish');
 });
 test('a gate from the ground stays where it was put, over the same shield, beside a station\'s',()=>{
