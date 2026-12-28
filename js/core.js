@@ -29834,7 +29834,7 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
    if (physFrame) { dest = sub(dest, stp); dest[1] = clamp(dest[1], -15000, 15000); }
    if (o.ready && !(len(tf.vel) > 0)) dest = [...u.pos];/* 2026-12-23 while the group looks round or raises its shields every ship stands where it has come to rest: stations are taken when the group sets out */
    if (!brk && !away.has(u.id)) errs.push(len(sub(dest, u.pos)));tf.dest[u.id] = dest;
-   plan.set(u.id, {dest, ff, fw: go ? hdgVec(o.head) : hdgVec(fh + (tf.sh[u.id] || 0)), depart: !!go, round: !!round, target: t, sd, guide: u === m[0], lead: tf.lead, cap: vw[ui], attack: !!t, broken: brk, near: Math.max(400, Math.min(2000, tf.gap * TF.nearK))});
+   plan.set(u.id, {dest, ff, fw: go ? hdgVec(o.head) : hdgVec(fh + (tf.sh[u.id] || 0)), depart: !!go, round: !!round || o.ready === 'shield', target: t, sd, guide: u === m[0], lead: tf.lead, cap: vw[ui], attack: !!t, broken: brk, near: Math.max(400, Math.min(2000, tf.gap * TF.nearK))});
   });
   errs.sort((a, b) => a - b);tf.err = errs.length ? errs.reduce((n, x) => n + x, 0) / errs.length : 0;tf.errMed = errs.length ? errs[errs.length >> 1] : 0;
   if (tf.reform && tf.errMed < TF.reformDone * tf.gap) tf.reform = false;
@@ -30390,7 +30390,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
     const t = pl.target, dd = len(sub(dest, u.pos)), fs = hyp(pl.ff[0], pl.ff[2]);
     // v24 With its task force under way a ship steers for its moving station: the station's own velocity plus a
     // correction that closes the gap over about TF.tau seconds (no faster than it could stop), within its own top speed.
-    if (fs > 15 && !pl.broken) { const c = Math.min(dd / (C.cruising(u) ? TF.tauStowed : TF.tau), Math.sqrt(2 * acc0 * dd), pl.round ? fs * DEPART.close : Infinity/* 2026-12-28 on the group's round nobody stops to fall back on its station */), v = add(pl.lead && C.cruising(u) ? add(pl.ff, pl.lead) : pl.ff, scale(norm(sub(dest, u.pos)), c)), l = len(v); steer = l > speedCap ? scale(v, speedCap / l) : v; head = hyp(steer[0], steer[2]) > 5 ? Math.atan2(steer[2], steer[0]) : Math.atan2(pl.fw[2], pl.fw[0]); }
+    if (fs > 15 && !pl.broken) { const c = Math.min(dd / (C.cruising(u) ? TF.tauStowed : TF.tau), Math.sqrt(2 * acc0 * dd), pl.round ? fs * DEPART.close : Infinity/* 2026-12-28 on the group's round nobody stops to fall back on its station */), v = add(pl.lead && C.cruising(u) && !pl.round/* 2026-12-28 on its round, or while the shields rise, the frame comes down to a slow pace: half of its last great step taken off as well was a stand for a moment */ ? add(pl.ff, pl.lead) : pl.ff, scale(norm(sub(dest, u.pos)), c)), l = len(v); steer = l > speedCap ? scale(v, speedCap / l) : v; head = hyp(steer[0], steer[2]) > 5 ? Math.atan2(steer[2], steer[0]) : Math.atan2(pl.fw[2], pl.fw[0]); }
     else if (dd > near) head = null;
     else if (t) { const d = len(sub(t.pos, u.pos)); head = pl.guide ? C.fleetHeading(u, t, d, pl.sd) : (C.fleetBroadside(u.p, pl.sd) && d < pl.sd * 1.6 ? Math.atan2(t.pos[2] - u.pos[2], t.pos[0] - u.pos[0]) - C.fleetBroadside(u.p, pl.sd) * Math.PI / 2 : Math.atan2(t.pos[2] - u.pos[2], t.pos[0] - u.pos[0])); }
     else head = Math.atan2(pl.fw[2], pl.fw[0]);
