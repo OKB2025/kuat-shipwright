@@ -21,7 +21,7 @@ test('east, south and up are square to each other, and a speed comes back as it 
 
 test('it is the same land as the picture from orbit has (Gfx.landSite, landDir)', () => {
  for (const key of ['naboo', 'hoth', 'tatooine']) { const v = run('Galaxy').BY[key].v, pl = World.planetOf({name: key, planet: {gal: key, kind: v.k, look: v.look || null, radius: v.r}}), W = World.of(pl), q = World.pick(W, R.rng(3)), site = X.landSite(W, q.n, pl.radius, G.terrainShares(W.kind, q.biome, q.lie));
-  const A = site.S.at, F = S.field({center: [0, 0, 0], radius: pl.radius}, q.n, {o: [1500 - (site.uv[0] - A.u), 1000 - (site.uv[1] - A.v)]});
+  const A = site.S.at, F = S.field({center: [0, 0, 0], radius: pl.radius}, A, {o: [1500 - (site.uv[0] - A.u), 1000 - (site.uv[1] - A.v)]});
   for (const [x, y] of [[0, 0], [1500, 1000], [3000, 2000], [5800, 300]]) assert.ok(gap(S.dirAt(F, x, y), X.landDir(site.S, site.uv[0] + x - 1500, site.uv[1] + y - 1000)) * pl.radius < 1e-3, key); }
 });
 

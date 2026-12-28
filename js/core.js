@@ -27155,8 +27155,8 @@ function axes(n){const a=unit(cross(Math.abs(n[1])<.9?[0,1,0]:[1,0,0],n));return
 // The planet turned so that its place n lies straight under the battle, the map's south there towards the battle's +z: rows of a matrix (toSpace: T·n). null for a planet that is not turned.
 function face(n){if(!n)return null;n=unit(n);const {a,b}=axes(n),q=[[0,0,0],[0,0,0],[0,0,0]];for(let j=0;j<3;j++){q[0][j]=a[j];q[1][j]=n[j];q[2][j]=b[j];}return q;}
 const toSpace=(T,n)=>T?[dot(T[0],n),dot(T[1],n),dot(T[2],n)]:n.slice(),toPlanet=(T,d)=>T?[0,1,2].map(j=>T[0][j]*d[0]+T[1][j]*d[1]+T[2][j]*d[2]):d.slice();
-// The field of a battle at the place n (a direction of the planet) of the ball P. o: which point of its map lies at n (by itself the middle of the first 3 × 2 km); T: how the planet is turned.
-function field(P,n,{o=[1500,1000],T=null}={}){n=unit(n);const q=axes(n);return {R:P.radius,center:P.center.slice(),n:toSpace(T,n),a:toSpace(T,q.a),b:toSpace(T,q.b),o:[o[0],o[1]]};}
+// The field of a battle on the ball P: at a place n (a direction of the planet), or on a sheet of the land ({n, a, b}: its middle and its ways, Gfx.landSite S.at). o: which point of its map lies at n (by itself the middle of the first 3 × 2 km); T: how the planet is turned.
+function field(P,n,{o=[1500,1000],T=null}={}){const q=n.a?n:axes(n=unit(n));if(n.a)n=unit(n.n);return {R:P.radius,center:P.center.slice(),n:toSpace(T,n),a:toSpace(T,q.a),b:toSpace(T,q.b),o:[o[0],o[1]]};}
 // From the map to the space: the way goes along the great circle that begins at n (Gfx.landDir).
 function dirAt(F,x,y){const u=x-F.o[0],v=y-F.o[1],l=hyp(u,v);if(l<1e-9)return F.n.slice();const c=Math.cos(l/F.R),k=Math.sin(l/F.R)/l;return [0,1,2].map(i=>F.n[i]*c+(F.a[i]*u+F.b[i]*v)*k);}
 function at(F,x,y,h=0){const d=dirAt(F,x,y),r=F.R+h;return [F.center[0]+d[0]*r,F.center[1]+d[1]*r,F.center[2]+d[2]*r];}
@@ -36433,7 +36433,7 @@ function groundOf(w, sys, seed, n = null) {
 // 2026-12-28 (docs/one-space-2026-12-28.md) Where in the space of the fleets the map of a battle on the ground lies: a field of Globe. ground: what groundOf gave, or a battle (its planet.at); a battle on no place of the planet's map lies straight under the fleets. w.over[sys]: the place (a direction of the planet)
 // that is turned under the middle of the system's battle; without it the planet stands as it always did. A landing keeps its own (L.place), so every shot, craft and look goes by the same one.
 function placeOf(w, sys, at, land = null) {
- const P = R.sysPlanet(w, sys), T = Globe.face(w.over?.[sys] || null), S = land?.site?.S?.at, uv = land?.site?.uv;return Globe.field(P, at?.n || Globe.toPlanet(T, [0, 1, 0]), {T, o: at?.n && S && uv ? [1500 - (uv[0] - S.u), 1000 - (uv[1] - S.v)]/* the field was looked for near the place, not on it */ : [1500, 1000]});
+ const P = R.sysPlanet(w, sys), T = Globe.face(w.over?.[sys] || null), S = land?.site?.S?.at, uv = land?.site?.uv;return S && uv ? Globe.field(P, S, {T, o: [1500 - (uv[0] - S.u), 1000 - (uv[1] - S.v)]})/* the map lies as the sheet of the land does that it was looked for on */ : Globe.field(P, at?.n || Globe.toPlanet(T, [0, 1, 0]), {T});
 }
 // opt: place — the place chosen to come down at (groundOf: n); live — the page shows or commands it: it is not fought out at once when the fleet battle ends (landingTick goes on with it, landingEnd ends it); assist — the attacker's units are the
 // player's to order, the AI leads the rest; land, kind — the land to fight on (else what the page's R.groundHooks.land gives for this system). On the real land the landing craft fly.
