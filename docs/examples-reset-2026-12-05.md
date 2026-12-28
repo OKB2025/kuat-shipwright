@@ -213,6 +213,10 @@ Fractalsponge の完成画像から作った 20 種。`at_at` は、このとき
 
 ユーザー「作例に加える」。`arquitens_546`・`gladiator`・`kontos`・`nebula`・`proclamator`・`provocator`・`republic_sd`・`secutor`・`ton_falk`。詳しくは [nine-ships-2026-12-27.md](nine-ships-2026-12-27.md)。
 
+## シャリオットの兵員輸送型（2026-12-28）
+
+ユーザー「砲塔無しのシャリオットのAPCタイプを作って」。`chariot_lavr_apc` は、`chariot_lavr_turret` から砲塔を外して、ユーザーの指示でこちらが設計した。詳しくは [chariot-apc-2026-12-28.md](chariot-apc-2026-12-28.md)。
+
 ## テストへの影響
 
 作例のキー（`cr90`・`imperial` など）や `YardFleetData` を使うテストは、作例が来るまで失敗する。失敗は作例が 0 隻であることによるもので、テストは飛ばさず、そのまま記録する（記録は PR #139 の説明と `/tmp/ks-verify/20261205-empty-examples/` の全テストの結果）。
