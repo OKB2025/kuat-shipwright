@@ -639,7 +639,7 @@ html body.designer-ui.ds-on.ds-quick .hudbottom{bottom:64px}
 .ds-gizmo{position:absolute;inset:0;z-index:7;width:100%;height:100%;overflow:visible;pointer-events:none}.ds-gizmo[hidden]{display:none}
 .ds-gizmo g{pointer-events:auto;cursor:grab;touch-action:none}.ds-gizmo path{fill:none;stroke:currentColor;stroke-width:4.5;stroke-linecap:round}.ds-gizmo .tip{fill:currentColor;stroke-width:2;stroke-linejoin:round}.ds-gizmo circle{fill:transparent}.ds-gizmo .on{color:#ffd08a}
 .ds-a-x{color:#f4725c}.ds-a-y{color:#6fdc8c}.ds-a-z{color:#5cbcf0}
-html body.shot-mode :is(.ds-shelf,.ds-nav,.ds-facts,.ds-rail,.ds-hint,.ds-pop,.ds-gizmo,.ds-menu),html body.title-open :is(.ds-shelf,.ds-nav,.ds-pop){display:none!important}
+html body.shot-mode :is(.ds-shelf,.ds-nav,.ds-facts,.ds-rail,.ds-hint,.ds-pop,.ds-gizmo,.ds-menu),html body.title-open :is(.ds-shelf,.ds-nav,.ds-facts,.ds-rail,.ds-hint,.ds-pop,.ds-menu){display:none!important}/* 2026-12-28 the design screen's rail and figures showed through the title's menu */
 html body.shot-mode.designer-ui.ds-on .viewport{inset:0}
 /* Wider than high: the shelf stands at the left. */
 @container ks (min-width:560px) and (orientation:landscape){
