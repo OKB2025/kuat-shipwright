@@ -29704,7 +29704,7 @@ function missionStep(w, sys, us, g, members, worth) {
   let l = foes;if (m.to?.unit != null) { const t = w.units.get(m.to.unit);if (!t || t.dead || t.sys !== sys || seenDown(w, S, t)) return end('目標が戦えなくなった');l = foes.filter(f => f.u.id === t.id); } else if (m.to?.group != null) { l = foes.filter(f => f.u.group === m.to.group);if (l.length) m.seen = true;else if (m.seen && !rememberedAttack(w, S, sys, g.auto)) return end('目標の群が見えなくなった'); }
   const t = l.length ? pick(l.map(f => f.u)) : null;if (t) { attack(t);m.last = t.id; } else if (!g.auto || g.auto.type === 'attack' && m.to && !l.length && !rememberedAttack(w, S, sys, g.auto)) g.auto = searchOrder(w, S, members[0]);
   if (B?.air?.[S]?.look && ['draft', 'ai'].includes(m.from) && !foes.length) { g.auto = {type: 'hold'};g.inbound = null;return say('go', '敵を探している', '艦は進まず、索敵を待つ'); }
-  if (B?.air?.[S]?.on && m.kind === 'fire' && ['draft', 'ai'].includes(m.from) && near > RULES.range) { g.auto = standOff(foes, c, MISSION.standM);return say('on', '射程の外を保つ', '攻撃隊が飛んでいる'); }
+  if (B?.air?.[S]?.on && ['draft', 'ai'].includes(m.from) && near > RULES.range) { g.auto = standOff(foes, c, MISSION.standM);return say('on', '射程の外を保つ', '攻撃隊が飛んでいる'); }
   const d = t ? len(sub(seenAt(w, S, t) || t.pos, c)) : 0;return say(members.some(u => u.firingAt) ? 'on' : 'go', t ? members.some(u => u.firingAt) ? m.kind === 'rush' ? '乱戦' : '射撃中' : '接近中' : '敵を探している', t ? `敵まで ${kmOf(d)} km` : '');
  }
  if (m.kind === 'keep') {
@@ -29751,9 +29751,9 @@ const FLEET_DOCTRINES = Object.freeze({
  cis: Object.freeze({name: '数の波で押す', reach: 'best', lead: 'guns', loss: 'hard', reserve: 40, chase: 'some', scout: 'normal', first: Object.freeze(['waves', 'split_fire', 'flank', 'decoy']), never: Object.freeze([])}),
  rebel: Object.freeze({name: '当てて離れる', reach: 'far', lead: 'air', loss: 'shy', reserve: 20, chase: 'no', scout: 'thick', first: Object.freeze(['torpedo_first', 'all_sides', 'defeat_detail', 'rear_guard']), never: Object.freeze([])}),
  any: Object.freeze({name: '標準', reach: 'best', lead: 'both', loss: 'normal', reserve: 30, chase: 'some', scout: 'normal', first: Object.freeze([]), never: Object.freeze([])})});
-// All ★: airN, bothN: craft a side must have for its strikes to go in before its guns (with craft first, with both), airS: s at the most, lookS: s they listen for him first, airFar: m the enemy must be off at first; redraft: s between two dealings-out; shown: cards at once, passS, playS: s for which a card passed, or played, stays away; think: s the enemy's headquarters takes over a card, gapS: and lets go by between two; cardS: s a card's move lasts at the most; far: m from the centre at which a fleet that fights from afar comes out of hyperspace;
+// All ★: airN, bothN: craft a side must have for its strikes to go in before its guns (with craft first, with both), airS: s at the most, lookS: s they listen for him first, airFar: m the enemy must be off at first; redraft: s between two dealings-out; shown: cards at once, passS, playS: s for which a card passed, or played, stays away; think: s the enemy's headquarters takes over a card, gapS: and lets go by between two; cardS: s a card's move lasts at the most; far: m from the centre at which a fleet with craft enough comes out of hyperspace, by what its doctrine puts first;
 // soonS: s within which an arrival can still be sent round, flankM: how far to the side; sepM: m between groups that cannot help each other; clusterM: ships nearer than that are one group to the eye.
-const STAFF = {airN: 24, bothN: 72, airS: 420, lookS: 40, airFar: 48000, redraft: 10, shown: 3, passS: 180, playS: 240, think: 6, gapS: 20, cardS: 150, far: 320000, soonS: 300, flankM: 34000, sepM: 70000, clusterM: 25000};
+const STAFF = {airN: 24, bothN: 72, airS: 420, lookS: 40, airFar: 80000, redraft: 10, shown: 3, passS: 180, playS: 240, think: 6, gapS: 20, cardS: 150, far: Object.freeze({air: 320000, both: 200000}), soonS: 300, flankM: 34000, sepM: 70000, clusterM: 25000};
 const LOSS_LIMIT = Object.freeze({shy: 'light', normal: 'half', hard: 'last'}), REACH_OF = Object.freeze({far: 'edge', best: 'best', close: 'best'});
 // A fleet's doctrine: the pieces the player chose, the rest from his faction's.
 function cleanFleetDoctrine(d, faction = null) {
@@ -29812,7 +29812,7 @@ function draftMissions(F) {
  for (const r of air) if (doc.lead !== 'guns' && guns.length > (guns.some(x => x.g.role === 'recon') ? 1 : 0)) put(r, {kind: 'keep', stand: MISSION.standM});
  const guard = st.to?.group != null && w.groups.get(st.to.group)?.side === side ? st.to.group : null, friend = guard || air.find(r => out.has(r.g.id))?.g.id;l = l.filter(r => !out.has(r.g.id));
  if (friend != null) { const r = l.filter(r => r.g.id !== friend && (r.g.role === 'escort' || l.length > 2 && r.light)).sort((a, b) => a.s - b.s)[0];if (r) { put(r, {kind: 'ward', to: {group: friend}});l = l.filter(x => x !== r); } }
- if (st.kind === 'attack') { const foe = to.unit != null ? {unit: to.unit} : to.group != null && guard == null ? {group: to.group} : null;l.forEach((r, i) => put(r, doc.reach === 'close' && i === 0 && r.s > 0 ? {kind: 'rush', to: foe} : {kind: 'fire', to: foe}));return out; }
+ if (st.kind === 'attack') { const foe = to.unit != null ? {unit: to.unit} : to.group != null && guard == null ? {group: to.group} : null;const lead = doc.reach === 'close' && l.length ? l[0] : null, fix = lead && l.slice(1).sort((a, b) => a.near - b.near)[0];/* the one that presses in goes once another has him under fire */l.forEach(r => put(r, r === lead ? {kind: 'rush', to: foe, ...(fix ? {start: {on: 'fires', gid: fix.g.id, most: 45}, stand: 45000} : {})} : {kind: 'fire', to: foe}));return out; }
  // A place to hold: the point chosen, else (control) the middle of the system, (defend) where its ships stood when it was ordered.
  const P = to.point || (guard != null ? midOf(fightersOf(w, w.groups.get(guard)).map(u => u.pos)) : null) || (st.kind === 'control' ? [0, 0, 0] : (F.B.stood ||= {})[side + ':' + (st.t0 ?? 0)] ||= midOf(F.rows.map(r => r.c))), e = F.cl[0]?.c, d = e ? norm([e[0] - P[0], 0, e[2] - P[2]]) : null, ring = st.kind === 'control' ? 70000 : doc.chase === 'no' ? 45000 : doc.chase === 'far' ? 90000 : 60000;
  l.forEach((r, i) => { const z = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 14000, at = i && d ? add(P, [-d[2] * z + d[0] * 8000, 0, d[0] * z + d[2] * 8000]) : [...P];put(r, {kind: 'keep', to: {point: at}, ring}); });return out;
@@ -29830,8 +29830,11 @@ function staffTick(w, sys, us) {
   cardTick(F);
  }
 }
-// A fleet that fights from afar comes out of hyperspace far from a system where its side knows of an enemy.
-function staffArrivals(w) { for (const g of w.groups.values()) { const sd = w.sides[g.side], tr = g.transit;if (!sd?.staff || !tr || g.arrive || g.farT === tr.t0) continue;g.farT = tr.t0;const D = fleetDoctrineOf(w, g.side);if ((D.reach === 'far' || D.lead === 'air') && D.reach !== 'close' && !w.battles.has(tr.to) && [...(sd.contacts?.values() || [])].some(c => c.sys === tr.to && !c.transit)) setArrival(w, g.id, {stop: STAFF.far, dest: tr.to}); } }
+// A fleet whose doctrine sends its craft in first comes out of hyperspace far from a system where its side knows of an enemy, so that there is a way for them to fly before the guns speak. A stop the player has chosen stands.
+function staffArrivals(w) {
+ for (const g of w.groups.values()) { const sd = w.sides[g.side], tr = g.transit;if (!sd?.staff || !tr || g.arrive || g.farT === tr.t0 || w.siege) continue;g.farT = tr.t0;const D = fleetDoctrineOf(w, g.side), stop = D.reach === 'far' ? STAFF.far.air : STAFF.far[D.lead];if (!stop || w.battles.has(tr.to) && [...w.groups.values()].some(h => h.side === g.side && h.sys === tr.to && !h.transit)) continue;
+  const n = [...w.groups.values()].filter(h => h.side === g.side && h.transit?.to === tr.to).reduce((k, h) => k + fightersOf(w, h).reduce((a, u) => a + craftOf(w, u), 0), 0);if (n >= STAFF.airN && [...(sd.contacts?.values() || [])].some(c => c.sys === tr.to && !c.transit)) setArrival(w, g.id, {stop, dest: tr.to}); }
+}
 // ---------- the action cards ----------
 // Each names a move of real fleets and armies (docs/fleet-missions-2026-12-28.md has the sources), when it offers itself by the facts above, and the missions it gives. look(F) answers null, or {gids, why, gain, risk, act, lines}: the groups that move, words with the figures the side sees, what the move does (only missions of groups, the place an arrival comes out at, or what the craft go for), and the lines drawn before it is played.
 // arena: where it can be played; kinds: the stances it belongs to (elsewhere it counts for half). The figures in the conditions are ★.
