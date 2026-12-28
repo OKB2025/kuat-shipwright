@@ -54,3 +54,6 @@ test('two walkers hang from two clamps, each from its own',()=>{
  const q=landing('chi_dropship',{veh:2}),{l}=q,on=q.at(l.t1-1e-6),z=on.L.load.map(h=>h.at[2]);assert.equal(on.load.length,2);assert.ok(Math.abs(z[0]-z[1])>q.u.prof.dims[1],'side by side');for(const e of on.load)assert.ok(e.h-q.u.prof.dims[2]/2>.4);
  assert.equal(Object.values(on.d.foils).every(v=>v===0),true);for(let t=l.t1-12;t<l.t1;t+=.25){const p=q.at(t);assert.ok(lowest(q,p.h,Object.values(p.d.foils)[0])>-.02);}run('gsClose()');
 });
+test('legs and claws that come out as it lands are what it stands on',()=>{
+ for(const [k,d] of [['sheathipede_shuttle',1],['droch_boarder',.3]]){const q=landing(k),on=q.at(q.l.t1);near(on.h,q.low+d,.05,k);assert.ok(Object.values(on.d.foils).every(v=>v===0));run('gsClose()');}
+});
