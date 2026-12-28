@@ -14903,6 +14903,23 @@ Object.assign(root.KS_EN.terms,{
  "進路を置けるのは艦だけです": "Only ships can be given a course",
  "過熱：砲が止まっています": "Overheated: the guns have stopped",
  "開": "Open",
- "閉": "Closed"
+ "閉": "Closed",
+ "縮小・操艦中は拡大（L2）": "Zoom out · at the helm: larger picture (L2)",
+ "拡大・操艦中は射撃（R2）": "Zoom in · at the helm: fire (R2)",
+ "次の目標（操艦中）": "Next target (at the helm)",
+ "次の武装/射撃2かミサイル（操艦中）": "Next weapon / Fire 2 or missile (at the helm)",
+ "拡大/射撃（操艦中）": "Larger picture / Fire (at the helm)",
+ "上下でスロットルの段、左で水平、右でロールかSフォイル（地上は上でアクセルの固定）": "Up and down: the throttle's stops; left: level; right: roll or S-foils (on the ground, up holds the accelerator)",
+ "一時停止（操艦中）": "Pause (at the helm)",
+ "近い目標/アクション": "Nearest target / action",
+ "操縦桿": "Stick",
+ "シールド収納中": "Shields stowed",
+ "減速中": "Slowing",
+ "装填中": "Loading",
+ "左右に倒すと、機体を傾けて曲がる。上へ押すと機首下げ、下へ引くと機首上げ。離すと水平に戻る。": "Push to a side to bank and turn. Push up to lower the nose; pull down to raise it. Release to level out.",
+ "左右で舵、上へ押すと艦首下げ、下へ引くと艦首上げ。離すと回転が止まる。": "Left and right are the rudder. Push up to lower the bow; pull down to raise it. Release to stop turning.",
+ "左右に動かすと曲がり、離すと直進に戻る。上へずらすとアクセル、下へずらすとブレーキ。": "Move it to a side to turn; release to run straight. Slide up onto the accelerator, down onto the brake.",
+ "アクセル（上まですべらせると固定）": "Accelerator (slide up over it to hold)",
+ "アクセル（W）。上まで押すと固定": "Accelerator (W). Slide up over it to hold"
  });
 })(typeof window!=='undefined'?window:globalThis);
