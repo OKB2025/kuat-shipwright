@@ -8190,9 +8190,9 @@ function aviationSize(v){return num(Number.isFinite(v)?v:0,2);}
 // v21.2 The designer shows only room: what the ship's hangars and troop space can take. What it carries — craft,
 // small ships, troops and vehicles — is chosen in the fleet's 編成 screen (お任せ gives the class's canon complement).
 // 2026-12-20 #163 C the built-in fighters are gone: room is told in a reference craft's box (C.DECK_REF_CRAFT_DIMS, the size the TIE/LN row had) and the LAAT/i.
-const ROOM_REF_CRAFT=[[null,'小型機（7.24×6.4×8.82 m）'],['laat','LAAT/i']];
+const ROOM_REF_CRAFT=[[null,'小型機（7.24×6.4×8.82 m）'],['laat_i_gunship','LAAT/i']];
 function aviationRoomHTML(a){
- const bays=ship.parts.filter(p=>p.k==='hangar'),flight=bays.filter(p=>['flight','dock'].includes(p.airRole)).length,eq=ROOM_REF_CRAFT.filter(([k])=>!k||C.CRAFT_TYPES[k]).map(([k,n])=>`${n} 約 ${num(Math.floor(a.capacity/Math.max(.05,C.stowSize(k?C.craftDims(k):C.DECK_REF_CRAFT_DIMS))))} 機`).join('・');
+ const bays=ship.parts.filter(p=>p.k==='hangar'),flight=bays.filter(p=>['flight','dock'].includes(p.airRole)).length,craftBox=k=>k?YardFleetData?.blueprints?.[k]?.craft?.dims:C.DECK_REF_CRAFT_DIMS,eq=ROOM_REF_CRAFT.filter(([k])=>craftBox(k)).map(([k,n])=>`${n} 約 ${num(Math.floor(a.capacity/Math.max(.05,C.stowSize(craftBox(k)))))} 機`).join('・');
  return `<div class="aviation-budget"><span>格納容量（航空機・搭載艦・車両で共用）</span><strong>${aviationSize(a.capacity)} <small>サイズ</small></strong><p>格納・兼用区画 ${num(bays.length-flight)} · 発着・ドック区画 ${num(flight)}</p><p>航空管制 <b>${num(S?.airCtl||1)} 中隊</b>（同時に飛ばせる中隊の数。艦橋・指揮所・センサーと通信アレイで決まり、指揮所と艦橋の容積に応じて増えます）</p>${a.capacity>0?`<p class="note">目安：${eq}（機種ごとの格納サイズで割った数。実際の搭載は区画の内寸と出入口で決まります）</p>`:''}</div>`;
 }
 // v20 Sizes and shapes: a craft is its type's official box; it fits a bay with STOW_GAP clear on every side.
@@ -15558,7 +15558,7 @@ function sndSalvo(s, len) {
 const SND_PASS = new Map();
 function sndPassName(q) {
  if (q.kind === 'missile' || q.kind === 'ord') return 'pass_ord';
- const c = q.craft ? R.CRAFT[q.craft] : null, role = c?.role, heavy = q.craft && /sentinel|barge|c9979|laatc/.test(q.craft);
+ const c = q.craft ? R.CRAFT[q.craft] : null, role = c?.role, heavy = q.craft && /sentinel|barge|c9979|laat_c/.test(c?.example || q.craft)/* 2026-12-28 by the design's name: the landing craft are designs now */;
  if (role === 'shuttle' || role === 'lander' || role === 'gunship' || role === 'transport') return sndPick(heavy ? 'shuttle_heavy' : 'shuttle_light', 'flyby');
  return sndPick(q.craft ? craftFly(q.craft).pass || 'flyby_fighter' : 'flyby_fighter', 'flyby_fighter', 'flyby');
 }
@@ -16727,7 +16727,7 @@ function voyCraftOptions(opt,first){
  return foldOptions(foldRows(bundled,{first}))+`<optgroup label="標準機種">${all.filter(([,c])=>!c.design).map(opt).join('')}</optgroup>`;
 }
 function voySquadTypeOptions(q){
- return voyCraftOptions(([k,c])=>`<option value="${k}" ${k===q.craft?'selected':''}>${esc(c.name)}（${R.ROLE_NAME[c.role]}）</option>`,voy.setup?voyEdFac(voy.setup):null)+voyEmbarkedDesignOptions(q);
+ return voyCraftOptions(([k,c])=>`<option value="${k}" ${k===R.craftKeyNow(q.craft)?'selected':''}>${esc(c.name)}（${R.ROLE_NAME[c.role]}）</option>`,voy.setup?voyEdFac(voy.setup):null)+voyEmbarkedDesignOptions(q);
 }
 function voyNextSquadNumbers(air){
  const last=air[air.length-1],groupNo=last?.groupNo||1,wingNo=last?.wingNo||1;

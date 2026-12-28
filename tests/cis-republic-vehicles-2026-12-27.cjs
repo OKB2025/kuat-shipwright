@@ -8,7 +8,7 @@ const OWN = {atte: 'at_te', atrt: 'at_rt', atap: 'at_ap', av7: 'av_7', spha: 'sp
 
 test('each walker of the table goes by its own design, and no design by a type that is not its own', () => {
  for (const [type, ref] of Object.entries(OWN)) { const p = G.vehicleProfile(type);assert.equal(p.ref, ref);assert.equal(p.hp, Y.blueprints[ref].ground.hp);assert.equal(R.VEHICLES['dv_' + ref].stands, true, ref + ' is chosen by its type'); }
- for (const k of ['droideka', 't2b', 't47', 'itt', 'speeder', 'apc']/* 2026-12-27 the AAT, the MTT, the Hailfire, the TX-130 and the BARC go by designs of their own now (tests/ground-every-vehicle-2026-12-27.cjs) */) assert.equal(G.vehicleProfile(k).ref, null, k);
+ for (const k of ['droideka', 't2b', 't47', 'speeder']/* 2026-12-28 expectation changed (user「砲塔無しのシャリオットのAPCタイプを作って」, docs/table-craft-to-designs-2026-12-28.md): the ITT and the APC are the Chariot (was: with them) *//* 2026-12-27 the AAT, the MTT, the Hailfire, the TX-130 and the BARC go by designs of their own now (tests/ground-every-vehicle-2026-12-27.cjs) */) assert.equal(G.vehicleProfile(k).ref, null, k);
  assert.deepEqual([G.vehicleProfile('atat').ref, G.vehicleProfile('atst').ref], ['at_at', 'at_st']);
  const all = Object.keys(R.VEHICLES).filter(k => !R.VEHICLES[k].ground).map(k => G.vehicleProfile(k)?.ref).filter(Boolean);assert.equal(new Set(all).size, all.length, 'one type to a design');
 });
