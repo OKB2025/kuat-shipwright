@@ -548,3 +548,4 @@ body.title-open.title-ship:not(.title-home) .title{background:linear-gradient(90
 .obq-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-top:6px;border-top:1px solid var(--line)}.obq-act b{flex:1 1 90px;font-size:13px}.obq-act i{font-style:normal;color:var(--accent);font-size:12px}.obq-act .btn{min-height:40px}.obq-new{width:100%;min-height:42px}
 @container ks (max-width:640px){.obq{grid-template-columns:minmax(0,1fr)}.obq-grid{max-height:none;display:flex;overflow-x:auto}.obq-grid .gal-card{flex:0 0 128px}}
 #voySetup:has(.vq-go) .voy-head-go [data-voy=start]{display:none}/* one 出撃 button on that page */
+.obq-ship.wait{opacity:.6;border-style:dashed}

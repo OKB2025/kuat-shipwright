@@ -29,9 +29,9 @@ test('the enemy may be weaker, equal or stronger, and the draft keeps it', () =>
 
 test('a press on a picture adds to the lit group, a press on a ship opens its orders', () => {
   const src = part('const obq = {', 'function voyOrbQuickHTML') + part('function voyOrbQuickPress', '\nfunction voyOrbatHTML'), log = [], tgs = [{id: 'a', ships: [{id: 's1'}]}, {id: 'b', ships: []}];
-  const c = vm.createContext({voy: {setup: {}}, voyEdOb: () => ({}), voyObTgs: () => tgs, voyFindShip: id => { const t = tgs.find(t => t.ships.some(x => x.id === id)); return t && {t, sh: t.ships.find(x => x.id === id)}; }, voyObAddShip: (t, v) => { log.push([t.id, v]); return Promise.resolve(); }, voyRenderSetup: () => log.push('draw'), toast() {}, esc: x => x});
+  const c = vm.createContext({TG_MAX: 8, voy: {setup: {}}, voyEdOb: () => ({}), voyObTgs: () => tgs, voyFindShip: id => { const t = tgs.find(t => t.ships.some(x => x.id === id)); return t && {t, sh: t.ships.find(x => x.id === id)}; }, voyObAddShip: (t, v) => { log.push([t.id, v]); return Promise.resolve(); }, voyRenderSetup: () => log.push('draw'), toast() {}, esc: x => x});
   vm.runInContext(src + ';this.obq=obq;this.go=voyOrbQuickPress', c);
-  c.go('tg:b'); assert.equal(c.obq.tg, 'b'); c.go('add:imperial2'); assert.deepEqual(log.at(-1), ['b', 'imperial2']); c.go('add:save:x:1'); assert.deepEqual(log.at(-1), ['b', 'save:x:1']);
+  c.go('tg:b'); assert.equal(c.obq.tg, 'b'); c.go('add:imperial2'); assert.ok(log.some(x => x[0] === 'b' && x[1] === 'imperial2')); assert.equal(c.obq.wait.length, 1, 'a ship on its way is shown'); c.go('add:save:x:1'); assert.ok(log.some(x => x[1] === 'save:x:1'));
   c.go('ship:s1'); assert.equal(c.obq.ship, 's1'); assert.equal(c.obq.tg, 'a'); c.go('ship:s1'); assert.equal(c.obq.ship, null);
 });
 
