@@ -38,7 +38,7 @@ test('the TIE/D of the examples is dark, arms and all; the Imperial ships keep t
 test('the engine glow of a starfighter is as before',()=>{const s=box('starfighter',12,{engineGlow:'red'});assert.equal(G.fleetGeometry(s,{stats:C.computeStats(s)}).engine,'red');});
 test('every drawing takes the lights from the one rule, and the screens of a vehicle or a starfighter do not offer them',()=>{
  for(const [name,t] of [['app.js',app],['gfx.js',gfx]])assert.doesNotMatch(t.replace(/seg\('yardlights',\[.*?\],ship\.lights\|\|'white'\)/g,'').replace(/ship\.lights=d\.yardlights/g,''),/\bship\.lights\b/,name+' reads the setting only in the choice itself');
- assert.equal((app.match(/lights:C\.hullLights\(ship\)/g)||[]).length,2);assert.match(app,/C\.windowless\(ship\)\?''[^`]*`<p class="field-label">窓明かり/);
+ assert.equal((app.match(/lights:C\.hullLights\(ship\)/g)||[]).length,3/* the ship, the catalogue's picture and, since 2026-12-28, the shelf's pictures */);assert.match(app,/C\.windowless\(ship\)\?''[^`]*`<p class="field-label">窓明かり/);
  const note=app.match(/<p class="note">スキンと形状は変わりません。[^<]*<\/p>/)[0],shown=v=>vm.runInNewContext('`'+note+'`',{C,ship:box(v)}).replace(/<[^>]*>/g,'');
  assert.match(shown('corvette'),/光点/);assert.match(shown('smallcraft'),/光点/);for(const v of ['vehicle','starfighter'])assert.doesNotMatch(shown(v),/光点/);for(const v of ['corvette','vehicle','starfighter'])assert.doesNotMatch(en(shown(v)),/[\u3040-\u30ff\u3400-\u9fff]/);
 });
