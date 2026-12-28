@@ -6,7 +6,7 @@
 const EXAMPLE={tie_ln:'tie_ln_remodel',tie_in:'tie_in_remodel',tie_sa:'tie_sa',xwing:'x_wing_remodel',ywing:'btl_a4',awing:'a_wing_remodel',bwing:'a_sf_01_b_wing',
  vwing:'v_wing_remodel',arc170:'arc_170',btlb:'btl_b',v19:'v_19_torrent_remodel',z95:'clone_z_95_remodel',vulture:'vulture_droid_remodel',tri:'droid_tri_fighter',
  hyena:'hyena_bomber_remodel',uwing:'u_wing'};
-const KEY={tie_ln:'dsnqljl28_qyc3ml',tie_in:'dsn1te66ih_fo6f7s',tie_sa:'dsnxun13z_whwt5w',xwing:'dsn11mg0i7_dk9drc',ywing:'dsnw13m11_ofuu4s',awing:'dsn1w64e9o_1lz38yz',
- bwing:'dsn171yvnv_w8jfwm',vwing:'dsnpfegx3_usq932',arc170:'dsnm8fjx5_11lcu1y',btlb:'dsn1c1hft2_1bfgodb',v19:'dsn9m1plt_4ev1di',z95:'dsnnfio56_ywa9ql',
- vulture:'dsnotuamm_1t7nlox',tri:'dsnouzcfe_pm0651',hyena:'dsn17j6483_uhed2a',uwing:'dsnkxnbdq_re8ygj'};
+const KEY={tie_ln:'dsnewchvi_vnw4zf',tie_in:'dsnicw0k9_qul9mk',tie_sa:'dsnj4tln1_yyl2my',xwing:'dsn168woh5_b3iek4',ywing:'dsn1yimhcv_rrs91o',awing:'dsno5xy9f_i8vakm',
+ bwing:'dsnk205m2_1rq4lwt',vwing:'dsn1huwd3w_o4kalz',arc170:'dsn16rd1vy_r971p3',btlb:'dsn11pdvfg_1myvs55',v19:'dsn1dad8iq_y155mv',z95:'dsnthq9wd_bx6fqk',
+ vulture:'dsn1tcj7zu_shimdj',tri:'dsn1nmuxq3_1a8k2fk',hyena:'dsn8yof08_sjirud',uwing:'dsnpg46bp_1ufbt9e'};
 module.exports={...KEY,EXAMPLE,KEY};
