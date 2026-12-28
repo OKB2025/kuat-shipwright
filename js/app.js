@@ -22450,8 +22450,9 @@ const GS_MEN = Object.freeze({cap: [1200, 600]/* figures at most: else, on a pho
 const gsAmple = () => { const k = gsPhone() ? 1 : 0; return {cap: GS_MEN.cap[k], coarse: GS_MEN.coarse[k], eased: 0}; };
 // The ship's own assault troops land; the army holds worlds. u.man: a kind that the battle itself names (Gfx SOLDIERS).
 const gsArmy = u => u.man && GS_ARMY[u.man] ? u.man : u.droid ? 'droid' : ({empire: gs.b.sides[u.side].role === 'attack' ? 'shock' : 'line', republic: 'ranger'})[gsFac(gs.b.sides[u.side].faction)] || 'partisan';
-// The first leads, one in twelve carries the heavy weapon.
-function gsEnlist(g, f, i) { const a = g.army; f.man = a + (i % 48 === 0 ? 'Lead' : i % 12 === 5 ? a === 'droid' ? 'Heavy' : 'Gun' : ''); f.st = 0; f.shot = -9; f.look = 0; f.goal = 0; f.el = 0; f.row = null; f.jx *= a === 'droid' ? .10 : .35; f.jy *= a === 'droid' ? .10 : .35; }
+// Named B1/B2 companies keep their own chassis. Unspecified droids remain mixed.
+const GS_COMMANDO_MARK = [.08, .82, .90];
+function gsEnlist(g, f, i) { const a = g.army; f.man = a === 'droid' && g.u.men === 'b2' ? 'droidHeavy' : a + (i % 48 === 0 ? 'Lead' : i % 12 === 5 && a !== 'jedi' && g.u.men !== 'b1' ? a === 'droid' ? 'Heavy' : 'Gun' : ''); f.st = 0; f.shot = -9; f.look = 0; f.goal = 0; f.el = 0; f.row = null; f.jx *= a === 'droid' ? .10 : .35; f.jy *= a === 'droid' ? .10 : .35; }
 // Where the i-th of a company has his place beside its middle (m ahead, m to the right): assault troops in wedges of nine, the line in two ranks of five to a section, the republic's men in teams of four well apart, droids in three close ranks, partisans anyhow.
 function gsRank(g, i) {
  const n = Math.max(1, Math.ceil(g.u.n0 / (g.per || 1))), k = Math.min(1.9, Math.sqrt(g.per || 1)), way = GS_ARMY[g.army].rank, block = (size, w, d) => { const s = Math.floor(i / size), all = Math.ceil(n / size), cols = Math.max(1, Math.ceil(Math.sqrt(all * 1.7))), rows = Math.ceil(all / cols), c = s % cols, r = Math.floor(s / cols); return [((rows - 1) / 2 - r) * d * k, (c - (Math.min(cols, all - r * cols) - 1) / 2) * w * k]; };
@@ -22485,7 +22486,7 @@ function gsMusterSight(eye) { const v = view.canvas; return {eye, VP: view.matri
 function gsManPut(f, g, V) {
  const P0 = gsAt(f.x, f.y, f.hy ?? 0), d = tv.len(tv.sub(P0, V.eye)), far = d > 620; gsBear(f, V.dt); const q = tv.sub(P0, trial.P), m = V.VP, w = m[3] * q[0] + m[7] * q[1] + m[11] * q[2] + m[15], e = w + 6; if (f.hy != null && (w < -3 || Math.abs(m[0] * q[0] + m[4] * q[1] + m[8] * q[2] + m[12]) > e * 1.1 || Math.abs(m[1] * q[0] + m[5] * q[1] + m[9] * q[2] + m[13]) > e * 1.1)) return;
  if (f.hy == null || f.far !== far || far && gs.moved || Math.abs(f.x - f.sx) + Math.abs(f.y - f.sy) > .15 || f.from || d < 260 && !f.N) { f.far = far; f.sx = f.x; f.sy = f.y; let h = gsGround(f.x, f.y, far); const r = f.from ? gsRampAt(f.from, f.x, f.y) : null; f.N = null; if (r != null && r > h) h = r; else if (d < 260) { const s = .6; f.N = tv.norm([(gsGround(f.x - s, f.y) - gsGround(f.x + s, f.y)) / (2 * s), 1, (gsGround(f.x, f.y - s) - gsGround(f.x, f.y + s)) / (2 * s)]); } f.hy = h; }
- const P = gsAt(f.x, f.y, f.hy), up = tv.norm(P), l = f.lv = Gfx.soldierLevel(f.man, d, V.focal, f.lv, gs.coarse), fac = gsFac(gs.b.sides[g.u.side].faction); gsPut(f.man + ':' + l, P, [Math.cos(f.h), 0, Math.sin(f.h)], f.N || up, [Gfx.SOLDIERS[f.man].size * (.97 + .06 * f.seed), f.el, 0], GS_MARK[fac] || [.60, .60, .55], f.row, f.was ?? f.row, f.mix, 0, f.fade);
+ const P = gsAt(f.x, f.y, f.hy), up = tv.norm(P), l = f.lv = Gfx.soldierLevel(f.man, d, V.focal, f.lv, gs.coarse), fac = gsFac(gs.b.sides[g.u.side].faction); gsPut(f.man + ':' + l, P, [Math.cos(f.h), 0, Math.sin(f.h)], f.N || up, [Gfx.SOLDIERS[f.man].size * (.97 + .06 * f.seed), f.el, 0], g.u.men === 'commando' ? GS_COMMANDO_MARK : GS_MARK[fac] || [.60, .60, .55], f.row, f.was ?? f.row, f.mix, 0, f.fade);
 }
 // Where pictures take too long, men are drawn coarser first, then fewer (never fewer than the light figures would be); with time to spare it goes back, and a device that is held at 30 pictures a second tries again now and then.
 function gsEase(real) {

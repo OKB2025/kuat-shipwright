@@ -6437,94 +6437,504 @@ function soldierPoses() {
 const MAN_THICK = [[[0, .10, 0], .15], [[0, .22, 0], .155], [[0, .15, 0], .13], [[0, -.05, 0], .075], [[0, -.10, 0], .055], [[0, -.05, 0], .075], [[0, -.10, 0], .055], [[0, 0, 0], .06], [[0, 0, 0], .06], null, [[0, 0, 0], .06], [[0, 0, 0], .06], null, null];
 const manLift = M => { let low = 0; M.forEach((q, i) => { const t = MAN_THICK[i]; if (t) low = Math.min(low, q[3][1] + manV.go(q, t[0])[1] - t[1]); }); return -low; };
 
-// The solids of a kind, for a level: 0 near … 3 far off. Each part belongs to one bone; its sides are flat.
+// The solids of a kind, for a level: 0 near … 3 far off. KS infantry R1.
+// Dimensions below are in mm in MAN's bind frame (+X forward, +Y up, +Z right).
+// No new vertex attributes, textures, instance groups or frame callbacks.
 function soldierKit(d) {
-  const V = []; let bone = 0; const thin = d > 1; const tri = (a, b, c, o, from) => { const n = C.cross(C.sub(b, a), C.sub(c, a)), l = C.len(n); if (!(l > 1e-9)) return; const out = C.dot(n, C.sub(C.mul(C.add(C.add(a, b), c), 1 / 3), from)) >= 0; for (const p of out ? [a, b, c] : [a, c, b]) V.push(p[0], p[1], p[2], bone, ...C.mul(n, (out ? 1 : -1) / l), 0, o[0], o[1], o[2], o[3] || 0); };
-  // Rings [y, x, z, half its depth, half its width, how much of the depth lies behind (1)] one over the other, n-sided, a flat side foremost; ends: 1 the first closed, 2 the last.
-  const stack = (l, n, o, ends = 3) => { if (thin && l.length > 2) l = [l[0], ...(l.length > 3 ? [l[2]] : []), l[l.length - 1]]; const at = (q, i) => { const a = (i + .5) * 2 * Math.PI / n, k = 1 / Math.cos(Math.PI / n) ** .7, c = Math.cos(a) * k, s = Math.sin(a) * k; return [q[1] + c * q[3] * (c < 0 ? q[5] ?? 1 : 1), q[0], q[2] + s * q[4]]; }, mid = q => [q[1], q[0], q[2]];
-    for (let j = 0; j + 1 < l.length; j++) { const m = C.mul(C.add(mid(l[j]), mid(l[j + 1])), .5); for (let i = 0; i < n; i++) { const a = at(l[j], i), b = at(l[j], i + 1), c = at(l[j + 1], i + 1), d = at(l[j + 1], i); tri(a, b, c, o, m); tri(a, c, d, o, m); } } [[0, 1], [l.length - 1, 2]].forEach(([j, e]) => { if (ends & e) for (let i = 1; i + 1 < n; i++) tri(at(l[j], 0), at(l[j], i), at(l[j], i + 1), o, mid(l[j ? j - 1 : 1])); }); };
-  // Between two rectangles [y0, y1, z0, z1] at two places along; skip: the sides left out (0 behind, 1 before, 2 under, 3 over, 4 left, 5 right).
-  const run = (x0, a, x1, b, o, skip = '') => { const P = [0, 1, 2, 3, 4, 5, 6, 7].map(k => { const q = k & 1 ? b : a; return [k & 1 ? x1 : x0, q[k & 2 ? 1 : 0], q[k & 4 ? 3 : 2]]; }), m = C.mul(P.reduce(C.add), 1 / 8); [[0, 2, 6, 4], [1, 3, 7, 5], [0, 1, 5, 4], [2, 3, 7, 6], [0, 1, 3, 2], [4, 5, 7, 6]].forEach((f, i) => { if (skip.includes(i)) return; const [p, q, r, s] = f.map(k => P[k]); tri(p, q, r, o, m); tri(p, r, s, o, m); }); };
-  const both = f => { f(1); f(-1); }; return {stack, run, both, on: (name, f) => { bone = MAN.bones.indexOf(name); f(); bone = 0; }, out: () => new Float32Array(V)};
+  const V = [];
+  let bone = 0;
+  const on = name => { bone = MAN.bones.indexOf(name); };
+  const tri = (a, b, c, paint, inside) => {
+    const u = C.sub(b, a), v = C.sub(c, a), normal = C.cross(u, v), length = C.len(normal);
+    if (length < 1e-6) return;
+    const out = C.dot(normal, C.sub(a, inside)) >= 0, k = (out ? 1 : -1) / length;
+    for (const p of out ? [a, b, c] : [a, c, b]) V.push(p[0] * .001, p[1] * .001, p[2] * .001,
+      bone, normal[0] * k, normal[1] * k, normal[2] * k, 0, paint[0], paint[1], paint[2], paint[3] || 0);
+  };
+  const face = (p, paint, from = [0, p[0][1], 0]) => {
+    for (let i = 2; i < p.length; ++i) tri(p[0], p[i - 1], p[i], paint, from);
+  };
+  // Side zero is always the front. A separate colour on a band or a facet is free.
+  const section = {
+    3: [[.82,-1],[.82,1],[-1,0]],
+    4: [[1,-1],[1,1],[-1,1],[-1,-1]],
+    5: [[1,-.61],[1,.61],[-.27,1],[-1,0],[-.27,-1]],
+    6: [[1,-.57],[1,.57],[0,1],[-1,.57],[-1,-.57],[0,-1]],
+    8: [[1,-.50],[1,.50],[.49,1],[-.55,1],[-1,.50],[-1,-.50],[-.55,-1],[.49,-1]]
+  };
+  // Each ring: height, fore-aft centre, half depth, half width, optional lateral centre.
+  // The cap mask closes the first (1) and/or last (2) ring. Omit hidden joint faces.
+  const shell = (n, rings, paint, caps = 3) => {
+    const points = rings.map(([y,x,a,b,z=0]) => section[n].map(([f,s]) => [x + f*a, y, z + s*b]));
+    const centre = ([y,x,a,b,z=0]) => [x,y,z];
+    const color = (j,i) => typeof paint === 'function' ? paint(j,i) : Array.isArray(paint[0]) ? paint[j] : paint;
+    for (let j=0; j+1<points.length; ++j) {
+      const lo = points[j], hi = points[j+1], mid = C.mul(C.add(centre(rings[j]), centre(rings[j+1])), .5);
+      for (let i=0; i<n; ++i) {
+        const k = (i+1)%n;
+        face([lo[i],lo[k],hi[k],hi[i]],color(j,i),mid);
+      }
+    }
+    const last = points.length-1;
+    if (caps & 1) face(points[0],color(0,-1),centre(rings[1]));
+    if (caps & 2) face(points[last],color(last-1,-2),centre(rings[last-1]));
+  };
+  // Tapered rectangular sections along +X. End data: bottom, top, half width, centre Z. Upper mask bits skip buried sides.
+  const rail = (x,a,X,b,c,caps=3) => {
+    const ring = (u,[y,Y,w,z=0]) => [[u,y,z-w],[u,Y,z-w],[u,Y,z+w],[u,y,z+w]];
+    const A=ring(x,a), B=ring(X,b), mid=[(x+X)/2,(a[0]+a[1]+b[0]+b[1])/4,((a[3]||0)+(b[3]||0))/2];
+    if (caps&1) face(A,c,mid);
+    if (caps&2) face(B,c,mid);
+    for(let i=0;i<4;i++) if(!(caps & (4<<i))) face([A[i],B[i],B[(i+1)%4],A[(i+1)%4]],c,mid);
+  };
+  // A panel on the front of the solid beneath it.
+  const panel = (x,y,w,X,Y,W,c,z=0,Z=z) => face([[x,y,z-w],[x,y,z+w],[X,Y,Z+W],[X,Y,Z-W]],c,[-600,(y+Y)/2,(z+Z)/2]);
+  return {on,face,shell,rail,panel,out:()=>new Float32Array(V)};
 }
-// Weapons, the grip at the bone, the barrel forward: [how long before the grip, behind it, half its height, half its width, a drum or box under it, a sight].
-const MAN_ARMS = {carbine: [.40, .26, .034, .022, .07, 1], rifle: [.66, .34, .028, .020, .05, 0], short: [.32, .22, .034, .024, .09, 1], heavy: [.82, .30, .055, .045, .16, 1], pistol: [.20, .03, .026, .016, 0, 0]};
-function manWeapon(K, k, d, o) {
-  const [L, S, h, w, box, eye] = MAN_ARMS[k], y = 1.2, D = o.metal, E = o.dark; K.on('gun', () => {
-    if (d >= 2) { K.run(-S, [y - h, y + h, -w, w], L, [y - h * .2, y + h * .6, -w * .7, w * .7], D, d > 2 ? '01' : '0'); return; }
-    K.run(-.02, [y - h, y + h, -w, w], L * .62, [y - h * .8, y + h, -w, w], D, '0'); K.run(L * .62, [y - h * .05, y + h * .55, -w * .5, w * .5], L, [y, y + h * .5, -w * .45, w * .45], E, '0'); if (S > .1) K.run(-S, [y - h * 1.7, y + h * .5, -w * .8, w * .8], -.02, [y - h * .7, y + h * .7, -w * .8, w * .8], E, '1');
-    if (d) return; K.run(-.030, [y - h - .085, y - h, -w * .7, w * .7], .012, [y - h - .080, y - h, -w * .7, w * .7], E, '3'); if (box) K.run(.07, [y - h - box, y - h, -w * .8, w * .8], .07 + box * .75, [y - h - box * .85, y - h, -w * .8, w * .8], D, '3'); if (eye) K.run(.0, [y + h, y + h + .030, -.012, .012], .10, [y + h, y + h + .030, -.012, .012], E, '2'); });
+const MAN_PAINT = {
+  black:[.066,.081,.105], seam:[.13,.155,.19], steel:[.32,.36,.41], chrome:[.65,.70,.73],
+  ice:[.84,.89,.945], porcelain:[.965,.96,.935], edge:[.68,.72,.78], sand:[.82,.675,.46],
+  bronze:[.53,.39,.245], yellow:[.97,.695,.14], iron:[.35,.405,.475], alloy:[.50,.565,.62],
+  boot:[.115,.12,.132], belt:[.21,.18,.16], skin:[.765,.545,.402], lip:[.395,.255,.20],
+  shirt:[.535,.695,.795], vest:[.125,.165,.21], khaki:[.615,.595,.51],
+  field:[.37,.395,.34], fieldPlate:[.235,.28,.275], cap:[.325,.355,.315],
+  tunic:[.34,.275,.22], cloak:[.16,.205,.43], fold:[.105,.14,.305], linen:[.82,.715,.53],
+  blade:[.58,1,.84], blue:[.20,.42,.73,.73], gold:[.875,.61,.22], orange:[.94,.395,.12,.14],
+  id:[.72,.75,.77,.88], lens:[.07,.155,.22,.18], lamp:[.98,.16,.075]
+};
+// The grip and handguard still use the two contact points of MAN_STAND.
+function manWeapon(K,d,o) {
+  const {black:X,seam:D,steel:S,chrome,blade}=MAN_PAINT, {rail,on}=K;
+  on('gun');
+  const beam = (a,b,y,h,w,H,W,c,m=3) => rail(a,[y-h,y+h,w],b,[y-H,y+H,W],c,m);
+  if(o.blade){
+    if(d<3) beam(-70,332,1192,20,18,20,18,D);
+    if(!d) beam(292,344,1192,25,22,23,21,chrome);
+    const r=[17,19,23,24][d];
+    beam(330,1275,1192,r,r,r*.78,r*.78,blade,d===3?0:2);
+    return;
+  }
+  const [end,butt,h,w]={
+    carbine:[447,218,34,24], rifle:[655,295,30,21], compact:[389,165,36,26],
+    pistol:[312,45,29,20], heavy:[795,277,49,38], scout:[548,218,29,20]
+  }[o.gun];
+  const heavy=o.gun==='heavy', pistol=o.gun==='pistol', tube=heavy?24:13;
+  if(d>=2) { beam(-butt,end,1206,h,w,h*.46,w*.68,X,d===3?0:2); return; }
+  const stop=pistol?230:Math.min(371,Math.round(end*.69));
+  if(d) {
+    beam(-butt,stop,1206,h,w,h*.9,w,D,3);
+    beam(stop-1,end,1215,tube,tube,tube*.85,tube*.85,X,2);
+    return;
+  }
+  const rod=(start,finish,y,q,c) => {
+    const r=x=>[[x,y+q,0],[x,y-q,-q],[x,y-q,q]],a=r(start),b=r(finish);
+    const mid=[(start+finish)/2,y,0];
+    if(start<100) K.face(a,c,mid);
+    K.face(b,c,mid);
+    for(let i=0;i<3;i++) K.face([a[i],b[i],b[(i+1)%3],a[(i+1)%3]],c,mid);
+  };
+  beam(-butt,stop,1206,h,w,h*.9,w,D,3);
+  rod(stop-1,end,1215,tube*1.16,X);
+  // The hand covers the rear face of the grip.
+  rail(-34,[1096,1186,16],9,[1108,1185,14],X,10);
+  if(!pistol) {
+    rail(72,[heavy?1010:1106,heavy?1170:1183,heavy?44:17],heavy?180:124,[heavy?1022:1120,heavy?1170:1184,heavy?44:17],S,11);
+    rod(18,heavy?208:155,1208+h+11,15,X);
+    beam(end-(heavy?92:39),end+5,1215,tube*1.34,tube*1.3,tube*1.26,tube*1.24,D,2);
+  }
 }
-// A man: o.big: how broad he is; o.helm: 'shut' (no face), 'brim', 'high' (cut away over the ears, goggles pushed up), 'cap', 'peak' (an officer's); plate: how much armour he wears (0 … 2); coat: its skirt; pack: 'box', 'roll', 'tall', 'ammo', 'cape' or none.
-function manSolid(K, d, o) {
-  const {c, big = 1, plate = 0} = o, n = [7, 5, 4, 4][d], m = [5, 3, 3, 3][d], T = c.cloth, P = c.plate || c.cloth, M = [...P.slice(0, 3), .85], X = c.dark, w = q => q * big;
-  if (d === 3) { K.on('chest', () => K.stack([[.92, 0, 0, .12, w(.17)], [1.46, -.02, 0, .13, w(.22)]], 4, plate ? P : T, 0)); K.on('head', () => K.stack([[1.48, 0, 0, .10, .10], [1.83, 0, 0, .09, .09]], 4, c.helm, 2)); K.both(s => { const R = s > 0 ? 'R' : 'L'; K.on('leg' + R, () => K.stack([[.98, 0, .095 * s, .09, .08], [.51, .01, .1 * s, .06, .06]], 3, T, 0)); K.on('shin' + R, () => K.stack([[.53, .01, .1 * s, .06, .06], [0, .03, .105 * s, .07, .05]], 3, plate ? P : X, 0)); }); manWeapon(K, o.gun, d, {metal: X, dark: X}); return; }
-  K.on('pelvis', () => { if (o.coat) K.stack([[1.12, 0, 0, .125, w(.165)], [.98, 0, 0, .145, w(.185)], [.70, -.01, 0, .185, w(.225)]], n, T, d ? 0 : 2); else K.stack([[1.12, 0, 0, .115, w(.155)], [1.0, 0, 0, .13, w(.175)], [.86, 0, 0, .09, w(.12)]], n, T, 2); if (d < 2) K.stack([[1.035, 0, 0, .140, w(.182)], [1.095, 0, 0, .138, w(.180)]], n, X, d ? 0 : 3); if (!d) for (const z of o.pouch || [-.10, .10]) K.run(.10, [.985, 1.075, z - .035, z + .035], .175, [.99, 1.07, z - .032, z + .032], c.kit || X, '0'); });
-  K.on('chest', () => { K.stack(plate ? [[1.10, 0, 0, .118, w(.150)], [1.20, .005, 0, .145, w(.178)], [1.38, .005, 0, .162, w(.212)], [1.49, -.02, 0, .10, w(.135)]] : [[1.10, 0, 0, .112, w(.148)], [1.36, 0, 0, .138, w(.190)], [1.49, -.02, 0, .085, w(.120)]], n, plate ? P : T, 3);
-    if (plate === 1 && d < 2) K.run(.10, [1.16, 1.40, w(-.13), w(.13)], .175, [1.18, 1.38, w(-.11), w(.11)], P, '0'); if (!d && plate) K.run(.14, [1.31, 1.37, w(.03), w(.10)], .190, [1.315, 1.365, w(.035), w(.095)], M, '0'); if (!d && !plate) K.both(s => K.run(.04, [1.14, 1.47, w(.07) * s, w(.105) * s], .146, [1.14, 1.42, w(.07) * s, w(.105) * s], X, '0'));
-    if (o.pack === 'box') K.run(-.27, [1.20, 1.42, w(-.12), w(.12)], -.10, [1.16, 1.47, w(-.14), w(.14)], c.pack || X); if (o.pack === 'tall') { K.run(-.31, [1.12, 1.54, -.13, .13], -.10, [1.10, 1.56, -.15, .15], c.pack || X); if (d < 2) K.stack([[1.52, -.24, -.11, .008, .008], [2.05, -.29, -.12, .005, .005]], 3, X, 0); } if (o.pack === 'ammo') { K.run(-.30, [1.02, 1.46, w(-.15), w(.15)], -.10, [1.04, 1.48, w(-.16), w(.16)], c.pack || X); if (d < 2) K.both(s => K.stack([[1.06, -.20, w(.17) * s, .055, .055], [1.36, -.20, w(.17) * s, .055, .055]], m, X)); }
-    if (o.pack === 'roll') { K.run(-.24, [1.14, 1.40, -.13, .13], -.10, [1.12, 1.42, -.14, .14], c.pack || X); K.run(-.26, [1.41, 1.52, -.20, .20], -.13, [1.41, 1.52, -.20, .20], c.kit || T); }
-    if (o.cape) K.run(-.21, [.62, 1.46, w(.02), w(.27)], -.13, [.64, 1.50, w(.0), w(.25)], M, '3'); });
-  K.on('head', () => { const h = c.helm, f = c.face || X; if (d < 2) K.stack([[1.44, -.01, 0, .062, .062], [1.60, 0, 0, .058, .058]], 4, o.helm === 'shut' ? X : c.scarf || f, 0);
-    if (o.helm === 'shut') { K.stack([[1.555, .015, 0, .098, .088], [1.66, .010, 0, .125, .108], [1.76, -.005, 0, .115, .104], [1.835, -.015, 0, .060, .062]], n, h); if (d < 2) { K.run(.08, [1.672, 1.690, -.092, .092], .143, [1.673, 1.689, -.058, .058], X, '0'); K.stack([[1.46, -.01, 0, .150, .165], [1.60, .005, 0, .158, .150]], n, P, 2); } if (!d) { for (const z of [-.040, .022, .046]) K.run(.12, [1.700, 1.720, z - .008, z + .008], .150, [1.702, 1.718, z - .007, z + .007], c.eye, '0'); K.run(-.02, [1.72, 1.80, .100, .128], .05, [1.73, 1.79, .100, .126], X); } }
-    else { K.stack([[1.555, .02, 0, .075, .062], [1.70, .008, 0, .096, .080]], d ? 4 : 6, f, 1); if (o.helm === 'brim') { K.stack([[1.675, -.005, 0, .165, .150], [1.705, -.005, 0, .125, .112], [1.775, -.01, 0, .112, .102], [1.825, -.015, 0, .055, .055]], n, h, 3); }
-      if (o.helm === 'high') { K.stack([[1.685, -.01, 0, .118, .098], [1.765, -.01, 0, .116, .100], [1.828, -.015, 0, .062, .062]], n, h); if (d < 2) K.run(.07, [1.715, 1.765, -.062, .062], .155, [1.72, 1.76, -.055, .055], X, '0'); if (!d) K.both(s => K.run(-.05, [1.60, 1.69, .072 * s, .105 * s], .035, [1.60, 1.69, .072 * s, .105 * s], X, '')); }
-      if (o.helm === 'cap') K.stack([[1.68, -.005, 0, .108, .092], [1.77, -.02, 0, .100, .088], [1.80, -.03, 0, .06, .06]], n, h); if (o.helm === 'peak') { K.stack([[1.69, -.005, 0, .100, .086], [1.735, -.01, 0, .104, .090], [1.795, .0, 0, .128, .112]], n, h); if (d < 2) K.run(.07, [1.69, 1.705, -.075, .075], .165, [1.675, 1.685, -.05, .05], X); if (!d) K.run(.09, [1.735, 1.775, -.02, .02], .135, [1.74, 1.785, -.018, .018], M, '0'); } } });
-  K.both(s => { const R = s > 0 ? 'R' : 'L', a = .200 * s * (1 + (big - 1) * .5), g = (big - 1) * .4 + 1;
-    K.on('arm' + R, () => { K.stack([[1.50, -.005, a, .052 * g, .048 * g], [1.17, 0, .205 * s, .044 * g, .042 * g]], m, T, 1); if (plate > 1 && d < 2) K.stack([[1.335, -.005, a + .010 * s, .080, .068], [1.43, -.005, a + .012 * s, .092, .080], [1.525, -.005, a - .010 * s, .058, .048]], n, P, 3); if (plate > 1 && !d) K.run(-.050, [1.345, 1.385, a + .070 * s, a + .098 * s], .050, [1.345, 1.385, a + .070 * s, a + .098 * s], M); else if (plate && d < 2) K.stack([[1.37, -.005, a + .010 * s, .070, .060], [1.51, -.005, a, .062, .052]], m, P, 3); if (!plate && !d) K.run(-.045, [1.36, 1.43, a + .042 * s, a + .052 * s], .045, [1.36, 1.43, a + .042 * s, a + .052 * s], M, ''); });
-    K.on('fore' + R, () => { K.stack([[1.20, 0, .205 * s, .044 * g, .042 * g], [.93, 0, .210 * s, .034 * g, .034 * g]], m, plate > 1 ? P : T, 1); if (d < 2) K.stack([[.935, 0, .210 * s, .036, .032], [.80, .008, .205 * s, .040, .030]], 4, c.glove || X, 3); });
-    K.on('leg' + R, () => { K.stack([[.99, 0, .090 * s, .095, .082], [.75, .004, .098 * s, .083 * g, .076 * g], [.49, .010, .100 * s, .060, .058]], m, T, d ? 0 : 2); if (plate > 1 && d < 2) K.stack([[.60, .018, .102 * s, .072, .068, .8], [.86, .012, .104 * s, .096, .086, .8]], m, P, 0); });
-    K.on('shin' + R, () => { K.stack([[.53, .010, .100 * s, .060, .057], [.36, -.002, .102 * s, .058, .056, 1.15], [.10, -.004, .105 * s, .043, .042]], m, plate > 1 ? P : o.boots ? X : T, d ? 0 : 1); if (plate && d < 2) K.run(.03, [.455, .575, .058 * s, .142 * s], .085, [.475, .555, .070 * s, .130 * s], plate > 1 ? M : P, '0'); });
-    K.on('foot' + R, () => { if (d < 2) { K.run(-.075, [0, .13, .062 * s, .148 * s], .06, [0, .115, .058 * s, .154 * s], X, d ? '1' : ''); K.run(.06, [0, .095, .058 * s, .154 * s], .19, [0, .042, .070 * s, .148 * s], X, '0'); } else K.run(-.075, [0, .12, .06 * s, .15 * s], .19, [0, .04, .07 * s, .145 * s], X, '2'); }); });
-  manWeapon(K, o.gun, d, {metal: c.gun || X, dark: X});
+
+// Faceted helmets and open faces. Recesses use the colour already carried by a vertex.
+function manHead(K,d,o) {
+  const {on,face,shell,rail,panel}=K, P=MAN_PAINT, X=P.black, W=o.helm, a=o.mark;
+  on('head');
+  const n=o.hard&&!d?8:6;
+  shell(4,[[1452,0,58,59],[1595,1,58,59]],o.fleet?P.skin:X,0);
+  if(o.blade){
+    // Soft, sloping hood with a recessed hard faceguard.
+    shell(n,[[1486,-29,105,140],[1660,-18,124,137],[1792,-10,112,113],[1852,-29,65,60]],
+      (j,i)=>i===0&&j<2?P.fold:(i===1||i===n-1)&&j===0?P.fold:P.cloak);
+    shell(6,[[1548,73,43,64],[1657,77,61,89],[1740,63,64,83],[1775,52,57,58]],
+      (j,i)=>j===1&&i===0?X:W,1);
+    panel(139,1650,27,131,1711,35,W);
+    if(!d) {
+      panel(135,1617,11,140,1660,16,P.edge);
+      panel(131,1724,46,127,1745,49,o.lead?P.gold:P.chrome);
+    }
+    return;
+  }
+  if(o.hard) {
+    const r=o.clone;
+    if(!d) {
+      // The two armours differ in crown, brow, jaw and how the cheek plates slope.
+      shell(n,r?[[1543,17,88,81],[1599,21,107,98],[1671,8,115,106],[1713,3,119,111],[1787,-5,95,89],[1817,-17,51,50]]:
+        [[1549,18,99,96],[1594,10,124,121],[1674,4,112,111],[1724,0,129,123],[1790,-7,100,100],[1823,-14,56,55]],
+        (j,i)=>j===0&&i!==0?P.edge:j===2&&i===0?X:j===2&&(i===1||i===7)?P.seam:W,3);
+      if(r) {
+        // Dorsal rib, inset face shield and paired angled cheek inlays.
+        rail(-111,[1740,1842,8],83,[1750,1814,14],o.lead?P.gold:a);
+        panel(132,1581,12,127,1676,17,X);
+        panel(125,1675,55,125,1710,58,P.lens);
+        panel(125,1714,16,94,1787,16,a);
+        for(const s of [-1,1]){
+          face([[134,1602,20*s],[133,1648,42*s],[130,1624,62*s],[117,1576,39*s]],P.edge);
+          face([[125,1646,58*s],[65,1640,98*s],[110,1610,74*s]],P.steel);
+        }
+      } else {
+        // Split wraparound lenses and a compact dark respirator.
+        panel(121,1671,19,135,1718,6,W);
+        panel(132,1714,64,134,1729,66,P.seam);
+        for(const s of [-1,1]){
+          face([[120,1660,6*s],[121,1688,6*s],[122,1674,54*s],[65,1685,114*s],[61,1655,107*s]],W);
+          face([[140,1592,15*s],[134,1618,0],[131,1644,42*s],[134,1616,62*s]],P.edge);
+          face([[142,1594,14*s],[135,1625,49*s],[135,1638,41*s],[144,1615,0]],P.seam);
+          face([[138,1595,32*s],[129,1564,37*s],[130,1564,56*s],[140,1594,57*s]],X);
+          face([[51,1627,121*s],[-31,1637,121*s],[-34,1718,124*s],[51,1714,124*s]],P.edge);
+        }
+        panel(127,1551,23,145,1599,15,P.seam);
+      }
+    } else {
+      shell(6,[[1548,15,99,93],[1663,9,114,110],[1718,0,120,117],[1824,-9,72,72]],
+        (j,i)=>j===1&&(i===0||i===1||i===5)?X:W);
+      if(r){
+        panel(117,1588,12,126,1674,19,X);
+        rail(-95,[1740,1840,9],69,[1750,1813,15],a,0);
+      } else panel(117,1554,21,124,1639,16,P.seam);
+    }
+    return;
+  }
+  // Head under a field cap or an open crested helmet.
+  const skin=o.lead?P.skin:o.fleet?[.72,.485,.34]:[.72,.525,.405];
+  if(d) shell(4,[[1546,17,66,55],[1709,7,99,76]],skin,0);
+  else shell(6,[[1546,17,66,57],[1607,13,88,76],[1716,4,92,83]],skin,1);
+  if(!d){
+    for(const s of [-1,1]){
+      panel(102,1644,11,102,1651,13,P.belt,26*s);
+      panel(102,1654,13,101,1658,14,P.lip,27*s,26*s);
+    }
+    face([[118,1612,0],[102,1611,-12],[102,1652,0],[102,1611,12]],skin);
+    face([[102,1611,-12],[102,1611,12],[118,1612,0]],P.lip,[70,1640,0]);
+    panel(97,1586,15,98,1591,14,P.lip);
+  }
+  if(o.fleet){
+    if(d) shell(6,[[1669,-8,142,132],[1773,-20,121,112],[1822,-30,65,67]],(j,i)=>j===0&&i===0?P.vest:W);
+    else shell(n,[[1677,-8,144,133],[1701,-7,143,130],[1772,-20,119,113],[1825,-30,65,67]],
+      (j,i)=>j===1&&(i===0||i===1||i===n-1)?P.vest:W,3);
+    // The rear skirt opens towards the jaw, leaving the face clear.
+    if(d) rail(-141,[1549,1695,102],-58,[1549,1695,105],W,9);
+    else for(const s of [-1,1]){
+      rail(-144,[1537,1703,28,88*s],25,[1571,1706,17,98*s],W,11);
+      face([[30,1615,91*s],[27,1593,96*s],[91,1552,29*s],[92,1562,30*s]],X);
+    }
+    if(!d) panel(88,1536,32,94,1558,39,W);
+  } else {
+    const officer=o.lead;
+    if(d&&!officer) shell(n,[[1666,-10,124,110],[1735,-16,119,117],[1811,-24,82,82]],W,3);
+    else shell(n,officer?[[1674,-9,108,94],[1712,-8,110,102],[1782,-5,122,110]]:
+      [[1666,-10,124,110],[1714,-17,127,121],[1780,-15,113,103],[1811,-24,82,82]],
+      (j,i)=>j===0?(officer?P.fieldPlate:P.seam):W,3);
+    rail(56,[1674,1695,89],161,[1663,1673,71],officer?X:W,2);
+    if(!d) {
+      panel(officer?110:112,1736,13,114,1758,11,P.chrome);
+      if(!officer) for(const s of [-1,1])
+        rail(-105,[1562,1706,18,83*s],24,[1593,1694,14,85*s],W,11);
+    }
+  }
 }
-// A walking machine that bears arms: thin and long-limbed, or (o.heavy) a barrel of a chest on short legs with guns for forearms.
-function droidSolid(K, d, o) {
-  const {c, heavy} = o, B = c.plate, J = c.dark, M = [...B.slice(0, 3), .85], n = [6, 5, 4, 4][d], m = [4, 4, 3, 3][d];
-  if (d === 3) { K.on('chest', () => K.stack(heavy ? [[1.05, 0, 0, .16, .20], [1.42, 0, 0, .22, .29], [1.75, 0, 0, .09, .10]] : [[1.0, 0, 0, .06, .08], [1.47, -.02, 0, .11, .16]], 4, B, 2)); if (!heavy) K.on('head', () => K.stack([[1.60, .03, 0, .07, .05], [1.83, .0, 0, .08, .06]], 4, B, 3)); K.both(s => { const R = s > 0 ? 'R' : 'L', w = heavy ? .085 : .042; K.on('leg' + R, () => K.stack([[.98, 0, .1 * s, w, w], [.51, .01, .1 * s, w, w]], 3, B, 0)); K.on('shin' + R, () => K.stack([[.53, .01, .1 * s, w, w], [0, .03, .105 * s, w * 1.3, w]], 3, B, 0)); }); if (!heavy) manWeapon(K, o.gun, d, {metal: J, dark: J}); else { K.on('foreR', () => K.stack([[1.22, 0, .21, .07, .07], [.70, 0, .21, .05, .05]], 3, B, 0)); K.on('foreL', () => K.run(-.22, [.76, 1.36, -.315, -.285], .22, [.76, 1.36, -.315, -.285], B)); } return; }
-  K.on('pelvis', () => heavy ? K.stack([[1.14, 0, 0, .13, .15], [.98, 0, 0, .14, .19], [.86, 0, 0, .09, .13]], n, B, 2) : (K.stack([[1.02, 0, 0, .070, .115], [.90, 0, 0, .060, .135]], n, B, 3), d < 2 && K.stack([[1.02, 0, 0, .030, .034], [1.18, 0, 0, .030, .034]], 4, J, 0)));
-  K.on('chest', () => { if (heavy) { K.stack([[1.10, 0, 0, .13, .15], [1.24, .01, 0, .21, .25], [1.42, .01, 0, .235, .285], [1.56, -.01, 0, .17, .21], [1.63, -.02, 0, .08, .10]], n, B, 2); if (!d) { K.both(s => K.run(-.26, [1.22, 1.52, .05 * s, .16 * s], -.17, [1.20, 1.54, .04 * s, .17 * s], J, '1')); K.run(.20, [1.27, 1.36, .08, .17], .262, [1.28, 1.35, .09, .16], M, '0'); } }
-    else { K.stack([[1.16, 0, 0, .060, .075], [1.24, .01, 0, .100, .120], [1.44, -.005, 0, .110, .165], [1.50, -.02, 0, .060, .11]], n, B, 3); if (d < 2) K.stack([[1.49, -.01, 0, .024, .024], [1.62, .0, 0, .022, .022]], 4, J, 0); if (!d) { K.run(-.20, [1.20, 1.44, -.095, .095], -.08, [1.18, 1.46, -.105, .105], J, '1'); K.run(.08, [1.34, 1.40, .03, .10], .125, [1.345, 1.395, .035, .095], M, '0'); } } });
-  if (heavy) K.on('head', () => { K.stack([[1.56, .03, 0, .095, .095], [1.70, .03, 0, .098, .098], [1.765, .01, 0, .055, .060]], n, M); if (d < 2) K.run(.09, [1.640, 1.675, -.070, .070], .135, [1.642, 1.673, -.055, .055], c.eye, '0'); });
-  // The head of the thin one: a drum lying across, a bar of an eye round its front, an ear on one side.
-  if (!heavy) K.on('head', () => { K.stack([[1.600, .02, 0, .060, .055], [1.660, .02, 0, .085, .078], [1.770, .01, 0, .085, .080], [1.835, 0, 0, .050, .050]], n, B); if (d < 2) K.run(.06, [1.695, 1.735, -.060, .060], .112, [1.697, 1.733, -.050, .050], c.eye, '0'); if (!d) K.run(-.04, [1.67, 1.90, -.105, -.080], .02, [1.67, 1.78, -.105, -.080], M); });
-  K.both(s => { const R = s > 0 ? 'R' : 'L', q = heavy ? 1.9 : 1, z = s * (heavy ? .245 : .2);
-    K.on('arm' + R, () => { if (d < 2) K.stack([[1.40, 0, z, .050 * q ** .6, .042 * q ** .6], [1.51, 0, z, .052 * q ** .6, .044 * q ** .6]], n, M, 3); K.stack([[1.47, 0, z, .026 * q, .024 * q], [1.17, 0, .205 * s, .024 * q, .023 * q]], m, B, 0); });
-    K.on('fore' + R, () => { if (heavy && s > 0) { K.stack([[1.24, 0, .205, .060, .058], [1.06, 0, .207, .082, .074], [.88, 0, .210, .070, .064]], n, B); if (d < 2) K.stack([[.90, 0, .21, .036, .036], [.62, 0, .21, .030, .030]], 5, J, 2); } else if (heavy) { K.stack([[1.24, 0, -.205, .056, .054], [.88, 0, -.210, .046, .044]], m, B, 3); K.run(-.22, [.76, 1.36, -.315, -.285], .22, [.76, 1.36, -.315, -.285], d ? B : M); if (!d) K.run(-.16, [.83, 1.29, -.335, -.310], .16, [.83, 1.29, -.335, -.310], B); } else { K.stack([[1.19, 0, .205 * s, .030, .028], [.94, 0, .210 * s, .022, .021]], m, B, 1); if (d < 2) K.run(-.022, [.82, .94, .195 * s, .222 * s], .030, [.80, .93, .195 * s, .222 * s], J, ''); } });
-    const w = heavy ? .066 : .036; K.on('leg' + R, () => { if (d < 2) K.stack([[.89, 0, .098 * s, w * 1.35, w * 1.2], [.99, 0, .098 * s, w * 1.35, w * 1.2]], n, J, 3); K.stack([[.95, 0, .098 * s, w * .9, w * .9], [.78, .006, .1 * s, w * 1.25, w * 1.1], [.51, .010, .100 * s, w * .8, w * .8]], m, B, 0); });
-    K.on('shin' + R, () => { if (d < 2) K.stack([[.47, .010, .1 * s, w * 1.1, w * 1.1], [.55, .010, .1 * s, w * 1.1, w * 1.1]], n, J, 3); K.stack([[.51, .010, .1 * s, w * .8, w * .8], [.36, .0, .102 * s, w * 1.25, w * 1.1], [.08, -.004, .105 * s, w * .7, w * .7]], m, B, 0); });
-    K.on('foot' + R, () => { const f = heavy ? .062 : .042; K.run(-.085, [0, .09, .105 * s - f, .105 * s + f], .16, [0, .035, .105 * s - f, .105 * s + f], J, d ? '2' : ''); }); });
-  if (!heavy) manWeapon(K, o.gun, d, {metal: J, dark: J});
+
+// Body plates and load-bearing equipment.
+function manTrunk(K,d,o) {
+  const {on,face,shell,rail,panel}=K, P=MAN_PAINT, X=P.black, A=o.plate, U=o.suit, hard=o.hard;
+  const b=o.gunner?1.075:o.clone ? .98 : 1, n=6;
+  on('pelvis');
+  const belt=hard?(o.clone?P.steel:P.edge):o.blade?P.belt:P.boot;
+  if(d) shell(5,[[o.field?827:876,-4,103,145*b],[1003,0,129,170*b],[1147,0,112,147*b]],[hard?A:o.fleet?P.khaki:U,belt],1);
+  else shell(5,[[o.field?827:876,-4,103,145*b],[993,0,131,170*b],[1070,0,127,168*b],[1151,0,106,141*b]],
+    (j,i)=>j===1?belt:hard?(j===0&&i!==0?X:A):o.fleet?(j===0?P.khaki:A):U,1);
+  if(!d) {
+    panel(133,1003,40,131,1062,40,hard?A:P.chrome);
+    if(hard) panel(135,1018,16,133,1049,17,o.clone?o.mark:P.steel);
+    for(const s of [-1,1]){
+      const c=hard?A:o.fleet?P.belt:P.fieldPlate;
+      rail(68,[988,1065,33,122*s],137,[976,1059,31,121*s],c,s===1?14:26);
+      panel(138,1031,30,138,1054,31,hard?P.edge:X,121*s);
+    }
+  }
+  if(o.blade || o.clone&&o.lead){
+    const tab=o.blade?P.linen:P.fold;
+    panel(146,894,105,139,1006,97,tab);
+  }
+  on('chest');
+  const shoulder=o.fleet?186:205, under=o.fleet?P.shirt:hard?P.seam:U;
+  if(d) shell(n,[[1094,0,113,141*b],[1387,4,150,shoulder*b],[1495,-16,99,139*b]],A,2);
+  else shell(n,[[1094,0,113,141*b],[1227,3,132,171*b],[1387,4,148,shoulder*b],[1495,-16,99,139*b]],
+    (j,i)=>j===0&&!o.fleet?(hard?P.edge:under):j===2&&i===0&&o.fleet?P.shirt:A,2);
+  if(!d){
+    if(hard || o.field || o.blade){
+      // Lower edge of the cuirass, two angled shoulder straps and an ID panel.
+      face([[138,1227,-92],[165,1250,0],[138,1227,92],[128,1198,0]],hard?P.edge:P.seam);
+      for(const s of [-1,1]){
+        face([[139,1229,92*s],[163,1250,0],[169,1378,0],[153,1392,110*s]],A);
+        face([[169,1378,0],[153,1392,110*s],[85,1496,74*s],[85,1496,0]],A);
+        panel(140,1414,14,63,1500,11,o.blade?P.linen:o.clone?o.mark:hard?P.edge:P.seam,103*s,96*s);
+      }
+      if(o.field || o.clone || o.blade) panel(165,1334,20,165,1353,20,o.blade?P.gold:P.id,-58);
+      if(hard) for(const y of [1123,1164]) panel(131+(y-1123)*.15,y,36,132+(y-1123)*.15,y+12,36,P.steel);
+    } else {
+      panel(136,1230,22,154,1388,31,P.shirt);
+      panel(154,1388,31,84,1497,49,P.shirt);
+      for(const s of [-1,1]){
+        panel(139,1247,27,151,1340,32,P.seam,72*s);
+        panel(150,1321,27,152,1342,31,X,72*s);
+      }
+      panel(154,1358,21,155,1377,21,P.id,-62);
+    }
+  }
+  if(o.blade) {
+    if(!d) for(const s of [-1,1]){
+      face([[152,1415,137*s],[116,1476,98*s],[166,1396,27*s],[160,1368,0],[170,1382,66*s]],P.linen);
+      rail(-143,[1445,1530,65,121*s],103,[1450,1491,49,117*s],P.cloak);
+    }
+    return;
+  }
+  if(o.gunner || o.clone&&o.lead){
+    rail(-263,[1085,1465,137],-81,[1100,1460,151],hard?P.edge:P.fieldPlate,1);
+    if(!d){
+      face([[-266,1131,-110],[-266,1415,-110],[-266,1415,110],[-266,1131,110]],hard?A:P.seam,[0,1300,0]);
+      if(o.clone&&o.lead) shell(3,[[1455,-193,9,8,-89],[1900,-218,5,4,-89]],P.seam,2);
+      else for(const s of [-1,1]) shell(3,[[1100,-181,48,39,s*151],[1340,-181,45,38,s*151]],P.steel);
+    }
+  } else if(hard){
+    rail(-177,[1201,1439,103],-85,[1170,1465,127],A,1);
+    if(!d){
+      face([[-179,1268,-79],[-179,1396,-79],[-179,1396,79],[-179,1268,79]],P.edge,[0,1300,0]);
+      face([[-182,1292,-43],[-182,1382,-43],[-182,1382,43],[-182,1292,43]],o.clone?o.mark:A,[0,1300,0]);
+      face([[-139,1023,-99],[-139,1084,-99],[-139,1084,99],[-139,1023,99]],P.steel,[0,1000,0]);
+    }
+  } else if(!o.lead) {
+    rail(-191,[1132,1395,104],-87,[1110,1422,126],o.field?P.fieldPlate:P.vest,1);
+    if(!d) face([[-194,1327,-102],[-194,1386,-102],[-194,1386,102],[-194,1327,102]],o.field?P.field:P.steel,[0,1350,0]);
+  }
 }
-// 2026-12-27 One who leads with a blade (user「白いアーマーにマントで」; docs/jedi-and-clones-2026-12-27.md): nobody in particular. White plates over dark cloth, a closed helmet in a hood, a long tabard, and a cloak from the shoulders to the calves, which is what tells him from
-// the men far off. The hilt is long enough for both hands (MAN.fore) and the blade begins before them.
-function bladeSolid(K, d, o) {
-  const {c} = o, W = c.plate, T = c.cloth, A = c.cloak, X = c.dark, B = c.blade, n = [7, 5, 4, 4][d], m = [5, 4, 3, 3][d];
-  // The cloak: to the waist it goes with the shoulders, below with the hips.
-  K.on('chest', () => K.stack([[1.53, -.13, 0, .040, .150], [1.42, -.165, 0, .045, .225], [1.0, -.19, 0, .042, .245]], 4, A, d > 1 ? 0 : 1)); K.on('pelvis', () => K.stack([[1.05, -.19, 0, .042, .245], [.62, -.225, 0, .046, .285], [.27, -.27, 0, .050, .335]], 4, A, d > 1 ? 0 : 2));
-  if (d === 3) { K.on('chest', () => K.stack([[.92, 0, 0, .13, .17], [1.46, -.02, 0, .15, .25]], 4, W, 0)); K.on('head', () => K.stack([[1.46, -.02, 0, .13, .13], [1.85, -.02, 0, .08, .08]], 4, A, 2)); K.both(s => { const R = s > 0 ? 'R' : 'L'; K.on('leg' + R, () => K.stack([[.98, 0, .095 * s, .09, .08], [.51, .01, .1 * s, .06, .06]], 3, T, 0)); K.on('shin' + R, () => K.stack([[.53, .01, .1 * s, .065, .06], [0, .03, .105 * s, .07, .05]], 3, W, 0)); }); K.on('gun', () => K.run(.34, [1.17, 1.23, -.03, .03], 1.28, [1.18, 1.22, -.02, .02], B, '01')); return; }
-  K.on('pelvis', () => { K.stack([[1.12, 0, 0, .120, .160], [1.0, 0, 0, .135, .180], [.86, 0, 0, .10, .13]], n, T, 2); if (d < 2) K.stack([[1.035, 0, 0, .146, .188], [1.105, 0, 0, .144, .186]], n, X, d ? 0 : 3); K.run(.105, [.58, 1.05, -.105, .105], .150, [.56, 1.05, -.120, .120], c.tab, d ? '0' : ''); });
-  K.on('chest', () => { K.stack([[1.10, 0, 0, .122, .155], [1.20, .005, 0, .148, .185], [1.38, .008, 0, .168, .220], [1.49, -.02, 0, .105, .145]], n, W, 3); if (d < 2) K.run(.10, [1.14, 1.42, -.030, .030], .186, [1.14, 1.40, -.022, .022], T, '0'); if (!d) K.both(s => K.run(-.12, [1.47, 1.535, .07 * s, .17 * s], .12, [1.44, 1.50, .06 * s, .15 * s], A)); });
-  K.on('head', () => { K.stack([[1.555, .015, 0, .092, .084], [1.66, .012, 0, .118, .102], [1.76, .0, 0, .108, .098], [1.825, -.01, 0, .058, .058]], n, W); if (d < 2) K.run(.075, [1.655, 1.700, -.078, .078], .136, [1.658, 1.697, -.050, .050], X, '0');
-    // The hood lies over the helmet and falls to the shoulders.
-    K.run(-.165, [1.46, 1.84, -.115, .115], -.075, [1.46, 1.865, -.130, .130], A, ''); if (d < 2) { K.run(-.09, [1.80, 1.865, -.128, .128], .075, [1.80, 1.850, -.105, .105], A); if (!d) K.both(s => K.run(-.09, [1.46, 1.82, .105 * s, .140 * s], .050, [1.50, 1.82, .108 * s, .130 * s], A)); } });
-  K.both(s => { const R = s > 0 ? 'R' : 'L', a = .205 * s;
-    K.on('arm' + R, () => { K.stack([[1.50, -.005, a, .052, .048], [1.17, 0, .205 * s, .044, .042]], m, T, 1); if (d < 2) K.stack([[1.345, -.005, a + .012 * s, .082, .070], [1.44, -.005, a + .016 * s, .098, .086], [1.535, -.005, a - .010 * s, .060, .050]], n, W, 3); });
-    K.on('fore' + R, () => { K.stack([[1.19, 0, .205 * s, .058, .054], [.94, 0, .210 * s, .042, .040]], m, W, 3); if (d < 2) K.stack([[.945, 0, .210 * s, .036, .032], [.80, .008, .205 * s, .040, .030]], 4, X, d ? 2 : 3); });
-    K.on('leg' + R, () => K.stack([[.99, 0, .090 * s, .095, .082], [.75, .004, .098 * s, .083, .076], [.49, .010, .100 * s, .060, .058]], m, T, d ? 0 : 2));
-    K.on('shin' + R, () => { K.stack([[.55, .012, .100 * s, .070, .064], [.36, 0, .102 * s, .066, .060, 1.1], [.10, -.004, .105 * s, .050, .046]], m, W, d ? 0 : 3); });
-    K.on('foot' + R, () => K.run(-.075, [0, .13, .062 * s, .148 * s], .19, [0, .042, .066 * s, .148 * s], X, d ? d > 1 ? '12' : '1' : '')); });
-  K.on('gun', () => { const y = 1.2; if (d < 2) { K.run(-.10, [y - .020, y + .020, -.020, .020], .33, [y - .020, y + .020, -.020, .020], X); if (!d) for (const x of [-.02, .12, .26]) K.run(x, [y - .026, y + .026, -.026, .026], x + .03, [y - .026, y + .026, -.026, .026], W); } const w = [.017, .019, .026][d]; K.run(.33, [y - w, y + w, -w, w], 1.24, [y - w * .8, y + w * .8, -w * .8, w * .8], B, d ? '0' : ''); K.run(1.24, [y - w * .8, y + w * .8, -w * .8, w * .8], 1.28, [y - .003, y + .003, -.003, .003], B, '0'); });
+function manLimbs(K,d,o){
+  const {on,shell,rail}=K, P=MAN_PAINT, X=P.black, A=o.plate, suit=o.suit;
+  const hard=o.hard, armored=hard||o.blade, m=4;
+  const pants=o.fleet?P.khaki:suit, elbow=armored?X:suit, boot=armored?A:P.boot;
+  for(const s of [1,-1]){
+    const R=s>0?'R':'L', z=205*s;
+    const cap=o.gunner&&s>0&&o.hard?P.steel:o.lead&&s>0&&!o.blade?(o.clone?P.gold:o.field?P.fieldPlate:P.orange):o.clone?o.mark:o.fleet?suit:A;
+    on('arm'+R);
+    if(!d){
+      const half=[1349,-3,71,69,214*s], shoulder=[1443,-7,86,79,210*s], end=[1518,-8,51,49,196*s];
+      shell(5,[[1143,0,45,44,z],half,shoulder,end],[hard?A:suit,cap,armored?A:o.field?P.fieldPlate:suit],2);
+    } else shell(4,[[1144,0,43,42,z],[1358,0,63,59,z],[1506,-6,60,57,202*s]], [hard?A:suit,cap],2);
+    on('fore'+R);
+    const glove=o.fleet?P.skin:X;
+    if(!d&&armored) shell(m,[[1197,0,51,50,z],[1106,0,54,51,z],[928,3,42,38,208*s],[791,8,40,37,z]], [elbow,A,glove],2);
+    else shell(m,[[1194,0,50,48,z],[934,3,42,38,208*s],[791,8,40,37,z]],[armored?A:suit,glove],2);
+    on('leg'+R);
+    if(!d&&hard) {
+      shell(4,[[925,0,89,76,93*s],[572,7,61,56,99*s],[487,6,54,53,100*s]], [A,X],2);
+    } else shell(m,[[966,0,87,77,93*s],[518,10,59,55,100*s]],hard?A:pants,2);
+    if(o.blade||o.lead&&o.clone){
+      const base=o.blade?573:760, tab=o.blade?P.linen:P.fold;
+      K.panel(93,base,59,102,936,56,tab,s*65,s*59);
+      if(!d&&o.blade) K.panel(96,base,58,97,base+25,58,o.lead?P.gold:P.tunic,s*65);
+    }
+    on('shin'+R);
+    if(!d) {
+      shell(4,[[532,10,55,55,100*s],[o.fleet?349:433,0,62,55,101*s],[95,-3,43,41,105*s]],
+        [armored?A:pants,boot],1);
+      if(armored){
+        const a=o.clone?o.mark:A;
+        rail(51,[444,565,50,100*s],87,[463,548,40,100*s],a,2);
+      }
+    } else shell(4,[[542,9,61,56,100*s],[90,-3,43,42,105*s]],boot,1);
+    on('foot'+R);
+    const f=105*s;
+    rail(-76,[0,132,47,f],181,[0,45,49,f],boot,d?34:3);
+  }
 }
-const MC = {white: [.90, .91, .92], indigo: [.17, .20, .46], glow: [.78, 1, .84]/* gives light of its own (VS_MAN) */, moss: [.30, .34, .28], coal: [.15, .16, .18], iron: [.33, .37, .41], ash: [.47, .51, .54], olive: [.33, .34, .27], drab: [.26, .26, .20], sand: [.52, .46, .36], pale: [.80, .80, .77], khaki: [.50, .44, .33], brown: [.34, .27, .20], blue: [.26, .33, .44], skin: [.68, .52, .42], cloth: [.42, .35, .27], glass: [.95, .62, .25], black: [.10, .11, .12], rust: [.50, .40, .30], slate: [.30, .33, .38]};
-const SHOCK = {helm: 'shut', plate: 2, big: 1.14, coat: 1, c: {cloth: MC.coal, plate: MC.iron, helm: MC.iron, dark: MC.black, eye: MC.glass, pack: MC.coal}}, LINE = {helm: 'brim', coat: 1, boots: 1, c: {cloth: MC.olive, helm: MC.drab, dark: MC.coal, face: MC.skin, scarf: MC.drab, pack: MC.brown, kit: MC.brown}}, RANGER = {helm: 'high', plate: 1, big: .98, pouch: [-.13, -.04, .05, .14], c: {cloth: MC.sand, plate: MC.moss, helm: MC.sand, dark: MC.coal, face: MC.skin, scarf: MC.blue, pack: MC.khaki, kit: MC.brown}}, PARTISAN = {helm: 'cap', c: {cloth: MC.cloth, helm: MC.brown, dark: MC.coal, face: MC.skin, scarf: MC.khaki, pack: MC.brown, kit: MC.brown}}, BLADE = {c: {plate: MC.white, cloth: MC.slate, tab: MC.ash, cloak: MC.indigo, dark: MC.black, blade: MC.glow}}, THIN = {c: {plate: MC.rust, dark: MC.coal, eye: MC.glass}};
-// The kinds, by name: what builds them, how tall they stand (m). The third of each army carries its heavy weapon, the second leads.
-const MAN_KINDS = {shock: [manSolid, {...SHOCK, pack: 'box', gun: 'carbine'}, 1.86], shockLead: [manSolid, {...SHOCK, cape: 1, gun: 'pistol'}, 1.90], shockGun: [manSolid, {...SHOCK, big: 1.2, pack: 'ammo', gun: 'heavy'}, 1.90],
-  line: [manSolid, {...LINE, pack: 'roll', gun: 'rifle'}, 1.80], lineLead: [manSolid, {...LINE, helm: 'peak', c: {...LINE.c, helm: MC.olive}, gun: 'pistol'}, 1.82], lineGun: [manSolid, {...LINE, pack: 'ammo', gun: 'heavy'}, 1.82],
-  ranger: [manSolid, {...RANGER, pack: 'box', gun: 'short'}, 1.82], rangerLead: [manSolid, {...RANGER, pack: 'tall', gun: 'short'}, 1.82], rangerGun: [manSolid, {...RANGER, big: 1.04, pack: 'ammo', gun: 'heavy'}, 1.84],
-  partisan: [manSolid, {...PARTISAN, pack: 'roll', gun: 'rifle'}, 1.78], partisanLead: [manSolid, {...PARTISAN, coat: 1, gun: 'pistol'}, 1.80], partisanGun: [manSolid, {...PARTISAN, pack: 'ammo', gun: 'heavy'}, 1.80],
-  jedi: [bladeSolid, BLADE, 1.86], jediLead: [bladeSolid, BLADE, 1.86],
-  droid: [droidSolid, {...THIN, gun: 'carbine'}, 1.90], droidLead: [droidSolid, {...THIN, c: {...THIN.c, plate: MC.sand}, gun: 'pistol'}, 1.96], droidHeavy: [droidSolid, {heavy: 1, c: {plate: MC.slate, dark: MC.black, eye: MC.glass}}, 1.95]};
+
+// Two coarse shapes retain the shoulder width, head profile, weapon length and leg colours.
+function manFar(K,d,o){
+  const {on,shell,rail,face}=K, P=MAN_PAINT, X=P.black, A=o.plate, U=o.suit, far=d===3;
+  const machine=o.droid, heavy=o.heavy, thin=machine&&!heavy, armored=o.hard||o.blade;
+  const leg=machine||o.hard?A:o.fleet?P.khaki:U, boot=machine||armored?A:P.boot;
+  const g=heavy?1.08:thin ? .52 : 1, b=heavy?285:thin?148:far?234:201;
+  on('chest');
+  if(far) {
+    shell(4,[[thin?947:879,0,thin?69:119,thin?90:154],[heavy?1560:1485,-16,thin?128:heavy?180:142,b]],A,2);
+  } else {
+    on('pelvis');
+    shell(4,[[872,0,thin?60:101,thin?125:141],[1163,0,thin?46:110,thin?58:145]],thin?P.bronze:leg,1);
+    on('chest');
+    shell(heavy?6:5,[[1110,0,thin?52:115,thin?76:142],[1386,-5,thin?111:heavy?203:147,b],[heavy?1643:1512,-16,thin?75:95,thin?104:154]],A,2);
+    if(o.gunner||o.clone&&o.lead) rail(-256,[1120,1462,133],-65,[1117,1462,144],A,1);
+  }
+  on('head');
+  if(heavy) shell(3,[[1450,121,100,84],[1731,32,89,63]],P.alloy,2);
+  else if(thin) {
+    shell(3,[[1424,-13,41,33],[1767,-20,48,46]],P.bronze,0);
+    if(far){
+      const back=[-69,1680,0],l=[-60,1831,-54],r=[-60,1831,54],tip=[221,1598,0],mid=[-22,1741,0];
+      const col=o.lead?P.yellow:A;
+      face([l,r,tip],col,mid); face([back,l,tip],col,mid); face([back,r,tip],col,mid); face([back,l,r],col,mid);
+    } else rail(-62,[1696,1832,57],212,[1557,1632,38],o.lead?P.yellow:A);
+  } else {
+    const hat=o.blade?P.cloak:o.helm;
+    if(far) shell(3,[[1471,1,122,113],[1832,-14,103,105]],hat,2);
+    else shell(4,[[1484,5,79,82],[1660,0,117,108],[1825,-13,79,82]],
+      [o.hard?hat:o.blade?P.fold:P.skin,hat],2);
+    if(!far&&o.hard) K.panel(119,1662,96,108,1718,91,X);
+  }
+  for(const s of [1,-1]){
+    const R=s>0?'R':'L', z=205*s;
+    if(!far){
+      on('arm'+R);
+      shell(3,[[1480,0,85*g,77*g,thin?176*s:z],[1136,0,52*g,52*g,z]],o.fleet?U:o.clone?o.mark:A,1);
+      on('fore'+R);
+      shell(3,[[1200,0,56*g,52*g,z],[793,3,43*g,38*g,z]],armored||machine?A:U,0);
+    }
+    on('leg'+R);
+    shell(3,[[978,0,91*g,82*g,93*s],[492,6,64*g,56*g,100*s]],leg,0);
+    on('shin'+R);
+    if(far){
+      const a=[63*g,535,100*s-62*g],b=[63*g,535,100*s+62*g],c=[-56*g,535,100*s];
+      const e=[108*g,0,105*s],f=[-42*g,0,105*s],mid=[4,288,103*s];
+      face([a,b,e],boot,mid); face([b,c,f,e],boot,mid); face([c,a,e,f],boot,mid);
+    } else shell(3,[[535,8,67*g,62*g,100*s],[71,0,48*g,50*g,105*s]],boot,0);
+    if(!far){
+      // A closed heel and one sloping upper face, shared by the two toe corners.
+      const z0=105*s,t=47*g,h=[-72,0,z0-t],i=[-72,0,z0+t],j=[-72,122,z0+t],k=[-72,122,z0-t];
+      const p=[174,0,z0-t],q=[174,0,z0+t],mid=[8,47,z0];
+      face([h,i,j,k],boot,mid); face([h,k,p],boot,mid); face([i,j,q],boot,mid); face([k,j,q,p],boot,mid);
+    }
+  }
+  if(!heavy) manWeapon(K,d,o);
+  else { on('gun'); rail(-54,[1132,1216,49,12],475,[1152,1193,36,12],P.seam,far?0:2); }
+}
+function manSolid(K,d,o){
+  if(o.blade){
+    const {cloak,fold}=MAN_PAINT, n=d===0?6:4;
+    const cloth=(j,i)=>i===0||i===3?fold:cloak;
+    K.on('chest');
+    K.shell(n,[[1517,-116,45,147],[1011,-190,39,246]],cloth,d<2?1:0);
+    K.on('pelvis');
+    K.shell(n,[[1050,-186,42,241],[294,-269,44,328]],cloth,d<2?2:0);
+  }
+  if(d>=2) return manFar(K,d,o);
+  manTrunk(K,d,o);
+  manHead(K,d,o);
+  manLimbs(K,d,o);
+  manWeapon(K,d,o);
+}
+// The light chassis has an exposed central spine, a raked optical head and a radio pack.
+// The heavy chassis has a recessed sensor cowl, a ribbed waist and a forearm emitter.
+function droidSolid(K,d,o) {
+  if(d>=2) return manFar(K,d,o);
+  const {on,rail,shell,panel,face}=K, P=MAN_PAINT, X=P.black, A=o.plate, H=o.heavy, M=H?P.steel:P.bronze;
+  const n=d?4:6, m=d?3:4, stripe=o.lead?P.yellow:M;
+  on('pelvis');
+  shell(n,[[880,1,53,H?136:105],[969,-5,H?104:76,H?168:128],[1020,0,H?85:57,H?107:75]], [M,A],3);
+  if(H){
+    shell(n,[[977,0,89,106],[1248,-5,126,148]],P.seam,0);
+    if(!d) for(const y of [1040,1105,1170]) panel(106+(y-1040)*.15,y,66,109+(y-1040)*.15,y+21,64,M);
+    on('chest');
+    shell(6,[[1129,3,127,139],[1289,-5,184,234],[1460,-15,202,267],[1610,-28,142,205],[1695,-40,91,106]],
+      (j,i)=>j===0?M:i===0&&j>1?P.seam:j>1?P.alloy:A,3);
+    rail(129,[1241,1491,113],204,[1322,1451,89],A,2);
+    if(!d) {
+      rail(-206,[1280,1520,137],-121,[1242,1587,153],M,1);
+      for(const s of [-1,1]){
+        face([[202,1450,83*s],[146,1569,99*s],[105,1517,220*s],[145,1449,185*s]],P.alloy);
+        face([[-207,1300,46*s],[-207,1480,46*s],[-207,1480,120*s],[-207,1300,120*s]],P.seam,[0,1350,0]);
+      }
+      panel(206,1381,12,206,1406,12,P.lamp,-64);
+    }
+    on('head');
+    shell(5,[[1445,153,53,57],[1581,128,82,78],[1694,44,94,76],[1735,22,43,44]],(j,i)=>i===0&&j===1?M:P.alloy);
+    panel(212,1567,39,203,1596,37,X);
+    if(!d) panel(214,1574,22,208,1586,20,P.lamp);
+  } else {
+    shell(m,[[984,-13,31,36],[1180,-8,34,41]],M,0);
+    on('chest');
+    shell(n,[[1130,0,50,69],[1248,2,93,105],[1413,-2,100,160],[1489,-15,63,119]],
+      (j,i)=>j===0?M:j===2&&i===0&&o.lead?P.yellow:A,3);
+    rail(-201,[1181,1498,76],-69,[1156,1480,87],A,1);
+    shell(3,[[1466,-159,7,8,-48],[1820,-179,4,4,-48]],M,2);
+    if(!d){
+      rail(-215,[1225,1418,49],-195,[1219,1422,52],M,1);
+      rail(-221,[1301,1399,40],-210,[1298,1401,42],A,1);
+      panel(101,1335,44,102,1381,46,o.lead?P.yellow:M);
+      panel(104,1345,19,104,1362,18,P.id);
+    }
+    shell(4,[[1425,0,30,173],[1474,0,29,173]],M,0);
+    shell(m,[[1468,-15,25,26],[1574,-5,26,26]],M,0);
+    on('head');
+    shell(m,[[1531,-6,23,23],[1740,-18,26,24]],A,0);
+    // Longitudinal stepped wedge. The neck joins under the rear section.
+    rail(-86,[1685,1795,38],11,[1679,1827,67],A,1);
+    rail(11,[1679,1827,67],91,[1639,1760,55],o.lead?P.yellow:A,0);
+    rail(91,[1639,1760,55],217,[1563,1646,35],A,2);
+    if(!d){
+      for(const s of [-1,1]){
+        face([[30,1730,66*s],[33,1767,66*s],[76,1747,60*s],[70,1708,60*s]],X,[0,1745,0]);
+        face([[117,1644,53*s],[179,1605,44*s],[194,1620,42*s],[122,1663,53*s]],M,[60,1663,0]);
+      }
+      panel(218,1577,26,218,1589,26,M);
+      rail(-79,[1594,1736,23],-39,[1624,1746,28],stripe,9);
+    }
+  }
+  for(const s of [1,-1]){
+    const R=s>0?'R':'L', z=205*s, u=H?65:32;
+    on('arm'+R);
+    if(d) shell(4,[[1143,0,u*.72,u*.71,z],[1446,0,u+10,u+12,z],[H?1557:1512,0,u,u,198*s]], [A,H?P.alloy:o.lead?stripe:A],2);
+    else shell(4,[[1143,0,u*.72,u*.71,z],[1363,0,u*.84,u*.83,z],[1457,0,u+15,u+16,z],[H?1557:1512,0,u,u,198*s]], [H?M:A,A,H?P.alloy:o.lead?stripe:A],3);
+    on('fore'+R);
+    if(H) {
+      shell(4,[[1212,0,58,56,z],[1090,-4,74,73,z],[802,3,52,51,z]], [M,A],3);
+      if(s>0){
+        on('gun');
+        rail(-81,[1122,1223,52,12],148,[1126,1221,54,12],A);
+        if(d) rail(141,[1150,1195,48,12],476,[1154,1191,42,12],X,2);
+        else for(const t of [-1,1]) rail(141,[1150,1195,17,12+t*24],476,[1154,1191,17,12+t*24],X,2);
+      } else rail(-41,[764,900,44,z],51,[784,912,40,z],M);
+    } else {
+      shell(m,[[1193,0,36,32,z],[938,1,25,24,z]],A,1);
+      rail(-26,[805,962,22,z],37,[816,935,26,z],M);
+    }
+    on('leg'+R);
+    if(d) shell(4,[[960,0,u*1.14,u*1.07,96*s],[495,5,u*.87,u*.80,100*s]],A,0);
+    else shell(4,[[954,-1,u,u,96*s],[780,6,u*1.23,u*1.08,98*s],[495,5,u*.80,u*.72,100*s]],A,0);
+
+    on('shin'+R);
+    shell(4,[[467,4,u*1.14,u*1.12,100*s],[551,4,u*1.14,u*1.12,100*s]],M);
+    if(d) shell(4,[[511,0,u,u*.92,100*s],[72,0,u*.74,u*.73,105*s]],A,0);
+    else shell(4,[[511,0,u*.80,u*.75,100*s],[336,-11,u*1.07,u,102*s],[72,0,u*.68,u*.67,105*s]],A,0);
+    on('foot'+R);
+    rail(-80,[0,107,H?55:37,105*s],173,[0,40,H?63:42,105*s],A);
+  }
+  if(!H) manWeapon(K,d,o);
+}
+const MAN_KINDS = (() => {
+  const p=MAN_PAINT, all={};
+  function squad(key,kit,gun,heights){
+    for (const [i,suffix] of ['','Lead','Gun'].entries()){
+      const weapon=i===2?'heavy':i===1&&!kit.clone?'pistol':gun;
+      all[key+suffix]=[manSolid,{...kit,lead:i===1,gunner:i===2,gun:weapon},heights[i]];
+    }
+  }
+  squad('shock',{hard:true,plate:p.porcelain,helm:p.porcelain,suit:p.black},'carbine',[1.86,1.90,1.90]);
+  squad('line',{field:true,plate:p.fieldPlate,helm:p.cap,suit:p.field},'rifle',[1.80,1.82,1.82]);
+  squad('ranger',{hard:true,clone:true,mark:p.blue,plate:p.ice,helm:p.ice,suit:p.seam},'compact',[1.82,1.82,1.84]);
+  squad('partisan',{fleet:true,plate:p.vest,helm:p.porcelain,suit:p.shirt},'scout',[1.78,1.80,1.80]);
+  for(const lead of [false,true]) all[lead?'jediLead':'jedi']=[manSolid,{blade:true,lead,plate:p.porcelain,helm:p.porcelain,suit:p.tunic},1.86];
+  all.droid=[droidSolid,{droid:true,plate:p.sand,gun:'carbine'},1.90];
+  all.droidLead=[droidSolid,{droid:true,plate:p.sand,lead:true,gun:'pistol'},1.96];
+  all.droidHeavy=[droidSolid,{droid:true,plate:p.iron,heavy:true},1.95];
+  return all;
+})();
 // How far a level's surface is from the near one's, in metres (nine corners of ten lie nearer; measured in tests/ground-soldiers-2026-12-27.cjs).
 const MAN_ERROR = [0, .022, .045, .09];
 // SOLDIERS[kind]: {size: height, levels: [{data: FIGURE_VERTEX numbers a point (x, y, z, bone, normal, 0, colour, how much of it is the army's), n: points, tris, errorM}]}, made when first asked for.
