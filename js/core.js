@@ -35588,20 +35588,21 @@ function standIn(u) { const q = C.fleetUnit(u.id || 'S', u.name || '', u.p, 0), 
 // A place [x, y] of a battle's field in the space of the fleet battle, and back. ★ Its middle lies straight below the middle of the plane the fleets fight on, its x along theirs, its y along their z. (This is the one place that says so.)
 const skyFloor = (w, sys) => { const P = w && sys != null ? R.sysPlanet(w, sys) : null;return P ? P.center[1] + P.radius : 0; };
 const skyPlace = (w, L, at) => [at[0] - MAP.W / 2, skyFloor(w, L?.sys), at[1] - MAP.H / 2], skyField = p => [p[0] + MAP.W / 2, p[2] + MAP.H / 2];
-// Where a ship best stands to fire at the ground at `at`: its height is the one it has, straight over it, or so much to the side (shares of its height) that its guns bear; its bow to the place or its side, whichever brings the most guns. → {post, yaw, guns}
+// Where a ship best stands to fire at the ground at `at`: its height is the one it has, straight over it, or so much to the side (shares of its height) that its guns bear; its bow to the place or its side, whichever brings the most guns. Never within SUPPORT.clearM of an enemy ship (foes): there it would have to break off as soon as it came. → {post, yaw, guns}, null: no such place
 const SKY_SIDE = Object.freeze([0, .35, .7, 1]);
-function skyPost(u, at, from, slot, gap = SUPPORT.gapM) {
+const skyClear = (p, foes) => !foes?.some(e => hyp(e.pos[0] - p[0], e.pos[1] - p[1], e.pos[2] - p[2]) < SUPPORT.clearM * 1.1);
+function skyPost(u, at, from, slot, gap = SUPPORT.gapM, foes = null) {
  const h = Math.max(1, from[1] - at[1]), dx = from[0] - at[0], dz = from[2] - at[2], l = hyp(dx, dz), way = l > 1 ? [dx / l, dz / l] : [-1, 0], face = l > 2 * MAP.W ? Math.atan2(-way[1], -way[0]) : u.yaw || 0/* over it already: as it lies */, a = slot * 2.399963, r = slot ? gap * Math.sqrt(slot) : 0, off = [Math.cos(a) * r, Math.sin(a) * r];let best = null;
- for (const k of SKY_SIDE) for (const t of [0, Math.PI / 2, -Math.PI / 2]) { const q = Object.assign(Object.create(u), {pos: [at[0] + way[0] * h * k + off[0], from[1], at[2] + way[1] * h * k + off[1]], yaw: face + t}), n = C.skyShotGuns(q, at, SUPPORT.shotTT).length;if (!best || n > best.guns * 1.05) best = {post: q.pos, yaw: q.yaw, guns: n}; }
+ for (const k of SKY_SIDE) for (const t of [0, Math.PI / 2, -Math.PI / 2]) { const q = Object.assign(Object.create(u), {pos: [at[0] + way[0] * h * k + off[0], from[1], at[2] + way[1] * h * k + off[1]], yaw: face + t});if (!skyClear(q.pos, foes)) continue;const n = C.skyShotGuns(q, at, SUPPORT.shotTT).length;if (!best || n > best.guns * 1.05) best = {post: q.pos, yaw: q.yaw, guns: n}; }
  return best;
 }
 // The ships that are to fire for a landing go to their places and stay there; those that cannot any more (an enemy near, a jump, out of action) are let go to what they were doing. L.posts: whose place is whose. F (supportOver's) keeps those that stand ready, F.coming the others.
 function skyDuty(w, L, F) {
- const P = L.posts ||= {}, able = new Map(F.ships.map(q => [q.id, q])), field = skyPlace(w, L, [MAP.W / 2, MAP.H / 2]), wide = Math.max(SUPPORT.gapM, ...F.ships.map(q => (q.unit.p.len || 0) * 1.5)), ready = [], coming = [];
+ const side = L.side, P = L.posts ||= {}, able = new Map(F.ships.map(q => [q.id, q])), field = skyPlace(w, L, [MAP.W / 2, MAP.H / 2]), wide = Math.max(SUPPORT.gapM, ...F.ships.map(q => (q.unit.p.len || 0) * 1.5)), ready = [], coming = [], foes = R.systemUnits(w, L.sys).filter(e => e.side !== side && R.fighting(e) && !e.warp && !e.convoy);
  for (const u of w.units.values()) if (u.fireMission?.landing === L.id && !able.has(u.id) && !F.shield) R.missionEnd(w, u);
  for (const q of F.ships) {
   const u = q.unit;if (P[q.id] == null) { const used = new Set(Object.entries(P).filter(([id]) => { const x = w.units.get(id);return x && !x.dead && x.fireMission?.landing === L.id; }).map(([, i]) => i));let i = 0;while (used.has(i)) i++;P[q.id] = i; }
-  if (!R.missionOn(u) || u.fireMission.landing !== L.id) { const s = skyPost(u, field, u.pos, P[q.id], wide);if (!(s.guns > 0)) continue;R.missionGive(w, u, {kind: 'ground', landing: L.id, post: s.post, yaw: s.yaw}); }
+  if (!R.missionOn(u) || u.fireMission.landing !== L.id || !skyClear(u.fireMission.post, foes) && R.missionState(u) === 'way') { const s = skyPost(u, field, u.pos, P[q.id], wide, foes);if (!(s?.guns > 0)) { if (u.fireMission?.landing === L.id) R.missionEnd(w, u);F.busy++;continue; }R.missionGive(w, u, {kind: 'ground', landing: L.id, post: s.post, yaw: s.yaw}); }
   const st = R.missionState(u);if (st === 'ready') ready.push(q);else coming.push({id: q.id, name: q.name, state: st, m: Math.round(hyp(u.pos[0] - u.fireMission.post[0], u.pos[2] - u.fireMission.post[2]))});
  }
  F.ships = ready;F.coming = coming;return F;
@@ -35669,13 +35670,18 @@ function supportTargets(b, sd) {
   const reach = Math.max(...e.prof.weapons.map(w => w.range)), d = hyp(e.pos[0] - lz[0], e.pos[1] - lz[1]);out.push({e, s: (d < reach && los(b, e.pos, lz, e.eye, 9) ? 2 : 0) + (e.kind === 'fort' ? 1 : 0) - (e.key === 'keep' ? .5 : 0)}); }
  return out.sort((p, q) => q.s - p.s || p.e.hp - q.e.hp || (p.e.id < q.e.id ? -1 : 1)).map(q => q.e);
 }
+// Where a ship's guns are laid on what they fire at: what is built on the ground they see for themselves; where a vehicle stands is what those below tell them, as far off as it is told to a howitzer (LOB.seen), and less with every salvo while it has not moved.
+function toldPlace(b, id, e) {
+ if (e.kind !== 'veh') return e.pos;const M = b.told ||= {}, was = M[id], n = was && was.id === e.id && hyp(was.at[0] - e.pos[0], was.at[1] - e.pos[1]) < LOB.near ? was.n + 1 : 0, r = LOB.seen * Math.pow(LOB.learn, n) * Math.sqrt(-2 * Math.log(1 - b.rand())), a = b.rand() * 2 * Math.PI;M[id] = {id: e.id, at: [...e.pos], n};
+ return [e.pos[0] + r * Math.cos(a), e.pos[1] + r * Math.sin(a)];
+}
 function supportTick(b) {
  const F = b.support, T = b.time, K = SUPPORT;
  if (F) {
   const sd = b.sides[F.side], hold = sd.hold > T + FLIGHT.view, own = b.units.filter(u => u.side === sd.id && onField(u)).map(u => u.pos), down = b.landers.filter(L => L.side === sd.id && L.lost == null && T < L.t3 && T > L.t1 - 15), lead = sd.ai || sd.assist, Y = K.yields[sd.yield] || K.yields[0], wide = Math.cbrt(Y.k), seen = [...deepPlaces(sd), ...supportTargets(b, sd)], list = hold && (sd.open || sd.late > 0) && !seen.length ? b.map.objectives.filter(o => o.owner !== sd.id).map(o => ({pos: o.pos || [o.x, o.y], kind: 'place'})).filter(o => !warded(b, o.pos)) : seen, clear = (p, r) => ![...own, ...down.map(L => L.at)].some(q => hyp(q[0] - p[0], q[1] - p[1]) < r), S = b.salvo ||= {};
   if (sd.mark && T >= sd.mark.until) sd.mark = null;
   F.ships.forEach((q, i) => {
-   if (S[q.id] == null) S[q.id] = T + (i % 4) * 4;if (T < S[q.id]) return;const far = list.filter(e => clear(e.pos, Math.max(K.safeM, K.safe * q.sigma) * wide)), at = sd.mark ? sd.mark.at : lead && far.length ? far[(i + (hold && (sd.open || sd.late > 0) ? Math.round(T / K.every) : 0)/* the places in turn */) % Math.min(far.length, 3)].pos : null;if (!at) return;
+   if (S[q.id] == null) S[q.id] = T + (i % 4) * 4;if (T < S[q.id]) return;const far = list.filter(e => clear(e.pos, Math.max(K.safeM, K.safe * q.sigma) * wide)), e = !sd.mark && lead && far.length ? far[(i + (hold && (sd.open || sd.late > 0) ? Math.round(T / K.every) : 0)/* the places in turn */) % Math.min(far.length, 3)] : null, at = sd.mark ? sd.mark.at : e ? toldPlace(b, q.id, e) : null;if (!at) return;
    S[q.id] = T + K.every;
    const guns = q.heavy?.[sd.yield || 0] ?? q.guns;if (guns > 0) (b.asks ||= []).push({side: sd.id, ship: q.id, at: [...at], n: guns, fired: 0, t0: T, tt: K.shotTT * Y.k, wide});
   });
@@ -35707,7 +35713,7 @@ function burst(b, s) {
  const S = SUPPORT, z = s.wide || 1/* 2026-12-27 a howitzer's shell (lobFire): its own strike, as wide as its power has it */, K = z === 1 ? S : {men: S.men, menM: S.menM * z, blast: S.blast * z, shock: S.shock * z}, shot = s.shot || {...C.groundBolt(s.tt || S.shotTT), ion: false, tt: s.tt || S.shotTT}, by = s.by ? b.units.find(u => u.id === s.by) : null;b.fx.push({t: b.time, at: [...s.at], k: 'n', side: s.side, ...(z === 1 ? {} : {wide: z})});
  for (const t of [...b.units]/* one that loses a leg becomes a unit of its own */) {
   if (!onField(t) || s.ship && warded(b, t.pos)) continue;const was = t.n, d = hyp(t.pos[0] - s.at[0], t.pos[1] - s.at[1]), from = d > 1 ? s.at : [t.pos[0], t.pos[1] - 1];
-  if (t.kind === 'inf') { if (d < K.menM) fell(b, t, killInf(b, t, sround(b, K.men * (t.rank ? RANK.bomb : 1) * coverOf(b, t) * (1 - d / K.menM))), from); }
+  if (t.kind === 'inf') { if (d < K.menM) fell(b, t, killInf(b, t, sround(b, K.men * (s.ship ? Math.min(1, t.n / (t.n0 || t.n)) : 1)/* 2026-12-28 K.men is of a company at full strength: of one that has lost half, half as many stand where the shot falls. (The ships' shots come down in one place now, salvo after salvo; the howitzers', which scatter, count as before.) */ * (t.rank ? RANK.bomb : 1) * coverOf(b, t) * (1 - d / K.menM))), from); }
   else { const k = fromPlace(t, s.at).reduce((n, v) => n + Math.max(0, 1 - Math.max(0, v - Math.max(t.prof.dims[0], t.prof.dims[1]) / 2) / K.blast), 0);if (k > 0) hitVehicle(b, t, shot, from, k, t.body ? s.at : from, s.way || [STRIKE.dive[0] * Math.cos(s.dir), STRIKE.dive[1], STRIKE.dive[0] * Math.sin(s.dir)]); }
   if (by && t.side !== s.side && t.n < was) by.kills += was - t.n;
  }
@@ -36574,7 +36580,7 @@ function orderLanding(w, groupId, opt = {}) {
  const other = w.sides.find(sd => sd.id !== g.side && sd.home?.includes(c.sys)) || w.sides[s.held], att = Z ? g.side : 0, own = Z ? 0 : g.side === 0 ? 0 : other?.id === 0 ? 1 : null;/* where the landing side, and side 0 of the fleet battle, are in b.sides */
  const b = c.gen ? genBattle(w, seed, ground, {forces, air: {sorties: 0}, lift: craft.length ? {...c.lift, craft} : c.lift}) : Z ? createBattle({seed, planet: {kind: ground.kind, name: s.name, ...ground.where}, ...(ground.land ? {land: ground.land} : {}), sides: w.sides.map(sd => ({faction: sd.faction, name: sd.name, ai: !!sd.ai, assist: !sd.ai, ...(sd.id === g.side ? {role: 'attack', forces, air: {sorties: Math.min(12, Math.ceil(air / 4))}, lift: craft.length ? {...c.lift, craft} : c.lift} : {role: 'defend', forces: Z.force, air: {sorties: 0}})}))}) : createBattle({seed, planet: {kind: ground.kind, name: s.name, ...ground.where}, ...(ground.land ? {land: ground.land} : {}), sides: [{faction, name: w.sides[g.side].name, ai: !opt.assist, assist: !!opt.assist, role: 'attack', forces, air: {sorties: Math.min(12, Math.ceil(air / 4))}, lift: craft.length ? {...c.lift, craft} : c.lift}, {faction: foe, name: foe === 'neutral' ? `${s.name}防衛軍` : R.FACTIONS[foe].name, ai: true, role: 'defend', forces: garrison(foe, s.pop || 1), air: {sorties: 0}}]});
  if (Z && !b.units.some(u => u.side === g.side)) return {ok: false, why: 'hold'};/* nobody would come down: a battle without an attacker has no end but its time */
- if (Z) b.sides[att].shipsDown = !c.contested;if (b.sides[att].lift?.craft && (Z || b.map.land)) b.support = supportOver(w, {sys: c.sys, side: g.side, att});const lid = 'L' + (w.nextId++);if (b.support) { b.world = true;skyDuty(w, {id: lid, sys: c.sys, att, b}, b.support); }start(b);const L = {id: lid, sys: c.sys, side: g.side, group: g.id, units: c.units.map(u => u.id), b, t0: w.time, acc: 0, done: false, live: !!opt.live, att, own, ...(c.gen ? {gen: true} : {})};
+ if (Z) b.sides[att].shipsDown = !c.contested;if (b.sides[att].lift?.craft && (Z || b.map.land)) b.support = supportOver(w, {sys: c.sys, side: g.side, att});const lid = 'L' + (w.nextId++);if (b.support) { b.world = true;skyDuty(w, {id: lid, sys: c.sys, side: g.side, att, b}, b.support); }start(b);const L = {id: lid, sys: c.sys, side: g.side, group: g.id, units: c.units.map(u => u.id), b, t0: w.time, acc: 0, done: false, live: !!opt.live, att, own, ...(c.gen ? {gen: true} : {})};
  (w.landings ||= []).push(L);if (Z) { Z.landing = L;Z.tries++;Z.state = 'fight'; }for (const x of craft) if (x.src.squad) w.squads.get(x.src.squad).landing = L.id;/* those craft do not fly sorties meanwhile */
  R.logEvent(w, `${s.name}${c.gen ? `の${SITES.shield.name}` : ''}へ揚陸作戦を開始（${g.name}、陸戦兵力 ${c.troops} 名）`, {side: g.side, sys: c.sys});
  if (w.result && !L.live) landingEnd(w, L);/* the fleet battle's clock stands still by now: there is nothing left that would fight it out */
