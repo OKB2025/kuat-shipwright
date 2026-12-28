@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"></noscript>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="js/design-ui.css?v=ddb924fb186a">
+<link rel="stylesheet" href="js/design-ui.css?v=b71d2c9ace87">
 
 
 
@@ -1495,6 +1495,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
   <div class="title-inner">
     <header class="title-head">
       <div class="title-brand"><span class="title-kicker">KUAT DRIVE YARDS · DESIGN BUREAU</span><h1 id="titleName">航宙艦設計局</h1><p class="title-sub">KUAT SHIPWRIGHT</p></div>
+      <div class="title-tools"><label class="ks-language" translate="no">Language / 言語 <select data-language aria-label="Language / 言語"><option value="ja">日本語</option><option value="en">English</option></select></label><button type="button" class="title-snd" data-title-sound><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>設定</button></div>
       
     </header>
     <div class="title-body">
@@ -1541,7 +1542,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
       <button type="button" class="tagain" data-title-again hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15l5-7h9l5 3-5 6H4z"/><path d="M2 20h14"/></svg><b>同じ条件でもう一度出撃</b></button>
       <button type="button" class="tlast" data-title-last disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 11-3-6.2M20 3v5h-5"/></svg><span><b>前の続き</b><small></small></span></button>
     </div>
-    <footer class="title-foot"><label class="ks-language" translate="no">Language / 言語 <select data-language aria-label="Language / 言語"><option value="ja">日本語</option><option value="en">English</option></select></label>
+    <footer class="title-foot">
       <ol class="title-steps" id="titleSteps" aria-label="読み込みの進行">
         <li data-step="data">3Dモデル素材</li><li data-step="engine">設計エンジン</li><li data-step="view">3D表示</li><li data-step="draft">下書きの先読み</li>
       </ol>
@@ -1549,7 +1550,6 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
       <p class="title-status" id="preloadStatus" role="status" aria-live="polite" hidden></p>
       <button type="button" class="title-credit title-land" data-landscape>全画面・横向きにする</button>
       <button type="button" class="title-credit ks-rot-only" data-rotflip>画面の向きを反転</button>
-      <button type="button" class="title-credit title-snd" data-title-sound><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>設定</button>
       <button type="button" class="title-credit" data-title-credits>使用素材とライセンス</button>
     </footer>
   </div>
@@ -1742,7 +1742,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
 <script>/* The English catalog (~0.9 MB) is loaded only when the page starts in English (same rule as js/i18n.js); a Japanese start goes on without it, and switching language fetches it then. */
 window.KS_EN_SRC="js/lang-en.js?v=ca336b3d2a";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
 <script src="js/i18n.js?v=8c5b016a66"></script>
-<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8300,"data/reference.js":14828732,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":8831085,"js/core.js":6378251,"js/gfx.js":860379,"js/engine.js":104490,"js/app.js":3177340},"hashes":{"js/asset-cache.js":"eff56e2979d1777e0d7801724e2656b69e3fc15ad11cce8776ff7b4afa3c5a20","data/reference.js":"502cda36d02c8c630483b9fc456eb72034b78dbba7d62cd554aa4e52907c9224","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"7740f4a505e816de142c976a4c1617e56da3254d902203aeb1de6ca5111c0b29","js/core.js":"916a9705a67ee345642d8a8049464a611e32b975d687c6e6c471bca0dc7f9a96","js/gfx.js":"253a9aa4c793f4bd4fd9e2babef9975870b784f8281453a0a6fc4aa4b411b953","js/engine.js":"1ee743dd8cf80da4cb953bcc5cb7b1b383f254f4a97c289e18c933e04c71f006","js/app.js":"e704b9e4321c1115b7fbc200496600e91b9a71278284c648305bd57524956962"},"preload":"js/asset-cache.js"};</script>
+<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8300,"data/reference.js":14828732,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":8831085,"js/core.js":6378251,"js/gfx.js":860581,"js/engine.js":104490,"js/app.js":3177340},"hashes":{"js/asset-cache.js":"eff56e2979d1777e0d7801724e2656b69e3fc15ad11cce8776ff7b4afa3c5a20","data/reference.js":"502cda36d02c8c630483b9fc456eb72034b78dbba7d62cd554aa4e52907c9224","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"7740f4a505e816de142c976a4c1617e56da3254d902203aeb1de6ca5111c0b29","js/core.js":"916a9705a67ee345642d8a8049464a611e32b975d687c6e6c471bca0dc7f9a96","js/gfx.js":"2bfdd094a4184dcb04b67f5a9790aa162789074384e7c61619719db922c4a186","js/engine.js":"1ee743dd8cf80da4cb953bcc5cb7b1b383f254f4a97c289e18c933e04c71f006","js/app.js":"e704b9e4321c1115b7fbc200496600e91b9a71278284c648305bd57524956962"},"preload":"js/asset-cache.js"};</script>
 <script src="js/asset-cache.js?v=eff56e2979d1"></script>
 <script>
 /* ============================================================

@@ -3272,18 +3272,18 @@ void main(){vec2 p=vP*2.0-1.0;vec3 r=uFz+uFx*p.x+uFy*p.y,c=vec3(0.0);float a=0.0
   if(m<1.0){float ring=0.0;ring+=line(m-0.96,w)+0.7*line(m-0.80,w)+0.5*line(m-0.52,w);float an=atan(q.y,q.x)*7.6394373;ring+=0.6*step(0.80,m)*step(m,0.90)*step(fract(an+0.04),0.08);
    float lamp=exp(-m*m*26.0);c+=vec3(0.020,0.032,0.050)*(1.4-m)+blue*(0.10*exp(-m*m*3.0)+0.55*ring)*uH.z+pale*lamp*1.3*uH.z;a=0.94;}}
  if(a==0.0){float A=dot(d,d),B=dot(o,d),D=B*B-A*(dot(o,o)-uR.z*uR.z);if(D>0.0){float t=(-B-sqrt(D))/A,y=uE.y+r.y*t;if(t>0.0&&y<uP.y&&y>uP.y-uP.w){float h=(uP.y-y)/uP.w;c+=vec3(0.026,0.040,0.060)*(1.0-0.6*h)+blue*(0.75*exp(-h*22.0)+0.30*exp(-abs(h-0.62)*40.0))*uH.z;a=0.94;}}}
- /* the light: a cone that opens from the lamp to the ship's width */
- {float H=uH.x-uP.y,s=(1.0-uR.w)/(uH.y-uP.y),R=uR.w+s*(uE.y-uP.y),A=dot(d,d)-s*s*r.y*r.y,B=dot(o,d)-s*R*r.y,D=B*B-A*(dot(o,o)-R*R);
-  if(A>0.0&&D>0.0){float q=sqrt(D),t0=(-B-q)/A,t1=(-B+q)/A,ya=(uP.y-uE.y)/r.y,yb=(uH.x-uE.y)/r.y;t0=max(t0,min(ya,yb));t1=min(t1,max(ya,yb));t0=max(t0,0.0);
-   if(t1>t0){float t=(t0+t1)*0.5,h=clamp((uE.y+r.y*t-uP.y)/H,0.0,1.0),wide=uR.w+s*H*h;vec2 k=o+d*t0;float an=atan(k.y,k.x),beam=0.80+0.20*sin(an*17.0+uD.w*0.21)*sin(an*7.0-uD.w*0.13);
-    float dens=(t1-t0)*length(d)/max(wide,0.08);c+=blue*(0.030+0.17*pow(1.0-h,2.2))*(1.0-smoothstep(0.72,1.0,h))*dens*beam*uH.z;}}}
+ /* the light: it opens from the lamp to the ship's width and goes on up through the ship; ten looks along the ray */
+ {float A=dot(d,d),B=dot(o,d),D=B*B-A*(dot(o,o)-1.05),ry=abs(r.y)<1e-4?1e-4:r.y,ya=(uP.y-uE.y)/ry,yb=(uH.x-uE.y)/ry;if(D>0.0){float q=sqrt(D),t0=max(max((-B-q)/A,min(ya,yb)),0.0),t1=min((-B+q)/A,max(ya,yb));
+  if(t1>t0){float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))),st=(t1-t0)*0.1,sum=0.0;for(int i=0;i<10;i++){float t=t0+(float(i)+n)*st;vec2 k=o+d*t;float y=uE.y+r.y*t,h=clamp((y-uP.y)/(uH.x-uP.y),0.0,1.0),w=mix(uR.w,1.0,clamp((y-uP.y)/(uR.x*0.34),0.0,1.0)),m=length(k)/w;
+    if(m<1.0){float an=atan(k.y,k.x),ray=0.72+0.28*sin(an*19.0+uD.w*0.23)*sin(an*7.0-uD.w*0.17);sum+=(1.0-smoothstep(0.55,1.0,m))*ray*(0.10+pow(1.0-h,1.6))/(w*w+0.05);}}
+   c+=mix(blue,pale,0.25)*min(0.60,sum*st*sqrt(A)*0.105)*uH.z;}}}
  if(ship>0.5){float z=uD.x+g.w*uD.y;vec3 P=uE+r*z;vec4 l=at(vec2(-1.0,0.0)),R=at(vec2(1.0,0.0)),u=at(vec2(0.0,1.0)),v=at(vec2(0.0,-1.0));
   float rim=step(0.995,max(max(l.w,R.w),max(u.w,v.w))),bend=max(1.0-dot(l.xyz,R.xyz),1.0-dot(u.xyz,v.xyz)),fold=max(abs(l.w+R.w-2.0*g.w),abs(u.w+v.w-2.0*g.w))*uD.y/uD.z;
   float edge=max(rim,max(0.62*smoothstep(0.05,0.42,bend),0.80*smoothstep(7.0,26.0,fold))),up=dot(g.xyz,uUp),glance=pow(1.0-g.z,2.0),low=1.0-clamp((P.y-uH.y)/(uH.x-uH.y),0.0,1.0);
   float scan=0.80+0.20*sin(P.y/uD.z*1.35-uD.w*2.2),band=exp(-pow((P.y-uH.w)/((uH.x-uH.y)*0.05),2.0));
-  float face=0.075+0.10*glance+0.12*max(0.0,-up)+0.055*max(0.0,up)+0.07*low;
+  float face=0.10+0.14*glance+0.16*max(0.0,-up)+0.06*max(0.0,up)+0.09*low;
   c=c*0.72+(blue*face*(0.55+0.45*scan)*1.5+mix(blue,pale,0.35+0.65*edge)*edge*0.92*(0.84+0.16*scan)+blue*band*(0.10+0.35*edge))*uH.z;a=max(a,0.42);}
- else{float k=0.0;for(int i=0;i<8;i++){float q=float(i)*0.7853982;vec2 e=vec2(cos(q),sin(q));k+=cover(e*2.4)*0.6+cover(e*6.0)*0.4;}c+=blue*k*0.050*uH.z;}
+ else{float k=0.0;for(int i=0;i<8;i++){float q=float(i)*0.7853982;vec2 e=vec2(cos(q),sin(q));k+=cover(e*2.4)*0.6+cover(e*6.0)*0.4;}c+=mix(blue,pale,0.2)*k*0.075*uH.z;}
  gl_FragColor=vec4(min(c,vec3(1.0)),a);}`.replace('void main(){vec2 p', `float line(float x,float w){return 1.0-smoothstep(0.0,1.0,abs(x)/w);}
 float fwid(float m,float t){return max(0.007,uD.z*1.6*t/max(uD.x+uD.y*0.5,1.0)/(uR.y*uR.z)*(1.0+m));}
 void main(){vec2 p`);
@@ -3300,7 +3300,7 @@ Renderer.prototype.holoDrop = function () { const S = this.holo, gl = this.gl; i
 Renderer.prototype.holoBox = function () {
   const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], off = this.off || [0, 0, 0]; for (const n of HOLO_MESHES) { const mm = this.meshes[n]; if (mm?.count && mm.bb) for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], mm.bb[k] + off[k]); b[k + 3] = Math.max(b[k + 3], mm.bb[k + 3] + off[k]); } }
   if (!b.every(Number.isFinite)) return null; const L = b[3] - b[0], H = b[4] - b[1], W = b[5] - b[2], big = Math.max(L, W, H), A = Math.max(L * .54, big * .2), B = Math.max(W * .6, A * .34);
-  return {b, big, x: (b[0] + b[3]) / 2, z: (b[2] + b[5]) / 2, y: b[1] - big * .15, A, B, table: .66, lamp: .09, rim: big * .03};
+  return {b, big, x: (b[0] + b[3]) / 2, z: (b[2] + b[5]) / 2, y: b[1] - big * .17, A, B, table: .66, lamp: .09, rim: big * .03};
 };
 // Whether the ship stands on the canvas as a hologram; false: this device has no room or no program for it, and the ship is drawn as always.
 Renderer.prototype.drawHolo = function (m, opt) {
