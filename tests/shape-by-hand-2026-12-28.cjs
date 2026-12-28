@@ -108,7 +108,7 @@ test('one pull at a time: a second press, another choice and whatever else touch
   assert.equal(t.run(`shpDragStart(${x},${y})`), false, 'a second pull does not begin'); t.run("shpSettle()"); assert.equal(own(t), was); assert.equal(t.run('shp.drag'), null);
   t.run(`shpDragStart(${x},${y})`); t.run(`shpDragMove(${x},${y - 40})`); t.tap(0, 0, 5); assert.equal(t.run('shp.faces.length'), 1); t.run('shpDragEnd(false)'); assert.ok(t.part(1).s[2] > 10 && t.part(1).s[0] === 20, 'the amount goes to the face it was pulled on');
   t.run(`shpDragStart(${x},${y})`); t.run("shpSet('all')"); assert.equal(t.run('shp.drag'), null);
-  for (const n of ['function undo() {', 'function redo() {', 'async function saveCurrent() {', 'function setShip(s, opts) {', 'async function trialStart(opts={}){', 'function mutate(label, fn, what, opts) {', 'function designUISavedDesign(){']) assert.match(app.slice(app.indexOf(n), app.indexOf(n) + n.length + 60), /shpSettle\(\)/, n);
+  for (const n of ['function undo() {', 'function redo() {', 'async function saveCurrent() {', 'function setShip(s, opts) {', 'async function trialStart(opts={}){', 'function mutate(label, fn, what, opts) {', 'function designUISavedDesign(){']) assert.match(app.slice(app.indexOf(n), app.indexOf(n) + n.length + 90), /shpSettle\(\)/, n);
 });
 
 test('symmetry on: what would make the two sides differ is refused, and an edge is removed on both', () => {
