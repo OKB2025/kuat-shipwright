@@ -73,6 +73,32 @@ test('fleets saved before this read as they did', () => {
  fresh(); run(`voy.orbat.factions.republic = ${JSON.stringify(ob)}; globalThis.s0 = JSON.stringify(voy.orbat); voyCadreSync(); 1`); assert.ok(run('s0 === JSON.stringify(voy.orbat)'), 'untouched');
 });
 
+// (from the review of 2026-12-28)
+test('writing a file, or leaving a unit out, takes nothing from the fleet that is there', async () => {
+ fresh(); run(`voyCadreSave({id: 'g1', kind: 'tg', name: 'ひみつの名前', faction: 'empire', body: {formation: 'column', role: 'line', ships: [{src: 'imperial', key: 'imperial', air: [], ground: [], carried: []}]}}); globalThis.t1 = voyCadreJoin(voy.setup, 0, voyCadreGet('g1')); globalThis.sh = t1.ships[0]; R.putShipCadre(sh, voyCadreGet('std:empire:ground:empireArmy')); R.putShipCadre(sh, voyCadreGet('std:empire:air:cap')); 1`);
+ const n = J('sh.cadres.length'); run('voyScenarioExport(voy.setup)'); assert.equal(J('sh.ground.every(r => r.u > 0)'), true); run('delete t1.cadre; voyCadreSync()'); assert.equal(J('sh.cadres.length'), n);
+ run(`t1.cadre = {id: 'g1', name: 'ひみつの名前', from: 'a', sig: 'b'}; 1`); const body = run(`JSON.stringify(R.challengeOf({name: 'x', faction: 'empire', ai: voy.setup.ai[0], formations: [], fleet: voy.setup.ownOb, designs: [], game: {}}))`); assert.ok(!/"cadres?":|ひみつの名前".*"from"/.test(body)); assert.equal(J('sh.cadres.length'), n);
+ // a ship named by the player is not thrown away with ×
+ run(`t1.ships.length = 1; delete t1.cadre; globalThis.t2 = voyCadreJoin(voy.setup, 0, voyCadreGet('std:empire:tg:recon1')); t2.ships[0].customName = true; t2.ships[0].name = '私の艦'; voyRenderSetup = () => {}; voyDraftSave = () => {}; 1`); await run(`voyJoinPress('out:0:' + t2.id)`);
+ assert.equal(J(`voyObTgs(voy.setup.ownOb).some(t => t.id === t2.id)`), true); assert.equal(J('voy.setup.sel[t2.id]'), false);
+});
+
+test('at most 60 ships a side, and an enemy made by hand before is kept in the saved fleets', () => {
+ fresh(); run(`globalThis.told = []; toast = x => told.push(x); voy.store[FLEETLIB_KEY] = {version: 1, list: []}; for (let i = 0; i < 20; i++) voyCadreJoin(voy.setup, 0, voyCadreGet('std:cis:tg:line1')); 1`);
+ assert.ok(J('voySortieShips(voy.setup).length') <= 60); assert.match(J('told[0]'), /60隻まで/);
+ fresh(); run(`voy.setup.foeOb = voyAutoOrbat('rebel', 'small', R.rng(2)); globalThis.k = voyObShips(voy.setup.foeOb).length; globalThis.w = voyFoeTgs(voy.setup)[0].id; voyCadreJoin(voy.setup, 0, voyCadreGet('std:empire:tg:recon1')); voyFoeByHand(voy.setup); 1`); assert.equal(J('voyLibRead(FLEETLIB_KEY).length'), 1); assert.equal(J('voyLibRead(FLEETLIB_KEY)[0].n'), J('k')); assert.equal(J('voy.setup.foeMode'), 'manual');
+});
+
+test('a wing on its way to another ship stays where it was until that ship is chosen', async () => {
+ fresh(); run(`voyUnitsRender = () => {}; vfm.kind = 'tg'; vfm.fac = 'empire'; voyUnitsEdit(cadreCopyOf(voyCadreGet('std:empire:tg:reconf1'))); 1`); const press = k => run(`voyUnitsPress(${JSON.stringify(k)})`), n = i => J(`vfm.edit.u.body.ships[${i}].air.reduce((n, q) => n + q.n, 0)`);
+ await press('ship:1'); const a = n(1), b = n(0); await press('load:std:empire:air:mixed'); assert.equal(n(1), a + 72); await press('move:air'); assert.equal(n(1), a + 72); await press('putx'); assert.equal(n(1), a + 72); assert.equal(J('vfm.edit.ship'), 1);
+ await press('move:air'); await press('ship:0'); assert.equal(n(1), a); assert.equal(n(0), b + 72); run('vfm.edit = null; 1');
+});
+
+test('what fits is counted again only when the ship is known', () => {
+ fresh(); run(`voyCadreSave({...cadreCopyOf(voyCadreGet('std:empire:air:mixed')), id: 'w1'}); globalThis.sh = {src: 'save:nowhere', key: 'save:nowhere', air: [], ground: [], carried: []}; R.putShipCadre(sh, voyCadreGet('w1'), {cut: true, fit: (x, k, r) => r.slice(0, 2)}); globalThis.w = R.cadreCopy(voyCadreGet('w1')); w.body.pop(); voyCadreSave(w); R.syncShipCadres([sh], voyCadreGet, voyCadreFit); 1`); assert.equal(J('sh.air.length'), 2); assert.equal(J('sh.cadres.length'), 1);
+});
+
 test('every ship, craft and vehicle of the four navies has a name in katakana or its number', () => {
  for (const f of NAVIES) {
   for (const n of J(`[...voyStockDesigns().filter(d => voyServes(d, '${f}')).map(d => cadreShipName(d)), ...Object.entries(R.CRAFT).filter(([, c]) => c.example && c.faction === '${f}').map(([k]) => cadreCraftName({craft: k})), ...Object.keys(R.VEHICLES).filter(k => R.vehicleServes(k, '${f}')).map(cadreVehName)]`).map(x => x.replace(/<[^>]*>/g, ''))) { assert.doesNotMatch(n, /[a-z]{3}|class/, n); assert.ok(n.length <= 15, 'short enough to stand whole: ' + n); }
