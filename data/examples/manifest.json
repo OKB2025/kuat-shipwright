@@ -848,16 +848,16 @@
   },
   "compellor": {
    "combat": {
-    "sha256": "cef225d0cdfe8363ec207baa48f0258c209ada75f1bb7edff3200dd70d631a87"
+    "sha256": "4557b464c462f2f86628f2a78847c059d5b5117f4b658a2e91280dc5b5928599"
    },
    "design": {
-    "sha256": "caaf168053535fdfa9cad329fb774b2f467a6753ba9035463e54e6c06f012da5",
-    "jsonSha256": "6c19795277dea31a427c00f150265440564a1de29e31f3250d69735ac2ade4f2",
-    "blueprintSha256": "c0fb3f223584c31b453e0d6cb38b9f048f7f788892484ac41dcff5bd005c3d2e"
+    "sha256": "7eefcbbdd8124cadba273feae8af42a99ccacc36ef0944017c3e32c0f3ba5cf7",
+    "jsonSha256": "a666762259e1bbcbdff335a90ac3006d323f20b79454ad2423ffe38b66a3029f",
+    "blueprintSha256": "d5f89ef953b7274aeb6c338fb8c16e2457a428f9948679a7aa1a19c88ff36eff"
    },
    "prepared": {
-    "sha256": "f69665532085f652a1d01732c579027a3154c2e224bb63b2b3383f554208dd49",
-    "jsonSha256": "33981847fc5b91fe88e33d75d4225032b686a514d2c70c831c79a0eb54f07ab2"
+    "sha256": "2b427b947ae7e25c4ee90e987e27f2cf9f5e50228dbabacd20dc52f3614c4a8b",
+    "jsonSha256": "fd6618a0a1c2f1c2040fcb795bb96a14f421f4991e8a24665af6f0e8883fe30f"
    },
    "listing": {
     "name": "コンペラー級スター・クルーザー",
@@ -1441,16 +1441,16 @@
   },
   "impellor": {
    "combat": {
-    "sha256": "057e5df09545bc9dae195256aa1904d2a8eb237e6800b8589165cd56734a8392"
+    "sha256": "6e3598c10f02d97df93a78b88d05f3972f3a4894dbea2d0321d4417c4bdef5fc"
    },
    "design": {
-    "sha256": "cc4049c61fd83149b9b5cfc09328328ca2713521e7981ad55218d9a2c4669cdd",
-    "jsonSha256": "d8e78c1ee3b78d8a87540fb3b15226384226be912c45646bbfb2d82be1ede828",
-    "blueprintSha256": "211e35f45ac514c962df30692dfd22bef4742f58c3a3cddb271ccea9c8ae0c50"
+    "sha256": "638ff44c747d06d8ceadf5d57fb01e45a95e287465cb5d1e902fe28f2a83c418",
+    "jsonSha256": "f43e88f3532fd7aa70f5f3521e8fa87c53330f92c54c385094ba8255369e32d8",
+    "blueprintSha256": "fbb7f8dde01cf6939c7a5e1b4eaa0a71daf27afdcbc17508c8caeb8db7987522"
    },
    "prepared": {
-    "sha256": "134f197b93f206475ae5074649a87a5a49a4c8f7a479816668b58cf8afb969d0",
-    "jsonSha256": "06d639d3380796033944a36f5c6d3d3c23e434086d2086837d2bcc2917e88536"
+    "sha256": "dc82800339ba6584e9b86e8308f1485cba6fb518477fc41f95ecf8cfcca2fb6a",
+    "jsonSha256": "84b4f72dc99b6c55e56cdc4fbaef68288b1d690c73e52ae7e69125d24deb39ec"
    },
    "listing": {
     "name": "インペラー級フリートキャリア",

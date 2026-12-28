@@ -1001,7 +1001,7 @@ uniform vec3 uSky;uniform vec3 uGnd;uniform vec3 uEye;uniform float uAlpha;unifo
 uniform vec3 uLightCol;uniform float uLightK;uniform float uPortK;uniform vec2 uPix;uniform float uSkinScale;uniform vec4 uBlast;uniform vec3 uBlastC;
 uniform sampler2D uShadow;uniform mat4 uShM;uniform vec4 uShTile;uniform vec4 uShK;uniform vec2 uLook;uniform vec4 uStation;
 // 2026-12-27 Where a unit still fighting was struck (up to 8 places): uBurn: the place in the model's own frame and how far the soot reaches; uBurnK: how black it is, how hot it still is.
-uniform float uBurnN;uniform vec4 uBurn[8];uniform vec2 uBurnK[8];
+uniform float uBurnN;uniform vec4 uBurn[8];uniform vec4 uBurnK[8];/* 2026-12-28 z: how much of the mark is a hole, 0…1 (only the program of wrecks cuts it), w: how it burns in there */
 varying vec3 vN;varying vec2 vUv;varying vec4 vCol;varying vec3 vW;varying vec3 vS;varying vec3 vNS;varying vec3 vSD;
 float hash12(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 #ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -1088,22 +1088,34 @@ vec2 shipLights(vec3 ns){
 #ifdef WRECK
 // 2026-12-25 A piece of a broken ship. The ship is parted into cells: a point belongs to the seed nearest to it once the place itself has been pushed about by noise, so that the two sides of a tear are the same line seen
 // from either piece. All in shares of the ship's half length about its middle (uCellO). uCell: 1 where the tear runs through what is drawn (0: wholly inside), how far it wanders, how far its glow reaches, the time.
-// uSeed0: this piece's own seed, w: how hot its edges are; uSeeds: the others, w: 1/(2 × the distance to ours), 0 for none. uEyeQ: the eye in the same measure, w: metres to one of it.
-uniform vec4 uCell;uniform vec4 uSeed0;uniform vec4 uSeeds[7];uniform vec4 uEyeQ;varying vec3 vQ;
+// uSeed0: this piece's own seed, w: how hot its edges are; uSeeds: first, where it has several, all of its own (w -1; 2026-12-28 a face of heavy armour is one piece whatever its shape), then the others, w: 1/(2 × the distance to ours); 0: no more. uEyeQ: the eye in the same measure, w: metres to one of it.
+uniform float uGone;/* 2026-12-28 how much of it the fire has eaten, 0…1 */uniform vec4 uKeep;/* a fragment: only what lies about this place, w: 1/how far; 0: the whole piece */uniform vec4 uCell;uniform vec4 uSeed0;uniform vec4 uSeeds[16];uniform vec4 uEyeQ;uniform vec4 uHot;/* a hull that comes down through the air: the way it goes, w: how it glows */uniform vec3 uBurnD[8];/* the way out of the hull at each mark */varying vec3 vQ;
 vec3 h33(vec3 p){p=fract(p*vec3(0.1031,0.1030,0.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
 vec3 wn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
  return mix(mix(mix(h33(i),h33(i+vec3(1,0,0)),f.x),mix(h33(i+vec3(0,1,0)),h33(i+vec3(1,1,0)),f.x),f.y),mix(mix(h33(i+vec3(0,0,1)),h33(i+vec3(1,0,1)),f.x),mix(h33(i+vec3(0,1,1)),h33(i+vec3(1,1,1)),f.x),f.y),f.z)-0.5;}
 // the long wander of the tear, its teeth, and the plates and frames it runs along; no longer than uCell.y in all
 vec3 torn(vec3 q){return q+uCell.y*(1.05*wn(q*6.0+31.0)+0.42*wn(q*23.0+57.0)+0.40*(h33(floor(q*vec3(38.0,60.0,38.0))+91.0)-0.5));}
 // how far inside this piece's cell a place is (the distance to the nearest plane midway to another seed)
-float cellIn(vec3 q){float e=9.0;vec3 a=q-uSeed0.xyz;float a2=dot(a,a);for(int i=0;i<7;i++){vec4 s=uSeeds[i];if(s.w>0.0){vec3 b=q-s.xyz;e=min(e,(dot(b,b)-a2)*s.w);}}return e;}
+float cellIn(vec3 q){float e=9.0;vec3 a=q-uSeed0.xyz;float a2=dot(a,a);for(int i=0;i<16;i++){vec4 s=uSeeds[i];if(s.w==0.0)break;vec3 b=q-s.xyz;float b2=dot(b,b);if(s.w<0.0)a2=min(a2,b2);else e=min(e,(b2-a2)*s.w);}return e;}
 // the colour of what glows, t: 1 white hot … 0 out
 vec3 glowing(float t){return vec3(1.6*smoothstep(0.02,0.42,t),1.15*smoothstep(0.16,0.85,t),0.9*smoothstep(0.55,1.0,t));}
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 // What stands behind a tear. The hull is a shell; its far wall, seen from inside, is painted with the decks and rooms that the cut through the cell's side lays open: the look from the eye enters the cell at E, and from
 // there runs into the room behind it, to the first deck, bulkhead or frame. m: metres a pixel. Nothing (alpha 0) when the eye is in the cell itself, looking in at a hangar.
+// 2026-12-28 (user「ダメージの破壊表現の末に撃沈がある形に」) A hole where the plating is gone: a ragged ball about the mark, cut out of whatever is there. How far it reaches the way d.
+float holeR(vec3 d,vec4 b,float z){return b.w*z*(0.72+0.46*sootNoise(d*2.3+b.xyz*0.13)+0.30*sootNoise(d*6.5+b.xyz*0.31+5.0));}
+// The rooms that the wall of a hole lays open, from the place M on it (m, the ship's own frame) along the look r. hot: how it burns in there.
+vec3 rooms(vec3 M,vec3 r,float mpp,float hot){
+ vec3 q=M/uEyeQ.w,jog=(wn(q*23.0+57.0)+0.5*wn(q*61.0))*0.05*uEyeQ.w;M+=r*dot(jog,vec3(0.35));
+ float H=5.0*exp2(max(0.0,ceil(log2(max(0.2,mpp*7.0/5.0)))));H=min(H,uEyeQ.w*0.16);vec3 S=vec3(3.0*H,H,2.0*H),g=M/S,f=fract(g),id=floor(g);
+ vec3 t=(step(vec3(0.0),r)-f)*S/(sign(r)*max(abs(r),vec3(1e-4)));float D=min(t.x,min(t.y,t.z)),side=D==t.y?(r.y<0.0?0.9:0.45):0.65,h=h33(id+7.0).x,on=step(0.80-0.45*hot,h)*(0.6+0.4*sin(uCell.w*(3.0+5.0*h)+h*40.0));
+ vec2 edge=min(f.yx,1.0-f.yx)*vec2(S.y,S.x)/max(vec2(0.055*H,0.10*H),vec2(0.75*mpp));float plate=1.0-min(smoothstep(0.6,1.4,edge.x),smoothstep(0.6,1.4,edge.y)),dim=exp(-D/(1.6*H)),e=smoothstep(-0.25,0.35,wn(q*7.0+5.0).x+0.35*wn(q*29.0).y);
+ return mix(vec3(0.030,0.027,0.026)*side*dim+glowing(0.30+0.45*hot)*on*hot*side*dim,vec3(0.060,0.054,0.050)*(0.6+0.4*side)+glowing(0.75*hot*e)*hot*e,plate);}
 vec4 cutaway(vec3 q,float mpp){
- vec3 d=q-uEyeQ.xyz;float t0=0.0;for(int i=0;i<7;i++){vec4 s=uSeeds[i];if(s.w>0.0){vec3 a=uEyeQ.xyz-uSeed0.xyz,b=uEyeQ.xyz-s.xyz,a1=q-uSeed0.xyz,b1=q-s.xyz;float fe=(dot(b,b)-dot(a,a))*s.w,fq=(dot(b1,b1)-dot(a1,a1))*s.w;if(fe<0.0&&fq>fe)t0=max(t0,fe/(fe-fq));}}
+ vec3 d=q-uEyeQ.xyz,c=uSeed0.xyz;float t0=0.0,c2=dot(q-c,q-c);for(int i=0;i<16;i++){vec4 s=uSeeds[i];if(s.w>=0.0)break;vec3 b=q-s.xyz;float b2=dot(b,b);if(b2<c2){c2=b2;c=s.xyz;}}
+ // back along the look, out of the part of the cell q lies in; on through another part of the same piece (at most twice)
+ for(int k=0;k<3;k++){float to=1.0;t0=0.0;vec3 a=uEyeQ.xyz-c,a1=q-c,nx=c;for(int i=0;i<16;i++){vec4 s=uSeeds[i];if(s.w==0.0)break;vec3 b=uEyeQ.xyz-s.xyz,b1=q-s.xyz;float fe=dot(b,b)-dot(a,a),fq=dot(b1,b1)-dot(a1,a1);if(fe<0.0&&fq>fe){float t=fe/(fe-fq);if(t>t0){t0=t;to=s.w;nx=s.xyz;}}}
+  if(to>0.0)break;c=nx;if(k==2)return vec4(0.0);}
  if(t0<=0.0||t0>=1.0)return vec4(0.0);
  vec3 E=uEyeQ.xyz+d*t0,M=E*uEyeQ.w,r=normalize(d);vec3 jog=(wn(E*23.0+57.0)+0.5*wn(E*61.0))*uCell.y*uEyeQ.w;M+=r*dot(jog,vec3(0.35));
  float H=8.0*exp2(ceil(log2(max(1.0,mpp*7.0/8.0))));vec3 S=vec3(3.0*H,H,2.0*H),g=M/S,f=fract(g),id=floor(g);/* decks 8 m apart, further where that is under seven pixels */
@@ -1118,6 +1130,16 @@ void main(){
 if(uClipOn>0.5&&(vS.x>uClip.x||vS.y>uClip.y||vS.z>uClip.z||vS.x<uClipLo.x||vS.y<uClipLo.y||vS.z<uClipLo.z))discard;
 #ifdef WRECK
 float cellE=9.0;if(uCell.x>0.5){cellE=cellIn(torn(vQ));if(cellE<0.0)discard;}
+float eaten=9.0;if(uGone>0.0||uKeep.w>0.0){float big=wn(vQ*3.7+13.0).x,mid=wn(vQ*13.0+29.0).y,fine=wn(vQ*53.0).z;
+ eaten=uKeep.w>0.0?0.95-length(vQ-uKeep.xyz)*uKeep.w+0.55*big+0.45*mid+0.14*fine:0.38+0.80*big+0.30*mid+0.08*fine+0.22*smoothstep(0.02,0.30,min(cellE,0.30))-1.10*uGone;if(eaten<0.0)discard;}/* from the tears inwards, in ragged holes */
+float rim=9.0,rimHot=0.0;vec4 wall=vec4(0.0);
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+if(uBurnN>0.5){vec3 eyeM=vS+(uEyeQ.xyz-vQ)*uEyeQ.w,go=vS-eyeM;float far=length(go),best=far;go/=max(far,1e-4);
+ for(int i=0;i<8;i++){vec4 b=uBurn[i],K=uBurnK[i];if(K.z<=0.0)continue;float z=b.w*K.z;vec3 d=vS-b.xyz;float l=length(d);
+  if(l<z*2.0){float e=(l-holeR(d/max(l,1e-4),b,K.z))/z;if(e<0.0)discard;if(e<rim){rim=e;rimHot=max(K.y,K.w);}}
+  // Seen through the hole: what lies behind its wall is the wall itself. The look has to pass the skin inside the hole.
+  float dn=dot(go,uBurnD[i]);if(dn<-0.02){vec3 o=b.xyz-eyeM,P=eyeM+go*(dot(o,uBurnD[i])/dn)-b.xyz;float pl=length(P);if(pl<z*1.5&&pl<holeR(P/max(pl,1e-4),b,K.z)*1.02){float a=dot(o,go),D=a*a-dot(o,o)+z*z*1.10;if(D>0.0){float t=a+sqrt(D);if(t<best){best=t;vec3 E=eyeM+go*t;wall=vec4(rooms(E,go,uPix.y>0.0?uPix.y:length(uEye-vW)*uPix.x,max(K.y*0.9,K.w)),1.0);}}}}}}
+#endif
 #endif
 vec3 n=normalize(vN),ns=normalize(vNS);vec2 materialUV=vUv;
 bool equipmentPlain=vCol.a>248.5/255.0&&vCol.a<249.5/255.0;
@@ -1172,6 +1194,10 @@ if(!gl_FrontFacing&&uBack<0.5){vec4 cut=cutaway(vQ,uPix.y>0.0?uPix.y:length(uEye
 #endif
 if(uChar>0.0){float so=smoothstep(-0.10,0.20,wn(vQ*3.1+7.0).x+0.55*wn(vQ*11.0+3.0).y);c*=1.0-uChar*(0.10+0.72*max(so,0.9*(1.0-smoothstep(0.0,0.13,cellE))));}/* soot in patches, and along the tears */
 if(cellE<9.0){float w=uCell.z,k=wn(vQ*47.0).x+0.5,e=cellE/w-0.5*k;c*=0.12+0.88*smoothstep(0.2,3.2,e+1.2*k);float g=uSeed0.w*(1.0-smoothstep(0.0,1.0,e));c+=glowing(g*(0.75+0.5*k))*g*1.5;}
+if(rim<0.45){float k=wn(vQ*47.0).x+0.5,e=rim/0.45,q=e+0.35*k-0.12;c*=0.06+0.94*smoothstep(0.15,1.1,q);c+=glowing(rimHot*(1.0-smoothstep(0.0,0.42,q))*(0.7+0.5*k))*rimHot*1.3;}/* burnt and hot along the edge */
+if(wall.a>0.5){c=wall.rgb;soot=vec2(0.0);}
+if(uHot.w>0.0){float f=0.5+0.5*dot(n,uHot.xyz),k=wn(vQ*17.0).x+0.5;c+=glowing(uHot.w*(0.15+0.95*pow(max(f,0.0),2.5))*(0.75+0.5*k))*uHot.w*0.8;}
+if(eaten<0.12){float e=eaten/0.12,g=uSeed0.w*(1.0-e);c*=0.10+0.90*e;c+=glowing(g)*g*1.6;}
 #endif
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 if(uBlast.w>0.0){vec3 bl=uBlast.xyz-vW;float b2=dot(bl,bl);c+=base*uBlastC*(0.18+0.82*max(dot(n,bl)/sqrt(b2+1.0),0.0))*uBlast.w/(b2+0.06*uBlast.w);}/* 2026-12-25 the light of a blast: as strong as the sun at the distance √w */
@@ -2573,6 +2599,44 @@ vec3 c=vC.rgb*(0.62+0.38*clamp(0.5+0.7*vQ.y+(n-0.5),0.0,1.0));float q=a*vF.y*0.7
 
 // 2026-12-25 What a great blast sends out, each one a flat square: a flash (kind 0, turned to the eye), a thin shell of light seen edge on (1, the outline of a sphere), a ring in a plane of its own (2, aAx: the way it faces).
 // aAt: the corner (±1), its radius; aCol: its colour and strength; aWay: kind, the ring's width as a share of its radius, its chance.
+// 2026-12-28 (user「爆発四散はもっと発生する破片を増やしていい そしてもっと勢いよく飛ばして」) The small stuff of a burst hull. Each is a bent sliver of four faces that starts at a point of the design's skin (aO, from its middle), flies off from
+// the burst (aD: its own turn from that way, and the axis it spins about) and burns up. aK: its size as a share of the hull's length, its speed as a share of the burst's, s it lasts, and 1 for a spark (drawn out along its way), else 0.
+const SCRAP = Object.freeze({n: 900});
+let SCRAP_ALL = null;
+function scrapMesh(geometry) {
+  const S = geometry.wreck?.skin; if (!S?.length) return null; const {F: A, on} = SCRAP_ALL || (SCRAP_ALL = scrapShapes(SCRAP.n)), F = A.slice(), c = geometry.center;
+  for (let i = 0, o = 6; i < on.length; i++) { const s = S[Math.floor(on[i] * S.length)], x = s[0] - c[0], y = s[1] - c[1], z = s[2] - c[2]; for (let k = 0; k < 12; k++, o += 16) { F[o] = x; F[o + 1] = y; F[o + 2] = z; } }
+  return F;
+}
+// The slivers themselves, the same for every design: only where each starts differs (on: which share of the way along the list of its skin).
+function scrapShapes(n) {
+  const R = rng(9173), F = new Float32Array(n * 12 * 16), on = new Float32Array(n); let o = 0;
+  const dir = () => { const z = R() * 2 - 1, a = R() * 6.2831853, r = Math.sqrt(1 - z * z); return [r * Math.cos(a), r * Math.sin(a), z]; };
+  for (let i = 0; i < n; i++) {
+    on[i] = R(); const d = dir(), spark = i % 4 === 3, u = R(), size = spark ? .0016 + .0022 * R() : .0034 + .0186 * Math.pow(u, 2.6), fast = spark ? .5 + 1.9 * R() : (.35 + .95 * R()) * (1.35 - .8 * u), life = spark ? 1 + 2 * R() : 3 + 6 * R();
+    // Three corners of a ragged plate and a fourth that bends it; a splinter in three is long and thin.
+    const long = !spark && R() < .33, turn = R() * 6.28, q = [0, 1, 2].map(k => { const a = turn + k * 2.0944 + (R() - .5) * .9, r = .65 + .55 * R(); return [Math.cos(a) * r * (long ? 2.4 : 1), Math.sin(a) * r * (long ? .4 : 1), (R() - .5) * .25]; }); q.push([(R() - .5) * .5, (R() - .5) * .3, .22 + .25 * R()]);
+    for (const f of [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]]) { const [a, b, e] = f.map(k => q[k]), x = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], y = [e[0] - a[0], e[1] - a[1], e[2] - a[2]], N = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], l = Math.hypot(...N) || 1;
+      for (const v of [a, b, e]) { for (let k = 0; k < 3; k++) { F[o + k] = v[k]; F[o + 3 + k] = N[k] / l; F[o + 9 + k] = d[k]; } F[o + 12] = size; F[o + 13] = fast; F[o + 14] = life; F[o + 15] = spark ? 1 : 0; o += 16; } }
+  }
+  return {F, on};
+}
+const VS_SCRAP = `attribute vec3 aP;attribute vec3 aN;attribute vec3 aO;attribute vec3 aD;attribute vec4 aK;uniform mat4 uVP;uniform vec3 uEye;uniform float uPix;uniform vec3 uAt;uniform mat3 uRot;uniform vec3 uFrom;uniform vec4 uGo;uniform vec3 uPull;varying vec3 vW;varying vec3 vN;varying vec4 vK;
+vec3 spin(vec3 v,vec3 k,float a){float c=cos(a),s=sin(a);return v*c+cross(k,v)*s+k*dot(k,v)*(1.0-c);}
+void main(){float L=uGo.x,t=uGo.y,u=t/aK.z;vec3 o=uRot*aO,w=normalize(o-uFrom+aD*L*0.22),g=w*L*uGo.z*aK.y;float k=uGo.w>0.0?(1.0-exp(-uGo.w*t))/uGo.w:t;vec3 c=uAt+o+g*k+uPull*(0.5*t*t);
+ float far=length(c-uEye),r=max(L*aK.x,uPix*far*0.75),a=6.2831853*fract(aK.y*13.7+aK.x*911.0)+t*(3.0+9.0*fract(aK.z*7.3))*(aK.y>0.7?1.0:0.5);r*=1.0-smoothstep(0.6,1.0,u);vec3 p=spin(aP,aD,a),n=spin(aN,aD,a);
+ if(aK.w>0.5){vec3 s=normalize(cross(w,uEye-c)+vec3(1e-6));p=w*aP.x*(6.0+20.0*exp(-t*1.1))+s*aP.y*1.2;n=w;}
+ vW=c+p*r;vN=n;vK=vec4(u,aK.w,length(aP.xy),fract(aK.y*37.0));gl_Position=u<1.0?uVP*vec4(vW,1.0):vec4(2.0,2.0,2.0,1.0);}`;
+const FS_SCRAP = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec3 uL1;uniform vec3 uC1;uniform vec3 uSky;uniform vec3 uGnd;uniform vec4 uBlast;varying vec3 vW;varying vec3 vN;varying vec4 vK;
+void main(){float u=vK.x;if(vK.y>0.5){float h=1.0-u;gl_FragColor=vec4(mix(vec3(1.0,0.34,0.06),vec3(1.0,0.93,0.72),h*h)*(0.6+1.1*h),1.0);return;}
+ vec3 n=normalize(gl_FrontFacing?vN:-vN),base=vec3(mix(0.16,0.46,vK.w));vec3 c=base*(uC1*max(dot(n,uL1),0.0)+mix(uGnd,uSky,n.y*0.5+0.5));
+ if(uBlast.w>0.0){vec3 b=uBlast.xyz-vW;float d=dot(b,b);c+=base*vec3(1.0,0.8,0.55)*(0.2+0.8*max(dot(n,b)/sqrt(d+1.0),0.0))*uBlast.w/(d+0.06*uBlast.w);}
+ float h=clamp(exp(-u*4.0)*0.8+smoothstep(0.5,1.0,vK.z)*exp(-u*1.5)*0.7,0.0,1.0);/* white hot at first, its edges the longest */c+=mix(vec3(0.75,0.10,0.01),vec3(1.0,0.72,0.34),h)*h*1.35;gl_FragColor=vec4(min(c,vec3(1.0)),1.0);}`;
 const VS_SHOCK = `attribute vec3 aPos;attribute vec3 aAx;attribute vec3 aAt;attribute vec4 aCol;attribute vec3 aWay;uniform mat4 uVP;uniform vec3 uEye;varying vec2 vQ;varying vec4 vC;varying vec3 vK;
 void main(){vec3 e=aPos-uEye,s,t;float l=length(e),r=aAt.z,k=1.0;
  if(aWay.x>1.5){s=normalize(abs(aAx.y)<0.9?cross(aAx,vec3(0.0,1.0,0.0)):cross(aAx,vec3(1.0,0.0,0.0)));t=cross(aAx,s);}
@@ -2710,8 +2774,8 @@ class Renderer {
     this.disposed=true;const gl=this.gl;if(!gl||gl.isContextLost())return;
     for(const B of [...(this.breaks?.keys()||[])])this.dropBreak(B);const sets=[this.meshes,this.lines,this.points,this.bars,this.puffs,this.shocks,...Array.from(this.fleetCache?.values()||[],a=>a.meshes)];
     for(const set of sets)for(const item of Object.values(set||{}))for(const k of ['pos','nor','uv','col','idx','size'])if(item[k])gl.deleteBuffer(item[k]);
-    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,this.pcanopy,this.ptree,this.pgrove,this.pyard,this.prock,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck,this.pskyshield])if(p?.p)gl.deleteProgram(p.p);
-    for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);
+    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,this.pcanopy,this.ptree,this.pgrove,this.pyard,this.prock,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck,this.pscrap,this.pskyshield])if(p?.p)gl.deleteProgram(p.p);
+    for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);for(const b of this.scrapBufs?.values()||[])gl.deleteBuffer(b);
     if(this.sky)for(const k of ['dir','cor','col','idx'])gl.deleteBuffer(this.sky[k]);
     this.holoDrop();for(const p of this.pholo||[])gl.deleteProgram(p.p);this.postDrop();for(const p of Object.values(this.ppost||{}))if(p?.p)gl.deleteProgram(p.p);this.dropWorld();for(const p of [this.pfig,this.pfigShade])if(p?.p)gl.deleteProgram(p.p);for(const p of [this.pman,this.pmanShade])if(p?.p)gl.deleteProgram(p.p);
     if(this.sh){gl.deleteFramebuffer(this.sh.fb);gl.deleteRenderbuffer(this.sh.rb);if(this.sh.prog?.p)gl.deleteProgram(this.sh.prog.p);}
@@ -2832,6 +2896,19 @@ class Renderer {
     gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uVP, false, m.VP); gl.uniform3fv(p.u.uEye, this.eye());
     gl.bindBuffer(gl.ARRAY_BUFFER, b.pos); for (const [k, n, o] of at) { gl.enableVertexAttribArray(p.a[k]); gl.vertexAttribPointer(p.a[k], n, gl.FLOAT, false, 64, o); }
     gl.drawArrays(gl.TRIANGLES, 0, b.count); for (const [k] of at) gl.disableVertexAttribArray(p.a[k]);
+  }
+  // 2026-12-28 What a burst hull throws out besides its fragments: plates, splinters and sparks by the hundred (scrapMesh), all of one ship in one draw. Their buffer is the design's and stays; the shader moves them.
+  // list: [{data: scrapMesh's, n: how many of them, p: where the hull's middle was, R: how it stood, from: the burst, from p, L: its length, t: s since, v: how fast (lengths a second), drag: of the air, pull: m/s²}].
+  setScrap(list) { this.scrap = list; }
+  drawScrap(m, blast) {
+    const l = this.scrap; if (!l?.length) return; const gl = this.gl, at = [['aP', 3, 0], ['aN', 3, 12], ['aO', 3, 24], ['aD', 3, 36], ['aK', 4, 48]], lk = this.look || LOOKS.flat;
+    if (this.pscrap === undefined) { try { this.pscrap = compile(gl, VS_SCRAP, FS_SCRAP); } catch (e) { console.error(e); this.pscrap = null; } } const p = this.pscrap; if (!p) return; const kept = this.scrapBufs || (this.scrapBufs = new Map());
+    gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uVP, false, m.VP); gl.uniform3fv(p.u.uEye, this.eye()); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform3fv(p.u.uL1, lk.L1); gl.uniform3fv(p.u.uC1, lk.C1); gl.uniform3fv(p.u.uSky, lk.sky); gl.uniform3fv(p.u.uGnd, lk.gnd); gl.uniform4fv(p.u.uBlast, blast ? [...blast.p, blast.r * blast.r] : [0, 0, 0, 0]);
+    for (const [k] of at) gl.enableVertexAttribArray(p.a[k]);
+    for (const q of l) { let b = kept.get(q.data); if (!b) { if (kept.size >= 16) { const [k, v] = kept.entries().next().value; gl.deleteBuffer(v); kept.delete(k); } b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, q.data, gl.STATIC_DRAW); kept.set(q.data, b); } gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      for (const [k, n, o] of at) gl.vertexAttribPointer(p.a[k], n, gl.FLOAT, false, 64, o);
+      gl.uniform3fv(p.u.uAt, q.p); gl.uniformMatrix3fv(p.u.uRot, false, q.R); gl.uniform3fv(p.u.uFrom, q.from); gl.uniform4fv(p.u.uGo, [q.L, q.t, q.v, q.drag || 0]); gl.uniform3fv(p.u.uPull, q.pull || [0, 0, 0]); gl.drawArrays(gl.TRIANGLES, 0, Math.min(q.data.length / 16, Math.round(q.n) * 12)); }
+    for (const [k] of at) gl.disableVertexAttribArray(p.a[k]);
   }
   // The hull program with the tears of a wreck in it, made when the first ship breaks (or before: warmWreck). null where it cannot be: the pieces are then drawn with the plain one, their tears not cut.
   wreckProgram() {
@@ -3140,7 +3217,8 @@ class Renderer {
     const mm = this.meshes[name]; if (!mm || !mm.count) return;
     const W = this.piece, wl = W && W.B.lists[name], own = wl && wl.runs[W.i]; if (W && !(own && own[1] + own[3])) return;
     if(meshOutsideView(this,W?{bb:W.B.pieces[W.i].box}:mm,m,this.unitScl||this.meshScale?.[name]))return;
-    const gl = this.gl, pw = W ? this.wreckProgram() : null, p = pw || this.pm, source=MESH_SOURCE[name]||(name.startsWith('district:')?'struct':name), tx = this.tex[MESH_TEX[name] || 'hull'];
+    const gl = this.gl, hurt = !W && this.hurt/* a hull with holes in it, drawFleet */, pw = W || hurt ? this.wreckProgram() : null; if (W && !pw && W.gone > .5) return;/* it cannot be eaten away here: it goes at once */
+    const p = pw || this.pm, source=MESH_SOURCE[name]||(name.startsWith('district:')?'struct':name), tx = this.tex[MESH_TEX[name] || 'hull'];
     gl.useProgram(p.p);
     const lit=this.lightK>0&&LIGHT_MESHES.has(source)&&(alpha==null||alpha>.9),ports=this.lightK>0&&source==='surfaceDevices'&&(alpha==null||alpha>.9);gl.uniform1f(p.u.uLightK,lit?this.lightK:0);gl.uniform1f(p.u.uPortK,ports?this.lightK:0);
     {const H=Math.max(1,this.canvas.height),t=2*Math.tan((this.cam.fov||.72)/2);gl.uniform2f(p.u.uPix,t/H,this.cam.ortho?t*this.cam.r/H:0);}if(lit||ports)gl.uniform3fv(p.u.uLightCol,this.lightCol);
@@ -3151,7 +3229,7 @@ class Renderer {
     const sht = this.shTile, SH = this.sh; if (sht && SH && sht.M && !this.unitScl) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, SH.t); gl.uniform1i(p.u.uShadow, 2); gl.uniformMatrix4fv(p.u.uShM, false, sht.M); gl.uniform4fv(p.u.uShTile, sht.uv); gl.uniform4f(p.u.uShK, 1, 1 / SH.size, sht.bias, sht.noff); } else gl.uniform4f(p.u.uShK, 0, 0, 0, 0);
     gl.uniform3fv(p.u.uEye, m.eye); const X = this.motion, go = X && this.unitMove; gl.uniform1f(p.u.uAlpha, this._post && alpha === 1 ? 1 / 255 : alpha);
     if (p.u.uMove) { gl.uniform4f(p.u.uMove, go ? go[0] : 0, go ? go[1] : 0, go ? go[2] : 0, go ? 1 : 0); if (go) { gl.uniformMatrix4fv(p.u.uVPn, false, m.VP); gl.uniformMatrix4fv(p.u.uVPo, false, X.VPo); gl.uniform2fv(p.u.uView, X.view); } }
-    if (p.u.uBurnN) { const B = this.burns; gl.uniform1f(p.u.uBurnN, B ? 1 : 0); if (B) { gl.uniform4fv(p.u.uBurn || p.u['uBurn[0]'], B.at); gl.uniform2fv(p.u.uBurnK || p.u['uBurnK[0]'], B.k); } }
+    if (p.u.uBurnN) { const B = this.burns; gl.uniform1f(p.u.uBurnN, B ? 1 : 0); if (B) { gl.uniform4fv(p.u.uBurn || p.u['uBurn[0]'], B.at); gl.uniform4fv(p.u.uBurnK || p.u['uBurnK[0]'], B.k); const x = p.u.uBurnD || p.u['uBurnD[0]']; if (x) gl.uniform3fv(x, B.d); } }
     gl.uniform1f(p.u.uPaint,this.paint==='dark'?2:this.paint==='republic'?1:0);{const hl=this.hullLength||1600;if(this.paint==='station')gl.uniform4f(p.u.uStation,hl/2,hl/2,0,hl/2);else gl.uniform4f(p.u.uStation,0,0,0,0);}gl.uniform1f(p.u.uRefHull,name==='refHull'&&!this.sourceRed?1:0);gl.uniform1f(p.u.uHullLength,this.hullLength||1600);
     gl.uniform1f(p.u.uReference, REFERENCE_SHADED.has(source)||source.startsWith('refTur_')||source.startsWith('refTurBody_')||source.startsWith('refTurBase_')?1:source==='refEngine'?2:0);
     gl.uniform1f(p.u.uSkinScale,source==='surfaceArmor'?30:source==='struct'||source==='hull'||source==='preview'||source==='plate'?48:0);
@@ -3169,10 +3247,12 @@ class Renderer {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mm.idx);
     // Hidden index ranges belong to parts the editor is previewing elsewhere.
     const span = (start, count) => { if (count <= 0) return; if (mm.flat) gl.drawArrays(gl.TRIANGLES, start, count); else gl.drawElements(gl.TRIANGLES, count, mm.type, start * (mm.type === gl.UNSIGNED_INT ? 4 : 2)); };
-    const hid = this.hidden && this.hidden[name];
+    const hid = this.hidden && this.hidden[name], eyeIn = O => { const R = this.modelRot || MAT3_I, c = this.modelCenter, d = [0, 1, 2].map(i => m.eye[i] - this.off[i]), q = [0, 1, 2].map(i => (R[3 * i] * d[0] + R[3 * i + 1] * d[1] + R[3 * i + 2] * d[2] + c[i] - O[i]) * O[3]); gl.uniform4fv(p.u.uCellO, O); gl.uniform4f(p.u.uEyeQ, q[0], q[1], q[2], 1 / O[3]); };/* the eye in the ship's own frame */
+    if (pw) { const h = this.hot; gl.uniform4f(p.u.uHot, h ? h.d[0] : 0, h ? h.d[1] : 0, h ? h.d[2] : 0, h ? h.k : 0); }
+    if (hurt && pw) { eyeIn(hurt); gl.uniform1f(p.u.uGone, 0); gl.uniform4f(p.u.uKeep, 0, 0, 0, 0); gl.uniform4f(p.u.uSeed0, 0, 0, 0, 0); gl.uniform4fv(p.u.uSeeds || p.u['uSeeds[0]'], NO_SEEDS); gl.uniform4f(p.u.uCell, 0, 0, 0, this.rayTime || 0); }
     if (W) {
       const B = W.B, O = B.O, buf = this.breakOf(B, W.asset).idx[name], [s0, n0, s1, n1] = own, cell = on => { if (pw) gl.uniform4f(p.u.uCell, on, B.amp, B.glow, this.rayTime || 0); };
-      if (pw) { const R = this.modelRot, c = this.modelCenter, d = [0, 1, 2].map(i => m.eye[i] - this.off[i]), q = [0, 1, 2].map(i => (R[3 * i] * d[0] + R[3 * i + 1] * d[1] + R[3 * i + 2] * d[2] + c[i] - O[i]) * O[3]);/* the eye in the ship's own frame */ gl.uniform4fv(p.u.uCellO, O); gl.uniform4f(p.u.uEyeQ, q[0], q[1], q[2], 1 / O[3]); const S = B.seedsOf[W.i]; gl.uniform4f(p.u.uSeed0, S.own[0], S.own[1], S.own[2], W.heat); gl.uniform4fv(p.u.uSeeds || p.u['uSeeds[0]'], S.others); }
+      if (pw) { eyeIn(O); const S = B.seedsOf[W.i]; gl.uniform1f(p.u.uGone, W.gone || 0); gl.uniform4fv(p.u.uKeep, B.keep?.[W.i] || [0, 0, 0, 0]); gl.uniform4f(p.u.uSeed0, S.own[0], S.own[1], S.own[2], W.heat); gl.uniform4fv(p.u.uSeeds || p.u['uSeeds[0]'], S.others); }
       if (buf) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf); if (n0) { cell(0); span(s0, n0); } if (n1) { cell(1); span(s1, n1); } } else { cell(1); span(0, mm.count); }/* no index lists on this device: the whole mesh, cut by the shader */
     } else if (hid && hid.length) { let cur = 0; for (const [st0, n] of hid) { span(cur, st0 - cur); cur = Math.max(cur, st0 + n); } span(cur, mm.count - cur); }
     else span(0, mm.count);
@@ -3571,8 +3651,11 @@ void main(){vec4 s=texture2D(uT,vP);vec3 c=s.rgb*s.rgb;float r=n1(gl_FragCoord.x
 // Rotation as a 4×4 matrix (column-major 3×3 in).
 const mat4Of = R => [R[0], R[1], R[2], 0, R[3], R[4], R[5], 0, R[6], R[7], R[8], 0, 0, 0, 0, 1];
 // The marks of a unit ({p, r, k, heat} on the model as built) as the shader takes them.
-const BURN_AT = new Float32Array(32), BURN_K = new Float32Array(16), BURNS = {at: BURN_AT, k: BURN_K};
-function burnUniforms(list) { if (!list?.length) return null; BURN_AT.fill(0); BURN_K.fill(0); for (let i = 0; i < Math.min(8, list.length); i++) { const b = list[i]; BURN_AT.set(b.p, i * 4); BURN_AT[i * 4 + 3] = b.r; BURN_K[i * 2] = b.k; BURN_K[i * 2 + 1] = b.heat || 0; } return BURNS; }
+const NO_SEEDS = new Float32Array(64);
+const BURN_AT = new Float32Array(32), BURN_K = new Float32Array(32), BURN_D = new Float32Array(24), BURNS = {at: BURN_AT, k: BURN_K, d: BURN_D, open: false};
+function burnUniforms(list) { if (!list?.length) return null; BURN_AT.fill(0); BURN_K.fill(0); BURN_D.fill(0); BURNS.open = false; for (let i = 0; i < Math.min(8, list.length); i++) { const b = list[i], o = b.open > .02 ? b.open : 0; BURN_AT.set(b.p, i * 4); BURN_AT[i * 4 + 3] = b.r; BURN_K.set([b.k, b.heat || 0, o, b.fire || 0], i * 4); if (o) { BURN_D.set(b.n || [0, 1, 0], i * 3); BURNS.open = true; } } return BURNS; }
+// Whether a gun stood where there is a hole now.
+const holed = (list, p) => !!list?.some(b => b.open > .02 && Math.hypot(p[0] - b.p[0], p[1] - b.p[1], p[2] - b.p[2]) < b.r * b.open * .95);
 // How far a unit goes against the followed one while the shutter is open, or null when that is under half a pixel (or not known: u.vel).
 function unitStreak(X, u, L, dist, focal) {
   if (!u.vel || (u.stretch || 1) !== 1) return null; const v = [0, 1, 2].map(i => (u.vel[i] - X.V[i]) * X.T), near = Math.max(dist - L * .5, X.near);
@@ -5666,31 +5749,48 @@ function skinPoints(geometry,most=360){
 const BREAK_SKIP=/^(tur|refTur|trialTarget|slide|refSlide|hatchRay|hatchOpen)/;
 function breakUp(...a){const it=breakSteps(...a);let r;do r=it.next();while(!r.done);return r.value;}
 // The same in steps of 4,096 triangles: the page takes them a few at a time while the ship still burns.
-function* breakSteps(geometry,{seeds,whole=[],out=[],count=0},{amp=.034,glow=.007}={}){
- const b=geometry.bounds,h=Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])/2,O=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2,1/h],K=seeds.length,S=seeds.map(s=>[0,1,2].map(i=>(s[i]-O[i])*O[3])),N=Math.max(K,count),lists={},reach=amp*1.87*.866/* the longest push of torn(): (1.05+.42+.40) × half a cube's diagonal */,near=reach+glow*3.2;
+function* breakSteps(geometry,{seeds,more=[],whole=[],out=[],count=0},{amp=.034,glow=.007}={}){
+ const b=geometry.bounds,h=Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])/2,O=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2,1/h],Q=seeds.length/* the torn pieces */,to=[...seeds.keys(),...more.map(q=>q.to)]/* the piece each seed is of */,S=[...seeds,...more.map(q=>q.p)].map(s=>[0,1,2].map(i=>(s[i]-O[i])*O[3])),K=S.length,N=Math.max(Q,count),lists={},reach=amp*1.87*.866/* the longest push of torn(): (1.05+.42+.40) × half a cube's diagonal */,near=reach+glow*3.2;
  const W=new Float64Array(K*K);for(let i=0;i<K;i++)for(let j=0;j<K;j++)if(i!==j)W[i*K+j]=1/(2*Math.max(1e-6,Math.hypot(S[i][0]-S[j][0],S[i][1]-S[j][1],S[i][2]-S[j][2])));/* (|x-sj|² - |x-si|²)·W: how far x lies on i's side of the plane midway */
  const SX=Float64Array.from(S,q=>q[0]),SY=Float64Array.from(S,q=>q[1]),SZ=Float64Array.from(S,q=>q[2]),k0=O[3],o0=O[0],o1=O[1],o2=O[2],box=new Float64Array(N*6),area=new Float64Array(N),mid=new Float64Array(N*3),pts=Array.from({length:N},()=>[]),told=new Uint32Array(N);for(let p=0;p<N;p++)for(let i=0;i<3;i++){box[p*6+i]=1e9;box[p*6+3+i]=-1e9;}
  const nearest=(x,y,z)=>{let best=0,bd=1e9;for(let i=0;i<K;i++){const dx=x-SX[i],dy=y-SY[i],dz=z-SZ[i],d=dx*dx+dy*dy+dz*dz;if(d<bd){bd=d;best=i;}}return best;};
  const grow=(p,x,y,z,w)=>{const q=p*6;if(x<box[q])box[q]=x;if(y<box[q+1])box[q+1]=y;if(z<box[q+2])box[q+2]=z;if(x>box[q+3])box[q+3]=x;if(y>box[q+4])box[q+4]=y;if(z>box[q+5])box[q+5]=z;if(told[p]++%97===0){const l=pts[p];if(l.length<24)l.push([x,y,z]);else l[(told[p]*7919>>>5)%24]=[x,y,z];}area[p]+=w;mid[p*3]+=x*w;mid[p*3+1]+=y*w;mid[p*3+2]+=z*w;};
  const DA=new Float64Array(K),DB=new Float64Array(K),DC=new Float64Array(K);
- for(const [name,mesh] of Object.entries(geometry.meshes)){const g=mesh?.geo;if(!g?.ni||BREAK_SKIP.test(name))continue;const T=g.ni/3,I=g.idx,V=g.pos,own=new Int16Array(T).fill(-1),code=new Uint8Array(T),count=new Uint32Array(N*2);// count: for each piece the triangles wholly inside, and the torn ones
+ for(const [name,mesh] of Object.entries(geometry.meshes)){const g=mesh?.geo;if(!g?.ni||BREAK_SKIP.test(name))continue;const T=g.ni/3,I=g.idx,V=g.pos,own=new Int16Array(T).fill(-1),code=new Uint16Array(T),count=new Uint32Array(N*2);// count: for each piece the triangles wholly inside, and the torn ones
   for(const q of whole)for(const [s,n]of q.spans[name]||[])own.fill(q.to,s/3,(s+n)/3);
   for(const i of out)for(const [s,n]of geometry.links[i].spans[name]||[])own.fill(-3,s/3,(s+n)/3);/* the links go as parts of their own (unit.only) */
   for(let t=0;t<T;t++){if((t&4095)===4095)yield;if(own[t]===-3)continue;const a=I[t*3]*3,e=I[t*3+1]*3,c=I[t*3+2]*3,ax=V[a],ay=V[a+1],az=V[a+2],bx=V[e],by=V[e+1],bz=V[e+2],cx=V[c],cy=V[c+1],cz=V[c+2],ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az,nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,w=Math.sqrt(nx*nx+ny*ny+nz*nz)/2;let at=own[t],inside=true;
    if(at<0){let bd=1e9;at=0;for(let i=0;i<K;i++){const sx=SX[i],sy=SY[i],sz=SZ[i];let dx=(ax-o0)*k0-sx,dy=(ay-o1)*k0-sy,dz=(az-o2)*k0-sz;const p=DA[i]=dx*dx+dy*dy+dz*dz;dx=(bx-o0)*k0-sx;dy=(by-o1)*k0-sy;dz=(bz-o2)*k0-sz;const q=DB[i]=dx*dx+dy*dy+dz*dz;dx=(cx-o0)*k0-sx;dy=(cy-o1)*k0-sy;dz=(cz-o2)*k0-sz;const r=DC[i]=dx*dx+dy*dy+dz*dz;if(p+q+r<bd){bd=p+q+r;at=i;}}
-    for(let j=0;j<K;j++){if(j===at)continue;const u=near/W[at*K+j];if(DA[j]-DA[at]<u||DB[j]-DB[at]<u||DC[j]-DC[at]<u){inside=false;break;}}}
+    for(let j=0;j<K;j++){if(to[j]===to[at])continue;const u=near/W[at*K+j];if(DA[j]-DA[at]<u||DB[j]-DB[at]<u||DC[j]-DC[at]<u){inside=false;break;}}at=to[at];}
    if(inside){own[t]=at;count[at*2]++;grow(at,ax,ay,az,w/3);grow(at,bx,by,bz,w/3);grow(at,cx,cy,cz,w/3);continue;}
    // A cell is left out only when the triangle lies wholly beyond one of its planes, by more than the tear can wander.
-   let mask=0;for(let i=0;i<K;i++){let out=false;for(let j=0;j<K;j++){if(i===j)continue;const u=-reach/W[i*K+j];if(DA[j]-DA[i]<u&&DB[j]-DB[i]<u&&DC[j]-DC[i]<u){out=true;break;}}if(!out){mask|=1<<i;count[i*2+1]++;}}
+   let mask=0;for(let i=0;i<K;i++){let out=false;for(let j=0;j<K;j++){if(i===j)continue;const u=-reach/W[i*K+j];if(DA[j]-DA[i]<u&&DB[j]-DB[i]<u&&DC[j]-DC[i]<u){out=true;break;}}if(!out&&!(mask>>to[i]&1)){mask|=1<<to[i];count[to[i]*2+1]++;}}
    code[t]=mask;const long=Math.sqrt(Math.max(ux*ux+uy*uy+uz*uz,vx*vx+vy*vy+vz*vz)),n=Math.max(1,Math.min(24,Math.ceil(long*k0/.08)));/* where the parts of a great triangle lie */
-   for(let i=0;i<n;i++)for(let j=0;j<n-i;j++){const p=(i+1/3)/n,q=(j+1/3)/n,x=ax+ux*p+vx*q,y=ay+uy*p+vy*q,z=az+uz*p+vz*q;grow(nearest((x-o0)*k0,(y-o1)*k0,(z-o2)*k0),x,y,z,w*2/(n*(n+1)));}}
+   for(let i=0;i<n;i++)for(let j=0;j<n-i;j++){const p=(i+1/3)/n,q=(j+1/3)/n,x=ax+ux*p+vx*q,y=ay+uy*p+vy*q,z=az+uz*p+vz*q;grow(to[nearest((x-o0)*k0,(y-o1)*k0,(z-o2)*k0)],x,y,z,w*2/(n*(n+1)));}}
   let total=0;const runs=[],cur=new Uint32Array(N*2);for(let p=0;p<N;p++){const r=[total,count[p*2]*3];cur[p*2]=total;total+=r[1];r.push(total,count[p*2+1]*3);cur[p*2+1]=total;total+=r[3];runs.push(r);}
   const idx=new Uint32Array(total);for(let t=0;t<T;t++){const a=I[t*3],e=I[t*3+1],c=I[t*3+2];if(own[t]>=0){const k=own[t]*2,o=cur[k];idx[o]=a;idx[o+1]=e;idx[o+2]=c;cur[k]=o+3;}else if(own[t]===-1)for(let i=0,mask=code[t];mask;i++,mask>>=1)if(mask&1){const o=cur[i*2+1];idx[o]=a;idx[o+1]=e;idx[o+2]=c;cur[i*2+1]=o+3;}}
   lists[name]={idx,runs};yield;}
- // For each piece: its own seed, and the others with 1/(2 × the distance).
- const seedsOf=Array.from({length:N},(_,i)=>{const others=new Float32Array(28);if(i<K){let k=0;for(let j=0;j<K&&k<7;j++)if(j!==i){others.set([...S[j],W[i*K+j]],4*k++);}}return {own:i<K?S[i]:[0,0,0],others};});
+ // For each piece: its first seed; where it has more, all of its own (the fourth number -1); then those of the others, with 1/(2 × the distance to its nearest). No 0 before the end: there the picture stops looking.
+ const seedsOf=Array.from({length:N},(_,i)=>{const others=new Float32Array(64);if(i<Q){const own=to.flatMap((p,j)=>p===i?[j]:[]);let k=0;if(own.length>1)for(const j of own)others.set([...S[j],-1],4*k++);for(let j=0;j<K&&k<16;j++)if(to[j]!==i)others.set([...S[j],Math.max(...own.map(o=>W[o*K+j]))],4*k++);}return {own:i<Q?S[i]:[0,0,0],others};});
  const pieces=Array.from({length:N},(_,i)=>{if(!(area[i]>0))return null;const q=Array.from(box.subarray(i*6,i*6+6));return {box:q,mid:[0,1,2].map(a=>mid[i*3+a]/area[i]),area:area[i],pts:pts[i],len:Math.max(q[3]-q[0],q[4]-q[1],q[5]-q[2])};});
- return {O,amp,glow,lists,seedsOf,pieces,seeds:S,has:(i,x,y,z)=>i>=K||nearest((x-o0)*k0,(y-o1)*k0,(z-o2)*k0)===i,cellOf:p=>{const q=[0,1,2].map(i=>(p[i]-O[i])*O[3]),i=nearest(...q);const D=S.map(s=>(q[0]-s[0])**2+(q[1]-s[1])**2+(q[2]-s[2])**2);let e=9;for(let j=0;j<K;j++)if(j!==i)e=Math.min(e,(D[j]-D[i])*W[i*K+j]);return {i,torn:e<reach*.6};}};/* cellOf: where a turret stands, and whether the tear runs under it */
+ return {O,amp,glow,lists,seedsOf,pieces,seeds:S,has:(i,x,y,z)=>i>=Q||to[nearest((x-o0)*k0,(y-o1)*k0,(z-o2)*k0)]===i,cellOf:p=>{const q=[0,1,2].map(i=>(p[i]-O[i])*O[3]),i=nearest(...q);const D=S.map(s=>(q[0]-s[0])**2+(q[1]-s[1])**2+(q[2]-s[2])**2);let e=9;for(let j=0;j<K;j++)if(to[j]!==to[i])e=Math.min(e,(D[j]-D[i])*W[i*K+j]);return {i:to[i],torn:e<reach*.6};}};/* cellOf: where a turret stands, and whether the tear runs under it */
+}
+// 2026-12-28 (user「その後火球に巻かれて複数の破片のみ残り蒸発」) The fragments that a design's fireball leaves: ragged chunks of its pieces (B: breakSteps's plan), each only what lies about one place of a piece, with index lists of its own, so that a
+// fragment costs what is seen of it and not the hull it came from. The heavily plated pieces give the most and the greatest. The same for a design every time. → a plan as breakSteps's, with keep: [x, y, z, 1/r] for each.
+function* chunkSteps(geometry,B,{most=(geometry.length||0)<60?16:48/* 2026-12-28 user「破片を増やしていい」: 16 before */,hold=geometry.wreck?.hold||null}={}){
+ const L=geometry.length||Math.max(...[0,1,2].map(i=>geometry.bounds[i+3]-geometry.bounds[i])),R=rng(4711),O=B.O,at=[],w=B.pieces.map((q,i)=>q&&q.len>L*.1?q.area*(.5+(hold?.[i]??.5)):0),sum=w.reduce((a,b)=>a+b,0);if(!(sum>0))return null;
+ const own=B.pieces.map(q=>q?.pts?[...q.pts]:[]);for(const p of geometry.wreck?.skin||[]){const i=B.cellOf(p.slice(0,3)).i;if(B.pieces[i])own[i].push(p.slice(0,3));}/* a great slab has too few points of its own */
+ for(let k=0;k<most*12&&at.length<most;k++){let x=R()*sum,i=0;while(i<w.length-1&&(x-=w[i])>0)i++;const q=B.pieces[i];if(!own[i].length)continue;const c=own[i][Math.floor(R()*own[i].length)],r=Math.min(L*(most>16?.017+.056*Math.pow(R(),1.2)*(.6+.8*(hold?.[i]??.5)):.028+.05*R()*(.6+.8*(hold?.[i]??.5))),q.len*.6);if(at.some(p=>Math.hypot(...[0,1,2].map(a=>p.c[a]-c[a]))<(p.r+r)*.75))continue;at.push({i,c,r});}
+ at.sort((a,b)=>b.r-a.r);const n=at.length,lists={},box=at.map(()=>[1e9,1e9,1e9,-1e9,-1e9,-1e9]),area=at.map(()=>0),pts=at.map(()=>[]);if(!n)return null;const of=new Map();at.forEach((q,k)=>of.has(q.i)?of.get(q.i).push(k):of.set(q.i,[k]));
+ for(const name in B.lists){const g=geometry.meshes[name].geo,P=g.pos,l=B.lists[name],runs=[],out=[];let total=0;
+  // Each piece's triangles are gone through once, against all the fragments that come from it.
+  const mine=at.map(()=>[[],[]]);for(const [i,ks]of of)for(const h of [0,1]){const from=l.runs[i][h*2],to=from+l.runs[i][h*2+1];for(let t=from;t<to;t+=3){if(((t-from)&8191)<3)yield;const I0=l.idx[t],I1=l.idx[t+1],I2=l.idx[t+2],a=I0*3,b=I1*3,d=I2*3,x0=Math.min(P[a],P[b],P[d]),x1=Math.max(P[a],P[b],P[d]),y0=Math.min(P[a+1],P[b+1],P[d+1]),y1=Math.max(P[a+1],P[b+1],P[d+1]),z0=Math.min(P[a+2],P[b+2],P[d+2]),z1=Math.max(P[a+2],P[b+2],P[d+2]);
+    for(const k of ks){const {c,r}=at[k],far=r*1.55;if(x0>c[0]+far||x1<c[0]-far||y0>c[1]+far||y1<c[1]-far||z0>c[2]+far||z1<c[2]-far)continue;mine[k][h].push(I0,I1,I2);
+      const m=[(P[a]+P[b]+P[d])/3,(P[a+1]+P[b+1]+P[d+1])/3,(P[a+2]+P[b+2]+P[d+2])/3];if(Math.hypot(m[0]-c[0],m[1]-c[1],m[2]-c[2])<r*.8){area[k]++;if(pts[k].length<16)pts[k].push(m);for(let x=0;x<3;x++){box[k][x]=Math.min(box[k][x],m[x]);box[k][x+3]=Math.max(box[k][x+3],m[x]);}}}}}
+  for(const [p,q]of mine){runs.push([total,p.length,total+p.length,q.length]);total+=p.length+q.length;out.push(p,q);}
+  if(!total)continue;const idx=new Uint32Array(total);let o=0;for(const m of out){idx.set(m,o);o+=m.length;}lists[name]={idx,runs};yield;}
+ const pieces=at.map(({i,c,r},k)=>area[k]?{of:i,hold:hold?.[i]??0,mid:c,r,area:area[k],pts:pts[k],len:2*r,box:[0,1,2].map(x=>Math.max(c[x]-r*1.5,B.pieces[i].box[x])).concat([0,1,2].map(x=>Math.min(c[x]+r*1.5,B.pieces[i].box[x+3]))),e:[0,1,2].map(x=>Math.max(r*.12,Math.min(r,(box[k][x+3]-box[k][x])/2)))}:null);
+ return {O,amp:B.amp,glow:B.glow,lists,pieces,seedsOf:at.map(q=>B.seedsOf[q.i]),keep:at.map(q=>[...[0,1,2].map(x=>(q.c[x]-O[x])*O[3]),1/(q.r*O[3])])};
 }
 // 2026-12-25 (user「輪切りでは無くパーツごとに分裂」) What a design comes apart into: its own parts, taken together as they lie on one another — a bridge, an engine, a wing — and what is far too big to be one part torn into cells.
 // Measured on a grid of cells of the length/96, by those its surface passes through: nested shells and hidden faces count once, and what lies against what is seen from them. Shells that lie on one another, and boxes that
@@ -5711,7 +5811,7 @@ function wreckParts(geometry,{cells=96,most=geometry.length<60?7:11,moved=2,min=
  // The cells each item passes through: points .7 cells apart, by rows along each triangle's longest edge.
  const L0=Math.max(B[3]-B[0],B[4]-B[1],B[5]-B[2]),h=L0/cells,index=new Map(),keys=[],at=[],on=[],pos=c=>{const K=keys[c];return [(Math.floor(K/N2)-3.5)*h+B[0],(Math.floor(K/N1)%N1-3.5)*h+B[1],(K%N1-3.5)*h+B[2]];};let area=0;
  const cellsOf=(spans,set)=>{let sum=0;for(const n in spans){const P=M[n].pos,I=M[n].idx,e=(p,q)=>Math.hypot(P[p]-P[q],P[p+1]-P[q+1],P[p+2]-P[q+2]);for(const [s,l]of spans[n])for(let t=s;t<s+l;t+=3){let a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3,u=e(a,b);const v=e(b,c),w=e(c,a);if(v>=u&&v>=w){const x=a;a=b;b=c;c=x;u=v;}else if(w>=u&&w>=v){const x=c;c=b;b=a;a=x;u=w;}
-   const ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2],ar=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx);if(!(ar>0))continue;sum+=ar/2;const rows=Math.min(400,Math.max(1,Math.ceil(ar/u/h/.7)));
+   const ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2],ar=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx);if(!(ar>0))continue;sum+=ar/2;const rows=Math.min(400,Math.max(1,Math.ceil(ar/u/h/.7)));if(set.face)set.face(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx,ar);
    for(let j=0;j<rows;j++){const g=(j+.5)/rows,len=u*(1-g),k=Math.min(400,Math.max(1,Math.ceil(len/h/.7)));for(let i=0;i<k;i++){const f=(i+.5)/k*(1-g);set.add(((P[a]+ux*f+vx*g-B[0])/h+4|0)*N2+((P[a+1]+uy*f+vy*g-B[1])/h+4|0)*N1+((P[a+2]+uz*f+vz*g-B[2])/h+4|0));}}}}return sum;};
  for(let i=0;i<n;i++){const own=new Set(),ar=cellsOf(list[i].spans,own),set=new Set();area+=ar;for(const K of own){let c=index.get(K);if(c===undefined){index.set(K,c=keys.length);keys.push(K);at.push([]);}set.add(c);at[c].push(i);}on.push({m:[i],cells:set,area:ar,g:list[i].g,W:new Map()});}
  const total=keys.length||1,size=i=>Math.min(on[i].cells.size/total,on[i].area/(area||1)),seen=new Int32Array(n).fill(-1);/* the smaller of both: hidden faces make an area large, sparse struts a count of cells */
@@ -5726,17 +5826,86 @@ function wreckParts(geometry,{cells=96,most=geometry.length<60?7:11,moved=2,min=
    if(to<0){let bg=Infinity;for(const j of order)if(j!==i&&on[j].g===c.g){const d=gap(boxOf(c),boxOf(on[j]));if(d<bg){bg=d;to=j;}}}if(to<0)continue;/* alone on its foil */join(i,to);done=true;break;}}
  const rows=[...alive].map(i=>on[i]).sort((a,b)=>b.cells.size-a.cells.size),tooBig=c=>{const b=boxOf(c);return Math.hypot(b[3]-b[0]+1,b[4]-b[1]+1,b[5]-b[2]+1)/cells>big&&c.cells.size>.1*total||c.cells.size>share*total;};
  const great=rows.filter(tooBig),own=rows.filter(c=>!great.includes(c)),d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;let seeds=[];
- if(great.length){const P=[...new Set(great.flatMap(c=>[...c.cells]))].map(pos),k=Math.min(P.length,Math.max(2,Math.min(8,Math.round(P.length/total/chunk)))),mean=l=>[0,1,2].map(i=>l.reduce((s,p)=>s+p[i],0)/l.length),m=mean(P),near=new Float64Array(P.length).fill(Infinity);let far=P.reduce((b,p)=>d2(p,m)>d2(b,m)?p:b,P[0]);
+ // 2026-12-28 (user「重装甲の一面はなるべくまとまってるといいかも 軽装甲のところから分裂していく」) The armour of each cell of the great ones: of the way it faces most (f, 0…5: fore, aft, top, bottom, starboard, port), t/m². None: an opening, or what has no plating.
+ const plates=new Map((geometry.parts||[]).filter(q=>q.plate).map(q=>[q.id,q.plate]));
+ // The cells of a set that are seen from outside along one of the axes: what lies within says nothing of the armour.
+ const outer=G=>{const out=new Set(),at=c=>{const K=keys[c];return [Math.floor(K/N2),Math.floor(K/N1)%N1,K%N1];};for(let a=0;a<3;a++){const lo=new Map(),hi=new Map();for(const c of G){const p=at(c),k=p[(a+1)%3]*N1+p[(a+2)%3],l=lo.get(k),m=hi.get(k);if(l===undefined||p[a]<l[0])lo.set(k,[p[a],c]);if(m===undefined||p[a]>m[0])hi.set(k,[p[a],c]);}for(const M of [lo,hi])for(const [,c]of M.values())out.add(c);}return G.filter(c=>out.has(c));};
+ const uneven=(()=>{let lo=Infinity,hi=0;for(const q of plates.values())for(const m of q.m){if(m>0&&m<lo)lo=m;if(m>hi)hi=m;}return hi>SLAB.differ*lo;})();
+ const plateCells=(great,G)=>{const no=new Map(G.map((c,i)=>[keys[c],i])),A=new Float64Array(G.length*6),W=new Float64Array(G.length*6);let w=0,a=0,f=0,q=null;
+  const set={face(x,y,z,ar){const X=q.ax,v=[0,3,6].map(k=>x*X[k]+y*X[k+1]+z*X[k+2]),u=v.map(Math.abs),k=u[0]>=u[1]&&u[0]>=u[2]?0:u[1]>=u[2]?1:2;a=q.m[k*2+(v[k]>0?0:1)];const X1=Math.abs(x),Y1=Math.abs(y),Z1=Math.abs(z);f=X1>=Y1&&X1>=Z1?x>0?0:1:Y1>=Z1?y>0?2:3:z>0?4:5;w=1;},add(K){const i=no.get(K);if(i===undefined)return;A[i*6+f]+=w;W[i*6+f]+=w*a;}};
+  for(const c of great)for(const i of c.m){q=plates.get(list[i].id);if(q)cellsOf(list[i].spans,set);}
+  const face=new Int8Array(G.length).fill(-1),mass=new Float64Array(G.length);for(let i=0;i<G.length;i++){let b=-1;for(let k=i*6;k<i*6+6;k++)if(A[k]>0&&(b<0||W[k]>W[b]||W[k]===W[b]&&A[k]>A[b]))b=k;if(b>=0){face[i]=b-i*6;mass[i]=W[b]/A[b];}}return {face,mass};};
+ let more=[],slabs=0,way=null;if(great.length){const G=[...new Set(great.flatMap(c=>[...c.cells]))],P=G.map(pos),slab=(()=>{if(!plates.size)return null;const O=outer(G),at=plateCells(great,O);let bare=0;for(let i=0;i<O.length;i++)if(at.face[i]>=0&&!(at.mass[i]>0))bare++;
+  return uneven||bare>SLAB.bare*O.length?wreckSlabs(O,O.map(pos),at,keys,index,NEAR,O.length*total/G.length,chunk*O.length*total/G.length):null;})();if(slab){seeds=slab.seeds;more=slab.more;slabs=slab.slabs;way=slab.way;}else{const k=Math.min(P.length,Math.max(2,Math.min(8,Math.round(P.length/total/chunk)))),mean=l=>[0,1,2].map(i=>l.reduce((s,p)=>s+p[i],0)/l.length),m=mean(P),near=new Float64Array(P.length).fill(Infinity);let far=P.reduce((b,p)=>d2(p,m)>d2(b,m)?p:b,P[0]);
   while(seeds.length<k){seeds.push(far);let bd=-1;P.forEach((p,i)=>{near[i]=Math.min(near[i],d2(p,seeds[seeds.length-1]));if(near[i]>bd){bd=near[i];far=p;}});}
-  for(let it=0;it<10;it++){const sets=seeds.map(()=>[]);for(const p of P){let j=0,b=Infinity;for(let i=0;i<seeds.length;i++){const d=d2(p,seeds[i]);if(d<b){b=d;j=i;}}sets[j].push(p);}sets.forEach((l,i)=>{if(l.length)seeds[i]=mean(l);});}}
- const K=seeds.length,cellAt=p=>{let j=0,b=Infinity;for(let i=0;i<K;i++){const d=d2(p,seeds[i]);if(d<b){b=d;j=i;}}return j;},body=/^(?!tur|refTur)/,whole=[],tur={},put=(to,items)=>{const spans={};for(const q of items)for(const n in list[q].spans)if(body.test(n))(spans[n]||(spans[n]=[])).push(...list[q].spans[n]);for(const n in spans){const x=[];for(const [s,l]of spans[n].sort((a,b)=>a[0]-b[0])){const t=x[x.length-1];if(t&&t[0]+t[1]>=s)t[1]=Math.max(t[1],s+l-t[0]);else x.push([s,l]);}spans[n]=x;}if(Object.keys(spans).length)whole.push({to,spans});},fits=new Set((geometry.turrets||[]).map(t=>t.id));
+  for(let it=0;it<10;it++){const sets=seeds.map(()=>[]);for(const p of P){let j=0,b=Infinity;for(let i=0;i<seeds.length;i++){const d=d2(p,seeds[i]);if(d<b){b=d;j=i;}}sets[j].push(p);}sets.forEach((l,i)=>{if(l.length)seeds[i]=mean(l);});}}}
+ const K=seeds.length,cellAt=p=>{let j=0,b=Infinity;for(let i=0;i<K;i++){const d=d2(p,seeds[i]);if(d<b){b=d;j=i;}}for(const q of more){const d=d2(p,q.p);if(d<b){b=d;j=q.to;}}return j;},body=/^(?!tur|refTur)/,whole=[],tur={},put=(to,items)=>{const spans={};for(const q of items)for(const n in list[q].spans)if(body.test(n))(spans[n]||(spans[n]=[])).push(...list[q].spans[n]);for(const n in spans){const x=[];for(const [s,l]of spans[n].sort((a,b)=>a[0]-b[0])){const t=x[x.length-1];if(t&&t[0]+t[1]>=s)t[1]=Math.max(t[1],s+l-t[0]);else x.push([s,l]);}spans[n]=x;}if(Object.keys(spans).length)whole.push({to,spans});},fits=new Set((geometry.turrets||[]).map(t=>t.id));
  own.forEach((c,i)=>{put(K+i,c.m);for(const q of c.m)if(fits.has(list[q].id))tur[list[q].id]=K+i;});
- const mine=seeds.map(()=>[]);for(const c of great)for(const q of c.m){if(fits.has(list[q].id))tur[list[q].id]=-1;const set=new Set();cellsOf(list[q].spans,set);const n=seeds.map(()=>0);for(const k of set)n[cellAt(pos(index.get(k)))]++;const top=Math.max(...n);if(top>=.9*set.size)mine[n.indexOf(top)].push(q);}mine.forEach((l,i)=>put(i,l));
+ const mine=seeds.map(()=>[]);for(const c of great)for(const q of c.m){if(fits.has(list[q].id))tur[list[q].id]=-1;const set=new Set();cellsOf(list[q].spans,set);const n=seeds.map(()=>0);for(const k of set)n[cellAt(pos(index.get(k)))]++;const top=Math.max(...n);if(top>=(slabs?.7:.9)*set.size/* a tear along a face of armour lies flat against much of what is inside: that goes whole */)mine[n.indexOf(top)].push(q);}mine.forEach((l,i)=>put(i,l));
+ // How heavily each piece is plated, as a share of the design's heavy armour: what breaks away first, and what is thrown how far.
+ const hold=uneven||slabs?(()=>{const G=keys.map((_,i)=>i),{mass}=plateCells(rows,G),top=Array.from(mass).filter(v=>v>0).sort((a,b)=>a-b),h=top[Math.floor(top.length*.9)]||1,out=Array.from({length:K+own.length},()=>[0,0]),add=(i,c)=>{out[i][0]++;out[i][1]+=Math.min(1,mass[c]/h);};own.forEach((c,i)=>{for(const q of c.cells)add(K+i,q);});for(const c of great)for(const q of c.cells)add(cellAt(pos(q)),q);return out.map(([n,m])=>n?Math.round(m/n*100)/100:0);})():null;
+ // 2026-12-28 Places spread evenly over what is seen of it from outside, each with the way out: [x, y, z, axis (0…2), ±1]. Fire breaks out there (js/app.js).
+ const skin=(()=>{const at=c=>{const K=keys[c];return [Math.floor(K/N2),Math.floor(K/N1)%N1,K%N1];},l=[],R=rng(77);for(let a=0;a<3;a++){const lo=new Map(),hi=new Map();for(let c=0;c<keys.length;c++){const p=at(c),k=p[(a+1)%3]*N1+p[(a+2)%3],x=lo.get(k),y=hi.get(k);if(!x||p[a]<x[0])lo.set(k,[p[a],c]);if(!y||p[a]>y[0])hi.set(k,[p[a],c]);}for(const [M,d]of [[lo,-1],[hi,1]])for(const [,c]of M.values())l.push([c,a,d]);}
+  for(let i=0;i<l.length&&i<240;i++){const j=i+Math.floor(R()*(l.length-i)),q=l[i];l[i]=l[j];l[j]=q;}return l.slice(0,240).map(([c,a,d])=>[...pos(c).map(v=>Math.round(v*10)/10),a,d]);})();
+ // 2026-12-28 (user「真ん中や細い支持部が破壊される時はそこから真っ二つになって漂う」) Where it is slender: how hard its skin is strained at each of 48 slices along it when the hull is bent there. The moment of the lighter
+// side (its share of the skin × how far off it lies) over what resists it (the slice's skin × how far that lies from the slice's middle), all in shares of the whole: 1.5 for a wedge, 5 for a slim hull, 80 for a hull on a thin boom.
+ const bend=(()=>{const n=48,A=Array.from({length:n},()=>[0,0,0,0,0]),L=Math.max(1e-6,B[3]-B[0]);let T=0;
+  for(const name in M){if(/^(trialTarget|hatch|slide|refSlide|interior|decals|surfaceD|fits|refFits|gen|shield|hyper|hangar)/.test(name))continue;const {pos:P,idx:I,ni}=M[name];for(let t=0;t<ni;t+=3){const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3,ax=P[a],ay=P[a+1],az=P[a+2],ux=P[b]-ax,uy=P[b+1]-ay,uz=P[b+2]-az,vx=P[c]-ax,vy=P[c+1]-ay,vz=P[c+2]-az,ar=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx)/2;if(!(ar>0))continue;T+=ar;
+   const k=Math.max(1,Math.min(90,Math.ceil(1.6*(Math.max(0,ux,vx)-Math.min(0,ux,vx))*n/L),Math.ceil(1.6*Math.max(Math.abs(ux),Math.abs(vx))*n/L+Math.sqrt(ar)*n/L)))/* so close that no slice is passed over */,w=ar*2/(k*(k+1));for(let i=0;i<k;i++)for(let j=0;j<k-i;j++){const p=(i+1/3)/k,q=(j+1/3)/k,y=ay+uy*p+vy*q,z=az+uz*p+vz*q,s=A[Math.max(0,Math.min(n-1,Math.floor((ax+ux*p+vx*q-B[0])/L*n)))];s[0]+=w;s[1]+=y*w;s[2]+=z*w;s[3]+=y*y*w;s[4]+=z*z*w;}}}
+  return A.map((q,i)=>{let f=0,a=0,F=0,H=0;for(let j=0;j<n;j++){const d=(j-i)/n*A[j][0];if(j>i){f+=A[j][0];F+=d;}else if(j<i){a+=A[j][0];H-=d;}}if(Math.min(f,a)<.12*T)return 0;/* an end that is no half */if(!(q[0]>0))return 99;const v=k=>Math.sqrt(Math.max(1e-9*L*L,q[k+2]/q[0]-(q[k]/q[0])**2))/L;return Math.min(99,Math.round((f<a?F:H)/(q[0]*n*Math.min(v(1),v(2)))*100)/100);});})();
  // What each part piece hangs on, from the greatest outwards by the widest joint still open: a tree.
  const pieceAt=new Map(),of=rows.map((c,i)=>great.includes(c)?-1:K+own.indexOf(c));rows.forEach((c,i)=>{for(const q of c.cells){const l=pieceAt.get(keys[q]);if(l)l.push(i);else pieceAt.set(keys[q],[i]);}});
  const near=rows.map((c,i)=>{const by=new Map();for(const q of c.cells){const met=new Set();for(const d of NEAR)for(const j of pieceAt.get(keys[q]+d)||[])if(j!==i&&!met.has(j)){met.add(j);let e=by.get(j);if(!e)by.set(j,e={n:0,s:[0,0,0],q:0});const v=pos(q);e.n++;for(let k=0;k<3;k++){e.s[k]+=v[k];e.q+=v[k]*v[k];}}}return by;}),up=Array(K+own.length).fill(-1),joint=Array(K+own.length).fill(null),done=new Set([0]);
  while(done.size<rows.length){let b=null;rows.forEach((_,i)=>{if(!done.has(i))for(const [j,e]of near[i])if(done.has(j)&&(!b||e.n>b.e.n))b={i,j,e};});if(!b){done.add(rows.findIndex((_,i)=>!done.has(i)));continue;}done.add(b.i);if(of[b.i]<0)continue;const p=b.e.s.map(v=>v/b.e.n);joint[of[b.i]]={p,r:Math.sqrt(Math.max(0,b.e.q/b.e.n-p[0]*p[0]-p[1]*p[1]-p[2]*p[2]))};up[of[b.i]]=of[b.j]<0?cellAt(p):of[b.j];}
- return {seeds,whole,out,roots,count:K+own.length,tur,up,joint};
+ return {seeds,...(more.length?{more}:{}),...(slabs?{slabs,way}:{}),...(hold?{hold}:{}),bend,skin,whole,out,roots,count:K+own.length,tur,up,joint};
+}
+// 2026-12-28 Where the heavy armour of a great hull lies, each face of it is kept in one piece, and the tears go through what is thin: the design's own thick and thin told apart by the greatest difference between the two (Otsu).
+// G: the cells, P their places, face and mass: which way each is plated and how heavily, size: the cells a torn piece has (what a great hull without such a difference is torn into: null, and wreckParts does it as before).
+// → {seeds, more:[{p,to}], slabs, way}: a piece is what lies nearest to one of its seeds, the first of them in seeds; the first slabs of the pieces are the faces of heavy armour, way: where each of them faces.
+const SLAB={differ:1.6,least:.032,whole:3.5,pieces:10,seeds:16,miss:.35,keep:.6,bare:.1};/* ★ how much heavier the thick must be; the smallest face kept for itself, of all the cells of the model; how much larger than a torn piece the heaviest holds together (by the cube of its share of the heaviest); the most pieces and seeds; the most cells that may come out on the wrong side of a tear (else it is torn as if it had no such faces: a flat hull whose faces lie closer than the cells tell apart); how much of a slab must come out in its own piece, else it counts as thin; how much of the skin may be bare structure in a design whose plated faces are all alike */
+function wreckSlabs(G,P,{face,mass},keys,index,NEAR,total,size){
+ const n=G.length,no=new Map(G.map((c,i)=>[c,i])),sorted=Array.from(mass).filter(v=>v>0).sort((a,b)=>a-b);if(!sorted.length)return null;const top=sorted[Math.floor(sorted.length*.9)],v=Array.from(mass,m=>Math.min(1,m/top)),bins=new Float64Array(65);for(const q of v)bins[Math.round(q*64)]++;
+ const near=G.map(c=>{const l=[];for(const d of NEAR26(NEAR)){const e=index.get(keys[c]+d);if(e!==undefined&&no.has(e))l.push(no.get(e));}return l;});
+ const parts=test=>{const id=new Int32Array(n).fill(-1),out=[];for(let i=0;i<n;i++){if(id[i]>=0||!test(i,i))continue;const l=[i];id[i]=out.length;for(let q=0;q<l.length;q++)for(const j of near[l[q]])if(id[j]<0&&test(j,l[q])){id[j]=out.length;l.push(j);}out.push(l);}return out;};
+ // Told apart at the greatest difference; where no face above it is large enough (a belt, say), at the greatest one below that.
+ let slabs=[],heavy=null,side=face,cut=65;while(!slabs.length){let all=0,sum=0,best=0,at=0;for(let i=0;i<cut;i++){all+=bins[i];sum+=bins[i]*i;}for(let i=0,w=0,s=0;i<cut-1;i++){w+=bins[i];s+=bins[i]*i;if(!w||w===all)continue;const lo=s/w,hi=(sum-s)/(all-w),b=w*(all-w)*(hi-lo)**2;if(b>best&&hi>SLAB.differ*lo){best=b;at=i+1;}}
+  if(!best)return null;cut=at;heavy=v.map(q=>Math.round(q*64)>=cut);side=Int8Array.from(face);
+  // A joint or a slot no wider than a cell does not part a face: what heavy cells lie about on most sides is taken with them.
+  const was=heavy.slice();for(let i=0;i<n;i++){if(was[i])continue;const by=[0,0,0,0,0,0];let h=0;for(const j of near[i])if(was[j]){h++;by[face[j]]++;}if(h*2>near[i].length){heavy[i]=true;side[i]=by.indexOf(Math.max(...by));}}
+  slabs=parts((j,i)=>heavy[j]&&side[j]===side[i]).filter(l=>l.length>=SLAB.least*total).sort((a,b)=>b.length-a.length).slice(0,SLAB.pieces-2);}
+ // A slab that comes out torn across all the same is no slab: it counts as thin, and the rest is parted once more.
+ for(let round=0;round<4&&slabs.length;round++){const out=wreckFit(P,near,parts,v,heavy,side,slabs,size);if(!out)return null;const bad=slabs.filter((_,i)=>out.kept[i]<SLAB.keep);if(!bad.length)return out.miss>SLAB.miss?null:out.plan;for(const l of bad)for(const i of l)heavy[i]=false;slabs=slabs.filter(l=>!bad.includes(l));}
+ return null;
+}
+// One try at it (wreckSlabs): the slabs and the thin rest as regions, and the seeds that part them. kept: how much of each slab lies in pieces of its own.
+function wreckFit(P,near,parts,v,heavy,side,slabs,size){
+ const n=P.length,to=new Int32Array(n).fill(-1);
+ const regions=[],put=(l,k,heavy)=>{for(const c of k>1?kMeans(l.map(i=>P[i]),k).sets:[l.map((_,q)=>q)]){if(!c.length)continue;const m=c.map(i=>l[i]);for(const i of m)to[i]=regions.length;regions.push({l:m,heavy});}};
+ const from=[]/* the slab each of the first regions is of */;slabs.forEach((l,q)=>{const h=l.reduce((a,i)=>a+v[i],0)/l.length;put(l,Math.max(1,Math.min(SLAB.pieces-regions.length-(slabs.length-1-q),Math.round(l.length/size/(1+SLAB.whole*Math.pow(h,3))))),true);while(from.length<regions.length)from.push(q);});const thick=regions.length;
+ // What is thin, in chunks of about a torn piece; the small rest goes with what it lies on.
+ const thin=parts((j)=>!heavy[j]).filter(l=>l.length>=.35*size).sort((a,b)=>b.length-a.length);let left=SLAB.pieces-regions.length;
+ thin.forEach((l,q)=>{if(left<=0)return;put(l,Math.max(1,Math.min(left-Math.min(left-1,Math.min(2,thin.length-1-q)),Math.round(l.length/size))),false);left=SLAB.pieces-regions.length;});
+ if(regions.length<2)return null;
+ let edge=[];for(let i=0;i<n;i++)if(to[i]>=0)edge.push(i);while(edge.length){const next=[];for(const i of edge)for(const j of near[i])if(to[j]<0){to[j]=to[i];next.push(j);}edge=next;}
+ for(let i=0;i<n;i++)if(to[i]<0){let b=Infinity;regions.forEach((r,k)=>{for(let q=0;q<r.l.length;q+=7){const d=Math.hypot(...[0,1,2].map(a=>P[i][a]-P[r.l[q]][a]));if(d<b){b=d;to[i]=k;}}});}
+ // The seeds of each: spread over it, then moved until what lies nearest to them is what belongs to them (learning vector quantisation, the same every time).
+ const cells=regions.map(()=>[]);for(let i=0;i<n;i++)cells[to[i]].push(i);const K=regions.length,count=regions.map(()=>1);for(let s=K;s<SLAB.seeds;s++){let b=0;for(let k=1;k<K;k++)if(cells[k].length/count[k]>cells[b].length/count[b])b=k;count[b]++;}
+ const S=[],own=[];cells.forEach((l,k)=>{for(const c of kMeans(l.map(i=>P[i]),Math.min(count[k],l.length)).seeds){S.push(c);own.push(k);}});
+ const M=S.length,two=p=>{let a=-1,b=-1,da=Infinity,db=Infinity;return k=>{a=b=-1;da=db=Infinity;for(let j=0;j<M;j++){const d=(p[0]-S[j][0])**2+(p[1]-S[j][1])**2+(p[2]-S[j][2])**2;if(own[j]===k){if(d<da){da=d;a=j;}}else if(d<db){db=d;b=j;}}return [a,b,da,db];};},step=Math.max(1,Math.round(n/2500)),miss=()=>{let c=0;for(let i=0;i<n;i+=step){const [,,a,b]=two(P[i])(to[i]);if(a>b)c++;}return c/Math.ceil(n/step);};
+ let least=miss(),keep=S.map(q=>[...q]);for(let t=0;t<48;t++){const r=.12*(1-t/48);for(let q=t%step;q<n;q+=step){const i=(q*7919)%n,p=P[i],[a,b,da,db]=two(p)(to[i]);if(a<0||b<0)continue;const m=(da-db)/(da+db);if(m<-.3)continue;const w=r*(m>0?1:.35);for(let x=0;x<3;x++){S[a][x]+=w*(p[x]-S[a][x]);S[b][x]-=w*(p[x]-S[b][x])*.6;}}const e=miss();if(e<least){least=e;keep=S.map(q=>[...q]);}}
+ const mine=new Uint8Array(n),sums=slabs.map(l=>{for(const i of l)mine[i]=1;return l.length;}),kept=slabs.map(()=>0);for(let i=0;i<n;i++)if(mine[i]){let j=0,b=Infinity;keep.forEach((q,k)=>{const d=(P[i][0]-q[0])**2+(P[i][1]-q[1])**2+(P[i][2]-q[2])**2;if(d<b){b=d;j=own[k];}});if(j<thick&&from[j]===from[to[i]]&&mine[i])kept[from[j]]++;}
+ const seeds=[],more=[];keep.forEach((p,j)=>{if(seeds[own[j]])more.push({p,to:own[j]});else seeds[own[j]]=p;});// The way each slab faces, where the blast within throws it.
+ const way=regions.slice(0,thick).map(r=>{const d=[0,0,0];for(const i of r.l){const f=side[i];if(f>=0)d[f>>1]+=f&1?-1:1;}const l=Math.hypot(...d);return l>.2*r.l.length?d.map(q=>Math.round(q/l*1e3)/1e3):null;});
+ return {plan:{seeds,more,slabs:thick,way},miss:least,kept:kept.map((c,q)=>c/Math.max(1,sums[q]))};
+}
+// All 26 cells about one, of the steps along the three axes.
+const NEAR26=N=>{const [,x,,y,,z]=N,o=[];for(const a of [-z,0,z])for(const b of [-y,0,y])for(const c of [-x,0,x])if(a||b||c)o.push(a+b+c);return o;};
+// Points shared out among k middles, the first at the greatest distances from one another: the same every time. → {seeds, sets: which points each has}
+function kMeans(P,k){
+ const d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2,mean=l=>[0,1,2].map(i=>l.reduce((s,q)=>s+P[q][i],0)/l.length),m=mean(P.map((_,i)=>i)),near=new Float64Array(P.length).fill(Infinity),seeds=[];let far=P.reduce((b,p)=>d2(p,m)>d2(b,m)?p:b,P[0]),sets=[];
+ while(seeds.length<k){seeds.push([...far]);let bd=-1;P.forEach((p,i)=>{near[i]=Math.min(near[i],d2(p,seeds[seeds.length-1]));if(near[i]>bd){bd=near[i];far=p;}});}
+ for(let it=0;it<10;it++){sets=seeds.map(()=>[]);P.forEach((p,q)=>{let j=0,b=Infinity;for(let i=0;i<k;i++){const d=d2(p,seeds[i]);if(d<b){b=d;j=i;}}sets[j].push(q);});sets.forEach((l,i)=>{if(l.length)seeds[i]=mean(l);});}
+ return {seeds,sets};
 }
 // Compact a partition of indexed triangles without changing its normals or materials.
 function geoIndices(source,indices){
@@ -5764,6 +5933,13 @@ function splitFoilGeometry(meshes,ranges,foils,owners,links){
   for(const [owner,indices] of partitions){const foil=foils[owner],key='foil_'+foil.id+'_'+name;foil.meshes.push(key);foil.kinds[key]=name;meshes[key]={geo:geoIndices(g,indices),tex:original.tex||MESH_TEX[name]||'hull',emi:original.emi??MESH_EMI[name]??0,source:name};}
  }
 }
+// 2026-12-28 The armour of each structure's faces as the design has it, t/m² (fore, aft, top, bottom, starboard, port), with its axes: what a wreck holds together by (wreckParts).
+function partPlating(ship){
+ const out=new Map(),own=new Map();for(const q of ship.surfaces?.patches||[]){const m=/^p(\d+):([a-z]+):/.exec(q.id);if(!m)continue;const k=m[1]+m[2],e=own.get(k)||{A:0,m:0},A=Math.max(1e-6,q.boundArea||1);e.A+=A;e.m+=A*plateMass(ship,q.id);own.set(k,e);}
+ for(const p of ship.parts||[])if(C.isStructuralPart(p)&&!p.surfacePatch){const f=C.structFrame(p);out.set(p.id,{m:['fore','aft','top','bottom','stbd','port'].map(n=>{const e=own.get(p.id+n);return e?e.m/e.A:plateMass(ship,`p${p.id}:${n}:0:0`);}),ax:[...f.fw,...f.up,...f.rt]});}
+ return out;
+}
+const plateMass=(ship,id)=>{const a=C.surfaceConfig(ship,id).armor;return Math.max(0,a.thickness||0)*(Number.isFinite(a.dens)?a.dens:C.armorDensity(ship,'hull'));};
 // Fleet geometry is built by the background engine; the renderer only uploads it.
 function fleetGeometry(ship,opts){
  const sliding=ship.hatches.some(h=>C.isSlidingHatch(ship,h)),model=sliding?C.surfaceRenderClone(ship):ship;
@@ -5790,7 +5966,7 @@ function fleetGeometry(ship,opts){
  }
  for(const launcher of launchers||[]){const owner=owners.get(launcher.id);if(owner!=null)launcher.foilId=foils[owner].id;else if(carried.has(launcher.id))launcher.link=carried.get(launcher.id);}
  if(links)linkSpans(decalRanges,carried,linkSpans(ranges,carried,links));
- const eyes=trial?trialEyes(ship,b,meshes,carried):null;const parts_=[...new Set([...Object.keys(ranges),...Object.keys(decalRanges)])].map(id=>{const l={id:+id,spans:{}};for(const [n,s,c] of [...(ranges[id]||[]),...(decalRanges[id]||[])])if(c>0)(l.spans[n]||(l.spans[n]=[])).push([s,c]);return l;});splitFoilGeometry(meshes,ranges,foils,owners,[...(links||[]),...parts_]);
+ const eyes=trial?trialEyes(ship,b,meshes,carried):null,plated=partPlating(ship);const parts_=[...new Set([...Object.keys(ranges),...Object.keys(decalRanges)])].map(id=>{const l={id:+id,spans:{}};for(const [n,s,c] of [...(ranges[id]||[]),...(decalRanges[id]||[])])if(c>0)(l.spans[n]||(l.spans[n]=[])).push([s,c]);const q=plated.get(+id);if(q)l.plate=q;return l;});splitFoilGeometry(meshes,ranges,foils,owners,[...(links||[]),...parts_]);
  if(links)for(const t of turrets||[])if(t.link!=null&&t.mesh)for(const n of [t.mesh,t.bodyMesh,t.baseMesh,t.lod?.mesh,t.lod?.bodyMesh,t.lod?.baseMesh])if(meshes[n]?.geo?.ni)links[t.link].spans[n]=[[0,meshes[n].geo.ni]];
  for(const l of links||[])for(const name in l.spans){const g=meshes[name]?.geo;if(!g?.ni){delete l.spans[name];continue;}const q=l.box||(l.box=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]);for(const [s,n]of l.spans[name])for(let i=s;i<s+n;i++)for(let a=0,v=g.idx[i]*3;a<3;a++){const x=g.pos[v+a];if(x<q[a])q[a]=x;if(x>q[a+3])q[a+3]=x;}}
  const glowOwners=new Int32Array(parts.glow.length);for(const [id,[start,count]] of Object.entries(parts.glowRanges||{})){const owner=owners.get(Number(id));if(owner!=null)glowOwners.fill(owner+1,start,start+count);else if(carried.has(+id))glowOwners.fill(-1-carried.get(+id),start,start+count);}
@@ -6179,7 +6355,7 @@ Renderer.prototype.drawFleet=function(m,opt){
   this.meshes=a.meshes;this.off=u.pos;this.modelCenter=u.center||a.center;this.modelYaw=u.yaw||0;this.modelRot=u.rot||null;this.paint=a.paint||'neutral';
   this.engineTint=a.engine&&a.engine!=='blue'?C.engineGlowRGB(a.engine):null;this.engineK=1.25*fleetEngineOutput(u);
   // A piece of a broken ship: the part of the model inside its box, turned about its own centre, scorched, its torn edges glowing.
-  this.clip=u.clip?u.clip.hi:null;this.clipLo=u.clip?u.clip.lo:null;this.seam=u.seam||null;this.char=u.char||0;this.burns=lod&&px<14?null:burnUniforms(u.burns);this.unitMove=this.motion?unitStreak(this.motion,u,L,dist,focal):null;this.piece=u.piece?{...u.piece,asset:a}:null;if(u.clip||u.piece)gl.disable(gl.CULL_FACE);this.setLights(a.lights);this.sourceRed=a.reference==='venator';this.hullLength=a.length;const R=u.rot||yawMatrix(this.modelYaw),rv=v=>[R[0]*v[0]+R[3]*v[1]+R[6]*v[2],R[1]*v[0]+R[4]*v[1]+R[7]*v[2],R[2]*v[0]+R[5]*v[1]+R[8]*v[2]];
+  this.clip=u.clip?u.clip.hi:null;this.clipLo=u.clip?u.clip.lo:null;this.seam=u.seam||null;this.char=u.char||0;this.burns=lod&&px<14?null:burnUniforms(u.burns);this.unitMove=this.motion?unitStreak(this.motion,u,L,dist,focal):null;this.piece=u.piece?{...u.piece,asset:a}:null;this.hot=u.hot||null;this.hurt=null;if(!u.piece&&!lod&&px>=((this.renderScale||1)<1?150:60)/* a device that is short of time cuts only what is large on the screen */&&(this.burns?.open||u.hot)&&this.wreckProgram()){const b=a.bounds;this.hurt=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2,2/Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])];}if(u.clip||u.piece||this.hurt)gl.disable(gl.CULL_FACE);this.setLights(a.lights);this.sourceRed=a.reference==='venator';this.hullLength=a.length;const R=u.rot||yawMatrix(this.modelYaw),rv=v=>[R[0]*v[0]+R[3]*v[1]+R[6]*v[2],R[1]*v[0]+R[4]*v[1]+R[7]*v[2],R[2]*v[0]+R[5]*v[1]+R[8]*v[2]];
   // A ship dropping out of (or into) hyperspace is drawn stretched along its
   // own length with the bow held in place, and washed toward blue-white.
   const sx=u.stretch||1;this.unitScl=sx!==1?[sx,1,1]:null;this.unitFlash=u.flash||0;if(sx!==1&&a.bounds)this.modelCenter=[a.center[0]+a.bounds[3]*(sx-1),a.center[1],a.center[2]];const center=this.modelCenter;this.linkSet=sx===1&&!u.piece/* its lists hold what is drawn */?linkSet(a,u.links,{rot:R,off:u.pos,center},u.only):null;
@@ -6194,20 +6370,21 @@ Renderer.prototype.drawFleet=function(m,opt){
    if(!lod){gl.disable(gl.CULL_FACE);for(const name of foil.meshes)if(['fits','refFits'].includes(foil.kinds?.[name]||MESH_SOURCE[name]))this.drawMesh(name,m,1);gl.enable(gl.CULL_FACE);}
    this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;this.unitScl=scale;this.linkSet=K;this.shTile=tile;
   }
-  if(lod||u.wreck){if(u.wreck&&!lod){gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);this.linkSet=null;this.piece=null;/* 2026-12-25 the turrets that stood on this piece go with it */for(const t of u.turrets||[]){const q=rv([t.pivot[0]-center[0],t.pivot[1]-center[1],t.pivot[2]-center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-eye[0],this.off[1]-eye[1],this.off[2]-eye[2]),focal),m,1);}this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}this.linkSet=null;this.piece=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.unitMove=null;gl.enable(gl.CULL_FACE);continue;}
+  if(lod||u.wreck){if(u.wreck&&!lod){gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);this.linkSet=null;this.piece=null;this.hurt=null;/* 2026-12-25 the turrets that stood on this piece go with it */for(const t of u.turrets||[]){if(holed(u.burns,t.pivot))continue;const q=rv([t.pivot[0]-center[0],t.pivot[1]-center[1],t.pivot[2]-center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-eye[0],this.off[1]-eye[1],this.off[2]-eye[2]),focal),m,1);}if(!u.piece&&!u.clip&&(!u.only||u.only.includes(-1)))for(const door of a.doors||[]){this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;this.drawMesh(door.name,m,1,0);}/* a hull that goes down whole keeps its hatches, shut */this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}this.linkSet=null;this.piece=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.hurt=null;this.unitMove=null;gl.enable(gl.CULL_FACE);continue;}
   for(const door of a.doors||[]){const delta=[0,0,0],opening=fleetHatchOpening(u,door,opt.mode);if(door.flap&&opening>0){const F=flapPose({rot:R,off:u.pos,center},door.flap,opening),tile=this.shTile;this.off=F.off;this.modelCenter=F.center;this.modelRot=F.rot;if(tile?.M)this.shTile={...tile,M:M4.mul(tile.M,F.T)};this.drawMesh(door.name,m,1,0);this.shTile=tile;this.modelCenter=center;this.modelRot=u.rot||null;continue;}delta[door.axis]=door.side*door.travel*opening;const q=rv(delta);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.drawMesh(door.name,m,1,0);}this.off=u.pos;
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);this.drawMesh('hatchOpen',m,1);gl.disable(gl.POLYGON_OFFSET_FILL);shields.push({u,a,names:['hatchRay',...(a.rays||[]).filter(r=>fleetHatchOpening(u,r,opt.mode)>0).map(r=>r.name)]});gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);
   this.linkSet=null;/* a turret comes with its whole pose */
-  if(!lod&&sx<1.02){const tile=this.shTile,linkOf=n=>(a.turrets||[]).find(r=>r.mesh===n||r.bodyMesh===n||r.baseMesh===n)?.link,fe=this.eye(),ff=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2));for(const t of fleetTurretList(a,u)){const q=rv([t.pivot[0]-a.center[0],t.pivot[1]-a.center[1],t.pivot[2]-a.center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);if(tile?.linkM){const M=tile.linkM[linkOf(t.mesh)];this.shTile=M?{...tile,M}:tile;}else if(tile?.foilM){const M=tile.foilM[(a.turrets||[]).find(r=>r.mesh===t.mesh||r.bodyMesh===t.mesh||r.baseMesh===t.mesh)?.foilId];this.shTile=M?{...tile,M}:tile;}this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-fe[0],this.off[1]-fe[1],this.off[2]-fe[2]),ff),m,1);}this.shTile=tile;this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}
-  this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.unitMove=null;
+  if(!lod&&sx<1.02){const tile=this.shTile,linkOf=n=>(a.turrets||[]).find(r=>r.mesh===n||r.bodyMesh===n||r.baseMesh===n)?.link,fe=this.eye(),ff=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2));this.hurt=null;for(const t of fleetTurretList(a,u)){if(holed(u.burns,t.pivot))continue;const q=rv([t.pivot[0]-a.center[0],t.pivot[1]-a.center[1],t.pivot[2]-a.center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);if(tile?.linkM){const M=tile.linkM[linkOf(t.mesh)];this.shTile=M?{...tile,M}:tile;}else if(tile?.foilM){const M=tile.foilM[(a.turrets||[]).find(r=>r.mesh===t.mesh||r.bodyMesh===t.mesh||r.baseMesh===t.mesh)?.foilId];this.shTile=M?{...tile,M}:tile;}this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-fe[0],this.off[1]-fe[1],this.off[2]-fe[2]),ff),m,1);}this.shTile=tile;this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}
+  this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.hurt=null;this.unitMove=null;
   this.shTile=null;for(const t of u.targets||[]){this.off=t.pos;this.modelCenter=[0,0,0];this.modelRot=t.rot||MAT3_I;this.drawMesh('trialTarget',m,1);}
   gl.enable(gl.CULL_FACE);
  }
  if(this._post)gl.colorMask(true,true,true,false);/* 2026-12-27 what is laid over the hulls from here on keeps the mark (and the streaks) of the hull under it */
  // Shields go on after every hull so a translucent field never hides a ship behind it.
  for(const {u,a,names} of shields){if((u.stretch||1)!==1)continue;this.meshes=a.meshes;this.off=u.pos;this.modelCenter=a.center;this.modelYaw=u.yaw||0;this.modelRot=u.rot||null;this.drawRays(m,names,1);}
- }finally{this.piece=null;this.blast=null;this.linkSet=null;this.shTile=null;this.meshes=old;this.off=off;this.modelCenter=null;this.modelYaw=0;this.modelRot=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.unitMove=null;this.engineTint=null;this.engineK=1;}
+ }finally{this.piece=null;this.blast=null;this.linkSet=null;this.shTile=null;this.meshes=old;this.off=off;this.modelCenter=null;this.modelYaw=0;this.modelRot=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.hurt=null;this.unitMove=null;this.engineTint=null;this.engineK=1;}
  {const T=this.figShade;this.figShade=null;/* of this picture only */if(this.figs?.n)this.drawFigures(m,opt,T);/* 2026-12-26 */if(this.men?.n)this.drawSoldiers(m,opt,T);/* 2026-12-27 */}
+ if(this.scrap?.length){gl.disable(gl.CULL_FACE);this.drawScrap(m,this.blast);}
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.disable(gl.CULL_FACE);if(!opt.planet){this.drawLines('fleetGrid',m,.65);gl.disable(gl.DEPTH_TEST);this.drawLines('fleetOrders',m,.8);gl.enable(gl.DEPTH_TEST);this.drawLines('fleetShots',m,1);}
  // Drive glow and the aft plume rise continuously from zero with actual
  // output. Removing idle floors also extinguishes a just-stopped drive.
@@ -7482,6 +7659,6 @@ Renderer.prototype.drawSoldiers = function (m, opt, shade) {
 };
 // ---------- end of soldiers ----------
 
-return {linkSpans, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose};
+return {linkSpans, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose};
 })();
 
