@@ -36,7 +36,7 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
  const sim=async(q,frames,per)=>{for(let k=0;k<frames;k++){await q.js(per=>{const w=__voy.voy.w;for(let i=0;i<per;i++)Rts.tick(w,.25);return new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));},per);await film(q);}};
  const still=async(q,frames)=>{for(let k=0;k<frames;k++)await film(q);};
  const cam=(q,ph,th,r)=>q.js(([ph,th,r])=>{const v=__yard.view();if(ph!=null)v.cam.ph=ph;if(th!=null)v.cam.th=th;if(r!=null)v.cam.r=r;return new Promise(r=>setTimeout(r,120));},[ph,th,r]);
- const mid=q=>q.js(()=>{const t=__yard.trial,B=t.battle,v=__yard.view(),us=[...__voy.voy.w.units.values()].filter(u=>u.side===0&&u.sys===t.rts.sys&&u.id!==__voy.voy.w.campaign?.base),c=[0,1,2].map(k=>us.reduce((a,u)=>a+u.pos[k],0)/us.length),M=(R,p)=>[0,1,2].map(i=>R[i]*p[0]+R[3+i]*p[1]+R[6+i]*p[2]);const p=v.project(M(B.E,c).map((x,i)=>x+B.O[i]-t.P[i]));return [p[0],p[1],innerHeight];});
+ const mid=async()=>[437,173,402];// the view stands on the group
  // x,y: shares of the half height of the screen from the fleet's middle (y up)
  const press=async(q,x,y,hold=12)=>{const [cx,cy,H]=await mid(q),X=Math.max(70,Math.min(800,cx+x*H/2)),Y=Math.max(8,Math.min(390,cy-y*H/2));await q.page.mouse.move(X,Y);await q.page.mouse.down();await q.js(([X,Y])=>{const e=document.createElement('i');e.id='fing';e.style.cssText='position:fixed;z-index:99999;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.35);border:2px solid rgba(255,255,255,.8);pointer-events:none;left:'+(X-17)+'px;top:'+(Y-17)+'px';document.body.appendChild(e);},[X,Y]);await q.wait(200);await still(q,hold);await q.shot('held-'+nf);await q.page.mouse.up();await q.js(()=>document.querySelector('#fing')?.remove());
   say('ORDER',await q.js(()=>JSON.stringify([...__voy.voy.w.groups.values()].filter(g=>g.side===0).map(g=>[g.name,g.order]))));};
@@ -46,12 +46,12 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
  // the tutorial's box and its arrow are only hidden (closing it opens the campaign's menu); the view goes to the group as its key pressed twice does
  const clean=m=>m.js(()=>{const e=document.createElement('style');e.textContent='#vtut,#vtutHi,.vt-hi{display:none!important}';document.head.appendChild(e);for(let i=0;i<2;i++)document.querySelector('[data-deck^="tag:g"]')?.click();return new Promise(r=>setTimeout(r,2500));});
  const skip=(q,s)=>q.js(s=>{const w=__voy.voy.w;for(let i=0;i<s*4;i++)Rts.tick(w,.25);return new Promise(r=>setTimeout(r,400));},s);
- const run=(name,f)=>async()=>{const m=await begin();await clean(m);await cam(m,.62,null,5200);await m.wait(600);await m.shot('start');say('AT',JSON.stringify(await mid(m)));await m.step(name,async()=>{await still(m,4);await f(m);await state(m);await m.shot('last');});await m.context.close();};
+ const run=(name,f)=>async()=>{const m=await begin();await clean(m);await cam(m,.8,null,5200);await m.wait(600);await m.shot('start');say('AT',JSON.stringify(await mid(m)));await m.step(name,async()=>{await still(m,4);await f(m);await state(m);await m.shot('last');});await m.context.close();};
  const G={
-  up:run('up',async m=>{const th=await m.js(()=>__yard.view().cam.th);await press(m,.12,.72,10);await sim(m,16,3);for(let k=1;k<=12;k++){await cam(m,.62-k*.035,th+k*.05);await sim(m,1,3);}await sim(m,16,3);}),
-  down:run('down',async m=>{const th=await m.js(()=>__yard.view().cam.th);await cam(m,.2);await m.wait(300);await press(m,.3,-.4,2);await press(m,.4,.45,1);await skip(m,70);await cam(m,.16,th+.9,5200);await m.wait(300);await state(m);nf=0;fs.readdirSync('frames').forEach(f=>fs.unlinkSync('frames/'+f));await still(m,4);await press(m,.45,-.4,10);await sim(m,42,3);}),
-  turn:run('turn',async m=>{await press(m,.6,.1,8);await sim(m,24,3);await state(m);await press(m,-.1,.72,8);await sim(m,26,3);}),
-  view:run('view',async m=>{const th=await m.js(()=>__yard.view().cam.th);await press(m,.1,.3,6);await sim(m,12,3);for(let k=1;k<=18;k++){await cam(m,.62-k*.024,th+k*.06);await sim(m,1,1);}await press(m,-.45,.4,8);await sim(m,26,3);}),
+  up:run('up',async m=>{const th=await m.js(()=>__yard.view().cam.th);await press(m,.12,.62,10);await sim(m,8,3);for(let k=1;k<=16;k++){await cam(m,.8+k*.036,th+k*.05);await sim(m,1,3);}await sim(m,22,3);}),
+  down:run('down',async m=>{const th=await m.js(()=>__yard.view().cam.th);await cam(m,1.38);await m.wait(400);await press(m,.3,-.4,2);await press(m,.4,.45,1);await skip(m,70);await cam(m,1.4,th+1.1,5200);await m.wait(500);await state(m);nf=0;fs.readdirSync('frames').forEach(f=>fs.unlinkSync('frames/'+f));await still(m,4);await press(m,.45,-.4,10);await sim(m,44,3);}),
+  turn:run('turn',async m=>{await press(m,.6,.1,8);await sim(m,24,3);await state(m);await press(m,.42,.5,8);await sim(m,26,3);}),
+  view:run('view',async m=>{const th=await m.js(()=>__yard.view().cam.th);await press(m,.1,.3,6);await sim(m,12,3);for(let k=1;k<=18;k++){await cam(m,.8+k*.032,th+k*.05);await sim(m,1,1);}await press(m,.4,.45,8);await sim(m,28,3);}),
  };
  await G[group]();await browser.close();
 })().catch(e=>{console.error(e);process.exit(1);});
