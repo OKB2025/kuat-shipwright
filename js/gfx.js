@@ -1781,8 +1781,8 @@ function yardBayIn(Y, i, q, put, out) {
       for (const [a, b, m] of [[low + 40, low + 90, 1], [top - 150, top - 90, 1], [q.y + 380, q.y + 420, 2]]) bar(...[q.x + s * W, q.x + s * (W - 34)].sort((a, b) => a - b), a, b, z - 1500 + w + 90, z - w - 90, {m});
       bar(...[q.x + s * W, q.x + s * (W - 60)].sort((a, b) => a - b), q.y - 620, q.y - 480, z - 1500 + w, z - w); if (n % 3 === 1) bar(...[q.x + s * W, q.x + s * (W - 110)].sort((a, b) => a - b), q.y - 300, q.y + 260, z - 1150, z - 420); if (n % 3 === 2) bar(...[q.x + s * W, q.x + s * (W - 90)].sort((a, b) => a - b), q.y + 620, q.y + 980, z - 1250, z - 300); }
     bar(q.x - W * .5 - 30, q.x - W * .5 + 30, top - 40, top, z - 1500 + w + 60, z - w - 60, {m: 1}); bar(q.x + W * .5 - 30, q.x + W * .5 + 30, top - 40, top, z - 1500 + w + 60, z - w - 60, {m: 1}); }
-  // the mouth: the same blue light on its other three sides as under the lip
-  bar(x0, x1, low, low + 60, zo - 260, zo - 40, {m: 1}); for (const s of [1, -1]) bar(...[q.x + s * W, q.x + s * (W - 60)].sort((a, b) => a - b), low, top, zo - 260, zo - 40, {m: 1});
+  // the mouth: the blue light of the docks' lips about it, on the face the ships come to
+  bar(x0, x1, top + 90, top + 400, zo - 60, zo + 70, {m: 1}); bar(x0, x1, low - 400, low - 90, zo - 60, zo + 70, {m: 1}); for (const s of [1, -1]) bar(...[q.x + s * (W + 90), q.x + s * (W + 330)].sort((a, b) => a - b), low - 90, top + 90, zo - 60, zo + 70, {m: 1});
   Y.bay = {i, x: q.x, y: q.y, half: W, high: q.gap, lip: zo, end: zi, lo, hi};
 }
 // The bodies of a stretch: {p: middle, h: half sizes, s: shape, d: its way up, m: what it is made of (0 plating, 1 blue light, 2 yellow light, 3 a hull on the stocks), big: seen from space}.
@@ -2946,8 +2946,8 @@ class Renderer {
   drawDoors(m, list) {
     const gl = this.gl; if (this.pdoor === undefined) { try { this.pdoor = compile(gl, VS_DOOR, FS_DOOR); } catch (e) { console.error(e); this.pdoor = null; } } const p = this.pdoor; if (!p) return;
     gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uVP, false, m.VP); gl.uniform3fv(p.u.uEye, m.eye); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); if (!this.doorBuf) this.doorBuf = gl.createBuffer();
-    for (const q of list) { const n = q.rim.length, F = new Float32Array(n * 21), at = (u, v) => q.p.map((x, k) => x + q.a[k] * u + q.b[k] * v); let i = 0; const put = (u, v, t, r) => { F.set([...at(u, v), t, r, u, v], i); i += 7; };
-      for (let k = 0; k < n; k++) { const j = (k + 1) % n, A = k / n * 2 * Math.PI, B = j / n * 2 * Math.PI; put(0, 0, 0, (q.rim[k] + q.rim[j]) / 2); put(Math.cos(A) * q.rim[k], Math.sin(A) * q.rim[k], 1, q.rim[k]); put(Math.cos(B) * q.rim[j], Math.sin(B) * q.rim[j], 1, q.rim[j]); }
+    for (const q of list) { const n = q.rim.length, rim = q.rim.map(v => v + 45)/* its edge lies in the frame */, F = new Float32Array(n * 21), at = (u, v) => q.p.map((x, k) => x + q.a[k] * u + q.b[k] * v); let i = 0; const put = (u, v, t, r) => { F.set([...at(u, v), t, r, u, v], i); i += 7; };
+      for (let k = 0; k < n; k++) { const j = (k + 1) % n, A = k / n * 2 * Math.PI, B = j / n * 2 * Math.PI; put(0, 0, 0, (rim[k] + rim[j]) / 2); put(Math.cos(A) * rim[k], Math.sin(A) * rim[k], 1, rim[k]); put(Math.cos(B) * rim[j], Math.sin(B) * rim[j], 1, rim[j]); }
       const N = [q.a[1] * q.b[2] - q.a[2] * q.b[1], q.a[2] * q.b[0] - q.a[0] * q.b[2], q.a[0] * q.b[1] - q.a[1] * q.b[0]]; gl.uniform3fv(p.u.uN, N); gl.uniform1f(p.u.uOpen, q.open); gl.uniform1f(p.u.uT, (q.t || 0) % 3600);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.doorBuf); gl.bufferData(gl.ARRAY_BUFFER, F, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(p.a.aPos); gl.enableVertexAttribArray(p.a.aT); gl.vertexAttribPointer(p.a.aPos, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(p.a.aT, 4, gl.FLOAT, false, 28, 12); gl.drawArrays(gl.TRIANGLES, 0, n * 3); gl.disableVertexAttribArray(p.a.aPos); gl.disableVertexAttribArray(p.a.aT); }
   }
