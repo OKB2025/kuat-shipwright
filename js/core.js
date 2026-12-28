@@ -23400,7 +23400,7 @@ function meshRounded(cage,levels=2,sharp=[],trace=null){
 // A part whose surface is rounded from its cage (p.round: corners and faces in shares of the part's size, sharp edges): the mesh is made from it and everything else reads the mesh. As fine as the cage leaves room
 // for, 1,600 faces at most, so a round hull weighs no more than an example's.
 const ROUND_FACES=1600;
-function roundLevels(cage){const n=cage.f.reduce((k,t)=>k+t.length,0);let L=1;while(L<3&&n*4**L<=ROUND_FACES)L++;return L;}
+function roundLevels(cage){const n=cage.f.reduce((k,t)=>k+t.length,0);let L=1;while(L<3&&n*Math.pow(4,L)<=ROUND_FACES)L++;return L;}
 const roundCopy=r=>({v:r.v.map(q=>q.slice()),f:r.f.map(t=>t.slice()),...(r.sharp?.length?{sharp:r.sharp.map(e=>e.slice())}:{})});
 function mirrorRound(r){return r?{...roundCopy(r),v:r.v.map(p=>[p[0],p[1],-p[2]]),f:r.f.map(t=>[t[0],...t.slice(1).reverse()])}:r;}
 // Read from a file: a cage that is whole and whose surface is the mesh it stands beside; anything else is left out and the part is a plain mesh.
