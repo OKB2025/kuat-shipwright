@@ -339,6 +339,11 @@ html #trialHud:not(.spectate) .th-hitcam{left:50%;right:auto;transform:translate
 @container ks (max-width:640px){
  #trialHud .th-left .th-rudderbar .th-rudder{min-width:72px}
 }
+/* 2026-12-28 A ship's helm column has one row more (sideways): on a low screen the lever gives it the room. */
+@container ks (orientation:landscape) and (max-height:375px){
+ #trialHud .th-left:has(.th-sidebar) [data-th-throttle]{height:58px}
+ #trialHud .th-left:has(.th-sidebar) .th-rudderbar{padding:2px 6px}#trialHud .th-left:has(.th-sidebar) .th-rudderbar .th-arrow{height:26px}
+}
 /* 2026-12-24 The button of a second trigger leaves the lines along the bottom less room: on a very low screen (an iPhone SE held sideways) the helm column stands a little higher and shorter, clear of them. */
 @container ks (orientation:landscape) and (max-height:345px){
  #trialHud:has(.th-fire2) .th-left{top:calc(50% - 10px)}
