@@ -1,6 +1,6 @@
 {
  "schemaVersion": 2,
- "built": "2026-12-27",
+ "built": "2026-12-28",
  "ships": {
   "a_sf_01_b_wing": {
    "design": {
@@ -762,6 +762,28 @@
    "battle": {
     "sha256": "feace52c51eda972636acf952ca6b8f48b112089add934c5dbcb7764041b0ff4",
     "jsonSha256": "108093674e8bf894c4baaa9d8f9ecff54f0ffb0f5bce30f9281fd8566b547dda"
+   }
+  },
+  "chariot_lavr_apc": {
+   "design": {
+    "sha256": "6fc28bd7e5129d61b76c47a5ceee4d5d03947996f7db26e32b113edbae2cd5c2",
+    "jsonSha256": "cd466090867915559c3904f6082c6c59aaddb353e06f036e51b16b27b68a4fbc",
+    "blueprintSha256": "8e8f4183d38f543655689b4ed96ddbf07c6ea7e5b895f316d4eecdfb8112abc3"
+   },
+   "listing": {
+    "name": "Chariot LAVr (APC)",
+    "faction": "empire",
+    "len": 11.85,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "29cbd7697ea542b40652762d8821e07aa396c971609bbbafa55e588c7298c5a9"
+   },
+   "battle": {
+    "sha256": "fbdcc6d2c3a51eaf114244611017f6114fee8e2ae5ff8bb1ac770c2d1b63c370",
+    "jsonSha256": "1040d4a979dc4fc228a8743b8cd7c687e2dbf6979fcb59875264a736e0dec1a8"
    }
   },
   "chariot_lavr_turret": {
