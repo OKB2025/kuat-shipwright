@@ -31369,7 +31369,7 @@ function deckBoard(w, u, k = 1) {
  const on = new Map(), here = id => { let v = on.get(id);if (v === undefined) { const s = w.squads.get(id);on.set(id, v = s && s.home === u.id && s.n > 0 && (s.state === 'docked' || s.ops?.k === 'land' && s.ops.u === u.id || s.ops?.k === 'hold' && s.ops.u === u.id && s.ops.bay != null) ? {s, ids: new Set(squadSlots(s)), up: new Set()} : null); } return v; };
  let gone = false;for (const b of D.bays) for (const r of b.rows) r.sl.forEach((x, i) => { if (!manned(x)) return;const v = here(x.s);if (!v || !v.ids.has(x.i) || v.up.has(x.i)) { r.sl[i] = 0;gone = true; } else v.up.add(x.i); });if (gone) deckSweep(D);
  const feed = Math.max(0, u.p.deckFeed || 0) * k;let n = first ? Infinity : Math.floor(Math.max(0, w.time - D.t) * feed + 1e-9);if (!(n > 0)) { if (!(feed > 0)) D.t = Math.max(D.t, w.time);return D; }
- let homing = false, used = 0;const list = [];for (const id of u.squads || []) { const s = w.squads.get(id);if (!s || !(s.n > 0)) continue;if (s.state === 'return' && s.sys === u.sys && !s.raid) homing = true;if (s.state === 'docked') { const v = here(id);if (v && v.up.size < s.n) list.push(v); } }
+ let homing = false, used = 0;const list = [];for (const id of u.squads || []) { const s = w.squads.get(id);if (!s || !(s.n > 0)) continue;if (s.state === 'return' && s.sys === u.sys && !s.raid) homing = true;if (s.state === 'docked' && !lifting(w, s)/* 2026-12-28 what it still has below comes up on its own account (deckLaunch: s.lift.feed) */) { const v = here(id);if (v && v.up.size < s.n) list.push(v); } }
  const raise = (v, bi) => { for (const i of squadSlots(v.s)) { if (used >= n) return;if (v.up.has(i)) continue;const f = deckFree(B, D, bi, v.s.craft, deckEnd(B, bi, v.s));if (!f) return;used++;f.row.sl[f.k] = {s: v.s.id, i, t: first ? -1e9 : D.t + used / feed};v.up.add(i); } };
  if (!homing || first)/* the places are kept clear for the squadrons coming home */for (const whole of [true, false]) for (const v of list) { if (used >= n) break;const c = CRAFT[v.s.craft], fit = B.ms.some(m => fitsMouth(c, m)), can = B.bays.map((b, bi) => bi).filter(bi => deckLay(B, bi, v.s.craft) && (!fit || B.bays[bi].mouths.some(i => fitsMouth(c, B.ms[i])))), need = v.s.n - v.up.size;if (!(need > 0)) continue;
   /* a squadron stands together in one bay, as it goes out by one mouth; what no bay takes whole fills what is left */if (whole) { const at = can.find(bi => deckOf(D, bi, v.s.id).length), bi = at ?? can.find(bi => deckCount(B, D.bays[bi].rows, bi, v.s.craft, need) >= need);if (bi != null) raise(v, bi); } else for (const bi of can) raise(v, bi); }
@@ -31422,7 +31422,7 @@ function launchSquad(w, u, s, k = 1) {
 // 2026-12-28 (user「発艦速度をもっと上げて」, docs/launch-rate-2026-12-28.md) How fast craft go out of a mouth: RULES.launchV, and RULES.hatchV where the way out turns (mouthWay; its bend is taken as hard as before).
 const launchSpeed = (u, m) => mouthWay(u, m) ? RULES.hatchV : RULES.launchV;
 // Seconds between two craft in the same lane of a mouth (k: the hangars' state). A ray shield lets through as much less than an open mouth as it always has (K.launchRay).
-const laneGap = (u, m, k) => RULES.laneD / launchSpeed(u, m) * (C.hatchRay(m) ? C.K.launchOpen / C.K.launchRay : 1) / Math.max(.02, k);
+const laneGap = (u, m, k) => RULES.laneD / launchSpeed(u, m) * (C.hatchRay(wayMouth(u, m)) ? C.K.launchOpen / C.K.launchRay : 1) / Math.max(.02, k);
 // The squadron's places (places: those standing first, `up` of them; then where the others come up) in the order they go out, each with its lane behind it: every lane once, then every lane again, starting at lane `start`, so that
 // the craft in one lane follow one another a whole round apart. Craft take the lanes in the order they stand abreast, so that their ways do not cross. A squadron with fewer craft than the mouth has lanes takes those nearest it.
 const LANE_LEAST = .06/* ★ s: craft go one after another, not all at once, however wide the opening */;
@@ -31441,6 +31441,13 @@ function laneTaken(w, u, s, i, B) {
  const out = [];for (const id of u.squads) { const x = w.squads.get(id);if (!x || x === s) continue;const o = x.ops?.k === 'launch' && x.ops.u === u.id ? x.ops : lifting(w, x) ? x.lift : null, b = o && B.bays[o.bay];if (!b || o.m !== i || !(o.sp?.[0]?.length > 5)) continue;
   const z = C.mouthSize(b, B.ms[i], standDims(CRAFT[x.craft]), o.sp[0][3]);for (let n = Math.max(0, Math.floor((w.time - 4 - o.t0) / o.per)); n < o.n; n++) out.push({a: o.sp[n][4], b: o.sp[n][5], wa: z.wa, wb: z.wb, T: o.t0 + n * o.per}); }
  return out;
+}
+// Seconds until these squadrons are all out, reckoned before they go (a strike on another system waits so long before it jumps): every mouth at its pace, and what does not stand on the decks as the zones bring it up.
+function launchTime(w, u, sq) {
+ const B = deckBaysOf(u), k = C.fleetSystems(u).hangar ?? 1, old = s => s.n * CRAFT[s.craft].size / Math.max(.05, u.p.launch || 1);if (!B || !(k > 0)) return sq.reduce((n, s) => n + old(s), 0);
+ const D = deckBoard(w, u, k), up = new Map();for (const b of D.bays) for (const r of b.rows) for (const x of r.sl) if (manned(x)) up.set(x.s, (up.get(x.s) || 0) + 1);
+ let t = 0, below = 0;for (const s of sq) { const c = CRAFT[s.craft];let pace = 0;B.ms.forEach((m, i) => { const o = B.of[i] < 0 || !fitsMouth(c, m) ? null : deckLay(B, B.of[i], s.craft);if (o) pace += 1 / lanePer(mouthLanes(B, B.of[i], i, o, standDims(c)), laneGap(u, m, k)); });t += pace > 0 ? s.n / pace : old(s);below += s.n - Math.min(s.n, up.get(s.id) || 0); }
+ return (B.ms.some(m => m.sl) ? u.p.hatchOpenSeconds || 4 : 0) + 4/* ★ s for the first across the deck */ + Math.max(t, below / Math.max(C.DECK_OPS.strike, (u.p.deckFeed || 0) * k));
 }
 function launchGo(w, u, s, m, best, t0, per, deck = null) {
  s.state = 'out';s.nOut = s.n;/* the craft it went out with (sqNeed) */s.recoverTow = null;s.recoverNear = null;/* (physics review) a new sortie: no tow or wait left over from the last return */const rail = launchRail(u, m);foldOut(s, t0 + Math.hypot(rail.exit, rail.off) / launchSpeed(u, m), per);s.ops = {k: 'launch', u: u.id, m: best, t0, per, n: s.n, exit: rail.exit, off: rail.off, ...(deck || {}), t1: t0 + (s.n - 1) * per + Math.hypot(rail.exit, rail.off) / launchSpeed(u, m)};
@@ -33126,7 +33133,7 @@ function raidCheck(w, id, to, hyperOnly = false) {
  const route = routePath(w.sector, home.sys, to);if (!route) return {ok: false, why: '航路がありません', hc};
  if(C.navigationItinerary(route).segments.length>1)return {ok:false,why:'途中の必須停止があるため星系間攻撃を直接指定できません。母艦を次の停止星系へ移動してください',hc,stop:routeItinerary(w.sector,home.sys,to).next};
  if (route.ly > RULES.raidLy) return {ok: false, why: `航続距離外（${Math.round(route.ly)} 光年・上限 ${RULES.raidLy} 光年）`, ly: route.ly, far: true, hc};
- const rate = Math.max(.05, home.p.launch || 1), launch = Math.max(0, ...sq.map(s => s.t > 0 ? s.t : 0)) + sq.reduce((n, s) => n + s.n * CRAFT[s.craft].size, 0) / rate + RULES.raidForm, trip = pathSeconds(route, hc);
+ const launch = Math.max(0, ...sq.map(s => s.t > 0 ? s.t : 0)) + launchTime(w, home, sq) + RULES.raidForm, trip = pathSeconds(route, hc);
  return {ok: true, hc, route, ly: route.ly, launch, trip, eta: launch + trip, squads: sq.map(s => s.id)};
 }
 function orderRaid(w, id, to, target = null, hyperOnly = false) {
