@@ -30805,8 +30805,14 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
   if (!out.length) continue;
   // Form up off the carrier's beam until the wing is out (or a minute and a half has passed); squadrons with no
   // air control to go out on are not waited for.
-  const lead = out.slice().sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0))[0], hd = norm([lead.h[0], 0, lead.h[2]]);
-  if (wing.phase === 'form') { const rally = friendOver(home.side, add(home.pos, shipToWorld(home, [0, 1200, (home.p.width || home.p.len * .4) + 3500]))); const gathered = out.length === list.filter(s => s.state === 'out' && s.n > 0).length && out.every(s => len(sub(s.pos, rally)) < 3000), coming = ready.some(s => s.state === 'docked' && s.wait !== 'ctl'); if ((!coming && gathered) || w.time - (wing.formT || 0) > 90) wing.phase = o.type === 'strike' ? 'go' : 'on'; else { steerWing(out, rally, hd, dt, 1); continue; } }
+  const lead = out.slice().sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0))[0];let hd = norm([lead.h[0], 0, lead.h[2]]);
+  if (wing.phase === 'form') {
+   const gathered = out.length === list.filter(s => s.state === 'out' && s.n > 0).length && out.every(s => len(sub(s.pos, lead.pos)) < WING_ROUND.gather), coming = ready.some(s => s.state === 'docked' && s.wait !== 'ctl');
+   if ((!coming && gathered) || w.time - (wing.formT || 0) > 90) wing.phase = o.type === 'strike' ? 'go' : 'on';
+   else { const f = fleetRound(w, home, wingLayer(w, wing)), q = roundAim(wing, out, f.c, f.r, f.V);steerWing(out, q.goal, q.hd, dt, 1, false, 1, q.pace);
+    for (const s of out) if (s.drive && C.shipFuelGauge(s.drive)?.share < WING_ROUND.refuel) { sendHome(s);blog(w, sys, `${s.name || '中隊'}：発艦を待つ間に燃料が減り、先に戻って給油`, {side: s.side, sq: s.id, own: true}); }
+    continue; }
+  }
   if (wing.phase === 'docked' || wing.phase === 'return') wing.phase = o.type === 'strike' ? 'go' : 'on';
   let goal = null, engageR = 0, tight = 1, runOn = null, fast = false, pace = null;
   if (o.type === 'strike') {
@@ -30892,7 +30898,11 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
   } else wing.engaged = null;
   // 2026-12-27 On its way to a ship not tracked yet the wing makes for where its side holds it, until it sees the ship itself.
   if (o.type === 'strike' && wing.phase === 'go' && !wing.engaged && goal) { const t = byId.get(o.target), c = wing.c || lead.pos, far = t && len(sub(t.pos, c)) > GUESS.sight, p = far ? seenAt(w, wing.side, t) : null; if (p) wing.lastFix = {id: t.id, p: p.slice()}; const at = p || (far && wing.lastFix?.id === t.id ? wing.lastFix.p : null)/* lost: to where it was last held */; if (at && at !== t.pos) goal = add(goal, sub(at, t.pos)); }
-  steerWing(out, goal, hd, dt, tight, fast, o.type === 'strike' ? C.CRAFT_PASS.slow : .08, wing.engaged ? null : pace);
+  if (o.type !== 'strike' && !wing.engaged && goal) {
+   const e = o.type === 'cap' ? null : byId.get(o.target) || home, x = o.escortWing ? wingAirInfo(w, w.wings.get(o.escortWing), sys) : null, q = x ? roundAim(wing, out, goal, WING_ROUND.clear, x.v) : e && !(o.type === 'auto' && o.point) ? (f => roundAim(wing, out, f.c, f.r, f.V))(fleetRound(w, e, wingLayer(w, wing))) : roundAim(wing, out, goal, (o.radius || 15000) * WING_ROUND.cap);
+   goal = q.goal;pace = q.pace;hd = q.hd;
+  }
+  steerWing(out, goal, hd, dt, tight, fast, o.type === 'strike' ? C.CRAFT_PASS.slow : wing.engaged ? .08 : 1, wing.engaged ? null : pace);
   // 2026-11-23 An above/below run keeps to its side of the hull through the pass and the egress: a faster craft (the TIE/ln remodel,
   // 1,789 m/s) turned through the target's mid-plane and came out on the far side (tests/fighter-attack-runs.cjs).
   {const r=wing.attackRun,t=o.type==='strike'?byId.get(o.target):null;if((wing.phase==='run'&&r?.lineReady||wing.phase==='egress')&&r&&APPROACH[o.approach]?.[1]&&t&&!t.dead){const floor=t.pos[1]+r.side*(C.hullShape(t.p).hy+RULES.hullM);const up=q=>{const m=len(q.vel||[0,0,0])*dt;q.pos[1]+=clamp(floor-q.pos[1],-m,m);if(q.vel&&q.vel[1]*r.side<0)q.vel[1]=0;}/* no faster than it flies: it was lifted there at once, from wherever it was */;for(const q of out){if((q.pos[1]-floor)*r.side<0)up(q);for(const c of q.indRun?q.ind:[]/* craft in an air fight are not held to the run's floor */)if((c.pos[1]-floor)*r.side<0)up(c);}}}
@@ -31176,6 +31186,33 @@ function strikeLine(out, c, head, t, axis, cruise, V, wing, time) {
  return {goal: left < 1500 ? add(c, head, 8000) : ahead(goal), speed: Math.min(cruise, Math.sqrt(slow * slow + 2 * acc * C.AIR_LEAD.brake * left))};
 }
 // A wing's squadrons in a loose vee behind the leader, each heading for its place.
+// 2026-12-28 (user「航空機も艦同様基本的に動き続ける形に」) A wing with nothing to go for keeps moving at an even pace: round the place it guards, or round its fleet while it waits. It flew at its cruise speed through that place, was 20 km past it
+// before it had come about, slowed to a third in each turn and speeded up again, its engines at full all the way. Its circle and its pace are of the craft's own thrust and turn: thrust: the share of its engines' thrust that bends its way.
+// (user「発艦を待つのは停止ではなく艦隊の周りに並走、または停止してる場合は艦隊の周りを旋回しながら待つ形に」) Round a fleet that lies still it circles; beside one under way it keeps pace abeam of it, and between the two (slow, fast: shares of its pace) it goes over from one to the other.
+const WING_ROUND = Object.freeze({thrust: .1/* ★ */, turn: .5/* ★ of its turn rate */, ahead: 3/* ★ s: how far ahead of it the point lies that it makes for */, still: .15, along: .6/* ★ */, cap: .6/* ★ of the patrol's radius */, clear: 1500/* ★ m round the fleet's outermost ship */, reach: 9000/* ★ m: ships of its carrier's task group further off are not flown round */, height: 500, layer: 300/* ★ m above the highest of them (below, where its mouths open upward), each wing at its own height */, gather: 3000/* m */, refuel: .6/* ★ of its tank: a squadron that has burned more than the rest of it waiting for the others goes back for fuel */});
+const smooth01 = x => { const k = clamp(x, 0, 1);return k * k * (3 - 2 * k); };
+// The pace on a circle of radius r of craft whose engines give a and which turn at up to w.
+const roundPace = (list, r) => { const a = Math.min(...list.map(s => s.drive ? C.propulsionMotion(s.drive).acc0 : 0)), w = Math.min(...list.map(sqTurnRate));return {a, v: Math.max(C.CRAFT_PASS.fightMin, Math.min(...list.map(sqCruise), Math.sqrt(WING_ROUND.thrust * a * r), WING_ROUND.turn * w * r))}; };
+// Where a wing (or a squadron on its own; st holds which way round it goes) makes for and how fast, to go round c at r, or along with it when it moves at V.
+function roundAim(st, list, c, r, V = [0, 0, 0]) {
+ const lead = list.reduce((a, b) => (b.slot ?? 0) < (a.slot ?? 0) ? b : a), {a, v} = roundPace(list, r), T = WING_ROUND.ahead, VV = hyp(V[0], V[2]), k = smooth01((VV / v - WING_ROUND.still) / (WING_ROUND.along - WING_ROUND.still)), top = Math.min(...list.map(sqSpeed));
+ const d = sub(lead.pos, c), h = Math.max(1, hyp(d[0], d[2])), rel = sub(lead.vel || scale(lead.h, v), V), spin = d[0] * rel[2] - d[2] * rel[0], far = h > r * 1.2;
+ if (st.round == null || far && Math.abs(spin) > .2 * h * len(rel)) st.round = spin < 0 ? -1 : 1;
+ let t = far ? st.round * Math.acos(clamp(r / h, -1, 1)) : st.round * v * T / r;const y = Math.atan2(d[2], d[0]);
+ if (k > 0) { const beam = V[0] * d[2] - V[2] * d[0] < 0 ? -1 : 1, dy = Math.atan2(V[2], V[0]) + beam * Math.PI / 2 - y, off = Math.atan2(Math.sin(dy), Math.cos(dy)), most = far ? Math.PI : v * T / r;t = (1 - k) * t + k * clamp(off, -most, most);if (k > .5) st.round = -beam;/* it goes on the way it is flying when the fleet stops */ }
+ const g = [Math.cos(y + t) * r - d[0], 0, Math.sin(y + t) * r - d[2]], gl = hyp(g[0], g[2]), cap = far ? Math.max(v, Math.min(Math.min(...list.map(sqCruise)), Math.sqrt(v * v + a * WING_ROUND.thrust * 4 * (h - r)))) : v, near = far ? cap : gl / T;
+ let U = add(V, scale(g, gl > 1 ? Math.min(cap, near) / gl : 0));U[1] = 0;const ul = len(U), pace = Math.min(top, Math.max(ul, C.CRAFT_PASS.fightMin)), hd = ul > 1 ? scale(U, 1 / ul) : norm([lead.h[0], 0, lead.h[2]]), goal = add(lead.pos, hd, Math.max(pace * T, 600));goal[1] = c[1] + (V[1] || 0) * T;
+ return {goal, pace, hd};
+}
+// The circle round the ships a carrier is with: {c, r, V}. It lies clear of them, over them, so that their mouths, the ways between them and their fields of fire stay free.
+function fleetRound(w, u, layer = 0) {
+ const L = (HULLS?.list || []).filter(x => x.u === u || x.u.side === u.side && x.u.group === u.group && len(sub(x.u.pos, u.pos)) < WING_ROUND.reach), own = L.length ? L : [{u, sh: C.hullShape(u.p)}];let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+ for (const {u: x} of own) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], x.pos[i]);hi[i] = Math.max(hi[i], x.pos[i]); }
+ const c = scale(add(lo, hi), .5);let r = 0, y0 = Infinity, y1 = -Infinity;for (const {u: x, sh} of own) { r = Math.max(r, hyp(x.pos[0] - c[0], x.pos[2] - c[2]) + sh.R);y0 = Math.min(y0, x.pos[1] - sh.hy);y1 = Math.max(y1, x.pos[1] + sh.hy); }
+ let n = 0;for (const m of builtMouths(u)) n += m.n[1] * (m.r || 1);const e = WING_ROUND.height + WING_ROUND.layer * layer;
+ return {c: [c[0], n > .01 ? y0 - e : y1 + e, c[2]], r: r + WING_ROUND.clear, V: u.velocity || [0, 0, 0]};
+}
+const wingLayer = (w, wing) => { let i = 0;for (const x of w.wings.values()) { if (x === wing) return i % 6;if (x.home === wing.home) i++; }return 0; };
 function steerWing(out, goal, hd, dt, tight = 1, fast = false, slow = .08, pace = null) {
  const right = [-hd[2], 0, hd[0]], vmin = Math.min(pace ?? Infinity, ...out.map(fast ? sqSpeed : sqCruise)), lead = out.reduce((a, b) => (b.slot ?? 0) < (a.slot ?? 0) ? b : a), leadLag = len(sub(goal, lead.pos));/* 2026-12-03 (physics review) behind = further from its place than the leader is from the goal (was: from its place at all, so the whole wing flew 15 % over its speed until it arrived) */
  for (const s of out) { if (s.leave && overShip(s, dt)) continue;if (s.ind && !s.indRun && s.indJoin == null) continue;/* 2026-12-03 its craft are in an air fight, each on its own (airFight) */ const k = s.slot ?? 0, row = Math.ceil(k / 2), sg = k % 2 ? 1 : -1, off = add(scale(hd, -row * 420 * tight), right, sg * row * 520 * tight), g = add(goal, off), lag = len(sub(g, s.pos)) - leadLag; if (s.ind) { const join = !s.indRun; indFly(s, g, Math.min(sqSpeed(s), vmin * (lag > 1500 ? 1.15 : 1)), dt, join); if (join && s.ind) s.joinFlown = true; continue; }/* on its attack run, or coming back into formation after it or after a fight: craft by craft */ steer(s, g, Math.min(sqSpeed(s), vmin * (lag > 1500 ? 1.15 : 1)), dt, true, slow); }/* one behind its place closes at up to 15 % over the wing's speed, within its own top speed */
@@ -31184,8 +31221,8 @@ function steer(s, goal, speed, dt, flyThrough = false, slow = .08, approach = nu
  if(!(dt>0))return;const d = sub(goal, s.pos), l = len(d),profile=craftPowerOf(CRAFT[s.craft]),descriptor=profile?.propulsion,frame=approach?.frame||null;
  let want=l>=1?scale(d,1/l):s.h.slice();const agile = HULLS && rockAgile(s);if (HULLS) want = hullSteer(s, want, speed, goal, l, frame, agile);
  let v=l<1&&!flyThrough?0:flyThrough?speed:approach?brakeSpeed(s,speed,l,dt,dot(sub(s.vel||[0,0,0],frame||[0,0,0]),want),frame):Math.min(speed,l/dt);const nose=frame&&len(frame)>1?norm(add(frame,scale(want,v))):want/* 2026-12-27 beside a carrier under way: its engines carry it where its nose points, so the nose goes along the way it is to have, not at the place it makes for. Pointed at that place it slid across at a share of the carrier's own speed and swung to and fro past it */;v*=approach?Math.max(0,dot(s.h,nose))/* a recovery comes to rest against the carrier and turns, it does not fly on away */:Math.max(slow,dot(s.h,want));/* 2026-12-03 off its heading it slows, so the turn is tighter (fleetTick: the cos of the error, no less than .08 on a move and CRAFT_PASS.slow on an attack) */if(HULLS)v=Math.min(v,hullFree(s,v*dt)/dt);if(HULLS?.field)v=rockPace(HULLS.field,s,v);if(HULLS)v=friendPace(s,v,frame,agile);
- const before=s.vel||[0,0,0],rated=s.drive?C.propulsionMotion(s.drive).acc0/* 2026-12-16 J12-c-0 第4弾 (physics review): on the scale the drive moves on now (stowed: physical; deployed: the battle's) — a stowed squadron asked 500x its throttle against the battle-scale figure */:descriptor?Math.min(descriptor.ratedAccelMps2,descriptor.accelerationLimitMps2)*C.FLEET_RULES.accelScale:0,change=len(C.propulsionTargetAcceleration(s.drive||profile,before,frame?add(frame,scale(want,v)):scale(want,v),dt)),ang=Math.acos(clamp(dot(s.h,nose),-1,1)),rate=sqTurnRate(s),request=rated>0?clamp(Math.max(change/rated,ang/Math.max(1e-9,rate*dt)),0,1):0;
- const motion=squadPropulsion(s,s.throttle==null?request:Number.isFinite(s.throttle)?clamp(s.throttle,0,1):0,dt),maxA=Math.min(sqTurnRate(s)*motion.turn,C.turnRateAt(motion.acc,len(frame?sub(before,frame):before)/* 2026-12-16 a recovery (physics review, moving carrier): it turns against the way it has on its carrier; by its whole way it could not turn alongside a carrier at the controlled speed */))*dt;let turned=0;/* 2026-12-03 (physics review) and by what its engines can bend its way at this speed, as fleetTick's turnToward *//* 2026-12-03 the craft's own turn rate (was 1.3 rad/s for every type) */
+ const before=s.vel||[0,0,0],rated=s.drive?C.propulsionMotion(s.drive).acc0/* 2026-12-16 J12-c-0 第4弾 (physics review): on the scale the drive moves on now (stowed: physical; deployed: the battle's) — a stowed squadron asked 500x its throttle against the battle-scale figure */:descriptor?Math.min(descriptor.ratedAccelMps2,descriptor.accelerationLimitMps2)*C.FLEET_RULES.accelScale:0,change=len(C.propulsionTargetAcceleration(s.drive||profile,before,frame?add(frame,scale(want,v)):scale(want,v),dt)),ang=Math.acos(clamp(dot(s.h,nose),-1,1)),rate=sqTurnRate(s),fed=s.drive&&s.drive.p.grid?.attitude>0&&Number.isFinite(s.drive.pw?.fixedFed)&&s.drive.pw.fixedFed>0?C.attitudeFed(s.drive):null/* 2026-12-28 (user「航空機も艦同様基本的に動き続ける形に」) its manoeuvring thrusters swing it on their own supply, as they do a craft flown singly or in the trial (Core.craftTurnFed): each turn of the formation asked its engines for everything, and a patrol burned its tank in three minutes */,request=rated>0?clamp(fed!=null?change/rated:Math.max(change/rated,ang/Math.max(1e-9,rate*dt)),0,1):0;
+ const motion=squadPropulsion(s,s.throttle==null?request:Number.isFinite(s.throttle)?clamp(s.throttle,0,1):0,dt),maxA=Math.min(sqTurnRate(s)*(fed??motion.turn),C.turnRateAt(fed!=null?C.turnAccelCan(s.drive,motion.acc,rated):motion.acc,len(frame?sub(before,frame):before)/* 2026-12-16 a recovery (physics review, moving carrier): it turns against the way it has on its carrier; by its whole way it could not turn alongside a carrier at the controlled speed */))*dt;let turned=0;/* 2026-12-03 (physics review) and by what its engines can bend its way at this speed, as fleetTick's turnToward *//* 2026-12-03 the craft's own turn rate (was 1.3 rad/s for every type) */
  if (ang > 1e-4) { const turn=Math.min(ang,maxA);turned=turn;let axis=C.cross(s.h,nose);if(len(axis)<1e-8)axis=C.cross(s.h,Math.abs(s.h[1])<.9?[0,1,0]:[1,0,0]);axis=norm(axis);s.h=norm(add(scale(s.h,Math.cos(turn)),C.cross(axis,s.h),Math.sin(turn))); }
  // 2026-12-03 a turn costs way as in a fleet battle (Core.fleetTick): each radian takes TURN_BLEED.energy of the kinetic energy, and the thrust that holds the turn is not there to win speed back.
  const rel0=frame?sub(before,frame):before/* 2026-12-16 a recovery (physics review, moving carrier): the turn bleeds and bends the way it has against its carrier, not the carrier's own way it shares */,v0=turned>0?(frame?add(frame,scale(rel0,Math.exp(-.5*C.TURN_BLEED.energy*turned))):scale(before,Math.exp(-.5*C.TURN_BLEED.energy*turned))):before,side=turned>0?len(rel0)*turned/dt:0,accLeft=Math.sqrt(Math.max(0,motion.acc*motion.acc-side*side));
@@ -31400,7 +31437,7 @@ const deckSweep = D => { for (const b of D.bays) b.rows = b.rows.filter(r => r.s
 // The board, brought up to now: those no longer aboard are struck off it and the craft below come up into the free places.
 function deckBoard(w, u, k = 1) {
  const B = deckBaysOf(u);if (!B) return null;const D = u.board || (u.board = {t: w.time, at: null, bays: B.bays.map(() => ({rows: []}))}), first = D.at == null;if (D.at === w.time) return D;D.at = w.time;
- const on = new Map(), here = id => { let v = on.get(id);if (v === undefined) { const s = w.squads.get(id);on.set(id, v = s && s.home === u.id && s.n > 0 && (s.state === 'docked' || s.ops?.k === 'land' && s.ops.u === u.id || s.ops?.k === 'hold' && s.ops.u === u.id && s.ops.bay != null) ? {s, ids: new Set(squadSlots(s)), up: new Set()} : null); } return v; };
+ const on = new Map(), here = id => { let v = on.get(id);if (v === undefined) { const s = w.squads.get(id);on.set(id, v = s && s.home === u.id && s.n > 0 && (s.state === 'docked' || s.ops?.k === 'land' && s.ops.u === u.id || s.ops?.k === 'hold' && s.ops.u === u.id && s.ops.bay != null || s.landHold?.u === u.id && s.landHold.bay != null && s.state === 'return') ? {s, ids: new Set(squadSlots(s)), up: new Set()} : null); } return v; };
  let gone = false;for (const b of D.bays) for (const r of b.rows) r.sl.forEach((x, i) => { if (!manned(x)) return;const v = here(x.s);if (!v || !v.ids.has(x.i) || v.up.has(x.i)) { r.sl[i] = 0;gone = true; } else v.up.add(x.i); });if (gone) deckSweep(D);
  const feed = Math.max(0, u.p.deckFeed || 0) * k;let n = first ? Infinity : Math.floor(Math.max(0, w.time - D.t) * feed + 1e-9);if (!(n > 0)) { if (!(feed > 0)) D.t = Math.max(D.t, w.time);return D; }
  let homing = false, used = 0;const list = [];for (const id of u.squads || []) { const s = w.squads.get(id);if (!s || !(s.n > 0)) continue;if (s.state === 'return' && s.sys === u.sys && !s.raid) homing = true;if (s.state === 'docked') { const v = here(id);if (v && v.up.size < s.n) list.push(v); } }
@@ -31484,7 +31521,7 @@ function deckLaunch(w, u, s, k) {
  s.lift = {k: 'launch', u: u.id, m: best, t0, per, n: s.n, at: w.time, bay: bi, up: mine.length, feed: rest / hand, ...(sp.length === s.n ? {sp} : {})/* too tall to stand there: it comes up and goes straight out */};s.wait = 'lift';return false;
 }
 function launchStep(w, s, u) { if (!u || !alive(u) || u.sys !== s.sys) { s.ops = null; return; } opsPlace(w, s, u); if (w.time < s.ops?.t1) return;
- const m = s.ops && mouthsOf(u)[s.ops.m], way = m && mouthWay(u, m);s.ops = null;if (way) { s.h = shipToWorld(u, way.out);s.vel = add(s.vel, s.h, RULES.hatchV); }/* 2026-12-27 let go still on its way out of the gap, not at rest facing the far wall */ }
+ const m = s.ops && mouthsOf(u)[s.ops.m], way = m && mouthWay(u, m);if (s.ops) { if (way) s.h = shipToWorld(u, way.out);s.vel = add(s.vel, s.h, RULES.hatchV); }/* 2026-12-28 every one goes on as fast as it came off its rail: it stood there and set off again */s.ops = null;/* 2026-12-27 let go still on its way out of the gap, not at rest facing the far wall */ }
 // Where a squadron on a mouth's rails is, in its carrier's frame (it moves and turns with it): launching, out along the
 // mouth's normal to where it forms (RULES.exitD; where that is inside the hull, launchRail); holding, at the gate (stacked out behind others holding there);
 // landing, on the line in, at the middle of the craft still outside.
@@ -31588,6 +31625,21 @@ function squadRecover(w, s, u, gate, dt) {
  const gOff = sub(gate, u.pos), gl = len(gOff), goal = waitBeam ? add(u.pos, scale(gl > 0 ? scale(gOff, 1 / gl) : r > 0 ? scale(off, 1 / r) : [1, 0, 0], reach * RECOVER.stopK))/* (regression review) it waits for the beam out along its hatch's gate, so the haul in to the gate runs clear of the hull */ : gate;
  steer(s, sub(goal, scale(uv, dt))/* (physics review) the goal has the carrier's step already; the squad's frame velocity carries it there */, s.drive && C.cruising(s.drive) ? sqHomeSpeed(s) : Math.min(CRAFT[s.craft].speed, sqHomeSpeed(s)), dt, false, .08, {frame: uv});
 }
+// 2026-12-28 (user「発艦を待つのは停止ではなく艦隊の周りに並走、または停止してる場合は艦隊の周りを旋回しながら待つ形に」) While others go in ahead of it (or vehicles stand in every hatch, or its places on the deck are being cleared) a squadron coming home
+// waits on the circle round its fleet (fleetRound), and leaves it as long before its turn as the way in takes. It stood in line before its gate. Those nearly out of fuel go in first, and straight in. True: it waits there.
+const HOME_ROUND = Object.freeze({low: .08/* ★ of its tank */, near: 2.5/* × the circle's radius: from here on it is one of those in line */, lead: 2/* ★ s it is at its gate before its turn */});
+function homeRound(w, s, u, i, m, k, shut, gate, dt) {
+ const H = s.landHold?.u === u.id && s.landHold.m === i ? s.landHold : (s.landHold = {u: u.id, m: i, at: null, go: false}), dist = len(sub(gate, s.pos)), low = x => !!x.drive && !(C.shipFuelGauge(x.drive)?.share >= HOME_ROUND.low);
+ if (H.go && !shut) return false;const f = fleetRound(w, u, 6 + (u.squads.indexOf(s.id) % 4));if (dist > f.r * HOME_ROUND.near || low(s)) { if (low(s)) H.go = true;return false; }H.at ??= w.time;
+ // how long it takes to its gate: to where the tractor beam takes it (squadRecover), braking there, and the haul in
+ const per = x => (CRAFT[x.craft]?.size || 1) / Math.max(.02, m.r * k) * x.n + gateDist(u, m) / RULES.hatchV, gd = len(sub(gate, u.pos)), spot = u.p.trac > 0 && tracShare(u) > 0 ? Math.max(gd, tractorReach(u, {p: {len: CRAFT[s.craft]?.dims?.[0] || 10}}) * RECOVER.stopK) : gd;
+ const inS = x => 2 * Math.sqrt(Math.abs(len(sub(x.pos, u.pos)) - spot) / Math.max(1, x.drive ? C.propulsionMotion(x.drive).acc0 * RECOVER.brakeShare : 1)) + (spot - gd) / RULES.hatchV + HOME_ROUND.lead, line = [];
+ for (const id of u.squads) { const x = w.squads.get(id);if (!x || x === s || x.state !== 'return' || !(x.n > 0) || x.ops?.k === 'land') continue;const h = x.ops?.k === 'hold' && x.ops.m === i ? x.ops : x.landHold?.u === u.id && x.landHold.m === i && x.landHold.at != null ? x.landHold : null;if (h && (h === x.ops || h.go || h.at < H.at || h.at === H.at && x.id < s.id)) line.push({at: h === x.ops ? 0 : h.go ? h.eta ?? w.time : w.time + inS(x), t: per(x), h}); }
+ let free = Math.max(w.time, u.mq?.[i] || 0);for (const x of line.sort((a, b) => a.at - b.at)) free = Math.max(free, x.at) + x.t;
+ let wait = free - w.time;if (shut) wait = Infinity;else { if (line.every(x => x.h.bay != null)) deckReserve(w, s, u, i, k, H);if (H.bay != null) wait = Math.max(wait, H.rdy - w.time); }
+ const need = inS(s);if (wait <= need) { H.go = true;H.eta = w.time + need;requestHatch(w, u, m, i);return false; }
+ const q = roundAim(s, [s], f.c, f.r, f.V);steer(s, q.goal, q.pace, dt, true, 1);return true;
+}
 // A squadron coming home flies to the gate of the mouth it gets aboard soonest (RULES.gateD out along its normal),
 // holds there with the carrier while the mouth is busy (or its doors open), then comes in single file at the mouth's
 // rate; it is aboard once its last craft is in the bay.
@@ -31602,20 +31654,21 @@ function squadHome(w, s, u, dt, k = 1) {
  if (s.landM != null && !shut && ms[s.landM] && !hatchTakes(u, s.craft, s.landM) && s.ops?.k !== 'land') { s.landM = null;if (s.ops?.k === 'hold') s.ops = null; }/* 2026-12-27 vehicles stand in the way of that one now */
  if (s.landM == null || !ms[s.landM]) { let bt = Infinity;const behind = ms.some(m => mouthWay(u, m))/* 2026-12-27 its gates lie above and below it: one that its own hull hides from the squadron only where there is no other */;ms.forEach((m, i) => { if (fit && !fitsMouth(c, m) || !shut && !hatchTakes(u, s.craft, i)) return; const t = (behind && hullBetween(u, m, s.pos, gateOf(m)) ? 1e6 : 0) + Math.max(len(sub(gateOf(m), s.pos)) / Math.max(100, c.speed), (q[i] || 0) - w.time) + s.n * c.size / Math.max(.02, m.r * k); if (t < bt) { bt = t; s.landM = i; } }); }
  const i = s.landM ?? 0, m = ms[i];
+ if (!s.ops && homeRound(w, s, u, i, m, k, shut, gateOf(m), dt)) return;
  if (!s.ops && len(sub(gateOf(m), add(s.pos, u.velocity || [0, 0, 0], dt))) > 300/* (physics review) the gate has the carrier's step already: judged where the carrier carries the squad */) { squadRecover(w, s, u, gateOf(m), dt)/* 2026-12-16 J12-c-0 第4弾: brake by thrust against the carrier, the tractor beam's capture (squadRecover); stowed, the deployed top speed (c.speed) is no limit */; return; }
  s.recoverTow = null;s.recoverNear = null;
  requestHatch(w,u,m,i);
- if (!s.ops) { let n = 0;for (const id of u.squads) { const x = w.squads.get(id); if (x && x !== s && x.ops?.k === 'hold' && x.ops.m === i) n++; } s.ops = {k: 'hold', u: u.id, m: i, stack: n}; }
+ if (!s.ops) { let n = 0;for (const id of u.squads) { const x = w.squads.get(id); if (x && x !== s && x.ops?.k === 'hold' && x.ops.m === i) n++; } s.ops = {k: 'hold', u: u.id, m: i, stack: n, ...(s.landHold?.m === i && s.landHold.bay != null ? {bay: s.landHold.bay, rdy: s.landHold.rdy} : {})};s.landHold = null; }
  if (shut) { opsPlace(w, s, u);return; }deckReserve(w, s, u, i, k);/* 2026-12-27 its places are made ready while it waits */
  if ((q[i] || 0) > w.time || m.sl && mouthOpen(u,m,i) < .999) { opsPlace(w, s, u); return; }
  const per = c.size / Math.max(.02, m.r * k), set = deckLand(w, s, u, i, per, k);if (!set) { opsPlace(w, s, u); return; }const t0 = w.time + (gateDist(u, m) + 300 * (s.ops.stack || 0)) / RULES.hatchV;q[i] = t0 + s.n * set.per;
  s.ops = {k: 'land', u: u.id, m: i, t0, per: set.per, n: s.n, stack: s.ops.stack || 0, ...(set.sp ? {bay: set.bay, up: set.up, sp: set.sp} : {}), t1: t0 + (s.n - 1) * set.per + (set.t ?? (m.d || 10) / RULES.hatchV)};if (set.keep) for (const x of set.keep) x.row.sl[x.k].t = -1e9;/* they come in by the mouth, not up through the deck */opsPlace(w, s, u);
 }
 // 2026-12-27 The places a squadron lands on: kept for it from when it is at the gate (s.ops.bay, on the board). While others stand on them they are taken below first, at the feed's rate, and it waits at the gate until then (s.ops.rdy).
-function deckReserve(w, s, u, i, k) {
- const B = deckBaysOf(u), bi = B ? B.of[i] : -1, o = bi < 0 ? null : deckLay(B, bi, s.craft);if (!o || s.ops.bay != null) return;const D = deckBoard(w, u, k), ids = squadSlots(s), all = D.bays[bi].rows.filter(r => deckHeld(w, r, s.id)), most = deckCount(B, all, bi, s.craft, ids.length);
+function deckReserve(w, s, u, i, k, H = s.ops) {
+ const B = deckBaysOf(u), bi = B ? B.of[i] : -1, o = bi < 0 ? null : deckLay(B, bi, s.craft);if (!o || H.bay != null) return;const D = deckBoard(w, u, k), ids = squadSlots(s), all = D.bays[bi].rows.filter(r => deckHeld(w, r, s.id)), most = deckCount(B, all, bi, s.craft, ids.length);
  if (!(most > 0)) return;/* others are landing on all of it: after them */const take = deckClear(w, B, D, bi, s.craft, most, s.id);if (!(take.room > 0)) return;
- deckTake(D, bi, take.rows);if (take.moved) D.t = Math.max(D.t, w.time) + take.moved / Math.max(C.DECK_OPS.strike, (u.p.deckFeed || 0) * k);s.ops.bay = bi;s.ops.rdy = take.moved ? D.t : w.time;
+ deckTake(D, bi, take.rows);if (take.moved) D.t = Math.max(D.t, w.time) + take.moved / Math.max(C.DECK_OPS.strike, (u.p.deckFeed || 0) * k);H.bay = bi;H.rdy = take.moved ? D.t : w.time;
  for (const id of ids.slice(0, take.room)) { const f = deckFree(B, D, bi, s.craft, deckEnd(B, bi, s, i));if (!f) break;f.row.sl[f.k] = {s: s.id, i: id, t: Infinity}; }
 }
 // {per: seconds between its craft, sp: their places, up: how many have one, t: how long the last is on its way in from the mouth}; null while it must wait. What finds no place on the whole deck is struck below as it lands.
@@ -31625,7 +31678,7 @@ function deckLand(w, s, u, i, per, k) {
  const rest = s.n - got, slow = Math.max(per, 1 / Math.max(C.DECK_OPS.strike, (u.p.deckFeed || 0) * k));for (let j = got; j < s.n; j++) sp.push(sp[j % got]);
  return {per: (got * per + Math.max(0, rest) * slow) / s.n, sp, up: got, bay: bi, keep, t: Math.max(...sp.map(a => C.deckWay(b, m, a, dims).t))};
 }
-function dockSquad(w, s, u) { s.recoverTow = null;s.recoverNear = null;s.state = 'docked';s.lift = null;s.t = RULES.craftRearm;s.runs = 0;s.hurt = 0;s.ops = null;s.landM = null;s.runOn = null;s.leave = null;s.wait = null;s.pos = [...u.pos]; }
+function dockSquad(w, s, u) { s.landHold = null;s.recoverTow = null;s.recoverNear = null;s.state = 'docked';s.lift = null;s.t = RULES.craftRearm;s.runs = 0;s.hurt = 0;s.ops = null;s.landM = null;s.runOn = null;s.leave = null;s.wait = null;s.pos = [...u.pos]; }
 // How many of a squadron's craft are aboard while it passes a mouth (launching: those not yet out; landing: those
 // already in), and the craft on one side of the mouth written off: those aboard when the carrier is lost, those
 // outside when it jumps without them.
