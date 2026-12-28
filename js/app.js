@@ -11156,7 +11156,7 @@ function trialLoop(now){
  trial.flash=Math.max(0,(trial.flash||0)-dt*2.2);trial.hitFlash=Math.max(0,(trial.hitFlash||0)-dt*1.6);
  trialPoseFoilMounts();
  const d=trial.dust;view.setPoints('trialDust',d.pos,d.col,d.size);trialRenderSets();
- const me=trial.battle?.me,unit={key:trial.asset.key,burns:me?hullBurns(me):null,...(trial.rig?{id:'me',links:trialRigLinks()}:{}),foils:trialFoilDeployments(),pos:[0,0,0],yaw:0,rot:trial.R,glow:trialMainOutput(),hatchOpen:me?.hatchOpen||0,hatchOpenById:me?.hatchOpenById,hatchLegacy:me?.hatchLegacy,districtsLeft:typeof districtsLeftOf==='function'?districtsLeftOf(me):null,...(typeof trialLandDoors==='function'?trialLandDoors(me):null)/* 2026-12-27 its ramps on the ground */,dead:!!me?.dead,noInner:trial.camMode==='cockpit'&&!!trialCockpitEye(),
+ const me=trial.battle?.me,unit={key:trial.asset.key,burns:me?hullBurns(me),char:hurtChar(me):null,...(trial.rig?{id:'me',links:trialRigLinks()}:{}),foils:trialFoilDeployments(),pos:[0,0,0],yaw:0,rot:trial.R,glow:trialMainOutput(),hatchOpen:me?.hatchOpen||0,hatchOpenById:me?.hatchOpenById,hatchLegacy:me?.hatchLegacy,districtsLeft:typeof districtsLeftOf==='function'?districtsLeftOf(me):null,...(typeof trialLandDoors==='function'?trialLandDoors(me):null)/* 2026-12-27 its ramps on the ground */,dead:!!me?.dead,noInner:trial.camMode==='cockpit'&&!!trialCockpitEye(),
   turrets:trial.turrets.flatMap(trialTurretDrawParts),targets:trial.targets.filter(t=>t.alive&&!t.ship).map(t=>({pos:tv.sub(t.pos,trial.P),rot:t.rot}))};
  // The stars stretch around the direction of travel; the tunnel covers them.
  const j=trial.jump,dir=j?.dir||trialCol(trial.R,0),hk=trialTunnelK(j);
@@ -13244,7 +13244,7 @@ function deathBurn(d,B,at,boom,o,list,gone=null){
 }
 // The fireball takes the whole hull in: fire all along it, from where it burst outwards, thick enough to hide what goes on inside.
 function fxEngulf(d,B,at,boom){
- const L=d.L,slow=C.clamp(Math.pow(L/30,.3),.6,3),air=trialAirAt(d.pos);if(tv.len(tv.sub(d.pos,trial.P))>Math.max(1.5e5,L*80))return;
+ const L=d.L,slow=C.clamp(Math.pow(L/30,.3),.6,3),air=trialAirAt(d.pos);if(hitPx(d.pos,L)<3)return;
  const l=d.g?.wreck?.skin||[],n=Math.round((boom?60:52)*(.5+.5*fxLoad())),q=trial.booms||(trial.booms=[]);fxLight(at,d.vel,L*1.5,.75*slow);
  for(let i=0;i<n;i++){const m=l[Math.floor((i+Math.random())/n*l.length)],p=m?tv.sub(m,d.g.center):tv.scale(rndDir(),L*.3),r1=L*rnd(.15,.25),up=[0,0,0];if(m)up[m[3]]=m[4]*r1*rnd(.15,.6);/* over the skin, not under it */const pos=tv.add(d.pos,trialApply(d.R,tv.add(p,up))),off=tv.sub(pos,at),out=tv.norm(tv.add(off,rndDir(),L*.15));
   const wait=tv.len(off)/L*.32*slow*rnd(.6,1.15);if(i%9===4&&q.length<76)q.push({t:wait+.05,pos,vel:d.vel,L:L*rnd(.10,.17),flash:.09*slow+.08});/* flashes run along it */
@@ -13293,12 +13293,12 @@ function fallJets(d,lost){
 }
 // Fire blown out of the jets of a piece, in surges.
 function jetStep(q,dt,L,grow=1){
- if(hitPx(q.pos,L)<HURT.px*.6)return false;/* too small to be seen, however far that is */const slow=C.clamp(Math.pow(L/30,.3),.6,3),air=trialAirAt(q.pos);
+ if(hitPx(q.pos,L)<HURT.px*.6)return false;/* too small to be seen, however far that is */const slow=C.clamp(Math.pow(L/30,.3),.6,3),air=trialAirAt(q.pos),thin=q.cutT!=null?C.clamp(1.3-q.t/35,.45,1):1;/* one that falls leaves its fire behind it, along its whole length: less of it, or the hull is not seen any more */
  // Now and then one of them blows out: a tongue of flame a fifth of the hull long, out of a hatch above all.
  if(q.jets&&(q.blow=(q.blow??1)-dt)<=0){q.blow=rnd(.7,1.9)/Math.max(.5,fxLoad());const on=q.jets.filter(j=>q.t>=(j.from||0)),hat=on.filter(j=>!j.wound),j=hat.length&&Math.random()<.5?hat[Math.floor(Math.random()*hat.length)]:on[Math.floor(Math.random()*on.length)];
   if(j){const n=trialApply(q.rot,j.n),p=tv.add(q.pos,trialApply(q.rot,j.at)),v=L*rnd(.13,.23)*grow,R=j.r*(j.wound?1.3:1.7);for(let i=0;i<8;i++){const u=i/7;fxPuff({pos:tv.add(tv.add(p,n,j.r*u*2.4),rndDir(),j.r*.2),vel:tv.add(tv.add(q.vel,n,v*(.2+.8*u)),rndDir(),v*.07),max:slow*rnd(.5,.85),r0:R*(.75-.25*u),r1:R*(2-.7*u),heat:1.5,fire:1.2,cool:rnd(.6,.85),drag:air>.05?1.6:.9,rise:air>.05?1.5*air:0,k:.3+.4*air,col:[40,30,26]});}(trial.shocks||(trial.shocks=[])).push({kind:0,pos:tv.add(p,n,j.r),vel:q.vel,t:0,T:.28,R:R*4.5,seed:Math.random()});fxLight(tv.add(p,n,j.r*3),q.vel,j.r*18,.16);}}
- for(const j of q.jets||q.vents){if(q.t<(j.from||0))continue;const s=Math.max(0,.45+.4*Math.sin(q.t*j.w+j.a)+.35*Math.sin(q.t*j.w*2.7+j.a*3))*grow;if(s<.12)continue;j.n0+=dt*(j.wound?9:15)*(.4+.6*s)*fxLoad();
-  while(j.n0>=1){j.n0--;const n=trialApply(q.rot,j.n),p=tv.add(q.pos,trialApply(q.rot,j.at));fxPuff({pos:tv.add(p,rndDir(),j.r*.3),vel:tv.add(tv.add(q.vel,n,L*rnd(.05,.12)*s),rndDir(),L*.012),max:slow*rnd(.4,.8)*(air>.05?1.8:1),r0:j.r*rnd(.4,.7),r1:j.r*rnd(1.5,2.5)*(.6+.6*s),heat:1.25,fire:1.1,cool:rnd(.6,.9),drag:air>.05?1.4:.5,rise:air>.05?1.5*air:0,k:.3+.4*air,col:[40,30,26]});if((j.lit=(j.lit||0)-1)<=0){j.lit=7;fxLight(tv.add(p,n,j.r*2),q.vel,j.r*5,.07);}}}
+ for(const j of q.jets||q.vents){if(q.t<(j.from||0))continue;const s=Math.max(0,.45+.4*Math.sin(q.t*j.w+j.a)+.35*Math.sin(q.t*j.w*2.7+j.a*3))*grow;if(s<.12)continue;j.n0+=dt*(j.wound?9:15)*(.4+.6*s)*fxLoad()*thin;
+  while(j.n0>=1){j.n0--;const n=trialApply(q.rot,j.n),p=tv.add(q.pos,trialApply(q.rot,j.at));fxPuff({pos:tv.add(p,rndDir(),j.r*.3),vel:tv.add(tv.add(q.vel,n,L*rnd(.05,.12)*s),rndDir(),L*.012),max:slow*rnd(.4,.8)*(air>.05?1.8:1),r0:j.r*rnd(.4,.7),r1:j.r*rnd(1.5,2.5)*(.6+.6*s)*(.4+.6*thin),heat:1.25,fire:1.1,cool:rnd(.6,.9),drag:air>.05?1.4:.5,rise:air>.05?1.5*air:0,k:.3+.4*air,col:[40,30,26]});if((j.lit=(j.lit||0)-1)<=0){j.lit=7;fxLight(tv.add(p,n,j.r*2),q.vel,j.r*5,.07);}}}
  return true;
 }
 function fallStep(q,dt,struck){
@@ -13306,8 +13306,8 @@ function fallStep(q,dt,struck){
  if(!q.still){const up=tv.norm(q.pos),d=tv.scale(trialCol(q.rot,0),q.pull>0||!q.pull?1:-1),flat=tv.sub(d,tv.scale(up,tv.dot(d,up))),to=tv.norm(tv.add(tv.scale(up,-1),flat,.35)),ax=tv.cross(d,to),sn=tv.len(ax),an=Math.atan2(sn,tv.dot(d,to)),w=END.turn0*Math.pow(600/q.L,.35)*C.clamp((q.t-.3)/4,0,1)*Math.min(1,an*1.6),k=1-Math.exp(-dt*.9);
   if(sn>1e-5)q.wv=tv.add(tv.scale(q.wv,1-k),tv.add(tv.scale(ax,w/sn),d,(q.roll??=rnd(-.03,.03))),k);
   // Into the air at speed: it glows from below and drags its fire behind it.
-  const v=tv.len(q.vel),air=trialAirAt(q.pos),hot=C.clamp(Math.sqrt(air)*v/900*6,0,1);q.hot=hot;if(hot>.04){const m=tv.scale(q.vel,1/Math.max(1,v)),sk=q.d?.g?.wreck?.skin||[];q.hotN=(q.hotN||0)+dt*34*hot*fxLoad();while(q.hotN>=1){q.hotN--;let b=null,most=-9;for(let i=0;i<4&&sk.length;i++){const s=sk[Math.floor(Math.random()*sk.length)],o=trialApply(q.rot,tv.sub(s,q.d.g.center)),k=tv.dot(o,m)+q.L*rnd(0,.25);if(k>most){most=k;b=o;}}if(!b)break;
-    fxPuff({pos:tv.add(tv.add(q.pos,b),m,q.L*.02),vel:tv.add(tv.scale(q.vel,.80),rndDir(),q.L*.03),max:rnd(.7,1.4),r0:q.L*rnd(.03,.06),r1:q.L*rnd(.07,.13),heat:.8+.5*hot,fire:.35+.65*hot,cool:rnd(.7,1),k:.25*hot,col:[60,40,30]});}
+  const v=tv.len(q.vel),air=trialAirAt(q.pos),hot=C.clamp(Math.sqrt(air)*v/900*6,0,1);q.hot=hot;if(hot>.04){const m=tv.scale(q.vel,1/Math.max(1,v)),sk=q.d?.g?.wreck?.skin||[];q.hotN=(q.hotN||0)+dt*22*hot*fxLoad();while(q.hotN>=1){q.hotN--;let b=null,most=-9;for(let i=0;i<4&&sk.length;i++){const s=sk[Math.floor(Math.random()*sk.length)],o=trialApply(q.rot,tv.sub(s,q.d.g.center)),k=tv.dot(o,m)+q.L*rnd(0,.25);if(k>most){most=k;b=o;}}if(!b)break;
+    fxPuff({pos:tv.add(tv.add(q.pos,b),m,q.L*.02),vel:tv.add(tv.scale(q.vel,.80),rndDir(),q.L*.03),max:rnd(.7,1.4),r0:q.L*rnd(.03,.06),r1:q.L*rnd(.05,.09),heat:.8+.5*hot,fire:.35+.65*hot,cool:rnd(.7,1),k:.25*hot,col:[60,40,30]});}
    if((q.streak=(q.streak||0)-dt)<=0){q.streak=.05;trial.fx.push({pos:tv.add(q.pos,m,q.L*.25),vel:tv.scale(q.vel,.55),life:1.5,max:1.5,size:q.L*(.35+.5*hot),col:[255,150+Math.round(70*hot),80+Math.round(60*hot)]});}/* seen from far above: a streak of light */
    if(Math.random()<dt*8*hot)fxLight(tv.add(q.pos,m,q.L*.6),q.vel,q.L*1.1*hot,.2);}
   if(tv.len(q.pos)-(trialSys().planet?.radius||0)<END.burst&&hot>.5&&q.t>12)q.life=Math.min(q.life,q.t+rnd(2,4));}
@@ -13317,7 +13317,7 @@ function fallStep(q,dt,struck){
   if((q.cutT-=dt)<=0&&(q.lift??1)<1){q.cutT=rnd(...END.cut);q.lift=Math.min(1,(q.lift??0)+rnd(.13,.22));const x=rnd(-.4,.4),b=view.fleetCache?.get(q.key)?.bounds;if(b){const p=at([x*L,-(b[4]-b[1])*.22,(b[5]-b[2])*rnd(-.15,.15)]),l=L*rnd(.09,.15);fxBlast(p,q.vel,l,{});(trial.shocks||(trial.shocks=[])).push({kind:0,pos:p,vel:q.vel,t:0,T:.4,R:l*3.4,seed:Math.random()});fxLight(tv.add(p,trialCol(q.rot,1),-l),q.vel,l*3,.12);sndAt('explosion_small',p,{gain:.6,near:Math.max(500,L*2),far:Math.max(2e4,L*25)});q.wv=tv.add(q.wv,trialCol(q.rot,2),(x>0?-1:1)*.0026*Math.pow(600/L,.4));}}}
  else if((q.cutT-=dt)<=0){q.cutT=rnd(...END.cut);if(q.lift!=null)q.lift=Math.min(1,q.lift+.1);}
  // The end of it: what is left bursts.
- if((struck||q.t>=q.life-dt)&&!q.over){q.over=true;q.life=Math.min(q.life,q.t);const d={...q.d,pos:[...q.pos],vel:struck?[0,0,0]:[...q.vel],R:[...q.rot],on:null,gone:null,open:0},B=d.g&&wreckPlan(d.g,false,6),up=struck||q.still?tv.norm(q.pos):null;if(!B){if(!struck&&d.g?._breaking){q.over=false;q.life=q.t+1;}else{q.life=q.t+20;q.jets=null;}/* no plan is coming: a wreck as any other */return;}
+ if((struck||q.t>=q.life-dt)&&!q.over){q.over=true;q.life=Math.min(q.life,q.t);const d={...q.d,pos:[...q.pos],vel:struck?[0,0,0]:tv.scale(q.vel,1-.75*(q.hot||0))/* in pieces the air stops it all at once */,R:[...q.rot],on:null,gone:null,open:0},B=d.g&&wreckPlan(d.g,false,6),up=struck||q.still?tv.norm(q.pos):null;if(!B){if(!struck&&d.g?._breaking){q.over=false;q.life=q.t+1;}else{q.life=q.t+20;q.jets=null;}/* no plan is coming: a wreck as any other */return;}
   fxEngulf(d,B,d.pos,true);fxGreat(d.pos,d.vel,L,{k:1,flash:END.flash,fire:up?.8:.6,up,n:trialCol(d.R,1),chain:8});const l=[];deathBurn(d,B,d.pos,true,{from:d.pos,speed:L*.04,spin:.12,life:WRECK.chunkLife,lift:1,seamT:16,char:.75,up:up||undefined,toss:up?L*.06:0},l);for(const k of deathLimbs(d))wreckLimb(d,k,{from:d.pos,speed:L*.04,spin:.12,life:WRECK.chunkLife,lift:1,char:.75,up:up||undefined,toss:up?L*.06:0},l);wreckKeep(l);sndAt('ship_destroyed',d.pos,{near:Math.max(1500,L*2),far:Math.max(60000,L*40),gain:1});}
 }
 function spaceWreck(u,s=null/* the scene of its death, over now (deathStep) */){
