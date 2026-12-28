@@ -32965,6 +32965,7 @@ function normalizeScenario(raw) {
  const used = new Set(out.sides.map(sd => sd.faction)), defs = [...used].filter(isCustomFaction).map(factionDef);
  if (defs.length) out.factions = defs.map(d => JSON.parse(JSON.stringify(d)));
  const siege = out.sides.length === 2 ? normalizeSiege(raw.siege) : null;if (siege) out.siege = siege;/* 2026-12-26 a siege: the field is there only then */
+ if ([.7, 1.4].includes(+raw.foeScale)) out.foeScale = +raw.foeScale;/* 2026-12-28 an automatic enemy weaker or stronger than the player's fleet */
  const rocks = Rocks.option(raw.rocks);if (rocks) out.rocks = rocks;/* 2026-12-27 asteroid fields: only when asked for */
  return out;
 }
