@@ -49,15 +49,34 @@ test('in a sweep a platoon is taken up and set down again by its own gunship', (
  assert.ok(hops >= 5, `${hops} flights`);
 });
 
-test('with fewer gunships than platoons they fly by turns; a craft that would hold two is no platoon\'s own; without any the men go as ever', () => {
- const A = G.armiesOf('republic')[0];assert.equal(A, 'republic');
- const few = clash('empire', 'assault', 15, 2, {guard: .1, craft: [[vm.runInContext("Object.keys(Rts.CRAFT).find(k=>Rts.CRAFT[k].example==='laat_i_gunship')", x), 6], [vm.runInContext("Object.keys(Rts.CRAFT).find(k=>Rts.CRAFT[k].example==='laat_c_carrier')", x), 4]]}), n = new Map();
- for (const us of loadsOf(few)) n.set(us[0].bird, (n.get(us[0].bird) || 0) + 1);assert.deepEqual([...n.values()], Array(6).fill(6));G.start(few);const came = new Set();while (!few.result && few.time < 1500) { G.step(few, 1);for (const q of few.landers) if (q.side === 0) { const us = each(few, q);if (us.length) { came.add(us[0].load);assert.equal(new Set(us.map(u => u.load)).size, 1); } } }assert.ok(came.size > 6, `${came.size} loads`);
- const big = clash('empire', 'assault', 15, 2, {guard: .03, air: {flak: 'none'}, craft: [['sentinel', 12]]});assert.ok(men(big).length && men(big).every(u => u.bird == null));G.start(big);while (!big.result && big.time < 600 && !men(big).some(u => u.n > 0)) G.step(big, 1);assert.ok(men(big).some(u => u.n > 0));
+const li = vm.runInContext("Object.keys(Rts.CRAFT).find(k=>Rts.CRAFT[k].example==='laat_i_gunship')", x), lc = vm.runInContext("Object.keys(Rts.CRAFT).find(k=>Rts.CRAFT[k].example==='laat_c_carrier')", x);
+const paired = b => { const n = new Map();for (const us of loadsOf(b)) if (us[0].bird != null && heads(us) > 0) n.set(us[0].bird, (n.get(us[0].bird) || 0) + 1);return [...n.values()]; }, aboard = b => men(b).reduce((n, u) => n + u.pending, 0);
+
+test('with fewer gunships than platoons they fly by turns, one load at a time', () => {
+ const b = clash('empire', 'assault', 15, 2, {guard: .1, craft: [[li, 6], [lc, 4]]});assert.deepEqual(paired(b).join(), '1,1,1,1,1,1');G.start(b);const came = new Set();
+ while (!b.result && b.time < 1500) { G.step(b, 1);for (const q of b.landers) if (q.side === 0 && b.sides[0].lift.craft[q.craft].key === li) { const us = each(b, q);if (us.length) { came.add(us[0].load);assert.equal(new Set(us.map(u => u.load)).size, 1);assert.equal(q.cargo.length, us.length); } } }assert.ok(came.size > 6, `${came.size} loads`);
+});
+
+test('other craft bring the platoons that have none of their own; one that would hold two is no platoon\'s own', () => {
+ const down = (craft, t) => { const b = clash('empire', 'assault', 15, 2, {guard: .03, air: {flak: 'none'}, craft});G.start(b);while (!b.result && b.time < t) G.step(b, 1);return b; };
+ const big = down([['sentinel', 12]], 200), mixed = down([[li, 1], ['sentinel', 12], [lc, 4]], 200);assert.ok(men(big).every(u => u.bird == null));assert.ok(aboard(big) < 400, `${aboard(big)} aboard`);assert.ok(aboard(mixed) < 400, `${aboard(mixed)} aboard`);assert.equal(paired(mixed).length, 1);
+});
+
+test('gunships that come later, and those of a ship that was away, are given to the platoons that share or have none', () => {
+ const ships = (id, n) => G.liftCraft([{craft: li, n, src: {unit: id}}, {craft: lc, n: 4, src: {unit: id}}]), base = G.clashConfig('republic', 'empire', {seed: 15, kind: 2, land: landOf(2), mission: 'sweep', air: {flak: 'none'}, guard: .1});
+ const make = (a, z) => G.createBattle({...base, sides: [{...base.sides[0], forces: ['A', 'B'].flatMap(t => G.forcesFromRegiments([G.makeArmy('republic', 'republic')], 'republic', t)), lift: {craft: [...ships('A', a), ...(z ? ships('B', z) : [])]}}, base.sides[1]]});
+ const b = make(4, 0);assert.equal(paired(b).length, 4);G.start(b);for (let i = 0; i < 30; i++) G.step(b, 1);G.reinforce(b, 0, {craft: ships('A', 40)});assert.equal(paired(b).length, 36);assert.ok(paired(b).every(n => n === 1));
+ const w = make(20, 20);G.start(w);G.shipAway(w, 0, 'A');w.sides[0].away = new Set(['A']);for (let i = 0; i < 100; i++) G.step(w, 1);w.sides[0].away = null;assert.equal(w.log.filter(l => /に代わりの/.test(l.text)).length, 0);
+ G.step(w, 1);assert.ok(paired(w).length === 36 && paired(w).every(n => n === 1));for (const us of loadsOf(w)) assert.equal(w.sides[0].lift.craft[us[0].bird].src.unit, us[0].src.tag);
+});
+
+test('as many battle groups find room on the field as before', () => {
+ const f = Array.from({length: 5}, () => G.makeArmy('republic', 'republic')), c = G.clashConfig('republic', 'empire', {seed: 15, kind: 2, land: landOf(2), mission: 'assault'}), b = G.createBattle({...c, sides: [{...c.sides[0], forces: G.forcesFromRegiments(f, 'republic', 'A')}, c.sides[1]]});assert.equal(b.sides[0].stranded.length, 0);assert.equal(heads(men(b)), 5 * 469);
 });
 
 test('what the screen says of it', () => {
  const b = clash('empire', 'assault', 15), u = men(b)[0], q = G.birdOf(b, u);assert.deepEqual([q.no, q.state, q.mates], [1, 'ready', 1]);G.start(b);const seen = new Set();while (!b.result && b.time < 900) { G.step(b, 1);for (const m of men(b)) { const s = G.birdOf(b, m);if (s) seen.add(s.state); } }
+ const once = clash('empire', 'assault', 15);G.start(once);while (!once.landers.length) G.step(once, 1);for (const m of men(once)) assert.notEqual(G.birdOf(once, m).state, 'back', 'it has not been away yet');
  for (const s of ['ready', 'fly', 'down', 'back']) assert.ok(seen.has(s), s);assert.equal(G.birdOf(b, b.units.find(m => m.side === 1)), null);
  for (const t of ['乗機 3番機（艦で待機）', '乗機 12番機（帰艦中）', '乗機 3番機（飛行中）', '乗機 3番機（着陸中）', '空から攻める時は、27名の小隊に専用のガンシップが1機ずつ付く（1個戦闘団で 18 機）', ...b.log.map(l => l.text), ...b.units.map(m => m.name)]) assert.doesNotMatch(I.t(t), jp, t + ' => ' + I.t(t));
  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');assert.match(app, /乗機 \$\{q\.no\}番機/);assert.match(app, /GD\.birdsOf\(k\)/);

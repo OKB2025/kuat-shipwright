@@ -34172,7 +34172,8 @@ const DEEP_FIRES = Object.freeze([['regiment', 'dv_broadsword_mavr_howitzer', 6,
 // platoon: carriers that go together, of one company. A company's row says how many squads ride so, and in what (its last entry). A battle group that is `crewed` gives whole strengths, crews and all, as the user's order of battle does (page 7): on foot are those that are nobody's crew, and the leaders of the squads.
 const SQUAD = Object.freeze({men: 10, stay: 2, platoon: 3});
 // 2026-12-28 (user「共和国はむしろ一個分隊あたり一機のLAAT/iでもいいかも」「3個分隊なら1個小隊で」; docs/republic-platoon-gunships-2026-12-28.md) A platoon of clones, three squads of nine, has a gunship of its own (a battle group with `birds`): men: a platoon. Smaller teams of one battalion that make up no more than a platoon share one.
-const BIRD = Object.freeze({men: 27});
+// was: the men of a team before: a platoon counts for so much of one where only so many units find room on the field (RULES.maxUnits).
+const BIRD = Object.freeze({men: 27, was: 36});
 const SQUAD_CAR = 'dv_chariot_lavr_apc'/* docs/chariot-apc-2026-12-28.md: a crew of 3 and 11 seats */;
 const ARMIES = {
  // 2026-12-27 (user「ウォーカーのストームトルーパー部隊は強力な要塞などに守られた宇宙港インフラや惑星シールド発生装置、軌道砲を撃破する強襲部隊／リパルサーの陸軍部隊は惑星でその後の戦闘を行う」「編成に関してはPDFの内容を参考に」; docs/army-doctrine-2026-12-27.md):
@@ -34308,20 +34309,23 @@ function pairUp(b, side) {
 }
 // 2026-12-28 (docs/republic-platoon-gunships-2026-12-28.md) The loads of the gunships that platoons have of their own: men of one battalion, in their order, as long as they are no more than a platoon. us: [{n, src}].
 function birdLoads(us) { const out = [];let g = null;for (const u of us) { const key = u.src ? [u.src.tag, u.src.ri, u.src.bi].join('/') : '';if (!g || g.key !== key || g.men + u.n > BIRD.men) out.push(g = {key, men: 0, us: []});g.men += u.n;g.us.push(u); }return out; }
-// u.flies: it is to have one, u.load: the load it belongs to, u.bird: the craft of that load (its place in sd.lift.craft), null: there is none that a platoon can have to itself, and it goes with whatever has room. A craft takes one platoon and not two.
-// A load whose craft is lost gets the one that the fewest have (first those that nobody has, of its own ship), so where there are fewer craft than platoons they fly by turns.
+// u.flies: it is to have one, u.load: the load it belongs to, u.bird: the craft of that load (its place in sd.lift.craft), null: none is free for it now. A craft is some load's own if it takes one platoon and not two (birdFit); it takes that load alone, down and up again.
+// Where there are fewer of them than loads, a load that is still aboard goes in the next one that has brought its own down, and that is then its own as well (flightTick); if there are other craft that carry men, it goes in those as any men do. A load keeps its craft as long as that flies. One that has lost it, or shares it,
+// gets one that nobody has as soon as there is any, of its own ship first; one whose ship is away waits for the ship.
+const birdFit = c => !!c && c.lost == null && !c.gone && !c.stand && c.troops >= BIRD.men && c.troops < 2 * BIRD.men;
 function pairBirds(b, sd) {
- const C0 = sd.lift?.craft, men = C0 ? b.units.filter(u => u.side === sd.id && u.flies && u.n + u.pending > 0) : [];if (!men.length) return;const news = men.filter(u => u.load == null);
+ const all = sd.lift?.craft, men = all ? b.units.filter(u => u.side === sd.id && u.flies && u.n + u.pending > 0) : [];if (!men.length) return;const news = men.filter(u => u.load == null), away = id => id != null && !!sd.away?.has(id);
  for (const g of birdLoads(news.map(u => ({n: u.n0, src: u.src, u})))) { const id = b.nextLoad = (b.nextLoad || 0) + 1;for (const q of g.us) q.u.load = id; }
- const fit = c => !!c && c.lost == null && !c.gone && !c.stand && c.troops >= BIRD.men && c.troops < 2 * BIRD.men && !sd.away?.has(c.src?.unit);if (!news.length && men.every(u => u.bird != null && fit(C0[u.bird]))) return;
- const loads = new Map(), use = new Map();for (const u of men) { if (!loads.has(u.load)) loads.set(u.load, []);loads.get(u.load).push(u); }for (const us of loads.values()) if (fit(C0[us[0].bird])) { for (const u of us) u.bird = us[0].bird;use.set(us[0].bird, (use.get(us[0].bird) || 0) + 1); }
- for (const us of loads.values()) { if (fit(C0[us[0].bird])) continue;const was = us[0].bird, own = c => us[0].src?.tag != null && c.src?.unit === us[0].src.tag ? 0 : 1;let k = null;for (const [i, c] of C0.entries()) if (fit(c) && (k == null || ((use.get(i) || 0) - (use.get(k) || 0) || own(c) - own(C0[k])) < 0)) k = i;
-  for (const u of us) u.bird = k;if (k != null) use.set(k, (use.get(k) || 0) + 1);if (was != null && k != null) logB(b, `${sd.name}：${us[0].name}に代わりの${C0[k].name}が付く`, sd.id); }
+ const loads = new Map(), has = new Set(), seek = [];for (const u of men) { if (!loads.has(u.load)) loads.set(u.load, []);loads.get(u.load).push(u); }
+ for (const us of loads.values()) { const k = us[0].bird ?? null, c = k == null ? null : all[k], tag = us[0].src?.tag;if (birdFit(c) && (!away(c.src?.unit) || away(tag))) { if (!has.has(k)) { has.add(k);continue; }if (us.some(u => u.lift || u.aboard > 0)) continue; }else if (k != null && (!c || c.lost != null)) us.robbed = true;if (!us.robbed && c && away(tag)) continue;seek.push(us); }
+ if (!seek.length) return;const free = [...all.keys()].filter(i => !has.has(i) && birdFit(all[i]) && !away(all[i].src?.unit));
+ for (const us of seek) { const tag = us[0].src?.tag, own = tag != null && !away(tag) ? free.findIndex(i => all[i].src?.unit === tag) : -1, k = away(tag) || !free.length ? null : free.splice(Math.max(0, own), 1)[0], c = us[0].bird == null ? null : all[us[0].bird];if (k == null && !us.robbed && birdFit(c) && !away(c.src?.unit)) continue;/* it goes on sharing */
+  for (const u of us) u.bird = k;if (us.robbed && k != null) logB(b, `${sd.name}：${us[0].name}に代わりの${all[k].name}が付く`, sd.id); }
 }
-// Its gunship and what that is at: {no: which of its kind, name, state: 'down' on the ground, 'fly' on its way, 'back' to the ship and there, 'ready', mates: how many loads share it}. null: it has none.
+// Its gunship and what that is at: {no: which of its kind, name, state: 'down' on the ground, 'fly' on its way, 'back' to the ship and there, 'ready' (also before it comes into view), mates: how many loads share it}. null: it has none.
 function birdOf(b, u) {
- const sd = b.sides[u.side], c = u.flies && u.bird != null && sd?.lift?.craft?.[u.bird];if (!c || c.lost != null) return null;const T = b.time, L = b.landers.find(q => q.side === u.side && q.craft === u.bird && q.lost == null && T >= q.t0 && T < q.t4);
- return {no: sd.lift.craft.slice(0, u.bird + 1).filter(q => q.key === c.key).length, name: c.name, key: c.key, state: L ? T >= L.t1 && T < L.t3 ? 'down' : 'fly' : T < c.back ? 'back' : 'ready', mates: new Set(b.units.filter(q => q.side === u.side && q.bird === u.bird && q.n + q.pending > 0).map(q => q.load)).size};
+ const sd = b.sides[u.side], c = u.flies && u.bird != null && sd?.lift?.craft?.[u.bird];if (!c || c.lost != null) return null;const T = b.time, L = b.landers.find(q => q.side === u.side && q.craft === u.bird && q.lost == null && T < q.t4);
+ return {no: sd.lift.craft.slice(0, u.bird + 1).filter(q => q.key === c.key).length, name: c.name, key: c.key, state: L ? T < L.t0 ? 'ready' : T >= L.t1 && T < L.t3 ? 'down' : 'fly' : T < c.back ? 'back' : 'ready', mates: new Set(b.units.filter(q => q.side === u.side && q.bird === u.bird && q.n + q.pending > 0).map(q => q.load)).size};
 }
 // How many gunships a battle group has a platoon for (0: its men go in whatever there is).
 const birdsOf = key => { const r = makeArmy('republic', key);return r ? birdLoads(forcesFromRegiments([r], 'republic').filter(f => f.bird).map(f => ({n: f.troops, src: f.src}))).length : 0; };
@@ -34584,7 +34588,7 @@ function forcesFromRegiments(regiments, faction, tag = null) {
   const src = {tag, ri, bi, ci}, nm = [r.name, bt.name, c.name].filter(Boolean).join(' · ');
   const army = r.army ? {army: r.army} : null, hq = c.hq === true;
   const sq = squadsOf(c), rest = Math.floor(c.troops || 0) - sq.reduce((n, m) => n + m, 0);for (const [i, m] of sq.entries()) out.push({kind: 'inf', name: `${nm} 第${i + 1}分隊`, troops: m, droid, src, ...(c.men ? {men: c.men} : {}), sq: c.squads.car, ...army});
-  if (rest > 0) for (const [i, m] of teamsOf(c, rest).entries()) out.push({kind: 'inf', name: c.team > 0 && rest > c.team ? `${nm} 第${i + 1}${c.bird && c.team === BIRD.men ? '小隊' : '隊'}` : nm, troops: m, droid, src, ...(c.bird ? {bird: true} : {}), ...(c.men ? {men: c.men} : {}), ...(hq && !Object.keys(c.vehicles || {}).length ? {hq: true} : {}), ...army});
+  if (rest > 0) for (const [i, m] of teamsOf(c, rest).entries()) out.push({kind: 'inf', name: c.team > 0 && rest > c.team ? `${nm} 第${i + 1}${c.bird && c.team === BIRD.men ? '小隊' : '隊'}` : nm, troops: m, droid, src, ...(c.bird ? {bird: true, ...(c.team === BIRD.men ? {part: Math.min(1, m / BIRD.was)} : {})} : {}), ...(c.men ? {men: c.men} : {}), ...(hq && !Object.keys(c.vehicles || {}).length ? {hq: true} : {}), ...army});
   for (const [k, n0] of Object.entries(c.vehicles || {})) { if (!(n0 > 0)) continue; if (!R.VEHICLES[k] && c.vdesigns?.[k]) registerVehicleDesign(c.vdesigns[k]); if (!R.VEHICLES[k]) continue; let n = Math.floor(n0);
    while (n > 0) { const k2 = Math.min(PLATOON, n);out.push({kind: 'veh', name: `${nm} · ${R.VEHICLES[k].name}`, key: k, n: k2, src, ...(hq ? {hq: true} : {}), ...(c.squads?.car === k ? {apc: true} : {}), ...army}); n -= k2; } }
  })));
@@ -34719,7 +34723,7 @@ function makeUnit(b, sd, spec) {
  else return null;
  if (b.map.land && u.kind === 'veh') { u.wait = Array.from({length: u.n0}, (_, i) => ({id: 'c' + (b.nextCar = (b.nextCar || 0) + 1), src: spec.srcs ? spec.srcs[i] : u.src, e: spec.ents?.[i], x: null, y: null, h: 0, ok: true, l: null}));u.line = [];u.gone = [];u.form = newForm();const p = b.built.get(u.prof.ref);if (p && p.guns.length === u.prof.weapons.length) u.body = p;if (spec.bn !== undefined) u.bn = spec.bn; }
  if (sd.role === 'defend' || !sd.lift) { u.n = u.n0; u.pending = 0; if (u.line) u.line.push(...u.wait.splice(0)); }
- if (spec.hq) u.hq = true;if (b.map.land && spec.sq && u.kind === 'inf') u.sq = spec.sq;if (spec.bird && u.kind === 'inf' && sd.lift?.craft) u.flies = true;if (b.map.land && spec.apc && u.line) u.apc = true;b.units.push(u);return u;
+ if (spec.hq) u.hq = true;if (b.map.land && spec.sq && u.kind === 'inf') u.sq = spec.sq;if (spec.bird && u.kind === 'inf' && sd.lift?.craft) u.flies = true;if (spec.part > 0 && u.kind === 'inf') u.part = Math.min(1, spec.part);if (b.map.land && spec.apc && u.line) u.apc = true;b.units.push(u);return u;
 }
 function place(b, u, p) { if (b.map.land) { u.pos = fitTo(goer(b, u), p, b.map.objectives[u.home ?? 0].pos); return; } u.pos = [clamp(p[0], 10, MAP.W - 10), clamp(p[1], 10, MAP.H - 10)]; if (!passable(b, u, u.pos)) { for (let k = 1; k < 12; k++) { const q = [u.pos[0] + 60 * k * Math.cos(k), u.pos[1] + 60 * k * Math.sin(k)]; if (q[0] > 0 && q[0] < MAP.W && q[1] > 0 && q[1] < MAP.H && passable(b, u, q)) { u.pos = q; break; } } } }
 function lzPoint(b, sd, k) { const y0 = MAP.H - LZ_ROWS * MAP.cell + 60, a = (k * 0.618034) % 1, r = (k * 0.381966 + .2) % 1;return [clamp(sd.lz + (a - .5) * 700, 30, MAP.W - 30), y0 + r * (LZ_ROWS * MAP.cell - 120)]; }
@@ -34837,12 +34841,12 @@ function hopTick(b, sd, free, busy) {
  const O = b.map.objectives, todo = O.filter(o => o.owner !== sd.id), won = O.filter(o => o.owner === sd.id);if (b.goal || !todo.length || !won.length) return;const far = (u, o) => hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]);
  const foes = b.units.filter(e => sd.vis.has(e.id) && onField(e)), left = b.units.filter(u => u.side === sd.id && onField(u) && !u.fixed && !u.lift && !u.join && (sd.ai || !u.byHand) && !(u.pending > 0) && todo.every(o => far(u, o) > HOP.done) && won.some(o => far(u, o) < HOP.by) && !foes.some(e => gap(u, e) < HOP.calm));
  for (const c of free) {
-  const no = sd.lift.craft.indexOf(c), first = left.find(u => u.bird != null && u.bird === no) || left.find(u => u.kind === 'inf' ? u.bird == null && c.troops > 0 : takesVeh(c, u));if (!first) continue;const at = landingSpot(b, sd, c.dims, busy, {at: first.pos, lo: 0, hi: HOP.near});if (!at) { left.splice(left.indexOf(first), 1);continue; }
+  const no = sd.lift.craft.indexOf(c), first = left.find(u => u.bird != null && u.bird === no) || left.find(u => u.kind === 'inf' ? u.bird == null && c.troops > 0 : takesVeh(c, u));if (!first) continue;const its = first.load;const at = landingSpot(b, sd, c.dims, busy, {at: first.pos, lo: 0, hi: HOP.near});if (!at) { left.splice(left.indexOf(first), 1);continue; }
   let S = c.size, N = c.hung || Infinity, Q = c.troops, V = 0, t = b.time + FLIGHT.view + FLIGHT.ramp;const pick = [];
-  for (const u of [first, ...left.filter(u => u !== first && gap(u, first) < HOP.near && (first.bird == null ? u.bird == null : u.load === first.load))]) { if (u.kind === 'veh') { const z = roomIn(c.box, u) * u.n;if (!takesVeh(c, u) || N < u.n || S + 1e-9 < z) continue;S -= z;N -= u.n;V += vehSeats(u) * u.n; }else { const room = Math.min(Q, c.seat ? Math.floor(S / c.seat + 1e-9) : Infinity) + V;if (room < u.n) continue;const deck = Math.max(0, u.n - V);V = Math.max(0, V - u.n);Q -= deck;if (c.seat) S -= deck * c.seat; }
+  for (const u of [first, ...left.filter(u => u !== first && gap(u, first) < HOP.near && u.load === its)]) { if (u.kind === 'veh') { const z = roomIn(c.box, u) * u.n;if (!takesVeh(c, u) || N < u.n || S + 1e-9 < z) continue;S -= z;N -= u.n;V += vehSeats(u) * u.n; }else { const room = Math.min(Q, c.seat ? Math.floor(S / c.seat + 1e-9) : Infinity) + V;if (room < u.n) continue;const deck = Math.max(0, u.n - V);V = Math.max(0, V - u.n);Q -= deck;if (c.seat) S -= deck * c.seat; }
    const a = t;t += outTime(u, u.n);pick.push({u: u.id, a, e: t}); }
   if (!pick.length) continue;const L = {id: 'l' + b.nextLander++, side: sd.id, key: c.key, ref: c.ref, name: c.name, dims: c.dims, at: at.at, heading: at.heading, t0: b.time, t1: b.time + FLIGHT.view, t2: b.time + FLIGHT.view + FLIGHT.ramp, t3: t, t4: t + FLIGHT.away, lost: null, cargo: [], pick, wave: sd.waves || 1, lane: 1, craft: sd.lift.craft.indexOf(c), ...(sd.way === 'raid' ? {low: true} : {})};
-  for (const q of pick) { const u = b.units.find(x => x.id === q.u);u.lift = L.id;left.splice(left.indexOf(u), 1); }c.trips++;c.back = Infinity;b.landers.push(L);busy.push(L);
+  for (const q of pick) { const u = b.units.find(x => x.id === q.u);u.lift = L.id;if (u.load != null) u.bird = no;left.splice(left.indexOf(u), 1); }c.trips++;c.back = Infinity;b.landers.push(L);busy.push(L);
  }
 }
 // A craft that takes up: who is by it goes aboard in his turn; it leaves with those it has, and is let down again with them (flightTick loads whoever is aloft).
@@ -35192,12 +35196,18 @@ function flightTick(b, sd) {
  if (sd.hold > T + FLIGHT.view) { sd.nextSortie = sd.hold;return; }/* 2026-12-26 the guns and the aircraft first (supportTick) */
  // The next wave: whatever is free and has something to bring.
  pairBirds(b, sd);const no = c => sd.lift.craft.indexOf(c), owned = c => b.units.some(u => u.side === sd.id && u.bird === no(c) && u.n + u.pending > 0);
- const here = id => !sd.away || !sd.away.has(id)/* 2026-12-26 a siege: its ship is over the planet */, free = sd.lift.craft.filter(c => c.lost == null && T >= c.back - FLIGHT.view && here(c.src?.unit) && !(c.stand && sd.shipsDown === false)), wait = b.units.filter(u => u.side === sd.id && aloft(u) > 0 && here(u.src?.tag) && !tucked(b, u));if (free.length && b.mission && MISSIONS[b.mission].hop && sd.way === 'raid' && T % 5 < 1) { const fly = free.filter(c => !c.stand), own = fly.filter(c => owned(c) && !wait.some(u => u.bird === no(c)))/* 2026-12-28 those of platoons that are down take their own up again */, others = own.length ? fly.filter(c => !owned(c)) : fly, W = own.length ? wait.filter(u => u.bird == null).length : wait.length, n = W ? Math.max(0, others.length - W) : others.length;if (n || own.length) hopTick(b, sd, own.length ? [...own, ...(n ? others.slice(-n) : [])] : fly.slice(-n), mine.filter(L => L.lost == null)); }for (let i = free.length - 1; i >= 0; i--) if (free[i].back === Infinity) free.splice(i, 1);if (!free.length || !wait.length) return;
+ const here = id => !sd.away || !sd.away.has(id)/* 2026-12-26 a siege: its ship is over the planet */, free = sd.lift.craft.filter(c => c.lost == null && T >= c.back - FLIGHT.view && here(c.src?.unit) && !(c.stand && sd.shipsDown === false)), wait = b.units.filter(u => u.side === sd.id && aloft(u) > 0 && here(u.src?.tag) && !tucked(b, u));if (free.length && b.mission && MISSIONS[b.mission].hop && sd.way === 'raid' && T % 5 < 1) { const fly = free.filter(c => !c.stand && !wait.some(u => u.bird != null && u.bird === no(c))), own = fly.filter(owned)/* 2026-12-28 those of platoons that are down take their own up again */, others = own.length ? fly.filter(c => !own.includes(c)) : fly, W = wait.filter(u => u.bird == null).length, n = W ? Math.max(0, others.length - W) : others.length;if (n || own.length) hopTick(b, sd, [...own, ...(n ? others.slice(-n) : [])], mine.filter(L => L.lost == null)); }for (let i = free.length - 1; i >= 0; i--) if (free[i].back === Infinity) free.splice(i, 1);if (!free.length || !wait.length) return;
  const holds = free.map(c => ({c, S: c.size, N: c.hung || Infinity/* 2026-12-27 vehicles under its clamps */, Q: c.troops, V: 0, run: 0, men: 0, cars: 0, cargo: new Map(), lanes: c.stand ? Math.max(1, Math.floor(c.stand.ramps.reduce((n, r) => n + r.wide, 0) / SHIP_DOWN.lane)) : 1})), put = (h, u, m) => { h.cargo.set(u, (h.cargo.get(u) || 0) + m);const s = outTime(u, m) / h.lanes;if (u.kind === 'inf' && h.c.doors > 1) h.men += s / h.c.doors;else h.cars += s;h.run = Math.max(h.men, h.cars);u.aboard = (u.aboard || 0) + m; };
  // Vehicles and companies take turns, so that neither waits for all of the other, the largest vehicles first; each goes to the craft that has the least to let out so far (the tightest hold of those),
  // so the wave is down as soon as may be and one craft lost is not the whole force. Men fill the deck and the seats of the vehicles on it.
  // 2026-12-28 A platoon that has a craft of its own goes in that and in no other, and nobody else goes with it.
- for (const h of holds) { const us = wait.filter(u => u.bird != null && u.bird === no(h.c));if (!us.length) continue;for (const u of us) if (u.load === us[0].load) { const m = Math.min(aloft(u), h.Q, h.c.seat ? Math.floor(h.S / h.c.seat + 1e-9) : Infinity);if (!(m > 0)) continue;h.Q -= m;if (h.c.seat) h.S = Math.max(0, h.S - m * h.c.seat);put(h, u, m); }h.S = h.N = h.Q = 0; }
+ const alone = (h, us) => { for (const u of us) { const m = Math.min(aloft(u), h.Q, h.c.seat ? Math.floor(h.S / h.c.seat + 1e-9) : Infinity);if (!(m > 0)) continue;h.Q -= m;if (h.c.seat) h.S = Math.max(0, h.S - m * h.c.seat);put(h, u, m); }h.S = h.N = h.Q = 0; }, crews = [];
+ if (wait.some(u => u.load != null)) {
+  for (const h of holds) { const us = wait.filter(u => u.bird != null && u.bird === no(h.c));if (us.length) alone(h, us.filter(u => u.load === us[0].load));else if (birdFit(h.c)) crews.push(h); }
+  // Loads without a craft, in the free ones; one in four of these is left for the vehicles that go in no other.
+  const next = [...new Set(wait.filter(u => u.load != null && u.bird == null).map(u => u.load))], small = next.length ? wait.reduce((n, u) => n + (u.kind === 'veh' && crews.some(h => takesVeh(h.c, u)) && !holds.some(h => !birdFit(h.c) && takesVeh(h.c, u)) ? aloft(u) : 0), 0) : 0;crews.length -= Math.min(small, Math.floor(crews.length / 4));
+  for (const h of crews) { const id = next.shift();if (id == null) break;const us = b.units.filter(u => u.side === sd.id && u.load === id && u.n + u.pending > 0);for (const u of us) u.bird = no(h.c);alone(h, us.filter(u => wait.includes(u))); }
+ }
  const vs = wait.filter(u => u.kind === 'veh').sort((p, q) => vehSize(q) - vehSize(p)), is = wait.filter(u => u.kind === 'inf' && u.bird == null), room = h => Math.min(h.Q, h.c.seat ? Math.floor(h.S / h.c.seat + 1e-9) : Infinity) + h.V;
  for (let i = 0; i < Math.max(vs.length, is.length); i++) {
   const v = vs[i], f = is[i];
@@ -35401,7 +35411,7 @@ function notYet(b, side, forces) {
  return out;
 }
 // How many more units a side may have (RULES.maxUnits): those that are gone make room for others.
-const countOf = u => u.sq ? 1 / SQUAD.platoon : 1/* 2026-12-28 three squads count as the one platoon that they are */, roomFor = (b, side) => Math.floor(RULES.maxUnits + 1e-6 - b.units.reduce((n, u) => n + (u.side === side && u.n + u.pending > 0 && !u.fixed ? countOf(u) : 0), 0));
+const countOf = u => u.sq ? 1 / SQUAD.platoon : u.part || 1/* 2026-12-28 three squads count as the one platoon that they are */, roomFor = (b, side) => Math.floor(RULES.maxUnits + 1e-6 - b.units.reduce((n, u) => n + (u.side === side && u.n + u.pending > 0 && !u.fixed ? countOf(u) : 0), 0));
 // More forces, landing craft and air strikes for a side whose landing is under way (add: {forces, craft, lift, air} as createBattle takes them), less what it has had (notYet);
 // what no craft was left for before may come down with the new ones. Returns how many units are new.
 function reinforce(b, side, add = {}) { inField(b.map);
