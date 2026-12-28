@@ -38,7 +38,7 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
       v.cam.ph=Math.acos(l[1]);v.cam.th=Math.atan2(l[2],l[0]);d.off=[0,0];d.at=at?[us.find(u=>u.name===at).id]:null;
       if(typeof e==='number'){v.cam.r=e;return 'r';}const k=e[1]/dir[1],p=[e[0]-dir[0]*k,0,e[2]-dir[2]*k];v.cam.r=k;return new Promise(r=>setTimeout(()=>{const c=d.c0;d.off=[p[0]-c[0],p[2]-c[2]];r(JSON.stringify({k,p,c,us:us.map(u=>[u.name,...u.pos.map(Math.round)])}));},900));},[e,ph,th,at]);
     const U=[[-28906.7,7588,-16379],.785,4.347,null];say('EYE',await eye(...U));await m.wait(1200);
-    await m.js(()=>document.querySelector('#trialHud,canvas')&&document.dispatchEvent(new WheelEvent('wheel',{bubbles:true})));await m.wait(1500);await m.shot('2-user');
+    await m.js(()=>document.querySelector('#trialHud,canvas')&&document.dispatchEvent(new WheelEvent('wheel',{bubbles:true})));await m.wait(1500);await m.shot('2-user-'+size);
     say('RINGS',await m.js(()=>JSON.stringify([...document.querySelectorAll('.th-tmark')].filter(e=>!e.hidden).map(e=>[e.querySelector('b').textContent,e.className,e.style.transform,e.querySelector('i').style.cssText]))));
     if(size==='port')return;
     await eye(1800,.9,3.9,'アクィラ');await m.wait(1800);await m.shot('3-near-ship');await eye(5200,.9,3.9,'クワット軌道基地');await m.wait(1800);await m.shot('4-near-base');
