@@ -10491,7 +10491,7 @@ Object.assign(root.KS_EN.terms,{
 "設計した機体・小型艦を読み込めません": "Unable to load the custom aircraft or small ship",
 "飛行団 → 飛行隊 → 中隊の順に編成します。同じ飛行団・飛行隊の番号を指定した中隊は、まとめて発艦・移動・攻撃・帰還します。": "Organize craft into air groups, wings, and squadrons. Squadrons with the same air group and wing numbers launch, move, attack, and return together.",
 "「設計した機体・小型艦」から追加すると、機種や艦種にかかわらず中隊として編成します。選択時の形状と性能を編成に保存するので、元の設計を変更・削除しても搭載済みの機体は変わりません。": "Entries from Custom Aircraft & Small Ships form squadrons regardless of craft or ship class. Their shape and performance are saved when assigned, so editing or deleting the source design does not change craft already embarked.",
-"格納区画に入っても、出入口のハッチを通れない機体は発艦できません。シャトル・揚陸艇は地上部隊を降ろす輸送機で、艦隊戦では艦内に待機します。「艦艇」から追加した搭載艦は独立した艦として発進し、任務群に加わります。「航空隊・搭載艦を自動編成」を押すと、現在の編成が置き換わります。": "Craft must fit through the hangar hatch to launch, even if they fit inside the compartment. Shuttles and landing craft transport ground troops and stay aboard during fleet battles. Ships added under Ships launch independently and join the task force. Organize Air Wing and Embarked Ships Automatically replaces what is organized now."
+"格納区画に入っても、出入口のハッチを通れない機体は発艦できません。シャトル・揚陸艇は地上部隊を降ろす輸送機です。C-9979とカイ級は、艦隊戦では艦内に待機します。「艦艇」から追加した搭載艦は独立した艦として発進し、任務群に加わります。「航空隊・搭載艦を自動編成」を押すと、現在の編成が置き換わります。": "Craft must fit through the hangar hatch to launch, even if they fit inside the compartment. Shuttles and landing craft transport ground troops. The C-9979 and the Chi-class stay aboard during fleet battles. Ships added under Ships launch independently and join the task force. Organize Air Wing and Embarked Ships Automatically replaces what is organized now."
 });
 Object.assign(root.KS_EN.messages,{
 "第{0}飛行団": "Air Group {0}",
