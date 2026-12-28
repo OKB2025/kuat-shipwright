@@ -94,6 +94,7 @@ Fractalsponge の [Interdictor Star Destroyer (Dominator) Redux](https://fractal
 ## 変えた試験の期待値
 
 - `tests/aim-largest-place-2026-12-25.cjs`：作例の艦の数が 51 から 52 へ。
+- `tests/siege-ui-2026-12-26.cjs`：陸戦隊を積める艦を先頭から 3 隻まで挙げる案内に、この艦の名前が出る。
 
 ## 確かめていないこと
 
