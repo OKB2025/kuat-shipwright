@@ -41,7 +41,7 @@ test('the order: steps change places only where that can be, two can go at once,
 test('the shield and its generator come in their order, each on its own field',()=>{
  const s=siege({shield:true}).open(),acts=s.P().steps.map(q=>q.act+(q.to?.site||''));assert.ok(acts.includes('shield'));if(!acts.includes('landgenerator'))return;assert.equal(s.run('OPR.site'),'generator');assert.match(s.html(),/data-opr="site:fort"/);
  const f=s.step(q=>q.act==='land'&&q.to.site==='fort');s.press('step:'+f.id);assert.equal(s.run('OPR.site'),'fort');for(let i=0;i<9;i++)s.press('move:-1');const l=s.P().steps,at=l.findIndex(q=>q.id===f.id);assert.ok(l.slice(0,at).some(q=>q.act==='advance'&&q.to.site==='generator'),'the generator is first');
- const F=s.run('oprField("generator")');assert.ok(F.goal&&F.map.objectives[F.goal.obj]);assert.equal(s.run('oprField("generator")')===F,true,'made once');
+ const F=s.run('oprField("generator")');assert.equal(F.map.objectives.length,1);assert.equal(F.site,'shield');assert.ok(F.map.W>0);assert.equal(s.run('oprField("generator")')===F,true,'made once');
 });
 test('in the battle: the steps over the fleet are the plan’s; a press opens the sheet again, what is done stays as it was, what is to come can be changed',async()=>{
  const s=siege().open();s.press('start');await s.got();assert.equal(s.run('planOn(w)'),true);let l=plain(s.run('planSteps(w,null)'));assert.ok(l.length>=2&&l.length<=5);assert.match(s.run('planStripHTML()'),/data-plan="room"/);
