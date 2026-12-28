@@ -62,13 +62,13 @@ function encoder() {
     };
     measure(body);
     // --- second walk: the pieces the editor has not got, each before what it is part of; and the answer itself with the pieces left out
-    const placed = new Map();
+    const placed = new Map(); let bytes = 0;
     const put = (v, into, key) => {
       if (typeof v === 'string' ? v.length >= PIECE : v !== null && typeof v === 'object') {
         const r = info.get(v);
         if (typeof v === 'string' || r.piece) {
           let e = names.get(r.name); const first = !e; if (first) names.set(r.name, e = {id: nextId++, turn: 0, inner: []});
-          if (e.turn !== turn) { e.turn = turn; used.add(e.id); if (first) { const own = {slots: [], marks: []}; stay.push(own, e); const value = copy(v); stay.length -= 2; fresh.push([e.id, value, own.slots, own.marks]); } else for (const q of e.inner) touch(q); }
+          if (e.turn !== turn) { e.turn = turn; used.add(e.id); if (first) { const own = {slots: [], marks: []}; stay.push(own, e); const value = copy(v); stay.length -= 2; fresh.push([e.id, value, own.slots, own.marks]); bytes += r.bytes; } else for (const q of e.inner) touch(q); }
           const own = stay.length ? stay[stay.length - 2] : null; (own ? own.slots : slots).push(into, key, e.id); if (own) stay[stay.length - 1].inner.push(r.name); return undefined;
         }
         if (r.ref) { const m = {$r: v.$r, ...(v.id !== undefined ? {id: v.id} : {})}, own = stay.length ? stay[stay.length - 2] : null; if (into) (own ? own.marks : marks).push(into, key, m.$r, m.id); return m; }
@@ -89,7 +89,7 @@ function encoder() {
     const plain = x => { if (x !== null && typeof x === 'object') throw new Error('a Set or key of objects'); return x; };
     const sendBuffers = [], out = {}; for (const k of Object.keys(body)) out[k] = put(body[k], out, k);
     const drop = []; for (const [n, e] of names) if (turn - e.turn > KEEP) { names.delete(n); drop.push(e.id); }
-    return {body: out, wire: {epoch, turn, fresh, slots, marks, used: [...used], drop}, transfer: [...new Set(sendBuffers)]};
+    return {body: out, wire: {epoch, turn, bytes/* of the pieces that go with it */, fresh, slots, marks, used: [...used], drop}, transfer: [...new Set(sendBuffers)]};
   }
   return {encode, reset() { names.clear(); }, get size() { return names.size; }};
 }
@@ -105,7 +105,7 @@ function decoder() {
     const marks = w.marks.length ? [w.marks] : []; for (const id of w.used) { const m = store.get(id)?.marks; if (m) marks.push(m); }
     for (const id of w.drop) store.delete(id);
     // the places that name an item of the ship ({$r}): pointed at the editor's own items when the answer is adopted (relink)
-    msg.$marks = marks;
+    msg.$marks = marks; msg.$bytes = w.bytes;
     return msg;
   }
   return {decode, get size() { return store.size; }};
