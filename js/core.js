@@ -31191,7 +31191,7 @@ function strikeLine(out, c, head, t, axis, cruise, V, wing, time) {
 // 2026-12-28 (user「航空機も艦同様基本的に動き続ける形に」) A wing with nothing to go for keeps moving at an even pace: round the place it guards, or round its fleet while it waits. It flew at its cruise speed through that place, was 20 km past it
 // before it had come about, slowed to a third in each turn and speeded up again, its engines at full all the way. Its circle and its pace are of the craft's own thrust and turn: thrust: the share of its engines' thrust that bends its way.
 // (user「発艦を待つのは停止ではなく艦隊の周りに並走、または停止してる場合は艦隊の周りを旋回しながら待つ形に」) Round a fleet that lies still it circles; beside one under way it keeps pace abeam of it, and between the two (slow, fast: shares of its pace) it goes over from one to the other.
-const WING_ROUND = Object.freeze({thrust: .1/* ★ */, turn: .8/* ★ of its turn rate */, wide: 2/* ★: those that turn too slowly for the circle at the pace their engines hold fly one up to this much wider */, ahead: 3/* ★ s: how far ahead of it the point lies that it makes for */, still: .15, along: .6/* ★ */, cap: .6/* ★ of the patrol's radius */, clear: 1500/* ★ m round the fleet's outermost ship */, reach: 9000/* ★ m: ships of its carrier's task group further off are not flown round */, height: 500, layer: 300/* ★ m above the highest of them (below, where its mouths open upward), each wing at its own height */, gather: 3000/* m */, refuel: .6/* ★ of its tank: a squadron that has burned more than the rest of it waiting for the others goes back for fuel */});
+const WING_ROUND = Object.freeze({thrust: .1/* ★ */, turn: .8/* ★ of its turn rate */, wide: 2/* ★: those that turn too slowly for the circle at the pace their engines hold fly one up to this much wider */, ahead: 3/* ★ s: how far ahead of it the point lies that it makes for */, still: .15, along: .6/* ★ */, cap: .6/* ★ of the patrol's radius */, clear: 1500/* ★ m round the fleet's outermost ship */, reach: 9000/* ★ m: ships of its carrier's task group further off are not flown round */, height: 500, layer: 300/* ★ m above the highest of them (under the lowest, where its mouths open downward), each wing at its own height */, gather: 3000/* m */, refuel: .6/* ★ of its tank: a squadron that has burned more than the rest of it waiting for the others goes back for fuel */});
 const smooth01 = x => { const k = clamp(x, 0, 1);return k * k * (3 - 2 * k); };
 // The circle that craft whose engines give a and which turn at up to w fly at about r, and their pace on it.
 function roundPace(list, r0) {
@@ -31209,13 +31209,13 @@ function roundAim(st, list, c, r0, V = [0, 0, 0]) {
  let U = add(V, scale(g, gl > 1 ? Math.min(cap, near) / gl : 0));U[1] = 0;const ul = len(U), pace = Math.min(top, Math.max(ul, v * .5/* it does not hang while it goes over from the circle to the way of the fleet */, C.CRAFT_PASS.fightMin)), hd = ul > 1 ? scale(U, 1 / ul) : norm([lead.h[0], 0, lead.h[2]]), goal = add(lead.pos, hd, Math.max(pace * T, 600));goal[1] = c[1] + (V[1] || 0) * T;
  return {goal, pace, hd};
 }
-// The circle round the ships a carrier is with: {c, r, V}. It lies clear of them, over them, so that their mouths, the ways between them and their fields of fire stay free.
+// The circle round the ships a carrier is with: {c, r, V}. It lies clear of them, over or under them, so that the ways out of their mouths, the ways between them and their fields of fire stay free.
 function fleetRound(w, u, layer = 0) {
  const L = (HULLS?.list || []).filter(x => x.u === u || x.u.side === u.side && x.u.group === u.group && len(sub(x.u.pos, u.pos)) < WING_ROUND.reach), own = L.length ? L : [{u, sh: C.hullShape(u.p)}];let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
  for (const {u: x} of own) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], x.pos[i]);hi[i] = Math.max(hi[i], x.pos[i]); }
  const c = scale(add(lo, hi), .5);let r = 0, y0 = Infinity, y1 = -Infinity;for (const {u: x, sh} of own) { r = Math.max(r, hyp(x.pos[0] - c[0], x.pos[2] - c[2]) + sh.R);y0 = Math.min(y0, x.pos[1] - sh.hy);y1 = Math.max(y1, x.pos[1] + sh.hy); }
  let n = 0;for (const m of builtMouths(u)) n += m.n[1] * (m.r || 1);const e = WING_ROUND.height + WING_ROUND.layer * layer;
- return {c: [c[0], n > .01 ? y0 - e : y1 + e, c[2]], r: r + WING_ROUND.clear, V: u.velocity || [0, 0, 0]};
+ return {c: [c[0], n < -.01 ? y0 - e : y1 + e, c[2]], r: r + WING_ROUND.clear, V: u.velocity || [0, 0, 0]};
 }
 const wingLayer = (w, wing) => { let i = 0;for (const x of w.wings.values()) { if (x === wing) return i % 6;if (x.home === wing.home) i++; }return 0; };
 function steerWing(out, goal, hd, dt, tight = 1, fast = false, slow = .08, pace = null) {
@@ -31632,7 +31632,7 @@ function squadRecover(w, s, u, gate, dt) {
 }
 // 2026-12-28 (user「発艦を待つのは停止ではなく艦隊の周りに並走、または停止してる場合は艦隊の周りを旋回しながら待つ形に」) While others go in ahead of it (or vehicles stand in every hatch, or its places on the deck are being cleared) a squadron coming home
 // waits on the circle round its fleet (fleetRound), and leaves it as long before its turn as the way in takes. It stood in line before its gate. Those nearly out of fuel go in first, and straight in. True: it waits there.
-const HOME_ROUND = Object.freeze({low: .08/* ★ of its tank */, near: 2.5/* × the circle's radius: from here on it is one of those in line */, lead: 2/* ★ s it is at its gate before its turn */});
+const HOME_ROUND = Object.freeze({low: .18/* ★ of its tank */, near: 2.5/* × the circle's radius: from here on it is one of those in line */, lead: 2/* ★ s it is at its gate before its turn */});
 function homeRound(w, s, u, i, m, k, shut, gate, dt) {
  const H = s.landHold?.u === u.id && s.landHold.m === i ? s.landHold : (s.landHold = {u: u.id, m: i, at: null, go: false}), dist = len(sub(gate, s.pos)), low = x => !!x.drive && !(C.shipFuelGauge(x.drive)?.share >= HOME_ROUND.low);
  if (H.go && !shut) return false;const f = fleetRound(w, u, 6 + (u.squads.indexOf(s.id) % 4));if (dist > f.r * HOME_ROUND.near || low(s)) { if (low(s)) H.go = true;return false; }H.at ??= w.time;
@@ -31660,6 +31660,7 @@ function squadHome(w, s, u, dt, k = 1) {
  if (s.landM == null || !ms[s.landM]) { let bt = Infinity;const behind = ms.some(m => mouthWay(u, m))/* 2026-12-27 its gates lie above and below it: one that its own hull hides from the squadron only where there is no other */;ms.forEach((m, i) => { if (fit && !fitsMouth(c, m) || !shut && !hatchTakes(u, s.craft, i)) return; const t = (behind && hullBetween(u, m, s.pos, gateOf(m)) ? 1e6 : 0) + Math.max(len(sub(gateOf(m), s.pos)) / Math.max(100, c.speed), (q[i] || 0) - w.time) + s.n * c.size / Math.max(.02, m.r * k); if (t < bt) { bt = t; s.landM = i; } }); }
  const i = s.landM ?? 0, m = ms[i];
  if (!s.ops && homeRound(w, s, u, i, m, k, shut, gateOf(m), dt)) return;
+ if (!s.ops && s.landHold?.at != null && hullBetween(u, m, s.pos, gateOf(m))) { const uv = u.velocity || [0, 0, 0], out = add(gateOf(m), shipToWorld(u, m.n), C.hullShape(u.p).R * 1.5);if (!hullBetween(u, m, out, gateOf(m))) { steer(s, add(out, uv, WING_ROUND.ahead), Math.min(sqCruise(s), len(uv) + roundPace([s], C.hullShape(u.p).R + WING_ROUND.clear).v), dt, true, .3);return; } }/* from the circle round to the side its gate is on, clear of the hull: it cut the corner of a carrier in a turn */
  if (!s.ops && len(sub(gateOf(m), add(s.pos, u.velocity || [0, 0, 0], dt))) > 300/* (physics review) the gate has the carrier's step already: judged where the carrier carries the squad */) { squadRecover(w, s, u, gateOf(m), dt)/* 2026-12-16 J12-c-0 第4弾: brake by thrust against the carrier, the tractor beam's capture (squadRecover); stowed, the deployed top speed (c.speed) is no limit */; return; }
  s.recoverTow = null;s.recoverNear = null;
  requestHatch(w,u,m,i);
