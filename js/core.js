@@ -27581,8 +27581,11 @@ function skyShieldInit(w) {
   skyShieldUp(w, sys, side, us, [], low);
  }
 }
+// 2026-12-28 (user「シールドステーションの位置が惑星シールドの輪=入り口からズレてる」) A station that keeps the shield up stands where its own mouth is in the shield, before anything moves too; whoever puts it elsewhere calls this.
+const skyShieldAt = (s, u) => { const g = gateRole(u)?.gate;return g ? skyShieldY(s) - (g.at?.[1] || 0) : s.y ?? -C.GATE.below; };
+function skyShieldStand(s, u) { const y = skyShieldAt(s, u);if (u.manual || !Array.isArray(u.pos) || u.pos[1] === y) return;u.pos = [u.pos[0], y, u.pos[2]];if (u.velocity) u.velocity = [u.velocity[0], 0, u.velocity[2]]; }
 function skyShieldUp(w, sys, side, us, ground = [], y = -C.GATE.below) {
- (w.skyShields ||= {})[sys] = C.planetShieldNew({side, sources: [...ground, ...us.map(u => ({id: u.id, kind: 'station', name: u.name}))], gates: us.filter(u => gateRole(u).gate).map(u => { const g = gateRole(u).gate;return {unit: u.id, d: g.d, rim: [...g.rim], at: g.dish == null ? [g.at[0], g.at[2]] : [0, 0]/* m from the station's middle, along it and across */, ...(g.edges ? {edges: g.edges.map(e => [...e])} : {}), open: 0}; })});w.skyShields[sys].y = y;{ const g = us.map(u => gateRole(u).gate).find(g => g && g.dish == null);if (g?.at?.[1]) w.skyShields[sys].lift = g.at[1]; }/* m from the stations' height to the shield, at the projectors of the first */for (const q of ground) groundGate(w.skyShields[sys], q);skyShieldRocks(w, sys);
+ (w.skyShields ||= {})[sys] = C.planetShieldNew({side, sources: [...ground, ...us.map(u => ({id: u.id, kind: 'station', name: u.name}))], gates: us.filter(u => gateRole(u).gate).map(u => { const g = gateRole(u).gate;return {unit: u.id, d: g.d, rim: [...g.rim], at: [g.at[0], g.at[2]]/* m from the station's middle, along it and across: where the design has its mouth, an opening's or a dish's */, ...(g.edges ? {edges: g.edges.map(e => [...e])} : {}), open: 0}; })});w.skyShields[sys].y = y;{ const g = us.map(u => gateRole(u).gate).find(g => g);if (g?.at?.[1]) w.skyShields[sys].lift = g.at[1]; }/* m from the first station's height to the shield, at its mouth */for (const u of us) skyShieldStand(w.skyShields[sys], u);for (const q of ground) groundGate(w.skyShields[sys], q);skyShieldRocks(w, sys);
  event(w, `${w.sector.systems[sys].name}：惑星シールドを展開（${us.length ? us.map(u => u.name).join('・') : ground.map(g => g.name).join('・')}）`, {side, sys});
 }
 // A gate thrown up from the ground (a dish: C.gateFigures' gate), under the name of its source; over the middle of the battle unless it says where (x, z).
@@ -27610,7 +27613,7 @@ function gateThreat(w, sys, side) {
 function skyShieldTick(w, dt) {
  for (const key of Object.keys(w.skyShields || {})) {
   const sys = +key, s = w.skyShields[key];if (s.down) continue;
-  for (const q of s.sources) if (q.kind === 'station' && q.alive) { const u = w.units.get(q.id), r = gateRole(u) || {shield: true};if (!u || u.sys !== sys || u.side !== s.side || !gateHolds(u, r) || (q.dry = Number(u.pw?.fixedFed) < C.GATE.need ? (q.dry || 0) + dt : 0) > C.GATE.dryS) { if (skyShieldLose(w, sys, q.id)) break; } }
+  for (const q of s.sources) if (q.kind === 'station' && q.alive) { const u = w.units.get(q.id), r = gateRole(u) || {shield: true};if (!u || u.sys !== sys || u.side !== s.side || !gateHolds(u, r) || (q.dry = Number(u.pw?.fixedFed) < C.GATE.need ? (q.dry || 0) + dt : 0) > C.GATE.dryS) { if (skyShieldLose(w, sys, q.id)) break; } else skyShieldStand(s, u); }
   if (s.down) continue;
   for (const g of s.gates) { if (g.ground) continue;/* (set by those who fight over it: skyShieldGate) */const u = w.units.get(g.unit);g.ok = !!u && alive(u) && shareOf(u, 'gatepost') >= C.GATE.need; }
   const calm = s.gates.length > 0 && !gateThreat(w, sys, s.side);
@@ -27621,7 +27624,7 @@ function skyShieldTick(w, dt) {
 const skyShieldY = s => (s.y ?? -C.GATE.below) + (s.lift || 0);
 function skyShieldWall(w, sys) {
  const s = w.skyShields?.[sys];if (!s || s.down) return null;
- return {y: skyShieldY(s), base: s.y ?? -C.GATE.below, own: new Set(s.sources.map(q => q.id)), gates: s.gates.map(g => { const u = w.units.get(g.unit), c = Math.cos(u?.yaw || 0), z = Math.sin(u?.yaw || 0), [a, b] = g.at || [0, 0];return {x: (u?.pos[0] ?? g.x ?? 0) + a * c - b * z, z: (u?.pos[2] ?? g.z ?? 0) + a * z + b * c, yaw: u?.yaw || 0, rim: g.rim, edges: g.edges, open: g.ok ? g.open : 0}; })};
+ return {y: skyShieldY(s), own: new Set(s.sources.map(q => q.id)), gates: s.gates.map(g => { const u = w.units.get(g.unit), c = Math.cos(u?.yaw || 0), z = Math.sin(u?.yaw || 0), [a, b] = g.at || [0, 0];return {x: (u?.pos[0] ?? g.x ?? 0) + a * c - b * z, z: (u?.pos[2] ?? g.z ?? 0) + a * z + b * c, yaw: u?.yaw || 0, rim: g.rim, edges: g.edges, open: g.ok ? g.open : 0}; })};
 }
 // Whether p is beside a station that keeps the shield up: what it sends out starts on both sides of the shield.
 const skyShieldBeside = (w, wall, p) => { for (const id of wall.own) { const u = w.units.get(id);if (u && Math.abs(p[1] - u.pos[1]) <= (u.p.height || u.p.len * .2) * .6 + 50 && Math.hypot(p[0] - u.pos[0], p[2] - u.pos[2]) <= u.p.len * .6 + 50) return true; }return false; };
@@ -27634,7 +27637,7 @@ function skyShieldHold(w, sys, wall, us) {
  for (const u of us) {
   if (u.warp || u.docked || !alive(u) || !Array.isArray(u.pos)) { delete u.skyIn;continue; }
   if (u.moored && wall.own.has(u.moored.host)) continue;/* at the station's side it stands in the shield as the station does */
-  if (wall.own.has(u.id)) { if (!u.manual && u.pos[1] !== wall.base) { u.pos = [u.pos[0], wall.base, u.pos[2]];if (u.velocity) u.velocity[1] = 0; }continue; }
+  if (wall.own.has(u.id)) { skyShieldStand(w.skyShields[sys], u);continue; }
   const down = Math.abs(u.velocity?.[1] || 0);if (C.planetShieldHold(wall, u, (u.p.height || u.p.len * .2) / 2, Math.hypot(u.p.width || u.p.len * .4, u.p.height || u.p.len * .2) / 2 * (1 + C.GATE.margin) + C.GATE.marginM) && (down > 25 || u.skyIn)) skyShieldMark(w, sys, u.pos);
  }
  for (const s of w.squads.values()) {
@@ -33279,12 +33282,14 @@ function campaignBegin(w) {
 }
 // ---------- the return to the base (PLAN-021) ----------
 // ★ ours: the base (the station a great ship can lie at: docs/golan-gate-2026-12-27.md), how far before it the group comes to a stop (stand, m) and what the exercise has used up (rounds: the share of the missiles left).
-const CAMPAIGN_DOCK = Object.freeze({design: 'golan_m3185', name: 'クワット軌道基地', stand: 7000, rounds: .4});
+const CAMPAIGN_DOCK = Object.freeze({design: 'golan_m3185', name: 'クワット軌道基地', stand: 7000, clear: 150/* m from the lowest of the ships to the shield */, rounds: .4});
 const campaignBase = w => w.campaign?.base ? w.units.get(w.campaign.base) : null;
-// The base before the group's bows, one of its berths toward them; the ships' tubes part empty.
+// The base before the group's bows, one of its berths toward them, in the planet's shield that it keeps up (its gate is in its own opening: skyShieldStand); the ships' tubes part empty.
 function campaignBerth(w) {
  const b = campaignBase(w), g = campaignOwn(w)[0], a = g && w.units.get(g.flag);if (!b || !a) return;const c = Math.cos(a.yaw), s = Math.sin(a.yaw), n = b.p.berths[0].n, d = CAMPAIGN_DOCK.stand + b.p.len / 2;
  b.pos = add(a.pos, [c * d, 0, s * d]);b.yaw = angle(a.yaw + Math.PI - Math.atan2(n[2], n[0]));b.velocity = [0, 0, 0];
+ // It stands in the planet's shield, and here the shield is close under the group: so the base lies before the bows, not 6 km below (C.GATE.below) and out of sight behind the ships.
+ const sky = w.skyShields?.[b.sys];if (sky && sky.sources.some(q => q.id === b.id)) { sky.y = Math.min(...g.units.map(id => { const u = w.units.get(id);return u.pos[1] - (u.p.height || u.p.len * .2) / 2; })) - CAMPAIGN_DOCK.clear - (sky.lift || 0);skyShieldStand(sky, b); }
  for (const id of g.units) { const u = w.units.get(id);u.spare = 0/* the spare rounds went first */;(u.p.modules || []).forEach((m, i) => { if (m.k === 'launcher' && u.ammo?.[i] > 0) u.ammo[i] = Math.floor((m.stock || 0) * CAMPAIGN_DOCK.rounds); }); }
 }
 const campaignSupplied = (w, u) => u?.moored?.phase === 'held' && C.dockNeed(u) <= C.DOCK.full;
