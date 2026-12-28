@@ -106,3 +106,9 @@ test('the computer attacks: it shoots the shield through when it can land, and g
 test('all of it is said in English too', () => {
  const w = world(), t = I?.t || (x => x);breakIt(w);G.orderLanding(w, unit(w, 'P').group, {goal: 'shield'});run(w, 600);for (const e of w.events) { const s = t(e.text);assert.ok(!jp.test(s.replace(/甲群|乙群|第1連隊/g, '')), s); }for (const k of ['gen', 'shield']) assert.ok(!jp.test(t(G.LANDING_WHY[k])), k);
 });
+
+// 2026-12-28 (docs/planet-biomes-2026-12-28.md) The battle for the generator is fought on the planet's own land, by chance or at the place that was chosen, as the landing is.
+test('the generator stands on the planet\'s own land', () => {
+ const w = world(), sys = w.siege.sys;breakIt(w);const L = G.orderLanding(w, unit(w, 'P').group, {goal: 'shield'}).landing, seed = ((w.seed || 1) * 131 + sys * 17 + 7) >>> 0, at = G.groundOf(w, sys, seed).where;assert.ok(at.biome);assert.deepEqual([L.b.planet.biome, L.b.planet.lie], [at.biome, at.lie]);
+ const v = world(), n = [0, .2, 1];breakIt(v);const M = G.orderLanding(v, unit(v, 'P').group, {goal: 'shield', place: n}).landing, to = G.groundOf(v, sys, seed, n).where;assert.deepEqual([M.b.planet.biome, M.b.planet.place], [to.biome, to.place]);assert.ok(M.b.ward);
+});
