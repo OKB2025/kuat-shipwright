@@ -18,7 +18,7 @@ test('a beam pours out what the tube saves up, in packets of a shot each',()=>{
 test('a railcannon: speed and energy by bore, barrel and slug, more of it lost the faster it is',()=>{
  const ref=C.railFigures(.3,8),r=gun(.3,8,{mode:'rail'}),q=r.gunRule;assert.equal(r.name,'レールキャノン');rel(q.rail.moveKt,8000,1e-9);rel(q.shotKt,8000+q.rail.shell.warKt,1e-9);/* 2026-12-27 docs/railcannon-shells-2026-12-27.md: its motion is what it was, the proton warhead comes on top */near([ref.mps/1000],[6],.05);rel(ref.joules,ref.slugKg*ref.mps**2/2);
  // The work of the magnetic pressure along the barrel is the energy of motion and what is lost.
- rel(ref.joules/ref.eff,4.94e9*Math.PI/4*.09*8,1e-9);
+ rel(ref.joules*(1+(1/ref.eff-1)/C.CRAFT_RAIL.lossK),4.94e9*Math.PI/4*.09*8,1e-9);/* 2026-12-28 what the push over the barrel gives, its own loss with it; lossK times that loss is heat (docs/railgun-heat-recoil-2026-12-28.md), the speeds stay */
  const light=gun(.3,8,{mode:'rail',slugK:.4}).gunRule,heavy=gun(.3,8,{mode:'rail',slugK:3}).gunRule,long=gun(.3,16,{mode:'rail'}).gunRule;
  assert.ok(light.rail.mps>q.rail.mps&&q.rail.mps>heavy.rail.mps);assert.ok(light.rangeM>q.rangeM&&q.rangeM>heavy.rangeM);assert.ok(light.rail.moveKt<q.rail.moveKt&&q.rail.moveKt<heavy.rail.moveKt);assert.ok(light.heatFrac>q.heatFrac&&q.heatFrac>heavy.heatFrac);assert.ok(long.rail.moveKt>q.rail.moveKt&&long.rail.mps>q.rail.mps);
  rel(r.power,8000/1e9*TT/ref.eff/6);rel(q.heatFrac,1-ref.eff);near([C.gunShotShare(q,q.rangeM*.99)],[1],1e-6,'a slug keeps its energy');assert.equal(C.gunShotShare(q,q.rangeM),0);

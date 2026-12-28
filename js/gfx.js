@@ -2422,7 +2422,7 @@ class Renderer {
     for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,this.pyard,this.prock,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck,this.pskyshield])if(p?.p)gl.deleteProgram(p.p);
     for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);
     if(this.sky)for(const k of ['dir','cor','col','idx'])gl.deleteBuffer(this.sky[k]);
-    this.postDrop();for(const p of Object.values(this.ppost||{}))if(p?.p)gl.deleteProgram(p.p);this.dropWorld();for(const p of [this.pfig,this.pfigShade])if(p?.p)gl.deleteProgram(p.p);for(const p of [this.pman,this.pmanShade])if(p?.p)gl.deleteProgram(p.p);
+    this.holoDrop();for(const p of this.pholo||[])gl.deleteProgram(p.p);this.postDrop();for(const p of Object.values(this.ppost||{}))if(p?.p)gl.deleteProgram(p.p);this.dropWorld();for(const p of [this.pfig,this.pfigShade])if(p?.p)gl.deleteProgram(p.p);for(const p of [this.pman,this.pmanShade])if(p?.p)gl.deleteProgram(p.p);
     if(this.sh){gl.deleteFramebuffer(this.sh.fb);gl.deleteRenderbuffer(this.sh.rb);if(this.sh.prog?.p)gl.deleteProgram(this.sh.prog.p);}
     // 2026-11-24 The context itself is let go at once instead of when the canvas is collected: browsers keep only a few
     // (16 on desktop Chrome, fewer on phones) and lose the oldest, the 3D view's, past that.
@@ -2662,6 +2662,7 @@ class Renderer {
     const e = this.eye();
     const up = c.frame ? [c.frame[3], c.frame[4], c.frame[5]] : Math.abs(Math.sin(c.ph)) < 1e-3 ? [Math.cos(c.th + Math.PI), 0, Math.sin(c.th + Math.PI)] : [0, 1, 0];
     const P = c.ortho?M4.ortho(2*c.r*Math.tan(c.fov/2),w/h,Math.max(.5,c.r*.02),c.r*8+6000):M4.persp(c.fov, w / h, c.near || Math.max(0.5, c.r * 0.02), Math.max(c.far || c.r * 8 + 6000, this._fleetFar || 0));
+    if (c.shift && !c.ortho) { P[8] -= c.shift[0]; P[9] -= c.shift[1]; }/* the middle of the picture moved over the screen, without looking at the thing askew */
     const V = M4.lookAt(e, c.target, up);
     return {P, V, VP: M4.mul(P, V), eye: e};
   }
@@ -2727,7 +2728,9 @@ class Renderer {
     this.planetLight = !!opt.planet; if (opt.planet || opt.bodies?.length) { const eye = m.eye, far = q => Math.hypot(q.center[0] - eye[0], q.center[1] - eye[1], q.center[2] - eye[2]) - q.radius; for (const q of [...(opt.planet ? [opt.planet] : []), ...(opt.bodies || [])].sort((a, b) => far(b) - far(a))) this.drawPlanet(m, q, !!opt.skyShield && q === opt.planet); if (opt.planet?.yard) this.drawYard(m, opt.planet); }/* 2026-12-04 the scene's moons and a moon's primary drawn as the planet is, the farthest first */ if (opt.skyShield) this.drawSkyShield(m, opt.skyShield);/* 2026-12-27 */ if (opt.hyper) this.drawHyper(m, opt.hyper);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    if (!opt.holo && this.holo) this.holoDrop();
     if(opt.fleet){this.postMotion(m,opt);this.drawFleet(m,opt);this.shTile=null;this.postEnd(m,opt);if(gl.isContextLost())return false;this._lastDrawOptions=opt;return true;}
+    if (opt.holo && this.drawHolo(m, opt)) { this._lastDrawOptions = opt; return !gl.isContextLost(); }/* 2026-12-28 the title's ship */
     if (this.look.shadow && !this.noShadow && !this.linkSet) this.shTile = this.shadowDesign(opt);
     this.drawLines('grid', m, 1);
     gl.disable(gl.BLEND); gl.depthMask(true);
@@ -3244,6 +3247,81 @@ Renderer.prototype.postEnd = function (m, opt) {
   pass('last', null, u => { tex(1, a); tex(2, c); tex(0, S); gl.uniform1i(u.uA, 1); gl.uniform2f(u.uPx, 1 / S.w, 1 / S.h); gl.uniform1i(u.uB, 2); gl.uniform3f(u.uK, glow ? POST.near * day : 0, glow ? POST.wide * day : 0, X ? 1 : 0); if (X) { gl.uniformMatrix4fv(u.uBack, false, X.back); gl.uniform2fv(u.uView, X.view); gl.uniform2fv(u.uMost, X.most); } });
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
 };
+// ---------- the ship as a hologram (2026-12-28) ----------
+// The user: 「母港で、表示される艦は縁取りでスターウォーズのホログラムで下から映し出される風にできない？」. How it is made: docs/title-harbour-2026-12-28.md. The ship is drawn once, with no light, no shadow
+// and no picture on it, into a sheet beside the canvas that keeps which way each point faces and how far off it is. One pass over the canvas then finds the outline and the ridges in that sheet and lights them,
+// fills the faces thinly, and draws the projector under the ship and its light. So a ship of many parts costs one plain drawing of its hull, less than the same ship lit. opt.holo = {t: s, still: true where the device asks for less motion}.
+const HOLO_MESHES = ['hull', 'struct', 'plate', 'refHull', 'refStruct', 'refHatches', 'surfaceArmor', 'surfaceDevices', 'engine', 'refEngine', 'nozzle', 'fits', 'refFits'], HOLO_PIXELS = 5e6;
+const VS_HOLO = `attribute vec3 aPos;attribute vec3 aNor;uniform mat4 uVP;uniform mat4 uV;uniform vec3 uOff;uniform vec3 uCenter;uniform mat3 uRot;varying vec3 vN;varying float vZ;
+void main(){vec3 p=uRot*(aPos-uCenter)+uOff;vN=(uV*vec4(uRot*aNor,0.0)).xyz;vZ=-(uV*vec4(p,1.0)).z;gl_Position=uVP*vec4(p,1.0);}`;
+const FS_HOLO = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec3 vN;varying float vZ;uniform vec2 uD;
+void main(){vec3 n=normalize(vN);if(n.z<0.0)n=-n;float v=floor(clamp((vZ-uD.x)/uD.y,0.0,0.99)*65535.0),h=floor(v/256.0);gl_FragColor=vec4(n.xy*0.5+0.5,h/255.0,(v-h*256.0)/255.0);}`;
+// uF: the eye's right, up and forward, scaled so that uE + ray × depth is the point. uD: nearest, range, metres in a line's width at the ship, time. uP: the projector's middle and the height of its rim. uR: how wide the light is at the top
+// (x, z), the projector as a share of that, the lamp as a share. uH: top and bottom of the ship, brightness, the bright band's place.
+const FS_HOLOGRAM = POST_HEAD + `uniform vec3 uE;uniform vec3 uFx;uniform vec3 uFy;uniform vec3 uFz;uniform vec4 uD;uniform vec4 uP;uniform vec4 uR;uniform vec4 uH;uniform vec3 uUp;
+vec4 at(vec2 o){vec4 s=texture2D(uT,vP+o*uPx);float d=(s.b*65280.0+s.a*255.0)/65535.0;vec2 q=s.rg*2.0-1.0;return vec4(q,sqrt(max(0.0,1.0-dot(q,q))),d);}
+float cover(vec2 o){vec4 s=texture2D(uT,vP+o*uPx);return s.b>0.996?0.0:1.0;}
+void main(){vec2 p=vP*2.0-1.0;vec3 r=uFz+uFx*p.x+uFy*p.y,c=vec3(0.0);float a=0.0;vec3 blue=vec3(0.22,0.62,1.0),pale=vec3(0.72,0.93,1.0);
+ vec4 g=at(vec2(0.0));float ship=g.w>0.995?0.0:1.0;
+ /* the projector: a low oval table, its rim, the rings on it and the lamp in the middle */
+ vec2 o=(uE.xz-uP.xz)/uR.xy,d=r.xz/uR.xy,O=(uE.xz-uP.xz)/uR.x,D0=r.xz/uR.x;/* the table is round, the light as long and as wide as the ship */float tp=(uP.y-uE.y)/r.y;
+ if(tp>0.0&&r.y<0.0){vec2 q=(O+D0*tp)/uR.z;float m=length(q),w=fwid(m,tp);
+  if(m<1.0){float ring=0.0;ring+=line(m-0.96,w)+0.7*line(m-0.80,w)+0.5*line(m-0.52,w);float an=atan(q.y,q.x)*7.6394373;ring+=0.6*step(0.80,m)*step(m,0.90)*step(fract(an+0.04),0.08);
+   float lamp=exp(-m*m*26.0);c+=vec3(0.020,0.032,0.050)*(1.4-m)+blue*(0.10*exp(-m*m*3.0)+0.55*ring)*uH.z+pale*lamp*1.3*uH.z;a=0.94;}}
+ if(a==0.0){float A=dot(D0,D0),B=dot(O,D0),D=B*B-A*(dot(O,O)-uR.z*uR.z);if(D>0.0){float t=(-B-sqrt(D))/A,y=uE.y+r.y*t;if(t>0.0&&y<uP.y&&y>uP.y-uP.w){float h=(uP.y-y)/uP.w;c+=vec3(0.026,0.040,0.060)*(1.0-0.6*h)+blue*(0.75*exp(-h*22.0)+0.30*exp(-abs(h-0.62)*40.0))*uH.z;a=0.94;}}}
+ /* the light: it opens from the lamp to the ship's width and goes on up through the ship; ten looks along the ray */
+ {float A=dot(d,d),B=dot(o,d),D=B*B-A*(dot(o,o)-1.05),ry=abs(r.y)<1e-4?1e-4:r.y,ya=(uP.y-uE.y)/ry,yb=(uH.x-uE.y)/ry;if(D>0.0){float q=sqrt(D),t0=max(max((-B-q)/A,min(ya,yb)),0.0),t1=min((-B+q)/A,max(ya,yb));
+  if(t1>t0){float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))),st=(t1-t0)*0.1,sum=0.0;for(int i=0;i<10;i++){float t=t0+(float(i)+n)*st;vec2 k=o+d*t;float y=uE.y+r.y*t,h=clamp((y-uP.y)/(uH.x-uP.y),0.0,1.0),w=mix(uR.w,1.0,clamp((y-uP.y)/(uR.x*0.34),0.0,1.0)),m=length(k)/w;
+    if(m<1.0){float an=atan(k.y,k.x),ray=0.72+0.28*sin(an*19.0+uD.w*0.23)*sin(an*7.0-uD.w*0.17);sum+=(1.0-smoothstep(0.55,1.0,m))*ray*(0.10+pow(1.0-h,1.6))/(w*w+0.05);}}
+   c+=mix(blue,pale,0.25)*min(0.70,sum*st*sqrt(A)*0.30)*uH.z;}}}
+ if(ship>0.5){float z=uD.x+g.w*uD.y;vec3 P=uE+r*z;vec4 l=at(vec2(-1.0,0.0)),R=at(vec2(1.0,0.0)),u=at(vec2(0.0,1.0)),v=at(vec2(0.0,-1.0));
+  float rim=step(0.995,max(max(l.w,R.w),max(u.w,v.w))),bend=max(1.0-dot(l.xyz,R.xyz),1.0-dot(u.xyz,v.xyz)),fold=max(abs(l.w+R.w-2.0*g.w),abs(u.w+v.w-2.0*g.w))*uD.y/uD.z;
+  float edge=max(rim,max(0.62*smoothstep(0.05,0.42,bend),0.80*smoothstep(7.0,26.0,fold))),up=dot(g.xyz,uUp),glance=pow(1.0-g.z,2.0),low=1.0-clamp((P.y-uH.y)/(uH.x-uH.y),0.0,1.0);
+  float scan=0.80+0.20*sin(P.y/uD.z*1.35-uD.w*2.2),band=exp(-pow((P.y-uH.w)/((uH.x-uH.y)*0.05),2.0));
+  float face=0.10+0.14*glance+0.16*max(0.0,-up)+0.06*max(0.0,up)+0.09*low;
+  c=c*0.72+(blue*face*(0.55+0.45*scan)*1.5+mix(blue,pale,0.35+0.65*edge)*edge*0.92*(0.84+0.16*scan)+blue*band*(0.10+0.35*edge))*uH.z;a=max(a,0.42);}
+ else{float k=0.0;for(int i=0;i<8;i++){float q=float(i)*0.7853982;vec2 e=vec2(cos(q),sin(q));k+=cover(e*2.4)*0.6+cover(e*6.0)*0.4;}c+=mix(blue,pale,0.2)*k*0.075*uH.z;}
+ gl_FragColor=vec4(min(c,vec3(1.0)),a);}`.replace('void main(){vec2 p', `float line(float x,float w){return 1.0-smoothstep(0.0,1.0,abs(x)/w);}
+float fwid(float m,float t){return max(0.007,uD.z*1.6*t/max(uD.x+uD.y*0.5,1.0)/(uR.x*uR.z)*(1.0+m));}
+void main(){vec2 p`);
+Renderer.prototype.holoTargets = function () {
+  const gl = this.gl, k = Math.min(1, Math.sqrt(HOLO_PIXELS / Math.max(1, this.canvas.width * this.canvas.height))), w = Math.max(1, Math.round(this.canvas.width * k)), h = Math.max(1, Math.round(this.canvas.height * k)), S = this.holo;
+  if (S?.w === w && S.h === h) return S.ok ? S : null; this.holoDrop(); const t = gl.createTexture(); this.ownedTextures.add(t); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  for (const [q, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, q, v);
+  const rb = gl.createRenderbuffer(), fb = gl.createFramebuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null); this.holo = {t, rb, fb, w, h, ok}; return ok ? this.holo : null;
+};
+Renderer.prototype.holoDrop = function () { const S = this.holo, gl = this.gl; if (!S) return; gl.deleteFramebuffer(S.fb); gl.deleteRenderbuffer(S.rb); gl.deleteTexture(S.t); this.ownedTextures.delete(S.t); this.holo = null; };
+// The box of the ship as drawn, and the projector under it: the camera is set by these too.
+Renderer.prototype.holoBox = function () {
+  const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], off = this.off || [0, 0, 0]; for (const n of HOLO_MESHES) { const mm = this.meshes[n]; if (mm?.count && mm.bb) for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], mm.bb[k] + off[k]); b[k + 3] = Math.max(b[k + 3], mm.bb[k + 3] + off[k]); } }
+  if (!b.every(Number.isFinite)) return null; const L = b[3] - b[0], H = b[4] - b[1], W = b[5] - b[2], big = Math.max(L, W, H), A = Math.max(L * .54, big * .2), B = Math.max(W * .6, A * .34);
+  return {b, big, x: (b[0] + b[3]) / 2, z: (b[2] + b[5]) / 2, y: b[1] - big * .17, A, B, table: .66, lamp: .09, rim: big * .03};
+};
+// Whether the ship stands on the canvas as a hologram; false: this device has no room or no program for it, and the ship is drawn as always.
+Renderer.prototype.drawHolo = function (m, opt) {
+  const gl = this.gl; if (this.pholo === undefined) { try { this.pholo = [compile(gl, VS_HOLO, FS_HOLO), compile(gl, VS_POST, FS_HOLOGRAM)]; } catch (e) { console.warn('hologram off', e); this.pholo = null; } }
+  const X = this.holoBox(), S = this.pholo && X && !this.cam.ortho ? this.holoTargets() : null; if (!S) return false; const [p, q] = this.pholo, b = X.b, V = m.V, e = m.eye;
+  let lo = Infinity, hi = -Infinity; for (let k = 0; k < 8; k++) { const z = -(V[2] * b[k & 1 ? 3 : 0] + V[6] * b[k & 2 ? 4 : 1] + V[10] * b[k & 4 ? 5 : 2] + V[14]); lo = Math.min(lo, z); hi = Math.max(hi, z); } const pad = (hi - lo) * .02 + 1; hi += pad; lo = Math.max(hi * .002, lo - pad); if (!(hi > lo)) return false;
+  const P = Float32Array.from(m.P); P[10] = (hi + lo) / (lo - hi); P[14] = 2 * hi * lo / (lo - hi); const VP = M4.mul(P, V);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, S.fb); gl.viewport(0, 0, S.w, S.h); gl.colorMask(true, true, true, true); gl.depthMask(true); gl.clearColor(1, 1, 1, 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+  gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniformMatrix4fv(p.u.uV, false, V); gl.uniform3fv(p.u.uOff, this.off); gl.uniform3fv(p.u.uCenter, this.modelCenter || [0, 0, 0]); gl.uniformMatrix3fv(p.u.uRot, false, this.modelRot || yawMatrix(this.modelYaw || 0)); gl.uniform2f(p.u.uD, lo, hi - lo);
+  gl.enableVertexAttribArray(p.a.aPos); gl.enableVertexAttribArray(p.a.aNor);
+  for (const n of HOLO_MESHES) { const mm = this.meshes[n]; if (!mm?.count) continue; gl.bindBuffer(gl.ARRAY_BUFFER, mm.pos); gl.vertexAttribPointer(p.a.aPos, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, mm.nor); gl.vertexAttribPointer(p.a.aNor, 3, gl.BYTE, true, 0, 0); if (mm.flat) gl.drawArrays(gl.TRIANGLES, 0, mm.count); else { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mm.idx); gl.drawElements(gl.TRIANGLES, mm.count, mm.type, 0); } }
+  gl.disableVertexAttribArray(p.a.aPos); gl.disableVertexAttribArray(p.a.aNor); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(.02, .03, .045, 1);
+  const t = opt.holo.still ? 0 : (opt.holo.t || 0) % 600, tan = Math.tan(this.cam.fov / 2), asp = this.canvas.width / this.canvas.height, ax = (i, k) => [V[i] * k, V[i + 4] * k, V[i + 8] * k], mid = (lo + hi) / 2, line = Math.max(1, this.canvas.height / Math.max(1, this.canvas.clientHeight || this.canvas.height)) * .75;
+  const k = opt.holo.still ? 1 : 1 - .025 * (1 + Math.sin(t * 11.3) * Math.sin(t * 7.1)) - (Math.sin(t * .83) * Math.sin(t * 1.37) > .93 ? .10 * Math.abs(Math.sin(t * 47)) : 0);
+  gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(q.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, S.t); gl.uniform1i(q.u.uT, 0); gl.uniform2f(q.u.uPx, line / this.canvas.width, line / this.canvas.height);
+  gl.uniform3fv(q.u.uE, e); gl.uniform3fv(q.u.uFx, ax(0, tan * asp)); gl.uniform3fv(q.u.uFy, ax(1, tan)); { const s = this.cam.shift || [0, 0], X0 = ax(0, tan * asp), Y0 = ax(1, tan); gl.uniform3fv(q.u.uFz, ax(2, -1).map((v, i) => v - X0[i] * s[0] - Y0[i] * s[1])); } gl.uniform4f(q.u.uD, lo, hi - lo, 2 * tan * mid / this.canvas.height * line, t); gl.uniform3f(q.u.uUp, V[4], V[5], V[6]);
+  gl.uniform4f(q.u.uP, X.x, X.y, X.z, X.rim); gl.uniform4f(q.u.uR, X.A, X.B, X.table, X.lamp); const H = b[4] - b[1]; gl.uniform4f(q.u.uH, b[4], b[1], k, opt.holo.still ? -1e9 : b[1] - H * .3 + H * 1.8 * (t / 5.5 % 1));
+  gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(q.a.aP); gl.vertexAttribPointer(q.a.aP, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(q.a.aP); gl.bindTexture(gl.TEXTURE_2D, null); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); return true;
+};
 // The shadow map: one RGBA texture (depth packed into its bytes) with a depth buffer, laid out as one
 // map for the design screen or four tiles for the fleet views. Off where the GPU lacks high precision.
 Renderer.prototype.shadowInit = function () {
@@ -3271,8 +3349,8 @@ Renderer.prototype.shadowLayout = function (kind) {
 };
 // Draws one tile: the casters' depth from the light L (in the ship's frame, toward the light), fitted
 // to the box b. The map's long side follows the ship's length (x) where the light allows.
-// links (linkSet): what a joint moves is cast where it stands; tile.linkM keeps the matrices of this moment, so a map one frame old lays no stripes on the limb itself.
-Renderer.prototype.shadowRender = function (tile, meshes, names, L, b, hidden, links) {
+// links (linkSet): what a joint moves is cast where it stands; tile.linkM keeps the matrices of this moment, so a map one frame old lays no stripes on the limb itself. foils (foilShade): the same for wings on their hinges, and tile.foilM.
+Renderer.prototype.shadowRender = function (tile, meshes, names, L, b, hidden, links, foils) {
  const gl = this.gl, S = this.sh, p = S.prog, w = C.norm(L), X = Math.abs(w[0]) < .97 ? [1, 0, 0] : [0, 0, 1], u = C.norm(C.sub(X, C.mul(w, C.dot(X, w)))), v = C.cross(w, u);
  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
  for (let k = 0; k < 8; k++) { const q = [k & 1 ? b[3] : b[0], k & 2 ? b[4] : b[1], k & 4 ? b[5] : b[2]], r = [C.dot(q, u), C.dot(q, v), C.dot(q, w)]; for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], r[i]); hi[i] = Math.max(hi[i], r[i]); } }
@@ -3285,9 +3363,9 @@ Renderer.prototype.shadowRender = function (tile, meshes, names, L, b, hidden, l
  gl.bindFramebuffer(gl.FRAMEBUFFER, S.fb); gl.viewport(tile.x, tile.y, tile.s, tile.s); gl.enable(gl.SCISSOR_TEST); gl.scissor(tile.x, tile.y, tile.s, tile.s);
  gl.colorMask(true, true, true, true); gl.depthMask(true); gl.clearColor(1, 1, 1, 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
  gl.viewport(tile.x + g, tile.y + g, vs, vs); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.CULL_FACE); gl.disable(gl.POLYGON_OFFSET_FILL);
- gl.useProgram(p.p); const loc = p.a.aPos; gl.enableVertexAttribArray(loc); tile.linkM = links ? [] : null;
- for (const l of [null, ...(links?.list || [])]) { const skip = l ? l.rest : links?.moving, LM = l ? tile.linkM[l.i] = M4.mul(M, l.model) : M; gl.uniformMatrix4fv(p.u.uSM, false, LM);
- for (const n of names) { const mm = meshes[n]; if (!mm || !mm.count || l && !l.rest[n]) continue;
+ gl.useProgram(p.p); const loc = p.a.aPos; gl.enableVertexAttribArray(loc); tile.linkM = links ? [] : null; tile.foilM = foils ? {} : null;
+ for (const l of [null, ...(links?.list || []), ...(foils?.list || [])]) { const skip = l ? l.rest : links?.moving, LM = l ? M4.mul(M, l.model) : M; if (l) { if (l.own) tile.foilM[l.id] = LM; else tile.linkM[l.i] = LM; } gl.uniformMatrix4fv(p.u.uSM, false, LM);
+ for (const n of names) { const mm = meshes[n]; if (!mm || !mm.count || (l ? !(l.own ? l.own.has(n) : l.rest[n]) : foils?.own.has(n))) continue;
   gl.bindBuffer(gl.ARRAY_BUFFER, mm.pos); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mm.idx);
   const span = (st0, c) => { if (c <= 0) return; if (mm.flat) gl.drawArrays(gl.TRIANGLES, st0, c); else gl.drawElements(gl.TRIANGLES, c, mm.type, st0 * (mm.type === gl.UNSIGNED_INT ? 4 : 2)); };
   const hid = spanJoin(hidden?.[n], skip?.[n]); if (hid && hid.length) { let cur = 0; for (const [s0, k] of hid) { span(cur, s0 - cur); cur = Math.max(cur, s0 + k); } span(cur, mm.count - cur); } else span(0, mm.count); } }
@@ -3314,18 +3392,18 @@ Renderer.prototype.shadowDesign = function (opt) {
 // A unit with joints or mounts turned (c.K) has a map of its own, redrawn when its placements are another object: while it stands it passes the same one.
 Renderer.prototype.shadowFleet = function (list) {
  const S = this.shadowInit(); if (!S) return null; this.shadowLayout('fleet'); S.frame++; const out = new Map(), W = this.look.L1, late = []; let budget = 2;
- const cast = (t, c, L, pose) => { const a = c.a; if (!a._casters) a._casters = Object.keys(a.meshes).filter(n => !SHADOW_SKIP.test(n)); this.shadowRender(t, a.meshes, a._casters, L, c.K ? linkBounds(a, c.K) : a.bounds, null, c.K); t.pose = pose; t.drawn = S.frame; };
+ const cast = (t, c, L, pose) => { const a = c.a; if (!a._casters) a._casters = Object.keys(a.meshes).filter(n => !SHADOW_SKIP.test(n)); this.shadowRender(t, a.meshes, a._casters, L, c.K ? linkBounds(a, c.K) : c.F ? c.F.box : a.bounds, null, c.K, c.F); t.pose = pose; t.drawn = S.frame; };
  // A battle already drawn at the lowest resolution keeps a map for the largest ship only.
  // Ships of one design on one heading share a map, so the list is not cut short: a ship goes without only when no tile is left.
  // The count no longer drops with the drawing resolution: maps are redrawn two a frame at most whatever their number, and a
  // limit tied to the resolution made shadows come and go as the resolution moved (browser check 2026-11-18).
  for (const c of list.sort((a, b) => b.px - a.px).slice(0, 64)) {
   const R = c.u.rot || yawMatrix(c.u.yaw || 0), L = [R[0] * W[0] + R[1] * W[1] + R[2] * W[2], R[3] * W[0] + R[4] * W[1] + R[5] * W[2], R[6] * W[0] + R[7] * W[1] + R[8] * W[2]];
-  const key = c.K ? c.u.key + '|' + (c.u.id ?? 'links') : c.u.key, pose = c.K?.at || null;
+  const key = c.K ? c.u.key + '|' + (c.u.id ?? 'links') : c.F ? c.u.key + '|wings' + (c.F.folded ? '' : c.u.id)/* all that stand folded share one */ : c.u.key, pose = c.K?.at || c.F?.at || null;
   let best = null, bd = -2; for (const t of S.tiles) if (t.key === key && t.M) { const d = C.dot(t.L, L); if (d > bd) { bd = d; best = t; } }
   // A ship grown large on screen moves from a quarter-size tile to a half-size one when one is free.
   const grow = best && !best.big && c.px >= 140 && budget > 0 && S.tiles.some(x => x.big && x.used !== S.frame && x.key !== key);
-  if (best && bd > .99996 && !grow) { best.used = S.frame; out.set(c.u, best); if ((best.pose || null) !== pose && !linksStill(c.K, best)) late.push([best, c, L, pose]); continue; }
+  if (best && bd > .99996 && !grow) { best.used = S.frame; out.set(c.u, best); if ((best.pose || null) !== pose && !(c.K && linksStill(c.K, best))) late.push([best, c, L, pose]); continue; }
   // The half-size tiles go to ships large on screen; a small ship takes a quarter-size tile, or a half-size one left free.
   if (budget > 0) { const free = S.tiles.filter(x => x.used !== S.frame).sort((a, b) => a.used - b.used), t = best && best.used !== S.frame && !grow ? best : c.px >= 140 ? free.find(x => x.big) || free[0] : free.find(x => !x.big) || free[0];
    if (t) { cast(t, c, L, pose); t.key = key; t.used = S.frame; budget--; out.set(c.u, t); continue; } }
@@ -5161,6 +5239,12 @@ function fleetFoilPose(asset,unit,foil,center=asset.center){
  const offset=mat3Point(R,[p[0]*sx-center[0],p[1]-center[1],p[2]-center[2]]);
  return {off:C.add(unit.pos,offset),center:p,rot:mat3Mul(R,mat3Mul(S,T.rot))};
 }
+// 2026-12-28 The wings of a unit as they stand on their hinges, for the light's map (a unit asks for it: foilShade): {own: every mesh that moves, list: [{id, own, model}], box: the design's own with them in it, at: the pose, folded}.
+function foilShade(asset,unit){
+ const own=new Set(),box=asset.bounds.slice(),list=asset.foils.map(f=>{const T=foilTransform(f,unit.foils?.[f.id]),R=T.rot,t=T.point([0,0,0]),mine=new Set(f.meshes);for(const n of f.meshes){own.add(n);const b=asset.meshes[n]?.bb;if(b)for(let k=0;k<8;k++){const q=T.point([b[k&1?3:0],b[k&2?4:1],b[k&4?5:2]]);for(let i=0;i<3;i++){box[i]=Math.min(box[i],q[i]);box[i+3]=Math.max(box[i+3],q[i]);}}}
+  return {id:f.id,own:mine,model:[R[0],R[1],R[2],0,R[3],R[4],R[5],0,R[6],R[7],R[8],0,t[0],t[1],t[2],1]};}),at=asset.foils.map(f=>(unit.foils?.[f.id]??1).toFixed(3)).join();
+ return {own,list,box,at,folded:asset.foils.every(f=>unit.foils?.[f.id]===(f.land?0:1))};
+}
 // 2026-12-26 A flap door's leaf at an opening of 0 … 1, as Core.flapPoint turns its points: its normals turn with it. T: the same as a matrix in the model's own frame, for the light's map.
 function flapPose(place,flap,opening){
  const at=v=>C.flapPoint(v,{...flap,u0:0,ax0:0},opening),D=[...at([1,0,0]),...at([0,1,0]),...at([0,0,1])],p=[0,0,0];p[flap.u]=flap.u0;p[flap.ax]=flap.ax0;const t=C.sub(p,mat3Point(D,p));
@@ -5706,7 +5790,7 @@ Renderer.prototype.drawFleet=function(m,opt){
  // Distant ships draw only their outer shell, and specks or ships behind the eye are skipped.
  const eye=this.eye(),vd=(()=>{const t=this.cam.target||[0,0,0],d=[t[0]-eye[0],t[1]-eye[1],t[2]-eye[2]],l=Math.hypot(...d)||1;return [d[0]/l,d[1]/l,d[2]/l];})(),focal=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2)),SHELL=['hull','struct','plate','surfaceArmor','refHull','refStruct'],FULL=['hull','struct','plate','surfaceArmor','surfaceDevices','surfaceDetail','refHull','refStruct','refHatches','gen','shield','hyper','engine','refEngine','nozzle','hangar'],OUTER=FULL.filter(n=>!['gen','shield','hyper','hangar'].includes(n));this.lodSkipped=0;
  // v20.2 Key-light shadows for the ships largest on screen (not pieces of wrecks or ships in a jump).
- let shadows=null;if(this.look?.shadow&&!this.noShadow){const c=[];for(const u of opt.fleet){if(u.dead||u.hidden||u.clip||u.only||u.piece&&!u.piece.still||Math.abs((u.stretch||1)-1)>.02)continue;const a=this.fleetCache?.get(u.key);if(!a?.bounds||fleetFoilMoving(a,u))continue;const L=a.length||300,rx=u.pos[0]-eye[0],ry=u.pos[1]-eye[1],rz=u.pos[2]-eye[2],px=L/Math.max(1,Math.hypot(rx,ry,rz))*focal;if(px>=10&&rx*vd[0]+ry*vd[1]+rz*vd[2]>=-L)c.push({u,a,px,K:linkSet(a,u.links,{rot:u.rot||yawMatrix(u.yaw||0),off:u.pos,center:u.center||a.center})});}if(c.length)shadows=this.shadowFleet(c);}
+ let shadows=null;if(this.look?.shadow&&!this.noShadow){const c=[];for(const u of opt.fleet){if(u.dead||u.hidden||u.clip||u.only||u.piece&&!u.piece.still||Math.abs((u.stretch||1)-1)>.02)continue;const a=this.fleetCache?.get(u.key);if(!a?.bounds)continue;const turned=fleetFoilMoving(a,u);if(turned&&(!u.foilShade||u.links))continue;const L=a.length||300,rx=u.pos[0]-eye[0],ry=u.pos[1]-eye[1],rz=u.pos[2]-eye[2],px=L/Math.max(1,Math.hypot(rx,ry,rz))*focal;if(px>=10&&rx*vd[0]+ry*vd[1]+rz*vd[2]>=-L)c.push({u,a,px,F:turned?foilShade(a,u):null,K:linkSet(a,u.links,{rot:u.rot||yawMatrix(u.yaw||0),off:u.pos,center:u.center||a.center})});}if(c.length)shadows=this.shadowFleet(c);}
  if(opt.rocks)this.drawRocks(m,opt.rocks);/* 2026-12-27, before the hulls: the far ones clear the depth */
  if(opt.ground)this.drawGround(m,opt.ground,shadows);/* #181 */
  if(this._post){gl.colorMask(false,false,false,true);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.colorMask(true,true,true,true);}
@@ -5726,16 +5810,16 @@ Renderer.prototype.drawFleet=function(m,opt){
   if((!lod||a.bands&&px>=8/* 2026-12-27 a navy's bands are seen from afar, as far as they are a pixel wide */)&&a.decalTex&&a.meshes.decals){const keep=this.tex.decals;this.tex.decals=a.decalTex;gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-2,-4);this.drawMesh('decals',m,1);gl.disable(gl.POLYGON_OFFSET_FILL);this.tex.decals=keep;}
   // Each moving group is uploaded once in the deployed frame. Its hinge transform
   // rotates its surface normals with its vertices and is independent for every ship.
-  for(const foil of a.foils||[]){const pose=fleetFoilPose(a,u,foil,center),scale=this.unitScl,K=this.linkSet;if(K)this.linkSet=linkSet(a,u.links,pose,u.only);this.off=pose.off;this.modelCenter=pose.center;this.modelRot=pose.rot;this.unitScl=null;
+  for(const foil of a.foils||[]){const pose=fleetFoilPose(a,u,foil,center),scale=this.unitScl,K=this.linkSet;if(K)this.linkSet=linkSet(a,u.links,pose,u.only);this.off=pose.off;this.modelCenter=pose.center;this.modelRot=pose.rot;this.unitScl=null;const tile=this.shTile;if(tile?.foilM)this.shTile={...tile,M:tile.foilM[foil.id]};
    for(const name of foil.meshes){const source=foil.kinds?.[name]||MESH_SOURCE[name]||name;if((lod?SHELL:u.noInner?OUTER:FULL).includes(source))this.drawMesh(name,m,1);}
    if(!lod){gl.disable(gl.CULL_FACE);for(const name of foil.meshes)if(['fits','refFits'].includes(foil.kinds?.[name]||MESH_SOURCE[name]))this.drawMesh(name,m,1);gl.enable(gl.CULL_FACE);}
-   this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;this.unitScl=scale;this.linkSet=K;
+   this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;this.unitScl=scale;this.linkSet=K;this.shTile=tile;
   }
   if(lod||u.wreck){if(u.wreck&&!lod){gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);this.linkSet=null;this.piece=null;/* 2026-12-25 the turrets that stood on this piece go with it */for(const t of u.turrets||[]){const q=rv([t.pivot[0]-center[0],t.pivot[1]-center[1],t.pivot[2]-center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-eye[0],this.off[1]-eye[1],this.off[2]-eye[2]),focal),m,1);}this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}this.linkSet=null;this.piece=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.unitMove=null;gl.enable(gl.CULL_FACE);continue;}
   for(const door of a.doors||[]){const delta=[0,0,0],opening=fleetHatchOpening(u,door,opt.mode);if(door.flap&&opening>0){const F=flapPose({rot:R,off:u.pos,center},door.flap,opening),tile=this.shTile;this.off=F.off;this.modelCenter=F.center;this.modelRot=F.rot;if(tile?.M)this.shTile={...tile,M:M4.mul(tile.M,F.T)};this.drawMesh(door.name,m,1,0);this.shTile=tile;this.modelCenter=center;this.modelRot=u.rot||null;continue;}delta[door.axis]=door.side*door.travel*opening;const q=rv(delta);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.drawMesh(door.name,m,1,0);}this.off=u.pos;
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);this.drawMesh('hatchOpen',m,1);gl.disable(gl.POLYGON_OFFSET_FILL);shields.push({u,a,names:['hatchRay',...(a.rays||[]).filter(r=>fleetHatchOpening(u,r,opt.mode)>0).map(r=>r.name)]});gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);
   this.linkSet=null;/* a turret comes with its whole pose */
-  if(!lod&&sx<1.02){const tile=this.shTile,linkOf=n=>(a.turrets||[]).find(r=>r.mesh===n||r.bodyMesh===n||r.baseMesh===n)?.link,fe=this.eye(),ff=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2));for(const t of fleetTurretList(a,u)){const q=rv([t.pivot[0]-a.center[0],t.pivot[1]-a.center[1],t.pivot[2]-a.center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);if(tile?.linkM){const M=tile.linkM[linkOf(t.mesh)];this.shTile=M?{...tile,M}:tile;}this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-fe[0],this.off[1]-fe[1],this.off[2]-fe[2]),ff),m,1);}this.shTile=tile;this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}
+  if(!lod&&sx<1.02){const tile=this.shTile,linkOf=n=>(a.turrets||[]).find(r=>r.mesh===n||r.bodyMesh===n||r.baseMesh===n)?.link,fe=this.eye(),ff=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2));for(const t of fleetTurretList(a,u)){const q=rv([t.pivot[0]-a.center[0],t.pivot[1]-a.center[1],t.pivot[2]-a.center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);if(tile?.linkM){const M=tile.linkM[linkOf(t.mesh)];this.shTile=M?{...tile,M}:tile;}else if(tile?.foilM){const M=tile.foilM[(a.turrets||[]).find(r=>r.mesh===t.mesh||r.bodyMesh===t.mesh||r.baseMesh===t.mesh)?.foilId];this.shTile=M?{...tile,M}:tile;}this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-fe[0],this.off[1]-fe[1],this.off[2]-fe[2]),ff),m,1);}this.shTile=tile;this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}
   this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.unitMove=null;
   this.shTile=null;for(const t of u.targets||[]){this.off=t.pos;this.modelCenter=[0,0,0];this.modelRot=t.rot||MAT3_I;this.drawMesh('trialTarget',m,1);}
   gl.enable(gl.CULL_FACE);
@@ -6402,7 +6486,9 @@ function manGait(o) {
   return t => { const a = t * 2 * Math.PI, m = a - on * Math.PI, s = Math.cos(m), y = Math.cos(2 * m); return {...base, p: [0, low + bob * y, sway * s], r: [-7 * Math.cos(a) * arms, lean * .5, -3 * s], c: [5 * Math.cos(a) * arms, lean, 2 * s], h: [0, head, 0], fR: foot(t, 1), fL: foot(t + .5, -1), kR: [1, 0, .10], kL: [1, 0, -.10], g: base.g.map((v, i) => i === 0 ? v + .02 * Math.cos(2 * a) * arms : i === 1 ? v + bob * y * 1.2 + .01 * Math.sin(2 * a) * arms : i === 2 ? v + sway * s : i === 3 ? v + 4 * Math.cos(a) * arms : v)}; };
 }
 // Through several postures: [when 0…1, posture]…; it starts and stops gently at each.
-const manKeys = l => t => { let i = 0; while (i + 2 < l.length && t > l[i + 1][0]) i++; const [a, p] = l[i], [b, q] = l[i + 1], u = Math.max(0, Math.min(1, (t - a) / (b - a))); return manMix(p, q, l[i + 1][2] ? u * u : u * u * (3 - 2 * u)); };
+const manKeys = l => t => { let i = 0; while (i + 2 < l.length && t > l[i + 1][0]) i++; const [a, p] = l[i], [b, q] = l[i + 1], u = Math.max(0, Math.min(1, (t - a) / (b - a))); return manMix(p, q, l[i + 1][2] === 2 ? u : l[i + 1][2] ? u * u : u * u * (3 - 2 * u)); };
+// How far a cut is after t of its time (both 0…1): drawn back, through in a fifth of it, and held out a little.
+const bladeWay = t => t < .46 ? .30 * (t / .46) ** .8 : t < .66 ? .30 + .50 * (t - .46) / .20 : .80 + .20 * (1 - (1 - Math.min(1, (t - .66) / .34)) ** 2);
 const manClips = () => {
   const stand = MAN_STAND, aim = manWith(stand, {p: [-.02, .915, 0], r: [32, 2, 0], c: [36, 9, 0], h: [3, 9, 8], fR: [-.24, 0, .15, 0, 38], fL: [.20, 0, -.10, 0, -2], kR: [.8, 0, .5], kL: [1, 0, -.1], g: [.265, 1.415, .115, 0, 0, 0], eR: [-.35, -.6, .8], eL: [.1, -1, -.15]});
   const kneel = manWith(aim, {p: [-.10, .535, .02], r: [30, 4, 0], c: [32, 10, 0], h: [2, 10, 8], fR: [-.40, .0, .17, 58, 8], fL: [.27, 0, -.12, 0, -4], kR: [.55, -.85, .35], kL: [1, .3, -.12], g: [.195, 1.015, .125, 0, 0, 0], eL: [.35, -.9, -.2]});
@@ -6418,113 +6504,532 @@ const manClips = () => {
   const knees = slid(manWith(stand, {p: [.05, .47, 0], r: [4, 10, 0], c: [8, 24, 4], h: [6, 42, 0], fR: [-.40, .0, .15, 78, 8], fL: [-.38, 0, -.15, 78, -8], kR: [1, -.6, .12], kL: [1, -.6, -.12], g: [.42, .56, .24, 24, -46, 40], R: true, L: [.12, .62, -.32], eL: [-.4, .2, -.9]}), .26);
   const halfBack = slid(manWith(back, {p: [-.26, .40, 0], r: [8, -48, 4], c: [12, -56, 0], h: [18, -36, 0], fR: [.22, .0, .20, -14, 26], fL: [.34, 0, -.15, -26, -18], kR: [.8, .6, .3], kL: [.8, .6, -.2], g: [.10, .62, .56, -10, 20, 50], R: [-.30, .56, .60], L: [-.10, .62, -.66]}), -.26), halfSide = manWith(side, {p: [0, .52, .40], r: [14, 8, 42], c: [18, 14, 54], h: [22, 14, 66], fR: [.04, 0, .18, 4, 34], fL: [.10, 0, -.06, 10, 20], g: [.46, .62, .66, -14, -10, 50], R: [.38, .58, .78], L: [.36, .70, .34]});
   const point = manWith(stand, {g: [.12, 1.02, .22, -10, -52, 0], L: [.44, 1.56, -.30], eL: [.1, -.6, -.8], h: [-10, 0, 0], c: [-8, 0, 0]}), drop = manWith(crouch, {p: [0, .62, 0], c: [4, 44, 0], r: [4, 30, 0], fR: [-.12, 0, .17, 14, 14], fL: [.12, 0, -.16, 0, -8], g: [.34, .80, .12, -20, -12, 0]}), air = manWith(stand, {p: [0, 1.02, 0], c: [0, 10, 0], fR: [-.10, .14, .15, 30, 8], fL: [.16, .16, -.13, 14, -6], g: [.24, 1.22, .12, -26, -8, 0]});
+  // 2026-12-28 (user「ジェダイは剣を振るモーションもつけて」; docs/infantry-remodel-2026-12-28.md) With a blade, both hands on the hilt and the feet where they are: a guard; a cut from the right shoulder down to the left; one back from the left, let go with the left hand; one from
+  // over the head, into the guard again. Each begins where the one before it ends. The blade is drawn back till bladeWay's .30 and has passed at .80.
+  const guard = manWith(stand, {p: [-.03, .885, 0], r: [16, 2, 0], c: [14, 6, 0], h: [0, 4, 0], fR: [-.27, 0, .16, 8, 32], fL: [.25, 0, -.13, 0, -4], kR: [.9, 0, .4], kL: [1, 0, -.12], g: [.29, 1.05, .07, -9, 56, 0], eR: [-.4, -.8, .5], eL: [-.1, -.9, -.5]}), step = {p: [.06, .85, 0], fR: [-.27, 0, .16, 26, 32]};
+  const high = manWith(guard, {p: [-.08, .895, .02], r: [30, 0, 0], c: [40, -2, 0], h: [4, 4, 0], g: [.07, 1.38, .28, 14, 106, 0], eR: [-.5, -.5, .8], eL: [.5, -.6, -.4]}), across = manWith(guard, {...step, r: [4, 5, 0], c: [2, 13, 0], g: [.46, 1.24, .04, -28, 34, 0], eL: [.1, -.8, -.6]}), left = manWith(guard, {...step, r: [-14, 6, 0], c: [-38, 15, 0], h: [-8, 6, 0], g: [.27, .97, -.15, -76, -30, 0], eR: [.1, -.7, .7], eL: [-.4, -.4, -.8]});
+  const coil = manWith(guard, {p: [-.03, .865, -.02], r: [-20, 3, 0], c: [-48, 8, 0], h: [-2, 5, 0], g: [.20, 1.14, -.26, -108, 10, 0], eR: [.3, -.5, .8], eL: [-.5, -.5, -.7]}), sweep = manWith(guard, {...step, r: [2, 4, 0], c: [2, 9, 0], g: [.50, 1.23, .06, -14, 8, 0], L: [.20, 1.14, -.30], eL: [-.4, -.5, -.8]}), right = manWith(guard, {...step, r: [18, 2, 0], c: [40, 5, 0], h: [6, 4, 0], g: [.34, 1.34, .43, 66, 14, 0], L: [-.16, 1.12, -.42], eR: [-.4, -.7, .6], eL: [-.5, -.3, -.8]});
+  const over = manWith(guard, {p: [-.07, .91, 0], r: [10, -3, 0], c: [10, -8, 0], h: [0, 4, 0], g: [.06, 1.63, .07, 2, 118, 0], eR: [.3, -.2, .95], eL: [.4, -.2, -.9]}), fall = manWith(guard, {...step, c: [6, 14, 0], g: [.44, 1.46, .04, 0, 48, 0], eR: [-.2, -.7, .7], eL: [-.1, -.7, -.7]}), low1 = manWith(guard, {p: [.07, .80, 0], r: [6, 16, 0], c: [4, 27, 0], h: [0, 12, 0], fR: [-.27, 0, .16, 32, 32], g: [.43, .95, .03, -2, -24, 0]});
   // name: [poses, loops, posture at 0…1, seconds].
   return {idle: [8, 1, t => { const a = 2 * Math.PI * t; return manWith(breathe(stand)(t), {h: [16 * Math.sin(a), 2 + 2 * Math.cos(a), 0], p: [0, .93, .014 * Math.sin(a)]}); }, 5],
     walk: [16, 1, manGait({L: 1.34, on: .60, up: .055, low: .895, bob: .014, sway: .016, lean: 4, head: 2, arms: 1, heel: 14, toe: 34, wide: .085, base: manWith(stand, low)}), 0], march: [16, 1, manGait({L: 1.62, on: .56, up: .085, low: .872, bob: .012, sway: .006, lean: -1, head: 0, arms: .5, heel: 8, toe: 30, wide: .085, base: manWith(stand, {...ready, g: [.20, 1.20, .10, -46, 34, 0]})}), 0],
     run: [16, 1, manGait({L: 1.96, on: .42, up: .19, low: .855, bob: .030, sway: .012, lean: 15, head: 4, arms: 1.7, heel: 10, toe: 48, wide: .070, base: manWith(stand, ready)}), 0], creep: [16, 1, manGait({L: 1.50, on: .52, up: .12, low: .735, bob: .016, sway: .012, lean: 38, head: 10, arms: 1.2, heel: 8, toe: 40, wide: .095, base: manWith(stand, {g: [.36, .98, .12, -14, -6, 0], R: true, L: true, eR: [-.5, -.7, .6], eL: [0, -.95, -.4]})}), 0],
     aim: [4, 1, breathe(aim, .6), 4], shoot: [8, 0, fire(aim), .42], kneel: [9, 0, manKeys([[0, stand], [.45, manWith(crouch, {p: [-.06, .72, .01]})], [1, kneel]]), .75], low: [4, 1, breathe(kneel, .6), 4], lowShoot: [8, 0, fire(kneel), .42], prone: [12, 0, manKeys([[0, kneel], [.45, manWith(prone, {p: [-.34, .40, .06], r: [6, 54, 0], c: [6, 50, 0], h: [0, 8, 0], fR: [-1.02, 0, .24, 66, 16], fL: [-.92, 0, -.13, 66, -10], kR: [.6, -.8, .3], kL: [.6, -.8, -.2], g: [.24, .56, .11, -4, -4, 0], L: [.36, .06, -.24], eL: [-.3, .1, -.9]})], [1, prone]]), 1.0], lie: [4, 1, breathe(prone, .5), 4], lieShoot: [8, 0, fire(prone), .42],
     back: [14, 0, manKeys([[0, stand], [.22, reel(-.08, -16)], [.62, halfBack, 1], [.86, back, 1], [1, back]]), 1.0], face: [14, 0, manKeys([[0, stand], [.25, reel(.06, 24)], [.60, knees, 1], [.88, face, 1], [1, face]]), 1.3], side: [14, 0, manKeys([[0, stand], [.24, reel(.02, 10, 1)], [.62, halfSide, 1], [.88, side, 1], [1, side]]), 1.1], sink: [14, 0, manKeys([[0, stand], [.20, reel(.03, 16)], [.48, knees, 1], [.62, knees], [.90, slid(face, .06), 1], [1, slid(face, .06)]]), 1.7],
-    point: [10, 0, manKeys([[0, stand], [.25, point], [.45, manWith(point, {L: [.46, 1.48, -.26]})], [.70, point], [1, stand]]), 2.2], hop: [10, 0, manKeys([[0, crouch], [.22, air], [.50, manWith(air, {p: [0, .94, 0], fR: [-.05, 0, .15, 20, 8], fL: [.12, 0, -.13, 8, -6]})], [.70, drop, 1], [1, stand]]), .9]};
+    point: [10, 0, manKeys([[0, stand], [.25, point], [.45, manWith(point, {L: [.46, 1.48, -.26]})], [.70, point], [1, stand]]), 2.2], hop: [10, 0, manKeys([[0, crouch], [.22, air], [.50, manWith(air, {p: [0, .94, 0], fR: [-.05, 0, .15, 20, 8], fL: [.12, 0, -.13, 8, -6]})], [.70, drop, 1], [1, stand]]), .9],
+    guard: [4, 1, breathe(guard, .8), 4], cutA: [17, 0, manKeys([[0, guard], [.30, high], [.55, across, 1], [.80, left, 2], [1, manWith(left, {p: [.03, .86, 0]})]]), .72], cutB: [17, 0, manKeys([[0, manWith(left, {p: [.03, .86, 0]})], [.30, coil], [.55, sweep, 1], [.80, right, 2], [1, manWith(right, {p: [.03, .86, 0]})]]), .70], cutC: [22, 0, manKeys([[0, manWith(right, {p: [.03, .86, 0]})], [.30, over], [.55, fall, 1], [.80, low1, 2], [1, guard]]), .84]};
 };
 // The poses, all in one table: at: each clip's {row, n, loop, s, L: metres a round}; data: rows of 3 texels a bone. A looping clip has its first pose once more at its end.
 let manTable = null;
 function soldierPoses() {
   if (manTable) return manTable; const rows = [], at = {}, B = MAN.at.length, go = {walk: 1.34, march: 1.62, run: 1.96, creep: 1.50};
   for (const [k, [n, loop, f, s]] of Object.entries(manClips())) { at[k] = Object.freeze({row: rows.length, n: loop ? n : n - 1, loop: !!loop, s, L: go[k] || 0}); for (let i = 0; i < n + (loop ? 1 : 0); i++) { const M = manBones(f(loop ? (i % n) / n : i / (n - 1))), up = manLift(M); if (up) for (const q of M) q[3] = C.add(q[3], [0, up, 0]); rows.push(manRows(M)); } }
-  const W = 64, H = 256; if (B * 3 > W || rows.length > H) throw Error('soldiers: too many poses'); const data = new Float32Array(W * H * 4); rows.forEach((r, i) => data.set(r, i * W * 4)); return manTable = Object.freeze({at: Object.freeze(at), data, W, H, rows: rows.length});
+  const W = 64, H = 512; if (B * 3 > W || rows.length > H) throw Error('soldiers: too many poses'); const data = new Float32Array(W * H * 4); rows.forEach((r, i) => data.set(r, i * W * 4)); return manTable = Object.freeze({at: Object.freeze(at), data, W, H, rows: rows.length});
 }
+// How high the hips are in a row of the table (and the way to the next).
+function poseHips(row) { const T = soldierPoses(), i = Math.floor(row), h = r => { const o = (r * T.W + 1) * 4; return T.data[o + 1] * MAN.at[0][1] + T.data[o + 3]; }, k = row - i; return h(i) * (1 - k) + (k > 0 ? h(i + 1) * k : 0); }
 // How far a posture is to be raised so that nothing of the thickest of them is in the ground (a fall is given in words, not to the centimetre).
 const MAN_THICK = [[[0, .10, 0], .15], [[0, .22, 0], .155], [[0, .15, 0], .13], [[0, -.05, 0], .075], [[0, -.10, 0], .055], [[0, -.05, 0], .075], [[0, -.10, 0], .055], [[0, 0, 0], .06], [[0, 0, 0], .06], null, [[0, 0, 0], .06], [[0, 0, 0], .06], null, null];
 const manLift = M => { let low = 0; M.forEach((q, i) => { const t = MAN_THICK[i]; if (t) low = Math.min(low, q[3][1] + manV.go(q, t[0])[1] - t[1]); }); return -low; };
 
-// The solids of a kind, for a level: 0 near … 3 far off. Each part belongs to one bone; its sides are flat.
+// The solids of a kind, for a level: 0 near … 3 far off. KS infantry R1.
+// Dimensions below are in mm in MAN's bind frame (+X forward, +Y up, +Z right).
+// No new vertex attributes, textures, instance groups or frame callbacks.
 function soldierKit(d) {
-  const V = []; let bone = 0; const thin = d > 1; const tri = (a, b, c, o, from) => { const n = C.cross(C.sub(b, a), C.sub(c, a)), l = C.len(n); if (!(l > 1e-9)) return; const out = C.dot(n, C.sub(C.mul(C.add(C.add(a, b), c), 1 / 3), from)) >= 0; for (const p of out ? [a, b, c] : [a, c, b]) V.push(p[0], p[1], p[2], bone, ...C.mul(n, (out ? 1 : -1) / l), 0, o[0], o[1], o[2], o[3] || 0); };
-  // Rings [y, x, z, half its depth, half its width, how much of the depth lies behind (1)] one over the other, n-sided, a flat side foremost; ends: 1 the first closed, 2 the last.
-  const stack = (l, n, o, ends = 3) => { if (thin && l.length > 2) l = [l[0], ...(l.length > 3 ? [l[2]] : []), l[l.length - 1]]; const at = (q, i) => { const a = (i + .5) * 2 * Math.PI / n, k = 1 / Math.cos(Math.PI / n) ** .7, c = Math.cos(a) * k, s = Math.sin(a) * k; return [q[1] + c * q[3] * (c < 0 ? q[5] ?? 1 : 1), q[0], q[2] + s * q[4]]; }, mid = q => [q[1], q[0], q[2]];
-    for (let j = 0; j + 1 < l.length; j++) { const m = C.mul(C.add(mid(l[j]), mid(l[j + 1])), .5); for (let i = 0; i < n; i++) { const a = at(l[j], i), b = at(l[j], i + 1), c = at(l[j + 1], i + 1), d = at(l[j + 1], i); tri(a, b, c, o, m); tri(a, c, d, o, m); } } [[0, 1], [l.length - 1, 2]].forEach(([j, e]) => { if (ends & e) for (let i = 1; i + 1 < n; i++) tri(at(l[j], 0), at(l[j], i), at(l[j], i + 1), o, mid(l[j ? j - 1 : 1])); }); };
-  // Between two rectangles [y0, y1, z0, z1] at two places along; skip: the sides left out (0 behind, 1 before, 2 under, 3 over, 4 left, 5 right).
-  const run = (x0, a, x1, b, o, skip = '') => { const P = [0, 1, 2, 3, 4, 5, 6, 7].map(k => { const q = k & 1 ? b : a; return [k & 1 ? x1 : x0, q[k & 2 ? 1 : 0], q[k & 4 ? 3 : 2]]; }), m = C.mul(P.reduce(C.add), 1 / 8); [[0, 2, 6, 4], [1, 3, 7, 5], [0, 1, 5, 4], [2, 3, 7, 6], [0, 1, 3, 2], [4, 5, 7, 6]].forEach((f, i) => { if (skip.includes(i)) return; const [p, q, r, s] = f.map(k => P[k]); tri(p, q, r, o, m); tri(p, r, s, o, m); }); };
-  const both = f => { f(1); f(-1); }; return {stack, run, both, on: (name, f) => { bone = MAN.bones.indexOf(name); f(); bone = 0; }, out: () => new Float32Array(V)};
+  const V = [];
+  let bone = 0;
+  const on = name => { bone = MAN.bones.indexOf(name); };
+  const tri = (a, b, c, paint, inside) => {
+    const u = C.sub(b, a), v = C.sub(c, a), normal = C.cross(u, v), length = C.len(normal);
+    if (length < 1e-6) return;
+    const out = C.dot(normal, C.sub(a, inside)) >= 0, k = (out ? 1 : -1) / length;
+    for (const p of out ? [a, b, c] : [a, c, b]) V.push(p[0] * .001, p[1] * .001, p[2] * .001,
+      bone, normal[0] * k, normal[1] * k, normal[2] * k, 0, paint[0], paint[1], paint[2], paint[3] || 0);
+  };
+  const face = (p, paint, from = [0, p[0][1], 0]) => {
+    for (let i = 2; i < p.length; ++i) tri(p[0], p[i - 1], p[i], paint, from);
+  };
+  // Side zero is always the front. A separate colour on a band or a facet is free.
+  const section = {
+    3: [[.82,-1],[.82,1],[-1,0]],
+    4: [[1,-1],[1,1],[-1,1],[-1,-1]],
+    5: [[1,-.61],[1,.61],[-.27,1],[-1,0],[-.27,-1]],
+    6: [[1,-.57],[1,.57],[0,1],[-1,.57],[-1,-.57],[0,-1]],
+    8: [[1,-.50],[1,.50],[.49,1],[-.55,1],[-1,.50],[-1,-.50],[-.55,-1],[.49,-1]]
+  };
+  // Each ring: height, fore-aft centre, half depth, half width, optional lateral centre.
+  // The cap mask closes the first (1) and/or last (2) ring. Omit hidden joint faces.
+  const shell = (n, rings, paint, caps = 3) => {
+    const points = rings.map(([y,x,a,b,z=0]) => section[n].map(([f,s]) => [x + f*a, y, z + s*b]));
+    const centre = ([y,x,a,b,z=0]) => [x,y,z];
+    const color = (j,i) => typeof paint === 'function' ? paint(j,i) : Array.isArray(paint[0]) ? paint[j] : paint;
+    for (let j=0; j+1<points.length; ++j) {
+      const lo = points[j], hi = points[j+1], mid = C.mul(C.add(centre(rings[j]), centre(rings[j+1])), .5);
+      for (let i=0; i<n; ++i) {
+        const k = (i+1)%n;
+        face([lo[i],lo[k],hi[k],hi[i]],color(j,i),mid);
+      }
+    }
+    const last = points.length-1;
+    if (caps & 1) face(points[0],color(0,-1),centre(rings[1]));
+    if (caps & 2) face(points[last],color(last-1,-2),centre(rings[last-1]));
+  };
+  // Tapered rectangular sections along +X. End data: bottom, top, half width, centre Z. Upper mask bits skip buried sides.
+  const rail = (x,a,X,b,c,caps=3) => {
+    const ring = (u,[y,Y,w,z=0]) => [[u,y,z-w],[u,Y,z-w],[u,Y,z+w],[u,y,z+w]];
+    const A=ring(x,a), B=ring(X,b), mid=[(x+X)/2,(a[0]+a[1]+b[0]+b[1])/4,((a[3]||0)+(b[3]||0))/2];
+    if (caps&1) face(A,c,mid);
+    if (caps&2) face(B,c,mid);
+    for(let i=0;i<4;i++) if(!(caps & (4<<i))) face([A[i],B[i],B[(i+1)%4],A[(i+1)%4]],c,mid);
+  };
+  // A panel on the front of the solid beneath it.
+  const panel = (x,y,w,X,Y,W,c,z=0,Z=z) => face([[x,y,z-w],[x,y,z+w],[X,Y,Z+W],[X,Y,Z-W]],c,[-600,(y+Y)/2,(z+Z)/2]);
+  return {on,face,shell,rail,panel,out:()=>new Float32Array(V)};
 }
-// Weapons, the grip at the bone, the barrel forward: [how long before the grip, behind it, half its height, half its width, a drum or box under it, a sight].
-const MAN_ARMS = {carbine: [.40, .26, .034, .022, .07, 1], rifle: [.66, .34, .028, .020, .05, 0], short: [.32, .22, .034, .024, .09, 1], heavy: [.82, .30, .055, .045, .16, 1], pistol: [.20, .03, .026, .016, 0, 0]};
-function manWeapon(K, k, d, o) {
-  const [L, S, h, w, box, eye] = MAN_ARMS[k], y = 1.2, D = o.metal, E = o.dark; K.on('gun', () => {
-    if (d >= 2) { K.run(-S, [y - h, y + h, -w, w], L, [y - h * .2, y + h * .6, -w * .7, w * .7], D, d > 2 ? '01' : '0'); return; }
-    K.run(-.02, [y - h, y + h, -w, w], L * .62, [y - h * .8, y + h, -w, w], D, '0'); K.run(L * .62, [y - h * .05, y + h * .55, -w * .5, w * .5], L, [y, y + h * .5, -w * .45, w * .45], E, '0'); if (S > .1) K.run(-S, [y - h * 1.7, y + h * .5, -w * .8, w * .8], -.02, [y - h * .7, y + h * .7, -w * .8, w * .8], E, '1');
-    if (d) return; K.run(-.030, [y - h - .085, y - h, -w * .7, w * .7], .012, [y - h - .080, y - h, -w * .7, w * .7], E, '3'); if (box) K.run(.07, [y - h - box, y - h, -w * .8, w * .8], .07 + box * .75, [y - h - box * .85, y - h, -w * .8, w * .8], D, '3'); if (eye) K.run(.0, [y + h, y + h + .030, -.012, .012], .10, [y + h, y + h + .030, -.012, .012], E, '2'); });
+const MAN_PAINT = {
+  black:[.066,.081,.105], seam:[.13,.155,.19], steel:[.32,.36,.41], chrome:[.65,.70,.73],
+  ice:[.84,.89,.945], porcelain:[.965,.96,.935], edge:[.68,.72,.78], sand:[.82,.675,.46],
+  bronze:[.53,.39,.245], yellow:[.97,.695,.14], iron:[.35,.405,.475], alloy:[.50,.565,.62],
+  boot:[.115,.12,.132], belt:[.21,.18,.16], skin:[.765,.545,.402], lip:[.395,.255,.20],
+  shirt:[.535,.695,.795], vest:[.125,.165,.21], khaki:[.615,.595,.51],
+  field:[.37,.395,.34], fieldPlate:[.235,.28,.275], cap:[.325,.355,.315],
+  tunic:[.34,.275,.22], cloak:[.16,.205,.43], fold:[.105,.14,.305], linen:[.82,.715,.53],
+  blade:[.58,1,.84], blue:[.20,.42,.73,.73], gold:[.875,.61,.22], orange:[.94,.395,.12,.14],
+  id:[.72,.75,.77,.88], lens:[.07,.155,.22,.18], lamp:[.98,.16,.075]
+};
+// The grip and handguard still use the two contact points of MAN_STAND.
+function manWeapon(K,d,o) {
+  const {black:X,seam:D,steel:S,chrome,blade}=MAN_PAINT, {rail,on}=K;
+  on('gun');
+  const beam = (a,b,y,h,w,H,W,c,m=3) => rail(a,[y-h,y+h,w],b,[y-H,y+H,W],c,m);
+  if(o.blade){
+    if(d<3) beam(-70,332,1192,20,18,20,18,D);
+    if(!d) beam(292,344,1192,25,22,23,21,chrome);
+    const r=[17,19,23,24][d];
+    beam(330,1275,1192,r,r,r*.78,r*.78,blade,d===3?0:2);
+    return;
+  }
+  const [end,butt,h,w]={
+    carbine:[447,218,34,24], rifle:[655,295,30,21], compact:[389,165,36,26],
+    pistol:[312,45,29,20], heavy:[795,277,49,38], scout:[548,218,29,20]
+  }[o.gun];
+  const heavy=o.gun==='heavy', pistol=o.gun==='pistol', tube=heavy?24:13;
+  if(d>=2) { beam(-butt,end,1206,h,w,h*.46,w*.68,X,d===3?0:2); return; }
+  const stop=pistol?230:Math.min(371,Math.round(end*.69));
+  if(d) {
+    beam(-butt,stop,1206,h,w,h*.9,w,D,3);
+    beam(stop-1,end,1215,tube,tube,tube*.85,tube*.85,X,2);
+    return;
+  }
+  const rod=(start,finish,y,q,c) => {
+    const r=x=>[[x,y+q,0],[x,y-q,-q],[x,y-q,q]],a=r(start),b=r(finish);
+    const mid=[(start+finish)/2,y,0];
+    if(start<100) K.face(a,c,mid);
+    K.face(b,c,mid);
+    for(let i=0;i<3;i++) K.face([a[i],b[i],b[(i+1)%3],a[(i+1)%3]],c,mid);
+  };
+  beam(-butt,stop,1206,h,w,h*.9,w,D,3);
+  rod(stop-1,end,1215,tube*1.16,X);
+  // The hand covers the rear face of the grip.
+  rail(-34,[1096,1186,16],9,[1108,1185,14],X,10);
+  if(!pistol) {
+    rail(72,[heavy?1010:1106,heavy?1170:1183,heavy?44:17],heavy?180:124,[heavy?1022:1120,heavy?1170:1184,heavy?44:17],S,11);
+    rod(18,heavy?208:155,1208+h+11,15,X);
+    beam(end-(heavy?92:39),end+5,1215,tube*1.34,tube*1.3,tube*1.26,tube*1.24,D,2);
+  }
 }
-// A man: o.big: how broad he is; o.helm: 'shut' (no face), 'brim', 'high' (cut away over the ears, goggles pushed up), 'cap', 'peak' (an officer's); plate: how much armour he wears (0 … 2); coat: its skirt; pack: 'box', 'roll', 'tall', 'ammo', 'cape' or none.
-function manSolid(K, d, o) {
-  const {c, big = 1, plate = 0} = o, n = [7, 5, 4, 4][d], m = [5, 3, 3, 3][d], T = c.cloth, P = c.plate || c.cloth, M = [...P.slice(0, 3), .85], X = c.dark, w = q => q * big;
-  if (d === 3) { K.on('chest', () => K.stack([[.92, 0, 0, .12, w(.17)], [1.46, -.02, 0, .13, w(.22)]], 4, plate ? P : T, 0)); K.on('head', () => K.stack([[1.48, 0, 0, .10, .10], [1.83, 0, 0, .09, .09]], 4, c.helm, 2)); K.both(s => { const R = s > 0 ? 'R' : 'L'; K.on('leg' + R, () => K.stack([[.98, 0, .095 * s, .09, .08], [.51, .01, .1 * s, .06, .06]], 3, T, 0)); K.on('shin' + R, () => K.stack([[.53, .01, .1 * s, .06, .06], [0, .03, .105 * s, .07, .05]], 3, plate ? P : X, 0)); }); manWeapon(K, o.gun, d, {metal: X, dark: X}); return; }
-  K.on('pelvis', () => { if (o.coat) K.stack([[1.12, 0, 0, .125, w(.165)], [.98, 0, 0, .145, w(.185)], [.70, -.01, 0, .185, w(.225)]], n, T, d ? 0 : 2); else K.stack([[1.12, 0, 0, .115, w(.155)], [1.0, 0, 0, .13, w(.175)], [.86, 0, 0, .09, w(.12)]], n, T, 2); if (d < 2) K.stack([[1.035, 0, 0, .140, w(.182)], [1.095, 0, 0, .138, w(.180)]], n, X, d ? 0 : 3); if (!d) for (const z of o.pouch || [-.10, .10]) K.run(.10, [.985, 1.075, z - .035, z + .035], .175, [.99, 1.07, z - .032, z + .032], c.kit || X, '0'); });
-  K.on('chest', () => { K.stack(plate ? [[1.10, 0, 0, .118, w(.150)], [1.20, .005, 0, .145, w(.178)], [1.38, .005, 0, .162, w(.212)], [1.49, -.02, 0, .10, w(.135)]] : [[1.10, 0, 0, .112, w(.148)], [1.36, 0, 0, .138, w(.190)], [1.49, -.02, 0, .085, w(.120)]], n, plate ? P : T, 3);
-    if (plate === 1 && d < 2) K.run(.10, [1.16, 1.40, w(-.13), w(.13)], .175, [1.18, 1.38, w(-.11), w(.11)], P, '0'); if (!d && plate) K.run(.14, [1.31, 1.37, w(.03), w(.10)], .190, [1.315, 1.365, w(.035), w(.095)], M, '0'); if (!d && !plate) K.both(s => K.run(.04, [1.14, 1.47, w(.07) * s, w(.105) * s], .146, [1.14, 1.42, w(.07) * s, w(.105) * s], X, '0'));
-    if (o.pack === 'box') K.run(-.27, [1.20, 1.42, w(-.12), w(.12)], -.10, [1.16, 1.47, w(-.14), w(.14)], c.pack || X); if (o.pack === 'tall') { K.run(-.31, [1.12, 1.54, -.13, .13], -.10, [1.10, 1.56, -.15, .15], c.pack || X); if (d < 2) K.stack([[1.52, -.24, -.11, .008, .008], [2.05, -.29, -.12, .005, .005]], 3, X, 0); } if (o.pack === 'ammo') { K.run(-.30, [1.02, 1.46, w(-.15), w(.15)], -.10, [1.04, 1.48, w(-.16), w(.16)], c.pack || X); if (d < 2) K.both(s => K.stack([[1.06, -.20, w(.17) * s, .055, .055], [1.36, -.20, w(.17) * s, .055, .055]], m, X)); }
-    if (o.pack === 'roll') { K.run(-.24, [1.14, 1.40, -.13, .13], -.10, [1.12, 1.42, -.14, .14], c.pack || X); K.run(-.26, [1.41, 1.52, -.20, .20], -.13, [1.41, 1.52, -.20, .20], c.kit || T); }
-    if (o.cape) K.run(-.21, [.62, 1.46, w(.02), w(.27)], -.13, [.64, 1.50, w(.0), w(.25)], M, '3'); });
-  K.on('head', () => { const h = c.helm, f = c.face || X; if (d < 2) K.stack([[1.44, -.01, 0, .062, .062], [1.60, 0, 0, .058, .058]], 4, o.helm === 'shut' ? X : c.scarf || f, 0);
-    if (o.helm === 'shut') { K.stack([[1.555, .015, 0, .098, .088], [1.66, .010, 0, .125, .108], [1.76, -.005, 0, .115, .104], [1.835, -.015, 0, .060, .062]], n, h); if (d < 2) { K.run(.08, [1.672, 1.690, -.092, .092], .143, [1.673, 1.689, -.058, .058], X, '0'); K.stack([[1.46, -.01, 0, .150, .165], [1.60, .005, 0, .158, .150]], n, P, 2); } if (!d) { for (const z of [-.040, .022, .046]) K.run(.12, [1.700, 1.720, z - .008, z + .008], .150, [1.702, 1.718, z - .007, z + .007], c.eye, '0'); K.run(-.02, [1.72, 1.80, .100, .128], .05, [1.73, 1.79, .100, .126], X); } }
-    else { K.stack([[1.555, .02, 0, .075, .062], [1.70, .008, 0, .096, .080]], d ? 4 : 6, f, 1); if (o.helm === 'brim') { K.stack([[1.675, -.005, 0, .165, .150], [1.705, -.005, 0, .125, .112], [1.775, -.01, 0, .112, .102], [1.825, -.015, 0, .055, .055]], n, h, 3); }
-      if (o.helm === 'high') { K.stack([[1.685, -.01, 0, .118, .098], [1.765, -.01, 0, .116, .100], [1.828, -.015, 0, .062, .062]], n, h); if (d < 2) K.run(.07, [1.715, 1.765, -.062, .062], .155, [1.72, 1.76, -.055, .055], X, '0'); if (!d) K.both(s => K.run(-.05, [1.60, 1.69, .072 * s, .105 * s], .035, [1.60, 1.69, .072 * s, .105 * s], X, '')); }
-      if (o.helm === 'cap') K.stack([[1.68, -.005, 0, .108, .092], [1.77, -.02, 0, .100, .088], [1.80, -.03, 0, .06, .06]], n, h); if (o.helm === 'peak') { K.stack([[1.69, -.005, 0, .100, .086], [1.735, -.01, 0, .104, .090], [1.795, .0, 0, .128, .112]], n, h); if (d < 2) K.run(.07, [1.69, 1.705, -.075, .075], .165, [1.675, 1.685, -.05, .05], X); if (!d) K.run(.09, [1.735, 1.775, -.02, .02], .135, [1.74, 1.785, -.018, .018], M, '0'); } } });
-  K.both(s => { const R = s > 0 ? 'R' : 'L', a = .200 * s * (1 + (big - 1) * .5), g = (big - 1) * .4 + 1;
-    K.on('arm' + R, () => { K.stack([[1.50, -.005, a, .052 * g, .048 * g], [1.17, 0, .205 * s, .044 * g, .042 * g]], m, T, 1); if (plate > 1 && d < 2) K.stack([[1.335, -.005, a + .010 * s, .080, .068], [1.43, -.005, a + .012 * s, .092, .080], [1.525, -.005, a - .010 * s, .058, .048]], n, P, 3); if (plate > 1 && !d) K.run(-.050, [1.345, 1.385, a + .070 * s, a + .098 * s], .050, [1.345, 1.385, a + .070 * s, a + .098 * s], M); else if (plate && d < 2) K.stack([[1.37, -.005, a + .010 * s, .070, .060], [1.51, -.005, a, .062, .052]], m, P, 3); if (!plate && !d) K.run(-.045, [1.36, 1.43, a + .042 * s, a + .052 * s], .045, [1.36, 1.43, a + .042 * s, a + .052 * s], M, ''); });
-    K.on('fore' + R, () => { K.stack([[1.20, 0, .205 * s, .044 * g, .042 * g], [.93, 0, .210 * s, .034 * g, .034 * g]], m, plate > 1 ? P : T, 1); if (d < 2) K.stack([[.935, 0, .210 * s, .036, .032], [.80, .008, .205 * s, .040, .030]], 4, c.glove || X, 3); });
-    K.on('leg' + R, () => { K.stack([[.99, 0, .090 * s, .095, .082], [.75, .004, .098 * s, .083 * g, .076 * g], [.49, .010, .100 * s, .060, .058]], m, T, d ? 0 : 2); if (plate > 1 && d < 2) K.stack([[.60, .018, .102 * s, .072, .068, .8], [.86, .012, .104 * s, .096, .086, .8]], m, P, 0); });
-    K.on('shin' + R, () => { K.stack([[.53, .010, .100 * s, .060, .057], [.36, -.002, .102 * s, .058, .056, 1.15], [.10, -.004, .105 * s, .043, .042]], m, plate > 1 ? P : o.boots ? X : T, d ? 0 : 1); if (plate && d < 2) K.run(.03, [.455, .575, .058 * s, .142 * s], .085, [.475, .555, .070 * s, .130 * s], plate > 1 ? M : P, '0'); });
-    K.on('foot' + R, () => { if (d < 2) { K.run(-.075, [0, .13, .062 * s, .148 * s], .06, [0, .115, .058 * s, .154 * s], X, d ? '1' : ''); K.run(.06, [0, .095, .058 * s, .154 * s], .19, [0, .042, .070 * s, .148 * s], X, '0'); } else K.run(-.075, [0, .12, .06 * s, .15 * s], .19, [0, .04, .07 * s, .145 * s], X, '2'); }); });
-  manWeapon(K, o.gun, d, {metal: c.gun || X, dark: X});
+
+// Faceted helmets and open faces. Recesses use the colour already carried by a vertex.
+function manHead(K,d,o) {
+  const {on,face,shell,rail,panel}=K, P=MAN_PAINT, X=P.black, W=o.helm, a=o.mark;
+  on('head');
+  const n=o.hard&&!d?8:6;
+  shell(4,[[1452,0,58,59],[1595,1,58,59]],o.fleet?P.skin:X,0);
+  if(o.blade){
+    // Soft, sloping hood with a recessed hard faceguard.
+    shell(n,[[1486,-29,105,140],[1660,-18,124,137],[1792,-10,112,113],[1852,-29,65,60]],
+      (j,i)=>i===0&&j<2?P.fold:(i===1||i===n-1)&&j===0?P.fold:P.cloak);
+    shell(6,[[1548,73,43,64],[1657,77,61,89],[1740,63,64,83],[1775,52,57,58]],
+      (j,i)=>j===1&&i===0?X:W,1);
+    panel(139,1650,27,131,1711,35,W);
+    if(!d) {
+      panel(135,1617,11,140,1660,16,P.edge);
+      panel(131,1724,46,127,1745,49,o.lead?P.gold:P.chrome);
+    }
+    return;
+  }
+  if(o.hard) {
+    const r=o.clone;
+    if(!d) {
+      // The two armours differ in crown, brow, jaw and how the cheek plates slope.
+      shell(n,r?[[1543,17,88,81],[1599,21,107,98],[1671,8,115,106],[1713,3,119,111],[1787,-5,95,89],[1817,-17,51,50]]:
+        [[1549,18,99,96],[1594,10,124,121],[1674,4,112,111],[1724,0,129,123],[1790,-7,100,100],[1823,-14,56,55]],
+        (j,i)=>j===0&&i!==0?P.edge:j===2&&i===0?X:j===2&&(i===1||i===7)?P.seam:W,3);
+      if(r) {
+        // Dorsal rib, inset face shield and paired angled cheek inlays.
+        rail(-111,[1740,1842,8],83,[1750,1814,14],o.lead?P.gold:a);
+        panel(132,1581,12,127,1676,17,X);
+        panel(125,1675,55,125,1710,58,P.lens);
+        panel(125,1714,16,94,1787,16,a);
+        for(const s of [-1,1]){
+          face([[134,1602,20*s],[133,1648,42*s],[130,1624,62*s],[117,1576,39*s]],P.edge);
+          face([[125,1646,58*s],[65,1640,98*s],[110,1610,74*s]],P.steel);
+        }
+      } else {
+        // Split wraparound lenses and a compact dark respirator.
+        panel(121,1671,19,135,1718,6,W);
+        panel(132,1714,64,134,1729,66,P.seam);
+        for(const s of [-1,1]){
+          face([[120,1660,6*s],[121,1688,6*s],[122,1674,54*s],[65,1685,114*s],[61,1655,107*s]],W);
+          face([[140,1592,15*s],[134,1618,0],[131,1644,42*s],[134,1616,62*s]],P.edge);
+          face([[142,1594,14*s],[135,1625,49*s],[135,1638,41*s],[144,1615,0]],P.seam);
+          face([[138,1595,32*s],[129,1564,37*s],[130,1564,56*s],[140,1594,57*s]],X);
+          face([[51,1627,121*s],[-31,1637,121*s],[-34,1718,124*s],[51,1714,124*s]],P.edge);
+        }
+        panel(127,1551,23,145,1599,15,P.seam);
+      }
+    } else {
+      shell(6,[[1548,15,99,93],[1663,9,114,110],[1718,0,120,117],[1824,-9,72,72]],
+        (j,i)=>j===1&&(i===0||i===1||i===5)?X:W);
+      if(r){
+        panel(117,1588,12,126,1674,19,X);
+        rail(-95,[1740,1840,9],69,[1750,1813,15],a,0);
+      } else panel(117,1554,21,124,1639,16,P.seam);
+    }
+    return;
+  }
+  // Head under a field cap or an open crested helmet.
+  const skin=o.lead?P.skin:o.fleet?[.72,.485,.34]:[.72,.525,.405];
+  if(d) shell(4,[[1546,17,66,55],[1709,7,99,76]],skin,0);
+  else shell(6,[[1546,17,66,57],[1607,13,88,76],[1716,4,92,83]],skin,1);
+  if(!d){
+    for(const s of [-1,1]){
+      panel(102,1644,11,102,1651,13,P.belt,26*s);
+      panel(102,1654,13,101,1658,14,P.lip,27*s,26*s);
+    }
+    face([[118,1612,0],[102,1611,-12],[102,1652,0],[102,1611,12]],skin);
+    face([[102,1611,-12],[102,1611,12],[118,1612,0]],P.lip,[70,1640,0]);
+    panel(97,1586,15,98,1591,14,P.lip);
+  }
+  if(o.fleet){
+    if(d) shell(6,[[1669,-8,142,132],[1773,-20,121,112],[1822,-30,65,67]],(j,i)=>j===0&&i===0?P.vest:W);
+    else shell(n,[[1677,-8,144,133],[1701,-7,143,130],[1772,-20,119,113],[1825,-30,65,67]],
+      (j,i)=>j===1&&(i===0||i===1||i===n-1)?P.vest:W,3);
+    // The rear skirt opens towards the jaw, leaving the face clear.
+    if(d) rail(-141,[1549,1695,102],-58,[1549,1695,105],W,9);
+    else for(const s of [-1,1]){
+      rail(-144,[1537,1703,28,88*s],25,[1571,1706,17,98*s],W,11);
+      face([[30,1615,91*s],[27,1593,96*s],[91,1552,29*s],[92,1562,30*s]],X);
+    }
+    if(!d) panel(88,1536,32,94,1558,39,W);
+  } else {
+    const officer=o.lead;
+    if(d&&!officer) shell(n,[[1666,-10,124,110],[1735,-16,119,117],[1811,-24,82,82]],W,3);
+    else shell(n,officer?[[1674,-9,108,94],[1712,-8,110,102],[1782,-5,122,110]]:
+      [[1666,-10,124,110],[1714,-17,127,121],[1780,-15,113,103],[1811,-24,82,82]],
+      (j,i)=>j===0?(officer?P.fieldPlate:P.seam):W,3);
+    rail(56,[1674,1695,89],161,[1663,1673,71],officer?X:W,2);
+    if(!d) {
+      panel(officer?110:112,1736,13,114,1758,11,P.chrome);
+      if(!officer) for(const s of [-1,1])
+        rail(-105,[1562,1706,18,83*s],24,[1593,1694,14,85*s],W,11);
+    }
+  }
 }
-// A walking machine that bears arms: thin and long-limbed, or (o.heavy) a barrel of a chest on short legs with guns for forearms.
-function droidSolid(K, d, o) {
-  const {c, heavy} = o, B = c.plate, J = c.dark, M = [...B.slice(0, 3), .85], n = [6, 5, 4, 4][d], m = [4, 4, 3, 3][d];
-  if (d === 3) { K.on('chest', () => K.stack(heavy ? [[1.05, 0, 0, .16, .20], [1.42, 0, 0, .22, .29], [1.75, 0, 0, .09, .10]] : [[1.0, 0, 0, .06, .08], [1.47, -.02, 0, .11, .16]], 4, B, 2)); if (!heavy) K.on('head', () => K.stack([[1.60, .03, 0, .07, .05], [1.83, .0, 0, .08, .06]], 4, B, 3)); K.both(s => { const R = s > 0 ? 'R' : 'L', w = heavy ? .085 : .042; K.on('leg' + R, () => K.stack([[.98, 0, .1 * s, w, w], [.51, .01, .1 * s, w, w]], 3, B, 0)); K.on('shin' + R, () => K.stack([[.53, .01, .1 * s, w, w], [0, .03, .105 * s, w * 1.3, w]], 3, B, 0)); }); if (!heavy) manWeapon(K, o.gun, d, {metal: J, dark: J}); else { K.on('foreR', () => K.stack([[1.22, 0, .21, .07, .07], [.70, 0, .21, .05, .05]], 3, B, 0)); K.on('foreL', () => K.run(-.22, [.76, 1.36, -.315, -.285], .22, [.76, 1.36, -.315, -.285], B)); } return; }
-  K.on('pelvis', () => heavy ? K.stack([[1.14, 0, 0, .13, .15], [.98, 0, 0, .14, .19], [.86, 0, 0, .09, .13]], n, B, 2) : (K.stack([[1.02, 0, 0, .070, .115], [.90, 0, 0, .060, .135]], n, B, 3), d < 2 && K.stack([[1.02, 0, 0, .030, .034], [1.18, 0, 0, .030, .034]], 4, J, 0)));
-  K.on('chest', () => { if (heavy) { K.stack([[1.10, 0, 0, .13, .15], [1.24, .01, 0, .21, .25], [1.42, .01, 0, .235, .285], [1.56, -.01, 0, .17, .21], [1.63, -.02, 0, .08, .10]], n, B, 2); if (!d) { K.both(s => K.run(-.26, [1.22, 1.52, .05 * s, .16 * s], -.17, [1.20, 1.54, .04 * s, .17 * s], J, '1')); K.run(.20, [1.27, 1.36, .08, .17], .262, [1.28, 1.35, .09, .16], M, '0'); } }
-    else { K.stack([[1.16, 0, 0, .060, .075], [1.24, .01, 0, .100, .120], [1.44, -.005, 0, .110, .165], [1.50, -.02, 0, .060, .11]], n, B, 3); if (d < 2) K.stack([[1.49, -.01, 0, .024, .024], [1.62, .0, 0, .022, .022]], 4, J, 0); if (!d) { K.run(-.20, [1.20, 1.44, -.095, .095], -.08, [1.18, 1.46, -.105, .105], J, '1'); K.run(.08, [1.34, 1.40, .03, .10], .125, [1.345, 1.395, .035, .095], M, '0'); } } });
-  if (heavy) K.on('head', () => { K.stack([[1.56, .03, 0, .095, .095], [1.70, .03, 0, .098, .098], [1.765, .01, 0, .055, .060]], n, M); if (d < 2) K.run(.09, [1.640, 1.675, -.070, .070], .135, [1.642, 1.673, -.055, .055], c.eye, '0'); });
-  // The head of the thin one: a drum lying across, a bar of an eye round its front, an ear on one side.
-  if (!heavy) K.on('head', () => { K.stack([[1.600, .02, 0, .060, .055], [1.660, .02, 0, .085, .078], [1.770, .01, 0, .085, .080], [1.835, 0, 0, .050, .050]], n, B); if (d < 2) K.run(.06, [1.695, 1.735, -.060, .060], .112, [1.697, 1.733, -.050, .050], c.eye, '0'); if (!d) K.run(-.04, [1.67, 1.90, -.105, -.080], .02, [1.67, 1.78, -.105, -.080], M); });
-  K.both(s => { const R = s > 0 ? 'R' : 'L', q = heavy ? 1.9 : 1, z = s * (heavy ? .245 : .2);
-    K.on('arm' + R, () => { if (d < 2) K.stack([[1.40, 0, z, .050 * q ** .6, .042 * q ** .6], [1.51, 0, z, .052 * q ** .6, .044 * q ** .6]], n, M, 3); K.stack([[1.47, 0, z, .026 * q, .024 * q], [1.17, 0, .205 * s, .024 * q, .023 * q]], m, B, 0); });
-    K.on('fore' + R, () => { if (heavy && s > 0) { K.stack([[1.24, 0, .205, .060, .058], [1.06, 0, .207, .082, .074], [.88, 0, .210, .070, .064]], n, B); if (d < 2) K.stack([[.90, 0, .21, .036, .036], [.62, 0, .21, .030, .030]], 5, J, 2); } else if (heavy) { K.stack([[1.24, 0, -.205, .056, .054], [.88, 0, -.210, .046, .044]], m, B, 3); K.run(-.22, [.76, 1.36, -.315, -.285], .22, [.76, 1.36, -.315, -.285], d ? B : M); if (!d) K.run(-.16, [.83, 1.29, -.335, -.310], .16, [.83, 1.29, -.335, -.310], B); } else { K.stack([[1.19, 0, .205 * s, .030, .028], [.94, 0, .210 * s, .022, .021]], m, B, 1); if (d < 2) K.run(-.022, [.82, .94, .195 * s, .222 * s], .030, [.80, .93, .195 * s, .222 * s], J, ''); } });
-    const w = heavy ? .066 : .036; K.on('leg' + R, () => { if (d < 2) K.stack([[.89, 0, .098 * s, w * 1.35, w * 1.2], [.99, 0, .098 * s, w * 1.35, w * 1.2]], n, J, 3); K.stack([[.95, 0, .098 * s, w * .9, w * .9], [.78, .006, .1 * s, w * 1.25, w * 1.1], [.51, .010, .100 * s, w * .8, w * .8]], m, B, 0); });
-    K.on('shin' + R, () => { if (d < 2) K.stack([[.47, .010, .1 * s, w * 1.1, w * 1.1], [.55, .010, .1 * s, w * 1.1, w * 1.1]], n, J, 3); K.stack([[.51, .010, .1 * s, w * .8, w * .8], [.36, .0, .102 * s, w * 1.25, w * 1.1], [.08, -.004, .105 * s, w * .7, w * .7]], m, B, 0); });
-    K.on('foot' + R, () => { const f = heavy ? .062 : .042; K.run(-.085, [0, .09, .105 * s - f, .105 * s + f], .16, [0, .035, .105 * s - f, .105 * s + f], J, d ? '2' : ''); }); });
-  if (!heavy) manWeapon(K, o.gun, d, {metal: J, dark: J});
+
+// Body plates and load-bearing equipment.
+function manTrunk(K,d,o) {
+  const {on,face,shell,rail,panel}=K, P=MAN_PAINT, X=P.black, A=o.plate, U=o.suit, hard=o.hard;
+  const b=o.gunner?1.075:o.clone ? .98 : 1, n=6;
+  on('pelvis');
+  const belt=hard?(o.clone?P.steel:P.edge):o.blade?P.belt:P.boot;
+  if(d) shell(5,[[o.field?827:876,-4,103,145*b],[1003,0,129,170*b],[1147,0,112,147*b]],[hard?A:o.fleet?P.khaki:U,belt],1);
+  else shell(5,[[o.field?827:876,-4,103,145*b],[993,0,131,170*b],[1070,0,127,168*b],[1151,0,106,141*b]],
+    (j,i)=>j===1?belt:hard?(j===0&&i!==0?X:A):o.fleet?(j===0?P.khaki:A):U,1);
+  if(!d) {
+    panel(133,1003,40,131,1062,40,hard?A:P.chrome);
+    if(hard) panel(135,1018,16,133,1049,17,o.clone?o.mark:P.steel);
+    for(const s of [-1,1]){
+      const c=hard?A:o.fleet?P.belt:P.fieldPlate;
+      rail(68,[988,1065,33,122*s],137,[976,1059,31,121*s],c,s===1?14:26);
+      panel(138,1031,30,138,1054,31,hard?P.edge:X,121*s);
+    }
+  }
+  if(o.blade || o.clone&&o.lead){
+    const tab=o.blade?P.linen:P.fold;
+    panel(146,894,105,139,1006,97,tab);
+  }
+  on('chest');
+  const shoulder=o.fleet?186:205, under=o.fleet?P.shirt:hard?P.seam:U;
+  if(d) shell(n,[[1094,0,113,141*b],[1387,4,150,shoulder*b],[1495,-16,99,139*b]],A,2);
+  else shell(n,[[1094,0,113,141*b],[1227,3,132,171*b],[1387,4,148,shoulder*b],[1495,-16,99,139*b]],
+    (j,i)=>j===0&&!o.fleet?(hard?P.edge:under):j===2&&i===0&&o.fleet?P.shirt:A,2);
+  if(!d){
+    if(hard || o.field || o.blade){
+      // Lower edge of the cuirass, two angled shoulder straps and an ID panel.
+      face([[138,1227,-92],[165,1250,0],[138,1227,92],[128,1198,0]],hard?P.edge:P.seam);
+      for(const s of [-1,1]){
+        face([[139,1229,92*s],[163,1250,0],[169,1378,0],[153,1392,110*s]],A);
+        face([[169,1378,0],[153,1392,110*s],[85,1496,74*s],[85,1496,0]],A);
+        panel(140,1414,14,63,1500,11,o.blade?P.linen:o.clone?o.mark:hard?P.edge:P.seam,103*s,96*s);
+      }
+      if(o.field || o.clone || o.blade) panel(165,1334,20,165,1353,20,o.blade?P.gold:P.id,-58);
+      if(hard) for(const y of [1123,1164]) panel(131+(y-1123)*.15,y,36,132+(y-1123)*.15,y+12,36,P.steel);
+    } else {
+      panel(136,1230,22,154,1388,31,P.shirt);
+      panel(154,1388,31,84,1497,49,P.shirt);
+      for(const s of [-1,1]){
+        panel(139,1247,27,151,1340,32,P.seam,72*s);
+        panel(150,1321,27,152,1342,31,X,72*s);
+      }
+      panel(154,1358,21,155,1377,21,P.id,-62);
+    }
+  }
+  if(o.blade) {
+    if(!d) for(const s of [-1,1]){
+      face([[152,1415,137*s],[116,1476,98*s],[166,1396,27*s],[160,1368,0],[170,1382,66*s]],P.linen);
+      rail(-143,[1445,1530,65,121*s],103,[1450,1491,49,117*s],P.cloak);
+    }
+    return;
+  }
+  if(o.gunner || o.clone&&o.lead){
+    rail(-263,[1085,1465,137],-81,[1100,1460,151],hard?P.edge:P.fieldPlate,1);
+    if(!d){
+      face([[-266,1131,-110],[-266,1415,-110],[-266,1415,110],[-266,1131,110]],hard?A:P.seam,[0,1300,0]);
+      if(o.clone&&o.lead) shell(3,[[1455,-193,9,8,-89],[1900,-218,5,4,-89]],P.seam,2);
+      else for(const s of [-1,1]) shell(3,[[1100,-181,48,39,s*151],[1340,-181,45,38,s*151]],P.steel);
+    }
+  } else if(hard){
+    rail(-177,[1201,1439,103],-85,[1170,1465,127],A,1);
+    if(!d){
+      face([[-179,1268,-79],[-179,1396,-79],[-179,1396,79],[-179,1268,79]],P.edge,[0,1300,0]);
+      face([[-182,1292,-43],[-182,1382,-43],[-182,1382,43],[-182,1292,43]],o.clone?o.mark:A,[0,1300,0]);
+      face([[-139,1023,-99],[-139,1084,-99],[-139,1084,99],[-139,1023,99]],P.steel,[0,1000,0]);
+    }
+  } else if(!o.lead) {
+    rail(-191,[1132,1395,104],-87,[1110,1422,126],o.field?P.fieldPlate:P.vest,1);
+    if(!d) face([[-194,1327,-102],[-194,1386,-102],[-194,1386,102],[-194,1327,102]],o.field?P.field:P.steel,[0,1350,0]);
+  }
 }
-// 2026-12-27 One who leads with a blade (user「白いアーマーにマントで」; docs/jedi-and-clones-2026-12-27.md): nobody in particular. White plates over dark cloth, a closed helmet in a hood, a long tabard, and a cloak from the shoulders to the calves, which is what tells him from
-// the men far off. The hilt is long enough for both hands (MAN.fore) and the blade begins before them.
-function bladeSolid(K, d, o) {
-  const {c} = o, W = c.plate, T = c.cloth, A = c.cloak, X = c.dark, B = c.blade, n = [7, 5, 4, 4][d], m = [5, 4, 3, 3][d];
-  // The cloak: to the waist it goes with the shoulders, below with the hips.
-  K.on('chest', () => K.stack([[1.53, -.13, 0, .040, .150], [1.42, -.165, 0, .045, .225], [1.0, -.19, 0, .042, .245]], 4, A, d > 1 ? 0 : 1)); K.on('pelvis', () => K.stack([[1.05, -.19, 0, .042, .245], [.62, -.225, 0, .046, .285], [.27, -.27, 0, .050, .335]], 4, A, d > 1 ? 0 : 2));
-  if (d === 3) { K.on('chest', () => K.stack([[.92, 0, 0, .13, .17], [1.46, -.02, 0, .15, .25]], 4, W, 0)); K.on('head', () => K.stack([[1.46, -.02, 0, .13, .13], [1.85, -.02, 0, .08, .08]], 4, A, 2)); K.both(s => { const R = s > 0 ? 'R' : 'L'; K.on('leg' + R, () => K.stack([[.98, 0, .095 * s, .09, .08], [.51, .01, .1 * s, .06, .06]], 3, T, 0)); K.on('shin' + R, () => K.stack([[.53, .01, .1 * s, .065, .06], [0, .03, .105 * s, .07, .05]], 3, W, 0)); }); K.on('gun', () => K.run(.34, [1.17, 1.23, -.03, .03], 1.28, [1.18, 1.22, -.02, .02], B, '01')); return; }
-  K.on('pelvis', () => { K.stack([[1.12, 0, 0, .120, .160], [1.0, 0, 0, .135, .180], [.86, 0, 0, .10, .13]], n, T, 2); if (d < 2) K.stack([[1.035, 0, 0, .146, .188], [1.105, 0, 0, .144, .186]], n, X, d ? 0 : 3); K.run(.105, [.58, 1.05, -.105, .105], .150, [.56, 1.05, -.120, .120], c.tab, d ? '0' : ''); });
-  K.on('chest', () => { K.stack([[1.10, 0, 0, .122, .155], [1.20, .005, 0, .148, .185], [1.38, .008, 0, .168, .220], [1.49, -.02, 0, .105, .145]], n, W, 3); if (d < 2) K.run(.10, [1.14, 1.42, -.030, .030], .186, [1.14, 1.40, -.022, .022], T, '0'); if (!d) K.both(s => K.run(-.12, [1.47, 1.535, .07 * s, .17 * s], .12, [1.44, 1.50, .06 * s, .15 * s], A)); });
-  K.on('head', () => { K.stack([[1.555, .015, 0, .092, .084], [1.66, .012, 0, .118, .102], [1.76, .0, 0, .108, .098], [1.825, -.01, 0, .058, .058]], n, W); if (d < 2) K.run(.075, [1.655, 1.700, -.078, .078], .136, [1.658, 1.697, -.050, .050], X, '0');
-    // The hood lies over the helmet and falls to the shoulders.
-    K.run(-.165, [1.46, 1.84, -.115, .115], -.075, [1.46, 1.865, -.130, .130], A, ''); if (d < 2) { K.run(-.09, [1.80, 1.865, -.128, .128], .075, [1.80, 1.850, -.105, .105], A); if (!d) K.both(s => K.run(-.09, [1.46, 1.82, .105 * s, .140 * s], .050, [1.50, 1.82, .108 * s, .130 * s], A)); } });
-  K.both(s => { const R = s > 0 ? 'R' : 'L', a = .205 * s;
-    K.on('arm' + R, () => { K.stack([[1.50, -.005, a, .052, .048], [1.17, 0, .205 * s, .044, .042]], m, T, 1); if (d < 2) K.stack([[1.345, -.005, a + .012 * s, .082, .070], [1.44, -.005, a + .016 * s, .098, .086], [1.535, -.005, a - .010 * s, .060, .050]], n, W, 3); });
-    K.on('fore' + R, () => { K.stack([[1.19, 0, .205 * s, .058, .054], [.94, 0, .210 * s, .042, .040]], m, W, 3); if (d < 2) K.stack([[.945, 0, .210 * s, .036, .032], [.80, .008, .205 * s, .040, .030]], 4, X, d ? 2 : 3); });
-    K.on('leg' + R, () => K.stack([[.99, 0, .090 * s, .095, .082], [.75, .004, .098 * s, .083, .076], [.49, .010, .100 * s, .060, .058]], m, T, d ? 0 : 2));
-    K.on('shin' + R, () => { K.stack([[.55, .012, .100 * s, .070, .064], [.36, 0, .102 * s, .066, .060, 1.1], [.10, -.004, .105 * s, .050, .046]], m, W, d ? 0 : 3); });
-    K.on('foot' + R, () => K.run(-.075, [0, .13, .062 * s, .148 * s], .19, [0, .042, .066 * s, .148 * s], X, d ? d > 1 ? '12' : '1' : '')); });
-  K.on('gun', () => { const y = 1.2; if (d < 2) { K.run(-.10, [y - .020, y + .020, -.020, .020], .33, [y - .020, y + .020, -.020, .020], X); if (!d) for (const x of [-.02, .12, .26]) K.run(x, [y - .026, y + .026, -.026, .026], x + .03, [y - .026, y + .026, -.026, .026], W); } const w = [.017, .019, .026][d]; K.run(.33, [y - w, y + w, -w, w], 1.24, [y - w * .8, y + w * .8, -w * .8, w * .8], B, d ? '0' : ''); K.run(1.24, [y - w * .8, y + w * .8, -w * .8, w * .8], 1.28, [y - .003, y + .003, -.003, .003], B, '0'); });
+function manLimbs(K,d,o){
+  const {on,shell,rail}=K, P=MAN_PAINT, X=P.black, A=o.plate, suit=o.suit;
+  const hard=o.hard, armored=hard||o.blade, m=4;
+  const pants=o.fleet?P.khaki:suit, elbow=armored?X:suit, boot=armored?A:P.boot;
+  for(const s of [1,-1]){
+    const R=s>0?'R':'L', z=205*s;
+    const cap=o.gunner&&s>0&&o.hard?P.steel:o.lead&&s>0&&!o.blade?(o.clone?P.gold:o.field?P.fieldPlate:P.orange):o.clone?o.mark:o.fleet?suit:A;
+    on('arm'+R);
+    if(!d){
+      const half=[1349,-3,71,69,214*s], shoulder=[1443,-7,86,79,210*s], end=[1518,-8,51,49,196*s];
+      shell(5,[[1143,0,45,44,z],half,shoulder,end],[hard?A:suit,cap,armored?A:o.field?P.fieldPlate:suit],2);
+    } else shell(4,[[1144,0,43,42,z],[1358,0,63,59,z],[1506,-6,60,57,202*s]], [hard?A:suit,cap],2);
+    on('fore'+R);
+    const glove=o.fleet?P.skin:X;
+    if(!d&&armored) shell(m,[[1197,0,51,50,z],[1106,0,54,51,z],[928,3,42,38,208*s],[791,8,40,37,z]], [elbow,A,glove],2);
+    else shell(m,[[1194,0,50,48,z],[934,3,42,38,208*s],[791,8,40,37,z]],[armored?A:suit,glove],2);
+    on('leg'+R);
+    if(!d&&hard) {
+      shell(4,[[925,0,89,76,93*s],[572,7,61,56,99*s],[487,6,54,53,100*s]], [A,X],2);
+    } else shell(m,[[966,0,87,77,93*s],[518,10,59,55,100*s]],hard?A:pants,2);
+    if(o.blade||o.lead&&o.clone){
+      const base=o.blade?573:760, tab=o.blade?P.linen:P.fold;
+      K.panel(93,base,59,102,936,56,tab,s*65,s*59);
+      if(!d&&o.blade) K.panel(96,base,58,97,base+25,58,o.lead?P.gold:P.tunic,s*65);
+    }
+    on('shin'+R);
+    if(!d) {
+      shell(4,[[532,10,55,55,100*s],[o.fleet?349:433,0,62,55,101*s],[95,-3,43,41,105*s]],
+        [armored?A:pants,boot],1);
+      if(armored){
+        const a=o.clone?o.mark:A;
+        rail(51,[444,565,50,100*s],87,[463,548,40,100*s],a,2);
+      }
+    } else shell(4,[[542,9,61,56,100*s],[90,-3,43,42,105*s]],boot,1);
+    on('foot'+R);
+    const f=105*s;
+    rail(-76,[0,132,47,f],181,[0,45,49,f],boot,d?34:3);
+  }
 }
-const MC = {white: [.90, .91, .92], indigo: [.17, .20, .46], glow: [.78, 1, .84]/* gives light of its own (VS_MAN) */, moss: [.30, .34, .28], coal: [.15, .16, .18], iron: [.33, .37, .41], ash: [.47, .51, .54], olive: [.33, .34, .27], drab: [.26, .26, .20], sand: [.52, .46, .36], pale: [.80, .80, .77], khaki: [.50, .44, .33], brown: [.34, .27, .20], blue: [.26, .33, .44], skin: [.68, .52, .42], cloth: [.42, .35, .27], glass: [.95, .62, .25], black: [.10, .11, .12], rust: [.50, .40, .30], slate: [.30, .33, .38]};
-const SHOCK = {helm: 'shut', plate: 2, big: 1.14, coat: 1, c: {cloth: MC.coal, plate: MC.iron, helm: MC.iron, dark: MC.black, eye: MC.glass, pack: MC.coal}}, LINE = {helm: 'brim', coat: 1, boots: 1, c: {cloth: MC.olive, helm: MC.drab, dark: MC.coal, face: MC.skin, scarf: MC.drab, pack: MC.brown, kit: MC.brown}}, RANGER = {helm: 'high', plate: 1, big: .98, pouch: [-.13, -.04, .05, .14], c: {cloth: MC.sand, plate: MC.moss, helm: MC.sand, dark: MC.coal, face: MC.skin, scarf: MC.blue, pack: MC.khaki, kit: MC.brown}}, PARTISAN = {helm: 'cap', c: {cloth: MC.cloth, helm: MC.brown, dark: MC.coal, face: MC.skin, scarf: MC.khaki, pack: MC.brown, kit: MC.brown}}, BLADE = {c: {plate: MC.white, cloth: MC.slate, tab: MC.ash, cloak: MC.indigo, dark: MC.black, blade: MC.glow}}, THIN = {c: {plate: MC.rust, dark: MC.coal, eye: MC.glass}};
-// The kinds, by name: what builds them, how tall they stand (m). The third of each army carries its heavy weapon, the second leads.
-const MAN_KINDS = {shock: [manSolid, {...SHOCK, pack: 'box', gun: 'carbine'}, 1.86], shockLead: [manSolid, {...SHOCK, cape: 1, gun: 'pistol'}, 1.90], shockGun: [manSolid, {...SHOCK, big: 1.2, pack: 'ammo', gun: 'heavy'}, 1.90],
-  line: [manSolid, {...LINE, pack: 'roll', gun: 'rifle'}, 1.80], lineLead: [manSolid, {...LINE, helm: 'peak', c: {...LINE.c, helm: MC.olive}, gun: 'pistol'}, 1.82], lineGun: [manSolid, {...LINE, pack: 'ammo', gun: 'heavy'}, 1.82],
-  ranger: [manSolid, {...RANGER, pack: 'box', gun: 'short'}, 1.82], rangerLead: [manSolid, {...RANGER, pack: 'tall', gun: 'short'}, 1.82], rangerGun: [manSolid, {...RANGER, big: 1.04, pack: 'ammo', gun: 'heavy'}, 1.84],
-  partisan: [manSolid, {...PARTISAN, pack: 'roll', gun: 'rifle'}, 1.78], partisanLead: [manSolid, {...PARTISAN, coat: 1, gun: 'pistol'}, 1.80], partisanGun: [manSolid, {...PARTISAN, pack: 'ammo', gun: 'heavy'}, 1.80],
-  jedi: [bladeSolid, BLADE, 1.86], jediLead: [bladeSolid, BLADE, 1.86],
-  droid: [droidSolid, {...THIN, gun: 'carbine'}, 1.90], droidLead: [droidSolid, {...THIN, c: {...THIN.c, plate: MC.sand}, gun: 'pistol'}, 1.96], droidHeavy: [droidSolid, {heavy: 1, c: {plate: MC.slate, dark: MC.black, eye: MC.glass}}, 1.95]};
+
+// Two coarse shapes retain the shoulder width, head profile, weapon length and leg colours.
+function manFar(K,d,o){
+  const {on,shell,rail,face}=K, P=MAN_PAINT, X=P.black, A=o.plate, U=o.suit, far=d===3;
+  const machine=o.droid, heavy=o.heavy, thin=machine&&!heavy, armored=o.hard||o.blade;
+  const leg=machine||o.hard?A:o.fleet?P.khaki:U, boot=machine||armored?A:P.boot;
+  const g=heavy?1.08:thin ? .52 : 1, b=heavy?285:thin?148:far?234:201;
+  on('chest');
+  if(far) {
+    shell(4,[[thin?947:879,0,thin?69:119,thin?90:154],[heavy?1560:1485,-16,thin?128:heavy?180:142,b]],A,2);
+  } else {
+    on('pelvis');
+    shell(4,[[872,0,thin?60:101,thin?125:141],[1163,0,thin?46:110,thin?58:145]],thin?P.bronze:leg,1);
+    on('chest');
+    shell(heavy?6:5,[[1110,0,thin?52:115,thin?76:142],[1386,-5,thin?111:heavy?203:147,b],[heavy?1643:1512,-16,thin?75:95,thin?104:154]],A,2);
+    if(o.gunner||o.clone&&o.lead) rail(-256,[1120,1462,133],-65,[1117,1462,144],A,1);
+  }
+  on('head');
+  if(heavy) shell(3,[[1450,121,100,84],[1731,32,89,63]],P.alloy,2);
+  else if(thin) {
+    shell(3,[[1424,-13,41,33],[1767,-20,48,46]],P.bronze,0);
+    if(far){
+      const back=[-69,1680,0],l=[-60,1831,-54],r=[-60,1831,54],tip=[221,1598,0],mid=[-22,1741,0];
+      const col=o.lead?P.yellow:A;
+      face([l,r,tip],col,mid); face([back,l,tip],col,mid); face([back,r,tip],col,mid); face([back,l,r],col,mid);
+    } else rail(-62,[1696,1832,57],212,[1557,1632,38],o.lead?P.yellow:A);
+  } else {
+    const hat=o.blade?P.cloak:o.helm;
+    if(far) shell(3,[[1471,1,122,113],[1832,-14,103,105]],hat,2);
+    else shell(4,[[1484,5,79,82],[1660,0,117,108],[1825,-13,79,82]],
+      [o.hard?hat:o.blade?P.fold:P.skin,hat],2);
+    if(!far&&o.hard) K.panel(119,1662,96,108,1718,91,X);
+  }
+  for(const s of [1,-1]){
+    const R=s>0?'R':'L', z=205*s;
+    if(!far){
+      on('arm'+R);
+      shell(3,[[1480,0,85*g,77*g,thin?176*s:z],[1136,0,52*g,52*g,z]],o.fleet?U:o.clone?o.mark:A,1);
+      on('fore'+R);
+      shell(3,[[1200,0,56*g,52*g,z],[793,3,43*g,38*g,z]],armored||machine?A:U,0);
+    }
+    on('leg'+R);
+    shell(3,[[978,0,91*g,82*g,93*s],[492,6,64*g,56*g,100*s]],leg,0);
+    on('shin'+R);
+    if(far){
+      const a=[63*g,535,100*s-62*g],b=[63*g,535,100*s+62*g],c=[-56*g,535,100*s];
+      const e=[108*g,0,105*s],f=[-42*g,0,105*s],mid=[4,288,103*s];
+      face([a,b,e],boot,mid); face([b,c,f,e],boot,mid); face([c,a,e,f],boot,mid);
+    } else shell(3,[[535,8,67*g,62*g,100*s],[71,0,48*g,50*g,105*s]],boot,0);
+    if(!far){
+      // A closed heel and one sloping upper face, shared by the two toe corners.
+      const z0=105*s,t=47*g,h=[-72,0,z0-t],i=[-72,0,z0+t],j=[-72,122,z0+t],k=[-72,122,z0-t];
+      const p=[174,0,z0-t],q=[174,0,z0+t],mid=[8,47,z0];
+      face([h,i,j,k],boot,mid); face([h,k,p],boot,mid); face([i,j,q],boot,mid); face([k,j,q,p],boot,mid);
+    }
+  }
+  if(!heavy) manWeapon(K,d,o);
+  else { on('gun'); rail(-54,[1132,1216,49,12],475,[1152,1193,36,12],P.seam,far?0:2); }
+}
+function manSolid(K,d,o){
+  if(o.blade){
+    const {cloak,fold}=MAN_PAINT, n=d===0?6:4;
+    const cloth=(j,i)=>i===0||i===3?fold:cloak;
+    K.on('chest');
+    K.shell(n,[[1517,-116,45,147],[1011,-190,39,246]],cloth,d<2?1:0);
+    K.on('pelvis');
+    K.shell(n,[[1050,-186,42,241],[294,-269,44,328]],cloth,d<2?2:0);
+  }
+  if(d>=2) return manFar(K,d,o);
+  manTrunk(K,d,o);
+  manHead(K,d,o);
+  manLimbs(K,d,o);
+  manWeapon(K,d,o);
+}
+// The light chassis has an exposed central spine, a raked optical head and a radio pack.
+// The heavy chassis has a recessed sensor cowl, a ribbed waist and a forearm emitter.
+function droidSolid(K,d,o) {
+  if(d>=2) return manFar(K,d,o);
+  const {on,rail,shell,panel,face}=K, P=MAN_PAINT, X=P.black, A=o.plate, H=o.heavy, M=H?P.steel:P.bronze;
+  const n=d?4:6, m=d?3:4, stripe=o.lead?P.yellow:M;
+  on('pelvis');
+  shell(n,[[880,1,53,H?136:105],[969,-5,H?104:76,H?168:128],[1020,0,H?85:57,H?107:75]], [M,A],3);
+  if(H){
+    shell(n,[[977,0,89,106],[1248,-5,126,148]],P.seam,0);
+    if(!d) for(const y of [1040,1105,1170]) panel(106+(y-1040)*.15,y,66,109+(y-1040)*.15,y+21,64,M);
+    on('chest');
+    shell(6,[[1129,3,127,139],[1289,-5,184,234],[1460,-15,202,267],[1610,-28,142,205],[1695,-40,91,106]],
+      (j,i)=>j===0?M:i===0&&j>1?P.seam:j>1?P.alloy:A,3);
+    rail(129,[1241,1491,113],204,[1322,1451,89],A,2);
+    if(!d) {
+      rail(-206,[1280,1520,137],-121,[1242,1587,153],M,1);
+      for(const s of [-1,1]){
+        face([[202,1450,83*s],[146,1569,99*s],[105,1517,220*s],[145,1449,185*s]],P.alloy);
+        face([[-207,1300,46*s],[-207,1480,46*s],[-207,1480,120*s],[-207,1300,120*s]],P.seam,[0,1350,0]);
+      }
+      panel(206,1381,12,206,1406,12,P.lamp,-64);
+    }
+    on('head');
+    shell(5,[[1445,153,53,57],[1581,128,82,78],[1694,44,94,76],[1735,22,43,44]],(j,i)=>i===0&&j===1?M:P.alloy);
+    panel(212,1567,39,203,1596,37,X);
+    if(!d) panel(214,1574,22,208,1586,20,P.lamp);
+  } else {
+    shell(m,[[984,-13,31,36],[1180,-8,34,41]],M,0);
+    on('chest');
+    shell(n,[[1130,0,50,69],[1248,2,93,105],[1413,-2,100,160],[1489,-15,63,119]],
+      (j,i)=>j===0?M:j===2&&i===0&&o.lead?P.yellow:A,3);
+    rail(-201,[1181,1498,76],-69,[1156,1480,87],A,1);
+    shell(3,[[1466,-159,7,8,-48],[1820,-179,4,4,-48]],M,2);
+    if(!d){
+      rail(-215,[1225,1418,49],-195,[1219,1422,52],M,1);
+      rail(-221,[1301,1399,40],-210,[1298,1401,42],A,1);
+      panel(101,1335,44,102,1381,46,o.lead?P.yellow:M);
+      panel(104,1345,19,104,1362,18,P.id);
+    }
+    shell(4,[[1425,0,30,173],[1474,0,29,173]],M,0);
+    shell(m,[[1468,-15,25,26],[1574,-5,26,26]],M,0);
+    on('head');
+    shell(m,[[1531,-6,23,23],[1740,-18,26,24]],A,0);
+    // Longitudinal stepped wedge. The neck joins under the rear section.
+    rail(-86,[1685,1795,38],11,[1679,1827,67],A,1);
+    rail(11,[1679,1827,67],91,[1639,1760,55],o.lead?P.yellow:A,0);
+    rail(91,[1639,1760,55],217,[1563,1646,35],A,2);
+    if(!d){
+      for(const s of [-1,1]){
+        face([[30,1730,66*s],[33,1767,66*s],[76,1747,60*s],[70,1708,60*s]],X,[0,1745,0]);
+        face([[117,1644,53*s],[179,1605,44*s],[194,1620,42*s],[122,1663,53*s]],M,[60,1663,0]);
+      }
+      panel(218,1577,26,218,1589,26,M);
+      rail(-79,[1594,1736,23],-39,[1624,1746,28],stripe,9);
+    }
+  }
+  for(const s of [1,-1]){
+    const R=s>0?'R':'L', z=205*s, u=H?65:32;
+    on('arm'+R);
+    if(d) shell(4,[[1143,0,u*.72,u*.71,z],[1446,0,u+10,u+12,z],[H?1557:1512,0,u,u,198*s]], [A,H?P.alloy:o.lead?stripe:A],2);
+    else shell(4,[[1143,0,u*.72,u*.71,z],[1363,0,u*.84,u*.83,z],[1457,0,u+15,u+16,z],[H?1557:1512,0,u,u,198*s]], [H?M:A,A,H?P.alloy:o.lead?stripe:A],3);
+    on('fore'+R);
+    if(H) {
+      shell(4,[[1212,0,58,56,z],[1090,-4,74,73,z],[802,3,52,51,z]], [M,A],3);
+      if(s>0){
+        on('gun');
+        rail(-81,[1122,1223,52,12],148,[1126,1221,54,12],A);
+        if(d) rail(141,[1150,1195,48,12],476,[1154,1191,42,12],X,2);
+        else for(const t of [-1,1]) rail(141,[1150,1195,17,12+t*24],476,[1154,1191,17,12+t*24],X,2);
+      } else rail(-41,[764,900,44,z],51,[784,912,40,z],M);
+    } else {
+      shell(m,[[1193,0,36,32,z],[938,1,25,24,z]],A,1);
+      rail(-26,[805,962,22,z],37,[816,935,26,z],M);
+    }
+    on('leg'+R);
+    if(d) shell(4,[[960,0,u*1.14,u*1.07,96*s],[495,5,u*.87,u*.80,100*s]],A,0);
+    else shell(4,[[954,-1,u,u,96*s],[780,6,u*1.23,u*1.08,98*s],[495,5,u*.80,u*.72,100*s]],A,0);
+
+    on('shin'+R);
+    shell(4,[[467,4,u*1.14,u*1.12,100*s],[551,4,u*1.14,u*1.12,100*s]],M);
+    if(d) shell(4,[[511,0,u,u*.92,100*s],[72,0,u*.74,u*.73,105*s]],A,0);
+    else shell(4,[[511,0,u*.80,u*.75,100*s],[336,-11,u*1.07,u,102*s],[72,0,u*.68,u*.67,105*s]],A,0);
+    on('foot'+R);
+    rail(-80,[0,107,H?55:37,105*s],173,[0,40,H?63:42,105*s],A);
+  }
+  if(!H) manWeapon(K,d,o);
+}
+const MAN_KINDS = (() => {
+  const p=MAN_PAINT, all={};
+  function squad(key,kit,gun,heights){
+    for (const [i,suffix] of ['','Lead','Gun'].entries()){
+      const weapon=i===2?'heavy':i===1&&!kit.clone?'pistol':gun;
+      all[key+suffix]=[manSolid,{...kit,lead:i===1,gunner:i===2,gun:weapon},heights[i]];
+    }
+  }
+  squad('shock',{hard:true,plate:p.porcelain,helm:p.porcelain,suit:p.black},'carbine',[1.86,1.90,1.90]);
+  squad('line',{field:true,plate:p.fieldPlate,helm:p.cap,suit:p.field},'rifle',[1.80,1.82,1.82]);
+  squad('ranger',{hard:true,clone:true,mark:p.blue,plate:p.ice,helm:p.ice,suit:p.seam},'compact',[1.82,1.82,1.84]);
+  squad('partisan',{fleet:true,plate:p.vest,helm:p.porcelain,suit:p.shirt},'scout',[1.78,1.80,1.80]);
+  for(const lead of [false,true]) all[lead?'jediLead':'jedi']=[manSolid,{blade:true,lead,plate:p.porcelain,helm:p.porcelain,suit:p.tunic},1.86];
+  all.droid=[droidSolid,{droid:true,plate:p.sand,gun:'carbine'},1.90];
+  all.droidLead=[droidSolid,{droid:true,plate:p.sand,lead:true,gun:'pistol'},1.96];
+  all.droidHeavy=[droidSolid,{droid:true,plate:p.iron,heavy:true},1.95];
+  return all;
+})();
 // How far a level's surface is from the near one's, in metres (nine corners of ten lie nearer; measured in tests/ground-soldiers-2026-12-27.cjs).
 const MAN_ERROR = [0, .022, .045, .09];
 // SOLDIERS[kind]: {size: height, levels: [{data: FIGURE_VERTEX numbers a point (x, y, z, bone, normal, 0, colour, how much of it is the army's), n: points, tris, errorM}]}, made when first asked for.
@@ -6532,11 +7037,12 @@ const SOLDIERS = {}; for (const [k, [make, o, H]] of Object.entries(MAN_KINDS)) 
 // The level a soldier is drawn at from so far (m), by the vehicles' rule (turretFarMesh): the coarsest that is less than LOD_SWITCH_PX off on the screen. was: the one it has, kept a little longer; k: how many times more may be off where a device is short of time.
 function soldierLevel(kind, dist, focal, was = -1, k = 1) { const l = SOLDIERS[kind].levels; for (let i = l.length - 1; i > 0; i--) if (l[i].errorM * focal / Math.max(1, dist) < LOD_SWITCH_PX * k * (was >= i ? 1.12 : 1)) return i; return 0; }
 // d of a list for setSoldiers holds FIGURE_STRIDE numbers for each man: 0–2 the place under him (from the view's origin), 3–5 forward (level), 6–8 the ground's normal there (his feet, or all of him when he lies, follow it), 9 his height (m), 10 how far his aim is
-// raised (rad), 11 –, 12–14 his army's colour, 15 and 16 two poses (rows of soldierPoses, with the way to the next), 17 how much of the second, 18 –, 19 fade (1 there … 0 gone).
+// raised (rad), 11 how much higher the pose at 18 is put, 12–14 his army's colour, 15 and 16 two poses (rows of soldierPoses, with the way to the next), 17 how much of the second (below 0: only above the hips; 1 and so much: only the hips and legs), 18 the pose of all above the hips (row + 1; 0: that at 15), 19 fade (1 there … 0 gone).
 const GLSL_MAN = `attribute vec4 aI;attribute vec4 aJ;attribute vec4 aK;attribute vec4 aM;attribute vec4 aN;uniform highp sampler2D uPose;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uUp;uniform vec3 uSun;uniform float uPix;uniform float uH;uniform float uR;uniform float uMist;
-vec4 bone1(float b,float k,float row){return texture2D(uPose,vec2((b*3.0+k+0.5)/64.0,(row+0.5)/256.0));}
+vec4 bone1(float b,float k,float row){return texture2D(uPose,vec2((b*3.0+k+0.5)/64.0,(row+0.5)/512.0));}
 vec4 bone2(float b,float k,float f){float r=floor(f),t=f-r;vec4 v=bone1(b,k,r);return t>0.002?mix(v,bone1(b,k,r+1.0),t):v;}
-vec4 bone(float b,float k){vec4 v=bone2(b,k,aM.w);return aN.y>0.002?mix(v,bone2(b,k,aN.x),aN.y):v;}
+// 2026-12-28 aN.z: a pose of its own for all above the hips (its row and 1; 0 none), aK.w higher than it was made, while the legs go on in theirs; aN.y below 0: only what is above the hips comes from the other pose, above 1 (by as much): only the hips and legs.
+vec4 bone(float b,float k){float up=b>0.5&&b<6.5||b>12.5?1.0:0.0,own=up*step(0.5,aN.z),w=aN.y<0.0?-aN.y*up:aN.y>1.0?(aN.y-1.0)*(1.0-up):aN.y;vec4 v=bone2(b,k,own>0.5?aN.z-1.0:aM.w);if(own>0.5&&k>0.5&&k<1.5)v.w+=aK.w;return w>0.002?mix(v,bone2(b,k,aN.x),w):v;}
 vec3 posed(vec4 a,float b,float k){vec4 x=bone(b,0.0),y=bone(b,1.0),z=bone(b,2.0);return vec3(dot(x,a),dot(y,a),dot(z,a));}
 // All above the waist, and what is held, is raised with the aim about the joint of the chest.
 vec3 aimed(vec3 p,vec3 at){float c=cos(aK.z),s=sin(aK.z);vec3 q=p-at;return at+vec3(q.x*c-q.y*s,q.x*s+q.y*c,q.z);}
@@ -6586,6 +7092,6 @@ Renderer.prototype.drawSoldiers = function (m, opt, shade) {
 };
 // ---------- end of soldiers ----------
 
-return {linkSpans, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, flapPose};
+return {linkSpans, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, YARD_SHAPES, yardFrame, yardIndex, yardIn, yardOut, landAt, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose};
 })();
 
