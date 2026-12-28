@@ -848,23 +848,23 @@
   },
   "consolidator": {
    "combat": {
-    "sha256": "13a085187cf23d374a4e025419fa06cba54847689907f649d15f27d4894ba575"
+    "sha256": "be5ac20bb2404d3e6453374583f9b533918632db6fa0f5e7dc35cd68c5d525f9"
    },
    "design": {
-    "sha256": "390061666dd7d298911b5567414e13feb2173cc604ecb0f7b4465ccd4b37129d",
-    "jsonSha256": "2ee2e73a49ab75005f76e4bc57ff82ea35ffba4150a017f071098f3d53b73c4c",
-    "blueprintSha256": "dd2e64a8f11babf9ba2aaa579c9e2b1f4fcf8d1f553b3a2cd1c594ee16eda9af"
+    "sha256": "52414ca8fd9bee761e4010abbd31d4aea0f2dfad3c65516b8263ee7d2c393754",
+    "jsonSha256": "29bd43aae330eaf313126c8538190aaccdfea0a000795982378f4824523610b9",
+    "blueprintSha256": "3e96e06c73e01f966067d5185a497ab654eccf7ec46ab8fbc532ea9b54706c65"
    },
    "listing": {
     "name": "コンソリデーター級",
     "faction": "empire",
-    "len": 1839.159,
+    "len": 1856,
     "cls": "軽スター・デストロイヤー",
     "craft": false
    },
    "prepared": {
-    "sha256": "63830779aaaab67570dbce8448ca9ea021e734e282b3728f6c228daee9627be6",
-    "jsonSha256": "edb1a148cbd08d1bee27cc0d2d10f9279537f7c821ac815f154cae370db987e0"
+    "sha256": "5b9634ccb87b2a318fc370b25a9c7f94d3fedf1a8085d934c43ff0ee11c903df",
+    "jsonSha256": "826d39abafc8145ed748aeaa3d584c0d7dab0f75430106b02666906cd11c09a2"
    }
   },
   "consular": {
