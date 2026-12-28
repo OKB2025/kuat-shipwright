@@ -1,0 +1,36 @@
+# 動く画面を撮るだけの一時の手順。ゲームには入れない（main へは出さない）。
+name: 動く画面（一時）
+on:
+  push:
+    branches: ['shots/**']
+permissions:
+  contents: read
+concurrency:
+  group: ui-shots-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  shots:
+    name: 動画 ${{ matrix.group }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [up, down, turn, view]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps chromium && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - run: |
+          (python3 -m http.server --directory . 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          sleep 1
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" VER=v1 GROUP=${{ matrix.group }} node .github/ui-shots/film.cjs http://127.0.0.1:8765/
+          ls frames | wc -l
+          ffmpeg -loglevel error -framerate 12 -i frames/%04d.jpg -vf scale=1312:-2 -c:v libx264 -crf 25 -preset slow -pix_fmt yuv420p out.mp4
+          ls -l out.mp4
+          base64 -w 6000 out.mp4 | awk -v n="$(base64 -w 6000 out.mp4 | wc -l)" -v g=${{ matrix.group }} '{print "@@MP4 " g " " (NR-1) " " n " " $0}'
