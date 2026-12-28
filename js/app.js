@@ -18825,7 +18825,7 @@ function bindDeck() {
  document.addEventListener('click', e => { if (!trial.on || !trial.spectate) return; const b = e.target.closest('[data-deck]'); if (b) { if (!b.disabled) deckPress(b.dataset.deck); return; }
   const fe = e.target.closest('.dk-pop [data-vfed]'); if (fe) { const v = fe.dataset.vfed; deck.pop = null; voyOrdersOpen(); voyFedOpen(v.startsWith('g:') ? {g: v.slice(2)} : null); return; }/* the editor lies in the command window's layer */
   if (e.target.closest('.dk-pop')) { voySidebarClick(e); deckRender(); return; }
-  const ar = deckOn() && e.target.closest('.th-tarrow'); if (ar?.dataset.tarrow.startsWith('au')) { const p = voyContactPos(voy.w.units.get(ar.dataset.tarrow.slice(2))); if (p) deckLookAt(p); } });
+  const ar = deckOn() && e.target.closest('.th-tarrow'); if (ar && ar.dataset.tarrow?.startsWith('au')) { const p = voyContactPos(voy.w.units.get(ar.dataset.tarrow.slice(2))); if (p) deckLookAt(p); } });
  for (const [ev, k] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'cancel']]) document.addEventListener(ev, e => { if (k === 'down' ? trial.on && trial.spectate : deck.press) deckMapTouch(e, k); }, {passive: false});
 }
 

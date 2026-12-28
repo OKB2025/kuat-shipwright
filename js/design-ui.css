@@ -443,6 +443,7 @@ body.designer-ui.tut-min #designInfoWindow{top:94px;max-height:min(240px,calc(10
 #trialHud.spectate .th-records{margin:0;padding:0 8px;border:0;background:none;font-size:11px;color:var(--hud-dim);text-shadow:0 0 3px #000,0 0 3px #000}
 .dk-follow{display:grid;justify-items:center;max-width:100%;text-align:center;text-shadow:0 0 3px #000,0 0 3px #000}.dk-follow b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dk-follow small{font-size:10.5px;color:var(--hud-dim)}
 .dk-news{position:absolute;left:var(--th-gl);top:calc(var(--dk-t) + 52px);display:grid;gap:5px;justify-items:start;max-width:min(260px,34cqw);z-index:2;pointer-events:none}
+.dk-g1 .dk-news{top:calc(var(--dk-t) + 140px)}.dk-g2 .dk-news{display:none}/* the guide has the place */
 html #trialHud.spectate .spec-alert{margin:0;min-height:40px;justify-self:start;pointer-events:auto}
 html #trialHud.spectate .spec-log{display:grid;gap:4px;max-width:100%;justify-items:start}html #trialHud.spectate .spec-log li{display:block;max-width:100%;padding:0;border:0;background:none;border-radius:8px;font-size:12px}
 .spec-log button{pointer-events:auto;touch-action:manipulation;display:block;max-width:100%;min-height:30px;padding:3px 10px 3px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font:600 11.5px/1.3 var(--font-ui);color:#d8eef6;background:rgba(8,14,19,.66);border:0;border-left:3px solid #58c4e8;border-radius:7px}.spec-log .foe button{border-left-color:#ff7a5c;color:#ffc3b3}
@@ -485,7 +486,7 @@ html #trialHud.spectate .th-hitcam{left:var(--th-gl);right:auto;top:calc(var(--d
  .voy.over3d .voy-side{top:calc(max(8px,var(--sa-top,0px)) + 50px)!important;bottom:max(6px,var(--sa-bottom,0px) * .5)!important;max-height:none!important}
  .voy.over3d .voy-side :is(.vs-acts,.vs-winbar,.vs-tabs) :is(.btn,button){min-height:38px;font-size:12px}
  .voy.over3d.opswin #voyMap{top:calc(max(8px,var(--sa-top,0px)) + 50px);height:auto;bottom:max(6px,var(--sa-bottom,0px) * .5)}
- html #trialHud.spectate .spec-log li:nth-child(n+3){display:none}.dk-g1 .dk-news{top:calc(var(--dk-t) + 100px)}.dk-g2 .dk-news{display:none}
+ html #trialHud.spectate .spec-log li:nth-child(n+3){display:none}.dk-g1 .dk-news{top:calc(var(--dk-t) + 100px)}
  html #trialHud.spectate .th-hitcam{top:calc(var(--dk-t) + 116px);height:min(130px,34cqh)}
 }
 @container ks (max-width:760px){

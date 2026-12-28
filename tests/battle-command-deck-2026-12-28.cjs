@@ -118,3 +118,7 @@ test('the other half of the mouse pans, a list shuts when chosen from, undetecte
  assert.match(app,/mode = e\.button && trial\.spectate && trial\.specCam === 'fleet' \? 'pan' : 'trialPending'/);assert.match(source('function voySpectateCmd(c)','\n}'),/startsWith\('speed:'\) \|\| c\.startsWith\('cam:'\)\) deck\.pop = null/);
  assert.match(source('function voySpectateHudUpdate(full)','\n}'),/f\(foe\.filter\(voyContactPos\)\)/);assert.match(DECK,/\.dk-pop \[data-vfed\]/);
 });
+test('a click anywhere is taken in its stride: with the window open, on an arrow, beside everything',()=>{
+ const b=battle();b.run("const on={};var document={addEventListener:(k,f)=>{(on[k]=on[k]||[]).push(f);}};bindDeck();");const click=sel=>b.run(`on.click.forEach(f=>f({target:{closest:q=>q===${JSON.stringify(sel)}?{dataset:{tarrow:'au'+w.units.get('${b.by('Tyrant').id}').id}}:null}}))`);
+ click(null);b.run('voy.orders=true');click('.th-tarrow');assert.deepEqual(plain(b.run('deck.off')),[0,0]);b.run('voy.orders=false');click('.th-tarrow');assert.notDeepEqual(plain(b.run('deck.off')),[0,0],'the view goes to the enemy');
+});
