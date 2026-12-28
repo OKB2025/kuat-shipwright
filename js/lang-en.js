@@ -14638,6 +14638,8 @@ Object.assign(root.KS_EN.terms,{
  "上下の位置（m）": "Height position (m)",
  "左右の位置（m）": "Port/starboard position (m)",
  // 2026-12-28 round shapes
+ "面が多い形は、これ以上切り分けられません": "A shape with this many faces cannot be cut further",
+ "切り分けで足した輪だけを消せます": "Only a ring added by Cut can be removed",
  "箱などの構造物を選び、「形」から<b>丸める</b>を押すと、全体がなめらかな丸い形になる。面を引くと膨らみ、辺を<b>切り分け</b>ると、つかめる輪が増える。輪を引くと、そこだけ太くも細くもなる。<b>角を立てる</b>で、選んだ辺だけ角を残せる。もう一度「丸める」で元の角ばった形に戻る。全部丸い艦は、丸めた構造物を船体にして、要らなくなった元の船体を消す": "Select a box or another structure and press <b>Round</b> under Shape: the whole of it becomes a smooth round form. Pull a face to swell it; <b>Cut</b> an edge to add a ring that can be taken hold of. Pull the ring to make the hull wider or narrower there. <b>Sharpen</b> keeps the chosen edges sharp. Press Round again for the angular shape. For a ship that is round all over, use the rounded structure as the hull and delete the first hull if it is not needed",
  "丸い形を作る": "Round Shapes",
  "丸める": "Round",
