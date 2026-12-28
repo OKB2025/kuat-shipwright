@@ -105,6 +105,11 @@ Fractalsponge の [Compellor](https://fractalsponge.net/compellor-class-star-cru
 
 ハッチの多い艦の形の計算では、ハッチごとに艦全体の状態を文字にし直していたので、1 回だけにした（`meshHatches`、`Core.withHeldTexts`）。
 
+## 変えた試験の期待値
+
+- `tests/aim-largest-place-2026-12-25.cjs`：作例の艦の数が 52 から 54 へ。
+- `tests/launch-way-2026-12-27.cjs`：曲がって出入りする口のある艦に、インペラー級が加わった（二股の内側の口は、向かいの艦首を避けて出入りする）。
+
 ## 確かめていないこと
 
 - 画面と iPhone での見た目、動き、開く秒数。見比べた画像は計算で描いた図。
