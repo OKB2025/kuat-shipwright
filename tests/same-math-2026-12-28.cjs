@@ -22,4 +22,4 @@ test('Core, Rts, Ground, Galaxy and what is read after them use it; the rest of 
  vm.runInContext('native.random=()=>.25', cx);assert.equal(vm.runInContext('Math.random()', cx), .25);assert.equal(vm.runInContext('Math.floor(1.5)+Math.max(2,3)', cx), 4);
 });
 // x ** y is the browser's own, and Safari and Chrome differ in it (a square is a square in both)
-test('no power but the square is written with ** in js/core.js and js/gfx.js', () => { for (const f of ['js/core.js', 'js/gfx.js']) { const l = [...read(f).matchAll(/[^/*\n]{0,40}(?<![/*])\*\*(?![*/=])(?!\s*2(?![\d.]))[^\n]{0,30}/g)].map(m => m[0]).filter(s => !/^\s*\/?\*\*/.test(s));assert.deepEqual(l, [], `${f}: write Math.pow(x, y)`); } });
+test('no power but the square is written with ** in js/core.js and js/gfx.js', () => { for (const f of ['js/core.js', 'js/gfx.js']) { const l = [...read(f).matchAll(/[^/*\n]{0,40}(?<![/*])\*\*(?![*/=])(?!\s*2(?![\d.]))[^\n]{0,30}/g)].map(m => m[0]).filter(s => !/^\s*\/?\*\*/.test(s));assert.deepEqual(l, [], `${f}: write Math.pow(x, y)`);assert.doesNotMatch(read(f), /[\w)\]]\s*\*\*=/, `${f}: nor x **= y`); } });
