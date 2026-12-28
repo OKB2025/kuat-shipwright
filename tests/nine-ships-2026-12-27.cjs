@@ -4,10 +4,10 @@
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{run}=require('./helpers/trial-page.cjs')(root),C=run('C'),R=run('R'),data=run('YardFleetData'),D=data.designs,B=data.blueprints,J=v=>JSON.parse(JSON.stringify(v));
 const gz=f=>JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,f)))),given=k=>gz(`assets/source/examples/${k}.json.gz`),stored=k=>gz(`data/examples/${k}/design.json.gz`);
-// key: name, faction, whole length (m), parts, guns and launchers, hatches: as in the files received, but for the Nebula class, made again the same evening (docs/nebula-rebuild-2026-12-27.md; tests/nebula-rebuild-2026-12-27.cjs)
+// key: name, faction, whole length (m), parts, guns and launchers, hatches: as in the files received, but for the Nebula class, made again the same evening (docs/nebula-rebuild-2026-12-27.md; tests/nebula-rebuild-2026-12-27.cjs), and the Republic class's hangar, made again on 2026-12-28 (tests/republic-hangar-2026-12-28.cjs)
 const NINE={arquitens_546:['Arquitens-class Command Cruiser (Type 546)','empire',399,559,16,3],gladiator:['Gladiator-class Star Destroyer','empire',614.947,556,25,3],kontos:['Kontos-class Star Frigate','empire',546.2,131,25,2],
- nebula:['Nebula-class Star Destroyer','rebel',1275,262,13,3],proclamator:['Proclamator-class Star Frigate','republic'/* 2026-12-28 user「プロクラメイターは共和国艦」; it came as the Empire's */,889.6,547,45,4],provocator:['Provocator-class Star Destroyer','republic',883.999,603,63,2],
- republic_sd:['Republic-class Star Destroyer','rebel',1436,389,50,1],secutor:['Secutor-class Star Destroyer','empire',2200,667,356,6],ton_falk:['Ton-Falk-class Escort Carrier','empire',553,301,14,4]},KEYS=Object.keys(NINE);
+ nebula:['Nebula-class Star Destroyer','rebel',1275,155/* 2026-12-28 its small blocks taken off (docs/nebula-hangar-link-2026-12-28.md) */,13,3],proclamator:['Proclamator-class Star Frigate','republic'/* 2026-12-28 user「プロクラメイターは共和国艦」; it came as the Empire's */,889.6,547,45,4],provocator:['Provocator-class Star Destroyer','republic',883.999,603,63,2],
+ republic_sd:['Republic-class Star Destroyer','rebel',1436,393/* 2026-12-28 389 before its hangar was made again (docs/republic-hangar-2026-12-28.md) */,50,1],secutor:['Secutor-class Star Destroyer','empire',2200,667,356,6],ton_falk:['Ton-Falk-class Escort Carrier','empire',553,301,14,4]},KEYS=Object.keys(NINE);
 
 test('the nine are listed with their names, sides and lengths, and nothing of the design moved between the file received and the one the game opens',()=>{
  for(const [k,[name,side,len,parts,fits,hatches]] of Object.entries(NINE)){const l=B[k].listing,a=given(k),b=stored(k);assert.equal(l.name,name);assert.equal(l.faction,side,k);assert.equal(a.faction,side,k);assert.ok(Math.abs(l.len-len)<.01,`${k}: ${l.len} m`);assert.equal(l.craft,false);
@@ -16,6 +16,11 @@ test('the nine are listed with their names, sides and lengths, and nothing of th
   assert.deepEqual(b.plannedGround,a.plannedGround,k);assert.equal(b.plannedAir.reduce((n,r)=>n+r.count,0),a.plannedAir.reduce((n,r)=>n+r.count,0),k);
   const p=D[k].p;assert.ok(D[k].info.mass>0&&D[k].info.cost>0&&p.shieldBuffer>0&&p.accel>0,k);}
  for(const k of ['nebula','republic_sd'])assert.equal(stored(k).plannedGround[0].name,'新共和国陸戦隊・第1連隊');
+});
+// 2026-12-28 (user「セキューターの汚れとそうみたいなのは外して」): 58 pictures lay on the hull (dark spots and streaks, painted windows and landing lights), in the Empire's grey and the Republic's bands alike
+test('the Secutor carries no pictures on its hull, under either flag, and keeps the Republic\'s bands',()=>{
+ for(const d of [given('secutor'),stored('secutor')]){assert.equal(d.decals?.length||0,0);assert.equal(Object.keys(d.decalImages||{}).length,0);}
+ assert.equal(B.secutor_republic.url,B.secutor.url);assert.ok(!B.secutor.variant);assert.equal(B.secutor_republic.variant.livery.marks.length,2);
 });
 test('the fleet battles offer them to their own side, and the automatic fleets and the patrol know them',()=>{
  run('voyEnsureExamples()');const pool=run('voyPool().map(d=>[d.key,d.faction])');for(const k of KEYS)assert.ok(pool.some(([q,f])=>q===k&&f===NINE[k][1]),k);
@@ -36,9 +41,9 @@ test('each fights a Venator in the computed battle: it hits, is hit, and no figu
   for(let s=0;s<300&&!(a.dmgDone>0&&b.dmgDone>0&&s>=120);s+=.5)R.tick(w,.5);
   assert.ok(a.dmgDone>0,k+' hits');assert.ok(b.dmgDone>0,k+' is hit');for(const u of [a,b])for(const v of [u.shield,u.shieldMax,u.dmgDone,...u.pos])assert.ok(Number.isFinite(v),`${k}: ${v}`);}
 });
-test('craft come home to the Nebula and the Republic-class: the place they line up at is out past the bow over the Republic-class hangar, not in it',()=>{
+test('craft come home to the Nebula and the Republic-class: both hangars look aft with nothing of the ship in the way',()=>{
  const craft=re=>Object.keys(R.CRAFT).find(k=>re.test(R.CRAFT[k].name));
- for(const k of ['nebula','republic_sd']){const p=D[k].p,g=R.gateDist({p,pos:[0,0,0],yaw:0},p.mouths[0]);if(k==='republic_sd')assert.ok(g>700&&g<p.len,`${k}: ${g} m`);else assert.equal(g,700,'the Nebula class looks aft and to the sides since it was made again: nothing of its own in the way');
+ for(const k of ['nebula','republic_sd']){const p=D[k].p,g=R.gateDist({p,pos:[0,0,0],yaw:0},p.mouths[0]);assert.equal(g,700,k+': nothing of its own in the way'/* 2026-12-28 the Republic class's hangar looked at its own bow, and its place was 940 m out, until it was made again */);
   for(const [type,turn] of [[/^T-65B/,0],[/^UT-60D/,0],[/^T-65B/,.9]]){const d=J(D[k]),e=J(D.imperial);d.key='A';e.key='B';
    const w=R.createWorld({mode:'test',region:'kuat',seed:13,sensors:false,designs:[d,e],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'A',air:[0,1,2].map(i=>({craft:craft(type),n:type.source.includes('UT')?4:12,wingNo:1+i}))}],[{design:'B',air:[]}]]}),us=[...w.units.values()],u=us.find(u=>u.side===0),t=us.find(u=>u.side===1),S=[...w.squads.values()].filter(s=>s.home===u.id),n=S.reduce((a,s)=>a+s.n,0);
    w.groups.get(t.group).sys=u.sys;t.sys=u.sys;t.pos=C.add(u.pos,[400000,0,0]);for(const x of [t,u])R.orderGroup(w,x.group,{type:'hold'});if(turn)R.orderGroup(w,u.group,{type:'course',hdg:u.yaw+turn});u.p={...u.p,airCtl:999};
