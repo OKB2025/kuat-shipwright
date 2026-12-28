@@ -9,7 +9,7 @@ function device(){
  run(`var C=Core,R=Rts,GD=Ground,ship=null,num=v=>String(Math.round(v)),toast=t=>said.push(t),fleet={saves:[],assets:new Map()},forms=[],
   esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),voy={designs:new Map(),saves:[],setup:null},voyFormStore=()=>forms,voyFormPut=t=>forms.push(t),adopted=[],voyFactionsAdopt=l=>adopted.push(...l),
   voyEnsureExamples=()=>{},voyEnsureDesigns=()=>{},voyObChanged=()=>{},voyDesign=k=>voy.designs.get(k)||voy.designs.get(String(k).split('#')[0])||null,voyShipDesign=sh=>voyDesign(sh.key)||voyDesign(sh.src),
-  voySideOb=(s,i)=>i?s.foeOb:s.ownOb,voyObTgs=ob=>ob.ctgs.flatMap(c=>c.tgs),voySortieShips=s=>voyObTgs(s.ownOb).filter(t=>s.sel[t.id]!==false).flatMap(t=>t.ships),Store={async list(){return store.slice();},async save(r){store.push(r);}};
+  voySideOb=(s,i)=>i?s.foeOb:s.ownOb,voyObTgs=ob=>ob.ctgs.flatMap(c=>c.tgs),voySortieShips=s=>voyObTgs(s.ownOb).filter(t=>s.sel[t.id]!==false).flatMap(t=>t.ships),Store={async list(){return store.slice();},async save(r){if(voy.full&&store.length>=voy.full)throw new Error('この端末の保存領域が足りません。');const i=store.findIndex(q=>q.id===r.id);if(i>=0)store[i]=r;else store.push(r);},async remove(id){const i=store.findIndex(q=>q.id===id);if(i>=0)store.splice(i,1);}};
   for(const [k,d] of Object.entries(YardFleetData.designs))voy.designs.set(k,{key:k,name:d.name,info:d.info,faction:R.FACTIONS[d.faction]?d.faction:'empire',p:C.emptyDesignProfile(d.p)});`);
  run(cut('async function pack(obj)','async function unpack(')+line('function fleetHash(')+line('function findSave(')+cut('// ---------- 2026-12-28 a challenge: the player','function voyDownload('));
  x.setup=(own,ships)=>{x.ships_=ships;return run(`voy.setup={name:'',own:'${own}',foe:'rebel',foeMode:'match',ai:[{strategy:'aggressive',air:'faction'},{strategy:'balanced',air:'faction'}],sel:{},foeSel:{x:false},start:[null,3],deploy:[{},{a:1}],siege:{attacker:1,sys:null,fort:2},ownOb:R.normalizeFleet({ctgs:[{tgs:[{ships:ships_}]}]})}`);};
@@ -63,12 +63,30 @@ test('names from the file reach the page as text; what was left out and another 
  const h=B.run('voyChallengeHTML(voy.setup)');assert.doesNotMatch(h,/<img|<i>/);assert.match(h,/この版で使えない艦 1 隻/);assert.match(h,/版が違います/);assert.match(h,/data-chfile/);assert.match(h,/data-voy="chout"/);
  B.run(`voy.setup.foeMode='match'`);assert.doesNotMatch(B.run('voyChallengeHTML(voy.setup)'),/版が違います/,'gone with the enemy fleet it spoke of');assert.ok(c);
 });
+// 2026-12-28 what the independent review found (docs/challenge-fleet-2026-12-28.md「見直し」)
+test('a vehicle design’s name is plain text wherever it is shown; a faction with a home that is none gets its base’s, and the maps still draw',async()=>{
+ const vd={format:'ks-vehicle',name:'<img src=x onerror=alert(1)>',platform:'vehicle',body:{L:8,W:4,H:3},weapons:[]};B.x.vd_=vd;const ok=B.run('GD.normalizeVehicleDesign?GD.normalizeVehicleDesign({...vd_,format:undefined}):null');
+ await import_(B,await packed(B,{faction:'u_evil',factionDef:{id:'u_evil',name:'<b>x</b>',base:'cis',home:'constructor',eras:['constructor','cw'],strategy:'constructor',ground:{companies:['constructor','constructor','constructor','constructor'],vehicles:{constructor:{aat:1}}}},fleet:{ctgs:[{formation:'constructor',tgs:[{role:'constructor',turnMode:'constructor',formation:'constructor',ships:[{src:'cr90',ground:[{battalions:[{companies:[{troops:10,vehicles:{q:2},vdesigns:{q:{...vd,format:undefined}}}]}]}]}]}]}]}}));
+ const d=plain(B.run('R.factionDef(voy.setup.foe)'));assert.equal(d.id,'u_evil');assert.notEqual(d.home,'constructor');assert.deepEqual(d.eras,['cw']);assert.equal(d.strategy,'balanced');assert.ok(d.ground.companies.every(k=>k!=='constructor'));assert.doesNotMatch(JSON.stringify(d),/</);
+ const t=plain(B.run('voyObTgs(voy.setup.foeOb)[0]'));assert.equal(t.formation,'abreast');assert.ok(!t.role&&!t.turnMode);if(ok){const v=Object.keys(t.ships[0].ground[0].battalions[0].companies[0].vehicles);assert.equal(v.length,1);B.x.v_=v[0];assert.doesNotMatch(B.run('R.VEHICLES[v_].name'),/[<>]/);}
+ assert.match(app,/\$\{esc\(R\.VEHICLES\[k\]\?\.name \|\| k\)\} \$\{n\}`\)\.join\('・'\)/);B.run("R.unregisterFaction('u_evil')");
+});
+test('one heavy craft design in every row is refused before it is worked out; a design it does not use registers no faction',async()=>{
+ const heavy={fleet:{ctgs:[{tgs:[{ships:[{src:'cr90',air:Array.from({length:400},()=>({craft:'a',n:1,storedDesign:0}))}]}]}]},storedDesigns:[{name:'x',craft:{role:'fighter'},pad:'0'.repeat(4e6)}]},f=await packed(B,heavy),t0=performance.now();await assert.rejects(async()=>import_(B,f),/部隊が多すぎます/);assert.ok(performance.now()-t0<3000);
+ await import_(B,await packed(B,{faction:'cis',factionDef:{id:'u_none',name:'x'},fleet:{ctgs:[{tgs:[{ships:[{src:'cr90'}]}]}]}}));assert.equal(B.run('!!R.FACTIONS.u_none'),false);
+});
+test('a design the player made his own out of a guest’s is never written over; a save that fails takes back what was kept',async()=>{
+ const C=device();C.x.setup('empire',[load(C,'imperial','empire')]);await import_(C,file.text);const g=C.store[0];C.store[0]={...g,name:'自分の改造',data:'mine'};delete C.store[0].guest;await import_(C,file.text);assert.equal(C.store.length,2);assert.equal(C.store[0].data,'mine');assert.notEqual(C.store[1].id,g.id);
+ assert.match(app,/s\.saveId = rec\.guest \? newSaveId\(\) : rec\.id;/);
+ const D=device();D.x.setup('empire',[load(D,'imperial','empire')]);const two=await unpackHead(A,file.text);A.x.d_=two.designs[0].data;const d=JSON.parse(await A.run('unpackCapped(d_,1e9)'));d.name='二番';A.x.d_=d;two.designs.push({...two.designs[0],ref:'d2',data:await A.run('pack(d_)')});two.fleet.ctgs[0].tgs[0].ships.push({src:'save:d2',key:'save:d2'});
+ const was=JSON.stringify(plain(D.run('voy.setup')));D.run('voy.full=1');await assert.rejects(async()=>import_(D,await packed(A,two)),/保存領域/);assert.equal(D.store.length,0);assert.equal(JSON.stringify(plain(D.run('voy.setup'))),was);
+});
 test('a made faction travels with its fleet',async()=>{
  A.run(`R.registerFaction({id:'u_guard',name:'星域防衛隊',base:'rebel',color:'#22CC99'})`);A.x.setup('u_guard',[load(A,'cr90','rebel')]);const f=await export_(A);await import_(B,f.text);assert.equal(B.run('voy.setup.foe'),'u_guard');assert.equal(B.run(`R.FACTIONS.u_guard.name`),'星域防衛隊');assert.equal(plain(B.run('adopted')).at(-1).id,'u_guard');
 });
 test('a guest’s design is none of the player’s own: お任せ and the lists it draws on leave it out; the scenario’s file goes through the same checks',()=>{
  assert.match(app,/d\.saveId && !voyIsGuest\(d\.saveId\)/);assert.match(app,/r\.kind === 'ship' && !r\.guest && !voy\.designs\.has/);
- const imp=cut('async function voyScenarioImport(text)','// ---------- 2026-12-28 a challenge');assert.match(imp,/R\.guestGround\(sh\.ground\)/);assert.match(imp,/Store\.save\(await voyDesignRecord\(r\)\)/);
+ const imp=cut('async function voyScenarioImport(text)','// ---------- 2026-12-28 a challenge');assert.match(imp,/R\.guestGround\(sh\.ground\)/);assert.match(imp,/Store\.save\(await voyDesignRecord\(r\)\)/);assert.doesNotMatch(cut('async function voyDesignRecord','// The file of what'),/r\.guest/,'the mark is never taken from a file');
 });
 test('every line of it has its English',()=>{
  const y=vm.createContext({navigator:{language:'en-US'}});for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(read(f),y,{filename:f});const t=s=>vm.runInContext('KSI18n',y).t(s),jp=/[぀-ヿ㐀-鿿]/,src=cut('// ---------- 2026-12-28 a challenge: the player','function voyDownload(')+cut("if (d.voy === 'chout')","if (d.voy === 'sccopy')")+read('js/core.js').split('2026-12-28 a challenge: a fleet sent as a file')[1].split('// The order of battle the battle model takes')[0];

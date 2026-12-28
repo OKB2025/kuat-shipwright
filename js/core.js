@@ -26123,7 +26123,7 @@ function eraOf(...fs) {
 }
 function setCustomPower(id, o) {
  if (!o) { delete CUSTOM[id]; delete POWERS[id]; }
- else { const eras = (o.eras || []).filter(e => ERAS[e]); CUSTOM[id] = {eras: eras.length ? eras : ['gcw'], home: BY[o.home] ? o.home : null, col: o.col || '#8a96a8', name: o.name || id, short: o.short || o.name || id};
+ else { const eras = (o.eras || []).filter(e => Object.hasOwn(ERAS, e)); CUSTOM[id] = {eras: eras.length ? eras : ['gcw'], home: Object.hasOwn(BY, o.home) ? o.home : null, col: o.col || '#8a96a8', name: o.name || id, short: o.short || o.name || id};
   POWERS[id] = {name: CUSTOM[id].name, short: CUSTOM[id].short, col: CUSTOM[id].col, custom: true}; }
  bearCache.clear();
 }
@@ -26930,24 +26930,24 @@ const FORMER_CRAFT_KEYS = Object.freeze({
  dsn10h1bfu_c5w5fj:'walker_landing_craft',dsn5ay37m_13nbkhp:'x_wing_remodel',dsnzho4um_2cxkt9:'zeta_carryall'});
 const craftKeyNow = (k, ref) => typeof k !== 'string' || !k || Object.hasOwn(CRAFT, k) ? k : exampleCraftKeys[typeof ref === 'string' && Object.hasOwn(exampleCraftKeys, ref) ? ref : Object.hasOwn(FORMER_CRAFT_KEYS, k) ? FORMER_CRAFT_KEYS[k] : ''] || k;
 // A definition as stored, with every field checked and missing ones taken from its base faction.
-function normalizeFactionDef(o) {
+function normalizeFactionDef(o) {   // (2026-12-28 Object.hasOwn: it may come in a file from another person, and 'constructor' is no home world)
  if (!o || typeof o !== 'object') return null;
  const id = typeof o.id === 'string' && FACTION_ID.test(o.id) ? o.id : null;if (!id) return null;
  const base = BUILTIN_FACTIONS.includes(o.base) ? o.base : 'empire', b = FACTIONS[base], tpl = REGIMENT_TEMPLATES[base];
  const name = (typeof o.name === 'string' ? o.name.trim().slice(0, 40) : '') || '新しい陣営';
- const eras = keyList(o.eras, 2, e => !!Galaxy.ERAS[e]).filter((e, i, l) => l.indexOf(e) === i);
- const g = o.ground && typeof o.ground === 'object' ? o.ground : {}, comps = keyList(g.companies, 6, k => !!COMPANY_TYPES[k]);
- const veh = {};for (const [type, m] of Object.entries(g.vehicles && typeof g.vehicles === 'object' ? g.vehicles : tpl.vehicles)) { if (!COMPANY_TYPES[type] || !m || typeof m !== 'object') continue; const row = {}; for (const [k, n] of Object.entries(m)) if (VEHICLES[k] && +n > 0) row[k] = clamp(Math.round(+n), 1, 12); if (Object.keys(row).length) veh[type] = row; }
+ const eras = keyList(o.eras, 2, e => Object.hasOwn(Galaxy.ERAS, e)).filter((e, i, l) => l.indexOf(e) === i);
+ const g = o.ground && typeof o.ground === 'object' ? o.ground : {}, comps = keyList(g.companies, 6, k => Object.hasOwn(COMPANY_TYPES, k));
+ const veh = {};for (const [type, m] of Object.entries(g.vehicles && typeof g.vehicles === 'object' ? g.vehicles : tpl.vehicles)) { if (!Object.hasOwn(COMPANY_TYPES, type) || !m || typeof m !== 'object') continue; const row = {}; for (const [k, n] of Object.entries(m)) if (Object.hasOwn(VEHICLES, k) && +n > 0) row[k] = clamp(Math.round(+n), 1, 12); if (Object.keys(row).length) veh[type] = row; }
  const chosen = keyList((Array.isArray(o.craft) ? o.craft : []).map((k, i) => craftKeyNow(k, o.craftRef?.[i])), 6, k => Object.hasOwn(CRAFT, k) && (!CRAFT[k].design || !!CRAFT[k].example))/* 2026-12-20 #163 regression review: a bundled craft (Rts.exampleCraftKeys) may stand in a made faction's wing, as it does in the built-in factions' CRAFT_MIX that a copy starts from */, fl = o.fleet && typeof o.fleet === 'object' ? o.fleet : {};
  const craft = chosen.length ? chosen : CRAFT_MIX[base].slice(), craftRef = craft.map(k => CRAFT[k]?.example || '');
  const rel = k => keyList(o[k], 16, x => x !== id && (BUILTIN_FACTIONS.includes(x) || FACTION_ID.test(x))).filter((x, i, l) => l.indexOf(x) === i);
  const allies = rel('allies'), enemies = rel('enemies').filter(x => !allies.includes(x));
  return {id, v: FACTION_VERSION, name, nameEn: str(o.nameEn, 40).trim(), short: (str(o.short, 16).trim() || name.slice(0, 6)), shortEn: str(o.shortEn, 16).trim(),
   color: hexCol(o.color, b.color), emblem: FACTION_EMBLEMS.includes(o.emblem) ? o.emblem : 'star', paint: FACTION_PAINTS.includes(o.paint) ? o.paint : '',
-  eras: eras.length ? eras : [Galaxy.eraOf(base)], home: Galaxy.BY[o.home] ? o.home : FACTION_HOME[base], base, names: FACTION_NAMES.includes(o.names) ? o.names : {empire: 'imperial', republic: 'rn', rebel: 'rebel', cis: 'cis'}[base],
+  eras: eras.length ? eras : [Galaxy.eraOf(base)], home: typeof o.home === 'string' && Object.hasOwn(Galaxy.BY, o.home) ? o.home : FACTION_HOME[base], base, names: FACTION_NAMES.includes(o.names) ? o.names : {empire: 'imperial', republic: 'rn', rebel: 'rebel', cis: 'cis'}[base],
   fleet: {caps: keyList(fl.caps, 12), escorts: keyList(fl.escorts, 12), recon: keyList(fl.recon, 12), perTg: Number.isFinite(+fl.perTg) && +fl.perTg >= 3 ? clamp(Math.round(+fl.perTg), 3, 6) : 0},
   craft, ...(craftRef.some(Boolean) ? {craftRef} : {}), ground: {name: str(g.name, 30).trim() || tpl.name, companies: comps.length === 4 || comps.length === 6 ? comps : tpl.companies.slice(), vehicles: veh},
-  air: o.air === 'strip' ? 'strip' : o.air === 'standard' ? 'standard' : DOCTRINE[base] ? 'strip' : 'standard', strategy: AI_STRATEGY[o.strategy] ? o.strategy : 'balanced', allies, enemies};
+  air: o.air === 'strip' ? 'strip' : o.air === 'standard' ? 'standard' : DOCTRINE[base] ? 'strip' : 'standard', strategy: Object.hasOwn(AI_STRATEGY, o.strategy) ? o.strategy : 'balanced', allies, enemies};
 }
 // The definition of any faction, made or built in (a built-in one is assembled from its tables, as the starting point
 // of a copy); an unknown id gives null.
@@ -26976,7 +26976,7 @@ function unregisterFaction(id) {
 }
 const customFactions = () => Object.values(FACTIONS).filter(f => f.custom).map(f => f.def);
 // A faction id as stored somewhere (a scenario side, a design, a mission): kept when known, else the fallback.
-const factionOr = (id, fallback = 'empire') => FACTIONS[id] ? id : fallback;
+const factionOr = (id, fallback = 'empire') => typeof id === 'string' && Object.hasOwn(FACTIONS, id) ? id : fallback;
 // How two factions stand: 'enemy' when either names the other an enemy, else 'ally' when either names it an ally.
 function factionRelation(a, b) {
  if (!a || !b || a === b) return 'self';const ra = FACTION_REL[a] || {}, rb = FACTION_REL[b] || {};
@@ -32721,8 +32721,8 @@ function normalizeFleet(ob) {
   return {id: uid(sh.id), src, key: str(sh.key, 80) || src, ...named(sh, '無名艦'), air: Array.isArray(sh.air) ? sh.air.slice(0,400).map(q=>normalizeSquadRow(q)).filter(Boolean) : [],
    ground: fleetGroundRows(sh), carried: Array.isArray(sh.carried) ? sh.carried.filter(x => x && (typeof x.src === 'string' || typeof x.key === 'string')).slice(0, 60).map(x => ({src: str(x.src, 80) || str(x.key, 80), key: str(x.key, 80) || str(x.src, 80), name: str(x.name, 48)})) : []}; };
  for (const c of Array.isArray(ob?.ctgs) ? ob.ctgs.slice(0, 40) : []) {
-  const ctg = {id: uid(c?.id), ...named(c, `第${out.ctgs.length + 1}合同任務群`), ...(FORMATIONS[c?.formation]||/^tpl:[\w-]{1,40}$/.test(c?.formation||'')?{formation:c.formation}:{}), tgs: []};
-  for (const t of Array.isArray(c?.tgs) ? c.tgs.slice(0, 40) : []) ctg.tgs.push({id: uid(t?.id), ...named(t, `第${out.ctgs.length + 1}${ctg.tgs.length + 1}任務群`), formation: FORMATIONS[t?.formation] || /^tpl:[\w-]{1,40}$/.test(t?.formation || '') ? t.formation : 'abreast', ...(TF_ROLES[t?.role] ? {role: t.role} : {}), ships: (Array.isArray(t?.ships) ? t.ships.slice(0, 40) : []).map(shipRow).filter(Boolean), ...(TURN_MODES[t?.turnMode] ? {turnMode: t.turnMode} : {}), ...(t?.autoForm != null ? {autoForm: !!t.autoForm} : {})});
+  const ctg = {id: uid(c?.id), ...named(c, `第${out.ctgs.length + 1}合同任務群`), ...(Object.hasOwn(FORMATIONS,c?.formation)||/^tpl:[\w-]{1,40}$/.test(c?.formation||'')?{formation:c.formation}:{}), tgs: []};
+  for (const t of Array.isArray(c?.tgs) ? c.tgs.slice(0, 40) : []) ctg.tgs.push({id: uid(t?.id), ...named(t, `第${out.ctgs.length + 1}${ctg.tgs.length + 1}任務群`), formation: Object.hasOwn(FORMATIONS, t?.formation) || /^tpl:[\w-]{1,40}$/.test(t?.formation || '') ? t.formation : 'abreast', ...(Object.hasOwn(TF_ROLES, t?.role) ? {role: t.role} : {}), ships: (Array.isArray(t?.ships) ? t.ships.slice(0, 40) : []).map(shipRow).filter(Boolean), ...(Object.hasOwn(TURN_MODES, t?.turnMode) ? {turnMode: t.turnMode} : {}), ...(t?.autoForm != null ? {autoForm: !!t.autoForm} : {})});
   out.ctgs.push(ctg);
  }
  const nums = [...used].map(x => /^o(\d+)$/.exec(x)).filter(Boolean).map(m => +m[1]);out.next = Math.max(out.next, ...nums, 1);
@@ -32732,7 +32732,7 @@ function normalizeSide(sd, i, sector) {
  sd = sd && typeof sd === 'object' ? sd : {};const faction = factionOr(sd.faction, i % 2 ? 'rebel' : 'empire'), fleet = normalizeFleet(sd.fleet), ids = new Set(fleet.ctgs.flatMap(c => c.tgs.map(t => t.id)));
  const sel = {}, deploy = {};for (const [k, v] of Object.entries(sd.sel || {})) if (ids.has(k) && v === false) sel[k] = false;
  for (const [k, v] of Object.entries(sd.deploy || {})) if (ids.has(k)) { const d = normalizeDeploy(v, sector); if (d.sys != null || d.heading != null || d.speed > 0) deploy[k] = d; }
- return {faction, label: str(sd.label, 40), control: SIDE_CONTROL[sd.control] ? sd.control : i ? 'ai' : 'player', strategy: AI_STRATEGY[sd.strategy] ? sd.strategy : 'balanced', air: AIR_DOCTRINES[sd.air] ? sd.air : 'faction',
+ return {faction, label: str(sd.label, 40), control: Object.hasOwn(SIDE_CONTROL, sd.control) ? sd.control : i ? 'ai' : 'player', strategy: Object.hasOwn(AI_STRATEGY, sd.strategy) ? sd.strategy : 'balanced', air: Object.hasOwn(AIR_DOCTRINES, sd.air) ? sd.air : 'faction',
   start: Number.isInteger(sd.start) && sd.start >= 0 && (!sector || sector.systems[sd.start]) ? sd.start : null, auto: ['match', 'same'].includes(sd.auto) ? sd.auto : null, fleet, sel, deploy};
 }
 function normalizeScenario(raw) {
@@ -32761,10 +32761,18 @@ function scenarioFromJSON(text) { let raw; try { raw = JSON.parse(String(text));
 // The file comes from another person. Nothing in it is taken as it stands: the sizes are checked before anything is worked out, a row keeps only the fields below, each of its own kind,
 // and a ship, craft or vehicle that this version does not have stays out (left says how many). The figures of a ship are not in the file: they are worked out here from its design.
 const CHALLENGE_FORMAT = 'ks-challenge', CHALLENGE_VERSION = 1;
-const CHALLENGE_MAX = Object.freeze({file: 16e6/* characters of the file */, text: 64e6/* and of what is packed in it */, design: 2e6, designText: 24e6/* the same of one design */, designs: 40, ships: 60/* a side, as in a sortie */, wings: 24000, regiments: 2400, carried: 3600/* what sixty ships may hold (normalizeFleet) */});
+const CHALLENGE_MAX = Object.freeze({file: 16e6/* characters of the file */, text: 64e6/* and of what is packed in it */, design: 2e6, designText: 24e6/* the same of one design */, designs: 40, ships: 60/* a side, as in a sortie */, wings: 24000, regiments: 2400, carried: 3600/* what sixty ships may hold (normalizeFleet) */, craftText: 5e6, craftSum: 1e9, companies: 1e5});
 const rowsOf = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object' && !Array.isArray(x)) : [], whole = (v, a, b) => Number.isFinite(+v) ? clamp(Math.round(+v), a, b) : a;
+// Every name of it is plain text: the signs that markup is made of become their wide forms, wherever the name may be shown later.
+const plainText = v => typeof v === 'string' ? /[<>"`]/.test(v) ? v.replace(/[<>"`]/g, c => ({'<': '＜', '>': '＞', '"': '”', '`': '’'})[c]) : v : Array.isArray(v) ? v.map(plainText) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [plainText(k), plainText(x)])) : v;
+// What working out the squadrons may cost: one design may stand in every row, and each row reads it through.
+function guestWingsCheck(ships) {
+ const size = new Map();let sum = 0, own = 0;const bundled = new Set(Object.values(CRAFT).map(c => c.snapshot).filter(Boolean));
+ for (const sh of ships) for (const q of rowsOf(sh.air)) { delete q.dims;const d = q.design;if (!d || typeof d !== 'object') continue;let n = size.get(d);if (n === undefined) { size.set(d, n = JSON.stringify(d).length);if (n > CHALLENGE_MAX.craftText || !bundled.has(d) && ++own > CHALLENGE_MAX.designs) throw new Error('艦に載せた部隊が多すぎます'); } if ((sum += n) > CHALLENGE_MAX.craftSum) throw new Error('艦に載せた部隊が多すぎます'); }
+ let men = 0;for (const sh of ships) for (const r of rowsOf(sh.ground)) for (const b of rowsOf(r.battalions)) if ((men += Array.isArray(b.companies) ? b.companies.length : 0) > CHALLENGE_MAX.companies) throw new Error('艦に載せた部隊が多すぎます');
+}
 function guestGround(rows) {
- return rowsOf(rows).slice(0, 40).map(r => ({name: str(r.name, 60, '地上部隊'), ...(Object.hasOwn(FACTIONS, r.faction) ? {faction: r.faction} : {}), battalions: rowsOf(r.battalions).slice(0, 400).map(b => ({name: str(b.name, 60), companies: rowsOf(b.companies).slice(0, 24).map(c => {
+ return rowsOf(plainText(rows)).slice(0, 40).map(r => ({name: str(r.name, 60, '地上部隊'), ...(Object.hasOwn(FACTIONS, r.faction) ? {faction: r.faction} : {}), battalions: rowsOf(r.battalions).slice(0, 400).map(b => ({name: str(b.name, 60), companies: rowsOf(b.companies).slice(0, 24).map(c => {
   const vehicles = {}, vdesigns = {};
   for (const [k, n] of Object.entries(c.vehicles && typeof c.vehicles === 'object' ? c.vehicles : {}).slice(0, 40)) {
    const own = c.vdesigns && typeof c.vdesigns === 'object' && Object.hasOwn(c.vdesigns, k) ? c.vdesigns[k] : null, key = Object.hasOwn(VEHICLES, k) ? k : own && groundHooks.register ? groundHooks.register(own) : null;
@@ -32784,6 +32792,7 @@ function guestFleet(ob, refOf) {
  if (!ships.length) throw new Error('艦隊が入っていません');
  if (ships.length > CHALLENGE_MAX.ships) throw new Error(`艦が多すぎます（${CHALLENGE_MAX.ships} 隻まで）`);
  if (n('air') > CHALLENGE_MAX.wings || n('ground') > CHALLENGE_MAX.regiments || n('carried') > CHALLENGE_MAX.carried) throw new Error('艦に載せた部隊が多すぎます');
+ guestWingsCheck(ships);
  const fleet = normalizeFleet({ctgs: rowsOf(ob.ctgs).map(c => ({...c, tgs: rowsOf(c.tgs).map(t => ({...t, ships: rowsOf(t.ships).map(sh => { left.craft += Array.isArray(sh.air) ? sh.air.length : 0; return {...sh, air: rowsOf(sh.air), ground: guestGround(sh.ground), carried: rowsOf(sh.carried)}; })}))}))});
  for (const c of fleet.ctgs) for (const t of c.tgs) t.ships = t.ships.map(sh => {
   const ref = refOf(sh);if (!ref) { left.ships++; left.craft -= sh.air.length; return null; }
@@ -32818,11 +32827,11 @@ function challengeDesigns(raw) {
  return out;
 }
 function challengeIn(raw, refOf) {
- challengeDesigns(raw);raw = storedDesignsIn(raw);
- const def = raw.factionDef ? normalizeFactionDef(raw.factionDef) : null, fresh = def && !Object.hasOwn(FACTIONS, def.id);if (fresh) registerFaction(def);
+ challengeDesigns(raw);const {designs, ...body} = raw;raw = storedDesignsIn(plainText(body));
+ const own = raw.factionDef ? normalizeFactionDef(raw.factionDef) : null, def = own && own.id === raw.faction ? own : null/* only the one its fleet sails under */, fresh = def && !Object.hasOwn(FACTIONS, def.id);if (fresh) registerFaction(def);
  let got;try { got = guestFleet(raw.fleet, refOf); } catch (e) { if (fresh) unregisterFaction(def.id);throw e; }
  const {fleet, left} = got, faction = typeof raw.faction === 'string' && Object.hasOwn(FACTIONS, raw.faction) ? raw.faction : 'rebel';
- return {name: str(raw.name, 60) || `${FACTIONS[faction].name}の艦隊`, faction, factions: def && def.id === faction ? [def] : [], ai: guestAI(raw.ai), formations: rowsOf(raw.formations).slice(0, 64).map(normalizeFormation).filter(Boolean), fleet, left, ships: fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships)).length, game: raw.game && typeof raw.game === 'object' ? {profile: whole(raw.game.profile, 0, 1e6)} : null};
+ return {name: str(raw.name, 60) || `${FACTIONS[faction].name}の艦隊`, faction, factions: def ? [def] : [], fresh: fresh ? def.id : null, ai: guestAI(raw.ai), formations: rowsOf(raw.formations).slice(0, 64).map(normalizeFormation).filter(Boolean), fleet, left, ships: fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships)).length, game: raw.game && typeof raw.game === 'object' ? {profile: whole(raw.game.profile, 0, 1e6)} : null};
 }
 // The order of battle the battle model takes from an editor's: the chosen task groups (pick: ids, or all), the ships
 // whose design is ready, each wing cut to what its hangars can launch (shipStow), the first ship of each task group its

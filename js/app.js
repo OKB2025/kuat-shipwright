@@ -4516,7 +4516,7 @@ let pendingSave = null;
 // Saved ship designs that are finished (not provisional), newest first, as background preparation items (see createPreloader).
 async function savedDesignPreloadItems(limit=24){
   let all=[];try{all=await Store.list();}catch(e){return [];}
-  return all.filter(r=>r&&r.kind==='ship'&&!r.provisional&&r.data).sort((a,b)=>(b.savedAt||0)-(a.savedAt||0)).slice(0,limit).map(r=>({key:'save:'+r.id+'-'+r.savedAt,load:async()=>{const d=await unpack(r.data);return d&&typeof d==='object'?d:null;}}));
+  return all.filter(r=>r&&r.kind==='ship'&&!r.provisional&&!r.guest/* a friend's is prepared when it sails */&&r.data).sort((a,b)=>(b.savedAt||0)-(a.savedAt||0)).slice(0,limit).map(r=>({key:'save:'+r.id+'-'+r.savedAt,load:async()=>{const d=await unpack(r.data);return d&&typeof d==='object'?d:null;}}));
 }
 function prepareSavedCombat(design) {
   if (typeof YardEngineClient === 'undefined' || !design) return [];
@@ -4585,7 +4585,7 @@ const SAVE_CONVERSION_FLAGS = ['consolidatedParts', 'retiredCells', 'retiredHabi
 async function loadSaved(id) {
   try {
     const rec = (await Store.list()).find(r => r.id === id); if (!rec) throw new Error('見つかりません');
-    const s = C.deserialize(await unpack(rec.data),{deferPlacementGeometry:true}); s.saveId = rec.id;
+    const s = C.deserialize(await unpack(rec.data),{deferPlacementGeometry:true}); s.saveId = rec.guest ? newSaveId() : rec.id;/* 2026-12-28 a design that came with a challenge stays as it came: a save of it is the player's own, a new one */
     // 2026-12-16 #116 (user「変換したらそれで保存して次は出さない」): a save converted on load is written back to its own record at once, so
     // the next load reads the converted design and shows no notice again. Only the record's design data is replaced: its class, length,
     // time and state stay as they were (saveCurrent here would store a provisional 「計算中」 record before the figures arrive, and that
@@ -16630,10 +16630,10 @@ async function unpackCapped(str, max) {
  return out + dec.decode();
 }
 // A design from another person as a saved record: it must open here, and only these fields are kept.
-async function voyDesignRecord(r, text = null) {
+async function voyDesignRecord(r, text = null, guest = '') {
  if (r.data.length > R.CHALLENGE_MAX.design) throw new Error('設計が大きすぎます');
  text = text ?? await unpackCapped(r.data, R.CHALLENGE_MAX.designText);const s = C.deserialize(JSON.parse(text), {deferPlacementGeometry: true}), len = Number.isFinite(+r.len) && +r.len > 0 ? +r.len : s.hull?.L || 0;
- return {id: r.id, kind: 'ship', name: String(r.name || s.name || '設計艦').slice(0, 60), savedAt: Number.isFinite(+r.savedAt) && +r.savedAt > 0 ? Math.round(+r.savedAt) : Date.now(), cls: typeof r.cls === 'string' ? r.cls.slice(0, 60) : '', len, faction: typeof r.faction === 'string' && Object.hasOwn(C.DESIGN_FACTIONS, r.faction) ? r.faction : 'any', data: r.data, ...(r.guest ? {guest: r.guest} : {})};
+ return {id: r.id, kind: 'ship', name: String(r.name || s.name || '設計艦').slice(0, 60), savedAt: Number.isFinite(+r.savedAt) && +r.savedAt > 0 ? Math.round(+r.savedAt) : Date.now(), cls: typeof r.cls === 'string' ? r.cls.slice(0, 60) : '', len, faction: typeof r.faction === 'string' && Object.hasOwn(C.DESIGN_FACTIONS, r.faction) ? r.faction : 'any', data: r.data, ...(guest ? {guest} : {})};
 }
 // The file of what the player's side would sail with. left: the ships whose design could not be put in.
 async function voyChallengeExport(s) {
@@ -16663,12 +16663,14 @@ async function voyChallengeImport(text, s = voy.setup) {
  for (const d of R.challengeDesigns(raw)) {
   try {
    const t = await unpackCapped(d.data, R.CHALLENGE_MAX.designText), guest = t.length.toString(36) + 'x' + fleetHash(t) + fleetHash(t.slice(t.length >> 1) + t.length), old = all.find(r => r.guest === guest) || saves.find(r => r.guest === guest);
-   const rec = old || await voyDesignRecord({...d, id: 'guest' + guest, name: d.name + '（挑戦状）', savedAt: Date.now(), guest}, t);if (!old) saves.push(rec);ready.set(d.ref, rec.id);
+   let id = 'guest' + guest;for (let i = 2; all.some(r => r.id === id); i++) id = 'guest' + guest + 'n' + i;   // (never over a record that is there)
+   const rec = old || await voyDesignRecord({...d, id, name: d.name + '（挑戦状）', savedAt: Date.now()}, t, guest);if (!old) saves.push(rec);ready.set(d.ref, rec.id);
   } catch (e) { bad++;console.warn('challenge design refused', d.ref, e?.message); }
  }
  const used = new Set(), refOf = sh => { const m = /^save:(d\d{1,3})$/.exec(sh.src);if (m) { const id = ready.get(m[1]); if (!id) return null; used.add(id); return {src: 'save:' + id, key: 'save:' + id}; } return voyExampleKey(sh.src) ? {src: sh.src, key: voyExampleKey(sh.key) ? sh.key : sh.src} : null; };
  let ch;try { ch = R.challengeIn(raw, refOf); } catch (e) { throw /[ぁ-ん]/.test(e?.message || '') ? e : new Error('挑戦状の中身が壊れています'); }
- for (const r of saves) if (used.has(r.id)) await Store.save(r);
+ const kept = [];try { for (const r of saves) if (used.has(r.id)) { kept.push(r.id);await Store.save(r); } }
+ catch (e) { for (const id of kept) await Store.remove(id).catch(() => {});if (ch.fresh) R.unregisterFaction(ch.fresh);throw e; }   // all of it or nothing
  voy.saves = await Store.list();fleet.saves = voy.saves;
  voyFactionsAdopt(ch.factions);const have = new Set(voyFormStore().map(t => t.id));for (const t of ch.formations) if (!have.has(t.id)) voyFormPut(t);
  Object.assign(s, {foe: ch.faction, foeOb: ch.fleet, foeMode: 'manual', foeSel: {}, side: 0, editing: null, siege: null});s.ai[1] = ch.ai;s.start[1] = null;s.deploy[1] = {};voy.foeOb = null;voyEnsureDesigns(s.foeOb);
@@ -16820,7 +16822,7 @@ function voyOrbatSheet() {
   const gs = (e.ground || []).map(r => R.regimentTotals(r)), troops = gs.reduce((n, x) => n + x.troops, 0), veh = gs.reduce((n, x) => n + x.size, 0), L = stow?.lift;
   const vehRows = stow ? stow.vehicles.map(v => `<li class="${v.unembarked || !v.landable ? 'bad' : ''}"><b>${esc(v.name)}</b> ${num(v.embarked)} / ${num(v.count)} 両${v.loaded ? `（輸送機に ${num(v.loaded)}）` : ''}${v.unembarked ? ` · ${num(v.unembarked)} 両入らず` : ''}${v.embarked && !v.landable ? ' · 積める輸送機なし' : ''}</li>`).join('') : '';
   body = `${R.factionBase(voyEdFac(voy.setup)) === 'cis' ? voyBar('ドロイド格納（空き容積）', troops, R.troopRoom(d.info, 'cis'), x => num(Math.round(x)) + ' 体') : voyBar('兵員枠（乗員分を除く）', troops, R.troopRoom(d.info, voyEdFac(voy.setup)), x => num(Math.round(x)) + ' 名')}${stow ? `<div class="vo-wing"><h4>車両と降下</h4>${vehRows ? `<ul class="vo-veh-fit">${vehRows}</ul>` : '<p class="muted">車両はありません。</p>'}<p class="note">${L && L.transports.length ? `1回の降下：兵員 ${num(L.troops)} 名${L.vehicleSize > 0 ? `・車両 ${num(L.vehicleSize, 1)} サイズ` : ''}（${Object.entries(L.transports.reduce((m, x) => { const k = R.CRAFT[x.type]?.name || x.name || x.type; m[k] = (m[k] || 0) + x.n; return m; }, {})).map(([k, n]) => `${esc(k)} ${num(n)} 機`).join('・')}）` : '輸送機（シャトル・揚陸艇）が搭載されていません。地上部隊は輸送機で降ろします（「航空隊」で輸送機の中隊を加えてください）。'}</p></div>` : voyBar('車両（車両区画・貨物区画）', veh, d.info.vehicleCap || 0, x => num(x, 1))}
-  ${(e.ground || []).map((r, ri) => { const t = R.regimentTotals(r); return `<details class="vo-reg"><summary><b>${esc(r.name)}</b><span>${num(t.troops)} 名${Object.keys(t.vehicles).length ? ' · ' + Object.entries(t.vehicles).map(([k, n]) => `${R.VEHICLES[k]?.name || k} ${n}`).join('・') : ''}</span><button type="button" class="btn sm ghost" data-regdel="${ri}" aria-label="連隊を外す">×</button></summary>
+  ${(e.ground || []).map((r, ri) => { const t = R.regimentTotals(r); return `<details class="vo-reg"><summary><b>${esc(r.name)}</b><span>${num(t.troops)} 名${Object.keys(t.vehicles).length ? ' · ' + Object.entries(t.vehicles).map(([k, n]) => `${esc(R.VEHICLES[k]?.name || k)} ${n}`).join('・') : ''}</span><button type="button" class="btn sm ghost" data-regdel="${ri}" aria-label="連隊を外す">×</button></summary>
    ${r.battalions.map((b, bi) => `<div class="vo-bat"><h5>${esc(b.name)}</h5>${b.companies.map((c, ci) => `<div class="vo-co"><span>${esc(c.name)}</span><label>兵員<input type="number" data-co="${ri}.${bi}.${ci}" data-cok="troops" value="${c.troops}" min="0" max="600"></label>${voyVehicleSelect(ri, bi, ci, c, voyEdFac(voy.setup))}</div>`).join('')}</div>`).join('')}</details>`; }).join('') || '<p class="muted">連隊がありません。</p>'}
   <div class="voy-row"><button type="button" class="btn sm" data-vo="regadd">連隊を追加（${esc(R.REGIMENT_TEMPLATES[voyEdFac(voy.setup)]?.name || '連隊')}）</button>${GD.armiesOf(voyEdFac(voy.setup)).filter(k => GD.ARMIES[k].base === R.factionBase(voyEdFac(voy.setup))).map(k => `<button type="button" class="btn sm" data-vo="armyadd" data-army="${k}">戦闘団を追加（${esc(GD.ARMIES[k].name)}）</button>`).join('')}<button type="button" class="btn sm ghost" data-vo="grdefault">陸戦隊を自動編成</button><button type="button" class="btn sm ghost" data-vo="grclear">陸戦隊をすべて外す</button></div>
   <p class="note">1個中隊は144名です。4個中隊で1個大隊（576名）、4個大隊で1個連隊（2,304名）を編成します。分離主義は6個中隊で1個大隊です。移乗攻撃には乗艦中の陸戦隊を投入します。陸戦隊がいない場合は、乗員の5%を艦内保安要員として投入できます。車両は、寸法に応じて輸送機の積載区画か、航空機と共用の格納庫に収容します。「陸戦隊を自動編成」を押すと、現在の編成が置き換わります。</p>`;
