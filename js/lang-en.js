@@ -14345,6 +14345,7 @@ Object.assign(root.KS_EN.terms,{
  "宇宙港に着いて荷を扱い、また出ていく民間船の数です。描画が重いときは減らしてください。「なし」では宇宙港も出ません。": "How many civilian ships call at the spaceport, handle cargo and leave again. Choose fewer if the picture runs slowly. With None there is no spaceport either.",
  "民間船がハイパースペースや惑星から宇宙港に着き、桟橋で荷を扱って、また出ていきます（民間船は照準の対象外です）。ときおり敵対勢力の艦艇が出現して交戦になり、撃退すればパトロールを続けます。": "Civilian ships reach the spaceport from hyperspace and from the planet, handle cargo at its piers and leave again. Civilian ships cannot be targeted. Hostile warships occasionally appear; defeat them to continue your patrol.",
  "宇宙港の3Dモデルを準備中…": "Preparing the spaceport's 3D model…",
+ "港の艦に接触": "Contact with a ship at the port",
  "宇宙港に接触": "Contact with the spaceport",
  "前方に宇宙港": "Spaceport ahead",
  "宇宙港": "Spaceport",
