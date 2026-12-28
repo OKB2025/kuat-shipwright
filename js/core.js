@@ -26655,13 +26655,15 @@ function squadFuelHomeS(s,home,run=false){
  return run?FUEL_HOME.run*Math.max(squadWayHomeS(s,home,true),squadWayHomeS(s,home,hurt))/* with its rounds gone, or called back before it could let them go */+FUEL_HOME.runPad:FUEL_HOME.spare*squadWayHomeS(s,home,hurt)+FUEL_HOME.pad;
 }
 // The way home flown out: the seconds of full power it takes.
+// Beside a carrier that makes way faster than a craft flies with its shield up it is stowed, as its carrier is, and is reckoned as it flies now: at the shield-up speed it would never catch it.
 function squadWayHomeS(s,home,hurt){
  const p=s.drive.p,m=p.propulsion,top=Math.max(1,C.propulsionTerminalSpeed(p)),fed=s.ind?squadTurnFed(s):1,v=top*(hurt?1:C.CRUISE_SPEED_TARGET.target),a=Math.max(1,Math.min(m.ratedAccelMps2,Number.isFinite(m.accelerationLimitMps2)?m.accelerationLimitMps2:Infinity)*C.FLEET_RULES.accelScale);/* with its shield up, whatever it flies with now: stowed it is far faster, and would have to come home at this once an enemy is found */
- const d=sub(home.pos,s.pos),l=len(d),V=home.velocity||[0,0,0],e=l>1?scale(d,1/l):[1,0,0],vel=s.vel||[0,0,0],over=sub(vel,scale(e,dot(vel,e))),f=len(over)>1?norm(over):norm(C.cross(e,Math.abs(e[1])<.9?[0,1,0]:[1,0,0])),hx=dot(V,e),hy=dot(V,f),rate=Math.max(.01,sqTurnRate(s));
- let x=l,y=0/* its carrier from it */,sp=len(vel),h=sp>1?Math.atan2(dot(vel,f),dot(vel,e)):Math.PI,need=0,t=0;
+ const d=sub(home.pos,s.pos),l=len(d),V=home.velocity||[0,0,0],e=l>1?scale(d,1/l):[1,0,0],vel=sub(s.vel||[0,0,0],V)/* all of it as its carrier sees it: beside one at the controlled speed a squadron has hardly any way to go */,over=sub(vel,scale(e,dot(vel,e))),f=len(over)>1?norm(over):norm(C.cross(e,Math.abs(e[1])<.9?[0,1,0]:[1,0,0])),hx=dot(V,e),hy=dot(V,f),rate=Math.max(.01,sqTurnRate(s));
+ if(C.cruising(s.drive)&&len(V)>v){const u=sqSpeed(s);return Math.PI/rate+l/Math.max(u*.25,u-Math.max(0,dot(V,e)));}/* stowed it has its way in a second or two: it comes about and closes */
+ let x=l,y=0/* its carrier from it */,sp=Math.min(top,len(vel)),h=sp>1?Math.atan2(dot(vel,f),dot(vel,e)):Math.PI,need=0,t=0;
  for(;t<FUEL_HOME_MAX_S;t++){const r=Math.hypot(x,y),way=Math.atan2(y,x);let turn=way-h;turn-=2*Math.PI*Math.round(turn/(2*Math.PI));if(r<3000){need+=Math.abs(turn)/rate;break;}/* at its carrier: it only comes about and brakes */if(r<sp*sp/(2*a)&&Math.abs(turn)<.3)break;
-  const slow=fed<1&&t<FUEL_HOME.formS,step=Math.min(Math.abs(turn),slow&&t<FUEL_HOME.turnS?rate*fed:s.ind&&t<FUEL_HOME.turnS?rate:Math.min(rate,a/Math.max(1,sp)));h+=Math.sign(turn)*step;const off=Math.abs(turn)-step,want=Math.min(slow?v*(1-FUEL_HOME.join*(1-fed)):v,Math.sqrt(2*a*r))*Math.max(.08,Math.cos(off)),gain=a*(1-Math.min(1,sp/top)**2);
-  need+=sp-want>a?.5/* it slows, mostly by itself */:hurt||slow||off>.05||want-sp>gain?1:FUEL_HOME.cruise;sp=want>sp?Math.min(want,sp+gain):Math.max(want,sp-a);x+=hx-sp*Math.cos(h);y+=hy-sp*Math.sin(h);}
+  const slow=fed<1&&t<FUEL_HOME.formS,step=Math.min(Math.abs(turn),slow&&t<FUEL_HOME.turnS?rate*fed:s.ind&&t<FUEL_HOME.turnS?rate:Math.min(rate,a/Math.max(1,sp)));h+=Math.sign(turn)*step;const off=Math.abs(turn)-step,gone=(hx*x+hy*y)/Math.max(1,r)/* its carrier makes off from it at this */,pace=slow?v*(1-FUEL_HOME.join*(1-fed)):v,want=Math.min(Math.max(v*.25,pace-Math.max(0,gone)),Math.sqrt(2*a*r))*Math.max(.08,Math.cos(off)),gain=a*(1-Math.min(1,sp/top)**2);
+  need+=sp-want>a?.5/* it slows, mostly by itself */:hurt||slow||off>.05||want-sp>gain?1:FUEL_HOME.cruise;sp=want>sp?Math.min(want,sp+gain):Math.max(want,sp-a);x-=sp*Math.cos(h);y-=sp*Math.sin(h);}
  return need+1.1*sp/a/* braking to its carrier */;
 }
 const FUEL_HOME_MAX_S=600;/* past any craft's tank */
@@ -26674,7 +26676,7 @@ function squadFuelLow(w,s){
 function squadSystemsTick(w,dt) {
  if(!(dt>0)||!Number.isFinite(dt))return;
  const look=Math.floor(w.time)!==Math.floor(w.time-dt);/* the fuel once a second */for(const s of w.squads.values()){
-  if(look&&s.n>0&&squadFuelLow(w,s)){squadSystemsReturn(w,s,'fuel');blog(w,s.sys,`${s.name||'中隊'}：燃料が帰りの分になり帰艦`,{side:s.side});}
+  if(look&&s.n>0&&squadFuelLow(w,s)){squadSystemsReturn(w,s,'fuel');blog(w,s.sys,`${s.name||'中隊'}：燃料が帰りの分になり帰艦`,{side:s.side,sq:s.id,own:true});}
   const craft=CRAFT[s.craft],c=craft?.systems;if(!c?.managed||!(s.n>0)||s.state==='docked'||s.state==='lost')continue;
   if(s.laserGas===undefined)s.laserGas=Number.isFinite(c.laserGasSeconds)?Math.max(0,c.laserGasSeconds):null;
   if(s.lifeSupport===undefined)s.lifeSupport=Number.isFinite(c.lifeSupportHours)?Math.max(0,c.lifeSupportHours)*3600:null;
@@ -27708,9 +27710,9 @@ function deployGroup(w, g, fromSys, slot = null) {
  else if (sideBearing(w, g.side, sys.pos)) { const b = sideBearing(w, g.side, sys.pos); dir = norm([b[0], 0, b[1]]); }
  else { const nb = sys.links.map(ei => w.sector.edges[ei]).map(e => S[e.a === sys.id ? e.b : e.a]).sort((p, q) => routeCost(w.sector, q.id, w.sides[g.side === 0 ? 1 : 0].start) - routeCost(w.sector, p.id, w.sides[g.side === 0 ? 1 : 0].start))[0], c = nb ? nb.pos : [w.sector.size / 2, w.sector.size / 2], d = norm([c[0] - sys.pos[0], 0, c[1] - sys.pos[1]]); dir = len(d) > 0 ? d : [1, 0, 0]; }
  const pull = fromSys != null && g.pulled?.sys === g.sys ? g.pulled : null;delete g.pulled;if (pull) dir = scale(pull.dir, -1);/* 2026-12-28 brought out on its way past (wellCatch): there, heading as it was */
- const us = g.units.map(id => w.units.get(id)).filter(alive), fw = scale(dir, -1), side = [-dir[2], 0, dir[0]], dist = fromSys != null || w.siege?.attacker === g.side && dp?.heading != null && dp.sys == null/* 2026-12-26 a siege: from the side the scenario says, as far off as the others that arrive, not among the defenders */ ? RULES.arrive : 30000;
+ const us = flagFirst(g, g.units.map(id => w.units.get(id)).filter(alive)), fw = scale(dir, -1), side = [-dir[2], 0, dir[0]], dist = fromSys != null || w.siege?.attacker === g.side && dp?.heading != null && dp.sys == null/* 2026-12-26 a siege: from the side the scenario says, as far off as the others that arrive, not among the defenders */ ? RULES.arrive : 30000;
  if (slot == null) { slot = 0; for (const h of w.groups.values()) if (h !== g && h.side === g.side && h.sys === g.sys && !h.transit) slot++; }
- const spanOf = (m, o) => m.length ? Math.max(...o.map(q => Math.abs(q[2]))) * 2 + formationGaps(m).gz : 0, offs = us.length ? groupSlots(w, g, us).offs : [], beside = slot > 0 ? [...w.groups.values()].filter(h => h !== g && h.side === g.side && h.sys === g.sys && !h.transit).map(h => { const m = h.units.map(id => w.units.get(id)).filter(alive);return m.length ? spanOf(m, groupSlots(w, h, m).offs) : 0; }) : []/* 2026-12-28 room for the widest of them */, width = Math.max(4000, spanOf(us, offs), ...beside), shift = (slot % 2 ? 1 : -1) * Math.ceil(slot / 2) * (width + 3000);
+ const spanOf = (m, o) => m.length ? Math.max(...o.map(q => Math.abs(q[2]))) * 2 + formationGaps(m).gz : 0, offs = us.length ? groupSlots(w, g, us).offs : [], beside = slot > 0 ? [...w.groups.values()].filter(h => h !== g && h.side === g.side && h.sys === g.sys && !h.transit).map(h => { const m = flagFirst(h, h.units.map(id => w.units.get(id)).filter(alive));return m.length ? spanOf(m, groupSlots(w, h, m).offs) : 0; }) : []/* 2026-12-28 room for the widest of them */, width = Math.max(4000, spanOf(us, offs), ...beside), shift = (slot % 2 ? 1 : -1) * Math.ceil(slot / 2) * (width + 3000);
  // 2026-12-01 Out of hyperspace (fromSys): the line may be shifted and the stop chosen (g.arrive, setArrival); the stop is kept short of
  // what bars the way, and a convoy in the way that the group did not stop short of stops it there in an emergency (HYPER_SPACE).
  let base = add(scale(dir, dist), side, shift), emergency = null, lineOf = null, arriveV = 0, arriveFoe = false, arriveDep = false, arriveBack = 0;const foes = [];
@@ -28262,7 +28264,7 @@ function departGroup(w, g) {
  // Craft aboard go along; airborne craft with their own drive follow independently.
  for(const id of g.units){const u=w.units.get(id);if(alive(u)&&u.sys!=null)followDepartingCarrier(w,u,from,sp.dest);}
  for (const id of g.units) { const u = w.units.get(id); if (!alive(u)) continue; if (u.sys != null){u.hyperEntryVelocity=[...(u.velocity||[0,0,0])];u.hyperT = w.time;u.hyperE=0;}delete u.hyperBurst; u.jump = null; u.sys = null; u.velocity = [0, 0, 0];
-  for (const sid of u.squads) { const s = w.squads.get(sid); if (!s) continue; if (s.state === 'docked') s.sys = null; else if (s.state !== 'lost' && !s.raid && !s.follow) { if ((s.ops?.k === 'launch' ? s.n - opsDone(w, s) : s.ops?.k === 'land' ? opsDone(w, s) : 0) > 0) { const n = opsCut(w, from, s, false, 'behind', null); if (n) blog(w, from, `${s.name}の ${n} 機が母艦の離脱に間に合わず喪失`, {side: s.side}); if (s.n > 0) { dockSquad(w, s, u); s.sys = null; continue; } } craftLostBehind(w, s, from); } } }
+  for (const sid of u.squads) { const s = w.squads.get(sid); if (!s) continue; if (s.state === 'docked') s.sys = null; else if (s.state !== 'lost' && !s.raid && !s.follow) { if ((s.ops?.k === 'launch' ? s.n - opsDone(w, s) : s.ops?.k === 'land' ? opsDone(w, s) : 0) > 0) { const n = opsCut(w, from, s, false, 'behind', null); if (n) blog(w, from, `${s.name}の ${n} 機が母艦の離脱に間に合わず喪失`, {side: s.side, sq: s.id, own: true}); if (s.n > 0) { dockSquad(w, s, u); s.sys = null; continue; } } craftLostBehind(w, s, from); } } }
  for (const wing of w.wings.values()) if (g.units.includes(wing.home) && !(wing.raid && wing.raid.phase !== 'launch')) { wing.recall = false; wing.phase = 'docked'; }
  // Leg by leg, each at its lane's speed.
  const r = sp.route, total = r.legs.reduce((t, e) => t + e.len / LANE[e.kind].f, 0) || 1;let t = w.time;
@@ -28525,15 +28527,16 @@ function asSeen(w, side, u, us) {
 // in the air, and by eye close in. Looked at once every GUESS.craft.step s; one lost from sight is held for .hold s.
 const craftSigma = c => c._sigma > 0 ? c._sigma : (() => { const d = c.dims || [Math.cbrt((c.size || 1) * 500), Math.cbrt((c.size || 1) * 500), Math.cbrt((c.size || 1) * 300)], x = Math.max(1, (d[0] * d[1] + d[1] * d[2] + d[0] * d[2]) / 3);return x; })();
 // squadShown: the same for the screen, with a memory of its own (what the player looks at must not change when the computer looks).
-const squadShown = (w, side, s) => squadSeen(w, side, s, w._airShown || (w._airShown = new Map()));
-function squadSeen(w, side, s, all = w._airSeen || (w._airSeen = new Map())) {
+// One within reach of the point defence of its ships is shown too: they fire at it whether their radars are on or not.
+const squadShown = (w, side, s) => squadSeen(w, side, s, w._airShown || (w._airShown = new Map()), RULES.pdRange);
+function squadSeen(w, side, s, all = w._airSeen || (w._airSeen = new Map()), reach = 0) {
  if (s.side === side || !sensorsOn(w)) return 2;const K = GUESS.craft, key = side + ':' + s.id;let e = all.get(key);
  if (e && w.time < e.next && w.time >= e.at && e.sys === s.sys) return e.k;
- const sigma = craftSigma(CRAFT[s.craft] || {}) * Math.max(1, s.n);let snr = 0, near = Infinity;
+ const sigma = craftSigma(CRAFT[s.craft] || {}) * Math.max(1, s.n);let snr = 0, near = Infinity, ship = Infinity;
  const none = {nu: 0, ir: 0, em: 0};
- for (const o of w.units.values()) { if (o.side !== side || o.sys !== s.sys || !alive(o) || o.warp) continue;const r = len(sub(o.pos, s.pos));near = Math.min(near, r);if (r > K.far) continue;const on = radarPower(o) / C.EMIT.radarW;if (on > 0) snr += C.sensSNR(none, sigma, {rad: unitSens(o).rad}, r, on).rad; }
+ for (const o of w.units.values()) { if (o.side !== side || o.sys !== s.sys || !alive(o) || o.warp) continue;const r = len(sub(o.pos, s.pos));near = Math.min(near, r);ship = Math.min(ship, r);if (r > K.far) continue;const on = radarPower(o) / C.EMIT.radarW;if (on > 0) snr += C.sensSNR(none, sigma, {rad: unitSens(o).rad}, r, on).rad; }
  for (const o of w.squads.values()) { if (o.side !== side || o.sys !== s.sys || o.state !== 'out' && o.state !== 'return' || !(o.n > 0)) continue;const r = len(sub(o.pos, s.pos));near = Math.min(near, r);if (r <= K.far) snr += C.sensSNR(none, sigma, {rad: K.rad}, r, 1).rad; }
- const now = snr >= K.kind || near <= K.eyeKind ? 2 : snr >= K.seen || near <= K.eye ? 1 : 0;
+ const now = snr >= K.kind || near <= K.eyeKind ? 2 : snr >= K.seen || near <= K.eye || ship <= reach ? 1 : 0;
  if (!e || e.sys !== s.sys) e = {k: 0, last: -Infinity, sys: s.sys};
  if (now) { e.k = Math.max(now, w.time - e.last <= K.hold ? e.k : 0);e.last = w.time; } else if (!(w.time - e.last <= K.hold)) e.k = 0;
  e.at = w.time;e.next = w.time + K.step;all.set(key, e);return e.k;
@@ -28585,9 +28588,10 @@ function updateBattles(w) {
  }
  w.missiles = w.missiles.filter(m => m.n > 0 && m.life > 0);
  for (const [sys, sides] of bySys) if (sides.size > 1 && !w.battles.has(sys)) { w.battles.set(sys, {sys, t0: w.time, log: [], sides: [...sides]}); event(w, `${w.sector.systems[sys].name}で交戦開始`, {sys, battle: true}); if ([...sides].some(i => w.sides[i]?.ai && w.sides[i].brain?.own)) w.timers.ai = Math.min(w.timers.ai, 3); }
- for (const [sys, b] of w.battles) { const sides = bySys.get(sys); if (!sides || sides.size < 2) { w.battles.delete(sys);stir(w, sys); const win = sides ? [...sides][0] : null; event(w, `${w.sector.systems[sys].name}の戦闘終結${win != null ? '：' + w.sides[win].name + 'が宙域を確保' : ''}`, {sys, battle: true, end: true, winner: win}); for (const s of w.squads.values()) if (s.sys === sys && s.state === 'out') s.state = 'return'; } }
+ for (const [sys, b] of w.battles) { const sides = bySys.get(sys); if (!sides || sides.size < 2) { w.battles.delete(sys);stir(w, sys);w.timers.sup = 0/* 2026-12-28 its supply lines are drawn again at once */; const win = sides ? [...sides][0] : null; event(w, `${w.sector.systems[sys].name}の戦闘終結${win != null ? '：' + w.sides[win].name + 'が宙域を確保' : ''}`, {sys, battle: true, end: true, winner: win}); for (const s of w.squads.values()) if (s.sys === sys && s.state === 'out') s.state = 'return'; } }
 }
-const blog = (w, sys, text, u) => { const b = w.battles.get(sys); const e = {n: w.evN = (w.evN || 0) + 1, t: w.time, text, side: u?.side, id: u?.id}; if (b) { b.log.push(e); if (b.log.length > 120) b.log.shift(); } w.events.push({...e, sys, combat: true}); if (w.events.length > 400) w.events.shift(); };
+// u.sq: the squadron it tells of, u.own: for its own side only. An entry on an enemy squadron keeps how far the player's side had found it then (.seen: squadShown), for the screen (js/app.js voyLogText).
+const blog = (w, sys, text, u) => { const b = w.battles.get(sys); const e = {n: w.evN = (w.evN || 0) + 1, t: w.time, text, side: u?.side, id: u?.id};if (u?.sq != null) { e.sq = u.sq;if (u.own) e.own = true;const s = u.side === 0 ? null : w.squads.get(u.sq);if (s) e.seen = squadShown(w, 0, s); } if (b) { b.log.push(e); if (b.log.length > 120) b.log.shift(); } w.events.push({...e, sys, combat: true}); if (w.events.length > 400) w.events.shift(); };
 
 // Firepower (guns, missiles, carried craft) against what is left to destroy.
 function targetValue(a) { const p = a.p, fire = (p.gunBest || 0) + .5 * (p.ionBest || 0) + .2 * (p.aa || 0) * C.K.cycle/* 2026-12-17 aa is a rate (TT/s, the gun's own output); a standard cycle of it, as gunBest is a volley */ + 2 * (p.msl || 0) + 1.5 * (p.imsl || 0) + assignedAircraft(a) * 4 + 1; return fire / (Math.max(1, C.hullBulk(p)) * Math.max(.05, unitStruct(a)) + Math.max(0, a.shield || 0) + 1); }
@@ -28856,6 +28860,8 @@ function ctgFormationInfo(w,id,sys){const c=w.ctgs.get(id);if(!c)return null;con
 // Stations of the ships following their group (AI-001 / FORM-001): the task force's reference moves toward its
 // objective — its fighting distance off the target, the point ordered, a course, the escort station, or where it
 // stands on hold — at no more than its slowest ship can sustain (FORM-002), turning in the mode ordered (FORM-003/4).
+// The guide of a formation is its flagship, whichever place it has in the group's list: it is laid out from it when the group is set down as when it is flown.
+function flagFirst(g, l) { const i = l.findIndex(u => u.id === g.flag);if (i > 0) l.unshift(l.splice(i, 1)[0]);return l; }
 function groupStations(w, sys, us, byId, sysOf, dt = 0) {
  const plan = new Map(), groups = new Map(), battle = w.battles.has(sys);
  for (const u of us) { if (u.manual || u.out || u.jump || u.towedBy || u.order.type !== 'group') continue; { const o = effectiveOrder(u, w);if (o.type === 'escort' || o.apart) continue; } const g = w.groups.get(u.group); if (!g) continue; let a = groups.get(g.id); if (!a) groups.set(g.id, a = {g, m: [], late: []}); (u.warp ? a.late : a.m).push(u); }
@@ -28864,9 +28870,9 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
  const foeCentre = side => { if (foeC.has(side)) return foeC.get(side); let x = 0, z = 0, n = 0; for (const f of us) if (f.side !== side && !f.warp && known(w, side, f, 2) && seenFighting(w, side, f)) { const p = seenAt(w, side, f); if (!p) continue; x += p[0]; z += p[2]; n++; } const c = n ? [x / n, 0, z / n] : null; foeC.set(side, c); return c; };
  const jointPlan=ctgStations(w,sys,groups,sysOf,battle);
  for (const {g, m, late} of [...groups.values()].sort((a,b)=>Number(jointPlan.get(b.g.id)?.lead===b.g.id)-Number(jointPlan.get(a.g.id)?.lead===a.g.id))) {
-  m.sort((a, b) => g.units.indexOf(a.id) - g.units.indexOf(b.id));const gi = m.findIndex(u => u.id === g.flag);if (gi > 0) m.unshift(m.splice(gi, 1)[0]);
+  flagFirst(g, m.sort((a, b) => g.units.indexOf(a.id) - g.units.indexOf(b.id)));
   // 2026-12-28 The ships of the group still to come out of hyperspace (one after another: JUMP_STAGGER) have their slots from the first: shared out anew each time one more was there, ships were sent across each other to the far side of the formation.
-  const all = late.length ? g.units.map(id => m.find(u => u.id === id) || late.find(u => u.id === id)).filter(Boolean) : m;
+  const all = late.length ? flagFirst(g, g.units.map(id => m.find(u => u.id === id) || late.find(u => u.id === id)).filter(Boolean)) : m;
   const o = groupOrder(w, g), sig = tfSig(g, all);
   let tf = g.tf;if (!tf || tf.sys !== sys) { tf = g.tf = tfInit(m, sys, w.time, g.arriveVel?.sys === sys && w.time - g.arriveVel.t < 5 ? g.arriveVel : null); delete g.arriveVel; }
   // a controller not run for a while (out of battle the system rests) starts again from rest
@@ -30116,13 +30122,13 @@ function craftDown(w, sys, s, id, why, by) {
  (s.downs || (s.downs = [])).push({id: cid, t: w.time, why, by: by ?? null,pilotSurvived:survived,crewLost:lost});if (s.downs.length > 24) s.downs.splice(0, s.downs.length - 24);
  const wg = w.wings.get(s.wing) || s, k = wg.logK || (wg.logK = {air: 0, pd: 0}), shot = why === 'pd' || why === 'air' || why == null;if (shot) k[why === 'pd' ? 'pd' : 'air']++;
  if (why === 'pd') { const u = by != null && w.units.get(by); if (u) u.craftKills = (u.craftKills || 0) + 1; } else if (shot) { const q = by != null && w.squads.get(by); if (q) q.kills = (q.kills || 0) + 1; }
- if (s.n <= 0) { s.n = 0; s.hurt = 0; s.state = 'lost'; s.ops = null; indOff(s); blog(w, sys, `${s.name} 全滅`, {side: s.side}); if (wg === s || wg.squads.every(id => !(w.squads.get(id)?.n > 0))) craftLossLog(w, sys, wg); }
+ if (s.n <= 0) { s.n = 0; s.hurt = 0; s.state = 'lost'; s.ops = null; indOff(s); blog(w, sys, `${s.name} 全滅`, {side: s.side, sq: s.id}); if (wg === s || wg.squads.every(id => !(w.squads.get(id)?.n > 0))) craftLossLog(w, sys, wg); }
  return true;
 }
 // Losses are logged per wing: at the first, then at most every 30 seconds (and when the wing's last craft goes).
 function craftLossLog(w, sys, g) {
  const k = g.logK, n = k ? k.air + k.pd : 0;if (!(n > 0)) return;const why = [k.air ? `空戦 ${k.air}` : '', k.pd ? `対空砲火 ${k.pd}` : ''].filter(Boolean).join('・'), left = (g.squads || [g.id]).reduce((a, id) => a + (w.squads.get(id)?.n || 0), 0);
- blog(w, sys, `${g.name}の ${n} 機が撃墜される（${why}、残り ${left} 機）`, {side: g.side});g.logK = {air: 0, pd: 0};g.logT = w.time;
+ blog(w, sys, `${g.name}の ${n} 機が撃墜される（${why}、残り ${left} 機）`, {side: g.side, sq: g.squads?.[0] ?? g.id});g.logK = {air: 0, pd: 0};g.logT = w.time;
 }
 // v21.2 Where each craft flies in its squadron's formation, in the squadron's frame [ahead, up, starboard] in
 // metres: fighters in flights of four in finger-four (the leader; his wingman off the port quarter; the second
@@ -30179,7 +30185,7 @@ function compositeWaits(w, s, t) { const c = CRAFT[s.craft]?.composite;if (!c ||
 function squadComposite(w, sys, s, t, c, pos, h, vel, n, aimK, inc, dt) {
  const to = norm(sub(t.pos, pos)), nose = norm(h || to), far = c.rangeM + Math.max(0, dot(sub(vel || [0, 0, 0], t.velocity || [0, 0, 0]), to)) * dt, u = {p: {composite: c}}, d = C.compositeReach(u, t, pos, nose, far) ?? (dot(nose, to) >= Math.cos(C.craftFixedConeDeg() * Math.PI / 180) ? C.compositeReach(u, t, pos, to, far) : null), x = inc.get(t.id);
  if (d == null || !x) return false;
- if (!(s.compTo === t.id && w.time - s.compT < COMPOSITE_RUN_S)) { s.compT = w.time;s.compTo = t.id;s.hyperE = 0;s.drive.hyperE = 0;s.comps = (s.comps || 0) + 1;blog(w, sys, `${w.wings.get(s.wing)?.name || CRAFT[s.craft].name}が${t.name}へ合成レーザーを照射`, {side: s.side}); }
+ if (!(s.compTo === t.id && w.time - s.compT < COMPOSITE_RUN_S)) { s.compT = w.time;s.compTo = t.id;s.hyperE = 0;s.drive.hyperE = 0;s.comps = (s.comps || 0) + 1;blog(w, sys, `${w.wings.get(s.wing)?.name || CRAFT[s.craft].name}が${t.name}へ合成レーザーを照射`, {side: s.side, sq: s.id}); }
  const tt = n * c.burnTT * RULES.damage, dir = C.compositeReach(u, t, pos, nose, far) != null ? nose : to;C.combatAdd(x, t, pos, C.compositeAmount(t, pos, tt, c), aimK, s.home);s.dmg = (s.dmg || 0) + tt;
  (w.craftBeams || (w.craftBeams = [])).push({sys, t: w.time, sq: s.id, to: t.id, n, pos: [...pos], end: add(pos, scale(dir, d))});return true;
 }
@@ -30439,7 +30445,7 @@ function hullCrash(w, sys, s, x, p, l, tb) {
   for (let i = 0; i < sl.length; i++) { const o = craftFormation(i, c.role, c.dims), q = [p[0] + f[0] * o[0] + u0[0] * o[1] + r[0] * o[2], p[1] + f[1] * o[0] + u0[1] * o[1] + r[1] * o[2], p[2] + f[2] * o[0] + u0[2] * o[1] + r[2] * o[2]], lq = hullL(x, q); if (inHullTB(C.hullTB(x.sh, lq, 0), lq)) lost.push(sl[i]); }
   if (!lost.length) lost.push(sl[0]);
   const n = lost.length;for (const id of lost) craftDown(w, sys, s, id, 'hull', x.u.id);
-  blog(w, sys, `${s.name}の ${n} 機が${x.u.rock ? '小惑星' : x.u.name + 'の艦体'}に激突して喪失（残り ${s.n} 機）`, {side: s.side}); }
+  blog(w, sys, `${s.name}の ${n} 機が${x.u.rock ? '小惑星' : x.u.name + 'の艦体'}に激突して喪失（残り ${s.n} 機）`, {side: s.side, sq: s.id}); }
  const q = [...l];q[1] = side > 0 ? tb[0] + RULES.hullM * .5 : tb[1] - RULES.hullM * .5;s.pos = hullW(x, q);s.h = norm([f[0], side * Math.max(.5, Math.abs(f[1])), f[2]]);
 }
 // ---------- air operations (v23) ----------
@@ -30716,9 +30722,9 @@ function brakeSpeed(s, speed, l, dt, closing = 0, frame = null) { const a0 = s.d
 function recoverBeamFree(w, u, s) { if (!(u.p.trac > 0) || !(tracShare(u) > 0) || u.tractor?.lock || !tracMoves(u, (s.n || 1) * CRAFT[s.craft]?.mass)) return false; let busy = 0; for (const x of w.squads.values()) if (x !== s && x.state === 'return' && x.recoverTow?.by === u.id) busy++; return busy < Math.max(1, Math.floor(u.p.trac * tracShare(u) + 1e-9))/* (physics review) the projectors that have power */; }
 function squadRecover(w, s, u, gate, dt) {
  const uv = u.velocity || [0, 0, 0];
- if (s.recoverTow) { if (s.recoverTow.by !== u.id || !(w.time - (s.recoverTow.at ?? s.recoverTow.t) <= Math.max(1, 3 * dt))/* (regression review) a tow left over from an earlier return, not this one */ || !(tracShare(u) > 0) || u.tractor?.lock) { s.recoverTow = null;blog(w, u.sys, `${u.name}：${s.name || '中隊'}の牽引回収を中断`, u); } else { const d = sub(gate, add(s.pos, uv, dt))/* (physics review) carried with the carrier this step; the gate has its step already */, l = len(d), step = Math.min(l, RULES.hatchV * dt), dir = l > 0 ? scale(d, 1 / l) : s.h; s.pos = add(add(s.pos, uv, dt), dir, step);s.vel = add(uv, scale(dir, l > step ? RULES.hatchV : 0));s.recoverTow.at = w.time;squadPropulsion(s, 0, dt);return; } }
+ if (s.recoverTow) { if (s.recoverTow.by !== u.id || !(w.time - (s.recoverTow.at ?? s.recoverTow.t) <= Math.max(1, 3 * dt))/* (regression review) a tow left over from an earlier return, not this one */ || !(tracShare(u) > 0) || u.tractor?.lock) { s.recoverTow = null;blog(w, u.sys, `${u.name}：${s.name || '中隊'}の牽引回収を中断`, {side: u.side, id: u.id, sq: s.id, own: true}); } else { const d = sub(gate, add(s.pos, uv, dt))/* (physics review) carried with the carrier this step; the gate has its step already */, l = len(d), step = Math.min(l, RULES.hatchV * dt), dir = l > 0 ? scale(d, 1 / l) : s.h; s.pos = add(add(s.pos, uv, dt), dir, step);s.vel = add(uv, scale(dir, l > step ? RULES.hatchV : 0));s.recoverTow.at = w.time;squadPropulsion(s, 0, dt);return; } }
  const len0 = CRAFT[s.craft]?.dims?.[0] || 10, reach = tractorReach(u, {p: {len: len0}}), beam = recoverBeamFree(w, u, s), off = sub(add(s.pos, uv, dt), u.pos)/* (physics review) as the gate: where the carrier carries it this step */, r = len(off);
- if (beam && r <= reach && len(sub(s.vel || [0, 0, 0], uv)) <= RECOVER.captureV) { s.recoverTow = {by: u.id, t: w.time, at: w.time};blog(w, u.sys, `${u.name}：トラクター・ビームで${s.name || '中隊'}を捕捉、ハッチへ回収`, u);return; }
+ if (beam && r <= reach && len(sub(s.vel || [0, 0, 0], uv)) <= RECOVER.captureV) { s.recoverTow = {by: u.id, t: w.time, at: w.time};blog(w, u.sys, `${u.name}：トラクター・ビームで${s.name || '中隊'}を捕捉、ハッチへ回収`, {side: u.side, id: u.id, sq: s.id, own: true});return; }
  if (r <= 3 * reach && len(sub(s.vel || [0, 0, 0], uv)) > RECOVER.missV) s.recoverNear = (s.recoverNear || 0) + dt;const gd = sub(gate, u.pos), spot = add(u.pos, scale(norm(gd), reach * RECOVER.stopK)), waitBeam = beam && !friendAt(u, spot)/* 2026-12-27 a ship alongside lies where it would wait: it goes on to the gate */ && !((s.recoverNear || 0) > RECOVER.beamWait)/* ★ (physics review, moving carrier) near the carrier but still running fast against it for RECOVER.beamWait s (it overshoots to and fro, as against a carrier at the controlled speed): it goes in under its own power, as with no beam */;
  const gOff = sub(gate, u.pos), gl = len(gOff), goal = waitBeam ? add(u.pos, scale(gl > 0 ? scale(gOff, 1 / gl) : r > 0 ? scale(off, 1 / r) : [1, 0, 0], reach * RECOVER.stopK))/* (regression review) it waits for the beam out along its hatch's gate, so the haul in to the gate runs clear of the hull */ : gate;
  steer(s, sub(goal, scale(uv, dt))/* (physics review) the goal has the carrier's step already; the squad's frame velocity carries it there */, s.drive && C.cruising(s.drive) ? sqHomeSpeed(s) : Math.min(CRAFT[s.craft].speed, sqHomeSpeed(s)), dt, false, .08, {frame: uv});
@@ -31097,7 +31103,7 @@ function shipLost(w, sys, u, text, ev) {
  blog(w, sys, text, u);event(w, ev || text, {side: u.side, sys, sunk: true});w.sides[u.side].lost++;
  for (const id of u.squads) { const s = w.squads.get(id); if (s && s.state === 'docked') { s.state = 'lost'; s.lostN = (s.lostN || 0) + s.n; s.n = 0; s.slots = []; } }
  // v23 ...and the craft of a squadron still inside as it launched or already in as it landed.
- for (const s of w.squads.values()) if (s.ops && s.ops.u === u.id) { const n = opsCut(w, sys, s, true, 'ship', u.id); if (n > 0 && s.n > 0) blog(w, sys, `${s.name}の ${n} 機が母艦とともに失われた`, {side: s.side}); s.ops = null; if (s.n > 0 && s.state === 'out') s.state = 'return'; }
+ for (const s of w.squads.values()) if (s.ops && s.ops.u === u.id) { const n = opsCut(w, sys, s, true, 'ship', u.id); if (n > 0 && s.n > 0) blog(w, sys, `${s.name}の ${n} 機が母艦とともに失われた`, {side: s.side, sq: s.id, own: true}); s.ops = null; if (s.n > 0 && s.state === 'out') s.state = 'return'; }
  if (u.tractor) releaseTractor(w, u);if (u.towedBy) { const t = w.units.get(u.towedBy); if (t) releaseTractor(w, t); u.towedBy = null; }
 }
 // v30 The planet of a system in its battle's frame: the battle is fought above it at the height the patrol view uses (the larger
@@ -31154,7 +31160,7 @@ function lostToGravity(w, sys, u) { u.dead = true;u.fate = 'fall';u.velocity = [
 // usable independent drive take followCarrier's route instead.
 function craftLostBehind(w, s, sys) {
  const n = Math.ceil(s.n);s.lostN = (s.lostN || 0) + s.n;s.n = 0;s.state = 'lost';indOff(s);s.slots = [];
- if (n > 0) { blog(w, sys, `${s.name}：母艦がハイパースペースに入り帰還できず全機喪失（${n} 機）`, {side: s.side}); event(w, `${s.name} 全機喪失（母艦の離脱に間に合わず）`, {side: s.side, sys}); }
+ if (n > 0) { blog(w, sys, `${s.name}：母艦がハイパースペースに入り帰還できず全機喪失（${n} 機）`, {side: s.side, sq: s.id, own: true}); event(w, `${s.name} 全機喪失（母艦の離脱に間に合わず）`, {side: s.side, sys}); }
 }
 // Out of battle, craft still in the air fly home and land; those whose carrier
 // is gone from the system are lost.
@@ -31251,7 +31257,7 @@ function rearTick(w, dt = 0) {
 }
 // The AI deals with its disabled ships: sent to the rear when a supply line
 // reaches them out of battle, otherwise scuttled once their group must move.
-function aiDisposeDisabled(w, u) { if (!u || !alive(u) || !u.out || u.towedBy || u.fuelWait > 0/* 2026-12-28 only its tanks are dry, and the tankers are at it */) return; if (!recoverCheck(w, u)) orderRecover(w, u.id); else orderScuttle(w, u.id); }
+function aiDisposeDisabled(w, u) { if (!u || !alive(u) || !u.out || u.towedBy || u.fuelWait > 0 || w.time - (u.fuelDryT ?? -Infinity) < SUPPLY.dryWait/* 2026-12-28 only its tanks are dry: the tankers are at it, or the battle has only just ended */) return; if (!recoverCheck(w, u)) orderRecover(w, u.id); else orderScuttle(w, u.id); }
 
 // ---------- supply (v17) ----------
 // A side's fleet train brings materiel up the lanes from its home systems.
@@ -31273,8 +31279,8 @@ const SUPPLY = {rate: .02 / 60, step: 1, lines: 5, missile: C.SPARE_ROUND.massT/
  adj: .35, harassUp: 90, harassDown: 600, cut: .6, rearSlow: .8,
  // 2026-12-28 Fuel (docs/strategic-fuel-and-contacts-2026-12-28.md; user「戦略マップでは燃料が補給されず、艦は定格出力だと約1時間で空になります」). fuelS: the seconds an empty tank takes to fill in a home
  // system; down the line it goes by the line's efficiency and what the enemy's harassment lets through. At the least efficiency (.35) that is about what a ship with an hour's load burns at its rated
- // output, so one that a line reaches does not run dry. low, ok: the shares at which a ship is told of as short, and no longer. All ★.
- fuelS: 1200, fuelLow: .2, fuelOk: .4, fuelStart: .02};
+ // output, so one that a line reaches does not run dry, as long as the enemy does not harass the line. fuelStart: what a ship whose tanks ran dry takes in before its reactor runs again. low, ok: the shares at which a ship is told of as short, and no longer. All ★.
+ fuelS: 1200, fuelLow: .2, fuelOk: .4, fuelStart: .05, dryWait: 15/* s after a battle before the computer gives up a ship whose tanks ran dry in it */, fuelNote: 600/* s: a group says it is low on fuel no oftener */};
 const unitSupplyOf = u => u.supplyBase ?? (u.supplyBase = Math.max(50, unitDemand(u.info || {}, 0, 0).supply));
 const modWeight = new WeakMap();
 function modTotal(p) { let t = modWeight.get(p); if (t == null) { t = 0; for (const m of p.modules || []) if (m.k !== 'hull') t += m.w || 0; t = Math.max(1e-9, t); modWeight.set(p, t); } return t; }
@@ -31409,10 +31415,10 @@ function fuelTick(w, sd, st, memo) {
    u.fuelling = ln.eff * (sp.harass.size ? supplyReach(sp, u.sys, memo) : 1) / SUPPLY.fuelS;
    if (u.out && !(g.leftJ > 0)) { u.fuelWait = (u.fuelWait || 0) + u.fuelling * st;if (u.fuelWait >= SUPPLY.fuelStart) { C.shipFuelTake(u, u.fuelWait);delete u.fuelWait;supplyRevive(w, u, '給油を受けて'); } }/* a dead plant starts on SUPPLY.fuelStart of a load, not on the first drops: it would stop again at once */
    else { delete u.fuelWait;C.shipFuelTake(u, u.fuelling * st); }
-  } else delete u.fuelWait;
+  } else { delete u.fuelWait;if (u.out && !(g.leftJ > 0) && w.battles.has(u.sys)) u.fuelDryT = w.time; }
   if (u.fuelLow) { if (g.share > SUPPLY.fuelOk) delete u.fuelLow; } else if (g.share < SUPPLY.fuelLow) { u.fuelLow = true;const l = short.get(u.group) || [];l.push(u);short.set(u.group, l); }
  }
- for (const [gid, l] of short) { const u = l[0], ln = sp.lines.get(u.sys);event(w, `${w.groups.get(gid)?.name || u.name}：${l.length > 1 ? `${l.length} 隻の` : `${u.name}の`}燃料が残りわずか（${ln ? w.battles.has(u.sys) ? '戦闘が終わると給油を受けます' : '給油中' : '補給線が届いていません'}）`, {side: sd.id, sys: u.sys}); }
+ for (const [gid, l] of short) { const u = l[0], G = w.groups.get(gid), why = u.fuelling > 0 ? '給油中' : w.battles.has(u.sys) && sp.lines.has(u.sys) ? '戦闘が終わると給油を受けます' : w.campaign?.base ? '基地に着くと給油を受けます' : '補給線が届いていません';if (G) { if (G.fuelNote?.why === why && w.time - G.fuelNote.t < SUPPLY.fuelNote) continue;G.fuelNote = {t: w.time, why}; }event(w, `${G?.name || u.name}：${l.length > 1 ? `${l.length} 隻の` : `${u.name}の`}燃料が残りわずか（${why}）`, {side: sd.id, sys: u.sys}); }
 }
 function supplyTick(w, dt) {
  if ((w.timers.sup = (w.timers.sup ?? 0) - dt) <= 0) { w.timers.sup = SUPPLY.lines; supplyLines(w); }
@@ -33076,7 +33082,7 @@ return {tracMoves, huntTarget, dutyPosts, exampleCraftKeys, setVehicleDuty, role
  orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, registerPlannedCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
  squadFireArc,sceneOf,squadLaserEnergy,squadWeaponEnergy,strafeLand,STRAFE_LAND,strafeGasShare,runAim,craftLaserArcs,ctgFormationInfo,steer,squadPropulsion,craftPowerOf,
  craftFormation, AIR_FIGHT, squadPlaces, launchRail, mouthWay, wayAt, gateDist, defaultAir, troopRoom, defaultGround, makeRegiment, regimentTotals, fleetGroundRows, airTotals, airWingPeople, battleTick, sectorGal, sideBearing, sideStarts,
- squadShown, fuelTick, squadPlaces, JOIN, sysPlanet, wingHyper, raidCheck, orderRaid, recallRaid, raidMapPos, followMapPos, CRAFT_HYPER, wingOrder, airCtlOf, airCtlCap, airCtlUsed, deckStand, launchSquad, deckBoard, deckBaysOf, deckCount, deckParked, lifting, builtMouths, hatchKinds, hatchOpenings, gunPlaces, hatchHolds, hatchInfo, hatchDesign, orderHatch, orderHatchFire, hatchCharge, hatchHelm, hatchOut, fedGuns, FED, hatchTime, hatchMoves, hatchGunTick, hatchStruck, hatchBefore, hatchFaces, hatchDrop, aiHatch, HATCH_WHY, squadHome, shipToWorld, mouthOpen, opsDone, mouthsOf, opsDone, runGoal, groundHooks, logEvent: event, SIEGE, SIEGE_REASONS, normalizeSiege, siegeInfo, seenStrength, seenForce, seenAt, seenDown, seenShield, asSeen, squadSeen, wakeMarks, gravitySource, noteContact, departureFoe, GUESS};
+ squadShown, fuelTick, aiDisposeDisabled, squadPlaces, JOIN, sysPlanet, wingHyper, raidCheck, orderRaid, recallRaid, raidMapPos, followMapPos, CRAFT_HYPER, wingOrder, airCtlOf, airCtlCap, airCtlUsed, deckStand, launchSquad, deckBoard, deckBaysOf, deckCount, deckParked, lifting, builtMouths, hatchKinds, hatchOpenings, gunPlaces, hatchHolds, hatchInfo, hatchDesign, orderHatch, orderHatchFire, hatchCharge, hatchHelm, hatchOut, fedGuns, FED, hatchTime, hatchMoves, hatchGunTick, hatchStruck, hatchBefore, hatchFaces, hatchDrop, aiHatch, HATCH_WHY, squadHome, shipToWorld, mouthOpen, opsDone, mouthsOf, opsDone, runGoal, groundHooks, logEvent: event, SIEGE, SIEGE_REASONS, normalizeSiege, siegeInfo, seenStrength, seenForce, seenAt, seenDown, seenShield, asSeen, squadSeen, wakeMarks, gravitySource, noteContact, departureFoe, GUESS};
 })();
 
 /* ============================================================

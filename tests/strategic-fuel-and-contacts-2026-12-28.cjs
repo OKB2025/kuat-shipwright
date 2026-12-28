@@ -30,6 +30,17 @@ test('squadrons that turn slowly on their own come home from a far strike with f
   assert.deepEqual(dry,[],`${dist}`);assert.equal(back.size,S.length);
  }
 });
+test('from a carrier at the controlled speed they stay out on patrol, and still come home with fuel left',()=>{
+ const w=R.createWorld({region:'kuat',seed:13,designs:designs(['venator','munificent']),sides:[{faction:'republic',ai:false},{faction:'cis',ai:false}],fleets:[[NIMBUS,HYENA].map(craft=>({design:'venator',air:[{craft,n:12,wingNo:1}]})),[{design:'munificent'}]]}),us=ours(w),e=[...w.units.values()].find(u=>u.side===1),f=[Math.cos(us[0].yaw),0,Math.sin(us[0].yaw)];
+ w.groups.get(e.group).sys=us[0].sys;e.sys=us[0].sys;e.pos=C.add(us[0].pos,C.mul([-f[2],0,f[0]],2.1e6));R.orderGroup(w,e.group,{type:'hold'});R.orderGroup(w,us[0].group,{type:'move',point:C.add(us[0].pos,C.mul(f,2.5e6)),dir:f});for(const g of w.wings.values())R.orderWing(w,g.id,{type:'cap'});
+ const S=[...w.squads.values()].filter(s=>s.side===0),out=new Map(),was=new Map(),stay=[],left=new Map();let vmax=0;run(w,240,()=>{for(const s of S){const p=was.get(s.id);if(s.state==='out'&&p==='docked')out.set(s.id,w.time);if(s.state==='return'&&p==='out')stay.push(w.time-out.get(s.id));if(s.drive&&s.state!=='docked')left.set(s.id,Math.min(left.get(s.id)??1,C.shipFuelGauge(s.drive).share));was.set(s.id,s.state);}vmax=Math.max(vmax,C.len(us[0].velocity));});
+ assert.ok(vmax>1e4,`${vmax}`);assert.equal(stay.length,2);assert.ok(stay.every(x=>x>60),`${stay}`);assert.ok([...left.values()].every(x=>x>.03),`${[...left.values()]}`);
+});
+test('the computer does not scuttle a ship whose tanks ran dry in a battle that has just ended',()=>{
+ const w=sector([{ships:['venator','venator']}]),[u]=ours(w);const sp=w.sides[0].supply,line=sp.lines.get(u.sys);drain(u,0);run(w,3,()=>!!u.out);assert.ok(u.out,'its reactor has stopped');delete u.fuelWait;
+ sp.lines.delete(u.sys);w.battles.set(u.sys,{sys:u.sys});R.fuelTick(w,w.sides[0],1,new Map());w.battles.delete(u.sys);R.aiDisposeDisabled(w,u);assert.ok(!u.dead&&u.out,'it waits for the tankers');
+ sp.lines.set(u.sys,line);for(let i=0;i<70;i++)R.fuelTick(w,w.sides[0],1,new Map());assert.ok(!u.out,'they come');
+});
 test('a task group drops out of hyperspace into the places it keeps: none of its ships meet',()=>{
  for(const [ships,formation,seed] of [[['tector_republic','venator','venator','venator','venator'],'wedge',21],[['tector_republic','venator','venator','venator','venator'],'wedge',23],[['venator','venator'],'column',22]]){
   const w=sector([{ships,formation,sys:8,role:ships.length>2?'line':'recon'}],seed),g=[...w.groups.values()].find(g=>g.side===0),us=ours(w),S=w.sector,fill=()=>{for(const u of us){u.hyperE=C.hyperUnitNeedJ(u);C.shipFuelFill(u);}};
@@ -42,14 +53,22 @@ test('groups of different forces set out in one system stand clear of one anothe
  for(let i=0;i<us.length;i++)for(let j=i+1;j<us.length;j++)assert.ok(C.hullBoxGap(us[i],C.hullHalf(us[i].p),us[j],C.hullHalf(us[j].p))>0,`${us[i].name} ${us[j].name}`);
  run(w,10);assert.ok(us.every(u=>!u.lastBump&&!u.dead));
 });
+test('the flagship is the guide of its formation wherever it stands in the list',()=>{
+ const w=sector([{ships:['venator','venator','tector_republic'],formation:'wedge',sys:8}]),g=[...w.groups.values()].find(g=>g.side===0),flag=g.units[2];g.flag=flag;g.deployed=false;R.deployGroup(w,g,null);const [f0]=ours(w);R.orderGroup(w,g.id,{type:'move',point:C.add(f0.pos,[Math.cos(f0.yaw)*4e6,0,Math.sin(f0.yaw)*4e6])});run(w,20);assert.ok(ours(w).every(u=>!u.lastBump));const at=g.tf.slot[flag];assert.ok(at,'its slot');assert.ok(Math.hypot(at[0],at[2])<1,`${at}`);
+});
 test('an enemy squadron is shown as far as it has been found, and its carrier is named only once identified',()=>{
- const src=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),from=src.indexOf('const voySqSeen ='),to=src.indexOf('// In the 3D view: as its ships',from);assert.ok(from>0&&to>from);
+ const src=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),from=src.indexOf('const voySqSeen ='),to=src.indexOf('// Superweapons of the ships chosen',from);assert.ok(from>0&&to>from);
  const w=R.createWorld({region:'kuat',seed:13,designs:designs(['venator','providence']),sides:[{faction:'republic',ai:false},{faction:'cis',ai:false}],fleets:[[{design:'venator',air:[{craft:NIMBUS,n:12,wingNo:1}]}],[{design:'providence',air:[{craft:HYENA,n:12,wingNo:1}]}]]});
- const stage=new Map(),voy={w},A=new Function('voy','R','voyStage',src.slice(from,to)+';return {voySqSeen,voyFoeWingText,voySqLabel};')(voy,R,u=>stage.get(u.id)??0),[u]=ours(w),e=[...w.units.values()].find(x=>x.side===1),s=[...w.squads.values()].find(x=>x.side===1);
+ const stage=new Map(),voy={w},A=new Function('voy','R','voyStage','voyFoeName',src.slice(from,to)+';return {voySqSeen,voyFoeWingText,voySqLabel,voySq3DSeen,voyLogText,voyFoeAirText};')(voy,R,u=>stage.get(u.id)??0,()=>'未識別'),[u]=ours(w),e=[...w.units.values()].find(x=>x.side===1),s=[...w.squads.values()].find(x=>x.side===1);
  w.groups.get(e.group).sys=u.sys;e.sys=u.sys;Object.assign(s,{sys:u.sys,state:'out',h:[1,0,0],vel:[0,0,0]});const at=(d,t)=>{s.pos=C.add(u.pos,[d,0,0]);w.time=t;return A.voySqSeen(s);};
  assert.equal(at(3e6,1000),0,'far off, nobody has seen it');assert.ok(!('_airSeen' in w)||!w._airSeen.size,'what the player looks at leaves the computer’s memory alone');
  assert.equal(at(2000,2000),2,'close by its kind is plain');const kind=R.CRAFT[HYENA].name,wing=w.wings.get(s.wing).name;assert.ok(wing.includes(e.name));assert.equal(A.voyFoeWingText([s]),kind);assert.equal(A.voySqLabel(s),kind);
  stage.set(e.id,4);assert.equal(A.voyFoeWingText([s]),kind,'a carrier tracked but not identified has no name yet');stage.set(e.id,5);assert.equal(A.voyFoeWingText([s]),wing);
  const seen=R.squadShown;R.squadShown=()=>1;try{assert.equal(A.voyFoeWingText([s]),'未識別機');assert.equal(A.voySqLabel(s),'未識別機');}finally{R.squadShown=seen;}
+ u.order={...u.order,emit:'low'};assert.equal(at(15000,3000),1,'within reach of our point defence it is shown, though no radar has it');assert.equal(at(3e6,4000),0);
+ // the battle's record and the orders
+ const e0={text:`${wing}の 3 機が撃墜される（対空砲火 3、残り 9 機）`,side:1,sq:s.id};assert.equal(A.voyLogText({...e0,seen:0}),null);assert.equal(A.voyLogText({...e0,seen:2,own:true}),null);assert.equal(A.voyLogText({...e0,seen:1}),e0.text.replace(wing,'未識別機'));assert.equal(A.voyLogText({...e0,seen:2}),e0.text,'its carrier is identified');
+ stage.set(e.id,0);assert.equal(A.voyLogText({...e0,seen:2}),e0.text.replace(wing,kind));assert.equal(A.voyLogText({text:`${s.name} 全滅`,side:1,sq:s.id,seen:1}),'未識別機 全滅');assert.equal(A.voyLogText({text:'x',side:0,sq:s.id}),'x');assert.equal(A.voyFoeAirText(s.wing),'');assert.equal(A.voySq3DSeen(s),false);
+ u.dead=true;assert.equal(A.voySq3DSeen(s),true,'with no ship of ours there it is watched as it is');assert.equal(A.voySqLabel(s),s.name);u.dead=false;
  assert.match(src,/s\.n <= 0 \|\| !voySqSeen\(s\)/,'the tactical plot asks before it draws');assert.match(src,/if \(!voySq3DSeen\(s\) && s\.id !== B\.followSq\) \{ unseen\.add/,'and so does the 3D view');
 });
