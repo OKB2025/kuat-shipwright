@@ -28542,7 +28542,7 @@ const ENGAGE=Object.freeze({stage:2,holdS:60,step:1,lookS:10});// ★ holdS, ste
 function engaged(w,side,sys){return sys!=null&&(sensorsOn(w)?!!w.sides?.[side]?.fights?.has(sys):w.battles.has(sys));}
 function sideFights(w,sd,sys,look,ids){
  let on=false;for(const c of sd.tc?.values()||[])if(c.sys===sys&&markedSt(w,c)>=ENGAGE.stage&&(!c.trail||lockMarked(w,c))){on=true;ids.add(c.id);}if(on)return true;
- for(const u of w.units.values())if(u.side===sd.id&&u.sys===sys&&alive(u)&&(u.underFire||u.boarding||u.towedBy&&(w.units.get(u.towedBy)?.side??sd.id)!==sd.id/* held or boarded by the other side */))return true;
+ for(const u of w.units.values())if(u.side===sd.id&&u.sys===sys&&alive(u)&&(u.underFire&&!(w.time-(u.lastBump?.t??-Infinity)<=2)/* a rock or another hull is no enemy */||u.boarding||u.towedBy&&(w.units.get(u.towedBy)?.side??sd.id)!==sd.id/* held or boarded by the other side */))return true;
  for(const x of w.wings.values())if(x.side===sd.id&&x.raid?.phase==='strike'&&x.raid.to===sys&&x.raid.order?.type==='strike')return true;
  if(look)for(const s of w.squads.values())if(s.side!==sd.id&&s.sys===sys&&(s.state==='out'||s.state==='return')&&s.n>0&&squadSeen(w,sd.id,s)>0)return true;
  return false;
@@ -28552,8 +28552,8 @@ function engageTick(w){
  for(const sd of w.sides){const F=sd.fights||(sd.fights=new Map());
   for(const [sys,b] of w.battles){if(!b.sides?.includes(sd.id))continue;const f=F.get(sys);if(f&&!look)continue;const ids=f?.ids||new Set();
    if(!sideFights(w,sd,sys,look,ids))continue;if(f){f.at=w.time;continue;}
-   F.set(sys,{sys,t0:w.time,at:w.time,ids});event(w,`${w.sector.systems[sys].name}で交戦開始`,{side:sd.id,sys,battle:true});if(sd.ai&&sd.brain?.own)w.timers.ai=Math.min(w.timers.ai,3);}
-  for(const [sys,f] of F){const here=sideHolds(w,sd.id,sys);if(here&&w.time-f.at<=ENGAGE.holdS&&!(f.at<w.time&&f.ids.size&&[...f.ids].every(id=>{const u=w.units.get(id);return !u||!alive(u)||u.sys!==sys||u.side===sd.id;}))/* every ship it had found is lost, taken or gone: it need not wait, whether the record of the reckoning goes on or not */)continue;F.delete(sys);stir(w,sys);w.timers.sup=0;event(w,here?`${w.sector.systems[sys].name}の交戦終了：敵の反応なし`:`${w.sector.systems[sys].name}の戦闘から離脱`,{side:sd.id,sys,battle:true,end:true});}
+   F.set(sys,{sys,t0:w.time,at:w.time,ids});if(sd.ai)for(const g of w.groups.values())if(g.side===sd.id&&g.sys===sys){delete g.meet;if((g.spool||g.waitJump)&&!(w.time-(g.turnedAt??-Infinity)<900))g.meet=w.time;/* leaving, on an order given before (aiMeet); one that has turned about for the same is let go */}event(w,`${w.sector.systems[sys].name}で交戦開始`,{side:sd.id,sys,battle:true});if(sd.ai&&sd.brain?.own)w.timers.ai=Math.min(w.timers.ai,3);}
+  for(const [sys,f] of F){const here=sideHolds(w,sd.id,sys);if(here&&w.time-f.at<=ENGAGE.holdS&&!(f.at<w.time&&f.ids.size&&[...f.ids].every(id=>{const u=w.units.get(id);return !u||!alive(u)||u.sys!==sys||u.side===sd.id;}))/* every ship it had found is lost, taken or gone: it need not wait, whether the record of the reckoning goes on or not */)continue;if(here&&w.battles.has(sys)&&sideFights(w,sd,sys,true,f.ids)){f.at=w.time;continue;}/* another it had not found is still at it */F.delete(sys);stir(w,sys);w.timers.sup=0;event(w,here?`${w.sector.systems[sys].name}の交戦終了：敵の反応なし`:`${w.sector.systems[sys].name}の戦闘から離脱`,{side:sd.id,sys,battle:true,end:true});}
  }
 }
 // Its ships, or its craft on their own, are there.
@@ -28635,7 +28635,7 @@ function orderJump(w, gid, dest) {
  if (stay.length && stay.length === g.units.filter(id => alive(w.units.get(id))).length) return {ok: false, why: 'ハイパードライブが使えません'};
  if (stay.length) { const h = makeGroup(w, g.side, g.name + '（残置）', g.sys); h.units = stay; h.ctg = null; g.units = g.units.filter(id => !stay.includes(id)); for (const id of stay) w.units.get(id).group = h.id; h.flag = stay[0]; event(w, `${g.name}：ハイパードライブを失った艦を残置`, {side: g.side}); }
  const hc = groupHyper(w, g), inBattle = inBattleGroup(w, g), slow = towed.size ? 1.25 : 1;
- g.waitJump = null;g.craftWait = null;/* 2026-12-09 (review of J12-b): the group goes now; a retry left pending by an earlier order (a direct order given while it waited) would send it to that order's destination after it arrived */g.navigation=jumpNavigation(plan);g.spool = {t: 0, at: w.time, need: inBattle ? RULES.withdrawSpool : 8, dest, route, trip: pathSeconds(route, hc) * slow, hc, blocked: false};g.inbound = null;
+ g.waitJump = null;g.craftWait = null;/* 2026-12-09 (review of J12-b): the group goes now; a retry left pending by an earlier order (a direct order given while it waited) would send it to that order's destination after it arrived */g.navigation=jumpNavigation(plan);g.spool = {t: 0, need: inBattle ? RULES.withdrawSpool : 8, dest, route, trip: pathSeconds(route, hc) * slow, hc, blocked: false};g.inbound = null;
  // v21.2 The spool lasts at least as long as the slowest ship takes to come round onto the hyperspace vector.
  { const a = w.sector.systems[g.sys]?.pos, b = w.sector.systems[route.path?.[1] ?? dest]?.pos;
   if (a && b) { const hb = Math.atan2(b[1] - a[1], b[0] - a[0]);let tt = 0;for (const id of g.units) { const u = w.units.get(id); if (!alive(u) || u.out || u.sys !== g.sys || towed.has(id)) continue; tt = Math.max(tt, Math.abs(angle(hb - u.yaw)) / Math.max(.005, u.p.turnRate || .05)); }
@@ -29071,7 +29071,7 @@ function detect(w) {
    // Traffic control of a world of its own reports the fleets it sees overhead.
    if (ownWorld(w, sd.id, g.sys) && w.time - (g.arrivedAt ?? g.created) >= RULES.reportDelay) noteContact(w, sd.id, g, {sys: g.sys, src: 'report'});
   }
-  for (const [gid, c] of sd.contacts) if (w.time - c.time > RULES.contactTTL || c.by?.size && c.ships <= c.by.size && [...c.by.keys()].every(id => { const u = w.units.get(id);return u && (u.side === sd.id || u.lostTo?.includes(sd.id)); })/* 2026-12-28 every ship it had found there it has seen lost, or taken */) sd.contacts.delete(gid);
+  for (const [gid, c] of sd.contacts) if (w.time - c.time > RULES.contactTTL || c.by?.size && c.ships <= c.by.size && [...c.by.keys()].every(id => { const u = w.units.get(id);return u && (u.side === sd.id || u.lostTo?.includes(sd.id)); })/* 2026-12-28 every ship it had found there it has seen lost, or taken */ || !c.transit && w.time - c.time > RULES.reportDelay && ownWorld(w, sd.id, c.sys) && w.groups.get(gid)?.sys !== c.sys/* the people of its own world see that it has gone */) sd.contacts.delete(gid);
  }
 }
 // A ship of the other side somebody of its own has made out (放射源検知 or better), not only the trail of one.
@@ -29309,8 +29309,8 @@ function wingAimedAt(a, friends) {
  for (const u of friends) { const d = sub(u.pos, a.c), l = len(d);if (!(l > 1)) return u;const c = dot(a.v, d) / (v * l);if (c > bc) { bc = c;best = u; } }
  return best;
 }
-// 2026-12-28 Whether a side has anything to search for in a system: a fight it is in (the enemy lost from sight), or a faint return or a trail. (It searched as soon as an enemy was there, found or not.)
-function searches(w, side, sys) { if (engaged(w, side, sys)) return true;for (const c of w.sides[side]?.tc?.values() || []) if (c.sys === sys && c.est && markedSt(w, c) >= 1) return true;return false; }
+// 2026-12-28 Whether a side has anything to search for in a system: a fight it is in (the enemy lost from sight), a fleet its people told of or it found there before, or a faint return or a trail. (It searched as soon as an enemy was there, found or not.)
+function searches(w, side, sys) { if (engaged(w, side, sys)) return true;for (const c of w.sides[side]?.contacts?.values() || []) if (c.sys === sys && !c.transit && w.time - c.time < 900) return true;/* told of there, or found before */for (const c of w.sides[side]?.tc?.values() || []) if (c.sys === sys && c.est && markedSt(w, c) >= 1) return true;return false; }
 // With nothing found yet, an AI group searches: toward its strongest faint contact, else toward the middle of the system.
 function searchOrder(w, side, from) {
  let best = null, bs = 0;for (const c of w.sides[side]?.tc?.values() || []) { if (c.sys !== from.sys || !c.est || markedSt(w, c) < 1) continue; const v = c.snr.nu + c.snr.ir + c.snr.em + c.snr.rad + (c.snr.gw || 0) + (c.trail ? 1e-3 : 0)/* a trail, when nothing better is left */; if (v > bs) { bs = v; best = c; } }
@@ -29332,7 +29332,8 @@ const EMIT_MODES = ['normal', 'low', 'high', 'emerg'], FOIL_MODES = ['auto', 'op
 // their wing's orders, and missile salvos that point defence can thin out.
 function systemUnits(w, sys) { const out = []; for (const u of w.units.values()) if (u.sys === sys && alive(u)) out.push(u); return out; }
 // 2026-12-28 The systems where craft are out, or going out, on a patrol somebody ordered (制空, 直掩): they fly it whether an enemy is there or not. They went up only once there was one, which told of him; and craft are a side's eyes.
-const patrols = (w, x) => (x.order?.type === 'cap' || x.order?.type === 'escort' || x.order?.type === 'strike'/* at a contact too faint to be a fight yet */) && !x.raid && !x.recall;
+const strikeMark = (w, x) => { const t = w.units.get(x.order.target);return !!t && alive(t) && t.side !== x.side && t.sys != null && t.sys === w.units.get(x.home)?.sys; };
+const patrols = (w, x) => (x.order?.type === 'cap' || x.order?.type === 'escort' || x.order?.type === 'strike'/* at a contact too faint to be a fight yet */ && strikeMark(w, x)) && !x.raid && !x.recall;
 function airWatch(w) {
  const out = new Set();if (!sensorsOn(w)) return out;
  for (const x of w.wings.values()) { if (!patrols(w, x)) continue;const h = w.units.get(x.home);if (h && alive(h) && h.sys != null && !h.out && !h.jump && !h.warp && x.squads.some(id => { const s = w.squads.get(id);return s && s.n > 0 && s.state !== 'lost'; })) out.add(h.sys); }
@@ -29444,10 +29445,10 @@ const GATE_LURE = .35;/* ★ as if it were so many times as far away as it is */
 function aiMeet(w, sys, us) {
  if (!sensorsOn(w)) return;
  for (const sd of w.sides) { const f = sd.ai && sd.fights?.get(sys), A = sd.brain;if (!f || !A) continue;
-  const body = [].concat(A.main || [], A.det || [], A.scouts || []), gs = body.map(id => w.groups.get(id)).filter(g => g && g.sys === sys && g.side === sd.id && g.spool && !(g.spool.at > f.t0) && !g.spool.readiness?.ready);if (!gs.length) continue;
+  const body = [].concat(A.main || [], A.det || [], A.scouts || []), gs = body.map(id => w.groups.get(id)).filter(g => g && g.sys === sys && g.side === sd.id && g.meet === f.t0 && (g.waitJump || g.spool && !g.spool.readiness?.ready));if (!gs.length) continue;
   const ours = us.filter(u => u.side === sd.id && fighting(u)).reduce((n, u) => n + unitStrength(u), 0), theirs = seenStrength(w, sd.id, us, true);
   if (!(theirs > 0) || ours < theirs * strategyOf(w, sd.id).retreat) continue;
-  for (const g of gs) if (cancelJump(w, g.id)) { g.waitJump = null;g.craftWait = null; } }
+  for (const g of gs) { delete g.meet;if (cancelJump(w, g.id)) { g.waitJump = null;g.craftWait = null;g.sidestep = null;g.turnedAt = w.time; } } }
 }
 function tacticalOrders(w, sys, us) {
  const heldSides = new Set([...w.groups.values()].filter(g => g.sys === sys && (g.wellHeld || g.wellTrap)).map(g => g.side)), wellWorth = a => !(C.wellRadius(a) > 0) ? 1 : [...heldSides].some(s => s !== a.side) ? WELL.worthHeld : WELL.worthOn;/* 2026-12-27 a ship that holds a well is shot at sooner, above all while it holds a group of the other side */
@@ -32584,7 +32585,7 @@ function aiStrategic(w, side) {
  for (const [k, f] of A.fights || []) if (!engaged(w, side, k)) A.fights.delete(k);
  for (const [sys] of w.battles) { if (!engaged(w, side, sys)/* 2026-12-28 */) continue; const us = systemUnits(w, sys), ours = us.filter(u => u.side === side && fighting(u)).reduce((n, u) => n + unitStrength(u), 0), theirs = seenStrength(w, side, us, true);
   const there = mine.concat(raiders).filter(g => g.sys === sys && !g.spool && !g.transit && !(g.waitJump && (g.dockWait || g.craftWait || g.sidestep))/* Q-5 (Opus review of J12-b): one whose jump order is put off (its craft, docking ships, a side-step) is already leaving: not ordered, announced or counted as a flight again. A group only held back to arrive together with others (bodyJump, orderCtgJump) can still be ordered to retreat, as before (review 2026-12-09) */);
-  if (!own) { if (ours < theirs * strat.retreat && theirs > 0) { const safe = safeSystem(w, side, sys); if (safe != null) for (const g of there) { orderJump(w, g.id, safe); event(w, `${g.name} が撤退を開始`, {side}); } continue; } }
+  if (!own) { if (ours < theirs * strat.retreat && theirs > 0) { const safe = safeSystem(w, side, sys); if (safe != null) for (const g of there) { delete g.meet;orderJump(w, g.id, safe); event(w, `${g.name} が撤退を開始`, {side}); } continue; } }
   else {
    let f = A.fights.get(sys);if (!f) A.fights.set(sys, f = {t0: w.time, s0: ours});
    // Raid mode: the main body does not accept battle with a clearly stronger force (the enemy main body, met before
@@ -32593,7 +32594,7 @@ function aiStrategic(w, side) {
    const q = aiQuality(w, side, P), age = w.time - f.t0, over = theirs > 0 && ours < theirs * P.overwhelm, avoid = raid && theirs > ours * q * P.mainOdds && age < P.minFight && aiGap(w, side, us) > RULES.range, lost = avoid || (theirs > 0 && ours < theirs * strat.retreat && (age >= P.minFight || over || ours < f.s0 * .7));
    let left = false;
    for (const g of there) {
-    const isRaider = A.raiders.includes(g.id), gs = strength(g);
+    if (lost) delete g.meet;/* aiMeet */const isRaider = A.raiders.includes(g.id), gs = strength(g);
     // Raiders do not stand against anything stronger: they slip away to their next target.
     if (isRaider) { if (theirs > ours && (age >= 20 || theirs > ours * 2)) { const nx = aiRaidTarget(w, side, A, P, g, ctx, sys) ?? safeSystem(w, side, sys); if (nx != null && orderJump(w, g.id, nx).ok) { A.raid.set(g.id, {sys: nx, at: w.time}); event(w, `${g.name} が離脱：次の目標 ${S.systems[nx].name}へ`, {side, ai: true}); } } continue; }
     if (!lost) continue;

@@ -68,6 +68,20 @@ test('a patrol ordered goes up whether anybody is there or not',()=>{
  for(const alone of [true,false]){const w=world(4e7,{alone,foeAi:false}),x=[...w.wings.values()].find(x=>x.side===0);assert.equal(R.orderWing(w,x.id,{type:'escort',target:x.home}),true);assert.ok(run(w,60,()=>x.squads.some(id=>w.squads.get(id).state==='out')),`alone ${alone}`);assert.equal(R.engaged(w,0,SYS),false);R.orderWing(w,x.id,{type:'standby'});
   assert.ok(run(w,300,()=>x.squads.every(id=>w.squads.get(id).state==='docked')),'and comes home');if(alone){run(w,2);assert.equal(w.battles.size,0);}}
 });
+test('a fight goes on while an enemy not found keeps hitting, though every ship found is lost',()=>{
+ const w=world(4e7,{foeAi:false}),[foe]=units(w,1),[u]=units(w,0);run(w,3);hold(w,0,foe,5);run(w,2);assert.equal(R.engaged(w,0,SYS),true);const t0=w.sides[0].fights.get(SYS).t0;foe.dead=true;w.sides[0].tc.delete(foe.id);
+ for(let i=0;i<20;i++){w.time+=.25;u.underFire=true;R.engageTick(w);assert.equal(w.sides[0].fights.get(SYS)?.t0,t0);}
+});
+test('a rock struck tells of nobody',()=>{
+ const w=world(4e7,{foeAi:false}),[u]=units(w,0);run(w,3);u.underFire=true;u.lastBump={t:w.time,rock:true};w.time+=1;R.engageTick(w);assert.equal(R.engaged(w,0,SYS),false);
+});
+test('a wing whose target has gone comes home and stays',()=>{
+ const w=world(2e5,{foeAi:false}),e=units(w,1)[0],y=[...w.wings.values()].find(x=>x.side===0);for(let i=0;i<20;i++){hold(w,0,e,1);if(!i)R.orderWing(w,y.id,{type:'strike',target:e.id});R.step(w,1);}
+ for(const u of units(w,1))u.sys=20;for(const g of w.groups.values())if(g.side===1)g.sys=20;assert.ok(run(w,300,()=>y.squads.every(id=>w.squads.get(id).state==='docked')));run(w,5);assert.equal(w.battles.size,0);run(w,60,()=>{assert.ok(y.squads.every(id=>w.squads.get(id).state==='docked'));});
+});
+test('the people of a side’s own world tell that the fleet over it has gone',()=>{
+ const w=world(null,{foeSys:20,foeAi:false}),sd=w.sides[0],g=[...w.groups.values()].find(x=>x.side===1),mine=1;g.sys=mine;g.arrivedAt=w.time-500;R.detect(w);assert.equal(sd.contacts.size,1);g.sys=20;w.time+=R.RULES.reportDelay+5;R.detect(w);assert.equal(sd.contacts.size,0);
+});
 test('the computer plans alike with an enemy unseen in its system and without',()=>{
  const plan=alone=>{const w=world(4e7,{ai:true,hold:false,alone}),out=[];run(w,200,()=>{out.push(J([...w.groups.values()].filter(g=>g.side===0).map(g=>[g.auto||{type:'hold'},g.spool?.dest??null,g.waitJump?.dest??null,g.sys])));});return out;};assert.deepEqual(plan(false),plan(true));
 });
