@@ -4,7 +4,7 @@ for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(pa
 const run=s=>vm.runInContext(s,cx),order=app.match(/^const VOY_ORDER = .*;$/m);assert.ok(order);run(order[0]);
 function section(a,b){const start=app.indexOf(a),end=app.indexOf(b,start);assert.ok(start>=0&&end>start,a);run(app.slice(start,end));}
 section('function voyStateName(','function voyRenderSide(');
-section('function voySpectateWhereHTML(','// ---------- penetration records');
+run('const voySqLabel=s=>s.name,voySqSeen=()=>2;'/* the squadron it follows is its own */);section('function voySpectateWhereHTML(','// ---------- penetration records');
 const htmlSetter=app.match(/^function setHTML\(.*$/m);assert.ok(htmlSetter);run(htmlSetter[0]);
 run(`const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const voy={w:{units:new Map([['target',{name:'Target'}]]),groups:new Map(),squads:new Map(),wings:new Map(),battles:new Map(),sides:[{faction:'republic'}],sector:{systems:[{name:'Test System'}]},time:0},speed:1};

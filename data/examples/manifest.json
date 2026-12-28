@@ -1920,17 +1920,17 @@
   },
   "proclamator": {
    "combat": {
-    "sha256": "1f3e7f838d3f70e30dcf4b2bd9d939dfb4317f38ce3f6db8a66878ae1fa632cb"
+    "sha256": "aeb52343c6a6cba2a2e06b1f029775d9cb9fc4862d09e8142d31d501ac7ae14e"
    },
    "design": {
-    "sha256": "2000e9cc87eb75886a41f78dc3db4eed7f97455b1d4a1c720195bb99371d58bb",
-    "jsonSha256": "369fe0b20bf55b87a25f9f6dfc6f59e425039d778a3110c32339dedf1e86c6f7",
-    "blueprintSha256": "7d0de784d1e78849c04335fa7cefa5f74511b935d8fbf348784fe3ab3f0ab02e"
+    "sha256": "71e7a0bb74cbaded47a2ee07515f2ad569d18824a8f2342ae0213a77a00b84ba",
+    "jsonSha256": "f22b011e78dc5787b5e814dadbbff8a0fda02728f0d047ee4ad0f88ff9776bb8",
+    "blueprintSha256": "95b48df474d3a9ffdf5437ecfa74ad8bc102c98b9e4c30559d2b242a4c554874"
    },
    "listing": {
     "name": "Proclamator-class Star Frigate",
     "faction": "republic",
-    "len": 889.6,
+    "len": 889.684,
     "cls": "スター・フリゲート",
     "craft": false
    }
