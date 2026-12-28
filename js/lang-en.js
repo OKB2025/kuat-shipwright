@@ -14549,6 +14549,11 @@ Object.assign(root.KS_EN.terms,{
  "{0}（弾頭 {1}）": "{0} (warhead {1})",
  "地上 {0}・宇宙 {1}": "{0} on the ground, {1} in space",
  "使う電力の {0}%": "{0}% of the power used",
+ "撃ち続けたとき": "Sustained Fire",
+ "{0} 秒に1発（冷却が電力の {1}% を使う）": "One shot every {0} s (cooling takes {1}% of the power)",
+ "撃ち続けると砲身が熱くなり、冷却装置が砲の電力を使うので、次の充電が遅くなります。": "As the barrel heats up under sustained fire, its cooler draws on the gun's own power, so the next shot takes longer to charge.",
+ "発熱 {0}%": "Heat {0}%",
+ "60° 以上まで上がる旋回台に載せると、地上では砲を高く上げ、弱い充電で山なりに撃ちます。反動は地面が受け止め、砲身も熱くなりません。": "On a traverse that raises the gun 60° or more, it is raised high on the ground and lobs shells with a weak charge. The ground takes the recoil, and the barrel stays cool.",
  "{0} t·m/s（車体が {1} m/s 下がる）": "{0} t·m/s (pushes the vehicle back at {1} m/s)",
  "長さ {0} m・外径 {1} m": "{0} m long, {1} m across"
  });
