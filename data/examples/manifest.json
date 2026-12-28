@@ -1784,12 +1784,12 @@
   },
   "nebula": {
    "combat": {
-    "sha256": "9245c63c01cb7a4e70827883fa15940a92d4d3234ceedf6c2ef3e34ccb10b672"
+    "sha256": "7dea62bc9453c964e2436f8470c1c4d9480ff0777254d2efac8764bc868bcde6"
    },
    "design": {
-    "sha256": "55a6cdea5be7f1ad87400caeaeca034d6ebc5f4cb204be44a005125e6237db95",
-    "jsonSha256": "26bc558763809d3d066fe3e2f409af74e2553c69f73b44be83f4f4c39a08bcc0",
-    "blueprintSha256": "8707c9f77f7f70dcdc0de2d14613b5f074da10457dd4906e67a4e9b870794755"
+    "sha256": "cf6c277596be3d0c5370ce2108a850157ec5e355678e97606ddffd40b486049c",
+    "jsonSha256": "afffe94242c29e693fb09f31a6796118f979f7d039937d086feea0b9e4353d6c",
+    "blueprintSha256": "fe83f40be67a5f161b1337217c4b5304b6bb0e65a16336bbb7eefd945a050a21"
    },
    "listing": {
     "name": "Nebula-class Star Destroyer",
