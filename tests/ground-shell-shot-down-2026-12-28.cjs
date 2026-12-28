@@ -51,9 +51,9 @@ test('the battle says of a thrown shell that it was shot down, and it does no ha
 
 test('a wave of fifty craft gets the same places as before, and each place is judged once for the whole wave', () => {
  // The first places, as they were given before 2026-12-28 (main c8ab4484, the same seed).
- const was = {behead: [[1465, 490], [1515, 540], [1540, 415], [1565, 565], [1590, 465], [1565, 315], [1615, 590], [1565, 215], [1615, 340], [1640, 640], [1640, 490], [1540, 65]], assault: [[1240, 340], [1190, 215], [1215, 265], [1165, 165], [1115, 90], [1265, 390], [1090, 40], [1315, 415], [1315, 265], [1215, 65], [1365, 440], [1290, 190]]};
+ const was = {behead: [[1240, 340], [1190, 215], [1215, 265], [1165, 165], [1115, 90], [1265, 390], [1090, 40], [1315, 415], [1315, 265], [1215, 65], [1365, 440], [1290, 190]]/* against the walkers' battalion, as main 7a8163df gives them: the Army's own has a carrier for every squad now, and a wave goes round its defenders (docs/imperial-squads-2026-12-28.md) */, assault: [[1240, 340], [1190, 215], [1215, 265], [1165, 165], [1115, 90], [1265, 390], [1090, 40], [1315, 415], [1315, 265], [1215, 65], [1365, 440], [1290, 190]]};
  for (const [a, d, mission] of [['republic', 'empire', 'behead'], ['republic', 'cis', 'assault']]) {
-  const b = clash(a, d, {mission}), o = b.map.objectives;let looks = 0;while (b.time < 200 && !b.landers.length) { looks = 0;o.some = function (...q) { looks++;return Array.prototype.some.apply(this, q); };G.step(b, 1); }
+  const b = clash(a, d, {mission, armies: [null, d]}), o = b.map.objectives;let looks = 0;while (b.time < 200 && !b.landers.length) { looks = 0;o.some = function (...q) { looks++;return Array.prototype.some.apply(this, q); };G.step(b, 1); }
   assert.equal(b.landers.length, 50, mission);assert.deepEqual(JSON.parse(JSON.stringify(b.landers.slice(0, 12).map(l => l.at))), was[mission]);
   assert.ok(looks < 10000, `${looks} places were looked at (148,486 when every craft looked at all of them)`);
  }
