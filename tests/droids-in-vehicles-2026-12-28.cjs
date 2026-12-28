@@ -19,6 +19,9 @@ test('the films’ load fits: 50 C-9979, of which 28 get out at once, 1,500 MTT 
  const g = R.canonGround([{kind: 'droids', count: 329600}, {kind: 'vehicle', type: 'mtt', count: 1500}, {kind: 'vehicle', type: 'aat', count: 6250}], 'cis', 0), s = R.shipStow(L, [{craft: 'c9979', n: 50}], [], g);assert.equal(sum(g).troops, 168000);assert.deepEqual([s.wings[0].embarked, s.wings[0].deployable], [50, 28]);assert.deepEqual(s.vehicles.map(v => v.embarked).join(), '1500,6250');
  const l = C.craftLift('c9979');assert.ok(11 * MTT.size + 103 * R.VEHICLES.aat.size <= l.size + 1e-6, '11 MTT and 103 AAT go into one');
 });
+test('the C-9979 has its design’s size, and costs what it did, as its design', () => {
+ const c = R.CRAFT.c9979, cost = R.craftCost('c9979');assert.deepEqual([...c.dims], [177.1, 375.7, 56]);const n = cost?.total ?? cost?.price ?? cost?.credits ?? cost;assert.ok(Math.abs(n / D.c9979_lander.info.cost - 1) < .02, JSON.stringify(cost).slice(0, 200));
+});
 test('they come down in the C-9979 with their vehicles and draw up in lines', () => {
  const q = load('lucrehulk', 'cis'), design = k => ({key: k, name: k, faction: D[k].faction, p: C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p, k)), info: D[k].info}), ship = (k, o = {}) => ({design: k, name: k, air: o.air || [], ground: o.ground || [], troops: 0, landers: []}), side = l => ({ctgs: [{name: 'a', tgs: [{name: 'b', ships: l}]}]});
  const w = R.createWorld({region: 'kuat', seed: 7, designs: ['lucrehulk', 'venator'].map(design), siege: {attacker: 0, fort: 1}, sides: [{faction: 'cis', ai: true}, {faction: 'republic', ai: true}], fleets: [side([ship('lucrehulk', {air: q.landers, ground: q.ground})]), side([ship('venator')])]});

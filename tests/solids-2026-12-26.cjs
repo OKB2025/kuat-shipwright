@@ -19,7 +19,7 @@ const SHEET=box([2,-5,-5],[5,1,5]).slice(0,18);/* one side of a box */
 const own=(k,...lists)=>vm.runInContext('(t=>Float64Array.from(t))',k.cx)(lists.flat()),added=(k,first,list)=>[...k.structuralAdded(vm.runInContext('(a=>Array.from(a))',k.cx)(first),vm.runInContext('(a=>Array.from(a))',k.cx)(list))];
 
 test('the library in js/core.js is Manifold 4.0.0 as published, with its licence beside it',()=>{
- const src=read('js/core.js'),m=/^const WASM='([A-Za-z0-9+/=]+)';/m.exec(src);assert.ok(m);assert.match(src,/^\/\* solid library: begin\. Manifold 4\.0\.0 \(npm manifold-3d/);
+ const src=read('js/core.js'),m=/^const WASM='([A-Za-z0-9+/=]+)';/m.exec(src);assert.ok(m);assert.match(src,/^\/\/ 2026-12-28 [^]{1,60000}?\nreturn out;\}\)\(\);\n\/\* solid library: begin\. Manifold 4\.0\.0 \(npm manifold-3d/)/* 2026-12-28 the file's own Math (docs/same-result-everywhere-2026-12-28.md) stands before it: the library uses it too (was: the library first) */;
  assert.equal(crypto.createHash('sha256').update(Buffer.from(m[1],'base64')).digest('hex'),'9d749c9e04e6c2af502f2748b4f2fc667e10ecb10ed04ecd63148d8a8f001695','manifold.wasm of the package');
  assert.match(read('assets/licenses/manifold-LICENSE.txt'),/Apache License/);assert.match(read('index.html'),/assets\/licenses\/manifold-LICENSE\.txt/);
  // What is not the package's own is written by scripts/embed-solid-library.cjs too: an update of the library must not lose a change made by hand here (drop was missing in the script once).

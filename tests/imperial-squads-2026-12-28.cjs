@@ -17,7 +17,7 @@ test('a carrier to each squad of ten, its crew among them; the strength counts t
   const crews = cs.reduce((n, c) => n + Object.entries(c.vehicles).reduce((m, [k, v]) => m + v * R.VEHICLES[k].crew, 0), 0), foot = cs.reduce((n, c) => n + c.troops, 0), cars = with_.reduce((n, c) => n + c.squads.n, 0);
   // The leader commands the carrier while they ride and gets out with the squad: he is in both numbers.
   const whole = foot + crews - cars * (R.VEHICLES[with_[0].squads.car].crew - S.stay), recon = cs.filter(c => !G.ARMIES[key].battalions.some(([, l]) => l.some(q => q[0] === c.name && q[1] > 0))).reduce((n, c) => n + Object.entries(c.vehicles).reduce((m, [k, v]) => m + v * R.VEHICLES[k].crew, 0), 0);
-  assert.equal(whole - recon, G.wholeOf(key), key);assert.equal(G.wholeOf(key), key === 'empireArmy' ? 554/* 500, and the crews of the 18 Chariots with turrets */ : 500, key);
+  assert.equal(whole - recon, G.wholeOf(key), key);assert.equal(G.wholeOf(key), key === 'empireArmy' ? 554/* 500, and the crews of the 18 Chariots with turrets */ : 666/* 500 on foot (user「足す」) */, key);
   const f = G.forcesFromRegiments([r], 'empire', 't'), sq = f.filter(q => q.sq);assert.equal(sq.length, cars);assert.ok(sq.every(q => q.troops === S.men - S.stay), 'eight on foot, two stay in the carrier');assert.equal(f.filter(q => q.apc).reduce((n, q) => n + q.n, 0), cars);
  }
  // The stormtroopers' walkers are as they were.
