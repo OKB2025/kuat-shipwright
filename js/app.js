@@ -19798,10 +19798,11 @@ function planRender(hud) {
 }
 // What the map shows: our units, the objectives and what is seen of the enemy, with room about them; it moves only when they have grown out of it, or are lost in it.
 function planFit(cv, b) {
- const V = gdView(cv, {b, z: 1, pan: [0, 0]}), pts = [...planGoals(b).map(o => o.pos), ...b.units.filter(u => u.landed && u.n > 0 && (u.side === 0 || b.sides[0].vis.has(u.id))).map(u => u.pos)];const A = b.sides.find(s => s.role === 'attack');if (A?.lift && A.id === 0) pts.push([A.lz, b.map.H - 60]);
- const p = pts.map(q => V.p(q[0], q[1])), x0 = Math.min(...p.map(q => q[0])), x1 = Math.max(...p.map(q => q[0])), y0 = Math.min(...p.map(q => q[1])), y1 = Math.max(...p.map(q => q[1])), z = Math.max(1, Math.min(4, (V.W - 72) / Math.max(40, x1 - x0), (V.H - 64) / Math.max(40, y1 - y0))), F = PLAN.fit;
- if (F && F.b === b && F.W === V.W && F.H === V.H) { const X = x => (x - V.W / 2) * F.z + V.W / 2 + F.pan[0], Y = y => (y - V.H / 2) * F.z + V.H / 2 + F.pan[1];if (X(x0) > 12 && X(x1) < V.W - 12 && Y(y0) > 14 && Y(y1) < V.H - 10 && z < F.z * 1.45) return F; }
- return PLAN.fit = {b, W: V.W, H: V.H, z, pan: [-((x0 + x1) / 2 - V.W / 2) * z, -((y0 + y1) / 2 - V.H / 2) * z]};
+ const V = gdView(cv, {b, z: 1, pan: [0, 0]}), R0 = GD.OBJ_RADIUS, pts = [...planGoals(b).flatMap(o => [[o.pos[0] - R0, o.pos[1] - R0], [o.pos[0] + R0, o.pos[1] + R0]]), ...b.units.filter(u => u.landed && u.n > 0 && (u.side === 0 || b.sides[0].vis.has(u.id))).map(u => u.pos)];const A = b.sides.find(s => s.role === 'attack');if (A?.lift && A.id === 0 && !b.units.some(u => u.side === 0 && u.landed && u.n > 0)) pts.push([A.lz, b.map.H - 60]);
+ const p = pts.map(q => V.p(q[0], q[1])), x0 = Math.min(...p.map(q => q[0])), x1 = Math.max(...p.map(q => q[0])), y0 = Math.min(...p.map(q => q[1])), y1 = Math.max(...p.map(q => q[1])), z = Math.max(1, Math.min(4, (V.W - 40) / Math.max(40, x1 - x0), (V.H - 36) / Math.max(40, y1 - y0))), F = PLAN.fit;
+ if (F && F.b === b && F.W === V.W && F.H === V.H) { const X = x => (x - V.W / 2) * F.z + V.W / 2 + F.pan[0], Y = y => (y - V.H / 2) * F.z + V.H / 2 + F.pan[1];if (X(x0) > -4 && X(x1) < V.W + 4 && Y(y0) > -4 && Y(y1) < V.H + 4 && z < F.z * 1.35) return F; }
+ const [mw, mh] = [V.rot ? b.map.H : b.map.W, V.rot ? b.map.W : b.map.H].map(m => m * V.k * z), slide = (c, full, room) => full <= room ? 0 : Math.max(-(full - room) / 2, Math.min((full - room) / 2, -c * z))/* no more beside the map than there must be */;
+ return PLAN.fit = {b, W: V.W, H: V.H, z, pan: [slide((x0 + x1) / 2 - V.W / 2, mw, V.W), slide((y0 + y1) / 2 - V.H / 2, mh, V.H)]};
 }
 // Where the two forces meet, as far as ours know: between what stands nearest on either side. Worked out every two seconds of the battle.
 function planFront(b) {
