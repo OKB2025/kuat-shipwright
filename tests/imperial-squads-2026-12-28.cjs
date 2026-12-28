@@ -10,14 +10,14 @@ const landOf = kind => { const [u0, v0] = SPOTS[kind], got = LANDS[kind] ||= new
 const clash = (d, mission, seed, kind, more = {}) => G.createBattle(G.clashConfig('empire', d, {seed, kind, land: landOf(kind), mission, armies: ['empireArmy', null], ...more}));
 const squads = b => b.units.filter(u => u.sq && u.n > 0 && u.landed), carOf = (b, u) => { for (const v of b.units) if (v.apc && v.n > 0) { const q = v.line.find(q => q.id === u.car);if (q) return {v, q}; }return null; };
 
-test('a carrier to each squad of ten, its crew among them; five hundred men with the crews of all vehicles', () => {
+test('a carrier to each squad of ten, its crew among them; the strength counts the crews of all vehicles', () => {
  for (const key of ['empireArmy', 'empireEarly']) {
   const r = G.makeArmy('empire', key), cs = r.battalions.flatMap(b => b.companies), with_ = cs.filter(c => c.squads);assert.ok(with_.length >= 3, key);
   for (const c of with_) assert.equal(c.vehicles[c.squads.car], c.squads.n, `${c.name}: as many carriers as squads`);
   const crews = cs.reduce((n, c) => n + Object.entries(c.vehicles).reduce((m, [k, v]) => m + v * R.VEHICLES[k].crew, 0), 0), foot = cs.reduce((n, c) => n + c.troops, 0), cars = with_.reduce((n, c) => n + c.squads.n, 0);
   // The leader commands the carrier while they ride and gets out with the squad: he is in both numbers.
   const whole = foot + crews - cars * (R.VEHICLES[with_[0].squads.car].crew - S.stay), recon = cs.filter(c => !G.ARMIES[key].battalions.some(([, l]) => l.some(q => q[0] === c.name && q[1] > 0))).reduce((n, c) => n + Object.entries(c.vehicles).reduce((m, [k, v]) => m + v * R.VEHICLES[k].crew, 0), 0);
-  assert.equal(whole - recon, G.wholeOf(key), key);assert.equal(G.wholeOf(key), 500, key);
+  assert.equal(whole - recon, G.wholeOf(key), key);assert.equal(G.wholeOf(key), key === 'empireArmy' ? 554/* 500, and the crews of the 18 Chariots with turrets */ : 500, key);
   const f = G.forcesFromRegiments([r], 'empire', 't'), sq = f.filter(q => q.sq);assert.equal(sq.length, cars);assert.ok(sq.every(q => q.troops === S.men - S.stay), 'eight on foot, two stay in the carrier');assert.equal(f.filter(q => q.apc).reduce((n, q) => n + q.n, 0), cars);
  }
  // The stormtroopers' walkers are as they were.
@@ -72,6 +72,6 @@ test('three squads are one platoon in what a side may bring, and a hand order en
 });
 
 test('the squads and the men with their crews are told in English too', () => {
- for (const s of ['第1戦闘中隊 第3分隊', '乗員を含めて 500 名（徒歩で戦う兵 286 名）']) { const t = I.t(s);assert.ok(!jp.test(t), t); }
+ for (const s of ['第1戦闘中隊 第3分隊', '乗員を含めて 554 名（徒歩で戦う兵 286 名）']) { const t = I.t(s);assert.ok(!jp.test(t), t); }
  assert.ok(app.includes('乗員を含めて ${num(GD.wholeOf(k))} 名'));
 });

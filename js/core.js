@@ -34000,13 +34000,13 @@ const SQUAD = Object.freeze({men: 10, stay: 2, platoon: 3});
 const SQUAD_CAR = 'dv_chariot_lavr'/* STAND-IN until the design without a turret is there */;
 const ARMIES = {
  // 2026-12-27 (user「ウォーカーのストームトルーパー部隊は強力な要塞などに守られた宇宙港インフラや惑星シールド発生装置、軌道砲を撃破する強襲部隊／リパルサーの陸軍部隊は惑星でその後の戦闘を行う」「編成に関してはPDFの内容を参考に」; docs/army-doctrine-2026-12-27.md):
- // the two battalions of 統合編制案 page 8, five hundred men each, with its vehicles. Not here: the repair vehicles (8 and 12, they do not fight); AT-ST/As stand in the place of the AT-DPs, for which there is no design.
+ // the two battalions of 統合編制案 page 8, five hundred men each, with its vehicles. 2026-12-28 (user「3 輸送18と砲塔18」) The Army's has a carrier for each of its 18 squads besides its 18 Chariots with turrets, whose crews make it 554. Not here: the repair vehicles (8 and 12, they do not fight); AT-ST/As stand in the place of the AT-DPs, for which there is no design.
  empire: {base: 'empire', way: 'deep', name: 'ストームトルーパー・ウォーカー大隊', air: 3, fires: DEEP_FIRES, battalions: [
   ['戦闘中隊', [['第1戦闘中隊', 120, 40, 'storm', {atat: 3, dv_at_act: 1, atst: 7, dv_at_sw: 5}], ['第2戦闘中隊', 120, 40, 'storm', {atat: 3, dv_at_act: 1, atst: 7, dv_at_sw: 5}], ['第3戦闘中隊', 120, 40, 'storm', {atat: 2, dv_at_act: 2, atst: 6, dv_at_sw: 6}]]],
   ['火力支援', [['火力・支援中隊', 100, 40, 'storm', {dv_at_st_a: 10}]]],
   ['大隊本部', [['本部管理中隊', 40, 40, 'storm', {}, true]]]]},
  empireArmy: {base: 'empire', way: 'deep', name: '帝国陸軍リパルサー大隊', crewed: true, air: 3, fires: DEEP_FIRES, battalions: [
-  ['戦闘中隊', [['第1戦闘中隊', 120, 40, null, {dv_scythe_havr: 3, dv_sabre_tank: 4, dv_broadsword_mavr: 7, [SQUAD_CAR]: 6}, false, 0, [6, SQUAD_CAR]], ['第2戦闘中隊', 120, 40, null, {dv_scythe_havr: 3, dv_sabre_tank: 4, dv_broadsword_mavr: 7, [SQUAD_CAR]: 6}, false, 0, [6, SQUAD_CAR]], ['第3戦闘中隊', 120, 40, null, {dv_scythe_havr: 2, dv_sabre_tank: 4, dv_broadsword_mavr: 8, [SQUAD_CAR]: 6}, false, 0, [6, SQUAD_CAR]]]],
+  ['戦闘中隊', [['第1戦闘中隊', 138, 40, null, {dv_scythe_havr: 3, dv_sabre_tank: 4, dv_broadsword_mavr: 7, dv_chariot_lavr_turret: 6, [SQUAD_CAR]: 6}, false, 0, [6, SQUAD_CAR]], ['第2戦闘中隊', 138, 40, null, {dv_scythe_havr: 3, dv_sabre_tank: 4, dv_broadsword_mavr: 7, dv_chariot_lavr_turret: 6, [SQUAD_CAR]: 6}, false, 0, [6, SQUAD_CAR]], ['第3戦闘中隊', 138, 40, null, {dv_scythe_havr: 2, dv_sabre_tank: 4, dv_broadsword_mavr: 8, dv_chariot_lavr_turret: 6, [SQUAD_CAR]: 6}, false, 0, [6, SQUAD_CAR]]]],
   ['火力支援', [['火力・支援中隊', 100, 40, null, {dv_broadsword_mavr_howitzer: 4, dv_broadsword_mavr_missile: 2, dv_broadsword_mavr_aa: 2}/* 2026-12-27 the eight 支援・砲兵 of page 8, shared out as the artist has his artillery company (railguns 8, missiles 4, flak 4: docs/ground-deep-fires-2026-12-27.md) */]]],
   ['大隊本部', [['本部管理中隊', 16, 40, null, {}, true], ['通信隊', 24, 0, null, {dv_broadsword_mavr: 2, dv_chariot_lavr: 6}]]]]},
  // The Empire's first years: the walkers and tanks of the Republic in the same organization (user「共和国でも使ってたウォーカーは…調整して」; /ground-parts/shared-vehicles).
