@@ -22,7 +22,7 @@ function battle(){
   const voyRenderSide=()=>calls.push(['side']),voyOrdersOpen=()=>{voy.orders=true;calls.push(['window']);},voyGo=x=>calls.push(['go',x]),voyPilot=id=>calls.push(['pilot',id]),voySpectateCmd=x=>calls.push(['spec',x]),voyFormHTML=()=>'<p>form</p>',voyTgStatus=g=>g.name,voySidebarClick=()=>{};
   const voyFleetView=()=>{const us=R.systemUnits(w,sys).filter(u=>u.side===0),c=us.reduce((a,u)=>tv.add(a,u.pos,1/us.length),[0,0,0]);return {c,span:Math.max(...us.map(u=>tv.len(tv.sub(u.pos,c)))),n:us.length};};
  `,c);
- for(const s of [source('const voyLive = ','const voyTgShort'),line('const voyCommon = '),line('const VOY_CMD_HINT = '),line('const VOY_ORDER = '),source('function voyStateName(','function voyBoardBrief('),source('function voyWingOrderText(','function voyWingFollowText('),source('function voyApply(o)','// Own ships in t'),source('function voyTapUnit(','function voyMapTap('),DECK])vm.runInContext(s,c);
+ for(const s of [source('const voyLive = ','const voyTgShort'),line('const voyCommon = '),line('const VOY_CMD_HINT = '),line('const VOY_ORDER = '),line('const voyStanding = '),source('function voyStateName(','function voyBoardBrief('),source('function voyWingOrderText(','function voyWingFollowText('),source('function voyApply(o)','// Own ships in t'),source('function voyTapUnit(','function voyMapTap('),DECK])vm.runInContext(s,c);
  const run=code=>vm.runInContext(code,c),at=u=>`${400+u.pos[0]/100},${200+u.pos[2]/100}`;run('deckSync()');
  return {run,w,by,c,at,tap:u=>{c.now+=1000;run(`deckTap(${at(u)})`);},place:(x,z)=>{c.now+=1000;run(`deckTap(${400+x/100},${200+z/100})`);},press:k=>{c.now+=1000;run(`deckPress(${JSON.stringify(k)})`);},group:n=>[...w.groups.values()].find(g=>g.name===n),wings:[...w.wings.values()]};
 }
