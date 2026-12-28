@@ -20027,8 +20027,8 @@ function foFleetCmdHTML() {
 // ---- a task group selected ----
 function foGroupHTML(g, close) {
  const w = voy.w, q = foGroup(g.id);if (!q) return '';const us = deckHere(g.units), m = R.missionNow(g), to = foTarget(q.to), doing = g.spool ? esc(voyTgStatus(g)) : '';
- return `<p class="dk-head"><b>${esc(g.name)}</b><span>${us.length} 隻</span>${q.act ? `<em class="fo">${deckIcon(FO_ICON[q.act])}${esc(q.name)}${to ? '：' + esc(to) : ''}</em>` : `<em${q.byHand ? ' class="fo-hand"' : ''}>${esc(q.name)}</em>`}${m && ['fire', 'rush', 'keep', 'ward'].includes(m.kind) ? `<span>${esc(FO_LIMIT[m.limit])}</span>` : ''}</p>
- <p class="dk-now"><span>いま</span>${doing || esc(q.now || (q.byHand ? sourceTextOf(voyGroupOrderText(g)) : '副官の割り振りを待っています'))}${q.why ? `<small>${esc(q.why)}</small>` : ''}${m?.state === 'wait' && m.start.on === 'hand' ? '<button type="button" class="dk-link" data-deck="cue">合図を出す</button>' : ''}</p>
+ return `<p class="dk-head"><b>${esc(g.name)}</b><span>${us.length} 隻</span>${q.act ? `<em class="fo">${deckIcon(FO_ICON[q.act])}${esc(q.name)}${to ? '：' + esc(to) : ''}</em>` : `<em${q.byHand ? ' class="fo-hand"' : ''}>${esc(q.name)}</em>`}</p>
+ <p class="dk-now"><span>いま</span>${doing || esc(q.now || (q.byHand ? sourceTextOf(voyGroupOrderText(g)) : '副官の割り振りを待っています'))}${q.why ? `<small>${esc(q.why)}</small>` : ''}${m && ['fire', 'rush', 'keep', 'ward'].includes(m.kind) ? `<small>${esc(FO_LIMIT[m.limit])}</small>` : ''}${m?.state === 'wait' && m.start.on === 'hand' ? '<button type="button" class="dk-link" data-deck="cue">合図を出す</button>' : ''}</p>
  <div class="dk-chips">${us.map(u => { const act = u.out ? '' : u.firingAt ? '<u class="s">射撃</u>' : tv.len(u.velocity || [0, 0, 0]) > 60 ? '<u class="m">移動</u>' : '';return `<button type="button" class="dk-chip${u.out ? ' out' : ''}" data-deck="unit:${esc(u.id)}"><span>${esc(shipTag(u.name))}</span>${act || '<u>　</u>'}${u.shieldMax > 0 ? deckBar(deckPct(deckShield(u)), ' sh') : ''}${deckBar(deckPct(deckHealth(u)))}</button>`; }).join('')}</div>${close}`;
 }
 const sourceTextOf = h => { const t = document.createElement('template');t.innerHTML = h;return t.content.textContent; };
