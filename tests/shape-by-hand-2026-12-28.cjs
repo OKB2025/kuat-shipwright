@@ -60,7 +60,7 @@ function stage(ship, id) {
   const f = C.norm([-1, -1, -1]), r = C.norm(C.cross(f, [0, 1, 0])), u = C.cross(r, f), k = 10;
   const view = {cam: {ortho: true, r: 100, fov: .7}, off: [0, 0, 0], project: p => [W / 2 + C.dot(p, r) * k, H / 2 - C.dot(p, u) * k, C.dot(p, f) / 1e4], ray: (x, y) => ({o: C.add(C.add(C.mul(r, (x - W / 2) / k), C.mul(u, (H / 2 - y) / k)), C.mul(f, -500)), d: f})};
   const el = () => ({getBoundingClientRect: () => ({left: 0, top: 0, width: W, height: H}), clientHeight: H});
-  const g = vm.createContext({console, C, Core: C, structuredClone, Math, ship, st, log, view, DS_ICON: {}, DS_ARROWS: [[0, 1, 'x']], DS_AXES: ['前後', '上下', '左右'], DS_TURNS: [], window: {}, live: {}, designUI: {}, dshelf: {}, eng: {gen: 1}, $: s => s === '#cv' ? el() : null, $$: () => [], T: x => x, esc: x => String(x), publicCopy: o => JSON.parse(JSON.stringify(o, (k, v) => k[0] === '_' ? undefined : v)),
+  const g = vm.createContext({console, C, Core: C, structuredClone, Math, ship, st, log, view, DS_ICON: {}, DS_ARROWS: [[0, 1, 'x']], DS_AXES: ['前後', '上下', '左右'], DS_TURNS: [], window: {}, document: {body: {classList: {contains: () => false}}}, live: {}, designUI: {}, dshelf: {}, eng: {gen: 1}, $: s => s === '#cv' ? el() : null, $$: () => [], T: x => x, esc: x => String(x), publicCopy: o => JSON.parse(JSON.stringify(o, (k, v) => k[0] === '_' ? undefined : v)),
     dsItem: () => ({list: 'parts', it: ship.parts.find(p => p.id === st.sel.id)}), dsOn: () => true, selN: () => 1, selSingle: () => true, pick: () => null, dsStep: () => .5, dsPerPx: () => 1 / k, dsRound: v => v, fitLinks: () => [], designEntityEditable: () => true, editorMountShip: () => ship, seatFit() {}, editorRayEnv: () => null,
     mutate(label, fn) { log.push(label); fn(); return true; }, toast: x => log.push('! ' + x), sndUI() {}, renderPanel() {}, refreshOverlay() {}, requestDraw() {}, shelfSync() {}, showPreview() {}, queuePreview() {}, touch() {}, clearHover() {}, xfReset() {}, fmtM: v => v + ' m'});
   vm.runInContext(part('function veSymmetryPeers(', 'function veUndoLocal(') + part('function xfFollowers(', 'const xfPos=') + part('const r6=', '// Which parts turn') + part('function xfTurns(', '// Preserve the heading') + "function xfFitOut(f,p){return {...publicCopy(f),p};}" + part('function seatThruster(', '// UI-002/003/004') + "function xfApply(rows){for(const r of rows)Object.assign(r.it,r.out);}" + block, g);
@@ -100,4 +100,23 @@ test('a part on the middle keeps both its sides the same, and what stands on a f
 test('keys: E, a number and Enter; Esc gives up; a wing keeps its own way', () => {
   const t = stage({parts: [solid(1, [0, 0, 0]), solid(2, [0, 50, 0], {k: 'wing', form: 'airfoil'})], fits: []}, 1), key = (k, o = '{}') => t.run(`shpKey({key:${JSON.stringify(k)},preventDefault(){},...${o}})`); t.run('shp.mouse=[200,200]'); t.tap(0, 5, 0); for (const k of ['e', '1', '2', 'Enter']) key(k); assert.ok(Math.abs(t.part(1).s[2] - 22) < 1e-9); for (const k of ['g', 'x', '5', 'Escape']) key(k); assert.ok(Math.abs(t.part(1).s[0] - 20) < 1e-9); assert.equal(t.log.length, 1);
   assert.equal(t.run('shpWay(ship.parts[1])'), 'no'); assert.equal(t.run("shpWay({k:'struct',form:'hull',hullProfile:{}})"), 'sec'); assert.equal(t.run("shpWay({k:'gen'})"), null);
+});
+
+test('one pull at a time: a second press, another choice and whatever else touches the design give it up or set it down', () => {
+  const own = t => JSON.stringify(Object.entries(t.part(1)).filter(([k]) => k[0] !== '_').sort()), t = stage({parts: [solid(1, [0, 0, 0])], fits: []}, 1), was = own(t); t.run('shp.mouse=[200,200]'); t.tap(0, 5, 0); const [x, y] = t.at(0, 5, 0);
+  t.run("shpKey({key:'e',preventDefault(){}})"); t.run(`shpHand({pointerType:'mouse',clientX:200,clientY:150},'move')`); assert.notEqual(own(t), was);
+  assert.equal(t.run(`shpDragStart(${x},${y})`), false, 'a second pull does not begin'); t.run("shpSettle()"); assert.equal(own(t), was); assert.equal(t.run('shp.drag'), null);
+  t.run(`shpDragStart(${x},${y})`); t.run(`shpDragMove(${x},${y - 40})`); t.tap(0, 0, 5); assert.equal(t.run('shp.faces.length'), 1); t.run('shpDragEnd(false)'); assert.ok(t.part(1).s[2] > 10 && t.part(1).s[0] === 20, 'the amount goes to the face it was pulled on');
+  t.run(`shpDragStart(${x},${y})`); t.run("shpSet('all')"); assert.equal(t.run('shp.drag'), null);
+  for (const n of ['function undo() {', 'function redo() {', 'async function saveCurrent() {', 'function setShip(s, opts) {', 'async function trialStart(opts={}){', 'function mutate(label, fn, what, opts) {', 'function designUISavedDesign(){']) assert.match(app.slice(app.indexOf(n), app.indexOf(n) + n.length + 60), /shpSettle\(\)/, n);
+});
+
+test('symmetry on: what would make the two sides differ is refused, and an edge is removed on both', () => {
+  const t = stage({parts: [solid(1, [0, 0, 0])], fits: []}, 1); t.run("shpSet('face',[shpModel().N.findIndex(n=>n[1]>.7)])"); assert.equal(t.run('shp.axis=2;shpCommit("move",2)'), false); assert.match(t.log.at(-1), /対称/); assert.equal(t.run('shp.turn=0;shpCommit("turn",15)'), false); assert.equal(t.run('shpCommit("scale",.5)'), true, 'narrower on both sides'); const z = C.meshMetres(t.part(1)).map(q => q[2]); assert.ok(Math.abs(Math.max(...z) + Math.min(...z)) < 1e-9);
+  t.run("shpSet('edge',[(e=>[e.a,e.b])(shpModel().E.find(e=>e.f.every(i=>Math.abs(shpModel().N[i][0])<.1)&&shpModel().V[e.a][1]>4&&shpModel().V[e.a][2]>0))])"); assert.equal(t.run('shpCommit("bev",1)'), true); const n = t.part(1).mesh.f.length; assert.equal(n, 8);
+});
+
+test('what stands on a face goes along on the twin too, and turns with a face that is tilted', () => {
+  const g = (id, host, z) => ({id, k: 'g', host, p: [6, 5, z], n: [0, 1, 0]}), t = stage({parts: [solid(1, [0, 0, 20], {tw: 2}), solid(2, [0, 0, -20], {tw: 1})], fits: [g(9, 1, 21), g(10, 2, -23)]}, 1); t.run("shpSet('face',[shpModel().N.findIndex(n=>n[1]>.7)])"); t.run('shpCommit("ext",4)'); assert.deepEqual([...t.ship.fits.map(f => f.p[1])], [9, 9]); assert.ok(C.meshMetres(t.part(2)).every(q => q[1] + t.part(2).c[1] < 9 + 1e-9));
+  const got = t.run("(shp.turn=2,shp.axis=1,shpMake('turn',10).moved.map(w=>w.n2&&w.n2.map(v=>+v.toFixed(3))))"); assert.ok(got.some(n => n && n[1] > .9 && Math.abs(n[0]) > .1)); const rows = t.run("shpRiders(shpPart(),shpMake('turn',10).moved).rows.map(r=>r.out.p[1])"); assert.equal(rows.length, 2); assert.ok(rows.every(y => y > 9.5 || y < 8.5), String(rows));
 });

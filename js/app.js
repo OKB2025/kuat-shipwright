@@ -2698,6 +2698,7 @@ function selectInitialHull(){const p=C.primaryHullPart?.(ship);if(!p)return fals
 // paste of an older clipboard (save-format review 2026-12-05).
 function consolidationNotice(c) { const names = {aux: '補助反応炉→反応炉', pump: '反応物供給設備→ハイパーマター貯蔵庫', localShield: '局所シールド発生器→シールド発生器', targetComputer: '照準コンピューター→制御システム区画', navComputer: '航法コンピューター→制御システム区画', service: '航空整備・補給区画→格納庫', scanner: '指向性通信・走査アレイ（廃止）', pods: '艦橋ポッド（廃止）', lifeSupport: '生命維持装置→廃止部品（居住区画と座席に含まれます。行動日数は貯蔵区画の乗員物資で決まります）', laserGas: 'レーザーガス供給装置→廃止部品（レーザーガスは区画割で貯蔵区画に積みます）'/* 2026-12-08 #82 */, maneuver: '姿勢制御スラスター→廃止部品（構造物の面にスラスターを置いてください）'/* 2026-12-08 #81 */, ejectSeat: '射出座席・脱出装置→廃止部品（座席に含まれます）', bridges: '艦橋（小型・塔型・大型司令塔）→構造物＋指揮所', bridgesDropped: '変換できない艦橋（削除）'/* 2026-12-09 #88 */, integratedBridge: '大型統合艦橋→同じ形の構造物（中は指揮区画）'/* 2026-12-24 #209 */, inertial: '慣性制御装置→廃止部品', integrity: '構造維持装置→廃止部品', unknown: 'この版にない部品→廃止部品', unknownDropped: 'この版にない部品（ID が不正のため削除）', reactorRoom: '箱型の反応炉→箱に内接するカプセル型（体積が減るぶん出力も減ります）', hypermatterTank: '円筒・箱型のハイパーマター貯蔵庫→同じ容積のカプセル型（形が変わるためはみ出しと干渉を確認）', tankCompression: '上限を超える圧縮率→上限の圧縮率'/* 2026-12-08 #90 */, zoneEmpty: '空き区画（箱）→削除（区画割の空き区画と同じで働きがないため）'/* 2026-12-10 */, zoneCrew: '乗員区画の箱→削除（乗員は甲板の空きへ自動で割り当てます）', zoneHeat: '熱変換区画の箱→削除（熱変換は甲板の空きへ自動で割り当てます）'/* 2026-12-16 #135 */}; const list = Object.entries(c||{}).filter(([k, n]) => Object.hasOwn(names, k) && Number.isFinite(n))/* only the notes made on load, and only as numbers: this text goes to the page (save-format review 2026-12-06) */.map(([k, n]) => `${T(names[k])} ${Math.round(n)}`).join('、')/* 2026-12-08 each name is translated here: the notice's translation takes the list as one piece and does not read into it */; return `部品の整理（2026-12-05）に合わせて置き換えました：${list}。反応炉の出力は新しい出力密度（標準 1 m³ あたり 1.22e18 W）で計算します。生命維持装置・レーザーガス・制御システム区画・姿勢制御が足りない場合は警告を確認してください`; }
 function setShip(s, opts) {
+  if(ship)shpSettle();
   if(typeof designUIEditApply==='function')designUIEditApply({close:true});
   C.ensurePrimaryHull?.(s,{newDesign:opts?.newDesign===true});
   if(fleet.mode!=='design')fleetSetMode('design');
@@ -2769,6 +2770,7 @@ function syncOwnedParts(){
   return true;
 }
 function mutate(label, fn, what, opts) {
+  shpSettle();
   const before = snap();
   let res;
   try { res = fn();if(typeof applyPlacementRepeat==='function')applyPlacementRepeat(before);if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit()&&what&&what!=='all')what='all'/* regression review 2026-12-16: a box the snap moved needs the whole preview redrawn */;if(typeof syncOwnedParts==='function'&&syncOwnedParts()&&snap()===before&&res==null)res='局点シールド発生器は ISD-72x に付いています。ISD-72x を動かすと一緒に動きます';/* 2026-12-04 the ISD-72x's own local field generator comes, moves and goes with its dome */ } catch (e) { if(st.repeatRollback===before){C.patchShip(ship,C.deserialize(JSON.parse(before),{deferPlacementGeometry:true}));ship._client=true;st.repeatRollback=null;st.sel=null;}console.error(e); sndUI('ui_error'); toast(esc(e.message||'操作できませんでした')); return false; }
@@ -2793,8 +2795,8 @@ function endDrag() {
   const resolution=meshStore.pendingPlacementResolution;meshStore.pendingPlacementResolution=null;if(resolution)onEnginePlacementResolution(resolution);
   kickEngine();
 }
-function undo() { if(typeof designUIEditSession==='function'&&designUIEditSession()){endDrag();if(undoStack.length<=designUIEditSession().undo.length)return;} if (!undoStack.length) return; redoStack.push(snap()); lastOp = '元に戻す'; restore(undoStack.pop()); }
-function redo() { if (!redoStack.length) return; undoStack.push(snap()); lastOp = 'やり直し'; restore(redoStack.pop()); }
+function undo() { shpSettle();if(typeof designUIEditSession==='function'&&designUIEditSession()){endDrag();if(undoStack.length<=designUIEditSession().undo.length)return;} if (!undoStack.length) return; redoStack.push(snap()); lastOp = '元に戻す'; restore(undoStack.pop()); }
+function redo() { shpSettle();if (!redoStack.length) return; undoStack.push(snap()); lastOp = 'やり直し'; restore(redoStack.pop()); }
 function updateUndo() { const session=typeof designUIEditSession==='function'?designUIEditSession():null;$('#btnUndo').disabled = !undoStack.length||!!session&&undoStack.length<=session.undo.length; $('#btnRedo').disabled = !redoStack.length; }
 function updateName() { const el = $('#shipName'); el.textContent = ship.name; el.setAttribute('aria-label', T('艦名と設計図')); }
 // Performance figures arrive from the engine after each edit settles.
@@ -4355,7 +4357,7 @@ let saveT = 0, draftHeld = false;/* the campaign's design lessons use the drawin
 // (save-format review 2026-11-27: the key changed with the record alone, and a request made before them was refused).
 function draftDesignKey(data){const{structuralMaterial,armoredMaterial/* 2026-11-28 (regression review) the closed-door record arrives with the Worker's figures, as the structures' material does: it is not part of the design's identity */,...rest}=data||{};return 'draft-'+fleetHash(JSON.stringify(rest));}
 let autosavedRecordKey=null,autosavedSupportsKey=null/* 2026-12-26 the engine supports' volumes in that record */,autosavedArmoredKey=null;
-function autosave() { clearTimeout(saveT); saveT = setTimeout(() => { if (!ship || typeof draftHeld !== 'undefined' && draftHeld) return;const session=typeof designUIEditSession==='function'?designUIEditSession():null; const draft=snap(true);autosavedRecordKey=/"structuralMaterial":\{"v":\d+,"key":"([^"]+)"/.exec(draft)?.[1]||null;autosavedSupportsKey=/"structuralMaterial":\{"v":\d+,"key":"[^"]+","steps":\[[^\]]*\],"supports":\{"key":"([^"]+)"/.exec(draft)?.[1]||null;autosavedArmoredKey=/"armoredMaterial":\{"v":\d+,"key":"([^"]+)"/.exec(draft)?.[1]||null/* the record the draft really holds: one saved before the Worker's figures (designUISavedDesign's plain copy) has none (regression check 2026-11-27) */; LS.set('yard.draft3', draft); LS.set('yard.draft3.meta', JSON.stringify({name: session?.design.name||ship.name, L: session?.length??autosaveShipLength(), savedAt: Date.now()})); }, 1200); }
+function autosave() { clearTimeout(saveT); saveT = setTimeout(() => { if (shp.drag) { autosave(); return; }/* not a shape that is still being pulled */ if (!ship || typeof draftHeld !== 'undefined' && draftHeld) return;const session=typeof designUIEditSession==='function'?designUIEditSession():null; const draft=snap(true);autosavedRecordKey=/"structuralMaterial":\{"v":\d+,"key":"([^"]+)"/.exec(draft)?.[1]||null;autosavedSupportsKey=/"structuralMaterial":\{"v":\d+,"key":"[^"]+","steps":\[[^\]]*\],"supports":\{"key":"([^"]+)"/.exec(draft)?.[1]||null;autosavedArmoredKey=/"armoredMaterial":\{"v":\d+,"key":"([^"]+)"/.exec(draft)?.[1]||null/* the record the draft really holds: one saved before the Worker's figures (designUISavedDesign's plain copy) has none (regression check 2026-11-27) */; LS.set('yard.draft3', draft); LS.set('yard.draft3.meta', JSON.stringify({name: session?.design.name||ship.name, L: session?.length??autosaveShipLength(), savedAt: Date.now()})); }, 1200); }
 async function pack(obj) {
   const json = JSON.stringify(obj);
   if (typeof CompressionStream === 'function') {
@@ -4537,6 +4539,7 @@ async function completePendingSave() {
   return true;
 }
 async function saveCurrent() {
+  shpSettle();
   if(typeof designUIEditDirty==='function'&&designUIEditDirty()){toast('編集画面を閉じるか、取消してから保存してください');return;}
   if (!ship || savingCurrent) return;
   savingCurrent = true;
@@ -5445,7 +5448,7 @@ const designUI={space:'exterior',category:'structure',drawer:false,details:false
 const DESIGN_MODE_NAMES={horizontal:'水平配置',vertical:'垂直配置',surface:'面配置',clip:'構造物範囲での切り取り','preserve-volume':'容積を保って配置',direct:'通常配置'};
 function designUIEditSession(){const q=designUI.editSession;return q?.source===ship?q:null;}
 function designUIEditDirty(){const q=designUIEditSession();return !!q&&snap()!==q.before;}
-function designUISavedDesign(){const q=designUIEditSession();if(q)return structuredClone(q.design);if(typeof S!=='undefined'&&!S||C.placementDraftStatus?.(ship)?.ready===false||typeof eng!=='undefined'&&(eng.adoptedGen<eng.gen||eng.statsGen<eng.gen))return JSON.parse(JSON.stringify({...ship,...(ship.surfaces?{surfaces:{...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??(ship.surfaces.armorOnly===1?undefined/* as engineShipState */:ship.armor?.hull??0)}}:{}),format:'starship-yard',v:3,saveId:undefined},(key,value)=>key.startsWith('_')?undefined:value));return C.serialize(ship);}
+function designUISavedDesign(){shpSettle();const q=designUIEditSession();if(q)return structuredClone(q.design);if(typeof S!=='undefined'&&!S||C.placementDraftStatus?.(ship)?.ready===false||typeof eng!=='undefined'&&(eng.adoptedGen<eng.gen||eng.statsGen<eng.gen))return JSON.parse(JSON.stringify({...ship,...(ship.surfaces?{surfaces:{...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??(ship.surfaces.armorOnly===1?undefined/* as engineShipState */:ship.armor?.hull??0)}}:{}),format:'starship-yard',v:3,saveId:undefined},(key,value)=>key.startsWith('_')?undefined:value));return C.serialize(ship);}
 function designUIEditBegin(){
  if(designUI.editRestoring||designUIEditSession()||!designUI.drawer||designUI.details||designUI.context==='battery'/* a battery is applied on its own through the Worker (batterySubmit) */||st.tab!=='edit'&&!designUI.context||designUI.layout&&designUI.layout!=='edit'||!st.sel||!designEntityEditable(st.sel.list,selItem()))return;
  const design=structuredClone(designUISavedDesign()),before=snap();designUI.editSession={source:ship,before,design,length:autosaveShipLength(),selected:{...st.sel},initialSelected:{...st.sel},undo:undoStack.slice(),redo:redoStack.slice()};
@@ -6311,7 +6314,7 @@ function dsFollow(){
  const s=st.sel&&['parts','fits'].includes(st.sel.list)?st.sel:null,l=s?.list||(st.multi?.parts?.size?'parts':st.multi?.fits?.size?'fits':null),id=s?.id??(l?[...st.multi[l]][0]:null);designUI.info=l&&ship[l].some(p=>p.id===id)?{source:ship,list:l,id}:null;
 }
 function shelfSync(){
- const box=$('#designShelf');if(!box)return;const on=dsOn(),B=document.body.classList;B.toggle('ds-on',on);if(!on){dshelf.pop=null;dshelf.drag=null;dsGizmo();return;}dsFollow();if(typeof shpCheck==='function'&&!shp.drag)shpCheck();
+ const box=$('#designShelf');if(!box)return;const on=dsOn(),B=document.body.classList;B.toggle('ds-on',on);if(!on){dshelf.pop=null;dshelf.drag=null;dsGizmo();if(typeof shpDraw==='function'){shpSettle();shpDraw();}return;}dsFollow();if(typeof shpCheck==='function'&&!shp.drag)shpCheck();
  const q=dsItem(),open=designUI.drawer,fold=dshelf.fold&&!q;if(!q&&dshelf.pop==='info')dshelf.pop=null;
  B.toggle('ds-fold',fold);B.toggle('ds-item',!!q);B.toggle('ds-drawer',open);B.toggle('ds-quick',!!designUI.quick&&designUI.armed);for(const k of ['facts','info'])B.toggle('ds-pop-'+k,dshelf.pop===k||k==='facts'&&dshelf.pop==='issue');B.toggle('ds-pop-issue',dshelf.pop==='issue');
  // the window 区画割 looks through the ship; the look from before comes back with the shelf
@@ -6483,14 +6486,16 @@ const shpMid=l=>l.reduce((a,b)=>C.add(a,b),[0,0,0]).map(v=>v/l.length);
 const shpSym=p=>shp.sym??(ship.parts.find(q=>q.id===p.id)?.tw==null&&Math.abs(p.c[2])<.01&&!((p.yaw||0)%180));
 const shpOn=()=>!!shp.kind&&!!shpPart()&&shp.id===shpPart().id;
 const shpTool=()=>shp.tool[shp.kind]||null;
-function shpClear(){shp.kind=null;shp.ids=[];shp.faces=[];shp.id=null;shp.multi=false;}
+// A pull writes into the design as it goes: whatever else is about to touch the design (undo, another edit, a save, another screen) first has it given up.
+function shpSettle(){if(!shp.drag)return false;shp.slide=false;shpDragEnd(true);return true;}
+function shpClear(){shpSettle();shp.sym=null;shp.kind=null;shp.ids=[];shp.faces=[];shp.id=null;shp.multi=false;}
 // What stays chosen after an undo or another edit: only what is still the same face, edge or corner.
 function shpCheck(){
  if(!shp.kind)return;const p=shpPart();if(!p||p.id!==shp.id){shpClear();return;}if(shp.kind==='all')return;if(shpWay(p)==='sec'){if(shp.kind!=='sec')shpClear();else shp.at=Math.min(shp.at,shpRows().length-1);return;}
  const m=shpModel(p);if(!m||shp.kind==='sec'){shpClear();return;}if(shp.ids.some(i=>i>=m.V.length)||shp.kind==='face'&&shp.faces.some((fi,i)=>!m.f[fi]||shp.sig&&shp.sig[i]!==m.f[fi].join())||shp.kind==='edge'&&!shp.edges?.every(([a,b])=>m.E.some(e=>e.a===a&&e.b===b||e.a===b&&e.b===a)))shpSet('all');
 }
 function shpSet(kind,list=[]){// list: face numbers, pairs of corners, or corners
- const p=shpPart();if(!p)return;const m=shpModel(p);shp.id=p.id;shp.kind=kind;shp.faces=kind==='face'?list.slice():[];shp.edges=kind==='edge'?list.map(e=>e.slice()):[];shp.sig=shp.faces.map(i=>m.f[i].join());
+ shpSettle();const p=shpPart();if(!p)return;const m=shpModel(p);if(shp.id!==p.id)shp.sym=null;shp.id=p.id;shp.kind=kind;shp.faces=kind==='face'?list.slice():[];shp.edges=kind==='edge'?list.map(e=>e.slice()):[];shp.sig=shp.faces.map(i=>m.f[i].join());
  shp.ids=kind==='face'?[...new Set(list.flatMap(i=>m.f[i]))]:kind==='edge'?[...new Set(list.flat())]:kind==='vert'?list.slice():[];const t=SHP_TOOLS[kind];if(t&&!t.some(x=>x[0]===shp.tool[kind]))shp.tool[kind]=t[0][0];
  if(list.length>1&&['inset','bev','cut','del'].includes(shpTool()))shp.tool[kind]='move';shp.err='';
 }
@@ -6502,7 +6507,7 @@ const shpNear=(p,a,b)=>{const d=[b[0]-a[0],b[1]-a[1]],l=d[0]*d[0]+d[1]*d[1]||1,t
 function shpFind(px,py,only=shp.only){
  const p=shpPart(),m=shpModel(p);if(!m||!view)return null;const r=view.ray(px,py);if(!r)return null;const o=C.localStruct(p,r.o),d=shpTurnIn(p,r.d);let hit=null;
  for(let i=0;i<m.f.length;i++){const n=m.N[i],k=C.dot(n,d);if(!(k<-1e-9))continue;const P=m.f[i].map(j=>m.V[j]),t=C.dot(n,C.sub(P[0],o))/k;if(t<=0||hit&&t>=hit.t)continue;if(shpInside(P,n,C.add(o,C.mul(d,t))))hit={i,t};}
- const other=pick(px,py,{parts:true,fits:true});if(other&&Number.isFinite(other.t)&&(other.fit||other.part?.id!==p.id)&&(!hit||other.t<hit.t*.9995))return null;/* something else stands in front */
+ const other=pick(px,py,{parts:true,fits:true,plates:true});if(other&&Number.isFinite(other.t)&&(other.fit||other.part?.id!==p.id)&&(!hit||other.t<hit.t*.9995||st.view==='xray'&&!shp.kind))return null;/* something else stands in front; looking through the ship, what is inside is meant until 「形」 is on */
  const S=m.V.map(()=>null),at=i=>S[i]||(S[i]=view.project(shpWorld(m,m.V[i]))),sight=shpSight(),coarse=window.matchMedia?.('(pointer: coarse)').matches;let reach=coarse?20:11;
  if(hit){const P=m.f[hit.i].map(at),b=[0,1].map(k=>Math.max(...P.map(q=>q[k]))-Math.min(...P.map(q=>q[k])));reach=only?reach*1.6:Math.min(reach,Math.max(5,Math.min(...b)*.27));}
  // the middle of a small face stays the face's: a corner or an edge is meant when the finger is nearer to it than to the middle
@@ -6513,7 +6518,7 @@ function shpFind(px,py,only=shp.only){
  return best||(hit&&(!only||only==='face')?{kind:'face',ref:hit.i,d:0}:hit?{kind:null}:null);
 }
 function shpTap(px,py,add=false){
- const p=shpPart();if(!p||!view||designUI.drawer||st.editTool==='multi'||add&&!shp.kind)return false;if(shpWay(p)==='sec')return shpSecTap(px,py);
+ if(shp.drag)return true;const p=shpPart();if(!p||!view||designUI.drawer||st.editTool==='multi'||add&&!shp.kind)return false;if(shpWay(p)==='sec')return shpSecTap(px,py);
  const h=shpFind(px,py);if(!h)return false;if(!h.kind)return true;const more=add||shp.multi,same=(a,b)=>Array.isArray(a)?a.includes(b[0])&&a.includes(b[1]):a===b;
  if(more&&shp.kind===h.kind){const l=h.kind==='face'?shp.faces:h.kind==='edge'?shp.edges:shp.ids,on=l.some(x=>same(x,h.ref)),next=on?l.filter(x=>!same(x,h.ref)):[...l,h.ref];shpSet(next.length?h.kind:'all',next);}else shpSet(h.kind,[h.ref]);
  dshelf.pop=null;xfReset();clearHover();shelfSync();requestDraw();return true;
@@ -6529,17 +6534,17 @@ const shpFlip=P=>P.map(q=>[q[0],q[1],-q[2]]);
 // tool, v -> {q: the part with its new mesh, sel: [kind, list], moved: [{P: a face as it was, d}]} or {error}
 function shpMake(tool,v,m=shpModel(),live=false){
  const p=m.q,sym=shpSym(p),bad=error=>({error}),out=(mesh,sel,moved=[])=>({q:{...p,mesh},sel,moved}),rough=live&&m.f.length>700;
- const place=(fn,moved)=>{const at=new Map(shp.ids.map(i=>[i,fn(m.V[i])]));if([...at].every(([i,q])=>C.len(C.sub(q,m.V[i]))<1e-9))return {same:true};const r=C.meshPlaceVertices(p,at,{mirror:sym,live:rough});return r.error?bad(r.error):out(r.mesh,[shp.kind,shp.kind==='face'?shp.faces:shp.kind==='edge'?shp.edges:shp.ids],moved);};
+ const place=fn=>{const at=new Map(shp.ids.map(i=>[i,fn(m.V[i])]));if([...at].every(([i,q])=>C.len(C.sub(q,m.V[i]))<1e-9))return {same:true};const r=C.meshPlaceVertices(p,at,{mirror:sym,live:rough});return r.error?bad(r.error):out(r.mesh,[shp.kind,shp.kind==='face'?shp.faces:shp.kind==='edge'?shp.edges:shp.ids],shpTouched(m,r.mesh));};
  const faceMoved=(ids,d)=>ids.flatMap(i=>{const P=m.f[i].map(j=>m.V[j]),a=[{P,n:m.N[i],d}];if(sym&&P.some(q=>Math.abs(q[2])>1e-6))a.push({P:shpFlip(P),n:[m.N[i][0],m.N[i][1],-m.N[i][2]],d:[d[0],d[1],-d[2]]});return a;});
- if(tool==='move'){const d=shpTurnIn(p,[0,1,2].map(k=>k===shp.axis?v:0));return v?place(q=>C.add(q,d),shp.kind==='face'?faceMoved(shp.faces,d):[]):{same:true};}
+ if(tool==='move'){const d=shpTurnIn(p,[0,1,2].map(k=>k===shp.axis?v:0));return v?place(q=>C.add(q,d)):{same:true};}
  const mid=shpMid(shp.ids.map(i=>m.V[i]));
  if(tool==='scale')return v>0&&v!==1?place(q=>C.add(mid,C.mul(C.sub(q,mid),v))):v===1?{same:true}:bad('大きさは0より大きくしてください');
  if(tool==='turn'){const R=xfRot(shp.turn,v),own=p;return v?place(q=>C.add(mid,shpTurnIn(own,R(shpTurnOut3(own,C.sub(q,mid)))))):{same:true};}
- if(tool==='del'){const r=shp.kind==='edge'?C.meshRemoveEdge(p.mesh,...shp.edges[0]):C.meshCollapseVertex(p.mesh,shp.ids[0]);return r.error?bad(r.error):out(r.mesh,['all',[]]);}
+ if(tool==='del'){const gone=(q,ids)=>shp.kind==='edge'?C.meshRemoveEdge(q,...ids):C.meshCollapseVertex(q,ids[0]),W=(shp.kind==='edge'?shp.edges[0]:shp.ids).map(i=>m.V[i]);let r=gone(p.mesh,shp.kind==='edge'?shp.edges[0]:shp.ids);if(r.error)return bad(r.error);if(sym&&W.some(q=>Math.abs(q[2])>1e-6)){const n=shpRead({...p,mesh:r.mesh}),ids=shpSame(n,shpFlip(W));/* the other side too; none when it is the same edge */if(ids.every(i=>i>=0)&&(shp.kind!=='edge'||n.E.some(e=>ids.includes(e.a)&&ids.includes(e.b)))){r=gone(r.mesh,ids);if(r.error)return bad(r.error);}}return out(r.mesh,['all',[]]);}
  const fi=shp.faces[0];
  if(tool==='ext'){if(!v)return {same:true};const n=shp.faces.length>1?C.norm(shp.faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])):m.N[fi],d=C.mul(n,v),t=new Set(shp.ids);
   // as in the drawing programs: a face whose sides stand upright on it is moved and they grow with it; any other face is pulled out of the shape, with new sides
-  const upright=shp.faces.length>1||m.E.every(e=>{if(t.has(e.a)===t.has(e.b))return true;const u=C.norm(C.sub(m.V[e.b],m.V[e.a]));return Math.abs(Math.abs(C.dot(u,n))-1)<1e-4;})&&m.E.some(e=>t.has(e.a)!==t.has(e.b));if(upright)return place(q=>C.add(q,d),faceMoved(shp.faces,d));}
+  const upright=shp.faces.length>1||m.E.every(e=>{if(t.has(e.a)===t.has(e.b))return true;const u=C.norm(C.sub(m.V[e.b],m.V[e.a]));return Math.abs(Math.abs(C.dot(u,n))-1)<1e-4;})&&m.E.some(e=>t.has(e.a)!==t.has(e.b));if(upright)return place(q=>C.add(q,d));}
  const P=(tool==='ext'||tool==='inset'?m.f[fi]:shp.edges[0]).map(i=>m.V[i]),Q=sym&&P.some(q=>Math.abs(q[2])>1e-6)?shpFlip(P):null,twice=Q&&!Q.every(q=>P.some(r=>C.len(C.sub(q,r))<1e-6));
  const one=(m,P,at=v)=>{const ids=shpSame(m,P);if(ids.some(i=>i<0))return bad('左右で重なる所です。「対称」を切ると、片側だけ変えられます');
   if(tool==='bev')return C.meshBevelEdge(m.q,...ids,at);const f=shpFaceAt(m,ids);if(f<0)return bad('面がありません');if(tool==='inset')return C.meshInsetFace(m.q,f,at);const r=C.meshExtrudeFace(m.q,f,at);return r.error?r:{mesh:r.mesh,face:m.f.length-1};};
@@ -6558,13 +6563,24 @@ function shpWrite(p,mesh,bind){
 }
 const SHP_FORMS=['taper','angles','outline','loft','deckSlope','ridge','corner','aftWidth','foreWidth','offsetX','offsetZ','arcInner','arcStart','arcSweep','shellCurve','shellThick','shellFlip','skinAsset'];
 // What stands on a face that is moved goes with it, and what stands on that.
+// The faces that a move of corners changes, with where a place on each of them goes: all along with a face that moves as a whole; on one that is bent, turned or made larger a place that is still on it stays,
+// and any other goes with the corners around it.
+function shpTouched(m,mesh){
+ const V=C.meshMetres({...m.q,mesh}),out=[];m.f.forEach((t,i)=>{const P=t.map(j=>m.V[j]),Q=t.map(j=>V[j]),D=P.map((q,k)=>C.sub(Q[k],q));if(D.every(d=>C.len(d)<1e-9))return;const n2=shpNormal(V,t),n=m.N[i],size=Math.max(...Q.map(q=>C.len(C.sub(q,Q[0]))));
+  if(D.every(d=>C.len(C.sub(d,D[0]))<1e-7)){out.push({P,n,d:D[0]});return;}
+  out.push({P,n,n2,to:l=>{if(Math.abs(C.dot(C.sub(l,Q[0]),n2))<Math.max(.05,size*.004)&&shpInside(Q,n2,l))return null;let best=null;for(let k=1;k+1<P.length;k++){const a=P[0],u=C.sub(P[k],a),v=C.sub(P[k+1],a),w=C.sub(l,a),z=C.cross(u,v),q=C.dot(z,z);if(q<1e-12)continue;const g=C.dot(C.cross(w,v),z)/q,h=C.dot(C.cross(u,w),z)/q,f=1-g-h,off=Math.max(0,-g,-h,-f);if(!best||off<best.off)best={off,d:C.add(C.add(C.mul(D[0],f),C.mul(D[k],g)),C.mul(D[k+1],h))};}return best&&best.d;}});});return out;
+}
+// The turn that brings one direction onto another.
+function shpAim(a,b){const c=C.dot(a,b),x=C.cross(a,b);if(c>.999999||c<-.9999)return null;return v=>C.add(C.add(C.mul(v,c),C.cross(x,v)),C.mul(x,C.dot(x,v)/(1+c)));}
+// What stands on a face that moves (compartments, guns and what they carry), on this part and on its twins.
 function shpRiders(p,moved){
- const rows=[],seen=new Set([p.id,...shpPeers(p).map(q=>q.id)]),fits=new Set(),units=[];if(!moved.length)return {rows,moved:new Set()};
- const body=(q,d)=>{if(seen.has(q.id))return;seen.add(q.id);const fol=xfFollowers('parts',q).filter(f=>!seen.has(f.it.id));fol.forEach(f=>seen.add(f.it.id));units.push({d,drivers:[{list:'parts',it:q,fol}]});for(const x of ship.parts)if(x.placement?.parentStructureId===q.id)body(x,d);for(const f of ship.fits)if(f.host===q.id)gun(f,d);},gun=(f,d)=>{if(fits.has(f.id))return;fits.add(f.id);const fol=xfFollowers('fits',f).filter(x=>!fits.has(x.it.id));fol.forEach(x=>fits.add(x.it.id));units.push({d,drivers:[{list:'fits',it:f,fol}]});};
- for(const w of moved){const size=Math.max(...w.P.map(q=>C.len(C.sub(q,w.P[0])))),on=at=>{if(!at)return false;const l=C.localStruct(p,at);return Math.abs(C.dot(C.sub(l,w.P[0]),w.n))<Math.max(.05,size*.004)&&shpInside(w.P,w.n,l);},d=shpTurnOut3(p,w.d);
-  for(const q of ship.parts)if(q.placement?.parentStructureId===p.id&&!seen.has(q.id)){const up=C.structFrame(q).up,s=q.s?q.s[2]/2:(q.d||0)/2;if([q.placement.anchor,C.sub(q.c,C.mul(up,s)),C.add(q.c,C.mul(up,s))].some(a=>Array.isArray(a)&&a.length===3&&on(a)))body(q,d);}
-  for(const f of ship.fits)if(f.host===p.id&&on(f.p))gun(f,d);}
- const got=xfRows(units.flatMap(u=>u.drivers),units,u=>({pt:q=>C.add(q,u.d),R:null}));return got;
+ const rows=[],peers=shpPeers(p),seen=new Set([p.id,...peers.map(q=>q.id)]),fits=new Set(),units=[];if(!moved.length)return {rows,moved:new Set()};
+ const body=(q,d)=>{if(seen.has(q.id))return;seen.add(q.id);const fol=xfFollowers('parts',q).filter(f=>!seen.has(f.it.id));fol.forEach(f=>seen.add(f.it.id));units.push({d,drivers:[{list:'parts',it:q,fol}]});for(const x of ship.parts)if(x.placement?.parentStructureId===q.id)body(x,d);for(const f of ship.fits)if(f.host===q.id)gun(f,d);},gun=(f,d,R=null)=>{if(fits.has(f.id))return;fits.add(f.id);const fol=xfFollowers('fits',f).filter(x=>!fits.has(x.it.id));fol.forEach(x=>fits.add(x.it.id));units.push({d,R,drivers:[{list:'fits',it:f,fol}]});};
+ const flips=new Map([[p,false]]);for(const x of xfFollowers('parts',p))if(peers.includes(x.it))flips.set(x.it,x.z!==x.y);
+ for(const [host,flip] of flips){const F=v=>flip?[v[0],v[1],-v[2]]:v;for(const w of moved){const P=w.P,size=Math.max(...P.map(q=>C.len(C.sub(q,P[0])))),way=at=>{if(!at)return null;const l=F(C.localStruct(host,at));if(!(Math.abs(C.dot(C.sub(l,P[0]),w.n))<Math.max(.05,size*.004)&&shpInside(P,w.n,l)))return null;const d=w.to?w.to(l):w.d;return d&&shpTurnOut3(host,F(d));};
+  for(const q of ship.parts)if(q.placement?.parentStructureId===host.id&&!seen.has(q.id)){const up=C.structFrame(q).up,s=q.s?q.s[2]/2:(q.d||0)/2;for(const a of [q.placement.anchor,C.sub(q.c,C.mul(up,s)),C.add(q.c,C.mul(up,s))]){const d=Array.isArray(a)&&a.length===3?way(a):null;if(d){body(q,d);break;}}}
+  const R=w.n2?shpAim(shpTurnOut(host,F(w.n)),shpTurnOut(host,F(w.n2))):null;for(const f of ship.fits)if(f.host===host.id&&!fits.has(f.id)){const d=way(f.p);if(d)gun(f,d,R);}}}
+ const got=xfRows(units.flatMap(u=>u.drivers),units,u=>({pt:q=>C.add(q,u.d),R:u.R||null}));return got;
 }
 const SHP_LABEL={ext:'面を押し引き',inset:'面の内側に枠',bev:'辺の面取り',cut:'切り分け',move:'形を動かす',scale:'形の大きさ',turn:'面を傾ける',del:'辺や角を消す'};
 function shpCommit(tool,v){
@@ -6581,7 +6597,7 @@ function shpGrab(px,py){
 const shpAlong=(at,d)=>{const k=view.cam.r*.05,a=view.project(at),b=view.project(C.add(at,C.mul(d,k))),x=b[0]-a[0],y=b[1]-a[1],l=Math.hypot(x,y);return l*dsPerPx()>k*.16?{u:[x/l,y/l],k:k/l}:{u:[0,-1],k:dsPerPx()};};/* one that points at the eye is pulled up and down */
 const shpOut=(p,m)=>shp.faces.length?shpTurnOut(p,shp.faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])):[0,1,0];
 function shpDragStart(px,py){
- if(!shpOn()||designUI.drawer||st.editTool==='multi')return false;if(shp.kind==='sec')return shpSecStart(px,py);if(!['face','edge','vert'].includes(shp.kind)||shp.multi||shpTool()==='del')return false;
+ if(shp.drag||!shpOn()||designUI.drawer||st.editTool==='multi')return false;if(shp.kind==='sec')return shpSecStart(px,py);if(!['face','edge','vert'].includes(shp.kind)||shp.multi||shpTool()==='del')return false;
  const h=shpFind(px,py,shp.kind),on=h?.kind===shp.kind&&(shp.kind==='face'?shp.faces.includes(h.ref):shp.kind==='edge'?shp.edges.some(e=>e.includes(h.ref[0])&&e.includes(h.ref[1])):shp.ids.includes(h.ref));if(!on)return false;
  shp.drag=shpGrab(px,py);if(shp.drag&&shp.drag.tool==='move')shp.drag.pickAxis=true;return !!shp.drag;
 }
@@ -6596,53 +6612,63 @@ function shpValue(g,px,py){
  if(g.tool==='cut'){const [a,b]=shp.edges[0].map(i=>view.project(shpWorld(g.m,g.m.V[i])));return C.clamp(shpRound(shpNear([px,py],a,b).t,shp.snap!==!!g.free?.05:.001),.02,.98);}
  return 0;
 }
-function shpDragMove(px,py){const g=shp.drag;if(!g)return;if(g.sec){shpSecMove(px,py);return;}shpShow(shpValue(g,px,py));}
+// However many moves the finger reports, the shape is worked out once a frame.
+function shpSoon(g,fn){g.next=fn;if(typeof requestAnimationFrame!=='function'){shpNow(g);return;}g.frame||=requestAnimationFrame(()=>{g.frame=0;if(shp.drag===g)shpNow(g);});}
+function shpNow(g){const fn=g.next;g.next=null;fn?.();}
+function shpDragMove(px,py){const g=shp.drag;if(!g)return;shpSoon(g,g.sec?()=>shpSecMove(px,py):()=>shpShow(shpValue(g,px,py)));}
 function shpShow(v){
  const g=shp.drag;if(!g||g.v===v)return;g.v=v;const r=shpMake(g.tool,v,g.m,true);shp.err=r.error||'';if(r.error){shpNumber(v);requestDraw();return;}g.good=v;g.r=r.same?null:r;
  // the part itself wears the new shape until the finger is lifted; what it was is kept beside it
- const own=[g.p,...shpPeers(g.p)];g.kept||=[...own.map(q=>[q,{...q}])];shpBack(g);if(g.r){shpWrite(g.p,r.q.mesh,false);
-  if(g.r.moved.length){for(const [q,o] of g.kept)if(q===g.p){const now={mesh:q.mesh,c:q.c,s:q.s,form:q.form};Object.assign(q,{c:o.c,s:o.s});g.ride=shpRiders(q,g.r.moved);Object.assign(q,now);}if(g.ride.rows.length<=80)for(const x of g.ride.rows){g.kept.push([x.it,{...x.it}]);if(x.list==='parts')x.it.c=x.out.c.slice();else x.it.p=x.out.p.slice();}}}
+ const own=[g.p,...shpPeers(g.p)];g.kept||=[...own.map(q=>[q,{...q}])];shpBack(g);if(g.r){g.ride=r.moved.length?shpRiders(g.p,r.moved):null;shpWrite(g.p,r.q.mesh,false);
+  if(g.ride&&g.ride.rows.length<=80)for(const x of g.ride.rows){g.kept.push([x.it,{...x.it}]);if(x.list==='parts')x.it.c=x.out.c.slice();else{x.it.p=x.out.p.slice();if(x.out.n)x.it.n=x.out.n.slice();}}}
  live.visualKey=null;/* the part itself is written, with no new generation of the engine: the preview is told to look again */queuePreview('parts',g.kept.filter(([q])=>ship.parts.includes(q)).map(x=>x[0]));queuePreview('fits',g.kept.filter(([q])=>ship.fits.includes(q)).map(x=>x[0]));g.now=g.r?shpRead({...g.r.q}):null;g.shift=null;shpNumber(v);requestDraw();
 }
 function shpBack(g){const all=g.kept||[];for(const [q,o] of all){for(const k of Object.keys(q))if(!(k in o))delete q[k];Object.assign(q,o);}g.kept=all.filter(([q])=>q===g.p||q.k===g.p.k&&shpPeers(g.p).includes(q));}
 function shpDragEnd(cancel){
- const g=shp.drag;if(!g)return;if(g.sec){shpSecEnd(cancel);return;}const v=g.good,items=(g.kept||[]).map(x=>x[0]);shpBack(g);shp.drag=null;shp.cache=null;shp.err='';if(cancel||!g.r||!shpCommit(g.tool,v)){if(items.length){live.visualKey=null;queuePreview('parts',items.filter(q=>ship.parts.includes(q)));queuePreview('fits',items.filter(q=>ship.fits.includes(q)));touch('parts');}shelfSync();requestDraw();}
+ const g=shp.drag;if(!g)return;if(cancel)g.next=null;else shpNow(g);if(g.frame){cancelAnimationFrame(g.frame);g.frame=0;}if(g.sec){shpSecEnd(cancel);return;}const v=g.good,items=(g.kept||[]).map(x=>x[0]);shpBack(g);shp.drag=null;shp.cache=null;shp.err='';if(cancel||!g.r||!shpCommit(g.tool,shpHolds(g,v))){if(items.length){live.visualKey=null;queuePreview('parts',items.filter(q=>ship.parts.includes(q)));queuePreview('fits',items.filter(q=>ship.fits.includes(q)));touch('parts');}shelfSync();requestDraw();}
+}
+function shpHolds(g,v){
+ if(g.m.f.length<=700||!shpMake(g.tool,v).error)return v;let lo=g.tool==='scale'?1:0,hi=v;for(let i=0;i<6;i++){const at=(lo+hi)/2;if(shpMake(g.tool,at).error)hi=at;else lo=at;}toast('ここまで');return lo;
 }
 function shpNumber(v){const n=$('#dsBody [data-shp-num]'),r=$('#dsBody [data-shp-range]'),u=shpUnit();if(n&&document.activeElement!==n)n.value=dsRound(v*u);if(r&&document.activeElement!==r)r.value=v*u;}
 const shpUnit=(t=shpTool())=>['scale','cut'].includes(t)?100:1;
 // ---- the hull's sections ----
 // A hull is made of sections from stern to bow (width and thickness as shares of its size); one of them is taken hold of at a time.
 const SHP_SEC={w:{name:'幅',j:1,axis:2,lo:.005,hi:1.5,of:hp=>hp.W},h:{name:'厚さ',j:2,axis:1,lo:.005,hi:1.5,of:hp=>hp.H},y:{name:'上下',j:3,axis:1,lo:-.5,hi:.8,of:hp=>hp.H},x:{name:'前後の位置',j:0,axis:0,lo:0,hi:1,of:hp=>hp.L}};
-function shpRows(){const hp=hullEditorProfile();return hp.stations||C.planStations(hp).map(t=>C.profileAt(hp,t));}
+// A round hull is given more sections, closer together at its ends, so that it is still round once they are written down.
+const shpFirst=hp=>(hp.plan==='ellipse'||hp.plan==='cigar'?[0,.02,.06,.13,.24,.38,.5,.62,.76,.87,.94,.98,1]:C.planStations(hp)).map(t=>C.profileAt(hp,t));
+function shpRows(){const hp=hullEditorProfile();return hp.stations||shpFirst(hp);}
 function shpRing(p,hp,row){const s=C.sectionBase({...hp,assembly:false},row[0]*hp.L),at=q=>C.worldStruct(p,[row[0]*hp.L-hp.L/2,q[1]-hp.H/2,q[0]]);const l=s.poly?.length>2?s.poly:[[-s.hw,s.yc],[0,s.ybot],[s.hw,s.yc],[0,s.ytop]];return {l:l.map(at),side:at([s.hw,s.yc]),port:at([-s.hw,s.yc]),top:at([0,s.ytop]),mid:at([0,s.yc])};}
 function shpRings(p=shpPart()){const hp=hullEditorProfile();return shpRows().map(r=>shpRing(p,hp,r));}
-function shpSecSet(i){const p=shpPart();shp.id=p.id;shp.kind='sec';shp.at=C.clamp(i,0,shpRows().length-1);shp.ids=[];shp.faces=[];if(!SHP_SEC[shp.tool.sec])shp.tool.sec='w';}
+function shpSecSet(i){shpSettle();const p=shpPart();shp.id=p.id;shp.kind='sec';shp.at=C.clamp(i,0,shpRows().length-1);shp.ids=[];shp.faces=[];if(!SHP_SEC[shp.tool.sec]||shpSecOff(shp.tool.sec))shp.tool.sec='w';}
+// What cannot be changed on this section: the ends stay where they are, and the bow is as thick as it is wide while the two are linked.
+function shpSecOff(k){const n=shpRows().length,end=shp.at===0||shp.at===n-1;return k==='x'?end:k==='h'?shp.at>=n-2&&!hullEditorProfile().bowFree:false;}
 function shpSecTap(px,py){
- const p=shpPart(),other=pick(px,py,{parts:true,fits:true});if(other&&(other.fit||other.part&&other.part.id!==p.id)||!other)return false;let best=null;shpRings(p).forEach((g,i)=>{const s=g.l.map(q=>view.project(q));for(let k=0;k<s.length;k++){const d=shpNear([px,py],s[k],s[(k+1)%s.length]).d;if(!best||d<best.d)best={i,d};}});if(!best)return false;
+ const p=shpPart(),other=pick(px,py,{parts:true,fits:true,plates:true});if(other&&(other.fit||other.part&&other.part.id!==p.id)||!other)return false;let best=null;shpRings(p).forEach((g,i)=>{const s=g.l.map(q=>view.project(q));for(let k=0;k<s.length;k++){const d=shpNear([px,py],s[k],s[(k+1)%s.length]).d;if(!best||d<best.d)best={i,d};}});if(!best)return false;
  shpSecSet(best.i);dshelf.pop=null;clearHover();shelfSync();requestDraw();return true;
 }
 function shpSecWrite(j,v){
- const hp=hullEditorProfile(),a=hp.stations||=C.planStations(hp).map(t=>C.profileAt(hp,t)),i=shp.at,row=a[i];while(row.length<=j)row.push(row.length===3?0:0);const s=Object.values(SHP_SEC).find(x=>x.j===j);if(j===0&&(i===0||i===a.length-1))return row[0];
+ const hp=hullEditorProfile(),a=hp.stations||=shpFirst(hp),i=shp.at,row=a[i];while(row.length<=j)row.push(row.length===3?0:0);const s=Object.values(SHP_SEC).find(x=>x.j===j);if(j===0&&(i===0||i===a.length-1))return row[0];
  row[j]=j===0?C.clamp(v,a[i-1][0]+.002,a[i+1][0]-.002):C.clamp(v,s.lo,s.hi);if(j===1&&hp.stations&&i>=a.length-2&&!hp.bowFree)row[2]=row[1];C.normalizeBow(hp);return row[j];
 }
 function shpSecGet(k=shp.tool.sec){const hp=hullEditorProfile(),s=SHP_SEC[k];return (shpRows()[shp.at]?.[s.j]??0)*s.of(hp);}
-function shpSecPut(v,live){const k=shp.tool.sec,s=SHP_SEC[k],hp=hullEditorProfile();if(!Number.isFinite(v))return;const go=()=>shpSecWrite(s.j,v/s.of(hp));if(live){beginDrag('船体断面を調整');go();touch('hull');live.visualKey=null;queuePreview('parts',[shpPart()]);scheduleStats(350);}else mutate('船体断面を調整',()=>{go();},'hull');requestDraw();}
+function shpSecPut(v,live){const k=shp.tool.sec,s=SHP_SEC[k],hp=hullEditorProfile();if(!Number.isFinite(v))return;if(shpSecOff(k)||!live&&Math.abs(v-shpSecGet())<1e-9)return;const go=()=>shpSecWrite(s.j,v/s.of(hp));if(live){beginDrag('船体断面を調整');go();touch('hull');live.visualKey=null;queuePreview('parts',[shpPart()]);scheduleStats(350);}else mutate('船体断面を調整',()=>{go();},'hull');requestDraw();}
 function shpSecStart(px,py,axis=null){
- const p=shpPart(),g=shpRing(p,hullEditorProfile(),shpRows()[shp.at]);let k=axis;if(!k){const near=(q,r=24)=>{const s=view.project(q);return Math.hypot(s[0]-px,s[1]-py)<r;};k=near(g.side)||near(g.port)?'w':near(g.top)?'h':null;}if(!k)return false;if(k==='x'&&(shp.at===0||shp.at===shpRows().length-1))return false;
+ const p=shpPart(),g=shpRing(p,hullEditorProfile(),shpRows()[shp.at]);let k=axis;if(!k){const near=(q,r=24)=>{const s=view.project(q);return Math.hypot(s[0]-px,s[1]-py)<r;};k=near(g.side)||near(g.port)?'w':near(g.top)?'h':null;}if(!k)return false;if(shpSecOff(k))return false;
  shp.tool.sec=k;const s=SHP_SEC[k],d=[0,0,0];d[s.axis]=1;if(k==='w'&&Math.hypot(...(q=>[q[0]-px,q[1]-py])(view.project(g.port)))<Math.hypot(...(q=>[q[0]-px,q[1]-py])(view.project(g.side))))d[2]=-1;
  const from=k==='w'?d[2]>0?g.side:g.port:k==='h'?g.top:g.mid;shp.drag={sec:k,x:px,y:py,v0:shpSecGet(k),way:shpAlong(from,shpTurnOut3(p,d)),gain:k==='w'||k==='h'?2:1};return true;
 }
 function shpSecMove(px,py){const g=shp.drag,v=shpRound(g.v0+((px-g.x)*g.way.u[0]+(py-g.y)*g.way.u[1])*g.way.k*g.gain,shpStep());if(v===g.v)return;g.v=v;shpSecPut(v,true);shpNumber(shpSecGet());}
 function shpSecEnd(cancel){const g=shp.drag;shp.drag=null;if(g.v!=null){if(cancel&&dragSnap){const old=dragSnap;dragSnap=null;restore(old);}else endDrag();renderPanel();}shelfSync();requestDraw();}
-function shpSecAdd(){const a=shpRows();if(a.length>=32){toast('断面は32個までです');return;}const i=Math.min(shp.at,a.length-2),t=(a[i][0]+a[i+1][0])/2;mutate('船体断面を追加',()=>{const hp=hullEditorProfile();hp.stations||=C.planStations(hp).map(t=>C.profileAt(hp,t));hp.stations.splice(i+1,0,C.profileAt(hp,t));C.normalizeBow(hp);},'hull');shp.at=i+1;renderPanel();requestDraw();}
-function shpSecDrop(){const a=shpRows(),i=shp.at;if(i<=0||i>=a.length-1)return;mutate('船体断面を削除',()=>{const hp=hullEditorProfile();hp.stations||=C.planStations(hp).map(t=>C.profileAt(hp,t));hp.stations.splice(i,1);C.normalizeBow(hp);},'hull');shp.at=i-1;renderPanel();requestDraw();}
+function shpSecAdd(){const a=shpRows();if(a.length>=32){toast('断面は32個までです');return;}const i=Math.min(shp.at,a.length-2),t=(a[i][0]+a[i+1][0])/2;mutate('船体断面を追加',()=>{const hp=hullEditorProfile();hp.stations||=shpFirst(hp);hp.stations.splice(i+1,0,C.profileAt(hp,t));C.normalizeBow(hp);},'hull');shp.at=i+1;renderPanel();requestDraw();}
+function shpSecDrop(){const a=shpRows(),i=shp.at;if(i<=0||i>=a.length-1)return;mutate('船体断面を削除',()=>{const hp=hullEditorProfile();hp.stations||=shpFirst(hp);hp.stations.splice(i,1);C.normalizeBow(hp);},'hull');shp.at=i-1;renderPanel();requestDraw();}
 // ---- the shelf's part of it ----
 function shpHTML(q){
  const p=q.it,k=shp.kind,tool=shpTool(),n=k==='face'?shp.faces.length:k==='edge'?shp.edges.length:shp.ids.length,sec=k==='sec',hp=sec?hullEditorProfile():null,rows=sec?shpRows():null;
  const flag=(id,label,on,say)=>`<button type="button" class="ds-flag" data-shp="${id}" aria-pressed="${on}" title="${esc(T(say))}">${esc(T(label))}</button>`;
  const name=k==='all'?'形を変える':sec?`断面 ${shp.at+1} / ${rows.length}`:n>1?`${T(SHP_KIND[k])} × ${n}`:SHP_KIND[k],head=`<div class="ds-head"><p class="ds-name"><b>${esc(T(name))}</b><small>${esc(T(C.partLabel(p)))}${p.tw!=null&&st.mirror?' · '+esc(T('左右で一対')):''}</small></p>${sec?'':flag('sym','対称',shpSym(p),'この部品の左右を同じ形に保つ')}${flag('snap','吸い付く',shp.snap,'切りのよい値で止まる')}${sec||k==='all'?'':flag('multi','複数',shp.multi,'いくつも選ぶ')}<button type="button" class="ds-x" data-shp="out" aria-label="${esc(T('形の編集を終える'))}">${dsIcon('close')}</button></div>`;
  if(k==='all')return head+`<div class="ds-rows"><div class="ds-seg" role="group" aria-label="${esc(T('つかむ所'))}">${[['','どこでも'],['face','面'],['edge','辺'],['vert','角']].map(([v,t])=>`<button type="button" data-shp-only="${v}" aria-pressed="${(shp.only||'')===v}">${esc(T(t))}</button>`).join('')}</div><p class="ds-note">${esc(T('艦の上で、変えたい面、辺、角をタップしてください。光った所を引くと形が変わります。'))}</p></div>`;
- const tools=`<div class="ds-tools ds-t${SHP_TOOLS[k].length}">${SHP_TOOLS[k].map(([id,icon,label])=>`<button type="button" class="ds-tool${id==='del'?' ds-danger':''}" data-shp-tool="${id}"${id==='del'?'':` aria-pressed="${tool===id}"`}${n>1&&['inset','bev','cut','del'].includes(id)||id==='x'&&sec&&(shp.at===0||shp.at===rows.length-1)?' disabled':''}>${dsIcon(icon)}<span>${esc(T(label))}</span></button>`).join('')}</div>`;
+ const tools=`<div class="ds-tools ds-t${SHP_TOOLS[k].length}">${SHP_TOOLS[k].map(([id,icon,label])=>`<button type="button" class="ds-tool${id==='del'?' ds-danger':''}" data-shp-tool="${id}"${id==='del'?'':` aria-pressed="${tool===id}"`}${n>1&&['inset','bev','cut','del'].includes(id)||sec&&shpSecOff(id)?` disabled title="${esc(T(id==='h'?'艦首は幅と厚さが連動しています。「編集」で連動を切ると変えられます':'艦首と艦尾の断面は前後に動かせません'))}"`:''}>${dsIcon(icon)}<span>${esc(T(label))}</span></button>`).join('')}</div>`;
  const seg=(l,on,a)=>`<div class="ds-seg" role="group">${l.map(([v,t])=>`<button type="button" data-shp-${a}="${v}" aria-pressed="${v===on}">${esc(T(t))}</button>`).join('')}</div>`,label=SHP_TOOLS[k].find(t=>t[0]===tool)?.[2]||'';
  const line=(lo,hi,v,step,unit,go)=>`<div class="ds-line${go?' ds-go':''}">${go?'':`<button type="button" class="ds-b" data-shp="less" aria-label="${esc(T(label+'を減らす'))}">−</button>`}<input type="range" min="${lo}" max="${hi}" step="${step}" value="${v}" data-shp-range aria-label="${esc(T(label))}">${go?'':`<button type="button" class="ds-b" data-shp="plus" aria-label="${esc(T(label+'を増やす'))}">＋</button>`}<label class="ds-num"><input type="number" step="any" inputmode="decimal" data-shp-num value="${dsRound(v)}" aria-label="${esc(T(label)+' '+unit)}"><i>${unit}</i></label>${go?`<button type="button" class="ds-b ds-do" data-shp="do">${esc(T('決める'))}</button>`:''}</div>`;
  if(sec){const s=SHP_SEC[tool],v=shpSecGet(),w=s.of(hp),lo=tool==='x'?(rows[shp.at-1]?.[0]??0)*w:tool==='y'?-w/2:0,hi=tool==='x'?(rows[shp.at+1]?.[0]??1)*w:tool==='y'?w/2:Math.max(w*1.2,v*1.2);return head+tools+`<div class="ds-rows">${line(+lo.toFixed(2),+hi.toFixed(2),v,'any','m')}<div class="ds-seg"><button type="button" data-shp="prev"${shp.at?'':' disabled'}>${esc(T('艦尾側へ'))}</button><button type="button" data-shp="next"${shp.at<rows.length-1?'':' disabled'}>${esc(T('艦首側へ'))}</button><button type="button" data-shp="add"${rows.length>=32?' disabled':''}>${esc(T('断面を足す'))}</button><button type="button" data-shp="drop"${shp.at&&shp.at<rows.length-1?'':' disabled'}>${esc(T('断面を消す'))}</button></div></div>`;}
@@ -6654,7 +6680,7 @@ function shpHTML(q){
 // The widest frame or bevel that could fit here, for the slider's end.
 function shpRoom(){const m=shpModel();if(!m)return 1;if(shp.kind==='face'){const P=m.f[shp.faces[0]].map(i=>m.V[i]),c=shpMid(P);return Math.max(.02,Math.min(...P.map((a,i)=>{const b=P[(i+1)%P.length],u=C.norm(C.sub(b,a));return C.len(C.cross(C.sub(c,a),u));}))*.98);}const [a,b]=shp.edges[0],e=C.norm(C.sub(m.V[b],m.V[a]));let r=Infinity;for(const x of m.E)for(const [i,j] of [[x.a,x.b],[x.b,x.a]])if((i===a||i===b)&&j!==a&&j!==b){const s=C.len(C.cross(C.sub(m.V[j],m.V[i]),e));if(s>1e-6)r=Math.min(r,s);}return Number.isFinite(r)?Math.max(.02,r*.98):1;}
 function shpPress(k){
- const p=shpPart();if(!p)return;
+ shpSettle();const p=shpPart();if(!p)return;
  if(k==='open'){dshelf.pop=null;if(shpWay(p)==='sec')shpSecSet(shp.id===p.id&&shp.at?shp.at:Math.floor(shpRows().length/2));else shpSet('all');xfReset();}
  else if(k==='out'){if(['all','sec'].includes(shp.kind))shpClear();else shpSet('all');}
  else if(k==='sym'){shp.sym=!shpSym(p);}else if(k==='snap')shp.snap=!shp.snap;else if(k==='multi')shp.multi=!shp.multi;
@@ -6663,23 +6689,23 @@ function shpPress(k){
  else if(k==='less'||k==='plus'){const s=k==='less'?-1:1,t=shpTool();if(shp.kind==='sec'){shpSecPut(shpSecGet()+s*dsStep());renderPanel();}else shpCommit(t,t==='scale'?s>0?1.05:1/1.05:s*(t==='turn'?5:dsStep()));}
  shelfSync();requestDraw();
 }
-function shpUse(tool){if(!SHP_TOOLS[shp.kind]?.some(t=>t[0]===tool))return;if(tool==='del'){shpCommit('del',0);shelfSync();return;}shp.tool[shp.kind]=tool;shelfSync();requestDraw();}
+function shpUse(tool){shpSettle();if(!SHP_TOOLS[shp.kind]?.some(t=>t[0]===tool))return;if(tool==='del'){shpCommit('del',0);shelfSync();return;}shp.tool[shp.kind]=tool;shelfSync();requestDraw();}
 // A slider shows the shape as it goes, like a finger; a number is made at once. Frame, bevel and cut are shown as lines first and made by 「決める」.
 function shpInput(t,done){
  const v=Number(t.value),tool=shpTool();if(t.value===''||!Number.isFinite(v)||!shpOn())return;if(shp.kind==='sec'){if(done){if(dragSnap)endDrag();else shpSecPut(v);renderPanel();}else shpSecPut(v,true);}
  else if(tool in shp.val)shp.val[tool]=v;
  else if(done){if(shp.drag){if(!t.matches('[data-shp-range]')){shpDragEnd(true);shpCommit(tool,v/shpUnit());}else shpDragEnd(false);}else shpCommit(tool,v/shpUnit());}
- else if(t.matches('[data-shp-range]')){if(!shp.drag){shp.drag=shpGrab(0,0);if(shp.drag)shp.drag.range=true;}shpShow(shpRound(v/shpUnit(),shp.snap&&shpUnit()===1&&tool!=='turn'?dsStep():.001));}
+ else if(t.matches('[data-shp-range]')){if(!shp.drag){shp.drag=shpGrab(0,0);if(shp.drag)shp.drag.range=true;}if(shp.drag){const n=shpRound(v/shpUnit(),shp.snap&&shpUnit()===1&&tool!=='turn'?dsStep():.001);shpSoon(shp.drag,()=>shpShow(n));}}
  if(!done){const o=t.closest('.ds-line')?.querySelector(t.matches('[data-shp-range]')?'[data-shp-num]':'[data-shp-range]');if(o)o.value=t.matches('[data-shp-range]')?dsRound(v):v;}requestDraw();
 }
 // ---- what is drawn over the part ----
 const SHP_ARROWS=['n',...DS_ARROWS.map(([i,s])=>`${i}:${s}`)];
 function shpDraw(){
- const box=$('#shpLay');if(!box)return;const lay=box.querySelector('[data-shp-lines]'),hide=()=>{box.setAttribute('hidden','');if(lay.innerHTML)lay.innerHTML='';};if(!view||!ship||trial.on||!shp.kind||!shpOn()||shot.on){hide();return;}
+ const box=$('#shpLay');if(!box)return;const lay=box.querySelector('[data-shp-lines]'),hide=()=>{box.setAttribute('hidden','');if(lay.innerHTML)lay.innerHTML='';$('#shpSay').hidden=true;};box.classList.toggle('hand',!!shp.drag?.hand);if(!view||!ship||!dsOn()||trial.on||!shp.kind||!shpOn()||shot.on||document.body.classList.contains('title-open')){hide();return;}
  const p=shpPart(),vp=$('#viewport').getBoundingClientRect(),S=w=>{const s=view.project(w);return s[2]<1?[s[0]-vp.left,s[1]-vp.top]:null;},path=(l,close)=>l.every(Boolean)?`M${l.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join('L')}${close?'Z':''}`:'';box.removeAttribute('hidden');let h='',arrows={},bubble='';
  if(shp.kind==='sec'){
   const R=shpRings(p),g=R[shp.at],tool=shp.tool.sec;R.forEach((r,i)=>{if(i!==shp.at)h+=`<path class="wire" d="${path(r.l.map(S),true)}"/>`;});h+=`<path class="on" d="${path(g.l.map(S),true)}"/>`;for(const q of [g.side,g.port,g.top]){const s=S(q);if(s)h+=`<circle class="dot on" cx="${s[0]}" cy="${s[1]}" r="8"/>`;}
-  const s=SHP_SEC[tool],d=[0,0,0];d[s.axis]=1;const end=shp.at===0||shp.at===R.length-1;if(!(tool==='x'&&end))arrows.n={at:tool==='w'?g.side:tool==='h'?g.top:g.mid,d:shpTurnOut3(p,d),sec:tool};if(shp.drag?.v!=null)bubble=[tool==='w'?g.side:g.top,fmtM(shpSecGet())];
+  const s=SHP_SEC[tool],d=[0,0,0];d[s.axis]=1;if(!shpSecOff(tool))arrows.n={at:tool==='w'?g.side:tool==='h'?g.top:g.mid,d:shpTurnOut3(p,d),sec:tool};if(shp.drag?.v!=null)bubble=[tool==='w'?g.side:g.top,fmtM(shpSecGet())];
  }else{
   const g=shp.drag,m=g?.now||shpModel(p);if(!m){hide();return;}const W=m.V.map(q=>shpWorld(m,q)),sight=shpSight(),P=W.map(S),front=m.f.map((t,i)=>shpFaces(shpTurnOut(p,m.N[i]),W[t[0]],sight)),base=shp.kind==='all';
   if(m.E.length<=1500){let a='',b='';for(const e of m.E){if(!P[e.a]||!P[e.b])continue;if(e.f.some(i=>front[i]))a+=path([P[e.a],P[e.b]]);else if(m.E.length<200)b+=path([P[e.a],P[e.b]]);}h+=`<path class="wire back" d="${b}"/><path class="wire" d="${a}"/>`;}
@@ -6689,19 +6715,19 @@ function shpDraw(){
   const tool=shpTool(),pts=kind==='face'?faces.flatMap(i=>m.f[i]||[]):kind==='edge'?edges.flat():ids;
   if(!base&&pts.length){const at=shpMid([...new Set(pts)].map(i=>W[i]));if(tool==='ext')arrows.n={at,d:kind==='face'?shpTurnOut(p,faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])):[0,1,0]};if(tool==='move'&&(!g||g.range||!g.arrow&&g.pickAxis!==false||g.v==null))for(const [i,s] of DS_ARROWS){const d=[0,0,0];d[i]=s;arrows[`${i}:${s}`]={at,d};}else if(tool==='move'&&g)for(const s of [1,-1]){const d=[0,0,0];d[shp.axis]=s;arrows[`${shp.axis}:${s}`]={at,d};}
    if(!g&&tool in shp.val){const v=shp.val[tool]/shpUnit(),key=[p.id,tool,v,shp.ids.join(),shpSym(p)].join('|');if(shp.ghost?.key!==key||shp.ghost.src!==m){const r=v>0?shpMake(tool,v,m,true):{};shp.ghost={key,src:m,r:r.q?shpRead(r.q):null,sel:r.sel,error:r.error||''};}const G=shp.ghost;if(G.r){let a='';const old=m.V.length;for(const e of G.r.E)if((e.a>=old||e.b>=old||tool==='bev')&&G.sel&&(G.sel[0]!=='edge'||e.a>=old&&e.b>=old)){const A=S(shpWorld(m,G.r.V[e.a])),B=S(shpWorld(m,G.r.V[e.b]));if(tool==='bev'){const F=G.r.f[G.sel[1][0]];if(!F||!F.includes(e.a)||!F.includes(e.b))continue;}if(A&&B)a+=path([A,B]);}h+=`<path class="ghost" d="${a}"/>`;}else if(G.error)bubble=[at,T(G.error)];}
-   if(g&&g.v!=null)bubble=[at,shp.err?T('ここまで'):tool==='scale'||tool==='cut'?Math.round(g.v*100)+'%':tool==='turn'?`${g.v}°`:(g.v>0&&['ext','move'].includes(tool)?'+':'')+fmtM(g.v)];}
+   if(g&&g.v!=null)bubble=[at,shp.err?T(g.good==null&&shp.err===C.MESH_SIDES?shp.err:'ここまで'):tool==='scale'||tool==='cut'?Math.round(g.v*100)+'%':tool==='turn'?`${g.v}°`:(g.v>0&&['ext','move'].includes(tool)?'+':'')+fmtM(g.v)];}
  }
  lay.innerHTML=h;for(const k of SHP_ARROWS){const e=box.querySelector(`[data-shp-arrow="${k}"]`),a=arrows[k],o=a&&S(a.at);if(!o){e.style.display='none';continue;}const w=shpAlong(a.at,a.d),raw=view.project(C.add(a.at,C.mul(a.d,view.cam.r*.05))),l=Math.hypot(raw[0]-vp.left-o[0],raw[1]-vp.top-o[1])*dsPerPx();if(k!=='n'&&l<view.cam.r*.05*.2){e.style.display='none';continue;}e.style.display='';e.setAttribute('transform',`translate(${o[0].toFixed(1)} ${o[1].toFixed(1)}) rotate(${(Math.atan2(w.u[1],w.u[0])*180/Math.PI).toFixed(1)})`);e._sec=a.sec||null;}
  const b=$('#shpSay'),at=bubble&&S(bubble[0]);if(at){b.hidden=false;b.textContent=bubble[1];b.classList.toggle('bad',!!shp.err||!!shp.ghost?.error&&!shp.drag);b.style.left=C.clamp(at[0]+46,50,vp.width-60)+'px';b.style.top=C.clamp(at[1]-34,24,vp.height-24)+'px';}else b.hidden=true;
 }
 function shpArrowDown(e){
- const h=e.target.closest?.('[data-shp-arrow]');if(!h||!shpOn())return;e.preventDefault();e.stopPropagation();const k=h.dataset.shpArrow;let g;if(h._sec){if(!shpSecStart(e.clientX,e.clientY,h._sec))return;g=shp.drag;}else{if(k!=='n')shp.axis=+k.split(':')[0];g=shp.drag=shpGrab(e.clientX,e.clientY);if(!g)return;}g.arrow=k;g.id=e.pointerId;$('#shpLay').setPointerCapture?.(e.pointerId);h.classList.add('on');
+ const h=e.target.closest?.('[data-shp-arrow]');if(!h||!shpOn())return;e.preventDefault();e.stopPropagation();if(shp.drag){if(shp.drag.hand)shpDragEnd(e.button!==0);return;}const k=h.dataset.shpArrow;let g;if(h._sec){if(!shpSecStart(e.clientX,e.clientY,h._sec))return;g=shp.drag;}else{if(k!=='n')shp.axis=+k.split(':')[0];g=shp.drag=shpGrab(e.clientX,e.clientY);if(!g)return;}g.arrow=k;g.id=e.pointerId;$('#shpLay').setPointerCapture?.(e.pointerId);h.classList.add('on');
 }
 function shpArrowMove(e){const g=shp.drag;if(!g||g.id!==e.pointerId)return;g.free=e.ctrlKey||e.metaKey;shpDragMove(e.clientX,e.clientY);}
 function shpArrowEnd(e,cancel){const g=shp.drag;if(!g||g.id!==e.pointerId)return;$$('#shpLay .on[data-shp-arrow]').forEach(h=>h.classList.remove('on'));shpDragEnd(cancel);}
 // ---- keys, as in the modelling programs: G move, R turn, S size, E pull, I frame, Ctrl+B bevel, K cut, 1 2 3 corners edges faces, X Y Z the way, digits, Enter or a click, Esc ----
 function shpKey(e){
- const p=dsOn()&&!designUI.drawer&&!designUI.armed?shpPart():null;if(!p||shpWay(p)!=='mesh')return false;const k=e.key.length===1?e.key.toLowerCase():e.key,mod=e.ctrlKey||e.metaKey,g=shp.drag?.hand?shp.drag:null,take=()=>{e.preventDefault();return true;};
+ const p=dsOn()&&!designUI.drawer&&!designUI.armed&&!document.body.classList.contains('title-open')?shpPart():null;if(!p||shpWay(p)!=='mesh')return false;const k=e.key.length===1?e.key.toLowerCase():e.key,mod=e.ctrlKey||e.metaKey,g=shp.drag?.hand?shp.drag:null,take=()=>{e.preventDefault();return true;};
  if(g){
   if(k==='Escape'){shpDragEnd(true);return take();}if(k==='Enter'){shpDragEnd(false);return take();}
   if('xyz'.includes(k)&&k.length===1&&!mod){const i={x:0,y:2,z:1}[k];/* Z is up there; here the ship's own up */if(g.tool==='move'){shp.axis=i;g.pickAxis=false;}else if(g.tool==='turn')shp.turn=i;g.v=null;shpShow(g.typed?shpTyped(g):shp.mouse?shpValue(g,...shp.mouse):0);return take();}
@@ -6721,9 +6747,10 @@ function bindShape(){
  const vp=$('#viewport');if(!vp||$('#shpLay'))return;const cls=k=>k==='n'?'ds-a-n':'ds-a-'+'xyz'[+k[0]];
  vp.insertAdjacentHTML('beforeend',`<svg class="ds-gizmo shp-lay" id="shpLay" hidden aria-hidden="true"><g data-shp-lines></g>${SHP_ARROWS.map(k=>`<g data-shp-arrow="${k}" class="${cls(k)}"><path d="M${k==='n'?'10':'20'} 0H62"/><path class="tip" d="M60 -10L82 0L60 10z"/><circle cx="66" cy="0" r="24"/></g>`).join('')}</svg><output class="shp-say" id="shpSay" hidden></output>`);
  const g=$('#shpLay');g.addEventListener('pointerdown',shpArrowDown);g.addEventListener('pointermove',shpArrowMove);g.addEventListener('pointerup',e=>shpArrowEnd(e,false));g.addEventListener('pointercancel',e=>shpArrowEnd(e,true));
- const body=$('#dsBody');body.addEventListener('click',e=>{const b=e.target.closest('[data-shp],[data-shp-tool],[data-shp-axis],[data-shp-turn],[data-shp-only]');if(!b||b.disabled)return;const d=b.dataset,held=document.activeElement===b,at=[...b.attributes].find(a=>a.name.startsWith('data-shp'));if(d.shp)shpPress(d.shp);else if(d.shpTool)shpUse(d.shpTool);else{if(d.shpAxis!=null)shp.axis=+d.shpAxis;else if(d.shpTurn!=null)shp.turn=+d.shpTurn;else shp.only=d.shpOnly||null;shelfSync();requestDraw();}if(held&&!b.isConnected)$(`#dsBody [${at.name}="${at.value}"]`)?.focus({preventScroll:true});});
+ const body=$('#dsBody');body.addEventListener('click',e=>{const b=e.target.closest('[data-shp],[data-shp-tool],[data-shp-axis],[data-shp-turn],[data-shp-only]');if(!b||b.disabled)return;const d=b.dataset,held=document.activeElement===b,at=[...b.attributes].find(a=>a.name.startsWith('data-shp'));if(d.shp)shpPress(d.shp);else if(d.shpTool)shpUse(d.shpTool);else{shpSettle();if(d.shpAxis!=null)shp.axis=+d.shpAxis;else if(d.shpTurn!=null)shp.turn=+d.shpTurn;else shp.only=d.shpOnly||null;shelfSync();requestDraw();}if(held&&!b.isConnected)$(`#dsBody [${at.name}="${at.value}"]`)?.focus({preventScroll:true});});
  body.addEventListener('input',e=>{if(e.target.matches('[data-shp-range]')){shp.slide=true;shpInput(e.target,false);}else if(e.target.matches('[data-shp-num]')&&shpTool()in shp.val)shpInput(e.target,false);});
  body.addEventListener('change',e=>{const t=e.target;if(!t.matches('[data-shp-range],[data-shp-num]'))return;shp.slide=false;shpInput(t,true);t.blur?.();shelfSync();});
+ window.addEventListener('pointerdown',e=>{if(shp.drag?.hand&&!e.target.closest?.('#cv,#shpLay')){shpSettle();shelfSync();}},true);
  for(const k of ['pointerup','pointercancel','touchend','touchcancel'])window.addEventListener(k,()=>{if(shp.slide)setTimeout(()=>{if(!shp.slide)return;shp.slide=false;if(shp.drag?.range)shpDragEnd(false);else if(shp.kind==='sec'&&dragSnap){endDrag();renderPanel();}shelfSync();},60);},true);/* a slider let go without a change event */
 }
 
@@ -10568,6 +10595,7 @@ function trialCompositeReady(t,me){return trialCompositePart(t)||C.compositeRead
 function trialCompositeSpend(t,me){const c=t.composite;if(!me)return;me.hyperE=t.rechargeT>0?0/* the last of it */:Math.max(0,(me.hyperE||0)-C.hyperUnitNeedJ(me)/c.packets);if(t.rechargeT>0){me.compShots=(me.compShots||0)+1;trial.compSaid=true;toast('合成レーザーがハイパードライブの電力を使い切りました。充電し直すまで、ジャンプと次の照射はできません。');}}
 function trialCompositeNote(t){const me=trialSystemsUnit(),k=C.hyperCharged(me);return trialCompositePart(t)?'照射中':t.warm>0?'溜めています':k>=C.CRAFT_COMPOSITE.fullAt?`射撃可 · ${gunYieldText(t.composite.burnTT*C.KT_PER_TT)} · 1 回分`:`ハイパードライブの電力がありません（充電 ${num(k*100,0)}%）`;}
 async function trialStart(opts={}){
+ shpSettle();
  if(trial.on||trial.busy||!view||fleet.mode!=='design')return;if(!opts.design&&!ship)return;
  const ground=!opts.design&&!opts.battle&&!opts.rts&&!opts.patrol&&trialVehicle();/* #181 */
  if(ground){if(!trialReactorOn()){toast('電源がないため公試を行えません。充電区画を作るか、反応炉と燃料の供給を確認してください。');return;}}
