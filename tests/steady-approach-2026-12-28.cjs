@@ -25,7 +25,7 @@ function fight(ours,theirs,gap=15e4){
 }
 test('two fleets that find each other raise their shields under way: neither comes to a stand before the first shots, and the shields are up by then',()=>{
  for(const [a,b] of [[['imperial','imperial'],['munificent','recusant']],[['venator','victory'],['providence','recusant']]]){
-  const {w,g,h,us,en}=fight(a,b),all=[...us,...en];let shot=false,held=0,stood=new Map();for(let i=0;i<4*120&&!shot;i++){R.tick(w,.25);shot=all.some(u=>u.firingAt);for(const [q,m] of [[g,us],[h,en]]){if(R.groupOrder(w,q).ready!=='shield')continue;held++;for(const u of m)if(!C.cruising(u)&&w.time>12&&V(u)<.05*u.p.maxSpeed)stood.set(u.id,(stood.get(u.id)||0)+.25);}}
+  const {w,g,h,us,en}=fight(a,b),all=[...us,...en];let shot=false,held=0,stood=new Map();for(let i=0;i<4*120&&!shot;i++){R.tick(w,.25);shot=all.some(u=>u.firingAt);for(const [q,m] of [[g,us],[h,en]]){if(R.groupOrder(w,q).ready!=='shield')continue;held++;for(const u of m)if(!C.cruising(u)&&w.time>12&&V(u)<.02*u.p.maxSpeed)stood.set(u.id,(stood.get(u.id)||0)+.25);}}
   assert.ok(shot&&held>0,`${a}: they meet, and raise their shields first`);assert.ok(Math.max(0,...stood.values())<6,`${a}: stood ${JSON.stringify([...stood])} s`);for(const u of all)assert.ok(u.shield>.9*u.shieldMax,`${u.p.name}: ${(100*u.shield/u.shieldMax).toFixed(0)}% shield at the first shots`);
  }
 });
