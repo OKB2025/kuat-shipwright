@@ -16937,7 +16937,7 @@ const VOY_ROLE_TF = {
 };
 function voyAutoOrbat(faction, scale, rand = Math.random, opt = {}) {
  // (a made faction with no designs of its own sails its base's; the player's saved designs join as the examples do)
- const cap = VOY_SCALES[scale] || VOY_SCALES.standard, pool = (opt.stock ? voyStockDesigns()/* 2026-12-28 編成 */ : voyPool()).filter(voyMoves), mine = pool.filter(d => voyServes(d, faction)), mb = mine.length ? mine : pool.filter(d => voyServes(d, R.factionBase(faction))), use = mb.length ? mb : pool;
+ const cap = VOY_SCALES[scale] || VOY_SCALES.standard, pool = opt.stock ? voyStockDesigns().filter(voyMoves)/* 2026-12-28 編成 */ : voyPool().filter(voyMoves), mine = pool.filter(d => voyServes(d, faction)), mb = mine.length ? mine : pool.filter(d => voyServes(d, R.factionBase(faction))), use = mb.length ? mb : pool;
  const memo = new Map(), str = d => { if (!memo.has(d.key)) memo.set(d.key, R.unitStrength(C.fleetUnit('x', d.key, d.p, 0))); return memo.get(d.key); };
  const load = d => voyAutoLoad(d, faction), people = d => voyShipDemand({key: d.key, ...load(d)}).people;
  // 2026-12-27 A design whose use the player chose goes where that says (voyDoctrinePlace), one without as before.
