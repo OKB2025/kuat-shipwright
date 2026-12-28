@@ -6458,7 +6458,8 @@ function bindShelf(){
 // ---------- shaping by hand (2026-12-28, user「3Dモデルを作るのと同じ操作感で作れるようにしたい」「1 じかにつかむ」; docs/shape-by-hand-2026-12-28.md) ----------
 // A structure whose editor the shelf shows is taken hold of where it is touched: a face, an edge or a corner. What was touched lights up and is pulled by the finger itself, by its arrow, by the slider or by a
 // number. The changes are Core's operations on closed shapes; a drag shows the shaded result as it goes and stops where the shape would break. The main hull keeps its sections: there a section is taken hold of.
-const shp={id:null,kind:null,ids:[],faces:[],tool:{face:'ext',edge:'move',vert:'move',sec:'w'},only:null,multi:false,sym:null,snap:true,axis:1,turn:2,val:{inset:0,bev:0,cut:50},drag:null,slide:false,at:0,cache:null,mouse:null};
+const shp={id:null,kind:null,ids:[],faces:[],tool:{face:'ext',edge:'move',vert:'move',sec:'w'},only:null,multi:false,sym:null,snap:true,axis:1,turn:2,range:30,val:{inset:0,bev:0,cut:50},drag:null,slide:false,at:0,cache:null,mouse:null};
+const SHP_ROUND={face:[['puff','push','膨らませる'],['ext','inset','押し出す'],['scale','size','大きさ'],['move','move','動かす'],['turn','turn','傾ける']],edge:[['move','move','動かす'],['sharp','bevel','角を立てる'],['cut','cut','切り分け'],['scale','size','大きさ'],['del','del','消す']]},shpTools=(k=shp.kind)=>shpPart()?.round&&SHP_ROUND[k]||SHP_TOOLS[k];
 const SHP_KIND={face:'面',edge:'辺',vert:'角'},SHP_TOOLS={face:[['ext','push','押し引き'],['inset','inset','内側に枠'],['move','move','動かす'],['scale','size','大きさ'],['turn','turn','傾ける']],edge:[['move','move','動かす'],['bev','bevel','面取り'],['cut','cut','切り分け'],['scale','size','大きさ'],['del','del','消す']],vert:[['move','move','動かす'],['del','del','消す']],sec:[['w','size','幅'],['h','push','厚さ'],['y','move','上下'],['x','cut','前後の位置']]};
 Object.assign(DS_ICON,{shape:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><circle cx="12" cy="3" r="1.6"/><circle cx="20" cy="7.5" r="1.6"/><circle cx="4" cy="7.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/>',push:'<path d="M5 20h14M5 15h14M12 15V4M8 8l4-4 4 4"/>',inset:'<path d="M3 3h18v18H3zM8 8h8v8H8z"/>',bevel:'<path d="M3 21V10l7-7h11"/><path d="M3 10L10 3"/>',cut:'<path d="M3 5h18v14H3z"/><path d="M12 2v20" stroke-dasharray="3 3"/>'});
 // How a part is shaped by hand: 'mesh', 'sec' (a hull by its sections), 'no' (a structure whose shape is made another way) or null.
@@ -6469,12 +6470,15 @@ function shpWay(p){
 function shpPart(){const q=dsItem();return q&&q.list==='parts'&&(selN()<=1||selSingle())&&['mesh','sec'].includes(shpWay(q.it))?q.it:null;}
 // The part as a mesh, in metres in its own frame. A box or a wedge is read as one here; it becomes one when its first change is made.
 function shpModel(p=shpPart()){
- if(!p||shpWay(p)!=='mesh')return null;const sig=JSON.stringify(publicCopy({...p,mesh:0,placement:0})),c=shp.cache;if(c&&c.p===p&&c.src===p.mesh&&c.sig===sig)return c.m;
- const mesh=p.form==='mesh'?p.mesh:C.structToMesh(p);if(!mesh)return null;const m=shpRead({k:p.k,id:p.id,form:'mesh',mesh,s:p.s.slice(),c:p.c.slice(),yaw:p.yaw,pitch:p.pitch,roll:p.roll,surfaceNormal:p.surfaceNormal});shp.cache={p,src:p.mesh,sig,m};return m;
+ if(!p||shpWay(p)!=='mesh')return null;const sig=JSON.stringify(publicCopy({...p,mesh:0,round:0,placement:0})),c=shp.cache;if(c&&c.p===p&&c.src===p.mesh&&c.sig===sig)return c.m;
+ const mesh=p.form==='mesh'?p.round||p.mesh:C.structToMesh(p);if(!mesh)return null;const m=shpRead({k:p.k,id:p.id,form:'mesh',mesh,s:p.s.slice(),c:p.c.slice(),yaw:p.yaw,pitch:p.pitch,roll:p.roll,surfaceNormal:p.surfaceNormal,round:!!p.round});shp.cache={p,src:p.mesh,sig,m};return m;
 }
 function shpRead(q){
- const V=C.meshMetres(q),f=q.mesh.f,N=f.map(t=>shpNormal(V,t)),E=new Map();f.forEach((t,fi)=>t.forEach((a,i)=>{const b=t[(i+1)%t.length],k=a<b?a+'_'+b:b+'_'+a,e=E.get(k);if(e)e.f.push(fi);else E.set(k,{a,b,f:[fi]});}));return {q,V,f,N,E:[...E.values()]};
+ const V=C.meshMetres(q),f=q.mesh.f,N=f.map(t=>shpNormal(V,t)),E=new Map();f.forEach((t,fi)=>t.forEach((a,i)=>{const b=t[(i+1)%t.length],k=a<b?a+'_'+b:b+'_'+a,e=E.get(k);if(e)e.f.push(fi);else E.set(k,{a,b,f:[fi]});}));const m={q,V,f,N,E:[...E.values()]};if(q.round)shpSmooth(m);return m;
 }
+// A rounded part is touched where its surface is, not at the corners of the cage it is made from: S has the surface's own corners, the cage face each small face belongs to and the line each cage edge runs along.
+function shpSmooth(m){const t={},c=m.q.mesh,r=C.meshRounded(c,C.roundLevels(c),c.sharp||[],t),sc=[m.q.s[0],m.q.s[2],m.q.s[1]],V=r.v.map(q=>q.map((x,k)=>x*sc[k]));m.S={V,f:r.f,from:t.from,lines:t.lines,N:r.f.map(x=>shpNormal(V,x))};m.N=m.f.map((x,i)=>{const n=[0,0,0];m.S.from.forEach((j,k)=>{if(j===i)for(let a=0;a<3;a++)n[a]+=m.S.N[k][a];});return C.norm(n);});m.C=m.V;m.V=m.V.map((_,i)=>V[i]);}
+const shpLine=(m,e)=>m.S?m.S.lines.get(e.a<e.b?e.a+'_'+e.b:e.b+'_'+e.a).map(i=>m.S.V[i]):[m.V[e.a],m.V[e.b]];
 function shpNormal(V,t){let n=[0,0,0];const o=V[t[0]];for(let i=1;i+1<t.length;i++)n=C.add(n,C.cross(C.sub(V[t[i]],o),C.sub(V[t[i+1]],o)));const l=C.len(n);return l>0?C.mul(n,1/l):[0,0,0];}
 const shpWorld=(m,l)=>C.worldStruct(m.q,l);
 function shpTurnOut(p,n){const f=C.structFrame(p);return C.norm(C.add(C.add(C.mul(f.fw,n[0]),C.mul(f.up,n[1])),C.mul(f.rt,n[2])));}
@@ -6486,12 +6490,12 @@ const shpTool=()=>shp.tool[shp.kind]||null;
 function shpClear(){shp.kind=null;shp.ids=[];shp.faces=[];shp.id=null;shp.multi=false;}
 // What stays chosen after an undo or another edit: only what is still the same face, edge or corner.
 function shpCheck(){
- if(!shp.kind)return;const p=shpPart();if(!p||p.id!==shp.id){shpClear();return;}if(shp.kind==='all')return;if(shpWay(p)==='sec'){if(shp.kind!=='sec')shpClear();else shp.at=Math.min(shp.at,shpRows().length-1);return;}
+ if(!shp.kind)return;const p=shpPart();if(!p||p.id!==shp.id){shpClear();return;}if(shp.kind==='all'||shp.kind==='soft')return;if(shpWay(p)==='sec'){if(shp.kind!=='sec')shpClear();else shp.at=Math.min(shp.at,shpRows().length-1);return;}
  const m=shpModel(p);if(!m||shp.kind==='sec'){shpClear();return;}if(shp.ids.some(i=>i>=m.V.length)||shp.kind==='face'&&shp.faces.some((fi,i)=>!m.f[fi]||shp.sig&&shp.sig[i]!==m.f[fi].join())||shp.kind==='edge'&&!shp.edges?.every(([a,b])=>m.E.some(e=>e.a===a&&e.b===b||e.a===b&&e.b===a)))shpSet('all');
 }
 function shpSet(kind,list=[]){// list: face numbers, pairs of corners, or corners
  const p=shpPart();if(!p)return;const m=shpModel(p);shp.id=p.id;shp.kind=kind;shp.faces=kind==='face'?list.slice():[];shp.edges=kind==='edge'?list.map(e=>e.slice()):[];shp.sig=shp.faces.map(i=>m.f[i].join());
- shp.ids=kind==='face'?[...new Set(list.flatMap(i=>m.f[i]))]:kind==='edge'?[...new Set(list.flat())]:kind==='vert'?list.slice():[];const t=SHP_TOOLS[kind];if(t&&!t.some(x=>x[0]===shp.tool[kind]))shp.tool[kind]=t[0][0];
+ shp.ids=kind==='face'?[...new Set(list.flatMap(i=>m.f[i]))]:kind==='edge'?[...new Set(list.flat())]:kind==='vert'?list.slice():[];const t=shpTools(kind);if(t&&!t.some(x=>x[0]===shp.tool[kind]))shp.tool[kind]=t[0][0];
  if(list.length>1&&['inset','bev','cut','del'].includes(shpTool()))shp.tool[kind]='move';shp.err='';
 }
 // ---- what lies under a finger ----
@@ -6501,17 +6505,18 @@ function shpInside(P,n,x){const a=n.map(Math.abs),k=a.indexOf(Math.max(...a)),u=
 const shpNear=(p,a,b)=>{const d=[b[0]-a[0],b[1]-a[1]],l=d[0]*d[0]+d[1]*d[1]||1,t=C.clamp(((p[0]-a[0])*d[0]+(p[1]-a[1])*d[1])/l,0,1);return {d:Math.hypot(p[0]-a[0]-d[0]*t,p[1]-a[1]-d[1]*t),t};};
 function shpFind(px,py,only=shp.only){
  const p=shpPart(),m=shpModel(p);if(!m||!view)return null;const r=view.ray(px,py);if(!r)return null;const o=C.localStruct(p,r.o),d=shpTurnIn(p,r.d);let hit=null;
- for(let i=0;i<m.f.length;i++){const n=m.N[i],k=C.dot(n,d);if(!(k<-1e-9))continue;const P=m.f[i].map(j=>m.V[j]),t=C.dot(n,C.sub(P[0],o))/k;if(t<=0||hit&&t>=hit.t)continue;if(shpInside(P,n,C.add(o,C.mul(d,t))))hit={i,t};}
- const other=pick(px,py,{parts:true,fits:true});if(other&&Number.isFinite(other.t)&&(other.fit||other.part?.id!==p.id)&&(!hit||other.t<hit.t*.9995))return null;/* something else stands in front */
+ const X=m.S||m;for(let i=0;i<X.f.length;i++){const n=X.N[i],k=C.dot(n,d);if(!(k<-1e-9))continue;const P=X.f[i].map(j=>X.V[j]),t=C.dot(n,C.sub(P[0],o))/k;if(t<=0||hit&&t>=hit.t)continue;if(shpInside(P,n,C.add(o,C.mul(d,t))))hit={i,t,n,at:C.add(o,C.mul(d,t))};}
+ if(hit&&m.S)hit.i=m.S.from[hit.i];
+ const other=pick(px,py,{parts:true,fits:true});if(other&&Number.isFinite(other.t)&&(other.fit||other.part?.id!==p.id)&&(!hit||other.t<hit.t*.9995))return null;/* something else stands in front */if(only==='spot')return hit;
  const S=m.V.map(()=>null),at=i=>S[i]||(S[i]=view.project(shpWorld(m,m.V[i]))),sight=shpSight(),coarse=window.matchMedia?.('(pointer: coarse)').matches;let reach=coarse?20:11;
  if(hit){const P=m.f[hit.i].map(at),b=[0,1].map(k=>Math.max(...P.map(q=>q[k]))-Math.min(...P.map(q=>q[k])));reach=only?reach*1.6:Math.min(reach,Math.max(5,Math.min(...b)*.27));}
  const seen=new Map(),front=fi=>{if(!seen.has(fi))seen.set(fi,shpFaces(shpTurnOut(p,m.N[fi]),shpWorld(m,m.V[m.f[fi][0]]),sight));return seen.get(fi);},edges=m.E.filter(e=>hit?e.f.includes(hit.i):e.f.some(front));let best=null;
  if(!only||only==='vert')for(const i of new Set(edges.flatMap(e=>[e.a,e.b]))){const s=at(i),k=Math.hypot(s[0]-px,s[1]-py),short=only?Infinity:Math.min(...edges.filter(e=>e.a===i||e.b===i).map(e=>{const o=at(e.a===i?e.b:e.a);return Math.hypot(o[0]-s[0],o[1]-s[1]);}));/* the middle of a short edge stays the edge's */if(s[2]<1&&k<Math.min(reach,Math.max(6,short*.33))&&(!best||k<best.d))best={kind:'vert',ref:i,d:k};}
- if(!best&&(!only||only==='edge'))for(const e of edges){const s=shpNear([px,py],at(e.a),at(e.b));if(at(e.a)[2]<1&&at(e.b)[2]<1&&s.d<reach*.85&&(!best||s.d<best.d))best={kind:'edge',ref:[e.a,e.b],d:s.d};}
+ if(!best&&(!only||only==='edge'))for(const e of edges){const l=m.S?shpLine(m,e).map(q=>view.project(shpWorld(m,q))):[at(e.a),at(e.b)],s=l.slice(1).map((q,i)=>shpNear([px,py],l[i],q)).sort((a,b)=>a.d-b.d)[0];if(at(e.a)[2]<1&&at(e.b)[2]<1&&s.d<reach*.85&&(!best||s.d<best.d))best={kind:'edge',ref:[e.a,e.b],d:s.d};}
  return best||(hit&&(!only||only==='face')?{kind:'face',ref:hit.i,d:0}:hit?{kind:null}:null);
 }
 function shpTap(px,py,add=false){
- const p=shpPart();if(!p||!view||designUI.drawer||st.editTool==='multi'||add&&!shp.kind)return false;if(shpWay(p)==='sec')return shpSecTap(px,py);
+ const p=shpPart();if(!p||!view||designUI.drawer||st.editTool==='multi'||add&&!shp.kind)return false;if(shp.kind==='soft')return !!shpFind(px,py,'spot');if(shpWay(p)==='sec')return shpSecTap(px,py);
  const h=shpFind(px,py);if(!h)return false;if(!h.kind)return true;const more=add||shp.multi,same=(a,b)=>Array.isArray(a)?a.includes(b[0])&&a.includes(b[1]):a===b;
  if(more&&shp.kind===h.kind){const l=h.kind==='face'?shp.faces:h.kind==='edge'?shp.edges:shp.ids,on=l.some(x=>same(x,h.ref)),next=on?l.filter(x=>!same(x,h.ref)):[...l,h.ref];shpSet(next.length?h.kind:'all',next);}else shpSet(h.kind,[h.ref]);
  dshelf.pop=null;xfReset();clearHover();shelfSync();requestDraw();return true;
@@ -6526,10 +6531,18 @@ const shpFaceAt=(m,ids)=>m.f.findIndex(t=>t.length===ids.length&&ids.every(i=>t.
 const shpFlip=P=>P.map(q=>[q[0],q[1],-q[2]]);
 // tool, v -> {q: the part with its new mesh, sel: [kind, list], moved: [{P: a face as it was, d}]} or {error}
 function shpMake(tool,v,m=shpModel(),live=false){
- const p=m.q,sym=shpSym(p),bad=error=>({error}),out=(mesh,sel,moved=[])=>({q:{...p,mesh},sel,moved}),rough=live&&m.f.length>700;
+ const smooth=!!m.S,seen=m;if(tool==='soft')return shpSoftMake(v,m,live);if(smooth)m={...m,V:m.C};/* the cage is what is worked on; what the finger measures is the surface */
+ const p={...m.q,round:false},sym=shpSym(p),bad=error=>({error}),out=(mesh,sel,moved=[])=>({q:{...p,round:smooth,mesh:smooth?{v:mesh.v,f:mesh.f,sharp:shpSharp(m.q.mesh,mesh)}:mesh},sel,moved:smooth?[]:moved}),rough=live&&m.f.length>700;
+ if(tool==='round')return smooth?{q:{...p,mesh:{v:m.q.mesh.v,f:m.q.mesh.f}},sel:['all',[]],moved:[]}:m.f.reduce((n,t)=>n+t.length,0)>512?bad('面が多い形は、これ以上丸められません'):{q:{...p,round:true,mesh:{v:p.mesh.v,f:p.mesh.f}},sel:['all',[]],moved:[]};
+ if(tool==='sharp'){const l=m.q.mesh.sharp||[],on=e=>l.some(x=>x.includes(e[0])&&x.includes(e[1])),all=shp.edges.every(on),pick=shp.edges.flatMap(e=>{const o=sym?C.meshMirrorVerts(p.mesh,e):null;return o?[e,o]:[e];}),rest=l.filter(x=>!pick.some(e=>x.includes(e[0])&&x.includes(e[1])));return {q:{...p,round:true,mesh:{v:p.mesh.v,f:p.mesh.f,sharp:all?rest:[...rest,...pick]}},sel:['edge',shp.edges],moved:[]};}
+ if(smooth&&v){// the surface gives way less than its cage: the cage goes further, so that the surface keeps up with the finger
+  const ids=[...new Set(shp.ids)],n=tool==='move'?shpTurnIn(p,[0,1,2].map(k=>+(k===shp.axis))):tool==='puff'?C.norm(shp.faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])):null;
+  if(n){const g=shpGive(m,ids,()=>n,n);v/=g;}else if(tool==='scale'){const c=shpMid(ids.map(i=>m.V[i])),s=shpMid(ids.map(i=>seen.V[i])),rc=ids.reduce((a,i)=>a+C.len(C.sub(m.V[i],c)),0),rs=ids.reduce((a,i)=>a+C.len(C.sub(seen.V[i],s)),0),g=shpGive(m,ids,q=>C.norm(C.sub(q,c)),null,c);v=Math.max(.02,1+(v-1)*rs/Math.max(1e-9,rc*g));}
+ }
  const place=(fn,moved)=>{const at=new Map(shp.ids.map(i=>[i,fn(m.V[i])]));if([...at].every(([i,q])=>C.len(C.sub(q,m.V[i]))<1e-9))return {same:true};const r=C.meshPlaceVertices(p,at,{mirror:sym,live:rough});return r.error?bad(r.error):out(r.mesh,[shp.kind,shp.kind==='face'?shp.faces:shp.kind==='edge'?shp.edges:shp.ids],moved);};
  const faceMoved=(ids,d)=>ids.flatMap(i=>{const P=m.f[i].map(j=>m.V[j]),a=[{P,n:m.N[i],d}];if(sym&&P.some(q=>Math.abs(q[2])>1e-6))a.push({P:shpFlip(P),n:[m.N[i][0],m.N[i][1],-m.N[i][2]],d:[d[0],d[1],-d[2]]});return a;});
  if(tool==='move'){const d=shpTurnIn(p,[0,1,2].map(k=>k===shp.axis?v:0));return v?place(q=>C.add(q,d),shp.kind==='face'?faceMoved(shp.faces,d):[]):{same:true};}
+ if(tool==='puff'){const d=C.mul(C.norm(shp.faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])),v);return v?place(q=>C.add(q,d),[]):{same:true};}
  const mid=shpMid(shp.ids.map(i=>m.V[i]));
  if(tool==='scale')return v>0&&v!==1?place(q=>C.add(mid,C.mul(C.sub(q,mid),v))):v===1?{same:true}:bad('大きさは0より大きくしてください');
  if(tool==='turn'){const R=xfRot(shp.turn,v),own=p;return v?place(q=>C.add(mid,shpTurnIn(own,R(shpTurnOut3(own,C.sub(q,mid)))))):{same:true};}
@@ -6550,9 +6563,9 @@ function shpMake(tool,v,m=shpModel(),live=false){
 const shpTurnOut3=(p,v)=>{const f=C.structFrame(p);return C.add(C.add(C.mul(f.fw,v[0]),C.mul(f.up,v[1])),C.mul(f.rt,v[2]));};
 // ---- the change in the design ----
 function shpPeers(p){const out=[],find=id=>id==null?null:ship.parts.find(q=>q.id===id);for(const q of [st.mirror?find(p.tw):null,st.vmirror?find(p.vt):null,st.mirror&&st.vmirror?find(find(p.vt)?.tw):null])if(q&&q!==p&&q.k===p.k&&!out.includes(q))out.push(q);return out;}
-function shpWrite(p,mesh,bind){
- const peers=shpPeers(p);for(const q of [p,...peers])if(q.form!=='mesh'){const m=q===p?mesh:C.structToMesh(q);if(bind)C.convertStructToMesh(ship,q);else{q.mesh=m;q.form='mesh';for(const k of SHP_FORMS)delete q[k];}}
- const center=p.c.slice(),mine=new Set(peers.map(q=>q.id)),links=veSymmetryPeers(p).filter(x=>mine.has(x.id));p.mesh=mesh;C.refitStructMesh(p);for(const x of links)veFollow(p,ship.parts.find(q=>q.id===x.id),x,center);return [p,...peers];
+function shpWrite(p,mesh,bind,round=false){
+ const peers=shpPeers(p);for(const q of [p,...peers])if(q.form!=='mesh'){const m=q===p&&!round?mesh:C.structToMesh(q);if(bind)C.convertStructToMesh(ship,q);else{q.mesh=m;q.form='mesh';for(const k of SHP_FORMS)delete q[k];}}
+ const center=p.c.slice(),mine=new Set(peers.map(q=>q.id)),links=veSymmetryPeers(p).filter(x=>mine.has(x.id));if(round)C.setRound(p,mesh);else{p.mesh=mesh;delete p.round;C.refitStructMesh(p);}for(const x of links)veFollow(p,ship.parts.find(q=>q.id===x.id),x,center);return [p,...peers];
 }
 const SHP_FORMS=['taper','angles','outline','loft','deckSlope','ridge','corner','aftWidth','foreWidth','offsetX','offsetZ','arcInner','arcStart','arcSweep','shellCurve','shellThick','shellFlip','skinAsset'];
 // What stands on a face that is moved goes with it, and what stands on that.
@@ -6564,28 +6577,38 @@ function shpRiders(p,moved){
   for(const f of ship.fits)if(f.host===p.id&&on(f.p))gun(f,d);}
  const got=xfRows(units.flatMap(u=>u.drivers),units,u=>({pt:q=>C.add(q,u.d),R:null}));return got;
 }
-const SHP_LABEL={ext:'面を押し引き',inset:'面の内側に枠',bev:'辺の面取り',cut:'切り分け',move:'形を動かす',scale:'形の大きさ',turn:'面を傾ける',del:'辺や角を消す'};
+// How far the surface at these corners goes when the cage's corners go one metre.
+function shpGive(m,ids,dir,n,mid){const sc=[m.q.s[0],m.q.s[2],m.q.s[1]],c=m.q.mesh,at=new Set(ids),L=C.roundLevels(c),v=c.v.map((q,i)=>at.has(i)?C.sub(q.map((x,k)=>x*sc[k]),C.mul(dir(m.V[i]),-1)).map((x,k)=>x/sc[k]):q),r=C.meshRounded({v,f:c.f},L,c.sharp||[]);let g=0;for(const i of ids){const d=C.sub(r.v[i].map((x,k)=>x*sc[k]),m.S.V[i]);g+=C.dot(d,n||dir(m.V[i]));}return C.clamp(g/ids.length,.15,1);}
+// Sharp edges after a change: the same corners where they stand at the same place, both halves where a cut went through.
+function shpSharp(a,b){const l=a.sharp||[];if(!l.length)return [];const same=b.v.length>=a.v.length&&a.v.length&&a.f.length<=b.f.length,to=i=>same?i:b.v.findIndex(q=>q.every((x,k)=>Math.abs(x-a.v[i][k])<1e-7)),has=(x,y)=>C.meshEdgeFaces(b,x,y).every(i=>i>=0),out=[];for(const e of l){const [x,y]=e.map(to);if(x<0||y<0)continue;if(has(x,y)){out.push([x,y]);continue;}const u=C.sub(b.v[y],b.v[x]),mid=b.v.findIndex((q,i)=>i!==x&&i!==y&&has(x,i)&&has(i,y)&&C.len(C.cross(C.sub(q,b.v[x]),u))<1e-7);if(mid>=0)out.push([x,mid],[mid,y]);}return out;}
+// A soft pull: the surface under the finger comes along its own way out, less and less towards the edge of the range.
+function shpSoftMake(v,m,live){
+ const g=shp.drag;if(!g?.spot||!v)return {same:true};const p=m.S?{...m.q,round:false,mesh:{v:m.S.V.map(q=>q.map((x,k)=>x/[m.q.s[0],m.q.s[2],m.q.s[1]][k])),f:m.S.f}}:m.q,r=C.meshSoftMove(p,g.spot.at,C.mul(g.spot.n,v),shpRange(),{mirror:shpSym(p),live:live&&p.mesh.f.length>400});return r.error?{error:r.error}:{q:{...p,mesh:r.mesh},sel:['soft',[]],moved:[]};
+}
+const shpRange=()=>Math.max(...shpPart().s)*shp.range/100;
+const SHP_LABEL={round:'丸める',sharp:'角を立てる',puff:'面を膨らませる',soft:'なめらかに引く',ext:'面を押し引き',inset:'面の内側に枠',bev:'辺の面取り',cut:'切り分け',move:'形を動かす',scale:'形の大きさ',turn:'面を傾ける',del:'辺や角を消す'};
 function shpCommit(tool,v){
  const p=shpPart(),m=shpModel(p);if(!m)return false;const r=shpMake(tool,v,m);if(r.same)return false;if(r.error){sndUI('ui_error');toast(esc(T(r.error)));return false;}
  const ride=shpRiders(p,r.moved),bad=ride.rows.find(x=>(x.list==='parts'?x.out.c:x.out.p).some(n=>!Number.isFinite(n)||Math.abs(n)>C.DESIGN_LIMITS.coordinate));if(bad){toast('設計範囲の外に出ます');return false;}let shown=[];
- const ok=mutate(SHP_LABEL[tool],()=>{const q=ship.parts.find(x=>x.id===p.id);if(!st.mirror&&q.tw!=null){const t=ship.parts.find(x=>x.id===q.tw);if(t)delete t.tw;delete q.tw;}if(!st.vmirror&&q.vt!=null){const t=ship.parts.find(x=>x.id===q.vt);if(t)delete t.vt;delete q.vt;}shown=shpWrite(q,r.q.mesh,true);if(ride.rows.length)xfApply(ride.rows,ride.moved);},'all');
+ const ok=mutate(SHP_LABEL[tool],()=>{const q=ship.parts.find(x=>x.id===p.id);if(!st.mirror&&q.tw!=null){const t=ship.parts.find(x=>x.id===q.tw);if(t)delete t.tw;delete q.tw;}if(!st.vmirror&&q.vt!=null){const t=ship.parts.find(x=>x.id===q.vt);if(t)delete t.vt;delete q.vt;}shown=shpWrite(q,r.q.mesh,true,r.q.round);if(ride.rows.length)xfApply(ride.rows,ride.moved);},'all');
  if(ok===false)return false;showPreview({parts:[...shown,...ride.rows.filter(x=>x.list==='parts').map(x=>x.it)],fits:ride.rows.filter(x=>x.list==='fits').map(x=>x.it)});shp.cache=null;shpSet(r.sel[0],r.sel[1]);renderPanel();refreshOverlay();requestDraw();return true;
 }
 // ---- pulling ----
 // screen: where the pull starts and which way it counts; a pull shows the shaded shape with the last value that holds.
 function shpGrab(px,py){
- const p=shpPart(),m=shpModel(p);if(!shpOn()||!m||!['face','edge','vert'].includes(shp.kind)||shpTool()==='del')return null;const c=shpWorld(m,shpMid(shp.ids.map(i=>m.V[i]))),s=view.project(c);return {p,m,tool:shpTool(),x:px,y:py,c,s,v:null,far:Math.hypot(px-s[0],py-s[1])};
+ const p=shpPart(),m=shpModel(p);if(shpOn()&&m&&shp.kind==='soft'){const h=shpFind(px,py,'spot');if(!h)return null;const c=shpWorld(m,h.at);return {p,m,tool:'soft',x:px,y:py,c,s:view.project(c),spot:{at:h.at,n:h.n},v:null,far:0};}if(!shpOn()||!m||!['face','edge','vert'].includes(shp.kind)||shpTool()==='del')return null;const c=shpWorld(m,shpMid(shp.ids.map(i=>m.V[i]))),s=view.project(c);return {p,m,tool:shpTool(),x:px,y:py,c,s,v:null,far:Math.hypot(px-s[0],py-s[1])};
 }
 const shpAlong=(at,d)=>{const k=view.cam.r*.05,a=view.project(at),b=view.project(C.add(at,C.mul(d,k))),x=b[0]-a[0],y=b[1]-a[1],l=Math.hypot(x,y);return l*dsPerPx()>k*.16?{u:[x/l,y/l],k:k/l}:{u:[0,-1],k:dsPerPx()};};/* one that points at the eye is pulled up and down */
 const shpOut=(p,m)=>shp.faces.length?shpTurnOut(p,shp.faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])):[0,1,0];
 function shpDragStart(px,py){
- if(!shpOn()||designUI.drawer||st.editTool==='multi')return false;if(shp.kind==='sec')return shpSecStart(px,py);if(!['face','edge','vert'].includes(shp.kind)||shp.multi||shpTool()==='del')return false;
+ if(!shpOn()||designUI.drawer||st.editTool==='multi')return false;if(shp.kind==='sec')return shpSecStart(px,py);if(shp.kind==='soft'){shp.drag=shpGrab(px,py);return !!shp.drag;}if(!['face','edge','vert'].includes(shp.kind)||shp.multi||shpTool()==='del')return false;
  const h=shpFind(px,py,shp.kind),on=h?.kind===shp.kind&&(shp.kind==='face'?shp.faces.includes(h.ref):shp.kind==='edge'?shp.edges.some(e=>e.includes(h.ref[0])&&e.includes(h.ref[1])):shp.ids.includes(h.ref));if(!on)return false;
  shp.drag=shpGrab(px,py);if(shp.drag&&shp.drag.tool==='move')shp.drag.pickAxis=true;return !!shp.drag;
 }
 function shpValue(g,px,py){
  const dx=px-g.x,dy=py-g.y,step=shpStep();
- if(g.tool==='ext'){const a=shpAlong(g.c,shpOut(g.p,g.m));return shpRound((dx*a.u[0]+dy*a.u[1])*a.k,step);}
+ if(g.tool==='soft'){const a=shpAlong(g.c,shpTurnOut(g.p,g.spot.n));return shpRound((dx*a.u[0]+dy*a.u[1])*a.k,step);}
+ if(g.tool==='ext'||g.tool==='puff'){const a=shpAlong(g.c,shpOut(g.p,g.m));return shpRound((dx*a.u[0]+dy*a.u[1])*a.k,step);}
  if(g.tool==='move'){if(g.pickAxis){if(Math.hypot(dx,dy)<10)return 0;let best=-1;for(const i of [0,1,2]){const d=[0,0,0];d[i]=1;const k=view.cam.r*.05,a=view.project(g.c),b=view.project(C.add(g.c,C.mul(d,k))),x=b[0]-a[0],y=b[1]-a[1],l=Math.hypot(x,y);if(l*dsPerPx()<k*.2)continue;const q=Math.abs(dx*x+dy*y)/l/Math.hypot(dx,dy);if(q>best){best=q;shp.axis=i;}}g.pickAxis=false;}
   const d=[0,0,0];d[shp.axis]=1;const a=shpAlong(g.c,d);return shpRound((dx*a.u[0]+dy*a.u[1])*a.k,step);}
  if(g.tool==='inset'||g.tool==='bev')return Math.max(0,shpRound(Math.hypot(dx,dy)*dsPerPx(),step));
@@ -6598,7 +6621,7 @@ function shpDragMove(px,py){const g=shp.drag;if(!g)return;if(g.sec){shpSecMove(p
 function shpShow(v){
  const g=shp.drag;if(!g||g.v===v)return;g.v=v;const r=shpMake(g.tool,v,g.m,true);shp.err=r.error||'';if(r.error){shpNumber(v);requestDraw();return;}g.good=v;g.r=r.same?null:r;
  // the part itself wears the new shape until the finger is lifted; what it was is kept beside it
- const own=[g.p,...shpPeers(g.p)];g.kept||=[...own.map(q=>[q,{...q}])];shpBack(g);if(g.r){shpWrite(g.p,r.q.mesh,false);
+ const own=[g.p,...shpPeers(g.p)];g.kept||=[...own.map(q=>[q,{...q}])];shpBack(g);if(g.r){shpWrite(g.p,r.q.mesh,false,r.q.round);
   if(g.r.moved.length){for(const [q,o] of g.kept)if(q===g.p){const now={mesh:q.mesh,c:q.c,s:q.s,form:q.form};Object.assign(q,{c:o.c,s:o.s});g.ride=shpRiders(q,g.r.moved);Object.assign(q,now);}if(g.ride.rows.length<=80)for(const x of g.ride.rows){g.kept.push([x.it,{...x.it}]);if(x.list==='parts')x.it.c=x.out.c.slice();else x.it.p=x.out.p.slice();}}}
  live.visualKey=null;/* the part itself is written, with no new generation of the engine: the preview is told to look again */queuePreview('parts',g.kept.filter(([q])=>ship.parts.includes(q)).map(x=>x[0]));queuePreview('fits',g.kept.filter(([q])=>ship.fits.includes(q)).map(x=>x[0]));g.now=g.r?shpRead({...g.r.q}):null;g.shift=null;shpNumber(v);requestDraw();
 }
@@ -6638,14 +6661,15 @@ function shpSecDrop(){const a=shpRows(),i=shp.at;if(i<=0||i>=a.length-1)return;m
 function shpHTML(q){
  const p=q.it,k=shp.kind,tool=shpTool(),n=k==='face'?shp.faces.length:k==='edge'?shp.edges.length:shp.ids.length,sec=k==='sec',hp=sec?hullEditorProfile():null,rows=sec?shpRows():null;
  const flag=(id,label,on,say)=>`<button type="button" class="ds-flag" data-shp="${id}" aria-pressed="${on}" title="${esc(T(say))}">${esc(T(label))}</button>`;
- const name=k==='all'?'形を変える':sec?`断面 ${shp.at+1} / ${rows.length}`:n>1?`${SHP_KIND[k]} ${n}`:SHP_KIND[k],head=`<div class="ds-head"><p class="ds-name"><b>${esc(T(name))}</b><small>${esc(T(C.partLabel(p)))}${p.tw!=null&&st.mirror?' · '+esc(T('左右で一対')):''}</small></p>${sec?'':flag('sym','対称',shpSym(p),'この部品の左右を同じ形に保つ')}${flag('snap','吸い付く',shp.snap,'切りのよい値で止まる')}${sec||k==='all'?'':flag('multi','複数',shp.multi,'いくつも選ぶ')}<button type="button" class="ds-x" data-shp="out" aria-label="${esc(T('形の編集を終える'))}">${dsIcon('close')}</button></div>`;
- if(k==='all')return head+`<div class="ds-rows"><div class="ds-seg" role="group" aria-label="${esc(T('つかむ所'))}">${[['','どこでも'],['face','面'],['edge','辺'],['vert','角']].map(([v,t])=>`<button type="button" data-shp-only="${v}" aria-pressed="${(shp.only||'')===v}">${esc(T(t))}</button>`).join('')}</div><p class="ds-note">${esc(T('艦の上で、変えたい面、辺、角をタップしてください。光った所を引くと形が変わります。'))}</p></div>`;
- const tools=`<div class="ds-tools ds-t${SHP_TOOLS[k].length}">${SHP_TOOLS[k].map(([id,icon,label])=>`<button type="button" class="ds-tool${id==='del'?' ds-danger':''}" data-shp-tool="${id}"${id==='del'?'':` aria-pressed="${tool===id}"`}${n>1&&['inset','bev','cut','del'].includes(id)||id==='x'&&sec&&(shp.at===0||shp.at===rows.length-1)?' disabled':''}>${dsIcon(icon)}<span>${esc(T(label))}</span></button>`).join('')}</div>`;
- const seg=(l,on,a)=>`<div class="ds-seg" role="group">${l.map(([v,t])=>`<button type="button" data-shp-${a}="${v}" aria-pressed="${v===on}">${esc(T(t))}</button>`).join('')}</div>`,label=SHP_TOOLS[k].find(t=>t[0]===tool)?.[2]||'';
+ const name=k==='all'?'形を変える':k==='soft'?'なめらかに引く':sec?`断面 ${shp.at+1} / ${rows.length}`:n>1?`${SHP_KIND[k]} ${n}`:SHP_KIND[k],head=`<div class="ds-head"><p class="ds-name"><b>${esc(T(name))}</b><small>${esc(T(C.partLabel(p)))}${p.tw!=null&&st.mirror?' · '+esc(T('左右で一対')):''}</small></p>${sec?'':flag('sym','対称',shpSym(p),'この部品の左右を同じ形に保つ')}${flag('snap','吸い付く',shp.snap,'切りのよい値で止まる')}${sec||k==='all'||k==='soft'?'':flag('multi','複数',shp.multi,'いくつも選ぶ')}<button type="button" class="ds-x" data-shp="out" aria-label="${esc(T('形の編集を終える'))}">${dsIcon('close')}</button></div>`;
+ if(k==='soft')return head+`<div class="ds-rows"><label class="ds-line ds-wide"><span>${esc(T('範囲'))}</span><input type="range" min="8" max="70" step="1" value="${shp.range}" data-shp-reach aria-label="${esc(T('範囲'))}"><b>${fmtM(shpRange())}</b></label><p class="ds-note">${esc(T('引きたい所に指を置いて引くと、まわりの面も一緒になめらかに動きます。'))}</p></div>`;
+ if(k==='all')return head+`<div class="ds-rows"><div class="ds-seg"><button type="button" data-shp="round" aria-pressed="${!!p.round}">${esc(T('丸める'))}</button><button type="button" data-shp="soft">${esc(T('なめらかに引く'))}</button></div><div class="ds-seg" role="group" aria-label="${esc(T('つかむ所'))}">${[['','どこでも'],['face','面'],['edge','辺'],['vert','角']].map(([v,t])=>`<button type="button" data-shp-only="${v}" aria-pressed="${(shp.only||'')===v}">${esc(T(t))}</button>`).join('')}</div><p class="ds-note">${esc(T('艦の上で、変えたい面、辺、角をタップしてください。光った所を引くと形が変わります。'))}</p></div>`;
+ const tools=`<div class="ds-tools ds-t${shpTools(k).length}">${shpTools(k).map(([id,icon,label])=>`<button type="button" class="ds-tool${id==='del'?' ds-danger':''}" data-shp-tool="${id}"${id==='del'?'':` aria-pressed="${id==='sharp'?shp.edges.every(e=>(p.round?.sharp||[]).some(x=>x.includes(e[0])&&x.includes(e[1]))):tool===id}"`}${n>1&&['inset','bev','cut','del'].includes(id)||id==='x'&&sec&&(shp.at===0||shp.at===rows.length-1)?' disabled':''}>${dsIcon(icon)}<span>${esc(T(label))}</span></button>`).join('')}</div>`;
+ const seg=(l,on,a)=>`<div class="ds-seg" role="group">${l.map(([v,t])=>`<button type="button" data-shp-${a}="${v}" aria-pressed="${v===on}">${esc(T(t))}</button>`).join('')}</div>`,label=shpTools(k).find(t=>t[0]===tool)?.[2]||'';
  const line=(lo,hi,v,step,unit,go)=>`<div class="ds-line${go?' ds-go':''}">${go?'':`<button type="button" class="ds-b" data-shp="less" aria-label="${esc(T(label+'を減らす'))}">−</button>`}<input type="range" min="${lo}" max="${hi}" step="${step}" value="${v}" data-shp-range aria-label="${esc(T(label))}">${go?'':`<button type="button" class="ds-b" data-shp="plus" aria-label="${esc(T(label+'を増やす'))}">＋</button>`}<label class="ds-num"><input type="number" step="any" inputmode="decimal" data-shp-num value="${dsRound(v)}" aria-label="${esc(T(label)+' '+unit)}"><i>${unit}</i></label>${go?`<button type="button" class="ds-b ds-do" data-shp="do">${esc(T('決める'))}</button>`:''}</div>`;
  if(sec){const s=SHP_SEC[tool],v=shpSecGet(),w=s.of(hp),lo=tool==='x'?(rows[shp.at-1]?.[0]??0)*w:tool==='y'?-w/2:0,hi=tool==='x'?(rows[shp.at+1]?.[0]??1)*w:tool==='y'?w/2:Math.max(w*1.2,v*1.2);return head+tools+`<div class="ds-rows">${line(+lo.toFixed(2),+hi.toFixed(2),v,'any','m')}<div class="ds-seg"><button type="button" data-shp="prev"${shp.at?'':' disabled'}>${esc(T('艦尾側へ'))}</button><button type="button" data-shp="next"${shp.at<rows.length-1?'':' disabled'}>${esc(T('艦首側へ'))}</button><button type="button" data-shp="add"${rows.length>=32?' disabled':''}>${esc(T('断面を足す'))}</button><button type="button" data-shp="drop"${shp.at&&shp.at<rows.length-1?'':' disabled'}>${esc(T('断面を消す'))}</button></div></div>`;}
  const big=Math.max(...p.s),r=big*.5;let body='';
- if(tool==='move')body=seg(DS_AXES.map((t,i)=>[i,t]),shp.axis,'axis')+line(-r,r,0,'any','m');else if(tool==='turn')body=seg(DS_TURNS,shp.turn,'turn')+line(-60,60,0,1,'°');else if(tool==='scale')body=line(10,200,100,1,'%');else if(tool==='ext')body=line(-r,r,0,'any','m');
+ if(tool==='move')body=seg(DS_AXES.map((t,i)=>[i,t]),shp.axis,'axis')+line(-r,r,0,'any','m');else if(tool==='turn')body=seg(DS_TURNS,shp.turn,'turn')+line(-60,60,0,1,'°');else if(tool==='scale')body=line(10,200,100,1,'%');else if(tool==='ext'||tool==='puff')body=line(-r,r,0,'any','m');
  else if(tool==='cut')body=line(2,98,shp.val.cut,1,'%',1);else if(tool==='inset'||tool==='bev'){const top=shpRoom();if(!(shp.val[tool]>0&&shp.val[tool]<top))shp.val[tool]=+(top*.3).toPrecision(2);body=line(0,+top.toFixed(3),shp.val[tool],'any','m',1);}
  return head+tools+`<div class="ds-rows">${body}</div>`;
 }
@@ -6654,14 +6678,15 @@ function shpRoom(){const m=shpModel();if(!m)return 1;if(shp.kind==='face'){const
 function shpPress(k){
  const p=shpPart();if(!p)return;
  if(k==='open'){dshelf.pop=null;if(shpWay(p)==='sec')shpSecSet(shp.id===p.id&&shp.at?shp.at:Math.floor(shpRows().length/2));else shpSet('all');xfReset();}
- else if(k==='out'){if(['all','sec'].includes(shp.kind))shpClear();else shpSet('all');}
+ else if(k==='out'){if(['all','sec'].includes(shp.kind)&&!shp.multi)shpClear();else shpSet('all');}
  else if(k==='sym'){shp.sym=!shpSym(p);}else if(k==='snap')shp.snap=!shp.snap;else if(k==='multi')shp.multi=!shp.multi;
  else if(k==='prev')shpSecSet(shp.at-1);else if(k==='next')shpSecSet(shp.at+1);else if(k==='add')shpSecAdd();else if(k==='drop')shpSecDrop();
+ else if(k==='round'){shpCommit('round',1);}else if(k==='soft'){shpSet('soft');}
  else if(k==='do')shpCommit(shpTool(),shp.val[shpTool()]/shpUnit());
  else if(k==='less'||k==='plus'){const s=k==='less'?-1:1,t=shpTool();if(shp.kind==='sec'){shpSecPut(shpSecGet()+s*dsStep());renderPanel();}else shpCommit(t,t==='scale'?s>0?1.05:1/1.05:s*(t==='turn'?5:dsStep()));}
  shelfSync();requestDraw();
 }
-function shpUse(tool){if(!SHP_TOOLS[shp.kind]?.some(t=>t[0]===tool))return;if(tool==='del'){shpCommit('del',0);shelfSync();return;}shp.tool[shp.kind]=tool;shelfSync();requestDraw();}
+function shpUse(tool){if(!shpTools()?.some(t=>t[0]===tool))return;if(tool==='del'||tool==='sharp'){shpCommit(tool,0);shelfSync();return;}shp.tool[shp.kind]=tool;shelfSync();requestDraw();}
 // A slider shows the shape as it goes, like a finger; a number is made at once. Frame, bevel and cut are shown as lines first and made by 「決める」.
 function shpInput(t,done){
  const v=Number(t.value),tool=shpTool();if(t.value===''||!Number.isFinite(v)||!shpOn())return;if(shp.kind==='sec'){if(done){if(dragSnap)endDrag();else shpSecPut(v);renderPanel();}else shpSecPut(v,true);}
@@ -6679,16 +6704,17 @@ function shpDraw(){
   const R=shpRings(p),g=R[shp.at],tool=shp.tool.sec;R.forEach((r,i)=>{if(i!==shp.at)h+=`<path class="wire" d="${path(r.l.map(S),true)}"/>`;});h+=`<path class="on" d="${path(g.l.map(S),true)}"/>`;for(const q of [g.side,g.port,g.top]){const s=S(q);if(s)h+=`<circle class="dot on" cx="${s[0]}" cy="${s[1]}" r="8"/>`;}
   const s=SHP_SEC[tool],d=[0,0,0];d[s.axis]=1;const end=shp.at===0||shp.at===R.length-1;if(!(tool==='x'&&end))arrows.n={at:tool==='w'?g.side:tool==='h'?g.top:g.mid,d:shpTurnOut3(p,d),sec:tool};if(shp.drag?.v!=null)bubble=[tool==='w'?g.side:g.top,fmtM(shpSecGet())];
  }else{
-  const g=shp.drag,m=g?.now||shpModel(p);if(!m){hide();return;}const W=m.V.map(q=>shpWorld(m,q)),sight=shpSight(),P=W.map(S),front=m.f.map((t,i)=>shpFaces(shpTurnOut(p,m.N[i]),W[t[0]],sight)),base=shp.kind==='all';
-  if(m.E.length<=1500){let a='',b='';for(const e of m.E){if(!P[e.a]||!P[e.b])continue;if(e.f.some(i=>front[i]))a+=path([P[e.a],P[e.b]]);else if(m.E.length<200)b+=path([P[e.a],P[e.b]]);}h+=`<path class="wire back" d="${b}"/><path class="wire" d="${a}"/>`;}
+  const g=shp.drag,m=g?.now||shpModel(p),around=t=>m.S?t.flatMap((a,i)=>{const b=t[(i+1)%t.length],l=shpLine(m,{a,b});return (a<b?l:l.slice().reverse()).slice(0,-1).map(q=>S(shpWorld(m,q)));}):t.map(j=>P[j]);if(!m){hide();return;}const W=m.V.map(q=>shpWorld(m,q)),sight=shpSight(),P=W.map(S),front=m.f.map((t,i)=>shpFaces(shpTurnOut(p,m.N[i]),W[t[0]],sight)),base=shp.kind==='all'||shp.kind==='soft';
+  if(m.E.length<=1500){let a='',b='';for(const e of m.E){if(!P[e.a]||!P[e.b])continue;if(e.f.some(i=>front[i]))a+=path(m.S?shpLine(m,e).map(q=>S(shpWorld(m,q))):[P[e.a],P[e.b]]);else if(m.E.length<200)b+=path([P[e.a],P[e.b]]);}h+=`<path class="wire back" d="${b}"/><path class="wire" d="${a}"/>`;}
   const sel=g?.r?g.r.sel:null,kind=sel?sel[0]:shp.kind,faces=sel?kind==='face'?sel[1]:[]:shp.faces,edges=sel?kind==='edge'?sel[1]:[]:shp.edges||[],ids=kind==='vert'?sel?sel[1]:shp.ids:[],bad=shp.err?' bad':'';
-  for(const i of faces)if(m.f[i])h+=`<path class="on face${bad}${front[i]?'':' far'}" d="${path(m.f[i].map(j=>P[j]),true)}"/>`;for(const [a,b] of edges)h+=`<path class="on edge${bad}" d="${path([P[a],P[b]])}"/>`;for(const i of ids)if(P[i])h+=`<circle class="dot on${bad}" cx="${P[i][0]}" cy="${P[i][1]}" r="8"/>`;
+  for(const i of faces)if(m.f[i])h+=`<path class="on face${bad}${front[i]?'':' far'}" d="${path(around(m.f[i]),true)}"/>`;for(const [a,b] of edges)h+=`<path class="on edge${bad}" d="${path(shpLine(m,{a,b}).map(q=>S(shpWorld(m,q))))}"/>`;for(const i of ids)if(P[i])h+=`<circle class="dot on${bad}" cx="${P[i][0]}" cy="${P[i][1]}" r="8"/>`;
   if(base&&m.V.length<=160||shp.only==='vert'&&base)for(const e of new Set(m.E.filter(e=>e.f.some(i=>front[i])).flatMap(e=>[e.a,e.b])))if(P[e])h+=`<circle class="dot" cx="${P[e][0]}" cy="${P[e][1]}" r="3.6"/>`;
   const tool=shpTool(),pts=kind==='face'?faces.flatMap(i=>m.f[i]||[]):kind==='edge'?edges.flat():ids;
-  if(!base&&pts.length){const at=shpMid([...new Set(pts)].map(i=>W[i]));if(tool==='ext')arrows.n={at,d:kind==='face'?shpTurnOut(p,faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])):[0,1,0]};if(tool==='move'&&(!g||g.range||!g.arrow&&g.pickAxis!==false||g.v==null))for(const [i,s] of DS_ARROWS){const d=[0,0,0];d[i]=s;arrows[`${i}:${s}`]={at,d};}else if(tool==='move'&&g)for(const s of [1,-1]){const d=[0,0,0];d[shp.axis]=s;arrows[`${shp.axis}:${s}`]={at,d};}
-   if(!g&&tool in shp.val){const v=shp.val[tool]/shpUnit(),key=[p.id,tool,v,shp.ids.join(),shpSym(p)].join('|');if(shp.ghost?.key!==key||shp.ghost.src!==m){const r=v>0?shpMake(tool,v,m,true):{};shp.ghost={key,src:m,r:r.q?shpRead(r.q):null,sel:r.sel,error:r.error||''};}const G=shp.ghost;if(G.r){let a='';const old=m.V.length;for(const e of G.r.E)if((e.a>=old||e.b>=old||tool==='bev')&&G.sel&&(G.sel[0]!=='edge'||e.a>=old&&e.b>=old)){const A=S(shpWorld(m,G.r.V[e.a])),B=S(shpWorld(m,G.r.V[e.b]));if(tool==='bev'){const F=G.r.f[G.sel[1][0]];if(!F||!F.includes(e.a)||!F.includes(e.b))continue;}if(A&&B)a+=path([A,B]);}h+=`<path class="ghost" d="${a}"/>`;}else if(G.error)bubble=[at,T(G.error)];}
-   if(g&&g.v!=null)bubble=[at,shp.err?T('ここまで'):tool==='scale'||tool==='cut'?Math.round(g.v*100)+'%':tool==='turn'?`${g.v}°`:(g.v>0&&['ext','move'].includes(tool)?'+':'')+fmtM(g.v)];}
+  if(!base&&pts.length){const at=shpMid([...new Set(pts)].map(i=>W[i]));if(tool==='ext'||tool==='puff')arrows.n={at,d:kind==='face'?shpTurnOut(p,faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])):[0,1,0]};if(tool==='move'&&(!g||g.range||!g.arrow&&g.pickAxis!==false||g.v==null))for(const [i,s] of DS_ARROWS){const d=[0,0,0];d[i]=s;arrows[`${i}:${s}`]={at,d};}else if(tool==='move'&&g)for(const s of [1,-1]){const d=[0,0,0];d[shp.axis]=s;arrows[`${shp.axis}:${s}`]={at,d};}
+   if(!g&&tool in shp.val){const v=shp.val[tool]/shpUnit(),key=[p.id,tool,v,shp.ids.join(),shpSym(p)].join('|');if(shp.ghost?.key!==key||shp.ghost.src!==m){const r=v>0?shpMake(tool,v,m,true):{};shp.ghost={key,src:m,r:r.q?shpRead(r.q):null,sel:r.sel,error:r.error||''};}const G=shp.ghost;if(G.r){let a='';const old=m.V.length;for(const e of G.r.E)if((e.a>=old||e.b>=old||tool==='bev')&&G.sel&&(G.sel[0]!=='edge'||e.a>=old&&e.b>=old)){const A=S(shpWorld(m,G.r.V[e.a])),B=S(shpWorld(m,G.r.V[e.b]));if(tool==='bev'){const F=G.r.f[G.sel[1][0]];if(!F||!F.includes(e.a)||!F.includes(e.b))continue;}if(A&&B)a+=path(G.r.S?shpLine(G.r,e).map(q=>S(shpWorld(m,q))):[A,B]);}h+=`<path class="ghost" d="${a}"/>`;}else if(G.error)bubble=[at,T(G.error)];}
+   if(g&&g.v!=null)bubble=[at,shp.err?T('ここまで'):tool==='scale'||tool==='cut'?Math.round(g.v*100)+'%':tool==='turn'?`${g.v}°`:(g.v>0&&['ext','puff','move'].includes(tool)?'+':'')+fmtM(g.v)];}
  }
+ if(shp.kind==='soft'){const at=g?.spot||(shp.mouse&&!live.pointerActive?null:null);if(at){const n=at.n,u=C.norm(C.cross(n,Math.abs(n[1])<.9?[0,1,0]:[1,0,0])),w=C.cross(n,u),R=shpRange(),c=C.add(at.at,C.mul(n,g.good||0)),ring=r=>Array.from({length:40},(_,i)=>{const a=i/20*Math.PI;return S(shpWorld(g.m,C.add(at.at,C.add(C.mul(u,Math.cos(a)*r),C.mul(w,Math.sin(a)*r)))));});h+=`<path class="ghost" d="${path(ring(R),true)}"/>`;const q=S(shpWorld(g.m,c));if(q)h+=`<circle class="dot on" cx="${q[0]}" cy="${q[1]}" r="8"/>`;if(g.v!=null)bubble=[shpWorld(g.m,c),(g.v>0?'+':'')+fmtM(g.v)];}}
  lay.innerHTML=h;for(const k of SHP_ARROWS){const e=box.querySelector(`[data-shp-arrow="${k}"]`),a=arrows[k],o=a&&S(a.at);if(!o){e.style.display='none';continue;}const w=shpAlong(a.at,a.d),raw=view.project(C.add(a.at,C.mul(a.d,view.cam.r*.05))),l=Math.hypot(raw[0]-vp.left-o[0],raw[1]-vp.top-o[1])*dsPerPx();if(k!=='n'&&l<view.cam.r*.05*.2){e.style.display='none';continue;}e.style.display='';e.setAttribute('transform',`translate(${o[0].toFixed(1)} ${o[1].toFixed(1)}) rotate(${(Math.atan2(w.u[1],w.u[0])*180/Math.PI).toFixed(1)})`);e._sec=a.sec||null;}
  const b=$('#shpSay'),at=bubble&&S(bubble[0]);if(at){b.hidden=false;b.textContent=bubble[1];b.classList.toggle('bad',!!shp.err||!!shp.ghost?.error&&!shp.drag);b.style.left=C.clamp(at[0]+46,50,vp.width-60)+'px';b.style.top=C.clamp(at[1]-34,24,vp.height-24)+'px';}else b.hidden=true;
 }
@@ -6720,7 +6746,7 @@ function bindShape(){
  vp.insertAdjacentHTML('beforeend',`<svg class="ds-gizmo shp-lay" id="shpLay" hidden aria-hidden="true"><g data-shp-lines></g>${SHP_ARROWS.map(k=>`<g data-shp-arrow="${k}" class="${cls(k)}"><path d="M${k==='n'?'10':'20'} 0H62"/><path class="tip" d="M60 -10L82 0L60 10z"/><circle cx="66" cy="0" r="24"/></g>`).join('')}</svg><output class="shp-say" id="shpSay" hidden></output>`);
  const g=$('#shpLay');g.addEventListener('pointerdown',shpArrowDown);g.addEventListener('pointermove',shpArrowMove);g.addEventListener('pointerup',e=>shpArrowEnd(e,false));g.addEventListener('pointercancel',e=>shpArrowEnd(e,true));
  const body=$('#dsBody');body.addEventListener('click',e=>{const b=e.target.closest('[data-shp],[data-shp-tool],[data-shp-axis],[data-shp-turn],[data-shp-only]');if(!b||b.disabled)return;const d=b.dataset,held=document.activeElement===b,at=[...b.attributes].find(a=>a.name.startsWith('data-shp'));if(d.shp)shpPress(d.shp);else if(d.shpTool)shpUse(d.shpTool);else{if(d.shpAxis!=null)shp.axis=+d.shpAxis;else if(d.shpTurn!=null)shp.turn=+d.shpTurn;else shp.only=d.shpOnly||null;shelfSync();requestDraw();}if(held&&!b.isConnected)$(`#dsBody [${at.name}="${at.value}"]`)?.focus({preventScroll:true});});
- body.addEventListener('input',e=>{if(e.target.matches('[data-shp-range]')){shp.slide=true;shpInput(e.target,false);}else if(e.target.matches('[data-shp-num]')&&shpTool()in shp.val)shpInput(e.target,false);});
+ body.addEventListener('input',e=>{if(e.target.matches('[data-shp-reach]')){shp.range=+e.target.value;const b=e.target.parentElement.querySelector('b');if(b)b.textContent=fmtM(shpRange());requestDraw();}else if(e.target.matches('[data-shp-range]')){shp.slide=true;shpInput(e.target,false);}else if(e.target.matches('[data-shp-num]')&&shpTool()in shp.val)shpInput(e.target,false);});
  body.addEventListener('change',e=>{const t=e.target;if(!t.matches('[data-shp-range],[data-shp-num]'))return;shp.slide=false;shpInput(t,true);t.blur?.();shelfSync();});
  for(const k of ['pointerup','pointercancel','touchend','touchcancel'])window.addEventListener(k,()=>{if(shp.slide)setTimeout(()=>{if(!shp.slide)return;shp.slide=false;if(shp.drag?.range)shpDragEnd(false);else if(shp.kind==='sec'&&dragSnap){endDrag();renderPanel();}shelfSync();},60);},true);/* a slider let go without a change event */
 }
@@ -15540,7 +15566,7 @@ function veCommit(o,moves,label){
   let r;if(same)r=C.meshMoveVertices(p,ids,d,{mirror:st.ve.mirror});else{let cur=p;r={mesh:p.mesh};for(const i of ids){r=C.meshSetVertex({...cur,mesh:r.mesh},i,moves.get(i),{mirror:st.ve.mirror,planar:false});if(r.error)break;}}
   if(r.error){sndUI('ui_error');toast(esc(r.error));return false;}
   const center=p.c.slice(),peers=veSymmetryPeers(p);
-  const ok=mutate(label||'頂点を移動',()=>{const q=ship.parts.find(x=>x.id===p.id);q.mesh=r.mesh;C.refitStructMesh(q);for(const peer of peers){const t=ship.parts.find(x=>x.id===peer.id);if(t)veFollow(q,t,peer,center);}},'parts');
+  const ok=mutate(label||'頂点を移動',()=>{const q=ship.parts.find(x=>x.id===p.id);q.mesh=r.mesh;delete q.round;C.refitStructMesh(q);for(const peer of peers){const t=ship.parts.find(x=>x.id===peer.id);if(t)veFollow(q,t,peer,center);}},'parts');
   return ok!==false;
  }
  const local=o.local.map((l,i)=>moves.has(i)?moves.get(i):l);
@@ -15566,7 +15592,7 @@ function veSymmetryPeers(src){
 function veFollow(src,twin,peer,center){
  if(twin.form!=='mesh')return;let m=src.mesh;if(peer.z)m=C.mirrorStructMesh(m);if(peer.y)m=C.mirrorStructMesh(m);
  const reflect=p=>{let q=p;if(peer.y)q=C.vmirrorPoint(ship,q);if(peer.z)q=C.mirrorP(q);return q;};
- twin.mesh=m;twin.s=src.s.slice();twin.c=C.add(reflect(src.c),C.sub(peer.c,reflect(center)));
+ twin.mesh=m;if(src.round){let r=src.round;if(peer.z)r=C.mirrorRound(r);if(peer.y)r=C.mirrorRound(r);twin.round=r===src.round?structuredClone(r):r;}else delete twin.round;twin.s=src.s.slice();twin.c=C.add(reflect(src.c),C.sub(peer.c,reflect(center)));
 }
 function veUndoLocal(){if(st.ve.target?.kind!=='cutter'||!st.ve.hist.length)return false;Object.assign(st.solidCutter,JSON.parse(st.ve.hist.pop()));updateCutterDraft(true);return true;}
 function veBoundaryEdge(f,a,b){return f.some((v,i)=>v===a&&f[(i+1)%f.length]===b||v===b&&f[(i+1)%f.length]===a);}
@@ -15624,7 +15650,7 @@ function veChangeEdge(o,sel,remove=false){
  if(o.kind!=='struct'||sel.length!==2)return false;const action=remove?C.meshRemoveEdge:C.meshAddEdge;if(!action)return false;const pairs=[sel.slice()],verts=o.p.mesh.v;
  if(st.ve.mirror){const mirror=i=>verts.findIndex(v=>Math.abs(v[0]-verts[i][0])<1e-7&&Math.abs(v[1]-verts[i][1])<1e-7&&Math.abs(v[2]+verts[i][2])<1e-7),pair=sel.map(mirror);if(pair.every(i=>i>=0)&&pair.slice().sort((a,b)=>a-b).join(',')!==sel.slice().sort((a,b)=>a-b).join(',')){const source=o.faces.findIndex(f=>sel.every(i=>f.includes(i))),target=o.faces.findIndex(f=>pair.every(i=>f.includes(i)));if(remove?o.faces.some(f=>veBoundaryEdge(f,...pair)):target>=0&&target!==source)pairs.push(pair);}}
  let mesh=o.p.mesh;for(const[a,b]of pairs){const result=action(mesh,a,b);if(result.error){sndUI('ui_error');toast(esc(result.error));return false;}mesh=result.mesh;}
- const center=o.p.c.slice(),peers=veSymmetryPeers(o.p);return mutate(remove?'辺を削除して面を結合':'辺を追加して面を分割',()=>{const q=ship.parts.find(p=>p.id===o.p.id);q.mesh=mesh;for(const peer of peers){const twin=ship.parts.find(p=>p.id===peer.id);if(twin)veFollow(q,twin,peer,center);}},'parts')!==false;
+ const center=o.p.c.slice(),peers=veSymmetryPeers(o.p);return mutate(remove?'辺を削除して面を結合':'辺を追加して面を分割',()=>{const q=ship.parts.find(p=>p.id===o.p.id);q.mesh=mesh;delete q.round;for(const peer of peers){const twin=ship.parts.find(p=>p.id===peer.id);if(twin)veFollow(q,twin,peer,center);}},'parts')!==false;
 }
 function veButton(a){
  const o=veObject();if(!o)return;const sel=st.ve.sel.filter(i=>i<o.local.length);
@@ -15640,15 +15666,15 @@ function veButton(a){
    // User report 2026-11-14: the two ends of a diagonal drawn across a face are not an edge yet (the line is the
    // face's own division). The diagonal is first added as an edge, then the vertex goes on its middle.
    if(!o.faces.some(f=>veBoundaryEdge(f,x,y))){if(!o.faces.some(f=>f.includes(x)&&f.includes(y))){toast('辺でつながった2頂点、または同じ面の2頂点を選んでください');return;}const r=C.meshAddEdge(base,x,y);if(r.error){sndUI('ui_error');toast(esc(r.error));return;}base=r.mesh;}
-   const m=C.meshSplitEdge(base,x,y);mutate('辺に頂点を追加',()=>{ship.parts.find(q=>q.id===o.p.id).mesh=m;},'parts');st.ve.sel=[m.v.length-1];}
+   const m=C.meshSplitEdge(base,x,y);mutate('辺に頂点を追加',()=>{{const q=ship.parts.find(q=>q.id===o.p.id);q.mesh=m;delete q.round;}},'parts');st.ve.sel=[m.v.length-1];}
   else{const [x,y]=sel,mid=o.local[x].map((v,k)=>(v+o.local[y][k])/2),local=o.local.concat([mid]);const r=C.solidCutFromLocal(o.q,local);if(r.error){toast(esc(r.error));return;}st.ve.hist.push(JSON.stringify(o.q));Object.assign(st.solidCutter,r.cut);st.ve.sel=[local.length-1];updateCutterDraft(false);}
  }
  else if(a==='drop'&&sel.length===1){
-  if(o.kind==='struct'){const r=C.meshCollapseVertex(o.p.mesh,sel[0]);if(r.error){toast(esc(r.error));return;}mutate('頂点を削除',()=>{const q=ship.parts.find(x=>x.id===o.p.id);q.mesh=r.mesh;C.refitStructMesh(q);},'parts');}
+  if(o.kind==='struct'){const r=C.meshCollapseVertex(o.p.mesh,sel[0]);if(r.error){toast(esc(r.error));return;}mutate('頂点を削除',()=>{const q=ship.parts.find(x=>x.id===o.p.id);q.mesh=r.mesh;delete q.round;C.refitStructMesh(q);},'parts');}
   else{const local=o.local.filter((_,i)=>i!==sel[0]);const r=C.solidCutFromLocal(o.q,local);if(r.error){toast(esc(r.error));return;}st.ve.hist.push(JSON.stringify(o.q));Object.assign(st.solidCutter,r.cut);updateCutterDraft(false);}
   st.ve.sel=[];
  }
- else if(a==='extrude'&&sel.length>=3&&o.kind==='struct'){const fi=veSelectedFace(o,sel);if(fi<0){toast('1つの面の頂点をすべて選んでください');return;}const r=C.meshExtrudeFace(o.p,fi,+st.ve.face||0);if(r.error){toast(esc(r.error));return;}mutate('面を押し出す',()=>{const q=ship.parts.find(x=>x.id===o.p.id);q.mesh=r.mesh;C.refitStructMesh(q);},'parts');st.ve.sel=[];}
+ else if(a==='extrude'&&sel.length>=3&&o.kind==='struct'){const fi=veSelectedFace(o,sel);if(fi<0){toast('1つの面の頂点をすべて選んでください');return;}const r=C.meshExtrudeFace(o.p,fi,+st.ve.face||0);if(r.error){toast(esc(r.error));return;}mutate('面を押し出す',()=>{const q=ship.parts.find(x=>x.id===o.p.id);q.mesh=r.mesh;delete q.round;C.refitStructMesh(q);},'parts');st.ve.sel=[];}
  renderPanel();refreshVertexOverlay();
 }
 function bindVertexEdit(){
