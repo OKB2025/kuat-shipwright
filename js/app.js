@@ -2151,6 +2151,7 @@ function uploadStored() {
 function applyGeometry(msg, guard) {
   const source=ship,entries=Object.entries(msg.geos||{}).filter(([,g])=>g),clock=()=>typeof performance!=='undefined'?performance.now():Date.now();
   const large=entries.length>8||entries.reduce((n,[,g])=>n+(g.pos?.byteLength||0)+(g.idx?.byteLength||0),0)>2e6;
+  const sameMesh=(a,b)=>a===b||!!a&&!!b&&Object.keys(b).every(q=>a[q]===b[q])&&Object.keys(a).length===Object.keys(b).length;/* its arrays are the ones that were sent before (YardWire) */
   let index=0,settled=false;if(large)eng.uploading=(eng.uploading||0)+1;
   const settle=ok=>{if(!settled){settled=true;if(large)eng.uploading=Math.max(0,(eng.uploading||0)-1);engineStatus();}return ok;};
   const valid=()=>ship===source&&(msg.gen==null||msg.gen===eng.gen)&&(!guard||guard());
@@ -2168,7 +2169,7 @@ function applyGeometry(msg, guard) {
   const upload=()=>{
     if(!valid())return settle(false);
     const began=clock();
-    do{const[k,g]=entries[index++]||[];if(g){meshStore.geos[k]=g;if(view&&!(view.meshes?.[k]?.count&&view.meshes[k]._from===g)/* 2026-12-28 the same mesh as is on the screen */){if(k==='decals')view.setDecalImages?.(ship?.decalImages);view.upload(k,g);if(view.meshes?.[k])view.meshes[k]._from=g;}}}while(index<entries.length&&(!large||clock()-began<6));
+    do{const[k,g]=entries[index++]||[];if(g){meshStore.geos[k]=g;if(view&&!(view.meshes?.[k]?.count&&sameMesh(view.meshes[k]._from,g))/* 2026-12-28 the same mesh as is on the screen */){if(k==='decals')view.setDecalImages?.(ship?.decalImages);view.upload(k,g);if(view.meshes?.[k])view.meshes[k]._from=g;}}}while(index<entries.length&&(!large||clock()-began<6));
     if(index<entries.length)return new Promise(resolve=>setTimeout(()=>resolve(upload()),0));
     return finish();
   };
@@ -2280,7 +2281,7 @@ function retainGeometry(msg) {
   for (const key of ['glow', 'grid', 'ranges', 'fitRanges', 'districts', 'bounds', 'dims']) if (msg[key] !== undefined) pending[key] = msg[key];
 }
 function onEngineGeometry(msg) {
-  eng.waiting=false;noteBytes(msg);
+  eng.waiting=false;if(msg.$bytes!==undefined)noteBytes(msg);
   if(msg.gen<eng.gen||dragSnap)retainGeometry(msg);
   else if(msg.gen===eng.gen&&meshStore.pendingGeometry){const pending=meshStore.pendingGeometry;meshStore.pendingGeometry=null;msg={...pending,...msg,geos:{...pending.geos,...msg.geos}};}
   const ready=applied=>{
@@ -2328,9 +2329,9 @@ function onEngineStructureGeometry(msg) {
   const applied=applyGeometry({gen:msg.gen,geos:msg.geos,ranges},()=>current()&&!dragSnap);
   return applied&&typeof applied.then==='function'?applied.then(done):done(applied);
 }
-function noteBytes(msg){if(msg.$bytes===undefined)return;if(eng.genBytes?.gen!==msg.gen)eng.genBytes={gen:msg.gen,n:0};eng.genBytes.n+=msg.$bytes;}/* what the answers of a generation brought anew (resultsNow) */
+function noteBytes(msg){if(eng.genBytes?.gen!==msg.gen)eng.genBytes={gen:msg.gen,n:0};eng.genBytes.n+=msg.$bytes;}/* what the answers of a generation brought anew (resultsNow) */
 function onEngineSurfaceGeometry(msg) {
-  noteBytes(msg);
+  if(msg.$bytes!==undefined)noteBytes(msg);
   if(!ship||msg.gen!==eng.gen)return;
   if(dragSnap||msg.gen!==eng.geoGen){meshStore.pendingSurfaceGeometry=msg;return;}
   const completesGeometry=eng.adoptedGen<msg.gen,adopted=adoptEngineState(msg),finish=applied=>{if(!applied&&dragSnap&&msg.gen===eng.gen)meshStore.pendingSurfaceGeometry=msg;if(completesGeometry)finishEngineAdoption(msg,applied);else if(applied){if(st.plateFace)plateFaceShow(st.plateFace.id,st.plateFace.face);refreshDerivedPanel();engineStatus();}};
@@ -2350,7 +2351,7 @@ function deckHeatFollow(){
 }
 var deckHeatBase=null/* the figures before the follow-up began, so the edit's change toast compares the user's edit with its settled result */;
 function onEngineStats(msg) {
-  noteBytes(msg);
+  if(msg.$bytes!==undefined)noteBytes(msg);
   if (dragSnap || msg.gen < eng.gen) return;
   if(msg.geos&&msg.gen>=eng.geoGen){if(msg.gen>eng.geoGen)meshStore.pendingStatsGeometry=msg;else applyGeometry(msg);}
   if (msg.gen < eng.statsGen) return;
@@ -2740,7 +2741,7 @@ function setShip(s, opts) {
   if(opts?.newDesign||st.tab==='hull')selectInitialHull();
   eng.profile = null; eng.profileGen = -1;
   // Loading another design remains undoable. The engine starts from scratch.
-  keptResults.clear();/* 2026-12-28 */
+  if (typeof keptResults !== 'undefined') keptResults.clear();/* 2026-12-28 */
   eng.designGen = eng.gen + 1; eng.reset = true; eng.fitOnGeometry = true; eng.keepCam = !!(opts && opts.keepCam);
   meshStore.geos = {}; meshStore.ranges = null; meshStore.bounds = null; meshStore.dims = null; meshStore.districts = null; view?.dropDistricts?.(view); meshStore.pendingGeometry = null; meshStore.pendingSurfaceGeometry = null; meshStore.plates = null; if (view) { if (view.lines?.armorPlates) view.lines.armorPlates.count = 0; for (const k of Object.keys(view.meshes || {})) if (view.meshes[k]) view.meshes[k].count = 0; }
   if(!s._deferredPreparation){showBusyOverlay(opts?.busyText,true);touch('all');if(view)previewDraft();}
@@ -2765,7 +2766,7 @@ function newSaveId() {
 }
 function restore(json) {
   // Undo keeps the editor's objects (and their caches) and patches the design.
-  const before = view && !keptResults.has(json) ? JSON.parse(JSON.stringify(ship,(key,value)=>key.startsWith('_')?undefined:value)) : null;
+  const kept = typeof keptResults !== 'undefined' ? keptResults.get(json) : null, before = view && !kept ? JSON.parse(JSON.stringify(ship,(key,value)=>key.startsWith('_')?undefined:value)) : null;
   const state = JSON.parse(json), s = C.deserialize(state,{deferPlacementGeometry:true,history:true}), src = JSON.parse(JSON.stringify(s,(key,value)=>key.startsWith('_')?undefined:value));
   delete src.deckMigration; /* 2026-12-17 #135 regression review round 6: the load's notice record is setShip's, not the edited design's */
   delete src.consolidatedParts; /* 2026-12-05 save-format review: the load's conversion record is for setShip's notice, not a field of the edited design */
@@ -2774,7 +2775,7 @@ function restore(json) {
   const nameChanged = ship.name !== src.name;
   C.patchShip(ship, src); ship._client = true; reconcileSolidCutter();
   const sel = st.sel; st.sel = sel && findSel(sel) ? sel : null; st.hatchA = null;
-  touch('all'); scheduleStats(60); if (!showKept(keptResults.get(json)) && before) previewHistory(before); hideInspect(); if (nameChanged) updateName(); renderPanel(); updateUndo(); autosave();
+  touch('all'); scheduleStats(60); if (!(kept && showKept(kept)) && before) previewHistory(before); hideInspect(); if (nameChanged) updateName(); renderPanel(); updateUndo(); autosave();
 }
 // 2026-12-04 Parts that belong to another part (the ISD-72x dome's local field generator) are brought in line with their owner after every edit:
 // mutate, the end of a drag, and each step of a live edit (regression review: drags and sliders do not pass through mutate). Returns whether anything changed.
@@ -2786,13 +2787,13 @@ function syncOwnedParts(){
 }
 function mutate(label, fn, what, opts) {
   if(typeof shpSettle==='function')shpSettle();
-  const before = snap(), had = resultsNow();
+  const before = snap(), had = typeof resultsNow === 'function' ? resultsNow() : null;
   let res;
   try { res = fn();if(typeof applyPlacementRepeat==='function')applyPlacementRepeat(before);if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit()&&what&&what!=='all')what='all'/* regression review 2026-12-16: a box the snap moved needs the whole preview redrawn */;if(typeof syncOwnedParts==='function'&&syncOwnedParts()&&snap()===before&&res==null)res='局点シールド発生器は ISD-72x に付いています。ISD-72x を動かすと一緒に動きます';/* 2026-12-04 the ISD-72x's own local field generator comes, moves and goes with its dome */ } catch (e) { if(st.repeatRollback===before){C.patchShip(ship,C.deserialize(JSON.parse(before),{deferPlacementGeometry:true}));ship._client=true;st.repeatRollback=null;st.sel=null;}console.error(e); sndUI('ui_error'); toast(esc(e.message||'操作できませんでした')); return false; }
   if (snap() === before) { if (!(opts && opts.silent)) toast(typeof res === 'string' ? res : '変化はありません'); return false; }
   sndEdit(label);
 
-  undoStack.push(before); keepResults(before, had); if (undoStack.length > 60 && (typeof designUIEditSession!=='function'||!designUIEditSession())) undoStack.shift(); redoStack.length = 0;
+  undoStack.push(before); if (had) keepResults(before, had); if (undoStack.length > 60 && (typeof designUIEditSession!=='function'||!designUIEditSession())) undoStack.shift(); redoStack.length = 0;
   lastOp = label; touch(what || 'all'); scheduleStats(opts && opts.quiet ? -1 : 60); updateUndo(); autosave();
   return res == null ? true : res;
 }
@@ -2842,20 +2843,20 @@ function showKept(kept) {
   finishEngineAdoption({gen: eng.gen}, true); requestDraw(); return true;
 }
 let dragResults = null;
-function beginDrag(label) { if (!dragSnap) { dragResults = resultsNow(); dragSnap = snap(); dragLabel = label; } }
+function beginDrag(label) { if (!dragSnap) { if (typeof resultsNow === 'function') dragResults = resultsNow(); dragSnap = snap(); dragLabel = label; } }
 function endDrag() {
   if (!dragSnap) return;
   if(typeof syncOwnedParts==='function'&&syncOwnedParts())touch('all');
   if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit())touch('all');
-  if (snap() !== dragSnap) { undoStack.push(dragSnap); keepResults(dragSnap, dragResults); if (undoStack.length > 60 && (typeof designUIEditSession!=='function'||!designUIEditSession())) undoStack.shift(); redoStack.length = 0; lastOp = dragLabel; scheduleStats(30); updateUndo(); autosave(); }
-  dragSnap = null; dragResults = null;
+  if (snap() !== dragSnap) { undoStack.push(dragSnap); if (typeof dragResults !== 'undefined' && dragResults) keepResults(dragSnap, dragResults); if (undoStack.length > 60 && (typeof designUIEditSession!=='function'||!designUIEditSession())) undoStack.shift(); redoStack.length = 0; lastOp = dragLabel; scheduleStats(30); updateUndo(); autosave(); }
+  dragSnap = null; if (typeof dragResults !== 'undefined') dragResults = null;
   const surface = meshStore.pendingSurfaceGeometry; meshStore.pendingSurfaceGeometry = null;
   if (surface) onEngineSurfaceGeometry(surface);
   const resolution=meshStore.pendingPlacementResolution;meshStore.pendingPlacementResolution=null;if(resolution)onEnginePlacementResolution(resolution);
   kickEngine();
 }
-function undo() { if(typeof shpSettle==='function')shpSettle();if(typeof designUIEditSession==='function'&&designUIEditSession()){endDrag();if(undoStack.length<=designUIEditSession().undo.length)return;} if (!undoStack.length) return; stepAside(redoStack); lastOp = '元に戻す'; restore(undoStack.pop()); }
-function redo() { if(typeof shpSettle==='function')shpSettle();if (!redoStack.length) return; stepAside(undoStack); lastOp = 'やり直し'; restore(redoStack.pop()); }
+function undo() { if(typeof shpSettle==='function')shpSettle();if(typeof designUIEditSession==='function'&&designUIEditSession()){endDrag();if(undoStack.length<=designUIEditSession().undo.length)return;} if (!undoStack.length) return; if (typeof stepAside === 'function') stepAside(redoStack); else redoStack.push(snap()); lastOp = '元に戻す'; restore(undoStack.pop()); }
+function redo() { if(typeof shpSettle==='function')shpSettle();if (!redoStack.length) return; if (typeof stepAside === 'function') stepAside(undoStack); else undoStack.push(snap()); lastOp = 'やり直し'; restore(redoStack.pop()); }
 function stepAside(stack) { const had = resultsNow(), now = snap(); stack.push(now); keepResults(now, had); }
 function updateUndo() { const session=typeof designUIEditSession==='function'?designUIEditSession():null;$('#btnUndo').disabled = !undoStack.length||!!session&&undoStack.length<=session.undo.length; $('#btnRedo').disabled = !redoStack.length; }
 function updateName() { const el = $('#shipName'); el.textContent = ship.name; el.setAttribute('aria-label', T('艦名と設計図')); }
@@ -5947,7 +5948,7 @@ function toggleDesignMetrics(){const open=!designMetricsOpen();st.metricsOpen=op
 function designUIMetrics(){
  designUIInfoPanel();
  const el=$('#designMetrics');if(!el)return;
- const stage=designUIPlacementStage();designFaultBar(stage);const pending=!eng.ready||eng.statsGen<eng.gen||stage.pending.length>0,failed=!!eng.error||stage.failed.length>0;
+ const stage=designUIPlacementStage();if(typeof designFaultBar==='function')designFaultBar(stage);const pending=!eng.ready||eng.statsGen<eng.gen||stage.pending.length>0,failed=!!eng.error||stage.failed.length>0;
  el.dataset.state=failed?'failed':pending?'pending':'current';
  const M=S?catalogStats(S):null;
  const thermal=C.heatReadoutRates?.(S?.heat),heatTitle=T('各設備の計算済み負荷条件における最大発熱の合計です。'),rejectionTitle=T('艦内の熱エネルギー変換装置や主翼の放出面など、排熱設備の定格能力の合計です。実際の排熱量は、熱の種類や輸送経路によって変わります。');
@@ -6264,7 +6265,7 @@ function bindDesignUI(){
  const viewport=$('#viewport'),dock=$('#dock');if(!viewport||!dock)return;
  viewport.insertAdjacentHTML('beforeend','<aside id="designInfoWindow" data-design-info class="design-info" hidden aria-label="部品情報"></aside><aside class="design-readouts" id="designReadouts" aria-label="艦艇の諸元と点検"><dl class="design-metrics" id="designMetrics" aria-label="艦艇の主要諸元"></dl><section id="designInspection" class="design-inspection"></section></aside><div class="design-placement-bar" id="designPlacementBar" hidden></div><div class="design-fault-bar" id="designFaultBar" hidden></div><div class="design-motion-bar" id="designMotionBar" role="group" aria-label="動きを見る" hidden></div>');
  const inspection=$('#inspBar');if(inspection)$('#designInspection').append(inspection);
- $('#designFaultBar')?.addEventListener('click',e=>{const b=e.target.closest?.('[data-design-fault]');if(b)designFaultPress(b.dataset.designFault);});
+ $('#designFaultBar')?.addEventListener?.('click',e=>{const b=e.target.closest?.('[data-design-fault]');if(b)designFaultPress(b.dataset.designFault);});
  $('#designMetrics')?.addEventListener('click',e=>{if(e.target.closest?.('[data-dmtoggle]'))toggleDesignMetrics();});
  document.querySelector('.main').insertAdjacentHTML('beforeend','<nav class="design-menu" id="designMenu" aria-label="艦艇設計"><div class="seg" role="group" aria-label="配置する空間"><button type="button" data-design-space="exterior" aria-pressed="true">外装</button><button type="button" data-design-space="interior" aria-pressed="false">内装</button></div><button type="button" class="btn" data-design-open="new">新規配置</button><button type="button" class="btn ghost" data-design-open="list">設置一覧</button><button type="button" class="btn ghost" data-design-open="zones">区画割</button><button type="button" class="btn ghost" data-design-open="decks">甲板</button><button type="button" class="btn ghost" data-design-open="planned">想定搭載</button><button type="button" class="btn ghost" data-design-open="gunsys">システム設計</button><button type="button" class="btn ghost" data-design-open="performance">性能</button></nav>');
  dock.insertAdjacentHTML('beforeend','<div class="design-edit-footer" id="designEditFooter" data-design-edit-footer hidden></div>');

@@ -2689,6 +2689,16 @@ function fillHangars(ship, size, x0f, x1f, mirror, ylimit, gen = techGenOf(ship)
 // How a part's samples lie: in the hull's material (told one by one), in the hull's material or room or a structure (inE); and how many points of its surface lie outside every body.
 function partLie(ship,pt,vs){let inH=0,inE=0;const material=new Uint8Array(vs.length);for(let i=0;i<vs.length;i++){const p=vs[i],h=inHull(ship,p);if(hullMaterialContains(ship,p,h)){inH++;material[i]=1;}if(h||inEnv(ship,p,pt))inE++;}return {inH,inE,material};}
 function pointsOutside(ship,points,pt){let out=0;for(const p of points)if(!inEnv(ship,p,pt))out++;return out;}
+// 2026-12-28: those answers are kept from one edit to the next as well. They hang on the hull with its cuts and hatches and on the structures (bodyScene, all of it written out) and on the points asked for, which
+// are compared one by one; so a gun put down leaves every room's answer standing, and a room moved asks for its own again.
+const BODY_ANSWERS=new WeakMap();
+function bodyScene(ship){return passKept(ship,'scene','',()=>turretGeometryKey(ship)+'|'+cache(ship).key+'|'+JSON.stringify([ship.hullStructureVersion??null,ship.parts.filter(isShapePart).map(p=>[p.id,engineSupportGeometryId(p._placementGeometry),placementDisconnects(p)])]));}
+function bodyAnswer(ship,kind,pt,points,fn){
+ if(!STRUCT_FREEZE?.get(PASS_KEPT)?.get(ship))return fn();const src=ship._surfaceSource||ship,scene=bodyScene(ship);let book=BODY_ANSWERS.get(src);if(!book||book.scene!==scene)BODY_ANSWERS.set(src,book={scene,rows:new Map()});
+ const key=kind+pt.id,was=book.rows.get(key);let flat=points;if(typeof points!=='string'){flat=new Float64Array(points.length*3);for(let i=0;i<points.length;i++){const q=points[i];flat[i*3]=q[0];flat[i*3+1]=q[1];flat[i*3+2]=q[2];}}
+ if(was&&was.flat.length===flat.length){let same=true;if(typeof flat==='string')same=was.flat===flat;else for(let i=0;i<flat.length&&same;i++)same=was.flat[i]===flat[i];if(same)return was.value;}
+ const value=fn();book.rows.set(key,{flat,value});return value;
+}
 function baseComputeStats(ship,options={}) {return allSteps(baseStatsWork(ship,options));}
 function* baseStatsWork(ship,options={}) {let structuralRecordOut=null;
   applyReactantSupply(ship);const zoneShares=applyZonePartShares(ship)/* 2026-12-07 #89 */;
@@ -2747,10 +2757,10 @@ function* baseStatsWork(ship,options={}) {let structuralRecordOut=null;
     yield;
     if(pt.turretRoom){info[pt.id]={inside:1,inHull:1,exposed:0,overlap:invalid.has(pt.id),turretRoom:true};continue;}
     const d = PARTS[pt.k], V = partVolume(pt), materialV=isStructuralPart(pt)?Math.max(0,(material.volumes.get(pt.id)??V)-(voidIn.get(pt.id)||0)):isAeroPart(pt)?(material.envelopeVolumes.get(pt.id)??V):V,/* 2026-11-14 user decisions: every overlap is counted once; a structure owns its overlap with a wing or panel, which counts only what it adds (all parts, with or without a placement record) */materialRatio=V>0?materialV/V:0,vs = pt.distributedWiring?[]:ZONE_PART_TAKEN.has(pt)?volSamples(pt).filter(q=>!zonePartTaken(pt,q))/* 2026-12-07 #89 (physics review): a zone part displaces hull material only where it kept its room */:volSamples(pt);
-    const lie=ZONE_PART_TAKEN.has(pt)?partLie(ship,pt,vs):passKept(ship,'partLie',pt,()=>partLie(ship,pt,vs));let inH = lie.inH, inE = lie.inE, newHull = 0;
+    const lie=ZONE_PART_TAKEN.has(pt)?partLie(ship,pt,vs):passKept(ship,'partLie',pt,()=>bodyAnswer(ship,'lie',pt,vs,()=>partLie(ship,pt,vs)));let inH = lie.inH, inE = lie.inE, newHull = 0;
     for (let i=0;i<vs.length;i++) if (lie.material[i]&&!inAccepted(vs[i]))newHull++;
     const fH = vs.length ? inH / vs.length : 0, fE = vs.length ? inE / vs.length : 0;
-    const ss = pt.distributedWiring?[]:surfSamples(pt), out = ss.length?passKept(ship,'partOut',pt,()=>pointsOutside(ship,ss,pt)):0;
+    const ss = pt.distributedWiring?[]:surfSamples(pt), out = ss.length?passKept(ship,'partOut',pt,()=>bodyAnswer(ship,'out',pt,ss,()=>pointsOutside(ship,ss,pt))):0;
     const expF=pt.distributedWiring?0:pt.surfacePatch&&!pt.surfaceUnplaced&&Number.isFinite(pt.surfaceExposure)?clamp(pt.surfaceExposure,0,1):ss.length?out/ss.length:1,A=partArea(pt);
     info[pt.id] = {inside: fE, inHull: fH, exposed: expF, overlap:invalid.has(pt.id)||detached.has(pt.id),...(detached.has(pt.id)?{detached:true}:{}),...(zoneHeld.has(pt.id)?{zoneHeld:zoneHeld.get(pt.id),...(clashed.has(pt.id)?{}:{zoneOnly:true})}:{})};/* physics review 2026-11-14: every reader of info.overlap treats a detached part as inactive; the overlap warning counts invalid only */
     exposedArea += A * expF;
@@ -2783,10 +2793,10 @@ function* baseStatsWork(ship,options={}) {let structuralRecordOut=null;
       for(let k=nb-1;k>=0&&carry>0;k--){const take=Math.min(carry,Math.max(0,hullBins[k]));hullBins[k]-=take;carry-=take;}
     }
     else for (let k = k0; k <= k1; k++) {bins[k]+=m/span;hullBins[k]-=MV*newHull/Math.max(1,vs.length)*K.hullDens/span;/* round 4 (physics review): the same MV as Vint, so mass and hp see one hull */} if(!pt.distributedWiring)accepted.push(pt); if(!pt.distributedWiring){ const pad = Math.max(ab[3] - ab[0], ab[4] - ab[1], ab[5] - ab[2]) * .05; acceptedBounds.push([ab[0] - pad, ab[1] - pad, ab[2] - pad, ab[3] + pad, ab[4] + pad, ab[5] + pad]); }
-    if (V > 0 && fE < 0.02 && expF > 0.98 && !passKept(ship,'attached',pt,()=>attachedEngine(ship,pt))) { floating++; info[pt.id].floating = true; }
+    if (V > 0 && fE < 0.02 && expF > 0.98 && !passKept(ship,'attached',pt,()=>bodyAnswer(ship,'held',pt,publicJSON(pt)+engineSupportGeometryId(pt._engineMountSupportGeometry),()=>attachedEngine(ship,pt)))) { floating++; info[pt.id].floating = true; }
     if (d.crit) {
       critN += V; critExp += V * expF;
-      const sh = surfSamples(pt, 14), deep = sh.length-(sh.length?passKept(ship,'partDeep',pt,()=>pointsOutside(ship,sh,pt)):0);
+      const sh = surfSamples(pt, 14), deep = sh.length-(sh.length?passKept(ship,'partDeep',pt,()=>bodyAnswer(ship,'deep',pt,sh,()=>pointsOutside(ship,sh,pt))):0);
       critProt += V * deep / Math.max(1,sh.length);
       if (pt.k === 'gen') genExpFrac = Math.max(genExpFrac, expF);
     }
@@ -5517,7 +5527,7 @@ const SOLID_SHAPES=new WeakMap();
 // A structure's solid without the doors of a hangar mouth in it (structTriangles carries their sheets, which move), as structuralMaterial weighs it.
 function solidMaterialTriangles(p){const T=structTriangles(p);return p._solidGeometry?.material||(p._apertures?.length?p._pierced?.material:null)||T;}
 function solidArmorShape(p,under){
- const T=solidMaterialTriangles(p);if(!under.length)return T;const key=under.map(surfaceMeshId).join();let kept=SOLID_SHAPES.get(T);if(kept?.key!==key)SOLID_SHAPES.set(T,kept={key,T:solidLeft(T,under)||under.reduce((T,U)=>interiorDifference(T,U),T)});return kept.T;
+ const T=solidMaterialTriangles(p);if(!under.length)return T;const key=under.map(surfaceMeshId).join();let kept=SOLID_SHAPES.get(T);if(!kept)SOLID_SHAPES.set(T,kept=new Map());let left=kept.get(key);if(!left){if(kept.size>3)kept.delete(kept.keys().next().value);kept.set(key,left=solidLeft(T,under)||under.reduce((T,U)=>interiorDifference(T,U),T));}return left;
 }
 // How thick such a body is behind each of its faces (told apart as in surfacePatches): {t: the way through it square to the face, m, the middle value by area; area, m²}.
 // under: the bodies that keep the room they share with it: then only the way through what it adds counts, from the places of the face that lie outside them. rows: its faces in the survey;
@@ -6073,7 +6083,7 @@ function surfaceAdapterSamples(p){const a=p._surfaceAdapter;if(a.samples)return 
 function surfaceAdapterRay(p,o,d){const a=p._surfaceAdapter;if(!a.triangles){const T=[],faces=[[0,2,3,1],[4,5,7,6],[0,1,5,4],[2,6,7,3],[0,4,6,2],[1,3,7,5]];for(const g of a.geometry){const P=[];for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1])P.push(add(g.c,add(add(mul(g.frame.fw,x*g.half[0]),mul(g.frame.up,y*g.half[1])),mul(g.frame.rt,z*g.half[2]))));for(const f of faces)for(const t of [[f[0],f[1],f[2]],[f[0],f[2],f[3]]])T.push(...P[t[0]],...P[t[1]],...P[t[2]]);}a.triangles=Float32Array.from(T);}return surfaceDepthRay(a.triangles,o,d);}
 function surfaceLedgerKey(ship){return surfaceHash((ship.surfaces?.patches||[]).map(q=>[q.id,q.aggregate]));}
 function surfaceData(ship){
- surfaceSync(ship);const key=surfaceAggregateKey(ship)+'|'+surfaceLedgerKey(ship),old=surfaceDataCache.get(ship);if(old?.key===key)return old;
+ surfaceSync(ship);const text=()=>surfaceAggregateKey(ship)+'|'+surfaceLedgerKey(ship),key=ship.surfaces?.armorOnly===1?heldText(ship,'aggregate',text)/* 2026-12-28: no devices to compile, so a pass that holds the design writes it out once and not at every question */:text(),old=surfaceDataCache.get(ship);if(old?.key===key)return old;
  // Native-only ships have no face-derived devices. The physical armor and
  // exposed-face surveys still run when the final statistics need them.
  if(!ship.surfaces?.patches?.length){const data={key,parts:[],fits:[],aliases:new Map(),roles:new Map()};surfaceDataCache.set(ship,data);return data;}
@@ -22292,6 +22302,17 @@ function layoutStats(ship,S){
 // is tested with surface samples pushed slightly outward (into whatever the
 // part rests on). Fittings follow the surface they were mounted on.
 function groundingStats(ship,S){return withPointCaches(()=>groundingStatsRaw(ship,S));}
+// 2026-12-28: which bodies touch is asked at least twice for an edit (when the places are resolved, and for the figures) and mostly of the same bodies as before it. An answer is kept for a pair as they are now: all that
+// is written of the two, their fitted shapes, and, for a room the ship's bodies cut, those too; for the hull, its cuts and hatches and the tolerance it was asked with.
+const CONTACT_BOOKS=new WeakMap();
+function contactBook(ship,tol){
+ const src=ship?._surfaceSource||ship,global=JSON.stringify([tol,ship.hull,ship.cuts,ship.subs,ship.trenches,ship.solidCuts,ship.hatches,ship.hullStructureVersion??null],(k,v)=>k.startsWith('_')?undefined:v)+cache(ship).key;
+ let book=CONTACT_BOOKS.get(src);if(!book||book.global!==global)CONTACT_BOOKS.set(src,book={global,n:0,texts:new Map(),pairs:new Map()});if(book.pairs.size>150000)book.pairs.clear();
+ const now=new Map(),shapeOf=p=>['_placementGeometry','_clip','_packing','_engineMountSupportGeometry','_envelope','_surfaceAdapter'].map(k=>k==='_envelope'?(p[k]?1:0):engineSupportGeometryId(p[k])).join();let bodies=null;
+ const name=p=>{let n=now.get(p.id);if(n!==undefined)return n;let t=publicJSON(p)+'|'+shapeOf(p);if(isShapePart(p))t+='|'+(p._apertures?JSON.stringify(p._apertures.map(m=>m.b)):'')+placementDisconnects(p);else if(isInternal(p)&&!explicitInteriorPlacement(p)){if(bodies==null){const w=JSON.stringify(ship.parts.filter(isShapePart).map(q=>[publicJSON(q),shapeOf(q)]));if(book.bodies!==w){book.bodies=w;book.bodiesN=++book.n;}bodies=book.bodiesN;}t+='|b'+bodies;}
+  const was=book.texts.get(p.id);if(was?.t===t)n=was.n;else book.texts.set(p.id,{t,n:n=++book.n});now.set(p.id,n);return n;};
+ return (a,b,ask)=>{const x=name(a),y=name(b),key=x<y?x+'_'+y:y+'_'+x;let v=book.pairs.get(key);if(v===undefined)book.pairs.set(key,v=ask());return v;};
+}
 function groundingStatsRaw(ship,S){
  // E-10 (2026-12-05): the contact tolerance scales with the parts' whole extent, not hull.L alone, which for an assembled ship is its main
  // hull (the Lucrehulk's 651 m of 3,234 m: 1.5 m where 3.2 m is due).
@@ -22321,7 +22342,7 @@ function groundingStatsRaw(ship,S){
  const FINE_STEPS=[1/4,1/16,1/64],nearFine=(p,q)=>safeIn(p,q)||FINE_STEPS.some(k=>AXES.some(u=>safeIn(p,add(q,mul(u,tol*k)))));
  const thin=b=>Math.min(b[3]-b[0],b[4]-b[1],b[5]-b[2]),size=b=>(b[3]-b[0])+(b[4]-b[1])+(b[5]-b[2]);
  const fineTouch=(a,b)=>{const A=raw.get(a.id),B=raw.get(b.id),g=tol/4;if(!A||!B||A[0]>B[3]+g||B[0]>A[3]+g||A[1]>B[4]+g||B[1]>A[4]+g||A[2]>B[5]+g||B[2]>A[5]+g)return false;const [s,o]=size(A)<=size(B)?[a,b]:[b,a],S=raw.get(s.id);return thin(S)<2*tol&&smFine(s).some(q=>nearFine(o,q));};
- const shapeTouch=(a,b)=>sm(a).some(q=>nearSolid(b,q))||sm(b).some(q=>nearSolid(a,q))||fineTouch(a,b);
+ const shapeTouch=(a,b)=>contacts(a,b,()=>sm(a).some(q=>nearSolid(b,q))||sm(b).some(q=>nearSolid(a,q))||fineTouch(a,b)),contacts=contactBook(ship,tol);
  // Stage 1 (user decision 2026-11-11): a placed structure touches every body it really touches (the
  // contact graph), not only its own parent; placed equipment still mounts on its parent.
  let graph=null;const contactGraph=()=>graph||(graph=structuralConnectivity(ship));
@@ -23238,9 +23259,9 @@ function meshLocalTris(p){
 }
 function meshStructTriangles(p){
  if(!p.mesh?.v?.length)return v3StructTriangles({...p,form:'box'});
- const key=JSON.stringify([p.c,p.s,p.surfaceNormal,p.pitch,p.roll,p.yaw]),old=MESH_TRI_CACHE.get(p.mesh);if(old?.key===key&&old.p===p)return old.T;
+ const key=JSON.stringify([p.c,p.s,p.surfaceNormal,p.pitch,p.roll,p.yaw]);let kept=MESH_TRI_CACHE.get(p.mesh);if(!kept)MESH_TRI_CACHE.set(p.mesh,kept=new WeakMap());const old=kept.get(p);if(old?.key===key)return old.T;/* 2026-12-28 by part: a copy of the part with the same mesh (a pass works on some) put the part's own triangles away, and all that is kept by them (its solid, its thickness) was worked out again at every edit */
  const L=meshLocalTris(p).T,T=new Float32Array(L.length);for(let i=0;i<L.length;i+=3)T.set(worldStruct(p,[L[i],L[i+1],L[i+2]]),i);
- MESH_TRI_CACHE.set(p.mesh,{key,p,T});return T;
+ kept.set(p,{key,T});return T;
 }
 // 2026-11-22 A coarse grid over a closed mesh: cells no triangle's box reaches are wholly inside or wholly outside, decided
 // once per connected run of such cells by a ray. A point in such a cell needs no ray of its own; only points near the

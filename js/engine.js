@@ -508,7 +508,7 @@ function finishGeometry(job, out, options) {
   const t0 = now();
   if (view.wire && !inlineHost && job.sent) out.patch = statePatch(job.sent); else out.state = C.publicJSON(ship);
   if(ship.surfaces&&!options?.deferSurfaces&&!out.patch/* the editor's code reads no surfaceReport */)out.surfaceReport=surfaceReportOut(C.surfaceReport(ship));
-  out.caches = packCaches(ship, options);
+  out.caches = C.withDesignHeld(ship, () => packCaches(ship, options));
   authoringKey = authoringGeometryKey(ship);
   out.packMs = now() - t0;
 }
