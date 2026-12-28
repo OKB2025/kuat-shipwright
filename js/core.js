@@ -29375,10 +29375,10 @@ function noteContact(w, side, g, o) {
 // fire only from 概略位置 and their accuracy grows with the stage (C.SENS.fire); missiles need 追跡.
 const SN = C.SENS;
 const sensorsOn = w => w.sensors !== false;
-function unitSens(u) { if (!u.p.sens&&!u._sens) { const s = clamp(u.info?.sensor ?? 1, .3, 3) * .8; u._sens = {nu: s, ir: s, em: s, rad: s}; }const base=u.p.sens||u._sens,k=C.fleetSystems(u).sensor??1;return {nu:base.nu*k,ir:base.ir*k,em:base.em*k,rad:base.rad*k,gw:C.gwAperture(base)*k}; }
+function unitSens(u) { if (u.eye) return u.eye;if (!u.p.sens&&!u._sens) { const s = clamp(u.info?.sensor ?? 1, .3, 3) * .8; u._sens = {nu: s, ir: s, em: s, rad: s}; }const base=u.p.sens||u._sens,k=C.fleetSystems(u).sensor??1;return {nu:base.nu*k,ir:base.ir*k,em:base.em*k,rad:base.rad*k,gw:C.gwAperture(base)*k}; }
 function unitSigma(u) { if (u.p.sigma > 0) return u.p.sigma; if (!(u._sigma > 0)) { const L = u.p.len || 100, W = u.p.width || L * .4, H = u.p.height || L * .25; u._sigma = Math.round((L * H + W * H + L * W) / 3); } return u._sigma; }
 // W of active-sensor power per unit of aperture (0 when off: low emission, out of action, in hyperspace).
-function radarPower(u) { if (u.out || u.warp || u.dead) return 0; return C.EMIT.radarW * (C.EMCON[C.emconOf(u)]?.radar ?? 1)*(C.fleetSystems(u).sensor??1); }
+function radarPower(u) { if (u.eye) return C.EMIT.radarW;if (u.out || u.warp || u.dead) return 0; return C.EMIT.radarW * (C.EMCON[C.emconOf(u)]?.radar ?? 1)*(C.fleetSystems(u).sensor??1); }
 // The signature this second, W per band: what the heat network sheds (by dissipator type), the drive's exhaust
 // glow and the active sensors' own transmissions (EM). A ship without power figures gets a size estimate.
 function unitSig(u) {
@@ -29417,12 +29417,17 @@ function wakeHeard(w, t, side, obs, gwOf) {
 }
 // A small deterministic jitter (no draw from the battle's random stream, so sensors never change the outcome of a fixed seed by themselves).
 function hashJit(id, t, k) { const s = String(id) + ':' + Math.floor(t) + ':' + k; let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h >>> 0) % 20001) / 10000 - 1; }
+// 2026-12-28 (user「連動させるのではなく実質的に同じ空間で戦わせて」; docs/one-space-2026-12-28.md) Ships, the planet and those on its ground see each other in the one space. What lies behind the planet is hidden: light, heat and radar do not go through it; neutrinos and gravity do.
+const sightBall = (w, sys) => { if (sysNoBody(w, sys)) return null;const P = sysPlanet(w, sys);return P.radius > 0 ? P : null; }, sightFree = (P, a, b) => !P || Globe.clear(P, a, b);
+// The tracking station of a planet under siege, as long as its garrison holds it: it looks for its side as a ship would that stood there. ★ Its instruments are those of an Imperial II-class; it shares what it finds, but tells no ship from another by itself (identifyCap).
+const SKY_EYE = Object.freeze({nu: 1.4, ir: 1.6, em: 1.6, rad: 1.6, gw: 0, up: 30/* m over the ground */});
+function skyEye(w, sys) { const Z = w.siege;if (!Z || Z.sys !== sys || w.result || Z.defender == null) return null;const P = sightBall(w, sys);if (!P) return null;const at = w.airBases?.find(b => b.sys === sys)?.pos || w.skyGuns?.find(g => g.sys === sys)?.pos || [P.center[0], P.center[1] + P.radius, P.center[2]], n = norm(sub(at, P.center));return {id: 'eye:' + sys, eye: SKY_EYE, side: Z.defender, sys, pos: add(at, n, SKY_EYE.up), velocity: [0, 0, 0], p: {}}; }
 function sensorTick(w, sys, us) {
  if (!sensorsOn(w)) return;
- const present = us.filter(u => alive(u)&&u.sys===sys&&!u.warp), bySide = new Map();
+ const present = us.filter(u => alive(u)&&u.sys===sys&&!u.warp), bySide = new Map(), ball = sightBall(w, sys), eye = skyEye(w, sys);
  for (const u of present) { let a = bySide.get(u.side); if (!a) bySide.set(u.side, a = []); a.push(u); }
  for (const sd of w.sides) {
-  const tc = sd.tc || (sd.tc = new Map()), obs = bySide.get(sd.id) || [];
+  const tc = sd.tc || (sd.tc = new Map()), own = bySide.get(sd.id) || [], obs = eye?.side === sd.id ? [...own, eye] : own;
   // contacts on ships no longer here
   for (const [id, c] of tc) { if (c.sys !== sys) continue; const t = w.units.get(id); if (!t || !alive(t) || t.sys !== sys || t.warp || t.side===sd.id) tc.delete(id); }
   if (!obs.length) { for (const [id, c] of tc) if (c.sys === sys) tc.delete(id); continue; }
@@ -29441,7 +29446,7 @@ function sensorTick(w, sys, us) {
    const near = [];for (const cell of cells.values()) { const dx = cell.x - t.pos[0], dz = cell.z - t.pos[2]; if (Math.hypot(dx, dz) - SN.cell * .75 > reach) continue; for (const o of cell.list) near.push([len(sub(o.pos, t.pos)), o]); }
    near.sort((a,b)=>a[0]-b[0]||(String(a[1].id)<String(b[1].id)?-1:String(a[1].id)>String(b[1].id)?1:0));
    const s = {nu: 0, ir: 0, em: 0, rad: 0, gw: 0};let dn = near.length ? near[0][0] : Infinity, errP = Infinity, errR = Infinity;
-   for (let i = 0; i < near.length && i < SN.maxObs; i++) { const [r, o] = near[i], A = sensOf.get(o.id), k = o.out ? .3 : 1, x = C.sensSNR(sig, sigma, {nu: A.nu * k, ir: A.ir * k, em: A.em * k, rad: A.rad * k, gw: A.gw * k}, r, radarPower(o) / C.EMIT.radarW); if (field) rockShade(field, o, t, x);for (const b in s) s[b] += x[b] || 0;
+   for (let i = 0; i < near.length && i < SN.maxObs; i++) { const [r, o] = near[i], A = sensOf.get(o.id), k = o.out ? .3 : 1, x = C.sensSNR(sig, sigma, {nu: A.nu * k, ir: A.ir * k, em: A.em * k, rad: A.rad * k, gw: A.gw * k}, r, radarPower(o) / C.EMIT.radarW); if (!sightFree(ball, o.pos, t.pos)) { x.ir = 0;x.em = 0;x.rad = 0; }if (field) rockShade(field, o, t, x);for (const b in s) s[b] += x[b] || 0;
     const sp = x.ir + x.em + (x.nu + (x.gw || 0)) * .25; if (sp > .5) errP = Math.min(errP, r * SN.errK / Math.sqrt(sp)); if (x.rad > 1) errR = Math.min(errR, 30 + r * .004 / Math.sqrt(x.rad)); }
    const previousAt=c.at;c.snr = s;c.at = w.time;
    // stage: one step up per update once the current one has been held long enough; down one after two weak updates
@@ -29464,7 +29469,7 @@ function sensorTick(w, sys, us) {
    if (!(c.st > 0) && !(body > .5) && !trail && !lockMarked(w, c)) { tc.delete(t.id); continue; }/* physics review 2026-12-06: a lock's mark (gunLockMark) on a ship never seen stays its GUN_LOCK.markS, where the lock showed it */
    c.next = w.time + (dn > SN.far ? SN.farDt : SN.dt) * (.9 + .2 * ((t.id.charCodeAt?.(t.id.length - 1) || 0) % 10) / 10);
   }
-  identifyCap(w, sys, tc, obs);
+  identifyCap(w, sys, tc, own);
  }
 }
 // 2026-12-06 (user「敵として識別可能なのは枠数の2倍」): a side holds at most Σ C.identifyCapacity of its ships here (twice their tracking
@@ -29544,9 +29549,10 @@ function squadSeen(w, side, s, all = w._airSeen || (w._airSeen = new Map()), rea
  if (s.side === side || !sensorsOn(w)) return 2;const K = GUESS.craft, key = side + ':' + s.id;let e = all.get(key);
  if (e && w.time < e.next && w.time >= e.at && e.sys === s.sys) return e.k;
  const sigma = craftSigma(CRAFT[s.craft] || {}) * Math.max(1, s.n);let snr = 0, near = Infinity, ship = Infinity;
- const none = {nu: 0, ir: 0, em: 0};
- for (const o of w.units.values()) { if (o.side !== side || o.sys !== s.sys || !alive(o) || o.warp) continue;const r = len(sub(o.pos, s.pos));near = Math.min(near, r);ship = Math.min(ship, r);if (r > K.far) continue;const on = radarPower(o) / C.EMIT.radarW;if (on > 0) snr += C.sensSNR(none, sigma, {rad: unitSens(o).rad}, r, on).rad; }
- for (const o of w.squads.values()) { if (o.side !== side || o.sys !== s.sys || o.state !== 'out' && o.state !== 'return' || !(o.n > 0)) continue;const r = len(sub(o.pos, s.pos));near = Math.min(near, r);if (r <= K.far) snr += C.sensSNR(none, sigma, {rad: K.rad}, r, 1).rad; }
+ const none = {nu: 0, ir: 0, em: 0}, ball = sightBall(w, s.sys);
+ for (const o of w.units.values()) { if (o.side !== side || o.sys !== s.sys || !alive(o) || o.warp || !sightFree(ball, o.pos, s.pos)) continue;const r = len(sub(o.pos, s.pos));near = Math.min(near, r);ship = Math.min(ship, r);if (r > K.far) continue;const on = radarPower(o) / C.EMIT.radarW;if (on > 0) snr += C.sensSNR(none, sigma, {rad: unitSens(o).rad}, r, on).rad; }
+ for (const o of w.squads.values()) { if (o.side !== side || o.sys !== s.sys || o.state !== 'out' && o.state !== 'return' || !(o.n > 0) || !sightFree(ball, o.pos, s.pos)) continue;const r = len(sub(o.pos, s.pos));near = Math.min(near, r);if (r <= K.far) snr += C.sensSNR(none, sigma, {rad: K.rad}, r, 1).rad; }
+ { const o = skyEye(w, s.sys);if (o?.side === side && sightFree(ball, o.pos, s.pos)) { const r = len(sub(o.pos, s.pos));near = Math.min(near, r);if (r <= K.far) snr += C.sensSNR(none, sigma, {rad: o.eye.rad}, r, 1).rad; } }
  const now = snr >= K.kind || near <= K.eyeKind ? 2 : snr >= K.seen || near <= K.eye || ship <= reach ? 1 : 0;
  if (!e || e.sys !== s.sys) e = {k: 0, last: -Infinity, sys: s.sys};
  if (now) { e.k = Math.max(now, w.time - e.last <= K.hold ? e.k : 0);e.last = w.time; } else if (!(w.time - e.last <= K.hold)) e.k = 0;
@@ -34553,7 +34559,7 @@ function campaignRecord(w) {
 
 return {CADRE_KINDS, cadreCopy, cadreSig, normalizeCadre, putShipCadre, dropShipCadre, cadreRows, cadreShips, putCadreTg, syncShipCadres, syncCadres, freeCadres, CHALLENGE_FORMAT, CHALLENGE_VERSION, CHALLENGE_MAX, challengeOf, challengeHead, challengeDesigns, challengeIn, guestGround, groundKeysNow, tracMoves, huntTarget, dutyPosts, exampleCraftKeys, setVehicleDuty, rolesOf, DUTY, setCraftDuty, shipConduct, withDoctrine, shipDuty, servesCapital, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, vehicleKeyNow, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, sceneParent, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, CAMPAIGN_STAGE_INFO, CAMPAIGN_OPENING, campaignMap, campaignNew, normalizeCampaign, campaignAdvance, campaignWorld, campaignReported, campaignStand, campaignCharge, campaignBegin, campaignRecord, CAMPAIGN_BUILD, campaignOdds, campaignAssess, campaignBreaks, CAMPAIGN_DOCK, campaignBase, campaignSupplied, campaignOrderBuild, campaignDeliver, CAMPAIGN_PATROL, campaignRoute, campaignUnknown, campaignMeet, campaignHail, campaignAnswer, campaignWatch, CAMPAIGN_REFIT, campaignShips, campaignRefitPrice, campaignSendRefit, campaignJoin, campaignYardDone, campaignYardReturn, campaignRootMark, campaignRootChange, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, STORM_REGIMENT, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
   rocksOf, rockCover, rockSystems, rockClear, rockCollide, rockSteer, craftSteer,
- stowBays, shipStow, stir, MISSION, missionGive, missionEnd, missionOn, missionState, afterStep, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, isGateStation, gateGroups, gateRole, SKY_GUN, skyGunSpec, skyGunLeft, airBaseAdd, airBaseHit, airBaseOpen, AIR_BASE, homeOf, skyGunAdd, skyGunLose, skyGunMarks, skyGunInfo, skyShieldInit, skyShieldGround, skyShieldLose, skyShieldTick, skyShieldPasses, skyShieldGate, skyShieldWall, skyShieldHold, skyShieldInfo, skyShieldY, orderGate, skyTarget, skyShoot, skyShieldStrike, SKY_FIRE, skyGasShare, orderSky, mooringFor, mooringTaken, mooringStep, mooringTick, depotStart, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
+ stowBays, shipStow, stir, MISSION, missionGive, missionEnd, missionOn, missionState, afterStep, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, isGateStation, gateGroups, gateRole, SKY_GUN, skyGunSpec, skyGunLeft, airBaseAdd, airBaseHit, airBaseOpen, AIR_BASE, homeOf, skyGunAdd, skyGunLose, skyGunMarks, skyGunInfo, skyEye, sightFree, sightBall, skyShieldInit, skyShieldGround, skyShieldLose, skyShieldTick, skyShieldPasses, skyShieldGate, skyShieldWall, skyShieldHold, skyShieldInfo, skyShieldY, orderGate, skyTarget, skyShoot, skyShieldStrike, SKY_FIRE, skyGasShare, orderSky, mooringFor, mooringTaken, mooringStep, mooringTick, depotStart, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
  DIVIDE, divideFleet, aiGuards, supplyHarass, RELIEF, reliefTick, reliefOn, orderRelief, guards, advise, takeAdvice, forceOf, runWay, withdraw, groupStores, shipSpent, gasShare, jumpShare, rearSafe, supplyFront, guardAt, detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, LANE_WAY, systemLanes, systemLane, lanePoint, lanePath, laneOff, pathEnters, wellWanted, wellAimOf, jumpOffLane, wellStation, wellCastLane, departureWell, departureWellWarning, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
  orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, registerPlannedCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
  squadFireArc,sceneOf,squadLaserEnergy,squadWeaponEnergy,strafeLand,STRAFE_LAND,strafeGasShare,runAim,craftLaserArcs,ctgFormationInfo,steer,squadPropulsion,craftPowerOf,
@@ -36986,6 +36992,8 @@ function visibility(b) {
   for (const [id, t] of sd.spot) { if (b.time - t > 6) { sd.spot.delete(id); continue; } const e = b.units.find(x => x.id === id); if (e && onField(e) && !vis.has(id)) { vis.add(id); saw(e); } }
   // 2026-12-26 The ships overhead see what is built there and does not move, and what they fire at is known to those below (user「艦砲射撃と航空機の援護で上陸を始める形に」).
   if (b.support?.side === sd.id && b.support.ships.length) for (const e of b.units) if (e.side !== sd.id && e.kind === 'fort' && onField(e)) { vis.add(e.id);saw(e); }
+  // 2026-12-28 (docs/one-space-2026-12-28.md) Its ships that stand over the field (skySight) see the works too, and vehicles that move in the open; men, and what stands still or is in a wood or a town, they do not make out from there.
+  if (b.above?.[sd.id]) for (const e of b.units) if (e.side !== sd.id && onField(e) && !vis.has(e.id) && (e.kind === 'fort' || e.kind === 'veh' && e.moving && terrainAt(b.map, e.pos[0], e.pos[1]) !== 1)) { vis.add(e.id);saw(e); }
   sd.vis = vis;
  }
 }
@@ -37449,13 +37457,16 @@ function genBattle(w, seed, ground, attacker) {
 function genTick(w) { const Z = w.siege, L = Z?.landing;if (L?.gen && !L.b.result && !genOpen(w)) finish(L.b, Z.attacker, 'opened'); }
 // The landings under way, dt seconds of the fleet battle's clock on (Infinity: that clock has stopped, and all but the live ones are fought out). A live one goes on by whole seconds; once the
 // fleet battle is over nobody calls this but the page that shows it.
+// Which side has a ship that fights high enough over the field to look down on it: [by the number of the side on the ground]. ★ from 20 degrees over the level up.
+const SKY_SIGHT = Object.freeze({up: 20 * Math.PI / 180});
+function skySight(w, L) { if (!L.place) return null;const out = [false, false];for (const u of R.systemUnits(w, L.sys)) { const k = u.side === L.side ? L.att : 1 - L.att;if (!out[k] && !u.warp && R.fighting(u) && Globe.look(L.place, MAP.W / 2, MAP.H / 2, 0, u.pos).up >= SKY_SIGHT.up) out[k] = true; }return out; }
 function landingTick(w, dt) {
  genTick(w);if (w.result && dt !== Infinity) { const on = (w.landings || []).filter(L => !L.done && !L.b.result);if (on.length) R.afterStep(w, [...new Set(on.map(L => L.sys))], dt); }
  for (const L of w.landings || []) {
   if (L.done) continue;const Z = w.siege?.landing === L ? w.siege : null;if (dt !== Infinity) skyFlight(w, L);if (Z && !L.b.result) siegeShips(w, L);
   if (dt === Infinity && Z) finish(L.b, Z.defender, 'time');/* the siege is over: whoever is still fighting down there has not taken the planet */
   else if (dt === Infinity) { if (L.live) continue; skyAlone(L.b);while (!L.b.result && L.b.time <= L.b.timeLimit + 1) step(L.b, 60); }
-  else { L.acc += dt; if (L.acc < (L.live ? 1 : 2)) continue; skyCourses(w, L); L.b.sides[L.att].shipsDown = !R.systemUnits(w, L.sys).some(u => u.side !== L.side && R.fighting(u));/* 2026-12-27 no ship goes down while an enemy could shoot at it from above */ if (L.b.support) { L.b.world = true;L.b.support = skyDuty(w, L, supportOver(w, L), L.acc); }airBaseRaids(w, L);step(L.b, L.acc);airBaseRaids(w, L, true); if (L.b.asks?.length) askTick(L.b, at => skyPlace(w, L, at), (u, at) => skyStop(w, L, u, at), w.time, L.place && ((p, way) => { const m = Globe.on(L.place, p);return {at: [m[0], m[1]], way: Globe.back(L.place, m[0], m[1], way)}; })); L.acc = 0;skyFlight(w, L);/* those that have just been sent off */ }
+  else { L.acc += dt; if (L.acc < (L.live ? 1 : 2)) continue; skyCourses(w, L); L.b.above = skySight(w, L); L.b.sides[L.att].shipsDown = !R.systemUnits(w, L.sys).some(u => u.side !== L.side && R.fighting(u));/* 2026-12-27 no ship goes down while an enemy could shoot at it from above */ if (L.b.support) { L.b.world = true;L.b.support = skyDuty(w, L, supportOver(w, L), L.acc); }airBaseRaids(w, L);step(L.b, L.acc);airBaseRaids(w, L, true); if (L.b.asks?.length) askTick(L.b, at => skyPlace(w, L, at), (u, at) => skyStop(w, L, u, at), w.time, L.place && ((p, way) => { const m = Globe.on(L.place, p);return {at: [m[0], m[1]], way: Globe.back(L.place, m[0], m[1], way)}; })); L.acc = 0;skyFlight(w, L);/* those that have just been sent off */ }
   if (w.airBases) airBaseSeat(w, L);if (w.skyGuns) skyGunSeat(w, L);if (L.b.result) landingDone(w, L);
  }
 }
