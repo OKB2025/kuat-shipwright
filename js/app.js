@@ -11182,22 +11182,25 @@ function trialMarkers(){
  const hud=$('#trialHud'),box=hud?.querySelector('.th-tmarks');if(!box||!view)return;const rect=view.canvas.getBoundingClientRect(),hr=hud.getBoundingClientRect(),eye=view.eye(),B=trial.battle,items=[],seen=new Set();
  if(trial.jump?.phase!=='tunnel'&&!trial.jump?.follow){
   for(const t of trial.targets)if(t.alive&&!t.ship)items.push({id:'d'+t.id,pos:t.pos,cls:'',t});
-  if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null&&trial.specCam!=='fleet'/* 2026-12-28 the fleet view follows nobody: every ship has its mark */)continue;if(B.rts&&!voy3DSeen(u)/* Q-4 2026-12-07: flying too, not only watching */){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
+  if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null&&trial.specCam!=='fleet'/* 2026-12-28 the fleet view follows nobody: every ship has its mark */||B.spectate&&B.rts&&(u.warp&&u.warp.t<0||!u.team&&B.arrive?.get(u.id)?.t<.9)/* not out of hyperspace yet, or still coming in (spaceDrawUnits): nothing stands at its place */)continue;if(B.rts&&!voy3DSeen(u)/* Q-4 2026-12-07: flying too, not only watching */){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
   // v22 the squadrons in the air, a chevron each: tap one to ride with it (its wing is then drawn craft by craft)
   if(B?.spectate&&!B.left&&B.cf?.sqPos)for(const [id,x] of B.cf.sqPos){const s=x.s;if(!s||s.n<=0||B.followSq===id)continue;if(tv.len(tv.sub(x.pos,trial.P))>60000)continue;items.push({id:'q'+id,pos:x.pos,cls:'sq '+(x.team?'foe':'ally'),sq:true,lab:dist=>`${x.team?'敵':'友'} ${voySqLabel(s)}${x.team?' ·':''} ${s.n}機 · ${dist} km`});}}
  if(trial.pat&&trial.jump?.phase!=='tunnel')patrolMarks(items);
  // Every bracket is drawn; the names go to the nearest and the marked ones
  // first, each on the right or else the left of its bracket, and a name that
  // would lie over another is left out (its bracket stays).
+ const eyeM=B?.spectate&&B.rts?view.matrices():null,shell=u=>{const q=eyeM&&u&&!u.team?markRing(u,eyeM,rect.width,rect.height):null;return q&&{...q,x:q.x+rect.left-hr.left,y:q.y+rect.top-hr.top};};/* 2026-12-28 a ring lay the same 36 by 24 pixels on every ship, whatever its size, its heading and the distance */
  const picked=B?.spectate&&B.rts&&typeof deckOn==='function'?new Set(deckUnits().map(u=>u.id)):null;/* 2026-12-28 */const vis=[],arrows=[],follow=B?.spectate?B.follow:null,small=rect.width<720||rect.height<480,fs=small?9.5:11,maxLab=small?8:16,tagX=picked&&deck.edge?rect.right-hr.left-deck.edge.r:0;/* the names keep clear of the numbered tags */
  for(const it of items){let el=box.querySelector(`[data-tmark="${it.id}"]`);if(!el){el=document.createElement('div');el.className='th-tmark';el.dataset.tmark=it.id;el.innerHTML='<i></i><b></b><s><em class="sh"></em></s>';box.append(el);}
-  seen.add(it.id);const rel=tv.sub(it.pos,trial.P),q=view.project(rel),on=q[2]>-1&&q[2]<1&&q[0]>rect.left&&q[0]<rect.right&&q[1]>rect.top&&q[1]<rect.bottom;el.hidden=!on;if(!on){if(it.cls==='foe'||!it.u&&it.t)arrows.push({it,q,d:tv.len(tv.sub(rel,eye))});continue;}
+  seen.add(it.id);const rel=tv.sub(it.pos,trial.P),q=view.project(rel),mid=q[2]>-1&&q[2]<1&&q[0]>rect.left&&q[0]<rect.right&&q[1]>rect.top&&q[1]<rect.bottom,ring=shell(it.u),on=mid||!!ring&&ring.x+Math.sqrt(ring.xx)>rect.left-hr.left&&ring.x-Math.sqrt(ring.xx)<rect.right-hr.left&&ring.y+Math.sqrt(ring.yy)>rect.top-hr.top&&ring.y-Math.sqrt(ring.yy)<rect.bottom-hr.top/* the ring of a ship half out of the picture stays */;el.hidden=!on;if(!on){if(it.cls==='foe'||!it.u&&it.t)arrows.push({it,q,d:tv.len(tv.sub(rel,eye))});continue;}
   const x=q[0]-hr.left,y=q[1]-hr.top,d=tv.len(tv.sub(rel,eye)),u=it.u,km=d/1000,dist=km<10?km.toFixed(1):Math.round(km)+'',lock=!!(it.t&&(trial.aim?.lock===it.t||trial.heldLock===it.t));
   const lab=it.lab?it.lab(dist):B?.spectate&&B.rts?`${u.team?'敵 ':''}${voyKnown(u)?shipTag(u.name):'未識別'}${u.out==='電源喪失'?' · 電源喪失':u.out?' · 戦闘不能':shipLossTag(u)}${u.boarding?' · 移乗戦':u.tractor?.mode==='capture'&&u.tractor.lock?' · 接舷':''}`/* 2026-12-28 commanded from above, the name alone */:trial.ground?`${it.cls==='ally'?'友 '+shipTag(u.name):'標的'} · ${trialDistText(d)}`:u?`${u.team?'敵':'友'} ${shipTag(u.name)} · ${dist} km${u.out==='電源喪失'?' · 電源喪失':u.out?' · 戦闘不能':shipLossTag(u)}${u.boarding?' · 移乗戦':u.tractor?.mode==='capture'&&u.tractor.lock?' · 接舷':''}`:`標的 ${dist} km${it.t.hits?' · '+Math.round(it.t.hits/TRIAL_GUN.hitsToKill*100)+'%':''}`;
-  vis.push({el,it,x,y,lab,lock,pri:lock||(u&&u.id===follow&&B?.followSq==null)?-1:it.sq?d*2+1:d});}
+  vis.push({el,it,x,y,lab,lock,ring,mid,pri:lock||(u&&u.id===follow&&B?.followSq==null)?-1:it.sq?d*2+1:d});}
  vis.sort((a,b)=>a.pri-b.pri);const placed=[],hit=r=>placed.some(p=>r[0]<p[2]&&r[2]>p[0]&&r[1]<p[3]&&r[3]>p[1]);let nLab=0;
- for(const v of vis){const {el,it,x,y,lab,lock}=v,u=it.u;el.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
-  let side='';if(!lock){const w=Math.max(textWidthEst(lab,fs)+4,u?(small?48:64):0),top=y-7,bot=y+(u?12:7);const R=[x+15,top,x+15+w,bot],L=[x-15-w,top,x-15,bot];if(nLab>=maxLab)side=' nl';else if(!hit(R)&&(!tagX||R[2]<tagX||x>tagX)){placed.push(R);nLab++;}else if(x-15-w>0&&!hit(L)){placed.push(L);nLab++;side=' lf';}else side=' nl';}
+ for(const v of vis){const {el,it,x,y,lab,lock,ring,mid}=v,u=it.u;el.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+  if(eyeM&&u&&!u.team){const n=v=>Math.round(v*2)/2+'px'/* a layout is asked for only when it is seen */,box=!ring||ring.a>1.5*rect.width?'display:none'/* the eye is at the ship itself */:`left:${n(ring.x-x-ring.a)};top:${n(ring.y-y-ring.b)};width:${n(2*ring.a)};height:${n(2*ring.b)};transform:rotate(${ring.turn.toFixed(2)}rad)`;if(el._ring!==box){el._ring=box;el.querySelector('i').style.cssText=box;}}else if(el._ring){el._ring='';el.querySelector('i').style.cssText='';}/* taken by the enemy: its lozenge */
+  const gap=side=>ring?Math.min(rect.width*.22,ringReach(ring,ring.x-x,ring.y-y,side,-7,12))+5:15,gR=gap(1),gL=gap(-1);if(ring){const g=`${gR.toFixed(0)}px`,l=`${gL.toFixed(0)}px`;if(el._gap!==g+l){el._gap=g+l;el.style.setProperty('--mk-r',g);el.style.setProperty('--mk-l',l);}}
+  let side='';if(!lock){const w=Math.max(textWidthEst(lab,fs)+4,u?(small?48:64):0),top=y-7,bot=y+(u?12:7);const R=[x+gR,top,x+gR+w,bot],L=[x-gL-w,top,x-gL,bot],okR=!hit(R)&&(!tagX||R[2]<tagX||x>tagX),okL=L[0]>0&&!hit(L),near=ring?vis.filter(q=>q!==v&&q.ring&&Math.hypot(q.x-x,q.y-y)<150):[],left=near.length>0&&near.every(q=>x<q.x)/* the ship farthest left has its name on the left, the others on the right */,sides=(left?[[okL,L,' lf'],[okR,R,'']]:[[okR,R,''],[okL,L,' lf']]).filter(q=>q[0]),best=nLab>=maxLab||!mid?null:sides[0];if(best){placed.push(best[1]);nLab++;side=best[2];}else side=' nl';}
   placed.push([x-13,y-13,x+13,y+13]);
   const cls='th-tmark '+it.cls+(lock?' lock':'')+(u?.out?' out':'')+side+(trial.swInArc?.has(u||it.t)?' swin':'')+(!u&&it.t?.ionT>0?' ion':'')+(u&&picked?.has(u.id)?' sel':'');if(el.className!==cls)el.className=cls;
   const lb=el.querySelector('b');if(sourceText(lb) !== String(lab))lb.textContent=lab;
@@ -13479,6 +13482,23 @@ function deathBegin(u){
 }
 // Where a unit was struck of late, on the model as built: p, the link it is on (i, -1: the body), its size e (TT) and way d. Taken from the hits the battle is about to count (B.extra), which are not changed.
 const hitMarks=new WeakMap();
+// 2026-12-28 (user「実際の位置とシールドがズレてる」) An ellipsoid (centre in the view's frame, axes R, half-axes) as the eye m (Renderer.matrices) sees it on a picture w by h: the exact ellipse of its edge, {x, y: its
+// middle, a, b: half-axes, turn: rad, xx, xy, yy: its shape} in the picture's pixels (y down). null where it is no ellipse: the eye is in it or beside it. (A line of the picture touches the edge when the
+// plane through the eye does, n·An = (n·c)²: the dual conic A − ccᵀ.)
+function ellipsoidOutline(center,R,semi,m,w,h){
+ const V=m.V,P=m.P,turn=v=>[V[0]*v[0]+V[4]*v[1]+V[8]*v[2],V[1]*v[0]+V[5]*v[1]+V[9]*v[2],V[2]*v[0]+V[6]*v[1]+V[10]*v[2]];if(!(P[11]<0))return null;/* not a perspective */
+ const c=turn(center).map((v,i)=>v+V[12+i]),ax=[0,1,2].map(i=>tv.scale(turn(trialCol(R,i)),semi[i])),D=(i,j)=>ax[0][i]*ax[0][j]+ax[1][i]*ax[1][j]+ax[2][i]*ax[2][j]-c[i]*c[j],d=D(2,2);if(!(c[2]<0&&d<0))return null;
+ const fx=P[0]*w/2,fy=P[5]*h/2,u=D(0,2)/d,v=D(1,2)/d,xx=(u*u-D(0,0)/d)*fx*fx,yy=(v*v-D(1,1)/d)*fy*fy,xy=(D(0,1)/d-u*v)*fx*fy,k=Math.hypot((xx-yy)/2,xy),mid=(xx+yy)/2;if(!(mid-k>0))return null;
+ return {x:w/2-u*fx,y:h/2+v*fy,a:Math.sqrt(mid+k),b:Math.sqrt(mid-k),turn:Math.atan2(2*xy,xx-yy)/2,xx,xy,yy};
+}
+// The ring of a ship in the watched battle: the edge of its shield's shell (spaceShellFrame: where fire bursts), no smaller than can be seen. x, y from the picture's corner.
+const MARK_RING={a:11,b:7};
+function markRing(u,m,w,h){
+ const f=spaceShellFrame(u),q=f&&ellipsoidOutline(tv.sub(f.center,trial.P),f.R,f.semi,m,w,h);if(!q)return null;if(q.a>=MARK_RING.a&&q.b>=MARK_RING.b)return q;
+ const a=Math.max(q.a,MARK_RING.a),b=Math.max(q.b,MARK_RING.b),c=Math.cos(q.turn),s=Math.sin(q.turn);return {...q,a,b,xx:a*a*c*c+b*b*s*s,yy:a*a*s*s+b*b*c*c,xy:(a*a-b*b)*c*s};
+}
+// How far to the right (side 1) or left (−1) of (0, 0) the ring reaches at the heights y0 … y1; dx, dy: its middle from there.
+function ringReach(q,dx,dy,side,y0,y1){let far=0;for(let i=0;i<=6;i++){const y=y0+(y1-y0)*i/6-dy,k=1-y*y/q.yy;if(k>=0)far=Math.max(far,side*(dx+q.xy/q.yy*y)+Math.sqrt((q.xx-q.xy*q.xy/q.yy)*k));}return far;}
 function spaceMarks(){
  const B=trial.battle;if(!B?.extra?.size)return;for(const [id,x]of B.extra){if(!x.hits?.length)continue;const u=B.b.units.find(q=>q.id===id),g=u&&!u.dead&&(u.manual?trial.asset:flightAsset(u.key))?.geometry;if(!g?.links?.length||!g.center)continue;
   const l=hitMarks.get(u)||[],T=(u.manual?trial.rig:typeof spaceMountPose==='function'?spaceMountPose(u):null)?.T,own=Gfx.bodyBox(g),off=(p,b)=>b?Math.hypot(...[0,1,2].map(j=>Math.max(b[j]-p[j],0,p[j]-b[j+3]))):Infinity;
@@ -18972,7 +18992,7 @@ async function voyEnter3D(sys, uid) {
  return voySpectate(sys, uid);
 }
 // Stops the 3D view without going back to the maps (to fly a ship, or to leave the battle).
-function voyStop3D() { if (!trial.on) return; voy.quiet = true; try { trialStop(); } finally { voy.quiet = false; } }
+function voyStop3D() { if (!trial.on) return; voy.quiet = true; try { trialStop(); } finally { voy.quiet = false; deckTalk(); } }
 // The system the 戦術図 tab opens: the one on show, the one the 3D view
 // follows, a battle of ours, or the selected task group's.
 function voyTacTarget() {
@@ -19051,12 +19071,11 @@ function voy3DOrderLayer() {
  // a selected ship's reach: its guns' and its point defence's
  if (ts.kind === 'ship') for (const u of ts.units) { ring(u.pos, C.fleetReach(u.p), 'rgba(127,211,255,.35)', [5, 5]); ring(u.pos, R.RULES.pdRange, 'rgba(160,255,160,.28)'); }
  ctx.lineWidth = 1.5;
- if (!(typeof deckOn === 'function' && deckOn())/* 2026-12-28 the ship's own mark is the ring there */) for (const u of voySelUnits(ts)) { if (!R.alive(u) || u.sys !== trial.rts.sys) continue; const a = P(u.pos), b = P(add3(u.pos, [u.p.len * .5, 0, 0])), r = C.clamp(Math.hypot(b[0] - a[0], b[1] - a[1]) || 0, 12, 60); ctx.strokeStyle = 'rgba(200,240,255,.75)'; ctx.beginPath(); ctx.arc(a[0], a[1], r + 4, 0, Math.PI * 2); ctx.stroke(); }
+ if (!(typeof deckOn === 'function' && deckOn())/* 2026-12-28 the ship's own mark is the ring there */) { const B = trial.battle, r = view.canvas.getBoundingClientRect(), m = view.matrices();/* the ship the view rides with has no mark of its own: the edge of its shield (markRing), as the others' marks have it */ for (const u of voySelUnits(ts)) { if (!R.alive(u) || u.sys !== trial.rts.sys || u.id !== B.follow || B.followSq != null || trial.specCam === 'fleet') continue; const q = markRing(u, m, r.width, r.height); if (!q || q.a > 1.5 * r.width) continue; ctx.strokeStyle = 'rgba(200,240,255,.75)'; ctx.beginPath(); ctx.ellipse(r.left - hr.left + q.x, r.top - hr.top + q.y, q.a, q.b, q.turn, 0, Math.PI * 2); ctx.stroke(); } }
  if (ts.kind === 'ship') for (const u of ts.units) voyOrderLine(ctx, P, u.pos, R.effectiveOrder(u, w), byId, u.order.type !== 'attack' && u.order.type !== 'move');
  else if (ts.kind) for (const g of ts.kind === 'tg' ? [ts.g] : voyCtgGroups(ts.c)) { const guide = byId.get(g.flag) || g.units.map(id => byId.get(id)).find(Boolean); if (guide) voyOrderLine(ctx, P, guide.pos, R.groupOrder(w, g), byId, g.order.type === 'auto'); }
  if (typeof deckOn === 'function' && deckOn()) deckLines(ctx, P);
 }
-const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 // The map window: choosing one of the player's task groups moves the 3D view to it (its flagship, wherever it is: in a system or under way).
 function voyOpsWinLook(gid) { const w = voy.w, g = w?.groups.get(gid);if (!g || g.side !== 0 || !voy3D() || voy.loading) return;const u = [w.units.get(g.flag), ...g.units.map(id => w.units.get(id))].find(x => x && R.alive(x));if (!u || u.id === trial.battle?.follow) return;voySpectateSwitch(u);voySpectateHudUpdate(true); }
 // 2026-12-03 The 2D tactical map is the reserve (user 2026-12-03「非常用として残す」: where the 3D view runs, the ways into the 2D tactical map go away; it opens
@@ -19272,12 +19291,23 @@ function deckLayout(hud) {
  const q = c.getBoundingClientRect(), a = t.getBoundingClientRect(), b = m.getBoundingClientRect(), d = k.getBoundingClientRect();deck.edge = {l: 10, r: Math.max(0, q.right - a.left), t: Math.max(0, d.bottom - q.top), b: Math.max(0, q.bottom - b.top)};
  const g = $('#vtut');g?.classList.toggle('vt-deck', true);const on = !!g && !g.hidden && !g.classList.contains('vt-b');hud.classList.toggle('dk-g1', on && g.classList.contains('min'));hud.classList.toggle('dk-g2', on && !g.classList.contains('min'));
 }
+// 2026-12-28 The campaign's captions (#campBox) lay over the deck's line 「番号札か艦をタップして選びます」 (user's picture): folded to one line they stand above what lies under them at the lower edge; while they are open that line waits.
+function deckTalk() {
+ const box = $('#campBox'), hud = $('#trialHud');if (!box) return;const on = deckOn() && !box.hidden, min = box.classList.contains('min');hud?.classList.toggle('dk-talk', on && !min);let up = '';
+ if (on && min && hud && view?.canvas) {
+  const a = box.getBoundingClientRect(), low = view.canvas.getBoundingClientRect().bottom;let y = Infinity;
+  for (const s of ['.dk-sel', '.dk-cmd', '.dk-map']) { const e = hud.querySelector(s), r = e && !e.hidden && e.getBoundingClientRect(); if (r && r.width > 1 && r.height > 1 && r.left < a.right + 6 && r.right > a.left - 6) y = Math.min(y, r.top); }
+  const g = $('#vtut'), r = g && !g.hidden && g.classList.contains('vt-b') && g.getBoundingClientRect();if (r && r.width > 1 && r.left < a.right + 6 && r.right > a.left - 6) y = Math.min(y, r.top);/* the guide, when it stands down there */
+  if (y < Infinity) up = Math.round(low - y + 7) + 'px';
+ }
+ if (box.style.bottom !== up) box.style.bottom = up;
+}
 function deckRender() {
  const hud = $('#trialHud');if (!hud?.querySelector('[data-dk="tags"]') || !trial.battle?.spectate || !voy.w) return;deckSync();const on = deckOn();
  hud.classList.toggle('dk-win', !!voy.orders);hud.classList.toggle('dk-off', !on);
  for (const [k, sel] of [['speed', '.spec-speed'], ['cam', '.dk-cam']]) { hud.querySelector(sel)?.classList.toggle('open', deck.pop === k); hud.querySelector(`[data-deck="${k}"]`)?.setAttribute('aria-expanded', String(deck.pop === k)); }
- if (!on) return;
- deckPart(hud, 'tags', deckTagsHTML());deckPart(hud, 'sel', deckSelHTML());deckPart(hud, 'cmd', deckCmdHTML());deckPart(hud, 'pop', deckPopHTML());
+ if (!on) { deckTalk(); return; }
+ deckPart(hud, 'tags', deckTagsHTML());deckPart(hud, 'sel', deckSelHTML());deckPart(hud, 'cmd', deckCmdHTML());deckPart(hud, 'pop', deckPopHTML());deckTalk();
  const now = performance.now();if (now - deck.mapT > 240) { deck.mapT = now; deckLayout(hud); deckMapDraw(); }
 }
 // The small map: the battle's plane from above (as the tactical map has it), what the player's side knows, and the part of it in view.
@@ -21874,8 +21904,8 @@ function campSay(lines, at, skip = 'とばす') {
 }
 function campTalkShow() {
  const q = camp.talk, el = campBox();if (!q) { el.hidden = true; return; }const [who, text] = q.lines[q.i];el.hidden = false;if (q.told !== q.i) { q.told = q.i; try { q.at?.(q.i); } catch (e) { console.error(e); } }
- el.classList.toggle('min', !!q.min);if (q.min) { el.innerHTML = `<button type="button" class="tut-pill" data-camp-act="talk"><i aria-hidden="true">…</i><span>${q.i + 1}/${q.lines.length}</span><b>${esc(who)}</b></button><button type="button" class="tut-pill tut-act" data-camp-act="next">次へ</button>`; return; }
- el.innerHTML = `<p class="camp-who">${esc(who)}</p><p class="camp-line">${T(text)}</p><div class="camp-foot"><span>${q.i + 1}/${q.lines.length}</span><button type="button" class="btn sm ghost" data-camp-act="menu">メニュー</button>${q.i < q.lines.length - 1 ? `<button type="button" class="btn sm ghost" data-camp-act="skip">${q.skip}</button>` : ''}<button type="button" class="btn sm primary" data-camp-act="next">次へ</button></div>`;
+ el.classList.toggle('min', !!q.min);if (q.min) { el.innerHTML = `<button type="button" class="tut-pill" data-camp-act="talk"><i aria-hidden="true">…</i><span>${q.i + 1}/${q.lines.length}</span><b>${esc(who)}</b></button><button type="button" class="tut-pill tut-act" data-camp-act="next">次へ</button>`; deckTalk(); return; }
+ el.innerHTML = `<p class="camp-who">${esc(who)}</p><p class="camp-line">${T(text)}</p><div class="camp-foot"><span>${q.i + 1}/${q.lines.length}</span><button type="button" class="btn sm ghost" data-camp-act="menu">メニュー</button>${q.i < q.lines.length - 1 ? `<button type="button" class="btn sm ghost" data-camp-act="skip">${q.skip}</button>` : ''}<button type="button" class="btn sm primary" data-camp-act="next">次へ</button></div>`;deckTalk();
 }
 function campTalkNext(all) { const q = camp.talk;if (!q) return;if (all || q.i >= q.lines.length - 1) { campHush(); q.done(!!all); return; }q.i++;q.min = camp.folded = false;/* the next line is shown whole; folded to the last, the guide after it begins folded */campTalkShow(); }
 
@@ -22134,7 +22164,7 @@ document.addEventListener('click', e => {
  else if (a === 'again') { const {slot, st, stage} = camp; campLeave(false); campOpen(slot, st, stage); }
 });
 // After the result, over the field: the way back to it.
-function campBar() { const el = campBox();el.hidden = false;el.classList.remove('min');el.innerHTML = `<div class="camp-foot"><span>${camp.stage === 'mock' ? '演習は終わりました' : '任務は終わりました'}</span>`+'<button type="button" class="btn sm primary" data-camp-act="menu">メニュー</button></div>'; }
+function campBar() { const el = campBox();el.hidden = false;el.classList.remove('min');el.innerHTML = `<div class="camp-foot"><span>${camp.stage === 'mock' ? '演習は終わりました' : '任務は終わりました'}</span>`+'<button type="button" class="btn sm primary" data-camp-act="menu">メニュー</button></div>';deckTalk(); }
 // ---- the lines ----
 const CAMP_LINES = {
  arrive: [

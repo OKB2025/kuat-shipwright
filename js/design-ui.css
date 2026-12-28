@@ -483,7 +483,10 @@ html #trialHud.spectate .th-hitcam{left:var(--th-gl);right:auto;top:calc(var(--d
 #trialHud.spectate .th-tmark:not(.sq)::after{content:"";position:absolute;left:-23px;top:-23px;width:46px;height:46px;border-radius:50%}
 #trialHud.spectate .th-tmark.ally:not(.sq) i{left:-18px;top:-12px;width:36px;height:24px;border-width:1.5px}#trialHud.spectate .th-tmark.ally.sel:not(.sq) i{border:2.5px solid #f0a03a}#trialHud.spectate .th-tmark.ally.sel b{color:#ffcf8a}
 #trialHud.spectate .th-tmark.foe:not(.sq) i{left:-9px;top:-9px;width:18px;height:18px;clip-path:none;border-radius:2px;border-width:2px;transform:rotate(45deg)}
-#trialHud.spectate .th-tmark.ally:not(.sq):not(.lf) :is(b,s){left:22px}#trialHud.spectate .th-tmark.ally.lf:not(.sq) :is(b,s){right:22px}
+#trialHud.spectate .th-tmark.ally:not(.sq):not(.lf) :is(b,s){left:var(--mk-r,22px)}#trialHud.spectate .th-tmark.ally.lf:not(.sq) :is(b,s){right:var(--mk-l,22px)}
+/* 2026-12-28 the ring takes the edge of the ship's shield (trialMarkers sets its place, size and turn); it is not what is tapped */
+#trialHud.spectate .th-tmark.ally:not(.sq) i{pointer-events:none}
+.dk-talk .dk-sel:has(>.dk-hint:only-child){visibility:hidden}
 /* the command window takes the whole height on a phone, and its buttons a finger's width */
 @container ks (orientation:landscape) and (max-height:560px){
  .voy.over3d .voy-side{top:calc(max(8px,var(--sa-top,0px)) + 50px)!important;bottom:max(6px,var(--sa-bottom,0px) * .5)!important;max-height:none!important}
