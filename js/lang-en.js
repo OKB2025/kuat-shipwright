@@ -7129,6 +7129,8 @@ root.KS_EN={
   "大気圏上層：これ以上は降下できません": "Upper atmosphere: cannot descend further.",
   "大気": "Air",
   "巡航推力": "Cruise thrust",
+  "重さのうち、主翼の揚力が支えている割合。速さ、空気の濃さ、機体の傾き、Sフォイルの開き方で変わります。": "The share of the weight borne by the lift of the wings. It changes with the speed, the density of the air, the attitude and how far the S-foils are open.",
+  "重さのうち、リパルサーが支えている割合。主翼が揚力を得ている時と、高度を下げる時に弱まります。": "The share of the weight borne by the repulsorlift. It eases off while the wings give lift and on the way down.",
   "この推力で、ここでの最高速度の9割に届きます。それ以上の推力は、旋回や上昇で失う速さを取り戻すのに効きます。": "With this much thrust the craft reaches nine tenths of its top speed here. More thrust helps it win back the speed lost in turns and climbs.",
   "地表：これ以上は降下できません": "The ground: cannot descend further.",
   "雲の底：これ以上は降下できません": "The bottom of the clouds: cannot descend further.",
