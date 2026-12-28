@@ -13149,7 +13149,7 @@ function fireReentry(out,key,p,pos,R,depth,L,now){
 // charges — throws it apart in burning chunks; a ship lost in its fall goes on
 // falling whole, down to the ground if that is near enough (2026-12-25; it used
 // to flare and be gone). Wrecks are only seen: the battle model is done with them.
-const WRECK={life:95,chunkLife:40,seamT:24,most:130/* pieces at once; fewer when frames take longer */};/* 2026-12-25 the pieces fall under the planet's own gravity (trialWrecksStep), no longer by two figures of their own */
+const WRECK={life:95,chunkLife:40,seamT:24,plate:1.5/* ★ how much more a piece weighs all plated with the design's heavy armour */,most:130/* pieces at once; fewer when frames take longer */};/* 2026-12-25 the pieces fall under the planet's own gravity (trialWrecksStep), no longer by two figures of their own */
 // The points of a model's skin (Gfx.skinPoints) as its links stand now; only: of these links (-1: its body).
 function skinPosed(q){const g=flightAsset(q.key)?.geometry;return g?.meshes?Gfx.skinPoints(g).filter(s=>!q.only||q.only.includes(s.i)).map(s=>s.i>=0&&q.links?.[s.i]?C.Motion.at(q.links[s.i],s.p):s.p):[];}
 // A piece of a wreck: the part of the model inside lo…hi (or the links only of it), about its middle c with the half sizes e. lift: the share its repulsorlift had lost when it broke; it goes on fading (GRAVITY.liftFade). null: it has none.
@@ -13209,8 +13209,9 @@ function wreckLimb(d,q,o,list){
  return wreckPiece({key:d.key,c:m,e:[0,1,2].map(i=>Math.max(.01*d.L,(b[i+3]-b[i])/2*.92)),pos:at,vel:tv.add(d.vel,out,speed*rnd(.7,1.3)),rot:[...d.R],wv:tv.scale(rndDir(),spin*rnd(.5,1.4)),L:Math.max(...[0,1,2].map(i=>b[i+3]-b[i])),p:d.p,burns:d.burns,links:d.links,only:q.ids,foils:d.foils,turrets:q.turrets,seed:d.seed+q.ids[0]*31,boomT:rnd(1,6),...more},list);
 }
 // One piece of a broken unit leaves it: s {key,g,p,pos,R,vel,foils,turrets,seed,L}; o {from: what it is thrown away from (world), speed, spin (the lighter the piece, the more), up, lift, life, …wreckPiece's own}.
+// 2026-12-28 Heavy armour weighs on it (Gfx.wreckParts: hold, 0…1): a slab of it goes slowly and hardly turns.
 function wreckOff(s,B,i,o,list){
- const q=B.pieces[i],c=s.g.center,at=tv.add(s.pos,trialApply(s.R,tv.sub(q.mid,c))),mean=B.mean||(B.mean=B.pieces.reduce((n,x)=>n+(x?.area||0),0)/Math.max(1,B.pieces.filter(Boolean).length)),light=C.clamp(Math.cbrt(mean/Math.max(1e-9,q.area)),.55,2),
+ const q=B.pieces[i],c=s.g.center,at=tv.add(s.pos,trialApply(s.R,tv.sub(q.mid,c))),hold=s.g.wreck?.hold,heft=k=>(B.pieces[k]?.area||0)*(1+WRECK.plate*(hold?.[k]||0)),mean=B.mean||(B.mean=B.pieces.reduce((n,_,k)=>n+heft(k),0)/Math.max(1,B.pieces.filter(Boolean).length)),light=C.clamp(Math.cbrt(mean/Math.max(1e-9,heft(i))),hold?.35:.55,2),
   out=tv.norm(tv.add(tv.add(tv.sub(at,o.from||s.pos),rndDir(),s.L*.12),o.up||[0,0,0],o.up?s.L*.15:0)),{from,speed=0,spin=0,up,toss=0,...more}=o;s.on=s.on||new Map(s.turrets.map(t=>[t,wreckTurret(s.g,B,t)]));
  return wreckPiece({key:s.key,piece:{B,i},c:q.mid,e:[0,1,2].map(k=>Math.max(.01*s.L,(q.box[k+3]-q.box[k])/2*.92)),pos:at,vel:tv.add(tv.add(s.vel,out,speed*light*rnd(.7,1.3)),up||[0,0,0],toss*light*rnd(.6,1.2)),rot:[...s.R],wv:tv.scale(rndDir(),spin*light*rnd(.4,1.3)),L:q.len,p:s.p,burns:s.burns,foils:s.foils,seed:s.seed+i*17,boomT:rnd(1,6),turrets:s.turrets.filter(t=>s.on.get(t)===i),...more},list);
 }
@@ -13505,9 +13506,10 @@ function deathRoll(s,dt){
 // The light of one of the blasts on a dying hull falls on what lies near it and faces it. (2026-12-25, the user of a still: 「一瞬影が飛んでない？」: the whole hull was lifted toward white at each of them before, its shaded side too.)
 function deathLight(s,at,l){const o=tv.sub(at,s.pos),d=tv.len(o);fxLight(d>1e-6?tv.add(at,o,l*.5/d):at,s.vel,l*1.1,.05);}
 // A ship comes apart while it burns: from the middle of the scene on its tears glow, and its parts leave it one after another, those next to the wound first, each with a blast at its joint and with all that hangs on it.
+// 2026-12-28 (user「重装甲の一面はなるべくまとまってるといいかも 軽装甲のところから分裂していく」): what is thinly plated goes first, the torn cells of a thin hull too; the slabs of its heavy armour (Gfx.wreckParts: slabs, the first of the cells) stay until the last blast.
 function deathCrack(s){
  const B=wreckPlan(s.g,false,4),k=s.t/Math.max(1e-6,s.T),w=s.g.wreck;if(!B||k<.5)return;
- if(!s.gone){s.gone=new Set();s.wound=tv.add(deathPoint(s,s.lost),s.g.center);let own=B.pieces.map((q,i)=>i).filter(i=>i>=w.seeds.length&&B.pieces[i]);if(own.length<3)/* one great hull with next to nothing on it: its ends break off */own=own.concat(B.pieces.map((q,i)=>i).filter(i=>i<w.seeds.length&&B.pieces[i]).sort((a,b)=>tv.len(tv.sub(B.pieces[b].mid,s.g.center))-tv.len(tv.sub(B.pieces[a].mid,s.g.center))).slice(0,3));const far=i=>tv.len(tv.sub(w.joint[i]?.p||B.pieces[i].mid,s.wound));own.sort((a,b)=>far(a)-far(b));s.go=own.slice(0,Math.ceil(own.length*.6)).map((i,j,l)=>({i,k:.55+.4*(j+rnd(0,.7))/l.length}));}
+ if(!s.gone){s.gone=new Set();s.wound=tv.add(deathPoint(s,s.lost),s.g.center);let own=B.pieces.map((q,i)=>i).filter(i=>i>=(w.slabs||w.seeds.length)&&B.pieces[i]);if(own.length<3)/* one great hull with next to nothing on it: its ends break off */own=own.concat(B.pieces.map((q,i)=>i).filter(i=>i<w.seeds.length&&B.pieces[i]).sort((a,b)=>tv.len(tv.sub(B.pieces[b].mid,s.g.center))-tv.len(tv.sub(B.pieces[a].mid,s.g.center))).slice(0,3));const far=i=>tv.len(tv.sub(w.joint[i]?.p||B.pieces[i].mid,s.wound))/s.L+1.2*(w.hold?.[i]||0);own.sort((a,b)=>far(a)-far(b));s.go=own.slice(0,Math.ceil(own.length*(w.slabs?.85:.6))).map((i,j,l)=>({i,k:.55+.4*(j+rnd(0,.7))/l.length}));}
  s.crack=C.clamp((k-.5)/.4,0,1);
  for(const e of s.go){if(k<e.k||s.gone.has(e.i))continue;const all=[e.i];for(let n=0;n<all.length;n++)w.up.forEach((to,i)=>{if(to===all[n]&&i>=w.seeds.length&&B.pieces[i]&&!s.gone.has(i)&&!all.includes(i))all.push(i);});
   const j=tv.add(s.pos,trialApply(s.R,tv.sub(w.joint[e.i]?.p||B.pieces[e.i].mid,s.g.center))),l=C.clamp(B.pieces[e.i].len*.6,s.L*.06,s.L*.26),list=[];fxBlast(j,s.vel,l,{});trial.fx.push({pos:j,vel:s.vel,life:.25,max:.25,size:l*1.7,col:[255,240,210]});sndAt(s.L>300?'explosion_large':'explosion_small',j,{gain:.7,near:Math.max(300,s.L*1.5),far:Math.max(9e3,s.L*30)});deathLight(s,j,l);

@@ -1088,22 +1088,25 @@ vec2 shipLights(vec3 ns){
 #ifdef WRECK
 // 2026-12-25 A piece of a broken ship. The ship is parted into cells: a point belongs to the seed nearest to it once the place itself has been pushed about by noise, so that the two sides of a tear are the same line seen
 // from either piece. All in shares of the ship's half length about its middle (uCellO). uCell: 1 where the tear runs through what is drawn (0: wholly inside), how far it wanders, how far its glow reaches, the time.
-// uSeed0: this piece's own seed, w: how hot its edges are; uSeeds: the others, w: 1/(2 × the distance to ours), 0 for none. uEyeQ: the eye in the same measure, w: metres to one of it.
-uniform vec4 uCell;uniform vec4 uSeed0;uniform vec4 uSeeds[7];uniform vec4 uEyeQ;varying vec3 vQ;
+// uSeed0: this piece's own seed, w: how hot its edges are; uSeeds: first, where it has several, all of its own (w -1; 2026-12-28 a face of heavy armour is one piece whatever its shape), then the others, w: 1/(2 × the distance to ours); 0: no more. uEyeQ: the eye in the same measure, w: metres to one of it.
+uniform vec4 uCell;uniform vec4 uSeed0;uniform vec4 uSeeds[16];uniform vec4 uEyeQ;varying vec3 vQ;
 vec3 h33(vec3 p){p=fract(p*vec3(0.1031,0.1030,0.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
 vec3 wn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
  return mix(mix(mix(h33(i),h33(i+vec3(1,0,0)),f.x),mix(h33(i+vec3(0,1,0)),h33(i+vec3(1,1,0)),f.x),f.y),mix(mix(h33(i+vec3(0,0,1)),h33(i+vec3(1,0,1)),f.x),mix(h33(i+vec3(0,1,1)),h33(i+vec3(1,1,1)),f.x),f.y),f.z)-0.5;}
 // the long wander of the tear, its teeth, and the plates and frames it runs along; no longer than uCell.y in all
 vec3 torn(vec3 q){return q+uCell.y*(1.05*wn(q*6.0+31.0)+0.42*wn(q*23.0+57.0)+0.40*(h33(floor(q*vec3(38.0,60.0,38.0))+91.0)-0.5));}
 // how far inside this piece's cell a place is (the distance to the nearest plane midway to another seed)
-float cellIn(vec3 q){float e=9.0;vec3 a=q-uSeed0.xyz;float a2=dot(a,a);for(int i=0;i<7;i++){vec4 s=uSeeds[i];if(s.w>0.0){vec3 b=q-s.xyz;e=min(e,(dot(b,b)-a2)*s.w);}}return e;}
+float cellIn(vec3 q){float e=9.0;vec3 a=q-uSeed0.xyz;float a2=dot(a,a);for(int i=0;i<16;i++){vec4 s=uSeeds[i];if(s.w==0.0)break;vec3 b=q-s.xyz;float b2=dot(b,b);if(s.w<0.0)a2=min(a2,b2);else e=min(e,(b2-a2)*s.w);}return e;}
 // the colour of what glows, t: 1 white hot … 0 out
 vec3 glowing(float t){return vec3(1.6*smoothstep(0.02,0.42,t),1.15*smoothstep(0.16,0.85,t),0.9*smoothstep(0.55,1.0,t));}
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 // What stands behind a tear. The hull is a shell; its far wall, seen from inside, is painted with the decks and rooms that the cut through the cell's side lays open: the look from the eye enters the cell at E, and from
 // there runs into the room behind it, to the first deck, bulkhead or frame. m: metres a pixel. Nothing (alpha 0) when the eye is in the cell itself, looking in at a hangar.
 vec4 cutaway(vec3 q,float mpp){
- vec3 d=q-uEyeQ.xyz;float t0=0.0;for(int i=0;i<7;i++){vec4 s=uSeeds[i];if(s.w>0.0){vec3 a=uEyeQ.xyz-uSeed0.xyz,b=uEyeQ.xyz-s.xyz,a1=q-uSeed0.xyz,b1=q-s.xyz;float fe=(dot(b,b)-dot(a,a))*s.w,fq=(dot(b1,b1)-dot(a1,a1))*s.w;if(fe<0.0&&fq>fe)t0=max(t0,fe/(fe-fq));}}
+ vec3 d=q-uEyeQ.xyz,c=uSeed0.xyz;float t0=0.0,c2=dot(q-c,q-c);for(int i=0;i<16;i++){vec4 s=uSeeds[i];if(s.w>=0.0)break;vec3 b=q-s.xyz;float b2=dot(b,b);if(b2<c2){c2=b2;c=s.xyz;}}
+ // back along the look, out of the part of the cell q lies in; on through another part of the same piece (at most twice)
+ for(int k=0;k<3;k++){float to=1.0;t0=0.0;vec3 a=uEyeQ.xyz-c,a1=q-c,nx=c;for(int i=0;i<16;i++){vec4 s=uSeeds[i];if(s.w==0.0)break;vec3 b=uEyeQ.xyz-s.xyz,b1=q-s.xyz;float fe=dot(b,b)-dot(a,a),fq=dot(b1,b1)-dot(a1,a1);if(fe<0.0&&fq>fe){float t=fe/(fe-fq);if(t>t0){t0=t;to=s.w;nx=s.xyz;}}}
+  if(to>0.0)break;c=nx;}
  if(t0<=0.0||t0>=1.0)return vec4(0.0);
  vec3 E=uEyeQ.xyz+d*t0,M=E*uEyeQ.w,r=normalize(d);vec3 jog=(wn(E*23.0+57.0)+0.5*wn(E*61.0))*uCell.y*uEyeQ.w;M+=r*dot(jog,vec3(0.35));
  float H=8.0*exp2(ceil(log2(max(1.0,mpp*7.0/8.0))));vec3 S=vec3(3.0*H,H,2.0*H),g=M/S,f=fract(g),id=floor(g);/* decks 8 m apart, further where that is under seven pixels */
@@ -5287,31 +5290,31 @@ function skinPoints(geometry,most=360){
 const BREAK_SKIP=/^(tur|refTur|trialTarget|slide|refSlide|hatchRay|hatchOpen)/;
 function breakUp(...a){const it=breakSteps(...a);let r;do r=it.next();while(!r.done);return r.value;}
 // The same in steps of 4,096 triangles: the page takes them a few at a time while the ship still burns.
-function* breakSteps(geometry,{seeds,whole=[],out=[],count=0},{amp=.034,glow=.007}={}){
- const b=geometry.bounds,h=Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])/2,O=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2,1/h],K=seeds.length,S=seeds.map(s=>[0,1,2].map(i=>(s[i]-O[i])*O[3])),N=Math.max(K,count),lists={},reach=amp*1.87*.866/* the longest push of torn(): (1.05+.42+.40) × half a cube's diagonal */,near=reach+glow*3.2;
+function* breakSteps(geometry,{seeds,more=[],whole=[],out=[],count=0},{amp=.034,glow=.007}={}){
+ const b=geometry.bounds,h=Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])/2,O=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2,1/h],Q=seeds.length/* the torn pieces */,to=[...seeds.keys(),...more.map(q=>q.to)]/* the piece each seed is of */,S=[...seeds,...more.map(q=>q.p)].map(s=>[0,1,2].map(i=>(s[i]-O[i])*O[3])),K=S.length,N=Math.max(Q,count),lists={},reach=amp*1.87*.866/* the longest push of torn(): (1.05+.42+.40) × half a cube's diagonal */,near=reach+glow*3.2;
  const W=new Float64Array(K*K);for(let i=0;i<K;i++)for(let j=0;j<K;j++)if(i!==j)W[i*K+j]=1/(2*Math.max(1e-6,Math.hypot(S[i][0]-S[j][0],S[i][1]-S[j][1],S[i][2]-S[j][2])));/* (|x-sj|² - |x-si|²)·W: how far x lies on i's side of the plane midway */
  const SX=Float64Array.from(S,q=>q[0]),SY=Float64Array.from(S,q=>q[1]),SZ=Float64Array.from(S,q=>q[2]),k0=O[3],o0=O[0],o1=O[1],o2=O[2],box=new Float64Array(N*6),area=new Float64Array(N),mid=new Float64Array(N*3),pts=Array.from({length:N},()=>[]),told=new Uint32Array(N);for(let p=0;p<N;p++)for(let i=0;i<3;i++){box[p*6+i]=1e9;box[p*6+3+i]=-1e9;}
  const nearest=(x,y,z)=>{let best=0,bd=1e9;for(let i=0;i<K;i++){const dx=x-SX[i],dy=y-SY[i],dz=z-SZ[i],d=dx*dx+dy*dy+dz*dz;if(d<bd){bd=d;best=i;}}return best;};
  const grow=(p,x,y,z,w)=>{const q=p*6;if(x<box[q])box[q]=x;if(y<box[q+1])box[q+1]=y;if(z<box[q+2])box[q+2]=z;if(x>box[q+3])box[q+3]=x;if(y>box[q+4])box[q+4]=y;if(z>box[q+5])box[q+5]=z;if(told[p]++%97===0){const l=pts[p];if(l.length<24)l.push([x,y,z]);else l[(told[p]*7919>>>5)%24]=[x,y,z];}area[p]+=w;mid[p*3]+=x*w;mid[p*3+1]+=y*w;mid[p*3+2]+=z*w;};
  const DA=new Float64Array(K),DB=new Float64Array(K),DC=new Float64Array(K);
- for(const [name,mesh] of Object.entries(geometry.meshes)){const g=mesh?.geo;if(!g?.ni||BREAK_SKIP.test(name))continue;const T=g.ni/3,I=g.idx,V=g.pos,own=new Int16Array(T).fill(-1),code=new Uint8Array(T),count=new Uint32Array(N*2);// count: for each piece the triangles wholly inside, and the torn ones
+ for(const [name,mesh] of Object.entries(geometry.meshes)){const g=mesh?.geo;if(!g?.ni||BREAK_SKIP.test(name))continue;const T=g.ni/3,I=g.idx,V=g.pos,own=new Int16Array(T).fill(-1),code=new Uint16Array(T),count=new Uint32Array(N*2);// count: for each piece the triangles wholly inside, and the torn ones
   for(const q of whole)for(const [s,n]of q.spans[name]||[])own.fill(q.to,s/3,(s+n)/3);
   for(const i of out)for(const [s,n]of geometry.links[i].spans[name]||[])own.fill(-3,s/3,(s+n)/3);/* the links go as parts of their own (unit.only) */
   for(let t=0;t<T;t++){if((t&4095)===4095)yield;if(own[t]===-3)continue;const a=I[t*3]*3,e=I[t*3+1]*3,c=I[t*3+2]*3,ax=V[a],ay=V[a+1],az=V[a+2],bx=V[e],by=V[e+1],bz=V[e+2],cx=V[c],cy=V[c+1],cz=V[c+2],ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az,nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,w=Math.sqrt(nx*nx+ny*ny+nz*nz)/2;let at=own[t],inside=true;
    if(at<0){let bd=1e9;at=0;for(let i=0;i<K;i++){const sx=SX[i],sy=SY[i],sz=SZ[i];let dx=(ax-o0)*k0-sx,dy=(ay-o1)*k0-sy,dz=(az-o2)*k0-sz;const p=DA[i]=dx*dx+dy*dy+dz*dz;dx=(bx-o0)*k0-sx;dy=(by-o1)*k0-sy;dz=(bz-o2)*k0-sz;const q=DB[i]=dx*dx+dy*dy+dz*dz;dx=(cx-o0)*k0-sx;dy=(cy-o1)*k0-sy;dz=(cz-o2)*k0-sz;const r=DC[i]=dx*dx+dy*dy+dz*dz;if(p+q+r<bd){bd=p+q+r;at=i;}}
-    for(let j=0;j<K;j++){if(j===at)continue;const u=near/W[at*K+j];if(DA[j]-DA[at]<u||DB[j]-DB[at]<u||DC[j]-DC[at]<u){inside=false;break;}}}
+    for(let j=0;j<K;j++){if(to[j]===to[at])continue;const u=near/W[at*K+j];if(DA[j]-DA[at]<u||DB[j]-DB[at]<u||DC[j]-DC[at]<u){inside=false;break;}}at=to[at];}
    if(inside){own[t]=at;count[at*2]++;grow(at,ax,ay,az,w/3);grow(at,bx,by,bz,w/3);grow(at,cx,cy,cz,w/3);continue;}
    // A cell is left out only when the triangle lies wholly beyond one of its planes, by more than the tear can wander.
-   let mask=0;for(let i=0;i<K;i++){let out=false;for(let j=0;j<K;j++){if(i===j)continue;const u=-reach/W[i*K+j];if(DA[j]-DA[i]<u&&DB[j]-DB[i]<u&&DC[j]-DC[i]<u){out=true;break;}}if(!out){mask|=1<<i;count[i*2+1]++;}}
+   let mask=0;for(let i=0;i<K;i++){let out=false;for(let j=0;j<K;j++){if(i===j)continue;const u=-reach/W[i*K+j];if(DA[j]-DA[i]<u&&DB[j]-DB[i]<u&&DC[j]-DC[i]<u){out=true;break;}}if(!out&&!(mask>>to[i]&1)){mask|=1<<to[i];count[to[i]*2+1]++;}}
    code[t]=mask;const long=Math.sqrt(Math.max(ux*ux+uy*uy+uz*uz,vx*vx+vy*vy+vz*vz)),n=Math.max(1,Math.min(24,Math.ceil(long*k0/.08)));/* where the parts of a great triangle lie */
-   for(let i=0;i<n;i++)for(let j=0;j<n-i;j++){const p=(i+1/3)/n,q=(j+1/3)/n,x=ax+ux*p+vx*q,y=ay+uy*p+vy*q,z=az+uz*p+vz*q;grow(nearest((x-o0)*k0,(y-o1)*k0,(z-o2)*k0),x,y,z,w*2/(n*(n+1)));}}
+   for(let i=0;i<n;i++)for(let j=0;j<n-i;j++){const p=(i+1/3)/n,q=(j+1/3)/n,x=ax+ux*p+vx*q,y=ay+uy*p+vy*q,z=az+uz*p+vz*q;grow(to[nearest((x-o0)*k0,(y-o1)*k0,(z-o2)*k0)],x,y,z,w*2/(n*(n+1)));}}
   let total=0;const runs=[],cur=new Uint32Array(N*2);for(let p=0;p<N;p++){const r=[total,count[p*2]*3];cur[p*2]=total;total+=r[1];r.push(total,count[p*2+1]*3);cur[p*2+1]=total;total+=r[3];runs.push(r);}
   const idx=new Uint32Array(total);for(let t=0;t<T;t++){const a=I[t*3],e=I[t*3+1],c=I[t*3+2];if(own[t]>=0){const k=own[t]*2,o=cur[k];idx[o]=a;idx[o+1]=e;idx[o+2]=c;cur[k]=o+3;}else if(own[t]===-1)for(let i=0,mask=code[t];mask;i++,mask>>=1)if(mask&1){const o=cur[i*2+1];idx[o]=a;idx[o+1]=e;idx[o+2]=c;cur[i*2+1]=o+3;}}
   lists[name]={idx,runs};yield;}
- // For each piece: its own seed, and the others with 1/(2 × the distance).
- const seedsOf=Array.from({length:N},(_,i)=>{const others=new Float32Array(28);if(i<K){let k=0;for(let j=0;j<K&&k<7;j++)if(j!==i){others.set([...S[j],W[i*K+j]],4*k++);}}return {own:i<K?S[i]:[0,0,0],others};});
+ // For each piece: its first seed; where it has more, all of its own (the fourth number -1); then those of the others, with 1/(2 × the distance to its nearest). No 0 before the end: there the picture stops looking.
+ const seedsOf=Array.from({length:N},(_,i)=>{const others=new Float32Array(64);if(i<Q){const own=to.flatMap((p,j)=>p===i?[j]:[]);let k=0;if(own.length>1)for(const j of own)others.set([...S[j],-1],4*k++);for(let j=0;j<K&&k<16;j++)if(to[j]!==i)others.set([...S[j],Math.max(...own.map(o=>W[o*K+j]))],4*k++);}return {own:i<Q?S[i]:[0,0,0],others};});
  const pieces=Array.from({length:N},(_,i)=>{if(!(area[i]>0))return null;const q=Array.from(box.subarray(i*6,i*6+6));return {box:q,mid:[0,1,2].map(a=>mid[i*3+a]/area[i]),area:area[i],pts:pts[i],len:Math.max(q[3]-q[0],q[4]-q[1],q[5]-q[2])};});
- return {O,amp,glow,lists,seedsOf,pieces,seeds:S,has:(i,x,y,z)=>i>=K||nearest((x-o0)*k0,(y-o1)*k0,(z-o2)*k0)===i,cellOf:p=>{const q=[0,1,2].map(i=>(p[i]-O[i])*O[3]),i=nearest(...q);const D=S.map(s=>(q[0]-s[0])**2+(q[1]-s[1])**2+(q[2]-s[2])**2);let e=9;for(let j=0;j<K;j++)if(j!==i)e=Math.min(e,(D[j]-D[i])*W[i*K+j]);return {i,torn:e<reach*.6};}};/* cellOf: where a turret stands, and whether the tear runs under it */
+ return {O,amp,glow,lists,seedsOf,pieces,seeds:S,has:(i,x,y,z)=>i>=Q||to[nearest((x-o0)*k0,(y-o1)*k0,(z-o2)*k0)]===i,cellOf:p=>{const q=[0,1,2].map(i=>(p[i]-O[i])*O[3]),i=nearest(...q);const D=S.map(s=>(q[0]-s[0])**2+(q[1]-s[1])**2+(q[2]-s[2])**2);let e=9;for(let j=0;j<K;j++)if(to[j]!==to[i])e=Math.min(e,(D[j]-D[i])*W[i*K+j]);return {i:to[i],torn:e<reach*.6};}};/* cellOf: where a turret stands, and whether the tear runs under it */
 }
 // 2026-12-25 (user「輪切りでは無くパーツごとに分裂」) What a design comes apart into: its own parts, taken together as they lie on one another — a bridge, an engine, a wing — and what is far too big to be one part torn into cells.
 // Measured on a grid of cells of the length/96, by those its surface passes through: nested shells and hidden faces count once, and what lies against what is seen from them. Shells that lie on one another, and boxes that
@@ -5332,7 +5335,7 @@ function wreckParts(geometry,{cells=96,most=geometry.length<60?7:11,moved=2,min=
  // The cells each item passes through: points .7 cells apart, by rows along each triangle's longest edge.
  const L0=Math.max(B[3]-B[0],B[4]-B[1],B[5]-B[2]),h=L0/cells,index=new Map(),keys=[],at=[],on=[],pos=c=>{const K=keys[c];return [(Math.floor(K/N2)-3.5)*h+B[0],(Math.floor(K/N1)%N1-3.5)*h+B[1],(K%N1-3.5)*h+B[2]];};let area=0;
  const cellsOf=(spans,set)=>{let sum=0;for(const n in spans){const P=M[n].pos,I=M[n].idx,e=(p,q)=>Math.hypot(P[p]-P[q],P[p+1]-P[q+1],P[p+2]-P[q+2]);for(const [s,l]of spans[n])for(let t=s;t<s+l;t+=3){let a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3,u=e(a,b);const v=e(b,c),w=e(c,a);if(v>=u&&v>=w){const x=a;a=b;b=c;c=x;u=v;}else if(w>=u&&w>=v){const x=c;c=b;b=a;a=x;u=w;}
-   const ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2],ar=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx);if(!(ar>0))continue;sum+=ar/2;const rows=Math.min(400,Math.max(1,Math.ceil(ar/u/h/.7)));
+   const ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2],ar=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx);if(!(ar>0))continue;sum+=ar/2;const rows=Math.min(400,Math.max(1,Math.ceil(ar/u/h/.7)));if(set.face)set.face(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx,ar);
    for(let j=0;j<rows;j++){const g=(j+.5)/rows,len=u*(1-g),k=Math.min(400,Math.max(1,Math.ceil(len/h/.7)));for(let i=0;i<k;i++){const f=(i+.5)/k*(1-g);set.add(((P[a]+ux*f+vx*g-B[0])/h+4|0)*N2+((P[a+1]+uy*f+vy*g-B[1])/h+4|0)*N1+((P[a+2]+uz*f+vz*g-B[2])/h+4|0));}}}}return sum;};
  for(let i=0;i<n;i++){const own=new Set(),ar=cellsOf(list[i].spans,own),set=new Set();area+=ar;for(const K of own){let c=index.get(K);if(c===undefined){index.set(K,c=keys.length);keys.push(K);at.push([]);}set.add(c);at[c].push(i);}on.push({m:[i],cells:set,area:ar,g:list[i].g,W:new Map()});}
  const total=keys.length||1,size=i=>Math.min(on[i].cells.size/total,on[i].area/(area||1)),seen=new Int32Array(n).fill(-1);/* the smaller of both: hidden faces make an area large, sparse struts a count of cells */
@@ -5347,17 +5350,67 @@ function wreckParts(geometry,{cells=96,most=geometry.length<60?7:11,moved=2,min=
    if(to<0){let bg=Infinity;for(const j of order)if(j!==i&&on[j].g===c.g){const d=gap(boxOf(c),boxOf(on[j]));if(d<bg){bg=d;to=j;}}}if(to<0)continue;/* alone on its foil */join(i,to);done=true;break;}}
  const rows=[...alive].map(i=>on[i]).sort((a,b)=>b.cells.size-a.cells.size),tooBig=c=>{const b=boxOf(c);return Math.hypot(b[3]-b[0]+1,b[4]-b[1]+1,b[5]-b[2]+1)/cells>big&&c.cells.size>.1*total||c.cells.size>share*total;};
  const great=rows.filter(tooBig),own=rows.filter(c=>!great.includes(c)),d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;let seeds=[];
- if(great.length){const P=[...new Set(great.flatMap(c=>[...c.cells]))].map(pos),k=Math.min(P.length,Math.max(2,Math.min(8,Math.round(P.length/total/chunk)))),mean=l=>[0,1,2].map(i=>l.reduce((s,p)=>s+p[i],0)/l.length),m=mean(P),near=new Float64Array(P.length).fill(Infinity);let far=P.reduce((b,p)=>d2(p,m)>d2(b,m)?p:b,P[0]);
+ // 2026-12-28 (user「重装甲の一面はなるべくまとまってるといいかも 軽装甲のところから分裂していく」) The armour of each cell of the great ones: of the way it faces most (f, 0…5: fore, aft, top, bottom, starboard, port), t/m². None: an opening, or what has no plating.
+ const plates=new Map((geometry.parts||[]).filter(q=>q.plate).map(q=>[q.id,q.plate]));
+ const uneven=(()=>{let lo=Infinity,hi=0;for(const q of plates.values())for(const m of q.m){if(m>0&&m<lo)lo=m;if(m>hi)hi=m;}return hi>SLAB.differ*lo;})();
+ const plateCells=(great,G)=>{const no=new Map(G.map((c,i)=>[keys[c],i])),A=new Float64Array(G.length*6),W=new Float64Array(G.length*6);let w=0,a=0,f=0,q=null;
+  const set={face(x,y,z,ar){const X=q.ax,v=[0,3,6].map(k=>x*X[k]+y*X[k+1]+z*X[k+2]),u=v.map(Math.abs),k=u[0]>=u[1]&&u[0]>=u[2]?0:u[1]>=u[2]?1:2;a=q.m[k*2+(v[k]>0?0:1)];const X1=Math.abs(x),Y1=Math.abs(y),Z1=Math.abs(z);f=X1>=Y1&&X1>=Z1?x>0?0:1:Y1>=Z1?y>0?2:3:z>0?4:5;w=1;},add(K){const i=no.get(K);if(i===undefined)return;A[i*6+f]+=w;W[i*6+f]+=w*a;}};
+  for(const c of great)for(const i of c.m){q=plates.get(list[i].id);if(q)cellsOf(list[i].spans,set);}
+  const face=new Int8Array(G.length).fill(-1),mass=new Float64Array(G.length);for(let i=0;i<G.length;i++){let b=-1;for(let k=i*6;k<i*6+6;k++)if(A[k]>0&&(b<0||W[k]>W[b]||W[k]===W[b]&&A[k]>A[b]))b=k;if(b>=0){face[i]=b-i*6;mass[i]=W[b]/A[b];}}return {face,mass};};
+ let more=[],slabs=0;if(great.length){const G=[...new Set(great.flatMap(c=>[...c.cells]))],P=G.map(pos),slab=uneven?wreckSlabs(G,P,plateCells(great,G),keys,index,NEAR,total,chunk*total,geometry._tell||null):null;if(slab){seeds=slab.seeds;more=slab.more;slabs=slab.slabs;}else{const k=Math.min(P.length,Math.max(2,Math.min(8,Math.round(P.length/total/chunk)))),mean=l=>[0,1,2].map(i=>l.reduce((s,p)=>s+p[i],0)/l.length),m=mean(P),near=new Float64Array(P.length).fill(Infinity);let far=P.reduce((b,p)=>d2(p,m)>d2(b,m)?p:b,P[0]);
   while(seeds.length<k){seeds.push(far);let bd=-1;P.forEach((p,i)=>{near[i]=Math.min(near[i],d2(p,seeds[seeds.length-1]));if(near[i]>bd){bd=near[i];far=p;}});}
-  for(let it=0;it<10;it++){const sets=seeds.map(()=>[]);for(const p of P){let j=0,b=Infinity;for(let i=0;i<seeds.length;i++){const d=d2(p,seeds[i]);if(d<b){b=d;j=i;}}sets[j].push(p);}sets.forEach((l,i)=>{if(l.length)seeds[i]=mean(l);});}}
- const K=seeds.length,cellAt=p=>{let j=0,b=Infinity;for(let i=0;i<K;i++){const d=d2(p,seeds[i]);if(d<b){b=d;j=i;}}return j;},body=/^(?!tur|refTur)/,whole=[],tur={},put=(to,items)=>{const spans={};for(const q of items)for(const n in list[q].spans)if(body.test(n))(spans[n]||(spans[n]=[])).push(...list[q].spans[n]);for(const n in spans){const x=[];for(const [s,l]of spans[n].sort((a,b)=>a[0]-b[0])){const t=x[x.length-1];if(t&&t[0]+t[1]>=s)t[1]=Math.max(t[1],s+l-t[0]);else x.push([s,l]);}spans[n]=x;}if(Object.keys(spans).length)whole.push({to,spans});},fits=new Set((geometry.turrets||[]).map(t=>t.id));
+  for(let it=0;it<10;it++){const sets=seeds.map(()=>[]);for(const p of P){let j=0,b=Infinity;for(let i=0;i<seeds.length;i++){const d=d2(p,seeds[i]);if(d<b){b=d;j=i;}}sets[j].push(p);}sets.forEach((l,i)=>{if(l.length)seeds[i]=mean(l);});}}}
+ const K=seeds.length,cellAt=p=>{let j=0,b=Infinity;for(let i=0;i<K;i++){const d=d2(p,seeds[i]);if(d<b){b=d;j=i;}}for(const q of more){const d=d2(p,q.p);if(d<b){b=d;j=q.to;}}return j;},body=/^(?!tur|refTur)/,whole=[],tur={},put=(to,items)=>{const spans={};for(const q of items)for(const n in list[q].spans)if(body.test(n))(spans[n]||(spans[n]=[])).push(...list[q].spans[n]);for(const n in spans){const x=[];for(const [s,l]of spans[n].sort((a,b)=>a[0]-b[0])){const t=x[x.length-1];if(t&&t[0]+t[1]>=s)t[1]=Math.max(t[1],s+l-t[0]);else x.push([s,l]);}spans[n]=x;}if(Object.keys(spans).length)whole.push({to,spans});},fits=new Set((geometry.turrets||[]).map(t=>t.id));
  own.forEach((c,i)=>{put(K+i,c.m);for(const q of c.m)if(fits.has(list[q].id))tur[list[q].id]=K+i;});
- const mine=seeds.map(()=>[]);for(const c of great)for(const q of c.m){if(fits.has(list[q].id))tur[list[q].id]=-1;const set=new Set();cellsOf(list[q].spans,set);const n=seeds.map(()=>0);for(const k of set)n[cellAt(pos(index.get(k)))]++;const top=Math.max(...n);if(top>=.9*set.size)mine[n.indexOf(top)].push(q);}mine.forEach((l,i)=>put(i,l));
+ const mine=seeds.map(()=>[]);for(const c of great)for(const q of c.m){if(fits.has(list[q].id))tur[list[q].id]=-1;const set=new Set();cellsOf(list[q].spans,set);const n=seeds.map(()=>0);for(const k of set)n[cellAt(pos(index.get(k)))]++;const top=Math.max(...n);if(top>=(slabs?.7:.9)*set.size/* a tear along a face of armour lies flat against much of what is inside: that goes whole */)mine[n.indexOf(top)].push(q);}mine.forEach((l,i)=>put(i,l));
+ // How heavily each piece is plated, as a share of the design's heavy armour: what breaks away first, and what is thrown how far.
+ const hold=uneven?(()=>{const G=keys.map((_,i)=>i),{mass}=plateCells(rows,G),top=Array.from(mass).filter(v=>v>0).sort((a,b)=>a-b),h=top[Math.floor(top.length*.9)]||1,out=Array.from({length:K+own.length},()=>[0,0]),add=(i,c)=>{out[i][0]++;out[i][1]+=Math.min(1,mass[c]/h);};own.forEach((c,i)=>{for(const q of c.cells)add(K+i,q);});for(const c of great)for(const q of c.cells)add(cellAt(pos(q)),q);return out.map(([n,m])=>n?Math.round(m/n*100)/100:0);})():null;
  // What each part piece hangs on, from the greatest outwards by the widest joint still open: a tree.
  const pieceAt=new Map(),of=rows.map((c,i)=>great.includes(c)?-1:K+own.indexOf(c));rows.forEach((c,i)=>{for(const q of c.cells){const l=pieceAt.get(keys[q]);if(l)l.push(i);else pieceAt.set(keys[q],[i]);}});
  const near=rows.map((c,i)=>{const by=new Map();for(const q of c.cells){const met=new Set();for(const d of NEAR)for(const j of pieceAt.get(keys[q]+d)||[])if(j!==i&&!met.has(j)){met.add(j);let e=by.get(j);if(!e)by.set(j,e={n:0,s:[0,0,0],q:0});const v=pos(q);e.n++;for(let k=0;k<3;k++){e.s[k]+=v[k];e.q+=v[k]*v[k];}}}return by;}),up=Array(K+own.length).fill(-1),joint=Array(K+own.length).fill(null),done=new Set([0]);
  while(done.size<rows.length){let b=null;rows.forEach((_,i)=>{if(!done.has(i))for(const [j,e]of near[i])if(done.has(j)&&(!b||e.n>b.e.n))b={i,j,e};});if(!b){done.add(rows.findIndex((_,i)=>!done.has(i)));continue;}done.add(b.i);if(of[b.i]<0)continue;const p=b.e.s.map(v=>v/b.e.n);joint[of[b.i]]={p,r:Math.sqrt(Math.max(0,b.e.q/b.e.n-p[0]*p[0]-p[1]*p[1]-p[2]*p[2]))};up[of[b.i]]=of[b.j]<0?cellAt(p):of[b.j];}
- return {seeds,whole,out,roots,count:K+own.length,tur,up,joint};
+ return {seeds,...(more.length?{more}:{}),...(slabs?{slabs}:{}),...(hold?{hold}:{}),whole,out,roots,count:K+own.length,tur,up,joint};
+}
+// 2026-12-28 Where the heavy armour of a great hull lies, each face of it is kept in one piece, and the tears go through what is thin: the design's own thick and thin told apart by the greatest difference between the two (Otsu).
+// G: the cells, P their places, face and mass: which way each is plated and how heavily, size: the cells a torn piece has (what a great hull without such a difference is torn into: null, and wreckParts does it as before).
+// → {seeds, more:[{p,to}]}: a piece is what lies nearest to one of its seeds, the first of them in seeds.
+const SLAB={differ:1.6,least:.032,whole:3.5,pieces:10,seeds:16,miss:.3};/* ★ how much heavier the thick must be; the smallest face kept for itself, of all the cells of the model; how much larger than a torn piece the heaviest holds together (by the cube of its share of the heaviest); the most pieces and seeds; the most cells that may come out on the wrong side of a tear (else it is torn as if it had no such faces: a flat hull whose faces lie closer than the cells tell apart) */
+function wreckSlabs(G,P,{face,mass},keys,index,NEAR,total,size,tell=null){
+ const n=G.length,no=new Map(G.map((c,i)=>[c,i])),sorted=Array.from(mass).filter(v=>v>0).sort((a,b)=>a-b);if(!sorted.length)return null;const top=sorted[Math.floor(sorted.length*.9)],v=Array.from(mass,m=>Math.min(1,m/top)),bins=new Float64Array(65);for(const q of v)bins[Math.round(q*64)]++;
+ const near=G.map(c=>{const l=[];for(const d of NEAR26(NEAR)){const e=index.get(keys[c]+d);if(e!==undefined&&no.has(e))l.push(no.get(e));}return l;});
+ const parts=test=>{const id=new Int32Array(n).fill(-1),out=[];for(let i=0;i<n;i++){if(id[i]>=0||!test(i,i))continue;const l=[i];id[i]=out.length;for(let q=0;q<l.length;q++)for(const j of near[l[q]])if(id[j]<0&&test(j,l[q])){id[j]=out.length;l.push(j);}out.push(l);}return out;};
+ // Told apart at the greatest difference; where no face above it is large enough (a belt, say), at the greatest one below that.
+ let slabs=[],heavy=null,side=face,cut=65;while(!slabs.length){let all=0,sum=0,best=0,at=0;for(let i=0;i<cut;i++){all+=bins[i];sum+=bins[i]*i;}for(let i=0,w=0,s=0;i<cut-1;i++){w+=bins[i];s+=bins[i]*i;if(!w||w===all)continue;const lo=s/w,hi=(sum-s)/(all-w),b=w*(all-w)*(hi-lo)**2;if(b>best&&hi>SLAB.differ*lo){best=b;at=i+1;}}
+  if(!best)return null;cut=at;heavy=v.map(q=>Math.round(q*64)>=cut);side=Int8Array.from(face);
+  // A joint or a slot no wider than a cell does not part a face: what heavy cells lie about on most sides is taken with them.
+  const was=heavy.slice();for(let i=0;i<n;i++){if(was[i])continue;const by=[0,0,0,0,0,0];let h=0;for(const j of near[i])if(was[j]){h++;by[face[j]]++;}if(h*2>near[i].length){heavy[i]=true;side[i]=by.indexOf(Math.max(...by));}}
+  slabs=parts((j,i)=>heavy[j]&&side[j]===side[i]).filter(l=>l.length>=SLAB.least*total).sort((a,b)=>b.length-a.length).slice(0,SLAB.pieces-2);}
+ const to=new Int32Array(n).fill(-1);
+ const regions=[],put=(l,k,heavy)=>{for(const c of k>1?kMeans(l.map(i=>P[i]),k).sets:[l.map((_,q)=>q)]){if(!c.length)continue;const m=c.map(i=>l[i]);for(const i of m)to[i]=regions.length;regions.push({l:m,heavy});}};
+ slabs.forEach((l,q)=>{const h=l.reduce((a,i)=>a+v[i],0)/l.length;put(l,Math.max(1,Math.min(SLAB.pieces-regions.length-(slabs.length-1-q),Math.round(l.length/size/(1+SLAB.whole*h**3)))),true);});const thick=regions.length;
+ // What is thin, in chunks of about a torn piece; the small rest goes with what it lies on.
+ const thin=parts((j)=>!heavy[j]).filter(l=>l.length>=.35*size).sort((a,b)=>b.length-a.length);let left=SLAB.pieces-regions.length;
+ thin.forEach((l,q)=>{if(left<=0)return;put(l,Math.max(1,Math.min(left-Math.min(left-1,Math.min(2,thin.length-1-q)),Math.round(l.length/size))),false);left=SLAB.pieces-regions.length;});
+ if(regions.length<2)return null;
+ let edge=[];for(let i=0;i<n;i++)if(to[i]>=0)edge.push(i);while(edge.length){const next=[];for(const i of edge)for(const j of near[i])if(to[j]<0){to[j]=to[i];next.push(j);}edge=next;}
+ for(let i=0;i<n;i++)if(to[i]<0){let b=Infinity;regions.forEach((r,k)=>{for(let q=0;q<r.l.length;q+=7){const d=Math.hypot(...[0,1,2].map(a=>P[i][a]-P[r.l[q]][a]));if(d<b){b=d;to[i]=k;}}});}
+ // The seeds of each: spread over it, then moved until what lies nearest to them is what belongs to them (learning vector quantisation, the same every time).
+ const cells=regions.map(()=>[]);for(let i=0;i<n;i++)cells[to[i]].push(i);const K=regions.length,count=regions.map(()=>1);for(let s=K;s<SLAB.seeds;s++){let b=0;for(let k=1;k<K;k++)if(cells[k].length/count[k]>cells[b].length/count[b])b=k;count[b]++;}
+ const S=[],own=[];cells.forEach((l,k)=>{for(const c of kMeans(l.map(i=>P[i]),Math.min(count[k],l.length)).seeds){S.push(c);own.push(k);}});
+ const M=S.length,two=p=>{let a=-1,b=-1,da=Infinity,db=Infinity;return k=>{a=b=-1;da=db=Infinity;for(let j=0;j<M;j++){const d=(p[0]-S[j][0])**2+(p[1]-S[j][1])**2+(p[2]-S[j][2])**2;if(own[j]===k){if(d<da){da=d;a=j;}}else if(d<db){db=d;b=j;}}return [a,b,da,db];};},step=Math.max(1,Math.round(n/2500)),miss=()=>{let c=0;for(let i=0;i<n;i+=step){const [,,a,b]=two(P[i])(to[i]);if(a>b)c++;}return c/Math.ceil(n/step);};
+ let least=miss(),keep=S.map(q=>[...q]);const first=least;for(let t=0;t<48;t++){const r=.12*(1-t/48);for(let q=t%step;q<n;q+=step){const i=(q*7919)%n,p=P[i],[a,b,da,db]=two(p)(to[i]);if(a<0||b<0)continue;const m=(da-db)/(da+db);if(m<-.3)continue;const w=r*(m>0?1:.35);for(let x=0;x<3;x++){S[a][x]+=w*(p[x]-S[a][x]);S[b][x]-=w*(p[x]-S[b][x])*.6;}}const e=miss();if(e<least){least=e;keep=S.map(q=>[...q]);}}
+ if(tell)Object.assign(tell,{P,v,heavy,face,to,regions,first,miss:least,cut:cut/64,top,of:[false,true].map(h=>{const l=v.filter((_,i)=>heavy[i]===h);return l.reduce((a,b)=>a+b,0)/l.length;})});
+ if(least>SLAB.miss)return null;
+ const seeds=[],more=[];keep.forEach((p,j)=>{if(seeds[own[j]])more.push({p,to:own[j]});else seeds[own[j]]=p;});return {seeds,more,slabs:thick,to};
+}
+// All 26 cells about one, of the steps along the three axes.
+const NEAR26=N=>{const [,x,,y,,z]=N,o=[];for(const a of [-z,0,z])for(const b of [-y,0,y])for(const c of [-x,0,x])if(a||b||c)o.push(a+b+c);return o;};
+// Points shared out among k middles, the first at the greatest distances from one another: the same every time. → {seeds, sets: which points each has}
+function kMeans(P,k){
+ const d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2,mean=l=>[0,1,2].map(i=>l.reduce((s,q)=>s+P[q][i],0)/l.length),m=mean(P.map((_,i)=>i)),near=new Float64Array(P.length).fill(Infinity),seeds=[];let far=P.reduce((b,p)=>d2(p,m)>d2(b,m)?p:b,P[0]),sets=[];
+ while(seeds.length<k){seeds.push([...far]);let bd=-1;P.forEach((p,i)=>{near[i]=Math.min(near[i],d2(p,seeds[seeds.length-1]));if(near[i]>bd){bd=near[i];far=p;}});}
+ for(let it=0;it<10;it++){sets=seeds.map(()=>[]);P.forEach((p,q)=>{let j=0,b=Infinity;for(let i=0;i<k;i++){const d=d2(p,seeds[i]);if(d<b){b=d;j=i;}}sets[j].push(q);});sets.forEach((l,i)=>{if(l.length)seeds[i]=mean(l);});}
+ return {seeds,sets};
 }
 // Compact a partition of indexed triangles without changing its normals or materials.
 function geoIndices(source,indices){
@@ -5385,6 +5438,13 @@ function splitFoilGeometry(meshes,ranges,foils,owners,links){
   for(const [owner,indices] of partitions){const foil=foils[owner],key='foil_'+foil.id+'_'+name;foil.meshes.push(key);foil.kinds[key]=name;meshes[key]={geo:geoIndices(g,indices),tex:original.tex||MESH_TEX[name]||'hull',emi:original.emi??MESH_EMI[name]??0,source:name};}
  }
 }
+// 2026-12-28 The armour of each structure's faces as the design has it, t/m² (fore, aft, top, bottom, starboard, port), with its axes: what a wreck holds together by (wreckParts).
+function partPlating(ship){
+ const out=new Map(),own=new Map();for(const q of ship.surfaces?.patches||[]){const m=/^p(\d+):([a-z]+):/.exec(q.id);if(!m)continue;const k=m[1]+m[2],e=own.get(k)||{A:0,m:0},A=Math.max(1e-6,q.boundArea||1);e.A+=A;e.m+=A*plateMass(ship,q.id);own.set(k,e);}
+ for(const p of ship.parts||[])if(C.isStructuralPart(p)&&!p.surfacePatch){const f=C.structFrame(p);out.set(p.id,{m:['fore','aft','top','bottom','stbd','port'].map(n=>{const e=own.get(p.id+n);return e?e.m/e.A:plateMass(ship,`p${p.id}:${n}:0:0`);}),ax:[...f.fw,...f.up,...f.rt]});}
+ return out;
+}
+const plateMass=(ship,id)=>{const a=C.surfaceConfig(ship,id).armor;return Math.max(0,a.thickness||0)*(Number.isFinite(a.dens)?a.dens:C.armorDensity(ship,'hull'));};
 // Fleet geometry is built by the background engine; the renderer only uploads it.
 function fleetGeometry(ship,opts){
  const sliding=ship.hatches.some(h=>C.isSlidingHatch(ship,h)),model=sliding?C.surfaceRenderClone(ship):ship;
@@ -5411,7 +5471,7 @@ function fleetGeometry(ship,opts){
  }
  for(const launcher of launchers||[]){const owner=owners.get(launcher.id);if(owner!=null)launcher.foilId=foils[owner].id;else if(carried.has(launcher.id))launcher.link=carried.get(launcher.id);}
  if(links)linkSpans(decalRanges,carried,linkSpans(ranges,carried,links));
- const eyes=trial?trialEyes(ship,b,meshes,carried):null;const parts_=[...new Set([...Object.keys(ranges),...Object.keys(decalRanges)])].map(id=>{const l={id:+id,spans:{}};for(const [n,s,c] of [...(ranges[id]||[]),...(decalRanges[id]||[])])if(c>0)(l.spans[n]||(l.spans[n]=[])).push([s,c]);return l;});splitFoilGeometry(meshes,ranges,foils,owners,[...(links||[]),...parts_]);
+ const eyes=trial?trialEyes(ship,b,meshes,carried):null,plated=partPlating(ship);const parts_=[...new Set([...Object.keys(ranges),...Object.keys(decalRanges)])].map(id=>{const l={id:+id,spans:{}};for(const [n,s,c] of [...(ranges[id]||[]),...(decalRanges[id]||[])])if(c>0)(l.spans[n]||(l.spans[n]=[])).push([s,c]);const q=plated.get(+id);if(q)l.plate=q;return l;});splitFoilGeometry(meshes,ranges,foils,owners,[...(links||[]),...parts_]);
  if(links)for(const t of turrets||[])if(t.link!=null&&t.mesh)for(const n of [t.mesh,t.bodyMesh,t.baseMesh,t.lod?.mesh,t.lod?.bodyMesh,t.lod?.baseMesh])if(meshes[n]?.geo?.ni)links[t.link].spans[n]=[[0,meshes[n].geo.ni]];
  for(const l of links||[])for(const name in l.spans){const g=meshes[name]?.geo;if(!g?.ni){delete l.spans[name];continue;}const q=l.box||(l.box=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]);for(const [s,n]of l.spans[name])for(let i=s;i<s+n;i++)for(let a=0,v=g.idx[i]*3;a<3;a++){const x=g.pos[v+a];if(x<q[a])q[a]=x;if(x>q[a+3])q[a+3]=x;}}
  const glowOwners=new Int32Array(parts.glow.length);for(const [id,[start,count]] of Object.entries(parts.glowRanges||{})){const owner=owners.get(Number(id));if(owner!=null)glowOwners.fill(owner+1,start,start+count);else if(carried.has(+id))glowOwners.fill(-1-carried.get(+id),start,start+count);}
