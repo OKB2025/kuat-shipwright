@@ -92,7 +92,7 @@ test('the attacker lands while the fleets fight; what is left of the garrison wa
 });
 
 // 2026-12-28 (docs/one-space-2026-12-28.md) The landing craft are really there on their way, and shot at like any craft: tests/one-space-air-2026-12-28.cjs. It was a chance a second here (Ground.skyOver).
-test('the way down is flown: no chance a second is drawn over it, and in a quiet orbit every craft comes down', () => {
+test('no chance a second is drawn over the way down any more (here nobody flies: what is shot down on its way is tried in tests/one-space-air-2026-12-28.cjs)', () => {
  for (let i = 0; i < 2; i++) { const w = landed(world([[troopShip('P', 16, 10)]], [[ship('munificent', 'M')]], {seed: 50 + i})), [p] = units(w, 0);w.siege.force = [{kind: 'inf', name: '守備隊', troops: 100, obj: 1}];const L = G.orderLanding(w, p.group).landing;run(w, 500);assert.equal(L.b.sky, undefined);assert.ok(L.b.landers.length + L.b.sides[0].lift.craft.filter(c => c.trips).length > 5);assert.equal(L.b.sides[0].lift.craft.filter(c => c.lost != null).length, 0); }
 });
 

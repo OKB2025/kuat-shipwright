@@ -27449,7 +27449,7 @@ function squadTurnFed(s){
 // 2026-12-28 (user「Vウイングは発艦から約3分で燃料が尽き、帰艦できません」) The way home is flown out here a second at a time, as steer and indFly fly it: it comes about at the turn rate its type has, slower the further it still points away, on a curve that takes it
 // wide of its carrier meanwhile. The former rule took the turn for a braking at full thrust, and a type that comes about slowly turned back too late.
 function squadFuelHomeS(s,home,run=false){
- if(home.base)return AIR_BASE.spare/* 2026-12-28 down to a base on the ground it falls, and the air slows it */;
+ if(home.base){const a=s.drive?C.propulsionMotion(s.drive).acc0:0;return AIR_BASE.spare+(a>0?len(s.vel||[0,0,0])/a:0)/* 2026-12-28 down to a base on the ground it falls, and the air slows it; what it needs is to stop the way it has */;}
  const hurt=sqNeed(s)>=C.DOCK.want/* it flies home at its top speed, at full power (sqHomeSpeed) */;
  return run?FUEL_HOME.run*Math.max(squadWayHomeS(s,home,true),squadWayHomeS(s,home,hurt))/* with its rounds gone, or called back before it could let them go */+FUEL_HOME.runPad:FUEL_HOME.spare*squadWayHomeS(s,home,hurt)+FUEL_HOME.pad;
 }
@@ -28295,8 +28295,8 @@ function skyFireStep(w, u, dt) {
 // w.airBases: [{id, base: true, sys, side, name, pos: its field on the ground, m in the space of the fleets, up, squads, doors: launching ways still open, doors0, dead}]. Its squadrons are squadrons like a ship's (w.squads, home: the base): they take off from the ground, fly up to the ships through the real distance,
 // fight, are shot down, and come home for fuel and rounds. A base is no ship: it is in none of the lists of units. Squadrons whose way is lost inside are lost with it.
 // ★ wing: 72 craft, as many as an Imperial Star Destroyer carries, in the faction's own types: two wings of fighters, one of bombers. per: s between two craft of a way; form: s a wing waits over the field for the rest of it; high: m at which it gathers and comes in; near: m from there it is let in; spare: s of full power kept for
-// the way down, which is a fall; reach: m to the ships it goes for; guard: m round the field (and the way of its bombers) in which it meets enemy craft; low: m under which nothing flies outside a landing; glide: m/s at which a craft without power comes down through the air; slant: m off at which the way up to a ship ends and its run at it begins; bare: the share of its field under which a ship is worth a sortie of its bombers; early: s before the last moment at which its fighters take off for landing craft; circle: m, their round while they wait in the air; meet: m of height under which landing craft are met.
-const AIR_BASE = Object.freeze({name: '基地航空隊', doors: 2, per: 1.5, form: 25, high: 3000, near: 5000, spare: 20, reach: 4e5, guard: 9e4, low: 200, glide: 250, slant: 3e4, bare: .2, meet: 2e4, early: 12, circle: 5000, wing: Object.freeze({
+// the way down, which is a fall; reach: m to the ships it goes for; guard: m round the field (and the way of its bombers) in which it meets enemy craft; low: m under which nothing flies outside a landing; glide: m/s at which a craft without power comes down through the air (what the air leaves of a fall, Core.AIR.slip); touch: m from its field at which its landing begins; brake: m/s² of its repulsors before it; slant: m off at which the way up to a ship ends and its run at it begins; bare: the share of its field under which a ship is worth a sortie of its bombers; early: s before the last moment at which its fighters take off for landing craft; circle: m, their round while they wait in the air; meet: m of height under which landing craft are met.
+const AIR_BASE = Object.freeze({name: '基地航空隊', doors: 2, per: 1.5, form: 25, high: 3000, near: 5000, spare: 20, reach: 4e5, guard: 9e4, low: 200, glide: 250, touch: 400, brake: 30, slant: 3e4, bare: .2, meet: 2e4, early: 12, circle: 5000, wing: Object.freeze({
  empire: [['tie_ln_remodel', 2], ['tie_ln_remodel', 1, 'tie_in_remodel', 1], ['tie_sa', 2]], republic: [['v_wing_remodel', 2], ['v_19_torrent_remodel', 1, 'arc_170', 1], ['btl_b', 2]],
  cis: [['vulture_droid_remodel', 2], ['vulture_droid_remodel', 1, 'droid_tri_fighter', 1], ['hyena_bomber_remodel', 2]], rebel: [['x_wing_remodel', 2], ['a_wing_remodel', 2], ['btl_a4', 1, 'a_sf_01_b_wing', 1]]})});
 const homeOf = (w, id) => w.units.get(id) || w.airBases?.find(b => b.id === id) || null;
@@ -28326,16 +28326,27 @@ function baseLaunch(w, b, s) {
  const per = AIR_BASE.per;s.state = 'out';s.nOut = s.n;s.recoverTow = null;s.recoverNear = null;s.ops = {k: 'launch', u: b.id, m: i, t0: w.time, per, n: s.n, t1: w.time + s.n * per};b.mq[i] = s.ops.t1;s.indM = null;s.indB = null;s.relB = null;
  s.runs = 0;s.ran = false;s.fired = false;s.launched = w.time;s.wait = null;s.landM = null;s.runOn = null;if (!s.ldg) squadStores(s);rearmSquad(s);basePlace(w, s, b);return true;
 }
-function basePlace(w, s, b) { const o = s.ops, k = clamp((o.k === 'launch' ? w.time - o.t0 : o.t1 - w.time) / Math.max(1, o.t1 - o.t0), 0, 1);s.pos = add(b.pos, b.up, 20 + k * 300);s.h = o.k === 'launch' ? b.up.slice() : scale(b.up, -1);s.vel = scale(s.h, 100); }
+function basePlace(w, s, b) {
+ const o = s.ops, T = Math.max(1, o.t1 - o.t0), k = clamp((w.time - o.t0) / T, 0, 1), at = [add(b.pos, b.up, 20), add(b.pos, b.up, 320)], [p, q] = o.k === 'launch' ? at : [o.from ||= s.pos.slice(), at[0]], d = sub(q, p);
+ s.pos = add(p, d, k);if (o.k === 'launch') s.h = b.up.slice();s.vel = k > 0 && k < 1 ? scale(d, 1 / T) : [0, 0, 0];
+}
+// Without its engines: it falls, the air takes its speed as it does any hull's (Core.airDragRate), and bends its way to where it wants to go as far as wings can there. ★ They bear as much as the square law of the air at that speed (Core.AIR.reachM), some 20 times its resistance in smooth flow. Over the last metres its repulsors stop it (brake, m/s² ★).
+function baseGlide(s, P, to, dt) {
+ const up = norm(sub(s.pos, P.center)), air = s.drive?.inAir, rest = sub(to, s.pos), d = len(rest), way = d > 1 ? scale(rest, 1 / d) : up;let v = add(s.vel || [0, 0, 0], up, -C.GRAVITY.g0 * dt), sp = len(v);
+ if (air) {
+  v = scale(v, Math.exp(-C.airDragRate(s.drive, sp) * dt));sp = len(v);const lift = air.share * sp * sp / C.AIR.reachM * dt, side = sp > 0 ? add(scale(way, sp), v, -1) : [0, 0, 0], l = len(side);if (l > 0) { v = add(v, side, Math.min(1, lift / l));const n = len(v);if (n > sp) v = scale(v, sp / n); }
+  const most = Math.sqrt(2 * AIR_BASE.brake * d) + 20;sp = len(v);if (d < AIR_BASE.near) { const want = scale(way, clamp(sp, Math.min(AIR_BASE.glide * .4, most), most)), dv = sub(want, v), n = len(dv);if (n > 0) v = add(v, dv, Math.min(1, 2 * AIR_BASE.brake * dt / n)); }
+ }
+ s.vel = v;s.pos = add(s.pos, v, dt);if (len(v) > 1) s.h = norm(v);if (s.drive) s.drive.maneuver = 0;
+}
 function baseHome(w, s, b, dt) {
  if (s.ops?.k === 'launch') { basePlace(w, s, b);if (w.time < s.ops.t1) return;s.ops = null; }
  if (s.ops?.k === 'land') { basePlace(w, s, b);if (w.time >= s.ops.t1) dockSquad(w, s, b);return; }
- const gate = add(b.pos, b.up, AIR_BASE.high);if (len(sub(gate, s.pos)) > AIR_BASE.near) {
-  // Down it needs no engine: over the air it falls, in the air it glides.
-  const at = s.pos.slice(), way = norm(sub(gate, at));
-  if (!s.drive?.inAir && !(C.shipFuelGauge(s.drive)?.fullPowerSeconds > 1)) { s.vel = add(s.vel || [0, 0, 0], b.up, -C.GRAVITY.g0 * dt);s.pos = add(at, s.vel, dt);s.h = norm(s.vel);return; }
-  steer(s, gate, s.drive?.inAir ? sqSpeed(s) : sqHomeSpeed(s), dt);if (!s.drive?.inAir) { s.vel = add(s.vel, b.up, -C.GRAVITY.g0 * dt);return; }
-  const v = dot(sub(s.pos, at), way) / dt;if (v < AIR_BASE.glide) { s.pos = add(at, way, AIR_BASE.glide * dt);s.h = way;s.vel = scale(way, AIR_BASE.glide); }return;
+ const P = sysPlanet(w, b.sys), gate = add(b.pos, b.up, AIR_BASE.high), field = add(b.pos, b.up, 320), close = len(sub(gate, s.pos)) <= AIR_BASE.near;
+ if (len(sub(field, s.pos)) > AIR_BASE.touch) {
+  // Down it needs no engine: over the air it brings its way round to the field while it falls, in the air it glides.
+  if (s.drive?.inAir || !(C.shipFuelGauge(s.drive)?.fullPowerSeconds > 1)) { baseGlide(s, P, close ? field : gate, dt);return; }
+  steer(s, gate, sqHomeSpeed(s), dt);s.vel = add(s.vel, norm(sub(s.pos, P.center)), -C.GRAVITY.g0 * dt);return;
  }
  let i = 0;for (let k = 1; k < b.doors; k++) if ((b.mq[k] || 0) < (b.mq[i] || 0)) i = k;const t0 = Math.max(w.time, b.mq[i] || 0);s.ops = {k: 'land', u: b.id, m: i, t0, per: AIR_BASE.per, n: s.n, t1: t0 + s.n * AIR_BASE.per};b.mq[i] = s.ops.t1;
 }
@@ -29535,6 +29546,7 @@ function landerWings(w, sys) {
  return [...by.values()];
 }
 // Where a wing that flies speed m/s meets them on their way (landerMeetIn: p, s: in so many seconds, way: s it takes to get there; wait: s before it goes; low: only where this holds), or null: they are down, or aboard, before it gets there. Within gun range it goes for where they are.
+/* ★ near: m within which they are met where they are; step, far: s, so finely and so far ahead is the way looked along; gun: m, about the reach of a fighter's guns */
 const MEET = Object.freeze({near: 4000, step: 4, far: 240, gun: 1000});
 const landerMeet = (...q) => landerMeetIn(...q)?.p || null;
 function landerMeetIn(g, from, speed, wait = 0, low = null) {
@@ -30927,7 +30939,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
  if (w.craftRuns?.length && w.time - w.craftRuns[0].t > 10) w.craftRuns = w.craftRuns.filter(x => w.time - x.t <= 10);if (w.craftBeams?.length && w.time - w.craftBeams[0].t > 10) w.craftBeams = w.craftBeams.filter(x => w.time - x.t <= 10);
  hullsFor(w, sys, us);
  // Allocate each airborne craft once before its guns and steering share this tick's plant.
- if (w.airBases || landers.length) { const P = sysPlanet(w, sys);for (const s of sq) if (s.drive) C.airMark(s.drive, s.state === 'out' || s.state === 'return' ? P : null, s.pos); }/* 2026-12-28 near a planet they fly in its air (sqSpeed) */
+ { const P = sysPlanet(w, sys);for (const s of sq) if (s.drive) C.airMark(s.drive, s.state === 'out' || s.state === 'return' ? P : null, s.pos); }/* 2026-12-28 near a planet they fly in its air (sqSpeed) */
  for(const s of sq)if((s.state==='out'||s.state==='return')&&s.n>0&&!s.ops){squadPropulsion(s,s.throttle==null?s.drive?.maneuver??1:s.throttle,dt,true);if(s.drive)C.shieldStowUpdate(s.drive,squadStowDetected(w,s))/* 2026-12-16 J12-c-0 第4弾 (user「小型機の速度が過去の式で制限されてない？」): a squadron stows its shield as a ship does — stowed it flies at what a stowed ship may (unitSpeedLimit: the controlled speed, the fuel-best cruise), deployed at its deployed top speed (was always deployed) */;}
  const wings = new Map();for (const s of sq) { const wg = w.wings.get(s.wing); if (!wg) continue; let a = wings.get(wg.id); if (!a) wings.set(wg.id, a = {wing: wg, list: []}); a.list.push(s); }
  // Where each wing's aircraft are (for wings hunting each other); squadrons still in a hatch mouth not yet.
@@ -31052,19 +31064,20 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
   } else wing.engaged = null;
   // 2026-12-27 On its way to a ship not tracked yet the wing makes for where its side holds it, until it sees the ship itself.
   if (o.type === 'strike' && wing.phase === 'go' && !wing.engaged && goal && !home?.base/* a base on the ground tracks the ships over it (airBaseFoes) */) { const t = byId.get(o.target), c = wing.c || lead.pos, far = t && len(sub(t.pos, c)) > GUESS.sight, p = far ? seenAt(w, wing.side, t) : null; if (p) wing.lastFix = {id: t.id, p: p.slice()}; const at = p || (far && wing.lastFix?.id === t.id ? wing.lastFix.p : null)/* lost: to where it was last held */; if (at && at !== t.pos) goal = add(goal, sub(at, t.pos)); }
-  if (w.airBases || landers.length) for (const s of out) s.dash = !!wing.engaged && !!s.drive?.inAir;
+  for (const s of out) if (s.dash || s.drive?.inAir) s.dash = !!wing.engaged && !!s.drive?.inAir;
   if (home?.base && lead.drive?.inAir) { fast = true;pace = null; }/* 2026-12-28 out of the thick air as fast as it lets them */
   steerWing(out, goal, hd, dt, tight, fast, o.type === 'strike' ? C.CRAFT_PASS.slow : .08, wing.engaged ? null : pace);
   // 2026-11-23 An above/below run keeps to its side of the hull through the pass and the egress: a faster craft (the TIE/ln remodel,
   // 1,789 m/s) turned through the target's mid-plane and came out on the far side (tests/fighter-attack-runs.cjs).
   {const r=wing.attackRun,t=o.type==='strike'?byId.get(o.target):null;if((wing.phase==='run'&&r?.lineReady||wing.phase==='egress')&&r&&APPROACH[o.approach]?.[1]&&t&&!t.dead){const floor=t.pos[1]+r.side*(C.hullShape(t.p).hy+RULES.hullM);const up=q=>{const m=len(q.vel||[0,0,0])*dt;q.pos[1]+=clamp(floor-q.pos[1],-m,m);if(q.vel&&q.vel[1]*r.side<0)q.vel[1]=0;}/* no faster than it flies: it was lifted there at once, from wherever it was */;for(const q of out){if((q.pos[1]-floor)*r.side<0)up(q);for(const c of q.indRun?q.ind:[]/* craft in an air fight are not held to the run's floor */)if((c.pos[1]-floor)*r.side<0)up(c);}}}
  }
- if (w.airBases || landers.length) for (const s of sq) if (s.drive?.inAir && s.drive.inAir.up < AIR_BASE.low + 3000 && !s.ops && (s.state === 'out' || s.state === 'return')) { const P = sysPlanet(w, sys);for (const q of [s, ...(s.ind || [])]) { const up = sub(q.pos, P.center), h = len(up) - P.radius;if (h >= AIR_BASE.low) continue;const n = norm(up);q.pos = add(q.pos, n, AIR_BASE.low - h);const d = q.vel ? dot(q.vel, n) : 0;if (d < 0) q.vel = add(q.vel, n, -d); } }/* nothing flies into the ground */
+ for (const s of sq) if (s.drive?.inAir && s.drive.inAir.up < AIR_BASE.low + 3000 && !s.ops && (s.state === 'out' || s.state === 'return')) { const P = sysPlanet(w, sys);for (const q of [s, ...(s.ind || [])]) { const up = sub(q.pos, P.center), h = len(up) - P.radius;if (h >= AIR_BASE.low) continue;const n = norm(up);q.pos = add(q.pos, n, AIR_BASE.low - h);const d = q.vel ? dot(q.vel, n) : 0;if (d < 0) q.vel = add(q.vel, n, -d); } }/* nothing flies into the ground */
  airFight(w, sys, sq, dt);/* 2026-12-03 stage 3 b: the squadrons in an air fight, craft by craft; their guns are not in the squadrons' fire below */
+ sq.landers = landers.filter(q => q.l.lost == null);/* 2026-12-28 the landing craft on their way: shot at as any craft; their own guns are kept out of it */
  // A squadron fires at one nearby enemy that its own guns can bear on. Cell lists keep the existing 4.5 km
  // neighbourhood; at most 64 candidates per attacker are sampled, rotating through dense cells each tick.
  // Firing/heat/visual markers belong to the attacker; kill credit belongs to the damage received by its victim.
- const air = sq.filter(s => (s.state === 'out'||s.state==='return'&&['spool','wait'].includes(s.follow?.phase)) && s.n > 0).concat(landers.filter(q => q.l.lost == null)/* 2026-12-28 the landing craft on their way: shot at as any craft; their own guns are kept out of it */), N = air.length, DFC = 1500, cells = new Map(), near = new Map(), bySq = new Map(), key = (i, j, k) => ((i & 1023) << 20) | ((j & 1023) << 10) | (k & 1023);
+ const air = sq.filter(s => (s.state === 'out'||s.state==='return'&&['spool','wait'].includes(s.follow?.phase)) && s.n > 0).concat(sq.landers || []), N = air.length, DFC = 1500, cells = new Map(), near = new Map(), bySq = new Map(), key = (i, j, k) => ((i & 1023) << 20) | ((j & 1023) << 10) | (k & 1023);
  const P = new Float64Array(N * 3), side = new Int8Array(N), soft = new Float64Array(N), cellOf = new Int32Array(N), loss = new Float64Array(N), pdL = new Float64Array(N), pdTop = new Float64Array(N), pdBy = new Array(N).fill(null), dfBy = new Array(N).fill(null), dfTop = new Float64Array(N), val = new Float64Array(N), previous = air.map(s=>s.dfFoe);
  for (let n = 0; n < N; n++) { const s = air[n], c = CRAFT[s.craft], x = s.pos[0], y = s.pos[1], z = s.pos[2], kk = key(Math.floor(x / DFC), Math.floor(y / DFC), Math.floor(z / DFC));P[n * 3] = x;P[n * 3 + 1] = y;P[n * 3 + 2] = z;side[n] = s.side;soft[n] = 1 / c.armor;cellOf[n] = kk;val[n] = s.state==='out'&&!s.lander&&(!s.ind||s.indRun||s.indJoin!=null)?s.n * c.aa * C.squadFireK(s) * squadLaserK(s,'aa') * (s.weaponPowerK??1):0;let e = cells.get(kk);if(!e)cells.set(kk,e=[]);e.push(n);bySq.set(s.id,n);if(!s.ind)s.dfFoe=null; }
  for (let n = 0; n < N; n++) {
@@ -33137,7 +33150,7 @@ function orderWing(w, id, o) {
  // v22 A wing away on a cross-system strike takes only the recall (待機・帰還).
  if (wing.raid) { if (o.type !== 'standby') return false; recallRaid(w, wing); return true; }
  if (!['auto', 'standby', 'strike', 'cap', 'escort'].includes(o.type)) return false;
- const home=w.units.get(wing.home),target=o.target&&w.units.get(o.target);
+ const home=homeOf(w,wing.home),target=o.target&&w.units.get(o.target);
  if (o.type === 'strike' && (!target || !alive(target) || target.side===wing.side || !home || target.sys!==home.sys || target.sys==null)) return false;
  if (o.type === 'escort' && (!target || !alive(target) || target.side!==wing.side || !home || target.sys!==home.sys || target.sys==null)) return false;
  if (o.type === 'cap' && (!Array.isArray(o.point) || o.point.length!==3 || !o.point.every(Number.isFinite) || o.radius!=null&&(!(o.radius>0)||!Number.isFinite(o.radius)))) return false;
@@ -36169,7 +36182,7 @@ function flightTick(b, sd) {
   if (s.exits) { const n = Math.max(1, Math.floor(s.exits.reduce((n, e) => n + e.wide, 0) / SHIP_DOWN.lane));h.run *= h.lanes / n;h.lanes = n; }/* only the ramps that lead somewhere there */
   const doors = c.doors > 1 ? c.doors : 0/* 2026-12-27 its men have doors of their own: they come out beside the vehicles, so many files at once */, t1 = Math.max(T + lead(c), c.trips ? c.back + h.run/* loading takes as long as letting out */ : 0) + (c.stand ? SHIP_DOWN.after : 0) + k * Math.min(4, 60 / go.length), t2 = t1 + FLIGHT.ramp * (c.stand ? 1.5 : 1);let t = t2, tm = t2;
   const cargo = [...h.cargo].sort((p, q) => (q[0].kind === 'veh') - (p[0].kind === 'veh')).map(([u, m]) => { if (doors && u.kind === 'inf') { const a = tm;tm += outTime(u, m) / doors;return {u: u.id, m, out: 0, a, e: tm}; }const a = t;t += outTime(u, m) / h.lanes;return {u: u.id, m, out: 0, a, e: t, ...(s.exits ? {x: h.x = ((h.x ?? -1) + 1) % s.exits.length} : {})}; });t = Math.max(t, tm);
-  const L = {id: 'l' + b.nextLander++, side: sd.id, key: c.key, ref: c.ref, name: c.name, dims: c.dims, ...(c.hung ? {hung: true} : {}), at: s.at, heading: s.heading, t0: t1 - (c.stand ? SHIP_DOWN.view : FLIGHT.view), t1, t2, t3: t + (c.stand ? SHIP_DOWN.stay : 0), t4: t + (c.stand ? SHIP_DOWN.stay + SHIP_DOWN.away : FLIGHT.away), lost: null, ...(c.down ? {leave: t1 - c.down, home: t + FLIGHT.away + c.up, km: c.km} : {}), ...(s.exits ? {fit: s.fit, exits: s.exits, dims: c.dims} : {}), cargo, wave, lane: 1, craft: sd.lift.craft.indexOf(c), ...(sd.way === 'raid' && !c.stand ? {low: true} : {})};
+  const L = {id: 'l' + b.nextLander++, side: sd.id, key: c.key, ref: c.ref, name: c.name, dims: c.dims, ...(c.hung ? {hung: true} : {}), at: s.at, heading: s.heading, t0: t1 - (c.stand ? SHIP_DOWN.view : FLIGHT.view), t1, t2, t3: t + (c.stand ? SHIP_DOWN.stay : 0), t4: t + (c.stand ? SHIP_DOWN.stay + SHIP_DOWN.away : FLIGHT.away), lost: null, ...(c.down ? {leave: t1 - c.down, home: t + FLIGHT.away + c.up, km: c.km, rise: c.rise} : {}), ...(s.exits ? {fit: s.fit, exits: s.exits, dims: c.dims} : {}), cargo, wave, lane: 1, craft: sd.lift.craft.indexOf(c), ...(sd.way === 'raid' && !c.stand ? {low: true} : {})};
   for (const q of cargo) { const u = b.units.find(x => x.id === q.u);if (u.line) { q.cars = u.wait.filter(x => !x.l).slice(0, q.m);for (const x of q.cars) x.l = L.id;for (const s of theirs(b, u, q.cars)) s.aboard = s.pending; } }
   c.trips++;c.back = c.down ? L.home + FLIGHT.ready + c.down : t + 2 * c.descent + FLIGHT.ready;b.landers.push(L);busy.push(L);k++;
  }
@@ -36322,26 +36335,32 @@ function cargoLost(b, sd, L) { for (const q of L.cargo) { const u = b.units.find
 // 2026-12-28 (user「連動させるのではなく実質的に同じ空間で戦わせて」; docs/one-space-2026-12-28.md) The landing craft are bodies in the space of the fleets from the hatch of their ship to the ground and back: Rts sees them there (R.groundHooks.landers), its wings fly at them and its
 // ships' point defence fires at them as at any other craft. It was a chance a second on the ground's clock (Ground.skyOver).
 // The way of a type over km × 2 km, second by second, as shares of the way: under its own thrust against its own resistance and the air (as craftDescent), slowing down at the end as hard as it speeds up. One without an engine to reckon with takes FLIGHT.descent.
-const SKY_WAYS = new Map(), SKY_WAY = Object.freeze({km: 2000, low: 4000, field: 300, ship: 40});
-function skyWay(key, km, up = false) {
- const id = key + '|' + km + '|' + (up ? 1 : 0), old = SKY_WAYS.get(id);if (old) return old;const c = R.CRAFT[key], p = c ? R.craftPowerOf(c) : null, D = Math.max(1, km) * SKY_WAY.km, out = [0];
+const SKY_WAYS = new Map(), SKY_WAY = Object.freeze({km: 2000, low: 4000, field: 300, ship: 40});/* ★ km: m, so finely are the ways told apart (they are kept); low: m over the ground at which it comes in over the field; field, ship: m/s it still has there, and beside its ship */
+function skyWay(key, km, up = false, rise = 1) {
+ const id = key + '|' + km + '|' + (up ? 1 : 0) + '|' + rise, old = SKY_WAYS.get(id);if (old) return old;const c = R.CRAFT[key], p = c ? R.craftPowerOf(c) : null, D = Math.max(1, km) * SKY_WAY.km, out = [0];
  const u = p?.propulsion && !p.estimated && p.maxSpeed > 0 ? C.fleetUnit('way', key, p, 0) : null, a = u ? C.propulsionMotion(u).acc0 : 0;
- if (a > 0) { const last = up ? SKY_WAY.ship : SKY_WAY.field;let v = up ? SKY_WAY.field : 0, d = 0;while (d < D && out.length < 3600) { u.inAir = {share: C.airShare({radius: 6e6}, SKY_WAY.low + (up ? d : D - d))};if (!(u.inAir.share > 0)) delete u.inAir;v = Math.max(last, Math.min(v + a * (1 - v / p.maxSpeed), Math.max(C.airTopSpeed(u, a, a / p.maxSpeed), v - 300), Math.sqrt(last * last + 2 * a * (D - d))));d += v;out.push(Math.min(1, d / D)); } }
+ if (a > 0) { const last = up ? SKY_WAY.ship : SKY_WAY.field;let v = up ? SKY_WAY.field : 0, d = 0;while (d < D && out.length < 3600) { u.inAir = {share: C.airShare({radius: 6e6}, SKY_WAY.low + (up ? d : D - d) * rise)};if (!(u.inAir.share > 0)) delete u.inAir;v = Math.max(last, Math.min(v + a * (1 - v / p.maxSpeed), Math.max(C.airTopSpeed(u, a, a / p.maxSpeed), v - 300), Math.sqrt(last * last + 2 * a * (D - d))));d += v;out.push(Math.min(1, d / D)); } }
  else for (let t = 1; t <= FLIGHT.descent; t++) { const f = t / FLIGHT.descent;out.push(f * f * (3 - 2 * f)); }
  out[out.length - 1] = 1;if (SKY_WAYS.size > 4000) SKY_WAYS.clear();SKY_WAYS.set(id, out);return out;
 }
 const wayShare = (way, t) => { const i = clamp(Math.floor(t), 0, way.length - 1);return way[i] + (way[Math.min(i + 1, way.length - 1)] - way[i]) * clamp(t - i, 0, 1); };
 // How long the craft of a landing take down and up from where their ships are now (craft rows: down, up: s, with the last FLIGHT.view, FLIGHT.away over the field; km: SkyWay's).
 function skyWays(w, L) {
- const rows = L.b.sides[L.att].lift?.craft;if (!rows || !L.place) return;const mid = Globe.at(L.place, MAP.W / 2, MAP.H / 2, SKY_WAY.low), far = new Map();
- for (const c of rows) { if (c.stand || c.lost != null || !c.src?.unit) continue;let km = far.get(c.src.unit);if (km === undefined) { const u = w.units.get(c.src.unit);far.set(c.src.unit, km = u && u.sys === L.sys ? Math.max(1, Math.round(hyp(u.pos[0] - mid[0], u.pos[1] - mid[1], u.pos[2] - mid[2]) / SKY_WAY.km)) : null); }if (km == null || c.km === km) continue;c.km = km;c.down = skyWay(c.key, km).length - 1 + FLIGHT.view;c.up = skyWay(c.key, km, true).length - 1; }
+ const rows = L.b.sides[L.att].lift?.craft;if (!rows || !L.place) return;const mid = Globe.at(L.place, MAP.W / 2, MAP.H / 2, SKY_WAY.low), P = R.sysPlanet(w, L.sys), tall = p => hyp(p[0] - P.center[0], p[1] - P.center[1], p[2] - P.center[2]), far = new Map(), tilt = new Map()/* the height it goes down for each metre of its way, in twentieths */;
+ for (const c of rows) { if (c.stand || c.lost != null || !c.src?.unit) continue;let km = far.get(c.src.unit);if (km === undefined) { const u = w.units.get(c.src.unit);const m = u && u.sys === L.sys ? hyp(u.pos[0] - mid[0], u.pos[1] - mid[1], u.pos[2] - mid[2]) : 0;far.set(c.src.unit, km = m > 0 ? Math.max(1, Math.round(m / SKY_WAY.km)) : null);tilt.set(c.src.unit, m > 0 ? clamp(Math.round((tall(u.pos) - tall(mid)) / m * 20) / 20, .05, 1) : 1); }if (km == null) continue;const rise = tilt.get(c.src.unit);if (c.km === km && c.rise === rise) continue;c.km = km;c.rise = rise;c.down = skyWay(c.key, km, false, rise).length - 1 + FLIGHT.view;c.up = skyWay(c.key, km, true, rise).length - 1; }
 }
 // Where a landing craft is in the space of the fleets at t (the ground's clock), or null: aboard, on the ground, lost.
 function landerAt(w, L, l, t) {
  if (l.leave == null || l.lost != null || t < l.leave || t >= l.t1 && t < l.t3 || t >= l.home) return null;const over = q => { const p = craftWay(l, q, heightOf(L.b));return Globe.at(L.place, p.x, p.y, p.z); };
  if (t >= l.t0 && t < l.t4) return over(t);const u = w.units.get(L.b.sides[l.side].lift.craft[l.craft].src?.unit), here = u && !u.dead && u.sys === L.sys, mix = (p, q, k) => p.map((v, i) => v + (q[i] - v) * k);
- if (t < l.t0) { if (!l.from) { if (!here) return null;l.from = [...u.pos]; }return mix(l.from, l.in ||= over(l.t0), wayShare(skyWay(l.key, l.km), t - l.leave)); }
- if (here) l.to = [...u.pos];return l.to || l.from ? mix(l.off ||= over(l.t4 - 1e-6), l.to || l.from, wayShare(skyWay(l.key, l.km, true), t - l.t4)) : null;
+ const to = here ? u.pos : l.to || l.from;
+ if (t < l.t0) { const from = l.from || (here ? u.pos : null);return from ? mix(from, over(l.t0), wayShare(skyWay(l.key, l.km, false, l.rise), t - l.leave)) : null; }
+ return to ? mix(over(l.t4 - 1e-6), to, wayShare(skyWay(l.key, l.km, true, l.rise), t - l.t4)) : null;
+}
+// Each step of the fleets, before anybody asks where they are (the page asks too, and must change nothing): where their ship was as they left it, or was last.
+function skyFlight(w, L) {
+ const b = L.b, T = b.time + (L.acc || 0), sd = b.sides[L.att];if (!L.place || b.result || !sd.lift?.craft) return;
+ for (const l of b.landers) { if (l.leave == null || l.lost != null || T < l.leave || T >= l.home || T >= l.t0 && T < l.t4) continue;const u = w.units.get(sd.lift.craft[l.craft].src?.unit);if (!u || u.dead || u.sys !== L.sys) continue;if (T < l.t0) l.from ||= [...u.pos];else l.to = [...u.pos]; }
 }
 // The landing craft under way there: {id, L, l, side, craft, sys, pos, vel, h, n: 1, at(s): where it will be s from now}.
 function skyLanders(w, sys) {
@@ -36884,10 +36903,10 @@ function genTick(w) { const Z = w.siege, L = Z?.landing;if (L?.gen && !L.b.resul
 function landingTick(w, dt) {
  genTick(w);
  for (const L of w.landings || []) {
-  if (L.done) continue;const Z = w.siege?.landing === L ? w.siege : null;if (w.result && dt !== Infinity && !L.b.result) R.afterStep(w, L.sys, dt);if (Z && !L.b.result) siegeShips(w, L);
+  if (L.done) continue;const Z = w.siege?.landing === L ? w.siege : null;if (w.result && dt !== Infinity && !L.b.result) R.afterStep(w, L.sys, dt);if (dt !== Infinity) skyFlight(w, L);if (Z && !L.b.result) siegeShips(w, L);
   if (dt === Infinity && Z) finish(L.b, Z.defender, 'time');/* the siege is over: whoever is still fighting down there has not taken the planet */
   else if (dt === Infinity) { if (L.live) continue; while (!L.b.result && L.b.time <= L.b.timeLimit + 1) step(L.b, 60); }
-  else { L.acc += dt; if (L.acc < (L.live ? 1 : 2)) continue; skyWays(w, L); L.b.sides[L.att].shipsDown = !R.systemUnits(w, L.sys).some(u => u.side !== L.side && R.fighting(u));/* 2026-12-27 no ship goes down while an enemy could shoot at it from above */ if (L.b.support) L.b.support = skyDuty(w, L, supportOver(w, L)); airBaseRaids(w, L); step(L.b, L.acc); airBaseRaids(w, L, true); if (L.b.asks?.length) askTick(L.b, at => skyPlace(w, L, at), (u, at) => skyStop(w, L, u, at), w.time, L.place && ((p, way) => { const m = Globe.on(L.place, p);return {at: [m[0], m[1]], way: Globe.back(L.place, m[0], m[1], way)}; })); L.acc = 0; }
+  else { L.acc += dt; if (L.acc < (L.live ? 1 : 2)) continue; skyWays(w, L); L.b.sides[L.att].shipsDown = !R.systemUnits(w, L.sys).some(u => u.side !== L.side && R.fighting(u));/* 2026-12-27 no ship goes down while an enemy could shoot at it from above */ if (L.b.support) L.b.support = skyDuty(w, L, supportOver(w, L)); airBaseRaids(w, L); step(L.b, L.acc); airBaseRaids(w, L, true); if (L.b.asks?.length) askTick(L.b, at => skyPlace(w, L, at), (u, at) => skyStop(w, L, u, at), w.time, L.place && ((p, way) => { const m = Globe.on(L.place, p);return {at: [m[0], m[1]], way: Globe.back(L.place, m[0], m[1], way)}; })); L.acc = 0;skyFlight(w, L);/* those that have just been sent off */ }
   if (w.airBases) airBaseSeat(w, L);if (w.skyGuns) skyGunSeat(w, L);if (L.b.result) landingDone(w, L);
  }
 }

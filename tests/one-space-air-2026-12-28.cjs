@@ -27,6 +27,10 @@ test('it is shot at up there as any craft is: by a wing beside it, and by nothin
  const a = run(false), z = run(true), again = run(true);assert.equal(a.lost, 0);assert.ok(z.lost > 0, `${z.lost}`);assert.equal(z.kills, z.lost, 'each is put down to the wing that did it');assert.equal(again.lost, z.lost, 'the same again with the same seed');
  assert.ok(z.L.b.sides[0].lost.troops + Object.values(z.L.b.sides[0].lost.vehicles).reduce((n, v) => n + v, 0) > 0, 'with who was aboard');assert.equal(z.L.b.sky, undefined, 'no chance a second any more');
 });
+test('whoever looks at them changes nothing; a ship beside their way fires at them', () => {
+ const run = look => { const w = quiet(alone({seed: 9})), L = G.orderLanding(w, mine(w)).landing;G.landNow(L.b, 0);for (let i = 0; i < 4 * 150; i++) { R.step(w, .25);if (look) fly(w); }return JSON.stringify(L.b.landers.map(l => [l.id, l.from, l.t1, l.lost])); };assert.equal(run(true), run(false));
+ { const w = alone(), M = [...w.units.values()].find(u => u.name === 'M'), L = G.orderLanding(w, mine(w)).landing;G.landNow(L.b, 0);for (let i = 0; i < 4 * 200; i++) { const q = fly(w)[0];if (q) M.pos = [q.pos[0] + 3000, q.pos[1], q.pos[2]];R.step(w, .25); }assert.ok(L.b.landers.some(l => l.hurt > 0 || l.lost != null), 'its point defence'); }
+});
 test('only a great fortress has an air wing: 72 craft of its own side, two hangars beside the fortress', () => {
  for (const fort of [1, 2]) { const w = alone({fort});assert.equal(w.airBases, undefined);assert.ok(!w.siege.force.some(q => q.site === 'hangar')); }
  for (const [fb, k] of [['cis', 'vulture_droid_remodel'], ['republic', 'v_wing_remodel'], ['rebel', 'x_wing_remodel'], ['empire', 'tie_ln_remodel']]) {
@@ -37,7 +41,8 @@ test('its fighters wait on the ground for the landing craft, meet them on their 
  const w = hush(quiet(alone({fort: 3, aiB: true})));w.skyGuns = [];const b = w.airBases[0], L = G.orderLanding(w, mine(w)).landing;G.landNow(L.b, 0);let high = 0, off = null, away = null;
  for (let i = 0; i < 4 * 420; i++) { R.step(w, .25);const q = fly(w);if (q.length) away ??= w.time;for (const id of b.squads) { const s = w.squads.get(id);if (s.state !== 'out' || s.ops) continue;off ??= w.time;high = Math.max(high, up(w, s.pos)); } }
  assert.ok(away != null && off > away + 20, `they take off at ${off}, the craft had left at ${away}`);assert.ok(high > 1000 && high < 60000, `${high}`);assert.ok(L.b.landers.concat().some(l => l.lost != null) || b.squads.some(id => (w.squads.get(id).kills || 0) > 0), 'and shoot some of them down');
- assert.ok(b.squads.every(id => w.squads.get(id).n > 0));for (let i = 0; i < 4 * 200; i++) R.step(w, .25);assert.ok(b.squads.some(id => w.squads.get(id).state === 'docked' && w.squads.get(id).nOut > 0), 'home again');
+ assert.ok(b.squads.every(id => w.squads.get(id).n > 0));const last = new Map(), home = () => b.squads.some(id => w.squads.get(id).state === 'docked' && w.squads.get(id).nOut > 0);let jump = 0;
+ for (let i = 0; i < 4 * 600 && !(i > 4 * 200 && home()); i++) { R.step(w, .25);for (const id of b.squads) { const s = w.squads.get(id), p = last.get(id);if (p && s.state === 'return' && p[1] === 'return') jump = Math.max(jump, far(p[0], s.pos) / .25);last.set(id, [s.pos.slice(), s.state]); } }assert.ok(home(), 'home again');assert.ok(jump < 6000, `they fly all the way: ${jump} m/s`);
 });
 test('its bombers climb to a ship whose field is down, let go of their torpedoes at it and come home; at a field that stands they do not go', () => {
  const w = world([ship('imperial2', 'I')], [ship('munificent', 'M')], {fort: 3, aiB: true});w.skyGuns[0].wait = 1e9;/* the gun keeps its field up, and does not fire */hush(quiet(w));const I = [...w.units.values()].find(u => u.name === 'I'), b = w.airBases[0], bombers = b.squads.map(id => w.squads.get(id)).filter(s => R.CRAFT[s.craft].role === 'bomber'), full = bombers.map(s => s.ldg ? s.ammo.reduce((n, x) => n + x, 0) : 0);

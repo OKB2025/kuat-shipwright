@@ -4900,6 +4900,8 @@ root.KS_EN={
   "基地航空隊の格納庫 {0}": "Base Air Wing Hangar {0}",
   "基地航空隊の格納庫": "Base Air Wing Hangar",
   "基地航空隊": "Base Air Wing",
+  "基地航空隊 {0} / {1} 機{2}": "Base air wing: {0} / {1} craft{2}",
+  "この飛行隊には攻撃を命令できません": "This wing cannot be ordered to attack",
   "{0}：軌道砲の弾が命中": "{0}: hit by the orbital gun",
   "{0}：軌道砲が破壊された。上空の艦はもう狙われない": "{0}: the orbital gun is destroyed. Ships overhead are no longer its target",
   "{0} 秒": "{0} s",
