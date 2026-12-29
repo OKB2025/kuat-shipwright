@@ -82,6 +82,12 @@ test('a wing whose target has gone comes home and stays',()=>{
 test('the people of a side’s own world tell that the fleet over it has gone',()=>{
  const w=world(null,{foeSys:20,foeAi:false}),sd=w.sides[0],g=[...w.groups.values()].find(x=>x.side===1),mine=1;g.sys=mine;g.arrivedAt=w.time-500;R.detect(w);assert.equal(sd.contacts.size,1);g.sys=20;w.time+=R.RULES.reportDelay+5;R.detect(w);assert.equal(sd.contacts.size,0);
 });
+test('a group that comes in keeps to the right of the lane, clear of those that run out along its middle; no tanker comes to a ship with an enemy at hand',()=>{
+ const w=world(null,{foeSys:20,foeAi:false}),S=w.sector.systems,g=[...w.groups.values()].find(x=>x.side===0),to=S[SYS].links.map(i=>w.sector.edges[i]).map(e=>e.a===SYS?e.b:e.a)[0],us=g.units.map(id=>w.units.get(id));
+ R.setArrival(w,g.id,null);g.sys=to;for(const u of us)u.sys=to;const c=[S[SYS].pos,S[to].pos],d=[c[0][0]-c[1][0],0,c[0][1]-c[1][1]],n=Math.hypot(...d),right=[-d[2]/n,0,d[0]/n];R.deployGroup(w,g,SYS);
+ const lat=us.map(u=>u.pos[0]*right[0]+u.pos[2]*right[2]),lane=R.systemLane(w,to,SYS)?.lat||0;assert.ok(lat.every(x=>x-lane>R.HYPER_SPACE.keepRight-500),`${lat} ${lane}`);assert.ok(Math.min(...lat)-lane<R.HYPER_SPACE.corridor);
+ const q=world(3e4,{foeAi:false}),u=units(q,0)[0];q.sides[0].fights=new Map();for(const v of units(q,0).concat(units(q,1)))v.sys=1;u.pos=[0,0,0];u.out='航行不能';R.updateBattles?.(q);R.step(q,.25);q.sides[0].fights.clear();assert.notEqual(R.recoverCheck(q,u),null);
+});
 test('the computer plans alike with an enemy unseen in its system and without',()=>{
  const plan=alone=>{const w=world(4e7,{ai:true,hold:false,alone}),out=[];run(w,200,()=>{out.push(J([...w.groups.values()].filter(g=>g.side===0).map(g=>[g.auto||{type:'hold'},g.spool?.dest??null,g.waitJump?.dest??null,g.sys])));});return out;};assert.deepEqual(plan(false),plan(true));
 });
@@ -94,4 +100,17 @@ test('the screen: the record leaves out an enemy ship not found, and does not na
  run(w,3);assert.equal(A.voyFight(SYS),false);assert.deepEqual(A.voyFights(),[]);assert.deepEqual([A.voyCountText(3,{exact:true}),A.voyCountText(3,{least:true}),A.voyCountText(3,{})],['3 隻','3 隻以上','約3 隻']);
  assert.match(src,/n \? `敵 \$\{n\}\+` : '敵 不明'/);
  assert.ok(!/w\.battles\.has/.test(src),'the screen asks its own side, not the record');
+});
+test('the reserve does not fall back, nor are the groups divided, for an enemy not found; found, it does',()=>{
+ const w=world(4e7,{foeAi:false}),g=[...w.groups.values()].find(x=>x.side===0);run(w,2);g.role='reserve';g.relief=null;const tick=()=>R.reliefTick(w,SYS,R.systemUnits(w,SYS));assert.ok(w.battles.has(SYS));tick();assert.equal(g.relief,null);assert.equal(R.orderRelief(w,g.id,'out'),false);assert.equal(R.advise(w,0,SYS),null);
+ const v=world(1e4,{foeAi:false}),h=[...v.groups.values()].find(x=>x.side===0);run(v,30);assert.equal(R.engaged(v,0,SYS),true);h.role='reserve';h.relief=null;R.reliefTick(v,SYS,R.systemUnits(v,SYS));assert.ok(h.relief);
+});
+test('the enemy lost from sight, nobody stays fallen back, a withdrawal can be called off, and the adjutant is silent',()=>{
+ const w=world(1e4,{foeAi:false}),g=[...w.groups.values()].find(x=>x.side===0);run(w,30);assert.equal(R.engaged(w,0,SYS),true);const B=w.battles.get(SYS),u=w.units.get(g.units[0]);w.sides[0].ai=false;assert.ok(R.orderRelief(w,g.id,'leave'));u.drawn={b:B.t0,sys:SYS,t:w.time,point:[0,0,0]};
+ w.sides[0].fights.clear();R.reliefTick(w,SYS,R.systemUnits(w,SYS));assert.equal(u.drawn,undefined);assert.equal(g.relief.st,'leave','it goes on');assert.equal(R.advise(w,0,SYS),null);assert.equal(R.takeAdvice(w,0,SYS),0);assert.equal(R.orderRelief(w,g.id,'out'),false);assert.equal(R.orderRelief(w,g.id,'in'),true);R.reliefTick(w,SYS,R.systemUnits(w,SYS));assert.equal(g.relief,undefined);
+});
+test('five groups that come in one after another all keep clear of the middle of the lane',()=>{
+ const one=i=>({name:'g'+i,role:'line',deploy:{sys:SYS},ships:[{design:'arquitens_republic',name:'a'+i}]}),w=R.createWorld({seed:3,region:'kuat',designs,sides:[{faction:'republic'},{faction:'cis',ai:true}],fleets:[{ctgs:[{name:'c',tgs:[0,1,2,3,4].map(one)}]},force('cis',['munificent'],20)]}),S=w.sector.systems,to=S[SYS].links.map(i=>w.sector.edges[i]).map(e=>e.a===SYS?e.b:e.a)[0],all=[...w.groups.values()].filter(g=>g.side===0);
+ for(const g of all){g.sys=to;for(const id of g.units)w.units.get(id).sys=to;}const c=[S[to].pos,S[SYS].pos],d=[c[0][0]-c[1][0],0,c[0][1]-c[1][1]],n=Math.hypot(...d),right=[-d[2]/n,0,d[0]/n],lane=R.systemLane(w,to,SYS)?.lat||0;
+ assert.equal(all.length,5);for(const g of all){g.sys=SYS;for(const id of g.units)w.units.get(id).sys=SYS;R.deployGroup(w,g,to);for(const id of g.units){const p=w.units.get(id).pos,x=p[0]*right[0]+p[2]*right[2];assert.ok(x-lane>R.HYPER_SPACE.keepRight-500,`${x}`);}}
 });

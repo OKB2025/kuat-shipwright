@@ -16,8 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [land]
-        ver: [before, after]
+        group: [recon]
+        ver: [after]
     steps:
       - uses: actions/checkout@v7
         with:
