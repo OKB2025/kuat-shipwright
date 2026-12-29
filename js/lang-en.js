@@ -16221,7 +16221,7 @@ Object.assign(root.KS_EN.terms,{
  "護衛中": "On guard",
  "（引き継ぎまで約{0}分）": " (taken over in about {0} min)",
  "予備と交代": "Relieve",
- "入れ替わりに補給へ": "and resupply",
+ "下がって補給": "and resupply",
  "前にいません": "Not in front",
  "予備がいません": "No reserve",
  "予備は降下待ち": "Not landed yet",
