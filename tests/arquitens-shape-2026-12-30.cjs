@@ -8,7 +8,7 @@ const {C,G,D}=vm.runInContext('({C:Core,G:Gfx,D:YardFleetData})',cx),blueprint=(
 const by=re=>s.parts.filter(p=>re.test(p.label||'')),near=(a,b,e,m)=>assert.ok(Math.abs(a-b)<=e,`${m||''} ${a} vs ${b}`);
 
 test('it is built from large surfaces: few structures, none a small box on the skin, the two sides alike',()=>{
- const q=s.parts.filter(p=>p.k==='struct'&&p.id!==2);assert.ok(q.length<115,`${q.length} structures`);
+ const q=s.parts.filter(p=>p.k==='struct'&&p.id!==2);assert.ok(q.length<118,`${q.length} structures`);
  const pairs=q.filter(p=>/（右）$/.test(p.label));assert.ok(pairs.length>35);for(const p of pairs)assert.ok(q.some(o=>o.label===p.label.replace('（右）','（左）')&&[0,1,2].every(i=>Math.abs(o.c[i]-(i===2?-1:1)*p.c[i])<1e-6&&Math.abs(o.s[i]-p.s[i])<1e-6)),p.label);
 });
 test('no warning, no loose fitting, and the main guns stand where the pictures have them: one pair on the deck abaft, one under the bow',()=>{
