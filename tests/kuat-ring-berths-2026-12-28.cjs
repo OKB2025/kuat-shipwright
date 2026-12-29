@@ -3,6 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const cx=vm.createContext({console,performance,navigator:{language:'ja'}});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js','js/i18n.js','js/lang-en.js'])vm.runInContext(read(f),cx,{filename:f});
 const {C,R,G,D}=vm.runInContext('({C:Core,R:Rts,G:Gfx,D:YardFleetData.designs})',cx),plain=v=>JSON.parse(JSON.stringify(v)),P=G.YARD_PORT,Q=R.RING,T=R.RING_PORT;
+const RINGFRONT=Q.mid;
 const memo=new Map(),design=row=>{const k=String(row.key||row.src).split('#')[0];if(!memo.has(k)){const f=path.join(root,'data/examples',k),z=path.join(f,'prepared.json.gz');memo.set(k,{key:k,name:D[k].name,p:fs.existsSync(z)?JSON.parse(zlib.gunzipSync(fs.readFileSync(z))).profile:JSON.parse(fs.readFileSync(path.join(f,'combat.json'),'utf8')).p,info:D[k].info});}return memo.get(k);};
 const at=stage=>{const st=R.campaignNew(1);while(st.stage!==stage)R.campaignAdvance(st,st.stage);return st;},home=(()=>{const M=R.campaignMap(),p=M.sector.systems[M.home].planet;return {radius:p.radius,axis:p.axis||[0,1,0],yard:(p.ring[0]+p.ring[1])/2};})();
 
@@ -31,6 +32,23 @@ test('the return: in by an outer gate, round the tower to a berth, out by an inn
  for(const u of own)assert.ok(!b.kept.has(u.moored.i),'at a berth no other ship holds');assert.ok([...used.in].every(i=>i===0||i===3),'in by the outer mouths: '+[...used.in]);assert.ok(own.every(u=>R.ringIn(u.pos)));
  way='out';for(const u of own)u.hyperE=1e40;assert.equal(R.orderJump(w,own[0].group,w.campaign.stop).ok,true);assert.ok(run(900,()=>own.every(u=>u.sys!==w.campaign.home||u.warp)),'and away');assert.ok([...used.out].every(i=>i===1||i===2),'out by the inner mouths: '+[...used.out]);
  assert.deepEqual([...met],[],'nobody touched anything');assert.deepEqual(plain(fixed.map(u=>u.pos)),plain(stood));
+});
+// Found by the review of 2026-12-29: each of these stood still, was thrown kilometres, or went through what is shut.
+const dock=()=>{const w=R.campaignWorld(at('dock'),'dock',design),own=[...w.units.values()].filter(u=>u.side===0&&!u.fixed);return {w,b:R.campaignBase(w),own,g:w.groups.get(own[0].group),run:(s,done=()=>false)=>{const t=w.time+s;while(w.time<t){R.step(w,.25);if(done())return true;}return false;}};};
+const aside=(own)=>own.slice(1).forEach((u,i)=>{u.pos=[30000+i*3000,0,-60000];u.order={type:'hold'};});
+test('a ship at rest before a gate is let in, and one let go by the hand that flew it goes on from where it is',{timeout:240000},()=>{
+ for(const [p,hand] of [[[-8457,0,-14500],false],[[-9523,476,-14736],false],[[-2800,0,-3000],true]]){const {w,b,own,run}=dock(),u=own[0];aside(own);u.pos=p.slice();u.velocity=[0,0,0];if(hand){u.manual=true;R.step(w,.25);u.manual=false;u.order={type:'hold'};run(10);assert.ok(C.len(C.sub(u.pos,p))<50,'it is not carried off');}assert.equal(R.orderDock(w,u.id,b.id).ok,true);assert.ok(run(260,()=>u.moored?.phase==='held'),p+': '+u.pos.map(Math.round));}
+});
+test('a gate that is shut holds a ship that comes at it, and one it shuts on is put out',()=>{
+ for(const z of [-13700-600,-13700-290,-13700-100]){const {w,own,run}=dock(),u=own[0];aside(own);for(const h of w.units.values())if(h.door)R.orderGate(w,h.id,'shut');u.pos=[-8457,0,z];u.yaw=Math.PI/2;u.velocity=[0,0,0];R.orderUnit(w,u.id,{type:'move',point:[-5600,0,0]});run(60);assert.ok(R.ringDepth(u.pos)<=-u.p.len/2+1,z+' → '+Math.round(R.ringDepth(u.pos)));}
+});
+test('ordered away as a group, the moored ones too come to the place; a place at the tower or in the solid of the ring is taken as one that is free',{timeout:240000},()=>{
+ const {w,own,g,run}=dock();R.campaignMoor(w);assert.ok(own.every(u=>u.moored));R.orderGroup(w,g.id,{type:'move',point:[0,0,-40000]});assert.ok(run(420,()=>own.every(u=>u.pos[2]<-37000)),own.map(u=>u.pos.map(Math.round)).join(' | '));assert.ok(own.every(u=>u.order.type==='group'));
+ let far=0;for(const [to,near] of [[[-22000,0,-17200],null],[[0,0,0],3000]]){R.orderGroup(w,g.id,{type:'move',point:to});run(200,()=>{for(const u of own){const v=C.len(u.velocity);far=Math.max(far,C.len(C.sub(u.pos,u._was||u.pos))-Math.max(v,u._v||0)*.3);u._was=u.pos.slice();u._v=v;}return false;});if(near)assert.ok(own.every(u=>Math.hypot(u.pos[0],u.pos[2])>near),'not in the tower');}assert.ok(far<300,'nobody is thrown: '+Math.round(far)+' m');
+});
+test('from whichever system it comes, a group comes out on the open side of the ring and touches nothing',{timeout:240000},()=>{
+ const S=R.campaignMap().sector,h=R.campaignMap().home,from=S.systems[h].links.map(i=>S.edges[i]).map(e=>e.a===h?e.b:e.a);assert.ok(from.length>=2);
+ for(const f of from){const {w,own,g,run}=dock();for(const u of own){u.order={type:'group'};u.hyperE=1e40;u.sys=f;}g.sys=f;own.forEach((u,i)=>u.pos=[i*2000,0,0]);R.step(w,1);assert.equal(R.orderJump(w,g.id,h).ok,true);const t=w.time;while(w.time<t+2500&&!own.every(u=>u.sys===h&&!u.warp))R.step(w,1);assert.ok(own.every(u=>u.sys===h),'home from '+f);let hit=0;run(120,()=>{for(const u of own)if(u.lastBump?.t===w.time)hit++;return false;});assert.equal(hit,0);assert.ok(own.every(u=>u.pos[2]<-RINGFRONT),own.map(u=>u.pos.map(Math.round)).join(' | '));}
 });
 test('the harbour is no part of the fleet: neither its strength nor its losses, and the berths that ships of the garrison hold are not given away',()=>{
  for(const war of [false,true]){const st=at('dock');if(war)st.war=true;const w=R.campaignWorld(st,'dock',design),b=R.campaignBase(w);assert.equal(w.port.war,war);assert.ok(w.port.held.length>50);assert.equal(R.campaignRecord(w).sides[0].ships,4);const u=[...w.units.values()].find(u=>u.side===0&&!u.fixed),r=R.orderDock(w,u.id,b.id);assert.equal(r.ok,true);assert.ok(!b.kept.has(r.berth));}

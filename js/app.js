@@ -9146,7 +9146,7 @@ function selectPaletteDefinition(type,key){
  if(type==='part'){
   if(isAeroKind(key)){selectAeroPart(key);renderPanel();return;}
   st.template=null;st.equipmentId=null;st.structWing=null;
-  if(st.structForm==='reference'){st.structForm='trap';delete st.skinAsset;}
+  if(st.structForm==='reference'||st.structForm==='mesh'){st.structForm='trap';delete st.skinAsset;}/* the shape of an entry of the list (リング型クレーン) goes with the entry */
   st.part=key;st.partTool='place';st.weaponEntity='part';
  }else if(type==='fit'){
   st.template=null;st.fit=C.canonicalWeaponKind?.(key)||key;st.weaponEntity='fit';
@@ -10256,7 +10256,7 @@ function trialCruiseHTML(u){
 }
 function trialReset(){
  const flown=trial.fly?trialFlyRestore():false;if(flown)setTimeout(()=>{if(trial.on)trialHudRemount();},0);
- trial.door=trial.doorSide=null;trial.sky=null;trial.skyNow=undefined;trial.skySide=0;trial.skyIn=false;trial.skyHits=null;trial.resetGen=(trial.resetGen||0)+1;trial.planetBlast=null;trial.planetGone=null;
+ trial.door=trial.doorSide=trial.doorWas=null;trial.sky=null;trial.skyNow=undefined;trial.skySide=0;trial.skyIn=false;trial.skyHits=null;trial.resetGen=(trial.resetGen||0)+1;trial.planetBlast=null;trial.planetGone=null;
  if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{controlBrake:false,controlSpeed:null,recoilAt:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,drive:null,pedal:null,pad:null,level:false,t:0,last:0,scrapeT:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],dying:[],puffs:[],shocks:[],blasts:[],booms:[],wounds:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null,air0:0,low:false,fell:0,land:null,chart:null,ruins:null,cityThru:null,field:trial.ground?{u:pose.P[0],v:pose.P[2],r:trialFieldR()}:null});if(typeof wreckSweep==='function')wreckSweep();if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
  trial.rec={top:0,accel:null,run:null,turn:null,turnSpeed:0};trial.gun={shots:0,hits:0,kills:0,missiles:0};for(const l of trial.launchers){l.reload=0;l.queue=0;l.next=0;if(l.ammo0!=null)l.ammo=l.ammo0;}
  // The charging banks start full; their size is one volley per gun (more where a gun stores extra salvos).
@@ -10749,7 +10749,7 @@ async function trialStart(opts={}){
  requestAnimationFrame(()=>{requestDraw();});loadHideSoon();
 }
 function trialStop(){
- if(!trial.on)return;if(trial.battle?.me)delete trial.battle.me.trackId;/* regression review 2026-12-04 */if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.door=trial.doorSide=null;trial.sky=null;trial.skyNow=undefined;trial.hitcam=null;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;if(typeof trialWeaponSwitchBack==='function')trialWeaponSwitchBack();trial.rig=trial.walk=trial.weapon=trial.weaponSets=trial.weaponSwitch=null;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};
+ if(!trial.on)return;if(trial.battle?.me)delete trial.battle.me.trackId;/* regression review 2026-12-04 */if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.door=trial.doorSide=trial.doorWas=null;trial.sky=null;trial.skyNow=undefined;trial.hitcam=null;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;if(typeof trialWeaponSwitchBack==='function')trialWeaponSwitchBack();trial.rig=trial.walk=trial.weapon=trial.weaponSets=trial.weaponSwitch=null;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};
  document.body.classList.remove('trial-on');const hud=$('#trialHud');hud.hidden=true;hud.innerHTML='';hud.classList.remove('spectate');if(view)view.renderScale=1;
  if(view){if(trial.designCamera){view.cam=trial.designCamera.cam;view.off=trial.designCamera.off;}delete view.cam.frame;delete view.cam.far;delete view.cam.near;}
  trial.modelSeq=(trial.modelSeq||0)+1;try{YardEngineClient.post({type:'trialEnd'});}catch(e){}
@@ -12414,7 +12414,7 @@ function trialDoors(){
 // The flown ship before one that is shut.
 function trialDoorHold(dt){
  if(trial.door&&dt>0){const D=trial.door,to=D.want==='shut'?0:1;D.open=C.clamp(D.open+(to>D.open?1:to<D.open?-1:0)*dt/C.GATE.openS,0,1);}const B=trial.battle;if(!trial.rts||!B||!trial.rts.w?.doors)return;
- for(const d of trialDoors()){if(d.h.id===trial.rts.uid)continue;const q={pos:trialApplyT(B.E,tv.sub(trial.P,B.O)),doorSide:trial.doorSide||(trial.doorSide={})},v=trialApplyT(B.E,trial.V),f=trialApplyT(B.E,trialCol(trial.R,0)),r=R.doorReach(d.h,{p:trial.p,yaw:Math.atan2(f[2],f[0])}),was=tv.len(v);
+ for(const d of trialDoors()){if(d.h.id===trial.rts.uid)continue;const q={pos:trialApplyT(B.E,tv.sub(trial.P,B.O)),doorSide:trial.doorSide||(trial.doorSide={}),doorWas:trial.doorWas||(trial.doorWas={})},v=trialApplyT(B.E,trial.V),f=trialApplyT(B.E,trialCol(trial.R,0)),r=R.doorReach(d.h,{p:trial.p,yaw:Math.atan2(f[2],f[0])}),was=tv.len(v);
   if(R.doorKeep(d.h,q,r.half,r.r,v)){trial.P=tv.add(B.O,trialApply(B.E,q.pos));trial.V=trialApply(B.E,v);trial.warn='シールドゲートに接触';if(was-tv.len(v)>25)trial.hitFlash=Math.min(1,(trial.hitFlash||0)+.4);}}
 }
 // A round ends on it.

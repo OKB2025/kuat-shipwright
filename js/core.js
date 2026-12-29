@@ -28196,6 +28196,7 @@ function doorInit(w) { const l = [...w.units.values()].filter(u => isGateStation
 const doorsIn = (w, sys) => (w.doors || []).map(id => w.units.get(id)).filter(u => u && u.sys === sys && doorOf(u));
 // Whether a ship of its side is coming to it.
 function doorWanted(w, h, g) {
+ for (const u of w.units.values()) if (u.doorAsk?.id === h.id && w.time - u.doorAsk.t < 3 && alive(u) && u.sys === h.sys && u.side === h.side) return true;/* one whose way it bars (portWay), also at rest */
  for (const u of w.units.values()) { if (u === h || u.side !== h.side || u.sys !== h.sys || !alive(u) || u.out || u.fixed || u.moored || u.warp || !Array.isArray(u.pos)) continue;const q = C.doorAt(g, C.dockWorldToLocal(h, u.pos)), v = C.doorAt(g, C.dockWorldToLocal(h, add(u.pos, u.velocity || [0, 0, 0]))).s - q.s, L = u.p.len || 100;
   if (Math.hypot(q.u, q.v) > g.d * .75 + L || Math.abs(q.s) > Math.max(DOOR.near, Math.abs(v) * DOOR.ahead) + L * .5) continue;if (Math.abs(q.s) < L * .8 || v * q.s < -1) return true; }
  for (const s of w.squads.values()) if (s.side === h.side && s.sys === h.sys && s.n > 0 && (s.state === 'out' || s.state === 'return') && Array.isArray(s.pos)) { const q = C.doorAt(g, C.dockWorldToLocal(h, s.pos));if (Math.hypot(q.u, q.v) < g.d && Math.abs(q.s) < DOOR.near) return true; }
@@ -28208,14 +28209,14 @@ function doorTick(w, dt) {
 }
 // Nobody goes through one that is shut: q ({pos, doorSide: the side of each door it is on}) is held there, half: how far it reaches along the way through, r: about it, vel: what it has of speed into the shield is gone. true when it was set back.
 function doorKeep(h, q, half, r, vel) {
- const g = doorOf(h);if (!g) return false;const open = doorOpen(h), p = C.doorAt(g, C.dockWorldToLocal(h, q.pos)), S = q.doorSide || (q.doorSide = {}), s = S[h.id] ??= p.s < 0 ? -1 : 1;if (!C.gateHas(g, p.u, p.v, 1)) { if (Math.abs(p.s) > half) S[h.id] = p.s < 0 ? -1 : 1;return false; }if (p.s * s >= half) return false;
- const near = k => [0, 1, 2].map(i => i === g.ax ? g.at[i] + k : g.at[i] + (i === 1 ? p.v : p.u));if (open > 0 && C.doorStop(g, near(-1), near(1), open, r) == null) { if (p.s * s < -half) S[h.id] = -s;return false; }
- const n = C.bodyToWorld(h, [0, 1, 2].map(i => i === g.ax ? 1 : 0));q.pos = add(q.pos, scale(n, s * Math.min(half - p.s * s, 15)));if (vel) { const v = dot(vel, n) * s;if (v < 0) for (let i = 0; i < 3; i++) vel[i] -= n[i] * v * s; }return true;
+ const g = doorOf(h);if (!g) return false;const open = doorOpen(h), p = C.doorAt(g, C.dockWorldToLocal(h, q.pos)), S = q.doorSide || (q.doorSide = {}), s = S[h.id] ??= p.s < 0 ? -1 : 1;if (!C.gateHas(g, p.u, p.v, 1)) { if (Math.abs(p.s) > half) S[h.id] = p.s < 0 ? -1 : 1;if (q.doorWas) delete q.doorWas[h.id];return false; }if (p.s * s >= half) { (q.doorWas || (q.doorWas = {}))[h.id] = p.s * s;return false; }
+ const W = q.doorWas || (q.doorWas = {}), run = Math.max(0, (W[h.id] ?? p.s * s) - p.s * s);const near = k => [0, 1, 2].map(i => i === g.ax ? g.at[i] + k : g.at[i] + (i === 1 ? p.v : p.u));if (open > 0 && C.doorStop(g, near(-1), near(1), open, r) == null) { if (p.s * s < -half) S[h.id] = -s;W[h.id] = p.s * S[h.id];return false; }
+ const n = C.bodyToWorld(h, [0, 1, 2].map(i => i === g.ax ? 1 : 0));q.pos = add(q.pos, scale(n, s * Math.min(half - p.s * s, run + 15)));W[h.id] = p.s * s + Math.min(half - p.s * s, run + 15);/* back by what it came on, and 15 m of what it was in it already */if (vel) { const v = dot(vel, n) * s;if (v < 0) for (let i = 0; i < 3; i++) vel[i] -= n[i] * v * s; }return true;
 }
 const doorReach = (h, u) => { const g = doorOf(h), n = C.bodyToWorld(h, [0, 1, 2].map(i => i === g.ax ? 1 : 0)), k = Math.min(1, Math.abs(dot([Math.cos(u.yaw || 0), 0, Math.sin(u.yaw || 0)], n))), L = (u.p.len || 100) / 2, W = (u.p.width || L * .8) / 2, H = (u.p.height || L * .4) / 2;return {half: L * k + W * Math.sqrt(1 - k * k), r: Math.hypot(W, H) * (1 + C.GATE.margin) + C.GATE.marginM}; };
 function doorHold(w, sys, us) {
  for (const h of doorsIn(w, sys)) {
-  for (const u of us) { if (u === h || u.fixed || u.moored || u.docked || u.manual || u.warp || !alive(u) || !Array.isArray(u.pos)) continue;if (u.velocity) u.velocity = [...u.velocity];const q = doorReach(h, u);doorKeep(h, u, q.half, q.r, u.velocity); }
+  for (const u of us) { if (u.manual || u.moored) { if (u.doorSide) { delete u.doorSide;delete u.doorWas; }continue; }/* where it is let go it is taken as it stands */if (u === h || u.fixed || u.docked || u.warp || !alive(u) || !Array.isArray(u.pos)) continue;if (u.velocity) u.velocity = [...u.velocity];const q = doorReach(h, u);doorKeep(h, u, q.half, q.r, u.velocity); }
   for (const s of w.squads.values()) { if (s.sys !== sys || !(s.n > 0) || s.state !== 'out' && s.state !== 'return' || s.lift || !Array.isArray(s.pos)) continue;doorKeep(h, s, 0, C.GATE.marginM, s.vel);for (const q of s.ind || []) if (q.pos) doorKeep(h, q, 0, C.GATE.marginM, q.vel); }
  }
 }
@@ -28509,6 +28510,10 @@ function formationTemplate(kind, n = 6) {
 // cruise where that is less (as C.unitSpeedLimit for a stowed ship); craft alone, their own top speed at most (set where the velocity is).
 const ARRIVE_RUN = Object.freeze({brake: .3/* ★ the share of the usable acceleration the way to brake is reckoned with (as TF.stowedBrake) */});
 function arriveSpeed(scene, p, us) { let v = C.controlledSpeedAt(scene, p); for (const u of us) { /* 2026-12-16 J12-c-0 第4弾 (user「小型機の速度が過去の式で制限されてない？」): a craft stows its shield as a ship does */ const cr = C.unitCruise(u)/* (physics review) a craft by its own cruise */; v = Math.min(v, C.normalTopSpeed(u)/* 2026-12-22 #184: its MGLT in normal travel */, Math.max(u.p.maxSpeed || 0, Math.min(cr?.speedMps || 0, cr?.topSpeedMps ?? C.WAKE_TOP_SPEED))); } return v; }
+// Where the battle lies before a planet's ring (sy.berth) a group comes out on its open side, whichever system it comes from: the ring and the planet stand on the other.
+const ringArrive = (sy, d) => sy?.berth ? norm([d[0] * .4/* steep enough that the line, and groups beside each other on it, clear what stands out from the ring */, 0, -1]) : d;
+// How far a group may run on from p the way fw before it stands well off the ring and what stands out from it, room for the ships of a formation to lie beside each other; endless elsewhere.
+function ringOff(sy, p, fw) { if (!sy?.berth || !(fw[2] > 0)) return Infinity;const at = z => Math.max(0, (z - p[2]) / fw[2]), t = at(-RING.mid - (RING.beside - RING.lip) - RING.off);return Math.abs(p[0] + fw[0] * t) < RING.near - RING.off ? t : at(-RING.mid - (RING.far - RING.lip) - RING.off); }
 function deployGroup(w, g, fromSys, slot = null) {
  const S = w.sector.systems, sys = S[g.sys];let dir;const dp = fromSys == null && !g.deployed ? g.deploy : null;g.deployed = true;
  // SBOX heading: degrees clockwise from the top of the map (north, sector -y); the group stands off the system on the far side and faces it.
@@ -28516,7 +28521,7 @@ function deployGroup(w, g, fromSys, slot = null) {
  else if (fromSys != null) { const a = S[fromSys].pos, b = sys.pos, d = norm([a[0] - b[0], 0, a[1] - b[1]]); dir = d; }
  else if (sideBearing(w, g.side, sys.pos)) { const b = sideBearing(w, g.side, sys.pos); dir = norm([b[0], 0, b[1]]); }
  else { const nb = sys.links.map(ei => w.sector.edges[ei]).map(e => S[e.a === sys.id ? e.b : e.a]).sort((p, q) => routeCost(w.sector, q.id, w.sides[g.side === 0 ? 1 : 0].start) - routeCost(w.sector, p.id, w.sides[g.side === 0 ? 1 : 0].start))[0], c = nb ? nb.pos : [w.sector.size / 2, w.sector.size / 2], d = norm([c[0] - sys.pos[0], 0, c[1] - sys.pos[1]]); dir = len(d) > 0 ? d : [1, 0, 0]; }
- const pull = fromSys != null && g.pulled?.sys === g.sys ? g.pulled : null;delete g.pulled;if (pull) dir = scale(pull.dir, -1);/* 2026-12-28 brought out on its way past (wellCatch): there, heading as it was */
+ if (fromSys != null) dir = ringArrive(sys, dir);const pull = fromSys != null && g.pulled?.sys === g.sys ? g.pulled : null;delete g.pulled;if (pull) dir = scale(pull.dir, -1);/* 2026-12-28 brought out on its way past (wellCatch): there, heading as it was */
  const us = flagFirst(g, g.units.map(id => w.units.get(id)).filter(alive)), fw = scale(dir, -1), side = [-dir[2], 0, dir[0]], dist = fromSys != null || w.siege?.attacker === g.side && dp?.heading != null && dp.sys == null/* 2026-12-26 a siege: from the side the scenario says, as far off as the others that arrive, not among the defenders */ ? RULES.arrive : 30000;
  if (slot == null) { slot = 0; for (const h of w.groups.values()) if (h !== g && h.side === g.side && h.sys === g.sys && !h.transit) slot++; }
  const spanOf = (m, o) => m.length ? Math.max(...o.map(q => Math.abs(q[2]))) * 2 + formationGaps(m).gz : 0, offs = us.length ? groupSlots(w, g, us).offs : [], beside = slot > 0 ? [...w.groups.values()].filter(h => h !== g && h.side === g.side && h.sys === g.sys && !h.transit).map(h => { const m = flagFirst(h, h.units.map(id => w.units.get(id)).filter(alive));return m.length ? spanOf(m, groupSlots(w, h, m).offs) : 0; }) : []/* 2026-12-28 room for the widest of them */, width = Math.max(4000, spanOf(us, offs), ...beside), shift = (slot % 2 ? 1 : -1) * Math.ceil(slot / 2) * (width + 3000);
@@ -29034,7 +29039,7 @@ function arrivalLine(w, side, sys, dir, lat = 0, halfWidth = 0) {
  return {dir, right, lat: l, edge, min: Math.min(min, edge), blocks};
 }
 // What a group may choose for its next arrival in `dest` (for the order's display): the line and the range of its stop.
-function arrivalOptions(w, gid, dest) { const g = w.groups.get(gid), S = w.sector.systems; if (!g || g.sys == null || !S[dest]) return null; const a = S[g.sys].pos, b = S[dest].pos, dir = norm([a[0] - b[0], 0, a[1] - b[1]]); const arr = g.arrive && (g.arrive.dest == null || g.arrive.dest === dest) ? g.arrive : null, line = arrivalLine(w, g.side, dest, dir, arr?.offset || 0); return {...line, stop: clamp(arr?.stop ?? RULES.arrive, line.min, line.edge), formation: arr?.formation || null}; }/* the line of a direct jump from where the group is; a group coming by way of other systems comes in from the last of them, and groups arriving together stand side by side (deployGroup) */
+function arrivalOptions(w, gid, dest) { const g = w.groups.get(gid), S = w.sector.systems; if (!g || g.sys == null || !S[dest]) return null; const a = S[g.sys].pos, b = S[dest].pos, dir = ringArrive(S[dest], norm([a[0] - b[0], 0, a[1] - b[1]])); const arr = g.arrive && (g.arrive.dest == null || g.arrive.dest === dest) ? g.arrive : null, line = arrivalLine(w, g.side, dest, dir, arr?.offset || 0); return {...line, stop: clamp(arr?.stop ?? RULES.arrive, line.min, line.edge), formation: arr?.formation || null}; }/* the line of a direct jump from where the group is; a group coming by way of other systems comes in from the last of them, and groups arriving together stand side by side (deployGroup) */
 // The player's choice for the group's next arrival: the sideways shift of its line (m), where on the line it stops (m from the
 // centre) and the formation it comes out in. null clears it.
 function setArrival(w, gid, o) {
@@ -29089,7 +29094,7 @@ function arriveGroup(w, g) {
  // v21.2 It drops out on its line of approach facing in; left to itself (no order of its own) it then makes for the
  // middle of the system along that line, stopping RULES.inboundStop short of it in its own lane.
  { const guide = w.units.get(g.flag) || g.units.map(id => w.units.get(id)).find(alive);g.inbound = null;
-  if (guide && !pulled/* 2026-12-28 brought out by a well it was going on, not in */) { const fw = [Math.cos(guide.yaw), 0, Math.sin(guide.yaw)], r = Math.hypot(guide.pos[0], guide.pos[2]), go = Math.max(0, r - RULES.inboundStop);const av = g.arriveVel, run = av ? av.ahead ? len(av.ahead) : av.run || 0 : 0;if (go > RULES.inboundDone) g.inbound = {sys: g.sys, point: add(guide.pos, scale(fw, go)), dir: fw, stop: add(guide.pos, scale(fw, Math.min(go, run)))/* 2026-12-23 where it was to come to rest (deployGroup): it looks round from there first */}; } }
+  if (guide && !pulled/* 2026-12-28 brought out by a well it was going on, not in */) { const fw = [Math.cos(guide.yaw), 0, Math.sin(guide.yaw)], r = Math.hypot(guide.pos[0], guide.pos[2]), go = Math.min(ringOff(w.sector.systems[g.sys], guide.pos, fw), Math.max(0, r - RULES.inboundStop));const av = g.arriveVel, run = av ? av.ahead ? len(av.ahead) : av.run || 0 : 0;if (go > RULES.inboundDone) g.inbound = {sys: g.sys, point: add(guide.pos, scale(fw, go)), dir: fw, stop: add(guide.pos, scale(fw, Math.min(go, run)))/* 2026-12-23 where it was to come to rest (deployGroup): it looks round from there first */}; } }
  // v20.6 The ships come out one after another too: the flagship first, then the rest, largest first
  // (a tower with its charge). Until its turn (warp.t below 0) a ship is not yet there to see or shoot.
  const us = g.units.map(id => w.units.get(id)).filter(alive), towedBy = new Map();
@@ -30564,7 +30569,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
     else if (o.type === 'dock' && t && t.side === u.side && alive(t) && !t.warp) { const ds = C.dockState(t, u); if (ds) { const mine = dockLane(w, t, u, ds), close = ds.inside || ds.through || len(sub(ds.local, ds.approach)) < (u.p.len || 10) * C.DOCK.margin + 200; dest = mine ? (close ? ds.berthWorld : ds.approachWorld) : C.dockLocalToWorld(t, add(ds.approach, scale(ds.mouth.n, 800 + (u.p.len || 10) * 3)))/* waiting its turn: well clear of the mouth */; speedCap = Math.max(0, u.p.maxSpeed || 0); attack = false; } }
    }
   }
-  if (dest && (w.doors || w.sector.systems[sys]?.berth)) { const q = portWay(w, sys, u, dest);dest = q.dest;if (q.slow) { speedCap = Math.min(speedCap, DOOR.speed);if (steer && len(steer) > speedCap) steer = scale(norm(steer), speedCap); } }/* 2026-12-28 in and out of the ring's harbour by its mouths, when the gate is open */
+  if (dest && (w.doors || w.sector.systems[sys]?.berth)) { const q = portWay(w, sys, u, dest);dest = q.dest;if (q.slow) { speedCap = Math.min(speedCap, DOOR.speed, q.speed);if (steer && len(steer) > speedCap) steer = scale(norm(steer), speedCap); } }/* 2026-12-28 in and out of the ring's harbour by its mouths, when the gate is open */
   // v21 A ready composite beam takes the helm: the bow turns onto its target (the beam is fixed dead ahead).
   let swAim = false;if (!peace && !u.out) { const sy = C.swHeading(u, us.filter(x => x.side !== u.side && !x.warp && !x.dead && known(w, u.side, x, 2)/* X-4 */).map(x => asSeen(w, u.side, x))); if (sy != null) { swAim = true; head = sy; if (!dest) dest = [...u.pos]; } }
   // 2026-12-27 So do charged beams in the hatches (hatchHelm): the ship lies with that side to its target, somewhat below it. Not on a course or to a place it is ordered to, nor in a jump or a tow.
@@ -32137,7 +32142,7 @@ function sysPlanet(w, sys) { const sy = w.sector?.systems?.[sys], radius = sy?.p
 // The naval harbour in the ring (Gfx.YARD_PORT builds it; tests/kuat-ring-berths-2026-12-28.cjs holds the two together), in m about the middle of its four mouths, which lie side by side on the ring's outer face. hub: the stretch; x, y, lip: that middle in the stretch's frame (z about the circle its middle lies on);
 // mouths: their middles along the ring, half, high: half the width and height of each: the outer two are the way in, the inner two the way out. Behind them (hall: how deep the walls between them go; end: the back wall) a room, a hexagon seen from above, its middle `mid` m inside, room to its sides, tall half its height; the tower of berths stands in it, and the battle's middle is there.
 // ★ ours: lane: the circle about the tower that ships go round on; far, inn, tall, beside, near: the band the rest of the ring fills, which no ship under orders goes into; clear: what a ship keeps from the walls.
-const RING = Object.freeze({hub: 4, x: 13952.14, y: -251.84, lip: 86033.13, mouths: Object.freeze([-8457.21, -2819.07, 2819.07, 8457.21]), half: 2608.92, high: 2093.26, hall: 4000, end: 21400, mid: 13700, room: 7200, tall: 4400, lane: 5600, beside: 93000, near: 60000, far: 114000, inn: -112000, band: 52000, clear: 60});
+const RING = Object.freeze({hub: 4, x: 13952.14, y: -251.84, lip: 86033.13, mouths: Object.freeze([-8457.21, -2819.07, 2819.07, 8457.21]), half: 2608.92, high: 2093.26, hall: 4000, end: 21400, mid: 13700, room: 7200, tall: 4400, lane: 5600, beside: 93000, near: 60000, far: 114000, inn: -112000, band: 52000, clear: 60, off: 8000});
 const RING_WIDE = RING.mouths[3] + RING.half;
 const ringRadius = sy => Array.isArray(sy?.planet?.ring) && sy.planet.ring[0] > 1 ? sy.planet.radius * (sy.planet.ring[0] + sy.planet.ring[1]) / 2 : 0;
 function ringBerth(sy) { if (!ringRadius(sy)) return false;sy.berth = {hub: RING.hub, at: [RING.x, RING.y, RING.lip - RING.mid]};return true; }
@@ -32149,23 +32154,37 @@ function ringIn(p, more = 0) { const d = ringDepth(p);if (ringRoomOff(p) <= RING
 function ringHold(w, sys, u) {
  const sy = w.sector?.systems?.[sys], r = sy?.berth && ringRadius(sy);if (!r || u.manual || u.moored || u.fixed || !Array.isArray(u.pos)) return false;
  const lose = n => { if (u.velocity) { const v = dot(u.velocity, n);if (v < 0) u.velocity = sub(u.velocity, scale(n, v)); } }, L = (u.p.len || 100) / 2, W = (u.p.width || L * .8) / 2, H = (u.p.height || L * .4) / 2, d = ringDepth(u.pos), k = ringMouth(u.pos);
- const side = (n, over) => { if (!(over > 0)) return false;u.pos = add(u.pos, scale(n, over));lose(n);return true; }, within = (i, mid, half) => { const v = u.pos[i] - mid, s = Math.sign(v) || 1, n = [0, 0, 0];n[i] = -s;return side(n, Math.abs(v) - Math.max(0, half)); };
+ const most = Math.max(250, len(u.velocity || [0, 0, 0]) * .5)/* no farther at once than it can have come in: one let go in the midst of it (by the hand that flew it) glides out */, side = (n, over) => { if (!(over > 0)) return false;u.pos = add(u.pos, scale(n, Math.min(over, most)));lose(n);return true; }, within = (i, mid, half) => { const v = u.pos[i] - mid, s = Math.sign(v) || 1, n = [0, 0, 0];n[i] = -s;return side(n, Math.abs(v) - Math.max(0, half)); };
  if (ringIn(u.pos) || k >= 0 && d > -L && d <= 0) {
   let any = false;if (d < RING.hall + L * .4 && k >= 0) { any = within(0, RING.mouths[k], RING.half - W - RING.clear);return within(1, 0, RING.high - H - RING.clear) || any; }
   const low = Math.abs(u.pos[1]) <= RING.high - H - RING.clear, room = ringRoomOff(u.pos) <= RING.room;for (const n of RING_SIDES) if (!low && room || n[1] > .1) any = side([-n[0], 0, -n[1]], n[0] * u.pos[0] + n[1] * u.pos[2] - (RING.room - W - RING.clear)) || any;
   if (room) return within(1, 0, RING.tall - H - RING.clear) || any;any = within(1, 0, RING.high - H - RING.clear) || any;return within(0, 0, RING_WIDE - W - RING.clear) || any;
  }
- const at = Math.abs(u.pos[0]);if (at < 9000 && Math.abs(u.pos[1]) > RING.tall && Math.abs(u.pos[1]) < 9500 && d < RING.mid + 5800) return side([0, Math.sign(u.pos[1]), 0], RING.tall + 300 + H + RING.clear - Math.abs(u.pos[1]));/* over the room's roof and under its floor: the greatest ships' berths */
- const P = sysPlanet(w, sys), y = u.pos[1] - P.center[1], x = u.pos[0] - P.center[0], z = u.pos[2] - P.center[2], q = hyp(x, z), up = RING.band + H - Math.abs(y), out = r + (z > 0 ? RING.far : at < RING_WIDE + 2000 ? RING.lip : at < RING.near ? RING.beside : RING.far) + L - q, inn = q - (r + RING.inn - L);
- if (up <= 0 || out <= 0 || inn <= 0) return false;const by = Math.min(up, out, inn), n = by === up ? [0, Math.sign(y) || 1, 0] : scale([x / q, 0, z / q], by === out ? 1 : -1);
- u.pos = add(u.pos, scale(n, by));lose(n);return true;
+ const q = ringOver(w, sys, u.pos, L, H);return q ? side(q.n, q.over) : false;
+}
+// How a place lies in what is solid of the ring outside the harbour, for a hull L, H (half its length and height): {n, over}: out of it that way, so far; null where it is free. What stands beside the harbour comes farther out than its mouths (RING.beside), and the rest of the ring farther still (far):
+// before the mouths, over the room's roof and under its floor there is open space, the greatest ships' berths.
+function ringOver(w, sys, pos, L, H) {
+ const sy = w.sector.systems[sys], r = ringRadius(sy), P = sysPlanet(w, sys), at = Math.abs(pos[0]), sx = Math.sign(pos[0]) || 1, high = Math.abs(pos[1]), sy1 = Math.sign(pos[1]) || 1, d = ringDepth(pos), y = pos[1] - P.center[1], x = pos[0] - P.center[0], z = pos[2] - P.center[2], q = hyp(x, z), up = RING.band + H - Math.abs(y), col = RING_WIDE + 2000, low = RING.tall + 300 + H + RING.clear;
+ const out = r + (z > 0 ? RING.far : at < col ? RING.lip : at < RING.near ? RING.beside : RING.far) + L - q, inn = q - (r + RING.inn - L);if (up <= 0 || out <= 0 || inn <= 0) return null;
+ const roof = at < RING_ROOF.x && high > RING.tall && high < RING_ROOF.y && d < RING_ROOF.z, l = [[up, [0, Math.sign(y) || 1, 0]], [out, [x / q, 0, z / q]], [inn, [-x / q, 0, -z / q]]];if (roof) return high < low ? {n: [0, sy1, 0], over: low - high} : null;
+ if (z <= 0) { if (at >= col && q >= r + RING.lip + L) l.push([at - col, [-sx, 0, 0]]);if (at >= RING.near && q >= r + RING.beside + L) l.push([at - RING.near, [-sx, 0, 0]]);
+  if (d < RING_ROOF.z && high > low && high < RING_ROOF.y && at >= RING_ROOF.x) l.push([at - RING_ROOF.x + 1, [-sx, 0, 0]]);if (at < RING_ROOF.x && d < RING_ROOF.z && high >= RING_ROOF.y) l.push([high - RING_ROOF.y + 1, [0, -sy1, 0]]);if (at < RING_ROOF.x && high > low && high < RING_ROOF.y && d >= RING_ROOF.z) l.push([d - RING_ROOF.z + 1, [0, 0, -1]]); }
+ const b = l.reduce((m, q) => q[0] < m[0] ? q : m);return {n: b[1], over: b[0]};
+}
+const RING_ROOF = Object.freeze({x: 9000, y: 9500, z: 19500});
+// Round what stands beside the harbour, for a ship outside that goes to a place outside: out before the ring, along it, and in again; null when the straight way is free. A place in the solid of it is taken as the nearest one that is free.
+function ringRound(w, sys, u, to) {
+ const L = (u.p.len || 100) / 2, H = (u.p.height || L * .8) / 2;let t = to;for (let i = 0; i < 4; i++) { const q = ringOver(w, sys, t, L, H);if (!q) break;t = add(t, scale(q.n, q.over + 50)); }if (ringOver(w, sys, u.pos, L, H)) return t;
+ const v = sub(t, u.pos);let bar = false;for (let i = 1; i < 32 && !bar; i++) bar = !!ringOver(w, sys, add(u.pos, scale(v, i / 32)), L, H);if (!bar) return t;
+ const far = Math.max(Math.abs(u.pos[0]), Math.abs(t[0])) >= RING.near - 2000, z = -RING.mid - ((far ? RING.far : RING.beside) - RING.lip) - L - 900 - (far ? 1500 : 0);return u.pos[2] > z + 400 ? [u.pos[0], u.pos[1], z - 300] : [t[0], t[1], z - 300];
 }
 // Where a ship that is to go into the harbour, out of it or about in it steers first; null when its way is free. to: where it goes. In by the outer mouths, out by the inner ones, about the tower on a circle (RING.lane), at its berth's height once it is in the room.
 function ringWay(sy, u, to) {
  if (!sy?.berth) return null;const from = ringIn(u.pos), into = ringIn(to);if (!from && !into) return null;
- const L = u.p.len || 100, W = (u.p.width || L * .4) / 2, H = (u.p.height || L * .2) / 2, d = ringDepth(u.pos), wide = Math.max(0, RING.half - W - RING.clear * 2), high = Math.max(0, RING.high - H - RING.clear * 2), k = ringMouth(u.pos), deep = RING.hall + L * .6 + 300, place = (x, y, z) => [x, clamp(y, -high, high), z - RING.mid], line = i => clamp(u.pos[0], RING.mouths[i] - wide, RING.mouths[i] + wide);
+ const L = u.p.len || 100, W = (u.p.width || L * .4) / 2, H = (u.p.height || L * .2) / 2, d = ringDepth(u.pos), round = Math.hypot(W, H) * (1 + C.GATE.margin) + C.GATE.marginM/* what the gate's frame has to let through */, wide = Math.max(0, RING.half - round - 320), high = Math.max(0, RING.high - round - 320), k = ringMouth(u.pos), deep = RING.hall + L * .6 + 300, place = (x, y, z) => [x, clamp(y, -high, high), z - RING.mid], line = i => clamp(u.pos[0], RING.mouths[i] - wide, RING.mouths[i] + wide);
  if (into && d < deep && !(d > RING.hall && k < 0)) {/* not in the room yet */
-  if (k >= 0 && d > -Math.max(1500, L * 1.6) && Math.abs(u.pos[0] - line(k)) < 60 && Math.abs(u.pos[1]) < high + 60 && (d > 0 || k === 0 || k === 3)) return place(line(k), u.pos[1], deep + 200);
+  if (k >= 0 && d > -Math.max(1500, L * 1.6) && Math.abs(u.pos[0] - line(k)) < 130 && Math.abs(u.pos[1]) < high + 130 && (d > 0 || k === 0 || k === 3)) return place(line(k), u.pos[1], deep + 200);
   const i = Math.abs(u.pos[0]) > 3000 ? (u.pos[0] < 0 ? 0 : 3) : to[0] < 0 ? 0 : 3, n = u.order?.berth, q = n == null ? 0 : n % 4;
   if (Math.abs(u.pos[0]) > RING_WIDE + 1000 || d > 0) return [RING.mouths[i] + (q - 1.5) / 1.5 * wide * .55, n == null ? 0 : (q - 1.5) * 400, -RING.mid - 9500 - q * 1200];/* from the side: round the corner of what stands beside the harbour, each on a way of its own */
   return n == null ? place(clamp(u.pos[0], RING.mouths[i] - wide * .5, RING.mouths[i] + wide * .5), u.pos[1], -Math.max(1200, L)) : place(RING.mouths[i] + (q - 1.5) / 1.5 * wide * .55, (n >> 2) % 2 ? high * .3 : 0, -Math.max(1200, L));/* those that come together keep to ways of their own */
@@ -32174,7 +32193,7 @@ function ringWay(sy, u, to) {
  if (!into) {/* on its way out */
   if (k >= 0 && d < deep) return place(line(k), u.pos[1], -L * 1.6 - 400);const i = u.pos[0] < 0 ? 1 : 2, a = Math.atan2(u.pos[2], u.pos[0]), q = angle(-Math.PI / 2 - a);
   if (d > deep + 1200 || Math.abs(q) > 1) { if (Math.abs(q) > .55 && Math.hypot(u.pos[0], u.pos[2]) > 2000) return ringLane(u, a + Math.sign(q) * Math.min(.45, Math.abs(q)), 0, high); }
-  return Math.abs(u.pos[0] - RING.mouths[i]) < wide && Math.abs(u.pos[1]) < high + 60 ? place(line(i), u.pos[1], -L * 1.6 - 400) : place(RING.mouths[i], 0, deep + 100);
+  return Math.abs(u.pos[0] - RING.mouths[i]) < wide + 130 && Math.abs(u.pos[1]) < high + 130 ? place(line(i), u.pos[1], -L * 1.6 - 400) : place(RING.mouths[i], 0, deep + 100);
  }
  const a = Math.atan2(u.pos[2], u.pos[0]), far = Math.hypot(to[0], to[2]);if (far < 2000) return null;const b = Math.atan2(to[2], to[0]), q = angle(b - a);
  if (Math.abs(q) > .3) return ringLane(u, a + Math.sign(q) * Math.min(.45, Math.abs(q)), to[1], high);
@@ -32184,9 +32203,20 @@ function ringWay(sy, u, to) {
 function ringLane(u, a, y, high) { const inside = ringRoomOff(u.pos) < RING.room - (u.p.width || 100) / 2 - RING.clear;return [Math.cos(a) * RING.lane, inside ? y : clamp(y, -high, high), Math.sin(a) * RING.lane]; }
 // Where a ship steers that goes to `to`: by the mouth of the ring's hall, and no farther than a shield gate that is not open yet. slow: it is in the hall or before it.
 function portWay(w, sys, u, to) {
- const sy = w.sector.systems[sys], L = u.p.len || 100, on = !!sy?.berth && (ringIn(u.pos) || Math.abs(u.pos[0]) < RING_WIDE + L * 2 && Math.abs(u.pos[1]) < RING.high + L * 2 && ringDepth(u.pos) > -4500 && ringDepth(u.pos) <= 0);let dest = ringWay(sy, u, to) || to;
- for (const h of doorsIn(w, sys)) { const g = doorOf(h), a = C.dockWorldToLocal(h, u.pos), b = C.dockWorldToLocal(h, dest), q = C.doorAt(g, a), s = q.s < 0 ? -1 : 1;if (Math.abs(q.s) < L * .5 || C.doorStop(g, a, b, doorOpen(h) >= 1 ? 1 : 0) == null) continue;const c = a.slice();c[g.ax] = g.at[g.ax] + s * (DOOR.wait + L * .5);dest = C.dockLocalToWorld(h, c); }
- return {dest, slow: on};
+ const sy = w.sector.systems[sys], L = u.p.len || 100, on = !!sy?.berth && (ringIn(u.pos) || Math.abs(u.pos[0]) < RING_WIDE + L * 2 && Math.abs(u.pos[1]) < RING.high + L * 2 && ringDepth(u.pos) > -4500 && ringDepth(u.pos) <= 0);let speed = Infinity;
+ if (sy?.berth) { const r = Math.hypot(to[0], to[2]);if (u.order?.type !== 'dock' && ringIn(to) && r < RING.lane) { const a = r > 500 ? Math.atan2(to[2], to[0]) : Math.atan2(u.pos[2], u.pos[0]);to = [Math.cos(a) * RING.lane, to[1], Math.sin(a) * RING.lane]; }/* the tower stands there: before it */if (!ringIn(u.pos) && !ringIn(to) && !(ringMouth(u.pos) >= 0 && ringDepth(u.pos) > -L)) to = ringRound(w, sys, u, to); }
+ let dest = ringWay(sy, u, to) || to;if (on) speed = ringYield(w, u, dest);
+ for (const h of doorsIn(w, sys)) { const g = doorOf(h), a = C.dockWorldToLocal(h, u.pos), b = C.dockWorldToLocal(h, dest), q = C.doorAt(g, a), s = q.s < 0 ? -1 : 1;const open = doorOpen(h) >= 1;if (C.doorStop(g, a, b, open ? 1 : 0, open ? doorReach(h, u).r : 0) == null) continue;const c = a.slice();
+  if (open) { for (const i of [0, 1, 2]) if (i !== g.ax) c[i] = g.at[i];c[g.ax] += (b[g.ax] - a[g.ax]) * Math.min(1, L / Math.max(1, Math.abs(b[g.ax] - a[g.ax]))) * (Math.abs(q.s) > L ? .5 : 0);dest = C.dockLocalToWorld(h, c);continue; }/* it is open, but its frame stands in the way: toward its middle first */
+  if (Math.abs(q.s) < L * .5) { u.doorAsk = {id: h.id, t: w.time};continue; }c[g.ax] = g.at[g.ax] + s * (DOOR.wait + L * .5);dest = C.dockLocalToWorld(h, c);if (Math.abs(q.s) < DOOR.near + L) u.doorAsk = {id: h.id, t: w.time}; }
+ return {dest, slow: on, speed};
+}
+// In the harbour's ways one follows the other: how fast a ship may go for those under way close before it (m/s).
+function ringYield(w, u, dest) {
+ const v = sub(dest, u.pos), l = len(v);if (!(l > 1)) return Infinity;let s = Infinity;
+ for (const x of w.units.values()) { if (x === u || x.fixed || !alive(x) || x.sys !== u.sys || x.side !== u.side || x.warp || x.manual || !Array.isArray(x.pos) || x.moored && x.moored.phase !== 'out') continue;const q = sub(x.pos, u.pos), r = len(q), gap = (x.p.len + u.p.len) * .5 + 250, xv = x.velocity || [0, 0, 0], go = len(xv);if (r > gap + 1500 || dot(q, v) < r * l * .5 || !(go > 5 || x.doorAsk && w.time - x.doorAsk.t < 3)) continue;
+  if (go > 5 && dot(q, xv) < -r * go * .5 && String(u.id) < String(x.id)) continue;/* bow to bow: the one of them goes on */s = Math.min(s, Math.max(12, (r - gap) * .12)); }
+ return s;
 }
 // Where one that leaves the harbour goes first: before the nearer of the two ways out.
 const ringLeave = u => [RING.mouths[u.pos[0] < 0 ? 1 : 2], 0, -RING.mid - (u.p.len || 100) * 3];
@@ -33579,7 +33609,7 @@ function mooringTaken(w, h, except = null) { const out = [];for (const x of w.un
 // The berth for u at h: the free one nearest to it at which it lies clear of the others. {i, seat} or null.
 function mooringFor(w, h, u) {
  const l = h.p.berths || [];if (!l.length || h.p.maxSpeed > 0) return null;const taken = mooringTaken(w, h, u);let best = null;
- l.forEach((m, i) => { if (!mooringWorks(h, i) || h.kept?.has(i) || taken.some(q => q.i === i)) return;const seat = moorSeat(h, m, u.p);if (!seat || h.kept && (u.p.width || 0) > RING_PORT.beside && [i - 1, i + 1].some(j => h.kept.get((j + l.length) % l.length)) || taken.some(q => { const s = moorSeat(h, l[q.i], q.x.p);return s && !C.mooringClear(seat, u.p, s, q.x.p); })) return;
+ l.forEach((m, i) => { if (!mooringWorks(h, i) || h.kept?.has(i) || taken.some(q => q.i === i)) return;const seat = moorSeat(h, m, u.p);if (!seat || h.kept && (u.p.width || 0) > RING_PORT.beside && [i - 1, i + 1].some(j => h.kept.get((j + l.length) % l.length)) || taken.some(q => { const s = moorSeat(h, l[q.i], q.x.p);return s && (!C.mooringClear(seat, u.p, s, q.x.p) || h.fixed && len(sub(seat.at, s.at)) < ((u.p.width || 0) + (q.x.p.width || 0)) / 2 + 150/* they are drawn in side by side */); })) return;
   const d = len(sub(C.dockLocalToWorld(h, add(seat.at, scale(m.n, seat.out))), u.pos));if (!best || d < best.d) best = {i, seat, d}; });
  return best;
 }
@@ -33612,6 +33642,7 @@ function depotCraft(w, h, u, dt) {
 }
 // The stations' own craft, and the computer's hurt ships: they come in by themselves and go when they are whole.
 function mooringTick(w, dt) {
+ for (const u of w.units.values()) { if (!u.order?.leave || !alive(u) || u.sys == null || ringInside(w, u)) continue;const g = w.groups.get(u.group);if (!g || g.waitJump || (!g.order || g.order.type === 'auto' || g.order.type === 'hold') && g.units.some(id => { const x = w.units.get(id);return x !== u && alive(x) && x.sys === u.sys && ringInside(w, x); })/* its place would be in there again */) continue;u.order = {...u.order, type: 'group'};delete u.order.point;delete u.order.leave;stir(w, u.sys); }
  const all = [];for (const h of w.units.values()) if (alive(h) && h.p.berths?.length && h.sys != null) all.push(h);if (!all.length) return;const hosts = all.filter(h => !h.out);for (const h of hosts) depotCraft(w, h, h, dt);
  if ((w.timers.moor = (w.timers.moor ?? 0) - dt) > 0) return;w.timers.moor = 5;
  for (const u of w.units.values()) {
