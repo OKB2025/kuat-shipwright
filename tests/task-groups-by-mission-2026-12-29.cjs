@@ -67,3 +67,21 @@ test('the staff gives a screen a group to keep by, and a ship moved by the playe
  const w=world(150);for(let i=0;i<30;i++)R.step(w,1);const s=mine(w).filter(g=>g.role==='screen');assert.ok(s.length);for(const g of s){const m=g.missions?.[0];assert.equal(m?.kind,'ward');assert.ok(w.groups.get(m.to.group)&&m.to.group!==g.id);}
  const q=world(),g=mine(q)[0];R.splitGroup(q,g.id,[g.units[1]]);assert.equal(g.made,undefined);
 });
+test('a campaign fleet starts with whole groups of several jobs, and its groups are the game\'s own in its battles',()=>{
+ for(const f of NAVIES){const l=GROUPS(`msStartFleet('${f}')`);assert.ok(l.length>=5&&l.length<=8,`${f}: ${l.length} groups`);assert.ok(new Set(l.map(g=>g.role)).size>=3,`${f}: ${l.map(g=>g.role)}`);assert.ok(new Set(l.flatMap(g=>g.k)).size>=2,f);assert.ok(l.every(g=>g.made==='attack'&&new Set(g.k).size===1));}
+ run(`globalThis.ob=msStartFleet('empire');globalThis.gone=voyObTgs(ob)[0];msRemoveShip({},{t:gone,sh:gone.ships[1]})`);assert.equal(app('R.tgMade(gone)'),'attack','a ship lost in battle does not make it the player\'s');
+});
+test('groups in different systems, or kept back from the sortie, are not mixed',()=>{
+ run(`globalThis.ob=voyAutoOrbat('empire','large',R.rng(7));globalThis.where={};voyObTgs(ob).forEach((t,i)=>where[t.id]=i%2?'a':'b');globalThis.home={};for(const t of voyObTgs(ob))for(const s of t.ships)home[s.id]=where[t.id];`);
+ const n=app(`voyRegroup(ob,'defend','empire',{part:t=>where[t.id],put:(t,old)=>{where[t.id]=where[old.id];}})`);assert.equal(n,GROUPS('ob').length);
+ assert.ok(app(`voyObTgs(ob).every(t=>t.ships.every(s=>home[s.id]===where[t.id]))`));
+});
+test('the Republic\'s great fleet has every heavy class it can crew',()=>{const k=app(`voyObTgs(voyAutoOrbat('republic','decisive',R.rng(7))).flatMap(t=>t.ships.map(s=>s.src))`);for(const x of ['venator','imperator','victory_republic','tector_republic','secutor_republic'])assert.ok(k.includes(x),x);});
+test('a giant is a task group by herself',()=>{
+ const g=deal([...row('S',1,{big:true,len:19000,str:9e4,doctrine:{type:null,roles:['line']}}),...row('a',8,{big:true,doctrine:{type:null,roles:['line']}})],{stance:'attack',reserve:0});assert.deepEqual(g.filter(x=>x.k.includes('S')).map(x=>x.ids.length),[1]);
+});
+test('on the map: the group told to be guarded stays whole; a formation ordered makes a group the player\'s; what had to wait is done later by itself',()=>{
+ const w=world(),g=mine(w).find(g=>g.role==='line'&&g.units.length===5)||mine(w)[0],k=g.units.slice();assert.equal(R.orderStance(w,0,{kind:'defend',to:{group:g.id}}),true);sound(w);assert.deepEqual(J(w.groups.get(g.id).units),J(k));
+ const q=world(),h=mine(q)[0];R.orderGroup(q,h.id,{formation:'ring'});assert.equal(h.made,undefined);R.orderStance(q,0,{kind:'defend'});assert.equal(q.groups.get(h.id).formation,'ring');
+ const v=world(60);R.orderStance(v,0,{kind:'defend'});assert.equal(v.sides[0].regroup,'busy');for(const u of v.units.values()){delete u.firingAt;delete u.underFire;if(u.side===1){u.sys=9;u.pos=[0,0,0];v.groups.get(u.group).sys=9;}}for(let i=0;i<30&&v.sides[0].regroup;i++)R.step(v,1);assert.equal(v.sides[0].regroup,null);assert.ok(mine(v).every(g=>g.made==='defend'));
+});

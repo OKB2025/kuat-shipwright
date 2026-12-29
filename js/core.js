@@ -29859,7 +29859,6 @@ function staffTick(w, sys, us) {
   if (!sd.staff || sd.allIn) continue;const F0 = [...w.groups.values()].some(g => g.side === sd.id && g.sys === sys && !g.convoy);if (!F0) continue;
   // The enemy's headquarters: it defends what it has something to guard at while it is the weaker one there, else it attacks. A player who has chosen nothing attacks, as his groups did by themselves.
   if (!sd.stance || sd.ai && sd.stance.from === 'ai' && !(B.stood0 ||= {})[sd.id]) { (B.stood0 ||= {})[sd.id] = true;const ours = gunsOf(us.filter(u => u.side === sd.id && fighting(u))), foe = seenStrength(w, sd.id, us, true);orderStance(w, sd.id, {kind: sd.ai && guards(w, sd.id, sys) && foe > ours ? 'defend' : 'attack'}, 'ai'); }
-  if (sd.regroup) regroup(w, sd.id);
   const F = staffFacts(w, sd.id, sys, us);airTick(F);const P = (B.staff ||= {})[sd.id] ||= {}, sig = [sd.stance.kind, sd.stance.t0, F.foes.length > 0, F.free.map(r => r.g.id + (missionNow(r.g) ? '' : '!')).join()].join('|');
   if (P.sig !== sig && !(w.time - P.t < 2)) { P.sig = sig;P.t = w.time;for (const [id, l] of draftMissions(F)) { const g = w.groups.get(id), m = missionNow(g);if (m && (m.from === 'card' || sameMission(m, l[0]))) continue;orderMission(w, id, l, 'draft');g.missions?.forEach(x => { x.from = 'draft'; }); } }
   cardTick(F);
@@ -29879,7 +29878,7 @@ const GROUPING = Object.freeze({
  defend: Object.freeze({line: 3, light: 3, recon: 2, scouts: 2, turns: Object.freeze(['screen', 'screen', 'escort']), hold: 10}),
 });
 const groupLine = f => (isCustomFaction(f) && factionDef(f)?.fleet?.perTg) || 0;/* 任務群あたりの主力艦 of a made faction */
-const GROUP_MAX = 8, GROUP_LIGHTS = 5/* so many light ships and more spare some to scout */;
+const GROUP_MAX = 8, GROUP_LIGHTS = 5/* so many light ships and more spare some to scout */, GROUP_GIANT = 5000/* m ★ */;
 // What a ship is to the dealing-out: {id, key, len, str, top, hyper, type, roles, main, light, air, train, inter}. e: {id, key, info, p, craft} (craft: fighters and bombers aboard).
 function groupRow(e) {
  const {info = {}, p = {}} = e, d = info.doctrine || {}, roles = d.roles || [], armed = (p.gunBest || 0) + (p.ionBest || 0) + (p.msl || 0) > 0, fire = (p.gunBest || 0) + .5 * (p.ionBest || 0) + .01 * (p.msl || 0), craft = e.craft || 0, len = p.len || info.len || 0;
@@ -29903,7 +29902,8 @@ function dealGroups(list, o = {}) {
   for (const r of last.sort(order)) { const g = made.filter(g => g.l.length < GROUP_MAX).sort((a, b) => nearKind(a.l[0], r) - nearKind(b.l[0], r) || a.l.length - b.l.length)[0];if (g) { g.l.push(r);if (g.l.some(x => x.key !== g.l[0].key)) g.mixed ||= 'few'; } else made.push(group(role, [r])); }
   return made;
  };
- const main = squads(rows.filter(r => r.main && !r.air), G.line, 'line');squads(rows.filter(r => r.air), G.line, 'air');
+ // (a ship of 5 km and more is a task group by itself: nothing keeps station with her)
+ const giant = rows.filter(r => r.main && r.len >= GROUP_GIANT).sort(order).map(r => group('line', [r])), main = [...giant, ...squads(rows.filter(r => r.main && !r.air && r.len < GROUP_GIANT), G.line, 'line')];squads(rows.filter(r => r.air), G.line, 'air');
  // Light ships: those with the quickest drive scout, the rest screen the line, raid or guard the supply line, in turn. A navy that has none gives up to half of its lightest class to it.
  let light = rows.filter(r => r.light);
  if (!light.length && out.length > 1) { const c = classes(rows.filter(r => r.main && !r.big)).sort((a, b) => a[0].len - b[0].len)[0], n = c && c.length >= G.light + 2 ? Math.min(c.length >> 1, G.recon * G.scouts + G.light * 2) : 0;if (n > 1) { light = c.slice(-n);const gone = new Set(light);for (const g of out) g.l = g.l.filter(r => !gone.has(r));for (let k = out.length - 1; k >= 0; k--) if (!out[k].l.length) out.splice(k, 1);
@@ -29933,8 +29933,8 @@ const markMade = (t, stance) => { t.made = {for: stance, sig: tgSig(t)};if (t.wi
 // The fleet on the map made up anew when its mission changes: in each system the groups the game made up are taken apart and dealt out again for the mission it has now. Left alone: a group the player made or changed, one he has given an order or a mission, one on its way, and all of them while the enemy is within REGROUP.clearM or anybody is shooting (ships that change their places then are lost); it is done as soon as they are clear. {done, busy}
 const REGROUP = {clearM: 110000/* ★ as STAFF.airFar */};
 function regroup(w, side) {
- const sd = w.sides[side], r = {done: 0, busy: 0};if (!sd?.staff || w.siege?.attacker === side && !sd.stance) return r;const stance = sd.stance?.kind || 'attack', by = new Map();
- for (const g of w.groups.values()) { if (g.side !== side || !g.made || g.sys == null || g.convoy || g.transit || g.spool || g.waitJump || !leftToItself(w, g) || !byStaff(g)) continue;if (!by.has(g.sys)) by.set(g.sys, []);by.get(g.sys).push(g); }
+ const sd = w.sides[side], r = {done: 0, busy: 0};if (!sd?.staff || w.siege?.attacker === side && !sd.stance) return r;const stance = sd.stance?.kind || 'attack', by = new Map(), kept = new Set([sd.stance?.to?.group, ...[...w.groups.values()].filter(g => g.side === side && !byStaff(g)).flatMap(g => g.missions.map(m => m.to?.group))].filter(Boolean))/* a group that others were told to guard stays the group it is */;
+ for (const g of w.groups.values()) { if (g.side !== side || !g.made || g.convoy || !g.units.length || kept.has(g.id) || !leftToItself(w, g) || !byStaff(g) || g.units.some(id => { const u = w.units.get(id);return !w.sides[side].ai && fighting(u) && u.order && u.order.type !== 'group'; })) continue;if (g.sys == null || g.transit || g.spool || g.waitJump) { if (g.made !== stance) r.busy++;continue;/* once it is there */ }if (!by.has(g.sys)) by.set(g.sys, []);by.get(g.sys).push(g); }
  for (const [sys, gs] of by) {
   if (gs.every(g => g.made === stance)) continue;const us = gs.flatMap(g => g.units.map(id => w.units.get(id))).filter(u => u && fighting(u)), all = systemUnits(w, sys), foes = w.battles.has(sys) ? foundFoes(w, side, all) : [];
   if (us.some(u => u.underFire || u.firingAt || u.jump || u.warp) || foes.some(f => us.some(u => len(sub(f.p, u.pos)) < REGROUP.clearM)) || gs.some(g => ['leave', 'out', 'cover'].includes(reliefOn(w, g)?.st))) { r.busy += gs.length;continue; }
@@ -29942,13 +29942,13 @@ function regroup(w, side) {
   for (const d of deals) { const g = left.map(g => ({g, n: g.units.filter(id => d.ids.includes(id)).length})).filter(x => x.n).sort((a, b) => b.n - a.n)[0]?.g;if (g) left.splice(left.indexOf(g), 1);out.push([d, g]); }
   const old = new Map(gs.map(g => [g.id, g.units.slice()])), ctg = gs.map(g => ctgOf(w, g)).find(Boolean) || null;
   for (const [d, g0] of out) {
-   let g = g0 || left.pop();if (!g) { const names = new Set([...w.groups.values()].map(x => x.name)), no = Math.max(1, [...w.ctgs.values()].filter(c => c.side === side).indexOf(ctg) + 1);let n = 1;while (names.has(`第${no}${n}任務群`)) n++;g = makeGroup(w, side, `第${no}${n}任務群`, sys);if (ctg) { g.ctg = ctg.id;ctg.tgs.push(g.id); } }
+   let g = g0 || left.pop();if (!g) { const names = new Set([...w.groups.values()].map(x => x.name)), no = Math.max(1, [...w.ctgs.values()].filter(c => c.side === side).indexOf(ctg) + 1);let n = 1;while (names.has(`第${no}${n}任務群`)) n++;g = makeGroup(w, side, `第${no}${n}任務群`, sys);if (ctg) { g.ctg = ctg.id;ctg.tgs.push(g.id); }for (const k of ['combat', 'combatAt', 'ctgFollow', 'speed', 'turnMode', 'autoForm']) if (gs[0][k] !== undefined) g[k] = gs[0][k]; }
    // (what is out of the fight stays where it was: a wreck keeps its group's number)
    const rest = (old.get(g.id) || []).filter(id => !us.some(u => u.id === id)), flag = d.ids.includes(g.flag) ? g.flag : d.ids[0];g.units = [flag, ...d.ids.filter(id => id !== flag), ...rest];g.flag = flag;g.role = d.role;g.formation = GROUP_FORM[d.role] || (out.findIndex(x => x[0] === d) % 2 ? 'wedge' : 'abreast');g.made = stance;
    delete g.tf;delete g.missions;delete g.relief;g.auto = null;g.holdPos = null;for (const id of d.ids) { const u = w.units.get(id);u.group = g.id;for (const x of carriedOf(w, u)) x.group = g.id; }
   }
-  for (const g of left) { g.units = g.units.filter(id => w.units.get(id)?.group === g.id);if (!g.units.length) { w.groups.delete(g.id);for (const c of w.ctgs.values()) c.tgs = c.tgs.filter(x => x !== g.id); } else g.made = stance; }
-  const A = sd.brain;if (A) { const now = out.map(([d]) => w.units.get(d.ids[0]).group), was = new Set([...gs.map(g => g.id), ...now]);for (const k of ['main', 'det', 'guards', 'scouts', 'raiders']) A[k] = (A[k] || []).filter(id => !was.has(id));for (const id of now) A[{recon: 'scouts', raid: 'raiders', escort: 'guards'}[w.groups.get(id).role] || 'main'].push(id); }
+  for (const g of left) { g.units = g.units.filter(id => w.units.get(id)?.group === g.id);if (!g.units.length) { w.groups.delete(g.id);for (const c of w.ctgs.values()) c.tgs = c.tgs.filter(x => x !== g.id); } else { g.made = stance;if (!g.units.includes(g.flag)) g.flag = g.units[0]; } }
+  const A = sd.brain;if (A) { const now = out.map(([d]) => w.units.get(d.ids[0]).group), was = new Set([...gs.map(g => g.id), ...now]);for (const k of ['main', 'det', 'guards', 'scouts', 'raiders']) A[k] = (A[k] || []).filter(id => !was.has(id));for (const id of now) A[{recon: 'scouts', raid: 'raiders', escort: 'guards', reconf: 'det'}[w.groups.get(id).role] || 'main'].push(id); }
   const B = w.battles.get(sys);if (B?.staff?.[side]) B.staff[side].sig = null;r.done += out.length;event(w, `任務群を「${STANCES[stance].name}」に合わせて組み替え（${out.length}群）`, {side, sys});stir(w, sys);
  }
  sd.regroup = r.busy ? 'busy' : null;return r;
@@ -33347,7 +33347,7 @@ function tick(w, dt) {
  updateBattles(w);
  if (w.skyShields) skyShieldTick(w, dt);
  if ((w.timers.det -= dt) <= 0) { w.timers.det = RULES.detectEvery; detect(w); }
- if ((w.timers.tac -= dt) <= 0) { w.timers.tac = RULES.aiTactical; if (w.staffed) staffArrivals(w); for (const [sys] of w.battles) { {const us = systemUnits(w, sys);if (w.staffed) staffTick(w, sys, us);reliefTick(w, sys, us);tacticalOrders(w, sys, us);} doctrineWings(w, sys); aiPress(w, sys, systemUnits(w, sys)); aiBoarding(w, sys, systemUnits(w, sys)); } aiHatch(w); }
+ if ((w.timers.tac -= dt) <= 0) { w.timers.tac = RULES.aiTactical; if (w.staffed) { staffArrivals(w);for (const sd of w.sides) if (sd.regroup) regroup(w, sd.id);/* 2026-12-29 where it had to wait */ } for (const [sys] of w.battles) { {const us = systemUnits(w, sys);if (w.staffed) staffTick(w, sys, us);reliefTick(w, sys, us);tacticalOrders(w, sys, us);} doctrineWings(w, sys); aiPress(w, sys, systemUnits(w, sys)); aiBoarding(w, sys, systemUnits(w, sys)); } aiHatch(w); }
  if ((w.timers.ai -= dt) <= 0) { w.timers.ai = RULES.aiStrategic; for (const sd of w.sides) if (sd.ai) aiStrategic(w, sd.id); }
  tractorResistance(w);
  dockTick(w, dt);mooringTick(w, dt);carriedTick(w, dt);hatchMoves(w);
@@ -33419,9 +33419,9 @@ function orderGroup(w, gid, o) {
  if(['ion','heavy','laser'].some(k=>Object.hasOwn(o,k)&&!C.GUN_SWITCH.modes.includes(o[k])))return false;if(Object.hasOwn(o,'shield')&&!C.SHIELD_FIELD.modes.includes(o.shield))return false;if(Object.hasOwn(o,'stow')&&!C.SHIELD_STOW.modes.includes(o.stow))return false;if(Object.hasOwn(o,'well')&&!C.GRAVITY_WELL.modes.includes(o.well))return false;if(Object.hasOwn(o,'wellAim')&&!wellAimValid(w,g.sys,o.wellAim))return false;if(Object.hasOwn(o,'mainFeed')&&!C.MAIN_FEED.modes.includes(o.mainFeed))return false;/* 2026-12-19 #156 */
  // v24 a template sent with the order is added to the battle's own (FORM-008)
  if (o.template) { const n = normalizeFormation(o.template); if (!n) return false; w.formTpls = w.formTpls || {}; w.formTpls[n.id] = n; if (!o.formation) o = {...o, formation: 'tpl:' + n.id}; }
- if (o.formation) { if (!formationKnown(w, o.formation)) return false; if (g.formation !== o.formation) { g.formation = o.formation; if (o.turn === 'form' && g.tf) g.tf.reform = true; } }
+ if (o.formation) { if (!formationKnown(w, o.formation)) return false; if (g.formation !== o.formation) { delete g.made;/* 2026-12-29 */g.formation = o.formation; if (o.turn === 'form' && g.tf) g.tf.reform = true; } }
  // v24 how it turns (FORM-004), the speed it keeps to (FORM-001), whether it picks its formation itself in battle (FORM-010)
- if (o.turn != null) { if (!TURN_MODES[o.turn]) return false; g.turnMode = o.turn; }
+ if (o.turn != null) { if (!TURN_MODES[o.turn]) return false; if (g.turnMode !== o.turn) delete g.made;g.turnMode = o.turn; }
  if (o.speed != null) { if (!SPEEDS[o.speed]) return false; g.speed = o.speed; }
  if (o.autoForm != null) g.autoForm = !!o.autoForm;
  if (o.role != null) { if (!TF_ROLES[o.role]) return false; if (g.role !== o.role) delete g.made;g.role = o.role;if (o.role !== 'reserve' && g.relief?.st === 'wait') delete g.relief; }/* 2026-12-28 */
