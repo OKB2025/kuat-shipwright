@@ -21202,7 +21202,7 @@ function planLogi(b) {
 const planUnit = (b, g) => planLogi(b)?.units.get(planBn(g)) || null, planDoes = u => !u ? '' : u.deaf ? '命令が届かない' : u.duty === 'out' ? u.fed === 'now' ? '補給中' : '補給へ下がる' : {wait: '予備', next: '交代を待つ', guard: '護衛中'}[u.duty] || '', planShare = v => `${Math.round(v * 100)}%`;
 // What keeps the whole of them from orders or supplies: one line, the orders first.
 function planTrouble(b) {
- const i = planLogi(b);if (!i) return '';const p = i.posts.find(q => !q.up);if (p) return p.back != null ? `${T('指揮所が無く、命令が届きません')}${T('（引き継ぎまで約{0}分）').replace('{0}', Math.max(1, Math.ceil(p.back / 60)))}` : T('指揮所が無く、命令が届きません');return !i.supply.ok && !i.supply.at.length && ['補給の揚陸艇がもう無い', '艦隊と切れていて、補給が降りられない'].includes(i.supply.why) ? T(i.supply.why) : '';
+ const i = planLogi(b);if (!i) return '';const p = i.posts.find(q => !q.up);if (p) return `${i.posts.length > 1 ? `${T(p.name)}：${T('命令が届きません')}`/* one battle group of several */ : T('指揮所が無く、命令が届きません')}${p.back != null ? T('（引き継ぎまで約{0}分）').replace('{0}', Math.max(1, Math.ceil(p.back / 60))) : ''}`;return !i.supply.ok && !i.supply.at.length && ['補給の揚陸艇がもう無い', '艦隊と切れていて、補給が降りられない'].includes(i.supply.why) ? T(i.supply.why) : '';
 }
 // Taking turns: what can be told the battalion that is chosen.
 function planTurns(b, g) {

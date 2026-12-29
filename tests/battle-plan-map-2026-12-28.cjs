@@ -121,6 +121,7 @@ test('with the post lost it is said that no orders get through and how long; not
  const s=fresh(siege({seconds:DOWN})),b=s.b,g=s.groups();s.press('open');s.press('g:'+g[0].key);assert.doesNotMatch(s.html(),/指揮所が無く/);
  for(const c of Object.values(b.sides[0].depth.posts))Object.assign(c,{up:false,by:null,lost:b.time,t:b.time});s.run('PLAN.logi=null');const h=s.html();assert.match(h,/指揮所が無く、命令が届きません（引き継ぎまで約\d分）/);assert.match(h,/命令が届かない/);s.press('hold');assert.equal(s.c.calls.at(-1)[1],'指揮所が無く、命令が届きません');assert.equal(by(b,g[0]),null);
  s.press('turn');assert.equal((s.html().match(/disabled>[^<]+<small>命令が届きません/g)||[]).length,3);
+ s.press('turn');told(s,{posts:[{k:0,name:'第1戦闘団 指揮所',up:true},{k:1,name:'第2戦闘団 指揮所',up:false,back:130}]});assert.match(s.html(),/第2戦闘団 指揮所：命令が届きません（引き継ぎまで約3分）/);
 });
 test('a battle that knows nothing of supplies keeps the window as it was: a landing without a siege of ours, an engine without them',()=>{
  const d=siege({attacker:1,seconds:60});d.press('open');assert.equal(d.run('planLogi(planL().b)'),null);assert.doesNotMatch(d.html(),/data-plan="turn"|pm-sup/);
