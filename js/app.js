@@ -348,7 +348,7 @@ function el(tag, cls, text) { const e = D.createElement(tag);if (cls) e.classNam
 function openDiag() {
   if (!S.diag) {
     const d = el('div', 'ks-paddiag');d.id = 'padDiag';d.setAttribute('role', 'dialog');d.setAttribute('aria-modal', 'true');d.setAttribute('aria-label', 'ゲームパッドの診断と設定');d.hidden = true;
-    d.innerHTML = `<div class="pd-card"><header class="pd-head"><h2>ゲームパッドの診断と設定</h2><button type="button" class="btn ghost sm" data-pd="close">閉じる</button></header>
+    d.innerHTML = `<div class="pd-card"><header class="pd-head"><button type="button" class="btn win-b" data-pd="close" aria-label="戻る"><svg class="dk-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2>ゲームパッドの診断と設定</h2></header>
 <p class="pd-status" data-pd-status role="status" aria-live="polite"></p>
 <div class="pd-pads" data-pd-pads></div>
 <section class="pd-live"><h3>入力の状態（ボタンを押して確認）</h3><p class="pd-meta"><span>割当方式</span> <b data-pd-mapping data-l10n-skip>—</b> · <span>ID</span> <b data-pd-id data-l10n-skip>—</b></p>
@@ -472,19 +472,19 @@ function style() {
   s.textContent = `.ks-padfocus{outline:2px solid #f0a03a!important;outline-offset:2px;box-shadow:0 0 0 4px rgba(240,160,58,.25)!important}
 .ks-padcursor{position:fixed;left:0;top:0;width:32px;height:32px;z-index:2147483000;pointer-events:none;filter:drop-shadow(0 0 2px #000)}
 .ks-padcursor svg{width:32px;height:32px;fill:none;stroke:#f0a03a;stroke-width:2}.ks-padcursor.down svg{stroke:#fff;stroke-width:3}
-.ks-paddiag{position:fixed;inset:0;z-index:2147482000;background:rgba(5,10,14,.94);overflow:auto;color:#dbe7ec;font-size:13px;padding:max(10px,env(safe-area-inset-top)) 12px 16px}
-.ks-paddiag[hidden]{display:none}.pd-card{max-width:980px;margin:0 auto;display:grid;gap:10px}
-.pd-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.pd-head h2{font-size:16px;margin:0}
-.pd-status{margin:0;padding:8px 10px;border-radius:6px;border:1px solid #34505e;background:#14232c}.pd-status[data-kind=noapi],.pd-status[data-kind=insecure]{border-color:#c0583a;background:#2a1612}.pd-status[data-kind=none]{border-color:#b08a3a}
-.pd-choice{border:1px solid #34505e;border-radius:6px;display:flex;flex-wrap:wrap;gap:6px 14px;padding:6px 10px}.pd-choice label{display:flex;gap:6px;align-items:center}.pd-choice small{opacity:.7}
-.ks-paddiag h3{font-size:13px;margin:4px 0 6px;color:#9fc3d3}.pd-meta,.pd-last{margin:2px 0;word-break:break-all}
-.pd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:4px}.pd-b{position:relative;border:1px solid #34505e;border-radius:5px;padding:4px 6px;overflow:hidden;min-height:38px}
-.pd-b i{position:absolute;left:0;bottom:0;width:100%;height:0;background:rgba(240,160,58,.35)}.pd-b.on{border-color:#f0a03a}.pd-b b,.pd-b small{position:relative;display:block}.pd-b small{font-size:10px;opacity:.8;line-height:1.2}
-.pd-axes{display:grid;gap:3px;margin-top:6px}.pd-a{display:grid;grid-template-columns:34px 1fr 44px;gap:6px;align-items:center}.pd-a small{grid-column:2/4;font-size:10px;opacity:.75;margin-top:-2px}
-.pd-bar{position:relative;height:10px;border:1px solid #34505e;border-radius:3px}.pd-bar i{position:absolute;top:0;bottom:0;background:#68c2db}
-.pd-row{display:grid;grid-template-columns:120px 1fr 44px;gap:8px;align-items:center;margin:4px 0}.pd-check{grid-template-columns:auto 1fr}.pd-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.pd-remap{margin:6px 0 0;padding:8px;border:1px solid #f0a03a;border-radius:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.pd-remap[hidden]{display:none}
-.pd-table{border-collapse:collapse;width:100%;font-size:12px}.pd-table th,.pd-table td{border-bottom:1px solid #24394400;border-top:1px solid #243944;padding:4px 6px;text-align:left;vertical-align:top}
+.ks-paddiag{position:fixed;inset:0;z-index:2147482000;background:var(--space);overflow:auto;color:var(--fg);font-size:13.5px;padding:0 max(14px,var(--sa-right,0px)) max(16px,var(--sa-bottom,0px)) max(14px,var(--sa-left,0px))}
+.ks-paddiag[hidden]{display:none}.pd-card{max-width:980px;margin:0 auto;display:grid;gap:10px;align-items:start}
+.pd-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:max(8px,var(--sa-top,0px)) 0 8px;background:var(--space)}.pd-head h2{flex:1;font-size:18px;margin:0}
+.pd-status{margin:0;padding:11px 14px;border-radius:12px;border:1px solid var(--line-2);background:var(--panel-2)}.pd-status[data-kind=noapi],.pd-status[data-kind=insecure]{border-color:var(--bad)}.pd-status[data-kind=none]{border-color:var(--warn)}
+.pd-choice{border:1px solid var(--line-2);border-radius:12px;display:flex;flex-wrap:wrap;gap:6px 14px;padding:6px 12px}.pd-choice label{display:flex;gap:9px;align-items:center;min-height:44px}.pd-choice small{color:var(--muted)}
+.pd-card>section{padding:10px 14px 12px;border:1px solid var(--line-2);border-radius:14px;background:var(--panel)}.ks-paddiag h3{font-size:14px;margin:4px 0 8px}.pd-meta,.pd-last{margin:4px 0;word-break:break-all}
+.pd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}.pd-b{position:relative;border:1px solid var(--line-2);border-radius:10px;padding:5px 8px;overflow:hidden;min-height:44px;background:var(--panel-2)}
+.pd-b i{position:absolute;left:0;bottom:0;width:100%;height:0;background:rgba(240,160,58,.35)}.pd-b.on{border-color:var(--accent)}.pd-b b,.pd-b small{position:relative;display:block}.pd-b small{font-size:11.5px;color:var(--muted);line-height:1.25}
+.pd-axes{display:grid;gap:5px;margin-top:8px}.pd-a{display:grid;grid-template-columns:34px 1fr 44px;gap:8px;align-items:center}.pd-a small{grid-column:2/4;font-size:11.5px;color:var(--muted);margin-top:-2px}
+.pd-bar{position:relative;height:10px;border:1px solid var(--line-2);border-radius:5px}.pd-bar i{position:absolute;top:0;bottom:0;background:var(--cyan)}
+.pd-row{display:grid;grid-template-columns:120px 1fr 44px;gap:10px;align-items:center;min-height:44px;margin:0}.pd-row input[type=range]{height:44px;margin:0;accent-color:var(--accent)}.pd-check{grid-template-columns:auto 1fr}.pd-check input{width:22px;height:22px;margin:0;accent-color:var(--accent)}.pd-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.pd-remap{margin:8px 0 0;padding:10px;border:1px solid var(--accent);border-radius:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pd-remap[hidden]{display:none}
+.pd-table{border-collapse:collapse;width:100%;font-size:12.5px}.pd-table th,.pd-table td{border-top:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
 @media (min-width:760px){.pd-card{grid-template-columns:1fr 1fr}.pd-head,.pd-status,.pd-pads{grid-column:1/3}}
 .ks-padentry{white-space:nowrap}`;
   D.head.appendChild(s);
@@ -1928,12 +1928,12 @@ const settings = {
 
 // ---------- the settings control (scoped .ksa-* styles, app tokens with fallbacks) ----------
 const CSS = '.ksa{display:grid;gap:8px;font:13px/1.4 var(--font-ui,system-ui,sans-serif);color:var(--fg,#dbe5e8)}' +
- '.ksa-mute{justify-self:start;display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:4px 12px 4px 9px;border-radius:8px;border:1px solid var(--line-2,#2e404b);background:var(--raise,#1a2730);color:inherit;font:inherit;font-weight:700;cursor:pointer}' +
+ '.ksa-mute{justify-self:start;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 16px 4px 12px;border-radius:11px;border:1px solid var(--line-2,#2e404b);background:var(--raise,#1a2730);color:inherit;font:inherit;font-weight:700;cursor:pointer}' +
  '.ksa-mute svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ksa-x,.ksa-mute[aria-pressed=true] .ksa-w{display:none}' +
  '.ksa-mute[aria-pressed=true]{color:var(--accent,#f0a03a);border-color:var(--accent,#f0a03a);background:var(--accent-soft,rgba(240,160,58,.15))}.ksa-mute[aria-pressed=true] .ksa-x{display:inline}' +
  '.ksa-row{display:grid;grid-template-columns:4.4em minmax(0,1fr) 2.4em;align-items:center;gap:10px}.ksa-l{font-size:12.5px;color:var(--muted,#8fa2ab)}' +
- '.ksa-row input{width:100%;min-width:0;margin:0;accent-color:var(--accent,#f0a03a)}.ksa-v{font:600 14px/1 var(--font-display,system-ui,sans-serif);font-variant-numeric:tabular-nums;text-align:right}.ksa-muted .ksa-row{opacity:.5}' +
- '.ksa-seg{grid-column:2/4;justify-self:start;display:inline-flex;border:1px solid var(--line-2,#2e404b);border-radius:8px;overflow:hidden}.ksa-seg button{border:0;background:none;color:inherit;font:inherit;font-weight:700;padding:4px 12px;min-height:30px;cursor:pointer}.ksa-seg button+button{border-left:1px solid var(--line-2,#2e404b)}.ksa-seg button[aria-pressed=true]{background:var(--accent,#f0a03a);color:var(--accent-ink,#1c1306)}.ksa-row[hidden]{display:none}';
+ '.ksa-row input{width:100%;min-width:0;height:44px;margin:0;accent-color:var(--accent,#f0a03a)}.ksa-v{font:600 14px/1 var(--font-display,system-ui,sans-serif);font-variant-numeric:tabular-nums;text-align:right}.ksa-muted .ksa-row{opacity:.5}' +
+ '.ksa-seg{grid-column:2/4;justify-self:start;display:inline-flex;gap:6px}.ksa-seg button{border:1px solid var(--line-2,#2e404b);border-radius:11px;background:var(--panel-2,#142027);color:inherit;font:inherit;font-weight:700;padding:4px 16px;min-height:44px;cursor:pointer}.ksa-seg button[aria-pressed=true]{border-color:var(--accent,#f0a03a);background:var(--accent-soft,rgba(240,160,58,.15));color:var(--accent,#f0a03a)}.ksa-row[hidden]{display:none}';
 function mountSettings(el) {
  if (!hasDoc || !el || !el.appendChild) return null;
  if (!document.getElementById('ksa-style')) { const st = document.createElement('style'); st.id = 'ksa-style'; st.textContent = CSS; (document.head || document.documentElement).appendChild(st); }
@@ -5757,7 +5757,7 @@ function designUIPanel(){
  if(designUI.source!==ship){delete st.newTechGen;delete st.newEngineCoreId;delete st.lastEngineCore;designUI.source=ship;designUICancel();designUI.parentId=null;designUI.hostId=null;designUI.mode=null;designUI.continuous=false;designUI.drawer=false;designUI.info=null;designUI.layout=null;}
  const layout=designUI.layout||'new';
  document.body.classList.toggle('designer-ui',active);document.body.classList.toggle('design-sheet-open',false);document.body.classList.toggle('design-new-open',active&&designUI.drawer&&layout==='new');document.body.classList.toggle('design-editor-open',active&&designUI.drawer&&['edit','list','performance','zones','decks','planned','gunsys'].includes(layout));
- dock.dataset.designLayout=layout;dock.classList.toggle('design-open',active&&designUI.drawer);dock.classList.toggle('design-details',false);dock.classList.toggle('design-editing',active&&layout==='edit');
+ dock.dataset.designLayout=layout;document.body.classList.toggle('design-side',active&&designUI.drawer&&['edit','list','performance','zones','gunsys'].includes(layout));dock.classList.toggle('design-open',active&&designUI.drawer);dock.classList.toggle('design-details',false);dock.classList.toggle('design-editing',active&&layout==='edit');
  const footer=$('[data-design-modal-actions]');if(footer)footer.hidden=!(active&&designUI.drawer&&layout==='new');
  if(!active&&typeof motionPanelSync==='function')motionPanelSync(false);/* 2026-12-24 */
  if(!active){designUIEditFooter(false);designUIInfoPanel();return;}
@@ -7342,7 +7342,7 @@ function renderTitle() {
   else if (titleState.panel === 'load') { panel.innerHTML = titleLoadHTML(); renderTitleSaves(); }
   else if (titleState.panel === 'sound') { panel.innerHTML = soundSettingsHTML(); const el = $('#soundSettings'); if (el && window.KSAudio) window.KSAudio.mountSettings(el); else if (el) el.innerHTML = '<p class="note">この端末では音を鳴らせません（Web Audio に対応していません）。</p>'; }
   else if (titleState.panel === 'campaign') panel.innerHTML = campPanelHTML();
-  else if (titleState.panel === 'credits') panel.innerHTML = `<div class="tpanel-head"><h2>使用素材とライセンス</h2><button type="button" class="btn ghost sm" data-title-back>戻る</button></div>${$$('#licenseSources .src').map(e => `<p class="src">${I18N?I18N.sourceHTML(e):e.innerHTML}</p>`).join('')}`;
+  else if (titleState.panel === 'credits') panel.innerHTML = `${winHead(`使用素材とライセンス`)}${$$('#licenseSources .src').map(e => `<p class="src">${I18N?I18N.sourceHTML(e):e.innerHTML}</p>`).join('')}`;
   else panel.innerHTML = '';
   titleStatus();
 }
@@ -7359,7 +7359,7 @@ function titleHullDims(P, L) { return {L, W: titleRound(L * P.W / P.L), H: title
 const TITLE_VEHICLE_SIZES = ['speeder', 'atst', 'aat', 'atat', 'atte', 'mtt', 'juggernaut', 'spha'];// sizes of the catalogue's vehicles, as a start
 function titleNewHTML() {
   const t = titleState, veh = t.cls === 'vehicle', cls = C.shipClassRow(t.cls) || C.SHIP_CLASSES.find(c => c.id === 'destroyer');
-  return `<div class="tpanel-head"><h2>${veh ? '車両設計' : '新規設計'}</h2><button type="button" class="btn ghost sm" data-title-back>戻る</button></div>
+  return `${winHead(`${veh ? '車両設計' : '新規設計'}`)}
   ${veh ? `<h3>1 · 大きさの目安</h3><p class="note">${esc(cls.note)}。全長 ${classRange(cls)}。</p><div class="chips">${TITLE_VEHICLE_SIZES.map(k => [k, C.VEHICLE_TYPES[k]]).filter(q => q[1]).map(([k, v]) => `<button type="button" class="chip" data-title-vehicle="${k}" aria-pressed="${v.dims[0] === t.L && v.dims[1] === t.W && v.dims[2] === t.H}">${esc(v.name.split(' ')[0])} ${fLen(v.dims[0])}</button>`).join('')}</div>` : `<h3>1 · 艦種</h3><div class="tclass">${shipClassList(t.cls).map(c => `<button type="button" class="tcard" data-title-class="${c.id}" aria-pressed="${c.id === t.cls}"><b>${esc(c.name)}</b><span>${classRange(c)}</span><small>${esc(c.note)}</small></button>`).join('')}</div>`}
   <h3>2 · ${veh ? '車体' : '船体'}の型</h3><div class="hulls">${Object.entries(C.HULLS).map(([k, v]) => `<button type="button" class="hullcard" data-title-hull="${k}" aria-pressed="${k === t.hull}">${silhouette(v)}<span>${v.name}</span></button>`).join('')}</div>
   <h3>3 · ${veh ? '完成した車両' : '完成艦'}の予定寸法</h3><div class="sliders">${(() => { const cr = veh || !!cls.craft, stn = !!cls.station, lim = C.designLimitsFor(cls.id); /* a station's gauges reach four times the present size and grow with it: there is no upper limit */ return metreSlider('tL', '予定全長', t.L, cls.min, stn ? Math.max(400000, t.L * 4) : cls.max, fLen(t.L)) + metreSlider('tW', '予定全幅', t.W, cr ? .5 : 20, stn ? Math.max(400000, t.L * 4, t.W * 4) : Math.min(lim.width, Math.max(cr ? 4 : 60, Math.round(t.L * 1.2))), fLen(t.W)) + metreSlider('tH', '予定全高', t.H, cr ? .3 : 10, stn ? Math.max(400000, t.L * 4, t.H * 4) : Math.min(lim.height, Math.max(cr ? 3 : 40, Math.round(t.L * (veh ? 2 : .6)/* a walker is taller than it is long */))), fLen(t.H)); })()}</div>
@@ -7372,7 +7372,7 @@ function titleNewHTML() {
 }
 function titleLoadHTML() {
   const list = foldHTML('examples', foldRows(exampleRows(e => `<button type="button" class="btn" data-title-example="${e.key}"${exampleNow(e.key) ? ' aria-current="true"' : ''}>${esc(e.name)}<small>${esc(exampleLine(e))}</small></button>`)));
-  return `<div class="tpanel-head"><h2>設計図を読み込む</h2><button type="button" class="btn ghost sm" data-title-back>戻る</button></div>
+  return `${winHead(`設計図を読み込む`)}
   <h3>保存した設計</h3><div id="titleSaves"><p class="muted">一覧を確認中…</p></div>
   <h3>ファイル・文字列</h3><div class="iorow"><label class="btn file-btn">設計図ファイル（.json）を選ぶ<input type="file" data-title-file accept=".json,application/json"></label></div>
   <details class="trench-editor"><summary>設計図の文字列を貼り付ける</summary><textarea data-title-text spellcheck="false" aria-label="設計図の文字列"></textarea><button type="button" class="btn sm primary" data-title-import>この文字列を読み込む</button></details>
@@ -16549,7 +16549,7 @@ function sndTick() {
 function sndToggle() { const A = snd();if (!A) { toast('この端末では音を鳴らせません'); return; } A.settings.set({muted: !A.settings.get().muted}); sndButtons(); }
 function sndButtons() { const A = snd(), m = !A || !!A.settings.get().muted; for (const b of document.querySelectorAll('[data-sound-toggle]')) { b.setAttribute('aria-pressed', String(m)); b.setAttribute('aria-label', m ? '音を出す' : '音を切る'); } document.documentElement.classList.toggle('ks-muted', m); }
 function lookSettingsHTML() { const q = lookSettings();return `<h3>艦隊戦と公試の見え方</h3><div class="chips">${LOOK_ITEMS.map(([k, n]) => `<button type="button" class="chip" data-title-look="${k}" aria-pressed="${q[k]}">${n}</button>`).join('')}</div><p class="note">押すと入り切りします。動作が重いときは切ってください。</p>`; }
-function soundSettingsHTML() { return `<div class="tpanel-head"><h2>音と画面の設定</h2><button type="button" class="btn ghost sm" data-title-back>戻る</button></div>${lookSettingsHTML()}<h3>音</h3><div id="soundSettings"></div><p class="note">${window.KS_FILES ? 'BGMは「録音」と「合成」から選べます。「録音」ではプレイヤー提供の楽曲（Geminiで制作）を繰り返し再生します。「合成」ではゲーム内で音楽を生成します。効果音はすべて合成です。' : '音楽と効果音はすべてこの場で合成しています（この単一ファイル版には録音の楽曲は入っていません）。'}最初に画面に触れたときに鳴り始めます。</p>`; }
+function soundSettingsHTML() { return `${winHead(`音と画面の設定`)}${lookSettingsHTML()}<h3>音</h3><div id="soundSettings"></div><p class="note">${window.KS_FILES ? 'BGMは「録音」と「合成」から選べます。「録音」ではプレイヤー提供の楽曲（Geminiで制作）を繰り返し再生します。「合成」ではゲーム内で音楽を生成します。効果音はすべて合成です。' : '音楽と効果音はすべてこの場で合成しています（この単一ファイル版には録音の楽曲は入っていません）。'}最初に画面に触れたときに鳴り始めます。</p><h3>そのほか</h3><div class="win-links"><button type="button" class="btn title-land" data-landscape>全画面・横向きにする</button><button type="button" class="btn" data-pad-diag>ゲームパッドの診断と設定</button><button type="button" class="btn" data-title-credits>使用素材とライセンス</button></div>`; }
 // Recorded BGM: the player's own tracks made with Gemini (2026-11-05; they replace the v20.5 classical recordings).
 // scripts/pack-bgm.py packs them as data/bgm_<id>.js with baked loop seams (docs/audio.md); published next to the page,
 // never in the single-file build, which keeps the synthesized score. Scene choice by mood (provisional): Stellar Meridian
@@ -19716,7 +19716,9 @@ function voyOrdersClose() {
 // (voyOrdersOpen) keeps every order there is, behind 「命令」 and 「その他」; while it is open the taps in the view are its own (voy3DTap).
 // The selection is the window's (voy.sel), and the orders go out by the same functions; only the squadrons can be several here (deck.wings).
 const deck = {w: null, sys: null, edge: null, wings: [], pop: null, sets: [], multi: false, at: null, off: [0, 0], tapId: null, tapT: 0, mapT: 0, map: null, ping: null, press: null};
-const DECK_ICONS = {pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M7 5l12 7-12 7z"/>', fast: '<path d="M4 6l8 6-8 6zM12 6l8 6-8 6z"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', cam: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>', auto: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', hold: '<path d="M6 6h12v12H6z"/>', form: '<path d="M12 4l3 5H9zM5 14l3 5H2zM19 14l3 5h-6z"/>', guard: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>', wing: '<path d="M12 3l3 9 6 5v2l-6-2-1 3h-4l-1-3-6 2v-2l6-5z"/>', back: '<path d="M4 14h16M4 18h16M12 3v8M8 8l4 4 4-4"/>', more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/>', plus: '<path d="M12 6v12M6 12h12"/>', check: '<path d="M5 13l4 4L19 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', map: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', helm: '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/>', join: '<path d="M4 6h7v5H4zM13 13h7v5h-7zM8 11v5h5"/>', way: '<path d="M12 3v14M7 12l5 5 5-5M5 21h14"/>', cap: '<circle cx="12" cy="12" r="8" stroke-dasharray="4 3"/><path d="M12 8l2 5-2-1-2 1z"/>'};
+const DECK_ICONS = {prev: '<path d="M15 5l-7 7 7 7"/>', pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M7 5l12 7-12 7z"/>', fast: '<path d="M4 6l8 6-8 6zM12 6l8 6-8 6z"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', cam: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>', auto: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', hold: '<path d="M6 6h12v12H6z"/>', form: '<path d="M12 4l3 5H9zM5 14l3 5H2zM19 14l3 5h-6z"/>', guard: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>', wing: '<path d="M12 3l3 9 6 5v2l-6-2-1 3h-4l-1-3-6 2v-2l6-5z"/>', back: '<path d="M4 14h16M4 18h16M12 3v8M8 8l4 4 4-4"/>', more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/>', plus: '<path d="M12 6v12M6 12h12"/>', check: '<path d="M5 13l4 4L19 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', map: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', helm: '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/>', join: '<path d="M4 6h7v5H4zM13 13h7v5h-7zM8 11v5h5"/>', way: '<path d="M12 3v14M7 12l5 5 5-5M5 21h14"/>', cap: '<circle cx="12" cy="12" r="8" stroke-dasharray="4 3"/><path d="M12 8l2 5-2-1-2 1z"/>'};
+// The head of a page or window: back at its left end, the name, and what else belongs there.
+const winHead = (title, more = '') => `<div class="tpanel-head"><button type="button" class="btn win-b" data-title-back aria-label="戻る">${deckIcon('prev')}</button><h2>${title}</h2>${more}</div>`;
 const deckIcon = k => `<svg class="dk-i" viewBox="0 0 24 24" aria-hidden="true">${DECK_ICONS[k]}</svg>`;
 const deckHull = u => `<svg class="dk-i dk-hull" viewBox="0 0 30 16" aria-hidden="true"><path d="${(u?.p?.len || 0) >= 1000 ? 'M1 14L28 8 1 2l3 6z' : 'M2 5h5l2-3h4v3l14 2v3L13 12H4z'}"/></svg>`;
 const deckOn = () => !!(trial.on && trial.spectate && trial.rts && voy.w && !voy.orders && !trial.jump?.follow && trial.battle?.spectate);
@@ -22400,7 +22402,7 @@ function campPanelHTML() {
   return `<li><div><b>${n}</b><small>${play ? `次は ${esc(campStageName(st.stage))}` : '用意されている段階を終えています'} · ${campWhen(st.saved)}</small></div><div class="camp-acts">${play ? `<button type="button" class="btn sm primary" data-camp="load:${i}">再開</button>` : ''}<button type="button" class="btn sm ghost" data-camp="del:${i}">${sure === 'del:' + i ? 'もう一度押すと消去' : '消去'}</button></div>
    ${st.done.filter(campReplay).length ? `<div class="camp-again"><span>もう一度遊ぶ</span>${st.done.filter(campReplay).map(k => `<button type="button" class="btn sm ghost" data-camp="play:${i}:${k}">${esc(campStageName(k))}</button>`).join('')}</div>` : ''}${st.flags.mock ? `<p class="note">${esc(campRecordText(st.flags.mock))}</p>` : ''}</li>`;
  };
- return `<div class="tpanel-head"><h2>キャンペーン · ${cont ? '続きから' : '初めから'}</h2><button type="button" class="btn ghost sm" data-title-back>戻る</button></div>
+ return `${winHead(`キャンペーン · ${cont ? '続きから' : '初めから'}`)}
  <p class="note">24 BBY。分離主義の宣言で銀河に緊張が高まるなか司法軍とクワットの共同実験任務群に着任します。進み具合は段階が始まるたびに自動で保存されます。</p>
  <ul class="camp-slots">${slots.map(row).join('')}</ul>
  <ol class="camp-plan">${R.CAMPAIGN_STAGES.slice(0, 12).map(k => `<li class="${campReady(k) ? 'on' : ''}">${esc(campStageName(k))}${campReady(k) ? '' : '<small>準備中</small>'}</li>`).join('')}</ol>

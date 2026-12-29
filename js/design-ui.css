@@ -702,10 +702,17 @@ html body.designer-ui.ds-on #dock .sl{grid-template-columns:5.4em minmax(0,1fr) 
 html body.designer-ui.ds-on #dock details.fold{padding:0 12px;margin-bottom:7px;border-radius:12px}html body.designer-ui.ds-on #dock details.fold>summary{align-items:center;min-height:46px;font-size:13.5px}
 html body.designer-ui.ds-on #dock :is(.pgroup,.blueprint-card,.route-card,.flow-intro){background:none}html body.designer-ui.ds-on #dock :is(.route-card,.flow-intro,.blueprint-card){padding:0;border:0}
 html body.designer-ui.ds-on #dock :is(select,input[type=number],input[type=text],input:not([type])){min-height:44px;border:1px solid var(--line-2);border-radius:10px;background:var(--bg);color:var(--fg);font-size:16px}
-@container ks (orientation:landscape){
- html body.designer-ui.ds-on #dock:not([data-design-layout=new],[data-design-layout=decks],[data-design-layout=planned]){top:0;bottom:0;left:0;right:auto;width:calc(clamp(300px,44cqw,430px) + max(0px,var(--sa-left) - 12px));max-width:none;height:auto;max-height:none;border-width:0 1px 0 0;border-radius:0 16px 16px 0;padding-left:max(0px,var(--sa-left) - 12px);box-sizing:border-box}
- html body.designer-ui.ds-on.design-editor-open .ds-facts{display:none}
+html body.designer-ui.ds-on #dock .tech-gens .chip{padding:0}
+html body.designer-ui.ds-on.design-side.ds-drawer .main{--ds-h:min(56cqh,560px)}/* the ship keeps the place that is left */
+html body.designer-ui.ds-on.design-side #dock.design-open{top:auto;bottom:calc(var(--ds-nav) + var(--sa-bottom));left:0;right:0;width:auto;max-width:none;height:var(--ds-h);max-height:none;border-width:1px 0 0;border-radius:18px 18px 0 0}
+@container ks (min-width:560px) and (orientation:landscape){
+ html body.designer-ui.ds-on.design-side.ds-drawer .main{--ds-h:0px;--ds-w:clamp(290px,40cqw,410px)}html body.designer-ui.ds-on.design-side.ds-drawer .viewport{left:calc(var(--ds-w) + var(--sa-left))}
+ html body.designer-ui.ds-on.design-side #dock.design-open{top:0;bottom:0;left:0;right:auto;width:calc(var(--ds-w) + var(--sa-left));height:auto;padding-left:max(0px,var(--sa-left) - 10px);box-sizing:border-box;border-width:0 1px 0 0;border-radius:0}
 }
-@container ks (orientation:portrait){
- html body.designer-ui.ds-on #dock:not([data-design-layout=new],[data-design-layout=decks],[data-design-layout=planned]){top:auto;bottom:calc(var(--ds-nav) + var(--sa-bottom));left:0;right:0;width:auto;max-width:none;height:min(56cqh,560px);max-height:none;border-width:1px 0 0;border-radius:18px 18px 0 0}
-}
+/* 2026-12-29 The pages behind the home screen (a new design, loading, settings, the campaign, credits) take the whole phone, as the examples do: back at the left end of the head, the name, then the page. */
+.win-b{flex:none;display:grid;place-items:center;width:48px;min-width:48px;padding:0!important}.win-links{display:flex;flex-wrap:wrap;gap:8px}
+.title-panel .tpanel-head{position:sticky;top:-18px;z-index:2;justify-content:flex-start;margin:-18px -20px 0;padding:10px 20px 8px;background:var(--panel);border-radius:16px 16px 0 0}.title-panel .tpanel-head h2{flex:1;min-width:0}
+@container ks (max-height:480px){#title .title-panel:not([hidden]){position:fixed;inset:0;z-index:5;max-height:none;overflow-y:auto;overscroll-behavior:contain;padding:0 max(14px,var(--sa-right,0px)) max(18px,var(--sa-bottom,0px)) max(14px,var(--sa-left,0px));border:0;border-radius:0;background:#060b10}
+ #title .title-panel .tpanel-head{top:0;margin:0;padding:max(8px,var(--sa-top,0px)) 0 8px;border-radius:0;background:#060b10}}
+@container ks (max-width:760px) and (orientation:portrait){#title .title-panel:not([hidden]){position:fixed;inset:0;z-index:5;max-height:none;overflow-y:auto;overscroll-behavior:contain;padding:0 max(14px,var(--sa-right,0px)) max(18px,var(--sa-bottom,0px)) max(14px,var(--sa-left,0px));border:0;border-radius:0;background:#060b10}
+ #title .title-panel .tpanel-head{top:0;margin:0;padding:max(8px,var(--sa-top,0px)) 0 8px;border-radius:0;background:#060b10}}

@@ -218,7 +218,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); min-width: 0; }
 .viewport .chip[aria-pressed="true"] { color: var(--hud-on); border-color: var(--hud-on); }
 .chip.sm { min-height: 40px; padding: 2px 11px; font-size: 12.5px; }
 .tech-gens { display: grid; grid-template-columns: repeat(auto-fit, minmax(36px, 1fr)); gap: 5px; }
-.tech-gens .chip { min-height: 44px; padding: 0; text-align: center; }
+.tech-gens .chip.chip { min-height: 44px; padding: 0; text-align: center; white-space: nowrap; }
 .tech-gen-name { margin: 6px 0 4px; }
 .tech-gen-figures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 4px; }
 .tech-gen-figures dt { font-size: 12px; color: var(--muted); }
@@ -321,7 +321,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); min-width: 0; }
 .namefield input { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 8px 12px; border-radius: 11px; border: 1px solid var(--line-2); background: var(--panel-2); }
 .saves { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
 .saves li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 60px; box-sizing: border-box; padding: 7px 8px 7px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
-.saves li > div { flex: 1 1 190px; min-width: 0; display: flex; flex-direction: column; }
+.saves li > div { flex: 1 1 120px; min-width: 0; display: flex; flex-direction: column; }
 .saves li b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .saves li .btn { flex: none; white-space: nowrap; }
 .saves li span { font-size: 12px; color: var(--muted); }
@@ -331,7 +331,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); min-width: 0; }
 .dfold > summary::-webkit-details-marker { display: none; }
 .dfold > summary::before { content: ""; flex: 0 0 auto; width: 7px; height: 7px; margin: 0 4px 0 2px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 .dfold[open] > summary::before { transform: rotate(45deg) translate(-2px, -2px); }
-.dfold > summary b { font-size: 14px; flex: 0 1 auto; }
+.dfold > summary b { font-size: 14px; flex: 0 1 auto; white-space: nowrap; }
 .dfold > summary small { font-size: 11.5px; color: var(--muted); flex: 0 0 auto; }
 .fold-n { flex: 0 0 auto; margin-left: auto; min-width: 26px; padding: 2px 7px; border-radius: 10px; text-align: center; font: 12px var(--font-mono); color: var(--muted); background: var(--raise); }
 .fold-on { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--accent); }
@@ -340,6 +340,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); min-width: 0; }
 .dfold[open] > summary .fold-on { display: none; }
 .dfold[open] > summary > .fold-n { margin-left: auto; }
 .fold-in { padding: 0 8px 9px; }
+.fold-in > :is(.note, .rules, .howto) { margin: 4px 6px 8px; } .fold-in > .rules { padding-left: 1.1em; }
 .fold-in > .dfold { background: var(--panel); }
 .fold-in .ref-grid { margin: 4px 0 0; }
 .fold-in .saves { margin-top: 4px; }
@@ -534,7 +535,7 @@ body.title-open.title-ship .title-sky, body.title-open.title-ship .title-hull { 
 .tut{position:absolute;left:var(--gl);top:52px;width:min(372px,calc(100% - 32px));max-height:calc(100% - 120px);overflow:auto;background:rgba(8,14,19,.92);border:1px solid var(--hud-line);border-radius:14px;padding:11px 13px 13px;color:var(--hud-fg);z-index:6;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.35);display:grid;gap:8px}
 .tut.min{width:auto;max-width:calc(100% - 90px);padding:0;background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 .tut-head{display:flex;align-items:center;gap:8px}
-.tut-kicker{font:600 11px/1.3 var(--font-ui);letter-spacing:.08em;color:var(--hud-dim);flex:1;min-width:0}
+.tut-kicker{font:600 12px/1.3 var(--font-ui);color:var(--hud-dim);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tut-no{font:13px var(--font-mono);color:var(--accent)}
 .tut-ic{width:44px;height:44px;border-radius:11px;border:1px solid var(--hud-line);background:transparent;color:var(--hud-fg);font-size:14px;line-height:1;cursor:pointer;flex:none}
 .tut h3{margin:0;font:700 18px/1.3 var(--font-display);letter-spacing:.02em;text-wrap:balance}
@@ -1690,8 +1691,8 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
       <div class="hulls" id="newHulls"></div>
     </section>
     <section>
-      <h3>設計の手順</h3><p class="note">①船体・構造物で外殻を作る → ②炉と艦尾ノズルを置く → ③機関と電源の接続を確認 → ④主要区画・格納区画・運用甲板を配置 → ⑤運用甲板に発着口を設け、「想定搭載」で搭載できる機数を確認 → ⑥武装・艦橋・装甲を付ける。</p><h3>計算の考え方</h3>
-      <ul class="rules">
+      <details class="dfold"><summary><b>設計の手順</b></summary><div class="fold-in"><p class="note">①船体・構造物で外殻を作る → ②炉と艦尾ノズルを置く → ③機関と電源の接続を確認 → ④主要区画・格納区画・運用甲板を配置 → ⑤運用甲板に発着口を設け、「想定搭載」で搭載できる機数を確認 → ⑥武装・艦橋・装甲を付ける。</p></div></details>
+      <details class="dfold"><summary><b>計算の考え方</b></summary><div class="fold-in"><ul class="rules">
         <li><b>移動と複製</b>　選択した区画・構造物・装備は、3D画面で枠ごとドラッグして動かせる。甲板に載った構造物は甲板に沿い、装備は面に沿って動く。部品の棚で選んだ部品は、「やめる」を押すまで同じ設定で続けて置ける。</li>
         <li><b>艦橋とスキン</b>　スキンは外板の形状・塗装。艦橋は構造物で組み、その構造物の「構造物の区画」で指揮区画を選ぶと、艦橋として働く。指揮区画は部品として艦内に置くこともできる。</li>
         <li><b>出力</b>　反応炉の有効体積と出力密度で決まる。出力密度は Server Ship Sheet の値（1 m³ あたり 1.22e18 W）が標準で、炉ごとに 1e18・8e17 も選べる（低いほど安い）。干渉した炉は停止する。反応炉を積まない設計では、充電区画が電源になる：充電区画は 1 m³ あたり 0.05 TT のエネルギーを蓄え、満充電なら最大出力で 1 時間使用できる。放電は廃熱を出さず、シールドは張れない。</li>
@@ -1702,11 +1703,8 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
         <li><b>格納庫</b>　長さ・幅・高さと前後幅を指定する。運用甲板が船体や外装の表面に接する箇所に、発着口を設ける。各面の開口方式は「開放型」「シールド」「ハッチ化しない」から選ぶ。設計時は「想定搭載」で機体の寸法や中隊数を入力し、出撃する航空隊は艦隊編成画面で決める。</li>
         <li><b>射界</b>　砲ごとに6方向の射界を計算する。傾斜面の砲は支持台で水平を保ち、高くするほど射界が開ける。</li>
         <li><b>縮尺</b>　船体の全長・全幅・全高をすべて2倍にすると、表面積は4倍、体積は8倍になる。同じ形状なら、大型艦ほど、船内容積あたりの表面積が小さくなる。</li>
-      </ul>
-    </section>
-    <section>
-      <h3>操作</h3>
-      <dl class="howto">
+      </ul></div></details>
+      <details class="dfold"><summary><b>操作</b></summary><div class="fold-in"><dl class="howto">
         <dt>1本指ドラッグ</dt><dd>設計は回転、公試は艦の周りを見回す（マウスは左ドラッグ）</dd>
         <dt>2本指</dt><dd>拡大縮小と移動（マウスはホイールと右ドラッグ）</dd>
         <dt>タップ</dt><dd>付けた部品に触れると、動かす・回す・大きさ・複製・消す・編集のボタンと矢印が出る。棚で部品を選んだ後は、艦をタップするたびに付く</dd>
@@ -1730,7 +1728,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
         <dt>対称の武装</dt><dd>左右対称・上下対称で置いた武装は、片方を調整すると対の武装（左右・上下・対角）も鏡写しに変わる。位置・支持台・大きさ・旋回角・砲塔の交換・撤去が対象。片側だけ変えたいときは編集欄の「対の武装も同時に編集」を切る</dd>
         <dt>配置と編集</dt><dd>部品の棚で写真を選び、艦をタップすると付く。置く前に大きさや親を決めたい時は「設定」を押す（全画面のカタログと設定が開き、「設置」で3D表示へ戻る）。「設置一覧」は外装・内装それぞれの設置済み部品を表示する</dd><dt>複数選択・コピー</dt><dd>「編集」で Shift＋クリック（スマホは編集ウィンドウの「複数」）で区画・構造物・装備を選択に追加したり、選択から外したりして、まとめて移動・回転・整列・複製・撤去・コピー・切り取りができる。選択した部品は3D表示でドラッグしてもまとめて動く。コピーはこの端末に残るので、設計図から別の艦を開いて「貼り付け」できる（同じ座標／艦の寸法に合わせる）。Ctrl+C・Ctrl+X・Ctrl+V も使える</dd><dt>グループ</dt><dd>選んだ部品を Ctrl+G（または「グループ化」）で1つのグループにすると、タップ1回でまとめて選べる。もう一度タップすると中の部品を選ぶ。Ctrl+Shift+G で解除。グループは設計図に保存され、部品カタログには登録されない</dd><dt>点検</dt><dd>画面の上に「警告」の件数が出る。押すと一覧が開き、項目を押すと、その部品が映って選ばれる</dd>
         <dt>横持ちの操作パネル</dt><dd>部品の棚は画面の左に出る。「部品」をもう一度押すと棚が閉じて、3D表示が広くなる</dd>
-      </dl>
+      </dl></div></details>
     </section>
   </section>
 </div>
