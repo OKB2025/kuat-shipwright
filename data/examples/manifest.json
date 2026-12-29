@@ -867,6 +867,27 @@
     "craft": false
    }
   },
+  "consolidator": {
+   "combat": {
+    "sha256": "be5ac20bb2404d3e6453374583f9b533918632db6fa0f5e7dc35cd68c5d525f9"
+   },
+   "design": {
+    "sha256": "52414ca8fd9bee761e4010abbd31d4aea0f2dfad3c65516b8263ee7d2c393754",
+    "jsonSha256": "29bd43aae330eaf313126c8538190aaccdfea0a000795982378f4824523610b9",
+    "blueprintSha256": "3e96e06c73e01f966067d5185a497ab654eccf7ec46ab8fbc532ea9b54706c65"
+   },
+   "listing": {
+    "name": "コンソリデーター級",
+    "faction": "empire",
+    "len": 1856,
+    "cls": "軽スター・デストロイヤー",
+    "craft": false
+   },
+   "prepared": {
+    "sha256": "5b9634ccb87b2a318fc370b25a9c7f94d3fedf1a8085d934c43ff0ee11c903df",
+    "jsonSha256": "826d39abafc8145ed748aeaa3d584c0d7dab0f75430106b02666906cd11c09a2"
+   }
+  },
   "consular": {
    "combat": {
     "sha256": "28c46079be5106d1ec5f966102503abacd2913395b1eb41c483b39e4a526531c"
@@ -2842,23 +2863,6 @@
     "sha256": "8d7d5de767f671c09e66b0cbe267f0f2aeaf60500aa79d8f23ba4c4ba31af579"
    }
   },
-  "walker_landing_craft": {
-   "design": {
-    "sha256": "973855165aa86e1a598cde85c67a86822d0cce8bc6ef64c547dbc60394afc146",
-    "jsonSha256": "30a72bc5a73cf271b8c7ca76220723e46352f8938c04518cce248bf2c19787ad",
-    "blueprintSha256": "33eb52d7e7f76fdc7a85cd4a8da53defed7cd49fdb13444f85d9d044236e2fbf"
-   },
-   "listing": {
-    "name": "Walker Landing Craft",
-    "faction": "any",
-    "len": 46.852,
-    "cls": "小型艇（シャトル・揚陸艇）",
-    "craft": true
-   },
-   "craft": {
-    "sha256": "4047ae52c3a6b1c9e69a459c475ba4ad28b4480de6a0ddbf6efccb6910a5779d"
-   }
-  },
   "x_wing_remodel": {
    "design": {
     "sha256": "3e4ef078f66bd1e94f8b529e2bb77f951f4e29e183b57bf08593f96a668977bc",
@@ -3175,6 +3179,7 @@
   "charger_c70": "df8c3e64aa2d8c32",
   "chi_dropship": "4967481b9f249389",
   "compellor": "d057851a2462059b",
+  "consolidator": "d06f7ea896998c00",
   "consular": "25a2607d585bf8ca",
   "container_transport": "3e6e51bc67729b2d",
   "cr90": "49e9dfef015c0448",

@@ -37,7 +37,7 @@ test('all Mon Calamari balls expose independent yaw and pitch in new and selecte
 test('obsolete mount actions and battery edit events cannot recreate retired compartments',()=>{
  const run=setup();for(const k of weapons){
   run(`st.fit=${JSON.stringify(k)};st.weaponMount='auto';chooseWeaponMount('casemate')`);assert.equal(run('st.fit'),k);assert.equal(run('st.weaponMount'),'auto');
-  assert.equal(run("broadsideBatteryControls({k:'broadsideBattery'})"),'');assert.equal(run("changeBroadsideBattery('batteryGuns','6','new')"),false);assert.equal(run('st.fit'),k);
+  assert.doesNotMatch(app,/broadsideBatteryControls/)/* 2026-12-29 what drew nothing is gone (docs/old-screens-2026-12-29.md); was: it answered '' */;assert.equal(run("changeBroadsideBattery('batteryGuns','6','new')"),false);assert.equal(run('st.fit'),k);
  }
  run("st.fit='monCal80';chooseWeaponMount('trench')");assert.equal(run('st.weaponMount'),'trench');assert.equal(run('st.fit'),'monCal80');
 });

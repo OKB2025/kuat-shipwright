@@ -253,6 +253,12 @@
    "source_sha256": "478765f9f90936676369d1dec70d7e91f57196778ee0a7a319acd2a17a51a389",
    "source_bytes": 1069122
   },
+  "consolidator": {
+   "file": "assets/source/examples/consolidator.json.gz",
+   "gzip_sha256": "e3584cff24d28a6471f6545562f5d13c67847316fc796d64637b1bfbfef43f06",
+   "source_sha256": "d3a6769ae6e6c40b6227f86985121532654f743b29865c849a390be6d06c4650",
+   "source_bytes": 685327
+  },
   "consular": {
    "file": "assets/source/examples/consular.json.gz",
    "gzip_sha256": "7d6027a7645aca992ecece9c12a5352b82690a87e757f555d6d2d7398f5df450",
@@ -876,12 +882,6 @@
    "gzip_sha256": "6c8635260ecb0606b7cacc3242142f09dc178d19f0d2224dc52585a5d58230f3",
    "source_sha256": "377c98679512fbba02c60c292b4076df36027f71f852774ff5d8d50c07ad57e9",
    "source_bytes": 36446
-  },
-  "walker_landing_craft": {
-   "file": "assets/source/examples/walker_landing_craft.json.gz",
-   "gzip_sha256": "0cf332cb62415a92271ecc54b9ade38a4147618595ab589492218075f42e971d",
-   "source_sha256": "ae212e76256d32de7f47756c3a94ef780c8ae8f0487e6fd68284b2ade6b39614",
-   "source_bytes": 21405
   },
   "x_wing_remodel": {
    "file": "assets/source/examples/x_wing_remodel.json.gz",
