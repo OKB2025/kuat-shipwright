@@ -713,7 +713,7 @@ html body.shot-mode.designer-ui.ds-on .viewport{inset:0}
  .ds-on .ds-nav{left:auto;right:max(10px,var(--sa-right));bottom:max(8px,var(--sa-bottom)*.6);height:50px;padding:0;grid-template-columns:repeat(5,62px);gap:6px;background:none;border:0}
  .ds-nav button{border:1px solid var(--hud-line);border-radius:12px;background:var(--hud-bg);color:var(--fg)}
  html body.designer-ui.ds-on:not(.ds-drawer) .hudbottom{bottom:66px}html body.designer-ui.ds-on.ds-quick:not(.ds-drawer) .hudbottom{bottom:122px}
- html body.designer-ui.ds-on.ds-quick:not(.ds-drawer) .viewport:has(.ds-heading) .hudbottom{bottom:auto;top:56px;max-width:calc(100% - 150px);margin-inline:auto}/* the notice over the ship, not on it */
+ html body.designer-ui.ds-on.ds-quick:not(.ds-drawer) .viewport:has(.ds-heading) .hudbottom{bottom:auto;top:56px;left:10px;right:calc(max(10px,var(--sa-right)) + 58px)}/* the notice over the ship, not on it */
  .ds-top{flex-wrap:wrap}.ds-cats{flex:1 1 calc(100% - 56px)}.ds-top select{order:3;flex:1 1 100%}
  .ds-on .ds-hint:not([hidden]){bottom:66px}
  .ds-pop[data-pop=more]{bottom:calc(max(8px,var(--sa-bottom)*.6) + 58px)}
