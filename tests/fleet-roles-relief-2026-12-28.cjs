@@ -62,6 +62,12 @@ test('a group whose shields have worn down changes places with the reserve and i
 });
 test('without a jump home left it is relieved sooner where no tanker comes',()=>{const {us,G}=field(),u=us(G(0)[0])[0];drain(u,.5);assert.ok(R.jumpShare(u)>.4,`${R.jumpShare(u)}`);assert.equal(R.shipSpent(u,true).short,false);assert.equal(R.shipSpent(u,false).short,true);});
 test('all in and no end to it: one group after another goes back to fill up',()=>{const {w,G,us,B}=field({a:3,b:3});sure(w);R.supplyLines(w);for(const u of w.units.values())drain(u,.55);tick(w);assert.ok(G(0).every(g=>!R.reliefOn(w,g)));B.t0=w.time-R.RELIEF.long-1;tick(w);tick(w);assert.equal(G(0).filter(g=>R.reliefOn(w,g)?.st==='out').length,1);});
+test('with its guns dry a group does not stand there: it goes back to the tankers, all of them if need be; where none come it leaves',()=>{
+ for(const n of [1,3]){const {w,G,us}=field({a:n,b:3});sure(w);w.sides[0].home=[8];R.supplyLines(w);tick(w);for(const g of G(0))for(const u of us(g))u.laserGas=0;tick(w);assert.ok(G(0).every(g=>R.reliefOn(w,g)?.st==='out'),`${n}: ${G(0).map(g=>R.reliefOn(w,g)?.st)}`);assert.equal(R.effectiveOrder(us(G(0)[0])[0],w).type,'move');
+  for(const g of G(0))for(const u of us(g))u.laserGas=u.p.systems.laserGasSeconds;tick(w);tick(w);assert.ok(G(0).some(g=>['wait','in'].includes(R.reliefOn(w,g)?.st)),'filled up it comes again');}
+ const {w,G,us}=field({a:2,b:3,gap:75000});sure(w);w.sides[0].supply.front?.clear?.();for(const g of G(0))for(const u of us(g))u.laserGas=0;tick(w);assert.ok(G(0).every(g=>R.reliefOn(w,g)?.st==='leave'),G(0).map(g=>R.reliefOn(w,g)?.st).join());
+ const p=field({a:2,b:3,gap:75000,ai:[false,true]});sure(p.w);p.w.sides[0].supply.front?.clear?.();for(const g of p.G(0))for(const u of p.us(g))u.laserGas=0;tick(p.w);assert.ok(p.G(0).every(g=>!R.reliefOn(p.w,g)));assert.ok(['leave'].every(k=>R.advise(p.w,0,8).moves.some(m=>m.do===k)));
+});
 test('what the player orders himself stands',()=>{
  const {w,G,us}=field({a:3,b:1,ai:[false,true]});sure(w);const [g]=G(0);R.orderGroup(w,g.id,{type:'attack',target:us(G(1)[0])[0].id});drain(us(g)[0],.1);tick(w);assert.equal(R.reliefOn(w,g),null);
  assert.ok(R.orderRelief(w,g.id,'out'));assert.equal(R.reliefOn(w,g).st,'out');assert.ok(R.orderRelief(w,g.id,'in'));assert.equal(R.reliefOn(w,g).st,'in');assert.equal(R.orderRelief(w,G(1)[0].id,'out'),false);assert.ok(R.orderGroup(w,g.id,{role:'reserve'})&&g.role==='reserve');assert.equal(R.orderGroup(w,g.id,{role:'none'}),false);
