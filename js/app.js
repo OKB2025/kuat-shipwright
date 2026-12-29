@@ -16899,6 +16899,7 @@ function voyDoctrineClick(d) {
 // 2026-12-28 The 艦隊 column: how the player's fleets fight (docs/fleet-missions-2026-12-28.md): the staff deals out the missions by it, and the action cards come in its order.
 const FLEETDOC_KEY = 'yard.fleetdoctrine.v1';
 // {list: [doctrines the player made], use: {faction: id}}. The four of the factions are there without being kept.
+const voyFleetDoctrines = () => fleetDocStore().list;// the player's own, for the plan before a battle
 function fleetDocStore() { if (voy.fdocs) return voy.fdocs;let o = {};try { o = JSON.parse(LS.get(FLEETDOC_KEY) || '{}') || {}; } catch (e) { /* unreadable: as if none was made */ }return voy.fdocs = {list: (Array.isArray(o.list) ? o.list : []).slice(0, 24).filter(d => d && typeof d.id === 'string').map(d => R.cleanFleetDoctrine(d)), use: o.use && typeof o.use === 'object' ? {...o.use} : {}}; }
 function fleetDocSave() { if (!LS.set(FLEETDOC_KEY, JSON.stringify(fleetDocStore()))) toast('このブラウザでは保存できません。閉じるまでは選んだ通りに戦います'); }
 const fleetDocPresets = () => ['empire', 'republic', 'cis', 'rebel'].map(f => ({...R.cleanFleetDoctrine(null, f), id: 'std:' + f, faction: f}));
@@ -16915,14 +16916,14 @@ function fleetDocHTML() {
  <p class="vs-sub">カード（押すたびに、ふつう、先に出す、出さないに変わります。先に出すのは5枚まで）</p><div class="fd-cards">${Object.entries(R.ACTION_CARDS).map(([k, K]) => `<button type="button" class="dk-w fd-${state(k)}" data-voy="fdcard:${k}" aria-label="${K.name}：${{never: '出さない', first: '先に出す', plain: 'ふつう'}[state(k)]}"><b>${state(k) === 'first' ? (d.first.indexOf(k) + 1) + ' ' : ''}${K.name}</b><small>${K.does}</small></button>`).join('')}</div></div></section>`;
 }
 // A change to one of the factions' own makes a copy of the player's.
-function fleetDocEdit(f) { const S0 = fleetDocStore(), own = voy.setup?.own || 'empire';let d = fleetDocFind(voy.doc.fleet) || fleetDocOf(own);if (!S0.list.includes(d)) { if (S0.list.length >= 24) { toast('自作は24個までです'); return; }d = {...R.cleanFleetDoctrine(d, d.faction || own), id: 'my' + Date.now().toString(36), name: `${d.name}（自作）`.slice(0, 24)};S0.list.push(d); }f(d);Object.assign(d, R.cleanFleetDoctrine(d));voy.doc.fleet = d.id;fleetDocSave(); }
+function fleetDocEdit(f, fresh = false) { const S0 = fleetDocStore(), own = voy.setup?.own || 'empire';let d = fleetDocFind(voy.doc.fleet) || fleetDocOf(own);if (fresh || !S0.list.includes(d)) { if (S0.list.length >= 24) { toast('自作は24個までです'); return; }d = {...R.cleanFleetDoctrine(d, d.faction || own), id: 'my' + Date.now().toString(36), name: `${d.name}（自作）`.slice(0, 24)};S0.list.push(d); }f(d);Object.assign(d, R.cleanFleetDoctrine(d));voy.doc.fleet = d.id;fleetDocSave(); }
 function fleetDocPick(d, s) { const [, k, v] = s.split(':');d[k] = k === 'reserve' ? +v : v; }
 function fleetDocClick(d) {
  const v = d.voy || '', S0 = fleetDocStore(), own = voy.setup?.own || 'empire';if (!/^fd/.test(v)) return false;
  if (v.startsWith('fdpick:')) voy.doc.fleet = v.slice(7);
- else if (v === 'fdnew') { voy.doc.fleet = null;fleetDocEdit(x => { x.name = `自作 ${S0.list.length}`; }); }
+ else if (v === 'fdnew') { fleetDocEdit(x => { x.name = `自作 ${S0.list.length}`; }, true); }
  else if (v.startsWith('fduse:')) { S0.use[own] = v.slice(6);fleetDocSave();toast('この陣営の艦隊で使います'); }
- else if (v === 'fddel') { const i = S0.list.findIndex(x => x.id === voy.doc.fleet);if (i >= 0) { const id = S0.list[i].id;S0.list.splice(i, 1);for (const k of Object.keys(S0.use)) if (S0.use[k] === id) delete S0.use[k];voy.doc.fleet = null;fleetDocSave(); } }
+ else if (v === 'fddel') { const on = (fleetDocFind(voy.doc.fleet) || fleetDocOf(voy.setup?.own || 'empire')).id, i = S0.list.findIndex(x => x.id === on);if (i >= 0) { const id = S0.list[i].id;S0.list.splice(i, 1);for (const k of Object.keys(S0.use)) if (S0.use[k] === id) delete S0.use[k];voy.doc.fleet = null;fleetDocSave(); } }
  else if (v.startsWith('fdcard:')) { const k = v.slice(7);fleetDocEdit(x => { if (x.never.includes(k)) x.never = x.never.filter(q => q !== k);else if (x.first.includes(k)) { x.first = x.first.filter(q => q !== k);x.never = [...x.never, k]; } else if (x.first.length < 5) x.first = [...x.first, k];else x.never = [...x.never, k]; }); }
  else if (v.startsWith('fd:')) fleetDocEdit(x => fleetDocPick(x, v));
  voyRenderSetup();return true;

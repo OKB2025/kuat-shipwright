@@ -54,6 +54,11 @@ test('the staff deals out: a reserve, craft held outside the guns, a rush where 
  q=draft({A,B},{kind:'control',to:{point:[10000,0,0]}});const keep=Object.values(q.m).filter(m=>m.kind==='keep');assert.ok(keep.length>=2);assert.deepEqual(J(keep[0].to.point),[10000,0,0]);
  q=draft({A,B},{kind:'defend'});assert.ok(Object.values(q.m).filter(m=>m.kind==='keep').length>=2);
 });
+test('before the first contact the plan shows what the staff would give each group, by the doctrine and the ships alone',()=>{
+ const b=battle({A:[['imperial2'],['victory'],['tector'],['vindicator']],B:[['munificent']],ai:[false,true]}),{w}=b;w.battles.clear();for(const g of w.groups.values())delete g.missions;const acts=()=>J(R.stanceInfo(w,0).groups.map(g=>[g.act,g.name,g.why,g.state]));
+ const a=acts();assert.ok(a.every(x=>x[0]&&x[3]==='plan'));const n=a.filter(x=>x[0]==='wait');assert.ok(n.length>=1);assert.match(n[0][2],/^予備。戦力の\d+%$/);assert.ok([...w.groups.values()].every(g=>!g.missions),'nothing is given yet');
+ R.setStance(w,0,{kind:'control',doctrine:{reserve:0}});const c=acts();assert.ok(c.every(x=>x[0]==='keep'),JSON.stringify(c));
+});
 test('a doctrine is made of the player\'s choices and his faction\'s, and never holds more than it may',()=>{
  const e=R.cleanFleetDoctrine(null,'empire'),n=R.cleanFleetDoctrine(null,'rebel');assert.equal(e.reach,'best');assert.equal(e.reserve,30);assert.equal(n.reach,'far');assert.equal(n.lead,'air');
  const d=R.cleanFleetDoctrine({name:'  近くで決める  ',reach:'close',reserve:'40',loss:'nonsense',first:['melee','melee','no such','flank','waves','spoil','delay','screen'],never:['flank']},'empire');
@@ -73,12 +78,12 @@ const CASES={
  defeat_detail:[()=>battle({A:[['imperial2'],['victory']],B:[['munificent'],['recusant']],at:{0:[[-20,-5],[-20,5]],1:[[20,0],[20,120]]}}),()=>battle({A:[['imperial2'],['victory']],B:[['munificent'],['recusant']],at:{0:[[-20,-5],[-20,5]],1:[[20,0],[20,10]]}})],
  split_fire:[()=>battle({A:[['victory'],['vindicator','vindicator']],B:[['providence']],d:50}),()=>battle({A:[['victory']],B:[['providence']],d:50})],
  cut_off:[()=>{const b=battle({A:[['imperial2'],['vindicator']],B:[['munificent']],d:30});push(b,'B1',[400,0,0]);return b;},()=>battle({A:[['imperial2'],['vindicator']],B:[['munificent']],d:30})],
- slow_down:[()=>{const b=battle({A:[['venator']],B:[['munificent']],fa:'republic',d:30});push(b,'B1',[1900,0,0]);return b;},()=>battle({A:[['venator']],B:[['munificent']],fa:'republic',d:30})],
+ slow_down:[()=>{const b=battle({A:[['venator']],B:[['providence']],fa:'republic',d:30});push(b,'B1',[1900,0,0]);return b;},()=>battle({A:[['venator']],B:[['providence']],fa:'republic',d:30})],
  torpedo_first:[()=>{const b=battle({A:[['victory'],['kontos']],B:[['munificent']],d:80});return b;},()=>battle({A:[['victory'],['victory']],B:[['munificent']],d:80})],
  push_reserve:[()=>{const b=battle({A:[['imperial2'],['victory']],B:[['munificent']],d:40});b.g('A2').relief={sys:5,b:b.w.battles.get(5).t0,st:'wait',t:0,held:true};b.w.battles.get(5).top={0:1e9};return b;},()=>battle({A:[['imperial2'],['victory']],B:[['munificent']],d:40})],
  waves:[()=>{const b=battle({A:[['imperial2','imperial2','imperial2'],['victory']],B:[['munificent']],d:40});b.g('A2').relief={sys:5,b:b.w.battles.get(5).t0,st:'wait',t:0,held:true};R.groupLeft(b.w,b.g('A1'));b.w.units.get(b.g('A1').units[0]).out='x';b.w.units.get(b.g('A1').units[1]).out='x';return b;},()=>battle({A:[['vindicator'],['victory']],B:[['munificent']],d:40})],
  decoy:[()=>{const b=battle({A:[['victory'],['vindicator']],B:[['munificent']],at:{0:[[-60,0],[-60,10]],1:[[0,0]]}});R.orderStance(b.w,0,{kind:'control',to:{point:[0,0,0]}},'ai');return b;},()=>battle({A:[['victory'],['vindicator']],B:[['munificent']],at:{0:[[-60,0],[-60,10]],1:[[0,0]]}})],
- turn_back:[()=>battle({A:[['munificent'],['munificent']],B:[['providence']],fa:'cis',fb:'empire',d:90}),()=>battle({A:[['munificent'],['munificent']],B:[['providence']],fa:'cis',fb:'empire',d:30})],
+ turn_back:[()=>battle({A:[['victory'],['imperial2']],B:[['providence']],d:90}),()=>battle({A:[['victory'],['imperial2']],B:[['providence']],d:30})],
  spoil:[()=>{const b=battle({A:[['imperial2'],['victory']],B:[['munificent'],['recusant']],at:{0:[[-20,-5],[-20,5]],1:[[20,0],[20,120]]}});R.orderStance(b.w,0,{kind:'defend'},'ai');push(b,'B2',[0,0,-800]);return b;},()=>battle({A:[['imperial2'],['victory']],B:[['munificent'],['recusant']],at:{0:[[-20,-5],[-20,5]],1:[[20,0],[20,10]]}})],
  scout_first:[()=>{const b=battle({A:[['victory'],['arquitens_546']],B:[['munificent']],d:200});for(const u of b.w.units.values())if(u.side===1)u.warp={};return b;},()=>battle({A:[['victory'],['vindicator']],B:[['munificent']],d:60})],
  rear_guard:[()=>battle({A:[['vindicator'],['vindicator']],B:[['providence']],d:60}),()=>battle({A:[['victory'],['victory']],B:[['munificent']],d:60})],
@@ -98,6 +103,20 @@ test('no more than three cards at once, in the order of the doctrine; one passed
  const k=c[0].key;assert.equal(R.passCard(w,0,c[0].id),true);R.step(w,2.5);assert.ok(!R.cards(w,0).some(x=>x.key===k));
  R.setStance(w,0,{doctrine:{...R.stanceInfo(w,0).doctrine,never:Object.keys(R.ACTION_CARDS)}});R.step(w,2.5);assert.equal(R.cards(w,0).length,0);
  for(let i=0;i<14&&!(w.battles.get(5)?.played||[]).some(p=>p.side===1);i++)R.step(w,1);assert.ok(w.battles.get(5).played.some(p=>p.side===1));
+});
+test('another place, doctrine or object reaches the groups at once; an object out of action gives way to the others',()=>{
+ const b=battle({A:[['imperial2'],['victory'],['tector']],B:[['munificent'],['recusant']],ai:[false,true],d:200}),{w}=b,m=n=>b.g(n).missions[0],at=()=>b.gs(0).map(g=>R.missionNow(g)).filter(m=>m.kind==='keep').map(m=>m.to.point);
+ R.setStance(w,0,{kind:'control',to:{point:[0,0,0]}});R.step(w,2.5);assert.ok(at().some(p=>p[0]===0&&p[2]===0));R.setStance(w,0,{kind:'control',to:{point:[-50000,0,90000]}});R.step(w,2.5);assert.ok(at().length&&at().every(p=>Math.hypot(p[0]+50000,p[2]-90000)<40000),JSON.stringify(at()));
+ R.setStance(w,0,{kind:'attack',doctrine:{reach:'far',loss:'shy',reserve:0}});for(let i=0;i<3;i++)R.step(w,2);assert.ok(b.gs(0).every(g=>g.missions[0].reach==='edge'&&g.missions[0].limit==='light'));
+ const t=b.u('munificent-B00');R.setStance(w,0,{kind:'attack',to:{unit:t.id}});R.step(w,2.5);assert.ok(b.gs(0).some(g=>g.missions[0].to?.unit===t.id));t.out='x';t.dead=true;R.step(w,4.5);assert.equal(R.stanceInfo(w,0).to,null);assert.ok(b.gs(0).every(g=>R.missionNow(g)));void m;
+});
+test('the strikes\' time runs out though contact is lost; the staff takes a group back when the player\'s mission is done; the reserve goes in when nobody is left in front',()=>{
+ const b=battle({A:[['venator'],['victory']],B:[['munificent']],fa:'republic',d:300,ai:[false,false],s:[{staff:true,fleetDoctrine:{lead:'air'}},{}]}),{w}=b;R.orderGroup(w,b.g('B1').id,{type:'hold'});R.step(w,2.5);const A=w.battles.get(5).air[0];assert.equal(A.on,true);A.t0-=1000;for(const u of w.units.values())if(u.side===1)u.warp={};R.step(w,2.5);assert.equal(A.on,false);
+ const c=battle({A:[['victory'],['tector']],B:[['munificent'],['recusant']],ai:[false,true],d:90});R.step(c.w,2.5);const t=c.u('munificent-B00');assert.equal(R.setAct(c.w,0,c.g('A1').id,{kind:'fire',to:{unit:t.id}}).ok,true);R.step(c.w,2.5);assert.equal(R.stanceInfo(c.w,0).groups.find(g=>g.gid===c.g('A1').id).byHand,true);t.out='x';t.dead=true;R.step(c.w,4.5);assert.equal(R.missionNow(c.g('A1'))?.from,'draft');
+ const q=battle({A:[['tector'],['victory'],['imperial2']],B:[['munificent']],ai:[false,true],d:90});R.step(q.w,2.5);const wait=q.gs(0).find(g=>g.missions[0].kind==='wait');assert.ok(wait);for(const g of q.gs(0))if(g!==wait)g.missions=[{...g.missions[0],kind:'back',was:'fire',state:'go'}];R.step(q.w,2.5);assert.equal(wait.missions[0].kind,'fire');
+});
+test('the enemy\'s headquarters chooses between defence and attack once it has seen him',()=>{
+ const b=battle({A:[['vindicator']],B:[['imperial2'],['victory']],ai:[true,false],d:90}),{w}=b;w.sides[0].home=[5];w.sides[0].stance=null;delete w.battles.get(5).stood0;R.step(w,2.5);assert.equal(R.stanceInfo(w,0).kind,'defend');
 });
 test('what a side has not found is in none of its cards, facts or targets',()=>{
  const b=battle({A:[['victory'],['vindicator']],B:[['munificent']],ai:[false,true],sensors:true,d:300}),{w}=b;w.sides[0].tc?.clear?.();const F=b.facts(0);assert.equal(F.foes.length,0);assert.equal(F.ratio,null);assert.equal(F.cl.length,0);
