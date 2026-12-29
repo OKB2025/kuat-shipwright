@@ -1062,6 +1062,9 @@ function withHeldTexts(ship,kinds,fn){const old=HELD_TEXTS;HELD_TEXTS={ship,kind
 // The same for the texts of the ship's shape alone, inside a step that changes no shape; a hold on the same ship that is already there (all texts) stays.
 function withShapeTexts(ship,fn){const h=HELD_TEXTS;return h&&h.ship===ship&&(!h.kinds||h.kinds.includes('turret'))?fn():withHeldTexts(ship,['turret'],fn);}
 function heldText(ship,kind,write){const h=HELD_TEXTS;if(!h||h.ship!==ship||h.kinds&&!h.kinds.includes(kind))return write();let t=h.texts.get(kind);if(t===undefined)h.texts.set(kind,t=write());return t;}
+// 2026-12-28 (user「そのような根本的解決を行い軽くできるところを探して」) The same for the open faces of a structure (surfacePatches of one host): every fitting on it asked for them anew when a design was opened, a hundred guns on
+// one hull a hundred times. Held only where the kind 'patches' is named, by a pass that puts fittings in their places and changes neither hull nor structures. The list is read, never written.
+function hostPatches(ship,id){const h=HELD_TEXTS,make=()=>surfacePatches(ship,true,false,new Set(['p'+id]));if(!h||h.ship!==ship||!h.kinds?.includes('patches'))return make();const k='patches:'+id;let t=h.texts.get(k);if(t===undefined)h.texts.set(k,t=make());return t;}
 function withHullCacheScope(fn){
  if(HULL_CACHE_SCOPE)return fn();const scope=new Map();HULL_CACHE_SCOPE=scope;
  try{return fn();}finally{for(const [local,old]of scope){if(old.had)local._lockedCache=old.value;else delete local._lockedCache;}HULL_CACHE_SCOPE=null;}
@@ -2608,7 +2611,7 @@ function remount(ship,options={}) {
   if(ship._client)return;const keep=ship._keepFitPose;if(options.keepFitPose)ship._keepFitPose=true;try{
   // Mounting never changes the hull, so one locked cache serves every fitting.
   syncAviationSurfaces(ship);const old=ship._lockedCache;ship._lockedCache=cache(ship);ship._rayLock={env:null,tris:new Map()};
-  try{for (const f of ship.fits) mountFit(ship, f);}finally{if(old)ship._lockedCache=old;else delete ship._lockedCache;delete ship._rayLock;}
+  try{withHeldTexts(ship,['patches'],()=>{for (const f of ship.fits) mountFit(ship, f);});}finally{if(old)ship._lockedCache=old;else delete ship._lockedCache;delete ship._rayLock;}
   }finally{if(keep)ship._keepFitPose=keep;else delete ship._keepFitPose;}
 }
 // The designer's power and heat lines of the items that are gone (2026-11-23: a trench group removed by its branch below kept them).
@@ -19037,7 +19040,7 @@ function placementPendingFailure(item,result){
 function placementPendingSurface(ship,parent,point,normal,metadata){
  if(metadata.hostSurfaceId)return {ok:true,hit:{p:point,n:normal}};
  if(!parent||!point||!normal)return placementFailure('surface-required','取付先の面と接触側を選んでください');
- for(const patch of surfacePatches(ship,true,false,new Set(['p'+parent.id]))){const epsilon=placementEpsilon(patch.triangles)*4,n=norm(normal),reach=epsilon*8,hit=rayTris(patch.triangles,add(point,mul(n,reach)),mul(n,-1),reach*2);if(hit&&len(sub(hit.p,point))<=epsilon&&dot(hit.n,n)>.98)return {ok:true,hit,hostSurfaceId:patch.id};}
+ for(const patch of hostPatches(ship,parent.id)){const epsilon=placementEpsilon(patch.triangles)*4,n=norm(normal),reach=epsilon*8,hit=rayTris(patch.triangles,add(point,mul(n,reach)),mul(n,-1),reach*2);if(hit&&len(sub(hit.p,point))<=epsilon&&dot(hit.n,n)>.98)return {ok:true,hit,hostSurfaceId:patch.id};}
  return placementFailure('surface-missing','指定した位置に取り付けられる面が見つかりません。取り付ける位置を変えてください');
 }
 // User report 2026-11-14 (third design) and the high review of 2026-11-15: a structure whose tapped body is not in the
@@ -19662,7 +19665,7 @@ function fitAttachmentWorldNormal(host,f){return norm(worldStruct({...host,c:[0,
 // The patch of a parent at a point along a contact normal (used to carry surface references across a topology change).
 function placementSurfaceAt(ship,parent,point,normal){
  if(!parent||!point||!normal)return null;const n=norm(normal);
- for(const patch of surfacePatches(ship,true,false,new Set(['p'+parent.id]))){const epsilon=placementEpsilon(patch.triangles)*4,reach=epsilon*8,hit=rayTris(patch.triangles,add(point,mul(n,reach)),mul(n,-1),reach*2);if(hit&&len(sub(hit.p,point))<=epsilon*8&&dot(hit.n,n)>.98)return patch;}
+ for(const patch of hostPatches(ship,parent.id)){const epsilon=placementEpsilon(patch.triangles)*4,reach=epsilon*8,hit=rayTris(patch.triangles,add(point,mul(n,reach)),mul(n,-1),reach*2);if(hit&&len(sub(hit.p,point))<=epsilon*8&&dot(hit.n,n)>.98)return patch;}
  return null;
 }
 // Converting a structure to an editable mesh renames its faces (a box's 'top' becomes a mesh patch). The face is not
@@ -19683,11 +19686,11 @@ function convertStructToMesh(ship,part,mesh=null){
 // and judge the real contact with the whole parent.
 // After a lost hint, record the one patch under the kept anchor, if any.
 function placementRebindSurface(ship,parent,hit){
- const patches=surfacePatches(ship,true,false,new Set(['p'+parent.id])),found=new Set(),n=norm(hit.n);
+ const patches=hostPatches(ship,parent.id),found=new Set(),n=norm(hit.n);
  for(const patch of patches){const epsilon=placementEpsilon(patch.triangles)*4,reach=epsilon*8,h=rayTris(patch.triangles,add(hit.p,mul(n,reach)),mul(n,-1),reach*2);if(h&&len(sub(h.p,hit.p))<=epsilon)found.add(patch.id);}
  if(found.size!==1)return null;const id=[...found][0];return patches.filter(p=>p.id===id).length===1?id:null;
 }
-function placementSurfacePatches(ship,parentId,surfaceId){return surfacePatches(ship,true,false,new Set(['p'+parentId])).filter(p=>p.id===surfaceId);}
+function placementSurfacePatches(ship,parentId,surfaceId){return hostPatches(ship,parentId).filter(p=>p.id===surfaceId);}
 function placementSurfacePatch(ship,parentId,surfaceId){const list=placementSurfacePatches(ship,parentId,surfaceId);return list.length===1?list[0]:null;}
 // A face id newly chosen in this request (not the one already stored) is the
 // user's explicit pick: an id that names no patch at all is a stale pick and is
@@ -19827,7 +19830,11 @@ function rehostFitPlacement(ship,fit,parent){
 // 2026-12-24 #212 On a ridge no single face looks the way the weapon stands. Its seat is then judged by the attachment's own rule (fitAttachmentSurface: upright
 // on the highest point under it), as it already is where the tapped face is known.
 function fitPendingSurface(ship,parent,point,normal,metadata){const s=placementPendingSurface(ship,parent,point,normal,metadata);return !s.ok&&s.code==='surface-missing'&&fitAttachmentSurface(ship,parent,point,normal).ok?{ok:true,hit:{p:point,n:normal}}:s;}
-function refreshFitPlacementAttachments(ship){return withHeldTexts(ship,['aviation']/* only the fittings are put in their places here: the hull and the structures stay (63 of the 76 s a Lucrehulk took to open) */,()=>refreshFitPlacementAttachmentsRaw(ship));}
+function refreshFitPlacementAttachments(ship){return withHeldTexts(ship,['aviation','patches']/* only the fittings are put in their places here: the hull and the structures stay (63 of the 76 s a Lucrehulk took to open) */,()=>{
+ // as in remount: one locked hull and one set of rays' triangles for all of them (2026-12-28)
+ if(ship._client)return refreshFitPlacementAttachmentsRaw(ship);syncAviationSurfaces(ship);const old=ship._lockedCache,ray=ship._rayLock;ship._lockedCache=cache(ship);ship._rayLock={env:null,tris:new Map()};
+ try{return refreshFitPlacementAttachmentsRaw(ship);}finally{if(old)ship._lockedCache=old;else delete ship._lockedCache;if(ray)ship._rayLock=ray;else delete ship._rayLock;}
+});}
 function refreshFitPlacementAttachmentsRaw(ship){
  const updated=[],failed=[],severed=[],resolvedFits=[];for(const fit of ship.fits||[]){if(!isAnchoredFit(fit))continue;
   /* 2026-11-21: no body is saved; a weapon that names none (a loaded design) takes the structure under its seat */if(placementParent(ship,fit.host)==null&&!fit.trenchRef){const any=fitSeatAnyStructure(ship,fit);if(any)bindFitBody(ship,fit,any.part,any);}
