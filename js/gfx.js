@@ -2871,6 +2871,8 @@ function thriftyGL(gl) {
   put('enableVertexAttribArray', l => { on[l] = true; }); put('disableVertexAttribArray', l => { on[l] = false; });
   const arrays = () => { for (let l = 0; l < on.length; l++) { const x = !!on[l]; if (x === !!live[l]) continue; live[l] = x; x ? enableA(l) : disableA(l); } };
   const drawA = own('drawArrays'), drawE = own('drawElements'); put('drawArrays', (m, a, n) => { arrays(); drawA(m, a, n); }); put('drawElements', (m, n, t, o) => { arrays(); drawE(m, n, t, o); });
+  // The same for what an extension draws: many of one thing at once (trees, soldiers, plates). Its arrays are switched on by the calls above, so they have to be the real ones by then.
+  const getExtension = own('getExtension'); put('getExtension', name => { const X = getExtension(name); if (X && !X._thrift) for (const n of ['drawArraysInstancedANGLE', 'drawElementsInstancedANGLE']) if (typeof X[n] === 'function') { const f = X[n].bind(X); X[n] = (...a) => { arrays(); f(...a); }; X._thrift = true; } return X; });
   // Textures: the unit is changed only when something is really bound on it or done to what it holds.
   const activeTexture = own('activeTexture'), bindTexture = own('bindTexture'), deleteTexture = own('deleteTexture'), there = () => { if (want !== undefined && want !== unit) { unit = want; activeTexture(want); } };
   put('activeTexture', u => { want = u; });
@@ -5159,6 +5161,10 @@ function buildSurfaceLayers(ship,ranges,opt,key){
  return {surfaceArmor:armor,surfaceDevices:devices,surfaceDetail:detail};
 }
 function meshParts(ship,opt){
+  if(!ship._client&&!ship._lockedCache&&C.withDesignHeld){C.syncCompartments(ship);return C.withDesignHeld(ship,()=>meshPartsHeld(ship,opt));}/* 2026-12-28 */
+  return meshPartsHeld(ship,opt);
+}
+function meshPartsHeld(ship,opt){
   const result=v3MeshParts(ship,opt);Object.assign(result.g,meshReferenceParts(ship,result.ranges));structureDetails(ship,result);
   routeBuriedApparatus(ship,result);
   Object.assign(result.g,meshSurfaceLayers(ship,result.ranges,{coded:!!opt.coded}));
@@ -5254,7 +5260,9 @@ function appendGeo(target,g){
  for(let i=0;i<g.ni;i++)target.idx[target.ni+i]=base+g.idx[i];
  target.n+=g.n;target.ni+=g.ni;
 }
-function meshHatches(ship){
+function meshHatches(ship){return C.withHeldTexts(ship,['aviation'],()=>meshHatchesOf(ship));}
+// (the openings change no shape: the text that tells one shape from another, some millions of characters, is written once for all their points and not at each)
+function meshHatchesOf(ship){
   const out=v3MeshHatches({...ship,hatches:ship.hatches.filter(h=>!h.portal&&!h.skinAsset)});
   for(const h of ship.hatches.filter(h=>h.portal&&!h.skinAsset)){
     const b=C.openingBounds(ship,h);if(!b)continue;
@@ -6136,7 +6144,7 @@ function partPlating(ship){
 const plateMass=(ship,id)=>{const a=C.surfaceConfig(ship,id).armor;return Math.max(0,a.thickness||0)*(Number.isFinite(a.dens)?a.dens:C.armorDensity(ship,'hull'));};
 // Fleet geometry is built by the background engine; the renderer only uploads it.
 function fleetGeometry(ship,opts){
- const sliding=ship.hatches.some(h=>C.isSlidingHatch(ship,h)),model=sliding?C.surfaceRenderClone(ship):ship;
+ const sliding=ship.hatches.some(h=>C.isSlidingHatch(ship,h)),model=sliding?C.surfaceRenderClone(ship,{rooms:true}):ship;
  if(sliding)for(const h of model.hatches)if(C.isSlidingHatch(model,h)){h.open=1;h._doorDetached=true;
   // Public owned-hull handles normally synchronize only editable settings.
   // Their render-only local counterparts must also omit the moving door skin.
