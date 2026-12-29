@@ -632,7 +632,7 @@ body.tut-on .inspect{top:auto;bottom:70px;left:auto;right:var(--gr)}
   .title-brand h1 { font-size: 30px; margin: 2px 0 0; line-height: 1.1; } .title-sub { font-size: 12px; letter-spacing: .4em; margin-top: 2px; } .title-kicker { font-size: 10px; }
   .title-body { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 16px; }
   .title-menu { display: grid; grid-template-columns: 1fr 1fr; }
-  .tmenu { padding: 9px 12px 9px 4px; } .tmenu b { font-size: 15px; } .tmenu span { font-size: 11px; line-height: 1.4; }
+  .tmenu { padding: 9px 12px 9px 4px; } .tmenu b { font-size: 15px; } .tmenu span { font-size: 12px; line-height: 1.4; }
   .title-panel { max-height: calc(100cqh - 120px); padding: 12px 14px; }
   .title-foot { gap: 4px 12px; } .title-steps { display: none; }
 }
@@ -1016,7 +1016,7 @@ html[lang="en"] .th-sw{font-size:9px;letter-spacing:-.04em}
 /* ---------- 航行: fleet setup, operational and tactical maps ---------- */
 .tmenu-group{display:grid}.tmenu-group[hidden]{display:none}
 .tmenu.tbig b{font-size:24px;letter-spacing:.14em}.tmenu.tbig{padding-top:20px;padding-bottom:20px}
-.tmenu.tback{padding-top:8px;padding-bottom:8px}.tmenu.tback b{font-size:13px;color:var(--cyan)}.tmenu.tback::after{content:none}
+.tmenu.tback::after{content:none}
 .tmenu[data-title="mission"]:disabled{opacity:.55}
 .voy{position:fixed;inset:0;z-index:40;background:var(--space);color:var(--fg);font-family:var(--font-ui)}
 .voy[hidden],.voy-screen[hidden],.voy-sheet[hidden]{display:none!important}
@@ -1532,22 +1532,22 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
           <button type="button" class="tmenu" data-title-mode="voyage" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14"/></svg><b>任務</b></button>
         </div>
         <div class="tmenu-group" data-tgroup="sandbox" hidden>
-          <button type="button" class="tmenu tback" data-title-mode="top"><b>← サンドボックス</b><span>最初の画面に戻る</span></button>
+          <button type="button" class="tmenu tback" data-title-mode="top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><b>サンドボックス</b><span>最初の画面に戻る</span></button>
           <button type="button" class="tmenu" data-title="units" disabled><b>編成</b><span>任務群、航空隊、地上部隊を作る</span></button>
           <button type="button" class="tmenu" data-title="sortie" disabled><b>艦隊戦</b><span>編成を組み合わせて戦う</span></button>
         </div>
         <div class="tmenu-group" data-tgroup="learn" hidden>
-          <button type="button" class="tmenu tback" data-title-mode="top"><b>← 練習</b><span>最初の画面に戻る</span></button>
+          <button type="button" class="tmenu tback" data-title-mode="top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><b>練習</b><span>最初の画面に戻る</span></button>
           <button type="button" class="tmenu" data-tut="start" disabled><b>設計の練習</b><span>ごく簡素なインペリアル級を順番に作って操作を覚える</span></button>
           <button type="button" class="tmenu" data-vtut="start" disabled><b>艦隊戦の練習</b><span>小さな艦隊戦で、命令・作戦図と戦術図・補給線・航行不能艦の処置を順に覚える</span></button>
         </div>
         <div class="tmenu-group" data-tgroup="campaign" hidden>
-          <button type="button" class="tmenu tback" data-title-mode="top"><b>← キャンペーン</b><span>最初の画面に戻る</span></button>
+          <button type="button" class="tmenu tback" data-title-mode="top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><b>キャンペーン</b><span>最初の画面に戻る</span></button>
           <button type="button" class="tmenu" data-camp="new" disabled><b>初めから</b><span>新しいキャンペーンを始める</span></button>
           <button type="button" class="tmenu" data-camp="continue" disabled><b>続きから</b><span id="campSaved">保存されたキャンペーンはありません</span></button>
         </div>
         <div class="tmenu-group" data-tgroup="design" hidden>
-          <button type="button" class="tmenu tback" data-title-mode="top"><b>← 設計</b><span>最初の画面に戻る</span></button>
+          <button type="button" class="tmenu tback" data-title-mode="top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><b>設計</b><span>最初の画面に戻る</span></button>
           <button type="button" class="tmenu" data-title="continue" disabled><b>途中から設計</b><span id="titleDraft">保存された下書きを確認中…</span></button>
           <button type="button" class="tmenu" data-title="new" disabled><b>新規設計</b><span>艦種と船体の型・全長を決めて始める</span></button>
           <button type="button" class="tmenu" data-title="vehicle" disabled><b>車両設計</b><span>リパルサー・ウォーカー・装輪の車両を構造物と内装で組む（全長 1.5〜600 m）</span></button>
@@ -1555,7 +1555,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
           <button type="button" class="tmenu" data-tut="start" disabled><b>チュートリアル</b><span>ごく簡素なインペリアル級を順番に作って操作を覚える</span></button>
         </div>
         <div class="tmenu-group" data-tgroup="voyage" hidden>
-          <button type="button" class="tmenu tback" data-title-mode="top"><b>← 任務</b><span>最初の画面に戻る</span></button>
+          <button type="button" class="tmenu tback" data-title-mode="top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><b>任務</b><span>最初の画面に戻る</span></button>
           <button type="button" class="tmenu" data-msn="new" disabled><b>初めから</b><span>陣営を選んで艦隊を編成し、母港から任務を始める</span></button>
           <button type="button" class="tmenu" data-msn="continue" disabled><b>続きから</b><span id="msnSaved">保存された任務はありません</span></button>
           <button type="button" class="tmenu" data-title="fleetbattle" disabled><b>カスタム</b><span>自軍も敵軍も自由に編成し、配置・AI・勝利条件を決めて戦う艦隊戦。シナリオとして保存・共有できる（単艦パトロールも）</span></button>
