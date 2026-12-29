@@ -16568,9 +16568,16 @@ function hullDetour(u,G,dest){
  for(let i=0;i<3;i++){const d=q[i]-p[i];if(Math.abs(d)<1e-9){if(Math.abs(p[i])>=B[i])return null;continue;}const s=(-B[i]-p[i])/d,e=(B[i]-p[i])/d;a=Math.max(a,Math.min(s,e));z=Math.min(z,Math.max(s,e));}
  if(!(a<z))return null;const k=Math.abs(p[1])>=B[1]?z:a;return add(G.pos,bodyToWorld(G,[p[0]+(q[0]-p[0])*k,(p[1]<0?-1:1)*B[1]*1.15,p[2]+(q[2]-p[2])*k]));
 }
-const HULL_CLEAR=Object.freeze({ahead:8,far:4000,over:1.3,slow:3,rise:.25});/* ★ s; m; times the two half heights; m/s; m/s a metre still wanting */
+const HULL_CLEAR=Object.freeze({ahead:8,far:4000,over:1.3,slow:3,rise:.25,sweep:32});/* ★ s; m; times the two half heights; m/s; m/s a metre still wanting; s */
 // How far a ship looks ahead for one of its own side in its way, for the grid (with 100 m/s to spare, as speeds change within a step).
 function hullReach(u){return craftUnit(u)?0:Math.min(HULL_CLEAR.far,(len(u.velocity||[0,0,0])+100)*HULL_CLEAR.ahead);}
+// 2026-12-29 The least way two hulls with their bows up or down have to each other, now and while they go on moving and turning as they do for the next HULL_CLEAR.sweep s: in a formation that comes
+// about at once every ship stays in its place, and a long hull turns its bow and stern toward the next one. (Told only once they were near, they had some 20 m a second less and no time to part.)
+function hullTurnWay(a,z,d=sub(z.pos,a.pos)){
+ let b=hullTiltWay(a,z,d);const wa=a.yawRate||0,wz=z.yawRate||0;if(!(Math.abs(wa)+Math.abs(wz)>1e-3)||len(d)>(len(hullHalf(a.p))+len(hullHalf(z.p)))*1.3)return b;const rv=sub(z.velocity||[0,0,0],a.velocity||[0,0,0]);
+ if(len(rv)>.6*Math.abs(wa+wz)/2*len(d))return b;/* not in their places: the formation swings as one about its middle, and their hulls lie to each other as before */
+ for(let k=1;k<=12;k++){const s=HULL_CLEAR.sweep*k/12,q=hullTiltWay({...a,yaw:(a.yaw||0)+wa*s},{...z,yaw:(z.yaw||0)+wz*s},add(d,mul(rv,s)));if(q.gap<b.gap)b=q;}return b;
+}
 function hullAvoid(u,list,want,skip=null,free=false/* 2026-12-28 a stowed ship (stowedKeepOff): it keeps its way along while it climbs */){
  const h=hullSpan(u)/* 2026-12-28 of a ship with its bow up or down: the upright box round it */,r0=Math.hypot(h[0],h[2]),f=[Math.cos(u.yaw||0),Math.sin(u.yaw||0)];let up=0,slow=0,near=0,low=-Infinity,high=Infinity;
  // v24 list may be a grid (hullGrid with k ≥ 1.12): only the ships sharing a cell are looked at
@@ -16578,7 +16585,7 @@ function hullAvoid(u,list,want,skip=null,free=false/* 2026-12-28 a stowed ship (
  for(const x of list){if(x===u||x.dead||x.absent||x.towedBy===u.id||u.towedBy===x.id||x.dockCorridor||u.dockCorridor/* 2026-11-19 a craft leaving its ship by a hangar mouth: neither steers clear of the other (an ISD climbed at 137 m/s away from the craft coming out under it) */||skip&&skip(x)/* v28 a docking ship and its host do not steer clear of each other */)continue;const hx=hullSpan(x),r=(r0+Math.hypot(hx[0],hx[2]))*1.12,dx=u.pos[0]-x.pos[0],dz=u.pos[2]-x.pos[2],d2=dx*dx+dz*dz,mate=!craftUnit(u)&&!craftUnit(x)&&(u.side??u.team)===(x.side??x.team),v=x.velocity||[0,0,0],w=u.velocity||[0,0,0],far=mate?Math.min(HULL_CLEAR.far,Math.hypot(w[0]-v[0],w[2]-v[2])*HULL_CLEAR.ahead):0;if(d2>(r+far)**2)continue;
   const dy=u.pos[1]-x.pos[1],clear=(h[1]+hx[1])*2.2;if(Math.abs(dy)>clear)continue;
   // 2026-12-28 Ships that climb or dive in formation stand over one another seen from above: they are left alone while their hulls themselves keep the margin and do not close.
-  if(!craftUnit(u)&&!craftUnit(x)&&hullTilted(u,x)){if(free&&mate)continue;/* stowedKeepOff sees to it */const g=hullTiltGap(u,x),rv=sub(u.velocity||[0,0,0],x.velocity||[0,0,0]),dv=sub(u.pos,x.pos);if(g>Math.max(60,.5*Math.min(h[2],hx[2]))&&-dot(rv,dv)/Math.max(1,len(dv))*HULL_CLEAR.ahead<g)continue;}
+  if(!craftUnit(u)&&!craftUnit(x)&&hullTilted(u,x)){if(free&&mate)continue;/* stowedKeepOff sees to it */const g=hullTurnWay(u,x).gap,rv=sub(u.velocity||[0,0,0],x.velocity||[0,0,0]),dv=sub(u.pos,x.pos);if(g>Math.max(60,.5*Math.min(h[2],hx[2]))&&-dot(rv,dv)/Math.max(1,len(dv))*HULL_CLEAR.ahead<g)continue;}
   // v20 Ships in close order (side by side, nose to tail) are left alone while their hull boxes keep a margin apart.
   const gap=hullBoxGap(u,h,x,hx),m=Math.max(60,.5*Math.min(h[2],hx[2]));
   // 2026-12-27 (a blow of two hulls wrecks them now: hullCrush) Two ships of one side that come together, whichever way their bows point: one goes over the other in good time, HULL_CLEAR.ahead s
@@ -16607,7 +16614,7 @@ function stowedKeepOff(u,list,want,acc0,dt,skip=null,was=null/* 2026-12-28 where
  for(let turn=0;turn<2;turn++){let cut=false;
   for(const x of list){if(x===u||x.dead||x.absent||x.warp||x.hyperBurst||craftUnit(x)||(u.side??u.team)!==(x.side??x.team)||x.towedBy===u.id||u.towedBy===x.id||skip&&skip(x))continue;
    // 2026-12-28 bows up or down: the same, by the way the two hulls themselves have to each other and the whole of the way they close at
-   if(hullTilted(u,x)){const v=x.velocity||[0,0,0],rv=sub(want,v),close=len(rv),d=sub(was?.get(x.id)?.pos||x.pos,u.pos),pad=Math.max(30,Math.min(h[2],hullHalf(x.p)[2])*STOWED_KEEP.pad),b=hullTiltWay(u,x,d);
+   if(hullTilted(u,x)){const v=x.velocity||[0,0,0],rv=sub(want,v),close=len(rv),d=sub(was?.get(x.id)?.pos||x.pos,u.pos),pad=Math.max(30,Math.min(h[2],hullHalf(x.p)[2])*STOWED_KEEP.pad),b=hullTurnWay(u,x,d);
     // within the berth: they part along the shortest way (their hulls take more room as the bows come up), and slide past each other for the rest
     if(b.gap<pad){const c=dot(rv,b.n),open=Math.min(STOWED_KEEP.slow,(pad-b.gap)/STOWED_KEEP.ease);if(c>-open){want=add(want,mul(b.n,-open-c));cut=true;}continue;}
     if(!(dot(rv,d)>0))continue;/* the one ahead does not brake harder than the one behind can answer, either: engines at rest give nothing in the step they are asked in */const t=hullTiltMeet(u,x,rv,pad,d);if(t==null)continue;
