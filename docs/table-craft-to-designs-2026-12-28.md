@@ -14,7 +14,7 @@
 | `laatc` LAAT/c 輸送機 | `laat_c_carrier` | |
 | `lambda` ラムダ級シャトル | `lambda_shuttle` | |
 | `sentinel` センチネル級上陸艇 | `sentinel_lander` | |
-| `barge` ウォーカー降下バージ | `theta_barge` | 帝国、AT-AT を 1 両吊るす。大きさ 20.48。全陣営用の `walker_landing_craft` は 31.2 |
+| `barge` ウォーカー降下バージ | `theta_barge` | 帝国、AT-AT を 1 両吊るす。大きさ 20.48。全陣営用の `walker_landing_craft` は 31.2（2026-12-29 に作例から外した） |
 | `itt` 帝国軍兵員輸送車、`apc` 装甲兵員輸送車 | `chariot_lavr_apc` | 1 両を 1 両に。[chariot-apc-2026-12-28.md](chariot-apc-2026-12-28.md) |
 
 表に残る機体は C-9979 とカイ級だけ（艦隊戦では艦に残る）。T-47、T2-B、74-Z、ドロイデカ、防御陣地は今回の範囲の外。

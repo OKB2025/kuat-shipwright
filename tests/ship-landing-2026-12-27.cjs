@@ -1,6 +1,6 @@
 // 2026-12-27 (user「艦船を実際に着陸できるようにしてこのアクラメイターを使えるようにして入れ込んで」; docs/ship-landing-2026-12-27.md): the landing strut as an ordinary part, what a ship's legs bear, the ground it can stand on, the landing, the stand and the take-off of
 // the trial (js/app.js, without a page), and the ship as its own landing craft in the ground battle.
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),trialOf=require('./helpers/walker-trial.cjs');
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'), onPost = require('./helpers/on-post.cjs'),trialOf=require('./helpers/walker-trial.cjs');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),H=trialOf(root),{C,G,run,x,trial}=H,plain=v=>JSON.parse(JSON.stringify(v)),near=(a,b,e,t='')=>assert.ok(Math.abs(a-b)<=e,`${t}: ${a} ≠ ${b}`);
 // A box of 120 x 40 x 14 m whose underside lies at y 20, on struts of d m that stand up into it, each with a plate of `foot` m on its end.
 function shipOn(spots,{d=3,L=10,foot=6,land=false}={}){
@@ -88,7 +88,7 @@ test('the bundled Acclamator stands on three legs, and in the menu’s fleet bat
  const ground=force(3).slice(),design=k=>({key:k,name:D[k].name,faction:D[k].faction,p:C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p,k)),info:D[k].info}),ship=(k,o={})=>({design:k,name:k,air:[],ground:[],troops:0,landers:[],...o});
  const fleet=(n,list)=>({ctgs:[{name:n,tgs:[{name:n+'1',ships:list}]}]}),w=R.createWorld({region:'kuat',seed:7,designs:['acclamator','recusant'].map(design),siege:{attacker:0,fort:1},sides:[{faction:'republic',ai:false,start:3},{faction:'cis',ai:true,start:5}],fleets:[fleet('甲',[ship('acclamator',{ground})]),fleet('乙',[ship('recusant')])]});
  for(const u of w.units.values())delete u.warp;const u=[...w.units.values()].find(u=>u.side===0),foe=[...w.units.values()].find(u=>u.side===1),g=w.groups.get(u.group);assert.ok(u.p.landing?.ok,'the unit has its legs');u.sys=g.sys=w.siege.sys;foe.sys=w.siege.sys;const c=GD.landingCheck(w,g.id);assert.equal(c.ok,true,c.why);
- const r=GD.orderLanding(w,g.id,{live:true});assert.equal(r.ok,true,r.why);const b=r.landing.b,mine=()=>b.units.filter(q=>q.side===0);const go=(n)=>{for(let i=0;i<n;i++){w.time+=2;R.groundHooks.landing(w,2);}};
+ const r=GD.orderLanding(w,g.id,{live:true});assert.equal(r.ok,true,r.why);const b=r.landing.b,mine=()=>b.units.filter(q=>q.side===0);const go=(n)=>{for(let i=0;i<n;i++){w.time+=2;onPost(w);R.groundHooks.landing(w,2);}};
  go(150);assert.ok(!b.landers.some(l=>l.exits),'an enemy ship is overhead: it stays up');foe.dead=true;let seen=null;for(let i=0;i<300&&!seen;i++){go(1);seen=b.landers.find(l=>l.exits);}assert.ok(seen,'the sky is clear: it comes down');go(150);assert.ok(mine().every(q=>!(q.pending>0)),'all are out');assert.equal(b.sides[0].lift.craft.find(c=>c.stand).lost,null);
 });
 
@@ -106,7 +106,7 @@ test('called off with its legs partly out it takes them in as it flies on; a lan
 });
 const orbit=n=>{const design=k=>({key:k,name:D[k].name,faction:D[k].faction,p:C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p,k)),info:D[k].info}),ship=(k,name,o={})=>({design:k,name,air:[],ground:[],troops:0,landers:[],...o}),fleet=(name,ships)=>({ctgs:[{name,tgs:[{name:name+'1',ships}]}]});
  const w=R.createWorld({region:'kuat',seed:7,designs:['acclamator','recusant'].map(design),siege:{attacker:0,fort:1},sides:[{faction:'republic',ai:false,start:3},{faction:'cis',ai:true,start:5}],fleets:[fleet('甲',Array.from({length:n},(_,i)=>ship('acclamator','A'+i,{ground:force(1)}))),fleet('乙',[ship('recusant','R')])]});
- for(const u of w.units.values()){delete u.warp;u.sys=w.siege.sys;}for(const g of w.groups.values())g.sys=w.siege.sys;const us=[...w.units.values()];return {w,us:us.filter(u=>u.side===0),foe:us.find(u=>u.side===1),go(n){for(let i=0;i<n;i++){w.time+=2;R.groundHooks.landing(w,2);}},order(){return GD.orderLanding(w,this.us[0].group,{live:true});}};},waiting=b=>b.units.reduce((n,u)=>n+(u.side===0?u.pending:0),0);
+ for(const u of w.units.values()){delete u.warp;u.sys=w.siege.sys;}for(const g of w.groups.values())g.sys=w.siege.sys;const us=[...w.units.values()];return {w,us:us.filter(u=>u.side===0),foe:us.find(u=>u.side===1),go(n){for(let i=0;i<n;i++){w.time+=2;onPost(w);R.groundHooks.landing(w,2);}},order(){return GD.orderLanding(w,this.us[0].group,{live:true});}};},waiting=b=>b.units.reduce((n,u)=>n+(u.side===0?u.pending:0),0);
 test('ships that find no room wait for the others to rise, and all of them come down',()=>{
  const o=orbit(6);o.foe.dead=true;const b=o.order().landing.b;for(let i=0;i<500&&waiting(b)&&!b.result;i++)o.go(1);assert.equal(waiting(b),0);assert.equal(b.sides[0].lift.craft.filter(c=>c.gone).length,0);assert.ok(b.log.some(l=>/降りる場所が空くのを待っている/.test(l.text)));
 });
