@@ -30508,11 +30508,17 @@ function forceOf(w, B, sd, ours, foe, foes) {
  const q = sd.ai && sd.brain?.own ? aiQuality(w, sd.id, aiPlan(w, sd.id)) : 1, k = F.ratio = ours * q / foe, s = RELIEF.slack, was = F.st, own = sd.ai && sd.brain?.own, hi = RELIEF.strong * (was === 'strong' ? 1 - s : 1), lo = Math.min(own ? guards(w, sd.id, B.sys) ? strategyOf(w, sd.id).retreat * RELIEF.guard : strategyOf(w, sd.id).retreat + RELIEF.flee/* the more it dares, the later */ : RELIEF.weak * (guards(w, sd.id, B.sys) ? RELIEF.guard : 1), own && sd.staff ? STAFF.leave[fleetDoctrineOf(w, sd.id).loss] : Infinity/* 2026-12-28 what its doctrine lets it lose: it does not go before a shot is fired for being a little the weaker */) * (was === 'weak' ? 1 + s : 1);
  F.st = k >= hi ? 'strong' : k <= lo && !stands(w, sd, B.sys, ours, foe, F.had) && !fightWon(w, sd.id, B.sys, systemUnits(w, B.sys)) ? 'weak' : 'even';return F;
 }
-// The moment for the reserve: stronger, it is kept until the others are worn; between equals, once the lines are in each other's fire and the shields of ours are giving way; weaker, at once, to strike at him while the others go.
+// The moment for the reserve: stronger, it is kept until the others are worn; between equals, once the lines are in each other's fire (2026-12-30, docs/reserve-comes-2026-12-30.md: it was when the shields of ours were down to .6 on the mean; but a field holds while its generators keep pace with the fire on it, and is gone in seconds once they do not: the ships in front were lost before the word was given); weaker, at once, to strike at him while the others go.
 function decisive(w, st, front, worth, top) {
  if (!front.length || worth < top * RELIEF.worn + 1e-9) return true;if (st === 'strong') return false;
- if (!front.some(u => u.firingAt || u.underFire)) return false;if (st === 'weak') return true;
- const up = front.filter(u => u.raised === w.battles.get(u.sys)?.t0);return up.length > 0 && up.reduce((n, u) => n + shieldFrac(u), 0) / up.length < RELIEF.moment || worth < top * RELIEF.fell;
+ if (!front.some(u => u.firingAt || u.underFire)) return false;return true;
+}
+// 2026-12-30 (docs/reserve-comes-2026-12-30.md) The reserve is in the line now, and nobody waits to change places: a group whose shields are worn down goes back all the same when the others can carry on without it, one at a time, and is the reserve
+// when it is whole again. front: the groups that fight; others there who shoot, no more than RELIEF_SPARE of the strength in the fight goes with it, and what is left is not under half of his.
+const RELIEF_SPARE = .4;/* ★ */
+function canSpare(w, g, front, gs, st, F, near, worth, foe) {
+ if (F.st === 'weak' || gs.some(h => ['out', 'next'].includes(st(h)))) return false;const rest = front.filter(h => h !== g && near(h) < RELIEF.inM);if (!rest.length) return false;
+ const v = l => l.reduce((n, h) => n + h.units.reduce((m, id) => { const u = w.units.get(id);return m + (u && fighting(u) ? unitStrength(u) : 0); }, 0), 0);return v([g]) <= worth * RELIEF_SPARE && v(rest) >= foe * RELIEF.half;
 }
 // A ship whose shields are down falls back out of the enemy's reach, its main guns silent, and comes again when they are up: the others go on firing meanwhile. No more than RELIEF.most of the strength at a time.
 function fallBack(w, sd, B, F, ships, foes) {
@@ -30587,6 +30593,7 @@ function reliefTick(w, sys, us) {
    if (R?.st === 'next') { const h = w.groups.get(R.by), there = !h || h.sys !== sys || st(h) !== 'in' || near(h) <= Math.max(RELIEF.inM, near(g) + 5000);if (there || w.time - R.t > RELIEF.late) { put(g, 'out');event(w, `${g.name}：${h?.name ? h.name + 'と交代して' : ''}後方へ下がる`, {side: sd.id, sys}); }continue; }
    if (!foes.length) continue;const q = groupStores(w, g, fed), tired = fieldsOf(w, g) < RELIEF.tired && (!sd.staff || B.met?.[sd.id] != null)/* 2026-12-28 not while they come up for the first time */;if (q.short < RELIEF.half && !tired) continue;
    const k = waiting.map(h => ({h, q: groupStores(w, h, fed)})).filter(x => x.q.least(RELIEF.fit) >= RELIEF.half).sort((a, b) => b.q.n - a.q.n)[0];
+   if (!k && tired && canSpare(w, g, inFight.filter(h => st(h) === 'in'), gs, st, F, near, worth, foe)) { put(g, 'out');event(w, `${g.name}：シールドが減ったため後方へ下がる`, {side: sd.id, sys});continue; }
    if (k) { waiting.splice(waiting.indexOf(k.h), 1);put(k.h, 'in');put(g, 'next', {by: k.h.id});event(w, q.short < RELIEF.half ? `${k.h.name}：シールドの減った${g.name}と交代するため前へ` : `${k.h.name}：${g.name}（${q.fuel < q.gas ? `燃料 ${Math.round(q.fuel * 100)}%` : `ガス ${Math.round(q.gas * 100)}%`}）と交代するため前へ`, {side: sd.id, sys}); }
   }
   if (foes.length && fed && inFight.length > 1 && !gs.some(g => ['out', 'next'].includes(st(g)))) { const long = w.time - B.t0 > RELIEF.long, l = inFight.filter(g => st(g) === 'in' && leftToItself(w, g)).map(g => ({g, q: groupStores(w, g, fed)})).filter(x => x.q.short >= RELIEF.half || long && x.q.least(RELIEF.early) < RELIEF.half).sort((a, b) => Math.min(a.q.fuel, a.q.gas) - Math.min(b.q.fuel, b.q.gas) || String(a.g.id).localeCompare(String(b.g.id)))[0];if (l) { put(l.g, 'out');event(w, `${l.g.name}：給油のため後方へ下がる`, {side: sd.id, sys}); } }
