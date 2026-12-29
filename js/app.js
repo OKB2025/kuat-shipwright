@@ -17301,10 +17301,16 @@ const voyFleetCost = ships => ({...R.fleetCost(ships, voyShipDesign),pending:voy
 function voyCostText(c) { return fCr(c.total)+(c.pending?'（再計算待ち・旧計算参考）':''); }
 // The sector of the chosen area and seed (its systems are the deployment choices).
 function voySector(s) { const k = `${s.region}|${s.seed}`; if (voy.sector?.k !== k) voy.sector = {k, S: R.makeSector(s.region, s.seed)}; return voy.sector.S; }
+// 2026-12-29 A place or a formation chosen on the deployment page belongs to one task group of one fleet: what was chosen for a fleet that is no longer there goes (the ids o2, o3… are the same in every fleet).
+const voyFieldKey = (s, i, t) => `${i ? s.foe : s.own}|${t.name}${i && s.foeMode !== 'manual' ? '|' + s.seed : ''}`;
+function voyFieldFit(s, fleets) {
+ const F = s.field;if (!F || voy.msn) return;fleets.forEach((ob, i) => { if (!ob) return;const now = Object.fromEntries(voyObTgs(ob).map(t => [t.id, voyFieldKey(s, i, t)])), was = s.fieldFor?.[i];for (const o of [F.sides[i].at, F.sides[i].kinds]) for (const k of Object.keys(o)) if (!Object.hasOwn(now, k) || was && was[k] !== now[k]) delete o[k];(s.fieldFor ||= [])[i] = now; });
+}
 // lean: leave out a generated enemy fleet (it is made again from the seed and the player's fleet; a big generated navy
 // with its embarked armies runs to megabytes, too much for this browser's storage). JSON exports keep it.
 function voyScenarioOf(s, lean = false) {
  const fleets = [0, 1].map(i => lean && i && s.foeMode !== 'manual' ? null : voySideOb(s, i)), used = new Set(fleets.flatMap(ob => ob ? voyObTgs(ob).map(t => t.formation) : []));
+ voyFieldFit(s, fleets);for (const S of s.field?.sides || []) for (const k of Object.values(S.kinds)) used.add(k);
  return R.normalizeScenario({name: s.name, region: s.region, formations: voyFormStore().filter(t => used.has('tpl:' + t.id)), seed: s.seed, seedFixed: s.seedFixed, scale: s.scale, victory: s.victory, costLimit: s.costLimit, siege: voy.msn ? null : s.siege, field: voy.msn ? null : s.field, rocks: voy.msn ? null : s.rocks, foeScale: s.foeMode === 'match' ? s.foeScale : null,
   sides: [0, 1].map(i => ({faction: i ? s.foe : s.own, control: i ? 'ai' : 'player', strategy: s.ai[i].strategy, air: s.ai[i].air, start: s.start[i], auto: i && s.foeMode !== 'manual' ? s.foeMode : null, fleet: fleets[i], sel: voySideSel(s, i), deploy: s.deploy[i]}))});
 }
@@ -17312,7 +17318,7 @@ function voyScenarioOf(s, lean = false) {
 function voyApplyScenario(sc, s = voy.setup, keep = true) {
  voyFactionsAdopt(sc.factions, keep);   // FACTION-001 the made factions it uses join this device's
  const [a, b] = sc.sides, has = ob => ob.ctgs.some(c => c.tgs.some(t => t.ships.length));
- Object.assign(s, {name: sc.name, region: sc.region, seed: sc.seed, seedFixed: sc.seedFixed, scale: VOY_SCALES[sc.scale] ? sc.scale : 'standard', victory: {...sc.victory}, costLimit: {...sc.costLimit}, siege: sc.siege ? {...sc.siege} : null, field: sc.field || null, rocks: sc.rocks ? {...sc.rocks} : null, own: a.faction, foe: b.faction,
+ Object.assign(s, {name: sc.name, region: sc.region, seed: sc.seed, seedFixed: sc.seedFixed, scale: VOY_SCALES[sc.scale] ? sc.scale : 'standard', victory: {...sc.victory}, costLimit: {...sc.costLimit}, siege: sc.siege ? {...sc.siege} : null, field: sc.field || null, fieldFor: null, rocks: sc.rocks ? {...sc.rocks} : null, own: a.faction, foe: b.faction,
   ownOb: a.fleet, sel: {...a.sel}, foeOb: has(b.fleet) || !b.auto ? b.fleet : null, foeSel: {...b.sel}, foeMode: has(b.fleet) || !b.auto ? 'manual' : b.auto, ai: sc.sides.slice(0, 2).map(x => ({strategy: x.strategy, air: x.air})), start: [a.start, b.start], deploy: [{...a.deploy}, {...b.deploy}], side: 0, editing: null, foeScale: sc.foeScale || 1});
  // own formations the scenario uses join this device's (FORM-008 templates travel with it)
  const have = new Set(voyFormStore().map(t => t.id));for (const t of sc.formations || []) if (!have.has(t.id)) voyFormPut(t);
@@ -17328,12 +17334,12 @@ function voyStoreSave(key, obj, warn) {
 }
 async function voyStorePrime() { for (const k of [SCN_KEY, FLEETLIB_KEY, CADRE_KEY]) if (!(k in voy.store)) { const v = await voyStoreLoad(k); if (!(k in voy.store)) voy.store[k] = v || {version: 1, list: []}; if (k === CADRE_KEY) voy.store[k].list = voyLibRead(k).map(R.normalizeCadre).filter(Boolean)/* 2026-12-28 編成 */; } }
 // The draft: the setup as it stands, kept on every change (the player's own fleet stays in its faction's order of battle unless a scenario brought one).
-function voyDraftSave() { const s = voy.setup;if (!s || voy.msn) return;try { voyStoreSave(SCN_DRAFT, {begin: s.field ? 'face' : 'search', ownOb: !!s.ownOb, tab: s.tab, side: s.side, foeMode: s.foeMode, foeScale: s.foeScale, scenario: voyScenarioOf(s, true)}, false); } catch (e) { /* the draft is a convenience */ } }
+function voyDraftSave() { const s = voy.setup;if (!s || voy.msn) return;try { voyStoreSave(SCN_DRAFT, {begin: s.field ? 'face' : 'search', field: s.field || null, fieldFor: s.fieldFor || null, ownOb: !!s.ownOb, tab: s.tab, side: s.side, foeMode: s.foeMode, foeScale: s.foeScale, scenario: voyScenarioOf(s, true)}, false); } catch (e) { /* the draft is a convenience */ } }
 async function voyDraftLoad() {
  // Resolve stock carriers before restoring the draft so a reload can use their ready profiles.
  voyEnsureExamples();
  try { const d = await voyStoreLoad(SCN_DRAFT);if (!d?.scenario) return null;const s = voyNewSetup(), sc = R.normalizeScenario(d.scenario);voyApplyScenario(sc, s, false);
-  if (!d.begin) s.field = R.normalizeField({});/* 2026-12-29 left by a version that did not have it */if (!d.ownOb) delete s.ownOb;if (d.foeMode && d.foeMode !== 'manual') { s.foeMode = d.foeMode; s.foeOb = null; }if (VOY_FOE_SCALES.some(x => x[0] === d.foeScale)) s.foeScale = d.foeScale;s.tab = ['orbat', 'sortie', 'scenario'].includes(d.tab) ? d.tab : 'orbat';s.side = d.side === 1 ? 1 : 0;return s; } catch (e) { return null; }
+  s.field = d.begin === 'search' ? null : R.normalizeField(d.field || {});/* 2026-12-29 also in a siege, which has none of its own, and in one left by a version that did not have it */s.fieldFor = Array.isArray(d.fieldFor) ? d.fieldFor.map(o => o && typeof o === 'object' ? {...o} : null) : null;if (!d.ownOb) delete s.ownOb;if (d.foeMode && d.foeMode !== 'manual') { s.foeMode = d.foeMode; s.foeOb = null; }if (VOY_FOE_SCALES.some(x => x[0] === d.foeScale)) s.foeScale = d.foeScale;s.tab = ['orbat', 'sortie', 'scenario'].includes(d.tab) ? d.tab : 'orbat';s.side = d.side === 1 ? 1 : 0;return s; } catch (e) { return null; }
 }
 function voyLibRead(key) { const d = voy.store[key];return Array.isArray(d?.list) ? d.list : []; }
 function voyLibWrite(key, list) { voyStoreSave(key, {version: 1, list}, true); return true; }
@@ -17645,7 +17651,7 @@ function voyScenarioHTML(s) {
  const sideCard = i => { const f = i ? s.foe : s.own, tgs = i ? voyFoeTgs(s) : voySortieTgs(s), dep = s.deploy[i], ai = s.ai[i];
   return `<section class="voy-card sc-side"><h3>${i ? '敵軍' : '自軍'} · ${esc(R.FACTIONS[f].name)}</h3>
   <div class="voy-row"><label>指揮<select disabled aria-label="指揮"><option>${i ? 'AI' : 'プレイヤー'}</option></select></label>${i ? `<label>AIの方針<select data-scai="${i}.strategy">${Object.entries(R.AI_STRATEGY).map(([k, v]) => `<option value="${k}" ${ai.strategy === k ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>` : ''}<label>航空ドクトリン<select data-scai="${i}.air">${Object.entries(R.AIR_DOCTRINES).map(([k, v]) => `<option value="${k}" ${ai.air === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label><label>開始星系<select data-scstart="${i}">${sysOpts(s.start[i])}</select></label></div>
-  <div class="sc-dep">${tgs.map(t => { const d = dep[t.id] || {}; return `<div class="sc-tg" data-sctg="${i}:${t.id}"><b>${voyNameHTML(t)}</b><label>星系<select data-scdep="sys">${sysOpts(d.sys ?? null)}</select></label><label>方位<input type="number" data-scdep="heading" min="0" max="359" step="15" value="${d.heading ?? ''}" placeholder="自動" aria-label="方位（度）"></label><label>速度<input type="number" data-scdep="speed" min="0" max="5000" step="50" value="${d.speed || ''}" placeholder="0" aria-label="速度（m/s）"></label></div>`; }).join('') || '<p class="muted">出撃する任務群がありません。</p>'}</div></section>`; };
+  ${s.field && !s.siege ? '<p class="note">向かい合って始める時は、開始星系、方位、速度を使いません。並びは出撃の後の「展開」で決めます。</p>' : ''}<div class="sc-dep">${tgs.map(t => { const d = dep[t.id] || {}; return `<div class="sc-tg" data-sctg="${i}:${t.id}"><b>${voyNameHTML(t)}</b><label>星系<select data-scdep="sys">${sysOpts(d.sys ?? null)}</select></label><label>方位<input type="number" data-scdep="heading" min="0" max="359" step="15" value="${d.heading ?? ''}" placeholder="自動" aria-label="方位（度）"></label><label>速度<input type="number" data-scdep="speed" min="0" max="5000" step="50" value="${d.speed || ''}" placeholder="0" aria-label="速度（m/s）"></label></div>`; }).join('') || '<p class="muted">出撃する任務群がありません。</p>'}</div></section>`; };
  return `${voyChallengeHTML(s)}<section class="voy-card voy-wide"><div class="voy-card-head"><h3>シナリオ</h3><div class="voy-row"><input class="sc-name" data-scname maxlength="60" value="${esc(s.name || '')}" placeholder="シナリオの名前" aria-label="シナリオの名前"><button type="button" class="btn sm" data-voy="scsave">保存</button></div></div>
   ${lib.length ? `<div class="voy-row"><select data-scpick aria-label="保存したシナリオ">${lib.map(r => `<option value="${esc(r.id)}">${esc(r.name)}（${esc(new Date(r.at || 0).toLocaleDateString(I18N?.locale || 'ja-JP'))}）</option>`).join('')}</select><button type="button" class="btn sm" data-voy="scload">読み込む</button><button type="button" class="btn sm ghost" data-voy="scdel">削除</button></div>` : '<p class="muted">保存したシナリオはありません。</p>'}
   <div class="voy-row"><button type="button" class="btn sm ghost" data-voy="scexport">JSON を書き出す</button><button type="button" class="btn sm ghost" data-voy="sccopy">JSON をコピー</button><label class="btn sm ghost sc-file">JSON ファイルを読み込む<input type="file" accept=".json,application/json" data-scfile hidden></label></div>
@@ -18262,7 +18268,7 @@ async function voyStartBattle() {
  const keys = [...new Set([...voy.w.units.values()].map(u => u.design).concat(convoyKeys))];
  voy.speed = 4;voy.seenEv = 0;voy.notes = [];voy.sel = {group: null, ctg: null, sys: null, dest: null, units: [], wing: null, foe: null};voy.cmd = null;voy.ops.fitted = false;voy.tac = {sys: null, c: [0, 0], mpp: 300, fitted: false};voy.result = null;voy.resultDismissed = false;
  // 2026-12-28 A battle begins with its plan: the fleet's mission, and in a siege of ours the ground too; the clock stands until it is settled (oprOpen). false: back to the preparations.
- if (typeof oprOpen === 'function' && (voy.w.field || voy.w.siege?.attacker === 0 || oprStaff(voy.w))) { const w = voy.w, go = await oprOpen(w);if (voy.w !== w) return;if (w.field && voy.setup === s) { s.field = R.fieldState(w);voyDraftSave(); }if (!go || voy.setup !== s || !voy.open) { voy.w = null;if (voy.open && voy.setup === s) voyShow('setup');return; } }
+ if (typeof oprOpen === 'function' && (voy.w.field || voy.w.siege?.attacker === 0 || oprStaff(voy.w))) { const w = voy.w, go = await oprOpen(w);if (voy.w !== w) return;if (w.field && voy.setup === s) { s.field = R.fieldState(w);s.fieldFor = [0, 1].map(i => Object.fromEntries(voyObTgs(voySideOb(s, i)).map(t => [t.id, voyFieldKey(s, i, t)])));voyDraftSave(); }if (!go || voy.setup !== s || !voy.open) { voy.w = null;if (voy.open && voy.setup === s) voyShow('setup');return; } }
  const first = [...voy.w.ctgs.values()].find(c => c.side === 0);if (first) voy.sel.ctg = first.id;
  voyShow('ops');voyNote(typeof voySiegeStart === 'function' && voySiegeStart(voy.w) || voy.w.field && `作戦開始：${voy.w.sector.systems[voy.w.field.sys].name}。${R.FACTIONS[s.foe].name}の艦隊が${Math.round(voy.w.field.dist / 1000)} km先に展開しています。` || `作戦開始：${voy.w.sector.name}。敵艦隊（${R.FACTIONS[s.foe].name}）の位置は不明です。任務群を航路に沿ってジャンプさせて探してください。`);
  if (!s.seedFixed) s.seed = (Math.random() * 1e6) | 0;voyDraftSave();
@@ -20360,7 +20366,7 @@ function oprOpen(w, run = false) {
  if (OPR.open) return Promise.resolve(false);
  const own = w.siege?.attacker === 0, cur = run && own ? GD.planOf(w, 0) : null, P0 = !own ? null : cur && !cur.over ? JSON.parse(JSON.stringify(cur)) : GD.planDraft(w, 0), land = !!P0?.steps.some(oprGround), P = land ? P0 : {steps: [], roles: []}, F = (OPR.w = w, OPR.first = null, OPR.hands = run && oprStaff(w) ? oprHands(w) : null, oprFleetRead(w, land && !run)), el = $('#opRoom'), D = !run && !!w.field;if (!el || !land && !F && !D) return Promise.resolve(true);
  const one = new Set(), rows = land ? GD.planInfo(w, 0).units.filter(u => u.state !== 'lost') : [];for (const r of rows) one.add(`${r.ship}/${r.ri}`);rows.forEach((r, i) => { r.no = one.size <= 1 ? r.bi + 1 : i + 1; });
- Object.assign(OPR, {open: true, w, P, F, land, D, foeOwn: D && Object.keys(w.field.sides[1].at).length + Object.keys(w.field.sides[1].kinds).length > 0 || D && w.field.sides[1].form !== 'staff', dside: 0, drag: null, docs: false, grp: null, past: [], tab: D ? 'field' : F ? 'fleet' : 'move', sel: null, site: P.steps.some(q => oprAt(q) === 'generator' && !['done', 'stuck'].includes(q.state) && !['go', 'sky', 'shield'].includes(q.act)) ? 'generator' : 'fort', fields: {}, rows, run, speed: voy.speed, add: false, focus: document.activeElement});
+ Object.assign(OPR, {open: true, w, P, F, land, D, foeOwn: D && oprFoeOwn(w), dside: 0, drag: null, docs: false, grp: null, past: [], tab: D ? 'field' : F ? 'fleet' : 'move', sel: null, site: P.steps.some(q => oprAt(q) === 'generator' && !['done', 'stuck'].includes(q.state) && !['go', 'sky', 'shield'].includes(q.act)) ? 'generator' : 'fort', fields: {}, rows, run, speed: voy.speed, add: false, focus: document.activeElement});
  const F0 = F && JSON.stringify(oprFleetRead(w, false));if (F && !run) oprFleetTell(F, F);OPR.first = JSON.stringify([P, F, oprField0()]);OPR.F0 = F0;voy.speed = 0;gdStyle();el.hidden = false;document.body.classList.add('opr-on');{ const t = $('#toast');if (t) { OPR.toast = [t.parentNode, t.nextSibling];el.appendChild(t); } }oprRender();OPR.since = performance.now();OPR.sure = false;(run ? el.querySelector('[data-opr="back"]') : el.querySelector('[data-opr="start"]'))?.focus({preventScroll: true});return new Promise(res => { OPR.done = res; });
 }
 function oprLeave(how) {
@@ -20374,7 +20380,7 @@ function oprPress(c) {
  if (!OPR.open) return;const [k, v] = [c.split(':')[0], c.slice(c.indexOf(':') + 1)], l = oprSteps(), q = oprPick(), i = q ? l.indexOf(q) : -1;
  if (k === 'start' && performance.now() - OPR.since < 500) return;/* the second tap of the button that opened it */
  if (k === 'none' && OPR.run && !OPR.sure) { OPR.sure = true;oprRender();return; }if (k === 'start' || k === 'none' || k === 'back') { oprLeave(k);return; }OPR.sure = false;
- if (k === 'undo') { const s = OPR.past.pop();if (s) { const [P, F, D] = JSON.parse(s);OPR.P = P;if (D && !oprSame(D, oprField0())) R.setField(OPR.w, 0, {all: D});if (OPR.F && !oprSame(F, OPR.F)) { oprFleetTell(F, OPR.F);OPR.F = F; }if (!oprPick()) OPR.sel = null; } }
+ if (k === 'undo') { const s = OPR.past.pop();if (s) { const [P, F, D] = JSON.parse(s);OPR.P = P;if (D && !oprSame(D, oprField0())) R.setField(OPR.w, 0, {all: D});if (OPR.F && !oprSame(F, OPR.F)) { oprFleetTell(F, OPR.F);OPR.F = F; }if (!oprPick()) OPR.sel = null;if (D) { const own = oprFoeOwn();if (own !== OPR.foeOwn) { OPR.foeOwn = own;OPR.dside = 0;OPR.grp = null; } } } }
  else if (k === 'tab') { OPR.tab = v;OPR.dside = 0;OPR.drag = null;OPR.add = false;OPR.docs = false;OPR.grp = null; }
  else if (['kind', 'aim', 'docs', 'doc', 'far', 'grp', 'act', 'ward'].includes(k)) oprFleetPress(k, v);
  else if (['dform', 'dist', 'dfoe', 'dside', 'dkind', 'dback', 'dgrp'].includes(k)) oprFieldPress(k, v);
@@ -20507,6 +20513,7 @@ function oprFleetCv(cv) {
 }
 // ---- 2026-12-29 the deployment (展開): the two fleets drawn up facing each other, before the clock runs (docs/battle-deployment-2026-12-29.md) ----
 // user「先に双方任意の陣形で展開して相対してる状態から始める」. The picture is to scale but for the way between the fleets, which is cut short. A press picks a group, a drag puts it elsewhere behind its own front line (R.setField).
+const oprFoeOwn = (w = OPR.w) => { const S = w.field.sides[1];return S.form !== 'staff' || Object.keys(S.at).length + Object.keys(S.kinds).length > 0; };
 const oprField0 = () => OPR.D && OPR.w ? R.fieldState(OPR.w) : null;
 const OPR_DIST = [[80000, '近い', 'すぐ砲戦'], [R.FIELD.dist, '標準', '航空戦の後に砲戦'], [300000, '遠い', '航空戦が長い']];
 // One mark a group, seen from above, bow up: how the groups of a fleet stand to one another in each form.
@@ -20621,7 +20628,7 @@ function bindOpRoom() {
  for (const k of ['down', 'move', 'up', 'cancel']) document.addEventListener('pointer' + k, e => { if (OPR.open && OPR.D) oprFieldPointer(k, e); });
  document.addEventListener('click', e => { if (!OPR.open) return;const el = $('#opRoom');if (!el.contains(e.target)) return;const cv = e.target.closest('[data-oprcv]');if (cv) { if (cv.dataset.oprcv === 'map') { const r = cv.getBoundingClientRect(), k = cv.clientWidth / (r.width || 1);oprTap((e.clientX - r.left) * (k || 1), (e.clientY - r.top) * (k || 1)); }return; }const b = e.target.closest('[data-opr]');if (b && !b.disabled) oprPress(b.dataset.opr); });
  document.addEventListener('keydown', e => { if (!OPR.open) return;if (e.key === 'Escape') { if (OPR.drag) { OPR.drag = null;oprDraw(); }else if (OPR.docs) oprPress('docs:');else if (OPR.grp) oprPress('grp:' + OPR.grp);else if (OPR.sel || OPR.add) oprPress('close');else oprPress('back'); }else if (e.key === 'z' && (e.ctrlKey || e.metaKey)) oprPress('undo');else { e.stopPropagation();const el = $('#opRoom');if (e.key === 'Tab') { const l = [...el.querySelectorAll('button:not(:disabled)')].filter(x => x.getClientRects().length), i = l.indexOf(document.activeElement);if (l.length && (i < 0 || i === (e.shiftKey ? 0 : l.length - 1))) { e.preventDefault();l[e.shiftKey ? l.length - 1 : 0].focus(); } }else if (['Enter', ' '].includes(e.key) && !el.contains(document.activeElement)) e.preventDefault();return; }e.preventDefault();e.stopPropagation(); }, true);
- window.addEventListener('resize', () => { if (OPR.open) oprDraw(); });
+ window.addEventListener('resize', () => { if (OPR.open) { OPR.drag = null;oprDraw(); } });
 }
 
 // ---------- flying a ship of a battle ----------

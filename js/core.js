@@ -28089,7 +28089,7 @@ function createWorld(opts) {
  const r0 = sector.routes[0], ends = [r0.nodes[r0.nodes.length - 1], r0.nodes[0]], starts = opts.keepEnds ? w.sides.map((sd, i) => ends[i % 2]) : sideStarts(w, sector, w.sides.map((sd, i) => ends[i % 2]));
  w.sides.forEach((sd, i) => { const st = sector.systems[sd.want] ? sd.want : starts[i]; sd.start = st; sd.home = sector.systems.map(x => x.id).sort((a, b) => routeCost(sector, st, a) - routeCost(sector, st, b)).slice(0, 4); });
  if (opts.siege) siegeWorld(w, opts.siege);/* 2026-12-26 */
- if (field) w.field = {...field, sys: fieldSystem(sector, field.sys)};/* 2026-12-29 */
+ if (field) w.field = {...field, sys: fieldSystem(sector)};/* 2026-12-29 */
  for (const [i, raw] of (opts.fleets || []).entries()) {
   const sd = w.sides[i];if (!sd) continue;const ob = gateGroups(normalizeOrbat(raw), w.designs);
   ob.ctgs.forEach((c, ci) => {
@@ -28525,20 +28525,21 @@ const FIELD = Object.freeze({dist: 200000, min: 60000, max: 400000, deep: 80000,
 const FIELD_FORMS = Object.freeze({staff: 'お任せ', abreast: '横陣', crane: '鶴翼陣', wedge: '楔形陣', oblique: '斜行陣', column: '縦陣', ring: '輪形陣'});
 function normalizeField(f) {
  if (!f || typeof f !== 'object') return null;const d = +f.dist, at = o => { const out = {};for (const [k, p] of Object.entries(o && typeof o === 'object' ? o : {}).slice(0, 80)) if (/^[\w-]{1,24}$/.test(k) && Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)) out[k] = fieldClamp(p);return out; };
- return {dist: Number.isFinite(d) && d > 0 ? clamp(Math.round(d), FIELD.min, FIELD.max) : FIELD.dist, ...(Number.isInteger(f.sys) ? {sys: f.sys} : {}), sides: [0, 1].map(i => ({form: Object.hasOwn(FIELD_FORMS, f.sides?.[i]?.form) ? f.sides[i].form : 'staff', at: at(f.sides?.[i]?.at), kinds: Object.fromEntries(Object.entries(f.sides?.[i]?.kinds || {}).slice(0, 80).filter(([k, v]) => /^[\w-]{1,24}$/.test(k) && typeof v === 'string' && (FORMATIONS[v] || /^tpl:[\w-]{1,40}$/.test(v))))}))};
+ return {dist: Number.isFinite(d) && d > 0 ? clamp(Math.round(d), FIELD.min, FIELD.max) : FIELD.dist, sides: [0, 1].map(i => ({form: Object.hasOwn(FIELD_FORMS, f.sides?.[i]?.form) ? f.sides[i].form : 'staff', at: at(f.sides?.[i]?.at), kinds: Object.fromEntries(Object.entries(f.sides?.[i]?.kinds || {}).slice(0, 80).filter(([k, v]) => /^[\w-]{1,24}$/.test(k) && typeof v === 'string' && (FORMATIONS[v] || /^tpl:[\w-]{1,40}$/.test(v))))}))};
 }
+const fieldOf = (o, g) => { const k = g.tag ?? g.id;return Object.hasOwn(o, k) ? o[k] : null; };
 const fieldClamp = p => [clamp(Math.round(p[0]), -FIELD.deep, 0), clamp(Math.round(p[1]), -FIELD.half, FIELD.half)];
-// The system they meet in: the one asked for, else the middle of the main route.
-function fieldSystem(S, want) { if (S.systems[want]) return want;const l = S.routes[0].nodes;return l[l.length >> 1]; }
+// The system they meet in: the middle of the main route.
+function fieldSystem(S) { const l = S.routes[0].nodes;return l[l.length >> 1]; }
 // Along the line toward side 0's own space, side 0 on that end of it.
 function fieldAxis(w) { const b = sideBearing(w, 0, w.sector.systems[w.field.sys].pos) || (e => e && [-e[0], -e[1]])(sideBearing(w, 1, w.sector.systems[w.field.sys].pos));return b ? norm([-b[0], 0, -b[1]]) : [1, 0, 0]; }
 const fieldFrame = (w, side) => { const a = fieldAxis(w), fw = side ? scale(a, -1) : a;return {fw, right: [-fw[2], 0, fw[0]], o: scale(fw, -w.field.dist / 2)}; };
 const fieldPoint = (w, side, p) => { const F = fieldFrame(w, side);return add(add(F.o, scale(F.fw, p[0])), scale(F.right, p[1])); };
-const fieldGroups = (w, side) => [...w.groups.values()].filter(g => g.side === side && g.sys === w.field.sys && !g.convoy && g.deploy?.sys == null && g.units.some(id => { const u = w.units.get(id);return alive(u) && !isGateStation(u.p); }));
+const fieldGroups = (w, side) => [...w.groups.values()].filter(g => g.side === side && g.sys === w.field.sys && !g.convoy && (g.deploy?.sys == null || g.deploy.sys === w.field.sys) && g.units.some(id => { const u = w.units.get(id);return alive(u) && !isGateStation(u.p); }));
 // A fleet of one or two groups has nothing to draw a form with but its ships: they take it (a crane's wings forward: a wedge the other way about, that closes up to a line under way).
 const FIELD_OWN = {abreast: 'abreast', crane: 'abreast', wedge: 'wedge', oblique: 'oblique', column: 'column', ring: 'ring'};
 const fieldFew = (w, side) => w.field.sides[side].form !== 'staff' && fieldGroups(w, side).length <= 2;
-const fieldOffs = (w, g, m) => { const S = w.field.sides[g.side];return S.form === 'crane' && !S.kinds[g.tag ?? g.id] && fieldFew(w, g.side) ? groupSlots(w, {formation: 'wedge'}, m, true).offs.map(p => [-p[0], p[1], p[2]]) : groupSlots(w, g, m, true).offs; };
+const fieldOffs = (w, g, m) => { const S = w.field.sides[g.side];return S.form === 'crane' && !fieldOf(S.kinds, g) && fieldFew(w, g.side) ? groupSlots(w, {formation: 'wedge'}, m, true).offs.map(p => [-p[0], p[1], p[2]]) : groupSlots(w, g, m, true).offs; };
 // How wide and how deep a group is at its fighting intervals.
 function fieldRoom(w, g) { const m = flagFirst(g, g.units.map(id => w.units.get(id)).filter(alive)), o = fieldOffs(w, g, m), k = i => [Math.min(...o.map(p => p[i])), Math.max(...o.map(p => p[i]))], L = Math.max(...m.map(u => u.p.len || 100));return {x: k(0).map((v, i) => v + (i ? L : -L) / 2), z: k(2).map((v, i) => v + (i ? L : -L) / 2), h: k(1)[1] - k(1)[0] + Math.max(...m.map(u => u.p.height || (u.p.len || 100) * .25)), ships: m.map((u, i) => [o[i][0], o[i][2], u.p.len || 100])}; }
 // Where each group stands in a form: [x, z] by group id. The line of battle takes the form, its strongest in the middle; the carriers and the reserve stand in a second row, scouts ahead of the wings.
@@ -28558,7 +28559,7 @@ function fieldPlan(w, side, form = w.field.sides[side].form) {
 }
 // The places as they stand now: the player's own (at), else the form's. [{gid, tag, at, own, room: {x, z, h, ships: [[ahead, starboard, length]]}, y}]. Two groups put in one place stand one above the other (y).
 function fieldPlaces(w, side) {
- const own = w.field.sides[side].at, auto = fieldPlan(w, side), out = fieldGroups(w, side).map(g => ({gid: g.id, tag: g.tag ?? g.id, at: own[g.tag ?? g.id] || auto.get(g.id), own: !!own[g.tag ?? g.id], room: fieldRoom(w, g), y: 0})), over = (a, b, i, k) => a.at[i] + a.room[k][0] < b.at[i] + b.room[k][1] && b.at[i] + b.room[k][0] < a.at[i] + a.room[k][1];
+ const own = w.field.sides[side].at, auto = fieldPlan(w, side), out = fieldGroups(w, side).map(g => ({gid: g.id, tag: g.tag ?? g.id, at: fieldOf(own, g) || auto.get(g.id), own: !!fieldOf(own, g), room: fieldRoom(w, g), y: 0})), over = (a, b, i, k) => a.at[i] + a.room[k][0] < b.at[i] + b.room[k][1] && b.at[i] + b.room[k][0] < a.at[i] + a.room[k][1];
  out.forEach((a, i) => { const l = out.slice(0, i).filter(b => over(a, b, 0, 'x') && over(a, b, 1, 'z')), hit = y => l.some(b => Math.abs(b.y - y) < (a.room.h + b.room.h) / 2 + 400);if (!l.length) return;const step = Math.max(a.room.h, ...l.map(b => b.room.h)) + 500;for (let n = 1; hit(a.y); n++) a.y = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * step; });
  return out;
 }
@@ -28569,8 +28570,10 @@ function fieldSet(w, side) {
   m.forEach((u, i) => { u.pos = add(add(p, [0, y, 0]), frameVec(F.fw, o[i]));u.yaw = Math.atan2(F.fw[2], F.fw[0]);u.velocity = [0, 0, 0]; });
   for (const id of g.units) { const u = w.units.get(id);if (!u) continue;if (u.status === 'carried') { const c = w.units.get(u.carrier);if (c) { u.pos = [...c.pos];u.yaw = c.yaw; } }for (const q of u.squads || []) { const s = w.squads.get(q);if (s?.state === 'docked') { s.sys = u.sys;s.pos = [...u.pos]; } } } }
 }
-function fieldKinds(w) { for (const sd of w.sides) for (const g of fieldGroups(w, sd.id)) { const k = w.field.sides[sd.id].kinds[g.tag ?? g.id];g.formation0 ??= g.formation;g.formation = k && formationKnown(w, k) ? k : fieldFew(w, sd.id) ? FIELD_OWN[w.field.sides[sd.id].form] : g.formation0; } }
-function fieldStart(w) { fieldKinds(w);for (const sd of w.sides) { fieldSet(w, sd.id);seeSystem(w, sd.id, w.field.sys); }fieldSight(w); }
+// (a joint formation of the order of battle would draw the groups back to its own places as soon as they move: it holds only where the staff lays them out)
+function fieldKinds(w) { for (const sd of w.sides) for (const g of fieldGroups(w, sd.id)) { const S = w.field.sides[sd.id], k = fieldOf(S.kinds, g);g.follow0 ??= !!g.ctgFollow;g.ctgFollow = g.follow0 && S.form === 'staff' && !Object.keys(S.at).length;g.formation0 ??= g.formation;g.formation = k && formationKnown(w, k) ? k : fieldFew(w, sd.id) ? FIELD_OWN[w.field.sides[sd.id].form] : g.formation0; } }
+// A side whose groups were all sent to other systems by the scenario has nobody to face: that battle begins with a search, as before.
+function fieldStart(w) { if (w.sides.some(sd => !fieldGroups(w, sd.id).length)) { w.field = null;return; }fieldKinds(w);for (const sd of w.sides) { fieldSet(w, sd.id);seeSystem(w, sd.id, w.field.sys); }fieldSight(w); }
 // Each has found the other: it holds every ship of his, identified, where it stands.
 function fieldSight(w) {
  if (!sensorsOn(w) || FIELD.blind) return;const us = systemUnits(w, w.field.sys);for (const sd of w.sides) { const tc = sd.tc ||= new Map();for (const t of us) if (t.side !== sd.id && !t.warp) tc.set(t.id, {id: t.id, sys: w.field.sys, st: 4, since: w.time, next: 0, snr: {nu: 0, ir: 0, em: 0, rad: 0, gw: 0}, est: [...t.pos], err: 500, low: 0, at: w.time, seen: w.time, observed: true, cap: 4, idd: true}); }
@@ -29630,11 +29633,12 @@ function lockResponse(w, sys, us, g, members) {
  const mission = lockMission(w, g), need = w.siege ? 0/* 2026-12-26 in a siege nobody makes off */ : LOCK_ANSWER.need[mission] ?? (mission === 'raid' ? P.raidOdds : P.inferior);let act = odds >= need ? 'fight' : 'leave', away = null;
  const A = w.sides[g.side]?.brain, fled = A?.fled ? (A.fled.get(g.id) || []).filter(t => w.time - t < 3600) : [];if (act === 'leave' && fled.length >= P.stand && mission !== 'convoy' && !(odds < P.overwhelm)) act = 'fight'/* it has broken off enough this hour: it stands, unless overwhelmed (as the battle break-off) */;
  if (act === 'leave' && !['raid', 'convoy', 'recon'].includes(mission) && !w.sides[g.side].allIn && w.sides[g.side].brain?.own && w.battles.get(sys)?.force?.[g.side]) act = 'fight';/* 2026-12-28 whether a battle is given up is judged for the whole side, and one group covers the others (withdraw): a group that turned away by itself under the enemy's guns was shot down */
+ if (act === 'leave' && mission !== 'convoy' && drawnUp(w, g.side, sys)) act = 'fight';/* 2026-12-29 */
  if (act === 'leave') {
   if (!w.sides[g.side]?.ai) act = 'fight'/* a player's group left to itself does not run on its own: it answers the lock */;
   else { const safe = members.every(m => unitHyper(m) != null) ? safeSystem(w, g.side, sys) : null;
    if (A?.fled && act === 'leave') { fled.push(w.time); A.fled.set(g.id, fled); }
-   if (safe != null && !g.spool && !g.transit && !drawnUp(w, g.side, g.sys) && (!w.siege && leaveGroup(w, g, safe) || orderJump(w, g.id, safe).ok)) event(w, `${g.name}：ロックされ離脱（${L.name}、戦力比 ${odds.toFixed(2)}）`, {side: g.side, ai: true});
+   if (safe != null && !g.spool && !g.transit && (!w.siege && leaveGroup(w, g, safe) || orderJump(w, g.id, safe).ok)) event(w, `${g.name}：ロックされ離脱（${L.name}、戦力比 ${odds.toFixed(2)}）`, {side: g.side, ai: true});
    else { const c = members.reduce((a, m) => add(a, m.pos), [0, 0, 0]).map(v => v / members.length), d = norm([c[0] - L.pos[0], 0, c[2] - L.pos[2]]);g.auto = {type: 'move', point: [c[0] + d[0] * 40000, c[1], c[2] + d[2] * 40000], dir: d, evade: true}; away = g.auto; event(w, `${g.name}：ロックされ退避（${L.name}、戦力比 ${odds.toFixed(2)}）`, {side: g.side, ai: true}); } } }
  if (act === 'fight' && g.order.type === 'auto') g.auto = {type: 'attack', target: L.id};
  g.lockAnswer = {from: L.id, sys, at: w.time, act, odds, mission, away};return act;
