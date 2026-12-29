@@ -34,3 +34,8 @@ test('a design of the player\'s, by shape alone: a pod round an engine has no wi
  const pod=box(9001,C.add(e.c,[d*2,0,0]),[d*3,d*1.1,d*1.1]),beside=box(9002,C.add(e.c,[d*2,d*3,0]),[d*3,d*1.1,d*1.1]),far=box(9003,C.add(e.c,[d*9,0,0]),[d*3,d*1.1,d*1.1]),ledge=box(9004,[200,60,0],[40,20,1.2]),block=box(9005,[200,60,0],[40,20,9]);
  s.parts.push(pod,beside,far,ledge,block);const E=G.engineRounds(s);assert.deepEqual([pod,beside,far,ledge,block].map(p=>G.windowlessPart(s,p,E)),[true,false,false,true,false]);
 });
+test('a container is told by its storage zone, whatever its name; a room that only has the word in its name keeps its windows',()=>{
+ const s=read('jtype327'),q=C.LIST_PRESETS.find(q=>q.id==='cargoContainer'),box=(id,label,c,z,o={})=>({id,k:'struct',label,c,s:z,taper:0,form:'box',yaw:0,offsetX:0,offsetZ:0,...o});assert.equal(q.part.zoneFill,'storage');
+ const P=[box(9001,'倉',[300,0,0],[12,6,6],{zoneFill:'storage'}),box(9002,'扉',[306.4,0,0],[.4,5,5],{zoneFill:'empty'}),box(9003,'隣の部屋',[312,0,0],[8,6,6],{zoneFill:'empty'}),box(9004,'コンテナ管制室',[330,0,0],[12,6,6]),box(9005,'貨物コンテナ 3',[350,0,0],[12,6,6]),box(9006,'コンテナ・枠',[370,0,0],[12,6,6],{zoneFill:'crew'}),box(9007,'船倉の区画',[450,0,0],[64,57,28],{zoneFill:'storage'})];
+ s.parts.push(...P);const E=G.engineRounds(s);assert.deepEqual(P.map(p=>G.windowlessPart(s,p,E)),[true,true,false,false,true,false,false]);
+});

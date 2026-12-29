@@ -5630,7 +5630,18 @@ function bareRange(g,start){for(let i=start;i<g.n;i++){g.uv[i*2]=TURRET_PAINT_UV
 // 2026-12-30 (user「直してマージ」: the windows on engines, cargo containers and wing edges go) Walls nobody lives behind show no lit windows and no
 // ports, in every design: an engine's casing (engineCasingPart), a cargo container, what is lower than a person can stand in (NO_ROOM_M) and a thin
 // wing or fin. The hull itself keeps its windows. Vertex byte 246 is the hull's own plating (251) without windows.
-const NO_ROOM_M=2.5,CARGO_BOX=/コンテナ|container/i,THIN_WING=/翼|ひれ|フィン|fin\b|wing/i,ENGINE_CASE=/主機|エンジン|ナセル|(機関|推進)(筒|ポッド)|engine|nacelle/i;
+const NO_ROOM_M=2.5,CARGO_NAME=/コンテナ\s*[0-9０-９-]*\s*(?:[・（の]|$)|\bcontainers?\s*[0-9-]*$/i,THIN_WING=/翼|ひれ|フィン|fin\b|wing/i,ENGINE_CASE=/主機|エンジン|ナセル|(機関|推進)(筒|ポッド)|engine|nacelle/i;
+// The cargo containers: structures set to hold a storage zone (the parts list's 貨物コンテナ is one, whatever it is renamed to), what wholly dresses
+// them (doors, frames, plates within 1 m of their boxes; a storage block over 30 m wide is a piece of the hull), and, with no zone set, what is named a container or
+// a part of one (コンテナ・枠, コンテナの縁; not コンテナ管制室): the GR-75's rows are three meshes, and a zone would change what the ship carries.
+const cargoBoxPart=p=>isStructuralPart(p)&&!C.isHullStructure?.(p)&&(p.zoneFill==='storage'&&!(Math.min(p.s?.[0],p.s?.[1])>30)||(!p.zoneFill||['none','empty'].includes(p.zoneFill))&&CARGO_NAME.test(p.label||''));
+const CARGO_BOXES=new WeakMap();
+function cargoBoxes(ship,rounds){const old=CARGO_BOXES.get(rounds);if(old)return old;const out=[];for(const p of ship?.parts||[])if(p.zoneFill==='storage'&&cargoBoxPart(p)){const b=C.partAABB(p);if(b?.every(Number.isFinite))out.push(b);}CARGO_BOXES.set(rounds,out);return out;}
+function dressesCargo(T,boxes){
+ if(!boxes.length)return false;let last=0;
+ for(let i=0;i<T.length;i+=9){let hit=false;for(let j=0;j<boxes.length&&!hit;j++){const n=(last+j)%boxes.length,b=boxes[n];hit=true;for(let q=0;q<9&&hit;q++){const a=q%3,v=T[i+q];hit=v>=b[a]-1&&v<=b[a+3]+1;}if(hit)last=n;}if(!hit)return false;}
+ return true;
+}
 // Every engine as the round it blows through: centre, the way ahead, width. Two bells side by side in one nacelle (100 m or less) also count as one, as wide as both.
 function engineRounds(ship){
  const E=[],reach=d=>Math.min(.95*d,.5*d+35);for(const p of ship?.parts||[])if(p.k==='engine'&&p.c&&p.d>0&&!p.surfaceUnplaced)E.push({c:p.c,f:C.mul(C.norm(p.dir||[-1,0,0]),-1),d:p.d,b:p.d,r:reach(p.d)});
@@ -5654,11 +5665,11 @@ function engineCasingPart(ship,T,rounds,named=false){
 function windowlessPart(ship,p,rounds=engineRounds(ship),draft=null){
  if(p?.k==='engine')return true;if(p?.k==='wing')return Math.min(...(p.s||[9]))<NO_ROOM_M;
  if(!p||!isStructuralPart(p)||C.isHullStructure?.(p))return false;
- if(CARGO_BOX.test(p.label||''))return true;
+ if(cargoBoxPart(p))return true;
  if(THIN_WING.test(p.label||'')&&p.s&&Math.min(...p.s)<NO_ROOM_M)return true;
  const T=draft||C.structTriangles(p);if(!T?.length)return false;
  let y0=Infinity,y1=-Infinity;for(let i=1;i<T.length;i+=3){if(T[i]<y0)y0=T[i];if(T[i]>y1)y1=T[i];}
- return y1-y0<NO_ROOM_M||engineCasingPart(draft?null:ship,T,rounds,ENGINE_CASE.test(p.label||''));
+ return y1-y0<NO_ROOM_M||!draft&&dressesCargo(T,cargoBoxes(ship,rounds))||engineCasingPart(draft?null:ship,T,rounds,ENGINE_CASE.test(p.label||''));
 }
 function windowlessRange(g,start,plain=true){for(let i=start;i<g.n;i++){const k=i*4+3;if(g.col[k]===251)g.col[k]=246;else if(plain&&g.col[k]===255)g.col[k]=250;}}
 function noWindowRange(g,start){for(let i=start;i<g.n;i++){const k=i*4+3;if(g.col[k]!==247&&g.col[k]!==249)g.col[k]=250;}}
