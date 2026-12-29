@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [vcraft, vground, vship]
+        group: [sideL, sideS]
         ver: [now]
     steps:
       - uses: actions/checkout@v7
