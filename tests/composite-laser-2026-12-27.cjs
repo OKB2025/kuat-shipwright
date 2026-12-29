@@ -11,7 +11,7 @@ const record=()=>{const d=JSON.parse(read('data/examples/blade_wing/craft.json')
 const unmarked=j=>{for(const f of j.fits)if(f.fire)delete f.fire.merge;};
 
 test('four marked guns and a hyperdrive make one beam: a hundredth of the drive\'s full charge, by a laser\'s rule of reach',()=>{
- const {s,S,p}=craft(),A=C.CRAFT_COMPOSITE,b=p.composite,marked=s.fits.filter(C.mergesBeam);assert.equal(marked.length,4);assert.equal(b.guns.length,4);rel(b.burnTT*TT,A.share*S.jumpChargeJ);assert.equal(b.packets,6);assert.equal(b.burnS,A.burnS);assert.equal(b.warmS,A.warmS);
+ const {s,S,p}=craft(),A=C.CRAFT_COMPOSITE,b=p.composite,marked=s.fits.filter(C.mergesBeam);assert.equal(marked.length,4);assert.equal(b.guns.length,4);rel(b.burnTT*TT,A.share*(S.jumpChargeJ-(S.jumpFieldExtraJ||0)))/* 2026-12-28 (expectation changed; user「年代どおり」, docs/no-unset-generation-2026-12-28.md): the Blade Wing is of the fifth generation, whose drive takes a little less to charge; the burn is what it was, by the charge without what the generation changes (Core.compositeBeam) */;assert.equal(b.packets,6);assert.equal(b.burnS,A.burnS);assert.equal(b.warmS,A.warmS);
  rel(b.rangeM,C.craftLaserRangeM(b.burnTT*C.KT_PER_TT,Math.max(...marked.map(f=>f.barrelM))),1e-9);rel(b.boreM,Math.sqrt(marked.reduce((n,f)=>n+f.boreM**2,0)),1e-3);
  // For a craft alone: the same mark on a ship would spend a drive's charge a thousand times as large.
  const big=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/munificent/design.json.gz')))));big.fits.push(...plain(marked.map(({_geom,...f})=>f)));assert.ok(!C.isCraft(big)&&C.isCraft(s));assert.equal(C.compositeBeam(big,{jumpChargeJ:S.jumpChargeJ,info:{}}),null);
