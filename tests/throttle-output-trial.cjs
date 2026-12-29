@@ -41,7 +41,7 @@ const $=()=>null,trialControlAccel=(unit,acc)=>acc/* 2026-12-09 #97 fixture chan
 const document={querySelector:()=>null,querySelectorAll:()=>[]};
 `);
 function fn(name){const start=new RegExp('function '+name+'\\s*\\(').exec(app);assert.ok(start,name);for(let i=app.indexOf('}',start.index);i>=0;i=app.indexOf('}',i+1)){const source=app.slice(start.index,i+1);try{new vm.Script(source);return source;}catch{}}assert.fail(name);}
-run(fn('glowOf'));run(fn('trialLoop'));run(fn('trialSetPower'));run(fn('trialCommand'));
+run('function trialWayHud(){}');/* 2026-12-28 fixture: the marks of the ways, drawn over the view, are not about this */run(fn('glowOf'));run(fn('trialLoop'));run(fn('trialSetPower'));run(fn('trialCommand'));
 
 function setup({rating=1e18,supply=rating,massKg=1e6,referenceMassKg=massKg,maxSpeed=1000,velocity=[0,0,0],tele=5,thermal=true,mode='balanced',weaponCharging=false}={}){
  const thrust=rating/C.engineConversionCoefficient(massKg),modules=[{k:'engine',part:1,port:'p1',size:1,share:1,at:.1,domain:'main',powerConnected:true},{k:'reactor',part:3,port:'p3',size:1,share:1,at:.4,domain:'main',powerConnected:true}];

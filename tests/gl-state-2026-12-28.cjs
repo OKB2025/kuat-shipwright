@@ -18,6 +18,7 @@ def('activeTexture',function(u){this.s.unit=u;});def('bindTexture',function(t,x)
 for(const k of ['texImage2D','texSubImage2D','texParameteri','texParameterf','generateMipmap','copyTexImage2D','copyTexSubImage2D','compressedTexImage2D','compressedTexSubImage2D','getTexParameter'])def(k,function(t){this.uploaded.push([k,this.s.tex[this.s.unit-33984]?.get(t)??null]);});
 def('enable',function(c){this.s.caps[c]=true;});def('disable',function(c){this.s.caps[c]=false;});for(const k of ['blendFunc','depthMask','depthFunc'])def(k,function(...a){this.s.misc[k==='blendFunc'?'blend':k]=a.length===2?[a[0],a[1],a[0],a[1]]:a;});def('blendFuncSeparate',function(...a){this.s.misc.blend=a;});
 for(const k of ['drawArrays','drawElements'])def(k,function(...a){this.drawn.push(this.snap()+JSON.stringify(a));});
+P.getExtension=function(name){return name!=='ANGLE_instanced_arrays'?null:this.x||=(g=>({drawArraysInstancedANGLE(...a){g.drawn.push(g.snap()+'i'+JSON.stringify(a));},drawElementsInstancedANGLE(...a){g.drawn.push(g.snap()+'I'+JSON.stringify(a));},vertexAttribDivisorANGLE(){}}))(this);};
 const context=vm.createContext({console,performance:{now:()=>0},WebGLRenderingContext,queueMicrotask});
 for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
 const G=vm.runInContext('Gfx',context),pair=()=>[new WebGLRenderingContext(),G.thriftyGL(new WebGLRenderingContext())];
@@ -45,7 +46,7 @@ test('any order of calls leaves WebGL in the same state at every drawing',()=>{
    case 12:{const a=[R(3),R(3)];on('blendFunc',()=>a);if(!R(4))on('blendFuncSeparate',()=>[...a,1,2]);break;}
    case 13:{const x=!!R(2);on('depthMask',()=>[x]);on('depthFunc',()=>[500+R(1)]);break;}
    case 14:{const k=R(6);if(k===0){const b=R(5);on('deleteBuffer',i=>[buf[i][b]]);}else if(k===1){const t=R(5);on('deleteTexture',i=>[tex[i][t]]);}else on(['texImage2D','texParameteri','generateMipmap','texSubImage2D'][k-2],()=>[3553]);break;}
-   case 15:R(2)?on('drawArrays',()=>[4,0,3]):on('drawElements',()=>[4,3,5125,0]);break;
+   case 15:{const k=R(4);if(k>1)p.forEach(g=>{const X=g.getExtension('ANGLE_instanced_arrays');k>2?X.drawArraysInstancedANGLE(4,0,3,9):X.drawElementsInstancedANGLE(4,3,5125,0,9);});else on(k?'drawArrays':'drawElements',()=>k?[4,0,3]:[4,3,5125,0]);break;}
   }
   assert.ok(p[0].drawn.length>5);assert.deepEqual(p[1].drawn,p[0].drawn,'run '+run);assert.deepEqual(p[1].uploaded,p[0].uploaded,'what is done to a texture is done to the same one');
  }
@@ -55,6 +56,11 @@ test('what is already there is not sent again, and an array between two meshes s
  const g=G.thriftyGL(new WebGLRenderingContext()),p={id:'p'},l={id:'u'},b={id:'b'},t={id:'t'};
  for(let i=0;i<50;i++){g.useProgram(p);g.uniform3fv(l,[1,2,3]);g.uniform1f(null,i);g.activeTexture(33985);g.bindTexture(3553,t);g.bindBuffer(34962,b);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,3,5126,false,0,0);g.enable(7);g.drawArrays(4,0,3);g.disableVertexAttribArray(0);}
  for(const k of ['useProgram','uniform3fv','activeTexture','bindTexture','bindBuffer','enableVertexAttribArray','vertexAttribPointer','enable'])assert.equal(g.n[k],1,k);assert.equal(g.n.uniform1f,undefined,'a uniform the program does not have');assert.equal(g.n.disableVertexAttribArray,undefined);assert.equal(g.n.drawArrays,50);
+});
+
+test('many of one thing drawn at once (trees, soldiers) have their arrays switched on',()=>{
+ const g=G.thriftyGL(new WebGLRenderingContext()),b={id:'b'},X=g.getExtension('ANGLE_instanced_arrays');assert.equal(g.getExtension('ANGLE_instanced_arrays'),X);assert.equal(g.getExtension('none'),null);
+ g.bindBuffer(34962,b);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,3,5126,false,0,0);X.drawArraysInstancedANGLE(4,0,3,5);assert.equal(g.s.on[0],true);g.disableVertexAttribArray(0);X.drawElementsInstancedANGLE(4,3,5123,0,5);assert.equal(g.s.on[0],false);assert.equal(g.drawn.length,2);
 });
 
 test('after the context is lost and comes back, everything is told anew',()=>{
