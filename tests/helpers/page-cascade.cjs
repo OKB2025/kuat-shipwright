@@ -26,8 +26,9 @@ function matches(sel,e){
  const go=(k,at)=>{if(k<0)return true;const c=p[k];if(c==='~'||c==='+')return false;if(c==='>')return !!at&&compound(p[k-1],at)[0]&&go(k-2,at.up);for(let q=at;q;q=q.up)if(compound(c,q)[0]&&go(k-1,q.up))return true;return false;};
  const last=p.at(-1);return [!!last&&compound(last,e)[0]&&go(p.length-2,e.up),n];}
 module.exports=function pageCascade(root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'../..'))){
- const read=f=>fs.readFileSync(path.join(root,f),'utf8'),html=read('index.html'),app=read('js/app.js'),g=app.slice(app.indexOf('function gdStyle()')),sheets=[];
- for(const m of html.matchAll(/<link rel="stylesheet" href="(js\/[\w-]+\.css)[^>]*>|<style[^>]*>([\s\S]*?)<\/style>/g))sheets.push(m[1]?read(m[1]):m[2]);sheets.push(g.slice(g.indexOf('s.textContent = `')+17,g.indexOf('`;\n')));
+ const read=f=>fs.readFileSync(path.join(root,f),'utf8'),html=read('index.html'),head=html.indexOf('</head>'),app=read('js/app.js'),g=app.slice(app.indexOf('function gdStyle()')),own=g.slice(g.indexOf('s.textContent = `')+17,g.indexOf('`;\n')),sheets=[];let put=false;
+ // The ground battle's sheet is added at the end of the head, and the game's own sheets stand in the body of the page: they come after it.
+ for(const m of html.matchAll(/<link rel="stylesheet" href="(js\/[\w-]+\.css)[^>]*>|<style[^>]*>([\s\S]*?)<\/style>/g)){if(!put&&m.index>head){put=true;sheets.push(own);}sheets.push(m[1]?read(m[1]):m[2]);}
  const all=sheets.flatMap(s=>rules(s));
  // An element's own id and classes are the same on every screen, but for the body's: only the rules whose last part names it are asked again.
  const kept=new Map(),near=e=>{const k=e.id||e.tag;if(!kept.has(k))kept.set(k,all.map((r,at)=>[r,at]).filter(([r])=>r.sel.some(s=>{const l=lastOf(s);return e.id||e.tag==='main'?compound(l,e)[0]:/^(body|html|:root|\*|[.:])/.test(l);})));return kept.get(k);};
