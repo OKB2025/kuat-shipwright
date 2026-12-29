@@ -39,3 +39,13 @@ test('40 craft go out of the mouth and come home, none lost, with the ship under
  for(const q of w.wings.values())R.orderWing(w,q.id,{type:'auto'});assert.ok(until(()=>S.every(s=>s.state==='out'&&!s.ops),300),'all out: '+S.map(s=>s.state));until(()=>false,15);for(const q of w.wings.values())q.recall=true;
  assert.ok(until(()=>S.every(s=>s.state==='docked'),300),'all home: '+S.map(s=>s.state));assert.equal(flown(),40,'none lost');
 });
+// 2026-12-29 (user「下の青いところはエンジンでは？」「それかシールドハッチ？」): the author's words are "inside is the hangar aperture".
+test('the mouth under the belly is a shielded hatch with the deck behind it: the field spans the opening, and no wall stands in the deck',()=>{
+ const G=(()=>{const vm=require('node:vm'),x=vm.createContext({console,performance,setTimeout,clearTimeout,structuredClone,URL});for(const q of ['data/reference.js','data/imperial2.js','data/user-examples.js','js/core.js','js/gfx.js'])vm.runInContext(read(q),x,{filename:q});return vm.runInContext('({C:Core,G:Gfx})',x);})();
+ assert.equal(part(/光|灯/).length,0,'no painted panel stands for the light');
+ const t=G.C.deserialize(J(d));G.C.computeStats(t);const h=t.hatches[0],b=G.C.openingBounds(t,h),ray=G.G.meshHatches(t).ray,P=[];for(let i=0;i<ray.n;i++)if(ray.col[i*4+3]>200)P.push([ray.pos[i*3],ray.pos[i*3+1],ray.pos[i*3+2]]);
+ assert.ok(P.length,'a field is drawn');for(const a of [1,2]){near(Math.min(...P.map(q=>q[a])),b[a],.5,'field from');near(Math.max(...P.map(q=>q[a])),b[a+3],.5,'field to');}
+ // a sight line through the middle of the mouth meets the field, then nothing until the deck's far wall
+ const M=G.G.fleetGeometry(t).meshes,Y=(b[1]+b[4])/2+.37,Z=3.3,hit=[],bay=t.parts.find(q=>q.k==='hangar');for(const [n,m] of Object.entries(M)){const g=m.geo;if(!g?.ni||/^tur|trialTarget|Ray/.test(n))continue;for(let i=0;i<g.ni;i+=3){const [p,q,r]=[0,1,2].map(k=>[0,1,2].map(a=>g.pos[g.idx[i+k]*3+a])),D=(q[2]-p[2])*(r[1]-p[1])-(r[2]-p[2])*(q[1]-p[1]);if(Math.abs(D)<1e-9)continue;const u=((Z-p[2])*(r[1]-p[1])-(r[2]-p[2])*(Y-p[1]))/D,v=((q[2]-p[2])*(Y-p[1])-(Z-p[2])*(q[1]-p[1]))/D;if(u<0||v<0||u+v>1)continue;hit.push(p[0]+u*(q[0]-p[0])+v*(r[0]-p[0]));}}
+ const face=bay.c[0]-bay.room[0]/2,far=bay.c[0]+bay.room[0]/2,seen=Math.min(...hit.filter(x=>x>face-6));near(seen,far,.6,'the first thing behind the shield is the far wall');
+});
