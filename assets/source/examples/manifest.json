@@ -621,15 +621,15 @@
   },
   "recusant": {
    "file": "assets/source/examples/recusant.json.gz",
-   "gzip_sha256": "ea6c7f8d96a915ff171608a5763c6b224d72ab45ebb2fc9942416a484fdb4bbd",
-   "source_sha256": "dad618d4399176bde304065a663e4fc4bbd43b5d047fd6e2a3a956509c0bd8ac",
-   "source_bytes": 1009309
+   "gzip_sha256": "56e20b22b615b377384e14f7f5edda34e40f9c4a936e41cf37696c6e91552a6a",
+   "source_sha256": "03e277d775962ac159bb5dae473db64aed0a1a0d003e2d7366330fe371cf11d6",
+   "source_bytes": 1004907
   },
   "republic_sd": {
    "file": "assets/source/examples/republic_sd.json.gz",
-   "gzip_sha256": "550ac0538954f2c200a06c4e745a35bdfdc377b508b5176073566998f54a683a",
-   "source_sha256": "f1a736837f90c0aa716f3df466d417b3b587b402f998e551e902b3255724a811",
-   "source_bytes": 342805
+   "gzip_sha256": "7a8677e4ee09ba91a6681db7dab7adf33d14d8e28e6c5cb624930c5aa4dede91",
+   "source_sha256": "4653fcfaeb6cce39133ea001e792474260c749daca84b7746e348aeab7562ae3",
+   "source_bytes": 346759
   },
   "rho_shuttle": {
    "file": "assets/source/examples/rho_shuttle.json.gz",

@@ -2039,12 +2039,12 @@
   },
   "recusant": {
    "combat": {
-    "sha256": "1fe68cd26282e5d0d12f2d42bfedd380509eef62fde06c8c40b0ec7142f8d4ab"
+    "sha256": "c5ee04e8553edbae96281d00f3ed81855fb6c88191f63fb218a1ed1ba15a8893"
    },
    "design": {
-    "sha256": "a3f25a2a49af102f2845c6d6e94d0e4219bd9dfbc1f443a7d8ef8e7c808b9e31",
-    "jsonSha256": "ae3159d03a1b4788572e2200661b5dd2495d5ca965a613d0ddcbb3f6147dbe86",
-    "blueprintSha256": "6f2d1b5d8bfbeb118828470e0f96f52d7f8b608060b6112fe09611ccebbe03a8"
+    "sha256": "ac3260793882855265f4fdd0043f165f6bfa8eba11fdc5cfe57b2e92ad0528c4",
+    "jsonSha256": "2f51e0b2ccbe3c7208c3abc3c62be0db1b6f9d432268a810ca4f69fb9a7f830d",
+    "blueprintSha256": "5b8a772e40aa5200e230ff1612a9bd8248fe9c288a13e6b05570deaef269ced1"
    },
    "listing": {
     "name": "Recusant-class Light Destroyer",
@@ -2054,18 +2054,18 @@
     "craft": false
    },
    "prepared": {
-    "sha256": "895bc261f2f2eb46d7affd03b78f1449388279ac3af032c6879f0041f98a74e8",
-    "jsonSha256": "09f2bd3b4ee8fe6908f7c2f6c9ac8a6c4173ea2355d8bbad26fd1f78d19ae86a"
+    "sha256": "bf7e74fcae18ea9c2a89dd316c4e8aaea36e4d347d9a2e397308783bacda2108",
+    "jsonSha256": "2b5d8ff7f517f2f82c754e5a62945339ee044cac708de5de12bd101d3c2b7921"
    }
   },
   "republic_sd": {
    "combat": {
-    "sha256": "ef70f97f4beca3b3a268ea87e48defafe31436a74d42c6f7c0bcda403a950af6"
+    "sha256": "891e575814ed0f84f17b981bfd2dac926633f564e0da5a9dff0b59947d168ca5"
    },
    "design": {
-    "sha256": "8e50bfd309e82df3d944bca27f6a6630adea0253403acefcf565771072227851",
-    "jsonSha256": "a9202d26b1d29a61ef08c328d988af0d42b9e1cdba0872d3c877d3b49d6ac78c",
-    "blueprintSha256": "05aa650fb95f0c621454b836cdac9fb12e98a0f74b75a3cb06fd287d676d922b"
+    "sha256": "ec41be60e06d966d3f3f3a08a04a4954b0f689636b06b4c368ba36f399ea032a",
+    "jsonSha256": "dde5137732d267abe779859257e1861f359d81e661244dda7dcdfaf67e6f5c97",
+    "blueprintSha256": "450e86a34e360edde8c6e43c9ed484eb3070411d3e734d9ef686ff95517e32a6"
    },
    "listing": {
     "name": "Republic-class Star Destroyer",
