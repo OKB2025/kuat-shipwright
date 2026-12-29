@@ -35920,7 +35920,7 @@ const ARMIES = {
   ['第1梯団', [['第1機械化中隊', 165, 40, 'storm', {atte: 3, atrt: 4, dv_chariot_lavr_turret: 4, [SQUAD_CAR]: 4}, false, 0, [4, SQUAD_CAR]], ['第2機械化中隊', 165, 40, 'storm', {atte: 3, atrt: 4, dv_chariot_lavr_turret: 4, [SQUAD_CAR]: 4}, false, 0, [4, SQUAD_CAR]]]],
   ['第2梯団', [['第3機械化中隊', 172, 40, 'storm', {atte: 4, atrt: 4, dv_chariot_lavr_turret: 4, [SQUAD_CAR]: 4}, false, 0, [4, SQUAD_CAR]], ['火力・支援中隊', 124, 40, 'storm', {tx130: 8, [SQUAD_CAR]: 4}, false, 0, [4, SQUAD_CAR]]]],
   ['大隊本部', [['本部中隊', 40, 40, 'storm', {}, true], ['偵察隊', 0, 0, null, {barc: 4}]]]]},
- cis: {base: 'cis', way: 'line', name: 'バトル・ドロイド戦列連隊', air: 1, fires: Object.freeze([['division', null, 2/* ★ measured: docs/ground-deep-fires-2026-12-27.md */, 10]]), groups: 2/* 2026-12-27 one regiment is what one C-9979 lands (a Lucrehulk has fifty): two of them stand against one battalion of the Empire's */, attack: .9/* 2026-12-28 (user「攻める数を1割減らす」) that share of them when it is they who attack: the Empire's defence of an open battle goes from 62 % to 76 %, and garrisons stay as large (docs/ground-deep-fires-2026-12-27.md) */, mass: 5/* five where it is numbers that count (MISSIONS.push) */, wave: 2.13/* ★ droids fold up: so many more of them come down at once, one landing ship of the C-9979's size at a time */, guard: .85/* 2026-12-27 ★ so many times the share of another's group that is dug in (with its larger group it was 1.5: stage C) */, battalions: [
+ cis: {base: 'cis', way: 'line', name: 'バトル・ドロイド戦列連隊', air: 1, fires: Object.freeze([['division', null, 2/* ★ measured: docs/ground-deep-fires-2026-12-27.md */, 10]]), groups: 2/* 2026-12-27 one regiment is what one C-9979 lands (a Lucrehulk has fifty): two of them stand against one battalion of the Empire's */, attack: .9/* 2026-12-28 (user「攻める数を1割減らす」) that share of them when it is they who attack: the Empire's defence of an open battle goes from 62 % to 76 %, and garrisons stay as large (docs/ground-deep-fires-2026-12-27.md) */, mass: 7/* seven where it is numbers that count (MISSIONS.push); five until 2026-12-30, when the lines still began within reach (docs/ground-unlimited-2026-12-30.md) */, wave: 2.13/* ★ droids fold up: so many more of them come down at once, one landing ship of the C-9979's size at a time */, guard: .85/* 2026-12-27 ★ so many times the share of another's group that is dug in (with its larger group it was 1.5: stage C) */, battalions: [
   ['第1戦列大隊', [1, 2, 3, 4, 5, 6].map(i => [`第${i}戦列中隊`, 112, 0, 'b1', {}])],
   ['第2戦列大隊', [7, 8, 9, 10, 11, 12].map(i => [`第${i}戦列中隊`, 112, 0, 'b1', {}])],
   ['第3戦列大隊', [13, 14, 15, 16, 17, 18].map(i => [`第${i}戦列中隊`, 112, 0, 'b1', {}])],
@@ -36276,6 +36276,8 @@ function helpAt(b, sd, u, vis) {
  const home = u.home ?? 0;if (!MAP.free || !swift(u) || !vis.length || b.surprise && !(b.time > (b.alarm ?? Infinity) + b.surprise)) return home;const O = b.map.objectives, near = o => vis.reduce((n, e) => n + (hyp(e.pos[0] - o.pos[0], e.pos[1] - o.pos[1]) < 2 * MAP.plan.R ? headsOf(e) * (e.kind === 'veh' ? 20 : 1) : 0), 0);
  if (near(O[home]) > 0) return home;let best = home, bs = 0;for (const o of O) { const n = near(o);if (n > bs) { bs = n;best = o.id; } }return best;
 }
+// Which place a regiment of a defender in the open holds, on a field without an edge: two of them the one that is fought for; where there are more, the others those beside it, by turns: fast ones of the enemy would take them behind the lines' backs.
+const heldBy = (m, ri) => { const o = m.objectives[m.plan.goal ?? 2];return ri > 1 ? m.objectives.filter(q => q !== o)[ri % 2] : o; };
 function leadLine(b, sd, mine, vis) {
  const objs = b.map.objectives, men = mine.filter(u => u.kind === 'inf'), veh = mine.filter(u => u.kind === 'veh'), attack = sd.role === 'attack';
  if (MAP.free && (attack || b.open)) {
@@ -36284,8 +36286,9 @@ function leadLine(b, sd, mine, vis) {
   sd.lines ||= [];const bns = new Map();for (const u of men) { if (wait.has(u.id)) { if (u.order.type !== 'move') halt(u);continue; }const k = u.src ? `${u.src.ri ?? 0}/${u.src.bi ?? 0}` : '0/0';if (!bns.has(k)) bns.set(k, []);bns.get(k).push(u); }
   const of = [...new Set([...bns.keys()].map(k => k.split('/')[1]))].sort((p, q) => p - q);
   for (const [k, us] of [...bns].sort((p, q) => p[0] < q[0] ? -1 : 1)) {
-   let L = sd.lines.find(L => L.k === k);if (!L) { const [ri, bi] = k.split('/'), x = (of.indexOf(bi) - (of.length - 1) / 2) * MAP.plan.wide * 1.4, p = attack ? midOf(us) : behindOf(sd, o.pos, ri * MAP.plan.R - 150, x), at = fitTo(goer(b, us[0]), p, us[0].pos), h = attack ? Math.atan2(o.pos[1] - at[1], o.pos[0] - at[0]) : Math.atan2(MAP.axis[1], MAP.axis[0]);sd.lines.push(L = {k, x, obj: o.id, at, h, state: 'march', t: b.time, files: RANK.files, ...(attack ? {} : {stand: true})}); }
-   L.obj = o.id;dress(sd, sd.lines.indexOf(L), us);
+   const o_ = attack ? o : heldBy(b.map, +k.split('/')[0]);
+   let L = sd.lines.find(L => L.k === k);if (!L) { const [ri, bi] = k.split('/'), x = (of.indexOf(bi) - (of.length - 1) / 2) * MAP.plan.wide * 1.4, p = attack ? midOf(us) : behindOf(sd, o_.pos, (ri > 1 ? 0 : ri) * MAP.plan.R - 150, x), at = fitTo(goer(b, us[0]), p, us[0].pos), h = attack ? Math.atan2(o_.pos[1] - at[1], o_.pos[0] - at[0]) : Math.atan2(MAP.axis[1], MAP.axis[0]);sd.lines.push(L = {k, x, obj: o_.id, at, h, state: 'march', t: b.time, files: RANK.files, ...(attack ? {} : {stand: true})}); }
+   L.obj = o_.id;dress(sd, sd.lines.indexOf(L), us);
   }
   if (!sd.lines.length && veh.length) sd.lines.push({k: '-', x: 0, obj: o.id, at: midOf(veh), h: Math.atan2(o.pos[1] - veh[0].pos[1], o.pos[0] - veh[0].pos[0]), state: 'march', t: b.time, files: RANK.files, ...(attack ? {} : {stand: true})});
  }
@@ -36631,7 +36634,7 @@ function createBattle(cfg) {
  // Defenders stand round the objectives (strongpoints on them); a side without lift starts in its landing zone.
  for (const sd of b.sides) {
   const own = b.units.filter(u => u.side === sd.id), D = map.land && (sd.role === 'defend' || !sd.lift && b.open) ? drawUp(b, sd, own) : null;
-  if (sd.role === 'defend') own.forEach((u, k) => { if (!(u.n > 0) && u.pending > 0 && sd.column) return;const o = u.obj == null && !(MAP.free && b.open) && !(b.goal?.kind === 'behead' && u.hq) && D?.home(u) || map.objectives[b.goal?.kind === 'behead' && u.hq ? b.goal.obj : u.obj ?? (MAP.free && b.open ? MAP.plan.goal ?? 2/* all of them before the place that is fought for */ : k % 3)], a = rand() * Math.PI * 2, r = u.kind === 'fort' ? u.ring || 0 : 90 + rand() * 160; if (u.at) { u.pos = u.at;delete u.at; }else place(b, u, artillery(u) && MAP.free ? behindOf(sd, o.pos, ...(u.behind = [gunsBack(u), Math.cos(a) * 4 * r])) : artillery(u) ? [clamp(o.pos[0] + Math.cos(a) * 2 * r, 60, MAP.W - 60), LOB.back]/* 2026-12-27 behind the others */ : b.open && u.kind !== 'fort' ? frontPlace(map, k, own.length, u, rand, D) : [o.pos[0] + Math.cos(a) * r, o.pos[1] + Math.sin(a) * r]); u.home = o.id; u.landed = true; u.order = {type: 'capture', obj: o.id}; u.dig = b.cond?.alert === 'ready' ? 1 : u.kind === 'inf' ? .6 : .3; });
+  if (sd.role === 'defend') own.forEach((u, k) => { if (!(u.n > 0) && u.pending > 0 && sd.column) return;const o = u.obj == null && !(MAP.free && b.open) && !(b.goal?.kind === 'behead' && u.hq) && D?.home(u) || map.objectives[b.goal?.kind === 'behead' && u.hq ? b.goal.obj : u.obj ?? (MAP.free && b.open ? MAP.plan.goal ?? 2/* all of them before the place that is fought for */ : k % 3)], a = rand() * Math.PI * 2, r = u.kind === 'fort' ? u.ring || 0 : 90 + rand() * 160; if (u.at) { u.pos = u.at;delete u.at; }else place(b, u, artillery(u) && MAP.free ? behindOf(sd, o.pos, ...(u.behind = [gunsBack(u), Math.cos(a) * 4 * r])) : artillery(u) ? [clamp(o.pos[0] + Math.cos(a) * 2 * r, 60, MAP.W - 60), LOB.back]/* 2026-12-27 behind the others */ : b.open && u.kind !== 'fort' ? frontPlace(map, k, own.length, u, rand, D, map.free && sd.way === 'line' ? heldBy(map, u.src?.ri) : null) : [o.pos[0] + Math.cos(a) * r, o.pos[1] + Math.sin(a) * r]); u.home = o.id; u.landed = true; u.order = {type: 'capture', obj: o.id}; u.dig = b.cond?.alert === 'ready' ? 1 : u.kind === 'inf' ? .6 : .3; });
   else if (!sd.lift) own.forEach((u, k) => { if (u.n > 0) { const q = D?.at.get(u), p = lzPoint(b, sd, k);if (q) place(b, u, [q.x, q.y]);else place(b, u, u.apc && b.open ? (MAP.free ? behindOf(sd, p, DRILL.tanks) : [p[0], Math.min(MAP.H - 30, p[1] + DRILL.tanks)])/* 2026-12-28 behind the tanks */ : p); u.landed = true; } });
   byCars(b, own);
   sd.initial = own.reduce((s, u) => s + unitValue(u, u.n0 - (u.off = u.back || 0)), 0);/* u.off: those without a seat count once they come */
@@ -36686,8 +36689,8 @@ function sitePlace(b, o, S) {
  return all[0].p;
 }
 // In an open battle the defender stands drawn up before the objective that lies between the others: a front of 900 m, vehicles ahead, men behind.
-function frontPlace(map, k, n, u, rand, D = null) {
- if (MAP.free) { const P = map.plan, i = D?.at.get(u)?.i ?? -1, e = i >= 0 && D.back.has(i) ? P.R : 0, x = i < 0 ? ((k * .618034) % 1 - .5) * 3 * P.wide : ((i + (k * .618034) % 1) / D.n - .5) * D.n * P.wide, d = (u.apc ? 140 - DRILL.tanks : u.kind === 'veh' && !u.hq ? 140 : u.hq ? -P.R : 0) - e + (rand() - .5) * 2 * P.gap;return behindOf({role: 'defend'}, middleOf(map.objectives).pos, -d, x); }
+function frontPlace(map, k, n, u, rand, D = null, at = null/* the place it holds (heldBy) */) {
+ if (MAP.free) { const P = map.plan, i = D?.at.get(u)?.i ?? -1, e = i >= 0 && D.back.has(i) ? P.R : 0, x = i < 0 ? ((k * .618034) % 1 - .5) * 3 * P.wide : ((i + (k * .618034) % 1) / D.n - .5) * D.n * P.wide, d = (u.apc ? 140 - DRILL.tanks : u.kind === 'veh' && !u.hq ? 140 : u.hq ? -P.R : 0) - e + (rand() - .5) * 2 * P.gap;return behindOf({role: 'defend'}, (at || middleOf(map.objectives)).pos, -d, x); }
  const O = map.objectives, m = O.reduce((p, o) => { const s = O.reduce((q, z) => q + hyp(z.pos[0] - o.pos[0], z.pos[1] - o.pos[1]), 0);return !p || s < p.s ? {o, s} : p; }, null).o.pos, lz = map.lz || [MAP.W / 2, MAP.H - 200], h = Math.atan2(lz[1] - m[1], lz[0] - m[0]), i = D?.at.get(u)?.i ?? -1, x = i < 0 ? ((k * .618034) % 1 - .5) * 900 : ((i + (k * .618034) % 1) / D.n - .5) * 900/* 2026-12-28 each company beside the next */, d = (u.apc ? 140 - DRILL.tanks/* 2026-12-28 carriers behind the tanks */ : u.kind === 'veh' && !u.hq ? 140 : u.hq ? -160 : 40) + (rand() - .5) * 60;
  return [kept(m[0] + Math.cos(h) * d - Math.sin(h) * x, 30, MAP.W - 30), kept(m[1] + Math.sin(h) * d + Math.cos(h) * x, 30, MAP.H - 30)];
 }
@@ -36706,7 +36709,7 @@ function makeUnit(b, sd, spec) {
  if (spec.hq) u.hq = true;if (b.map.land && spec.sq && u.kind === 'inf') u.sq = spec.sq;if (spec.bird && u.kind === 'inf' && sd.lift?.craft) u.flies = true;if (spec.part > 0 && u.kind === 'inf') u.part = Math.min(1, spec.part);if (b.map.land && spec.apc && u.line) u.apc = true;b.units.push(u);return u;
 }
 function place(b, u, p) { if (b.map.land) { u.pos = fitTo(goer(b, u), p, b.map.objectives[u.home ?? 0].pos); return; } u.pos = [kept(p[0], 10, MAP.W - 10), kept(p[1], 10, MAP.H - 10)]; if (!passable(b, u, u.pos)) { for (let k = 1; k < 12; k++) { const q = [u.pos[0] + 60 * k * Math.cos(k), u.pos[1] + 60 * k * Math.sin(k)]; if (!outside(...q) && passable(b, u, q)) { u.pos = q; break; } } } }
-function lzPoint(b, sd, k) { if (MAP.free) { const P = b.map.plan;return behindOf(sd, b.map.lz, ((k * .381966 + .2) % 1) * P.R / 2, ((k * .618034) % 1 - .5) * 3 * P.wide); } const y0 = MAP.H - LZ_ROWS * MAP.cell + 60, a = (k * 0.618034) % 1, r = (k * 0.381966 + .2) % 1;return [kept(sd.lz + (a - .5) * 700, 30, MAP.W - 30), y0 + r * (LZ_ROWS * MAP.cell - 120)]; }
+function lzPoint(b, sd, k, from = b.map.lz) { if (MAP.free) { const P = b.map.plan;return behindOf(sd, from, ((k * .381966 + .2) % 1) * P.R / 2, ((k * .618034) % 1 - .5) * 3 * P.wide); } const y0 = MAP.H - LZ_ROWS * MAP.cell + 60, a = (k * 0.618034) % 1, r = (k * 0.381966 + .2) % 1;return [kept(sd.lz + (a - .5) * 700, 30, MAP.W - 30), y0 + r * (LZ_ROWS * MAP.cell - 120)]; }
 const unitValue = (u, n = u.n - unfit(u)) => u.kind === 'inf' ? n : u.kind === 'fort' ? (u.worth || 40) * n : n * clamp(u.hpEach / 8, 3, 80);
 const unitAlive = u => u.n > 0;
 const onField = u => u.landed && u.n > 0 && !u.in/* 2026-12-26 men aboard a vehicle (board) */;
@@ -36817,11 +36820,16 @@ function tick(b, dt) { inField(b.map);
 const WAVE = Object.freeze({every: 45, worn: .6, most: 4});
 // Behind those drawn up in the open (frontPlace), 300 m back.
 function rearPlace(b, k, n) { const p = frontPlace(b.map, k, n, {kind: 'inf'}, b.rand);if (MAP.free) return behindOf({role: 'defend'}, p, b.map.plan.R);const lz = b.map.lz || [MAP.W / 2, MAP.H - 200], h = Math.atan2(p[1] - lz[1], p[0] - lz[0]);return [kept(p[0] + Math.cos(h) * 300, 30, MAP.W - 30), kept(p[1] + Math.sin(h) * 300, 30, MAP.H - 30)]; }
+// 2026-12-30 On a field without an edge the next regiment has come on behind the first all the while, out of reach of the enemy; it is only that no more than RULES.maxUnits are reckoned at a time. So it is there a reach and a half behind the lines that still go forward, not kilometres back where they all began.
+function waveFrom(b, sd) {
+ const Z = b.map.lz, R_ = MAP.plan.R, own = (sd.lines || []).map(L => L.at);if (!own.length) return Z;const at = [0, 1].map(i => own.reduce((n, p) => n + p[i], 0) / own.length), d = hyp(Z[0] - at[0], Z[1] - at[1]), foes = b.units.filter(e => e.side !== sd.id && onField(e));
+ for (let m = 1.5 * R_; m < d; m += R_ / 2) { const p = [at[0] + (Z[0] - at[0]) * m / d, at[1] + (Z[1] - at[1]) * m / d];if (!foes.some(e => hyp(e.pos[0] - p[0], e.pos[1] - p[1]) < 1.2 * R_)) return p; }return Z;
+}
 function waveTick(b, sd) {
  while (sd.column.length && !sd.column[0]?.length) sd.column.shift();if (!sd.column.length) return;
  const next = sd.column[0], own = b.units.filter(u => u.side === sd.id && onField(u) && !u.fixed), now = own.reduce((n, u) => n + unitValue(u), 0);sd.high = Math.max(sd.high || 0, now);
  if (own.length + next.length > RULES.maxUnits || b.time - (sd.came || 0) < WAVE.every && now > sd.high * WAVE.worn) return;
- sd.column.shift();sd.came = b.time;sd.high = 0;next.forEach((id, k) => { const u = b.units.find(x => x.id === id);if (!u) return;place(b, u, sd.role === 'defend' ? rearPlace(b, k, next.length) : lzPoint(b, sd, k));u.landed = true;u.n += u.pending;u.pending = 0;if (u.line) { u.line = u.wait.splice(0);for (const q of u.line) q.x = null; }else u.hp = u.hpEach; });lineUp(b);
+ const from = MAP.free && sd.role === 'attack' ? waveFrom(b, sd) : undefined;sd.column.shift();sd.came = b.time;sd.high = 0;next.forEach((id, k) => { const u = b.units.find(x => x.id === id);if (!u) return;place(b, u, sd.role === 'defend' ? rearPlace(b, k, next.length) : lzPoint(b, sd, k, from));u.landed = true;u.n += u.pending;u.pending = 0;if (u.line) { u.line = u.wait.splice(0);for (const q of u.line) q.x = null; }else u.hp = u.hpEach; });lineUp(b);
  sd.nth = (sd.nth || 1) + 1;logB(b, `${sd.name}：第${sd.nth}波の戦列が前進`, sd.id);
 }
 // 2026-12-27 (user「共和国グランドアーミーはウォーカーやリパルサー関係なく空中機動で強襲しまくり制圧していく」) Those who fight by raids do not march from one objective to the next: a free craft comes down by whoever has done his work, takes him up, men and vehicles, and sets him
