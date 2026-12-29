@@ -28339,7 +28339,7 @@ function airBaseHit(w, id, doors = 1, why = 'ground') {
 function airBaseInfo(w, sys) { const b = w.airBases?.find(b => b.sys === sys);if (!b) return {};let n = 0, out = 0;for (const id of b.squads) { const s = w.squads.get(id);if (!(s?.n > 0)) continue;n += s.n;if (s.state === 'out' || s.state === 'return') out += s.n; }return {wing: {n, out, doors: b.doors, doors0: b.doors0, down: b.dead}}; }
 // Whether anything can leave it: a planetary shield lets nothing out but through an open gate (Core.planetShieldPasses). Its own side opens the shield over it for those that come home.
 const airBaseOpen = (w, b) => !b.dead && b.doors > 0 && skyShieldPasses(w, b.sys, {side: b.side, kind: 'craft'}).ok;
-const airBaseFoes = (w, b) => { const P = sysPlanet(w, b.sys);return systemUnits(w, b.sys).filter(u => u.side !== b.side && fighting(u) && !u.warp && len(sub(u.pos, b.pos)) <= AIR_BASE.reach && Globe.clear(P, b.pos, u.pos)); };
+const airBaseFoes = (w, b) => { const P = sysPlanet(w, b.sys);return systemUnits(w, b.sys).filter(u => u.side !== b.side && fighting(u) && !u.warp && known(w, b.side, u, 2) && len(sub(u.pos, b.pos)) <= AIR_BASE.reach && Globe.clear(P, b.pos, u.pos)); };
 // Whether its wing fights there now: craft in the air, or ready to go with somebody to go for.
 function airBaseFights(w, b) { if (b.dead) return false;let ready = false;for (const id of b.squads) { const s = w.squads.get(id);if (!s || !(s.n > 0)) continue;if (s.state === 'out' || s.state === 'return') return true;ready ||= s.state === 'docked'; }return ready && airBaseOpen(w, b) && airBaseFoes(w, b).length > 0; }
 // In the air near the ground a landing craft is hardly faster than a fighter, and all of them come through there: that is where its fighters wait for them. Higher up the two pass each other at kilometres a second.
@@ -28380,7 +28380,7 @@ function baseWing(w, wing, b) {
  if (!total) { wing.auto = null;return; }const up = sqs.some(s => s.state === 'out');if (cur?.type === 'strike' && ['run', 'egress'].includes(wing.phase) && alive(w.units.get(cur.target))) return;
  if (!up && !airBaseOpen(w, b)) { set({type: 'standby'});return; }
  const foes = airBaseFoes(w, b), bombs = sqs.reduce((n, s) => n + (CRAFT[s.craft]?.role === 'bomber' ? s.n : 0), 0) >= total * .5, from = wingAirInfo(w, wing, b.sys)?.c || b.pos, wait = up ? 0 : AIR_BASE.form, speed = Math.min(...sqs.map(sqSpeed));
- const mates = [...w.wings.values()].filter(x => x !== wing && x.home === b.id), worth = u => (u.ground?.length ? 3 : 1) * (u.out ? .5 : 1) / (1 + mates.filter(x => x.auto?.type === 'strike' && x.auto.target === u.id).length * .5) / (1 + len(sub(u.pos, from)) / 1e5), bare = systemUnits(w, b.sys).filter(u => u.side !== S && !u.warp && !C.cruising(u)/* its field is stowed, not down */ && shieldFrac(u) < AIR_BASE.bare && !C.fleetLoss(u).neutral && len(sub(u.pos, b.pos)) <= AIR_BASE.reach && Globe.clear(sysPlanet(w, b.sys), b.pos, u.pos))/* their torpedoes do nothing to a field that stands: the orbital gun and the ships take that down first */, ship = () => bare.sort((p, q) => worth(q) - worth(p))[0];
+ const mates = [...w.wings.values()].filter(x => x !== wing && x.home === b.id), worth = u => (u.ground?.length ? 3 : 1) * (u.out ? .5 : 1) / (1 + mates.filter(x => x.auto?.type === 'strike' && x.auto.target === u.id).length * .5) / (1 + len(sub(u.pos, from)) / 1e5), bare = systemUnits(w, b.sys).filter(u => u.side !== S && !u.warp && known(w, S, u, 3) && !C.cruising(u)/* its field is stowed, not down */ && shieldFrac(u) < AIR_BASE.bare && !C.fleetLoss(u).neutral && len(sub(u.pos, b.pos)) <= AIR_BASE.reach && Globe.clear(sysPlanet(w, b.sys), b.pos, u.pos))/* their torpedoes do nothing to a field that stands: the orbital gun and the ships take that down first */, ship = () => bare.sort((p, q) => worth(q) - worth(p))[0];
  const strike = () => { const was = cur?.type === 'strike' && w.units.get(cur.target), old = was && (bare.includes(was) || alive(was) && len(sub(was.pos, from)) < AIR_BASE.slant * 1.6) ? was : null, best = ship(), t = old && !(wing.phase === 'go' && best && best !== old && worth(best) > worth(old) * 2) ? old : best;set(t ? {type: 'strike', target: t.id, approach: cur?.type === 'strike' && cur.target === t.id ? cur.approach : 'below', airMission: 'strike'} : {type: 'standby'}); };
  if (bombs) { strike();return; }
  let best = 0, g = null, meet = null;for (const x of landerWings(w, b.sys)) { if (x.side === S) continue;const p = landerMeetIn(x, from, speed, wait, airBaseLow(w, b));if (!p) continue;const k = 1 / (1 + p.s / 60) / (1 + mates.filter(y => y.auto?.airTarget === x.id).length);if (k > best) { best = k;g = x;meet = p; } }
@@ -28415,7 +28415,7 @@ const skyGunHit = (g, u, d) => C.gunHitChance({pos: g.pos, p: C.POINT_DEFENSE_AI
 function skyGunMarks(w, g) {
  const P = sysPlanet(w, g.sys), S = skyGunSpec(), out = [];if (!C.planetShieldPasses(w.skyShields?.[g.sys] || null, {side: g.side, kind: 'groundGun'}).ok) return out;
  for (const u of systemUnits(w, g.sys)) {
-  if (u.side === g.side || skyStopped(u) || u.warp || !Array.isArray(u.pos)) continue;const d = len(sub(u.pos, g.pos));if (d > SKY_GUN.reachM || !Globe.clear(P, g.pos, u.pos)) continue;
+  if (u.side === g.side || skyStopped(u) || u.warp || !Array.isArray(u.pos) || !known(w, g.side, u, 3)/* as a ship's guns, from 概略位置 on */) continue;const d = len(sub(u.pos, g.pos));if (d > SKY_GUN.reachM || !Globe.clear(P, g.pos, u.pos)) continue;
   const hit = skyGunHit(g, u, d);out.push({u, d, hit, k: hit * unitStrength(u) * (S.tt * RULES.damage * skyGunLeft(d) > Math.max(0, u.shield || 0) * Math.min(1, C.shieldFaceK(u, g.pos) ?? 1)/* the side of its field that faces the planet */ ? 1 : SKY_GUN.weak)});
  }
  return out.sort((a, b) => b.k - a.k || (a.u.id < b.u.id ? -1 : 1));
@@ -29421,7 +29421,7 @@ function hashJit(id, t, k) { const s = String(id) + ':' + Math.floor(t) + ':' + 
 const sightBall = (w, sys) => { if (sysNoBody(w, sys)) return null;const P = sysPlanet(w, sys);return P.radius > 0 ? P : null; }, sightFree = (P, a, b) => !P || Globe.clear(P, a, b);
 // The tracking station of a planet under siege, as long as its garrison holds it: it looks for its side as a ship would that stood there. ★ Its instruments are those of an Imperial II-class; it shares what it finds, but tells no ship from another by itself (identifyCap).
 const SKY_EYE = Object.freeze({nu: 1.4, ir: 1.6, em: 1.6, rad: 1.6, gw: 0, up: 30/* m over the ground */});
-function skyEye(w, sys) { const Z = w.siege;if (!Z || Z.sys !== sys || w.result || Z.defender == null) return null;const P = sightBall(w, sys);if (!P) return null;const at = w.airBases?.find(b => b.sys === sys)?.pos || w.skyGuns?.find(g => g.sys === sys)?.pos || [P.center[0], P.center[1] + P.radius, P.center[2]], n = norm(sub(at, P.center));return {id: 'eye:' + sys, eye: SKY_EYE, side: Z.defender, sys, pos: add(at, n, SKY_EYE.up), velocity: [0, 0, 0], p: {}}; }
+function skyEye(w, sys) { const Z = w.siege;if (!Z || Z.sys !== sys || w.result || Z.state === 'taken' || Z.defender == null) return null;const P = sightBall(w, sys);if (!P) return null;const at = w.airBases?.find(b => b.sys === sys)?.pos || w.skyGuns?.find(g => g.sys === sys)?.pos || [P.center[0], P.center[1] + P.radius, P.center[2]], n = norm(sub(at, P.center));return {id: 'eye:' + sys, eye: SKY_EYE, side: Z.defender, sys, pos: add(at, n, SKY_EYE.up), velocity: [0, 0, 0], p: {}}; }
 function sensorTick(w, sys, us) {
  if (!sensorsOn(w)) return;
  const present = us.filter(u => alive(u)&&u.sys===sys&&!u.warp), bySide = new Map(), ball = sightBall(w, sys), eye = skyEye(w, sys);
@@ -29445,8 +29445,8 @@ function sensorTick(w, sys, us) {
    const pas = C.sensSNR(sig, sigma, Amax, 1, Pmax / C.EMIT.radarW), reach = Math.max(Math.sqrt((pas.nu + pas.ir + pas.em + (pas.gw || 0)) / .05), Math.sqrt(Math.sqrt(pas.rad / .05)));
    const near = [];for (const cell of cells.values()) { const dx = cell.x - t.pos[0], dz = cell.z - t.pos[2]; if (Math.hypot(dx, dz) - SN.cell * .75 > reach) continue; for (const o of cell.list) near.push([len(sub(o.pos, t.pos)), o]); }
    near.sort((a,b)=>a[0]-b[0]||(String(a[1].id)<String(b[1].id)?-1:String(a[1].id)>String(b[1].id)?1:0));
-   const s = {nu: 0, ir: 0, em: 0, rad: 0, gw: 0};let dn = near.length ? near[0][0] : Infinity, errP = Infinity, errR = Infinity;
-   for (let i = 0; i < near.length && i < SN.maxObs; i++) { const [r, o] = near[i], A = sensOf.get(o.id), k = o.out ? .3 : 1, x = C.sensSNR(sig, sigma, {nu: A.nu * k, ir: A.ir * k, em: A.em * k, rad: A.rad * k, gw: A.gw * k}, r, radarPower(o) / C.EMIT.radarW); if (!sightFree(ball, o.pos, t.pos)) { x.ir = 0;x.em = 0;x.rad = 0; }if (field) rockShade(field, o, t, x);for (const b in s) s[b] += x[b] || 0;
+   const s = {nu: 0, ir: 0, em: 0, rad: 0, gw: 0};let dn = near.length ? near[0][0] : Infinity, errP = Infinity, errR = Infinity, open = 0, shut = 0;
+   for (let i = 0; i < near.length && open < SN.maxObs; i++) { const [r, o] = near[i], clear = sightFree(ball, o.pos, t.pos);if (clear) { if (!open++) dn = r; } else if (shut++ >= SN.maxObs) continue;/* those with the planet between take nobody's place */const A = sensOf.get(o.id), k = o.out ? .3 : 1, x = C.sensSNR(sig, sigma, {nu: A.nu * k, ir: A.ir * k, em: A.em * k, rad: A.rad * k, gw: A.gw * k}, r, radarPower(o) / C.EMIT.radarW); if (!clear) { x.ir = 0;x.em = 0;x.rad = 0; }if (field) rockShade(field, o, t, x);for (const b in s) s[b] += x[b] || 0;
     const sp = x.ir + x.em + (x.nu + (x.gw || 0)) * .25; if (sp > .5) errP = Math.min(errP, r * SN.errK / Math.sqrt(sp)); if (x.rad > 1) errR = Math.min(errR, 30 + r * .004 / Math.sqrt(x.rad)); }
    const previousAt=c.at;c.snr = s;c.at = w.time;
    // stage: one step up per update once the current one has been held long enough; down one after two weak updates
@@ -33281,6 +33281,7 @@ function tick(w, dt) {
  if ((w.timers.ai -= dt) <= 0) { w.timers.ai = RULES.aiStrategic; for (const sd of w.sides) if (sd.ai) aiStrategic(w, sd.id); }
  tractorResistance(w);
  dockTick(w, dt);mooringTick(w, dt);carriedTick(w, dt);hatchMoves(w);
+ if (w.siege && !w.battles.has(w.siege.sys) && skyEye(w, w.siege.sys)) sensorTick(w, w.siege.sys, systemUnits(w, w.siege.sys));/* 2026-12-29 the station of a planet looks with no ship of its side about (in a battle: battleTick) */
  if (w.skyGuns?.length) skyGunTick(w, dt);/* 2026-12-28 */
  for (const [sys] of w.battles) battleTick(w, sys, dt);
  peaceMoves(w, dt);
@@ -37458,15 +37459,15 @@ function genBattle(w, seed, ground, attacker) {
 function genTick(w) { const Z = w.siege, L = Z?.landing;if (L?.gen && !L.b.result && !genOpen(w)) finish(L.b, Z.attacker, 'opened'); }
 // The landings under way, dt seconds of the fleet battle's clock on (Infinity: that clock has stopped, and all but the live ones are fought out). A live one goes on by whole seconds; once the
 // fleet battle is over nobody calls this but the page that shows it.
-// Which side has a ship that fights high enough over the field to look down on it: [by the number of the side on the ground]. ★ from 20 degrees over the level up.
-const SKY_SIGHT = Object.freeze({up: 20 * Math.PI / 180});
-function skySight(w, L) { if (!L.place) return null;const out = [false, false];for (const u of R.systemUnits(w, L.sys)) { const k = u.side === L.side ? L.att : 1 - L.att;if (!out[k] && !u.warp && R.fighting(u) && Globe.look(L.place, MAP.W / 2, MAP.H / 2, 0, u.pos).up >= SKY_SIGHT.up) out[k] = true; }return out; }
+// Which side has a ship that fights high enough over the field to look down on it: [by the number of the side on the ground]. ★ from 20 degrees over the level up, and no further off than .far (m).
+const SKY_SIGHT = Object.freeze({up: 20 * Math.PI / 180, far: 1.2e6});
+function skySight(w, L) { if (!L.place) return null;inField(L.b.map);const out = [false, false];for (const u of R.systemUnits(w, L.sys)) { const k = u.side === L.side ? L.att : 1 - L.att;if (!out[k] && !u.warp && R.fighting(u)) { const q = Globe.look(L.place, MAP.W / 2, MAP.H / 2, 0, u.pos);if (q.up >= SKY_SIGHT.up && q.d <= SKY_SIGHT.far) out[k] = true; } }return out; }
 function landingTick(w, dt) {
  genTick(w);if (w.result && dt !== Infinity) { const on = (w.landings || []).filter(L => !L.done && !L.b.result);if (on.length) R.afterStep(w, [...new Set(on.map(L => L.sys))], dt); }
  for (const L of w.landings || []) {
   if (L.done) continue;const Z = w.siege?.landing === L ? w.siege : null;if (dt !== Infinity) skyFlight(w, L);if (Z && !L.b.result) siegeShips(w, L);
   if (dt === Infinity && Z) finish(L.b, Z.defender, 'time');/* the siege is over: whoever is still fighting down there has not taken the planet */
-  else if (dt === Infinity) { if (L.live) continue; skyAlone(L.b);while (!L.b.result && L.b.time <= L.b.timeLimit + 1) step(L.b, 60); }
+  else if (dt === Infinity) { if (L.live) continue; L.b.above = skySight(w, L)/* those that are left up there */;skyAlone(L.b);while (!L.b.result && L.b.time <= L.b.timeLimit + 1) step(L.b, 60); }
   else { L.acc += dt; if (L.acc < (L.live ? 1 : 2)) continue; skyCourses(w, L); L.b.above = skySight(w, L); L.b.sides[L.att].shipsDown = !R.systemUnits(w, L.sys).some(u => u.side !== L.side && R.fighting(u));/* 2026-12-27 no ship goes down while an enemy could shoot at it from above */ if (L.b.support) { L.b.world = true;L.b.support = skyDuty(w, L, supportOver(w, L), L.acc); }airBaseRaids(w, L);step(L.b, L.acc);airBaseRaids(w, L, true); if (L.b.asks?.length) askTick(L.b, at => skyPlace(w, L, at), (u, at) => skyStop(w, L, u, at), w.time, L.place && ((p, way) => { const m = Globe.on(L.place, p);return {at: [m[0], m[1]], way: Globe.back(L.place, m[0], m[1], way)}; })); L.acc = 0;skyFlight(w, L);/* those that have just been sent off */ }
   if (w.airBases) airBaseSeat(w, L);if (w.skyGuns) skyGunSeat(w, L);if (L.b.result) landingDone(w, L);
  }

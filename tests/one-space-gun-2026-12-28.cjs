@@ -15,7 +15,7 @@ test('its bolt flies over the real distance: the figures of the 960 TT ball ion 
 });
 test('it takes ships of the other side that stand over its horizon, the best it can stop first', () => {
  const w = world([ship('imperial2', 'I'), ship('imperial2', 'J'), ship('procursator', 'P')], [ship('munificent', 'M')]), g = add(w), [I, J, P, M] = ['I', 'J', 'P', 'M'].map(n => unit(w, n)), E = R.sysPlanet(w, g.sys);
- I.pos = [0, 0, 0];J.pos = [9000, 0, 0];P.pos = [-9000, 0, 0];M.pos = [0, 500, 0];const names = () => R.skyGunMarks(w, g).map(q => q.u.name);assert.deepEqual(plain(names()).slice().sort(), ['I', 'J', 'P'], 'not its own');assert.notEqual(names()[0], 'P', 'the greater first');
+ w.sensors = false;/* all of them found (2026-12-29 it fires at what its side has found: tests/one-space-sight-2026-12-28.cjs) */ I.pos = [0, 0, 0];J.pos = [9000, 0, 0];P.pos = [-9000, 0, 0];M.pos = [0, 500, 0];const names = () => R.skyGunMarks(w, g).map(q => q.u.name);assert.deepEqual(plain(names()).slice().sort(), ['I', 'J', 'P'], 'not its own');assert.notEqual(names()[0], 'P', 'the greater first');
  I.out = '電源喪失';assert.ok(!names().includes('I'), 'one that is stopped is let be');I.out = null;{ const had = [...I.mods];I.p.modules.forEach((m, i) => { if (m.k === 'engine' || m.k === 'weapon' && !m.pd) I.mods[i] = 0; });assert.ok(!names().includes('I'), 'nor one with its power left, but neither drive nor guns');I.mods = had; }
  J.pos = [0, 2 * E.center[1], 0];assert.ok(!names().includes('J'), 'on the other side of the planet');J.pos = [2.2e6, 0, 0];assert.ok(!names().includes('J'), 'too far');
  J.pos = [1.1e6, E.center[1] + Math.sqrt(E.radius * E.radius - 1.1e6 * 1.1e6) + 2000, 0];assert.ok(!names().includes('J'), 'under the horizon');I.shield = 1e6;assert.equal(names()[0], 'P', 'one shot does nothing to a field so thick');
@@ -29,7 +29,7 @@ test('one shot stops an Imperial Star Destroyer 270 km up, with or without a bat
 });
 test('a rock in the way takes the bolt; a gun that is lost fires no more', () => {
  const w = world([ship('imperial2', 'I')], [ship('munificent', 'M')]), g = add(w), I = unit(w, 'I'), M = unit(w, 'M');for (const u of [I, M]) u.order = {type: 'hold', fire: false};I.pos = [0, 9000, 0];M.pos = [90000, 0, 0];
- w.rockOpt = {where: 'all', density: 'sparse'};w._rocks = new Map([[g.sys, Rocks.field({rocks: [{pos: [0, 0, 0], r: 2300}]})]]);g.wait = 0;R.step(w, .25);const q = w.skyShots[0];assert.ok(q.rock && !q.hit);assert.ok(Math.abs(q.end[1] + 2300) < 30, String(q.end));for (let i = 0; i < 8; i++) R.step(w, .25);assert.equal(I.out, null);
+ w.rockOpt = {where: 'all', density: 'sparse'};w.sensors = false;w._rocks = new Map([[g.sys, Rocks.field({rocks: [{pos: [0, 0, 0], r: 2300}]})]]);g.wait = 0;R.step(w, .25);const q = w.skyShots[0];assert.ok(q.rock && !q.hit);assert.ok(Math.abs(q.end[1] + 2300) < 30, String(q.end));for (let i = 0; i < 8; i++) R.step(w, .25);assert.equal(I.out, null);
  assert.ok(R.skyGunLose(w, 'g'));assert.equal(R.skyGunLose(w, 'g'), false);const n = g.shots;g.wait = 0;R.step(w, 1);assert.equal(g.shots, n);assert.equal(R.skyGunInfo(w, g.sys)[0].wait, null);
 });
 test('a siege with one: its fortress lies under the fleets, the gun stands beside the keep, fires from there, and falls with its battle on the ground', () => {
