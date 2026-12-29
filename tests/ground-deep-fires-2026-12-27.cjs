@@ -30,7 +30,7 @@ test('nothing is thrown where friends are, and the player can point out a place 
 });
 
 test('whoever comes from the sky has no guns behind him, and against him none are laid, or the regiment\'s where they are asked for, once he is seen', () => {
- for (const mission of ['assault', 'behead', 'sweep']) { const c = G.clashConfig('empire', 'republic', {seed: 4, kind: 6, land: FLAT, mission});assert.equal(c.sides[0].fires, undefined, mission);assert.equal(G.clashConfig('republic', 'empire', {seed: 4, kind: 6, land: FLAT, mission}).sides[1].fires, undefined, mission);const d = G.clashConfig('republic', 'empire', {seed: 4, kind: 6, land: FLAT, mission, fires: [null, ['regiment', 'corps']]});assert.deepEqual(plain(d.sides[1].fires.map(q => q.level)), ['regiment'], mission); }
+ for (const mission of ['assault', 'behead', 'sweep']) { const c = G.clashConfig('empire', 'republic', {seed: 4, kind: 6, land: FLAT, mission});assert.equal(!!c.sides[0].fires, mission === 'sweep', mission); /* 2026-12-30 expectation changed (user「強襲するのはウォーカー部隊のストームトルーパー兵団では？ 陸軍はすでに上陸して拠点化した状態から進むのでは？」): in the sweep the Army has its guns at its base; was none in all three */assert.equal(G.clashConfig('republic', 'empire', {seed: 4, kind: 6, land: FLAT, mission}).sides[1].fires, undefined, mission);const d = G.clashConfig('republic', 'empire', {seed: 4, kind: 6, land: FLAT, mission, fires: [null, ['regiment', 'corps']]});assert.deepEqual(plain(d.sides[1].fires.map(q => q.level)), ['regiment'], mission); }
  const b = clash('republic', 'empire', {mission: 'assault', fires: [null, ['regiment']]});assert.equal(b.sides[1].fires.open, false);
 });
 

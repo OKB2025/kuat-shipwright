@@ -4,7 +4,7 @@
 const {test} = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), zlib = require('node:zlib');
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), context = vm.createContext({console, structuredClone, performance, navigator: {language: 'en-US'}});
 for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js', 'js/lang-en.js', 'js/i18n.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, {filename: f});
-const {C, R, G, D} = vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData.designs})', context), plain = v => JSON.parse(JSON.stringify(v)), hyp = Math.hypot, K = G.SUPPORT, WLC = R.exampleCraftKeys.walker_landing_craft;
+const {C, R, G, D} = vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData.designs})', context), plain = v => JSON.parse(JSON.stringify(v)), hyp = Math.hypot, K = G.SUPPORT, WLC = require('./helpers/test-lander.cjs')(R)/* 2026-12-29 the game's Walker Landing Craft is gone; the tests keep its figures */;
 // The ships with their guns as built, as the page has them in a battle (the rows of data/fleet.js have no mounts).
 const built = k => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root, 'data/examples', k, 'prepared.json.gz')))).profile;
 const design = k => ({key: k, name: k, faction: D[k].faction, p: C.emptyDesignProfile(built(k)), info: D[k].info});

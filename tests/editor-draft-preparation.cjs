@@ -17,10 +17,10 @@ function setup(){
  const syncHullEditor=()=>{},previewDraft=()=>{},actualShipDimensions=()=>[ship.hull.L,ship.hull.W,ship.hull.H];
  const requestDraw=()=>{draws++;dirty.draw=true;},scheduleStats=delay=>statsRequests.push(delay),showBusyOverlay=(text,background)=>busyRequests.push({text,background});
  const newSaveId=()=> 'save-'+(++saveSerial),snap=()=>C.publicJSON(ship),fleetSetMode=mode=>fleet.mode=mode,toast=()=>{};
- const nodes={status:{textContent:''},menu:{},panel:{},continue:{disabled:true},draft:{textContent:''}};
+ const nodes={status:{textContent:''},menu:{},panel:{dataset:{}/* 2026-12-29 the page last drawn */},continue:{disabled:true},draft:{textContent:''}};
  const $=selector=>({'#titleStatus':nodes.status,'#titleMenu':nodes.menu,'#titlePanel':nodes.panel,'#titleMenu [data-title="continue"]':nodes.continue,'#titleDraft':nodes.draft}[selector]||null),$$=()=>[];
  const titleState={mode:'design',panel:null},draftMeta=()=>null,fLen=String,I18N=null;
- const titleGalleryRender=()=>{},missionMapRender=()=>{},msTitleRender=()=>{},campTitleRender=()=>{};
+ const voyDoctrineOf=()=>null/* the doctrine kept for an example goes with the request */,titleGalleryRender=()=>{},missionMapRender=()=>{},msTitleRender=()=>{},campTitleRender=()=>{};
  const window={KSBoot:{engineReady:()=>bootEngineReady++,ready:()=>bootReady++,step:(...args)=>bootSteps.push(args)}};
  const authored=s=>JSON.stringify(Object.fromEntries(['name','hull','parts','fits','hatches','surfaces','armor','nextId'].map(key=>[key,s[key]])));
  const make=(name='Saved Venator')=>({name,hull:{L:1137,W:548,H:208},parts:[{id:1,k:'struct',c:[100,10,0],s:[30,20,10]}],fits:[{id:2,k:'pd',p:[100,20,0],a:2}],hatches:[],surfaces:{version:4,mode:'strict',compatAllowed:false,patches:[]},armor:{hull:.5,cit:0},nextId:3,saveId:'saved-design'});

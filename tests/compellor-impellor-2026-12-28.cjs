@@ -18,7 +18,7 @@ test('one hull, the guns of the weapon list, the craft and troops of the notes, 
   assert.deepEqual(copy(C.EXAMPLE_DOCTRINES[k]),doctrine);assert.equal(row.model.modelKey,C.profileModelKey(C.storedKinds(row.model)),'its stored figures are in use');
   assert.ok(read('js/lang-en.js').includes('"'+d.name+'":'),'its name in English');}
  const engines=k=>D[k].parts.filter(p=>p.k==='engine').map(p=>[p.c,p.d]);assert.deepEqual(engines('impellor'),engines('compellor'),'the same engines in the same places');near(F.designs.impellor.p.width,F.designs.compellor.p.width,2,'the same beam');
- assert.ok(read('index.html').includes('コンペラー級とインペラー級の作例も、作者の許可を得て'),'credited');
+ assert.match(read('index.html'),/data-credit="ships-fractalsponge"[^\n]*コンペラー級、インペラー級/,'credited');
 });
 test('no window parts, lamps or other small trim (the game draws the windows), and files no larger than those of the other capital ships',()=>{
  for(const k of KEYS){assert.ok(D[k].lights===undefined&&C.hullLights(D[k])!=='off','the game draws the lit windows on its walls, as on the Imperial');assert.deepEqual(D[k].parts.filter(p=>/灯火|舷窓|連続窓|通風口|配管/.test(p.label||'')).map(p=>p.label),[]);assert.ok(D[k].parts.length<400,k+' parts '+D[k].parts.length);

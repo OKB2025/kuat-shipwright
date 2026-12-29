@@ -30,7 +30,7 @@ test('the eight actions: who can be given which, and why not',()=>{
 });
 test('射撃 closes to where its guns tell or stays at the end of their reach; 突入 goes in; 確保 holds a place; 後退 goes to the rear',()=>{
  const run=(m,d=50,t=70)=>{const b=battle({A:[['imperial2']],B:[['munificent']],ai:[false,false],s:[{},{}],d,air:false});for(const u of b.w.units.values()){u.order={...u.order,fire:false};}const r=R.orderMission(b.w,b.g('A1').id,m);assert.equal(r.ok,true);R.orderGroup(b.w,b.g('B1').id,{type:'hold'});for(let i=0;i<t;i++)R.step(b.w,1);return {b,d:flat(mid(b.w,b.g('A1')),mid(b.w,b.g('B1')))};};
- const best=run({kind:'fire'}).d,edge=run({kind:'fire',reach:'edge'}).d,rush=run({kind:'rush'}).d,start=50;assert.ok(rush<best+.1&&best<edge-1&&edge<12&&edge<start,`rush ${rush} best ${best} edge ${edge}`);
+ const best=run({kind:'fire'}).d,edge=run({kind:'fire',reach:'edge'}).d,rush=run({kind:'rush'}).d,start=50;assert.ok(rush<best-1&&best<edge+.1&&edge<12&&edge<start,`rush ${rush} best ${best} edge ${edge}`);/* 2026-12-30 (docs/fleet-fight-range-2026-12-28.md) best<edge-1 before: the Imperial II judges for herself that she is best off near the end of her reach against a Munificent */
  const keep=run({kind:'keep',to:{point:[-30000,0,8000]}},140,100).b;assert.ok(flat(mid(keep.w,keep.g('A1')),[-30000,0,8000])<9,'at its place');
 });
 test('a mission waits for its cue: another group\'s fire, the enemy near, or the player\'s word',()=>{

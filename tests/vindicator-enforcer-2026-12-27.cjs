@@ -43,7 +43,7 @@ test('the four belly guns stand below the plate over them, on pedestals that rea
 test('the Empire\'s patrols and escorts sail them',()=>{
  const app=read('js/app.js'),foes=app.split('\n').find(l=>l.startsWith('const PATROL_FOES')),i=app.indexOf('const VOY_FLEET_DOCTRINE'),emp=app.slice(i,app.indexOf('republic:',i)),page=read('index.html');
  for(const k of Object.keys(SHIPS)){assert.ok(foes.slice(foes.indexOf('empire:')).includes("'"+k+"'"),k+' on patrol');assert.ok(emp.slice(emp.indexOf('escorts:')).includes("'"+k+"'"),k+' as an escort');}
- assert.ok(page.includes('ヴィンディケイター級とエンフォーサー級の作例も、作者の許可を得て'),'credited');
+ assert.match(page,/data-credit="ships-fractalsponge"[^\n]*ヴィンディケイター級、エンフォーサー級/,'credited');
 });
 
 test('in the menu\'s fleet battle their main guns fire and hit',()=>{

@@ -3,7 +3,7 @@
 const {test} = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), context = vm.createContext({console, structuredClone, performance, navigator: {language: 'en-US'}});
 for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js', 'js/lang-en.js', 'js/i18n.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, {filename: f});
-const {C, R, G, D, I} = vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData.designs,I:globalThis.KSI18n})', context), jp = /[぀-ヿ㐀-鿿]/, S = G.SUPPORT, BARGE = R.exampleCraftKeys.walker_landing_craft, plain = v => JSON.parse(JSON.stringify(v));
+const {C, R, G, D, I} = vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData.designs,I:globalThis.KSI18n})', context), jp = /[぀-ヿ㐀-鿿]/, S = G.SUPPORT, BARGE = require('./helpers/test-lander.cjs')(R)/* 2026-12-29 the game's Walker Landing Craft is gone; the tests keep its figures */, plain = v => JSON.parse(JSON.stringify(v));
 const land = {at: (x, y) => [60 * Math.sin(x / 500) * Math.cos(y / 640), null]};
 function battle(yieldAt = 0, {ships = 3, key = 'imperial2', seed = 5, own = true} = {}) {
  const b = G.createBattle({seed, planet: {kind: 2}, land, sides: [{faction: 'empire', assist: true, role: 'attack', forces: [{kind: 'inf', troops: 144, name: 'A'}, {kind: 'veh', key: 'atat', n: 4, name: 'W'}], lift: {craft: G.liftCraft([[BARGE, 2]])}}, {faction: 'cis', role: 'defend', ai: true, forces: G.garrison('cis', 4)}]});
