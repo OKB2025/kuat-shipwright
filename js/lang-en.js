@@ -4566,6 +4566,7 @@ root.KS_EN={
  "未着 {0}": "{0} not landed",
  "{0} 部隊を選択中": "{0} units selected",
  "部隊をタップして選び、地図をタップして移動。敵をタップで攻撃。": "Tap a unit to select it, tap the map to move, tap an enemy to attack.",
+ "降下地点：地図のどこでもタップして位置を決め、「作戦開始」を押します。": "Landing zone: tap anywhere on the map to place it, then press Begin Operation.",
  "降下地点：破線の帯（揚陸帯）沿いをタップして位置を決め、「作戦開始」を押します。": "Landing zone: tap along the dashed band (the landing strip) to place it, then press Begin Operation.",
  "航空攻撃の地点をタップ（味方も巻き込みます）": "Tap the air strike point (friendly units are hit too)",
  "攻撃する敵部隊をタップ": "Tap the enemy unit to attack",
