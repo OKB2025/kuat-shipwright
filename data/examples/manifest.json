@@ -869,12 +869,12 @@
   },
   "consolidator": {
    "combat": {
-    "sha256": "036d554362e5551ff7ecf2e1bf07f7c765ba2008e8981790c697ae69242ef810"
+    "sha256": "3b6f141da6e0ba1262a6e564f1752778c7ce9e18ca9316066b929014b5e3e37b"
    },
    "design": {
-    "sha256": "1fc7b3884d5596f04c3d1bdcd0175375cd3daa7db9b081b35e68163c8cfb7a27",
-    "jsonSha256": "973325d9f6bf63085cbd7d9eff4f4168f02d63858a0b0af1a6afdd6caad50b1e",
-    "blueprintSha256": "7538cd662ac79a825480a910c9cbb83908db6712d4ef4480979538788adbe197"
+    "sha256": "60cf5bbfaa00cfd96320efffd0093721f64708ce2702724c2f96804014f907b6",
+    "jsonSha256": "0f2ab8ed536def75a747049eff374c6e7ac947b41b386e8396e4a52bbd04815b",
+    "blueprintSha256": "3e17edfb4e43a13fc4cf5f4169e029c9f0feedcf244bbaef373448d5624c72fa"
    },
    "listing": {
     "name": "コンソリデーター級",
@@ -884,8 +884,8 @@
     "craft": false
    },
    "prepared": {
-    "sha256": "9baaca475f86d61943df90ac681f5769903e22975fdc3cf70e56695a2fb835c8",
-    "jsonSha256": "bf1ba5e9dc52d1cf55328aeabff7437026b24ebcbf881b9508895d345fa8a9a4"
+    "sha256": "354c479317b337c2d94b60f8b2365f52ecaa1125ee87cef48794f479dee4baa5",
+    "jsonSha256": "e4534c3170654dce0d3963889597eb53a21349708033a26372351e4c90d13f6f"
    }
   },
   "consular": {
