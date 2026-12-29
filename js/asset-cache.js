@@ -14,6 +14,14 @@ async function getBlob(url,expected,onBytes=()=>{},from=url){
  if(cache&&key)try{await cache.put(key.href,new Response(blob));for(const old of await cache.keys()){const u=new URL(old.url);if(u.origin===key.origin&&u.pathname===key.pathname&&u.href!==key.href)await cache.delete(old);}}catch{}
  return blob;
 }
+// Which of these files are on this device already, by their checksums. Only the names are read: the bytes are checked when a file is used (getBlob).
+async function kept(assets){
+ const out=new Set();if(!W.caches)return out;
+ try{const cache=await W.caches.open(CACHE),base=W.KS_ASSET_BASE||W.document?.baseURI||W.location?.href,name=a=>{const u=new URL(a.url,base);u.searchParams.set('_ksasset',a.sha256);return u.href;};
+  if(assets.length<4){for(const a of assets)if(await cache.match(name(a)))out.add(a.sha256);return out;}
+  const have=new Set((await cache.keys()).map(r=>r.url));for(const a of assets)if(have.has(name(a)))out.add(a.sha256);}catch{}
+ return out;
+}
 function preloadAssets({assets,concurrency=2,onProgress=()=>{},fetchAsset=getBlob}){
  const unique=new Map();for(const a of assets||[])if(a?.url&&/^[a-f0-9]{64}$/.test(a.sha256||''))unique.set(a.url+'#'+a.sha256,a);
  const list=[...unique.values()],state={phase:'downloading',total:list.length,ready:0,failed:0};let cursor=0,stopped=false;
@@ -64,7 +72,7 @@ function createPreloader({keys,createWorker,busy=()=>false,onProgress=()=>{},idl
  const visible=()=>{if(scope.document?.hidden)interrupt();else schedule();};scope.document?.addEventListener('visibilitychange',visible);
  schedule();notify('waiting');return {get state(){return {...state};},interrupt,stop(){stopped=true;clearTimeout(timer);close();for(const e of events)scope.removeEventListener?.(e,interrupt);scope.document?.removeEventListener('visibilitychange',visible);notify('stopped');}};
 }
-return {getBlob,preloadAssets,createPreloader};
+return {getBlob,kept,preloadAssets,createPreloader};
 })();
 if(typeof window!=='undefined')window.KSAssetCache=KSAssetCache;
 if(typeof module!=='undefined')module.exports=KSAssetCache;

@@ -380,6 +380,17 @@ select:disabled + .fold-hit { cursor: default; }
 .iorow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .file-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
 .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+/* 2026-12-30 whether a design's file is on this device (js/app.js dlMark): a tick in a ring, an arrow into a tray, dots in a ring */
+.dl { display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.dl::before { content: ""; flex: none; width: 15px; height: 15px; background: currentColor; -webkit-mask: var(--dl-pic) center / contain no-repeat; mask: var(--dl-pic) center / contain no-repeat; --dl-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8 12.4l2.8 2.8L16 9.4'/%3E%3C/svg%3E"); }
+.dl[data-at="none"] { color: var(--fg); } .dl[data-at="none"]::before { --dl-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v11M7.5 10L12 14.5 16.5 10M4 16v4h16v-4'/%3E%3C/svg%3E"); }
+.dl[data-at="get"] { color: var(--fg); } .dl[data-at="get"]::before { --dl-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M7.6 12h.02M12 12h.02M16.4 12h.02' stroke-width='3'/%3E%3C/svg%3E"); }
+.dl.ic { gap: 0; vertical-align: -3px; margin-right: 5px; } .dl-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 2px; font-size: 12px; } .dl-key span[hidden] { display: none; } .dl-key b { font-weight: 700; }
+.saves li .btn { flex: none; white-space: nowrap; }
+.saves.designs li { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 2px 8px; } .saves.designs li > .dl { grid-area: 2 / 1; } .saves.designs li > .btn { grid-row: 1 / 3; }
+@container ks (max-width: 600px) { .saves.designs li { display: flex; flex-wrap: wrap; gap: 8px; } .saves.designs li > div { flex: 1 0 100%; } .saves.designs li > .dl { margin-right: auto; } .saves.designs li > .btn { padding-inline: 10px; } } @container ks (max-width: 385px) { .saves.designs li { gap: 6px 5px; padding-inline: 9px 6px; } .saves.designs li > .btn { padding-inline: 6px; letter-spacing: 0; } }/* on an upright phone the mark and the buttons stand under the name */
+.saves li b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+:is(.gal-card, .fm-pc) { position: relative; } :is(.gal-card, .fm-pc) > .dl.ic { position: absolute; z-index: 1; top: 6px; right: 6px; margin: 0; padding: 3px; border-radius: 9px; background: rgba(6, 11, 16, .78); }
 .iobox textarea { width: 100%; min-height: 110px; margin-top: 8px; padding: 8px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--panel-2); font-family: var(--font-mono); font-size: 11px; resize: vertical; }
 .rules { margin: 0; padding-left: 1.3em; display: grid; gap: 5px; font-size: 12.5px; line-height: 1.55; max-width: 64ch; }
 .rules b { color: var(--fg); }
@@ -1516,7 +1527,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
           <button type="button" class="tmenu tbig" data-title-mode="design" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3"/></svg><b>設計</b></button>
           <button type="button" class="tmenu tbig" data-title-mode="campaign" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18M5 4h13l-3 4 3 4H5"/></svg><b>キャンペーン</b></button>
           <button type="button" class="tmenu" data-gnd="drill" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16h18l-2 4H5zM6 16v-4h9v4M15 13h7"/></svg><b>地上戦</b></button>
-          <button type="button" class="tmenu" data-title="examples" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v16H4zM13 4h7v16h-7zM6 8h3M15 8h3"/></svg><b>作例の艦</b></button>
+          <button type="button" class="tmenu" data-title="examples" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v16H4zM13 4h7v16h-7zM6 8h3M15 8h3"/></svg><b>艦の一覧</b></button>
           <button type="button" class="tmenu" data-title-mode="learn" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 116 0c0 2-3 2-3 5M12 18h.01"/><circle cx="12" cy="12" r="10"/></svg><b>練習</b></button>
           <button type="button" class="tmenu" data-title-mode="voyage" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14"/></svg><b>任務</b></button>
         </div>
@@ -1540,7 +1551,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
           <button type="button" class="tmenu" data-title="continue" disabled><b>途中から設計</b><span id="titleDraft">保存された下書きを確認中…</span></button>
           <button type="button" class="tmenu" data-title="new" disabled><b>新規設計</b><span>艦種と船体の型・全長を決めて始める</span></button>
           <button type="button" class="tmenu" data-title="vehicle" disabled><b>車両設計</b><span>リパルサー・ウォーカー・装輪の車両を構造物と内装で組む（全長 1.5〜600 m）</span></button>
-          <button type="button" class="tmenu" data-title="load" disabled><b>設計図を読み込む</b><span>保存した設計・ファイル・配置見本から開く</span></button>
+          <button type="button" class="tmenu" data-title="load" disabled><b>設計図を読み込む</b><span>設計の一覧やファイルから開く</span></button>
           <button type="button" class="tmenu" data-tut="start" disabled><b>チュートリアル</b><span>ごく簡素なインペリアル級を順番に作って操作を覚える</span></button>
         </div>
         <div class="tmenu-group" data-tgroup="voyage" hidden>
@@ -1659,12 +1670,10 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
       <h3>艦名</h3>
       <div class="namefield"><input id="nameInput" maxlength="40" autocomplete="off"><button type="button" class="btn primary" id="btnSave">保存</button></div>
       <p class="note" id="saveWhere">保存先を確認中…</p>
-      <div id="saves"></div>
     </section>
     <section>
-      <h3>作例艦</h3>
-      <p class="note" id="exampleWhere">この端末に保存済み 0</p>
-      <div id="exampleSaves"></div>
+      <h3>設計の一覧</h3>
+      <div id="saves"></div>
     </section>
     <section>
       <h3>書き出しと読み込み</h3>
@@ -1687,9 +1696,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
       <h3>チュートリアル</h3>
       <div class="iorow"><button type="button" class="btn" data-tut="start">簡素なインペリアル級を作る</button></div>
       <p class="note">船体を用意し、艦橋、反応炉、エンジン、主砲、格納庫などを順に配置して、設計の流れを学びます。</p>
-      <h3>配置見本</h3>
-      <div class="ref-grid" id="refGrid"></div>
-      <p class="note">見本や新規船体に切り替えても「元に戻す」で前の設計へ戻れます。残しておく設計は保存してください。</p>
+      <p class="note">ほかの設計や新規船体に切り替えても「元に戻す」で前の設計へ戻れます。残しておく設計は保存してください。</p>
       <h3>新しい船体</h3>
       <div class="hulls" id="newHulls"></div>
     </section>
@@ -1753,10 +1760,10 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
 
 <style>.ks-language{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:0;color:var(--muted)}.ks-language select{min-height:44px;font:inherit;font-weight:600;color:var(--fg);background:var(--panel-2);border:1px solid var(--line-2);border-radius:11px;padding:0 10px}.brand,.brand-txt{min-width:0}.brand-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html[lang=en] #tabs button{font-size:11px}.title-foot{flex-wrap:wrap}</style>
 <script>/* The English catalog (~0.9 MB) is loaded only when the page starts in English (same rule as js/i18n.js); a Japanese start goes on without it, and switching language fetches it then. */
-window.KS_EN_SRC="js/lang-en.js?v=99a26ba292";window.KS_ROOM_SRC="js/room.js?v=4453ee009b";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
+window.KS_EN_SRC="js/lang-en.js?v=99817fb628";window.KS_ROOM_SRC="js/room.js?v=4453ee009b";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
 <script src="js/i18n.js?v=8c5b016a66"></script>
-<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8300,"data/reference.js":14828732,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":12182668,"js/core.js":7124876,"js/gfx.js":1099000,"js/engine.js":134779,"js/app.js":3725656},"hashes":{"js/asset-cache.js":"eff56e2979d1777e0d7801724e2656b69e3fc15ad11cce8776ff7b4afa3c5a20","data/reference.js":"502cda36d02c8c630483b9fc456eb72034b78dbba7d62cd554aa4e52907c9224","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"1f4bebd875686a96e8259b7a04882c4cdad3e6467c6aa44d0b6aecd513c046b3","js/core.js":"a6c7acb689a17d8c20a67fb1284957c3d2d11d09a278acf021837427684791aa","js/gfx.js":"09ba6d8cca9c842834dd6d00157a39430dd995a7e45f348be8adc9735b9ab645","js/engine.js":"3a5ffa488208c337d0479615d5df1b8e7d8d593913b1089b219da1a7d62ecf3f","js/app.js":"4d035a187c1ddca768d7cc7610309a880bfa88d898ea1af7c0fdf08ec7316b30"},"preload":"js/asset-cache.js"};</script>
-<script src="js/asset-cache.js?v=eff56e2979d1"></script>
+<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8975,"data/reference.js":14828732,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":12182668,"js/core.js":7124876,"js/gfx.js":1099000,"js/engine.js":134779,"js/app.js":3733850},"hashes":{"js/asset-cache.js":"db352d71d1d5800a9aa8f1ca7178204c55e39f2335c7e2aed327c238c55c1edb","data/reference.js":"502cda36d02c8c630483b9fc456eb72034b78dbba7d62cd554aa4e52907c9224","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"1f4bebd875686a96e8259b7a04882c4cdad3e6467c6aa44d0b6aecd513c046b3","js/core.js":"a6c7acb689a17d8c20a67fb1284957c3d2d11d09a278acf021837427684791aa","js/gfx.js":"09ba6d8cca9c842834dd6d00157a39430dd995a7e45f348be8adc9735b9ab645","js/engine.js":"3a5ffa488208c337d0479615d5df1b8e7d8d593913b1089b219da1a7d62ecf3f","js/app.js":"744e81ebee0630b5960c65d979094093f2c41fe616351fdcaced15e54f6b0c1e"},"preload":"js/asset-cache.js"};</script>
+<script src="js/asset-cache.js?v=db352d71d1d5"></script>
 <script>
 /* ============================================================
    boot.js — title screen first, then the 3D assets, the engine
