@@ -11532,8 +11532,10 @@ function trialAdaptScale(real){
 // Brackets over the target buoys and, in a battle, over every other ship (with
 // its shield bar: damage is by module, so no hull bar), as in a naval HUD; off-screen ones are hidden.
 const shipShort=n=>String(n||'').split('｜')[0];
+// Where the instruments lie on the page, asked once in a run of the page: what is moved within them does not move them, but asking after it had the browser lay the whole page out again (2026-12-29).
+function trialHudRect(hud){if(hud._at)return hud._at;const r=hud.getBoundingClientRect();if(typeof queueMicrotask==='function'){hud._at=r;queueMicrotask(()=>{hud._at=null;});}return r;}
 function trialMarkers(){
- const hud=$('#trialHud'),box=hud?.querySelector('.th-tmarks');if(!box||!view)return;const rect=view.canvas.getBoundingClientRect(),hr=hud.getBoundingClientRect(),eye=view.eye(),B=trial.battle,items=[],seen=new Set();
+ const hud=$('#trialHud'),box=hud?.querySelector('.th-tmarks');if(!box||!view)return;const rect=view.canvas.getBoundingClientRect(),hr=trialHudRect(hud),eye=view.eye(),B=trial.battle,items=[],seen=new Set();
  if(trial.jump?.phase!=='tunnel'&&!trial.jump?.follow){
   for(const t of trial.targets)if(t.alive&&!t.ship)items.push({id:'d'+t.id,pos:t.pos,cls:'',t});
   if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null&&trial.specCam!=='fleet'/* 2026-12-28 the fleet view follows nobody: every ship has its mark */||B.spectate&&B.rts&&(u.warp&&u.warp.t<0||!u.team&&B.arrive?.get(u.id)?.t<.9)/* not out of hyperspace yet, or still coming in (spaceDrawUnits): nothing stands at its place */)continue;if(B.rts&&!voy3DSeen(u)/* Q-4 2026-12-07: flying too, not only watching */){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
@@ -13554,6 +13556,8 @@ const flightAssets=()=>[trial.asset,...[...(trial.fly?.assets?.values()||[])].ma
 const wreckGeometry=key=>flightAsset(key)?.geometry||null;
 function wreckReady(){
  if(!view)return;
+ // 2026-12-29 What the first shot at each type of ship asks for (Core warmHull), a piece at a time with a few pictures between: 26 ships opening fire stood still for half a second.
+ const now=performance.now();if(now-(trial.hullWarm||0)>70)for(const u of trial.battle?.b?.units||[])if(!u.dead&&C.warmHull?.(u.p)){trial.hullWarm=now;return;}
  // First what is waiting to come apart, when it is near enough to be seen (after the battle too).
  const w=(trial.wrecks||[]).find(q=>q.wait&&tv.len(tv.sub(q.pos,trial.P))<Math.max(6e4,q.L*60));if(w){const g=w.wait.g;if(!wreckPlan(g,false,4)){if(!g._breaking)w.wait=null;return;}trial.wrecks=trial.wrecks.filter(q=>q!==w);wreckKeep(w.wait.run(w));wreckSweep();return;}
  const B=trial.battle;if(!B?.b?.units)return;if(!trial.wreckWarm){trial.wreckWarm=true;view.wreckProgram?.();}
@@ -19658,7 +19662,7 @@ function voy3DOrderLayer() {
  const on = !!(trial.on && trial.spectate && trial.rts && view && voy.w && !trial.jump?.follow && trial.battle && !trial.battle.left);
  if (!on) { if (c && !c.hidden) c.hidden = true; return; }
  if (!c) { c = document.createElement('canvas'); c.className = 'th-ord'; c.setAttribute('aria-hidden', 'true'); Object.assign(c.style, {position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none'}); hud.insertBefore(c, hud.firstChild); }
- c.hidden = false;const hr = hud.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1), W = Math.max(1, Math.round(hr.width)), H = Math.max(1, Math.round(hr.height));
+ c.hidden = false;const hr = trialHudRect(hud), d = Math.min(2, window.devicePixelRatio || 1), W = Math.max(1, Math.round(hr.width)), H = Math.max(1, Math.round(hr.height));
  if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); }
  const ctx = c.getContext('2d');ctx.setTransform(d, 0, 0, d, 0, 0);ctx.clearRect(0, 0, W, H);
  const w = voy.w, ts = (voy.screen === 'tac' || typeof deckOn === 'function' && deckOn()) && voy.tac?.sys === trial.rts.sys ? voyTacSel() : {kind: null}/* the selection is the command panel's, of this system; the guides below are drawn with or without it */, us = R.systemUnits(w, trial.rts.sys).filter(u => !R.pendingWarp(u)), byId = new Map(us.map(u => [u.id, u]));
