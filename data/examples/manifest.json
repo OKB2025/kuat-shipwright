@@ -2842,23 +2842,6 @@
     "sha256": "dcb80b8ec19cdb5118bcf25984b1d9ce04349a40d5a39ce7affeb44ec81924e4"
    }
   },
-  "walker_landing_craft": {
-   "design": {
-    "sha256": "6775bc52a8e7820a44931188deb2df28980cea92828adb574acfe75f1feb6e09",
-    "jsonSha256": "ea3a2455de0a25f5aaefb9e8caef6ffc1b0747311ca6e063da3e0ab5969b8b64",
-    "blueprintSha256": "1048db92a7fac447b8126a4ec6d39264a25458f5ccdec31628e004b7dcb9e7d6"
-   },
-   "listing": {
-    "name": "Walker Landing Craft",
-    "faction": "any",
-    "len": 46.852,
-    "cls": "小型艇（シャトル・揚陸艇）",
-    "craft": true
-   },
-   "craft": {
-    "sha256": "77c2213826e9a35b99d44110358f109ad83169e3f5d78fc92acd089e8e941808"
-   }
-  },
   "x_wing_remodel": {
    "design": {
     "sha256": "d34d86efa6076e4fe86f291b5b11c4a7257165a793bc69ad6955660c4a6a8657",
