@@ -1,11 +1,11 @@
 'use strict';
 /* 2026-12-28 (user「先遣隊が生成される仕組みをやめて実際に降下するところから始めるように。シールドが貼られてる惑星は攻撃して破るしかない」, of three strengths「標準」; docs/planet-assault-2026-12-28.md): a siege of a planet with a shield generator on the ground. Nobody is down there when it begins. The fleet
    shoots the shield through, troops come down from the ships before it is up again, and when they have destroyed the generator it does not come back. A station that keeps it up can still be broken, an open gate still be gone through. Without the generator a siege is what it was (siege-2026-12-26). */
-const {test} = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const {test} = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), onPost = require('./helpers/on-post.cjs'), vm = require('node:vm');
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), context = vm.createContext({console, structuredClone, performance, navigator: {language: 'en-US'}});
 for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js', 'js/lang-en.js', 'js/i18n.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, {filename: f});
 const {C, R, G, D, I} = vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData.designs,I:globalThis.KSI18n})', context), plain = v => JSON.parse(JSON.stringify(v)), jp = /[぀-ヿ㐀-鿿]/;
-const design = k => ({key: k, name: k, faction: D[k].faction, p: C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p, k)), info: D[k].info}), WLC = R.exampleCraftKeys.walker_landing_craft, GEN = R.SIEGE.generator, near = (a, b, d) => assert.ok(Math.abs(a - b) <= d, `${a} is not within ${d} of ${b}`);
+const design = k => ({key: k, name: k, faction: D[k].faction, p: C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p, k)), info: D[k].info}), WLC = require('./helpers/test-lander.cjs')(R)/* 2026-12-29 the game's Walker Landing Craft is gone; the tests keep its figures */, GEN = R.SIEGE.generator, near = (a, b, d) => assert.ok(Math.abs(a - b) <= d, `${a} is not within ${d} of ${b}`);
 // A station with the devices of a gate; cover: it keeps a shield up too.
 const station = (cover = true) => { const d = design('procursator');return {...d, key: 'gate', name: 'gate', p: {...d.p, maxSpeed: 0, accel: 0, cls: {...d.p.cls, station: true}, skyGate: {gate: {at: [0, 0, 0], ax: 1, d: 200, rim: Array(C.GATE.rays).fill(100), n: 4}, cover, post: true, powerW: 1.1e24, why: []}, modules: [...d.p.modules, ...['gate', 'skyshield', 'gatepost'].map(k => ({k, name: k, w: 0, hits: 9, size: 1}))]}}; };
 function force(n, from = R.STORM_REGIMENT ? {...R.STORM_REGIMENT} : null) { const r = R.makeRegiment('empire', '第1連隊', from);r.battalions = r.battalions.map(b => ({...b, companies: b.companies.filter(() => n-- > 0)})).filter(b => b.companies.length);return [r]; }
@@ -16,7 +16,7 @@ function world(more = [], {siege = {}, st, attacker = 0, come: list, ...o} = {})
 }
 const unit = (w, n) => [...w.units.values()].find(u => u.name === n), said = (w, re) => w.events.some(e => re.test(e.text)), info = w => R.skyShieldInfo(w, w.siege.sys), can = (w, goal) => G.landingCheck(w, unit(w, 'P').group, goal), strike = (w, tt) => R.skyShieldStrike(w, w.siege.sys, tt);
 // The fleet battle's clock without the fleets: the shield, the landings and the result.
-function run(w, seconds, dt = 2) { for (let t = 0; t < seconds && !w.result; t += dt) { w.time += dt;R.skyShieldTick(w, dt);R.groundHooks.landing(w, dt);R.checkResult(w);if (w.result) R.groundHooks.landing(w, Infinity); } }
+function run(w, seconds, dt = 2) { for (let t = 0; t < seconds && !w.result; t += dt) { w.time += dt;onPost(w);R.skyShieldTick(w, dt);R.groundHooks.landing(w, dt);R.checkResult(w);if (w.result) R.groundHooks.landing(w, Infinity); } }
 // All the fire it takes to break a whole one, a second at a time.
 function breakIt(w, step = GEN.cap / 100) { let n = 0;while (!strike(w, step)) if (++n > 5000) assert.fail('it does not break');return (n + 1) * step; }
 
@@ -54,8 +54,13 @@ test('through the broken shield troops come down from the ships to the generator
 
 test('the ships’ guns keep down what lies open about the stronghold, and nothing of it under the shield of its fortress; the troops set out together', () => {
  const w = world([], {come: [troopShip('P'), ship('imperial2', 'I')]}), Z = w.siege;unit(w, 'M').sys = null;breakIt(w);const L = G.orderLanding(w, unit(w, 'P').group, {goal: 'shield'}).landing, b = L.b, at = b.map.objectives[b.goal.obj].pos, far = u => Math.hypot(u.pos[0] - at[0], u.pos[1] - at[1]), foes = b.units.filter(u => u.side === 1), hp = new Map(foes.filter(u => u.key === 'keep' || u.key === 'site').map(u => [u, u.hp]));
- assert.ok(b.support.ships.length > 0 && b.sides[0].hold > 0);run(w, 150);assert.ok(b.units.filter(u => u.side === 0).every(u => !u.n), 'nobody is down yet');for (const [u, was] of hp) assert.equal(u.hp, was, u.key + ' stands under the shield of the fortress');
+ assert.ok(G.skyThere(b.support) > 0/* 2026-12-28 they are on their way to their places first */ && b.sides[0].hold > 0);/* 2026-12-28 expectation changed (user「実際にそこに射撃して」, docs/orbital-bombardment-2026-12-28.md): what lies open is gone after a minute and a half now, for the shots come down where the guns are laid; was 150 s */run(w, 60);assert.ok(b.units.filter(u => u.side === 0).every(u => !u.n), 'nobody is down yet');for (const [u, was] of hp) assert.equal(u.hp, was, u.key + ' stands under the shield of the fortress');
  assert.ok(b.shells !== undefined, 'the guns have fired');assert.ok(G.bombard(b, 0, at));run(w, 60);for (const [u, was] of hp) if (u.key === 'keep') assert.ok(u.hp === was || b.units.some(q => q.side === 0 && q.n > 0), 'told to, they do no more');
+});
+test('the strongest shots beside it do not reach into the shield of the fortress either; the landing is not held back past the return of the planet’s', () => {
+ const w = world([], {come: [troopShip('P'), ship('imperial2', 'I')]});unit(w, 'M').sys = null;breakIt(w);const b = G.orderLanding(w, unit(w, 'P').group, {goal: 'shield'}).landing.b, at = b.map.objectives[b.goal.obj].pos, inside = b.units.filter(u => u.side === 1 && u.n > 0 && Math.hypot(u.pos[0] - at[0], u.pos[1] - at[1]) < b.ward - 60).map(u => [u, u.n]);assert.ok(inside.length > 3);
+ assert.ok(G.setYield(b, 0, 2));const y = at[1] > b.ward + 60 ? at[1] - b.ward - 40 : at[1] + b.ward + 40;assert.ok(G.bombard(b, 0, [at[0], y]));run(w, 56);assert.ok(b.fx.length || b.shells);for (const [u, n] of inside) if (!u.moving) assert.equal(u.n, n, u.key);
+ assert.ok(b.support.back > 400 && b.support.back < 600, String(b.support.back));while (G.holdLanding(b, 0));assert.ok(b.sides[0].hold <= b.time + b.support.back - G.SUPPORT.shutS + 1);
 });
 test('on real land the troops wait for each other where they come down, and set out together', () => {
  const flat = {planet: {kind: 2, radius: 6e6}, at: (x, y) => [8 * Math.sin(x / 700) * Math.cos(y / 900), null]}, w = world([], {come: [troopShip('P'), ship('imperial2', 'I')]});unit(w, 'M').sys = null;breakIt(w);const L = G.orderLanding(w, unit(w, 'P').group, {goal: 'shield', land: flat, kind: 2}).landing, b = L.b, sd = b.sides[0];assert.equal(b.map.land, true);
@@ -63,7 +68,7 @@ test('on real land the troops wait for each other where they come down, and set 
  assert.ok(off && first != null, 'they set out');assert.ok(off.t - first > 20 && off.n > 2, JSON.stringify([first, off]));assert.ok(off.t <= sd.hold + 902);
 });
 test('a landing that nobody has come down from is called off when the shield is up again; the next can be ordered', () => {
- const w = world(), Z = w.siege;for (const g of w.skyShields[Z.sys].gates) g.want = 'shut';breakIt(w);run(w, 570);const L = G.orderLanding(w, unit(w, 'P').group, {goal: 'shield'}).landing;run(w, 40);assert.equal(info(w).state, 'up');assert.ok(L.done && Z.landing === null, L.b.result?.reason);assert.equal(L.b.result.sides[0].troopsLost, 0);breakIt(w);assert.ok(can(w, 'shield').ok);
+ const w = world(), Z = w.siege;for (const g of w.skyShields[Z.sys].gates) g.want = 'shut';unit(w, 'M').sys = null;/* 2026-12-28 P goes to its place over the field, and M would be too near there for it to fire */breakIt(w);run(w, 570);const L = G.orderLanding(w, unit(w, 'P').group, {goal: 'shield'}).landing;run(w, 40);assert.equal(info(w).state, 'up');assert.ok(L.done && Z.landing === null, L.b.result?.reason);assert.equal(L.b.result.sides[0].troopsLost, 0);breakIt(w);assert.ok(can(w, 'shield').ok);
 });
 test('ion bolts wear it as they wear a ship’s field, and one great shot takes as much as many small ones', () => {
  const s = C.planetShieldNew({side: 0, sources: [{id: 'a', kind: 'ground'}]}), full = () => { Object.assign(s, {cap: 5e4, tt: 5e4});delete s.broken; };full();C.planetShieldStrike(s, 0, 0, 1000);near(s.tt, 5e4 - 1000 * C.SHIELD_MODEL.ionShieldCost, 1e-6);

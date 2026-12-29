@@ -157,7 +157,7 @@ test('a converted design keeps every name, and the Worker keeps no conversion re
  const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20,label:'主反応炉'},{id:2,k:'hangar',c:[120,30,0],d:10,label:'航空区画'}]);
  const m=C.migrateConsolidatedParts(plain(s));assert.equal(m.parts.find(p=>p.id===1).label,'主反応炉','a name on a current design stays');assert.equal(m.parts.find(p=>p.id===2).label,'航空区画');assert.equal(m._consolidated,undefined,'nothing to convert, no notice');
  const engine=require('node:fs').readFileSync(path.join(process.env.KS_TEST_ROOT||path.resolve(__dirname,'..'),'js/engine.js'),'utf8');
- assert.ok(/const d=C\.deserialize\(JSON\.parse\(new TextDecoder\(\)\.decode\(raw\)\)\);delete d\.consolidatedParts;/.test(engine),'loadExample drops the record');
+ assert.ok(/const source=await readExample\(key\);\s*try\{\s*const d=C\.deserialize\(source\);delete d\.consolidatedParts;/.test(engine),'loadExample drops the record');/* 2026-12-28 #440: readExample reads the file, for a battle's figures too */
  assert.ok(/C\.deserialize\(job\.design\); delete d\.consolidatedParts;/.test(engine),'a fleet job drops the record');
 });
 // 2026-12-05 (user「全部ガスを使う」「貯蔵庫は搭載ガス分の重量が発生するようにして」): on the strategic map a ship's main guns spend the

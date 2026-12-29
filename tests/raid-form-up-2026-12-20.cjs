@@ -28,9 +28,9 @@ function raid(kind){
 }
 
 test('a wing that is long on its rails still flies out along its jump line and jumps clear of its carrier',()=>{
- const r=raid('xwing');assert.ok(r.order.ok,'the raid is ordered');
- // 12 X-wings take about 148 s to come off the rails, longer than the minute the wing waits for stragglers
- assert.ok(r.offRails>R.RULES.raidForm*3,`long on the rails (off at ${r.offRails} s)`);
+ // 2026-12-29 (docs/launch-rate-2026-12-28.md): twelve X-wings are off the rails in some 12 s (it was about 148 s), so the wait for stragglers is cut from a minute to three seconds here: still a wing that is longer on its rails than that.
+ const wait=R.RULES.raidForm;R.RULES.raidForm=3;let r;try{r=raid('xwing');assert.ok(r.order.ok,'the raid is ordered');
+ assert.ok(r.offRails>R.RULES.raidForm*3,`long on the rails (off at ${r.offRails} s)`);}finally{R.RULES.raidForm=wait;}
  assert.ok(r.burst,'the burst began');assert.equal(r.n,12,'no craft lost');
  // it forms up RULES.hullM + 3,500 m beyond the hull's radius on its jump line and counts as there within 3,000 m of it
  assert.ok(r.burst.fromCentre>r.R+R.RULES.hullM+500,`it jumps from where it formed up, out beyond the carrier (${r.burst.fromCentre.toFixed(0)} m from its centre, hull radius ${r.R.toFixed(0)} m)`);
