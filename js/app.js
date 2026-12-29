@@ -12515,7 +12515,7 @@ function trialSceneBodies(){if(trial.jump)return null;const rts=!!trial.rts;if(r
  return out;}
 // The clock by which burnt ground cools: the fleet battle's, else the flight's.
 const trialScarNow=()=>trial.rts?.w?.time??trialSys().planet.now??trial.t??0;
-const trialPlanet=()=>{const s=trialSys(),gone=trial.planetGone===s.key?trial.planetBlast?Math.max(1e-6,1-trial.planetBlast.age/PLANET_BLAST.shrink):1e-6:1;return {center:tv.scale(trial.P,-1),radius:s.planet.radius*gone,sun:s.sun,kind:s.planet.kind,axis:s.planet.axis,ring:s.planet.ring,yard:typeof trialYardR==='function'&&gone===1?trialYardR(s):0,...(typeof trialPort==='function'?trialPort():null),look:s.planet.look||null,world:s.planet.world??null,...(s.planet.scars?.length?{scars:s.planet.scars,now:trialScarNow()}:{}),star:s.star?{dir:s.sun,ang:s.star.ang,color:s.star.color}:null};};
+const trialPlanet=()=>{const s=trialSys(),T=typeof trialFace==='function'?trialFace():null,gone=trial.planetGone===s.key?trial.planetBlast?Math.max(1e-6,1-trial.planetBlast.age/PLANET_BLAST.shrink):1e-6:1;return {center:tv.scale(trial.P,-1),radius:s.planet.radius*gone,sun:s.sun,kind:s.planet.kind,axis:s.planet.axis,ring:s.planet.ring,yard:typeof trialYardR==='function'&&gone===1?trialYardR(s):0,...(typeof trialPort==='function'?trialPort():null),look:s.planet.look||null,world:s.planet.world??null,...(T?{turn:T}:{}),...(s.planet.scars?.length?{scars:s.planet.scars,now:trialScarNow()}:{}),star:s.star?{dir:s.sun,ang:s.star.ang,color:s.star.color}:null};};
 // 2026-12-02 (user「公試でも遠くに出現できるようにして」) Where the trial begins: the usual low orbit, 1,000 km or 10,000 km up, or near the edge of the
 // system's space (the same disc as the fleet game's: R.SPACE; a body over R.SPACE.bigBody across is measured from its surface). A far
 // start faces the planet. Chosen in the trial menu (開始位置); the choice lasts for the session.
@@ -12610,20 +12610,24 @@ function trialAirLossText(d){
 // What the renderer draws the ground and the sky of this world from. chart: the plane its pattern is laid on, kept while the ship is low (it would jump); chosen anew above the height where the ground can be seen.
 // far (2026-12-28, docs/one-land-2026-12-28.md): the same land from any height, for the picture of it from above (Gfx drawGlobe).
 function trialAirView(far){
- const s=trialSys();if(s.noBody||trialBodyGone()||trial.jump?.phase==='tunnel')return null;const R=s.planet.radius,h=tv.len(trial.P)-R;if(!(h<(far?TRIAL_AIR.far:TRIAL_AIR.view)))return null;const q=trialChart();
- return {P:trial.P,R,sun:s.sun,kind:s.planet.kind,...(trial.field?{clear:trial.field}:{})/* 2026-12-27 the field kept free for ships */,a:q.a,b:q.b,uv:[q.u,q.v],bodies:typeof trialSceneBodies==='function'?(trialSceneBodies()||[]).filter(b=>b.parent):null,ruins:typeof trialRuins==='function'?trialRuins():null,yard:typeof trialYardR==='function'&&trial.planetGone!==s.key?trialYardR(s):0,axis:s.planet.axis,land:q.land||null,...(s.planet.scars?.length?{scars:s.planet.scars,now:trialScarNow()}:{now:trial.t}),air:Math.min(1,1.3*Math.pow(trialAirAt(trial.P),.3))};
+ const s=trialSys();if(s.noBody||trialBodyGone()||trial.jump?.phase==='tunnel')return null;const R=s.planet.radius,h=tv.len(trial.P)-R;if(!(h<(far?TRIAL_AIR.far:TRIAL_AIR.view)))return null;const T=trialFace(),q=trialChart();
+ return {P:trial.P,R,sun:s.sun,kind:s.planet.kind,...(trial.field?{clear:trial.field}:{})/* 2026-12-27 the field kept free for ships */,a:q.a,b:q.b,uv:[q.u,q.v],bodies:typeof trialSceneBodies==='function'?(trialSceneBodies()||[]).filter(b=>b.parent):null,ruins:typeof trialRuins==='function'?trialRuins():null,yard:typeof trialYardR==='function'&&trial.planetGone!==s.key?trialYardR(s):0,axis:trialToSky(T,s.planet.axis),land:q.land||null,...(T?{turn:T}:{}),...(s.planet.scars?.length?{scars:s.planet.scars,now:trialScarNow()}:{now:trial.t}),air:Math.min(1,1.3*Math.pow(trialAirAt(trial.P),.3))};
 }
+// 2026-12-29 (user「連動させるのではなく実質的に同じ空間で戦わせて」; docs/one-space-2026-12-28.md) A battle on the ground turns the planet so that its place lies under the fleets (w.over): the page draws it turned the same way, and the land under a ship is the land there. Rows as Core Globe.face; null: the planet as its map has it.
+function trialFace(){const o=trial.rts?.w?.over?.[trial.rts.sys]||null,q=trial.face;if(q&&q.o===o)return q.T;trial.face={o,T:o&&typeof Globe!=='undefined'?Globe.face(o):null};trial.chart=null;return trial.face.T;}
+function trialToMap(T,d){return T?[0,1,2].map(i=>T[0][i]*d[0]+T[1][i]*d[1]+T[2][i]*d[2]):d;}
+function trialToSky(T,d){return T?T.map(q=>tv.dot(q,d)):d;}
 // The map under the flight: a and b, its two ways (level, at right angles), and u, v, how far along them the ship is (m). It is carried along with the ship, so what stands on the ground stays where it is; a jump begins it anew, from the place's longitude and latitude.
 // 2026-12-28 (docs/planet-biomes-2026-12-28.md) It also holds the land that lies there (land: Gfx.landOf, by the planet's map; null where the planet has none).
 const trialLandUse=S=>{if(typeof Gfx.landUse==='function')Gfx.landUse(S||null);};
 // 2026-12-28 (docs/one-land-2026-12-28.md) Where the planet has a map, u, v are those of the sheet of it that the place lies on (Core World.sheets): the hills under a flight are those a battle there is fought on.
-function trialChartLand(s,P){const W=typeof Gfx.landOf==='function'&&typeof World!=='undefined'&&s.planet.world!=null?World.of(s.planet):null;return W?Gfx.landOf(W,World.frameAt(tv.norm(P),s.planet.radius)):null;}
-const trialChartOn=(q,up)=>{const w=q.land.at;[q.u,q.v]=World.spotAt(w,up);[q.a,q.b]=World.waysAt(w,up);return q;};
+function trialChartLand(s,P){const W=typeof Gfx.landOf==='function'&&typeof World!=='undefined'&&s.planet.world!=null?World.of(s.planet):null;return W?Gfx.landOf(W,World.frameAt(trialToMap(trialFace(),tv.norm(P)),s.planet.radius)):null;}
+const trialChartOn=(q,up)=>{const w=q.land.at,T=trialFace(),n=trialToMap(T,up);[q.u,q.v]=World.spotAt(w,n);[q.a,q.b]=World.waysAt(w,n).map(d=>trialToSky(T,d));return q;};
 function trialChartAt(s,P){const land=trialChartLand(s,P);if(land)return trialChartOn({key:s.key,P:[...P],land},tv.norm(P));const R=s.planet.radius,up=tv.norm(P),e=Math.abs(up[1])<.9?[0,1,0]:[1,0,0],a=tv.norm(tv.cross(e,up)),q={key:s.key,P:[...P],a,b:tv.cross(a,up),u:Math.atan2(P[2],P[0])*R,v:Math.asin(C.clamp(up[1],-1,1))*R,land:null};return q;}
 function trialChart(){
- const s=trialSys(),R=s.planet.radius,d=tv.len(trial.P),up=tv.scale(trial.P,1/d),q=trial.chart;
+ trialFace();const s=trialSys(),R=s.planet.radius,d=tv.len(trial.P),up=tv.scale(trial.P,1/d),q=trial.chart;
  if(q?.key!==s.key){trial.chart=trialChartAt(s,trial.P);trialLandUse(trial.chart.land);return trial.chart;}
- if(q.land){q.P=[...trial.P];/* onto the next sheet well beyond the line between them, where the ground is not seen as soon as that is so */const l=Math.hypot(q.u-q.land.at.u,q.v-q.land.at.v),over=l-q.land.own;if(over>(d-R>2*Gfx.LAND.from?6e4:3e5)&&World.sheetAt(up).id!==q.land.at.id)q.land=trialChartLand(s,trial.P);trialChartOn(q,up);trialLandUse(q.land);return q;}
+ if(q.land){q.P=[...trial.P];/* onto the next sheet well beyond the line between them, where the ground is not seen as soon as that is so */const l=Math.hypot(q.u-q.land.at.u,q.v-q.land.at.v),over=l-q.land.own;if(over>(d-R>2*Gfx.LAND.from?6e4:3e5)&&World.sheetAt(trialToMap(trialFace(),up)).id!==q.land.at.id)q.land=trialChartLand(s,trial.P);trialChartOn(q,up);trialLandUse(q.land);return q;}
  // Along the great circle from where it was last looked at, however far that is: after a climb into space the same land lies under the way.
  const was=tv.norm(q.P),side=tv.cross(was,up),sin=tv.len(side);if(sin>1e-13){const cos=tv.dot(was,up),way=tv.scale(tv.cross(side,was),1/sin),k=R*Math.atan2(sin,cos),x=tv.dot(way,q.a),on=tv.add(tv.scale(way,cos),was,-sin);q.u+=x*k;q.v+=tv.dot(way,q.b)*k;q.a=tv.add(tv.add(q.a,way,-x),on,x);q.a=tv.norm(tv.add(q.a,up,-tv.dot(q.a,up)));q.b=tv.cross(q.a,up);}
  q.P=[...trial.P];trialLandUse(null);return q;
@@ -12905,8 +12909,8 @@ function trialSky(){
 }
 function trialSkyFind(){
  const s=trialSys();if(s.noBody||trial.ground||trial.planetGone===s.key||trial.jump&&trial.jump.phase!=='spool')return null;
- if(trial.rts){const {w,sys}=trial.rts,B=trial.battle,S=w?.skyShields?.[sys];if(!S||!B)return null;const W=R.skyShieldWall(w,sys),k=W?1:C.clamp(1-(w.time-((S.broken||S.down)?.t??-1e9))/2.5,0,1),y=R.skyShieldY(S);if(!(k>0))return null;
-  const at=(x,z)=>tv.add(B.O,trialApply(B.E,[x,y,z]));return {own:S.sources.some(q=>q.id===trial.rts.uid),up:trialApply(B.E,[0,1,0])/* the battle's shield is level (R.skyShieldWall) */,r:tv.len(at(0,0)),o:at(0,0),a:trialApply(B.E,[1,0,0]),b:trialApply(B.E,[0,0,1]),k,gates:(W?.gates||[]).map((g,i)=>({at:at(g.x,g.z),a:trialApply(B.E,[Math.cos(g.yaw),0,Math.sin(g.yaw)]),b:trialApply(B.E,[-Math.sin(g.yaw),0,Math.cos(g.yaw)]),rim:g.rim,edges:g.edges,d:S.gates[i].d,open:g.open})),hits:(S.hits||[]).filter(h=>w.time-h.t<2.5).map(h=>({at:at(h.x,h.z),age:Math.max(0,w.time-h.t)}))};}
+ if(trial.rts){const {w,sys}=trial.rts,B=trial.battle,S=w?.skyShields?.[sys];if(!S||!B)return null;const W=R.skyShieldWall(w,sys),k=W?1:C.clamp(1-(w.time-((S.broken||S.down)?.t??-1e9))/2.5,0,1),y=(x,z)=>R.skyShieldY(S,x,z);if(!(k>0))return null;
+  const at=(x,z)=>tv.add(B.O,trialApply(B.E,[x,y(x,z),z]));return {own:S.sources.some(q=>q.id===trial.rts.uid),...(S.R>0?{}:{up:trialApply(B.E,[0,1,0])})/* a ball about the planet's centre; level in a battle saved before 2026-12-28 */,r:tv.len(at(0,0)),o:at(0,0),a:trialApply(B.E,[1,0,0]),b:trialApply(B.E,[0,0,1]),k,gates:(W?.gates||[]).map((g,i)=>({at:at(g.x,g.z),a:trialApply(B.E,[Math.cos(g.yaw),0,Math.sin(g.yaw)]),b:trialApply(B.E,[-Math.sin(g.yaw),0,Math.cos(g.yaw)]),rim:g.rim,edges:g.edges,d:S.gates[i].d,open:g.open})),hits:(S.hits||[]).filter(h=>w.time-h.t<2.5).map(h=>({at:at(h.x,h.z),age:Math.max(0,w.time-h.t)}))};}
  const g=trial.p?.skyGate;if(!g?.cover||g.why?.includes('power')||!trial.p.cls?.station||trial.p.cls.ground||trial.battle&&!trial.sky&&!trial.battle.plan?.sandbox)return null;if(!trial.sky)trial.sky=C.planetShieldNew({side:0,sources:[{id:'me',kind:'station',name:trial.p.name}],gates:g.gate&&g.post&&C.gateFaces(g.gate)?[{unit:'me',d:g.gate.d,rim:[...g.gate.rim],edges:g.gate.edges,open:1,want:'open'}]:[]});
  const a=trialCol(trial.R,0),b=trialCol(trial.R,2),at=g.gate?tv.add(trial.P,trialApply(trial.R,g.gate.at)):trial.P;return {r:tv.len(at),o:at,a,b,k:1,own:true,gates:trial.sky.gates.map(q=>({at,a,b,rim:q.rim,edges:q.edges,d:q.d,open:q.open})),hits:(trial.skyHits||[]).filter(h=>trial.t-h.t<2.5&&trial.t>=h.t).map(h=>({at:h.p,age:trial.t-h.t}))};
 }
@@ -15143,6 +15147,11 @@ function spaceShotEmitter(a,t,index,ion=false,sourceFit,sourceMuzzle){
  if(mount.authored){let want=trialApplyT(R,direction);if(foil&&Gfx.foilTransform)want=trialApplyT(Gfx.foilTransform(foil,unitFoilDeployments(a)?.[foil.id]??1).rot,want);const [yaw,elevation]=mount.fixed?[0,0]:C.authoredTurretAngles(mount.authored,want),limits=mount.authored.limits||C.AUTHORED_TURRET_LIMITS,p=C.aimAuthoredTurret(mount.authored,limits.yaw!=null?C.clamp(yaw,-limits.yaw,limits.yaw):yaw,C.clamp(elevation,limits.lo,limits.hi));return {pos:world(p.muzzles[index%p.muzzles.length]),dir:tv.norm(trialApply(R,poseDirection(p.fw))),fixed:!!mount.fixed,fit:mount.id,cell:mount.cell,unit:a.id};}
  const at=X&&mount.trav!=null?tv.norm(tv.sub(spaceAimWorld(a,t),pos)):null;return {pos,dir:at&&C.dot(direction,at)<Math.cos(12*Math.PI/180)/* its picture is still turning; the computed fight has it there already */?at:direction,fixed:!!mount.fixed,fit:mount.id,cell:mount.cell,unit:a.id};
 }
+// 2026-12-28 The bolts of a planet's gun fired since t0: up from the ground, over the real way at their real speed (Rts.skyGunTick), so each is a streak some kilometres long.
+function skyShotFx(w,sys,t0){
+ for(const q of w.skyShots||[]){if(q.sys!==sys||!(q.t>t0))continue;const a=spaceWorldPos(q.from),b=spaceWorldPos(q.end),d=tv.sub(b,a),l=tv.len(d),s=Math.max(.05,q.at-q.t);if(!(l>1))continue;
+  trial.vbolts.push({pos:a,vel:tv.scale(d,1/s),life:s*(q.hit||q.rock?1:4),delay:0,len:24000,size:130,col:[170,215,255],ion:true,target:null,from:q.from.slice()});sndAt(sndPick('ion_cannon','ion_heavy'),b,{gain:1.2,near:6000,far:120000});}
+}
 function spaceShots(shots){
  for(const s of shots)if(s.rock&&typeof rockBolts==='function')rockBolts(s);/* 2026-12-27 */
  for(const s of shots)if(s.sky)skyBolts(s);shots=shots.filter(s=>!s.sky);/* 2026-12-28 */
@@ -15213,7 +15222,7 @@ function rockSeenStep(dt){
  const F=rockField(),B=trial.battle;if(!F){if(B)B.rockSeen=null;return;}let S=B.rockSeen;if(!S||S.F!==F)S=B.rockSeen={F,n:F.evN||0,gone:[],bits:[]};
  if((F.evN||0)>S.n){const by=new Map(B.b.units.map(u=>[u.id,u]));for(const e of F.events)if(e.n>S.n){const a=by.get(e.by),far=e.from?C.len(C.sub(e.rock.pos,e.from)):0;S.gone.push({rock:e.rock,why:e.why,left:e.why==='gun'&&a&&!a.manual?Math.min(ROCK_SEEN.wait,far/(C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed)+.3):0});}S.n=F.evN;}
  if(S.gone.length)S.gone=S.gone.filter(g=>{if((g.left-=dt)>0)return true;rockBurst(S,g.rock,g.why);return false;});
- const wall=S.bits.length&&R.skyShieldWall?R.skyShieldWall(trial.rts.w,trial.rts.sys):null;if(S.bits.length)S.bits=S.bits.filter(q=>{q.age+=dt;const y=q.pos[1];q.pos=tv.add(q.pos,q.vel,dt);if(wall&&(y>=wall.y)!==(q.pos[1]>=wall.y)&&!C.planetShieldMouth(wall,q.pos[0],q.pos[2],q.r)){q.pos[1]=wall.y+(y>=wall.y?1:-1);q.vel=[q.vel[0],0,q.vel[2]];}/* 2026-12-27 its pieces end on a planet's shield */q.heat=q.hot*Math.exp(-q.age/2.2);q.r=q.r0*Math.min(1,(ROCK_SEEN.life-q.age)/2);return q.age<ROCK_SEEN.life;});
+ const wall=S.bits.length&&R.skyShieldWall?R.skyShieldWall(trial.rts.w,trial.rts.sys):null;if(S.bits.length)S.bits=S.bits.filter(q=>{q.age+=dt;const was=q.pos;q.pos=tv.add(q.pos,q.vel,dt);const met=wall&&C.planetShieldStop(wall,was,q.pos,q.r);if(met){const n=C.planetShieldUp(wall,met);q.pos=tv.add(met,n,C.planetShieldGap(wall,was)>=0?1:-1);q.vel=tv.add(q.vel,n,-tv.dot(q.vel,n));}/* 2026-12-27 its pieces end on a planet's shield */q.heat=q.hot*Math.exp(-q.age/2.2);q.r=q.r0*Math.min(1,(ROCK_SEEN.life-q.age)/2);return q.age<ROCK_SEEN.life;});
 }
 function rockBurst(S,k,why){
  const at=spaceWorldPos(k.pos),d=tv.len(tv.sub(at,trial.P)),hot=why==='ship'?.12:1;if(d>1.2e5)return;
@@ -18184,7 +18193,7 @@ function voyTgHTML(s, ob, tg) {
 // ---------- 2026-12-26 the siege: a fleet battle and the fight for a planet at the same time ----------
 // (user「艦隊戦と並行して攻略戦を行う形／片方の陣営が防御、惑星の要塞を守っていて片方の陣営が攻撃、惑星の攻略を目指す。」) The kind of battle is a field of the scenario, s.siege = {attacker: 0|1, sys, fort} or null
 // (R.normalizeSiege); Rts keeps w.siege and Ground fights the landings. Here: the choice on 出撃準備, the load an attacker needs, the line of the siege over the fleet's views and the way to the ground.
-const VOY_FORTS = [[1, '小要塞'], [2, '要塞'], [3, '大要塞']];
+const VOY_FORTS = [[1, '小要塞'], [2, '要塞'], [3, '大要塞（軌道砲・基地航空隊あり）']];
 const voySiegePlanets = S => S.systems.filter(x => x.pop > 0 && x.planet?.kind !== 3);
 const voyLanderRows = air => (air || []).filter(q => q.n > 0 && C.craftLift(q.craft));
 function voySiegeForce(ships) {
@@ -18279,7 +18288,7 @@ function voySkyHTML(w, sys = null) {
 }
 function voySiegeHud(w) {
  const q = voySiegeInfo(w); if (!q) return ''; const on = voySiegeOn(q), b = voySiegeButton(w), gb = voySiegeGenButton(w), g = q.garrison || {}, down = !on && (b || gb);
- return `<div class="vh-siege"><span>${q.own === 'attack' ? '攻略目標' : '防衛目標'}</span><b>${esc(q.name)}</b><small>${on && !q.landing.gen ? `地上戦 ${voySiegeMarks(q)} · ` : ''}守備隊 ${num(g.troops || 0)} 名${g.vehicles ? ` · ${num(g.vehicles)} 両` : ''} · ${q.own === 'attack' ? `艦内 ${num(q.aboard?.troops ?? 0)} 名` : `敵の上陸 ${num(q.ashore?.troops ?? 0)} 名`}</small>${gb ? `<button type="button" class="btn sm warn" data-vgo="siege:shield">${gb}</button>` : ''}${b ? `<button type="button" class="btn sm warn" data-vgo="siege">${esc(b)}</button>` : ''}${voyBdzHTML(q)}${on && !q.landing.gen && q.support?.hold > 40 ? `<em>${q.support.coming && !q.support.ships ? '艦が砲撃位置へ移動中' : `上陸前の${q.support.ships ? '艦砲射撃' : '航空攻撃'}中`}。降下まで ${gdT(q.support.hold)}</em>` : ''}${on && q.own === 'attack' && (q.support?.ships || q.support?.coming) ? `<div class="seg vh-gate" role="group" aria-label="艦砲の威力">${GD.SUPPORT.yields.map((y, i) => `<button type="button" data-vgo="yield:${i}" aria-pressed="${(q.support.yield || 0) === i}">${y.name}</button>`).join('')}</div>` : ''}${down && q.contested ? q.support && !q.support.ships && q.support.busy ? '<em>敵艦と交戦中。艦砲射撃ができず、降下中に撃たれます</em>' : '<em>上空に敵艦。いま降ろすと降下中に撃たれます</em>' : ''}${q.unfit && q.own === 'attack' && !q.bdz?.on && !q.bdz?.can?.ok ? '<em>降ろせる陸戦隊と揚陸艇がありません。敵艦隊を破っても、惑星は攻略できません</em>' : ''}${on && q.landing.gen ? `<em>${q.own === 'attack' ? '' : '敵が'}シールドの発生装置を攻撃中</em>` : ''}</div>`;
+ return `<div class="vh-siege"><span>${q.own === 'attack' ? '攻略目標' : '防衛目標'}</span><b>${esc(q.name)}</b><small>${on && !q.landing.gen ? `地上戦 ${voySiegeMarks(q)} · ` : ''}守備隊 ${num(g.troops || 0)} 名${g.vehicles ? ` · ${num(g.vehicles)} 両` : ''} · ${q.own === 'attack' ? `艦内 ${num(q.aboard?.troops ?? 0)} 名` : `敵の上陸 ${num(q.ashore?.troops ?? 0)} 名`}</small>${gb ? `<button type="button" class="btn sm warn" data-vgo="siege:shield">${gb}</button>` : ''}${b ? `<button type="button" class="btn sm warn" data-vgo="siege">${esc(b)}</button>` : ''}${voyBdzHTML(q)}${q.gun ? `<em>${q.gun.down ? '軌道砲は破壊済み。上空の艦はもう狙われません' : q.own === 'attack' ? `敵の軌道砲が上空の艦を狙っています（次の一発まで ${Math.ceil(q.gun.wait)} 秒）。艦砲射撃か降りた部隊で壊すと止まります` : `軌道砲が上空の敵艦を狙っています（次の一発まで ${Math.ceil(q.gun.wait)} 秒）`}</em>` : ''}${q.wing ? `<em>${q.wing.down ? '基地航空隊の基地は失われました。もう出撃しません' : `${q.own === 'attack' ? '敵の' : ''}基地航空隊：${num(q.wing.n)} 機（出撃中 ${num(q.wing.out)} 機、格納庫 ${q.wing.doors}/${q.wing.doors0}）`}</em>` : ''}${on && !q.landing.gen && q.support?.hold > 40 ? `<em>${q.support.coming && !q.support.ships ? '艦が砲撃位置へ移動中' : `上陸前の${q.support.ships ? '艦砲射撃' : '航空攻撃'}中`}。降下まで ${gdT(q.support.hold)}</em>` : ''}${on && q.own === 'attack' && (q.support?.ships || q.support?.coming) ? `<div class="seg vh-gate" role="group" aria-label="艦砲の威力">${GD.SUPPORT.yields.map((y, i) => `<button type="button" data-vgo="yield:${i}" aria-pressed="${(q.support.yield || 0) === i}">${y.name}</button>`).join('')}</div>` : ''}${down && q.contested ? q.support && !q.support.ships && q.support.busy ? '<em>敵艦と交戦中。艦砲射撃ができず、降下中に撃たれます</em>' : '<em>上空に敵艦。いま降ろすと降下中に撃たれます</em>' : ''}${q.unfit && q.own === 'attack' && !q.bdz?.on && !q.bdz?.can?.ok ? '<em>降ろせる陸戦隊と揚陸艇がありません。敵艦隊を破っても、惑星は攻略できません</em>' : ''}${on && q.landing.gen ? `<em>${q.own === 'attack' ? '' : '敵が'}シールドの発生装置を攻撃中</em>` : ''}</div>`;
 }
 // 2026-12-28 Base Delta Zero (R.orderBdz): the button, once it can be given; then how far it is.
 const voyBdzTime = s => s >= 5400 ? `${num(s / 3600, 1)} 時間` : `${num(Math.max(1, Math.round(s / 60)))} 分`;
@@ -18546,7 +18555,7 @@ function voySquadFitHTML(q,status){
 }
 function voyBattleWingListHTML(wings,w){
  const groups=new Map();for(const x of wings){const key=x.home+':'+(x.groupNo||1);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(x);}
- return [...groups.values()].map(rows=>{const first=rows[0],home=w.units.get(first.home),gn=first.groupNo||1;return `<li class="vs-airgroup"><b>${esc(home?.name||'')} 第${gn}飛行団</b></li>`+rows.sort((a,b)=>(a.no||1)-(b.no||1)).map(x=>{
+ return [...groups.values()].map(rows=>{const first=rows[0],home=R.homeOf(w,first.home),gn=first.groupNo||1;return `<li class="vs-airgroup"><b>${esc(home?.name||'')} 第${gn}飛行団</b></li>`+rows.sort((a,b)=>(a.no||1)-(b.no||1)).map(x=>{
   const sq=x.squads.map(id=>w.squads.get(id)).filter(Boolean),n=sq.reduce((a,q)=>a+q.n,0),n0=sq.reduce((a,q)=>a+q.n0,0),out=sq.filter(q=>q.state==='out').length,wait=sq.filter(q=>q.state==='docked'&&q.wait==='ctl').length,hatchWait=sq.filter(q=>q.state==='docked'&&q.wait==='hatch').length,deckWait=sq.filter(q=>q.state==='docked'&&q.wait==='deck').length/* 2026-12-07 #68: squadrons waiting for craft to come up to the operations deck (Rts.launchSquad s.wait='deck') */;
   return `<li class="${voy.sel.wing===x.id?'on':''}"><button type="button" data-vwsel="${x.id}"><b>${esc(x.name)}</b><small>${esc(voyWingStateText(x))}</small><span>${esc(voyWingOrderText(x))} · ${Math.round(n)} / ${n0} 機 · 発艦 ${out}/${sq.length} 中隊${wait?` · 管制容量待ち ${wait}`:''}${deckWait?` · 甲板待ち ${deckWait}`:''}${hatchWait?` · ハッチ使用中 ${hatchWait}`:''}</span><span>${sq.map(q=>`${esc(q.name)} ${Math.round(q.n)}機`).join('・')}</span>${voyWingFollowText(x)?`<span>${esc(voyWingFollowText(x))}</span>`:''}</button>${voyWingMissionButtons(x)}</li>`;
  }).join('');}).join('')||'<li class="muted">この星系に飛行隊はいません</li>';
@@ -19593,6 +19602,8 @@ function voyDrawTac(ctx, W, H) {
  }
  // 2026-12-27 A squadron's composite beams.
  for (const x of w.craftBeams || []) { const age = w.time - x.t;if (x.sys !== sys || !(age >= 0 && age <= 1.5)) continue;const p0 = P(x.pos), p1 = P(x.end), al = 1 - age / 1.5; for (const [lw, c] of [[5, '255,90,60'], [2, '255,240,190']]) { ctx.strokeStyle = `rgba(${c},${al.toFixed(2)})`; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(...p1); ctx.stroke(); } ctx.lineWidth = 1; }
+ // 2026-12-28 The bolt of a planet's gun: up from its place on the ground to where it went.
+ for (const x of w.skyShots || []) { const age = w.time - x.t;if (x.sys !== sys || !(age >= 0 && age <= 2.5)) continue;const p0 = P(x.from), p1 = P(x.end), al = 1 - age / 2.5; for (const [lw, c] of [[7, '120,170,255'], [2.5, '235,245,255']]) { ctx.strokeStyle = `rgba(${c},${(al * (lw > 5 ? .45 : 1)).toFixed(2)})`; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(...p1); ctx.stroke(); } ctx.lineWidth = 1;if (x.hit) { ctx.strokeStyle = `rgba(190,215,255,${al.toFixed(2)})`; ctx.beginPath(); ctx.arc(p1[0], p1[1], 8 + age * 14, 0, Math.PI * 2); ctx.stroke(); } }
  // Missiles.
  for (const m of w.missiles) { if (m.sys !== sys || m.n <= 0) continue; const p = P(m.pos); ctx.fillStyle = m.ion ? '#d8ecff' : m.side === 0 ? '#bdf3ff' : '#ffd2a8'; ctx.beginPath(); ctx.arc(p[0], p[1], 1.6 + Math.min(2, m.n / 6), 0, Math.PI * 2); ctx.fill(); }
  // Ships: a wedge along the heading, sized by length (never smaller than a mark).
@@ -19620,6 +19631,7 @@ function voyDrawTac(ctx, W, H) {
   if (t.mpp < 25) { ctx.globalAlpha = .55; ctx.fillStyle = own ? '#a8f0ff' : '#ffc29a'; ctx.beginPath(); ctx.arc(x, y, 1.7, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
   let g = wings.get(s.wing);if (!g) wings.set(s.wing, g = {x: 0, y: 0, n: 0, hx: 0, hz: 0, own, sq: [], hot: voy.sel.wing === s.wing});g.sq.push(s);g.x += x * s.n;g.y += y * s.n;g.n += s.n;g.hx += s.h[0];g.hz += s.h[2];
  }
+ for (const g of R.groundHooks.landers?.(w, sys) || []) { if (g.l.lost != null || g.side !== 0 && !(R.squadShown(w, 0, g) > 0)) continue;const [x, y] = P(g.pos);ctx.fillStyle = g.side === 0 ? '#a8f0ff' : '#ffc29a';ctx.fillRect(x - 1.5, y - 1.5, 3, 3); }/* 2026-12-28 the landing craft on their way */
  voy.tacWings = [];
  for (const [id, g] of wings) { g.cx = g.x / g.n; g.cy = g.y / g.n; arrow(g.cx, g.cy, g.hx || 1, g.hz, C.clamp(3 + Math.sqrt(g.n) * .5, 6, 12), g.hot ? '#ffffff' : g.own ? '#a8f0ff' : '#ffc29a', .95); if (g.hot) { ctx.strokeStyle = '#ffffff'; ctx.beginPath(); ctx.arc(g.cx, g.cy, 14, 0, Math.PI * 2); ctx.stroke(); } if (g.own) voy.tacWings.push({id, x: g.cx, y: g.cy}); label.block(g.cx - 7, g.cy - 7, g.cx + 7, g.cy + 7); }
  // Names keep off the ship marks (theirs and their neighbours').
@@ -19897,7 +19909,7 @@ function voySysCard(s) {
 // v22 Cross-system strikes: our wings whose craft all have hyperdrives, sent from their carrier's system to strike
 // here; and those already on their way, striking here or coming back.
 const VOY_RAID_PHASE = {launch: '発艦・集合中', out: 'ハイパースペースで目標へ', strike: '攻撃中', back: 'ハイパースペースで帰還中', wait: '母艦の到着待ち'};
-function voyWingShort(x) { const m = /第(\d+)飛行隊/.exec(x.name); const home = voy.w.units.get(x.home); return `${home ? home.name.slice(0, 8) : ''}${m ? ' 第' + m[1] : ''}飛行隊`; }
+function voyWingShort(x) { const m = /第(\d+)飛行隊/.exec(x.name); const home = R.homeOf(voy.w, x.home); return `${home ? home.name.slice(0, 8) : ''}${m ? ' 第' + m[1] : ''}飛行隊`; }
 function voyRaidHTML(s) {
  const w = voy.w, S = w.sector.systems, away = [...w.wings.values()].filter(x => x.side === 0 && x.raid && (x.raid.to === s.id || x.raid.from === s.id || x.raid.dest === s.id));
  const can = [...w.wings.values()].filter(x => { const h = w.units.get(x.home); return x.side === 0 && !x.raid && h && R.alive(h) && h.sys != null && h.sys !== s.id && R.wingHyper(w, x) != null; });
@@ -20291,7 +20303,7 @@ function voyTacSide() {
   body += `<div class="vs-card vs-list"><h3>自軍</h3>${voyForceTree(sys)}</div>
   <div class="vs-card vs-list"><h3>敵艦</h3><ul>${foes.filter(u => voyStage(u) >= 1).sort((a, b) => voyStage(b) - voyStage(a)).map(u => { const idd = voyStage(u) >= 5; return `<li class="foe${voy.sel.foe === u.id ? ' on' : ''}"><button type="button" data-vfoe="${u.id}"><b>${esc(voyFoeName(u))}</b><small>${idd && u.shieldMax > 0 ? `シールド ${Math.round(u.shield / u.shieldMax * 100)}%` : ''}</small><span>${idd ? voyUnitState(u,true) : ''}</span></button></li>`; }).join('') || (foes.length ? '<li class="muted">敵艦は探知されていません</li>' : '<li class="muted">敵艦はいません</li>')}</ul></div>`;
  } else if (tab === 'wings') {
-  const wings = [...w.wings.values()].filter(x => x.side === 0 && (x.raid?.phase === 'strike' && x.raid.to === sys || w.units.get(x.home)?.sys === sys && R.alive(w.units.get(x.home)) || voyWingFollowers(w,x).some(s=>s.follow.from===sys||s.follow.dest===sys)));
+  const wings = [...w.wings.values()].filter(x => x.side === 0 && (x.raid?.phase === 'strike' && x.raid.to === sys || R.homeOf(w, x.home)?.sys === sys && !R.homeOf(w, x.home).dead && (R.homeOf(w, x.home).base/* 2026-12-28 the air wing of a base */ || R.alive(w.units.get(x.home))) || voyWingFollowers(w,x).some(s=>s.follow.from===sys||s.follow.dest===sys)));
   const wsel = voy.sel.wing && w.wings.get(voy.sel.wing);
   if (wsel) { const o = wsel.order, t = o.target && w.units.get(o.target);
    const hm = w.units.get(wsel.home), waitN = wsel.squads.filter(id => w.squads.get(id)?.wait === 'ctl' && w.squads.get(id)?.state === 'docked').length, deckN = wsel.squads.filter(id => w.squads.get(id)?.wait === 'deck' && w.squads.get(id)?.state === 'docked').length;
@@ -20320,6 +20332,8 @@ function voyWingOrderText(x) {
  if(o.type==='auto'){
   const a=x.auto;
   if(a?.airMission==='intercept')return `自動：${voyFoeAirText(a.airTarget)||'敵攻撃隊'}を迎撃`;
+  if(a?.airMission==='landers')return '自動：降下中の揚陸艇を迎撃';
+  if(a?.airMission==='landers-escort')return '自動：揚陸艇を護衛';
   if(a?.airMission==='superiority')return '自動：敵機を掃討して制空';
   if(a?.escortWing)return `自動：${w.wings.get(a.escortWing)?.name||'味方攻撃隊'}を護衛`;
   if(a?.type==='strike')return `自動：${name(a.target)||'敵艦'}へ対艦攻撃`;
@@ -20514,7 +20528,7 @@ function voyCenterTac(p, force) { const c = $('#voyMap'), r = c.getBoundingClien
 function voyTapUnit(u) {
  const w = voy.w, cmd = voy.cmd;if (!u) return false;
  if (cmd?.type === 'attack' && u.side !== 0) { voyApplyAttack(u); voy.cmd = null; voyRenderSide(); return true; }
- if (cmd?.type === 'strike' && u.side !== 0 && voy.sel.wing) { R.orderWing(w, voy.sel.wing, {type: 'strike', target: u.id, approach: voyWeakArc(u)}); voy.cmd = null; voy.tab = 'wings'; toast(`${esc(w.wings.get(voy.sel.wing).name)}：${esc(voyFoeName(u))}を攻撃（進入方向は飛行隊の一覧で変えられます）`); voyRenderSide(); return true; }
+ if (cmd?.type === 'strike' && u.side !== 0 && voy.sel.wing) { if (!R.orderWing(w, voy.sel.wing, {type: 'strike', target: u.id, approach: voyWeakArc(u)})) { toast('この飛行隊には攻撃を命令できません'); return true; } voy.cmd = null; voy.tab = 'wings'; toast(`${esc(w.wings.get(voy.sel.wing).name)}：${esc(voyFoeName(u))}を攻撃（進入方向は飛行隊の一覧で変えられます）`); voyRenderSide(); return true; }
  if (cmd?.type === 'guard' && u.side === 0) { const s = voyTacSel(), own = s.kind === 'ship' ? s.units.map(x => x.id) : s.g ? s.g.units : []; if (s.kind === 'ship' && own.length === 1 && own[0] === u.id) { toast('護衛する相手には別の艦を選んでください'); return true; } if (s.kind === 'ship') for (const id of own) if (id !== u.id) R.orderUnit(w, id, {type: 'escort', target: u.id}); if (s.kind === 'tg' && !R.orderGroup(w, s.g.id, {type: 'escort', target: u.id})) { toast('同じ任務群の艦を護衛するには、護衛に就く艦を個別に選んで命令してください'); return true; } if (s.kind === 'ctg') R.orderCtg(w, s.c.id, {type: 'escort', target: u.id}); toast(`${esc(u.name)}を護衛`); voy.cmd = null; voyRenderSide(); return true; }
  // v28 Dock: the selected ships enter this ship's hangar (R.orderDock says why not: no mouth they pass, no room, another system).
  if (cmd?.type === 'dock' && u.side === 0) { const s = voyTacSel(), own = s.kind === 'ship' ? s.units.filter(x => x.id !== u.id) : []; if (!own.length) { toast('入渠させる艦を選んでから、入渠先の艦をタップしてください'); return true; } let n = 0, why = ''; for (const x of own) { const r = R.orderDock(w, x.id, u.id); if (r.ok) n++; else why = r.why; } toast(n ? `${n} 隻が${esc(u.name)}へ入渠します${why ? '（入れない艦：' + esc(why) + '）' : ''}` : esc(why || '入渠できません')); voy.cmd = null; voyRenderSide(); return true; }
@@ -20594,7 +20608,7 @@ if (voy.camp) { campResult(); return; }/* PLAN-020 */
 const win = r.winner === 0, el = $('#voySheet');
  // Over the 3D view the result comes with the maps.
  if (voy3D() && !voy.orders) voyOrdersOpen('ops');el.hidden = false;
- const side = i => { const us = [...w.units.values()].filter(u => (u.origSide ?? u.side) === i), sq = [...w.squads.values()].filter(s => s.side === i), taken = us.filter(u => u.captured).length; return `<dt>${esc(w.sides[i].name)}</dt><dd>${us.length} 隻中 撃沈 ${us.filter(u => u.dead).length} · 戦闘不能 ${us.filter(u => !u.dead && u.out && !u.captured).length} · 無力化 ${us.filter(u => shipNeutral(u) && !u.captured).length}${taken ? ` · 拿捕された ${taken}` : ''}${w.sides[i].captured ? ` · 敵艦を拿捕 ${w.sides[i].captured}` : ''} · 艦載機 ${Math.round(sq.reduce((n, s) => n + s.n, 0))} / ${sq.reduce((n, s) => n + s.n0, 0)} 機${voyCraftTally(w, i, us, sq)}</dd>`; };
+ const side = i => { const us = [...w.units.values()].filter(u => (u.origSide ?? u.side) === i), all = [...w.squads.values()].filter(s => s.side === i), sq = all.filter(s => !R.homeOf(w, s.home)?.base), bs = all.filter(s => R.homeOf(w, s.home)?.base)/* 2026-12-28 a base's craft are no ship's */, taken = us.filter(u => u.captured).length; return `<dt>${esc(w.sides[i].name)}</dt><dd>${us.length} 隻中 撃沈 ${us.filter(u => u.dead).length} · 戦闘不能 ${us.filter(u => !u.dead && u.out && !u.captured).length} · 無力化 ${us.filter(u => shipNeutral(u) && !u.captured).length}${taken ? ` · 拿捕された ${taken}` : ''}${w.sides[i].captured ? ` · 敵艦を拿捕 ${w.sides[i].captured}` : ''} · 艦載機 ${Math.round(sq.reduce((n, s) => n + s.n, 0))} / ${sq.reduce((n, s) => n + s.n0, 0)} 機${voyCraftTally(w, i, us, sq)}${bs.length ? `<br><span>基地航空隊 ${Math.round(bs.reduce((n, s) => n + s.n, 0))} / ${bs.reduce((n, s) => n + s.n0, 0)} 機${voyCraftTally(w, i, [], bs)}</span>` : ''}</dd>`; };
  el.innerHTML = `<div class="voy-sheet-card small" role="dialog" aria-label="艦隊戦の結果"><b class="vr-big ${win ? 'win' : 'lose'}">${r.winner < 0 ? '痛み分け' : win ? '勝利' : '敗北'}</b><p class="note">${typeof voySiegeSaid === 'function' && voySiegeSaid(w, r) || voyResultSaid(w, r)} 経過 ${voyClock(r.time)}</p><dl class="vr-dl">${side(0)}${side(1)}</dl><div class="vs-acts"><button type="button" class="btn primary" data-vresult="setup">編成画面へ</button><button type="button" class="btn" data-vresult="title">任務マップへ</button><button type="button" class="btn ghost" data-vresult="stay">${voy3D() ? '3D視点で戦場を見る' : '戦場を見る'}</button></div>${foLogHTML(w)}${typeof voyLandingAfter === 'function' ? voyLandingAfter(w) : ''}</div>`;
  if (voy.msn) msBattleSheet(el, true);
 }
@@ -21951,6 +21965,13 @@ function voyPilotThreats() {
   if (st.f === F0 - 1) for (const q of st.list) if (q.f !== F0) voyCraftLost(B, w, s, q.cid, q);
   st.list = list;st.f = F0;
  }
+ // 2026-12-28 (docs/one-space-2026-12-28.md) The landing craft on their way between their ships and the ground: bodies in the same space (Ground.skyLanders), each with its model and its mark.
+ const lift = cf.lift || (cf.lift = new Map());for (const g of R.groundHooks.landers?.(w, sys) || []) {
+  if (g.l.lost != null || g.side !== 0 && !voyOnlooker(sys) && !(R.squadShown(w, 0, g) > 0)) continue;const c = R.CRAFT[g.craft];if (!c) continue;const p = g.at(w.acc || 0) || g.pos, c0 = world(p), h = trialApply(B.E, g.h), dS = Math.hypot(c0[0] - eye[0], c0[1] - eye[1], c0[2] - eye[2]), mk = voyCraftModel(g.craft), team = g.side === mine ? 0 : 1, L = c.dims?.[0] || 25;
+  let q = lift.get(g.id);if (!q) lift.set(g.id, q = {id: 'l:' + g.id, kind: 'craft', craft: g.craft, far: true, pos: c0, alive: true});q.pos = c0;q.vel = trialApply(B.E, g.vel);q.h = h;q.up = trialFrame(h, Math.abs(tv.dot(h, up)) > .97 ? trialApply(B.E, [1, 0, 0]) : up).slice(3, 6);q.alive = true;q.team = team;q.glow = team ? [255, 110, 80, 230] : [120, 200, 255, 230];q.size = 16;q.model = null;q.f = F0;q.onDown = () => R.groundHooks.landerHit?.(w, g, 'pd', me.id);(team ? foe : own).push(q);
+  if (mk) { const px = L * focal / Math.max(1, dS);if (px >= 2.2) cand.push({q, mk, d: dS, pri: 1, px});voyCraftWant(mk, dS); }
+ }
+ for (const [id, q] of lift) if (q.f !== F0) { q.alive = false;lift.delete(id); }
  // Squadrons not drawn this frame: wiped out (their last craft shot down), landed or out of sight.
  for (const [sid, st] of cf.sq) if (st.f !== F0) { const s = w.squads.get(sid); if (st.f === F0 - 1 && s?.state === 'lost') for (const q of st.list) voyCraftLost(B, w, s, q.cid, q); else for (const q of st.list) q.alive = false; st.list = []; if (!s || s.state === 'lost' || F0 - st.f > 600) cf.sq.delete(sid); }
  for (const [sid, q] of cf.leads) if (q.f !== F0) cf.leads.delete(sid);
@@ -22073,7 +22094,7 @@ function voyCraftFire(B, w, sys, cf, fdt, eye) {
  const jobs = {df: [], runs: [], pd: []};
  for (const [sid, st] of cf.sq) {
   const m = st.list;if (!m.length || st.f !== cf.f) continue;const s = w.squads.get(sid);if (!s || s.state !== 'out') continue;
-  if (s.dogfight === w.time && s.dfFoe != null) { const fm = cf.sq.get(s.dfFoe)?.list;if (fm?.length) jobs.df.push({s, m, fm, c: R.CRAFT[s.craft], col: voyBoltCol(w, s.side), gun: craftGun(w, s)}); }
+  if (s.dogfight === w.time && s.dfFoe != null) { const fm = cf.sq.get(s.dfFoe)?.list || cf.lift?.get(s.dfFoe) && [cf.lift.get(s.dfFoe)];if (fm?.length) jobs.df.push({s, m, fm, c: R.CRAFT[s.craft], col: voyBoltCol(w, s.side), gun: craftGun(w, s)}); }
   // A recorded pass may still be visible after the craft has broken away. Only the battle's current firing
   // window enables its lasers; the event below is retained separately for carried ordnance.
   if (s.strafeT > w.time && s.runOn != null) { const u = w.units.get(s.runOn);if (u && R.alive(u)) jobs.runs.push({s, r: {first: false, noOrd: true}, m, u, c: R.CRAFT[s.craft], key: s.craft, col: voyBoltCol(w, s.side), gun: craftGun(w, s)}); }
@@ -22084,7 +22105,7 @@ function voyCraftFire(B, w, sys, cf, fdt, eye) {
  cf.runs = cf.runs.filter(r => r.left > 0);
  if (w.craftBeams?.length) voyCompositeFx(B, w, sys, cf);
  // point defence at craft from every ship firing it (the flown ship's own batteries are its turrets)
- for (const u of R.systemUnits(w, sys)) { if (u.manual || !R.alive(u) || u.out || w.time - (u.pdAt ?? -99) > 1 || !u.pdOn) continue; const m = cf.sq.get(u.pdOn)?.list;if (m?.length) jobs.pd.push({u, m, col: voyBoltCol(w, u.side)}); }
+ for (const u of R.systemUnits(w, sys)) { if (u.manual || !R.alive(u) || u.out || w.time - (u.pdAt ?? -99) > 1 || !u.pdOn) continue; const m = cf.sq.get(u.pdOn)?.list || cf.lift?.get(u.pdOn) && [cf.lift.get(u.pdOn)];if (m?.length) jobs.pd.push({u, m, col: voyBoltCol(w, u.side)}); }
  craftFx(B, cf, fdt, eye, jobs);
 }
 // v22 Ordnance on its way: launched along the craft's nose (or dropped below it), then homing on its point of the
@@ -22239,7 +22260,7 @@ function voyPilotStep(dt) {
  for (const u of here) if (u !== me && R.alive(u) && u.sys !== sys) voyGhost(u);
  voyWarpFx(B, w, sys, dt);
  // Bolts from the other ships, one burst per battle step in which they fired.
- if (w.time > t0) { const shots = []; for (const u of R.systemUnits(w, sys)) if (!u.manual) { const x = voyShotOf(u, t0); if (x) shots.push(x); } for (const x of w.swShots || []) if (x.sys === sys && x.t > t0) shots.push({...x, sw: true}); spaceShots(shots); }
+ if (w.time > t0) { const shots = []; for (const u of R.systemUnits(w, sys)) if (!u.manual) { const x = voyShotOf(u, t0); if (x) shots.push(x); } for (const x of w.swShots || []) if (x.sys === sys && x.t > t0) shots.push({...x, sw: true}); spaceShots(shots); skyShotFx(w, sys, t0); }
  for (const [id, was] of before) { const u = w.units.get(id); if (!u) continue; if (u.dead && !was.dead) { if (u.side !== me.side) B.kills++; } else if (C.outOfAction(u) && !C.outOfAction(was) && u.side !== me.side) B.disabled++; }
  spaceBumps(R.systemUnits(w, sys).map(u => u.lastBump));spaceBump(me);if (w.time > t0) spaceSweepMark(w.time);/* 2026-12-07 #64 only after a strategic step ran */voyBoardFx(w, sys, dt);
  for (const t of trial.turrets) { const i = B.modIndex.get(t.id); t.dead = i != null && me.mods[i] <= 0; }
@@ -22449,7 +22470,7 @@ function voySpectateStep(dt) {
   for (const u of gone) if (!fly.includes(u)) { voyGhost(u); if (away && u.group === j0.gid && j0.P0) j0.mates.push({u, off: tv.sub(spaceWorld(u), j0.P0), rot: spaceRot(B.E, u.yaw), tunnel: true}); }
  }
  if (!away) {
-  if (w.time > t0) { const shots = []; for (const u of R.systemUnits(w, sys)) { const x = voyShotOf(u, t0); if (x) shots.push(x); } for (const x of w.swShots || []) if (x.sys === sys && x.t > t0) shots.push({...x, sw: true}); spaceShots(shots); }
+  if (w.time > t0) { const shots = []; for (const u of R.systemUnits(w, sys)) { const x = voyShotOf(u, t0); if (x) shots.push(x); } for (const x of w.swShots || []) if (x.sys === sys && x.t > t0) shots.push({...x, sw: true}); spaceShots(shots); skyShotFx(w, sys, t0); }
   spaceBumps(R.systemUnits(w, sys).map(u => u.lastBump));voyBoardFx(w, sys, dt);
   const log = w.battles.get(sys)?.log || [];let li = log.length;while (li > 0 && log[li - 1].n > B.seen) li--;
   for (; li < log.length; li++) { const e = log[li], u = w.units.get(e.id);B.seen = e.n;const line = voyLogText(e);if (line == null) continue;spaceLog(line.replace(/^[^：]*：/, ''), u ? {...u, manual: false} : null); }
@@ -25165,7 +25186,7 @@ const GS_SHAPE = {aat: 'aat', mtt: 'mtt', ig227: 'hoop', dsd1: 'orb4', og9: 'orb
 // The OG-9 of the table is 15 × 15 m over its feet; its figure keeps the proportions of the ball on legs, by its height.
 const GS_DIMS = {og9: [8.26, 6.48, 7.32]};
 // 2026-12-27 The works of a fortress: the figure and its size (m).
-const GS_FORTS = {keep: ['keep', [60, 60, 18]], battery: ['battery', [23.2, 16, 6.6]], flak: ['flak', [12, 12, 7.2]], gun: ['orbitgun', [216, 184, 206]], shield: ['shielddish', [240, 240, 276]]}, gsFortKey = u => u.key === 'site' ? u.site : u.key;
+const GS_FORTS = {keep: ['keep', [60, 60, 18]], battery: ['battery', [23.2, 16, 6.6]], flak: ['flak', [12, 12, 7.2]], gun: ['orbitgun', [216, 184, 206]], shield: ['shielddish', [240, 240, 276]], hangar: ['keep', [120, 60, 24]]}, gsFortKey = u => u.key === 'site' ? u.site : u.key;
 function gsShape(u) { if (u.kind === 'fort') return GS_FORTS[gsFortKey(u)]?.[0] || 'fort'; const own = GS_SHAPE[u.key]; if (own && Gfx.FIGURES?.[own]) return own; const p = u.prof, legs = p?.legs ?? +(/legs(\d)/.exec(p?.drive || '')?.[1] || 0); return legs >= 6 ? 'walker6' : legs >= 3 ? 'walker4' : legs ? 'walker2' : p?.drive === 'wheels' ? 'wheeled' : p?.drive === 'repulsor' && (p.dims?.[0] || 6) < 6.5 ? 'speeder' : 'tank'; }
 // How many men one soldier stands for: one, until there are more than the picture holds. It changes in steps, not with every man lost.
 function gsShare(need) { if (!(gs.share >= need) || need < .95 || need < gs.share / 1.25) gs.share = need <= 1 ? 1 : need * 1.08; return gs.share; }
@@ -25438,7 +25459,7 @@ function gsShell(q) {
 function gsShotDown(p) { const up = tv.norm(p); fxBlast(p, [0, 0, 0], gsRnd(9, 13), {small: true, up}); fxLight(p, [0, 0, 0], 30, .15); sndAt('explosion_large', p, {gain: .4, pitch: gsRnd(1.3, 1.6), near: 400, far: 7000}); }
 // Aircraft over the field: [the place they fly at, whose, their type, when they are over it, how many]. They come low and level from their own side's edge of the map and are gone again.
 function gsFly(at, side, craft, t, n = 2) { const a = (gs.b.sides[side].role === 'attack' ? -Math.PI / 2 : Math.PI / 2) + gsRnd(-.7, .7); gs.flights.push({at: [...at], side, craft, t, n, h: a, id: gs.flown = (gs.flown || 0) + 1, shot: 0}); }
-function gsBombers() { for (const a of gs.b.airs || []) if (!gs.seen.has(a) && gs.time > a.t - 7) { gs.seen.add(a); gsFly(a.at, a.side, a.pass ? a.craft : gs.b.sides[a.side].role === 'attack' ? gs.b.support?.craft?.strike : null, a.t, a.pass ? a.n : 3); } }
+function gsBombers() { for (const a of gs.b.airs || []) if (!gs.seen.has(a) && gs.time > a.t - 7) { gs.seen.add(a); gsFly(a.at, a.side, a.pass || a.sq ? a.craft : gs.b.sides[a.side].role === 'attack' ? gs.b.support?.craft?.strike : null, a.t, a.pass ? a.n : 3); } }
 const GS_AIR = Object.freeze({v: 210/* m/s as drawn */, h: 95/* m over the ground they fly at */, s: 9/* s before and after */});
 function gsFlights() {
  const out = []; gs.flights = gs.flights.filter(f => gs.time < f.t + GS_AIR.s); for (const f of gs.flights) {
@@ -25564,7 +25585,7 @@ const GS_SPECK = {empire: [205, 214, 224], republic: [120, 190, 255], cis: [255,
 const landDust = new WeakMap(), LAND_MARK = {flash: .9, dust: 45/* s */, r: 130, wide: 420/* m: a flash's and its dust's size */};
 function landView() {
  const r = trial.rts, w = r?.w, S = trialSys(), P = S.planet; if (!w?.landings?.length || !view || typeof World === 'undefined') return null; const eye = tv.add(trial.P, view.eye()), up = tv.norm(eye), R0 = P.radius, dip = R0 / tv.len(eye), focal = view.canvas.height / (2 * Math.tan((view.cam.fov || .72) / 2)), specks = [], marks = [];
- for (const L of w.landings) { const b = L.b, at = b?.planet?.at; if (L.sys !== r.sys || L.done || !at?.n) continue; const land = gsLand(b.map.kind, b.seed, gsFlat(b), gsWide(b), at, b.map.biome, b.map.lie), T = land?.site.S; if (!T) continue; const [u0, v0] = land.site.uv, to = (x, y, h) => tv.scale(World.dirAt(T.at, u0 + x - 1500, v0 + y - 1000), R0 + h); if (tv.dot(tv.norm(to(1500, 1000, 0)), up) < dip) continue;/* behind the planet */
+ for (const L of w.landings) { const b = L.b, at = b?.planet?.at; if (L.sys !== r.sys || L.done || !at?.n || !L.place) continue; const land = gsLand(b.map.kind, b.seed, gsFlat(b), gsWide(b), at, b.map.biome, b.map.lie); if (!land?.site.S) continue; const to = (x, y, h) => tv.scale(Globe.dirAt(L.place, x, y), R0 + h);/* where the battle is in the space of the fleets */ if (tv.dot(tv.norm(to(1500, 1000, 0)), up) < dip) continue;/* behind the planet */
   const h = gsFloor(land, 1500, 1000)[0], add = (p, L1, col) => { const d = tv.len(tv.sub(p, eye)), px = L1 * focal / d; if (px >= .02) specks.push(tv.sub(p, trial.P), L1, px, d, col); };
   for (const u of b.units) if (u.n > 0 && u.landed !== false && gdUnitVisible(b, u)) add(to(u.pos[0], u.pos[1], h), u.kind === 'veh' ? 12 : u.kind === 'fort' ? 24 : 6, GS_SPECK[gsFac(b.sides[u.side].faction)] || [214, 222, 232]);
   let D = landDust.get(b); if (!D) landDust.set(b, D = {l: [], seen: new WeakSet()}); for (const f of b.fx || []) if ((f.k === 'n' || f.k === 'air') && f.at && !D.seen.has(f)) { D.seen.add(f); D.l.push({t: f.t, at: f.at, k: Math.max(.4, f.wide || 1)}); } D.l = D.l.filter(f => b.time - f.t < LAND_MARK.dust).slice(-90); const now = b.time + (b.acc || 0);
