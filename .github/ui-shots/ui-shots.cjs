@@ -56,7 +56,7 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
   // the operation plan before the battle
   // the fleet's page of the plan before a battle: a siege with three task groups, and a plain fleet battle
   // the two fleets drawn up before a battle
-  async dpL(){await G.dpS('land');},async dpE(){await G.dpS('se');},async dpP(){await G.dpS('port');},async dpN(){await G.dpS('land','en');},async dpM(){await G.dpS('land',null,'rebel');},
+  async dpL(){await G.dpS('land');},async dpE(){await G.dpS('se',null,'rebel');},async dpP(){await G.dpS('port',null,'rebel');},async dpN(){await G.dpS('land','en');},async dpM(){await G.dpS('land',null,'rebel');},
   async dpS(size,lang,own){const m=await open(size),press=async s=>{const ok=await m.js(s=>{const e=[...document.querySelectorAll(s)].find(e=>e.getClientRects().length&&!e.disabled);e?.click();return !!e;},s);say('PRESS',s,ok);await m.wait(600);},pick=(sel,v)=>m.js(([sel,v])=>{const e=document.querySelector(sel);if(!e)return 'none';e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return e.value;},[sel,v]);
    const at=()=>m.js(()=>{const w=__voy.voy.w,cv=document.querySelector('[data-oprcv="field"]'),r=cv.getBoundingClientRect();return JSON.stringify({r:[r.left,r.top,r.width,r.height].map(Math.round),n:Rts.fieldPlaces(w,0).map(q=>[q.gid,...q.at,q.room.ships.length])});}),
     // a drag as the page hears it
