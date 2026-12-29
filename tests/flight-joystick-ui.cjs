@@ -16,7 +16,7 @@ function setup(){
  function key(type,code){keyEvents[type]({code,target:{closest:()=>null,matches:()=>false},preventDefault(){},stopImmediatePropagation(){}});}
  `);
  for(const line of app.split('\n').filter(l=>l.startsWith('const TRIAL_TELEGRAPH=')||l.startsWith('const TRIAL_KEYS=')||l.startsWith('const TRIAL_HOLD=')))run(line);
- run("window.innerWidth=874;var OPR={open:false};");/* 2026-12-30 the plan's screen is shut (#425) */run(app.slice(app.indexOf('const TRIAL_HAND='),app.indexOf('function trialHudUpdate(')).replace(/^const TRIAL_HAND/m,'var TRIAL_HAND'));
+ run("window.innerWidth=874;");run(app.slice(app.indexOf('const TRIAL_HAND='),app.indexOf('function trialHudUpdate(')).replace(/^const TRIAL_HAND/m,'var TRIAL_HAND'));
  for(const n of['trialThrottleCommand','trialSetThrottle','trialThrottleKeys','trialStickInput','trialKeyStick','trialRot','trialFrame','trialStep','trialBindHud','bindTrial'])run(fn(n));
  run('trialBindHud(hud);bindTrial()');return{run};
 }

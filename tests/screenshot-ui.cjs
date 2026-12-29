@@ -4,7 +4,7 @@ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),start=app.indexOf(
 assert.ok(start>=0&&end>start,'screenshot module must be present');
 const moduleSource=app.slice(start,end),localeFiles=['js/lang-en.js','js/i18n.js'].map(file=>({file,source:fs.readFileSync(path.join(root,file),'utf8')}));
 function fixture(preference){
- const c=vm.createContext({Blob,console:{error:()=>{}},navigator:{language:'en-US'},OPR:{open:false}/* 2026-12-30 the plan's screen is shut (#425) */}),run=source=>vm.runInContext(source,c);
+ const c=vm.createContext({Blob,console:{error:()=>{}},navigator:{language:'en-US'}}),run=source=>vm.runInContext(source,c);
  c.preference=preference;
  run(`
  const saved=new Map(preference==null?[]:[['yard.shotQuality',String(preference)]]),writes=[],events={},windowEvents={},frames=[],timers=[],cleared=[],downloads=[],encoded=[],urls=[],revoked=[],notices=[],errors=[];
