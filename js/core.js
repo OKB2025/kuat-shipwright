@@ -28546,15 +28546,15 @@ function fieldRoom(w, g) { const m = flagFirst(g, g.units.map(id => w.units.get(
 function fieldPlan(w, side, form = w.field.sides[side].form) {
  const gs = fieldGroups(w, side), rows = gs.map(g => { const l = g.units.map(id => w.units.get(id)).filter(alive), r = fieldRoom(w, g);return {g, r, w: r.z[1] - r.z[0] + FIELD.gap, s: l.reduce((n, u) => n + unitStrength(u), 0), air: l.reduce((n, u) => n + assignedAircraft(u), 0) * 2 > l.reduce((n, u) => n + (u.p.gunBest || 0) + .5 * (u.p.ionBest || 0) + .01 * (u.p.msl || 0), 0) || l.some(u => has(u, 'carrier'))}; }).sort((a, b) => b.s - a.s || String(a.g.id).localeCompare(String(b.g.id)));
  let back = rows.filter(r => r.air || ['reserve', 'escort'].includes(r.g.role)), front = rows.filter(r => !back.includes(r));if (!front.length) { front = back;back = []; }
- const out = new Map(), k = form === 'staff' ? 'abreast' : form, seat = (l, x, lean) => { let a = 0, b = 0;l.forEach((r, i) => { let z;if (!i) { z = 0;a = b = r.w / 2; } else if (i % 2) { z = b + r.w / 2;b += r.w; } else { z = -a - r.w / 2;a += r.w; }out.set(r.g.id, [x + lean(z), z]); });const m = (b - a) / 2;for (const r of l) { const p = out.get(r.g.id);p[1] -= m; } };
+ const out = new Map(), rank = out.rank = new Map(rows.map(r => [r.g.id, [0, r.w]]))/* 0 the first rank, 1 the second, 2 the row behind; its width */, k = form === 'staff' ? 'abreast' : form, seat = (l, x, lean) => { let a = 0, b = 0;l.forEach((r, i) => { let z;if (!i) { z = 0;a = b = r.w / 2; } else if (i % 2) { z = b + r.w / 2;b += r.w; } else { z = -a - r.w / 2;a += r.w; }out.set(r.g.id, [x + lean(z), z]); });const m = (b - a) / 2;for (const r of l) { const p = out.get(r.g.id);p[1] -= m; } };
  if (k === 'column') { let x = 0;for (const r of [...front, ...back]) { out.set(r.g.id, [x - r.r.x[1], 0]);x -= r.r.x[1] - r.r.x[0] + FIELD.gap; } }
  else if (k === 'ring') { const [c, ...l] = back.length ? [back[0], ...front, ...back.slice(1)] : front, R = Math.max(18000, l.reduce((n, r) => n + r.w, 0) / (Math.PI * 2) * 1.1, (c?.w || 0) / 2 + Math.max(0, ...l.map(r => r.w)) / 2);if (c) out.set(c.g.id, [0, 0]);l.forEach((r, i) => { const t = i / l.length * Math.PI * 2 + (l.length % 2 ? 0 : Math.PI / l.length);out.set(r.g.id, [Math.cos(t) * R, Math.sin(t) * R]); }); }
  else {
   const rear = front.length > FIELD.wide ? front.splice(Math.ceil(front.length / 2)) : [];/* the strongest in the first */
   seat(front, 0, k === 'crane' ? z => Math.abs(z) * FIELD.step : k === 'wedge' ? z => -Math.abs(z) * FIELD.step : k === 'oblique' ? z => -z * FIELD.step : () => 0);
   if (form === 'staff' && front.length > 2) for (const r of front) if (['recon', 'raid'].includes(r.g.role)) out.get(r.g.id)[0] += 8000;
-  /* the second rank */if (rear.length) { seat(rear, 0, () => 0);for (const r of rear) { const p = out.get(r.g.id), n = front.reduce((a, q) => Math.abs(out.get(q.g.id)[1] - p[1]) < Math.abs(out.get(a.g.id)[1] - p[1]) ? q : a);p[0] = out.get(n.g.id)[0] - FIELD.rank; } }
-  if (back.length) seat(back, -(rear.length ? FIELD.rank : 0) + Math.min(...front.map(r => out.get(r.g.id)[0])) - FIELD.row, () => 0);
+  /* the second rank */if (rear.length) { seat(rear, 0, () => 0);for (const r of rear) { const p = out.get(r.g.id), n = front.reduce((a, q) => Math.abs(out.get(q.g.id)[1] - p[1]) < Math.abs(out.get(a.g.id)[1] - p[1]) ? q : a);p[0] = out.get(n.g.id)[0] - FIELD.rank;rank.get(r.g.id)[0] = 1; } }
+  if (back.length) seat(back, -(rear.length ? FIELD.rank : 0) + Math.min(...front.map(r => out.get(r.g.id)[0])) - FIELD.row, () => 0);for (const r of back) rank.get(r.g.id)[0] = 2;
  }
  const top = Math.max(0, ...[...out.values()].map(p => p[0]));for (const [id, p] of out) out.set(id, fieldClamp([p[0] - top, p[1]]));
  return out;
@@ -28583,43 +28583,53 @@ function fieldSight(w) {
 // Drawn up facing each other, both have taken the battle: until the first guns speak no computer's fleet and no staff turns away from it by the balance of forces (the player himself may at any time).
 const drawnUp = (w, side, sys) => w.field?.sys === sys && (w.time < 10 || w.battles.has(sys)) && !w.sides[side].joined && !(w.battles.get(sys)?.met?.[side] != null && (w.sides[side].joined = true));
 // ---- the line of battle: the fleet keeps its form in the fight ----
-// user 2026-12-30「陣形が崩れてめちゃくちゃになりすぎでは」. Every group used to make for its own fighting distance off its own target, so a line 100 km wide ran together round one enemy ship. Now the groups in the line hold their places in one frame that goes for the enemy as a whole:
-// it closes at the pace of its slowest group until its front is at the distance the groups' guns want, and stands there, facing him. Where the line is wider than his, its ends bend in round him, at the same distance, every group's bows on him (capsule: his line's width, then arcs round its ends).
-// Out of the line: a group on an order of the player's own, one scouting, raiding, guarding, on an action card's move, going back or leaving. Its place, if it was in the first rank, is taken by the nearest of the second.
-// L = w.sides[i].line: {ref: the middle of the front, hdg, slot: {gid: [x, z, y]}, e: the enemy's middle, half: half his width}. All ★.
-const LINE = Object.freeze({pace: .8, bend: 2/* rad: how far round his end */, aside: .35, aligned: .04/* rad: it turns to face him once he is this far aside, until he is ahead again: a line that followed his every move would never stand */, turn: .4/* of the pace, at the outermost place */, eye: 3000/* m/s: how fast the enemy's middle, as reckoned, may shift */, near: 60000/* m: the ships counted as his line */, lag0: 1500, lag: 6000/* m off its place: from there the line slows, to there it crawls */, slowest: .15, soft: 25/* s */, fillS: 20, min: 2});
-function fieldLineNew(w) { for (const sd of w.sides) { const F = fieldFrame(w, sd.id);sd.line = {ref: [...F.o], hdg: Math.atan2(F.fw[2], F.fw[0]), slot: Object.fromEntries(fieldPlaces(w, sd.id).map(q => [q.gid, [...q.at, q.y]])), e: null, half: 0, gone: {}}; } }
+// user 2026-12-30「陣形が崩れてめちゃくちゃになりすぎでは」. Every group used to make for its own fighting distance off its own target, so a line 100 km wide ran together round one enemy ship. Now the groups sent to attack hold their places in one frame that goes for the enemy as a whole:
+// it closes at the pace of its slowest sound group until its front is at the distance the groups' guns want from his front, and stands there, facing him. Where the line is wider than his, its ends bend in round him, at the same distance, every group's bows on him (capsule: his line's width, then arcs round its ends).
+// In the line are the groups the staff has sent to attack. Everything else is as it was: a group on the player's own order or mission or on an action card, one scouting, raiding, guarding, waiting, keeping a place, searching, standing off, in the reserve, going back or leaving, in a joint formation, or without way of its own. A gap in the first rank is taken by the nearest of the second.
+// L = w.sides[i].line: {ref: the middle of the front, hdg, slot: {gid: [x, z, y, rank, width]}, e: the enemy's front, half: half his width, was: {gid: its place now}}. All ★.
+const LINE = Object.freeze({pace: .8, sound: .5/* of the groups' median pace: a slower one does not hold the line back */, bend: 2/* rad: how far round his end */, aside: .35, aligned: .04/* rad: it turns to face him once he is this far aside, until he is ahead again: a line that followed his every move would never stand */, turn: .4/* of the pace, at the outermost place */, eye: 3000/* m/s: how fast the enemy's front, as reckoned, may shift */, near: 60000/* m: the ships counted as his line */, front: .25/* his front: where this share of his strength is passed */, lag0: 1500, lag: 6000/* m off its place: from there the line slows, to there it crawls */, slowest: .15, lost: 24000/* m: so far off, a group catches up by itself and nobody waits */, adrift: 15000/* m: the line is laid anew where its groups are */, soft: 25/* s */, step: 8000/* m a group with shorter guns stands ahead at the most */, fillS: 20, min: 2});
+function fieldLineNew(w) { for (const sd of w.sides) { const F = fieldFrame(w, sd.id), rank = fieldPlan(w, sd.id).rank;sd.line = {ref: [...F.o], hdg: Math.atan2(F.fw[2], F.fw[0]), slot: Object.fromEntries(fieldPlaces(w, sd.id).map(q => [q.gid, [...q.at, q.y, ...rank.get(q.gid)]])), e: null, half: 0, gone: {}, was: {}}; } }
+// The group belongs to the line (whatever it is doing just now).
 function lineHolds(w, g) {
  if (!g || g.order.type !== 'auto' || g.transit || g.spool || g.lockAnswer?.away) return false;const A = w.sides[g.side].brain;if (A?.scouts?.includes(g.id) || A?.raiders?.includes(g.id)) return false;
- const st = reliefOn(w, g)?.st, m = missionNow(g);return !['out', 'leave', 'cover'].includes(st) && (m ? m.from !== 'card' && ['fire', 'rush', 'keep', 'wait'].includes(m.kind) : !['recon', 'raid'].includes(g.role));/* light groups given the line's work stand in the line */
+ const st = reliefOn(w, g)?.st, m = missionNow(g);return !['out', 'leave', 'cover', 'wait'].includes(st) && (m ? !['card', 'player'].includes(m.from) && ['fire', 'rush', 'keep', 'wait'].includes(m.kind) : !['recon', 'raid'].includes(g.role));/* light groups given the line's work stand in the line */
 }
-// Where a place [x, z] of the line is, with the enemy's middle D ahead of the front: {p, h}.
+// Where a place [x, z, y] of the line is, with the enemy's front D ahead of its own: {p, h}.
 function linePlace(L, D, q) {
  const f = hdgVec(L.hdg), r = [-f[2], 0, f[0]], E = add(L.ref, scale(f, D)), s = Math.sign(q[1]) || 1, R = Math.max(1000, D - q[0]), over = Math.abs(q[1]) - L.half, a = clamp(over / R, 0, LINE.bend), e = over > 0 ? over - a * R : 0, c = Math.cos(a), n = Math.sin(a);
  if (over <= 0) return {p: add(add(E, scale(r, q[1])), add(scale(f, -R), [0, q[2] || 0, 0])), h: L.hdg};
  const p = add(add(add(E, scale(r, s * L.half)), add(scale(f, -R * c), scale(r, s * R * n))), add(scale(add(scale(r, s * c), scale(f, n)), e), [0, q[2] || 0, 0]));return {p, h: Math.atan2(f[2] * c - r[2] * s * n, f[0] * c - r[0] * s * n)};
 }
-// One step of both lines: Map gid -> {p: the place, h: its heading}.
-function fieldLines(w, sys, us, groups, dt) {
- const out = new Map();if (w.field?.sys !== sys) return out;
+// One step of both lines: Map gid -> {p: the place, h: its heading, close: the line is at its fighting distance}. joint: the groups a joint formation holds.
+function fieldLines(w, sys, us, groups, dt, joint) {
+ const out = new Map();if (w.field?.sys !== sys) return out;const mid = l => { const q = [...l].sort((a, b) => a - b);return q.length ? q[q.length >> 1] : 0; };
  for (const sd of w.sides) {
-  const L = sd.line;if (!L) continue;const all = [...groups.values()].filter(a => a.g.side === sd.id && L.slot[a.g.id]), on = all.filter(a => lineHolds(w, a.g));if (on.length < LINE.min) continue;
-  // a gap in the first rank is closed from the second
-  { const here = new Set(on.map(a => a.g.id));for (const id of Object.keys(L.slot)) if (here.has(id)) delete L.gone[id];else L.gone[id] ??= w.time;
-   for (const id of Object.keys(L.gone)) { if (w.time - L.gone[id] < LINE.fillS) continue;const v = L.slot[id], n = on.filter(a => reliefOn(w, a.g)?.st !== 'wait' && L.slot[a.g.id][0] < v[0] - FIELD.rank * .6).sort((a, b) => Math.abs(L.slot[a.g.id][1] - v[1]) - Math.abs(L.slot[b.g.id][1] - v[1]))[0];if (n) { L.slot[id] = L.slot[n.g.id];L.slot[n.g.id] = v; } } }
-  const foes = foundFoes(w, sd.id, us);if (foes.length) { const c = foeClusters(w, sd.id, foes)[0], l = foes.filter(f => len(sub(f.p, c.c)) < LINE.near), e = midOf(l.map(f => f.p)), f = hdgVec(L.hdg), half = Math.max(0, ...l.map(q => Math.abs(-f[2] * (q.p[0] - e[0]) + f[0] * (q.p[2] - e[2]))));
-   if (!L.e) { L.e = e;L.half = half; }else { const d = sub(e, L.e), n = len(d), k = LINE.eye * dt;L.e = n > k ? add(L.e, scale(d, k / n)) : e;L.half += clamp(half - L.half, -k / 3, k / 3); } }
-  if (L.e) {
-   const worth = l => l.reduce((n, a) => n + a.m.reduce((k, u) => k + unitStrength(u), 1e-6), 0), orders = on.map(a => ({a, o: groupOrder(w, a.g)})), fight = orders.filter(x => x.o.type === 'attack'), go = worth(fight.map(x => x.a)) > worth(on) * .5, to = orders.filter(x => x.o.type === 'move' && x.o.point && missionNow(x.a.g)?.kind === 'keep');
-   const pace = Math.min(...on.map(a => (a.g.tf?.sys === sys && a.g.tf.vSus > 0 ? a.g.tf.vSus : 0) * (SPEEDS[a.g.speed] ?? 1))) * LINE.pace, wide = Math.max(1, ...on.map(a => Math.abs(L.slot[a.g.id][1]))), d0 = () => { const f = hdgVec(L.hdg), v = sub(L.e, L.ref);return v[0] * f[0] + v[2] * f[2]; };
-   const lag = Math.max(0, ...on.filter(a => a.g.tf?.sys === sys && L.was?.[a.g.id]).map(a => len(sub(a.g.tf.ref, L.was[a.g.id])))), v0 = pace * clamp(1 - (lag - LINE.lag0) / LINE.lag, LINE.slowest, 1);
-   { const v = sub(L.e, L.ref), h = hyp(v[0], v[2]) > 3000 ? Math.atan2(v[2], v[0]) : L.hdg, k = v0 * LINE.turn / wide * dt, off = angle(h - L.hdg);if (Math.abs(off) > LINE.aside) L.turning = true;else if (Math.abs(off) < LINE.aligned) L.turning = false;if (L.turning) L.hdg = angle(L.hdg + clamp(off, -k, k)); }
-   if (go) { const sds = fight.map(x => [x.a.g.tf?.rng?.d || Infinity, worth([x.a])]).filter(x => x[0] < Infinity).sort((a, b) => a[0] - b[0]), tot = sds.reduce((n, x) => n + x[1], 0);let S = L.stand || 12000, n = 0;for (const [d, k] of sds) if ((n += k) >= tot / 2) { S = d;break; }L.stand = S;
-    const D = d0(), rem = D - S, ends = on.map(a => L.slot[a.g.id]), k = rem > 0 ? Math.max(1, ...ends.map(q => len(sub(linePlace(L, D, q).p, linePlace({...L, ref: add(L.ref, scale(hdgVec(L.hdg), 500))}, D - 500, q).p)) / 500)) : 1;if (rem > 200) L.ref = add(L.ref, scale(hdgVec(L.hdg), Math.min(v0 / k, rem / LINE.soft) * dt)); }
-   else if (to.length > on.length / 2) { const d = sub(midOf(to.map(x => x.o.point)), L.ref), n = hyp(d[0], d[2]);if (n > 500) L.ref = add(L.ref, scale([d[0] / n, 0, d[2] / n], Math.min(v0, n / LINE.soft) * dt)); }
+  const L = sd.line;if (!L) continue;const was = L.was;L.was = {};
+  const has = [...groups.values()].filter(a => a.g.side === sd.id && L.slot[a.g.id] && !joint?.has(a.g.id) && lineHolds(w, a.g)), pace1 = a => (a.g.tf?.sys === sys && a.g.tf.vSus > 0 ? a.g.tf.vSus : 0) * (SPEEDS[a.g.speed] ?? 1);
+  { // a gap in the first rank is closed from the second; a reserve sent in takes one at once, or lengthens the line at its nearer end
+   const here = new Map(has.map(a => [a.g.id, a]));for (const id of Object.keys(L.slot)) if (here.has(id)) delete L.gone[id];else L.gone[id] ??= w.time;
+   const gaps = Object.keys(L.gone).filter(id => L.slot[id][3] === 0 && w.time - L.gone[id] >= LINE.fillS), swap = (id, by) => { const v = L.slot[id];L.slot[id] = L.slot[by];L.slot[by] = [v[0], v[1], v[2], v[3], L.slot[id][4]];L.slot[id][4] = v[4];gaps.splice(gaps.indexOf(id), 1); }, away = (id, by) => Math.abs(L.slot[id][1] - L.slot[by][1]);
+   for (const a of has) { const id = a.g.id, v = L.slot[id];if (reliefOn(w, a.g)?.st !== 'in' || v[3] === 0) continue;const n = gaps.sort((a, b) => away(a, id) - away(b, id))[0];if (n) swap(n, id);
+    else { const l = has.filter(b => L.slot[b.g.id][3] === 0).map(b => L.slot[b.g.id]);if (!l.length) continue;const s = v[1] < 0 ? -1 : 1, q = l.reduce((a, b) => b[1] * s > a[1] * s ? b : a);L.slot[id] = [q[0], clamp(q[1] + s * (q[4] + v[4]) / 2, -FIELD.half, FIELD.half), v[2], 0, v[4]]; } }
+   for (const id of [...gaps]) { const n = has.filter(a => L.slot[a.g.id][3] === 1).sort((a, b) => away(id, a.g.id) - away(id, b.g.id))[0];if (n && away(id, n.g.id) < FIELD.row) swap(id, n.g.id); }
   }
-  const f = hdgVec(L.hdg), v = L.e ? sub(L.e, L.ref) : null, D = v ? Math.max(v[0] * f[0] + v[2] * f[2], (L.stand || 12000) * .7) : 1e7;L.was = {};
-  for (const a of on) { const q = linePlace(L, D, L.slot[a.g.id]);out.set(a.g.id, q);L.was[a.g.id] = q.p; }
+  const on = has.filter(a => pace1(a) > 0 && groupOrder(w, a.g).type === 'attack');if (on.length < LINE.min) { L.e = null;L.turning = false;continue; }
+  const foes = foundFoes(w, sd.id, us);if (!foes.length) { L.e = null;continue; }
+  { // where his front is, and how wide
+   const c = foeClusters(w, sd.id, foes)[0], n = foes.filter(f => len(sub(f.p, c.c)) < LINE.near), l = n.length ? n : foes, f = hdgVec(L.hdg), m = midOf(l.map(q => q.p)), ahead = q => (q.p[0] - m[0]) * f[0] + (q.p[2] - m[2]) * f[2], to = l.map(q => [ahead(q), q.u ? unitStrength(q.u) : 1]).sort((a, b) => a[0] - b[0]), all = to.reduce((k, q) => k + q[1], 0);let k = 0, x = to[0][0];for (const q of to) if ((k += q[1]) >= all * LINE.front) { x = q[0];break; }
+   const e = add(m, scale(f, x)), half = Math.max(0, ...l.map(q => Math.abs(-f[2] * (q.p[0] - m[0]) + f[0] * (q.p[2] - m[2]))));
+   if (!L.e) { L.e = e;L.half = half; }else { const d = sub(e, L.e), n = len(d), k = LINE.eye * dt;L.e = n > k ? add(L.e, scale(d, k / n)) : e;L.half += clamp(half - L.half, -k / 3, k / 3); }
+  }
+  // most of the groups are far from their places (they came by another order): the line is laid where they are
+  { const f = hdgVec(L.hdg), r = [-f[2], 0, f[0]], d = on.filter(a => a.g.tf?.sys === sys).map(a => { const q = L.slot[a.g.id], p = was[a.g.id] || add(add(L.ref, scale(f, q[0])), scale(r, q[1]));return sub(a.g.tf.ref, p); });
+   if (d.length && mid(d.map(q => hyp(q[0], q[2]))) > LINE.adrift) { L.ref = add(L.ref, [mid(d.map(q => q[0])), 0, mid(d.map(q => q[2]))]);const v = sub(L.e, L.ref);if (hyp(v[0], v[2]) > 3000) L.hdg = Math.atan2(v[2], v[0]);for (const k of Object.keys(was)) delete was[k]; } }
+  const pm = mid(on.map(pace1)), sound = on.filter(a => pace1(a) >= pm * LINE.sound), pace = Math.min(...sound.map(pace1)) * LINE.pace, wide = Math.max(1, ...on.map(a => hyp(L.slot[a.g.id][0], L.slot[a.g.id][1])));
+  const lag = Math.max(0, ...sound.filter(a => a.g.tf?.sys === sys && was[a.g.id]).map(a => len(sub(a.g.tf.ref, was[a.g.id]))).filter(d => d < LINE.lost)), v0 = pace * clamp(1 - (lag - LINE.lag0) / LINE.lag, LINE.slowest, 1);
+  { const v = sub(L.e, L.ref), h = hyp(v[0], v[2]) > 3000 ? Math.atan2(v[2], v[0]) : L.hdg, k = v0 * LINE.turn / wide * dt, off = angle(h - L.hdg);if (Math.abs(off) > LINE.aside) L.turning = true;else if (Math.abs(off) < LINE.aligned) L.turning = false;if (L.turning) L.hdg = angle(L.hdg + clamp(off, -k, k)); }
+  const f = hdgVec(L.hdg), want = a => a.g.tf?.rng?.d || 0, sds = on.filter(want).map(a => [want(a), a.m.reduce((k, u) => k + unitStrength(u), 1e-6)]).sort((a, b) => a[0] - b[0]), tot = sds.reduce((n, x) => n + x[1], 0);{ let n = 0;for (const [d, k] of sds) if ((n += k) >= tot / 2) { L.stand = d;break; } }
+  const S = L.stand || 12000, ahead = () => { const v = sub(L.e, L.ref);return v[0] * f[0] + v[2] * f[2]; }, near = clamp(1 - (ahead() - S) / 20000, 0, 1), seat = a => { const q = L.slot[a.g.id], d = want(a);return q[3] === 0 && d ? [q[0] + clamp(S - d, 0, LINE.step) * near, q[1], q[2]] : q; };/* shorter guns stand ahead of the line by what they lack */
+  { const D = ahead(), rem = D - S, k = rem > 0 ? Math.max(1, ...on.map(a => len(sub(linePlace(L, D, seat(a)).p, linePlace({...L, ref: add(L.ref, scale(f, 500))}, D - 500, seat(a)).p)) / 500)) : 1, bars = on.some(a => { const p = linePlace(L, Math.max(D, S * .7), seat(a)).p, d = (want(a) || S) * .8;return foes.some(q => hyp(q.p[0] - p[0], q.p[2] - p[2]) < d); });if (rem > 200 && !bars) L.ref = add(L.ref, scale(f, Math.min(v0 / k, rem / LINE.soft) * dt)); }
+  const D = Math.max(ahead(), S * .7), close = D < S * 1.5;for (const a of on) { const q = linePlace(L, D, seat(a));out.set(a.g.id, {...q, close});L.was[a.g.id] = q.p; }
  }
  return out;
 }
@@ -30342,7 +30352,7 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
  for (const [id, a] of groups) if (!a.m.length) groups.delete(id);
  const foeC = new Map();
  const foeCentre = side => { if (foeC.has(side)) return foeC.get(side); let x = 0, z = 0, n = 0; for (const f of us) if (f.side !== side && !f.warp && known(w, side, f, 2) && seenFighting(w, side, f)) { const p = seenAt(w, side, f); if (!p) continue; x += p[0]; z += p[2]; n++; } const c = n ? [x / n, 0, z / n] : null; foeC.set(side, c); return c; };
- const jointPlan=ctgStations(w,sys,groups,sysOf,battle), lines = battle ? fieldLines(w, sys, us, groups, dt) : null;
+ const jointPlan=ctgStations(w,sys,groups,sysOf,battle), lines = battle ? fieldLines(w, sys, us, groups, dt, jointPlan) : null;
  for (const {g, m, late} of [...groups.values()].sort((a,b)=>Number(jointPlan.get(b.g.id)?.lead===b.g.id)-Number(jointPlan.get(a.g.id)?.lead===a.g.id))) {
   flagFirst(g, m.sort((a, b) => g.units.indexOf(a.id) - g.units.indexOf(b.id)));
   // 2026-12-28 The ships of the group still to come out of hyperspace (one after another: JUMP_STAGGER) have their slots from the first: shared out anew each time one more was there, ships were sent across each other to the far side of the formation.
@@ -30402,7 +30412,7 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
   else if (o.type === 'course' && Number.isFinite(o.hdg)) { course = o.hdg; hFinal = o.hdg; }
   else if (go) hFinal = o.head;
   const joint=jointPlan.get(g.id);if(joint&&joint.lead!==g.id){const lg=w.groups.get(joint.lead),lt=lg?.tf,F=byId.get(lg?.flag);if(lt?.sys===sys||F){const h=lt?.sys===sys?lt.hdg:F.yaw,p=lt?.sys===sys?lt.ref:F.pos;goal=add(p,frameVec(hdgVec(h),joint.slot));hFinal=h;course=null;}}
-  if (!joint && !go) { const q = lines?.get(g.id);if (q) { goal = [q.p[0], clamp(q.p[1], -15000, 15000), q.p[2]];hFinal = q.h;course = null; } }/* 2026-12-30 its place in the line of battle */
+  if (!joint && !go) { const q = lines?.get(g.id);if (q) { hFinal = longX && q.close ? [q.h + Math.PI / 2, q.h - Math.PI / 2].sort((a, b) => Math.abs(angle(a - tf.hdg)) - Math.abs(angle(b - tf.hdg)))[0]/* a line ahead lies across the way to him, as before */ : q.h;const p = hFinal === q.h ? q.p : sub(add(q.p, frameVec(hdgVec(q.h), cen)), frameVec(hdgVec(hFinal), cen));goal = [p[0], clamp(p[1], -15000, 15000), p[2]];course = null; } }/* 2026-12-30 its place in the line of battle */
   if (!(Number.isFinite(hFinal))) hFinal = tf.hdg;
   const dist = goal ? len(sub(goal, tf.ref)) : 0, far = goal && dist > Math.max(4000, 3 * tf.gap), hWant = course != null ? course : far ? Math.atan2(goal[2] - tf.ref[2], goal[0] - tf.ref[0]) : hFinal;
   // FORM-003/004 the turn. Large course changes are made in the mode ordered; small ones (following a target's
