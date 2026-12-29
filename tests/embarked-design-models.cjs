@@ -5,7 +5,7 @@ function setup(){
  const c=vm.createContext({console});
  vm.runInContext(`
  const blueprint={format:'starship-yard',name:'User geometry',hull:{L:80,W:20,H:12},parts:[{id:1,k:'struct',s:[4,6,1]}]};
- const Rts={CRAFT:{dsnSaved:{blueprint,ref:'save:deleted-source'},legacy:{ref:'craft_xwing'},xwing:{}}},R=Rts;
+ const Rts={CRAFT:{dsnSaved:{blueprint,ref:'save:deleted-source'},legacy:{ref:'craft_xwing'},xwing:{}},foldShare:(w,s)=>({land:1,foil:s.foil})/* 2026-12-29 the wings folded through the hatch (tests/hangar-folded-wings-2026-12-28.cjs) */},R=Rts;
  const C={clamp:(n,a,b)=>Math.max(a,Math.min(b,n))};
  const fleet={assets:new Map()},voy={},requests=[],loaded=[];
  const geometry={center:[0,0,0],meshes:{user:{geo:{n:3}}},foils:[{id:17},{id:23}]};

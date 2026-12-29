@@ -16094,6 +16094,13 @@ Object.assign(root.KS_EN.terms,{
  "置く所を選んでください": "Pick a place",
  "作戦開始：{0}。{1}の艦隊が{2} km先に展開しています。": "Operation begins: {0}. The fleet of the {1} is drawn up {2} km ahead.",
  });
+// 2026-12-29 a name with brackets of its own, in a label that puts its size and class in brackets after it
+Object.assign(root.KS_EN.terms,{
+ "クワット軍港・係留リング（大型艦）": "Kuat Naval Harbor, Mooring Ring (Large Ships)",
+ "クワット軍港・係留リング（中型艦）": "Kuat Naval Harbor, Mooring Ring (Medium Ships)",
+ "クワット軍港・係留リング（最大級）": "Kuat Naval Harbor, Mooring Ring (Greatest Ships)",
+ "宇宙港・宇宙ステーション": "Spaceport / Space Station"
+ });
 })(typeof window!=='undefined'?window:globalThis);
 // <reverse-thrust-2026-12-28> the throttle under 0%: astern (user: 逆噴射の後退ができるようにして)
 (function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
