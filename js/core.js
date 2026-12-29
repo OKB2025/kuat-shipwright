@@ -846,6 +846,14 @@ function normalizeFire(k,w){
 // 2026-12-27 (user「専用パーツとして作るのでは無く実際にユーザーも兵装一覧から呼び出せるようにして」「武装やパーツは全てそのように作って。今までのものも」; docs/parts-list-presets-2026-12-27.md): what the bundled designs make out of a part's own settings
 // stands in the parts list by itself. An entry is a part (or a fitting) of the list with its settings made: fit: the settings of a gun; part: those of a part. Nothing here is a part of its own kind: once placed it is an ordinary gun or structure, every
 // setting of which can be changed. A weapon or a part that a design needs and the list does not offer gets its entry here. type: the row of the weapon list's filter. craft: only where the design is a craft (the composite beam burns the hyperdrive of one).
+// 2026-12-28 (user「工廠はもっとリング型のクレーンなどが取り付けられた造船台が並んでる感じになるのでは？」; docs/kuat-ring-berths-2026-12-28.md) A ring crane, as the slipways of Kuat's ring have them (Gfx.yardForm draws those): two hoops the ship on the slip lies in, tied together, four shoes that ride on the slip's rails, a cabin on top and four arms that reach inward.
+// Its axis is the design's x; a mesh in the frame of its part (−½ … ½ each way), so that it takes any size. An ordinary structure once placed.
+const RING_CRANE=(()=>{const v=[],f=[],add=(w,q)=>{const n=v.length;v.push(...w.map(([x,y,z])=>[x/2.5,y/2.1,z/2.1].map(a=>+a.toFixed(4))));f.push(...q.map(t=>t.map(i=>i+n)));},turn=(a,c=Math.cos(a),s=Math.sin(a))=>([x,y,z])=>[x,y*c-z*s,y*s+z*c];
+ const box=(x0,x1,y0,y1,z0,z1,t=p=>p)=>add([[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]].map(t),[[0,3,2,1],[4,5,6,7],[0,1,5,4],[3,7,6,2],[0,4,7,3],[1,2,6,5]]);
+ const hoop=(x0,x1,r0,r1,n)=>{const w=[],q=[];for(let i=0;i<n;i++){const a=i*2*Math.PI/n,c=Math.cos(a),s=Math.sin(a);w.push([x0,c*r1,s*r1],[x1,c*r1,s*r1],[x1,c*r0,s*r0],[x0,c*r0,s*r0]);}for(let i=0;i<n;i++){const a=i*4,b=(i+1)%n*4;for(let k=0;k<4;k++){const l=(k+1)%4;q.push([a+k,b+k,b+l,a+l]);}}add(w,q);};
+ hoop(-1,-.55,.92,1,32);hoop(.55,1,.92,1,32);for(let i=0;i<12;i++)box(-.54,.54,.945,.975,-.03,.03,turn((i+.5)*Math.PI/6));for(let i=0;i<4;i++)box(-1.25,1.25,.985,1.05,-.055,.055,turn((i+.5)*Math.PI/2));box(-1.1,1.1,1.002,1.045,-.12,.12);
+ for(const [a,r,u] of [[.4,.46,.45],[1.9,.3,-.4],[3.2,.18,.3],[5,.4,.45]]){const t=turn(a);box(-.2,.2,1-r-.06,.94,-.028,.028,t);box(Math.min(u,u*.3),Math.max(u,u*.3),1-r-.2,1-r-.062,-.018,.018,t);box(u*.6-.18,u*.6+.18,1-r-.24,1-r-.202,-.05,.05,t);}
+ return Object.freeze({v,f});})();
 const LIST_PRESETS=Object.freeze([
  {id:'gunTrack',name:'追尾レーザー砲',sub:'標的へ数度だけ向く。口径 0.12 m・砲身 3.5 m',k:'claser',type:'laser',fit:{boreM:.12,barrelM:3.5,nozzle:'track'}},
  {id:'gunMerge',name:'合成レーザー砲',sub:'2門以上を1本の強い光線に束ねる。口径 0.12 m・砲身 1.9 m',k:'claser',type:'laser',craft:true,fit:{boreM:.12,barrelM:1.9,fire:{hz:1,recoil:true,merge:true}}},
@@ -866,6 +874,7 @@ const LIST_PRESETS=Object.freeze([
  {id:'walkerFooting',name:'逆さの足場',sub:'下に歩行兵器を逆さまに立てる構造物',k:'struct',part:{footing:{box:[30,30,20]}}},
  {id:'cargoContainer',name:'貨物コンテナ',sub:'中が貯蔵区画の箱。大きさも中身も選べる',k:'struct',part:{zoneFill:'storage'}},
  {id:'landingPad',name:'離着陸場',sub:'上に艦や機体が降りる構造物',k:'struct',part:{pad:{mpa:100}}},
+ {id:'ringCrane',name:'リング型クレーン',sub:'造船台の艦を囲む輪。内側へ腕が伸びる構造物',k:'struct',part:{form:'mesh',s:[20,120,120],mesh:RING_CRANE}},
  {id:'ringBombBay',name:'円筒型爆弾倉',sub:'外壁の爆弾投下装置から落とし続ける',k:'bombBay',part:{bayRing:true}},
 ].map(q=>{for(const n of ['fit','part'])if(q[n]){for(const v of Object.values(q[n]))if(v&&typeof v==='object')Object.freeze(v);Object.freeze(q[n]);}return Object.freeze(q);}));
 const listPreset=id=>LIST_PRESETS.find(q=>q.id===id)||null;
@@ -10129,7 +10138,7 @@ function normalizeAirWings(rows){
   if(type)return {id,name,type,size:stowSize(craftDims(type)),count,...grouping};
   // A row set to a size by hand (type null) keeps it; a row without a type takes the one its name names.
   // v21 a craft of the player's own design: its outer box, and its snapshot (cleanDesignCraft)
-  const design=r.design?cleanDesignCraft(r.design):null,dims=cleanDims(r.dims)||design?.dims;return dims?{id,name,dims,size:stowSize(dims),count,...grouping,...(design?{design}:{})}:{id,name,...(r.type===null?{type:null}:{}),size,count,...grouping};
+  const design=r.design?cleanDesignCraft(r.design):null,dims=cleanDims(r.dims)||design?.dims;return dims?{id,name,dims,size:stowSize(foldedDims(design,dims)||dims),count,...grouping,...(design?{design}:{})}:{id,name,...(r.type===null?{type:null}:{}),size,count,...grouping};
  });
 }
 // v19 Carried ships (艦艇の搭載). A small ship rides in a larger one's hangar in
@@ -10225,6 +10234,20 @@ function craftDims(type){const t=CRAFT_TYPES[type];return t?(t.stow||t.dims).sli
 // 8.82 m box, the size of the table's TIE/LN row before the fighters left the table (the figures it gave stay as they were).
 const DECK_REF_CRAFT_DIMS=Object.freeze([7.24,6.4,8.82]);
 function airWingDims(r){return craftDims(r.type)||cleanDims(r.dims)||legacyCraftDims(r.size);}
+// 2026-12-28 (user「作って」 to「格納庫で翼を畳めるように」, docs/hangar-folded-wings-2026-12-28.md) A craft whose wings turn on hinges (wing.foil: landing wings and S-foils alike) stands in a hangar, on a deck and in a hatch with
+// them folded: every wing at its own stowed angle, worked out from the design by the pose the editor, the trial and the landing draw (foilPose). craft.folded = {d: its box then [L, W, H], at: that box's middle from the middle
+// of the craft as it flies}. No craft is named and no figure is written by hand; a craft without such wings has none and stands in its whole box. dims, the craft in flight (what a shot strikes, its place in a formation), stays.
+const hasFoldingWings=parts=>Array.isArray(parts)&&parts.some(p=>p?.wing?.foil===true);
+function foldedBox(ship){
+ if(!hasFoldingWings(ship?.parts))return null;const pose=new Map();for(const w of ship.parts)if(isFoil(w)){const q=foilPose(ship,w,w.wing.stow);if(q)for(const [list,l] of [['p',q.parts],['f',q.fits]])for(const x of l)pose.set(list+x._poseOf,x);}
+ if(!pose.size)return null;const at=(list,l)=>(l||[]).map(q=>pose.get(list+q.id)||q),b=shipBounds(ship,{simple:true/* without the plating on the faces and the engines' shafts, which are measured where the wings are drawn, not where they are folded: centimetres */,parts:at('p',ship.parts),fits:at('f',ship.fits)}),o=shipBounds(ship),r=v=>Math.round(v*100)/100;
+ const d=cleanDims([b[3]-b[0],b[5]-b[2],b[4]-b[1]]);return d?{d,at:[0,1,2].map(i=>r((b[i]+b[i+3]-o[i]-o[i+3])/2))}:null;
+}
+function cleanFolded(f){const d=f&&typeof f==='object'?cleanDims(f.d):null;return d?{d,at:[0,1,2].map(i=>Number.isFinite(f.at?.[i])?clamp(f.at[i],-Math.max(...d),Math.max(...d)):0)}:null;}
+// The folded box of a design's record; null where it has none, and where the row gives the craft another outline by hand (dims): the figures typed in are the ones it stands by.
+function foldedDims(design,dims=null){const f=design?.craft?.folded;return f&&(!dims||!design.dims||dims.every((v,i)=>Math.abs(v-design.dims[i])<.05))?f.d.slice():null;}
+// The box a row's craft takes in the hangar.
+function rowStowDims(r){return r.kind==='ship'?r.dims:foldedDims(r.design,cleanDims(r.dims))||r.dims||airWingDims(r);}
 function groundDims(r){return VEHICLE_TYPES[r.type]?.dims.slice()||cleanDims(r.dims)||legacyVehicleDims(r.size);}
 // ---------- v20 stowage by size and shape ----------
 // A craft or vehicle fits a bay when its box, with STOW_GAP of clearance on every side, fits the
@@ -10369,7 +10392,7 @@ function aviationStatus(ship,info,opts){
  const capacity=Math.floor(rawCapacity+AVIATION_EPSILON),connectedCapacity=Math.floor(rawConnected+AVIATION_EPSILON);
  const maxAircraftSize=Math.max(0,...bays.map(p=>p.capacity)),connectedMaxAircraftSize=Math.max(0,...bays.filter(p=>p.connected).map(p=>p.capacity));
  // 2026-12-11 #112 the hangars as built (no load: the figures a fleet reads, as before) or, with opts.planned, holding the design's planned load (its checks).
- const air=opts?.planned?normalizeAirWings(ship.plannedAir).map(r=>({...r,kind:r.kind==='ship'?'ship':'craft',dims:r.dims||airWingDims(r)})):[];
+ const air=opts?.planned?normalizeAirWings(ship.plannedAir).map(r=>({...r,kind:r.kind==='ship'?'ship':'craft',dims:rowStowDims(r),...(r.kind!=='ship'&&foldedDims(r.design,cleanDims(r.dims))?{folded:true}:{})})):[];
  const veh=!opts?.planned?[]:expandGroundForces(ship.plannedGround).filter(r=>r.kind==='vehicle').map(r=>({...r,kind:'vehicle',dims:groundDims(r),size:r.size,massT:vehicleLoad(r).massT/* 2026-12-27 a clamp holds no more than it may, by the mass the planned load weighs it with */}));
  const flapDoor=hasFlapDoor(ship)/* #87 (user 2026-12-09): a carrier puts its vehicles down by shuttle and landing craft, so its own doors do not matter; the flap is for a vessel that goes down itself */,st=stowLoad(bays.concat(hung),air,veh),wingsOut=st.wings.map(r=>({...r,kind:r.kind==='ship'?'ship':undefined})),vehicles=st.vehicles;
  let usedSize=0,embarkedSize=0,deployableSize=0,requestedCount=0,embarkedCount=0,deployableCount=0,combatDeployable=0,shipCount=0,shipEmbarked=0,shipDeployable=0;
@@ -14291,6 +14314,7 @@ function fleetProfile(S,name,ship){
  if(ship&&S.heat){const H=heatProfileOf(out,S);if(H)out.heat=H;}
  // v25 S-foils (hull section of the hinge, deploy time, jam threshold), the sensor suite and the radar cross-section
  if(ship&&S.wings?.length){const [X0,X1]=shipSpan(ship),cuts=hullSectionShares(ship).cuts,fs=S.wings.filter(x=>x.foil);if(fs.length)out.foils=fs.map(x=>({id:x.id,n:x.name+' #'+x.id,T:x.T,...(x.land?{land:true}:{}),sec:heatSec(x.pivot?.[0]??(X0+X1)/2,X0,Math.max(1,X1-X0),cuts),jam:+x.jamAt.toFixed(3)}));}
+ if(ship&&out.foils&&S.cls?.craft){const f=foldedBox(ship);if(f)out.folded=f.d;}/* 2026-12-28 the box a craft stands in aboard and goes through a hatch in (fleetAirCraftDims) */
  if(S.sens)out.sens={...S.sens};if(S.dims)out.sigma=Math.round((S.dims[0]*S.dims[2]+S.dims[1]*S.dims[2]+S.dims[0]*S.dims[1])/3);
  return referenceSpeedProfile(out,ship?.reference||S.reference||'');
 }
@@ -14393,6 +14417,7 @@ function gateMouth(ship,ps){
   // the place with the most room about it: the best of some cells of the opening, then a step at a time
   let r=-1,x=0,z=0;const few=hole.length>400?hole.filter((_,i)=>i%Math.ceil(hole.length/400)===0):hole;for(const q of few){const v=gateRoom(seg,...q);if(v>r){r=v;[x,z]=q;}}
   for(let s=Math.max(cell,r*.2);s>r*1e-4+1e-6;){let to=null;for(let k=0;k<8;k++){const a=k*Math.PI/4,u=x+Math.cos(a)*s,v=z+Math.sin(a)*s,q=s<r?gateRoom(seg,u,v):-1;/* (never over the rim) */if(q>r*(1+1e-7)){r=q;to=[u,v];}}if(to)[x,z]=to;else s/=2;}
+  if(ax!==1){const mean=[0,1].map(i=>hole.reduce((n,q)=>n+q[i],0)/hole.length),v=gateRoom(seg,...mean);if(v>=r*.95)[x,z,r]=[...mean.map(q=>Math.abs(q)<cell*.5?0:+q.toFixed(1)),v];}/* 2026-12-28 in a long opening the circle can lie anywhere: a door's is in the middle */
   const cast=a=>{const dx=Math.cos(a),dz=Math.sin(a);let best=Infinity;for(let i=0;i<seg.length;i+=4){const px=seg[i]-x,pz=seg[i+1]-z,ex=seg[i+2]-seg[i],ez=seg[i+3]-seg[i+1],D=dx*ez-dz*ex;if(Math.abs(D)<1e-12)continue;const w=(px*ez-pz*ex)/D,u=(px*dz-pz*dx)/D;if(w>=0&&u>=-1e-9&&u<=1+1e-9&&w<best)best=w;}return Number.isFinite(best)?best:r;},edges=gateEdges(cast,at.map(q=>[q[0]-x,q[1]-z]),r),rim=Array.from({length:GATE.rays},(_,k)=>{const a=k/GATE.rays*2*Math.PI;return Math.min(cast(a),...edges.map(e=>gateEdgeAt(e,a)));});
   if(r>1&&r<=Math.max(b[2]-b[0],b[3]-b[1])/2)/* (a way out through the drawing's own gaps is no mouth) */return {ax,U,V,c:[x,z],d:2*r,rim,edges};
  }
@@ -14405,15 +14430,23 @@ function gateFigures(ship,S){
  const info=S?.info,[G,Y,T]=GATE.kinds.map(k=>gateDevices(ship,info,k)),c=shipCenter(ship,S),m=gateMouth(ship,G),why=[];let gate=null;
  if(m?.dish!=null)gate={at:m.at.map((v,i)=>+(v-c[i]).toFixed(1)),dish:m.dish,dir:m.dir,d:+m.d.toFixed(1),rim:m.rim.map(v=>+v.toFixed(1)),n:G.length};
  else if(m){const at=[0,0,0];at[m.U]=m.c[0];at[m.V]=m.c[1];at[m.ax]=G.reduce((n,p)=>{const b=partAABB(p);return n+(b[m.ax]+b[m.ax+3])/2;},0)/G.length;gate={at:at.map((v,i)=>+(v-c[i]).toFixed(1)),ax:m.ax,d:+m.d.toFixed(1),rim:m.rim.map(v=>+v.toFixed(1)),...(m.edges?.length?{edges:m.edges}:{}),n:G.length};}
- if(G.length&&!m)why.push('mouth');if(gate&&!gateFaces(gate,ship.shipClass==='facility'))why.push('facing');const powerW=gatePowerW(ship,id=>!!info?.[id]?.overlap);if(S&&Y.length&&!S.cls?.station)why.push('class');if(S&&powerW>0&&!((S.power||0)>=powerW*GATE.need))why.push('power');if(G.length&&!T.length)why.push('post');if(T.length&&!G.length)why.push('gate');return {gate,cover:Y.length>0,post:T.length>0,powerW,why};
+ if(G.length&&!m)why.push('mouth');if(gate&&!gateFaces(gate,ship.shipClass==='facility')&&!gateDoor({gate,cover:Y.length>0}))why.push('facing');const powerW=gatePowerW(ship,id=>!!info?.[id]?.overlap);if(S&&Y.length&&!S.cls?.station)why.push('class');if(S&&powerW>0&&!((S.power||0)>=powerW*GATE.need))why.push('power');if(G.length&&!T.length)why.push('post');if(T.length&&!G.length)why.push('gate');return {gate,cover:Y.length>0,post:T.length>0,powerW,why};
 }
 // Whether the mouth looks at the planet's shield: an opening from top to bottom; a dish turned up on the ground, down in orbit.
+// 2026-12-28 (user「自動生成されてる青いところをそのままシールドゲートにして奥まで続ければ？」; docs/kuat-ring-berths-2026-12-28.md) An opening that goes through from bow to stern or from side to side, on a station that projects no planet's shield: the projectors stretch a shield across that opening alone,
+// the door of a dock. S: the profile's skyGate. → {ax, U, V, at, d, rim} as the gate has it, or null.
+const gateDoor=S=>{const g=S?.gate;return g&&!S.cover&&g.dish==null&&(g.ax===0||g.ax===2)?g:null;};
+// A place p in the station's own axes about its middle, seen from the door: {s: m before (−) or behind (+) it, u, v: across it}.
+const doorAt=(g,p)=>{const [U,V]=g.ax===0?[2,1]:[0,1];return {s:p[g.ax]-g.at[g.ax],u:p[U]-g.at[U],v:p[V]-g.at[V]};};
+// Where the way from a to b (in those axes) meets a door that is open so far (0…1): the share of the way, or null (it does not cross it, passes it outside its rim, or goes through what is open).
+function doorStop(g,a,b,open=0,r=0){const A=doorAt(g,a),B=doorAt(g,b);if(A.s>=0===B.s>=0)return null;const t=A.s/(A.s-B.s),u=lerp(A.u,B.u,t),v=lerp(A.v,B.v,t);if(!gateHas(g,u,v,1))return null;if(open>0){let ok=gateHas(g,u,v,open);for(let k=0;k<8&&ok&&r>0;k++)ok=gateHas(g,u+Math.cos(k*Math.PI/4)*r,v+Math.sin(k*Math.PI/4)*r,open);if(ok)return null;}return t;}
 const gateFaces=(g,ground=false)=>!!g&&(g.dish!=null?(g.dir?.[1]||0)*(ground?1:-1)>.3:g.ax===1);
 function gateStats(ship,S){
  S.berths=mooringList(ship,S);if(!S.berths.length)delete S.berths;else if(!S.cls?.station||S.cls.ground)S.warnings.push({lv:'warn',code:'mooring-class',text:'係留装置は、動かない「バトルステーション」に置いた時だけ働きます。',targets:[{tab:'mod',group:'support',part:'mooring'}]});
  const g=gateFigures(ship,S);if(!g){delete S.skyGate;return;}S.skyGate=g;const say=(lv,code,text)=>S.warnings.push({lv,code:'sky-gate-'+code,text,targets:[{tab:'mod',group:'support',part:'gateProj'}]}),W=new Set(g.why);
  if(W.has('mouth'))say('warn','mouth','門の口になる穴がありません。ゲート投射器は、船体と構造物を貫く穴の近くか、パラボラ（皿）の軸の上に置いてください。');
  if(W.has('facing'))say('warn','facing',ship.shipClass==='facility'?'門の口が上を向いていません。シールドに届かないため門は開きません。':'門の口が上下に通っていません。シールドに届かないため門は開きません。');
+ if(!W.has('facing')&&gateDoor(g))say('info','door','門の口が横に通っています。惑星シールドには届かず、その口だけを塞ぐシールドゲートになります。');
  if(W.has('class'))say('warn','class','惑星シールドを張れるのは「バトルステーション」と「地上施設」だけです。この種別では投射器は働きません。');
  if(W.has('power'))say('warn','power','電力が足りず、惑星シールドと門を保てません。反応炉を増やしてください。');
  if(W.has('post'))say('warn','post','通行管制室がありません。門は閉じたままになります。');
@@ -14721,13 +14754,40 @@ function deckRows(b,dims){
  const lay=(l,w,turn)=>{const across=Math.floor((A+g)/(w+g)+1e-9),rows=Math.floor((D+g)/(l+g)+1e-9);return {deep:l,wide:w,across,rows,n:across*rows,turn};},a=lay(d[0],d[1],false),z=lay(d[1],d[0],true),o=z.n>a.n?z:a,n=b.area<b.L*b.W*(1-1e-9)?Math.min(o.n,Math.floor(b.area/((d[0]+g)*(d[1]+g))+1e-9)):o.n;return n>0?{...o,n,h:d[2]}:null;
 }
 // The place `k` of a row whose near edge lies `at` metres in from the opening: the craft's centre in the ship's frame (its belly on the floor, or its back under the ceiling where it hangs).
-function deckPlace(b,o,at,k){const D=b.ax===0?b.L:b.W,g=STOW_GAP,x=b.s*(D/2-at-o.deep/2),z=(k-(o.across-1)/2)*(o.wide+g),q=[b.c[0],0,b.c[2]];q[b.ax]+=x;q[2-b.ax]+=z;q[1]=b.c[1]+(b.hang?b.H/2-STOW_GAP/2-o.h/2:-b.H/2+o.h/2)+(b.hang?0:b.tip*(q[0]-b.c[0]));return q;}
-// The way out from a place through a mouth: up off the floor (DECK_OPS.lift), then straight to the opening, abreast of where it stood as far as the opening is that wide. {via: over its place, out: where it passes the mouth, len, t: seconds}.
+function deckPlace(b,o,at,k){const D=b.ax===0?b.L:b.W,g=STOW_GAP,x=b.s*(D/2-(b.run?at<b.run.seam?at+b.run.free:at-b.run.seam:at)-o.deep/2),z=(k-(o.across-1)/2)*(o.wide+g),q=[b.c[0],0,b.c[2]];q[b.ax]+=x;q[2-b.ax]+=z;q[1]=b.c[1]+(b.hang?b.H/2-STOW_GAP/2-o.h/2:-b.H/2+o.h/2)+(b.hang?0:b.tip*(q[0]-b.c[0]));return q;}
+// The way out from a place through a mouth: up off the floor (DECK_OPS.lift), then straight to the opening, abreast of where it stood as far as the opening is that wide. {via: over its place, out: where it passes the mouth, len, t: seconds,
+// a, b: where in the opening that is, metres along its long axis and across it, wa, wb: what the craft takes up there}.
+// at: the place, and after it (2026-12-28, deckLanes) the lane of the opening the craft is given: [x, y, z, it stands turned, a, b].
+const mouthUp=m=>{const n=m.n,ax=m.ax||[1,0,0];return [n[1]*ax[2]-n[2]*ax[1],n[2]*ax[0]-n[0]*ax[2],n[0]*ax[1]-n[1]*ax[0]];};
+// What a craft standing in a bay takes up of the opening along its long axis and across it: out by a side it goes nose first, up or down as it stands.
+function mouthSize(b,m,dims,turn){
+ const f=[0,0,0];f[turn?2-b.ax:b.ax]=1;const lie=Math.abs(m.n[1])>.7,ax=m.ax||[1,0,0],stands=!lie&&Math.abs(ax[1])>.7,size=v=>{if(!lie)return dims[1];const k=Math.min(1,Math.abs(v[0]*f[0]+v[2]*f[2]));return k*dims[0]+Math.sqrt(1-k*k)*dims[1];};
+ return {wa:stands?dims[2]:size(ax),wb:lie||stands?size(mouthUp(m)):dims[2],lie,stands};
+}
+// 2026-12-28 (user「発艦速度をもっと上げて」, docs/launch-rate-2026-12-28.md) The lanes in which craft go out of a mouth side by side: as many as fit abreast, with STOW_GAP between them, in what the opening and the deck behind it have in common
+// (out of a side: one layer, off the one floor; up or down: over the whole opening). [{a, b}: metres along the opening's long axis and across it], one at the least.
+function deckLanes(b,m,dims,turn){
+ const {wa,wb,lie,stands}=mouthSize(b,m,dims,turn),ax=m.ax||[1,0,0],up=mouthUp(m),rc=sub(b.c,m.p),g=STOW_GAP;
+ const row=(open,wide,v)=>{const half=Math.abs(v[0])*b.L/2+Math.abs(v[2])*b.W/2,c=dot(rc,v),lap=[Math.max(-open/2,c-half),Math.min(open/2,c+half)],[lo,hi]=lap[1]-lap[0]>=wide?lap:[-open/2,open/2]/* the racks hang beside their opening (the Imperial's belly): craft go out through the whole of it */,n=Math.floor((hi-lo+g)/(wide+g)+1e-9);if(n<1)return [(lo+hi)/2];const step=n>1?(hi-lo-wide)/(n-1):0;return Array.from({length:n},(_,i)=>n>1?lo+wide/2+i*step:(lo+hi)/2);};
+ const A=stands?[0]:row(m.o?.[0]||0,wa,ax),B=lie||stands?row(m.o?.[1]||0,wb,up):[0],out=[];for(const a of A)for(const q of B)out.push({a,b:q});return out;
+}
 function deckWay(b,m,at,dims){
- const w=Math.max(0,(m.o?.[0]||0)/2-dims[1]/2),h=Math.max(0,(m.o?.[1]||0)/2-dims[1]/2),n=m.n,ax=m.ax||[1,0,0],up=[n[1]*ax[2]-n[2]*ax[1],n[2]*ax[0]-n[0]*ax[2],n[0]*ax[1]-n[1]*ax[0]],r=sub(at,m.p),lie=Math.abs(n[1])>.7;
- const out=add(add(m.p,mul(ax,clamp(dot(r,ax),-w,w))),lie?mul(up,clamp(dot(r,up),-h,h)):[0,0,0]),via=b.hang?at.slice():[at[0],Math.max(at[1]+Math.min(DECK_OPS.hover,Math.max(0,b.H-dims[2])/2),lie?at[1]:Math.min(out[1],b.c[1]+b.H/2-dims[2]/2)),at[2]],L=len(sub(out,via));
+ const w=Math.max(0,(m.o?.[0]||0)/2-dims[1]/2),h=Math.max(0,(m.o?.[1]||0)/2-dims[1]/2),ax=m.ax||[1,0,0],up=mouthUp(m),r=sub(at,m.p),lie=Math.abs(m.n[1])>.7,own=at.length>5;
+ const A=own?at[4]:clamp(dot(r,ax),-w,w),B=own?at[5]:lie?clamp(dot(r,up),-h,h):0,out=add(add(m.p,mul(ax,A)),mul(up,B)),via=b.hang?at.slice(0,3):[at[0],Math.max(at[1]+Math.min(DECK_OPS.hover,Math.max(0,b.H-dims[2])/2),lie?at[1]:Math.min(out[1],b.c[1]+b.H/2-dims[2]/2)),at[2]],L=len(sub(out,via));
  return {via,out,len:L,t:DECK_OPS.lift+L/DECK_OPS.speed};
 }
+// 2026-12-28 (user「滑走路があるのだから進みながら斜め前に出ていけばいい」, docs/launch-rate-2026-12-28.md) A deck under a long opening (b.run = {free: the length kept clear ahead of the first row, seam: where the rows go on
+// ahead of it once the rest of the deck is full}) is a runway: a craft lifts off its place, gathers way along the deck toward the bow and climbs out forward over the end of the opening. DECK_RUN: a: m/s² along it ★; out: m run
+// before it counts as out of the hatch, t: seconds that takes; slope: rise per metre it climbs at in the end (20°), reach: m by which it does; gap: seconds between two craft from the same place; lip: m over the edge; short: m
+// of deck ahead below which it goes up over the edge first.
+const DECK_RUN=Object.freeze({least:200/* ★ m: the shortest opening it is done in */,share:.4/* ★ */,free:260/* ★ m */,a:240,out:90,t:Math.sqrt(2*90/240),slope:.36,reach:150,gap:.42,lip:1,short:40});
+// at: its place [x, y, z, turned, over: how high (m) what stands ahead of it is]. {via: where it hovers, y: its height there, c, X: height gained is c x² up to X m along, then slope a metre, t, side: where across the opening it goes}.
+function deckRun(b,m,at,dims){
+ const q=2-b.ax,edge=m.p[b.ax]+b.s*(m.o[0]/2),room=(edge-at[b.ax])*b.s-dims[0]/2,floor=at[1]-dims[2]/2,over=at[4]>0?at[4]+DECK_OPS.hover:DECK_OPS.hover/2,need=Math.max(0,m.p[1]+DECK_RUN.lip-floor-over),up=room<DECK_RUN.short?need:0;
+ let X=DECK_RUN.reach,slope=DECK_RUN.slope,c=slope/(2*X);const rise=room<=0?0:room<X?c*room*room:c*X*X+slope*(room-X);if(!up&&rise<need){if(room<X){c=need/(room*room);X=room;slope=2*c*X;}else{X=Math.max(1,2*(room-need/slope));c=slope/(2*X);}}
+ const y=at[1]+over+up,w=Math.max(0,m.o[1]/2-dims[1]/2-.3),side=m.p[q]+clamp(at[q]-m.p[q],-w,w),via=at.slice(0,3);via[1]=y;return {via,y,c,X,slope,side,t:DECK_OPS.lift+DECK_RUN.t};
+}
+const deckClimb=(r,x)=>x<=0?0:x<r.X?r.c*x*x:r.c*r.X*r.X+r.slope*(x-r.X);
 // A craft of height h can fly over what stands (of height top) in a bay.
 function deckOver(b,h,top){return b.hang||b.up||!(top>0)||top+h+2*DECK_OPS.hover<=b.H+1e-9;}
 // ---------- ground vehicles in a ship's hatch ----------
@@ -14949,7 +15009,7 @@ function fleetMissileStep(u,dt,active=false,options={}){
  if(out.length&&u.pw){u.pw.activeWeaponFire=true;u.pw.activeCombatPower=true;}return out;
 }
 function missileLaunchWorld(u,packet,target){
- const vector=q=>Array.isArray(q)&&q.length===3&&q.every(Number.isFinite),c=Math.cos(u.yaw||0),s=Math.sin(u.yaw||0),rotate=q=>[q[0]*c-q[2]*s,q[1],q[0]*s+q[2]*c],physical=isConcussionLauncher(packet.kind)&&vector(packet.muzzle)&&vector(packet.axis)&&len(packet.axis)>1e-9;
+ const vector=q=>Array.isArray(q)&&q.length===3&&q.every(Number.isFinite),c=Math.cos(u.yaw||0),s=Math.sin(u.yaw||0),X=climbFrame(u),rotate=X?q=>frameOut(X,q):q=>[q[0]*c-q[2]*s,q[1],q[0]*s+q[2]*c],physical=isConcussionLauncher(packet.kind)&&vector(packet.muzzle)&&vector(packet.axis)&&len(packet.axis)>1e-9;
  const origin=physical?add(u.pos,rotate(packet.muzzle)):add(u.pos,[0,u.p.height?u.p.height*.3:50,0]),axis=physical?norm(rotate(packet.axis)):target?norm(sub(target.pos,origin)):[c,0,s];
  return {origin,axis,physical};
 }
@@ -14973,7 +15033,15 @@ function fleetOrder(b,id,order){
 const fleetAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // 2026-12-04 (docs/judgment-audit-2026-12-04.md G-4) the bearing in the unit's own frame: x along its nose, y up, z = nose × up. A unit
 // with a 3D attitude (a craft, u.att) is judged in it, as craftGunsBear and surfaceFireQuery judge it; a ship (yaw alone) as before.
-function unitFrame(u){const A=u?.att;if(A&&Array.isArray(A.f)&&Array.isArray(A.up)&&len(A.f)>1e-9){const f=norm(A.f),zr=cross(f,A.up),zl=len(zr);if(zl>1e-9){const z=mul(zr,1/zl);return {f,up:cross(z,f),z};}}return null;}
+// 2026-12-28 (docs/sphere-heading-2026-12-28.md) A ship on a course up or down has its bow at u.climb (rad over the level, −: under it) as well as at u.yaw: {f, up, z}, or null for a
+// level ship, which goes by its yaw alone as before. A ship that is flown by hand has its own frame (swFrameOf), a craft its attitude (u.att).
+const CLIMB_MAX=89*Math.PI/180;
+function climbFrame(u){const p=u&&!u.manual&&!u.att&&u.climb||0;if(!p)return null;const c=Math.cos(u.yaw||0),s=Math.sin(u.yaw||0),k=Math.cos(p),y=Math.sin(p);return {f:[k*c,y,k*s],up:[-y*c,k,-y*s],z:[-s,0,c]};}
+// Which way the bow points, and the half sizes of the upright box round the hull that lies along its heading (hullHalf itself for a level ship).
+const frameOut=(X,v)=>[0,1,2].map(k=>v[0]*X.f[k]+v[1]*X.up[k]+v[2]*X.z[k]),frameIn=(X,v)=>[dot(v,X.f),dot(v,X.up),dot(v,X.z)];
+function bowOf(u){return climbFrame(u)?.f||[Math.cos(u?.yaw||0),0,Math.sin(u?.yaw||0)];}
+function hullSpan(u){const h=hullHalf(u.p),X=climbFrame(u);if(!X)return h;const c=Math.abs(X.up[1]),s=Math.abs(X.f[1]);return [h[0]*c+h[1]*s,h[0]*s+h[1]*c,h[2]];}
+function unitFrame(u){const X=climbFrame(u);if(X)return X;const A=u?.att;if(A&&Array.isArray(A.f)&&Array.isArray(A.up)&&len(A.f)>1e-9){const f=norm(A.f),zr=cross(f,A.up),zl=len(zr);if(zl>1e-9){const z=mul(zr,1/zl);return {f,up:cross(z,f),z};}}return null;}
 function fleetArc(u,target,rates){const dx=target.pos[0]-u.pos[0],dy=target.pos[1]-u.pos[1],dz=target.pos[2]-u.pos[2],c=Math.cos(u.yaw||0),s=Math.sin(u.yaw||0),X=unitFrame(u),d=[dx,dy,dz],v=X?[dot(d,X.f),dot(d,X.up),dot(d,X.z)]:[dx*c+dz*s,dy,-dx*s+dz*c],weights=[Math.max(0,v[0]),Math.max(0,-v[0]),Math.max(0,v[2]),Math.max(0,-v[2]),Math.max(0,v[1]),Math.max(0,-v[1])],sum=weights.reduce((a,b)=>a+b,0);return sum?weights.reduce((a,w,i)=>a+w*(rates[i]||0),0)/sum:0;}
 // Remaining capability by module kind: the intact share of each kind (1 where a
 // design has none of that kind, so a missing system never limits anything).
@@ -15228,7 +15296,7 @@ function escortThreat(P,enemies,R=45000){let x=0,y=0,z=0,W=0;for(const e of enem
 // The station lies on the line from the guarded ship's bridge toward the threat, just clear of its hull (where
 // that line leaves the hull box, plus the escort's own half-width and a margin), escorts side by side across it.
 function escortStation(u,P,threat,i=0,n=1){const g=aimPoint(P,'bridge');let d=threat?sub(threat,g):[Math.cos(P.yaw||0),0,Math.sin(P.yaw||0)];d=norm(d);if(!(len(d)>.5))d=[1,0,0];
- const h=hullHalf(P.p),pl=hullLocal(P,g),c=Math.cos(P.yaw||0),sn=Math.sin(P.yaw||0),dl=[d[0]*c+d[2]*sn,d[1],-d[0]*sn+d[2]*c];let out=Infinity;
+ const h=hullHalf(P.p),pl=hullLocal(P,g),c=Math.cos(P.yaw||0),sn=Math.sin(P.yaw||0),X=climbFrame(P),dl=X?frameIn(X,d):[d[0]*c+d[2]*sn,d[1],-d[0]*sn+d[2]*c];let out=Infinity;
  for(let a=0;a<3;a++){if(Math.abs(dl[a])<1e-9)continue;const e=(dl[a]>0?h[a]:-h[a])-pl[a],t=e/dl[a];if(t>=0)out=Math.min(out,t);}if(!Number.isFinite(out))out=0;
  const hu=hullHalf(u.p),gap=out+Math.max(hu[1],hu[2])+400,right=norm([-d[2],0,d[0]]),k=i-(n-1)/2,lat=(hu[0]*1.6+250)*k;
  return add(add(g,mul(d,gap)),add(mul(right,lat),[0,(i%2?1:-1)*Math.min(250,hu[1])*(n>1?1:0),0]));}
@@ -15561,7 +15629,7 @@ function shieldCrossCap(u,want,foes,acc,floors=null,lagS=0){
 // (Only a craft, craftUnit: a ship that carries a craft's field, p.craftShield, faces as a ship; the refill rule reads both as craft.)
 // aim (optional): where the ship's order points it (the strategic map's commanded target, which u.order alone does not name).
 function shieldFaceStep(b,u,dt,aim=null){
- if(!u||u.dead||!Array.isArray(u.pos))return;const head=[Math.cos(u.yaw||0),0,Math.sin(u.yaw||0)];if(!Array.isArray(u.shieldFace)||u.shieldFace.length!==3)u.shieldFace=head;
+ if(!u||u.dead||!Array.isArray(u.pos))return;const head=bowOf(u);if(!Array.isArray(u.shieldFace)||u.shieldFace.length!==3)u.shieldFace=head;
  const byId=id=>id==null?null:(b?.byId?.get?.(id)||(b?.units||[]).find(x=>x.id===id)||null),alive=x=>x&&!x.dead&&Array.isArray(x.pos);let to=null;
  if(craftUnit(u)){let best=Infinity;for(const m of b?.missiles||[]){if(m.target!==u.id||!Array.isArray(m.pos))continue;const d=len(sub(m.pos,u.pos));if(d<best){best=d;to=m.pos;}}
   /* 2026-12-04 S-15 the nearer of the two (spec「自機を照準している敵機かミサイルのうち近いもの」); a missile always came first */
@@ -15896,8 +15964,8 @@ function ionPlan(o,dir,E,d,units,skip){
 // This frame is ephemeral; leaving manual flight restores the normal fleet yaw.
 function swFrameOf(u){const f=u.manual&&u.swFrame;if(!f||!Array.isArray(f.origin)||f.origin.length!==3||!f.origin.every(Number.isFinite)||!Array.isArray(f.axes)||f.axes.length!==3)return null;
  const axes=f.axes.map(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)&&len(v)>1e-12?norm(v):null);if(axes.some(v=>!v)||Math.abs(dot(axes[0],axes[1]))>1e-5||Math.abs(dot(axes[0],axes[2]))>1e-5||Math.abs(dot(axes[1],axes[2]))>1e-5)return null;return {origin:f.origin,axes};}
-function swFrameVector(u,v){const f=swFrameOf(u);if(f)return [0,1,2].map(k=>v[0]*f.axes[0][k]+v[1]*f.axes[1][k]+v[2]*f.axes[2][k]);const c=Math.cos(u.yaw||0),sn=Math.sin(u.yaw||0);return [v[0]*c-v[2]*sn,v[1],v[0]*sn+v[2]*c];}
-function swFrameLocal(u,v){const f=swFrameOf(u);if(f)return f.axes.map(a=>dot(v,a));const c=Math.cos(u.yaw||0),sn=Math.sin(u.yaw||0);return [v[0]*c+v[2]*sn,v[1],-v[0]*sn+v[2]*c];}
+function swFrameVector(u,v){const f=swFrameOf(u);if(f)return [0,1,2].map(k=>v[0]*f.axes[0][k]+v[1]*f.axes[1][k]+v[2]*f.axes[2][k]);const X=climbFrame(u);if(X)return frameOut(X,v);const c=Math.cos(u.yaw||0),sn=Math.sin(u.yaw||0);return [v[0]*c-v[2]*sn,v[1],v[0]*sn+v[2]*c];}
+function swFrameLocal(u,v){const f=swFrameOf(u);if(f)return f.axes.map(a=>dot(v,a));const X=climbFrame(u);if(X)return frameIn(X,v);const c=Math.cos(u.yaw||0),sn=Math.sin(u.yaw||0);return [v[0]*c+v[2]*sn,v[1],-v[0]*sn+v[2]*c];}
 function swMuzzle(u,w){const f=swFrameOf(u),m=Array.isArray(w.mz)?w.mz:[0,0,0];return add(f?.origin||u.pos||[0,0,0],swFrameVector(u,m));}
 // A ray hits the real retained surface mesh when one is available, otherwise
 // the same oriented hull box used by fleet collision. There is no aiming cone.
@@ -15979,7 +16047,7 @@ function swFireReleaseS(k){const C=SW_COMBAT[k];return swBeamKind(k)?C.beamT:Mat
 function swFireHeat(w,ship=false){const J=HEAT.swShot*(ship?swShipShotTT(w):swEnergyTT(w))*TT;return {J,W:J/swFireReleaseS(w?.k)};}
 function swFireHeatDrain(u,i,dt){const x=u.sw?.[i];if(!(x?.fireHeatJ>0)||!(dt>0))return 0;const h=heatOf(u),J=Math.min(x.fireHeatJ,Math.max(0,x.fireHeatW||0)*dt);x.fireHeatJ-=J;if(!(x.fireHeatJ>1e-9))x.fireHeatJ=0;if(h)h.esw[i]=(h.esw[i]||0)+J;return J;}
 // The target's bearing in u's frame: v = [ahead, up, starboard].
-const swLocal=(u,t)=>{const dx=t.pos[0]-u.pos[0],dy=t.pos[1]-u.pos[1],dz=t.pos[2]-u.pos[2],c=Math.cos(u.yaw||0),s=Math.sin(u.yaw||0);return [dx*c+dz*s,dy,-dx*s+dz*c];};
+const swLocal=(u,t)=>{const X=climbFrame(u);if(X)return frameIn(X,sub(t.pos,u.pos));const dx=t.pos[0]-u.pos[0],dy=t.pos[1]-u.pos[1],dz=t.pos[2]-u.pos[2],c=Math.cos(u.yaw||0),s=Math.sin(u.yaw||0);return [dx*c+dz*s,dy,-dx*s+dz*c];};
 // Whether a target is in a superweapon's line or cone of fire, and in range.
 function swInArc(u,w,t){
  if(swBeamKind(w.k))return !!swBeamTrace(u,w,[t]).hit;
@@ -16079,7 +16147,7 @@ function beamArmed(u){return !!u?.comp||compositeReady(u);}
 // What `tt` of it does to ship t from the place `from`, as one shot: from outside a standing field half meets the field and half goes through it, as of a ship's composite beam; from inside one, or with none up, all of it strikes the ship.
 function compositeAmount(t,from,tt,c){const shot=c.burnTT/* it stands on one place: one hole */;if(!(t.shield>0)||shieldShellInside(t,from))return {direct:tt,beamIn:tt,shot};const k=CRAFT_COMPOSITE.pierce;return {sf:tt*(1-k),hull:tt*(1-k),direct:tt*k,shot};}
 // How far along its nose the craft's beam meets ship t (m), or null.
-function compositeReach(u,t,from=u.pos,dir=u.att?.f&&len(u.att.f)>1e-9?norm(u.att.f):[Math.cos(u.yaw||0),0,Math.sin(u.yaw||0)],far=u.p.composite.rangeM){const to=add(from,mul(dir,far)),k=roundMeetsHull(t,from,to);return k==null?null:k*far;}
+function compositeReach(u,t,from=u.pos,dir=u.att?.f&&len(u.att.f)>1e-9?norm(u.att.f):bowOf(u),far=u.p.composite.rangeM){const to=add(from,mul(dir,far)),k=roundMeetsHull(t,from,to);return k==null?null:k*far;}
 // A craft that flies itself: with the nose on the ship it is sent against and that ship within reach by the end of the glow, it glows, then burns for burnS along its nose; what does not meet the ship is lost. Returns the beam to draw, or null.
 function compositeStep(u,dt,o){
  const c=u?.p?.composite;if(!c||!(dt>0))return null;let x=u.comp;const stop=()=>{delete u.comp;return null;};
@@ -16088,7 +16156,7 @@ function compositeStep(u,dt,o){
  if(x.warm>0&&(!t||t.dead||(u.sortie?.bomber?(u.sortie.tgt??x.to)!==x.to:u.order?.type!=='attack'||u.order.target!==x.to)))return stop();/* nothing is lost while it only glows */
  if(x.warm>0){x.warm-=dt;if(x.warm>0)return {from:u.id,k:'composite',mode:'warm',share:1-x.warm/c.warmS};}
  const need=hyperUnitNeedJ(u),tt=Math.min(x.left,c.burnTT*dt/c.burnS),at=t&&!t.dead?compositeReach(u,t):null;x.left-=tt;x.t+=dt;u.hyperE=Math.max(0,(u.hyperE||0)-need*tt/c.burnTT);
- const f=u.att?.f&&len(u.att.f)>1e-9?norm(u.att.f):[Math.cos(u.yaw||0),0,Math.sin(u.yaw||0)],end=add(u.pos,mul(f,at??c.rangeM));if(at!=null){const inc=o.inc?.(t.id);if(inc)combatAdd(inc,t,u.pos,{...compositeAmount(t,u.pos,tt*(o.damage??1),c)},o.aim?.(u,t)||null,u.id);u.dmgDone=(u.dmgDone||0)+tt;}
+ const f=u.att?.f&&len(u.att.f)>1e-9?norm(u.att.f):bowOf(u),end=add(u.pos,mul(f,at??c.rangeM));if(at!=null){const inc=o.inc?.(t.id);if(inc)combatAdd(inc,t,u.pos,{...compositeAmount(t,u.pos,tt*(o.damage??1),c)},o.aim?.(u,t)||null,u.id);u.dmgDone=(u.dmgDone||0)+tt;}
  if(!(x.left>c.burnTT*1e-9)){u.hyperE=0;u.compShots=(u.compShots||0)+1;stop();}
  return {from:u.id,k:'composite',mode:'burn',to:at!=null?[t.id]:[],origin:u.pos.slice(),end,energyTT:tt,dur:dt};
 }
@@ -16134,7 +16202,27 @@ function hullLocal(u,pt){return worldToBody(u,[pt[0]-u.pos[0],pt[1]-u.pos[1],pt[
 // Overlap of two hull boxes: the depth and unit normal (from a toward z) of
 // the shallowest way apart — along one of the boxes' four horizontal axes, or
 // up — and a point between them where they meet. Null when they do not touch.
+// 2026-12-28 The same for hulls that do not both lie level: their boxes in three dimensions, along the faces of each and the edges between them (separating axes).
+function hullAxesOf(u){const X=climbFrame(u);if(X)return [X.f,X.up,X.z];const c=Math.cos(u.yaw||0),s=Math.sin(u.yaw||0);return [[c,0,s],[0,1,0],[-s,0,c]];}
+const hullTilted=(a,z)=>!!(climbFrame(a)||climbFrame(z));
+function hullTiltAxes(a,z){
+ const A=hullAxesOf(a),Z=hullAxesOf(z),ha=hullHalf(a.p),hz=hullHalf(z.p),ext=(h,X,n)=>h[0]*Math.abs(dot(X[0],n))+h[1]*Math.abs(dot(X[1],n))+h[2]*Math.abs(dot(X[2],n)),out=[];
+ const put=n=>{const ea=ext(ha,A,n),ez=ext(hz,Z,n);out.push({n,E:ea+ez,ea,ez});};for(const n of [...A,...Z])put(n);
+ for(const p of A)for(const q of Z){const n=cross(p,q),l=len(n);if(l>.05)put(mul(n,1/l));}return out;
+}
+// How far apart two hulls' boxes are, at least (negative where they overlap).
+// 2026-12-28 When two such hulls going at each other at rv (a's velocity less z's) come within pad: seconds, 0 if they are already, null if they never do.
+function hullTiltMeet(a,z,rv,pad=0,d=sub(z.pos,a.pos)){let t0=-Infinity,t1=Infinity;for(const x of hullTiltAxes(a,z)){const s=dot(d,x.n),r=dot(rv,x.n),E=x.E+pad;if(Math.abs(r)<1e-6){if(Math.abs(s)>=E)return null;continue;}const p=(s-E)/r,q=(s+E)/r;t0=Math.max(t0,Math.min(p,q));t1=Math.min(t1,Math.max(p,q));if(t0>=t1)return null;}return t1<=0?null:Math.max(0,t0);}
+// (hullTiltWay: with the direction, from a toward z, they are that far apart in)
+function hullTiltWay(a,z,d=sub(z.pos,a.pos)){let gap=-Infinity,n=null;for(const x of hullTiltAxes(a,z)){const s=dot(d,x.n),g=Math.abs(s)-x.E;if(g>gap){gap=g;n=s<0?mul(x.n,-1):x.n;}}return {gap,n};}
+const hullTiltGap=(a,z)=>hullTiltWay(a,z).gap;
+function hullTiltOverlap(a,z){
+ const d=sub(z.pos,a.pos),ra=len(hullHalf(a.p)),rz=len(hullHalf(z.p));if(dot(d,d)>=(ra+rz)*(ra+rz))return null;let best=Infinity,hit=null,sg=1;
+ for(const x of hullTiltAxes(a,z)){const v=dot(d,x.n),o=x.E-Math.abs(v);if(o<=0)return null;if(o<best){best=o;hit=x;sg=v>=0?1:-1;}}
+ const k=hit.ea/Math.max(1e-6,hit.ea+hit.ez);return {depth:best,n:mul(hit.n,sg),point:add(a.pos,mul(d,k))};
+}
 function hullOverlap(a,z){
+ if(hullTilted(a,z))return hullTiltOverlap(a,z);
  const ha=hullHalf(a.p),hz=hullHalf(z.p),dx=z.pos[0]-a.pos[0],dy=z.pos[1]-a.pos[1],dz=z.pos[2]-a.pos[2];
  const oy=ha[1]+hz[1]-Math.abs(dy);if(oy<=0)return null;
  const ra=Math.hypot(ha[0],ha[2]),rz=Math.hypot(hz[0],hz[2]);if(dx*dx+dz*dz>=(ra+rz)*(ra+rz))return null;
@@ -16307,13 +16395,13 @@ function hullStrikeAt(t,a,b,was=null){return hullStrike(t,a,b,was)?.at||null;}
 function hullWas(t,dt){const z=t._track?.at(t.manual?-2:-1);if(!z||t.warp||t.hyperBurst||!(dt>0))return t.pos;const l=len(sub(t.pos,z.pos));return l<=Math.max(len(t.velocity||[0,0,0]),len(z.vel||[0,0,0]))*dt*HULL_SWEEP.teleport+1?z.pos:t.pos;}
 // Points of u that can touch another hull: its outer surface along 26 directions (map), or its box's corners and faces.
 const HULL_PROBE_DIRS=(()=>{const out=[];for(const x of [-1,0,1])for(const y of [-1,0,1])for(const z of [-1,0,1])if(x||y||z){const l=Math.hypot(x,y,z);out.push([x/l,y/l,z/l]);}return out;})();
-function hullProbePoints(u){const m=hullRadialOf(u),h=hullHalf(u.p),c=Math.cos(u.yaw||0),s=Math.sin(u.yaw||0),w=l=>[u.pos[0]+l[0]*c-l[2]*s,u.pos[1]+l[1],u.pos[2]+l[0]*s+l[2]*c];
+function hullProbePoints(u){const m=hullRadialOf(u),h=hullHalf(u.p),c=Math.cos(u.yaw||0),s=Math.sin(u.yaw||0),X=climbFrame(u),w=X?l=>add(u.pos,frameOut(X,l)):l=>[u.pos[0]+l[0]*c-l[2]*s,u.pos[1]+l[1],u.pos[2]+l[0]*s+l[2]*c];
  return [u.pos.slice(),...HULL_PROBE_DIRS.map(d=>{if(m){const R=hullRadialAt(m,d);return w([d[0]*R,d[1]*R,d[2]*R]);}const k=1/Math.max(Math.abs(d[0]),Math.abs(d[1]),Math.abs(d[2]));return w([d[0]*k*h[0],d[1]*k*h[1],d[2]*k*h[2]]);})];}
 // The box contact refined against the outer surfaces: the deepest probe point of either ship inside the other's map.
 // Unchanged when neither ship has a map.
 function hullRefine(a,z,c){
  if(!hullRadialOf(a)&&!hullRadialOf(z))return c;let best=null;
- const test=(B,S,sign)=>{if(!hullRadialOf(B))return;const cb=Math.cos(B.yaw||0),sb=Math.sin(B.yaw||0);for(const p of hullProbePoints(S)){const q=hullRadialDepth(B,p);if(!q||best&&q.depth<=best.depth)continue;const n=[q.dir[0]*cb-q.dir[2]*sb,q.dir[1],q.dir[0]*sb+q.dir[2]*cb];best={depth:q.depth,n:n.map(v=>v*sign),point:p};}};
+ const test=(B,S,sign)=>{if(!hullRadialOf(B))return;const cb=Math.cos(B.yaw||0),sb=Math.sin(B.yaw||0);for(const p of hullProbePoints(S)){const q=hullRadialDepth(B,p);if(!q||best&&q.depth<=best.depth)continue;const X=climbFrame(B),n=X?frameOut(X,q.dir):[q.dir[0]*cb-q.dir[2]*sb,q.dir[1],q.dir[0]*sb+q.dir[2]*cb];best={depth:q.depth,n:n.map(v=>v*sign),point:p};}};
  test(a,z,1);test(z,a,-1);return best;
 }
 // 2026-12-07 #64 (physics review of stage 2, note 7): at a few km/s a ship moves further in one step than its hull is long, and two hulls
@@ -16334,7 +16422,7 @@ const HULL_SWEEP=Object.freeze({piece:.5,maxPieces:64,teleport:1.5});
 function hullSweepEntry(a,z,PA,PZ){
  const ha=hullHalf(a.p),hz=hullHalf(z.p),s0=sub(PZ.p0,PA.p0),r=sub(PZ.d,PA.d),ca=Math.cos(a.yaw||0),sa=Math.sin(a.yaw||0),cz=Math.cos(z.yaw||0),sz=Math.sin(z.yaw||0);
  const ext=(h,c,s,x,y)=>Math.abs(c*x+s*y)*h[0]+Math.abs(-s*x+c*y)*h[2];
- const axes=[{n:[0,1,0],E:ha[1]+hz[1],ea:ha[1],ez:hz[1]},...[[ca,sa],[-sa,ca],[cz,sz],[-sz,cz]].map(([x,y])=>{const ea=ext(ha,ca,sa,x,y),ez=ext(hz,cz,sz,x,y);return {n:[x,0,y],E:ea+ez,ea,ez};})];
+ const axes=hullTilted(a,z)?hullTiltAxes(a,z):[{n:[0,1,0],E:ha[1]+hz[1],ea:ha[1],ez:hz[1]},...[[ca,sa],[-sa,ca],[cz,sz],[-sz,cz]].map(([x,y])=>{const ea=ext(ha,ca,sa,x,y),ez=ext(hz,cz,sz,x,y);return {n:[x,0,y],E:ea+ez,ea,ez};})];
  let tin=-Infinity,tout=Infinity,hit=null;
  for(const A of axes){const p0=dot(s0,A.n),v=dot(r,A.n);
   if(Math.abs(v)<1e-12){if(Math.abs(p0)>=A.E)return null;continue;}
@@ -16375,7 +16463,7 @@ function hullSweepMark(u,lo,hi){const m=u?.manual&&u.sweepFrom;return m&&Array.i
 // While they touch there is no further blow, they push on each other square to the face (user 2026-11-28「損傷は当たった瞬間だけ」). A ship that breaks lets go; a ship pulls itself out when its
 // engines pull harder than the crushed hull holds (the strength of what stands round the hole on the hole's walls).
 function hullJoinKey(a,z){return String(a.id)<String(z.id)?a.id+'|'+z.id:z.id+'|'+a.id;}
-function hullLine(a,z){const d=sub(z.pos,a.pos);return len(d)>1e-6?norm(d):[Math.cos(a.yaw||0),0,Math.sin(a.yaw||0)];}
+function hullLine(a,z){const d=sub(z.pos,a.pos);return len(d)>1e-6?norm(d):bowOf(a);}
 // Hulls that touched and did not go in (or slid off): while they go on touching, no further blow, unless they come at each other twice as fast. True when the blow has been told already.
 function hullTouch(joins,c,now){
  if(!(c.vn>HULL_HIT.min)||craftUnit(c.a)||craftUnit(c.z))return false;const k=hullJoinKey(c.a,c.z),r=joins[k];if(r?.touch&&now-r.t<=CRUSH.keep){r.t=now;if(c.vn<=2*r.v){c.crush=null;return true;}}
@@ -16713,15 +16801,24 @@ function hullDetour(u,G,dest){
  for(let i=0;i<3;i++){const d=q[i]-p[i];if(Math.abs(d)<1e-9){if(Math.abs(p[i])>=B[i])return null;continue;}const s=(-B[i]-p[i])/d,e=(B[i]-p[i])/d;a=Math.max(a,Math.min(s,e));z=Math.min(z,Math.max(s,e));}
  if(!(a<z))return null;const k=Math.abs(p[1])>=B[1]?z:a;return add(G.pos,bodyToWorld(G,[p[0]+(q[0]-p[0])*k,(p[1]<0?-1:1)*B[1]*1.15,p[2]+(q[2]-p[2])*k]));
 }
-const HULL_CLEAR=Object.freeze({ahead:8,far:4000,over:1.3,slow:3,rise:.25});/* ★ s; m; times the two half heights; m/s; m/s a metre still wanting */
+const HULL_CLEAR=Object.freeze({ahead:8,far:4000,over:1.3,slow:3,rise:.25,sweep:32});/* ★ s; m; times the two half heights; m/s; m/s a metre still wanting; s */
 // How far a ship looks ahead for one of its own side in its way, for the grid (with 100 m/s to spare, as speeds change within a step).
 function hullReach(u){return craftUnit(u)?0:Math.min(HULL_CLEAR.far,(len(u.velocity||[0,0,0])+100)*HULL_CLEAR.ahead);}
+// 2026-12-29 The least way two hulls with their bows up or down have to each other, now and while they go on moving and turning as they do for the next HULL_CLEAR.sweep s: in a formation that comes
+// about at once every ship stays in its place, and a long hull turns its bow and stern toward the next one. (Told only once they were near, they had some 20 m a second less and no time to part.)
+function hullTurnWay(a,z,d=sub(z.pos,a.pos)){
+ let b=hullTiltWay(a,z,d);const wa=a.yawRate||0,wz=z.yawRate||0;if(!(Math.abs(wa)+Math.abs(wz)>1e-3)||len(d)>(len(hullHalf(a.p))+len(hullHalf(z.p)))*1.3)return b;const rv=sub(z.velocity||[0,0,0],a.velocity||[0,0,0]);
+ if(len(rv)>.6*Math.abs(wa+wz)/2*len(d))return b;/* not in their places: the formation swings as one about its middle, and their hulls lie to each other as before */
+ for(let k=1;k<=12;k++){const s=HULL_CLEAR.sweep*k/12,q=hullTiltWay({...a,yaw:(a.yaw||0)+wa*s},{...z,yaw:(z.yaw||0)+wz*s},add(d,mul(rv,s)));if(q.gap<b.gap)b=q;}return b;
+}
 function hullAvoid(u,list,want,skip=null,free=false/* 2026-12-28 a stowed ship (stowedKeepOff): it keeps its way along while it climbs */){
- const h=hullHalf(u.p),r0=Math.hypot(h[0],h[2]),f=[Math.cos(u.yaw||0),Math.sin(u.yaw||0)];let up=0,slow=0,near=0,low=-Infinity,high=Infinity;
+ const h=hullSpan(u)/* 2026-12-28 of a ship with its bow up or down: the upright box round it */,r0=Math.hypot(h[0],h[2]),f=[Math.cos(u.yaw||0),Math.sin(u.yaw||0)];let up=0,slow=0,near=0,low=-Infinity,high=Infinity;
  // v24 list may be a grid (hullGrid with k ≥ 1.12): only the ships sharing a cell are looked at
  if(list&&list.g)list=hullNear(list,u);
- for(const x of list){if(x===u||x.dead||x.absent||x.towedBy===u.id||u.towedBy===x.id||x.dockCorridor||u.dockCorridor/* 2026-11-19 a craft leaving its ship by a hangar mouth: neither steers clear of the other (an ISD climbed at 137 m/s away from the craft coming out under it) */||skip&&skip(x)/* v28 a docking ship and its host do not steer clear of each other */)continue;const hx=hullHalf(x.p),r=(r0+Math.hypot(hx[0],hx[2]))*1.12,dx=u.pos[0]-x.pos[0],dz=u.pos[2]-x.pos[2],d2=dx*dx+dz*dz,mate=!craftUnit(u)&&!craftUnit(x)&&(u.side??u.team)===(x.side??x.team),v=x.velocity||[0,0,0],w=u.velocity||[0,0,0],far=mate?Math.min(HULL_CLEAR.far,Math.hypot(w[0]-v[0],w[2]-v[2])*HULL_CLEAR.ahead):0;if(d2>(r+far)**2)continue;
+ for(const x of list){if(x===u||x.dead||x.absent||x.towedBy===u.id||u.towedBy===x.id||x.dockCorridor||u.dockCorridor/* 2026-11-19 a craft leaving its ship by a hangar mouth: neither steers clear of the other (an ISD climbed at 137 m/s away from the craft coming out under it) */||skip&&skip(x)/* v28 a docking ship and its host do not steer clear of each other */)continue;const hx=hullSpan(x),r=(r0+Math.hypot(hx[0],hx[2]))*1.12,dx=u.pos[0]-x.pos[0],dz=u.pos[2]-x.pos[2],d2=dx*dx+dz*dz,mate=!craftUnit(u)&&!craftUnit(x)&&(u.side??u.team)===(x.side??x.team),v=x.velocity||[0,0,0],w=u.velocity||[0,0,0],far=mate?Math.min(HULL_CLEAR.far,Math.hypot(w[0]-v[0],w[2]-v[2])*HULL_CLEAR.ahead):0;if(d2>(r+far)**2)continue;
   const dy=u.pos[1]-x.pos[1],clear=(h[1]+hx[1])*2.2;if(Math.abs(dy)>clear)continue;
+  // 2026-12-28 Ships that climb or dive in formation stand over one another seen from above: they are left alone while their hulls themselves keep the margin and do not close.
+  if(!craftUnit(u)&&!craftUnit(x)&&hullTilted(u,x)){if(free&&mate)continue;/* stowedKeepOff sees to it */const g=hullTurnWay(u,x).gap,rv=sub(u.velocity||[0,0,0],x.velocity||[0,0,0]),dv=sub(u.pos,x.pos);if(g>Math.max(60,.5*Math.min(h[2],hx[2]))&&-dot(rv,dv)/Math.max(1,len(dv))*HULL_CLEAR.ahead<g)continue;}
   // v20 Ships in close order (side by side, nose to tail) are left alone while their hull boxes keep a margin apart.
   const gap=hullBoxGap(u,h,x,hx),m=Math.max(60,.5*Math.min(h[2],hx[2]));
   // 2026-12-27 (a blow of two hulls wrecks them now: hullCrush) Two ships of one side that come together, whichever way their bows point: one goes over the other in good time, HULL_CLEAR.ahead s
@@ -16744,13 +16841,19 @@ function hullAvoid(u,list,want,skip=null,free=false/* 2026-12-28 a stowed ship (
 // 2026-12-28 (docs/strategic-fuel-and-contacts-2026-12-28.md) Two stowed ships of one side do not run each other down. At normal travel's speeds (16 to 23 km/s, 4 to 6 km a step) nobody climbs over a hull
 // in time (hullAvoid climbs at 160 m/s): out of hyperspace the ship behind, bow already on the course, went through the one ahead that still had to come about. So a stowed ship closes
 // on one of its own side in its way (at a height where the hulls meet) no faster than it can lose, by its engines, before it is there. want: the velocity wanted; the part of it that is the other's own way stays.
-const STOWED_KEEP=Object.freeze({slow:40/* ★ m/s: closing more slowly than this is hullAvoid's business */,pad:.25/* ★ of the narrower ship's half width: the berth given, no less than 30 m */});
-function stowedKeepOff(u,list,want,acc0,dt,skip=null){
- if(!cruising(u)||craftUnit(u))return want;const h=hullHalf(u.p);
+const STOWED_KEEP=Object.freeze({slow:40/* ★ m/s: closing more slowly than this is hullAvoid's business */,pad:.25/* ★ of the narrower ship's half width: the berth given, no less than 30 m */,sure:.35/* ★ of its rated acceleration, as it plans on having: its reactor feeds more than the engines */,ease:4/* ★ s: bows up or down it comes no nearer than its berth: the last of the way in this time */});
+function stowedKeepOff(u,list,want,acc0,dt,skip=null,was=null/* 2026-12-28 where the ships stood as the step began: one that has had its turn in the list is a step (2 to 6 km) ahead of what it is measured against */){
+ if(!cruising(u)||craftUnit(u))return want;const h=hullSpan(u);
  for(let turn=0;turn<2;turn++){let cut=false;
   for(const x of list){if(x===u||x.dead||x.absent||x.warp||x.hyperBurst||craftUnit(x)||(u.side??u.team)!==(x.side??x.team)||x.towedBy===u.id||u.towedBy===x.id||skip&&skip(x))continue;
+   // 2026-12-28 bows up or down: the same, by the way the two hulls themselves have to each other and the whole of the way they close at
+   if(hullTilted(u,x)){const v=x.velocity||[0,0,0],rv=sub(want,v),close=len(rv),d=sub(was?.get(x.id)?.pos||x.pos,u.pos),pad=Math.max(30,Math.min(h[2],hullHalf(x.p)[2])*STOWED_KEEP.pad),b=hullTurnWay(u,x,d);
+    // within the berth: they part along the shortest way (their hulls take more room as the bows come up), and slide past each other for the rest
+    if(b.gap<pad){const c=dot(rv,b.n),open=Math.min(STOWED_KEEP.slow,(pad-b.gap)/STOWED_KEEP.ease);if(c>-open){want=add(want,mul(b.n,-open-c));cut=true;}continue;}
+    if(!(dot(rv,d)>0))continue;/* the one ahead does not brake harder than the one behind can answer, either: engines at rest give nothing in the step they are asked in */const t=hullTiltMeet(u,x,rv,pad,d);if(t==null)continue;
+    const may=Math.max(Math.min(STOWED_KEEP.slow,close*t/STOWED_KEEP.ease),arrivalSpeed(u,acc0*STOWED_KEEP.sure,close*t,2,dt));if(may<close){want=add(v,mul(rv,may/close));cut=true;}continue;}
    const v=x.velocity||[0,0,0],r=[want[0]-v[0],want[2]-v[2]],close=Math.hypot(r[0],r[1]);if(!(close>STOWED_KEEP.slow)||!(want[0]*(x.pos[0]-u.pos[0])+want[2]*(x.pos[2]-u.pos[2])>0)/* one that comes up from behind sees to it itself */)continue;
-   const hx=hullHalf(x.p);if(Math.abs(u.pos[1]-x.pos[1])>=(h[1]+hx[1])*HULL_CLEAR.over+20)continue;
+   const hx=hullSpan(x);if(Math.abs(u.pos[1]-x.pos[1])>=(h[1]+hx[1])*HULL_CLEAR.over+20)continue;
    const t=hullMeetTime(u,h,x,hx,r,Math.max(30,Math.min(h[2],hx[2])*STOWED_KEEP.pad));if(t==null)continue;
    const may=Math.max(STOWED_KEEP.slow,arrivalSpeed(u,acc0,close*t,2,dt));if(may<close){const k=may/close;want=[v[0]+r[0]*k,want[1],v[2]+r[1]*k];cut=true;}}
   if(!cut)break;}
@@ -17178,7 +17281,7 @@ function inertiaForward(unit,options){
  const valid=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)&&len(v)>1e-12;
  if(options.forward!==undefined)return valid(options.forward)?norm(options.forward):null;
  if(unit?.att?.f&&valid(unit.att.f)&&craftUnit(unit))return norm(unit.att.f);/* v30 a craft flying by roll and pitch carries its way along its bow in three dimensions (it was the level heading, which took the climb or dive out of its velocity: found 2026-11-19 when a dive made 40 m/s downward) */
- return Number.isFinite(unit?.yaw)?[Math.cos(unit.yaw),0,Math.sin(unit.yaw)]:null;
+ return Number.isFinite(unit?.yaw)?bowOf(unit):null;
 }
 function inertiaControlLive(unit){
  const p=unit?.p;if(!p||unit.dead||unit.out||unit.powerLossDisabled||unit.ht?.online===false||!(p.propulsion?.massKg>0)||!(p.propulsion.engines?.length))return false;
@@ -17282,7 +17385,7 @@ function hyperspaceBurstRefund(u,state){if(!u||!state)return;u.hyperE=Math.min(M
 function cannotComeAbout(u){if(!u||u.dead||u.out)return false;/* (physics and regression reviews 2026-12-10) judged on what is lost, not on the last solve: a ship at zero throttle, held by its heat governor or short of power for a while is not one */const mods=u.p?.modules||[],eng=[];for(let i=0;i<mods.length;i++)if(mods[i].k==='engine')eng.push(i);const noEngine=eng.length>0&&eng.every(i=>(u.mods?.[i]??1)<=0);return noEngine||Number.isFinite(u.p?.turnRate)&&u.p.turnRate<=0||!(craftTurnSupport(u)>0);}
 function hyperspaceReadiness(u,velocity=u?.velocity,direction=null,options={}){
  if(u)syncPowerLossDisabled(u);
- const valid=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)&&len(v)>1e-12,forward=valid(options.forwardDirection)?norm(options.forwardDirection):[Math.cos(u?.yaw||0),0,Math.sin(u?.yaw||0)],dir=valid(direction)?norm(direction):forward,pw=u?.pw||{},positive=x=>Number.isFinite(x)?Math.max(0,x):0;
+ const valid=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)&&len(v)>1e-12,forward=valid(options.forwardDirection)?norm(options.forwardDirection):bowOf(u)/* 2026-12-28 up or down too: a ship brings its bow level before it goes */,dir=valid(direction)?norm(direction):forward,pw=u?.pw||{},positive=x=>Number.isFinite(x)?Math.max(0,x):0;
  const shieldRechargeW=positive(pw.requestedShieldRechargeW),weaponChargeW=positive(pw.requestedWeaponChargeW),weaponFireW=positive(pw.requestedWeaponFireW),activeWeaponFire=pw.activeWeaponFire===true||weaponFireW>0;
  const hyperModules=(u?.p?.modules||[]).map((m,i)=>({m,i})).filter(x=>x.m.k==='hyper'),knownHyper=options.hyperClass??u?.info?.hyper??u?.p?.hyperClass??u?.p?.hyper,hasHyperdrive=hyperModules.length>0||Number.isFinite(knownHyper)&&knownHyper>0,hyperReady=!!u&&hasHyperdrive&&powerFactor(u,'hyper')>0&&(!hyperModules.length||hyperModules.some(x=>(u.mods?.[x.i]??1)>0&&powerFactor(u,'hyper',x.i)>0)),powerReady=hyperReady&&!u?.dead&&!u?.out&&shipElectricalAvailableW(u)!==0;
  // v24 A fleet jump (options.requireCharge) also waits until the drive is charged from spare power (hyperChargeStep).
@@ -17309,7 +17412,7 @@ function clampHang(p){
 const clampDims=u=>{const d=dockShipDims(u);return [d.len,d.width,d.height];};
 // The profile's part of it: liftT, what the ship's repulsorlift bears in all (REPULSORLIFT: its own mass with the planned load, and the margin), and planT, how much of the planned load goes under the clamps (what finds no room in the hangars; the design's mass holds it already).
 function clampProfile(ship,S){
- const hung=ship?clampBays(ship):[];if(!hung.length)return {};const bays=aviationBays(ship,S.info),air=normalizeAirWings(ship.plannedAir).map(r=>({...r,kind:r.kind==='ship'?'ship':'craft',dims:r.dims||airWingDims(r)})),veh=expandGroundForces(ship.plannedGround).filter(r=>r.kind==='vehicle').map(r=>({...r,dims:groundDims(r),massT:vehicleLoad(r).massT}));let t=0;
+ const hung=ship?clampBays(ship):[];if(!hung.length)return {};const bays=aviationBays(ship,S.info),air=normalizeAirWings(ship.plannedAir).map(r=>({...r,kind:r.kind==='ship'?'ship':'craft',dims:rowStowDims(r),...(r.kind!=='ship'&&foldedDims(r.design,cleanDims(r.dims))?{folded:true}:{})})),veh=expandGroundForces(ship.plannedGround).filter(r=>r.kind==='vehicle').map(r=>({...r,dims:groundDims(r),massT:vehicleLoad(r).massT}));let t=0;
  if(air.length||veh.length){const a=stowLoad(bays.concat(hung),air,veh),b=stowLoad(bays,air,veh);a.wings.forEach((r,i)=>{t+=Math.max(0,r.embarked-b.wings[i].embarked)*(plannedSortie(air[i]).massT||0);});a.vehicles.forEach((r,i)=>{t+=Math.max(0,r.stowed-b.vehicles[i].stowed)*veh[i].massT;});}
  return {clamps:{liftT:Math.round(repulsorliftOf(S.mass).support),planT:Math.round(Math.min(t,S.plannedLoadT||0)*100)/100}};
 }
@@ -18180,7 +18283,7 @@ function fleetAirRole(P,key){return fleetAirStationRounds(P,key,'strike').length
 // as deckReady counts a design's wings — rows of the same dimensions are one kind; one kind stands in whole rows on each floor, several kinds share the floors' area.
 function deckReadyFor(floors,kinds){const groups=new Map();for(const k of kinds||[]){if(!Array.isArray(k.dims)||!(k.count>0))continue;const key=k.dims.slice(0,3).join(),g=groups.get(key)||{dims:k.dims,count:0};g.count+=k.count;groups.set(key,g);}
  let area=(floors||[]).reduce((n,f)=>n+(f.area||0),0),ready=0;for(const g of groups.values()){const foot=(Math.max(.1,g.dims[0])+STOW_GAP)*(Math.max(.1,g.dims[1])+STOW_GAP),waiting=(floors||[]).reduce((n,f)=>n+floorWaiting(f,g.dims),0),n=Math.max(0,Math.min(g.count,waiting,groups.size>1?Math.floor(area/foot+1e-9):Infinity));ready+=n;area-=n*foot;}return ready;}
-function fleetAirCraftDims(p){return [p?.len,p?.width,p?.height].every(v=>Number.isFinite(v)&&v>0)?[p.len,p.width,p.height]:null;}
+function fleetAirCraftDims(p){if(cleanDims(p?.folded))return cleanDims(p.folded)/* 2026-12-28 with its wings folded */;return [p?.len,p?.width,p?.height].every(v=>Number.isFinite(v)&&v>0)?[p.len,p.width,p.height]:null;}
 function fleetAirSetup(b,wings,profiles,opts={}){
  const air={n:0,last:-1e9,squadrons:[],profiles:{},tactic:opts.tactic||{},arrive:opts.arrive||null,first:opts.first||null,posture:[{},{}],commit:{},log:{released:[0,0],atCraft:[0,0],dives:[0,0],launched:[0,0],held:{}}};
  for(const [k,v] of Object.entries(profiles||{}))if(v?.p)air.profiles[k]={p:v.p,liftSpare:Math.max(0,+v.liftSpare||0)};
@@ -18263,7 +18366,7 @@ function fleetAirEmerge(b,home,dt){
 // 2026-12-18 #127 (physics review 4): with decks, a craft goes out only if it can stand on one of the open floors (a mixed wing's craft too tall or too large for them stays aboard);
 // a profile without the floors, or a craft of unknown size, is not held back here.
 function fleetAirStands(home,p){const fl=home.p?.deckFloors,d=fleetAirCraftDims(p);return !Array.isArray(fl)||!d||fl.some(f=>floorWaiting(f,d)>0);}
-function fleetAirFits(p,m){const o=(m.o||[]).slice().sort((a,z)=>a-z),s=[p.len||0,p.width||0,p.height||0].sort((a,z)=>a-z);return o.length>=2&&s[0]<=o[0]&&s[1]<=o[1];}
+function fleetAirFits(p,m){const o=(m.o||[]).slice().sort((a,z)=>a-z),s=(fleetAirCraftDims(p)||[p.len||0,p.width||0,p.height||0]).sort((a,z)=>a-z);return o.length>=2&&s[0]<=o[0]&&s[1]<=o[1];}
 // Whether a ship can put a squadron's craft out at all.
 function fleetAirCanLaunch(b,q,home){return q.mix.some(x=>launchMouths(home.p).some(m=>m.r>0&&fleetAirFits(b.air.profiles[x.key].p,m)));}
 function fleetAirStep(b,dt,opts={}){
@@ -22288,7 +22391,7 @@ function craftCombat(ship,S,options={}){
  const strike=Math.round(gun+salvo+(merged?merged.burnTT*CRAFT_COMPOSITE.pierce/ORDNANCE.ptorp.tt*ORDNANCE.ptorp.rate:0)),armor=clamp((.35+.17*Math.log(Math.max(.5,S.mass||0)))*(sh?1.3:1)*Math.cbrt(Math.max(1,Math.max(...dims)/25)),.3,20)/* 2026-12-16 J12-c-0 第2弾 (user「設計上同じにする」): one rule for a craft and a ship (a craft was held within .3-3 and took no size factor) */;
  const loadedMassKg=((S.mass||0)+ordMass)*1000,profile=!options.summaryOnly?craftPowerProfile(ship,S):null,loadedProfile=profile&&ordMass>0?reactorSupplyProfile({...profile,propulsion:{...profile.propulsion,massKg:loadedMassKg}}):profile,speed=profile?.maxSpeed??S.propulsion?.maximumSpeedMps??shipSpeed(G,(S.mass||0)*1000),hasLoadedSummary=Number.isFinite(S.propulsion?.loadedMassKg)&&Math.abs(S.propulsion.loadedMassKg-loadedMassKg)<=Math.max(1,loadedMassKg)*1e-9,Gl=loadedProfile?Math.min(loadedProfile.propulsion.ratedAccelMps2,loadedProfile.propulsion.accelerationLimitMps2)/G0:hasLoadedSummary?S.propulsion.loadedPlanningAccelerationMps2/G0:G*(S.mass>0?S.mass/(S.mass+ordMass)*engineConversionCoefficient(S.mass*1000)/engineConversionCoefficient(loadedMassKg):1),speedLoaded=loadedProfile?propulsionTerminalSpeed(loadedProfile):hasLoadedSummary?S.propulsion.loadedMaximumSpeedMps:ordMass<=0?speed:shipSpeed(Gl,loadedMassKg);
  return {name:ship.name||'設計機',role,roleName:S.cls?.roleText||S.cls?.role||'',speed,speedReference,speedMode:'ship'/* 2026-12-16 J12-c-0 第2弾 (user「設計上同じにする」): a craft's speed is read as a ship's (was the craft table's 500-3,200 m/s for a craft) */,aa:Math.round(air*100)/100,strike,gun,armor:Math.round(armor*100)/100,crew:S.craft?craftEmbarkedCrew(S):Math.round(S.crew??S.seats??0)/* 2026-12-16 J12-c-0 第2弾 (user「母艦搭載の場合操縦手だけで良い(支援は艦で行うため)」): a carried craft brings who flies it (its seats); a ship carried keeps its own crew aboard (as plannedAirRows' kind 'ship') */,dims,size:stowSize(dims),accelG:Math.round(G),thrustScale:THRUST_SCALE/* the scale accelG and accelLoaded are on (cleanDesignCraft) */,shield:sh,hyper:S.jumpOK&&Number.isFinite(S.hyperClass)&&S.hyperClass>0?S.hyperClass:null,
-  heat:craftHeat(S),...(ship.parts.some(p=>isTroopDeck(p)||clampOf(p))?{carry:designCarry(ship,S)}:{})/* 2026-12-16 #95 null: troop decks with no ramp (so a cleaned snapshot is not rebuilt again for want of a carry record) */,...(!options?.summaryOnly?{powerProfile:profile,fireArcs:craftGunMounts(ship,S),...(merged?{composite:merged}:{})/* 2026-12-27 */}:{}),...(systems?{systems}:{}),stations,load,canonLoad:stations.some(st=>!!stationOwnLoad(st)),ord,ordMass:Math.round(ordMass*1000)/1000,mass:Math.round((S.mass||0)*100)/100,cost:Math.round(S.cost||0),costBy:costBreakdown(S.cost||0,S.costBy),priceVersion:COST_MODEL.version,...(S.olderSolids?{olderSolids:true}:{}),speedLoaded,accelLoaded:Math.round(Gl)};
+  heat:craftHeat(S),...(ship.parts.some(p=>isTroopDeck(p)||clampOf(p))?{carry:designCarry(ship,S)}:{})/* 2026-12-16 #95 null: troop decks with no ramp (so a cleaned snapshot is not rebuilt again for want of a carry record) */,...(!options?.summaryOnly?{powerProfile:profile,fireArcs:craftGunMounts(ship,S),...(merged?{composite:merged}:{})/* 2026-12-27 */}:{}),...(systems?{systems}:{}),stations,load,canonLoad:stations.some(st=>!!stationOwnLoad(st)),ord,ordMass:Math.round(ordMass*1000)/1000,mass:Math.round((S.mass||0)*100)/100,cost:Math.round(S.cost||0),costBy:costBreakdown(S.cost||0,S.costBy),priceVersion:COST_MODEL.version,...(S.olderSolids?{olderSolids:true}:{}),speedLoaded,accelLoaded:Math.round(Gl),...(!options.summaryOnly&&hasFoldingWings(ship.parts)?{folded:foldedBox(ship)}:{})/* 2026-12-28 */};
 }
 // Aircraft retain the same connected electrical and local thermal model as their editable design.
 // Omit tactical hull geometry: this snapshot is reused by every squadron of the type.
@@ -22426,13 +22529,15 @@ function cleanDesignCraft(d){
  // 2026-12-16 #95 (regression review): only the carry is worked out for such a record — its other saved figures (cost, crew, speed, power) stay as saved —
  // and a blueprint that cannot be read leaves the record as it is with no carry (null: it lands nothing) rather than dropping the craft.
  if(needsCarry&&c.carry===undefined){let carry=null;try{const ship=deserialize(blueprint);syncCompartments(ship);remount(ship,{keepFitPose:true});syncCompartments(ship);carry=designCarry(ship,computeStats(ship))||null;}catch(e){carry=null;}c={...c,carry};}
+ // 2026-12-28 The same for a record saved before the wings folded in the hangar: from its blueprint, or, where a carrier's row keeps a bundled craft without one, from that craft as it is bundled today.
+ if(c.folded===undefined){let folded;if(blueprint){if(hasFoldingWings(blueprint.parts))try{const ship=deserialize(blueprint),b=shipBounds(ship),at=cleanDims(d.dims);folded=!at||[b[3]-b[0],b[5]-b[2],b[4]-b[1]].every((v,i)=>Math.abs(v-at[i])<=.1+v*.02)?foldedBox(ship):null/* the outline of a saved squadron that was typed in by hand stays the one it stands by */;}catch(e){folded=null;}}else{const all=typeof YardFleetData!=='undefined'&&YardFleetData?.blueprints||null,own=all&&typeof d.ref==='string'&&Object.hasOwn(all,d.ref)?all[d.ref]?.craft:null;if(own?.craft?.folded&&cleanDims(own.dims)?.join()===(cleanDims(d.dims)||cleanDims(c.dims))?.join())folded=own.craft.folded;}if(folded!==undefined)c={...c,folded};}
  const str=(v,n)=>(typeof v==='string'?v:'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,n),num=(v,lo,hi,def)=>Number.isFinite(v)?clamp(v,lo,hi):def;
  const stations=(Array.isArray(c.stations)?c.stations:[]).filter(st=>st&&FITS[st.fit]?.store&&Number.isInteger(st.count)&&st.count>=1&&st.count<=DESIGN_LIMITS.fits).slice(0,8).map(st=>({fit:st.fit,mount:FITS[st.fit].store.mount,count:st.count,...(st.store?.mount==='bay'&&Array.isArray(st.store.box)&&st.store.box.length===3&&st.store.box.every(v=>Number.isFinite(v)&&v>0&&v<=40)?{store:{mount:'bay',box:st.store.box.slice(),...(st.store.ring===true?{ring:true,devices:clamp(Math.floor(+st.store.devices||0),0,64)}:{})}}:st.store?.mount==='tube'&&FITS[st.fit].store.craftTube&&Number.isFinite(st.store.rounds)?{store:{...FITS[st.fit].store,rounds:clamp(Math.floor(st.store.rounds),0,1+CRAFT_BAY.magazineMax)}}/* 2026-11-26 a launcher's one round and its magazine's; a ring bay and its drop devices */:{}),
   // A multi-cell ship launcher keeps its store (6 rounds per cell, as fitSpec): validated, bore and length from FITS.
   ...(st.fit==='shipMsl'&&Number.isInteger(st.store?.slots)&&st.store.slots>=6&&st.store.slots<=6*256&&st.store.slots%6===0?{store:{...FITS.shipMsl.store,slots:st.store.slots}}:{})}));
  const gk=Number.isFinite(c.thrustScale)&&c.thrustScale>0?THRUST_SCALE/c.thrustScale:THRUST_SCALE/* 2026-12-10 #102: a record marked with the scale it was saved on (2 before this day) is read by the ratio; one with no mark was saved at 1 */ /* 2026-12-09 #97 D (reviews): a record saved before the thrust was doubled holds its G on the scale before (no mark); it is read on today's scale, so the speed it gives stays what it was, and is kept as it was saved */,aG=Number.isFinite(c.accelG)?c.accelG*gk:c.accelG,aL=Number.isFinite(c.accelLoaded)?c.accelLoaded*gk:c.accelLoaded;
  const speedKey=blueprint?.reference||d.ref||'',speedReference={...sublightReference(speedKey)},load=normalizeLoad(stations,Array.isArray(c.load)?c.load:null),storedOrdnanceMass=craftOrdnance({stations,load},load).reduce((n,x)=>n+x.n*x.mass,0),shipSpeed=c.speedMode==='ship',dims=((needsWeaponRefresh||solidsAnew)&&blueprint?cleanDims(c.dims):null)||cleanDims(d.dims)||cleanDims(c.dims),systems=cleanCraftSystems(c.systems),hasCost=Number.isFinite(c.cost)&&c.cost>=0,build=Math.round(num(c.cost,0,1e15,0)),powerProfile=requiresBlueprint?null:cleanCraftPowerProfile(c.powerProfile,blueprint),physicalSpeed=powerProfile?.maxSpeed,loadedProfile=powerProfile&&storedOrdnanceMass>0?reactorSupplyProfile({...powerProfile,propulsion:{...powerProfile.propulsion,massKg:powerProfile.propulsion.massKg+storedOrdnanceMass*1000}}):powerProfile,physicalLoadedSpeed=loadedProfile?propulsionTerminalSpeed(loadedProfile):null,hasThrust=Number.isFinite(aG)?aG>0:powerProfile?.propulsion?Math.min(powerProfile.propulsion.ratedAccelMps2,powerProfile.propulsion.accelerationLimitMps2??Infinity)>0:true;
- return {ref:str(d.ref,80),name:str(d.name,40)||'設計機',...(dims?{dims}:{}),...(blueprint?{blueprint}:{}),...(weaponProfileVersion!=null?{weaponProfileVersion}:{}),...(requiresBlueprint?{requiresBlueprint:true,legacyReadOnly:true,...(Number.isSafeInteger(sourceProfileVersion)?{sourceProfileVersion}:{})}:{}),craft:{...(c.olderSolids===true||SOLID_FAULT&&!!blueprint/* its power figures are worked out from the blueprint each time (cleanCraftPowerProfile) */?{olderSolids:true}:{}),role:c.role,roleName:str(c.roleName,20),speed:Number.isFinite(physicalSpeed)?physicalSpeed:referenceSublightSpeed(speedKey,shipSpeed?Math.round(num(c.speed,0,20000,0)):Number.isFinite(aG)?craftSpeed(Math.max(0,aG)):Math.round(num(c.speed,500,3200,1500)),hasThrust),speedReference,...(Number.isFinite(c.speedLoaded)||Number.isFinite(aL)?{speedLoaded:Number.isFinite(physicalLoadedSpeed)?physicalLoadedSpeed:referenceSublightSpeed(speedKey,shipSpeed?Math.round(num(c.speedLoaded,0,20000,c.speed||0)):Number.isFinite(aL)?craftSpeed(Math.max(0,aL)):Math.round(num(c.speedLoaded,0,3200,c.speed||0)),Number.isFinite(aL)?aL>0:hasThrust)}:{}),...(Number.isFinite(aL)?{accelLoaded:Math.round(num(c.accelLoaded,0,20000*THRUST_SCALE/gk,0)),...(Number.isFinite(c.thrustScale)&&c.thrustScale>0&&!Number.isFinite(c.accelG)?{thrustScale:c.thrustScale}:{})/* physics review (third round): a marked record with accelLoaded alone keeps its mark */}:{}),...(shipSpeed?{speedMode:'ship'}:{}),aa:Math.round(num(c.aa,0,2,1)*100)/100,strike:Math.round(num(c.strike,0,1e12,10)),gun:Math.round(num(c.gun,0,1e12,num(c.strike,0,1e12,10))),armor:Math.round(num(c.armor,.1,100,1)*100)/100,crew:Math.round(num(c.crew,0,1e9,1)),...(Number.isFinite(aG)?{accelG:Math.round(num(c.accelG,0,20000*THRUST_SCALE/gk,0)),...(Number.isFinite(c.thrustScale)&&c.thrustScale>0?{thrustScale:c.thrustScale}:{})}/* kept as it was saved, with its mark or without (2026-12-10 #102, regression review: the mark it was saved with, so a record marked at 2 reads the same when cleaned again) */:{}),shield:!!c.shield,hyper:Number.isFinite(c.hyper)&&c.hyper>0?c.hyper:null,stations,load,mass:num(c.mass,0,1e15,0)||null,...(hasCost?{cost:build,...(c.costBy&&typeof c.costBy==='object'?{costBy:costBreakdown(build,c.costBy)}:{}),...(Number.isFinite(c.priceVersion)?{priceVersion:Math.round(num(c.priceVersion,1,1e6,1))}:{})}:{}),...(systems?{systems}:{}),...(powerProfile?{powerProfile}:{}),...(Array.isArray(c.fireArcs)?{fireArcs:cleanCraftFireArcs(c.fireArcs)}:{}),...(cleanComposite(c.composite)?{composite:cleanComposite(c.composite)}:{}),...(cleanCraftHeat(c.heat)?{heat:cleanCraftHeat(c.heat)}:{}),...(cleanCarry(c.carry)?{carry:cleanCarry(c.carry)}:c.carry===null?{carry:null}:{})/* 2026-12-16 #95 */}};
+ return {ref:str(d.ref,80),name:str(d.name,40)||'設計機',...(dims?{dims}:{}),...(blueprint?{blueprint}:{}),...(weaponProfileVersion!=null?{weaponProfileVersion}:{}),...(requiresBlueprint?{requiresBlueprint:true,legacyReadOnly:true,...(Number.isSafeInteger(sourceProfileVersion)?{sourceProfileVersion}:{})}:{}),craft:{...(c.olderSolids===true||SOLID_FAULT&&!!blueprint/* its power figures are worked out from the blueprint each time (cleanCraftPowerProfile) */?{olderSolids:true}:{}),role:c.role,roleName:str(c.roleName,20),speed:Number.isFinite(physicalSpeed)?physicalSpeed:referenceSublightSpeed(speedKey,shipSpeed?Math.round(num(c.speed,0,20000,0)):Number.isFinite(aG)?craftSpeed(Math.max(0,aG)):Math.round(num(c.speed,500,3200,1500)),hasThrust),speedReference,...(Number.isFinite(c.speedLoaded)||Number.isFinite(aL)?{speedLoaded:Number.isFinite(physicalLoadedSpeed)?physicalLoadedSpeed:referenceSublightSpeed(speedKey,shipSpeed?Math.round(num(c.speedLoaded,0,20000,c.speed||0)):Number.isFinite(aL)?craftSpeed(Math.max(0,aL)):Math.round(num(c.speedLoaded,0,3200,c.speed||0)),Number.isFinite(aL)?aL>0:hasThrust)}:{}),...(Number.isFinite(aL)?{accelLoaded:Math.round(num(c.accelLoaded,0,20000*THRUST_SCALE/gk,0)),...(Number.isFinite(c.thrustScale)&&c.thrustScale>0&&!Number.isFinite(c.accelG)?{thrustScale:c.thrustScale}:{})/* physics review (third round): a marked record with accelLoaded alone keeps its mark */}:{}),...(shipSpeed?{speedMode:'ship'}:{}),aa:Math.round(num(c.aa,0,2,1)*100)/100,strike:Math.round(num(c.strike,0,1e12,10)),gun:Math.round(num(c.gun,0,1e12,num(c.strike,0,1e12,10))),armor:Math.round(num(c.armor,.1,100,1)*100)/100,crew:Math.round(num(c.crew,0,1e9,1)),...(Number.isFinite(aG)?{accelG:Math.round(num(c.accelG,0,20000*THRUST_SCALE/gk,0)),...(Number.isFinite(c.thrustScale)&&c.thrustScale>0?{thrustScale:c.thrustScale}:{})}/* kept as it was saved, with its mark or without (2026-12-10 #102, regression review: the mark it was saved with, so a record marked at 2 reads the same when cleaned again) */:{}),shield:!!c.shield,hyper:Number.isFinite(c.hyper)&&c.hyper>0?c.hyper:null,stations,load,mass:num(c.mass,0,1e15,0)||null,...(hasCost?{cost:build,...(c.costBy&&typeof c.costBy==='object'?{costBy:costBreakdown(build,c.costBy)}:{}),...(Number.isFinite(c.priceVersion)?{priceVersion:Math.round(num(c.priceVersion,1,1e6,1))}:{})}:{}),...(systems?{systems}:{}),...(powerProfile?{powerProfile}:{}),...(Array.isArray(c.fireArcs)?{fireArcs:cleanCraftFireArcs(c.fireArcs)}:{}),...(cleanComposite(c.composite)?{composite:cleanComposite(c.composite)}:{}),...(cleanCraftHeat(c.heat)?{heat:cleanCraftHeat(c.heat)}:{}),...(cleanCarry(c.carry)?{carry:cleanCarry(c.carry)}:c.carry===null?{carry:null}:{})/* 2026-12-16 #95 */,...(cleanFolded(c.folded)?{folded:cleanFolded(c.folded)}:c.folded===null?{folded:null}:{})/* 2026-12-28 */}};
 }
 function layoutStats(ship,S){
  /* Physics review 2026-12-07 (FAIL): since the crew zone takes priority (2026-12-07) its volume also holds the cells it took back from the parts
@@ -26714,16 +26819,16 @@ function deriveAntiAir(){for(const d of new Set(Object.values(FITS))){if(d.cat!=
 for(const table of [SHIP_EXAMPLES,EXAMPLE_COMPLEMENTS,EXAMPLE_RAW_BUILDERS,DESIGNS,DREADNOUGHT_EXAMPLES])for(const key of Object.keys(table))delete table[key];
 deriveAntiAir();
 initializePlacementCapabilities();
-return {PD_STORE,pdStoreTT,pdStoreM3,mooringTop,gateFigures,gateHas,gateLeaves,MOOR,mooringList,mooringSeat,mooringClear,GATE,gateDeviceW,gatePowerW,gateFaces,dishFocus,dishParameters,gateFits,gateMouth,gateDevices,planetShieldNew,planetShieldLose,planetShieldState,planetShieldPasses,planetShieldStop,planetShieldHold,planetShieldMouth,planetShieldStep,mooringPlan,portMoorSeats,portTakes,portMoorArrive,portMoorStep,PADS,groundPort,padOf,padList,setPartPad,PORT,portBerths,portLane,portWay,portSweep,portClear,portNew,portPlace,portArrive,portStep,portBreaks,portDrop,portPush,portStruck,HATCH_GUN,groundPlating,gunPlace,hatchBay,hatchRoom,hatchSpot,hatchBack,hatchPast,hatchGap,footingGap,hatchFoot,gunJut,beamDish,surfaceRayHitDir,hatchLine,hatchMuzzle,hatchClear,craftHitChance,CRAFT_FIELD,craftFieldHit,craftFieldHits,hatchGunFire,RAIL_COOL,RAIL_KICK,gunChargeShare,gunBarrelStep,gunSteadyShare,rockStep,rockAim,rockPace,shellCharge,kickShare,shellThrow,LOB_MOUNT,surfaceKeep,DECK_OPS,deckBays,deckRows,deckPlace,deckWay,deckOver,vehicleBattleRecord,vehicleBody,outlineHit,legFrames,runningGearLeft,armorStopTT,ARMOR_DENSITY,exampleSourceKeys,hullLights,windowless,worksInAir,spaceStats,solidCutsReach,BROADSIDE_BATTERY_CALIBERS,MAIN_FEED,mainFeedFire,mainGunEligible,isMainGun,mainChargeTotals,STORE_RUN,storePlant,electricalSourcePower,adoptStorePlant,partDescription,storeRunProfile,plantFor,mainStoreCapTT,mainStoreSync,mainFeedMode,setMainFeed,mainFeedOn,mainStoreChargeStep,mainFeedBankStep,mainFeedHeatK,mainFeedHeatRoomTT,mainGunInputW,designMainGunInputW,automaticPointDefenseEnabled,setAutomaticPointDefense,fundAutomaticPointDefense,dualIdle,pdMount,pdFacing,fleetFireTable,ionFieldDown,AA_MODEL,weaponTraverseDegS,antiAirRating,antiAirTier,isBroadsideBattery,broadsideBatteryConfig,setBroadsideBattery,broadsideBatteryGeometry,broadsideBatteryMuzzles,allocateConnectedPower,solveShipPropulsion,allocateShipPower,attachShipPowerProfile,propulsionPreview,canPlaceSponson,sponsonPreview,surfaceRenderClone,surfaceWorkingShip,surfaceDerivedFits,surfaceRenderFaces,surfaceRenderKey,navigationItinerary,isSurfaceBattery,surfaceBatteryGeometry,SURFACE_VERSION,SURFACE_MATERIALS,surfaceAllocation,surfaceAutoCandidates,autoConfigureSurfaces,surfaceSymmetryIds,surfaceInwardDepth,surfaceAllocationPlan,normalizeSurfaces,surfacePatches,surfaceConfig,setSurfaceConfig,enableSurfaceMode,surfaceReport,surfaceSync,surfacePick,surfaceSplit,surfaceMerge,surfaceProfile,ENERGY_MODEL,SHIELD_MODEL,ION_MODEL,weaponEnergy,weaponInputFactor,ionShieldEnergyJ,shieldPacketEnergyJ,ionPulseInteractionJ,shieldTransientTick,shieldReceive,shieldDebitK,shieldRechargeStep,shieldStatus,ionOverloadJ,ionOverload,powerDomainProfile,powerFactor,powerStatus,powerTick,heatAccrue,heatLim,heatTick,superweaponCharge,SURFACE_LIMITS,SURFACE_MAX,SURFACE_PARTITION_MAX,CITADEL_KINDS,setPartFaceArmor,setPartSolidArmor,solidArmorOf,solidArmorDepths,setStructureFacePlating,clearStructurePlating,shipFaceArmor,setShipFaceArmor,partFaceArmorClean,surfaceBatteryStatus,surfaceFleetFire,surfacePowerStep,surfaceRayHit,surfaceLineHit,surfaceHit,surfaceShell,fleetPrepareCollision,surfaceRemoveConfig,surfaceCarve,surfaceManualCharge,surfaceSpend,surfaceMountEnergy,armorLayerStep,surfacePatchAt,powerDomainWatts,superweaponDischarge,surfaceArmorStatus,surfaceArmorSync,surfaceArmorTick,combatPlates,plateMendArea,hurtPlates,lostPlates,platesRepair,coolingPowerReserve,
+return {PD_STORE,pdStoreTT,pdStoreM3,mooringTop,gateFigures,gateHas,gateLeaves,MOOR,mooringList,mooringSeat,mooringClear,GATE,gateDeviceW,gatePowerW,gateFaces,gateDoor,doorAt,doorStop,dishFocus,dishParameters,gateFits,gateMouth,gateDevices,planetShieldNew,planetShieldLose,planetShieldState,planetShieldPasses,planetShieldStop,planetShieldHold,planetShieldMouth,planetShieldStep,mooringPlan,portMoorSeats,portTakes,portMoorArrive,portMoorStep,PADS,groundPort,padOf,padList,setPartPad,PORT,portBerths,portLane,portWay,portSweep,portClear,portNew,portPlace,portArrive,portStep,portBreaks,portDrop,portPush,portStruck,HATCH_GUN,groundPlating,gunPlace,hatchBay,hatchRoom,hatchSpot,hatchBack,hatchPast,hatchGap,footingGap,hatchFoot,gunJut,beamDish,surfaceRayHitDir,hatchLine,hatchMuzzle,hatchClear,craftHitChance,CRAFT_FIELD,craftFieldHit,craftFieldHits,hatchGunFire,RAIL_COOL,RAIL_KICK,gunChargeShare,gunBarrelStep,gunSteadyShare,rockStep,rockAim,rockPace,shellCharge,kickShare,shellThrow,LOB_MOUNT,surfaceKeep,DECK_OPS,DECK_RUN,deckRun,deckClimb,deckBays,deckRows,deckPlace,deckWay,deckLanes,mouthSize,mouthUp,deckOver,vehicleBattleRecord,vehicleBody,outlineHit,legFrames,runningGearLeft,armorStopTT,ARMOR_DENSITY,exampleSourceKeys,hullLights,windowless,worksInAir,spaceStats,solidCutsReach,BROADSIDE_BATTERY_CALIBERS,MAIN_FEED,mainFeedFire,mainGunEligible,isMainGun,mainChargeTotals,STORE_RUN,storePlant,electricalSourcePower,adoptStorePlant,partDescription,storeRunProfile,plantFor,mainStoreCapTT,mainStoreSync,mainFeedMode,setMainFeed,mainFeedOn,mainStoreChargeStep,mainFeedBankStep,mainFeedHeatK,mainFeedHeatRoomTT,mainGunInputW,designMainGunInputW,automaticPointDefenseEnabled,setAutomaticPointDefense,fundAutomaticPointDefense,dualIdle,pdMount,pdFacing,fleetFireTable,ionFieldDown,AA_MODEL,weaponTraverseDegS,antiAirRating,antiAirTier,isBroadsideBattery,broadsideBatteryConfig,setBroadsideBattery,broadsideBatteryGeometry,broadsideBatteryMuzzles,allocateConnectedPower,solveShipPropulsion,allocateShipPower,attachShipPowerProfile,propulsionPreview,canPlaceSponson,sponsonPreview,surfaceRenderClone,surfaceWorkingShip,surfaceDerivedFits,surfaceRenderFaces,surfaceRenderKey,navigationItinerary,isSurfaceBattery,surfaceBatteryGeometry,SURFACE_VERSION,SURFACE_MATERIALS,surfaceAllocation,surfaceAutoCandidates,autoConfigureSurfaces,surfaceSymmetryIds,surfaceInwardDepth,surfaceAllocationPlan,normalizeSurfaces,surfacePatches,surfaceConfig,setSurfaceConfig,enableSurfaceMode,surfaceReport,surfaceSync,surfacePick,surfaceSplit,surfaceMerge,surfaceProfile,ENERGY_MODEL,SHIELD_MODEL,ION_MODEL,weaponEnergy,weaponInputFactor,ionShieldEnergyJ,shieldPacketEnergyJ,ionPulseInteractionJ,shieldTransientTick,shieldReceive,shieldDebitK,shieldRechargeStep,shieldStatus,ionOverloadJ,ionOverload,powerDomainProfile,powerFactor,powerStatus,powerTick,heatAccrue,heatLim,heatTick,superweaponCharge,SURFACE_LIMITS,SURFACE_MAX,SURFACE_PARTITION_MAX,CITADEL_KINDS,setPartFaceArmor,setPartSolidArmor,solidArmorOf,solidArmorDepths,setStructureFacePlating,clearStructurePlating,shipFaceArmor,setShipFaceArmor,partFaceArmorClean,surfaceBatteryStatus,surfaceFleetFire,surfacePowerStep,surfaceRayHit,surfaceLineHit,surfaceHit,surfaceShell,fleetPrepareCollision,surfaceRemoveConfig,surfaceCarve,surfaceManualCharge,surfaceSpend,surfaceMountEnergy,armorLayerStep,surfacePatchAt,powerDomainWatts,superweaponDischarge,surfaceArmorStatus,surfaceArmorSync,surfaceArmorTick,combatPlates,plateMendArea,hurtPlates,lostPlates,platesRepair,coolingPowerReserve,
  PROPULSION_MODEL_VERSION,ENGINE_INPUT_MODEL_VERSION,ENGINE_CONVERSION_MODEL_VERSION,ENGINE_CONVERSION,engineConversionCoefficient,enginePowerPerKgG,reactorSupplyProfile,shipElectricalAvailableW,syncPowerLossDisabled,PROPULSION,DRIVE_PROFILES,PROPULSION_PROFILES,MACHINERY_GRADES,engineDensityModel,engineOperatingPoint,engineInputForUsefulPower,engineHeatForInput,propulsionForceLimit,limitPropulsionRequests,resolveEngineSpec,updateEngineSpec,migratePropulsionDistribution,migrateLegacyPropulsion,getEngineInputLimit,buildPropulsionRequests,resolvePropulsion,propulsionProfile,
  withHeldTexts,SCALED_GUN_KEYS,BRIDGE_OUTLINE_PIECES,bridgeOutlineShare,bridgeCommandVolume,migrateBridgeFits,BRIDGE_POST_FILL, laserGasStart,laserGasRateTTs,spendLaserGas,laserGasNeedT,laserGasRefill,fitSeatRadius,gunRoomless,gunBaseless,surfaceWeaponDepth,REACTOR_GRADES,REACTOR_GRADE_DEFAULT,reactorGradeKey,reactorGradeOf,HYPERMATTER,CONSOLIDATED_PARTS,CONSOLIDATED_REMOVED_FITS,migrateConsolidatedParts,
- plainHulls,bareTriangles,hullLineMeets,hullWas,gunLockOf,gunLockDrop,gunLockWarn,FLEET_LOSS,fleetLoss,fleetLossText,AIR_LEAD,fleetAirLead,meetTime,airFocus,fleetLossNews,roundReleaseMeets,fleetAirAim, withDesignHeld, heightCuts, statsWork, syncCompartmentsWork, surfacePatchesWork, steppedWork,
+ plainHulls,bareTriangles,foldedBox,foldedDims,rowStowDims,hasFoldingWings,hullLineMeets,hullWas,gunLockOf,gunLockDrop,gunLockWarn,FLEET_LOSS,fleetLoss,fleetLossText,AIR_LEAD,fleetAirLead,meetTime,airFocus,fleetLossNews,roundReleaseMeets,fleetAirAim, withDesignHeld, heightCuts, statsWork, syncCompartmentsWork, surfacePatchesWork, steppedWork,
  roundLevels,roundMesh,roundOff,roundFull,roundDrop, ROUND_CAGE, roundHold,setRound,mirrorRound,cleanRound,fightJudge,fightLocal,fightPick,fleetFightRows,fleetGroupRange,goesBeneath,FIGHT_JUDGE,gunRunShare,gunBrakeShare,bandFirePair,slowingSpeed,deployedDrag,runsSilent,gunsWaitRun,gunsWaitTurn,fleetNamedRange,fleetGroupPick,meshRounded,meshSoftMove,meshInsetFace,meshBevelEdge,meshLoopCut,MESH_SIDES,meshPlaceVertices,meshMirrorVerts,meshMirrorFace,meshEdgeFaces,meshMetres,gunHeatBudget, gunHeatPerW, gunSustained, gunSustainedBands, gunGasRate, gunBurst, TAP,FORMER_CRAFT_TYPES,FORMER_VEHICLE_TYPES,SCALED_GUN_KEYS,CIVIL_ROLES,shellChargeOf,fleetIonShotTT,GUN_SIZE,gunSizable,gunSizeOf,SINGLE_BALL_ION_KEYS,landingRoom,designSlings,troopDoors,gunGenHeat,turretCompartmentProjections,swWasteFrac,CRAFT_BEAM,BEAM_FEED,beamFed,syncBeamFeed,CRAFT_RAIL,CRAFT_SHELL,shellKindOf,isShellMode,shellFigures,shellRoundsOwn,shellPlan,shellsLeft,shellsSpend,shellsRefill,shellsNeedT,SHELL_DEFENSE,shellGunChance,shellsPast,shellsThrough,unitShells,shellsLand,shellFeed,weaponInputBase,weaponChargeOf,shellsLive,shellsLose,gunModeOf,beamTiming,railFigures,GUN_MODE_NAMES,DROID_BRAIN_D,sizeDroidBrain,droidBrainVolume,boxOutsideShare,LIST_PRESETS,listPreset,listPresetPart,hatchRay,dockFilled,dockBay,combatFaceShots,decodeReferenceLod,surfaceSeatedPod,podSurfaceSeat,assetLauncherRounds,assetLauncherCarriedRounds,assetLauncherMagazine,SHIP_MEDIUM_MISSILE,R24_MAGAZINE,designPlannedLoad,PLANNED_STORES,VEHICLE_LOADS,vehicleLoad,vehicleLoadKey,vehicleTypeOf,plannedLoadFigures,plannedSortie,plannedUnloadSpec,PLANNED_SPEC_KEYS,PLANNED_STORE_KEYS,cleanPlannedSpec,cleanPlannedStores,plannedStoresOf,cleanDesignBlueprint,AIR_MAINT,airWingDrives,airWingHeadcount,plannedAirRows,CREW_PROFILES,CREW_COMMAND_SHARE,CREW_ROLES,AIR_WING_CREW,TECH_GENS,TECH_FACTORS,techGenValid,techGenCarrier,techGenKind,techGenOf,techGenK,techGenUses,shipGeneration,shieldInputK,crewProfileKey,crewProfileOf,officerVolume,crewHousing,partCrewBase,fitMountCrew,designPartCrew,designFitCrew,CREW_LIVING_M3,shipEyeM,eyeAtDepthM,bridgeWallDepth,deckFloor,deckWaiting,deckContact,deckReady,deckRoom,zoneDeck,structureZoneFill,structureStartsEmpty,structureZoneLeaves,serviceZoneRooms,hasZoneDivision,STRUCTURE_ZONE_FILLS,zonePartShare,zonePairYields,unsharedPartVolume,applyZonePartShares,adoptZonePartShares,zonePartTaken,ZONE_RANK_PARTS,obstacles,capsulePart,capsuleAxis,capsuleAxisDistance,capsuleTriangles,HYPERMATTER_TANK,HYPERMATTER_FEED,hypermatterFeedLines,reactorFeedK,ZONE_BOX_PARTS,zoneBoxKind,RETIRED_ZONE_BOXES,DECK,DECK_PITCH,DECK_ROOM_H,DECK_SLOT_MAX,DECK_SLOT_BUDGET,DECK_SLOT_TOTAL,DECK_ROOM_BASE,ZONINGS,DECK_CELL,DECK_ROLE,shipZoning,deckHeatTarget,deckFrame,deckIndexAt,deckLayers,deckNumber,deckSnapPart,snapDeckParts,deckFitOf,deckTargets,deckCells,deckHeatAlloc,deckCrewAlloc,deckHeatRooms,deckCrewQuarters,deckCrewNeed,deckHeatSettle,settleDeckHeat,deckReport,deckPlanGrid,deckSideGrid,stowedDriveState,tankHoldConverterM3,tankHoldEmptySeconds,tankCompression,TANK_SHELL_DENS,tankShellT,tankHoldWPerM3,tankHoldPower,tankStoredM3,partLocalHotelW,tankCapsuleOf,migrateHypermatterTanks,rayCapsule,segmentSegmentDistance,capsuleAxisBoxDistance,CAPSULE_KINDS,CAPSULE_DEFAULT_RATIO,CRAFT_LASER_RATE,craftLaserBoreOf20261124,laserShotKt20261124:laserShotKtOld,ZONE_KINDS,ZONE_VERSION,ZONE_ID_BASE,ZONE_MAX_LEAVES,normalizeZones,zoneState,zoneBounds,zoneSplit,zoneMove,zoneMerge,zoneSetKind,zoneCutRange,zoneRooms,zoneSolids,zoneSolidsFitted,zoneSolidsShaped,GUN_LOCK,gunLockStep,gunLockHeld,laserSwitchOn,withGunProspect,reactorRoomCapsule,migrateReactorRooms,zoneSpace,zoneBodies,zoneIntruders,zoneYields,zoneMeasure,mouthSurface,zoneReport,zoneAt,mountDirected,fireDirectionStands,markShipGuns,shieldRefillHeatFit,shieldRefillHeatStats,localFieldCoverOf,CRAFT_LASER_YIELD,CRAFT_ION,craftIonShotTT,craftIonSpec,CRAFT_LASER_NOZZLE,craftFixedConeDeg,pdMountDistance,CRAFT_LASER_UNIT_KT,CRAFT_LASER_UNIT_W,craftLaserKt,craftLaserHitK,LASER_GAS_TT_M3,laserGasSpec,SHIELD_CURVE,shieldGeneratorVolume,lengthFieldScale,CRAFT_LASER_GEOMETRY,craftLaserRule,CRAFT_LASER_HEAT,GUN_RULES,laserShotKt,laserRangeM,gunShotShare,gunRulesReach,gunRulesShare,weaponWasteFrac,weaponChargeFactor,KT_PER_TT,RETIRED_CRAFT_TYPES,SHIP_MSL_GUIDE,shipTrackSlots,shipTrackKeep,shipMissileMode,identifyCapacity,shipTracked,shipMissileModeFor,pointDefenseRoundHits,pointDefenseHitChance,pdHitShares,POINT_DEFENSE_AIM,shipMissileRelease,manualMissileFire,heatSeekerPick,LAUNCHER_ROUNDS,missionLoad,missionOrdnance,MISSILE_SEEK,craftMissileChoice,craftHeatLockStep,unitHasSensor,missileSeekerAim,TORPEDO_TURN,TORPEDO_FLIGHT,ROUND_SPEED,proxBodyRadius,craftFuseRadius,craftRoundReach,craftRoundProx,craftProxBlastAdd,fieldScale,shieldGeneratorLength,CRAFT_SHIELD,isCraftRemodel:k=>Object.hasOwn(CRAFT_REMODEL_KEYS,k),FLEET_AIR,fleetAirRelease,craftMissileEvade,craftTurnSupport,craftLockStep,craftLockBreak,roundTimeToGo,LOCK_BREAK,craftInSight,roundTrialRange,ROUND_TRIAL,roundTrialReloadS,craftLineClear,fleetAirSetup,fleetAirRole,deckReadyFor,floorWaiting,fleetAirFlies,plannedAirSorties,fleetAirStep,fleetAirStrikeWeight,fleetAirFirst,FLEET_AIR_FIRST,fleetAirLoad,fleetAirControl,trackingSensor,CRAFT_ENERGY,craftEnergyStep,GRAVITY,planetGravity,potentialEnergyJ,liftStep,AIR,airShare,airAt,airMark,airDragRate,airWall,airTopSpeed,airCruiseThrust,airTurnKeep,attitudeJetW,attitudeFed,airColumn,airBetween,ruleShotKt,airShotShare,liftPowerless,planetFall,ANTI_AIR,antiAirTrack,antiAirChannels,ION_RULE,ION_KT,ionRefW,ionModuleFeedW,ionAllowJ,ionHeatShare,SHIELD_THREAT,shieldRefillSecondsEst,shieldThreatLauncherReach,ionStopSeconds,SHIP_RESTART_S,ionHeldJ,ionDrain,ionRecover,EXAMPLE_AIR_CONTROL,AIR_ROUNDS,airRound,SHIP_TORPEDO,SHIP_MISSILE,HEAVY_LAUNCHER,launcherHeavy,launcherTorpedo,launcherRound,BRIDGE,bridgeRuns,bridgeLost,ionRestarting,PRESS,fleetPressRange,fleetPressing,fleetFightRange,fleetPressJudge,SHIELD_RECHARGE_K,DOCK,dockState,TURN_BLEED,designTurnRate,craftBarrelStep,craftAttitudeStep,dogfightGeometry,dogfightAim,dogfightSpeed,craftFightStep,craftVectorTurn,turnRateAt,cornerSpeed,CRAFT_DOGFIGHT,craftGunsBear,SHIELD_SHELL,shieldShellSemi,shieldShellInside,shieldFieldMeets,roundMeetsHull,hullStrikeAt,CRAFT_PASS,transportUnit,fleetFleeDir,passFighter,craftUnit,craftPassSpeed,craftCruiseSpeed,craftWantSpeed,closingSpeed,passRunSpeed,ORDNANCE_BASIS,ordnanceBody,ROUND_DESIGN,roundDesign,roundDesignOfKind,roundFlightState,launchCarrierVelocity,roundFlightLife,roundLaunchVelocity,roundThrustStep,roundSustain,roundTurnMax,roundTurnToward,roundTurnSpend,roundExtendDir,roundExtendReach,ROUND_EXTEND,SHIP_TORPEDO,AIR_ROUND,BLAST,blastOpenTT,combatIonRounds,blastMassT,combatBlastAdd,combatBlast,ROUND_SPEED,roundSpeed,isTorpedoRound,CRAFT_SHIELD,fieldScale,FLAK,POINT_DEFENSE,pointDefenseGuns,PEN,holeArea,modVol,modDens,modBreakTT,hullStructure,hullBreakTT,hullBulk,boreLayer,armorBore,MISSILE_FLIGHT,dockResupplyStep,dockStep,dockNeed,dockWorldToLocal,dockLocalToWorld,engineDesignLimits,giantShip,nozzleShaftCapacity,nominalProfileSources,aviationConnected,surfaceMountState,surfaceCapacitorFactor,turretHeatMount,turretHeatLoss,weaponFeedWeightK,GUN_HEAT,FIRE_CONTROL,GUN_SWITCH,SHIELD_CROSS,shieldCrossCap,referenceShells,referenceUnionVolume,gunSwitchOn,mountFireGate,engineWasteFraction,CRUISE_SPEED_TARGET,CRUISE_SIZING_MARGIN,shipSustainedCruise,CRUISE_SPEED_TARGET,ENGINE_HEAT_CURVE,outOfAction,fleetActs,hullRadialMap,hullRadialAt,setHullRadial,hullRadialOf,hullRadialDepth,hullRefine,HULL_RADIAL,fleetBoltTT,fleetShotTT,fleetRounds,fleetRoundsDraw,FLEET_ROUNDS,penCrewSurvive,combatShotTT,combatPenetrate,heatRunThrottle,withFrozenStructures,withHullCacheScope,relocateImperialHangarControl,partPlacementMode,isShapeKind,isShapePart,isStructuralPart,isFaceEditablePart,surfaceEditablePatch,structureArmorFaces,setStructureFaceArmor,surfaceArmorOnly,isAeroPart,normalizeAeroPart,dedicateAeroParts,aeroBake,WING_PLANFORM_PRESETS,wingPlanformPreset,wingTipSide,wingTipOffset,wingTipRange,wingShiftTip,AERO_WING_OUTLINE,AERO_WING_SECTION,AERO_PANEL_OUTLINE,SOLAR_PANEL_PRESETS,solarPanelPreset,solarPanelBraces,aeroWingMesh,aeroPanelMesh,aeroPanelRibs,aeroArea,CRAFT_INTERIOR_TARGETS,refitCraftInterior,refitShipThermal,refitShipSystems,refitShipPropulsion,SHIP_SYSTEM_REFIT_KEYS,SHIP_ENGINE_ACCEL_TARGETS,SHIP_MILITARY_ACCEL_TARGETS,stockAccelerationPayload,straightenShipMachineryRooms,sizeStockMilitaryEngines,shipRefitMilitaryEngineVolume,CRAFT_SYSTEMS,CRAFT_SYSTEM_KEYS,REPULSORLIFT,repulsorliftOf,migrateRetiredRepulsorlift,craftSystemRequirements,craftSystemsPower,craftSystemsStats,cleanCraftSystems,installCraftSystems,CRAFT_SYSTEM_RECIPES,CRAFT_HEAT,craftHeat,cleanCraftHeat,squadFireK,squadHeatStep,SOLAR,solarPower,solarCap,solarArea,wingCap,WING,FOIL_AXES,normalizeWing,isWing,isFoil,foilHandles,wingPivot,wingMembers,wingMap,foilSweep,foilPose,foilAt,foilFrame,wingStats,EMIT,BANDS,emitBands,EMCON,EMCON_LOW_MAX,emconOf,SENSOR_BANDS,sensorSuite,SENS,sensSNR,gwSNR,gwClutter,gwAperture,sensStageCap,foilInit,foilStep,foilState,HEAT,HEAT_PRESETS,HEAT_KINDS,DISSIPATORS,dissipatorCap,heatLoads,heatWaste,heatSolve,heatNetwork,heatEvaluate,heatStats,heatReadoutRates,heatSpareW,heatProfile,heatProfileOf,heatLegacy,FUEL_MODEL,fuelSpecificEnergyJPerKg,fuelProfileFromStats,fuelOperatingSummary,shipFuelState,shipFuelAvailableEnergyJ,shipFuelAvailableElectricalJ,shipFuelAccrueGeneration,reactorSourceEnergyJ,shipFuelReserveGeneration,shipFuelReleaseReservation,fuelFullPowerW,fuelFullPowerSeconds,designReactorRatedW,profileReactorRatedW,shipFuelGauge,shipFuelFill,shipFuelLimitSources,shipFuelSyncThermalLedger,heatInit,heatOf,shipHeatMassKg,shipHeatCapacity,shipHeatThermalLimit,shipHeatAdd,shipHeatUpdate,shipHeatOutputFactor,shipHeatBlackout,shipHeatCrewFraction,shipHeatRecoveryTick,shipHeatRepairNeed,shipHeatRepairProgress,shipHeatRepairComplete,heatAccrue,heatTick,EXAMPLE_RAW_BUILDERS,heatGovernor,HYPER_CHARGE,hyperChargeStep,hyperCharged,hyperChargeNeedJ,heatStatus,heatLim,heatSwLim,normalizeLinks,LINK_LIMIT,DESIGN_FACTIONS,cleanDoctrine,doctrineText,SHIP_TYPES,SHIP_ROLES,CRAFT_DUTIES,VEHICLE_DUTIES,CAPITAL_TYPES,EXAMPLE_DOCTRINES,ionDensity,ionReach,ionGlow,swEnergyTT,swRange,swFree,swAxis,swBeamTrace,superweaponSelection,superweaponCommand,superweaponSetAuto,MGLT,engineDepthRatio,sublightMGLT,SUBLIGHT_REFERENCE_VERSION,SUBLIGHT_REFERENCE,sublightReference,referenceSublightMGLT,referenceSublightSpeed,referenceSpeedProfile,AA_CHANNELS,ION_BOLT,ionDiam,ionArea,ionShare,ionPlan,ionStrike,ionBoltsStep,swMuzzle,weaponRoles,fleetDefense,fleetAim,modWorld,aimPoint,warmHull,hullAim,fireScreen,screenShare,escortThreat,escortStation,escortPick,SCREEN,aimHold,aimMark,modQ,exposedMod,standardFit,craftCombat,designCraftSnapshot,cleanDesignCraft,bundledCraftNow,CRAFT_ROLE_RTS,ORDNANCE,ORDNANCE_EVIDENCE,STORE_MOUNTS,STORE_FITS,STORE_DEFAULT,storeCapacity,machineryPastReactorCentre,CRAFT_TRACK_NOZZLE,trackNozzleOn,craftLaserRangeM,CRAFT_COMPOSITE,mergesBeam,compositeBeam,cleanComposite,compositeReady,compositeAmount,compositeReach,compositeStep,trackNozzleMass,trackNozzleCost,trackNozzlePieces,trackNozzleLean,craftFitBounds,CRAFT_SLIM,CRAFT_BAY,ringBayRows,bayRelease,craftMagazineWant,craftMagazine,ringBayDevices,bombChute,ringBayHollowHoldsBox,LAUNCHER_ROUNDS,craftStations,cleanStoreLoad,craftLoadout,normalizeLoad,craftOrdnance,ordnanceRuns,ordnanceSalvo,ordnanceSummary,VOLLEY,volleyMode,volleyStep,SUPERWEAPONS,SW_COMBAT,swPower,swChargeRate,swInArc,swHeading,swDecay,swOverload,swCoolDone,swShipShotTT,exampleFleetHidden,heatRunMode,swPulse,swIonWave,superweaponStep,isSuperweapon,superweaponAim,superweaponShape,superweaponBodyTriangles,superweaponMuzzle,superweaponAxis,superweaponOpen,normalizeSuperweapon,superweaponStats,isCraft,partLimits,CRAFT_PART_SIZE,craftPart,craftFieldGain,TROOP_SEAT_M3,ENGINE_GLOWS,engineGlowOK,engineGlowRGB,propulsionOutputShare,engineLevel,MISSILE_MOUNTS,missileMount,missileCells,missileStatus,PLATE,plateThickness,shipSpan,HULL_SECTIONS,SECTION_NAMES,hullSectionShares,SHIP_LIGHT_KINDS,SHIP_EXAMPLES,registerShipExample,SHELL_ROWS,structRows,shellSection,shellPoint,CIS_PAINT,fitTilt,fitUp,fitCanRotate,isBallTurret,ballTurretPitch,fitFrameOf,openingRimPoint,openingFieldPoint,surfSamples,groundingStats,turretRayContext,posedRayContext,turretClear,turretOrigin,turretRate,GROUND_LIMITS,GROUND_KINDS,DROID_STORE_M3,CREW_LIVING_M3,CREW_ROOM,CREW_ROOM_M3,CREW_CORRIDOR_M3,CREW_AMENITY,CREW_AMENITY_M3,personVolume,RETIRED_PARTS,FEED_FLUX,CELL_ENERGY_DENSITY,CELL_DISCHARGE_S,feedConduits,normalizeGroundForces,expandGroundForces,cleanGroundHeavy,GROUND_HEAVY_LIMIT,plannedScaleRows,cleanScaleLift,groundStatus,planStations,podPoint,podDepth,POD_ASSET,REFERENCE_TONE,groundingStats,engineMountSamples,engineAppearance,engineSkinMesh,engineCasingSections,engineCasingCapacity,engineCasingFit,fitEngineCasing,referenceFitYaw,rayTris,vmirrorPlane,vmirrorPoint,vmirrorPart,SHIP_CLASSES,shipClassFor,SHIP_LIMITS,designLimitsFor,slaserEnergyTT,swFireHeat,referencePhysicalProfileCurrent,canopyShape,setCanopyShape,canopyTriangles,canopyMountPosition,PUBLIC_LISTS,publicJSON,patchShip,patchItem,cache,AIRCRAFT_CLEARANCE,aircraftFitsBay,shipFitsBay,shipStowSize,CRAFT_TYPES,DECK_REF_CRAFT_DIMS,VEHICLE_TYPES,CRAFT_HINTS,VEHICLE_HINTS,craftDims,airWingDims,groundDims,stowSize,vehicleStowSize,VEHICLE_STOW_FACTOR,craftLift,rowLift,liftMerge,designCarry,rampDecks,cleanCarry,registerDesignLift,boxFits,stowLoad,stowInit,stowRows,isCombatRow,COMBAT_ROLES,stowPack,stowPasses,aviationBays,hatchOpening,STOW_GAP,STOW_PASS,STOW_ANY_LENGTH,BUILTIN_COMPLEMENTS,builtinComplement,SHIP_STOW_CLEAR,SHIP_STOW_FACTOR,AVIATION_SIZE_VOLUME,AIR_WING_LIMITS,hangarCapacity,normalizeAirWings,aviationStatus,AVIATION_SURFACE_FACES,hatchAxes,aviationSurfaceContacts,setAviationSurfaceMode,syncAviationSurfaces,aviationHatchActive,isSlidingHatch,HATCH_DOORS,FLAP_DOOR_ANGLE,hatchDoorStyle,hatchDoorAxes,hasFlapDoor,isTroopDeck,troopRamp,TROOP_SEAT_M3,flapPoint,rotatedFlap,slidingHatchSpec,slidingHatchPanels,hatchOpenArea,ISD_HYPER_BASELINE,HYPER_CLASS_COEFFICIENT,HYPER_POWER_DENSITY,ISD_SHIELD_VOLUME,SHIELD_BUFFER_SECONDS,SHIELD_ENERGY_DENSITY,SHIELD_POWER_DENSITY,REACTOR_POWER_DENSITY,SOLID_CUT_SHAPES,SOLID_CUT_POLY_MAX,solidCutDisplayTriangles,solidCutConvexOK,convexHullFaces,solidCutThinWalls,SOLID_THIN_WALL_M,compiledSolidCut,STRUCT_MESH_LIMITS,meshTopology,meshFaceTriangles,meshTriangles,MESH_IMPORT_UNITS,MESH_IMPORT_AXES,parseMeshFile,meshImportPart,simplifyMesh,ASSEMBLY_LIMITS,ASSEMBLY_MOUNTS,ASSEMBLY_ORIGINS,ASSEMBLY_CATEGORIES,assemblyLinks,assemblyCapture,normalizeAssemblyTemplate,assemblyPlace,placeRotationalCopies,placeLinearCopies,assemblyIssues,assemblyMirrorFit,assemblyPreview,solidCutWorld,solidCutLocal,solidCutFromLocal,solidCutLocalVerts,solidCutToPoly,normalizeStructMesh,meshStructTriangles,inMeshStruct,mirrorStructMesh,structToMesh,refitStructMesh,meshEditCheck,meshPlanarMoves,meshMoveVertices,meshSetVertex,meshLocalVolume,meshFacePlanar,meshAddEdge,meshRemoveEdge,meshSplitEdge,meshCollapseVertex,meshExtrudeFace,meshLocalTris,normalizeSolidCut,mirrorSolidCut,solidCutTriangles,solidCutBounds,solidCutContains,solidCutsContain,applySolidCuts,solidPartCutContains,solidStructVolume,solidCutIntersectsShip,flexibleCompartment,hardConflicts,weaponChargeSpec,weaponPreviewStats,turretCompartment,turretCompartmentProjection,chargingStatus,DREADNOUGHT_EXAMPLES,DESIGN_LIMITS,ALIGNMENTS,alignedPosition,alignPart,replacementShape,replacementOptions,replacePart,COMMAND_ROLES,commandCompartments,commandStatus,habitationSpace,inspectionTargets,planCutEdge,normalizePlanCut,structFrame,alignStructure,FLEET_RULES,POWER_MODES,FLIGHT_POWER_POLICY,CRAFT_FLIGHT_POWER_POLICY,SHIELD_REFILL_POWER_POLICY,SHIELD_FIELD,combatShieldReceive,combatShieldBin,shieldRefillHeatShare,localFieldsOf,localFieldState,localFieldReceive,shieldFaceK,shieldFaceStep,shieldRefillWanted,shieldRefillThreat,shieldRefillStart,shieldRefillSafe,shipCombatPowerDemand,POWER_AUTO_NOTE,AIM_KINDS,MODULE_LABEL,FLEET_MIN_CREW,powerSplit,coreDetonation,fleetModules,fleetSystems,fleetCrewEff,fleetCrewRatio,fleetAutoAvail,fleetOutReason,crewShortOut,AUTO_M3_PER_CREW,AUTO_W_PER_CREW,AUTO_MIN_HUMAN,fleetEffective,fleetProfile,fleetUnit,fleetIntegrity,fleetWeaponPackets,combatAddWeapons,fleetFire,fleetReach,fleetStandoff,fleetStandoffJudge,fleetStandoffDistances,gunSpreadRange,RAM,fleetRamJudge,fleetRamStep,fleetHeading,fleetBroadside,fleetPowerStep,bandFireAt,arcFireAt,pdMountNearest,fitBand,GUN_BANDS,GUN_ACCURACY,gunDispersion,gunTargetEllipse,gunHitChance,gunScatter,TRENCH_BATTERY_ARC,NAV_MODEL,uncutRoomInside,settleUncutRooms,bombBayOpen,bombBayBox,convertCraftOrdnance,craftFixedGun,craftGunSink,craftGunSinkMax,craftGunMuzzle,craftMuzzleBlocked,craftBarrelTip,COCKPIT_SEAT,cockpitSeatFits,normalizeCockpitSeat,migrateCockpitSeats,REACTANT_SUPPLY,REACTANT_BURN,reactorBurnEfficiency,reactantBurnEfficiency,reactantSupplyRatio,ratedReactorPower,AIM_MODEL,aimSpread,aimRate,aimAfter,aimMotion,groundRecord,groundBolt,groundRound,GROUND_FIRE,aimFireControlRatio,aimRatioOf,aimRatioOfSystems,craftEmbarkedCrew,COMBAT,combatInit,combatIncoming,combatAdd,combatMerge,combatFieldWeights,combatFieldPart,combatFaces,combatResolve,combatZones,combatClone,combatZoneAt,COMBAT_FACE,unpackBits,fleetFormation,fleetBattle,fleetOrder,fleetArc,fleetTick,hullHalf,hullMass,hullLocal,AIR_CTL,HF,hullField,hullShape,hullCell,hullTB,hullIn,airMouths,hullOverlap,hullSegment,fireBlocker,craftFireHeld,gunsHeld,fireStray,hullCollide,HULL_SWEEP,hullSweepHits,hullSweepEntry,hullSweepMark,hullMass,hullGrid,hullReach,hullNear,hullAlong,hullAround,hullPairs,HULL_GRID,hullImpact,hullCrush,hullCrushShape,hullCrushSpans,hullCrushApply,hullRunInto,hullJoin,CRUSH,HULL_HIT,HULL_FALL,hullFall,hullAvoid,fleetCommit,fleetFinish,fleetSample,fleetFrame,normalizeBow,bowStation,engineHullEntry,ENGINE_BASELINES,engineBaseline,resizeEngine,parametricEngine,engineRating,sourceEngine,EQUIPMENT,equipmentSpec,equipmentOptions,enforceEquipment,adoptEquipment,HYPERDRIVE_REFERENCE,hyperCapacity,arcParameters,arcPoint,arcTriangles,inArc,SEPARATIST_EXAMPLES,STATS_SOURCE,SHIP_REFERENCE,reactorPower,nozzleThrust,nozzleDemand,shieldLoad,validOutline,outlinePoints,outlineArea,outlineTriangles,AVIATION_ROLES,CHARGE_TT_M3,aviationConnected,needsCapacitor,weaponCapacitors,clipReferenceBox,referenceEnginePoint,fitSpec,weaponSizing,weaponModelScale,VENATOR_SIDE_WEAPON_KEYS,STRUCTURE_GUN_KEYS,SMALL_GUN,SMALL_GUN_KEYS,SMALL_FIT_KEYS,R24_NEW_GUN_KEYS,R24_LAUNCHER_KEYS,assetLauncherSunk,launcherRecessFit,launcherRecessHostKey,TURRET_FAMILY_KEYS,LIGHT_TURRET_KEYS,CAPITAL_TURRET_KEYS,weaponWallOnly,weaponMountAllowed,authoredTurretGeometry,aimAuthoredTurret,authoredTurretAngles,aimAuthoredTurretAt,AUTHORED_TURRET_LIMITS,authoredTurretInArc,WEAPON_NOTES,referenceFitPoint,REFERENCE_ASSETS,decodeReference,referencePartPoint,referenceHullGeometry,refPartBounds,attachReferenceSkin,syncCompartments,isInternal,openingHalf,openingPlanes,clipOpening,ISD_PLANT,ISD_REACTOR_VOLUME,loftProfile,loftRing,fitRoomToEnvelope,insideOriginalEnvelope,clipPoly,triangulateFan,originalSurface,originalInHull:v3InHull,openingSurfacePoint,profileAt,roomShape,openingBounds,subtractBoxMesh,openingInterior,openBay,setRoomSize,partLabel,meshVolume,STRUCT_SHAPES,GROUPS,integratedEngine,nozzleShaftCapacity,propulsionOwners,engineOwner,engineMachineryPaths,enginePaths,engineTransmission,engineDriveRoutes,ENGINE_FEED_LOSS_PER_M,ENGINE_SHAFT_FLUX,ENGINE_TRANSMISSION_VERSION,allOccupied,reactorFor,isReactor,inRoute,inStruct,structTriangles,worldStruct,localStruct,frameAxis,windowFrame,windowBay,engineVented,mirrorPart,conflicts,overlapParts,volSamples,exposedSurface,COST_CATS,COST_K,COST_MODEL,COST_INSTALL,COST_MOUNT_INSTALL,costCategory,partBuildCost,fitBuildCost,costBreakdown,keyNumber,costSignature,costModelSignature,quoteCostBOM,designCost,CLAMP,CLAMP_NAME,CLAMP_DROP,CLAMP_IN,clampSlot,clampGlide,clampHang,clampSeat,clampRoom,clampLeft,launchMouths,clampHeld,clampTake,clampRelease,clampDims,unitTonnes,normalizeClamp,canClamp,clampOf,setPartClamp,clampList,FOOTING,footingOf,setPartFooting,footingList,airFootings,clampFit,clampPlace,clampBays,clampProfile,rotAxis, shipFuelTake,stowedKeepOff,STOWED_KEEP,hullBoxGap,
    gridHotelW,attitudeIdleW,shipPowerLoads,coolingPowerReserveFixed,craftPowerProfile,cleanCraftPowerProfile,CRAFT_FIRE, cleanCraftFireArcs, craftGunMounts, CRAFT_LASER_OUTPUT, CRAFT_LASER_OUTPUT_KT, WEAPON_PROFILE_VERSION, craftShotTT, craftArcsGunRate, craftLaserRate, airWingGunRate, fleetAirGun, FLEET_AIR_GUN_DEFAULT, converterPowerW, wingPowerK, converterShortfall, coolingDemandW, towHeatRelief, wingConverterM3, wingDischargeArea, wingDischargeW,
    solidFault, surfaceCopyIdentity, surfaceCaptureConfig, surfaceCopySelection, surfacePasteConfig, loadedShipProfile, motionMassKg, missileRange, missileMaxRange, missileFlightLife, missileCellAmmo, missileLauncherPowered, CRAFT_GUN_SOLUTION,fleetMissileStep, missileLaunchWorld, propulsionMotion, legacyPropulsionProfile, fleetTargetCandidates,fleetFireDistance, FLEET_PROFILE_VERSION, POINT_DEFENSE_ROLES_VERSION, EXAMPLE_PROFILE_VERSION, profileModelKey,modelKinds,storedKinds, MON_CAL_TURRET_KEYS, emptyDesignProfile, canonicalWeaponKind, migrateWeaponFit, migrateWeaponDesign, isConcussionLauncher,isShipLauncher,shipLauncherConfig, launcherStateKey, isSurfaceVLS, launcherPitch, launcherGeometry,launcherRecessTriangles,launcherClearance, missileLauncherSpec, 
   SPEED_OF_LIGHT_MPS, HYPER_ENTRY_KE_PER_KG, cannotComeAbout, HYPERSPACE_ALIGN_RAD, HYPERSPACE_BURST_SPEED_MPS, HYPERSPACE_BURST_SECONDS, hyperspaceReadiness, hyperspaceCommitted, hyperspaceBurstStart, hyperspaceBurstStep, hyperspaceBurstRefund, hyperKineticJ, GUN_BOLT_MPS, observeMotion, gunAimOffset, r24GunBolt, gunRulesBoltMps, fleetBoltMps, hyperUnitNeedJ, hyperChargeNominalW, hyperChargeLeftS, hyperDriveFitted,
   THRUSTER, STOWED_STOP_SHARE, builtInAttitudeW, turnKOf, normalizeThruster, thrusterVolume, thrusterFaceTriangles, sinkRestingThrusters, thrusterTotals, pruneZoneContents, STORE_USABLE, CREW_SUPPLY, CREW_SUPPLY_KG_DAY, CREW_SUPPLY_M3_DAY, SPARE_ROUND, STORE_KINDS, STORE_KEYS, normalizeZoneContents, storageZoneIds, ZONE_STRUCT_BASE, zoneContents, zoneSetContents, storeTotals, storeCompression, storeShellT, storeHoldPower, STRUCTURE_MASS_FACTOR, COMPOSITE_ARMOR, armorComposite, armorWeightDensity, ENGINE_SHAFT_FLUX, plannedLoadMassT,
-  ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, migrateRetiredZoneBoxes, MOTION_RESISTANCE_VERSION, MOTION_REFERENCE_SHIP, motionScaleOf, unitCruise, normalTopSpeed, unitResistanceShare, approachTurnSpeed, shipTurnFed, turnAccelCan, steerRate, steerStep, STEER, ensureArmorSurface, deployedStopWay, deployedStopSpeed, DEPLOYED_SHIELD_REF_J, deployedShieldShare, statsShieldShare, deployedResistanceAccel, deployedEquilibriumSpeed, THRUST_SCALE, SHIELD_STOW, cruising, cruiseSet, holdingState, recoilMount, holdingFireOk, shieldStowed, shieldStowMode, shieldStowUpdate, stowFoeExpected, shieldStowState, stowedDriveState, stowedOrderThrottle, stowedBillAccel, shieldFieldSignatureW, GRAVITY_WELL, gravityWellReach, gravityWellKind, gravityWellPowerW, gravityWellFigures, wellStep, wellRadius, wellReach, wellSource, wellMode, wellAskW, wellWorkK, inGravityWell, gunChargeSignatureW, stowedTurnSpeed, motionScaleOf, shieldStowSet, unitSpeedLimit, TRAFFIC_CONTROL, jumpExclusionSources, jumpExclusionGravity, inJumpExclusion, jumpExclusionRadius, jumpExclusionRings, controlledSpeedAt, controlledSpeedPlan, arrivalSpeed, stowedUsableAccel, stowedAccelNow, cruiseBasis, cruiseRange, cruiseSpeed, groupCruise, cruiseRowOf, lorentzGamma, wakeResistanceByMomentum, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, designCruise, MOTION_RESISTANCE, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
+  CLIMB_MAX, climbFrame, hullSpan, bowOf, hullTiltGap, ZONE_ONLY_PARTS, OBSOLETE_PART, ABOLISHED_ACCEL_PARTS, migrateUnknownParts, migrateRetiredZoneBoxes, MOTION_RESISTANCE_VERSION, MOTION_REFERENCE_SHIP, motionScaleOf, unitCruise, normalTopSpeed, unitResistanceShare, approachTurnSpeed, shipTurnFed, turnAccelCan, steerRate, steerStep, STEER, ensureArmorSurface, deployedStopWay, deployedStopSpeed, DEPLOYED_SHIELD_REF_J, deployedShieldShare, statsShieldShare, deployedResistanceAccel, deployedEquilibriumSpeed, THRUST_SCALE, SHIELD_STOW, cruising, cruiseSet, holdingState, recoilMount, holdingFireOk, shieldStowed, shieldStowMode, shieldStowUpdate, stowFoeExpected, shieldStowState, stowedDriveState, stowedOrderThrottle, stowedBillAccel, shieldFieldSignatureW, GRAVITY_WELL, gravityWellReach, gravityWellKind, gravityWellPowerW, gravityWellFigures, wellStep, wellRadius, wellReach, wellSource, wellMode, wellAskW, wellWorkK, inGravityWell, gunChargeSignatureW, stowedTurnSpeed, motionScaleOf, shieldStowSet, unitSpeedLimit, TRAFFIC_CONTROL, jumpExclusionSources, jumpExclusionGravity, inJumpExclusion, jumpExclusionRadius, jumpExclusionRings, controlledSpeedAt, controlledSpeedPlan, arrivalSpeed, stowedUsableAccel, stowedAccelNow, cruiseBasis, cruiseRange, cruiseSpeed, groupCruise, cruiseRowOf, lorentzGamma, wakeResistanceByMomentum, WAKE_RESISTANCE, wakeLimitAccel, wakeHalfSpeed, wakeResistanceAccel, motionResistanceAccel, wakeEquilibriumSpeed, motionEquilibriumSpeed, motionCoastSeconds, relativisticVelocityStep, designCruise, MOTION_RESISTANCE, INERTIA_MOVEMENT, inertiaAlignmentRate, motionResistanceRate, healthyMotionPlan, calibrateMotionResistance, massDragRate, propulsionTerminalSpeed, integratePropulsionMotion, propulsionTargetAcceleration,
   TT, G0, ISD_W, K, PARTS, FITS, HULLS, SECTIONS, SECTORS, CLASSES, DESIGNS, AXES, AXNAME, ARMOR_MAX, ARMOR_DENSITY, armorDensity, armorStopTT, armorNeed, zoneSetCutArmor, zonePartitionArmor, zoneArmorSlabs, zoneArmorSolids, citadelBox, setReactorWall, reactorWallArmor, armorPlates, armorShellWork,
   ensurePrimaryHull,primaryHullPart,isHullStructure,editableHullProfile,syncHullStructure,setHullStructureDimensions,hullStructureResizeError,hullStructureShip,hullStructureGeometry,hullLocalPoint,hullWorldPoint,hullOwnSolidCut,hullWorldSolidCut,
   TRENCH_ARMAMENT_VERSION, isTrenchBatteryGroup, DISTRICTS, DISTRICT_KINDS, placeRand, districtDefaults, normalizeDistricts, districtShapeKey, districtSquares, districtMap, districtGun, districtPlace, districtGone, districtDraw, districtShare, districtReport, configureDistricts, trenchArmamentKinds, trenchArmamentPacking, configureTrenchArmament, syncTrenchArmament, trenchChargeCompartments, trenchArmamentGroups, bulkTrenchGroups,
@@ -27514,7 +27619,7 @@ const RULES = {
  pdMissile: .012, pdCraft: .0015, dogfight: .02, missileTT: 10,
  craftRearm: 60, launchPerSize: 1,
  raidLy: 300, raidForm: 20, raidArrive: 32000, raidLeave: 8,   // v22 cross-system strikes: one-way reach (consumables), forming up before the jump, where the craft drop out, time to clear out before jumping home
- hatchV: 160, exitD: 260, gateD: 700,   // v23 craft pass a hatch mouth at this speed (m/s); launched, a squadron forms this far out of its mouth; coming home it lines up this far out and flies in single file
+ hatchV: 160, deckUp: 2/* ★ 2026-12-28 (user「発艦速度をもっと上げて」): craft come up from the hangar zones for a launch at so many times p.deckFeed, by two ways side by side; what is struck below for a landing goes as before */, launchV: 240/* ★ 2026-12-28 (user「発艦速度をもっと上げて」) m/s: launched, a craft goes out at this speed, where its way is straight (launchSpeed) */, laneD: 260/* ★ m between one craft and the next in the same lane of a mouth: the next goes when the one before it has left the rails (exitD) */, exitD: 260, gateD: 700,   // v23 craft pass a hatch mouth at this speed (m/s); launched, a squadron forms this far out of its mouth; coming home it lines up this far out and flies in single file
  hullM: 110, skim: 35, hullLook: 1.3,   // v23 the clearance craft keep from hulls they fly round, how close they skim the one they strafe, how far ahead they look (seconds at speed)
  maxSquadSize: 36,
  airFightMax: 480, runLineMinS: 60/* ★ a squadron lining up on a run from above or below has at least this many seconds to reach its entry (2026-12-04) */, runBreakK: 2/* ★ a squadron on its run breaks into craft at this many times its gun range from the target */,         // 2026-12-03 stage 3 b: no more than this many craft fly singly in a system at once (★ a safety valve; squadrons past it fight as formations)
@@ -27811,10 +27916,10 @@ function registerDesignCraft(d) {
  const dims=Array.isArray(snapshot.dims)&&snapshot.dims.length===3?snapshot.dims:Array.isArray(d.dims)&&d.dims.length===3&&d.dims.every(v=>Number.isFinite(v)&&v>0)?d.dims.slice():[10,8,3];snapshot.dims=dims;
  // Every validated performance and model field identifies a version of a design.
  // Sorting object keys makes saves with different property order share that version.
- const sig=JSON.stringify(snapshot,(key,value)=>key==='carry'?undefined/* 2026-12-16 #95: the carry follows from the blueprint, so a record that gained it keeps its key */:value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.keys(value).sort().map(k=>[k,value[k]])):value);
+ const sig=JSON.stringify(snapshot,(key,value)=>key==='carry'||key==='folded'?undefined/* 2026-12-16 #95: the carry follows from the blueprint, so a record that gained it keeps its key; 2026-12-28 so does the box with the wings folded */:value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.keys(value).sort().map(k=>[k,value[k]])):value);
  let h=2166136261,h2=0;for(let i=0;i<sig.length;i++){h=Math.imul(h^sig.charCodeAt(i),16777619);h2=(Math.imul(h2,31)+sig.charCodeAt(i))|0;}
  const base='dsn'+(h>>>0).toString(36)+'_'+(h2>>>0).toString(36);let key=base,n=1;while(CRAFT[key]&&CRAFT[key]._signature!==sig)key=base+'_'+n++;
- if(!CRAFT[key]){const c=snapshot.craft;CRAFT[key]=craftStores({name:snapshot.name+'（設計機）',short:snapshot.name.slice(0,10),side:'design',ref:snapshot.ref||'',role:c.role,speed:c.speed,speedReference:c.speedReference,aa:c.aa,strike:c.strike,gun:c.gun??(c.stations?.length?undefined:c.strike),armor:c.armor,shield:!!c.shield,size:C.stowSize(dims),crew:c.crew,dims:dims.slice(),design:true,stay:false,mass:c.mass||undefined,cost:c.cost>0?c.cost+(c.crew||0)*C.COST_K.crew:undefined,hyper:c.hyper>0?c.hyper:undefined,heat:C.cleanCraftHeat(c.heat)||undefined,...(Array.isArray(c.fireArcs)?{fireArcs:C.cleanCraftFireArcs(c.fireArcs)}:{}),...(C.cleanComposite(c.composite)?{composite:C.cleanComposite(c.composite)}:{}),...(c.systems?{systems:c.systems}:{}),...(c.powerProfile?{powerProfile:c.powerProfile}:{}),snapshot,blueprint:snapshot.blueprint,_signature:sig},{stations:c.stations||[],load:c.load||[]});const chosen=C.cleanDoctrine(snapshot.blueprint?.doctrine);if(chosen?.duty)setCraftDuty(key,chosen.duty);}
+ if(!CRAFT[key]){const c=snapshot.craft;CRAFT[key]=craftStores({name:snapshot.name+'（設計機）',short:snapshot.name.slice(0,10),side:'design',ref:snapshot.ref||'',role:c.role,speed:c.speed,speedReference:c.speedReference,aa:c.aa,strike:c.strike,gun:c.gun??(c.stations?.length?undefined:c.strike),armor:c.armor,shield:!!c.shield,size:C.stowSize(C.foldedDims(snapshot,dims)||dims),crew:c.crew,dims:dims.slice(),...(C.foldedDims(snapshot,dims)?{fold:c.folded.d.slice(),foldAt:c.folded.at.slice(),foldT:Math.max(0,...(c.powerProfile?.foils||[]).filter(f=>f.land).map(f=>f.T||0))}:{})/* 2026-12-28 with its wings folded: its box, that box's middle from its own, and the seconds its landing wings take (S-foils: heat.T) */,design:true,stay:false,mass:c.mass||undefined,cost:c.cost>0?c.cost+(c.crew||0)*C.COST_K.crew:undefined,hyper:c.hyper>0?c.hyper:undefined,heat:C.cleanCraftHeat(c.heat)||undefined,...(Array.isArray(c.fireArcs)?{fireArcs:C.cleanCraftFireArcs(c.fireArcs)}:{}),...(C.cleanComposite(c.composite)?{composite:C.cleanComposite(c.composite)}:{}),...(c.systems?{systems:c.systems}:{}),...(c.powerProfile?{powerProfile:c.powerProfile}:{}),snapshot,blueprint:snapshot.blueprint,_signature:sig},{stations:c.stations||[],load:c.load||[]});const chosen=C.cleanDoctrine(snapshot.blueprint?.doctrine);if(chosen?.duty)setCraftDuty(key,chosen.duty);}
  // Old fleet saves kept only the old short key. Re-registering their carrier's
  // design rows restores those keys; aliases stay out of aircraft pickers.
  const c=snapshot.craft,legacySig=(snapshot.ref||'')+'|'+snapshot.name+'|'+[c.role,c.speed,c.aa,c.strike,c.armor,c.crew].join(',')+'|'+dims.join(',')+(c.hyper>0?'|h'+c.hyper:'');let legacyHash=0;
@@ -27831,7 +27936,9 @@ const airNumber=v=>Number.isFinite(+v)?clamp(Math.floor(+v),1,99):1;
 // 2026-12-18 #127 a design's planned-load row of the player's own craft (its snapshot) as a craft key here (the fleet battle flies it); null for
 // other rows (ships, ground, rows with no design).
 function registerPlannedCraft(r){return r&&r.kind!=='ship'&&r.design?.craft?registerDesignCraft(designWithDims(r.design,r.dims)):null;}
-function designWithDims(d,dims){return !dims||d.dims?.length===3&&dims.length===3&&dims.every((v,i)=>v===d.dims[i])?d:{...d,dims};}
+// The box a craft stands in aboard: with its wings folded where they fold (docs/hangar-folded-wings-2026-12-28.md).
+const standDims=c=>c?.fold||c?.dims||[10,8,3];
+function designWithDims(d,dims){return !dims||d.dims?.length===3&&dims.length===3&&dims.every((v,i)=>v===d.dims[i])?d:{...d,dims,...(d.craft?.folded&&!C.foldedDims(d,dims)?{craft:{...d.craft,folded:null}}:{})/* 2026-12-28 an outline typed in by hand is the one it stands by */};}
 function normalizeSquadRow(q,defaultCount=0){
  if(!q||typeof q!=='object'||Array.isArray(q))return null;const count=Number(q.n??defaultCount);if(!(count>0))return null;
  const source=q.design||CRAFT[q.craft]?.snapshot,registered=source?registerDesignCraft(designWithDims(source,q.dims)):null,key=registered||(typeof q.craft==='string'?q.craft:'');if(!key)return null;
@@ -28381,7 +28488,7 @@ function createWorld(opts) {
  }
  for (const sd of w.sides) seeSystem(w, sd.id, sd.start);
  supplyInit(w);
- skyShieldInit(w);/* 2026-12-27 */
+ skyShieldInit(w);/* 2026-12-27 */doorInit(w);/* 2026-12-28 */
  if (w.siege) siegeStart(w);
  if (w.skyShields) skyShieldClear(w);
  if (w.rockOpt) for (const x of sector.systems) rocksOf(w, x.id);/* at once, with the ships where they start: not when somebody first looks */
@@ -28469,7 +28576,7 @@ function skyShieldHold(w, sys, wall, us) {
   if (u.warp || u.docked || !alive(u) || !Array.isArray(u.pos)) { delete u.skyIn;continue; }
   if (u.moored && wall.own.has(u.moored.host)) continue;/* at the station's side it stands in the shield as the station does */
   if (wall.own.has(u.id)) { skyShieldStand(w.skyShields[sys], u);continue; }
-  const down = Math.abs(u.velocity?.[1] || 0);if (C.planetShieldHold(wall, u, (u.p.height || u.p.len * .2) / 2, Math.hypot(u.p.width || u.p.len * .4, u.p.height || u.p.len * .2) / 2 * (1 + C.GATE.margin) + C.GATE.marginM) && (down > 25 || u.skyIn)) skyShieldMark(w, sys, u.pos);
+  const down = Math.abs(u.velocity?.[1] || 0);if (C.planetShieldHold(wall, u, u.climb ? C.hullSpan(u)[1] : (u.p.height || u.p.len * .2) / 2, Math.hypot(u.p.width || u.p.len * .4, u.p.height || u.p.len * .2) / 2 * (1 + C.GATE.margin) + C.GATE.marginM) && (down > 25 || u.skyIn)) skyShieldMark(w, sys, u.pos);
  }
  for (const s of w.squads.values()) {
   if (s.sys !== sys || !(s.n > 0) || s.state !== 'out' && s.state !== 'return' || s.lift) continue;const side = w.units.get(s.home)?.skySide ?? 1, hold = q => { if (q.skySide == null && skyShieldBeside(w, wall, q.pos)) return;C.planetShieldHold(wall, q, 0, C.GATE.marginM, q.vel, q === s ? side : s.skySide ?? side); };
@@ -28483,8 +28590,46 @@ function skyShieldRocks(w, sys, up = true) {
 }
 // Before anybody looks: what was put out lower than the shield starts above it.
 function skyShieldClear(w) { for (const key of Object.keys(w.skyShields || {})) { const sys = +key, wall = skyShieldWall(w, sys);if (wall) skyShieldHold(w, sys, wall, systemUnits(w, sys)); } }
+// ---------- the shield gate of a dock (2026-12-28, C.gateDoor) ----------
+// w.doors: the stations whose projectors stretch a shield across an opening of their own; u.door: {open: 0…1, want: 'auto'|'open'|'shut', ok}. Left to itself it opens for the ships of its side that come to it (DOOR.near m, or DOOR.ahead s of their way; ★ all ours, as speed, m/s in the ring's hall and before it, and wait, m before a gate that is not open yet), as long as no enemy is known in the system.
+// Shut, it stops ships, craft and rounds, as a planet's shield does. A battle without such a station has none of this.
+const DOOR = Object.freeze({near: 4200, ahead: 22, speed: 160, wait: 700});
+const doorOf = u => { const g = u?.door && u.p?.skyGate, d = g && C.gateDoor(g);return d && alive(u) && !u.out && !g.why?.includes('power') && shareOf(u, 'gate') >= C.GATE.need ? d : null; };
+const doorOpen = u => u.door.ok ? u.door.open : 0;
+function doorInit(w) { const l = [...w.units.values()].filter(u => isGateStation(u.p) && u.p.skyGate.post && C.gateDoor(u.p.skyGate) && !u.p.skyGate.why?.includes('power'));if (!l.length) return;w.doors = l.map(u => u.id);for (const u of l) u.door = {open: 0, want: 'auto', ok: true}; }
+const doorsIn = (w, sys) => (w.doors || []).map(id => w.units.get(id)).filter(u => u && u.sys === sys && doorOf(u));
+// Whether a ship of its side is coming to it.
+function doorWanted(w, h, g) {
+ for (const u of w.units.values()) if (u.doorAsk?.id === h.id && w.time - u.doorAsk.t < 3 && alive(u) && u.sys === h.sys && u.side === h.side) return true;/* one whose way it bars (portWay), also at rest */
+ for (const u of w.units.values()) { if (u === h || u.side !== h.side || u.sys !== h.sys || !alive(u) || u.out || u.fixed || u.moored || u.warp || !Array.isArray(u.pos)) continue;const q = C.doorAt(g, C.dockWorldToLocal(h, u.pos)), v = C.doorAt(g, C.dockWorldToLocal(h, add(u.pos, u.velocity || [0, 0, 0]))).s - q.s, L = u.p.len || 100;
+  if (Math.hypot(q.u, q.v) > g.d * .75 + L || Math.abs(q.s) > Math.max(DOOR.near, Math.abs(v) * DOOR.ahead) + L * .5) continue;if (Math.abs(q.s) < L * .8 || v * q.s < -1) return true; }
+ for (const s of w.squads.values()) if (s.side === h.side && s.sys === h.sys && s.n > 0 && (s.state === 'out' || s.state === 'return') && Array.isArray(s.pos)) { const q = C.doorAt(g, C.dockWorldToLocal(h, s.pos));if (Math.hypot(q.u, q.v) < g.d && Math.abs(q.s) < DOOR.near) return true; }
+ return false;
+}
+function doorTick(w, dt) {
+ for (const id of w.doors || []) { const h = w.units.get(id), g = doorOf(h);if (!g) continue;const D = h.door, was = D.open;D.ok = shareOf(h, 'gatepost') >= C.GATE.need;
+  const to = D.ok && (D.want === 'open' || D.want === 'auto' && doorWanted(w, h, g) && !gateThreat(w, h.sys, h.side)) ? 1 : 0;D.open = clamp(was + (to > was ? 1 : to < was ? -1 : 0) * dt / C.GATE.openS, 0, 1);
+  if (D.open >= 1 && was < 1) event(w, `${h.name}：シールドゲートを開いた`, {side: h.side, sys: h.sys});else if (D.open <= 0 && was > 0) event(w, `${h.name}：シールドゲートを閉じた`, {side: h.side, sys: h.sys}); }
+}
+// Nobody goes through one that is shut: q ({pos, doorSide: the side of each door it is on}) is held there, half: how far it reaches along the way through, r: about it, vel: what it has of speed into the shield is gone. true when it was set back.
+function doorKeep(h, q, half, r, vel) {
+ const g = doorOf(h);if (!g) return false;const open = doorOpen(h), p = C.doorAt(g, C.dockWorldToLocal(h, q.pos)), S = q.doorSide || (q.doorSide = {}), s = S[h.id] ??= p.s < 0 ? -1 : 1;if (!C.gateHas(g, p.u, p.v, 1)) { if (Math.abs(p.s) > half) S[h.id] = p.s < 0 ? -1 : 1;if (q.doorWas) delete q.doorWas[h.id];return false; }if (p.s * s >= half) { (q.doorWas || (q.doorWas = {}))[h.id] = p.s * s;return false; }
+ const W = q.doorWas || (q.doorWas = {}), run = Math.max(0, (W[h.id] ?? p.s * s) - p.s * s);const near = k => [0, 1, 2].map(i => i === g.ax ? g.at[i] + k : g.at[i] + (i === 1 ? p.v : p.u));if (open > 0 && C.doorStop(g, near(-1), near(1), open, r) == null) { if (p.s * s < -half) S[h.id] = -s;W[h.id] = p.s * S[h.id];return false; }
+ const n = C.bodyToWorld(h, [0, 1, 2].map(i => i === g.ax ? 1 : 0));q.pos = add(q.pos, scale(n, s * Math.min(half - p.s * s, run + 15)));W[h.id] = p.s * s + Math.min(half - p.s * s, run + 15);/* back by what it came on, and 15 m of what it was in it already */if (vel) { const v = dot(vel, n) * s;if (v < 0) for (let i = 0; i < 3; i++) vel[i] -= n[i] * v * s; }return true;
+}
+const doorReach = (h, u) => { const g = doorOf(h), n = C.bodyToWorld(h, [0, 1, 2].map(i => i === g.ax ? 1 : 0)), k = Math.min(1, Math.abs(dot([Math.cos(u.yaw || 0), 0, Math.sin(u.yaw || 0)], n))), L = (u.p.len || 100) / 2, W = (u.p.width || L * .8) / 2, H = (u.p.height || L * .4) / 2;return {half: L * k + W * Math.sqrt(1 - k * k), r: Math.hypot(W, H) * (1 + C.GATE.margin) + C.GATE.marginM}; };
+function doorHold(w, sys, us) {
+ for (const h of doorsIn(w, sys)) {
+  for (const u of us) { if (u.manual || u.moored) { if (u.doorSide) { delete u.doorSide;delete u.doorWas; }continue; }/* where it is let go it is taken as it stands */if (u === h || u.fixed || u.docked || u.warp || !alive(u) || !Array.isArray(u.pos)) continue;if (u.velocity) u.velocity = [...u.velocity];const q = doorReach(h, u);doorKeep(h, u, q.half, q.r, u.velocity); }
+  for (const s of w.squads.values()) { if (s.sys !== sys || !(s.n > 0) || s.state !== 'out' && s.state !== 'return' || s.lift || !Array.isArray(s.pos)) continue;doorKeep(h, s, 0, C.GATE.marginM, s.vel);for (const q of s.ind || []) if (q.pos) doorKeep(h, q, 0, C.GATE.marginM, q.vel); }
+ }
+}
+// Where the way from a to b meets a door that is shut there: the point, or null.
+function doorCut(w, sys, a, b) { let best = null;for (const h of doorsIn(w, sys)) { const t = C.doorStop(doorOf(h), C.dockWorldToLocal(h, a), C.dockWorldToLocal(h, b), doorOpen(h));if (t != null && (best == null || t < best)) best = t; }return best == null ? null : [0, 1, 2].map(k => a[k] + (b[k] - a[k]) * best); }
+// A ship on its way through a door passes its frame, which the collision model sees as a solid block.
+const doorPasses = (h, u) => { const g = h.door && C.gateDoor(h.p?.skyGate);if (!g || !Array.isArray(u.pos)) return false;const q = C.doorAt(g, C.dockWorldToLocal(h, u.pos));return C.gateHas(g, q.u, q.v, 1); };
 // The order for a gate: 'auto' (open while no enemy is known in the system), 'open', 'shut'.
-function orderGate(w, unit, want) { if (!['auto', 'open', 'shut'].includes(want)) return false;for (const s of Object.values(w.skyShields || {})) { const g = s.gates.find(g => g.unit === unit);if (g && !s.down) { g.want = want;return true; } }return false; }
+function orderGate(w, unit, want) { if (!['auto', 'open', 'shut'].includes(want)) return false;{ const h = w.units.get(unit);if (h?.door) { h.door.want = want;return true; } }for (const s of Object.values(w.skyShields || {})) { const g = s.gates.find(g => g.unit === unit);if (g && !s.down) { g.want = want;return true; } }return false; }
 // Whether something of a side comes through over a system (Core.planetShieldPasses); where there is no shield, yes.
 const skyShieldPasses = (w, sys, q) => C.planetShieldPasses(w.skyShields?.[sys] || null, q);
 // What the page shows of it: {state, side, down, gates: [{unit, name, open, want, ok, d}], sources}; null where there never was one.
@@ -28769,6 +28914,10 @@ function formationTemplate(kind, n = 6) {
 // cruise where that is less (as C.unitSpeedLimit for a stowed ship); craft alone, their own top speed at most (set where the velocity is).
 const ARRIVE_RUN = Object.freeze({brake: .3/* ★ the share of the usable acceleration the way to brake is reckoned with (as TF.stowedBrake) */});
 function arriveSpeed(scene, p, us) { let v = C.controlledSpeedAt(scene, p); for (const u of us) { /* 2026-12-16 J12-c-0 第4弾 (user「小型機の速度が過去の式で制限されてない？」): a craft stows its shield as a ship does */ const cr = C.unitCruise(u)/* (physics review) a craft by its own cruise */; v = Math.min(v, C.normalTopSpeed(u)/* 2026-12-22 #184: its MGLT in normal travel */, Math.max(u.p.maxSpeed || 0, Math.min(cr?.speedMps || 0, cr?.topSpeedMps ?? C.WAKE_TOP_SPEED))); } return v; }
+// Where the battle lies before a planet's ring (sy.berth) a group comes out on its open side, whichever system it comes from: the ring and the planet stand on the other.
+const ringArrive = (sy, d) => sy?.berth ? norm([d[0] * .4/* steep enough that the line, and groups beside each other on it, clear what stands out from the ring */, 0, -1]) : d;
+// How far a group may run on from p the way fw before it stands well off the ring and what stands out from it, room for the ships of a formation to lie beside each other; endless elsewhere.
+function ringOff(sy, p, fw) { if (!sy?.berth || !(fw[2] > 0)) return Infinity;const at = z => Math.max(0, (z - p[2]) / fw[2]), t = at(-RING.mid - (RING.beside - RING.lip) - RING.off);return Math.abs(p[0] + fw[0] * t) < RING.near - RING.off ? t : at(-RING.mid - (RING.far - RING.lip) - RING.off); }
 function deployGroup(w, g, fromSys, slot = null) {
  const S = w.sector.systems, sys = S[g.sys];let dir;const dp = fromSys == null && !g.deployed ? g.deploy : null;g.deployed = true;
  // SBOX heading: degrees clockwise from the top of the map (north, sector -y); the group stands off the system on the far side and faces it.
@@ -28776,7 +28925,7 @@ function deployGroup(w, g, fromSys, slot = null) {
  else if (fromSys != null) { const a = S[fromSys].pos, b = sys.pos, d = norm([a[0] - b[0], 0, a[1] - b[1]]); dir = d; }
  else if (sideBearing(w, g.side, sys.pos)) { const b = sideBearing(w, g.side, sys.pos); dir = norm([b[0], 0, b[1]]); }
  else { const nb = sys.links.map(ei => w.sector.edges[ei]).map(e => S[e.a === sys.id ? e.b : e.a]).sort((p, q) => routeCost(w.sector, q.id, w.sides[g.side === 0 ? 1 : 0].start) - routeCost(w.sector, p.id, w.sides[g.side === 0 ? 1 : 0].start))[0], c = nb ? nb.pos : [w.sector.size / 2, w.sector.size / 2], d = norm([c[0] - sys.pos[0], 0, c[1] - sys.pos[1]]); dir = len(d) > 0 ? d : [1, 0, 0]; }
- const pull = fromSys != null && g.pulled?.sys === g.sys ? g.pulled : null;delete g.pulled;if (pull) dir = scale(pull.dir, -1);/* 2026-12-28 brought out on its way past (wellCatch): there, heading as it was */
+ if (fromSys != null) dir = ringArrive(sys, dir);const pull = fromSys != null && g.pulled?.sys === g.sys ? g.pulled : null;delete g.pulled;if (pull) dir = scale(pull.dir, -1);/* 2026-12-28 brought out on its way past (wellCatch): there, heading as it was */
  const us = flagFirst(g, g.units.map(id => w.units.get(id)).filter(alive)), fw = scale(dir, -1), side = [-dir[2], 0, dir[0]], dist = fromSys != null || w.siege?.attacker === g.side && dp?.heading != null && dp.sys == null/* 2026-12-26 a siege: from the side the scenario says, as far off as the others that arrive, not among the defenders */ ? RULES.arrive : 30000;
  if (slot == null) { slot = 0; for (const h of w.groups.values()) if (h !== g && h.side === g.side && h.sys === g.sys && !h.transit) slot++; }
  const spanOf = (m, o) => m.length ? Math.max(...o.map(q => Math.abs(q[2]))) * 2 + formationGaps(m).gz : 0, offs = us.length ? groupSlots(w, g, us).offs : [], beside = slot > 0 ? [...w.groups.values()].filter(h => h !== g && h.side === g.side && h.sys === g.sys && !h.transit).map(h => { const m = flagFirst(h, h.units.map(id => w.units.get(id)).filter(alive));return m.length ? spanOf(m, groupSlots(w, h, m).offs) : 0; }) : []/* 2026-12-28 room for the widest of them */, width = Math.max(4000, spanOf(us, offs), ...beside), shift = (slot % 2 ? 1 : -1) * Math.ceil(slot / 2) * (width + 3000);
@@ -28822,10 +28971,11 @@ function deployGroup(w, g, fromSys, slot = null) {
     arriveBack = Math.max(0, stop - stop0); } }
   base = add(scale(dir, stop), line.right, line.lat);delete g.arrive; }
  const gy = formationGaps(us).gy;
+ if (g.order?.type === 'course') { const {hdg, climb, ...rest} = g.order;g.order = {...rest, type: 'auto'}; }/* 2026-12-28 a course belonged to the system it was given in: it led the group out of the new battle again */
  us.forEach((u, i) => { const o = frameVec(fw, offs[i]); u.pos = add(add(base, o), [(w.rand() - .5) * 60, (w.rand() - .5) * gy * .3, (w.rand() - .5) * 60]);
   // a ship whose own line meets a convoy before its place stops there, among those ships (its place across the line kept)
   let hit = null;if (lineOf && foes.length) { const t = u.pos[0] * lineOf.dir[0] + u.pos[2] * lineOf.dir[2], lat = u.pos[0] * lineOf.right[0] + u.pos[2] * lineOf.right[2]; for (const f of foes) if (Math.abs(f.off - lat) <= HYPER_SPACE.corridor && f.t > t - arriveBack/* physics review 2026-12-09 (#97 B): from where it was to stop — the way it now runs in from its emergence is way it has to cross too; left out, it ran into a convoy there at tens of km/s */ && f.t < lineOf.edge && (!hit || f.t > hit.t)) hit = f; if (hit) { u.pos = add(u.pos, scale(lineOf.dir, hit.t - t)); emergency = emergency || hit; } }
-  u.yaw = Math.atan2(fw[2], fw[0]); u.velocity = dp?.speed > 0 ? scale(fw, Math.min(dp.speed, u.p.maxSpeed || dp.speed)) : arriveV > 0 ? scale(fw, arriveV/* 2026-12-16 J12-c-0 第4弾 (user「小型機の速度が過去の式で制限されてない？」): a craft stows its shield as a ship does */) : [0, 0, 0]; u.sys = g.sys; u.arrived = w.time;
+  u.yaw = Math.atan2(fw[2], fw[0]);delete u.climb;/* 2026-12-28 out of hyperspace on the level */if (u.order?.type === 'course') u.order = {...u.order, type: 'group'}; u.velocity = dp?.speed > 0 ? scale(fw, Math.min(dp.speed, u.p.maxSpeed || dp.speed)) : arriveV > 0 ? scale(fw, arriveV/* 2026-12-16 J12-c-0 第4弾 (user「小型機の速度が過去の式で制限されてない？」): a craft stows its shield as a ship does */) : [0, 0, 0]; u.sys = g.sys; u.arrived = w.time;
   if (lineOf) u.arriveRun = Math.max(0, lineOf.edge - (u.pos[0] * lineOf.dir[0] + u.pos[2] * lineOf.dir[2]));/* 2026-12-04 (handoff 2026-11-20 §4.4「出現する場所はほぼマップの端」) the way it runs in from the edge of the system space to its place (m), for the screen's drop-out; the run is drawn only */
   if (hit) { const h = C.heatOf(u); if (h && h.qJ < h.capacityJ * HYPER_SPACE.heat) C.shipHeatAdd(u, h.capacityJ * HYPER_SPACE.heat - h.qJ, null, 'hyper-emergency'); u.velocity = scale(fw, HYPER_SPACE.residual); u.emergencyStop = w.time;
    /* 2026-12-04 a ship whose own line runs through the ship it met (the hulls overlap across the line: within the two half widths) runs into it: both take the blow on the next step */const f = w.units.get(hit.id), lat = u.pos[0] * lineOf.right[0] + u.pos[2] * lineOf.right[2], half = q => (q.p.width || q.p.len * .4) / 2;if (f && Math.abs(hit.off - lat) <= half(f) + half(u)) u.hyperImpact = {by: f.id}; }
@@ -28923,6 +29073,8 @@ function orderJump(w, gid, dest) {
    wait gave it its three side-steps again on every retry) and starts again only once it goes on (below) */
  // 2026-12-27 Ships at a station's berths, or on their way to one, are let go first.
  { let held = false;for (const id of g.units) { const u = w.units.get(id);if (!alive(u) || !u.moored && u.order?.berth == null) continue;u.order = {...u.order, type: 'group'};delete u.order.target;if (u.moored) held = true;else delete u.order.berth; }
+  for (const id of g.units) { const u = w.units.get(id);if (!alive(u) || u.moored || u.out || !ringInside(w, u)) continue;held = true;u.order = {...u.order, type: 'move', point: ringLeave(u), leave: true}; }/* 2026-12-28 out of the harbour in the ring first */
+  for (const id of g.units) { const u = w.units.get(id);if (alive(u) && u.order?.leave && !ringInside(w, u)) { u.order = {...u.order, type: 'group'};delete u.order.point;delete u.order.leave; } }
   if (held) { g.waitJump = {dest, at: w.time + 5};return {ok: true, eta: (etaTo(w, g.id, dest) ?? 0) + 5, deferred: true}; } }
  // 2026-12-27 A small ship without a drive of its own cannot come aboard while ground vehicles stand in the hangar it fits: the player is told, the computer takes them back in and waits for that.
  for (const id of g.units) { const c = w.units.get(id);if (!alive(c) || c.out || c.sys == null || !c.hatchGuns?.length) continue;
@@ -29292,7 +29444,7 @@ function arrivalLine(w, side, sys, dir, lat = 0, halfWidth = 0) {
  return {dir, right, lat: l, edge, min: Math.min(min, edge), blocks};
 }
 // What a group may choose for its next arrival in `dest` (for the order's display): the line and the range of its stop.
-function arrivalOptions(w, gid, dest) { const g = w.groups.get(gid), S = w.sector.systems; if (!g || g.sys == null || !S[dest]) return null; const a = S[g.sys].pos, b = S[dest].pos, dir = norm([a[0] - b[0], 0, a[1] - b[1]]); const arr = g.arrive && (g.arrive.dest == null || g.arrive.dest === dest) ? g.arrive : null, line = arrivalLine(w, g.side, dest, dir, arr?.offset || 0); return {...line, stop: clamp(arr?.stop ?? RULES.arrive, line.min, line.edge), formation: arr?.formation || null}; }/* the line of a direct jump from where the group is; a group coming by way of other systems comes in from the last of them, and groups arriving together stand side by side (deployGroup) */
+function arrivalOptions(w, gid, dest) { const g = w.groups.get(gid), S = w.sector.systems; if (!g || g.sys == null || !S[dest]) return null; const a = S[g.sys].pos, b = S[dest].pos, dir = ringArrive(S[dest], norm([a[0] - b[0], 0, a[1] - b[1]])); const arr = g.arrive && (g.arrive.dest == null || g.arrive.dest === dest) ? g.arrive : null, line = arrivalLine(w, g.side, dest, dir, arr?.offset || 0); return {...line, stop: clamp(arr?.stop ?? RULES.arrive, line.min, line.edge), formation: arr?.formation || null}; }/* the line of a direct jump from where the group is; a group coming by way of other systems comes in from the last of them, and groups arriving together stand side by side (deployGroup) */
 // The player's choice for the group's next arrival: the sideways shift of its line (m), where on the line it stops (m from the
 // centre) and the formation it comes out in. null clears it.
 function setArrival(w, gid, o) {
@@ -29347,7 +29499,7 @@ function arriveGroup(w, g) {
  // v21.2 It drops out on its line of approach facing in; left to itself (no order of its own) it then makes for the
  // middle of the system along that line, stopping RULES.inboundStop short of it in its own lane.
  { const guide = w.units.get(g.flag) || g.units.map(id => w.units.get(id)).find(alive);g.inbound = null;
-  if (guide && !pulled/* 2026-12-28 brought out by a well it was going on, not in */) { const fw = [Math.cos(guide.yaw), 0, Math.sin(guide.yaw)], r = Math.hypot(guide.pos[0], guide.pos[2]), go = Math.max(0, r - RULES.inboundStop);const av = g.arriveVel, run = av ? av.ahead ? len(av.ahead) : av.run || 0 : 0;if (go > RULES.inboundDone) g.inbound = {sys: g.sys, point: add(guide.pos, scale(fw, go)), dir: fw, stop: add(guide.pos, scale(fw, Math.min(go, run)))/* 2026-12-23 where it was to come to rest (deployGroup): it looks round from there first */}; } }
+  if (guide && !pulled/* 2026-12-28 brought out by a well it was going on, not in */) { const fw = [Math.cos(guide.yaw), 0, Math.sin(guide.yaw)], r = Math.hypot(guide.pos[0], guide.pos[2]), go = Math.min(ringOff(w.sector.systems[g.sys], guide.pos, fw), Math.max(0, r - RULES.inboundStop));const av = g.arriveVel, run = av ? av.ahead ? len(av.ahead) : av.run || 0 : 0;if (go > RULES.inboundDone) g.inbound = {sys: g.sys, point: add(guide.pos, scale(fw, go)), dir: fw, stop: add(guide.pos, scale(fw, Math.min(go, run)))/* 2026-12-23 where it was to come to rest (deployGroup): it looks round from there first */}; } }
  // v20.6 The ships come out one after another too: the flagship first, then the rest, largest first
  // (a tower with its charge). Until its turn (warp.t below 0) a ship is not yet there to see or shoot.
  const us = g.units.map(id => w.units.get(id)).filter(alive), towedBy = new Map();
@@ -30041,26 +30193,86 @@ const turnModeOf = g => { const k = TURN_MODES[g.turnMode] ? g.turnMode : 'auto'
 function unitControl(w, u, dt = 0) { if (!w || !u || u.sys == null || !C.cruising(u)/* 2026-12-16 J12-c-0 第4弾 (user「小型機の速度が過去の式で制限されてない？」): a craft stows its shield as a ship does */) return C.TRAFFIC_CONTROL.laneSpeedMps; return C.controlledSpeedPlan(systemScene(w, u.sys), u.pos, u.velocity, C.stowedUsableAccel(u, C.propulsionMotion(u).acc0)/* physics review 2026-12-09: by what the ship can use now (engines lost, the heat governor), as C.arrivalSpeed plans its stop — planned by the rated figure, a ship with half its engines would come to the boundary too fast */, dt); }
 function sustainSpeed(u, s, asDeployed, w) { const m=C.propulsionMotion(u);if(C.cruising(u)&&!asDeployed/* 2026-12-16 J12-c-0 第4弾 (user「小型機の速度が過去の式で制限されてない？」): a craft stows its shield as a ship does */){const sh=m.acc0>0?clamp(C.stowedUsableAccel(u,m.acc0)/m.acc0,0,1):0,cr=C.unitCruise(u)/* (physics review) a craft by its own cruise */;return Math.min(C.unitSpeedLimit(u,unitControl(w,u)),Math.max(sh>0?u.p.maxSpeed||0:0,Math.min(cr?.speedMps||0,cr?.topSpeedMps??C.WAKE_TOP_SPEED)*sh));}/* the engines' state scales what the ship could cruise at; the controlled speed is a ceiling over that, not a figure to scale (scaled, a healthy formation under a 100 km/s control ran at 89.6) *//* 2026-12-09 #97: by what the ship can use at full throttle, not by what its last solve made — holding the controlled speed at part throttle, the last solve's share fell with the throttle and the frame slowed with it (measured: a formation swinging between 69 and 72 km/s under a 100 km/s control; the way the group had used to hold the figure up) *//* 2026-12-08 stowed, on the physical scale, a ship coasts at its cruise with its engines near 0: the engines' present share (engS) is no measure of what it can keep up, what they give at full throttle is */return (C.cruising(u)&&!asDeployed?C.unitSpeedLimit(u,unitControl(w,u))/* stage 2: stowed, the group's frame and its ships plan with what the wake allows (the frame gathers and sheds way by their acceleration) */:u.p.maxSpeed || 0)*clamp(u.engS??(u.propulsion?m.turn:m.acc0>0?1:0),0,1); }
 const hdgVec = h => [Math.cos(h), 0, Math.sin(h)];
+// 2026-12-28 (user:「今のシステムだと艦隊は二次元にしか動けないので仮想の球体を艦隊中央の周りに置き…そこをタップすることで変針する」, docs/sphere-heading-2026-12-28.md) The same with the bow line
+// c rad over the level (−: under it): the way it goes, and an offset of the formation (x ahead, y up, z to starboard) in the world. With c = 0 the plain ones above, to the last bit.
+const CLIMB = Object.freeze({floor: 9e4/* ★ m over a body: a course down ends here (the hyperdrive needs HYPER_SPACE.minAltitude) */, edge: .97/* ★ of the space's radius and height: a course ends here */, wall: 2500/* ★ m from a planet's shield */, room: 2000/* ★ m: with less than this to go up or down, a course is a level one */, steep: .12/* ★ rad: from this slope to its mark on a formation goes there bow up or down */, lift: 2000/* ★ m: but not for less height than this, which is within the spread of a level battle */, under: 8e3/* ★ m: a ship of the formation may stand this far under where its line ends */, sure: .35/* ★ of its rated acceleration, as a ship by itself plans on having */, brake: .4/* ★ of what the slowest ship can do, as such an end is slowed down for */, ease: 30/* ★ s: and it is come to over this long, so that the bows come level on the way and no ship sinks on along its own */, keepHdg: 80 * Math.PI / 180/* ★ nearly straight up or down the heading is kept */});
+const dirVec = (h, c = 0) => c ? [Math.cos(c) * Math.cos(h), Math.sin(c), Math.cos(c) * Math.sin(h)] : hdgVec(h);
+const frameUp = (h, c, q) => { if (!c) return frameVec(hdgVec(h), q);const f = dirVec(h, c), u = [-Math.sin(c) * Math.cos(h), Math.cos(c), -Math.sin(c) * Math.sin(h)];return [f[0] * q[0] + u[0] * q[1] - Math.sin(h) * q[2], f[1] * q[0] + u[1] * q[1], f[2] * q[0] + u[2] * q[1] + Math.cos(h) * q[2]]; };
+const tfOut = (tf, q) => frameUp(tf.hdg, tf.climb || 0, q);
+// 2026-12-28 (user「仮想の球体を艦隊中央の周りに置き(見えないものとして) そこをタップすることで変針する」) The unseen sphere round a fleet's middle, r metres, and what a point of the screen says on it:
+// eye and dir are the ray under the finger, c the middle (all in the battle's frame). The sphere is looked at along the line from the eye to its middle, every point of it as if from far off (so
+// that its near side takes no more of the screen than its far side). Looked at from above (or below) by SPHERE.above or more, the level disc through the middle is seen as a disc: on it a tap
+// is a level course toward that place, and past its edge the sphere itself is tapped, beyond the far edge bow up, beyond the near edge bow down. Looked at from the side the disc is a line,
+// and it is the sphere's far side that is tapped: up is up and down is down. Off the sphere the nearest point of its outline counts.
+// → {dir, climb (rad over the level), point}; within SPHERE.level of the level it is level. null on the middle itself.
+const SPHERE = Object.freeze({above: 25 * Math.PI / 180/* ★ */, level: 5 * Math.PI / 180/* ★ */, share: .6/* ★ of the half height of the screen: over the command deck's buttons too the whole sphere is in reach */});
+function sphereAim(eye, dir, c, r) {
+ const d = norm(dir), e = sub(c, eye), D = len(e) || 1, f = scale(e, 1 / D), k = dot(f, d);let v = null, at = null, above = false;
+ if (!(k > .05)) v = d;/* the fleet is beside or behind the eye: the way looked at */
+ else {
+  const q = add(sub(eye, c), d, D / k)/* where the finger is, across the line of sight through the middle */, m = len(q), h = Math.sqrt(Math.max(0, r * r - m * m)), far = m < r ? norm(add(q, f, h)) : norm(q), near = m < r ? norm(add(q, f, -h)) : far;
+  above = Math.abs(Math.asin(clamp(f[1], -1, 1))) >= SPHERE.above;if (!above) v = far;
+  else {
+   const p = add(q, f, -q[1] / f[1]);
+   if (len(p) <= r) { p[1] = 0;at = p;v = len(p) > r * 1e-3 ? norm(p) : null; }
+   else v = Math.abs(near[1]) < Math.abs(far[1]) ? near : far;
+  }
+ }
+ if (!v) return null;let climb = Math.asin(clamp(v[1], -1, 1));if (Math.abs(climb) < SPHERE.level) { climb = 0;const l = hyp(v[0], v[2]);if (l > 0) v = [v[0] / l, 0, v[2] / l]; }
+ return {dir: v, climb, point: add(c, at || scale(v, r)), level: !!at, above};
+}
+// The sphere's radius for a view: the fleet's middle D metres off, the view fov (rad) high and aspect times as wide.
+const sphereRadius = (D, fov, aspect = 1) => D * Math.tan(fov / 2) * Math.min(1, aspect) * SPHERE.share;
+// The course order for it. Nearly straight up or down it has no heading of its own: the one the fleet has (hdg0) stays.
+const courseTo = (aim, hdg0 = 0) => ({type: 'course', hdg: aim.straight || Math.abs(aim.climb) > CLIMB.keepHdg ? hdg0 : Math.atan2(aim.dir[2], aim.dir[0]), ...(aim.climb ? {climb: aim.climb} : {})});
+const slopeOf = v => { const l = len(v);return l > 0 ? Math.asin(clamp(v[1] / l, -1, 1)) : 0; };
+// How low and how high a place of a system may lie: CLIMB.floor over its body, and inside its space (never closer than the ±15 km the battles had).
+function heightRange(w, sys, p) {
+ const sc = systemScene(w, sys), hi = Math.max(15000, sc.center[1] + sc.half * CLIMB.edge);let lo = Math.min(-15000, sc.center[1] - sc.half * CLIMB.edge);
+ if (!sc.noBody && p[1] > sc.center[1]) { const R = sc.bodyRadius + CLIMB.floor, r2 = (p[0] - sc.center[0]) ** 2 + (p[2] - sc.center[2]) ** 2;if (r2 < R * R) lo = Math.min(-15000, Math.max(lo, sc.center[1] + Math.sqrt(R * R - r2))); }
+ return [lo, hi];
+}
+const heightHeld = (w, sys, p) => { const [lo, hi] = heightRange(w, sys, p);return clamp(p[1], lo, hi); };
+// What stands right in a course's way up or down from p, so that it can only be a level one: 'shield' (the planet's shield; most battles over a shielded world are fought just above it), 'ground' (as low as a course goes), or null.
+function courseBar(w, sys, p, climb) {
+ if (!climb) return null;const wall = w.skyShields ? skyShieldWall(w, sys) : null;if (wall && (p[1] >= wall.y ? climb < 0 : climb > 0) && Math.abs(p[1] - wall.y) < CLIMB.wall + CLIMB.room) return 'shield';
+ const sc = systemScene(w, sys);return climb < 0 && !sc.noBody && len(sub(p, sc.center)) - sc.bodyRadius - CLIMB.floor < CLIMB.room ? 'ground' : null;
+}
+// The way tapped (sphereAim's answer) as it can be gone from p: level where something bars it, with bar saying what.
+function aimHeld(w, sys, p, aim) {
+ const bar = courseBar(w, sys, p, aim.climb), h = hyp(aim.dir[0], aim.dir[2]);if (!bar) return aim;
+ const dir = h > 1e-6 ? [aim.dir[0] / h, 0, aim.dir[2] / h] : [1, 0, 0];return {...aim, bar, up: aim.climb > 0, straight: Math.abs(aim.climb) > CLIMB.keepHdg, dir, climb: 0, point: add(p, dir, len(sub(aim.point, p)))};
+}
+// A course's velocity v at p, with what would take it into the ground, out of the system's space or into a planet's shield slowed down for and then left out: it goes on along them. acc: what it can brake by, pad: m round p.
+function courseRoom(w, sys, p, v, acc, pad = 0) {
+ const sc = systemScene(w, sys), held = (n, room) => { const into = dot(v, n), left = Math.max(0, room - pad), may = Math.min(Math.sqrt(2 * Math.max(0, acc) * CLIMB.brake * left), left / CLIMB.ease);if (into > may) { const l = len(v), on = sub(v, scale(n, into)), k = len(on);v = add(k > l * 1e-3 ? scale(on, Math.sqrt(Math.max(0, l * l - may * may)) / k)/* turned away from it, not slowed down: a steep course would else come to a stop there, its bows still down */ : on, n, may); } }, d = sub(p, sc.center), r = len(d);
+ if (!sc.noBody && r > 1) held(scale(d, -1 / r), r - sc.bodyRadius - CLIMB.floor);
+ const h = hyp(d[0], d[2]);if (h > 1) held([d[0] / h, 0, d[2] / h], sc.radius * CLIMB.edge - h);
+ held([0, 1, 0], sc.half * CLIMB.edge - d[1]);held([0, -1, 0], sc.half * CLIMB.edge + d[1]);
+ const wall = w.skyShields ? skyShieldWall(w, sys) : null;if (wall) { const up = p[1] >= wall.y ? 1 : -1;held([0, -up, 0], (p[1] - wall.y) * up - CLIMB.wall); }
+ return v;
+}
 // a world vector in a frame of heading h (the inverse of frameVec)
 const toLocal = (h, d) => { const c = Math.cos(h), s = Math.sin(h); return [d[0] * c + d[2] * s, d[1], -d[0] * s + d[2] * c]; };
+const tfIn = (tf, d) => { const c = tf.climb || 0;if (!c) return toLocal(tf.hdg, d);const f = dirVec(tf.hdg, c), u = frameUp(tf.hdg, c, [0, 1, 0]);return [dot(d, f), dot(d, u), -Math.sin(tf.hdg) * d[0] + Math.cos(tf.hdg) * d[2]]; };
 // A ship's offset in the formation as it now stands: its slot turned by rot (after a simultaneous turn) and opened by spread.
 const tfLocal = (tf, id) => { const o = tf.slot[id] || [0, 0, 0], c = Math.cos(tf.rot), s = Math.sin(tf.rot), k = tf.spread; return [(o[0] * c - o[2] * s) * k, o[1] * k, (o[0] * s + o[2] * c) * k]; };
-function tfInit(m, sys, t, arr = null/* 2026-12-09 #97 B: a group just out of hyperspace (deployGroup's g.arriveVel): the way it has, or how far ahead of its ships the frame stands; else the frame starts at rest where the lead ship is */) { const F = m[0], h = F.yaw || 0, ref = arr?.ahead ? add(F.pos, arr.ahead) : [...F.pos]; return {sys, t, ref, hdg: h, vel: arr?.v ? [...arr.v] : [0, 0, 0], rot: 0, spread: 1, slot: {}, sh: {}, sig: '', form: null, open: null, gap: 1000, track: [{p: [...F.pos], h, s: 0}], s: 0, reform: false, turning: null, err: 0, errMed: 0, vSus: 0, slow: null, formT: -1e9}; }
+function tfInit(m, sys, t, arr = null/* 2026-12-09 #97 B: a group just out of hyperspace (deployGroup's g.arriveVel): the way it has, or how far ahead of its ships the frame stands; else the frame starts at rest where the lead ship is */) { const F = m[0], h = F.yaw || 0, ref = arr?.ahead ? add(F.pos, arr.ahead) : [...F.pos]; return {sys, t, ref, hdg: h, vel: arr?.v ? [...arr.v] : [0, 0, 0], rot: 0, spread: 1, ...(F.climb ? {climb: F.climb} : {}), slot: {}, sh: {}, sig: '', form: null, open: null, gap: 1000, track: [{p: [...F.pos], h, s: 0, ...(F.climb ? {c: F.climb} : {})}], s: 0, reform: false, turning: null, err: 0, errMed: 0, vSus: 0, slow: null, formT: -1e9}; }
 // (Re)assign the slots. keep: by distance from where the ships now stand (no ship jumps to its new place).
 const tfSig = (g, m) => g.flag + ':' + m.map(u => u.id).sort().join(',');
 function tfSlots(w, g, tf, m, open, keep) {
- const cur = keep ? m.map(u => toLocal(tf.hdg, sub(u.pos, tf.ref))) : null, r = groupSlots(w, g, m, open, cur);
+ const cur = keep ? m.map(u => tfIn(tf, sub(u.pos, tf.ref))) : null, r = groupSlots(w, g, m, open, cur);
  tf.slot = {};tf.sh = {};m.forEach((u, i) => { tf.slot[u.id] = r.offs[i]; tf.sh[u.id] = r.hdg[i]; });
  tf.gap = r.gaps.gx;tf.sig = tfSig(g, m);tf.form = g.formation;tf.open = open;tf.rot = 0;
 }
 // The wake: where the reference was when it had run s metres (for ships following in line, FORM-004 順次回頭).
 function tfWake(tf, s) {
- const T = tf.track;if (!T.length) return {p: tf.ref, h: tf.hdg};
- if (s <= T[0].s) { const a = T[0]; return {p: add(a.p, hdgVec(a.h), s - a.s), h: a.h}; }
- if (s >= tf.s) return {p: tf.ref, h: tf.hdg};
+ const T = tf.track, cl = tf.climb || 0;if (!T.length) return {p: tf.ref, h: tf.hdg, c: cl};
+ if (s <= T[0].s) { const a = T[0]; return {p: add(a.p, dirVec(a.h, a.c || 0), s - a.s), h: a.h, c: a.c || 0}; }
+ if (s >= tf.s) return {p: tf.ref, h: tf.hdg, c: cl};
  let lo = 0, hi = T.length - 1;while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (T[mid].s <= s) lo = mid; else hi = mid; }
- const a = T[lo], b = s > T[hi].s ? {p: tf.ref, h: tf.hdg, s: tf.s} : T[hi], k = clamp((s - a.s) / Math.max(1e-6, b.s - a.s), 0, 1);
- return {p: add(a.p, sub(b.p, a.p), k), h: a.h + angle(b.h - a.h) * k};
+ const a = T[lo], b = s > T[hi].s ? {p: tf.ref, h: tf.hdg, c: cl, s: tf.s} : T[hi], k = clamp((s - a.s) / Math.max(1e-6, b.s - a.s), 0, 1);
+ return {p: add(a.p, sub(b.p, a.p), k), h: a.h + angle(b.h - a.h) * k, c: (a.c || 0) + ((b.c || 0) - (a.c || 0)) * k};
 }
 // The distance the task force fights at (AI-001): the median, weighted by fighting value, of the distances its
 // ships would choose against the target (C.fleetStandoff), so a few corvettes do not drag a battle line into the
@@ -30084,6 +30296,8 @@ function tfRange(w, tf, m, t, us = null, mark = null/* where the distance is to,
  if (mark && J != null) d = Math.min(d, C.fleetNamedRange(m, q) ?? d);
  if (us) tf.rng = {t: t.id, at: w.time, d};return d;
 }
+// 2026-12-28 A formation (its middle at c0) that stands over or under its enemy (at ac), h m off seen from above, by more than the distance sd it fights at: up or down to where it is that far off. off: its middle in its frame.
+function heightGoal(w, sys, c0, ac, h, sd, off) { const dy = c0[1] - ac[1];if (!(hyp(h, dy) > sd * TF.band) || Math.abs(dy) < CLIMB.lift) return null;return sub([c0[0], heightHeld(w, sys, [c0[0], ac[1] + Math.sign(dy) * Math.sqrt(Math.max(0, sd * sd - h * h)), c0[2]]), c0[2]], off); }
 // Each system has its own joint controller, so groups in transit never drag another system's formation.
 function ctgStations(w,sys,groups,sysOf,battle){
  const plan=new Map();for(const c of w.ctgs.values()){
@@ -30092,7 +30306,7 @@ function ctgStations(w,sys,groups,sysOf,battle){
   c.formState||={};let state=c.formState[sys];const sig=c.formation+'|'+battle+'|'+entries.map(e=>e.g.id+':'+e.g.formation+':'+e.m.map(u=>u.id).join(',')).join('|');
   if(!state||state.sig!==sig)state=c.formState[sys]={...ctgLayout(w,c,entries,battle),sig,lead:entries[0].g.id};
   const lead=entries[0],F=lead.m.find(u=>u.id===lead.g.flag)||lead.m[0],lt=lead.g.tf,ref=lt?.sys===sys?lt.ref:F.pos,hdg=lt?.sys===sys?lt.hdg:F.yaw;
-  let slow=Infinity,lag=0;for(const {g,m} of entries){const vs=m.map(u=>sustainSpeed(u,sysOf.get(u.id)||C.fleetSystems(u),false,w)),lame=tfCrippled(m,vs,battle),active=vs.filter((v,i)=>!(battle&&unitStruct(m[i])<TF.breakOff)&&!lame[i]);slow=Math.min(slow,...(active.length?active:vs).map(v=>v*(SPEEDS[g.speed]??1)));const f=m.find(u=>u.id===g.flag)||m[0],p=g.tf?.sys===sys?g.tf.ref:f.pos;lag=Math.max(lag,len(sub(p,add(ref,frameVec(hdgVec(hdg),state.slot[g.id])))));}
+  let slow=Infinity,lag=0;for(const {g,m} of entries){const vs=m.map(u=>sustainSpeed(u,sysOf.get(u.id)||C.fleetSystems(u),false,w)),lame=tfCrippled(m,vs,battle),active=vs.filter((v,i)=>!(battle&&unitStruct(m[i])<TF.breakOff)&&!lame[i]);slow=Math.min(slow,...(active.length?active:vs).map(v=>v*(SPEEDS[g.speed]??1)));const f=m.find(u=>u.id===g.flag)||m[0],p=g.tf?.sys===sys?g.tf.ref:f.pos;lag=Math.max(lag,len(sub(p,add(ref,frameUp(hdg,lt?.sys===sys&&lt.climb||0,state.slot[g.id])))));}
   state.cap=Math.max(0,slow)*.85*clamp(1-lag/Math.max(1,state.gap*5),.25,1);state.t=w.time;state.groups=entries.map(e=>e.g.id);
   for(const {g} of entries)plan.set(g.id,{lead:state.lead,slot:state.slot[g.id],cap:state.cap});
  }
@@ -30113,7 +30327,7 @@ function departOrder(w, g) {
  const F = us.find(u => u.id === g.flag) || us[0], v = jumpVector(w, F);if (!v) return null;const sc = systemScene(w, g.sys), bars = us.map(u => jumpBarred(w, u));if (bars.includes('low-altitude') || sp.lifted && !bars.some(b => b && b !== 'jump-exclusion')) return null;
  const go = (d, held = false, edge = true/* out of a well or a barred half it goes on to the rim, as each ship did */) => {
   const out = edge && us.some(u => { const r = sub(u.pos, sc.center);return hyp(r[0], r[2]) > sc.radius * DEPART.edge && r[0] * d[0] + r[2] * d[2] > 0; }), hdg = Math.atan2(d[2], d[0]);
-  if (sp.course != null && Math.abs(angle(hdg - sp.course)) > DEPART.bend) delete sp.course;if (sp.course != null || !(len(g.tf?.sys === g.sys ? g.tf.vel : F.velocity || [0, 0, 0]) > 1) && us.every(u => Math.cos(angle(hdg - (u.yaw || 0))) >= DEPART.turned)) sp.course = hdg;
+  if (sp.course != null && Math.abs(angle(hdg - sp.course)) > DEPART.bend) delete sp.course;if (sp.course != null || !(len(g.tf?.sys === g.sys ? g.tf.vel : F.velocity || [0, 0, 0]) > 1) && us.every(u => Math.cos(angle(hdg - (u.yaw || 0))) * Math.cos(u.climb || 0) >= DEPART.turned)) sp.course = hdg;
   if (!held) delete sp.coast;else if (sp.coast == null && sp.course != null) sp.coast = g.tf?.sys === g.sys ? len(g.tf.vel) : len(F.velocity || [0, 0, 0]);/* it holds the way it has */
   return out || sp.course == null ? {type: 'hold', depart: true, head: hdg, cap: 0} : {type: 'course', depart: true, hdg, head: hdg, cap: held ? sp.coast : Infinity}; };
  const stop = () => { delete sp.coast;delete sp.course;return {type: 'hold', depart: true, head: Math.atan2(v[2], v[0]), cap: 0}; };
@@ -30237,11 +30451,11 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
   const go = departOrder(w, g), sig = tfSig(g, all);let o = go || groupOrder(w, g);
   let tf = g.tf;if (!tf || tf.sys !== sys) { tf = g.tf = tfInit(m, sys, w.time, g.arriveVel?.sys === sys && w.time - g.arriveVel.t < 5 ? g.arriveVel : null); delete g.arriveVel; }
   // a controller not run for a while (out of battle the system rests) starts again from rest
-  if (w.time - (tf.t ?? w.time) > 1) { tf.vel = go ? [...(m[0].velocity || [0, 0, 0])] : [0, 0, 0];if (go) tf.ref = sub(m[0].pos, frameVec(hdgVec(tf.hdg), tfLocal(tf, m[0].id)));/* 2026-12-28 its ships went by themselves meanwhile */ }tf.t = w.time;
+  if (w.time - (tf.t ?? w.time) > 1) { tf.vel = go ? [...(m[0].velocity || [0, 0, 0])] : [0, 0, 0];if (go) tf.ref = sub(m[0].pos, tfOut(tf, tfLocal(tf, m[0].id)));/* 2026-12-28 its ships went by themselves meanwhile */ }tf.t = w.time;
   if (tf.form !== g.formation || tf.open !== battle || tf.sig !== sig) { const change = tf.form != null && tf.form !== g.formation; tfSlots(w, g, tf, all, battle, tf.form != null); if (go) delete g.spool.lies;if (change) { tf.reform = true; tf.formT = w.time; } }
   // 2026-12-28 A group that prepares its jump leaves as it lies: nobody changes places on the way out (a frame laid anew sent ships across each other); only one farther off than DEPART.apart closes up.
   if (go && g.spool.lies !== tf.sig) { g.spool.lies = tf.sig;const c = Math.cos(tf.rot), s = Math.sin(tf.rot);
-   for (const u of all) { const q = scale(toLocal(tf.hdg, sub(u.pos, tf.ref)), 1 / tf.spread);if (len(sub(q, tfLocal({...tf, spread: 1}, u.id))) <= DEPART.apart) tf.slot[u.id] = [q[0] * c + q[2] * s, q[1], -q[0] * s + q[2] * c]; } }
+   for (const u of all) { const q = scale(tfIn(tf, sub(u.pos, tf.ref)), 1 / tf.spread);if (len(sub(q, tfLocal({...tf, spread: 1}, u.id))) <= DEPART.apart) tf.slot[u.id] = [q[0] * c + q[2] * s, q[1], -q[0] * s + q[2] * c]; } }
   // FORM-002 the sustained speed: that of the slowest ship still in line (damage and power included); ships fallen out of line do not hold it back
   let vSus = Infinity, slow = null, acc = Infinity, accNow = Infinity, wmin = Infinity, vDep = Infinity, vTop = 0, vNow = 0, vNext = 0, nNow = 0, deployed = false;const broken = new Set(), away = new Set();
   // (a ship whose drives can no longer make TF.cripple of the others' median speed falls out of line too: it is not
@@ -30265,10 +30479,10 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
   // the formation's centre and extent in its frame
   let cx = 0, cy = 0, cz = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, rmax = 0;
   for (const u of m) { const q = tfLocal(tf, u.id); cx += q[0]; cy += q[1]; cz += q[2]; x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[2]); z1 = Math.max(z1, q[2]); rmax = Math.max(rmax, hyp(q[0], q[2])); }
-  const cen = [cx / m.length, cy / m.length, cz / m.length];rmax = 0;for (const u of m) { const q = tfLocal(tf, u.id); rmax = Math.max(rmax, hyp(q[0] - cen[0], q[2] - cen[2])); }
+  let cen = [cx / m.length, cy / m.length, cz / m.length];rmax = 0;for (const u of m) { const q = tfLocal(tf, u.id); rmax = Math.max(rmax, hyp(q[0] - cen[0], q[2] - cen[2])); }
   const longX = x1 - x0 > (z1 - z0) * 1.2, mode = go ? 'simul' : turnModeOf(g);
   // the objective
-  let goal = null, hFinal = tf.hdg, t = null, sd = 0, course = null, brakeK = 1, lead = 0, inReach = false, stands = null, pincer = null;
+  let goal = null, hFinal = tf.hdg, t = null, sd = 0, course = null, brakeK = 1, lead = 0, inReach = false, stands = null, pincer = null, lifts = false, cWant = 0/* 2026-12-28 how far over the level the bow line is to lie */;const cl0 = tf.climb || 0;
   const joint = jointPlan.get(g.id), follows = !!joint && joint.lead !== g.id;/* its place is by the group it follows */
   if (o.type === 'attack' && (t = byId.get(o.target)) && t.sys === sys) {
    // AI-001 at the task force's fighting distance off the target, its long side toward the enemy: a line ahead
@@ -30280,50 +30494,52 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
    const tg = w.groups.get(t.group), sees = sensorsOn(w);let ac = seenAt(w, g.side, t) || t.pos, named = false;
    if (tg && tg.side !== g.side) { let n = 0, q = [0, 0, 0]; for (const id of tg.units) { const x = byId.get(id); if (x && !x.warp && fighting(x) && (!sees || known(w, g.side, x, 4) && seenFighting(w, g.side, x))) { q = add(q, x.pos); n++; } } if (n) ac = scale(q, 1 / n); }
    // 2026-12-28 A ship named in the order is what the distance is to, where it stands behind the middle of its group: a Munificent sent against a flagship stopped at 11 km from the middle, 12.5 from her, and shot at the escort in front.
-   if (g.order.type === 'attack' && g.order.target === t.id) { const c1 = add(tf.ref, frameVec(hdgVec(tf.hdg), cen)), p = seenAt(w, g.side, t) || t.pos;if (hyp(p[0] - c1[0], p[2] - c1[2]) > hyp(ac[0] - c1[0], ac[2] - c1[2])) { ac = p;named = true; } }
-   const c0 = add(tf.ref, frameVec(hdgVec(tf.hdg), cen)), dx = c0[0] - ac[0], dz = c0[2] - ac[2], h = hyp(dx, dz) || 1, bearing = Math.atan2(-dz, -dx), line = m.filter(u => !broken.has(u.id) && !away.has(u.id) && u.order.type === 'group'), two = battle && !follows && dt > 0 && o.ready !== 'shield'/* 2026-12-29 its shields first: the halves run on their whole plant, and a Munificent drew out with nothing on its field */ && !line.some(u => C.goesBeneath(u, t)) ? pincerFor(w, tf, line, t, us, ac, [dx / h, 0, dz / h], h) : null;
+   if (g.order.type === 'attack' && g.order.target === t.id) { const c1 = add(tf.ref, tfOut(tf, cen)), p = seenAt(w, g.side, t) || t.pos;if (hyp(p[0] - c1[0], p[2] - c1[2]) > hyp(ac[0] - c1[0], ac[2] - c1[2])) { ac = p;named = true; } }
+   const c0 = add(tf.ref, tfOut(tf, cen)), over = Math.abs(c0[1] - ac[1]) >= CLIMB.lift/* one stands high over the other */, dx = c0[0] - ac[0], dz = c0[2] - ac[2], h = hyp(dx, dz) || 1, bearing = Math.atan2(-dz, -dx), line = m.filter(u => !broken.has(u.id) && !away.has(u.id) && u.order.type === 'group'), two = battle && !follows && !over && dt > 0 && o.ready !== 'shield'/* 2026-12-29 its shields first: the halves run on their whole plant, and a Munificent drew out with nothing on its field */ && !line.some(u => C.goesBeneath(u, t)) ? pincerFor(w, tf, line, t, us, ac, [dx / h, 0, dz / h], h) : null;
    if (!two) tf.pincer = null;else if (named) { named = false; }
-   sd = two ? two.d : tfRange(w, tf, m, t, us, named ? ac : null);if (named) { const dy = ac[1] - m.reduce((n, u) => n + u.pos[1], 0) / m.length;sd = Math.sqrt(Math.max(sd * sd * .25, sd * sd - dy * dy)); }/* along the level: the way there is measured so */
+   sd = two ? two.d : tfRange(w, tf, m, t, us, named ? ac : null);const full = sd;if (named) { const dy = ac[1] - m.reduce((n, u) => n + u.pos[1], 0) / m.length;sd = Math.sqrt(Math.max(sd * sd * .25, sd * sd - dy * dy)); }/* along the level: the way there is measured so */
    hFinal = longX ? [bearing + Math.PI / 2, bearing - Math.PI / 2].sort((a, b) => Math.abs(angle(a - tf.hdg)) - Math.abs(angle(b - tf.hdg)))[0] : bearing;
    // It closes to that distance and then holds its ground (turning to its fighting heading): it does not run to
    // open the range again, so a fleet that wants a longer range than its enemy still stands and fights.
    // 2026-12-28 Both sides run in at each other, and once in reach a ship's guns are served before its engines, so it slows on what they leave (C.gunBrakeShare): planned on its whole thrust against an enemy taken to stand still, the group ran
    // 5 to 8 km past the distance it had chosen and into the enemy. It plans on that share, and for the way the enemy still makes toward it meanwhile.
    const mute = m.some(u => !broken.has(u.id) && !away.has(u.id) && C.runsSilent(u.p));brakeK = m.reduce((n, u) => broken.has(u.id) || away.has(u.id) ? n : Math.min(n, C.gunBrakeShare(u.p)), 1);{ const vt = t.velocity || [0, 0, 0], vin = Math.max(0, (vt[0] * dx + vt[2] * dz) / h), own = hyp(tf.vel[0], tf.vel[2]);if (vin > 0 && own > 0) lead = Math.min(mute ? vin / Math.max(1e-3, C.massDragRate(t))/* it cannot brake any more once it fires: it reckons with all the way the enemy makes while the holding force stops it too */ : vin * own / Math.max(1, 2 * acc * .7 * brakeK), Math.max(0, h - sd)); }
-   inReach = mute || h < Math.max(...m.map(u => C.fleetReach(u.p)), C.fleetReach(asSeen(w, g.side, t, us).p));
+   inReach = mute || (over ? hyp(h, c0[1] - ac[1]) : h) < Math.max(...m.map(u => C.fleetReach(u.p)), C.fleetReach(asSeen(w, g.side, t, us).p));
    const st = Math.max(sd * .5, sd - TF.short);/* 2026-12-28 the ships come to rest TF.short from their stations: the stations lie that much nearer, so that the ships stand at sd (two Venators bound for 9.3 km stood at 10.2, where their guns land an eighth) */
    let hs = h, ex = dx / h, ez = dz / h;{ let n = 0, sx = 0, sz = 0;for (const u of m) if (!broken.has(u.id) && !away.has(u.id)) { sx += u.pos[0] - ac[0];sz += u.pos[2] - ac[2];n++; } if (n) { hs = hyp(sx, sz) / n;if (hs > 1) { ex = sx / n / hs;ez = sz / n / hs; } } }/* how far the middle of its ships is from the enemy: once they are there it stays, whatever its frame has left to go. From where they are, not from where the frame is: a Republic-class and a Venator, each some way off its frame, read 9.6 km between them at 13.6 and stood there, out of reach of each other */
    // It sets out when its ships stand TF.band farther off than that and goes on until it is there (it used to stop at the edge of the band, where a gun of 9.4 km did not reach from 10.7).
    /* 2026-12-28 how far along that line a ship may be and stay where it is while the group is not on its way: a ship keeps its bow on the enemy, so one 500 m beside its station could only get there running on, 1.2 km nearer */const stand = sd * TF.band + TF.short;stands = follows ? null : u => !tf.closing && (u.pos[0] - ac[0]) * ex + (u.pos[2] - ac[2]) * ez <= stand;
-   tf.closing = hs > sd * TF.band || wasClosing && hs > sd + 60 && h > st + 60;const to = Math.min(h, st + lead);if (tf.closing) goal = sub([ac[0] + dx / h * to, clamp(ac[1], -15000, 15000), ac[2] + dz / h * to], frameVec(hdgVec(hFinal), cen));
+   tf.closing = hs > sd * TF.band || wasClosing && hs > sd + 60 && h > st + 60;const to = Math.min(h, st + lead);if (tf.closing) goal = sub([ac[0] + dx / h * to, heightHeld(w, sys, ac), ac[2] + dz / h * to], frameVec(hdgVec(hFinal), cen));
+   else if (over && !follows && (goal = heightGoal(w, sys, c0, ac, h, full, frameVec(hdgVec(hFinal), cen)))) { lifts = true;stands = null; }/* 2026-12-28 near enough seen from above, but far over or under it */
    // Where the stations lie nearer to the enemy than the distance chosen while the ships are still short of them (the frame stood where they were bound for before they met it, or the enemy has come on meanwhile), the stations come out to them,
    // as far as that distance and less the way they need to stop: they ran on to places inside it (two Venators bound for 9.3 km ended at 6.2).
-   else if (!follows && (hs <= sd + 60 || h < st)) { const near = hs <= sd + 60;let bx = 0, bz = 0, n = 0;for (const u of m) { if (broken.has(u.id) || away.has(u.id)) continue;const q = add(tf.ref, frameVec(hdgVec(tf.hdg), tfLocal(tf, u.id))), v = u.velocity || [0, 0, 0], way = hyp(v[0], v[2]) / Math.max(1, 2 * acc * .7 * brakeK);bx += u.pos[0] + v[0] * way - q[0];bz += u.pos[2] + v[2] * way - q[2];n++; }
+   else if (!follows && (hs <= sd + 60 || h < st)) { const near = hs <= sd + 60;let bx = 0, bz = 0, n = 0;for (const u of m) { if (broken.has(u.id) || away.has(u.id)) continue;const q = add(tf.ref, tfOut(tf, tfLocal(tf, u.id))), v = u.velocity || [0, 0, 0], way = hyp(v[0], v[2]) / Math.max(1, 2 * acc * .7 * brakeK);bx += u.pos[0] + v[0] * way - q[0];bz += u.pos[2] + v[2] * way - q[2];n++; }
     // In reach they stand where they are to fight, and their stations come all the way to them: a flagship 1.3 km beside its station turned off its bearing to get there, its engines taking half the power of its guns, and crept in to 1.7 km. Short of it, out along the line only.
     if (n) { bx /= n;bz /= n;const back = Math.min(st - h, (bx * dx + bz * dz) / h);if (near) tf.ref = add(tf.ref, [bx, 0, bz]);else if (back > 0) tf.ref = add(tf.ref, [dx / h * back, 0, dz / h * back]); } }
    if (two) { pincer = pincerStep(tf, line, ac, foeDrift(us, g.side, t), l => nearestFoe(us, g.side, l), sd, st, vSus * TF.margin, acc * .7 * (mute ? 1 : brakeK), line.reduce((n, u) => n + C.massDragRate(u) / line.length, 0), dt);
-    goal = null;tf.vel = [0, 0, 0];tf.closing = pincer.closing;tf.ref = sub(pincer.c, frameVec(hdgVec(tf.hdg), cen)); }
+    goal = null;tf.vel = [0, 0, 0];tf.closing = pincer.closing;tf.ref = sub(pincer.c, tfOut(tf, cen)); }
   } else if (o.type === 'move' && o.point) { t = null; goal = [...o.point]; hFinal = o.dir ? Math.atan2(o.dir[2], o.dir[0]) : Math.atan2(o.point[2] - tf.ref[2], o.point[0] - tf.ref[0]); if (o.inbound && len(sub(o.point, tf.ref)) < RULES.inboundDone) g.inbound = null; }
   else if (o.type === 'escort' && byId.get(o.target) && alive(byId.get(o.target))) {
    // v21.1 A task group guarding a ship: its flagship's slot on the escort station, the formation facing the threat.
    const P = byId.get(o.target), th = C.escortThreat(P, us.filter(x => x.side !== g.side && !x.warp && known(w, g.side, x, 2)).map(x => asSeen(w, g.side, x, us)));goal = C.escortStation(m[0], P, th, 0, 1);hFinal = th ? Math.atan2(th[2] - P.pos[2], th[0] - P.pos[0]) : P.yaw;
   }
-  else if (o.type === 'course' && Number.isFinite(o.hdg)) { course = o.hdg; hFinal = o.hdg; }
+  else if (o.type === 'course' && Number.isFinite(o.hdg)) { course = o.hdg; hFinal = o.hdg;cWant = o.climb || 0; }
   else if (go) hFinal = o.head;
-  if(follows){tf.closing=false;const lg=w.groups.get(joint.lead),lt=lg?.tf,F=byId.get(lg?.flag);if(lt?.sys===sys||F){const h=lt?.sys===sys?lt.hdg:F.yaw,p=lt?.sys===sys?lt.ref:F.pos;goal=add(p,frameVec(hdgVec(h),joint.slot));hFinal=h;course=null;}}
+  if(follows){tf.closing=false;const lg=w.groups.get(joint.lead),lt=lg?.tf,F=byId.get(lg?.flag);if(lt?.sys===sys||F){const h=lt?.sys===sys?lt.hdg:F.yaw,p=lt?.sys===sys?lt.ref:F.pos;cWant=lt?.sys===sys&&lt.climb||0;goal=add(p,frameUp(h,cWant,joint.slot));hFinal=h;course=null;}}
   if (!(Number.isFinite(hFinal))) hFinal = tf.hdg;
-  const dist = goal ? len(sub(goal, tf.ref)) : 0, far = goal && dist > Math.max(4000, 3 * tf.gap), hWant = course != null ? course : far ? Math.atan2(goal[2] - tf.ref[2], goal[0] - tf.ref[0]) : hFinal;
+  const dist = goal ? len(sub(goal, tf.ref)) : 0, far = goal && dist > Math.max(4000, 3 * tf.gap), hWant = course != null ? course : far ? hyp(goal[0] - tf.ref[0], goal[2] - tf.ref[2]) > dist * .17 ? Math.atan2(goal[2] - tf.ref[2], goal[0] - tf.ref[0]) : tf.hdg/* 2026-12-28 nearly straight up or down: the heading it has */ : hFinal;
+  if (far && !(joint && joint.lead !== g.id)) { const e = slopeOf(sub(goal, tf.ref));if (Math.abs(e) > CLIMB.steep && Math.abs(goal[1] - tf.ref[1]) > CLIMB.lift) cWant = clamp(e, -C.CLIMB_MAX, C.CLIMB_MAX); }
   // FORM-003/004 the turn. Large course changes are made in the mode ordered; small ones (following a target's
   // bearing) as hold turns. Only the frame turns here: the ships' bows follow in moveShips.
-  const dh = angle(hWant - tf.hdg);let vk = 1;tf.turning = null;
+  const dh = angle(hWant - tf.hdg), hdg0 = tf.hdg;let vk = 1;tf.turning = null;
   if (Math.abs(dh) > 1e-3) {
    let md = go ? 'simul'/* every bow comes round where it is */ : Math.abs(dh) > TF.jumpTurn ? mode : mode === 'seq' ? 'seq' : 'hold';
    // left to itself (turn mode 自動), a broad formation reverses course by turning every ship together (a battle
    // turn-away) rather than swinging the whole line round, which would take minutes and close the enemy meanwhile
    if (md === 'hold' && (TURN_MODES[g.turnMode] ? g.turnMode : 'auto') === 'auto' && Math.abs(dh) > TF.reverse && (battle || !(hyp(tf.vel[0], tf.vel[2]) > 50))) md = 'simul';/* 2026-12-28 with no fight on, a formation under way swings round without stopping */
-   if (md === 'simul') { tf.hdg += dh; tf.rot -= dh; tf.turning = 'simul'; }      // bows only: every ship stays where it is, the geometry turns relative to the course
+   if (md === 'simul') { if (cl0) { const at = Object.keys(tf.slot).map(id => [id, tfOut(tf, tfLocal(tf, id))]), mid = tfOut(tf, cen);tf.hdg = angle(tf.hdg + dh);tf.rot = 0;for (const [id, v] of at) tf.slot[id] = scale(tfIn(tf, v), 1 / tf.spread);cen = tfIn(tf, mid); }/* 2026-12-28 bow up or down the turn is not about the formation's own upright: the places are taken anew where they are */ else { tf.hdg += dh; tf.rot -= dh; } tf.turning = 'simul'; }      // bows only: every ship stays where it is, the geometry turns relative to the course
    else if (md === 'form') { tf.hdg += dh; tfSlots(w, g, tf, all, battle, true); tf.reform = true; tf.turning = 'form'; } // a new layout on the new course, each ship to the nearest suitable slot
-   else if (md === 'fast') { const c = add(tf.ref, frameVec(hdgVec(tf.hdg), cen)); tf.hdg += dh; tf.ref = sub(c, frameVec(hdgVec(tf.hdg), cen)); tf.turning = 'fast'; } // the frame swings at once about the formation's middle; ships cut across to their slots at full speed
+   else if (md === 'fast') { const c = add(tf.ref, tfOut(tf, cen)); tf.hdg += dh; tf.ref = sub(c, tfOut(tf, cen)); tf.turning = 'fast'; } // the frame swings at once about the formation's middle; ships cut across to their slots at full speed
    else {
     // hold / safe: the frame swings about the flagship's slot no faster than the outermost ship can keep up
     // (its speed + ω·r within what the slowest can sustain), the reference slowing meanwhile. seq: the lead
@@ -30331,20 +30547,29 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
     let om;if (md === 'seq') om = wmin * .8;else if (round && Math.abs(dh) < TF.jumpTurn) om = Math.min(wmin * .8, Math.max(round.om * 2, TF.minOmega));/* its bend */else { vk = Math.abs(dh) > .05 ? md === 'safe' ? TF.safeTurn : TF.holdTurn : 1; om = clamp(vSus * (1 - vk * TF.margin) / Math.max(1, rmax), TF.minOmega, wmin); }
     // (a hold or safe turn swings the formation about its middle, so a long line does not sweep its far end round)
     om = Math.min(om, C.turnRateAt(accNow, hyp(tf.vel[0], tf.vel[2])));/* 2026-12-03 (physics review) the frame turns no faster than its ships now can at the speed it has (stage 1: acc / speed); it used to swing at the hull rate and the ships, held by their engines, fell behind */
-    const c = add(tf.ref, frameVec(hdgVec(tf.hdg), cen));tf.hdg += clamp(dh, -om * dt, om * dt);if (md !== 'seq') tf.ref = sub(c, frameVec(hdgVec(tf.hdg), cen));tf.turning = md;
+    const c = add(tf.ref, tfOut(tf, cen));tf.hdg += clamp(dh, -om * dt, om * dt);if (md !== 'seq') tf.ref = sub(c, tfOut(tf, cen));tf.turning = md;
    }
    tf.hdg = angle(tf.hdg);
   }
+  // 2026-12-28 The bow line up or down: the whole formation swings with it about its middle (in turn mode 順次 about its lead, the others following its wake), no faster than its outermost ship keeps up.
+  const room = v => courseRoom(w, sys, tf.ref, v, acc, rmax);
+  if (cWant && course != null) cWant = (v => len(v) > Math.max(1, vSus) * .05 ? clamp(slopeOf(v), -C.CLIMB_MAX, C.CLIMB_MAX) : 0)(room(scale(dirVec(tf.hdg, cWant), vSus * TF.margin)));
+  if (cWant !== cl0) {
+   const dc = cWant - cl0;if (Math.abs(dc) > .05) vk = Math.min(vk, mode === 'safe' ? TF.safeTurn : TF.holdTurn);
+   const c = add(tf.ref, tfOut(tf, cen)), om = Math.min(mode === 'seq' ? wmin * .8 : clamp(vSus * (1 - vk * TF.margin) / Math.max(1, rmax), TF.minOmega, wmin), C.turnRateAt(accNow, len(tf.vel))) * dt/* as a hold turn */, used = tf.turning === 'simul' ? 0 : Math.abs(angle(tf.hdg - hdg0)) * Math.cos(cl0), step = Math.max(om * .3, Math.sqrt(Math.max(0, om * om - used * used)))/* its ships turn no faster for turning two ways at once */;
+   tf.climb = Math.abs(dc) <= step ? cWant : cl0 + Math.sign(dc) * step;if (mode !== 'seq') tf.ref = sub(c, tfOut(tf, cen));if (!tf.climb) delete tf.climb;
+  }
+  const cl = tf.climb || 0;
   tf.spread += clamp((tf.turning === 'safe' ? TF.safeSpread : 1) - tf.spread, -.02 * dt, .02 * dt);
   // the reference's speed: sustained speed × the speed ordered, less while turning or re-forming, less again while ships lag behind
   let vCap = vSus * TF.margin * (SPEEDS[g.speed] ?? 1) * vk;if(joint?.lead===g.id)vCap=Math.min(vCap,joint.cap);if(go)vCap=Math.min(vSus*TF.margin,go.cap);else if(round)vCap=Math.min(vCap,round.cap);else if(o.ready==='shield')vCap=Math.min(vCap,(vDep<Infinity?vDep:vSus)*TF.margin*TF.readyPace);
   if (mode !== 'fast') { if (tf.reform) vCap *= TF.reform; vCap *= clamp(1 - (tf.err / Math.max(1, tf.gap, deployed ? 0 : hyp(tf.vel[0], tf.vel[2]) * TF.lagStowedS/* 2026-12-08 stowed, on the physical scale: where the frame's acceleration changes the ships are together some kilometres off it for a second or two (measured 12 km at 750 km/s); a ship is behind when it is off by more than the way made in TF.lagStowedS */) - TF.lagStart) / TF.lagSpan, TF.lagMin, 1); }
   let tv = [0, 0, 0];
-  if (course != null) { tv = scale(hdgVec(tf.hdg), vCap);if (round) tv[1] = clamp((round.y - tf.ref[1]) / 60, -.1 * vCap, .1 * vCap); }
+  if (course != null) { tv = room(scale(dirVec(tf.hdg, cl), vCap));if (round) tv[1] = clamp((round.y - tf.ref[1]) / 60, -.1 * vCap, .1 * vCap); }
   else if (goal) {
    const d = sub(goal, tf.ref), l = len(d), brakeA = 2 * acc * (deployed ? .7 * brakeK : TF.stowedBrake)/* 2026-12-09 #97: stowed, the frame slows at TF.stowedBrake of its ships' rated figure */, brakeH = deployed ? 0 : brakeA * dt/* 2026-12-08 stowed, on the physical scale: one step changes the speed by kilometres a second, so the plain square-root plan overran the mark every step and the frame swung about it for good; the plan leaves two steps of room (as C.arrivalSpeed) */, sp = Math.min(vCap, Math.sqrt(brakeA * Math.max(0, l - 30) + brakeH * brakeH) - brakeH, tf.closing && deployed && inReach ? C.slowingSpeed(len(tf.vel), m.reduce((n, u) => n + C.massDragRate(u) / m.length, 0), l, dt)/* 2026-12-28 under fire it slows by the holding force alone */ : Infinity);
    // far off, the formation goes the way it faces (it turns to its course first); close in, straight to the mark
-   if (far) { const hv = hdgVec(tf.hdg); const e = angle(hWant - tf.hdg);tv = scale(hv, Math.min(sp * clamp(Math.cos(e), .2, 1), t ? Infinity : C.approachTurnSpeed(l, e, wmin * .8))/* 2026-12-28 no faster than it can come round to its mark: it went round it, as single ships did before #169 */); tv[1] = clamp(d[1] / Math.max(1, l) * sp, -sp, sp); }
+   if (far) { const hv = hdgVec(tf.hdg); const e = angle(hWant - tf.hdg);tv = scale(hv, Math.min(sp * clamp(Math.cos(e), .2, 1), t ? Infinity : C.approachTurnSpeed(l, e, wmin * .8))/* 2026-12-28 no faster than it can come round to its mark: it went round it, as single ships did before #169 */); tv[1] = clamp(d[1] / Math.max(1, l) * sp, -sp, sp);if (cWant || cl) tv = scale(dirVec(tf.hdg, clamp(slopeOf(d), -C.CLIMB_MAX, C.CLIMB_MAX)), sp * clamp(Math.cos(angle(hWant - tf.hdg)) * Math.cos(cWant - cl), .2, 1)); }
    else if (l > 30) tv = scale(d, sp / l);
   }
   const accUse = deployed ? acc : m.reduce((n, u) => broken.has(u.id) || away.has(u.id) || !C.cruising(u) ? n : Math.min(n, C.stowedUsableAccel(u, C.propulsionMotion(u).acc0)), acc)/* 2026-12-09 #97 stowed: what the group's ships can use now (the reading at full throttle by what the heat lets through). After minutes of coasting at the controlled speed the governor lets a third to a half through for the first seconds; the frame, changing its speed at .8 of the rated figure, left its ships 30 km astern where the control rose from 100 to 140 km/s */, dv = sub(tv, tf.vel), dl = len(dv), da = Math.min(acc * .8, (accUse > 0 ? accUse : acc)/* high-effort check 2026-12-09: with nothing usable read the frame keeps the rated figure, as before #97 - at 0 it could not change its speed at all and ran on */ * .9) * dt * (round && !deployed && dot(tv, tf.vel) < dot(tf.vel, tf.vel) ? TF.stowedBrake / .8/* 2026-12-28 down to its cruise as gently as to a stop */ : 1), vel0 = tf.vel;tf.vel = dl > da ? add(tf.vel, dv, da / dl) : tv;tf.lead = deployed ? null : scale(sub(tf.vel, vel0), .5)/* 2026-12-08 stowed, on the physical scale: a ship ends its step at the velocity the frame has through it, so over the step it makes half the frame's change less way; at kilometres a second a step that lag, closed over TF.tau, stood as 60 km astern of station — the frame then slowed for its laggards and the group surged. The ships are told half the change as well. */;
@@ -30352,28 +30577,28 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
   // later and leave them 3 to 6.5 km farther on at normal travel's speeds. Turning about and running back took the engines' full power for minutes,
   // and the shields, which are filled from what the engines leave (user, 2026-12-07「主機の残り（今のまま）」), got none of it.
   if (goal || course != null || deployed || len(tf.vel) > 0) delete tf.stood;
-  else if (!tf.stood) { const F = m.find(u => !broken.has(u.id) && !away.has(u.id)); if (F && !(len(F.velocity || [0, 0, 0]) > 1)) { tf.stood = true;const d = sub(F.pos, add(tf.ref, frameVec(hdgVec(tf.hdg), tfLocal(tf, F.id))));if (len(d) > 1) tf.ref = add(tf.ref, d); } }
-  const stp = scale(tf.vel, dt), physFrame = !deployed || !!tf.fast;tf.ref = add(tf.ref, stp);tf.ref[1] = clamp(tf.ref[1], -15000, 15000);tf.s += hyp(stp[0], stp[2]);
-  { const T = tf.track, last = T[T.length - 1]; if (!last || hyp(tf.ref[0] - last.p[0], tf.ref[2] - last.p[2]) >= TF.track || Math.abs(angle(tf.hdg - last.h)) > .12) T.push({p: [...tf.ref], h: tf.hdg, s: tf.s});
+  else if (!tf.stood) { const F = m.find(u => !broken.has(u.id) && !away.has(u.id)); if (F && !(len(F.velocity || [0, 0, 0]) > 1)) { tf.stood = true;const d = sub(F.pos, add(tf.ref, tfOut(tf, tfLocal(tf, F.id))));if (len(d) > 1) tf.ref = add(tf.ref, d); } }
+  const stp = scale(tf.vel, dt), physFrame = !deployed || !!tf.fast;tf.ref = add(tf.ref, stp);tf.ref[1] = heightHeld(w, sys, tf.ref);tf.s += cl ? len(stp) : hyp(stp[0], stp[2]);
+  { const T = tf.track, last = T[T.length - 1]; if (!last || (cl ? len(sub(tf.ref, last.p)) : hyp(tf.ref[0] - last.p[0], tf.ref[2] - last.p[2])) >= TF.track || Math.abs(angle(tf.hdg - last.h)) > .12 || Math.abs(cl - (last.c || 0)) > .12) T.push({p: [...tf.ref], h: tf.hdg, s: tf.s, ...(cl ? {c: cl} : {})});
    const keep = tf.s + Math.min(0, x0) * 1.3 - 2 * TF.track;let k = 0;while (k < T.length - 2 && T[k + 1].s < keep) k++;if (k) T.splice(0, k); }
   // the stations
   const hv = hdgVec(tf.hdg), seq = mode === 'seq' && tf.track.length > 1, sp = hyp(tf.vel[0], tf.vel[2]), errs = [];tf.dest = {};
   m.forEach((u, ui) => {
-   const q = tfLocal(tf, u.id);let dest, ff = tf.vel, fh = tf.hdg;
-   if (seq && q[0] < -1) { const wk = tfWake(tf, tf.s + q[0]); dest = add(wk.p, frameVec(hdgVec(wk.h), [0, q[1], q[2]])); fh = wk.h; ff = [Math.cos(wk.h) * sp, tf.vel[1], Math.sin(wk.h) * sp]; }
-   else dest = add(tf.ref, frameVec(hv, q));
+   const q = tfLocal(tf, u.id);let dest, ff = tf.vel, fh = tf.hdg, fc = cl;
+   if (seq && q[0] < -1) { const wk = tfWake(tf, tf.s + q[0]); dest = add(wk.p, frameUp(wk.h, wk.c, [0, q[1], q[2]])); fh = wk.h;fc = wk.c; ff = wk.c || cl ? scale(dirVec(wk.h, wk.c), len(tf.vel)) : [Math.cos(wk.h) * sp, tf.vel[1], Math.sin(wk.h) * sp]; }
+   else dest = add(tf.ref, cl ? tfOut(tf, q) : frameVec(hv, q));
    // badly hurt: out of the line, on the side away from the enemy (it keeps firing as it can)
    const brk = broken.has(u.id);if (brk) { const fc = foeCentre(g.side); if (fc) { const a = norm([dest[0] - fc[0], 0, dest[2] - fc[2]]); dest = add(dest, a, 2 * tf.gap); } }
-   dest[1] = clamp(dest[1], -15000, 15000);
+   dest[1] = heightHeld(w, sys, dest);
    // 2026-12-08 A frame on the physical scale (its ships stowed, or coming down from such a speed): the station a ship is held to and
    // measured against is where the station is NOW, before this step's way. The reference has already been moved on by the step, and
    // against that a ship in its place read one step of way off (87 km at 350 km/s; metres at the deployed speeds, which keep the old reading).
-   if (physFrame) { dest = sub(dest, stp); dest[1] = clamp(dest[1], -15000, 15000); }
+   if (physFrame) { dest = sub(dest, stp); dest[1] = heightHeld(w, sys, dest); }
    const wing = pincer && !brk && pincer.half[u.id] != null ? pincer.L[pincer.half[u.id]] : null;
    if (wing) { const a = Math.atan2(wing.d[2], wing.d[0]) + Math.PI;fh = a + angle(hFinal - Math.atan2(-tf.pincer.e[2], -tf.pincer.e[0]));const l0 = wing.l.reduce((n, x) => add(n, tfLocal(tf, x.id)), [0, 0, 0]).map(v => v / wing.l.length);dest = wing.there ? [...u.pos] : add(wing.G, frameVec(hdgVec(fh), sub(q, l0)));ff = scale(wing.u, wing.speed); }
    if (o.ready && !(len(tf.vel) > 0) || t && !brk && stands?.(u) && !wing) dest = [...u.pos];/* 2026-12-23 while the group looks round or raises its shields every ship stands where it has come to rest: stations are taken when the group sets out */
    if (!brk && !away.has(u.id)) errs.push(len(sub(dest, u.pos)));tf.dest[u.id] = dest;
-   plan.set(u.id, {dest, ff, fw: go ? hdgVec(o.head) : hdgVec(fh + (tf.sh[u.id] || 0)), depart: !!go, round: !!round || o.ready === 'shield', target: t, sd, guide: u === m[0], lead: tf.lead, cap: vw[ui], attack: !!t, run: t && tf.closing && !brk && !wing?.there ? sd : 0, quiet: !!wing && !wing.there && wing.left > wing.v / Math.max(1e-3, C.massDragRate(u)), to: t && g.order.type === 'attack' && g.order.target === t.id ? t.id : null, broken: brk, near: Math.max(400, Math.min(2000, tf.gap * TF.nearK))});
+   plan.set(u.id, {dest, ff, ...(fc && !wing ? {climb: fc} : {}), fw: go ? hdgVec(o.head) : hdgVec(fh + (tf.sh[u.id] || 0)), depart: !!go, round: !!round || o.ready === 'shield', target: t, sd, guide: u === m[0], lead: tf.lead, cap: vw[ui], attack: !!t, run: t && (tf.closing || lifts) && !brk && !wing?.there ? sd : 0, quiet: !!wing && !wing.there && wing.left > wing.v / Math.max(1e-3, C.massDragRate(u)), to: t && g.order.type === 'attack' && g.order.target === t.id ? t.id : null, broken: brk, near: Math.max(400, Math.min(2000, tf.gap * TF.nearK))});
   });
   errs.sort((a, b) => a - b);tf.err = errs.length ? errs.reduce((n, x) => n + x, 0) / errs.length : 0;tf.errMed = errs.length ? errs[errs.length >> 1] : 0;
   if (tf.reform && tf.errMed < TF.reformDone * tf.gap) tf.reform = false;
@@ -30395,7 +30620,7 @@ function tfAutoForm(w, g, m, t, sys) {
  const score = {abreast: bow + .5 * broad, column: broad + .45 * bow, oblique: .75 * bow + .8 * broad, echelon: .7 * bow + .7 * broad, wedge: .85 * bow + .5 * broad, ring: .55 + threat};
  // the cost of re-forming: the mean distance the ships would have to go to their new slots, as a share of what the
  // force covers in TF.reformCost seconds at its sustained speed (a fleet does not reshuffle a 100 km line for a little)
- const cur = score[g.formation] ?? .8, at = m.map(u => toLocal(tf.hdg, sub(u.pos, tf.ref)));let best = g.formation, bs = cur * (1 + TF.hysteresis);
+ const cur = score[g.formation] ?? .8, at = m.map(u => tfIn(tf, sub(u.pos, tf.ref)));let best = g.formation, bs = cur * (1 + TF.hysteresis);
  for (const k in score) { if (!(score[k] > bs)) continue; const r = groupSlots(w, {formation: k}, m, true, at), d = r.offs.reduce((n, o, i) => n + len(sub(o, at[i])), 0) / m.length, sc = score[k] - cur * clamp(d / Math.max(1, tf.vSus * TF.reformCost), 0, 1); if (sc > bs) { bs = sc; best = k; } }
  if (best === g.formation) return null;
  g.formation = best;tf.formT = w.time;blog(w, sys, `${g.name}：${FORMATIONS[best]}に陣形転換`, m[0]);return best;
@@ -30434,7 +30659,7 @@ function tractorTick(w, u, dt) {
   if (!w.battles.has(u.sys) || len(sub(t.pos, u.pos)) <= (tr.mode === 'capture' ? boardReach(u, t) : tractorReach(u, t))) { if (t.towedBy && t.towedBy !== u.id) { releaseTractor(w, u, '他艦が牽引中'); return; } tr.lock = true; t.towedBy = u.id; const c = Math.cos(-u.yaw), s = Math.sin(-u.yaw), d = sub(t.pos, u.pos); tr.off = [d[0] * c - d[2] * s, d[1], d[0] * s + d[2] * c]; if (!w.battles.has(u.sys)) tr.off = [-(u.p.len + t.p.len) * .45, 0, (u.p.width || u.p.len * .4) + 300]; tr.dyaw = t.yaw - u.yaw; blog(w, u.sys, `${u.name}：${t.name}をトラクター・ビームで捕捉`, u); }
   return;
  }
- t.pos = add(u.pos, frameVec([Math.cos(u.yaw), 0, Math.sin(u.yaw)], tr.off));t.velocity = [...u.velocity];t.yaw = u.yaw + (tr.dyaw || 0);
+ t.pos = add(u.pos, frameVec([Math.cos(u.yaw), 0, Math.sin(u.yaw)], tr.off));t.velocity = [...u.velocity];t.yaw = u.yaw + (tr.dyaw || 0);if (t.climb) delete t.climb;/* 2026-12-28 on the tug's level */
  if (tr.mode === 'tow' && t.side === u.side) C.towHeatRelief(u, t, dt);
  if (tr.mode === 'capture' && t.side !== u.side) {
   boardTractor(w, u, t, tr, dt);
@@ -30700,12 +30925,12 @@ function rocksOf(w, sys) {
  const F = on ? Rocks.field({seed: w.seed, key: String(scene.key ?? sys), density: w.rockOpt.density, free}) : null;all.set(sys, F);skyShieldRocks(w, sys);/* 2026-12-27 */return F;
 }
 // The room a hull needs beside a rock's own radius, moving along dir (unit; none: along its bow): its beam and height, and of its length what lies across the way.
-function rockPad(u, dir = null) { const h = C.hullHalf(u.p), along = dir ? dir[0] * Math.cos(u.yaw || 0) + dir[2] * Math.sin(u.yaw || 0) : 1;return Math.max(h[1], h[2]) * 1.15 + h[0] * (.15 + .9 * Math.sqrt(Math.max(0, 1 - along * along))) + 60; }
+function rockPad(u, dir = null) { const h = C.hullHalf(u.p), along = dir ? dot(dir, C.bowOf(u)) : 1;return Math.max(h[1], h[2]) * 1.15 + h[0] * (.15 + .9 * Math.sqrt(Math.max(0, 1 - along * along))) + 60; }
 // Five lines from places on the shooter to places on the target (the middles, and four spread over both hulls): {open: the share that is clear,
 // rocks: the first rock on each line that is not}, or null when nothing is in the way.
 const ROCK_LINES = [[0, 0], [.6, .5], [.6, -.5], [-.6, .5], [-.6, -.5]];
 function rockCover(F, u, t) {
- const at = (x, h, k) => { const c = Math.cos(x.yaw || 0), s = Math.sin(x.yaw || 0), a = h[0] * k[0], b = h[2] * k[1];return [x.pos[0] + a * c - b * s, x.pos[1], x.pos[2] + a * s + b * c]; }, hu = C.hullHalf(u.p), ht = C.hullHalf(t.p);
+ const at = (x, h, k) => { const c = Math.cos(x.yaw || 0), s = Math.sin(x.yaw || 0), a = h[0] * k[0], b = h[2] * k[1];if (C.climbFrame(x)) return add(x.pos, C.bodyToWorld(x, [a, 0, b]));return [x.pos[0] + a * c - b * s, x.pos[1], x.pos[2] + a * s + b * c]; }, hu = C.hullHalf(u.p), ht = C.hullHalf(t.p);
  if (!Rocks.first(F, u.pos, t.pos, Math.max(hu[0], hu[2], ht[0], ht[2]))) return null;const rocks = [];
  for (const k of ROCK_LINES) { const h = Rocks.first(F, at(u, hu, k), at(t, ht, k));if (h) rocks.push(h.rock); }
  return rocks.length ? {open: 1 - rocks.length / ROCK_LINES.length, rocks} : null;
@@ -30713,8 +30938,8 @@ function rockCover(F, u, t) {
 // What of a target's signs reaches an observer past the rocks: heat, radio and radar are stopped, neutrinos go through (its place is still known
 // roughly, C.sensStageCap). x: the signal to noise of one observer (C.sensSNR), changed in place.
 function rockShade(F, o, t, x) {
- const h = C.hullHalf(t.p), c = Math.cos(t.yaw || 0), s = Math.sin(t.yaw || 0);if (!Rocks.first(F, o.pos, t.pos, h[0])) return;let n = 0;
- for (const k of [0, .7, -.7]) if (!Rocks.first(F, o.pos, [t.pos[0] + c * h[0] * k, t.pos[1], t.pos[2] + s * h[0] * k])) n++;
+ const h = C.hullHalf(t.p), f = C.bowOf(t);if (!Rocks.first(F, o.pos, t.pos, h[0])) return;let n = 0;
+ for (const k of [0, .7, -.7]) if (!Rocks.first(F, o.pos, [t.pos[0] + f[0] * h[0] * k, t.pos[1] + f[1] * h[0] * k, t.pos[2] + f[2] * h[0] * k])) n++;
  x.ir *= n / 3;x.em *= n / 3;x.rad *= n / 3;
 }
 // The main guns of a design by the energy of a shot: [{shot (TT), share of the fire}].
@@ -30795,8 +31020,8 @@ function rockGuard(F, u, want, acc, dt) {
   const q = sub(u.pos, h.rock.pos), side = sub(q, scale(dir, dot(q, dir))), m = len(side), e = m > 1 ? scale(side, 1 / m) : [0, 1, 0], gap = h.rock.r + pad - m;out = add(out, e, clamp(gap / Math.max(4, h.at / Math.max(40, s)), 0, ROCK.slip)); }
  // a rock closer to the hull's box than its margin: no way further in, and off it slowly
  const c = Math.cos(u.yaw || 0), s = Math.sin(u.yaw || 0), gap = 60 + half[2] * .2;
- for (const k of Rocks.near(F, u.pos, hyp(half[0], half[1], half[2]) + gap)) { const q = sub(k.pos, u.pos), x = q[0] * c + q[2] * s, z = -q[0] * s + q[2] * c, ex = x - clamp(x, -half[0], half[0]), ey = q[1] - clamp(q[1], -half[1], half[1]), ez = z - clamp(z, -half[2], half[2]), l = hyp(ex, ey, ez);if (l > k.r + gap) continue;
-  const n = l > 1 ? [-(ex * c - ez * s) / l, -ey / l, -(ex * s + ez * c) / l] : norm(scale(q, -1)), into = -dot(out, n);if (into > 0) out = add(out, n, into);out = add(out, n, clamp((k.r + gap - l) / 4, 5, 80)); }
+ for (const k of Rocks.near(F, u.pos, hyp(half[0], half[1], half[2]) + gap)) { const q0 = sub(k.pos, u.pos), X = C.climbFrame(u), q = X ? [0, dot(q0, X.up), 0] : q0, x = X ? dot(q0, X.f) : q[0] * c + q[2] * s, z = X ? dot(q0, X.z) : -q[0] * s + q[2] * c, ex = x - clamp(x, -half[0], half[0]), ey = q[1] - clamp(q[1], -half[1], half[1]), ez = z - clamp(z, -half[2], half[2]), l = hyp(ex, ey, ez);if (l > k.r + gap) continue;
+  const n = l > 1 ? X ? scale(C.bodyToWorld(u, [ex, ey, ez]), -1 / l) : [-(ex * c - ez * s) / l, -ey / l, -(ex * s + ez * c) / l] : norm(scale(q0, -1)), into = -dot(out, n);if (into > 0) out = add(out, n, into);out = add(out, n, clamp((k.r + gap - l) / 4, 5, 80)); }
  return out;
 }
 // Where a hull's box and a rock's ball meet on the ship's way through the step (p0 to p1, its heading as it is now): {at: the ship's place there, depth, n:
@@ -30804,8 +31029,9 @@ function rockGuard(F, u, want, acc, dt) {
 function rockContact(u, p0, p1, k) {
  const h = C.hullHalf(u.p), c = Math.cos(u.yaw || 0), s = Math.sin(u.yaw || 0), d = sub(p1, p0), l = len(d), n = clamp(Math.ceil(l / Math.max(5, Math.min(k.r, h[0], h[1], h[2]) * .5)), 1, 200);
  if (l > 0) { const q = sub(k.pos, p0), t = clamp(dot(q, d) / (l * l), 0, 1);if (len(sub(q, scale(d, t))) > k.r + hyp(h[0], h[1], h[2])) return null; }
- for (let i = 1; i <= n; i++) { const at = add(p0, d, i / n), q = sub(k.pos, at), x = q[0] * c + q[2] * s, z = -q[0] * s + q[2] * c, X = clamp(x, -h[0], h[0]), Y = clamp(q[1], -h[1], h[1]), Z = clamp(z, -h[2], h[2]), ex = x - X, ey = q[1] - Y, ez = z - Z, m = hyp(ex, ey, ez);if (m >= k.r) continue;
-  const dir = m > 1e-6 ? [(ex * c - ez * s) / m, ey / m, (ex * s + ez * c) / m] : norm(len(q) > 0 ? q : [1, 0, 0]);if (i < n && dot(dir, d) <= 0) continue;/* on its way out: only what is left of it at the end of the step counts */return {at, depth: k.r - m, n: dir, point: [at[0] + X * c - Z * s, at[1] + Y, at[2] + X * s + Z * c]}; }
+ const U = C.climbFrame(u), out = (x, y, z) => U ? C.bodyToWorld(u, [x, y, z]) : [x * c - z * s, y, x * s + z * c];
+ for (let i = 1; i <= n; i++) { const at = add(p0, d, i / n), q0 = sub(k.pos, at), q = U ? [0, dot(q0, U.up), 0] : q0, x = U ? dot(q0, U.f) : q[0] * c + q[2] * s, z = U ? dot(q0, U.z) : -q[0] * s + q[2] * c, X = clamp(x, -h[0], h[0]), Y = clamp(q[1], -h[1], h[1]), Z = clamp(z, -h[2], h[2]), ex = x - X, ey = q[1] - Y, ez = z - Z, m = hyp(ex, ey, ez);if (m >= k.r) continue;
+  const dir = m > 1e-6 ? out(ex, ey, ez).map(v => v / m) : norm(len(q0) > 0 ? q0 : [1, 0, 0]);if (i < n && dot(dir, d) <= 0) continue;/* on its way out: only what is left of it at the end of the step counts */return {at, depth: k.r - m, n: dir, point: add(at, out(X, Y, Z))}; }
  return null;
 }
 // Ships and rocks that meet. The blow is the collision model's own (C.hullImpact, the rock a body of stone: Rocks.unit), and so are the push and the
@@ -30860,7 +31086,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
   // (turnRateAt: acc / speed) as well as by the hull's own rate, and each radian turned takes TURN_BLEED of the kinetic energy, the thrust that
   // holds the turn not being there to win the speed back (below).
   const {acc0,acc,turn}=C.propulsionMotion(u,load),fed=C.shipTurnFed(u)/* 2026-12-28 */,wasRate=u.yawRate||0,turnRate=Math.min(C.steerRate(u)*(fed??turn),C.turnRateAt(fed!=null?C.turnAccelCan(u,acc,acc0):acc,len(u.velocity||[0,0,0]))),yaw0=u.yaw;u.yawRate=0;
-  let dest = null, head = null, speedCap = u.p.maxSpeed, near = 2000, attack = false, steer = null, ramming = null, charge = false, passing = false, runTo = 0, runSpeed = null, fleeDir = null, crossFloors = null;
+  let dest = null, head = null, speedCap = u.p.maxSpeed, near = 2000, attack = false, steer = null, ramming = null, charge = false, passing = false, runTo = 0, runSpeed = null, fleeDir = null, crossFloors = null, climbTo = 0/* 2026-12-28 how far over the level its bow is to lie (u.climb) */;const climb0 = u.climb || 0;let climbed = false;
   // v24 the engines' share of the reactor, smoothed (a task force paces itself on what its ships can keep up)
   // 2026-12-23: what the engines gave of what was asked of them. It took the throttle in use for what the engines can sustain: a group closing in
   // at .9 of its pace needed .8 of the throttle, was then given .8 of the pace, needed less, and so on, and one that had stood still never set out.
@@ -30926,10 +31152,10 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
    const pl = plan.get(u.id), o = effectiveOrder(u, w);
    if (pl) {
     dest = pl.dest;speedCap = Math.max(0, pl.cap);attack = pl.attack;runTo = pl.run || 0;near = pl.near || near;if (pl.attack && pl.target) crossFloors = {[pl.target.id]: pl.sd || 0};/* Q-15 the ship it attacks: the distance it stops at */
-    const t = pl.target, dd = len(sub(dest, u.pos)), fs = hyp(pl.ff[0], pl.ff[2]);
+    const t = pl.target, dd = len(sub(dest, u.pos)), fs = pl.climb ? len(pl.ff) : hyp(pl.ff[0], pl.ff[2]);
     // v24 With its task force under way a ship steers for its moving station: the station's own velocity plus a
     // correction that closes the gap over about TF.tau seconds (no faster than it could stop), within its own top speed.
-    if (fs > 15 && !pl.broken) { const c = Math.min(dd / (C.cruising(u) ? TF.tauStowed : TF.tau), Math.sqrt(2 * acc0 * dd), pl.round ? fs * DEPART.close : Infinity/* 2026-12-28 on the group's round nobody stops to fall back on its station */), v = add(pl.lead && C.cruising(u) && !pl.round/* 2026-12-28 on its round, or while the shields rise, the frame comes down to a slow pace: half of its last great step taken off as well was a stand for a moment */ ? add(pl.ff, pl.lead) : pl.ff, scale(norm(sub(dest, u.pos)), c)), l = len(v); steer = l > speedCap ? scale(v, speedCap / l) : v; head = hyp(steer[0], steer[2]) > 5 ? Math.atan2(steer[2], steer[0]) : Math.atan2(pl.fw[2], pl.fw[0]); }
+    if (fs > 15 && !pl.broken) { const c = Math.min(dd / (C.cruising(u) ? TF.tauStowed : TF.tau), Math.sqrt(2 * acc0 * dd), pl.round ? fs * DEPART.close : Infinity/* 2026-12-28 on the group's round nobody stops to fall back on its station */), v = add(pl.lead && C.cruising(u) && !pl.round/* 2026-12-28 on its round, or while the shields rise, the frame comes down to a slow pace: half of its last great step taken off as well was a stand for a moment */ ? add(pl.ff, pl.lead) : pl.ff, scale(norm(sub(dest, u.pos)), c)), l = len(v); steer = l > speedCap ? scale(v, speedCap / l) : v; head = hyp(steer[0], steer[2]) > (pl.climb ? Math.max(5, len(steer) * .3) : 5) ? Math.atan2(steer[2], steer[0]) : Math.atan2(pl.fw[2], pl.fw[0]);if (pl.climb) climbTo = slopeOf(steer); }
     else if (dd > near) head = null;
     else if (t) { const d = len(sub(t.pos, u.pos)); head = pl.guide ? C.fleetHeading(u, t, d, pl.sd) ?? Math.atan2(t.pos[2] - u.pos[2], t.pos[0] - u.pos[0])/* 2026-12-28 no beam to turn: bow on to the enemy. Left to its station's bearing, a flagship at its station turned to a point underfoot, its stern to the enemy, and the turn took half the power of its guns for the whole fight */ : (C.fleetBroadside(u.p, pl.sd) && d < pl.sd * 1.6 ? Math.atan2(t.pos[2] - u.pos[2], t.pos[0] - u.pos[0]) - C.fleetBroadside(u.p, pl.sd) * Math.PI / 2 : Math.atan2(t.pos[2] - u.pos[2], t.pos[0] - u.pos[0])); }
     else head = Math.atan2(pl.fw[2], pl.fw[0]);
@@ -30937,6 +31163,8 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
     const t = byId.get(o.target), at = o.type === 'attack' && t, sd = at ? Math.min(C.fleetFightRange(u, asSeen(w, u.side, t, us), fightViewOf(w, u, us)), Math.max((u.p.len + t.p.len) * .7, len(sub(t.pos, u.pos)))) : 0;
     dest = o.type === 'move' ? o.point : at ? attackStation(u, t, sd) : null;attack = !!at;
     if (at) { runTo = sd;head = C.fleetHeading(u, t, len(sub(t.pos, u.pos)), sd) ?? (len(sub(dest, u.pos)) <= near ? Math.atan2(t.pos[2] - u.pos[2], t.pos[0] - u.pos[0]) : null)/* 2026-12-28 as above */; crossFloors = {[t.id]: sd}; }
+    // 2026-12-28 A course of its own: on and on that way, at what it can keep up.
+    if (o.type === 'course' && Number.isFinite(o.hdg)) { steer = courseRoom(w, sys, u.pos, scale(dirVec(o.hdg, o.climb || 0), sustainSpeed(u, s || C.fleetSystems(u), false, w) * TF.margin), acc0, (u.p.len || 0) * .5);dest = add(u.pos, steer);head = o.hdg;climbTo = o.climb && len(steer) > 1 ? slopeOf(steer) : 0; }
     // v21.1 Escort: station between the guarded ship's bridge and the threat; there, its pace and broadside on.
     if (o.type === 'escort' && t && t.side === u.side && alive(t) && !t.warp) {
      const th = C.escortThreat(t, us.filter(x => x.side !== u.side && !x.warp && known(w, u.side, x, 2)/* X-4 */).map(x => asSeen(w, u.side, x, us))), mates = us.filter(x => alive(x) && !x.out && effectiveOrder(x, w).type === 'escort' && effectiveOrder(x, w).target === t.id && !plan.get(x.id)).sort((a, z) => String(a.id).localeCompare(String(z.id)));
@@ -30944,11 +31172,12 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
      if (len(sub(dest, u.pos)) < Math.max(600, u.p.len * .6)) { const a = th || add(t.pos, [Math.cos(t.yaw) * 1e4, 0, Math.sin(t.yaw) * 1e4]), hb = Math.atan2(a[2] - u.pos[2], a[0] - u.pos[0]); head = hb + (Math.abs(angle(u.yaw - hb - Math.PI / 2)) < Math.abs(angle(u.yaw - hb + Math.PI / 2)) ? Math.PI / 2 : -Math.PI / 2); }
     }
     // v28 Dock: make for the point outside the mouth, wait there for the lane, then for the berth inside (the fleet battle's rule).
-    if (o.type === 'dock' && u.order.berth != null && t && t.side === u.side && alive(t)) { const m = t.p.berths?.[u.order.berth], seat = m && C.mooringSeat(t.p, m, u.p);if (seat) { dest = mooringWay(w, t, u, m, seat);speedCap = Math.max(0, u.p.maxSpeed || 0);attack = false;if (len(sub(dest, u.pos)) < MOOR.reach/* before that it turns to its mark: abeam of it it would stand still */) { const f = C.bodyToWorld(t, seat.f);head = Math.atan2(f[2], f[0]); } } }/* 2026-12-27 to the end of its berth's way in */
+    if (o.type === 'dock' && u.order.berth != null && t && t.side === u.side && alive(t)) { const m = t.p.berths?.[u.order.berth], seat = m && moorSeat(t, m, u.p);if (seat) { dest = mooringWay(w, t, u, m, seat);speedCap = Math.max(0, u.p.maxSpeed || 0);attack = false;if (len(sub(dest, u.pos)) < MOOR.reach/* before that it turns to its mark: abeam of it it would stand still */) { const f = C.bodyToWorld(t, seat.f);head = Math.atan2(f[2], f[0]); } } }/* 2026-12-27 to the end of its berth's way in */
     else if (o.type === 'dock' && t && t.side === u.side && alive(t) && !t.warp) { const ds = C.dockState(t, u); if (ds) { const mine = dockLane(w, t, u, ds), close = ds.inside || ds.through || len(sub(ds.local, ds.approach)) < (u.p.len || 10) * C.DOCK.margin + 200; dest = mine ? (close ? ds.berthWorld : ds.approachWorld) : C.dockLocalToWorld(t, add(ds.approach, scale(ds.mouth.n, 800 + (u.p.len || 10) * 3)))/* waiting its turn: well clear of the mouth */; speedCap = Math.max(0, u.p.maxSpeed || 0); attack = false; } }
     const way = loiterShip(w, u, o, dt);if (way) { steer = way;dest = add(u.pos, way);head = Math.atan2(way[2], way[0]);speedCap = len(way);attack = false; }/* 2026-12-28 */
    }
   }
+  if (dest && (w.doors || w.sector?.systems?.[sys]?.berth)) { const q = portWay(w, sys, u, dest);dest = q.dest;if (q.slow) { speedCap = Math.min(speedCap, DOOR.speed, q.speed);if (steer && len(steer) > speedCap) steer = scale(norm(steer), speedCap); } }/* 2026-12-28 in and out of the ring's harbour by its mouths, when the gate is open */
   // v21 A ready composite beam takes the helm: the bow turns onto its target (the beam is fixed dead ahead).
   let swAim = false;if (!peace && !u.out) { const sy = C.swHeading(u, us.filter(x => x.side !== u.side && !x.warp && !x.dead && known(w, u.side, x, 2)/* X-4 */).map(x => asSeen(w, u.side, x))); if (sy != null) { swAim = true; head = sy; if (!dest) dest = [...u.pos]; } }
   // 2026-12-27 So do charged beams in the hatches (hatchHelm): the ship lies with that side to its target, somewhat below it. Not on a course or to a place it is ordered to, nor in a jump or a tow.
@@ -30981,13 +31210,18 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
   }
   if (!(runTo > 0) || u.jump || u.tractor || ramming || u.ram) delete u._run;else if (u._run) u._run.sd = runTo;else u._run = {sd: runTo, at: w.time};if (u._run) { u._run.to = plan.get(u.id)?.to ?? null;u._run.quiet = !!plan.get(u.id)?.quiet; }/* 2026-12-28 the distance it is on its way to (C.gunsWaitRun) */
   // 2026-12-27 Round the rocks: the way is bent before the ship turns onto it (rockRoute); what it still meets it brakes for and slips past (rockGuard).
-  if (field && (dest || steer) && !charge) { const q = rockRoute(field, u, dest, steer, C.stowedAccelNow(u, acc, acc0), w.time); if (q) { dest = q.dest; steer = q.steer; if (q.yaw != null && !swAim && !u.jump/* the bow is on a target, or on its jump */) head = q.yaw; } }
+  if (field && (dest || steer) && !charge) { const q = rockRoute(field, u, dest, steer, C.stowedAccelNow(u, acc, acc0), w.time); if (q) { dest = q.dest; steer = q.steer; if (q.yaw != null && !swAim && !u.jump/* the bow is on a target, or on its jump */) head = q.yaw;if (steer && (climbTo || climb0) && !swAim) climbTo = slopeOf(steer);/* 2026-12-28 over or under it, bow and all */ } }
+  if (swAim) climbTo = 0;/* the weapon is laid by the heading, on the level */
   let want = [0, 0, 0], turned = 0, turnNeed = 0;
   // A ship blocked from its target by one of its own climbs or dives off the line of fire.
-  if (dest && !passing && !charge/* 2026-12-03 (physics review) not on a pass or a run in to ram: the fleet battle has no such step, and it would aim 900 m over the hull */ && u.dodge && w.time < u.dodge.until) dest = [dest[0], clamp(dest[1] + u.dodge.dy, -15000, 15000), dest[2]];
+  if (dest && !passing && !charge/* 2026-12-03 (physics review) not on a pass or a run in to ram: the fleet battle has no such step, and it would aim 900 m over the hull */ && u.dodge && w.time < u.dodge.until) dest = [dest[0], heightHeld(w, sys, [dest[0], dest[1] + u.dodge.dy, dest[2]]), dest[2]];
   if (dest && steer && !(u.dodge && w.time < u.dodge.until)) {
    const err = angle(head - u.yaw), dy = C.steerStep(u, err, turnRate, dt, wasRate);turnNeed=Math.abs(err)/Math.max(1e-9,C.steerRate(u)*dt);u.yaw += dy;turned = dy;u.broadside = false;
    const hs = C.stowedTurnSpeed(u, hyp(steer[0], steer[2]) * Math.max(.08, Math.cos(err)), Math.max(.08, Math.cos(err)), Math.cos(err), charge || passing || !!u.jump/* reviews 2026-12-06: as in the other branches; a ship running up to its jump keeps its way (v27) */);want = [Math.cos(u.yaw) * hs, steer[1], Math.sin(u.yaw) * hs];
+   if (climbTo || climb0) {/* 2026-12-28 on a course up or down the bow turns that way too, and the ship goes where it points */
+    const ec = climbTo - climb0, l = len(steer), all = hyp(err * Math.cos(climb0), ec), k0 = all > 0 ? Math.min(1, turnRate * dt / all) : 0;u.yaw = yaw0 + err * k0;turned = err * k0;u.climb = climb0 + ec * k0;climbed = true;/* both at once, along the straight way round */turnNeed = Math.max(turnNeed, Math.abs(ec) / Math.max(1e-9, (u.p.turnRate || 0) * C.craftTurnSupport(u) * dt));
+    const f = dirVec(u.yaw, u.climb), k = l > 0 ? dot(f, steer) / l : 0, v = C.stowedTurnSpeed(u, l * Math.max(.08, k), Math.max(.08, k), k, charge || passing || !!u.jump);want = scale(f, v);
+   }
   } else if (dest) {
    const delta = sub(dest, u.pos), d = len(delta), yaw = head ?? Math.atan2(delta[2], delta[0]), err = angle(yaw - u.yaw), dy = C.steerStep(u, err, turnRate, dt, wasRate);turnNeed=Math.abs(err)/Math.max(1e-9,C.steerRate(u)*dt);u.yaw += dy;turned = dy;u.broadside = head != null && attack;
    // The bow can lead a turn; changing the velocity still spends the actual thrust budget below.
@@ -31001,20 +31235,22 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
     want = scale(norm(delta), speed);const hor = hyp(want[0], want[2]) * (d < near ? clamp(ahead, 0, 1) : 1);want[0] = Math.cos(u.yaw) * hor;want[2] = Math.sin(u.yaw) * hor;
    }
   }
+  if (climbed) want = courseRoom(w, sys, u.pos, want, acc0 * CLIMB.sure, -CLIMB.under);/* 2026-12-28 one that hurries after its station on the way down stops over the planet too */
   // 2026-12-04 Q-15 cross slowly, as in the fleet battle (C.shieldCrossCap): not on a run in to ram, spooling or with a beam on another ship
   if (!charge && !u.jump && !u.tractor) want = C.shieldCrossCap(u, want, us.filter(x => x !== u && x.side !== u.side && alive(x) && !x.warp && !x.out), acc0, crossFloors, 2 * dt/* as in the fleet battle */);
   { const by = x => x.id === ramming || dockingAt(w, u, x) || dockingAt(w, x, u) || u.tractor?.mode === 'capture' && u.tractor.target === x.id || x.tractor?.mode === 'capture' && x.tractor.target === u.id/* v30 a boarding ship comes right beside its target */, stowed = C.cruising(u) && !C.craftUnit(u) && !charge;
-   want = C.hullAvoid(u, clearOf, want, by, stowed);if (stowed) want = C.stowedKeepOff(u, us, want, acc0, dt, by);/* 2026-12-28 */ }
+   const pier = u.order?.type === 'dock' && u.order.berth != null && byId.get(u.order.target), home = !!w.sector?.systems?.[sys]?.berth && (ringIn(u.pos, 1500) || dest && ringIn(dest)), through = home || w.doors && doorsIn(w, sys).some(h => doorPasses(h, u)) ? us.filter(x => !(x.door && doorPasses(x, u)) && !(home && x.fixed)) : null;/* 2026-12-28 in line with a dock's gate its frame is nothing to go round, nor are the harbour's tiers for who goes about in it (ringWay takes it round them) */want = C.hullAvoid(u, through || clearOf, want, by, stowed);if (stowed) want = C.stowedKeepOff(u, through || us, want, acc0, dt, by, start);/* 2026-12-28 */ }
   if (field) want = rockGuard(field, u, want, C.stowedAccelNow(u, acc, acc0), dt);
+  if (climb0 && !climbed) { const most = turnRate * dt, side = angle(u.yaw - yaw0) * Math.cos(climb0), left = Math.max(most * .3, Math.sqrt(Math.max(0, most * most - side * side)))/* what the turn round leaves of it */;u.climb = climb0 - clamp(climb0, -left, left);turnNeed = Math.max(turnNeed, Math.abs(climb0) / Math.max(1e-9, (u.p.turnRate || 0) * C.craftTurnSupport(u) * dt)); }/* 2026-12-28 with nowhere to go up or down to, it comes back to the level */if (u.climb != null && Math.abs(u.climb) < 1e-4) delete u.climb;if (climb0 || u.climb) u._rise = Math.abs((u.climb || 0) - climb0) > 1e-7;else if (u._rise != null) delete u._rise;/* its bow is coming up or down: the system does not go to rest under it */
   u.turnK = clamp(turned / Math.max(1e-6, (u.p.turnRate||0) * C.craftTurnSupport(u) * dt), -1, 1);
-  const accM=C.stowedAccelNow(u,acc,acc0);let accLeft=accM,v0=u.velocity||[0,0,0],hold=0;{const dyA=Math.abs(angle(u.yaw-yaw0));if(dyA>0){const side=len(v0)*dyA/dt;if(fed!=null)hold=side;accLeft=Math.sqrt(Math.max(0,accM*accM-side*side));v0=scale(v0,Math.exp(-.5*(C.TURN_BLEED.energy)*dyA));}}
+  const accM=C.stowedAccelNow(u,acc,acc0);let accLeft=accM,v0=u.velocity||[0,0,0],hold=0;{const dyA=climb0||u.climb?hyp(angle(u.yaw-yaw0)*Math.cos(u.climb||0),(u.climb||0)-climb0):Math.abs(angle(u.yaw-yaw0));if(dyA>0){const side=len(v0)*dyA/dt;if(fed!=null)hold=side;accLeft=Math.sqrt(Math.max(0,accM*accM-side*side));v0=scale(v0,Math.exp(-.5*(C.TURN_BLEED.energy)*dyA));}}
   const required=C.propulsionTargetAcceleration(u,v0,want,dt),need=len(required),applied=scale(required,Math.min(1,accLeft/Math.max(1e-12,need))),motion=C.integratePropulsionMotion(u,v0,applied,dt);u._accUsed=len(applied);u.velocity=motion.velocity;u.pos=add(u.pos,motion.displacement);
   u.maneuver = acc0 > 0 ? clamp(Math.max(C.stowedOrderThrottle(u,hyp(need,hold),acc0),fed!=null?0:turnNeed), 0, 1) : 0;u.turnUse=clamp(turnNeed,0,1);
  }
- {const scene = systemScene(w, sys);for (const u of us) { if (!alive(u) || u.warp || u.hyperBurst || u.towedBy) continue; if (!spaceHold(scene, u)) u.atEdge = false; }}/* 2026-12-01 the edge of the system's space */
+ {const scene = systemScene(w, sys);for (const u of us) { if (!alive(u) || u.warp || u.hyperBurst || u.towedBy) continue; if (!spaceHold(scene, u)) u.atEdge = false;ringHold(w, sys, u); }}/* 2026-12-01 the edge of the system's space */
  // Hulls that meet are pushed apart, and the impact damages both (C.hullCollide).
 
- const contacts = C.hullCollide(us.filter(u => !u.warp&&!u.hyperBurst), {skip: (a, z) => a.towedBy === z.id || z.towedBy === a.id || dockingAt(w, a, z) || dockingAt(w, z, a)/* v28 a ship entering a hangar passes its host's hull at the mouth */, fixed: u => !!u.towedBy, joins: w.joins || (w.joins = {}), time: w.time, prev: u => C.hullSweepMark(u, w.time - dt, w.time) || start.get(u.id)/* w.time is advanced at the start of the tick (tick): the mark made after the last tick is w.time − dt *//* the flown ship from where the trial last marked it (app.js spaceSweepMark) */, dt});
+ const contacts = C.hullCollide(us.filter(u => !u.warp&&!u.hyperBurst), {skip: (a, z) => a.towedBy === z.id || z.towedBy === a.id || a.door && doorPasses(a, z) || z.door && doorPasses(z, a) || a.fixed && z.fixed || w.sector?.systems?.[sys]?.berth && (a.fixed && ringIn(z.pos) || z.fixed && ringIn(a.pos))/* 2026-12-28 the harbour's tiers are felt as solid blocks as wide as their piers: ringWay keeps ships clear of them */ || dockingAt(w, a, z) || dockingAt(w, z, a)/* v28 a ship entering a hangar passes its host's hull at the mouth */, fixed: u => !!(u.towedBy || u.fixed), joins: w.joins || (w.joins = {}), time: w.time, prev: u => C.hullSweepMark(u, w.time - dt, w.time) || start.get(u.id)/* w.time is advanced at the start of the tick (tick): the mark made after the last tick is w.time − dt *//* the flown ship from where the trial last marked it (app.js spaceSweepMark) */, dt});
  for (const u of us) { if (!u.hyperImpact || u.warp) continue;/* (kept until its own drop-out is over) */const f = byId.get(u.hyperImpact.by);delete u.hyperImpact;if (!f || !alive(f) || !alive(u) || f.warp) continue;/* 2026-12-04 out of hyperspace into a ship (deployGroup): the blow at HYPER_SPACE.impact, on both */const n = norm(sub(f.pos, u.pos)), c = {a: u, z: f, point: scale(add(u.pos, f.pos), .5), n: len(n) > 0 ? n : [Math.cos(u.yaw), 0, Math.sin(u.yaw)], vn: HYPER_SPACE.impact, ma: C.hullMass(u), mz: C.hullMass(f), hyper: true}, same = contacts.findIndex(q => q.a === u && q.z === f || q.a === f && q.z === u);if (same >= 0) { c.vn = Math.max(contacts[same].vn, c.vn);contacts.splice(same, 1); }C.hullRunInto(c, start.get(u.id)?.pos || u.pos, start.get(f.id)?.pos || f.pos, w.joins, w.time, start.get(u.id)?.velocity);contacts.push(c);/* one blow for the pair, not the push's and this one both */blog(w, sys, `${u.name}がハイパースペースから出たところで${f.name}と衝突`, u); }
  for (const c of contacts) { C.hullImpact(inc.get(c.a.id), c.a, c.z, c); C.hullImpact(inc.get(c.z.id), c.z, c.a, c); if (c.vn > C.HULL_HIT.min) { c.a.lastBump = c.z.lastBump = {t: w.time, point: c.point, vn: c.vn, a: c.a.id, z: c.z.id}; if (c.vn > 5 && !c.hyper && w.time - (c.a.bumpLog || -99) > 6) { c.a.bumpLog = w.time; blog(w, sys, `${c.a.name}と${c.z.name}が衝突（相対速度 ${Math.round(c.vn)} m/s）`, c.a); } } }
  if (field) { const struck = rockCollide(w, sys, field, us, start, inc, dt);for (const u of struck) contacts.push({a: u, z: u, rock: true});if (struck.length && w.skyShields) skyShieldRocks(w, sys, false); }/* 2026-12-27 (after the ships' own loop: a rock has no order, no log) */
@@ -31029,11 +31265,11 @@ function peaceTick(w, sys, dt) {
  for(const u of us)if(!u.manual){if(u.turnUse===undefined)u.turnUse=0;if(u.maneuver===undefined)u.maneuver=effectiveOrder(u,w).type==='hold'&&!(len(u.velocity||[0,0,0])>0)?0:1;C.fleetPowerStep(u,C.fleetSystems(u),null,0,dt);u._peacePowerTime=w.time;}
  const byId = new Map(us.map(u => [u.id, u])), sysOf = new Map(us.map(u => [u.id, C.fleetSystems(u)])), inc = new Map(us.map(u => [u.id, C.combatIncoming()])), plan = groupStations(w, sys, us, byId, sysOf, dt);
  const contacts = moveShips(w, sys, us, byId, sysOf, plan, inc, dt, true);
- if (w.skyShields) { const wall = skyShieldWall(w, sys);if (wall) skyShieldHold(w, sys, wall, us); }/* 2026-12-27 */
+ if (w.skyShields) { const wall = skyShieldWall(w, sys);if (wall) skyShieldHold(w, sys, wall, us); }/* 2026-12-27 */if (w.doors) doorHold(w, sys, us);
  if (contacts.length) { const ctx = combatCtx(w, sys), hit = new Set(); for (const c of contacts) { hit.add(c.a); hit.add(c.z); } for (const u of hit) applyDamage(w, sys, u, inc.get(u.id), dt, sysOf.get(u.id), ctx); }
  // Still unsettled: a ship under way (moving), or one short of its station or of the point ordered (far).
  let moving = false, far = false;
- for (const u of us) { if (!alive(u) || u.manual || u.towedBy) continue; if (u.warp || u.jump || u.hyperBurst || len(u.velocity || [0, 0, 0]) > 1e-9 || Math.abs(u.turnK || 0) > 1e-6/* 2026-12-08 a ship coming round where it stands is under way too: a stowed ship with its bow turned from its goal stands while it turns (stowedTurnSpeed), and the system went to rest under it after 5 s */) { moving = true; break; } if(u.out)continue;const pl = plan.get(u.id), o = effectiveOrder(u, w), d = pl ? pl.dest : o.type === 'move' ? o.point : null; if(o.type==='dock'){moving=true;break;}/* v28 a ship turning toward a hangar or waiting its turn there is not at rest: 'far' alone lets the system settle after 5 s without motion, and a ship that had to turn first never set out */if(o.type==='course')far=true;if (d && len(sub(d, u.pos)) > Math.max(40, Math.min(220, (u.p.len || 100) * .1))) far = true; }
+ for (const u of us) { if (!alive(u) || u.manual || u.towedBy) continue; if (u.warp || u.jump || u.hyperBurst || len(u.velocity || [0, 0, 0]) > 1e-9 || u._rise || Math.abs(u.turnK || 0) > 1e-6/* 2026-12-08 a ship coming round where it stands is under way too: a stowed ship with its bow turned from its goal stands while it turns (stowedTurnSpeed), and the system went to rest under it after 5 s */) { moving = true; break; } if(u.out)continue;const pl = plan.get(u.id), o = effectiveOrder(u, w), d = pl ? pl.dest : o.type === 'move' ? o.point : null; if(o.type==='dock'){moving=true;break;}/* v28 a ship turning toward a hangar or waiting its turn there is not at rest: 'far' alone lets the system settle after 5 s without motion, and a ship that had to turn first never set out */if(o.type==='course')far=true;if (d && len(sub(d, u.pos)) > Math.max(40, Math.min(220, (u.p.len || 100) * .1))) far = true; }
  /* 2026-12-09 #97 a formation whose frame has just got under way is not settled: ordered about from a dead stop (every ship at 0 m/s and
     already on the new heading), the first step moves only the frame — the ships take its way a step later and their stations are set
     from where the frame stood — so nothing moved, nothing was far, and the system went to rest with the order unrun (measured: three
@@ -31114,7 +31350,7 @@ function battleTick(w, sys, dt) {
    let own=false;if(!priority&&has(u,'siege'))own=!!(priority=siegeTarget(u,wall?pool.filter(x=>!skyShieldBars(wall,u,x))/* not one the planet's shield is in front of */:pool,reach));
    if(!priority&&o.apart&&o.type==='attack')priority=w.units.get(o.target)||null;
    const targets=priority&&foes.includes(priority)&&!pool.includes(priority)?[priority,...pool]:pool,rows=C.withGunProspect(x=>!sensorsOn(w)||!!C.gunLockOf(u,x)||contactStage(w,u.side,x)>=C.GUN_LOCK.stage,()=>firingCandidates(u,targets,reach,priority)),candidates=rows.filter(q=>q.armed);let blocked=null,held=null,masked=null;seen=rows.map(q=>q.target).filter(x=>!sensorsOn(w)||contactStage(w,u.side,x)>=C.GUN_LOCK.stage)/* 2026-12-25 what its side tracks in the reach of its guns, whether one bears on it now or not, as in the fleet battle */;
-   for(const q of candidates){if(wall&&skyShieldBars(wall,u,q.target))continue;/* 2026-12-27 */const hold=!!C.craftFireHeld(lof,u,q.target);if(hold&&held)continue;const obstruction=C.fireBlocker(lof,u,q.target);if(obstruction){blocked||=obstruction;continue;}if(hold){held=q;continue;}/* 2026-12-27 behind rocks: another target first, unless it is the one ordered */cover=field?rockCover(field,u,q.target):null;if(cover&&cover.open<ROCK.shot&&(own||q.target!==priority)/* what シージ chose for itself is no order */){masked||={q,cover};continue;}t=q.target;distance=q.distance;F=q.F;raw=F.cost*(F.runtime?1:s.weapon);break;}
+   for(const q of candidates){if(wall&&skyShieldBars(wall,u,q.target)||w.doors&&doorCut(w,sys,u.pos,q.target.pos))continue;/* 2026-12-27 */const hold=!!C.craftFireHeld(lof,u,q.target);if(hold&&held)continue;const obstruction=C.fireBlocker(lof,u,q.target);if(obstruction){blocked||=obstruction;continue;}if(hold){held=q;continue;}/* 2026-12-27 behind rocks: another target first, unless it is the one ordered */cover=field?rockCover(field,u,q.target):null;if(cover&&cover.open<ROCK.shot&&(own||q.target!==priority)/* what シージ chose for itself is no order */){masked||={q,cover};continue;}t=q.target;distance=q.distance;F=q.F;raw=F.cost*(F.runtime?1:s.weapon);break;}
    if(!t){cover=masked?.cover||null;if(masked){const q=masked.q;t=q.target;distance=q.distance;F=q.F;raw=F.cost*(F.runtime?1:s.weapon);}}/* nothing in the open: it shoots the rocks away */
    const run=u._run?.to!=null&&us.find(x=>x.id===u._run.to&&!x.dead&&!x.warp)||t/* the ship it was sent against, not the one in front that its guns bear on meanwhile */;if(t&&F&&u._run&&(u._run.quiet||C.gunsWaitRun(u,run,run===t?distance:C.fleetFireDistance(u,run),u._run.sd,u._run.at,w.time))||t&&F&&!u._run&&(o.type==='attack'||o.type==='group')&&C.gunsWaitTurn(u,commandedTarget(w,u,o)||t,w.time)){F=C.gunsHeld(F);raw=0;}/* 2026-12-28 on its way: it runs or it shoots */
    if(!t&&held){t=held.target;distance=held.distance;F=C.gunsHeld(held.F);raw=0;}/* 2026-12-26 as in the fleet battle: no main guns at a craft with one of our own ships on the line */
@@ -31132,7 +31368,7 @@ function battleTick(w, sys, dt) {
   const vk=C.volleyStep(u,dt,!!t&&(F.gun+F.ion>0)),accounted=F?.runtime||p.energyModel?.version===1;if(accounted)raw*=vk;
   // 2026-12-04 (user「古い判定、誤った判定を全て作り直して」) the aim settles while the guns hold and is thrown off by each volley, turning and
   // accelerating, as in the fleet battle (AIM_MODEL v24; the hit chance reads u.aim). It was never kept here, so every ship fired at a fixed spread.
-  {const aimBefore=u.aim??C.AIM_MODEL.start,prev=u.aimPrev,vel=u.velocity||[0,0,0],yaw=u.yaw||0;let motion=0;if(prev&&dt>0){const dyaw=Math.abs(Math.atan2(Math.sin(yaw-prev.yaw),Math.cos(yaw-prev.yaw)))/dt,acc0=C.propulsionMotion(u).acc0||0;motion=C.aimMotion(p.turnRate>0?dyaw/p.turnRate:0,acc0>0?len(sub(vel,prev.vel))/dt/acc0:0);}u.aimPrev={yaw,vel:vel.slice()};
+  {const aimBefore=u.aim??C.AIM_MODEL.start,prev=u.aimPrev,vel=u.velocity||[0,0,0],yaw=u.yaw||0;let motion=0;if(prev&&dt>0){const dyaw=(d=>u.climb||prev.climb?hyp(d*Math.cos(u.climb||0),(u.climb||0)-(prev.climb||0)):d)(Math.abs(Math.atan2(Math.sin(yaw-prev.yaw),Math.cos(yaw-prev.yaw))))/dt,acc0=C.propulsionMotion(u).acc0||0;motion=C.aimMotion(p.turnRate>0?dyaw/p.turnRate:0,acc0>0?len(sub(vel,prev.vel))/dt/acc0:0);}u.aimPrev={yaw,vel:vel.slice(),...(u.climb?{climb:u.climb}:{})};
    u.aim=C.aimAfter(aimBefore,p,dt,vk>0?(C.volleyMode(u)==='salvo'?1:dt/C.VOLLEY.T):0,motion);}
   // 2026-12-05 (user「全部ガスを使う」): the ships' main guns spend laser gas on the strategic map as in the fleet battle (fleetTick):
   // with none left the guns hold, the step fires no more than the gas left (u.gasCapTT), and the fired energy is taken from the gas.
@@ -31204,7 +31440,7 @@ function battleTick(w, sys, dt) {
   const follow=flightDt-clear;if(follow>0&&m.traveled<m.range){if(m.unguided){m.vel=scale(len(m.vel)>1e-9?norm(m.vel):m.launchDir||[1,0,0],m.s);advance(m.vel,follow);}/* 2026-11-27 a round disabled by point defence flies straight on */else{const to=wellTorpedoAim(w,sys,m,t)/* 2026-12-27 */,aim=sub(to===t?C.aimPoint(t,null,m.pos)/* #231 as in the fleet battle */:to.pos,m.pos),range=len(aim);let dir=norm(add(aim,to.velocity||[0,0,0],range/Math.max(300,m.s)));if(m.rd){/* 2026-11-27 as in the fleet battle: it turns at its lateral acceleration while its control propellant lasts */if(!m.inertial&&range>1e-6&&!t.p?.cls?.craft)dir=C.roundExtendDir(m,aim,dir,m.rd.ctl>0?m.rd.lat/Math.max(1,m.s):0,C.roundExtendReach(t))/* 2026-12-04 M-11, as in the fleet battle */;m.hd=dir.slice()/* 2026-11-28 as in the fleet battle: its body points that way */;const was=len(m.vel)>1e-9?norm(m.vel):dir;dir=C.roundTurnToward(was,dir,C.roundTurnMax(m,follow));const turned=Math.acos(clamp(dot(was,dir),-1,1));C.roundTurnSpend(m,turned);if(m.inertial){const sp=m.s;m.s*=Math.pow(1-C.TORPEDO_FLIGHT.perRad,turned);C.roundSustain(m,sp);}}m.vel=scale(dir,m.s);advance(m.vel,follow);}}m.life-=dt;const stopping=m.rd&&m.inertial&&m.s<C.TORPEDO_FLIGHT.stopSpeed&&!m.stopped;if(m.rd&&m.inertial&&m.s<C.TORPEDO_FLIGHT.stopSpeed){m.range=Math.min(m.range,m.traveled);m.stopped=true;}/* 2026-11-27 (regression review) as in the fleet battle: a target its path met in the step it stopped is still struck below; it is spent the next */
   // Expiry is resolved before proximity damage, including the final capped step.
   if(m.traveled>=m.range&&!stopping||!(m.life>0)){m.life=0;m.n=0;continue;}
-  const shut = wall && !(wall.own.has(m.from) && skyShieldBeside(w, wall, from))/* what the station itself sends out goes clear of it first */ ? C.planetShieldStop(wall, from, m.pos) : null;if (shut) { m.pos = shut;skyShieldMark(w, sys, shut); }/* 2026-12-27 a round goes as far as the planet's shield */
+  const sky = wall && !(wall.own.has(m.from) && skyShieldBeside(w, wall, from))/* what the station itself sends out goes clear of it first */ ? C.planetShieldStop(wall, from, m.pos) : null;if (sky) { m.pos = sky;skyShieldMark(w, sys, sky); }const door = w.doors && !sky ? doorCut(w, sys, from, m.pos) : null, shut = sky || door;if (door) m.pos = door;/* 2026-12-27 a round goes as far as the planet's shield */
   // v28 The strike is judged along the path flown in this step (its closest approach to the target), as in the fleet
   // battle (fleetMissilesFly): judged at the step's start, a round at 2600 m/s (650 m a step) stepped across a small
   // target's 300 m reach again and again until its motor ran out; against a 100 m ship every round of a volley was lost
@@ -31233,7 +31469,7 @@ function battleTick(w, sys, dt) {
  }
  w.missiles = w.missiles.filter(m => m.n > 0 && m.life > 0 || m.sys !== sys);
  // --- small craft
- craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep);if (wall) skyShieldHold(w, sys, wall, us);/* 2026-12-27 */deckKeepUp(w, us);
+ craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep);if (wall) skyShieldHold(w, sys, wall, us);/* 2026-12-27 */if (w.doors) doorHold(w, sys, us);deckKeepUp(w, us);
  hatchGunTick(w, sys, us, inc, dt, pdStep, sysOf);/* 2026-12-27 the ground vehicles in the ships' hatches */
  // --- damage to hulls and modules
  const ctx = combatCtx(w, sys);
@@ -31255,14 +31491,14 @@ function attackStation(u, t, sd) {
  const a = u.p.gunArcs || [], side = Math.max(a[2] || 0, a[3] || 0, a[0] || 0), up = a[4] || 0, dn = a[5] || 0;
  const range = sd || C.fleetFightRange(u, t), k = up > side * 1.15 && up >= dn ? -.6 : dn > side * 1.15 ? .6 : 0;
  const dx = u.pos[0] - t.pos[0], dz = u.pos[2] - t.pos[2], h = hyp(dx, dz) || 1, hd = range / Math.sqrt(1 + k * k);
- return [t.pos[0] + dx / h * hd, clamp(t.pos[1] + k * hd, -15000, 15000), t.pos[2] + dz / h * hd];
+ return [t.pos[0] + dx / h * hd, clamp(t.pos[1] + k * hd, Math.min(-15000, t.pos[1]), Math.max(15000, t.pos[1])), t.pos[2] + dz / h * hd];
 }
 // Point-defence rating a ship brings to bear toward a point (its arc share).
 function pdToward(u, pt, active=false) {
  if(active&&!C.automaticPointDefenseEnabled(u))return 0;
  const dp=active?C.dualIdle(u):null,a=dp?u.p.aaArcs?.map((v,i)=>Math.max(0,v-(dp.aaArcs?.[i]||0))):u.p.aaArcs;if (!a || !(a[0] > 0 || a[1] > 0 || a[2] > 0 || a[3] > 0 || a[4] > 0 || a[5] > 0)) return Math.max(0,(u.p.aa || 0)-(dp?.aa||0));
- const dx = pt[0] - u.pos[0], dy = pt[1] - u.pos[1], dz = pt[2] - u.pos[2], c = Math.cos(u.yaw), s = Math.sin(u.yaw), vx = dx * c + dz * s, vz = -dx * s + dz * c;
- const w0 = vx > 0 ? vx : 0, w1 = vx < 0 ? -vx : 0, w2 = vz > 0 ? vz : 0, w3 = vz < 0 ? -vz : 0, w4 = dy > 0 ? dy : 0, w5 = dy < 0 ? -dy : 0, sum = w0 + w1 + w2 + w3 + w4 + w5 || 1;
+ const dx = pt[0] - u.pos[0], dy = pt[1] - u.pos[1], dz = pt[2] - u.pos[2], c = Math.cos(u.yaw), s = Math.sin(u.yaw), X = C.climbFrame(u), D = X && [dx, dy, dz], vx = X ? dot(D, X.f) : dx * c + dz * s, vz = X ? dot(D, X.z) : -dx * s + dz * c, vy = X ? dot(D, X.up) : dy;
+ const w0 = vx > 0 ? vx : 0, w1 = vx < 0 ? -vx : 0, w2 = vz > 0 ? vz : 0, w3 = vz < 0 ? -vz : 0, w4 = vy > 0 ? vy : 0, w5 = vy < 0 ? -vy : 0, sum = w0 + w1 + w2 + w3 + w4 + w5 || 1;
  return (w0 * (a[0] || 0) + w1 * (a[1] || 0) + w2 * (a[2] || 0) + w3 * (a[3] || 0) + w4 * (a[4] || 0) + w5 * (a[5] || 0)) / sum;
 }
 // The nearest of a list of ships to a point (null for none).
@@ -31281,8 +31517,8 @@ function airInterceptPoint(from, target, speed) { const seconds=clamp((len(sub(t
 // The bearing in a ship's frame from which an attack run comes in.
 const APPROACH = {bow: [1, 0, 0], stern: [-1, 0, 0], stbd: [0, 0, 1], port: [0, 0, -1], above: [0, 1, 0], below: [0, -1, 0]};
 const APPROACH_NAME = {bow: '艦首', stern: '艦尾', stbd: '右舷', port: '左舷', above: '上方', below: '下方'};
-const shipFrame = (u, v) => { const c = Math.cos(u.yaw), s = Math.sin(u.yaw); return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]; };
-const shipToWorld = (u, v) => { const c = Math.cos(u.yaw), s = Math.sin(u.yaw); return [v[0] * c - v[2] * s, v[1], v[0] * s + v[2] * c]; };
+const shipFrame = (u, v) => { const X = C.climbFrame(u);if (X) return [dot(v, X.f), dot(v, X.up), dot(v, X.z)];/* 2026-12-28 */const c = Math.cos(u.yaw), s = Math.sin(u.yaw); return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]; };
+const shipToWorld = (u, v) => { if (C.climbFrame(u)) return C.bodyToWorld(u, v);const c = Math.cos(u.yaw), s = Math.sin(u.yaw); return [v[0] * c - v[2] * s, v[1], v[0] * s + v[2] * c]; };
 
 // Squadrons fly as their wing (飛行隊): the wing's squadrons launch together at
 // the hangar's rate, form up off the carrier, then fly the wing's order as one
@@ -31310,7 +31546,7 @@ function sendHome(s) { s.state = 'return';if (s.ops?.k !== 'launch') s.ops = nul
 function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
  const sq = [];for (const s of w.squads.values()) if (s.sys === sys) { if (s.state !== 'lost' && s.state !== 'stranded') sq.push(s); else if (s.ind || s.indRun) { indOff(s); }/* 2026-12-03 lost with its carrier while in pieces */ }
  if (!sq.length) return;
- for (const s of sq) { squadSlots(s); if (s.ind && (s.raid || s.follow)) squadRejoin(s);/* a raid's or a follower's way home is steered as a formation (raidTick, followTick) */ else if (s.ind && s.state === 'return' && !s.ops && s.n > 0) { if (s.indJoin == null) squadForm(s); }/* sent home in pieces: it forms up on the way (the return branch below flies it) */ else if (s.ind && (s.state !== 'out' || s.ops || !(s.n > 0))) squadRejoin(s); else if (s.ind && s.indRun && (!['run', 'egress'].includes(w.wings.get(s.wing)?.phase) || !alive(byId.get(s.indRun)) || !runStill(w, s))) squadForm(s);/* 2026-12-03 stage 3 b: sent home, or its attack run over; (or onto a rail) since the last step, it flies as one again before it is steered */ }
+ for (const s of sq) { squadSlots(s); foldStep(w, s, dt);if (s.off && !(w.time < s.off.end)) s.off = null;if (s.ind && (s.raid || s.follow)) squadRejoin(s);/* a raid's or a follower's way home is steered as a formation (raidTick, followTick) */ else if (s.ind && s.state === 'return' && !s.ops && s.n > 0) { if (s.indJoin == null) squadForm(s); }/* sent home in pieces: it forms up on the way (the return branch below flies it) */ else if (s.ind && (s.state !== 'out' || s.ops || !(s.n > 0))) squadRejoin(s); else if (s.ind && s.indRun && (!['run', 'egress'].includes(w.wings.get(s.wing)?.phase) || !alive(byId.get(s.indRun)) || !runStill(w, s))) squadForm(s);/* 2026-12-03 stage 3 b: sent home, or its attack run over; (or onto a rail) since the last step, it flies as one again before it is steered */ }
  if (w.craftRuns?.length && w.time - w.craftRuns[0].t > 10) w.craftRuns = w.craftRuns.filter(x => w.time - x.t <= 10);if (w.craftBeams?.length && w.time - w.craftBeams[0].t > 10) w.craftBeams = w.craftBeams.filter(x => w.time - x.t <= 10);
  hullsFor(w, sys, us);
  // Allocate each airborne craft once before its guns and steering share this tick's plant.
@@ -31343,7 +31579,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
   // (shuttles, landing craft) stay aboard in a fleet battle, as the order of battle says.
   const ready = list.filter(s => s.state === 'docked' && !(s.t > 0) && s.n > 0 && !s.followParent && !s.followSplit && !CRAFT[s.craft]?.stay && !s.keep/* 2026-12-26 it waits for the landing of a siege */ && !s.landing/* 2026-12-26 it lands troops (Ground.orderLanding) */);
   if (ready.length && !all.length && wing.phase !== 'form') { wing.phase = 'form'; wing.formT = w.time; }
-  for (const s of liftFirst(w, ready)) { if (airCtlRoom(w, home) + (lifting(w, s) ? 1 : 0) < 1) { s.wait = 'ctl'; continue; } s.wait = null; if (!launchSquad(w, home, s, hk)) { if (s.wait === 'deck' || s.wait === 'lift' || s.wait === 'hatch') continue;/* its deck holds it, or it is lifting off; another squadron may still go */ break; } }
+  for (const s of standFirst(w, home, liftFirst(w, ready))) { if (askLater(w, home, s)) continue; if (airCtlRoom(w, home) + (lifting(w, s) ? 1 : 0) < 1) { s.wait = 'ctl'; continue; } s.wait = null; launchSquad(w, home, s, hk);/* 2026-12-28 its deck holds it, its mouth is busy, or it is lifting off: another squadron may still go, by another mouth */ }
   const out = list.filter(s => s.state === 'out' && s.n > 0 && !s.ops);
   if (!out.length) continue;
   // Form up off the carrier's beam until the wing is out (or a minute and a half has passed); squadrons with no
@@ -31470,10 +31706,10 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
   loss[target]+=amount;if(amount>dfTop[target]){dfTop[target]=amount;dfBy[target]=s.id;}s.dogfight=w.time;s.dfFoe=air[target].id;
  }
  // v25 each squadron's stored heat: up while it fights (S-foils open in battle), down off the trigger; O(squadrons)
- { const bat = w.battles.has(sys); for (let n = 0; n < N; n++) { const s = air[n]; C.squadHeatStep(s, CRAFT[s.craft]?.heat, (s.dogfight === w.time && squadLaserK(s,'aa')>0) || (s.strafeT > w.time && squadLaserK(s)>0), bat, dt); } }
+ { const bat = w.battles.has(sys); for (let n = 0; n < N; n++) { const s = air[n]; C.squadHeatStep(s, CRAFT[s.craft]?.heat, (s.dogfight === w.time && squadLaserK(s,'aa')>0) || (s.strafeT > w.time && squadLaserK(s)>0), bat && !(s.ops?.k === 'launch' && CRAFT[s.craft]?.fold)/* 2026-12-28 closed in the hatch */, dt); } }
  // Point defence on craft near enemy ships.
  for (const x of us) {
-  if (x.warp || x.manual || !C.automaticPointDefenseEnabled(x)) continue;const k = RULES.pdCraft * sysOf.get(x.id).weapon * C.fleetCrewEff(x) * dt, lim2 = (RULES.pdRange + x.p.len * .5) ** 2, px = x.pos[0], py = x.pos[1], pz = x.pos[2], dp = C.dualIdle(x), a = dp ? x.p.aaArcs?.map((v,i)=>Math.max(0,v-(dp.aaArcs?.[i]||0))) : x.p.aaArcs, arcs = a && (a[0] > 0 || a[1] > 0 || a[2] > 0 || a[3] > 0 || a[4] > 0 || a[5] > 0), cy = Math.cos(x.yaw), sy = Math.sin(x.yaw), flat = Math.max(0,(x.p.aa || 0)-(dp?.aa||0)), xs = x.side;
+  if (x.warp || x.manual || !C.automaticPointDefenseEnabled(x)) continue;const k = RULES.pdCraft * sysOf.get(x.id).weapon * C.fleetCrewEff(x) * dt, lim2 = (RULES.pdRange + x.p.len * .5) ** 2, px = x.pos[0], py = x.pos[1], pz = x.pos[2], dp = C.dualIdle(x), a = dp ? x.p.aaArcs?.map((v,i)=>Math.max(0,v-(dp.aaArcs?.[i]||0))) : x.p.aaArcs, arcs = a && (a[0] > 0 || a[1] > 0 || a[2] > 0 || a[3] > 0 || a[4] > 0 || a[5] > 0), cy = Math.cos(x.yaw), sy = Math.sin(x.yaw), X = C.climbFrame(x), flat = Math.max(0,(x.p.aa || 0)-(dp?.aa||0)), xs = x.side;
   if (!(k > 0) || !(arcs || flat > 0)) continue;
   const a0 = arcs ? a[0] || 0 : 0, a1 = arcs ? a[1] || 0 : 0, a2 = arcs ? a[2] || 0 : 0, a3 = arcs ? a[3] || 0 : 0, a4 = arcs ? a[4] || 0 : 0, a5 = arcs ? a[5] || 0 : 0;
   // 2026-11-30 The squadrons within RULES.pdRange of a mount are all engaged, each taking 1/(their number) of the fire (no channels).
@@ -31483,7 +31719,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
   const near = [];for (let n = 0; n < N; n++) { if (side[n] === xs) continue; const dx = P[n * 3] - px, dy = P[n * 3 + 1] - py, dz = P[n * 3 + 2] - pz, d2 = dx * dx + dy * dy + dz * dz; if (d2 <= lim2 && C.pdMountDistance(x, [P[n * 3], P[n * 3 + 1], P[n * 3 + 2]]) <= RULES.pdRange) near.push([n, d2]); }/* 2026-11-30 within reach of a mount, not of the centre plus half the length */
   near.sort((a, b) => a[1] - b[1]);
   for (const [n] of near) { const dx = P[n * 3] - px, dy = P[n * 3 + 1] - py, dz = P[n * 3 + 2] - pz, need = 1, got = 0, share = 1 / near.length;/* 2026-11-30 user「近接の自動迎撃の範囲を3kmにして。点防御は自動迎撃のみで」: the squadrons within the automatic range are engaged without channels (was: as many flights as the channels left) */
-   let r = flat;if (arcs) { const vx = dx * cy + dz * sy, vz = -dx * sy + dz * cy, w0 = vx > 0 ? vx : 0, w1 = vx < 0 ? -vx : 0, w2 = vz > 0 ? vz : 0, w3 = vz < 0 ? -vz : 0, w4 = dy > 0 ? dy : 0, w5 = dy < 0 ? -dy : 0; r = (w0 * a0 + w1 * a1 + w2 * a2 + w3 * a3 + w4 * a4 + w5 * a5) / (w0 + w1 + w2 + w3 + w4 + w5 || 1); }
+   let r = flat;if (arcs) { const vx = X ? dx * X.f[0] + dy * X.f[1] + dz * X.f[2] : dx * cy + dz * sy, vz = -dx * sy + dz * cy, vy = X ? dx * X.up[0] + dy * X.up[1] + dz * X.up[2] : dy, w0 = vx > 0 ? vx : 0, w1 = vx < 0 ? -vx : 0, w2 = vz > 0 ? vz : 0, w3 = vz < 0 ? -vz : 0, w4 = vy > 0 ? vy : 0, w5 = vy < 0 ? -vy : 0; r = (w0 * a0 + w1 * a1 + w2 * a2 + w3 * a3 + w4 * a4 + w5 * a5) / (w0 + w1 + w2 + w3 + w4 + w5 || 1); }
    const funded=r>0?C.fundAutomaticPointDefense(x,air[n].pos,dt,pdStep,share):0,l = k * r * soft[n] * share * funded;if (!(l > 0)) continue;x.aaLeft -= got;loss[n] += l;pdL[n] += l;if (l > pdTop[n]) { pdTop[n] = l; pdBy[n] = x.id; } x.pdAt = w.time;x.pdOn = air[n].id; } }
  // v21.2 Craft are lost whole: the damage a squadron takes adds up (hurt), and each craft's worth of it brings
  // one down, by dogfight or point defence in proportion to what each dealt.
@@ -31777,7 +32013,7 @@ function steerWing(out, goal, hd, dt, tight = 1, fast = false, slow = .08, pace 
 function steer(s, goal, speed, dt, flyThrough = false, slow = .08, approach = null) {
  if(!(dt>0))return;friendDt=dt;const d = sub(goal, s.pos), l = len(d),profile=craftPowerOf(CRAFT[s.craft]),descriptor=profile?.propulsion,frame=approach?.frame||null;
  let want=l>=1?scale(d,1/l):s.h.slice();const agile = HULLS && rockAgile(s);if (HULLS) want = hullSteer(s, want, speed, goal, l, frame, agile);
- let v=l<1&&!flyThrough?0:flyThrough?speed:approach?brakeSpeed(s,speed,l,dt,dot(sub(s.vel||[0,0,0],frame||[0,0,0]),want),frame):Math.min(speed,l/dt);const nose=frame&&len(frame)>1?norm(add(frame,scale(want,v))):want/* 2026-12-27 beside a carrier under way: its engines carry it where its nose points, so the nose goes along the way it is to have, not at the place it makes for. Pointed at that place it slid across at a share of the carrier's own speed and swung to and fro past it */;v*=approach?Math.max(0,dot(s.h,nose))/* a recovery comes to rest against the carrier and turns, it does not fly on away */:Math.max(slow,dot(s.h,want));/* 2026-12-03 off its heading it slows, so the turn is tighter (fleetTick: the cos of the error, no less than .08 on a move and CRAFT_PASS.slow on an attack) */if(HULLS)v=Math.min(v,hullFree(s,v*dt)/dt);if(HULLS?.field)v=rockPace(HULLS.field,s,v);if(HULLS)v=friendPace(s,v,frame,agile);
+ let v=l<1&&!flyThrough?0:flyThrough?speed:approach?brakeSpeed(s,speed,l,dt,dot(sub(s.vel||[0,0,0],frame||[0,0,0]),want),frame):Math.min(speed,l/dt);const nose=frame&&len(frame)>1?norm(add(frame,scale(want,v))):want/* 2026-12-27 beside a carrier under way: its engines carry it where its nose points, so the nose goes along the way it is to have, not at the place it makes for. Pointed at that place it slid across at a share of the carrier's own speed and swung to and fro past it */;v*=approach?Math.max(0,dot(s.h,nose))/* a recovery comes to rest against the carrier and turns, it does not fly on away */:Math.max(slow,dot(s.h,want));/* 2026-12-03 off its heading it slows, so the turn is tighter (fleetTick: the cos of the error, no less than .08 on a move and CRAFT_PASS.slow on an attack) */if(s.off&&s.off.keep>0&&!approach)v=Math.max(v,s.off.keep);if(HULLS)v=Math.min(v,hullFree(s,v*dt)/dt);if(HULLS?.field)v=rockPace(HULLS.field,s,v);if(HULLS){const to=friendPace(s,v,frame,agile);v=s.off?.keep>0&&!approach?Math.max(to,Math.min(v,s.off.keep)):to;}/* 2026-12-28 (user「何故一度発艦してから停止するのか」) one that has just gone out does not fall below the speed it came out at while the last of it close up (launchStep): not to turn to its goal, nor for a squadron out of another hatch beside it */
  const before=s.vel||[0,0,0],rated=s.drive?C.propulsionMotion(s.drive).acc0/* 2026-12-16 J12-c-0 第4弾 (physics review): on the scale the drive moves on now (stowed: physical; deployed: the battle's) — a stowed squadron asked 500x its throttle against the battle-scale figure */:descriptor?Math.min(descriptor.ratedAccelMps2,descriptor.accelerationLimitMps2)*C.FLEET_RULES.accelScale:0,change=len(C.propulsionTargetAcceleration(s.drive||profile,before,frame?add(frame,scale(want,v)):scale(want,v),dt)),ang=Math.acos(clamp(dot(s.h,nose),-1,1)),rate=sqTurnRate(s),fed=s.drive&&s.drive.p.grid?.attitude>0&&Number.isFinite(s.drive.pw?.fixedFed)&&s.drive.pw.fixedFed>0?C.attitudeFed(s.drive):null/* 2026-12-28 (user「航空機も艦同様基本的に動き続ける形に」) its manoeuvring thrusters swing it on their own supply, as they do a craft flown singly or in the trial (Core.craftTurnFed): each turn of the formation asked its engines for everything, and a patrol burned its tank in three minutes */,request=rated>0?clamp(fed!=null?change/rated:Math.max(change/rated,ang/Math.max(1e-9,rate*dt)),0,1):0;
  const motion=squadPropulsion(s,s.throttle==null?request:Number.isFinite(s.throttle)?clamp(s.throttle,0,1):0,dt),maxA=Math.min(sqTurnRate(s)*(fed??motion.turn),C.turnRateAt(fed!=null?C.turnAccelCan(s.drive,motion.acc,rated):motion.acc,len(frame?sub(before,frame):before)/* 2026-12-16 a recovery (physics review, moving carrier): it turns against the way it has on its carrier; by its whole way it could not turn alongside a carrier at the controlled speed */))*dt;let turned=0;/* 2026-12-03 (physics review) and by what its engines can bend its way at this speed, as fleetTick's turnToward *//* 2026-12-03 the craft's own turn rate (was 1.3 rad/s for every type) */
  if (ang > 1e-4) { const turn=Math.min(ang,maxA);turned=turn;let axis=C.cross(s.h,nose);if(len(axis)<1e-8)axis=C.cross(s.h,Math.abs(s.h[1])<.9?[0,1,0]:[1,0,0]);axis=norm(axis);s.h=norm(add(scale(s.h,Math.cos(turn)),C.cross(axis,s.h),Math.sin(turn))); }
@@ -31797,14 +32033,14 @@ function steer(s, goal, speed, dt, flyThrough = false, slow = .08, approach = nu
 // squadron on a hatch mouth's rails (launching, holding, landing) is clear of its own carrier.
 let HULLS = null;
 function hullsFor(w, sys, us) {
- const list = [];for (const u of us || systemUnits(w, sys)) { if (!u || u.sys !== sys || !alive(u) || pendingWarp(u)) continue; list.push({u, sh: C.hullShape(u.p), c: Math.cos(u.yaw || 0), s: Math.sin(u.yaw || 0)}); }
+ const list = [];for (const u of us || systemUnits(w, sys)) { if (!u || u.sys !== sys || !alive(u) || pendingWarp(u)) continue; list.push({u, sh: C.hullShape(u.p), c: Math.cos(u.yaw || 0), s: Math.sin(u.yaw || 0), X: C.climbFrame(u)}); }
  return HULLS = {w, sys, list, field: rocksOf(w, sys)};
 }
 // The hulls craft at p look at, the rocks within reach of them included (2026-12-27: a rock is a ball, C.hullTB).
 function hullList(p, reach) { const F = HULLS.field;if (!F) return HULLS.list;const near = Rocks.near(F, p, reach);return near.length ? [...HULLS.list, ...near.map(rockHull)] : HULLS.list; }
 function rockHull(k) { return k.hull || (k.hull = {u: Rocks.unit(k), sh: {ball: true, R: k.r, hx: k.r, hy: k.r, hz: k.r}, c: 1, s: 0}); }
-const hullL = (x, p) => { const dx = p[0] - x.u.pos[0], dy = p[1] - x.u.pos[1], dz = p[2] - x.u.pos[2]; return [dx * x.c + dz * x.s, dy, -dx * x.s + dz * x.c]; };
-const hullW = (x, l) => [x.u.pos[0] + l[0] * x.c - l[2] * x.s, x.u.pos[1] + l[1], x.u.pos[2] + l[0] * x.s + l[2] * x.c];
+const hullL = (x, p) => { if (x.X) { const d = sub(p, x.u.pos);return [dot(d, x.X.f), dot(d, x.X.up), dot(d, x.X.z)]; }/* 2026-12-28 of a ship with its bow up or down */const dx = p[0] - x.u.pos[0], dy = p[1] - x.u.pos[1], dz = p[2] - x.u.pos[2]; return [dx * x.c + dz * x.s, dy, -dx * x.s + dz * x.c]; };
+const hullW = (x, l) => x.X ? add(x.u.pos, C.bodyToWorld(x.u, l)) : [x.u.pos[0] + l[0] * x.c - l[2] * x.s, x.u.pos[1] + l[1], x.u.pos[2] + l[0] * x.s + l[2] * x.c];
 const inHullTB = (tb, l, m = 0) => !!tb && l[1] <= tb[0] + m && l[1] >= tb[1] - m;
 function hullSteer(s, want, speed, goal, gl, frame = null, g = rockAgile(s)) { const way = friendSteer(s, hullSteerShips(s, want, speed, goal, gl), speed, gl, frame, g);return HULLS.field ? rockSteer(HULLS.field, s, way, speed, gl) : way; }
 function hullSteerShips(s, want, speed, goal, gl) {
@@ -31923,6 +32159,15 @@ function airCtlUsed(w, u) { let n = 0;for (const id of u.squads) { const s = w.s
 const LIFT_HOLD = 2.4/* ★ steps */, lifting = (w, s) => s.state === 'docked' && !!s.lift && w.time - s.lift.at <= LIFT_HOLD * (w.stepDt || TICK) + 1e-9;
 // Those already lifting off are asked first: one before them in the wing that has to wait for the mouth ends the asking.
 const liftFirst = (w, list) => list.some(s => lifting(w, s)) ? [...list.filter(s => lifting(w, s)), ...list.filter(s => !lifting(w, s))] : list;
+// 2026-12-28 A squadron whose mouth is busy (deckLaunch: s.ask) need not be asked again before it could lift off for it; its mouth stays asked for, so that the doors do not close meanwhile.
+const ASK_AGAIN = 1/* ★ s: at the latest, another mouth may have come free */, FEED_AHEAD = 3/* ★ s: about the time to lift off and cross the deck */;
+function askLater(w, u, s) { const a = s.ask;if (!a) return false;if (!(w.time < a.t - 1e-9) || a.t - w.time > ASK_AGAIN || s.lift) { s.ask = null;return false; }const m = mouthsOf(u)[a.m];if (m) requestHatch(w, u, m, a.m);return true; }
+const deckHoming = (w, u) => u.squads.some(id => { const s = w.squads.get(id);return s && s.n > 0 && s.state === 'return' && s.sys === u.sys && !s.raid; });
+// 2026-12-28 Of the squadrons ready to go, those lifting off first, then those whose craft all stand on the decks, then those partly there: nobody waits behind a squadron still coming up from below.
+function standFirst(w, u, list) {
+ const D = list.length > 1 && u?.board;if (!D) return list;const n = new Map();for (const b of D.bays) for (const r of b.rows) for (const x of r.sl) if (manned(x)) n.set(x.s, (n.get(x.s) || 0) + 1);
+ const of = s => lifting(w, s) ? 3 : (n.get(s.id) || 0) >= s.n ? 2 : n.has(s.id) ? 1 : 0;return list.map((s, i) => [s, of(s), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]);
+}
 function deckSettle(w, u) { for (const id of u.squads || []) { const s = w.squads.get(id);if (s?.lift && !lifting(w, s)) liftDrop(w, u, s); } }
 function liftDrop(w, u, s) {
  const L = s.lift;s.lift = null;if (!Array.isArray(u.mq)) return;
@@ -31952,7 +32197,7 @@ function mouthOpen(u, m, i) { return m.sl ? u.hatchOpenById ? u.hatchOpenById[ha
 function requestHatch(w, u, m, i) { if (m.sl) { (u.hatchRequests || (u.hatchRequests = {}))[hatchKey(m,i)] = w.time; u.hatchWant = w.time; } }
 // A craft passes a mouth whose opening takes its two smaller dimensions (a craft no mouth takes uses any: the order of
 // battle has already said it cannot be launched).
-const fitsMouth = (c, m) => { const d = (c.dims || [10, 8, 3]).slice().sort((a, b) => a - b); return d[0] <= (m.o?.[1] ?? 40) + .5 && d[1] <= (m.o?.[0] ?? 60) + .5; };
+const fitsMouth = (c, m) => { const d = standDims(c)/* 2026-12-28 it goes through with its wings folded */.slice().sort((a, b) => a - b); return d[0] <= (m.o?.[1] ?? 40) + .5 && d[1] <= (m.o?.[0] ?? 60) + .5; };
 // A squadron goes out through the mouth it clears soonest (one its craft pass; sliding doors must be open), craft
 // after craft at the mouth's share of the launch rate (k: the hangars' state), and forms on the far side; false while
 // that mouth is busy. Launches and landings share each mouth's traffic.
@@ -31974,9 +32219,15 @@ function deckStand(w, u, k = 1) {
 // order; a squadron goes out from where it stands and lands on places kept for it, and when others stand on all of them those are taken below first, at the same rate, while it waits outside. Kept only by
 // what is asked (launchSquad, squadHome, the view): no work a tick. null for a design whose mouths or decks have no measures: it launches by the count alone (deckStand).
 function deckBaysOf(u) { const p = u.p, ms = builtMouths(u);if (!Number.isFinite(p.deckReady) || !Array.isArray(p.deckFloors)) return null;let c = u._bays;
- if (!c || c.p !== p || c.base !== ms) { let sh = null;const hullTop = (x, z) => { sh = sh || C.hullShape(p);return C.hullTB(sh, [x, 0, z])?.[0]; }, bays = C.deckBays({deckFloors: p.deckFloors, hullTop}, ms), of = ms.map((_, i) => bays.findIndex(b => b.mouths.includes(i)));Object.defineProperty(u, '_bays', {value: c = {p, ms, base: ms, bays: bays.length ? bays : null, of, lay: new Map(), sig: '', veh: null}, enumerable: false, configurable: true, writable: true}); }
+ if (!c || c.p !== p || c.base !== ms) { let sh = null;const hullTop = (x, z) => { sh = sh || C.hullShape(p);return C.hullTB(sh, [x, 0, z])?.[0]; }, bays = C.deckBays({deckFloors: p.deckFloors, hullTop}, ms), of = ms.map((_, i) => bays.findIndex(b => b.mouths.includes(i)));for (const b of bays) b.run = deckRunway(b, ms, C.hullShape(p));Object.defineProperty(u, '_bays', {value: c = {p, ms, base: ms, bays: bays.length ? bays : null, of, lay: new Map(), sig: '', veh: null}, enumerable: false, configurable: true, writable: true}); }
  if (c.bays && c.sig !== (u.hatchGuns ? hatchSig(u) : '')) { c.sig = u.hatchGuns ? hatchSig(u) : '';c.ms = u.hatchGuns ? mouthsOf(u) : c.base;c.veh = u.hatchGuns ? deckVehicles(u, c) : null; }return c.bays ? c : null; }
-function deckLay(B, bi, key) { const k = bi + ':' + key;let o = B.lay.get(k);if (o === undefined) B.lay.set(k, o = C.deckRows(B.bays[bi], CRAFT[key]?.dims || [10, 8, 3]));return o; }
+// 2026-12-28 Whether a deck is a runway (C.DECK_RUN): one long opening over it, along the way the craft stand, and nothing of the ship in the way of those that climb out over its end.
+function deckRunway(b, ms, sh) {
+ const m = ms[b.mouths[0]], R = C.DECK_RUN, D = b.ax === 0 ? b.L : b.W;if (b.mouths.length !== 1 || !b.up || b.hang || !(m.n[1] > .7) || !(Math.abs(m.ax?.[b.ax] || 0) > .7) || !(m.o?.[0] >= R.least)) return null;
+ const e = m.p.slice(), M = RULES.hullM * .5;e[b.ax] += b.s * m.o[0] / 2;for (let d = 40; d < 2 * sh.R; d += 20) { const q = e.slice();q[b.ax] += b.s * d;q[1] += R.slope * d;const tb = C.hullTB(sh, q, 20);if (tb && q[1] > tb[1] - 20 && q[1] < tb[0] + 5) return null; }
+ const free = Math.min(R.free, D * R.share);return {free, seam: D - free};
+}
+function deckLay(B, bi, key) { const k = bi + ':' + key;let o = B.lay.get(k);if (o === undefined) B.lay.set(k, o = C.deckRows(B.bays[bi], standDims(CRAFT[key])));return o; }
 const deckRowAt = (B, bi, row) => ({...deckLay(B, bi, row.key), deep: row.deep, across: row.sl.length});
 // A free place in a bay for a craft of a type: in a row of its type, else a new row where the deck is still clear. {row, k} or null. aft: from the far end inward (a bay open at both ends takes its squadrons by turns from either: deckEnd).
 function deckFree(B, D, bi, key, aft = false) { return deckFit(B, D.bays[bi].rows, bi, key, aft); }
@@ -31986,7 +32237,7 @@ function deckFit(B, rows, bi, key, aft) {
  let area = 0;if (b.area < b.L * b.W * (1 - 1e-9)) { area = (o.deep + g) * (o.wide + g);for (const r of rows) { const q = deckLay(B, bi, r.key);if (q) area += r.sl.length * (q.deep + g) * (q.wide + g); } area -= (b.L + b.W) * g; }/* a tapered floor holds less than its rows (deckRows.n), and several types share its area */
  if (n >= o.n || area > b.area) return far;
  // the clear stretch nearest its end
- const gaps = [];let at = 0;for (const r of rows) { gaps.push([at, r.at - g]);at = r.at + r.deep + g; } gaps.push([at, len]);const gaps2 = (aft ? gaps.reverse() : gaps).filter(q => q[1] - q[0] >= o.deep - 1e-9), V = B.veh?.[bi];
+ const gaps = [];let at = 0;for (const r of rows) { gaps.push([at, r.at - g]);at = r.at + r.deep + g; } gaps.push([at, len]);const seam = b.run?.seam;if (seam > 0) for (let i = gaps.length - 1; i >= 0; i--) { const q = gaps[i];if (q[0] < seam && q[1] > seam) gaps.splice(i, 1, [q[0], seam], [seam, q[1]]); }/* no row across the end of the runway kept free */const gaps2 = (aft ? gaps.reverse() : gaps).filter(q => q[1] - q[0] >= o.deep - 1e-9), V = B.veh?.[bi];
  for (const q of gaps2) for (let d = 0; d <= (V?.length ? q[1] - q[0] - o.deep : 0) + 1e-9; d += 2) { const row = {at: aft ? q[1] - o.deep - d : q[0] + d, deep: o.deep, key, sl: Array(Math.min(o.across, o.n - n)).fill(0)};if (V?.length) row.sl = row.sl.map((_, k) => deckShut(B, bi, row, k) ? DECK_SHUT : 0);const k = row.sl.indexOf(0);if (k < 0) continue;rows.push(row);rows.sort((x, y) => x.at - y.at);return {row, k}; }
  return far;
 }
@@ -31995,15 +32246,19 @@ const deckEnd = (B, bi, s, i = null) => { const b = B.bays[bi];if (b.mouths.leng
 const DECK_SHUT = -1, manned = x => x && x !== DECK_SHUT;
 const deckSweep = D => { for (const b of D.bays) b.rows = b.rows.filter(r => r.sl.some(manned)); };
 // The board, brought up to now: those no longer aboard are struck off it and the craft below come up into the free places.
+const deckRise = (u, k) => Math.max(0, u.p.deckFeed || 0) * RULES.deckUp * k;/* craft a second up from the hangar zones for a launch */
 function deckBoard(w, u, k = 1) {
  const B = deckBaysOf(u);if (!B) return null;const D = u.board || (u.board = {t: w.time, at: null, bays: B.bays.map(() => ({rows: []}))}), first = D.at == null;if (D.at === w.time) return D;D.at = w.time;
  const on = new Map(), here = id => { let v = on.get(id);if (v === undefined) { const s = w.squads.get(id);on.set(id, v = s && s.home === u.id && s.n > 0 && (s.state === 'docked' || s.ops?.k === 'land' && s.ops.u === u.id || s.ops?.k === 'hold' && s.ops.u === u.id && s.ops.bay != null || s.landHold?.u === u.id && s.landHold.bay != null && s.state === 'return') ? {s, ids: new Set(squadSlots(s)), up: new Set()} : null); } return v; };
  let gone = false;for (const b of D.bays) for (const r of b.rows) r.sl.forEach((x, i) => { if (!manned(x)) return;const v = here(x.s);if (!v || !v.ids.has(x.i) || v.up.has(x.i)) { r.sl[i] = 0;gone = true; } else v.up.add(x.i); });if (gone) deckSweep(D);
- const feed = Math.max(0, u.p.deckFeed || 0) * k;let n = first ? Infinity : Math.floor(Math.max(0, w.time - D.t) * feed + 1e-9);if (!(n > 0)) { if (!(feed > 0)) D.t = Math.max(D.t, w.time);return D; }
- let homing = false, used = 0;const list = [];for (const id of u.squads || []) { const s = w.squads.get(id);if (!s || !(s.n > 0)) continue;if (s.state === 'return' && s.sys === u.sys && !s.raid) homing = true;if (s.state === 'docked') { const v = here(id);if (v && v.up.size < s.n) list.push(v); } }
+ const feed = deckRise(u, k);let n = first ? Infinity : Math.floor(Math.max(0, w.time - D.t) * feed + 1e-9);if (!(n > 0)) { if (!(feed > 0)) D.t = Math.max(D.t, w.time);return D; }
+ let homing = false, used = 0;const list = [];for (const id of u.squads || []) { const s = w.squads.get(id);if (!s || !(s.n > 0)) continue;if (s.state === 'return' && s.sys === u.sys && !s.raid) homing = true;if (s.state === 'docked' && !lifting(w, s)/* 2026-12-28 what it still has below comes up on its own account (deckLaunch: s.lift.feed) */) { const v = here(id);if (v && v.up.size < s.n) list.push(v); } }
+ if (u.rising?.t > w.time) { const i = list.findIndex(v => v.s.id === u.rising.id);if (i > 0) list.unshift(...list.splice(i, 1)); }/* 2026-12-28 first the one that waits for them to go out */
+ // 2026-12-28 a squadron comes up in the bay that will have sent out what stands there soonest: the fewest craft for the lanes of its mouths
+ const byLoad = (can, key) => { const l = bi => { const o = deckLay(B, bi, key), n = D.bays[bi].rows.reduce((n, r) => n + r.sl.filter(manned).length, 0);return n / B.bays[bi].mouths.reduce((a, i) => a + mouthLanes(B, bi, i, o, standDims(CRAFT[key])).length * (B.ms[i].r > 0 ? 1 : 0), 1e-6); };return can.map(bi => [bi, l(bi)]).sort((x, y) => x[1] - y[1] || x[0] - y[0]).map(x => x[0]); };
  const raise = (v, bi) => { for (const i of squadSlots(v.s)) { if (used >= n) return;if (v.up.has(i)) continue;const f = deckFree(B, D, bi, v.s.craft, deckEnd(B, bi, v.s));if (!f) return;used++;f.row.sl[f.k] = {s: v.s.id, i, t: first ? -1e9 : D.t + used / feed};v.up.add(i); } };
  if (!homing || first)/* the places are kept clear for the squadrons coming home */for (const whole of [true, false]) for (const v of list) { if (used >= n) break;const c = CRAFT[v.s.craft], fit = B.ms.some(m => fitsMouth(c, m)), can = B.bays.map((b, bi) => bi).filter(bi => deckLay(B, bi, v.s.craft) && (!fit || B.bays[bi].mouths.some(i => fitsMouth(c, B.ms[i])))), need = v.s.n - v.up.size;if (!(need > 0)) continue;
-  /* a squadron stands together in one bay, as it goes out by one mouth; what no bay takes whole fills what is left */if (whole) { const at = can.find(bi => deckOf(D, bi, v.s.id).length), bi = at ?? can.find(bi => deckCount(B, D.bays[bi].rows, bi, v.s.craft, need) >= need);if (bi != null) raise(v, bi); } else for (const bi of can) raise(v, bi); }
+  /* a squadron stands together in one bay, as it goes out by one mouth; what no bay takes whole fills what is left */if (whole) { const at = can.find(bi => deckOf(D, bi, v.s.id).length), bi = at ?? (can.length > 1 ? byLoad(can, v.s.craft) : can).find(bi => deckCount(B, D.bays[bi].rows, bi, v.s.craft, need) >= need);if (bi != null) raise(v, bi); } else for (const bi of can) raise(v, bi); }
  D.t = used >= n && Number.isFinite(n) ? D.t + n / feed : w.time;return D;
 }
 // The places of a squadron in one bay: [{row, k, i}] from the opening inward.
@@ -32050,38 +32305,165 @@ function launchSquad(w, u, s, k = 1) {
   else deck.n = Math.max(0, deck.n - s.n); }
  q[best] = w.time + s.n * per;launchGo(w, u, s, m, best, w.time, per);return true;
 }
+// 2026-12-28 (user「発艦速度をもっと上げて」, docs/launch-rate-2026-12-28.md) How fast craft go out of a mouth: RULES.launchV, and RULES.hatchV where the way out turns (mouthWay; its bend is taken as hard as before).
+const launchSpeed = (u, m) => mouthWay(u, m) ? RULES.hatchV : RULES.launchV;
+// Seconds between two craft in the same lane of a mouth (k: the hangars' state). A ray shield lets through as much less than an open mouth as it always has (K.launchRay).
+const laneGap = (u, m, k) => RULES.laneD / launchSpeed(u, m) * (C.hatchRay(wayMouth(u, m)) ? C.K.launchOpen / C.K.launchRay : 1) / Math.max(.02, k);
+// The squadron's places (places: those standing first, `up` of them; then where the others come up) in the order they go out, each with its lane behind it: every lane once, then every lane again, starting at lane `start`, so that
+// the craft in one lane follow one another a whole round apart. Craft take the lanes in the order they stand abreast, so that their ways do not cross. A squadron with fewer craft than the mouth has lanes takes those nearest it.
+const OWN_DECK = 3/* ★ s: about the way across to another deck */;
+const LANE_LEAST = .06/* ★ s: craft go one after another, not all at once, however wide the opening */;
+const lanePer = (lanes, gap) => Math.max(LANE_LEAST, gap / Math.max(1, lanes.length));
+// The same for a bay: on a runway the next craft in a row's place follows as soon as the one before has run clear of it (C.DECK_RUN.gap), whatever the opening lets by after that.
+const bayGap = (B, bi, u, m, k) => B?.bays[bi]?.run ? C.DECK_RUN.gap * (C.hatchRay(wayMouth(u, m)) ? C.K.launchOpen / C.K.launchRay : 1) / Math.max(.02, k) : laneGap(u, m, k);
+function laneOut(m, places, up, lanes, start) {
+ const ax = m.ax || [1, 0, 0], v = C.mouthUp(m), P = places.map(q => ({q, a: dot(sub(q, m.p), ax), b: dot(sub(q, m.p), v)})), abreast = (x, y) => x.a - y.a || x.b - y.b;let L = lanes;
+ if (P.length < L.length) { const a = P.reduce((n, x) => n + x.a, 0) / P.length, b = P.reduce((n, x) => n + x.b, 0) / P.length, d = x => (x.a - a) ** 2 + (x.b - b) ** 2;L = L.slice().sort((x, y) => d(x) - d(y) || abreast(x, y)).slice(0, P.length).sort(abreast);start = 0; }
+ const out = [];for (let at = 0; at < P.length;) { const to = Math.min(at < up ? up : P.length, at + L.length), idx = [];for (let j = at; j < to; j++) idx.push({j, l: L[(start + j) % L.length]});
+  const craft = P.slice(at, to).sort(abreast);idx.slice().sort((x, y) => abreast(x.l, y.l)).forEach((x, i) => { out[x.j] = [...craft[i].q.slice(0, 4), +x.l.a.toFixed(1), +x.l.b.toFixed(1)]; });at = to; }
+ return out;
+}
+// On a runway (C.DECK_RUN): the places in the order the craft go, those farthest ahead first, so that nobody runs over one that is lifting off; how high what stays standing ahead of them is; and the time (from t0 on) from which nobody of
+// this squadron lifts off under one of another that is still running up behind it, or from a place another has not left yet.
+const runLaw = (e, V = RULES.launchV, A = 0) => { if (e <= 0) return 0;const a = C.DECK_RUN.a, e1 = V / a;return e < e1 ? a * e * e / 2 : V * V / (2 * a) + V * (e - e1) + A * (e - e1) ** 2 / 2; };
+const runOrder = (B, bi, sp) => { const b = B.bays[bi];return sp.slice().sort((x, y) => b.s * (y[b.ax] - x[b.ax]) || x[2 - b.ax] - y[2 - b.ax]); };
+function runOver(w, B, D, bi, s, sp) { const b = B.bays[bi], back = Math.min(...sp.map(q => q[b.ax] * b.s));let h = 0;for (const r of D.bays[bi].rows) { if (!r.sl.some(x => manned(x) && x.s !== s.id) || deckSpot(B, bi, r, 0)[b.ax] * b.s < back) continue;h = Math.max(h, deckLay(B, bi, r.key)?.h || 0); }return +h.toFixed(1); }
+function deckRunClear(w, u, s, i, sp, t0, per, dims) {
+ const B = deckBaysOf(u), b = B.bays[B.of[i]], ax = b.ax, R = C.DECK_RUN, L = Math.max(dims[0], dims[1]) + 2, till = d => { let lo = 0, hi = 20;for (let n = 0; n < 24; n++) { const m = (lo + hi) / 2;if (runLaw(m) < d) lo = m;else hi = m; }return hi; };
+ for (const id of u.squads) { const x = w.squads.get(id);if (!x || x === s) continue;const o = x.ops?.k === 'launch' && x.ops.u === u.id ? x.ops : lifting(w, x) ? x.lift : null;if (!o?.run || o.m !== i || !o.sp) continue;const z = standDims(CRAFT[x.craft]), wide = (Math.max(z[1], z[0]) + Math.max(dims[1], dims[0])) / 2;
+  for (let n = Math.max(0, Math.floor((w.time - 4 - o.t0) / o.per)); n < o.n; n++) { const q = o.sp[n], S = o.t0 + n * o.per - R.t;for (let j = 0; j < sp.length; j++) { const p = sp[j];if (Math.abs(p[2 - ax] - q[2 - ax]) >= wide) continue;const ahead = b.s * (p[ax] - q[ax]);if (ahead < .1 - ((q[3] ? z[1] : z[0]) + (p[3] ? dims[1] : dims[0])) / 2) continue;/* it stands behind: it follows */const T = S + till(Math.max(0, ahead) + L) + C.DECK_OPS.lift/* it lifts off after that */ + R.t;if (t0 + j * per < T) t0 = T - j * per; } } }
+ return t0;
+}
+// Two craft in the same lane, or in lanes of different squadrons that overlap: q {a, b, wa, wb}.
+const sameLane = (p, q) => Math.abs(p.a - q.a) < (p.wa + q.wa) / 2 && Math.abs(p.b - q.b) < (p.wb + q.wb) / 2;
+// The lanes of a mouth that the squadrons before this one go out in, with the time each craft is at the opening: a lane is taken again once the craft ahead is clear of it.
+function laneTaken(w, u, s, i, B) {
+ const out = [];for (const id of u.squads) { const x = w.squads.get(id);if (!x || x === s) continue;const o = x.ops?.k === 'launch' && x.ops.u === u.id ? x.ops : lifting(w, x) ? x.lift : null, b = o && B.bays[o.bay];if (!b || o.m !== i || !(o.sp?.[0]?.length > 5)) continue;
+  const z = C.mouthSize(b, B.ms[i], standDims(CRAFT[x.craft]), o.sp[0][3]);for (let n = Math.max(0, Math.floor((w.time - 4 - o.t0) / o.per)); n < o.n; n++) out.push({a: o.sp[n][4], b: o.sp[n][5], wa: z.wa, wb: z.wb, T: o.t0 + n * o.per}); }
+ return out;
+}
+// Seconds until these squadrons are all out, reckoned before they go (a strike on another system waits so long before it jumps): every mouth at its pace, and what does not stand on the decks as the zones bring it up.
+function launchTime(w, u, sq) {
+ const B = deckBaysOf(u), k = C.fleetSystems(u).hangar ?? 1, old = s => s.n * CRAFT[s.craft].size / Math.max(.05, u.p.launch || 1);if (!B || !(k > 0)) return sq.reduce((n, s) => n + old(s), 0);
+ const up = new Map(), none = u.board?.at == null;let free = none ? u.p.deckReady : 0;/* what stands there is only read: this is asked by the view too */if (none) for (const s of sq) { const n = Math.min(s.n, Math.max(0, Math.floor(free)));up.set(s.id, n);free -= n; } else for (const b of u.board.bays) for (const r of b.rows) for (const x of r.sl) if (manned(x)) up.set(x.s, (up.get(x.s) || 0) + 1);
+ let t = 0, below = 0;for (const s of sq) { const c = CRAFT[s.craft];let pace = 0;B.ms.forEach((m, i) => { const o = B.of[i] < 0 || !fitsMouth(c, m) ? null : deckLay(B, B.of[i], s.craft);if (o) pace += 1 / lanePer(mouthLanes(B, B.of[i], i, o, standDims(c)), bayGap(B, B.of[i], u, m, k)); });t += pace > 0 ? s.n / pace : old(s);below += s.n - Math.min(s.n, up.get(s.id) || 0); }
+ return (B.ms.some(m => m.sl) ? u.p.hatchOpenSeconds || 4 : 0) + 4/* ★ s for the first across the deck */ + Math.max(t, below / Math.max(C.DECK_OPS.strike, deckRise(u, k)));
+}
+// ---------- out of the hatch and on ----------
+// 2026-12-28 (user「何故一度発艦してから停止するのか」, docs/launch-rate-2026-12-28.md) A squadron used to stand off its hatch, RULES.exitD out, until its last craft was out. Now no craft stops: each goes out along the way of its mouth
+// and on along it, gathering speed (LAUNCH.push of its engines), and the way turns, clear of the hull, to where the ship is going, LAUNCH.off to the side its mouth looks to (out of a hatch in the belly down, then forward).
+// The squadron itself (s.pos) is on that way ahead of them; each craft closes up along the way to its place in the formation, those out last the fastest, and is there LAUNCH.join s or more after it came out. While many are
+// still to come the first gather speed more slowly, so that the last need not chase them far. The battle steers it once its last craft is out and it is clear of the ship; until all have closed up (s.off) the view still draws them on their ways.
+const LAUNCH = {push: .5/* ★ */, wait: 1.5/* ★ s: with longer than this until the last is out the push is less, by the square */, off: 20 * Math.PI / 180/* ★ */, bend: 180/* ★ m: the radius it turns by (at 240 m/s about the 350 m/s² a TIE's engines give) */, join: 2/* ★ s */, lag: .6/* ★ s more for each second it came out after the first */, v0: 30/* C.DECK_OPS.speed: across the deck */, most: 1500/* m/s: more than any craft has on its way to its place (the tests' bound) */, a: 130/* ★ m/s² from that to RULES.hatchV, more to RULES.launchV: the same distance */};
+// Metres a craft is out of its mouth e seconds after it passed it, let go at V: from its speed across the deck to V, then on at A; and its speed.
+function outLaw(e, V, A) { if (e <= 0) return LAUNCH.v0 * e;const a = LAUNCH.a * (V / RULES.hatchV) ** 2, e1 = (V - LAUNCH.v0) / a;return e < e1 ? LAUNCH.v0 * e + a * e * e / 2 : (V * V - LAUNCH.v0 ** 2) / (2 * a) + V * (e - e1) + A * (e - e1) ** 2 / 2; }
+const TRACKS = new WeakMap();
+// The way out of a mouth in the ship's frame: {pts, at: metres along it at each, L, dir: its direction at each, g: how it goes on, clear: how far out it is clear of the hull}. first the mouth's own (mouthWay, or its rail: launchRail), then the turn. plain: without the turn.
+function launchTrack(u, m, plain = false) {
+ const b = wayMouth(u, m), way = mouthWay(u, m), key = way || b, of = u.p.hf || u.p;let c = TRACKS.get(key);if (!c || c.of !== of) TRACKS.set(key, c = {of});const k = plain ? 'plain' : 'turn';if (c[k]) return c[k];
+ const sh = C.hullShape(u.p), M = RULES.hullM * .5, inside = e => inHullTB(C.hullTB(sh, e, M), e, M), rail = way ? null : launchRail(u, b), end = way ? null : [rail.exit * b.n[0], rail.exit * b.n[1] + rail.off, rail.exit * b.n[2]], d0 = way ? way.out : norm(end), L0 = way ? way.L : len(end);
+ const make = (s0, g) => { const pts = way ? way.pts.map(q => q.slice()) : [b.p.slice()];let q = pts[pts.length - 1], left = way ? s0 : s0;if (left > 0) pts.push(q = add(q, d0, left));
+  if (g) { const cos = clamp(dot(d0, g), -1, 1), th = Math.acos(cos), n = Math.max(1, Math.ceil(th / .06));if (th > .01) { const e = norm(sub(g, scale(d0, cos)));for (let i = 1; i <= n; i++) { const a = th * i / n;pts.push(add(add(q, d0, LAUNCH.bend * Math.sin(a)), e, LAUNCH.bend * (1 - Math.cos(a)))); } } }
+  const at = [0];for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + len(sub(pts[i], pts[i - 1])));const seg = pts.slice(1).map((p, i) => norm(sub(p, pts[i]))), out = g || d0;return {pts, at, L: at[at.length - 1], g: out, dir: pts.map((_, i) => i === 0 ? seg[0] || out : i === pts.length - 1 ? out : norm(add(seg[i - 1], seg[i])))}; };
+ const clearOf = T => { let first = null;for (let d = way ? way.L : 0; d < Math.max(T.L, L0) + 2 * sh.R; d += 20) { const i = inside(trackAt(T, d).p);if (!i) { if (first == null) first = d; } else if (first != null) return null; }return first; };
+ const straight = make(way ? 0 : L0, null);let T = straight, f = clearOf(straight) ?? L0;T.clear = Math.max(way ? way.L : 0, f);
+ if (!plain) { const fwd = [1, 0, 0], side = sub(d0, scale(fwd, d0[0])), sl = len(side);if (d0[0] > -.5 && sl > .05) { const g = add(scale(fwd, Math.cos(LAUNCH.off)), scale(side, 1 / sl), Math.sin(LAUNCH.off));for (let s0 = way ? 0 : 40; s0 <= Math.max(400, L0) + 1; s0 += 40) { const t = make(s0, g), at = clearOf(t);if (at == null || at > f + 60) continue;t.clear = at;T = t;break; } } }
+ return c[k] = T;
+}
+// Where the way is d metres on (behind the mouth it goes straight on back), and which way it leads there.
+function trackAt(T, d) {
+ const n = T.pts.length;if (d <= 0) return {p: add(T.pts[0], T.dir[0], d), h: T.dir[0]};if (d >= T.L) return {p: add(T.pts[n - 1], T.g, d - T.L), h: T.g};
+ let i = 1;while (T.at[i] < d) i++;const k = (d - T.at[i - 1]) / Math.max(1e-9, T.at[i] - T.at[i - 1]);return {p: add(T.pts[i - 1], sub(T.pts[i], T.pts[i - 1]), k), h: norm(add(scale(T.dir[i - 1], 1 - k), T.dir[i], k))};
+}
+// The first craft's way, and with it the squadron's: by its law until the battle steers it (o.t1), then on at the speed it has.
+function leadWay(o, V, t) { const f = o.run ? e => runLaw(e + C.DECK_RUN.t, V, o.a || 0) : e => outLaw(e, V, o.a || 0), e1 = Math.max(0, (o.t1 ?? Infinity) - o.t0), e = Math.max(0, t - o.t0), v = x => (f(x + .05) - f(x)) / .05;if (e <= e1) return {d: f(e), v: v(e)};const v1 = v(e1);return {d: f(e1) + v1 * (e - e1), v: v1}; }
+const joinT = (o, i) => LAUNCH.join + LAUNCH.lag * i * o.per;
+// Where the squadron is on its way out, t seconds on the battle's clock: {p, h, v: its speed along h} in the ship's frame.
+function launchLead(u, o, t) {
+ const m = mouthsOf(u)[o.m], V = launchSpeed(u, m), W = leadWay(o, V, t);
+ if (o.run) { const B = deckBaysOf(u), b = B?.bays[o.bay];if (b?.run) { const l = runLine(b, B.base[o.m], o), x = W.d;const p = [0, 0, 0], h = [0, l.r.slope * Math.min(1, x / l.r.X), 0];p[b.ax] = l.x + b.s * x;p[2 - b.ax] = l.mid;p[1] = l.r.y + C.deckClimb(l.r, x);h[b.ax] = b.s;return {p, h: norm(h), v: W.v, d: x}; } }
+ const T = launchTrack(u, m, !!o.st), q = trackAt(T, W.d), b = wayMouth(u, m);return {p: b === m ? q.p : add(q.p, sub(m.p, b.p)), h: q.h, v: W.v, d: W.d};
+}
+const LINES = new WeakMap(), runLine = (b, m, o) => { let l = LINES.get(o);if (!l) LINES.set(o, l = {r: C.deckRun(b, m, o.sp[0], o.dims || [10, 10, 4]), x: o.sp[0][b.ax], mid: m.p[2 - b.ax]});return l; };
+// Craft i of the squadron on its way out at t, in the ship's frame: {p, h: its nose, e: seconds since it came out}; before that (and before it runs up, on a runway) null: it is on the deck still (Core.deckWay, Core.deckRun).
+function launchCraft(u, s, o, i, t) {
+ const m = mouthsOf(u)[o.m];if (!m) return null;const e = t - o.t0 - i * o.per/* (compared below with 1e-6 to spare: the view adds the same terms in another order) */, c = CRAFT[s.craft], F = craftFormation(i, c.role, c.dims), V = launchSpeed(u, m), w = smooth01((e - .4) / joinT(o, i)), A = o.a || 0;
+ if (o.run) { const B = deckBaysOf(u), b = B?.bays[o.bay];if (!b?.run || e < -C.DECK_RUN.t - 1e-6) return null;const r = C.deckRun(b, B.base[o.m], o.sp[i], standDims(c)), L = launchLead(u, o, t), l = runLine(b, B.base[o.m], o), x0 = o.sp[i][b.ax], x1 = x0 + b.s * runLaw(e + C.DECK_RUN.t, V, A), x = x1 + (L.p[b.ax] + b.s * F[0] - x1) * w, run = (x - x0) * b.s, side = 2 - b.ax, rt = b.ax === 0 ? b.s : -b.s, k = smooth01(run / C.DECK_RUN.out);
+  const y = r.y + C.deckClimb(r, run), yl = l.r.y + C.deckClimb(l.r, (x - l.x) * b.s) + F[1], z = o.sp[i][side] + (r.side - o.sp[i][side]) * k, sl = (r.slope * clamp(run / r.X, 0, 1)) * (1 - w) + l.r.slope * w, p = [0, 0, 0], h = [0, sl, 0];p[b.ax] = x;p[1] = y + (yl - y) * w;p[side] = z + (l.mid + rt * F[2] - z) * w;h[b.ax] = b.s;return {p, h: norm(h), e, w}; }
+ if (e < -1e-6) return null;const T = launchTrack(u, m, !!o.st), L = leadWay(o, V, t).d, d0 = outLaw(e, V, A), d = d0 + (L + F[0] - d0) * w, q = trackAt(T, d), b = wayMouth(u, m), n = Math.abs(T.g[1]) > .9 ? [0, 0, 1] : norm(C.cross(T.g, [0, 1, 0])), rt = n, uv = C.cross(n, T.g);/* side by side and over one another as they will fly, whichever way the bend leads there */
+ const sp = o.sp?.[i], lat = sp?.length > 5 ? add(scale(m.ax || [1, 0, 0], sp[4]), C.mouthUp(m), sp[5]) : scale(m.ax || [1, 0, 0], (i % 2 ? 1 : -1) * Math.min(12, (m.o?.[0] || 30) * .2) * clamp(d0 / 60, 0, 1));
+ let p = add(q.p, lat, 1 - w);p = add(add(p, uv, F[1] * w), rt, F[2] * w);if (b !== m) p = add(p, sub(m.p, b.p));return {p, h: q.h, e, d, w, T};
+}
+// Whether another ship lies in the way (its hull with half RULES.hullM to spare) over the first 1.5 km.
+function trackMet(w, u, T) {
+ if (!HULLS || HULLS.w !== w || HULLS.sys !== u.sys) return false;const near = HULLS.list.filter(x => x.u !== u && x.u.id !== u.id && len(sub(x.u.pos, u.pos)) < x.sh.R + C.hullShape(u.p).R + 2000);if (!near.length) return false;const M = RULES.hullM * .5;
+ for (let d = T.clear || 0; d <= 1500; d += 60) { const e = add(u.pos, shipToWorld(u, trackAt(T, d).p));if (near.some(x => { const l = hullL(x, e);return inHullTB(C.hullTB(x.sh, l, M), l, M); })) return true; }return false;
+}
 function launchGo(w, u, s, m, best, t0, per, deck = null) {
- s.state = 'out';s.nOut = s.n;/* the craft it went out with (sqNeed) */s.recoverTow = null;s.recoverNear = null;/* (physics review) a new sortie: no tow or wait left over from the last return */const rail = launchRail(u, m);s.ops = {k: 'launch', u: u.id, m: best, t0, per, n: s.n, exit: rail.exit, off: rail.off, ...(deck || {}), t1: t0 + (s.n - 1) * per + Math.hypot(rail.exit, rail.off) / RULES.hatchV};
+ s.state = 'out';s.nOut = s.n;/* the craft it went out with (sqNeed) */s.recoverTow = null;s.recoverNear = null;/* (physics review) a new sortie: no tow or wait left over from the last return */s.off = null;
+ const c = CRAFT[s.craft], rail = launchRail(u, m), V = launchSpeed(u, m), D = craftPowerOf(c)?.propulsion, acc = D ? Math.min(D.ratedAccelMps2, D.accelerationLimitMps2) * C.FLEET_RULES.accelScale : 0, last = (s.n - 1) * per, st = !deck?.run && trackMet(w, u, launchTrack(u, m)), T = deck?.run ? null : launchTrack(u, m, st), far = Math.max(RULES.exitD, T?.clear || 0);
+ const a = +(LAUNCH.push * (acc > 0 ? Math.min(acc, 600) : 200) / Math.max(1, last / LAUNCH.wait) ** 2).toFixed(2), o = {k: 'launch', u: u.id, m: best, t0, per, n: s.n, exit: rail.exit, off: rail.off, ...(deck || {}), a, ...(st ? {st: 1} : {}), ...(deck?.run ? {dims: standDims(c).map(v => +v.toFixed(2))} : {})};
+ let lo = 0, hi = 60;for (let i = 0; i < 24; i++) { const e = (lo + hi) / 2;if ((deck?.run ? runLaw(e + C.DECK_RUN.t, V, a) - C.DECK_RUN.out : outLaw(e, V, a)) < far) lo = e;else hi = e; }/* when the first is clear of the ship */
+ foldOut(s, t0 + hi, per);s.ops = {...o, t1: t0 + Math.max(last, hi)};
  s.runs = 0;s.ran = false;s.fired = false;s.launched = w.time;s.wait = null;s.landM = null;s.runOn = null;if (!s.ldg) squadStores(s);rearmSquad(s);opsPlace(w, s, u);
 }
 // 2026-12-27 A squadron going out from the decks: those standing lift off and go out through the mouth, the first as soon as it is there (C.deckWay), one after another at the mouth's rate; the rest come up into the
 // places left and follow. A mouth still busy is approached so that the first is there when it is free. Where craft cannot fly over what stands before them (a low deck), those of other squadrons in the way are taken below
 // first. Until its first craft is at the mouth the squadron is aboard (s.lift, asked for again every step); then it is out, on the mouth's rails (launchGo).
+// The lanes of a mouth for a type that stands so in the bay behind it (kept with its lay).
+function mouthLanes(B, bi, i, o, dims) { if (B.bays[bi].run) return Array.from({length: o.across}, (_, k) => ({a: 0, b: k}));/* a runway: as many as run side by side */ const c = o.lanes || (o.lanes = new Map()), m = B.ms[i];let v = c.get(m);if (!v) { if (c.size > 40) c.clear();c.set(m, v = C.deckLanes(B.bays[bi], m, dims, o.turn)); }return v; }
 function deckLaunch(w, u, s, k) {
- deckSettle(w, u);const B = deckBaysOf(u), D = deckBoard(w, u, k), ms = B.ms, c = CRAFT[s.craft], dims = c.dims || [10, 8, 3], q = u.mq || (u.mq = []), L = s.lift;
- if (L && ms[L.m] && L.u === u.id && L.n === s.n && !(ms[L.m].sl && mouthOpen(u, ms[L.m], L.m) < .999)) { L.at = w.time;s.wait = 'lift';requestHatch(w, u, ms[L.m], L.m);if (w.time < L.t0 - 1e-9) return false;s.lift = null;
-  for (const x of D.bays) for (const r of x.rows) r.sl = r.sl.map(x => manned(x) && x.s === s.id ? 0 : x);deckSweep(D);launchGo(w, u, s, ms[L.m], L.m, L.t0, L.per, L.sp ? {bay: L.bay, up: L.up, sp: L.sp} : null);return true; }
- if (L) liftDrop(w, u, s);const fit = ms.some(m => fitsMouth(c, m)), feed = Math.max(0, u.p.deckFeed || 0) * k, hand = Math.max(feed, C.DECK_OPS.strike), stand = B.bays.map((b, i) => deckOf(D, i, s.id)), below0 = s.n - stand.reduce((n, l) => n + l.length, 0);
+ deckSettle(w, u);const B = deckBaysOf(u), D = deckBoard(w, u, k), ms = B.ms, c = CRAFT[s.craft], dims = standDims(c), q = u.mq || (u.mq = []), L = s.lift;
+ const doorS = i => ms[i].sl ? Math.max(0, 1 - mouthOpen(u, ms[i], i)) * (u.p.hatchOpenSeconds || 4) : 0, slack = 2 * (w.stepDt || TICK);/* 2026-12-28 they lift off while the doors open, to be there as they stand open */
+ if (L && ms[L.m] && L.u === u.id && L.n === s.n && (!(doorS(L.m) > .004) || doorS(L.m) <= L.t0 - w.time + 1e-6)) { L.at = w.time;s.wait = 'lift';requestHatch(w, u, ms[L.m], L.m);if (w.time < L.t0 - 1e-9) return false;s.lift = null;
+  for (const x of D.bays) for (const r of x.rows) r.sl = r.sl.map(x => manned(x) && x.s === s.id ? 0 : x);deckSweep(D);launchGo(w, u, s, ms[L.m], L.m, L.t0, L.per, L.sp ? {bay: L.bay, up: L.up, sp: L.sp, ...(L.run ? {run: 1} : {})} : null);return true; }
+ if (L) liftDrop(w, u, s);const fit = ms.some(m => fitsMouth(c, m)), feed = deckRise(u, k), hand = Math.max(feed, C.DECK_OPS.strike), stand = B.bays.map((b, i) => deckOf(D, i, s.id)), below0 = s.n - stand.reduce((n, l) => n + l.length, 0);
  if (below0 > 0 && !(feed > 0)) { s.wait = 'deck';return false; }
- const rate = rest => rest > 0 ? 1 / (below0 > 0 ? feed : hand) : 0;let best = -1, bt = Infinity;ms.forEach((m, i) => { if (fit && !fitsMouth(c, m) || !hatchTakes(u, s.craft, i)) return;const l = B.of[i] < 0 ? [] : stand[B.of[i]], rest = s.n - l.length;
-  const door = m.sl ? (1 - mouthOpen(u, m, i)) * (u.p.hatchOpenSeconds || 4) : 0, t = Math.max(w.time + Math.max(door, l.length ? C.deckWay(B.bays[B.of[i]], m, deckSpot(B, B.of[i], l[0].row, l[0].k), dims).t : 0), q[i] || 0) + s.n * c.size / Math.max(.02, m.r * k) + rest * rate(rest);if (t < bt) { bt = t;best = i; } });
- if (best < 0) return false;const m = ms[best], bi = B.of[best];requestHatch(w, u, m, best);if (m.sl && mouthOpen(u, m, best) < .999) return false;
- const per0 = c.size / Math.max(.02, m.r * k), mine = bi < 0 ? [] : stand[bi], b = B.bays[bi], sp = mine.map(x => deckSpot(B, bi, x.row, x.k)), rest = s.n - mine.length, o = bi < 0 ? null : deckLay(B, bi, s.craft);
+ const rate = rest => rest > 0 ? 1 / (below0 > 0 ? feed : hand) : 0;let best = -1, bt = Infinity;const whole = stand.findIndex(l => l.length === s.n), pick = own => ms.forEach((m, i) => { if (own && B.of[i] !== whole || fit && !fitsMouth(c, m) || !hatchTakes(u, s.craft, i)) return;const l = B.of[i] < 0 ? [] : stand[B.of[i]], rest = s.n - l.length;
+  const door = doorS(i), o = B.of[i] < 0 ? null : deckLay(B, B.of[i], s.craft), t = Math.max(w.time + Math.max(door, l.length ? B.bays[B.of[i]].run ? C.DECK_OPS.lift + C.DECK_RUN.t : C.deckWay(B.bays[B.of[i]], m, deckSpot(B, B.of[i], l[0].row, l[0].k), dims).t : 0), q[i] || 0) + s.n * (o && mouthLanes(B, B.of[i], i, o, dims).length ? lanePer(mouthLanes(B, B.of[i], i, o, dims), bayGap(B, B.of[i], u, m, k)) : c.size / Math.max(.02, m.r * k)) + rest * rate(rest);if (t < bt) { bt = t;best = i; } });if (whole >= 0) { pick(true);bt -= OWN_DECK; }pick(false);/* 2026-12-28 one that stands ready goes out from there, unless another deck's mouth has it out so much sooner */
+ if (best < 0) return false;const m = ms[best], bi = B.of[best];requestHatch(w, u, m, best);
+ const mine = bi < 0 ? [] : stand[bi], b = B.bays[bi], rest = s.n - mine.length, o = bi < 0 ? null : deckLay(B, bi, s.craft), first = u.standing || (u.standing = {});
+ // 2026-12-28 one whose craft still have to come up waits until they stand, where the deck has the room (deckBoard brings them up; none is while others come home); else it goes as they come up, but does not take the mouth before one of
+ // which more stands ready for it (u.standing: until when that one waits, and its share); its first ask only says that it is there, so that all of the ship's wings have been asked once
+ // What the zones bring up is for the first that asked for it (u.rising: the squadron, and until when it holds good without another ask), so nobody is overtaken by those behind it, and nobody takes the mouth long before the zones are free.
+ const share = mine.length / s.n;if (o && rest > 0) {
+  const later = () => { s.wait = 'deck';s.ask = {m: best, t: w.time + Math.min(ASK_AGAIN / 2, rest / hand / 4)};return false; };
+  if (below0 > 0) { if (u.rising?.t > w.time && u.rising.id !== s.id) return later();u.rising = {id: s.id, t: w.time + ASK_AGAIN + slack}; }
+  if (below0 === rest && !deckHoming(w, u) && deckCount(B, D.bays[bi].rows.map(r => ({...r, sl: r.sl.map(x => manned(x) && lifting(w, w.squads.get(x.s)) ? 0 : x)})).filter(r => r.sl.some(manned)), bi, s.craft, rest) >= rest) return later();/* (the places of those lifting off are free in a moment) */
+  if (below0 > 0 && D.t - w.time > FEED_AHEAD) return later();
+  if (first[best]?.t > w.time && first[best].share > share) { s.ask = {m: best, t: Math.min(first[best].t, w.time + ASK_AGAIN)};return false; }if (!(s.asked < w.time && w.time - s.asked <= 2 * ASK_AGAIN)) { s.asked = w.time;return false; } }
+ let sp = mine.map(x => deckSpot(B, bi, x.row, x.k));
  // what is in the way of those standing, or stands where the first of the rest must come up
  let take = {rows: [], moved: 0};
  if (mine.length) { const aft = deckEnd(B, bi, s, best), at = mine.map(x => x.row.at), far = aft ? Math.min(...at) : Math.max(...at), way = D.bays[bi].rows.filter(r => (aft ? r.at > far : r.at < far) && r.sl.some(x => manned(x) && x.s !== s.id) && !C.deckOver(b, dims[2], deckLay(B, bi, r.key)?.h || 0));
   if (way.some(r => r.sl.some(x => manned(x) && x.s !== s.id && (w.squads.get(x.s)?.state !== 'docked' || lifting(w, w.squads.get(x.s)))))) return false;/* craft are landing there, or going out before it */take = {rows: way, moved: way.reduce((n, r) => n + r.sl.filter(x => manned(x) && x.s !== s.id).length, 0)}; }
  else if (o) { take = deckClear(w, B, D, bi, s.craft, 1, s.id);if (!(take.room > 0)) { s.wait = 'deck';return false; } }
  // when the first can be at the mouth, and what keeps the others from arriving later than their turn
- const slow = rest > 0 ? Math.max(per0, rate(rest)) : 0, per = (mine.length * per0 + rest * slow) / s.n, near = o ? C.deckPlace(b, o, 0, Math.floor(o.across / 2)) : null, ways = sp.map(a => C.deckWay(b, m, a, dims).t);const D0 = bi < 0 ? {} : D.bays[bi], gone = Math.max(take.moved / hand, mine.length && !take.moved ? 0 : (D0.clear || 0) - w.time)/* what was sent below, by this order or one taken back, is on its way there until then */;let lead = gone + (mine.length ? 0 : near ? C.deckWay(b, m, near, dims).t : 0);
+ // 2026-12-28 those that come up from below come up where the squadron stood, or on the first row, and all go out lane by lane (lanePace)
+ const run = b?.run || null, gap = bayGap(B, bi, u, m, k), row0 = !o || run || mine.length ? null : Array.from({length: Math.min(o.across, s.n)}, (_, j) => { const h = o.across >> 1, x = h + (j & 1 ? -(j + 1 >> 1) : j >> 1);return [...C.deckPlace(b, o, 0, clamp(x, 0, o.across - 1)).map(v => +v.toFixed(1)), o.turn ? 1 : 0]; });
+ const lanes = o ? mouthLanes(B, bi, best, o, dims) : [], taken = lanes.length ? laneTaken(w, u, s, best, B) : [], from = row0 || sp.slice(), next = u.lane || (u.lane = []);if (run) { sp = runOrder(B, bi, sp);const pitch = o.deep + C.STOW_GAP, rows = Math.max(1, Math.floor(b.run.seam / pitch)), taken = new Set(sp.map(q => q[0].toFixed(0) + ',' + q[2].toFixed(0)));for (let i = 0; sp.length < s.n; i++) { const q = [...C.deckPlace(b, o, Math.floor(i / o.across) % rows * pitch, i % o.across).map(v => +v.toFixed(1)), o.turn ? 1 : 0];if (i < rows * o.across && taken.has(q[0].toFixed(0) + ',' + q[2].toFixed(0))) continue;sp.push(q); }/* those that come up from below each have a place of their own to rise in */const over = runOver(w, B, D, bi, s, sp);sp = sp.map(q => [...q.slice(0, 4), over]); } else if (o) { for (let i = 0; sp.length < s.n; i++) sp.push(from[i % from.length]);if (lanes.length) { const z = C.mouthSize(b, m, dims, o.turn), at = Math.max(w.time, q[best] || 0), clear = s.n < lanes.length ? lanes.filter(l => !taken.some(x => x.T + gap > at && sameLane({...l, wa: z.wa, wb: z.wb}, x))) : [];sp = laneOut(m, sp, mine.length, clear.length >= s.n ? clear : lanes, next[best] || 0); } }
+ const per0 = lanes.length ? lanePer(lanes, gap) : c.size / Math.max(.02, m.r * k), slow = rest > 0 ? Math.max(per0, rate(rest)) : 0, per = (mine.length * per0 + rest * slow) / s.n, all = sp.map(a => run ? {t: C.DECK_OPS.lift + C.DECK_RUN.t} : C.deckWay(b, m, a, dims)), ways = all.slice(0, mine.length).map(q => q.t);const D0 = bi < 0 ? {} : D.bays[bi], gone = Math.max(take.moved / hand, mine.length && !take.moved ? 0 : (D0.clear || 0) - w.time)/* what was sent below, by this order or one taken back, is on its way there until then */;let lead = gone + (mine.length ? 0 : all.length ? all[0].t : 0);
  {const base = lead;ways.forEach((t, i) => { lead = Math.max(lead, base + t - i * per); });}
- if ((q[best] || 0) > w.time + lead) return false;/* it lifts off so as to be there when the mouth is free */
+ if (rest > 0) { const from = Math.max(0, D.t - w.time), up = below0 > 0 ? feed : hand;for (let j = 0; j < rest; j++) lead = Math.max(lead, from + (j + 1) / up + (all[mine.length + j]?.t || 0) - (mine.length + j) * per); }/* 2026-12-28 the zones bring up one craft after another, for one squadron after another: none is at the mouth before it is up */
+ if (doorS(best) > .004) lead = Math.max(lead, doorS(best) + slack);if ((q[best] || 0) > w.time + lead) { s.ask = {m: best, t: w.time + Math.min(ASK_AGAIN, q[best] - w.time - lead)};if (!(first[best]?.t > w.time && first[best].share > share)) first[best] = {t: s.ask.t + slack, share};return false; }/* it lifts off so as to be there when the mouth is free */
  for (const r of take.rows) r.sl = r.sl.map(x => manned(x) && x.s !== s.id ? 0 : x);if (take.rows.length) deckSweep(D);if (take.moved) D0.clear = w.time + gone;if (rest + take.moved > 0) D.t = Math.max(D.t, w.time) + (rest + take.moved) / hand;/* what comes up meanwhile is this squadron's */
- const t0 = Math.max(w.time + lead, q[best] || 0);q[best] = t0 + s.n * per;for (let i = sp.length; o && i < s.n; i++) sp.push(mine.length ? sp[(i - mine.length) % mine.length] : [...near.map(v => +v.toFixed(1)), o.turn ? 1 : 0]);
- s.lift = {k: 'launch', u: u.id, m: best, t0, per, n: s.n, at: w.time, bay: bi, up: mine.length, feed: rest / hand, ...(sp.length === s.n ? {sp} : {})/* too tall to stand there: it comes up and goes straight out */};s.wait = 'lift';return false;
+ let t0 = Math.max(w.time + lead, q[best] || 0);if (run) t0 = deckRunClear(w, u, s, best, sp, t0, per, dims);else if (lanes.length) { const z = C.mouthSize(b, m, dims, o.turn), mark = sp.map(q => ({a: q[4], b: q[5], wa: z.wa, wb: z.wb}));for (const x of taken) mark.forEach((y, i) => { if (x.T + gap > t0 + i * per && sameLane(x, y)) t0 = x.T + gap - i * per; });if (s.n >= lanes.length) next[best] = ((next[best] || 0) + s.n) % lanes.length; }/* in no lane before the craft ahead in it is clear */q[best] = t0 + s.n * per;
+ if (u.rising?.id === s.id) u.rising = null;s.lift = {k: 'launch', u: u.id, m: best, t0, per, n: s.n, at: w.time, bay: bi, up: mine.length, feed: rest / hand, ...(sp.length === s.n ? {sp} : {}), ...(run ? {run: 1} : {})/* too tall to stand there: it comes up and goes straight out */};s.wait = 'lift';return false;
 }
-function launchStep(w, s, u) { if (!u || !alive(u) || u.sys !== s.sys) { s.ops = null; return; } opsPlace(w, s, u); if (w.time < s.ops?.t1) return;
- const m = s.ops && mouthsOf(u)[s.ops.m], way = m && mouthWay(u, m);if (s.ops) { if (way) s.h = shipToWorld(u, way.out);s.vel = add(s.vel, s.h, RULES.hatchV); }/* 2026-12-28 every one goes on as fast as it came off its rail: it stood there and set off again */s.ops = null;/* 2026-12-27 let go still on its way out of the gap, not at rest facing the far wall */ }
+// ---------- wings that fold, through a hatch ----------
+// 2026-12-28 (docs/hangar-folded-wings-2026-12-28.md) A craft with folding wings passes a hatch as it stands on the deck: they open once it is off the mouth's rails, clear of its ship (launchRail), each craft in its turn, and are
+// folded again before it is back at that point; a squadron whose wings are not in yet waits for them at the gate. Landing wings are kept as times (s.wo: from when, and how long after one another, the craft open them; s.wf: since
+// when they fold), S-foils as the share the heat model has (s.foil). Craft without such wings (CRAFT.fold) are not touched.
+function foldOut(s, t0, per) { const c = CRAFT[s.craft];if (!c?.fold) return;s.wf = null;s.wo = {t0, per};if (c.heat?.T > 0) s.foil = 0; }
+function foldStep(w, s, dt) { const c = CRAFT[s.craft];if (!c?.fold || s.wf == null) return;if (s.state === 'return') { if (c.heat?.T > 0) s.foil = Math.max(0, (s.foil ?? 0) - dt / c.heat.T); } else { if (s.state === 'out') s.wo = {t0: w.time - clamp(1 - (w.time - s.wf) / Math.max(.1, c.foldT), 0, 1) * c.foldT, per: 0};s.wf = null; }/* sent out again on its way in: they open from where they were */ }
+// Seconds until they are folded, as it comes home (foldStep moves the S-foils).
+function foldLeft(w, s) { const c = CRAFT[s.craft];return c?.fold ? Math.max(s.wf == null ? c.foldT : s.wf + c.foldT - w.time, c.heat?.T > 0 ? (s.foil ?? 0) * c.heat.T : 0, 0) : 0; }
+// How far out the wings of craft i of a squadron are, 0 folded to 1, for the view: {land, foil}.
+function foldShare(w, s, i, t = w.time) { const c = CRAFT[s.craft], T = Math.max(.1, c?.foldT || 0), land = !c?.fold ? 1 : s.state === 'docked' ? 0 : s.wf != null && s.state === 'return' ? 1 - (t - s.wf) / T : s.wo ? (t - s.wo.t0 - i * s.wo.per) / T : 1;return {land: clamp(land, 0, 1), foil: clamp(Number.isFinite(s.foil) ? s.foil : 1, 0, 1)}; }
+function launchStep(w, s, u) {
+ if (!u || !alive(u) || u.sys !== s.sys) { s.ops = null; return; } opsPlace(w, s, u); if (w.time < s.ops?.t1) return;
+ const o = s.ops;s.ops = null;if (o) { s.off = {...o, end: o.t1 + joinT(o, o.n - 1) + .4, keep: Math.min(sqCruise(s), Math.max(1, launchLead(u, o, w.time).v))}; }/* 2026-12-28 it goes on as fast as it is; the view brings the last of them up to it */
+}
 // 2026-12-28 (user「性能の六角形のグラフは今のシステムに即してないのでは？」, docs/stat-hexagon-2026-12-28.md) How many craft of its usual complement a design sends out in its first minute: its squadrons are asked to go
 // at every step as a battle asks them (squadsStep), through its own mouths, doors and decks (launchSquad, hatchTick), and nothing else of a battle runs. Air control is left out: it says how many squadrons may be directed at
 // once, not how fast they leave. d: a design record ({info, p, faction}). {out, n: craft aboard}, or null where it carries none.
@@ -32104,11 +32486,11 @@ function launchMinute(d, air = null) { const g = launchMinuteSteps(d, air);for (
 // landing, on the line in, at the middle of the craft still outside.
 function opsPlace(w, s, u) {
  const o = s.ops, m = mouthsOf(u)[o.m];if (!m) { s.ops = null; return; }requestHatch(w,u,m,o.m);
+ if (o.k === 'launch') { const L = launchLead(u, o, w.time);s.pos = add(u.pos, shipToWorld(u, L.p));s.h = shipToWorld(u, L.h);s.vel = add(u.velocity || [0, 0, 0], s.h, L.v);return; }/* 2026-12-28 on its way, and never at rest */
  const n = shipToWorld(u, m.n), at = add(u.pos, shipToWorld(u, m.p)), V = RULES.hatchV;
- const d = o.k === 'launch' ? clamp((w.time - o.t0) * V, 0, o.exit ?? RULES.exitD) : o.k === 'hold' ? gateDist(u, m) + 300 * (o.stack || 0) : clamp((o.t0 + (o.n - 1) / 2 * o.per - w.time) * V, 0, gateDist(u, m) + 300 * (o.stack || 0));
- if (mouthWay(u, m)) { s.pos = add(u.pos, shipToWorld(u, wayAt(u, m, d)));s.h = o.k === 'launch' ? n : scale(n, -1);/* level: the formation does not stand on end; each craft drawn turns its nose along the way */s.vel = [...(u.velocity || [0, 0, 0])];return; }
- s.pos = add(at, n, d);s.h = o.k === 'launch' ? n : scale(n, -1);s.vel = [...(u.velocity || [0, 0, 0])];
- if (o.k === 'launch' && o.off) { const L = Math.hypot(o.exit, o.off), k = clamp((w.time - o.t0) * V / L, 0, 1); s.pos = add(add(at, n, o.exit * k), shipToWorld(u, [0, o.off * k, 0])); s.h = norm(add(scale(n, o.exit), shipToWorld(u, [0, o.off, 0]))); }/* 2026-12-03 a slanted rail out of a recess (launchRail) */
+ const d = o.k === 'hold' ? gateDist(u, m) + 300 * (o.stack || 0) : clamp((o.t0 + (o.n - 1) / 2 * o.per - w.time) * V, 0, gateDist(u, m) + 300 * (o.stack || 0));
+ if (mouthWay(u, m)) { s.pos = add(u.pos, shipToWorld(u, wayAt(u, m, d)));s.h = scale(n, -1);/* level: the formation does not stand on end; each craft drawn turns its nose along the way */s.vel = [...(u.velocity || [0, 0, 0])];return; }
+ s.pos = add(at, n, d);s.h = scale(n, -1);s.vel = [...(u.velocity || [0, 0, 0])];
 }
 // 2026-12-03 Where a launched squadron forms: RULES.exitD out along its mouth's normal, unless that point is inside the hull. A mouth set
 // back in a recess (the Imperial I's main hangar door faces forward inside its ventral bay, the example since 2026-11-24, PR #125; the
@@ -32134,7 +32516,7 @@ const PAST_EVERY = 2;
 function pastWays(w, u) {
  if (!HULLS || HULLS.w !== w || HULLS.sys !== u.sys) return;let P = u._pastWays;if (P && w.time - P.t < PAST_EVERY && w.time >= P.t) return;if (!P) Object.defineProperty(u, '_pastWays', {value: P = {t: 0, ways: new Map()}, enumerable: false, configurable: true, writable: true});P.t = w.time;
  const sh = C.hullShape(u.p), far = RULES.gateD + 600/* and two more squadrons lined up behind the first */, near = HULLS.list.filter(x => x.u !== u && x.u.id !== u.id && x.u.side === u.side && len(sub(x.u.pos, u.pos)) < sh.R + far + RULES.hullM + x.sh.R);if (!near.length && !P.ways.size) return;
- const me = {u, c: Math.cos(u.yaw || 0), s: Math.sin(u.yaw || 0)}, others = near.map(x => ({sh: x.sh, y: x.u.pos[1] - u.pos[1], of: l => hullL(x, hullW(me, l))})), busy = new Set(), ms = builtMouths(u);
+ const me = {u, c: Math.cos(u.yaw || 0), s: Math.sin(u.yaw || 0), X: C.climbFrame(u)}, others = near.map(x => ({sh: x.sh, y: x.u.pos[1] - u.pos[1], of: l => hullL(x, hullW(me, l))})), busy = new Set(), ms = builtMouths(u);
  for (const id of u.squads || []) { const s = w.squads.get(id), o = s && (s.ops?.u === u.id ? s.ops : s.lift);if (o) busy.add(o.m); }
  ms.forEach((m, i) => { if (busy.has(i)) return;const M = RULES.hullM * .5;let hit = false;if (Math.abs(m.n[1]) <= .7) for (let d = 20; d <= far && !hit; d += 40) { const e = add(m.p, m.n, d);hit = others.some(o => { const l = o.of(e);return inHullTB(C.hullTB(o.sh, l, M), l, M); }); }
   P.ways.delete(m);if (!hit || mouthWay(u, m)) return;const way = mouthWayOut(sh, m, others);if (way) P.ways.set(m, way); });
@@ -32164,7 +32546,7 @@ function wayAt(u, m, d) {
 }
 // Whether a carrier stands between a squadron and the gate of a mouth m (both in the world): its hull, or a gap in it that the way there would lead down or up through.
 function hullBetween(u, m, a, b) {
- const sh = C.hullShape(u.p), M = RULES.hullM * .5, x = {u, c: Math.cos(u.yaw || 0), s: Math.sin(u.yaw || 0)}, d = sub(b, a), L = len(d), near = Math.min(L, 2 * sh.R + RULES.gateD), n = Math.max(1, Math.ceil(near / 40));if (!(L > 1)) return false;
+ const sh = C.hullShape(u.p), M = RULES.hullM * .5, x = {u, c: Math.cos(u.yaw || 0), s: Math.sin(u.yaw || 0), X: C.climbFrame(u)}, d = sub(b, a), L = len(d), near = Math.min(L, 2 * sh.R + RULES.gateD), n = Math.max(1, Math.ceil(near / 40));if (!(L > 1)) return false;
  {const p = hullL(x, a), q = hullL(x, b), k = (m.p[1] - p[1]) / (q[1] - p[1]);if (k > 0 && k < 1 && Math.abs(p[0] + (q[0] - p[0]) * k) < sh.hx + RULES.hullM && Math.abs(p[2] + (q[2] - p[2]) * k) < sh.hz + RULES.hullM) return true;}
  for (let i = 0; i < n; i++) { const l = hullL(x, add(b, d, -near * i / n / L));if (inHullTB(C.hullTB(sh, l, M), l, M)) return true; }return false;
 }
@@ -32231,6 +32613,7 @@ function squadHome(w, s, u, dt, k = 1) {
  if (s.landM != null && !shut && ms[s.landM] && !hatchTakes(u, s.craft, s.landM) && s.ops?.k !== 'land') { s.landM = null;if (s.ops?.k === 'hold') s.ops = null; }/* 2026-12-27 vehicles stand in the way of that one now */
  if (s.landM == null || !ms[s.landM]) { let bt = Infinity;const due = new Map();if (ms.length > 1) for (const id of u.squads) { const x = w.squads.get(id); if (x && x !== s && x.state === 'return' && x.landM != null && x.ops?.k !== 'land') due.set(x.landM, (due.get(x.landM) || 0) + x.n * (CRAFT[x.craft]?.size || 1)); }/* 2026-12-28 those on their way to a hatch or in line at it go in first: a whole wing no longer lines up at the one that is best for a single squadron */const behind = ms.some(m => mouthWay(u, m))/* 2026-12-27 its gates lie above and below it: one that its own hull hides from the squadron only where there is no other */;ms.forEach((m, i) => { if (fit && !fitsMouth(c, m) || !shut && !hatchTakes(u, s.craft, i)) return; const t = (behind && hullBetween(u, m, s.pos, gateOf(m)) ? 1e6 : 0) + Math.max(len(sub(gateOf(m), s.pos)) / Math.max(100, c.speed), (q[i] || 0) - w.time) + ((due.get(i) || 0) + s.n * c.size) / Math.max(.02, m.r * k); if (t < bt) { bt = t; s.landM = i; } }); }
  const i = s.landM ?? 0, m = ms[i];
+ if (c.fold && s.wf == null) { const gap = len(sub(gateOf(m), add(s.pos, u.velocity || [0, 0, 0], dt))), go = len(sub(s.vel || [0, 0, 0], u.velocity || [0, 0, 0]));if (s.ops || gap <= 300 + go * foldLeft(w, s)) s.wf = w.time - (1 - foldShare(w, s, 0).land) * c.foldT/* called back while they were still opening */; }
  if (!s.ops && homeRound(w, s, u, i, m, k, shut, gateOf(m), dt)) return;
  if (!s.ops && s.landHold?.at != null && hullBetween(u, m, s.pos, gateOf(m))) { const uv = u.velocity || [0, 0, 0], out = add(gateOf(m), shipToWorld(u, m.n), C.hullShape(u.p).R * 1.5);if (!hullBetween(u, m, out, gateOf(m))) { steer(s, sub(out, scale(uv, dt)), roundPace([s], C.hullShape(u.p).R + WING_ROUND.clear).v, dt, true, .3, {frame: uv});return; } }/* from the circle round to the side its gate is on, clear of the hull: it cut the corner of a carrier in a turn */
  if (!s.ops && len(sub(gateOf(m), add(s.pos, u.velocity || [0, 0, 0], dt))) > 300/* (physics review) the gate has the carrier's step already: judged where the carrier carries the squad */) { squadRecover(w, s, u, gateOf(m), dt)/* 2026-12-16 J12-c-0 第4弾: brake by thrust against the carrier, the tractor beam's capture (squadRecover); stowed, the deployed top speed (c.speed) is no limit */; return; }
@@ -32241,6 +32624,7 @@ function squadHome(w, s, u, dt, k = 1) {
  if (s.ops.k === 'hold' && s.ops.stack > 0) { let ahead = 0;for (const id of u.squads) { const x = w.squads.get(id); if (x && x !== s && x.ops?.k === 'hold' && x.ops.m === i && (x.ops.stack < s.ops.stack || x.ops.stack === s.ops.stack && x.id < s.id) && !hatchShut(u, x.craft)/* one that vehicles in the hatch shut out is passed by */) ahead++; } if (ahead < s.ops.stack) s.ops.stack = Math.max(ahead, s.ops.stack - RULES.hatchV * dt / 300);if (s.ops.stack > 3/* ★ those near the hatch go in first */ && !shut) { opsPlace(w, s, u);return; } }
  if (shut) { opsPlace(w, s, u);return; }deckReserve(w, s, u, i, k);/* 2026-12-27 its places are made ready while it waits */
  if ((q[i] || 0) > w.time || m.sl && mouthOpen(u,m,i) < .999) { opsPlace(w, s, u); return; }
+ if (c.fold && foldLeft(w, s) > 0) { const r = launchRail(u, m);if (foldLeft(w, s) > Math.max(0, gateDist(u, m) + 300 * (s.ops.stack || 0) - Math.hypot(r.exit, r.off)) / RULES.hatchV) { opsPlace(w, s, u);return; } }/* 2026-12-28 its wings are in before it is at the hatch */
  const per = c.size / Math.max(.02, m.r * k), set = deckLand(w, s, u, i, per, k);if (!set) { opsPlace(w, s, u); return; }const t0 = w.time + (gateDist(u, m) + 300 * (s.ops.stack || 0)) / RULES.hatchV;q[i] = t0 + s.n * set.per;
  s.ops = {k: 'land', u: u.id, m: i, t0, per: set.per, n: s.n, stack: s.ops.stack || 0, ...(set.sp ? {bay: set.bay, up: set.up, sp: set.sp} : {}), t1: t0 + (s.n - 1) * set.per + (set.t ?? (m.d || 10) / RULES.hatchV)};if (set.keep) for (const x of set.keep) x.row.sl[x.k].t = -1e9;/* they come in by the mouth, not up through the deck */opsPlace(w, s, u);
 }
@@ -32253,12 +32637,12 @@ function deckReserve(w, s, u, i, k, H = s.ops) {
 }
 // {per: seconds between its craft, sp: their places, up: how many have one, t: how long the last is on its way in from the mouth}; null while it must wait. What finds no place on the whole deck is struck below as it lands.
 function deckLand(w, s, u, i, per, k) {
- const B = deckBaysOf(u), bi = B ? B.of[i] : -1, o = bi < 0 ? null : deckLay(B, bi, s.craft);if (!o) return {per};if (s.ops.bay == null || w.time < s.ops.rdy) return null;const D = deckBoard(w, u, k), b = B.bays[bi], m = B.ms[i], dims = CRAFT[s.craft].dims || [10, 8, 3];
+ const B = deckBaysOf(u), bi = B ? B.of[i] : -1, o = bi < 0 ? null : deckLay(B, bi, s.craft);if (!o) return {per};if (s.ops.bay == null || w.time < s.ops.rdy) return null;const D = deckBoard(w, u, k), b = B.bays[bi], m = B.ms[i], dims = standDims(CRAFT[s.craft]);
  const ids = squadSlots(s), keep = deckOf(D, bi, s.id).sort((a, z) => ids.indexOf(a.i) - ids.indexOf(z.i)), sp = keep.map(x => deckSpot(B, bi, x.row, x.k)), got = sp.length;if (!got) return {per};
  const rest = s.n - got, slow = Math.max(per, 1 / Math.max(C.DECK_OPS.strike, (u.p.deckFeed || 0) * k));for (let j = got; j < s.n; j++) sp.push(sp[j % got]);
  return {per: (got * per + Math.max(0, rest) * slow) / s.n, sp, up: got, bay: bi, keep, t: Math.max(...sp.map(a => C.deckWay(b, m, a, dims).t))};
 }
-function dockSquad(w, s, u) { s.landHold = null;s.recoverTow = null;s.recoverNear = null;s.state = 'docked';s.lift = null;s.t = RULES.craftRearm;s.runs = 0;s.hurt = 0;s.ops = null;s.landM = null;s.runOn = null;s.leave = null;s.wait = null;s.pos = [...u.pos]; }
+function dockSquad(w, s, u) { s.landHold = null;s.recoverTow = null;s.recoverNear = null;s.state = 'docked';s.lift = null;s.t = RULES.craftRearm;s.runs = 0;s.hurt = 0;s.ops = null;s.off = null;s.landM = null;s.runOn = null;s.leave = null;s.wait = null;if (CRAFT[s.craft]?.fold) { s.wf = null;s.wo = null;s.foil = CRAFT[s.craft].heat?.T > 0 ? 0 : 1; }s.pos = [...u.pos]; }
 // How many of a squadron's craft are aboard while it passes a mouth (launching: those not yet out; landing: those
 // already in), and the craft on one side of the mouth written off: those aboard when the carrier is lost, those
 // outside when it jumps without them.
@@ -32326,7 +32710,7 @@ function deckVehicles(u, B) {
 }
 // Whether a place of a row is under a vehicle, or behind some that its craft cannot get past to the only opening.
 function deckShut(B, bi, row, k) {
- const V = B.veh?.[bi];if (!V?.length) return false;const o = deckRowAt(B, bi, row), q = C.deckPlace(B.bays[bi], o, row.at, k), g = C.STOW_GAP, ax = B.bays[bi].ax, hx = (ax === 0 ? o.deep : o.wide) / 2 + g, hz = (ax === 0 ? o.wide : o.deep) / 2 + g, c = {dims: CRAFT[row.key]?.dims};
+ const V = B.veh?.[bi];if (!V?.length) return false;const o = deckRowAt(B, bi, row), q = C.deckPlace(B.bays[bi], o, row.at, k), g = C.STOW_GAP, ax = B.bays[bi].ax, hx = (ax === 0 ? o.deep : o.wide) / 2 + g, hz = (ax === 0 ? o.wide : o.deep) / 2 + g, c = {dims: standDims(CRAFT[row.key])};
  for (const v of V) { const f = v.foot;if (q[0] + hx > f[0] + 1e-6 && q[0] - hx < f[1] - 1e-6 && q[2] + hz > f[2] + 1e-6 && q[2] - hz < f[3] - 1e-6) return true;
   if (B.bays[bi].mouths.length > 1) continue;const n = v.b.n, mid = [(f[0] + f[1]) / 2, 0, (f[2] + f[3]) / 2];if (dot(sub([q[0], 0, q[2]], mid), n) < 0 && !fitsMouth(c, {o: C.hatchPast(v.b.wide, v.b.tall, 0, v.dims, v.count).o})) return true; }
  return false;
@@ -32609,7 +32993,93 @@ function shipLost(w, sys, u, text, ev) {
 }
 // v30 The planet of a system in its battle's frame: the battle is fought above it at the height the patrol view uses (the larger
 // of 200 km and 4% of its radius), with the frame's y axis pointing away from its centre.
-function sysPlanet(w, sys) { const sy = w.sector?.systems?.[sys], radius = sy?.planet?.radius || 6e6; return {center: [0, -(radius + Math.max(200000, radius * .04)), 0], radius}; }
+// 2026-12-28 (user「キャンペーンのクアットの基地は軌道リングに係留ポイントを作って」「自動生成されてる青いところをそのままシールドゲートにして奥まで続ければ？」; docs/kuat-ring-berths-2026-12-28.md) A system whose battle lies before the planet's ring of shipyards:
+// sy.berth = {hub, at}, the stretch of the ring and the battle's middle in its frame (Gfx.yardFrame: x along the ring, y the ring's axis, z away from the planet). The battle's y is the ring's axis, its z runs into the ring, toward the planet, its x against the stretch's.
+// Everything else about the space is as in any other system.
+function sysPlanet(w, sys) { const sy = w.sector?.systems?.[sys], radius = sy?.planet?.radius || 6e6, B = sy?.berth;if (B) return {center: [B.at[0], -B.at[1], ringRadius(sy) + B.at[2]], radius};return {center: [0, -(radius + Math.max(200000, radius * .04)), 0], radius}; }
+// The naval harbour in the ring (Gfx.YARD_PORT builds it; tests/kuat-ring-berths-2026-12-28.cjs holds the two together), in m about the middle of its four mouths, which lie side by side on the ring's outer face. hub: the stretch; x, y, lip: that middle in the stretch's frame (z about the circle its middle lies on);
+// mouths: their middles along the ring, half, high: half the width and height of each: the outer two are the way in, the inner two the way out. Behind them (hall: how deep the walls between them go; end: the back wall) a room, a hexagon seen from above, its middle `mid` m inside, room to its sides, tall half its height; the tower of berths stands in it, and the battle's middle is there.
+// ★ ours: lane: the circle about the tower that ships go round on; far, inn, tall, beside, near: the band the rest of the ring fills, which no ship under orders goes into; clear: what a ship keeps from the walls.
+const RING = Object.freeze({hub: 4, x: 13952.14, y: -251.84, lip: 86033.13, mouths: Object.freeze([-8457.21, -2819.07, 2819.07, 8457.21]), half: 2608.92, high: 2093.26, hall: 4000, end: 21400, mid: 13700, room: 7200, tall: 4400, lane: 5600, beside: 93000, near: 60000, far: 114000, inn: -112000, band: 52000, clear: 60, off: 8000});
+const RING_WIDE = RING.mouths[3] + RING.half;
+const ringRadius = sy => Array.isArray(sy?.planet?.ring) && sy.planet.ring[0] > 1 ? sy.planet.radius * (sy.planet.ring[0] + sy.planet.ring[1]) / 2 : 0;
+function ringBerth(sy) { if (!ringRadius(sy)) return false;sy.berth = {hub: RING.hub, at: [RING.x, RING.y, RING.lip - RING.mid]};return true; }
+// How far inside the mouths a place is (m, below 0 before them); which mouth it is in line with (more: m over its walls), or −1; whether it is over the room's floor, and in the harbour.
+const ringDepth = p => p[2] + RING.mid, ringMouth = (p, more = 0) => Math.abs(p[1]) <= RING.high + more ? RING.mouths.findIndex(x => Math.abs(p[0] - x) <= RING.half + more) : -1;
+const ringRoomOff = p => Math.max(...RING_SIDES.map(n => n[0] * p[0] + n[1] * p[2])), RING_SIDES = Array.from({length: 6}, (_, k) => [Math.sin(k * Math.PI / 3), Math.cos(k * Math.PI / 3)]);
+function ringIn(p, more = 0) { const d = ringDepth(p);if (ringRoomOff(p) <= RING.room + more && Math.abs(p[1]) <= RING.tall + more) return true;return d > 0 && d < RING.end && (d < RING.hall ? ringMouth(p, more) >= 0 : Math.abs(p[0]) <= RING_WIDE + more && Math.abs(p[1]) <= RING.high + more); }
+// The ring is solid for the ships under orders too: one that is in its band is put out on the nearest side, one in the harbour is kept off its walls; what it had of speed into them is lost. (The ship flown by hand meets the ring's own shapes: app trialYardHold.)
+function ringHold(w, sys, u) {
+ const sy = w.sector?.systems?.[sys], r = sy?.berth && ringRadius(sy);if (!r || u.manual || u.moored || u.fixed || !Array.isArray(u.pos)) return false;
+ const lose = n => { if (u.velocity) { const v = dot(u.velocity, n);if (v < 0) u.velocity = sub(u.velocity, scale(n, v)); } }, L = (u.p.len || 100) / 2, W = (u.p.width || L * .8) / 2, H = (u.p.height || L * .4) / 2, d = ringDepth(u.pos), k = ringMouth(u.pos);
+ const most = Math.max(250, len(u.velocity || [0, 0, 0]) * .5)/* no farther at once than it can have come in: one let go in the midst of it (by the hand that flew it) glides out */, side = (n, over) => { if (!(over > 0)) return false;u.pos = add(u.pos, scale(n, Math.min(over, most)));lose(n);return true; }, within = (i, mid, half) => { const v = u.pos[i] - mid, s = Math.sign(v) || 1, n = [0, 0, 0];n[i] = -s;return side(n, Math.abs(v) - Math.max(0, half)); };
+ if (ringIn(u.pos) || k >= 0 && d > -L && d <= 0) {
+  let any = false;if (d < RING.hall + L * .4 && k >= 0) { any = within(0, RING.mouths[k], RING.half - W - RING.clear);return within(1, 0, RING.high - H - RING.clear) || any; }
+  const low = Math.abs(u.pos[1]) <= RING.high - H - RING.clear, room = ringRoomOff(u.pos) <= RING.room;for (const n of RING_SIDES) if (!low && room || n[1] > .1) any = side([-n[0], 0, -n[1]], n[0] * u.pos[0] + n[1] * u.pos[2] - (RING.room - W - RING.clear)) || any;
+  if (room) return within(1, 0, RING.tall - H - RING.clear) || any;any = within(1, 0, RING.high - H - RING.clear) || any;return within(0, 0, RING_WIDE - W - RING.clear) || any;
+ }
+ const q = ringOver(w, sys, u.pos, L, H);return q ? side(q.n, q.over) : false;
+}
+// How a place lies in what is solid of the ring outside the harbour, for a hull L, H (half its length and height): {n, over}: out of it that way, so far; null where it is free. What stands beside the harbour comes farther out than its mouths (RING.beside), and the rest of the ring farther still (far):
+// before the mouths, over the room's roof and under its floor there is open space, the greatest ships' berths.
+function ringOver(w, sys, pos, L, H) {
+ const sy = w.sector.systems[sys], r = ringRadius(sy), P = sysPlanet(w, sys), at = Math.abs(pos[0]), sx = Math.sign(pos[0]) || 1, high = Math.abs(pos[1]), sy1 = Math.sign(pos[1]) || 1, d = ringDepth(pos), y = pos[1] - P.center[1], x = pos[0] - P.center[0], z = pos[2] - P.center[2], q = hyp(x, z), up = RING.band + H - Math.abs(y), col = RING_WIDE + 2000, low = RING.tall + 300 + H + RING.clear;
+ const out = r + (z > 0 ? RING.far : at < col ? RING.lip : at < RING.near ? RING.beside : RING.far) + L - q, inn = q - (r + RING.inn - L);if (up <= 0 || out <= 0 || inn <= 0) return null;
+ const roof = at < RING_ROOF.x && high > RING.tall && high < RING_ROOF.y && d < RING_ROOF.z, l = [[up, [0, Math.sign(y) || 1, 0]], [out, [x / q, 0, z / q]], [inn, [-x / q, 0, -z / q]]];if (roof) return high < low ? {n: [0, sy1, 0], over: low - high} : null;
+ if (z <= 0) { if (at >= col && q >= r + RING.lip + L) l.push([at - col, [-sx, 0, 0]]);if (at >= RING.near && q >= r + RING.beside + L) l.push([at - RING.near, [-sx, 0, 0]]);
+  if (d < RING_ROOF.z && high > low && high < RING_ROOF.y && at >= RING_ROOF.x) l.push([at - RING_ROOF.x + 1, [-sx, 0, 0]]);if (at < RING_ROOF.x && d < RING_ROOF.z && high >= RING_ROOF.y) l.push([high - RING_ROOF.y + 1, [0, -sy1, 0]]);if (at < RING_ROOF.x && high > low && high < RING_ROOF.y && d >= RING_ROOF.z) l.push([d - RING_ROOF.z + 1, [0, 0, -1]]); }
+ const b = l.reduce((m, q) => q[0] < m[0] ? q : m);return {n: b[1], over: b[0]};
+}
+const RING_ROOF = Object.freeze({x: 9000, y: 9500, z: 19500});
+// Round what stands beside the harbour, for a ship outside that goes to a place outside: out before the ring, along it, and in again; null when the straight way is free. A place in the solid of it is taken as the nearest one that is free.
+function ringRound(w, sys, u, to) {
+ const L = (u.p.len || 100) / 2, H = (u.p.height || L * .8) / 2;let t = to;for (let i = 0; i < 4; i++) { const q = ringOver(w, sys, t, L, H);if (!q) break;t = add(t, scale(q.n, q.over + 50)); }if (ringOver(w, sys, u.pos, L, H)) return t;
+ const v = sub(t, u.pos);let bar = false;for (let i = 1; i < 32 && !bar; i++) bar = !!ringOver(w, sys, add(u.pos, scale(v, i / 32)), L, H);if (!bar) return t;
+ const far = Math.max(Math.abs(u.pos[0]), Math.abs(t[0])) >= RING.near - 2000, z = -RING.mid - ((far ? RING.far : RING.beside) - RING.lip) - L - 900 - (far ? 1500 : 0);return u.pos[2] > z + 400 ? [u.pos[0], u.pos[1], z - 300] : [t[0], t[1], z - 300];
+}
+// Where a ship that is to go into the harbour, out of it or about in it steers first; null when its way is free. to: where it goes. In by the outer mouths, out by the inner ones, about the tower on a circle (RING.lane), at its berth's height once it is in the room.
+function ringWay(sy, u, to) {
+ if (!sy?.berth) return null;const from = ringIn(u.pos), into = ringIn(to);if (!from && !into) return null;
+ const L = u.p.len || 100, W = (u.p.width || L * .4) / 2, H = (u.p.height || L * .2) / 2, d = ringDepth(u.pos), round = Math.hypot(W, H) * (1 + C.GATE.margin) + C.GATE.marginM/* what the gate's frame has to let through */, wide = Math.max(0, RING.half - round - 320), high = Math.max(0, RING.high - round - 320), k = ringMouth(u.pos), deep = RING.hall + L * .6 + 300, place = (x, y, z) => [x, clamp(y, -high, high), z - RING.mid], line = i => clamp(u.pos[0], RING.mouths[i] - wide, RING.mouths[i] + wide);
+ if (into && d < deep && !(d > RING.hall && k < 0)) {/* not in the room yet */
+  if (k >= 0 && d > -Math.max(1500, L * 1.6) && Math.abs(u.pos[0] - line(k)) < 130 && Math.abs(u.pos[1]) < high + 130 && (d > 0 || k === 0 || k === 3)) return place(line(k), u.pos[1], deep + 200);
+  const i = Math.abs(u.pos[0]) > 3000 ? (u.pos[0] < 0 ? 0 : 3) : to[0] < 0 ? 0 : 3, n = u.order?.berth, q = n == null ? 0 : n % 4;
+  if (Math.abs(u.pos[0]) > RING_WIDE + 1000 || d > 0) return [RING.mouths[i] + (q - 1.5) / 1.5 * wide * .55, n == null ? 0 : (q - 1.5) * 400, -RING.mid - 9500 - q * 1200];/* from the side: round the corner of what stands beside the harbour, each on a way of its own */
+  return n == null ? place(clamp(u.pos[0], RING.mouths[i] - wide * .5, RING.mouths[i] + wide * .5), u.pos[1], -Math.max(1200, L)) : place(RING.mouths[i] + (q - 1.5) / 1.5 * wide * .55, (n >> 2) % 2 ? high * .3 : 0, -Math.max(1200, L));/* those that come together keep to ways of their own */
+ }
+ if (!from && !into) return null;
+ if (!into) {/* on its way out */
+  if (k >= 0 && d < deep) return place(line(k), u.pos[1], -L * 1.6 - 400);const i = u.pos[0] < 0 ? 1 : 2, a = Math.atan2(u.pos[2], u.pos[0]), q = angle(-Math.PI / 2 - a);
+  if (d > deep + 1200 || Math.abs(q) > 1) { if (Math.abs(q) > .55 && Math.hypot(u.pos[0], u.pos[2]) > 2000) return ringLane(u, a + Math.sign(q) * Math.min(.45, Math.abs(q)), 0, high); }
+  return Math.abs(u.pos[0] - RING.mouths[i]) < wide + 130 && Math.abs(u.pos[1]) < high + 130 ? place(line(i), u.pos[1], -L * 1.6 - 400) : place(RING.mouths[i], 0, deep + 100);
+ }
+ const a = Math.atan2(u.pos[2], u.pos[0]), far = Math.hypot(to[0], to[2]);if (far < 2000) return null;const b = Math.atan2(to[2], to[0]), q = angle(b - a);
+ if (Math.abs(q) > .3) return ringLane(u, a + Math.sign(q) * Math.min(.45, Math.abs(q)), to[1], high);
+ return Math.abs(u.pos[1] - to[1]) > 250 ? ringLane(u, b, to[1], high) : null;/* over against its berth: straight to the outer end of its way in, which lies before the piers */
+}
+// The next place on the circle about the tower: the height changes only in the room, which is higher than the way in.
+function ringLane(u, a, y, high) { const inside = ringRoomOff(u.pos) < RING.room - (u.p.width || 100) / 2 - RING.clear;return [Math.cos(a) * RING.lane, inside ? y : clamp(y, -high, high), Math.sin(a) * RING.lane]; }
+// Where a ship steers that goes to `to`: by the mouth of the ring's hall, and no farther than a shield gate that is not open yet. slow: it is in the hall or before it.
+function portWay(w, sys, u, to) {
+ const sy = w.sector.systems[sys], L = u.p.len || 100, on = !!sy?.berth && (ringIn(u.pos) || Math.abs(u.pos[0]) < RING_WIDE + L * 2 && Math.abs(u.pos[1]) < RING.high + L * 2 && ringDepth(u.pos) > -4500 && ringDepth(u.pos) <= 0);let speed = Infinity;
+ if (sy?.berth) { const r = Math.hypot(to[0], to[2]);if (u.order?.type !== 'dock' && ringIn(to) && r < RING.lane) { const a = r > 500 ? Math.atan2(to[2], to[0]) : Math.atan2(u.pos[2], u.pos[0]);to = [Math.cos(a) * RING.lane, to[1], Math.sin(a) * RING.lane]; }/* the tower stands there: before it */if (!ringIn(u.pos) && !ringIn(to) && !(ringMouth(u.pos) >= 0 && ringDepth(u.pos) > -L)) to = ringRound(w, sys, u, to); }
+ let dest = ringWay(sy, u, to) || to;if (on) speed = ringYield(w, u, dest);
+ for (const h of doorsIn(w, sys)) { const g = doorOf(h), a = C.dockWorldToLocal(h, u.pos), b = C.dockWorldToLocal(h, dest), q = C.doorAt(g, a), s = q.s < 0 ? -1 : 1;const open = doorOpen(h) >= 1;if (C.doorStop(g, a, b, open ? 1 : 0, open ? doorReach(h, u).r : 0) == null) continue;const c = a.slice();
+  if (open) { for (const i of [0, 1, 2]) if (i !== g.ax) c[i] = g.at[i];c[g.ax] += (b[g.ax] - a[g.ax]) * Math.min(1, L / Math.max(1, Math.abs(b[g.ax] - a[g.ax]))) * (Math.abs(q.s) > L ? .5 : 0);dest = C.dockLocalToWorld(h, c);continue; }/* it is open, but its frame stands in the way: toward its middle first */
+  if (Math.abs(q.s) < L * .5) { u.doorAsk = {id: h.id, t: w.time};continue; }c[g.ax] = g.at[g.ax] + s * (DOOR.wait + L * .5);dest = C.dockLocalToWorld(h, c);if (Math.abs(q.s) < DOOR.near + L) u.doorAsk = {id: h.id, t: w.time}; }
+ return {dest, slow: on, speed};
+}
+// In the harbour's ways one follows the other: how fast a ship may go for those under way close before it (m/s).
+function ringYield(w, u, dest) {
+ const v = sub(dest, u.pos), l = len(v);if (!(l > 1)) return Infinity;let s = Infinity;
+ for (const x of w.units.values()) { if (x === u || x.fixed || !alive(x) || x.sys !== u.sys || x.side !== u.side || x.warp || x.manual || !Array.isArray(x.pos) || x.moored && x.moored.phase !== 'out') continue;const q = sub(x.pos, u.pos), r = len(q), gap = (x.p.len + u.p.len) * .5 + 250, xv = x.velocity || [0, 0, 0], go = len(xv);if (r > gap + 1500 || dot(q, v) < r * l * .5 || !(go > 5 || x.doorAsk && w.time - x.doorAsk.t < 3)) continue;
+  if (go > 5 && dot(q, xv) < -r * go * .5 && String(u.id) < String(x.id)) continue;/* bow to bow: the one of them goes on */s = Math.min(s, Math.max(12, (r - gap) * .12)); }
+ return s;
+}
+// Where one that leaves the harbour goes first: before the nearer of the two ways out.
+const ringLeave = u => [RING.mouths[u.pos[0] < 0 ? 1 : 2], 0, -RING.mid - (u.p.len || 100) * 3];
+// Whether a ship is still in the harbour, or in a mouth of it.
+const ringInside = (w, u) => !!w.sector?.systems?.[u.sys]?.berth && Array.isArray(u.pos) && (ringIn(u.pos, 50) || ringMouth(u.pos, 50) >= 0 && ringDepth(u.pos) <= 0 && ringDepth(u.pos) > -(u.p.len || 100) * .6);
 // 2026-12-01 The space of a system (docs/space-hyperspace-spec-2026-11-30.md §3; user 2026-11-30: every system, the body the battle is
 // centred on at the middle of a disc 50,000 km in radius, 20,000 km up and 20,000 km down; the orbit layers and the moons inside it
 // follow the user's table, SYSTEM_SCENES). The battle plane (y = 0) stands at the low-orbit altitude over the body, as before; the disc is
@@ -32681,7 +33151,7 @@ function craftIdle(w, dt) {
   const home = w.units.get(s.home);
   if (!home || !alive(home) || home.sys !== s.sys) { if(followCarrier(w,s,s.sys))continue;craftLostBehind(w, s, s.sys); continue; }
   // v23 home through a hatch mouth, as in battle (squadHome)
-  squadHome(w, s, home, dt);
+  foldStep(w, s, dt)/* 2026-12-28 its S-foils go on closing after the battle */;squadHome(w, s, home, dt);
   if (s.state === 'docked') { const wg = w.wings.get(s.wing); if (wg && !wg.raid && wg.squads.every(id => w.squads.get(id)?.state !== 'out' && w.squads.get(id)?.state !== 'return')) wg.phase = 'docked'; }
  }
  HULLS = null;
@@ -32924,7 +33394,7 @@ function fuelTick(w, sd, st, memo) {
  const sp = sd.supply, short = new Map();
  for (const u of w.units.values()) {
   if (u.side !== sd.id) continue;u.fuelling = 0;if (!alive(u) || u.sys == null || u.status === 'carried') continue;const g = C.shipFuelGauge(u), dry = gasShare(u) < 1, tank = !!g && g.capacityJ > 0 && g.reactorW > 0;if (!tank && !dry) continue;
-  const ln = tank && !dry && g.share >= 1 && !u.fuelLow ? null : lineFor(w, sp, u), on = ln && !u.warp && !u.hyperBurst && !(w.campaign?.base && !u.moored)/* as the rest of the supply */, rate = on ? ln.eff * (sp.harass.size ? supplyReach(sp, u.sys, memo) : 1) / SUPPLY.fuelS : 0;
+  const ln = tank && !dry && g.share >= 1 && !u.fuelLow ? null : lineFor(w, sp, u), on = ln && !u.warp && !u.hyperBurst && !(w.campaign?.stage === 'dock' && !u.moored)/* as the rest of the supply */, rate = on ? ln.eff * (sp.harass.size ? supplyReach(sp, u.sys, memo) : 1) / SUPPLY.fuelS : 0;
   if (on && dry) { const s = u.p.systems.laserGasSeconds;u.laserGas = Math.min(s, u.laserGas + s * rate * st);if (u.laserGas > 0) delete u.gasOutPending;u.fuelling = rate; }
   if (!tank) continue;
   if (on && g.share < 1) {
@@ -32934,7 +33404,7 @@ function fuelTick(w, sd, st, memo) {
   } else { delete u.fuelWait;if (u.out && !(g.leftJ > 0) && w.battles.has(u.sys)) u.fuelDryT = w.time; }
   if (u.fuelLow) { if (g.share > SUPPLY.fuelOk) delete u.fuelLow; } else if (g.share < SUPPLY.fuelLow) { u.fuelLow = true;const l = short.get(u.group) || [];l.push(u);short.set(u.group, l); }
  }
- for (const [gid, l] of short) { const u = l[0], G = w.groups.get(gid), why = u.fuelling > 0 ? '給油中' : w.battles.has(u.sys) && (sp.front?.has(u.sys) || sp.lines.has(u.sys)) ? '敵から 50 km 以上離れると給油を受けます' : w.campaign?.base ? '基地に着くと給油を受けます' : '補給線が届いていません';if (G) { if (G.fuelNote?.why === why && w.time - G.fuelNote.t < SUPPLY.fuelNote) continue;G.fuelNote = {t: w.time, why}; }event(w, `${G?.name || u.name}：${l.length > 1 ? `${l.length} 隻の` : `${u.name}の`}燃料が残りわずか（${why}）`, {side: sd.id, sys: u.sys}); }
+ for (const [gid, l] of short) { const u = l[0], G = w.groups.get(gid), why = u.fuelling > 0 ? '給油中' : w.battles.has(u.sys) && (sp.front?.has(u.sys) || sp.lines.has(u.sys)) ? '敵から 50 km 以上離れると給油を受けます' : w.campaign?.stage === 'dock' ? '基地に着くと給油を受けます' : '補給線が届いていません';if (G) { if (G.fuelNote?.why === why && w.time - G.fuelNote.t < SUPPLY.fuelNote) continue;G.fuelNote = {t: w.time, why}; }event(w, `${G?.name || u.name}：${l.length > 1 ? `${l.length} 隻の` : `${u.name}の`}燃料が残りわずか（${why}）`, {side: sd.id, sys: u.sys}); }
 }
 function supplyTick(w, dt) {
  if ((w.timers.sup = (w.timers.sup ?? 0) - dt) <= 0) { w.timers.sup = SUPPLY.lines; supplyLines(w); }
@@ -32943,7 +33413,7 @@ function supplyTick(w, dt) {
   supplyHarass(w, sd, st);const memo = new Map();fuelTick(w, sd, st, memo);
   const asks = [];let want = 0, need = 0, got = 0, lost = 0;
   for (const u of w.units.values()) {
-   if (u.side !== sd.id) continue;if (!alive(u) || u.sys == null || u.jump || w.campaign?.base && !u.moored/* the campaign's return: what the exercise used up is taken in at the base's berth */) { u.supplyNeed = null; continue; }
+   if (u.side !== sd.id) continue;if (!alive(u) || u.sys == null || u.jump || w.campaign?.stage === 'dock' && !u.moored/* the campaign's return: what the exercise used up is taken in at the base's berth */) { u.supplyNeed = null; continue; }
    const ln = lineFor(w, sp, u) || sp.lines.get(u.sys), nd = trainNeeds(w, u, ln);u.supplyNeed = nd;if (!nd.total) continue;need += nd.total;
    if (sp.convoy) { if (w.battles.has(u.sys) && !ln?.front || u.convoy) continue; const pool = ln?.home ? 'store' : sp.dump.has(u.sys) ? u.sys : null; if (pool == null) continue; const take = Math.min(nd.total, Math.max(5, unitSupplyOf(u) * SUPPLY.intake) * st); asks.push({u, nd, take, pool}); want += take; continue; }
    if (!ln || w.battles.has(u.sys) && !ln.front) continue;
@@ -33492,7 +33962,7 @@ function tick(w, dt) {
   if (g.spool) { const towed=towedIn(w,g),blocked = g.units.some(id => { const u = w.units.get(id); return alive(u)&&u.sys!=null&&!towed.has(id)&&(u.out||C.powerFactor(u,'hyper')<=0||C.powerFactor(u,'reactor')<=0); }); g.spool.blocked = blocked; if (!blocked) g.spool.t += dt; for (const id of g.units) { const u = w.units.get(id); if (u?.jump) { u.jump.t = g.spool.t; u.jump.blocked = blocked; } }  }
  }
  updateBattles(w);
- if (w.skyShields) skyShieldTick(w, dt);
+ if (w.skyShields) skyShieldTick(w, dt);if (w.doors) doorTick(w, dt);
  if ((w.timers.det -= dt) <= 0) { w.timers.det = RULES.detectEvery; detect(w); }
  if ((w.timers.tac -= dt) <= 0) { w.timers.tac = RULES.aiTactical; for (const [sys] of w.battles) { {const us = systemUnits(w, sys);reliefTick(w, sys, us);tacticalOrders(w, sys, us);} doctrineWings(w, sys); aiPress(w, sys, systemUnits(w, sys)); aiBoarding(w, sys, systemUnits(w, sys)); } aiHatch(w); }
  if ((w.timers.ai -= dt) <= 0) { w.timers.ai = RULES.aiStrategic; for (const sd of w.sides) if (sd.ai) aiStrategic(w, sd.id); }
@@ -33529,12 +33999,12 @@ function checkResult(w) {
  // Ships at the yards count for half of what they will bring back.
  const rear = u => u.status === 'rear' && !u.dead, aboard = u => u.status === 'carried' && !u.dead;
  // Ships docked in a carrier are its strength still.
- const now = w.sides.map(sd => [...w.units.values()].filter(u => u.side === sd.id && !u.convoy && (fighting(u) || rear(u) || aboard(u))).reduce((n, u) => n + unitStrength(u) * (rear(u) ? .5 : 1), 0));
+ const now = w.sides.map(sd => [...w.units.values()].filter(u => u.side === sd.id && !u.convoy && !u.fixed && (fighting(u) || rear(u) || aboard(u))).reduce((n, u) => n + unitStrength(u) * (rear(u) ? .5 : 1), 0));
  w.sides.forEach((sd, i) => sd.now = now[i]);
  // SBOX The victory conditions (w.victory): a side is broken below breakAt of its fighting value at the start (0.25 as
  // before; 0 = to the last ship), or with no ship left able to fight. The last side unbroken wins (any number of sides).
  // With a time limit, when it runs out the side keeping the largest share of its strength wins (a draw within 5 points).
- const V = w.victory || VICTORY_DEFAULT, broken = w.sides.map((sd, i) => now[i] < sd.initial * V.breakAt || ![...w.units.values()].some(u => u.side === sd.id && !u.convoy && (fighting(u) || rear(u))));
+ const V = w.victory || VICTORY_DEFAULT, broken = w.sides.map((sd, i) => now[i] < sd.initial * V.breakAt || ![...w.units.values()].some(u => u.side === sd.id && !u.convoy && !u.fixed && (fighting(u) || rear(u))));
  if (w.siege) { siegeResult(w, broken);return; }/* 2026-12-26 */
  const standing = w.sides.filter((sd, i) => !broken[i]);let winner = null, reason = 'break';
  if (standing.length <= 1 && broken.some(Boolean)) winner = standing.length ? standing[0].id : -1;
@@ -33546,7 +34016,7 @@ function checkResult(w) {
 // Ships: 'group' (follow the task group), or an order of their own.
 function orderUnit(w, id, o) {
  const u = w.units.get(id);if (!u || !alive(u) || w.sides[u.side].ai) return false;
- if (o.type && !['group', 'auto', 'hold', 'move', 'attack', 'escort', 'dock'].includes(o.type)) return false;
+ if (o.type && !['group', 'auto', 'hold', 'move', 'attack', 'escort', 'dock', 'course'].includes(o.type)) return false;if (o.type === 'course' && !Number.isFinite(o.hdg)) return false;/* 2026-12-28 */
  if(Object.hasOwn(o,'autoPointDefense')&&typeof o.autoPointDefense!=='boolean')return false;if(['ion','heavy','laser'].some(k=>Object.hasOwn(o,k)&&!C.GUN_SWITCH.modes.includes(o[k])))return false;if(Object.hasOwn(o,'shield')&&!C.SHIELD_FIELD.modes.includes(o.shield))return false;if(Object.hasOwn(o,'stow')&&!C.SHIELD_STOW.modes.includes(o.stow))return false;if(Object.hasOwn(o,'well')&&!C.GRAVITY_WELL.modes.includes(o.well))return false;if(Object.hasOwn(o,'wellAim')&&!wellAimValid(w,u.sys,o.wellAim))return false;if(Object.hasOwn(o,'mainFeed')&&!C.MAIN_FEED.modes.includes(o.mainFeed))return false;/* 2026-12-19 #156 */
  // v25 emission mode (SENS-005) and S-foils (WING-003)
  if (o.emit != null && !EMIT_MODES.includes(o.emit)) return false;if (o.foil != null && !FOIL_MODES.includes(o.foil)) return false;
@@ -33556,8 +34026,10 @@ function orderUnit(w, id, o) {
  // v28 Dock: enter a hangar of a ship of our own side (dockCheck: a mouth it fits, room in the hangar, the same system).
  const place = o.type === 'dock' ? dockCheck(w, id, o.target) : null;if (place && !place.ok) return false;
  if (o.type && o.type !== 'dock') dockRelease(w, u);
- u.order = {...u.order, ...o};if (o.type && !o.stay) delete u.order.stay;if (o.wellAim) u.order.wellAim = {...o.wellAim, sys: u.sys};if (o.type) { delete u.order.berth;delete u.order.held;if (place?.berth != null) u.order.berth = place.berth;/* 2026-12-27 it lies outside, at a berth */delete u.order.recall; delete u.order.resume; delete u.order.dockSince; }if(Object.hasOwn(o,'autoPointDefense'))C.setAutomaticPointDefense(u,o.autoPointDefense);if (o.type && o.type !== 'attack' && o.type !== 'escort' && o.type !== 'dock') delete u.order.target;if (o.type && o.type !== 'move') delete u.order.point;stir(w, u.sys);return true;
+ u.order = {...u.order, ...o};if (o.type && !o.stay) delete u.order.stay;if (o.wellAim) u.order.wellAim = {...o.wellAim, sys: u.sys};if (o.type) { delete u.order.berth;delete u.order.held;if (place?.berth != null) u.order.berth = place.berth;/* 2026-12-27 it lies outside, at a berth */delete u.order.recall; delete u.order.resume; delete u.order.dockSince; }if(Object.hasOwn(o,'autoPointDefense'))C.setAutomaticPointDefense(u,o.autoPointDefense);if (o.type && o.type !== 'attack' && o.type !== 'escort' && o.type !== 'dock') delete u.order.target;if (o.type && o.type !== 'move') delete u.order.point;if (o.type) { delete u.order.hdg;delete u.order.climb;if (o.type === 'course') Object.assign(u.order, courseOf(o)); }stir(w, u.sys);return true;
 }
+// 2026-12-28 A course as an order keeps it: the heading, and how far over the level (rad; left out when level).
+const courseOf = o => { const c = Number.isFinite(o.climb) ? clamp(o.climb, -C.CLIMB_MAX, C.CLIMB_MAX) : 0;return {hdg: angle(o.hdg), ...(c ? {climb: c} : {})}; };
 // Task groups: 自動交戦 (auto), hold, move (point), attack (target); the formation;
 // power and aim for every ship of the group. Ships on orders of their own rejoin.
 function orderGroup(w, gid, o) {
@@ -33579,7 +34051,7 @@ function orderGroup(w, gid, o) {
   if (o.type === 'escort') { const t = w.units.get(o.target); if (!t || t.side !== g.side || !alive(t) || g.units.includes(t.id)) return false; }
   const guide = w.units.get(g.flag) || g.units.map(id => w.units.get(id)).find(fighting);
   if (o.type === 'move' && Array.isArray(o.point) && o.point.length === 3 && o.point.every(Number.isFinite) && g.sys != null) o = {...o, point: spaceClamp(systemScene(w, g.sys), o.point)};/* 2026-12-01 a point beyond the edge of the space is brought to the edge */
-  g.order = {type: o.type, target: o.target, point: o.point, dir: o.type === 'move' && o.point && guide ? norm([o.point[0] - guide.pos[0], 0, o.point[2] - guide.pos[2]]) : null};if (o.stay && o.type === 'move') g.order.stay = true;/* 2026-12-28 it stops there (LOITER) */g.holdPos = null;if (o.type === 'course') g.order.hdg = angle(o.hdg);if (o.type !== 'auto') g.inbound = null;
+  g.order = {type: o.type, target: o.target, point: o.point, dir: o.type === 'move' && o.point && guide ? norm([o.point[0] - guide.pos[0], 0, o.point[2] - guide.pos[2]]) : null};if (o.stay && o.type === 'move') g.order.stay = true;/* 2026-12-28 it stops there (LOITER) */g.holdPos = null;if (o.type === 'course') Object.assign(g.order, courseOf(o));if (o.type !== 'auto') g.inbound = null;
   if(!o.ctg)g.ctgFollow=false;
   for (const id of g.units) { const u = w.units.get(id);if(!u||!alive(u)||o.ctg&&u.order.type!=='group')continue;u.order = {...u.order, type: 'group'};delete u.order.target;delete u.order.point; }
  }
@@ -33777,7 +34249,7 @@ function raidCheck(w, id, to, hyperOnly = false) {
  const route = routePath(w.sector, home.sys, to);if (!route) return {ok: false, why: '航路がありません', hc};
  if(C.navigationItinerary(route).segments.length>1)return {ok:false,why:'途中の必須停止があるため星系間攻撃を直接指定できません。母艦を次の停止星系へ移動してください',hc,stop:routeItinerary(w.sector,home.sys,to).next};
  if (route.ly > RULES.raidLy) return {ok: false, why: `航続距離外（${Math.round(route.ly)} 光年・上限 ${RULES.raidLy} 光年）`, ly: route.ly, far: true, hc};
- const rate = Math.max(.05, home.p.launch || 1), launch = Math.max(0, ...sq.map(s => s.t > 0 ? s.t : 0)) + sq.reduce((n, s) => n + s.n * CRAFT[s.craft].size, 0) / rate + RULES.raidForm, trip = pathSeconds(route, hc);
+ const launch = Math.max(0, ...sq.map(s => s.t > 0 ? s.t : 0)) + launchTime(w, home, sq) + RULES.raidForm, trip = pathSeconds(route, hc);
  return {ok: true, hc, route, ly: route.ly, launch, trip, eta: launch + trip, squads: sq.map(s => s.id)};
 }
 function orderRaid(w, id, to, target = null, hyperOnly = false) {
@@ -33891,7 +34363,7 @@ function raidTick(w, dt = TICK) {
    // v23 The raid's squadrons launch through the hatches as the carrier's air control has room (launchSquad), form up
    // out along their jump line beyond its hull (below), and jump together once the last is out and with them (or after a minute more).
    HULLS = hullsFor(w, r.from);
-   for (const s of liftFirst(w, sq)) if (s.state === 'docked' && !(s.t > 0)) { if (airCtlRoom(w, home) + (lifting(w, s) ? 1 : 0) < 1) { s.wait = 'ctl'; continue; } s.wait = null; if (!launchSquad(w, home, s, C.fleetSystems(home).hangar ?? 1/* 2026-12-07 #68: a raid's deck refill follows the hangar's condition as the battle's does (was always full rate) */)) { if (s.wait === 'deck' || s.wait === 'lift' || s.wait === 'hatch') continue; break; } s.raid = wing.id; r.last = w.time; }
+   for (const s of standFirst(w, home, liftFirst(w, sq))) if (s.state === 'docked' && !(s.t > 0) && !askLater(w, home, s)) { if (airCtlRoom(w, home) + (lifting(w, s) ? 1 : 0) < 1) { s.wait = 'ctl'; continue; } s.wait = null; if (!launchSquad(w, home, s, C.fleetSystems(home).hangar ?? 1/* 2026-12-07 #68: a raid's deck refill follows the hangar's condition as the battle's does (was always full rate) */)) continue; s.raid = wing.id; r.last = w.time; }
    // 2026-12-20 #167 (user: 「母艦の脇に集合する動作の方を直した方がいいのでは」): the wing forms up out along its jump line, beyond
    // its carrier's hull (C.hullShape R, RULES.hullM spare) and 3,500 m more, so the line on from where it gathers is clear of
    // the carrier. It formed off the carrier's beam, and its line from there could run back across the hull.
@@ -33951,7 +34423,7 @@ function carriedShut(c, x) { const ms = c.hatchGuns?.length ? (c.p.mouths || [])
 function launchCarried(w, id, auto = false) {
  const c = w.units.get(id);if (!c || !alive(c) || c.sys == null || c.jump || c.out) return 0;const g = w.groups.get(c.group), list = carriedOf(w, c).filter(x => !auto || x.autoLaunch !== false)/* v28 a ship that docked by order stays aboard when a battle starts */.filter(x => !carriedShut(c, x));
  list.forEach((x, n) => { const sideK = n % 2 ? 1 : -1, off = (c.p.width || c.p.len * .4) * .5 + (x.p.width || 60) * .5 + 150 + 120 * (n >> 1);
-  x.status = 'ready';x.sys = c.sys;x.pos = add(c.pos, frameVec([Math.cos(c.yaw), 0, Math.sin(c.yaw)], [-c.p.len * .15, 0, sideK * off]));x.yaw = c.yaw;x.velocity = [...(c.velocity || [0, 0, 0])];
+  x.status = 'ready';x.sys = c.sys;x.pos = add(c.pos, frameVec([Math.cos(c.yaw), 0, Math.sin(c.yaw)], [-c.p.len * .15, 0, sideK * off]));x.yaw = c.yaw;if (c.climb) x.climb = c.climb;else delete x.climb;x.velocity = [...(c.velocity || [0, 0, 0])];
   // v28 It leaves by a hangar mouth it fits (outside it, clear of the hull, the later ones farther out), where one is known.
   { const m = (c.p.mouths || []).find(q => !q.clamp && Array.isArray(q.o) && Array.isArray(q.bs) && dockFitsMouth(q, x) && !C.dockFilled(c, q)); if (m) { const L = x.p.len || 10, out = add(m.p, scale(m.n, L * C.DOCK.margin + 200 + (L * C.DOCK.margin + 120) * n)); x.pos = C.dockLocalToWorld(c, out); const wn = sub(C.dockLocalToWorld(c, add(m.p, m.n)), C.dockLocalToWorld(c, m.p)); x.velocity = add(c.velocity || [0, 0, 0], scale(wn, C.DOCK.speed * .5)); } }
   x.group = g ? g.id : null;if (g && !g.units.includes(x.id)) g.units.push(x.id);x.order = {...x.order, type: 'group'};x.launchedAt = w.time; });
@@ -33979,15 +34451,18 @@ function stowRoom(w, host, except = null) { return Math.max(0, host.info?.hangar
 // A ship ordered to dock at a station whose hangars it does not go into lies at one of its berths (the profile's berths, C.mooringSeat): order.berth, the berth it is given; u.moored: {host, i, phase: 'in' | 'held' | 'out'} from the moment it is taken in tow until it is let go clear of the station.
 // Held, it is mended and supplied as a ship aboard is (C.dockResupplyStep), and the station's stores make good the craft it has lost. It stays in its group, sees, and fires.
 const MOOR = C.MOOR, unmoored = u => { const h = u.moored?.host;delete u.moored;if (u.order && !(u.order.type === 'dock' && h != null && u.order.target !== h)/* not the berth of another station it is ordered to next */) { u.order = {...u.order};delete u.order.berth;delete u.order.held; } };
+// Where a ship of profile q lies at the berth m of the station h (C.mooringSeat). At one that stands for good (the harbour's tiers) it is brought out past the piers' ends, so that it turns in the open: out.
+const moorSeat = (h, m, q) => { const s = C.mooringSeat(h.p, m, q);return s && h.fixed ? {...s, out: Math.max(s.out, (h.p.len || 0) / 2 + 250 + (q.len || 0) / 2 - Math.hypot(s.at[0], s.at[2]))} : s; };
 const mooringWorks = (h, i) => { const b = h.p.berths?.[i], k = (h.p.modules || []).findIndex(m => m.k === 'mooring' && m.part === b?.id);return !!b && (k < 0 || (h.mods?.[k] ?? 1) >= C.GATE.need); };
 // Where a ship on its way to a berth steers: the outer end of the way in; from behind the station, round it on a circle clear of the ships that lie there, each berth's at a height of its own.
 function mooringWay(w, h, u, m, seat) {
+ if (h.fixed) return C.dockLocalToWorld(h, add(seat.at, scale(m.n, seat.out)));/* 2026-12-28 in the ring's harbour ringWay takes it round the tower */
  const end = add(seat.at, scale(m.n, seat.out)), at = C.dockWorldToLocal(h, u.pos), R = Math.hypot(end[0], end[2]) * 1.25, a = Math.atan2(at[2], at[0]), d = angle(Math.atan2(end[2], end[0]) - a), i = h.p.berths.indexOf(m), v = [end[0] - at[0], end[2] - at[2]], L = Math.hypot(...v) || 1, k = clamp(-(at[0] * v[0] + at[2] * v[1]) / (L * L), 0, 1);
  const near = Math.hypot(at[0] + v[0] * k, at[2] + v[1] * k), up = (i - (h.p.berths.length - 1) / 2) * 600, wide = Math.hypot(at[0], at[2]);
  const to = Math.abs(d) > .45 && near < Math.hypot(end[0], end[2]) * .97 ? (b => [Math.cos(b) * R, end[1] + up, Math.sin(b) * R])(a + Math.sign(d) * Math.min(Math.abs(d), wide > R * 1.6 ? Math.acos(R / wide) : .6)) : [end[0], end[1] + (L > 2500 ? up : 0), end[2]];
  const q = [to[0] - at[0], to[2] - at[2]], far = Math.hypot(...q), lane = end[1] + up;let c = far > 4000 ? 4000 / far : 1;
  // Of ships that set out together, the one nearest to its berth goes first; the next stands until it is out of the way.
- if (L > 2500) for (const {x, i: j} of mooringTaken(w, h, u)) { if (x.moored || x.manual || x.out || x.towedBy || len(sub(x.pos, u.pos)) > (x.p.len + u.p.len) * .75 + 2000 || Math.abs(x.pos[1] - u.pos[1]) > 500) continue;const s = C.mooringSeat(h.p, h.p.berths[j], x.p), l = s && len(sub(C.dockLocalToWorld(h, add(s.at, scale(h.p.berths[j].n, s.out))), x.pos));if (s && (l < L - 1 || l <= L + 1 && String(x.id) < String(u.id))) { c = 0;break; } }
+ if (L > 2500) for (const {x, i: j} of mooringTaken(w, h, u)) { if (x.moored || x.manual || x.out || x.towedBy || len(sub(x.pos, u.pos)) > (x.p.len + u.p.len) * .75 + 2000 || Math.abs(x.pos[1] - u.pos[1]) > 500) continue;const s = moorSeat(h, h.p.berths[j], x.p), l = s && len(sub(C.dockLocalToWorld(h, add(s.at, scale(h.p.berths[j].n, s.out))), x.pos));if (s && (l < L - 1 || l <= L + 1 && String(x.id) < String(u.id))) { c = 0;break; } }
  return C.dockLocalToWorld(h, [at[0] + q[0] * c, to[1], at[2] + q[1] * c]);
 }
 // The ships that hold a berth of h or are on their way to one.
@@ -33995,7 +34470,7 @@ function mooringTaken(w, h, except = null) { const out = [];for (const x of w.un
 // The berth for u at h: the free one nearest to it at which it lies clear of the others. {i, seat} or null.
 function mooringFor(w, h, u) {
  const l = h.p.berths || [];if (!l.length || h.p.maxSpeed > 0) return null;const taken = mooringTaken(w, h, u);let best = null;
- l.forEach((m, i) => { if (!mooringWorks(h, i) || taken.some(q => q.i === i)) return;const seat = C.mooringSeat(h.p, m, u.p);if (!seat || taken.some(q => { const s = C.mooringSeat(h.p, l[q.i], q.x.p);return s && !C.mooringClear(seat, u.p, s, q.x.p); })) return;
+ l.forEach((m, i) => { if (!mooringWorks(h, i) || h.kept?.has(i) || taken.some(q => q.i === i)) return;const seat = moorSeat(h, m, u.p);if (!seat || h.kept && (u.p.width || 0) > RING_PORT.beside && [i - 1, i + 1].some(j => h.kept.get((j + l.length) % l.length)) || taken.some(q => { const s = moorSeat(h, l[q.i], q.x.p);return s && (!C.mooringClear(seat, u.p, s, q.x.p) || h.fixed && len(sub(seat.at, s.at)) < ((u.p.width || 0) + (q.x.p.width || 0)) / 2 + 150/* they are drawn in side by side */); })) return;
   const d = len(sub(C.dockLocalToWorld(h, add(seat.at, scale(m.n, seat.out))), u.pos));if (!best || d < best.d) best = {i, seat, d}; });
  return best;
 }
@@ -34004,7 +34479,7 @@ function mooringLift(w, h, u, seat) { const s = w.skyShields?.[h.sys];if (!s || 
 const mooringEnd = (w, h, u, m, seat) => add(C.dockLocalToWorld(h, add(seat.at, scale(m.n, seat.out))), [0, mooringLift(w, h, u, seat), 0]);
 // One step of a ship at its berth: drawn in along the berth's line, held, or let out by it.
 function mooringStep(w, u, dt) {
- const q = u.moored, h = w.units.get(q.host), m = h?.p.berths?.[q.i], seat = m && C.mooringSeat(h.p, m, u.p);
+ const q = u.moored, h = w.units.get(q.host), m = h?.p.berths?.[q.i], seat = m && moorSeat(h, m, u.p);
  if (!alive(u) || u.manual || u.towedBy || u.warp || !h || !alive(h) || h.sys !== u.sys || h.side !== u.side || !seat || !mooringWorks(h, q.i)) { if (alive(u) && u.sys != null && !u.manual) event(w, `${u.name}：係留が外れた（${h ? h.name : 'ステーション'}）`, {side: u.side, sys: u.sys});unmoored(u);if (u.order?.type === 'dock') { u.order = {...u.order, type: 'group'};delete u.order.target; }stir(w, u.sys);return; }
  const stay = u.order?.type === 'dock' && u.order.target === h.id && !u.jump;if (!stay) q.phase = 'out';else if (q.phase === 'out') q.phase = 'in';
  const lift = mooringLift(w, h, u, seat), rise = a => [0, lift * clamp(a / seat.out, 0, 1), 0], at = C.dockWorldToLocal(h, u.pos), rel = sub(at, seat.at), along = dot(rel, m.n), side = sub(sub(rel, scale(m.n, along)), rise(along)), off = len(side), f = C.bodyToWorld(h, seat.f), want = Math.atan2(f[2], f[0]), turn = angle(want - u.yaw);let left = MOOR.speed * dt, to = along;
@@ -34012,7 +34487,7 @@ function mooringStep(w, u, dt) {
  const fix = Math.min(off, left), s2 = off > 1e-9 ? scale(side, (off - fix) / off) : [0, 0, 0];left -= fix;
  if (q.phase === 'out') to = along + left;else if (off - fix < 1 && (aim || along > seat.out * .8)) to = Math.max(0, along - Math.min(left, (MOOR.speed * .1 + along * .15) * dt));
  const was = u.pos;u.pos = C.dockLocalToWorld(h, add(add(seat.at, rise(to)), add(s2, scale(m.n, to))));u.velocity = add(h.velocity || [0, 0, 0], scale(sub(u.pos, was), 1 / Math.max(1e-6, dt)));u.maneuver = 0;u.turnUse = 0;u.turnK = 0;
- if (q.phase === 'out') { if (to >= seat.out) { u.velocity = add(h.velocity || [0, 0, 0], scale(C.bodyToWorld(h, m.n), MOOR.speed));unmoored(u);event(w, `${u.name}：${h.name}を離れた`, {side: u.side, sys: u.sys});stir(w, u.sys); }return; }
+ if (q.phase === 'out') { if (to >= seat.out) { u.velocity = add(h.velocity || [0, 0, 0], scale(C.bodyToWorld(h, m.n), MOOR.speed));unmoored(u);if (h.fixed && u.order?.type === 'group' && ringIn(u.pos)) u.order = {...u.order, type: 'move', point: ringLeave(u), leave: true};/* 2026-12-28 out of the harbour, not back to its place in the group */event(w, `${u.name}：${h.name}を離れた`, {side: u.side, sys: u.sys});stir(w, u.sys); }return; }
  if (q.phase === 'in' && to < .5 && off - fix < .5 && aim) { q.phase = 'held';u.order = {...u.order, held: true};event(w, `${u.name}：${h.name}に係留。修理と補給を受ける`, {side: u.side, sys: u.sys}); }
  if (h.out && !q.cut) { q.cut = true;event(w, `${u.name}：${h.name}が行動不能になり、修理と補給が止まった`, {side: u.side, sys: u.sys}); } else if (!h.out) delete q.cut;
  if (q.phase === 'held' && !h.out) { u.velocity = [...(h.velocity || [0, 0, 0])];C.dockResupplyStep(u, dt);depotCraft(w, h, u, dt); }
@@ -34028,6 +34503,7 @@ function depotCraft(w, h, u, dt) {
 }
 // The stations' own craft, and the computer's hurt ships: they come in by themselves and go when they are whole.
 function mooringTick(w, dt) {
+ for (const u of w.units.values()) { if (!u.order?.leave || !alive(u) || u.sys == null || ringInside(w, u)) continue;const g = w.groups.get(u.group);if (!g || g.waitJump || (!g.order || g.order.type === 'auto' || g.order.type === 'hold') && g.units.some(id => { const x = w.units.get(id);return x !== u && alive(x) && x.sys === u.sys && ringInside(w, x); })/* its place would be in there again */) continue;u.order = {...u.order, type: 'group'};delete u.order.point;delete u.order.leave;stir(w, u.sys); }
  const all = [];for (const h of w.units.values()) if (alive(h) && h.p.berths?.length && h.sys != null) all.push(h);if (!all.length) return;const hosts = all.filter(h => !h.out);for (const h of hosts) depotCraft(w, h, h, dt);
  if ((w.timers.moor = (w.timers.moor ?? 0) - dt) > 0) return;w.timers.moor = 5;
  for (const u of w.units.values()) {
@@ -34082,7 +34558,7 @@ function dockTick(w, dt) {
   if (u.jump || u.warp) { stop('ジャンプに入る'); continue; }
   if (h.out) { stop('入渠先が行動不能'); continue; }
   if (u.order.berth != null) {/* 2026-12-27 to a berth: taken near the end of its way in, no faster than MOOR.slow */
-   const m = h.p.berths?.[u.order.berth], seat = m && C.mooringSeat(h.p, m, u.p);if (!seat || !mooringWorks(h, u.order.berth)) { stop('係留場所が失われた');delete u.order.berth;continue; }
+   const m = h.p.berths?.[u.order.berth], seat = m && moorSeat(h, m, u.p);if (!seat || !mooringWorks(h, u.order.berth)) { stop('係留場所が失われた');delete u.order.berth;continue; }
    if (!(u.order.dockSince <= w.time)) u.order = {...u.order, dockSince: w.time};else if (w.time - u.order.dockSince > DOCK_GIVE_UP_S) { stop('時間内に着けない');delete u.order.berth;continue; }
    const end = mooringEnd(w, h, u, m, seat);if (len(sub(u.pos, end)) <= MOOR.reach && len(sub(u.velocity || [0, 0, 0], h.velocity || [0, 0, 0])) <= MOOR.slow) u.moored = {host: h.id, i: u.order.berth, phase: 'in'};continue;
   }
@@ -34171,7 +34647,7 @@ function stowBays(info) { return (info?.stow?.bays || []).map((b, i) => ({id: i,
 function shipStow(info, air, carried, ground) {
  const bays = stowBays(info), sq = [];
  // One row per squadron, in order (an unknown craft takes no room), so row i is squadron i.
- for (const [i, q] of (air || []).entries()) { const c = CRAFT[q.craft]; sq.push({id: 'sq' + i, kind: 'craft', type: c ? q.craft : undefined, name: c?.name || q.name || '', dims: c?.dims || [10, 8, 3], size: c?.size || 1, count: c ? Math.max(0, Math.floor(q.n || 0)) : 0}); }
+ for (const [i, q] of (air || []).entries()) { const c = CRAFT[q.craft]; sq.push({id: 'sq' + i, kind: 'craft', type: c ? q.craft : undefined, name: c?.name || q.name || '', dims: standDims(c), size: c?.size || 1, count: c ? Math.max(0, Math.floor(q.n || 0)) : 0}); }
  for (const [i, x] of (carried || []).entries()) sq.push({id: 'cs' + i, kind: 'ship', dims: x?.dims || [1, 1, 1], size: x?.dims ? C.shipStowSize(x.dims) : 1, count: x?.dims ? 1 : 0});
  const vt = {};for (const r of ground || []) for (const [k, n] of Object.entries(regimentTotals(r).vehicles)) vt[k] = (vt[k] || 0) + n;
  const veh = Object.entries(vt).filter(([k, n]) => VEHICLES[k]?.dims && n > 0).map(([k, n]) => ({id: 'v:' + k, kind: 'vehicle', type: k, name: VEHICLES[k].name, dims: VEHICLES[k].dims, size: VEHICLES[k].size, count: n}));
@@ -34571,7 +35047,7 @@ const CAMPAIGN_STAGE_INFO = Object.freeze({
  assign: {name: '司法軍実験任務群への着任', note: 'シャトルから4隻を見て回り、旗艦に着艦する', ready: true},
  helm: {name: '操艦とハイパードライブ', note: '旗艦を動かし、星系図で演習宙域へ向かう', ready: true},
  mock: {name: '第55任務群との模擬戦', note: 'ドレッドノート級4対4。演習出力で戦い、撃破認定で止まる', ready: true},
- dock: {name: '基地への入港と補給', note: '軌道基地に係留し、演習で使った分を補給する', ready: true},
+ dock: {name: '基地への入港と補給', note: '造船リングのクワット軍港に入り、演習で使った分を補給する', ready: true},
  refit: {name: '議長予算による改修設計', note: '議長の特別予算でドレッドノート級の格納庫と砲を増やし、トラクター・ビームを載せる', ready: true},
  yard: {name: '2隻の工廠送りと交代艦の編入', note: '改修に出す2隻を選んで予算を承認し、交代の2隻を任務群に加える', ready: true}, ground: {name: '陸戦部隊の演習', note: '2個中隊とAT-TEを降ろし、航空支援を呼んで目標を奪う', ready: true}, patrol: {name: '境界宙域の哨戒', note: '星系図に引かれた道筋をたどり、経由点を1つずつ回る', ready: true},
  capture: {name: 'ミュニフィセント級の拿捕', note: '警告に撃ち返してきた国籍不明艦を沈めずに止め、陸戦隊で奪って連れ帰る', ready: true}, newbuild: {name: '新造艦の設計と予算要求', note: 'ルーサン体制の制限の中で新しい艦を設計し、査定に合わせて直してから発注する', ready: true}, arms: {name: '兵装・エンジン・地上車両の設計', note: 'ウォーカーの砲身と装甲、新造艦のエンジンを自分で作り変えてみる', ready: true}, station: {name: 'バトルステーションと3D設計', note: '国境を守るステーションを組み、3Dデータの形を取り込む', ready: true}, free: {name: '自由任務', note: '新造艦を加えた任務群で好きな任務に出る', ready: true}});
@@ -34612,15 +35088,15 @@ function campaignAdvance(st, stage = st.stage) { if (stage !== st.stage) return 
 // every gun silent until the exercise begins (campaignBegin). designOf(row): the design of a ship of the fleet, {key, name, p, info}.
 function campaignWorld(st, stage, designOf) {
  const O = CAMPAIGN_OPENING, P = CAMPAIGN_PATROL, M = campaignMap(), patrol = stage === 'patrol' || stage === 'capture', route = patrol ? campaignRoute(M) : null;if (route) { M.field = route[route.length - 1]; M.stop = route[route.length - 2]; }
- const own = normalizeFleet(st.fleet), foe = patrol ? normalizeFleet({ctgs: [{name: P.side, tgs: [{name: P.side, formation: 'abreast', ships: [{key: P.design, name: P.ship, customName: true, air: []}]}]}]}) : campaignOrbat(O.foe), at = stage === 'mock' || stage === 'capture' ? M.field : M.home, dock = stage === 'dock';
- if (dock) { const B = CAMPAIGN_DOCK, q = normalizeFleet({ctgs: [{name: B.name, tgs: [{name: B.name, formation: 'abreast', ships: [{key: B.design, name: B.name, customName: true, air: []}]}]}]});own.ctgs.push(...q.ctgs.map(c => ({...c, id: 'base-' + c.id, tgs: c.tgs.map(t => ({...t, id: 'base-' + t.id, ships: t.ships.map(s => ({...s, id: 'base-' + s.id}))}))}))); }
+ const own = normalizeFleet(st.fleet), foe = patrol ? normalizeFleet({ctgs: [{name: P.side, tgs: [{name: P.side, formation: 'abreast', ships: [{key: P.design, name: P.ship, customName: true, air: []}]}]}]}) : campaignOrbat(O.foe), at = stage === 'mock' || stage === 'capture' ? M.field : M.home, dock = stage === 'dock', home = stage !== 'mock';
+ if (home) { ringBerth(M.sector.systems[M.home]); const B = CAMPAIGN_DOCK, q = normalizeFleet({ctgs: [{name: B.name, tgs: B.units.map(b => ({name: b.name, formation: 'abreast', ships: [{key: b.design, name: b.name, customName: true, air: []}]}))}]});own.ctgs.push(...q.ctgs.map(c => ({...c, id: 'base-' + c.id, tgs: c.tgs.map(t => ({...t, id: 'base-' + t.id, ships: t.ships.map(s => ({...s, id: 'base-' + s.id}))}))}))); }
  const sides = [own, foe].map(ob => battleOrbat(ob, null, designOf));
- sides.forEach((o, i) => { for (const c of o.ctgs) for (const t of c.tgs) t.deploy = {sys: i ? M.field : at}; });
+ sides.forEach((o, i) => { for (const c of o.ctgs) for (const t of c.tgs) t.deploy = {sys: i ? M.field : c.name === CAMPAIGN_DOCK.name ? M.home : at}; });
  const designs = new Map();for (const ob of [own, foe]) for (const c of ob.ctgs) for (const t of c.tgs) for (const sh of t.ships) { const d = designOf(sh); if (d) designs.set(d.key, {key: d.key, name: d.name, p: d.p, info: d.info}); }
  const w = createWorld({seed: O.seed, region: O.region, sector: M.sector, convoyMode: false, designs: [...designs.values()], sides: [{faction: 'republic', name: O.own.name, ai: false, start: M.home}, {faction: patrol ? 'cis' : 'republic', name: patrol ? P.side : O.foe.name, ai: false, start: M.field}], fleets: sides});
  w.campaign = {stage, home: M.home, stop: M.stop, field: M.field, ...(route ? {route, unknown: campaignFoe(w)[0].units[0]} : {})};
- if (patrol) { w.mode = 'campaign'/* one ship out of the fight is not the end of the stage (checkResult) */; for (const u of w.units.values()) if (u.side === 0) u.troops = Math.max(u.troops || 0, Math.min(P.troops, u.info?.troopCap || P.troops)); if (![...w.units.values()].some(u => u.side === 0 && u.p.trac > 0)) { const u = w.units.get(campaignOwn(w)[0].flag); u.p = {...u.p, trac: 1}; }/* a group without a refit in it: the flagship's docking beam has to do */ }
- if (dock) { const b = [...w.units.values()].find(u => u.side === 0 && u.p.berths?.length);if (b) { w.campaign.base = b.id;campaignBerth(w); } }
+ if (patrol) { w.mode = 'campaign'/* one ship out of the fight is not the end of the stage (checkResult) */; for (const u of w.units.values()) if (u.side === 0 && !campaignFixture(u)) u.troops = Math.max(u.troops || 0, Math.min(P.troops, u.info?.troopCap || P.troops)); if (![...w.units.values()].some(u => u.side === 0 && u.p.trac > 0)) { const u = w.units.get(campaignOwn(w)[0].flag); u.p = {...u.p, trac: 1}; }/* a group without a refit in it: the flagship's docking beam has to do */ }
+ if (home && campaignHome(w, st.war, designOf)) { if (dock) campaignBerth(w);else if (stage === 'patrol') campaignMoor(w);else if (at === M.home) campaignPlace(w, campaignOwn(w)[0], [0, 0, -RING.mid - CAMPAIGN_DOCK.off], 0); }
  if (patrol) campaignWorn(campaignUnknown(w));
  if (stage === 'mock') campaignStand(w);else campaignAway(w);
  for (const u of w.units.values()) u.order = {...u.order, fire: false};
@@ -34628,7 +35104,7 @@ function campaignWorld(st, stage, designOf) {
  w.sides[0].contacts.clear();if (!patrol) campaignReported(w);supplyLines(w);
  return w;
 }
-const campaignOwn = w => [...w.groups.values()].filter(g => g.side === 0 && !(w.campaign?.base && g.units.includes(w.campaign.base))), campaignFoe = w => [...w.groups.values()].filter(g => g.side === 1);
+const campaignOwn = w => [...w.groups.values()].filter(g => g.side === 0 && !g.units.some(id => w.units.get(id)?.fixed)), campaignFoe = w => [...w.groups.values()].filter(g => g.side === 1);
 // Until our group comes, the 55th is not worked out: four idle ships cost as much of the clock as the player's own (measured 2026-12-27: 6,400 ticks, 39 s with
 // them against 11 s without). Its ships are held as ships in the rear are (they count as standing, so nobody has won), and the map is told where it waits.
 function campaignAway(w) {
@@ -34658,16 +35134,48 @@ function campaignBegin(w) {
  w.sides[1].ai = true;event(w, `${w.sides[0].name}と${w.sides[1].name}の模擬戦を開始`, {sys: at});return true;
 }
 // ---------- the return to the base (PLAN-021) ----------
-// ★ ours: the base (the station a great ship can lie at: docs/golan-gate-2026-12-27.md), how far before it the group comes to a stop (stand, m) and what the exercise has used up (rounds: the share of the missiles left).
-const CAMPAIGN_DOCK = Object.freeze({design: 'golan_m3185', name: 'クワット軌道基地', stand: 7000, clear: 150/* m from the lowest of the ships to the shield */, rounds: .4});
+// 2026-12-28 (user「キャンペーンのクアットの基地は軌道リングに係留ポイントを作って」「内部に今の宇宙港と同じようなもので上に積み重なったものにして」「この形で作る」; docs/kuat-ring-berths-2026-12-28.md) The group's home is the naval harbour in Kuat's ring of shipyards (RING): a tower of tiers with the orbital port's mooring devices, eighteen berths each,
+// two tiers for the greatest ships over the roof and under the floor, a control tower on top, and a shield gate in each of the four mouths. They are there in every stage that begins or ends at home; they neither move nor count in the exercise.
+// at: from the battle's middle, which is the tower's (m); yaw: so that one ray looks to the gates; hull: which ships lie there besides the campaign's (Gfx.YARD_HULLS, before the war and in it), full: the share of its berths they hold; reach: rays farther than this from the gates' way are not used (the ring is there).
+// ★ ours: beside: how wide a ship may be (m) next to a berth that is held; stand: how far before the gate the group comes to a stop as it returns, off: how far before it it lies off at the start of the campaign (m); rounds: the share of the missiles left after the exercise.
+const RING_PORT = Object.freeze({beside: 1000, tiers: Object.freeze([['m', 2841, ['arquitens_546', 'dreadnaught_vwing'], ['victory', 'acclamator'], .6, .9], ['m', 2224, ['arquitens_546'], ['arquitens_546', 'dreadnaught_vwing'], .7, .85], ['m', 1641, ['dreadnaught_vwing', 'victory'], ['victory'], .6, .9], ['l', 916, ['victory', 'acclamator'], ['venator', 'imperial2'], .6, .95], ['l', 36, ['dreadnaught_vwing'], ['venator'], .25, .3], ['l', -844, ['victory', 'dreadnaught_vwing'], ['imperial2'], .6, .95], ['l', -1724, ['acclamator', 'victory'], ['venator', 'imperial2'], .55, .95], ['l', -2604, ['acclamator'], ['imperial2'], .55, .9], ['xl', 5680, ['secutor'], ['secutor'], .4, .8], ['xl', -5900, ['secutor'], ['secutor'], .3, .7]].map(([size, y, peace, war, p, q], i) => Object.freeze({design: 'kuat_harbor_tier_' + size, name: i === 4 ? 'クワット軍港' : i < 8 ? `クワット軍港・第${i < 4 ? i + 1 : i}係留リング` : i === 8 ? 'クワット軍港・上の大型係留リング' : 'クワット軍港・下の大型係留リング', at: Object.freeze([0, y, 0]), yaw: Math.PI / 18, hull: Object.freeze({peace, war}), full: Object.freeze({peace: p, war: q}), reach: size === 'xl' ? 1.5 : 4}))),
+ control: Object.freeze({design: 'kuat_harbor_control', name: 'クワット軍港・管制塔', at: Object.freeze([0, 3200, 0]), yaw: 0}),
+ gates: Object.freeze(RING.mouths.map((x, i) => Object.freeze({design: 'kuat_ring_gate', name: `シールドゲート${i === 0 || i === 3 ? '（入港）' : '（出港）'}${i < 2 ? '東' : '西'}`, at: Object.freeze([x, 0, -RING.mid]), yaw: 0})))});
+// What of it is a unit of the battle: the tier at the gates' own height, where the campaign's ships lie, and the four gates. The rest is only seen, and solid for the ship flown by hand (Gfx.YARD_PORT.tiers): as units they would cost every step more than all the ships (a step of the return to the base, measured on one machine: 7 ms with the one station there was before, 11 with these five, 17 to 21 with all fifteen).
+const RING_UNITS = Object.freeze([RING_PORT.tiers[4], ...RING_PORT.gates]), RING_SCENE = Object.freeze([...RING_PORT.tiers.filter((_, i) => i !== 4), RING_PORT.control]);
+const CAMPAIGN_DOCK = Object.freeze({design: RING_UNITS[0].design, name: RING_UNITS[0].name, units: RING_UNITS, designs: Object.freeze([...new Set([...RING_UNITS, ...RING_SCENE].map(q => q.design))]), stand: 3500, off: 5200, rounds: .4});
+const campaignFixture = u => RING_UNITS.some(q => q.name === u.name);
 const campaignBase = w => w.campaign?.base ? w.units.get(w.campaign.base) : null;
-// The base before the group's bows, one of its berths toward them, in the planet's shield that it keeps up (its gate is in its own opening: skyShieldStand); the ships' tubes part empty.
+// The ships that lie in the harbour besides the campaign's: h.kept, berth → the hull it shows, or null where the berth is not used; and all of them for the picture, as Gfx.yardOf's portHeld has them. The same every time.
+function ringKeep(w, war, designOf) {
+ const list = [], side = war ? 'war' : 'peace';RING_PORT.tiers.forEach((q, n) => { const h = [...w.units.values()].find(u => u.fixed && u.name === q.name), p = h?.p || designOf?.({key: q.design})?.p, kept = new Map();if (!p) return;if (h) h.kept = kept;
+  (p.berths || []).forEach((m, i) => { const f = C.bodyToWorld({yaw: q.yaw}, m.n), off = Math.abs(angle(Math.atan2(f[2], f[0]) + Math.PI / 2)), r = (k => k - Math.floor(k))(Math.sin((n + 1) * 127.1 + i * 311.7) * 43758.5453), l = q.hull[side], key = l[Math.floor(r * 97) % l.length], hull = RING_HULLS[key];if (off > q.reach) { kept.set(i, null);return; }
+   if (n === 4 ? off < 1.9 || r > .75 : r > q.full[side]) return;kept.set(i, key);const R = Math.hypot(m.p[0], m.p[2]) + 26 + hull[0] / 2, y = q.at[1] + hull[1] * .18 + 10;list.push([key, -f[0] * R, y, -(f[2] * R) - RING.mid, Math.atan2(f[0], f[2])]); }); });
+ w.port = {war: !!war, held: list, scene: RING_SCENE};return list;
+}
+// Their lengths and heights (m), as Gfx.YARD_HULLS has them.
+const RING_HULLS = Object.freeze({arquitens_546: [400, 82], dreadnaught_vwing: [600, 144], victory: [906, 325], acclamator: [752, 183], venator: [1138, 285], imperial2: [1600, 469], secutor: [2200, 414]});
+// A group moved as it stands: its flagship to `to`, its bows to `yaw`.
+function campaignPlace(w, g, to, yaw) {
+ const a = w.units.get(g.flag), t = yaw - a.yaw, c = Math.cos(t), s = Math.sin(t), o = a.pos.slice();
+ for (const id of g.units) { const u = w.units.get(id);if (!u || !Array.isArray(u.pos)) continue;const d = sub(u.pos, o);u.pos = add(to, [d[0] * c - d[2] * s, d[1], d[0] * s + d[2] * c]);u.yaw = angle(u.yaw + t);u.velocity = [0, 0, 0]; }
+}
+// The harbour's units where they belong.
+function campaignHome(w, war, designOf) {
+ const own = [...w.units.values()].filter(u => u.side === 0 && campaignFixture(u)), b = own.find(u => u.name === CAMPAIGN_DOCK.name);if (!b) return null;
+ w.campaign.base = b.id;for (const u of own) { const q = RING_UNITS.find(q => q.name === u.name);u.fixed = true;u.pos = [...q.at];u.yaw = q.yaw;u.velocity = [0, 0, 0];w.sides[0].initial -= unitStrength(u); }ringKeep(w, war, designOf);return b;
+}
+// The group before the gate, bows to it; the ships' tubes part empty.
 function campaignBerth(w) {
- const b = campaignBase(w), g = campaignOwn(w)[0], a = g && w.units.get(g.flag);if (!b || !a) return;const c = Math.cos(a.yaw), s = Math.sin(a.yaw), n = b.p.berths[0].n, d = CAMPAIGN_DOCK.stand + b.p.len / 2;
- b.pos = add(a.pos, [c * d, 0, s * d]);b.yaw = angle(a.yaw + Math.PI - Math.atan2(n[2], n[0]));b.velocity = [0, 0, 0];
- // It stands in the planet's shield, and here the shield is close under the group: so the base lies before the bows, not 6 km below (C.GATE.below) and out of sight behind the ships.
- const sky = w.skyShields?.[b.sys];if (sky && sky.sources.some(q => q.id === b.id)) { sky.y = Math.min(...g.units.map(id => { const u = w.units.get(id);return u.pos[1] - (u.p.height || u.p.len * .2) / 2; })) - CAMPAIGN_DOCK.clear - (sky.lift || 0);skyShieldStand(sky, b); }
+ const g = campaignOwn(w)[0];if (!campaignBase(w) || !g) return;campaignPlace(w, g, [RING.mouths[0], 0, -RING.mid - CAMPAIGN_DOCK.stand], Math.PI / 2);
  for (const id of g.units) { const u = w.units.get(id);u.spare = 0/* the spare rounds went first */;(u.p.modules || []).forEach((m, i) => { if (m.k === 'launcher' && u.ammo?.[i] > 0) u.ammo[i] = Math.floor((m.stock || 0) * CAMPAIGN_DOCK.rounds); }); }
+}
+// The group at its berths, as it lies between two missions: an order to jump lets it go (orderJump). A ship that finds no berth lies off.
+function campaignMoor(w) {
+ const b = campaignBase(w), g = campaignOwn(w)[0];if (!b || !g) return 0;campaignPlace(w, g, [RING.mouths[0], 0, -RING.mid - CAMPAIGN_DOCK.stand], Math.PI / 2);let n = 0;
+ for (const id of g.units) { const u = w.units.get(id), m = mooringFor(w, b, u);if (!m) continue;const f = C.bodyToWorld(b, m.seat.f);
+  u.pos = C.dockLocalToWorld(b, m.seat.at);u.yaw = Math.atan2(f[2], f[0]);u.velocity = [0, 0, 0];u.order = {...u.order, type: 'dock', target: b.id, berth: m.i, held: true, dockSince: w.time};u.moored = {host: b.id, i: m.i, phase: 'held'};n++; }
+ return n;
 }
 const campaignSupplied = (w, u) => u?.moored?.phase === 'held' && C.dockNeed(u) <= C.DOCK.full;
 // ---------- a new ship: the request, the assessment and the order (PLAN-024) ----------
@@ -34770,18 +35278,18 @@ function campaignRootMark(s) {
 function campaignRootChange(mark, s) { const now = campaignRootMark(s), out = [];for (const k of new Set([...Object.keys(mark), ...Object.keys(now)])) if (mark[k] !== now[k]) out.push(k === 'hull' ? 'hull' : !(k in now) ? 'gone' : !(k in mark) ? 'new' : 'part');return out; }
 // What the exercise came to, for the save and the result page.
 function campaignRecord(w) {
- const side = i => { const us = [...w.units.values()].filter(u => u.side === i), sq = [...w.squads.values()].filter(s => s.side === i); return {ships: us.length, judged: us.filter(u => u.judged || u.dead || u.out).length, craft: Math.round(sq.reduce((n, s) => n + s.n0, 0)), left: Math.round(sq.reduce((n, s) => n + s.n, 0)), kills: Math.round(sq.reduce((n, s) => n + (s.kills || 0), 0) + us.reduce((n, u) => n + (u.craftKills || 0), 0))}; };
+ const side = i => { const us = [...w.units.values()].filter(u => u.side === i && !u.fixed), sq = [...w.squads.values()].filter(s => s.side === i); return {ships: us.length, judged: us.filter(u => u.judged || u.dead || u.out).length, craft: Math.round(sq.reduce((n, s) => n + s.n0, 0)), left: Math.round(sq.reduce((n, s) => n + s.n, 0)), kills: Math.round(sq.reduce((n, s) => n + (s.kills || 0), 0) + us.reduce((n, u) => n + (u.craftKills || 0), 0))}; };
  return {winner: w.result ? w.result.winner : null, reason: w.result?.reason || null, time: Math.max(0, (w.result?.time ?? w.time) - (w.exercise?.t0 || 0)), sides: [side(0), side(1)]};
 }
 
-return {CADRE_KINDS, cadreCopy, cadreSig, normalizeCadre, putShipCadre, dropShipCadre, cadreRows, cadreShips, putCadreTg, syncShipCadres, syncCadres, freeCadres, CHALLENGE_FORMAT, CHALLENGE_VERSION, CHALLENGE_MAX, challengeOf, challengeHead, challengeDesigns, challengeIn, guestGround, groundKeysNow, tracMoves, huntTarget, dutyPosts, exampleCraftKeys, setVehicleDuty, rolesOf, DUTY, setCraftDuty, shipConduct, withDoctrine, shipDuty, servesCapital, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, vehicleKeyNow, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, sceneParent, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, CAMPAIGN_STAGE_INFO, CAMPAIGN_OPENING, campaignMap, campaignNew, normalizeCampaign, campaignAdvance, campaignWorld, campaignReported, campaignStand, campaignCharge, campaignBegin, campaignRecord, CAMPAIGN_BUILD, campaignOdds, campaignAssess, campaignBreaks, CAMPAIGN_DOCK, campaignBase, campaignSupplied, campaignOrderBuild, campaignDeliver, CAMPAIGN_PATROL, campaignRoute, campaignUnknown, campaignMeet, campaignHail, campaignAnswer, campaignWatch, CAMPAIGN_REFIT, campaignShips, campaignRefitPrice, campaignSendRefit, campaignJoin, campaignYardDone, campaignYardReturn, campaignRootMark, campaignRootChange, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, STORM_REGIMENT, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
+return {CADRE_KINDS, cadreCopy, cadreSig, normalizeCadre, putShipCadre, dropShipCadre, cadreRows, cadreShips, putCadreTg, syncShipCadres, syncCadres, freeCadres, CHALLENGE_FORMAT, CHALLENGE_VERSION, CHALLENGE_MAX, challengeOf, challengeHead, challengeDesigns, challengeIn, guestGround, groundKeysNow, tracMoves, huntTarget, dutyPosts, exampleCraftKeys, setVehicleDuty, rolesOf, DUTY, setCraftDuty, shipConduct, withDoctrine, shipDuty, servesCapital, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, vehicleKeyNow, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, sceneParent, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, CAMPAIGN_STAGE_INFO, CAMPAIGN_OPENING, campaignMap, campaignNew, normalizeCampaign, campaignAdvance, campaignWorld, campaignReported, campaignStand, campaignCharge, campaignBegin, campaignRecord, CAMPAIGN_BUILD, campaignOdds, campaignAssess, campaignBreaks, CAMPAIGN_DOCK, campaignBase, campaignSupplied, campaignOrderBuild, campaignDeliver, CAMPAIGN_PATROL, campaignRoute, campaignUnknown, campaignMeet, campaignHail, campaignAnswer, campaignWatch, CAMPAIGN_REFIT, campaignShips, campaignRefitPrice, campaignSendRefit, campaignJoin, campaignYardDone, campaignYardReturn, campaignRootMark, campaignRootChange, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, STORM_REGIMENT, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES, campaignMoor, RING, ringRadius, ringBerth, ringHold, ringInside, ringIn, ringDepth, ringMouth, ringRoomOff, ringWay, ringKeep, RING_PORT, RING_UNITS, RING_SCENE, RING_HULLS, DOOR, doorOf, doorOpen, doorsIn, doorCut, doorHold, doorKeep, doorReach, doorTick,
   rocksOf, rockCover, rockSystems, rockClear, rockCollide, rockSteer, craftSteer,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, isGateStation, gateGroups, gateRole, skyShieldInit, skyShieldGround, skyShieldLose, skyShieldTick, skyShieldPasses, skyShieldGate, skyShieldWall, skyShieldHold, skyShieldInfo, skyShieldY, orderGate, mooringFor, mooringTaken, mooringStep, mooringTick, depotStart, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
- DIVIDE, divideFleet, aiGuards, supplyHarass, RELIEF, reliefTick, reliefOn, orderRelief, guards, advise, takeAdvice, forceOf, runWay, withdraw, groupStores, shipSpent, gasShare, jumpShare, rearSafe, supplyFront, guardAt, detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, LANE_WAY, systemLanes, systemLane, lanePoint, lanePath, laneOff, pathEnters, wellWanted, wellAimOf, jumpOffLane, wellStation, wellCastLane, departureWell, departureWellWarning, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
+ DIVIDE, divideFleet, aiGuards, supplyHarass, RELIEF, reliefTick, reliefOn, orderRelief, guards, advise, takeAdvice, forceOf, runWay, withdraw, groupStores, shipSpent, gasShare, jumpShare, rearSafe, supplyFront, guardAt, detect, SPHERE, CLIMB, sphereAim, sphereRadius, courseTo, aimHeld, dirVec, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, LANE_WAY, systemLanes, systemLane, lanePoint, lanePath, laneOff, pathEnters, wellWanted, wellAimOf, jumpOffLane, wellStation, wellCastLane, departureWell, departureWellWarning, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
  orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, LOITER, LOITER_PACE: TF.margin * SPEEDS.cruise, loiterStays, tractorReach, tractorOk, registerDesignCraft, registerPlannedCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
  squadFireArc,sceneOf,squadLaserEnergy,squadWeaponEnergy,strafeLand,STRAFE_LAND,strafeGasShare,runAim,craftLaserArcs,ctgFormationInfo,steer,squadPropulsion,craftPowerOf,
- craftFormation, AIR_FIGHT, squadPlaces, launchRail, mouthWay, wayAt, gateDist, defaultAir, troopRoom, defaultGround, makeRegiment, regimentTotals, fleetGroundRows, airTotals, airWingPeople, battleTick, sectorGal, sideBearing, sideStarts,
- squadShown, fuelTick, aiDisposeDisabled, squadPlaces, JOIN, sysPlanet, wingHyper, raidCheck, orderRaid, recallRaid, raidMapPos, followMapPos, wingOrder, airCtlOf, airCtlCap, airCtlUsed, deckStand, launchSquad, launchMinute, launchMinuteSteps, deckBoard, deckBaysOf, deckCount, deckParked, lifting, builtMouths, hatchKinds, hatchOpenings, gunPlaces, hatchHolds, hatchInfo, hatchDesign, orderHatch, orderHatchFire, hatchCharge, hatchHelm, hatchOut, fedGuns, FED, hatchTime, hatchMoves, hatchGunTick, hatchStruck, hatchBefore, hatchFaces, hatchDrop, aiHatch, HATCH_WHY, squadHome, shipToWorld, mouthOpen, opsDone, mouthsOf, opsDone, runGoal, groundHooks, logEvent: event, adoptWorld, SIEGE, SIEGE_REASONS, normalizeSiege, siegeInfo, seenStrength, seenForce, seenAt, seenDown, seenShield, asSeen, squadSeen, wakeMarks, gravitySource, noteContact, departureFoe, GUESS};
+ craftFormation, AIR_FIGHT, squadPlaces, launchRail, launchSpeed, launchTrack, trackAt, launchLead, launchCraft, joinT, LAUNCH, sameLane, laneGap, laneOut, mouthWay, wayAt, gateDist, defaultAir, troopRoom, defaultGround, makeRegiment, regimentTotals, fleetGroundRows, airTotals, airWingPeople, battleTick, sectorGal, sideBearing, sideStarts,
+ squadShown, fuelTick, aiDisposeDisabled, squadPlaces, JOIN, sysPlanet, wingHyper, raidCheck, orderRaid, recallRaid, raidMapPos, followMapPos, wingOrder, airCtlOf, airCtlCap, airCtlUsed, deckStand, standDims, foldShare, foldLeft, launchSquad, launchMinute, launchMinuteSteps, deckBoard, deckBaysOf, deckCount, deckParked, lifting, builtMouths, hatchKinds, hatchOpenings, gunPlaces, hatchHolds, hatchInfo, hatchDesign, orderHatch, orderHatchFire, hatchCharge, hatchHelm, hatchOut, fedGuns, FED, hatchTime, hatchMoves, hatchGunTick, hatchStruck, hatchBefore, hatchFaces, hatchDrop, aiHatch, HATCH_WHY, squadHome, shipToWorld, mouthOpen, opsDone, mouthsOf, opsDone, runGoal, groundHooks, logEvent: event, adoptWorld, SIEGE, SIEGE_REASONS, normalizeSiege, siegeInfo, seenStrength, seenForce, seenAt, seenDown, seenShield, asSeen, squadSeen, wakeMarks, gravitySource, noteContact, departureFoe, GUESS};
 })();
 
 /* ============================================================
