@@ -115,11 +115,11 @@ const fresh=s=>{const G0=s.run('GD');s.c.GD={...G0};return s;},bn=g=>`${g.tag}/$
 test('who fights, who waits and who is at the supplies stands on the cards; what is low is said; the relief and the way back are two presses',()=>{
  const s=fresh(siege({seconds:DOWN})),b=s.b,g=s.groups(),last=g.at(-1),P=G.planDraft(s.w,0);P.roles=[{who:[{ship:last.tag,ri:last.ri,bi:last.bi}],role:'reserve'}];assert.ok(G.planSet(s.w,0,P));for(const q of g)b.sides[0].depth.teams.get(bn(q)).st=q===last?'wait':'fight';s.press('open');assert.ok(s.run('planLogi(planL().b)').units.size>=g.length);
  const u=Object.fromEntries(plain(G.planInfo(s.w,0)).units.map(q=>[q.key,q]));assert.equal(u[bn(last)].duty,'wait');assert.match(s.html(),/<span>予備</);s.press('g:'+g[0].key);s.press('turn');assert.match(s.html(),/data-plan="relief" >予備と交代/);s.press('relief');assert.match(s.c.calls.at(-1)[1],/予備と交代させます/);assert.equal(b.sides[0].depth.teams.get(bn(g[0])).st,'next');
- told(s,{units:{[bn(g[1])]:{duty:'out',fed:'now',rounds:.21,charge:.9}}});s.press('g:'+g[1].key);assert.match(s.html(),/補給中<em class="few">弾 21%<\/em>/);s.press('turn');assert.match(s.html(),/data-plan="back" disabled>補給へ下げる<small>もう下がっています/);
+ told(s,{units:{[bn(g[1])]:{duty:'out',fed:'now',rounds:.21,charge:.9}}});s.press('g:'+g[1].key);assert.match(s.html(),/後ろで補給を受けています/);assert.match(s.html(),/補給中<em class="few">弾 21%<\/em>/);s.press('turn');assert.match(s.html(),/data-plan="back" disabled>補給へ下げる<small>もう下がっています/);
 });
 test('with the post lost it is said that no orders get through and how long; nothing is ordered, and the reason is told',()=>{
  const s=fresh(siege({seconds:DOWN})),b=s.b,g=s.groups();s.press('open');s.press('g:'+g[0].key);assert.doesNotMatch(s.html(),/指揮所が無く/);
- for(const c of Object.values(b.sides[0].depth.posts))Object.assign(c,{up:false,by:null,lost:b.time,t:b.time});s.run('PLAN.logi=null');const h=s.html();assert.match(h,/指揮所が無く、命令が届きません（引き継ぎまで約\d分）/);assert.match(h,/命令が届かない/);s.press('hold');assert.equal(s.c.calls.at(-1)[1],'指揮所が無く、命令が届きません');assert.equal(by(b,g[0]),null);
+ for(const c of Object.values(b.sides[0].depth.posts))Object.assign(c,{up:false,by:null,lost:b.time,t:b.time});s.run('PLAN.logi=null');const h=s.html();assert.match(h,/指揮所が無く、命令が届きません（引き継ぎまで約\d分）/);assert.match(h,/命令不通/);s.press('hold');assert.equal(s.c.calls.at(-1)[1],'指揮所が無く、命令が届きません');assert.equal(by(b,g[0]),null);
  s.press('turn');assert.equal((s.html().match(/disabled>[^<]+<small>命令が届きません/g)||[]).length,3);
  s.press('turn');told(s,{posts:[{k:0,name:'第1戦闘団 指揮所',up:true},{k:1,name:'第2戦闘団 指揮所',up:false,back:130}]});assert.match(s.html(),/第2戦闘団 指揮所：命令が届きません（引き継ぎまで約3分）/);
 });
