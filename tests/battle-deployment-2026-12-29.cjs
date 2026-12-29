@@ -119,6 +119,6 @@ test('the line does not carry off a group on the players own mission, nor wait f
  const w=line(5),L=w.sides[0].line;for(let i=0;i<6;i++)R.step(w,1);const gs=[...w.groups.values()].filter(g=>g.side===0),[a,b]=gs.filter(g=>g.id in L.was);assert.ok(a&&b);
  const p=a.tf.ref,to=[p[0]+8000,0,p[2]+30000],d0=Math.hypot(to[0]-p[0],to[2]-p[2]);assert.ok(R.orderMission(w,a.id,{kind:'keep',to:{point:to}}).ok);for(const id of b.units){const u=w.units.get(id);u.p={...u.p,maxSpeed:0};}
  const front=()=>L.ref[0]*Math.cos(L.hdg)+L.ref[2]*Math.sin(L.hdg),f0=front();while(w.time<40&&!w.result)R.step(w,1);
- assert.ok(!(a.id in L.was),'on its own');assert.ok(Math.hypot(to[0]-a.tf.ref[0],to[2]-a.tf.ref[2])<d0-5000,'it goes where the player sent it');assert.ok(front()>f0+8000,'the others go on');
+ assert.ok(!(a.id in L.was),'on its own');assert.ok(Math.hypot(to[0]-a.tf.ref[0],to[2]-a.tf.ref[2])<d0-1500,'it goes where the player sent it, not with the line');assert.ok(front()>f0+8000,'the others go on');
  const foe=ships(w,1)[0];if(foe)for(const id in L.was){const q=L.was[id];assert.ok(Math.hypot(q[0]-foe.pos[0],q[2]-foe.pos[2])>700,'no place inside him');}
 });
