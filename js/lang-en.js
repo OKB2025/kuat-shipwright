@@ -15426,4 +15426,11 @@ Object.assign(root.KS_EN.terms,{
  "下{0}°": "down {0}°",
  "出力を砲の充電へ回しています。その間は推力が出ません。": "The power is going to charge the guns. There is no thrust meanwhile."
  });
+// 2026-12-29 a name with brackets of its own, in a label that puts its size and class in brackets after it
+Object.assign(root.KS_EN.terms,{
+ "クワット軍港・係留リング（大型艦）": "Kuat Naval Harbor, Mooring Ring (Large Ships)",
+ "クワット軍港・係留リング（中型艦）": "Kuat Naval Harbor, Mooring Ring (Medium Ships)",
+ "クワット軍港・係留リング（最大級）": "Kuat Naval Harbor, Mooring Ring (Greatest Ships)",
+ "宇宙港・宇宙ステーション": "Spaceport / Space Station"
+ });
 })(typeof window!=='undefined'?window:globalThis);
