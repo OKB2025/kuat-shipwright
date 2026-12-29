@@ -499,6 +499,36 @@
    "source_sha256": "f55c5d4ca3cf2b664c36755ed645d401d3ea03541c9a6a24a980d9ce5d860a59",
    "source_bytes": 109108
   },
+  "kuat_harbor_control": {
+   "file": "assets/source/examples/kuat_harbor_control.json.gz",
+   "gzip_sha256": "675bfb59d3f1c93ac543eeb18886e25b3803e120aea59d329a91126eea563aca",
+   "source_sha256": "76d02812b9fd2598d8432e567d014c7a35a6805ca06b9cd052d752d0f5d735f3",
+   "source_bytes": 381158
+  },
+  "kuat_harbor_tier_l": {
+   "file": "assets/source/examples/kuat_harbor_tier_l.json.gz",
+   "gzip_sha256": "d45e855ef5b9f8df9e35dfcb38610890da28ec5632336ed48b831bdfa33370ff",
+   "source_sha256": "3b86a074fe15ff78b935b6f4289c3023a877095ec3c40a8c2ca1e54ff6b68c7a",
+   "source_bytes": 646691
+  },
+  "kuat_harbor_tier_m": {
+   "file": "assets/source/examples/kuat_harbor_tier_m.json.gz",
+   "gzip_sha256": "db012b5e27bb2af1dfa361f92b4faf80f736b14a08ff369596422f8dc138093b",
+   "source_sha256": "dc84f5571df579f524608b79f4f27c1cae04e411ba0233eed458d8e023144a25",
+   "source_bytes": 592560
+  },
+  "kuat_harbor_tier_xl": {
+   "file": "assets/source/examples/kuat_harbor_tier_xl.json.gz",
+   "gzip_sha256": "d8f94575fe91846f02d67200cf75de50c5d6b22dea34034b93b3d1550b70cc65",
+   "source_sha256": "42863f8b6fb9f0cd8239fd0bec89cf5254dbe7aa6e0b7e69a0c544877fe20974",
+   "source_bytes": 487754
+  },
+  "kuat_ring_gate": {
+   "file": "assets/source/examples/kuat_ring_gate.json.gz",
+   "gzip_sha256": "86ccc31aec490c5148257131e5b298fb7a8055164d0ca457fec400fc87d30758",
+   "source_sha256": "aec617f142c91f08bf6d577385654c0d5a0f649927e841fbf4f8b6aec3425a03",
+   "source_bytes": 553331
+  },
   "laat_c_carrier": {
    "file": "assets/source/examples/laat_c_carrier.json.gz",
    "gzip_sha256": "12d85452c1d0ac78e35929a5a59232aee21d6082a64ca5b764669cec4b9d2363",
