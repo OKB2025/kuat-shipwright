@@ -2773,7 +2773,7 @@ function mutate(label, fn, what, opts) {
   if(typeof shpSettle==='function')shpSettle();
   const before = snap();
   let res;
-  try { res = fn();if(typeof applyPlacementRepeat==='function')applyPlacementRepeat(before);if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit()&&what&&what!=='all')what='all'/* regression review 2026-12-16: a box the snap moved needs the whole preview redrawn */;if(typeof syncOwnedParts==='function'&&syncOwnedParts()&&snap()===before&&res==null)res='局点シールド発生器は ISD-72x に付いています。ISD-72x を動かすと一緒に動きます';/* 2026-12-04 the ISD-72x's own local field generator comes, moves and goes with its dome */ } catch (e) { if(opts?.whole/* 2026-12-29 all of it or nothing */||st.repeatRollback===before){C.patchShip(ship,C.deserialize(JSON.parse(before),{deferPlacementGeometry:true}));ship._client=true;st.repeatRollback=null;st.sel=null;}console.error(e); sndUI('ui_error'); toast(esc(e.message||'操作できませんでした')); return false; }
+  try { res = fn();if(typeof applyPlacementRepeat==='function')applyPlacementRepeat(before);if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit()&&what&&what!=='all')what='all'/* regression review 2026-12-16: a box the snap moved needs the whole preview redrawn */;if(typeof syncOwnedParts==='function'&&syncOwnedParts()&&snap()===before&&res==null)res='局点シールド発生器は ISD-72x に付いています。ISD-72x を動かすと一緒に動きます';/* 2026-12-04 the ISD-72x's own local field generator comes, moves and goes with its dome */ } catch (e) { if(st.repeatRollback===before){C.patchShip(ship,C.deserialize(JSON.parse(before),{deferPlacementGeometry:true}));ship._client=true;st.repeatRollback=null;st.sel=null;}console.error(e); sndUI('ui_error'); toast(esc(e.message||'操作できませんでした')); return false; }
   if (snap() === before) { if (!(opts && opts.silent)) toast(typeof res === 'string' ? res : '変化はありません'); return false; }
   sndEdit(label);
 
@@ -8761,10 +8761,12 @@ function gunLineOptions(k,hit){if(!C.gunCanPoint?.(k)||!(st.lineYaw||st.linePitc
 // 2026-12-29 The gun in the hand on a turntable (Core gunTurntable): a turntable, cheeks, the pin that raises the barrel, a cradle and the gun, put on in one tap as a group and turned from the start like a turret.
 function gunMountOn(k=curFit()){return !!st.gunMount&&!!C.gunCanMount?.(k);}
 function gunSetDraft(hit){const f=designUIFitDraft(hit),n=weaponPlacementNormal(f.k,hit.n),q=C.gunTurntable(f,{p:hit.p,n,fw:C.turretLine(C.norm(n),st.lineYaw||0)});return {f,n,q,reach:q.size.discM/2};}
+// For mutate: what fails part way leaves the design as it was (st.repeatRollback, as a repeated placement does).
+const wholeOrNothing=fn=>()=>{st.repeatRollback=snap();const r=fn();st.repeatRollback=null;return r;};
 function placeGunSet(hit){
  const {f,n,q,reach}=gunSetDraft(hit),fw=C.fitFrameOf(q.fit).fw,made=[];
  const put=(p,n,fw)=>{const tpl=C.gunTurntableTemplate(f,n,fw);if(typeof techGenFresh==='function')for(const x of tpl.parts)techGenFresh('parts',x,null);const r=C.assemblyPlace(ship,tpl,p,{mirror:!!st.mirror&&Math.abs(p[2])>reach});if(r.error)throw new Error(r.error);made.push(r);for(const g of r.fits){if(g.float&&!g._onLoose)throw new Error('取り付ける面が見つかりません');const clash=C.fitClash({fits:ship.fits.filter(x=>!r.fits.includes(x))},g);if(clash)throw new Error(clash);}};
- const ok=withPlacementSeedAnchor(hit.p,()=>mutate('砲と旋回台を配置',()=>{put(hit.p.slice(),n,fw);if(st.vmirror){const v=C.vmirrorPoint(ship,hit.p);if(Math.abs(v[1]-hit.p[1])>2*reach)put(v,[n[0],-n[1],n[2]],[fw[0],-fw[1],fw[2]]);}},'all',{whole:true}));
+ const ok=withPlacementSeedAnchor(hit.p,()=>mutate('砲と旋回台を配置',wholeOrNothing(()=>{put(hit.p.slice(),n,fw);if(st.vmirror){const v=C.vmirrorPoint(ship,hit.p);if(Math.abs(v[1]-hit.p[1])>2*reach)put(v,[n[0],-n[1],n[2]],[fw[0],-fw[1],fw[2]]);}}),'all'));
  if(ok===false||!made.length)return false;const parts=made.flatMap(r=>r.parts),fits=made.flatMap(r=>r.fits);
  designUI.pending=null;designUI.lastStamp={source:ship,list:'fits',ids:fits.map(x=>x.id),request:{hit},gen:eng.gen};showPreview({parts,fits});hoverLines=null;
  if(!designUI.continuous){st.multi={parts:new Set(parts.map(p=>p.id)),fits:new Set(fits.map(x=>x.id))};st.sel={list:'fits',id:fits[0].id};}
@@ -8774,10 +8776,10 @@ function placeGunSet(hit){
 function mountPlacedGun(){
  const f=st.sel?.list==='fits'?selItem():null;if(!C.gunCanMount?.(f)||C.gunSetOf(ship,f))return false;const links=fitLinks(f),of=q=>links.find(l=>!!l.z===q[0]&&!!l.y===q[1])?.fit||null,pairs=[[f,of([true,false])],[of([false,true]),of([true,true])]].map(q=>q[0]?q:[q[1],null]).filter(q=>q[0]&&!C.gunSetOf(ship,q[0]));
  const from=pairs.map(([g,twin])=>({ids:[g,twin].filter(Boolean).map(q=>q.id),at:g.p.slice(),twin:!!twin,copy:publicCopy(g),n:C.norm(g.tilt||g.n||C.AXES[g.a]),fw:C.fitFrameOf(g).fw})),gone=new Set(from.flatMap(q=>q.ids)),made={parts:[],fits:[]};
- const ok=mutate('砲を旋回台に載せる',()=>{const lines=structuredClone(ship.links||[]),to=new Map();for(const id of gone)C.removeItem(ship,'fits',id,false);for(const g of ship.fits)for(const k of ['tw','vt'])if(gone.has(g[k]))delete g[k];
+ const ok=mutate('砲を旋回台に載せる',wholeOrNothing(()=>{const lines=structuredClone(ship.links||[]),to=new Map();for(const id of gone)C.removeItem(ship,'fits',id,false);for(const g of ship.fits)for(const k of ['tw','vt'])if(gone.has(g[k]))delete g[k];
   for(const q of from){const tpl=C.gunTurntableTemplate(q.copy,q.n,q.fw);if(typeof techGenFresh==='function')for(const x of tpl.parts)techGenFresh('parts',x,null);const r=C.assemblyPlace(ship,tpl,q.at,{mirror:q.twin});if(r.error)throw new Error(r.error);if(r.fits.some(g=>g.float&&!g._onLoose))throw new Error('取り付ける面が見つかりません');q.ids.forEach((id,i)=>{if(r.fits[i])to.set('f'+id,'f'+r.fits[i].id);});made.parts.push(...r.parts);made.fits.push(...r.fits);}
   // The lines of current and heat its designer drew go to the same gun.
-  for(const l of lines)if(to.has(l.from)||to.has(l.to))(ship.links||=[]).push({...l,from:to.get(l.from)||l.from,to:to.get(l.to)||l.to});},'all',{whole:true});
+  for(const l of lines)if(to.has(l.from)||to.has(l.to))(ship.links||=[]).push({...l,from:to.get(l.from)||l.from,to:to.get(l.to)||l.to});}),'all');
  if(ok===false||!made.fits.length)return false;st.multi={parts:new Set(made.parts.map(p=>p.id)),fits:new Set(made.fits.map(g=>g.id))};st.sel={list:'fits',id:made.fits[0].id};showPreview(made);renderPanel();return true;
 }
 const GUN_LINE_STEPS=[[0,'前'],[45,'右前'],[90,'右'],[180,'後ろ'],[-90,'左'],[-45,'左前']];
