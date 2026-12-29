@@ -135,8 +135,9 @@ test('a design with one kind of gun and no settings has nothing to choose and fi
 test('the keys and the pad: Space and U hold the triggers, Y and the numbers choose; without a gun on the second trigger its key and button do nothing',async()=>{
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),cut=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i);assert.ok(i>=0&&j>i,a);return app.slice(i,j+b.length)+'\n';};
  // The page's own listeners (bindTrial) and what the pad does in flight (PAD_HOST), with the menus closed.
+ flight.run('globalThis.OPR={open:false}');/* 2026-12-30 the plan before a battle has keys of its own (js/app.js OPR): shut here */
  flight.run(`const heard={},window={addEventListener:(name,f)=>heard[name]=f},voy={},trialSetStick=()=>{},padContext=()=>'pilot',padScope=()=>null,padHudMenu=()=>null;`);
- flight.run(cut('const TRIAL_KEYS=','\nfunction trialKeyStick(){').replace(/function trialKeyStick\(\)\{$/m,'')+cut('function trialKeyStick(){','\n')+'\nvar OPR={open:false};'/* 2026-12-30 the plan's screen is shut (#425) */+cut(" window.addEventListener('keydown',e=>{if(!trial.on||OPR.open||e.ctrlKey",'trial.fireKey2=false;});\n')+cut('const PAD_HOST = {','\n  }};\n'));
+ flight.run(cut('const TRIAL_KEYS=','\nfunction trialKeyStick(){').replace(/function trialKeyStick\(\)\{$/m,'')+cut('function trialKeyStick(){','\n')+cut(" window.addEventListener('keydown',e=>{if(!trial.on||OPR.open||e.ctrlKey",'trial.fireKey2=false;});\n')+cut('const PAD_HOST = {','\n  }};\n'));
  const send=(name,code,o={})=>{flight.x.e={code,target:{matches:()=>false},preventDefault(){this.taken=true;},stopImmediatePropagation(){},...o};flight.run(`heard.${name}(e)`);return !!flight.x.e.taken;},pad=(name,...a)=>{flight.x.pad=a;return flight.run(`PAD_HOST.${name}(...pad)`);},shots=()=>t.turrets.filter(q=>{const n=q.shotAt;step(.6);return q.shotAt!==n;}).map(q=>q.id);
  const {w,t}=await walker();assert.equal(call('trialSecondTrigger'),true);
  assert.equal(send('keydown','KeyU'),true);assert.deepEqual([!!t.fireKey,t.fireKey2],[false,true]);assert.deepEqual(plain(shots()),plain(w.up));send('keyup','KeyU');assert.equal(t.fireKey2,false);

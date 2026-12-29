@@ -8,7 +8,7 @@ const clash = (a, d, o = {}) => { const b = G.createBattle(G.clashConfig(a, d, {
 const watch = (b, s) => { const seen = new Set();for (let i = 0; i < s && !b.result; i++) { G.step(b, 1);for (const q of b.shells || []) seen.add(q); }return [...seen]; };
 
 test('the howitzer on the long-barrelled Broadsword is a design like any other, and four of them are in the battalion', () => {
- const g = F.blueprints.broadsword_mavr_howitzer.ground, gun = g.guns[0];assert.equal(gun.name, '重砲');assert.ok(gun.lob[1] < 1100 && gun.lob[0] > 4e4, String(gun.lob));assert.deepEqual(plain(g.dims), plain(F.blueprints.broadsword_mavr_rail.ground.dims), 'the same vehicle');
+ const g = F.blueprints.broadsword_mavr_howitzer.ground, gun = g.guns[0];assert.equal(gun.name, '重砲');assert.ok(gun.lob[1] < 1100 && gun.lob[0] > 2e4/* 2026-12-30 22 km through the air, 50 km without it (docs/railgun-reach-2026-12-30.md) */, String(gun.lob));assert.deepEqual(plain(g.dims), plain(F.blueprints.broadsword_mavr_rail.ground.dims), 'the same vehicle');
  const row = G.makeArmy('empire', 'empireArmy').battalions.flatMap(b => b.companies).find(c => c.name === '火力・支援中隊');assert.deepEqual(plain(row.vehicles), {dv_broadsword_mavr_howitzer: 4, dv_broadsword_mavr_missile: 2, dv_broadsword_mavr_aa: 2});assert.ok(G.artilleryOf('empire').includes('dv_broadsword_mavr_howitzer'));
 });
 
