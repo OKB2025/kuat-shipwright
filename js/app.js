@@ -6332,7 +6332,7 @@ function dsHeadingPreview(){
 function dsHintHTML(){
  if(!designUI.quick||!designUI.armed)return '';
  const q=designUI.pending,last=designUI.lastStamp?.source===ship&&designUI.lastStamp.ids.some(id=>ship[designUI.lastStamp.list].some(p=>p.id===id)),bad=q?.state==='failed',text=bad?q.result?.error||'配置を検証できませんでした':last?'付けました':'艦をタップすると付きます';
- return `<p role="status"${bad?' class="bad"':''}>${esc(T(text))}</p>${dsHeadingHTML()}<div>${last&&!bad?`<button type="button" data-ds="fix">${esc(T('直す'))}</button>`:''}<button type="button" data-ds="adjust">${esc(T('設定'))}</button><button type="button" data-ds="drop">${esc(T('やめる'))}</button></div>`;
+ return `<p role="status"${bad?' class="bad"':last?' class="ds-on-now"':''}>${esc(T(text))}</p>${dsHeadingHTML()}<div>${last&&!bad?`<button type="button" data-ds="fix">${esc(T('直す'))}</button>`:''}<button type="button" data-ds="adjust">${esc(T('設定'))}</button><button type="button" data-ds="drop">${esc(T('やめる'))}</button></div>`;
 }
 // What a copy, a paste or an undo left selected is what the shelf shows, not the part of before.
 function dsFollow(){
