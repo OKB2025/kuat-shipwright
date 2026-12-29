@@ -120,7 +120,7 @@ test('geometry-only foil metadata creates runtime state without modifying its pr
 test('O toggles the runtime order in flight and shot mode while focused forms keep the key',()=>{
  run(app.match(/const TRIAL_KEYS=.*?;/)[0]);run(app.match(/const TRIAL_HOLD=.*?;/)[0]);
  const begin=app.indexOf(" window.addEventListener('keydown',e=>",app.indexOf('function bindTrial(){')),finish=app.indexOf('},true);',begin);
- assert.ok(begin>=0&&finish>begin);run(app.slice(begin,finish+'},true);'.length));
+ assert.ok(begin>=0&&finish>begin);run('globalThis.OPR={open:false}');/* 2026-12-30 the plan before a battle has keys of its own (js/app.js OPR): shut here */run(app.slice(begin,finish+'},true);'.length));
  run(`function pressO(tag='canvas',insideShotBar=false,repeat=false,editable=false){
   let prevented=0,stopped=0;
   const target={matches:selector=>selector.split(',').includes(tag),closest:selector=>insideShotBar&&selector==='#shotBar'?{}:null,isContentEditable:editable};
