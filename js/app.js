@@ -18197,25 +18197,40 @@ function voySiegeLoad(d, faction) {
  if (d.p?.cls?.station) return null;/* 2026-12-27 a station goes to no other planet: it lands nobody */
  const tpl = R.regimentOf(faction, R.plannedGround(d))/* 2026-12-30 a ship brings those it is planned for (docs/storm-first-2026-12-30.md) */, room = R.troopRoom(d.info, faction), per = R.COMPANY_TROOPS * tpl.companies.length;
  const fits = (air, ground) => { if (!d.info.stow) return true; const st = R.shipStow(d.info, air, [], ground); return !st.wings.some(q => q.unembarked > 0) && !st.vehicles.some(v => v.embarked < v.count); };
- for (let b = 4; b > 0; b--) for (const more of [2, 1]/* twice the walkers and tanks (not the speeders) where the hangar has the room: a fortress wears them down */) {
-  const veh = {}; for (const t of tpl.companies) for (const [k, n] of Object.entries(tpl.vehicles[t] || {})) veh[k] = (veh[k] || 0) + n * b * (R.VEHICLES[k]?.size >= .1 ? more : 1);
+ for (let b = 4; b > 0; b--) for (const more of [2, 1, 0]/* twice the walkers and tanks (not the speeders) where the hangar has the room: a fortress wears them down; 2026-12-30 none, where there is none for the barges that bring them */) {
+  const veh = {}; for (const t of tpl.companies) for (const [k, n] of Object.entries(tpl.vehicles[t] || {})) { const m = n * b * (R.VEHICLES[k]?.size >= .1 ? more : 1); if (m) veh[k] = (veh[k] || 0) + m; }
   const force = () => { const rows = Object.entries(veh).map(([type, count]) => ({kind: 'vehicle', type, count}));return R.canonGround([{kind: 'troops', count: per * b}, ...rows, ...R.carrierRows(per * b, faction, room, rows)/* 2026-12-28 a ship without quarters for them brings them in vehicles */], faction, room); }, craft = g => voyLanderRows(R.defaultAir(d.info, faction, [], g)); let ground = force(), landers = craft(ground);
   // 2026-12-29 (docs/real-landing-craft-2026-12-29.md) Vehicles that no craft aboard takes down stay out of the load (a ship that lands brings its own).
   if (!d.p?.landing?.ok) for (let i = 0; i < 4; i++) { const no = Object.keys(veh).filter(k => !landers.some(q => R.landerTakes(q.craft, k))); if (!no.length) break; for (const k of no) delete veh[k]; ground = force(); landers = craft(ground); }
-  if (!landers.length || !fits(landers, ground)) continue;
-  // (under fire everything should come down in one wave: up to three times the craft, in at most two fifths of the hangar)
-  const wave = landers.map(q => ({...q, n: Math.min(12, q.n * 3)})), cap = d.info.hangarCap || 0;
-  while (wave.some((q, i) => q.n > landers[i].n) && (wave.reduce((n, q) => n + q.n * R.CRAFT[q.craft].size, 0) > cap * .4 || !fits(wave, ground))) { const more = k => wave[k].n - landers[k].n + (C.craftLift(wave[k].craft).hung ? 0 : .5)/* 2026-12-30 of two the one that hangs vehicles stays: they take the most trips */, i = wave.reduce((m, q, k) => more(k) > more(m) ? k : m, 0); wave[i].n--; }
+  if (!landers.length) continue; const wave = d.p?.landing?.ok ? landers : voyLandCraft(d, faction, ground, landers); if (!wave || !fits(wave, ground)) continue;
   return {ground, landers: wave};
  }
  return null;
 }
-// Loads ships that bring no ground force yet, the roomiest first, until they match the garrison they will meet (or half of them carry). The fighters give up the room the landing force needs.
+// 2026-12-30 (docs/siege-landers-2026-12-30.md) No more of them than its craft have down within VOY_LAND.by s, and as many craft as that takes: a Victory brought four battalions and one barge, a Providence as many and seats for one man in nine. All ★: share: of the hangar, for the craft; small: a hangar below this size gives all it has; alone: no force hangs on fewer craft.
+const VOY_LAND = Object.freeze({by: 1560, share: .6, small: 60, alone: 4});
+// How often a craft comes down within that time.
+const voyLandTrips = k => { const d = GD.craftDescent(k), F = GD.FLIGHT; return 1 + Math.max(0, Math.floor((VOY_LAND.by - d) / (2 * d + F.ready + F.ramp))); };
+// The craft that have a force down in time, out of those this ship can launch: [{craft, n}], or null where its hangar does not take them. ground: regiments; craft: those the ship would take for it (R.defaultAir).
+function voyLandCraft(d, faction, ground, craft) {
+ const t = {troops: 0, veh: {}}, pick = new Map(), room = (d.info.hangarCap || 0) * ((d.info.hangarCap || 0) < VOY_LAND.small ? 1 : VOY_LAND.share), size = k => R.CRAFT[k].size, lift = k => C.craftLift(k); for (const r of ground) { const q = R.regimentTotals(r); t.troops += q.troops; for (const [k, n] of Object.entries(q.vehicles)) t.veh[k] = (t.veh[k] || 0) + n; }
+ const base = R.factionBase(faction), pool = Object.keys(R.CRAFT).filter(k => { const c = R.CRAFT[k]; return lift(k) && !lift(k).hung && (c.snapshot ? [faction, base, 'any'].includes(c.faction) : C.CRAFT_TYPES[k]?.design && [faction, base].includes(c.side)) && (!d.info.stow || R.shipStow(d.info, [{craft: k, n: 1}]).wings[0]?.deployable > 0); });
+ let men = t.troops; const loads = new Map();
+ for (const [k, n] of Object.entries(t.veh)) { const v = R.VEHICLES[k], c = (v.size < .1 ? [...craft.map(q => q.craft), ...pool]/* a speeder goes with the men */ : craft.map(q => q.craft)).filter(c => R.landerTakes(c, k)).sort((a, b) => size(a) / (lift(a).hung || 1) - size(b) / (lift(b).hung || 1))[0]; if (!c) return null; loads.set(c, (loads.get(c) || 0) + n / (lift(c).hung || Math.max(1, Math.floor(lift(c).size / v.size)))); men -= n * (v.seats || 0); }
+ for (const [c, n] of loads) { pick.set(c, Math.ceil(n / voyLandTrips(c) - 1e-9)); men -= lift(c).troops * pick.get(c) * voyLandTrips(c); }
+ if (men > 0) { const l = pool.filter(k => lift(k).troops > 0).map(k => ({k, n: Math.ceil(men / Math.min(lift(k).troops, 1200 * (lift(k).doors || 1)) / voyLandTrips(k) - 1e-9)})).sort((a, b) => a.n * size(a.k) - b.n * size(b.k) || (a.k < b.k ? -1 : 1))[0]; if (!l) return null; pick.set(l.k, (pick.get(l.k) || 0) + l.n); }
+ const n = [...pick.values()].reduce((a, b) => a + b, 0); if (n < VOY_LAND.alone && [...pick.keys()].every(k => size(k) < 200)) { const k = [...pick.keys()].sort((a, b) => size(a) - size(b))[0]; pick.set(k, pick.get(k) + VOY_LAND.alone - n); }
+ const used = () => [...pick].reduce((a, [k, n]) => a + n * size(k), 0); if (used() > room) return null;
+ // (under fire everything should come down in one wave: up to three times the craft, in at most two fifths of the hangar)
+ const most = new Map([...pick].map(([k, n]) => [k, n * Math.min(3, voyLandTrips(k))])); for (let on = true; on;) { on = false; for (const k of [...pick.keys()].sort((a, b) => pick.get(a) / most.get(a) - pick.get(b) / most.get(b))) if (pick.get(k) < most.get(k) && used() + size(k) <= (d.info.hangarCap || 0) * .4) { pick.set(k, pick.get(k) + 1); on = true; break; } }
+ const out = []; for (const [k, n] of pick) for (let left = n; left > 0; left -= 12) out.push({craft: k, n: Math.min(12, left), name: `第${out.length + 1}輸送中隊`, wingNo: Math.floor(out.length / 6) + 1, groupNo: 1, ...(R.CRAFT[k].snapshot ? {design: R.CRAFT[k].snapshot} : {})}); return out;
+}
+// Loads ships that bring no ground force yet, the roomiest first, until they match the garrison they will meet (or half of them carry, two at least). The fighters give up the room the landing force needs.
 function voySiegeFit(ships, faction, fort) {
  const want = [0, 1500, 2500, 4000][fort] || 2500, rows = ships.map(sh => ({sh, d: voyShipDesign(sh)})).filter(x => x.d?.info && !(x.sh.ground || []).length).sort((a, b) => R.troopRoom(b.d.info, faction) - R.troopRoom(a.d.info, faction) || (b.d.info.hangarCap || 0) - (a.d.info.hangarCap || 0)); let n = 0;
  const have = () => { const f = voySiegeForce(ships); return f.landers + f.down ? f.troops + f.vehicles * 60 : 0; };
  for (const {sh, d} of rows) {
-  if (have() >= want || n >= Math.max(1, Math.ceil(ships.length / 2))) break; const L = voySiegeLoad(d, faction); if (!L) continue;
+  if (have() >= want || n >= Math.max(2/* 2026-12-30 both of two */, Math.ceil(ships.length / 2))) break; const L = voySiegeLoad(d, faction); if (!L) continue;
   const rest = (sh.air || []).filter(q => !C.craftLift(q.craft)), short = () => { const t = {...sh, ground: L.ground, air: [...L.landers, ...rest]}, st = d.info.stow ? voyStow(t, d) : null; return st ? st.wings.some(q => q.unembarked > 0) || st.carried.some(q => q.unembarked > 0) || st.vehicles.some(v => v.embarked < v.count) : R.airTotals(t.air).size > (d.info.hangarCap || d.info.slotCap || 0); };
   while (rest.length && short()) rest.pop(); sh.ground = L.ground; sh.air = [...L.landers, ...rest]; n++;
  }
