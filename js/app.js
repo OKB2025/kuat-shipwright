@@ -26026,7 +26026,7 @@ function gdWhy(ctx, q) {
 const gdCountUnits = us => us.filter(u => u.order.type !== 'join').length || us.length;/* those that catch up with their platoon are part of it */
 const GD_DOING = {move: '移動中', form: '隊形調整中', join: '小隊に合流中', fight: '交戦中', take: '目標地点に到着', land: '未着', hold: '待機中', noway: '経路なし', shut: '前がふさがれている', lame: '損傷で移動不可', ride: '乗車中', rank: '戦列で前進中', volley: '一斉射撃中'};
 // 2026-12-28 A long battle (Ground.DEPTH): what a unit has left, what its company is at, and whether orders reach it.
-const GD_TEAM = {wait: '予備', next: '交代を待つ', out: '後ろで補給', guard: '段列を護衛', cover: '撤退を援護', leave: '撤退中'}, gdPct = v => Math.round(100 * v);
+const GD_TEAM = {wait: '予備', next: '交代を待つ', out: '後ろで補給', guard: '段列を護衛', post: '指揮所', cover: '撤退を援護', leave: '撤退中'}, gdPct = v => Math.round(100 * v);
 const gdDepth = (b, u) => { const q = GD.depthUnit?.(b, u);if (!q) return '';if (q.stock != null) return q.back ? `集積所へ（${Math.max(1, Math.ceil(q.back / 60))}分で戻る）` : `積み荷 ${gdPct(q.stock)}%`;return [q.deaf ? '命令が届かない' : GD_TEAM[q.st] || '', q.charge != null ? `蓄電 ${gdPct(q.charge)}%` : '', q.rounds != null && q.rounds < .995 ? `弾 ${gdPct(q.rounds)}%` : ''].filter(Boolean).join(' · '); };
 // 2026-12-28 The gunship that a platoon has to itself (docs/republic-platoon-gunships-2026-12-28.md).
 const GD_BIRD = {ready: '艦で待機', back: '帰艦中', fly: '飛行中', down: '着陸中'}, gdBird = (b, u) => { const q = u.flies && u.n + u.pending > 0 ? GD.birdOf(b, u) : null;return q ? `乗機 ${q.no}番機（${GD_BIRD[q.state]}）` : ''; };

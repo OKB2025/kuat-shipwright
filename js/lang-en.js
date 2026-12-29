@@ -16154,3 +16154,43 @@ Object.assign(root.KS_EN.terms,{
  "砲の揺架": "Gun Cradle"
  });
 })(typeof window!=='undefined'?window:globalThis);
+// 2026-12-30 roles, supply and command by the plan, in a siege (docs/plan-to-battle-2026-12-30.md)
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "{0}：指揮所を開設した": "{0}: the command post is set up",
+ "{0}：第{1}戦闘団の指揮所を開設した": "{0}: the command post of Battle Group {1} is set up",
+ "{0}：要塞の指揮所を失った。新しい命令は届かない": "{0}: the command post in the fortress is lost. No new orders get through",
+ "{0}：艦隊と連絡が戻り、命令が届く": "{0}: in touch with the fleet again, orders get through",
+ "{0}：指揮所はまだ無く、艦隊とも連絡が切れた。命令が届かない": "{0}: no command post yet, and the fleet cannot be reached. Orders do not get through",
+ "{0}：惑星の司令部が指揮を引き継いだ": "{0}: the planet's headquarters has taken over command",
+ "{0}：上空の艦隊が指揮を引き継いだ": "{0}: the fleet overhead has taken over command",
+ "{0}：上空の艦隊が第{1}戦闘団の指揮を引き継いだ": "{0}: the fleet overhead has taken over Battle Group {1}",
+ "{0}：補給の揚陸艇の乗員が指揮を引き継いだ": "{0}: the crews of the supply craft have taken over command",
+ "{0}：補給の揚陸艇の乗員が第{1}戦闘団の指揮を引き継いだ": "{0}: the crews of the supply craft have taken over Battle Group {1}",
+ "{0}：要塞の倉庫と工場を失った。補給も修理もできない": "{0}: the stores and the workshop of the fortress are lost. No more supplies or repairs",
+ "{0}：補給の揚陸艇を失った": "{0}: a supply craft is lost",
+ "{0}：補給の揚陸艇が、積み荷を取りに艦へ戻る": "{0}: a supply craft goes back to its ship for more",
+ "{0}：物資を積んだ揚陸艇が降り、補給を始める": "{0}: landing craft with stores come down and begin to supply",
+ "{0}：交代を命令": "{0}: ordered to be relieved",
+ "{0}：下げて補給させる": "{0}: sent back to resupply",
+ "第{0}戦闘団の第{1}大隊": "Battalion {1} of Battle Group {0}",
+ "指揮所が無く、命令が届きません": "No command post: orders do not get through",
+ "補給の揚陸艇が降りていません": "No supply craft are down",
+ "敵の陣地に近すぎます": "Too close to the enemy's positions",
+ "揚陸艇が降りられる平らな所がありません": "No level ground for landing craft here",
+ "戦場の外です": "Outside the battlefield",
+ "自分の段の目標へ向かう": "Goes for the objective of its step",
+ "後ろで待ち、前が減ると入る。傷んだ大隊と交代する": "Waits behind, goes in as the front thins out, and relieves worn battalions",
+ "補給地点のそばで守る": "Stands guard by the supply point",
+ "補給地点": "Supply Point",
+ "第{0}戦闘団 指揮所": "Command Post of Battle Group {0}",
+ "物資を積んだ揚陸艇が降りる所": "Where landing craft with stores come down",
+ "命令を出す所。失うと命令が届かない": "Where orders come from. Without it none get through",
+ "交代する": "Is relieved",
+ "交代しない": "Stays",
+ "補給の揚陸艇がもう無い": "No supply craft are left",
+ "艦隊と切れていて、補給が降りられない": "Cut off from the fleet: no supplies can come down",
+ "補給の揚陸艇が向かっている": "Supply craft are on their way",
+ "補給の揚陸艇はまだ降りていない": "No supply craft are down yet",
+ "要塞の倉庫を失った": "The stores of the fortress are lost"
+ });
+})(typeof window!=='undefined'?window:globalThis);
