@@ -58,3 +58,11 @@ test('the Arquitens: the plate stands just before the reactor, and one T of deck
  const S=C.computeStats(s);for(const p of decks){assert.equal(S.info[p.id].doors.length,3,p.label);assert.ok(!S.decks[p.id].cut);}assert.ok(!code(S,'hangar-cut')&&!code(S,'deck-feed'));
  near(S.launch,.2136,.0005);const W=Object.fromEntries(S.plannedAviation.wings.map(w=>[w.name,[w.embarked,w.deployable]]));assert.deepEqual(Object.values(W),[[4,4],[1,1]]);near(S.aviation.rawConnectedCapacity,S.aviation.rawCapacity,1e-9);
 });
+
+// 2026-12-30 (user「11両に直してマージ」): with the rooms' sides told right, two of the C-9979's 11 MTT had no place; the holds at the front wing's roots are 27 m wide now, two abreast.
+test('the C-9979 stows the load it lands: 11 MTT, two abreast in each root of the front wing, and 103 AAT',()=>{
+ const s=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/c9979_lander/design.json.gz'))))),S=C.computeStats(s),V=S.plannedAviation.vehicles,load=C.CRAFT_TYPES.c9979.carry.holds;
+ assert.deepEqual(Array.from(V,v=>[v.count,v.embarked,v.deployable]),[[load.mtt,load.mtt,load.mtt],[load.aat,load.aat,load.aat]]);
+ const boxes=s.parts.filter(p=>p.k==='zoneHangar');assert.equal(boxes.length,2);for(const b of boxes)assert.equal(V[0].placed.find(([id])=>C.zoneRooms(s).find(r=>r.id===id).c[2]*b.c[2]>0&&Math.abs(C.zoneRooms(s).find(r=>r.id===id).c[2])<30)?.[1],2,b.label);
+ assert.equal(S.coreRate,1);assert.ok(S.weaponBudget>0);assert.ok(!code(S,'ground-vehicles')&&!code(S,'hangar-cut'));
+});

@@ -201,9 +201,9 @@
   },
   "c9979_lander": {
    "file": "assets/source/examples/c9979_lander.json.gz",
-   "gzip_sha256": "90c45fb564dc233532cf1bb9d92daba24ecc77728cb08142cf506a0f62eb9146",
-   "source_sha256": "e65b19ca6115f7ea5e963f4529b87a9261ad6772b4ba89a647fe79aa61d2712a",
-   "source_bytes": 473777
+   "gzip_sha256": "b26245ccf7cf33ca80e9ee74f19cb3d93355b445718aacd76d2184200f4cc085",
+   "source_sha256": "87be0554453e94b9e94d5096b470b26f52661c7d914822163e4ce437002c59b5",
+   "source_bytes": 474153
   },
   "cargo_spaceship": {
    "file": "assets/source/examples/cargo_spaceship.json.gz",
