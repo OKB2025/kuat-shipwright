@@ -11,18 +11,22 @@ test('the name, side and length the user settled, and no window parts',()=>{
  assert.equal(part(/灯|窓/).length,0,'no window or lamp part (user「窓のパーツ」は置かなくていい)');assert.equal(d.fits.filter(f=>C.FITS[f.k].window).length,0);assert.equal(d.lights,'white','the hull lights are the game\'s own');
 });
 test('its guns are the Mon Calamari ball turrets of the weapon list, the main ones in the catalogue\'s own pods, and every one is seated',()=>{
- const n={};for(const f of d.fits)n[f.k]=(n[f.k]||0)+1;assert.deepEqual(n,{monCal80:26,monCal34:30});
- const pods=d.parts.filter(q=>/^moncal_pod_/.test(q.skinAsset||''));assert.equal(pods.length,26);assert.ok(pods.every(q=>q.skinAsset==='moncal_pod_55B'));
+ const n={};for(const f of d.fits)n[f.k]=(n[f.k]||0)+1;assert.deepEqual(n,{monCal70:30,monCal34:30},'thirty of 70 TT, the author\'s number (user「近づけてから」)');
+ const pods=d.parts.filter(q=>/^moncal_pod_/.test(q.skinAsset||''));assert.equal(pods.length,30);assert.ok(pods.every(q=>q.skinAsset==='moncal_pod_55B'));
  const line=read('js/app.js').split('\n').find(l=>l.startsWith('const WEAPONS = ['));for(const k of Object.keys(n)){assert.equal(!!C.FITS[k].catalogHidden,false,k);assert.ok(line.includes("'"+k+"'")||line.includes('C.R24_NEW_GUN_KEYS')&&C.R24_NEW_GUN_KEYS.includes(k),k+' is in the weapon list');}
  const t=C.deserialize(J(d));C.remount(t,{keepFitPose:true});assert.equal(t.fits.filter(f=>f.float).length,0,'none hangs free');
+});
+test('the 70 TT ball is a gun of the list for every design: the 80 TT ball\'s model and reach, a smaller shot charged sooner by the same input',()=>{
+ const a=C.FITS.monCal70,b=C.FITS.monCal80;assert.equal(a.tt,70);assert.equal(a.asset,b.asset);assert.deepEqual([a.fm,a.hm,a.wm],[b.fm,b.hm,b.wm]);assert.equal(a.gunRule.rangeM,b.gunRule.rangeM);near(a.cycle/b.cycle,70/80,1e-9,'time to charge');near(a.power/b.power,1,1e-9,'input');
+ const line=read('js/app.js').split('\n').find(l=>l.startsWith('const WEAPONS = ['));assert.ok(line.includes("'monCal70'"));assert.match(read('js/lang-en.js'),/"70TT 単装球状ターボレーザー": "70 TT Single Ball Turbolaser"/);
 });
 test('every machine and gun has its generation; the credit stands in the game\'s credits',()=>{
  for(const q of d.parts)if(q.k!=='struct')assert.equal(q.techGen,6,q.label);for(const f of d.fits)assert.equal(f.techGen,6);
  assert.match(read('index.html'),/data-credit="ships-fractalsponge"[^\n]*MC70スター・クルーザー/);assert.ok(!/fractal/i.test(JSON.stringify(d)),'and not on the design');
 });
-test('no warning; two thirds of the Imperial II\'s output, nine driven nozzles, and the hangar under the belly reaches its mouth',()=>{
+test('no warning; the Imperial II\'s output and with it its shield, nine driven nozzles, and the hangar under the belly reaches its mouth',()=>{
  const t=C.deserialize(J(d)),S=C.computeStats(t);assert.equal((S.warnings||[]).length,0,(S.warnings||[]).map(w=>w.text).join(' / '));
- near(S.power/9.981e24,2/3,.02,'output against the Imperial II');near(S.hyperClass,1,.03,'hyperdrive');assert.ok(S.accelG>2500&&S.accelG<2900,'G '+S.accelG);assert.ok(S.mass>8e8&&S.mass<9.4e8,'mass '+S.mass);
+ const isd=data.designs.imperial2.p;near(S.power/9.981e24,1,.02,'output against the Imperial II');near(p.shieldBuffer/isd.shieldBuffer,1,.02,'shield against the Imperial II');near(S.hyperClass,1.05,.03,'hyperdrive');assert.ok(S.accelG>3700&&S.accelG<4000,'G '+S.accelG);assert.ok(S.mass>8e8&&S.mass<9.4e8,'mass '+S.mass);
  const E=d.parts.filter(q=>q.k==='engine');assert.equal(E.length,9);for(const q of E)assert.equal(d.parts.find(o=>o.id===q.machineryId)?.k,'engineCore',q.label);
  assert.deepEqual(d.hatches.map(h=>[h.k,h.face]),[['ray','aft']]);const bays=t.parts.filter(q=>q.k==='hangar'),zones=C.zoneRooms(t).filter(z=>z.k==='hangar');assert.equal(bays.length,1);assert.equal(zones.length,1);assert.ok(C.aviationConnected(bays[0],zones[0]));for(const q of [...bays,...zones])assert.equal(S.info[q.id].doors.length,1,q.label);
  assert.deepEqual(d.plannedAir.map(r=>r.count),[12,12,12,4]);assert.equal(S.plannedAviation.deployableCount,40);

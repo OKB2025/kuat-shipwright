@@ -10574,10 +10574,13 @@ for(const [key,asset,name,short,barrels,boltTT,type,mass,crew,cost,desc]of CAPIT
 }
 // Diagram-scaled Mon Calamari balls, with whole-body traverse and elevation.
 // Bolt energy is independent of the native envelope measured from the drawings.
-const MON_CAL_TURRET_KEYS=Object.freeze(['monCalPD','monCal34','monCal80','monCal200','monCal200Triple','monCal150Ion']);
+const MON_CAL_TURRET_KEYS=Object.freeze(['monCalPD','monCal34','monCal70','monCal80','monCal200','monCal200Triple','monCal150Ion']);
 const MON_CAL_TURRET_MODELS=[
  ['monCalPD','moncal_pd_triple','100kt 3連装球状点防御レーザー','100kt 球状PD 3連装',3,1e-7,.2,350,3,30000,6,true,false],
  ['monCal34','moncal_single34','34TT 単装球状ターボレーザー','34TT 単装球',1,34,1,1600,5,150000,.2,false,false],
+ // 2026-12-28 (user, of the MC70's main guns: 「近づけてから」, its author gives them 70 TT; 「専用パーツとして作るのでは無く実際にユーザーも兵装一覧から呼び出せるようにして」):
+ // the 80 TT ball firing 70 TT, for every design. The same model (it fits the gun pods' mounts), so the same reach; a smaller shot charges sooner.
+ ['monCal70','moncal_single80','70TT 単装球状ターボレーザー','70TT 単装球',1,70,1,2230,7,205000,.2,false,false],
  ['monCal80','moncal_single80','80TT 単装球状ターボレーザー','80TT 単装球',1,80,1,2400,7,220000,.2,false,false],
  ['monCal200','moncal_single200','200TT 単装球状ターボレーザー','200TT 単装球',1,200,1,4000,10,400000,.2,false,false],
  ['monCal200Triple','moncal_triple200','200TT 3連装球状ターボレーザー','200TT 球3連装',3,200,1,12000,24,1100000,.2,false,false],
@@ -10826,7 +10829,7 @@ const GUN_RULES=Object.freeze({
  // 2026-12-17 (user「PDFの式のみで」): every gun flies by this, a gun off the sheet by its model's longest barrel; a shot's charge is its TT
  // plus the heat its charging loses (tlHeat, ionHeat), with no compression, coil or bore factor.
  r24:Object.freeze({tlMps:180e3,ionMps:144e3,refBarrelM:20,tlHalfS:5,ionHalfS:4,tlHeat:.03,ionHeat:.05/* 蓄電時の発熱: TL・PD 3 %, ION 5 % of the charge received */}),
- monCalRatio:Object.freeze({monCal200Triple:1.45,monCal200:1.75,monCal150Ion:1.5,monCal80:1.55,monCal34:1.0}),
+ monCalRatio:Object.freeze({monCal200Triple:1.45,monCal200:1.75,monCal150Ion:1.5,monCal80:1.55,monCal70:1.55,monCal34:1.0}),
  borrowedBore:.6/* a model barrel without a bore: 0.6 of its outer diameter */,
  laserBore:Object.freeze({})/* 2026-12-17 (user「砲の太さ0.4の規則も破棄で」): the point defence's set 0.40 m bore is dropped; its bore is its modelled barrel's, like every other laser (was {pd:.40}) */,
  // 2026-11-25 (user, above): the shot of each barrel, TT. The models keep their drawn barrels.
