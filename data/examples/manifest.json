@@ -1599,9 +1599,9 @@
   },
   "k7_nubian": {
    "design": {
-    "sha256": "fbf494512a63c0e989cba3fefe78ee7c8c620bb8117f6dd596a850946c10d10a",
-    "jsonSha256": "ca1f69131e49d6248583f670d66f3d935b14ed515f8c9d98c6a3e37db0aaca0a",
-    "blueprintSha256": "85f07aa4c0105f221ad47c6a4d52e47b1ec64cb2b2e460bb49e6cca840aa4a6f"
+    "sha256": "9aae9dd44206771cecc6802552b210afafbf0261b2d0fc4fdff48fb9479ccd85",
+    "jsonSha256": "973223fcfe112d5cd819febc5b43414c2e203aa2ad003d63df199459c40ee6a2",
+    "blueprintSha256": "ae55eee8baa8fe01c6fe6bc0770ae39a060e6773a2a51b413d37a28a1aab4e17"
    },
    "listing": {
     "name": "K7 Nubian Light Freighter",
@@ -1612,7 +1612,7 @@
     "civil": "light"
    },
    "craft": {
-    "sha256": "3e3c89991b3968df200159d3508585fcfa3728b921861e11218723c023508063"
+    "sha256": "164c46eeba5bf547b8fc81bea17cebe80cca94def798f191d94b5ce77395adb2"
    }
   },
   "kappa_shuttle": {
@@ -1826,12 +1826,12 @@
   },
   "lucrehulk": {
    "combat": {
-    "sha256": "cb750f5bf417f25f9aac31f357250a13dba1a100811a202cf00a549e442184ac"
+    "sha256": "c9529bd6728ea8b52c2a9279336e8cc489aa0ba2f009613d73a955197a97d791"
    },
    "design": {
-    "sha256": "8a0e9b5f2e4839fadb16001640a85b367e8c1b8786f86633c7ac35c95bcb0536",
-    "jsonSha256": "cb25c06bd3d9f17984ab59a7f3e2dd052b5e4814ae20bc106d3e27bd6fbaee2e",
-    "blueprintSha256": "e477166fc3670dca4b291d463164dc667808ba32204258fe10780e070c3ef28e"
+    "sha256": "6bad11571e6207e40ecd90c393c04eabbbd850c861c473103ed7d98e14c5ce3b",
+    "jsonSha256": "5eb353fb55011faf79ecc8c08e03abb1d69d6d27600393f69440ef522c0a9516",
+    "blueprintSha256": "d615086ad2a8942a9fd3621590e39c7568c325b698a4cb2ae72954ac954ef0cd"
    },
    "listing": {
     "name": "Lucrehulk-class Droid Control Ship",
@@ -1841,8 +1841,8 @@
     "craft": false
    },
    "prepared": {
-    "sha256": "4fe0825f1a16bbadd95ebf2788e6298eca69c86e1972114e2a2e1c12e6fd5843",
-    "jsonSha256": "7b8141603c3520f0efb9736021abd4059fcc5fbc70a7f146e281464bd5f5afb8"
+    "sha256": "dded2a02c4bccf37cb651d6f0dfbfb90bfe3399184b7d8a70def0f6b26e6c68e",
+    "jsonSha256": "a60b524ff2a5d1d6cc6695581db9928dfc6c8efdceca9793cabb0ada96e4180f"
    }
   },
   "marauder": {
@@ -2052,12 +2052,12 @@
   },
   "orbital_spaceport": {
    "combat": {
-    "sha256": "3897ac224c709a7c32d68aca5bac9636e35734658373ac1a7b8e1a02163190a9"
+    "sha256": "927540182b2fedebc46392ebef1eb529a20836fd69241628a8cd40411cd7f302"
    },
    "design": {
-    "sha256": "6c8ab681b4f64a29adf5a6502c4c1facbe4aa3efb960bd19fc02e42c440ac68b",
-    "jsonSha256": "029c8cf5a87fb975390de8c7f72ac88b374bb5ebc86e58a3c1dc3ff55ad7bb8f",
-    "blueprintSha256": "58ff540ce6337e0e18f87c06bad7fbfd4c702684751d70b5ee96145672ec008d"
+    "sha256": "1d02483864350a2cabd10cb591f98cc85422230677ad195b7a7951f0eb55db26",
+    "jsonSha256": "b33e822e498d96194349794fce1183c19349ee031521b595ab4019ade87b7c1a",
+    "blueprintSha256": "c09df136ae8635c99f950008fc57c13a84dfe7622685e9fe5692a27854669641"
    },
    "listing": {
     "name": "軌道宇宙港",
