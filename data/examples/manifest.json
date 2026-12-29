@@ -684,16 +684,16 @@
   },
   "c9979_lander": {
    "combat": {
-    "sha256": "d829c90fc1410eafce4b79cc4d17e4e25abf524dcc11fc4abe25e63173fc2385"
+    "sha256": "c32e57e0e278b302fedc75af3687ce3e106c87b9cb5cdaeb5e38090a1a502a22"
    },
    "design": {
-    "sha256": "aeb611a88dcc97e2bb5c274fbc4433e92ea6adf858ae742a362be0398dfe68dd",
-    "jsonSha256": "6dc6e6e8ec34d3c7bbae3d8a918da89eb4140eb2de84614aa30a6e9714ed6206",
-    "blueprintSha256": "af3b65effb7f8d66651f38c463e32a3e46970ac7771b0123f0a0efbf6fdc8e47"
+    "sha256": "e31bf66706790685cba6ca466dc580ff9ea08be02dcbd5192028de61317fbf9d",
+    "jsonSha256": "bb1f865f0e4adc074781b42dab47a84ee5c1cc5dc2966a60bc2a49560acd232f",
+    "blueprintSha256": "26dc4b85adaf9079dc4bfa62e059af6bdd0b333db5b75b00c479130a27b930c9"
    },
    "prepared": {
-    "sha256": "fd5830829257434a172982fa9fca99b6766b4b492c535a72f20556dfb3142822",
-    "jsonSha256": "54ff7096db7de7a531346e6d5e4daa0a72a367e3471fde0f4e22ca387e435c91"
+    "sha256": "a693366f0b9dacfb61faeecde296476a9ec1e9cce6b264fc83b1aa49713b5284",
+    "jsonSha256": "c49cb57a61e1c96520355ddaec50373fe55cdf78e088a285c92e45a8362155c6"
    },
    "listing": {
     "name": "C-9979 上陸艇",

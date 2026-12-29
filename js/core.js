@@ -17055,7 +17055,7 @@ function hullDetour(u,G,dest){
  for(let i=0;i<3;i++){const d=q[i]-p[i];if(Math.abs(d)<1e-9){if(Math.abs(p[i])>=B[i])return null;continue;}const s=(-B[i]-p[i])/d,e=(B[i]-p[i])/d;a=Math.max(a,Math.min(s,e));z=Math.min(z,Math.max(s,e));}
  if(!(a<z))return null;const k=Math.abs(p[1])>=B[1]?z:a;return add(G.pos,bodyToWorld(G,[p[0]+(q[0]-p[0])*k,(p[1]<0?-1:1)*B[1]*1.15,p[2]+(q[2]-p[2])*k]));
 }
-const HULL_CLEAR=Object.freeze({ahead:8,far:4000,over:1.3,slow:3,rise:.25,sweep:32});/* ★ s; m; times the two half heights; m/s; m/s a metre still wanting; s */
+const HULL_CLEAR=Object.freeze({ahead:8,far:4000,over:1.3,slow:3,rise:.25,sweep:36/* 32 before 2026-12-30: six in echelon with the Venator's new figures touched as they came about */});/* ★ s; m; times the two half heights; m/s; m/s a metre still wanting; s */
 // How far a ship looks ahead for one of its own side in its way, for the grid (with 100 m/s to spare, as speeds change within a step).
 function hullReach(u){return craftUnit(u)?0:Math.min(HULL_CLEAR.far,(len(u.velocity||[0,0,0])+100)*HULL_CLEAR.ahead);}
 // 2026-12-29 The least way two hulls with their bows up or down have to each other, now and while they go on moving and turning as they do for the next HULL_CLEAR.sweep s: in a formation that comes

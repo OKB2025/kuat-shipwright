@@ -5133,6 +5133,7 @@ root.KS_EN={
   "設計の準備が完了しました": "The designs are ready",
   "この艦はまだ艦隊に編成できません": "This ship cannot be added to a fleet yet",
   "艦を準備できません": "Unable to prepare the ships",
+  "作例の艦を準備できません": "Unable to prepare the example ships",
   "設計を読み込む…": "Load a design…",
   "設計を読み込む": "Load a design",
   "設計の一覧を読み込み中…": "Loading the list of designs…",
