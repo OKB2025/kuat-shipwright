@@ -80,7 +80,7 @@ test('the pilot’s switch of the holding force goes when the pilot leaves: the 
  const ways=[...app.matchAll(/\b\w+\.manual ?= ?false;/g)];assert.equal(ways.length,2);for(const m of ways)assert.match(app.slice(m.index,m.index+330),/trialHoldingLeave\(\w+\)/);
 });
 test('the trial’s record 0→全速 is not taken across a change of the holding force: each has its own full speed',()=>{
- const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),a=app.indexOf(' const r=trial.rec,vmax='),b=app.indexOf(' if(Math.abs(trial.rudder)===2',a);assert.ok(a>0&&b>a);
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),a=app.indexOf(' const r=trial.rec,vmax='),b=app.indexOf(' if(Math.abs(typeof trialHelm===',a)/* 2026-12-28 (user「地上兵器や艦船、航空機の操作UIも…作り直して」, docs/control-ui-2026-12-28.md): the stick is the helm */;assert.ok(a>0&&b>a);
  const trial={rec:{top:0},t:0,vf:0,controlSpeed:null},unit={cruising:true},cx=vm.createContext({C,trial,unit,p:{maxSpeed:875},trialThrottleCommand:()=>1});vm.runInContext('globalThis.step=()=>{'+app.slice(a,b)+'};',cx);
  const go=(t,v)=>{trial.t=t;trial.vf=v;trial.controlSpeed=unit.cruising?13130:null;cx.step();};
  go(0,0);assert.ok(trial.rec.run);go(1.8,6400);assert.ok(trial.rec.run);delete unit.cruising;go(1.85,6400);assert.equal(trial.rec.run,null,'the shot brought the force on: the run is off');assert.equal(trial.rec.accel,undefined);
