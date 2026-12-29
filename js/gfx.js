@@ -2756,9 +2756,15 @@ void main(){float d=length(vQ);if(d>=1.0)discard;float o=1.0-smoothstep(0.985,1.
  if(vK.x<1.5){float z=sqrt(1.0-d*d),f=pow(1.0-z,2.5);f*=o*(0.35+0.65*n);gl_FragColor=vec4(mix(vC.rgb,vec3(1.0),0.5*f)*f*vC.a,0.3*f*vC.a);return;}
  float w=vK.y,u=(1.0-d)/w,a=u<1.0?smoothstep(0.0,0.22,u)*(1.0-smoothstep(0.22,1.0,u)):0.0;a=a*n+0.10*n*smoothstep(0.25,1.0,d)*o;gl_FragColor=vec4(mix(vC.rgb,vec3(1.0),0.45*a)*a*vC.a,0.35*a*vC.a);}`;
 
+// 2026-12-29 (docs/city-first-sight-2026-12-29.md) A program is asked for in one go and looked at only when it is needed: a browser makes it ready beside the page as long as nobody asks how it went. begun: those asked for ahead of their first use (prepareWorld), by the texts they are made of.
+const begun = new WeakMap();
+function compileBegin(gl, vs, fs) {
+  const mk = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }, p = gl.createProgram(), all = [mk(gl.VERTEX_SHADER, vs), mk(gl.FRAGMENT_SHADER, fs)]; for (const s of all) gl.attachShader(p, s); gl.linkProgram(p); return {p, all};
+}
+function compileAhead(gl, vs, fs) { let L = begun.get(gl); if (!L) begun.set(gl, L = new Map()); const k = vs + '\0' + fs; if (!L.has(k)) L.set(k, compileBegin(gl, vs, fs)); return L.get(k).p; }
 function compile(gl, vs, fs) {
-  const mk = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
-  const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  const L = begun.get(gl), k = vs + '\0' + fs, was = L?.get(k); if (was) L.delete(k); const {p, all} = was && gl.isProgram?.(was.p) !== false/* not one of before the context was lost */ ? was : compileBegin(gl, vs, fs);
+  for (const s of all) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   const u = {}, a = {};
   const nu = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let k = 0; k < nu; k++) { const n = gl.getActiveUniform(p, k).name; u[n] = gl.getUniformLocation(p, n); }
@@ -2929,7 +2935,7 @@ class Renderer {
     this.makeStars();
   }
   dispose() {
-    this.disposed=true;const gl=this.gl;if(!gl||gl.isContextLost())return;
+    this.disposed=true;const gl=this.gl;if(!gl||gl.isContextLost())return;for(const q of begun.get(gl)?.values()||[])gl.deleteProgram(q.p);begun.delete(gl);
     for(const B of [...(this.breaks?.keys()||[])])this.dropBreak(B);const sets=[this.meshes,this.lines,this.points,this.bars,this.puffs,this.shocks,...Array.from(this.fleetCache?.values()||[],a=>a.meshes)];
     for(const set of sets)for(const item of Object.values(set||{}))for(const k of ['pos','nor','uv','col','idx','size'])if(item[k])gl.deleteBuffer(item[k]);
     for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,...Object.values(this.pglobes||{}),this.pcanopy,this.ptree,this.pgrove,this.pyard,this.prock,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck,this.pscrap,this.pskyshield])if(p?.p)gl.deleteProgram(p.p);
@@ -3223,7 +3229,7 @@ class Renderer {
   }
   setSurfaceSelection(ship,ids=[]){this.surfaceShip=ship;this.surfaceSelection=ids.slice();this._surfaceSelection=this.surfaceSelection;this.setLines('surfaces',surfaceSelectionLines(ship,ids));}
   draw(opt={}) {
-    const gl = this.gl;if(this.disposed||gl.isContextLost())return false;this.resize();
+    const gl = this.gl;if(this.disposed||gl.isContextLost())return false;this.resize();if(opt.planet)this.prepareWorld(opt.planet);if(this.ahead)this.aheadStep();
     if(this._surfaceSelection!==this.surfaceSelection)this.setSurfaceSelection(this.surfaceShip,this.surfaceSelection||[]);
     gl.colorMask(true,true,true,true);gl.depthMask(true);gl.disable(gl.SCISSOR_TEST);
     this.postBegin(opt);
@@ -3441,7 +3447,7 @@ class Renderer {
     const gl = this.gl;
     // v22 a program per kind of world, compiled the first time that kind is drawn
     const map = worldOf(planet), scars = scarsOf(planet), pk = map && map.kind ? 10 : Math.max(0, Math.min(9, Math.round(planet.kind || 0))), snear = near && pk && pk !== 3, key = pk + (snear ? 'n' : '') + (scars ? 's' : '');this.pplanets = this.pplanets || {};/* near: with the small patterns of closeUp */
-    if (this.pplanets[key] === undefined) { try { this.pplanets[key] = compile(gl, VS_BG, (this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define PDERIV\n' : '') + '#define PK ' + pk + '\n' + (snear ? '#define PNEAR 9000.0\n' : '') + (scars ? `#define SCARS ${SCAR_MOST}\n` : '') + FS_PLANET); } catch (e) { console.error(e); this.pplanets[key] = null; } }
+    if (this.pplanets[key] === undefined) { try { this.pplanets[key] = compile(gl, VS_BG, this.planetText(pk, snear, scars)); } catch (e) { this.pplanets[key] = this.programLost('planet', e); } }
     const p = this.pplanets[key]; if (!p) return;
     const inv = M4.inv(m.VP); if (!inv) return;
     if (this.globeOn) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); } else gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(planet.veil > 0 ? gl.ONE : gl.SRC_ALPHA, planet.veil > 0 ? gl.ONE_MINUS_SRC_COLOR/* seen through the air by day: its light is added to the sky's */ : gl.ONE_MINUS_SRC_ALPHA);
@@ -3459,10 +3465,27 @@ class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(p.a.aP);
   }
+  // The texts of the planet's and the ground's programs, and what is drawn over a world that is a city or has towns, asked for ahead: when the world is first seen, or while a trial there is made ready. The first sight of the city then waits for nothing that could have been done before.
+  planetText(pk, near, scars) { return (this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define PDERIV\n' : '') + '#define PK ' + pk + '\n' + (near ? '#define PNEAR 9000.0\n' : '') + (scars ? `#define SCARS ${SCAR_MOST}\n` : '') + FS_PLANET; }
+  groundText() { return (this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define PDERIV\n' : '') + FS_GROUND; }
+  prepareWorld(planet) {
+    const kind = planet?.kind || 0, done = this.worldsReady || (this.worldsReady = new Set()), gl = this.gl; if (!planet || done.has(kind)) return; done.add(kind); const all = !!(WORLD_GROUND[kind] || WORLD_GROUND[0]).city; if (!all && !LAND.kinds[kind]?.towns || gl.isContextLost()) return;
+    if (this.inst === undefined) this.inst = gl.getExtension?.('ANGLE_instanced_arrays') || null; if (all && !kind && !this.pplanets?.['0']) compileAhead(gl, VS_BG, this.planetText(0, false, false));
+    const L = this.ahead || (this.ahead = []), ask = (key, what, vs, fs) => { if (this[key] === undefined) L.push({key, what, vs, fs, p: compileAhead(gl, vs, fs), n: 0}); };
+    ask('pground', 'ground', VS_BG, this.groundText()); if (this.inst) { ask('pcity', 'city', VS_CITY, FS_CITY); if (all) ask('pcars', 'cars', VS_CARS, FS_CARS); }
+  }
+  // Those asked for ahead are taken over between two pictures, one at a time, once the browser says that they are ready (or, where it cannot say, some pictures later); one that is needed sooner is waited for where it is drawn.
+  aheadStep() {
+    const L = this.ahead; if (!L?.length) return; const gl = this.gl; if (gl.isContextLost()) return; if (this.parallel === undefined) this.parallel = gl.getExtension?.('KHR_parallel_shader_compile') || null; const X = this.parallel;
+    this.ahead = L.filter(q => this[q.key] === undefined); const q = this.ahead.find(q => ++q.n > (X ? 1 : 40) && (!X || gl.getProgramParameter(q.p, X.COMPLETION_STATUS_KHR))); if (!q) return;
+    try { this[q.key] = compile(gl, q.vs, q.fs); } catch (e) { this[q.key] = this.programLost(q.what, e); }
+  }
+  // A program that this device cannot make: it is said on the screen (app), not only in the console, where nothing else stands in for what it draws.
+  programLost(what, e) { console.error(e); if (!this.gl.isContextLost()) this.onProgramLost?.(what); return null; }
   // ground: {P: the flown vehicle's place about the planet's centre (the view's origin), R: the planet's radius, sun, star}; shadows: the units' shadow maps
   drawGround(m, ground, shadows) {
     const gl = this.gl;
-    if (this.pground === undefined) { try { this.pground = compile(gl, VS_BG, (this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define PDERIV\n' : '') + FS_GROUND); } catch (e) { console.error(e); this.pground = null; } }
+    if (this.pground === undefined) { try { this.pground = compile(gl, VS_BG, this.groundText()); } catch (e) { this.pground = this.programLost('ground', e); } }
     const p = this.pground, inv = p && M4.inv(m.VP); if (!p || !inv) return;
     const eye = m.eye, E = [0, 1, 2].map(i => ground.P[i] + eye[i]), r = Math.hypot(...E), h = r - ground.R; if (!(h > 0)) return; landUse(ground.land || null); if (this.landIs !== landS) { this.dropCity(); this.dropLand(); this.landIs = landS; }/* the ground of another world */ const grove = landS ? this.groveNow : null/* of the picture before */; this.groveNow = null; cityWorld(ground.kind || 0); if (this.city && this.cityOf !== cityLand) this.dropCity();/* the city of another world */ this.cityOf = cityLand; const city = this.cityState(ground, E, h);
     const wrap = x => ((x % GROUND_PERIOD) + GROUND_PERIOD) % GROUND_PERIOD, S = this.sh, M = new Float32Array(16 * GROUND_SHADOWS), T = new Float32Array(4 * GROUND_SHADOWS), K = new Float32Array(2 * GROUND_SHADOWS); let n = 0;
@@ -3500,7 +3523,7 @@ class Renderer {
   }
   drawCity(m, ground, S) {
     if (!S?.on || !(S.high > 0)) return; const gl = this.gl, X = this.inst, T = CITY.cell, E = [0, 1, 2].map(i => ground.P[i] + m.eye[i]), r = Math.hypot(...E), up = E.map(x => x / r);
-    if (this.pcity === undefined) { try { this.pcity = compile(gl, VS_CITY, FS_CITY); } catch (e) { console.error(e); this.pcity = null; } } const p = this.pcity; if (!p) return;
+    if (this.pcity === undefined) { try { this.pcity = compile(gl, VS_CITY, FS_CITY); } catch (e) { this.pcity = this.programLost('city', e); } } const p = this.pcity; if (!p) return;
     const Q = this.city || (this.city = {mesh: this.cityModels || (this.cityModels = {}), buf: gl.createBuffer(), list: null, sets: []}), step = 256, at = [Math.round(S.u / step), Math.round(S.v / step)], key = [...at, S.low > 0, ground.clear ? 1 : 0].join();
     // The squares within reach, when the eye has gone a quarter of a square: [what, x, z, w, d, height, turn, seed, reach] from the place `at`.
     if (Q.key !== key || Q.gone !== (ground.ruins?.n || 0) && (Q.ruins !== ground.ruins || performance.now() - Q.when > 110/* ms: under heavy fire not for every shot */)) { Q.when = performance.now(); Q.ruins = ground.ruins; Q.gone = ground.ruins?.n || 0; Q.plans = []; const ruins = ground.ruins; Q.key = key; Q.at = [at[0] * step, at[1] * step]; Q.list = []; Q.look = null; const i0 = Math.floor(S.u / T), j0 = Math.floor(S.v / T), n = Math.ceil(CITY.reach / T), W = S.town, w0 = W ? Math.floor((W.u - W.r) / T) : -Infinity, w1 = W ? Math.floor((W.u + W.r) / T) : Infinity, z0 = W ? Math.floor((W.v - W.r) / T) : -Infinity, z1 = W ? Math.floor((W.v + W.r) / T) : Infinity;
@@ -3580,7 +3603,7 @@ class Renderer {
   // The land of the other worlds, tile by tile: the nearer, the finer. Q.leaf: the tiles that make up the ground now, on which hulls and rounds are felt too (landGround).
   drawLand(m, ground, E, h, shadow) {
     const kind = ground.kind || 0, K = LAND.kinds[kind]; if (!K || ground.air == null || h > LAND.from * 1.07) return; const above = this.globeHas(ground); if (above && h > GLOBE.full * 1.4) { this.landDrawn = this.canopyDrawn = 0; return; } const gl = this.gl;
-    if (this.pland === undefined) { try { this.pland = compile(gl, VS_LAND, (ground.thin ? '' : '#define RAYS\n') + FS_LAND); } catch (e) { console.error(e); this.pland = null; } } const p = this.pland; if (!p) return;
+    if (this.pland === undefined) { try { this.pland = compile(gl, VS_LAND, (ground.thin ? '' : '#define RAYS\n') + FS_LAND); } catch (e) { this.pland = this.programLost('land', e); } } const p = this.pland; if (!p) return;
     const eye = m.eye, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], r = Math.hypot(...E), up = E.map(x => x / r), A = ground.a, B = ground.b, u = ground.uv[0] + dot(eye, A), v = ground.uv[1] + dot(eye, B), first = !this.land || this.land.kind !== kind, burst = first && !(above && h > GLOBE.from);
     if (first) this.dropLand(); const Q = this.land || (this.land = {kind, tiles: new Map(), leaf: new Map(), n: 0}), t0 = performance.now(), over = Math.max(0, h - Math.max(0, landGround(kind, u, v, Q))), top = LAND.levels - 1; Q.n++;
     if (!Q.grid) { const n = LAND.cells, G = []; for (let b = 0; b <= n; b++) for (let a = 0; a <= n; a++) G.push(a, b, 0); for (const f of [k => [k, 0], k => [k, n], k => [0, k], k => [n, k]]) for (let k = 0; k <= n; k++) G.push(...f(k), 1); const I = landIndex(); Q.grid = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, Q.grid); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(G), gl.STATIC_DRAW); Q.index = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, Q.index); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW); Q.count = I.length; }
@@ -3667,7 +3690,7 @@ class Renderer {
   }
   // The trees one by one: chunks of WOODS.chunk m round the eye and on the field of a battle (ground.box: [u, v, u, v]), each an instanced draw; ground.thin: fewer, on a phone.
   drawTrees(m, ground, {u, v, A, B, h, up, over, W, look}) {
-    const gl = this.gl, S = landS, C1 = WOODS.chunk, box = ground.box; if (this.inst === undefined) this.inst = gl.getExtension?.('ANGLE_instanced_arrays') || null; const X = this.inst; if (!X || over > WOODS.box[1]) { this.treesDrawn = this.treeTris = 0; return; } if (this.ptree === undefined) { try { this.ptree = compile(gl, VS_TREE, FS_TREE); } catch (e) { console.error(e); this.ptree = null; } } const p = this.ptree; if (!p) return;
+    const gl = this.gl, S = landS, C1 = WOODS.chunk, box = ground.box; if (this.inst === undefined) this.inst = gl.getExtension?.('ANGLE_instanced_arrays') || null; const X = this.inst; if (!X || over > WOODS.box[1]) { this.treesDrawn = this.treeTris = 0; return; } if (this.ptree === undefined) { try { this.ptree = compile(gl, VS_TREE, FS_TREE); } catch (e) { this.ptree = this.programLost('trees', e); } } const p = this.ptree; if (!p) return;
     const Q = this.trees || (this.trees = {chunks: new Map(), mesh: {}, n: 0}), t0 = performance.now(), first = !Q.chunks.size, want = [], R0 = Math.sqrt(Math.max(0, WOODS.near ** 2 - Math.min(over, WOODS.near) ** 2)); Q.n++;
     const off = (i, j) => Math.hypot(Math.max(0, i * C1 - u, u - (i + 1) * C1), Math.max(0, j * C1 - v, v - (j + 1) * C1), over), add = (i0, j0, i1, j1, all) => { for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const d = off(i, j); if (all ? d > 5200 : d > WOODS.near) continue; const k = i + '|' + j; if (!want.some(q => q[0] === k)) want.push([k, i, j, d]); } };
     if (R0 > 0) add(Math.floor((u - R0) / C1), Math.floor((v - R0) / C1), Math.floor((u + R0) / C1), Math.floor((v + R0) / C1), false); if (box) add(Math.floor(box[0] / C1), Math.floor(box[1] / C1), Math.floor((box[2] - 1) / C1), Math.floor((box[3] - 1) / C1), true); want.sort((a, b) => a[3] - b[3]);
@@ -3700,7 +3723,7 @@ class Renderer {
   groveLook(p, x) { const gl = this.gl; if (p.u.uGrove) { gl.uniform4f(p.u.uGrove, ...(x ? [x.on, x.tall, x.top, x.wood / 165] : [0, 60, 0, 1])); gl.uniform4f(p.u.uGrove2, ...(x ? [x.at[0], x.at[1], x.under, 1] : [0, 0, 0, 1])); } }
   // The groves: the chunks' trees simple, those near the eye in full, the slender ones between them, and the floor.
   drawGroves(m, ground, {u, v, A, B, h, up, over, W, look}, want, Q) {
-    const gl = this.gl, S = landS, C1 = WOODS.chunk, X = this.inst, thin = ground.thin, all = want.map(([k, i, j, d]) => [Q.chunks.get(k), i, j, d]).filter(q => q[0]?.K && q[0].n); if (!all.length) return; if (this.pgrove === undefined) { try { this.pgrove = compile(gl, VS_GROVE, (thin ? '' : '#define RAYS\n') + FS_GROVE); } catch (e) { console.error(e); this.pgrove = null; } } const p = this.pgrove; if (!p) return;
+    const gl = this.gl, S = landS, C1 = WOODS.chunk, X = this.inst, thin = ground.thin, all = want.map(([k, i, j, d]) => [Q.chunks.get(k), i, j, d]).filter(q => q[0]?.K && q[0].n); if (!all.length) return; if (this.pgrove === undefined) { try { this.pgrove = compile(gl, VS_GROVE, (thin ? '' : '#define RAYS\n') + FS_GROVE); } catch (e) { this.pgrove = this.programLost('trees', e); } } const p = this.pgrove; if (!p) return;
     const t0 = performance.now(), a = p.a, far = x => ((x % GROUND_FAR) + GROUND_FAR) % GROUND_FAR, on = (k, i, j) => landGround(S.kind, i, j, this.land), mesh = (name, level) => { const key = 'g' + name + level; let M = Q.mesh[key]; if (!M) { const V = groveMeshes.make(name, level); M = Q.mesh[key] = {b: gl.createBuffer(), n: V.length / 9}; gl.bindBuffer(gl.ARRAY_BUFFER, M.b); gl.bufferData(gl.ARRAY_BUFFER, V, gl.STATIC_DRAW); } return M; };
     // Gathered anew once the eye has gone a few metres, or while the ground under it is still getting finer.
     const G = Q.gather || (Q.gather = {sets: {}, floor: new Map(), at: null, when: 0}), K0 = all[0][0].K, close = K0.close * (thin ? .7 : 1), slim = GROVE.thin * (thin ? .6 : 1) * (K0.gap ? 1 : 1.9), low = GROVE.floor * (thin ? .62 : 1), late = Q.n - G.when > 12 && G.sat < 6;
@@ -3736,7 +3759,7 @@ class Renderer {
   // The lights of the traffic, over what is drawn already.
   drawCars(m, ground) {
     const E = [0, 1, 2].map(i => ground.P[i] + m.eye[i]), r = Math.hypot(...E), S = this.cityState(ground, E, r - ground.R); if (!S?.on || !(S.low > 0)) return; const gl = this.gl, up = E.map(x => x / r);
-    if (this.pcars === undefined) { try { this.pcars = compile(gl, VS_CARS, FS_CARS); } catch (e) { console.error(e); this.pcars = null; } } const p = this.pcars; if (!p) return; const Q = this.city; if (!Q) return;
+    if (this.pcars === undefined) { try { this.pcars = compile(gl, VS_CARS, FS_CARS); } catch (e) { this.pcars = this.programLost('cars', e); } } const p = this.pcars; if (!p) return; const Q = this.city; if (!Q) return;
     if (!Q.cars) { const F = [], N = 100; let k = 0; for (let line = -5; line <= 6; line++) for (let way = 0; way < 4; way++) for (let y = 0; y < 4; y++) for (let i = 0; i < N; i++) F.push(line, way, (i + .8 * cityRand(k, 1, 9)) / N, cityRand(k, 2, 9), y, cityRand(k++, 3, 9)); Q.cars = gl.createBuffer(); Q.carN = F.length / 6; gl.bindBuffer(gl.ARRAY_BUFFER, Q.cars); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(F), gl.STATIC_DRAW); }
     const T = CITY.cell, L = CITY.line, wrap = (x, n) => ((x % n) + n) % n, i = Math.floor(S.u / T), j = Math.floor(S.v / T), day = Math.max(0, Math.min(1, (up[0] * ground.sun[0] + up[1] * ground.sun[1] + up[2] * ground.sun[2] + .10) / .35)), dpr = this.dpr || (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1);
     gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); this.cityLight(p, ground, S, up);
