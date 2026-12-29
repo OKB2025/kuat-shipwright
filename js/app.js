@@ -23396,7 +23396,7 @@ const CAMP_STATION_STEPS = [
 // ---- 陸戦部隊の演習 (PLAN-025, stage 7) ----
 // The ground battle's own screen (gdBattle) with a small exercise of Core's (Ground.campaignDrill) and the guide's box over it. Whatever the end, the stage is done.
 function campGround() {
- const slot = camp.slot, land = typeof gsLand === 'function' ? gsLand(2, 24) : null, cfg = GD.campaignDrill(land), need = GD.recordsFor(cfg.sides.flatMap(s => s.forces)), run = camp.runs = (camp.runs || 0) + 1;gdLetGo(need);showBusyOverlay('演習場を準備中…');
+ const slot = camp.slot, land = typeof gsLand === 'function' ? {...gsLand(2, 24), free: false}/* a lesson of some minutes: on the small field with its edge, as the words of the lesson have it */ : null, cfg = GD.campaignDrill(land), need = GD.recordsFor(cfg.sides.flatMap(s => s.forces)), run = camp.runs = (camp.runs || 0) + 1;gdLetGo(need);showBusyOverlay('演習場を準備中…');
  gdWhenBuilt(() => {
   hideBusyOverlay();const b = gdBattle(cfg, {title: '陸戦部隊の演習', done: b => campGroundDone(slot, b)});if (!b) return;
   vtutStop();Object.assign(vtut, {on: true, free: true, steps: CAMP_GROUND_STEPS, kicker: 'キャンペーン · 陸戦部隊の演習', min: false, armed: true, pos: ''});vtutGo(0);clearInterval(vtut.timer);vtut.timer = setInterval(vtutTick, 300);vtutHiStart();
@@ -24108,7 +24108,7 @@ function gsLand(kind, seed, flat = false, wide = false, at = null, biome = null,
 const GS_PLAIN = Object.freeze({free: true, at: () => [0, null]});
 // 2026-12-28 (user「森林もバイオームを作って」) The woods of the field are those that are drawn there (Gfx.landWoods), clear, once Core has chosen them, about the objectives and where one comes down (gsOpen: Core's map.clear); none where a city stands.
 function gsWoods(g, biome) {
- const S = g.site.S, u0 = g.site.uv[0] - 1500, v0 = g.site.uv[1] - 1000; if (biome === 'city' || biome === 'burnt') g.bare = [{u: g.site.uv[0], v: g.site.uv[1], r: 1e7}]; else { g.cover = (x, y) => Gfx.woodsAt(S, u0 + x, v0 + y) > .5 ? 1 : 0; g.stand = (x, y) => Gfx.groveAt(S, u0 + x, v0 + y); } S.clear = g.bare;
+ const S = g.site.S, u0 = g.site.uv[0] - 1500, v0 = g.site.uv[1] - 1000; if (biome === 'city' || biome === 'burnt') g.bare = [{u: g.site.uv[0], v: g.site.uv[1], r: 1e7}]; else { g.cover = (x, y) => { const was = S.clear;S.clear = g.bare/* Core clears its places itself: the same whether they are being looked at or not */;const w = Gfx.woodsAt(S, u0 + x, v0 + y);S.clear = was;return w > .5 ? 1 : 0; }; g.stand = (x, y) => Gfx.groveAt(S, u0 + x, v0 + y); } S.clear = g.bare;
 }
 // The ground at a point of the land and the water over it (as gsCorner has them), and how far it is to the bank of a river (m).
 function gsPoint(g, u, v, fine) { const K = Gfx.LAND.kinds[g.site.kind]; return Gfx.landWith(g.site.S || null, () => { const h = Gfx.landAt(g.site.kind, u, v, fine), w = Math.max(K.sea > -5 ? 0 : -1e4, Math.abs(Gfx.landAt.river) < 1.4 ? Gfx.landAt.water : -1e4); return [h, w > h ? w : null, Gfx.landAt.water > -1e3 ? Gfx.landAt.shore : 1e9]; }); }
@@ -24136,7 +24136,7 @@ function groundParent(key,n,sun){
 const GS_BORROWS = ['ground', 'landUV', 'landS', 'landBox', 'sysKey', 'P', 't', 'fx', 'puffs', 'dying', 'wrecks', 'blasts', 'shocks', 'bolts', 'vbolts', 'cbolts', 'missiles', 'battle', 'asset', 'field', 'ruins', 'air0', 'low', 'turrets', 'booms', 'wounds', 'chart', 'foeCraft', 'ownCraft', 'foeMissiles', 'craftGhosts', 'cord', 'targets', 'drones', 'camF'];
 // b: the battle; o.sys: the description of the world for the 3D views (voySysDesc), without it a world of its kind. true: the scene is on.
 function gsOpen(b, o = {}) {
- if (gs.on) gsClose(); const kind = b?.map?.kind; if (trial.on || !view || renderHealth.lost || renderRetryTimer) return false; const at = b.planet?.at || null, land = gsLand(kind, b.seed, gsFlat(b), gsWide(b), at, b.map.biome, b.map.lie); if (!land) return false; if (land.cover) land.site.S.clear = [...land.bare, ...(b.map.clear || []).map(z => ({u: land.site.uv[0] + z[0] - 1500, v: land.site.uv[1] + z[1] - 1000, r: z[2] || 165}))];
+ if (gs.on) gsClose(); const kind = b?.map?.kind; if (trial.on || !view || renderHealth.lost || renderRetryTimer) return false; const at = b.planet?.at || null, land = gsLand(kind, b.seed, gsFlat(b), gsWide(b), at, b.map.biome, b.map.lie); if (!land) return false; gsClear(land, b);
  const was = {cam: JSON.parse(JSON.stringify(view.cam)), off: [...view.off], scale: view.renderScale, sys: SYSTEMS.gs, trial: Object.fromEntries(GS_BORROWS.map(k => [k, trial[k]]))}, like = Object.values(SYSTEMS).find(s => s.key !== 'gs' && !s.noBody && s.planet?.kind === kind && !s.planet.ring);
  const own = at && SYSTEMS[at.planet.world], S = o.sys || (own?.planet?.kind === kind ? own : null) || like || SYSTEMS.coruscant, sun = tv.norm(Array.isArray(S.sun) ? S.sun : S.sun?.dir || [-.384, .5, .776]);
  SYSTEMS.gs = {...S, key: 'gs', noBody: false, planet: {...S.planet, kind, look: at ? at.planet.look : S.planet.kind === kind ? S.planet.look : null, world: at ? at.planet.world : null, axis: at ? at.planet.axis : S.planet.axis, radius: at ? at.planet.radius : S.planet.radius}, sun: sun[1] > .25 ? sun : tv.norm([sun[0], .42, sun[2]])/* a battle is fought by day */};
@@ -24173,6 +24173,9 @@ function gsModels() {
  (async () => { for (const k of want) { if (gs.b !== b) return; try { const a = await gsModel(k); if (gs.b === b) gs.assets.set(k, a); } catch (e) { console.warn('ground battle: no model', k, e?.message || e); } } })();
 }
 // The first picture: the landing zone from the south, or the field from the player's side.
+// The woods that are drawn stand clear of the objectives and of where one comes down, wherever that is now.
+const gsClear = (land, b) => { if (land.cover) land.site.S.clear = [...land.bare, ...(b.map.clear || []).map(z => ({u: land.site.uv[0] + z[0] - 1500, v: land.site.uv[1] + z[1] - 1000, r: z[2] || 165}))]; };
+function gsCleared() { GV.frame = null; if (GV.relief?.free) { GV.relief.tiles.clear(); GV.relief.id = GV.reliefs = (GV.reliefs || 0) + 1; } if (!gs.on || !gs.b?.map.free) return; gsClear(gs.land, gs.b); gs.about = null; gs.stands = null; view?.dropTrees?.(); }
 function gsStart() { const b = gs.b, a = b.sides.find(s => s.role === 'attack'), mine = b.units.filter(u => u.side === 0 && u.landed && u.n > 0), c = view.cam; let [x, y] = Array.isArray(b.map.lz) ? b.map.lz : [a?.lz ?? 1500, b.map.H - 250]; if (mine.length && a?.id !== 0) { x = mine.reduce((s, u) => s + u.pos[0], 0) / mine.length; y = mine.reduce((s, u) => s + u.pos[1], 0) / mine.length; c.th = -Math.PI / 2; } if (b.map.free && mine.length) { const m = [0, 1].map(i => mine.reduce((s, u) => s + u.pos[i], 0) / mine.length), l = mine.filter(u => u.kind !== 'fort'), q = (l.length ? l : mine).reduce((p, u) => { const d = Math.hypot(u.pos[0] - m[0], u.pos[1] - m[1]) - (u.kind === 'veh' ? 400 : 0); return !p || d < p.d ? {d, u} : p; }, null).u; [x, y] = q.pos; const f = b.map.objectives[2].pos; c.th = Math.atan2(y - f[1], x - f[0]); }/* a field without an edge is too wide to see from its middle: behind one of those that stand there, looking to the enemy */ gs.focus = [x, y]; gs.h = gsGround(x, y); }
 
 // ---------- the figures ----------
@@ -24583,10 +24586,10 @@ const landDust = new WeakMap(), LAND_MARK = {flash: .9, dust: 45/* s */, r: 130,
 function landView() {
  const r = trial.rts, w = r?.w, S = trialSys(), P = S.planet; if (!w?.landings?.length || !view || typeof World === 'undefined') return null; const eye = tv.add(trial.P, view.eye()), up = tv.norm(eye), R0 = P.radius, dip = R0 / tv.len(eye), focal = view.canvas.height / (2 * Math.tan((view.cam.fov || .72) / 2)), specks = [], marks = [];
  for (const L of w.landings) { const b = L.b, at = b?.planet?.at; if (L.sys !== r.sys || L.done || !at?.n || !L.place) continue; const land = gsLand(b.map.kind, b.seed, gsFlat(b), gsWide(b), at, b.map.biome, b.map.lie); if (!land?.site.S) continue; const to = (x, y, h) => tv.scale(Globe.dirAt(L.place, x, y), R0 + h);/* where the battle is in the space of the fleets */ if (tv.dot(tv.norm(to(1500, 1000, 0)), up) < dip) continue;/* behind the planet */
-  const h = gsFloor(land, 1500, 1000)[0], add = (p, L1, col) => { const d = tv.len(tv.sub(p, eye)), px = L1 * focal / d; if (px >= .02) specks.push(tv.sub(p, trial.P), L1, px, d, col); };
-  for (const u of b.units) if (u.n > 0 && u.landed !== false && gdUnitVisible(b, u)) add(to(u.pos[0], u.pos[1], h), u.kind === 'veh' ? 12 : u.kind === 'fort' ? 24 : 6, GS_SPECK[gsFac(b.sides[u.side].faction)] || [214, 222, 232]);
+  const h0 = gsFloor(land, 1500, 1000)[0], far = b.map.free ? b.map.far : null, h = (x, y) => far ? far(x, y) : h0, add = (p, L1, col) => { const d = tv.len(tv.sub(p, eye)), px = L1 * focal / d; if (px >= .02) specks.push(tv.sub(p, trial.P), L1, px, d, col); };
+  for (const u of b.units) if (u.n > 0 && u.landed !== false && gdUnitVisible(b, u)) add(to(u.pos[0], u.pos[1], h(u.pos[0], u.pos[1])), u.kind === 'veh' ? 12 : u.kind === 'fort' ? 24 : 6, GS_SPECK[gsFac(b.sides[u.side].faction)] || [214, 222, 232]);
   let D = landDust.get(b); if (!D) landDust.set(b, D = {l: [], seen: new WeakSet()}); for (const f of b.fx || []) if ((f.k === 'n' || f.k === 'air') && f.at && !D.seen.has(f)) { D.seen.add(f); D.l.push({t: f.t, at: f.at, k: Math.max(.4, f.wide || 1)}); } D.l = D.l.filter(f => b.time - f.t < LAND_MARK.dust).slice(-90); const now = b.time + (b.acc || 0);
-  for (const f of D.l) { const a = Math.max(0, now - f.t), p = tv.sub(to(f.at[0], f.at[1], h + 20 + a * 6), trial.P), k = 1 - a / LAND_MARK.dust, s = LAND_MARK.wide * f.k * (.35 + .65 * Math.min(1, a / 12)); if (a < LAND_MARK.flash) marks.push(p, LAND_MARK.r * f.k * 2.4, [255, 214, 150, 255]); marks.push(p, s, [150, 138, 122, Math.round(150 * k * k)]); } }
+  for (const f of D.l) { const a = Math.max(0, now - f.t), p = tv.sub(to(f.at[0], f.at[1], h(f.at[0], f.at[1]) + 20 + a * 6), trial.P), k = 1 - a / LAND_MARK.dust, s = LAND_MARK.wide * f.k * (.35 + .65 * Math.min(1, a / 12)); if (a < LAND_MARK.flash) marks.push(p, LAND_MARK.r * f.k * 2.4, [255, 214, 150, 255]); marks.push(p, s, [150, 138, 122, Math.round(150 * k * k)]); } }
  return specks.length || marks.length ? {specks, marks} : null;
 }
 function gsSpeck(P, d, L, g, col) {
@@ -24653,7 +24656,7 @@ function gsView(cv) {
  return {W, H, dpr, k: 1, rot: false, p, w: (px, py) => gsHitGround(px + r.left, py + r.top), m3: true};
 }
 function gsHitGround(cx, cy) {
- const q = view.ray(cx, cy); if (!q) return [...gs.focus]; const at = t => tv.add(trial.P, tv.add(q.o, q.d, t)), gap = t => { const p = at(t), m = gsMap(p); return tv.len(p) - gsR() - gsGround(m[0], m[1]); }; let t = 0, last = 0; for (let i = 0; i < 260; i++) { const g = gap(t); if (g <= 0) { let lo = last, hi = t; for (let j = 0; j < 10; j++) { const m = (lo + hi) / 2; if (gap(m) <= 0) hi = m; else lo = m; } t = hi; break; } last = t; t += Math.max(1.5, g * .5); if (t > 1e6) break; } return gsMap(at(t));
+ const q = view.ray(cx, cy); if (!q) return [...gs.focus]; const at = t => tv.add(trial.P, tv.add(q.o, q.d, t)), gap = t => { const p = at(t), m = gsMap(p); return tv.len(p) - gsR() - gsGround(m[0], m[1]); }; let t = 0, last = 0; for (let i = 0; i < 260; i++) { const g = gap(t); if (g <= 0) { let lo = last, hi = t; for (let j = 0; j < 10; j++) { const m = (lo + hi) / 2; if (gap(m) <= 0) hi = m; else lo = m; } t = hi; break; } last = t; t += Math.max(1.5, g * .5); if (t > 1e6) return gs.land?.free && gs.b?.map.free ? null : gsMap(at(t)); } return gsMap(at(t));
 }
 // One picture. real: seconds since the last; speed: how fast the battle runs (0: it stands).
 function gsFrame(now, real, speed) {
@@ -24744,7 +24747,7 @@ function gdOpen(mode) {
 }
 function gdClose() {
  cancelAnimationFrame(GV.raf);GV.raf = 0;if (typeof gsClose === 'function') gsClose();const el = GV.el;if (el) { el.hidden = true; el.innerHTML = ''; }
- document.body.classList.remove('gnd-on', 'gnd-up');GV.b = null;GV.mode = null;GV.sel.clear();GV.relief = GV.sheet = null;GV.marks = [];GV.near = new Map();
+ document.body.classList.remove('gnd-on', 'gnd-up');GV.b = null;GV.mode = null;GV.sel.clear();GV.relief = GV.sheet = GV.frame = null;GV.marks = [];GV.near = new Map();
 }
 // 2026-12-26 (stage B) What a hit on a vehicle with a design is worked out with (data/examples/<key>/battle.json.gz: Core.vehicleBattleRecord). It is fetched before a ground battle comes up; a battle begins with what is there (Ground.body), and a
 // vehicle whose record has not come is struck by hit points. What failed is asked for again the next time.
@@ -24860,11 +24863,12 @@ function gdFreeRelief(b) {
  const m = b.map, F = gdFrame(m);let lo = Infinity, hi = -Infinity;for (let j = 0; j <= 18; j++) for (let i = 0; i <= 18; i++) { const q = m.from.at(F.x + F.w * i / 18, F.y + F.h * j / 18, 200);if (q[1] == null) { lo = Math.min(lo, q[0]);hi = Math.max(hi, q[0]); } }if (!(hi > lo)) { lo = 0;hi = 1; }
  return {b, free: true, lo, hi, by: GD_REL.by.find(v => (hi - lo) / v <= GD_REL.lines) || 200, tiles: new Map(), n: 0, id: (GV.reliefs = (GV.reliefs || 0) + 1)};
 }
-function gdLaySheet(rel, l, i, j) {
+const gdEvery = l => l > 5 ? 5 : l > 3 ? 2 : 1;/* a coarser sheet has fewer lines */
+function* gdLaySheet(rel, l, i, j) {
  const m = rel.b.map, n = GD_SHEET.n, N = n + 1, S = GD_REL.step * 2 ** l, x0 = i * n * S, y0 = j * n * S, h = new Float32Array(N * N), w = new Float32Array(N * N), t = new Uint8Array(n * n);
- for (let q = 0; q < N; q++) for (let p = 0; p < N; p++) { const k = q * N + p, e = m.from.at(x0 + p * S, y0 + q * S, S * .8);h[k] = e[0];w[k] = e[1] == null ? -3 : e[1] - e[0];if (S > 40 && e[2] < 1e8) w[k] = Math.max(w[k], (S * .55 - e[2]) / S);/* a river narrower than the squares is drawn as wide as one, not in pieces */if (S > 20 && e[2] > S && e[1] > .5) w[k] = -3;/* a brook, which one steps over, is not drawn as wide as a square of such a sheet */ }
- const steep = Math.tan(GD.LAND.climb * Math.PI / 180);for (let q = 0; q < n; q++) for (let p = 0; p < n; p++) { const k = q * N + p, x = x0 + (p + .5) * S, y = y0 + (q + .5) * S;t[q * n + p] = Math.hypot(h[k + 1] - h[k], h[k + N] - h[k]) / S > steep ? 2 : m.wood(x, y) && !m.clear.some(z => Math.hypot(z[0] - x, z[1] - y) < (z[2] || 165)) ? 1 : 0; }
- const L = gdLines(h, w, N, N, S, rel.lo - 40 * rel.by, rel.hi + 40 * rel.by, rel.by * (l > 5 ? 5 : l > 3 ? 2 : 1)), pic = gdShade(h, N, N, S, rel.lo, rel.hi, m, (p, q) => t[q * n + p]), cv = document.createElement('canvas'), c = cv.getContext('2d'), W = cv.width = cv.height = n * GD_SHEET.px, f = GD_SHEET.px / S;c.imageSmoothingEnabled = true;c.drawImage(pic, 0, 0, W, W);c.setTransform(f, 0, 0, f, 0, 0);
+ for (let q = 0; q < N; q++, yield) for (let p = 0; p < N; p++) { const k = q * N + p, e = m.from.at(x0 + p * S, y0 + q * S, S * .8);h[k] = e[0];w[k] = e[1] == null ? -3 : e[1] - e[0];if (S > 40 && e[2] < 1e8) w[k] = Math.max(w[k], (S * .55 - e[2]) / S);/* a river narrower than the squares is drawn as wide as one, not in pieces */if (S > 20 && e[2] > S && e[1] > .5) w[k] = -3;/* a brook, which one steps over, is not drawn as wide as a square of such a sheet */ }
+ const steep = Math.tan(GD.LAND.climb * Math.PI / 180);for (let q = 0; q < n; q++, yield) for (let p = 0; p < n; p++) { const k = q * N + p, x = x0 + (p + .5) * S, y = y0 + (q + .5) * S;t[q * n + p] = Math.hypot(h[k + 1] - h[k], h[k + N] - h[k]) / S > steep ? 2 : m.wood(x, y) && !m.clear.some(z => Math.hypot(z[0] - x, z[1] - y) < (z[2] || 165)) ? 1 : 0; }
+ const L = gdLines(h, w, N, N, S, rel.lo - 40 * rel.by, rel.hi + 40 * rel.by, rel.by * gdEvery(l)), pic = gdShade(h, N, N, S, rel.lo, rel.hi, m, (p, q) => t[q * n + p]), cv = document.createElement('canvas'), c = cv.getContext('2d'), W = cv.width = cv.height = n * GD_SHEET.px, f = GD_SHEET.px / S;c.imageSmoothingEnabled = true;c.drawImage(pic, 0, 0, W, W);c.setTransform(f, 0, 0, f, 0, 0);
  if (S < 90) { const woods = new Path2D(), q = m.cell;for (let y = Math.ceil(y0 / q) * q; y < y0 + n * S; y += q) for (let x = Math.ceil(x0 / q) * q; x < x0 + n * S; x += q) if (t[Math.min(n - 1, Math.floor((y - y0 + q / 2) / S)) * n + Math.min(n - 1, Math.floor((x - x0 + q / 2) / S))] === 1) gdWood(woods, x - x0, y - y0, q, m.urban);c.fillStyle = 'rgba(0,0,0,.2)';c.fill(woods); }
  c.fillStyle = gdPal(m)[3];c.fill(L.sea);c.strokeStyle = 'rgba(170,215,240,.6)';c.lineWidth = 1.1 / f;c.stroke(L.shore);c.strokeStyle = 'rgba(255,240,205,.2)';c.lineWidth = .9 / f;c.stroke(L.line);c.strokeStyle = 'rgba(255,240,205,.4)';c.lineWidth = 1.3 / f;c.stroke(L.bold);
  return {cv, h, w, S, x0, y0, used: 0, hatch: new Map()};
@@ -24876,10 +24880,10 @@ function gdSheetHatch(T, legs) {
 }
 // The sheets that the screen shows, drawn on c (on: sets the map's own metres); true: some of them are still to come.
 function gdFreeSheet(b, V, rel, sel, c, on) {
- const n = GD_SHEET.n, l = Math.max(0, Math.min(GD_SHEET.levels, Math.ceil(Math.log2(2.2 / (V.k * V.dpr * GD_REL.step))))), P = [V.w(0, 0), V.w(V.W, 0), V.w(0, V.H), V.w(V.W, V.H)], box = [0, 1].map(i => [Math.min(...P.map(p => p[i])), Math.max(...P.map(p => p[i]))]), t0 = performance.now(), key = (e, i, j) => e + ':' + i + ':' + j;let wait = false;rel.n++;
+ const n = GD_SHEET.n, many = Math.sqrt(V.W * V.H / (GD_SHEET.keep / 2)) / (V.k * n * GD_REL.step)/* no more of them in view than half of what is kept */, l = Math.max(0, Math.min(GD_SHEET.levels, Math.ceil(Math.log2(Math.max(many, 2.2 / (V.k * V.dpr * GD_REL.step)))))), P = [V.w(0, 0), V.w(V.W, 0), V.w(0, V.H), V.w(V.W, V.H)], box = [0, 1].map(i => [Math.min(...P.map(p => p[i])), Math.max(...P.map(p => p[i]))]), t0 = performance.now(), key = (e, i, j) => e + ':' + i + ':' + j;let wait = false;rel.n++;rel.shown = rel.by * gdEvery(l);
  const legs = sel.filter(u => u.kind !== 'fort' && u.n > 0 && u.landed).map(u => GD.legsOf(b, u)), some = legs.length && l < 3 ? {climb: Math.min(...legs.map(q => q.climb)), wade: Math.min(...legs.map(q => q.wade))} : null;
  for (const e of [Math.min(GD_SHEET.levels, l + 3), l]) { const T = n * GD_REL.step * 2 ** e, list = [];for (let j = Math.floor(box[1][0] / T); j <= Math.floor(box[1][1] / T); j++) for (let i = Math.floor(box[0][0] / T); i <= Math.floor(box[0][1] / T); i++) list.push([i, j, Math.hypot((i + .5) * T - (box[0][0] + box[0][1]) / 2, (j + .5) * T - (box[1][0] + box[1][1]) / 2)]);list.sort((p, q) => p[2] - q[2]);
-  for (const [i, j] of list) { const k = key(e, i, j);let q = rel.tiles.get(k);if (!q) { if (performance.now() - t0 > GD_SHEET.ms) { wait = true;continue; }rel.tiles.set(k, q = gdLaySheet(rel, e, i, j)); }q.used = rel.n;on();c.translate(q.x0, q.y0);c.drawImage(q.cv, 0, 0, T * 1.002, T * 1.002);if (some && e === l) { c.strokeStyle = 'rgba(255,120,95,.34)';c.lineWidth = 1 / V.k;c.stroke(gdSheetHatch(q, some)); } } if (e === l) break; }
+  for (const [i, j] of list) { const k = key(e, i, j);let q = rel.tiles.get(k);if (!q) { let w = rel.work?.k === k ? rel.work : null;for (; performance.now() - t0 <= GD_SHEET.ms;) { w ||= rel.work = {k, g: gdLaySheet(rel, e, i, j)}/* row by row, on the next picture from where this one left off */;const s = w.g.next();if (s.done) { rel.tiles.set(k, q = s.value);rel.work = null;break; } }if (!q) { wait = true;continue; } }q.used = rel.n;on();c.translate(q.x0, q.y0);c.drawImage(q.cv, 0, 0, T * 1.002, T * 1.002);if (some && e === l) { c.strokeStyle = 'rgba(255,120,95,.34)';c.lineWidth = 1 / V.k;c.stroke(gdSheetHatch(q, some)); } } if (e === l) break; }
  if (rel.tiles.size > GD_SHEET.keep) for (const [k, q] of rel.tiles) if (q.used < rel.n - 2) rel.tiles.delete(k);return wait;
 }
 // The squares the chosen units cannot get to, hatched (one line through each square of LAND.step metres).
@@ -24936,7 +24940,7 @@ function gdDraw() {
  // the ways of the chosen, then the symbols (faint: enemies where they were last seen)
  for (const u of gdChosen(b)) { const w = gdWay(b, u);if (!w) continue;ctx.strokeStyle = u.order.type === 'attack' ? 'rgba(255,140,120,.85)' : 'rgba(150,230,255,.8)';ctx.lineWidth = 1.6;ctx.setLineDash([5, 4]);ctx.beginPath();w.forEach((q, i) => ctx[i ? 'lineTo' : 'moveTo'](...V.p(q[0], q[1])));ctx.stroke();ctx.setLineDash([]);const z = V.p(...w[w.length - 1]);ctx.beginPath();ctx.arc(z[0], z[1], 3, 0, 7);ctx.stroke(); }
  GV.marks = gdMarks(b, (u, p) => V.p(p[0], p[1]));gdSigns(ctx);
- if (rel) { ctx.fillStyle = 'rgba(230,240,245,.6)';ctx.font = '10px system-ui';ctx.textAlign = 'left';ctx.textBaseline = 'bottom';ctx.fillText(T(`等高線 ${rel.by} m`), 6, V.H - 5);if (rel.free) { const at = 80 / V.k, m = [1, 2, 5].flatMap(q => [100, 1000, 10000].map(e => q * e)).sort((p, q) => p - q).filter(q => q <= at).at(-1) || 100;ctx.fillRect(6, V.H - 24, m * V.k, 2);ctx.fillText(m < 1000 ? `${m} m` : `${m / 1000} km`, 6, V.H - 26); } }
+ if (rel) { ctx.fillStyle = 'rgba(230,240,245,.6)';ctx.font = '10px system-ui';ctx.textAlign = 'left';ctx.textBaseline = 'bottom';ctx.fillText(T(`等高線 ${rel.shown || rel.by} m`), 6, V.H - 5);if (rel.free) { const at = 80 / V.k, m = [1, 2, 5].flatMap(q => [100, 1000, 10000].map(e => q * e)).sort((p, q) => p - q).filter(q => q <= at).at(-1) || 100;ctx.fillRect(6, V.H - 24, m * V.k, 2);ctx.fillText(m < 1000 ? `${m} m` : `${m / 1000} km`, 6, V.H - 26); } }
 }
 const gdChosen = b => b.units.filter(u => GV.sel.has(u.id) && u.n > 0 && u.landed);
 // The way of a chosen unit, as Core has it go (u.path); on ground without heights the straight line to what it is ordered to.
@@ -25095,9 +25099,11 @@ function gdAttack(b, ids, foes) {
 function gdListTo(u) {
  if (!GV.sel.has(u.id)) return;const un = GV.el?.querySelector('[data-gv="units"]'), row = un?.querySelector(`[data-gvu="${u.id}"]`), g = row?.closest('.gnd-g'), to = g && GV.sel.size > 1 && [...g.querySelectorAll('[data-gvu]')].every(e => GV.sel.has(e.dataset.gvu)) ? g : row;if (!to) return;const a = un.getBoundingClientRect(), z = to.getBoundingClientRect();un.scrollLeft += z.left - a.left;un.scrollTop += z.top - a.top;
 }
+// On a field without an edge the horizon can be tapped as well: a place so far (m) from all there is of the battle is none that was meant.
+const GD_FAR = 60000, gdNear = (b, p) => [...b.map.objectives.map(o => o.pos), b.map.lz].some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < GD_FAR);
 function gdTap(px, py) {
- const b = GV.b, V = GV.v;if (!b || !V || GV.spectate || b.result) return;gdJoined(b);const [x, y] = V.w(px, py), att = b.sides.find(s => s.role === 'attack');
- if (b.phase === 'deploy') { if (att?.id === 0) { GD.deploy(b, 0, b.map.free ? [x, y] : x); gdHud(true); } return; }
+ const b = GV.b, V = GV.v;if (!b || !V || GV.spectate || b.result) return;gdJoined(b);const to = V.w(px, py);if (!to || b.map.free && !gdNear(b, to)) { toast(T('そこは遠すぎます'));return; }const [x, y] = to, att = b.sides.find(s => s.role === 'attack');
+ if (b.phase === 'deploy') { if (att?.id === 0) { if (!GD.deploy(b, 0, b.map.free ? [x, y] : x)) { if (att.lift) toast(T('そこには降りられません')); }else if (b.map.free) gsCleared(); gdHud(true); } return; }
  if (GV.cmd === 'fires') { if (GD.fireAt(b, 0, [x, y])) toast(T('後方の砲の目標を指定しました（約1分間、ここを撃ちます）')); GV.cmd = 'move'; gdHud(true); return; }
  if (GV.cmd === 'guns') { if (GD.bombard(b, 0, [x, y])) toast(T('艦砲射撃の目標を指定しました（約1分間、ここを撃ちます）')); GV.cmd = 'move'; gdHud(true); return; }
  if (GV.cmd === 'air') { if (GD.airStrike(b, 0, [x, y])) toast(T('航空攻撃を要請しました（約20秒後に到着）')); GV.cmd = 'move'; gdHud(true); return; }
