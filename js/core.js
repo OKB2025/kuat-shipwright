@@ -29692,9 +29692,9 @@ function missionDue(w, g, m, c, foes) {
 const kmOf = d => Math.max(1, Math.round(d / 1000));
 // The order that keeps a group `d` m from the nearest enemy found, its bow to him: it backs off when he comes on. It does not follow him (tried so, stowed ships ran past the distance they were to keep, and lay without shields before his line).
 function standOff(foes, c, d) { const e = foes.reduce((a, f) => !a || len(sub(f.p, c)) < len(sub(a.p, c)) ? f : a, null);if (!e) return {type: 'hold'};const r = len(sub(e.p, c)), dir = norm([c[0] - e.p[0], 0, c[2] - e.p[2]]);return r < d * .92 ? {type: 'move', point: add(e.p, scale(dir, d)), dir: scale(dir, -1), stand: true} : {type: 'hold', stand: true}; }
-// Whether a group goes to look for an enemy nobody has found: the light ones and the scouts do. A side with neither, nor craft, sends its lightest after a minute, and after four nobody waits any longer (★).
+// Whether a group goes to look for an enemy nobody has found: the light ones and the scouts do. A side with neither, nor craft, sends its lightest after five minutes ★. Nothing is hurried: a battle may take hours (user 12-29「戦闘を早く終わらせようとしないで。普通は数時間も掛かるはずだ」).
 function maySeek(w, sys, side, g, l) {
- if (g.role === 'recon' || lightOf(l)) return true;const B = w.battles.get(sys);if (!B || w.sides[side].allIn) return true;const t = w.time - (B.blind?.[side] ?? B.t0);if (t > STAFF.blindS) return true;if (t < STAFF.aloneS) return false;
+ if (g.role === 'recon' || lightOf(l)) return true;const B = w.battles.get(sys);if (!B || w.sides[side].allIn) return true;if (w.time - (B.blind?.[side] ?? B.t0) < STAFF.aloneS) return false;
  const own = [...w.groups.values()].filter(h => h.side === side && h.sys === sys && !h.convoy && !h.transit).map(h => ({h, l: fightersOf(w, h)})).filter(x => x.l.length);if (own.some(x => x.h.role === 'recon' || lightOf(x.l) || x.l.reduce((n, u) => n + craftOf(w, u), 0) >= 12)) return false;
  const size = x => x.l.reduce((n, u) => n + (u.p.len || 0), 0);return own.sort((a, b) => size(a) - size(b) || String(a.h.id).localeCompare(String(b.h.id)))[0]?.h === g;
 }
@@ -29764,7 +29764,7 @@ const FLEET_DOCTRINES = Object.freeze({
  any: Object.freeze({name: '標準', reach: 'best', lead: 'both', loss: 'normal', reserve: 30, chase: 'some', scout: 'normal'})});
 // All ★: airN, bothN: craft a side must have for its strikes to go in before its guns (with craft first, with both), airS: s at the most, lookS: s they listen for him first, airFar: m the enemy must be off at first; shown: cards at once, passS, playS: s for which a card passed, or played, stays away; think: s the enemy's headquarters takes over a card, gapS: and lets go by between two; cardS: s a card's move lasts at the most; far: m from the centre at which a fleet with craft enough comes out of hyperspace, by what its doctrine puts first (one that fights from afar: as with its craft first);
 // soonS: s within which an arrival can still be sent round, flankM: how far to the side; sepM: m between groups that cannot help each other; clusterM: ships nearer than that are one group to the eye.
-const STAFF = {blindS: 240, aloneS: 60, spare: 1.2, leave: Object.freeze({shy: .6, normal: .45, hard: .3}), airN: 24, bothN: 72, airS: 420, lookS: 40, airFar: 110000, passS: 180, playS: 240, cardS: 150, far: Object.freeze({air: 320000, both: 200000}), soonS: 300, flankM: 34000, sepM: 70000, clusterM: 25000};
+const STAFF = {aloneS: 300, spare: 1.2, leave: Object.freeze({shy: .6, normal: .45, hard: .3}), airN: 24, bothN: 72, airS: 1800, lookS: 40, airFar: 110000, passS: 180, playS: 900, cardS: 600, far: Object.freeze({air: 320000, both: 200000}), soonS: 300, flankM: 34000, sepM: 70000, clusterM: 25000};
 const LOSS_LIMIT = Object.freeze({shy: 'light', normal: 'half', hard: 'last'}), REACH_OF = Object.freeze({far: 'edge', best: 'best', close: 'best'});
 // A fleet's doctrine: the pieces the player chose, the rest from his faction's.
 function cleanFleetDoctrine(d, faction = null) {
@@ -29888,7 +29888,7 @@ function staffTick(w, sys, us) {
   const F = staffFacts(w, sd.id, sys, us);if (F.foes.length) (B.blind ||= {})[sd.id] = w.time;airTick(F);const P = (B.staff ||= {})[sd.id] ||= {}, sig = [sd.stance.kind, sd.stance.t0, JSON.stringify(F.doc), F.foes.length > 0, F.free.map(r => r.g.id + (missionNow(r.g) ? '' : '!') + (F.back.includes(r) ? '-' : '')).join()].join('|');
   if (P.sig !== sig && !(w.time - P.t < 2)) { P.sig = sig;P.t = w.time;for (const [id, l] of draftMissions(F)) { const g = w.groups.get(id), m = missionNow(g);if (m && (m.from === 'card' || sameMission(m, cleanMission(l[0], 'draft')))) continue;orderMission(w, id, l, 'draft'); } }
   // All its groups have lost what they were to bear: the staff breaks off the battle, the player's as well as the enemy's (user 12-29「基本は作戦に従い自動で動くようになるはず」), and where there is no way out they fight to the end.
-  if (F.foes.length && F.back.length && F.back.length === F.rows.length) { P.spent ??= w.time;if (w.time - P.spent > 90) for (const r of F.back) orderMission(w, r.g.id, {kind: 'fire', limit: 'last', ttl: 900}, 'card');else if (!(P.fled ||= safeSystem(w, sd.id, sys) == null)) { withdraw(w, sys, sd.id, F.back.map(r => r.g));for (const r of F.back) if (r.g.relief) r.g.relief.byStaff = true; } } else if (!F.back.length) P.spent = null;
+  if (F.foes.length && F.back.length && F.back.length === F.rows.length) { P.spent ??= w.time;if (w.time - P.spent > 300) for (const r of F.back) orderMission(w, r.g.id, {kind: 'fire', limit: 'last', ttl: 900}, 'card');else if (!(P.fled ||= safeSystem(w, sd.id, sys) == null)) { withdraw(w, sys, sd.id, F.back.map(r => r.g));for (const r of F.back) if (r.g.relief) r.g.relief.byStaff = true; } } else if (!F.back.length) P.spent = null;
   flowTick(F);
  }
 }
