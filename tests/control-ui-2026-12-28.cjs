@@ -41,10 +41,11 @@ test('no thrust while the guns take the plant: a short refill passes unsaid, a l
  const {t,u}=await fly('cr90'),say=()=>call('trialPropulsionWarning');run('var mainOutput=trialMainOutput,output=1;trialMainOutput=()=>output');t.throttle=.7;t.noThrust=null;t.power={got:{weapons:1e18}};assert.equal(say(),'');run('output=0');assert.equal(say(),'');t.t+=1;assert.equal(say(),'');t.t+=2.5;assert.equal(say(),'出力を砲の充電へ回しています。その間は推力が出ません。');
  run('output=1');assert.equal(say(),'');run('output=0');assert.equal(say(),'','counted anew');t.power={got:{weapons:0}};t.t+=1.5;assert.match(say(),/^推進出力が得られません/);const f=C.powerFactor;try{C.powerFactor=(v,k,...a)=>k==='engine'?0:f(v,k,...a);t.noThrust=null;t.power={got:{weapons:1e18}};assert.match(say(),/^推進出力が得られません/);}finally{C.powerFactor=f;run('trialMainOutput=mainOutput');}flight.stop();
 });
-test('the lever: its stops run from stop to full, what is shown and what a finger sets agree, one step up and down goes from stop to stop',async()=>{
- const {t}=await fly('cr90',0),stops=[...call('trialLeverStops')].map(s=>[...s]);assert.deepEqual(stops.map(s=>s[1]).slice(0,5),['全速','3/4','1/2','1/4','停止']);
- for(const v of [0,.1,.33,.5,.8,1])assert.ok(Math.abs(call('trialLeverValue',call('trialLeverAt',v))-v)<1e-9);assert.deepEqual([call('trialLeverValue',-.1),call('trialLeverValue',2)],[0,1]);
- const seen=[];for(let i=0;i<5;i++){call('trialCommand','lever+');seen.push(t.throttle);}assert.deepEqual(seen,[.25,.5,.75,1,1]);t.throttle=.6;call('trialCommand','lever-');assert.equal(t.throttle,.5);flight.stop();
+// 2026-12-28 changed (user「逆噴射の後退ができるようにして」, docs/reverse-thrust-2026-12-28.md): below 「停止」 the lever has 「後退」, over the quarter kept for it.
+test('the lever: its stops run from astern to full, what is shown and what a finger sets agree, one step up and down goes from stop to stop, down to astern',async()=>{
+ const {t}=await fly('cr90',0),stops=[...call('trialLeverStops')].map(s=>[...s]);assert.deepEqual(stops.map(s=>s[1]),['全速','3/4','1/2','1/4','停止','後退']);
+ for(const v of [-1,-.4,0,.1,.33,.5,.8,1])assert.ok(Math.abs(call('trialLeverValue',call('trialLeverAt',v))-v)<1e-9);assert.deepEqual([call('trialLeverValue',-.1),call('trialLeverValue',2)],[-1,1]);assert.equal(call('trialLeverAt',0),.25);
+ const seen=[];for(let i=0;i<5;i++){call('trialCommand','lever+');seen.push(t.throttle);}assert.deepEqual(seen,[.25,.5,.75,1,1]);t.throttle=.6;call('trialCommand','lever-');assert.equal(t.throttle,.5);t.throttle=.25;for(const v of [0,-1,-1]){call('trialCommand','lever-');assert.equal(t.throttle,v);}flight.stop();
 });
 test('「拡大」 shows it three times as large and leaves the sight where it was; looking about leaves the guns on what they were on',async()=>{
  const {t}=await fly('cr90'),c=flight.view.cam;for(let i=0;i<20;i++)call('trialViewStep',c,.05);assert.ok(Math.abs(c.fov-.72)<1e-9);call('trialCommand','zoom');for(let i=0;i<20;i++)call('trialViewStep',c,.05);assert.ok(Math.abs(Math.tan(.36)/Math.tan(c.fov/2)-3)<1e-9);call('trialCommand','zoom');for(let i=0;i<20;i++)call('trialViewStep',c,.05);assert.ok(Math.abs(c.fov-.72)<1e-9);

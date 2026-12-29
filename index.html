@@ -1447,7 +1447,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
  const flipped = () => { try { return W.localStorage.getItem(LS_KEY) === '1'; } catch (e) { return false; } };
  let rot = 0;   // 0 upright, 1 turned clockwise, -1 turned anticlockwise
  function update() {
-  const w = vw(), h = vh(), design = document.body?.classList.contains('designer-ui') && !document.body.classList.contains('title-open') || document.body?.classList.contains('gnd-up')/* 2026-12-26 the ground battle: its map stands as the phone is held */ || document.body?.classList.contains('form-up')/* 2026-12-28 編成 and the preparation of a fleet battle too */, on = !design && !!coarse.matches && h > w && Math.min(w, h) < 700, next = on ? (flipped() ? -1 : 1) : 0;
+  const w = vw(), h = vh(), design = document.body?.classList.contains('designer-ui') && !document.body.classList.contains('title-open') || document.body?.classList.contains('gnd-up')/* 2026-12-26 the ground battle: its map stands as the phone is held */, on = !design && !!coarse.matches && h > w && Math.min(w, h) < 700, next = on ? (flipped() ? -1 : 1) : 0;
   if (next !== rot) { rot = next; root.classList.toggle('ks-rot', !!rot); root.classList.toggle('ks-flip', rot < 0); W.requestAnimationFrame(() => W.dispatchEvent(new Event('resize'))); }
   if (rot) { const st = root.style; st.setProperty('--ks-w', h + 'px'); st.setProperty('--ks-h', w + 'px'); st.setProperty('--ks-vw', w + 'px'); st.setProperty('--ks-vh', h + 'px'); }
  }
@@ -1527,18 +1527,13 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
       <nav class="title-menu" id="titleMenu" aria-label="開始メニュー">
         <!-- 2026-12-28 The home port (user「母港」): every way in at the first screen; the groups below are what each opens. -->
         <div class="tmenu-group thome" data-tgroup="top">
-          <button type="button" class="tmenu tbig" data-title-mode="sandbox" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><b>サンドボックス</b></button>
+          <button type="button" class="tmenu tbig" data-title="sortie" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15l5-7h9l5 3-5 6H4z"/><path d="M2 20h14"/></svg><b>艦隊戦</b></button>
           <button type="button" class="tmenu tbig" data-title-mode="design" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3"/></svg><b>設計</b></button>
           <button type="button" class="tmenu tbig" data-title-mode="campaign" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18M5 4h13l-3 4 3 4H5"/></svg><b>キャンペーン</b></button>
           <button type="button" class="tmenu" data-gnd="drill" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16h18l-2 4H5zM6 16v-4h9v4M15 13h7"/></svg><b>地上戦</b></button>
           <button type="button" class="tmenu" data-title="examples" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v16H4zM13 4h7v16h-7zM6 8h3M15 8h3"/></svg><b>作例の艦</b></button>
           <button type="button" class="tmenu" data-title-mode="learn" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 116 0c0 2-3 2-3 5M12 18h.01"/><circle cx="12" cy="12" r="10"/></svg><b>練習</b></button>
           <button type="button" class="tmenu" data-title-mode="voyage" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14"/></svg><b>任務</b></button>
-        </div>
-        <div class="tmenu-group" data-tgroup="sandbox" hidden>
-          <button type="button" class="tmenu tback" data-title-mode="top"><b>← サンドボックス</b><span>最初の画面に戻る</span></button>
-          <button type="button" class="tmenu" data-title="units" disabled><b>編成</b><span>任務群、航空隊、地上部隊を作る</span></button>
-          <button type="button" class="tmenu" data-title="sortie" disabled><b>艦隊戦</b><span>編成を組み合わせて戦う</span></button>
         </div>
         <div class="tmenu-group" data-tgroup="learn" hidden>
           <button type="button" class="tmenu tback" data-title-mode="top"><b>← 練習</b><span>最初の画面に戻る</span></button>
@@ -1650,7 +1645,6 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
   </main>
   <section class="voy" id="voyage" hidden aria-label="航行">
     <div class="voy-screen voy-setupscreen" id="voySetup" hidden></div>
-    <div class="voy-screen fm" id="voyUnits" hidden aria-label="編成"></div>
     <div class="voy-screen voy-mapscreen" id="voyMapScreen" hidden>
       <canvas id="voyMap" aria-label="作戦図と戦術図。タップで選択、ドラッグで移動、2本指やホイールで拡大縮小。スペースキーで一時停止"></canvas>
       <div class="voy-hud" id="voyHud"></div>
@@ -1741,7 +1735,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
         <dt>選択・調整</dt><dd>部品をタップして情報を確認し、「編集」で小ウィンドウを開く。位置や大きさの変更中も、形状と性能はバックグラウンドで再計算される</dd>
         <dt>透視</dt><dd>内部の区画・機関を見る。内部の区画は透視で選択できる</dd>
         <dt>ウィンドウを閉じる</dt><dd>情報や編集ウィンドウを閉じてもカメラの姿勢は変わらない。「閉じる（適用）」または Esc キーで変更を適用する。編集前に戻すには「取消（破棄）」を選ぶ</dd>
-        <dt>公試</dt><dd>上部の「公試」でコルサント低軌道を操艦する。左のレバーでスロットル（0〜100%）、その下の◀▶で取舵・面舵（命令は保持）。右のスティックでピッチとロール（離すと中立）、右下の「射撃」で砲撃、その左の「ミサイル」で全発射管から発射する（1回に撃つ数と再装填の時間は発射管による）。砲塔は視点の中心（照準）へ旋回し、大きな砲塔ほど遅い。射線が船体・構造物・他の砲塔に掛かる砲は撃てない。標的に照準を重ねるとロックし、ターボレーザーとイオン砲は見越し位置（◇）へ撃ち、ミサイルは追尾する。砲は溜めた電力で撃ち、撃つたびに溜め直す。電力は、シールドと艦内設備、兵装、推進の順に回る（順番は固定）ので、撃ち続けると推進が弱まることがある。最高速度は、通常航行では設計の MGLT 値（1 MGLT は光速の100万分の1、約300 m/s）、停止力が入っている間は 1 MGLT につき 20 m/s。僚艦がいる時の通常航行は、いちばん遅い僚艦が付いてこられる速さまで。ターボレーザーとイオン砲は停止力が入っている間だけ撃てる（レーザー砲と点防御はいつでも撃てる）。停止力は、敵がいる間と、ターボレーザーかイオン砲の引き金を引いた時に入り、撃ち終えて30秒で切れる。「停止力」のボタンで入れたままにもできる。噴射は実際の推進出力に従う。キーボードは W/S スロットル、A/D 舵、R/F・Q/E を押している間ピッチ・ロール、Space 射撃、Y 武装を選ぶ、M ミサイル、Z 水平復帰、X 舵中央、V 視点</dd>
+        <dt>公試</dt><dd>上部の「公試」でコルサント低軌道を操艦する。左のレバーでスロットル（0〜100%。0%でいったん止まり、離してもう一度下げると逆噴射で後退する）、その下の◀▶で取舵・面舵（命令は保持）。舵の上の2つの「横移動」は、押している間だけスラスターで向きを変えずに左右へ寄る（離すと止まる）。右のスティックでピッチとロール（離すと中立）、右下の「射撃」で砲撃、その左の「ミサイル」で全発射管から発射する（1回に撃つ数と再装填の時間は発射管による）。砲塔は視点の中心（照準）へ旋回し、大きな砲塔ほど遅い。射線が船体・構造物・他の砲塔に掛かる砲は撃てない。標的に照準を重ねるとロックし、ターボレーザーとイオン砲は見越し位置（◇）へ撃ち、ミサイルは追尾する。砲は溜めた電力で撃ち、撃つたびに溜め直す。電力は、シールドと艦内設備、兵装、推進の順に回る（順番は固定）ので、撃ち続けると推進が弱まることがある。最高速度は、通常航行では設計の MGLT 値（1 MGLT は光速の100万分の1、約300 m/s）、停止力が入っている間は 1 MGLT につき 20 m/s。僚艦がいる時の通常航行は、いちばん遅い僚艦が付いてこられる速さまで。ターボレーザーとイオン砲は停止力が入っている間だけ撃てる（レーザー砲と点防御はいつでも撃てる）。停止力は、敵がいる間と、ターボレーザーかイオン砲の引き金を引いた時に入り、撃ち終えて30秒で切れる。「停止力」のボタンで入れたままにもできる。噴射は実際の推進出力に従う。キーボードは W/S スロットル、A/D 舵、R/F・Q/E を押している間ピッチ・ロール、Space 射撃、Y 武装を選ぶ、M ミサイル、Z 水平復帰、X 舵中央、V 視点</dd>
         <dt>車両の公試</dt><dd>車両として始めた設計は、コルサントの地上で試験する。動ける車両は、右のアクセルとブレーキ、左下のハンドルで運転する。アクセルを離すとゆっくり止まる。ブレーキは、止まってからもう一度押すと後退。ハンドルは左右に動かし、離すと直進に戻る。ノズルを備えた車両は、車体を自動で水平に保ちながら地上を走行する。関節（アクチュエーター）で組んだ脚が 2 本以上地面に届く車両は、脚で歩く。車輪が 3 つ以上、または左右に 1 つずつ地面に届く車両は、車輪で走る（3 つ以上なら、向きは走っている間だけ変えられ、速度が上がるほど旋回半径が大きくなる）。どれでも動けない車両は、理由を画面に出し、停止したまま砲塔と射撃を試す。標的は同じ車両 4 両。電源は充電区画（または反応炉）で、蓄えた電力を使い切ると砲も機関も脚も止まる。</dd>
         <dt>動く脚・首・砲</dt><dd>円形の「アクチュエーター」は、置いた面の向きを軸に回る関節。体から足まで 2 つ以上つなぎ、足だけを地面に付けた脚が 2 本以上あると、公試で歩く。歩く速さ、または歩けない理由は「点検」に出る。「旋回台」は、その上の首や砲を左右と上下へ向け、公試では照準の方を向く。関節や旋回台は、同じグループにまとめた部品と、その上に置いた部品を動かす。動かす部品と動く範囲は、編集の「関節の動き」「旋回台の動き」で変えられる。「歩く」のボタンで、歩く動きをその場で見られる</dd>
         <dt>武装を選ぶ</dt><dd>武装が 2 種類以上ある設計では、公試と操艦の画面に「武装」のボタンが出る。押すと一覧が開き、選んだ武装を「射撃」で撃つ。艦の砲は、1 発の威力（TT）が同じものが 1 組になる（ターボレーザーとイオン砲は別の組）。選択していない組の砲は自動射撃で、射程と射界の両方に入った敵艦を自動で狙う（主砲照準の「敵方固定」で固定した敵艦に向けられる砲は、その艦を先に狙う。小型機は点防御に任せる）。目視の距離（1〜2 km）より遠い敵艦は、ロックして 2 秒後に撃ち、相手に警告が出る。始めは、スイッチの入っている組のうち威力がいちばん大きい組が選ばれている。「すべて」を選ぶと、全部の砲を「射撃」で撃ち、自動射撃はしない。艦首砲とイオン砲は、自動射撃でもそれぞれのスイッチに従う（イオン砲の「自動」は、相手のシールドが破れているときなどだけ撃つ）。小型機と車両では、選んでいない武装は撃たない。撃てる砲の数や、ミサイルの準備の状態も一覧で分かる。キーは Y で次の武装、0〜9 で一覧の上から順。砲の編集の「撃ち方」で引き金 2 にした砲は、何を選んでいても「射撃2」（U キー）で撃てる。ミサイルを選んだ時は、「射撃」を押すたびに発射する。点防御と超兵器は一覧に入らず、今までの操作のまま。ゲームパッドは A が射撃、B が射撃2、Back が次の武装</dd>

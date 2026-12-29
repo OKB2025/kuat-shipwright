@@ -352,6 +352,9 @@ body.designer-ui .design-metrics>.design-power{grid-template-columns:none}
 #trialHud .th-stick{--sz:128px;left:calc(var(--th-gl) + 78px);right:auto;top:auto;bottom:calc(var(--th-gb) + 5px);margin:0;border:1.5px solid var(--tl);background:rgba(10,18,26,.5)}#trialHud .th-stick .lab{font-size:11px;color:var(--hud-fg)}#trialHud .th-stick .knob{width:36%;height:36%;margin:-18% 0 0 -18%;background:rgba(226,236,242,.9);border:2px solid var(--hud-on);box-sizing:border-box}
 #trialHud .th-above{position:absolute;left:calc(var(--th-gl) + 78px);bottom:calc(var(--th-gb) + 141px);display:flex;gap:4px;width:128px}#trialHud .th-above>*{flex:1 1 0;min-width:0;position:static;transform:none;height:44px;min-height:44px}
 #trialHud .th-above .th-foil{max-width:none;padding:2px 4px;display:grid;place-content:center;justify-items:center;grid-template-columns:none;font:700 11px/1.15 var(--font-ui);text-align:center;background:var(--tc);border:1.2px solid var(--tl)}#trialHud .th-above .th-foil :is(kbd,.foil-progress){display:none}#trialHud .th-above .th-foil[aria-pressed="true"]{color:#ffd59a;border-color:var(--hud-on)}#trialHud .th-above .th-foil .foil-limit{font-size:10px;line-height:1.1}
+/* 2026-12-28 (user「スラスターによる横移動もできるようにしたら…」, docs/side-thrust-2026-12-28.md): over the stick's two buttons a ship has two more, pushed sideways while one is held. */
+#trialHud .th-above:has(.th-side){flex-wrap:wrap}#trialHud .th-above:has(.th-side)>*{flex:1 1 44%}#trialHud .th-side.on{border-color:var(--hud-on);color:var(--hud-on);background:rgba(70,46,14,.86)}#trialHud .th-side svg.ic{pointer-events:none}
+@container ks (orientation:landscape) and (max-height:380px){#trialHud .th-above:has(.th-side)>*{height:38px;min-height:38px}}
 #trialHud .th-rudder{display:none}
 /* the wheel between its pedals */
 #trialHud .th-drive{position:absolute;left:calc(var(--th-gl) + 46px);bottom:calc(var(--th-gb) + 5px);width:104px;display:grid;gap:8px;justify-items:center}
