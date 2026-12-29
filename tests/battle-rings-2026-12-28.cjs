@@ -17,7 +17,7 @@ vm.runInContext(`
  const spaceRot=(E,yaw)=>{const c=Math.cos(yaw),s=Math.sin(yaw);return [c,0,s,0,1,0,-s,0,c];},spaceRotU=(E,u)=>spaceRot(E,u.yaw||0);
  const units=[],trial={P:[0,0,0],targets:[],specCam:'fleet',battle:{rts:true,spectate:true,acc:0,O:[0,0,0],E:[1,0,0,0,1,0,0,0,1],follow:null,followSq:null,b:{units}}};
  const Rd=Gfx.Renderer.prototype,view={off:[0,0,0],canvas:{width:W,height:H,getBoundingClientRect:()=>rect},cam:{th:0,ph:.8,r:12000,target:[0,0,0],fov:.72,far:4e5},eye:Rd.eye,matrices:Rd.matrices,project:Rd.project};
- ${['spaceWorld','spaceShellFrame','ellipsoidOutline','markRing','ringReach','trialMarkers'].map(fn).join('\n')}
+ ${['spaceWorld','spaceShellFrame','ellipsoidOutline','markRing','ringReach','trialHudRect'/* 2026-12-29 the box of the page, read once a frame (#465) */,'trialMarkers'].map(fn).join('\n')}
  ${line('const MARK_RING=')}
  globalThis.K={units,trial,view,box,picked,run:()=>trialMarkers(),ring:u=>markRing(u,view.matrices(),W,H),edge:u=>{const f=spaceShellFrame(u);return ellipsoidOutline(tv.sub(f.center,trial.P),f.R,f.semi,view.matrices(),W,H);},mark:u=>box.list.find(e=>e.dataset.tmark==='u'+u.id)};
 `,cx,{filename:'rings'});
