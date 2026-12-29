@@ -134,3 +134,5 @@
 地上車両と艦、艦、民間船の 3 段を、`data-credit="ships-fractalsponge"` の 1 段にした。艦の名前と、Fractalsponge、Container Transport、Bulk Freighter へのリンクは全部残した。新しい艦を足す時は、「艦：」の文に名前を足す。1 行のままにする（試験が 1 行の中を探す）。
 
 足していない候補：コルサントの地表の絵、スーパーレーザーの寸法（上の「足りないかもしれない表示」）。録音の BGM はユーザーが AI で作った曲、小型機の砲口は形をこちらで作った物なので、足さないと決まった。
+
+期待値の変更：`tests/compellor-impellor-2026-12-28.cjs`、`tests/dominator-2026-12-28.cjs`、`tests/vindicator-enforcer-2026-12-27.cjs` は「…の作例も、作者の許可を得て」という 1 文を探していた。文が一覧になったので、1 つにまとめた段の中に艦の名前があるかを見る形にした（ネビュラ級とプロクラメイター級の試験と同じ形）。`scripts/browser-compact-design-ui.cjs` の段の数は 8 → 10（前の値は、段が 12 に増えた後も直っていなかった）。
