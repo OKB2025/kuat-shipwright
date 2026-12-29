@@ -31243,7 +31243,8 @@ function tfRange(w, tf, m, t, us = null, mark = null/* where the distance is to,
  let acc = 0, d = r[r.length - 1][0];for (const [x, s] of r) { acc += s; if (acc >= tot / 2) { d = x; break; } }
  // ...and never beyond the reach of most of its guns (the same weighted median of C.fleetReach, less 10%)
  const rr = m.map(u => [C.fleetReach(u.p), unitStrength(u) + 1e-6]).sort((a, b) => a[0] - b[0]);acc = 0;let reach = rr[rr.length - 1][0];for (const [x, s] of rr) { acc += s; if (acc >= tot / 2) { reach = x; break; } }
- if (J == null) d = missionRange(w, m[0], Math.min(d, Math.max(reach * .9, (m[0].p.len + t.p.len) * .7)), reach, (m[0].p.len + t.p.len) * .7);/* 2026-12-28 the judgement weighs what lands: cut to .9 of the reach it stood the group back inside the enemy's range */
+ const least = (m[0].p.len + t.p.len) * .7;if (J == null) d = Math.min(d, Math.max(reach * .9, least));/* 2026-12-28 the judgement weighs what lands: cut to .9 of the reach it stood the group back inside the enemy's range */
+ d = missionRange(w, m[0], d, reach, least);/* 2026-12-30 what its mission says of the distance comes over the judgement: 射程の端, 突入 */
  if (mark && J != null) d = Math.min(d, C.fleetNamedRange(m, q) ?? d);
  if (us) tf.rng = {t: t.id, at: w.time, d};return d;
 }
