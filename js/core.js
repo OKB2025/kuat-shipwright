@@ -16316,7 +16316,7 @@ const HULL_HIT={bare:.25,plate:.3,k:.0011,min:2,max:.45,restitution:.15};
 // each ship is entered in every cell its circle (hull radius × k, plus pad for what it may move before the grid is
 // rebuilt) touches, so two ships whose circles meet always share a cell. Results come back in list order, so the
 // pairs are taken in the same order as the all-pairs loops they replace (same pushes, same sums).
-const HULL_GRID={cell:2500,min:24};
+const HULL_GRID={cell:2500,min:24,far:50000/* m a step: past it each ship would touch cells without end */};
 function hullGrid(list,k=1,pad=0,cell=HULL_GRID.cell,reach=null/* metres more for a ship, by the ship (hullReach) */){
  const g=new Map(),idx=new Map(),key=(x,z)=>(x+500000)*1048576+(z+500000);
  list.forEach((u,i)=>{idx.set(u,i);const h=hullHalf(u.p),r=Math.hypot(h[0],h[2])*k+pad+(reach?reach(u):0),x0=Math.floor((u.pos[0]-r)/cell),x1=Math.floor((u.pos[0]+r)/cell),z0=Math.floor((u.pos[2]-r)/cell),z1=Math.floor((u.pos[2]+r)/cell);
@@ -31539,7 +31539,9 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
  // v24 (PERF-001) keeping clear looks only at ships sharing a grid cell (C.hullGrid), not at every ship in the system;
  // the pad covers what two ships can move toward each other while this loop runs
  const start = new Map(us.map(u => [u.id, {pos: Array.isArray(u.pos) ? u.pos.slice() : null, velocity: (u.velocity || [0, 0, 0]).slice()}]));/* 2026-12-07 #64 where each ship was at the step's start, for hulls that cross during it (C.hullCollide) */
- const clearOf = us.length >= C.HULL_GRID.min ? C.hullGrid(us, 1.12, us.reduce((m, u) => Math.max(m, u.p.maxSpeed || 0, len(u.velocity || [0, 0, 0])/* stage 2: a stowed ship runs past its deployed top speed */), 0) * dt * 1.1 + 50, undefined, C.hullReach/* 2026-12-27 how far ahead two ships of a side look for each other */) : us;
+ const way = us.reduce((m, u) => Math.max(m, u.p.maxSpeed || 0, len(u.velocity || [0, 0, 0])/* stage 2: a stowed ship runs past its deployed top speed */), 0) * dt * 1.1 + 50;
+ // 2026-12-30 a ship going into hyperspace runs 15,000 km/s and more: a grid as wide as its way had millions of cells for every ship, and a battle of 24 ships or more never came out of that step. Then all pairs are looked at, as with few ships (the grid only leaves out pairs that cannot meet).
+ const clearOf = us.length >= C.HULL_GRID.min && way < C.HULL_GRID.far ? C.hullGrid(us, 1.12, way, undefined, C.hullReach/* 2026-12-27 how far ahead two ships of a side look for each other */) : us;
  for (const u of us) {
   if (u.manual) continue;const s = sysOf.get(u.id);
   {const det=stowDetected(w,u);if(u.arriveFast&&(!C.cruising(u)||!(len(u.velocity||[0,0,0])>Math.max(0,u.p.maxSpeed||0))))delete u.arriveFast/* 2026-12-09 #97 C (review round 2): the mark ends when the way it came out with is gone, detected or not */;C.shieldStowUpdate(u,det/* 2026-12-10 #97 f (physics review): no longer stowed for a run once the control is lifted — there is no run (answer e); the shield goes off as the drive starts (shieldStowUpdate) */,!det||stowUrgent(w,u)/* judged only with an enemy detected: it looks through the system's ships */);if(det)u.readied=true;else delete u.readied;}/* stage 2: stowed or deployed, by its order or by what its side has detected — before anything ends this ship's tick early, so no old state outlives a tick */
