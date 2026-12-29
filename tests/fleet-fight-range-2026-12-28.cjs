@@ -128,9 +128,11 @@ test('a side does not press in between the ends of a broad line', () => {
 
 // 2026-12-29 over three breadths of the enemy's line instead of one (docs/ship-own-target-2026-12-29.md). Measured to 300 s with main 67352daa's movement, Venators lost of 3 at 1.5, 2, 2.6, 3, 3.5 and 4 km a ship: 0 2 2 2 3 2 before the fighting distance was judged anew, 0 0 0 2 2 0 now:
 // in a line of 15 to 17.5 km they can still be caught between one that ran past and one far off to the side.
-test('three Venators beat six Munificents without losing a ship, in lines from 7.5 to 13 km broad', () => {
+// 2026-12-30 with the ships' reverse thrust (docs/reverse-thrust-2026-12-28.md) the Munificents that get the worst of it back off with their bows to the enemy and come again, where they were sunk in their turn: fewer go down in 130 s, and at 2 km a ship two Venators fall
+// to their bow guns between the one that ran past and those that came again. Over 1.5, 1.75, 2, 2.3, 2.6, 3, 3.5 and 4 km a ship, to 300 s, Venators lost of 24 and Munificents down of 48: 5 and 34 on main 5beb4939, 6 and 16 with the five changes, 4 and 36 with those but for the backing.
+test('three Venators get the better of six Munificents, in lines from 7.5 to 13 km broad', () => {
   const out = [1500, 2000, 2600].map(gap => { const {w, a, z} = battle(['venator', 'venator', 'venator'], Array(6).fill('munificent'), 30);z.forEach((u, i) => { u.pos[2] = (i - 2.5) * gap; });run(w, 130);return [a.filter(u => u.dead || u.out).length, z.filter(u => u.dead || u.out).length]; });
-  assert.ok(out.every(x => x[0] === 0 && x[1] >= 4), `Venators lost / Munificents down: ${out.join(' ')}`);
+  const n = k => out.reduce((m, x) => m + x[k], 0);assert.ok(out.filter(x => x[0] === 0).length >= 2 && n(1) >= 6 && n(1) >= n(0) * 2, `Venators lost / Munificents down: ${out.join(' ')}`);
 });
 
 test('a ship alone, or one great ship with its escorts, is not split', () => {
