@@ -27,7 +27,7 @@ test('the shells on the guns and in the magazines are in the design\'s mass once
 
 test('a howitzer is another way of firing the same gun: slow, far on the ground, with a nearest place it can hit',()=>{
  const rail=gun(.5,5,{mode:'rail'}).gunRule,h=gun(.5,5,{mode:'howitzer'}).gunRule,L=h.rail.lob;assert.equal(gun(.5,5,{mode:'howitzer'}).name,'重砲');assert.equal(h.boreM,rail.boreM);assert.equal(h.barrelM,rail.barrelM);assert.deepEqual(plain(h.rail.shell),plain(rail.rail.shell),'the same shell');
- assert.ok(h.rail.mps<rail.rail.mps/5);rel(L.rangeM,h.rail.mps**2/Q.g);assert.ok(L.nearM<L.rangeM/40);assert.equal(h.rangeM,Q.lobReachS*h.rail.mps);assert.ok(gun(.5,5,{mode:'howitzer'}).power<gun(.5,5,{mode:'rail'}).power/10);
+ assert.ok(h.rail.mps<rail.rail.mps/5);assert.ok(L.rangeM>.3*h.rail.mps**2/Q.g&&L.rangeM<.9*h.rail.mps**2/Q.g/* 2026-12-30 through the air, over a round world (docs/railgun-reach-2026-12-30.md) */);assert.ok(L.nearM<L.rangeM/15);assert.equal(h.rangeM,Q.lobReachS*h.rail.mps);assert.ok(gun(.5,5,{mode:'howitzer'}).power<gun(.5,5,{mode:'rail'}).power/10);
  const w=armedWalker({mode:'rail',slugK:1.5}),f=w.s.fits.find(f=>f.id===w.low[0]),size=[f.boreM,f.barrelM],frame=plain(C.fitFrameOf(f));f.fire=C.normalizeFire('claser',{...f.fire,mode:'howitzer'});assert.deepEqual([f.boreM,f.barrelM],size);assert.deepEqual(plain(C.fitFrameOf(f)),frame);assert.equal(f.fire.slugK,1.5);
  assert.deepEqual(plain(C.LIST_PRESETS.filter(q=>q.type==='howitzer').map(q=>q.id)),['gunHowitzer','gunHowitzerHeavy','gunRailgunHeavy'/* docs/heavy-railgun-2026-12-27.md */]);for(const q of C.LIST_PRESETS.filter(q=>['rail','howitzer'].includes(q.type)))assert.equal(C.gunModeOf(C.listPresetPart(q.id)),q.type);
 });
@@ -90,8 +90,8 @@ test('on the ground the turning laser guns of the vehicles shoot at them; a desi
 });
 
 test('in the trial a howitzer is laid high on the ground and its shell comes down where it was aimed; the shot pushes the vehicle back',async()=>{
- const rule=gun(.3,6.6,{mode:'howitzer'}).gunRule,g=Q.g;for(const [x,h]of [[2000,0],[8000,150],[8000,-150]]){const v=call('lobSpeed',x,h,Math.PI/4),T=x/(v*Math.SQRT1_2);near([v*Math.SQRT1_2*T-g*T*T/2],[h],1e-6);}
- assert.equal(call('lobSpeed',100,200,Math.PI/4),Infinity);assert.ok(rule.rail.lob.rangeM>8000);
+ const rule=gun(.3,6.6,{mode:'howitzer'}).gunRule,q={kg:rule.rail.slugKg,bore:rule.boreM};for(const [x,h]of [[2000,0],[8000,150],[8000,-150]]){const v=C.shellSpeed(q,x,h,Math.PI/4,rule.rail.mps);rel(C.shellFly(q,v,Math.PI/4,null,0,h).D,x,1e-3);}/* 2026-12-30 through the air, over a round world (docs/railgun-reach-2026-12-30.md) */
+ assert.equal(C.shellSpeed(q,100,200,Math.PI/4,rule.rail.mps),Infinity);assert.ok(rule.rail.lob.rangeM>8000);
  // The small walker's guns look up 30° at the most (its neck and their own mounts): that high to the far place, flat to the near one.
  const w=armedWalker({mode:'howitzer',everyS:5}),t=await flight.start(w.s,{propulsion:{massKg:2e4}});const fire=way=>{look(way);t.fire=false;step(4);const go=t.walk.w.go;let from=null,last=null,kick=0;t.fire=true;step(30,{dt:1/60,each:()=>{const b=t.bolts.find(b=>b.lob);if(!b)return;from||={v:C.len(b.vel),at:[...b.pos],aim:C.add(t.P,t.aim.point),el:Math.asin(C.dot(C.norm(b.vel),C.norm(b.pos)))*180/Math.PI};kick=Math.min(kick,t.walk.w.go-go);last=b;t.fire=false;}});return {...from,kick,miss:C.len(C.sub(last.pos,from.aim)),far:C.len(C.sub(from.aim,from.at)),ground:last.gnd};};
  for(const way of [[1,-.004,0],[1,-.02,0]]){const s=fire(way);assert.ok(s.ground&&s.kick<0,'it comes down, and it kicks');assert.ok(s.miss<.06*s.far+15/* a flat shot at a place on the ground */,`${s.miss} m from the place, ${s.far} m off, at ${s.el}°`);}flight.stop();
