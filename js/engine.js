@@ -1385,6 +1385,23 @@ function handleOp(job) {
   post({type: 'op', id: job.id, result, state: C.publicJSON(ship)});
 }
 
+// 2026-12-28 (docs/stat-hexagon-2026-12-28.md) The craft a carrier sends out in its first minute (Rts.launchMinute), for the performance hexagon: {key} an example, or {record: {info, p, faction}} the design being edited. A
+// few milliseconds at a time beside the queue, and only while nothing else is asked: somebody's edit never waits for it. (In the editor's own Worker: a second one would take a phone's memory.)
+const launchJobs = [];let launchRunning = false, launchOwn = null/* the design as it was edited last: a count of an earlier state is given up */;
+async function launchPump() {
+  if (launchRunning) return; launchRunning = true;
+  try {
+    while (launchJobs.length) {
+      const job = launchJobs.shift(), late = () => !!job.record && job.id !== launchOwn;
+      try {
+        const steps = Rts.launchMinuteSteps(job.record || exampleRow(job.key)); let r = {done: false}, t = now();
+        while (!r.done && !late()) { while (running || queue.length) { await new Promise(go => setTimeout(go, 30)); t = now(); } r = steps.next(); if (!r.done && now() - t > 12) { await phaseYield(); t = now(); } }
+        post({type: 'launches', id: job.id, out: r.done ? r.value?.out || 0 : null, n: r.value?.n || 0});
+      } catch (e) { post({type: 'error', job: job.type, id: job.id, message: String(e && e.message || e), stack: String(e && e.stack || '')}); }
+    }
+  } finally { launchRunning = false; }
+}
+
 async function pump() {
   if (running) return; running = true;
   try {
@@ -1429,6 +1446,7 @@ function receive(msg) {
       const old = queue.splice(i, 1)[0]; placementReply(old, null, {stale: true});
     }
   }
+  if (msg.type === 'launches') { if (msg.record) launchOwn = msg.id; launchJobs.push(msg); launchPump(); return; }
   if (msg.type === 'update') {
     // Only the newest design matters; merge the dirty flags of skipped edits.
     const old = queue.find(j => j.type === 'update');

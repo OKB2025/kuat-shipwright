@@ -3723,29 +3723,113 @@ function launcherVolleyTT(S,design=(typeof ship!=='undefined'?ship:null)){if(!S|
 function gunVolleyTT(S){return S?.allGunVolleyTT??((S?.alphaTot||0)+(S?.ionTot||0));}
 function totalVolleyTT(S){return gunVolleyTT(S)+launcherVolleyTT(S);}
 function bar(frac, cls) { return `<span class="bar ${cls || ''}"><em style="width:${Math.max(0, Math.min(100, frac * 100)).toFixed(1)}%"></em></span>`; }
-function radar(S) {
-  const sc = scores(S), n = 6, R = 62, cx = 90, cy = 82;
-  const pt = (k, r) => [cx + Math.sin(k / n * Math.PI * 2) * r, cy - Math.cos(k / n * Math.PI * 2) * r];
-  let grid = '';
-  for (const f of [0.33, 0.66, 1]) grid += `<polygon points="${sc.map((_, k) => pt(k, R * f).join(',')).join(' ')}" class="rg"/>`;
-  const axes = sc.map((_, k) => { const p = pt(k, R); return `<line x1="${cx}" y1="${cy}" x2="${p[0]}" y2="${p[1]}" class="rg"/>`; }).join('');
-  const poly = sc.map((s, k) => pt(k, R * Math.max(0.04, s.v / 100)).join(',')).join(' ');
-  const labels = sc.map((s, k) => { const p = pt(k, R + 13); return `<text x="${p[0]}" y="${p[1] + 4}" text-anchor="middle" class="rl">${s.k}</text>`; }).join('');
-  return `<svg class="radar" viewBox="0 0 180 168" role="img" aria-label="性能レーダー">${grid}${axes}<polygon points="${poly}" class="rp"/>${labels}</svg>`;
+// ---------- the performance hexagon ----------
+// 2026-12-28 (user「性能の六角形のグラフは今のシステムに即してないのでは？」, 「この形で作る」; docs/stat-hexagon-2026-12-28.md) Six axes made of the figures the battle reads (the design's battle profile, its craft or its
+// ground record), each placed among the examples of the same kind: their median is the middle ring, the best of them the rim. An axis of two figures is the mean of their two places. It replaces the scores of before the
+// reactor-fed guns, the shield by output and the counted decks. Small craft and vehicles have axes of their own.
+const HEX={sel:0,cmp:'',pools:null,launch:new Map()/* key: craft out in the first minute, undefined: not counted yet */,asked:new Set(),own:{sig:'',out:undefined},rec:{no:0,p:null,cls:'',r:null}/* the design's figures, kept while its profile is the same */};
+const HEX_AXES={
+ ship:[['火力',['fire']],['防御',['shield','arm']],['機動',['accel','turn']],['航空',['cap','launch']],['対空',['aa']],['継戦',['last']]],
+ fighter:[['空戦',['gun']],['防御',['cshield','sturdy']],['速力',['speed','caccel']],['旋回',['turn']],['対艦',['ord']],['継戦',['last']]],
+ transport:[['空戦',['gun']],['防御',['cshield','sturdy']],['速力',['speed','caccel']],['旋回',['turn']],['輸送',['troops']],['継戦',['last']]],
+ vehicle:[['火力',['hit']],['防御',['front','hp']],['速度',['pace']],['輸送',['troops']],['射程',['range']],['貫通',['pen']]]};
+const hexN=v=>v>=100?Math.round(v).toLocaleString('en-US'):v>=10?v.toFixed(1):v>=1?v.toFixed(2):v>=.001?String(+v.toPrecision(2)):v.toExponential(1),hexI=v=>Math.round(v).toLocaleString('en-US'),hexT=s=>!Number.isFinite(s)?'減らない':s>=5400?`${(s/3600).toFixed(1)} 時間`:s>=100?`${+(s/60).toFixed(1)} 分`:`${Math.round(s)} 秒`;
+const HEX_FIG={
+ fire:['1分に撃ち込める量',v=>`${hexN(v)} TT/分`],shield:['シールドの容量',v=>`${hexN(v)} TT`],arm:['重要区画までの装甲',v=>`${hexN(v)} t/m²`],accel:['最大加速',v=>`${hexI(v/C.FLEET_RULES.accelScale/C.G0)} G`],turn:['旋回',v=>`${v.toFixed(1)} 度/秒`],
+ cap:['積める機数',v=>`${hexI(v)} 機`],launch:['1分に発艦できる数',v=>`${hexI(v)} 機`],aa:['点防御の火力',v=>`${hexN(v)} TT/秒`],last:['全力で戦える時間',hexT],
+ gun:['レーザーの火力',v=>`${hexN(v)} MT/秒`],cshield:['シールドの容量',v=>`${hexI(v)} MT`],sturdy:['機体の頑丈さ',v=>v.toFixed(2)],speed:['最高速度',v=>`${hexI(v)} m/s`],caccel:['最大加速',v=>`${hexI(v)} G`],ord:['積む弾の威力',v=>`${hexI(v)} MT`],troops:['乗せられる兵員',v=>`${hexI(v)} 名`],
+ hit:['1秒に与える損害',v=>`${hexI(v)} /秒`],front:['正面装甲',v=>`${hexI(v)} cm`],hp:['車体の耐久',hexI],pace:['最高速度',v=>`${v>=10?hexI(v*3.6):(v*3.6).toFixed(1)} km/h`],range:['射程',v=>`${(v/1000).toFixed(1)} km`],pen:['貫通',v=>`${hexI(v)} cm`]};
+const HEX_HOW={火力:'反応炉の出力から艦内設備の分を引き、残りを砲で撃ち続けた60秒分（砲の数と冷却が足りる所まで）に、1分に撃てるミサイルと魚雷を足した値です。',防御:'シールドは反応炉の出力の10秒分です。装甲は外板と集中防御を足した厚さに、それぞれの板の密度を掛けた値です。2つの位置の平均です。',機動:'推力の上限で出せる加速と、艦の向きを変える速さです。2つの位置の平均です。',航空:'格納区画に入る機数（TIE/LNの大きさで数える）と、標準の航空隊が甲板と発着口から1分に出られる数です。2つの位置の平均です。',対空:'点防御の砲を全部合わせた、1秒あたりの火力です。',継戦:'全力で撃ち続けた時に、レーザーガスと燃料のどちらかが先に切れるまでの時間です。',
+ 空戦:'レーザーを全部合わせた、1秒あたりの火力です。',速力:'積む物を積んだ時の最高速度と加速です。2つの位置の平均です。',旋回:'機首の向きを変える速さです。',対艦:'魚雷、ミサイル、爆弾を全部合わせた威力です。',輸送:'乗せられる兵員の数です。',射程:'いちばん遠くへ届く砲の射程です。',貫通:'いちばん貫く砲が抜ける装甲の厚さです。',速度:'平地で出せる最高の速さです。',
+ craft防御:'シールドの容量と、機体の頑丈さです。2つの位置の平均です。',vehicle防御:'正面装甲と車体の耐久です。2つの位置の平均です。',vehicle火力:'全部の武装を1分撃ち続けた時の、1秒あたりの損害です（ミサイルは積んでいる数まで）。'};
+// The figures of one ship, craft or vehicle. A figure it has not is 0; Infinity: it does not run out; undefined: not known yet.
+function hexShip(p,hangarCap){
+ const gun=p.gunRateBest>0?p.gunRateBest:p.ionRateBest||0,sy=p.systems||{},gas=sy.laserGasSeconds!=null&&gun>0?sy.laserGasSeconds*((sy.gasTTs||0)+(sy.railTTs||0))/gun/* by what is really fired (spendLaserGas), not by the guns' rating, which many a reactor cannot feed */:Infinity,W=C.profileReactorRatedW(p),fuel=p.fuel?.capacityKnown&&W>0?C.fuelFullPowerSeconds(p.fuel.capacityJ,W):Infinity;
+ let A=0,T=0;(p.zA||[]).forEach((a,z)=>{A+=a;T+=a*(p.zT?.[z]||0);});const msl=(p.modules||[]).reduce((n,m)=>n+(m.k==='launcher'?(m.tt||0)*Math.min(m.ammo0??m.stock??0,(m.salvo||1)*Math.ceil(60/(m.cycle||20))):0),0);/* the rounds its launchers have, as far as they go out in a minute (p.msl is a figure for 20 s that counts more than are carried) */
+ return {fire:60*gun+msl,sustained:gun,salvo:msl,shield:p.shieldBuffer||0,arm:(A>0?T/A:0)*(p.armorDens||7.8)+(p.citadel?.t||0)*(p.citadel?.dens||p.armorDens||7.8),accel:p.accel||0,turn:(p.turnRate||0)*180/Math.PI,cap:Math.floor((hangarCap||0)/Math.max(.05,C.stowSize(C.DECK_REF_CRAFT_DIMS))),aa:p.aa||0,last:gun>0||W>0?Math.min(gas??Infinity,fuel??Infinity):0,range:Math.max(0,...Object.values(p.gunBandRules||{}).flat().map(r=>r?.rangeM||0))};
 }
-function scores(S) {
-  S=catalogStats(S);
-  const cl = (v) => Math.max(0, Math.min(100, v));
-  const fpd = S.mass > 0 ? (S.alphaBest + launcherVolleyTT(S)) / (S.mass / 1e6) : 0;
-  return [
-    {k: '火力', v: cl(100 * (1 - Math.exp(-fpd / 100)))},
-    {k: '防御', v: cl(40 * Math.min(1, (S.shieldCapacity || 0) / (C.SHIELD_FIELD.capacityS * C.ISD_W) / 1.5)/* 2026-12-11 (physics review): the shield's capacity against an ISD's (ten seconds of 1e25 W); was shieldPct, the retired area × target strength */ + 35 * Math.min(1, S.armorHull / 1.5) + 25 * S.protectedFrac)},
-    {k: '速力', v: cl(100 * Math.min(1, S.accelG / C.THRUST_SCALE /* 2026-12-09 #97 D: the bar keeps its scale from before the thrust was doubled */ / 4000))},
-    {k: '航空', v: cl(100 * Math.min(1, (S.cls.hangarFrac || 0) / 0.3))},
-    {k: 'ジャンプ', v: S.hyperClass ? cl(100 * (6 - S.hyperClass) / 5.5) : 0},
-    {k: '耐久', v: cl(60 + 40 * (1 - S.vuln))/* 2026-12-05 the longitudinal strength is abolished; its term is the full 60 it gave a hull that was not held back */},
-  ];
+function hexCraft(c,p){
+ const s=c.systems||{},gas=s.gasTTs>0?s.laserGasSeconds??Infinity:Infinity,fuel=p?.fuel?.capacityKnown?C.fuelFullPowerSeconds(p.fuel.capacityJ,C.profileReactorRatedW(p)):Infinity;
+ return {gun:(s.gasTTs||0)*1e6,cshield:(p?.shieldBuffer||0)*1e6,sturdy:c.armor||0,speed:c.speedLoaded||0,caccel:c.accelLoaded||0,turn:(p?.turnRate||0)*180/Math.PI,ord:C.craftOrdnance({stations:c.stations,load:c.load},c.load).reduce((n,x)=>n+x.n*x.tt,0)*1e6,troops:c.carry?.troops||0,last:Math.min(gas??Infinity,fuel??Infinity)};
 }
+function hexVehicle(g){const most=f=>Math.max(0,...g.guns.map(f));return {hit:g.guns.reduce((n,q)=>n+q.dmg*(q.bolts||1)*q.n*Math.min(60/q.cycle,q.ammo??q.rounds??Infinity)/60,0)/* over a minute: a tube has the rounds it holds */,front:g.armor?.front||0,hp:g.hp||0,pace:Math.max(g.speed||0,g.hover||0),troops:g.seats||0,range:most(q=>q.range||0),pen:most(q=>q.pen||0)};}
+const hexName=(key,name)=>typeof kanaName==='function'?kanaName(key,name):name;
+const hexCraftKind=role=>role==='transport'?'輸送艇':role==='bomber'?'爆撃機':'戦闘機';
+// The examples by kind: {ship: [{key, name, kind, r}], craft, vehicle}. A ship in another navy's colours is the same ship and counts once; stations and ports are a kind of their own.
+function hexPools(){
+ if(HEX.pools)return HEX.pools;const D=typeof YardFleetData!=='undefined'&&YardFleetData||{},P={ship:[],craft:[],vehicle:[]},seen=new Set();
+ for(const [key,d] of Object.entries(D.designs||{})){if(!d?.p||!d.info)continue;const p=d.p,same=[p.len,p.hp,p.gunRateBest,p.accel].map(v=>(+v||0).toPrecision(5)).join(),twin=seen.has(same);seen.add(same);P.ship.push({key,name:hexName(key,d.name||p.name),kind:p.cls?.station?'基地・宇宙港':C.shipClassFor(p.len).name,r:hexShip(p,d.info.hangarCap),...(twin?{twin}:{})});}
+ for(const [key,b] of Object.entries(D.blueprints||{})){const c=b?.craft?.craft;if(c)P.craft.push({key,name:hexName(key,b.listing?.name||b.craft.name),kind:hexCraftKind(c.role),r:hexCraft(c,c.powerProfile)});if(b?.ground)P.vehicle.push({key,name:hexName(key,b.listing?.name||key),kind:b.ground.legs?'ウォーカー':'リパルサー・装輪',r:hexVehicle(b.ground)});}
+ return HEX.pools=P;
+}
+function hexSpread(list){const a=list.filter(x=>x>0&&Number.isFinite(x)).sort((x,y)=>x-y),n=a.length;return n?{n,min:a[0],max:a[n-1],med:n%2?a[n>>1]:(a[n/2-1]+a[n/2])/2}:{n:0,min:0,max:0,med:0};}
+// Where a figure stands among them, 0-1: by how many times it is the median, over at least HEX_LEAST times (figures that hardly differ are not pulled apart). The weakest is at .1, none at all at 0.
+const HEX_LEAST=Math.log(1.5)/* ★ */;
+function hexPlace(x,s){if(!(x>0))return 0;if(!(s.med>0))return .5;return x>=s.med?x===Infinity?1:Math.min(1,.5+.5*Math.log(x/s.med)/Math.max(HEX_LEAST,Math.log(s.max/s.med))):.5-.4*Math.min(1,Math.log(s.med/x)/Math.max(HEX_LEAST,Math.log(s.med/s.min)));}
+function hexValues(axes,r,spread){return axes.map(([,figs])=>{const k=figs.filter(f=>r[f]!=null&&spread[f]);return k.length?k.reduce((n,f)=>n+hexPlace(r[f],spread[f]),0)/k.length:0;});}
+// The design in the editor: {fam, kind, r}, or null while its battle figures are being worked out.
+function hexOwn(){
+ if(typeof eng==='undefined'||!eng.profile||eng.profileGen!==eng.statsGen||!S||!ship)return null;const p=eng.profile,cls=ship.shipClass||'';if(HEX.rec.p===p&&HEX.rec.cls===cls)return HEX.rec.r;let r=null;
+ try{if(p.cls?.ground&&!p.cls.station||C.shipClassOf(ship).id==='vehicle'){const g=C.groundRecord(ship,S,p);if(g)r={fam:'vehicle',pool:'vehicle',kind:g.legs?'ウォーカー':'リパルサー・装輪',r:hexVehicle(g)};}
+  else if(C.isCraft(ship)){const c=C.craftCombat(ship,S,{summaryOnly:true});if(c)r={fam:c.role==='transport'?'transport':'fighter',pool:'craft',kind:hexCraftKind(c.role),r:hexCraft(c,p)};}
+  else r={fam:'ship',pool:'ship',kind:p.cls?.station?'基地・宇宙港':C.shipClassFor(S.hullLen,ship.shipClass).name,r:hexShip(p,S.aviation?.capacity)};}catch(e){console.warn('hexagon',e);}
+ HEX.rec={no:(HEX.rec.no||0)+1,p,cls,r};return r;
+}
+// The kind it is measured with: its own, or where fewer than three examples are of that kind, the kind of the nearest length that has them.
+function hexGroup(own){
+ const pool=hexPools()[own.pool],of=k=>pool.filter(e=>e.kind===k&&!e.twin),g=of(own.kind);if(g.length>=3||own.pool!=='ship')return {kind:own.kind,list:g};
+ const names=C.SHIP_CLASSES.filter(c=>!c.station&&!c.craft).map(c=>c.name),L=S.hullLen,at=Math.max(0,names.indexOf(C.shipClassFor(L).name));for(let d=1;d<names.length;d++)for(const i of [at-d,at+d]){const l=names[i]?of(names[i]):[];if(l.length>=3)return {kind:names[i],list:l};}return {kind:own.kind,list:g};
+}
+// The craft out in the first minute, counted by the fleet battle's own launching (Rts.launchMinute) in the Worker; the hexagon is drawn again when they are all there.
+function hexLaunches(own,list){
+ const need=[],ask=(key,own)=>{if(HEX.asked.has(key))return;HEX.asked.add(key);need.push(YardEngineClient.request('launches',own?{record:own}:{key}).then(m=>{HEX.launch.set(key,m.out??null);},()=>{HEX.launch.set(key,null);/* the Worker failed: the axis goes by the craft it holds */}));},ownKey='own:'+HEX.rec.no;
+ if(HEX.own.sig!==ownKey){HEX.launch.delete(HEX.own.sig);HEX.asked.delete(HEX.own.sig);HEX.own={sig:ownKey};}
+ if(typeof YardEngineClient==='undefined')return undefined;
+ if(own.r.cap>0)ask(ownKey,{info:R.designInfo(S,eng.profile),p:eng.profile,faction:C.DESIGN_FACTIONS?.[ship.faction]&&ship.faction!=='any'&&ship.faction!=='civil'?ship.faction:'empire'});else HEX.launch.set(ownKey,0);
+ for(const e of list)if(e.r.cap>0)ask(e.key);else HEX.launch.set(e.key,0);
+ if(need.length)Promise.all(need).then(()=>hexRefresh(true));
+ const known=[ownKey,...list.map(e=>e.key)].every(k=>HEX.launch.has(k));return known?k=>HEX.launch.get(k===''?ownKey:k):undefined;
+}
+function hexModel(){
+ const own=hexOwn();if(!own)return null;const {kind,list}=hexGroup(own),axes=HEX_AXES[own.fam],cmp=HEX.cmp?hexPools()[own.pool].find(e=>e.key===HEX.cmp)||null:null;let mine=own.r,rows=list,other=cmp?.r;
+ if(own.fam==='ship'){const n=hexLaunches(own,cmp&&!list.includes(cmp)?[...list,cmp]:list);mine={...own.r,launch:n?n(''):undefined};rows=list.map(e=>({...e,r:{...e.r,launch:n?n(e.key):undefined}}));if(cmp)other={...cmp.r,launch:n?n(cmp.key):undefined};}
+ const spread={};for(const [,figs] of axes)for(const f of figs)spread[f]=hexSpread(rows.map(e=>e.r[f]));const unit={ship:'隻',craft:'機',vehicle:'両'}[own.pool];
+ return {fam:own.fam,pool:own.pool,kind,n:list.length,unit,axes,mine,rows,spread,v:hexValues(axes,mine,spread),cmp:cmp?{key:cmp.key,name:cmp.name,r:other,v:hexValues(axes,other,spread)}:null};
+}
+const hexFig=(f,x)=>x===undefined?'数えています…':x===null?'—':x>0?HEX_FIG[f][1](x):'なし';
+// low: for a panel that shows some 200 px (a phone on its side): the names above and below stand beside their figures.
+function hexSVG(m,low){
+ const W=low?297:250,R=66,cx=W/2,fs=13,fv=12,top=low?fs+9:fs+fv+10,H=2*R+2*top+(low?2:14),cy=H/2+(low?-1:-1),pt=(k,r)=>[cx+Math.sin(k/6*Math.PI*2)*r,cy-Math.cos(k/6*Math.PI*2)*r],poly=v=>v.map((x,k)=>pt(k,R*Math.max(.03,x)).map(q=>q.toFixed(1)).join(',')).join(' '),wide=t=>[...t].reduce((n,c)=>n+(c.charCodeAt(0)>255?1:.6),0);
+ let s=[.25,.75,1].map(f=>`<polygon class="hx-g" points="${poly(Array(6).fill(f))}"/>`).join('')+[0,1,2].map(k=>{const a=pt(k,R),b=pt(k+3,R);return `<line class="hx-g" x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`;}).join('');
+ s+=`<polygon class="hx-mid" points="${poly(Array(6).fill(.5))}"/>${m.cmp?`<polygon class="hx-other" points="${poly(m.cmp.v)}"/>`:''}<polygon class="hx-own" points="${poly(m.v)}"/>`;
+ const dx=R*.866+6,side=[[cx,0,'middle'],[cx+dx,-1,'start'],[cx+dx,1,'start'],[cx,0,'middle'],[cx-dx,1,'end'],[cx-dx,-1,'end']];
+ m.axes.forEach(([name,figs],k)=>{const val=hexFig(figs[0],m.mine[figs[0]]),pole=k%3===0,one=low&&pole,[x,s0,anchor]=side[k],w=one?wide(name)*fs+wide(val)*fv+18:Math.max(wide(name)*fs,wide(val)*fv)+12,h=one?fs+8:fs+fv+10,y=pole?k?cy+R+fs+(low?3:5):cy-R-(one?6:fv+9):cy+s0*R*.5+(s0<0?-6:4),x0=anchor==='middle'?x-w/2:anchor==='start'?x-6:x-w+6;
+  s+=`<g class="hx-ax${k===HEX.sel?' on':''}" data-hex-axis="${k}" role="button" tabindex="0" aria-pressed="${k===HEX.sel}" aria-label="${esc(name)}"><rect class="hx-hit" x="${x0.toFixed(1)}" y="${(y-fs-9).toFixed(1)}" width="${w.toFixed(1)}" height="${h+14}"/><rect class="hx-sel" x="${Math.max(1,Math.min(W-w-1,x0)).toFixed(1)}" y="${(y-fs-1).toFixed(1)}" width="${w.toFixed(1)}" height="${h}" rx="8"/>${one?`<text x="${(cx-w/2+6).toFixed(1)}" y="${y.toFixed(1)}" class="hx-k">${name}</text><text x="${(cx+w/2-6).toFixed(1)}" y="${y.toFixed(1)}" text-anchor="end" class="hx-v">${val}</text>`:`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" class="hx-k">${name}</text><text x="${x.toFixed(1)}" y="${(y+fv+3).toFixed(1)}" text-anchor="${anchor}" class="hx-v">${val}</text>`}</g>`;});
+ return `<svg class="hx-svg ${low?'hx-low':'hx-tall'}" viewBox="0 0 ${W} ${H}" role="group" aria-label="性能の六角形">${s}</svg>`;
+}
+function hexCompareHTML(m){
+ const what={ship:'艦',craft:'機体',vehicle:'車両'}[m.pool],groups=new Map([[m.kind,[]]]);for(const e of hexPools()[m.pool]){if(!groups.has(e.kind))groups.set(e.kind,[]);groups.get(e.kind).push(e);}
+ return `<div class="hx-pick${m.cmp?' on':''}"><select data-hex-compare aria-label="比べる${what}"><option value="">比べる${what}を選ぶ</option>${[...groups].map(([k,l])=>`<optgroup label="${esc(k)}">${l.map(e=>`<option value="${esc(e.key)}"${m.cmp?.key===e.key?' selected':''}>${esc(e.name)}</option>`).join('')}</optgroup>`).join('')}</select>${m.cmp?'<button type="button" class="btn sm ghost" data-hex-clear>やめる</button>':''}</div>`;
+}
+function hexDetailHTML(m){
+ const [name,figs]=m.axes[HEX.sel],how=HEX_HOW[(m.pool==='ship'?'':m.pool)+name]||HEX_HOW[name],x=m.mine[figs[0]],s=m.spread[figs[0]],rank=x>0?1+m.rows.filter(e=>e.r[figs[0]]>x*1.0001).length:0,place=!rank||!s.n?'':rank<=m.n?`作例${m.n}${m.unit}の中で${rank}番目`:`作例${m.n}${m.unit}のどれよりも下`;
+ const row=f=>{const [label,fmt]=HEX_FIG[f],q=m.spread[f];return `<div class="hx-row"><small>${label}</small><b>${hexFig(f,m.mine[f])}</b>${q.med>0?`<span>真ん中 ${fmt(q.med)}</span>`:''}${m.cmp?`<span class="hx-c">${esc(m.cmp.name)} ${hexFig(f,m.cmp.r[f])}</span>`:''}</div>`;},one=(l,v)=>`<div class="hx-row one"><small>${l}</small><b>${v}</b></div>`;let more='';
+ if(m.fam==='ship'&&name==='火力'&&m.mine.sustained>0){const B=S?.mainCharge&&!S.storeRun?C.gunBurst?.(ship,S):null;more=one('続けて撃てる砲火',`${hexN(m.mine.sustained)} TT/秒`)+(B?.ok?one('蓄電を使った時',`${hexN(B.tt)} TT/秒を${Math.round(B.s)}秒`):'')+(m.mine.salvo>0?one('1分のミサイルと魚雷',`${hexN(m.mine.salvo)} TT`):'')+(m.mine.range>0?one('射程',`${(m.mine.range/1000).toFixed(1)} km`):'');}
+ return `<div class="hx-detail"><h5>${name}<span>${place}</span></h5>${figs.map(row).join('')}${more}<p>${how}</p></div>`;
+}
+function hexInner(){
+ const m=hexModel();if(!m)return '<p class="muted hx-wait">六角形の数字を計算しています…</p>';if(HEX.sel>=m.axes.length)HEX.sel=0;
+ return `<div>${hexSVG(m,false)}${hexSVG(m,true)}<div class="hx-legend"><span><i class="own"></i>この設計</span><span><i class="mid"></i>作例の真ん中（${m.kind}、${m.n}${m.unit}）</span>${m.cmp?`<span><i class="other"></i>${esc(m.cmp.name)}</span>`:''}</div></div>${hexCompareHTML(m)}${hexDetailHTML(m)}`;
+}
+const hexHTML=()=>`<div class="hx">${hexInner()}</div>`;
+// The figures alone where the list of ships is open: drawing it again would shut it.
+function hexRefresh(figures=false){for(const n of document.querySelectorAll('.hx')){const pick=figures&&n.querySelector('[data-hex-compare]')===document.activeElement?n.children[1]:null;if(!pick){n.innerHTML=hexInner();continue;}const t=document.createElement('div');t.innerHTML=hexInner();if(t.children.length!==3)continue;n.children[0].replaceWith(t.children[0]);n.children[2].replaceWith(t.children[1]);}}
+function hexPick(e){
+ const a=e.target.closest?.('[data-hex-axis],[data-hex-clear]');if(!a||e.type==='keydown'&&(!('hexAxis' in a.dataset)||e.key!=='Enter'&&e.key!==' '))return;e.preventDefault();
+ if('hexClear' in a.dataset)HEX.cmp='';else HEX.sel=+a.dataset.hexAxis;const box=a.closest('.hx');hexRefresh();if('hexAxis' in a.dataset)[...box?.querySelectorAll(`[data-hex-axis="${HEX.sel}"]`)||[]].find(n=>n.getClientRects().length)?.focus({preventScroll:true});
+}
+document.addEventListener('click',hexPick);document.addEventListener('keydown',hexPick);
+document.addEventListener('change',e=>{if(e.target?.dataset&&'hexCompare' in e.target.dataset){HEX.cmp=e.target.value;hexRefresh();}});
 function designAccelerationG(S){const rated=S?.propulsion?.ratedAccelMps2??S?.ratedAccelMps2,limit=S?.propulsion?.accelerationLimitMps2??S?.maximumAccelMps2,a=Number.isFinite(rated)&&Number.isFinite(limit)?Math.min(rated,limit):Number.isFinite(limit)?limit:rated;return Number.isFinite(a)?Math.max(0,a)/C.G0:Math.max(0,S?.accelG||0);}
 // Basic specifications describe installed equipment at its independent rating.
 // The original worker statistics remain the source for actual operating loads.
@@ -3769,14 +3853,13 @@ function specHTML(S, opt = {}) {
   const rest = Math.max(0, 1 - comp.reduce((a, b) => a + b[1], 0));
   const warnHTML = S.warnings.length ? S.warnings.map(inspectionHTML).join('') : '<li class="w-ok">大きな問題はありません。</li>';
   return `
-  <div class="spec-head">
-    <div class="spec-cls"><span class="role">${esc(S.cls.roleText||S.cls.role)}</span><span class="clsname">${esc(C.shipClassFor(S.hullLen, ship.shipClass).name)}</span><small class="firepower-class">火力区分 ${esc(S.cls.name)}</small></div>
-    ${radar(S)}
-  </div>
+  <div class="spec-head"><b class="clsname">${esc(C.shipClassFor(S.hullLen, ship.shipClass).name)}</b><small class="role">${esc(S.cls.roleText||S.cls.role)}</small></div>
+  ${hexHTML()}
   <p class="note catalog-basis">カタログ最大性能。各装置を個別に最大出力で使用した値です。同時運転時は給電・伝達・冷却の制限を受けます。</p>
   <dl class="kv" data-catalog-specs>
     <div><dt>全長×全幅×全高</dt><dd>${fLen(S.dims[0])} × ${fLen(S.dims[1])} × ${fLen(S.dims[2])}</dd></div>
     <div><dt>質量</dt><dd>${fMass(S.mass)}<small>装甲 ${fMass(S.armorMass)}</small></dd></div>
+    <div><dt>火力区分</dt><dd class="firepower-class">${esc(S.cls.name)}</dd></div>
     <div><dt>主機出力</dt><dd>${fW(S.power)}<small>ISD比 ×${S.xISD.toFixed(2)}</small></dd></div>
     <div><dt>${launcherVolleyTT(S)>0?(S.superweapons?.length?'一斉射（通常砲・ミサイル・魚雷・公称）':'一斉射（全砲・ミサイル・魚雷・公称）'):(S.superweapons?.length?'一斉射（通常砲・公称）':'一斉射（全砲・公称）')}</dt><dd>${fTT(totalVolleyTT(S))}<small>${launcherVolleyTT(S)>0?`砲 ${fTT(gunVolleyTT(S))}・ミサイル／魚雷 ${fTT(launcherVolleyTT(S))}・`:''}通常砲の主射界 ${fTT(S.alphaBest)}</small></dd></div>
     ${superweaponCatalogHTML(S)}
