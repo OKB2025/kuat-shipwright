@@ -38143,7 +38143,7 @@ function teamsTick(b, sd, own) {
   if (t.st === 'out') { const there = t.us.every(u => u.in || u.fixed || hyp(u.pos[0] - x, u.pos[1] - py) < DEPTH.by + (MAP.free ? 400 : 150));if (there && (!can || least(t, DEPTH.fit, DEPTH.fit) >= .9 && !t.us.some(u => u.mending > 0))) go(t, 'wait', `${t.name}：補給を終え、予備として待機`, {rested: t.v / t.v0}); }
  }
  // The posts and the trains keep their distance behind the front.
- for (const u of own) { if (u.byHand || u.fixed) continue;if (u.post != null) { const p = D.places?.post;send(u, p ? p[0] : m[0] + (u.post % 2 ? 1 : -1) * 60 * ((u.post + 1) >> 1), p ? p[1] : y(DEPTH.cpBack)); }else if (u.hq && !u.team) send(u, rear(DEPTH.cpBack));else if (u.cp) send(u, rear(DEPTH.far, 200)); }
+ for (const u of own) { if (u.byHand || u.fixed) continue;if (u.post != null) send(u, D.places?.post || inRear(sd, m, far(DEPTH.cpBack), (u.post % 2 ? 1 : -1) * 60 * ((u.post + 1) >> 1)));else if (u.hq && !u.team) send(u, rear(DEPTH.cpBack));else if (u.cp) send(u, rear(DEPTH.far, 200)); }
 }
 // A company that goes back or waits rides: its men get aboard their own carriers, or any with room, before it moves off. True while they do (no longer than a minute and a half).
 function mountUp(b, t) {
@@ -38258,13 +38258,16 @@ function supplyTick(b, sd, own, dt) {
  const t1 = T + FLIGHT.view, L = {id: 'l' + b.nextLander++, side: sd.id, supply: true, key: c.key, ref: c.ref, name: c.name, dims: c.dims, ...(c.hung ? {hung: true} : {}), at: s.at, heading: s.heading, t0: T, t1, t2: t1 + FLIGHT.ramp, t3: 1e9, t4: 1e9 + FLIGHT.away, lost: null, cargo: [], wave: sd.waves || 1, lane: 1, craft: q.no};
  q.L = L.id;q.pos = s.at;q.idle = T;c.trips++;c.back = Infinity;b.landers.push(L);if (!D.saidLift) { D.saidLift = true;logB(b, `${sd.name}：物資を積んだ揚陸艇が降り、補給を始める`, sd.id); }
 }
+// m behind p for that side, x m to the side; and where it lands. On a field without an edge (MAP.free: docs/ground-unlimited-2026-12-30.md) that goes by the way back from its objectives (MAP.axis) and not by the map.
+const inRear = (sd, p, back, x = 0, edge = 40) => { if (!MAP.free) return [p[0] + x, clamp(p[1] + sd.depth.y * back, edge, MAP.H - edge)];const a = MAP.axis, k = sd.depth.y;return [p[0] + a[0] * back * k + a[1] * x, p[1] + a[1] * back * k - a[0] * x]; };
+const zoneOf = (b, sd) => MAP.free ? [...b.map.lz] : [sd.lz, MAP.H - LZ_ROWS * MAP.cell / 2];
 const nearFoe = (b, sd, p) => Math.min(Infinity, ...b.map.objectives.filter(o => o.owner !== sd.id).map(o => hyp(o.pos[0] - p[0], o.pos[1] - p[1])), ...b.units.filter(e => e.side !== sd.id && sd.vis.has(e.id) && onField(e)).map(e => hyp(e.pos[0] - p[0], e.pos[1] - p[1])));
 // It leaves; empty it is loaded again in its ship.
 function liftOff(sd, q, L, T) { const c = sd.lift.craft[q.no];if (L) { L.t3 = T;L.t4 = T + FLIGHT.away; }q.L = null;q.on = false;c.back = T + 2 * c.descent + FLIGHT.ready; }
 // Where supplies are wanted: by vehicles that cannot move, where nobody shoots; at the place the plan names; else behind those in front, or at the landing zone.
 function supplySpot(b, sd, own) {
  const D = sd.depth, K = LIFT_TRAIN, by = D.craft.filter(q => q.L), lame = own.find(x => x.fixed && x.kind === 'veh' && restful(b, x) && nearFoe(b, sd, x.pos) > K.safe && !by.some(q => hyp(q.pos[0] - x.pos[0], q.pos[1] - x.pos[1]) < DEPTH.by));if (lame) return {near: true, at: [...lame.pos]};
- if (D.places?.train) return {near: true, at: D.places.train};const m = D.m;if (!m) return {near: false, at: [sd.lz, MAP.H - LZ_ROWS * MAP.cell / 2]};const at = [m[0], clamp(m[1] + D.y * K.back, 60, MAP.H - 60)];return nearFoe(b, sd, at) > K.safe ? {near: true, at} : {near: false, at: [sd.lz, MAP.H - LZ_ROWS * MAP.cell / 2]};
+ if (D.places?.train) return {near: true, at: D.places.train};const m = D.m;if (!m) return {near: false, at: zoneOf(b, sd)};const at = inRear(sd, m, far(K.back), 0, 60);return nearFoe(b, sd, at) > K.safe ? {near: true, at} : {near: false, at: zoneOf(b, sd)};
 }
 // One vehicle of a platoon made whole: its guns, legs and drive. One that stood where it broke down can move again.
 function mendOne(b, u) {
@@ -40002,7 +40005,7 @@ function armyOrder(w, side, order_ = {}) {
  sd.byPlan ||= {};const goes = t => !!t && (t.obj != null || !!t.at), deaf = !own.some(u => u.team && heard(b, u, true)) && !!sd.depth, team = k => sd.depth?.teams.get(k), up = k => { const t = team(k);if (t && !['fight', 'next', 'cover'].includes(t.st)) { t.st = 'fight';t.t = b.time;t.at = null; } }, now = k => goes(sd.byPlan[k]) ? sd.byPlan[k] : goes(sd.planned?.[k]) ? sd.planned[k] : {}, give = (k, t) => { sd.byPlan[k] = t;for (const u of b.units) if (u.side === L.att && unitBn(u) === k) { u.byHand = false;delete u.sentTo;if (u.order.plan) u.order = {type: 'hold'}; } }, first = [...keys].map(now).find(goes) || {obj: sd.focus ?? b.goal?.obj ?? null};let done = true, close = 0;
  if (deaf && o.act !== 'support') return no('deaf');if (['rush', 'goal', 'stop'].includes(o.act)) keys.forEach(up);
  if (o.act === 'rush') for (const k of keys) { const t = now(k), next = t.act === 'go' ? t : P.steps.find(q => q.act === 'advance' && ['wait', 'on'].includes(q.state) && (planWho(P, q.who)?.includes(k) ?? true))?.to || {};give(k, {act: 'go', obj: next.obj ?? b.goal?.obj ?? first.obj ?? null, ...(next.at ? {at: next.at} : {}), rush: true}); }
- else if (o.act === 'goal') { const at = atOk(o.to?.at) ? [clamp(o.to.at[0], 10, MAP.W - 10), clamp(o.to.at[1], 10, MAP.H - 10)] : null;if (!at && !(objOk(o.to?.obj) && b.map.objectives[o.to.obj])) return no('goal');for (const k of keys) give(k, at ? {act: 'go', at} : {act: 'go', obj: o.to.obj}); }
+ else if (o.act === 'goal') { const at = atOk(o.to?.at) ? [kept(o.to.at[0], 10, MAP.W - 10), kept(o.to.at[1], 10, MAP.H - 10)] : null;if (!at && !(objOk(o.to?.obj) && b.map.objectives[o.to.obj])) return no('goal');for (const k of keys) give(k, at ? {act: 'go', at} : {act: 'go', obj: o.to.obj}); }
  else if (o.act === 'stop') for (const k of keys) give(k, {act: 'stop'});
  else if (o.act === 'go') for (const k of keys) { delete sd.byPlan[k];if (team(k)) team(k).role = null;for (const u of b.units) if (u.side === L.att && unitBn(u) === k) { u.byHand = false;delete u.sentTo; } }
  else if (o.act === 'reserve') { const want = Array.isArray(o.to) ? new Set(bnList(o.to).map(bnKey)) : null, all = [...new Set(b.units.filter(u => u.side === L.att && u.n + u.pending > 0).map(unitBn))].filter(k => k && !keys.has(k) && planRole(P, k) === 'reserve' && !sd.byPlan[k] && (!want || want.has(k)));if (!all.length) return no('reserve');if (first.obj == null && !first.at) return no('goal');for (const k of want ? all : all.slice(0, 1)) { up(k);give(k, {act: 'go', ...(first.at ? {at: first.at} : {obj: first.obj}), rush: true}); } }
@@ -40098,8 +40101,8 @@ function supplyInfo(b, sd) {
 }
 // Whether a place of the plan may stand there (F: planField's answer, kept by the page): {ok, why}.
 function placeCheck(F, kind, at) {
- const no = why => ({ok: false, why: PLAN_WHY[why]});if (!F?.map || !Object.hasOwn(PLAN_PLACES, kind) || !atOk(at)) return no('field');inField(F.map);if (at[0] < 60 || at[1] < 60 || at[0] > MAP.W - 60 || at[1] > MAP.H - 60) return no('field');
- if (F.map.objectives.some(o => hyp(o.pos[0] - at[0], o.pos[1] - at[1]) < PLACE_SAFE)) return no('foe');const m = F.map;if (m.land) { const K = goTable(m, LAND.climb, LAND.manWade, .8, .5), z = K.comp[navOf(m.objectives[0].pos[0], m.objectives[0].pos[1])];let ok = false;for (let y = -200; y <= 200 && !ok; y += 25) for (let x = -200; x <= 200 && !ok; x += 25) { const X = at[0] + x, Y = at[1] + y;if (X < 40 || Y < 40 || X > MAP.W - 40 || Y > MAP.H - 40) continue;const n = navOf(X, Y);ok = m.slope[n] <= LAND.level && !(m.deep[n] > 0) && (!z || K.comp[n] === z); }if (!ok) return no('ground'); }
+ const no = why => ({ok: false, why: PLAN_WHY[why]});if (!F?.map || !Object.hasOwn(PLAN_PLACES, kind) || !atOk(at)) return no('field');inField(F.map);if (outside(at[0], at[1], 60)) return no('field');
+ if (F.map.objectives.some(o => hyp(o.pos[0] - at[0], o.pos[1] - at[1]) < PLACE_SAFE)) return no('foe');const m = F.map;if (m.land) { const K = goTable(m, LAND.climb, LAND.manWade, .8, .5), z = navOf(m.objectives[0].pos[0], m.objectives[0].pos[1]), joined = m.free ? linkedTo(K, z) : c => !K.comp[z] || K.comp[c] === K.comp[z];let ok = false;for (let y = -200; y <= 200 && !ok; y += 25) for (let x = -200; x <= 200 && !ok; x += 25) { const X = at[0] + x, Y = at[1] + y;if (outside(X, Y, 40)) continue;const n = navOf(X, Y);ok = slopeAt(m, n) <= LAND.level && !(deepAt(m, n) > 0) && joined(n); }if (!ok) return no('ground'); }
  return {ok: true, why: ''};
 }
 const PLACE_SAFE = 500;/* m from an objective: the enemy stands there ★ */
@@ -40118,7 +40121,7 @@ function leadPlan(b, sd, mine, vis) {
  }
  sd.forces ||= {};const main = sd.way === 'line' ? [...force].filter(([, f]) => !f.t.at).sort((p, q) => q[1].us.length - p[1].us.length)[0]?.[0] : null;delete sd.only;
  for (const [k, {t, us}] of force) {
-  if (t.at) { const go = us.filter(u => u.sentTo !== k && !(u.aboard > 0));if (go.length) { const to = b.map.land ? settle(b, go, go.length > 1 ? arrange(b, go, t.at) : [t.at]) : go.map((u, i) => [clamp(t.at[0] + (i - (go.length - 1) / 2) * 70, 10, MAP.W - 10), t.at[1]]);go.forEach((u, i) => { u.order = {type: 'move', to: [clamp(to[i][0], 10, MAP.W - 10), clamp(to[i][1], 10, MAP.H - 10)], plan: true};u.sentTo = k;u.dig = 0;u.pathTo = null; }); }continue; }
+  if (t.at) { const go = us.filter(u => u.sentTo !== k && !(u.aboard > 0));if (go.length) { const to = b.map.land ? settle(b, go, go.length > 1 ? arrange(b, go, t.at) : [t.at]) : go.map((u, i) => [clamp(t.at[0] + (i - (go.length - 1) / 2) * 70, 10, MAP.W - 10), t.at[1]]);go.forEach((u, i) => { u.order = {type: 'move', to: [kept(to[i][0], 10, MAP.W - 10), kept(to[i][1], 10, MAP.H - 10)], plan: true};u.sentTo = k;u.dig = 0;u.pathTo = null; }); }continue; }
   const o = b.map.objectives[t.obj];if (!o) { free.push(...us);continue; }for (const u of us) delete u.sentTo;
   if (k === main && b.map.land) { sd.focus = o.id;sd.only = sd.off = true;lead(b, sd, us, vis);sd.forces[k] = {};continue; }/* the Separatists' line: the largest of the forces draws up in it */for (const u of us) if (u.rank) { u.rank = null;u.order = {type: 'hold'}; }
   const q = Object.assign(Object.create(sd), sd.forces[k], {focus: o.id, off: true, only: true});if (b.map.land) thinkLand(b, q, us, vis);else thinkFlat(b, us, vis, o);
