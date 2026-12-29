@@ -1001,7 +1001,7 @@ uniform vec3 uSky;uniform vec3 uGnd;uniform vec3 uEye;uniform float uAlpha;unifo
 uniform vec3 uLightCol;uniform float uLightK;uniform float uPortK;uniform vec2 uPix;uniform float uSkinScale;uniform vec4 uBlast;uniform vec3 uBlastC;
 uniform sampler2D uShadow;uniform mat4 uShM;uniform vec4 uShTile;uniform vec4 uShK;uniform vec2 uLook;uniform vec4 uStation;
 // 2026-12-27 Where a unit still fighting was struck (up to 8 places): uBurn: the place in the model's own frame and how far the soot reaches; uBurnK: how black it is, how hot it still is.
-uniform float uBurnN;uniform vec4 uBurn[8];uniform vec2 uBurnK[8];
+uniform float uBurnN;uniform vec4 uBurn[8];uniform vec4 uBurnK[8];/* 2026-12-28 z: how much of the mark is a hole, 0…1 (only the program of wrecks cuts it), w: how it burns in there */
 varying vec3 vN;varying vec2 vUv;varying vec4 vCol;varying vec3 vW;varying vec3 vS;varying vec3 vNS;varying vec3 vSD;
 float hash12(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 #ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -1088,22 +1088,34 @@ vec2 shipLights(vec3 ns){
 #ifdef WRECK
 // 2026-12-25 A piece of a broken ship. The ship is parted into cells: a point belongs to the seed nearest to it once the place itself has been pushed about by noise, so that the two sides of a tear are the same line seen
 // from either piece. All in shares of the ship's half length about its middle (uCellO). uCell: 1 where the tear runs through what is drawn (0: wholly inside), how far it wanders, how far its glow reaches, the time.
-// uSeed0: this piece's own seed, w: how hot its edges are; uSeeds: the others, w: 1/(2 × the distance to ours), 0 for none. uEyeQ: the eye in the same measure, w: metres to one of it.
-uniform vec4 uCell;uniform vec4 uSeed0;uniform vec4 uSeeds[7];uniform vec4 uEyeQ;varying vec3 vQ;
+// uSeed0: this piece's own seed, w: how hot its edges are; uSeeds: first, where it has several, all of its own (w -1; 2026-12-28 a face of heavy armour is one piece whatever its shape), then the others, w: 1/(2 × the distance to ours); 0: no more. uEyeQ: the eye in the same measure, w: metres to one of it.
+uniform float uGone;/* 2026-12-28 how much of it the fire has eaten, 0…1 */uniform vec4 uKeep;/* a fragment: only what lies about this place, w: 1/how far; 0: the whole piece */uniform vec4 uCell;uniform vec4 uSeed0;uniform vec4 uSeeds[16];uniform vec4 uEyeQ;uniform vec4 uHot;/* a hull that comes down through the air: the way it goes, w: how it glows */uniform vec3 uBurnD[8];/* the way out of the hull at each mark */varying vec3 vQ;
 vec3 h33(vec3 p){p=fract(p*vec3(0.1031,0.1030,0.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
 vec3 wn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
  return mix(mix(mix(h33(i),h33(i+vec3(1,0,0)),f.x),mix(h33(i+vec3(0,1,0)),h33(i+vec3(1,1,0)),f.x),f.y),mix(mix(h33(i+vec3(0,0,1)),h33(i+vec3(1,0,1)),f.x),mix(h33(i+vec3(0,1,1)),h33(i+vec3(1,1,1)),f.x),f.y),f.z)-0.5;}
 // the long wander of the tear, its teeth, and the plates and frames it runs along; no longer than uCell.y in all
 vec3 torn(vec3 q){return q+uCell.y*(1.05*wn(q*6.0+31.0)+0.42*wn(q*23.0+57.0)+0.40*(h33(floor(q*vec3(38.0,60.0,38.0))+91.0)-0.5));}
 // how far inside this piece's cell a place is (the distance to the nearest plane midway to another seed)
-float cellIn(vec3 q){float e=9.0;vec3 a=q-uSeed0.xyz;float a2=dot(a,a);for(int i=0;i<7;i++){vec4 s=uSeeds[i];if(s.w>0.0){vec3 b=q-s.xyz;e=min(e,(dot(b,b)-a2)*s.w);}}return e;}
+float cellIn(vec3 q){float e=9.0;vec3 a=q-uSeed0.xyz;float a2=dot(a,a);for(int i=0;i<16;i++){vec4 s=uSeeds[i];if(s.w==0.0)break;vec3 b=q-s.xyz;float b2=dot(b,b);if(s.w<0.0)a2=min(a2,b2);else e=min(e,(b2-a2)*s.w);}return e;}
 // the colour of what glows, t: 1 white hot … 0 out
 vec3 glowing(float t){return vec3(1.6*smoothstep(0.02,0.42,t),1.15*smoothstep(0.16,0.85,t),0.9*smoothstep(0.55,1.0,t));}
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 // What stands behind a tear. The hull is a shell; its far wall, seen from inside, is painted with the decks and rooms that the cut through the cell's side lays open: the look from the eye enters the cell at E, and from
 // there runs into the room behind it, to the first deck, bulkhead or frame. m: metres a pixel. Nothing (alpha 0) when the eye is in the cell itself, looking in at a hangar.
+// 2026-12-28 (user「ダメージの破壊表現の末に撃沈がある形に」) A hole where the plating is gone: a ragged ball about the mark, cut out of whatever is there. How far it reaches the way d.
+float holeR(vec3 d,vec4 b,float z){return b.w*z*(0.72+0.46*sootNoise(d*2.3+b.xyz*0.13)+0.30*sootNoise(d*6.5+b.xyz*0.31+5.0));}
+// The rooms that the wall of a hole lays open, from the place M on it (m, the ship's own frame) along the look r. hot: how it burns in there.
+vec3 rooms(vec3 M,vec3 r,float mpp,float hot){
+ vec3 q=M/uEyeQ.w,jog=(wn(q*23.0+57.0)+0.5*wn(q*61.0))*0.05*uEyeQ.w;M+=r*dot(jog,vec3(0.35));
+ float H=5.0*exp2(max(0.0,ceil(log2(max(0.2,mpp*7.0/5.0)))));H=min(H,uEyeQ.w*0.16);vec3 S=vec3(3.0*H,H,2.0*H),g=M/S,f=fract(g),id=floor(g);
+ vec3 t=(step(vec3(0.0),r)-f)*S/(sign(r)*max(abs(r),vec3(1e-4)));float D=min(t.x,min(t.y,t.z)),side=D==t.y?(r.y<0.0?0.9:0.45):0.65,h=h33(id+7.0).x,on=step(0.80-0.45*hot,h)*(0.6+0.4*sin(uCell.w*(3.0+5.0*h)+h*40.0));
+ vec2 edge=min(f.yx,1.0-f.yx)*vec2(S.y,S.x)/max(vec2(0.055*H,0.10*H),vec2(0.75*mpp));float plate=1.0-min(smoothstep(0.6,1.4,edge.x),smoothstep(0.6,1.4,edge.y)),dim=exp(-D/(1.6*H)),e=smoothstep(-0.25,0.35,wn(q*7.0+5.0).x+0.35*wn(q*29.0).y);
+ return mix(vec3(0.030,0.027,0.026)*side*dim+glowing(0.30+0.45*hot)*on*hot*side*dim,vec3(0.060,0.054,0.050)*(0.6+0.4*side)+glowing(0.75*hot*e)*hot*e,plate);}
 vec4 cutaway(vec3 q,float mpp){
- vec3 d=q-uEyeQ.xyz;float t0=0.0;for(int i=0;i<7;i++){vec4 s=uSeeds[i];if(s.w>0.0){vec3 a=uEyeQ.xyz-uSeed0.xyz,b=uEyeQ.xyz-s.xyz,a1=q-uSeed0.xyz,b1=q-s.xyz;float fe=(dot(b,b)-dot(a,a))*s.w,fq=(dot(b1,b1)-dot(a1,a1))*s.w;if(fe<0.0&&fq>fe)t0=max(t0,fe/(fe-fq));}}
+ vec3 d=q-uEyeQ.xyz,c=uSeed0.xyz;float t0=0.0,c2=dot(q-c,q-c);for(int i=0;i<16;i++){vec4 s=uSeeds[i];if(s.w>=0.0)break;vec3 b=q-s.xyz;float b2=dot(b,b);if(b2<c2){c2=b2;c=s.xyz;}}
+ // back along the look, out of the part of the cell q lies in; on through another part of the same piece (at most twice)
+ for(int k=0;k<3;k++){float to=1.0;t0=0.0;vec3 a=uEyeQ.xyz-c,a1=q-c,nx=c;for(int i=0;i<16;i++){vec4 s=uSeeds[i];if(s.w==0.0)break;vec3 b=uEyeQ.xyz-s.xyz,b1=q-s.xyz;float fe=dot(b,b)-dot(a,a),fq=dot(b1,b1)-dot(a1,a1);if(fe<0.0&&fq>fe){float t=fe/(fe-fq);if(t>t0){t0=t;to=s.w;nx=s.xyz;}}}
+  if(to>0.0)break;c=nx;if(k==2)return vec4(0.0);}
  if(t0<=0.0||t0>=1.0)return vec4(0.0);
  vec3 E=uEyeQ.xyz+d*t0,M=E*uEyeQ.w,r=normalize(d);vec3 jog=(wn(E*23.0+57.0)+0.5*wn(E*61.0))*uCell.y*uEyeQ.w;M+=r*dot(jog,vec3(0.35));
  float H=8.0*exp2(ceil(log2(max(1.0,mpp*7.0/8.0))));vec3 S=vec3(3.0*H,H,2.0*H),g=M/S,f=fract(g),id=floor(g);/* decks 8 m apart, further where that is under seven pixels */
@@ -1118,6 +1130,16 @@ void main(){
 if(uClipOn>0.5&&(vS.x>uClip.x||vS.y>uClip.y||vS.z>uClip.z||vS.x<uClipLo.x||vS.y<uClipLo.y||vS.z<uClipLo.z))discard;
 #ifdef WRECK
 float cellE=9.0;if(uCell.x>0.5){cellE=cellIn(torn(vQ));if(cellE<0.0)discard;}
+float eaten=9.0;if(uGone>0.0||uKeep.w>0.0){float big=wn(vQ*3.7+13.0).x,mid=wn(vQ*13.0+29.0).y,fine=wn(vQ*53.0).z;
+ eaten=uKeep.w>0.0?0.95-length(vQ-uKeep.xyz)*uKeep.w+0.55*big+0.45*mid+0.14*fine:0.38+0.80*big+0.30*mid+0.08*fine+0.22*smoothstep(0.02,0.30,min(cellE,0.30))-1.10*uGone;if(eaten<0.0)discard;}/* from the tears inwards, in ragged holes */
+float rim=9.0,rimHot=0.0;vec4 wall=vec4(0.0);
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+if(uBurnN>0.5){vec3 eyeM=vS+(uEyeQ.xyz-vQ)*uEyeQ.w,go=vS-eyeM;float far=length(go),best=far;go/=max(far,1e-4);
+ for(int i=0;i<8;i++){vec4 b=uBurn[i],K=uBurnK[i];if(K.z<=0.0)continue;float z=b.w*K.z;vec3 d=vS-b.xyz;float l=length(d);
+  if(l<z*2.0){float e=(l-holeR(d/max(l,1e-4),b,K.z))/z;if(e<0.0)discard;if(e<rim){rim=e;rimHot=max(K.y,K.w);}}
+  // Seen through the hole: what lies behind its wall is the wall itself. The look has to pass the skin inside the hole.
+  float dn=dot(go,uBurnD[i]);if(dn<-0.02){vec3 o=b.xyz-eyeM,P=eyeM+go*(dot(o,uBurnD[i])/dn)-b.xyz;float pl=length(P);if(pl<z*1.5&&pl<holeR(P/max(pl,1e-4),b,K.z)*1.02){float a=dot(o,go),D=a*a-dot(o,o)+z*z*1.10;if(D>0.0){float t=a+sqrt(D);if(t<best){best=t;vec3 E=eyeM+go*t;wall=vec4(rooms(E,go,uPix.y>0.0?uPix.y:length(uEye-vW)*uPix.x,max(K.y*0.9,K.w)),1.0);}}}}}}
+#endif
 #endif
 vec3 n=normalize(vN),ns=normalize(vNS);vec2 materialUV=vUv;
 bool equipmentPlain=vCol.a>248.5/255.0&&vCol.a<249.5/255.0;
@@ -1172,6 +1194,10 @@ if(!gl_FrontFacing&&uBack<0.5){vec4 cut=cutaway(vQ,uPix.y>0.0?uPix.y:length(uEye
 #endif
 if(uChar>0.0){float so=smoothstep(-0.10,0.20,wn(vQ*3.1+7.0).x+0.55*wn(vQ*11.0+3.0).y);c*=1.0-uChar*(0.10+0.72*max(so,0.9*(1.0-smoothstep(0.0,0.13,cellE))));}/* soot in patches, and along the tears */
 if(cellE<9.0){float w=uCell.z,k=wn(vQ*47.0).x+0.5,e=cellE/w-0.5*k;c*=0.12+0.88*smoothstep(0.2,3.2,e+1.2*k);float g=uSeed0.w*(1.0-smoothstep(0.0,1.0,e));c+=glowing(g*(0.75+0.5*k))*g*1.5;}
+if(rim<0.45){float k=wn(vQ*47.0).x+0.5,e=rim/0.45,q=e+0.35*k-0.12;c*=0.06+0.94*smoothstep(0.15,1.1,q);c+=glowing(rimHot*(1.0-smoothstep(0.0,0.42,q))*(0.7+0.5*k))*rimHot*1.3;}/* burnt and hot along the edge */
+if(wall.a>0.5){c=wall.rgb;soot=vec2(0.0);}
+if(uHot.w>0.0){float f=0.5+0.5*dot(n,uHot.xyz),k=wn(vQ*17.0).x+0.5;c+=glowing(uHot.w*(0.15+0.95*pow(max(f,0.0),2.5))*(0.75+0.5*k))*uHot.w*0.8;}
+if(eaten<0.12){float e=eaten/0.12,g=uSeed0.w*(1.0-e);c*=0.10+0.90*e;c+=glowing(g)*g*1.6;}
 #endif
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 if(uBlast.w>0.0){vec3 bl=uBlast.xyz-vW;float b2=dot(bl,bl);c+=base*uBlastC*(0.18+0.82*max(dot(n,bl)/sqrt(b2+1.0),0.0))*uBlast.w/(b2+0.06*uBlast.w);}/* 2026-12-25 the light of a blast: as strong as the sun at the distance √w */
@@ -1263,6 +1289,13 @@ function meshOutsideView(renderer,mesh,matrix,scale){
 }
 // Coruscant for the trial flights: an analytic ecumenopolis sphere drawn per
 // pixel behind the ship. Lengths are in planet radii to keep float precision.
+// Where ships have burnt the ground (planet.scars), for the pictures of the planet from far (FS_PLANET) and from above (FS_GLOBE).
+const GLSL_SCARS = `uniform vec4 uSc[SCARS];uniform vec2 uSd[SCARS];uniform vec2 uSa;
+vec3 scars(vec3 n,vec3 col,float sun,float day){float b=0.0,h=0.0,w=fbm(n*90.0),v=vn(n*700.0);
+ for(int i=0;i<SCARS;i++){vec4 s=uSc[i];if(s.w<=0.0)continue;float l=length(n-s.xyz)/s.w;if(l>1.3)continue;float k=uSd[i].x*(1.0-smoothstep(0.80,1.05,l+0.35*(w-0.47)));b=max(b,k);h=max(h,k*uSd[i].y*smoothstep(1.0,0.1,l));}
+ if(uSa.x>0.0){float k=smoothstep(1.0-uSa.x-0.03,1.0-uSa.x+0.03,clamp(0.5+(fbm(n*4.3+vec3(9.0))-0.47)*2.6,0.0,1.0));b=max(b,k);h=max(h,k*uSa.y);}
+ vec3 g=mix(vec3(0.035,0.031,0.03),vec3(0.13,0.11,0.10),w*0.6+v*0.4)*(vec3(0.03)+uSunCol*max(0.0,sun))*day;return mix(col,g+vec3(1.0,0.30,0.05)*h*smoothstep(0.35,0.70,w*0.7+v*0.4)*1.6,b);}
+`;
 const FS_PLANET = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -1456,12 +1489,7 @@ vec3 world(vec3 n,float foot,float sun,float day,float night,vec3 rd){
 #endif
 // Where ships have burnt the ground from orbit (World.burntAt; planet.scars): uSc: where and how far (in radii), uSd: how deep, how hot it still is; uSa: the share of the whole globe that is molten, and how hot. The clouds over it are gone.
 #ifdef SCARS
-uniform vec4 uSc[SCARS];uniform vec2 uSd[SCARS];uniform vec2 uSa;
-vec3 scars(vec3 n,vec3 col,float sun,float day){float b=0.0,h=0.0,w=fbm(n*90.0),v=vn(n*700.0);
- for(int i=0;i<SCARS;i++){vec4 s=uSc[i];if(s.w<=0.0)continue;float l=length(n-s.xyz)/s.w;if(l>1.3)continue;float k=uSd[i].x*(1.0-smoothstep(0.80,1.05,l+0.35*(w-0.47)));b=max(b,k);h=max(h,k*uSd[i].y*smoothstep(1.0,0.1,l));}
- if(uSa.x>0.0){float k=smoothstep(1.0-uSa.x-0.03,1.0-uSa.x+0.03,clamp(0.5+(fbm(n*4.3+vec3(9.0))-0.47)*2.6,0.0,1.0));b=max(b,k);h=max(h,k*uSa.y);}
- vec3 g=mix(vec3(0.035,0.031,0.03),vec3(0.13,0.11,0.10),w*0.6+v*0.4)*(vec3(0.03)+uSunCol*max(0.0,sun))*day;return mix(col,g+vec3(1.0,0.30,0.05)*h*smoothstep(0.35,0.70,w*0.7+v*0.4)*1.6,b);}
-#endif
+${GLSL_SCARS}#endif
 #ifdef PNEAR
 // 2026-12-27 What is seen of the world from low over it, through the mouth of a shield gate (drawPlanet, near): coasts, relief and small cloud a few kilometres across, which the globe's own pattern does not hold. Only in a picture with a planetary shield; gone where a pixel is as wide as they are.
 vec3 closeUp(vec3 n,vec3 col,float foot,float sun,float day){
@@ -1596,7 +1624,7 @@ function townIn(kind, i, j) {
   if (LAND.kinds[kind]?.towns && r(0) < TOWN.share) for (let n = 0; n < TOWN.tries && !t; n++) { const R = TOWN.least + (TOWN.most - TOWN.least) * Math.pow(r(1 + n * 4), 1.4) * (1 - n / TOWN.tries * .75)/* a smaller one where a large one finds no room */, free = TOWN.cell / 2 - R * TOWN.rim, u = (i + .5) * TOWN.cell + (r(2 + n * 4) * 2 - 1) * free, v = (j + .5) * TOWN.cell + (r(3 + n * 4) * 2 - 1) * free; let lo = Infinity, hi = -Infinity, sum = 0, ok = true, k = 0;
     for (; k < 37 && ok; k++) { const a = k * 2.399963, d = R * 1.22 * Math.sqrt(k / 36), h = landAt(kind, u + Math.cos(a) * d, v + Math.sin(a) * d, 400, true); lo = Math.min(lo, h); hi = Math.max(hi, h); sum += h; ok = h > 4 && h < 900 && hi - lo < 420; }
     if (ok) t = {key, u, v, r: R, level: Math.max(8, Math.round(sum / k)), six: r(50) < .45 ? 1 : 0, a: r(51) * Math.PI / 3, seed: r(52)}; }
-  towns.set(key, t); return t;
+  if (t && landS && Math.hypot(t.u - landS.at.u, t.v - landS.at.v) + t.r * TOWN.rim > landS.own) t = null;/* none across the edge of a sheet of the map */ towns.set(key, t); return t;
 }
 // How far a place is from the middle of a town (m); the edge of a six-cornered one is as far at its corners as on its sides.
 const townOut = (t, u, v) => { const x = u - t.u, z = v - t.v; if (!t.six) return Math.hypot(x, z); const c = Math.cos(t.a), s = Math.sin(t.a), p = Math.abs(c * x + s * z), q = Math.abs(c * z - s * x); return Math.max(p, p * .5 + q * .8660254) / .9; };
@@ -2104,25 +2132,44 @@ function landAt(kind, u, v, fine = 6, raw = false) {
 const LAND_NODE = 2048, LAND_ROW = 16, landRow = new Float64Array(LAND_ROW); let landS = null;
 function landOf(W, at) {
   if (!W || !W.kind || !LAND.kinds[W.kind]) return null; const Z = W.zones, most = f => Math.max(...Z.map(z => f(z.land)));
-  return {W, kind: W.kind, at, groves: Z.some(z => z.tree && GROVES[z.tree[2]]), brooks: Z.some(z => z.land.brook), woods: Z.some(z => z.wood > 0), clear: [], nodes: new Map(), felt: new Map(), towns: new Map(), squares: new Map(), top: LAND_BASE + most(l => l.low * 1.7 + l.hill * 1.6 + l.high * 1.9 + (l.dunes || 0)) + (most(l => l.craters || 0) ? 700 : 0)};
+  const own = at.id != null ? World.sheets()[at.id].half * at.R - (SEAM.band + SEAM.ease) / 2 : Infinity;
+  return {W, kind: W.kind, at, own/* m from its middle: as far as this no other sheet has a say */, kin: null/* the lands of the other sheets of the same globe, once one of them was asked for (landKin) */, groves: Z.some(z => z.tree && GROVES[z.tree[2]]), brooks: Z.some(z => z.land.brook), woods: Z.some(z => z.wood > 0), clear: [], nodes: new Map(), felt: new Map(), towns: new Map(), squares: new Map(), top: LAND_BASE + most(l => l.low * 1.7 + l.hill * 1.6 + l.high * 1.9 + (l.dunes || 0)) + (most(l => l.craters || 0) ? 700 : 0)};
 }
 function landUse(S) { if (S === landS) return; landS = S || null; towns = landS ? landS.towns : townsKept; townSquares = landS ? landS.squares : squaresKept; landFelt = landS ? landS.felt : feltKept; }
 function landWith(S, f) { const was = landS; landUse(S); try { return f(); } finally { landUse(was); } }
 // The direction from the planet's middle of a place of the plane: along the great circle that begins there the way it lies. And back.
-function landDir(S, u, v) { const q = S.at, x = u - q.u, y = v - q.v, l = Math.hypot(x, y); if (l < 1e-6) return q.n; const c = Math.cos(l / q.R), k = Math.sin(l / q.R) / l; return [0, 1, 2].map(i => q.n[i] * c + (q.a[i] * x + q.b[i] * y) * k); }
-function landPlace(S, n) { const q = S.at, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], x = dot(n, q.a), y = dot(n, q.b), l = Math.hypot(x, y), d = Math.atan2(l, dot(n, q.n)) * q.R; return l > 1e-12 ? [q.u + x / l * d, q.v + y / l * d] : [q.u, q.v]; }
+const landDir = (S, u, v) => World.dirAt(S.at, u, v), landPlace = (S, n) => World.spotAt(S.at, n);
+// 2026-12-28 (docs/one-land-2026-12-28.md) Every place of a globe has one ground, whoever asks and from whichever sheet of the map (World.sheets): a place that lies on another sheet is asked for there. band: so near the line between two sheets (m, by how much farther the other's middle is) their hills go over into each other; ease: over this much more their rivers come to an end.
+const SEAM = Object.freeze({band: 5e4, ease: 3e4});
+function landKin(S, id) { if (id === S.at.id) return S; const K = S.kin || (S.kin = new Map([[S.at.id, S]])); let k = K.get(id); if (!k) { k = landOf(S.W, World.frameOf(World.sheets()[id], S.at.R)); k.kin = K; K.set(id, k); } return k; }
+// Whose a place beyond S.own is: → [[land, u, v, part], …], the owner first; free: 0 … 1, how much of its rivers there are.
+function landOwners(S, u, v) {
+  const n = landDir(S, u, v), all = World.sheets(), R = S.at.R, o = World.sheetAt(n), way = s => Math.acos(Math.min(1, s.n[0] * n[0] + s.n[1] * n[1] + s.n[2] * n[2])) * R, d = way(o), out = [[o.id, 1]]; let gap = Infinity, sum = 1;
+  if (d > o.half * R - (SEAM.band + SEAM.ease) / 2) for (const id of o.kin) { const g = way(all[id]) - d; if (g < gap) gap = g; if (g < SEAM.band) { const w = (1 - g / SEAM.band) ** 2; out.push([id, w]); sum += w; } }
+  const l = out.map(([id, w]) => { const k = landKin(S, id); return [k, ...landPlace(k, n), w / sum]; }); l.free = landStep(SEAM.band, SEAM.band + SEAM.ease, gap); return l;
+}
 // What the map says at a corner: how far it lies over the sea (as the continents' noise of LAND.kinds counts it, −1 … 1), the ruggedness, and the relief of its countries, each by its part there.
 const LAND_BASE = 560/* m: craters reach that far down, and without a sea nothing goes below the radius */;
 function landNode(S, i, j) {
-  const key = (i + 4194304) * 8388608 + j + 4194304, was = S.nodes.get(key); if (was) return was; if (S.nodes.size > 40000) S.nodes.clear(); const W = S.W, q = World.feel(W, landDir(S, i * LAND_NODE, j * LAND_NODE)); World.near(W, q); const r = new Float64Array(LAND_ROW);
-  r[0] = W.wet ? Math.max(-1.2, Math.min(1.2, q.e * 9)) : 1; r[1] = Math.max(0, Math.min(1, q.r)); r[12] = q.t; W.zones.forEach((z, k) => { const w = q.w[k], l = z.land; if (!(w > 0)) return; r[2] += w * l.low; r[3] += w * l.hill; r[4] += w * l.high; r[5] += w * l.share; r[6] += w * l.wide; r[7] += w * l.vale; r[8] += w * (l.dunes || 0); r[9] += w * (l.steps || 0); r[10] += W.wet ? 0 : w * (l.craters || 0); r[11] += w * (l.dry || 0); r[13] += w * (1 - landStep(z.flatAt - .035, z.flatAt + .035, q.r)); r[14] += w * z.wood; r[15] += w * (l.brook || 0); });
-  S.nodes.set(key, r); return r;
+  const key = (i + 4194304) * 8388608 + j + 4194304, was = S.nodes.get(key); if (was) return was; if (S.nodes.size > 40000) S.nodes.clear(); const r = landNodeAt(S, i * LAND_NODE, j * LAND_NODE); S.nodes.set(key, r); return r;
 }
-function landRead(S, u, v) { const x = u / LAND_NODE, y = v / LAND_NODE, i = Math.floor(x), j = Math.floor(y), p = x - i, q = y - j, A = landNode(S, i, j), B = landNode(S, i + 1, j), D = landNode(S, i, j + 1), E = landNode(S, i + 1, j + 1); for (let k = 0; k < LAND_ROW; k++) landRow[k] = (A[k] * (1 - p) + B[k] * p) * (1 - q) + (D[k] * (1 - p) + E[k] * p) * q; return landRow; }
+function landNodeAt(S, u, v) {
+  const W = S.W, q = World.feel(W, landDir(S, u, v)); World.near(W, q); const r = new Float64Array(LAND_ROW);
+  r[0] = W.wet ? Math.max(-1.2, Math.min(1.2, q.e * 9)) : 1; r[1] = Math.max(0, Math.min(1, q.r)); r[12] = q.t; W.zones.forEach((z, k) => { const w = q.w[k], l = z.land; if (!(w > 0)) return; r[2] += w * l.low; r[3] += w * l.hill; r[4] += w * l.high; r[5] += w * l.share; r[6] += w * l.wide; r[7] += w * l.vale; r[8] += w * (l.dunes || 0); r[9] += w * (l.steps || 0); r[10] += W.wet ? 0 : w * (l.craters || 0); r[11] += w * (l.dry || 0); r[13] += w * (1 - landStep(z.flatAt - .035, z.flatAt + .035, q.r)); r[14] += w * z.wood; r[15] += w * (l.brook || 0); });
+  return r;
+}
+function landRead(S, u, v, fine = 0) {
+  if (fine >= 1000) { const r = landNodeAt(S, u, v); landRow.set(r); return landRow; }/* from afar each point for itself: no two of them share a square */ const x = u / LAND_NODE, y = v / LAND_NODE, i = Math.floor(x), j = Math.floor(y), p = x - i, q = y - j, A = landNode(S, i, j), B = landNode(S, i + 1, j), D = landNode(S, i, j + 1), E = landNode(S, i + 1, j + 1); for (let k = 0; k < LAND_ROW; k++) landRow[k] = (A[k] * (1 - p) + B[k] * p) * (1 - q) + (D[k] * (1 - p) + E[k] * p) * q; return landRow;
+}
 // landAt on such a land: its sums, with the sea, the mountains and the relief from the map; W.off: every world lies elsewhere on the pattern of the small relief.
 function landMapped(S, u, v, fine, raw) {
-  const T = LAND.kinds[S.kind], W = S.W, town = T.towns && !raw ? townAt(S.kind, u, v) : null; landAt.river = 99; landAt.water = 0; landAt.shore = 1e9; if (town) { const s = landStep(town.r, town.r * TOWN.rim, Math.hypot(u - town.u, v - town.v)); const h = landMapped(S, u, v, fine, true), w = Math.abs(landAt.river), bed = town.level - (w < 1 ? 7 + 3 * (1 - w * w) : 7 * (1 - landStep(1, 1.5, w))); if (w < 99) landAt.water = town.level - 4 + (landAt.water - town.level + 4) * s; return bed + (h - bed) * s; }
-  const [at0, rug, low, hill, high, share, wideK, vale, dunes, steps, craters, dry, , plain, , brook] = landRead(S, u, v)/* plain: 1 where it lies flat */, U = u + W.off[0], V = v + W.off[1], x = U + 2600 * landNoise(U / 11000, V / 11000, 201), y = V + 2600 * landNoise(U / 11000, V / 11000, 202), cont = W.wet ? at0 + .16 * landSum(x, y, 30000, 3, 210, fine) : 1, coast = W.wet ? landStep(-.004, .13, cont) : 1, M = landStep(.62 - share, .98 - share, landSum(x, y, 43000, 3, 220, fine) * .8 + .5 + (rug - .5) * .3) * coast * (1 - plain);
+  const x = u - S.at.u, y = v - S.at.v; if (!(x * x + y * y > S.own * S.own)) return landLaid(S, u, v, fine, raw, 1); const l = landOwners(S, u, v); if (l.length === 1) { const [k, p, q] = l[0]; return landWith(k, () => landLaid(k, p, q, fine, raw || l.free < 1, l.free)); }
+  let h = 0; for (const [k, p, q, w] of l) h += w * landWith(k, () => landLaid(k, p, q, fine, true, 0)); landAt.river = 99; landAt.water = 0; landAt.shore = 1e9; return h;
+}
+// free: how much of the rivers there is (landOwners).
+function landLaid(S, u, v, fine, raw, free) {
+  const T = LAND.kinds[S.kind], W = S.W, town = T.towns && !raw && fine < 3000/* no more to be seen between points so far apart */ ? townAt(S.kind, u, v) : null; landAt.river = 99; landAt.water = 0; landAt.shore = 1e9; if (town) { const s = landStep(town.r, town.r * TOWN.rim, Math.hypot(u - town.u, v - town.v)); const h = landLaid(S, u, v, fine, true, free), w = Math.abs(landAt.river), bed = town.level - (w < 1 ? 7 + 3 * (1 - w * w) : 7 * (1 - landStep(1, 1.5, w))); if (w < 99) landAt.water = town.level - 4 + (landAt.water - town.level + 4) * s; return bed + (h - bed) * s; }
+  const [at0, rug, low, hill, high, share, wide0, vale0, dunes, steps, craters, dry, , plain, , brook0] = landRead(S, u, v, fine)/* plain: 1 where it lies flat */, wideK = wide0 * free, vale = vale0 * free, brook = brook0 * free, U = u + W.off[0], V = v + W.off[1], x = U + 2600 * landNoise(U / 11000, V / 11000, 201), y = V + 2600 * landNoise(U / 11000, V / 11000, 202), cont = W.wet ? at0 + .16 * landSum(x, y, 30000, 3, 210, fine) : 1, coast = W.wet ? landStep(-.004, .13, cont) : 1, M = landStep(.62 - share, .98 - share, landSum(x, y, 43000, 3, 220, fine) * .8 + .5 + (rug - .5) * .3) * coast * (1 - plain);
   const floor = !W.wet ? LAND_BASE * craters + low * (.6 + landNoise(x / 60000, y / 60000, 230)) : cont < 0 ? cont * 420 : 2 + low * landStep(0, .5, cont) * 1.6; let up = hill * (1 - .9 * plain) * (.5 + landSum(x, y, 5200, 7, 240, fine, .35)) * coast;
   if (M > 0) { const r0 = .34 + landSum(x, y, 15000, 9, 250, fine, .7) * .9; let r = 0; if (steps > 0) { const t = Math.max(0, r0 + .1) * 5, e = t - Math.floor(t); r += steps * (Math.floor(t) + landStep(.62, .92, e) + .12 * e) / 5; } if (steps < 1) r += (1 - steps) * Math.max(0, r0 + (landCrest(x, y, 8200, 8, 310, fine) - .32) * .95); up += high * M * Math.pow(Math.max(0, r), 1.25); }
   if (craters > 0) up += craters * (1 - .8 * plain) * (landPits(U, V, 15000, 260) + (fine < 400 ? landPits(U, V, 3400, 264) : 0) + (fine < 90 ? landPits(U, V, 760, 268) : 0) + (fine < 24 ? landPits(U, V, 190, 272) : 0));
@@ -2130,16 +2177,19 @@ function landMapped(S, u, v, fine, raw) {
   let h = floor + up;
   if (wideK > 8) { const cell = 15000; landNoise(x / cell, y / cell, 290); const a = landN[0], ax = landN[1], ay = landN[2]; landNoise(x / 5200, y / 5200, 291); const R = a + .22 * landN[0], gx = (ax + .22 * landN[1] * cell / 5200) / cell, gy = (ay + .22 * landN[2] * cell / 5200) / cell, wide = wideK * (.65 + .5 * landStep(-.4, .4, landNoise(x / 21000, y / 21000, 292))), d = R / Math.max(2e-5, Math.hypot(gx, gy)), k = Math.abs(d), bare = dry > .5 || !W.wet;
     landAt.river = Math.max(-99, Math.min(99, d / wide)); landAt.shore = Math.abs(d) - wide; if (cont > 0) { const s = landStep(wide * .9, vale * (.6 + M), k), level = Math.max(.4, floor - 3); landAt.water = bare ? -1e4 : level; if (bare) landAt.river = Math.max(1.3, Math.abs(landAt.river)); h = floor + up * Math.pow(s, 1.25) + (k < wide * 1.5 ? -4.5 * (1 - landStep(wide * .8, wide * 1.5, k)) : 0) * coast; if (k < wide && h > level - .5) h = level - .5; } else landAt.river = 99; }
-  if (brook > .02 && fine < 60 && cont > .01 && !(Math.abs(landAt.river) < 2.2)) h = landBrook(U, V, h, Math.min(1, brook * 1.6), brook, fine);
+  if (brook > .02 && fine < 40/* 2026-12-28 was 60: with points 64 m apart they were drawn fifty metres wide */ && cont > .01 && !(Math.abs(landAt.river) < 2.2)) h = landBrook(U, V, h, Math.min(1, brook * 1.6), brook, fine);
   return W.wet ? h : Math.max(.5, h);
 }
 // 2026-12-28 (user「森の地形について」) The floor of a wood: hummocks, steps some two metres high, and shallow brooks between banks of stones. They hold too little water for landAt.river to keep a walker out, but slow whoever wades (Core Ground: deep).
 const BROOK = Object.freeze({cell: 520, half: 3.4/* m, half its width */, bed: 2.1/* m under the floor */, deep: .42, bank: 11/* m beyond the water to the top of the bank */});
+let landThin = false/* 2026-12-28 for the picture of tiles with points farther apart than a brook is wide (landTile): how far off it is in its true widths, so that it stays as narrow as it is */;
 function landBrook(U, V, h, on, wood, fine) {
   const x = U + 34 * landNoise(U / 95, V / 95, 441), y = V + 34 * landNoise(U / 95, V / 95, 442); let f = 1.5 * landNoise(U / 58, V / 58, 443) + (fine < 20 ? .5 * landNoise(U / 17, V / 17, 444) : 0); const s = landNoise(U / 150, V / 150, 445) * 7, q = s - Math.floor(s); f += 2.1 * wood * (landStep(.40, .62, q) - q) * landStep(-.1, .25, landNoise(U / 330, V / 330, 446));
-  const c = BROOK.cell, R = landNoise(x / c, y / c, 447), g = Math.hypot(landN[1], landN[2]) / c, d = R / Math.max(1.05e-3, g), k = Math.abs(d), half = Math.max(fine/* never finer than the points that show it */, BROOK.half * (1 + .5 * landNoise(U / 120, V / 120, 448))), w = k / half; if (k > half + BROOK.bank * 2.2) return h + f * on;
-  const up = landStep(half * .9, half + BROOK.bank * (1 + .8 * landNoise(U / 64, V / 64, 449)), k), bed = h - BROOK.bed * on; if (Math.abs(w) < 1.4) { landAt.water = bed + BROOK.deep * on; } landAt.river = Math.min(9, w); return bed + (k < half ? .10 * (1 - (k / half) ** 2) * -1 : BROOK.deep * landStep(half, half * 1.5, k)) + (BROOK.bed - BROOK.deep + f) * on * up;
+  const c = BROOK.cell, R = landNoise(x / c, y / c, 447), g = Math.hypot(landN[1], landN[2]) / c, d = R / Math.max(1.05e-3, g), k = Math.abs(d), real = BROOK.half * (1 + .5 * landNoise(U / 120, V / 120, 448)), half = Math.max(fine/* never finer than the points that show it */, real), w = k / half; if (landThin && k / real < Math.abs(landAt.river)) landAt.river = d / real; if (k > half + BROOK.bank * 2.2) return h + f * on;
+  const up = landStep(half * .9, half + BROOK.bank * (1 + .8 * landNoise(U / 64, V / 64, 449)), k), bed = h - BROOK.bed * on; if ((landThin ? k / real : Math.abs(w)) < 1.4) { landAt.water = bed + BROOK.deep * on; } if (!landThin) landAt.river = Math.min(9, w); return bed + (k < half ? .10 * (1 - (k / half) ** 2) * -1 : BROOK.deep * landStep(half, half * 1.5, k)) + (BROOK.bed - BROOK.deep + f) * on * up;
 }
+// The haze lies low: from above one sees through less of it.
+const landClear = h => 1 + 5 * landStep(1200, 14000, h);
 // How the ground at a place looks: {c: its six colours, snow: from how high up it lies, wood, steps, lava, ice, sea}; without a map as its kind has it. burnt: the colours of ground that ships have burnt.
 function landLook(kind, u, v, burnt = 0) {
   const T = LAND.kinds[kind], S = landS?.kind === kind ? landS : null, base = {c: T.c, snow: T.snow, wood: T.wood || 0, steps: T.steps ? 1 : 0, lava: T.lava || 0, ice: T.ice || 0, sea: T.sea > -5 ? 1 : 0}; if (!S) return base;
@@ -2149,11 +2199,13 @@ function landLook(kind, u, v, burnt = 0) {
 }
 // How deep in the woods a place is, 0 … 1 (.5: their edge). The countries say how much of them is wooded (BIOMES terrain); where, follows from a noise with clearings of some hundred metres. h: the ground there, just worked out by landAt (its river is used); none in the water, on its banks, in a town, above the
 // trees' line, or where S.clear keeps it free: [{u, v, w, d}] or [{u, v, r}] (m; about the middle).
+// landAbove (drawGlobe): between points farther apart than its clearings a wood is there by its share.
+let landAbove = false; const woodSoft = cell => landStep(180, 640, cell);
 const woodNoise = (u, v, fine) => landNoise(u / 830, v / 830, 401) * .72 + (fine < 130 ? landNoise(u / 270, v / 270, 402) * .34 : 0); let woodTable = null;
 function woodCut(share) { if (!woodTable) { const l = []; for (let i = 0; i < 70; i++) for (let j = 0; j < 70; j++) l.push(woodNoise(i * 337.7, j * 311.3, 1)); woodTable = Float64Array.from(l).sort(); } return woodTable[Math.max(0, Math.min(woodTable.length - 1, Math.floor((1 - share) * woodTable.length)))]; }
-function landWoods(S, u, v, h, fine = 6) {
-  if (!S?.woods) return 0; const w = Math.abs(landAt.river), sea = S.W.wet ? h : 99, T = LAND.kinds[S.kind]; if (w < 1.35 || sea < 3) return 0; const share = landRead(S, u, v)[14]; if (share < .02) return 0; let k = landStep(-.035, .035, woodNoise(u, v, fine) - woodCut(Math.min(.97, share)));
-  if (T.towns) { const t = townAt(S.kind, u, v); if (t) k *= landStep(1.02, 1.15, Math.hypot(u - t.u, v - t.v) / t.r); }
+function landWoods(S, u, v, h, fine = 6, own = false/* the place is known to be this sheet's */) {
+  if (!S?.woods) return 0; if (!own) { const x = u - S.at.u, y = v - S.at.v; if (x * x + y * y > S.own * S.own) { const [k, p, q] = landOwners(S, u, v)[0]; if (k !== S) { return landWith(k, () => landWoods(k, p, q, h, fine, true)); } } } const w = Math.abs(landAt.river), sea = S.W.wet ? h : 99, T = LAND.kinds[S.kind]; if (w < 1.35 || sea < 3) return 0; const share = landRead(S, u, v, fine)[14]; if (share < .02) return 0; let k = landStep(-.035, .035, woodNoise(u, v, fine) - woodCut(Math.min(.97, share))); if (landAbove) k += (share - k) * woodSoft(fine / .8);
+  if (T.towns && fine < 3000) { const t = townAt(S.kind, u, v); if (t) k *= landStep(1.02, 1.15, Math.hypot(u - t.u, v - t.v) / t.r); }
   for (const c of S.clear) { const wob = 22 * landNoise(u / 70, v / 70, 405), d = c.r ? Math.hypot(u - c.u, v - c.v) - c.r : Math.max(Math.abs(u - c.u) - c.w / 2, Math.abs(v - c.v) - c.d / 2); k *= landStep(-12, 12, d + wob); if (!k) return 0; } return k;
 }
 // The same for a place of which nothing is known yet.
@@ -2161,7 +2213,7 @@ const woodsAt = (S, u, v) => landWith(S, () => landWoods(S, u, v, landAt(S.kind,
 // A field for a battle near a place of a planet: w × d m, about as steep and as wet as its country is said to be (share: [woods, hills, water]), dry and level where one comes down (its southern end); flat: the evenest. The same place gives the same field. → {S: the land, uv: the middle of its first 3 × 2 km, steep, wet, slope}, or null.
 const LAND_SITE = Object.freeze({tries: 36, step: 1900/* m between the places looked at, on a spiral */, climb: 17/* degrees, Ground.LAND.climb */});
 function landSite(W, n, R, share, {flat = false, plain = flat/* a level field */, w = 3000, d = 2000} = {}) {
-  const e = Math.abs(n[1]) < .9 ? [0, 1, 0] : [1, 0, 0], a = C.norm(C.cross(e, n)), U = Math.round(Math.atan2(n[2], n[0]) * R / 1000) * 1000, V = Math.round(Math.asin(Math.max(-1, Math.min(1, n[1]))) * R / 1000) * 1000/* every place of the planet has its own part of the pattern of the small relief, about the same as a flight over it */, S = landOf(W, {n: C.norm(n), a, b: C.cross(a, n), u: U, v: V, R}); if (!S) return null;
+  const at = World.frameAt(C.norm(n), R), S = landOf(W, at); if (!S) return null; const [U, V] = World.spotAt(at, C.norm(n)).map(x => Math.round(x / 1000) * 1000)/* on the sheet of the map that the place lies on: the ground is the one that is seen there from the air and from orbit */;
   return landWith(S, () => { let best = null; const T = LAND.kinds[S.kind], hills = plain ? 0 : share[1] * .7, water = flat ? 0 : Math.min(.12, share[2] * .7), nx = Math.round(w / 300), ny = Math.round(d / 285);
     for (let k = 0; k < LAND_SITE.tries; k++) { const r = LAND_SITE.step * Math.sqrt(k), t = k * 2.399963, u0 = U + Math.round(r * Math.cos(t) / 100) * 100, v0 = V + Math.round(r * Math.sin(t) / 100) * 100; let steep = 0, wet = 0, sum = 0, bad = 0, N = 0;
       for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = u0 - 1500 + w * i / nx, y = v0 - 1000 + d * j / ny, h = landAt(S.kind, x, y, 30), deep = Math.abs(landAt.river) < 1.2 || T.sea > -5 && h < .6, g = Math.atan(Math.hypot(landAt(S.kind, x + 60, y, 30) - h, landAt(S.kind, x, y + 60, 30) - h) / 60) * 57.29578; N++; sum += g; if (deep) wet++; else if (g > LAND_SITE.climb) steep++; if (j >= ny - 1 && (deep || g > 9)) bad++; }
@@ -2189,8 +2241,8 @@ const landTop = kind => { if (landS?.kind === kind) return landS.top; const K = 
 // One tile of the ground: level 0 is 512 m across, each level twice the last; (n + 1)² points and a skirt that hides what gaps are left to its neighbours. F: eight numbers a point (VS_LAND aH, aN); Y: the height of what one meets, by which hulls and rounds are felt; Z: the coarser neighbour's, W: the water's.
 const landKey = (l, i, j) => l < 0 ? -((-l * 1048576 + i + 524288) * 1048576 + j + 524288)/* finer than usual (drawLand: least): there are more of them round a planet */ : (l * 262144 + i + 131072) * 262144 + j + 131072;
 function landTile(kind, l, i, j, parent) {
-  const n = LAND.cells, N = n + 1, S = LAND.tile * Math.pow(2, l), c = S / n, h = n / 2, sea = LAND.kinds[kind].sea > -5 ? 0 : -1e4, H = new Float32Array((n + 3) ** 2), G = new Float32Array((h + 3) ** 2), Rv = new Float32Array(N * N), W = new Float32Array(N * N), Y = new Float32Array(N * N), Z = new Float32Array(N * N), woods = landS?.kind === kind && landS.woods, Q = woods ? new Float32Array(N * N) : null, F = new Float32Array((N * N + 4 * N) * 8), skirt = 1.5 + c * .15; let lo = Infinity, hi = -Infinity;
-  for (let b = -1; b <= n + 1; b++) for (let a = -1; a <= n + 1; a++) { H[(b + 1) * (n + 3) + a + 1] = landAt(kind, i * S + a * c, j * S + b * c, c * .8); if (a >= 0 && a <= n && b >= 0 && b <= n) { Rv[b * N + a] = Math.max(-9, Math.min(9, landAt.river)); W[b * N + a] = Math.max(sea, Math.abs(landAt.river) < 1.4 ? landAt.water : -1e4); if (Q) Q[b * N + a] = landWoods(landS, i * S + a * c, j * S + b * c, H[(b + 1) * (n + 3) + a + 1], c); } }
+  const n = LAND.cells, N = n + 1, S = LAND.tile * Math.pow(2, l), c = S / n, h = n / 2, sea = LAND.kinds[kind].sea > -5 ? 0 : -1e4, H = new Float32Array((n + 3) ** 2), G = new Float32Array((h + 3) ** 2), Rv = new Float32Array(N * N), W = new Float32Array(N * N), Y = new Float32Array(N * N), Z = new Float32Array(N * N), woods = landS?.kind === kind && landS.woods, Q = woods ? new Float32Array(N * N) : null, F = new Float32Array((N * N + 4 * N) * 8), skirt = 1.5 + c * .15; let lo = Infinity, hi = -Infinity; landThin = l >= 0;
+  for (let b = -1; b <= n + 1; b++) for (let a = -1; a <= n + 1; a++) { H[(b + 1) * (n + 3) + a + 1] = landAt(kind, i * S + a * c, j * S + b * c, c * .8); if (a >= 0 && a <= n && b >= 0 && b <= n) { Rv[b * N + a] = landAt.river;/* 2026-12-28 as far as it goes (±99), so that from far off a river is no wider than it is */ W[b * N + a] = Math.max(sea, Math.abs(landAt.river) < 1.4 ? landAt.water : -1e4); if (Q) Q[b * N + a] = landWoods(landS, i * S + a * c, j * S + b * c, H[(b + 1) * (n + 3) + a + 1], c); } } landThin = false;
   for (let b = -1; b <= h + 1; b++) for (let a = -1; a <= h + 1; a++) G[(b + 1) * (h + 3) + a + 1] = parent ? parent.H[(b + 1 + (j & 1) * h) * (n + 3) + a + 1 + (i & 1) * h] : landAt(kind, i * S + a * 2 * c, j * S + b * 2 * c, c * 1.6);
   const C = (a, b) => { const q = (b + 1) * (h + 3) + a + 1; return [G[q], (G[q + 1] - G[q - 1]) / (4 * c), (G[q + h + 3] - G[q - h - 3]) / (4 * c)]; };
   const put = (o, a, b) => { const q = (b + 1) * (n + 3) + a + 1, k = b * N + a, x = a >> 1, z = b >> 1, P = [C(x, z)]; if (a & 1 || b & 1) P.push(C(x + (a & 1), z + (b & 1))); const m = f => P.length > 1 ? (P[0][f] + P[1][f]) / 2 : P[0][f], y = Math.max(H[q], W[k]); Y[k] = y; Z[k] = m(0); F.set([H[q], m(0), W[k], Rv[k], (H[q + 1] - H[q - 1]) / (2 * c), (H[q + n + 3] - H[q - n - 3]) / (2 * c), m(1), m(2)], o * 8); lo = Math.min(lo, y, m(0)); hi = Math.max(hi, y, m(0)); };
@@ -2339,27 +2391,101 @@ void main(){
  if(lampK>0.0)seen=1.0-(1.0-min(seen,1.0))*exp(-vec3(1.0,0.70,0.36)*lampK*(1.0-day)*(1.0-wet));
  if(burn.y>0.0)seen=1.0-(1.0-min(seen,1.0))*exp(-vec3(1.0,0.40,0.09)*burn.y*1.6);
  seen=groveMist(seen,rd,dist,y,day);float x=(uH-y)/8000.0,thick=dist*exp(-max(0.0,y)/8000.0)*(abs(x)<0.01?1.0-x*0.5:(1.0-exp(-x))/x);gl_FragColor=vec4(mix(min(seen,1.0),hazeAt(rd,uUp,uSun,uSunCol,uHaze,day),1.0-exp(-thick/uMist)),1.0);}`;
+// ---------- The land from above (2026-12-28, user「上空からの地形の簡略化は艦の簡略化と同じものと考えて」; docs/one-land-2026-12-28.md) ----------
+// The same ground as round the eye (landAt), from GLOBE.from m up to where a pixel is wider than its hills: tiles on the ball of the planet, each as fine as its size on the screen asks for, as a ship's model is. Every point has the colours of its own country (landTint), so the edge of a forest lies where it is from orbit as from the air.
+// Beyond foot[1] m a pixel the globe's own picture (FS_PLANET, by the same map) is all there is to see; the two go over into each other.
+const GLOBE = Object.freeze({low: 7000, from: 9000, full: 14000/* m: between the first two it comes in behind the tiles round the eye (drawLand), between the last two those go */, px: Object.freeze([9, 14])/* a cell of a tile is no more pixels across than this; on a phone */, foot: Object.freeze([2400, 3600])/* m a pixel */, keep: Object.freeze([460, 260])/* tiles */, ms: Object.freeze([9, 6])/* for new ones, a picture */, top: 12, space: Object.freeze([1.6e4, 1.1e5])/* m: from the light and haze of the ground's picture to those of the planet's */, clouds: Object.freeze([1.4e4, 4e4])/* m: the clouds are seen from above them */, steep: 1.7/* the slopes are drawn so much steeper from space, where the sun shows little of them */});
+const VS_GLOBE = `attribute vec3 aG;attribute vec4 aH;attribute vec4 aN;attribute float aW;attribute vec4 aC0;attribute vec4 aC1;attribute vec4 aC2;attribute vec4 aC3;attribute vec4 aC4;attribute vec4 aC5;
+uniform mat4 uVP;uniform vec3 uE;uniform vec3 uFa;uniform vec3 uFb;uniform vec3 uFn;uniform vec3 uGa;uniform vec3 uGb;uniform vec3 uGn;uniform vec4 uTile;uniform vec3 uMorph;uniform vec2 uAt;uniform vec2 uCorner;uniform float uR;uniform float uSteep;uniform vec4 uCloud;uniform vec4 uOpen;uniform vec3 uWo[5];
+varying vec4 vN;varying vec4 vW;varying vec4 vG;varying vec4 vS;varying vec4 vP0;varying vec4 vP1;varying vec4 vP2;varying vec4 vP3;varying vec4 vP4;varying vec4 vP5;varying vec3 vD;
+float h3(vec3 p){p=fract(p*0.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
+ return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 x){float a=0.5,s=0.0;for(int i=0;i<5;i++){s+=a*vn(x);x*=2.03;a*=0.5;}return s;}
+vec4 col(vec4 c){return vec4(c.rgb*c.rgb,c.a);}
+void main(){vec2 o=aG.xy*uTile.z,g=o+uTile.xy,e=g-uAt;float w=dot(g,g)/(uR*uR),sk=(1.0-w/6.0*(1.0-w/20.0*(1.0-w/42.0*(1.0-w/72.0))))/uR,ck=1.0-w/2.0*(1.0-w/12.0*(1.0-w/30.0*(1.0-w/56.0*(1.0-w/90.0))))/* sin and cos by their sums: what a graphics chip has for them is right to a few thousandths only on some */,k=clamp((length(vec2(length(e),uMorph.z))-uMorph.x)/uMorph.y,0.0,1.0),h=mix(aH.x,aH.y,k),y=max(h,aH.z);vec2 s=mix(aN.xy,aN.zw,k)*uSteep;
+ vec3 d=uFn*ck+(uFa*g.x+uFb*g.y)*sk,n=uGn*ck+(uGa*g.x+uGb*g.y)*sk,a=uFa-dot(uFa,d)/(1.0+ck)*(d+uFn),b=uFb-dot(uFb,d)/(1.0+ck)*(d+uFn);vD=n;
+ float mott=fbm(n*21.0+uWo[4]),fine=vn(n*170.0)*0.55+vn(n*520.0+vec3(5.0))*0.45,cl=0.0;
+ if(uCloud.w>0.0&&uCloud.x>0.0){float c0=0.74-0.36*uCloud.x;cl=smoothstep(c0,c0+0.26,fbm(n*6.0+uWo[1])+0.25*fbm(n*22.0+uWo[2]))*uCloud.w;if(uOpen.w>0.0)cl*=smoothstep(1.0,2.6,length(n-uOpen.xyz)/uOpen.w);}
+ vN=vec4(d-a*s.x-b*s.y,mott);vW=vec4(d*(uR+y-aG.z*uTile.w)-uE,fine);vG=vec4(uCorner+o,aW,cl);vS=vec4(y,aH.z-h,aH.w,abs(aH.z)<0.2?1.0:0.0);vP0=col(aC0);vP1=col(aC1);vP2=col(aC2);vP3=col(aC3);vP4=col(aC4);vP5=col(aC5);gl_Position=uVP*vec4(vW.xyz,1.0);}`;
+const FS_GLOBE = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec3 uE;uniform vec3 uSun;uniform vec3 uSunCol;uniform vec3 uHaze;uniform vec4 uAirC;uniform float uR;uniform float uH;uniform float uPix;uniform float uMist;uniform vec3 uFade;uniform float uSpace;uniform vec4 uKind;uniform vec3 uWater;uniform vec4 uCloud;uniform vec3 uCloudCol;uniform float uSoft;
+varying vec4 vN;varying vec4 vW;varying vec4 vG;varying vec4 vS;varying vec4 vP0;varying vec4 vP1;varying vec4 vP2;varying vec4 vP3;varying vec4 vP4;varying vec4 vP5;varying vec3 vD;
+float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float vd(vec2 g,float cell,float foot){vec2 q=g/cell,i=floor(q),f=q-i;f=f*f*(3.0-2.0*f);float n=${GROUND_FAR}.0/cell,a=h2(mod(i,n)+cell*0.13),b=h2(mod(i+vec2(1.0,0.0),n)+cell*0.13),c=h2(mod(i+vec2(0.0,1.0),n)+cell*0.13),d=h2(mod(i+1.0,n)+cell*0.13);return mix(mix(mix(a,b,f.x),mix(c,d,f.x),f.y),0.5,smoothstep(cell*0.25,cell*0.9,foot));}
+${GLSL_LOWSKY}
+#ifdef SCARS
+float h3(vec3 p){p=fract(p*0.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
+ return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 x){float a=0.5,s=0.0;for(int i=0;i<5;i++){s+=a*vn(x);x*=2.03;a*=0.5;}return s;}
+${GLSL_SCARS}
+#endif
+void main(){
+ float dist=length(vW.xyz);vec3 rd=vW.xyz/dist,at=vW.xyz+uE,up=normalize(at);float view=clamp(-dot(rd,up),0.0,1.0),foot=uPix*dist/max(0.12,view),go=uFade.x*(1.0-smoothstep(uFade.y,uFade.z,uPix*dist));if(go<0.999&&h2(floor(gl_FragCoord.xy)+7.0)>=go)discard;
+ vec3 N=normalize(vN.xyz);vec2 w=vG.xy;float y=vS.x,steep=1.0-dot(N,up),a=vd(w,4096.0,foot),b=vd(w,1024.0,foot),c=vd(w,256.0,foot),d=vd(w,64.0,foot),big=a*0.30+b*0.28+c*0.24+d*0.18,mott=vN.w,fine=vW.w;
+ vec3 col=mix(vP0.rgb,vP1.rgb,smoothstep(0.34,0.66,mix(big+0.00012*y,mott+0.6*(big-0.5),uSpace)))*mix(1.0,0.72+0.42*fine,uSpace);
+ float rock=smoothstep(0.09,0.26,steep+0.10*(d-0.5)+0.06*(c-0.5));vec3 stone=vP2.rgb*(0.86+0.34*(c-0.5)+0.34*(b-0.5));if(vP2.a>0.5){float z=y/17.0+1.4*b;stone=mix(stone,vP3.rgb*0.9,0.45*smoothstep(0.35,0.65,h2(vec2(floor(z),9.0)))*(1.0-smoothstep(6.0,30.0,foot)));}col=mix(col,stone,rock);
+ float sl=vP3.a*8000.0,snow=smoothstep(sl-180.0,sl+260.0,y+500.0*(c*0.5+big-0.75))*(1.0-smoothstep(0.24,0.46,steep));if(sl>7900.0)snow=0.0;col=mix(col,vP3.rgb,snow);
+ float thin=min(1.0,220.0/foot),bank=(1.0-smoothstep(1.25,1.9,abs(vS.z)+0.5*(d-0.5)))*(1.0-smoothstep(20.0,90.0,foot));if(uKind.x>0.5)bank=max(bank,1.0-smoothstep(5.0,11.0,y+6.0*(d-0.5)));bank*=(1.0-rock);col=mix(col,vP4.rgb,bank*(1.0-0.75*snow));
+ float wood=max(vP1.a,uKind.w>0.5?mix(smoothstep(0.35,0.65,vG.z),vG.z,uSoft):0.0)*(1.0-rock)*(1.0-bank);if(uKind.w>0.5)col=mix(col,vP5.rgb*(0.78+0.44*c)*(0.8+0.4*b),wood*0.9);col*=mix(0.93,0.98,wood);
+ float town=vP0.a*(1.0-snow);if(town>0.0){float r=h2(floor(w/512.0)),q=mix(0.5,r,1.0-smoothstep(130.0,460.0,foot));vec2 st=abs(fract(w/2048.0)-0.5);float ave=(1.0-smoothstep(0.02,0.05,0.5-max(st.x,st.y)))*(1.0-smoothstep(60.0,220.0,foot));col=mix(col,mix(vec3(0.24,0.24,0.25),vec3(0.44,0.42,0.39),mix(q,fine,0.4))*(0.8+0.4*c)*(1.0-0.4*ave),town*0.72);}
+ float wet=max(smoothstep(0.0,0.35+min(6.0,foot*0.02),vS.y),(1.0-smoothstep(1.0-0.04-foot/60.0,1.0+0.04+foot/40.0,abs(vS.z)))*thin)/* a river narrower than what shows it is there by its share */;wet=min(wet,1.0);
+ float e=-max(0.0,vS.y)/3780.0,shoal=exp(-max(0.0,vS.y)*0.4);vec3 deep=mix(vec3(0.012,0.045,0.12),vec3(0.03,0.11,0.22),clamp(0.5+e*4.0+0.4*mott,0.0,1.0));deep=mix(deep,vec3(0.07,0.30,0.36),smoothstep(-0.022,0.0,e)*0.75);
+ vec3 sea=mix(uWater*(0.8+0.4*b)+vP4.rgb*0.12*shoal,uKind.z>0.5?vec3(0.40,0.60,0.72)*(0.8+0.4*mott):deep,mix(0.35,1.0,uSpace)*vS.w);if(uKind.z>0.5)sea=mix(sea,vP3.rgb,0.25*smoothstep(0.4,0.6,c));if(uKind.y>0.5)sea=vec3(0.02);col=mix(col,sea,wet);
+ float s0=dot(up,uSun),day=dayOf(up,uSun),dayS=smoothstep(-0.08,0.18,s0),night=1.0-smoothstep(-0.12,0.06,s0),sun=max(0.0,mix(dot(N,uSun),s0,wet));
+ // As the ground's picture has it (FS_LAND), and as the planet's (FS_PLANET).
+ vec3 lo=col*(vec3(0.22,0.26,0.33)*uSunCol*mix(0.06,1.0,day)*(0.95+0.45*dot(N,up))+uSunCol*vec3(1.72,1.62,1.46)*sun*smoothstep(-0.02,0.06,s0)),hi=col*(vec3(0.035)+uSunCol*(1.1*sun))*dayS;
+ float glit=max(0.0,dot(reflect(rd,up),uSun))*wet*(1.0-uKind.y)*(1.0-0.7*uKind.z);hi+=uSunCol*vec3(1.0,0.95,0.85)*pow(glit,40.0)*0.8*dayS;lo+=uSunCol*vec3(1.0,0.9,0.72)*pow(glit,60.0)*0.6*dayS;
+ if(night>0.0&&town>0.0){float l=vd(w,1024.0,foot)*0.5+vd(w,4096.0,foot)*0.5;vec3 g=vec3(1.0,0.72,0.42)*town*smoothstep(0.42,0.75,l)*(0.45+0.65*step(0.5,h2(floor(w/256.0))))*night*0.9;hi+=g;lo+=g;}
+ if(uKind.y>0.5){float crust=smoothstep(0.38,0.62,b*0.4+c*0.35+d*0.25);vec3 g=vec3(1.7,0.46,0.07)*wet*mix(1.1,0.16,crust);hi+=g;lo+=g;}
+#ifdef SCARS
+ {vec3 n=normalize(vD);hi=scars(n,hi,s0,dayS);lo=scars(n,lo,s0,day);}
+#endif
+ float cl=vG.w;if(cl>0.0){vec3 k=uCloudCol*(vec3(0.035)+uSunCol*(1.1*max(0.0,s0)))*dayS;hi=mix(hi,k,cl*0.85);lo=mix(lo,k*1.5,cl*0.85);}
+ hi=mix(hi,mix(vec3(0.05,0.07,0.13),uAirC.rgb*uSunCol*0.95,dayS),pow(1.0-view,3.0)*0.75*uAirC.a);hi=1.0-exp(-hi*1.25);
+ if(uSpace<1.0){lo=1.0-exp(-lo*1.25);float x=(uH-y)/8000.0,thick=dist*exp(-max(0.0,y)/8000.0)*(abs(x)<0.01?1.0-x*0.5:(1.0-exp(-x))/x);lo=mix(min(lo,1.0),hazeAt(rd,normalize(uE),uSun,uSunCol,uHaze,day),1.0-exp(-thick/uMist));hi=mix(lo,hi,uSpace);}
+ gl_FragColor=vec4(hi,1.0);}`;
+// The colours of the country at a place, as landLook has them, 24 bytes to a point (their square roots, so that the dark ones keep their steps): the low ground's two, the rock, the heights, the shore, the trees; and with them how much of it is built over, wooded by its kind, in beds, from how high up snow lies (of 8,000 m), when it melts (World.meltAt).
+const TINT = 24, tintRow = new Float64Array(TINT);
+function landTint(S, u, v) {
+  const W = S.W, n = landDir(S, u, v), q = World.feel(W, n); World.near(W, q); const o = tintRow, Z = W.zones; o.fill(0); let tw = 0;
+  for (let k = 0; k < Z.length; k++) { const w = q.w[k]; if (!(w > 0)) continue; const z = Z[k], c = z.c; for (let i = 0; i < 5; i++) for (let m = 0; m < 3; m++) o[i * 4 + m] += w * c[i][m]; o[7] += w * (z.land.wood || 0); o[11] += w * (z.land.steps || 0); if (z.tree) { const t = w * z.wood; tw += t; for (let m = 0; m < 3; m++) o[20 + m] += t * z.tree[0][m]; } }
+  if (tw > 0) for (let m = 20; m < 23; m++) o[m] /= tw; else { o[20] = .1; o[21] = .18; o[22] = .06; } for (let i = 0; i < 6; i++) for (let m = 0; m < 3; m++) o[i * 4 + m] = Math.sqrt(o[i * 4 + m]);
+  o[3] = W.cityAt < 9 && !LAND.kinds[S.kind].towns && q.e > 0 ? landStep(W.cityAt - .03, W.cityAt + .03, q.city) : 0; o[15] = !W.wet || LAND.kinds[S.kind].lava ? 1 : (W.kind === 4 ? 500 : Math.max(250, Math.min(6000, (q.t - .12) * 5200))) / 8000; o[19] = World.meltAt(W, n); return o;
+}
+// The same for every point of a tile (landTile's order, its skirts too): worked out at every step-th of them and between them evenly.
+function landTints(S, l, i, j) {
+  const n = LAND.cells, N = n + 1, T = LAND.tile * Math.pow(2, l), c = T / n, st = c < 500 ? 8 : c < 1000 ? 4 : c < 3000 ? 2 : 1, M = n / st + 1, G = new Float32Array(M * M * TINT), A = new Uint8Array((N * N + 4 * N) * TINT), towns = LAND.kinds[S.kind].towns && c < 3000;
+  for (let b = 0; b < M; b++) for (let a = 0; a < M; a++) G.set(landTint(S, i * T + a * st * c, j * T + b * st * c), (b * M + a) * TINT);
+  for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) { const x = Math.min(M - 2, a / st | 0), z = Math.min(M - 2, b / st | 0), p = a / st - x, q = b / st - z, g = (z * M + x) * TINT, o = (b * N + a) * TINT; for (let k = 0; k < TINT; k++) A[o + k] = Math.round(255 * Math.min(1, (G[g + k] * (1 - p) + G[g + TINT + k] * p) * (1 - q) + (G[g + M * TINT + k] * (1 - p) + G[g + (M + 1) * TINT + k] * p) * q)); if (towns) { const u = i * T + a * c, v = j * T + b * c, t = townAt(S.kind, u, v); if (t) A[o + 3] = Math.round(255 * (1 - landStep(.9, 1.06, townOut(t, u, v) / t.r))); } }
+  const side = (k, a, b) => A.copyWithin(k * TINT, (b * N + a) * TINT, (b * N + a + 1) * TINT); for (let k = 0; k < N; k++) { side(N * N + k, k, 0); side(N * N + N + k, k, n); side(N * N + 2 * N + k, 0, k); side(N * N + 3 * N + k, n, k); } return A;
+}
 // ---------- The woods of a planet's map (2026-12-28, user「森林もバイオームを作って」) ----------
 // Near the eye, and all over the field of a battle, trees one by one (drawTrees); beyond, to the horizon, the roof of their crowns: the land's own tiles once more, lifted by the height of the trees where there are woods.
-const WOODS = Object.freeze({chunk: 512, row: 24/* trees along a chunk */, near: 430/* m: trees one by one round the eye */, fade: [250, 400], top: 9000/* m: from higher up the ground's own picture is enough */, far: 700/* m: beyond, the simple tree */, keep: 90});
+const WOODS = Object.freeze({chunk: 512, row: 24/* trees along a chunk */, near: 430/* m: trees one by one round the eye */, fade: [250, 400], box: [2600, 3600]/* m: from higher up the trees of a battlefield too are a part of their roof */, top: 9000/* m: from higher up the ground's own picture is enough */, far: 700/* m: beyond, the simple tree */, keep: 90});
 const VS_CANOPY = `attribute vec3 aG;attribute vec4 aH;attribute vec4 aN;attribute float aW;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uUp;uniform vec3 uA;uniform vec3 uB;uniform float uH;uniform float uR;uniform vec4 uTile;uniform vec3 uMorph;uniform float uTall;
-varying vec3 vN;varying vec3 vW;varying vec2 vG;varying vec2 vS;
+varying vec3 vN;varying vec3 vW;varying vec2 vG;varying vec3 vS;
 void main(){vec2 o=aG.xy*uTile.z,g=o+uTile.xy;float l=length(g),k=clamp((length(vec2(l,uMorph.z))-uMorph.x)/uMorph.y,0.0,1.0),h=mix(aH.x,aH.y,k),y=max(h,aH.z)+uTall*smoothstep(0.30,0.75,aW)-1.0;vec2 s=mix(aN.xy,aN.zw,k);
- vG=o;vN=vec3(-s.x,1.0,-s.y);vS=vec2(y,aW);vW=uA*g.x+uB*g.y+uUp*(y-aG.z*uTile.w-uH-l*l/(2.0*uR));gl_Position=uVP*vec4(uEye+vW,1.0);}`;
+ vG=o;vN=vec3(-s.x,1.0,-s.y);vS=vec3(y,aW,aH.w);vW=uA*g.x+uB*g.y+uUp*(y-aG.z*uTile.w-uH-l*l/(2.0*uR));gl_Position=uVP*vec4(uEye+vW,1.0);}`;
 const FS_CANOPY = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec3 uUp;uniform vec3 uA;uniform vec3 uB;uniform vec3 uSun;uniform vec3 uSunCol;uniform vec3 uHaze;uniform float uH;uniform float uPix;uniform float uMist;uniform vec2 uCorner;uniform vec4 uTree;uniform vec4 uBox;uniform vec3 uNear;uniform vec4 uBurn[${RUIN.fields}];varying vec3 vN;varying vec3 vW;varying vec2 vG;varying vec2 vS;
+uniform vec3 uUp;uniform vec3 uA;uniform vec3 uB;uniform vec3 uSun;uniform vec3 uSunCol;uniform vec3 uHaze;uniform float uH;uniform float uPix;uniform float uMist;uniform vec2 uCorner;uniform vec4 uTree;uniform vec4 uBox;uniform vec3 uNear;uniform vec4 uBurn[${RUIN.fields}];varying vec3 vN;varying vec3 vW;varying vec2 vG;varying vec3 vS;
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 ${GLSL_LOWSKY}
 ${GLSL_GROVE}float vn(vec2 q,float n){vec2 i=floor(q),f=q-i;f=f*f*(3.0-2.0*f);return mix(mix(h2(mod(i,n)),h2(mod(i+vec2(1.0,0.0),n)),f.x),mix(h2(mod(i+vec2(0.0,1.0),n)),h2(mod(i+1.0,n)),f.x),f.y);}
-void main(){vec2 gp=vec2(dot(vW,uA),dot(vW,uB));if(gp.x>uBox.x&&gp.x<uBox.z&&gp.y>uBox.y&&gp.y<uBox.w)discard;float dist=length(vW),grain=h2(floor(gl_FragCoord.xy));if(smoothstep(uNear.x,uNear.y,dist)<=grain)discard;
+uniform float uBoxOn;void main(){vec2 gp=vec2(dot(vW,uA),dot(vW,uB));float dist=length(vW),grain=h2(floor(gl_FragCoord.xy));if(grain<uBoxOn&&gp.x>uBox.x&&gp.x<uBox.z&&gp.y>uBox.y&&gp.y<uBox.w)discard;if(smoothstep(uNear.x,uNear.y,dist)<=grain)discard;
  for(int i=0;i<${RUIN.fields};i++){vec4 b=uBurn[i];if(b.z>0.0&&length(gp-b.xy)<b.z)discard;}
  vec3 rd=vW/dist,nm=normalize(vN),n0=uA*nm.x+uB*nm.z+uUp*nm.y;float c=uNear.z,foot=uPix*dist/max(0.12,abs(dot(n0,rd))),k=smoothstep(c*0.30,c*1.2,foot);vec2 w=uCorner+vG,q=w/c,i=floor(q),f=q-i,to=vec2(0.0);float n=${GROUND_FAR}.0/c,best=0.32,id=0.5;
  if(k<1.0){best=9.0;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(float(x),float(y)),m=mod(i+o,n);float a=h2(m+0.31),b=h2(m+7.7);vec2 p=o+0.15+0.7*vec2(a,b)-f;float d=dot(p,p);if(d<best){best=d;to=p;id=a;}}}
- if(vS.y+0.22*(id-0.5)*(1.0-k)<mix(0.42,0.05,smoothstep(350.0,900.0,dist)))discard;
+ if(vS.y+0.22*(id-0.5)*(1.0-k)<mix(0.42,0.05,smoothstep(350.0,900.0,dist))||dist>1500.0&&abs(vS.z)<1.6)discard;/* 2026-12-28 from afar a river shows between the woods on its banks */
  float big=vn(w/64.0,${GROUND_FAR}.0/64.0)*0.5+vn(w/512.0,${GROUND_FAR}.0/512.0)*0.5;vec3 col=uTree.rgb*(0.74+0.5*big)*mix(0.72+0.62*id,1.0,k)*mix(1.28-1.25*best,0.90,k);
  vec2 t=-to*1.5*(1.0-k)*step(best,8.0);vec3 nb=normalize(vec3(nm.xz/max(0.05,nm.y)+t,1.0)).xzy,N=uA*nb.x+uB*nb.z+uUp*nb.y;float day=dayOf(uUp,uSun),sun=max(0.0,dot(N,uSun))*smoothstep(-0.02,0.06,dot(uUp,uSun));
  col*=vec3(0.22,0.26,0.33)*uSunCol*mix(0.06,1.0,day)*(0.95+0.45*dot(N,uUp))+uSunCol*vec3(1.72,1.62,1.46)*sun;vec3 seen=1.0-exp(-col*1.25);
@@ -2699,6 +2825,44 @@ vec3 c=vC.rgb*(0.62+0.38*clamp(0.5+0.7*vQ.y+(n-0.5),0.0,1.0));float q=a*vF.y*0.7
 
 // 2026-12-25 What a great blast sends out, each one a flat square: a flash (kind 0, turned to the eye), a thin shell of light seen edge on (1, the outline of a sphere), a ring in a plane of its own (2, aAx: the way it faces).
 // aAt: the corner (±1), its radius; aCol: its colour and strength; aWay: kind, the ring's width as a share of its radius, its chance.
+// 2026-12-28 (user「爆発四散はもっと発生する破片を増やしていい そしてもっと勢いよく飛ばして」) The small stuff of a burst hull. Each is a bent sliver of four faces that starts at a point of the design's skin (aO, from its middle), flies off from
+// the burst (aD: its own turn from that way, and the axis it spins about) and burns up. aK: its size as a share of the hull's length, its speed as a share of the burst's, s it lasts, and 1 for a spark (drawn out along its way), else 0.
+const SCRAP = Object.freeze({n: 900});
+let SCRAP_ALL = null;
+function scrapMesh(geometry) {
+  const S = geometry.wreck?.skin; if (!S?.length) return null; const {F: A, on} = SCRAP_ALL || (SCRAP_ALL = scrapShapes(SCRAP.n)), F = A.slice(), c = geometry.center;
+  for (let i = 0, o = 6; i < on.length; i++) { const s = S[Math.floor(on[i] * S.length)], x = s[0] - c[0], y = s[1] - c[1], z = s[2] - c[2]; for (let k = 0; k < 12; k++, o += 16) { F[o] = x; F[o + 1] = y; F[o + 2] = z; } }
+  return F;
+}
+// The slivers themselves, the same for every design: only where each starts differs (on: which share of the way along the list of its skin).
+function scrapShapes(n) {
+  const R = rng(9173), F = new Float32Array(n * 12 * 16), on = new Float32Array(n); let o = 0;
+  const dir = () => { const z = R() * 2 - 1, a = R() * 6.2831853, r = Math.sqrt(1 - z * z); return [r * Math.cos(a), r * Math.sin(a), z]; };
+  for (let i = 0; i < n; i++) {
+    on[i] = R(); const d = dir(), spark = i % 4 === 3, u = R(), size = spark ? .0016 + .0022 * R() : .0034 + .0186 * Math.pow(u, 2.6), fast = spark ? .5 + 1.9 * R() : (.35 + .95 * R()) * (1.35 - .8 * u), life = spark ? 1 + 2 * R() : 3 + 6 * R();
+    // Three corners of a ragged plate and a fourth that bends it; a splinter in three is long and thin.
+    const long = !spark && R() < .33, turn = R() * 6.28, q = [0, 1, 2].map(k => { const a = turn + k * 2.0944 + (R() - .5) * .9, r = .65 + .55 * R(); return [Math.cos(a) * r * (long ? 2.4 : 1), Math.sin(a) * r * (long ? .4 : 1), (R() - .5) * .25]; }); q.push([(R() - .5) * .5, (R() - .5) * .3, .22 + .25 * R()]);
+    for (const f of [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]]) { const [a, b, e] = f.map(k => q[k]), x = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], y = [e[0] - a[0], e[1] - a[1], e[2] - a[2]], N = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], l = Math.hypot(...N) || 1;
+      for (const v of [a, b, e]) { for (let k = 0; k < 3; k++) { F[o + k] = v[k]; F[o + 3 + k] = N[k] / l; F[o + 9 + k] = d[k]; } F[o + 12] = size; F[o + 13] = fast; F[o + 14] = life; F[o + 15] = spark ? 1 : 0; o += 16; } }
+  }
+  return {F, on};
+}
+const VS_SCRAP = `attribute vec3 aP;attribute vec3 aN;attribute vec3 aO;attribute vec3 aD;attribute vec4 aK;uniform mat4 uVP;uniform vec3 uEye;uniform float uPix;uniform vec3 uAt;uniform mat3 uRot;uniform vec3 uFrom;uniform vec4 uGo;uniform vec3 uPull;varying vec3 vW;varying vec3 vN;varying vec4 vK;
+vec3 spin(vec3 v,vec3 k,float a){float c=cos(a),s=sin(a);return v*c+cross(k,v)*s+k*dot(k,v)*(1.0-c);}
+void main(){float L=uGo.x,t=uGo.y,u=t/aK.z;vec3 o=uRot*aO,w=normalize(o-uFrom+aD*L*0.22),g=w*L*uGo.z*aK.y;float k=uGo.w>0.0?(1.0-exp(-uGo.w*t))/uGo.w:t;vec3 c=uAt+o+g*k+uPull*(0.5*t*t);
+ float far=length(c-uEye),r=max(L*aK.x,uPix*far*0.75),a=6.2831853*fract(aK.y*13.7+aK.x*911.0)+t*(3.0+9.0*fract(aK.z*7.3))*(aK.y>0.7?1.0:0.5);r*=1.0-smoothstep(0.6,1.0,u);vec3 p=spin(aP,aD,a),n=spin(aN,aD,a);
+ if(aK.w>0.5){vec3 s=normalize(cross(w,uEye-c)+vec3(1e-6));p=w*aP.x*(6.0+20.0*exp(-t*1.1))+s*aP.y*1.2;n=w;}
+ vW=c+p*r;vN=n;vK=vec4(u,aK.w,length(aP.xy),fract(aK.y*37.0));gl_Position=u<1.0?uVP*vec4(vW,1.0):vec4(2.0,2.0,2.0,1.0);}`;
+const FS_SCRAP = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec3 uL1;uniform vec3 uC1;uniform vec3 uSky;uniform vec3 uGnd;uniform vec4 uBlast;varying vec3 vW;varying vec3 vN;varying vec4 vK;
+void main(){float u=vK.x;if(vK.y>0.5){float h=1.0-u;gl_FragColor=vec4(mix(vec3(1.0,0.34,0.06),vec3(1.0,0.93,0.72),h*h)*(0.6+1.1*h),1.0);return;}
+ vec3 n=normalize(gl_FrontFacing?vN:-vN),base=vec3(mix(0.16,0.46,vK.w));vec3 c=base*(uC1*max(dot(n,uL1),0.0)+mix(uGnd,uSky,n.y*0.5+0.5));
+ if(uBlast.w>0.0){vec3 b=uBlast.xyz-vW;float d=dot(b,b);c+=base*vec3(1.0,0.8,0.55)*(0.2+0.8*max(dot(n,b)/sqrt(d+1.0),0.0))*uBlast.w/(d+0.06*uBlast.w);}
+ float h=clamp(exp(-u*4.0)*0.8+smoothstep(0.5,1.0,vK.z)*exp(-u*1.5)*0.7,0.0,1.0);/* white hot at first, its edges the longest */c+=mix(vec3(0.75,0.10,0.01),vec3(1.0,0.72,0.34),h)*h*1.35;gl_FragColor=vec4(min(c,vec3(1.0)),1.0);}`;
 const VS_SHOCK = `attribute vec3 aPos;attribute vec3 aAx;attribute vec3 aAt;attribute vec4 aCol;attribute vec3 aWay;uniform mat4 uVP;uniform vec3 uEye;varying vec2 vQ;varying vec4 vC;varying vec3 vK;
 void main(){vec3 e=aPos-uEye,s,t;float l=length(e),r=aAt.z,k=1.0;
  if(aWay.x>1.5){s=normalize(abs(aAx.y)<0.9?cross(aAx,vec3(0.0,1.0,0.0)):cross(aAx,vec3(1.0,0.0,0.0)));t=cross(aAx,s);}
@@ -2792,16 +2956,72 @@ function worldUniforms(gl, p, W, kind) {
   gl.uniform4f(u('uWs'), W.sea, W.f, W.lat, W.cityAt); gl.uniform3fv(u('uWo'), new Float32Array(W.o.flat())); gl.uniform4fv(u('uWz'), four(z => z.at, z => z.bias)); gl.uniform4fv(u('uWa'), four(z => z.c[0], z => z.k === 'lava' ? 1 : 0)); gl.uniform4fv(u('uWb'), four(z => z.c[1], z => z.land.craters ? 1 : 0)); gl.uniform4fv(u('uWr'), four(z => z.c[2], z => z.k === 'gloom' ? 1 : 0));
   gl.uniform4f(u('uWc'), W.cloud, !W.wet ? 0 : kind === 4 ? 1 : kind === 9 ? 2 : 0, .9, kind === 1 ? 1 : 0); gl.uniform3fv(u('uWh'), W.cloudCol);
 }
+// The air of a kind of world as FS_PLANET has it (airCol, airK): its colour, and how much of it there is.
+const planetAir = (kind, W, look) => [...([[.30, .52, 1], [.35, .62, 1], [.35, .62, 1], [.86, .66, .42], [.62, .80, 1], [.82, .52, .30], [.88, .72, .52], [.34, .60, 1], look?.[1] > 1.5 && look[1] < 2.5 ? [.55, .68, .52] : [.40, .66, .98], [.95, .45, .22]][kind]), [1, 1, 1, 1, .75, .35, .65, 1, 1, .55][kind]];
 function scarUniforms(gl, p, scars, planet) {
   const u = k => p.u[k] ?? p.u[k + '[0]'], C4 = new Float32Array(4 * SCAR_MOST), D = new Float32Array(2 * SCAR_MOST), hot = s => Math.max(0, 1 - ((planet.now ?? s.t ?? 0) - (s.t || 0)) / SCAR_COOL), all = scars.find(s => s.all > 0);
   scars.filter(s => s.n && s.r > 0).sort((a, b) => b.r * (b.deep ?? 1) - a.r * (a.deep ?? 1)).slice(0, SCAR_MOST).forEach((s, i) => { C4.set([...s.n, s.r / planet.radius], i * 4); D.set([s.deep ?? 1, hot(s)], i * 2); });
   gl.uniform4fv(u('uSc'), C4); gl.uniform2fv(u('uSd'), D); gl.uniform2f(u('uSa'), all ? Math.min(1, all.all) : 0, all ? hot(all) : 0);
 }
+// 2026-12-28 (user「そのような根本的解決を行い軽くできるところを探して」) Every mesh of a picture told WebGL all of its state again: some 60 calls a mesh, 18,000 a
+// picture in a battle of nine ships, nearly all of them the value already there. The context now remembers what it was told and passes on only what changes. The pictures are the same.
+// It keeps: the program, each uniform's value (with its location, which belongs to one program), the buffers, the attributes' arrays (switched on and off just before a drawing), the textures
+// of each unit, and the switches. What it does not know (any other call) goes straight through, after the unit in hand is made the real one where it matters.
+// docs/gl-state-2026-12-28.md, tests/gl-state-2026-12-28.cjs
+function thriftyGL(gl) {
+  if (!gl || typeof WebGLRenderingContext === 'undefined' || !(gl instanceof WebGLRenderingContext)) return gl;
+  if (gl._thrift) { gl._thrift(); return gl; }/* the same canvas after its context came back: nothing of before holds */
+  const own = n => gl[n].bind(gl), put = (n, f) => { gl[n] = f; }, same = (a, b) => a === b && (a !== 0 || 1 / a === 1 / b);
+  let prog, buf, caps, units, want, unit, arr, on, live, blend, dmask, dfunc, epoch = 0;
+  const reset = () => { prog = undefined; buf = new Map(); caps = new Map(); units = []; want = unit = undefined; arr = []; on = []; live = []; blend = dmask = dfunc = undefined; epoch++; };
+  reset(); Object.defineProperty(gl, '_thrift', {value: reset});
+  const useProgram = own('useProgram'); put('useProgram', p => { if (p === prog) return; prog = p; useProgram(p); });
+  for (const n of ['linkProgram', 'deleteProgram']) { const f = own(n); put(n, p => { f(p); prog = undefined; epoch++; }); }
+  // Uniforms: the last value lies on the location itself. One that the program does not have (null) is ignored by WebGL too.
+  const keep = (l, n) => { const k = l._ks; return k && k.epoch === epoch && k.v.length === n ? k.v : (l._ks = {epoch, v: new Array(n).fill(undefined)}).v; };
+  for (const t of ['f', 'i']) {
+    const f1 = own('uniform1' + t), f2 = own('uniform2' + t), f3 = own('uniform3' + t), f4 = own('uniform4' + t);
+    put('uniform1' + t, (l, a) => { if (!l) return; const v = keep(l, 1); if (same(v[0], a)) return; v[0] = a; f1(l, a); });
+    put('uniform2' + t, (l, a, b) => { if (!l) return; const v = keep(l, 2); if (same(v[0], a) && same(v[1], b)) return; v[0] = a; v[1] = b; f2(l, a, b); });
+    put('uniform3' + t, (l, a, b, c) => { if (!l) return; const v = keep(l, 3); if (same(v[0], a) && same(v[1], b) && same(v[2], c)) return; v[0] = a; v[1] = b; v[2] = c; f3(l, a, b, c); });
+    put('uniform4' + t, (l, a, b, c, d) => { if (!l) return; const v = keep(l, 4); if (same(v[0], a) && same(v[1], b) && same(v[2], c) && same(v[3], d)) return; v[0] = a; v[1] = b; v[2] = c; v[3] = d; f4(l, a, b, c, d); });
+  }
+  const list = (l, x) => { const n = x.length, v = keep(l, n); let i = 0; while (i < n && same(v[i], x[i])) i++; if (i === n) return false; for (; i < n; i++) v[i] = x[i]; return true; };
+  for (const n of ['uniform1fv', 'uniform2fv', 'uniform3fv', 'uniform4fv', 'uniform1iv', 'uniform2iv', 'uniform3iv', 'uniform4iv']) { const f = own(n); put(n, (l, x) => { if (l && list(l, x)) f(l, x); }); }
+  for (const n of ['uniformMatrix2fv', 'uniformMatrix3fv', 'uniformMatrix4fv']) { const f = own(n); put(n, (l, t, x) => { if (l && list(l, x)) f(l, t, x); }); }
+  // Buffers and the attributes' arrays. An array that is switched off after one mesh and on before the next stays on.
+  const bindBuffer = own('bindBuffer'), deleteBuffer = own('deleteBuffer'), pointer = own('vertexAttribPointer'), enableA = own('enableVertexAttribArray'), disableA = own('disableVertexAttribArray');
+  put('bindBuffer', (t, b) => { if (buf.get(t) === b && buf.has(t)) return; buf.set(t, b); bindBuffer(t, b); });
+  put('deleteBuffer', b => { deleteBuffer(b); if (!b) return; for (const [t, x] of buf) if (x === b) buf.set(t, null); arr = arr.map(a => a && a.b === b ? null : a); });
+  put('vertexAttribPointer', (l, n, t, z, st, off) => { const b = buf.get(gl.ARRAY_BUFFER), a = arr[l]; if (a && b && a.b === b && a.n === n && a.t === t && a.z === z && a.st === st && a.off === off) return; arr[l] = {b, n, t, z, st, off}; pointer(l, n, t, z, st, off); });
+  put('enableVertexAttribArray', l => { on[l] = true; }); put('disableVertexAttribArray', l => { on[l] = false; });
+  const arrays = () => { for (let l = 0; l < on.length; l++) { const x = !!on[l]; if (x === !!live[l]) continue; live[l] = x; x ? enableA(l) : disableA(l); } };
+  const drawA = own('drawArrays'), drawE = own('drawElements'); put('drawArrays', (m, a, n) => { arrays(); drawA(m, a, n); }); put('drawElements', (m, n, t, o) => { arrays(); drawE(m, n, t, o); });
+  // Textures: the unit is changed only when something is really bound on it or done to what it holds.
+  const activeTexture = own('activeTexture'), bindTexture = own('bindTexture'), deleteTexture = own('deleteTexture'), there = () => { if (want !== undefined && want !== unit) { unit = want; activeTexture(want); } };
+  put('activeTexture', u => { want = u; });
+  put('bindTexture', (t, x) => { const k = want ?? gl.TEXTURE0, U = units[k - gl.TEXTURE0] ||= new Map(); if (U.has(t) && U.get(t) === x) return; there(); U.set(t, x); bindTexture(t, x); });
+  put('deleteTexture', x => { deleteTexture(x); if (x) for (const U of units) if (U) for (const [t, y] of U) if (y === x) U.set(t, null); });
+  for (const n of ['texImage2D', 'texSubImage2D', 'texParameteri', 'texParameterf', 'generateMipmap', 'copyTexImage2D', 'copyTexSubImage2D', 'compressedTexImage2D', 'compressedTexSubImage2D', 'getTexParameter']) { const f = own(n); put(n, (...a) => { there(); return f(...a); }); }
+  // Switches.
+  const enable = own('enable'), disable = own('disable'), blendFunc = own('blendFunc'), depthMask = own('depthMask'), depthFunc = own('depthFunc');
+  put('enable', c => { if (caps.get(c) === true) return; caps.set(c, true); enable(c); }); put('disable', c => { if (caps.get(c) === false) return; caps.set(c, false); disable(c); });
+  put('blendFunc', (a, b) => { if (blend && blend[0] === a && blend[1] === b) return; blend = [a, b]; blendFunc(a, b); }); { const f = own('blendFuncSeparate'); put('blendFuncSeparate', (...a) => { blend = undefined; f(...a); }); }
+  put('depthMask', x => { if (dmask === x) return; dmask = x; depthMask(x); }); put('depthFunc', x => { if (dfunc === x) return; dfunc = x; depthFunc(x); });
+  return gl;
+}
+// Where the picture lies on the page, asked once for all the points of one run of the page (2026-12-28). It was asked for every point, and between two of them the marks over the picture had
+// been moved, so that the browser laid the whole page out again each time (a tenth of the page's work in a battle). Nothing that marks move carries the picture; the next run asks anew.
+function viewRect(view) {
+  if (view._rect) return view._rect;const r = view.canvas.getBoundingClientRect();
+  if (typeof queueMicrotask === 'function') { view._rect = r; queueMicrotask(() => { view._rect = null; }); }
+  return r;
+}
 class Renderer {
   constructor(canvas) {
     this.canvas = canvas;this.kind='webgl';this.disposed=false;this.ownedTextures=new Set();
-    const gl = this.gl = canvas.getContext('webgl', {antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'default'})
-      || canvas.getContext('experimental-webgl');
+    const gl = this.gl = thriftyGL(canvas.getContext('webgl', {antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'default'})
+      || canvas.getContext('experimental-webgl'));
     if (!gl) throw new Error('WebGL が使えません');
     this.u32 = !!gl.getExtension('OES_element_index_uint');
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
@@ -2836,8 +3056,8 @@ class Renderer {
     this.disposed=true;const gl=this.gl;if(!gl||gl.isContextLost())return;
     for(const B of [...(this.breaks?.keys()||[])])this.dropBreak(B);const sets=[this.meshes,this.lines,this.points,this.bars,this.puffs,this.shocks,...Array.from(this.fleetCache?.values()||[],a=>a.meshes)];
     for(const set of sets)for(const item of Object.values(set||{}))for(const k of ['pos','nor','uv','col','idx','size'])if(item[k])gl.deleteBuffer(item[k]);
-    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,this.pcanopy,this.ptree,this.pgrove,this.pyard,this.prock,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck,this.pskyshield])if(p?.p)gl.deleteProgram(p.p);
-    for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);
+    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,...Object.values(this.pglobes||{}),this.pcanopy,this.ptree,this.pgrove,this.pyard,this.prock,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck,this.pscrap,this.pskyshield])if(p?.p)gl.deleteProgram(p.p);
+    for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);for(const b of this.scrapBufs?.values()||[])gl.deleteBuffer(b);
     if(this.sky)for(const k of ['dir','cor','col','idx'])gl.deleteBuffer(this.sky[k]);
     this.holoDrop();for(const p of this.pholo||[])gl.deleteProgram(p.p);this.postDrop();for(const p of Object.values(this.ppost||{}))if(p?.p)gl.deleteProgram(p.p);this.dropWorld();for(const p of [this.pfig,this.pfigShade])if(p?.p)gl.deleteProgram(p.p);for(const p of [this.pman,this.pmanShade])if(p?.p)gl.deleteProgram(p.p);
     if(this.sh){gl.deleteFramebuffer(this.sh.fb);gl.deleteRenderbuffer(this.sh.rb);if(this.sh.prog?.p)gl.deleteProgram(this.sh.prog.p);}
@@ -2958,6 +3178,19 @@ class Renderer {
     gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uVP, false, m.VP); gl.uniform3fv(p.u.uEye, this.eye());
     gl.bindBuffer(gl.ARRAY_BUFFER, b.pos); for (const [k, n, o] of at) { gl.enableVertexAttribArray(p.a[k]); gl.vertexAttribPointer(p.a[k], n, gl.FLOAT, false, 64, o); }
     gl.drawArrays(gl.TRIANGLES, 0, b.count); for (const [k] of at) gl.disableVertexAttribArray(p.a[k]);
+  }
+  // 2026-12-28 What a burst hull throws out besides its fragments: plates, splinters and sparks by the hundred (scrapMesh), all of one ship in one draw. Their buffer is the design's and stays; the shader moves them.
+  // list: [{data: scrapMesh's, n: how many of them, p: where the hull's middle was, R: how it stood, from: the burst, from p, L: its length, t: s since, v: how fast (lengths a second), drag: of the air, pull: m/s²}].
+  setScrap(list) { this.scrap = list; }
+  drawScrap(m, blast) {
+    const l = this.scrap; if (!l?.length) return; const gl = this.gl, at = [['aP', 3, 0], ['aN', 3, 12], ['aO', 3, 24], ['aD', 3, 36], ['aK', 4, 48]], lk = this.look || LOOKS.flat;
+    if (this.pscrap === undefined) { try { this.pscrap = compile(gl, VS_SCRAP, FS_SCRAP); } catch (e) { console.error(e); this.pscrap = null; } } const p = this.pscrap; if (!p) return; const kept = this.scrapBufs || (this.scrapBufs = new Map());
+    gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uVP, false, m.VP); gl.uniform3fv(p.u.uEye, this.eye()); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform3fv(p.u.uL1, lk.L1); gl.uniform3fv(p.u.uC1, lk.C1); gl.uniform3fv(p.u.uSky, lk.sky); gl.uniform3fv(p.u.uGnd, lk.gnd); gl.uniform4fv(p.u.uBlast, blast ? [...blast.p, blast.r * blast.r] : [0, 0, 0, 0]);
+    for (const [k] of at) gl.enableVertexAttribArray(p.a[k]);
+    for (const q of l) { let b = kept.get(q.data); if (!b) { if (kept.size >= 16) { const [k, v] = kept.entries().next().value; gl.deleteBuffer(v); kept.delete(k); } b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, q.data, gl.STATIC_DRAW); kept.set(q.data, b); } gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      for (const [k, n, o] of at) gl.vertexAttribPointer(p.a[k], n, gl.FLOAT, false, 64, o);
+      gl.uniform3fv(p.u.uAt, q.p); gl.uniformMatrix3fv(p.u.uRot, false, q.R); gl.uniform3fv(p.u.uFrom, q.from); gl.uniform4fv(p.u.uGo, [q.L, q.t, q.v, q.drag || 0]); gl.uniform3fv(p.u.uPull, q.pull || [0, 0, 0]); gl.drawArrays(gl.TRIANGLES, 0, Math.min(q.data.length / 16, Math.round(q.n) * 12)); }
+    for (const [k] of at) gl.disableVertexAttribArray(p.a[k]);
   }
   // The hull program with the tears of a wreck in it, made when the first ship breaks (or before: warmWreck). null where it cannot be: the pieces are then drawn with the plain one, their tears not cut.
   wreckProgram() {
@@ -3093,7 +3326,7 @@ class Renderer {
   }
   project(p) {
     const m = this.matrices(), q = M4.xf(m.VP, [p[0] + this.off[0], p[1] + this.off[1], p[2] + this.off[2]]);
-    const rect = this.canvas.getBoundingClientRect();
+    const rect = viewRect(this);
     return [rect.left + (q[0] + 1) / 2 * rect.width, rect.top + (1 - q[1]) / 2 * rect.height, q[2]];
   }
   pickSurface(px,py,ship=this.surfaceShip){const r=this.ray(px,py);return ship&&r&&typeof C.surfacePick==='function'?C.surfacePick(ship,r.o,r.d):null;}
@@ -3142,7 +3375,8 @@ class Renderer {
     const e = m.eye;
     if (sky) this.drawStars(m, sky);
     else if (!opt.sky && !opt.noStars && !opt.hyper) this.drawPoints('stars', m, [e[0], e[1], e[2]], this.cam.r * 6 + 3000, 1, true);
-    if (!opt.ground) this.groveNow = null; this.planetLight = !!opt.planet; if (opt.planet || opt.bodies?.length) { const eye = m.eye, far = q => Math.hypot(q.center[0] - eye[0], q.center[1] - eye[1], q.center[2] - eye[2]) - q.radius; for (const q of [...(opt.planet ? [opt.planet] : []), ...(opt.bodies || [])].sort((a, b) => far(b) - far(a))) this.drawPlanet(m, q, !!opt.skyShield && q === opt.planet); if (opt.planet?.yard) this.drawYard(m, opt.planet); }/* 2026-12-04 the scene's moons and a moon's primary drawn as the planet is, the farthest first */ if (opt.skyShield) this.drawSkyShield(m, opt.skyShield);/* 2026-12-27 */ if (opt.hyper) this.drawHyper(m, opt.hyper);
+    this.globeOn = false; if (opt.globe && opt.fleet && !opt.hyper) this.drawGlobe(m, opt.globe, !!opt.ground);/* 2026-12-28 the land from above; what follows is drawn where it is not */
+    if (!opt.ground) this.groveNow = null; this.planetLight = !!opt.planet; if (opt.planet || opt.bodies?.length) { const eye = m.eye, far = q => Math.hypot(q.center[0] - eye[0], q.center[1] - eye[1], q.center[2] - eye[2]) - q.radius; for (const q of [...(opt.planet ? [opt.planet] : []), ...(opt.bodies || [])].sort((a, b) => far(b) - far(a))) this.drawPlanet(m, q, !!opt.skyShield && q === opt.planet); if (this.globeOn && !opt.ground) this.globeEnd(); if (opt.planet?.yard && !this.globeOn/* it clears the depths; drawGround draws it over the sky */) this.drawYard(m, opt.planet.turn ? {...opt.planet, axis: opt.planet.turn.map(q => q[0] * opt.planet.axis[0] + q[1] * opt.planet.axis[1] + q[2] * opt.planet.axis[2])} : opt.planet); }/* 2026-12-04 the scene's moons and a moon's primary drawn as the planet is, the farthest first */ if (this.globeOn && !opt.ground) this.globeEnd(); if (opt.skyShield) this.drawSkyShield(m, opt.skyShield);/* 2026-12-27 */ if (opt.hyper) this.drawHyper(m, opt.hyper);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     if (!opt.holo && this.holo) this.holoDrop();
@@ -3266,7 +3500,8 @@ class Renderer {
     const mm = this.meshes[name]; if (!mm || !mm.count) return;
     const W = this.piece, wl = W && W.B.lists[name], own = wl && wl.runs[W.i]; if (W && !(own && own[1] + own[3])) return;
     if(meshOutsideView(this,W?{bb:W.B.pieces[W.i].box}:mm,m,this.unitScl||this.meshScale?.[name]))return;
-    const gl = this.gl, pw = W ? this.wreckProgram() : null, p = pw || this.pm, source=MESH_SOURCE[name]||(name.startsWith('district:')?'struct':name), tx = this.tex[MESH_TEX[name] || 'hull'];
+    const gl = this.gl, hurt = !W && this.hurt/* a hull with holes in it, drawFleet */, pw = W || hurt ? this.wreckProgram() : null; if (W && !pw && W.gone > .5) return;/* it cannot be eaten away here: it goes at once */
+    const p = pw || this.pm, source=MESH_SOURCE[name]||(name.startsWith('district:')?'struct':name), tx = this.tex[MESH_TEX[name] || 'hull'];
     gl.useProgram(p.p);
     const lit=this.lightK>0&&LIGHT_MESHES.has(source)&&(alpha==null||alpha>.9),ports=this.lightK>0&&source==='surfaceDevices'&&(alpha==null||alpha>.9);gl.uniform1f(p.u.uLightK,lit?this.lightK:0);gl.uniform1f(p.u.uPortK,ports?this.lightK:0);
     {const H=Math.max(1,this.canvas.height),t=2*Math.tan((this.cam.fov||.72)/2);gl.uniform2f(p.u.uPix,t/H,this.cam.ortho?t*this.cam.r/H:0);}if(lit||ports)gl.uniform3fv(p.u.uLightCol,this.lightCol);
@@ -3277,7 +3512,7 @@ class Renderer {
     const sht = this.shTile, SH = this.sh; if (sht && SH && sht.M && !this.unitScl) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, SH.t); gl.uniform1i(p.u.uShadow, 2); gl.uniformMatrix4fv(p.u.uShM, false, sht.M); gl.uniform4fv(p.u.uShTile, sht.uv); gl.uniform4f(p.u.uShK, 1, 1 / SH.size, sht.bias, sht.noff); } else gl.uniform4f(p.u.uShK, 0, 0, 0, 0);
     gl.uniform3fv(p.u.uEye, m.eye); const X = this.motion, go = X && this.unitMove; gl.uniform1f(p.u.uAlpha, this._post && alpha === 1 ? 1 / 255 : alpha);
     if (p.u.uMove) { gl.uniform4f(p.u.uMove, go ? go[0] : 0, go ? go[1] : 0, go ? go[2] : 0, go ? 1 : 0); if (go) { gl.uniformMatrix4fv(p.u.uVPn, false, m.VP); gl.uniformMatrix4fv(p.u.uVPo, false, X.VPo); gl.uniform2fv(p.u.uView, X.view); } }
-    if (p.u.uBurnN) { const B = this.burns; gl.uniform1f(p.u.uBurnN, B ? 1 : 0); if (B) { gl.uniform4fv(p.u.uBurn || p.u['uBurn[0]'], B.at); gl.uniform2fv(p.u.uBurnK || p.u['uBurnK[0]'], B.k); } }
+    if (p.u.uBurnN) { const B = this.burns; gl.uniform1f(p.u.uBurnN, B ? 1 : 0); if (B) { gl.uniform4fv(p.u.uBurn || p.u['uBurn[0]'], B.at); gl.uniform4fv(p.u.uBurnK || p.u['uBurnK[0]'], B.k); const x = p.u.uBurnD || p.u['uBurnD[0]']; if (x) gl.uniform3fv(x, B.d); } }
     gl.uniform1f(p.u.uPaint,this.paint==='dark'?2:this.paint==='republic'?1:0);{const hl=this.hullLength||1600;if(this.paint==='station')gl.uniform4f(p.u.uStation,hl/2,hl/2,0,hl/2);else gl.uniform4f(p.u.uStation,0,0,0,0);}gl.uniform1f(p.u.uRefHull,name==='refHull'&&!this.sourceRed?1:0);gl.uniform1f(p.u.uHullLength,this.hullLength||1600);
     gl.uniform1f(p.u.uReference, REFERENCE_SHADED.has(source)||source.startsWith('refTur_')||source.startsWith('refTurBody_')||source.startsWith('refTurBase_')?1:source==='refEngine'?2:0);
     gl.uniform1f(p.u.uSkinScale,source==='surfaceArmor'?30:source==='struct'||source==='hull'||source==='preview'||source==='plate'?48:0);
@@ -3295,10 +3530,12 @@ class Renderer {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mm.idx);
     // Hidden index ranges belong to parts the editor is previewing elsewhere.
     const span = (start, count) => { if (count <= 0) return; if (mm.flat) gl.drawArrays(gl.TRIANGLES, start, count); else gl.drawElements(gl.TRIANGLES, count, mm.type, start * (mm.type === gl.UNSIGNED_INT ? 4 : 2)); };
-    const hid = this.hidden && this.hidden[name];
+    const hid = this.hidden && this.hidden[name], eyeIn = O => { const R = this.modelRot || MAT3_I, c = this.modelCenter, d = [0, 1, 2].map(i => m.eye[i] - this.off[i]), q = [0, 1, 2].map(i => (R[3 * i] * d[0] + R[3 * i + 1] * d[1] + R[3 * i + 2] * d[2] + c[i] - O[i]) * O[3]); gl.uniform4fv(p.u.uCellO, O); gl.uniform4f(p.u.uEyeQ, q[0], q[1], q[2], 1 / O[3]); };/* the eye in the ship's own frame */
+    if (pw) { const h = this.hot; gl.uniform4f(p.u.uHot, h ? h.d[0] : 0, h ? h.d[1] : 0, h ? h.d[2] : 0, h ? h.k : 0); }
+    if (hurt && pw) { eyeIn(hurt); gl.uniform1f(p.u.uGone, 0); gl.uniform4f(p.u.uKeep, 0, 0, 0, 0); gl.uniform4f(p.u.uSeed0, 0, 0, 0, 0); gl.uniform4fv(p.u.uSeeds || p.u['uSeeds[0]'], NO_SEEDS); gl.uniform4f(p.u.uCell, 0, 0, 0, this.rayTime || 0); }
     if (W) {
       const B = W.B, O = B.O, buf = this.breakOf(B, W.asset).idx[name], [s0, n0, s1, n1] = own, cell = on => { if (pw) gl.uniform4f(p.u.uCell, on, B.amp, B.glow, this.rayTime || 0); };
-      if (pw) { const R = this.modelRot, c = this.modelCenter, d = [0, 1, 2].map(i => m.eye[i] - this.off[i]), q = [0, 1, 2].map(i => (R[3 * i] * d[0] + R[3 * i + 1] * d[1] + R[3 * i + 2] * d[2] + c[i] - O[i]) * O[3]);/* the eye in the ship's own frame */ gl.uniform4fv(p.u.uCellO, O); gl.uniform4f(p.u.uEyeQ, q[0], q[1], q[2], 1 / O[3]); const S = B.seedsOf[W.i]; gl.uniform4f(p.u.uSeed0, S.own[0], S.own[1], S.own[2], W.heat); gl.uniform4fv(p.u.uSeeds || p.u['uSeeds[0]'], S.others); }
+      if (pw) { eyeIn(O); const S = B.seedsOf[W.i]; gl.uniform1f(p.u.uGone, W.gone || 0); gl.uniform4fv(p.u.uKeep, B.keep?.[W.i] || [0, 0, 0, 0]); gl.uniform4f(p.u.uSeed0, S.own[0], S.own[1], S.own[2], W.heat); gl.uniform4fv(p.u.uSeeds || p.u['uSeeds[0]'], S.others); }
       if (buf) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf); if (n0) { cell(0); span(s0, n0); } if (n1) { cell(1); span(s1, n1); } } else { cell(1); span(0, mm.count); }/* no index lists on this device: the whole mesh, cut by the shader */
     } else if (hid && hid.length) { let cur = 0; for (const [st0, n] of hid) { span(cur, st0 - cur); cur = Math.max(cur, st0 + n); } span(cur, mm.count - cur); }
     else span(0, mm.count);
@@ -3340,16 +3577,18 @@ class Renderer {
     if (this.pplanets[key] === undefined) { try { this.pplanets[key] = compile(gl, VS_BG, (this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define PDERIV\n' : '') + '#define PK ' + pk + '\n' + (snear ? '#define PNEAR 9000.0\n' : '') + (scars ? `#define SCARS ${SCAR_MOST}\n` : '') + FS_PLANET); } catch (e) { console.error(e); this.pplanets[key] = null; } }
     const p = this.pplanets[key]; if (!p) return;
     const inv = M4.inv(m.VP); if (!inv) return;
-    gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(planet.veil > 0 ? gl.ONE : gl.SRC_ALPHA, planet.veil > 0 ? gl.ONE_MINUS_SRC_COLOR/* seen through the air by day: its light is added to the sky's */ : gl.ONE_MINUS_SRC_ALPHA);
+    if (this.globeOn) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); } else gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(planet.veil > 0 ? gl.ONE : gl.SRC_ALPHA, planet.veil > 0 ? gl.ONE_MINUS_SRC_COLOR/* seen through the air by day: its light is added to the sky's */ : gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(p.p); if (p.u.uVeil) gl.uniform1f(p.u.uVeil, planet.veil || 0);
-    gl.uniformMatrix4fv(p.u.uInv, false, inv); gl.uniform3fv(p.u.uEye, m.eye); gl.uniform3fv(p.u.uPC, planet.center); gl.uniform1f(p.u.uR, planet.radius);
-    gl.uniform3fv(p.u.uSun, planet.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(planet)); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height));
+    // 2026-12-28 turn: the planet's directions that are the picture's x, y and z (drawGlobe); all is then told to the shader in the planet's own ways, so that its lands, its ring and its night lie as they do on the globe.
+    const T = planet.turn, own = v => T ? [0, 1, 2].map(i => T[0][i] * v[0] + T[1][i] * v[1] + T[2][i] * v[2]) : v, inv1 = T ? M4.mul([T[0][0], T[0][1], T[0][2], 0, T[1][0], T[1][1], T[1][2], 0, T[2][0], T[2][1], T[2][2], 0, 0, 0, 0, 1], inv) : inv;
+    gl.uniformMatrix4fv(p.u.uInv, false, inv1); gl.uniform3fv(p.u.uEye, own(m.eye)); gl.uniform3fv(p.u.uPC, own(planet.center)); gl.uniform1f(p.u.uR, planet.radius);
+    gl.uniform3fv(p.u.uSun, own(planet.sun)); gl.uniform3fv(p.u.uSunCol, stellarLightColor(planet)); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height));
     gl.uniform1f(p.u.uKind, planet.kind || 0); gl.uniform3fv(p.u.uAxis, planet.axis || [0, 1, 0]); gl.uniform2fv(p.u.uRing, !(this.yardOn(planet) && this.yard?.whole) && planet.ring || [0, 0]); if (p.u.uLook) gl.uniform4fv(p.u.uLook, planet.look || [0, 0, 0, 0]);
     if (pk === 10) worldUniforms(gl, p, map, planet.kind); if (scars) scarUniforms(gl, p, scars, planet);
     const cor = pk === 0 && this.corTex?.day && this.corTex?.aux;
     if (p.u.uCorOn) gl.uniform1f(p.u.uCorOn, cor ? 1 : 0);
     if (cor) { gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.corTex.day); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, this.corTex.aux); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(p.u.uCorDay, 6); gl.uniform1i(p.u.uCorAux, 7); }
-    if (p.u.uStar) gl.uniform4fv(p.u.uStar, planet.star ? [...planet.star.dir, Math.cos(planet.star.ang)] : [0, 0, 0, 0]); if (p.u.uStarCol) gl.uniform3fv(p.u.uStarCol, planet.star?.color || [0, 0, 0]);
+    if (p.u.uStar) gl.uniform4fv(p.u.uStar, planet.star ? [...own(planet.star.dir), Math.cos(planet.star.ang)] : [0, 0, 0, 0]); if (p.u.uStarCol) gl.uniform3fv(p.u.uStarCol, planet.star?.color || [0, 0, 0]);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(p.a.aP);
   }
@@ -3360,10 +3599,10 @@ class Renderer {
     const p = this.pground, inv = p && M4.inv(m.VP); if (!p || !inv) return;
     const eye = m.eye, E = [0, 1, 2].map(i => ground.P[i] + eye[i]), r = Math.hypot(...E), h = r - ground.R; if (!(h > 0)) return; landUse(ground.land || null); if (this.landIs !== landS) { this.dropCity(); this.dropLand(); this.landIs = landS; }/* the ground of another world */ const grove = landS ? this.groveNow : null/* of the picture before */; this.groveNow = null; cityWorld(ground.kind || 0); if (this.city && this.cityOf !== cityLand) this.dropCity();/* the city of another world */ this.cityOf = cityLand; const city = this.cityState(ground, E, h);
     const wrap = x => ((x % GROUND_PERIOD) + GROUND_PERIOD) % GROUND_PERIOD, S = this.sh, M = new Float32Array(16 * GROUND_SHADOWS), T = new Float32Array(4 * GROUND_SHADOWS), K = new Float32Array(2 * GROUND_SHADOWS); let n = 0;
-    if (S && shadows) for (const [u, t] of shadows) { if (n >= GROUND_SHADOWS) break; if (!t?.M) continue; const c = u.center || this.fleetCache?.get(u.key)?.center || [0, 0, 0];
+    if (S && shadows) for (const [u, t] of shadows) { if (n >= GROUND_SHADOWS) break; if (!t?.M) continue; const c = u.center || fleetModel(this.fleetCache,u.key)?.center || [0, 0, 0];
       M.set(groundShadowMatrix(t.M, u.rot || yawMatrix(u.yaw || 0), [0, 1, 2].map(i => u.pos[i] - eye[i]), c), 16 * n); T.set(t.uv, 4 * n); K.set([1 / S.size, t.bias * 1.5], 2 * n); n++; }
     this.figShade = [M, T, K];/* for the figures that stand there (drawFigures) */
-    gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(p.p);
+    if (this.globeOn) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); } else gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(p.p);
     gl.uniformMatrix4fv(p.u.uInv, false, inv); gl.uniform3fv(p.u.uUp, E.map(x => x / r)); gl.uniform1f(p.u.uH, h); gl.uniform1f(p.u.uR, ground.R); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height));
     const W = this.lookNow = this.groundLook(ground, E), A = ground.a || [1, 0, 0], B = ground.b || [0, 0, 1], on = city ? [city.u, city.v] : [A, B].map((a, i) => ground.uv ? ground.uv[i] + a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2] : a[0] * E[0] + a[1] * E[1] + a[2] * E[2]);
     gl.uniform3fv(p.u.uA, A); gl.uniform3fv(p.u.uB, B); gl.uniform2fv(p.u.uFar, on.map(x => ((x % GROUND_FAR) + GROUND_FAR) % GROUND_FAR)); gl.uniform1f(p.u.uAir, ground.air ?? Math.exp(-110 * h / ground.R)); gl.uniform1f(p.u.uNight, ground.air == null ? 1 : .4); gl.uniform1f(p.u.uCity, W.city ? 1 : 0);
@@ -3377,14 +3616,14 @@ class Renderer {
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(p.a.aP);
     // 2026-12-28 (user「確認してなければ空にも描いて」) The planet a moon goes round stands in its sky by day too.
     if (ground.air > .02) for (const q of ground.bodies || []) this.drawPlanet(m, {...q, veil: ground.air * (grove ? 1 - .45 * grove.under * grove.on * grove.wood : 1)});
-    gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); if (ground.yard > 1 && ground.air > 0) this.drawYard(m, {center: ground.P.map(v => -v), radius: ground.R, axis: ground.axis, sun: ground.sun, star: ground.star, yard: ground.yard}, ground.air)/* the ring stands in the sky like a moon by day */; gl.enable(gl.CULL_FACE); this.drawCity(m, ground, city); this.drawLand(m, ground, E, h, [M, T, K]); if (!city) this.drawTowns(m, ground, E, h);
+    if (this.globeOn) this.globeEnd(); gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); if (ground.yard > 1 && ground.air > 0) this.drawYard(m, {center: ground.P.map(v => -v), radius: ground.R, axis: ground.axis, sun: ground.sun, star: ground.star, yard: ground.yard}, ground.air)/* the ring stands in the sky like a moon by day */; gl.enable(gl.CULL_FACE); this.drawCity(m, ground, city); this.drawLand(m, ground, E, h, [M, T, K]); if (!city) this.drawTowns(m, ground, E, h);
   }
   // The air and the far ground over the place the eye is at (WORLD_GROUND), by its country where the world has a map.
   groundLook(ground, E) {
     const kind = ground.kind || 0, G0 = WORLD_GROUND[kind] || WORLD_GROUND[0]; this.burntHere = 0; if (!landS) return G0; const eye = [0, 1, 2].map(i => E[i] - ground.P[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], u = ground.uv[0] + dot(eye, ground.a), v = ground.uv[1] + dot(eye, ground.b), n = landDir(landS, u, v);
     if (ground.scars?.length) this.burntHere = World.burntAt(ground.scars.filter(s => s.all > 0 || s.r > 9000), n, ground.R, World.meltAt(landS.W, n)); const Y = landLook(kind, u, v, this.burntHere), W = landS.W, air = W.cloud > .3 && W.air, dark = this.burntHere * .6;
     const haze = (air ? W.air : G0.haze || [.60, .72, .86]).map((x, i) => x * (1 - dark) + [.30, .20, .15][i] * dark), zen = (air ? W.air.map(x => x * .5) : G0.zen || [.15, .33, .68]).map((x, i) => x * (1 - dark) + [.12, .09, .08][i] * dark);
-    return {mist: (G0.mist || 9000) * (air ? .7 : 1), g: [Y.c[0], Y.c[1]], sea: W.wet && !Y.lava ? [...Y.c[5], .5 - Math.max(-1, Math.min(1, Y.cont)) * .5] : null, haze, zen, lava: Y.lava};
+    return {mist: (G0.mist || 9000) * (air ? .7 : 1) * landClear(Math.hypot(...E) - ground.R), g: [Y.c[0], Y.c[1]], sea: W.wet && !Y.lava ? [...Y.c[5], .5 - Math.max(-1, Math.min(1, Y.cont)) * .5] : null, haze, zen, lava: Y.lava};
   }
   // What is needed of the city for this picture, or null: the eye's place on the map, how much of it is drawn at this height, the open field about the vehicles' trial.
   cityState(ground, E, h) {
@@ -3474,9 +3713,9 @@ class Renderer {
   dropYard() { const Q = this.yard, gl = this.gl; if (!Q) return; for (const M of [...Q.mesh, Q.whole, Q.mid, Q.near, ...(Q.port || []), Q.fit]) if (M) gl.deleteBuffer(M.b); this.yard = null; }
   // The land of the other worlds, tile by tile: the nearer, the finer. Q.leaf: the tiles that make up the ground now, on which hulls and rounds are felt too (landGround).
   drawLand(m, ground, E, h, shadow) {
-    const kind = ground.kind || 0, K = LAND.kinds[kind]; if (!K || ground.air == null || h > LAND.from * 1.07) return; const gl = this.gl;
+    const kind = ground.kind || 0, K = LAND.kinds[kind]; if (!K || ground.air == null || h > LAND.from * 1.07) return; const above = this.globeHas(ground); if (above && h > GLOBE.full * 1.4) { this.landDrawn = this.canopyDrawn = 0; return; } const gl = this.gl;
     if (this.pland === undefined) { try { this.pland = compile(gl, VS_LAND, (ground.thin ? '' : '#define RAYS\n') + FS_LAND); } catch (e) { console.error(e); this.pland = null; } } const p = this.pland; if (!p) return;
-    const eye = m.eye, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], r = Math.hypot(...E), up = E.map(x => x / r), A = ground.a, B = ground.b, u = ground.uv[0] + dot(eye, A), v = ground.uv[1] + dot(eye, B), first = !this.land || this.land.kind !== kind;
+    const eye = m.eye, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], r = Math.hypot(...E), up = E.map(x => x / r), A = ground.a, B = ground.b, u = ground.uv[0] + dot(eye, A), v = ground.uv[1] + dot(eye, B), first = !this.land || this.land.kind !== kind, burst = first && !(above && h > GLOBE.from);
     if (first) this.dropLand(); const Q = this.land || (this.land = {kind, tiles: new Map(), leaf: new Map(), n: 0}), t0 = performance.now(), over = Math.max(0, h - Math.max(0, landGround(kind, u, v, Q))), top = LAND.levels - 1; Q.n++;
     if (!Q.grid) { const n = LAND.cells, G = []; for (let b = 0; b <= n; b++) for (let a = 0; a <= n; a++) G.push(a, b, 0); for (const f of [k => [k, 0], k => [k, n], k => [0, k], k => [n, k]]) for (let k = 0; k <= n; k++) G.push(...f(k), 1); const I = landIndex(); Q.grid = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, Q.grid); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(G), gl.STATIC_DRAW); Q.index = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, Q.index); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW); Q.count = I.length; }
     const build = (l, i, j) => { const t = landTile(kind, l, i, j, l < top ? Q.tiles.get(landKey(l + 1, i >> 1, j >> 1)) : null); t.l = l; t.i = i; t.j = j; t.used = Q.n/* just made: the clean-up below must not take it for the oldest */; t.b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, t.b); gl.bufferData(gl.ARRAY_BUFFER, t.F, gl.STATIC_DRAW); t.F = null; if (t.D && t.wooded) { t.q = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, t.q); gl.bufferData(gl.ARRAY_BUFFER, t.D, gl.STATIC_DRAW); } t.D = null; Q.tiles.set(landKey(l, i, j), t); return t; };
@@ -3485,11 +3724,11 @@ class Renderer {
     const hides = (l, i, j, lo, hi) => { const S = LAND.tile * Math.pow(2, l), x = (i + .5) * S - u, z = (j + .5) * S - v, y = (lo + hi) / 2 - h - (x * x + z * z) / (2 * ground.R), c = [0, 1, 2].map(k => eye[k] + A[k] * x + B[k] * z + up[k] * y), R = Math.hypot(S * .7072, (hi - lo) / 2 + S * S / (8 * ground.R) + S * Math.hypot(x, z) / (2 * ground.R)); return planes.some(q => q[0] * c[0] + q[1] * c[1] + q[2] * c[2] + q[3] < -R); };
     let list, want; const visit = (l, i, j) => { const d = off(l, i, j); if (d > LAND.reach) return; const t = Q.tiles.get(landKey(l, i, j)) || build(l, i, j); t.used = Q.n; t.d = d; if (l > least && d < LAND.split * t.S) { let all = true; for (let k = 0; k < 4; k++) { const a = 2 * i + (k & 1), b = 2 * j + (k >> 1); if (!Q.tiles.has(landKey(l - 1, a, b))) { all = false; want.push([(off(l - 1, a, b) / t.S + .1) * (d > 1500 && hides(l - 1, a, b, t.lo, t.hi) ? 4 : 1), l - 1, a, b]); } } if (all) { for (let k = 0; k < 4; k++) visit(l - 1, 2 * i + (k & 1), 2 * j + (k >> 1)); return; } } list.push(t); };
     // As many new tiles as there is time for; at the beginning all of them, up to half a second.
-    for (let go = true; go;) { list = []; want = []; const S = LAND.tile * Math.pow(2, top); for (let i = Math.floor((u - LAND.reach) / S); i <= Math.floor((u + LAND.reach) / S); i++) for (let j = Math.floor((v - LAND.reach) / S); j <= Math.floor((v + LAND.reach) / S); j++) visit(top, i, j); want.sort((a, b) => a[0] - b[0]); go = false; for (const q of want) { if (performance.now() - t0 > (first ? 500 : LAND.ms)) break; build(q[1], q[2], q[3]); go = first; } }
+    for (let go = true; go;) { list = []; want = []; const S = LAND.tile * Math.pow(2, top); for (let i = Math.floor((u - LAND.reach) / S); i <= Math.floor((u + LAND.reach) / S); i++) for (let j = Math.floor((v - LAND.reach) / S); j <= Math.floor((v + LAND.reach) / S); j++) visit(top, i, j); want.sort((a, b) => a[0] - b[0]); go = false; for (const q of want) { if (performance.now() - t0 > (burst ? 500 : LAND.ms)) break; build(q[1], q[2], q[3]); go = burst; } }
     Q.eye = [u, v, over]; Q.leaf = new Map(list.map(t => [landKey(t.l, t.i, t.j), t])); Q.fine = least < 0; Q.missing = want.length;
     if (Q.tiles.size > LAND.keep) for (const [k, t] of [...Q.tiles].filter(([, t]) => t.used !== Q.n).sort((a, b) => (a[1].used || 0) - (b[1].used || 0)).slice(0, Q.tiles.size - LAND.keep)) { gl.deleteBuffer(t.b); if (t.q) gl.deleteBuffer(t.q); Q.tiles.delete(k); }
     const W = this.groundLook(ground, E), Y = landLook(kind, u, v, this.burntHere || 0); gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.uniformMatrix4fv(p.u.uVP, false, V); gl.uniform3fv(p.u.uEye, eye); this.cityLight(p, ground, {a: A, b: B, h}, up); gl.uniform3f(p.u.uGlow, 0, 0, 0);
-    gl.uniform3fv(p.u.uHaze, W.haze || [.60, .72, .86]); gl.uniform3fv(p.u.uZen, W.zen || [.15, .33, .68]); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform1f(p.u.uMist, W.mist || 9000); gl.uniform1f(p.u.uFade, 1 - Math.max(0, Math.min(1, (h - LAND.from * .55) / (LAND.from * .5))));
+    gl.uniform3fv(p.u.uHaze, W.haze || [.60, .72, .86]); gl.uniform3fv(p.u.uZen, W.zen || [.15, .33, .68]); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform1f(p.u.uMist, W.mist || 9000); if (above) { const late = want.some(q => q[0] < LAND.split * .6); Q.ready = h < GLOBE.from ? 1 : Math.max(0, Math.min(1, (Q.ready ?? 0) + (late ? -.08 : .08))); }/* 2026-12-28 not before its tiles are as fine as those from above */ gl.uniform1f(p.u.uFade, above ? Q.ready * (1 - landStep(GLOBE.from, GLOBE.full, h)) : 1 - Math.max(0, Math.min(1, (h - LAND.from * .55) / (LAND.from * .5))));
     gl.uniform3fv(p.u.uC || p.u['uC[0]'], Y.c.flat()); gl.uniform4f(p.u.uKind, Y.snow, Y.wood, Y.lava, Y.ice); gl.uniform2f(p.u.uKind2, Y.sea && !Y.lava ? 1 : 0, Y.steps); gl.uniform4f(p.u.uTree, ...(Y.canopy || [0, 0, 0]), Y.canopy ? 1 : 0);
     // The groves about the eye: how much, how high their roof lies over the ground there, whether the eye is under it.
     const look = this.groveNow = Y.grove > .02 && landS?.groves && ground.woods !== false && !(this.burntHere > .5) ? {on: Math.min(1, Y.grove * 1.5), tall: Y.tall, top: h - over + Y.tall * .62, wood: over < Y.tall * 2 ? this.woodHere(u, v) : 1, under: 1 - Math.max(0, Math.min(1, (over - Y.tall * .55) / (Y.tall * .5))), at: [((u % GROUND_FAR) + GROUND_FAR) % GROUND_FAR, ((v % GROUND_FAR) + GROUND_FAR) % GROUND_FAR]} : null; this.groveLook(p, look); let burns = null;
@@ -3502,10 +3741,49 @@ class Renderer {
     // The roof of the woods, over the same tiles.
     const T = landS?.woods && Y.tall > 0 && !(this.burntHere > .5) && h < WOODS.top && ground.woods !== false, box = ground.box ? [ground.box[0] - u, ground.box[1] - v, ground.box[2] - u, ground.box[3] - v] : [1, 1, 0, 0]; this.canopyDrawn = 0;
     if (T) { if (this.pcanopy === undefined) { try { this.pcanopy = compile(gl, VS_CANOPY, FS_CANOPY); } catch (e) { console.error(e); this.pcanopy = null; } } const c = this.pcanopy; if (c) { for (const k of ['aG', 'aH', 'aN']) gl.disableVertexAttribArray(a[k]); gl.useProgram(c.p); gl.uniformMatrix4fv(c.u.uVP, false, V); gl.uniform3fv(c.u.uEye, eye); this.cityLight(c, ground, {a: A, b: B, h}, up); gl.uniform3f(c.u.uGlow, 0, 0, 0); gl.uniform3fv(c.u.uHaze, W.haze || [.60, .72, .86]); gl.uniform1f(c.u.uMist, W.mist || 9000); gl.uniform1f(c.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height));
-      gl.uniform4f(c.u.uTree, ...Y.canopy, 1); this.groveLook(c, look); gl.uniform4fv(c.u.uBox, box); gl.uniform3f(c.u.uNear, this.inst !== null ? WOODS.fade[0] : 0, this.inst !== null ? WOODS.fade[1] : 1, Y.tall > 50 ? 32 : Y.tall > 13 ? 16 : 8); gl.uniform1f(c.u.uTall, Y.tall * .86 * Math.max(0, Math.min(1, (WOODS.top - h) / 3000))); const z = c.u.uBurn || c.u['uBurn[0]']; if (z && burns) gl.uniform4fv(z, burns); for (const k of ['aG', 'aH', 'aN']) gl.enableVertexAttribArray(c.a[k]); gl.bindBuffer(gl.ARRAY_BUFFER, Q.grid); gl.vertexAttribPointer(c.a.aG, 3, gl.FLOAT, false, 12, 0); const was = this.landDrawn;
+      gl.uniform4f(c.u.uTree, ...Y.canopy, 1); this.groveLook(c, look); gl.uniform4fv(c.u.uBox, box); gl.uniform1f(c.u.uBoxOn, 1 - landStep(WOODS.box[0], WOODS.box[1], over)); gl.uniform3f(c.u.uNear, this.inst !== null ? WOODS.fade[0] : 0, this.inst !== null ? WOODS.fade[1] : 1, Y.tall > 50 ? 32 : Y.tall > 13 ? 16 : 8); gl.uniform1f(c.u.uTall, Y.tall * .86 * Math.max(0, Math.min(1, (WOODS.top - h) / 3000))); const z = c.u.uBurn || c.u['uBurn[0]']; if (z && burns) gl.uniform4fv(z, burns); for (const k of ['aG', 'aH', 'aN']) gl.enableVertexAttribArray(c.a[k]); gl.bindBuffer(gl.ARRAY_BUFFER, Q.grid); gl.vertexAttribPointer(c.a.aG, 3, gl.FLOAT, false, 12, 0); const was = this.landDrawn;
       for (const t of seen) if (t.q) place(c, t); this.canopyDrawn = this.landDrawn - was; gl.disableVertexAttribArray(c.a.aW); for (const k of ['aG', 'aH', 'aN']) gl.disableVertexAttribArray(c.a[k]); } }
     for (const k of ['aG', 'aH', 'aN']) gl.disableVertexAttribArray(a[k]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); if (T) this.drawTrees(m, ground, {u, v, A, B, h, up, over, W, look}); gl.enable(gl.CULL_FACE);
   }
+  // ---------- The land from above (GLOBE) ----------
+  // How much of the ground's picture is the globe's at a height h (m): 0 round the eye, 1 from above.
+  globeHas(ground) { return !!ground?.land && !this.cam.ortho && this.pglobe !== null && !!LAND.kinds[ground.kind || 0]; }
+  globeShare(ground, h) { return this.globeHas(ground) ? landStep(GLOBE.low, GLOBE.from, h) : 0; }
+  // E: the eye from the planet's middle, in the picture's own ways; ground.turn: [a, n, b], the map's directions that are the picture's x, y and z there (a battle's: its field is level); without it they are the same.
+  // By depths of its own: nothing that stands on the ground is large enough up there to be hidden by a hill, and what flies is in front of it.
+  drawGlobe(m, ground, low) {
+    const E = [0, 1, 2].map(i => ground.P[i] + m.eye[i]), h = Math.hypot(...E) - ground.R, share = this.globeShare(ground, h); this.globeDrawn = 0; if (!(share > 0)) { if (this.globe && h < GLOBE.low * .5) this.dropGlobe(); return; } landUse(ground.land); const gl = this.gl, S = ground.land, kind = S.kind, R = ground.R, K = LAND.kinds[kind], scars = ground.scars?.length ? ground.scars : null, key = scars ? 's' : ''; this.pglobes = this.pglobes || {};
+    if (this.pglobes[key] === undefined) { try { this.pglobes[key] = compile(gl, VS_GLOBE, (scars ? `#define SCARS ${SCAR_MOST}\n` : '') + FS_GLOBE); } catch (e) { console.error(e); this.pglobes[key] = null; } } const p = this.pglobes[key]; if (!p) { if (!scars) this.pglobe = null; return; }
+    const thin = !!ground.thin, T = ground.turn, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], out = v => T ? [dot(v, T[0]), dot(v, T[1]), dot(v, T[2])] : v, back = v => T ? [0, 1, 2].map(i => T[0][i] * v[0] + T[1][i] * v[1] + T[2][i] * v[2]) : v, q = S.at, r = Math.hypot(...E), up = E.map(x => x / r), n = back(up), [u, v] = landPlace(S, n);
+    if (this.globe && this.globe.S !== S) this.dropGlobe(); const Q = this.globe || (this.globe = {S, tiles: new Map(), n: 0}), focal = this.canvas.height / (2 * Math.tan(this.cam.fov / 2)), t0 = performance.now(), ms = GLOBE.ms[thin ? 1 : 0]; Q.n++;
+    // As far as the horizon, or until a pixel is wider than the hills; a tile is cut up while its cells are more than so many pixels across.
+    const reach = Math.min(Math.sqrt(2 * R * h) * 1.12 + 3e4, GLOBE.foot[1] * focal * 1.05, R * 1.2), split = focal / (LAND.cells * GLOBE.px[thin ? 1 : 0]), top = Math.min(GLOBE.top, Math.max(2, Math.ceil(Math.log2(reach / LAND.tile)))), size = l => LAND.tile * Math.pow(2, l), over = h;
+    if (!this.landGrid) { const n = LAND.cells, G = []; for (let b = 0; b <= n; b++) for (let a = 0; a <= n; a++) G.push(a, b, 0); for (const f of [k => [k, 0], k => [k, n], k => [0, k], k => [n, k]]) for (let k = 0; k <= n; k++) G.push(...f(k), 1); const I = landIndex(), L = this.landGrid = {grid: gl.createBuffer(), index: gl.createBuffer(), count: I.length}; gl.bindBuffer(gl.ARRAY_BUFFER, L.grid); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(G), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, L.index); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW); }
+    const build = (l, i, j) => { landAbove = true; let t, C6; try { t = landTile(kind, l, i, j, Q.tiles.get(landKey(l + 1, i >> 1, j >> 1)) || null); C6 = landTints(S, l, i, j); } finally { landAbove = false; } const put = d => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); return b; }; let rough = 0; for (let k = 0; k < t.Y.length; k++) rough = Math.max(rough, Math.abs(t.Y[k] - t.Z[k])); const same = l > 3 && rough < size(l) * 2e-6 && !t.wooded;/* the open sea: nothing finer to see */ const mid = landDir(S, (i + .5) * size(l), (j + .5) * size(l)); Object.assign(t, {l, i, j, same, mid: out(mid), b: put(t.F), c: put(C6), q: t.D ? put(t.D) : null, used: Q.n}); t.F = t.D = t.Y = t.Z = t.W = null; Q.tiles.set(landKey(l, i, j), t); return t; };
+    const near = Math.max(30, Math.max(h * .05, h - Math.max(0, S.top)) * .5), P = M4.persp(this.cam.fov, this.canvas.width / Math.max(1, this.canvas.height), near, reach * 1.1 + h); if (this.cam.shift) { P[8] -= this.cam.shift[0]; P[9] -= this.cam.shift[1]; } const V = M4.mul(P, m.V), VE = V.slice(); /* the eye at the origin */ for (let k = 0; k < 4; k++) VE[12 + k] = V[k] * m.eye[0] + V[4 + k] * m.eye[1] + V[8 + k] * m.eye[2] + V[12 + k];
+    const planes = [[1, 0], [-1, 0], [1, 1], [-1, 1]].map(([s, k]) => { const c = [0, 1, 2, 3].map(z => VE[3 + 4 * z] + s * VE[k + 4 * z]), l = Math.hypot(c[0], c[1], c[2]) || 1; return c.map(x => x / l); }), dip = Math.sqrt(Math.max(0, r * r - R * R));
+    const seen = (l, mid, lo, hi) => { const Z = size(l), c = mid.map((x, k) => x * (R + (lo + hi) / 2) - E[k]), rad = Z * .7072 + (hi - lo) / 2 + Z * Z / (4 * R); if (Math.hypot(...c) - rad > dip + Math.sqrt(2 * R * Math.max(0, hi))) return false; return !planes.some(f => f[0] * c[0] + f[1] * c[1] + f[2] * c[2] + f[3] < -rad); };
+    const off = (l, i, j) => { const Z = size(l); return Math.hypot(Math.max(0, i * Z - u, u - (i + 1) * Z), Math.max(0, j * Z - v, v - (j + 1) * Z), over); };
+    let list = [], want = []; const visit = (l, i, j) => { const d = off(l, i, j); if (d > reach + over) return; const t = Q.tiles.get(landKey(l, i, j)), guess = t || {mid: out(landDir(S, (i + .5) * size(l), (j + .5) * size(l))), lo: -100, hi: Math.min(S.top, 9000)}; if (!seen(l, guess.mid, guess.lo, guess.hi)) { if (t) t.used = Math.max(t.used, Q.n - 40); return; } if (!t) { want.push([-1e3 - l + d * 1e-9, l, i, j]); return; } t.used = Q.n; t.d = d;
+      if (l > 0 && !t.same && d < split * size(l)) { let all = true; const Z = size(l); for (let k = 0; k < 4; k++) { const a = 2 * i + (k & 1), b = 2 * j + (k >> 1); if (!Q.tiles.has(landKey(l - 1, a, b))) { all = false; want.push([off(l - 1, a, b) / Z, l - 1, a, b]); } else Q.tiles.get(landKey(l - 1, a, b)).used = Q.n; } if (all) { for (let k = 0; k < 4; k++) visit(l - 1, 2 * i + (k & 1), 2 * j + (k >> 1)); return; } } list.push(t); };
+    const Z0 = size(top); for (let go = true; go;) { list = []; want = []; for (let i = Math.floor((u - reach) / Z0); i <= Math.floor((u + reach) / Z0); i++) for (let j = Math.floor((v - reach) / Z0); j <= Math.floor((v + reach) / Z0); j++) visit(top, i, j); want.sort((a, b) => a[0] - b[0]); go = false; for (const w of want) { if (performance.now() - t0 > (this.globeRush || ms)) break; build(w[1], w[2], w[3]); go = !!this.globeRush; } } Q.missing = want.length; this.globeWant = want.length;
+    const most = GLOBE.keep[thin ? 1 : 0]; if (Q.tiles.size > most) for (const [k, t] of [...Q.tiles].filter(([, t]) => t.used !== Q.n).sort((a, b) => a[1].used - b[1].used).slice(0, Q.tiles.size - most)) { this.dropGlobeTile(t); Q.tiles.delete(k); }
+    if (!list.length) return; this.globeOn = true;
+    const W = S.W, G0 = WORLD_GROUND[kind] || WORLD_GROUND[0], look = low && this.lookNow || G0, Y = landLook(kind, u, v, 0), ease = ([a, b]) => landStep(a, b, h), space = ease(GLOBE.space), U = k => p.u[k] ?? p.u[k + '[0]'], far = x => ((x % GROUND_FAR) + GROUND_FAR) % GROUND_FAR, A = p.a;
+    gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+    gl.uniformMatrix4fv(p.u.uVP, false, VE); gl.uniform3fv(p.u.uE, E); for (const [k, d] of [['a', q.a], ['b', q.b], ['n', q.n]]) { gl.uniform3fv(p.u['uF' + k], out(d)); gl.uniform3fv(p.u['uG' + k], d); } gl.uniform2f(p.u.uAt, u - q.u, v - q.v); gl.uniform1f(p.u.uR, R); gl.uniform1f(p.u.uSteep, 1 + (GLOBE.steep - 1) * space);
+    const cloud = W.cloud * ease(GLOBE.clouds); gl.uniform4f(p.u.uCloud, W.cloud, 0, 0, cloud > 0 ? ease(GLOBE.clouds) : 0); gl.uniform4f(p.u.uOpen, ...(ground.open?.n || [0, 0, 0]), ground.open ? ground.open.r / R : 0); gl.uniform3fv(p.u.uCloudCol, W.cloudCol); gl.uniform3fv(U('uWo'), new Float32Array(W.o.flat()));
+    gl.uniform3fv(p.u.uSun, ground.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(ground)); gl.uniform3fv(p.u.uHaze, look.haze || [.60, .72, .86]); gl.uniform3f(p.u.uGlow, 0, 0, 0); gl.uniform4fv(p.u.uAirC, planetAir(kind, W, ground.look)); gl.uniform1f(p.u.uH, h); gl.uniform1f(p.u.uPix, 1 / focal); gl.uniform1f(p.u.uMist, look === G0 ? (G0.mist || 9000) * landClear(h) : look.mist || 9000);
+    gl.uniform3f(p.u.uFade, share, GLOBE.foot[0], GLOBE.foot[1]); gl.uniform1f(p.u.uSpace, space); gl.uniform4f(p.u.uKind, W.wet ? 1 : 0, K.lava ? 1 : 0, K.ice ? 1 : 0, S.woods ? 1 : 0); gl.uniform3fv(p.u.uWater, Y.lava ? [.9, .3, .05] : W.zones[0]?.c[5] || Y.c[5]); if (scars) scarUniforms(gl, p, scars, {radius: R, now: ground.now});
+    const on = ['aG', 'aH', 'aN', 'aC0', 'aC1', 'aC2', 'aC3', 'aC4', 'aC5'].filter(k => A[k] >= 0); for (const k of on) gl.enableVertexAttribArray(A[k]); gl.bindBuffer(gl.ARRAY_BUFFER, this.landGrid.grid); gl.vertexAttribPointer(A.aG, 3, gl.FLOAT, false, 12, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.landGrid.index);
+    for (const t of list.sort((a, b) => a.d - b.d)) { const Z = t.S; gl.uniform4f(p.u.uTile, t.i * Z - q.u, t.j * Z - q.v, Z / LAND.cells, t.skirt); gl.uniform1f(p.u.uSoft, woodSoft(Z / LAND.cells)); gl.uniform3f(p.u.uMorph, t.l < top ? split * Z * 1.4 : 1e9, split * Z * .6, over); gl.uniform2f(p.u.uCorner, far(t.i * Z), far(t.j * Z)); gl.bindBuffer(gl.ARRAY_BUFFER, t.b); gl.vertexAttribPointer(A.aH, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(A.aN, 4, gl.FLOAT, false, 32, 16);
+      gl.bindBuffer(gl.ARRAY_BUFFER, t.c); for (let k = 0; k < 6; k++) if (A['aC' + k] >= 0) gl.vertexAttribPointer(A['aC' + k], 4, gl.UNSIGNED_BYTE, true, TINT, k * 4); if (A.aW >= 0) { if (t.q) { gl.enableVertexAttribArray(A.aW); gl.bindBuffer(gl.ARRAY_BUFFER, t.q); gl.vertexAttribPointer(A.aW, 1, gl.FLOAT, false, 0, 0); } else { gl.disableVertexAttribArray(A.aW); gl.vertexAttrib1f(A.aW, 0); } } gl.drawElements(gl.TRIANGLES, this.landGrid.count, gl.UNSIGNED_SHORT, 0); this.globeDrawn += this.landGrid.count / 3; }
+    for (const k of on) gl.disableVertexAttribArray(A[k]); if (A.aW >= 0) gl.disableVertexAttribArray(A.aW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND);
+  }
+  // What the land from above hides has been drawn: the depths begin anew for what flies and for what stands on the ground.
+  globeEnd() { const gl = this.gl; this.globeOn = false; gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.depthMask(false); gl.disable(gl.DEPTH_TEST); }
+  dropGlobeTile(t) { const gl = this.gl; gl.deleteBuffer(t.b); gl.deleteBuffer(t.c); if (t.q) gl.deleteBuffer(t.q); }
+  dropGlobe() { const Q = this.globe; if (Q) for (const t of Q.tiles.values()) this.dropGlobeTile(t); this.globe = null; this.globeOn = false; if (this.landGrid) { this.gl.deleteBuffer(this.landGrid.grid); this.gl.deleteBuffer(this.landGrid.index); this.landGrid = null; } }
   // The flight is over: the ground and the city are made anew when one comes down again.
   dropCity() { const gl = this.gl; for (const Q of new Set([this.city, ...(this.townSets?.values() || [])])) if (Q) this.dropCitySet(Q); this.city = this.townSets = null; for (const M of Object.values(this.cityModels || {})) gl.deleteBuffer(M.b); this.cityModels = null; }
   dropCitySet(Q) { const gl = this.gl; for (const M of Q.own?.values() || []) gl.deleteBuffer(M.b); gl.deleteBuffer(Q.buf); if (Q.cars) gl.deleteBuffer(Q.cars); }
@@ -3523,7 +3801,7 @@ class Renderer {
   }
   // The trees one by one: chunks of WOODS.chunk m round the eye and on the field of a battle (ground.box: [u, v, u, v]), each an instanced draw; ground.thin: fewer, on a phone.
   drawTrees(m, ground, {u, v, A, B, h, up, over, W, look}) {
-    const gl = this.gl, S = landS, C1 = WOODS.chunk, box = ground.box; if (this.inst === undefined) this.inst = gl.getExtension?.('ANGLE_instanced_arrays') || null; const X = this.inst; if (!X || over > 2600) return; if (this.ptree === undefined) { try { this.ptree = compile(gl, VS_TREE, FS_TREE); } catch (e) { console.error(e); this.ptree = null; } } const p = this.ptree; if (!p) return;
+    const gl = this.gl, S = landS, C1 = WOODS.chunk, box = ground.box; if (this.inst === undefined) this.inst = gl.getExtension?.('ANGLE_instanced_arrays') || null; const X = this.inst; if (!X || over > WOODS.box[1]) { this.treesDrawn = this.treeTris = 0; return; } if (this.ptree === undefined) { try { this.ptree = compile(gl, VS_TREE, FS_TREE); } catch (e) { console.error(e); this.ptree = null; } } const p = this.ptree; if (!p) return;
     const Q = this.trees || (this.trees = {chunks: new Map(), mesh: {}, n: 0}), t0 = performance.now(), first = !Q.chunks.size, want = [], R0 = Math.sqrt(Math.max(0, WOODS.near ** 2 - Math.min(over, WOODS.near) ** 2)); Q.n++;
     const off = (i, j) => Math.hypot(Math.max(0, i * C1 - u, u - (i + 1) * C1), Math.max(0, j * C1 - v, v - (j + 1) * C1), over), add = (i0, j0, i1, j1, all) => { for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const d = off(i, j); if (all ? d > 5200 : d > WOODS.near) continue; const k = i + '|' + j; if (!want.some(q => q[0] === k)) want.push([k, i, j, d]); } };
     if (R0 > 0) add(Math.floor((u - R0) / C1), Math.floor((v - R0) / C1), Math.floor((u + R0) / C1), Math.floor((v + R0) / C1), false); if (box) add(Math.floor(box[0] / C1), Math.floor(box[1] / C1), Math.floor((box[2] - 1) / C1), Math.floor((box[3] - 1) / C1), true); want.sort((a, b) => a[3] - b[3]);
@@ -3587,7 +3865,7 @@ class Renderer {
     let wet = 9; for (let k = 0; k < 150 * K.fern; k++) wet = Math.min(wet, put('fern', k, .55 + 1.05 * Math.pow(R(k, 7), 1.6))); for (let k = 160; k < 160 + 3 * K.fern; k++) put('bush', k, 1.3 + 2.2 * R(k, 7)); if (R(1, 8) < .34 * K.log) put('log', 164, (K.log === 1 ? 14 : 9) + 22 * R(1, 9) * K.log); for (let k = 166; k < 166 + (wet < 2.4 ? 9 : R(2, 8) < .4 ? 2 : 0); k++) put('stone', k, .5 + 2.6 * Math.pow(R(k, 7), 3), false); return f;
   }
   dropTrees() { const Q = this.trees, gl = this.gl; if (!Q) return; for (const c of [...Q.chunks.values(), ...Object.values(Q.gather?.sets || {})]) if (c.b) gl.deleteBuffer(c.b); for (const M of Object.values(Q.mesh)) gl.deleteBuffer(M.b); this.trees = null; }
-  dropWorld() { this.dropCity(); this.dropLand(); this.dropFigures(); this.dropSoldiers(); this.dropRocks(); this.dropYard(); cityWorld(0); }
+  dropWorld() { this.dropCity(); this.dropLand(); this.dropGlobe(); this.dropFigures(); this.dropSoldiers(); this.dropRocks(); this.dropYard(); cityWorld(0); }
   dropLand() { const Q = this.land, gl = this.gl; if (!Q) return; this.dropTrees(); for (const t of Q.tiles.values()) { gl.deleteBuffer(t.b); if (t.q) gl.deleteBuffer(t.q); } if (Q.grid) { gl.deleteBuffer(Q.grid); gl.deleteBuffer(Q.index); } this.land = null; }
   // The lights of the traffic, over what is drawn already.
   drawCars(m, ground) {
@@ -3707,8 +3985,11 @@ void main(){vec4 s=texture2D(uT,vP);vec3 c=s.rgb*s.rgb;float r=n1(gl_FragCoord.x
 // Rotation as a 4×4 matrix (column-major 3×3 in).
 const mat4Of = R => [R[0], R[1], R[2], 0, R[3], R[4], R[5], 0, R[6], R[7], R[8], 0, 0, 0, 0, 1];
 // The marks of a unit ({p, r, k, heat} on the model as built) as the shader takes them.
-const BURN_AT = new Float32Array(32), BURN_K = new Float32Array(16), BURNS = {at: BURN_AT, k: BURN_K};
-function burnUniforms(list) { if (!list?.length) return null; BURN_AT.fill(0); BURN_K.fill(0); for (let i = 0; i < Math.min(8, list.length); i++) { const b = list[i]; BURN_AT.set(b.p, i * 4); BURN_AT[i * 4 + 3] = b.r; BURN_K[i * 2] = b.k; BURN_K[i * 2 + 1] = b.heat || 0; } return BURNS; }
+const NO_SEEDS = new Float32Array(64);
+const BURN_AT = new Float32Array(32), BURN_K = new Float32Array(32), BURN_D = new Float32Array(24), BURNS = {at: BURN_AT, k: BURN_K, d: BURN_D, open: false};
+function burnUniforms(list) { if (!list?.length) return null; BURN_AT.fill(0); BURN_K.fill(0); BURN_D.fill(0); BURNS.open = false; for (let i = 0; i < Math.min(8, list.length); i++) { const b = list[i], o = b.open > .02 ? b.open : 0; BURN_AT.set(b.p, i * 4); BURN_AT[i * 4 + 3] = b.r; BURN_K.set([b.k, b.heat || 0, o, b.fire || 0], i * 4); if (o) { BURN_D.set(b.n || [0, 1, 0], i * 3); BURNS.open = true; } } return BURNS; }
+// Whether a gun stood where there is a hole now.
+const holed = (list, p) => !!list?.some(b => b.open > .02 && Math.hypot(p[0] - b.p[0], p[1] - b.p[1], p[2] - b.p[2]) < b.r * b.open * .95);
 // How far a unit goes against the followed one while the shutter is open, or null when that is under half a pixel (or not known: u.vel).
 function unitStreak(X, u, L, dist, focal) {
   if (!u.vel || (u.stretch || 1) !== 1) return null; const v = [0, 1, 2].map(i => (u.vel[i] - X.V[i]) * X.T), near = Math.max(dist - L * .5, X.near);
@@ -5798,31 +6079,48 @@ function skinPoints(geometry,most=360){
 const BREAK_SKIP=/^(tur|refTur|trialTarget|slide|refSlide|hatchRay|hatchOpen)/;
 function breakUp(...a){const it=breakSteps(...a);let r;do r=it.next();while(!r.done);return r.value;}
 // The same in steps of 4,096 triangles: the page takes them a few at a time while the ship still burns.
-function* breakSteps(geometry,{seeds,whole=[],out=[],count=0},{amp=.034,glow=.007}={}){
- const b=geometry.bounds,h=Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])/2,O=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2,1/h],K=seeds.length,S=seeds.map(s=>[0,1,2].map(i=>(s[i]-O[i])*O[3])),N=Math.max(K,count),lists={},reach=amp*1.87*.866/* the longest push of torn(): (1.05+.42+.40) × half a cube's diagonal */,near=reach+glow*3.2;
+function* breakSteps(geometry,{seeds,more=[],whole=[],out=[],count=0},{amp=.034,glow=.007}={}){
+ const b=geometry.bounds,h=Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])/2,O=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2,1/h],Q=seeds.length/* the torn pieces */,to=[...seeds.keys(),...more.map(q=>q.to)]/* the piece each seed is of */,S=[...seeds,...more.map(q=>q.p)].map(s=>[0,1,2].map(i=>(s[i]-O[i])*O[3])),K=S.length,N=Math.max(Q,count),lists={},reach=amp*1.87*.866/* the longest push of torn(): (1.05+.42+.40) × half a cube's diagonal */,near=reach+glow*3.2;
  const W=new Float64Array(K*K);for(let i=0;i<K;i++)for(let j=0;j<K;j++)if(i!==j)W[i*K+j]=1/(2*Math.max(1e-6,Math.hypot(S[i][0]-S[j][0],S[i][1]-S[j][1],S[i][2]-S[j][2])));/* (|x-sj|² - |x-si|²)·W: how far x lies on i's side of the plane midway */
  const SX=Float64Array.from(S,q=>q[0]),SY=Float64Array.from(S,q=>q[1]),SZ=Float64Array.from(S,q=>q[2]),k0=O[3],o0=O[0],o1=O[1],o2=O[2],box=new Float64Array(N*6),area=new Float64Array(N),mid=new Float64Array(N*3),pts=Array.from({length:N},()=>[]),told=new Uint32Array(N);for(let p=0;p<N;p++)for(let i=0;i<3;i++){box[p*6+i]=1e9;box[p*6+3+i]=-1e9;}
  const nearest=(x,y,z)=>{let best=0,bd=1e9;for(let i=0;i<K;i++){const dx=x-SX[i],dy=y-SY[i],dz=z-SZ[i],d=dx*dx+dy*dy+dz*dz;if(d<bd){bd=d;best=i;}}return best;};
  const grow=(p,x,y,z,w)=>{const q=p*6;if(x<box[q])box[q]=x;if(y<box[q+1])box[q+1]=y;if(z<box[q+2])box[q+2]=z;if(x>box[q+3])box[q+3]=x;if(y>box[q+4])box[q+4]=y;if(z>box[q+5])box[q+5]=z;if(told[p]++%97===0){const l=pts[p];if(l.length<24)l.push([x,y,z]);else l[(told[p]*7919>>>5)%24]=[x,y,z];}area[p]+=w;mid[p*3]+=x*w;mid[p*3+1]+=y*w;mid[p*3+2]+=z*w;};
  const DA=new Float64Array(K),DB=new Float64Array(K),DC=new Float64Array(K);
- for(const [name,mesh] of Object.entries(geometry.meshes)){const g=mesh?.geo;if(!g?.ni||BREAK_SKIP.test(name))continue;const T=g.ni/3,I=g.idx,V=g.pos,own=new Int16Array(T).fill(-1),code=new Uint8Array(T),count=new Uint32Array(N*2);// count: for each piece the triangles wholly inside, and the torn ones
+ for(const [name,mesh] of Object.entries(geometry.meshes)){const g=mesh?.geo;if(!g?.ni||BREAK_SKIP.test(name))continue;const T=g.ni/3,I=g.idx,V=g.pos,own=new Int16Array(T).fill(-1),code=new Uint16Array(T),count=new Uint32Array(N*2);// count: for each piece the triangles wholly inside, and the torn ones
   for(const q of whole)for(const [s,n]of q.spans[name]||[])own.fill(q.to,s/3,(s+n)/3);
   for(const i of out)for(const [s,n]of geometry.links[i].spans[name]||[])own.fill(-3,s/3,(s+n)/3);/* the links go as parts of their own (unit.only) */
   for(let t=0;t<T;t++){if((t&4095)===4095)yield;if(own[t]===-3)continue;const a=I[t*3]*3,e=I[t*3+1]*3,c=I[t*3+2]*3,ax=V[a],ay=V[a+1],az=V[a+2],bx=V[e],by=V[e+1],bz=V[e+2],cx=V[c],cy=V[c+1],cz=V[c+2],ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az,nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,w=Math.sqrt(nx*nx+ny*ny+nz*nz)/2;let at=own[t],inside=true;
    if(at<0){let bd=1e9;at=0;for(let i=0;i<K;i++){const sx=SX[i],sy=SY[i],sz=SZ[i];let dx=(ax-o0)*k0-sx,dy=(ay-o1)*k0-sy,dz=(az-o2)*k0-sz;const p=DA[i]=dx*dx+dy*dy+dz*dz;dx=(bx-o0)*k0-sx;dy=(by-o1)*k0-sy;dz=(bz-o2)*k0-sz;const q=DB[i]=dx*dx+dy*dy+dz*dz;dx=(cx-o0)*k0-sx;dy=(cy-o1)*k0-sy;dz=(cz-o2)*k0-sz;const r=DC[i]=dx*dx+dy*dy+dz*dz;if(p+q+r<bd){bd=p+q+r;at=i;}}
-    for(let j=0;j<K;j++){if(j===at)continue;const u=near/W[at*K+j];if(DA[j]-DA[at]<u||DB[j]-DB[at]<u||DC[j]-DC[at]<u){inside=false;break;}}}
+    for(let j=0;j<K;j++){if(to[j]===to[at])continue;const u=near/W[at*K+j];if(DA[j]-DA[at]<u||DB[j]-DB[at]<u||DC[j]-DC[at]<u){inside=false;break;}}at=to[at];}
    if(inside){own[t]=at;count[at*2]++;grow(at,ax,ay,az,w/3);grow(at,bx,by,bz,w/3);grow(at,cx,cy,cz,w/3);continue;}
    // A cell is left out only when the triangle lies wholly beyond one of its planes, by more than the tear can wander.
-   let mask=0;for(let i=0;i<K;i++){let out=false;for(let j=0;j<K;j++){if(i===j)continue;const u=-reach/W[i*K+j];if(DA[j]-DA[i]<u&&DB[j]-DB[i]<u&&DC[j]-DC[i]<u){out=true;break;}}if(!out){mask|=1<<i;count[i*2+1]++;}}
+   let mask=0;for(let i=0;i<K;i++){let out=false;for(let j=0;j<K;j++){if(i===j)continue;const u=-reach/W[i*K+j];if(DA[j]-DA[i]<u&&DB[j]-DB[i]<u&&DC[j]-DC[i]<u){out=true;break;}}if(!out&&!(mask>>to[i]&1)){mask|=1<<to[i];count[to[i]*2+1]++;}}
    code[t]=mask;const long=Math.sqrt(Math.max(ux*ux+uy*uy+uz*uz,vx*vx+vy*vy+vz*vz)),n=Math.max(1,Math.min(24,Math.ceil(long*k0/.08)));/* where the parts of a great triangle lie */
-   for(let i=0;i<n;i++)for(let j=0;j<n-i;j++){const p=(i+1/3)/n,q=(j+1/3)/n,x=ax+ux*p+vx*q,y=ay+uy*p+vy*q,z=az+uz*p+vz*q;grow(nearest((x-o0)*k0,(y-o1)*k0,(z-o2)*k0),x,y,z,w*2/(n*(n+1)));}}
+   for(let i=0;i<n;i++)for(let j=0;j<n-i;j++){const p=(i+1/3)/n,q=(j+1/3)/n,x=ax+ux*p+vx*q,y=ay+uy*p+vy*q,z=az+uz*p+vz*q;grow(to[nearest((x-o0)*k0,(y-o1)*k0,(z-o2)*k0)],x,y,z,w*2/(n*(n+1)));}}
   let total=0;const runs=[],cur=new Uint32Array(N*2);for(let p=0;p<N;p++){const r=[total,count[p*2]*3];cur[p*2]=total;total+=r[1];r.push(total,count[p*2+1]*3);cur[p*2+1]=total;total+=r[3];runs.push(r);}
   const idx=new Uint32Array(total);for(let t=0;t<T;t++){const a=I[t*3],e=I[t*3+1],c=I[t*3+2];if(own[t]>=0){const k=own[t]*2,o=cur[k];idx[o]=a;idx[o+1]=e;idx[o+2]=c;cur[k]=o+3;}else if(own[t]===-1)for(let i=0,mask=code[t];mask;i++,mask>>=1)if(mask&1){const o=cur[i*2+1];idx[o]=a;idx[o+1]=e;idx[o+2]=c;cur[i*2+1]=o+3;}}
   lists[name]={idx,runs};yield;}
- // For each piece: its own seed, and the others with 1/(2 × the distance).
- const seedsOf=Array.from({length:N},(_,i)=>{const others=new Float32Array(28);if(i<K){let k=0;for(let j=0;j<K&&k<7;j++)if(j!==i){others.set([...S[j],W[i*K+j]],4*k++);}}return {own:i<K?S[i]:[0,0,0],others};});
+ // For each piece: its first seed; where it has more, all of its own (the fourth number -1); then those of the others, with 1/(2 × the distance to its nearest). No 0 before the end: there the picture stops looking.
+ const seedsOf=Array.from({length:N},(_,i)=>{const others=new Float32Array(64);if(i<Q){const own=to.flatMap((p,j)=>p===i?[j]:[]);let k=0;if(own.length>1)for(const j of own)others.set([...S[j],-1],4*k++);for(let j=0;j<K&&k<16;j++)if(to[j]!==i)others.set([...S[j],Math.max(...own.map(o=>W[o*K+j]))],4*k++);}return {own:i<Q?S[i]:[0,0,0],others};});
  const pieces=Array.from({length:N},(_,i)=>{if(!(area[i]>0))return null;const q=Array.from(box.subarray(i*6,i*6+6));return {box:q,mid:[0,1,2].map(a=>mid[i*3+a]/area[i]),area:area[i],pts:pts[i],len:Math.max(q[3]-q[0],q[4]-q[1],q[5]-q[2])};});
- return {O,amp,glow,lists,seedsOf,pieces,seeds:S,has:(i,x,y,z)=>i>=K||nearest((x-o0)*k0,(y-o1)*k0,(z-o2)*k0)===i,cellOf:p=>{const q=[0,1,2].map(i=>(p[i]-O[i])*O[3]),i=nearest(...q);const D=S.map(s=>(q[0]-s[0])**2+(q[1]-s[1])**2+(q[2]-s[2])**2);let e=9;for(let j=0;j<K;j++)if(j!==i)e=Math.min(e,(D[j]-D[i])*W[i*K+j]);return {i,torn:e<reach*.6};}};/* cellOf: where a turret stands, and whether the tear runs under it */
+ return {O,amp,glow,lists,seedsOf,pieces,seeds:S,has:(i,x,y,z)=>i>=Q||to[nearest((x-o0)*k0,(y-o1)*k0,(z-o2)*k0)]===i,cellOf:p=>{const q=[0,1,2].map(i=>(p[i]-O[i])*O[3]),i=nearest(...q);const D=S.map(s=>(q[0]-s[0])**2+(q[1]-s[1])**2+(q[2]-s[2])**2);let e=9;for(let j=0;j<K;j++)if(to[j]!==to[i])e=Math.min(e,(D[j]-D[i])*W[i*K+j]);return {i:to[i],torn:e<reach*.6};}};/* cellOf: where a turret stands, and whether the tear runs under it */
+}
+// 2026-12-28 (user「その後火球に巻かれて複数の破片のみ残り蒸発」) The fragments that a design's fireball leaves: ragged chunks of its pieces (B: breakSteps's plan), each only what lies about one place of a piece, with index lists of its own, so that a
+// fragment costs what is seen of it and not the hull it came from. The heavily plated pieces give the most and the greatest. The same for a design every time. → a plan as breakSteps's, with keep: [x, y, z, 1/r] for each.
+function* chunkSteps(geometry,B,{most=(geometry.length||0)<60?16:48/* 2026-12-28 user「破片を増やしていい」: 16 before */,hold=geometry.wreck?.hold||null}={}){
+ const L=geometry.length||Math.max(...[0,1,2].map(i=>geometry.bounds[i+3]-geometry.bounds[i])),R=rng(4711),O=B.O,at=[],w=B.pieces.map((q,i)=>q&&q.len>L*.1?q.area*(.5+(hold?.[i]??.5)):0),sum=w.reduce((a,b)=>a+b,0);if(!(sum>0))return null;
+ const own=B.pieces.map(q=>q?.pts?[...q.pts]:[]);for(const p of geometry.wreck?.skin||[]){const i=B.cellOf(p.slice(0,3)).i;if(B.pieces[i])own[i].push(p.slice(0,3));}/* a great slab has too few points of its own */
+ for(let k=0;k<most*12&&at.length<most;k++){let x=R()*sum,i=0;while(i<w.length-1&&(x-=w[i])>0)i++;const q=B.pieces[i];if(!own[i].length)continue;const c=own[i][Math.floor(R()*own[i].length)],r=Math.min(L*(most>16?.017+.056*Math.pow(R(),1.2)*(.6+.8*(hold?.[i]??.5)):.028+.05*R()*(.6+.8*(hold?.[i]??.5))),q.len*.6);if(at.some(p=>Math.hypot(...[0,1,2].map(a=>p.c[a]-c[a]))<(p.r+r)*.75))continue;at.push({i,c,r});}
+ at.sort((a,b)=>b.r-a.r);const n=at.length,lists={},box=at.map(()=>[1e9,1e9,1e9,-1e9,-1e9,-1e9]),area=at.map(()=>0),pts=at.map(()=>[]);if(!n)return null;const of=new Map();at.forEach((q,k)=>of.has(q.i)?of.get(q.i).push(k):of.set(q.i,[k]));
+ for(const name in B.lists){const g=geometry.meshes[name].geo,P=g.pos,l=B.lists[name],runs=[],out=[];let total=0;
+  // Each piece's triangles are gone through once, against all the fragments that come from it.
+  const mine=at.map(()=>[[],[]]);for(const [i,ks]of of)for(const h of [0,1]){const from=l.runs[i][h*2],to=from+l.runs[i][h*2+1];for(let t=from;t<to;t+=3){if(((t-from)&8191)<3)yield;const I0=l.idx[t],I1=l.idx[t+1],I2=l.idx[t+2],a=I0*3,b=I1*3,d=I2*3,x0=Math.min(P[a],P[b],P[d]),x1=Math.max(P[a],P[b],P[d]),y0=Math.min(P[a+1],P[b+1],P[d+1]),y1=Math.max(P[a+1],P[b+1],P[d+1]),z0=Math.min(P[a+2],P[b+2],P[d+2]),z1=Math.max(P[a+2],P[b+2],P[d+2]);
+    for(const k of ks){const {c,r}=at[k],far=r*1.55;if(x0>c[0]+far||x1<c[0]-far||y0>c[1]+far||y1<c[1]-far||z0>c[2]+far||z1<c[2]-far)continue;mine[k][h].push(I0,I1,I2);
+      const m=[(P[a]+P[b]+P[d])/3,(P[a+1]+P[b+1]+P[d+1])/3,(P[a+2]+P[b+2]+P[d+2])/3];if(Math.hypot(m[0]-c[0],m[1]-c[1],m[2]-c[2])<r*.8){area[k]++;if(pts[k].length<16)pts[k].push(m);for(let x=0;x<3;x++){box[k][x]=Math.min(box[k][x],m[x]);box[k][x+3]=Math.max(box[k][x+3],m[x]);}}}}}
+  for(const [p,q]of mine){runs.push([total,p.length,total+p.length,q.length]);total+=p.length+q.length;out.push(p,q);}
+  if(!total)continue;const idx=new Uint32Array(total);let o=0;for(const m of out){idx.set(m,o);o+=m.length;}lists[name]={idx,runs};yield;}
+ const pieces=at.map(({i,c,r},k)=>area[k]?{of:i,hold:hold?.[i]??0,mid:c,r,area:area[k],pts:pts[k],len:2*r,box:[0,1,2].map(x=>Math.max(c[x]-r*1.5,B.pieces[i].box[x])).concat([0,1,2].map(x=>Math.min(c[x]+r*1.5,B.pieces[i].box[x+3]))),e:[0,1,2].map(x=>Math.max(r*.12,Math.min(r,(box[k][x+3]-box[k][x])/2)))}:null);
+ return {O,amp:B.amp,glow:B.glow,lists,pieces,seedsOf:at.map(q=>B.seedsOf[q.i]),keep:at.map(q=>[...[0,1,2].map(x=>(q.c[x]-O[x])*O[3]),1/(q.r*O[3])])};
 }
 // 2026-12-25 (user「輪切りでは無くパーツごとに分裂」) What a design comes apart into: its own parts, taken together as they lie on one another — a bridge, an engine, a wing — and what is far too big to be one part torn into cells.
 // Measured on a grid of cells of the length/96, by those its surface passes through: nested shells and hidden faces count once, and what lies against what is seen from them. Shells that lie on one another, and boxes that
@@ -5843,7 +6141,7 @@ function wreckParts(geometry,{cells=96,most=geometry.length<60?7:11,moved=2,min=
  // The cells each item passes through: points .7 cells apart, by rows along each triangle's longest edge.
  const L0=Math.max(B[3]-B[0],B[4]-B[1],B[5]-B[2]),h=L0/cells,index=new Map(),keys=[],at=[],on=[],pos=c=>{const K=keys[c];return [(Math.floor(K/N2)-3.5)*h+B[0],(Math.floor(K/N1)%N1-3.5)*h+B[1],(K%N1-3.5)*h+B[2]];};let area=0;
  const cellsOf=(spans,set)=>{let sum=0;for(const n in spans){const P=M[n].pos,I=M[n].idx,e=(p,q)=>Math.hypot(P[p]-P[q],P[p+1]-P[q+1],P[p+2]-P[q+2]);for(const [s,l]of spans[n])for(let t=s;t<s+l;t+=3){let a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3,u=e(a,b);const v=e(b,c),w=e(c,a);if(v>=u&&v>=w){const x=a;a=b;b=c;c=x;u=v;}else if(w>=u&&w>=v){const x=c;c=b;b=a;a=x;u=w;}
-   const ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2],ar=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx);if(!(ar>0))continue;sum+=ar/2;const rows=Math.min(400,Math.max(1,Math.ceil(ar/u/h/.7)));
+   const ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2],ar=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx);if(!(ar>0))continue;sum+=ar/2;const rows=Math.min(400,Math.max(1,Math.ceil(ar/u/h/.7)));if(set.face)set.face(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx,ar);
    for(let j=0;j<rows;j++){const g=(j+.5)/rows,len=u*(1-g),k=Math.min(400,Math.max(1,Math.ceil(len/h/.7)));for(let i=0;i<k;i++){const f=(i+.5)/k*(1-g);set.add(((P[a]+ux*f+vx*g-B[0])/h+4|0)*N2+((P[a+1]+uy*f+vy*g-B[1])/h+4|0)*N1+((P[a+2]+uz*f+vz*g-B[2])/h+4|0));}}}}return sum;};
  for(let i=0;i<n;i++){const own=new Set(),ar=cellsOf(list[i].spans,own),set=new Set();area+=ar;for(const K of own){let c=index.get(K);if(c===undefined){index.set(K,c=keys.length);keys.push(K);at.push([]);}set.add(c);at[c].push(i);}on.push({m:[i],cells:set,area:ar,g:list[i].g,W:new Map()});}
  const total=keys.length||1,size=i=>Math.min(on[i].cells.size/total,on[i].area/(area||1)),seen=new Int32Array(n).fill(-1);/* the smaller of both: hidden faces make an area large, sparse struts a count of cells */
@@ -5858,17 +6156,86 @@ function wreckParts(geometry,{cells=96,most=geometry.length<60?7:11,moved=2,min=
    if(to<0){let bg=Infinity;for(const j of order)if(j!==i&&on[j].g===c.g){const d=gap(boxOf(c),boxOf(on[j]));if(d<bg){bg=d;to=j;}}}if(to<0)continue;/* alone on its foil */join(i,to);done=true;break;}}
  const rows=[...alive].map(i=>on[i]).sort((a,b)=>b.cells.size-a.cells.size),tooBig=c=>{const b=boxOf(c);return Math.hypot(b[3]-b[0]+1,b[4]-b[1]+1,b[5]-b[2]+1)/cells>big&&c.cells.size>.1*total||c.cells.size>share*total;};
  const great=rows.filter(tooBig),own=rows.filter(c=>!great.includes(c)),d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;let seeds=[];
- if(great.length){const P=[...new Set(great.flatMap(c=>[...c.cells]))].map(pos),k=Math.min(P.length,Math.max(2,Math.min(8,Math.round(P.length/total/chunk)))),mean=l=>[0,1,2].map(i=>l.reduce((s,p)=>s+p[i],0)/l.length),m=mean(P),near=new Float64Array(P.length).fill(Infinity);let far=P.reduce((b,p)=>d2(p,m)>d2(b,m)?p:b,P[0]);
+ // 2026-12-28 (user「重装甲の一面はなるべくまとまってるといいかも 軽装甲のところから分裂していく」) The armour of each cell of the great ones: of the way it faces most (f, 0…5: fore, aft, top, bottom, starboard, port), t/m². None: an opening, or what has no plating.
+ const plates=new Map((geometry.parts||[]).filter(q=>q.plate).map(q=>[q.id,q.plate]));
+ // The cells of a set that are seen from outside along one of the axes: what lies within says nothing of the armour.
+ const outer=G=>{const out=new Set(),at=c=>{const K=keys[c];return [Math.floor(K/N2),Math.floor(K/N1)%N1,K%N1];};for(let a=0;a<3;a++){const lo=new Map(),hi=new Map();for(const c of G){const p=at(c),k=p[(a+1)%3]*N1+p[(a+2)%3],l=lo.get(k),m=hi.get(k);if(l===undefined||p[a]<l[0])lo.set(k,[p[a],c]);if(m===undefined||p[a]>m[0])hi.set(k,[p[a],c]);}for(const M of [lo,hi])for(const [,c]of M.values())out.add(c);}return G.filter(c=>out.has(c));};
+ const uneven=(()=>{let lo=Infinity,hi=0;for(const q of plates.values())for(const m of q.m){if(m>0&&m<lo)lo=m;if(m>hi)hi=m;}return hi>SLAB.differ*lo;})();
+ const plateCells=(great,G)=>{const no=new Map(G.map((c,i)=>[keys[c],i])),A=new Float64Array(G.length*6),W=new Float64Array(G.length*6);let w=0,a=0,f=0,q=null;
+  const set={face(x,y,z,ar){const X=q.ax,v=[0,3,6].map(k=>x*X[k]+y*X[k+1]+z*X[k+2]),u=v.map(Math.abs),k=u[0]>=u[1]&&u[0]>=u[2]?0:u[1]>=u[2]?1:2;a=q.m[k*2+(v[k]>0?0:1)];const X1=Math.abs(x),Y1=Math.abs(y),Z1=Math.abs(z);f=X1>=Y1&&X1>=Z1?x>0?0:1:Y1>=Z1?y>0?2:3:z>0?4:5;w=1;},add(K){const i=no.get(K);if(i===undefined)return;A[i*6+f]+=w;W[i*6+f]+=w*a;}};
+  for(const c of great)for(const i of c.m){q=plates.get(list[i].id);if(q)cellsOf(list[i].spans,set);}
+  const face=new Int8Array(G.length).fill(-1),mass=new Float64Array(G.length);for(let i=0;i<G.length;i++){let b=-1;for(let k=i*6;k<i*6+6;k++)if(A[k]>0&&(b<0||W[k]>W[b]||W[k]===W[b]&&A[k]>A[b]))b=k;if(b>=0){face[i]=b-i*6;mass[i]=W[b]/A[b];}}return {face,mass};};
+ let more=[],slabs=0,way=null;if(great.length){const G=[...new Set(great.flatMap(c=>[...c.cells]))],P=G.map(pos),slab=(()=>{if(!plates.size)return null;const O=outer(G),at=plateCells(great,O);let bare=0;for(let i=0;i<O.length;i++)if(at.face[i]>=0&&!(at.mass[i]>0))bare++;
+  return uneven||bare>SLAB.bare*O.length?wreckSlabs(O,O.map(pos),at,keys,index,NEAR,O.length*total/G.length,chunk*O.length*total/G.length):null;})();if(slab){seeds=slab.seeds;more=slab.more;slabs=slab.slabs;way=slab.way;}else{const k=Math.min(P.length,Math.max(2,Math.min(8,Math.round(P.length/total/chunk)))),mean=l=>[0,1,2].map(i=>l.reduce((s,p)=>s+p[i],0)/l.length),m=mean(P),near=new Float64Array(P.length).fill(Infinity);let far=P.reduce((b,p)=>d2(p,m)>d2(b,m)?p:b,P[0]);
   while(seeds.length<k){seeds.push(far);let bd=-1;P.forEach((p,i)=>{near[i]=Math.min(near[i],d2(p,seeds[seeds.length-1]));if(near[i]>bd){bd=near[i];far=p;}});}
-  for(let it=0;it<10;it++){const sets=seeds.map(()=>[]);for(const p of P){let j=0,b=Infinity;for(let i=0;i<seeds.length;i++){const d=d2(p,seeds[i]);if(d<b){b=d;j=i;}}sets[j].push(p);}sets.forEach((l,i)=>{if(l.length)seeds[i]=mean(l);});}}
- const K=seeds.length,cellAt=p=>{let j=0,b=Infinity;for(let i=0;i<K;i++){const d=d2(p,seeds[i]);if(d<b){b=d;j=i;}}return j;},body=/^(?!tur|refTur)/,whole=[],tur={},put=(to,items)=>{const spans={};for(const q of items)for(const n in list[q].spans)if(body.test(n))(spans[n]||(spans[n]=[])).push(...list[q].spans[n]);for(const n in spans){const x=[];for(const [s,l]of spans[n].sort((a,b)=>a[0]-b[0])){const t=x[x.length-1];if(t&&t[0]+t[1]>=s)t[1]=Math.max(t[1],s+l-t[0]);else x.push([s,l]);}spans[n]=x;}if(Object.keys(spans).length)whole.push({to,spans});},fits=new Set((geometry.turrets||[]).map(t=>t.id));
+  for(let it=0;it<10;it++){const sets=seeds.map(()=>[]);for(const p of P){let j=0,b=Infinity;for(let i=0;i<seeds.length;i++){const d=d2(p,seeds[i]);if(d<b){b=d;j=i;}}sets[j].push(p);}sets.forEach((l,i)=>{if(l.length)seeds[i]=mean(l);});}}}
+ const K=seeds.length,cellAt=p=>{let j=0,b=Infinity;for(let i=0;i<K;i++){const d=d2(p,seeds[i]);if(d<b){b=d;j=i;}}for(const q of more){const d=d2(p,q.p);if(d<b){b=d;j=q.to;}}return j;},body=/^(?!tur|refTur)/,whole=[],tur={},put=(to,items)=>{const spans={};for(const q of items)for(const n in list[q].spans)if(body.test(n))(spans[n]||(spans[n]=[])).push(...list[q].spans[n]);for(const n in spans){const x=[];for(const [s,l]of spans[n].sort((a,b)=>a[0]-b[0])){const t=x[x.length-1];if(t&&t[0]+t[1]>=s)t[1]=Math.max(t[1],s+l-t[0]);else x.push([s,l]);}spans[n]=x;}if(Object.keys(spans).length)whole.push({to,spans});},fits=new Set((geometry.turrets||[]).map(t=>t.id));
  own.forEach((c,i)=>{put(K+i,c.m);for(const q of c.m)if(fits.has(list[q].id))tur[list[q].id]=K+i;});
- const mine=seeds.map(()=>[]);for(const c of great)for(const q of c.m){if(fits.has(list[q].id))tur[list[q].id]=-1;const set=new Set();cellsOf(list[q].spans,set);const n=seeds.map(()=>0);for(const k of set)n[cellAt(pos(index.get(k)))]++;const top=Math.max(...n);if(top>=.9*set.size)mine[n.indexOf(top)].push(q);}mine.forEach((l,i)=>put(i,l));
+ const mine=seeds.map(()=>[]);for(const c of great)for(const q of c.m){if(fits.has(list[q].id))tur[list[q].id]=-1;const set=new Set();cellsOf(list[q].spans,set);const n=seeds.map(()=>0);for(const k of set)n[cellAt(pos(index.get(k)))]++;const top=Math.max(...n);if(top>=(slabs?.7:.9)*set.size/* a tear along a face of armour lies flat against much of what is inside: that goes whole */)mine[n.indexOf(top)].push(q);}mine.forEach((l,i)=>put(i,l));
+ // How heavily each piece is plated, as a share of the design's heavy armour: what breaks away first, and what is thrown how far.
+ const hold=uneven||slabs?(()=>{const G=keys.map((_,i)=>i),{mass}=plateCells(rows,G),top=Array.from(mass).filter(v=>v>0).sort((a,b)=>a-b),h=top[Math.floor(top.length*.9)]||1,out=Array.from({length:K+own.length},()=>[0,0]),add=(i,c)=>{out[i][0]++;out[i][1]+=Math.min(1,mass[c]/h);};own.forEach((c,i)=>{for(const q of c.cells)add(K+i,q);});for(const c of great)for(const q of c.cells)add(cellAt(pos(q)),q);return out.map(([n,m])=>n?Math.round(m/n*100)/100:0);})():null;
+ // 2026-12-28 Places spread evenly over what is seen of it from outside, each with the way out: [x, y, z, axis (0…2), ±1]. Fire breaks out there (js/app.js).
+ const skin=(()=>{const at=c=>{const K=keys[c];return [Math.floor(K/N2),Math.floor(K/N1)%N1,K%N1];},l=[],R=rng(77);for(let a=0;a<3;a++){const lo=new Map(),hi=new Map();for(let c=0;c<keys.length;c++){const p=at(c),k=p[(a+1)%3]*N1+p[(a+2)%3],x=lo.get(k),y=hi.get(k);if(!x||p[a]<x[0])lo.set(k,[p[a],c]);if(!y||p[a]>y[0])hi.set(k,[p[a],c]);}for(const [M,d]of [[lo,-1],[hi,1]])for(const [,c]of M.values())l.push([c,a,d]);}
+  for(let i=0;i<l.length&&i<240;i++){const j=i+Math.floor(R()*(l.length-i)),q=l[i];l[i]=l[j];l[j]=q;}return l.slice(0,240).map(([c,a,d])=>[...pos(c).map(v=>Math.round(v*10)/10),a,d]);})();
+ // 2026-12-28 (user「真ん中や細い支持部が破壊される時はそこから真っ二つになって漂う」) Where it is slender: how hard its skin is strained at each of 48 slices along it when the hull is bent there. The moment of the lighter
+// side (its share of the skin × how far off it lies) over what resists it (the slice's skin × how far that lies from the slice's middle), all in shares of the whole: 1.5 for a wedge, 5 for a slim hull, 80 for a hull on a thin boom.
+ const bend=(()=>{const n=48,A=Array.from({length:n},()=>[0,0,0,0,0]),L=Math.max(1e-6,B[3]-B[0]);let T=0;
+  for(const name in M){if(/^(trialTarget|hatch|slide|refSlide|interior|decals|surfaceD|fits|refFits|gen|shield|hyper|hangar)/.test(name))continue;const {pos:P,idx:I,ni}=M[name];for(let t=0;t<ni;t+=3){const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3,ax=P[a],ay=P[a+1],az=P[a+2],ux=P[b]-ax,uy=P[b+1]-ay,uz=P[b+2]-az,vx=P[c]-ax,vy=P[c+1]-ay,vz=P[c+2]-az,ar=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx)/2;if(!(ar>0))continue;T+=ar;
+   const k=Math.max(1,Math.min(90,Math.ceil(1.6*(Math.max(0,ux,vx)-Math.min(0,ux,vx))*n/L),Math.ceil(1.6*Math.max(Math.abs(ux),Math.abs(vx))*n/L+Math.sqrt(ar)*n/L)))/* so close that no slice is passed over */,w=ar*2/(k*(k+1));for(let i=0;i<k;i++)for(let j=0;j<k-i;j++){const p=(i+1/3)/k,q=(j+1/3)/k,y=ay+uy*p+vy*q,z=az+uz*p+vz*q,s=A[Math.max(0,Math.min(n-1,Math.floor((ax+ux*p+vx*q-B[0])/L*n)))];s[0]+=w;s[1]+=y*w;s[2]+=z*w;s[3]+=y*y*w;s[4]+=z*z*w;}}}
+  return A.map((q,i)=>{let f=0,a=0,F=0,H=0;for(let j=0;j<n;j++){const d=(j-i)/n*A[j][0];if(j>i){f+=A[j][0];F+=d;}else if(j<i){a+=A[j][0];H-=d;}}if(Math.min(f,a)<.12*T)return 0;/* an end that is no half */if(!(q[0]>0))return 99;const v=k=>Math.sqrt(Math.max(1e-9*L*L,q[k+2]/q[0]-(q[k]/q[0])**2))/L;return Math.min(99,Math.round((f<a?F:H)/(q[0]*n*Math.min(v(1),v(2)))*100)/100);});})();
  // What each part piece hangs on, from the greatest outwards by the widest joint still open: a tree.
  const pieceAt=new Map(),of=rows.map((c,i)=>great.includes(c)?-1:K+own.indexOf(c));rows.forEach((c,i)=>{for(const q of c.cells){const l=pieceAt.get(keys[q]);if(l)l.push(i);else pieceAt.set(keys[q],[i]);}});
  const near=rows.map((c,i)=>{const by=new Map();for(const q of c.cells){const met=new Set();for(const d of NEAR)for(const j of pieceAt.get(keys[q]+d)||[])if(j!==i&&!met.has(j)){met.add(j);let e=by.get(j);if(!e)by.set(j,e={n:0,s:[0,0,0],q:0});const v=pos(q);e.n++;for(let k=0;k<3;k++){e.s[k]+=v[k];e.q+=v[k]*v[k];}}}return by;}),up=Array(K+own.length).fill(-1),joint=Array(K+own.length).fill(null),done=new Set([0]);
  while(done.size<rows.length){let b=null;rows.forEach((_,i)=>{if(!done.has(i))for(const [j,e]of near[i])if(done.has(j)&&(!b||e.n>b.e.n))b={i,j,e};});if(!b){done.add(rows.findIndex((_,i)=>!done.has(i)));continue;}done.add(b.i);if(of[b.i]<0)continue;const p=b.e.s.map(v=>v/b.e.n);joint[of[b.i]]={p,r:Math.sqrt(Math.max(0,b.e.q/b.e.n-p[0]*p[0]-p[1]*p[1]-p[2]*p[2]))};up[of[b.i]]=of[b.j]<0?cellAt(p):of[b.j];}
- return {seeds,whole,out,roots,count:K+own.length,tur,up,joint};
+ return {seeds,...(more.length?{more}:{}),...(slabs?{slabs,way}:{}),...(hold?{hold}:{}),bend,skin,whole,out,roots,count:K+own.length,tur,up,joint};
+}
+// 2026-12-28 Where the heavy armour of a great hull lies, each face of it is kept in one piece, and the tears go through what is thin: the design's own thick and thin told apart by the greatest difference between the two (Otsu).
+// G: the cells, P their places, face and mass: which way each is plated and how heavily, size: the cells a torn piece has (what a great hull without such a difference is torn into: null, and wreckParts does it as before).
+// → {seeds, more:[{p,to}], slabs, way}: a piece is what lies nearest to one of its seeds, the first of them in seeds; the first slabs of the pieces are the faces of heavy armour, way: where each of them faces.
+const SLAB={differ:1.6,least:.032,whole:3.5,pieces:10,seeds:16,miss:.35,keep:.6,bare:.1};/* ★ how much heavier the thick must be; the smallest face kept for itself, of all the cells of the model; how much larger than a torn piece the heaviest holds together (by the cube of its share of the heaviest); the most pieces and seeds; the most cells that may come out on the wrong side of a tear (else it is torn as if it had no such faces: a flat hull whose faces lie closer than the cells tell apart); how much of a slab must come out in its own piece, else it counts as thin; how much of the skin may be bare structure in a design whose plated faces are all alike */
+function wreckSlabs(G,P,{face,mass},keys,index,NEAR,total,size){
+ const n=G.length,no=new Map(G.map((c,i)=>[c,i])),sorted=Array.from(mass).filter(v=>v>0).sort((a,b)=>a-b);if(!sorted.length)return null;const top=sorted[Math.floor(sorted.length*.9)],v=Array.from(mass,m=>Math.min(1,m/top)),bins=new Float64Array(65);for(const q of v)bins[Math.round(q*64)]++;
+ const near=G.map(c=>{const l=[];for(const d of NEAR26(NEAR)){const e=index.get(keys[c]+d);if(e!==undefined&&no.has(e))l.push(no.get(e));}return l;});
+ const parts=test=>{const id=new Int32Array(n).fill(-1),out=[];for(let i=0;i<n;i++){if(id[i]>=0||!test(i,i))continue;const l=[i];id[i]=out.length;for(let q=0;q<l.length;q++)for(const j of near[l[q]])if(id[j]<0&&test(j,l[q])){id[j]=out.length;l.push(j);}out.push(l);}return out;};
+ // Told apart at the greatest difference; where no face above it is large enough (a belt, say), at the greatest one below that.
+ let slabs=[],heavy=null,side=face,cut=65;while(!slabs.length){let all=0,sum=0,best=0,at=0;for(let i=0;i<cut;i++){all+=bins[i];sum+=bins[i]*i;}for(let i=0,w=0,s=0;i<cut-1;i++){w+=bins[i];s+=bins[i]*i;if(!w||w===all)continue;const lo=s/w,hi=(sum-s)/(all-w),b=w*(all-w)*(hi-lo)**2;if(b>best&&hi>SLAB.differ*lo){best=b;at=i+1;}}
+  if(!best)return null;cut=at;heavy=v.map(q=>Math.round(q*64)>=cut);side=Int8Array.from(face);
+  // A joint or a slot no wider than a cell does not part a face: what heavy cells lie about on most sides is taken with them.
+  const was=heavy.slice();for(let i=0;i<n;i++){if(was[i])continue;const by=[0,0,0,0,0,0];let h=0;for(const j of near[i])if(was[j]){h++;by[face[j]]++;}if(h*2>near[i].length){heavy[i]=true;side[i]=by.indexOf(Math.max(...by));}}
+  slabs=parts((j,i)=>heavy[j]&&side[j]===side[i]).filter(l=>l.length>=SLAB.least*total).sort((a,b)=>b.length-a.length).slice(0,SLAB.pieces-2);}
+ // A slab that comes out torn across all the same is no slab: it counts as thin, and the rest is parted once more.
+ for(let round=0;round<4&&slabs.length;round++){const out=wreckFit(P,near,parts,v,heavy,side,slabs,size);if(!out)return null;const bad=slabs.filter((_,i)=>out.kept[i]<SLAB.keep);if(!bad.length)return out.miss>SLAB.miss?null:out.plan;for(const l of bad)for(const i of l)heavy[i]=false;slabs=slabs.filter(l=>!bad.includes(l));}
+ return null;
+}
+// One try at it (wreckSlabs): the slabs and the thin rest as regions, and the seeds that part them. kept: how much of each slab lies in pieces of its own.
+function wreckFit(P,near,parts,v,heavy,side,slabs,size){
+ const n=P.length,to=new Int32Array(n).fill(-1);
+ const regions=[],put=(l,k,heavy)=>{for(const c of k>1?kMeans(l.map(i=>P[i]),k).sets:[l.map((_,q)=>q)]){if(!c.length)continue;const m=c.map(i=>l[i]);for(const i of m)to[i]=regions.length;regions.push({l:m,heavy});}};
+ const from=[]/* the slab each of the first regions is of */;slabs.forEach((l,q)=>{const h=l.reduce((a,i)=>a+v[i],0)/l.length;put(l,Math.max(1,Math.min(SLAB.pieces-regions.length-(slabs.length-1-q),Math.round(l.length/size/(1+SLAB.whole*Math.pow(h,3))))),true);while(from.length<regions.length)from.push(q);});const thick=regions.length;
+ // What is thin, in chunks of about a torn piece; the small rest goes with what it lies on.
+ const thin=parts((j)=>!heavy[j]).filter(l=>l.length>=.35*size).sort((a,b)=>b.length-a.length);let left=SLAB.pieces-regions.length;
+ thin.forEach((l,q)=>{if(left<=0)return;put(l,Math.max(1,Math.min(left-Math.min(left-1,Math.min(2,thin.length-1-q)),Math.round(l.length/size))),false);left=SLAB.pieces-regions.length;});
+ if(regions.length<2)return null;
+ let edge=[];for(let i=0;i<n;i++)if(to[i]>=0)edge.push(i);while(edge.length){const next=[];for(const i of edge)for(const j of near[i])if(to[j]<0){to[j]=to[i];next.push(j);}edge=next;}
+ for(let i=0;i<n;i++)if(to[i]<0){let b=Infinity;regions.forEach((r,k)=>{for(let q=0;q<r.l.length;q+=7){const d=Math.hypot(...[0,1,2].map(a=>P[i][a]-P[r.l[q]][a]));if(d<b){b=d;to[i]=k;}}});}
+ // The seeds of each: spread over it, then moved until what lies nearest to them is what belongs to them (learning vector quantisation, the same every time).
+ const cells=regions.map(()=>[]);for(let i=0;i<n;i++)cells[to[i]].push(i);const K=regions.length,count=regions.map(()=>1);for(let s=K;s<SLAB.seeds;s++){let b=0;for(let k=1;k<K;k++)if(cells[k].length/count[k]>cells[b].length/count[b])b=k;count[b]++;}
+ const S=[],own=[];cells.forEach((l,k)=>{for(const c of kMeans(l.map(i=>P[i]),Math.min(count[k],l.length)).seeds){S.push(c);own.push(k);}});
+ const M=S.length,two=p=>{let a=-1,b=-1,da=Infinity,db=Infinity;return k=>{a=b=-1;da=db=Infinity;for(let j=0;j<M;j++){const d=(p[0]-S[j][0])**2+(p[1]-S[j][1])**2+(p[2]-S[j][2])**2;if(own[j]===k){if(d<da){da=d;a=j;}}else if(d<db){db=d;b=j;}}return [a,b,da,db];};},step=Math.max(1,Math.round(n/2500)),miss=()=>{let c=0;for(let i=0;i<n;i+=step){const [,,a,b]=two(P[i])(to[i]);if(a>b)c++;}return c/Math.ceil(n/step);};
+ let least=miss(),keep=S.map(q=>[...q]);for(let t=0;t<48;t++){const r=.12*(1-t/48);for(let q=t%step;q<n;q+=step){const i=(q*7919)%n,p=P[i],[a,b,da,db]=two(p)(to[i]);if(a<0||b<0)continue;const m=(da-db)/(da+db);if(m<-.3)continue;const w=r*(m>0?1:.35);for(let x=0;x<3;x++){S[a][x]+=w*(p[x]-S[a][x]);S[b][x]-=w*(p[x]-S[b][x])*.6;}}const e=miss();if(e<least){least=e;keep=S.map(q=>[...q]);}}
+ const mine=new Uint8Array(n),sums=slabs.map(l=>{for(const i of l)mine[i]=1;return l.length;}),kept=slabs.map(()=>0);for(let i=0;i<n;i++)if(mine[i]){let j=0,b=Infinity;keep.forEach((q,k)=>{const d=(P[i][0]-q[0])**2+(P[i][1]-q[1])**2+(P[i][2]-q[2])**2;if(d<b){b=d;j=own[k];}});if(j<thick&&from[j]===from[to[i]]&&mine[i])kept[from[j]]++;}
+ const seeds=[],more=[];keep.forEach((p,j)=>{if(seeds[own[j]])more.push({p,to:own[j]});else seeds[own[j]]=p;});// The way each slab faces, where the blast within throws it.
+ const way=regions.slice(0,thick).map(r=>{const d=[0,0,0];for(const i of r.l){const f=side[i];if(f>=0)d[f>>1]+=f&1?-1:1;}const l=Math.hypot(...d);return l>.2*r.l.length?d.map(q=>Math.round(q/l*1e3)/1e3):null;});
+ return {plan:{seeds,more,slabs:thick,way},miss:least,kept:kept.map((c,q)=>c/Math.max(1,sums[q]))};
+}
+// All 26 cells about one, of the steps along the three axes.
+const NEAR26=N=>{const [,x,,y,,z]=N,o=[];for(const a of [-z,0,z])for(const b of [-y,0,y])for(const c of [-x,0,x])if(a||b||c)o.push(a+b+c);return o;};
+// Points shared out among k middles, the first at the greatest distances from one another: the same every time. → {seeds, sets: which points each has}
+function kMeans(P,k){
+ const d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2,mean=l=>[0,1,2].map(i=>l.reduce((s,q)=>s+P[q][i],0)/l.length),m=mean(P.map((_,i)=>i)),near=new Float64Array(P.length).fill(Infinity),seeds=[];let far=P.reduce((b,p)=>d2(p,m)>d2(b,m)?p:b,P[0]),sets=[];
+ while(seeds.length<k){seeds.push([...far]);let bd=-1;P.forEach((p,i)=>{near[i]=Math.min(near[i],d2(p,seeds[seeds.length-1]));if(near[i]>bd){bd=near[i];far=p;}});}
+ for(let it=0;it<10;it++){sets=seeds.map(()=>[]);P.forEach((p,q)=>{let j=0,b=Infinity;for(let i=0;i<k;i++){const d=d2(p,seeds[i]);if(d<b){b=d;j=i;}}sets[j].push(q);});sets.forEach((l,i)=>{if(l.length)seeds[i]=mean(l);});}
+ return {seeds,sets};
 }
 // Compact a partition of indexed triangles without changing its normals or materials.
 function geoIndices(source,indices){
@@ -5896,6 +6263,13 @@ function splitFoilGeometry(meshes,ranges,foils,owners,links){
   for(const [owner,indices] of partitions){const foil=foils[owner],key='foil_'+foil.id+'_'+name;foil.meshes.push(key);foil.kinds[key]=name;meshes[key]={geo:geoIndices(g,indices),tex:original.tex||MESH_TEX[name]||'hull',emi:original.emi??MESH_EMI[name]??0,source:name};}
  }
 }
+// 2026-12-28 The armour of each structure's faces as the design has it, t/m² (fore, aft, top, bottom, starboard, port), with its axes: what a wreck holds together by (wreckParts).
+function partPlating(ship){
+ const out=new Map(),own=new Map();for(const q of ship.surfaces?.patches||[]){const m=/^p(\d+):([a-z]+):/.exec(q.id);if(!m)continue;const k=m[1]+m[2],e=own.get(k)||{A:0,m:0},A=Math.max(1e-6,q.boundArea||1);e.A+=A;e.m+=A*plateMass(ship,q.id);own.set(k,e);}
+ for(const p of ship.parts||[])if(C.isStructuralPart(p)&&!p.surfacePatch){const f=C.structFrame(p);out.set(p.id,{m:['fore','aft','top','bottom','stbd','port'].map(n=>{const e=own.get(p.id+n);return e?e.m/e.A:plateMass(ship,`p${p.id}:${n}:0:0`);}),ax:[...f.fw,...f.up,...f.rt]});}
+ return out;
+}
+const plateMass=(ship,id)=>{const a=C.surfaceConfig(ship,id).armor;return Math.max(0,a.thickness||0)*(Number.isFinite(a.dens)?a.dens:C.armorDensity(ship,'hull'));};
 // Fleet geometry is built by the background engine; the renderer only uploads it.
 function fleetGeometry(ship,opts){
  const sliding=ship.hatches.some(h=>C.isSlidingHatch(ship,h)),model=sliding?C.surfaceRenderClone(ship):ship;
@@ -5922,7 +6296,7 @@ function fleetGeometry(ship,opts){
  }
  for(const launcher of launchers||[]){const owner=owners.get(launcher.id);if(owner!=null)launcher.foilId=foils[owner].id;else if(carried.has(launcher.id))launcher.link=carried.get(launcher.id);}
  if(links)linkSpans(decalRanges,carried,linkSpans(ranges,carried,links));
- const eyes=trial?trialEyes(ship,b,meshes,carried):null;const parts_=[...new Set([...Object.keys(ranges),...Object.keys(decalRanges)])].map(id=>{const l={id:+id,spans:{}};for(const [n,s,c] of [...(ranges[id]||[]),...(decalRanges[id]||[])])if(c>0)(l.spans[n]||(l.spans[n]=[])).push([s,c]);return l;});splitFoilGeometry(meshes,ranges,foils,owners,[...(links||[]),...parts_]);
+ const eyes=trial?trialEyes(ship,b,meshes,carried):null,plated=partPlating(ship);const parts_=[...new Set([...Object.keys(ranges),...Object.keys(decalRanges)])].map(id=>{const l={id:+id,spans:{}};for(const [n,s,c] of [...(ranges[id]||[]),...(decalRanges[id]||[])])if(c>0)(l.spans[n]||(l.spans[n]=[])).push([s,c]);const q=plated.get(+id);if(q)l.plate=q;return l;});splitFoilGeometry(meshes,ranges,foils,owners,[...(links||[]),...parts_]);
  if(links)for(const t of turrets||[])if(t.link!=null&&t.mesh)for(const n of [t.mesh,t.bodyMesh,t.baseMesh,t.lod?.mesh,t.lod?.bodyMesh,t.lod?.baseMesh])if(meshes[n]?.geo?.ni)links[t.link].spans[n]=[[0,meshes[n].geo.ni]];
  for(const l of links||[])for(const name in l.spans){const g=meshes[name]?.geo;if(!g?.ni){delete l.spans[name];continue;}const q=l.box||(l.box=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]);for(const [s,n]of l.spans[name])for(let i=s;i<s+n;i++)for(let a=0,v=g.idx[i]*3;a<3;a++){const x=g.pos[v+a];if(x<q[a])q[a]=x;if(x>q[a+3])q[a+3]=x;}}
  const glowOwners=new Int32Array(parts.glow.length);for(const [id,[start,count]] of Object.entries(parts.glowRanges||{})){const owner=owners.get(Number(id));if(owner!=null)glowOwners.fill(owner+1,start,start+count);else if(carried.has(+id))glowOwners.fill(-1-carried.get(+id),start,start+count);}
@@ -6081,9 +6455,32 @@ Renderer.prototype.loadFleet=function(key,data){
  this.fleetCache=this.fleetCache||new Map();if(this.fleetCache.has(key))return this.fleetCache.get(key);
  const old=this.meshes,meshes={};this.meshes=meshes;
  try{for(const [name,m] of Object.entries(data.meshes)){if(m.tex)MESH_TEX[name]=m.tex;if(m.emi!=null)MESH_EMI[name]=m.emi;if(m.source)MESH_SOURCE[name]=m.source;if(m.geo)this.upload(name,m.geo);}
-  const asset={meshes,doors:data.doors,rays:data.rays,foils:data.foils||[],links:data.links||[],rig:data.rig||null,turrets:data.turrets||[],surfaceTurrets:!!data.surfaceTurrets,center:data.center,glow:data.glow||[],bounds:data.bounds,paint:data.paint,bands:!!data.bands,lights:data.lights,engine:data.engine||null,reference:data.reference,length:data.length,...(data.districts?{districts:data.districts}:{})};if(meshes.decals)asset.decalTex=this.makeDecalTexture(data.decalImages);this.fleetCache.set(key,asset);return asset;}
+  const asset={meshes,doors:data.doors,rays:data.rays,foils:data.foils||[],links:data.links||[],rig:data.rig||null,turrets:data.turrets||[],surfaceTurrets:!!data.surfaceTurrets,center:data.center,glow:data.glow||[],bounds:data.bounds,paint:data.paint,bands:!!data.bands,lights:data.lights,engine:data.engine||null,reference:data.reference,length:data.length,...(data.districts?{districts:data.districts}:{})};if(meshes.decals)asset.decalTex=this.makeDecalTexture(data.decalImages);this.fleetCache.set(key,asset);dropStand(this,key);return asset;}
  catch(e){for(const m of Object.values(meshes))for(const k of ['pos','nor','uv','col','idx'])this.gl.deleteBuffer(m[k]);throw e;}finally{this.meshes=old;}
 };
+// 2026-12-28 (user「先に置いて計算はバックグランドで動かすようにして」, docs/battle-start-2026-12-28.md) A ship whose model is still being made in the background is drawn as the outer skin that its own figures hold: the
+// armour's faces and the bodies without a skin, as the shots meet them (Core.surfaceShell, surface.bare), or, where they hold no skin, its height field. The model takes the place the moment it comes.
+const STAND='stand:';
+function standTriangles(p){
+ const shell=C.surfaceShell(p?.surface),out=[];
+ if(shell?.length){out.push(shell);for(const b of p.surface.bare||[]){const T=b.r>0?C.bareTriangles(b):b.T||(b.shape?C.structTriangles(b.shape):null);if(T?.length)out.push(T);}return out;}
+ if(!p?.hf)return out;const s=C.hullShape(p),T=[],on=(i,j)=>i>=0&&j>=0&&i<s.nx&&j<s.nz&&s.top[i*s.nz+j]>=s.bot[i*s.nz+j],x=i=>-s.hx+2*s.hx*i/s.nx,z=j=>-s.hz+2*s.hz*j/s.nz;
+ // Each corner of the field's cells stands at the mean of the cells that meet there; the cells' outer sides are closed.
+ const at=(i,j)=>{let t=0,b=0,n=0;for(const [u,v] of [[i-1,j-1],[i-1,j],[i,j-1],[i,j]])if(on(u,v)){t+=s.top[u*s.nz+v];b+=s.bot[u*s.nz+v];n++;}return [t/n,b/n];};
+ const quad=(a,b,c,d)=>T.push(...a,...b,...c,...a,...c,...d);
+ for(let i=0;i<s.nx;i++)for(let j=0;j<s.nz;j++){if(!on(i,j))continue;const [q,r,u,v]=[[i,j],[i,j+1],[i+1,j+1],[i+1,j]].map(([k,l])=>{const [t,b]=at(k,l);return {t:[x(k),t,z(l)],b:[x(k),b,z(l)]};});
+  quad(q.t,r.t,u.t,v.t);quad(q.b,v.b,u.b,r.b);if(!on(i-1,j))quad(q.b,r.b,r.t,q.t);if(!on(i+1,j))quad(u.b,v.b,v.t,u.t);if(!on(i,j-1))quad(v.b,q.b,q.t,v.t);if(!on(i,j+1))quad(r.b,u.b,u.t,r.t);}
+ if(T.length)out.push(T);return out;
+}
+function standGeometry(p){
+ const sets=standTriangles(p);if(!sets.length)return null;const g=new Geo(sets.reduce((n,T)=>n+T.length/3,0)),bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
+ for(const T of sets){hullTriangleMesh(g,T,PAINT,42);for(let i=0;i<T.length;i++){const a=i%3,v=T[i];if(v<bounds[a])bounds[a]=v;if(v>bounds[a+3])bounds[a+3]=v;}}
+ return {meshes:{hull:{geo:g}},doors:[],rays:[],turrets:[],center:[0,0,0],bounds,length:p.len,paint:'neutral',lights:'off'};
+}
+// True when a stand-in was made now.
+Renderer.prototype.standFleet=function(key,p){if(!key||this.fleetCache?.has(key)||this.fleetCache?.has(STAND+key))return false;const g=standGeometry(p);if(!g)return false;this.loadFleet(STAND+key,g);return true;};
+const fleetModel=(cache,key)=>cache?.get(key)||cache?.get(STAND+key);
+function dropStand(r,key){if(r.fleetCache.has(STAND+key)){const keep=new Set(r.fleetCache.keys());keep.delete(STAND+key);r.pruneFleet(keep);}}
 Renderer.prototype.pruneFleet=function(keys){if(!this.fleetCache)return;for(const [k,a] of this.fleetCache)if(!keys.has(k)){for(const m of Object.values(a.meshes))for(const n of ['pos','nor','uv','col','idx'])this.gl.deleteBuffer(m[n]);if(a.decalTex){this.gl.deleteTexture(a.decalTex.a);this.ownedTextures.delete(a.decalTex.a);}this.fleetCache.delete(k);}};
 // Runtime drive effects represent delivered propulsion output, never an idle
 // brightness or an assumed command when the caller has no live result.
@@ -6099,7 +6496,7 @@ const FLEET_SPECK=Object.freeze({px:2.5,minPx:.02,modelPx:2.2,maxPx:6,farMargin:
 function fleetFarPlane(r,fleet){
  const c=r.cam||{},base=c.far||(c.r||1)*8+6000;if(!fleet?.length||c.ortho||typeof r.eye!=='function')return base;
  const eye=r.eye(),t=c.target||[0,0,0],d=[t[0]-eye[0],t[1]-eye[1],t[2]-eye[2]],l=Math.hypot(...d)||1,focal=(r.canvas?.height||700)/(2*Math.tan((c.fov||.72)/2));let far=base;
- for(const u of fleet){if(!u||u.dead||u.hidden)continue;const a=r.fleetCache?.get(u.key);if(!a)continue;
+ for(const u of fleet){if(!u||u.dead||u.hidden)continue;const a=fleetModel(r.fleetCache,u.key);if(!a)continue;
   const L=(a.length||300)*(u.stretch||1),rx=u.pos[0]-eye[0],ry=u.pos[1]-eye[1],rz=u.pos[2]-eye[2],dist=Math.hypot(rx,ry,rz);
   const need=(dist+L)*FLEET_SPECK.farMargin;if(Number.isFinite(need)&&(rx*d[0]+ry*d[1]+rz*d[2])/l>-L&&L/Math.max(1,dist)*focal>=FLEET_SPECK.modelPx)far=Math.max(far,need);}
  return far;
@@ -6301,17 +6698,17 @@ Renderer.prototype.drawFleet=function(m,opt){
  // Distant ships draw only their outer shell, and specks or ships behind the eye are skipped.
  const eye=this.eye(),vd=(()=>{const t=this.cam.target||[0,0,0],d=[t[0]-eye[0],t[1]-eye[1],t[2]-eye[2]],l=Math.hypot(...d)||1;return [d[0]/l,d[1]/l,d[2]/l];})(),focal=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2)),SHELL=['hull','struct','plate','surfaceArmor','refHull','refStruct'],FULL=['hull','struct','plate','surfaceArmor','surfaceDevices','surfaceDetail','refHull','refStruct','refHatches','gen','shield','hyper','engine','refEngine','nozzle','hangar'],OUTER=FULL.filter(n=>!['gen','shield','hyper','hangar'].includes(n));this.lodSkipped=0;
  // v20.2 Key-light shadows for the ships largest on screen (not pieces of wrecks or ships in a jump).
- let shadows=null;if(this.look?.shadow&&!this.noShadow){const c=[];for(const u of opt.fleet){if(u.dead||u.hidden||u.clip||u.only||u.piece&&!u.piece.still||Math.abs((u.stretch||1)-1)>.02)continue;const a=this.fleetCache?.get(u.key);if(!a?.bounds)continue;const turned=fleetFoilMoving(a,u);if(turned&&(!u.foilShade||u.links))continue;const L=a.length||300,rx=u.pos[0]-eye[0],ry=u.pos[1]-eye[1],rz=u.pos[2]-eye[2],px=L/Math.max(1,Math.hypot(rx,ry,rz))*focal;if(px>=10&&rx*vd[0]+ry*vd[1]+rz*vd[2]>=-L)c.push({u,a,px,F:turned?foilShade(a,u):null,K:linkSet(a,u.links,{rot:u.rot||yawMatrix(u.yaw||0),off:u.pos,center:u.center||a.center})});}if(c.length)shadows=this.shadowFleet(c);}
+ let shadows=null;if(this.look?.shadow&&!this.noShadow){const c=[];for(const u of opt.fleet){if(u.dead||u.hidden||u.clip||u.only||u.piece&&!u.piece.still||Math.abs((u.stretch||1)-1)>.02)continue;const a=fleetModel(this.fleetCache,u.key);if(!a?.bounds)continue;const turned=fleetFoilMoving(a,u);if(turned&&(!u.foilShade||u.links))continue;const L=a.length||300,rx=u.pos[0]-eye[0],ry=u.pos[1]-eye[1],rz=u.pos[2]-eye[2],px=L/Math.max(1,Math.hypot(rx,ry,rz))*focal;if(px>=10&&rx*vd[0]+ry*vd[1]+rz*vd[2]>=-L)c.push({u,a,px,F:turned?foilShade(a,u):null,K:linkSet(a,u.links,{rot:u.rot||yawMatrix(u.yaw||0),off:u.pos,center:u.center||a.center})});}if(c.length)shadows=this.shadowFleet(c);}
  if(opt.rocks)this.drawRocks(m,opt.rocks);/* 2026-12-27, before the hulls: the far ones clear the depth */
  if(opt.ground)this.drawGround(m,opt.ground,shadows);/* #181 */
  if(this._post){gl.colorMask(false,false,false,true);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.colorMask(true,true,true,true);}
- this.blast=opt.blast||null;try{for(const u of opt.fleet){if(u.dead||u.hidden)continue;const a=this.fleetCache?.get(u.key);if(!a)continue;this.shTile=shadows?.get(u)||null;
+ this.blast=opt.blast||null;try{for(const u of opt.fleet){if(u.dead||u.hidden)continue;const a=fleetModel(this.fleetCache,u.key);if(!a)continue;this.shTile=shadows?.get(u)||null;
   const L=(u.piece?u.piece.B.pieces[u.piece.i].len:a.length||300)*(u.stretch||1),rx=u.pos[0]-eye[0],ry=u.pos[1]-eye[1],rz=u.pos[2]-eye[2],dist=Math.hypot(rx,ry,rz),px=L/Math.max(1,dist)*focal,ahead=rx*vd[0]+ry*vd[1]+rz*vd[2];
   const beyond=dist>speckFar;if(opt.lod&&(px<2.2||ahead<-L||beyond)){this.lodSkipped++;if((px<2.2||beyond)&&ahead>0&&(px>=FLEET_SPECK.minPx||L>=FLEET_SPECK.alwaysL)&&!u.clip&&!(u.piece&&u.piece.i))specks.push(u.pos,L,px,dist,!!u.wreck);continue;}const lod=opt.lod&&px<44&&!u.piece/* a piece may be an engine alone */&&(!u.turrets||a.surfaceTurrets);
   this.meshes=a.meshes;this.off=u.pos;this.modelCenter=u.center||a.center;this.modelYaw=u.yaw||0;this.modelRot=u.rot||null;this.paint=a.paint||'neutral';
   this.engineTint=a.engine&&a.engine!=='blue'?C.engineGlowRGB(a.engine):null;this.engineK=1.25*fleetEngineOutput(u);
   // A piece of a broken ship: the part of the model inside its box, turned about its own centre, scorched, its torn edges glowing.
-  this.clip=u.clip?u.clip.hi:null;this.clipLo=u.clip?u.clip.lo:null;this.seam=u.seam||null;this.char=u.char||0;this.burns=lod&&px<14?null:burnUniforms(u.burns);this.unitMove=this.motion?unitStreak(this.motion,u,L,dist,focal):null;this.piece=u.piece?{...u.piece,asset:a}:null;if(u.clip||u.piece)gl.disable(gl.CULL_FACE);this.setLights(a.lights);this.sourceRed=a.reference==='venator';this.hullLength=a.length;const R=u.rot||yawMatrix(this.modelYaw),rv=v=>[R[0]*v[0]+R[3]*v[1]+R[6]*v[2],R[1]*v[0]+R[4]*v[1]+R[7]*v[2],R[2]*v[0]+R[5]*v[1]+R[8]*v[2]];
+  this.clip=u.clip?u.clip.hi:null;this.clipLo=u.clip?u.clip.lo:null;this.seam=u.seam||null;this.char=u.char||0;this.burns=lod&&px<14?null:burnUniforms(u.burns);this.unitMove=this.motion?unitStreak(this.motion,u,L,dist,focal):null;this.piece=u.piece?{...u.piece,asset:a}:null;this.hot=u.hot||null;this.hurt=null;if(!u.piece&&!lod&&px>=((this.renderScale||1)<1?150:60)/* a device that is short of time cuts only what is large on the screen */&&(this.burns?.open||u.hot)&&this.wreckProgram()){const b=a.bounds;this.hurt=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2,2/Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])];}if(u.clip||u.piece||this.hurt)gl.disable(gl.CULL_FACE);this.setLights(a.lights);this.sourceRed=a.reference==='venator';this.hullLength=a.length;const R=u.rot||yawMatrix(this.modelYaw),rv=v=>[R[0]*v[0]+R[3]*v[1]+R[6]*v[2],R[1]*v[0]+R[4]*v[1]+R[7]*v[2],R[2]*v[0]+R[5]*v[1]+R[8]*v[2]];
   // A ship dropping out of (or into) hyperspace is drawn stretched along its
   // own length with the bow held in place, and washed toward blue-white.
   const sx=u.stretch||1;this.unitScl=sx!==1?[sx,1,1]:null;this.unitFlash=u.flash||0;if(sx!==1&&a.bounds)this.modelCenter=[a.center[0]+a.bounds[3]*(sx-1),a.center[1],a.center[2]];const center=this.modelCenter;this.linkSet=sx===1&&!u.piece/* its lists hold what is drawn */?linkSet(a,u.links,{rot:R,off:u.pos,center},u.only):null;
@@ -6326,24 +6723,25 @@ Renderer.prototype.drawFleet=function(m,opt){
    if(!lod){gl.disable(gl.CULL_FACE);for(const name of foil.meshes)if(['fits','refFits'].includes(foil.kinds?.[name]||MESH_SOURCE[name]))this.drawMesh(name,m,1);gl.enable(gl.CULL_FACE);}
    this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;this.unitScl=scale;this.linkSet=K;this.shTile=tile;
   }
-  if(lod||u.wreck){if(u.wreck&&!lod){gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);this.linkSet=null;this.piece=null;/* 2026-12-25 the turrets that stood on this piece go with it */for(const t of u.turrets||[]){const q=rv([t.pivot[0]-center[0],t.pivot[1]-center[1],t.pivot[2]-center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-eye[0],this.off[1]-eye[1],this.off[2]-eye[2]),focal),m,1);}this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}this.linkSet=null;this.piece=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.unitMove=null;gl.enable(gl.CULL_FACE);continue;}
+  if(lod||u.wreck){if(u.wreck&&!lod){gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);this.linkSet=null;this.piece=null;this.hurt=null;/* 2026-12-25 the turrets that stood on this piece go with it */for(const t of u.turrets||[]){if(holed(u.burns,t.pivot))continue;const q=rv([t.pivot[0]-center[0],t.pivot[1]-center[1],t.pivot[2]-center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-eye[0],this.off[1]-eye[1],this.off[2]-eye[2]),focal),m,1);}if(!u.piece&&!u.clip&&(!u.only||u.only.includes(-1)))for(const door of a.doors||[]){this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;this.drawMesh(door.name,m,1,0);}/* a hull that goes down whole keeps its hatches, shut */this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}this.linkSet=null;this.piece=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.hurt=null;this.unitMove=null;gl.enable(gl.CULL_FACE);continue;}
   for(const door of a.doors||[]){const delta=[0,0,0],opening=fleetHatchOpening(u,door,opt.mode);if(door.flap&&opening>0){const F=flapPose({rot:R,off:u.pos,center},door.flap,opening),tile=this.shTile;this.off=F.off;this.modelCenter=F.center;this.modelRot=F.rot;if(tile?.M)this.shTile={...tile,M:M4.mul(tile.M,F.T)};this.drawMesh(door.name,m,1,0);this.shTile=tile;this.modelCenter=center;this.modelRot=u.rot||null;continue;}delta[door.axis]=door.side*door.travel*opening;const q=rv(delta);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.drawMesh(door.name,m,1,0);}this.off=u.pos;
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);this.drawMesh('hatchOpen',m,1);gl.disable(gl.POLYGON_OFFSET_FILL);shields.push({u,a,names:['hatchRay',...(a.rays||[]).filter(r=>fleetHatchOpening(u,r,opt.mode)>0).map(r=>r.name)]});gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);
   this.linkSet=null;/* a turret comes with its whole pose */
-  if(!lod&&sx<1.02){const tile=this.shTile,linkOf=n=>(a.turrets||[]).find(r=>r.mesh===n||r.bodyMesh===n||r.baseMesh===n)?.link,fe=this.eye(),ff=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2));for(const t of fleetTurretList(a,u)){const q=rv([t.pivot[0]-a.center[0],t.pivot[1]-a.center[1],t.pivot[2]-a.center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);if(tile?.linkM){const M=tile.linkM[linkOf(t.mesh)];this.shTile=M?{...tile,M}:tile;}else if(tile?.foilM){const M=tile.foilM[(a.turrets||[]).find(r=>r.mesh===t.mesh||r.bodyMesh===t.mesh||r.baseMesh===t.mesh)?.foilId];this.shTile=M?{...tile,M}:tile;}this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-fe[0],this.off[1]-fe[1],this.off[2]-fe[2]),ff),m,1);}this.shTile=tile;this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}
-  this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.unitMove=null;
+  if(!lod&&sx<1.02){const tile=this.shTile,linkOf=n=>(a.turrets||[]).find(r=>r.mesh===n||r.bodyMesh===n||r.baseMesh===n)?.link,fe=this.eye(),ff=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2));this.hurt=null;for(const t of fleetTurretList(a,u)){if(holed(u.burns,t.pivot))continue;const q=rv([t.pivot[0]-a.center[0],t.pivot[1]-a.center[1],t.pivot[2]-a.center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);if(tile?.linkM){const M=tile.linkM[linkOf(t.mesh)];this.shTile=M?{...tile,M}:tile;}else if(tile?.foilM){const M=tile.foilM[(a.turrets||[]).find(r=>r.mesh===t.mesh||r.bodyMesh===t.mesh||r.baseMesh===t.mesh)?.foilId];this.shTile=M?{...tile,M}:tile;}this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-fe[0],this.off[1]-fe[1],this.off[2]-fe[2]),ff),m,1);}this.shTile=tile;this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}
+  this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.hurt=null;this.unitMove=null;
   this.shTile=null;for(const t of u.targets||[]){this.off=t.pos;this.modelCenter=[0,0,0];this.modelRot=t.rot||MAT3_I;this.drawMesh('trialTarget',m,1);}
   gl.enable(gl.CULL_FACE);
  }
  if(this._post)gl.colorMask(true,true,true,false);/* 2026-12-27 what is laid over the hulls from here on keeps the mark (and the streaks) of the hull under it */
  // Shields go on after every hull so a translucent field never hides a ship behind it.
  for(const {u,a,names} of shields){if((u.stretch||1)!==1)continue;this.meshes=a.meshes;this.off=u.pos;this.modelCenter=a.center;this.modelYaw=u.yaw||0;this.modelRot=u.rot||null;this.drawRays(m,names,1);}
- }finally{this.piece=null;this.blast=null;this.linkSet=null;this.shTile=null;this.meshes=old;this.off=off;this.modelCenter=null;this.modelYaw=0;this.modelRot=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.unitMove=null;this.engineTint=null;this.engineK=1;}
+ }finally{this.piece=null;this.blast=null;this.linkSet=null;this.shTile=null;this.meshes=old;this.off=off;this.modelCenter=null;this.modelYaw=0;this.modelRot=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.hurt=null;this.unitMove=null;this.engineTint=null;this.engineK=1;}
  {const T=this.figShade;this.figShade=null;/* of this picture only */if(this.figs?.n)this.drawFigures(m,opt,T);/* 2026-12-26 */if(this.men?.n)this.drawSoldiers(m,opt,T);/* 2026-12-27 */}
- if(opt.doors?.length)this.drawDoors(m,opt.doors);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.disable(gl.CULL_FACE);if(!opt.planet){this.drawLines('fleetGrid',m,.65);gl.disable(gl.DEPTH_TEST);this.drawLines('fleetOrders',m,.8);gl.enable(gl.DEPTH_TEST);this.drawLines('fleetShots',m,1);}
+ if(this.scrap?.length){gl.disable(gl.CULL_FACE);this.drawScrap(m,this.blast);}if(opt.doors?.length)this.drawDoors(m,opt.doors);
+ gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.disable(gl.CULL_FACE);if(!opt.planet){this.drawLines('fleetGrid',m,.65);gl.disable(gl.DEPTH_TEST);this.drawLines('fleetOrders',m,.8);gl.enable(gl.DEPTH_TEST);this.drawLines('fleetShots',m,1);}
  // Drive glow and the aft plume rise continuously from zero with actual
  // output. Removing idle floors also extinguishes a just-stopped drive.
- const gp=[],gc=[],gs=[];for(const u of opt.fleet){if(u.dead||u.hidden||u.wreck||(u.stretch||1)>1.05)continue;const a=this.fleetCache?.get(u.key);if(!a)continue;
+ const gp=[],gc=[],gs=[];for(const u of opt.fleet){if(u.dead||u.hidden||u.wreck||(u.stretch||1)>1.05)continue;const a=fleetModel(this.fleetCache,u.key);if(!a)continue;
   const t=fleetEngineOutput(u);if(!(t>0))continue;
   const R=u.rot||yawMatrix(u.yaw||0),rgb=C.engineGlowRGB(a.engine),al=Math.round(240*t),sk=5*t,pl=t;
   for(const group of [{glow:a.glow},...(a.foils||[]).map(f=>({glow:f.glow,T:foilTransform(f,u.foils?.[f.id])})),...(a.links||[]).filter(l=>l.glow?.length).map(l=>({glow:l.glow,T:linkTransform(u.links?.[a.links.indexOf(l)])}))]){const aft=mat3Point(R,group.T?group.T.direction([-1,0,0]):[-1,0,0]);for(let i=0;i<(group.glow||[]).length;i+=4){const p=group.glow.slice(i,i+3),q=group.T?group.T.point(p):p,x=q[0]-a.center[0],y=q[1]-a.center[1],z=q[2]-a.center[2],px=u.pos[0]+R[0]*x+R[3]*y+R[6]*z,py=u.pos[1]+R[1]*x+R[4]*y+R[7]*z,pz=u.pos[2]+R[2]*x+R[5]*y+R[8]*z,sz=group.glow[i+3];
@@ -6354,9 +6752,11 @@ Renderer.prototype.drawFleet=function(m,opt){
  // of at least FLEET_SPECK.px pixels, fading with distance down to FLEET_SPECK.minPx of projected length. Beyond the far
  // plane it is drawn on the same line of sight inside it, scaled so its size on screen is unchanged (at most FLEET_SPECK.maxPx).
  // A ship large enough on screen to model is never a speck: the far plane reaches it (fleetFarPlane).
+ if(opt.specks)specks.push(...opt.specks);/* 2026-12-28 what fights on the ground, seen from high above: [place, length, its pixels, how far, colour] … */
+ if(opt.marks){const M=opt.marks,n=M.length/3,p=new Float32Array(3*n),c=new Uint8Array(4*n),s=new Float32Array(n);for(let i=0;i<n;i++){const q=M[3*i],d=Math.hypot(q[0]-eye[0],q[1]-eye[1],q[2]-eye[2]),k=d>speckFar?speckFar/d:1;p.set(k<1?eye.map((x,j)=>x+(q[j]-x)*k):q,3*i);s[i]=M[3*i+1]*k;c.set(M[3*i+2],4*i);}this.setPoints('landMarks',p,c,s);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_COLOR);this.drawPoints('landMarks',m,[0,0,0],1,2,false);}/* and its flashes and dust: [place, size m, colour] … */
  if(specks.length){const sp=[],sc=[],ss=[],far=speckFar;for(let i=0;i<specks.length;i+=5){const pos=specks[i],L=specks[i+1],px=specks[i+2],dist=specks[i+3],wreck=specks[i+4],k=dist>far?far/dist:1;
-   sp.push(eye[0]+(pos[0]-eye[0])*k,eye[1]+(pos[1]-eye[1])*k,eye[2]+(pos[2]-eye[2])*k);const fade=Math.max(L>=FLEET_SPECK.alwaysL?FLEET_SPECK.floorAlpha:0,Math.min(1,.35+.65*Math.max(0,Math.min(px,2.2)-FLEET_SPECK.minPx)/(2.2-FLEET_SPECK.minPx))),c=wreck?FLEET_SPECK.wreck:FLEET_SPECK.color;sc.push(c[0],c[1],c[2],Math.round(255*fade*(wreck?.6:1)));ss.push(Math.min(L*k,FLEET_SPECK.maxPx*k*dist/focal)/* a speck stays a speck: never larger than maxPx on screen */);}
-  this.setPoints('fleetSpeck',new Float32Array(sp),new Uint8Array(sc),new Float32Array(ss));gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);this.drawPoints('fleetSpeck',m,[0,0,0],1,FLEET_SPECK.px,false);}
+   sp.push(eye[0]+(pos[0]-eye[0])*k,eye[1]+(pos[1]-eye[1])*k,eye[2]+(pos[2]-eye[2])*k);const fade=Math.max(L>=FLEET_SPECK.alwaysL?FLEET_SPECK.floorAlpha:0,Math.min(1,.35+.65*Math.max(0,Math.min(px,2.2)-FLEET_SPECK.minPx)/(2.2-FLEET_SPECK.minPx))),c=Array.isArray(wreck)?wreck:wreck?FLEET_SPECK.wreck:FLEET_SPECK.color;sc.push(c[0],c[1],c[2],Math.round(255*fade*(wreck===true?.6:1)));ss.push(Math.min(L*k,FLEET_SPECK.maxPx*k*dist/focal)/* a speck stays a speck: never larger than maxPx on screen */);}
+  this.setPoints('fleetSpeck',new Float32Array(sp),new Uint8Array(sc),new Float32Array(ss));gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_COLOR);/* 2026-12-28 over a planet the rim of the points was black */this.drawPoints('fleetSpeck',m,[0,0,0],1,FLEET_SPECK.px,false);}
  this.setPoints('fleetGlow',new Float32Array(gp),new Uint8Array(gc),new Float32Array(gs));if(opt.ground)this.drawCars(m,opt.ground);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);this.drawPoints('fleetGlow',m,[0,0,0],1,2,false);if(opt.planet||opt.hyper||opt.sky){if(!opt.hyper&&!opt.noDust)this.drawPoints('trialDust',m,[0,0,0],1,1,false);if(opt.ground){/* 2026-12-24 the dust a foot raises: a haze that brightens but does not glow */gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_COLOR);this.drawPoints('trialPuff',m,[0,0,0],1,1,false);}gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);this.drawShocks('trialShocks',m);if(this.puffs?.trialPuffs?.count)this.drawPuffs('trialPuffs',m);this.drawShocks('trialFlashes',m);/* 2026-12-25 fire and smoke */gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);this.drawLines('trialBeams',m,1);if(this.bars?.trialBars?.count){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);this.drawBars('trialBars',m);}/* 2026-12-24 bolts with a color of their own */gl.blendFunc(gl.ONE,gl.ONE);this.drawPoints('trialFx',m,[0,0,0],1,2,false);this.drawPoints('trialBolts',m,[0,0,0],1,2,false);if(!opt.hyper)this.drawPoints('trialCraft',m,[0,0,0],1,2,false);}
  gl.depthMask(true);
 };
@@ -6470,9 +6870,10 @@ class CompatRenderer {
   if(this.fleetCache.has(key))return this.fleetCache.get(key);
   const meshes={},extra=[];
   for(const [name,m] of Object.entries(data.meshes)){if(!m.geo)continue;const item={geo:m.geo,count:m.geo.ni};if(name.startsWith('slideDoor')||name.startsWith('refSlideDoor'))extra.push({name,...item});else meshes[name]=item;}
-  const asset={meshes,extra,doors:data.doors||[],rays:data.rays||[],foils:data.foils||[],links:data.links||[],rig:data.rig||null,turrets:data.turrets||[],surfaceTurrets:!!data.surfaceTurrets,center:data.center,bounds:data.bounds,length:data.length,glow:data.glow||[],lights:data.lights};this.fleetCache.set(key,asset);return asset;
+  const asset={meshes,extra,doors:data.doors||[],rays:data.rays||[],foils:data.foils||[],links:data.links||[],rig:data.rig||null,turrets:data.turrets||[],surfaceTurrets:!!data.surfaceTurrets,center:data.center,bounds:data.bounds,length:data.length,glow:data.glow||[],lights:data.lights};this.fleetCache.set(key,asset);dropStand(this,key);return asset;
  }
  pruneFleet(keys){for(const key of this.fleetCache.keys())if(!keys.has(key))this.fleetCache.delete(key);}
+ standFleet(key,p){return Renderer.prototype.standFleet.call(this,key,p);}
  draw(opt={}){
   if(this.disposed)return false;this.resize();const w=this.canvas.width,h=this.canvas.height,ctx=this.ctx,m=this.matrices();
   const sunColor=stellarLightColor(opt.planet);this.solarLight=sunColor.some(v=>v!==1)&&!opt.hyper?sunColor:null;this.solarDirection=this.solarLight?C.norm(opt.planet.sun):null;
@@ -6484,7 +6885,7 @@ class CompatRenderer {
   const external=['hull','struct','plate','surfaceArmor','surfaceDevices','surfaceDetail','refHull','refStruct','refHatches','gen','shield','hyper','engine','refEngine','nozzle','hangar','fits','refFits','hatchOpen','hatchRay','preview','previewRef','previewFits','previewRefFits'];
   const inside=['plant','refPlant','interior'];
   if(opt.fleet){const eye=this.eye(),focal=h/(2*Math.tan((this.cam.fov||.72)/2)),shell=new Set(['hull','struct','plate','surfaceArmor','refHull','refStruct']);this.lodSkipped=0;for(const unit of opt.fleet){
-   if(unit.dead||unit.hidden)continue;const a=this.fleetCache.get(unit.key);if(!a)continue;this.portColor=a.lights==='off'?null:SHIP_LIGHTS[a.lights]||SHIP_LIGHTS.white;
+   if(unit.dead||unit.hidden)continue;const a=fleetModel(this.fleetCache,unit.key);if(!a)continue;this.portColor=a.lights==='off'?null:SHIP_LIGHTS[a.lights]||SHIP_LIGHTS.white;
    const px=(a.length||a.bounds?.[3]-a.bounds?.[0]||300)*focal/Math.max(1,C.len(C.sub(unit.pos,eye)));if(opt.lod&&px<2.2){this.lodSkipped++;continue;}const lod=opt.lod&&px<44&&(!unit.turrets||a.surfaceTurrets),names=lod?external.filter(n=>shell.has(n)):external;
    const R=unit.rot||yawMatrix(unit.yaw||0),sx=unit.stretch||1,center=sx!==1&&a.bounds?[a.center[0]+a.bounds[3]*(sx-1),a.center[1],a.center[2]]:unit.center||a.center;
    const base={off:unit.pos,center:[center[0]/sx,center[1],center[2]],rot:mat3Mul(R,[sx,0,0,0,1,0,0,0,1])};
@@ -7614,6 +8015,6 @@ Renderer.prototype.drawSoldiers = function (m, opt, shade) {
 };
 // ---------- end of soldiers ----------
 
-return {linkSpans, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose};
+return {linkSpans, thriftyGL, standGeometry, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landOwners, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, landRead, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTints, GLOBE, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose};
 })();
 
