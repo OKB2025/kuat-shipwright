@@ -86,7 +86,8 @@ test('what a lead keeps on a unit does not leak into the landings, the later wav
  const p = clash('republic', 'cis', 15, 2, {lead: 'assist'});p.sides[0].ai = false;p.sides[0].assist = true;G.start(p);while (p.time < 1200 && !p.units.some(u => u.side === 0 && u.shade && u.n > 0)) G.step(p, 1);const u = p.units.find(u => u.side === 0 && u.shade && u.n > 0);assert.ok(u);G.order(p, [u.id], {type: 'move', to: [1500, 1000]});assert.equal(u.shade, null);
 });
 
-test('a big clash stays light', () => { const b = clash('cis', 'empire', 28, 2, {guard: 1});G.start(b);const t0 = performance.now();let s = 0;while (!b.result && b.time < 900) { G.step(b, 1);s++; }const ms = (performance.now() - t0) / s;assert.ok(b.units.length > 50);assert.ok(ms < 4, `${ms.toFixed(2)} ms a second of battle`); });
+// 2026-12-29 the lightest of three runs, was the first alone: that one held the engine's compiling too (5.2 to 6.0 ms, then 3.0 to 3.5 on one machine), so the same code passed or failed by the machine (c5db9713 and 48edd75f alike). The limit is the same.
+test('a big clash stays light', () => { let ms = Infinity;for (let k = 0; k < 3; k++) { const b = clash('cis', 'empire', 28, 2, {guard: 1});G.start(b);const t0 = performance.now();let s = 0;while (!b.result && b.time < 900) { G.step(b, 1);s++; }ms = Math.min(ms, (performance.now() - t0) / s);assert.ok(b.units.length > 50); }assert.ok(ms < 4, `${ms.toFixed(2)} ms a second of battle`); });
 
 test('every new text reads in English', () => {
  const jp = /[぀-ヿ㐀-鿿]/, ok = s => { const o = I.t(s);assert.doesNotMatch(o, jp, s + ' => ' + o); };
