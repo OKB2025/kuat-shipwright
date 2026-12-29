@@ -1,5 +1,5 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
-const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),c=vm.createContext({console,navigator:{language:'en-US'}}),run=code=>vm.runInContext(code,c),plain=value=>JSON.parse(JSON.stringify(value));
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),c=vm.createContext({console,navigator:{language:'en-US'},OPR:{open:false}/* 2026-12-30 the plan's screen is shut (#425) */}),run=code=>vm.runInContext(code,c),plain=value=>JSON.parse(JSON.stringify(value));
 for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/gfx.js','js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),c,{filename:file});
 const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
 function section(start,end){const a=app.indexOf(start),b=app.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);run(app.slice(a,b));}
