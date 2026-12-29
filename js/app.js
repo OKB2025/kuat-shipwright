@@ -348,7 +348,7 @@ function el(tag, cls, text) { const e = D.createElement(tag);if (cls) e.classNam
 function openDiag() {
   if (!S.diag) {
     const d = el('div', 'ks-paddiag');d.id = 'padDiag';d.setAttribute('role', 'dialog');d.setAttribute('aria-modal', 'true');d.setAttribute('aria-label', 'ゲームパッドの診断と設定');d.hidden = true;
-    d.innerHTML = `<div class="pd-card"><header class="pd-head"><h2>ゲームパッドの診断と設定</h2><button type="button" class="btn ghost sm" data-pd="close">閉じる</button></header>
+    d.innerHTML = `<div class="pd-card"><header class="pd-head"><button type="button" class="btn win-b" data-pd="close" aria-label="戻る"><svg class="dk-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2>ゲームパッドの診断と設定</h2></header>
 <p class="pd-status" data-pd-status role="status" aria-live="polite"></p>
 <div class="pd-pads" data-pd-pads></div>
 <section class="pd-live"><h3>入力の状態（ボタンを押して確認）</h3><p class="pd-meta"><span>割当方式</span> <b data-pd-mapping data-l10n-skip>—</b> · <span>ID</span> <b data-pd-id data-l10n-skip>—</b></p>
@@ -472,19 +472,19 @@ function style() {
   s.textContent = `.ks-padfocus{outline:2px solid #f0a03a!important;outline-offset:2px;box-shadow:0 0 0 4px rgba(240,160,58,.25)!important}
 .ks-padcursor{position:fixed;left:0;top:0;width:32px;height:32px;z-index:2147483000;pointer-events:none;filter:drop-shadow(0 0 2px #000)}
 .ks-padcursor svg{width:32px;height:32px;fill:none;stroke:#f0a03a;stroke-width:2}.ks-padcursor.down svg{stroke:#fff;stroke-width:3}
-.ks-paddiag{position:fixed;inset:0;z-index:2147482000;background:rgba(5,10,14,.94);overflow:auto;color:#dbe7ec;font-size:13px;padding:max(10px,env(safe-area-inset-top)) 12px 16px}
-.ks-paddiag[hidden]{display:none}.pd-card{max-width:980px;margin:0 auto;display:grid;gap:10px}
-.pd-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.pd-head h2{font-size:16px;margin:0}
-.pd-status{margin:0;padding:8px 10px;border-radius:6px;border:1px solid #34505e;background:#14232c}.pd-status[data-kind=noapi],.pd-status[data-kind=insecure]{border-color:#c0583a;background:#2a1612}.pd-status[data-kind=none]{border-color:#b08a3a}
-.pd-choice{border:1px solid #34505e;border-radius:6px;display:flex;flex-wrap:wrap;gap:6px 14px;padding:6px 10px}.pd-choice label{display:flex;gap:6px;align-items:center}.pd-choice small{opacity:.7}
-.ks-paddiag h3{font-size:13px;margin:4px 0 6px;color:#9fc3d3}.pd-meta,.pd-last{margin:2px 0;word-break:break-all}
-.pd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:4px}.pd-b{position:relative;border:1px solid #34505e;border-radius:5px;padding:4px 6px;overflow:hidden;min-height:38px}
-.pd-b i{position:absolute;left:0;bottom:0;width:100%;height:0;background:rgba(240,160,58,.35)}.pd-b.on{border-color:#f0a03a}.pd-b b,.pd-b small{position:relative;display:block}.pd-b small{font-size:10px;opacity:.8;line-height:1.2}
-.pd-axes{display:grid;gap:3px;margin-top:6px}.pd-a{display:grid;grid-template-columns:34px 1fr 44px;gap:6px;align-items:center}.pd-a small{grid-column:2/4;font-size:10px;opacity:.75;margin-top:-2px}
-.pd-bar{position:relative;height:10px;border:1px solid #34505e;border-radius:3px}.pd-bar i{position:absolute;top:0;bottom:0;background:#68c2db}
-.pd-row{display:grid;grid-template-columns:120px 1fr 44px;gap:8px;align-items:center;margin:4px 0}.pd-check{grid-template-columns:auto 1fr}.pd-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.pd-remap{margin:6px 0 0;padding:8px;border:1px solid #f0a03a;border-radius:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.pd-remap[hidden]{display:none}
-.pd-table{border-collapse:collapse;width:100%;font-size:12px}.pd-table th,.pd-table td{border-bottom:1px solid #24394400;border-top:1px solid #243944;padding:4px 6px;text-align:left;vertical-align:top}
+.ks-paddiag{position:fixed;inset:0;z-index:2147482000;background:var(--space);overflow:auto;color:var(--fg);font-size:13.5px;padding:0 max(14px,var(--sa-right,0px)) max(16px,var(--sa-bottom,0px)) max(14px,var(--sa-left,0px))}
+.ks-paddiag[hidden]{display:none}.pd-card{max-width:980px;margin:0 auto;display:grid;gap:10px;align-items:start}
+.pd-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:max(8px,var(--sa-top,0px)) 0 8px;background:var(--space)}.pd-head h2{flex:1;font-size:18px;margin:0}
+.pd-status{margin:0;padding:11px 14px;border-radius:12px;border:1px solid var(--line-2);background:var(--panel-2)}.pd-status[data-kind=noapi],.pd-status[data-kind=insecure]{border-color:var(--bad)}.pd-status[data-kind=none]{border-color:var(--warn)}
+.pd-choice{border:1px solid var(--line-2);border-radius:12px;display:flex;flex-wrap:wrap;gap:6px 14px;padding:6px 12px}.pd-choice label{display:flex;gap:9px;align-items:center;min-height:44px}.pd-choice small{color:var(--muted)}
+.pd-card>section{padding:10px 14px 12px;border:1px solid var(--line-2);border-radius:14px;background:var(--panel)}.ks-paddiag h3{font-size:14px;margin:4px 0 8px}.pd-meta,.pd-last{margin:4px 0;word-break:break-all}
+.pd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}.pd-b{position:relative;border:1px solid var(--line-2);border-radius:10px;padding:5px 8px;overflow:hidden;min-height:44px;background:var(--panel-2)}
+.pd-b i{position:absolute;left:0;bottom:0;width:100%;height:0;background:rgba(240,160,58,.35)}.pd-b.on{border-color:var(--accent)}.pd-b b,.pd-b small{position:relative;display:block}.pd-b small{font-size:11.5px;color:var(--muted);line-height:1.25}
+.pd-axes{display:grid;gap:5px;margin-top:8px}.pd-a{display:grid;grid-template-columns:34px 1fr 44px;gap:8px;align-items:center}.pd-a small{grid-column:2/4;font-size:11.5px;color:var(--muted);margin-top:-2px}
+.pd-bar{position:relative;height:10px;border:1px solid var(--line-2);border-radius:5px}.pd-bar i{position:absolute;top:0;bottom:0;background:var(--cyan)}
+.pd-row{display:grid;grid-template-columns:120px 1fr 44px;gap:10px;align-items:center;min-height:44px;margin:0}.pd-row input[type=range]{height:44px;margin:0;accent-color:var(--accent)}.pd-check{grid-template-columns:auto 1fr}.pd-check input{width:22px;height:22px;margin:0;accent-color:var(--accent)}.pd-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.pd-remap{margin:8px 0 0;padding:10px;border:1px solid var(--accent);border-radius:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pd-remap[hidden]{display:none}
+.pd-table{border-collapse:collapse;width:100%;font-size:12.5px}.pd-table th,.pd-table td{border-top:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
 @media (min-width:760px){.pd-card{grid-template-columns:1fr 1fr}.pd-head,.pd-status,.pd-pads{grid-column:1/3}}
 .ks-padentry{white-space:nowrap}`;
   D.head.appendChild(s);
@@ -1928,12 +1928,12 @@ const settings = {
 
 // ---------- the settings control (scoped .ksa-* styles, app tokens with fallbacks) ----------
 const CSS = '.ksa{display:grid;gap:8px;font:13px/1.4 var(--font-ui,system-ui,sans-serif);color:var(--fg,#dbe5e8)}' +
- '.ksa-mute{justify-self:start;display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:4px 12px 4px 9px;border-radius:8px;border:1px solid var(--line-2,#2e404b);background:var(--raise,#1a2730);color:inherit;font:inherit;font-weight:700;cursor:pointer}' +
+ '.ksa-mute{justify-self:start;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 16px 4px 12px;border-radius:11px;border:1px solid var(--line-2,#2e404b);background:var(--raise,#1a2730);color:inherit;font:inherit;font-weight:700;cursor:pointer}' +
  '.ksa-mute svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ksa-x,.ksa-mute[aria-pressed=true] .ksa-w{display:none}' +
  '.ksa-mute[aria-pressed=true]{color:var(--accent,#f0a03a);border-color:var(--accent,#f0a03a);background:var(--accent-soft,rgba(240,160,58,.15))}.ksa-mute[aria-pressed=true] .ksa-x{display:inline}' +
  '.ksa-row{display:grid;grid-template-columns:4.4em minmax(0,1fr) 2.4em;align-items:center;gap:10px}.ksa-l{font-size:12.5px;color:var(--muted,#8fa2ab)}' +
- '.ksa-row input{width:100%;min-width:0;margin:0;accent-color:var(--accent,#f0a03a)}.ksa-v{font:600 14px/1 var(--font-display,system-ui,sans-serif);font-variant-numeric:tabular-nums;text-align:right}.ksa-muted .ksa-row{opacity:.5}' +
- '.ksa-seg{grid-column:2/4;justify-self:start;display:inline-flex;border:1px solid var(--line-2,#2e404b);border-radius:8px;overflow:hidden}.ksa-seg button{border:0;background:none;color:inherit;font:inherit;font-weight:700;padding:4px 12px;min-height:30px;cursor:pointer}.ksa-seg button+button{border-left:1px solid var(--line-2,#2e404b)}.ksa-seg button[aria-pressed=true]{background:var(--accent,#f0a03a);color:var(--accent-ink,#1c1306)}.ksa-row[hidden]{display:none}';
+ '.ksa-row input{width:100%;min-width:0;height:44px;margin:0;accent-color:var(--accent,#f0a03a)}.ksa-v{font:600 14px/1 var(--font-display,system-ui,sans-serif);font-variant-numeric:tabular-nums;text-align:right}.ksa-muted .ksa-row{opacity:.5}' +
+ '.ksa-seg{grid-column:2/4;justify-self:start;display:inline-flex;gap:6px}.ksa-seg button{border:1px solid var(--line-2,#2e404b);border-radius:11px;background:var(--panel-2,#142027);color:inherit;font:inherit;font-weight:700;padding:4px 16px;min-height:44px;cursor:pointer}.ksa-seg button[aria-pressed=true]{border-color:var(--accent,#f0a03a);background:var(--accent-soft,rgba(240,160,58,.15));color:var(--accent,#f0a03a)}.ksa-row[hidden]{display:none}';
 function mountSettings(el) {
  if (!hasDoc || !el || !el.appendChild) return null;
  if (!document.getElementById('ksa-style')) { const st = document.createElement('style'); st.id = 'ksa-style'; st.textContent = CSS; (document.head || document.documentElement).appendChild(st); }
@@ -2896,17 +2896,6 @@ function envHit(o, d, clip, opts) {
     const step = (h.t - acc) + 0.05; acc += step; oo = C.add(oo, C.mul(d, step));
   }
   return null;
-}
-function sectionHit(o, d, clip) {
-  if (!clip) return null;
-  let t = 0, n = null;
-  for (let a = 0; a < 3; a++) {
-    if (o[a] > clip[a]) { if (d[a] >= 0) return null; const ta = (clip[a] - o[a]) / d[a]; if (ta > t) { t = ta; n = [0, 0, 0]; n[a] = 1; } }
-  }
-  if (!n) return null;
-  const q = C.add(o, C.mul(d, t + 0.01));
-  if (!visibleAt(q, clip) || !C.inEnv(ship, q)) return null;
-  return {t, p: q, n, kind: 'section'};
 }
 let enginePickCache=null;
 // Keep locally computed authoring geometry across pointer events and worker
@@ -4142,7 +4131,6 @@ function selectAeroPart(k){
 }
 // Legacy recent selections resolve to the actual wing catalogue item.
 function wingPresetCard(){return partCard('wing',st.part==='wing');}
-function selectWingPreset(){selectAeroPart('wing');}
 function solarPresetSettings(shape,chord){return {panelFold:shape.panelFold,panelKnee:shape.panelKnee,panelBracing:shape.panelBracing,panelSparX:shape.panelSparX,...(Number.isFinite(shape.frameRatio)?{panelFrame:chord*shape.frameRatio}:{}),...(Number.isFinite(shape.ribRatio)?{panelRib:chord*shape.ribRatio}:{})};}
 function aeroPresetRows(k){return k==='solarPanel'?[['hex','六角形（TIE/ln型）'],['interceptor','切欠き形（TIE/in型）'],['bomber','折れ曲がり（TIE/sa型）']]:[['taper','先細り'],['straight','直線翼'],['swept','後退翼'],['forward','前進翼'],['delta','デルタ翼'],['doubleDelta','ダブルデルタ翼']];}
 function aeroPreset(k,key,tipSide=1){
@@ -5924,12 +5912,12 @@ function designUIPanel(){
  if(designUI.source!==ship){delete st.newTechGen;delete st.newEngineCoreId;delete st.lastEngineCore;designUI.source=ship;designUICancel();designUI.parentId=null;designUI.hostId=null;designUI.mode=null;designUI.continuous=false;designUI.drawer=false;designUI.info=null;designUI.layout=null;}
  const layout=designUI.layout||'new';
  document.body.classList.toggle('designer-ui',active);document.body.classList.toggle('design-sheet-open',false);document.body.classList.toggle('design-new-open',active&&designUI.drawer&&layout==='new');document.body.classList.toggle('design-editor-open',active&&designUI.drawer&&['edit','list','performance','zones','decks','planned','gunsys'].includes(layout));
- dock.dataset.designLayout=layout;dock.classList.toggle('design-open',active&&designUI.drawer);dock.classList.toggle('design-details',false);dock.classList.toggle('design-editing',active&&layout==='edit');
+ dock.dataset.designLayout=layout;document.body.classList.toggle('design-side',active&&designUI.drawer&&['edit','list','performance','zones','gunsys'].includes(layout));dock.classList.toggle('design-open',active&&designUI.drawer);dock.classList.toggle('design-details',false);dock.classList.toggle('design-editing',active&&layout==='edit');
  const footer=$('[data-design-modal-actions]');if(footer)footer.hidden=!(active&&designUI.drawer&&layout==='new');
  if(!active&&typeof motionPanelSync==='function')motionPanelSync(false);/* 2026-12-24 */
  if(!active){designUIEditFooter(false);designUIInfoPanel();return;}
  const title=$('#designDrawerTitle');if(title)title.textContent=layout==='list'?'設置一覧':layout==='zones'?'区画割':layout==='decks'?'甲板':layout==='planned'?'想定搭載':layout==='gunsys'?'システム設計':layout==='performance'?'性能':layout==='edit'?'配置済み部品の編集':'新規配置';
- const close=$('#dock .design-drawer-head [data-design-action="close"]');if(close){const editing=layout==='edit';/* 2c closing the edit window applies the edit; 取消（破棄） is in the footer */close.textContent=T(layout==='new'?'取消':editing?'閉じる（適用）':'閉じる');close.setAttribute('aria-label',T(layout==='new'?'取消':editing?'閉じる（変更を適用）':'パネルを閉じる'));}
+ const close=$('#dock .design-drawer-head [data-design-action="close"]');if(close){const editing=layout==='edit';/* 2c closing the edit window applies the edit; 取消（破棄） is in the footer */close.textContent=T(layout==='new'?'取消':editing?'閉じる（適用）':'閉じる');close.classList.toggle('x',layout!=='new'&&!editing);if(close.classList.contains('x'))close.innerHTML=deckIcon('close');close.setAttribute('aria-label',T(layout==='new'?'取消':editing?'閉じる（変更を適用）':'パネルを閉じる'));}
  $$('#designMenu [data-design-space]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.designSpace===designUI.space)));
  $$('#designMenu [data-design-open]').forEach(b=>b.setAttribute('aria-pressed',String(designUI.drawer&&b.dataset.designOpen===layout)));
  const panel=$('#panel');for(const q of panel.querySelectorAll(':scope > [data-design-settings]'))q.replaceWith(...q.childNodes);
@@ -7527,8 +7515,9 @@ function renderTitle() {
   else if (titleState.panel === 'load') { panel.innerHTML = titleLoadHTML(); renderTitleSaves(); }
   else if (titleState.panel === 'sound') { panel.innerHTML = soundSettingsHTML(); const el = $('#soundSettings'); if (el && window.KSAudio) window.KSAudio.mountSettings(el); else if (el) el.innerHTML = '<p class="note">この端末では音を鳴らせません（Web Audio に対応していません）。</p>'; }
   else if (titleState.panel === 'campaign') panel.innerHTML = campPanelHTML();
-  else if (titleState.panel === 'credits') panel.innerHTML = `<div class="tpanel-head"><h2>使用素材とライセンス</h2><button type="button" class="btn ghost sm" data-title-back>戻る</button></div>${$$('#licenseSources .src').map(e => `<p class="src">${I18N?I18N.sourceHTML(e):e.innerHTML}</p>`).join('')}`;
+  else if (titleState.panel === 'credits') panel.innerHTML = `${winHead(`使用素材とライセンス`)}${$$('#licenseSources .src').map(e => `<p class="src">${I18N?I18N.sourceHTML(e):e.innerHTML}</p>`).join('')}`;
   else panel.innerHTML = '';
+  { const at = titleState.panel === 'campaign' ? `campaign ${camp.page} ${camp.tab}` : String(titleState.panel); if (panel.dataset.at !== at) { panel.dataset.at = at; panel.scrollTop = 0; } }/* another page starts at its top, not where the last one was left */
   titleStatus();
 }
 // New hulls use the same fractional metre controls as the design editor.
@@ -7542,9 +7531,11 @@ const titleCraft = () => titleVehicle() || !!C.SHIP_CLASSES.find(c => c.id === t
 const titleRound = v => Math.max(.1, Math.round(v * 1000) / 1000);
 function titleHullDims(P, L) { return {L, W: titleRound(L * P.W / P.L), H: titleRound(L * P.H / P.L)}; }
 const TITLE_VEHICLE_SIZES = ['speeder', 'atst', 'aat', 'atat', 'atte', 'mtt', 'juggernaut', 'spha'];// sizes of the catalogue's vehicles, as a start
+// The head of a page or window: back at its left end, the name, and what else belongs there.
+const winHead = (title, more = '') => `<div class="tpanel-head"><button type="button" class="btn win-b" data-title-back aria-label="戻る"><svg class="dk-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2>${title}</h2>${more}</div>`;
 function titleNewHTML() {
   const t = titleState, veh = t.cls === 'vehicle', cls = C.shipClassRow(t.cls) || C.SHIP_CLASSES.find(c => c.id === 'destroyer');
-  return `<div class="tpanel-head"><h2>${veh ? '車両設計' : '新規設計'}</h2><button type="button" class="btn ghost sm" data-title-back>戻る</button></div>
+  return `${winHead(`${veh ? '車両設計' : '新規設計'}`)}
   ${veh ? `<h3>1 · 大きさの目安</h3><p class="note">${esc(cls.note)}。全長 ${classRange(cls)}。</p><div class="chips">${TITLE_VEHICLE_SIZES.map(k => [k, C.VEHICLE_TYPES[k]]).filter(q => q[1]).map(([k, v]) => `<button type="button" class="chip" data-title-vehicle="${k}" aria-pressed="${v.dims[0] === t.L && v.dims[1] === t.W && v.dims[2] === t.H}">${esc(v.name.split(' ')[0])} ${fLen(v.dims[0])}</button>`).join('')}</div>` : `<h3>1 · 艦種</h3><div class="tclass">${shipClassList(t.cls).map(c => `<button type="button" class="tcard" data-title-class="${c.id}" aria-pressed="${c.id === t.cls}"><b>${esc(c.name)}</b><span>${classRange(c)}</span><small>${esc(c.note)}</small></button>`).join('')}</div>`}
   <h3>2 · ${veh ? '車体' : '船体'}の型</h3><div class="hulls">${Object.entries(C.HULLS).map(([k, v]) => `<button type="button" class="hullcard" data-title-hull="${k}" aria-pressed="${k === t.hull}">${silhouette(v)}<span>${v.name}</span></button>`).join('')}</div>
   <h3>3 · ${veh ? '完成した車両' : '完成艦'}の予定寸法</h3><div class="sliders">${(() => { const cr = veh || !!cls.craft, stn = !!cls.station, lim = C.designLimitsFor(cls.id); /* a station's gauges reach four times the present size and grow with it: there is no upper limit */ return metreSlider('tL', '予定全長', t.L, cls.min, stn ? Math.max(400000, t.L * 4) : cls.max, fLen(t.L)) + metreSlider('tW', '予定全幅', t.W, cr ? .5 : 20, stn ? Math.max(400000, t.L * 4, t.W * 4) : Math.min(lim.width, Math.max(cr ? 4 : 60, Math.round(t.L * 1.2))), fLen(t.W)) + metreSlider('tH', '予定全高', t.H, cr ? .3 : 10, stn ? Math.max(400000, t.L * 4, t.H * 4) : Math.min(lim.height, Math.max(cr ? 3 : 40, Math.round(t.L * (veh ? 2 : .6)/* a walker is taller than it is long */))), fLen(t.H)); })()}</div>
@@ -7557,7 +7548,7 @@ function titleNewHTML() {
 }
 function titleLoadHTML() {
   const list = foldHTML('examples', foldRows(exampleRows(e => `<button type="button" class="btn" data-title-example="${e.key}"${exampleNow(e.key) ? ' aria-current="true"' : ''}>${esc(e.name)}<small>${esc(exampleLine(e))}</small></button>`)));
-  return `<div class="tpanel-head"><h2>設計図を読み込む</h2><button type="button" class="btn ghost sm" data-title-back>戻る</button></div>
+  return `${winHead(`設計図を読み込む`)}
   <h3>保存した設計</h3><div id="titleSaves"><p class="muted">一覧を確認中…</p></div>
   <h3>ファイル・文字列</h3><div class="iorow"><label class="btn file-btn">設計図ファイル（.json）を選ぶ<input type="file" data-title-file accept=".json,application/json"></label></div>
   <details class="trench-editor"><summary>設計図の文字列を貼り付ける</summary><textarea data-title-text spellcheck="false" aria-label="設計図の文字列"></textarea><button type="button" class="btn sm primary" data-title-import>この文字列を読み込む</button></details>
@@ -8189,7 +8180,6 @@ function trenchArmamentSubmit(create=false){
     if(ok){st.showTrench=true;q.trenchId=packet.result.trenchId??trenchId;q.rows=((hullEditorShip().trenches||[]).find(t=>t.id===q.trenchId)?.armament?.counts||[]).map(r=>({kind:r.kind,count:String(r.count)}));q.error='';}renderPanel();requestDraw();
   }).catch(error=>{if(q.pending!==pending)return;q.pending=null;q.error=String(error.message||error);toast(T(q.error));renderPanel();});
 }
-function hpWidth(){return hullEditorProfile().W;}
 // v23 The ship's power + heat network (spec 10.5): sources, power and heat paths, dissipators, margin, broken
 // paths, overloads, residual heat and the low-emission endurance, at a load preset (通常航行 / 戦闘 / 最大出力).
 // ---------- v25 functional wings and S-foils (WING-001…004), signatures and sensors (SENS-001/002) ----------
@@ -9000,9 +8990,6 @@ function weaponPlacementNormal(k,n,mode=st.weaponMount){if(C.isShipLauncher?.(k)
 function weaponMountIssue(k,n){return C.weaponMountAllowed?.(k,n)===false?'この砲は垂直に近い壁面に配置してください':'';}
 // Retired UI hooks stay inert for older integrations; imported batteries are
 // converted to spherical turrets by Core before the editor receives them.
-function broadsidePlacementFit(){return {k:'monCal80'};}
-function broadsidePlacementOptions(){return {};}
-function broadsideBatteryControls(){return '';}
 function changeBroadsideBattery(){return false;}
 function pdStoreText(tt){const v=C.pdStoreM3(tt);return `専用の充電区画に自動射撃 ${num(C.PD_STORE.burstS)} 秒分を溜め、そこから撃ちます。主砲はこの電力を使えません。大きさは ${v<1?num(v*1000,1)+' L':num(v,1)+' m³'}で、砲の台座に収まり、船内の区画を使いません。`;}
 function turretCompartmentHTML(f){
@@ -13376,7 +13363,7 @@ function missionMapRender(){
  if(titleState.panel!=='missions'){if(el)el.hidden=true;return;}
  if(!el){el=document.createElement('div');el.id='missionMap';el.className='mmap';el.setAttribute('role','region');el.setAttribute('aria-label','任務マップ');t.appendChild(el);}
  const st=GMAP.mission||(GMAP.mission={cx:90,cy:100,z:1.7}),sel=mmSel();st.sel=sel;st.cur=null;st.selTag=mm.mode==='fleet'?'戦域':'出発地';st.onPick=mmPick;
- if(!el.dataset.ready){el.innerHTML=`<header class="mm-head"><div class="mm-title"><span class="eyebrow">任務 · カスタム</span><h2>任務マップ</h2></div><div class="seg mm-tabs" role="tablist"><button type="button" role="tab" data-mm-mode="patrol">パトロール</button><button type="button" role="tab" data-mm-mode="fleet">艦隊戦</button></div><button type="button" class="btn ghost sm" data-title-back>戻る</button></header><div class="mm-body"><div class="mm-map">${galMapHTML('mission')}</div><aside class="mm-side" id="mmSide"></aside></div>`;el.dataset.ready='1';
+ if(!el.dataset.ready){el.innerHTML=`<header class="mm-head"><button type="button" class="fm-b ic" data-title-back aria-label="戻る">${fmIc('back')}</button><div class="mm-title"><h2>任務マップ</h2></div><div class="seg mm-tabs" role="tablist"><button type="button" role="tab" data-mm-mode="patrol">パトロール</button><button type="button" role="tab" data-mm-mode="fleet">艦隊戦</button></div></header><div class="mm-body"><div class="mm-map">${galMapHTML('mission')}</div><aside class="mm-side" id="mmSide"></aside></div>`;el.dataset.ready='1';
   el.addEventListener('click',e=>{const b=e.target.closest('[data-mm-pick]');if(b){e.preventDefault();e.stopPropagation();mmPick(b.dataset.mmPick);gmCenter('mission',b.dataset.mmPick,2);b.closest('details')?.removeAttribute('open');}});
   gmBind('mission',el.querySelector('.gm'));[st.cx,st.cy]=gmP(Galaxy.BY[sel].at);}
  el.hidden=false;el.dataset.mode=mm.mode;for(const b of el.querySelectorAll('[data-mm-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mmMode===mm.mode));
@@ -15439,7 +15426,6 @@ function fleetArrange(){
 function fleetFit(){if(fleet.mode==='tactical'){fleetMapFit();return;}if(!view)return;const us=fleetDisplay().filter(u=>!u.dead);if(!us.length)return;const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(const u of us){const a=fleet.assets.get(u.key),d=a?.stats.dims||[u.p.len,u.p.width||u.p.len*.5,u.p.height||100],r=Math.hypot(d[0],d[1])/2;for(let k=0;k<3;k++){const rr=k===1?d[2]/2:r;lo[k]=Math.min(lo[k],u.pos[k]-rr);hi[k]=Math.max(hi[k],u.pos[k]+rr);}}view.off=[0,0,0];view.cam.target=lo.map((x,i)=>(x+hi[i])/2);const aspect=(view.canvas.clientWidth||900)/(view.canvas.clientHeight||600),size=Math.max(hi[0]-lo[0],hi[2]-lo[2],(hi[1]-lo[1])*2);view.cam.r=Math.max(900,size*.7/Math.tan(view.cam.fov/2)*Math.max(1,1/aspect));requestDraw();}
 function fleetFocus(){if(fleet.mode==='tactical'){fleetMapFocus();return;}const u=fleetSelected();if(u&&view){view.cam.target=[...u.pos];view.cam.r=Math.max(700,u.p.len*2.4);requestDraw();}}
 function fleetPowerName(){return '固定優先順';}
-function fleetOrderText(u){const o=u.order,pw=' · 出力 '+fleetPowerName(u);if(o.type==='move')return `移動 → ${(o.point[0]/1000).toFixed(1)}, ${(o.point[2]/1000).toFixed(1)} km / 高度 ${(o.point[1]/1000).toFixed(1)} km`+pw;if(o.type==='attack')return '攻撃 → '+(fleetUnits().find(t=>t.id===o.target)?.name||'目標消失')+(o.aim&&o.aim!=='auto'?`（${C.AIM_KINDS[o.aim]}を照準）`:'')+pw;return '停止・位置保持'+pw;}
 // Combat state for the readouts: sunk, out of the fight, or fighting, and why.
 const FLEET_FATE={reactor:'炉心誘爆',fuel:'反応物誘爆',magazine:'弾薬庫誘爆',hull:'船体破断',fall:'リパルサーリフト喪失'};
 function fleetStatusText(u){return u.dead?`撃沈（${FLEET_FATE[u.fate]||'船体破断'}）`:u.out==='電源喪失'?'電源喪失（航行不能）':u.out?`戦闘不能（${u.out}）`:C.fleetLossText(u)||'戦闘可能';}
@@ -16946,7 +16932,7 @@ function sndTick() {
 function sndToggle() { const A = snd();if (!A) { toast('この端末では音を鳴らせません'); return; } A.settings.set({muted: !A.settings.get().muted}); sndButtons(); }
 function sndButtons() { const A = snd(), m = !A || !!A.settings.get().muted; for (const b of document.querySelectorAll('[data-sound-toggle]')) { b.setAttribute('aria-pressed', String(m)); b.setAttribute('aria-label', m ? '音を出す' : '音を切る'); } document.documentElement.classList.toggle('ks-muted', m); }
 function lookSettingsHTML() { const q = lookSettings();return `<h3>艦隊戦と公試の見え方</h3><div class="chips">${LOOK_ITEMS.map(([k, n]) => `<button type="button" class="chip" data-title-look="${k}" aria-pressed="${q[k]}">${n}</button>`).join('')}</div><p class="note">押すと入り切りします。動作が重いときは切ってください。</p>`; }
-function soundSettingsHTML() { return `<div class="tpanel-head"><h2>音と画面の設定</h2><button type="button" class="btn ghost sm" data-title-back>戻る</button></div>${lookSettingsHTML()}<h3>音</h3><div id="soundSettings"></div><p class="note">${window.KS_FILES ? 'BGMは「録音」と「合成」から選べます。「録音」ではプレイヤー提供の楽曲（Geminiで制作）を繰り返し再生します。「合成」ではゲーム内で音楽を生成します。効果音はすべて合成です。' : '音楽と効果音はすべてこの場で合成しています（この単一ファイル版には録音の楽曲は入っていません）。'}最初に画面に触れたときに鳴り始めます。</p>`; }
+function soundSettingsHTML() { return `${winHead(`音と画面の設定`)}${lookSettingsHTML()}<h3>音</h3><div id="soundSettings"></div><p class="note">${window.KS_FILES ? 'BGMは「録音」と「合成」から選べます。「録音」ではプレイヤー提供の楽曲（Geminiで制作）を繰り返し再生します。「合成」ではゲーム内で音楽を生成します。効果音はすべて合成です。' : '音楽と効果音はすべてこの場で合成しています（この単一ファイル版には録音の楽曲は入っていません）。'}最初に画面に触れたときに鳴り始めます。</p><h3>そのほか</h3><div class="win-links"><button type="button" class="btn title-land" data-landscape>全画面・横向きにする</button><button type="button" class="btn ks-rot-only" data-rotflip>画面の向きを反転</button><button type="button" class="btn" data-pad-diag>ゲームパッドの診断と設定</button><button type="button" class="btn" data-title-credits>使用素材とライセンス</button></div>`; }
 // Recorded BGM: the player's own tracks made with Gemini (2026-11-05; they replace the v20.5 classical recordings).
 // scripts/pack-bgm.py packs them as data/bgm_<id>.js with baked loop seams (docs/audio.md); published next to the page,
 // never in the single-file build, which keeps the synthesized score. Scene choice by mood (provisional): Stellar Meridian
@@ -17767,9 +17753,9 @@ function voyRenderSetup() {
  const tabs = `<div class="seg voy-tabs" role="tablist"><button type="button" role="tab" data-voy="tab:orbat" aria-pressed="${tab === 'orbat'}">艦隊編成</button>${voy.msn ? '' : `<button type="button" role="tab" data-voy="tab:sortie" aria-pressed="${tab === 'sortie'}">出撃準備</button><button type="button" role="tab" data-voy="tab:scenario" aria-pressed="${tab === 'scenario'}">シナリオ</button>`}<button type="button" role="tab" data-voy="tab:faction" aria-pressed="${tab === 'faction'}">陣営</button><button type="button" role="tab" data-voy="tab:doctrine" aria-pressed="${tab === 'doctrine'}">ドクトリン</button></div>`;
  // 2026-12-28 the first page of a fleet battle: what is put together, the place and the button; the other pages are under the card
  if (tab === 'sortie') $('#voySetup').innerHTML = `<header class="fm-hd vq-hd"><button type="button" class="fm-b" data-voy="back" aria-label="${voy.home ? '戻る' : '任務マップへ'}">${fmIc('back')}</button><h2>艦隊戦</h2><small>編成を組み合わせて戦う</small><span class="sp"></span><button type="button" class="fm-b pr" data-voy="start" ${ok ? '' : 'disabled'}>出撃</button></header>${voyCraftPriceStatus() ? `<p class="note" role="status">${esc(voyCraftPriceStatus())}</p>` : ''}<div class="voy-setup sortie">${voySortieHTML(s, voySideOb(s, 0))}</div>${tabs}`;
- else $('#voySetup').innerHTML = `<header class="voy-head"><div><span class="eyebrow">艦隊戦</span><h2>${tab === 'orbat' ? '艦隊編成' : tab === 'sortie' ? '出撃準備' : tab === 'faction' ? '陣営' : tab === 'doctrine' ? 'ドクトリン' : 'シナリオ'}</h2></div>
+ else $('#voySetup').innerHTML = `<header class="voy-head">${voy.msn && ['faction', 'doctrine'].includes(tab) ? '' : `<button type="button" class="fm-b ic" data-voy="back" aria-label="${voy.home && !voy.msn ? '戻る' : '任務マップへ'}">${fmIc('back')}</button>`}<h2>${tab === 'orbat' ? '艦隊編成' : tab === 'faction' ? '陣営' : tab === 'doctrine' ? 'ドクトリン' : 'シナリオ'}</h2>
  ${tabs}
- <div class="voy-head-go">${voy.msn && ['faction', 'doctrine'].includes(tab) ? '' : `<button type="button" class="btn ghost" data-voy="back">${voy.home && !voy.msn ? '戻る' : '任務マップへ'}</button><button type="button" class="btn primary" data-voy="start" ${ok ? '' : 'disabled'}>出撃</button>`}</div></header>
+ <div class="voy-head-go">${voy.msn && ['faction', 'doctrine'].includes(tab) ? '' : `<button type="button" class="fm-b pr" data-voy="start" ${ok ? '' : 'disabled'}>出撃</button>`}</div></header>
  ${voyCraftPriceStatus()?`<p class="note" role="status">${esc(voyCraftPriceStatus())}</p>`:''}
  <div class="voy-setup ${tab}">${tab === 'orbat' ? voyOrbatHTML(s, ob) : tab === 'sortie' ? voySortieHTML(s, voySideOb(s, 0)) : tab === 'faction' ? voyFactionHTML(s) : tab === 'doctrine' ? voyDoctrineHTML() : voyScenarioHTML(s)}</div>`;
  { const go = tab === 'sortie' && $('#voySetup .vq-go'); if (go) go.disabled = !ok; const g = tab === 'orbat' && $('#voySetup .obq-grid'); if (g) { g.scrollTop = obq.top; g.scrollLeft = obq.left; } }
@@ -17941,10 +17927,6 @@ async function voyGroundWarm() {
  await gsWarm([...want], () => voy.w === w);
 }
 // 2026-12-28 The page at a glance: the two fleets as pictures, the place between them, how they compare and the button. Everything it changes is a choice of the cards below (詳しい条件).
-function voyShipRows(ships, most = 4) {
- const by = new Map(); for (const x of ships) { const k = voyDesign(x.key) || !x.src ? x.key : x.src; if (!by.has(k)) by.set(k, {k, n: 0, d: voyShipDesign(x)}); by.get(k).n++; } const rows = [...by.values()].sort((a, b) => (b.d?.info?.len || 0) - (a.d?.info?.len || 0)), rest = rows.slice(most - (rows.length > most ? 1 : 0)), show = rows.length > most ? rows.slice(0, most - 1) : rows;
- return show.map(x => `<div class="vq-ship"><i>${/^(save:|current)/.test(x.k) ? '' : shipPic(x.k)}</i><span${/^save:/.test(x.k) ? ' data-l10n-skip' : ''}>${esc(voyShort(x.d?.name || exampleOf(x.k)?.name || x.k))}</span><b>×${x.n}</b></div>`).join('') + (rows.length > most ? `<div class="vq-ship vq-more"><i></i><span>ほか ${rest.length} 種</span><b>×${rest.reduce((a, x) => a + x.n, 0)}</b></div>` : '') || '<p class="muted">艦がありません。</p>';
-}
 function voyQuickMap(key) {
  const g = Galaxy.BY[R.REGIONS[key]?.gal || key] || Galaxy.BY[(Galaxy.THEATERS.find(t => t.key === key)?.systems || [])[0]]; if (!g) return ''; const [x, y] = gmP(g.at), S = 26, near = Object.values(Galaxy.BY).map(o => ({o, p: gmP(o.at)})).filter(({p}) => Math.abs(p[0] - x) < S && Math.abs(p[1] - y) < S);
  return `<svg viewBox="${(x - S * .8).toFixed(1)} ${(y - S * .55).toFixed(1)} ${(S * 1.6).toFixed(1)} ${(S * 1.1).toFixed(1)}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${[6, 12, 18].map(q => `<circle class="vq-ring" cx="${x}" cy="${y}" r="${q}"/>`).join('')}${(Galaxy.EDGES || []).filter(e => near.some(q => q.o.key === e.a) || near.some(q => q.o.key === e.b)).map(e => { const A = gmP(Galaxy.BY[e.a].at), B = gmP(Galaxy.BY[e.b].at); return `<line class="vq-lane${e.route ? '' : ' vq-lane2'}" x1="${A[0].toFixed(2)}" y1="${A[1].toFixed(2)}" x2="${B[0].toFixed(2)}" y2="${B[1].toFixed(2)}"/>`; }).join('')}${near.map(({o, p}) => `<circle class="${o === g ? 'vq-here' : 'vq-sys'}" cx="${p[0].toFixed(2)}" cy="${p[1].toFixed(2)}" r="${o === g ? .9 : .42}"/>`).join('')}<circle class="vq-mark" cx="${x}" cy="${y}" r="2.1"/></svg>`;
@@ -18231,7 +18213,7 @@ function voyOrbatSheet() {
   <div class="voy-row"><button type="button" class="btn sm" data-vo="regadd">連隊を追加（${esc(R.REGIMENT_TEMPLATES[voyEdFac(voy.setup)]?.name || '連隊')}）</button>${GD.armiesOf(voyEdFac(voy.setup)).filter(k => GD.ARMIES[k].base === R.factionBase(voyEdFac(voy.setup))).map(k => `<button type="button" class="btn sm" data-vo="armyadd" data-army="${k}">戦闘団を追加（${esc(GD.ARMIES[k].name)}）</button>`).join('')}<button type="button" class="btn sm ghost" data-vo="grdefault">陸戦隊を自動編成</button><button type="button" class="btn sm ghost" data-vo="grclear">陸戦隊をすべて外す</button></div>
   <p class="note">1個中隊は144名です。4個中隊で1個大隊（576名）、4個大隊で1個連隊（2,304名）を編成します。分離主義は6個中隊で1個大隊です。移乗攻撃には乗艦中の陸戦隊を投入します。陸戦隊がいない場合は、乗員の5%を艦内保安要員として投入できます。車両は、寸法に応じて輸送機の積載区画か、航空機と共用の格納庫に収容します。「陸戦隊を自動編成」を押すと、現在の編成が置き換わります。</p>`;
  }
- el.innerHTML = `<div class="voy-sheet-card" role="dialog" aria-label="編成の詳細"><div class="voy-sheet-head"><div><span class="eyebrow">${voyNameHTML(e)} · ${esc(voyShort(d.name))}</span><h3>${tab === 'air' ? '航空隊・搭載艦' : '陸戦隊'}の編成</h3>${voyShipCostHTML(e)}</div><div class="seg" role="group"><button type="button" data-vo="tab:air" aria-pressed="${tab === 'air'}">航空隊</button><button type="button" data-vo="tab:ground" aria-pressed="${tab === 'ground'}">陸戦隊</button></div><button type="button" class="btn sm" data-vo="close">閉じる</button></div><div class="voy-sheet-body">${body}</div></div>`;
+ el.innerHTML = `<div class="voy-sheet-card" role="dialog" aria-label="編成の詳細"><div class="voy-sheet-head"><div><span class="eyebrow">${voyNameHTML(e)} · ${esc(voyShort(d.name))}</span><h3>${tab === 'air' ? '航空隊・搭載艦' : '陸戦隊'}の編成</h3>${voyShipCostHTML(e)}</div><div class="seg" role="group"><button type="button" data-vo="tab:air" aria-pressed="${tab === 'air'}">航空隊</button><button type="button" data-vo="tab:ground" aria-pressed="${tab === 'ground'}">陸戦隊</button></div><button type="button" class="fm-b ic" data-vo="close" aria-label="閉じる">${fmIc('x')}</button></div><div class="voy-sheet-body">${body}</div></div>`;
 }
 // PLAN-002 A ship's cost in the sheet: its total, then what it is made of (the design's build cost by category and
 // its crew; examples built before the breakdown show build cost and crew only), its craft and carried ships.
@@ -18273,14 +18255,6 @@ function voyCarriedRowsHTML(e, d) {
 function voyEmbarkAddHTML(e, d) {
  const mix = R.CRAFT_MIX[voyEdFac(voy.setup)] || R.CRAFT_MIX.empire, room = voyCarryRoom(e, d), used = voyCarriedSize(e), cand = voyCarryCands(e, d);
  return `${foldPick(`<select id="voyEmbarkSel" aria-label="搭載する機種・艦種">${voyCraftOptions(([k, c]) => `<option value="craft:${k}" ${k === mix[e.air.length % mix.length] ? 'selected' : ''}>${esc(c.name)}（${R.ROLE_NAME[c.role]}）</option>`, voyEdFac(voy.setup))}${voyEmbarkedDesignOptions(null)}${cand.length ? `<optgroup label="艦艇">${cand.map(o => `<option value="ship:${esc(o.x.key)}" ${used + o.fit.size > room + 1e-6 ? 'disabled' : ''}>${esc(voyShort(o.x.name))}（サイズ ${num(o.fit.size, 1)}）</option>`).join('')}</optgroup>` : ''}</select>`)}<button type="button" class="btn sm" data-vo="embadd">搭載を追加</button>`;
-}
-// The small ships this carrier takes into battle: any design whose hull fits one of its bays.
-function voyCarriedEditHTML(e, d) {
- const room = voyCarryRoom(e, d), used = voyCarriedSize(e), cand = voyExampleDesigns().filter(x => voyServes(x, voyEdFac(voy.setup))).map(x => ({x, fit: voyCarryFit(d, x)})).filter(o => o.fit.ok).sort((a, b) => a.fit.size - b.fit.size);
- const rows = (e.carried || []).map((c, i) => { const d2 = voyShipDesign(c), f = d2 ? voyCarryFit(d, d2) : null; return `<div class="vo-sq"><span><b>${esc(c.name)}</b> <small>${d2 ? `${num(Math.round(f.dims[0]))} × ${num(Math.round(f.dims[1]))} × ${num(Math.round(f.dims[2]))} m · サイズ ${num(f.size, 1)}` : '設計なし'}</small></span><button type="button" class="btn sm ghost" data-cardel="${i}" aria-label="搭載艦を降ろす">×</button></div>`; }).join('');
- return `<div class="vo-wing vo-carried"><h4>搭載艦艇</h4>${voyBar('搭載艦の格納（艦の大きさの合計）', used, room, x => num(x, 1))}${rows || '<p class="muted">搭載艦はありません。</p>'}
-  ${cand.length ? `<div class="voy-row"><select id="voyCarrySel" aria-label="搭載する艦">${cand.map(o => `<option value="${esc(o.x.key)}" ${used + o.fit.size > room + 1e-6 ? 'disabled' : ''}>${esc(voyShort(o.x.name))}（サイズ ${num(o.fit.size, 1)}）</option>`).join('')}</select><button type="button" class="btn sm" data-vo="caradd">艦を搭載</button></div>` : `<p class="note">${(d.info?.bays || []).length ? 'この艦の格納区画に入る艦がありません。' : 'この艦には格納区画がありません。'}</p>`}
-  <p class="note">格納区画に全長・全幅・全高とも ${C.SHIP_STOW_CLEAR} m の余裕をもって入る艦を、艦載機と同じ「サイズ」で積めます（艦の外形の容積 × ${C.SHIP_STOW_FACTOR} ÷ 艦載機1機分の格納容積）。戦闘が始まると発進して任務群に加わり、ジャンプの前に近くにいれば収容されます。</p></div>`;
 }
 function voyVehicleSelect(ri, bi, ci, c, faction) {
  const ks = Object.keys(R.VEHICLES).filter(k => R.vehicleServes(k, faction));
@@ -18938,7 +18912,7 @@ function voyDraw() {
 const VC = {own: '#7fd3ff', ownDim: '#4d8fae', foe: '#ff8a70', foeDim: '#a85a4a', sys: '#9aa8b4', major: '#e9eef2', grid: 'rgba(120,170,200,.10)', grid2: 'rgba(120,170,200,.22)', bg: '#05080c', battle: '#ffb85a', ink: '#dbe5e8', dim: '#7d8b95'};
 const KIND_COLOR = {capital: '#ffe3a8', shipyard: '#bfe3ff', habitable: '#a6e3b0', industrial: '#d9c79b', outpost: '#c3c9cf', mining: '#c9b8a3', barren: '#6f7a83', gas: '#d8a978', ice: '#a9d3e8', nebula: '#b69bd6'};
 // The part of the canvas not covered by the top bar and the side panel.
-function voyFree(W, H) { const side = $('#voySide'), hud = $('#voyHud'), c = $('#voyMap').getBoundingClientRect(); let r = W, b = H, t = 0; if (side && !side.hidden) { const q = side.getBoundingClientRect(); if (q.width && q.height) { if (q.height > H * .6) r = Math.min(r, q.left - c.left - 8); else b = Math.min(b, q.top - c.top - 8 - 56); } } if (hud) t = hud.getBoundingClientRect().bottom - c.top; if (H < 500 && r < W) b = Math.min(b, H - 30); return {x0: 0, x1: Math.max(W * .35, r), y0: Math.max(0, t), y1: Math.max(H * .35, b)}; }
+function voyFree(W, H) { const side = $('#voySide'), hud = $('#voyHud'), c = $('#voyMap').getBoundingClientRect(); let r = W, b = H, t = 0; if (side && !side.hidden) { const q = side.getBoundingClientRect(); if (q.width && q.height) { if (q.height > H * .6) r = Math.min(r, q.left - c.left - 8); else b = Math.min(b, q.top - c.top - 8 - 56); } } if (hud) { const q = hud.getBoundingClientRect(); if (q.width && q.height) t = q.bottom - c.top; }/* not shown over the 3D view: on a turned phone the edge of nothing is the far side of the screen */ if (H < 500 && r < W) b = Math.min(b, H - 30); return {x0: 0, x1: Math.max(W * .35, r), y0: Math.max(0, t), y1: Math.max(H * .35, b)}; }
 function voyOpsFit(W, H) { const o = voy.ops, S = voy.w.sector, f = voyFree(W, H), fw = f.x1 - f.x0, fh = f.y1 - f.y0;o.auto = true;o.y0 = f.y0;o.y1 = f.y1; o.k = Math.min(fw, fh) * .9 / S.size; o.c = [S.size / 2 - ((f.x0 + f.x1) / 2 - W / 2) / o.k, S.size / 2 - ((f.y0 + f.y1) / 2 - H / 2) / o.k]; o.fitted = true; }
 // A map the player has not moved is fitted again when the bars around it change size
 // (the top bar gains a row when a battle starts, the side panel grows or shrinks).
@@ -18968,7 +18942,6 @@ function voySelUnits(s) {
  return s.kind === 'ship' ? s.units : s.kind === 'tg' ? of(s.g) : s.kind === 'ctg' ? voyCtgGroups(s.c).flatMap(of) : [];
 }
 const voyTgShort = n => String(n || '').replace(/^第(\d+)合同任務群$/, 'CTF-$1').replace(/^第(\d+)任務群$/, 'TF-$1');
-function voyGroupPos(g) { return R.groupMapPos(voy.w, g); }
 // Where a lane from p (inside the square) toward q leaves the square.
 function voyEdgeHit(S, p, q) { let t = 1; for (const i of [0, 1]) { const d = q[i] - p[i]; if (!d) continue; if (q[i] > S.size) t = Math.min(t, (S.size - p[i]) / d); if (q[i] < 0) t = Math.min(t, -p[i] / d); } return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; }
 const voyPoly = (ctx, P, pts) => { ctx.beginPath(); pts.forEach((p, i) => { const q = P(p); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.stroke(); };
@@ -19382,7 +19355,7 @@ function voyBoardCmd(arg) {
 function voyRenderSide(tick) {
  const el = $('#voySide'), w = voy.w;if (!el || !w) return;if (fed.open) { el.hidden = true; return; }el.hidden = !voy.side;if (!voy.side) return;
  if (tick && voy.sidePause) return;
- const html0 = (voy.over3d ? voy.screen === 'ops' ? `<div class="vs-winbar"><b>作戦マップ</b><span><button type="button" class="btn sm" data-vgo="cmdwin">艦隊指揮</button><button type="button" class="btn sm" data-vgo="fullops">全画面</button><button type="button" class="btn sm" data-vgo="3d" aria-label="作戦マップの窓を閉じる">閉じる</button></span></div>` : `<div class="vs-winbar"><b>艦隊指揮</b><span><button type="button" class="btn sm" data-vgo="ops">作戦マップ</button><button type="button" class="btn sm" data-vgo="3d" aria-label="艦隊指揮の窓を閉じる">閉じる</button></span></div>` : '') + (voy.screen === 'tac' ? voyTacSide() : voyOpsSide()), html = voy.over3d ? html0.replace('移動先を地図でタップ', '移動先を画面でタップ') : html0;
+ const html0 = (voy.over3d ? voy.screen === 'ops' ? `<div class="vs-winbar"><b>作戦マップ</b><span><button type="button" class="btn sm" data-vgo="cmdwin">艦隊指揮</button><button type="button" class="btn sm" data-vgo="fullops">全画面</button><button type="button" class="btn sm x" data-vgo="3d" aria-label="作戦マップの窓を閉じる" title="閉じる">${deckIcon('close')}</button></span></div>` : `<div class="vs-winbar"><b>艦隊指揮</b><span><button type="button" class="btn sm" data-vgo="ops">作戦マップ</button><button type="button" class="btn sm x" data-vgo="3d" aria-label="艦隊指揮の窓を閉じる" title="閉じる">${deckIcon('close')}</button></span></div>` : '') + (voy.screen === 'tac' ? voyTacSide() : voyOpsSide()), html = voy.over3d ? html0.replace('移動先を地図でタップ', '移動先を画面でタップ') : html0;
  if (el.dataset.html !== html) { const t = document.createElement('div'); t.innerHTML = html; voyMorph(el, t); el.dataset.html = html; }
 }
 // Brings a's children in line with b's, keeping every node that is still the
@@ -19628,7 +19601,7 @@ function voyFedRender() {
  const opt = (o, v) => Object.entries(o).map(([k, n]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${n}</option>`).join('');
  const target = fed.src?.g ? voy.w?.groups.get(fed.src.g)?.name : fed.src?.tg ? voyObTgs(voyEdOb(voy.setup)).find(x => x.id === fed.src.tg)?.name : null;
  el.innerHTML = `<div class="vs-card fed">
-  <div class="vs-head"><h3>陣形エディター</h3><button type="button" class="btn sm ghost" data-fed="close">閉じる</button></div>
+  <div class="vs-head"><h3>陣形エディター</h3><button type="button" class="fm-b ic" data-fed="close" aria-label="閉じる">${fmIc('x')}</button></div>
   <label class="fed-name">名前<input data-fedname maxlength="40" value="${esc(t.name)}"></label>
   <div class="seg fed-view" role="group" aria-label="表示"><button type="button" data-fed="view:top" aria-pressed="${fed.view === 'top'}">上から（X・Z）</button><button type="button" data-fed="view:side" aria-pressed="${fed.view === 'side'}">横から（X・Y）</button></div>
   <canvas class="fed-cv" id="fedCanvas" aria-label="陣形のスロット。ドラッグで移動、タップで選択"></canvas>
@@ -20371,7 +20344,7 @@ function voyOrdersClose() {
 // (voyOrdersOpen) keeps every order there is, behind 「命令」 and 「その他」; while it is open the taps in the view are its own (voy3DTap).
 // The selection is the window's (voy.sel), and the orders go out by the same functions; only the squadrons can be several here (deck.wings).
 const deck = {w: null, sys: null, edge: null, wings: [], pop: null, sets: [], multi: false, at: null, off: [0, 0], tapId: null, tapT: 0, mapT: 0, map: null, ping: null, aim: null, press: null};
-const DECK_ICONS = {pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M7 5l12 7-12 7z"/>', fast: '<path d="M4 6l8 6-8 6zM12 6l8 6-8 6z"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', cam: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>', auto: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', hold: '<path d="M6 6h12v12H6z"/>', form: '<path d="M12 4l3 5H9zM5 14l3 5H2zM19 14l3 5h-6z"/>', guard: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>', wing: '<path d="M12 3l3 9 6 5v2l-6-2-1 3h-4l-1-3-6 2v-2l6-5z"/>', back: '<path d="M4 14h16M4 18h16M12 3v8M8 8l4 4 4-4"/>', more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/>', plus: '<path d="M12 6v12M6 12h12"/>', check: '<path d="M5 13l4 4L19 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', map: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', helm: '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/>', join: '<path d="M4 6h7v5H4zM13 13h7v5h-7zM8 11v5h5"/>', way: '<path d="M12 3v14M7 12l5 5 5-5M5 21h14"/>', cap: '<circle cx="12" cy="12" r="8" stroke-dasharray="4 3"/><path d="M12 8l2 5-2-1-2 1z"/>'};
+const DECK_ICONS = {prev: '<path d="M15 5l-7 7 7 7"/>', pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M7 5l12 7-12 7z"/>', fast: '<path d="M4 6l8 6-8 6zM12 6l8 6-8 6z"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', cam: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>', auto: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', hold: '<path d="M6 6h12v12H6z"/>', form: '<path d="M12 4l3 5H9zM5 14l3 5H2zM19 14l3 5h-6z"/>', guard: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>', wing: '<path d="M12 3l3 9 6 5v2l-6-2-1 3h-4l-1-3-6 2v-2l6-5z"/>', back: '<path d="M4 14h16M4 18h16M12 3v8M8 8l4 4 4-4"/>', more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/>', plus: '<path d="M12 6v12M6 12h12"/>', check: '<path d="M5 13l4 4L19 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', map: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', helm: '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/>', join: '<path d="M4 6h7v5H4zM13 13h7v5h-7zM8 11v5h5"/>', way: '<path d="M12 3v14M7 12l5 5 5-5M5 21h14"/>', cap: '<circle cx="12" cy="12" r="8" stroke-dasharray="4 3"/><path d="M12 8l2 5-2-1-2 1z"/>'};
 const deckIcon = k => `<svg class="dk-i" viewBox="0 0 24 24" aria-hidden="true">${DECK_ICONS[k]}</svg>`;
 const deckHull = u => `<svg class="dk-i dk-hull" viewBox="0 0 30 16" aria-hidden="true"><path d="${(u?.p?.len || 0) >= 1000 ? 'M1 14L28 8 1 2l3 6z' : 'M2 5h5l2-3h4v3l14 2v3L13 12H4z'}"/></svg>`;
 const deckOn = () => !!(trial.on && trial.spectate && trial.rts && voy.w && !voy.orders && !trial.jump?.follow && trial.battle?.spectate);
@@ -20683,7 +20656,6 @@ async function voyPilot(id) {
   if (!trial.on) throw new Error('操艦を開始できませんでした');
  } catch (e) { console.error(e); voy.loading = false; loadHide(); $('#voyage').hidden = false; voyToast(true); voy.pilot = null; toast('操艦を開始できません：' + esc(e.message || e)); }
 }
-function voyPilotBusy(on, text) { const el = $('#voyBusy'); if (!el) return; el.hidden = !on; if (on) el.querySelector('span').innerHTML = text || '準備中…'; }
 // The flight's world is laid on the system's planet as the strategic side has it (Rts.sysPlanet), so a ship is where it was left: before 2026-12-25 each view began 240 km over the planet, whatever height the ship had, and a ship
 // flown down to the ground twice stood hundreds of kilometres inside it. → the frame's origin. Without a planet it is laid on the ship. A ship a save has inside the planet is put on it.
 // 2026-12-28 The frame of the battle's axes in the flight's world: as the view lies, or, at the planet's ring of shipyards (R.ringBerth), x against the stretch's own, y the ring's axis, z into the ring, at the stretch with the hall of the moorings.
@@ -21718,7 +21690,7 @@ function vtutSide(sel, hint, info, tab = 'ships') {
 // 2026-12-28 The steps of a battle go by the command deck when the view is on it: the window over it is shut first, then a numbered tag, then the enemy.
 function deckGuide(sys, foes, air) {
  if (!voy3D() || trial.rts?.sys !== sys || trial.jump?.follow || voy.orders && !voy.over3d) return null;
- if (voy.orders) return {sel: '#voySide .vs-winbar [data-vgo="3d"]', hint: '「閉じる」を押して戦場に戻る', quiet: true};
+ if (voy.orders) return {sel: '#voySide .vs-winbar [data-vgo="3d"]', hint: '「×」を押して戦場に戻る', quiet: true};
  deckSync();const tags = deckTags(), t = air ? tags.find(t => t.k === 'w') : tags.find(t => t.k[0] === 'g');if (!t) return null;
  if (air ? !deckWings().length : !deckUnits().length) return {sel: `#trialHud [data-deck="tag:${t.k}"]`, hint: air ? '飛行隊の番号札を押す' : '番号札を押して部隊を選ぶ'};
  const from = (air ? deckHere(t.air.map(x => x.home)) : deckUnits())[0], foe = from && foes().filter(u => u.sys === sys && R.fighting(u) && !R.pendingWarp(u) && !u.judged && voyContactPos(u)).sort((p, q) => C.len(C.sub(p.pos, from.pos)) - C.len(C.sub(q.pos, from.pos)))[0];if (!foe) return {wait: 'センサーが敵を見つけるのを待っています。'};
@@ -23055,7 +23027,7 @@ function msEditorHeadHTML(st) {
 function msDecorateEditor() {
  const st = voy.msn?.st, root = $('#voySetup');if (!st || !root) return;
  const head = root.querySelector('.voy-head');
- if (head) head.innerHTML = `<div><span class="eyebrow">${msSeg(`任務 · ${st.started ? esc(msClock(st.t)) : '新しい任務'}`)}</span><h2>艦隊編成</h2></div><div class="voy-head-go">${st.started ? '<button type="button" class="btn primary" data-msn="edit-done">銀河図へ</button>' : `<button type="button" class="btn ghost" data-msn="edit-back">タイトルへ</button><button type="button" class="btn primary" data-msn="edit-done" ${voyObShips(st.ob).some(voyShipDesign) ? '' : 'disabled'}>編成完了</button>`}</div>`;
+ if (head) head.innerHTML = `${st.started ? '' : `<button type="button" class="fm-b ic" data-msn="edit-back" aria-label="タイトルへ">${fmIc('back')}</button>`}<h2>艦隊編成</h2><small>${msSeg(`任務 · ${st.started ? esc(msClock(st.t)) : '新しい任務'}`)}</small><div class="voy-head-go">${st.started ? '<button type="button" class="fm-b pr" data-msn="edit-done">銀河図へ</button>' : `<button type="button" class="fm-b pr" data-msn="edit-done" ${voyObShips(st.ob).some(voyShipDesign) ? '' : 'disabled'}>編成完了</button>`}</div>`;
  const card = root.querySelector('.voy-setup > .voy-card');if (card) card.outerHTML = msEditorHeadHTML(st);
  for (const el of root.querySelectorAll('.ob-tg[data-tg]')) { const n = el.querySelector('.ob-tg-head .ob-name'); if (n && !el.querySelector('.ms-at')) n.insertAdjacentHTML('afterend', `<span class="ms-at" title="この任務群のいる星系">${esc(msSysName(msAt(st, el.dataset.tg)))}</span>`); }
  for (const li of root.querySelectorAll('li.ob-ship[data-ship]')) { const f = msFindShip(st, li.dataset.ship); if (!f?.sh.dock) continue; li.classList.add('ms-docked'); li.querySelector('.ob-name')?.insertAdjacentHTML('afterend', `<span class="ms-dock">${msSeg(esc(msDockText(st, f.sh)))}</span>`); }
@@ -23110,7 +23082,7 @@ function campPanelHTML() {
   return `<li><div><b>${n}</b><small>${play ? `次は ${esc(campStageName(st.stage))}` : '用意されている段階を終えています'} · ${campWhen(st.saved)}</small></div><div class="camp-acts">${play ? `<button type="button" class="btn sm primary" data-camp="load:${i}">再開</button>` : ''}<button type="button" class="btn sm ghost" data-camp="del:${i}">${sure === 'del:' + i ? 'もう一度押すと消去' : '消去'}</button></div>
    ${st.done.filter(campReplay).length ? `<div class="camp-again"><span>もう一度遊ぶ</span>${st.done.filter(campReplay).map(k => `<button type="button" class="btn sm ghost" data-camp="play:${i}:${k}">${esc(campStageName(k))}</button>`).join('')}</div>` : ''}${st.flags.mock ? `<p class="note">${esc(campRecordText(st.flags.mock))}</p>` : ''}</li>`;
  };
- return `<div class="tpanel-head"><h2>キャンペーン · ${cont ? '続きから' : '初めから'}</h2><button type="button" class="btn ghost sm" data-title-back>戻る</button></div>
+ return `${winHead(`キャンペーン · ${cont ? '続きから' : '初めから'}`)}
  <p class="note">24 BBY。分離主義の宣言で銀河に緊張が高まるなか司法軍とクワットの共同実験任務群に着任します。進み具合は段階が始まるたびに自動で保存されます。</p>
  <ul class="camp-slots">${slots.map(row).join('')}</ul>
  <ol class="camp-plan">${R.CAMPAIGN_STAGES.slice(0, 12).map(k => `<li class="${campReady(k) ? 'on' : ''}">${esc(campStageName(k))}${campReady(k) ? '' : '<small>準備中</small>'}</li>`).join('')}</ol>
@@ -23179,7 +23151,7 @@ const campDesignRow = kind => camp.st?.designs.find(d => d.kind === kind);
 function campHubHTML() {
  const st = camp.st, tab = camp.tab, ready = campReady(st.stage), last = st.log[st.log.length - 1];
  const tabs = [['main', '拠点'], ['fleet', '編成'], ['design', '設計'], ...(st.stage === 'newbuild' || campDesignRow('newbuild') ? [['project', '新造艦']] : []), ['map', '星系図']];
- return `<div class="tpanel-head"><h2>キャンペーン · 拠点</h2><button type="button" class="btn ghost sm" data-camp="continue">記録の一覧</button></div>
+ return `${winHead('キャンペーン · 拠点', '<button type="button" class="btn ghost sm" data-camp="continue">記録の一覧</button>')}
  <div class="seg camp-tabs" role="group">${tabs.map(([k, n]) => `<button type="button" data-camp="tab:${k}" aria-pressed="${k === tab}">${n}</button>`).join('')}</div>
  ${({main: campHubMain, fleet: campHubFleet, design: campHubDesign, project: campHubProject, map: campHubMap}[tab] || campHubMain)(st, ready, last)}`;
 }
@@ -23804,7 +23776,7 @@ function msScreenRender() {
  const gs = GMAP.msn || (GMAP.msn = {cx: 90, cy: 100, z: 1.5});gs.era = st.era;
  if (!el) {
   el = document.createElement('div');el.id = 'msnMap';el.className = 'mmap msn';el.setAttribute('role', 'region');el.setAttribute('aria-label', '任務・銀河図');t.appendChild(el);
-  el.innerHTML = `<header class="mm-head ms-head"><div class="mm-title"><span class="eyebrow" data-ms="eyebrow"></span><h2>銀河図</h2></div><div class="ms-clock"><span>任務の経過</span><b data-ms="clock"></b></div><button type="button" class="btn ghost sm" data-msn="title" title="任務は自動で保存されています">タイトルへ</button></header><div class="mm-body"><div class="mm-map">${galMapHTML('msn')}</div><aside class="mm-side ms-side" id="msSide" aria-label="任務のメニュー"></aside></div>`;
+  el.innerHTML = `<header class="mm-head ms-head"><button type="button" class="fm-b ic" data-msn="title" aria-label="タイトルへ" title="任務は自動で保存されています">${fmIc('back')}</button><div class="mm-title"><span class="eyebrow" data-ms="eyebrow"></span><h2>銀河図</h2></div><div class="ms-clock"><span>任務の経過</span><b data-ms="clock"></b></div></header><div class="mm-body"><div class="mm-map">${galMapHTML('msn')}</div><aside class="mm-side ms-side" id="msSide" aria-label="任務のメニュー"></aside></div>`;
   el.querySelector('.gm-svg')?.insertAdjacentHTML('beforeend', '<g class="ms-marks"></g>');
   gmBind('msn', el.querySelector('.gm'));[gs.cx, gs.cy] = gmP(Galaxy.BY[st.home]?.at || [9, 9]);gs.msnEra = null;
  }
@@ -24755,33 +24727,29 @@ const GD_SPEEDS = [1, 4, 16];
 // ---------- the layer ----------
 function gdStyle() {
  if ($('#gnd-css')) return;const s = document.createElement('style');s.id = 'gnd-css';
- s.textContent = `.gnd{position:fixed;inset:0;z-index:66;display:flex;flex-direction:column;background:#071017;color:var(--fg);font-family:var(--font-ui,system-ui);padding:max(6px,var(--sa-top,0px)) max(8px,var(--sa-right,0px)) max(6px,var(--sa-bottom,0px)) max(8px,var(--sa-left,0px));gap:6px}
-.gnd[hidden]{display:none}.gnd h2{font-size:15px;margin:0}.gnd h3{font-size:13px;margin:8px 0 4px;color:#cfe0e6}.gnd .note{font-size:11.5px;color:var(--muted);margin:4px 0}.gnd .bad{color:var(--bad)}.gnd .warn{color:var(--warn)}.gnd .ok{color:var(--ok)}
-.gnd-top{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-height:34px}.gnd-top .gnd-t{flex:1;min-width:150px}.gnd-top small{display:block;color:var(--muted);font-size:10.5px;line-height:1.25}.gnd-top .gnd-b{min-height:34px;padding:3px 8px}
-.gnd .btn{width:auto;margin:0}.gnd-b{display:inline-flex;align-items:center;justify-content:center;min-height:38px;min-width:40px;padding:4px 10px;border-radius:8px;border:1px solid #34505e;background:#12212b;color:#dbe8ee;font:inherit;font-size:12.5px;cursor:pointer}
-.gnd-b[aria-pressed=true]{background:#2a4a5c;border-color:#68c2db;color:#fff}.gnd-b.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}.gnd-b:disabled{opacity:.45;cursor:default}.gnd-b.warn{border-color:#a37a2c}
-.gnd-main{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}.gnd-ctl{display:flex;flex-direction:column;gap:5px;min-width:0}
-.gnd-side .gnd-main{flex-direction:row}.gnd-side .gnd-ctl{width:min(300px,38%);overflow-y:auto}.gnd-side .gnd-orders{flex-wrap:wrap}.gnd-side .gnd-units{flex-direction:column;overflow-x:hidden;overflow-y:auto;flex:1}.gnd-side .gnd-u{max-width:none;width:100%}.gnd-side .gnd-top .gnd-t small{display:none}.gnd-side .gnd-top h2{font-size:13px}.gnd-sky{margin:0;color:#ffd59a}
-.gnd-map{position:relative;flex:1;min-height:0;min-width:0;border-radius:8px;overflow:hidden;background:#0b161d;touch-action:none}.gnd-map canvas{position:absolute;inset:0;width:100%;height:100%}
-.gnd-banner{position:absolute;left:8px;right:8px;top:8px;padding:8px 10px;border-radius:8px;background:rgba(8,14,19,.84);border:1px solid #2b4250;font-size:12.5px;pointer-events:none}
-.gnd-drill{position:absolute;right:8px;top:8px;width:min(240px,46%);padding:6px 8px;border-radius:8px;background:rgba(8,14,19,.82);border:1px solid #2b4250;font-size:11.5px;pointer-events:none}.gnd-drill.min{padding:0;background:none;border:0;width:auto;max-width:min(320px,62%)}.gnd-drill .tut-pill{pointer-events:auto}.gnd-drill ol{margin:2px 0 0;padding-left:18px}.gnd-drill li.done{color:var(--ok);text-decoration:line-through}
-.gnd-banner:not([hidden])~.gnd-drill{top:64px}
-.gnd-orders{display:flex;gap:5px;flex-wrap:wrap;overflow-x:auto;padding-bottom:2px}.gnd-orders .gnd-b{white-space:nowrap}.gnd-units{display:flex;gap:5px;overflow-x:auto;padding-bottom:2px;min-height:44px}
-.gnd-u{flex:0 0 auto;max-width:252px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;padding:3px 8px;min-height:40px}.gnd-u b{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:234px}.gnd-u small{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:134px}.gnd-side .gnd-u small{white-space:normal;max-width:none}.gnd-u i{display:block;height:3px;background:#5fc48a;border-radius:2px;margin-top:2px}
-.gnd-g{flex:0 0 auto;display:flex;gap:4px;padding-left:5px;border-left:2px solid #35505f}.gnd-gh{flex:0 0 auto;flex-direction:column;align-items:flex-start;padding:3px 8px;min-height:44px;min-width:44px;background:#1a3442}.gnd-gh b{font-size:12px;white-space:nowrap}.gnd-gh small{font-size:10.5px;color:var(--muted);white-space:nowrap}.gnd-side .gnd-g{flex-direction:column}.gnd-side .gnd-gh{width:100%}.gnd-units .gnd-u{min-height:44px}.gnd-more{display:flex;gap:5px;flex-wrap:wrap;align-items:center;flex-basis:100%;font-size:11.5px;color:var(--muted)}
-.gnd-sel{font-size:11.5px;color:#cfe0e6;min-height:16px}@media (max-width:720px){.gnd:not(.gnd-side) .gnd-sel[data-gv="selinfo"]{line-height:1.4;height:2.8em;overflow:hidden}}
-.gnd-sheet{position:absolute;left:8px;right:8px;bottom:8px;max-height:70%;overflow:auto;padding:10px 12px;border-radius:10px;background:rgba(9,16,22,.96);border:1px solid #35505f}.gnd-sheet ul{margin:4px 0;padding-left:18px;font-size:12.5px}.gnd-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.gnd-body{flex:1;min-height:0;overflow:auto}.gnd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}.gnd-grid label{display:flex;flex-direction:column;font-size:11.5px;color:var(--muted);gap:2px}
-.gnd input,.gnd select{font:inherit;font-size:13px;color:#eef4f7;background:#14232c;border:1px solid #34505e;border-radius:6px;padding:6px;min-height:36px;min-width:0}.gnd input[type=checkbox]{min-height:0}
-.gnd-tabs{display:flex;gap:4px;overflow-x:auto}.gnd-dz{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:8px;flex:1;min-height:0}
-.gnd-prev{background:#0b161d;border-radius:8px;border:1px solid #21303a;min-height:150px}.gnd-prev svg{width:100%;height:100%;display:block}
-.gnd-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:4px 8px;font-size:12px}.gnd-stats div{display:flex;flex-direction:column}.gnd-stats span{color:var(--muted);font-size:10.5px}.gnd-stats b{font-size:13px}
-.gnd-wrow{display:grid;grid-template-columns:minmax(0,2fr) 64px 56px minmax(0,1.3fr) 40px;gap:4px;align-items:center;margin:3px 0}
-.gnd-list{display:flex;flex-direction:column;gap:4px}.gnd-row{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:6px 8px;border:1px solid #23343f;border-radius:8px;background:#0e1a21}.gnd-row div{min-width:0}.gnd-row small{display:block;color:var(--muted);font-size:11px}
+ s.textContent = `.gnd{position:fixed;inset:0;z-index:66;display:flex;flex-direction:column;background:var(--space);color:var(--fg);font-family:var(--font-ui,system-ui);padding:max(8px,var(--sa-top,0px)) max(8px,var(--sa-right,0px)) max(8px,var(--sa-bottom,0px)) max(8px,var(--sa-left,0px));gap:7px}
+.gnd[hidden]{display:none}.gnd h2{font:800 17px var(--font-ui);margin:0}.gnd h3{font:700 13px var(--font-ui);margin:10px 0 4px}.gnd .note{font-size:12.5px;color:var(--muted);margin:4px 0;line-height:1.6}.gnd .bad{color:var(--bad)}.gnd .warn{color:var(--warn)}.gnd .ok{color:var(--ok)}
+.gnd-top{position:relative;z-index:3;display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:44px}.gnd-top .gnd-t{flex:1;min-width:0}.gnd-top small{display:block;color:var(--muted);font-size:12px;line-height:1.35}.gnd-top.play .gnd-t{order:9;flex:1 0 100%}.gnd-top.play h2{display:inline;font-size:14px;margin-right:8px}.gnd-top.play small{display:inline}.gnd-top.play>.sp{flex:1}
+.gnd-spd{display:flex;border:1px solid var(--line-2);border-radius:12px;background:var(--panel);overflow:hidden}.gnd-spd:empty{display:none}.gnd-spd .gnd-b{border:0;border-radius:0;background:none;min-width:42px;padding:0 4px;font-size:13px}
+.gnd .btn{width:auto;margin:0}.gnd-b{display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;min-height:44px;min-width:44px;padding:4px 12px;border-radius:12px;border:1px solid var(--line-2);background:var(--panel-2);color:var(--fg);font:700 13px/1.25 var(--font-ui);touch-action:manipulation;cursor:pointer}.gnd-b.ic{padding:0}.gnd-b svg,.gnd-spd svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.gnd-b[aria-pressed=true],.gnd-b[aria-expanded=true]{background:var(--accent-soft);border-color:var(--accent);color:#ffc36e}.gnd-b.pri{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-size:14.5px;font-weight:800}.gnd-b:disabled{opacity:.42;cursor:default}.gnd-b.warn{border-color:#a37a2c}
+.gnd-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:5;display:grid;gap:6px;min-width:190px;padding:8px;border:1px solid var(--line-2);border-radius:14px;background:var(--panel);box-shadow:0 12px 34px rgba(0,0,0,.5)}.gnd-menu[hidden]{display:none}.gnd-menu .gnd-b{justify-content:flex-start}.gnd-menu .gnd-b[hidden]{display:none}
+.gnd-main{flex:1;min-height:0;display:flex;flex-direction:column;gap:7px}.gnd-ctl{display:flex;flex-direction:column;gap:7px;min-width:0}
+.gnd-side .gnd-main{flex-direction:row}.gnd-side .gnd-ctl{width:clamp(270px,38%,330px);overflow-y:auto}.gnd-side .gnd-units{flex-direction:column;overflow-x:hidden;overflow-y:auto;flex:1}.gnd-side .gnd-u{max-width:none;width:100%}.gnd-side .gnd-top.play .gnd-t{order:0;flex:1 1 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gnd-side .gnd-top.play>.sp{display:none}.gnd-sky{margin:0;color:#ffd59a}
+.gnd-map{position:relative;flex:1;min-height:0;min-width:0;border-radius:14px;overflow:hidden;background:#0b161d;touch-action:none}.gnd-map canvas{position:absolute;inset:0;width:100%;height:100%}
+.gnd-banner{position:absolute;left:8px;right:8px;top:8px;padding:9px 12px;border-radius:12px;background:rgba(8,14,19,.88);border:1px solid var(--line-2);font-size:13px;line-height:1.5;pointer-events:none}
+.gnd-drill{position:absolute;right:8px;top:8px;width:min(250px,56%);box-sizing:border-box;padding:9px 11px;border-radius:12px;background:rgba(8,14,19,.88);border:1px solid var(--line-2);font-size:12px;line-height:1.55;pointer-events:none}.gnd-drill.min{padding:0;background:none;border:0;width:auto;max-width:min(320px,62%)}.gnd-drill .tut-pill{pointer-events:auto}.gnd-drill ol{margin:3px 0 0;padding-left:18px}.gnd-drill li.done{color:var(--ok);text-decoration:line-through}
+.gnd-banner:not([hidden])~.gnd-drill{top:78px}
+.gnd-orders{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:6px}.gnd-orders>.gnd-b{padding:4px 6px}.gnd-orders>.pri{grid-column:span 2}.gnd-units{display:flex;gap:6px;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-bottom:2px;min-height:48px}
+.gnd-u{flex:0 0 auto;max-width:252px;text-align:left;flex-direction:column;align-items:flex-start;gap:1px;padding:5px 10px;min-height:48px}.gnd-u b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}.gnd-u small{font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}.gnd-side .gnd-u small{white-space:normal;max-width:none}.gnd-u i{display:block;height:4px;background:#5fc48a;border-radius:2px;margin-top:2px}
+.gnd-g{flex:0 0 auto;display:flex;gap:5px;padding-left:6px;border-left:2px solid var(--line-2)}.gnd-gh{flex:0 0 auto;flex-direction:column;align-items:flex-start;gap:1px;padding:5px 10px;min-height:48px}.gnd-gh b{font-size:12.5px;white-space:nowrap}.gnd-gh small{font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap}.gnd-side .gnd-g{flex-direction:column}.gnd-side .gnd-gh{width:100%}.gnd-more{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted)}
+.gnd-sel{font-size:12.5px;line-height:1.45;color:#cfe0e6;min-height:18px}@media (max-width:720px){.gnd:not(.gnd-side) .gnd-sel[data-gv="selinfo"]{height:2.9em;overflow:hidden}}
+.gnd-sheet{position:absolute;left:8px;right:8px;bottom:8px;max-height:78%;overflow:auto;padding:14px 16px;border-radius:16px;background:var(--panel);border:1px solid var(--line-2)}.gnd-sheet[hidden]{display:none}.gnd-sheet h2,.gnd-sheet h3{margin-top:0}.gnd-sheet ul{margin:4px 0;padding-left:18px;font-size:13px;line-height:1.6}.gnd-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.gnd-acts .gnd-b{flex:1 1 auto;min-height:48px}
+.gnd-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;width:100%;max-width:980px;margin:0 auto}.gnd-foot{width:100%;max-width:980px;margin:0 auto;flex:none}.gnd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:9px}.gnd-grid label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px}
+.gnd input,.gnd select{font:600 14px var(--font-ui);color:var(--fg);background:var(--panel-2);border:1px solid var(--line-2);border-radius:11px;padding:4px 10px;min-height:44px;min-width:0;box-sizing:border-box}.gnd input[type=checkbox]{min-height:0}
 body.gnd-on #toast{z-index:67}
 body.gnd-3d .app{visibility:hidden}body.gnd-3d .viewport{visibility:visible;position:fixed;inset:0;z-index:0}body.gnd-3d .viewport>:not(#cv){visibility:hidden!important}body.gnd-3d .title,body.gnd-3d #voyage{visibility:hidden!important}
-body.gnd-3d .gnd{background:none}body.gnd-3d .gnd-map{background:none;border-color:transparent}body.gnd-3d .gnd-top,body.gnd-3d .gnd-ctl{background:rgba(7,16,23,.62);border-radius:10px;padding:4px 6px}body.gnd-3d .gnd-b:not(.pri){background:rgba(18,33,43,.82)}
-@media (max-width:720px){.gnd-dz{grid-template-columns:1fr;grid-auto-rows:auto}.gnd-prev{min-height:130px;max-height:30vh}.gnd-drill{width:48%;font-size:10.5px}}`;
+body.gnd-3d .gnd{background:none}body.gnd-3d .gnd-map{background:none}body.gnd-3d .gnd-b[aria-pressed=true]{background:#3a2a14}body.gnd-3d .gnd-ctl{background:rgba(8,14,19,.72);border-radius:16px;padding:8px}body.gnd-3d .gnd-top.play .gnd-t{padding:5px 11px;box-sizing:border-box;border-radius:12px;background:rgba(8,14,19,.72)}`;
  document.head.appendChild(s);
 }
 function gdOpen(mode) {
@@ -24822,7 +24790,7 @@ function gdBattle(cfg, opt = {}) {
  const el = gdOpen('battle');if (!el) return null;let b;
  try { b = opt.battle || GD.createBattle(cfg); } catch (e) { toast(esc(e.message || '地上戦を始められません')); gdClose(); return null; }
  GV.b = b;GV.fleet = !!opt.fleet;GV.spectate = !!opt.spectate;GV.done = opt.done || null;GV.title = opt.title || '';GV.drill = !!opt.drill;GV.drillMin = false;GV.sel.clear();GV.multi = GV.forms = false;GV.hit = null;GV.cmd = 'move';GV.paused = false;GV.speed = 4;GV.z = 1;GV.pan = [0, 0];GV.resultShown = false;
- el.innerHTML = `<header class="gnd-top"><div class="gnd-t"><h2 data-gv="title"></h2><small data-gv="sub"></small></div><span data-gv="speed"></span><button type="button" class="gnd-b" data-gv="view3d" hidden></button><button type="button" class="gnd-b" data-gv="zoom" aria-label="拡大">拡大</button><button type="button" class="gnd-b" data-gv="turn" hidden></button>${GV.spectate || GV.fleet && voy.w?.siege && !voy.w.result/* 2026-12-26 a siege goes by the fleet battle's clock to its end */ ? '' : '<button type="button" class="gnd-b" data-gv="auto">自動で決着</button>'}<button type="button" class="gnd-b" data-gv="quit">${GV.fleet ? '艦隊へ戻る' : GV.spectate ? '閉じる' : '終了'}</button></header>
+ el.innerHTML = `<header class="gnd-top play"><button type="button" class="gnd-b ic" data-gv="quit" aria-label="${GV.fleet ? '艦隊へ戻る' : GV.spectate ? '閉じる' : '終了'}" title="${GV.fleet ? '艦隊へ戻る' : GV.spectate ? '閉じる' : '終了'}">${deckIcon('prev')}</button><span class="gnd-spd" role="group" aria-label="時間の速さ" data-gv="speed"></span><div class="gnd-t"><h2 data-gv="title"></h2><small data-gv="sub"></small></div><span class="sp"></span><button type="button" class="gnd-b" data-gv="view3d" hidden></button><button type="button" class="gnd-b ic" data-gv="menu" aria-expanded="false" aria-label="メニュー">${deckIcon('menu')}</button><div class="gnd-menu" data-gv="menubox" hidden><button type="button" class="gnd-b" data-gv="zoom" aria-label="拡大">拡大</button><button type="button" class="gnd-b" data-gv="turn" hidden></button>${GV.spectate || GV.fleet && voy.w?.siege && !voy.w.result/* 2026-12-26 a siege goes by the fleet battle's clock to its end */ ? '' : '<button type="button" class="gnd-b" data-gv="auto">自動で決着</button>'}</div></header>
   <div class="gnd-main"><div class="gnd-map" data-gv="map"><canvas></canvas><div class="gnd-banner" data-gv="banner" hidden></div><div class="gnd-drill" data-gv="drill" hidden></div><div class="gnd-sheet" data-gv="sheet" hidden></div></div>
   <div class="gnd-ctl">${GV.spectate ? '<p class="note" data-gv="spec">観戦中です。地上戦は艦隊戦に合わせて自動で進みます。</p>' : `<p class="gnd-sel gnd-sky" data-gv="sky" hidden></p><div class="gnd-sel" data-gv="selinfo"></div><div class="gnd-orders" data-gv="orders"></div><div class="gnd-units" data-gv="units"></div>`}</div></div>`;
  gdLayout();
@@ -25044,7 +25012,7 @@ function gdHud(full) {
  const b = GV.b, el = GV.el;if (!b || !el) return;const own = b.sides[0], foe = b.sides[1], q = s => el.querySelector(`[data-gv="${s}"]`);
  q('title').textContent = GV.title || `${b.planet.name || '惑星'}の地上戦`;
  q('sub').textContent = `${b.planet.place ? b.planet.place + ' · ' : ''}自軍 ${gdF(own.faction)} · 敵軍 ${gdF(foe.faction)} · ${gdT(b.time)} / ${gdT(b.timeLimit)} · ${gdGoal(b)}${own.air.sorties ? ` · 航空支援 残り ${own.air.sorties - own.air.used}` : ''}`;
- const sp = q('speed');if (sp && !GV.spectate && (full || sp.dataset.k !== `${GV.paused}${GV.speed}`)) { sp.dataset.k = `${GV.paused}${GV.speed}`; sp.innerHTML = `<button type="button" class="gnd-b" data-gv="pause" aria-pressed="${GV.paused}" aria-label="一時停止">${GV.paused ? '▶' : 'Ⅱ'}</button>${GD_SPEEDS.map(v => `<button type="button" class="gnd-b" data-gv="spd:${v}" aria-pressed="${!GV.paused && GV.speed === v}">${v}×</button>`).join('')}`; }
+ const sp = q('speed');if (sp && !GV.spectate && (full || sp.dataset.k !== `${GV.paused}${GV.speed}`)) { sp.dataset.k = `${GV.paused}${GV.speed}`; sp.innerHTML = `<button type="button" class="gnd-b" data-gv="pause" aria-pressed="${GV.paused}" aria-label="一時停止">${deckIcon(GV.paused ? 'play' : 'pause')}</button>${GD_SPEEDS.map(v => `<button type="button" class="gnd-b" data-gv="spd:${v}" aria-pressed="${!GV.paused && GV.speed === v}">${v}×</button>`).join('')}`; }
  const ban = q('banner'), att = b.sides.find(s => s.role === 'attack'), mineAttack = att?.id === 0 && !GV.spectate;
  if (b.phase === 'deploy' && mineAttack) { ban.hidden = false; ban.innerHTML = `${esc(T(own.lift ? '降下地点：破線の帯（揚陸帯）沿いをタップして位置を決め、「作戦開始」を押します。' : '部隊は地上に並んでいます。「作戦開始」を押します。'))}`; }
  else if (GV.cmd === 'air' && !GV.spectate) { ban.hidden = false; ban.textContent = T('航空攻撃の地点をタップ（味方も巻き込みます）'); }
@@ -25137,6 +25105,7 @@ document.addEventListener('click', e => {
  if (t.dataset.gvu) { const id = t.dataset.gvu, u = b.units.find(x => x.id === id);if (u) gdChoose(b, [id], u.kind === 'fort' ? null : GD.groupOf(u));gdHud(true); return; }
  if (t.dataset.gvg) { const l = gdGroup(b, t.dataset.gvg), off = GV.multi && l.every(id => GV.sel.has(id));if (GV.multi) for (const id of l) off ? GV.sel.delete(id) : GV.sel.add(id);else GV.sel = new Set(l);gdHud(true); return; }
  const a = t.dataset.gv;
+ { const m = GV.el.querySelector('[data-gv="menubox"]'), at = GV.el.querySelector('[data-gv="menu"]'); if (m && at && (a === 'menu' || !m.hidden)) { m.hidden = a !== 'menu' || !m.hidden; at.setAttribute('aria-expanded', String(!m.hidden)); } if (a === 'menu') return; }/* what is seldom pressed is behind one button */
  if (a === 'start') { GD.start(b); gdHud(true); return; }
  if (a === 'pause') { GV.paused = !GV.paused; gdHud(true); return; }
  if (a?.startsWith('spd:')) { GV.speed = +a.slice(4) || 4; GV.paused = false; gdHud(true); return; }
@@ -25203,11 +25172,11 @@ function gdSetupRender() {
  // 2026-12-26 Two battle groups against each other, each with its faction's way of war (Ground.ARMIES; docs/three-armies-2026-12-26.md).
  const groups = f => GD.armiesOf(f).map(k => [k, `${GD.ARMIES[k].name}（${GD.wayName(GD.ARMIES[k].way)}）`]), pick = (f, k) => GD.ARMIES[k] ? k : GD.armyFor(s.mission, f)/* the group that faction sends to such a battle */;if (clash) { s.army = pick(s.faction, s.army);s.foeArmy = pick(s.foe, s.foeArmy); }
  const tell = k => { const r = GD.makeArmy('empire', k), n = {};let men = 0;for (const b of r.battalions) for (const c of b.companies) { men += c.troops;for (const [v, m] of Object.entries(c.vehicles)) n[v] = (n[v] || 0) + m; }return `<b>${esc(GD.ARMIES[k].name)}</b><br>${esc(GD_WAYS[GD.ARMIES[k].way])}<br>${esc(`${GD.ARMIES[k].crewed ? `乗員を含めて ${num(GD.wholeOf(k))} 名（徒歩で戦う兵 ${num(men)} 名）` : `兵員 ${num(men)} 名`} · 車両 · ${Object.entries(n).map(([v, m]) => `${R.VEHICLES[v]?.name || v} ${m}`).join(' · ')}`)}${GD.ARMIES[k].birds ? `<br>${esc(`空から攻める時は、${GD.BIRD.men}名の小隊に専用のガンシップが1機ずつ付く（1個戦闘団で ${GD.birdsOf(k)} 機）`)}` : ''}`; };
- el.innerHTML = `<header class="gnd-top"><div class="gnd-t"><h2>地上戦演習</h2><small>${clash ? s.mission ? '戦闘団どうしの戦い' : '戦闘団どうしの戦い。攻撃側が揚陸艇で降り、3つの目標を奪う' : '大隊を揚陸艇で降ろし、仮想敵が守る3つの目標を奪う'}</small></div><button type="button" class="gnd-b" data-gdsx="close">閉じる</button></header>
+ el.innerHTML = `<header class="gnd-top"><button type="button" class="gnd-b ic" data-gdsx="close" aria-label="戻る"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="gnd-t"><h2>地上戦演習</h2><small>${clash ? s.mission ? '戦闘団どうしの戦い' : '戦闘団どうしの戦い。攻撃側が揚陸艇で降り、3つの目標を奪う' : '大隊を揚陸艇で降ろし、仮想敵が守る3つの目標を奪う'}</small></div></header>
   <div class="gnd-body"><div class="gnd-grid"><label>演習の種類<select data-gds="game">${opts([['drill', '基本の演習'], ['clash', '戦闘団どうしの戦い']], s.game)}</select></label><label>${clash ? '攻撃側の陣営' : '陣営'}<select data-gds="faction">${opts(facs, s.faction)}</select></label>${clash ? `<label>戦い方<select data-gds="mission">${opts([['', '上陸（3つの目標）'], ...Object.entries(GD.MISSIONS).map(([k, m]) => [k, m.name])], s.mission)}</select></label>${GD.MISSIONS[s.mission]?.site ? `<label>攻める施設<select data-gds="site">${opts(Object.entries(GD.SITES).map(([k, q]) => [k, q.name]), s.site)}</select></label>` : ''}${GD.byAir(GD.MISSIONS[s.mission]) ? Object.entries({sky: '制空権', post: '敵の陣地', flak: '敵の防空網', alert: '奇襲', beam: '広域防空'}).map(([k, n]) => `<label>${n}<select data-gds="${k}">${opts(Object.entries(GD.AIR[k]).map(([v, q]) => [v, q.name]), GD.airOf(s)[k])}</select></label>`).join('') : ''}<label>攻撃側の戦闘団<select data-gds="army">${opts(groups(s.faction), s.army)}</select></label><label>防御側の陣営<select data-gds="foe">${opts(facs, s.foe)}</select></label><label>防御側の戦闘団<select data-gds="foeArmy">${opts(groups(s.foe), s.foeArmy)}</select></label>${s.mission ? '' : `<label>防御側の規模<select data-gds="guard">${opts([[40, '4割'], [60, '6割'], [100, '全部']], s.guard)}</select></label>`}${[['fires', '攻撃側の後方の砲', s.army, 'attack'], ['foeFires', '防御側の後方の砲', s.foeArmy, 'defend']].filter(q => GD.firesOf(GD.ARMIES[q[2]], GD.MISSIONS[s.mission]?.craft !== false, q[3], GD.MISSIONS[s.mission]?.craft !== false ? ['regiment'] : null).length).map(([k, n, army]) => `<label>${n}<select data-gds="${k}">${GD.MISSIONS[s.mission]?.craft !== false ? opts([['all', 'なし'], ['regiment', GD_FIRES.regiment[0]]], s[k] === 'regiment' ? 'regiment' : 'all') : opts(gdFiresFor(army), s[k] || 'all')}</select></label>`).join('')}${GD_CAPITAL[R.factionBase(s.faction)] ? `<label>攻撃側の上空の艦<select data-gds="over">${opts(Object.entries(GD_SKY), s.over || 'none')}</select></label>` : ''}<label>自軍の指揮<select data-gds="lead">${opts([['assist', '命令のない部隊はAIが指揮'], ['ai', '全部隊をAIが指揮'], ['hand', '全部隊を自分で指揮']], s.lead)}</select></label>` : ''}<label>惑星<select data-gds="planet">${opts([['', '指定しない（演習場）'], ...gdPlanets()], s.planet)}</select></label>${s.planet ? '' : `<label>地形<select data-gds="kind">${opts(Object.entries(GD_KINDS).filter(([k]) => gdKinds(s).includes(k)), s.kind)}</select></label>`}<label>降下地点<select data-gds="place">${opts([['', '乱数で決める'], ...places.map(q => [q.key, q.name])], s.place)}</select></label><label>乱数シード<input type="number" data-gds="seed" value="${s.seed}" min="1" max="999999"></label></div>
   ${s.lack ? `<p class="note">${esc(s.lack)}には、この戦い方に向く開けた平地がありません。下の地形の演習場で戦います。</p>` : ''}
-  ${clash ? `${s.mission ? `<p class="note">${esc(GD_MISSIONS[s.mission])}</p>` : ''}${GD.byAir(GD.MISSIONS[s.mission]) ? `<p class="note">${esc(GD_AIR)}</p>` : ''}<p class="note">${tell(s.army)}</p><p class="note">${tell(s.foeArmy)}</p>` : `<p class="note">演習部隊：${esc(R.REGIMENT_TEMPLATES[s.faction].name)}の1個大隊（4個中隊と所属車両）。LAAT/i 12機・LAAT/c 2機で降下し、航空支援は3回。仮想敵は3個中隊・戦車2両・陣地1か所。手順（展開・移動・攻撃・車両への命令・航空支援・目標奪取）を順に試します。</p>`}
-  <div class="gnd-acts"><button type="button" class="gnd-b pri" data-gdsx="play">演習を始める</button><button type="button" class="gnd-b" data-gdsx="auto">自動で決着</button></div></div>`;
+  ${clash ? `${s.mission ? `<p class="note">${esc(GD_MISSIONS[s.mission])}</p>` : ''}${GD.byAir(GD.MISSIONS[s.mission]) ? `<p class="note">${esc(GD_AIR)}</p>` : ''}<p class="note">${tell(s.army)}</p><p class="note">${tell(s.foeArmy)}</p>` : `<p class="note">演習部隊：${esc(R.REGIMENT_TEMPLATES[s.faction].name)}の1個大隊（4個中隊と所属車両）。LAAT/i 12機・LAAT/c 2機で降下し、航空支援は3回。仮想敵は3個中隊・戦車2両・陣地1か所。手順（展開・移動・攻撃・車両への命令・航空支援・目標奪取）を順に試します。</p>`}</div>
+  <div class="gnd-acts gnd-foot"><button type="button" class="gnd-b" data-gdsx="auto">自動で決着</button><button type="button" class="gnd-b pri" data-gdsx="play">演習を始める</button></div>`;
  const need = gdNeeds(s);gdLetGo(need);gdBodies(need);
 }
 // 2026-12-27 What an attack from the air hangs on (Ground.AIR; docs/air-assault-2026-12-27.md).
