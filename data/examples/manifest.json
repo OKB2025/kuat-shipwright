@@ -137,12 +137,12 @@
   },
   "arquitens_546": {
    "combat": {
-    "sha256": "f671fe6efd20004a08c6ebc0af090313b6cb04e4f94246aa3a7c3b99467e0f3e"
+    "sha256": "9437f84df624828ff65161ebcd021e08fb6e5175c71a405e08cc34d14e7278f6"
    },
    "design": {
-    "sha256": "6d9d45024ca15164fee0d6d2a40cd87d85e08d6156a3c1bbefd1a8da15de17c6",
-    "jsonSha256": "4e91fbcd5c16b7666bd091bc98fd7751fff1cd8919e284a7c87304f82712a329",
-    "blueprintSha256": "4b0980b3b5529360d72a7d46a583b8375988996c831aa7a1bc5568a03190660c"
+    "sha256": "c45a136473cbb2bb8420a0a48550317864b0c249b66478a665fd99e345cf91ff",
+    "jsonSha256": "b1b86552358134c9d50b1e1098235614b2e57cbee66d41a29dd8f848a7d85f0c",
+    "blueprintSha256": "cbd41bb25f1ef7891e08ff6c8c49723866040d883ab92507c99f165ab694f652"
    },
    "listing": {
     "name": "Arquitens-class Command Cruiser (Type 546)",
