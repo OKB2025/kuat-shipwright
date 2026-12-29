@@ -30956,7 +30956,7 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
   let cen = [cx / m.length, cy / m.length, cz / m.length];rmax = 0;for (const u of m) { const q = tfLocal(tf, u.id); rmax = Math.max(rmax, hyp(q[0] - cen[0], q[2] - cen[2])); }
   const longX = x1 - x0 > (z1 - z0) * 1.2, mode = go ? 'simul' : turnModeOf(g);
   // the objective
-  let goal = null, hFinal = tf.hdg, t = null, sd = 0, course = null, cWant = 0/* 2026-12-28 how far over the level the bow line is to lie */;const cl0 = tf.climb || 0, brakeK = 1, lead = 0, inReach = false, stands = null, pincer = null;
+  let goal = null, hFinal = tf.hdg, t = null, sd = 0, course = null, cWant = 0/* 2026-12-28 how far over the level the bow line is to lie */, brakeK = 1, lead = 0, inReach = false, stands = null, pincer = null;const cl0 = tf.climb || 0;
   const joint = jointPlan.get(g.id), follows = !!joint && joint.lead !== g.id;/* its place is by the group it follows */
   if (o.type === 'attack' && (t = byId.get(o.target)) && t.sys === sys) {
    // AI-001 at the task force's fighting distance off the target, its long side toward the enemy: a line ahead
