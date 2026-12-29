@@ -51,7 +51,7 @@ test('a group short of fuel or gas is relieved, goes back once the other is ther
   C.shipFuelFill(u);u.laserGas=u.p.systems.laserGasSeconds;tick(w);assert.equal(R.reliefOn(w,f0).st,'wait');}
 });
 test('tankers come up behind a battle, not to a ship under the enemy or one that fires, and not where the line does not reach',()=>{
- const {w,G,us}=field({a:2,b:1}),sp=w.sides[0].supply,[p,q]=G(0).map(g=>us(g)[0]);R.supplyLines(w);assert.ok(R.supplyFront(sp,8)&&!sp.lines.has(8));for(const u of [p,q]){drain(u,.5);u.laserGas=0;u.firingAt=null;}p.pos=[-60000,0,0];q.pos=[0,0,12000];const q0=share(q);
+ const {w,G,us}=field({a:2,b:1}),sp=w.sides[0].supply,[p,q]=G(0).map(g=>us(g)[0]);sure(w);/* 2026-12-28 the lines go by the enemies found (docs/unseen-enemy-2026-12-28.md) */R.supplyLines(w);assert.ok(R.supplyFront(sp,8)&&!sp.lines.has(8));for(const u of [p,q]){drain(u,.5);u.laserGas=0;u.firingAt=null;}p.pos=[-60000,0,0];q.pos=[0,0,12000];const q0=share(q);
  const step=()=>R.fuelTick(w,w.sides[0],10,new Map());step();assert.ok(share(p)>.5005&&p.laserGas>0);assert.ok(share(q)===q0&&q.laserGas===0,'30 km from the enemy');
  const had=share(p);p.firingAt='x';step();assert.equal(share(p),had);p.firingAt=null;sp.front.delete(8);step();assert.equal(share(p),had);
 });
