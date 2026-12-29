@@ -10,7 +10,7 @@
    2026-12-07 (crew live only in crew zones and seats). */
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('path');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root);
-const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Zone kinds');s.parts=[{id:1,k:'gen',c:[200,40,0],d:20},{id:2,k:'fuel',c:[200,40,30],d:5}];s.nextId=3;return s;};
+const mk=()=>{const s=C.newShip({L:300,W:120,H:80,sec:'rect',plan:'rect'},'Zone kinds');s.parts=[{id:1,k:'gen',c:[200,40,0],d:20,techGen:1},{id:2,k:'fuel',c:[200,40,30],d:5,techGen:1}]/* 2026-12-28 (user「等級「なし」はなくして」, docs/no-unset-generation-2026-12-28.md): the generation whose crew is the whole base quantity; one with none written is of the fourth now */;s.nextId=3;return s;};
 /* 2026-12-16 #135 expectation changed (review item; user spec「区画を「甲板」単位で管理する」, 「区画整理が格納と貯蔵だけになってないのか」): the crew zone is gone; the crew live on the decks' free floor, given out automatically. crewAft is kept as a no-op so the battle-crew tests below read as before. */
 const crewAft=s=>s;
 const near=(a,b,e=1e-6,m='')=>assert.ok(Math.abs(a-b)<=Math.max(1,Math.abs(b))*e,`${m} ${a} != ${b}`);

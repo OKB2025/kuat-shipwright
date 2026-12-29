@@ -23,7 +23,7 @@ function setup({empty=false,core=C,continuous=false}={}){
  let partPreview=hit=>({...templateDraft?structuredClone(templateDraft):{id:-1,k:st.part,form:'box',s:st.size.slice()},c:hit.p.slice()});
  const publicCopy=value=>JSON.parse(C.publicJSON(value)),editorMountShip=()=>ship;
  const designUIEditSession=()=>editSession,designUIInfoPanel=()=>{},designUIBar=()=>events.push('bar'),designUIMetrics=()=>events.push('metrics'),designUIPanel=()=>events.push('panel'),designUIEditStatus=()=>{},renderInspBar=()=>events.push('inspection'),queuePreview=(list,items)=>events.push({preview:list,ids:items.map(item=>item.id)}),requestDraw=()=>events.push('draw'),renderPanel=()=>events.push('render'),refreshOverlay=()=>events.push('overlay');
- const toast=message=>notices.push(message),esc=String,T=x=>x,sndUI=()=>{},sndEdit=()=>{},syncHullEditor=()=>{},kickEngine=()=>events.push('kick'),engineStatus=()=>{},scheduleStats=()=>{},autosave=()=>events.push('autosave');
+ const toast=message=>notices.push(message),esc=String,T=x=>x,techGenName=g=>'第'+g+'世代'/* 2026-12-28 every design has a generation */,sndUI=()=>{},sndEdit=()=>{},syncHullEditor=()=>{},kickEngine=()=>events.push('kick'),engineStatus=()=>{},scheduleStats=()=>{},autosave=()=>events.push('autosave');
  const showPreview=(...args)=>previews.push(args),reconcileSolidCutter=()=>{},hideInspect=()=>{},updateName=()=>{},previewHistory=()=>{},syncHud=()=>{};
  const view={setPlacementDiagnostics:(source,value)=>diagnostics.push(value),setLines(){},off:[0,0,0]},findSel=sel=>ship[sel.list]?.find(p=>p.id===sel.id),selItem=()=>st.sel?findSel(st.sel):null,carryToPlace=()=>{},selClear=()=>{st.sel=null;};
  const designUIClose=()=>{designUI.drawer=false;},updateHint=()=>{};

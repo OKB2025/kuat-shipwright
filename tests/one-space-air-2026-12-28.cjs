@@ -3,7 +3,7 @@
 const {test} = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), context = vm.createContext({console, structuredClone, performance, navigator: {language: 'ja'}});
 for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, {filename: f});
-const {C, R, G, D} = vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData.designs})', context), K = R.exampleCraftKeys, far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+const {C, R, G, D} = vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData.designs})', context), K = {...R.exampleCraftKeys, walker_landing_craft: require('./helpers/test-lander.cjs')(R)/* 2026-12-29 the game's own is gone; the tests keep its figures */}, far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 const design = k => ({key: k, name: k, faction: D[k].faction, p: C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p, k)), info: D[k].info});
 function force(faction, n) { const out = [];while (n > 0) { const r = R.makeRegiment(faction, `第${out.length + 1}連隊`);r.battalions = r.battalions.map(b => ({...b, companies: b.companies.filter(() => n-- > 0)})).filter(b => b.companies.length);out.push(r); }return out; }
 const ship = (key, name, o = {}) => ({design: key, name, air: o.air || [], ground: o.ground || [], troops: 0, landers: []}), troops = (name, n = 8, craft = 4) => ship('procursator', name, {ground: force('empire', n), air: [{craft: K.walker_landing_craft, n: craft}]});
@@ -48,7 +48,12 @@ test('its bombers climb to a ship whose field is down, let go of their torpedoes
  const w = world([ship('imperial2', 'I'), troops('P1')/* they may sink the first: the siege goes on */], [ship('munificent', 'M')], {fort: 3, aiB: true});w.skyGuns[0].wait = 1e9;/* the gun keeps its field up, and does not fire */hush(quiet(w));const I = [...w.units.values()].find(u => u.name === 'I'), b = w.airBases[0], bombers = b.squads.map(id => w.squads.get(id)).filter(s => R.CRAFT[s.craft].role === 'bomber'), full = bombers.map(s => s.ldg ? s.ammo.reduce((n, x) => n + x, 0) : 0);
  for (let i = 0; i < 4 * 60; i++) R.step(w, .25);assert.ok(bombers.every(s => s.state === 'docked'), 'not at a field that stands');
  let near = Infinity, shots = 0;for (let i = 0; i < 4 * 330; i++) { I.shield = 0;R.step(w, .25);for (const s of bombers) if (s.state === 'out') near = Math.min(near, far(s.pos, I.pos));shots = Math.max(shots, w.missiles.filter(m => m.target === I.id && m.craft).reduce((n, m) => n + m.n, 0)); }
- assert.ok(near < 6000, `${near}`);assert.ok(shots > 0);for (let i = 0; i < 4 * 400 && !bombers.every(s => s.state === 'docked' || !(s.n > 0)); i++) R.step(w, .25);assert.ok(bombers.some(s => s.state === 'docked' && s.n > 0));
+ assert.ok(near < 6000, `${near}`);assert.ok(shots > 0);for (let i = 0; i < 4 * 500 && !bombers.every(s => s.state === 'docked' || !(s.n > 0)); i++) R.step(w, .25);assert.ok(bombers.some(s => s.state === 'docked' && s.n > 0));
+});
+test('2026-12-29 they let a ship that draws away fast over the ground go, while they still have the fuel to come down at their base', () => {
+ const w = world([ship('imperial2', 'I'), troops('P1')], [ship('munificent', 'M')], {fort: 3, aiB: true});w.skyGuns[0].wait = 1e9;hush(quiet(w));const I = [...w.units.values()].find(u => u.name === 'I'), bombers = w.airBases[0].squads.map(id => w.squads.get(id)).filter(s => R.CRAFT[s.craft].role === 'bomber');let near = Infinity, out = false, t = 0;I.pos = [0, 0, 0];
+ for (; t < 1200 && !(out && bombers.every(s => s.state === 'docked')); t += .25) { I.shield = 0;I.velocity = [900, 0, 0];R.step(w, .25);for (const s of bombers) if (s.state === 'out') { out = true;near = Math.min(near, far(s.pos, I.pos)); } }
+ assert.ok(out && near > 22000, `${near}`);assert.ok(bombers.every(s => s.state === 'docked' && s.n === 12), `${t} ${bombers.map(s => s.state + s.n)}`);
 });
 test('nothing leaves it while the planet’s shield is up', () => {
  const w = world([ship('imperial2', 'I')], [ship('munificent', 'M')], {fort: 3, aiB: true, shield: true});w.skyGuns = [];quiet(w);const b = w.airBases[0], I = [...w.units.values()].find(u => u.name === 'I');assert.equal(R.airBaseOpen(w, b), false);

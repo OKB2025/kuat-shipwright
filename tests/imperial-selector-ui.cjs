@@ -3,7 +3,7 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),app
 function setup(){
  const c=vm.createContext({console,navigator:{language:'en-US'}}),run=s=>vm.runInContext(s,c);
  for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/lang-en.js','js/i18n.js'])run(fs.readFileSync(path.join(root,file),'utf8'));
- run(`const C=Core,CRAFT_OPEN=false,esc=s=>String(s??''),fLen=n=>n+' m';let fleet={source:'imperial2',saves:[]};`);
+ run(`const C=Core,CRAFT_OPEN=false,esc=s=>String(s??''),fLen=n=>n+' m';let fleet={source:'imperial2',saves:[]},delConfirm=null;globalThis.ship=null;const I18N=null,LS={get:()=>null,set:()=>true},voyFacName=k=>k,LocalExamples={sha:k=>YardFleetData.blueprints[k]?.sha256||'',at:()=>'here',need:async()=>true,said:async(k,e)=>e};/* 2026-12-30 one list for every design */`);
  function section(start,end){const a=app.indexOf(start),b=app.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);run(app.slice(a,b));}
  section('// The examples are listed by class, size and purpose only.','const titleState =');/* 2026-12-20 (user「何故ただの設計なのにコアに取り込む必要がある？」): the per-example EXAMPLE_PURPOSE table is gone; the list starts at this comment */section('function titleLoadHTML()', '// Patrol:');section('function fleetOptions(', 'function fleetRoster()');/* 2026-11-18: fleetOptions(all=false) since the trial's spawn list also offers hidden examples (the Death Star) */
  return {run,c,section};
@@ -12,17 +12,17 @@ test('Imperial I and II have exactly one distinct native editor example each',()
  const {run}=setup(),rows=plain(run(`exampleList(false).filter(e=>['imperial','imperial2'].includes(e.key))`));
  assert.deepEqual(rows.map(r=>r.key).sort(),['imperial','imperial2']);
  assert.equal(rows.find(r=>r.key==='imperial').name,'インペリアルI級');assert.equal(rows.find(r=>r.key==='imperial2').name,'インペリアルII級');assert.ok(rows.every(r=>r.side==='銀河帝国'&&r.purpose&&r.len===1600));
- const html=run('titleLoadHTML()');for(const key of ['imperial','imperial2'])assert.equal((html.match(new RegExp('data-title-example="'+key+'"','g'))||[]).length,1,key+' native example button');
+ const html=run('titleLoadHTML()');for(const key of ['imperial','imperial2'])assert.equal((html.match(new RegExp('data-design-open="'+key+'"','g'))||[]).length,1,key+' native example button');
  assert.equal(run('exampleList(true).some(e=>e.key==="imperial"||e.key==="imperial2")'),false);
 });
 test('fleet selection retains separate canonical keys and names for the two Imperial variants',()=>{
  const {run}=setup(),html=run('fleetOptions()');
- assert.match(html,/<option value="imperial" >インペリアルI級<\/option>/);assert.match(html,/<option value="imperial2" selected>インペリアルII級<\/option>/);
+ assert.match(html,/<option value="imperial" data-dl="[a-f0-9]{64}" data-at="here">インペリアルI級<\/option>/);assert.match(html,/<option value="imperial2" selected data-dl="[a-f0-9]{64}" data-at="here">インペリアルII級<\/option>/);
  for(const key of ['imperial','imperial2'])assert.equal((html.match(new RegExp('<option value="'+key+'"','g'))||[]).length,1);
- run('fleet.source="imperial"');const changed=run('fleetOptions()');assert.match(changed,/<option value="imperial" selected>/);assert.doesNotMatch(changed,/<option value="imperial2" selected>/);
+ run('fleet.source="imperial"');const changed=run('fleetOptions()');assert.match(changed,/<option value="imperial" selected /);assert.doesNotMatch(changed,/<option value="imperial2" selected /);
 });
 test('native editor example requests preserve the selected variant through the worker boundary',async()=>{
- const {run,section}=setup();run(`const calls=[],messages=[],st={};const showBusyOverlay=()=>{},hideBusyOverlay=()=>{},syncHud=()=>{},autosave=()=>{},toast=s=>messages.push(s);let ship=null,opened=null;const setShip=s=>{ship=s;opened=s;},showTitle=()=>{},YardEngineClient={request:async(kind,payload)=>{calls.push({kind,payload});return{state:JSON.stringify({reference:payload.key,name:C.DESIGNS[payload.key].name})};}};`);
+ const {run,section}=setup();run(`const calls=[],messages=[],st={};const showBusyOverlay=()=>{},hideBusyOverlay=()=>{},syncHud=()=>{},autosave=()=>{},toast=s=>messages.push(s);let opened=null;const setShip=s=>{ship=s;opened=s;},showTitle=()=>{},YardEngineClient={request:async(kind,payload)=>{calls.push({kind,payload});return{state:JSON.stringify({reference:payload.key,name:C.DESIGNS[payload.key].name})};}};`);
  section('async function openExample(', 'async function fillHangarsRemote(');
  for(const key of ['imperial','imperial2']){const s=await run('openExample('+JSON.stringify(key)+')');assert.equal(s.reference,key);assert.equal(run('opened.reference'),key);}
  assert.deepEqual(plain(run('calls')),[{kind:'build',payload:{key:'imperial'}},{kind:'build',payload:{key:'imperial2'}}]);

@@ -60,5 +60,5 @@ test('the example pictures are small webp files', () => {
 
 test('the new words have English', () => {
   const c = vm.createContext({navigator: {language: 'en-US'}, localStorage: {getItem: () => null, setItem() {}}, CustomEvent: class {}, dispatchEvent() {}}); for (const f of ['js/lang-en.js', 'js/i18n.js']) vm.runInContext(read(f), c);
-  for (const k of ['作例の艦', '前の続き', '同じ条件でもう一度出撃', '練習', '弱い', '同じ', '強い', '艦隊を編成する', '詳しい条件', '押すと右の部隊に入る', '左の艦を押すと入ります', '戦力', '自軍 1 : 敵 1.19', 'ほか 2 種', '敵が優勢']) assert.doesNotMatch(c.KSI18n.t(k), /[ぁ-んァ-ヶ一-龠]/, k);
+  for (const k of ['艦の一覧', '前の続き', '同じ条件でもう一度出撃', '練習', '弱い', '同じ', '強い', '艦隊を編成する', '詳しい条件', '押すと右の部隊に入る', '左の艦を押すと入ります', '戦力', '自軍 1 : 敵 1.19', 'ほか 2 種', '敵が優勢']) assert.doesNotMatch(c.KSI18n.t(k), /[ぁ-んァ-ヶ一-龠]/, k);
 });

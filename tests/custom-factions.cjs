@@ -89,7 +89,7 @@ test('the faction editor, its lists and messages read in English; user names sta
  run(app.slice(app.indexOf('// ---------- FACTION-001 the factions the player makes'),app.indexOf('// ---------- starting a battle ----------')));
  const d=run(`voyFactionInstall(${JSON.stringify(GUARD)})`);assert.equal(d.id,'u_guard');
  assert.deepEqual(plain(run('VOY_ROLE_TF.u_guard')),{seq:['line','raid'],raid:['mc30c','cr90'],recon:['cr90']},'the base\'s role sequence, the faction\'s own recon list');
- run(`voyFactionStart('rebel')`);const html=run('voyFactionHTML({tab:"faction"})');
+ run(`globalThis.LocalExamples={sha:()=>'',at:()=>'here'};globalThis.ship=null;globalThis.voyEnUI=()=>false`);/* 2026-12-30 every design says whether it is on the device */run(`voyFactionStart('rebel')`);const html=run('voyFactionHTML({tab:"faction"})');
  for(const s of html.replace(/<(svg|option)[^>]*>[\s\S]*?<\/\1>/g,'').replace(/<[^>]*(translate="no"|data-l10n-skip)[^>]*>[^<]*<\/[^>]*>/g,'').split(/<[^>]*>/).map(x=>x.trim()).filter(Boolean))t(s);
  for(const m of html.matchAll(/(?:label|title|aria-label|placeholder)="([^"]*)"/g))if(jp.test(m[1])&&!/星域防衛隊|防衛隊/.test(m[1]))t(m[1]);
  assert.match(run('voyFactionOptions("empire")'),/★ Sector Guard/,'the English name in English');

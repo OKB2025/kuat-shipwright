@@ -15,7 +15,7 @@ test('what hangs under a craft is counted by its clamps, and the craft of the ex
 });
 
 test('men have doors of their own only where the design has seat rooms with hatches beside the vehicles’ door: the C-9979 has ten files, and its row says the same', () => {
- assert.equal(C.troopDoors(design('c9979_lander'), null), 10);assert.equal(C.craftLift('c9979').doors, 10);for (const k of ['walker_landing_craft', 'theta_barge', 'aat']) assert.equal(C.troopDoors(design(k), null), 0, k);
+ assert.equal(C.troopDoors(design('c9979_lander'), null), 10);assert.equal(C.craftLift('c9979').doors, 10);for (const k of ['theta_barge', 'aat']) assert.equal(C.troopDoors(design(k), null), 0, k);
 });
 
 test('each kind of vehicle goes by the craft that does it best: walkers of the Empire and the Republic under their own craft, the Separatists by the C-9979', () => {
