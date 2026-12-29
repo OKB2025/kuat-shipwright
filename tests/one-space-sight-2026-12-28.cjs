@@ -34,3 +34,14 @@ test('ships over the field see vehicles that move in the open, and nothing of wh
  const v = foes[0];let saw = false;for (let i = 0; i < 40 && !saw; i++) { v.moving = true;v.order = {type: 'move', to: [v.pos[0] + 400, v.pos[1]]};R.step(w, .25);saw = b.sides[0].vis.has(v.id); }assert.ok(saw, 'one on the move');
  const P = R.sysPlanet(w, p.sys);p.pos = at(P, 60, 2e5);for (let i = 0; i < 8; i++) { p.pos = at(P, 60, 2e5);R.step(w, .25); }assert.equal(b.above[0], false);
 });
+test('ships behind the planet take no place of those that see: with a dozen of them nearer than those that do, a side sees as well as without', () => {
+ const run = more => { const many = [...Array(12)].map((_, i) => 'B' + i), w = world([...[0, 1, 2, 3].map(i => ship('imperial2', 'A' + i)), ...(more ? many.map(n => ship('munificent', n)) : [])], [ship('imperial2', 'E')]), P = R.sysPlanet(w, unit(w, 'E').sys);w.siege = null;
+  const e = at(P, 0, 2e5), d = Math.hypot(...at(P, 34, 5e4).map((v, k) => v - e[k])), places = [[unit(w, 'E'), e], ...[0, 1, 2, 3].map(i => [unit(w, 'A' + i), [e[0] + i * 4000, e[1] + d * 1.02, e[2]]])];if (more) many.forEach((n, i) => { const p = at(P, 32 + i * .1, 5e4);assert.ok(Math.hypot(...p.map((v, k) => v - e[k])) < d * 1.02 && !R.sightFree(P, e, p), n);places.push([unit(w, n), p]); });
+  hold(w, places, 30);return got(w, 0, unit(w, 'E')); };
+ const a = run(false), b = run(true);assert.ok(a.em > 0 && a.st >= 2, JSON.stringify(a));for (const k of ['ir', 'em', 'rad']) assert.ok(b[k] >= a[k] * .999, `${k}: ${a[k]} ${b[k]}`);assert.ok(b.st >= a.st);
+});
+test('the gun and the wing of a fortress go for what their side has found, also with no ship of theirs left; once the planet is taken its station is silent', () => {
+ const fleet = (l, n) => ({ctgs: [{name: n, tgs: [{name: n, ships: l}]}]}), w = R.createWorld({region: 'kuat', seed: 7, designs: ['imperial2', 'munificent'].map(design), siege: {attacker: 0, fort: 3}, sides: [{faction: 'empire', ai: false}, {faction: 'cis', ai: false}], fleets: [fleet([ship('imperial2', 'I')], '甲'), fleet([ship('munificent', 'M')], '乙')]});for (const u of w.units.values()) delete u.warp;
+ const I = unit(w, 'I'), M = unit(w, 'M'), g = w.skyGuns[0];M.dead = true;for (const sd of w.sides) sd.tc?.clear();assert.equal(R.skyGunMarks(w, g).length, 0, 'not found yet');
+ for (let i = 0; i < 4 * 40; i++) { I.shield = I.p.shield || I.shield;R.step(w, .25); }assert.ok(got(w, 1, I)?.st >= 3, JSON.stringify(got(w, 1, I)));assert.ok(g.shots > 0, 'it fires');w.siege.state = 'taken';assert.equal(R.skyEye(w, I.sys), null);
+});

@@ -92,7 +92,7 @@ const world=n=>{const p=design().profile,own={design:'own',air:[],ground:[],troo
 const STEPS7=2400;
 test('the strategic map, one ship 50,000 km: full ahead, brakes, stops at the mark and idles',()=>{
  const w=world(1),u=[...w.units.values()].find(x=>x.side===0),p0=[...u.pos],dir=[Math.cos(u.yaw),0,Math.sin(u.yaw)],dist=5e7,goal=[p0[0]+dir[0]*dist,p0[1],p0[2]+dir[2]*dist];u.hyperE=1e40;
- R.orderUnit(w,u.id,{type:'move',point:goal,stow:'auto'});const acc=C.cruiseBasis(u.p).accelMps2;
+ R.orderUnit(w,u.id,{type:'move',point:goal,stow:'auto',stay:true/* 2026-12-28 to stop there: docs/idle-cruise-2026-12-28.md */});const acc=C.cruiseBasis(u.p).accelMps2;
  let far=0,top=0,full=0,v8=0,fuelAtStop=null,stopAt=null;const along=()=>{const d=C.sub(u.pos,p0);return d[0]*dir[0]+d[2]*dir[2];};
  for(let i=0;i<STEPS7;i++){R.tick(w,.25);if(i===7)v8=C.len(u.velocity);far=Math.max(far,along());top=Math.max(top,C.len(u.velocity));if(u.maneuver>.95)full++;
   if(stopAt==null&&dist-along()<200&&C.len(u.velocity)<1){stopAt=i;fuelAtStop=C.shipFuelGauge(u).leftJ;}}
@@ -107,7 +107,7 @@ test('the strategic map, one ship 50,000 km: full ahead, brakes, stops at the ma
 
 test('the strategic map, three ships in formation: they keep their stations at full acceleration, stop together and idle',()=>{
  const w=world(3),us=[...w.units.values()].filter(x=>x.side===0),u=us[0],g=w.groups.get(u.group),dir=[Math.cos(u.yaw),0,Math.sin(u.yaw)],dist=5e7,goal=[u.pos[0]+dir[0]*dist,u.pos[1],u.pos[2]+dir[2]*dist];for(const x of us)x.hyperE=1e40;
- R.orderGroup(w,g.id,{type:'move',point:goal});let worst=0,at=0,top=0,start=0,off=0,n=0,space=0;const pairs=[[0,1],[0,2],[1,2]],sep=()=>pairs.map(([a,b])=>C.len(C.sub(us[a].pos,us[b].pos))),sep0=sep();
+ R.orderGroup(w,g.id,{type:'move',point:goal,stay:true});let worst=0,at=0,top=0,start=0,off=0,n=0,space=0;const pairs=[[0,1],[0,2],[1,2]],sep=()=>pairs.map(([a,b])=>C.len(C.sub(us[a].pos,us[b].pos))),sep0=sep();
  /* the first seconds from rest are read apart (the engines come up over a step) */
  for(let i=0;i<STEPS7+200;i++){R.tick(w,.25);if(g.tf){if(i<32)start=Math.max(start,g.tf.err||0);else{n++;if((g.tf.err||0)>g.tf.gap)off++;if((g.tf.err||0)>worst){worst=g.tf.err;at=i;}}top=Math.max(top,C.len(g.tf.vel));sep().forEach((d,k)=>{space=Math.max(space,Math.abs(d-sep0[k]));});}}
  assert.ok(start<2*g.tf.gap,`the start: ${start}`);
