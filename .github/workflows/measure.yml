@@ -14,9 +14,9 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 6
       matrix:
-        part: [0, 1, 2, 3]
+        part: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
         with: {persist-credentials: false}
@@ -26,5 +26,5 @@ jobs:
         with: {node-version: 22}
       - run: |
           export R_new="$PWD" R_old="$PWD/old"
-          node -e 'for(const m of ["ec","rc","er"])for(const d of [120,250])for(const s of [1,2])for(const v of ["old","new"])console.log(JSON.stringify({m,d,s,v}))' | awk 'NR%4==${{ matrix.part }}' > /tmp/jobs
+          node -e 'for(const m of ["ec","rc","er"])for(const d of [120,250])for(const s of [1,2])for(const v of ["new90","new150"])console.log(JSON.stringify({m,d,s,v}))' | awk 'NR%6==${{ matrix.part }}' > /tmp/jobs
           xargs -d '\n' -P 4 -I{} timeout 420 node .github/measure/one.cjs {} < /tmp/jobs
