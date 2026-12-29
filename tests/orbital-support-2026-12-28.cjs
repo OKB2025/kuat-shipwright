@@ -68,8 +68,10 @@ test('an order that came in between stands when the mission ends; a jump ends it
  const g = begin();R.orderGroup(g.w, g.u.group, {type: 'hold'});fly(g, 40);assert.ok(!g.u.fireMission, 'told to stand by, it does');
 });
 test('a design none of whose guns can be laid on the ground is said to be one, and a power none can give is refused on the way too', () => {
- const p = built('providence'), q = G.supportShip({id: 'a', name: 'a', p});assert.equal(C.skyShotGuns(q.unit, [0, 0, 0], K.shotTT).length, 0);assert.ok(q.unit.pos.every(Number.isFinite));
- const {b} = begin();b.support = {...b.support, ships: [], coming: [{...G.supportShip({id: 'n', name: 'n', p: built('nebulon_b_imperial')}), state: 'way', m: 5e4}]};assert.equal(G.setYield(b, 0, 2), false);
+ assert.equal(G.supportShip({id: 'a', name: 'a', p: built('providence')}), null/* 2026-12-28 expectation changed (user「上についてる砲は下向きには撃てなくない？」, 「地上支援力として数値を出さなくていい」): no count of guns any more, only whether one can be laid on the ground; was a ship with guns that did not bear */);{ const {w, u, L} = begin();u.p = built('providence');u.mods = u.p.modules.map(() => 1);const F = G.supportOver(w, L);assert.deepEqual([F.ships.length, F.blind], [0, 1]); }
+ // Guns on the deck alone do not fire down through the hull: straight below only those of the belly bear, and with these shot away the ship has to lie off to the side.
+ { const p = built('imperial2'), z = G.supportShip({id: 'i', name: 'i', p}).unit, main = p.modules.filter(m => m.k === 'weapon' && !m.pd).length, low = C.skyShotGuns({...z, pos: [0, K.orbitM, 0]}, [0, 0, 0], K.shotTT);assert.ok(low.length > 0 && low.length < main / 2, `${low.length} of ${main}`);assert.ok(low.every(g => g.from[1] < K.orbitM), 'those of the belly'); }
+ const {b} = begin();b.support = {...b.support, ships: [], coming: [Object.assign(G.supportShip({id: 'n', name: 'n', p: built('nebulon_b_imperial')}), {state: 'way', m: 5e4})]};assert.equal(G.setYield(b, 0, 2), false);
 });
 test('found in review: engines lost on the way, a place pointed out before they are there, the AI with an enemy coming, a landing settled at once', () => {
  const q = begin(), {w, u, b} = q;fly(q, 4);assert.equal(R.missionState(u), 'way');u.p = {...u.p, maxSpeed: 0};fly(q, 4);assert.ok(hyp(u.fireMission.post[0] - u.pos[0], u.fireMission.post[2] - u.pos[2]) < 20000 && b.support.coming.every(z => z.state !== 'way'), 'it does not go on for ever');
