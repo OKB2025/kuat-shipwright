@@ -3768,9 +3768,11 @@ function hexOwn(){
   else r={fam:'ship',pool:'ship',kind:p.cls?.station?'基地・宇宙港':C.shipClassFor(S.hullLen,ship.shipClass).name,r:hexShip(p,S.aviation?.capacity)};}catch(e){console.warn('hexagon',e);}
  HEX.rec={no:(HEX.rec.no||0)+1,p,cls,r};return r;
 }
+// 2026-12-30 (user「外す」) Examples the others are not measured by: the Consolidator, the Army's carrier, is nearly all hold (21 times a Venator's room) and alone set the rim of 航空. It can still be opened and compared with.
+const HEX_APART=new Set(['consolidator']);
 // The kind it is measured with: its own, or where fewer than three examples are of that kind, the kind of the nearest length that has them.
 function hexGroup(own){
- const pool=hexPools()[own.pool],of=k=>pool.filter(e=>e.kind===k&&!e.twin),g=of(own.kind);if(g.length>=3||own.pool!=='ship')return {kind:own.kind,list:g};
+ const pool=hexPools()[own.pool],of=k=>pool.filter(e=>e.kind===k&&!e.twin&&!HEX_APART.has(e.key)),g=of(own.kind);if(g.length>=3||own.pool!=='ship')return {kind:own.kind,list:g};
  const names=C.SHIP_CLASSES.filter(c=>!c.station&&!c.craft).map(c=>c.name),L=S.hullLen,at=Math.max(0,names.indexOf(C.shipClassFor(L).name));for(let d=1;d<names.length;d++)for(const i of [at-d,at+d]){const l=names[i]?of(names[i]):[];if(l.length>=3)return {kind:names[i],list:l};}return {kind:own.kind,list:g};
 }
 // The craft out in the first minute, counted by the fleet battle's own launching (Rts.launchMinute) in the Worker; the hexagon is drawn again when they are all there.

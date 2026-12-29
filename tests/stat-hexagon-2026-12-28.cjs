@@ -15,7 +15,14 @@ test('a ship is placed among the examples of its own class by the figures of the
  const I=await model('imperial'),V=await model('venator'),R=await model('recusant');assert.equal(I.kind,'デストロイヤー');assert.deepEqual(I.axes.map(a=>a[0]),['火力','防御','機動','航空','対空','継戦']);
  for(const m of [I,V,R])for(const v of m.v)assert.ok(v>=0&&v<=1);
  const p=D.designs.imperial.p;assert.equal(I.mine.fire,60*p.gunRateBest,'sixty seconds of what the reactor keeps up');assert.equal(I.mine.shield,p.shieldBuffer);
- assert.ok(at(I,'火力')>.5&&at(I,'防御')>at(V,'防御'));assert.ok(at(V,'航空')>.6/* 2026-12-30 .9 before: the Consolidator (docs/consolidator-2026-12-28.md), a ship of this length that is nearly all hold, has 21 times a Venator's room and is the top of this scale now; the order is the same */&&at(V,'航空')>at(I,'航空')&&at(I,'航空')>at(R,'航空'));assert.ok(at(R,'対空')>.85&&at(R,'対空')>at(V,'対空')/* 2026-12-30 .9 before: only the Consolidator has more */,'the Recusant has the most point defence of the ships of the line of its class');
+ assert.ok(at(I,'火力')>.5&&at(I,'防御')>at(V,'防御'));assert.ok(at(V,'航空')>.9&&at(V,'航空')>at(I,'航空')&&at(I,'航空')>at(R,'航空'));assert.ok(at(R,'対空')>.9,'the Recusant has the most point defence of its class');
+});
+// 2026-12-30 (user「外す」 to 「コンソリデーター級を、六角形の物差しから外しますか？」)
+test('the Consolidator is no measure for the others, and can still be opened and compared with',async()=>{
+ const V=await model('venator');assert.ok(D.designs.consolidator&&run("hexPools().ship.some(e=>e.key==='consolidator')"));assert.ok(!V.rows.some(e=>e.key==='consolidator'));assert.equal(V.n,V.rows.length);
+ run("HEX.cmp='consolidator'");open('venator');run('hexModel()');for(let i=0;i<200&&run('hexModel().cmp.r.launch')===undefined;i++)await new Promise(r=>setTimeout(r,5));const m=plain(run('hexModel()'));run("HEX.cmp=''");
+ assert.equal(m.cmp.key,'consolidator');assert.ok(m.cmp.r.launch>0);assert.deepEqual(m.v,V.v,'the ship compared with moves nothing');assert.equal(at({axes:m.axes,v:m.cmp.v},'航空'),1);assert.ok(run('hexInner()').includes('value="consolidator"'));
+ const own=await model('consolidator');assert.ok(!own.rows.some(e=>e.key==='consolidator'));for(const v of own.v)assert.ok(v>=0&&v<=1);assert.equal(at(own,'航空'),1);
 });
 test('a Munificent no longer outguns an Imperial, and a ship in another navy\'s colours counts once',async()=>{
  const I=await model('imperial'),M=await model('munificent');assert.ok(M.mine.fire<I.mine.fire/5);
