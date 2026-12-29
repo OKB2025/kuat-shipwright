@@ -13970,7 +13970,7 @@ let profileModelKeyMemo=null;
 // after the '|' are the later fittings there were; a row or file with no '|' was made before the first of them. A gun added later goes in LATER_FIT_KINDS too.
 // 2026-12-23 #178: a row or file that names no kinds was made before the first two kinds of this list, the actuator and the wheel.
 const LATER_PART_KINDS=new Set(['actuator','wheel','traverse','strut','shellMag','gravityWell','gravityWellNew','gateProj','planetProj','gateControl','mooring']);
-const LATER_FIT_KINDS=new Set([...STRUCTURE_GUN_KEYS,...SMALL_FIT_KEYS,...SINGLE_BALL_ION_KEYS,...SCALED_GUN_KEYS]);
+const LATER_FIT_KINDS=new Set(['monCal70',...STRUCTURE_GUN_KEYS,...SMALL_FIT_KEYS,...SINGLE_BALL_ION_KEYS,...SCALED_GUN_KEYS]);
 const modelKinds=()=>Object.keys(PARTS).join()+'|'+Object.keys(FITS).filter(k=>LATER_FIT_KINDS.has(k)).join();
 const storedKinds=m=>m?.kinds??Object.keys(PARTS).filter(k=>!LATER_PART_KINDS.has(k)).join();
 function modelKindTables(kinds){
