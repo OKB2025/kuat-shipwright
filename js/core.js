@@ -28849,12 +28849,20 @@ function missileLeft(u, whole = false/* its magazines taken as full */) {
  let blast = 0, ion = 0;for (const [i, stock, tt, isIon] of l) { const e = Math.max(0, Math.min(stock, whole || !Number.isFinite(u.ammo?.[i]) ? stock : u.ammo[i])) * (whole ? 1 : u.mods?.[i] ?? 1) * tt;if (isIon) ion += e;else blast += e; }
  return {blast, ion, tubes: l.length};
 }
+// 2026-12-30 (docs/missile-strength-2026-12-30.md) What a ship is worth in a battle line: the fire its reactor keeps up (Core.bandFireAt, at the distance the lines stand at) by the shield it has to be shot through. It was one volley of its guns and the mass
+// of its hull: but a hull lasts seconds once the shield is gone, and a volley is fired once. Fitted (★) to how many of each of 20 classes hold two Imperial IIs, x² being fire by shield over the Imperial II's:
+//  - a ship of an eighth of that is worth a quarter to a third, more than its square and less than its root;
+//  - several times it is worth no more than about two: it is turned to one side only, and what comes in at another goes past its shield;
+//  - every armed ship is worth something for the same reason, down to a corvette whose fire no longer tells (armed: TT/s at close range).
+const LINE_WORTH = Object.freeze({at: 10000, near: 5000, fire: 960, shield: 23855, whole: 3770, small: .17, armed: 1, bend: .9, rounds: 60});
+const lineFires = new WeakMap();
+function lineFire(p) { let f = lineFires.get(p);if (!f) { const rate = Math.max(p.gunRateBest || 0, (p.gunBest || 0) / C.K.cycle);f = p.gunBands ? {at: C.bandFireAt(p, LINE_WORTH.at) || 0, near: C.bandFireAt(p, LINE_WORTH.near) || 0} : {at: rate * .45, near: rate * .6}/* a profile without its bands */;lineFires.set(p, f); }return f; }
+function lineWorth(fire, near, shield) { const L = LINE_WORTH, q = Math.max(0, fire) / L.fire * Math.max(0, shield) / L.shield, a = Math.max(0, near) / L.armed;return L.small * a * a / (1 + a * a) + (1 - L.small) * 2 * q / (1 + Math.pow(q, L.bend)); }
 function unitStrength(u, dry = false/* reckoned without its guns */, whole = false/* its magazines taken as full: the ship is supplied again */) {
  const p = u.p, sx = C.fleetSystems(u), health = unitStruct(u) * (u.out ? .15 : 1);
- const M = p.msl > 0 || p.imsl > 0 ? missileLeft(u, whole) : null, rounds = !M ? 0 : M.tubes ? (2 * M.blast + 1.5 * M.ion) * MISSILE_WORTH.leak : (2 * (p.msl || 0) + 1.5 * (p.imsl || 0)) * MISSILE_WORTH.leak/* a profile without its launchers told one by one */;
- const fire = (dry ? 0 : (p.gunBest || 0) + .5 * (p.ionBest || 0) + .2 * (p.aa || 0) * C.K.cycle)/* 2026-12-17 aa is a rate (TT/s, the gun's own output); a standard cycle of it, as gunBest is a volley */ + rounds;
- const tough = Math.sqrt(Math.max(1, C.hullBulk(p)) * Math.max(1, (p.shieldBuffer ?? p.D * 10) + 1)) * .02;
- return Math.sqrt(Math.max(1, fire * sx.weapon) * tough) * health + assignedAircraft(u) * 4 * (sx.hangar ?? 1);
+ const M = p.msl > 0 || p.imsl > 0 ? missileLeft(u, whole) : null, rounds = !M ? 0 : (M.tubes ? (2 * M.blast + 1.5 * M.ion) : (2 * (p.msl || 0) + 1.5 * (p.imsl || 0))/* a profile without its launchers told one by one */) * MISSILE_WORTH.leak / LINE_WORTH.rounds;
+ const f = lineFire(p), aa = .2 * (p.aa || 0), k = dry ? 0 : sx.weapon, shield = p.shieldBuffer ?? (p.D || 0) * 10;
+ return Math.max(1, lineWorth(f.at * k + rounds, (f.near + aa) * k + rounds, shield) * LINE_WORTH.whole) * health + assignedAircraft(u) * 4 * (sx.hangar ?? 1);
 }
 // 2026-12-28 What it is worth in a fight just now: its laser gas spent, no gun of it fires. (What a side has left, on which the battle is decided, counts the ship all the same: it is whole and can be supplied.)
 const fightStrength = u => unitStrength(u, u.laserGas === 0);
@@ -30236,7 +30244,7 @@ const known = (w, side, u, st) => contactStage(w, side, u) >= st;
 // radar's cross-section), whether it is still under power and whether its field is up (both show in what it radiates); 識別 (5) its class and its state. A side's own ships, and
 // everything with the sensor rules off, are fully known, as before. ★ The numbers are all by hand.
 const GUESS = Object.freeze({
- size: 3700, pow: 1.28,                          // the strength (unitStrength) to be expected of a cross-section of 1e6 m², and its power of the cross-section: fitted to the ships of the examples. 2026-12-30 was 6200, by what their missiles counted then: every fleet took one it knew by size alone for the stronger, and a fleet without missiles ran from its equal unfought
+ size: 3500, pow: .8,                           // the strength (unitStrength) to be expected of a cross-section of 1e6 m², and its power of the cross-section: fitted to the ships of the examples (48 classes). 2026-12-30 was 6200 and 1.28, by one volley, the mass of the hull and what their missiles counted then: a fleet without missiles took one it knew by size alone for the stronger, and ran from its equal unfought
  off: Object.freeze([1, 1, 1, .8, .5]),          // how far off such a guess may be, by stage (natural log: .5 is a factor of 1.6 either way)
  faint: .5,                                      // the weight of a faint return (there may be nothing)
  capital: 1.4e5,                                 // m²: what shows this large is taken for a capital ship
