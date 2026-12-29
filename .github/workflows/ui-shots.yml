@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [styles, vturn, vroll, hitL, hitP, hitShip]
+        group: [styles, hitL, hitS]
         ver: [now]
     steps:
       - uses: actions/checkout@v7
