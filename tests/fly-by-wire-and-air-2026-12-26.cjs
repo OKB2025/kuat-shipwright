@@ -10,7 +10,7 @@ const line=a=>{const i=app.indexOf('\n'+a)+1;assert.ok(i>0,a);return app.slice(i
 run(`const C=Core,TT_J=C.TT,trial={},tv={add:(a,b,k=1)=>a.map((n,i)=>n+b[i]*k),sub:C.sub,scale:C.mul,dot:C.dot,len:C.len,norm:C.norm,cross:C.cross},toast=()=>{},$=()=>null;
  const trialCol=(r,i)=>r.slice(i*3,i*3+3),trialFrame=(f,u)=>{const F=C.norm(f),r=C.norm(C.cross(F,u));return [...F,...C.cross(r,F),...r];},trialSys=()=>({planet:{radius:${GROUND}},floor:0}),trialControlAccel=(u,a)=>a,trialSpaceHold=()=>false,trialFoilStep=()=>{},trialCraftSystemsStep=()=>{},trialGunnery=dt=>trialPowerStep(dt,0),trialAirStep=u=>C.airMark(u,{center:[0,0,0],radius:${GROUND}},trial.P);
  const trialRot=(v,a,t)=>C.add(C.add(C.mul(v,Math.cos(t)),C.mul(C.cross(a,v),Math.sin(t))),C.mul(a,C.dot(a,v)*(1-Math.cos(t))));`);
-run(line('const TRIAL_TELEGRAPH=')+cut('function trialAttitude(){','function trialSystemsUnit(){')+cut('function trialSystemsUnit(){','// ---- gunnery ----')+cut('function trialPowerStep(dt,want){','\nconst TT_J=C.TT;'));
+run(line('const TRIAL_TELEGRAPH=')+line('const trialUp=')/* 2026-12-29 up is the ring's own at its harbour */+cut('function trialAttitude(){','function trialSystemsUnit(){')+cut('function trialSystemsUnit(){','// ---- gunnery ----')+cut('function trialPowerStep(dt,want){','\nconst TT_J=C.TT;'));
 const trial=run('trial'),rates=()=>run('trialMaxRates()'),DT=1/30;
 function fly(key,{height=3e5,throttle=0,speed=0}={}){
  const p=profile(key),u=C.fleetUnit('t','t',p,0);u._profile=p;C.heatInit(u);
