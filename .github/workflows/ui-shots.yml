@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [dpL, dpE, dpP, dpN, dpM]
+        group: [dpF]
     steps:
       - uses: actions/checkout@v7
         with:
