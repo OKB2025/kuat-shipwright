@@ -45,7 +45,7 @@ test('a made faction\'s own number of ships to a line group is kept to',()=>{
 
 // A world with one empire fleet as the game made it, the enemy d km off (or none in the system).
 function world(d=null,o={}){
- const deals=R.dealGroups(Object.entries({imperial:5,victory:4,procursator:4,gladiator:4,arquitens_546:4,vindicator:4}).flatMap(([k,n])=>Array.from({length:n},(_,i)=>{const u=C.fleetUnit('x',k,J(data.designs[k].p),0);return {...R.groupRow({key:k,p:data.designs[k].p,info:R.withDoctrine(data.designs[k].info,C.EXAMPLE_DOCTRINES[k])}),id:k+'.'+i,str:R.unitStrength(u)};})),{stance:'attack',reserve:30});
+ const deals=R.dealGroups(Object.entries(o.ships||{imperial:5,victory:4,procursator:4,gladiator:4,arquitens_546:4,vindicator:4}).flatMap(([k,n])=>Array.from({length:n},(_,i)=>{const u=C.fleetUnit('x',k,J(data.designs[k].p),0);return {...R.groupRow({key:k,p:data.designs[k].p,info:R.withDoctrine(data.designs[k].info,C.EXAMPLE_DOCTRINES[k])}),id:k+'.'+i,str:R.unitStrength(u)};})),{stance:'attack',reserve:o.reserve??30});
  const designs=['imperial','victory','procursator','gladiator','arquitens_546','vindicator','munificent'].map(k=>({...J(data.designs[k]),key:k,info:R.withDoctrine(J(data.designs[k].info),C.EXAMPLE_DOCTRINES[k])}));
  const w=R.createWorld({seed:3,region:'kuat',designs,convoyMode:false,sensors:false,sides:[{faction:'empire',ai:false,staff:true},{faction:'cis',ai:true,staff:true}],fleets:[
   {ctgs:[{name:'A',tgs:deals.map((g,i)=>({name:'A'+i,role:g.role,made:i===o.own?undefined:'attack',deploy:{sys:5},ships:g.ids.map(id=>({design:id.split('.')[0],name:id,air:[]}))}))}]},{ctgs:[{name:'B',tgs:[{name:'B1',deploy:{sys:d==null?9:5},ships:Array.from({length:o.foes||1},(_,i)=>({design:'munificent',name:'m'+i,air:[]}))}]}]}]});
@@ -123,4 +123,8 @@ test('what the user said of the classes: the Acclamator carries and lands, the P
  assert.deepEqual([C.EXAMPLE_DOCTRINES.acclamator.roles[0],C.EXAMPLE_DOCTRINES.proclamator.roles[0]],['transport','escort']);
  const g=R.groupOrder4([{role:'line',giant:true,n:1},{role:'line',giant:true,n:2},{role:'line',n:3},{role:'line',n:4},{role:'screen',n:5},{role:'screen',n:6},{role:'reserve',n:7},{role:'raid',n:8}]).map(x=>x.n);assert.deepEqual([g[0],g[4]],[1,2],'one to a combined group');
  const three=deal(row('luc',3,{len:3170,big:true,craft:14400,doctrine:{roles:['line','carrier']}}),{stance:'attack',reserve:.2});assert.deepEqual(three.map(g=>[g.role,g.k.length]),[['line',1],['line',1],['line',1]],'three giants alone: none is turned into a reserve');
+});
+test('a fleet too small for a reserve group sends its scouts out all the same: they are not what is held back',()=>{
+ const w=world(150,{ships:{imperial:8,arquitens_546:3}});for(let i=0;i<20;i++)R.step(w,1);
+ const g=mine(w);assert.equal(g.some(g=>g.role==='reserve'),false,String(g.map(g=>g.role)));const l=g.filter(g=>g.role==='recon');assert.equal(l.length,1);assert.equal(l[0].missions?.[0]?.kind,'scout');
 });

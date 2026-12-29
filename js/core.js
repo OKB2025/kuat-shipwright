@@ -29811,7 +29811,7 @@ function draftMissions(F) {
  const {w, side, doc} = F, out = new Map(), st = F.sd.stance || {kind: 'attack', to: null}, limit = LOSS_LIMIT[doc.loss], reach = REACH_OF[doc.reach], put = (r, m) => out.set(r.g.id, [{limit, reach, ...m, from: 'draft'}]);
  let l = F.free.filter(r => !F.back.includes(r)).sort((a, b) => b.s - a.s || String(a.g.id).localeCompare(String(b.g.id)));if (!l.length) return out;const all = l.reduce((n, r) => n + r.s, 0);
  // The reserve: those chosen for it, else the strongest within the share its doctrine holds back.
- let held = l.filter(r => r.g.role === 'reserve');if (!held.length && l.length >= 3 && doc.reserve > 0) { let left = doc.reserve / 100 * all;for (const r of l.slice(1)) if (r.s <= left * 1.2 && !r.air && held.length < l.length - 2) { held.push(r);left -= r.s; } }if (held.length >= l.length) held = [];
+ let held = l.filter(r => r.g.role === 'reserve');if (!held.length && l.length >= 3 && doc.reserve > 0) { let left = doc.reserve / 100 * all;for (const r of l.slice(1)) if (r.s <= left * 1.2 && !r.air && !['recon', 'screen', 'train'].includes(r.g.role)/* 2026-12-30 those with a job of their own go to it: a fleet too small for a reserve kept its scouts back in place of one */ && held.length < l.length - 2) { held.push(r);left -= r.s; } }if (held.length >= l.length) held = [];
  for (const r of held) if (!F.B.sent?.[side]?.includes(r.g.id)) put(r, {kind: 'wait'});l = l.filter(r => !out.has(r.g.id));
  const guns = l.filter(r => !r.air), air = l.filter(r => r.air), to = st.to || {};
  for (const r of l) if (r.g.role === 'train' && l.length > 1) put(r, {kind: 'wait'});else if (r.g.role === 'recon' && (guns.length > 1 || air.length)) put(r, {kind: 'scout'});
