@@ -15287,6 +15287,8 @@ Object.assign(root.KS_EN.terms,{
  "自分で編成した群だけです。組み替えません": "You made every task force here, so none is changed",
  "全部の艦を組み直す": "Regroup Every Ship",
  "自分で編成": "Your Own",
+ "偵察機 {0}機": "{0} Scout Craft",
+ "{0} 偵察中隊": "{0} Scout Squadron",
  "艦の準備が終わってから組み直せます": "Wait until the ships are ready, then regroup",
  "自分で編成した群も組み替えます。もう一度押すと実行します": "This also regroups the task forces you made. Press again to go ahead",
  "「{0}」に合わせて{1}群に組みました": "Grouped into {1} task forces for: {0}",

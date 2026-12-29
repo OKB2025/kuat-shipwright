@@ -92,11 +92,19 @@ test('a reserve faster than the line does not pass it: it comes up only as long 
 });
 test('every fleet has ships of its own to look for the enemy: small ones, never a ship of the line',()=>{
  for(const f of NAVIES)for(const [scale,target] of [['standard',0],['large',0],['standard',10000],['standard',30000]])for(const st of ['attack','control','defend']){
-  const l=app(`voyObTgs(voyAutoOrbat('${f}','${scale}',R.rng(7),{stance:'${st}',target:${target}||undefined})).map(t=>({role:t.role,n:t.ships.length,k:t.ships[0].src,big:R.servesCapital(voyShipDesign(t.ships[0]).info),len:voyShipDesign(t.ships[0]).info.len}))`),rec=l.filter(g=>g.role==='recon'),at=`${f} ${scale} ${target} ${st}`;
-  assert.ok(rec.length>=1,at+': '+l.map(g=>g.role));assert.ok(rec.every(g=>!g.big&&g.n<=4),at);if(f!=='cis')assert.ok(rec.every(g=>g.len<500),at);assert.ok(!l.some(g=>g.role==='reconf'),at);
-  if(st==='defend'&&l.reduce((n,g)=>n+g.n,0)>=20)assert.ok(rec.length>=2,at);
+  const l=app(`voyObTgs(voyAutoOrbat('${f}','${scale}',R.rng(7),{stance:'${st}',target:${target}||undefined})).map(t=>({role:t.role,n:t.ships.length,k:t.ships[0].src,big:R.servesCapital(voyShipDesign(t.ships[0]).info),len:voyShipDesign(t.ships[0]).info.len,fly:t.ships.reduce((n,x)=>n+x.air.filter(q=>q.scout&&R.CRAFT[q.craft].role==='fighter').length,0)}))`),rec=l.filter(g=>g.role==='recon'),at=`${f} ${scale} ${target} ${st}`;
+  const fly=l.reduce((n,g)=>n+g.fly,0);if(f==='cis'){assert.equal(rec.length,0,at+': no ship of the line goes to look');assert.ok(fly>=2,at);}else assert.ok(rec.length>=1&&fly>=1,at+': '+l.map(g=>g.role));assert.ok(rec.every(g=>!g.big&&g.n<=4),at);assert.ok(rec.every(g=>g.len<500),at);assert.ok(!l.some(g=>g.role==='reconf'),at);
+  if(f!=='cis'&&st==='defend'&&l.reduce((n,g)=>n+g.n,0)>=20)assert.ok(rec.length>=2,at);
  }
  const line={type:null,roles:['line']},cap=n=>row('A',n,{big:true,doctrine:line}),fr=n=>row('f',n,{len:800,doctrine:line});
  assert.deepEqual(deal([...cap(4),...fr(2)],{stance:'attack'}).filter(g=>g.role==='recon').map(g=>g.k),[['f','f']],'the smallest that are not capital ships are spared');
  assert.equal(deal(fr(4),{stance:'attack'}).find(g=>g.role==='recon').ids.length,2);assert.equal(deal(cap(6),{stance:'attack'}).some(g=>g.role==='recon'),false,'capital ships never');
+ assert.equal(deal([...cap(4),...fr(2)].map(x=>({...x,craft:12})),{stance:'attack'}).some(g=>g.role==='recon'),false,'with craft aboard no frigate is spared');
+});
+test('the squadrons told off to look for the enemy fly as a wing of their own, are kept with a saved fleet, and are chosen anew with the groups',()=>{
+ run(`globalThis.ob=voyAutoOrbat('cis','standard',R.rng(7),{target:30000})`);const n=app(`voyObShips(ob).flatMap(s=>s.air.filter(q=>q.scout)).length`);assert.ok(n>=2);
+ assert.equal(app(`voyObShips(R.normalizeFleet(ob)).flatMap(s=>s.air.filter(q=>q.scout)).length`),n);assert.equal(app(`voyBattleOrbat(ob,voyObTgs(ob),"cis").ctgs.flatMap(c=>c.tgs.flatMap(t=>t.ships.flatMap(s=>s.air.filter(q=>q.scout)))).length`),n);
+ app(`voyRegroup(ob,'defend','cis')`);const d=app(`voyObShips(ob).flatMap(s=>s.air.filter(q=>q.scout)).length`);assert.ok(d>n,`${d} after ${n}`);
+ const air=[1,2].map(i=>({craft:R.exampleCraftKeys.vulture_droid_remodel,n:12,name:'s'+i,wingNo:1,groupNo:1,...(i===2?{scout:true}:{})})),w=R.createWorld({seed:3,region:'kuat',designs:['recusant','munificent'].map(k=>({...J(data.designs[k]),key:k})),convoyMode:false,sides:[{faction:'cis'},{faction:'empire'}],fleets:[{ctgs:[{name:'A',tgs:[{name:'a',deploy:{sys:5},ships:[{design:'recusant',name:'c',air}]}]}]},{ctgs:[{name:'B',tgs:[{name:'b',deploy:{sys:9},ships:[{design:'munificent',name:'m',air:[]}]}]}]}]});
+ const l=[...w.wings.values()].map(x=>[!!x.scout,x.squads.length]);assert.deepEqual(l,[[false,1],[true,1]]);
 });
