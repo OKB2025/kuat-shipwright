@@ -19,8 +19,8 @@ test('two forces far apart in one system that have not found each other are not 
  for(const k of [0,1]){assert.equal(R.engaged(w,k,4),false);assert.equal(w.sides[k].contacts.size,0);assert.deepEqual(told(w,k).filter(t=>/交戦|探知|戦闘/.test(t)),[]);}
  // What the player sees of his own side is what it is with nobody there.
  for(const [i,u] of units(w,0).entries())assert.ok(Math.hypot(...u.pos.map((v,j)=>v-units(q,0)[i].pos[j]))<500);
- const own=x=>[units(x,0).map(u=>[!!u.jump,u.readied]),[...x.squads.values()].filter(s=>s.side===0).map(s=>s.state),[...x.sides[0].supply.lines.keys()].sort(),units(x,0).map(u=>u.fuelling>0),[...x.groups.values()].filter(g=>g.side===0).map(g=>[g.auto||{type:'hold'},R.etaTo(x,g.id,x.sides[0].home[1])])];
- assert.deepEqual(J(own(w)),J(own(q)));
+ const own=x=>[units(x,0).map(u=>[!!u.jump,u.readied]),[...x.squads.values()].filter(s=>s.side===0).map(s=>s.state),[...x.sides[0].supply.lines.keys()].sort(),units(x,0).map(u=>u.fuelling>0),[...x.groups.values()].filter(g=>g.side===0).map(g=>g.auto||{type:'hold'})],eta=x=>[...x.groups.values()].filter(g=>g.side===0).map(g=>R.etaTo(x,g.id,x.sides[0].home[1]));
+ assert.deepEqual(J(own(w)),J(own(q)));for(const [i,t] of eta(w).entries())assert.ok(Math.abs(t-eta(q)[i])<1,`the way home takes as long: ${t} v ${eta(q)[i]}`);/* the ships stand up to 500 m from where they would (above), a tenth of a second of it */
 });
 test('the fight begins for a side as it finds the enemy, and ends after he is lost from sight',()=>{
  const w=world(4e7,{foeAi:false}),[foe]=units(w,1);run(w,3);hold(w,0,foe,1);R.engageTick(w);w.time+=2;R.engageTick(w);assert.equal(R.engaged(w,0,SYS),false,'a faint return is no ship yet');
