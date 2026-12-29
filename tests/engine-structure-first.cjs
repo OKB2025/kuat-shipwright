@@ -107,7 +107,7 @@ test('a superseded hull edit leaves the hull counted as changed: the parts-only 
  assert.equal(messages.some(m=>m.type==='structureGeometry'&&m.gen===4),true,'after the hull geometry was posted, a move has one again');
 });
 
-for(const [phase,trigger]of [['after the structures','structureGeometry'],['between compartments and mounts','syncCompartments'],['during the statistics','computeStats']]){
+for(const [phase,trigger]of [['after the structures','structureGeometry'],['between compartments and mounts','syncCompartmentsWork'],['during the statistics','statsWork']]){
  test(`a newer edit stops the old one ${phase}; nothing of the old generation is posted afterwards`,async()=>{
   const {C,E,ship,messages,hooks,wait,send}=setup();
   send({type:'update',gen:1,designId:'d',state:state(C,ship),what:['all'],reset:true,view,statsDelay:0});
@@ -117,7 +117,8 @@ for(const [phase,trigger]of [['after the structures','structureGeometry'],['betw
   if(trigger==='structureGeometry')hooks.push(m=>{if(m.type==='structureGeometry'&&m.gen===2)sendNewer();});
   else{
    // The real Worker receives the message during the long call and sees it at the next phase boundary.
-   const original=C[trigger];let calls=0;C[trigger]=function(...a){const r=original.apply(this,a);if(++calls===1&&trigger==='syncCompartments'||trigger==='computeStats')sendNewer();return r;};
+   // (2026-12-28: both are worked out in steps now, so the message is sent as the last step ends.)
+   const original=C[trigger];C[trigger]=function*(...a){const r=yield*original.apply(this,a);sendNewer();return r;};
   }
   send({type:'update',gen:2,designId:'d',state:second,what:['parts'],view,statsDelay:0});
   const stats=await wait(m=>m.type==='stats'&&m.gen===3);
