@@ -61,3 +61,24 @@ test('the drawing carries the turntable, the cheeks, the pin, the cradle and the
 test('a mount without the new mark turns as it always did',()=>{
  const p=C.normalizeMotion('traverse',{left:30,up:10,turret:'nonsense'});assert.deepEqual(plain(p),{left:30,up:10});assert.deepEqual(plain(C.normalizeMotion('traverse',{turret:'axis',up:20})),{up:20,turret:'axis'});
 });
+
+test('the angles of a gun in its set are those of its own turntable, on a deck, a slope and a wall, and turning the set changes them by as much',()=>{
+ for(const n of [[0,1,0],C.norm([.4,.9,0]),C.norm([0,.5,.8]),[0,0,1],[0,-1,0]]){
+  for(const yaw of [0,30,-120]){const q=C.gunTurntable(gun('gunRail'),{p:[4,3,1],n,fw:C.turretLine(n,yaw)}),s={parts:[...q.parts],fits:[q.fit]},set=C.gunSetOf(s,q.fit),a=C.gunSetLine(set,q.fit);near(a.yaw,yaw,.02,`${n} ${yaw}`);near(a.pitch,0,.02);
+   C.turnGunSet(s,q.fit,25);const b=C.gunSetLine(set,q.fit);near(b.yaw,yaw+25,.05,`${n} ${yaw} turned`);near(b.pitch,0,.05);}
+ }
+});
+
+test('the picture of a squadron\'s craft: its turntable follows what it fires at, the bolt leaves the muzzle where it then is, and it goes back to rest afterwards',()=>{
+ const app=read('js/app.js'),cut=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,a);return app.slice(i,j);};
+ const s=vehicle(),r=put(s,small(),[4,3.2,0],[0,1,0]),f=s.fits.find(q=>q.id===r.fits[0].id),geometry=G.fleetGeometry(s,{trial:true}),c=vm.createContext({C,Gfx:G,assets:new Map([['m',{geometry}]])}),run=x=>vm.runInContext(x,c);
+ run(`const tv={add:(a,b,k=1)=>a.map((v,i)=>v+b[i]*k),sub:C.sub,len:C.len,dot:C.dot,scale:C.mul,norm:C.norm},fleet={assets},voyCraftModel=k=>k,spaceMounts=new WeakMap(),trialApply=(R,v)=>[0,1,2].map(i=>R[i]*v[0]+R[3+i]*v[1]+R[6+i]*v[2]),trialApplyT=(R,v)=>[0,1,2].map(i=>R[3*i]*v[0]+R[3*i+1]*v[1]+R[3*i+2]*v[2]),trialFrame=(h,u)=>{const f=C.norm(h),w=C.norm(C.cross(f,u));return [...f,...C.cross(w,f),...w];};`);
+ run(cut('// 2026-12-29 (user「レールガン等砲身と旋回台を砲塔のように回転させれるようにしてほしい」) A squadron\'s craft','// The camera on the squadron it follows'));
+ // It flies along z, 500 m out; the target is far ahead and above.
+ const q=c.q={craft:'m',h:[0,0,1],up:[0,1,0],pos:[500,0,0]},at=[500+4000,1500,3000],step=dt=>{c.dt=dt;return run('craftMountStep(q,assets.get("m"),dt)');},M0=step(0),muzzle=C.add(f.p,C.mul(C.fitFrameOf(f).fw,C.fitSpec(f).fm));c.muzzle=muzzle;const rest=run('craftMountMuzzle(q,muzzle)');
+ vec(rest,C.add(q.pos,run('trialApply(trialFrame(q.h,q.up),C.sub(muzzle,assets.get("m").geometry.center))')),1e-6,'at rest');
+ q.gunAt=at;q.gunAtT=60;for(let i=0;i<400;i++)step(.1);c.on=run('craftMountMuzzle(q,muzzle)');const k=M0.rig.links.findIndex(l=>l.kind==='mount'&&l.fits.includes(f.id)),bore=run(`trialApply(trialFrame(q.h,q.up),Gfx.linkTransform(spaceMounts.get(q).T[${k}]).direction(${JSON.stringify([...C.fitFrameOf(f).fw])}))`),want=C.norm(C.sub(at,c.on));assert.ok(C.dot(bore,want)>Math.cos(.5*RAD),String(Math.acos(C.dot(bore,want))/RAD));assert.ok(C.len(C.sub(c.on,rest))>.5);
+ q.gunAtT=.05;for(let i=0;i<400;i++)step(.1);assert.equal(q.gunAt,null);vec(run('craftMountMuzzle(q,muzzle)'),rest,1e-6,'back at rest');
+ // A craft without a turntable is drawn as before.
+ assert.equal(run('craftMountStep({},{geometry:{rig:null}},.1)'),null);
+});
