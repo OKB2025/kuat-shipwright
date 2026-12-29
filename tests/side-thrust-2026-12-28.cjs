@@ -16,10 +16,23 @@ test('it gathers way to the side at that rate, takes it off when nothing is aske
  const u=unit('imperial2'),a=C.sideThrustAccel(u);let v=0,x=0;for(let i=0;i<20;i++){const q=C.sideStep(u,v,1e6,.25);v=q.v;x+=q.gone;assert.equal(q.use,1);}assert.ok(v>0&&v<=a*5+1e-9);assert.ok(x>0);
  for(let i=0;i<40;i++)v=C.sideStep(u,v,0,.25).v;near(v,0,1e-9);assert.equal(C.sideLeft({sideV:5},[0,0,-3],[0,0,1]),0);assert.equal(C.sideLeft({sideV:5},[0,0,3],[0,0,1]),3);
 });
+// until the beam holds it: when, how fast against the other, and whether a hull was hurt
+function board(a,b,deg,o={}){const {w,u,t}=scene(a,b,deg,o.D);if(o.crew){t.out=null;t.velocity=[o.crew,0,0];t.crew=1;t.mods=t.mods.map(()=>1);}if(o.uyaw!=null)u.yaw=o.uyaw;assert.equal(R.orderBoard(w,u.id,t.id).ok,true);let lock=null,slid=0,turned=0,at=t.pos;
+ for(let i=0;i<4*(o.T||240)&&lock==null&&!t.dead;i++){if(o.v)t.velocity=[...o.v];const y=u.yaw;at=t.pos;R.tick(w,.25);if(u.sideV){slid=Math.max(slid,Math.abs(u.sideV));turned=Math.max(turned,Math.abs(u.yaw-y));}if(u.tractor?.lock)lock=w.time;o.each?.(w,u,t);}
+ return {lock,slid,turned,dead:t.dead,bump:u.lastBump?.vn||t.lastBump?.vn||0,v:Math.hypot(...u.velocity.map((v,i)=>v-(t.pos[i]-at[i])*4)),off:Math.abs(Math.sin(u.yaw-t.yaw))};}
+const clean=(r,name,most=150)=>{assert.ok(!r.dead&&!r.bump,`${name}: ${JSON.stringify(r)}`);assert.ok(r.lock!=null&&r.lock<most,`${name}: ${r.lock}`);assert.ok(r.off<.1,`${name}: ${r.off}`);};
 test('an Imperial boards a ship without way from any bearing: parallel, slowly, neither hull hurt',()=>{
- for(const deg of[0,45,90,135,180]){const {w,u,t}=scene('imperial2','venator',deg);assert.equal(R.orderBoard(w,u.id,t.id).ok,true);let lock=null,slid=0,turned=0;
-  while(w.time<240&&lock==null){const y=u.yaw;R.tick(w,.25);assert.equal(t.dead,false,`${deg}° at ${w.time} s`);if(u.sideV){slid=Math.max(slid,Math.abs(u.sideV));turned=Math.max(turned,Math.abs(u.yaw-y));}if(u.tractor?.lock)lock=w.time;}
-  assert.ok(lock!=null&&lock<150,`${deg}°: ${lock}`);assert.ok(Math.hypot(...u.velocity)<30,`${deg}°: ${Math.hypot(...u.velocity)} m/s`);assert.ok(Math.abs(Math.sin(u.yaw-t.yaw))<.1);assert.ok(slid>5&&turned<.01);assert.ok(!u.lastBump&&!t.lastBump);}
+ for(const deg of[0,45,90,135,180]){const r=board('imperial2','venator',deg);clean(r,deg+'°');assert.ok(r.v<30,`${deg}°: ${r.v} m/s`);assert.ok(r.slid>5&&r.turned<.01,`${deg}°: ${r.slid} ${r.turned}`);}
+});
+test('so does a long narrow ship, one that boards a drifting target, and one whose target lost its crew under way',()=>{
+ clean(board('invisible_hand','venator',90),'a long hull');for(const v of[20,-20,45])clean(board('imperial2','venator',60,{v:[0,0,v]}),`drift ${v}`);for(const deg of[90,135])clean(board('imperial2','venator',deg,{crew:294}),`crew ${deg}°`);
+});
+test('begun right before its bow or stern it goes out to the side first; one only stopped by ions is boarded as before, at once',()=>{
+ for(const D of[1600,2000])for(const deg of[0,180])clean(board('imperial2','venator',deg,{D}),`${D} m ${deg}°`,200);
+ const {w,u,t}=scene('imperial2','venator',90),i=t.p.modules.findIndex(m=>m.k==='engine');t.out=null;t.mods=t.mods.map(()=>1);t.shield=t.shieldMax*.6;t.ionOff=[{i,at:0,tw:0,work:0,until:35,was:1}];t.mods[i]=0;assert.equal(R.orderBoard(w,u.id,t.id).ok,true);while(w.time<30&&!u.tractor?.lock)R.tick(w,.25);assert.ok(u.tractor?.lock,`${w.time}`);
+});
+test('moved away from beside its target it goes round to it again, not through it',()=>{
+ let moved=false;const r=board('imperial2','venator',90,{T:300,each:(w,u,t)=>{if(!moved&&u.tractor?.last){moved=true;u.pos=[5000,0,0];u.yaw=0;u.velocity=[0,0,0];}}});assert.ok(moved);clean(r,'moved',300);
 });
 test('the trial: a held button or key pushes the ship, a vehicle and a craft have none of it, and let go it stops',()=>{
  const i=app.indexOf('function trialSideInput()'),j=app.indexOf('function trialStickInput()',i),cx=vm.createContext({C,trial:{keys:new Set(),V:[300,0,0]}}),u=unit('imperial2');cx.u=u;vm.runInContext(app.slice(i,j),cx);const run=s=>vm.runInContext(s,cx);
