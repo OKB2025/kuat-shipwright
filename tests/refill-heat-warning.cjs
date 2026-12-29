@@ -24,5 +24,5 @@ test('the design screen warns exactly where the battle would not start a refill 
 test('the old comparison is gone and the battle reads the same fit',()=>{
  assert.ok(!/蓄熱の容量の \$\{\(heatJ \/ storeJ\)/.test(core),'the share against the store alone');
  assert.ok(/function shieldRefillSafe\(u\)\{const h=heatOf\(u\);if\(!h\)return true;return shieldRefillHeatFit\(/.test(core));
- assert.ok(/heatStats,wingStats,shieldRefillHeatStats,/.test(core),'a stage after the heat and wing figures');
+ assert.ok(/heatStats,wingStats,shieldRefillHeatStats\]/.test(core),'a stage after the heat and wing figures');
 });

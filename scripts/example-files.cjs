@@ -106,7 +106,8 @@ function assembled(root){
   blueprints[key]={url:b.url,sha256:b.sha256,jsonSha256:b.jsonSha256,blueprintSha256:b.blueprintSha256,listing:{...b.listing,name:v.name,faction:v.faction},variant:{of,...v}};
   if(designs[from])designs[key]={key,variantOf:from,name:v.name,side:SIDES[v.faction],faction:v.faction,...(v.paint?{paint:v.paint}:{}),...(ground?{ground}:{})};
  }
- return {version:2,designs,blueprints,built:manifest.built};
+ // 2026-12-28 the prints of the ships' models (scripts/example-shapes.cjs): a device keeps a model while its print stands (js/engine.js, docs/kept-models-2026-12-28.md).
+ return {version:2,designs,blueprints,built:manifest.built,shapes:manifest.shapes||{}};
 }
 const SIDES={empire:'銀河帝国',republic:'銀河共和国',cis:'独立星系連合',rebel:'反乱同盟'};
 function expandVariants(data){for(const [k,v] of Object.entries(data.designs))if(v.variantOf){const b=JSON.parse(JSON.stringify(data.designs[v.variantOf]));if(v.faction!==b.faction)delete b.air;data.designs[k]={...b,...v,p:{...b.p,name:v.name}};}}

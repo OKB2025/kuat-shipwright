@@ -85,7 +85,7 @@ test('the place ordered is for the system it was ordered in; only the journey a 
 });
 test('one left to itself goes to where its well reaches the lane the found fleet comes by, and stays short of it; what a small well can and cannot',()=>{
  const x=passing(),{w,g,eg,u,e,way,at}=x;for(const y of [e]){y.p.gravityWell={...y.p.gravityWell,radiusM:C.gravityWellReach(1.166e6)};}eg.order={type:'auto'};charge(u);R.orderJump(w,g.id,way.at(-1));run(w,3000,()=>!!g.transit);
- w.sides[1].contacts.set(g.id,{gid:g.id,sys:way.at(-1),time:w.time,transit:true,eta:g.transit.t1,strength:1,ships:1});const l=R.systemLane(w,at,way[1]);assert.ok(flat(e.pos,R.lanePoint(w,l,l.near+C.wellReach(e)))>C.wellReach(e)*W.castK,'out of its range at first');const st=R.wellStation(w,eg);assert.ok(st&&st.type==='move');
+ w.sides[1].contacts.set(g.id,{gid:g.id,sys:way.at(-1),time:w.time,transit:true,eta:g.transit.t1,strength:1,ships:1});const l=R.systemLane(w,at,way[1]);assert.ok(flat(e.pos,R.lanePoint(w,l,l.near+C.wellReach(e)))>C.wellReach(e)*W.castK,'out of its range at first');e.pos=[1e4,0,5e4];/* (it goes round its post meanwhile: docs/idle-cruise-2026-12-28.md) */const st=R.wellStation(w,eg);assert.ok(st&&st.type==='move');
  const near0=flat(st.point,R.lanePoint(w,l,l.near+C.wellReach(e)));near(near0,C.wellReach(e)*W.castK*R.WELL.stationK,1e-6);assert.ok(near0>C.wellReach(e)+W.keepM);
  e.pos=st.point.slice();assert.equal(R.wellStation(w,eg).type,'hold','there: it stops, and is not taken in to the middle');w.sides[1].contacts.clear();e.pos=[1e4,0,5e4];assert.equal(R.wellStation(w,eg),null,'nobody known to come');
  // a computed side goes to its post on the lane of the enemy it found last, before anybody is on the way; a well that reaches the lane from the middle stays
