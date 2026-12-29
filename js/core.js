@@ -37695,7 +37695,7 @@ function teamsTick(b, sd, own) {
   if (t.st === 'out') { const there = t.us.every(u => u.in || u.fixed || hyp(u.pos[0] - x, u.pos[1] - py) < DEPTH.by + 150);if (there && (!can || least(t, DEPTH.fit, DEPTH.fit) >= .9 && !t.us.some(u => u.mending > 0))) go(t, 'wait', `${t.name}：補給を終え、予備として待機`, {rested: t.v / t.v0}); }
  }
  // The posts and the trains keep their distance behind the front.
- for (const u of own) { if (u.byHand || u.fixed) continue;if (u.post != null) { const p = D.places?.post;send(u, p ? p[0] : m[0] + (u.post % 2 ? 1 : -1) * 60 * ((u.post + 1) >> 1), p ? p[1] : y(DEPTH.cpBack)); }else if (u.hq && !u.team) send(u, m[0], y(DEPTH.cpBack));else if (u.cp) send(u, m[0] + 200, y(DEPTH.far)); }
+ for (const u of own) { if (u.byHand || u.fixed) continue;if (u.post != null) { const p = D.places?.post || inRear(sd, m, DEPTH.cpBack, (u.post % 2 ? 1 : -1) * 60 * ((u.post + 1) >> 1));send(u, p[0], p[1]); }else if (u.hq && !u.team) send(u, m[0], y(DEPTH.cpBack));else if (u.cp) send(u, m[0] + 200, y(DEPTH.far)); }
 }
 // A company that goes back or waits rides: its men get aboard their own carriers, or any with room, before it moves off. True while they do (no longer than a minute and a half).
 function mountUp(b, t) {
@@ -37810,13 +37810,16 @@ function supplyTick(b, sd, own, dt) {
  const t1 = T + FLIGHT.view, L = {id: 'l' + b.nextLander++, side: sd.id, supply: true, key: c.key, ref: c.ref, name: c.name, dims: c.dims, ...(c.hung ? {hung: true} : {}), at: s.at, heading: s.heading, t0: T, t1, t2: t1 + FLIGHT.ramp, t3: 1e9, t4: 1e9 + FLIGHT.away, lost: null, cargo: [], wave: sd.waves || 1, lane: 1, craft: q.no};
  q.L = L.id;q.pos = s.at;q.idle = T;c.trips++;c.back = Infinity;b.landers.push(L);if (!D.saidLift) { D.saidLift = true;logB(b, `${sd.name}：物資を積んだ揚陸艇が降り、補給を始める`, sd.id); }
 }
+// m behind p for that side, x m to the side; and where it lands. On a field without an edge (MAP.free: docs/ground-unlimited-2026-12-30.md) that goes by the way back from its objectives (MAP.axis) and not by the map.
+const inRear = (sd, p, back, x = 0, edge = 40) => { if (!MAP.free) return [p[0] + x, clamp(p[1] + sd.depth.y * back, edge, MAP.H - edge)];const a = MAP.axis, k = sd.depth.y;return [p[0] + a[0] * back * k + a[1] * x, p[1] + a[1] * back * k - a[0] * x]; };
+const zoneOf = (b, sd) => MAP.free ? [...b.map.lz] : [sd.lz, MAP.H - LZ_ROWS * MAP.cell / 2];
 const nearFoe = (b, sd, p) => Math.min(Infinity, ...b.map.objectives.filter(o => o.owner !== sd.id).map(o => hyp(o.pos[0] - p[0], o.pos[1] - p[1])), ...b.units.filter(e => e.side !== sd.id && sd.vis.has(e.id) && onField(e)).map(e => hyp(e.pos[0] - p[0], e.pos[1] - p[1])));
 // It leaves; empty it is loaded again in its ship.
 function liftOff(sd, q, L, T) { const c = sd.lift.craft[q.no];if (L) { L.t3 = T;L.t4 = T + FLIGHT.away; }q.L = null;q.on = false;c.back = T + 2 * c.descent + FLIGHT.ready; }
 // Where supplies are wanted: by vehicles that cannot move, where nobody shoots; at the place the plan names; else behind those in front, or at the landing zone.
 function supplySpot(b, sd, own) {
  const D = sd.depth, K = LIFT_TRAIN, by = D.craft.filter(q => q.L), lame = own.find(x => x.fixed && x.kind === 'veh' && restful(b, x) && nearFoe(b, sd, x.pos) > K.safe && !by.some(q => hyp(q.pos[0] - x.pos[0], q.pos[1] - x.pos[1]) < DEPTH.by));if (lame) return {near: true, at: [...lame.pos]};
- if (D.places?.train) return {near: true, at: D.places.train};const m = D.m;if (!m) return {near: false, at: [sd.lz, MAP.H - LZ_ROWS * MAP.cell / 2]};const at = [m[0], clamp(m[1] + D.y * K.back, 60, MAP.H - 60)];return nearFoe(b, sd, at) > K.safe ? {near: true, at} : {near: false, at: [sd.lz, MAP.H - LZ_ROWS * MAP.cell / 2]};
+ if (D.places?.train) return {near: true, at: D.places.train};const m = D.m;if (!m) return {near: false, at: zoneOf(b, sd)};const at = inRear(sd, m, K.back, 0, 60);return nearFoe(b, sd, at) > K.safe ? {near: true, at} : {near: false, at: zoneOf(b, sd)};
 }
 // One vehicle of a platoon made whole: its guns, legs and drive. One that stood where it broke down can move again.
 function mendOne(b, u) {
