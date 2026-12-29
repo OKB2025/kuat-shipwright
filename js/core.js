@@ -30236,7 +30236,7 @@ const known = (w, side, u, st) => contactStage(w, side, u) >= st;
 // radar's cross-section), whether it is still under power and whether its field is up (both show in what it radiates); 識別 (5) its class and its state. A side's own ships, and
 // everything with the sensor rules off, are fully known, as before. ★ The numbers are all by hand.
 const GUESS = Object.freeze({
- size: 6200, pow: 1.28,                          // the strength (unitStrength) to be expected of a cross-section of 1e6 m², and its power of the cross-section: fitted to the 15 ships of the examples
+ size: 3700, pow: 1.28,                          // the strength (unitStrength) to be expected of a cross-section of 1e6 m², and its power of the cross-section: fitted to the ships of the examples. 2026-12-30 was 6200, by what their missiles counted then: every fleet took one it knew by size alone for the stronger, and a fleet without missiles ran from its equal unfought
  off: Object.freeze([1, 1, 1, .8, .5]),          // how far off such a guess may be, by stage (natural log: .5 is a factor of 1.6 either way)
  faint: .5,                                      // the weight of a faint return (there may be nothing)
  capital: 1.4e5,                                 // m²: what shows this large is taken for a capital ship
