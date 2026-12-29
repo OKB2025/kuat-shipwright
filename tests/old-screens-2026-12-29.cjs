@@ -2,7 +2,7 @@
 // 2026-12-29 (user「UIが変わった中残ってる昔の画面もちゃんと新しいUIに合わせて全て作り直して」) docs/old-screens-2026-12-29.md
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8'),app=read('js/app.js'),page=read('index.html'),ui=read('js/design-ui.css'),en=read('js/lang-en.js');
-const rule=(css,sel)=>{const i=css.indexOf(sel+'{');assert.ok(i>=0,sel);return css.slice(i+sel.length+1,css.indexOf('}',i));};
+const rule=(css,sel)=>{const i=css.indexOf(sel+'{');assert.ok(i>=0,sel);return css.slice(i+sel.length+1,css.indexOf('}',i+sel.length));};
 const px=(r,k)=>+(r.match(new RegExp('(?:^|;)\\s*'+k+':(\\d+(?:\\.\\d+)?)px'))||[])[1];
 const ground=(()=>{const a=app.indexOf(' s.textContent = `.gnd{position:fixed'),b=app.indexOf('document.head.appendChild(s)',a);assert.ok(a>0&&b>a);return app.slice(a,b);})();
 
