@@ -15132,7 +15132,7 @@ Object.assign(root.KS_EN.terms,{
  "箱は{0}個までです": "No more than {0} boxes",
  "小さな艦隊で {0} の戦いを回しました。": "A small fleet fought for {0}.",
  "一度も通らなかった箱は{0}つです。相手や艦隊が違えば、通る事もあります。": "Boxes never reached: {0}. Another enemy or another fleet may come to them.",
- "艦隊の動き（{0}回）": "What the fleet did ({0} moves)",
+ "艦隊の動き": "What the fleet did",
  "この戦いだけに効きます。フローチャートは、出撃準備のドクトリンの画面で組みます。": "For this battle alone. The flowchart is put together on the Doctrine screen before the battle.",
  "{0}倍以上": "{0}x or more",
  "{0} km以内": "{0} km or less",

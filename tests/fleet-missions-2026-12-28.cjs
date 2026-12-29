@@ -108,18 +108,19 @@ for(const [key,[yes,no]] of Object.entries(CASES))test(`card ${key}: shown when 
  assert.equal(no().look(key),null,'shown without its conditions');
 });
 const doc=(w,list,more={})=>R.setStance(w,0,{doctrine:{...R.stanceInfo(w,0).doctrine,...more,flow:R.flowOf(list)}}),plays=(w,side=0)=>J((w.battles.get(5)?.played||[]).filter(p=>p.side===side).map(p=>p.key)),run=(w,n)=>{for(let i=0;i<n;i++)R.step(w,1);};
+const log=w=>J((w.staffLog||[]).filter(x=>x.key));
 const near3=(o={})=>battle({A:[['venator'],['victory'],['vindicator']],B:[['munificent'],['providence']],fa:'republic',d:150,...o});
 test('a box that is not set to ask is done by itself, for the player as for the enemy; one that asks shows its one card and nothing is played till he answers',()=>{
- let b=near3(),w=b.w;run(w,3);doc(w,[['far',['all_sides']]]);run(w,8);assert.deepEqual(plays(w),['all_sides']);assert.equal(R.cards(w,0).length,0);assert.equal(w.staffLog.length,1);assert.equal(w.staffLog[0].how,'auto');assert.equal(w.staffLog[0].when,'見つけた。砲の外');
- b=near3();w=b.w;run(w,3);doc(w,[['far',['all_sides?','strike_all']]]);run(w,8);let c=R.cards(w,0);assert.deepEqual([...c].map(x=>x.key),['all_sides']);assert.ok(c[0].left>0&&c[0].left<=30);assert.deepEqual(plays(w),[]);assert.equal(R.playCard(w,0,c[0].id),true);assert.deepEqual(plays(w),['all_sides']);assert.equal(R.cards(w,0).length,0);assert.equal(w.staffLog[0].how,'ask');
+ let b=near3(),w=b.w;run(w,3);doc(w,[['far',['all_sides']]]);run(w,8);assert.deepEqual(plays(w),['all_sides']);assert.equal(R.cards(w,0).length,0);assert.equal(log(w).length,1);assert.equal(log(w)[0].how,'auto');assert.equal(log(w)[0].when,'見つけた。砲の外');
+ b=near3();w=b.w;run(w,3);doc(w,[['far',['all_sides?','strike_all']]]);run(w,8);let c=R.cards(w,0);assert.deepEqual([...c].map(x=>x.key),['all_sides']);assert.ok(c[0].left>0&&c[0].left<=30);assert.deepEqual(plays(w),[]);assert.equal(R.playCard(w,0,c[0].id),true);assert.deepEqual(plays(w),['all_sides']);assert.equal(R.cards(w,0).length,0);assert.equal(log(w)[0].how,'ask');
  b=near3();w=b.w;run(w,3);doc(w,[['far',['all_sides?','strike_all']]]);run(w,8);assert.equal(R.passCard(w,0,R.cards(w,0)[0].id),true);run(w,4);assert.deepEqual(plays(w),['strike_all'],'passed: on to the next');
- run(w,20);assert.ok(plays(w,1).length>0,'the enemy\'s headquarters follows its own');assert.ok(!w.staffLog.some(x=>x.key!=='strike_all'),'his moves are not told');
+ run(w,20);assert.ok(plays(w,1).length>0,'the enemy\'s headquarters follows its own');assert.ok(!log(w).some(x=>x.key!=='strike_all'),'his moves are not told');
 });
 test('no answer in thirty seconds: done, or passed over where the box says so',()=>{
  for(const late of ['do','skip']){const {w}=near3();run(w,3);const f=R.flowOf([['far',['all_sides?']]]);if(late==='skip')f.nodes[Object.keys(f.nodes).find(k=>f.nodes[k].t==='do')].late='skip';R.setStance(w,0,{doctrine:{...R.stanceInfo(w,0).doctrine,flow:f}});run(w,6);assert.equal(R.cards(w,0).length,1);run(w,20);assert.deepEqual(plays(w),[]);run(w,14);assert.deepEqual(plays(w),late==='do'?['all_sides']:[]);assert.equal(R.cards(w,0).length,0);}
 });
 test('forks go by what is seen, what is not known is no; a move that cannot be made goes by its own line, else on; an empty flowchart leaves everything to the staff',()=>{
- let {w}=near3();run(w,3);doc(w,[['far',[['craft',12,['all_sides'],['strike_all']]]]]);run(w,8);assert.deepEqual(plays(w),['all_sides']);assert.deepEqual(J(w.staffLog[0].way),[['攻撃隊を出せる？','12機以上',true]]);
+ let {w}=near3();run(w,3);doc(w,[['far',[['craft',12,['all_sides'],['strike_all']]]]]);run(w,8);assert.deepEqual(plays(w),['all_sides']);assert.deepEqual(log(w)[0].way,[['攻撃隊を出せる？','12機以上',true]]);
  w=near3().w;run(w,3);doc(w,[['far',[['time',60,['all_sides'],['strike_all']]]]]);run(w,8);assert.deepEqual(plays(w),['strike_all']);
  w=near3().w;run(w,3);doc(w,[['far',['cut_off','strike_all']]]);run(w,8);assert.deepEqual(plays(w),['strike_all'],'on from what cannot be done');
  w=near3().w;run(w,3);const f=R.flowOf([['far',['cut_off','strike_all']],['guns',['all_sides']]]),id=k=>Object.keys(f.nodes).find(i=>f.nodes[i].k===k);f.nodes[id('cut_off')].out.fail=id('all_sides');R.setStance(w,0,{doctrine:{...R.stanceInfo(w,0).doctrine,flow:f}});run(w,8);assert.deepEqual(plays(w),['all_sides'],'by its own line');
