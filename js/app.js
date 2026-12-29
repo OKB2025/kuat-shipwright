@@ -10733,6 +10733,7 @@ async function trialStart(opts={}){
  // C.fleetProfile and statsOut as the fleet job), so they are not sent back either.
  const known=opts.design?(fleet.assets?[...fleet.assets.values()].find(x=>x.design===opts.design&&x.p&&!x.p.catalogOnly)||null:null):!ground&&C.worksInAir(ship)?null/* #201 the editor holds a vehicle's figures in the air */:trialEditorKnown();
  // (a ship that is only watched, in a fleet battle: its unit has the figures, the view draws the battle's own models, and nobody lays its guns)
+ if(!opts.rts/* its world is known when it begins: the view asks then */&&typeof view.prepareWorld==='function')try{view.prepareWorld(SYSTEMS[ground?TRIAL_GROUND_SYS:opts.system||trial.sysKey||'coruscant']?.planet);}catch(e){console.warn(e);}/* 2026-12-29 the city's programs are made while the ship is */
  let a=null;try{if(watch)a={key:'watch-'+watch.key,design:{name:watch.name},stats:null,p:watch.p,geometry:{meshes:{},doors:[],rays:[],turrets:[],center:[0,0,0],bounds:null,length:watch.p.len}};else{const data=opts.design||C.serialize(ship),key='trial-'+fleetHash(JSON.stringify(data)),r=await (trial.modelSeq=(trial.modelSeq||0)+1/* counted as trialModelAsk counts */,YardEngineClient.request('fleet',{design:data,trial:true,...(ground?{ground:true}/* #201 the figures of the atmosphere */:{}),lite:!!ex&&!ex.p?.catalogOnly,...(known?{profileKnown:true,statsKnown:!!known.stats}:{})})),profile=r.profile||(known?{...known.p}:null)||(ex?.p?.catalogOnly?null:ex?.p);if(!profile||profile.catalogOnly)throw new Error('catalogue-only fleet profile');a={key,design:r.design,stats:r.stats||known?.stats||null,p:profile,geometry:r.geometry};C.setHullRadial?.(key,r.radial||null);if(view)view.loadFleet(key,r.geometry);
   if(!a.stats)YardEngineClient.request('fleet',{design:data,statsOnly:true,...(ground?{ground:true}:{}),...(known?{profileKnown:true}:{})}).then(r=>{a.stats=r.stats;if(trial.asset!==a)return;for(const t of trial.turrets)if(t.cap)t.charge=Math.max(t.charge||0,C.clamp(r.stats?.chargeInfo?.[t.id]?.ratio??0,0,1));}).catch(e=>console.warn('trial figures',e));
   if(opts.escorts?.length){$('#lsText').textContent='随伴艦の3Dモデルを準備中…';for(const k of opts.escorts)await fleetAsset(k,{lite:true});}
@@ -16395,6 +16396,15 @@ function bindCanvasRendering(canvas){
  canvas.addEventListener?.('webglcontextlost',e=>{if(canvas!==$('#cv'))return;e.preventDefault();renderHealth.lost=true;renderingMessage('3D表示が中断しました。設計は保持されています。復旧待ち…',true);requestDraw();clearTimeout(renderRetryTimer);renderRetryTimer=setTimeout(()=>{renderRetryTimer=0;if(renderHealth.lost)restoreRenderer(true,false);},1000);});
  canvas.addEventListener?.('webglcontextrestored',()=>{if(canvas!==$('#cv'))return;restoreRenderer(false,false);});
 }
+// 2026-12-29 (docs/city-first-sight-2026-12-29.md) What the 3D view cannot draw on this device is said on the screen: before, a city whose program failed was simply not there.
+const LOST_SIGHTS={city:'この端末では都市を表示できません（描画プログラムを作れませんでした）',cars:'この端末では都市の車列を表示できません（描画プログラムを作れませんでした）',ground:'この端末では地面を表示できません（描画プログラムを作れませんでした）',land:'この端末では地形を表示できません（描画プログラムを作れませんでした）',trees:'この端末では森を表示できません（描画プログラムを作れませんでした）',planet:'この端末では惑星を表示できません（描画プログラムを作れませんでした）'};
+// Each once, all in one notice, and not under the loading screen.
+const lostSights={said:new Set(),wait:new Set(),timer:0};
+function viewProgramLost(what){
+ const q=lostSights;if(!LOST_SIGHTS[what]||q.said.has(what))return;q.said.add(what);q.wait.add(what);
+ const tell=()=>{const l=$('#loadScreen');if(trial.busy||l&&!l.hidden){q.timer=setTimeout(tell,400);return;}q.timer=0;toast([...q.wait].map(k=>LOST_SIGHTS[k]).join('<br>'));q.wait.clear();};
+ if(!q.timer)q.timer=setTimeout(tell,400);
+}
 function restoreRenderer(useCompat=false,fit=false){
  clearTimeout(renderRetryTimer);renderRetryTimer=0;
  const old=view,cam=old?.cam?JSON.parse(JSON.stringify(old.cam)):null,off=old?.off?.slice();
@@ -16411,7 +16421,7 @@ function restoreRenderer(useCompat=false,fit=false){
    const next=canvas.cloneNode(false);next.width=300;next.height=150;canvas.replaceWith(next);canvas=next;
    view=new Gfx.CompatRenderer(canvas);renderHealth.error=String(e.message||e);
   }
-  view.fx=lookSettings();renderHealth.mode=view.kind==='compat'?'compat':'webgl';renderHealth.lost=false;renderHealth.failures=0;view.onDecalsReady=()=>{dirty.draw=true;};
+  view.fx=lookSettings();renderHealth.mode=view.kind==='compat'?'compat':'webgl';renderHealth.lost=false;renderHealth.failures=0;view.onDecalsReady=()=>{dirty.draw=true;};view.onProgramLost=viewProgramLost;
   if(cam)view.cam=cam;if(off)view.off=off;
   bindCanvasRendering(canvas);attachControls(canvas);view.onTextureReady=requestDraw;
   if(fleet?.assets)for(const [key,a] of fleet.assets)if((fleet.mode==='review'||trial.battle||trial.pat)&&a.geometry)view.loadFleet(key,a.geometry);
