@@ -5989,6 +5989,8 @@ root.KS_EN={
   "（操艦中）": "(Player Piloting)",
   "（シールドを張ってから接近）": "(Raising Shields Before Closing In)",
   "（到着後の索敵中）": "(Searching After Arrival)",
+  "（持ち場を巡航中）": "(Cruising Round Its Post)",
+  "（到着・巡航中）": "(Arrived, Cruising)",
   "1目盛 {0} km": "{0} km per division",
   "低軌道の上端 {0} km": "Top of low orbit, {0} km",
   "中軌道の上端 {0} km": "Top of middle orbit, {0} km",
@@ -6273,6 +6275,8 @@ root.KS_EN={
   "自動交戦：{0}（シールドを張ってから接近）": "Auto Engagement: {0} (Raising Shields Before Closing In)",
   "自動交戦（シールドを張ってから接近）": "Auto Engagement (Raising Shields Before Closing In)",
   "自動交戦（到着後の索敵中）": "Auto Engagement (Searching After Arrival)",
+  "自動交戦（持ち場を巡航中）": "Auto Engagement (Cruising Round Its Post)",
+  "移動（到着・巡航中）": "Move (Arrived, Cruising)",
   "艦隊戦を終える": "End Fleet Battle",
   "艦隊戦を終えますか？": "End the fleet battle?",
   "戦況は保存されません。": "Battle progress will not be saved.",
@@ -15109,3 +15113,30 @@ Object.assign(root.KS_EN.terms,{
  "出力を砲の充電へ回しています。その間は推力が出ません。": "The power is going to charge the guns. There is no thrust meanwhile."
  });
 })(typeof window!=='undefined'?window:globalThis);
+// <reverse-thrust-2026-12-28> the throttle under 0%: astern (user: 逆噴射の後退ができるようにして)
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "上部の「公試」でコルサント低軌道を操艦する。左のレバーでスロットル（0〜100%。0%でいったん止まり、離してもう一度下げると逆噴射で後退する）、その下の◀▶で取舵・面舵（命令は保持）。右のスティックでピッチとロール（離すと中立）、右下の「射撃」で砲撃、その左の「ミサイル」で全発射管から発射する（1回に撃つ数と再装填の時間は発射管による）。砲塔は視点の中心（照準）へ旋回し、大きな砲塔ほど遅い。射線が船体・構造物・他の砲塔に掛かる砲は撃てない。標的に照準を重ねるとロックし、ターボレーザーとイオン砲は見越し位置（◇）へ撃ち、ミサイルは追尾する。砲は溜めた電力で撃ち、撃つたびに溜め直す。電力は、シールドと艦内設備、兵装、推進の順に回る（順番は固定）ので、撃ち続けると推進が弱まることがある。最高速度は、通常航行では設計の MGLT 値（1 MGLT は光速の100万分の1、約300 m/s）、停止力が入っている間は 1 MGLT につき 20 m/s。僚艦がいる時の通常航行は、いちばん遅い僚艦が付いてこられる速さまで。ターボレーザーとイオン砲は停止力が入っている間だけ撃てる（レーザー砲と点防御はいつでも撃てる）。停止力は、敵がいる間と、ターボレーザーかイオン砲の引き金を引いた時に入り、撃ち終えて30秒で切れる。「停止力」のボタンで入れたままにもできる。噴射は実際の推進出力に従う。キーボードは W/S スロットル、A/D 舵、R/F・Q/E を押している間ピッチ・ロール、Space 射撃、Y 武装を選ぶ、M ミサイル、Z 水平復帰、X 舵中央、V 視点": "Start a Trial using Flight Trial in the top bar to pilot in low Coruscant orbit. The lever on the left sets the throttle (0–100%; it stops at 0%, and pulled down again after letting go it backs the ship off on reverse thrust); ◀▶ below it controls the rudder, retaining its order. The right stick controls pitch and roll, returning to neutral when released. Fire uses the guns; Missiles, to its left, launches from every tube (how many at once, and how long they reload, depends on the launcher). Turrets track the center reticle, with larger turrets turning more slowly. Hulls, structures, and other turrets block shots. Aim at a target to lock it: turbolasers and ion guns lead toward ◇ while missiles home. Guns fire on stored power and store it again after every shot. Power goes to the shields and onboard services first, then to the weapons, then to propulsion (the order is fixed), so propulsion can weaken while you keep firing. Top speed in normal travel is the design's MGLT rating (1 MGLT is a millionth of the speed of light, about 300 m/s); while the holding force is on it is 20 m/s per MGLT. With escorts, normal travel goes no faster than the slowest of them can keep up with. Turbolasers and ion cannons fire only while the holding force is on (laser cannons and point defense always can). It is on while an enemy is about, and comes on when you pull the trigger of a turbolaser or an ion cannon, going off 30 seconds after the last shot. The Holding Force button keeps it on. Exhaust follows actual supplied engine output. Keys: W/S throttle, A/D rudder, R/F pitch, Q/E roll, Space guns, Y choose weapon, M missiles, Z level, X center rudder, V camera.",
+ "スロットル（下の3分の1は後退）": "Throttle (the lower third is reverse)",
+ "下げると0%で止まり、離してもう一度下げると後退": "Pulled down it stops at 0%; let go and pull again to reverse",
+ "W/S スロットル（0%で離してもう一度Sで後退）": "W/S Throttle (at 0%, let go and press S again to reverse)",
+ "後退 {0}%": "Reverse {0}%",
+ "前進 {0}%": "Ahead {0}%"
+});
+})(typeof window==="undefined"?globalThis:window);
+// </reverse-thrust-2026-12-28>
+// <side-thrust-2026-12-28> sideways on the manoeuvring thrusters (user: スラスターによる横移動もできるようにしたら拿捕がやりやすいのでは？)
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "上部の「公試」でコルサント低軌道を操艦する。左のレバーでスロットル（0〜100%。0%でいったん止まり、離してもう一度下げると逆噴射で後退する）、その下の◀▶で取舵・面舵（命令は保持）。さらに下の「横移動」の◀▶は、押している間だけスラスターで向きを変えずに左右へ寄る（離すと止まる）。右のスティックでピッチとロール（離すと中立）、右下の「射撃」で砲撃、その左の「ミサイル」で全発射管から発射する（1回に撃つ数と再装填の時間は発射管による）。砲塔は視点の中心（照準）へ旋回し、大きな砲塔ほど遅い。射線が船体・構造物・他の砲塔に掛かる砲は撃てない。標的に照準を重ねるとロックし、ターボレーザーとイオン砲は見越し位置（◇）へ撃ち、ミサイルは追尾する。砲は溜めた電力で撃ち、撃つたびに溜め直す。電力は、シールドと艦内設備、兵装、推進の順に回る（順番は固定）ので、撃ち続けると推進が弱まることがある。最高速度は、通常航行では設計の MGLT 値（1 MGLT は光速の100万分の1、約300 m/s）、停止力が入っている間は 1 MGLT につき 20 m/s。僚艦がいる時の通常航行は、いちばん遅い僚艦が付いてこられる速さまで。ターボレーザーとイオン砲は停止力が入っている間だけ撃てる（レーザー砲と点防御はいつでも撃てる）。停止力は、敵がいる間と、ターボレーザーかイオン砲の引き金を引いた時に入り、撃ち終えて30秒で切れる。「停止力」のボタンで入れたままにもできる。噴射は実際の推進出力に従う。キーボードは W/S スロットル、A/D 舵、R/F・Q/E を押している間ピッチ・ロール、Space 射撃、Y 武装を選ぶ、M ミサイル、Z 水平復帰、X 舵中央、V 視点": "Start a Trial using Flight Trial in the top bar to pilot in low Coruscant orbit. The lever on the left sets the throttle (0–100%; it stops at 0%, and pulled down again after letting go it backs the ship off on reverse thrust); ◀▶ below it controls the rudder, retaining its order. The Sideways ◀▶ under it push the ship to either side on its thrusters while held, its heading kept; let go, it stops. The right stick controls pitch and roll, returning to neutral when released. Fire uses the guns; Missiles, to its left, launches from every tube (how many at once, and how long they reload, depends on the launcher). Turrets track the center reticle, with larger turrets turning more slowly. Hulls, structures, and other turrets block shots. Aim at a target to lock it: turbolasers and ion guns lead toward ◇ while missiles home. Guns fire on stored power and store it again after every shot. Power goes to the shields and onboard services first, then to the weapons, then to propulsion (the order is fixed), so propulsion can weaken while you keep firing. Top speed in normal travel is the design's MGLT rating (1 MGLT is a millionth of the speed of light, about 300 m/s); while the holding force is on it is 20 m/s per MGLT. With escorts, normal travel goes no faster than the slowest of them can keep up with. Turbolasers and ion cannons fire only while the holding force is on (laser cannons and point defense always can). It is on while an enemy is about, and comes on when you pull the trigger of a turbolaser or an ion cannon, going off 30 seconds after the last shot. The Holding Force button keeps it on. Exhaust follows actual supplied engine output. Keys: W/S throttle, A/D rudder, R/F pitch, Q/E roll, Space guns, Y choose weapon, M missiles, Z level, X center rudder, V camera.",
+ "横移動": "Sideways",
+ "左へ横移動": "Move sideways to port",
+"スロットル（下の端は後退）": "Throttle (the lower end is astern)",
+"押している間、向きを変えずに横へ寄る（, と .）": "Held, it moves sideways and keeps its heading (, and .)",
+ "右へ横移動": "Move sideways to starboard",
+ "押している間、向きを変えずに左へ寄る（,）": "While held, moves to port with the heading kept (,)",
+ "押している間、向きを変えずに右へ寄る（.）": "While held, moves to starboard with the heading kept (.)",
+ ", と . 横移動": ", and . Sideways",
+ "左 {0} m/s": "Port {0} m/s",
+ "右 {0} m/s": "Starboard {0} m/s"
+});
+})(typeof window==="undefined"?globalThis:window);
+// </side-thrust-2026-12-28>

@@ -43,7 +43,7 @@ test('no thrust while the guns take the plant: a short refill passes unsaid, a l
 });
 test('the lever: its stops run from stop to full, what is shown and what a finger sets agree, one step up and down goes from stop to stop',async()=>{
  const {t}=await fly('cr90',0),stops=[...call('trialLeverStops')].map(s=>[...s]);assert.deepEqual(stops.map(s=>s[1]).slice(0,5),['全速','3/4','1/2','1/4','停止']);
- for(const v of [0,.1,.33,.5,.8,1])assert.ok(Math.abs(call('trialLeverValue',call('trialLeverAt',v))-v)<1e-9);assert.deepEqual([call('trialLeverValue',-.1),call('trialLeverValue',2)],[0,1]);
+ for(const v of [0,.1,.33,.5,.8,1])assert.ok(Math.abs(call('trialLeverValue',call('trialLeverAt',v))-v)<1e-9);assert.deepEqual([call('trialLeverValue',-.1),call('trialLeverValue',2)],[-1/* its lower end is full astern (docs/reverse-thrust-2026-12-28.md) */,1]);assert.equal(stops[5][1],'後退');
  const seen=[];for(let i=0;i<5;i++){call('trialCommand','lever+');seen.push(t.throttle);}assert.deepEqual(seen,[.25,.5,.75,1,1]);t.throttle=.6;call('trialCommand','lever-');assert.equal(t.throttle,.5);flight.stop();
 });
 test('「拡大」 shows it three times as large and leaves the sight where it was; looking about leaves the guns on what they were on',async()=>{
