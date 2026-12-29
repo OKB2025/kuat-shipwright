@@ -1,6 +1,6 @@
 {
  "schemaVersion": 2,
- "built": "2026-12-28",
+ "built": "2026-12-29",
  "ships": {
   "a_sf_01_b_wing": {
    "design": {
@@ -137,12 +137,12 @@
   },
   "arquitens_546": {
    "combat": {
-    "sha256": "5a5914c029ec90abcc312d94bbbcf2f149beea3bb21ccb05e7749f848523144a"
+    "sha256": "746b0828527255ffc7ed395122588bd21203839479c0570ea0fd081454d29ee5"
    },
    "design": {
-    "sha256": "7bd27d012e497606ec1777a03c391a2518ed93ebf2396bc5e5c4f36f60f1873b",
-    "jsonSha256": "debe3eceaac0a390e0768e973879d887c44442d770147b4b6e95468843428cf8",
-    "blueprintSha256": "12afaef706b0ac3fc07675f9e28a7e0a236be02e835f79dfbddd858f89ded5fb"
+    "sha256": "f7a26f500d3658bf7c3a939af2288c62fb9e9634af2749781651e997c5984f9d",
+    "jsonSha256": "9bcc587abacde46a338d4d2b6c046fe09a8cd8811fd2f7f10ae21bbce7e9cead",
+    "blueprintSha256": "cfda56ae8f9d05ce9f44f3d36aea5a1c3ba512ad657f227834c3ddb71220d301"
    },
    "listing": {
     "name": "Arquitens-class Command Cruiser (Type 546)",
