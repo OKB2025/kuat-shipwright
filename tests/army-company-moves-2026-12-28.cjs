@@ -52,7 +52,8 @@ test('what it says has English words', () => {
 });
 
 test('a landing keeps its fighter cover, and its headquarters stays the reserve after the last wave', () => {
- const b = army('cis', 'sweep', 1), sd = b.sides[0], seen = new Set();b.support = {side: 0, ships: [], busy: 0, strike: 4, cover: 8, craft: {strike: null, cover: null}};
+/* 2026-12-30 expectation changed (user「強襲するのはウォーカー部隊のストームトルーパー兵団では？ 陸軍はすでに上陸して拠点化した状態から進むのでは？」):in the sweep the Army drives out from its base, no craft; was sweep. Chosen by hand it still comes down by craft */
+ const b = army('cis', 'assault', 1), sd = b.sides[0], seen = new Set();b.support = {side: 0, ships: [], busy: 0, strike: 4, cover: 8, craft: {strike: null, cover: null}};
  while (!b.result && b.time < 420) { G.step(b, 1);for (const a of b.airs) if (a.pass) seen.add(a); }
  assert.ok(seen.size >= 1, 'fighters pass over the craft');assert.ok(sd.sent > 0, 'waves have flown');const hq = b.units.filter(u => u.side === 0 && u.kind === 'veh' && /大隊本部/.test(u.name));assert.ok(hq.length && (sd.resOut || hq.every(u => u.ech === 'res')), hq.map(u => u.ech).join());
 });
