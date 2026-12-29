@@ -18991,12 +18991,21 @@ function voyOpsSide() {
  if (g) parts.push(voyTgOpsCard(g));
  else if (c) parts.push(voyCtgOpsCard(c));
  else if (voy.sel.sys != null) parts.push(voySysCard(S.systems[voy.sel.sys]));
+ if (!g && !c) parts.push(voyReconHTML());
  parts.push(`<div class="vs-card vs-list"><h3>部隊一覧</h3>${voyForceTree(null)}<p class="note">合同任務群を選ぶと、配下の任務群をそろえてジャンプさせられます。艦隊は航路（主要幹線・支線）に沿ってだけ移動します。</p></div>`);
  const following=[...w.wings.values()].filter(x=>x.side===0&&voyWingFollowers(w,x).length);
  if(following.length)parts.push(`<div class="vs-card vs-list" data-vfollow><h3>母艦を追う航空機</h3><ul>${following.map(x=>`<li><b>${esc(x.name)}</b><small>${esc(voyWingFollowText(x))}</small></li>`).join('')}</ul></div>`);
  const rear = [...w.units.values()].filter(u => u.side === 0 && u.status === 'rear' && !u.dead);
  if (rear.length) parts.push(`<div class="vs-card vs-list"><h3>後方で修理中</h3><ul>${rear.map(u => `<li class="muted"><b>${esc(u.name)}</b><small>母港で復帰まで ${voyClock(u.rear.back - w.time)}</small></li>`).join('')}</ul></div>`);
  return parts.join('');
+}
+// 2026-12-30 (user「そもそも探すのに主力艦を仕向けるのは軍事運用上間違ってる」) One press: the scouting groups and the craft with a hyperdrive go and look for the enemy by themselves, system after system (Rts.orderRecon), tell of whoever they find and come away. The rest of the fleet stays where it is.
+function voyReconHTML() {
+ const w = voy.w, S = w.sector.systems, sd = w.sides?.[0], on = !!sd?.recon?.on;if (!sd || w.sensors === false || S.length < 2 || w.result) return '';
+ const name = id => esc(S[id]?.name || ''), rows = [];
+ for (const g of w.groups.values()) if (g.side === 0 && g.role === 'recon' && !g.convoy && voyLive(g)) rows.push(`<li><b>${esc(g.name)}</b> <small>${esc(voyTgStatus(g))}</small></li>`);
+ for (const x of w.wings.values()) if (x.side === 0 && x.raid?.recon) rows.push(`<li><b>${esc(voyWingShort(x))} 偵察機</b> <small>${x.raid.phase === 'strike' && !x.raid.recall ? `${name(x.raid.to)}を捜索中` : ['launch', 'out'].includes(x.raid.phase) ? `${name(x.raid.to)}へ向かっている` : '母艦へ帰還中'}</small></li>`);
+ return `<div class="vs-card vs-list" data-vrecon><h3>偵察</h3><p class="vs-sub">${on ? '敵を探しています。見つけた隊は、報告して離れます。' : '偵察の任務群と艦載機が、星系を順に探します。主力は動きません。'}</p>${on && rows.length ? `<ul>${rows.join('')}</ul>` : ''}<div class="vs-acts"><button type="button" class="btn sm ${on ? 'ghost' : ''}" data-vact="${on ? 'reconoff' : 'recon'}">${on ? '偵察をやめる' : '偵察を出す'}</button></div></div>`;
 }
 // v26 Supply convoys for a task group: those on their way (what is coming and when), the request button (with the
 // reason when there can be none) and the automatic request switch. A convoy's own card says what it carries.
@@ -19619,6 +19628,7 @@ function voySidebarClick(e) {
   const g = voySelGroup(), c = g ? null : voySelCtg();
   if ((d.vact === 'land' || d.vact === 'landview') && g) { voyLandingAct(d.vact, g); return; }
   if (d.vact === 'pickdest') { voy.cmd = voy.cmd?.type === 'jump' ? null : {type: 'jump'}; voyRenderSide(); return; }
+  if (d.vact === 'recon' || d.vact === 'reconoff') { const on = d.vact === 'recon', r = R.orderRecon(w, 0, on);toast(!r.ok ? esc(r.why) : on ? `偵察を出しました（任務群 ${r.groups}・偵察機 ${r.flights} 隊）` : '偵察機を呼び戻します。偵察の任務群はその場で待ちます');voyRenderSide(); return; }
   if (d.vact === 'nodest') { if(g?.navigation?.waiting)g.navigation=null;voy.sel.dest = null; voy.cmd = null; voyRenderSide(); return; }
   if (d.vact === 'jump' && g) { const dest = voy.sel.dest??g.navigation?.final, r = R.orderJump(w, g.id, dest); toast(r.ok ? r.deferred ? `${esc(g.name)}：${esc(w.sector.systems[dest].name)}へ（${voyJumpWaitText(r)}）` : `${esc(g.name)}：${esc(w.sector.systems[r.next].name)}へジャンプ（今回の停止まで ${voyClock(r.eta)}）` : esc(r.why)); voy.sel.dest = null; voy.cmd = null; voyRenderSide(); return; }
   if ((d.vact === 'ctgjump' || d.vact === 'ctgjump1') && c) { const dest = voy.sel.dest, r = R.orderCtgJump(w, c.id, dest, d.vact === 'ctgjump'); toast(r.ok ? `${esc(c.name)}：${esc(w.sector.systems[dest].name)}へ（全任務群の到着まで ${voyClock(r.eta)}）` : esc(r.why)); voy.sel.dest = null; voy.cmd = null; voyRenderSide(); return; }
