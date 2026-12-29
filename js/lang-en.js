@@ -15557,6 +15557,7 @@ Object.assign(root.KS_EN.terms,{
  // 2026-12-29 the two fleets drawn up before the battle
  "作戦": "Operation",
  "始まり方": "How it begins",
+ "向かい合って始める時は、開始星系、方位、速度を使いません。並びは出撃の後の「展開」で決めます。": "A battle that begins face to face does not use the starting system, heading or speed. The fleets are drawn up on the Deploy page after you press Sortie.",
  "向かい合って始める": "Begin face to face",
  "敵を探して始める": "Begin with a search",
  "艦隊の陣形": "The fleet's formation",
