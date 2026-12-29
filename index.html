@@ -332,9 +332,10 @@ input[type=range] { width: 100%; accent-color: var(--accent); min-width: 0; }
 .dfold > summary::before { content: ""; flex: 0 0 auto; width: 7px; height: 7px; margin: 0 4px 0 2px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 .dfold[open] > summary::before { transform: rotate(45deg) translate(-2px, -2px); }
 .dfold > summary b { font-size: 14px; flex: 0 1 auto; white-space: nowrap; }
-.dfold > summary small { font-size: 11.5px; color: var(--muted); flex: 0 0 auto; }
+.dfold > summary small { font-size: 12px; color: var(--muted); flex: 0 0 auto; }
+.dfold { min-width: 0; }
 .fold-n { flex: 0 0 auto; margin-left: auto; min-width: 26px; padding: 2px 7px; border-radius: 10px; text-align: center; font: 12px var(--font-mono); color: var(--muted); background: var(--raise); }
-.fold-on { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--accent); }
+.fold-on { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--accent); }
 .fold-on i { font-style: normal; margin-right: 5px; }
 .fold-on + .fold-n { margin-left: 0; }
 .dfold[open] > summary .fold-on { display: none; }
@@ -532,7 +533,7 @@ body.title-open.title-ship .title-sky, body.title-open.title-ship .title-hull { 
 .hull-dims select { min-width: 0; width: 100%; padding: 9px; color: var(--fg); background: var(--bg); border: 1px solid var(--line-2); border-radius: 6px; font: inherit; }
 .command-sub .seg { flex-wrap: wrap; }
 /* tutorial */
-.tut{position:absolute;left:var(--gl);top:52px;width:min(372px,calc(100% - 32px));max-height:calc(100% - 120px);overflow:auto;background:rgba(8,14,19,.92);border:1px solid var(--hud-line);border-radius:14px;padding:11px 13px 13px;color:var(--hud-fg);z-index:6;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.35);display:grid;gap:8px}
+.tut{position:absolute;left:var(--gl);top:52px;width:min(372px,calc(100% - 32px));max-height:calc(100% - 120px);overflow:auto;background:rgba(8,14,19,.92);border:1px solid var(--hud-line);border-radius:14px;padding:11px 13px 13px;color:var(--hud-fg);z-index:6;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.35);display:grid;grid-template-columns:minmax(0,1fr);box-sizing:border-box;gap:8px}
 .tut.min{width:auto;max-width:calc(100% - 90px);padding:0;background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 .tut-head{display:flex;align-items:center;gap:8px}
 .tut-kicker{font:600 12px/1.3 var(--font-ui);color:var(--hud-dim);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1029,7 +1030,7 @@ html[lang="en"] .th-sw{font-size:9px;letter-spacing:-.04em}
 .voy-mapscreen{position:absolute;inset:0;overflow:hidden}
 #voyMap{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
 /* 2026-12-02 the command window over the 3D view: only the panel takes input, the view shows through */
-.voy.over3d{background:transparent;pointer-events:none}.voy.over3d #voyMap,.voy.over3d .voy-hud,.voy.over3d .voy-log{display:none}.voy.over3d .voy-side{pointer-events:auto}.voy.over3d .voy-side{top:calc(max(8px,var(--sa-top,0px)) + 50px);bottom:max(8px,var(--sa-bottom,0px));padding:0 10px 10px;border:1px solid var(--line-2);border-radius:16px;background:rgba(12,19,24,.96);box-shadow:0 12px 40px rgba(0,0,0,.45)}.voy.over3d .vs-card{padding:10px 0 0;border-width:1px 0 0;border-radius:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}.voy.over3d .vs-tabs{top:52px;background:#0c1318}.voy.over3d :is(.vs-winbar,.vs-tabs)+.vs-card{border-top:0;padding-top:4px}.voy.over3d [data-vspectate]{display:none}.voy.over3d .voy-sheet,.voy.over3d .voy-fed{pointer-events:auto}.voy.over3d.opswin #voyMap{display:block;pointer-events:auto;inset:auto;left:var(--gl);top:64px;width:min(62cqw,calc(100% - min(350px,40cqw) - var(--gl) - var(--gr) - 12px));height:min(68cqh,calc(100% - 64px - 92px));border-radius:12px;border:1px solid rgba(127,211,255,.32);box-shadow:0 10px 40px rgba(0,0,0,.5)}@media (max-width:760px){.voy.over3d.opswin #voyMap{left:8px;top:56px;width:calc(100% - 16px);height:38cqh}}.vs-winbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;min-height:52px;margin:0 -10px;padding:0 4px 0 12px;background:#0c1318;font-size:15px}.vs-winbar b{flex:1;min-width:0}.vs-winbar span{display:flex;gap:4px;align-items:center}.vs-winbar .btn.x{display:grid;place-items:center;width:44px;padding:0;border:0;background:none}.vs-winbar .btn.x svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.voy.over3d{background:transparent;pointer-events:none}.voy.over3d #voyMap,.voy.over3d .voy-hud,.voy.over3d .voy-log{display:none}.voy.over3d .voy-side{pointer-events:auto}.voy.over3d .voy-side{top:calc(max(8px,var(--sa-top,0px)) + 50px);bottom:max(8px,var(--sa-bottom,0px));padding:0 10px 10px;border:1px solid var(--line-2);border-radius:16px;background:rgba(12,19,24,.96);box-shadow:0 12px 40px rgba(0,0,0,.45)}.voy.over3d .vs-card{padding:10px 0 0;border-width:1px 0 0;border-radius:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}.voy.over3d .vs-tabs{top:52px;background:#0c1318}.voy.over3d :is(.vs-winbar,.vs-tabs)+.vs-card{border-top:0;padding-top:4px}.voy.over3d [data-vspectate]{display:none}.voy.over3d .voy-sheet,.voy.over3d .voy-fed{pointer-events:auto}.voy.over3d.opswin #voyMap{display:block;pointer-events:auto;inset:auto;left:var(--gl);top:64px;width:min(62cqw,calc(100% - min(350px,40cqw) - var(--gl) - var(--gr) - 12px));height:min(68cqh,calc(100% - 64px - 92px));border-radius:12px;border:1px solid rgba(127,211,255,.32);box-shadow:0 10px 40px rgba(0,0,0,.5)}@container ks (max-width:760px){.voy.over3d.opswin #voyMap{left:8px;top:56px;width:calc(100% - 16px);height:38cqh}}.vs-winbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;min-height:52px;margin:0 -10px;padding:0 4px 0 12px;background:#0c1318;font-size:15px}.vs-winbar b{flex:1;min-width:0}.vs-winbar span{display:flex;gap:4px;align-items:center}.vs-winbar .btn.x{display:grid;place-items:center;width:44px;padding:0;border:0;background:none}.vs-winbar .btn.x svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .voy-hud{position:absolute;left:0;right:0;top:0;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding-block:max(8px,var(--sa-top,0px)) 10px;padding-left:var(--gl);padding-right:var(--gr);background:linear-gradient(rgba(5,8,11,.94),rgba(5,8,11,.66) 70%,transparent);pointer-events:none;z-index:2}
 .voy-hud>*{pointer-events:auto}
 .vh-l{display:grid;gap:1px;min-width:0}.vh-l b{font:800 16px/1.2 var(--font-ui)}.vh-l span{font-size:12px;color:var(--muted)}
@@ -1157,7 +1158,7 @@ body.trial-on .tut.vtut.min{display:flex!important}
 @container ks (orientation:landscape) and (max-height:500px){body.trial-on .tut.vtut{top:64px;max-height:calc(100% - 140px)}.vtut{top:40px;width:min(290px,40cqw);max-height:calc(100% - 60px);padding:7px 9px 9px}.vtut h3{font-size:14px}.vtut .tut-text{font-size:11px;line-height:1.5}.vtut .tut-actions .btn{min-height:26px;padding:2px 8px;font-size:11px}}
 
 /* v15 order of battle (艦隊編成) and sortie (出撃準備) */
-.voy-tabs{flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}.voy-tabs button{flex:1 0 auto;padding-inline:13px}
+.voy-tabs{flex:1 1 auto;flex-wrap:nowrap;min-width:0;overflow-x:auto;scrollbar-width:none}.voy-tabs button{flex:1 0 auto;padding-inline:13px}
 .voy-wide{grid-column:1/-1}
 .voy-setup.orbat{grid-template-columns:minmax(0,1fr)}
 .ob-name{font:700 14px var(--font-ui);color:var(--fg);background:transparent;border:1px solid transparent;border-radius:11px;min-height:44px;box-sizing:border-box;padding:3px 8px;min-width:0;width:100%}
@@ -1179,6 +1180,10 @@ body.trial-on .tut.vtut.min{display:flex!important}
 .ob-ship .ve-orbat{padding:2px 10px;grid-template-columns:auto auto;align-content:center;align-items:baseline;gap:0 6px}.ob-ship .ve-orbat b{font-size:12px}
 /* English names and controls need more room than the Japanese labels. */
 html[lang="en"] .ob-tgs{grid-template-columns:repeat(auto-fill,minmax(min(100%,680px),1fr))}
+@container ks (max-width:640px){
+ .voy-head{padding:4px 0 6px}.voy-head .voy-tabs{order:9;flex:1 0 100%}.voy-sheet-head>.fm-b{order:1}.voy-sheet-head>.seg{order:2;flex:1 0 100%}.voy-sheet-head>.seg button{flex:1}
+ .ob-ship{grid-template-columns:20px minmax(0,1fr) minmax(0,1fr);grid-template-areas:"f n n" "f c c" "f a g" "f m m" "f o o"}.ob-ord{flex-wrap:wrap;justify-content:flex-start}
+}
 html[lang="en"] .ob-tg,html[lang="en"] .ob-ships{grid-template-columns:minmax(0,1fr)}
 html[lang="en"] .ob-ord{flex-wrap:wrap}
 @container ks (max-width:700px){
