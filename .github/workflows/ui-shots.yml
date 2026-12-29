@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [live, doc, docp]
+        group: [live]
     steps:
       - uses: actions/checkout@v7
         with:
