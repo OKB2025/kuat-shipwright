@@ -989,6 +989,7 @@ html[lang="en"] .th-sw{font-size:9px;letter-spacing:-.04em}
 .voy #toast{position:fixed;left:50%;bottom:max(14px,var(--sa-bottom,0px));transform:translateX(-50%);z-index:60;max-width:min(560px,calc(100cqw - 32px))}
 .voy-setupscreen{position:absolute;inset:0;overflow:auto;padding-block:max(10px,var(--sa-top,0px)) 28px;padding-left:var(--gl);padding-right:var(--gr);background:radial-gradient(1200px 600px at 80% -10%,rgba(104,194,219,.08),transparent 60%),var(--space)}
 .voy-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 9px;max-width:1180px;margin:0 auto 10px;position:sticky;top:0;z-index:3;padding:4px 0;background:linear-gradient(var(--space) 80%,transparent)}
+:is(.voy-head,.vq-hd)::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:90px;background:var(--space);pointer-events:none}/* what is scrolled away does not show above the head, beside a phone's notch */
 .voy-head h2{margin:0;font:800 17px var(--font-ui);white-space:nowrap}.voy-head>small{color:var(--muted);font-size:12px}.voy-head-go{display:flex;gap:8px;margin-left:auto}.voy-head svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.voy-sheet-head svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .voy-setup{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .voy-roster{grid-column:1/-1}
