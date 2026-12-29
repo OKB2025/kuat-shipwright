@@ -99,6 +99,11 @@ test('turned about while it climbs, every ship keeps its place in space',()=>{
  for(const turn of ['auto','simul']){const b=formed({own:['venator','venator','venator','venator','venator'],form:'wedge',turn}),g=b.g[0];R.orderGroup(b.w,g.id,{type:'course',hdg:0,climb:45*deg});b.run(110);const at=()=>b.mine.map(u=>C.sub(g.tf.dest[u.id],g.tf.dest[g.flag]));const p=at();
   R.orderGroup(b.w,g.id,{type:'course',hdg:Math.PI*.98,climb:45*deg});R.tick(b.w,.25);const q=at();assert.ok(Math.cos(g.tf.hdg)<0,'about at once');for(let i=0;i<p.length;i++)assert.ok(C.len(C.sub(p[i],q[i]))<200,`${turn}: the station of ship ${i} moved ${C.len(C.sub(p[i],q[i])).toFixed(0)} m`);b.run(60);assert.ok(!b.mine.some(u=>u.lastBump));}
 });
+// 2026-12-29 a long hull that comes about on the spot turns its bow and stern toward the next one: they make room before they are near
+for(const [form,n,up,to] of [['wedge',6,50,-60],['echelon',6,35,-90]])test(`${form} of ${n}, ${up}° up, all about at once by ${to}°: nobody is run into`,()=>{
+ const b=formed({own:Array(n).fill('venator'),form,turn:'simul'}),g=b.g[0];R.orderGroup(b.w,g.id,{type:'course',hdg:0,climb:up*deg});b.run(110);for(const u of b.mine)delete u.lastBump;R.orderGroup(b.w,g.id,{type:'course',hdg:to*deg,climb:up*deg});let low=Infinity;b.run(60,()=>{low=Math.min(low,gap(b.mine));});
+ assert.ok(!b.mine.some(u=>u.lastBump),'no blow');assert.ok(low>-5/* a brush: on the level such a turn comes as near */,'nearest '+low.toFixed(1)+' m');
+});
 test('a ship left by itself with its bow up comes level before its system goes to rest',()=>{
  const b=formed({own:['venator']}),u=b.mine[0];R.orderUnit(b.w,u.id,{type:'course',hdg:0,climb:80*deg});b.run(70);assert.ok(u.climb>1.2);R.orderUnit(b.w,u.id,{type:'hold'});b.run(200);assert.ok(!u.climb,'bow '+(u.climb||0)/deg);
 });
