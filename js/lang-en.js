@@ -15015,7 +15015,7 @@ Object.assign(root.KS_EN.terms,{
  "継戦": "Endurance",
  "1分に撃ち込める量": "Fired in one minute",
  "重要区画までの装甲": "Armor down to the vital spaces",
- "積める機数": "Craft it holds",
+ "積める機数（TIE/LN換算）": "Craft it holds (in TIE/LNs)",
  "1分に発艦できる数": "Craft launched in one minute",
  "点防御の火力": "Point-defense fire",
  "全力で戦える時間": "Time at full fire",

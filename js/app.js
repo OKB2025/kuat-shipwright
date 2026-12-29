@@ -3656,7 +3656,7 @@ const HEX_AXES={
 const hexN=v=>v>=100?Math.round(v).toLocaleString('en-US'):v>=10?v.toFixed(1):v>=1?v.toFixed(2):v>=.001?String(+v.toPrecision(2)):v.toExponential(1),hexI=v=>Math.round(v).toLocaleString('en-US'),hexT=s=>!Number.isFinite(s)?'減らない':s>=5400?`${(s/3600).toFixed(1)} 時間`:s>=100?`${+(s/60).toFixed(1)} 分`:`${Math.round(s)} 秒`;
 const HEX_FIG={
  fire:['1分に撃ち込める量',v=>`${hexN(v)} TT/分`],shield:['シールドの容量',v=>`${hexN(v)} TT`],arm:['重要区画までの装甲',v=>`${hexN(v)} t/m²`],accel:['最大加速',v=>`${hexI(v/C.FLEET_RULES.accelScale/C.G0)} G`],turn:['旋回',v=>`${v.toFixed(1)} 度/秒`],
- cap:['積める機数',v=>`${hexI(v)} 機`],launch:['1分に発艦できる数',v=>`${hexI(v)} 機`],aa:['点防御の火力',v=>`${hexN(v)} TT/秒`],last:['全力で戦える時間',hexT],
+ cap:['積める機数（TIE/LN換算）',v=>`${hexI(v)} 機`],launch:['1分に発艦できる数',v=>`${hexI(v)} 機`],aa:['点防御の火力',v=>`${hexN(v)} TT/秒`],last:['全力で戦える時間',hexT],
  gun:['レーザーの火力',v=>`${hexN(v)} MT/秒`],cshield:['シールドの容量',v=>`${hexI(v)} MT`],sturdy:['機体の頑丈さ',v=>v.toFixed(2)],speed:['最高速度',v=>`${hexI(v)} m/s`],caccel:['最大加速',v=>`${hexI(v)} G`],ord:['積む弾の威力',v=>`${hexI(v)} MT`],troops:['乗せられる兵員',v=>`${hexI(v)} 名`],
  hit:['1秒に与える損害',v=>`${hexI(v)} /秒`],front:['正面装甲',v=>`${hexI(v)} cm`],hp:['車体の耐久',hexI],pace:['最高速度',v=>`${v>=10?hexI(v*3.6):(v*3.6).toFixed(1)} km/h`],range:['射程',v=>`${(v/1000).toFixed(1)} km`],pen:['貫通',v=>`${hexI(v)} cm`]};
 const HEX_HOW={火力:'反応炉の出力から艦内設備の分を引き、残りを砲で撃ち続けた60秒分（砲の数と冷却が足りる所まで）に、1分に撃てるミサイルと魚雷を足した値です。',防御:'シールドは反応炉の出力の10秒分です。装甲は外板と集中防御を足した厚さに、それぞれの板の密度を掛けた値です。2つの位置の平均です。',機動:'推力の上限で出せる加速と、艦の向きを変える速さです。2つの位置の平均です。',航空:'格納区画に入る機数（TIE/LNの大きさで数える）と、標準の航空隊が甲板と発着口から1分に出られる数です。2つの位置の平均です。',対空:'点防御の砲を全部合わせた、1秒あたりの火力です。',継戦:'全力で撃ち続けた時に、レーザーガスと燃料のどちらかが先に切れるまでの時間です。',
