@@ -56,7 +56,7 @@ test('going astern it slows for and passes a ship of its own behind it',()=>{
  let low=0;for(let i=0;i<200;i++){R.tick(w,.25);low=Math.min(low,ahead(u));}assert.ok(low<-150,`${low}`);assert.equal(u.lastBump,undefined);assert.equal(x.lastBump,undefined);
 });
 test('the words are in English',()=>{const cx=vm.createContext({console});cx.window=cx;for(const f of['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx);vm.runInContext("KSI18n.setLanguage('en')",cx);
- for(const s of['スロットル（下の3分の1は後退）','下げると0%で止まり、離してもう一度下げると後退','後退 35%','前進 100%','W/S スロットル（0%で離してもう一度Sで後退） · A/D 舵'])assert.doesNotMatch(vm.runInContext('KSI18n.t('+JSON.stringify(s)+')',cx),/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u,s);});
+ for(const s of['スロットル（下の4分の1は後退）','下げると0%で止まり、離してもう一度下げると後退','後退 35%','前進 100%','W/S スロットル（0%で離してもう一度Sで後退） · A/D 舵'])assert.doesNotMatch(vm.runInContext('KSI18n.t('+JSON.stringify(s)+')',cx),/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u,s);});
 test('it backs only with its bow nearer the enemy than its way, never on its way to the ship it attacks, and goes on for a smaller gain once it backs',()=>{
  const u=unit('imperial2'),foe=[{p:unit('venator',1).p,pos:[7000,0,0]}];assert.ok(Math.abs(C.backingYaw(u,foe,[-9000,0,0]))<1e-9);u.yaw=Math.PI;assert.equal(C.backingYaw(u,foe,[-9000,0,0]),null,'its bow lies that way already');u.yaw=0;assert.equal(C.backingYaw(u,foe,[9000,0,0]),null);assert.equal(C.backingYaw(u,[],[-9000,0,0]),null);
  u.velocity=[-900,0,0];assert.equal(C.backingYaw(u,foe,[-9000,0,0]),null,'under way already');u.astern=true;assert.ok(C.backingYaw(u,foe,[-9000,0,0])!=null);

@@ -110,6 +110,8 @@ test('a ship does not turn its field on an enemy that would leave it open to ano
   const first = () => C.fleetTargetCandidates(u, z, 20000, null, false).filter(r => r.armed).map(r => r.target.id)[0];
   q.firingAt = null;p.firingAt = u.id;p.gunFiredTT = 1;const rows = C.fleetTargetCandidates(u, z, 20000, null, false), of = t => rows.find(r => r.target === t).open;
   assert.equal(of(q), 1, 'turning on the one abeam opens it to the one ahead');assert.equal(of(p), 0);assert.equal(first(), p.id);
+  p.gunFiredTT = 0;assert.equal(C.fleetTargetCandidates(u, z, 20000, null, false).find(r => r.target === q).open, 1, 'the one ahead aims at it from where it reaches: about to fire');
+  p.pos = [18000, 0, 0];assert.equal(C.fleetTargetCandidates(u, z, 20000, null, false).find(r => r.target === q).open, 0, 'aimed from beyond its reach: no matter');p.pos = [6000, 0, 0];
   p.firingAt = null;assert.equal(C.fleetTargetCandidates(u, z, 20000, null, false).find(r => r.target === q).open, 0, 'nobody fires at it: free to choose');
 });
 
@@ -117,6 +119,15 @@ test('three Venators come at a Lucrehulk from two sides, and the fire that comes
   const {w, a, z} = battle(['lucrehulk'], ['venator', 'venator', 'venator'], 30), g = w.groups.get(z[0].group);let wide = 0, quiet = false;
   run(w, 200, () => { if (g.tf?.pincer) { const b = z.filter(u => !u.dead).map(u => bearing(a[0], u)); for (const i of b) for (const j of b) wide = Math.max(wide, turn(i - j)); quiet ||= z.some(u => u._run?.quiet); } });
   assert.ok(wide > 1.3, `the halves stand ${wide.toFixed(2)} rad apart`);assert.ok(quiet, 'silent on the way round');assert.equal(w.result?.winner, 1, JSON.stringify(w.result));
+});
+
+test('a side does not press in between the ends of a broad line', () => {
+  const {a, z} = battle(['venator', 'venator', 'venator'], Array(6).fill('munificent'), 14), put = gap => z.forEach((u, i) => { u.pos = [7000, 0, (i - 2.5) * gap]; });a.forEach((u, i) => { u.pos = [-7000, 0, (i - 1) * 1700]; });
+  put(400);assert.ok(C.fleetPressJudge(a, z), 'drawn together');put(1700);assert.ok(!C.fleetPressJudge(a, z), '8.5 km broad: at 3 km one end or the other is past its field');
+});
+
+test('three Venators beat six Munificents without losing a ship', () => {
+  const {w, a, z} = battle(['venator', 'venator', 'venator'], Array(6).fill('munificent'), 30);run(w, 130);assert.ok(a.every(u => !u.dead && u.shield > .8 * u.shieldMax), a.map(u => u.dead ? 'lost' : (u.shield / u.shieldMax).toFixed(2)).join());assert.ok(z.filter(u => u.dead || u.out).length >= 3);
 });
 
 test('a ship alone, or one great ship with its escorts, is not split', () => {
