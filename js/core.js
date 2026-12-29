@@ -35389,14 +35389,14 @@ function leftBy(K, from, p) {
  if (!MAP.free) return flowTo(K, navOf(p[0], p[1])).dist[navOf(from[0], from[1])];const d = hyp(p[0] - from[0], p[1] - from[1]);if (d < (FAR.win - 2) * LAND.step) { const l = flowNear(K, navOf(p[0], p[1])).dist(navOf(from[0], from[1]));if (l < Infinity) return l; }return d * 1.25;
 }
 // What the battle is laid out by: the reach and the pace of those that fight it, and no figure of a map. R: how far the main direct guns of the two sides' vehicles reach (the middle of all of them); gap: m between vehicles, so that no one shell of the heaviest gets two; pace: of the main body of who attacks (m/s); apart: between the two lines in an open battle: each
-// opens out from column to line two reaches before the other's, and there is as much again to find him in (six reaches); land: how far from the first objective one comes down: beyond the reach of those that hold it, and as much again for walkers to form up in; those that come by raids just beyond it. space: from one objective to the next: FAR_MARCH s at the main body's pace. ★ All shares.
+// opens out from column to line two reaches before the other's, and there is as much again to find him in (six reaches), but no farther off than FAR_MARCH s at the pace of its main body: those that walk are set down nearer; land: how far from the first objective one comes down: beyond the reach of those that hold it, and as much again for walkers to form up in; those that come by raids just beyond it. space: from one objective to the next: FAR_MARCH s at the main body's pace. ★ All shares.
 const FAR_MARCH = 2400;
 function planOf(cfg) {
- const guns = [], S = (cfg.sides || []).slice(0, 2), body = [];let burst = 60;
- for (const s of S) for (const q of s.forces || []) { if (q?.kind !== 'veh' || !(q.n > 0)) { if (q?.kind === 'inf' && s.role !== 'defend') body.push([INFANTRY.trooper.speed, .001]);continue; }const p = vehicleProfile(q.key);if (!p) continue;let r = 0, d = 0;for (const w of p.weapons) { if (w.lob) burst = Math.max(burst, SUPPORT.blast * lobWide(w));else if (!w.ion && !(w.beam?.chargeS > 0) && w.dmg * w.count > d) { d = w.dmg * w.count;r = w.range; } }if (r > 0) guns.push([r, q.n]);if (s.role !== 'defend' && p.speedMs > 0) body.push([p.speedMs, q.n]); }
+ const guns = [], S = (cfg.sides || []).slice(0, 2), body = [];let burst = 60, walk = 0, seats = 0;
+ for (const s of S) for (const q of s.forces || []) { if (q?.kind !== 'veh' || !(q.n > 0)) { if (q?.kind === 'inf' && s.role !== 'defend') walk += q.troops ?? q.n ?? 0;continue; }const p = vehicleProfile(q.key);if (!p) continue;let r = 0, d = 0;for (const w of p.weapons) { if (w.lob) burst = Math.max(burst, SUPPORT.blast * lobWide(w));else if (!w.ion && !(w.beam?.chargeS > 0) && w.dmg * w.count > d) { d = w.dmg * w.count;r = w.range; } }if (r > 0) guns.push([r, q.n]);if (s.role !== 'defend' && p.speedMs > 0) { body.push([p.speedMs, q.n]);seats += vehSeats({key: q.key, prof: p}) * q.n; } }
  const middle = (l, none, share = .5) => { if (!l.length) return none;l.sort((a, b) => a[0] - b[0]);let n = l.reduce((k, q) => k + q[1], 0) * share;for (const [v, k] of l) if ((n -= k) <= 0) return v;return l.at(-1)[0]; };
- const R_ = clamp(middle(guns, 1500, .7), 1200, 4000), pace = clamp(middle(body, 2.2, .3), 1.5, 30), M = Object.hasOwn(MISSIONS, cfg.mission || '') ? MISSIONS[cfg.mission] : null, A = S.find(s => s.role !== 'defend'), raid = wayOfWar(A) === 'raid';
- return Object.freeze({R: R_, gap: clamp(burst, 60, 100), pace, raid, apart: 6 * R_, land: M?.open ? 6 * R_ : (raid ? 1.2 : 2.6) * R_, space: clamp(pace * FAR_MARCH, 2.2 * R_, 8000), wide: R_ / 2, row: 300});
+ const R_ = clamp(middle(guns, 1500, .7), 1200, 4000), quick = clamp(middle(body, 2.2, .3), 1.5, 30), M = Object.hasOwn(MISSIONS, cfg.mission || '') ? MISSIONS[cfg.mission] : null, A = S.find(s => s.role !== 'defend'), raid = wayOfWar(A) === 'raid', foot = walk > 0 && (wayOfWar(A) !== 'deep' || walk > seats * 1.2)/* its men go on foot */, pace = foot ? Math.min(quick, RANK.pace) : quick, apart = clamp(pace * FAR_MARCH, 2.6 * R_, 6 * R_);
+ return Object.freeze({R: R_, gap: clamp(burst, 60, 100), pace, raid, foot, apart, land: M?.open ? apart : (raid ? 1.2 : 2.6) * R_, space: clamp(pace * FAR_MARCH, 2.2 * R_, 8000), wide: R_ / 2, row: 300});
 }
 // The way back from the enemy for a side: from the objectives to where it came from, for the attacker; the other way for who defends. right: across it.
 const rearWay = sd => { const a = MAP.free ? MAP.axis : [0, 1];return sd.role === 'attack' ? a : [-a[0], -a[1]]; };
@@ -35486,7 +35486,7 @@ function flowTo(K, g) {
 // The nearest place to p where a unit of this table can stand; near: a place it must be able to go to from there.
 const FAR_PULL = [96, 48, 24, 16, 11, 8, 5, 3, 2];
 function fitTo(K, p, near = null) {
- if (K.free) { const from = near ? navOf(near[0], near[1]) : -1, ok = from < 0 ? c => vAt(K, c) > 0 && roomy(K, c) : linkedTo(K, from), c0 = navOf(p[0], p[1]);return ok(c0) ? [p[0], p[1]] : ringTo(p, ok) || (near ? [...near] : [p[0], p[1]]); }
+ if (K.free) { const from = near ? navOf(near[0], near[1]) : -1, ok = from < 0 ? c => vAt(K, c) > 0 && roomy(K, c) : linkedTo(K, from), c0 = navOf(p[0], p[1]);return ok(c0) ? [p[0], p[1]] : ringTo(p, ok, 48) || (near ? [...near] : [p[0], p[1]]); }
  const x = kept(p[0], 10, MAP.W - 10), y = kept(p[1], 10, MAP.H - 10), c0 = navOf(x, y), z = near ? K.comp[navOf(near[0], near[1])] : 0, ok = c => z ? K.comp[c] === z : K.comp[c] > 0;if (ok(c0)) return [x, y];
  let best = null, bd = Infinity;for (let c = 0; c < NN; c++) if (ok(c)) { const q = navMid(c), d = (q[0] - x) ** 2 + (q[1] - y) ** 2;if (d < bd) { bd = d; best = q; } }
  return best || [x, y];
@@ -36230,7 +36230,7 @@ function leadDeep(b, sd, mine, vis) {
 // sd.lines: {at, h, state: 'form' | 'march' | 'volley', t: since when, obj, stand: it goes nowhere}; u.slot: {l: its line, x: m to the right, y: m back}. A company in a rank (u.rank) fires with the others.
 const rankOf = (b, u) => u.slot ? b.sides[u.side].lines?.[u.slot.l] : null;
 function rankAt(b, u) { const L = rankOf(b, u);if (!L) return u.pos;const c = Math.cos(L.h), s = Math.sin(L.h), p = [L.at[0] - u.slot.y * c - u.slot.x * s, L.at[1] - u.slot.y * s + u.slot.x * c];return [kept(p[0], 12, MAP.W - 12), kept(p[1], 12, MAP.H - 12)]; }
-const evenAt = (b, u) => { if (!b.map.land) return 1;const s = slopeAt(b.map, navOf(u.pos[0], u.pos[1]));const [a, z] = RANK.even;return clamp((z - s) / (z - a), 0, 1); };
+const evenAt = (b, u) => { const m = b.map;if (!m.slope && !m.free) return 1;const c = navOf(u.pos[0], u.pos[1]), s = m.free ? slopeAt(m, c) : m.slope[c];const [a, z] = RANK.even;return clamp((z - s) / (z - a), 0, 1); };
 const volleyNow = (b, u) => { const L = rankOf(b, u);return !!L && L.state === 'volley' && Math.floor(b.time) % RANK.every === 0; };
 // 2026-12-30 A line whose companies are gone: its guns go on for the objective by themselves, at the pace of the slowest, and stand while one of them has an enemy in its reach.
 function gunsOn(b, sd, L, l, dt) {
