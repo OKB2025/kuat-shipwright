@@ -61,6 +61,12 @@ test('fields with an edge are as they were, and the two go on side by side', () 
  const f = make('empire', 'cis', 'front', {at: () => [0, null]}), g = make('empire', 'cis', 'front');assert.ok(!f.map.free);assert.deepEqual([f.map.W, f.map.H], [3000, 2000]);const alone = make('empire', 'cis', 'front', {at: () => [0, null]});G.start(alone);for (let i = 0; i < 90; i++) G.step(alone, 1);G.start(f);G.start(g);for (let i = 0; i < 90; i++) { G.step(f, 1);G.step(g, 1); }assert.equal(state(f), state(alone));
 });
 
+test('on the map a river lies where the ground has it and is as wide as it is, however coarse the sheet', () => {
+ const src = app.slice(app.indexOf('const GD_BANK = 1.03'), app.indexOf('function gdLines(')), river = vm.runInNewContext(`(()=>{${src};return gdRiver;})()`), [u0, v0] = [8800, 20300], at = (x, y, fine) => { X.landAt(4, u0 + x, v0 + y, fine);return X.landAt.way; }, cover = S => { const n = 6400 / S + 1, way = new Float32Array(n * n), polys = [];for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) way[j * n + i] = at(i * S - 3200, j * S - 3200, S * .8);river(way, n, n, S, {moveTo(x, y) { polys.push([[x, y]]); }, lineTo(x, y) { polys.at(-1).push([x, y]); }, closePath() {}});return polys; };
+ const area = l => l.reduce((n, p) => n + Math.abs(p.reduce((m, q, i) => { const z = p[(i + 1) % p.length];return m + q[0] * z[1] - z[0] * q[1]; }, 0)) / 2, 0), fine = area(cover(25));let wet = 0, n = 0;for (let x = -3200; x < 3200; x += 40) for (let y = -3200; y < 3200; y += 40) { n++;const h = X.landAt(4, u0 + x, v0 + y, 12);if (Math.abs(X.landAt.way) < 2 && X.landAt.water > h) wet++; }assert.ok(wet > 100);assert.ok(Math.abs(fine / (wet / n * 6400 ** 2) - 1) < .1, `drawn ${fine} m², water ${wet / n * 6400 ** 2}`);
+ for (const S of [50, 200, 400]) assert.ok(Math.abs(area(cover(S)) / fine - 1) < .15, `squares of ${S} m: ${area(cover(S)) / fine}`);
+});
+
 test('the screen: the land has no edge, nothing holds the eye to the old field, the map takes in all that is there', () => {
  assert.match(app, /free: true, bare: \[\], at: \(x, y, fine = GS\.step \* \.8\)/);assert.doesNotMatch(app, /C\.clamp\(gs\.focus\[0\], -300, 3300\)/);assert.doesNotMatch(app, /C\.clamp\(m\[0\], 0, 3000\)/);
  const src = app.slice(app.indexOf('const GD_ROOM = 1200'), app.indexOf('// As near as the map may be drawn')), frame = vm.runInNewContext(`(GV,gdUnitVisible)=>{${src};return gdFrame;}`), b = make('empire', 'cis', 'maneuver', PLAIN, 7, 2, ['empireArmy', 'cis']);G.start(b);const GV = {b, z: 1}, at = frame(GV, () => true), F = at(b.map);
