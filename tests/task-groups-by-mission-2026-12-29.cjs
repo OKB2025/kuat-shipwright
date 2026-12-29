@@ -108,3 +108,7 @@ test('the squadrons told off to look for the enemy fly as a wing of their own, a
  const air=[1,2].map(i=>({craft:R.exampleCraftKeys.vulture_droid_remodel,n:12,name:'s'+i,wingNo:1,groupNo:1,...(i===2?{scout:true}:{})})),w=R.createWorld({seed:3,region:'kuat',designs:['recusant','munificent'].map(k=>({...J(data.designs[k]),key:k})),convoyMode:false,sides:[{faction:'cis'},{faction:'empire'}],fleets:[{ctgs:[{name:'A',tgs:[{name:'a',deploy:{sys:5},ships:[{design:'recusant',name:'c',air}]}]}]},{ctgs:[{name:'B',tgs:[{name:'b',deploy:{sys:9},ships:[{design:'munificent',name:'m',air:[]}]}]}]}]});
  const l=[...w.wings.values()].map(x=>[!!x.scout,x.squads.length]);assert.deepEqual(l,[[false,1],[true,1]]);
 });
+test('scouts that are out looking for the enemy stay the group they are when the mission changes',()=>{
+ const w=world(),g=mine(w).find(g=>g.role==='recon'),k=g.units.slice();for(const id of k)w.units.get(id).pos[0]+=80000;
+ R.orderStance(w,0,{kind:'defend'});sound(w);assert.deepEqual(J(w.groups.get(g.id).units),J(k));assert.equal(w.groups.get(g.id).role,'recon');assert.equal(g.made,'defend');assert.ok(mine(w).every(x=>x.made==='defend'));assert.equal(w.sides[0].regroup,null);
+});

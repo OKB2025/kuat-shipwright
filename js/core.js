@@ -29892,7 +29892,7 @@ const fitScout = r => r.len >= 500 ? 2 : r.len < 100 ? 1 : 0;
 const nearKind = (a, b) => (a.key === b.key ? 0 : a.type && a.type === b.type ? .5 : 1) + Math.abs(Math.log((a.len || 1) / (b.len || 1))) + 2 * Math.abs(Math.log((a.top || 1) / (b.top || 1)));
 // n ships in groups of about `size`, none of one ship where that can be helped, none past the most a group may have.
 function shareOut(l, size) { const k = Math.max(1, Math.round(l.length / size), Math.ceil(l.length / GROUP_MAX)), out = [];let i = 0;for (let j = 0; j < k; j++) { const n = Math.ceil((l.length - i) / (k - j));out.push(l.slice(i, i + n));i += n; }return out.filter(x => x.length); }
-const scoutGroups = (G, n) => G.scouts + (n >= GROUP_WIDE ? 1 : 0), canScoutAir = rows => rows.reduce((n, r) => n + (r.craft || 0), 0) >= SCOUT_AIR.n;
+const scoutGroups = (G, n, out = 0) => Math.max(0, G.scouts + (n >= GROUP_WIDE ? 1 : 0) - out), canScoutAir = rows => rows.reduce((n, r) => n + (r.craft || 0), 0) >= SCOUT_AIR.n;
 // 2026-12-30 The craft of a fleet that look for the enemy: one squadron of fighters for each scouting group its mission asks for, twice as many (air) where no small ship does it. ships: [{air: [squadron rows]}]; the rows told off get scout: true, and fly as a wing of their own (addSquad, wing.scout). What has a hyperdrive first, then the fastest, each from another carrier as far as they reach. How many squadrons.
 const SCOUT_AIR = {n: 12, air: 2/* ★ */};
 function markScoutAir(ships, o = {}) {
@@ -29917,7 +29917,7 @@ function dealGroups(list, o = {}) {
  // Light ships: those with the quickest drive scout, the rest screen the line, raid or guard the supply line, in turn. A navy that has none gives up to half of its lightest class to it.
  let light = rows.filter(r => r.light);
  // A navy without small ships looks for the enemy with its craft (markScoutAir); only one that has none of those either spares a frigate or two for it.
- const small = light.length > 0, fly = !small && canScoutAir(rows), scouts = fly ? 0 : scoutGroups(G, rows.length);
+ const small = light.length > 0, fly = !small && canScoutAir(rows), scouts = fly ? 0 : scoutGroups(G, rows.length + (o.out || 0) * G.recon, o.out/* scouting groups already away */);
  if (!light.length && out.length > 0) { const c = classes(rows.filter(r => r.main && !r.big)).sort((a, b) => a[0].len - b[0].len)[0], n = !c ? 0 : c.length >= G.light + 2 ? Math.min(c.length >> 1, G.recon * scouts + G.light * 2) : fly ? 0 : out.some(g => g.l[0].key !== c[0].key) ? (c.length <= G.recon ? c.length : c.length - G.recon === 1 ? 2 : G.recon) : c.length > 3 ? 2 : c.length > 1 ? 1 : 0/* one or two to look for the enemy, at least */;if (n > 0) { light = c.slice(-n);const gone = new Set(light);for (const g of out) g.l = g.l.filter(r => !gone.has(r));for (let k = out.length - 1; k >= 0; k--) if (!out[k].l.length) out.splice(k, 1);
   const l = out.filter(g => g.l[0].key === c[0].key).flatMap(g => g.l);for (let k = out.length - 1; k >= 0; k--) if (out[k].l[0].key === c[0].key && !out[k].mixed) out.splice(k, 1);for (const x of l.length ? shareOut(l, G.line) : []) if (x.length) group('line', x);main.splice(0, main.length, ...out.filter(g => g.role === 'line')); } }
  for (let k = 0; k < scouts && light.length >= (k ? GROUP_LIGHTS : main.length ? 1 : 3); k++) {
@@ -29945,14 +29945,16 @@ const tgSig = t => [t.role || '', t.formation || '', t.customName ? t.name : '',
 const tgMade = t => t?.made && GROUPING[t.made.for] && t.made.sig === tgSig(t) ? t.made.for : null;
 const markMade = (t, stance) => { t.made = {for: stance, sig: tgSig(t)};if (t.with != null) t.made.with = t.with;delete t.with;return t; };
 // The fleet on the map made up anew when its mission changes: in each system the groups the game made up are taken apart and dealt out again for the mission it has now. Left alone: a group the player made or changed, one he has given an order or a mission, one on its way, and all of them while the enemy is within REGROUP.clearM or anybody is shooting (ships that change their places then are lost); it is done as soon as they are clear. {done, busy}
-const REGROUP = {clearM: 110000/* ★ as STAFF.airFar */};
+const REGROUP = {clearM: 110000/* ★ as STAFF.airFar */, awayM: 30000/* ★ a scouting group so far from the rest is out on its work and stays as it is */};
 function regroup(w, side) {
  const sd = w.sides[side], r = {done: 0, busy: 0};if (!sd?.staff || w.siege?.attacker === side && !sd.stance) return r;const stance = sd.stance?.kind || 'attack', by = new Map(), kept = new Set([sd.stance?.to?.group, ...[...w.groups.values()].filter(g => g.side === side && !byStaff(g)).flatMap(g => g.missions.map(m => m.to?.group))].filter(Boolean))/* a group that others were told to guard stays the group it is */;
  for (const g of w.groups.values()) { if (g.side !== side || !g.made || g.convoy || !g.units.length || kept.has(g.id) || !leftToItself(w, g) || !byStaff(g) || g.units.some(id => { const u = w.units.get(id);return !w.sides[side].ai && fighting(u) && u.order && u.order.type !== 'group'; })) continue;if (g.sys == null || g.transit || g.spool || g.waitJump) { if (g.made !== stance) r.busy++;continue;/* once it is there */ }if (!by.has(g.sys)) by.set(g.sys, []);by.get(g.sys).push(g); }
- for (const [sys, gs] of by) {
-  if (gs.every(g => g.made === stance)) continue;const us = gs.flatMap(g => g.units.map(id => w.units.get(id))).filter(u => u && fighting(u)), all = systemUnits(w, sys), foes = w.battles.has(sys) ? foundFoes(w, side, all) : [];
+ for (const [sys, all0] of by) {
+  if (all0.every(g => g.made === stance)) continue;
+  const mid = g => { const l = g.units.map(id => w.units.get(id)).filter(u => u && fighting(u));return l.length ? scale(l.reduce((n, u) => add(n, u.pos), [0, 0, 0]), 1 / l.length) : null; }, home = all0.filter(g => g.role !== 'recon').map(mid).filter(Boolean), out0 = all0.filter(g => { const c = g.role === 'recon' && mid(g);return c && home.length && home.every(h => len(sub(h, c)) > REGROUP.awayM); });
+  const gs = all0.filter(g => !out0.includes(g));if (!gs.length) continue;const us = gs.flatMap(g => g.units.map(id => w.units.get(id))).filter(u => u && fighting(u)), all = systemUnits(w, sys), foes = w.battles.has(sys) ? foundFoes(w, side, all) : [];
   if (us.some(u => u.underFire || u.firingAt || u.jump || u.warp) || foes.some(f => us.some(u => len(sub(f.p, u.pos)) < REGROUP.clearM)) || gs.some(g => ['leave', 'out', 'cover'].includes(reliefOn(w, g)?.st))) { r.busy += gs.length;continue; }
-  if (!us.length) continue;const deals = dealGroups(us.map(u => ({id: u.id, key: u.design, info: u.info, p: u.p, craft: craftOf(w, u), str: unitStrength(u)})), {stance, reserve: fleetDoctrineOf(w, side).reserve, line: groupLine(sd.faction)}), left = gs.slice(), out = [];
+  if (!us.length) continue;const deals = dealGroups(us.map(u => ({id: u.id, key: u.design, info: u.info, p: u.p, craft: craftOf(w, u), str: unitStrength(u)})), {stance, reserve: fleetDoctrineOf(w, side).reserve, line: groupLine(sd.faction), out: out0.length}), left = gs.slice(), out = [];
   for (const d of deals) { const g = left.map(g => ({g, n: g.units.filter(id => d.ids.includes(id)).length})).filter(x => x.n).sort((a, b) => b.n - a.n)[0]?.g;if (g) left.splice(left.indexOf(g), 1);out.push([d, g]); }
   const old = new Map(gs.map(g => [g.id, g.units.slice()])), ctg = gs.map(g => ctgOf(w, g)).find(Boolean) || null;
   for (const [d, g0] of out) {
@@ -29962,7 +29964,7 @@ function regroup(w, side) {
    delete g.tf;delete g.missions;delete g.relief;g.auto = null;g.holdPos = null;for (const id of d.ids) { const u = w.units.get(id);u.group = g.id;for (const x of carriedOf(w, u)) x.group = g.id; }
   }
   for (const g of left) { g.units = g.units.filter(id => w.units.get(id)?.group === g.id);if (!g.units.length) { w.groups.delete(g.id);for (const c of w.ctgs.values()) c.tgs = c.tgs.filter(x => x !== g.id); } else { g.made = stance;if (!g.units.includes(g.flag)) g.flag = g.units[0]; } }
-  const A = sd.brain;if (A) { const now = out.map(([d]) => w.units.get(d.ids[0]).group), was = new Set([...gs.map(g => g.id), ...now]);for (const k of ['main', 'det', 'guards', 'scouts', 'raiders']) A[k] = (A[k] || []).filter(id => !was.has(id));for (const id of now) A[{recon: 'scouts', raid: 'raiders', escort: 'guards', reconf: 'det'}[w.groups.get(id).role] || 'main'].push(id); }
+  const A = sd.brain;for (const g of out0) g.made = stance;if (A) { const now = out.map(([d]) => w.units.get(d.ids[0]).group), was = new Set([...gs.map(g => g.id), ...now]);for (const k of ['main', 'det', 'guards', 'scouts', 'raiders']) A[k] = (A[k] || []).filter(id => !was.has(id));for (const id of now) A[{recon: 'scouts', raid: 'raiders', escort: 'guards', reconf: 'det'}[w.groups.get(id).role] || 'main'].push(id); }
   const B = w.battles.get(sys);if (B?.staff?.[side]) B.staff[side].sig = null;r.done += out.length;event(w, `任務群を「${STANCES[stance].name}」に合わせて組み替え（${out.length}群）`, {side, sys});stir(w, sys);
  }
  sd.regroup = r.busy ? 'busy' : null;return r;
