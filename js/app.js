@@ -21162,7 +21162,7 @@ function planTell(b, g, s = planState(b, g)) {
 }
 const planFar = m => `${Math.max(10, Math.round(m / 10) * 10)} m`;
 function planTellHTML(b) {
- const g = planPick(b), q = g && planTell(b, g);if (PLAN.cmd) return '';const bad = planTrouble(b), i = planLogi(b), u = g && g.units.some(e => e.landed && e.n > 0) ? planUnit(b, g) : null, more = u?.vehicles > 0 ? `<p class="pm-sup"><span>${T('弾 最低{0}%').replace('{0}', Math.round(u.rounds * 100))}</span><span>${T('蓄電 最低{0}%').replace('{0}', Math.round(u.charge * 100))}</span>${u.hurt ? `<span>${T('修理待ち {0}両').replace('{0}', u.hurt)}</span>` : ''}<span>${esc(T(u.fed === 'now' ? '補給中' : u.fed === 'can' ? '下がれば補給できます' : i.supply.why || '補給がありません'))}</span></p>` : '';
+ const g = planPick(b), q = g && planTell(b, g);if (PLAN.cmd) return '';const bad = planTrouble(b), i = planLogi(b), u = g && g.units.some(e => e.landed && e.n > 0) ? planUnit(b, g) : null, more = u?.vehicles > 0 ? `<p class="pm-sup"><span>${T('弾 最低{0}%').replace('{0}', Math.round(u.rounds * 100))}</span><span>${T('蓄電 最低{0}%').replace('{0}', Math.round(u.charge * 100))}</span>${u.hurt ? `<span>${T('修理待ち {0}両').replace('{0}', u.hurt)}</span>` : ''}<span>${esc(T(u.fed === 'now' ? '補給中' : u.fed === 'can' ? '下がれば補給可' : i.supply.why || '補給がありません'))}</span></p>` : '';
  return (bad ? `<p class="bad"><span>${esc(bad)}</span></p>` : '') + (!q ? '' : `<p class="${q.stuck ? 'bad' : ''}">${q.to ? `<b>${esc(q.to)}まで ${planFar(q.d)}</b>${q.min ? `<span>${q.min > 30 ? '30分以上' : `この調子で約${q.min}分`}</span>` : ''}` : ''}${q.why ? `<span>${esc(q.why)}</span>` : ''}</p>`) + more;
 }
 // What ours know of the enemy at an objective: the units in sight, or seen in the last two minutes (as the map shows them). 0: nothing is known.
@@ -21200,7 +21200,7 @@ function planLogi(b) {
  const w = voy.w, N = PLAN.logi;if (!GD.LIFT_TRAIN || !w?.siege || w.siege.attacker !== 0 || w.siege.landing?.b !== b) return null;if (N?.b === b && Math.abs(b.time - N.t) < 1 && performance.now() - N.at < 700) return N.i;
  const q = GD.planInfo(w, 0), i = q?.supply ? {supply: q.supply, posts: q.posts || [], units: new Map(q.units.map(u => [u.key, u]))} : null;PLAN.logi = {b, t: b.time, at: performance.now(), i};return i;
 }
-const planUnit = (b, g) => planLogi(b)?.units.get(planBn(g)) || null, planDoes = u => !u ? '' : u.deaf ? '命令不通' : u.duty === 'out' ? u.fed === 'now' ? '補給中' : '補給へ' : {wait: '予備', next: '交代を待つ', guard: '護衛中'}[u.duty] || '';
+const planUnit = (b, g) => planLogi(b)?.units.get(planBn(g)) || null, planDoes = u => !u ? '' : u.deaf ? '命令不通' : u.duty === 'out' ? u.fed === 'now' ? '補給中' : '補給へ' : {wait: '予備', next: '交代待ち', guard: '護衛中'}[u.duty] || '';
 // What keeps the whole of them from orders or supplies: one line, the orders first.
 function planTrouble(b) {
  const i = planLogi(b);if (!i) return '';const p = i.posts.find(q => !q.up);if (p) return `${i.posts.length > 1 ? `${T(p.name)}：${T('命令が届きません')}`/* one battle group of several */ : T('指揮所が無く、命令が届きません')}${p.back != null ? T('（引き継ぎまで約{0}分）').replace('{0}', Math.max(1, Math.ceil(p.back / 60))) : ''}`;return !i.supply.ok && !i.supply.at.length && ['補給の揚陸艇がもう無い', '艦隊と切れていて、補給が降りられない'].includes(i.supply.why) ? T(i.supply.why) : '';
@@ -21208,7 +21208,7 @@ function planTrouble(b) {
 // Taking turns: what can be told the battalion that is chosen.
 function planTurns(b, g) {
  const i = planLogi(b), u = planUnit(b, g);if (!i || !u) return [];const front = ['fight', 'cover'].includes(u.duty), back = [...i.units.values()].filter(q => q.duty === 'wait' && q.key !== u.key), wait = back.filter(q => q.pos).length, spare = planSpare(voy.w, b).some(q => q.key === g.key) ? 0 : planSpare(voy.w, b).filter(q => q.key !== g.key).length, deaf = u.deaf ? '命令が届きません' : null;
- return [{k: 'relief', name: '予備と交代', no: deaf || (u.duty === 'next' ? '交代を待っています' : !front ? '前にいません' : wait ? null : back.length ? '予備は降下待ち' : '予備がいません'), note: '下がって補給'}, {k: 'spare', name: '予備を足す', no: deaf || (spare ? null : '予備がいません'), note: '同じ目標へ'}, {k: 'back', name: '補給へ下げる', no: deaf || (u.duty === 'out' ? 'もう下がっています' : i.supply.at.length ? null : '補給はまだ'), note: '前が1つ減ります'}];
+ return [{k: 'relief', name: '予備と交代', no: deaf || (u.duty === 'next' ? '交代を待っています' : !front ? '前にいません' : wait ? null : back.length ? '予備は降下待ち' : '予備がいません'), note: '下がって補給'}, {k: 'spare', name: '予備を足す', no: deaf || (spare ? null : '予備がいません'), note: '同じ目標へ'}, {k: 'back', name: '補給へ下げる', no: deaf || (u.duty === 'out' ? 'もう下がっています' : i.supply.at.length ? null : '補給はまだ'), note: '前が減ります'}];
 }
 // The battalions the plan keeps back, that are still there.
 const planSpare = (w, b) => { const l = w.plans?.[0]?.roles?.filter(r => r.role === 'reserve').flatMap(r => r.who.map(q => `${q.ship}/${q.ri}/${q.bi}`)) || [];return l.length ? planGroups(b).filter(g => l.includes(planBn(g)) && !b.sides[0].byPlan?.[planBn(g)]) : []; };
@@ -26020,7 +26020,7 @@ function gdWhy(ctx, q) {
 const gdCountUnits = us => us.filter(u => u.order.type !== 'join').length || us.length;/* those that catch up with their platoon are part of it */
 const GD_DOING = {move: '移動中', form: '隊形調整中', join: '小隊に合流中', fight: '交戦中', take: '目標地点に到着', land: '未着', hold: '待機中', noway: '経路なし', shut: '前がふさがれている', lame: '損傷で移動不可', ride: '乗車中', rank: '戦列で前進中', volley: '一斉射撃中'};
 // 2026-12-28 A long battle (Ground.DEPTH): what a unit has left, what its company is at, and whether orders reach it.
-const GD_TEAM = {wait: '予備', next: '交代を待つ', out: '後ろで補給', guard: '段列を護衛', post: '指揮所', cover: '撤退を援護', leave: '撤退中'}, gdPct = v => Math.round(100 * v);
+const GD_TEAM = {wait: '予備', next: '交代待ち', out: '後ろで補給', guard: '段列を護衛', post: '指揮所', cover: '撤退を援護', leave: '撤退中'}, gdPct = v => Math.round(100 * v);
 const gdDepth = (b, u) => { const q = GD.depthUnit?.(b, u);if (!q) return '';if (q.stock != null) return q.back ? `集積所へ（${Math.max(1, Math.ceil(q.back / 60))}分で戻る）` : `積み荷 ${gdPct(q.stock)}%`;return [q.deaf ? '命令が届かない' : GD_TEAM[q.st] || '', q.charge != null ? `蓄電 ${gdPct(q.charge)}%` : '', q.rounds != null && q.rounds < .995 ? `弾 ${gdPct(q.rounds)}%` : ''].filter(Boolean).join(' · '); };
 // 2026-12-28 The gunship that a platoon has to itself (docs/republic-platoon-gunships-2026-12-28.md).
 const GD_BIRD = {ready: '艦で待機', back: '帰艦中', fly: '飛行中', down: '着陸中'}, gdBird = (b, u) => { const q = u.flies && u.n + u.pending > 0 ? GD.birdOf(b, u) : null;return q ? `乗機 ${q.no}番機（${GD_BIRD[q.state]}）` : ''; };
