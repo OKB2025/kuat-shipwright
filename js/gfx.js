@@ -4278,7 +4278,8 @@ function meshOnePart(out,p,ship,opt,glow){
       return;
     }
     if(p._placementGeometry&&C.isShapePart(p)){
-      const T=opt.preview?C.structTriangles(p):equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p)),target=p.plate?out.plate:out.struct,tone=opt.coded?d.col:p.paint?hex(p.paint):p.plate?(ship.paint==='dark'?PLATE_DARK:ship.paint==='cis'?PLATE_CIS:PLATE_PAINT):(ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT);
+      /* 2026-12-30 a baked hull too: the cap its hatch's cut ends on stood inside the deck and hid it (hullBayCapFilter, as for a hull not baked) */
+      const T0=opt.preview?C.structTriangles(p):equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p)),T=!opt.preview&&C.isHullStructure?.(p)?renderHullTriangles(ship,Float32Array.from(T0),p):T0,target=p.plate?out.plate:out.struct,tone=opt.coded?d.col:p.paint?hex(p.paint):p.plate?(ship.paint==='dark'?PLATE_DARK:ship.paint==='cis'?PLATE_CIS:PLATE_PAINT):(ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT);
       const v0=target.n;hullTriangleMesh(target,T,tone,opt.preview?36:64,opt.preview?251:255);if(p.k==='strut'&&!opt.coded)bareRange(target,v0);if(p.bands)structureBands(p,target,T);return;
     }
     if(C.isHullStructure?.(p)&&p.hullData?.hullSkin?.enabled&&C.hullStructureGeometry(ship,p).referenceSkin)return;
