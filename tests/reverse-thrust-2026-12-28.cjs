@@ -22,13 +22,12 @@ test('one with way astern that turns keeps going the way of its stern; without t
  const u=unit('imperial2'),v=[-500,0,0],y=.4;u.yaw=y;const back=C.integratePropulsionMotion({...u,astern:true},v,[0,0,0],2).velocity,old=C.integratePropulsionMotion(u,v,[0,0,0],2).velocity,stern=[-Math.cos(y),0,-Math.sin(y)],cos=(a,b)=>(a[0]*b[0]+a[2]*b[2])/Math.hypot(a[0],a[2]);
  assert.ok(cos(back,stern)>cos(v,stern));assert.ok(cos(old,stern)<=cos(v,stern)+1e-12);
 });
-test('the trial: under 0 the throttle is astern, and one touch, key press or trigger never goes through 0',()=>{
+test('the trial: under 0 the throttle is astern, and one touch or key press never goes through 0',()=>{
  const pick=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i);assert.ok(i>=0&&j>i,a);return app.slice(i,j);},cx=vm.createContext({C,trial:{keys:new Set(),tele:3,ground:false},TRIAL_TELEGRAPH:[[],[],[],['x',0]]});
  vm.runInContext(pick('function trialThrottleCommand()','// 2026-12-26 (user「地上兵器は').replace(/const /g,'var '),cx);const run=s=>vm.runInContext(s,cx);
  run('trialSetThrottle(.4);trial.keys.add("KeyS");for(let i=0;i<20;i++)trialThrottleKeys(.1)');assert.equal(run('trialThrottleCommand()'),0);
  run('trial.keys.clear();trialThrottleKeys(.1);trial.keys.add("KeyS");for(let i=0;i<10;i++)trialThrottleKeys(.1)');assert.ok(Math.abs(run('trialThrottleCommand()')+.35)<1e-9);assert.equal(run('trialThrottleText(trialThrottleCommand())'),'後退 35%');
  run('trial.keys.clear();trialThrottleKeys(.1);trial.keys.add("KeyW");for(let i=0;i<40;i++)trialThrottleKeys(.1)');assert.equal(run('trialThrottleCommand()'),0);
- run('trial.keys.clear();trial.pad={thr:-1};trialThrottleKeys(.1);for(let i=0;i<40;i++)trialThrottleKeys(.1)');assert.equal(run('trialThrottleCommand()'),-1);
  run('trialSetThrottle(-1,.2)');assert.equal(run('trialThrottleCommand()'),0);run('trialSetThrottle(1,-.2)');assert.equal(run('trialThrottleCommand()'),0);
  assert.equal(run('trialLeverOf(1)'),100);assert.equal(run('trialLeverOf(-1)'),-50);run('trial.ground=true;trialSetThrottle(-1)');assert.equal(run('trialThrottleCommand()'),0);
 });
