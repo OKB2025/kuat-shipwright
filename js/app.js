@@ -24950,6 +24950,7 @@ function gdHud(full) {
  else ban.hidden = true;
  const dr = q('drill');if (dr) { if (GV.drill) { const st = gdDrillState(b); dr.hidden = false;const i = GD.DRILL_STEPS.findIndex(([k]) => !st[k]), now = GD.DRILL_STEPS[i] || GD.DRILL_STEPS.at(-1), key = [i, GV.drillMin, ...GD.DRILL_STEPS.map(([k]) => +!!st[k])].join();
   if (dr.dataset.k !== key) { dr.dataset.k = key;dr.classList.toggle('min', !!GV.drillMin);dr.innerHTML = GV.drillMin ? helpPill('gv', `${i < 0 ? GD.DRILL_STEPS.length : i + 1}/${GD.DRILL_STEPS.length}`, now[1], '', i < 0) : `<b>${esc(T('演習の手順'))}</b><ol>${GD.DRILL_STEPS.map(([k, t]) => `<li class="${st[k] ? 'done' : ''}">${esc(T(t))}</li>`).join('')}</ol>`; } } else dr.hidden = true; }
+ if (dr && !dr.hidden) { const top = ban.hidden ? '' : ban.offsetTop + ban.offsetHeight + 12 + 'px';if (dr.style.top !== top) dr.style.top = top; }/* 2026-12-30 the steps stand clear under the line above them, however many rows it has */
  const sk = q('sky');if (sk) { const t = GV.fleet && typeof voySiegeSky === 'function' ? voySiegeSky(voy.w) : '';sk.hidden = !t;if (t && sourceText(sk) !== t) sk.textContent = t; }
  if (GV.spectate) { const sp2 = q('spec'); if (sp2 && b.result) sp2.textContent = GD.resultText(b); return; }
  gdJoined(b);
