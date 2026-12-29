@@ -1866,6 +1866,27 @@
     "craft": false
    }
   },
+  "mc70": {
+   "combat": {
+    "sha256": "76f0ef009be99d090e1acc3ca26ed53588ff297ee2ce443c606934737263655c"
+   },
+   "design": {
+    "sha256": "5f19571d73daa7bfe55bc7c966108b096993916360b102ed6e04855d2de3156e",
+    "jsonSha256": "1775bfb7f9ba76b68034b262935e98e9d93ce825177d76ceb1a5726a2d5ae3d0",
+    "blueprintSha256": "88ced9cee4b8b0f0db74e92a2f2b1f688d90a27b48b0cb820e2cedb4e7079bfc"
+   },
+   "prepared": {
+    "sha256": "dcf2642534f970f6c4bc74e32f46256f6a410e963837a0540be3071ad5230da3",
+    "jsonSha256": "3e483398778831e107147dd7c78c9d6329596c192b895653348b636c9a366abf"
+   },
+   "listing": {
+    "name": "MC70スター・クルーザー",
+    "faction": "rebel",
+    "len": 1400,
+    "cls": "スター・デストロイヤー",
+    "craft": false
+   }
+  },
   "mon_mothma": {
    "combat": {
     "sha256": "8fa5afe673e2129e724d0937d099b7ce438c26a3e40db981f90114df35d837fe"

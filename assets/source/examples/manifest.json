@@ -571,6 +571,12 @@
    "source_sha256": "0bed9981d6bcdce8d814a51cb67ddec989d6e17901bc7da9a984119aa5ef3108",
    "source_bytes": 879678
   },
+  "mc70": {
+   "file": "assets/source/examples/mc70.json.gz",
+   "gzip_sha256": "65499ce1938f3309e4b8f41533f8fc279590d96bd99e7e51edab754a3bacd3ee",
+   "source_sha256": "9baa1138e333c66bb72d5e2ecabf536a9138948b39954fd238f092121b5ad3a7",
+   "source_bytes": 1280625
+  },
   "mon_mothma": {
    "file": "assets/source/examples/mon_mothma.json.gz",
    "gzip_sha256": "42002dac1f8d68c395b8c7052ab6ef69fa731cba23ed7f3da1859084b41808a0",
