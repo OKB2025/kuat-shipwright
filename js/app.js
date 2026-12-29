@@ -6314,7 +6314,7 @@ function dsPopHTML(){const list=DS_POPS[dshelf.pop]?.()||[];return list.map(([se
 // 2026-12-29 (user「配置の時点から回転させられるように」) The heading of the gun or turret in the hand, set before it is put on. The preview stands where the pointer last was, or in the middle of the view.
 function dsHeadingHTML(){
  if(tool()!=='fit')return '';const k=curFit(),gun=!!C.gunCanPoint?.(k);if(!gun&&!C.fitCanRotate(k))return '';const v=Math.round((gun?st.lineYaw:st.gunYaw)||0);
- const set=C.gunCanMount?.(k)?`<button type="button" class="ds-mount" data-ds-mount aria-pressed="${gunMountOn(k)}">${esc(T('旋回台つき'))}</button>`:'';
+ const set=C.gunCanMount?.(k)?`<button type="button" class="ds-mount" data-ds-mount aria-pressed="${gunMountOn(k)}">${T('旋回台つき')==='旋回台つき'?'旋回台<span>つき</span>'/* a narrow screen leaves the end off */:esc(T('旋回台つき'))}</button>`:'';
  return set+`<div class="ds-heading" role="group"><span>${esc(T('向き'))}</span><button type="button" data-ds-heading-by="-15" aria-label="${esc(T('左へ回す'))}">−</button><input type="range" data-ds-heading min="-180" max="180" step="5" value="${v}" aria-label="${esc(T('置く前の向き（度）'))}"><button type="button" data-ds-heading-by="15" aria-label="${esc(T('右へ回す'))}">＋</button><output>${v}°</output></div>`;
 }
 // The gun put on last, while 「付けました」 stands: a finger has no pointer to show a preview at, so the heading set then turns that one (and is the next one's).

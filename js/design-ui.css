@@ -688,7 +688,7 @@ html body.designer-ui.ds-on.ds-quick .hudbottom{bottom:64px}
 .ds-hint:has(.ds-heading) button{flex:none;min-width:44px;min-height:44px;padding:0 8px;white-space:nowrap}.ds-hint:has(.ds-heading) :is(.ds-heading,.ds-heading input){flex:1 1 0;min-width:48px}.ds-hint .ds-heading input{height:44px;margin:0;accent-color:#ffc27a;touch-action:none}.ds-hint:has(.ds-heading) .ds-heading{order:1}.ds-hint .ds-mount{order:2}.ds-hint:has(.ds-heading) .ds-mount{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}.ds-hint:has(.ds-heading)>div:last-child{order:3;flex:none;gap:5px}
 .ds-hint:has(.ds-heading) p{position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);width:max-content;max-width:100%;padding:1px 9px;border-radius:8px;background:var(--panel);font-size:11px;line-height:1.5;pointer-events:none}.ds-hint:has(.ds-heading) p.ds-on-now{clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.ds-hint .ds-heading span{display:none}
 html body.designer-ui.ds-on.ds-quick .viewport:has(.ds-heading) .hudbottom{bottom:90px}
-@container ks (max-width:759px){.ds-hint .ds-heading button{display:none}}
+@container ks (max-width:759px){.ds-hint .ds-heading button,.ds-hint .ds-mount span{display:none}.ds-hint:has(.ds-heading) [data-ds=drop]{padding:0;font-size:0}.ds-hint:has(.ds-heading) [data-ds=drop]::before{content:'✕';font-size:16px}}
 .ds-on .ds-pop:not([hidden]){display:grid;gap:7px;position:absolute;z-index:40;padding:9px;border:1px solid var(--line-2);border-radius:14px;background:var(--panel);box-shadow:0 10px 34px #000a;max-width:calc(100% - 20px);box-sizing:border-box}
 .ds-pop button{min-height:44px;padding:0 13px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel-2);font-size:13px;font-weight:600;white-space:nowrap}.ds-pop button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .ds-pop[data-pop=more]{right:max(8px,var(--sa-right));bottom:calc(var(--ds-nav) + 8px + var(--sa-bottom));grid-template-columns:repeat(2,minmax(0,1fr));width:min(300px,86cqw)}
@@ -713,7 +713,7 @@ html body.shot-mode.designer-ui.ds-on .viewport{inset:0}
  .ds-on .ds-nav{left:auto;right:max(10px,var(--sa-right));bottom:max(8px,var(--sa-bottom)*.6);height:50px;padding:0;grid-template-columns:repeat(5,62px);gap:6px;background:none;border:0}
  .ds-nav button{border:1px solid var(--hud-line);border-radius:12px;background:var(--hud-bg);color:var(--fg)}
  html body.designer-ui.ds-on:not(.ds-drawer) .hudbottom{bottom:66px}html body.designer-ui.ds-on.ds-quick:not(.ds-drawer) .hudbottom{bottom:122px}
- html body.designer-ui.ds-on.ds-quick:not(.ds-drawer) .viewport:has(.ds-heading) .hudbottom{bottom:146px}
+ html body.designer-ui.ds-on.ds-quick:not(.ds-drawer) .viewport:has(.ds-heading) .hudbottom{bottom:auto;top:56px;max-width:calc(100% - 150px);margin-inline:auto}/* the notice over the ship, not on it */
  .ds-top{flex-wrap:wrap}.ds-cats{flex:1 1 calc(100% - 56px)}.ds-top select{order:3;flex:1 1 100%}
  .ds-on .ds-hint:not([hidden]){bottom:66px}
  .ds-pop[data-pop=more]{bottom:calc(max(8px,var(--sa-bottom)*.6) + 58px)}
