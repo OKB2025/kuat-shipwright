@@ -27472,7 +27472,7 @@ function squadTurnFed(s){
 // 2026-12-28 (user「Vウイングは発艦から約3分で燃料が尽き、帰艦できません」) The way home is flown out here a second at a time, as steer and indFly fly it: it comes about at the turn rate its type has, slower the further it still points away, on a curve that takes it
 // wide of its carrier meanwhile. The former rule took the turn for a braking at full thrust, and a type that comes about slowly turned back too late.
 function squadFuelHomeS(s,home,run=false){
- if(home.base){const a=s.drive?C.propulsionMotion(s.drive).acc0:0;return AIR_BASE.spare+(a>0?len(s.vel||[0,0,0])/a:0)/* 2026-12-28 down to a base on the ground it falls, and the air slows it; what it needs is to stop the way it has */;}
+ if(home.base){const a=s.drive?C.propulsionMotion(s.drive).acc0:0;return (run?FUEL_HOME.runPad:AIR_BASE.spare)+(a>0?len(s.vel||[0,0,0])/a:0)/* 2026-12-28 down to a base on the ground it falls, and the air slows it; what it needs is to stop the way it has. On its way in with its rounds it goes on, as from a carrier */;}
  const hurt=sqNeed(s)>=C.DOCK.want/* it flies home at its top speed, at full power (sqHomeSpeed) */;
  return run?FUEL_HOME.run*Math.max(squadWayHomeS(s,home,true),squadWayHomeS(s,home,hurt))/* with its rounds gone, or called back before it could let them go */+FUEL_HOME.runPad:FUEL_HOME.spare*squadWayHomeS(s,home,hurt)+FUEL_HOME.pad;
 }
