@@ -1231,12 +1231,12 @@
   },
   "ground_shield_gate": {
    "design": {
-    "sha256": "c2e687b0128dcfd74a93096bb21b7b2cd7866c02a1284cb7c943782a0f79cb63",
-    "jsonSha256": "046cc77455478e043b5f45c03f6520370b207d87888ec04519287e4c50c0459d",
-    "blueprintSha256": "be7a6bb188ed7ea853ae3dc9d37ec823cc634619add9243eb3b297c36a6388e9"
+    "sha256": "a18ba75bc04ee5bcc8ef48a5aa54b42cf56e35920fedc348d65b9c059388b155",
+    "jsonSha256": "3ea515d0472c1e39c1fbc7cbea96e87aeaf6467f05ee61eca829cac2e9ccab44",
+    "blueprintSha256": "39dee2253c65979bfa45b7e12499da2daef16078e3b777558cdaf69e17e26112"
    },
    "listing": {
-    "name": "地上シールドゲートステーション",
+    "name": "地上シールド装置",
     "faction": "any",
     "len": 428,
     "cls": "地上施設",

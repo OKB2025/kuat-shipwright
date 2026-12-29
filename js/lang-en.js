@@ -14224,10 +14224,10 @@ Object.assign(root.KS_EN.terms,{
  "通行管制室": "Gate Control Room",
  "パラボラ（皿）": "Parabolic Dish",
  "地上施設": "Ground Facility",
- "地上シールドゲートステーション": "Ground Shield Gate Station",
+ "地上シールド装置": "Ground Shield Generator",
  "ゴラン M3185 シールドゲート・ステーション R79": "Golan M3185 Shield Gate Station R79",
  "ゴラン M3185 シールドゲート・ステーション": "Golan M3185 Shield Gate Station",
- "惑星の地表に据え付ける。エンジンは不要。シールドゲートステーションなど": "Built on a planet's surface. Needs no engines. Shield gate stations and the like",
+ "惑星の地表に据え付ける。エンジンは不要。シールド装置など": "Built on a planet's surface. Needs no engines. Shield generators and the like",
  "惑星シールドに門を開ける装置。船体と構造物を貫く穴の近くに置くと、その穴が門の口になります。パラボラ（皿）の軸の上に置くと、皿の向く先のシールドに皿と同じ広さの門が開きます。大きさ、縦横の比、数、向きは自由です。大きいほど壊れにくくなります。船を通すには通行管制室が要ります。": "Opens a gate in a planetary shield. Place it near an opening that runs through the hull and structures, and that opening becomes the gate. Place it on the axis of a parabolic dish, and a gate as wide as the dish opens in the shield where the dish points. Size, proportions, number and direction are free. A larger one is harder to destroy. A gate control room is needed to let ships through.",
  "惑星全体を覆うシールドを、軌道からでも地上からでも投射する装置。大きさ、縦横の比、数、向きは自由です。大きいほど壊れにくくなります。地上のシールド発生装置がある惑星では無くても構いません。": "Projects a shield around a whole planet, from orbit or from the ground. Size, proportions, number and direction are free. A larger one is harder to destroy. Not needed over a planet that has a shield generator on the ground.",
  "門を開け閉めする管制室。船の符号を確かめ、通す時だけ門を開きます。大きさと形は自由です。これが無いか壊れると、門は閉じたままになります。": "The room that opens and shuts the gate. It checks each ship's code and opens the gate only to let it through. Size and shape are free. Without it, or once it is destroyed, the gate stays shut.",
@@ -14245,7 +14245,6 @@ Object.assign(root.KS_EN.terms,{
  "{0}：シールドゲートを開いた": "{0}: shield gate opened",
  "{0}：シールドゲートを閉じた": "{0}: shield gate shut",
  "惑星シールド": "Planetary Shield",
- "門の口が上を向いていません。シールドに届かないため門は開きません。": "The mouth of the gate does not look up. It does not reach the shield, so the gate will not open.",
  "門の口が上下に通っていません。シールドに届かないため門は開きません。": "The mouth of the gate does not run from top to bottom. It does not reach the shield, so the gate will not open.",
  "惑星シールドを張れるのは「バトルステーション」と「地上施設」だけです。この種別では投射器は働きません。": "Only a Battle Station or a Ground Facility can raise a planetary shield. The projector does nothing on this class.",
  "電力が足りず、惑星シールドと門を保てません。反応炉を増やしてください。": "Not enough power to hold the planetary shield and the gate. Add reactors.",
@@ -15464,5 +15463,18 @@ Object.assign(root.KS_EN.terms,{
  "砲架（左）": "Gun Cheek (left)",
  "砲の俯仰軸": "Gun Elevation Axis",
  "砲の揺架": "Gun Cradle"
+ });
+})(typeof window!=='undefined'?window:globalThis);
+// 2026-12-30 the ground shield generator has no gate, a gate station stands in a fixed low orbit (docs/shield-gate-2026-12-27.md)
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "地上施設に門はありません。ゲート投射器と通行管制室は働きません。門は軌道のステーションに付けてください。": "A ground facility has no gate. Gate projectors and gate control rooms do nothing on it. Put the gate on a station in orbit.",
+ "{0}：味方を通すため惑星シールドを下ろした": "{0}: planetary shield lowered to let friendly ships through",
+ "{0}：この戦場には惑星がないため、ステーションは出せません": "{0}: there is no planet on this battlefield, so the station cannot be placed",
+ "{0}：{1}の低軌道に配置": "{0}: placed in low orbit over {1}",
+ "{0}には惑星がないため、{1}の低軌道で始めます": "{0} has no planet. Starting in low orbit over {1}",
+ "下ろす": "Lower",
+ "張る": "Raise",
+ "下ろしている": "Lowered",
+ "敵の下ろしている": "Enemy · Lowered"
  });
 })(typeof window!=='undefined'?window:globalThis);
