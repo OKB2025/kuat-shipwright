@@ -14,12 +14,17 @@ const model=async k=>{open(k);run('hexModel()');await wait();return plain(run('h
 test('a ship is placed among the examples of its own class by the figures of the battle',async()=>{
  const I=await model('imperial'),V=await model('venator'),R=await model('recusant');assert.equal(I.kind,'デストロイヤー');assert.deepEqual(I.axes.map(a=>a[0]),['火力','防御','機動','航空','対空','継戦']);
  for(const m of [I,V,R])for(const v of m.v)assert.ok(v>=0&&v<=1);
- const p=D.designs.imperial.p;assert.equal(I.mine.fire,60*p.gunRateBest+(p.msl||0)+(p.imsl||0),'sixty seconds of what the reactor keeps up, and one salvo');assert.equal(I.mine.shield,p.shieldBuffer);
+ const p=D.designs.imperial.p;assert.equal(I.mine.fire,60*p.gunRateBest,'sixty seconds of what the reactor keeps up');assert.equal(I.mine.shield,p.shieldBuffer);
  assert.ok(at(I,'火力')>.5&&at(I,'防御')>at(V,'防御'));assert.ok(at(V,'航空')>.9&&at(V,'航空')>at(I,'航空')&&at(I,'航空')>at(R,'航空'));assert.ok(at(R,'対空')>.9,'the Recusant has the most point defence of its class');
 });
 test('a Munificent no longer outguns an Imperial, and a ship in another navy\'s colours counts once',async()=>{
  const I=await model('imperial'),M=await model('munificent');assert.ok(M.mine.fire<I.mine.fire/5);
  const twins=plain(run('hexPools().ship.filter(e=>e.twin).map(e=>e.key)'));assert.ok(twins.includes('imperator')||twins.includes('imperial'));assert.ok(!I.rows.some(e=>twins.includes(e.key)));assert.equal(new Set(I.rows.map(e=>e.key)).size,I.n);
+});
+test('missiles count as many as are carried, and the gas goes by what is fired',async()=>{
+ const V=await model('victory'),p=D.designs.victory.p,L=p.modules.filter(m=>m.k==='launcher'),all=L.reduce((n,m)=>n+m.tt*m.ammo0,0);assert.ok(V.mine.salvo>0&&V.mine.salvo<=all*(1+1e-9));assert.equal(V.mine.fire,60*p.gunRateBest+V.mine.salvo);
+ const M=await model('munificent'),m=D.designs.munificent.p,s=m.systems;assert.ok(s.gasTTs>m.gunRateBest,'its reactor feeds a part of its guns');assert.ok(M.mine.last>s.laserGasSeconds*2);
+ run("ship={...ship};HEX.rec.p=null");const none=plain(run("hexValues([['航空',['cap','launch']]],{cap:4,launch:null},{cap:hexSpread([1,4,8]),launch:hexSpread([1])})"));assert.deepEqual(none,[.5],'a count that failed is left out');
 });
 test('the median of the kind is the middle ring, the best the rim, and figures that hardly differ are not pulled apart',()=>{
  const s=plain(run('hexSpread([1,2,4,8,16,0,Infinity])'));assert.deepEqual(s,{n:5,min:1,max:16,med:4});const at=x=>run(`hexPlace(${x},hexSpread([1,2,4,8,16]))`);
