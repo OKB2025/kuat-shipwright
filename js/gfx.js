@@ -4397,7 +4397,7 @@ function structureBayWallFilter(ship){
  const walls=[];for(const h of ship.hatches||[]){if(!h.portal||h.hullOwner)continue;const bay=ship.parts.find(p=>p.id===h.bay&&p.k==='hangar'),b=bay&&C.openingBounds(ship,h);if(b)walls.push({b,bay});}
  if(!walls.length)return null;
  return tri=>{const q=[Array.from(tri.slice(0,3)),Array.from(tri.slice(3,6)),Array.from(tri.slice(6,9))],c=[0,1,2].map(a=>(q[0][a]+q[1][a]+q[2][a])/3);
-  return walls.some(({b,bay})=>c.every((v,a)=>v>=b[a]-.001&&v<=b[a+3]+.001)&&[0,1,2].some(a=>[b[a],b[a+3]].some(plane=>q.every(v=>Math.abs(v[a]-plane)<.001)&&C.inPart(bay,c.map((v,k)=>k===a?v+.05:v))&&C.inPart(bay,c.map((v,k)=>k===a?v-.05:v)))));};
+  return walls.some(({b,bay})=>c.every((v,a)=>v>=b[a]-.001&&v<=b[a+3]+.001)&&([0,1,2].some(a=>[b[a],b[a+3]].some(plane=>q.every(v=>Math.abs(v[a]-plane)<.001)&&C.inPart(bay,c.map((v,k)=>k===a?v+.05:v))&&C.inPart(bay,c.map((v,k)=>k===a?v-.05:v))))||C.openingChamfered(b)&&C.openingPlanes(b).slice(6).some(({n,d})=>q.every(v=>Math.abs(C.dot(n,v)-d)<.001)&&C.inPart(bay,C.add(c,C.mul(n,.05)))&&C.inPart(bay,C.sub(c,C.mul(n,.05))))));};
 }
 function renderStructureTriangles(ship,T){const skip=structureBayWallFilter(ship);if(!skip)return T;const out=[];for(let i=0;i+8<T.length;i+=9){const tri=T.slice(i,i+9);if(!skip(tri))for(const v of tri)out.push(v);}return out.length===T.length?T:Float32Array.from(out);}
 function meshHull(ship){
@@ -4424,15 +4424,23 @@ function meshHull(ship){
   }
   if(!ship.solidCuts?.length&&!equipment.length)plateDetail(ship,g);return g;
 }
+// 2026-12-30 What a mouth with cut corners leaves of the room's wall there: four plates just behind the skin (a room's own wall may stand out before it), seen from inside.
+function mouthCornerPlates(ship,h,b){
+  const {axis,longAxis:l,widthAxis:u}=C.hatchAxes(h),O=C.openingOutline(b),out=[],behind=C.mul(h.n,-1.4/* the field's point lies .9 before the skin */);
+  for(const [i,j] of [[0,1],[2,3],[4,5],[6,7]]){const P=O[i],Q=O[j],mid=(b[u]+b[u+3])/2,ends=[P,Q].map(q=>Math.min(Math.abs(q[0]-b[l]),Math.abs(q[0]-b[l+3]))),end=ends[0]<ends[1]?P:Q,side=end===P?Q:P,K=[end[0],side[1]+(C.openingHalf(b,end[0],u)-C.openingHalf(b,side[0],u))*Math.sign(side[1]-mid)];
+    const q=[P,Q,K].map(([x,v])=>C.openingFieldPoint(ship,h,x,v));if(!q.every(Boolean))continue;const t=q.map(v=>C.add(v,behind)),n=C.cross(C.sub(t[1],t[0]),C.sub(t[2],t[0]));if(Math.abs(n[axis])<1e-9)continue;out.push(...(C.dot(n,h.n)>0?t:[t[0],t[2],t[1]]).flat());}
+  return out;
+}
 function roomMesh(ship,p,g,col){
   if(p.placement?.pendingGeometry||p.placement?.validationFailed){triangleMesh(g,C.structTriangles(C.roomShape(p)),col,36);return;}
-  let T=p._clip?.tris||C.structTriangles(C.roomShape(p));const T0=T;for(const h of ship.hatches.filter(h=>h.bay===p.id)){const b=C.openingBounds(ship,h);if(b)T=C.subtractBoxMesh(T,b);}
+  let T=p._clip?.tris||C.structTriangles(C.roomShape(p));const T0=T,corners=[];for(const h of ship.hatches.filter(h=>h.bay===p.id)){const b=C.openingBounds(ship,h);if(b){T=C.subtractBoxMesh(T,C.openingSquare(b));if(C.openingChamfered(b))corners.push(...mouthCornerPlates(ship,h,b));}}
   let front=T,back=T;
   if(ship.hatches.some(h=>h.bay===p.id&&h.hullOwner)){
     // The clipped room and its owning hull share aperture walls. Retain the
     // room's inward face while the hull supplies the coincident outer face.
     const a=[],b=[];for(let i=0;i<T.length;i+=9){const tri=T.subarray(i,i+9),q=[Array.from(tri.slice(0,3)),Array.from(tri.slice(3,6)),Array.from(tri.slice(6,9))],n=C.norm(C.cross(C.sub(q[1],q[0]),C.sub(q[2],q[0]))),at=[0,1,2].map(k=>(q[0][k]+q[1][k]+q[2][k])/3),plus=C.inHull(ship,C.add(at,C.mul(n,.025))),minus=C.inHull(ship,C.sub(at,C.mul(n,.025)));if(plus||!minus)for(const v of tri)a.push(v);if(minus||!plus)for(const v of tri)b.push(v);}front=Float32Array.from(a);back=Float32Array.from(b);
   }
+  if(corners.length){const b=new Float32Array(back.length+corners.length);b.set(back);b.set(corners,back.length);back=b;}
   triangleMesh(g,front,col,36);
   // Interior surfaces remain visible through a mouth, with a deck beneath the opening.
   const rev=Float32Array.from(back);for(let i=0;i<rev.length;i+=9)for(let j=0;j<3;j++){const a=rev[i+3+j];rev[i+3+j]=rev[i+6+j];rev[i+6+j]=a;}
@@ -5265,15 +5273,18 @@ function meshHatchesHeld(ship){
     const b=C.openingBounds(ship,h);if(!b)continue;
     const {axis,longAxis:l,widthAxis:u}=C.hatchAxes(h),step=Math.max(1,Math.ceil((b[l+3]-b[l])/16)),g=out.open,open=h.open??1;
     const sample=(x,v)=>C.openingFieldPoint(ship,h,x,v),edges=[b[u],b[u+3]],own=doorCol(h),rimW=own?2*doorScale(b):2,col=own?own.map(v=>Math.round(v*.7)):ship.paint==='republic'?[138,47,54]:[173,178,179];
+    const cornered=C.openingChamfered(b);
+    // 2026-12-30 a mouth with cut corners has its frame all round it.
+    if(cornered){const O=C.openingOutline(b),out2=outlineGrown(O,rimW);for(const [p0,p1,q1,q0] of outlineStrips(O,out2,16)){const ps=[sample(...q0),sample(...q1),sample(...p1),sample(...p0)];if(ps.every(Boolean))quad(g,ps,h.n,UV_WHITE,col,255);}}
     for(let i=0;i<step;i++){
       const x0=C.lerp(b[l],b[l+3],i/step),x1=C.lerp(b[l],b[l+3],(i+1)/step);
-      for(let side=0;side<2;side++){
+      for(let side=0;side<2&&!cornered;side++){
         const mid=(b[u]+b[u+3])/2,sg=side?1:-1,e0=mid+sg*C.openingHalf(b,x0,u),e1=mid+sg*C.openingHalf(b,x1,u),rim=sg*rimW;
         const ps=[sample(x0,e0+rim),sample(x1,e1+rim),sample(x1,e1),sample(x0,e0)];if(ps.every(Boolean))quad(g,ps,h.n,UV_WHITE,col,255);
 
       }
       // Landing deck centerline and bay-side guidance lamps, located down inside the mouth.
-      if(axis===1&&h.n[1]>0){const zmid=(b[2]+b[5])/2,y=b[1]+.5;boxSolid(g,[x0,y,zmid-.4],[x1-2,y+.18,zmid+.4],[218,183,94],8);for(const z of [zmid-C.openingHalf(b,x0)+2,zmid+C.openingHalf(b,x0)-2])boxSolid(g,[x0+2,y,z-.4],[x0+3,y+.7,z+.4],[140,206,214],2);}
+      if(axis===1&&h.n[1]>0){const zmid=(b[2]+b[5])/2,y=b[1]+.5;boxSolid(g,[x0,y,zmid-.4],[x1-2,y+.18,zmid+.4],[218,183,94],8);for(const z of [zmid-C.openingEdge(b,x0)+2,zmid+C.openingEdge(b,x0)-2])boxSolid(g,[x0+2,y,z-.4],[x0+3,y+.7,z+.4],[140,206,214],2);}
     }
     if(h.k==='ray'&&open>0&&(!h._doorDetached||h._rayOnly))meshRayField(out.ray,ship,h,b,open);
     if(C.isSlidingHatch(ship,h)&&!h._doorDetached)for(const panel of C.slidingHatchPanels(ship,h))appendGeo(out.open,meshSlidingHatchPanel(ship,h,panel,open));
@@ -5285,19 +5296,34 @@ function meshHatchesHeld(ship){
 // shader can light the emitter edge; the halo (vertex alpha 0) is a strip on the
 // plating around the mouth with uv.x = 0 at the edge and 1 at its outer border.
 const RAY_FIELD_COL=[150,205,255],RAY_HALO_COL=[110,180,255];
+// 2026-12-30 The outline of a mouth with cut corners (Core.openingOutline: [along, across], in order round it), w metres further out; and the strips between two such
+// outlines, each side cut into lengths of at most `most` metres: [inner a, inner b, outer b, outer a].
+function outlineGrown(O,w){
+  const n=O.length,m=O.reduce((a,q)=>[a[0]+q[0]/n,a[1]+q[1]/n],[0,0]),L=O.map((p,i)=>{const q=O[(i+1)%n],d=Math.hypot(q[0]-p[0],q[1]-p[1])||1;let a=(q[1]-p[1])/d,b=-(q[0]-p[0])/d;if(a*(m[0]-p[0])+b*(m[1]-p[1])>0){a=-a;b=-b;}return [a,b,a*p[0]+b*p[1]+w];});
+  return O.map((p,i)=>{const e=L[(i+n-1)%n],f=L[i],D=e[0]*f[1]-e[1]*f[0];return Math.abs(D)<1e-9?[p[0]+f[0]*w,p[1]+f[1]*w]:[(e[2]*f[1]-e[1]*f[2])/D,(e[0]*f[2]-e[2]*f[0])/D];});
+}
+function outlineStrips(O,P,most){
+  const out=[],at=(a,b,t)=>[C.lerp(a[0],b[0],t),C.lerp(a[1],b[1],t)];
+  for(let i=0;i<O.length;i++){const j=(i+1)%O.length,k=Math.max(1,Math.ceil(Math.hypot(P[j][0]-P[i][0],P[j][1]-P[i][1])/most));for(let s=0;s<k;s++)out.push([at(O[i],O[j],s/k),at(O[i],O[j],(s+1)/k),at(P[i],P[j],(s+1)/k),at(P[i],P[j],s/k)]);}
+  return out;
+}
 function meshRayField(g,ship,h,b,open){
   const {longAxis:l,widthAxis:u}=C.hatchAxes(h),x0=b[l],x1=b[l+3],len=x1-x0;if(!(len>0))return;
-  const mid=(b[u]+b[u+3])/2,slide=C.slidingHatchSpec(ship,h),full=x=>C.openingHalf(b,x,u),half=x=>slide&&!slide.swapped&&!slide.flap?Math.min(full(x),slide.travel*open):full(x)*open/* #87 a door that parts along the other axis, or a flap, narrows the field evenly while it moves */;
-  const R=C.clamp(Math.min(len,2*Math.max(full(x0),full(x1)))*.1,2.5,12),r=Math.min(R,len/2),sample=(x,v)=>C.openingFieldPoint(ship,h,x,v),inset=h._rayInset||0;
+  const mid=(b[u]+b[u+3])/2,slide=C.slidingHatchSpec(ship,h),cornered=C.openingChamfered(b),full=x=>C.openingEdge(b,x,u),half=x=>slide&&!slide.swapped&&!slide.flap?Math.min(full(x),slide.travel*open):full(x)*open/* #87 a door that parts along the other axis, or a flap, narrows the field evenly while it moves */;
+  const R=C.clamp(Math.min(len,2*Math.max(C.openingHalf(b,x0,u),C.openingHalf(b,x1,u)))*.1,2.5,12),r=Math.min(R,len/2),sample=(x,v)=>C.openingFieldPoint(ship,h,x,v),inset=h._rayInset||0;
   const xs=[x0,x0+r],inner=len-2*r,n=Math.ceil(inner/16);for(let i=1;i<n;i++)xs.push(x0+r+inner*i/n);if(inner>1e-6)xs.push(x1-r);xs.push(x1);
+  // 2026-12-30 cut corners: the field turns where they end, and its lit edge runs along them too (the distance from the slanted side, not only from the ends and the long sides)
+  if(cornered){for(const x of [x0+b[8],x1-b[8]])if(xs.every(v=>Math.abs(v-x)>1e-3))xs.push(x);xs.sort((a,c)=>a-c);}
+  const slants=cornered?C.openingPlanes(b).slice(6).map(({n,d})=>(x,v)=>d-n[l]*x-n[u]*v):null;
   const put=(ps,ts,col,a)=>{if(ps.every(Boolean))quad(g,ps,h.n,ts.map(t=>[C.clamp(t,0,1),0]),col,a);};
   // Field: four columns across (edge, one rim width in, mirrored) at every station.
-  const rows=xs.map(x=>{const hw=half(x),rr=Math.min(R,hw),dx=Math.min(x-x0,x1-x),vs=[-hw,-hw+rr,hw-rr,hw],dv=[0,rr,rr,0];return vs.map((v,j)=>{const p=sample(x,mid+v);return {p:p&&inset?C.sub(p,C.mul(h.n,inset)):p,t:Math.min(dx,dv[j])/R};});});
+  const rows=xs.map(x=>{const hw=half(x),rr=Math.min(R,hw),dx=Math.min(x-x0,x1-x),vs=[-hw,-hw+rr,hw-rr,hw],dv=[0,rr,rr,0];return vs.map((v,j)=>{const p=sample(x,mid+v);return {p:p&&inset?C.sub(p,C.mul(h.n,inset)):p,t:(slants?Math.max(0,Math.min(dx,dv[j],...slants.map(f=>f(x,mid+v)))):Math.min(dx,dv[j]))/R};});});
   for(let i=0;i+1<rows.length;i++)for(let j=0;j<3;j++){const q=[rows[i][j],rows[i+1][j],rows[i+1][j+1],rows[i][j+1]];put(q.map(o=>o.p),q.map(o=>o.t),RAY_FIELD_COL,255);}
   // Halo on the plating along both sides, across both ends and round the corners.
   // A strip that would bridge a step in the plating is left out.
   const W=C.clamp(R*1.6,4,20),rim=(x,v)=>C.openingRimPoint(ship,h,x,v),axis=C.hatchAxes(h).axis;
   const halo=(ps,ts)=>{if(!ps.every(Boolean))return;const lo=Math.min(...ps.map(p=>p[axis])),hi=Math.max(...ps.map(p=>p[axis]));if(hi-lo<=W*.9)quad(g,ps,h.n,ts.map(t=>[t,0]),RAY_HALO_COL,0);};
+  if(cornered){const O=C.openingOutline(b);for(const [p0,p1,q1,q0] of outlineStrips(O,outlineGrown(O,W),16))halo([rim(...p0),rim(...p1),rim(...q1),rim(...q0)],[0,0,1,1]);return;}
   for(const s of [-1,1]){
     for(let i=0;i+1<xs.length;i++){const xa=xs[i],xb=xs[i+1],ea=mid+s*full(xa),eb=mid+s*full(xb);halo([rim(xa,ea),rim(xb,eb),rim(xb,eb+s*W),rim(xa,ea+s*W)],[0,0,1,1]);}
     const x=s<0?x0:x1,hw=full(x),m=Math.max(1,Math.ceil(2*hw/16));
