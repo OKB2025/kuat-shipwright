@@ -27,6 +27,10 @@ test('an Imperial boards a ship without way from any bearing: parallel, slowly, 
 test('so does a long narrow ship, one that boards a drifting target, and one whose target lost its crew under way',()=>{
  clean(board('invisible_hand','venator',90),'a long hull');for(const v of[20,-20,45])clean(board('imperial2','venator',60,{v:[0,0,v]}),`drift ${v}`);for(const deg of[90,135])clean(board('imperial2','venator',deg,{crew:294}),`crew ${deg}°`);
 });
+test('begun right before its bow or stern it goes out to the side first; one only stopped by ions is boarded as before, at once',()=>{
+ for(const D of[1600,2000])for(const deg of[0,180])clean(board('imperial2','venator',deg,{D}),`${D} m ${deg}°`,200);
+ const {w,u,t}=scene('imperial2','venator',90),i=t.p.modules.findIndex(m=>m.k==='engine');t.out=null;t.mods=t.mods.map(()=>1);t.shield=t.shieldMax*.6;t.ionOff=[{i,at:0,tw:0,work:0,until:35,was:1}];t.mods[i]=0;assert.equal(R.orderBoard(w,u.id,t.id).ok,true);while(w.time<30&&!u.tractor?.lock)R.tick(w,.25);assert.ok(u.tractor?.lock,`${w.time}`);
+});
 test('moved away from beside its target it goes round to it again, not through it',()=>{
  let moved=false;const r=board('imperial2','venator',90,{T:300,each:(w,u,t)=>{if(!moved&&u.tractor?.last){moved=true;u.pos=[5000,0,0];u.yaw=0;u.velocity=[0,0,0];}}});assert.ok(moved);clean(r,'moved',300);
 });
