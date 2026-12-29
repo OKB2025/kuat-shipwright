@@ -13,10 +13,14 @@ const cache={},at=(key,g)=>{const id=key+g;if(cache[id])return cache[id];const s
 const KEY='plain';
 const same=(a,b)=>{assert.deepEqual(Object.keys(a).sort(),Object.keys(b).sort());const walk=(p,q,at)=>{if(typeof p==='number'&&typeof q==='number'){if(p!==q)rel(p,q,1e-9,at);return;}if(p&&q&&typeof p==='object'&&typeof q==='object'){for(const k of new Set([...Object.keys(p),...Object.keys(q)]))if(!['driveProfileId','driveProfile','generation','techGen'].includes(k))walk(p[k],q[k],at+'.'+k);return;}assert.equal(p,q,at);};walk(a,b,'');};
 
-test('a design without generations has none, and generation 4 differs from it by its hands alone',()=>{
- const a=at(KEY,0),b=at(KEY,4);assert.equal(a.S.generation,undefined);assert.equal(a.p.generation,undefined);assert.equal(a.S.shieldInputK,undefined);assert.ok(!JSON.stringify(C.serialize(a.s)).includes('techGen'));
- assert.equal(b.S.generation,4);assert.equal(b.p.generation,4);for(const k of ['mass','accelG','jumpChargeJ','reactantEfficiency','weaponWasteFrac'])rel(b.S[k],a.S[k],1e-9,k);assert.equal(b.S.genPowerK,undefined);assert.ok(b.S.crew<a.S.crew);same(a.p.propulsion.engines.map(e=>e.ratedThrustN),b.p.propulsion.engines.map(e=>e.ratedThrustN));
- const o=at(KEY,1);assert.ok(o.S.crew<=a.S.crew+1&&o.S.crew>.98*a.S.crew,'the first generation has the hands the all-manned ship is counted by');
+test('a design with no generation written is of generation 4, and is saved as it was',()=>{/* 2026-12-28 (expectations changed, user「等級「なし」はなくして」, docs/no-unset-generation-2026-12-28.md): what has none written counts as generation 4, hands included */
+ const a=at(KEY,0),b=at(KEY,4);assert.equal(a.S.generation,4);assert.equal(a.p.generation,4);assert.ok(!JSON.stringify(C.serialize(a.s)).includes('techGen'));
+ for(const k of ['mass','accelG','jumpChargeJ','reactantEfficiency','weaponWasteFrac','crew','cost'])rel(b.S[k],a.S[k],1e-9,k);assert.equal(b.S.genPowerK,undefined);assert.equal(a.S.shieldInputK,undefined);same(a.p,b.p);
+ const o=at(KEY,1);assert.ok(o.S.crew>1.1*a.S.crew,'the first generation has more hands');
+});
+test('every part and fit counts as one of the six: a wrong or missing one as 4, an engine with the old drive as 1, a structure as none',()=>{
+ for(const q of [{k:'gen'},{k:'gen',techGen:0},{k:'gen',techGen:9},{k:'gen',techGen:'3'},{k:'htl'},{},undefined])assert.equal(C.techGenOf(q),4);assert.equal(C.techGenOf({k:'engine',driveProfileId:'old'}),1);assert.equal(C.techGenOf({k:'engine',driveProfileId:'old',techGen:3}),3);assert.equal(C.techGenGiven({k:'gen'}),0);
+ for(const w of ['cost','crew','power'])assert.equal(C.techGenK({k:'struct'},w),1);
 });
 
 test('the table: six generations; newer costs more and takes fewer hands and no more energy; the fourth is 1',()=>{
@@ -45,16 +49,16 @@ test('the projectors of a planet\'s shield are machines like it: a generation ch
  const F=C.TECH_FACTORS.field,put=(k,gs)=>({parts:gs.map((g,i)=>({id:i+1,k,c:[0,0,0],d:20,room:[20,20,20],...(g?{techGen:g}:{})})),fits:[]});
  for(const [k,W] of [['gateProj',C.GATE.gateW],['planetProj',C.GATE.planetW]]){assert.equal(C.techGenKind({k}),'field');assert.deepEqual(plain(C.techGenUses(put(k,[0]).parts[0])),{crew:true,power:true});
   assert.equal(C.gatePowerW(put(k,[0,0,0])),W,'without one the draw is what it was');rel(C.gatePowerW(put(k,[1])),W*F.power[0]);const two=put(k,[1,6]);rel(C.gatePowerW(two),W*(F.power[0]+F.power[5])/2);rel(two.parts.reduce((n,p)=>n+C.gateDeviceW(two,p),0),C.gatePowerW(two));
-  const a=put(k,[0]),b=put(k,[6]);rel(C.designPartCrew(b,b.parts[0],false)/C.designPartCrew(a,a.parts[0],false),F.crew[5]);}
+  const a=put(k,[0]),b=put(k,[6]);rel(C.designPartCrew(b,b.parts[0],false)/C.designPartCrew(a,a.parts[0],false),F.crew[5]/F.crew[3]);}
  assert.equal(C.techGenKind({k:'gateControl'}),'control');assert.deepEqual(plain(C.techGenUses({id:1,k:'mooring',c:[0,0,0],d:20})),{crew:true,power:false});
 });
 test('a gravity well projector is a machine like the shield: a generation changes its energy, its price and its hands, not its reach',()=>{
  for(const k of ['gravityWell','gravityWellNew']){const p={id:1,k,c:[0,0,0],d:20},own={parts:[p],fits:[]};assert.equal(C.techGenKind(p),'field');assert.deepEqual(plain(C.techGenUses(p)),{crew:true,power:true});
-  for(const g of [1,6]){const q={...p,techGen:g},F=C.TECH_FACTORS.field;rel(C.gravityWellPowerW(q)/C.gravityWellPowerW(p),F.power[g-1]);rel(C.designPartCrew(own,q,false)/C.designPartCrew(own,p,false),F.crew[g-1]);assert.equal(C.gravityWellFigures({parts:[q]}).radiusM,C.gravityWellFigures(own).radiusM);}}
+  for(const g of [1,6]){const q={...p,techGen:g},F=C.TECH_FACTORS.field;rel(C.gravityWellPowerW(q)/C.gravityWellPowerW(p),F.power[g-1]);rel(C.designPartCrew(own,q,false)/C.designPartCrew(own,p,false),F.crew[g-1]/F.crew[3]);assert.equal(C.gravityWellFigures({parts:[q]}).radiusM,C.gravityWellFigures(own).radiusM);}}
 });
 
 test('the ship\'s generation is the newest aboard, and the design\'s own while it is empty',()=>{
- const s=mk(),q=carriers(s);assert.equal(C.shipGeneration(s),0);q[0].techGen=2;assert.equal(C.shipGeneration(s),2);q[3].techGen=5;assert.equal(C.shipGeneration(s),5);delete q[3].techGen;assert.equal(C.shipGeneration(s),2);
+ const s=mk(),q=carriers(s);assert.equal(C.shipGeneration(s),4);for(const x of q)x.techGen=2;assert.equal(C.shipGeneration(s),2);q[3].techGen=5;assert.equal(C.shipGeneration(s),5);delete q[3].techGen;assert.equal(C.shipGeneration(s),4,'one with none written is of the fourth');q[3].techGen=2;
  s.techGen=6;assert.equal(C.shipGeneration(s),2,'what new parts start with is not yet aboard');assert.equal(C.shipGeneration({parts:[],fits:[],techGen:3}),3);
  const beam=s.parts.find(p=>p.k==='struct');beam.techGen=6;assert.equal(C.shipGeneration(s),2);
 });
@@ -88,7 +92,7 @@ test('a mirrored twin and a part placed with a generation have it',()=>{
 });
 
 test('an automated part keeps its hands; one that has none, or draws nothing, says so',()=>{
- const s=mk(),g=s.parts.find(p=>p.k==='gen'),n=()=>C.computeStats(s).crewParts[g.id];const auto=(g.crewProfile='automated',n());g.techGen=6;rel(n(),auto);delete g.crewProfile;const six=n();delete g.techGen;rel(six/n(),.47,.01);
+ const s=mk(),g=s.parts.find(p=>p.k==='gen'),n=()=>C.computeStats(s).crewParts[g.id];const auto=(g.crewProfile='automated',n());g.techGen=6;rel(n(),auto);delete g.crewProfile;const six=n();delete g.techGen;rel(six/n(),.47/.63,.01);
  const use=x=>plain(C.techGenUses(x));assert.deepEqual(use({k:'gen'}),{crew:true,power:true});assert.deepEqual(use({k:'gen',crewProfile:'automated'}),{crew:false,power:true});assert.deepEqual(use({k:'command'}).crew,false);assert.deepEqual(use({k:'triple40'}),{crew:true,power:true});assert.equal(use({k:'claser'}).crew,false);assert.equal(use({k:'cargo'}).power,false);assert.equal(use({k:'shipMsl'}).crew,true);assert.equal(use({k:'engine',id:3,machineryId:9}).power,false);
 });
 test('a turret of any generation is the same turret: the extra input is heat of its feed',()=>{
@@ -123,13 +127,13 @@ const ui=(ship,{template,sel}={})=>{const from=app.indexOf('const techGenName = 
 const on=h=>[...h.matchAll(/data-tech-gen="([a-z]+)" data-tech-gen-n="(\d)"[^>]*aria-pressed="true"/g)].map(m=>m[1]+m[2]);
 test('the placing panel: a new part starts with the design\'s, another may be picked for the parts to come, a placed one is changed by itself',()=>{
  const s={parts:[{id:1,k:'gen'},{id:2,k:'shield',techGen:5}],fits:[{id:3,k:'htl'}],techGen:3},{U,st,calls}=ui(s,{sel:{list:'parts'}});
- assert.deepEqual(on(U.techGenHTML('parts',{k:'gen'},true)),['new3']);assert.equal(U.techGenFresh('parts',{k:'gen'}).techGen,3);U.techGenSet('new',6);assert.equal(U.techGenFresh('fits',{k:'htl'}).techGen,6);assert.equal(s.techGen,3);U.techGenSet('new',0);assert.equal(U.techGenFresh('fits',{k:'htl',techGen:2}).techGen,undefined);
- st.sel.item=s.parts[1];const h=U.techGenHTML('parts',s.parts[1],false);assert.deepEqual(on(h),['edit5']);for(const t of ['第5世代 ギャラクティック・シビル・ウォー','+20%','−44%','−5%'])assert.ok(h.includes(t),t);U.techGenSet('edit',1);assert.equal(s.parts[1].techGen,1);U.techGenSet('edit',0);assert.ok(!('techGen'in s.parts[1]));U.techGenSet('edit',9);assert.ok(!('techGen'in s.parts[1]));
+ const h0=U.techGenHTML('parts',{k:'gen'},true);assert.deepEqual(on(h0),['new3']);assert.equal(U.techGenFresh('parts',{k:'gen'}).techGen,3);U.techGenSet('new',6);assert.equal(U.techGenFresh('fits',{k:'htl'}).techGen,6);assert.equal(s.techGen,3);U.techGenSet('new',0);assert.equal(U.techGenFresh('fits',{k:'htl',techGen:2}).techGen,6,'none cannot be picked');assert.ok(!h0.includes('なし')&&!h0.includes('data-tech-gen-n="0"'));
+ st.sel.item=s.parts[1];const h=U.techGenHTML('parts',s.parts[1],false);assert.deepEqual(on(h),['edit5']);for(const t of ['第5世代 ギャラクティック・シビル・ウォー','+20%','−11%','−5%'])assert.ok(h.includes(t),t);U.techGenSet('edit',1);assert.equal(s.parts[1].techGen,1);U.techGenSet('edit',0);U.techGenSet('edit',9);assert.equal(s.parts[1].techGen,1);
  assert.equal(U.techGenHTML('parts',{k:'box'},true),'');assert.ok(calls.includes('世代を変える'));
 });
 test('the list of what is aboard: the ship\'s generation, the counts, and one switch for them all',()=>{
- const s={parts:[{id:1,k:'gen'},{id:2,k:'shield',techGen:5}],fits:[{id:3,k:'htl',techGen:5}],techGen:3},{U}=ui(s),h=U.techGenShipHTML();assert.ok(h.includes('第5世代 ギャラクティック・シビル・ウォー'));assert.ok(h.includes('指定なし 1 個 · 第5世代 2 個'));assert.deepEqual(on(h),['base3']);
- U.techGenSet('all',2);assert.deepEqual([s.techGen,...s.parts,...s.fits].map(q=>q.techGen??q),[2,2,2,2]);assert.deepEqual(on(U.techGenShipHTML()),['base2','all2']);U.techGenSet('new',6);U.techGenSet('all',2);assert.equal(U.techGenNew(),2,'the switch for all takes the place of an earlier pick');U.techGenSet('all',0);assert.equal(JSON.stringify(s).includes('techGen'),false);
+ const s={parts:[{id:1,k:'gen'},{id:2,k:'shield',techGen:5}],fits:[{id:3,k:'htl',techGen:5}],techGen:3},{U}=ui(s),h=U.techGenShipHTML();assert.ok(h.includes('第5世代 ギャラクティック・シビル・ウォー'));assert.ok(h.includes('第4世代 1 個 · 第5世代 2 個'));assert.ok(!h.includes('なし'));assert.deepEqual(on(h),['base3']);
+ U.techGenSet('all',2);assert.deepEqual([s.techGen,...s.parts,...s.fits].map(q=>q.techGen??q),[2,2,2,2]);assert.deepEqual(on(U.techGenShipHTML()),['base2','all2']);U.techGenSet('new',6);U.techGenSet('all',2);assert.equal(U.techGenNew(),2,'the switch for all takes the place of an earlier pick');U.techGenSet('all',0);assert.deepEqual([s.techGen,...s.parts,...s.fits].map(q=>q.techGen??q),[2,2,2,2],'none cannot be picked');
 });
 test('a gun row has its own switch, and says so when its guns differ; a mirrored pair changes together and stays a pair with mirroring off',()=>{
  const row=(id,side,g)=>({id,k:'pd',trenchAggregate:true,aggregateCount:4,trenchRef:{hostId:'hull',trenchId:7,side},...(g?{techGen:g}:{})}),s={parts:[{id:1,k:'gen',tw:2},{id:2,k:'gen',tw:1}],fits:[row(5,'port',2),row(6,'stbd')]},{U,st}=ui(s,{sel:{list:'parts'}});
@@ -143,7 +147,7 @@ test('the first generation is chosen with a new design, and every screen has its
 });
 test('the texts have English, without a word of Japanese left',()=>{
  const y=vm.createContext({console,localStorage:{getItem:()=>'en'}});for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(read(f),y,{filename:f});const t=q=>vm.runInContext('KSI18n',y).english(q);
- const html=[...C.TECH_GENS.map(g=>`第${g.id}世代 ${g.name}`),...C.TECH_GENS.map(g=>g.years),'第3世代 128 個','指定なし 3 個','艦の世代','世代の指定なし'];for(const k of ['gen','engine','shield','htl','sensor','hangar'])for(const m of ui({parts:[],fits:[],techGen:2}).U.techGenHTML(C.FITS[k]?'fits':'parts',{k},true).matchAll(/>([^<>]+)</g))html.push(m[1].trim());
+ const html=[...C.TECH_GENS.map(g=>`第${g.id}世代 ${g.name}`),...C.TECH_GENS.map(g=>g.years),'第3世代 128 個','艦の世代'];for(const k of ['gen','engine','shield','htl','sensor','hangar'])for(const m of ui({parts:[],fits:[],techGen:2}).U.techGenHTML(C.FITS[k]?'fits':'parts',{k},true).matchAll(/>([^<>]+)</g))html.push(m[1].trim());
  for(const m of ui({parts:[{k:'gen'}],fits:[],techGen:2}).U.techGenShipHTML().matchAll(/>([^<>]+)</g))html.push(m[1].trim());
  for(const q of html)assert.doesNotMatch(t(q),/[\u3040-\u30ff\u3400-\u9fff]/,q+' → '+t(q));
 });

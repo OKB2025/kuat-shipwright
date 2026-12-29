@@ -2026,7 +2026,7 @@ const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
 
 // ---------- state ----------
 const PART_KEYS = Object.keys(C.PARTS).filter(k=>!['machinery','capacitor','gunTrunk'].includes(k));
-const WEAPONS = ['single40','quad40Ion','twin40Dome','twin40','triple40','oct40','refVen','triple70','quad70Side',...(C.VENATOR_SIDE_WEAPON_KEYS||[]),'ion','stl','quad175','triple175','ball175TripleIon','ball175Quad','ball175QuadIon',...(C.SINGLE_BALL_ION_KEYS||[]),'ball720','utl','monCalPD','monCal34','monCal80','monCal200','monCal200Triple','monCal150Ion','single500','twin200','quad500','quad1Rapid','recProw','recKeel','munBow','munTwin','quad200','single200','twin200Fast','pd',...(C.R24_NEW_GUN_KEYS||[]),...(C.STRUCTURE_GUN_KEYS||[]),...(C.SCALED_GUN_KEYS||[]),...(C.SMALL_FIT_KEYS||[]),'cmsl','shipMsl',...(C.R24_LAUNCHER_KEYS||[]),'itl','trc'];
+const WEAPONS = ['single40','quad40Ion','twin40Dome','twin40','triple40','oct40','refVen','triple70','quad70Side',...(C.VENATOR_SIDE_WEAPON_KEYS||[]),'ion','stl','quad175','triple175','ball175TripleIon','ball175Quad','ball175QuadIon',...(C.SINGLE_BALL_ION_KEYS||[]),'ball720','utl','monCalPD','monCal34','monCal70','monCal80','monCal200','monCal200Triple','monCal150Ion','single500','twin200','quad500','quad1Rapid','recProw','recKeel','munBow','munTwin','quad200','single200','twin200Fast','pd',...(C.R24_NEW_GUN_KEYS||[]),...(C.STRUCTURE_GUN_KEYS||[]),...(C.SCALED_GUN_KEYS||[]),...(C.SMALL_FIT_KEYS||[]),'cmsl','shipMsl',...(C.R24_LAUNCHER_KEYS||[]),'itl','trc'];
 // Every design uses the same catalogue. Compact hulls put smaller equipment first
 // and keep separate placement-size defaults, without hiding the ship equipment.
 // v24 Craft carry ordnance on pylons (launch tubes retired) and in bomb-bay compartments (an interior part).
@@ -2362,7 +2362,7 @@ function onEngineStats(msg) {
   eng.profile = msg.profile || null; eng.profileGen = msg.gen;
   eng.error=null;prevS = S; S = msg.stats;eng.statsMs=msg.statsMs||0;eng.interior=msg.early?{early:true,S,zones:null,decks:null,key:null}/* 2026-12-30 a bundled ship's shipped figures: the tables of its zones and decks come with the Worker's own */:msg.interior?{...msg.interior,S,key:msg.gen===eng.gen&&msg.interior.zones?.zones?.length?interiorKey():null}:null;if(ship&&S?.zonePartShares)C.adoptZonePartShares(ship,S.zonePartShares)/* 2026-12-07 #89: the Worker measured a copy; the editor's parts take the shares it found */;if(ship)C.adoptStorePlant?.(ship,S?.storePlant)/* 2026-12-23 #192: the charging zones that are the plant of a design with no reactor (none: cleared) */;if(S?.structuralRecord&&ship){const changed=ship._structuralRecord?.key!==S.structuralRecord.key||autosavedRecordKey!==S.structuralRecord.key||autosavedSupportsKey!==(S.structuralRecord.supports?.key??null)/* also when the last draft was written without it (opened, then saved before the figures came) */;ship._structuralRecord=S.structuralRecord;if(changed&&typeof autosave==='function')autosave()/* save-format review 2026-11-27: the autosave made before these figures came carried no record; saved again with it */;}if(msg.armoredRecord&&ship){const changed=ship._armoredRecord?.key!==msg.armoredRecord.key||autosavedArmoredKey!==msg.armoredRecord.key/* also when the last draft was written without it, as for the structures' record */;ship._armoredRecord=msg.armoredRecord;if(changed&&typeof autosave==='function')autosave();}/* 2026-11-28 the closed-door armoured area, kept for saving as the structures' material *//* 2026-11-27 kept for saving (C.serialize writes it) */
   if(st.tab==='hull'&&S?.dims){const dimensions=$('#panel [data-actual-dimensions] dd');if(dimensions)dimensions.textContent=S.dims.map(fLen).join(' × ');}
-  {const now=document.querySelector('#panel [data-tech-gen-now]');if(now&&typeof techGenName==='function')now.textContent=techGenName(S?.generation||0);}/* 2026-12-27 with the rooms the design makes itself */
+  {const now=document.querySelector('#panel [data-tech-gen-now]');if(now&&typeof techGenName==='function')now.textContent=techGenName(S?.generation||C.shipGeneration(ship));}/* 2026-12-27 with the rooms the design makes itself */
   {const node=$('#enginePerformance');if(node){const p=selItem()?.k==='engine'?selItem():engineSelectionDrivers()[0]?.it;if(p)node.innerHTML=enginePerformance(p);}}
   renderStrip(); renderSpecTargets();if(designUI.drawer&&['performance','decks','planned','gunsys'].includes(designUI.layout))renderPanel(); if (st.tab === 'systems' || (armMode() || st.tab === 'edit' && selSingle()) && st.sel?.list === 'fits' && !dragSnap) renderPanel();else{refreshZoneList();if(typeof refreshArmorList==='function')refreshArmorList();}
   /* extra review 2026-12-06: the operations deck's card waits for these figures (contact with the hangar zones) */
@@ -3540,50 +3540,51 @@ function crewProfileHTML(list, x) {
 }
 // 2026-12-27 (user「各装備の設置画面で世代を選べるようにしたい。最初に作るときに世代を選びそこからパーツごとに動かせる」): the generation of a part or fit (Core TECH_GENS, TECH_FACTORS).
 // A new part starts with the design's own (ship.techGen) until another is picked in the placing panel (st.newTechGen, for this design only); a copy keeps its model's.
-const techGenName = g => T(g ? `第${g}世代 ${C.TECH_GENS[g - 1].name}` : '世代の指定なし');
+const techGenName = g => T(`第${g}世代 ${C.TECH_GENS[g - 1].name}`);
 const techGenNew = () => st.newTechGen ?? C.techGenOf(ship);
-function techGenFresh(list, x, template) { if (template || !x || !C.techGenCarrier(list, x)) return x; const g = techGenNew(); if (g) x.techGen = g; else delete x.techGen; return x; }
-const techGenLine = x => C.techGenOf(x) ? `<div class="ins-row" data-tech-gen-line>${esc(techGenName(C.techGenOf(x)))}</div>` : '';
+function techGenFresh(list, x, template) { if (template || !x || !C.techGenCarrier(list, x)) return x; x.techGen = techGenNew(); return x; }
+const techGenLine = x => `<div class="ins-row" data-tech-gen-line>${esc(techGenName(C.techGenOf(x)))}</div>`;
 const techGenPct = k => k === 1 ? '±0%' : `${k > 1 ? '+' : '−'}${Math.round(Math.abs(k - 1) * 100)}%`;
-// The row of numbers: as narrow as a phone needs (seven buttons in a line). act: which click it is; g: the one chosen (null: mixed); none: whether 「なし」 may be chosen.
-function techGenChips(act, g, none = true, extra = '') {
-  return `<div class="tech-gens" role="group" aria-label="${esc(T('世代'))}">${(none ? [0] : []).concat(C.TECH_GENS.map(q => q.id)).map(n => `<button type="button" class="chip" data-tech-gen="${act}" data-tech-gen-n="${n}"${extra} aria-pressed="${g === n}" aria-label="${esc(techGenName(n))}" title="${esc(techGenName(n))}">${n || T('なし')}</button>`).join('')}</div>`;
+// The row of numbers: six buttons in a line. act: which click it is; g: the one chosen (null: mixed). 2026-12-28 (user「等級「なし」はなくして」): no 「なし」 among them.
+function techGenChips(act, g, extra = '') {
+  return `<div class="tech-gens" role="group" aria-label="${esc(T('世代'))}">${C.TECH_GENS.map(q => q.id).map(n => `<button type="button" class="chip" data-tech-gen="${act}" data-tech-gen-n="${n}"${extra} aria-pressed="${g === n}" aria-label="${esc(techGenName(n))}" title="${esc(techGenName(n))}">${n}</button>`).join('')}</div>`;
 }
+// Against generation 4, whose price and energy are 1.
 function techGenFigures(x, g) {
-  const f = C.TECH_FACTORS[C.techGenKind(x)], use = C.techGenUses(x, ship), k = w => g ? f[w][g - 1] : 1;
+  const f = C.TECH_FACTORS[C.techGenKind(x)], use = C.techGenUses(x, ship), k = w => f[w][g - 1] / f[w][C.TECH_GEN_DEFAULT - 1];
   return `<dl class="tech-gen-figures">${[['cost', 'コスト'], ['crew', '人員'], ['power', x.k === 'gen' || x.k === 'aux' ? '燃料の消費' : 'エネルギー消費']].filter(([w]) => use[w] !== false).map(([w, n]) => `<div><dt>${T(n)}</dt><dd data-tech-gen-figure="${w}">${techGenPct(k(w))}</dd></div>`).join('')}</dl>`;
 }
 const TECH_GEN_NOTE = {drive: 'エンジンはその世代の機関に替わります。反応炉の出力を使い切るので、消費の差がそのまま推力の差になります。', guns: '1発の威力と射程は変わりません。消費が多い砲は熱も多く出し、長く撃ち続けるほど撃てる量が減ります。'};
 function techGenHTML(list, x, fresh) {
   if (!x || !C.techGenCarrier(list, x)) return '';
   const g = fresh ? activeTemplate(list, x.k) ? C.techGenOf(activeTemplate(list, x.k).data) : techGenNew() : C.techGenOf(x);
-  return `<section class="tech-gen" data-tech-gen-editor="${fresh ? 'new' : 'edit'}"><h4>${T('世代')}</h4>${techGenChips(fresh ? 'new' : 'edit', g)}<p class="tech-gen-name"><b>${esc(techGenName(g))}</b>${g ? ` <small>${esc(T(C.TECH_GENS[g - 1].years))}</small>` : ''}</p>${techGenFigures(x, g)}<p class="note">${T('世代の指定がない装備と比べた差です。' + (TECH_GEN_NOTE[C.techGenKind(x)] || '出力と大きさは変わりません。'))}</p></section>`;
+  return `<section class="tech-gen" data-tech-gen-editor="${fresh ? 'new' : 'edit'}"><h4>${T('世代')}</h4>${techGenChips(fresh ? 'new' : 'edit', g)}<p class="tech-gen-name"><b>${esc(techGenName(g))}</b> <small>${esc(T(C.TECH_GENS[g - 1].years))}</small></p>${techGenFigures(x, g)}<p class="note">${T('第4世代と比べた差です。' + (TECH_GEN_NOTE[C.techGenKind(x)] || '出力と大きさは変わりません。'))}</p></section>`;
 }
 // The ship's own: its generation (the newest aboard), how many parts of each, what new parts start with, and one switch for them all.
 function techGenShipHTML() {
   const items = [...ship.parts.filter(p => C.techGenCarrier('parts', p)), ...ship.fits.filter(f => C.techGenCarrier('fits', f))], count = [0, 0, 0, 0, 0, 0, 0];
   for (const x of items) count[C.techGenOf(x)]++;
   const own = techGenNew(), one = items.length && count.some(n => n === items.length) ? count.findIndex(n => n === items.length) : null;
-  return `<section class="pgroup tech-gen" data-tech-gen-ship><h4>${T('艦の世代')}</h4><p class="tech-gen-name"><b data-tech-gen-now>${esc(techGenName(typeof eng !== 'undefined' && S && eng.statsGen === eng.gen ? S.generation || 0 : C.shipGeneration(ship)))}</b> <small>${T('載せた装備の中で一番新しい世代')}</small></p>${items.length ? `<p class="note">${count.map((n, g) => n ? T(`${g ? `第${g}世代` : '指定なし'} ${num(n)} 個`) : '').filter(Boolean).join(' · ')}</p>` : ''}<h5>${T('これから置く装備の世代')}</h5>${techGenChips('base', own)}<h5>${T('載せた装備をすべて変える')}</h5>${techGenChips('all', one)}<p class="note">${T('「なし」は世代を入れる前と同じ計算です。')}</p><p class="note">${T(`区画が自動で作る指揮や制御などの部屋は、今は「${C.techGenOf(ship) ? `第${C.techGenOf(ship)}世代` : '世代の指定なし'}」です。「これから置く装備の世代」を選ぶと一緒に変わります。`)}</p></section>`;
+  return `<section class="pgroup tech-gen" data-tech-gen-ship><h4>${T('艦の世代')}</h4><p class="tech-gen-name"><b data-tech-gen-now>${esc(techGenName(typeof eng !== 'undefined' && S && eng.statsGen === eng.gen && S.generation || C.shipGeneration(ship)))}</b> <small>${T('載せた装備の中で一番新しい世代')}</small></p>${items.length ? `<p class="note">${count.map((n, g) => n ? T(`第${g}世代 ${num(n)} 個`) : '').filter(Boolean).join(' · ')}</p>` : ''}<h5>${T('これから置く装備の世代')}</h5>${techGenChips('base', own)}<h5>${T('載せた装備をすべて変える')}</h5>${techGenChips('all', one)}<p class="note">${T(`区画が自動で作る指揮や制御などの部屋は、今は「第${C.techGenOf(ship)}世代」です。「これから置く装備の世代」を選ぶと一緒に変わります。`)}</p></section>`;
 }
 // A gun row (a battery's or a trench's, both sides): its guns are made from the armament, so their generation is set in the row's editor.
 const techGenRow = key => ship.fits.filter(f => C.isTrenchBatteryGroup?.(f) && `${f.trenchRef?.hostId}:${f.trenchRef?.hostId === 'district' ? 'all'/* the districts' guns are of one generation */ : f.trenchRef?.trenchId}` === key);
 function techGenRowHTML(hostId, id) {
   const key = `${hostId}:${id}`, guns = techGenRow(key), g = C.techGenOf(guns[0]); if (!guns.length) return '';
   const one = guns.every(f => C.techGenOf(f) === g) ? g : null;
-  return `<section class="tech-gen" data-tech-gen-row><h4>${T('世代')}</h4>${techGenChips('row', one, true, ` data-tech-gen-row-key="${esc(key)}"`)}${one == null ? `<p class="note">${T('砲によって世代が違います。選ぶとすべて同じ世代になります。')}</p>` : `<p class="tech-gen-name"><b>${esc(techGenName(one))}</b></p>${techGenFigures(guns[0], one)}`}</section>`;
+  return `<section class="tech-gen" data-tech-gen-row><h4>${T('世代')}</h4>${techGenChips('row', one, ` data-tech-gen-row-key="${esc(key)}"`)}${one == null ? `<p class="note">${T('砲によって世代が違います。選ぶとすべて同じ世代になります。')}</p>` : `<p class="tech-gen-name"><b>${esc(techGenName(one))}</b></p>${techGenFigures(guns[0], one)}`}</section>`;
 }
 function techGenSet(act, g, row) {
-  if (!ship || g !== 0 && !C.techGenValid(g)) return;
-  const put = x => { if (g) x.techGen = g; else delete x.techGen; };
-  if (act === 'new') {/* the kind being placed: from a copy, only that copy's; else every new part's */const p = designPartDefinition(), copy = p && activeTemplate(p._fit ? 'fits' : 'parts', p.k); if (copy) copy.data.techGen = g || undefined; else st.newTechGen = g; renderPanel(); return; }
+  if (!ship || !C.techGenValid(g)) return;
+  const put = x => { x.techGen = g; };
+  if (act === 'new') {/* the kind being placed: from a copy, only that copy's; else every new part's */const p = designPartDefinition(), copy = p && activeTemplate(p._fit ? 'fits' : 'parts', p.k); if (copy) copy.data.techGen = g; else st.newTechGen = g; renderPanel(); return; }
   if (act === 'edit') {/* its mirrored twins with it while mirroring is on; no shape changes, so the pair stays a pair */
     const list = st.sel?.list, it = selItem(); if (!it || !C.techGenCarrier(list, it)) return;
     const by = id => id == null ? null : ship[list].find(q => q.id === id), all = list === 'fits' ? [it, ...fitLinks(it).map(l => l.fit)] : [it, st.mirror && by(it.tw), st.vmirror && by(it.vt), st.mirror && st.vmirror && by(by(it.vt)?.tw)].filter(Boolean);
     mutate(T('世代を変える'), () => all.forEach(put), 'none');
   }
   else if (act === 'row') mutate(T('世代を変える'), () => techGenRow(row).forEach(put), 'none');
-  else if (act === 'base') { if (C.techGenOf(ship) !== g) mutate(T('これから置く装備の世代を変える'), () => put(ship), 'view'); delete st.newTechGen; }
+  else if (act === 'base') { if (C.techGenGiven(ship) !== g) mutate(T('これから置く装備の世代を変える'), () => put(ship), 'view'); delete st.newTechGen; }
   else if (act === 'all') { mutate(T('すべての装備の世代を変える'), () => { put(ship); for (const list of ['parts', 'fits']) for (const x of ship[list]) if (C.techGenCarrier(list, x)) put(x); }, 'view'); delete st.newTechGen; }
   renderPanel();
 }
@@ -3665,7 +3666,7 @@ function partInfoHTML(pt) {
   if (pt.k === 'hyper') h += `<div class="ins-row" data-equipment-performance>有効容量 ${ja(C.hyperCapacity(pt))} m³・ジャンプ消費 ${fW(C.hyperCapacity(pt) * C.K.hyperW * C.techGenK(pt, 'power'))}</div>${S ? `<div class="ins-row">艦全体の主機クラス ${S.hyperClass == null ? 'なし' : num(S.hyperClass, 1)}</div>` : ''}`;
   if (C.gravityWellKind(pt.k)) h += `<div class="ins-row" data-equipment-performance>井戸の半径 ${num(C.gravityWellReach(V, 1, pt.k) / 1000)} km（この装置だけ）<br>働いている間の電力 ${fW(C.gravityWellPowerW(pt, V))}</div>${S?.gravityWell ? `<div class="ins-row" data-well-total>艦全体 ${S.gravityWell.n} 基で半径 ${num(S.gravityWell.radiusM / 1000)} km・${fW(S.gravityWell.powerW)}（反応炉の ${fPct(S.gravityWell.powerW / Math.max(1, S.power || 0))}）</div>` : ''}<div class="ins-row">艦から井戸の半径の ${C.GRAVITY_WELL.castK} 倍（${num(C.gravityWellReach(V, 1, pt.k) * C.GRAVITY_WELL.castK / 1000)} km）先まで投射できます。展開に ${C.GRAVITY_WELL.riseS} 秒かかり、範囲の中では敵も味方もジャンプできません。</div>`;/* 2026-12-27 */
   if (['engine','engineCore'].includes(pt.k)) h += `<div class="ins-row" data-equipment-performance>${enginePerformance(pt)}</div>`;
-  if (pt.k === 'hangar') h += `<div class="ins-row">${esc(C.AVIATION_ROLES[pt.airRole]||'格納・発着兼用')} · 容量 ${C.hangarCapacity(pt).toFixed(2)} サイズ${inf ? (inf.acc ? '・発着路接続' : '・発着路未接続') : ''}</div>`;
+  if (pt.k === 'hangar') h += `<div class="ins-row">${esc(C.AVIATION_ROLES[pt.airRole]||'格納・発着兼用')} · 容量 ${C.hangarCapacity(pt).toFixed(2)} サイズ${inf ? (inf.cut ? '・格納区画につながっていません' : inf.acc ? '・発着路接続' : '・発着路未接続') : ''}</div>`;
   if (pt.k === 'hangar' && !pt._zone) h += `<label class="field-label"><input type="checkbox" data-troop-seats="${pt.id}" ${pt.troopSeats ? 'checked' : ''}> 兵員を乗せる（船体内の ${C.TROOP_SEAT_M3} m³ に 1 名 · ${num(Math.floor(V / C.TROOP_SEAT_M3 + 1e-9))} 名）</label>${pt.troopSeats ? `<div class="ins-row">${S && S.troopRamp ? 'フラップドアのハッチから兵員と車両を降ろせます' : 'フラップドアのハッチが無いと、兵員と車両を自分で降ろせません'}</div>` : ''}`;
   if(['engine','engineCore'].includes(pt.k)){const r=C.plantFor(ship,pt);h+=`<div class="ins-row">${!r?C.storePlant(ship).length?'電源に未接続':'炉に未接続':C.isReactor(r)?'接続炉 #'+r.id:`電源：${esc(C.partLabel(r))}`}</div>`;}
   if(['chargeStore','zoneCharge'].includes(pt.k)){const rm=S?.mainCharge?.rooms?.find(r=>r.id===pt.id||r.id===C.ZONE_ID_BASE+C.ZONE_STRUCT_BASE+pt.id);if(rm)h+=`<div class="ins-row" data-charge-output>蓄電量 ${fTT(rm.tt)}</div>${S.storeRun?`<div class="ins-row">電源として出せる電力 ${fW(rm.tt*C.TT/C.STORE_RUN.fullPowerS)}（全出力で ${fuelHoursText(C.STORE_RUN.fullPowerS)}）</div>`:''}`;}/* 2026-12-23 #192 */
@@ -9130,16 +9131,24 @@ function wingSummary(w){
  if(m==='custom')return `寸法指定 ${dimsText(r.dims)}${n}`;
  return `サイズ ${aviationSize(w.size)}${n}`;
 }
+// 2026-12-30 (user「隅も斜めにしてから」) The corners of an opening's mouth: square, or cut off on a slant by two sizes (Core.setHatchChamfer). Any design's hatch of either kind.
+function hatchCornersHTML(p,h,q){
+ const c=C.cleanHatchChamfer(h.chamfer),b=c&&C.openingBounds(ship,h),used=b&&C.openingChamfered(b)?[b[8],b[9]]:null,id=`data-aviation-corner-face="${q.face}" data-aviation-bay="${p.id}"`;
+ const names=C.hatchChamferAxes(ship,h).map(a=>['前後','上下','左右'][a]),who=`${esc(C.partLabel(p))} ${esc(q.label)}`;
+ return `<label class="field"><span>口の隅</span><select data-aviation-corner="shape" ${id} aria-label="${who}の口の隅"><option value="square" ${c?'':'selected'}>四角</option><option value="slant" ${c?'selected':''}>斜めに切る</option></select></label>${c?`<div class="hatch-corner-sizes">${names.map((n,i)=>`<label class="field"><span>隅の${n}（m）</span><input type="number" inputmode="decimal" min="0.1" step="any" data-aviation-corner="${i}" ${id} value="${+c[i].toFixed(2)}" aria-label="${who}の隅の${n}（m）"></label>`).join('')}</div>${used&&used.some((v,i)=>v<c[i]-.005)?`<p class="note">口の大きさに合わせ、実際には ${used.map((v,i)=>`${names[i]} ${num(v,1)} m`).join('・')} で切っています。</p>`:''}`:''}`;
+}
+// The size a corner starts with: three tenths of the mouth's shorter side, both ways (45 degrees).
+function hatchCornerStart(h){const b=C.openingBounds(ship,h);if(!b)return null;const s=C.openingSquare(b),d=[0,1,2].map(i=>s[i+3]-s[i]),a=C.hatchAxes(h).axis,m=Math.min(...d.filter((_,i)=>i!==a));return [0,1].map(()=>+Math.max(.1,m*.3).toFixed(m<10?2:1));}
 function aviationSurfacesHTML(p){
  const names={none:'ハッチ化しない',open:'開放型',ray:'シールド'},contacts=C.aviationSurfaceContacts(ship,p),kept=p._packing?.retained??p._clip?.retained??1;
  // A bay left entirely in a cut-away space has no volume to open from.
  const outside=!contacts.some(q=>q.contact)&&kept<.05?'<p class="note neg keep">この区画はほぼ全体が船体の外（切り取った空間など）にあり、使える容積がありません。区画の一部が切り取った面の奥（船体の内側）に入るよう、位置か寸法を調整してください。</p>':'';
- return `<div class="aviation-surfaces"><h4>表面に接触した面の開口</h4><p class="note">運用甲板を船体・外装の表面まで広げ、接触した面（上面・左右・前後）の方式を選びます。下面は滑走路なので開口にできません。腹側から出入りさせるには、船体の腹面を切り抜き、その凹みの壁に接した面を開口にします。開口は区画の位置と大きさに追従します。</p>${outside}${contacts.filter(q=>q.face!=='bottom'||q.kind!=='none'/* 2026-12-06 the lower face is the runway: it is listed only while an older design's opening is still on it, to take that away */).map(q=>`<div class="aviation-surface ${q.contact?'':'inactive'}"><label>${esc(q.label)}<select data-aviation-surface="${q.face}" data-aviation-bay="${p.id}" ${q.contact?'':'disabled'} aria-label="${esc(C.partLabel(p))} ${esc(q.label)}の開口方式"><option value="none" ${q.kind==='none'?'selected':''}>ハッチ化しない</option>${q.face==='bottom'?`<option value="${q.kind}" selected>${names[q.kind]}（以前の設計の開口。腹面には新しく開けられません）</option>`:`<option value="open" ${q.kind==='open'?'selected':''}>開放型</option><option value="ray" ${q.kind==='ray'?'selected':''}>シールド</option>`}</select></label>${q.contact&&q.kind!=='none'?(()=>{const h=ship.hatches.find(h=>h.bay===p.id&&h.face===q.face),style=h&&C.hatchDoorStyle(ship,h)||'none';return `<label class="field"><span>装甲扉</span><select data-aviation-door="${q.face}" data-aviation-bay="${p.id}">${[['none','扉なし'],['lr','左右開き'],['ud','上下開き'],['flap','フラップドア（直接降下用）']].map(([v,name])=>`<option value="${v}" ${style===v?'selected':''}>${name}</option>`).join('')}</select></label>`;})():''}<p class="note">${q.contact?'接触面積 '+num(q.area,1)+' m²':q.kind!=='none'?'未接触 · '+names[q.kind]+'の設定を保持。表面に再び接触すると開口が戻ります。':'船体・外装の表面に接触していません。区画の位置・寸法を調整すると選択できます。'}</p></div>`).join('')}</div>`;
+ return `<div class="aviation-surfaces"><h4>表面に接触した面の開口</h4><p class="note">運用甲板を船体・外装の表面まで広げ、接触した面（上面・左右・前後）の方式を選びます。下面は滑走路なので開口にできません。腹側から出入りさせるには、船体の腹面を切り抜き、その凹みの壁に接した面を開口にします。開口は区画の位置と大きさに追従します。</p>${outside}${contacts.filter(q=>q.face!=='bottom'||q.kind!=='none'/* 2026-12-06 the lower face is the runway: it is listed only while an older design's opening is still on it, to take that away */).map(q=>`<div class="aviation-surface ${q.contact?'':'inactive'}"><label>${esc(q.label)}<select data-aviation-surface="${q.face}" data-aviation-bay="${p.id}" ${q.contact?'':'disabled'} aria-label="${esc(C.partLabel(p))} ${esc(q.label)}の開口方式"><option value="none" ${q.kind==='none'?'selected':''}>ハッチ化しない</option>${q.face==='bottom'?`<option value="${q.kind}" selected>${names[q.kind]}（以前の設計の開口。腹面には新しく開けられません）</option>`:`<option value="open" ${q.kind==='open'?'selected':''}>開放型</option><option value="ray" ${q.kind==='ray'?'selected':''}>シールド</option>`}</select></label>${q.contact&&q.kind!=='none'?(()=>{const h=ship.hatches.find(h=>h.bay===p.id&&h.face===q.face),style=h&&C.hatchDoorStyle(ship,h)||'none';return `<label class="field"><span>装甲扉</span><select data-aviation-door="${q.face}" data-aviation-bay="${p.id}">${[['none','扉なし'],['lr','左右開き'],['ud','上下開き'],['flap','フラップドア（直接降下用）']].map(([v,name])=>`<option value="${v}" ${style===v?'selected':''}>${name}</option>`).join('')}</select></label>${h&&!h.skinAsset?hatchCornersHTML(p,h,q):''}`;})():''}<p class="note">${q.contact?'接触面積 '+num(q.area,1)+' m²':q.kind!=='none'?'未接触 · '+names[q.kind]+'の設定を保持。表面に再び接触すると開口が戻ります。':'船体・外装の表面に接触していません。区画の位置・寸法を調整すると選択できます。'}</p></div>`).join('')}</div>`;
 }
 /* The deck card's lines on its contact with the hangar zones: the worker's figure while it is of the latest state (written again by onEngineStats when it arrives). */
 function deckContactHTML(p){
  const fresh=eng.statsGen>=eng.gen,d=fresh?S?.decks?.[p.id]:null,a=d?d.contact:null;
- return `${a==null?(fresh&&S?.decks?'<p>格納区画との接触 <b>数に入っていません</b>（未配置か、ほかの部品と重なっています）</p>':'<p>格納区画との接触 <b>計算中…</b></p>'):`<p>格納区画との接触 <b>${num(a)} m²</b>${a>0?` · 甲板へ上げる速さ 毎秒 ${num(a*C.K.launchOpen,2)} 機`:''}</p>`}<p class="note">機体をしまうのは格納区画（区画割）だけで、運用甲板は発艦待機の場所です。待機している機体を出し切ったあとは、格納区画がこの甲板に接している広さに応じた速さで次の機体が上がります。${a===0?'<b>いまは格納区画に接していません。</b>':''}</p>`;
+ return `${a==null?(fresh&&S?.decks?'<p>格納区画との接触 <b>数に入っていません</b>（未配置か、ほかの部品と重なっています）</p>':'<p>格納区画との接触 <b>計算中…</b></p>'):`<p>格納区画との接触 <b>${num(a)} m²</b>${a>0?` · 甲板へ上げる速さ 毎秒 ${num(a*C.K.launchOpen,2)} 機`:''}</p>`}<p class="note">機体をしまうのは格納区画（区画割）だけで、運用甲板は発艦待機の場所です。待機している機体を出し切ったあとは、格納区画がこの甲板に接している広さに応じた速さで次の機体が上がります。${a===0?'<b>いまは格納区画に接していません。</b>':''}</p>${fresh&&S?.info?.[p.id]?.cut?'<p class="note neg keep">この甲板は、どの格納区画にもつながっていません（接していないか、間が装甲板や構造物で閉じています）。この甲板の口は、発艦の速さにも発艦待機の機数にも数えません。</p>':''}`;
 }
 function aviationPartHTML(p){
  if(!p||p.k!=='hangar')return '';
@@ -9160,7 +9169,7 @@ function paintDoor(id,color){
 // Saved designs need their outer dimensions once: hull and structures, from the save.
 // v21.2 Ships and aircraft are embarked in one list: every row's type list (and the add control) offers the craft
 // types, the craft of the player's design and the ships that fit a storage bay whole.
-function bayText(p,a){const b=a.bays.find(x=>x.id===p.id),info=S?.info?.[p.id],doors=info?.doors||[];/* 2026-12-06 the operations deck stores nothing: its line does not speak of a use or a capacity */if(p.k==='hangar'&&!p._zone)return `運用甲板 · 内寸 ${dimsText(C.roomShape(p).s)} · 格納なし（発艦待機の場所） · ${info?.acc?`出入口 ${doors.length?doors.map(o=>dimsText(o)).join('・'):'—'}`:'ハッチにつながっていません'}`;return `${C.AVIATION_ROLES[p.airRole||'mixed']||''} · 内寸 ${dimsText(C.roomShape(p).s)} · ${b?`容量 ${aviationSize(b.capacity)}・空き ${aviationSize(Math.max(0,b.sizeLeft))} サイズ`:'格納容量なし'} · ${info?.acc?`出入口 ${doors.length?doors.map(o=>dimsText(o)).join('・'):'—'}`:'ハッチにつながっていません'}`;}
+function bayText(p,a){const mine=a.bays.filter(x=>x.id===p.id||String(x.id).startsWith(p.id+'/')/* 2026-12-28 the pieces plates divide a zone into */),b=mine.length?{capacity:mine.reduce((n,x)=>n+x.capacity,0),sizeLeft:mine.reduce((n,x)=>n+Math.max(0,x.sizeLeft),0)}:null,info=S?.info?.[p.id],doors=info?.doors||[];/* 2026-12-06 the operations deck stores nothing: its line does not speak of a use or a capacity */if(p.k==='hangar'&&!p._zone)return `運用甲板 · 内寸 ${dimsText(C.roomShape(p).s)} · 格納なし（発艦待機の場所） · ${info?.cut?'格納区画につながっていません':info?.acc?`出入口 ${doors.length?doors.map(o=>dimsText(o)).join('・'):'—'}`:'ハッチにつながっていません'}`;return `${C.AVIATION_ROLES[p.airRole||'mixed']||''} · 内寸 ${dimsText(C.roomShape(p).s)} · ${b?`容量 ${aviationSize(b.capacity)}・空き ${aviationSize(Math.max(0,b.sizeLeft))} サイズ`:'格納容量なし'} · ${info?.acc?`出入口 ${doors.length?doors.map(o=>dimsText(o)).join('・'):'—'}`:'ハッチにつながっていません'}${info?.pieces?.some(q=>!q.acc)?` · ${Math.max(1,Math.round(100*info.pieces.reduce((n,q)=>n+(q.acc?0:q.share),0)))}% は装甲板などで切れています`:''}`;}
 // ---------- ground forces ----------
 function groundNumbers(){return S?.ground||C.groundStatus(ship,S);}
 // The troop space is shared: soldiers take a person's volume, stored droids DROID_STORE_M3.
@@ -15366,6 +15375,9 @@ function bindAviation(){
  panel.addEventListener('change',e=>{const t=e.target;
   if('airrole'in t.dataset&&Object.hasOwn(C.AVIATION_ROLES,t.value)){mutate('格納庫の用途',()=>editSel(p=>{if(p.k==='hangar')p.airRole=t.value;}),'parts');renderPanel();return;}
   if(t.dataset.aviationDoor){const p=ship.parts.find(p=>p.id===+t.dataset.aviationBay);if(!p)return;const face=t.dataset.aviationDoor;const door=t.tagName==='SELECT'?t.value:t.checked?'keep':'none',on=door!=='none';mutate('装甲扉の種類',()=>{const targets=[{p,face}];const twin=st.mirror&&p.tw?ship.parts.find(q=>q.id===p.tw):null;if(twin)targets.push({p:twin,face:face==='port'?'stbd':face==='stbd'?'port':face});for(const q of targets){const h=ship.hatches.find(h=>h.bay===q.p.id&&h.face===q.face);if(h){const was=C.isSlidingHatch(ship,h);h.motion=on?'slide':'fixed';if(!on||!was)h.open=on?0:1;if(C.HATCH_DOORS.includes(door))h.door=door;else if(!on)delete h.door;}}},'all');renderPanel();return;}
+  if(t.dataset.aviationCorner){const p=ship.parts.find(p=>p.id===+t.dataset.aviationBay),face=t.dataset.aviationCornerFace,what=t.dataset.aviationCorner,h=p&&ship.hatches.find(h=>h.bay===p.id&&h.face===face);if(!h)return;
+   let next=null;if(what==='shape')next=t.value==='slant'?C.cleanHatchChamfer(h.chamfer)||hatchCornerStart(h):null;else{const v=Number(t.value),c=C.cleanHatchChamfer(h.chamfer);if(!c||t.value===''||!(v>=.1)){renderPanel();return;}c[+what]=v;next=c;}
+   mutate('ハッチの口の隅',()=>{C.setHatchChamfer(ship,h,next);const twin=st.mirror&&p.tw?ship.parts.find(q=>q.id===p.tw):st.mirror&&(face==='port'||face==='stbd')?p:null,f=face==='port'?'stbd':face==='stbd'?'port':face,o=twin&&ship.hatches.find(q=>q!==h&&q.bay===twin.id&&q.face===f);if(o)C.setHatchChamfer(ship,o,next);},'all');renderPanel();return;}
   if(t.dataset.aviationSurface){const p=ship.parts.find(p=>p.id===+t.dataset.aviationBay),face=t.dataset.aviationSurface,mode=t.value;if(!p||!['none','open','ray'].includes(mode))return;const contact=C.aviationSurfaceContacts(ship,p).find(q=>q.face===face);if(!contact?.contact){toast('この面は船体・外装の表面に接触していません');return;}mutate('格納庫の開口方式',()=>{C.setAviationSurfaceMode(ship,p,face,mode);const twin=st.mirror&&p.tw?ship.parts.find(q=>q.id===p.tw):null;if(twin)C.setAviationSurfaceMode(ship,twin,face==='port'?'stbd':face==='stbd'?'port':face,mode);},'all');renderPanel();}
  });
 }
@@ -15782,7 +15794,7 @@ function zonesHTML(){
  // 2026-12-08 #82 (user「貯蔵庫の内容編集が欲しい。ミサイルやガス、乗員物資等」「設計で区画ごと」): each storage zone's usable room is shared out between
  // laser gas, spare rounds and crew supplies; what is left is free hold (cargo). Saved with the design (ship.zoneContents).
  const store=zoneStoreHTML;
- const zrow=z=>zrow0(z)+store(z);
+ const zrow=z=>zrow0(z)+zoneCutNote(z)+store(z);
  const zrow0=z=>z.structure!=null?`<div class="zone-row${st.zone.leaf===z.id?' on':''}"><button type="button" class="zone-pick" data-zone-pick="${z.id}"><i style="background:${css(z.kind)}"></i><span>構造物 ${z.structure}（${esc(C.ZONE_KINDS[z.kind].name)}）</span><b>${zoneM3(z.volume)}</b></button>${z.kind==='empty'?''/* #206: the fold and the window's first lines say it */:'<span class="note">構造物の設定で決まります</span>'}</div>`:`<div class="zone-row${st.zone.leaf===z.id?' on':''}"><button type="button" class="zone-pick" data-zone-pick="${z.id}"><i style="background:${css(z.kind)}"></i><span>区画 ${z.id}</span><b>${zoneM3(z.volume)}</b></button><select data-zone-kind="${z.id}" aria-label="区画 ${z.id} の種類">${kinds.map(([k,v])=>`<option value="${k}"${k===z.kind?' selected':''}>${v.name}</option>`).join('')}</select><span class="zone-split">${ZONE_AXES.map((n,a)=>`<button type="button" class="btn" data-zone-split="${z.id}:${a}">${n}に割る</button>`).join('')}</span></div>`;
  const crow=c=>{const [lo,hi]=c.range;return `<div class="zone-cut${st.zone.cut===c.id?' on':''}"><button type="button" class="zone-pick" data-zone-cut-pick="${c.id}"><span>仕切り ${c.id}（${ZONE_AXES[c.axis]}）</span><b data-zone-cut-label="${c.id}">${zonePos(c.at)}</b></button><input type="range" data-zone-cut="${c.id}" min="${lo}" max="${hi}" step="any" value="${c.at}" aria-label="仕切り ${c.id} の位置"${hi>lo?'':' disabled'}><button type="button" class="btn" data-zone-merge="${c.id}">仕切りを外す</button>${zoneCutArmorRow(c)/* 2026-12-22 #186 (user「区画壁の装甲は区画メニューの仕切りに装甲圧を決められるようにして」): on every partition's card, not only the picked one's */}</div>`;};
  const totals=Object.entries(C.ZONE_KINDS).filter(([k,v])=>!v.structureOnly||R.total[k]>0||R.zones.some(z=>z.kind===k&&!Number.isFinite(z.volume))).map(([k,v])=>`<div><dt><i class="zone-dot" style="background:${css(k)}"></i>${v.name}</dt><dd>${zoneM3(R.total[k]??0)}</dd></div>`).join('');
@@ -15793,8 +15805,14 @@ function zoneOverlayLines(){
  for(const z of R.zones){if(!(z.volume>0))continue;const c=C.ZONE_KINDS[z.kind].color,on=st.zone.leaf===z.id;if(!on&&emptyStructureZone(z))continue/* 2026-12-24 #206 */;ls.box(z.box,[c[0],c[1],c[2],on?255:150]);if(on){const b=z.box,g=1e-3;ls.box([b[0]+g,b[1]+g,b[2]+g,b[3]-g,b[4]-g,b[5]-g],[255,255,255,220]);}}
  for(const q of R.cuts){const b=q.box.slice(),on=st.zone.cut===q.id,col=on?[255,235,120,255]:[255,255,255,110];b[q.axis]=b[q.axis+3]=q.at;ls.box(b,col);
   if(on){const u=(q.axis+1)%3,v=(q.axis+2)%3,P=(a,c)=>{const o=[0,0,0];o[q.axis]=q.at;o[u]=a;o[v]=c;return o;};ls.seg(P(b[u],b[v]),P(b[u+3],b[v+3]),col);ls.seg(P(b[u+3],b[v]),P(b[u],b[v+3]),col);}}
+ for(const b of cutBoxes()){ls.box(b,[255,90,80,255]);for(const [i,j] of [[1,4],[4,1]]){ls.seg([b[0],b[i],b[2]],[b[3],b[j],b[2]],[255,90,80,255]);ls.seg([b[0],b[i],b[5]],[b[3],b[j],b[5]],[255,90,80,255]);}}
  return ls.out();
 }
+// 2026-12-28 (user「装甲で区切られててどこの運用甲板にも繋がってない格納区画とどこの格納区画にも繋がってない運用甲板がある」): what no craft gets out of, marked red with a cross: the pieces of
+// the hangar zones that reach no mouth, and the decks with a mouth that no hangar zone reaches. The figures are the worker's (S.info), of the design's latest state only.
+function zoneCutShare(id){const i=eng.statsGen>=eng.gen?S?.info?.[C.ZONE_ID_BASE+id]:null;return !i?0:i.pieces?i.pieces.reduce((n,q)=>n+(q.acc?0:q.share),0):i.acc?0:1;}
+function cutBoxes(){return eng.statsGen>=eng.gen&&S?.cutBoxes||[];}
+function zoneCutNote(z){if(z.kind!=='hangar')return '';const v=zoneCutShare(z.id);return v>0?`<span class="note neg keep">${v<1?`この区画の ${Math.max(1,Math.round(100*v))}% は`:'この区画は'}どの発着口にもつながっていません（透視の赤い箱）</span>`:'';}
 // 2026-12-06 (user「区画は内装構造物として確認でき、実際に詰められてるようにして」): in the see-through view,
 // every zone is drawn as the solid it is (2026-12-11 #110: whatever parts stand in it; parts belong in the empty zone).
 let zoneFillKey='',zoneFillShell=null,zoneFillLate=0;
@@ -15853,7 +15871,7 @@ function refreshZoneFill(force){
  view.upload('zoneCrew',geo?.crew||new Gfx.Geo(4));view.upload('zoneFill',geo?.other||new Gfx.Geo(4));view.upload('zoneCmd',geo?.cmd||new Gfx.Geo(4))/* #153 */;view.upload('zonePick',geo?.pick||new Gfx.Geo(4));requestDraw();
 }
 function refreshZoneOverlay(force){
- if(!view)return;refreshZoneFill(force);const key=zoneActive()?JSON.stringify([ship.zones||null,st.zone.leaf,st.zone.cut,eng.adoptedGen]):'off';if(!force&&key===zoneOverlayKey)return;zoneOverlayKey=key;view.setLines('zones',zoneOverlayLines());requestDraw();
+ if(!view)return;refreshZoneFill(force);const key=zoneActive()?JSON.stringify([ship.zones||null,st.zone.leaf,st.zone.cut,eng.adoptedGen,cutBoxes()]):'off';if(!force&&key===zoneOverlayKey)return;zoneOverlayKey=key;view.setLines('zones',zoneOverlayLines());requestDraw();
 }
 function zoneMoveLive(id,at){
  beginDrag('仕切りを動かす');const r=C.zoneMove(ship,id,at);if(!r.ok)return null;clearTimeout(zoneArmorLater);zoneArmorLater=-1;

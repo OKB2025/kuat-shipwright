@@ -52,7 +52,8 @@ test('a squad whose halves take turns goes at half its pace, and its losses go b
 });
 
 test('from orbit a squad comes down in its own carrier, and nobody loses it on the way', () => {
- let down = 0, lost = 0;for (const [foe, mission, seed, kind] of [['republic', 'behead', 31, 5], ['cis', 'assault', 15, 2]]) {
+// 2026-12-28 (user「年代どおり」, #396) seed 14, not 15: the landing craft have their era's speed, and in 15 the Empire has won before its second wave is down. Over seeds 10 to 23 it was 14 squads a battle before and 12 after, and the Empire wins as often.
+ let down = 0, lost = 0;for (const [foe, mission, seed, kind] of [['republic', 'behead', 31, 5], ['cis', 'assault', 14, 2]]) {
   const b = clash(foe, mission, seed, kind), was = new Set(), n0 = b.units.filter(u => u.sq).reduce((n, u) => n + u.n0, 0);G.start(b);assert.ok(b.sides[0].lift.craft.length);
   while (!b.result && b.time < 1300) {
    G.step(b, 1);for (const u of b.units) { if (!u.sq || was.has(u.id) || !(u.n > 0)) continue;was.add(u.id);if (u.walks) continue;/* his carrier went down before him */const c = carOf(b, u);assert.ok(u.in && c && u.in === c.v.id, 'he is in it when it leaves the craft');down++; }
