@@ -13,7 +13,9 @@ const inside=q=>SOLID.some(o=>[0,1,2].every(a=>q[a]>=o.b[a]&&q[a]<=o.b[a+3])&&in
 test('the operations deck and the hangar zone lie wholly in the ship, none of either in the open',()=>{
  let n=0;grid(C.partAABB(bay),[14,6,12],q=>{if(!C.inPart(bay,q))return;n++;assert.ok(inside(q),'the deck at '+q.map(Math.round));});assert.ok(n>600,n+' points');
  const Z=[];(function walk(z,b){if(!z.a){if(z.kind==='hangar')Z.push(b);return;}const l=b.slice(),h=b.slice();l[z.axis+3]=z.at;h[z.axis]=z.at;walk(z.a,l);walk(z.b,h);})(s.zones.root,[0,0,-376,1436,260,376]);
- assert.equal(Z.length,1);grid(Z[0],[14,6,8],q=>assert.ok(inside(q),'the hangar zone at '+q.map(Math.round)));
+ // 2026-12-30 (docs/coarse-zones-2026-12-30.md): the zone is the whole of the hull between its two bulkheads, so its cuts run past the plating; what counts as zone is the part of it within the ship
+ assert.equal(Z.length,1);let z=0;grid(Z[0],[14,6,8],q=>{if(inside(q))z++;});const box=Z[0],full=(box[3]-box[0])*(box[4]-box[1])*(box[5]-box[2]),row=C.zoneMeasure(s).rows.find(r=>r.kind==='hangar');
+ assert.ok(row.volume<full*(z/(14*6*8)+.1),`${row.volume} m³ of zone, ${z} of 672 points of its box within the ship`);
 });
 test('nothing of the hangar hangs below the belly: the frame round the well is gone, and the lamps and gear stand in the well',()=>{
  for(const re of [/舷側の張出部分/,/側壁と外縁/,/横桁/,/前部誘導灯/,/舷側の誘導灯/])assert.equal(s.parts.some(q=>re.test(q.label||'')),false,String(re));
@@ -27,7 +29,7 @@ test('one mouth, in the after end of the forward belly plate, looking aft and do
 });
 test('the design has no complaint, all 44 planned craft can fly, and what the ship carries and weighs is what it was',()=>{
  const S=C.computeStats(s);assert.deepEqual(J(S.warnings.map(w=>w.text)),[]);const a=S.plannedAviation;assert.equal(a.embarkedCount,44);assert.equal(a.combatDeployable,44);
- near(a.capacity,227,6,'room for craft');near(S.mass/936038169,1,.002,'mass');near(S.crew/11670,1,.03,'crew');assert.equal(s.fits.length,50);assert.equal(s.fits.some(f=>f.float),false);
+ near(a.capacity,285,6,'room for craft')/* 227 before 2026-12-30, the zone cut out of the hull to that size; what is planned stays 44 */;near(S.mass/936038169,1,.002,'mass');near(S.crew/11670,1,.03,'crew');assert.equal(s.fits.length,50);assert.equal(s.fits.some(f=>f.float),false);
  for(const q of s.parts)assert.notEqual(q.form,'reference');
 });
 test('the planned craft go out and come home, none lost, with the ship under way in a turn',()=>{
