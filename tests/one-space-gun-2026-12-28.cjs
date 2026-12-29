@@ -52,3 +52,12 @@ test('the stronghold of the generator is near the fortress, on dry land', () => 
  for (const seed of [7, 8, 9]) { const w = world([troops('A')], [ship('munificent', 'M')], {seed, siege: {attacker: 0, fort: 1, shield: true}}), A = unit(w, 'A'), M = unit(w, 'M');M.sys = w.groups.get(M.group).sys = (w.siege.sys + 1) % w.sector.systems.length;w.skyShields[w.siege.sys].broken = {t: 0};w.skyShields[w.siege.sys].tt = 0;const r = G.orderLanding(w, A.group, {live: true, goal: 'shield'});assert.ok(r.ok, r.why);assert.ok(r.landing.gen);
   const p = S.at(r.landing.place, 1500, 1000, 0);assert.ok(Math.hypot(p[0], p[2]) > 2e4 && Math.hypot(p[0], p[2]) < 1.9e5, String(p)); }
 });
+test('2026-12-29 a ship that is as good as over the field fires from where it comes to rest, as it lies; one well to the side goes to its place first', () => {
+ const run = x => { const w = world([troops('P'), ship('imperial2', 'I')], [ship('munificent', 'M')]), [P, I, M] = ['P', 'I', 'M'].map(n => unit(w, n));M.pos = [9e5, 0, 0];M.out = '電源喪失';I.pos = [x, 0, 6000];I.velocity = [0, 0, 0];I.yaw = 2;const from = I.pos.slice();G.orderLanding(w, P.group);
+  for (let i = 0; i < 4 * 8 && !I.fireMission; i++) R.step(w, .25);assert.ok(I.fireMission, 'sent to fire');return {off: Math.hypot(I.fireMission.post[0] - from[0], I.fireMission.post[2] - from[2]), turn: Math.abs(I.fireMission.yaw - 2)}; };
+ const near = run(12000), far = run(80000);assert.ok(near.off < 3000 && near.turn < .1, JSON.stringify(near));assert.ok(far.off > 20000, JSON.stringify(far));
+});
+test('2026-12-29 two ships over the field get places apart from each other, also when both lie close together', () => {
+ const w = world([troops('P'), ship('imperial2', 'I'), ship('imperial2', 'J')], [ship('munificent', 'M')]), [P, I, J, M] = ['P', 'I', 'J', 'M'].map(n => unit(w, n));M.pos = [9e5, 0, 0];M.out = '電源喪失';P.pos = [40000, 0, 0];I.pos = [0, 0, 0];J.pos = [300, 0, 0];for (const u of [P, I, J]) u.velocity = [0, 0, 0];
+ G.orderLanding(w, P.group);for (let i = 0; i < 4 * 8; i++) R.step(w, .25);const l = [P, I, J].map(u => u.fireMission?.post).filter(Boolean);assert.equal(l.length, 3);for (let i = 0; i < 3; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(l[i][0] - l[j][0], l[i][2] - l[j][2]) > 2000, JSON.stringify(l));
+});
