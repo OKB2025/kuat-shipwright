@@ -9,7 +9,7 @@
 | 段 | 決める人 | 決める物 | 場所 |
 | --- | --- | --- | --- |
 | 艦隊 | プレイヤー（敵は司令部のAI） | 攻撃、制圧、防御、対象、ドクトリン、出たカードを実行するか | `sides[].stance`、`sides[].fleetDoctrine`、`ACTION_CARDS` |
-| 任務群 | 副官 `draftMissions`（プレイヤーは群を選べば手直しできる） | 8つの行動と合図 | `g.missions` |
+| 任務群 | 副官 `draftMissions`（プレイヤーは群を選べば手動できる） | 8つの行動と合図 | `g.missions` |
 | 各艦 | 今までの仕組み | 撃つ艦と動く艦の分担、間合い | 変えていない |
 
 **効くのは `sides[].staff: true` の側だけ**（世界には `w.staffed` が立つ）。メニューの艦隊戦と任務マップの戦闘は両軍とも true、チュートリアルと物語のキャンペーン（`campaignWorld`）には無い。staff の無い世界と、任務の無い群は、前と同じ結果になる（siege の指紋試験で確かめている）。
@@ -19,7 +19,7 @@
 射撃 fire、突入 rush、確保 keep、護衛 ward、偵察 scout、対地射撃 land、待機 wait、後退 back。
 
 - 1つの群は任務の列を持ち、終わっていない最初の1つに従う。`{kind, to, reach, limit, start, ring, stand, until, ttl, from}`。`from` は draft（副官）、card、player、ai。
-- 任務が決めるのは群の命令 `g.auto` と間合い `missionRange` だけ。`g.order` が auto でない間（手直し中）は任務は待つ。
+- 任務が決めるのは群の命令 `g.auto` と間合い `missionRange` だけ。`g.order` が auto でない間（手動中）は任務は待つ。
 - 合図 `MISSION_CUES`：すぐ、味方の群が撃ち始めたら、目標が倒れたら、味方の群が削られたら、敵が近づいたら、手で合図。
 - 損害の許容 `limit`：軽いうちに（75%）、半分まで（50%）、最後まで ★。許した所まで来ると後退に変わり、`g.relief.held` で勝手に前へ戻らない。
 - 対地射撃は、惑星への攻撃の版が本体に入るまでは「地上の目標がありません」と答える。

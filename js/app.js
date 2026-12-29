@@ -20009,7 +20009,7 @@ const foOn = () => !!voy.w?.sides[0]?.staff;
 // What the staff has worked out, read once for each drawing.
 const foInfo = () => { const n = performance.now();if (deck.foW !== voy.w || !(n - deck.foT < 60)) { deck.foI = R.stanceInfo(voy.w, 0);deck.foT = n;deck.foW = voy.w; }return deck.foI; };
 const foGroup = id => foInfo()?.groups.find(g => g.gid === id) || null, foStale = () => { deck.foT = 0; };
-const foTagText = id => { const q = foGroup(id);return !q ? '' : q.act ? {scout: '偵察'}[q.act] || q.name : q.byHand ? '手直し' : '任せる'; };
+const foTagText = id => { const q = foGroup(id);return !q ? '' : q.act ? {scout: '偵察'}[q.act] || q.name : q.byHand ? '手動' : '任せる'; };
 const foClock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function foTarget(to) { if (!to) return '';const w = voy.w;if (to.unit != null) { const u = w.units.get(to.unit);return u ? u.side === 0 ? u.name : voyStage(u) >= 5 ? u.name : '見分けていない艦' : ''; }if (to.group != null) return w.groups.get(to.group)?.name || '';return to.point ? '指定の場所' : ''; }
 // ---- nothing selected: the fleet, its cards ----
@@ -20083,7 +20083,7 @@ function foLines(ctx, P) {
  for (const q of I.groups) {
   const g = w.groups.get(q.gid);if (!g || g.sys !== sys || g.transit) continue;const us = deckHere(g.units).filter(u => !R.pendingWarp(u)), c = mid(us);if (!c) continue;const lead = us.find(u => u.id === g.flag) || us[0], t = ['fire', 'rush', 'scout', 'keep', 'ward'].includes(q.act) && g.auto?.type === 'attack' ? w.units.get(g.auto.target) : null, at = t ? voyContactPos(t) : q.act && g.auto?.type === 'move' && !g.auto.search ? g.auto.point : null;
   if (at && !moved.has(g.id)) arrow(P(lead.pos), P(at), t ? 'rgba(255,138,112,.9)' : 'rgba(143,216,245,.85)', true);
-  if (!g.spool) label([c[0], c[1] + 16], `${no(g.id) ?? ''} ${q.act ? q.name : q.byHand ? '手直し' : '任せる'}`.trim(), q.card || q.act === 'rush' ? '#f0a03a' : 'rgba(14,38,54,.92)', q.card || q.act === 'rush' ? '#1a1006' : '#dff3fb', q.card || q.act === 'rush' ? '#f0a03a' : 'rgba(110,200,240,.6)');
+  if (!g.spool) label([c[0], c[1] + 16], `${no(g.id) ?? ''} ${q.act ? q.name : q.byHand ? '手動' : '任せる'}`.trim(), q.card || q.act === 'rush' ? '#f0a03a' : 'rgba(14,38,54,.92)', q.card || q.act === 'rush' ? '#1a1006' : '#dff3fb', q.card || q.act === 'rush' ? '#f0a03a' : 'rgba(110,200,240,.6)');
  }
  for (const l of open?.lines || []) { const a = P([l.from[0], 0, l.from[1]]), b = P([l.to[0], 0, l.to[1]]);arrow(a, b, '#f0a03a', false, 3.4); }
  ctx.restore();

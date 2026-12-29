@@ -15095,7 +15095,6 @@ Object.assign(root.KS_EN.terms,{
  "この戦いでは艦隊の任務を使いません": "This battle has no fleet missions",
  "出る場所を選んでください": "Choose where to come out",
  "指定の場所": "Chosen place",
- "手直し": "By hand",
  "任せる": "To the staff",
  "全力の攻撃隊": "All-Out Strike",
  "出せる攻撃隊をすぐ全部出す": "Launch every strike that is ready",

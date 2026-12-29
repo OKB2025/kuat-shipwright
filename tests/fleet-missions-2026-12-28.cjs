@@ -115,6 +115,17 @@ test('the strikes\' time runs out though contact is lost; the staff takes a grou
  const c=battle({A:[['victory'],['tector']],B:[['munificent'],['recusant']],ai:[false,true],d:90});R.step(c.w,2.5);const t=c.u('munificent-B00');assert.equal(R.setAct(c.w,0,c.g('A1').id,{kind:'fire',to:{unit:t.id}}).ok,true);R.step(c.w,2.5);assert.equal(R.stanceInfo(c.w,0).groups.find(g=>g.gid===c.g('A1').id).byHand,true);t.out='x';t.dead=true;R.step(c.w,4.5);assert.equal(R.missionNow(c.g('A1'))?.from,'draft');
  const q=battle({A:[['tector'],['victory'],['imperial2']],B:[['munificent']],ai:[false,true],d:90});R.step(q.w,2.5);const wait=q.gs(0).find(g=>g.missions[0].kind==='wait');assert.ok(wait);for(const g of q.gs(0))if(g!==wait)g.missions=[{...g.missions[0],kind:'back',was:'fire',state:'go'}];R.step(q.w,2.5);assert.equal(wait.missions[0].kind,'fire');
 });
+test('user「基本は作戦に従い自動で動くようになるはず」: a player who touches nothing fights from the first contact to the decision, on 攻撃, 制圧 and 防御',()=>{
+ for(const kind of ['attack','control','defend']){const b=battle({A:[['imperial2'],['victory'],['vindicator','vindicator']],B:[['providence'],['munificent','munificent','munificent'],['recusant']],ai:[false,true],d:100}),{w}=b;R.setStance(w,0,{kind});const own=new Set(b.gs(0).map(g=>g.id));let t=0;for(;t<420&&!w.result;t++){R.step(w,1);for(const id of own){const g=w.groups.get(id);if(g)assert.equal(g.order.type,'auto');}}assert.ok(w.result,kind+' '+t);}
+});
+test('a group taken in hand is 手動 and alone in it; 任せる gives it back, and its ships with it',()=>{
+ const b=battle({A:[['imperial2'],['victory'],['tector']],B:[['munificent'],['recusant']],ai:[false,true],d:120}),{w}=b,row=n=>R.stanceInfo(w,0).groups.find(g=>g.gid===b.g(n).id);R.step(w,2.5);
+ for(const o of [{type:'course',hdg:1.2},{type:'move',point:[-60000,0,40000]},{type:'hold'}]){const g=b.g('A1');R.orderGroup(w,g.id,o);const others=['A2','A3'].map(n=>JSON.stringify(R.missionNow(b.g(n)).kind));R.step(w,4.5);assert.equal(row('A1').name,'手動',o.type);assert.equal(row('A1').byHand,true);assert.equal(g.order.type,o.type);for(const n of ['A2','A3']){assert.equal(row(n).byHand,false);assert.ok(row(n).act);}void others;
+  assert.equal(R.setAct(w,0,g.id,null).ok,true);R.step(w,4.5);assert.equal(row('A1').byHand,false);assert.ok(row('A1').act);assert.ok(g.units.every(id=>w.units.get(id).order.type==='group'));}
+});
+test('all of the player\'s groups worn past what his doctrine lets them lose: his staff breaks off, or fights to the end',()=>{
+ const b=battle({A:[['vindicator'],['vindicator']],B:[['providence']],ai:[false,true],d:90}),{w}=b;R.step(w,2.5);for(const g of b.gs(0))g.missions=[{...g.missions[0],kind:'back',was:'fire',state:'go',b:w.battles.get(5).t0}];R.step(w,2.5);R.step(w,2);assert.ok(b.gs(0).some(g=>g.relief?.st==='leave'),JSON.stringify(b.gs(0).map(g=>g.relief)));
+});
 test('the enemy\'s headquarters chooses between defence and attack once it has seen him',()=>{
  const b=battle({A:[['vindicator']],B:[['imperial2'],['victory']],ai:[true,false],d:90}),{w}=b;w.sides[0].home=[5];w.sides[0].stance=null;delete w.battles.get(5).stood0;R.step(w,2.5);assert.equal(R.stanceInfo(w,0).kind,'defend');
 });
