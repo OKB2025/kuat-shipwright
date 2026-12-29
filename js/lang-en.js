@@ -15007,6 +15007,7 @@ Object.assign(root.KS_EN.terms,{
  "{0}には、この戦い方に向く開けた平地がありません。下の地形の演習場で戦います。": "{0} has no open level ground suited to this kind of battle. It will be fought on a training ground of the terrain below.",
  // <fleet-missions-2026-12-28> The fleet's mission, its doctrine and the action cards (docs/fleet-missions-2026-12-28.md).
  "出さない": "Never",
+ "前の群が撃ち合っている": "The groups in front are in the fight",
  "{0}は{1}後に着く。敵は{2}へ向かっている": "{0} arrives in {1}. The enemy is heading for {2}",
  "{0}は{1}後に着く。敵に近いのは{2}": "{0} arrives in {1}. Nearest to the enemy: {2}",
  "目標が見えなくなった": "The target was lost from sight",

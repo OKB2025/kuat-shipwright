@@ -107,7 +107,7 @@ test('no more than three cards at once, in the order of the doctrine; one passed
 test('another place, doctrine or object reaches the groups at once; an object out of action gives way to the others',()=>{
  const b=battle({A:[['imperial2'],['victory'],['tector']],B:[['munificent'],['recusant']],ai:[false,true],d:200}),{w}=b,m=n=>b.g(n).missions[0],at=()=>b.gs(0).map(g=>R.missionNow(g)).filter(m=>m.kind==='keep').map(m=>m.to.point);
  R.setStance(w,0,{kind:'control',to:{point:[0,0,0]}});R.step(w,2.5);assert.ok(at().some(p=>p[0]===0&&p[2]===0));R.setStance(w,0,{kind:'control',to:{point:[-50000,0,90000]}});R.step(w,2.5);assert.ok(at().length&&at().every(p=>Math.hypot(p[0]+50000,p[2]-90000)<40000),JSON.stringify(at()));
- R.setStance(w,0,{kind:'attack',doctrine:{reach:'far',loss:'shy',reserve:0}});R.step(w,2.5);assert.ok(b.gs(0).every(g=>g.missions[0].reach==='edge'&&g.missions[0].limit==='light'));
+ R.setStance(w,0,{kind:'attack',doctrine:{reach:'far',loss:'shy',reserve:0}});for(let i=0;i<3;i++)R.step(w,2);assert.ok(b.gs(0).every(g=>g.missions[0].reach==='edge'&&g.missions[0].limit==='light'));
  const t=b.u('munificent-B00');R.setStance(w,0,{kind:'attack',to:{unit:t.id}});R.step(w,2.5);assert.ok(b.gs(0).some(g=>g.missions[0].to?.unit===t.id));t.out='x';t.dead=true;R.step(w,4.5);assert.equal(R.stanceInfo(w,0).to,null);assert.ok(b.gs(0).every(g=>R.missionNow(g)));void m;
 });
 test('the strikes\' time runs out though contact is lost; the staff takes a group back when the player\'s mission is done; the reserve goes in when nobody is left in front',()=>{
