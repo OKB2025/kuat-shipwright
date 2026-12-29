@@ -24173,7 +24173,7 @@ function gsModels() {
  (async () => { for (const k of want) { if (gs.b !== b) return; try { const a = await gsModel(k); if (gs.b === b) gs.assets.set(k, a); } catch (e) { console.warn('ground battle: no model', k, e?.message || e); } } })();
 }
 // The first picture: the landing zone from the south, or the field from the player's side.
-function gsStart() { const b = gs.b, a = b.sides.find(s => s.role === 'attack'), mine = b.units.filter(u => u.side === 0 && u.landed && u.n > 0), c = view.cam; let [x, y] = Array.isArray(b.map.lz) ? b.map.lz : [a?.lz ?? 1500, b.map.H - 250]; if (mine.length && a?.id !== 0) { x = mine.reduce((s, u) => s + u.pos[0], 0) / mine.length; y = mine.reduce((s, u) => s + u.pos[1], 0) / mine.length; c.th = -Math.PI / 2; } gs.focus = [x, y]; gs.h = gsGround(x, y); }
+function gsStart() { const b = gs.b, a = b.sides.find(s => s.role === 'attack'), mine = b.units.filter(u => u.side === 0 && u.landed && u.n > 0), c = view.cam; let [x, y] = Array.isArray(b.map.lz) ? b.map.lz : [a?.lz ?? 1500, b.map.H - 250]; if (mine.length && a?.id !== 0) { x = mine.reduce((s, u) => s + u.pos[0], 0) / mine.length; y = mine.reduce((s, u) => s + u.pos[1], 0) / mine.length; c.th = -Math.PI / 2; } if (b.map.free && mine.length) { const m = [0, 1].map(i => mine.reduce((s, u) => s + u.pos[i], 0) / mine.length), l = mine.filter(u => u.kind !== 'fort'), q = (l.length ? l : mine).reduce((p, u) => { const d = Math.hypot(u.pos[0] - m[0], u.pos[1] - m[1]) - (u.kind === 'veh' ? 400 : 0); return !p || d < p.d ? {d, u} : p; }, null).u; [x, y] = q.pos; const f = b.map.objectives[2].pos; c.th = Math.atan2(y - f[1], x - f[0]); }/* a field without an edge is too wide to see from its middle: behind one of those that stand there, looking to the enemy */ gs.focus = [x, y]; gs.h = gsGround(x, y); }
 
 // ---------- the figures ----------
 // Where the i-th of a unit's vehicles or soldiers stands beside its middle (m ahead, m to the right).
@@ -24820,7 +24820,7 @@ const GD_ROOM = 1200/* m */;
 function gdFrame(M) {
  if (!M.free) return {x: 0, y: 0, w: M.W, h: M.H};const b = GV.b;let F = GV.frame;if (F?.m === M && (GV.z > 1 || b.time - F.t < 5 && b.phase === F.phase)) return F;
  const l = [...M.objectives.map(o => o.pos), M.lz];for (const u of b.units) if (u.landed && u.n > 0 && !u.in && gdUnitVisible(b, u) && !(u.kind === 'veh' && Math.hypot(u.pos[0] - M.lz[0], u.pos[1] - M.lz[1]) > 6e4)) l.push(u.pos);
- const out = i => Math.min(...l.map(p => p[i])) - GD_ROOM, on = i => Math.max(...l.map(p => p[i])) + GD_ROOM, a = [out(0), out(1)], z = [on(0), on(1)], was = F?.m === M && F.phase === b.phase ? F : null, x = was ? Math.min(was.x, a[0]) : a[0], y = was ? Math.min(was.y, a[1]) : a[1];
+ const wide = Math.max(...[0, 1].map(i => Math.max(...l.map(p => p[i])) - Math.min(...l.map(p => p[i])))), room = Math.max(GD_ROOM, wide * .1), out = i => Math.min(...l.map(p => p[i])) - room, on = i => Math.max(...l.map(p => p[i])) + room, a = [out(0), out(1)], z = [on(0), on(1)], was = F?.m === M && F.phase === b.phase ? F : null, x = was ? Math.min(was.x, a[0]) : a[0], y = was ? Math.min(was.y, a[1]) : a[1];
  return GV.frame = {m: M, t: b.time, phase: b.phase, x, y, w: (was ? Math.max(was.x + was.w, z[0]) : z[0]) - x, h: (was ? Math.max(was.y + was.h, z[1]) : z[1]) - y};
 }
 // As near as the map may be drawn: 1 m to .55 of a pixel, as at six times the old field on a phone.
