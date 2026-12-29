@@ -9,17 +9,44 @@ const fly=async(name,throttle=.7)=>{space(true);const {s,p}=made(name),t=await f
  each=()=>{u.propulsion={...(u.propulsion||{}),actualAccelMps2:u.p.propulsion.ratedAccelMps2*Math.min(1,t.thrustWant||0),motionScale:undefined,actualInputW:1,outputRatio:t.thrustWant};},go=s=>step(s,{each,dt:1/20}),at=()=>{const a=call('trialAttitude');return {h:a.heading,p:a.pitch*deg,b:a.bank*deg};};look([1,0,0]);t.throttle=throttle;go(3);return {t,u,go,at};};
 const turned=(a,b)=>((b-a+540)%360)-180;
 
-test('a craft\'s stick to the side leans it over and turns it that way, in height; let go, it comes back level and the turn stops',async()=>{
+// 2026-12-30 (user「右、左をロール、そしてラダーペダルを入れる形に操作を変えたい」): was a stick that banked the craft into a level turn and brought it back upright.
+test('a craft\'s stick to the side rolls it and nothing else; let go, it stays banked and flies on; banked and pulled, it turns; 「水平」 brings it upright',async()=>{
+ const {t,go,at}=await fly('x_wing_remodel');assert.equal(t.craft,true);
+ for(const x of [.6,-.6]){const a=at();t.stick={x,y:0};go(.5);t.stick={x:0,y:0};go(1.5);const b=at();assert.equal(Math.sign(b.b),Math.sign(x));assert.ok(Math.abs(b.b)>10,`rolls ${b.b}`);assert.ok(Math.abs(turned(a.h,b.h))<1&&Math.abs(b.p-a.p)<1,'the nose stays where it was');
+  go(3);assert.ok(Math.abs(at().b-b.b)<.5,'and the bank stays');const c=at();t.stick={x:0,y:1};go(1);t.stick={x:0,y:0};go(.5);assert.ok(turned(c.h,at().h)*Math.sign(x)>3,'pulled, it turns to the side it leans to');call('trialCommand','neutral');go(5);assert.ok(Math.abs(at().b)<.5&&Math.abs(at().p)<.5);}
+ flight.stop();
+});
+test('the two pedals swing the nose, the deeper the faster, against each other when both are down; keys and the gamepad work them too; a ship has none',async()=>{
+ const {t,go,at}=await fly('x_wing_remodel'),of=f=>{const a=at();t.feet=f;go(1);t.feet=null;const b=at();go(1);call('trialCommand','neutral');go(3);return {d:turned(a.h,b.h),b:b.b,p:b.p-a.p};},r=of({l:0,r:1}),half=of({l:0,r:.5}),l=of({l:1,r:0}),both=of({l:1,r:1});
+ assert.ok(r.d>5&&Math.abs(r.b)<3&&Math.abs(r.p)<3,JSON.stringify(r));assert.ok(half.d>0&&half.d<r.d*.7);assert.ok(l.d<-5);assert.ok(Math.abs(both.d)<.2);
+ const hold=(...k)=>{t.keys.clear();for(const c of k)t.keys.add(c);run(app.match(/const TRIAL_HOLD=[^\n]*/)[0].replace('const ','var '));run(app.match(/function trialKeyStick\(\)\{[^\n]*/)[0]);call('trialKeyStick');};
+ hold('KeyE');assert.equal(call('trialFeetInput'),1);assert.equal(call('trialStickInput').x,0);hold('KeyA');assert.equal(call('trialFeetInput'),0);assert.equal(call('trialStickInput').x,-1);hold();t.padFeet=-1;assert.equal(call('trialFeetInput'),-1);t.padFeet=0;flight.stop();
+ const s=await fly('cr90');s.t.feet={l:0,r:1};assert.equal(call('trialFeetInput'),0);hold('KeyE');assert.equal(call('trialStickInput').x,1,'Q and E roll a ship');hold();s.t.feet=null;flight.stop();
+});
+// The panel itself, with nothing else on it.
+const hud=/const TRIAL_ICON=[^]*?\n(?=function trialBindHud\()/.exec(app)[0],panel=(style,craft)=>{const x=vm.createContext({style,craft});vm.runInContext(`const C={VOLLEY:{name:{}}},ship=null,esc=String,GUN_MODES={free:{name:'',short:''}},TRIAL_MSL_AIM_NAME={auto:''},trial={craft,ground:false,launchers:[],p:{}},f=()=>'',trialWhere=f,trialFoilButtonHTML=f,trialCamName=f,trialSandbox=f,trialPlaceCan=f,trialSys=()=>({name:''}),trialStartFree=f,trialStartOpt=()=>({name:''}),trialCanSpawn=f,trialWingCan=f,trialFlyingCraft=f,trialStillText=f,trialGunSwitchButtons=f,trialDefenseEnabled=f,trialThrottleCommand=()=>0,trialGateButtonHTML=f,trialLandButtonHTML=f,trialRudderText=f,trialMissileHudState=()=>({text:''}),trialSwKinds=()=>[],trialHasFoils=f,TRIAL_STICK={roll:'ロールとペダル',turn:'傾けて曲がる'},trialStickStyle=()=>style,trialRolls=()=>craft&&style==='roll';${hud}`,x);return vm.runInContext('trialHudHTML()',x);};
+// 2026-12-30 (user「操縦桿方式は今の方式も残しつつ選べる形にして」): the way of 2026-12-28 stays, to be picked.
+test('flown by 「傾けて曲がる」 a craft\'s stick to the side leans it over and turns it that way, in height; let go, it comes back level and the turn stops',async()=>{
+ call('trialStickSet','turn');
  const {t,go,at}=await fly('x_wing_remodel');assert.equal(t.craft,true);
  for(const x of [.8,-.8]){const a=at();t.stick={x,y:0};go(3);const b=at();assert.equal(Math.sign(b.b),Math.sign(x));assert.ok(Math.abs(b.b)>35&&Math.abs(b.b)<60,`leans ${b.b}`);assert.ok(turned(a.h,b.h)*Math.sign(x)>30,`turns ${turned(a.h,b.h)}`);assert.ok(Math.abs(b.p)<2,`keeps its height ${b.p}`);
   t.stick={x:0,y:0};go(4);const c=at();assert.ok(Math.abs(c.b)<1.5);assert.ok(Math.abs(turned(c.h,(go(1),at().h)))<.2,'and flies straight on');}
  t.stick={x:0,y:1};go(1);assert.ok(at().p>10,'pulled, the nose rises');t.stick={x:1,y:0};go(2);assert.ok(Math.abs(at().p)<80);
- const w=[3,0,0],m=[3,1,1];call('trialBankTurn',w,{pitch:1.4,bank:0},m,1,1);assert.equal(w[0],3,'near the vertical it rolls no faster than it can');flight.stop();
+ const w=[3,0,0],m=[3,1,1];call('trialBankTurn',w,{pitch:1.4,bank:0},m,1,1);assert.equal(w[0],3,'near the vertical it rolls no faster than it can');assert.equal(call('trialFeetInput'),0);call('trialStickSet','roll');flight.stop();
 });
 test('half over it turns less than full over; keys held turn it and Q and E roll it as before, without coming back by itself',async()=>{
+ call('trialStickSet','turn');
  const {t,go,at}=await fly('x_wing_remodel'),of=x=>{const a=at().h;t.stick={x,y:0};go(3);t.stick={x:0,y:0};const d=turned(a,at().h);go(3);return d;};assert.ok(of(.5)<of(1)*.6);
  t.keys.add('KeyD');go(2);assert.ok(at().b>30,'D leans it to starboard');t.keys.clear();go(4);assert.ok(Math.abs(at().b)<1.5);
- t.keyStick={x:1,y:0};go(.3);t.keyStick={x:0,y:0};const b=at().b;assert.ok(Math.abs(b)>5);go(3);assert.ok(Math.abs(at().b-b)<12,'a roll of one\'s own stays');flight.stop();
+ t.keyStick={x:1,y:0};go(.3);t.keyStick={x:0,y:0};const b=at().b;assert.ok(Math.abs(b)>5);go(3);assert.ok(Math.abs(at().b-b)<12,'a roll of one\'s own stays');assert.equal(call('trialFeetInput'),0);call('trialStickSet','roll');flight.stop();
+});
+test('which of the two ways a craft\'s stick works is picked in the menu and the settings, kept on the device, and shown on the panel; at first it rolls',async()=>{
+ const {t}=await fly('x_wing_remodel'),kept={};flight.x.LS={get:k=>kept[k]??null,set:(k,v)=>{kept[k]=v;}};
+ run('trialStickPick=null');assert.equal(call('trialStickStyle'),'roll');let h=panel('roll',true);assert.match(h,/data-th-feet/);assert.match(h,/操縦桿 ロールとペダル/);assert.match(h,/左<br>ロール/);
+ call('trialStickSet','turn');assert.equal(kept['yard.craftStick'],'turn');run('trialStickPick=null');assert.equal(call('trialStickStyle'),'turn');h=panel('turn',true);assert.doesNotMatch(h,/data-th-feet|左<br>ロール/);assert.match(h,/操縦桿 傾けて曲がる/);assert.match(h,/離すと水平に戻る。/);
+ t.feet={l:0,r:1};assert.equal(call('trialFeetInput'),0,'no pedals then');call('trialStickSet','何か');assert.equal(call('trialStickStyle'),'roll');assert.equal(t.feet,null);flight.stop();
+ assert.doesNotMatch(panel('roll',false),/data-trial-cmd="stick"/,'a ship has one way only');
+ assert.match(app,/data-title-stick="\$\{k\}"/);assert.match(app,/if \(d\.titleStick\) \{ trialStickSet\(d\.titleStick\)/);
 });
 test('a ship\'s stick is her helm: she turns as far as it is over and straightens when it is let go; an order left by the keys gives way',async()=>{
  const {t,go,at}=await fly('cr90');t.rudder=-2;t.helm=null;go(3);const port=at().h;assert.ok(turned(90,port)<0);t.rudder=0;t.helm=1;go(20);const a=at();assert.ok(turned(port,a.h)>20);assert.ok(Math.abs(a.b)<1);t.helm=null;go(6);const h=at().h;go(5);assert.ok(Math.abs(turned(h,at().h))<.2);flight.stop();
@@ -72,11 +99,15 @@ test('the wheel: the thumb slides from it onto the accelerator and the brake and
  els.go.fire('pointerdown',50,20);els.go.fire('pointermove',50,-20);assert.equal(p().lock,true);els.go.fire('pointerup',50,-20);assert.deepEqual([p().go,p().lock],[0,true]);els.go.fire('pointerdown',50,20);els.go.fire('pointerup',50,20);assert.equal(p().lock,false);
  els.go.fire('pointerdown',50,20);els.go.fire('pointermove',50,-20);els.go.fire('pointerup',50,-20);els.brake.fire('pointerdown',50,170);assert.equal(p().lock,false,'the brake lets it go');els.brake.fire('pointerup',50,170);
 });
+test('a finger on the pedals: higher is deeper, it slides from one to the other, two fingers count each for its own, and let go both are up',()=>{
+ const h={},box={getBoundingClientRect:()=>({left:100,top:200,width:106,height:78}),setPointerCapture(){},addEventListener:(k,f)=>h[k]=f},hud={querySelector:s=>s==='[data-th-feet]'?box:null},go=(k,id,x,y)=>h[k]({pointerId:id,clientX:x,clientY:y,preventDefault(){}});x=vm.createContext({hud,trial:{feet:null,craft:true},TRIAL_HAND:{foot:.25},trialRolls:()=>true,C:{clamp:(a,b,c)=>Math.max(b,Math.min(c,a))}}),part=n=>{const i=app.indexOf('function '+n+'(');return app.slice(i,app.indexOf('\n}\n',i)+3);};vm.runInContext(part('trialBindFeet')+/function trialFeetInput.*/.exec(app)[0]+'\n'+/function trialFeetHud.*/.exec(app)[0]+'\ntrialBindFeet(hud)',x);const f=()=>{const v=x.trial.feet;return v&&{l:+v.l.toFixed(2),r:+v.r.toFixed(2)};};
+ go('pointerdown',1,120,205);assert.deepEqual(f(),{l:1,r:0});go('pointermove',1,120,275);assert.deepEqual(f(),{l:.25,r:0});go('pointermove',1,190,239);assert.equal(f().l,0);assert.ok(f().r>.5&&f().r<.75);go('pointerdown',2,110,205);assert.equal(f().l,1);go('pointerup',2,110,205);assert.equal(f().l,0);go('pointerup',1,190,239);assert.equal(f(),null);
+});
 test('an accelerator that is held on drives as one under the thumb does',async()=>{
  space(false);const c=car(C);settled(C,c.s);const t=await flight.start(c.s);look([1,0,0]);step(1);t.pedal={go:0,lock:true};step(6);const v=t.vf;assert.ok(v>5);t.pedal={go:0,brake:.6,lock:true};step(1);assert.equal(t.pedal.lock,false,'any brake lets it go');assert.ok(t.vf<v);flight.stop();
 });
 test('nothing on the panel for a thumb is under 44 points, and flown by keys the thumbs\' buttons go away',()=>{
  const size=(sel,k)=>{const m=[...css.matchAll(new RegExp(`(?:^|\\n) *#trialHud ${sel}\\{([^}]*)\\}`,'g'))].map(m=>new RegExp(`(?:^|;)(?:min-)?${k}:(\\d+)px`).exec(m[1])?.[1]).filter(Boolean).map(Number);return m[0];};
- for(const [sel,k] of [['\\.th-ic','height'],['\\.th-rb','width'],['\\.th-tag','height'],['\\.th-own','height'],['\\.th-pedal','height'],['\\.th-lever','width'],['\\.th-fire','--sz'],['\\.th-msl','--sz'],['\\.th-free','height']]){const v=size(sel,k);assert.ok(v>=44,`${sel} ${k} ${v}`);}
- assert.match(css,/#trialHud\.keys :is\(\.th-fire,\.th-msl,\.th-rb,\.th-stick,\.th-above,\.th-handle\)\{display:none\}/);
+ for(const [sel,k] of [['\\.th-ic','height'],['\\.th-rb','width'],['\\.th-tag','height'],['\\.th-own','height'],['\\.th-pedal','height'],['\\.th-foot','height'],['\\.th-foot','width'],['\\.th-lever','width'],['\\.th-fire','--sz'],['\\.th-msl','--sz'],['\\.th-free','height']]){const v=size(sel,k);assert.ok(v>=44,`${sel} ${k} ${v}`);}
+ assert.match(css,/#trialHud\.keys :is\(\.th-fire,\.th-msl,\.th-rb,\.th-stick,\.th-above,\.th-handle,\.th-feet\)\{display:none\}/);
 });
