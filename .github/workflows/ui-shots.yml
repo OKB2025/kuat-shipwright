@@ -19,6 +19,9 @@ jobs:
         group: [groundLand, groundPort, othersLand, othersPort]
         browser: [chromium]
         ver: [before, after]
+        include:
+          - {group: groundLand, browser: webkit, ver: before}
+          - {group: groundLand, browser: webkit, ver: after}
     steps:
       - uses: actions/checkout@v7
         with:
