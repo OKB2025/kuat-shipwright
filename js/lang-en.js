@@ -15545,7 +15545,7 @@ Object.assign(root.KS_EN.terms,{
  "艦隊の動き": "The fleet's moves",
  "敵 数は不明": "Enemy, number unknown",
  "敵を探して倒す": "Find the enemy and defeat him",
- "場所を奪って押さえる": "Take a place and hold it",
+ "場所を取って守る": "Take a place and hold it",
  "前に出て迎え撃つ": "Go out and meet him",
  });
 })(typeof window!=='undefined'?window:globalThis);
