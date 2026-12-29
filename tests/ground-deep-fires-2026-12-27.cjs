@@ -41,7 +41,7 @@ test('shells on their way down are shot at: fewer of many that come at once, and
 });
 
 test('ships over an exercise fire with the rest, and every new text reads in English', () => {
- const ship = G.supportShip({id: 'imperial', name: 'ISD', p: F.designs.imperial.p});assert.ok(ship.guns > 5);const b = clash('empire', 'cis', {overhead: {side: 0, ships: [ship]}}), s = watch(b, 60);assert.ok(s.some(q => q.ship === 'imperial') && s.some(q => q.from === 'corps'));
+ const ship = G.supportShip({id: 'imperial', name: 'ISD', p: F.designs.imperial.p});assert.ok(ship/* 2026-12-28 expectation changed (user「上についてる砲は下向きには撃てなくない？」, 「地上支援力として数値を出さなくていい」): no count of guns any more, only whether one can be laid on the ground; was ship.guns > 5 */);const b = clash('empire', 'cis', {overhead: {side: 0, ships: [ship]}}), s = watch(b, 60);assert.ok(s.some(q => q.ship === 'imperial') && s.some(q => q.from === 'corps'));
  const x = vm.createContext({console, navigator: {language: 'en-US'}});for (const f of ['js/lang-en.js', 'js/i18n.js']) vm.runInContext(read(f), x, {filename: f});const jp = /[぀-ヿ㐀-鿿]/;
  for (const q of ['全縦深射撃', '後方の砲', '攻撃側の後方の砲', '防御側の後方の砲', '攻撃側の上空の艦', '軍団砲まで', '師団砲まで', '連隊砲まで', '大隊砲だけ', '主力艦 1 隻', '連隊砲', '師団砲', '軍団砲', '独立星系連合：師団砲が支援射撃を開始', '大型レールガン', '全縦深への同時射撃を始めました', '後方の砲の目標を指定しました（約1分間、ここを撃ちます）', '銀河帝国：後方の砲の目標を指定', '銀河帝国：全縦深への同時射撃を開始（連隊砲、師団砲、軍団砲）', '後方の砲の目標をタップ（味方も巻き込みます）。残り 連隊砲 6門×10回、軍団砲 2門×9回']) assert.doesNotMatch(x.KSI18n.t(q), jp, q + ' => ' + x.KSI18n.t(q));
 });
