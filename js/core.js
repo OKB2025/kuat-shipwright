@@ -29236,7 +29236,7 @@ function skyShieldInfo(w, sys) { const s = w?.skyShields?.[sys];return s ? {stat
 // w.skyGuns: [{id, sys, side, name, pos: the muzzle, m in the space of the fleets, wait: s until it can fire, shots, down}]. An orbital gun on the ground fires at the enemy's ships that stand over its horizon: over the real distance, at the speed of its bolt, with the hit chance of a gun of its kind and
 // what the way leaves of the bolt; the damage is a hit like any other (Core's ion rule). It is the 960 TT ball ion gun at 3.5 times its size (docs/ball-gun-size-2026-12-27.md): one shot stops an Imperial Star Destroyer under a full field at 400 km. w.skyShots: the bolts under way, and those just landed, for the picture.
 // ★ every: s between shots (its plant charges it so, 30 % of a Star Destroyer's), first: s until its first; reachM: farther ones it lets be; weak: what a target is worth that one shot does not stop; keepS: s a landed bolt is kept for the picture. It finds its marks itself: a ship over its horizon is in plain sight of a planet's own tracking.
-const SKY_GUN = Object.freeze({name: '軌道砲', fit: Object.freeze({k: 'ball960Ion', scale: 3.5}), every: 60, first: 30, reachM: 1.2e6, weak: .05, keepS: 4});
+const SKY_GUN = Object.freeze({name: '軌道砲', fit: Object.freeze({k: 'ball960Ion', scale: 3.5}), every: 180/* 2026-12-30 ★ it was 60: with the game's own landing craft, which go to and fro, no carrier lasted till its troops were down */, first: 30, reachM: 1.2e6, weak: .05, keepS: 4});
 let SKY_GUN_SPEC = null;
 const skyGunSpec = () => { if (!SKY_GUN_SPEC) { const f = C.fitSpec(SKY_GUN.fit);SKY_GUN_SPEC = Object.freeze({tt: f.ion, ...C.realBolt(f.gunRule)}); }return SKY_GUN_SPEC; };
 // Whether a ship has nothing left that drives or fires: the gun lets it be.
@@ -38456,7 +38456,7 @@ const gunPower = u => u.prof ? armsOf(u, w => w.dmg * w.rof) : 0;
 function supportTargets(b, sd) {
  const lz = [sd.lz, b.map.lz ? b.map.lz[1] : MAP.H - LZ_ROWS * MAP.cell / 2], out = [];
  for (const e of b.units) { if (e.side === sd.id || !onField(e) || e.kind === 'inf' || e.kind === 'veh' && (e.moving || !sd.vis.has(e.id)) || warded(b, e.pos)) continue;
-  const reach = Math.max(...e.prof.weapons.map(w => w.range)), d = hyp(e.pos[0] - lz[0], e.pos[1] - lz[1]);out.push({e, s: (d < reach && los(b, e.pos, lz, e.eye, 9) ? 2 : 0) + (e.kind === 'fort' ? 1 : 0) - (e.key === 'keep' ? .5 : 0)}); }
+  const reach = Math.max(...e.prof.weapons.map(w => w.range)), d = hyp(e.pos[0] - lz[0], e.pos[1] - lz[1]);out.push({e, s: (d < reach && los(b, e.pos, lz, e.eye, 9) ? 2 : 0) + (e.kind === 'fort' ? 1 : 0) - (e.key === 'keep' ? .5 : 0) + (e.site === 'gun' ? 9 : 0)/* 2026-12-30 before all else what fires at the ships themselves */}); }
  return out.sort((p, q) => q.s - p.s || p.e.hp - q.e.hp || (p.e.id < q.e.id ? -1 : 1)).map(q => q.e);
 }
 // Where a ship's guns are laid on what they fire at: what is built on the ground they see for themselves; where a vehicle stands is what those below tell them, as far off as it is told to a howitzer (LOB.seen), and less with every salvo while it has not moved.
