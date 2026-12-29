@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [aside]
+        group: [aside, arev, sizes]
         ver: [after]
     steps:
       - uses: actions/checkout@v7

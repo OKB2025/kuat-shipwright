@@ -3,13 +3,13 @@
 // GROUP=help node ui-shots.cjs URL
 const pw=require('playwright');const url=process.argv[2],group=process.env.GROUP||'help',kind=process.env.BROWSER||'chromium',T0=Date.now();
 const say=(...a)=>console.log(`[${((Date.now()-T0)/1000).toFixed(0)}s]`,...a);
-const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:1440,height:900}};
+const SIZE={se:{width:667,height:375},se1:{width:568,height:320},wide:{width:932,height:430},land:{width:874,height:402},port:{width:402,height:874},desk:{width:1440,height:900}};
 (async()=>{
  const browser=await pw[kind].launch(kind==='chromium'?{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']}:{});
  const open=async(size='land',store={})=>{
   const desk=size==='desk',context=await browser.newContext({viewport:SIZE[size],deviceScaleFactor:desk?1:2,isMobile:!desk,hasTouch:!desk,locale:'ja-JP'}),page=await context.newPage();
   await page.addInitScript(({size,store})=>{for(const [k,v] of Object.entries(store))try{if(localStorage.getItem(k)==null)localStorage.setItem(k,v);}catch(e){}
-   const css=size==='land'?'html:root{--sa-left:62px!important;--sa-right:62px!important;--sa-top:0px!important;--sa-bottom:20px!important}':size==='port'?'html:root{--sa-top:62px!important;--sa-bottom:34px!important;--sa-left:0px!important;--sa-right:0px!important} html:root.ks-rot{--sa-left:62px!important;--sa-right:34px!important;--sa-top:0px!important;--sa-bottom:0px!important}':'';
+   const css=size.startsWith('se')?'':size==='land'||size==='wide'?'html:root{--sa-left:62px!important;--sa-right:62px!important;--sa-top:0px!important;--sa-bottom:20px!important}':size==='port'?'html:root{--sa-top:62px!important;--sa-bottom:34px!important;--sa-left:0px!important;--sa-right:0px!important} html:root.ks-rot{--sa-left:62px!important;--sa-right:34px!important;--sa-top:0px!important;--sa-bottom:0px!important}':'';
    addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent=css+(size==='land'?'':'');document.head.appendChild(s);});},{size,store});
   page.on('pageerror',e=>say('PAGEERROR',e.message.slice(0,300)));
   await page.goto(url);
@@ -33,7 +33,7 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
 
  const G={
   async astern(){const m=await open('land');await m.step('astern',async()=>{
-    await m.js(async()=>{__yard.title.hide();await __yard.openExample('imperial2');});await m.until(()=>!!__yard.ship&&!!__yard.stats,240000);await m.wait(3000);await m.settle(120000);await m.js(()=>__yard.trialStart({}));await m.until(()=>__yard.trial.on&&!__yard.trial.busy&&document.querySelector('[data-th-throttle]'),240000);await m.wait(4000);await m.settle(60000);await m.audit('trial');
+    await m.js(async()=>{__yard.title.hide();await __yard.openExample('imperial2');});await m.until(()=>!!__yard.ship&&!!__yard.stats,240000);await m.wait(3000);await m.settle(120000);await m.js(()=>__yard.trialStart({}));await m.until(()=>__yard.trial.on&&!__yard.trial.busy&&document.querySelector('[data-th-side]'),240000);await m.wait(4000);await m.settle(60000);
     const lever=v=>m.js(v=>{const e=document.querySelector('[data-th-throttle]');e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:9}));e.value=String(v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:9}));},v);
     const go=s=>m.js(s=>{for(let i=0;i<s*20;i++)__yard.trialStep(.05);const t=__yard.trial;return [t.vf|0,t.throttle,t.still,t.mode];},s);
     let k=0;const pic=async()=>{await m.wait(120);let b=await m.page.screenshot({type:'jpeg',quality:58,scale:'css',timeout:90000});const x=b.toString('base64'),N=6000,name=`after-astern-${String(k++).padStart(2,'0')}`;for(let i=0,j=0;i<x.length;i+=N,j++)console.log(`@@PIC ${name} ${j} ${Math.ceil(x.length/N)} ${x.slice(i,i+N)}`);};
@@ -44,8 +44,22 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
     await lever(0);for(let i=0;i<3;i++){say('0',await go(1));await pic();}
     await lever(60);for(let i=0;i<8;i++){say('up',await go(1));await pic();}
    });await m.context.close();},
+  async arev(){const m=await open('land');await m.step('arev',async()=>{
+    await m.js(async()=>{__yard.title.hide();await __yard.openExample('imperial2');});await m.until(()=>!!__yard.ship&&!!__yard.stats,240000);await m.wait(3000);await m.settle(120000);await m.js(()=>__yard.trialStart({}));await m.until(()=>__yard.trial.on&&!__yard.trial.busy&&document.querySelector('[data-th-lever]'),240000);await m.wait(4000);await m.settle(60000);
+    const drag=(a,b)=>m.js(([a,b])=>{const e=document.querySelector('[data-th-lever]'),r=e.getBoundingClientRect(),y=k=>r.bottom-10-k*(r.height-20);e.setPointerCapture=()=>{};const ev=(t,k)=>e.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:9,clientX:r.left+20,clientY:y(k)}));ev('pointerdown',a);for(let i=1;i<=6;i++)ev('pointermove',a+(b-a)*i/6);ev('pointerup',b);return [__yard.trial.throttle];},[a,b]);
+    const go=s=>m.js(s=>{for(let i=0;i<s*20;i++)__yard.trialStep(.05);const t=__yard.trial;return [t.vf|0,t.throttle];},s);
+    let k=0;const pic=async()=>{await m.wait(120);let b=await m.page.screenshot({type:'jpeg',quality:58,scale:'css',timeout:90000});const x=b.toString('base64'),N=6000,name=`after-arev-${String(k++).padStart(2,'0')}`;for(let i=0,j=0;i<x.length;i+=N,j++)console.log(`@@PIC ${name} ${j} ${Math.ceil(x.length/N)} ${x.slice(i,i+N)}`);};
+    await pic();await pic();say('ahead',await drag(.25,1));for(let i=0;i<10;i++){say(await go(1.5));await pic();}
+    say('pulled down in one go',await drag(1,0));for(let i=0;i<14;i++){say(await go(1.5));await pic();}
+    say('and once more',await drag(.2,0));for(let i=0;i<14;i++){say(await go(1.5));await pic();}
+   });await m.context.close();},
+  async sizes(){for(const size of ['wide','se','se1','port']){const m=await open(size);await m.step('sizes-'+size,async()=>{
+    await m.js(async()=>{__yard.title.hide();await __yard.openExample('imperial2');});await m.until(()=>!!__yard.ship&&!!__yard.stats,240000);await m.wait(2000);await m.settle(120000);await m.js(()=>__yard.trialStart({}));await m.until(()=>__yard.trial.on&&!__yard.trial.busy&&document.querySelector('[data-th-lever]'),240000);await m.wait(3000);await m.settle(60000);
+    await m.js(()=>{__yard.trial.sideHold=1;for(let i=0;i<100;i++)__yard.trialStep(.05);});await m.wait(400);await m.shot(size);
+    say('BOX',size,await m.js(()=>JSON.stringify(['.th-lever','.th-stick','.th-above','[data-th-side="-1"]','[data-th-side="1"]','.th-own','.th-chips','.th-bar','.th-corner'].map(q=>{const r=document.querySelector('#trialHud '+q)?.getBoundingClientRect();return [q,r&&[r.left,r.top,r.right,r.bottom].map(Math.round)];}))));});await m.context.close();}
+   const m=await open('desk');await m.step('sizes-desk',async()=>{await m.js(async()=>{__yard.title.hide();await __yard.openExample('imperial2');});await m.until(()=>!!__yard.ship&&!!__yard.stats,240000);await m.wait(2000);await m.settle(120000);await m.js(()=>__yard.trialStart({}));await m.until(()=>__yard.trial.on&&!__yard.trial.busy,240000);await m.wait(3000);await m.shot('desk');});await m.context.close();},
   async aside(){const m=await open('land');await m.step('aside',async()=>{
-    await m.js(async()=>{__yard.title.hide();await __yard.openExample('imperial2');});await m.until(()=>!!__yard.ship&&!!__yard.stats,240000);await m.wait(3000);await m.settle(120000);await m.js(()=>__yard.trialStart({}));await m.until(()=>__yard.trial.on&&!__yard.trial.busy&&document.querySelector('[data-th-throttle]'),240000);await m.wait(4000);await m.settle(60000);await m.audit('trial');
+    await m.js(async()=>{__yard.title.hide();await __yard.openExample('imperial2');});await m.until(()=>!!__yard.ship&&!!__yard.stats,240000);await m.wait(3000);await m.settle(120000);await m.js(()=>__yard.trialStart({}));await m.until(()=>__yard.trial.on&&!__yard.trial.busy&&document.querySelector('[data-th-side]'),240000);await m.wait(4000);await m.settle(60000);
     const lever=v=>m.js(v=>{const e=document.querySelector('[data-th-throttle]');e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:9}));e.value=String(v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:9}));},v);
     const go=s=>m.js(s=>{for(let i=0;i<s*20;i++)__yard.trialStep(.05);const t=__yard.trial;return [t.vf|0,t.throttle,t.still,t.mode];},s);
     let k=0;const pic=async()=>{await m.wait(120);let b=await m.page.screenshot({type:'jpeg',quality:58,scale:'css',timeout:90000});const x=b.toString('base64'),N=6000,name=`after-aside-${String(k++).padStart(2,'0')}`;for(let i=0,j=0;i<x.length;i+=N,j++)console.log(`@@PIC ${name} ${j} ${Math.ceil(x.length/N)} ${x.slice(i,i+N)}`);};
