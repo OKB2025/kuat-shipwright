@@ -737,17 +737,18 @@ const railCool=(eff,bore)=>[RAIL_COOL.k*(1-eff),RAIL_COOL.tauS*bore/RAIL_COOL.re
 const gunChargeShare=(cool,q)=>cool?1-Math.min(RAIL_COOL.most,cool[0]*Math.max(0,q||0)):1;
 const gunBarrelStep=(cool,q,r,dt)=>cool&&dt>0?(q||0)+(clamp(r,0,1)-(q||0))*-Math.expm1(-dt/cool[1]):q||0;
 // 2026-12-30 (user「レールガンの排熱は空気中に熱が伝播して冷やせるから成り立つものとして、宇宙空間ではほぼ1回撃つと使用不能になるくらいの代物でいい」; docs/railgun-vacuum-2026-12-30.md): the cooler gives the heat to the air round the barrel, and works as hard whatever air there is. Where the air is thin only part of a shot's heat
-// goes that way (railAir) and the rest stays in the barrel: w, in shots. A barrel holds one shot's heat; with that in it the gun is out of use, until the next shot's fits again (all of it in space, so nearly all has to be gone). With no air it goes by radiation alone, however much
+// goes that way (railAir) and the rest stays in the barrel: w, in shots. A barrel holds one shot's heat; with that in it the gun is out of use, until the next shot's fits again (all of it in space, so nearly all has to be gone). With no air it does not go, however much
 // power the cooler gets. The same for every gun that throws a shell by magnets, a railcannon or a howitzer of any design. fullShare ★: from this share of the ground's density up (under 0.9 km) there is air enough. most: the heat with which it stops; room ★: what may be left of it when it
-// fires again; backS ★: how long that takes in space at RAIL_COOL.refBore, more in a wider barrel. worth ★: the chance to hit from which the computer spends such a shot; it does not on craft.
+// fires again. In a battle nothing brings it back out there (user 2026-12-30「戦闘中は戻さない」); once it is over the barrel cools by radiation, backS ★ s at RAIL_COOL.refBore, more in a wider barrel (calm). worth ★: the chance to hit from which the computer spends such a shot; it does not on craft.
 const RAIL_VACUUM=Object.freeze({fullShare:.9,most:.98,room:.1,backS:1800,worth:.5});
 // The air round a unit's guns, 0 (space) to 1: u.gunAir where the page sets it (a vehicle on the ground), else what the unit flies in.
 function railAir(u){const a=u?.gunAir??u?.inAir?.share;return a>0?Math.min(1,a/RAIL_VACUUM.fullShare):0;}
-const shotHeatStep=(cool,w,a,dt)=>w>0&&dt>0?w*Math.exp(-dt*(a/cool[1]+Math.log(1/RAIL_VACUUM.room)*RAIL_COOL.tauS/(RAIL_VACUUM.backS*cool[1]))):w||0;
+const shotHeatRate=(cool,a,calm)=>a/cool[1]+(calm?Math.log(1/RAIL_VACUUM.room)*RAIL_COOL.tauS/(RAIL_VACUUM.backS*cool[1]):0);
+const shotHeatStep=(cool,w,a,dt,calm=false)=>w>0&&dt>0?w*Math.exp(-dt*shotHeatRate(cool,a,calm)):w||0;
 const shotHeatLock=(w,off,a)=>a<1&&(off?w>Math.max(RAIL_VACUUM.room,a)+1e-9:w>=RAIL_VACUUM.most);
-// How many shots still go before it is out of use, and the seconds until it is ready again (0: it is).
+// How many shots still go before it is out of use, and the seconds until it is ready again (0: it is; Infinity: not in this battle).
 const shotHeatRoom=(w,a)=>a<1?Math.max(0,1-(w||0))/(1-a):Infinity;
-const shotHeatWait=(cool,w,off,a)=>shotHeatLock(w,off,a)?Math.log(w/Math.max(RAIL_VACUUM.room,a))/(a/cool[1]+Math.log(1/RAIL_VACUUM.room)*RAIL_COOL.tauS/(RAIL_VACUUM.backS*cool[1])):0;
+const shotHeatWait=(cool,w,off,a,calm=false)=>{if(!shotHeatLock(w,off,a))return 0;const r=shotHeatRate(cool,a,calm);return r>0?Math.log(w/Math.max(RAIL_VACUUM.room,a))/r:Infinity;};
 const railBackS=cool=>RAIL_VACUUM.backS*cool[1]/RAIL_COOL.tauS;
 const gunSteadyShare=cool=>cool?1/(1+cool[0]):1;
 // The kick: the momentum of what leaves the barrel, k ★ times the shell's own (what drives it out behind it goes too). A vehicle pushed at v m/s by a shot rocks, and it dies away with settleS ★ s; while it rocks (v m/s still in it) all its guns lay by 1/(1+v/aimMps) ★ as well,
@@ -6246,15 +6247,16 @@ function shellFeed(u,fired,dt,craft=false,hit=1){const rows=u.p?.shellGuns;u.she
 function barrelHeat(u){return u.surfaceBarrelHeat||(u.surfaceBarrelHeat={});}
 function gunCharging(u,m,dt){if(!m.cool)return 1;const B=barrelHeat(u),x=gunHot(u,m)?0:gunChargeShare(m.cool,B[m.id]);B[m.id]=gunBarrelStep(m.cool,B[m.id],x,dt);return x;}
 // The heat that its shots left in the barrel of a unit's gun for want of air (RAIL_VACUUM): u.surfaceShotHeat, and those that are out of use for it: u.surfaceShotLock, both by gun. n: shots fired now.
-function gunShotHeat(u,m,n,dt=0){if(!u||!m?.cool)return;const a=railAir(u),H=u.surfaceShotHeat;if(!(a<1)&&!H)return;const w=Math.min(1,shotHeatStep(m.cool,H?.[m.id]||0,a,dt)+(1-a)*Math.max(0,n||0));if(!H&&!(w>0))return;(H||(u.surfaceShotHeat={}))[m.id]=w>1e-6?w:0;
+function gunShotHeat(u,m,n,dt=0,calm=false){if(!u||!m?.cool)return;const a=railAir(u),H=u.surfaceShotHeat;if(!(a<1)&&!H)return;const w=Math.min(1,shotHeatStep(m.cool,H?.[m.id]||0,a,dt,calm)+(1-a)*Math.max(0,n||0));if(!H&&!(w>0))return;(H||(u.surfaceShotHeat={}))[m.id]=w>1e-6?w:0;
  const L=u.surfaceShotLock||(u.surfaceShotLock={});if(shotHeatLock(w,!!L[m.id],a))L[m.id]=1;else delete L[m.id];}
-// Once a step for every unit (heatTick), whether it fires or not.
-function gunsCoolStep(u,dt,time=null){
- if(!u?.surfaceShotHeat||!(dt>0))return;const t0=u.surfaceShotT,s=Number.isFinite(time)&&t0<=time?time-t0/* the time between two battles too */:dt;let hot=false;
- for(const m of shellRows(u))if(m.cool&&u.surfaceShotHeat[m.id]>0){gunShotHeat(u,m,0,s);hot=true;}if(hot&&Number.isFinite(time))u.surfaceShotT=time;else if(t0!=null)delete u.surfaceShotT;
+// Once a step for every unit (heatTick), whether it fires or not. calm: no battle is on where it is (ctx.calm); the time between two battles, in which no step was made, was calm too.
+function gunsCoolStep(u,dt,time=null,calm=false){
+ if(u&&!!u.surfaceCalm!==calm){if(calm)u.surfaceCalm=1;else delete u.surfaceCalm;}
+ if(!u?.surfaceShotHeat||!(dt>0))return;const t0=u.surfaceShotT,rest=Number.isFinite(time)&&t0<time-dt?time-t0-dt:0;let hot=false;
+ for(const m of shellRows(u))if(m.cool&&u.surfaceShotHeat[m.id]>0){if(rest>0)gunShotHeat(u,m,0,rest,true);gunShotHeat(u,m,0,dt,calm);hot=true;}if(hot&&Number.isFinite(time))u.surfaceShotT=time;else if(t0!=null)delete u.surfaceShotT;
 }
 function gunHot(u,m){return !!(m?.cool&&u?.surfaceShotLock?.[m.id]);}
-function gunHotWait(u,m){return gunHot(u,m)?shotHeatWait(m.cool,u.surfaceShotHeat?.[m.id]||0,true,railAir(u)):0;}
+function gunHotWait(u,m){return gunHot(u,m)?shotHeatWait(m.cool,u.surfaceShotHeat?.[m.id]||0,true,railAir(u),!!u.surfaceCalm):0;}
 function gunShotRoom(u,m){return m?.cool?gunHot(u,m)?0:shotHeatRoom(u?.surfaceShotHeat?.[m.id],railAir(u)):Infinity;}
 // Whether the computer spends a shell gun's shot in thin air or none: on a ship, when it is likely enough to hit.
 function railWorth(a,craft,hit){return !(a<1)||!craft&&hit>=RAIL_VACUUM.worth*(1-a);}
@@ -24884,7 +24886,7 @@ function heatReservedRejectionW(u,stepS=0,stepOnly=false){
   return n+cap[i]*(d.m>=0?powerFactor(u,'cooling',d.m):powerFactor(u,'source-terminal'))*clamp(local==null?reservedW/Math.max(1e-30,rated):local/d.power,0,1);},0);
 }
 function heatTick(ctx,u,dt,interval=null){
- if(interval==null)gunsCoolStep(u,dt,ctx?.time);
+ if(interval==null)gunsCoolStep(u,dt,ctx?.time,!!ctx?.calm);
  const H=heatProfile(u?.p);if(!u||u.dead||!(dt>0)||!Number.isFinite(dt))return;const h=heatOf(u);if(!h||!H)return;let T=interval;
  if(T==null){h.t=(h.t||0)+dt;h.elapsed=(h.elapsed||0)+dt;if(h.t<HEAT.dt)return;T=h.elapsed;h.t=0;h.elapsed=0;h.last=ctx?.time??null;}
  if(T>HEAT.dt*(1+1e-9)){
@@ -27439,7 +27441,7 @@ function rearmSquad(s) {
  s.hyperE=undefined;if(s.drive)s.drive.hyperE=undefined;s.compT=undefined;s.compTo=undefined;// v27 the hangar recharges the hyperdrive (squadPropulsion fills it to need)
  const c=CRAFT[s.craft]?.systems,managed=!!c?.managed;
  s.laserGas=managed&&Number.isFinite(c.laserGasSeconds)?Math.max(0,c.laserGasSeconds):null;
- s.shellS=s.railS=undefined;/* 2026-12-27 the shells of its railcannons, in seconds of fire (squadSystemsTick) */
+ s.shellS=undefined;/* 2026-12-27 the shells of its railcannons, in seconds of fire (squadSystemsTick) */
  s.lifeSupport=managed&&Number.isFinite(c.lifeSupportHours)?Math.max(0,c.lifeSupportHours)*3600:null;
  squadMassK(s);
 }
@@ -27465,7 +27467,7 @@ function squadArcBears(s,target,a,aim){
 }
 // The share of the installed guns able to fire towards this target. Fixed guns
 // keep their barrel axes; proximity alone never turns a forward gun backwards.
-// 2026-12-30 A strafe in space is one shot of each railcannon (C.RAIL_VACUUM); then their barrels need s.railB seconds. s.railS: what is left of that, begun when the last craft of the squadron has had time to fire (railRunS ★). Against craft they are not used there.
+// 2026-12-30 A strafe in space is one shot of each railcannon (C.RAIL_VACUUM); then their barrels are out of use for the rest of the battle, landing and arming again or not, and need s.railB seconds after it. s.railS: what is left of that, begun when the last craft of the squadron has had time to fire (RAIL_RUN_S ★). Against craft they are not used there.
 const RAIL_RUN_S=20,railSpent=s=>s.railS>0&&s.railS<=s.railB;
 function railFired(s,energy){const q=energy?.shells;if(q?.gun>0&&q.back>0&&!(s.railS>0)){s.railB=q.back;s.railS=q.back+RAIL_RUN_S;}}
 function squadFireArc(s,target,kind='gun'){
@@ -27576,7 +27578,7 @@ function squadSystemsTick(w,dt) {
  if(!(dt>0)||!Number.isFinite(dt))return;
  const look=Math.floor(w.time)!==Math.floor(w.time-dt);/* the fuel once a second */for(const s of w.squads.values()){
   if(look&&s.n>0&&squadFuelLow(w,s)){squadSystemsReturn(w,s,'fuel');blog(w,s.sys,`${s.name||'中隊'}：燃料が帰りの分になり帰艦`,{side:s.side,sq:s.id,own:true});}
-  const craft=CRAFT[s.craft],c=craft?.systems;if(!c?.managed||!(s.n>0)||s.state==='docked'||s.state==='lost')continue;if(s.railS>0)s.railS=Math.max(0,s.railS-dt);
+  if(s.railS>0&&(s.railS>s.railB||!w.battles.has(s.sys)))s.railS=Math.max(0,s.railS-dt);const craft=CRAFT[s.craft],c=craft?.systems;if(!c?.managed||!(s.n>0)||s.state==='docked'||s.state==='lost')continue;
   if(s.laserGas===undefined)s.laserGas=Number.isFinite(c.laserGasSeconds)?Math.max(0,c.laserGasSeconds):null;
   if(s.lifeSupport===undefined)s.lifeSupport=Number.isFinite(c.lifeSupportHours)?Math.max(0,c.lifeSupportHours)*3600:null;
   if(Number.isFinite(s.lifeSupport))s.lifeSupport=Math.max(0,s.lifeSupport-dt);
@@ -32144,7 +32146,7 @@ function hatchKinds(u) { const a = hatchAboard(u);return Object.keys(a).filter(k
 // The share of its craft a second an opening keeps with n of them there (under a ceiling: the opening they stand before).
 function hatchLeaves(u, m, d, n) { return m.foot != null ? Math.min(1, ...builtMouths(u).map(q => C.footingGap(q, C.hatchBay(m), d.dims, n).gap ?? 1)) : C.hatchGap(m, d.dims, n).gap ?? 1; }
 function hatchOpenings(u, key) { const d = hatchDesign(key);return gunPlaces(u).map((m, i) => { const r = d ? hatchHolds(m, d) : {n: 0, why: 'guns'}, e = u.hatchGuns?.find(e => e.m === i), b = C.hatchBay(m);return {m: i, ray: C.hatchRay(m), room: r.n, why: r.why, by: e?.key ?? null, n: e ? hatchN(e) : 0, ...(m.foot != null ? {foot: true} : {}), one: r.n > 0 ? 1 - hatchLeaves(u, m, d, 1) : 0, all: r.n > 0 ? 1 - hatchLeaves(u, m, d, r.n) : 0, back: r.n > 0 && C.hatchBack(b, d.dims, true) > C.hatchBack(b, d.dims, false) + 3/* there is room to set them back */, ...(r.n > 0 && hatchOut(b, d) > 0 ? {out: hatchOut(b, d)} : {})}; }); }
-function hatchInfo(w, u) { return (u.hatchGuns || []).map(e => { const m = gunPlaces(u)[e.m], d = hatchDesign(e.key), gap = d && !e.back ? hatchLeaves(u, m, d, hatchN(e)) : 1;return {...e, ...(d && e.hold === 'hot' ? {hot: hatchHot(e, d, C.railAir(u))} : {}), ...(m.foot != null ? {foot: true} : {}), ray: C.hatchRay(m), name: VEHICLES[e.key]?.name || e.key, left: e.t != null ? Math.max(0, e.t - w.time) : 0, gap, room: d ? hatchHolds(m, d).n : 0, ...(d && hatchOut(C.hatchBay(m), d) > 0 ? {out: hatchOut(C.hatchBay(m), d)} : {}), ...(d && fedGuns(d).length ? {fed: hatchCharge(w, u, e)} : {})}; }); }
+function hatchInfo(w, u) { return (u.hatchGuns || []).map(e => { const m = gunPlaces(u)[e.m], d = hatchDesign(e.key), gap = d && !e.back ? hatchLeaves(u, m, d, hatchN(e)) : 1;return {...e, ...(d && e.hold === 'hot' ? {hot: hatchHot(e, d, C.railAir(u), !w.battles.has(u.sys))} : {}), ...(m.foot != null ? {foot: true} : {}), ray: C.hatchRay(m), name: VEHICLES[e.key]?.name || e.key, left: e.t != null ? Math.max(0, e.t - w.time) : 0, gap, room: d ? hatchHolds(m, d).n : 0, ...(d && hatchOut(C.hatchBay(m), d) > 0 ? {out: hatchOut(C.hatchBay(m), d)} : {}), ...(d && fedGuns(d).length ? {fed: hatchCharge(w, u, e)} : {})}; }); }
 // n vehicles of a type into an opening (0: back into the hangar), at its lip or set back. {ok, why, t: seconds, n, below: craft taken below for them}. ai: the computer's own order.
 function orderHatch(w, id, i, key, n, back = false, ai = false) {
  const u = w.units.get(id), m = u && gunPlaces(u)[i], no = why => ({ok: false, why: HATCH_WHY[why] || why});if (!u || !alive(u) || !m || w.sides[u.side].ai && !ai) return no('down');
@@ -32156,7 +32158,7 @@ function orderHatch(w, id, i, key, n, back = false, ai = false) {
  }
  if (e && e.n === n) return {ok: true, t: 0, n};
  if (m.foot == null && n > (e?.n || 0) && Object.entries(u.dockLanes || {}).some(([j, id]) => { const x = w.units.get(id);return x && alive(x) && dockingAt(w, x, u) && C.dockBay(builtMouths(u)[j]) === C.dockBay(m); })) return no('dock');
- const was = u.hatchGuns, walk = hatchTime(e?.key ?? key, m), next = e ? {...e, to: n, t: Infinity, open: false} : {m: i, key, n: 0, to: n, t: Infinity, aim: C.AIM_MODEL.start, ...(back ? {back: true} : {})};
+ const was = u.hatchGuns, walk = hatchTime(e?.key ?? key, m), next = e ? {...e, to: n, t: Infinity, open: false} : {m: i, key, n: 0, to: n, t: Infinity, aim: C.AIM_MODEL.start, ...(back ? {back: true} : {}), ...hatchWarmOf(w, u, key)};
  u.hatchGuns = [...(was || []).filter(q => q !== e), next].sort((a, b) => a.m - b.m);const below = deckReshut(w, u);if (below == null) { if (was) u.hatchGuns = was;else delete u.hatchGuns;return no('air'); }
  // the craft in their way go below first, and those already passing the opening are let by
  const D = u.board, hand = Math.max(C.DECK_OPS.strike, (u.p.deckFeed || 0) * (C.fleetSystems(u).hangar ?? 1)), clear = below > 0 ? below / hand : 0;if (clear > 0 && D) D.t = Math.max(D.t, w.time) + clear;
@@ -32173,7 +32175,7 @@ function hatchMoves(w) {
    e.open = false;e.hold = null;e.shot = null;if (hatchDesign(e.key) && built[e.m] && hatchOut(C.hatchBay(built[e.m]), hatchDesign(e.key)) > 0) requestHatch(w, u, built[e.m], e.m);if (gone || u.dead || !built[e.m] || !hatchDesign(e.key)) { e.n = 0;fedSync(w, u, e);H.splice(H.indexOf(e), 1); continue; }/* its vehicles go down with the landing craft */
    const have = Math.max(0, aboard[e.key] || 0);aboard[e.key] = have - Math.min(have, hatchN(e));if (hatchN(e) > have) { e.n = Math.min(e.n, have);if (e.t != null) e.to = Math.min(e.to, have); }
    if (e.t != null) { if (e.beams) fedStop(w, e, hatchDesign(e.key));if (w.time < e.t) { e.hold = 'move'; continue; } const was = e.n;e.n = e.to;e.t = null;delete e.to;if (e.n !== was) blog(w, u.sys, e.n > was ? `${u.name}：${VEHICLES[e.key].name} ${e.n} 両がハッチに展開` : `${u.name}：${VEHICLES[e.key].name}${e.n > 0 ? `をハッチに ${e.n} 両残して撤収` : 'がハッチから撤収'}`, u); }
-   if (e.beams && !w.battles.has(u.sys)) fedStop(w, e, hatchDesign(e.key));fedSync(w, u, e);if (!(e.n > 0)) H.splice(H.indexOf(e), 1);
+   if (e.beams && !w.battles.has(u.sys)) fedStop(w, e, hatchDesign(e.key));fedSync(w, u, e);if (!(e.n > 0)) { hatchWarmKeep(w, u, e);H.splice(H.indexOf(e), 1); }
   }
   hatchKept(w, u, sig);
  }
@@ -32191,12 +32193,15 @@ function hatchRest(e, d, dt, a = 1) {
  e.rock = C.rockStep(e.rock || 0, dt) + (e.push || 0);e.push = 0;e.gunOn = null;if (e.shotOn) hatchCool(e, d, null, a);
 }
 // The heat of a step's shots, and what of it has gone by the time t (w.time; null: shots only). In step with the clock, so that it cools between battles too.
-function hatchCool(e, d, t, a) {
+function hatchCool(e, d, t, a, calm = false) {
  if (!e.shotHeat && !e.shotOn) return;const dt = t != null && t > e.shotT ? t - e.shotT : 0;if (t != null) e.shotT = t;const H = e.shotHeat || (e.shotHeat = []), L = e.shotLock || (e.shotLock = []);
- d.guns.forEach((q, i) => { if (!q.cool) return;const w = H[i] = Math.min(1, C.shotHeatStep(q.cool, H[i] || 0, a, dt) + (1 - a) * (e.shotOn?.[i] || 0));L[i] = C.shotHeatLock(w, !!L[i], a); });e.shotOn = null;
+ d.guns.forEach((q, i) => { if (!q.cool) return;const w = H[i] = Math.min(1, C.shotHeatStep(q.cool, H[i] || 0, a, dt, calm) + (1 - a) * (e.shotOn?.[i] || 0));L[i] = C.shotHeatLock(w, !!L[i], a); });e.shotOn = null;
 }
-// s until the first of its guns that wait for their barrels can fire again, 0 when none does.
-function hatchHot(e, d, a) { let t = Infinity;d.guns.forEach((q, i) => { if (q.cool && e.shotLock?.[i]) t = Math.min(t, C.shotHeatWait(q.cool, e.shotHeat[i], true, a)); });return Number.isFinite(t) ? t : 0; }
+// s until the first of its guns that wait for their barrels can fire again, 0 when none does, Infinity: none in this battle.
+function hatchHot(e, d, a, calm = false) { let t = null;d.guns.forEach((q, i) => { if (q.cool && e.shotLock?.[i]) t = Math.min(t ?? Infinity, C.shotHeatWait(q.cool, e.shotHeat[i], true, a, calm)); });return t ?? 0; }
+// Taking the vehicles in and out again does not bring their barrels back in the same battle either: what is left of the heat stays with that kind of the ship (u.hatchWarm).
+function hatchWarmKeep(w, u, e) { if (e.shotHeat && w.battles.has(u.sys)) (u.hatchWarm || (u.hatchWarm = {}))[e.key] = {t: w.time, shotHeat: e.shotHeat, shotLock: e.shotLock, shotT: e.shotT}; }
+function hatchWarmOf(w, u, key) { const q = u.hatchWarm?.[key], b = w.battles.get(u.sys);return q && b && q.t >= b.t0 ? {shotHeat: [...q.shotHeat], shotLock: [...(q.shotLock || [])], shotT: q.shotT} : {}; }
 const hatchDry = (e, q) => q.rounds >= 0 && (e.used?.[q.name + q.kt] || 0) >= q.rounds;
 function hatchSpend(e, q, n) { if (q.rounds >= 0) (e.used || (e.used = {}))[q.name + q.kt] = (e.used[q.name + q.kt] || 0) + n / Math.max(1, e.n * q.at.length); }
 // One step of a battle: the doors are asked for, and each vehicle fires at the nearest craft it bears on, else at the nearest ship.
@@ -32205,7 +32210,7 @@ function hatchGunTick(w, sys, us, inc, dt, pdStep = pointDefenseStep(w), sysOf =
  for (const u of us) {
   const H = u.hatchGuns;if (!H?.length || u.dead) continue;const built = gunPlaces(u), thin = C.railAir(u);
   for (const e of H) {
-   const m = built[e.m], d = hatchDesign(e.key);if (d && e.shotHeat) hatchCool(e, d, w.time, thin);if (!m || !d || e.t != null || !(e.n > 0)) continue;e.open = false;e.hold = null;e.shot = null;
+   const m = built[e.m], d = hatchDesign(e.key);if (d && e.shotHeat) hatchCool(e, d, w.time, thin, !w.battles.has(u.sys));if (!m || !d || e.t != null || !(e.n > 0)) continue;e.open = false;e.hold = null;e.shot = null;
    const fed = fedGuns(d).length > 0;if (u.out || u.warp || C.hyperspaceCommitted(u.jump) || u.order?.fire === false) { e.hold = 'fire';if (fed) fedStop(w, e, d); continue; }
    const b = C.hatchBay(m), at = add(u.pos, shipToWorld(u, m.p)), n = shipToWorld(u, b.n), far = d.reach + b.w, ahead = p => dot(sub(p, at), n) > 0, set = C.hatchBack(b, d.dims, e.back);
    // who is there: the enemy's craft (one by one where they fly so) and ships that its side has located
@@ -32365,7 +32370,7 @@ function sceneOf(w, sys) {
  let s = m.get(sys); if (!s) m.set(sys, s = {units: systemUnits(w, sys), missiles: w.missiles.filter(x => x.sys === sys), get squads() { return sceneSquads(w, sys); }}); return s;
 }
 function combatCtx(w, sys) {
- const ctx = {rand: () => w.rand(), time: w.time, damage: RULES.damage, scene: () => sceneOf(w, sys)/* S-15 what the automatic refill looks round at */,
+ const ctx = {rand: () => w.rand(), time: w.time, ...(w.battles.has(sys) ? {} : {calm: true})/* 2026-12-30 nobody to fight here: hot barrels cool (gunsCoolStep) */, damage: RULES.damage, scene: () => sceneOf(w, sys)/* S-15 what the automatic refill looks round at */,
   ev: (u, text) => blog(w, sys, u.name + '：' + text, u),
   sunk: (u, why) => campaignKeep(w, u) || shipLost(w, sys, u, `${u.name}：撃沈（${why}）`, `${u.name} 撃沈（${why}）`),
   out: (u, why) => { blog(w, sys, `${u.name}：戦闘不能（${why}）`, u); event(w, `${u.name} 戦闘不能（${why}）`, {side: u.side, sys}); },
