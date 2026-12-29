@@ -1609,7 +1609,7 @@
   },
   "kuat_harbor_control": {
    "combat": {
-    "sha256": "4cec5a08211f99396b9dffa856b9b64decc8a31b903f0d6d3e5c30685dd18963"
+    "sha256": "7388ab5d9ba8e6e39e182941672a4d3188fa1441e1aadd3288dcc586f34a898f"
    },
    "design": {
     "sha256": "8d17f0530f37d2fa9a3a0088f0e03a4634c3fcca2c87dfd4f3717b2e0ece6aeb",
@@ -1626,7 +1626,7 @@
   },
   "kuat_harbor_tier_l": {
    "combat": {
-    "sha256": "c23c38e2a2ce5441c9d38af94d1626a021646e5a4ebc7ffdd9e9cc6bb25a1466"
+    "sha256": "b0ac92775454d94650a3a2f46bcf777d46847f88939ee4f7d92f164dcf761d7b"
    },
    "design": {
     "sha256": "e9fedede25217ea2ae20a7a30284f4b8f286311cc4c968373ec90c1c7c811241",
@@ -1643,7 +1643,7 @@
   },
   "kuat_harbor_tier_m": {
    "combat": {
-    "sha256": "4738abf1942767df6e5761d338e67fd595c2284f0d25aae8db25a4e39f2833e5"
+    "sha256": "d5bbf13ddb1843599fae5e281b3b0fedf18a80e6191fcb0d678649b4d666226e"
    },
    "design": {
     "sha256": "39dca3ca13be243bc33194a5b5d6aa106a96979fafbab2748fe6269c9fed4882",
@@ -1660,7 +1660,7 @@
   },
   "kuat_harbor_tier_xl": {
    "combat": {
-    "sha256": "ea927d30491ac7d1be445570cfd311bd2e397fd587dbd2264d89dbddf8e5d6a7"
+    "sha256": "fdeba8fa71e20353f073d57fc72244d6dc2e0378776e8ea1560f7367153ecbb0"
    },
    "design": {
     "sha256": "977e7b1e05483d7167511bd7fbecc3820ebd76d30413ca4f98605f4e5491413d",
@@ -1677,7 +1677,7 @@
   },
   "kuat_ring_gate": {
    "combat": {
-    "sha256": "4e44d6840a9edb0c4f05d6c2ca46ed8abc4cfa1b673dfd0dcc9ca13dd20246a5"
+    "sha256": "6e474be11a1707f7ae86badc4937c63836e12ff54589a27734580623acc39f09"
    },
    "design": {
     "sha256": "81e63a8959d8f03b1dab5f8212608199bc3117326c1b4b94b2a4a1a64b7fd48c",
