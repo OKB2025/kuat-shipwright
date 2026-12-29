@@ -8,7 +8,7 @@ const design = k => ({key: k, name: k, faction: D[k].faction, p: C.emptyDesignPr
 // n companies of a faction's regiment (more than one regiment where one has not so many)
 function force(faction, n) { const out = [];while (n > 0) { const r = R.makeRegiment(faction, `第${out.length + 1}連隊`);r.battalions = r.battalions.map(b => ({...b, companies: b.companies.filter(() => n-- > 0)})).filter(b => b.companies.length);out.push(r); }return out; }
 const ship = (key, name, o = {}) => ({design: key, name, air: o.air || [], ground: o.ground || [], troops: 0, landers: o.landers || []});
-const WLC = R.exampleCraftKeys.walker_landing_craft, FIGHTER = R.exampleCraftKeys.vulture_droid_remodel, ESCORT = R.exampleCraftKeys.tie_ln_remodel;
+const WLC = require('./helpers/test-lander.cjs')(R)/* 2026-12-29 the game's Walker Landing Craft is gone; the tests keep its figures */, FIGHTER = R.exampleCraftKeys.vulture_droid_remodel, ESCORT = R.exampleCraftKeys.tie_ln_remodel;
 const troopShip = (name, companies = 8, craft = 4, more = {}) => ship('procursator', name, {ground: force('empire', companies), air: [{craft: WLC, n: craft}], ...more});
 // Two sides with a list of task groups each (a group: its ships).
 function world(a, b, o = {}) {
