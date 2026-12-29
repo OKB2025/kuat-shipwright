@@ -567,9 +567,15 @@
   },
   "lucrehulk": {
    "file": "assets/source/examples/lucrehulk.json.gz",
-   "gzip_sha256": "12e8f533ede214ea801515d3fd2b629bc0d8e3c06b1efad6ca49e699dc4dcac4",
-   "source_sha256": "964eccb620cffd337baf1dd0425c634c594b531c99fccf22690ce88011ca7186",
-   "source_bytes": 973808
+   "gzip_sha256": "46c701d92259d8148a3b0a9e50f2df49d03f00dcb2136a2a9f8164c91f6ec394",
+   "source_sha256": "b8b91d4c1567631df6322e861c544644817d929b55261896c89475066800b28e",
+   "source_bytes": 973800
+  },
+  "lucrehulk_transport": {
+   "file": "assets/source/examples/lucrehulk_transport.json.gz",
+   "gzip_sha256": "3f77de0b5d08d44fc6b143031b65b4e7b554ba2f5efe8ee111fb91316de6f433",
+   "source_sha256": "46ec62cc42e0d00d1ad15d6f52387f6a6edf0a49dd5baf3fbfb4d091d7606ae6",
+   "source_bytes": 794671
   },
   "marauder": {
    "file": "assets/source/examples/marauder.json.gz",

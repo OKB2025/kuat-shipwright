@@ -221,7 +221,7 @@ Fractalsponge の完成画像から作った 20 種。`at_at` は、このとき
 
 ## ルクレハルク級の輸送船タイプ（2026-12-28）
 
-ユーザー「今のをルクレハルク・バトルシップとして輸送船タイプで」。`lucrehulk_transport` は、`lucrehulk` から砲を減らし、中に連絡甲板を足して、ユーザーの指示でこちらが設計した。詳しくは [lucrehulk-transport-2026-12-28.md](lucrehulk-transport-2026-12-28.md)。
+ユーザー「今のをルクレハルク・バトルシップとして輸送船タイプで」。`lucrehulk_transport` は、`lucrehulk` から砲を減らし、区画を構造物で決め直して、ユーザーの指示でこちらが設計した。詳しくは [lucrehulk-transport-2026-12-28.md](lucrehulk-transport-2026-12-28.md)。
 
 ## テストへの影響
 
