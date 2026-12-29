@@ -60,12 +60,12 @@
   },
   "acclamator": {
    "combat": {
-    "sha256": "4cb8f9a77852cdb2d46e362f4d5e27304d57e77a7555ca33e3c470ab426dcded"
+    "sha256": "e2e43b7cd44756bfbb3baaa30baf9eef194795b86e1a8ea6d8cda33f13c7be2d"
    },
    "design": {
-    "sha256": "d1a5afd86bbc01b0090093d137018ef4a772bdcf9d69dc2982973c0095c84dc5",
-    "jsonSha256": "2acc2ff02cc112630f6272e0b0b175f6ec68db05faa69a6f65296179763f93ef",
-    "blueprintSha256": "b7246bcc22d63650efb09630d8768814906e437cadf7af62312a758c11f6191e"
+    "sha256": "9d8cebaaaf272460a9f1ac71cd58b33cb87940a21b062e6bdff61fa491e5a490",
+    "jsonSha256": "5de58b547ada1195be234a8cb5cf9940cbf5c1fb1b0f165bdb0fe2534395efcc",
+    "blueprintSha256": "df8f2a545649dfc599552a9e5db6727ffebf989fafa333a520ca45167fd2c646"
    },
    "listing": {
     "name": "アクラメイターI級 強襲揚陸艦 R80",
@@ -137,12 +137,12 @@
   },
   "arquitens_546": {
    "combat": {
-    "sha256": "2db070154cbce453d99bf1b5087e4101ab225d43a8b20197969810666197a843"
+    "sha256": "38c0c4d5c9440f6e06415492ecba1c26ac60659dc8f6b683ba70213d50749ce2"
    },
    "design": {
-    "sha256": "d7f28037b9916fb20f7359b8ba19e69aaf6a4b7aa415d09732130e7e7810aa88",
-    "jsonSha256": "92dff3efd0f04a91be0cda79010e562fb3a28218e3a0b9b2406928a951bdffc9",
-    "blueprintSha256": "91940c785b1ecdd8f01502d2e15d8b0c07fdf678d09d61ff01645ae5116aea08"
+    "sha256": "7bd27d012e497606ec1777a03c391a2518ed93ebf2396bc5e5c4f36f60f1873b",
+    "jsonSha256": "debe3eceaac0a390e0768e973879d887c44442d770147b4b6e95468843428cf8",
+    "blueprintSha256": "12afaef706b0ac3fc07675f9e28a7e0a236be02e835f79dfbddd858f89ded5fb"
    },
    "listing": {
     "name": "Arquitens-class Command Cruiser (Type 546)",
@@ -684,16 +684,16 @@
   },
   "c9979_lander": {
    "combat": {
-    "sha256": "4ec5ad309263f7e3b7920055040b7422788511223a07c2d2087bba4a4bba105c"
+    "sha256": "8274242c89905e0ce1a8c43d934c786957881913c0ea05f0d1765bb6c964a4e8"
    },
    "design": {
-    "sha256": "505094378ffbf9fd8f98c61d4aebdda571ef2c53db748f3861bd517acc191aa5",
-    "jsonSha256": "53c1b040cdd582239fa8d50b7aac2c576bb04943aefdb9b3e84eb6c6785553df",
-    "blueprintSha256": "65ac05c0861973e0e66ed5b0f91f03d37707f952939547fa8c16443673885c78"
+    "sha256": "88309b5b2fa03c0f452282a92700cf52545789c5a535d515e99ca0c007b9de1a",
+    "jsonSha256": "80f1f4411d5fcd667222fa884aab39d90da7d1d4d35455b20cf7b351f8827670",
+    "blueprintSha256": "2ffc58734a9031e7601d89c953eeac8ef14663cb917fbe3840157126758f5a79"
    },
    "prepared": {
-    "sha256": "b718715181220f48dd682f5f5cb5414088a0a598ce8a2742e704e1f7c7b0f7b8",
-    "jsonSha256": "df4081c14c3fe6453cf504e52c403083995f9ced6dd08c3d98114e6d94056749"
+    "sha256": "ee1e2377c2a115d9042a00e7c9af1ce0c2576274d88708b9ae8192d59b578dbf",
+    "jsonSha256": "8fa138d11c5b0e98778de0a786b490fe2d94164f76dc4a8d975921fd5cac1052"
    },
    "listing": {
     "name": "C-9979 上陸艇",
@@ -963,12 +963,12 @@
   },
   "dreadnaught": {
    "combat": {
-    "sha256": "4c88adf5a740237eeae106fa515ec9c749ff905158d22411b055c7ae5dc837d0"
+    "sha256": "c707f6be8475c794931094bd2e887931b98f690bb5bd057bef502c9079e07a25"
    },
    "design": {
-    "sha256": "726ea8947f1f388945548724d11f703bb63b7817987473ad5e9c767ec06d51ed",
-    "jsonSha256": "e261aa73bacf314b5e49f9bdca58467d789f92debf8ed28e0b82203e93c3c6c1",
-    "blueprintSha256": "7ecd90ed3d52069f62a5c25bd445cdf5239c0b45a250f1dd00e804ce837dc4fa"
+    "sha256": "b5841a0ad15526499a7fad4fbcfe174408fa8d4253729b10d8f5eacb1231c247",
+    "jsonSha256": "785dea26a7700d4bc54b34bec3be26f2c8ac1f496399098be9e79c8106ef7f01",
+    "blueprintSha256": "5cb2666f398e204ca40bb71f84b0a297d073a3b17e01bef81e308b13789aa184"
    },
    "listing": {
     "name": "Dreadnought-class Heavy Cruiser (TIE/ln)",
@@ -978,8 +978,8 @@
     "craft": false
    },
    "prepared": {
-    "sha256": "ee8188822b9c4595778de6b946a55c01bc53f1a3d268d33703e46b5a19b6d4ba",
-    "jsonSha256": "13a5d97512bff8a7bb7a23e9cbe8538f69db67818fbe3ae2a0cf71a86094274d"
+    "sha256": "6917915ac33dd895560a19f2b75adcf5080032852630566956a2bd40bc712ba9",
+    "jsonSha256": "a1971d7c40567c9e22e6041485f46ffa99bffcb9e2a0048ee6eac72c8352cd80"
    }
   },
   "dreadnaught_vwing": {

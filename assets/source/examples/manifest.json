@@ -21,9 +21,9 @@
   },
   "acclamator": {
    "file": "assets/source/examples/acclamator.json.gz",
-   "gzip_sha256": "0acebff2baedcc4d0cea6aebeea81d753f167ce4745e44a65b2631892da3c8fc",
-   "source_sha256": "bc0ec79b7ef674462644c4d4a31088492288ab4fd778e3428a5bf483abf24370",
-   "source_bytes": 295842
+   "gzip_sha256": "8237583fc43d632a1c48ca0301a928193adbbda05457930ee0e7c5cb88f0416a",
+   "source_sha256": "90eb81a99ddbafb2996ba870063bf7e3d20cde1581f0d47d9785abaff3543fdc",
+   "source_bytes": 296962
   },
   "allegiance": {
    "file": "assets/source/examples/allegiance.json.gz",
@@ -45,9 +45,9 @@
   },
   "arquitens_546": {
    "file": "assets/source/examples/arquitens_546.json.gz",
-   "gzip_sha256": "45c4c5ac9180cdd8ec6b944df0d9cf8df62c5df04fa3d40cdb4d43d6701c1983",
-   "source_sha256": "474abe783dc02a3561a5e5e135cba7b2880715272e5d129d3afedaf61af1bcb6",
-   "source_bytes": 206899
+   "gzip_sha256": "5df3ec00fe7b8920adb1f0c580033b2d10d13a07290a3da324461702e8fa5ce1",
+   "source_sha256": "4bd6e34a0fd00ab065be958e2f23b0bac4c1ab8905f06b7d1207fd3640fca488",
+   "source_bytes": 207626
   },
   "at_act": {
    "file": "assets/source/examples/at_act.json.gz",
@@ -201,9 +201,9 @@
   },
   "c9979_lander": {
    "file": "assets/source/examples/c9979_lander.json.gz",
-   "gzip_sha256": "90c45fb564dc233532cf1bb9d92daba24ecc77728cb08142cf506a0f62eb9146",
-   "source_sha256": "e65b19ca6115f7ea5e963f4529b87a9261ad6772b4ba89a647fe79aa61d2712a",
-   "source_bytes": 473777
+   "gzip_sha256": "b26245ccf7cf33ca80e9ee74f19cb3d93355b445718aacd76d2184200f4cc085",
+   "source_sha256": "87be0554453e94b9e94d5096b470b26f52661c7d914822163e4ce437002c59b5",
+   "source_bytes": 474153
   },
   "cargo_spaceship": {
    "file": "assets/source/examples/cargo_spaceship.json.gz",
@@ -285,15 +285,15 @@
   },
   "dreadnaught": {
    "file": "assets/source/examples/dreadnaught.json.gz",
-   "gzip_sha256": "fa8448b43b4bee35f5188a7e0c58bd0184edcabb929fcf927894c7b25ab4d326",
-   "source_sha256": "7694cbe98afc5ed77eabc6880b4daf2ddbf58e78ea9fc56abe9b4cb3d0e7cc20",
-   "source_bytes": 347712
+   "gzip_sha256": "72b121cfec603946f8a09ebb0bec8b85bb63a316be956310c9cf2a71caa67d45",
+   "source_sha256": "05e2fcf9ee55b5b14b39b20916c32f2c02371f0e1dcece5419b00a5de5552e52",
+   "source_bytes": 347771
   },
   "dreadnaught_vwing": {
    "file": "assets/source/examples/dreadnaught_vwing.json.gz",
-   "gzip_sha256": "2f70ada82a58ca9f2c2e8a5775726ddfc90dec2fe25c6086008a6f195bfc9ed9",
-   "source_sha256": "a776abbc60976a0ac6c22049d18ceea92b7f2720f68406e692ecc9d3b24238dd",
-   "source_bytes": 379337
+   "gzip_sha256": "9a52fb16eeeacae3282cd925140e9ec2c42d154635c284852c43ab13c32cd5ec",
+   "source_sha256": "c3a58374217022be0965b7c06c63c5af1dd6b84924ad676e7fca50bae6384f20",
+   "source_bytes": 379396
   },
   "droch_boarder": {
    "file": "assets/source/examples/droch_boarder.json.gz",
@@ -759,9 +759,9 @@
   },
   "tector": {
    "file": "assets/source/examples/tector.json.gz",
-   "gzip_sha256": "a112e4923ee1fc3b97c3cee052535a58e5eec58b6f03b78189e5cd7f48279a9d",
-   "source_sha256": "ba44474cb3c24454c4b7d0ecc171d73b118c1e59b36947f7c265b3d79d1d19c8",
-   "source_bytes": 578906
+   "gzip_sha256": "27208b24b3eb4666e94d631962b734ff1029ed03de3fc14d79076caed49562cf",
+   "source_sha256": "410777497d285df246362416c899cf366a42d2ed80739f7b6815612afdf6bfd1",
+   "source_bytes": 578893
   },
   "theta_barge": {
    "file": "assets/source/examples/theta_barge.json.gz",
