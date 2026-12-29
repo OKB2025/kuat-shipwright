@@ -10499,6 +10499,8 @@ Object.assign(root.KS_EN.messages,{
   "今は命じることがありません": "Nothing to order now",
   "劣勢です。撃ち合いを避けて離脱します": "We are outmatched. Break away without trading fire",
   "敵を引きつけて、味方の撤退を援護します": "Draw the enemy and cover the others as they withdraw",
+  "燃料か砲のガスが尽きます。補給が届かないので離脱します": "Fuel or gun gas is running out and no supply reaches us. Leaving",
+  "砲のガスが尽きました。下げて補充します": "The guns are out of gas. Pulling back to refill",
   "決め所です。予備を投入します": "This is the moment. Send in the reserve",
   "有力な部隊を予備に残します": "Keep a strong group as the reserve",
   "燃料が {0}% です。下げて給油します": "Fuel is at {0}%. Pull back to refuel",
