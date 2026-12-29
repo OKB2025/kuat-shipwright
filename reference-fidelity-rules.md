@@ -12,6 +12,7 @@ STL・図面・写真測定を基にした作例艦の形状、部品構成、�
 
 ## 2. 通常パーツで再現する
 
+- **新しく作る大型艦には窓の部品を置かず、自動の窓を使う**（設計の `lights` を `off` にしない。ユーザー決定 2026-12-28「窓のパーツなど細いパーツはなくていい。窓はどうせ生成されるでしょ？」）。部品で作るのは、艦橋や操縦席の前の窓のように、無いと艦の顔が変わる物だけ（[docs/ship-windows-2026-12-28.md](docs/ship-windows-2026-12-28.md)）。
 - 公式作例は、ユーザーが編集画面で扱える通常の編集可能パーツで組む。通常の編集可能パーツとは次の 2 つ。
   1. `Core.PARTS` に属し、`form` が `reference` や `mesh` でなく、`skinAsset` に依存しないもの。
   2. **カタログの装備部品**：`Core.EQUIPMENT` の項目で、編集画面の一覧から置けるもの。`equipmentId` と `skinAsset` を持ち、見た目と当たり判定に `form:"reference"` のモデル（`data/reference.js` の `REFERENCE_ASSETS`）を使う。ユーザー決定 2026-12-04「作例の規則自体を修正して」（インペリアル級の射撃管制装置 #670 を装備部品 `isdFireDirector` にしたことを受けて）。例：ISD-72x 複合センサドーム（`isdSensor`）、トラクタービーム管制装置（`isdTractorI`・`isdTractorII`）、射撃管制装置（`isdFireDirector`）、ISD・ヴェネターの機関（`isdMain`・`isdAux`・`isdhMain`・`isdhAux`・`venInner` など）。大型統合艦橋（`isdBridge`）は 2026-12-24 に廃止した（ユーザー「統合艦橋も廃止。」、[廃止の記録](docs/retire-integrated-bridge-2026-12-24.md)）。艦橋は構造物で組み、中を指揮区画にする。

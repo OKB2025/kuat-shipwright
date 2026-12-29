@@ -109,6 +109,7 @@ test('failed example and saved-design loads return to the menu and preserve the 
  console={error:error=>loadErrors.push(error.message)};
  YardEngineClient.request=async(type,payload)=>{loadAttempts.push([type,payload.key]);throw new Error('example unavailable');};
  const Store={list:async()=>{loadAttempts.push(['saved']);throw new Error('storage unavailable');}};
+ Store.find=async id=>(await Store.list()).find(r=>r.id===id);const LocalExamples={need:async()=>true,said:async(k,e)=>e};/* 2026-12-30: the file is on this device; without it the reason is said before the engine is asked */
  const draft=make(),before=authored(draft);
  setShip(draft,{keepHistory:true,deferPreparation:true});eng.ready=true;kickEngine();
  `);
