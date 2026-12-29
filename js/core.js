@@ -28591,7 +28591,7 @@ const skyGunInfo = (w, sys) => (w?.skyGuns || []).filter(g => g.sys === sys).map
 // without a fleet over it go by (AIR.sky, Ground.skyHit): hunt: the share of a chance a second for a point of the enemy's fighters (CRAFT aa); many: half of the most they can come to; pack: craft in the sky at once from
 // which they share the danger; busy: s a squadron counts as fighting after its last shot at another. Under a fleet battle the landing craft are really there and shot at (Ground.skyLanders).
 const SIEGE = Object.freeze({
- gunFort: 3/* 2026-12-28 (user「大要塞だけに置く」) the level of the fortress from which an orbital gun stands beside it */, timeLimit: 7200, look: 5, least: 144, ai: Object.freeze({first: 60, odds: .8, wait: 480}),
+ gunFort: 3/* 2026-12-28 (user「大要塞だけに置く」) the level of the fortress from which an orbital gun stands beside it */, timeLimit: 21600/* 2026-12-30: six hours, as the battle on the ground may take (FAR_HOURS); 7200 until then */, look: 5, least: 144, ai: Object.freeze({first: 60, odds: .8, wait: 480}),
  garrison: Object.freeze([null, Object.freeze({men: 0, guns: 2, veh: 1}), Object.freeze({men: 3, guns: 4, veh: 1.5}), Object.freeze({men: 6, guns: 7, veh: 2.5})]),
  keep: Object.freeze({name: '要塞', hp: 6000, armor: Object.freeze({front: 45, side: 45, rear: 45}), weapons: Object.freeze([['ltl', .3, 2], ['cturret', 1, 6]]), dims: Object.freeze([60, 60, 18]), profile: 2, sight: 1600, worth: 300}),
  // 2026-12-28 The shield generator of a siege's planet, a stronghold of its own (Ground.SITES.shield). id, name: what it is to the shield (skyShieldGround); d: m, the mouth over its dish, as the example ground_shield_gate's; cap: TT the shield stands (Core.planetShieldStrike), feed: TT/s that fill it again (Core.PLANET_SHIELD.refill of that example's plant).
@@ -35259,7 +35259,7 @@ const navMid = c => MAP.free ? [((c & 32767) - FAR.mid + .5) * LAND.step, ((c >>
 // cfg.land.free: the battle has no edge. A place is still [x, y] in metres (Globe.at lays it on the ball), anywhere, also below 0. The land is worked out in tiles of FAR.tile squares, each when somebody first asks for a place in it, and from nothing but its own place: whoever asks first, and in what order, changes nothing.
 // A square's number is y * FAR.wide + x from FAR.mid (whole numbers of 31 bits: 819 km each way from the middle ★), so that what counts in squares counts as before; what was a table of the whole field is asked by vAt, slopeAt and their like.
 // win: squares each way that the ways to a place are worked out in one table for everybody who goes there; beyond that each finds its own (farWay: A*, lean: how much it trusts the straight line, most: squares it looks at before it gives up). roomy: squares that are more than a pocket nobody gets out of.
-const FAR = Object.freeze({wide: 32768, mid: 16384, cells: 16384, cellMid: 8192, tile: 32, win: 40, lean: 1.25, most: 30000, roomy: 250, net: Object.freeze([60, 8]), o: Object.freeze([1500, 1000])});
+const FAR = Object.freeze({wide: 32768, mid: 16384, cells: 16384, cellMid: 8192, tile: 32, win: 40, lean: 1.25, most: 30000, first: 9000/* squares looked at for a way before it is sought from tile to tile */, roomy: 250, net: Object.freeze([160, 14]), o: Object.freeze([1500, 1000])});
 const outside = (x, y, m = 0) => !MAP.free && (x < m || y < m || x > MAP.W - m || y > MAP.H - m);
 // A value kept on the field, where that has an edge.
 const kept = (v, lo, hi) => MAP.free ? v : clamp(v, lo, hi);
@@ -35337,10 +35337,10 @@ function netOf(K, c) {
 }
 const labAt = (K, c) => tileOf(K, tileKey(c), c).lab[inTile(c)];
 function gets(K, a, c) {
- if (K.nets.size > 4000) K.nets.clear();const la = labAt(K, a), lc = labAt(K, c);if (!la || !lc) return false;const base = q => (q >> 20 << 20) + ((q & 32767) >> 5 << 5), s = base(a) * 1024 + la, g = base(c) * 1024 + lc;if (s === g) return true;const key = s < g ? s + ':' + g : g + ':' + s;let r = K.links.get(key);if (r !== undefined) return r;
- // From both ends by turns, the tile nearest to the other end first: over open land a straight line of them; whichever runs out of tiles first is shut in. ★ FAR.net: so many times as many tiles as lie in between and no way: too far round to go.
- const side = (from, to) => ({x: to & 32767, y: to >> 15, h: heap(), seen: new Set([from])}), A = side(s, c), B = side(g, a);A.h.push(0, s);B.h.push(0, g);const most = FAR.net[0] + FAR.net[1] * Math.max(Math.abs((a & 32767) - A.x), Math.abs((a >> 15) - A.y)) / FAR.tile;r = null;
- for (let n = 0; r === null; n++) { const [P, Q] = n % 2 ? [B, A] : [A, B];if (!P.h.size() || n > most) { r = false;break; }const q = P.h.pop(), l = q % 1024, c0 = (q - l) / 1024;for (const z of netOf(K, c0).next[l]) { if (P.seen.has(z)) continue;if (Q.seen.has(z)) { r = true;break; }P.seen.add(z);const b = (z - z % 1024) / 1024, x = (b & 32767) - P.x, y = (b >> 15) - P.y;P.h.push(x * x + y * y, z); } }
+ if (K.nets.size > 4000) K.nets.clear();const la = labAt(K, a), lc = labAt(K, c);if (!la || !lc) return false;const base = q => (q >> 20 << 20) + ((q & 32767) >> 5 << 5), s = base(a) * 1024 + la, g = base(c) * 1024 + lc;if (s === g) return [base(a)];const key = s < g ? s + ':' + g : g + ':' + s;let r = K.links.get(key);if (r !== undefined) return r;
+ // From both ends by turns, the tile nearest to the other end first: over open land a straight line of them; whichever runs out of tiles first is shut in. ★ FAR.net: so many times as many tiles as lie in between and no way: too far round to go. What is kept is the row of tiles.
+ const side = (from, to) => ({x: to & 32767, y: to >> 15, h: heap(), from: new Map([[from, null]])}), A = side(s, c), B = side(g, a);A.h.push(0, s);B.h.push(0, g);const most = FAR.net[0] + FAR.net[1] * Math.max(Math.abs((a & 32767) - A.x), Math.abs((a >> 15) - A.y)) / FAR.tile;r = null;
+ for (let n = 0; r === null; n++) { const [P, Q] = n % 2 ? [B, A] : [A, B];if (!P.h.size() || n > most) { r = false;break; }const q = P.h.pop(), l = q % 1024, c0 = (q - l) / 1024;for (const z of netOf(K, c0).next[l]) { if (P.from.has(z)) continue;P.from.set(z, q);if (Q.from.has(z)) { r = [];for (const T of [A, B]) for (let e = z; e != null; e = T.from.get(e)) r.push((e - e % 1024) / 1024);break; }const b = (z - z % 1024) / 1024, x = (b & 32767) - P.x, y = (b >> 15) - P.y;P.h.push(x * x + y * y, z); } }
  if (K.links.size > 5000) K.links.clear();K.links.set(key, r);return r;
 }
 // Whether the country the square c is in is a wide one: FAR.roomy squares in its tile and those next to it.
@@ -35350,7 +35350,7 @@ const roomy = (K_, c) => { const K = K_.dim ? K_.plain : K_, T = tileOf(K, tileK
 function linkedTo(K, a) { if (!K.free) return c => linked(K, a, c);const P = K.dim ? K.plain : K, was = new Map();return c => { if (!(vAt(K, c) > 0)) return false;const n = tileKey(c) * 1024 + labAt(P, c);let r = was.get(n);if (r === undefined) was.set(n, r = linked(K, a, c));return r; }; }
 function linked(K, a, c, close = false) {
  if (!K.free) return K.v[c] > 0 && K.comp[c] === K.comp[a];if (!(vAt(K, c) > 0)) return false;const P = K.dim ? K.plain : K, la = labAt(P, a);if (!la) return roomy(P, c);/* it stands where it cannot be: anywhere open */const same = tileKey(a) === tileKey(c) && labAt(P, c) === la;if (same) return true;
- if (close) { const q = c >> 20 << 20 | (c & 32767) >> 5 << 5, z = labAt(P, c);return netOf(P, a).next[la].has(q * 1024 + z); }return roomy(P, a) && roomy(P, c) && gets(P, a, c);
+ if (close) { const q = c >> 20 << 20 | (c & 32767) >> 5 << 5, z = labAt(P, c);return netOf(P, a).next[la].has(q * 1024 + z); }return roomy(P, a) && roomy(P, c) && !!gets(P, a, c);
  if (R.size[l] < FAR.roomy || !roomy(K, c)) return false;return gets(K.dim ? K.plain : K, a, c);
 }
 // The ways of all to the square g within FAR.win squares of it, as flowTo has them of a whole field: dist(c), next(c) (−1: none).
@@ -35367,13 +35367,16 @@ function heap() {
 }
 // The way from the square s to the square g, however far: {cells: s … g, cost: m gone up to each}; null: none was found.
 function farWay(K, s, g) {
- if (!labAt(K.dim ? K.plain : K, s) || !gets(K.dim ? K.plain : K, s, g)) if (labAt(K.dim ? K.plain : K, s)) return null;
+ const N = K.dim ? K.plain : K, row = labAt(N, s) ? gets(N, s, g) : null;if (row === false) return null;
  const key = s + '>' + g;let w = K.ways.get(key);if (w !== undefined) return w;if (K.ways.size > 600) K.ways.clear();
- const idx = new Map([[s, 0]]), cell = [s], G = [0], from = [-1], shut = [0], h = heap(), S = LAND.step / 2, gx = g & 32767, gy = g >> 15, left = c => { const x = Math.abs((c & 32767) - gx), y = Math.abs((c >> 15) - gy);return (x > y ? x + .41421 * y : y + .41421 * x) * LAND.step * lean; };const lean = Math.abs((s & 32767) - gx) + Math.abs((s >> 15) - gy) > 80 ? FAR.lean + .35/* a long way needs no hair's breadth */ : FAR.lean;h.push(left(s), 0);let n = 0;w = null;
- while (h.size() && n < FAR.most) {
+ const idx = new Map([[s, 0]]), cell = [s], G = [0], from = [-1], shut = [0], h = heap(), S = LAND.step / 2, gx = g & 32767, gy = g >> 15, left = c => { const x = Math.abs((c & 32767) - gx), y = Math.abs((c >> 15) - gy);return (x > y ? x + .41421 * y : y + .41421 * x) * LAND.step * lean; };const lean = Math.abs((s & 32767) - gx) + Math.abs((s >> 15) - gy) > 80 ? FAR.lean + .35/* a long way needs no hair's breadth */ : FAR.lean;h.push(left(s), 0);let n = 0, on = null;w = null;
+ while (n < FAR.most) {
+  // Not found soon: along the row of tiles that leads there and those beside them, and no other.
+  if (!on && row?.length && (n >= FAR.first || !h.size())) { on = new Set();for (const c of row) for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) on.add(tileKey(c + (j * FAR.wide + i) * FAR.tile));idx.clear();idx.set(s, 0);cell.length = G.length = from.length = shut.length = 1;shut[0] = 0;while (h.size()) h.pop();h.push(left(s), 0);n = 0; }
+  if (!h.size()) break;
   const a = h.pop();if (shut[a]) continue;shut[a] = 1;n++;const c = cell[a];if (c === g) { const cells = [], cost = [];for (let i = a; i >= 0; i = from[i]) { cells.push(cell[i]);cost.push(G[i]); }w = {cells: cells.reverse(), cost: cost.reverse()};break; }
   const va = vAt(K, c) || .2, x = c & 32767, y = c >> 15;if (x < 2 || y < 2 || x > 32765 || y > 32765) continue;
-  for (let i = 0; i < 8; i++) { const z = c + STEP8[i], vz = vAt(K, z);if (!(vz > 0)) continue;const [dx, dy] = WAYS8[i];if (i > 3 && !(vAt(K, c + dx) > 0 && vAt(K, c + dy * FAR.wide) > 0) || K.lean && !(along(K, c, dx, dy) && along(K, z, dx, dy))) continue;
+  for (let i = 0; i < 8; i++) { const z = c + STEP8[i];if (on && !on.has(tileKey(z))) continue;const vz = vAt(K, z);if (!(vz > 0)) continue;const [dx, dy] = WAYS8[i];if (i > 3 && !(vAt(K, c + dx) > 0 && vAt(K, c + dy * FAR.wide) > 0) || K.lean && !(along(K, c, dx, dy) && along(K, z, dx, dy))) continue;
    const m = G[a] + (i < 4 ? S : S * 1.41421) * (K.up ? 1 / (speedOn(K, c, dx, dy) || 1) + 1 / speedOn(K, z, dx, dy) : 1 / va + 1 / vz);let j = idx.get(z);if (j === undefined) { j = cell.length;idx.set(z, j);cell.push(z);G.push(m);from.push(a);shut.push(0); }else if (shut[j] || m >= G[j]) continue;else { G[j] = m;from[j] = a; }h.push(m + left(z), j); }
  }
  K.ways.set(key, w);return w;
