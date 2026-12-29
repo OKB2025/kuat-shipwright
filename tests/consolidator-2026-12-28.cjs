@@ -14,7 +14,7 @@ test('guns of the weapon list, the size of the pictures, and a design no heavier
  /* user「窓のパーツなど細いパーツはなくていい。窓はどうせ生成されるでしょ？」: the game draws the windows, as on the other Imperial ships */assert.notEqual(C.hullLights(C.deserialize(copy(d))),'off');assert.ok(!d.parts.some(p=>/窓|灯火|誘導灯|空中線|配管/.test(p.label||'')),'no parts for windows');
  const D=gz('assets/source/examples/dominator.json.gz');assert.ok(d.parts.length<D.parts.length,'parts '+d.parts.length);assert.ok(tris(d)<tris(D),'triangles '+tris(d));assert.ok(JSON.stringify(d).length<1.2e6,'text '+JSON.stringify(d).length);
  assert.equal(row.model.modelKey,C.profileModelKey(C.storedKinds(row.model)),'its stored figures are in use');
- assert.ok(read('index.html').includes('コンソリデーター級の作例も、作者の許可を得て'),'credited');assert.ok(read('js/lang-en.js').includes('"'+d.name+'":'),'its name in English');
+ assert.ok(/艦：[^<]*コンソリデーター級/.test(read('index.html')),'credited');assert.ok(read('js/lang-en.js').includes('"'+d.name+'":'),'its name in English');
 });
 test('opened as the game opens it every gun keeps its seat, every hatch its deck, it can stand on its legs, and the stored figures carry no warning',()=>{
  const w=P.displayStats.warnings;assert.ok(Array.isArray(w));assert.deepEqual(copy(w.filter(x=>x.lv==='bad'||x.lv==='warn')),[]);const g=gz(`data/examples/${KEY}/design.json.gz`),s=g.design||g;assert.deepEqual(s.fits.filter(f=>f.float).map(f=>f.id),[]);
