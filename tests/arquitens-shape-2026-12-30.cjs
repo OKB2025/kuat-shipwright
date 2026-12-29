@@ -25,5 +25,5 @@ test('the two lower mouths stand upright at the back of their recesses, at the e
 });
 test('the one in the Republic\'s colours is the same design, its bands begin ahead of the cross shaft, and the source is named in the credits',()=>{
  const v=JSON.parse(read('data/examples/manifest.json')).variants?.arquitens_republic??D.blueprints.arquitens_republic.variant;assert.equal(v.of??'arquitens_546','arquitens_546');near(v.livery.marks[0].from,.446,1e-9);
- const line='アーキテンス級の作例も、作者の許可を得て';assert.ok(read('index.html').split('\n').some(l=>l.includes('data-credit="ships-fractalsponge"')&&l.includes(line)));assert.ok(read('js/lang-en.js').includes(line));
+ const line='、アーキテンス級';assert.ok(read('index.html').split('\n').some(l=>l.includes('data-credit="ships-fractalsponge"')&&l.includes(line)));assert.ok(read('js/lang-en.js').includes(line));
 });

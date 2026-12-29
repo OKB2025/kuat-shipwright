@@ -5044,15 +5044,41 @@ function dragItemEnd(cancel) {
   if (it?.float) toast(C.FITS[it.k].window ? 'この部品は構造物の壁に移してください' : 'この位置には据え付けられません。面の上へ移してください'); else if (it && D.alignRefused) toast(fitAlignRefused())/* as a new placement says it (#217) */; else if (it && D.seated) fitInteriorNotice({interior: [it, ...fitLinks(it).map(l => l.fit)].filter(fitInteriorShort).map(q => q.id)});
   renderPanel(); requestDraw();
 }
+// 2026-12-30 (user「たまに視点移動が固まって指を動かしても拡大縮小しかできなくなる」) The fingers that rest on a view. Now and then the end of a touch never reaches the view it began on (the phone takes the screen away, or the view is hidden
+// under the finger); the finger left behind made the next one the second of two, and every drag became a pinch. A view says here which finger it took (w: {el, drop(e): ends it, as a cancel; nothing where it has ended}), and the ones that
+// are gone are dropped: when the page's first finger comes down, when the page's list of touches does not hold them, when their capture is lost, and when the page is left. Mouse and pen keep one id and are not listed.
+const FINGERS = new Map();
+function fingerHold(w, e) { if (e.pointerType === 'touch') FINGERS.set(e.pointerId, {id: e.pointerId, w, x: e.pageX, y: e.pageY}); }/* by the page: a turned screen (KSRotate) turns clientX of a pointer, not of a touch */
+function fingerDrop(q) { if (FINGERS.get(q.id) !== q) return; FINGERS.delete(q.id); q.w.drop({type: 'pointercancel', pointerId: q.id, pointerType: 'touch', isPrimary: false, clientX: 0, clientY: 0, target: q.w.el, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {}}); }
+// Of the fingers in list, those a view holds beyond the touches that began on it are gone: the ones farthest from any touch. (A touch whose element was redrawn may belong to any of them.)
+function fingerCount(list, touches) {
+  for (const w of new Set(list.map(q => q.w))) {
+    const own = [...touches].filter(t => t.target?.isConnected === false || w.el.contains(t.target)), far = q => Math.min(...own.map(t => Math.hypot(t.pageX - q.x, t.pageY - q.y)));
+    const held = list.filter(q => q.w === w && FINGERS.get(q.id) === q); if (held.length > own.length) held.sort((a, b) => far(b) - far(a)).slice(0, held.length - own.length).forEach(fingerDrop);
+  }
+}
+{
+  const on = (k, f) => window.addEventListener(k, f, {capture: true, passive: true}), all = () => [...FINGERS.values()], later = f => setTimeout(f, 0);/* after the view has had the event itself */
+  on('pointerdown', e => { if (e.pointerType === 'touch' && e.isPrimary) all().forEach(fingerDrop); });
+  on('pointermove', e => { const q = FINGERS.get(e.pointerId); if (q) { q.x = e.pageX; q.y = e.pageY; } });
+  for (const k of ['pointerup', 'pointercancel']) on(k, e => { const q = FINGERS.get(e.pointerId); if (q) later(() => fingerDrop(q)); });
+  on('lostpointercapture', e => { const q = FINGERS.get(e.pointerId); if (q && (e.target === q.w.el || q.w.el.isConnected === false)) later(() => fingerDrop(q)); });
+  on('touchstart', e => { if (FINGERS.size) fingerCount(all(), e.touches); });
+  for (const k of ['touchend', 'touchcancel']) on(k, e => { if (!FINGERS.size) return; const list = all(), touches = [...e.touches]; later(() => fingerCount(list, touches)); });
+  for (const k of ['blur', 'pagehide']) window.addEventListener(k, () => all().forEach(fingerDrop));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) all().forEach(fingerDrop); });
+}
 function attachControls(canvas) {
   const ptrs = new Map();
   let mode = null, start = null, last = null, pinch = null, moved = false;
+  const fingers = {el: canvas, drop: e => end(e, true)};
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => {
     if(typeof shpHand==='function'&&shpHand(e,'down'))return;/* 2026-12-28 a click sets down what a key took hold of */
     cancelQueuedHover();previewInput(true);
     canvas.setPointerCapture(e.pointerId);
     ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    if (typeof fingerHold === 'function') fingerHold(fingers, e);
     if (trial.on || shot.on) {   // trial flights and screenshots: drag only looks around, pinch only zooms
       if (typeof trialMouseHeld === 'function' && trialMouseHeld(e)) { ptrs.delete(e.pointerId);return; }/* 2026-12-28 the mouse is the sight's */
       if (ptrs.size === 1) { start = {x: e.clientX, y: e.clientY, t: performance.now(), other: e.button > 0 && !!trial.spectate}; last = {x: e.clientX, y: e.clientY}; moved = false; mode = e.button && trial.spectate && trial.specCam === 'fleet' ? 'pan' : 'trialPending'; if (mode === 'trialPending' && trial.spectate && trial.rts && !start.other) deckPressAt(e.clientX, e.clientY);/* 2026-12-28 */ }
@@ -5104,15 +5130,16 @@ function attachControls(canvas) {
     } else if (mode === 'pan') { if (trial.on && trial.spectate && trial.specCam === 'fleet') deckPan(last.x, last.y, e.clientX, e.clientY); else pan(dx, dy); requestDraw(); moved = true; }
     last = {x: e.clientX, y: e.clientY};
   });
-  const end = e => {
+  const end = (e, cancel) => {
     if (!ptrs.has(e.pointerId)) return;
     ptrs.delete(e.pointerId);
     if(!ptrs.size)previewInput(false);
-    if(mode === 'cutter')cutterDragEnd(false);
-    if(mode === 'zone')zoneDragEnd(false);
-    if(mode === 'verts')veDragEnd(false);
-    if(mode === 'item')dragItemEnd(false);
-    if(mode === 'shape')shpDragEnd(false);
+    if(mode === 'cutter')cutterDragEnd(cancel);
+    if(mode === 'zone')zoneDragEnd(cancel);
+    if(mode === 'verts')veDragEnd(cancel);
+    if(mode === 'item' || cancel && mode === 'itemPending')dragItemEnd(cancel);
+    if(mode === 'shape' || cancel && mode === 'shapePending')shpDragEnd(cancel);
+    if(cancel)mode = null;/* no tap; a finger that is left turns the view (below), as after any other end */
     if(mode === 'shapePending'){shp.drag=null;if(ptrs.size === 0)onTap(e.clientX, e.clientY, false, e.pointerType);}
     if(mode === 'itemPending'){itemDrag=null;if(ptrs.size === 0)onTap(e.clientX, e.clientY, false, e.pointerType);}
     if (mode === 'pending' && ptrs.size === 0 && !moved && performance.now() - start.t < 900) onTap(e.clientX, e.clientY, start.add, e.pointerType);
@@ -5123,8 +5150,8 @@ function attachControls(canvas) {
     if (ptrs.size === 0) { mode = null; pinch = null; if (e.pointerType !== 'mouse') clearHover(); }   // a touch preview (designUI.touchPreview) stays drawn by refreshOverlay
     else if (ptrs.size === 1) { const p = [...ptrs.values()][0]; last = {x: p.x, y: p.y}; mode = 'rotate'; moved = true; }
   };
-  canvas.addEventListener('pointerup', end);
-  canvas.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId);deckPressAt(); if(mode==='cutter')cutterDragEnd(true); if(mode==='zone')zoneDragEnd(true); if(mode==='verts')veDragEnd(true); if(mode==='item'||mode==='itemPending')dragItemEnd(true); if(mode==='shape'||mode==='shapePending')shpDragEnd(true); if (!ptrs.size) {mode = null;previewInput(false);} });
+  canvas.addEventListener('pointerup', e => end(e, false));
+  canvas.addEventListener('pointercancel', e => end(e, true));
   canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !ptrs.size) clearHover(); });
   canvas.addEventListener('wheel', e => { cancelQueuedHover();previewInput(); e.preventDefault(); view.cam.r = Math.max(trialZoomMin(), Math.min(trialZoomMax(), view.cam.r * (1 + Math.sign(e.deltaY) * Math.min(0.25, Math.abs(e.deltaY) * 0.0015)))); requestDraw(); }, {passive: false});
   function pan(dx, dy) {
@@ -11720,10 +11747,11 @@ function trialCamera(dt){
  if(trial.ground||trial.low){const e=tv.add(trial.P,view.eye()),v=tv.norm(e),low=trialSys().planet.radius+(typeof trialLandAt==='function'?trialLandAt(e):0)+C.clamp(trial.p.len*.05,.5,5)-tv.len(e);if(low>0)c.target=tv.add(c.target,v,low);}/* #181 the eye stays above the ground: the view is raised, not turned */
  if(typeof trialYardEye==='function')trialYardEye(c);
  if(typeof trialPortEye==='function')trialPortEye(c);
+ if(trial.spectate&&trial.specCam!=='fleet'&&!trial.cine&&typeof planRide==='function')planRide(c);
  const k=trial.cine;if(k){const us=(trial.battle?.b.units||[]).filter(u=>k.ids.includes(u.id)&&!u.dead);if(!us.length)spaceCineEnd();else{const cw=us.reduce((a,u)=>tv.add(a,spaceWorld(u),1/us.length),[0,0,0]),loc=trialApplyT(trial.camF,k.dirW);c.target=tv.add(tv.sub(cw,trial.P),k.lead,-k.L*.6);c.r=k.r;c.ph=Math.acos(C.clamp(loc[1],-1,1));c.th=Math.atan2(loc[2],loc[0]);c.far=Math.max(c.far,k.r*14);}}
  // 2026-12-02 The fleet view (handoff 2026-11-20 §10: 味方艦隊全体を俯瞰する操作可能なカメラ視点): the orbit centre is the middle of the player's ships in the
  // system, not the followed ship; a drag turns it and the wheel or a pinch zooms it, as in every other view.
- else if(trial.spectate&&trial.specCam==='fleet'&&!trial.jump?.follow){const f0=voyFleetView(),f=typeof deckLook==='function'?deckLook(f0):f0/* 2026-12-28 brought to a part of the fleet, or to a place */;if(f){trial.fleetSpan=f0.span;if(trial.fleetFit){trial.fleetFit=false;c.r=trialCamRange(Math.max(f.span*(typeof deckOn==='function'&&deckOn()?3:2.6),trial.camLen*3||0,1500));c.ph=.8;}/* fitted here, on the first frame: the reset that opens the view sets the camera after the battle is made */c.target=tv.sub(f.c,trial.P);if(typeof deckRaise==='function')deckRaise(c);if(typeof trialYardFleetEye==='function')trialYardFleetEye(c);c.far=Math.max(c.far,(c.r+f.span)*14);}}
+ else if(trial.spectate&&trial.specCam==='fleet'&&!trial.jump?.follow){const f0=voyFleetView(),f=typeof deckLook==='function'?deckLook(f0):f0/* 2026-12-28 brought to a part of the fleet, or to a place */;if(f){trial.fleetSpan=f0.span;const k=typeof deckOn==='function'&&deckOn()?3:2.6;if(trial.fleetFit){trial.fleetFit=false;c.r=trialCamRange(Math.max(f.span*k,trial.camLen*3||0,1500));c.ph=.8;trial.fleetHeld0=f.span;}else if(f.span>trial.fleetHeld&&c.r>=trial.fleetHeld*k*.8)c.r=Math.max(c.r,trialCamRange(f.span*k*(1+.3*C.clamp(f.span/trial.fleetHeld0-1,0,1))));/* a view that held all of them goes on holding them as they draw apart, clear of the deck at its foot; one brought nearer by hand stays as it was put */trial.fleetHeld=f.span;/* fitted here, on the first frame: the reset that opens the view sets the camera after the battle is made */c.target=tv.sub(f.c,trial.P);if(typeof deckRaise==='function')deckRaise(c);if(typeof trialYardFleetEye==='function')trialYardFleetEye(c);c.far=Math.max(c.far,(c.r+f.span)*14);}}
 }
 // The middle of the player's ships in the watched system (all ships there when none is the player's) and how far they reach from it.
 function voyFleetView(){const B=trial.battle;if(!B?.spectate||!trial.rts)return null;const {w,sys}=trial.rts,all=R.systemUnits(w,sys).filter(u=>R.alive(u)&&!R.pendingWarp(u)),own=all.filter(u=>u.side===0&&!(u.fixed&&u.id!==w.campaign?.base)/* the gates of the harbour are not of it */),us=own.length?own:all;if(!us.length)return null;
@@ -12208,9 +12236,9 @@ function trialBindThumbs(hud){
  const lever=hud.querySelector('[data-th-lever]'),look=hud.querySelector('[data-th-look]'),tgt=hud.querySelector('[data-th-target]');trialOwnShow(trialOwnOpen());trialKeysBegin();
  if(lever){let id=null;const set=e=>{const r=lever.getBoundingClientRect(),pad=10,k=C.clamp(1-(e.clientY-r.top-pad)/Math.max(1,r.height-2*pad),0,1);let v=trialLeverValue(k);for(const [q] of trialLeverStops())if(Math.abs(trialLeverAt(q)-k)<.035)v=q;/* ★ it catches on its stops */trialSetThrottle(v);trialHudUpdate(true);};
   lever.addEventListener('pointerdown',e=>{if(id!=null||e.target.matches?.('input'))return;e.preventDefault();id=e.pointerId;lever.setPointerCapture(id);lever.classList.add('on');set(e);});lever.addEventListener('pointermove',e=>{if(e.pointerId===id)set(e);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])lever.addEventListener(ev,e=>{if(e.pointerId===id){id=null;lever.classList.remove('on');}});}
- if(look){let at=null,far=false;look.addEventListener('pointerdown',e=>{look.setPointerCapture(e.pointerId);at=[e.clientX,e.clientY];far=false;});look.addEventListener('pointermove',e=>{if(!at)return;if(!far&&Math.hypot(e.clientX-at[0],e.clientY-at[1])<8)return;if(!far){far=true;trialFreeLook(true);}trialLookBy(e.clientX-at[0],e.clientY-at[1],1.6);at=[e.clientX,e.clientY];});
-  for(const ev of ['pointerup','pointercancel','lostpointercapture'])look.addEventListener(ev,()=>{at=null;if(far)trialFreeLook(false);});look.addEventListener('click',e=>{if(far){far=false;e.preventDefault();e.stopPropagation();}});}
- if(tgt){let timer=0,long=false;const up=()=>{clearTimeout(timer);timer=0;trialWatch(false);tgt.classList.remove('hold');};tgt.addEventListener('pointerdown',e=>{e.preventDefault();tgt.setPointerCapture(e.pointerId);long=false;clearTimeout(timer);timer=setTimeout(()=>{long=true;trialWatch(true);tgt.classList.add('hold');},TRIAL_HAND.hold);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])tgt.addEventListener(ev,up);tgt.addEventListener('click',()=>{if(long){long=false;return;}trialTargetNext();trialHudUpdate(true);});tgt.addEventListener('contextmenu',e=>e.preventDefault());}
+ if(look){let at=null,far=false;const fingers={el:look,drop:()=>off()},off=()=>{at=null;if(far)trialFreeLook(false);};look.addEventListener('pointerdown',e=>{fingerHold(fingers,e);look.setPointerCapture(e.pointerId);at=[e.clientX,e.clientY];far=false;});look.addEventListener('pointermove',e=>{if(!at)return;if(!far&&Math.hypot(e.clientX-at[0],e.clientY-at[1])<8)return;if(!far){far=true;trialFreeLook(true);}trialLookBy(e.clientX-at[0],e.clientY-at[1],1.6);at=[e.clientX,e.clientY];});
+  for(const ev of ['pointerup','pointercancel','lostpointercapture'])look.addEventListener(ev,off);look.addEventListener('click',e=>{if(far){far=false;e.preventDefault();e.stopPropagation();}});}
+ if(tgt){let timer=0,long=false;const up=()=>{clearTimeout(timer);timer=0;trialWatch(false);tgt.classList.remove('hold');},fingers={el:tgt,drop:()=>up()};tgt.addEventListener('pointerdown',e=>{e.preventDefault();fingerHold(fingers,e);tgt.setPointerCapture(e.pointerId);long=false;clearTimeout(timer);timer=setTimeout(()=>{long=true;trialWatch(true);tgt.classList.add('hold');},TRIAL_HAND.hold);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])tgt.addEventListener(ev,up);tgt.addEventListener('click',()=>{if(long){long=false;return;}trialTargetNext();trialHudUpdate(true);});tgt.addEventListener('contextmenu',e=>e.preventDefault());}
 }
 // Two quick taps on the sky give a ship a course that way; one alone does nothing under a finger. A click of the mouse takes hold of it: from then on its way aims, the left button fires, the right one shows the picture larger, and Esc gives the
 // pointer back. Where the browser refuses that, a click fires and a drag aims, as before.
@@ -13396,9 +13424,9 @@ function gmZoom(ctx,how){
 // Pointer handling on the map: one finger (or the mouse) moves it, two pinch; a touch that hardly moved is a tap.
 function gmBind(ctx,root){
  const st=GMAP[ctx];st.root=root;const svg=root.querySelector('.gm-svg');if(!svg||svg._gm)return;svg._gm=true;
- const pts=new Map();let start=null,pinch=null,moved=false,raf=0;const kick=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;gmApply(ctx);});};
+ const pts=new Map(),fingers={el:svg,drop:e=>up(e)};let start=null,pinch=null,moved=false,raf=0;const kick=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;gmApply(ctx);});};
  const local=(x,y)=>{const r=svg.getBoundingClientRect();return [x-r.left,y-r.top];};
- svg.addEventListener('pointerdown',e=>{try{svg.setPointerCapture(e.pointerId);}catch(x){}pts.set(e.pointerId,[e.clientX,e.clientY]);
+ svg.addEventListener('pointerdown',e=>{try{svg.setPointerCapture(e.pointerId);}catch(x){}pts.set(e.pointerId,[e.clientX,e.clientY]);fingerHold(fingers,e);
   if(pts.size===1){start={x:e.clientX,y:e.clientY,cx:st.cx,cy:st.cy};moved=false;}
   else if(pts.size===2){const [a,b]=[...pts.values()],m=local((a[0]+b[0])/2,(a[1]+b[1])/2);pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,z:st.z,mx:st.vb[0]+m[0]*st.s,my:st.vb[1]+m[1]*st.s,px:m[0],py:m[1]};moved=true;}
   e.preventDefault();});
@@ -15448,9 +15476,9 @@ function fleetMapDraw(us){
  }
  const bar=fleetMapNiceStep(scale*Math.min(110,W*.27)),pixels=bar/scale,bottom=Math.max(135,H-146);line([18,bottom],[18+pixels,bottom],'#a3c2d3',[],2);line([18,bottom-4],[18,bottom+4],'#a3c2d3');line([18+pixels,bottom-4],[18+pixels,bottom+4],'#a3c2d3');ctx.font='10px system-ui,sans-serif';ctx.fillStyle='#93b5c8';ctx.fillText((bar/1000).toFixed(bar<1000?1:0)+' km',18,bottom-11);ctx.textAlign='right';ctx.fillText('格子 '+(grid/1000).toFixed(grid<1000?1:0)+' km · Z↑ X→',W-14,bottom-11);ctx.textAlign='left';
 }
-function bindFleetMap(){const canvas=$('#fleetMap');if(!canvas?.addEventListener)return;const point=e=>{const r=fleetMapSize();return [e.clientX-r.left,e.clientY-r.top];};
+function bindFleetMap(){const canvas=$('#fleetMap');if(!canvas?.addEventListener)return;const point=e=>{const r=fleetMapSize();return [e.clientX-r.left,e.clientY-r.top];},fingers={el:canvas,drop:e=>end(e,true)};
  canvas.addEventListener('wheel',e=>{if(fleet.mode!=='tactical')return;e.preventDefault();const p=point(e);fleetMapZoom(Math.exp(C.clamp(e.deltaY,-250,250)*.0016),...p);},{passive:false});
- canvas.addEventListener('pointerdown',e=>{if(fleet.mode!=='tactical'||(e.pointerType==='mouse'&&e.button!==0))return;e.preventDefault();canvas.setPointerCapture?.(e.pointerId);canvas.focus?.({preventScroll:true});const p=point(e);fleetMap.pointers.set(e.pointerId,p);if(fleetMap.pointers.size===1)fleetMap.drag={id:e.pointerId,start:p,last:p,moved:false};else{fleetMap.drag.moved=true;const a=[...fleetMap.pointers.values()];fleetMap.pinch={mid:[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2],distance:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])};}});
+ canvas.addEventListener('pointerdown',e=>{if(fleet.mode!=='tactical'||(e.pointerType==='mouse'&&e.button!==0))return;e.preventDefault();canvas.setPointerCapture?.(e.pointerId);canvas.focus?.({preventScroll:true});const p=point(e);fleetMap.pointers.set(e.pointerId,p);fingerHold(fingers,e);if(fleetMap.pointers.size===1)fleetMap.drag={id:e.pointerId,start:p,last:p,moved:false};else{fleetMap.drag.moved=true;const a=[...fleetMap.pointers.values()];fleetMap.pinch={mid:[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2],distance:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])};}});
  canvas.addEventListener('pointermove',e=>{if(fleet.mode!=='tactical')return;const p=point(e);fleetMap.cursor=p;if(!fleetMap.pointers.has(e.pointerId)){if(fleet.command==='move')requestDraw();return;}e.preventDefault();fleetMap.pointers.set(e.pointerId,p);if(fleetMap.pointers.size>1){const a=[...fleetMap.pointers.values()],mid=[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2],distance=Math.max(1,Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])),old=fleetMap.pinch;if(old){fleetMapZoom(Math.max(1,old.distance)/distance,...old.mid);fleetMap.center[0]-=(mid[0]-old.mid[0])*fleetMap.metresPerPixel;fleetMap.center[1]+=(mid[1]-old.mid[1])*fleetMap.metresPerPixel;}fleetMap.pinch={mid,distance};fleetMapClamp();requestDraw();return;}const drag=fleetMap.drag;if(!drag)return;if(Math.hypot(p[0]-drag.start[0],p[1]-drag.start[1])>6)drag.moved=true;if(drag.moved){fleetMap.center[0]-=(p[0]-drag.last[0])*fleetMap.metresPerPixel;fleetMap.center[1]+=(p[1]-drag.last[1])*fleetMap.metresPerPixel;fleetMapClamp();requestDraw();}drag.last=p;});
  const end=(e,cancel=false)=>{if(!fleetMap.pointers.has(e.pointerId))return;const p=point(e),drag=fleetMap.drag,tap=!cancel&&fleetMap.pointers.size===1&&drag&&!drag.moved&&drag.id===e.pointerId;fleetMap.pointers.delete(e.pointerId);if(!fleetMap.pointers.size){fleetMap.drag=null;fleetMap.pinch=null;}else{const [id,last]=[...fleetMap.pointers.entries()][0];fleetMap.drag={id,start:last,last,moved:true};fleetMap.pinch=null;}if(tap&&fleet.mode==='tactical')fleetMapTap(...p);};
  canvas.addEventListener('pointerup',e=>end(e));canvas.addEventListener('pointercancel',e=>end(e,true));canvas.addEventListener('lostpointercapture',e=>end(e,true));canvas.addEventListener('pointerleave',()=>{if(!fleetMap.pointers.size){fleetMap.cursor=null;requestDraw();}});
@@ -18187,10 +18215,12 @@ const voySiegeMarks = q => (q.objectives || []).map(o => o === 0 ? '■' : '□'
 const voySiegeOn = q => !!q?.landing && !q.landing.done;
 function voySiegeButton(w) { const q = voySiegeInfo(w); if (!q) return ''; return voySiegeOn(q) ? q.landing.gen ? '発生装置の地上戦 ▸' : `${q.name}の地上戦 ${voySiegeMarks(q)} ▸` : voySiegeCan(w).length ? `${q.name}へ降下 ▸` : ''; }
 const voySiegeGenButton = w => { const q = voySiegeInfo(w); return q && !voySiegeOn(q) && voySiegeCan(w, 'shield').length ? '発生装置へ降下 ▸' : ''; };/* 2026-12-28 */
+// 2026-12-28 From the watched battle the ground comes up as the plan's map beside the fleet (planOpen); from the maps, and by that map's corner, as the whole ground battle.
+const voyGround = L => { if (!(typeof planOpen === 'function' && planOpen(L))) voyLandingShow(L); };
 function voySiegeGo(w, goal = null) {
- const q = voySiegeInfo(w); if (!q) return; if (voySiegeOn(q)) { voyLandingShow(q.landing); return; }
+ const q = voySiegeInfo(w); if (!q) return; if (voySiegeOn(q)) { voyGround(q.landing); return; }
  let first = null, why = ''; for (const id of voySiegeCan(w, goal)) { const r = GD.orderLanding(w, id, {live: true, assist: true, ...(goal ? {goal} : {})}); if (r.ok) first = first || r.landing; else why = r.why; } voy.sgcK = null; voy.sgK = null;
- if (first) { const F = first.b.support, h = first.b.sides[0].hold; toast(first.gen ? `${esc(q.name)}のシールド発生装置へ降下を始めました${q.contested ? '。上空に敵艦がいるため、揚陸艇が撃たれます' : ''}` : h > 0 ? `${esc(q.name)}へ${F?.ships.length ? '艦砲射撃を始めました' : GD.skyThere(F) ? '艦砲射撃を始めます。艦が砲撃位置へ動いています' : '航空攻撃を始めました'}。守備を叩いてから、揚陸艇が降ります` : `${esc(q.name)}へ降下を始めました${q.contested ? '。上空に敵艦がいるため、揚陸艇が撃たれます' : ''}`); voyLandingShow(first); } else toast(esc(GD.LANDING_WHY[why] || '揚陸できません'));
+ if (first) { const F = first.b.support, h = first.b.sides[0].hold; toast(first.gen ? `${esc(q.name)}のシールド発生装置へ降下を始めました${q.contested ? '。上空に敵艦がいるため、揚陸艇が撃たれます' : ''}` : h > 0 ? `${esc(q.name)}へ${F?.ships.length ? '艦砲射撃を始めました' : GD.skyThere(F) ? '艦砲射撃を始めます。艦が砲撃位置へ動いています' : '航空攻撃を始めました'}。守備を叩いてから、揚陸艇が降ります` : `${esc(q.name)}へ降下を始めました${q.contested ? '。上空に敵艦がいるため、揚陸艇が撃たれます' : ''}`); voyGround(first); } else toast(esc(GD.LANDING_WHY[why] || '揚陸できません'));
 }
 // 2026-12-27 (docs/shield-gate-2026-12-27.md) The shield over a planet: its state, and for ours the orders to its gates. sys: which system, else the siege's, else the first of ours.
 const VOY_GATE = {auto: '自動', open: '開く', shut: '閉じる'};
@@ -20482,13 +20512,13 @@ function voyMapTap(x, y) {
  if (voy.sel.units.length) voy.sel.units = [];else { voy.sel.group = null; voy.sel.ctg = null; }voy.sel.foe = null;voyRenderSide();
 }
 function voyBindMap() {
- const c = $('#voyMap');if (!c) return;const ptrs = new Map();let start = null, moved = false, pinch = null;
+ const c = $('#voyMap');if (!c) return;const ptrs = new Map(), fingers = {el: c, drop: e => lost(e)};let start = null, moved = false, pinch = null;
  const pan = (dx, dy) => { (voy.screen === 'tac' ? voy.tac : voy.ops).auto = false; if (voy.screen === 'tac') { voy.tac.c = [voy.tac.c[0] - dx * voy.tac.mpp, voy.tac.c[1] - dy * voy.tac.mpp]; } else { voy.ops.c = [voy.ops.c[0] - dx / voy.ops.k, voy.ops.c[1] - dy / voy.ops.k]; } };
  const zoom = (f, x, y) => { const r = c.getBoundingClientRect(), W = r.width, H = r.height; (voy.screen === 'tac' ? voy.tac : voy.ops).auto = false; if (voy.screen === 'tac') { const t = voy.tac, wx = t.c[0] + (x - W / 2) * t.mpp, wz = t.c[1] + (y - H / 2) * t.mpp; t.mpp = C.clamp(t.mpp / f, 15, 150000/* 2026-12-01 out to the whole space: 100,000 km across in about 700 px (was 3,000 m/px) */); t.c = [wx - (x - W / 2) * t.mpp, wz - (y - H / 2) * t.mpp]; } else { const o = voy.ops, wx = o.c[0] + (x - W / 2) / o.k, wy = o.c[1] + (y - H / 2) / o.k; o.k = C.clamp(o.k * f, .25, 12); o.c = [wx - (x - W / 2) / o.k, wy - (y - H / 2) / o.k]; } };
- c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY}); if (ptrs.size === 1) { start = {x: e.clientX, y: e.clientY, t: performance.now()}; moved = false; } else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = {d: Math.hypot(a.x - b.x, a.y - b.y)}; moved = true; } });
+ c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY}); fingerHold(fingers, e); if (ptrs.size === 1) { start = {x: e.clientX, y: e.clientY, t: performance.now()}; moved = false; } else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = {d: Math.hypot(a.x - b.x, a.y - b.y)}; moved = true; } });
  c.addEventListener('pointermove', e => { const p = ptrs.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY}); if (ptrs.size === 2 && pinch) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), r = c.getBoundingClientRect(); zoom(d / Math.max(1, pinch.d), (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); pinch.d = d; return; } if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) moved = true; if (moved) pan(dx, dy); });
  const end = e => { if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size && !moved && start && performance.now() - start.t < 700) { const r = c.getBoundingClientRect(); voyMapTap(e.clientX - r.left, e.clientY - r.top); } };
- c.addEventListener('pointerup', end);c.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); pinch = null; });
+ const lost = e => { if (ptrs.delete(e.pointerId)) pinch = null; };c.addEventListener('pointerup', end);c.addEventListener('pointercancel', lost);
  c.addEventListener('wheel', e => { e.preventDefault(); const r = c.getBoundingClientRect(); zoom(Math.exp(-Math.sign(e.deltaY) * Math.min(.3, Math.abs(e.deltaY) * .002)), e.clientX - r.left, e.clientY - r.top); }, {passive: false});
  window.addEventListener('resize', () => { if (voy.open) voyMapResize(); });
  voyFedBind();
@@ -20656,7 +20686,7 @@ function voyOrdersClose() {
 // (voyOrdersOpen) keeps every order there is, behind 「命令」 and 「その他」; while it is open the taps in the view are its own (voy3DTap).
 // The selection is the window's (voy.sel), and the orders go out by the same functions; only the squadrons can be several here (deck.wings).
 const deck = {w: null, sys: null, edge: null, wings: [], pop: null, sets: [], multi: false, at: null, off: [0, 0], tapId: null, tapT: 0, mapT: 0, map: null, ping: null, aim: null, press: null};
-const DECK_ICONS = {prev: '<path d="M15 5l-7 7 7 7"/>', pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M7 5l12 7-12 7z"/>', fast: '<path d="M4 6l8 6-8 6zM12 6l8 6-8 6z"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', cam: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>', auto: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', hold: '<path d="M6 6h12v12H6z"/>', form: '<path d="M12 4l3 5H9zM5 14l3 5H2zM19 14l3 5h-6z"/>', guard: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>', wing: '<path d="M12 3l3 9 6 5v2l-6-2-1 3h-4l-1-3-6 2v-2l6-5z"/>', back: '<path d="M4 14h16M4 18h16M12 3v8M8 8l4 4 4-4"/>', more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/>', plus: '<path d="M12 6v12M6 12h12"/>', check: '<path d="M5 13l4 4L19 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', map: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', helm: '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/>', join: '<path d="M4 6h7v5H4zM13 13h7v5h-7zM8 11v5h5"/>', way: '<path d="M12 3v14M7 12l5 5 5-5M5 21h14"/>', cap: '<circle cx="12" cy="12" r="8" stroke-dasharray="4 3"/><path d="M12 8l2 5-2-1-2 1z"/>'};
+const DECK_ICONS = {prev: '<path d="M15 5l-7 7 7 7"/>', pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M7 5l12 7-12 7z"/>', fast: '<path d="M4 6l8 6-8 6zM12 6l8 6-8 6z"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', cam: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>', auto: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', hold: '<path d="M6 6h12v12H6z"/>', form: '<path d="M12 4l3 5H9zM5 14l3 5H2zM19 14l3 5h-6z"/>', guard: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>', wing: '<path d="M12 3l3 9 6 5v2l-6-2-1 3h-4l-1-3-6 2v-2l6-5z"/>', back: '<path d="M4 14h16M4 18h16M12 3v8M8 8l4 4 4-4"/>', more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/>', plus: '<path d="M12 6v12M6 12h12"/>', guns: '<path d="M5 5h14M8 9l-2 4M12 9v5M16 9l2 4M4 20l3-3M12 20v-3M20 20l-3-3"/>', check: '<path d="M5 13l4 4L19 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', map: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', helm: '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/>', join: '<path d="M4 6h7v5H4zM13 13h7v5h-7zM8 11v5h5"/>', way: '<path d="M12 3v14M7 12l5 5 5-5M5 21h14"/>', cap: '<circle cx="12" cy="12" r="8" stroke-dasharray="4 3"/><path d="M12 8l2 5-2-1-2 1z"/>'};
 const deckIcon = k => `<svg class="dk-i" viewBox="0 0 24 24" aria-hidden="true">${DECK_ICONS[k]}</svg>`;
 const deckHull = u => `<svg class="dk-i dk-hull" viewBox="0 0 30 16" aria-hidden="true"><path d="${(u?.p?.len || 0) >= 1000 ? 'M1 14L28 8 1 2l3 6z' : 'M2 5h5l2-3h4v3l14 2v3L13 12H4z'}"/></svg>`;
 const deckOn = () => !!(trial.on && trial.spectate && trial.rts && voy.w && !voy.orders && !trial.jump?.follow && trial.battle?.spectate);
@@ -20703,7 +20733,7 @@ function deckLook(f) {
  return {...f, span, c: deck.off.some(Boolean) ? tv.add(c, trialApply(trial.battle.E, [deck.off[0], deck.off[2] || 0/* 2026-12-28 and in height */, deck.off[1]])) : c};
 }
 // The lower edge of the screen is the deck's: what the view is on stands in the middle of the part left free above it.
-function deckRaise(c) { if (!deckOn()) return;const k = c.r * 2 * Math.tan((c.fov || .8) / 2) * .07, a = Math.cos(c.ph);c.target = tv.add(c.target, trialApply(trial.camF, [-a * Math.cos(c.th), Math.sin(c.ph), -a * Math.sin(c.th)]), -k); }
+function deckRaise(c) { if (!deckOn()) return;planAside(c);const k = c.r * 2 * Math.tan((c.fov || .8) / 2) * .07, a = Math.cos(c.ph);c.target = tv.add(c.target, trialApply(trial.camF, [-a * Math.cos(c.th), Math.sin(c.ph), -a * Math.sin(c.th)]), -k); }
 // 2026-12-28 (user「仮想の球体を艦隊中央の周りに置き(見えないものとして) そこをタップすることで変針するという方式で」; docs/sphere-heading-2026-12-28.md)
 // What a point of the screen says on the unseen sphere round the middle of these ships (R.sphereAim): the way there, how far over the level, the point.
 function voyAim(px, py, us, cap = false/* squadrons: a place to hold. Seen from above it is the one under the finger on their carriers' level, however far off; from the side a point of the sphere, up or down */) {
@@ -20842,8 +20872,8 @@ function deckSelHTML() {
  if (foOn() && s.kind === 'tg' && !deck.multi) return foGroupHTML(s.g, close);
  if (s.kind) {
   const sel = deckUnits(), one = s.kind === 'ship' && sel.length === 1, own = deckTags().find(t => t.k[0] === 's' && deckTagOn(t)), g = s.kind === 'tg' ? s.g : s.kind === 'ship' && !own ? w.groups.get(sel[0].group) : null, list = g && !deck.multi && sel.every(u => u.group === g.id) ? deckHere(g.units) : sel;
-  const title = one ? sel[0].name : s.kind === 'ship' ? `${sel.length} 隻を選択` : (s.g || s.c).name, doing = one ? voyUnitState(sel[0],true) : s.kind === 'tg' ? s.g.spool ? esc(voyTgStatus(s.g)) : voyGroupOrderText(s.g, true) : s.kind === 'ctg' ? '' : voyCommon(sel, u => voyOrderText(u.order, true)) ?? '艦ごとに行動';
-  return `<p class="dk-head"><b>${esc(title)}</b>${one ? `<span>シールド ${deckPct(deckShield(sel[0]))}%</span>` : s.kind === 'ship' ? '' : `<span>${sel.length} 隻</span>`}<em>${doing}</em>${own ? '<button type="button" class="dk-link" data-deck="drop">札を消す</button>' : ''}</p><div class="dk-chips">${list.map(u => `<button type="button" class="dk-chip${sel.includes(u) ? ' on' : ''}${u.out ? ' out' : ''}" data-deck="unit:${esc(u.id)}">${deckHull(u)}<span>${esc(shipTag(u.name))}</span>${u.shieldMax > 0 ? deckBar(deckPct(deckShield(u)), ' sh') : ''}${deckBar(deckPct(deckHealth(u)))}</button>`).join('')}</div>${close}`;
+  const title = one ? sel[0].name : s.kind === 'ship' ? `${sel.length} 隻を選択` : (s.g || s.c).name, doing = one ? (q => q ? esc(q.text) : voyUnitState(sel[0],true))(planDuty(sel[0])) : s.kind === 'tg' ? s.g.spool ? esc(voyTgStatus(s.g)) : voyGroupOrderText(s.g, true) : s.kind === 'ctg' ? '' : voyCommon(sel, u => voyOrderText(u.order, true)) ?? '艦ごとに行動';
+  return `<p class="dk-head"><b>${esc(title)}</b>${one ? `<span>シールド ${deckPct(deckShield(sel[0]))}%</span>` : s.kind === 'ship' ? '' : `<span>${sel.length} 隻</span>`}<em>${doing}</em>${own ? '<button type="button" class="dk-link" data-deck="drop">札を消す</button>' : ''}</p><div class="dk-chips">${list.map(u => `<button type="button" class="dk-chip${sel.includes(u) ? ' on' : ''}${u.out ? ' out' : ''}" data-deck="unit:${esc(u.id)}">${deckHull(u)}<span>${esc(shipTag(u.name))}</span>${(q => q ? `<small class="dk-fm ${q.s}">${esc(q.short)}</small>` : '')(planDuty(u))}${u.shieldMax > 0 ? deckBar(deckPct(deckShield(u)), ' sh') : ''}${deckBar(deckPct(deckHealth(u)))}</button>`).join('')}</div>${close}`;
  }
  const foe = voy.sel.foe && w.units.get(voy.sel.foe);
  if (foe && R.alive(foe) && foe.sys === trial.rts.sys && foe.side !== 0 && voyContactPos(foe)) { const known = voyStage(foe) >= 5;
@@ -20871,7 +20901,7 @@ function deckPart(root, k, html) { const e = root.querySelector(`[data-dk="${k}"
 function deckLayout(hud) {
  const c = view?.canvas, t = hud.querySelector('.dk-tags'), m = hud.querySelector('.dk-map'), k = hud.querySelector('.dk-mid');if (!c || !t || !m || !k) return;
  const n = t.childElementCount, one = t.firstElementChild?.offsetHeight || 44;t.classList.toggle('two', n * (one + 5) - 5 > t.clientHeight);
- const q = c.getBoundingClientRect(), a = t.getBoundingClientRect(), b = m.getBoundingClientRect(), d = k.getBoundingClientRect();deck.edge = {l: 10, r: Math.max(0, q.right - a.left), t: Math.max(0, d.bottom - q.top), b: Math.max(0, q.bottom - b.top)};
+ const q = c.getBoundingClientRect(), a = t.getBoundingClientRect(), b = m.getBoundingClientRect(), d = k.getBoundingClientRect();{ const pm = PLAN.open ? hud.querySelector('[data-pm]')?.getBoundingClientRect() : null, wide = pm && q.right - pm.right > 60, low = b.height ? b : hud.querySelector('.dk-cmd')?.getBoundingClientRect(), foot = pm && !wide ? pm.top : low?.height ? low.top : q.bottom;deck.edge = {l: wide ? pm.right - q.left + 4 : 10, r: a.width ? Math.max(0, q.right - a.left) : 10, t: Math.max(0, d.bottom - q.top), b: Math.max(0, q.bottom - foot)}; }/* a panel that is put away has no place */
  const g = $('#vtut');g?.classList.toggle('vt-deck', true);const on = !!g && !g.hidden && !g.classList.contains('vt-b');hud.classList.toggle('dk-g1', on && g.classList.contains('min'));hud.classList.toggle('dk-g2', on && !g.classList.contains('min'));
 }
 // 2026-12-28 The campaign's captions (#campBox) lay over the deck's line 「番号札か艦をタップして選びます」 (user's picture): folded to one line they stand above what lies under them at the lower edge; while they are open that line waits.
@@ -20889,7 +20919,7 @@ function deckRender() {
  const hud = $('#trialHud');if (!hud?.querySelector('[data-dk="tags"]') || !trial.battle?.spectate || !voy.w) return;deckSync();const on = deckOn();
  hud.classList.toggle('dk-win', !!voy.orders);hud.classList.toggle('dk-off', !on);
  for (const [k, sel] of [['speed', '.spec-speed'], ['cam', '.dk-cam']]) { hud.querySelector(sel)?.classList.toggle('open', deck.pop === k); hud.querySelector(`[data-deck="${k}"]`)?.setAttribute('aria-expanded', String(deck.pop === k)); }
- if (!on) { deckTalk(); return; }
+ planRender(hud);if (!on) { deckTalk(); return; }
  deckPart(hud, 'tags', deckTagsHTML());deckPart(hud, 'sel', deckSelHTML());deckPart(hud, 'cmd', deckCmdHTML());deckPart(hud, 'pop', deckPopHTML());deckTalk();
  const now = performance.now();if (now - deck.mapT > 240) { deck.mapT = now; deckLayout(hud); deckMapDraw(); }
 }
@@ -20938,7 +20968,8 @@ function deckLines(ctx, P) {
 // Keys beside the clock's: E and W step through the tags, Z 自動交戦, X 待機, F 陣形, G 護衛, C 発艦・帰艦, Q lets the selection go. Esc first closes what is open.
 function deckKey(e) {
  if (!deckOn()) return false;const k = e.code;
- if (k === 'Escape') { if (deck.pop) deck.pop = null; else if (voy.cmd) voy.cmd = null; else return false; deckRender(); return true; }
+ if (k === 'KeyT') { if (e.repeat) return true; if (PLAN.open) planClose(); else { const L = planL(); if (!L) return false; planOpen(L); } return true; }/* the plan's map */
+ if (k === 'Escape') { if (deck.pop) deck.pop = null; else if (voy.cmd) voy.cmd = null; else if (PLAN.open && PLAN.cmd) PLAN.cmd = null; else if (PLAN.open) { planClose(); return true; } else return false; deckRender(); return true; }
  if (k === 'KeyE' || k === 'KeyW') { const t = deckTags();if (!t.length) return false;const i = t.findIndex(deckTagOn), j = i < 0 ? k === 'KeyW' ? t.length - 1 : 0 : (i + (k === 'KeyW' ? -1 : 1) + t.length) % t.length;deck.tapId = null;deckPick(t[j]);deckRender();return true; }
  if (k === 'KeyQ') { deckPress('none'); return true; }
  const b = {KeyZ: 'auto', KeyX: 'hold', KeyF: 'form', KeyG: 'guard', KeyC: 'launch'}[k];if (!b) return false;const s = $(`#trialHud [data-deck="cmd:${b}"]`) || (b === 'hold' ? $('#trialHud [data-deck="cmd:standby"]') : b === 'guard' ? $('#trialHud [data-deck="cmd:escort"]') : null);
@@ -21038,12 +21069,202 @@ function foLines(ctx, P) {
  ctx.restore();
 }
 function bindDeck() {
- document.addEventListener('click', e => { if (!trial.on || !trial.spectate) return; const b = e.target.closest('[data-deck]'); if (b) { if (!b.disabled) deckPress(b.dataset.deck); return; }
+ document.addEventListener('click', e => { if (!trial.on || !trial.spectate) return; const pm = e.target.closest('[data-plan]'); if (pm) { if (pm.tagName === 'CANVAS') { const r = pm.getBoundingClientRect(); planTap(e.clientX - r.left, e.clientY - r.top); } else if (!pm.disabled) planPress(pm.dataset.plan); return; }
+  const b = e.target.closest('[data-deck]'); if (b) { if (!b.disabled) deckPress(b.dataset.deck); return; }
   const fe = e.target.closest('.dk-pop [data-vfed]'); if (fe) { const v = fe.dataset.vfed; deck.pop = null; voyOrdersOpen(); voyFedOpen(v.startsWith('g:') ? {g: v.slice(2)} : null); return; }/* the editor lies in the command window's layer */
   if (e.target.closest('.dk-pop')) { voySidebarClick(e); deckRender(); return; }
   const ar = deckOn() && e.target.closest('.th-tarrow'); if (ar && ar.dataset.tarrow?.startsWith('au')) { const p = voyContactPos(voy.w.units.get(ar.dataset.tarrow.slice(2))); if (p) deckLookAt(p); } });
  for (const [ev, k] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'cancel']]) document.addEventListener(ev, e => { if (k === 'down' ? trial.on && trial.spectate : deck.press) deckMapTouch(e, k); }, {passive: false});
 }
+
+// ---------- the plan's map (作戦図) ----------
+// 2026-12-28 (user「地上戦の指揮は艦隊メニューからも呼び出せる地図型で」「艦隊戦をしつつ地上軍を大まかに指揮する」「小修正の命令をわかりやすいUIで」, of two drawings 「1 半分の窓」; docs/battle-plan-map-2026-12-28.md)
+// Over the watched fleet battle: how the siege goes, step by step, and a press on it opens the ground battle's map in half of the screen; the fleet stands in the other half and fights on. There the ground is led by battalions: one is chosen (its card
+// or its sign), and the order after it. What is not ordered the AI leads, and what has done its order goes back to it (Ground.command 'rough'). The corner button opens the whole ground battle (voyLandingShow).
+const PLAN = {open: false, L: null, sel: null, cmd: null, fit: null, v: null, marks: [], front: null, at: 0, back: false, nos: null};
+// The player's own ground battle under the fleet that is watched.
+function planL() { const w = voy.w;if (!w || !trial.rts || typeof GD === 'undefined' || !GD?.landingAt) return null;const L = GD.landingAt(w, trial.rts.sys);return L && !L.done && L.b && !L.b.result && voyLandingMine(L) ? L : null; }
+// The battalions, each with a number that stays its own: the one in its name, where one regiment is down there, else the next.
+function planGroups(b) {
+ const l = GD.groups(b, 0).filter(g => g.units[0].kind !== 'fort'), N = PLAN.nos?.b === b ? PLAN.nos : PLAN.nos = {b, m: new Map(), one: new Set(l.map(g => `${g.tag}/${g.ri}`)).size <= 1}, used = new Set([...N.m.values()].map(q => q.no));
+ for (const g of l) if (!N.m.has(g.key)) { let no = N.one && g.bi != null && !used.has(g.bi + 1) ? g.bi + 1 : 0;if (!no) { no = 1;while (used.has(no) || N.one && l.some(q => q.bi === no - 1)) no++; }used.add(no);N.m.set(g.key, {no, name: g.name}); }
+ return l.map(g => ({...g, no: N.m.get(g.key).no}));
+}
+const planPick = b => planGroups(b).find(g => g.key === PLAN.sel) || null;
+// The places the battle is about: the one that decides it, where there is one.
+const planGoals = b => b.goal && b.map.objectives[b.goal.obj] ? [b.map.objectives[b.goal.obj]] : b.map.objectives;
+const PLAN_SITE = {gun: '軌道砲', shield: '発生装置', port: '宇宙港'}, planPlace = (b, o) => PLAN_SITE[b.goal?.site] || 'ABC'[o.id];
+const planMost = l => { const m = new Map();for (const x of l) m.set(x, (m.get(x) || 0) + 1);return [...m].sort((p, q) => q[1] - p[1])[0]?.[0] ?? null; };
+// A battalion as it is told of: where it goes, what is left of it (those that are gone count), what it does. low: half of it is gone.
+function planState(b, g) {
+ const all = b.units.filter(u => u.side === 0 && u.kind !== 'fort' && !b.merged?.[u.id] && GD.groupOf(u) === g.key), f = all.reduce((n, u) => n + (u.n + u.pending > 0 ? Math.min(1, gdShare(u)) : 0), 0) / Math.max(1, all.length), here = g.units.filter(u => u.landed && u.n > 0), low = f < .5;
+ const T0 = b.sides[0].tasks?.[planBn(g)], by = !!b.sides[0].byPlan?.[planBn(g)], to = T0 ? T0.act === 'go' ? T0.at ? 'm' : T0.obj != null ? 'o' + T0.obj : null : null : planMost(here.map(u => u.order.type === 'capture' ? 'o' + u.order.obj : u.order.type === 'attack' ? 'a' : u.order.type === 'move' ? 'm' : null).filter(Boolean)), hand = by || g.units.some(u => u.byHand);
+ return {f, low, hand, here, to, at: T0?.act === 'go' && T0.at || null, stay: T0?.act === 'stay', text: !here.length ? '降下待ち' : low ? '崩れかけ' : g.units.some(u => !u.landed && u.pending > 0) ? '降下中' : T0?.act === 'stay' ? '待機中' : gdDoes(b, here.find(u => gdDoes(b, u) === planMost(here.map(u => gdDoes(b, u))))) || '待機中'};
+}
+// Where a battalion is bound for, how far that is, and why it takes as long as it does: {to, d, min, stuck, why}; null: it is there, or bound for nowhere. The pace is what those who were there all the while have made of their way in the last minute and a half; standing for half a minute they are held up.
+function planTell(b, g, s = planState(b, g)) {
+ const S0 = b.sides[0], wait = S0.role === 'attack' && !S0.off && s.here.length > 0 && s.here.every(u => u.order.type === 'hold'), at = s.at || (s.to?.[0] === 'o' ? b.map.objectives[+s.to.slice(1)]?.pos : null);if (!at || !s.here.length) return wait ? {why: '全部隊が降りるのを待っています'} : s.stay && s.here.length ? {why: planSpare(voy.w, b).some(q => q.key === g.key) ? '予備です。「予備投入」で出ます' : '自分の番を待っています'} : null;
+ const m = [0, 1].map(i => s.here.reduce((n, u) => n + u.pos[i], 0) / s.here.length), d = Math.hypot(at[0] - m[0], at[1] - m[1]), P = PLAN.pace?.b === b ? PLAN.pace : PLAN.pace = {b, m: new Map()}, k = `${at.map(Math.round)}`;if (d < GD.OBJ_RADIUS + 40) return null;
+ let q = P.m.get(g.key);if (!q || q.k !== k) P.m.set(g.key, q = {k, l: []});const far = new Map(s.here.map(u => [u.id, Math.hypot(at[0] - u.pos[0], at[1] - u.pos[1])]));if (!q.l.length || b.time - q.l.at(-1)[0] >= 5) q.l.push([b.time, far]);while (q.l.length > 2 && b.time - q.l[1][0] >= 90) q.l.shift();
+ const pace = e => { const dt = b.time - e[0], l = [...far].filter(([id]) => e[1].has(id));return dt >= 20 && l.length ? l.reduce((n, [id, x]) => n + e[1].get(id) - x, 0) / l.length / dt : null; }, v0 = pace(q.l[0]), late = q.l.filter(e => b.time - e[0] >= 25).at(-1), v1 = late ? pace(late) : v0, v = v1 != null && !(v1 > .05) ? 0 : v0, held = v != null && !(v > .12), does = s.here.map(u => GD.doing(b, u)), many = (...k) => does.filter(e => k.includes(e)).length * 2 >= does.length, fire = does.filter(e => e === 'fight').length * 4 >= does.length;
+ return {to: s.at ? '指した所' : planPlace(b, b.map.objectives[+s.to.slice(1)]), d, min: v > .12 ? Math.ceil((d - GD.OBJ_RADIUS) / v / 60) : null, stuck: held, why: wait ? '全部隊が降りるのを待っています' : fire ? held ? '敵と撃ち合い、足止めされています' : '敵と撃ち合いながら進んでいます' : many('noway') ? '進める道がありません' : many('shut') ? '前がふさがれています' : many('lame') ? '損傷で動けない車両が多くいます' : many('form', 'join') ? '隊形を整えています' : many('hold') ? '前の部隊が進むのを待っています' : held ? 'ほとんど進めていません' : ''};
+}
+const planFar = m => `${Math.max(10, Math.round(m / 10) * 10)} m`;
+function planTellHTML(b) {
+ const g = planPick(b), q = g && planTell(b, g);if (!q || PLAN.cmd) return '';return `<p class="${q.stuck ? 'bad' : ''}">${q.to ? `<b>${esc(q.to)}まで ${planFar(q.d)}</b>${q.min ? `<span>${q.min > 30 ? '30分以上' : `この調子で約${q.min}分`}</span>` : ''}` : ''}${q.why ? `<span>${esc(q.why)}</span>` : ''}</p>`;
+}
+// What ours know of the enemy at an objective: the units in sight, or seen in the last two minutes (as the map shows them). 0: nothing is known.
+const planKnown = (b, o) => b.units.filter(u => u.side === 1 && (b.sides[0].vis.has(u.id) && u.n > 0 ? Math.hypot(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]) : (q => q && !q.over && b.time - q.t <= 120 ? Math.hypot(q.pos[0] - o.pos[0], q.pos[1] - o.pos[1]) : 1e9)(b.sides[0].seen.get(u.id))) < 320).length;
+// The steps of the siege, in order: {k, name, note, s: 'done' | 'on' | 'bad' | 'wait'}.
+function planSteps(w, L) {
+ const out = [], b = L?.b, us = b ? L.att === 0 : w.siege?.attacker === 0, sys = trial.rts.sys, Z = w.siege?.sys === sys ? w.siege : null, q = Z && w.skyShields?.[sys] ? R.skyShieldInfo(w, sys) : null;
+ if (q && us) out.push(q.state === 'down' ? {k: 'sky', name: 'シールド', note: '消滅', s: 'done'} : q.state === 'broken' ? {k: 'sky', name: 'シールド', note: q.back != null ? `張り直しまで ${gdT(q.back)}` : '破れた', s: 'done'} : {k: 'sky', name: 'シールド', note: q.cap > 0 ? `強さ ${Math.ceil(q.tt / q.cap * 100)}%` : '展開中', s: 'on'});
+ if (!b) return out;const mine = b.units.filter(u => u.side === L.att && u.kind !== 'fort' && !b.merged?.[u.id]), down = mine.filter(u => u.landed || !(u.n + u.pending > 0)).length;
+ if (us) { const h = gdHold(b);out.push(h ? {k: 'land', name: '降下', note: `あと ${gdT(h)}`, s: 'on'} : down < mine.length ? {k: 'land', name: '降下', note: `${down}/${mine.length} 部隊`, s: 'on'} : {k: 'land', name: '降下', note: '済み', s: 'done'}); }
+ const gs = planGroups(b).map(g => planState(b, g));
+ for (const o of planGoals(b)) { const n = planPlace(b, o), foe = o.prog > 0 && o.by === 1, own = o.prog > 0 && o.by === 0, weak = gs.some(s => s.low && s.to === 'o' + o.id);
+  out.push({k: 'o' + o.id, name: us ? b.goal?.kind === 'raze' ? `${n}を壊す` : `${n}を取る` : `${n}を守る`, ...(o.owner === 0 ? foe ? {note: '攻められている', s: 'bad'} : {note: us ? '確保' : '守っている', s: 'done'} : own ? {note: `奪取中 ${Math.round(o.prog * 100)}%`, s: 'on'} : weak ? {note: '崩れかけ', s: 'bad'} : us ? {note: gs.some(s => s.to === 'o' + o.id) ? '攻撃中' : 'これから', s: gs.some(s => s.to === 'o' + o.id) ? 'on' : 'wait'} : {note: '奪われた', s: 'bad'})}); }
+ return out;
+}
+const PLAN_MARK = {done: '✓', on: '▸', bad: '!', wait: '·'};
+function planStripHTML() {
+ const w = voy.w, L = planL();if (PLAN.open || !w || !L && !(w.siege?.sys === trial.rts?.sys && w.siege?.attacker === 0 && w.skyShields?.[trial.rts.sys])) return '';
+ const l = planSteps(w, L).map(s => `<span class="pm-st ${s.s}"><i aria-hidden="true">${PLAN_MARK[s.s]}</i><b>${esc(s.name)}</b><small>${esc(s.note)}</small></span>`).join('');
+ return !l ? '' : L ? `<button type="button" class="pm-strip" data-plan="open" aria-label="地上の作戦図を開く"><span>${l}</span><em>作戦図 ▸</em></button>` : `<div class="pm-strip">${l}</div>`;
+}
+// ---- its orders ----
+// In a siege of ours a correction goes by the operation plan (Ground.armyOrder: it stands before the plan's step, and the battalion goes back to that after it); a garrison and a landing without a siege have no plan (Ground.tell).
+const PLAN_ACT = {capture: 'goal', move: 'goal', hold: 'stop', auto: 'go', rush: 'rush', reserve: 'reserve'};
+const planByPlan = (w, L, g) => w.siege?.attacker === 0 && w.siege.landing === L && g.tag != null && g.bi != null, planBn = g => `${g.tag}/${g.ri}/${g.bi}`;
+// The battalions the plan keeps back, that are still there.
+const planSpare = (w, b) => { const l = w.plans?.[0]?.roles?.filter(r => r.role === 'reserve').flatMap(r => r.who.map(q => `${q.ship}/${q.ri}/${q.bi}`)) || [];return l.length ? planGroups(b).filter(g => l.includes(planBn(g)) && !b.sides[0].byPlan?.[planBn(g)]) : []; };
+function planOrder(o) {
+ const L = planL(), g = L && planPick(L.b);if (!g) return 0;if (!planByPlan(voy.w, L, g)) return PLAN_ACT[o.type] === o.type ? 0 : GD.tell(L.b, 0, g.key, o);
+ const at = o.type === 'capture' ? L.b.map.objectives[o.obj]?.owner === 0 ? {at: [...L.b.map.objectives[o.obj].pos]}/* ours already: they go there and stay */ : {obj: o.obj} : o.type === 'move' ? {at: o.to} : o.type === 'reserve' ? o.to : undefined, r = GD.armyOrder(voy.w, 0, {who: [{ship: g.tag, ri: g.ri, bi: g.bi}], act: PLAN_ACT[o.type], ...(at ? {to: at} : {})});if (!r.ok && r.why) PLAN.why = r.why;return r.ok ? 1 : 0;
+}
+// 2026-12-28 (user「支援を始めてるのに艦が実際に動いてないのはなぜ？」) A ship that fires at the ground goes to its place over it first (Ground's skyDuty, u.fireMission): how far that is, how long about, and what it does there. {s: 'way' | 'turn' | 'ready' | 'fire', short, text}; null: it has no such duty.
+const planKm = m => m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${m < 9950 ? (m / 1000).toFixed(1) : Math.round(m / 1000)} km`, planWait = s => s < 55 ? `約${Math.max(10, Math.ceil(s / 10) * 10)}秒` : `約${Math.ceil(s / 60)}分`;
+function planDuty(u, w = voy.w) {
+ const st = u && R.missionState ? R.missionState(u) : null;if (!st) return null;if (st === 'turn') return {s: 'turn', short: '向き合わせ', text: '砲撃位置で向きを合わせています'};
+ if (st === 'ready') return u.groundFire && w.time - u.groundFire.t < 20 ? {s: 'fire', short: '砲撃中', text: '地上を砲撃しています'} : {s: 'ready', short: '砲撃位置', text: '砲撃位置で待っています'};
+ const p = u.fireMission.post, m = Math.hypot(u.pos[0] - p[0], u.pos[2] - p[2]), v = Math.hypot(...(u.velocity || [0, 0, 0])), t = v > 30 ? planWait(m / v) : '';return {s: 'way', m, wait: t, short: t ? `砲撃へ ${t.slice(1)}` : `砲撃へ ${planKm(m)}`, text: t ? `砲撃位置まで ${planKm(m)}、${t}` : `砲撃位置まで ${planKm(m)}`};
+}
+// What can be called in to help a battalion, and onto whom: the nearest of the enemy it could meet that stands clear of all of our own.
+const PLAN_HELP = {guns: '艦砲射撃', air: '航空支援', fires: '後方の砲'};
+function planAim(b, g, k) {
+ const at = g.units.filter(u => u.landed && u.n > 0);if (!at.length) return {why: 'まだ降りていません'};const m = [0, 1].map(i => at.reduce((n, u) => n + u.pos[i], 0) / at.length), own = b.units.filter(u => u.side === 0 && u.landed && u.n > 0), d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+ const foes = b.units.filter(u => u.side === 1 && u.n > 0 && b.sides[0].vis.has(u.id)).map(u => ({u, d: d(u.pos, m)})).filter(e => e.d < 1500), go = (s => s.at || (s.to?.[0] === 'o' ? b.map.objectives[+s.to.slice(1)]?.pos : null))(planState(b, g)), on = go ? e => d(e.u.pos, go) < GD.OBJ_RADIUS + 150 ? 0 : 1 : () => 0;foes.sort((p, q) => on(p) - on(q) || p.d - q.d);/* those at the place it is bound for first, then the nearest */if (!foes.length) return {why: '近くに見える敵がいません'};
+ const open = k === 'guns' ? foes.filter(e => !GD.warded(b, e.u.pos)) : foes;if (!open.length) return {why: '敵はシールドの内側です'};const safe = k === 'air' ? 200 : k === 'guns' ? GD.SUPPORT.safeM * Math.cbrt(GD.SUPPORT.yields[b.sides[0].yield || 0].k) : 250, t = open.find(e => own.every(u => d(u.pos, e.u.pos) > safe));return t ? {at: [...t.u.pos], d: t.d} : {why: '敵が味方に近すぎます'};
+}
+function planHelp(b, g) {
+ const S = b.sides[0], out = [], name = id => voy.w.units.get(id)?.name || '';if (b.support?.side === 0) { const l = [...b.support.ships, ...(b.support.coming || [])], say = id => { const q = planDuty(voy.w.units.get(id));return q?.s === 'way' ? q.text : '艦砲射撃'; };if (!l.length) out.push({k: 'guns', no: planNoGuns(), note: ''});else for (const q of l.length > 1 ? [null, ...l.slice(0, 4)] : [null]) out.push({k: q ? 'guns/' + q.id : 'guns', ship: q?.id ?? null, name: q ? name(q.id) : l.length > 1 ? '全艦' : '', no: null, note: q ? say(q.id) : l.length > 1 ? '艦砲射撃' : say(l[0].id)}); }
+ if (S.air?.sorties > 0) out.push({k: 'air', no: S.air.used >= S.air.sorties ? '使い切りました' : gdAirReady(b) ? null : '準備中', note: `残り ${S.air.sorties - S.air.used} 回`});
+ if (S.fires) out.push({k: 'fires', no: gdFires(b) ? null : '弾がありません', note: ''});return out.map(q => { const a = q.no ? {why: q.no} : planAim(b, g, q.k.split('/')[0]);return {...q, no: a.at ? null : a.why, at: a.at, d: a.d}; });
+}
+// Why no ship can fire: the same reason for all of them, else only that.
+function planNoGuns() { const l = [...new Set((voy.w.siege?.attacker === 0 ? GD.planInfo(voy.w, 0)?.ships || [] : []).map(q => q.why).filter(Boolean))];return l.length === 1 ? l[0] : '撃てる艦がいません'; }
+function planCall(q) {
+ const L = planL();if (!L || !q?.at) return false;const b = L.b, kind = q.k.split('/')[0], ok = kind === 'guns' ? GD.bombard(b, 0, q.at, q.ship ?? null) : q.k === 'air' ? GD.airStrike(b, 0, q.at) : GD.fireAt(b, 0, q.at);
+ PLAN.shot = ok ? {at: q.at, t: b.time} : null;const F = b.support, one = kind === 'guns' ? q.ship != null ? voy.w.units.get(q.ship) : !F?.ships.length ? voy.w.units.get(F?.coming?.[0]?.id) : null : null, D = one && planDuty(one);
+ toast(T(ok ? q.k === 'air' ? '航空支援を呼びました（約20秒後に到着）' : D?.s === 'way' || D?.s === 'turn' ? D.wait ? `${one.name}が砲撃位置へ動いています。${D.wait}で撃ち始めます` : `${one.name}が砲撃位置へ動いています。着いたら撃ちます` : `${PLAN_HELP[kind]}を呼びました（約1分間）` : 'いまは呼べません'));PLAN.cmd = null;return ok;
+}
+// ---- its window ----
+function planOpen(L) {
+ if (typeof deckOn !== 'function' || !deckOn() || !L || planL() !== L) return false;if (!$('#trialHud [data-pm]')) return false;gdStyle();if (!GV.mode) GV.spectate = false;
+ Object.assign(PLAN, {open: true, L, cmd: null, fit: null, front: null, at: 0, shot: null, back: false});if (!L.b.sides[0].ai && !L.b.sides[0].rough) GD.command(L.b, 0, 'rough');/* nobody stands over it: the AI calls in the aircraft too */if (!planPick(L.b)) { const g = planGroups(L.b), s = g.map(q => planState(L.b, q));PLAN.sel = (g.find((q, i) => s[i].low) || g[0])?.key ?? null; }
+ deck.pop = null;deckRender();return true;
+}
+function planClose() { PLAN.open = false;PLAN.cmd = null;PLAN.back = false;deckRender(); }
+function planPress(c) {
+ const L = planL();if (c === 'open') { if (L) planOpen(L);return; }if (c === 'close' || !L) { planClose();return; }const b = L.b;
+ if (c === 'big') { PLAN.back = true;PLAN.open = false;voyLandingShow(L);return; }
+ if (c.startsWith('g:')) { PLAN.sel = c.slice(2);PLAN.cmd = null; }
+ else if (c === 'to' || c === 'help') { const g = planPick(b), l = c === 'help' && g ? planHelp(b, g) : [];if (l.length === 1 && l[0].at) planCall(l[0]);else PLAN.cmd = PLAN.cmd === c ? null : c; }
+ else if (c === 'hold') { if (planOrder({type: 'hold'})) toast(T('その場で止まります'));PLAN.cmd = null; }
+ else if (c === 'rush') { toast(T(planOrder({type: 'rush'}) ? '急いで進みます' : PLAN.why || 'いまは急げません'));PLAN.cmd = null; }
+ else if (c === 'spare') { const s = planSpare(voy.w, b)[0];toast(T(s && planOrder({type: 'reserve', to: [{ship: s.tag, ri: s.ri, bi: s.bi}]}) ? `予備の${s.name}を同じ目標へ送りました` : PLAN.why || '予備がありません'));PLAN.cmd = null; }
+ else if (c === 'auto') { planOrder({type: 'auto'});PLAN.cmd = null; }
+ else if (c.startsWith('o:')) planGo(b, {type: 'capture', obj: +c.slice(2)});
+ else if (c.startsWith('h:')) { const g = planPick(b);if (g) planCall(planHelp(b, g).find(q => q.k === c.slice(2))); }
+ PLAN.at = 0;deckRender();
+}
+function planGo(b, o) {
+ const g = planPick(b);if (!g) return;const n = planOrder(o);PLAN.cmd = null;if (!n) { toast(T('この大隊はまだ動けません'));return; }
+ toast(T(o.type === 'capture' ? `${g.name}：目標を${planPlace(b, b.map.objectives[o.obj])}に変えました` : g.units.some(u => u.order.short) ? 'そこまでは行けません。手前まで進みます' : `${g.name}：指した所へ進みます`));
+}
+// A tap on its map: with a battalion chosen the ring of an objective sends it there, 目標変更 any place; a sign of ours chooses its battalion.
+function planTap(px, py) {
+ const L = planL(), V = PLAN.v;if (!L || !V) return;const b = L.b, d = q => Math.hypot(q.x - px, q.y - py), near = PLAN.marks.filter(q => q.key && d(q) < 26).sort((p, q) => d(p) - d(q))[0], o = planGoals(b).map(e => ({e, r: Math.hypot(...[0, 1].map(i => V.p(...e.pos)[i] - [px, py][i]))})).filter(q => q.r < Math.max(24, GD.OBJ_RADIUS * V.k)).sort((p, q) => p.r - q.r)[0]?.e;
+ if (PLAN.cmd === 'to') planGo(b, o ? {type: 'capture', obj: o.id} : {type: 'move', to: V.w(px, py)});
+ else if (near && !(near.key === PLAN.sel && o)) PLAN.sel = near.key;else if (o && planPick(b)) planGo(b, {type: 'capture', obj: o.id});
+ PLAN.at = 0;deckRender();
+}
+function planHeadHTML(b) {
+ return `<button type="button" class="dk-b" data-spec="pause" aria-label="${voy.speed ? '一時停止' : '時間を動かす'}">${deckIcon(voy.speed ? 'pause' : 'play')}</button><p><b>地上の作戦図</b><small>${esc(b.planet.name || '')} · ${gdT(b.time)}</small></p><button type="button" class="dk-b" data-plan="big" aria-label="地上戦の画面を全部使って開く">${deckIcon('map')}</button><button type="button" class="dk-b" data-plan="close" aria-label="地上の作戦図を閉じる">${deckIcon('close')}</button>`;
+}
+function planCardsHTML(b) {
+ const l = planGroups(b), regs = new Set(l.map(g => g.reg)).size > 1;return l.map(g => { const s = planState(b, g), on = g.key === PLAN.sel;return `<button type="button" class="pm-g${on ? ' on' : ''}${s.low ? ' bad' : ''}" data-plan="g:${esc(g.key)}" aria-pressed="${on}"><i>${g.no}</i><b>${esc(g.name)}</b>${regs && g.reg ? `<small>${esc(g.reg)}</small>` : ''}<span>${esc(s.text)}${s.hand ? '<em>指示中</em>' : ''}</span>${deckBar(deckPct(s.f))}</button>`; }).join('') || '<p class="dk-hint">動かせる大隊がいません</p>';
+}
+const planBtn = (k, icon, text, on, off) => `<button type="button" class="dk-c${on ? ' on' : ''}" data-plan="${k}" aria-pressed="${!!on}"${off ? ' disabled' : ''}>${deckIcon(icon)}<span>${text}</span></button>`;
+function planCmdHTML(b) {
+ const g = planPick(b), can = g?.units.some(u => u.landed && u.n > 0 && !u.fixed), held = can && g.units.every(u => !u.landed || u.order.type === 'hold' || u.order.type === 'join');
+ const mine = g && planByPlan(voy.w, planL(), g), by = mine && b.sides[0].byPlan?.[planBn(g)], spare = mine && !planSpare(voy.w, b).some(q => q.key === g.key) ? planSpare(voy.w, b).length : 0, told = !!g && (!!by || g.units.some(u => u.byHand));
+ return (mine ? planBtn('rush', 'fast', '急ぐ', !!by?.rush, !can) : '') + planBtn('to', 'way', '目標変更', PLAN.cmd === 'to', !can) + (spare ? planBtn('spare', 'plus', '予備投入', false, !can) : '') + planBtn('help', 'guns', '支援', PLAN.cmd === 'help', !can || !planHelp(b, g).length) + planBtn('hold', 'hold', '止まる', by ? by.act === 'stop' : held && told, !can) + planBtn('auto', 'auto', '任せる', !!g && !told, !told);
+}
+function planPopHTML(b) {
+ const g = planPick(b);if (!g || !PLAN.cmd) return '';
+ if (PLAN.cmd === 'to') return `<p><b>${esc(g.name)}の行き先</b><small>地図にも触れます</small></p><div>${planGoals(b).map(o => `<button type="button" class="dk-w" data-plan="o:${o.id}">${esc(planPlace(b, o))}<small>${o.owner === 0 ? '確保' : planKnown(b, o) ? `敵 ${planKnown(b, o)}部隊` : '敵は不明'}</small></button>`).join('')}</div>`;
+ return `<p><b>${esc(g.name)}を支援</b><small>近くの敵を撃つ</small></p><div>${planHelp(b, g).map(q => `<button type="button" class="dk-w" data-plan="h:${esc(q.k)}" ${q.no ? 'disabled' : ''}>${esc(q.name || PLAN_HELP[q.k])}<small>${esc(q.no || [q.note, `${Math.round(q.d / 10) * 10} m先の敵`].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>`;
+}
+function planRender(hud) {
+ const box = hud.querySelector('[data-pm]');if (!box) return;const L = planL();
+ if (PLAN.open && PLAN.L !== L) { const was = PLAN.L;PLAN.open = false;PLAN.L = null;if (was?.b?.result) toast(esc(`${T('地上戦')}：${T(GD.resultText(was.b))}`)); }
+ if (PLAN.back && L && PLAN.L === L) planOpen(L);
+ const on = PLAN.open && deckOn()/* the command window comes over all of it */;box.hidden = !on;hud.classList.toggle('pm-on', on);const s = planStripHTML();deckPart(hud, 'plan', s);hud.classList.toggle('pm-has', !!s);if (!on) return;
+ for (const [k, q] of PLAN.nos?.b === L.b ? PLAN.nos.m : []) if (!q.out && !planGroups(L.b).some(g => g.key === k)) { q.out = true;toast(T(`${q.name}は戦えなくなりました`));if (PLAN.sel === k) { PLAN.sel = planGroups(L.b)[0]?.key ?? null;PLAN.cmd = null; } }
+ deckPart(hud, 'pmh', planHeadHTML(L.b));deckPart(hud, 'pmg', planCardsHTML(L.b));deckPart(hud, 'pmc', planCmdHTML(L.b));deckPart(hud, 'pmp', planPopHTML(L.b));deckPart(hud, 'pmt', planTellHTML(L.b));
+ const now = performance.now();if (now - PLAN.at > 240) { PLAN.at = now;planDraw(box.querySelector('canvas'), L.b); }
+}
+// What the map shows: our units, the objectives and what is seen of the enemy, with room about them; it moves only when they have grown out of it, or are lost in it.
+function planFit(cv, b) {
+ const V = gdView(cv, {b, z: 1, pan: [0, 0]}), R0 = GD.OBJ_RADIUS, pts = [...planGoals(b).flatMap(o => [[o.pos[0] - R0, o.pos[1] - R0], [o.pos[0] + R0, o.pos[1] + R0]]), ...b.units.filter(u => u.landed && u.n > 0 && (u.side === 0 || b.sides[0].vis.has(u.id))).map(u => u.pos)];const A = b.sides.find(s => s.role === 'attack');if (A?.lift && A.id === 0 && !b.units.some(u => u.side === 0 && u.landed && u.n > 0)) pts.push([A.lz, b.map.H - 60]);
+ const p = pts.map(q => V.p(q[0], q[1])), x0 = Math.min(...p.map(q => q[0])), x1 = Math.max(...p.map(q => q[0])), y0 = Math.min(...p.map(q => q[1])), y1 = Math.max(...p.map(q => q[1])), z = Math.max(1, Math.min(4, (V.W - 40) / Math.max(40, x1 - x0), (V.H - 36) / Math.max(40, y1 - y0))), F = PLAN.fit;
+ if (F && F.b === b && F.W === V.W && F.H === V.H) { const X = x => (x - V.W / 2) * F.z + V.W / 2 + F.pan[0], Y = y => (y - V.H / 2) * F.z + V.H / 2 + F.pan[1];if (X(x0) > -4 && X(x1) < V.W + 4 && Y(y0) > -4 && Y(y1) < V.H + 4 && z < F.z * 1.35) return F; }
+ const [mw, mh] = [V.rot ? b.map.H : b.map.W, V.rot ? b.map.W : b.map.H].map(m => m * V.k * z), slide = (c, full, room) => full <= room ? 0 : Math.max(-(full - room) / 2, Math.min((full - room) / 2, -c * z))/* no more beside the map than there must be */;
+ return PLAN.fit = {b, W: V.W, H: V.H, z, pan: [slide((x0 + x1) / 2 - V.W / 2, mw, V.W), slide((y0 + y1) / 2 - V.H / 2, mh, V.H)]};
+}
+// Where the two forces meet, as far as ours know: between what stands nearest on either side. Worked out every two seconds of the battle.
+function planFront(b) {
+ if (PLAN.front?.b === b && (Math.abs(b.time - PLAN.front.t) < 2 || performance.now() - PLAN.front.at < 900)) return PLAN.front.path;const S = 125, nx = Math.floor(b.map.W / S) + 1, ny = Math.floor(b.map.H / S) + 1, v = new Float32Array(nx * ny), own = b.units.filter(u => u.side === 0 && u.landed && u.n > 0).map(u => u.pos), foe = b.units.filter(u => u.side === 1 && u.n > 0 && b.sides[0].vis.has(u.id)).map(u => u.pos);
+ for (const [id, s] of b.sides[0].seen) if (!b.sides[0].vis.has(id) && !s.over && b.time - s.t < 120) foe.push(s.pos);for (const o of b.map.objectives) (o.owner === 0 ? own : foe).push(o.pos);
+ let path = null;if (own.length && foe.length && typeof Path2D === 'function') { const f = (l, x, y) => { let m = Infinity;for (const p of l) m = Math.min(m, Math.hypot(p[0] - x, p[1] - y));return -m; };path = new Path2D();for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) v[j * nx + i] = f(own, i * S, j * S) - f(foe, i * S, j * S);
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], at = [];q.forEach((a, e) => { const c = q[(e + 1) % 4], p = v[a[1] * nx + a[0]], n = v[c[1] * nx + c[0]];if (p >= 0 !== n >= 0) { const r = p / (p - n);at.push([(a[0] + (c[0] - a[0]) * r) * S, (a[1] + (c[1] - a[1]) * r) * S]); } });for (let e = 0; e + 1 < at.length; e += 2) { path.moveTo(...at[e]);path.lineTo(...at[e + 1]); } } }
+ PLAN.front = {b, t: b.time, at: performance.now(), path};return path;
+}
+function planDraw(cv, b) {
+ if (!cv || cv.clientWidth < 8) return;const ctx = PLAN.cv === cv ? PLAN.ctx : PLAN.ctx = I18N?.canvas ? I18N.canvas(cv.getContext('2d')) : cv.getContext('2d');PLAN.cv = cv;const F = planFit(cv, b), V = PLAN.v = gdView(cv, F);gdField(ctx, b, V, []);
+ const front = planFront(b);if (front) { const o = V.p(0, 0), X = V.p(1000, 0), Y = V.p(0, 1000);ctx.save();ctx.setTransform(V.dpr * (X[0] - o[0]) / 1000, V.dpr * (X[1] - o[1]) / 1000, V.dpr * (Y[0] - o[0]) / 1000, V.dpr * (Y[1] - o[1]) / 1000, V.dpr * o[0], V.dpr * o[1]);ctx.setLineDash([]);ctx.strokeStyle = 'rgba(255,232,180,.75)';ctx.lineWidth = 1.8 / V.k;ctx.stroke(front);ctx.restore(); }
+ // the enemy as the whole map has it, ours as one sign a battalion
+ const foe = gdMarks(b, (u, p) => V.p(p[0], p[1])).filter(q => q.side === 1), own = planGroups(b).map(g => ({g, s: planState(b, g)})).filter(q => q.s.here.length).map(q => ({...q, key: q.g.key, side: 0, us: q.s.here, at: q.s.here.reduce((m, u) => [m[0] + u.pos[0] / q.s.here.length, m[1] + u.pos[1] / q.s.here.length], [0, 0])})).map(q => { const p = V.p(...q.at);return {...q, at: undefined, x: p[0], y: p[1], p}; });
+ for (const q of own) { const u = q.us.find(e => (e.order.type === 'capture' ? 'o' + e.order.obj : e.order.type === 'attack' ? 'a' : 'm') === q.s.to && e.order.type !== 'hold' && e.order.type !== 'join'), to = q.s.at ? q.s.at : q.s.to?.[0] === 'o' ? b.map.objectives[q.s.to.slice(1)]?.pos : !u ? null : u.order.type === 'capture' ? b.map.objectives[u.order.obj]?.pos : u.order.type === 'attack' ? GD.aimOf(b, u) : u.order.type === 'move' ? u.order.to : null;if (!to) continue;
+  const z = V.p(to[0], to[1]), dx = z[0] - q.x, dy = z[1] - q.y, d = Math.hypot(dx, dy);if (d < 34) continue;const e = [z[0] - dx / d * 12, z[1] - dy / d * 12], c = q.key === PLAN.sel ? '#f0a03a' : q.s.low ? '#ff8a72' : 'rgba(255,236,190,.9)', a = Math.atan2(dy, dx);
+  ctx.strokeStyle = 'rgba(4,10,14,.6)';ctx.lineWidth = 5;ctx.beginPath();ctx.moveTo(q.x, q.y);ctx.lineTo(...e);ctx.stroke();ctx.strokeStyle = ctx.fillStyle = c;ctx.lineWidth = 2.4;ctx.stroke();ctx.beginPath();ctx.moveTo(e[0] + Math.cos(a) * 7, e[1] + Math.sin(a) * 7);ctx.lineTo(e[0] + Math.cos(a + 2.4) * 8, e[1] + Math.sin(a + 2.4) * 8);ctx.lineTo(e[0] + Math.cos(a - 2.4) * 8, e[1] + Math.sin(a - 2.4) * 8);ctx.closePath();ctx.fill(); }
+ for (const o of planGoals(b)) if (o.owner !== 0 && !planKnown(b, o)) { const [x, y] = V.p(...o.pos);ctx.textAlign = 'center';ctx.textBaseline = 'middle';ctx.font = 'bold 10.5px system-ui';ctx.lineWidth = 3;ctx.strokeStyle = 'rgba(4,10,14,.85)';ctx.strokeText('敵は不明', x, y);ctx.fillStyle = '#ffc3b3';ctx.fillText('敵は不明', x, y); }
+ gdRoom(own);for (const q of foe) gdMark(ctx, q);for (const q of foe) gdTally(ctx, q);own.sort((p, q) => (p.key === PLAN.sel) - (q.key === PLAN.sel));for (const q of own) planSign(ctx, q);PLAN.marks = own;
+ for (const f of b.fx || []) if (f.k === 'n' && b.time - f.t < 2.5) { const a = b.time - f.t;ctx.beginPath();ctx.arc(...V.p(f.at[0], f.at[1]), Math.max(3, (34 + a * 14) * (f.wide || 1) * V.k), 0, 7);ctx.fillStyle = `rgba(255,210,130,${.7 * (1 - a / 2.5)})`;ctx.fill(); }/* where a shot from above, or a shell, comes down */
+ const mk = b.sides[0].mark, T0 = mk && mk.until > b.time ? {at: mk.at, t: b.time} : PLAN.shot;if (T0 && b.time - T0.t < 60) { const [x, y] = V.p(...T0.at);ctx.strokeStyle = '#ffd59a';ctx.lineWidth = 2;ctx.beginPath();ctx.arc(x, y, 11, 0, 7);for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(x + i * 6, y + j * 6);ctx.lineTo(x + i * 16, y + j * 16); }ctx.stroke(); }
+}
+// A battalion of ours: its number in a box, what is left of it under it.
+function planSign(ctx, q) {
+ const {x, y} = q, w = 32, h = 21, on = q.key === PLAN.sel;if (Array.isArray(q.at)) { ctx.strokeStyle = '#68c2db';ctx.lineWidth = 1;ctx.beginPath();ctx.moveTo(x, y);ctx.lineTo(...q.at);ctx.stroke(); }
+ if (on) { ctx.strokeStyle = '#f0a03a';ctx.lineWidth = 3;ctx.strokeRect(x - w / 2 - 3, y - h / 2 - 3, w + 6, h + 12); }
+ ctx.fillStyle = 'rgba(16,56,86,.96)';ctx.fillRect(x - w / 2, y - h / 2, w, h);ctx.strokeStyle = q.s.low ? '#ff8a72' : '#68c2db';ctx.lineWidth = 2;ctx.strokeRect(x - w / 2, y - h / 2, w, h);ctx.fillStyle = '#fff';ctx.font = 'bold 14px system-ui';ctx.textAlign = 'center';ctx.textBaseline = 'middle';ctx.fillText(String(q.g.no), x, y + 1);
+ ctx.fillStyle = 'rgba(4,10,14,.8)';ctx.fillRect(x - w / 2, y + h / 2 + 3, w, 4);ctx.fillStyle = q.s.f > .75 ? '#5fc48a' : q.s.f > .5 ? '#e7b34d' : '#ec6a5c';ctx.fillRect(x - w / 2, y + h / 2 + 3, w * Math.max(.04, Math.min(1, q.s.f)), 4);
+}
+// While its window has the left half, what the fleet's view is on stands in the middle of the other.
+// The ship the view rides with stands clear of the deck at the foot of the screen, and with the map open in the middle of the part it leaves free.
+function planRide(c) { if (!deckOn()) return;c.target = tv.sub(c.target, tv.scale(trialCol(trial.camF, 1), c.r * TRIAL_CAM_LIFT * (PLAN.open ? 1 : .7)));if (PLAN.open) deckRaise(c); }
+function planAside(c) { if (!PLAN.open || !deckOn()) return;const v = view?.canvas, W = v?.clientWidth || 0, H = v?.clientHeight || 1;if (W <= 760 && H > W) return;const k = 2 * c.r * Math.tan((c.fov || .8) / 2) * W / H * .25;c.target = tv.add(c.target, trialApply(trial.camF, [Math.sin(c.th), 0, -Math.cos(c.th)]), -k); }
 
 // ---------- flying a ship of a battle ----------
 // The piloted ship becomes a manual unit of the battle: the flight model moves
@@ -22014,7 +22235,8 @@ function voySpectateHudHTML() {
  <div class="th-tmarks" aria-hidden="true"></div><div class="th-hitcam" data-th="hitcam" hidden><canvas></canvas></div>
  <div class="dk-news"><button type="button" class="th-btn spec-alert" data-spec="alert" data-sp="alert" hidden></button><button type="button" class="th-btn spec-alert spec-siege" data-spec="siege" data-sp="siege" hidden></button><ol class="spec-log" data-sp="log"></ol></div>
  <div class="dk-map"><canvas data-dk="map" role="img" aria-label="小地図 — 触れた所へ視点を移します"></canvas><button type="button" class="dk-mapbig" data-deck="ops" aria-label="作戦マップを開く">${ic('map')}</button></div>
- <div class="dk-sel" data-dk="sel" hidden></div><div class="dk-tags" data-dk="tags" role="group" aria-label="部隊の番号札"></div><div class="dk-cmd" data-dk="cmd" role="group" aria-label="命令" hidden></div><div class="dk-pop th-card" data-dk="pop" hidden></div>`;
+ <div class="dk-sel" data-dk="sel" hidden></div><div class="dk-tags" data-dk="tags" role="group" aria-label="部隊の番号札"></div><div class="dk-cmd" data-dk="cmd" role="group" aria-label="命令" hidden></div><div class="dk-pop th-card" data-dk="pop" hidden></div>
+ <div class="pm-at" data-dk="plan" hidden></div><section class="pm" data-pm aria-label="地上の作戦図" hidden><header data-dk="pmh"></header><div class="pm-map"><canvas data-plan="map" role="img" aria-label="地上の作戦図 — 大隊や目標に触れて選びます"></canvas></div><div class="pm-tell" data-dk="pmt" hidden></div><div class="pm-pop" data-dk="pmp" role="group" hidden></div><div class="pm-gs" data-dk="pmg" role="group" aria-label="大隊"></div><div class="pm-cs" data-dk="pmc" role="group" aria-label="大隊への命令"></div></section>`;
 }
 // The status line of the followed ship's jump: its spool, then the ride.
 function voySpectateHyperText(f) {
@@ -22043,7 +22265,7 @@ function voySpectateHudUpdate(full) {
  for (const b of hud.querySelectorAll('[data-spec="prev"],[data-spec="next"],[data-spec="side"]')) b.disabled = !!trial.jump?.follow;
  const hy = q('hyper'), ht = voySpectateHyperText(f);if (hy) { hy.hidden = !ht; if (ht) { if (sourceText(hy) !== String(ht.text)) hy.textContent = ht.text; hy.dataset.phase = ht.phase; } }
  const al = q('alert'), as = voy.battleAlert, show = as != null && w.battles.has(as) && as !== sys && !ride;if (al) { al.hidden = !show; if (show) { const t = `交戦中：${w.sector.systems[as].name} ▸`; if (sourceText(al) !== String(t)) al.textContent = t; } }
- const sg = q('siege');if (sg && w.siege) { const t = voySiegeGenButton(w) || voySiegeButton(w);sg.hidden = !t || !!ride;if (t && sourceText(sg) !== t) sg.textContent = t; }
+ const sg = q('siege');if (sg && w.siege) { const t = planL() ? '' : voySiegeGenButton(w) || voySiegeButton(w)/* a ground battle under way is in the plan's line */;sg.hidden = !t || !!ride;if (t && sourceText(sg) !== t) sg.textContent = t; }
  const lg = q('log');if (lg) { const now = performance.now(), html = B.ticker.slice(-3).filter(t => !voy.speed || !(now - t.at > 20000)).reverse().map(t => `<li class="${t.team ? 'foe' : t.team === 0 ? 'own' : ''}"><button type="button" data-deck="jump:${esc(t.id ?? '')}">${esc(t.text)}</button></li>`).join(''); if(full)lg._sourceHTML=null;setHTML(lg,html); }/* 2026-12-28 what has just happened, a press on it brings the view there; the whole list is the command window's 記録 */
  if (typeof deckRender === 'function') deckRender();
 }
@@ -24751,9 +24973,16 @@ function gsGo(f, tx, ty, dir, dt) {
 }
 // ---- the designs' own legs ----
 function gsRaise(f) {
- const g = f.g, a = f.asset = gs.assets.get(g.u.prof.ref), G = a.geometry, w = G.rig?.links?.length ? C.Motion.walker(G.rig) : null; if (!w) { f.asset = f.walk = null; f.stands = a; return; }
- const state = [], P = gsAt(f.x, f.y, 0), up = tv.norm(P), F = trialFrame([Math.cos(f.h), 0, Math.sin(f.h)], up); f.rig = {rig: G.rig, state, T: C.Motion.place(G.rig, [], state), at: null}; f.turrets = (G.turrets || []).map(trialTurretState); f.launchers = []; f.walk = {w, F, G: tv.scale(up, gsR()), floor: (u, v) => { const x = u - (trial.landUV?.[0] || 0) + 1500, y = v - (trial.landUV?.[1] || 0) + 1000; return gsStand(f, x, y); }};
+ const g = f.g, a = f.asset = gs.assets.get(g.u.prof.ref), G = a.geometry, w = G.rig?.links?.length ? C.Motion.walker(G.rig) : null; if (!w && !G.rig?.links?.some(l => l.kind !== 'joint')) { f.asset = f.walk = null; f.stands = a; return; }
+ const state = []; if (!w) { f.stands = a; f.walk = null; f.rig = {rig: G.rig, state, T: C.Motion.place(G.rig, [], state), at: null}; f.turrets = (G.turrets || []).map(trialTurretState); f.launchers = []; f.hy = f.lift = f.bank = null; gsHover(f); return; }
+ const P = gsAt(f.x, f.y, 0), up = tv.norm(P), F = trialFrame([Math.cos(f.h), 0, Math.sin(f.h)], up); f.rig = {rig: G.rig, state, T: C.Motion.place(G.rig, [], state), at: null}; f.turrets = (G.turrets || []).map(trialTurretState); f.launchers = []; f.walk = {w, F, G: tv.scale(up, gsR()), floor: (u, v) => { const x = u - (trial.landUV?.[0] || 0) + 1500, y = v - (trial.landUV?.[1] || 0) + 1000; return gsStand(f, x, y); }};
  trialWalkLand([], true, f.walk); gsPose(f);
+}
+// 2026-12-30 (user「レールガン等砲身と旋回台を砲塔のように回転させれるようにしてほしい」) A vehicle on repulsors whose guns stand on turntables is drawn as its design too, over the ground by clear of its height (at least .25 m ★), and its turntables follow what it fires at.
+const GS_HOVER = {clear: .08, least: .25};
+function gsHover(f, dt = 0) {
+ const g = f.g, G = f.asset.geometry, b = G.bounds; gsSeat(f, g, false); const e = 1 - Math.exp(-dt * 5), want = f.up || tv.norm(gsAt(f.x, f.y, f.hy)); f.lift = f.lift == null ? f.hy : f.lift + (f.hy - f.lift) * e; f.bank = f.bank ? tv.norm(tv.add(f.bank, tv.sub(want, f.bank), e)) : want;/* it rides over the ground, it does not step */ const P = gsAt(f.x, f.y, f.lift), up = f.bank, F = trialFrame([Math.cos(f.h), 0, Math.sin(f.h)], up); f.R = F; f.P = tv.add(P, trialCol(F, 1), G.center[1] - b[1] + Math.max(GS_HOVER.least, (b[4] - b[1]) * GS_HOVER.clear));
+ trialPoseLinkMounts(f);
 }
 const gsPose = f => { trialWalkPose(f); trialPoseLinkMounts(f); };
 // The ground under one foot of it: [height, height of what stands over it].
@@ -24857,7 +25086,7 @@ function gsRampAt(L, x, y) { const l = L.l, o = gsFromAt(L), H = gsFromH(L), c =
 
 // ---------- fire ----------
 // 2026-12-26 (stage B) A place in a vehicle's own frame (Ground: the hits of a volley, f.on, and what a vehicle has lost, sore) in the picture.
-const gsMark = (f, p) => { if (f.walk) return tv.add(f.P, trialApply(f.R, p)); const c = Math.cos(f.h), s = Math.sin(f.h); return gsAt(f.x + p[0] * c - p[2] * s, f.y + p[0] * s + p[2] * c, (f.hy ?? gsGround(f.x, f.y)) + f.g.dims[2] / 2 + p[1]); };
+const gsMark = (f, p) => { if (f.rig) return tv.add(f.P, trialApply(f.R, p)); const c = Math.cos(f.h), s = Math.sin(f.h); return gsAt(f.x + p[0] * c - p[2] * s, f.y + p[0] * s + p[2] * c, (f.hy ?? gsGround(f.x, f.y)) + f.g.dims[2] / 2 + p[1]); };
 // Where a gun or a leg was shot away it burns.
 function gsSore(dt) {
  for (const f of gs.cars.values()) { const l = f.car.sore; if (!l || f.from || (f.burn = (f.burn || 0) - dt) > 0) continue; f.burn = gsRnd(.2, .45); const p = gsMark(f, l[Math.floor(Math.random() * l.length)]), L = Math.max(...f.g.dims); if (tv.len(tv.sub(p, trial.P)) > 1500) continue; fxPuff({pos: p, vel: tv.scale(tv.norm(p), 2.2), max: gsRnd(2.2, 3.6), r0: L * .035, r1: L * gsRnd(.12, .2), heat: .8, fire: .7, cool: .3, drag: .6, rise: 1.3, k: .55}); }
@@ -24891,7 +25120,7 @@ function gsShoot(q) {
  const f = q.f, A = q.A, Z = q.Z, a = A?.list.length ? A.list[(q.i + Math.floor(Math.random() * (q.men ? A.list.length : 1))) % A.list.length] : null, struck = q.on && (gs.cars.get(q.on.c) || gs.downed.get(q.on.c)), z = struck || (Z?.list.length ? Z.list[Math.floor(Math.random() * Z.list.length)] : null), side = gs.b.sides[f.side].faction, col = VOY_BOLT[gsFac(side)] || VOY_BOLT.neutral, gun = A?.u.prof?.weapons?.[f.w] || null; let from, turret = null;
  const war = f.k === 'r' || gun?.k === 'store';
  // The mounts of the design that are this weapon of the battle (Core.groundRecord puts guns alike together): they bore through as much.
- if (a?.walk && a.turrets.length && !q.men && !war) { const v = a.car?.v, l = a.turrets.filter(t => t.origin && !(v && v.p.modules.some((m, i) => m.fit === t.id && !(v.mods[i] > 0))/* shot away */) && (!gun || t.k === gun.k && Math.abs((C.groundBolt?.(t.tt)?.pen ?? gun.pen) - gun.pen) <= 1)); turret = l[(q.i + (a.shots = (a.shots || 0) + 1)) % Math.max(1, l.length)] || a.turrets[0]; from = tv.add(a.P, trialApply(a.R, tv.sub(turret.origin || turret.pivot, a.asset.geometry.center))); turret.shotAt = trial.t; }
+ if (a?.rig && a.turrets.length && !q.men && !war) { const v = a.car?.v, l = a.turrets.filter(t => t.origin && !(v && v.p.modules.some((m, i) => m.fit === t.id && !(v.mods[i] > 0))/* shot away */) && (!gun || t.k === gun.k && Math.abs((C.groundBolt?.(t.tt)?.pen ?? gun.pen) - gun.pen) <= 1)); turret = l[(q.i + (a.shots = (a.shots || 0) + 1)) % Math.max(1, l.length)] || a.turrets[0]; from = tv.add(a.P, trialApply(a.R, tv.sub(turret.origin || turret.pivot, a.asset.geometry.center))); turret.shotAt = trial.t; }
  else { if (a?.man) a.shot = trial.t; const m = a?.man ? .75 : 0, x = a ? a.x + Math.cos(a.h) * m : f.a[0], y = a ? a.y + Math.sin(a.h) * m : f.a[1], h = q.men ? a?.man ? [1.42, 1.02, .34][Math.round(a.st)] : 1.35 : (A?.dims[2] || 4) * .75; from = gsAt(x, y, (a?.hy ?? gsGround(x, y)) + h); }
  const hit = f.on ? !!struck : f.hit ?? Math.random() < .6, big = Z && Z.u.kind !== 'inf', x = z ? z.x : f.z[0], y = z ? z.y : f.z[1], miss = hit ? big ? Z.dims[1] * .3 : 1.5 : gsRnd(6, 18), w = Math.random() * 6.28, X = x + Math.cos(w) * miss, Y = y + Math.sin(w) * miss, on = hit && big, to = struck ? gsMark(struck, q.on.p) : q.ward && z?.man ? gsWard(z, from) : gsAt(X, Y, gsGround(X, Y) + (on ? (Z.dims[2] || 4) * gsRnd(.45, .85) : hit ? .9 : .1)), way = tv.norm(tv.sub(to, from)), d = tv.len(tv.sub(to, from)), spd = war ? 190 : q.men ? GS.shot : GS.bolt, ward = q.ward && !!z?.man && gsWardAt(z, d / spd, f.a), E = turret?.tt || (q.men ? 1e-9 : 2e-7);
  // 2026-12-27 A beam stands from its muzzle to what it strikes for as long as its packet (Core CRAFT_BEAM); a slug is a short hot streak out of a flash.
@@ -25051,14 +25280,16 @@ function landView() {
 function gsSpeck(P, d, L, g, col) {
  if (!(d > GS.speck) || !gs.specks) return false; const px = L * gs.focal / d; if (px >= 2.2) return false; if (px >= .02) gs.specks.push(tv.sub(P, trial.P), L, px, d, col || GS_SPECK[gsFac(gs.b.sides[g.u.side].faction)] || [214, 222, 232]); return true;
 }
+// The height of the ground a figure stands on, and a vehicle's lean on a slope; asked again only when it has moved.
+function gsSeat(f, g, far) { if (f.hy == null || f.far !== far || far && gs.moved || Math.abs(f.x - f.sx) + Math.abs(f.y - f.sy) > .5 || f.from) { f.far = far; f.sx = f.x; f.sy = f.y; let h = gsGround(f.x, f.y, far); const r = f.from ? gsRampAt(f.from, f.x, f.y) : null; if (r != null) h = Math.max(h, r); if (g.u.kind !== 'inf' && !far) { const e = Math.max(1.5, g.dims[0] * .4), gx = (gsGround(f.x + e, f.y) - gsGround(f.x - e, f.y)) / (2 * e), gz = (gsGround(f.x, f.y + e) - gsGround(f.x, f.y - e)) / (2 * e); f.up = r == null ? tv.norm([-gx, 1, -gz]) : null; } f.hy = h; } }
 function gsFigures() {
  gs.specks = []; gs.focal = (view.canvas.height || 1080) / (2 * Math.tan((view.cam.fov || .72) / 2)); for (const B of Object.values(gs.buf)) B.n = 0; const b = gs.b, eye = tv.add(trial.P, view.eye()), units = [], hide = u => !gdUnitVisible(b, u);
  const men = gs.soldiers && gsMusterSight(eye), put = (f, g) => {
   if (f.man) { gsManPut(f, g, men); return; }
-  const inf = g.u.kind === 'inf', p0 = gsAt(f.x, f.y, f.hy ?? 0), off = tv.len(tv.sub(p0, eye)), far = off > 620; if (gsSpeck(p0, off, Math.max(...g.dims), g, f.wreck ? [90, 84, 78] : null)) return; if (f.hy == null || f.far !== far || far && gs.moved || Math.abs(f.x - f.sx) + Math.abs(f.y - f.sy) > .5 || f.from) { f.far = far; f.sx = f.x; f.sy = f.y; let h = gsGround(f.x, f.y, far); const r = f.from ? gsRampAt(f.from, f.x, f.y) : null; if (r != null) h = Math.max(h, r); if (!inf && !far) { const e = Math.max(1.5, g.dims[0] * .4), gx = (gsGround(f.x + e, f.y) - gsGround(f.x - e, f.y)) / (2 * e), gz = (gsGround(f.x, f.y + e) - gsGround(f.x, f.y - e)) / (2 * e); f.up = r == null ? tv.norm([-gx, 1, -gz]) : null; } f.hy = h; }
+  const inf = g.u.kind === 'inf', p0 = gsAt(f.x, f.y, f.hy ?? 0), off = tv.len(tv.sub(p0, eye)), far = off > 620; if (gsSpeck(p0, off, Math.max(...g.dims), g, f.wreck ? [90, 84, 78] : null)) return; gsSeat(f, g, far);
   const P = gsAt(f.x, f.y, f.hy), up = f.up || tv.norm(P), kneel = inf && !f.gone && f.v < .25 && (g.u.dig > .3 || g.u.sup > .3) ? 1 : 0, col = (inf ? GS_SKIN : GS_HULL)[gsFac(b.sides[g.u.side].faction)] || (inf ? [.55, .60, .66] : [.56, .58, .58]), k = f.wreck ? .3 : 1; gsPut(g.shape, P, [Math.cos(f.h), 0, Math.sin(f.h)], up, [g.dims[0], g.dims[2], g.dims[1]], col.map(v => v * k), f.ph, Math.min(1, f.v / Math.max(.8, g.vmax)), kneel, f.fall, f.fade);
  };
- for (const g of gs.figs.values()) { if (hide(g.u)) continue; for (const f of g.list) { if (f.walk) units.push({key: f.asset.key, id: 'g' + f.id, links: trialRigLinks(f.rig), pos: tv.sub(f.P, trial.P), rot: f.R, foils: undefined, turrets: f.turrets.flatMap(trialTurretDrawParts), glow: 0, hatchOpen: 0, dead: false, stretch: 1}); else if (!gsSitePut(f, g, eye, units)) put(f, g); } } for (const f of gs.dead) put(f, f.g);
+ for (const g of gs.figs.values()) { if (hide(g.u)) continue; for (const f of g.list) { if (f.walk || f.rig) units.push({key: f.asset.key, id: 'g' + f.id, links: trialRigLinks(f.rig), pos: tv.sub(f.P, trial.P), rot: f.R, foils: undefined, turrets: f.turrets.flatMap(trialTurretDrawParts), glow: 0, hatchOpen: 0, dead: false, stretch: 1}); else if (!gsSitePut(f, g, eye, units)) put(f, g); } } for (const f of gs.dead) put(f, f.g);
  for (const o of b.map.objectives) { const P = gsAt(o.pos[0], o.pos[1], gsGround(o.pos[0], o.pos[1], tv.len(tv.sub(gsAt(o.pos[0], o.pos[1], 0), eye)) > 620)); gsPut('mast', P, [1, 0, 0], tv.norm(P), [3, 16, 3], o.owner === 0 ? [.3, .72, .86] : o.owner === 1 ? [.9, .35, .3] : [.8, .8, .8], trial.t); }
  gsScenery(eye); units.push(...gsLanders(gs.dt), ...gsFlights()); const l = Object.entries(gs.buf).filter(([, B]) => B.n > 0); view.setFigures(l.filter(([m]) => !m.includes(':')).map(([m, B]) => ({m, n: B.n, d: B.d}))); if (gs.soldiers) view.setSoldiers(l.filter(([m]) => m.includes(':')).map(([m, B]) => ({m: m.slice(0, -2), l: +m.slice(-1), n: B.n, d: B.d}))); return units;
 }
@@ -25107,7 +25338,7 @@ function gsHitGround(cx, cy) {
 function gsFrame(now, real, speed) {
  if (!gs.on) return; const b = gs.b; gs.speed = speed; const dt = gs.dt = Math.min(.4, real * speed), was = gs.time, fx = speed > 0 ? real : 0; trial.frameS = fx; if (fx > 0) trial.t += fx;
  const to = b.time + (b.acc || 0); if (Math.abs(to - gs.time) > 6 + speed) { gs.time = to; gsSettle(); gs.lapse = 0; } else { gs.time += dt + (to - gs.time - dt) * Math.min(1, real * 2) * (speed > 0 ? 1 : 0); gs.lapse = C.clamp(gs.time - was, 0, 4); }/* the platoons' vehicles go by the battle's own clock: they keep up with Core also where few pictures a second are drawn */
- gsCount(); gsNearest(); if (dt > 0) { gsMove(dt); for (const g of gs.figs.values()) for (const f of g.list) if (f.walk) gsAim(f, dt); } gsCamera(real || .016);
+ gsCount(); gsNearest(); if (dt > 0) { gsMove(dt); for (const g of gs.figs.values()) for (const f of g.list) if (f.walk) gsAim(f, dt); else if (f.rig) { gsHover(f, dt); gsAim(f, dt); } } gsCamera(real || .016);
  if (fx > 0) { gsFire(fx); trialFxStep(fx); trialWrecksStep(fx); if (trial.ruins) trialRuinsStep(fx); deathStep(fx); trialPuffStep(fx); fxGreatStep(fx); fxHitStep(fx); wreckReady(); }
  const units = gsFigures(), high = gsHigh(); trialRenderSets(); units.push(...spaceWreckDraw(), ...deathDraw());
  if (view.draw({fleet: units, mode: 'trial', lod: gsPhone(), blast: fxBlastLight(), planet: high ? {...trialPlanet(), turn: high.turn} : trialPlanet(), bodies: null, hyper: null, sky: {dir: [1, 0, 0], s: 0, k: 1}, noDust: true, specks: gs.specks, globe: high, ground: high ? high.h < TRIAL_AIR.view ? high : null : trial.landUV ? trialPlaceView() : {P: trial.P, R: gsR(), sun: trialSys().sun, clear: trial.field, ruins: trial.ruins, now: trial.t}}) !== false) { renderHealth.frames++; renderHealth.lastFrame = now; renderHealth.failures = 0; gs.bad = 0; } else if (gs.bad = (gs.bad || 0) + 1, gs.bad > 30) throw new Error('nothing was drawn');
@@ -25129,9 +25360,9 @@ function gsOverlay(ctx, V) {
 function gsPick(b, px, py) { const V = GV.v; if (!V) return null; const sign = gdPickMark(px, py); if (sign) return sign; let best = null, bd = 26; const try1 = (u, p) => { const d = Math.hypot(p[0] - px, p[1] - py); if (d < bd) { bd = d; best = u; } }; for (const u of b.units) { if (!u.landed || u.n <= 0 || !gdUnitVisible(b, u)) continue; for (const f of gs.figs.get(u.id)?.list || []) try1(u, V.p(f.x, f.y, (u.prof?.dims?.[2] || 2) * .5)); } return best && {us: [best], side: best.side, key: GD.groupOf(best)}; }
 // Fingers and mouse: one finger moves the view over the ground, two draw it nearer, turn it and tip it; the right button turns.
 function gsBind(box) {
- const T = new Map(); let mid = null, still = null; const hand = () => { gs.touched = 1; }, own = e => gs.on && e.target.tagName === 'CANVAS';
+ const T = new Map(), fingers = {el: box, drop: e => up(e)}; let mid = null, still = null; const hand = () => { gs.touched = 1; }, own = e => gs.on && e.target.tagName === 'CANVAS';
  const pan = (dx, dy) => { const c = view.cam, s = 2 * c.r * Math.tan(c.fov / 2) / view.canvas.getBoundingClientRect().height, r = -dx * s, f = dy * s / Math.max(.32, Math.cos(c.ph)), t = c.th, fx = -Math.cos(t), fy = -Math.sin(t); gs.focus[0] += fx * f - fy * r; gs.focus[1] += fy * f + fx * r; gs.follow = null; };
- box.addEventListener('pointerdown', e => { if (!own(e)) return; e.stopImmediatePropagation(); if (e.isPrimary) { T.clear(); mid = null; }/* the first finger: none is left from before */ T.set(e.pointerId, [e.clientX, e.clientY, e.button]); box.setPointerCapture?.(e.pointerId); if (T.size === 1) still = [e.clientX, e.clientY]; else { still = null; mid = null; } }, true);
+ box.addEventListener('pointerdown', e => { if (!own(e)) return; e.stopImmediatePropagation(); if (e.isPrimary) { T.clear(); mid = null; }/* the first finger: none is left from before */ T.set(e.pointerId, [e.clientX, e.clientY, e.button]); if (typeof fingerHold === 'function') fingerHold(fingers, e); box.setPointerCapture?.(e.pointerId); if (T.size === 1) still = [e.clientX, e.clientY]; else { still = null; mid = null; } }, true);
  box.addEventListener('pointermove', e => { const q = T.get(e.pointerId); if (!gs.on || !q) return; e.stopImmediatePropagation(); const x = e.clientX, y = e.clientY; if (still && Math.hypot(x - still[0], y - still[1]) < 8) return; still = null; if (T.size === 1) { if (q[2] === 2 || e.shiftKey) { view.cam.th += (x - q[0]) * .006; view.cam.ph -= (y - q[1]) * .005; } else pan(x - q[0], y - q[1]); hand(); q[0] = x; q[1] = y; return; }
   q[0] = x; q[1] = y; const [a, b] = [...T.values()], m = {x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]), a: Math.atan2(b[1] - a[1], b[0] - a[0])}; if (mid) { view.cam.r *= C.clamp(mid.d / Math.max(20, m.d), .8, 1.25); view.cam.th -= gsWrap(m.a - mid.a); view.cam.ph -= (m.y - mid.y) * .004; pan(m.x - mid.x, 0); hand(); } mid = m; }, true);
  const up = e => { if (!T.delete(e.pointerId)) return; mid = null; if (!gs.on) return; e.stopImmediatePropagation(); if (e.type === 'pointerup' && still && !T.size) { const r = box.getBoundingClientRect(); still = null; gdTap(e.clientX - r.left, e.clientY - r.top); } }; box.addEventListener('pointerup', up, true); box.addEventListener('pointercancel', up, true);
@@ -25251,11 +25482,11 @@ function gdLoop(now) {
 }
 // 2026-12-26 A landing of the fleet battle goes by that battle's clock (the main loop's: voyLoop, or gsWorld under the 3D view); once that battle is over, by this one.
 function gdFleetStep(dt) { const w = voy.w;if (!w) return;if (!w.result) voy.speed = GV.paused ? 0 : GV.speed;else if (!GV.paused) GD.landingTick(w, dt * GV.speed); }
-function gdView(cv) {
+function gdView(cv, G = GV/* 2026-12-28 whose battle, zoom and pan: the full map's, or the plan's */) {
  const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.max(1, r.width), H = Math.max(1, r.height);
  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
  // A tall screen (a phone held upright) turns the map a quarter: its longer side runs down the screen, the landing zone on the left.
- const M = GV.b?.map || GD.FIELD/* 2026-12-27 a battle may have a larger field than others */, rot = H > W * 1.15, MW = rot ? M.H : M.W, MH = rot ? M.W : M.H, k = Math.min(W / MW, H / MH) * GV.z, ox = (W - MW * k) / 2 + GV.pan[0], oy = (H - MH * k) / 2 + GV.pan[1];
+ const M = G.b?.map || GD.FIELD/* 2026-12-27 a battle may have a larger field than others */, rot = H > W * 1.15, MW = rot ? M.H : M.W, MH = rot ? M.W : M.H, k = Math.min(W / MW, H / MH) * G.z, ox = (W - MW * k) / 2 + G.pan[0], oy = (H - MH * k) / 2 + G.pan[1];
  return {W, H, dpr, k, rot, p: rot ? (x, y) => [ox + (M.H - y) * k, oy + x * k] : (x, y) => [ox + x * k, oy + y * k], w: rot ? (px, py) => [(py - oy) / k, M.H - (px - ox) / k] : (px, py) => [(px - ox) / k, (py - oy) / k]};
 }
 function gdUnitVisible(b, u) { return u.side === 0 || b.sides[0].vis.has(u.id) || GV.spectate || !!b.result; }
@@ -25299,9 +25530,10 @@ function gdPal(m) {
  const own = GD_PAL[m.biome ? {7: 9, 9: 7}[m.kind] ?? m.kind : m.kind]/* the old table has the seas' world and the fires' the one in the other's place */ || GD_PAL[2], B = m.biome && World.BIOMES[m.biome];if (!B?.c || m.urban) return own;const key = m.kind + m.biome;let q = gdPals.get(key);if (q) return q;
  const hex = (c, k) => '#' + c.map(x => Math.round(Math.max(18, Math.min(205, 255 * Math.pow(x, 1 / 1.7) * k))).toString(16).padStart(2, '0')).join(''), wood = GS_WOODS[m.biome];gdPals.set(key, q = [hex(B.c[0], .72), wood ? hex(wood.c.slice(0, 3), .52) : own[1], hex(B.c[1], .8), own[3]]);return q;
 }
-function gdDraw() {
- const b = GV.b, ctx = GV.ctx, cv = ctx?.canvas;if (!b || !cv) return;if (gd3()) { GV.v = gsView(cv); gsOverlay(ctx, GV.v); return; }const V = gdView(cv), m = b.map, pal = gdPal(m), rel = gdRelief(b);GV.v = V;
- if (rel) { ctx.setTransform(1, 0, 0, 1, 0, 0);ctx.drawImage(gdSheet(b, V, rel, gdChosen(b)), 0, 0);ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); }
+// The ground of the flat map, the landing zone and the objectives (the plan's map has them too); sel: the units whose ways that are shut are hatched. Gives the relief.
+function gdField(ctx, b, V, sel) {
+ const m = b.map, pal = gdPal(m), rel = gdRelief(b);
+ if (rel) { ctx.setTransform(1, 0, 0, 1, 0, 0);ctx.drawImage(gdSheet(b, V, rel, sel), 0, 0);ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); }
  else { ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);ctx.fillStyle = '#05090c';ctx.fillRect(0, 0, V.W, V.H);
  const cs = m.cell * V.k;
  for (let r = 0; r < m.rows; r++) for (let c = 0; c < m.cols; c++) { const t = m.t[r * m.cols + c], [cx0, cy0] = V.p((c + .5) * m.cell, (r + .5) * m.cell), x = cx0 - cs / 2, y = cy0 - cs / 2; ctx.fillStyle = pal[t]; ctx.fillRect(x, y, cs + .6, cs + .6);
@@ -25316,6 +25548,10 @@ function gdDraw() {
   ctx.beginPath(); ctx.arc(x, y, R0, 0, 7); ctx.fillStyle = o.owner === 0 ? GD_COL.ownSoft : o.owner === 1 ? GD_COL.foeSoft : 'rgba(255,255,255,.06)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.stroke();
   if (o.prog > 0 && o.by != null && o.by !== 'contested') { ctx.beginPath(); ctx.arc(x, y, R0 + 4, -Math.PI / 2, -Math.PI / 2 + o.prog * Math.PI * 2); ctx.strokeStyle = o.by === 0 ? GD_COL.own : GD_COL.foe; ctx.lineWidth = 3; ctx.stroke(); }
   ctx.beginPath(); ctx.arc(x, y - R0, 9, 0, 7); ctx.fillStyle = 'rgba(6,12,16,.9)'; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = col; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('ABC'[o.id], x, y - R0 + .5)/* on its ring: units stand in the middle */; }
+ return rel;
+}
+function gdDraw() {
+ const b = GV.b, ctx = GV.ctx, cv = ctx?.canvas;if (!b || !cv) return;if (gd3()) { GV.v = gsView(cv); gsOverlay(ctx, GV.v); return; }const V = gdView(cv), rel = gdField(ctx, b, V, gdChosen(b));GV.v = V;
  // fire and air strikes
  for (const f of b.fx) { const age = b.time - f.t, a = Math.max(0, 1 - age / 2.5);
   if (f.k === 'sweep') { ctx.strokeStyle = f.side === 0 ? `rgba(120,220,255,${.4 * a})` : `rgba(255,120,100,${.4 * a})`; ctx.lineWidth = 2; ctx.beginPath(); for (const p of f.pts) if (p) { ctx.moveTo(...V.p(f.a[0], f.a[1])); ctx.lineTo(...V.p(p[0], p[1])); } ctx.stroke(); continue; }
@@ -25509,14 +25745,14 @@ function gdTap(px, py) {
  GD.order(b, ids, {type: 'move', to: [x, y]});if (ids.some(id => b.units.find(v => v.id === id)?.order.short)) toast(T('そこまでは行けません。手前まで進みます'));else late();GV.cmd = 'move';gdHud(true);
 }
 function gdBindMap(box) {
- let down = null, two = null;const on = new Map(), mid = () => { const [a, z] = [...on.values()], r = box.getBoundingClientRect();return {x: (a[0] + z[0]) / 2 - r.left, y: (a[1] + z[1]) / 2 - r.top, d: Math.max(20, Math.hypot(a[0] - z[0], a[1] - z[1]))}; };
+ let down = null, two = null;const on = new Map(), fingers = {el: box, drop: e => lost(e)}, mid = () => { const [a, z] = [...on.values()], r = box.getBoundingClientRect();return {x: (a[0] + z[0]) / 2 - r.left, y: (a[1] + z[1]) / 2 - r.top, d: Math.max(20, Math.hypot(a[0] - z[0], a[1] - z[1]))}; };
  // The map grows about the place under the fingers (or the pointer) and stays over the screen.
  const zoom = (z, x, y) => { if (!GV.v || GV.v.m3) return;const V = gdView(GV.ctx.canvas)/* as it is now: two fingers move more than once in a frame */;const at = V.w(x, y);GV.z = Math.max(1, Math.min(6, z));if (GV.z <= 1.001) { GV.z = 1; GV.pan = [0, 0]; } else { const p = gdView(GV.ctx.canvas).p(...at);GV.pan = [GV.pan[0] + x - p[0], GV.pan[1] + y - p[1]]; }gdZoomText(); };
  // Only the map itself takes taps and drags (the result sheet's buttons above it keep their own clicks).
- box.addEventListener('pointerdown', e => { if (e.target.tagName !== 'CANVAS') return; if (e.isPrimary) { on.clear(); two = null; }/* the first finger: none is left from before */ on.set(e.pointerId, [e.clientX, e.clientY]); if (on.size > 1) { two = mid(); down = null; box.setPointerCapture?.(e.pointerId); return; } down = {x: e.clientX, y: e.clientY, pan: [...GV.pan], moved: false}; if (GV.z > 1) box.setPointerCapture?.(e.pointerId); });
+ box.addEventListener('pointerdown', e => { if (e.target.tagName !== 'CANVAS') return; if (e.isPrimary) { on.clear(); two = null; }/* the first finger: none is left from before */ on.set(e.pointerId, [e.clientX, e.clientY]); fingerHold(fingers, e); if (on.size > 1) { two = mid(); down = null; box.setPointerCapture?.(e.pointerId); return; } down = {x: e.clientX, y: e.clientY, pan: [...GV.pan], moved: false}; if (GV.z > 1) box.setPointerCapture?.(e.pointerId); });
  box.addEventListener('pointermove', e => { if (on.has(e.pointerId)) on.set(e.pointerId, [e.clientX, e.clientY]); if (two && on.size > 1) { const m = mid(); zoom(GV.z * m.d / two.d, m.x, m.y); if (GV.z > 1) GV.pan = [GV.pan[0] + m.x - two.x, GV.pan[1] + m.y - two.y]; two = m; return; } if (!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.hypot(dx, dy) > 8) down.moved = true; if (down.moved && GV.z > 1) { GV.pan = [down.pan[0] + dx, down.pan[1] + dy]; } });
  box.addEventListener('pointerup', e => { on.delete(e.pointerId); if (two) { if (!on.size) two = null; return; } if (!down) return; const r = box.getBoundingClientRect(), d = down; down = null; if (!d.moved) gdTap(e.clientX - r.left, e.clientY - r.top); });
- box.addEventListener('pointercancel', e => { on.delete(e.pointerId); if (!on.size) two = null; down = null; });
+ const lost = e => { if (!on.delete(e.pointerId)) return; if (!on.size) two = null; down = null; };box.addEventListener('pointercancel', lost);
  box.addEventListener('wheel', e => { e.preventDefault(); const r = box.getBoundingClientRect(); zoom(GV.z * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX - r.left, e.clientY - r.top); }, {passive: false});
 }
 const gdZoomText = () => { const t = GV.el?.querySelector('[data-gv="zoom"]');if (t) t.textContent = T(GV.z >= 3 ? '縮小' : '拡大'); };
@@ -25726,7 +25962,7 @@ function voyLandingShow(L) {
  if (!L.done && GD_SPEEDS.includes(speed) && !(typeof gsOn === 'function' && gsOn() && !L.b.time)) GV.speed = speed;gdHud(true);
 }
 function voyLandingLeave(L, own, from3D, speed) {
- const w = voy.w;if (!w) return;voy.last = 0;voy.speed = speed;if (own && !L.done) { GD.command?.(L.b, 0, 'ai'); L.live = false; if (w.result) GD.landingEnd?.(w, L); }
+ const w = voy.w;if (!w) return;voy.last = 0;voy.speed = speed;if (own && !L.done) { if (L.b.sides[0].rough0) { for (const u of L.b.units) if (u.side === 0 && u.byHand && !u.order.rough) GD.order(L.b, u.id, {type: 'auto'}); GD.command(L.b, 0, 'rough'); }/* 2026-12-28 the plan's orders stand, those to single units go back to the AI */ else GD.command?.(L.b, 0, 'ai'); L.live = false; if (w.result) GD.landingEnd?.(w, L); }
  if (own && L.done) toast(`${esc(w.sector.systems[L.sys].name)}の地上戦：${esc(GD.resultText(L.b))}`);
  if (w.result) { voy.resultDismissed = false; voyShowResult(); return; }
  if (from3D && voyCan3D() && R.systemUnits(w, L.sys).some(R.alive)) voySpectate(L.sys);else { voyRenderHud(); voyRenderSide(); }
