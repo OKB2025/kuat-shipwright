@@ -17,7 +17,6 @@ vm.runInContext(`
 `,cx,{filename:'gate'});
 const {K}=cx,{C,R,tv,designs:D}=K,plain=v=>JSON.parse(JSON.stringify(v)),near=(a,b,e,m)=>a.forEach((v,i)=>assert.ok(Math.abs(v-b[i])<=e,`${m||''} ${a} ≠ ${b}`));
 const row=k=>({key:k,name:k,faction:D[k].faction,p:C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p,k)),info:D[k].info});
-const dock=()=>R.campaignWorld(R.campaignNew(1),'dock',r=>{const k=r.key||r.design||r.src;return {key:k,name:D[k].name,p:D[k].p,info:D[k].info};});
 // the middle of the mouth in the station's design, set where the station stands
 const mouth=u=>{const [x,y,z]=u.p.skyGate.gate.at,c=Math.cos(u.yaw),s=Math.sin(u.yaw);return [u.pos[0]+x*c-z*s,u.pos[1]+y,u.pos[2]+x*s+z*c];};
 const inPlace=(w,u,m)=>{const W=R.skyShieldWall(w,u.sys),g=W.gates[w.skyShields[u.sys].gates.findIndex(g=>g.unit===u.id)];near([g.x,W.y,g.z],mouth(u),1e-6,m);assert.equal(g.yaw,u.yaw,m);};
@@ -26,12 +25,12 @@ const ship=(design,name)=>({design,name,air:[],ground:[],troops:0,landers:[]}),f
 const world=(own,ds)=>{const w=R.createWorld({region:'kuat',seed:7,designs:ds,siege:null,sides:[{faction:'republic',ai:false},{faction:'cis',ai:false}],fleets:[fleet(own,'甲'),fleet([ship('munificent','敵')],'乙')]});for(const u of w.units.values())delete u.warp;const foe=[...w.units.values()].find(u=>u.side===1);foe.sys=w.groups.get(foe.group).sys=([...w.units.values()].find(u=>u.side===0).sys+1)%w.sector.systems.length;return w;};
 const named=(w,n)=>[...w.units.values()].find(u=>u.name===n);
 
-test('the return to the base: the gate is in the opening of the base from the first picture on, and no order moves the base',()=>{
- const w=dock(),b=R.campaignBase(w),f=[...w.units.values()].filter(u=>u.side===0&&u!==b),at=b.pos.slice();inPlace(w,b,'before anything moves');
- const d=Math.hypot(b.pos[0]-f[0].pos[0],b.pos[2]-f[0].pos[2]);assert.ok(Math.abs(d-R.CAMPAIGN_DOCK.stand-b.p.len/2)<1,'as far before the bows as before');assert.ok(f.every(u=>u.pos[1]-(u.p.height||u.p.len*.2)/2>R.skyShieldWall(w,b.sys).y),'the ships are over the shield');assert.ok(Math.abs(b.pos[1]-f[0].pos[1])<800,'and it lies before the bows, not deep under the ships');
- for(let i=0;i<20;i++)R.step(w,1);assert.deepEqual(plain(b.pos),plain(at),'while all is quiet');inPlace(w,b);
- assert.equal(R.orderDock(w,f[0].id,b.id).ok,true);for(let i=0;i<4000&&f[0].moored?.phase!=='held';i++){R.step(w,.25);assert.deepEqual(plain(b.pos),plain(at));inPlace(w,b);}
- assert.equal(f[0].moored?.phase,'held');for(let i=0;i<20;i++)R.step(w,1);assert.ok(C.len(C.sub(f[0].pos,b.pos))<b.p.len,'and the ship lies at it');
+test('ships come to lie at the station: the gate is in its opening from the first picture on, and no order moves the station',()=>{
+ // 2026-12-28 The campaign's base was this station until it went into Kuat's ring (docs/kuat-ring-berths-2026-12-28.md; its own gates: tests/kuat-ring-berths-2026-12-28.cjs): the station is met in a battle of its own here.
+ const w=world([ship('golan','門'),ship('dreadnaught_vwing','艦')],[golan(),row('dreadnaught_vwing'),row('munificent')]),b=named(w,'門'),f=named(w,'艦'),at=b.pos.slice();inPlace(w,b,'before anything moves');
+ for(let i=0;i<20;i++)R.step(w,1);near([b.pos[0],b.pos[2]],[at[0],at[2]],1e-6,'while all is quiet');inPlace(w,b);const y=b.pos.slice();
+ assert.equal(R.orderDock(w,f.id,b.id).ok,true);for(let i=0;i<8000&&f.moored?.phase!=='held';i++){R.step(w,.25);assert.deepEqual(plain(b.pos),plain(y));inPlace(w,b);}
+ assert.equal(f.moored?.phase,'held');for(let i=0;i<20;i++)R.step(w,1);assert.ok(C.len(C.sub(f.pos,b.pos))<b.p.len,'and the ship lies at it');
 });
 test('put elsewhere or turned, the station has its gate with it; what was put at another height stands in the shield again, quiet or not',()=>{
  const w=world([ship('golan','門')],[golan(),row('munificent')]),u=named(w,'門');inPlace(w,u);
@@ -49,7 +48,7 @@ test('a gate from the ground stays where it was put, over the same shield, besid
  const W=R.skyShieldWall(w,u.sys),g=W.gates[w.skyShields[u.sys].gates.findIndex(g=>g.unit==='g')];near([g.x,g.z],[300,20000],1e-9);inPlace(w,u);
 });
 test('in the picture: the gate is drawn in the opening of the station wherever the battle is on the planet and from wherever it is looked at, also when the clock stands',()=>{
- const w=dock(),b=R.campaignBase(w),radius=6.4e6;for(let i=0;i<3;i++)R.step(w,1);
+ const w=world([ship('golan','門')],[golan(),row('munificent')]),b=named(w,'門'),radius=6.4e6;for(let i=0;i<3;i++)R.step(w,1);
  for(const up of [[0,1,0],[.3,.8,-.5],[-.7,-.2,.6]]){
   const E=K.trialFrame([.9,.1,.4],tv.norm(up)),O=tv.scale(tv.norm(up),radius+4e5),B={O,E};K.set({rts:{w,sys:b.sys,uid:null},battle:B,P:tv.add(O,[1200,-300,800])});/* the clock is the same for all three */
   const G=K.sky().gates[0],rot=K.spaceRot(E,b.yaw),base=tv.add(O,K.trialApply(E,b.pos)),want=tv.add(base,K.trialApply(rot,b.p.skyGate.gate.at));near(G.at,want,1e-3);near(G.a,rot.slice(0,3),1e-9);near(G.b,rot.slice(6),1e-9);

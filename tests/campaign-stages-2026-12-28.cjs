@@ -4,7 +4,7 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),rea
 const cx=vm.createContext({console,performance});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(read(f),cx,{filename:f});
 const {C,R,GD,D}=vm.runInContext('({C:Core,R:Rts,GD:Ground,D:YardFleetData.designs})',cx),plain=v=>JSON.parse(JSON.stringify(v));
 const memo=new Map(),design=row=>{const k=String(row.key||row.src);if(!memo.has(k)){const b=k.startsWith('save:')?R.CAMPAIGN_OPENING.design:k.split('#')[0],f=path.join(root,'data/examples',b),p=fs.existsSync(path.join(f,'prepared.json.gz'))?JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(f,'prepared.json.gz')))).profile:JSON.parse(fs.readFileSync(path.join(f,'combat.json'),'utf8')).p;memo.set(k,{key:k,name:D[b].name,p:k.startsWith('save:')?{...p,trac:2}:p,info:D[b].info});}return memo.get(k);};
-const at=stage=>{const st=R.campaignNew(1);while(st.stage!==stage)R.campaignAdvance(st,st.stage);return st;},ours=w=>[...w.units.values()].filter(u=>u.side===0&&u.id!==w.campaign.base&&u.id!==w.campaign.unknown);
+const at=stage=>{const st=R.campaignNew(1);while(st.stage!==stage)R.campaignAdvance(st,st.stage);return st;},ours=w=>[...w.units.values()].filter(u=>u.side===0&&!u.fixed&&u.id!==w.campaign.unknown);
 const run=(w,s,f,step=()=>{})=>{const t=w.time+s;while(w.time<t){R.step(w,.25,400);step();if(f?.())return true;}return false;};
 
 test('every stage of the opening and the free duty can be played, in the order of the plan',()=>{
