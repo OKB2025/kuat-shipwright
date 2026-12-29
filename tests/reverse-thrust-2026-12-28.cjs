@@ -31,6 +31,7 @@ test('the trial: under 0 the throttle is astern, and one touch or key press neve
  run('trialSetThrottle(-1,.2)');assert.equal(run('trialThrottleCommand()'),0);run('trialSetThrottle(1,-.2)');assert.equal(run('trialThrottleCommand()'),0);
  assert.equal(run('trialLeverOf(1)'),100);assert.equal(run('trialLeverOf(-1)'),-50);run('trial.ground=true;trialSetThrottle(-1)');assert.equal(run('trialThrottleCommand()'),0);
 });
+test('a ship at rest shows 0 m/s, not -0, and one going astern a minus',()=>{const cx=vm.createContext({num:v=>v.toLocaleString('en-US'),Math});vm.runInContext(app.match(/const trialSpeedText=.*/)[0].replace('const ','var '),cx);assert.deepEqual([-.3,.3,-512].map(v=>cx.trialSpeedText(v)),['0 m/s','0 m/s','-512 m/s']);});
 test('the judgement has a group back off only where it is behind, outruns the enemy and gains by it',()=>{
  const at=(k,n,x,sh,s)=>Array.from({length:n},(_,i)=>{const u=unit(k,s);u.id=k+s+i;u.pos=[x,0,(i-(n-1)/2)*2500];u.shield=u.shieldMax*sh;return u;}),look=(A,Z,open=true)=>C.fleetGroupFight(A,Z,{damage:R.RULES?.damage??.7,open,mark:[0,0,0]});
  const A=at('recusant',2,3000,.85,0),Z=at('venator',2,0,1,1);assert.ok(C.fightLosing(A,Z));const r=look(A,Z);assert.equal(r.open,true);assert.ok(r.d>9000);assert.equal(look(A,Z,false).open,false);assert.ok(look(A,Z,false).d<3500,`${look(A,Z,false).d}`);
