@@ -30,7 +30,7 @@ test('the eight actions: who can be given which, and why not',()=>{
 });
 test('射撃 closes to where its guns tell or stays at the end of their reach; 突入 goes in; 確保 holds a place; 後退 goes to the rear',()=>{
  const run=(m,d=50,t=70)=>{const b=battle({A:[['imperial2']],B:[['munificent']],ai:[false,false],s:[{},{}],d,air:false});for(const u of b.w.units.values()){u.order={...u.order,fire:false};}const r=R.orderMission(b.w,b.g('A1').id,m);assert.equal(r.ok,true);R.orderGroup(b.w,b.g('B1').id,{type:'hold'});for(let i=0;i<t;i++)R.step(b.w,1);return {b,d:flat(mid(b.w,b.g('A1')),mid(b.w,b.g('B1')))};};
- const best=run({kind:'fire'}).d,edge=run({kind:'fire',reach:'edge'}).d,rush=run({kind:'rush'}).d,start=50;assert.ok(rush<best+.1&&best<edge-1&&edge<12&&edge<start,`rush ${rush} best ${best} edge ${edge}`);
+ const best=run({kind:'fire'}).d,edge=run({kind:'fire',reach:'edge'}).d,rush=run({kind:'rush'}).d,start=50;assert.ok(rush<best-1&&best<edge+.1&&edge<12&&edge<start,`rush ${rush} best ${best} edge ${edge}`);/* 2026-12-30 (docs/fleet-fight-range-2026-12-28.md) best<edge-1 before: the Imperial II judges for herself that she is best off near the end of her reach against a Munificent */
  const keep=run({kind:'keep',to:{point:[-30000,0,8000]}},140,100).b;assert.ok(flat(mid(keep.w,keep.g('A1')),[-30000,0,8000])<9,'at its place');
 });
 test('a mission waits for its cue: another group\'s fire, the enemy near, or the player\'s word',()=>{
@@ -185,6 +185,28 @@ test('craft first: from a far contact the ships of a side with craft enough stay
  const run=(lead)=>{const b=battle({A:[['venator'],['victory']],B:[['munificent']],fa:'republic',d:300,ai:[true,false],s:[{staff:true,fleetDoctrine:{lead}},{}]});R.orderGroup(b.w,b.g('B1').id,{type:'hold'});for(let i=0;i<40;i++)R.step(b.w,1);return b;};
  const a=run('air'),g=run('guns');assert.equal(a.w.battles.get(5).air[0].on,true);assert.equal(g.w.battles.get(5).air[0].on,false);
  const near=b=>Math.min(...b.gs(0).map(x=>flat(mid(b.w,x),mid(b.w,b.g('B1')))));assert.ok(near(a)>120,`${near(a)}`);assert.ok(near(g)<near(a)-10,`${near(g)} ${near(a)}`);
+});
+// 2026-12-30 対地射撃, with the ships' fire of the planet assault (docs/orbital-bombardment-2026-12-28.md). Its own runtime: the ground battle is needed.
+function assault(o={}){
+ const cx=vm.createContext({console,structuredClone,performance,navigator:{language:'en-US'}});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});const {C,R,G,D}=vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData.designs})',cx);
+ const A=[['imperial2'],['victory'],['procursator']],B=[['munificent','recusant']],keys=[...new Set([...A,...B].flat())],fl=(l,f,n)=>({ctgs:[{name:n,tgs:l.map((q,i)=>({name:n+(i+1),ships:q.map((k,j)=>{const ground=n==='A'?R.defaultGround(D[k].info,f):[];return {design:k,name:`${k}-${n}${i}${j}`,ground,air:R.defaultAir(D[k].info,f,undefined,ground)};})}))}]});
+ const w=R.createWorld({region:'kuat',seed:7,designs:keys.map(k=>({key:k,name:k,faction:D[k].faction,p:C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p,k)),info:D[k].info})),siege:{attacker:0,fort:1},sides:[{faction:'empire',ai:false,staff:o.staff!==false},{faction:'cis',ai:true,staff:true}],fleets:[fl(A,'empire','A'),fl(B,'cis','B')]}),S=w.siege.sys,gs=side=>[...w.groups.values()].filter(g=>g.side===side);
+ for(const side of [0,1])gs(side).forEach((g,j)=>{g.tf=null;g.holdPos=null;g.inbound=null;g.sys=S;g.units.forEach((id,i)=>{const u=w.units.get(id);delete u.warp;u.sys=S;u.pos=[side*(o.d||250)*1000,0,(j-1)*8000+i*2500];u.yaw=side?Math.PI:0;u.velocity=[0,0,0];if(side&&o.gone)u.warp={};});});
+ const on=g=>g.units.filter(id=>R.missionOn(w.units.get(id))).length,go=t=>{for(let i=0;i<t;i++)R.step(w,1);};return {C,R,G,w,S,gs,on,go,land:()=>G.orderLanding(w,gs(0)[0].id,{live:true,assist:true}).ok};}
+test('対地射撃: while its men go down and an enemy fleet comes, one group fires for them and the others go for him',()=>{
+ const b=assault(),{R,w,gs,on,go}=b;go(1);assert.equal(b.land(),true);go(60);const k=gs(0).map(g=>R.missionNow(g)?.kind),i=k.indexOf('land');assert.equal(k.filter(x=>x==='land').length,1,k.join());assert.ok(gs(0)[i].units.some(id=>w.units.get(id).name.startsWith('procursator')),'the weakest of them');
+ gs(0).forEach((g,j)=>{if(j!==i){assert.equal(on(g),0,'the others fight ships');assert.equal(R.missionNow(g).now,'接近中');}});assert.equal(on(gs(0)[i]),1);assert.equal(R.stanceInfo(w,0).groups.find(g=>g.gid===gs(0)[i].id).cue,'降下を助ける');
+ // He is upon it: it fights him.
+ const e=gs(1)[0],u=w.units.get(gs(0)[i].units[0]);e.tf=null;e.units.forEach((id,n)=>{const x=w.units.get(id);x.pos=[u.pos[0]+30000,0,u.pos[2]+n*2500];x.velocity=[0,0,0];});go(5);assert.notEqual(R.missionNow(gs(0)[i]).kind,'land');assert.equal(on(gs(0)[i]),0);
+});
+test('対地射撃 by the player\'s word: over the planet before the landing, firing during it, and the others are not drawn in',()=>{
+ const b=assault({gone:true}),{R,w,gs,on,go}=b;for(const id of gs(0)[0].units)w.units.get(id).pos=[-60000,0,0];go(1);assert.equal(R.missionBar(w,gs(0)[0],'land'),null);assert.equal(R.setAct(w,0,gs(0)[0].id,'land').ok,true);go(60);
+ const g=gs(0)[0],u=w.units.get(g.units[0]);assert.ok(Math.hypot(u.pos[0],u.pos[2])<9000,'over the field');assert.equal(R.missionNow(g).now,'降下を待つ');assert.equal(b.land(),true);go(40);assert.equal(on(g),1);assert.deepEqual(gs(0).slice(1).map(on),[0,0]);assert.ok(['対地射撃中','撃つ場所へ移動中'].includes(R.missionNow(g).now));
+ R.setAct(w,0,g.id,null);go(10);assert.ok(gs(0).slice(1).some(h=>on(h)>0),'given back: whoever can fires, as before');
+});
+test('対地射撃 is offered only where there is something of the enemy\'s on the ground, to ships whose guns bear on it',()=>{
+ const b=battle({A:[['victory']],B:[['munificent']],ai:[false,true]});assert.equal(R.missionBar(b.w,b.g('A1'),'land'),'地上の目標がありません');
+ const q=assault({gone:true});q.go(1);const was=q.R.groundGuns.armed;q.R.groundGuns.armed=()=>false;assert.equal(q.R.missionBar(q.w,q.gs(0)[0],'land'),'砲が地上に向きません');q.R.groundGuns.armed=was;q.w.sector.systems[q.S].held=0;assert.equal(q.R.missionBar(q.w,q.gs(0)[0],'land'),'地上の目標がありません');
 });
 test('every word the game says of missions, doctrine and cards has an English form',()=>{
  const c=vm.createContext({console,setTimeout,navigator:{language:'en'}});for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),c);

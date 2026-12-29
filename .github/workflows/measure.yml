@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v7
         with: {persist-credentials: false}
       - uses: actions/checkout@v7
-        with: {persist-credentials: false, ref: 6b8a1e2433998cdc448c7bece4b471f6e68c34bd, path: old}
+        with: {persist-credentials: false, ref: 5beb4939b0f51d8e9960f919ab09f6bf03f7a95b, path: old}
       - uses: actions/setup-node@v7
         with: {node-version: 22}
       - run: |
