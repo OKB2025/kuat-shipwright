@@ -2360,7 +2360,7 @@ function onEngineStats(msg) {
   if (msg.gen < eng.statsGen) return;
   eng.statsGen = msg.gen;
   eng.profile = msg.profile || null; eng.profileGen = msg.gen;
-  eng.error=null;prevS = S; S = msg.stats;eng.statsMs=msg.statsMs||0;eng.interior=msg.interior?{...msg.interior,S,key:msg.gen===eng.gen&&msg.interior.zones?.zones?.length?interiorKey():null}:null;if(ship&&S?.zonePartShares)C.adoptZonePartShares(ship,S.zonePartShares)/* 2026-12-07 #89: the Worker measured a copy; the editor's parts take the shares it found */;if(ship)C.adoptStorePlant?.(ship,S?.storePlant)/* 2026-12-23 #192: the charging zones that are the plant of a design with no reactor (none: cleared) */;if(S?.structuralRecord&&ship){const changed=ship._structuralRecord?.key!==S.structuralRecord.key||autosavedRecordKey!==S.structuralRecord.key||autosavedSupportsKey!==(S.structuralRecord.supports?.key??null)/* also when the last draft was written without it (opened, then saved before the figures came) */;ship._structuralRecord=S.structuralRecord;if(changed&&typeof autosave==='function')autosave()/* save-format review 2026-11-27: the autosave made before these figures came carried no record; saved again with it */;}if(msg.armoredRecord&&ship){const changed=ship._armoredRecord?.key!==msg.armoredRecord.key||autosavedArmoredKey!==msg.armoredRecord.key/* also when the last draft was written without it, as for the structures' record */;ship._armoredRecord=msg.armoredRecord;if(changed&&typeof autosave==='function')autosave();}/* 2026-11-28 the closed-door armoured area, kept for saving as the structures' material *//* 2026-11-27 kept for saving (C.serialize writes it) */
+  eng.error=null;prevS = S; S = msg.stats;eng.statsMs=msg.statsMs||0;eng.interior=msg.early?{early:true,S,zones:null,decks:null,key:null}/* 2026-12-30 a bundled ship's shipped figures: the tables of its zones and decks come with the Worker's own */:msg.interior?{...msg.interior,S,key:msg.gen===eng.gen&&msg.interior.zones?.zones?.length?interiorKey():null}:null;if(ship&&S?.zonePartShares)C.adoptZonePartShares(ship,S.zonePartShares)/* 2026-12-07 #89: the Worker measured a copy; the editor's parts take the shares it found */;if(ship)C.adoptStorePlant?.(ship,S?.storePlant)/* 2026-12-23 #192: the charging zones that are the plant of a design with no reactor (none: cleared) */;if(S?.structuralRecord&&ship){const changed=ship._structuralRecord?.key!==S.structuralRecord.key||autosavedRecordKey!==S.structuralRecord.key||autosavedSupportsKey!==(S.structuralRecord.supports?.key??null)/* also when the last draft was written without it (opened, then saved before the figures came) */;ship._structuralRecord=S.structuralRecord;if(changed&&typeof autosave==='function')autosave()/* save-format review 2026-11-27: the autosave made before these figures came carried no record; saved again with it */;}if(msg.armoredRecord&&ship){const changed=ship._armoredRecord?.key!==msg.armoredRecord.key||autosavedArmoredKey!==msg.armoredRecord.key/* also when the last draft was written without it, as for the structures' record */;ship._armoredRecord=msg.armoredRecord;if(changed&&typeof autosave==='function')autosave();}/* 2026-11-28 the closed-door armoured area, kept for saving as the structures' material *//* 2026-11-27 kept for saving (C.serialize writes it) */
   if(st.tab==='hull'&&S?.dims){const dimensions=$('#panel [data-actual-dimensions] dd');if(dimensions)dimensions.textContent=S.dims.map(fLen).join(' × ');}
   {const now=document.querySelector('#panel [data-tech-gen-now]');if(now&&typeof techGenName==='function')now.textContent=techGenName(S?.generation||0);}/* 2026-12-27 with the rooms the design makes itself */
   {const node=$('#enginePerformance');if(node){const p=selItem()?.k==='engine'?selItem():engineSelectionDrivers()[0]?.it;if(p)node.innerHTML=enginePerformance(p);}}
@@ -2819,7 +2819,7 @@ function resultsNow() {
   const kept = {ship: privatesOf(ship), items: {}, mesh: {...meshStore, geos: {...meshStore.geos}}, bytes: eng.genBytes?.gen === eng.gen ? eng.genBytes.n : 16e6, S: null};
   for (const k of ['pendingGeometry', 'pendingSurfaceGeometry', 'pendingStatsGeometry', 'pendingPlacementResolution', 'plates']) delete kept.mesh[k];
   for (const list of ['parts', 'fits', 'hatches']) kept.items[list] = new Map((ship[list] || []).map(o => [o.id, {o, own: privatesOf(o)}]));
-  if (S && eng.statsGen === eng.gen) Object.assign(kept, {S, profile: eng.profile, interior: eng.interior, statsMs: eng.statsMs, deckHeatM3: ship.deckHeatM3 || 0});
+  if (S && eng.statsGen === eng.gen && !eng.interior?.early) Object.assign(kept, {S, profile: eng.profile, interior: eng.interior, statsMs: eng.statsMs, deckHeatM3: ship.deckHeatM3 || 0});
   return kept;
 }
 function keepResults(step, kept) {
@@ -4472,8 +4472,8 @@ function openBlankDesign(hullKey = 'wedge') {
 async function openExample(key) {
   showBusyOverlay('配置見本を準備中…');
   try {
-    const r = await YardEngineClient.request('build', {key});
-    const s = JSON.parse(r.state);{const doctrine=voyDoctrineOf(key);if(doctrine&&!s.doctrine)s.doctrine=doctrine;}/* 2026-12-27 */
+    const r = await YardEngineClient.request('build', {key, doctrine: voyDoctrineOf(key) || null}/* 2026-12-27; 2026-12-30 put in by the Worker, whose own copy then stays the design that is opened */);
+    const s = JSON.parse(r.state);
     st.coded = true; st.view = 'normal'; st.tab = 'edit'; syncHud();
     setShip(s, {busyText: '配置見本を展開中…'}); autosave();
     toast('配置見本を開きました。全区画を編集できます。');
@@ -7317,7 +7317,7 @@ function start(hot) {
   // 2026-11-29 (user「スマホで設計画面を開いている間は、他艦の自動準備を休止させて」): on a phone (a coarse primary pointer, as landscapeTry
   // reads it) the preparation of the other ships waits for as long as the design screen is open, idle or not; it resumes when the title shows.
   const phoneDesignOpen=()=>!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches)&&fleet.mode==='design'&&!titleVisible();
-  const preloadBusy=()=>eng.waiting||eng.uploading||trial.on||trial.busy||eng.gen>0&&(eng.statsGen<eng.gen||eng.geoGen<eng.gen)||fleet.mode!=='design'||!!voy.w&&!titleVisible()||phoneDesignOpen();
+  const preloadBusy=()=>eng.waiting||eng.uploading||trial.on||trial.busy||eng.gen>0&&(eng.statsGen<eng.gen||eng.interior?.early&&!eng.error||eng.geoGen<eng.gen)||fleet.mode!=='design'||!!voy.w&&!titleVisible()||phoneDesignOpen();
   engineStart.then(async mode => {
     engineHello(mode); boot?.step('engine', 'done'); titleStatus();
     let downloads=null,preparation=null;
@@ -15622,7 +15622,7 @@ function interiorKey(){return JSON.stringify(ship,(k,v)=>k.startsWith('_')||k===
 function zoneReportNow(geometryOnly=false){if(zoneFiguresWait())return null;const q=interiorNow();if(q?.zones)return q.zones;try{
  /* ★ A design whose figures take the Worker over 5 s is not measured here after an edit either (6-20 s on the interface thread for a large ship): its partitions and zones are shown at once, their rooms as 計算中 until the figures arrive.
     After an update that failed they read 計算失敗; so does a design that never had figures, since nothing tells how long it would take here. */
- const slow=!geometryOnly&&(eng.error?!S||eng.statsMs>5000:!!eng.interior&&eng.statsMs>5000),R=C.zoneReport(ship,geometryOnly||slow);if(slow){for(const z of R.zones)z.volume=NaN;for(const k of Object.keys(R.total))if(R.total[k]>0||R.zones.some(z=>z.kind===k))R.total[k]=NaN;/* a kind with no zone stays 0 */}return R;}catch(e){return null;}}
+ const slow=!geometryOnly&&(eng.error?!S||eng.statsMs>5000:!!eng.interior&&(eng.interior.early||eng.statsMs>5000)),R=C.zoneReport(ship,geometryOnly||slow);if(slow){for(const z of R.zones)z.volume=NaN;for(const k of Object.keys(R.total))if(R.total[k]>0||R.zones.some(z=>z.kind===k))R.total[k]=NaN;/* a kind with no zone stays 0 */}return R;}catch(e){return null;}}
 function zoneM3(v){return Number.isFinite(v)?ja(v)+' m³':zonePending();}
 function zonePos(v){return (Math.round(v*100)/100).toLocaleString('ja-JP')+' m';}
 // 2026-12-05 the interior's placed list also shows the zones the free interior is cut into; a row opens the zone editor on it.
@@ -15654,7 +15654,7 @@ function zoningPick(z,attr){return `<label class="zoning-pick">内部の扱い <
 function zoningHTML(){return ship?zoningPick(C.shipZoning(ship),'data-ship-zoning'):'';}/* 2026-12-22 (user「小型機かどうかで決めるのではなく区画ありか無しで選べるというだけで小型機専用の設計モードではないはず」): the choice of every design; the new-design screen has the same (titleNewHTML) */
 function decksHTML(){
  if(ship&&zoneFiguresWait())return `<div class="pgroup blueprint-card" id="deck-editor"><h4>甲板</h4><p class="note">性能の計算を待っています。</p></div>`;
- if(!ship||C.shipZoning(ship)!=='decks')return '';const R=deckReportNow();if(!R||!R.n)return `<div class="pgroup blueprint-card" id="deck-editor"><h4>甲板</h4><p class="note">${eng.error?'計算できませんでした。':S&&eng.statsGen>=eng.gen?'船体の中に甲板を置ける高さがありません。':'性能の計算を待っています。'}</p></div>`;
+ if(!ship||C.shipZoning(ship)!=='decks')return '';const R=deckReportNow();if(!R||!R.n)return `<div class="pgroup blueprint-card" id="deck-editor"><h4>甲板</h4><p class="note">${eng.error?'計算できませんでした。':S&&eng.statsGen>=eng.gen&&!eng.interior?.early?'船体の中に甲板を置ける高さがありません。':'性能の計算を待っています。'}</p></div>`;
  if(st.deck.sel==null||!R.decks.some(d=>d.index===st.deck.sel)){let best=R.decks[0];for(const d of R.decks)if(d.areaM2>best.areaM2)best=d;st.deck.sel=best.index;}
  const sel=R.decks.find(d=>d.index===st.deck.sel),m3=v=>v>0?ja(v):'—';
  const rows=R.decks.map(d=>`<tr class="${d.index===st.deck.sel?'on':''}"><th><button type="button" class="chip${d.index===st.deck.sel?' on':''}" data-deck-pick="${d.index}">${deckRowName(d)}</button></th><td>${ja(d.areaM2)}</td><td>${ja(d.freeAreaM2)}</td><td>${m3(d.heatM3)}</td><td>${m3(d.officersM3)}</td><td>${m3(d.ratingsM3)}</td><td>${m3(d.troopsM3)}</td><td>${m3(d.spareM3)}</td></tr>`).join('');
