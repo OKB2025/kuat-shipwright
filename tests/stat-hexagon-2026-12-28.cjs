@@ -41,6 +41,11 @@ test('a ship is laid over the other, on the scale of the one that is open',async
  run("HEX.cmp='venator'");const m=await model('imperial');run("HEX.cmp=''");assert.equal(m.cmp.key,'venator');assert.ok(m.cmp.r.launch>m.mine.launch);const V=await model('venator');for(let i=0;i<6;i++)assert.ok(Math.abs(m.cmp.v[i]-V.v[i])<1e-9);
  const html=run('hexHTML()');assert.match(html,/作例\d+隻の中で\d+番目|どれよりも下/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
 });
+test('counts lost with a Worker that was started again are asked for anew',async()=>{
+ const good=await model('recusant');run("HEX.launch.clear();HEX.asked.clear();HEX.rec.p=null;var ask0=YardEngineClient.request;YardEngineClient.request=()=>Promise.reject(new Error('engine restarted'))");open('recusant');run('hexModel()');await new Promise(r=>setTimeout(r,20));run('YardEngineClient.request=ask0');
+ const again=await model('recusant');assert.deepEqual(again.v,good.v);run("HEX.launch.clear();HEX.asked.clear();HEX.failed.clear();HEX.rec.p=null;YardEngineClient.request=()=>Promise.reject(new Error('gone'))");for(let i=0;i<4;i++){run('hexModel()');await new Promise(r=>setTimeout(r,10));}
+ const none=plain(run('hexModel()'));assert.equal(none.mine.launch,null);assert.equal(at(none,'航空'),run("(()=>{const m=hexModel();return hexPlace(m.mine.cap,m.spread.cap);})()"),'by the craft it holds alone');run('YardEngineClient.request=ask0;HEX.launch.clear();HEX.asked.clear();HEX.failed.clear()');
+});
 test('the craft of the first minute are counted by the battle\'s own launching',()=>{
  const n=k=>plain(run(`R.launchMinute(YardFleetData.designs.${k})`));for(const k of ['imperial','venator','recusant']){const r=n(k);assert.ok(r.out>0&&r.out<=r.n,k);}assert.ok(n('venator').out>2*n('imperial').out);assert.deepEqual(n('imperial'),n('imperial'),'the same every time');assert.equal(run('R.launchMinute({...YardFleetData.designs.imperial,p:{...YardFleetData.designs.imperial.p,launch:0}})'),null);
  // the same craft in a battle, stepped as it is (0.25 s): within a tenth
