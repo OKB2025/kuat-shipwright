@@ -25210,8 +25210,10 @@ const GD_MISSIONS = {stronghold: '対車両砲台を並べた要塞が、地上�
 const gdClashOpt = s => ({seed: s.seed, kind: gdPlaceOf(s).kind, armies: [s.army, s.foeArmy], overhead: gdOverhead(s), fires: [GD_FIRES[s.fires]?.[1], GD_FIRES[s.foeFires]?.[1]], ...(s.mission ? {mission: s.mission, ...(GD.MISSIONS[s.mission]?.site ? {site: s.site} : {}), ...(GD.byAir(GD.MISSIONS[s.mission]) ? {air: {sky: s.sky, post: s.post, flak: s.flak, alert: s.alert, beam: s.beam}} : {})} : {guard: s.guard / 100})});
 // 2026-12-27 The guns behind a battle group that answer it (Ground.FIRES), where it has any: the levels, null: as its organization has them.
 // What stands over the field for the attacker (Ground.supportShip): the ship his faction carries its war with (user「帝国はインペリアル CISはルクレハルク、共和国の主要な戦力投射はアクラメイターとヴェネター」), or none.
-const GD_SKY = {none: 'なし', ship: '主力艦 1 隻'}, GD_CAPITAL = {empire: 'imperial', republic: 'venator', cis: 'lucrehulk'};
-function gdOverhead(s) { const k = s.over === 'ship' && GD_CAPITAL[R.factionBase(s.faction)], d = k && (typeof voyDesign === 'function' && voyDesign(k) || typeof YardFleetData !== 'undefined' && YardFleetData.designs?.[k]), q = d?.p && GD.supportShip({id: k, name: d.name, p: d.p});return q ? {side: 0, ships: [q]} : null; }
+const GD_SKY = {none: 'なし', ship: '主力艦 1 隻'}, GD_CAPITAL = {empire: 'imperial', empireArmy: 'consolidator'/* 2026-12-28 (user「コンソリデーター級を作ってそれを地上軍の母艦にして」) the Imperial Army comes down from its own ship, the stormtroopers from theirs (docs/consolidator-2026-12-28.md) */, republic: 'venator', cis: 'lucrehulk'};
+// The ship that stands over the field for the attacker: his army's own, where it is an army of his faction, else his faction's.
+function gdCapital(s) { const f = R.factionBase(s.faction), a = s.army || GD.armyFor(s.mission, s.faction);return GD_CAPITAL[f] && (GD.ARMIES[a]?.base === f && GD_CAPITAL[a] || GD_CAPITAL[f]); }
+function gdOverhead(s) { const k = s.over === 'ship' && gdCapital(s), d = k && (typeof voyDesign === 'function' && voyDesign(k) || typeof YardFleetData !== 'undefined' && YardFleetData.designs?.[k]), q = d?.p && GD.supportShip({id: k, name: d.name, p: d.p});return q ? {side: 0, ships: [q]} : null; }
 // 2026-12-28 The ships that fire at the ground do it with their guns as built: their full figures have to be there first, as before a fleet battle (voyRequireProfiles). Then: then().
 function gdShipsReady(keys, then) { const k = [...new Set(keys)].filter(q => q && typeof voyDesign === 'function' && voyDesign(q)?.p?.catalogOnly);if (!k.length) { then();return; }voyRequireProfiles(k).then(ok => { if (ok) then(); }); }
 // What an army has behind it, from all of it down to none.
@@ -25259,7 +25261,7 @@ document.addEventListener('click', e => {
  const t = e.target.closest?.('[data-gdsx]');if (!t) return;const a = t.dataset.gdsx, s = GV.setup;
  if (a === 'close') { gdClose(); return; }
  const need = gdNeeds(s);gdLetGo(need);
- gdShipsReady(s.game === 'clash' && s.over === 'ship' ? [GD_CAPITAL[R.factionBase(s.faction)]] : [], () => gdWhenBuilt(() => {
+ gdShipsReady(s.game === 'clash' && s.over === 'ship' ? [gdCapital(s)] : [], () => gdWhenBuilt(() => {
  const at = gdPlaceOf(s), land = typeof gsLand === 'function' ? gsLand(at.kind, s.seed, gdOpenAir(s), s.game === 'clash' && !!GD.MISSIONS[s.mission]?.field, at.where.at || null, at.where.biome, at.where.lie) : null, cfg = GD.drillConfig({faction: s.faction, kind: at.kind, ground: at.where, seed: s.seed, extra: s.extra, planetName: at.name, ...(land ? {land} : {})});
   if (s.game === 'clash') {
   const c = GD.clashConfig(s.faction, s.foe, {...gdClashOpt(s), planetName: at.name, ground: at.where, land}), me = c.sides[0];me.ai = s.lead === 'ai';me.assist = s.lead === 'assist';
