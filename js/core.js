@@ -31423,7 +31423,7 @@ function groupStations(w, sys, us, byId, sysOf, dt = 0) {
  for (const [id, a] of groups) if (!a.m.length) groups.delete(id);
  const foeC = new Map();
  const foeCentre = side => { if (foeC.has(side)) return foeC.get(side); let x = 0, z = 0, n = 0; for (const f of us) if (f.side !== side && !f.warp && known(w, side, f, 2) && seenFighting(w, side, f)) { const p = seenAt(w, side, f); if (!p) continue; x += p[0]; z += p[2]; n++; } const c = n ? [x / n, 0, z / n] : null; foeC.set(side, c); return c; };
- const jointPlan=ctgStations(w,sys,groups,sysOf,inFight), lines = battle ? fieldLines(w, sys, us, groups, dt, jointPlan) : null;
+ const jointPlan=ctgStations(w,sys,groups,sysOf,inFight), lines = w.battles.has(sys) ? fieldLines(w, sys, us, groups, dt, jointPlan) : null;
  for (const {g, m, late} of [...groups.values()].sort((a,b)=>Number(jointPlan.get(b.g.id)?.lead===b.g.id)-Number(jointPlan.get(a.g.id)?.lead===a.g.id))) {
   const battle = inFight(g.side);
   flagFirst(g, m.sort((a, b) => g.units.indexOf(a.id) - g.units.indexOf(b.id)));
