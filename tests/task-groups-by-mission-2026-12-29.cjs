@@ -122,4 +122,5 @@ test('what the user said of the classes: the Acclamator carries and lands, the P
  }
  assert.deepEqual([C.EXAMPLE_DOCTRINES.acclamator.roles[0],C.EXAMPLE_DOCTRINES.proclamator.roles[0]],['transport','escort']);
  const g=R.groupOrder4([{role:'line',giant:true,n:1},{role:'line',giant:true,n:2},{role:'line',n:3},{role:'line',n:4},{role:'screen',n:5},{role:'screen',n:6},{role:'reserve',n:7},{role:'raid',n:8}]).map(x=>x.n);assert.deepEqual([g[0],g[4]],[1,2],'one to a combined group');
+ const three=deal(row('luc',3,{len:3170,big:true,craft:14400,doctrine:{roles:['line','carrier']}}),{stance:'attack',reserve:.2});assert.deepEqual(three.map(g=>[g.role,g.k.length]),[['line',1],['line',1],['line',1]],'three giants alone: none is turned into a reserve');
 });
