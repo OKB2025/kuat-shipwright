@@ -146,6 +146,15 @@ function geometryRadial(geometry, len) {
   for (const name of names) { const g = geometry.meshes[name]?.geo; if (!g?.pos || !g?.idx) continue; const ni = g.ni ?? g.idx.length; for (let i = 0; i < ni; i++) { const v = g.idx[i] * 3; T[k++] = g.pos[v]; T[k++] = g.pos[v + 1]; T[k++] = g.pos[v + 2]; } }
   try { return C.hullRadialMap(T, geometry.center || [0, 0, 0], len); } catch (e) { return null; }
 }
+// 2026-12-28 (docs/kept-hit-maps-2026-12-28.md) The map goes with the model it was made from: kept on the device beside it (a record of its own, 'h|' and the model's id, known by the same design), so that the
+// next visit reads it. It was worked out again in every session, about 0.5 s a class, before a battle could begin.
+async function keptRadial(gid, identity, geometry, len, keep, shape = null) {
+  const id = 'h|' + gid, design = designHash(identity), kept = shape ? await shapeGet(shape.key, shape.kind + 'h') : await diskGet(id);
+  if (kept?.design === design && kept.len === (len ?? null) && kept.map) return kept.map;
+  const map = geometryRadial(geometry, len);
+  if (map && keep) await (shape ? shapePut(shape.key, shape.kind + 'h', {design, len: len ?? null, map}) : diskPut({id, design, len: len ?? null, map}));
+  return map;
+}
 function geoOut(g, transfer) {
   if (!g) return null;
   const o = {n: g.n, ni: g.ni, pos: g.pos.slice(0, g.n * 3), nor: g.nor.slice(0, g.n * 3), uv: g.uv.slice(0, g.n * 2), col: g.col.slice(0, g.n * 4), idx: g.idx.slice(0, g.ni)};
@@ -629,10 +638,47 @@ async function diskTrim(db) {
     // A title-screen download must not evict examples prepared earlier in
     // that same run. Current stock bundles stay until the release changes;
     // the browser's real quota still decides whether a transaction succeeds.
-    for (const m of keep) {if(m.id.startsWith('k:')||m.id.startsWith('g|k:'))continue;const u = used[m.geo ? 'g' : 'r']; u[0]++; u[1] += m.size || 0; if (m.geo ? u[0] > DISK.GEO_MAX || u[1] > DISK.GEO_BYTES : u[0] > DISK.MAX || u[1] > DISK.BYTES) drop.push(m.id); }
+    for (const m of keep) {if(/^(?:h\|)?(?:g\|)?k:/.test(m.id))continue;const u = used[m.geo ? 'g' : 'r']; u[0]++; u[1] += m.size || 0; if (m.geo ? u[0] > DISK.GEO_MAX || u[1] > DISK.GEO_BYTES : u[0] > DISK.MAX || u[1] > DISK.BYTES) drop.push(m.id); }
     if (drop.length) await idbRun(db, 'readwrite', (rec, meta) => { for (const id of drop) { rec.delete(id); meta.delete(id); } });
   } finally { trimming = false; }
 }
+// ---------- the bundled ships' models, kept across releases ----------
+// 2026-12-28 (user「そのような根本的解決を行い軽くできるところを探して」, docs/kept-models-2026-12-28.md) The store above belongs to one release: its key is every source file, and with several releases a day every ship was made again (5 to 300 s
+// a class) though its shape was the same. A bundled ship's model is therefore known by its own print (YardFleetData.shapes[key]: scripts/example-shapes.cjs, over all that this Worker makes of it), which the tests work out again
+// from the code (tests/example-shapes-*.cjs): while the print stands, what a device made under an earlier release is what it would make now. Only finished meshes, the design as answered and the hit map are
+// kept so; the figures come with the game, and the inner caches stay with their release.
+const SHAPES = {open: null, db: null, hits: 0, puts: 0};
+const shapeOf = key => { const s = typeof YardFleetData === 'undefined' ? null : YardFleetData.shapes?.[key]; return typeof s === 'string' && /^[a-f0-9]{16}$/.test(s) ? s : null; };
+const shapeId = (key, kind) => { const s = shapeOf(key); return s && key + '|' + s + '|' + kind; };
+const shapeRun = (db, mode, fn) => new Promise(resolve => { try { const tx = db.transaction('rec', mode); let out = null; fn(tx.objectStore('rec'), v => { out = v; }); tx.oncomplete = () => resolve(out); tx.onerror = tx.onabort = e => { e?.preventDefault?.(); resolve(null); }; } catch (e) { resolve(null); } });
+async function shapesOpen() {
+  if (!(await diskOpen())) return null;   // no store without the page's verified sources
+  return SHAPES.open ||= new Promise(resolve => {
+    let done = false; const fin = db => { if (done) { try { db?.close(); } catch (e) {} return; } done = true; SHAPES.db = db; resolve(db); };
+    setTimeout(() => fin(null), 4000);
+    try {
+      const rq = indexedDB.open('ks-shapes', 1);
+      rq.onupgradeneeded = () => { try { rq.result.createObjectStore('rec', {keyPath: 'id'}); } catch (e) {} };
+      rq.onsuccess = () => { const db = rq.result; db.onversionchange = () => { try { db.close(); } catch (e) {} SHAPES.db = null; SHAPES.open = Promise.resolve(null); }; fin(db); shapesTrim(db); };
+      rq.onerror = rq.onblocked = () => fin(null);
+    } catch (e) { fin(null); }
+  });
+}
+// A record of a ship whose print is another now can never be read again.
+async function shapesTrim(db) {
+  const ids = await shapeRun(db, 'readonly', (rec, set) => { const q = rec.getAllKeys(); q.onsuccess = () => set(q.result); }), drop = (ids || []).filter(id => { const [key, shape] = String(id).split('|'); return shapeOf(key) !== shape; });
+  if (drop.length) await shapeRun(db, 'readwrite', rec => { for (const id of drop) rec.delete(id); });
+}
+async function shapeGet(key, kind) {
+  const id = shapeId(key, kind), db = id && await shapesOpen(); if (!db) return null;
+  const r = await shapeRun(db, 'readonly', (rec, set) => { const q = rec.get(id); q.onsuccess = () => set(q.result || null); }); if (r) SHAPES.hits++; return r;
+}
+async function shapeHas(key, kind) { const id = shapeId(key, kind), db = id && await shapesOpen(); return !!db && await shapeRun(db, 'readonly', (rec, set) => { const q = rec.count(id); q.onsuccess = () => set(q.result); }) > 0; }
+async function shapePut(key, kind, record) {
+  const id = shapeId(key, kind), db = id && await shapesOpen(); if (!db) return false;
+  const ok = await shapeRun(db, 'readwrite', (rec, set) => { const q = rec.put({...record, id}); q.onsuccess = () => set(true); }); if (ok) SHAPES.puts++; return !!ok;
+}
+
 // Derived data of a design (display statistics and the fleet/combat profile), as for any saved
 // design: computed when needed and kept in its own database, keyed by the calculation-model key
 // (Core.profileModelKey: FLEET_PROFILE_VERSION, COST_MODEL, the cost signature and
@@ -998,6 +1044,45 @@ function handleCraftPrice(job){
  const d=C.deserialize(job.design);C.remount(d, {keepFitPose: true}); C.syncCompartments(d);/* 2026-11-25 (user「区画より先に砲を乗せる形にして」): the guns are mounted first and the compartments derived once; deriving them before as well gave the same ship in every example checked (docs/benchmarks/build-profile-2026-11-25/order-21-examples.md) */
  const stats=C.computeStats(d);post({type:'craftPrice',id:job.id,price:{...C.designCost(stats),costBy:stats.costBy,crewCount:stats.crew,version:C.COST_MODEL.version,...(stats.olderSolids?{olderSolids:true}:{})}});
 }
+// All of a finished model that the page draws, made from a prepared design: {asked, other: the variant that comes with it, for a design with surfaces}. The prints of the bundled ships are taken over this (exampleShape).
+function builtModels(d, {surfaces, trial, picture, offset, beamFeed}, transfer) {
+  // A surface design's model and trial variants come from one build (they share their meshes); the other
+  // variant is stored with this one, so flying the ship later does not build its whole model again.
+  const center = {...(offset ? {center: offset} : {}), ...(beamFeed ? {beamFeed} : {})}, built = surfaces && !picture ? G.fleetGeometry(d, {variants: true, ...center}) : {model: null, trial: null};
+  const asked = (trial ? built.trial : built.model) || G.fleetGeometry(d, {trial: !!trial, ...center});
+  for (const m of Object.values(asked.meshes)) m.geo = geoOut(m.geo, transfer);
+  // 2026-12-25 what it comes apart into when it is destroyed (Gfx.wreckParts), worked out here, off the page.
+  for (const g of [asked, built.trial, built.model]) if (g?.parts) { try { g.wreck = G.wreckParts(g); delete g.parts; } catch (e) { console.error(e); /* the page tries once more, and keeps it whole if that fails too */ } }
+  return {asked, other: built.trial ? (trial ? built.model : built.trial) : null};
+}
+// The print of a bundled ship: over everything the page is given of it but its figures. d: its design loaded, mounted and compartmented as the fleet job does; figures: exampleFigures' {profile, displayStats}.
+function exampleShape(d, figures) {
+  const parts = [], serial = C.serialize(d), o = {surfaces: !!serial.surfaces, offset: figures.profile.surface?.offset}, put = v => {
+    if (ArrayBuffer.isView(v)) { const b = new Uint8Array(v.buffer, v.byteOffset, v.byteLength); let a = 2166136261, c = 5381; for (let i = 0; i < b.length; i++) { a = Math.imul(a ^ b[i], 16777619); c = Math.imul(c, 33) ^ b[i]; } parts.push(b.length + ':' + (a >>> 0).toString(16) + (c >>> 0).toString(16)); }
+    else if (Array.isArray(v)) { parts.push('['); for (const x of v) put(x); parts.push(']'); }
+    else if (v && typeof v === 'object') { parts.push('{'); for (const k of Object.keys(v).sort()) if (v[k] !== undefined) { parts.push(k); put(v[k]); } parts.push('}'); }
+    else parts.push(typeof v === 'number' ? String(v) : JSON.stringify(v) ?? 'null');
+  };
+  const m = builtModels(d, o), t = o.surfaces ? m.other : builtModels(d, {...o, trial: true}).asked;
+  put(serial); put(m.asked); put(t); put(geometryRadial(m.asked, figures.profile.len)); return parts.join('\n');
+}
+// A bundled ship whose finished model is kept is answered from it, without its design being opened: {design, geometry, radial} as the job below answers them, with the figures that ship with the game. False: the job goes on.
+async function keptModel(job, t0) {
+  if (!job.key || job.paint || job.picture || job.trial && !job.prepareOnly || job.statsOnly || job.ground || !shapeOf(job.key)) return false;
+  if (job.prepareOnly) {
+    if (!(await shapeHas(job.key, 'm')) || !(await shapeHas(job.key, 't'))) return false;
+    post(job.silent ? {type: 'fleet', id: job.id, src: 'kept', cacheSaved: true, geoCached: true, ms: now() - t0, profileSrc: null} : {type: 'fleet', id: job.id, radial: null, stats: null, profile: null, exampleProfile: false, geometry: null, design: null, ms: now() - t0, cached: false, src: 'kept', geoCached: true, cacheSaved: true, profileSrc: null}); return true;
+  }
+  const surfaces = !!exampleRow(job.key)?.model?.surface, needStats = !job.statsKnown && !(job.lite && !surfaces), known = job.profileKnown && !needStats, figures = known ? null : await exampleFigures(job.key, surfaces);
+  if (!known && (!figures || needStats && !figures.displayStats)) return false;
+  const kept = await shapeGet(job.key, 'm'); if (!kept?.geometry || !kept.identity) return false;
+  const design = JSON.parse(kept.identity), transfer = [], gid = 'g|k:' + job.key + '|m';
+  let radial = radialCache.get(gid); if (radial === undefined) { radial = await keptRadial(gid, kept.identity, kept.geometry, (figures?.profile || exampleRow(job.key)?.p)?.len, !C.solidFault(), {key: job.key, kind: 'm'}); radialCache.set(gid, radial); while (radialCache.size > RADIAL_CACHE_MAX) radialCache.delete(radialCache.keys().next().value); }
+  for (const m of Object.values(kept.geometry.meshes)) if (m.geo) for (const k of ['pos', 'nor', 'uv', 'col', 'idx']) if (m.geo[k]) transfer.push(m.geo[k].buffer);
+  const how = surfaces ? 'prepared' : true;
+  post({type: 'fleet', id: job.id, radial, stats: job.statsKnown ? null : figures?.displayStats || null, profile: job.profileKnown ? null : figures.profile, exampleProfile: how, geometry: kept.geometry, design, ms: now() - t0, cached: false, src: 'kept', geoCached: true, cacheSaved: true, profileSrc: job.lite && !surfaces ? null : surfaces ? 'prepared' : 'record'}, transfer);
+  return true;
+}
 // (A plain function: the fleet job itself waits on the disk cache.)
 function handleFleet(job) { return fleetJob(job); }
 async function fleetJob(job) {
@@ -1017,6 +1102,7 @@ async function fleetJob(job) {
   }
   // 2026-12-27 What a design is used as (ship.doctrine) changes no figure and no shape: it is left out of what the record is known by, and put back on the design that is answered.
   let doctrine = null;if (job.design?.doctrine) { const {doctrine: chosen, ...rest} = job.design;doctrine = chosen;job.design = rest; }
+  if (await keptModel(job, t0)) return;
   if (job.prepareOnly && !(await diskOpen())) { post({type: 'fleet', id: job.id, src: 'unavailable', cacheSaved: false, ms: now() - t0}); return; }
   const djson = job.key ? '' : JSON.stringify(job.design), dkey = job.key ? 'k:' + job.key + (job.paint ? '#' + job.paint : '') : 'd:' + designHash(djson);
   let rec = fleetBuilt.get(dkey), src = rec ? 'memory' : '', save = false;
@@ -1072,7 +1158,8 @@ async function fleetJob(job) {
   // Figures from the editor's incremental session (src 'editor') are not written to the derived cache, which
   // outlives the release: only figures computed from the loaded design are (physics review 2026-11-12).
   const {stats, profile, serial} = rec;
-  let displayStats = null, geometry = null, stored = null, gid = null;
+  let displayStats = null, geometry = null, stored = null, gid = null, shapeSaved = false;
+  const shape = job.key && !job.paint && !job.picture && shapeOf(job.key) ? {key: job.key, kind: job.trial ? 't' : 'm'} : null;
   const transfer = [], records = [], identity = JSON.stringify(serial);
   if (!lite && (stats || rec.displayStats)) { if (!rec.displayStats) { rec.displayStats = statsOut(stats, recShip(rec)); save = true; } displayStats = rec.displayStats; }
   // 2026-12-26 #191 Where the library for solids cannot be used, the figures come from the older calculation. They serve this session and are stored nowhere: neither store's key tells them from the others.
@@ -1080,22 +1167,18 @@ async function fleetJob(job) {
   if (derived && displayStats && profile && keep) await derivedPut(derived, profile, displayStats);
   if (!job.statsOnly) {
     gid = 'g|' + rec.cacheId + (job.trial ? '|t' : job.picture ? '|p' : '|m');
-    stored = await diskGet(gid) || (job.picture ? await diskGet('g|' + rec.cacheId + '|m') : null);
+    stored = shape && await shapeGet(shape.key, shape.kind) || await diskGet(gid) || (job.picture ? await diskGet('g|' + rec.cacheId + '|m') : null);
     if (stored?.identity !== identity) stored = null;
     geometry = stored && stored.geometry || null;
     if (geometry) { for (const m of Object.values(geometry.meshes)) if (m.geo) for (const k of ['pos', 'nor', 'uv', 'col', 'idx']) if (m.geo[k]) transfer.push(m.geo[k].buffer); }
     else {
-      // A surface design's model and trial variants come from one build (they share their meshes); the other
-      // variant is stored with this one, so flying the ship later does not build its whole model again.
-      const tg = now(), center = {...(profile?.surface?.offset ? {center: profile.surface.offset} : {}), ...((stats || displayStats)?.beamFeed ? {beamFeed: (stats || displayStats).beamFeed} : {})}, built = rec.surfaces && !job.picture ? G.fleetGeometry(recShip(rec), {variants: true, ...center}) : {model: null, trial: null};
-      geometry = (job.trial ? built.trial : built.model) || G.fleetGeometry(recShip(rec), {trial: !!job.trial, ...center});
-      for (const m of Object.values(geometry.meshes)) { m.geo = geoOut(m.geo, transfer); }
-      // 2026-12-25 what it comes apart into when it is destroyed (Gfx.wreckParts), worked out here, off the page.
-      for (const g of [geometry, built.trial, built.model]) if (g?.parts) { try { g.wreck = G.wreckParts(g); delete g.parts; } catch (e) { console.error(e); /* the page tries once more, and keeps it whole if that fails too */ } }
+      const tg = now(), built = builtModels(recShip(rec), {surfaces: rec.surfaces, trial: !!job.trial, picture: !!job.picture, offset: profile?.surface?.offset, beamFeed: (stats || displayStats)?.beamFeed}, transfer);
+      geometry = built.asked;
       const ms = Math.round(now() - tg);
-      records.push({id: gid, geometry, identity, ms});
-      const other = built.trial ? (job.trial ? built.model : built.trial) : null;
-      if (other) records.push({id: 'g|' + rec.cacheId + (job.trial ? '|m' : '|t'), geometry: other, identity, ms});
+      const other = built.other;
+      // (a bundled ship's model goes to the store that outlives the release; a figure that not every request has, the beam's feed of a design without surfaces, keeps it out)
+      if (shape && keep && !C.solidFault() && (rec.surfaces || !(stats || displayStats)?.beamFeed) && await shapePut(shape.key, shape.kind, {geometry, identity, ms})) { if (other) await shapePut(shape.key, job.trial ? 'm' : 't', {geometry: other, identity, ms}); shapeSaved = true; }
+      else { records.push({id: gid, geometry, identity, ms}); if (other) records.push({id: 'g|' + rec.cacheId + (job.trial ? '|m' : '|t'), geometry: other, identity, ms}); }
     }
   }
   if (!rec.caches) { rec.caches = packCaches(recShip(rec), {runtime: true}); save = true; }
@@ -1112,13 +1195,13 @@ async function fleetJob(job) {
     records.push(main);
     if (rec.alias !== rec.cacheId) records.push({id: rec.alias, alias: rec.cacheId});
   }
-  const cacheSaved = records.length ? keep && !C.solidFault()/* the model as well: it is asked for in between */ && await diskPutMany(records) : !!stored || src === 'disk';
+  const cacheSaved = records.length ? keep && !C.solidFault()/* the model as well: it is asked for in between */ && await diskPutMany(records) : !!stored || shapeSaved || src === 'disk';
   if (job.prepareOnly && job.silent) post({type:'fleet',id:job.id,src,cacheSaved,geoCached:!!stored,ms:now()-t0,profileSrc});
   // profileKnown/statsKnown: the page already holds this design's profile or figures (same design, same engine).
   else if (job.statsOnly) post({type: 'fleet', id: job.id, stats: inSpace?.displayStats || displayStats, profile: job.profileKnown ? null : inSpace?.profile || profile, design: doctrine ? {...serial, doctrine} : serial, ms: now() - t0, src, cacheSaved, profileSrc});
   else {
   // Not for a preparation (a save prepares both models and discards the reply). The cache keeps the most recent models.
-  let radial = null; if (geometry && gid && !job.prepareOnly && !job.picture) { radial = radialCache.get(gid); if (radial === undefined) { radial = geometryRadial(geometry, (profile || rec.profile)?.len); radialCache.set(gid, radial); while (radialCache.size > RADIAL_CACHE_MAX) radialCache.delete(radialCache.keys().next().value); } else { radialCache.delete(gid); radialCache.set(gid, radial); } }
+  let radial = null; if (geometry && gid && !job.prepareOnly && !job.picture) { radial = radialCache.get(gid); if (radial === undefined) { radial = await keptRadial(gid, identity, geometry, (profile || rec.profile)?.len, keep && !C.solidFault(), shape); radialCache.set(gid, radial); while (radialCache.size > RADIAL_CACHE_MAX) radialCache.delete(radialCache.keys().next().value); } else { radialCache.delete(gid); radialCache.set(gid, radial); } }
   post({type: 'fleet', id: job.id, radial, stats: job.statsKnown ? null : inSpace?.displayStats || displayStats, profile: lite && !exampleProfile || job.profileKnown ? null : inSpace?.profile || profile, exampleProfile, geometry, design: doctrine ? {...serial, doctrine} : serial, ms: now() - t0, cached: src === 'memory', src, geoCached: !!stored, cacheSaved, profileSrc}, transfer); }
   // A trial also reuses its cached machinery graph for its turret-ray context.
   if (job.trial && !job.statsOnly && !job.prepareOnly) { const rays = trialSurfaceShip(recShip(rec)); trialHold = {ship: rays, ctx: C.turretRayContext(rays), fits: new Map(rays.fits.map(f => [f.id, f]))}; }
@@ -1225,7 +1308,7 @@ function connectInline(deliver) {
 }
 // Read-only diagnostic for tests: each kept fleet record's counted size, its size measured now and whether it holds a profile.
 function fleetRecordSizes() { return [...new Set(fleetBuilt.values())].map(r => ({bytes: r.bytes || 0, profile: !!r.profile, measured: cacheBytes({state: r.state, caches: r.caches, profile: r.profile, displayStats: r.displayStats, serial: r.serial})})); }
-return {listenWorker, connectInline, packCaches, disk: DISK, fleetRecordSizes, abandoned, loadExample, derived: DERIVED, statsOut, displayProjectionHash, loadPreparedFigures, preparedReplacer, preparedReviver};
+return {exampleShape, shapes: SHAPES, listenWorker, connectInline, packCaches, disk: DISK, fleetRecordSizes, abandoned, loadExample, derived: DERIVED, statsOut, displayProjectionHash, loadPreparedFigures, preparedReplacer, preparedReviver};
 })();
 if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof importScripts === 'function' && self.__ksWorker) YardEngine.listenWorker(self);
 
