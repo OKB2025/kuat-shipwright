@@ -21207,7 +21207,7 @@ function planTrouble(b) {
 // Taking turns: what can be told the battalion that is chosen.
 function planTurns(b, g) {
  const i = planLogi(b), u = planUnit(b, g);if (!i || !u) return [];const front = ['fight', 'cover'].includes(u.duty), wait = [...i.units.values()].filter(q => q.duty === 'wait' && q.key !== u.key && q.pos).length, spare = planSpare(voy.w, b).some(q => q.key === g.key) ? 0 : planSpare(voy.w, b).filter(q => q.key !== g.key).length, deaf = u.deaf ? '命令が届きません' : null;
- return [{k: 'relief', name: '予備と交代', no: deaf || (u.duty === 'next' ? '交代を待っています' : !front ? '前にいません' : wait ? null : '予備がいません'), note: '入れ替わりに補給へ'}, {k: 'spare', name: '予備を足す', no: deaf || (spare ? null : '予備がいません'), note: '同じ目標へ'}, {k: 'back', name: '下げて補給', no: deaf || (u.duty === 'out' ? 'もう下がっています' : i.supply.at.length ? null : '補給が降りていません'), note: '前が1つ減ります'}];
+ return [{k: 'relief', name: '予備と交代', no: deaf || (u.duty === 'next' ? '交代を待っています' : !front ? '前にいません' : wait ? null : '予備がいません'), note: '入れ替わりに補給へ'}, {k: 'spare', name: '予備を足す', no: deaf || (spare ? null : '予備がいません'), note: '同じ目標へ'}, {k: 'back', name: '下げて補給', no: deaf || (u.duty === 'out' ? 'もう下がっています' : i.supply.at.length ? null : '補給はまだ'), note: '前が1つ減ります'}];
 }
 // The battalions the plan keeps back, that are still there.
 const planSpare = (w, b) => { const l = w.plans?.[0]?.roles?.filter(r => r.role === 'reserve').flatMap(r => r.who.map(q => `${q.ship}/${q.ri}/${q.bi}`)) || [];return l.length ? planGroups(b).filter(g => l.includes(planBn(g)) && !b.sides[0].byPlan?.[planBn(g)]) : []; };

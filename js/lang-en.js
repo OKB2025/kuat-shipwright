@@ -16233,7 +16233,6 @@ Object.assign(root.KS_EN.terms,{
  "下がれば補給できます": "can resupply at the rear",
  "予備です。前が減ると入ります": "In reserve. It goes in as the front thins out",
  "交代": "Relief",
- "補給が降りていません": "No supplies down",
  "補給が降りています": "Supplies are down",
  "補給はまだ": "No supplies yet"
  });
