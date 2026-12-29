@@ -2823,17 +2823,6 @@ function envHit(o, d, clip, opts) {
   }
   return null;
 }
-function sectionHit(o, d, clip) {
-  if (!clip) return null;
-  let t = 0, n = null;
-  for (let a = 0; a < 3; a++) {
-    if (o[a] > clip[a]) { if (d[a] >= 0) return null; const ta = (clip[a] - o[a]) / d[a]; if (ta > t) { t = ta; n = [0, 0, 0]; n[a] = 1; } }
-  }
-  if (!n) return null;
-  const q = C.add(o, C.mul(d, t + 0.01));
-  if (!visibleAt(q, clip) || !C.inEnv(ship, q)) return null;
-  return {t, p: q, n, kind: 'section'};
-}
 let enginePickCache=null;
 // Keep locally computed authoring geometry across pointer events and worker
 // replies. Transported hull caches have lost their getters; cloning those
@@ -3979,7 +3968,6 @@ function selectAeroPart(k){
 }
 // Legacy recent selections resolve to the actual wing catalogue item.
 function wingPresetCard(){return partCard('wing',st.part==='wing');}
-function selectWingPreset(){selectAeroPart('wing');}
 function solarPresetSettings(shape,chord){return {panelFold:shape.panelFold,panelKnee:shape.panelKnee,panelBracing:shape.panelBracing,panelSparX:shape.panelSparX,...(Number.isFinite(shape.frameRatio)?{panelFrame:chord*shape.frameRatio}:{}),...(Number.isFinite(shape.ribRatio)?{panelRib:chord*shape.ribRatio}:{})};}
 function aeroPresetRows(k){return k==='solarPanel'?[['hex','六角形（TIE/ln型）'],['interceptor','切欠き形（TIE/in型）'],['bomber','折れ曲がり（TIE/sa型）']]:[['taper','先細り'],['straight','直線翼'],['swept','後退翼'],['forward','前進翼'],['delta','デルタ翼'],['doubleDelta','ダブルデルタ翼']];}
 function aeroPreset(k,key,tipSide=1){
@@ -7344,6 +7332,7 @@ function renderTitle() {
   else if (titleState.panel === 'campaign') panel.innerHTML = campPanelHTML();
   else if (titleState.panel === 'credits') panel.innerHTML = `${winHead(`使用素材とライセンス`)}${$$('#licenseSources .src').map(e => `<p class="src">${I18N?I18N.sourceHTML(e):e.innerHTML}</p>`).join('')}`;
   else panel.innerHTML = '';
+  { const at = titleState.panel === 'campaign' ? `campaign ${camp.page} ${camp.tab}` : String(titleState.panel); if (panel.dataset.at !== at) { panel.dataset.at = at; panel.scrollTop = 0; } }/* another page starts at its top, not where the last one was left */
   titleStatus();
 }
 // New hulls use the same fractional metre controls as the design editor.
@@ -7357,6 +7346,8 @@ const titleCraft = () => titleVehicle() || !!C.SHIP_CLASSES.find(c => c.id === t
 const titleRound = v => Math.max(.1, Math.round(v * 1000) / 1000);
 function titleHullDims(P, L) { return {L, W: titleRound(L * P.W / P.L), H: titleRound(L * P.H / P.L)}; }
 const TITLE_VEHICLE_SIZES = ['speeder', 'atst', 'aat', 'atat', 'atte', 'mtt', 'juggernaut', 'spha'];// sizes of the catalogue's vehicles, as a start
+// The head of a page or window: back at its left end, the name, and what else belongs there.
+const winHead = (title, more = '') => `<div class="tpanel-head"><button type="button" class="btn win-b" data-title-back aria-label="戻る"><svg class="dk-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2>${title}</h2>${more}</div>`;
 function titleNewHTML() {
   const t = titleState, veh = t.cls === 'vehicle', cls = C.shipClassRow(t.cls) || C.SHIP_CLASSES.find(c => c.id === 'destroyer');
   return `${winHead(`${veh ? '車両設計' : '新規設計'}`)}
@@ -8004,7 +7995,6 @@ function trenchArmamentSubmit(create=false){
     if(ok){st.showTrench=true;q.trenchId=packet.result.trenchId??trenchId;q.rows=((hullEditorShip().trenches||[]).find(t=>t.id===q.trenchId)?.armament?.counts||[]).map(r=>({kind:r.kind,count:String(r.count)}));q.error='';}renderPanel();requestDraw();
   }).catch(error=>{if(q.pending!==pending)return;q.pending=null;q.error=String(error.message||error);toast(T(q.error));renderPanel();});
 }
-function hpWidth(){return hullEditorProfile().W;}
 // v23 The ship's power + heat network (spec 10.5): sources, power and heat paths, dissipators, margin, broken
 // paths, overloads, residual heat and the low-emission endurance, at a load preset (通常航行 / 戦闘 / 最大出力).
 // ---------- v25 functional wings and S-foils (WING-001…004), signatures and sensors (SENS-001/002) ----------
@@ -8815,9 +8805,6 @@ function weaponPlacementNormal(k,n,mode=st.weaponMount){if(C.isShipLauncher?.(k)
 function weaponMountIssue(k,n){return C.weaponMountAllowed?.(k,n)===false?'この砲は垂直に近い壁面に配置してください':'';}
 // Retired UI hooks stay inert for older integrations; imported batteries are
 // converted to spherical turrets by Core before the editor receives them.
-function broadsidePlacementFit(){return {k:'monCal80'};}
-function broadsidePlacementOptions(){return {};}
-function broadsideBatteryControls(){return '';}
 function changeBroadsideBattery(){return false;}
 function pdStoreText(tt){const v=C.pdStoreM3(tt);return `専用の充電区画に自動射撃 ${num(C.PD_STORE.burstS)} 秒分を溜め、そこから撃ちます。主砲はこの電力を使えません。大きさは ${v<1?num(v*1000,1)+' L':num(v,1)+' m³'}で、砲の台座に収まり、船内の区画を使いません。`;}
 function turretCompartmentHTML(f){
@@ -15042,7 +15029,6 @@ function fleetArrange(){
 function fleetFit(){if(fleet.mode==='tactical'){fleetMapFit();return;}if(!view)return;const us=fleetDisplay().filter(u=>!u.dead);if(!us.length)return;const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(const u of us){const a=fleet.assets.get(u.key),d=a?.stats.dims||[u.p.len,u.p.width||u.p.len*.5,u.p.height||100],r=Math.hypot(d[0],d[1])/2;for(let k=0;k<3;k++){const rr=k===1?d[2]/2:r;lo[k]=Math.min(lo[k],u.pos[k]-rr);hi[k]=Math.max(hi[k],u.pos[k]+rr);}}view.off=[0,0,0];view.cam.target=lo.map((x,i)=>(x+hi[i])/2);const aspect=(view.canvas.clientWidth||900)/(view.canvas.clientHeight||600),size=Math.max(hi[0]-lo[0],hi[2]-lo[2],(hi[1]-lo[1])*2);view.cam.r=Math.max(900,size*.7/Math.tan(view.cam.fov/2)*Math.max(1,1/aspect));requestDraw();}
 function fleetFocus(){if(fleet.mode==='tactical'){fleetMapFocus();return;}const u=fleetSelected();if(u&&view){view.cam.target=[...u.pos];view.cam.r=Math.max(700,u.p.len*2.4);requestDraw();}}
 function fleetPowerName(){return '固定優先順';}
-function fleetOrderText(u){const o=u.order,pw=' · 出力 '+fleetPowerName(u);if(o.type==='move')return `移動 → ${(o.point[0]/1000).toFixed(1)}, ${(o.point[2]/1000).toFixed(1)} km / 高度 ${(o.point[1]/1000).toFixed(1)} km`+pw;if(o.type==='attack')return '攻撃 → '+(fleetUnits().find(t=>t.id===o.target)?.name||'目標消失')+(o.aim&&o.aim!=='auto'?`（${C.AIM_KINDS[o.aim]}を照準）`:'')+pw;return '停止・位置保持'+pw;}
 // Combat state for the readouts: sunk, out of the fight, or fighting, and why.
 const FLEET_FATE={reactor:'炉心誘爆',fuel:'反応物誘爆',magazine:'弾薬庫誘爆',hull:'船体破断',fall:'リパルサーリフト喪失'};
 function fleetStatusText(u){return u.dead?`撃沈（${FLEET_FATE[u.fate]||'船体破断'}）`:u.out==='電源喪失'?'電源喪失（航行不能）':u.out?`戦闘不能（${u.out}）`:C.fleetLossText(u)||'戦闘可能';}
@@ -16549,7 +16535,7 @@ function sndTick() {
 function sndToggle() { const A = snd();if (!A) { toast('この端末では音を鳴らせません'); return; } A.settings.set({muted: !A.settings.get().muted}); sndButtons(); }
 function sndButtons() { const A = snd(), m = !A || !!A.settings.get().muted; for (const b of document.querySelectorAll('[data-sound-toggle]')) { b.setAttribute('aria-pressed', String(m)); b.setAttribute('aria-label', m ? '音を出す' : '音を切る'); } document.documentElement.classList.toggle('ks-muted', m); }
 function lookSettingsHTML() { const q = lookSettings();return `<h3>艦隊戦と公試の見え方</h3><div class="chips">${LOOK_ITEMS.map(([k, n]) => `<button type="button" class="chip" data-title-look="${k}" aria-pressed="${q[k]}">${n}</button>`).join('')}</div><p class="note">押すと入り切りします。動作が重いときは切ってください。</p>`; }
-function soundSettingsHTML() { return `${winHead(`音と画面の設定`)}${lookSettingsHTML()}<h3>音</h3><div id="soundSettings"></div><p class="note">${window.KS_FILES ? 'BGMは「録音」と「合成」から選べます。「録音」ではプレイヤー提供の楽曲（Geminiで制作）を繰り返し再生します。「合成」ではゲーム内で音楽を生成します。効果音はすべて合成です。' : '音楽と効果音はすべてこの場で合成しています（この単一ファイル版には録音の楽曲は入っていません）。'}最初に画面に触れたときに鳴り始めます。</p><h3>そのほか</h3><div class="win-links"><button type="button" class="btn title-land" data-landscape>全画面・横向きにする</button><button type="button" class="btn" data-pad-diag>ゲームパッドの診断と設定</button><button type="button" class="btn" data-title-credits>使用素材とライセンス</button></div>`; }
+function soundSettingsHTML() { return `${winHead(`音と画面の設定`)}${lookSettingsHTML()}<h3>音</h3><div id="soundSettings"></div><p class="note">${window.KS_FILES ? 'BGMは「録音」と「合成」から選べます。「録音」ではプレイヤー提供の楽曲（Geminiで制作）を繰り返し再生します。「合成」ではゲーム内で音楽を生成します。効果音はすべて合成です。' : '音楽と効果音はすべてこの場で合成しています（この単一ファイル版には録音の楽曲は入っていません）。'}最初に画面に触れたときに鳴り始めます。</p><h3>そのほか</h3><div class="win-links"><button type="button" class="btn title-land" data-landscape>全画面・横向きにする</button><button type="button" class="btn ks-rot-only" data-rotflip>画面の向きを反転</button><button type="button" class="btn" data-pad-diag>ゲームパッドの診断と設定</button><button type="button" class="btn" data-title-credits>使用素材とライセンス</button></div>`; }
 // Recorded BGM: the player's own tracks made with Gemini (2026-11-05; they replace the v20.5 classical recordings).
 // scripts/pack-bgm.py packs them as data/bgm_<id>.js with baked loop seams (docs/audio.md); published next to the page,
 // never in the single-file build, which keeps the synthesized score. Scene choice by mood (provisional): Stellar Meridian
@@ -17539,10 +17525,6 @@ async function voyGroundWarm() {
  await gsWarm([...want], () => voy.w === w);
 }
 // 2026-12-28 The page at a glance: the two fleets as pictures, the place between them, how they compare and the button. Everything it changes is a choice of the cards below (詳しい条件).
-function voyShipRows(ships, most = 4) {
- const by = new Map(); for (const x of ships) { const k = voyDesign(x.key) || !x.src ? x.key : x.src; if (!by.has(k)) by.set(k, {k, n: 0, d: voyShipDesign(x)}); by.get(k).n++; } const rows = [...by.values()].sort((a, b) => (b.d?.info?.len || 0) - (a.d?.info?.len || 0)), rest = rows.slice(most - (rows.length > most ? 1 : 0)), show = rows.length > most ? rows.slice(0, most - 1) : rows;
- return show.map(x => `<div class="vq-ship"><i>${/^(save:|current)/.test(x.k) ? '' : shipPic(x.k)}</i><span${/^save:/.test(x.k) ? ' data-l10n-skip' : ''}>${esc(voyShort(x.d?.name || exampleOf(x.k)?.name || x.k))}</span><b>×${x.n}</b></div>`).join('') + (rows.length > most ? `<div class="vq-ship vq-more"><i></i><span>ほか ${rest.length} 種</span><b>×${rest.reduce((a, x) => a + x.n, 0)}</b></div>` : '') || '<p class="muted">艦がありません。</p>';
-}
 function voyQuickMap(key) {
  const g = Galaxy.BY[R.REGIONS[key]?.gal || key] || Galaxy.BY[(Galaxy.THEATERS.find(t => t.key === key)?.systems || [])[0]]; if (!g) return ''; const [x, y] = gmP(g.at), S = 26, near = Object.values(Galaxy.BY).map(o => ({o, p: gmP(o.at)})).filter(({p}) => Math.abs(p[0] - x) < S && Math.abs(p[1] - y) < S);
  return `<svg viewBox="${(x - S * .8).toFixed(1)} ${(y - S * .55).toFixed(1)} ${(S * 1.6).toFixed(1)} ${(S * 1.1).toFixed(1)}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${[6, 12, 18].map(q => `<circle class="vq-ring" cx="${x}" cy="${y}" r="${q}"/>`).join('')}${(Galaxy.EDGES || []).filter(e => near.some(q => q.o.key === e.a) || near.some(q => q.o.key === e.b)).map(e => { const A = gmP(Galaxy.BY[e.a].at), B = gmP(Galaxy.BY[e.b].at); return `<line class="vq-lane${e.route ? '' : ' vq-lane2'}" x1="${A[0].toFixed(2)}" y1="${A[1].toFixed(2)}" x2="${B[0].toFixed(2)}" y2="${B[1].toFixed(2)}"/>`; }).join('')}${near.map(({o, p}) => `<circle class="${o === g ? 'vq-here' : 'vq-sys'}" cx="${p[0].toFixed(2)}" cy="${p[1].toFixed(2)}" r="${o === g ? .9 : .42}"/>`).join('')}<circle class="vq-mark" cx="${x}" cy="${y}" r="2.1"/></svg>`;
@@ -17871,14 +17853,6 @@ function voyCarriedRowsHTML(e, d) {
 function voyEmbarkAddHTML(e, d) {
  const mix = R.CRAFT_MIX[voyEdFac(voy.setup)] || R.CRAFT_MIX.empire, room = voyCarryRoom(e, d), used = voyCarriedSize(e), cand = voyCarryCands(e, d);
  return `${foldPick(`<select id="voyEmbarkSel" aria-label="搭載する機種・艦種">${voyCraftOptions(([k, c]) => `<option value="craft:${k}" ${k === mix[e.air.length % mix.length] ? 'selected' : ''}>${esc(c.name)}（${R.ROLE_NAME[c.role]}）</option>`, voyEdFac(voy.setup))}${voyEmbarkedDesignOptions(null)}${cand.length ? `<optgroup label="艦艇">${cand.map(o => `<option value="ship:${esc(o.x.key)}" ${used + o.fit.size > room + 1e-6 ? 'disabled' : ''}>${esc(voyShort(o.x.name))}（サイズ ${num(o.fit.size, 1)}）</option>`).join('')}</optgroup>` : ''}</select>`)}<button type="button" class="btn sm" data-vo="embadd">搭載を追加</button>`;
-}
-// The small ships this carrier takes into battle: any design whose hull fits one of its bays.
-function voyCarriedEditHTML(e, d) {
- const room = voyCarryRoom(e, d), used = voyCarriedSize(e), cand = voyExampleDesigns().filter(x => voyServes(x, voyEdFac(voy.setup))).map(x => ({x, fit: voyCarryFit(d, x)})).filter(o => o.fit.ok).sort((a, b) => a.fit.size - b.fit.size);
- const rows = (e.carried || []).map((c, i) => { const d2 = voyShipDesign(c), f = d2 ? voyCarryFit(d, d2) : null; return `<div class="vo-sq"><span><b>${esc(c.name)}</b> <small>${d2 ? `${num(Math.round(f.dims[0]))} × ${num(Math.round(f.dims[1]))} × ${num(Math.round(f.dims[2]))} m · サイズ ${num(f.size, 1)}` : '設計なし'}</small></span><button type="button" class="btn sm ghost" data-cardel="${i}" aria-label="搭載艦を降ろす">×</button></div>`; }).join('');
- return `<div class="vo-wing vo-carried"><h4>搭載艦艇</h4>${voyBar('搭載艦の格納（艦の大きさの合計）', used, room, x => num(x, 1))}${rows || '<p class="muted">搭載艦はありません。</p>'}
-  ${cand.length ? `<div class="voy-row"><select id="voyCarrySel" aria-label="搭載する艦">${cand.map(o => `<option value="${esc(o.x.key)}" ${used + o.fit.size > room + 1e-6 ? 'disabled' : ''}>${esc(voyShort(o.x.name))}（サイズ ${num(o.fit.size, 1)}）</option>`).join('')}</select><button type="button" class="btn sm" data-vo="caradd">艦を搭載</button></div>` : `<p class="note">${(d.info?.bays || []).length ? 'この艦の格納区画に入る艦がありません。' : 'この艦には格納区画がありません。'}</p>`}
-  <p class="note">格納区画に全長・全幅・全高とも ${C.SHIP_STOW_CLEAR} m の余裕をもって入る艦を、艦載機と同じ「サイズ」で積めます（艦の外形の容積 × ${C.SHIP_STOW_FACTOR} ÷ 艦載機1機分の格納容積）。戦闘が始まると発進して任務群に加わり、ジャンプの前に近くにいれば収容されます。</p></div>`;
 }
 function voyVehicleSelect(ri, bi, ci, c, faction) {
  const ks = Object.keys(R.VEHICLES).filter(k => R.vehicleServes(k, faction));
@@ -18327,7 +18301,6 @@ function voySelUnits(s) {
  return s.kind === 'ship' ? s.units : s.kind === 'tg' ? of(s.g) : s.kind === 'ctg' ? voyCtgGroups(s.c).flatMap(of) : [];
 }
 const voyTgShort = n => String(n || '').replace(/^第(\d+)合同任務群$/, 'CTF-$1').replace(/^第(\d+)任務群$/, 'TF-$1');
-function voyGroupPos(g) { return R.groupMapPos(voy.w, g); }
 // Where a lane from p (inside the square) toward q leaves the square.
 function voyEdgeHit(S, p, q) { let t = 1; for (const i of [0, 1]) { const d = q[i] - p[i]; if (!d) continue; if (q[i] > S.size) t = Math.min(t, (S.size - p[i]) / d); if (q[i] < 0) t = Math.min(t, -p[i] / d); } return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; }
 const voyPoly = (ctx, P, pts) => { ctx.beginPath(); pts.forEach((p, i) => { const q = P(p); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.stroke(); };
@@ -19717,8 +19690,6 @@ function voyOrdersClose() {
 // The selection is the window's (voy.sel), and the orders go out by the same functions; only the squadrons can be several here (deck.wings).
 const deck = {w: null, sys: null, edge: null, wings: [], pop: null, sets: [], multi: false, at: null, off: [0, 0], tapId: null, tapT: 0, mapT: 0, map: null, ping: null, press: null};
 const DECK_ICONS = {prev: '<path d="M15 5l-7 7 7 7"/>', pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M7 5l12 7-12 7z"/>', fast: '<path d="M4 6l8 6-8 6zM12 6l8 6-8 6z"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', cam: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>', auto: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', hold: '<path d="M6 6h12v12H6z"/>', form: '<path d="M12 4l3 5H9zM5 14l3 5H2zM19 14l3 5h-6z"/>', guard: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>', wing: '<path d="M12 3l3 9 6 5v2l-6-2-1 3h-4l-1-3-6 2v-2l6-5z"/>', back: '<path d="M4 14h16M4 18h16M12 3v8M8 8l4 4 4-4"/>', more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/>', plus: '<path d="M12 6v12M6 12h12"/>', check: '<path d="M5 13l4 4L19 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', map: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', helm: '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/>', join: '<path d="M4 6h7v5H4zM13 13h7v5h-7zM8 11v5h5"/>', way: '<path d="M12 3v14M7 12l5 5 5-5M5 21h14"/>', cap: '<circle cx="12" cy="12" r="8" stroke-dasharray="4 3"/><path d="M12 8l2 5-2-1-2 1z"/>'};
-// The head of a page or window: back at its left end, the name, and what else belongs there.
-const winHead = (title, more = '') => `<div class="tpanel-head"><button type="button" class="btn win-b" data-title-back aria-label="戻る">${deckIcon('prev')}</button><h2>${title}</h2>${more}</div>`;
 const deckIcon = k => `<svg class="dk-i" viewBox="0 0 24 24" aria-hidden="true">${DECK_ICONS[k]}</svg>`;
 const deckHull = u => `<svg class="dk-i dk-hull" viewBox="0 0 30 16" aria-hidden="true"><path d="${(u?.p?.len || 0) >= 1000 ? 'M1 14L28 8 1 2l3 6z' : 'M2 5h5l2-3h4v3l14 2v3L13 12H4z'}"/></svg>`;
 const deckOn = () => !!(trial.on && trial.spectate && trial.rts && voy.w && !voy.orders && !trial.jump?.follow && trial.battle?.spectate);
@@ -19991,7 +19962,6 @@ async function voyPilot(id) {
   if (!trial.on) throw new Error('操艦を開始できませんでした');
  } catch (e) { console.error(e); voy.loading = false; loadHide(); $('#voyage').hidden = false; voyToast(true); voy.pilot = null; toast('操艦を開始できません：' + esc(e.message || e)); }
 }
-function voyPilotBusy(on, text) { const el = $('#voyBusy'); if (!el) return; el.hidden = !on; if (on) el.querySelector('span').innerHTML = text || '準備中…'; }
 // The flight's world is laid on the system's planet as the strategic side has it (Rts.sysPlanet), so a ship is where it was left: before 2026-12-25 each view began 240 km over the planet, whatever height the ship had, and a ship
 // flown down to the ground twice stood hundreds of kilometres inside it. → the frame's origin. Without a planet it is laid on the ship. A ship a save has inside the planet is put on it.
 function voyAnchor(E, u) {
@@ -24066,7 +24036,7 @@ function gdStyle() {
 .gnd input,.gnd select{font:600 14px var(--font-ui);color:var(--fg);background:var(--panel-2);border:1px solid var(--line-2);border-radius:11px;padding:4px 10px;min-height:44px;min-width:0;box-sizing:border-box}.gnd input[type=checkbox]{min-height:0}
 body.gnd-on #toast{z-index:67}
 body.gnd-3d .app{visibility:hidden}body.gnd-3d .viewport{visibility:visible;position:fixed;inset:0;z-index:0}body.gnd-3d .viewport>:not(#cv){visibility:hidden!important}body.gnd-3d .title,body.gnd-3d #voyage{visibility:hidden!important}
-body.gnd-3d .gnd{background:none}body.gnd-3d .gnd-map{background:none}body.gnd-3d .gnd-ctl{background:rgba(8,14,19,.72);border-radius:16px;padding:8px}body.gnd-3d .gnd-top.play .gnd-t{padding:5px 11px;box-sizing:border-box;border-radius:12px;background:rgba(8,14,19,.72)}`;
+body.gnd-3d .gnd{background:none}body.gnd-3d .gnd-map{background:none}body.gnd-3d .gnd-b[aria-pressed=true]{background:#3a2a14}body.gnd-3d .gnd-ctl{background:rgba(8,14,19,.72);border-radius:16px;padding:8px}body.gnd-3d .gnd-top.play .gnd-t{padding:5px 11px;box-sizing:border-box;border-radius:12px;background:rgba(8,14,19,.72)}`;
  document.head.appendChild(s);
 }
 function gdOpen(mode) {
@@ -24421,10 +24391,10 @@ document.addEventListener('click', e => {
  if (t.dataset.gvu) { const id = t.dataset.gvu, u = b.units.find(x => x.id === id);if (u) gdChoose(b, [id], u.kind === 'fort' ? null : GD.groupOf(u));gdHud(true); return; }
  if (t.dataset.gvg) { const l = gdGroup(b, t.dataset.gvg), off = GV.multi && l.every(id => GV.sel.has(id));if (GV.multi) for (const id of l) off ? GV.sel.delete(id) : GV.sel.add(id);else GV.sel = new Set(l);gdHud(true); return; }
  const a = t.dataset.gv;
+ { const m = GV.el.querySelector('[data-gv="menubox"]'), at = GV.el.querySelector('[data-gv="menu"]'); if (m && at && (a === 'menu' || !m.hidden)) { m.hidden = a !== 'menu' || !m.hidden; at.setAttribute('aria-expanded', String(!m.hidden)); } if (a === 'menu') return; }/* what is seldom pressed is behind one button */
  if (a === 'start') { GD.start(b); gdHud(true); return; }
  if (a === 'pause') { GV.paused = !GV.paused; gdHud(true); return; }
  if (a?.startsWith('spd:')) { GV.speed = +a.slice(4) || 4; GV.paused = false; gdHud(true); return; }
- { const m = GV.el.querySelector('[data-gv="menubox"]'), at = GV.el.querySelector('[data-gv="menu"]'); if (m && at && (a === 'menu' || !m.hidden)) { m.hidden = a !== 'menu' || !m.hidden; at.setAttribute('aria-expanded', String(!m.hidden)); } if (a === 'menu') return; }/* what is seldom pressed is behind one button */
  if (a === 'max') { GV.drillMin = false; gdHud(); return; }
  if (a === 'turn') { gdTurn(!window.KSRotate?.on); gdLayout(); return; }
  if (a === 'view3d') { gd3D(!gd3()); return; }
