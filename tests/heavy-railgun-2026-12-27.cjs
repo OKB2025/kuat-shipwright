@@ -7,7 +7,7 @@ const beam=B.spha_t.ground.guns.find(g=>g.beam),cycleS=beam.beam.burnS+beam.beam
 
 test('in the time an SPHA-T burns and charges once the gun throws what that beam pours out, over 20 km',()=>{
  const g=C.listPresetPart('gunRailgunHeavy'),r=C.fitSpec(g).gunRule;assert.equal(C.gunModeOf(g),'howitzer');assert.equal(r.boreM,1.2);assert.ok(Math.abs(r.rail.shell.kg-23846)<1);assert.ok(Math.abs(r.shotKt/1e6-343.6)<.1);
- const all=cycleS/r.rail.everyS*r.shotKt/1e9;assert.ok(Math.abs(all/beam.beam.tt-1)<.06,`${all} TT against ${beam.beam.tt}`);assert.ok(r.rail.lob.rangeM>38000&&r.rail.lob.nearM<1000);
+ const all=cycleS/r.rail.everyS*r.shotKt/1e9;assert.ok(Math.abs(all/beam.beam.tt-1)<.06,`${all} TT against ${beam.beam.tt}`);assert.ok(r.rail.lob.rangeM>30000&&r.rail.lob.nearM<1000);/* 2026-12-30 through the air, over a round world (docs/railgun-reach-2026-12-30.md) */
  // It is an ordinary gun of the list, fired flat as a railcannon as well; loaded with the two shells it holds by itself.
  const flat=C.fitSpec({...g,fire:{...g.fire,mode:'rail'}}).gunRule;assert.deepEqual([flat.boreM,flat.barrelM,flat.rail.shell.kg],[r.boreM,r.barrelM,r.rail.shell.kg]);assert.ok(flat.rail.mps>6*r.rail.mps);assert.equal(C.shellRoundsOwn(g),2);
 });
