@@ -33179,7 +33179,7 @@ function aiWing(w, wing, home) {
  if(bombers<total*.5){
   const self=wingAirInfo(w,wing,home.sys),from=self?.c||home.pos,speed=Math.min(...sqs.map(sqCruise)),friends=ships.filter(u=>u.side===home.side&&fighting(u)),enemies=[],strikes=[],committed=new Map(),escorted=new Set();
   for(const other of w.wings.values()){if(other===wing)continue;const a=other.side===wing.side?wingAirInfo(w,other,home.sys):seenWing(w,S,other,home.sys);if(!a)continue;
-   if(other.side===wing.side){const order=wingOrder(w,other);if(order.type==='strike'&&!other.recall&&other.phase!=='egress')strikes.push(a);if(other.order?.type==='auto'){if(other.auto?.airTarget)committed.set(other.auto.airTarget,(committed.get(other.auto.airTarget)||0)+a.n);if(other.auto?.escortWing)escorted.add(other.auto.escortWing);}}
+   if(other.side===wing.side){const order=wingOrder(w,other);if(order.type==='strike'&&!other.recall&&other.phase!=='egress')strikes.push(a);if(other.order?.type==='auto'){if(other.auto?.airTarget)committed.set(other.auto.airTarget,(committed.get(other.auto.airTarget)||0)+a.n);if(other.auto?.escortWing)escorted.add(other.auto.escortWing);if(other.auto?.convoy)escorted.add(other.auto.convoy);}}
    else enemies.push(a);
   }
   // 2026-12-28 The landing craft of the enemy on their way to the planet are met there, if the wing can still get to them; ours are flown with once enemy craft are about.
@@ -33198,7 +33198,7 @@ function aiWing(w, wing, home) {
   if(duty==='heavy'&&(ct||foes.length)){const t=ct&&fighting(ct)?ct:foes.slice().sort((a,b)=>len(sub(a.pos,from))-len(sub(b.pos,from)))[0];set({type:'strike',target:t.id,approach:t===ct&&cur.approach||weakestApproach(t),airMission:'strike'});return;}
   // One escort per outbound strike is enough until an enemy actually contests
   // it; spare fighter wings can sweep ahead or attack a ship themselves.
-  const convoy=enemies.length&&duty!=='interceptor'?landing.find(g=>g.side===S&&!escorted.has(g.id)&&landerMeet(g,from,speed)):null;if(convoy){set({type:'cap',point:landerMeet(convoy,from,speed),radius:12000,airMission:'landers-escort',escortWing:convoy.id});return;}
+  const convoy=enemies.length&&duty!=='interceptor'?landing.find(g=>g.side===S&&!escorted.has(g.id)&&landerMeet(g,from,speed)):null;if(convoy){set({type:'cap',point:landerMeet(convoy,from,speed),radius:12000,airMission:'landers-escort',convoy:convoy.id/* the landing craft are no wing of its own */});return;}
   const escort=strikes.filter(a=>!escorted.has(a.wing.id)).sort((a,b)=>(b.bombers/b.n-a.bombers/a.n)||len(sub(a.c,from))-len(sub(b.c,from)))[0];
   if(escort&&duty!=='interceptor'){set({type:'escort',target:home.id,escortWing:escort.wing.id,airMission:'strike-escort'});return;}
   if(enemies.length){const enemy=enemies.sort((a,b)=>len(sub(a.c,from))-len(sub(b.c,from)))[0];set({type:'cap',point:airInterceptPoint(from,enemy,speed),radius:24000,airMission:'superiority',airTarget:enemy.wing.id});return;}
