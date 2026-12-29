@@ -35259,7 +35259,7 @@ const navMid = c => MAP.free ? [((c & 32767) - FAR.mid + .5) * LAND.step, ((c >>
 // cfg.land.free: the battle has no edge. A place is still [x, y] in metres (Globe.at lays it on the ball), anywhere, also below 0. The land is worked out in tiles of FAR.tile squares, each when somebody first asks for a place in it, and from nothing but its own place: whoever asks first, and in what order, changes nothing.
 // A square's number is y * FAR.wide + x from FAR.mid (whole numbers of 31 bits: 819 km each way from the middle ★), so that what counts in squares counts as before; what was a table of the whole field is asked by vAt, slopeAt and their like.
 // win: squares each way that the ways to a place are worked out in one table for everybody who goes there; beyond that each finds its own (farWay: A*, lean: how much it trusts the straight line, most: squares it looks at before it gives up). roomy: squares that are more than a pocket nobody gets out of.
-const FAR = Object.freeze({wide: 32768, mid: 16384, cells: 16384, cellMid: 8192, tile: 32, win: 40, lean: 1.25, most: 30000, roomy: 250, o: Object.freeze([1500, 1000])});
+const FAR = Object.freeze({wide: 32768, mid: 16384, cells: 16384, cellMid: 8192, tile: 32, win: 40, lean: 1.25, most: 30000, roomy: 250, net: Object.freeze([60, 8]), o: Object.freeze([1500, 1000])});
 const outside = (x, y, m = 0) => !MAP.free && (x < m || y < m || x > MAP.W - m || y > MAP.H - m);
 // A value kept on the field, where that has an edge.
 const kept = (v, lo, hi) => MAP.free ? v : clamp(v, lo, hi);
@@ -35301,7 +35301,7 @@ function freeMap(seed, kind, land, biome, lie, plan) {
 // goTable's table for such a field: its tiles are worked out like the land's.
 function freeTable(m, climb, wade, rough, wet, walk = null, width = 0) {
  const tight = m.from.stand && width > 0 ? Math.ceil(width) : 0, key = [climb, wade, rough, wet, ...(walk ? [walk.side, JSON.stringify(walk.pace)] : []), ...(tight ? ['w' + tight] : [])].join();let K = m.goers.get(key);
- if (!K) m.goers.set(key, K = {free: true, m, key, climb, wade, rough, wet, walk, tight, lean: !!walk, up: !!walk, tiles: new Map(), regs: new Map(), flows: new Map(), ways: new Map(), last: null, lastK: -1});return K;
+ if (!K) m.goers.set(key, K = {free: true, m, key, climb, wade, rough, wet, walk, tight, lean: !!walk, up: !!walk, tiles: new Map(), flows: new Map(), ways: new Map(), nets: new Map(), links: new Map(), asks: new Map(), last: null, lastK: -1});return K;
 }
 function goTile(K, c) {
  const k = tileKey(c);if (K.lastK === k) return K.last;let T = K.tiles.get(k);if (!T) K.tiles.set(k, T = layGo(K, freeTile(K.m, k)));K.lastK = k;return K.last = T;
@@ -35323,17 +35323,35 @@ function windowOf(K, x0, y0, n) {
  const id = a => (y0 + Math.floor(a / n)) * FAR.wide + x0 + a % n;
  return {v, n, x0, y0, id, can(a, i) { const [dx, dy] = WAYS8[i], x = a % n + dx, y = Math.floor(a / n) + dy;if (x < 0 || y < 0 || x >= n || y >= n) return -1;const z = y * n + x;if (!(v[z] > 0) || i > 3 && !(v[a + dx] > 0 && v[a + dy * n] > 0) || K.lean && !(along(K, id(a), dx, dy) && along(K, id(z), dx, dy))) return -1;return z; }};
 }
-// The connected country round a square: over its own tile and the eight about it. Two squares of these are one country where their numbers are the same.
-function regionOf(K, c) {
- const k = tileKey(c);let R = K.regs.get(k);if (R) return R;const n = 96, x0 = ((c & 32767) >> 5) * 32 - 32, y0 = (c >> 20) * 32 - 32, w = windowOf(K.dim ? K.plain : K, x0, y0, n), lab = new Int16Array(n * n), size = [0], q = [];
- for (let s = 0; s < n * n; s++) { if (!(w.v[s] > 0) || lab[s]) continue;const id = size.length;let m = 0;lab[s] = id;q.push(s);while (q.length) { const a = q.pop();m++;for (let i = 0; i < 8; i++) { const z = w.can(a, i);if (z >= 0 && !lab[z]) { lab[z] = id;q.push(z); } } }size.push(m); }
- K.regs.set(k, R = {lab, size, x0, y0, of: c => { const x = (c & 32767) - x0, y = (c >> 15) - y0;return x < 0 || y < 0 || x >= n || y >= n ? -1 : lab[y * n + x]; }});return R;
+// The countries within one tile and how they meet those of the four tiles beside it: whether one gets from a to c, however far, goes from tile to tile over these (gets).
+function tileOf(K, k0, c) {
+ let T = K.nets.get(k0);if (T) return T;const n = FAR.tile, w = windowOf(K.dim ? K.plain : K, (c & 32767) >> 5 << 5, (c >> 15) >> 5 << 5, n), lab = new Int16Array(n * n), size = [0], q = [];let id = 0;
+ for (let s = 0; s < n * n; s++) { if (!(w.v[s] > 0) || lab[s]) continue;lab[s] = ++id;size[id] = 0;q.push(s);while (q.length) { const a = q.pop();size[id]++;for (let i = 0; i < 8; i++) { const z = w.can(a, i);if (z >= 0 && !lab[z]) { lab[z] = id;q.push(z); } } } }
+ K.nets.set(k0, T = {lab, n: id, size, wide: [], c0: w.y0 * FAR.wide + w.x0, next: null});return T;
 }
-const roomy = (K, c) => { const R = regionOf(K, c), l = R.of(c);return l > 0 && R.size[l] >= FAR.roomy; };
+function netOf(K, c) {
+ const T = tileOf(K, tileKey(c), c), n = FAR.tile;if (T.next) return T;T.next = Array.from({length: T.n + 1}, () => new Set());
+ for (let i = 0; i < 4; i++) { const [dx, dy] = WAYS8[i], c1 = T.c0 + (dy * FAR.wide + dx) * n;if ((c1 & 32767) < 32 || (c1 & 32767) > 32700 || c1 < 0 || c1 >> 15 > 32700) continue;const N = tileOf(K, tileKey(c1), c1);
+  for (let j = 0; j < n; j++) { const x = dx > 0 ? n - 1 : dx < 0 ? 0 : j, y = dy > 0 ? n - 1 : dy < 0 ? 0 : j, a = T.lab[y * n + x], z = N.lab[((y + dy + n) % n) * n + (x + dx + n) % n];if (!a || !z) continue;const ca = T.c0 + y * FAR.wide + x, cz = ca + dy * FAR.wide + dx;if (K.lean && !(along(K, ca, dx, dy) && along(K, cz, dx, dy))) continue;T.next[a].add(c1 * 1024 + z); } }
+ return T;
+}
+const labAt = (K, c) => tileOf(K, tileKey(c), c).lab[inTile(c)];
+function gets(K, a, c) {
+ if (K.nets.size > 4000) K.nets.clear();const la = labAt(K, a), lc = labAt(K, c);if (!la || !lc) return false;const base = q => (q >> 20 << 20) + ((q & 32767) >> 5 << 5), s = base(a) * 1024 + la, g = base(c) * 1024 + lc;if (s === g) return true;const key = s < g ? s + ':' + g : g + ':' + s;let r = K.links.get(key);if (r !== undefined) return r;
+ // From both ends by turns, the tile nearest to the other end first: over open land a straight line of them; whichever runs out of tiles first is shut in. ★ FAR.net: so many times as many tiles as lie in between and no way: too far round to go.
+ const side = (from, to) => ({x: to & 32767, y: to >> 15, h: heap(), seen: new Set([from])}), A = side(s, c), B = side(g, a);A.h.push(0, s);B.h.push(0, g);const most = FAR.net[0] + FAR.net[1] * Math.max(Math.abs((a & 32767) - A.x), Math.abs((a >> 15) - A.y)) / FAR.tile;r = null;
+ for (let n = 0; r === null; n++) { const [P, Q] = n % 2 ? [B, A] : [A, B];if (!P.h.size() || n > most) { r = false;break; }const q = P.h.pop(), l = q % 1024, c0 = (q - l) / 1024;for (const z of netOf(K, c0).next[l]) { if (P.seen.has(z)) continue;if (Q.seen.has(z)) { r = true;break; }P.seen.add(z);const b = (z - z % 1024) / 1024, x = (b & 32767) - P.x, y = (b >> 15) - P.y;P.h.push(x * x + y * y, z); } }
+ if (K.links.size > 5000) K.links.clear();K.links.set(key, r);return r;
+}
+// Whether the country the square c is in is a wide one: FAR.roomy squares in its tile and those next to it.
+const roomy = (K_, c) => { const K = K_.dim ? K_.plain : K_, T = tileOf(K, tileKey(c), c), l = T.lab[inTile(c)];if (!l) return false;return T.wide[l] ??= T.size[l] >= FAR.roomy || [...netOf(K, c).next[l]].reduce((n, z) => { const k = z % 1024, c0 = (z - k) / 1024;return n + tileOf(K, tileKey(c0), c0).size[k]; }, T.size[l]) >= FAR.roomy; };
 // Whether a unit of the table K that is in the square a gets to the square c; close: only by a way near by (within the tiles about a).
+// The same for one place a and many c, one after another: what is asked of a country is asked once.
+function linkedTo(K, a) { if (!K.free) return c => linked(K, a, c);const P = K.dim ? K.plain : K, was = new Map();return c => { if (!(vAt(K, c) > 0)) return false;const n = tileKey(c) * 1024 + labAt(P, c);let r = was.get(n);if (r === undefined) was.set(n, r = linked(K, a, c));return r; }; }
 function linked(K, a, c, close = false) {
- if (!K.free) return K.v[c] > 0 && K.comp[c] === K.comp[a];if (!(vAt(K, c) > 0)) return false;const R = regionOf(K, a), l = R.of(a), z = R.of(c);if (l > 0 && l === z) return true;if (!(l > 0)) return roomy(K, c);/* it stands where it cannot be: anywhere open */if (close && z >= 0) return false;
- if (R.size[l] < FAR.roomy || !roomy(K, c)) return false;return !!farWay(K.dim ? K.plain : K, a, c, true);
+ if (!K.free) return K.v[c] > 0 && K.comp[c] === K.comp[a];if (!(vAt(K, c) > 0)) return false;const P = K.dim ? K.plain : K, la = labAt(P, a);if (!la) return roomy(P, c);/* it stands where it cannot be: anywhere open */const same = tileKey(a) === tileKey(c) && labAt(P, c) === la;if (same) return true;
+ if (close) { const q = c >> 20 << 20 | (c & 32767) >> 5 << 5, z = labAt(P, c);return netOf(P, a).next[la].has(q * 1024 + z); }return roomy(P, a) && roomy(P, c) && gets(P, a, c);
+ if (R.size[l] < FAR.roomy || !roomy(K, c)) return false;return gets(K.dim ? K.plain : K, a, c);
 }
 // The ways of all to the square g within FAR.win squares of it, as flowTo has them of a whole field: dist(c), next(c) (−1: none).
 function flowNear(K, g) {
@@ -35347,10 +35365,11 @@ function heap() {
   push(k, c) { let i = hk.length;hk.push(k);hv.push(c);while (i > 0) { const p = (i - 1) >> 1;if (hk[p] <= k) break;hk[i] = hk[p];hv[i] = hv[p];i = p; }hk[i] = k;hv[i] = c; },
   pop() { const c = hv[0], k = hk.pop(), q = hv.pop(), n = hk.length;if (n) { let i = 0;for (;;) { let l = 2 * i + 1;if (l >= n) break;if (l + 1 < n && hk[l + 1] < hk[l]) l++;if (hk[l] >= k) break;hk[i] = hk[l];hv[i] = hv[l];i = l; }hk[i] = k;hv[i] = q; }return c; }};
 }
-// The way from the square s to the square g, however far: {cells: s … g, cost: m gone up to each}; null: none was found. only: whether there is one is all that is asked, so any way from near s to near g will do (kept by their countries).
-function farWay(K, s, g, only = false) {
- const near = only && (() => { const R = regionOf(K, s), Q = regionOf(K, g);return tileKey(s) + ':' + R.of(s) + '>' + tileKey(g) + ':' + Q.of(g); })(), key = near || s + '>' + g;let w = K.ways.get(key);if (w !== undefined) return w;if (K.ways.size > 600) K.ways.clear();
- const idx = new Map([[s, 0]]), cell = [s], G = [0], from = [-1], shut = [0], h = heap(), S = LAND.step / 2, gx = g & 32767, gy = g >> 15, left = c => { const x = Math.abs((c & 32767) - gx), y = Math.abs((c >> 15) - gy);return (x > y ? x + .41421 * y : y + .41421 * x) * LAND.step * FAR.lean; };h.push(left(s), 0);let n = 0;w = null;
+// The way from the square s to the square g, however far: {cells: s … g, cost: m gone up to each}; null: none was found.
+function farWay(K, s, g) {
+ if (!labAt(K.dim ? K.plain : K, s) || !gets(K.dim ? K.plain : K, s, g)) if (labAt(K.dim ? K.plain : K, s)) return null;
+ const key = s + '>' + g;let w = K.ways.get(key);if (w !== undefined) return w;if (K.ways.size > 600) K.ways.clear();
+ const idx = new Map([[s, 0]]), cell = [s], G = [0], from = [-1], shut = [0], h = heap(), S = LAND.step / 2, gx = g & 32767, gy = g >> 15, left = c => { const x = Math.abs((c & 32767) - gx), y = Math.abs((c >> 15) - gy);return (x > y ? x + .41421 * y : y + .41421 * x) * LAND.step * lean; };const lean = Math.abs((s & 32767) - gx) + Math.abs((s >> 15) - gy) > 80 ? FAR.lean + .35/* a long way needs no hair's breadth */ : FAR.lean;h.push(left(s), 0);let n = 0;w = null;
  while (h.size() && n < FAR.most) {
   const a = h.pop();if (shut[a]) continue;shut[a] = 1;n++;const c = cell[a];if (c === g) { const cells = [], cost = [];for (let i = a; i >= 0; i = from[i]) { cells.push(cell[i]);cost.push(G[i]); }w = {cells: cells.reverse(), cost: cost.reverse()};break; }
   const va = vAt(K, c) || .2, x = c & 32767, y = c >> 15;if (x < 2 || y < 2 || x > 32765 || y > 32765) continue;
@@ -35370,14 +35389,14 @@ function leftBy(K, from, p) {
  if (!MAP.free) return flowTo(K, navOf(p[0], p[1])).dist[navOf(from[0], from[1])];const d = hyp(p[0] - from[0], p[1] - from[1]);if (d < (FAR.win - 2) * LAND.step) { const l = flowNear(K, navOf(p[0], p[1])).dist(navOf(from[0], from[1]));if (l < Infinity) return l; }return d * 1.25;
 }
 // What the battle is laid out by: the reach and the pace of those that fight it, and no figure of a map. R: how far the main direct guns of the two sides' vehicles reach (the middle of all of them); gap: m between vehicles, so that no one shell of the heaviest gets two; pace: of the main body of who attacks (m/s); apart: between the two lines in an open battle: each
-// opens out from column to line before the other's reach (two of them) and there is as much again to see him in; land: how far from the first objective one comes down: beyond the reach of those that hold it, and as much again for walkers to form up in; those that come by raids just beyond it. space: from one objective to the next: FAR_MARCH s at the main body's pace. ★ All shares.
+// opens out from column to line two reaches before the other's, and there is as much again to find him in (six reaches); land: how far from the first objective one comes down: beyond the reach of those that hold it, and as much again for walkers to form up in; those that come by raids just beyond it. space: from one objective to the next: FAR_MARCH s at the main body's pace. ★ All shares.
 const FAR_MARCH = 2400;
 function planOf(cfg) {
  const guns = [], S = (cfg.sides || []).slice(0, 2), body = [];let burst = 60;
  for (const s of S) for (const q of s.forces || []) { if (q?.kind !== 'veh' || !(q.n > 0)) { if (q?.kind === 'inf' && s.role !== 'defend') body.push([INFANTRY.trooper.speed, .001]);continue; }const p = vehicleProfile(q.key);if (!p) continue;let r = 0, d = 0;for (const w of p.weapons) { if (w.lob) burst = Math.max(burst, SUPPORT.blast * lobWide(w));else if (!w.ion && !(w.beam?.chargeS > 0) && w.dmg * w.count > d) { d = w.dmg * w.count;r = w.range; } }if (r > 0) guns.push([r, q.n]);if (s.role !== 'defend' && p.speedMs > 0) body.push([p.speedMs, q.n]); }
  const middle = (l, none, share = .5) => { if (!l.length) return none;l.sort((a, b) => a[0] - b[0]);let n = l.reduce((k, q) => k + q[1], 0) * share;for (const [v, k] of l) if ((n -= k) <= 0) return v;return l.at(-1)[0]; };
  const R_ = clamp(middle(guns, 1500, .7), 1200, 4000), pace = clamp(middle(body, 2.2, .3), 1.5, 30), M = Object.hasOwn(MISSIONS, cfg.mission || '') ? MISSIONS[cfg.mission] : null, A = S.find(s => s.role !== 'defend'), raid = wayOfWar(A) === 'raid';
- return Object.freeze({R: R_, gap: clamp(burst, 60, 100), pace, raid, apart: 5 * R_, land: M?.open ? 5 * R_ : (raid ? 1.2 : 2.2) * R_, space: clamp(pace * FAR_MARCH, 2.2 * R_, 8000), wide: R_ / 2, row: 300});
+ return Object.freeze({R: R_, gap: clamp(burst, 60, 100), pace, raid, apart: 6 * R_, land: M?.open ? 6 * R_ : (raid ? 1.2 : 2.6) * R_, space: clamp(pace * FAR_MARCH, 2.2 * R_, 8000), wide: R_ / 2, row: 300});
 }
 // The way back from the enemy for a side: from the objectives to where it came from, for the attacker; the other way for who defends. right: across it.
 const rearWay = sd => { const a = MAP.free ? MAP.axis : [0, 1];return sd.role === 'attack' ? a : [-a[0], -a[1]]; };
@@ -35402,7 +35421,7 @@ function freePlaces(m, seed) {
  m.objectives = pos.map((p, i) => ({id: i, name: '目標' + 'ABC'[i], pos: p, owner: null, prog: 0, by: null}));m.lz = spot(best.lz, best.at(P.land, 0));m.ring = Math.max(OBJ_RADIUS, P.wide * .6);turnAxis(m);m.clear = pos.map(p => [...p]);anewAt(m, pos, 165);
 }
 // The tiles about these places are laid anew when they are next asked for.
-function anewAt(m, l, r) { const old = new Set();for (const p of l) for (const [i, j] of [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]]) old.add(tileKey(navOf(p[0] + i * r, p[1] + j * r)));for (const k of old) m.tiles.delete(k);m.lastK = -1;for (const K of m.goers.values()) { for (const k of old) K.tiles.delete(k);K.regs.clear();K.flows.clear();K.ways.clear();K.lastK = -1; } }
+function anewAt(m, l, r) { const old = new Set();for (const p of l) for (const [i, j] of [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]]) old.add(tileKey(navOf(p[0] + i * r, p[1] + j * r)));for (const k of old) m.tiles.delete(k);m.lastK = -1;for (const K of m.goers.values()) { for (const k of old) K.tiles.delete(k);K.flows.clear();K.ways.clear();K.nets.clear();K.links.clear();K.lastK = -1; } }
 const turnAxis = m => { const o = m.objectives[m.plan.goal ?? 2].pos, d = hyp(m.lz[0] - o[0], m.lz[1] - o[1]);m.axis = MAP.axis = d > 1 ? [(m.lz[0] - o[0]) / d, (m.lz[1] - o[1]) / d] : [0, 1]; };
 // The figures of the ways of war that are measured in metres of ground, by the reach of the guns (planOf).
 let marchFor = null, marchAs = null;const march = () => { if (!MAP.free) return MARCH;if (marchFor !== MAP.plan) { const {R: r, wide, row} = marchFor = MAP.plan;marchAs = {...MARCH, file: 2 * r, line: r, meet: 1.1 * r, gap: row, wide, follow: r, flank: .6 * r, ward: Math.max(MARCH.ward, r)}; }return marchAs; };
@@ -35467,7 +35486,7 @@ function flowTo(K, g) {
 // The nearest place to p where a unit of this table can stand; near: a place it must be able to go to from there.
 const FAR_PULL = [96, 48, 24, 16, 11, 8, 5, 3, 2];
 function fitTo(K, p, near = null) {
- if (K.free) { const from = near ? navOf(near[0], near[1]) : -1, ok = c => from < 0 ? vAt(K, c) > 0 && roomy(K, c) : linked(K, from, c), c0 = navOf(p[0], p[1]);return ok(c0) ? [p[0], p[1]] : ringTo(p, ok) || (near ? [...near] : [p[0], p[1]]); }
+ if (K.free) { const from = near ? navOf(near[0], near[1]) : -1, ok = from < 0 ? c => vAt(K, c) > 0 && roomy(K, c) : linkedTo(K, from), c0 = navOf(p[0], p[1]);return ok(c0) ? [p[0], p[1]] : ringTo(p, ok) || (near ? [...near] : [p[0], p[1]]); }
  const x = kept(p[0], 10, MAP.W - 10), y = kept(p[1], 10, MAP.H - 10), c0 = navOf(x, y), z = near ? K.comp[navOf(near[0], near[1])] : 0, ok = c => z ? K.comp[c] === z : K.comp[c] > 0;if (ok(c0)) return [x, y];
  let best = null, bd = Infinity;for (let c = 0; c < NN; c++) if (ok(c)) { const q = navMid(c), d = (q[0] - x) ** 2 + (q[1] - y) ** 2;if (d < bd) { bd = d; best = q; } }
  return best || [x, y];
@@ -35477,10 +35496,10 @@ function lineCost(K, a, z) { const d = hyp(z[0] - a[0], z[1] - a[1]), n = Math.m
 // The waypoints of a unit to a place (null: no way there): square by square, and straight across wherever that costs no more. exact: every square's middle, for one that got stuck on a corner.
 function wayTo(b, u, to, exact = false) {
  const K = goer(b, u), s = navOf(u.pos[0], u.pos[1]), g = navOf(to[0], to[1]);if (s === g || !exact && lineCost(K, u.pos, to) <= hyp(to[0] - u.pos[0], to[1] - u.pos[1]) * 1.3/* nearly level all the way */) return [[...to]];
- const cells = [], left = [];if (K.free) { const f = flowNear(K, g);if (f.dist(s) < Infinity) for (let c = f.next(s); c >= 0; c = f.next(c)) { cells.push(c);left.push(f.dist(c)); }else { const w = farWay(K, s, g);if (!w || w.cells.length < 2) return null;const all = w.cost.at(-1);for (let i = 1; i < w.cells.length; i++) { cells.push(w.cells[i]);left.push(all - w.cost[i]); }left.first = all; } }
+ const cells = [], left = [];if (K.free) { const n = K.asks.get(g) || 0, f = n || K.flows.has(g) ? flowNear(K, g) : null/* one alone looks for its own way; where several go to the same square they share one table */;if (K.asks.size > 2000) K.asks.clear();K.asks.set(g, n + 1);if (f?.dist(s) < Infinity) for (let c = f.next(s); c >= 0; c = f.next(c)) { cells.push(c);left.push(f.dist(c)); }else { const w = farWay(K, s, g);if (!w || w.cells.length < 2) return null;const all = w.cost.at(-1);for (let i = 1; i < w.cells.length; i++) { cells.push(w.cells[i]);left.push(all - w.cost[i]); }left.first = all; } }
  else { const f = flowTo(K, g);if (!(f.dist[s] < Infinity)) return null;for (let c = f.next[s]; c >= 0; c = f.next[c]) { cells.push(c);left.push(f.dist[c]); }left.first = f.dist[s]; }
  const pts = cells.map(navMid);pts[pts.length - 1] = [...to];if (exact) return [navMid(s), ...pts];
- const out = [];let p = u.pos, i = -1, d0 = left.first ?? flowNear(K, g).dist(s);
+ const out = [];let p = u.pos, i = -1, d0 = left.first ?? (K.free ? flowNear(K, g).dist(s) : 0);
  while (i < pts.length - 1) { let j = i + 1;for (const k of MAP.free ? FAR_PULL : [24, 16, 11, 8, 5, 3, 2]) { const q = Math.min(i + k, pts.length - 1);if (q <= j) continue;if (lineCost(K, p, pts[q]) <= (d0 - left[q]) * 1.03 + 3) { j = q; break; } }out.push(pts[j]);p = pts[j];i = j;d0 = left[j]; }
  return out;
 }
@@ -35569,7 +35588,7 @@ function moveLand(b, u, dt) {
  const K = goer(b, u), gk = to ? navOf(to[0], to[1]) : -1;
  if (to && (u.pathTo !== gk || !u.path)) { u.pathTo = gk;u.goal = fitTo(K, to, u.pos);u.path = wayTo(b, u.shade/* 2026-12-26 round what is known of the enemy (shade) */ ? {go: u.shade, pos: u.pos} : u, u.goal);u.stuck = 0;u.nigh = null;if (!u.path) { u.path = [];u.goal = [...u.pos];u.noway = true; }else u.noway = false; }
  else if (to && linked(K, navOf(u.pos[0], u.pos[1]), gk)) u.goal = to/* a target that moves about in its square */;
- if (!to || u.path.length < 2 && hyp(u.goal[0] - u.pos[0], u.goal[1] - u.pos[1]) <= stop) { if (o.type === 'move') u.order = {type: 'hold'};if (o.type === 'rank') { u.nigh = null;u.vain = 0;turnTo(u, rankOf(b, u)?.h ?? u.heading, dt); }else if (u.face != null && Math.abs(turnTo(u, u.face, dt)) < .02) u.face = null;return; }
+ if (!to || u.path.length < 2 && hyp(u.goal[0] - u.pos[0], u.goal[1] - u.pos[1]) <= stop) { if (o.type === 'mount') u.door ??= b.time;if (o.type === 'move') u.order = {type: 'hold'};if (o.type === 'rank') { u.nigh = null;u.vain = 0;turnTo(u, rankOf(b, u)?.h ?? u.heading, dt); }else if (u.face != null && Math.abs(turnTo(u, u.face, dt)) < .02) u.face = null;return; }
  u.face = null;let sp = (u.kind === 'inf' ? u.P.speed * (1 - u.sup * .5) * (u.rush ? .5 : 1)/* 2026-12-28 half of the squad at a time (DRILL) */ : u.prof.speedMs);if (own && u.pace > 0) sp = Math.min(sp, u.pace);/* 2026-12-26 its army's pace (lead) */if (u.rock > 0) sp *= C.rockPace(u.rock, u.prof?.speedMs || 0);
  // A force under the AI's lead goes together: its vehicles at the men's pace and not far before them, the men close behind the vehicles (sd.van, sd.rear: thinkLand).
  if (own && !sd.way && sd.role === 'attack' && o.type === 'capture') { const left = leftBy(K, u.pos, b.map.objectives[o.obj].pos);
@@ -36050,7 +36069,9 @@ const squadOf = (b, v) => { const ids = new Set(v.line.map(q => q.id));return b.
 // Seats of a platoon that others may take: in a carrier only those whose own squad is gone.
 const seatsLeft = (b, v) => { if (!v.apc) return seatsOf(v) * v.n - aboardOf(b, v).reduce((n, u) => n + u.n, 0);const own = new Set(b.units.filter(u => u.car && u.side === v.side && u.n + u.pending > 0).map(u => u.car));return (SQUAD.men - SQUAD.stay)/* the leader's place too */ * v.line.filter(q => !own.has(q.id)).length - aboardOf(b, v).reduce((n, u) => n + (u.car ? 0 : u.n), 0); };
 const seatsOf = v => v.kind === 'veh' ? vehSeats(v) : 0, aboardOf = (b, v) => b.units.filter(u => u.in === v.id && u.n > 0);
-function board(b, u, v) { u.in = v.id;u.order = {type: 'hold'};u.moving = false;u.dig = 0;u.path = null;const c = carOf(b, u)?.q;u.pos = c?.x != null ? [c.x, c.y] : [...v.pos];b.rides = true; }
+// 2026-12-30 What carries them stands where men on foot cannot come (a hoverer over steep ground or water): when they have come as near as they can, it drives up to them.
+const fetched = (b, u, v) => MAP.free && u.door != null && b.time - u.door > DRILL.wait && gap(u, v) < 400;
+function board(b, u, v) { u.door = null;u.in = v.id;u.order = {type: 'hold'};u.moving = false;u.dig = 0;u.path = null;const c = carOf(b, u)?.q;u.pos = c?.x != null ? [c.x, c.y] : [...v.pos];b.rides = true; }
 function alight(b, u) { const v = b.units.find(x => x.id === u.in), c = u.car && carOf(b, u)?.q;u.in = null;if (u.car) { u.path = null;u.pathTo = null;if (c?.x != null) { const r = bodyOf(carOf(b, u).v) + 5;u.heading = c.h;u.pos = fitTo(goer(b, u), [c.x - Math.cos(c.h) * r, c.y - Math.sin(c.h) * r], [c.x, c.y]); }u.order = {type: 'hold'};return; }/* a squad gets out behind its own */u.path = null;u.pathTo = null;const at = v?.pos || u.pos, k = +u.id.slice(1) % 5 - 2, h = (v?.heading ?? u.heading) + Math.PI / 2;u.pos = fitTo(goer(b, u), [at[0] + Math.cos(h) * k * 22, at[1] + Math.sin(h) * k * 22], at);u.order = {type: 'hold'};u.heading = v?.heading ?? u.heading; }
 function rideTick(b) { let any = false;for (const u of b.units) { if (!u.in) continue;if (u.car && u.n > 0) { const c = carOf(b, u);if (!c || !onField(c.v) || c.v.fixed) { if (!c && carLost(b, u)) { u.car = null;u.walks = true; }alight(b, u);continue; }u.in = c.v.id/* its platoon may have been joined to another */;u.pos = [c.q.x ?? c.v.pos[0], c.q.y ?? c.v.pos[1]];u.heading = c.q.h;any = true;continue; }const v = b.units.find(x => x.id === u.in);if (!(u.n > 0)) { u.in = null;continue; }if (!v || !onField(v) || v.fixed || (v.apc ? seatsLeft(b, v) < 0 : aboardOf(b, v).reduce((n, x) => n + x.n, 0) > seatsOf(v) * v.n)) { alight(b, u);continue; }/* also where one that cannot walk is left behind */u.pos = [...v.pos];u.heading = v.heading;any = true; }b.rides = any; }
 // Vehicles of a platoon are lost with men in them.
@@ -36131,8 +36152,8 @@ function leadDeep(b, sd, mine, vis) {
  const near = (p, more = 0) => vis.reduce((n, e) => n + (hyp(e.pos[0] - p[0], e.pos[1] - p[1]) < more + (e.kind === 'fort' ? DRILL.out * .7 : e.kind === 'inf' ? clamp(e.P.at.range + DRILL.clear, DRILL.out, DRILL.far) : DRILL.out) ? launchers(e) : 0), 0);
  // Men on foot get in where there is room near by, unless an enemy is close.
  const danger = (p, u = null) => u?.car ? near(p, DRILL.again) > 0 : vis.some(e => headsOf(e) > (e.kind === 'inf' ? 11 : 0) && hyp(e.pos[0] - p[0], e.pos[1] - p[1]) < DEEP.again), room = new Map(veh.map(v => [v, seatsLeft(b, v)]));for (const u of all) if (!u.in && !u.car && u.order.type === 'mount') { const v = veh.find(x => x.id === u.order.v);if (v) room.set(v, room.get(v) - u.n); }
- const rideOn = u => { if (u.car) { const c = carOf(b, u);if (!c) { if (!carLost(b, u)) return false;/* not down yet: on foot till then */u.car = null;u.walks = true; }else { const q = c.q, off = q.x == null ? 0 : hyp(q.x - u.pos[0], q.y - u.pos[1]);if (c.v.byHand && !sd.ai || off > DRILL.fetch && u.order.type !== 'mount'/* it comes for them (fetch) */ || !onField(c.v) || c.v.fixed || q.x == null || danger(u.pos, u) || danger([q.x, q.y], u) || !(b.time - (u.near ?? -1e9) >= DRILL.calm) || sd.role === 'attack' && objs.some(o => o.owner !== sd.id && hyp(o.pos[0] - u.pos[0], o.pos[1] - u.pos[1]) < DEEP.home + 40)/* what it got out for */ || wait.has(u.id)) { if (u.order.type === 'mount') u.order = {type: 'hold'};return false; }if (off < bodyOf(c.v) + 12) board(b, u, c.v);else if (u.order.type !== 'mount' || u.order.v !== c.v.id) { u.order = {type: 'mount', v: c.v.id, t: b.time};u.dig = 0; }return true; } }
-  if (u.order.type === 'mount') { const v = veh.find(x => x.id === u.order.v);if (v && !danger(u.pos)) { if (gap(u, v) < 32) board(b, u, v);return true; }u.order = {type: 'hold'}; }if (danger(u.pos) || wait.has(u.id)) return false;let best = null, bd = far(500);for (const v of veh) if (!wait.has(v.id) && room.get(v) >= u.n) { const d = gap(u, v) + (v.key === 'atat' ? 0 : 60);if (d < bd) { bd = d;best = v; } }if (!best) return false;room.set(best, room.get(best) - u.n);u.order = {type: 'mount', v: best.id};u.dig = 0;return true; };
+ const rideOn = u => { if (u.car) { const c = carOf(b, u);if (!c) { if (!carLost(b, u)) return false;/* not down yet: on foot till then */u.car = null;u.walks = true; }else { const q = c.q, off = q.x == null ? 0 : hyp(q.x - u.pos[0], q.y - u.pos[1]);if (c.v.byHand && !sd.ai || off > DRILL.fetch && u.order.type !== 'mount'/* it comes for them (fetch) */ || !onField(c.v) || c.v.fixed || q.x == null || danger(u.pos, u) || danger([q.x, q.y], u) || !(b.time - (u.near ?? -1e9) >= DRILL.calm) || sd.role === 'attack' && objs.some(o => o.owner !== sd.id && hyp(o.pos[0] - u.pos[0], o.pos[1] - u.pos[1]) < DEEP.home + 40)/* what it got out for */ || wait.has(u.id)) { if (u.order.type === 'mount') u.order = {type: 'hold'};return false; }if (off < bodyOf(c.v) + 12 || u.order.type === 'mount' && fetched(b, u, c.v)) board(b, u, c.v);else if (u.order.type !== 'mount' || u.order.v !== c.v.id) { u.order = {type: 'mount', v: c.v.id, t: b.time};u.dig = 0;u.door = null; }return true; } }
+  if (u.order.type === 'mount') { const v = veh.find(x => x.id === u.order.v);if (v && !danger(u.pos) && !(MAP.free && gap(u, v) > far(1200)/* it has gone without them */)) { if (gap(u, v) < 32 || fetched(b, u, v)) board(b, u, v);return true; }u.order = {type: 'hold'}; }if (danger(u.pos) || wait.has(u.id)) return false;let best = null, bd = far(500);for (const v of veh) if (!wait.has(v.id) && room.get(v) >= u.n) { const d = gap(u, v) + (v.key === 'atat' ? 0 : 60);if (d < bd) { bd = d;best = v; } }if (!best) return false;room.set(best, room.get(best) - u.n);u.order = {type: 'mount', v: best.id};u.dig = 0;u.door = null;return true; };
  const outAt = (v, o) => v.apc ? near(v.pos) >= DRILL.arms || !!o && o.owner !== sd.id && hyp(v.pos[0] - o.pos[0], v.pos[1] - o.pos[1]) < DEEP.home : vis.some(e => e.kind !== 'fort' ? gap(v, e) < DEEP.out : gap(v, e) < DEEP.out * .7) || o && o.owner !== sd.id && hyp(v.pos[0] - o.pos[0], v.pos[1] - o.pos[1]) < DEEP.home;
  // Squads in a fight go on by halves, one firing while the other runs. Their carriers fire over them from behind, going from one place to the next, and wait for them when they come back.
  for (const u of all) if (u.sq) { if (danger(u.pos, u) || u.sup > .2) u.near = b.time;u.rush = !u.in && !!nearest(b, u, vis, u.P.range * DRILL.rush); }
@@ -36211,10 +36232,19 @@ const rankOf = (b, u) => u.slot ? b.sides[u.side].lines?.[u.slot.l] : null;
 function rankAt(b, u) { const L = rankOf(b, u);if (!L) return u.pos;const c = Math.cos(L.h), s = Math.sin(L.h), p = [L.at[0] - u.slot.y * c - u.slot.x * s, L.at[1] - u.slot.y * s + u.slot.x * c];return [kept(p[0], 12, MAP.W - 12), kept(p[1], 12, MAP.H - 12)]; }
 const evenAt = (b, u) => { if (!b.map.land) return 1;const s = slopeAt(b.map, navOf(u.pos[0], u.pos[1]));const [a, z] = RANK.even;return clamp((z - s) / (z - a), 0, 1); };
 const volleyNow = (b, u) => { const L = rankOf(b, u);return !!L && L.state === 'volley' && Math.floor(b.time) % RANK.every === 0; };
+// 2026-12-30 A line whose companies are gone: its guns go on for the objective by themselves, at the pace of the slowest, and stand while one of them has an enemy in its reach.
+function gunsOn(b, sd, L, l, dt) {
+ const own = b.units.filter(u => u.side === sd.id && u.kind === 'veh' && u.slot?.l === l && onField(u) && !REAR.has(dutyOf(u)) && u.prof.speedMs > 0 && !u.hq);if (!own.length) return;L.state = 'march';
+ for (const id of sd.vis) { const e = b.units.find(x => x.id === id);if (e && onField(e) && own.some(u => gap(u, e) < Math.min(maxRange(u, e) * .85, seek(u, 1300)) && los(b, u.pos, e.pos, u.eye, e.eye))) return; }
+ const o = b.map.objectives[L.obj], slow = own.reduce((p, u) => u.prof.speedMs < p.prof.speedMs ? u : p), K = goer(b, slow), to = navOf(o.pos[0], o.pos[1]);if (L.to !== to || L.bare !== slow.id || !L.path) { L.to = to;L.bare = slow.id;L.path = wayTo(b, {go: K, pos: fitTo(K, L.at)}, o.pos) || [[...o.pos]]; }
+ const lag = own.reduce((n, u) => { const p = rankAt(b, u);return n + Math.min(400, hyp(p[0] - u.pos[0], p[1] - u.pos[1])); }, 0) / own.length;walkLine(L, slow.prof.speedMs * .6 * Math.max(0, 1 - lag / 200) * dt * (vAt(K, navOf(L.at[0], L.at[1])) || .5), dt, true);
+}
+// The line goes `go` m along its path and turns to it.
+function walkLine(L, go, dt, turn) { while (go > 0 && L.path.length) { const q = L.path[0], e = hyp(q[0] - L.at[0], q[1] - L.at[1]);if (e < 1) { L.path.shift();continue; }const m = Math.min(e, go), to = Math.atan2(q[1] - L.at[1], q[0] - L.at[0]);L.at = [L.at[0] + (q[0] - L.at[0]) * m / e, L.at[1] + (q[1] - L.at[1]) * m / e];if (turn) L.h = angleOff(L.h + clamp(angleOff(to - L.h), -.03 * dt, .03 * dt));go -= m; } }
 function rankTick(b, sd, dt) {
  const stood = pastHq(b, sd);sd.fog = stood === Infinity ? 1 : RANK.fog[stood < RANK.lost ? 0 : 1];
  for (const [i, L] of sd.lines.entries()) {
-  const own = b.units.filter(u => u.side === sd.id && u.rank && u.slot?.l === i && onField(u)), front = own.filter(u => u.slot.y < RANK.deep * .5);if (!own.length) continue;
+  const own = b.units.filter(u => u.side === sd.id && u.rank && u.slot?.l === i && onField(u)), front = own.filter(u => u.slot.y < RANK.deep * .5);if (!own.length) { if (MAP.free && !L.stand) gunsOn(b, sd, L, i, dt);continue; }
   let d = Infinity, who = null;for (const id of sd.vis) { const e = b.units.find(x => x.id === id);if (!e || !onField(e)) continue;for (const u of front) { const g = gap(u, e);if (g < d && los(b, u.pos, e.pos, u.eye, e.eye)) { d = g;who = e; } } }
   if (L.state === 'volley') { if (d > RANK.fire + 25 && b.time - L.t > 6) { L.state = 'march';L.t = b.time; }else if (!L.stand && b.time - L.t > RANK.halt && d > RANK.close && stood >= RANK.lost) { L.state = 'march';L.t = b.time;L.on = d; } }
   else if (d <= RANK.fire && !(L.on > 0 && d > Math.max(RANK.close, L.on - 60))) { L.state = 'volley';L.t = b.time;L.on = 0; }
@@ -36223,7 +36253,7 @@ function rankTick(b, sd, dt) {
   // It goes on as fast as those that keep their places can, along the way to the objective.
   const o = b.map.objectives[L.obj], K = goer(b, own[0]), to = L.x ? behindOf(sd, o.pos, 0, L.x * .3) : o.pos, g = navOf(to[0], to[1]);if (L.to !== g || !L.path) { L.to = g;const q = L.x ? fitTo(K, to, L.at) : to;L.path = wayTo(b, {go: K, pos: L.at}, q) || [q]; }
   let lag = 0;for (const u of front) { const p = rankAt(b, u);lag += Math.min(120, hyp(p[0] - u.pos[0], p[1] - u.pos[1])); }lag /= Math.max(1, front.length);let go = RANK.pace * Math.max(0, 1 - lag / 50) * dt * (vAt(K, navOf(L.at[0], L.at[1])) || .5);
-  while (go > 0 && L.path.length) { const q = L.path[0], e = hyp(q[0] - L.at[0], q[1] - L.at[1]);if (e < 1) { L.path.shift();continue; }const m = Math.min(e, go), to = Math.atan2(q[1] - L.at[1], q[0] - L.at[0]);L.at = [L.at[0] + (q[0] - L.at[0]) * m / e, L.at[1] + (q[1] - L.at[1]) * m / e];if (!who) L.h = angleOff(L.h + clamp(angleOff(to - L.h), -.03 * dt, .03 * dt));go -= m; }
+  walkLine(L, go, dt, !who);
  }
 }
 // The companies of a line take their places: the strongest in front, a worn one of the front relieved by the one behind it.
@@ -36278,7 +36308,7 @@ function leadLine(b, sd, mine, vis) {
 // ---------- the raid ----------
 // A table that keeps clear of what is known of the enemy: the same ground, dearer within RAID.from m of one.
 function shade(b, sd, K) {
- const m = sd.shades ||= new Map(), old = m.get(K.key);if (old && b.time - old.t < 40) return old.K;if (K.free) { const foes = [...sd.seen].filter(([id, s]) => !s.over && b.time - s.t < 300).map(([, s]) => s.pos), kept_ = new Map(), S = {...K, plain: K, dim: c => { let k = kept_.get(c);if (k === undefined) { const [x, y] = navMid(c);let f = 0;for (const p of foes) f = Math.max(f, 1 - hyp(p[0] - x, p[1] - y) / far(RAID.from));kept_.set(c, k = f > 0 ? 1 / (1 + 5 * f) : 1); }return k; }, flows: new Map(), ways: new Map()};m.set(K.key, {t: b.time, K: S});return S; }const v = Float32Array.from(K.v), foes = [...sd.seen].filter(([id, s]) => !s.over && b.time - s.t < 300).map(([, s]) => s.pos);
+ const m = sd.shades ||= new Map(), old = m.get(K.key);if (old && b.time - old.t < 40) return old.K;if (K.free) { const foes = [...sd.seen].filter(([id, s]) => !s.over && b.time - s.t < 300).map(([, s]) => s.pos), kept_ = new Map(), S = {...K, plain: K, dim: c => { let k = kept_.get(c);if (k === undefined) { const [x, y] = navMid(c);let f = 0;for (const p of foes) f = Math.max(f, 1 - hyp(p[0] - x, p[1] - y) / far(RAID.from));kept_.set(c, k = f > 0 ? 1 / (1 + 5 * f) : 1); }return k; }, flows: new Map(), ways: new Map(), asks: new Map()};m.set(K.key, {t: b.time, K: S});return S; }const v = Float32Array.from(K.v), foes = [...sd.seen].filter(([id, s]) => !s.over && b.time - s.t < 300).map(([, s]) => s.pos);
  for (let c = 0; c < NN; c++) if (v[c] > 0) { const [x, y] = navMid(c);let f = 0;for (const p of foes) f = Math.max(f, 1 - hyp(p[0] - x, p[1] - y) / RAID.from);if (f > 0) v[c] *= 1 / (1 + 5 * f); }
  const S = {...K, v, flows: new Map()};m.set(K.key, {t: b.time, K: S});return S;
 }
@@ -37186,13 +37216,13 @@ const outTime = (u, m) => u.kind === 'inf' ? Math.ceil(m / 4) * 4 * FLIGHT.file 
 // A place for a craft of these dimensions: level and dry under all of it, in the country the objectives are in, clear of the other craft and of the men on the ground, near the middle of the
 // zone, and rather out of sight of the enemy's objectives (each that sees it counts as 200 m). Farther off, or on worse ground, only when there is no better.
 function landingSpot(b, sd, dims, busy, near = null/* 2026-12-26 a team is set down about this far from there: {at, lo, hi} */, memo = null) {
- const m = b.map, r = hyp(dims[0], dims[1]) / 2, ob = m.objectives.filter(o => o.owner !== sd.id), K = m.land ? goTable(m, LAND.climb, LAND.manWade, .8, .5) : null, ref = K ? m.free ? navOf(...(near ? near.at : m.lz)) : navOf(m.objectives[0].pos[0], m.objectives[0].pos[1]) : 0, z = K ? m.free || K.comp[ref] : 0, y0 = MAP.H - LZ_ROWS * MAP.cell;let best = null;
+ const m = b.map, r = hyp(dims[0], dims[1]) / 2, ob = m.objectives.filter(o => o.owner !== sd.id), K = m.land ? goTable(m, LAND.climb, LAND.manWade, .8, .5) : null, ref = K ? m.free ? navOf(...(near ? near.at : m.lz)) : navOf(m.objectives[0].pos[0], m.objectives[0].pos[1]) : 0, z = K ? m.free || K.comp[ref] : 0, joined = m.free ? linkedTo(K, ref) : null, y0 = MAP.H - LZ_ROWS * MAP.cell;let best = null;
  const face = (x, y) => { let a = -Math.PI / 2, bd = Infinity;for (const o of ob.length ? ob : m.objectives) { const d = hyp(o.pos[0] - x, o.pos[1] - y);if (d < bd) { bd = d; a = Math.atan2(o.pos[1] - y, o.pos[0] - x); } }return a; };
  // The 70 m before a ramp stay free of other craft.
- const ahead = (at, a, d, p, r) => { const s = d[0] / 2 + 35;return hyp(at[0] + Math.cos(a) * s - p[0], at[1] + Math.sin(a) * s - p[1]) < r + 35; };
+ const ahead = (at, a, d, p, r) => { const s = d[0] / 2 + 35;const x = at[0] + Math.cos(a) * s - p[0], y = at[1] + Math.sin(a) * s - p[1], q = r + 35;return x * x + y * y < q * q; };
  const ground = (x, y, a, steep) => { const nx = Math.ceil(dims[0] / 40), ny = Math.ceil(dims[1] / 40), c = Math.cos(a), s = Math.sin(a);
   for (let i = 0; i <= nx + 1; i++) for (let j = 0; j <= ny; j++) { const p = i > nx ? dims[0] / 2 + 8 : (i / nx - .5) * dims[0], q = i > nx ? 0 : (j / ny - .5) * dims[1], X = x + p * c - q * s, Y = y + p * s + q * c;if (outside(X, Y, 5)) return false;
-   if (K) { const n = navOf(X, Y);if (slopeAt(m, n) > steep || deepAt(m, n) > 0 || (z ? !linked(K, ref, n) : !K.comp[n])) return false; } else if (terrainAt(m, X, Y) === 3 || terrainAt(m, X, Y) === 1) return false; }
+   if (K) { const n = navOf(X, Y);if (slopeAt(m, n) > steep || deepAt(m, n) > 0 || (joined ? !joined(n) : !K.comp[n] || z && K.comp[n] !== z)) return false; } else if (terrainAt(m, X, Y) === 3 || terrainAt(m, X, Y) === 1) return false; }
   return true; };
  if (near) {
   // 2026-12-28 The best places first (nearest, out of the enemy's sight), so that the first one that is free ends the search. The place is the one that going through all of them row by row gave (of two as good the first in that
@@ -37201,11 +37231,11 @@ function landingSpot(b, sd, dims, busy, near = null/* 2026-12-26 a team is set d
   if (!cells) { cells = [];const seen = [...sd.vis].map(id => b.units.find(q => q.id === id)).filter(Boolean);
    const step = m.free ? Math.max(25, near.hi / 40) : 25, [xa, ya, xz, yz] = m.free ? [near.at[0] - near.hi, near.at[1] - near.hi, near.at[0] + near.hi, near.at[1] + near.hi] : [40, 40, MAP.W - 40, MAP.H - 40];for (let y = ya, i = 0; y <= yz; y += step) for (let x = xa; x <= xz; x += step, i++) { const d = hyp(x - near.at[0], y - near.at[1]);if (d < near.lo || d > near.hi || m.objectives.some(o => o.owner !== sd.id && hyp(o.pos[0] - x, o.pos[1] - y) < near.lo)) continue;let s = d * .3;for (const e of seen) if (hyp(e.pos[0] - x, e.pos[1] - y) < 500) s += 400;cells.push({x, y, i, least: s, s: null}); }
    cells.sort((p, q) => p.least - q.least || p.i - q.i);memo?.set(key, cells); }
-  const worse = (s, i) => best && (s > best.s || s === best.s && i > best.i), taken = busy.map(q => [q.at[0], q.at[1], r + hyp(q.dims[0], q.dims[1]) / 2 + FLIGHT.margin]);
+  const worse = (s, i) => best && (s > best.s || s === best.s && i > best.i), taken = busy.map(q => [q.at[0], q.at[1], r + hyp(q.dims[0], q.dims[1]) / 2 + FLIGHT.margin]), ramps = busy.map(q => ({at: q.at, x: q.at[0] + Math.cos(q.heading) * (q.dims[0] / 2 + 35), y: q.at[1] + Math.sin(q.heading) * (q.dims[0] / 2 + 35), far: (hyp(q.dims[0], q.dims[1]) / 2 + 35) ** 2}))/* the 70 m before a ramp, as ahead has them */;
   for (const q of cells) {
-   const {x, y, i} = q;if (best && q.least > best.s) break;if (worse(q.s ?? q.least, i) || taken.some(t => hyp(t[0] - x, t[1] - y) < t[2])) continue;
+   const {x, y, i} = q;if (best && q.least > best.s) break;if (worse(q.s ?? q.least, i) || taken.some(t => (t[0] - x) * (t[0] - x) + (t[1] - y) * (t[1] - y) < t[2] * t[2])) continue;
    if (q.s == null) { q.s = q.least;for (const o of ob) if (los(b, o.pos, [x, y], 22, 9)) q.s += 400; }if (worse(q.s, i)) continue;const s = q.s;
-   const a = face(x, y);if (busy.some(q => ahead(q.at, q.heading, q.dims, [x, y], r) || ahead([x, y], a, dims, q.at, hyp(q.dims[0], q.dims[1]) / 2)) || !ground(x, y, a, LAND.level) || b.units.some(u => onField(u) && hyp(u.pos[0] - x, u.pos[1] - y) < r + 8)) continue;best = {s, i, at: [x, y], heading: a}; }
+   if (ramps.some(q => (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y) < (r + 35) * (r + 35))) continue;const a = face(x, y), fx = x + Math.cos(a) * (dims[0] / 2 + 35), fy = y + Math.sin(a) * (dims[0] / 2 + 35);if (ramps.some(q => (fx - q.at[0]) * (fx - q.at[0]) + (fy - q.at[1]) * (fy - q.at[1]) < q.far) || !ground(x, y, a, LAND.level) || b.units.some(u => onField(u) && hyp(u.pos[0] - x, u.pos[1] - y) < r + 8)) continue;best = {s, i, at: [x, y], heading: a}; }
   if (best) { delete best.i;return best; }
  }
  for (const [wide, high, steep] of m.free ? [[500, 0, LAND.level], [1200, 0, LAND.level], [2500, 0, LAND.climb]] : [[350, y0 + 20, LAND.level], [900, y0 - 250, LAND.level], [3000, y0 - 250, LAND.climb], [3000, 0, LAND.climb]]) {
