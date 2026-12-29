@@ -38224,7 +38224,7 @@ const skyArmed = (u, k = 1) => { const m = u.p.modules || [];if (!m.some((q, i) 
 function supportShip(u) {
  if (!u.mods) u = {...u, mods: (u.p.modules || []).map(() => 1)};/* as built: all of it stands */if (!skyArmed(u)) return null;const B = u.p.gunBandRules || {}, top = k => Math.max(0, ...(B[k] || []).map(r => r.w || 0)), band = ['long', 'mid', 'close'].reduce((a, k) => top(k) > top(a) ? k : a);
  // as the fleet battle works out the spread and the flight of those guns (the band its heaviest guns fire in); how far the aim has settled on a moving target does not enter
- const g = {rangeM: C.gunRulesReach(B[band], C.GUN_BANDS[band].range, false), band, mps: C.gunRulesBoltMps(B[band])}, high = SUPPORT.orbitM, q = {id: u.id, name: u.name, sigma: C.skyShotSpread(u, high, g), fall: C.skyShotFall(high, g)};
+ const g = {rangeM: C.gunRulesSpread(B[band], C.GUN_BANDS[band].range), band, mps: C.gunRulesBoltMps(B[band])}, high = SUPPORT.orbitM, q = {id: u.id, name: u.name, sigma: C.skyShotSpread(u, high, g), fall: C.skyShotFall(high, g)};
  // Who fires: the ship of the fleet battle itself, or one as built that stands over the field of an exercise. (Not written out with the battle.)
  Object.defineProperty(q, 'unit', {value: Array.isArray(u.pos) && u.sys != null ? u : standIn(u), enumerable: false, configurable: true});return q;
 }
