@@ -69,6 +69,22 @@ test('an old reading of the account is never kept over a save, and says that it 
 test('a list whose choice is set again holds one chosen design',()=>{
  for(const m of app.matchAll(/\.replace\(\/ selected([^\/]*)\/g,''\)/g))assert.equal(' <option value="a" selected data-dl="" data-at="here">'.replace(new RegExp(' selected'+m[1],'g'),''),' <option value="a" data-dl="" data-at="here">',m[0]);
 });
+test('the ports and buildings of the game are in no list of designs; what the player saved of one stays, and the game still has them',()=>{
+ const c=vm.createContext({console,navigator:{language:'ja'}}),run=s=>vm.runInContext(s,c);for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])run(read(f));
+ run(`const C=Core,CRAFT_OPEN=true,I18N=null,T=s=>s,esc=s=>String(s??''),fLen=n=>n+' m',LS={get:()=>null,set:()=>true},voyFacName=k=>k,delConfirm=null,LocalExamples={sha:()=>'',at:()=>'here'};let ship=null,fleet={source:'current',saves:[]};`);run(cut('const EXAMPLES = Object.entries(','const titleState ='));run(cut('function fleetOptions(','function fleetRoster()'));
+ // By the class the design was started as, no list of names: a port or a building made later is one too.
+ const cls=JSON.parse(run('JSON.stringify(C.SHIP_CLASSES.filter(c=>c.port||c.ground).map(c=>c.name))'));assert.deepEqual(cls,['宇宙港・宇宙ステーション','地上施設']);
+ const places=JSON.parse(run('JSON.stringify(EXAMPLES.filter(e=>e.place).map(e=>e.key))')),made=JSON.parse(run('JSON.stringify(Object.entries(YardFleetData.blueprints).filter(([,b])=>b.listing).map(([k,b])=>[k,b.listing.cls]))')).filter(([,x])=>cls.includes(x)).map(([k])=>k);
+ assert.deepEqual(places.sort(),made.sort());for(const k of ['orbital_spaceport','ground_spaceport','kuat_harbor_control','kuat_harbor_tier_m','kuat_harbor_tier_l','kuat_harbor_tier_xl','kuat_ring_gate','ground_shield_gate'])assert.ok(places.includes(k),k);assert.equal(places.includes('golan_m3185'),false,'the player’s battle station is a design');assert.equal(places.includes('deathstar1'),false);
+ const lists=run('designListHTML()+fleetOptions(true)+fleetOptions(false)+JSON.stringify(designItems(listedSaves,shipExamples(true)))');for(const k of places)assert.equal(lists.includes('"'+k+'"'),false,k);assert.ok(lists.includes('"golan_m3185"'));
+ assert.equal(+run('designListHTML()').match(/data-dl-n="here">(\d+)</)[1],run('EXAMPLES.length')-places.length,'nor are they counted');
+ run("listedSaves=[{id:'mine',kind:'ship',name:'私の宇宙港',len:13685,cls:'宇宙港・宇宙ステーション',classId:'port',faction:'empire',savedAt:9,here:true}]");assert.match(run('designListHTML()'),/data-design-open="save:mine"[\s\S]*data-design-del="mine"/);
+ for(const k of places){assert.ok(run(`YardFleetData.blueprints['${k}'].url`),'its file is still one of those fetched');assert.ok(run(`exampleOf('${k}').name`));}assert.match(app,/assets:\[\.\.\.Object\.values\(YardFleetData\.blueprints/);
+});
+test('what the player saved stands first under each heading, the newest first',()=>{
+ const {run}=setup();run("listedSaves=[{id:'a',name:'古い艦',len:100,savedAt:1},{id:'b',name:'新しい艦',len:50,savedAt:9}].map(r=>({kind:'ship',faction:'empire',classId:'frigate',here:true,...r}))");
+ assert.deepEqual([...run('designListHTML()').matchAll(/data-design-open="([^"]+)"/g)].map(m=>m[1]),['save:b','save:a','alpha','beta']);
+});
 test('every new line has its English',()=>{
  const c=vm.createContext({console,navigator:{language:'en-US'}});for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(read(f),c);
  for(const s of ['ダウンロード済み','未ダウンロード','取得中','設計の一覧','艦の一覧','写真で選ぶ','Venator-class（未ダウンロード）','「Venator-class」をダウンロード中…','「Venator-class」はまだダウンロードしていないため、開くには通信が必要です。つながる場所でもう一度開いてください','「Venator-class」をダウンロードできませんでした。少し待ってからもう一度開いてください','設計をダウンロード中 3 / 151','設計を準備中 3 / 151','設計を準備しました 3 / 151','設計の準備が完了しました','複製して保存しました（この端末）','設計を読み込む…','今の設計','「Venator-class」のダウンロードに時間がかかっています。印が「ダウンロード済み」に変わったら、もう一度開いてください','保存先につながらないため、最後に読めた時の「Venator-class」を開きました','保存した設計を読めませんでした。通信を確かめて、もう一度開いてください。','どの設計も全区画を編集できます。大型艦は準備に時間がかかります。','ほかの設計や新規船体に切り替えても「元に戻す」で前の設計へ戻れます。残しておく設計は保存してください。'])assert.doesNotMatch(c.KSI18n.t(s),/[぀-ヿ㐀-鿿]/,s);

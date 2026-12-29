@@ -7,7 +7,7 @@ for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/c
 run(`const C=Core,R=Rts,CRAFT_OPEN=true,esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),fLen=n=>n+' m',num=String,ja=String,LS={get:k=>store.get(k)??null,set:(k,v)=>{store.set(k,v);return true;}},voyFacName=k=>R.FACTIONS[k]?.name||k,unpack=async d=>JSON.parse(d);
  let ship=null,delConfirm=null,fleet={source:'imperial',saves:[]};const voy={saves:[],designs:new Map(),setup:null},voyEdFac=()=>'republic',voyEnUI=()=>false,I18N=null,LocalExamples={kept:new Set(),busy:new Set(),sha:k=>YardFleetData.blueprints[k]?.sha256||'',at:s=>'here'};`);/* 2026-12-30 (docs/one-design-list-2026-12-30.md) the player's designs and the game's are in one list: what was checked of two lists is checked of the one */
 const section=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,a);run(app.slice(i,j));};
-section('const EXAMPLES = Object.entries(','const titleState =');section('function titleLoadHTML()','// Patrol:');section('function fleetOptions(','function fleetRoster()');section('function voyEmbarkedSources()','async function voyRefreshEmbarkedSources');section('function voyEmbarkedDesignOptions(','function voyNextSquadNumbers(');
+section('const EXAMPLES = Object.entries(','const titleState =');section('const winHead =','\n')/* 2026-12-29 the head of the title's pages */;section('function titleLoadHTML()','// Patrol:');section('function fleetOptions(','function fleetRoster()');section('function voyEmbarkedSources()','async function voyRefreshEmbarkedSources');section('function voyEmbarkedDesignOptions(','function voyNextSquadNumbers(');
 const count=(html,re)=>(html.match(re)||[]).length,listings=run('JSON.stringify(Object.fromEntries(Object.entries(YardFleetData.blueprints).filter(([,b])=>b.listing).map(([k,b])=>[k,b.listing])))'),L=JSON.parse(listings);
 const reset=()=>{store.clear();run('foldState=null;ship=null;');};
 // the headings a design is under, read off the page
@@ -18,8 +18,8 @@ function pathsOf(html,attr){
 }
 
 test('every bundled design is listed once, under the kind and faction its own file gives',()=>{
- reset();const at=pathsOf(run('titleLoadHTML()'),'data-design-open');assert.deepEqual(Object.keys(at).sort(),Object.keys(L).sort());
- for(const [k,l] of Object.entries(L)){assert.equal(at[k].length,1,k+' listed once');assert.match(at[k][0],l.facility?/^地上施設/:l.vehicle?/^地上兵器/:l.craft?/^(スターファイター|シャトル・輸送艇)/:/^艦艇/,k);assert.ok(at[k][0].endsWith(run(`foldFaction(${JSON.stringify(l.faction)})`)),k+' '+at[k][0]);}
+ reset();const at=pathsOf(run('titleLoadHTML()'),'data-design-open');const places=run('EXAMPLES.filter(e=>e.place).map(e=>e.key)');assert.deepEqual(Object.keys(at).sort(),Object.keys(L).filter(k=>!places.includes(k)).sort())/* 2026-12-30 the game's own places (ports, buildings) are no designs of the list */;
+ for(const [k,l] of Object.entries(L))if(!places.includes(k)){assert.equal(at[k].length,1,k+' listed once');assert.match(at[k][0],l.facility?/^地上施設/:l.vehicle?/^地上兵器/:l.craft?/^(スターファイター|シャトル・輸送艇)/:/^艦艇/,k);assert.ok(at[k][0].endsWith(run(`foldFaction(${JSON.stringify(l.faction)})`)),k+' '+at[k][0]);}
  assert.match(at.at_te[0],/地上兵器 > 銀河共和国/,'a vehicle two armies used is under the faction of its design');assert.match(at.lambda_shuttle[0],/^シャトル・輸送艇/);assert.match(at.x_wing_remodel[0],/^スターファイター > 新共和国/);assert.match(at.at_rt[0],/^地上兵器/,'a small vehicle whose class reads スターファイター');
 });
 // 2026-12-27 (user's report by way of the channel: DSD1, LM-432, OG-9, AT-RT and BARC read スターファイター): the class went by the length of the hull alone.
@@ -46,7 +46,7 @@ test('saved designs are all listed whatever their record says, and a record from
  reset();const saves=[{id:'a',savedAt:9,name:'新',classId:'destroyer',cls:'主力／スター・デストロイヤー',faction:'empire'},{id:'b',savedAt:8,name:'機',classId:'starfighter',faction:'rebel'},{id:'c',savedAt:7,name:'歩',cls:'小型／スターファイター',faction:'empire',data:JSON.stringify({shipClass:'vehicle'})},
   {id:'d',savedAt:6,name:'車',cls:'／車両',faction:'cis'},{id:'e',savedAt:5,name:'計算中のもの',cls:'計算中',provisional:true},{id:'f',savedAt:4,name:'消えた陣営',cls:'／コルベット',faction:'u_gone'},{id:'g',savedAt:3,name:'艇',cls:'／小型艇（シャトル・揚陸艇）',faction:'any'},{id:'h',savedAt:2,name:'壊れた',cls:'／スターファイター',data:'{'},{id:'i',savedAt:1,name:'写し',example:'at_te',cls:'／スターファイター',faction:'republic'}];
  run(`var saves=${JSON.stringify(saves)}`);await run('savedKindsReady(saves)');run('listedSaves=saves');const html=run('designListHTML()'),at=pathsOf(html,'data-design-open'),own=k=>at['save:'+k];
- assert.deepEqual(Object.keys(at).sort(),[...Object.keys(L),...saves.map(s=>'save:'+s.id)].sort());assert.ok(Object.values(at).every(p=>p.length===1));
+ assert.deepEqual(Object.keys(at).sort(),[...Object.keys(L).filter(k=>!run(`examplePlace(${JSON.stringify(k)})`)),...saves.map(s=>'save:'+s.id)].sort());assert.ok(Object.values(at).every(p=>p.length===1));
  assert.deepEqual('abcdefghi'.split('').map(k=>own(k)[0].split(' > ')[0]),['艦艇','スターファイター','地上兵器','地上兵器','艦艇','艦艇','シャトル・輸送艇','スターファイター','地上兵器']);
  assert.equal(run('JSON.stringify(saves)'),JSON.stringify(saves),'no record is changed');
  assert.equal(count(run(`foldHTML('x',foldRows(designRows(designItems(saves.slice(0,1),[]),d=>'<li>'+d.name+'</li>')))`),/<details/g),0,'one design needs no heading');

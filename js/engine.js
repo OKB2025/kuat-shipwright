@@ -620,8 +620,16 @@ async function platesMake() {
   platesOut = {ship, bodies};
 }
 
+// 2026-12-30 (user「先に置いて計算はバックグランドで動かすようにして」, docs/example-figures-first-2026-12-30.md) A bundled ship opened in the editor and not touched yet: its shipped figures go to the page as soon as its shape is there
+// (early), and are worked out behind them as before, which also brings the tables of the zones and decks. An edit made meanwhile goes the usual way.
+let openedExample = null;// {key, state, figures}: the example handleBuild gave last, until the page sends it back
+function openedFigures(job) {
+  const o = openedExample; openedExample = null;
+  return o && job.reset && job.stats !== false && job.state === o.state ? o.figures : null;
+}
+
 async function handleUpdate(job) {
-  const t0 = now();
+  const t0 = now(), shipped = openedFigures(job);
   applyState(job); stateGen = job.gen; if (job.reset || job.designId !== stateDesign/* undo to another design: the page has let its plates go */) platesOut = null; stateDesign = job.designId;
   // Fitted source/parent revisions are resolved before authoring meshes and
   // exact picking caches are published, including the early geometry packet.
@@ -658,6 +666,7 @@ async function handleUpdate(job) {
     const transfer = out.transfer; delete out.transfer;
     postEdit(out, transfer);
     lastStructureHullKey = structureHullKey(ship);
+    if (shipped) { const f = await shipped; if (queue.some(j => j.type === 'update')) return; if (f?.displayStats && C.deckHeatSettle(ship, f.displayStats) == null/* the saved design's converters' room is what the editor would settle on: its own figures will be these */) post({type: 'stats', early: true, gen: job.gen, stats: f.displayStats, profile: f.profile, statsMs: 0}); }
   } else {
     post({type: 'geometry', gen: job.gen, geos: {}, ...(job.sent ? {patch: statePatch(job.sent)} : {state: C.publicJSON(ship)}), caches: null, totalMs: now() - t0, noop: true});
   }
@@ -883,7 +892,7 @@ async function derivedId(job, djson) {
   const wells = on => on ? '#w' + C.GRAVITY_WELL.version : '';/* 2026-12-28 a design with gravity well projectors: its figures go by their law too */
   if (job.key) { const asset = exampleAsset(job.key); return asset ? model + 'k:' + asset.jsonSha256 + wells(!!exampleRow(job.key)?.p?.gravityWell) + (job.paint ? '#' + job.paint : '') + (exampleVariant(job.key)?.name ? '@' + job.key : '')/* its figures carry its own name */ : null; }
   if (!djson || typeof crypto === 'undefined' || !crypto.subtle || typeof TextEncoder === 'undefined') return null;
-  return model + 'd:' + await sha256Hex(new TextEncoder().encode(djson)) + wells(djson.includes('"gravityWell')) + (/"type":"(?:laat|laatc|lambda|sentinel|barge|itt|apc)"/.test(djson) ? '#t1' : '')/* 2026-12-28 an older design that plans one of the craft or carriers that are designs now (Core.FORMER_CRAFT_TYPES) */;
+  return model + 'd:' + await sha256Hex(new TextEncoder().encode(djson)) + wells(djson.includes('"gravityWell')) + (/"type":"(?:laat|laatc|lambda|sentinel|barge|itt|apc)"/.test(djson) ? '#t1' : '')/* 2026-12-28 an older design that plans one of the craft or carriers that are designs now (Core.FORMER_CRAFT_TYPES) */ + (/"ref":"walker_landing_craft"/.test(djson) ? '#l1' : '')/* 2026-12-29 one that plans the Walker Landing Craft (Core.RETIRED_LANDERS) */;
 }
 async function derivedGet(id) {
   const db = id && await derivedOpen(); if (!db) return null;
@@ -1104,9 +1113,11 @@ async function handleBuild(job) {
   if (disk && disk.state) { try { b = JSON.parse(disk.state); if (!disk.caches || !restoreCaches(b, disk.caches)) C.syncCompartments(b); src = 'disk'; } catch (e) { b = null; } }
   if (!b) { b = await loadExample(job.key); C.remount(b, {keepFitPose: true}); C.syncCompartments(b);/* 2026-11-25 (user「区画より先に砲を乗せる形にして」): the guns are mounted first and the compartments derived once; deriving them before as well gave the same ship in every example checked (docs/benchmarks/build-profile-2026-11-25/order-21-examples.md) */ }
   ship = b; shipGen++; stateGen = null; hullKey = ''; lastInfo = null; lastOverlap = '';
+  const own = C.publicJSON(ship); if (job.doctrine && !ship.doctrine) ship.doctrine = job.doctrine;/* 2026-12-30 the player's doctrine for it goes in here, so that what the page sends back is this very state, and its settled rooms serve; the stored record has none */
   const state = settledState = C.publicJSON(ship);
+  openedExample = {key: job.key, state, figures: C.solidFault() ? null : exampleFigures(job.key, !!exampleRow(job.key)?.model?.surface)};
   post({type: 'built', id: job.id, key: job.key, state, ms: now() - t0, src});
-  if (src === 'built' && !C.solidFault()) diskPut({id: 'k:' + job.key, state});
+  if (src === 'built' && !C.solidFault()) diskPut({id: 'k:' + job.key, state: own});
 }
 
 let trialHold = null;

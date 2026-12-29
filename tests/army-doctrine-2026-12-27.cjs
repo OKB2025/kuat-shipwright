@@ -12,7 +12,7 @@ const heads = (b, s) => b.units.filter(u => u.side === s && u.kind !== 'fort').r
 const fell = r => [r.troopsLost, Object.values(r.vehiclesLost).reduce((n, v) => n + v, 0)];
 
 test('the walkers storm fortresses and the Army\'s repulsors fight the rest, unless another group is chosen', () => {
- for (const m of Object.keys(G.MISSIONS)) assert.equal(G.armyFor(m, 'empire'), m === 'stronghold' ? 'empire' : 'empireArmy', m);
+ for (const m of Object.keys(G.MISSIONS)) assert.equal(G.armyFor(m, 'empire'), ['stronghold', 'assault', 'behead'].includes(m) ? 'empire' : 'empireArmy', m); /* 2026-12-30 expectation changed (user「強襲するのはウォーカー部隊のストームトルーパー兵団では？ 陸軍はすでに上陸して拠点化した状態から進むのでは？」): who comes down in the face of the enemy; was the stronghold alone */
  assert.equal(G.armyFor('front', 'cis'), 'cis');assert.equal(G.armyFor('', 'republic'), 'republic');
  const f = (o = {}) => G.clashConfig('empire', 'cis', {seed: 1, kind: 2, ...o}).sides[0].forces, has = (l, k) => l.some(q => q.key === k);
  assert.ok(has(f({mission: 'stronghold'}), 'atat') && !has(f({mission: 'front'}), 'atat') && has(f({mission: 'front'}), 'dv_sabre_tank') && has(f({mission: 'front', armies: ['empire', 'cis']}), 'atat'));
