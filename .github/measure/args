@@ -1,3 +1,1 @@
-00,10,01,11 100,140,200 er1,er2,ec1,ec2,rc1,rc2,en1,en2 0
-11 140 er1,er2,ec1,ec2,rc1,rc2,en1,en2 0 control
-11 140 er1,er2,ec1,ec2,rc1,rc2,en1,en2 0 defend
+10a,01a,10b,01b,10c,01c,10d,01d 100,200 er1,er2,ec1,ec2,rc1,rc2,en1,en2 0
