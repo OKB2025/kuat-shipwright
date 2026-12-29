@@ -50,9 +50,9 @@ const SIZE={se:{width:667,height:375},se1:{width:568,height:320},wide:{width:932
     const drag=(a,b)=>m.js(([a,b])=>{const e=document.querySelector('[data-th-lever]'),r=e.getBoundingClientRect(),y=k=>r.bottom-10-k*(r.height-20);e.setPointerCapture=()=>{};const ev=(t,k)=>e.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:9,clientX:r.left+20,clientY:y(k)}));ev('pointerdown',a);for(let i=1;i<=6;i++)ev('pointermove',a+(b-a)*i/6);ev('pointerup',b);return [__yard.trial.throttle];},[a,b]);
     const go=s=>m.js(s=>{for(let i=0;i<s*20;i++)__yard.trialStep(.05);const t=__yard.trial;return [t.vf|0,t.throttle];},s);
     let k=0;const pic=async()=>{await m.wait(120);let b=await m.page.screenshot({type:'jpeg',quality:58,scale:'css',timeout:90000});const x=b.toString('base64'),N=6000,name=`after-arev-${String(k++).padStart(2,'0')}`;for(let i=0,j=0;i<x.length;i+=N,j++)console.log(`@@PIC ${name} ${j} ${Math.ceil(x.length/N)} ${x.slice(i,i+N)}`);};
-    await pic();await pic();say('ahead',await drag(.25,1));for(let i=0;i<10;i++){say(await go(1.5));await pic();}
-    say('pulled down in one go',await drag(1,0));for(let i=0;i<14;i++){say(await go(1.5));await pic();}
-    say('and once more',await drag(.2,0));for(let i=0;i<14;i++){say(await go(1.5));await pic();}
+    await pic();await pic();say('ahead',await drag(.25,1));for(let i=0;i<10;i++){say(await go(.5));await pic();}
+    say('pulled down in one go',await drag(1,0));for(let i=0;i<14;i++){say(await go(1.2));await pic();}
+    say('and once more',await drag(.2,0));for(let i=0;i<24;i++){say(await go(.5));await pic();}
    });await m.context.close();},
   async sizes(){for(const size of ['wide','se','se1','port']){const m=await open(size);await m.step('sizes-'+size,async()=>{
     await m.js(async()=>{__yard.title.hide();await __yard.openExample('imperial2');});await m.until(()=>!!__yard.ship&&!!__yard.stats,240000);await m.wait(2000);await m.settle(120000);await m.js(()=>__yard.trialStart({}));await m.until(()=>__yard.trial.on&&!__yard.trial.busy&&document.querySelector('[data-th-lever]'),240000);await m.wait(3000);await m.settle(60000);
