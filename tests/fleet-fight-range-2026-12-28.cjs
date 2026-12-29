@@ -59,6 +59,7 @@ test('the menu\'s battle: two Venators stop at the distance they chose, bow on, 
 
 test('small ships run in with their guns silent, and fire from where the holding force stops them at the end of their way', () => {
   const {w, a: [a], z: [z]} = battle(['raider_ii'], ['raider_ii']);let first = null, fired = 0, close = Infinity, was = null;
+  R.tick(w, .25);for (const s of w.sides) s.brain.scouts = [];/* the computer makes scouts of single small ships, and since #431 a scout that is locked runs off instead of fighting */
   run(w, 60, () => { const d = dist(a, z);close = Math.min(close, d); if (a.gunFiredTT > 0) { fired++; first ||= was; } was = {d, v: len(a.velocity)}; });
   assert.ok(first && first.d < C.fleetReach(a.p) * 1.05 && first.v / C.deployedDrag(a.p) > (first.d - 2000) * .8, JSON.stringify(first)); assert.ok(fired > 20); assert.ok(close < 1500, `${close} m`);
 });
@@ -86,14 +87,45 @@ test('a hair\'s breadth of a lead does not bring even sides nearer: ships leave 
   for (const own of [.92, .85, .8, .75]) for (const lead of [0, .001, .002, .004]) { a.forEach(u => { u.shield = u.shieldMax * (own + lead); });z.forEach(u => { u.shield = u.shieldMax * own; });const d = C.fleetGroupRange(a, z, {damage: .7, mark});assert.ok(d > 10000, `${own}+${lead}: ${d}`); }
 });
 
-test('the menu\'s battle: three Imperial II a side keep their distance, their guns fed', () => {
+test('the menu\'s battle: three Imperial II a side draw apart to take each other from two sides, and keep their distance', () => {
   const {w, us, a, z} = battle(['imperial2', 'imperial2', 'imperial2'], ['imperial2', 'imperial2', 'imperial2']);let near = Infinity;
   run(w, 100/* later a field gives way and the side ahead closes for the decision */, () => { for (const p of a) for (const q of z) near = Math.min(near, dist(p, q)); });
-  assert.ok(near > 9500, `${near}`);assert.ok(us.every(u => !u.dead && !u.lastBump));
+  assert.ok(near > 6500, `${near}`);assert.ok(us.every(u => !u.dead && !u.lastBump));
 });
 
 test('a place that is good only as long as the enemy comes no nearer is not taken', () => {
   const r = (d, s, own) => ({d, s, own}), rows = [r(11600, .98, 5), r(11000, .6, 7), r(10400, -.4, 9), r(9000, .1, 14), r(8300, .28, 17), r(7200, .3, 18), r(6000, .33, 20), r(4400, .3, 23)];
   assert.equal(C.fightPick(rows).d, 8300);
   assert.equal(C.fightPick([r(12500, .5, 5), r(11600, .5, 6), r(10500, .45, 7), r(9000, -.4, 9)]).d, 12500, 'a lead that lasts is kept');
+});
+
+test('what the judgement counts a design to land is what it lands when it stands there', () => {
+  for (const k of ['imperial2', 'venator', 'lucrehulk', 'munificent']) { const {a, z} = battle([k], ['venator'], 9), u = a[0], t = z[0];
+    for (const km of [4, 7, 9, 9.8, 10.2, 11]) { u.pos = [-km * 1000, 0, 0];t.pos = [0, 0, 0];const d = C.fleetFireDistance(u, t), F = C.fleetFire(u, t, d), fed = Math.min(1, .9 * u.p.grid.P / TT / Math.max(1e-9, F.cost)), real = F.gun * F.gunHit * fed, said = C.bandFirePair(u.p, d, {target: t.p, stands: true}).land;
+      assert.ok(Math.abs(said - real) <= Math.max(1, .15 * real), `${k} at ${km} km: ${said} against ${real}`); } }
+});
+
+test('a ship does not turn its field on an enemy that would leave it open to another that fires at it', () => {
+  const {a, z} = battle(['imperial2'], ['venator', 'venator'], 9), u = a[0], [p, q] = z;u.pos = [0, 0, 0];u.yaw = 0;p.pos = [6000, 0, 0];q.pos = [0, 0, 5000];
+  const first = () => C.fleetTargetCandidates(u, z, 20000, null, false).filter(r => r.armed).map(r => r.target.id)[0];
+  q.firingAt = null;p.firingAt = u.id;p.gunFiredTT = 1;const rows = C.fleetTargetCandidates(u, z, 20000, null, false), of = t => rows.find(r => r.target === t).open;
+  assert.equal(of(q), 1, 'turning on the one abeam opens it to the one ahead');assert.equal(of(p), 0);assert.equal(first(), p.id);
+  p.firingAt = null;assert.equal(C.fleetTargetCandidates(u, z, 20000, null, false).find(r => r.target === q).open, 0, 'nobody fires at it: free to choose');
+});
+
+test('three Venators come at a Lucrehulk from two sides, and the fire that comes past its field decides it', () => {
+  const {w, a, z} = battle(['lucrehulk'], ['venator', 'venator', 'venator'], 30), g = w.groups.get(z[0].group);let wide = 0, quiet = false;
+  run(w, 200, () => { if (g.tf?.pincer) { const b = z.filter(u => !u.dead).map(u => bearing(a[0], u)); for (const i of b) for (const j of b) wide = Math.max(wide, turn(i - j)); quiet ||= z.some(u => u._run?.quiet); } });
+  assert.ok(wide > 1.3, `the halves stand ${wide.toFixed(2)} rad apart`);assert.ok(quiet, 'silent on the way round');assert.equal(w.result?.winner, 1, JSON.stringify(w.result));
+});
+
+test('a ship alone, or one great ship with its escorts, is not split', () => {
+  const {w, z} = battle(['lucrehulk'], ['venator', 'cr90', 'cr90'], 30), g = w.groups.get(z[0].group);let split = false;run(w, 60, () => { split ||= !!g.tf?.pincer; });assert.ok(!split);
+});
+
+test('a group out of laser gas goes back for more: out of reach first, then its jump', () => {
+  const {w, z, a} = battle(['venator'], ['venator'], 9), g = w.groups.get(a[0].group);R.tick(w, .25);a[0].laserGas = 0;a[0].ammo = a[0].ammo.map(() => 0);
+  run(w, 20);assert.ok(w.events.some(e => /レーザーガスを撃ち尽くし/.test(e.text)), 'it says so');
+  const from = [...z[0].pos];assert.ok(!g.spool, 'it does not stand and charge its drive before the enemy');
+  run(w, 130/* it has to come about first */);assert.ok(a[0].dead || len(sub(a[0].pos, from)) > 12000, `${len(sub(a[0].pos, from))} m off`);
 });

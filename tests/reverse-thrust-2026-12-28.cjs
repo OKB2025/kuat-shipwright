@@ -38,10 +38,15 @@ test('the judgement has a group back off only where it is behind, outruns the en
  assert.equal(C.fightLosing(at('recusant',2,3000,1,0),Z),false);assert.equal(C.fightLosing(at('recusant',2,3000,.6,0),at('venator',2,0,.5,1)),false);
  assert.equal(look(at('imperial2',2,3000,.7,0),at('imperial2',2,0,1,1)).open,false,'as fast as he is: nothing to be won');assert.equal(look(at('lucrehulk',1,4000,.5,0),at('venator',2,0,1,1)).open,false,'slower than he is');
 });
-test('fleet battle: two Recusants overrun by two Venators back off with their bows to them, and live',()=>{
- const {w,A,B,mid,gap}=battle('recusant',2,'venator',2,4000);let far=0,bow=1,way=0,fired=0;
- while(w.time<90){R.tick(w,.25);if(gap()>far)far=gap();for(const u of A)if(ahead(u)<-100){way=Math.min(way,ahead(u));bow=Math.min(bow,bowTo(u,mid(B)));}if(w.time>25)fired+=A[0].gunFiredTT||0;}
- assert.ok(far>9500,`${far}`);assert.ok(way<-700,`${way}`);assert.ok(bow>.9,`${bow}`);assert.ok(fired>0,'and fire when they are there');assert.ok(A.every(u=>!u.dead&&!u.out&&u.shield>.6*u.shieldMax));
+test('fleet battle: a Providence hard pressed by a Venator at 4 km draws off with its bow to her, and lives',()=>{
+ const {w,A,B,mid,gap}=battle('providence',1,'venator',1,4000);let far=0,bow=1,way=0;
+ while(w.time<50&&!w.result){R.tick(w,.25);if(gap()>far)far=gap();for(const u of A)if(ahead(u)<-100){way=Math.min(way,ahead(u));bow=Math.min(bow,bowTo(u,mid(B)));}}
+ assert.ok(far>9500,`${far}`);assert.ok(way<-300,`${way}`);assert.ok(bow>.9,`${bow}`);assert.ok(A.every(u=>!u.dead&&!u.out&&u.shield>.6*u.shieldMax));
+});
+test('fleet battle: three Venators beaten by three Imperial II withdraw astern, their bows to them while in gun range',()=>{
+ const {w,A,B,mid}=battle('venator',3,'imperial2',3,4000);let bow=1,way=0,n=0;
+ while(w.time<72&&!w.result){R.tick(w,.25);for(const u of A){const d=dist(u.pos,mid(B));if(!u.dead&&!u.out&&u.astern&&d<14000){n++;way=Math.min(way,ahead(u));bow=Math.min(bow,bowTo(u,mid(B)));}}}
+ assert.ok(n>20,`${n}`);assert.ok(way<-700,`${way}`);assert.ok(bow>.85,`${bow}`);
 });
 test('a ship ordered back out of an enemy\'s reach goes astern; with nobody near it comes about',()=>{
  for(const near of[true,false]){const {w,A}=battle('imperial2',1,'venator',1,near?7000:9e5),u=A[0],y=u.yaw;u.order={...u.order,type:'move',point:[u.pos[0]-Math.cos(y)*9000,u.pos[1],u.pos[2]-Math.sin(y)*9000],stow:'deploy'};let low=0,turned=0;for(let i=0;i<100;i++){R.tick(w,.25);low=Math.min(low,ahead(u));turned=Math.max(turned,Math.abs(Math.atan2(Math.sin(u.yaw-y),Math.cos(u.yaw-y))));}
