@@ -3298,7 +3298,9 @@ const EXAMPLE_DOCTRINES=Object.freeze(Object.fromEntries(Object.entries({
  allegiance:'heavyDestroyer hunter wing line',imperial:'lineDestroyer hunter wing line',imperial2:'lineDestroyer hunter wing line',tector:'heavyDestroyer hunter wing line',procursator:'lightDestroyer hunter wing line',victory:'lightDestroyer line',
  dreadnaught:'mediumFrigate line',dreadnaught_vwing:'mediumFrigate line',venator:'lightDestroyer hunter carrier',lucrehulk:'mediumCruiser wing line',providence:'lightDestroyer hunter carrier',recusant:'lightDestroyer line siege',munificent:'heavyFrigate line siege',
  // the nine ships of the user's files (2026-12-27, a change of their own: a key without its ship is not looked up)
- secutor:'heavyDestroyer hunter carrier',gladiator:'mediumFrigate escort line carrier',provocator:'heavyFrigate line',arquitens_546:'lightFrigate utility',ton_falk:'mediumFrigate carrier',republic_sd:'lineDestroyer hunter wing line',nebula:'lightDestroyer line',kontos:'mediumFrigate utility',proclamator:'heavyFrigate line',
+ secutor:'heavyDestroyer hunter carrier',gladiator:'mediumFrigate escort line carrier',provocator:'heavyFrigate line',arquitens_546:'lightFrigate utility',ton_falk:'mediumFrigate carrier',republic_sd:'lineDestroyer hunter wing line',nebula:'lightDestroyer line',kontos:'mediumFrigate utility',
+ // 2026-12-30 user「アクラメイターは護衛艦ではない。輸送と揚陸艦」「プロクラメイターが護衛艦」; the other ships of ours that carry and land go by it too
+ proclamator:'heavyFrigate escort line',acclamator:'heavyFrigate transport',gozanti:'lightCorvette transport',gr75:'lightCorvette transport',
  // the same ships in the Republic's colours (docs/republic-colors-2026-12-27.md)
  imperator:'lineDestroyer hunter wing line',tector_republic:'heavyDestroyer hunter wing line',victory_republic:'lightDestroyer line',secutor_republic:'heavyDestroyer hunter carrier',arquitens_republic:'lightFrigate utility',
  // the three ships of one 600 m hull (docs/vindicator-enforcer-2026-12-27.md)
@@ -28305,8 +28307,8 @@ function addSquad(w, u, q) {
 // task forces scout, raiding ones raid, the rest form the main body and the detachment. Supply convoys are not a
 // role the player organizes: they are made up on request (requestConvoy).
 // 2026-12-28 (user「各軍はしっかり戦闘する部隊と予備と補給線を護衛してる部隊とと実際の戦争のように分けれるように」; docs/fleet-roles-relief-2026-12-28.md): reserve waits behind the others in a battle until it is needed (RELIEF); escort keeps the enemy off the supply line in the system where it stands (supplyHarass).
-// 2026-12-29 (docs/task-groups-by-mission-2026-12-29.md): screen keeps by another group and takes on what comes near it, air fights with its craft from outside the guns, train carries and keeps away.
-const TF_ROLES = {line: '主力', reserve: '予備', screen: '艦隊の護衛', air: 'キャリア', escort: '補給線の護衛', recon: '偵察', reconf: '強行偵察', raid: '襲撃', train: '輸送'};
+// 2026-12-29 (docs/task-groups-by-mission-2026-12-29.md): screen keeps by another group and takes on what comes near it, air fights with its craft from outside the guns, train carries and lands troops and keeps away till then.
+const TF_ROLES = {line: '主力', reserve: '予備', screen: '艦隊の護衛', air: 'キャリア', escort: '補給線の護衛', recon: '偵察', reconf: '強行偵察', raid: '襲撃', train: '輸送と揚陸'};
 const FORMATIONS = {abreast: '横陣', column: '単縦陣', oblique: '斜行陣', echelon: '梯陣', wedge: '楔形陣', ring: '輪形陣'};
 const formationKnown = (w, k) => !!(FORMATIONS[k] || (typeof k === 'string' && k.startsWith('tpl:') && w?.formTpls?.[k.slice(4)]));
 const formationName = (w, k) => FORMATIONS[k] || (typeof k === 'string' && k.startsWith('tpl:') ? w?.formTpls?.[k.slice(4)]?.name || '自作陣形' : '');
@@ -29878,11 +29880,11 @@ const GROUPING = Object.freeze({
  defend: Object.freeze({line: 3, light: 3, recon: 2, scouts: 2, turns: Object.freeze(['screen', 'screen', 'escort']), hold: 10}),
 });
 const groupLine = f => (isCustomFaction(f) && factionDef(f)?.fleet?.perTg) || 0;/* 任務群あたりの主力艦 of a made faction */
-const GROUP_MAX = 8, GROUP_LIGHTS = 5/* so many light ships left and more spare another group to scout */, GROUP_WIDE = 16, GROUP_GIANT = 5000/* m ★ */;
+const GROUP_MAX = 8, GROUP_LIGHTS = 5/* so many light ships left and more spare another group to scout */, GROUP_WIDE = 16, GROUP_GIANT = 3000/* m ★ */, GROUP_LINE = 4/* 2026-12-30 user「インペリアル級は居ても4隻セットで2〜4では？」: no more than four ships to a group of the line */;
 // What a ship is to the dealing-out: {id, key, len, str, top, hyper, type, roles, main, light, air, train, inter}. e: {id, key, info, p, craft} (craft: fighters and bombers aboard).
 function groupRow(e) {
  const {info = {}, p = {}} = e, d = info.doctrine || {}, roles = d.roles || [], armed = (p.gunBest || 0) + (p.ionBest || 0) + (p.msl || 0) > 0, fire = (p.gunBest || 0) + .5 * (p.ionBest || 0) + .01 * (p.msl || 0), craft = e.craft || 0, len = p.len || info.len || 0;
- const train = ['transport', 'support'].includes(roles[0]) || !roles.length && !armed && !(craft > 0), inter = !train && roles.includes('interdictor'), air = !train && !inter && (roles[0] === 'carrier' || roles.length > 0 && craft >= STAFF.airN && craft * 2 >= 4 * fire);
+ const train = ['transport', 'support'].includes(roles[0]) || !roles.length && !armed && !(craft > 0), inter = !train && roles.includes('interdictor'), air = !train && !inter && (roles[0] === 'carrier' || roles.length > 0 && !(servesCapital(info) && roles.includes('line'))/* 2026-12-30 user「通商連合はルクレハルクどこ行った」: chosen for the line it is the middle of it, whatever it carries */ && craft >= STAFF.airN && craft * 2 >= 4 * fire);
  // (a design nobody chose a use for goes by its length: 600 m and more with guns to match fights in the line)
  const main = !train && !inter && (roles[0] === 'escort' ? false : roles.some(k => ['line', 'siege'].includes(k)) || servesCapital(info) || !roles.length && !d.type && len >= 600 && fire >= 100/* ★ */);
  return {id: e.id, key: String(e.key || '').split('#')[0], len, str: e.str ?? 0, w: fire + .5 * craft/* what it weighs in the line: its missiles are gone after a few salvoes, and unitStrength counts them in full */, big: servesCapital(info), top: p.maxSpeed || 0, hyper: info.hyper ?? 9, type: d.type || null, roles, main, light: !train && !inter && !main && !air, air, train, inter, craft};
@@ -29891,7 +29893,7 @@ function groupRow(e) {
 const fitScout = r => r.len >= 500 ? 2 : r.len < 100 ? 1 : 0;
 const nearKind = (a, b) => (a.key === b.key ? 0 : a.type && a.type === b.type ? .5 : 1) + Math.abs(Math.log((a.len || 1) / (b.len || 1))) + 2 * Math.abs(Math.log((a.top || 1) / (b.top || 1)));
 // n ships in groups of about `size`, none of one ship where that can be helped, none past the most a group may have.
-function shareOut(l, size) { const k = Math.max(1, Math.round(l.length / size), Math.ceil(l.length / GROUP_MAX)), out = [];let i = 0;for (let j = 0; j < k; j++) { const n = Math.ceil((l.length - i) / (k - j));out.push(l.slice(i, i + n));i += n; }return out.filter(x => x.length); }
+function shareOut(l, size, most = GROUP_MAX) { const k = Math.max(1, Math.round(l.length / size), Math.ceil(l.length / most)), out = [];let i = 0;for (let j = 0; j < k; j++) { const n = Math.ceil((l.length - i) / (k - j));out.push(l.slice(i, i + n));i += n; }return out.filter(x => x.length); }
 const scoutGroups = (G, n, out = 0) => Math.max(0, G.scouts + (n >= GROUP_WIDE ? 1 : 0) - out), canScoutAir = rows => rows.reduce((n, r) => n + (r.craft || 0), 0) >= SCOUT_AIR.n;
 // 2026-12-30 The craft of a fleet that look for the enemy: one squadron of fighters for each scouting group its mission asks for, twice as many (air) where no small ship does it. ships: [{air: [squadron rows]}]; the rows told off get scout: true, and fly as a wing of their own (addSquad, wing.scout). What has a hyperdrive first, then the fastest, each from another carrier as far as they reach. How many squadrons.
 const SCOUT_AIR = {n: 12, air: 2/* ★ */};
@@ -29907,19 +29909,19 @@ function dealGroups(list, o = {}) {
  const group = (role, l, more) => { const g = {role, l, ...more};out.push(g);return g; };
  // One class to a group; ships alone in their class go together by type, then to the group nearest to them in kind.
  const squads = (l, size, role) => {
-  const made = [], alone = [];for (const c of classes(l)) if (c.length > 1) made.push(...shareOut(c, size).map(x => group(role, x)));else alone.push(c[0]);
+  const made = [], alone = [];for (const c of classes(l)) if (c.length > 1) made.push(...shareOut(c, size, role === 'line' ? Math.max(GROUP_LINE, size) : GROUP_MAX).map(x => group(role, x)));else alone.push(c[0]);
   const by = new Map();for (const r of alone) { const k = r.type || '';if (!by.has(k)) by.set(k, []);by.get(k).push(r); }const last = [];for (const [k, x] of by) if (k && x.length > 1) made.push(...shareOut(x, size).map(y => group(role, y, {mixed: 'few'})));else last.push(...x);
   for (const r of last.sort(order)) { const g = made.filter(g => g.l.length < GROUP_MAX).sort((a, b) => nearKind(a.l[0], r) - nearKind(b.l[0], r) || a.l.length - b.l.length)[0];if (g) { g.l.push(r);if (g.l.some(x => x.key !== g.l[0].key)) g.mixed ||= 'few'; } else made.push(group(role, [r])); }
   return made;
  };
- // (a ship of 5 km and more is a task group by itself: nothing keeps station with her)
- const giant = rows.filter(r => r.main && r.len >= GROUP_GIANT).sort(order).map(r => group('line', [r])), main = [...giant, ...squads(rows.filter(r => r.main && !r.air && r.len < GROUP_GIANT), G.line, 'line')];squads(rows.filter(r => r.air), G.line, 'air');
+ // (a ship of 3 km and more, a Lucrehulk or a super star destroyer, is a task group by herself, and the others are put round her)
+ const giant = rows.filter(r => (r.main || r.air) && r.len >= GROUP_GIANT).sort(order).map(r => group(r.air ? 'air' : 'line', [r], {giant: true})), main = [...giant.filter(g => g.role === 'line'), ...squads(rows.filter(r => r.main && !r.air && r.len < GROUP_GIANT), G.line, 'line')];squads(rows.filter(r => r.air && r.len < GROUP_GIANT), G.line, 'air');
  // Light ships: those with the quickest drive scout, the rest screen the line, raid or guard the supply line, in turn. A navy that has none gives up to half of its lightest class to it.
  let light = rows.filter(r => r.light);
  // A navy without small ships looks for the enemy with its craft (markScoutAir); only one that has none of those either spares a frigate or two for it.
- const small = light.length > 0, fly = !small && canScoutAir(rows), scouts = fly ? 0 : scoutGroups(G, rows.length + (o.out || 0) * G.recon, o.out/* scouting groups already away */);
+ const small = light.some(r => fitScout(r) < 2), fly = !small && canScoutAir(rows), scouts = fly ? 0 : scoutGroups(G, rows.length + (o.out || 0) * G.recon, o.out/* scouting groups already away */);
  if (!light.length && out.length > 0) { const c = classes(rows.filter(r => r.main && !r.big)).sort((a, b) => a[0].len - b[0].len)[0], n = !c ? 0 : c.length >= G.light + 2 ? Math.min(c.length >> 1, G.recon * scouts + G.light * 2) : fly ? 0 : out.some(g => g.l[0].key !== c[0].key) ? (c.length <= G.recon ? c.length : c.length - G.recon === 1 ? 2 : G.recon) : c.length > 3 ? 2 : c.length > 1 ? 1 : 0/* one or two to look for the enemy, at least */;if (n > 0) { light = c.slice(-n);const gone = new Set(light);for (const g of out) g.l = g.l.filter(r => !gone.has(r));for (let k = out.length - 1; k >= 0; k--) if (!out[k].l.length) out.splice(k, 1);
-  const l = out.filter(g => g.l[0].key === c[0].key).flatMap(g => g.l);for (let k = out.length - 1; k >= 0; k--) if (out[k].l[0].key === c[0].key && !out[k].mixed) out.splice(k, 1);for (const x of l.length ? shareOut(l, G.line) : []) if (x.length) group('line', x);main.splice(0, main.length, ...out.filter(g => g.role === 'line')); } }
+  const l = out.filter(g => g.l[0].key === c[0].key).flatMap(g => g.l);for (let k = out.length - 1; k >= 0; k--) if (out[k].l[0].key === c[0].key && !out[k].mixed) out.splice(k, 1);for (const x of l.length ? shareOut(l, G.line, Math.max(GROUP_LINE, G.line)) : []) if (x.length) group('line', x);main.splice(0, main.length, ...out.filter(g => g.role === 'line')); } }
  for (let k = 0; k < scouts && light.length >= (k ? GROUP_LIGHTS : main.length ? 1 : 3); k++) {
   const c = classes(light).sort((a, b) => fitScout(a[0]) - fitScout(b[0]) || (a.length < 2) - (b.length < 2) || b[0].top - a[0].top || a[0].len - b[0].len)[0], n = c.length <= G.recon + 1 && (c.length <= 3 || light.length > c.length) ? c.length : c.length === 4 ? 2 : G.recon, take = c.slice(-n);
   if (k && fitScout(c[0]) > 1 && rows.some(r => r.light && fitScout(r) < 2)) break;group('recon', take);light = light.filter(r => !take.includes(r));
@@ -29931,14 +29933,17 @@ function dealGroups(list, o = {}) {
  for (const x of shareOut(rows.filter(r => r.train), GROUP_MAX)) group('train', x);
  // The reserve: of three groups of the line or more, the one nearest under the share held back, never the strongest.
  const sum = g => g.l.reduce((n, r) => n + r.w, 0), all = out.reduce((n, g) => n + sum(g), 0), share = ((o.reserve ?? 30) + G.hold) / 100;
- if (share > 0 && main.length >= 3) { const s = main.slice().sort((a, b) => sum(b) - sum(a)).slice(1), fits = s.filter(g => sum(g) <= all * share * 1.2), g = fits.filter(g => main.some(x => x !== g && x.l[0].key === g.l[0].key)).sort((a, b) => sum(b) / b.l.length - sum(a) / a.l.length || a.l.length - b.l.length)[0]/* one of a class that fights beside it, whose place it can take */ || fits[0] || s[s.length - 1];g.role = 'reserve'; }
- const rank = {line: 0, reserve: 1, reconf: 2, air: 3, screen: 4, raid: 5, recon: 6, escort: 7, train: 8};out.sort((a, b) => rank[a.role] - rank[b.role] || sum(b) - sum(a));
+ if (share > 0 && main.length >= 3) { const s = main.filter(g => !g.giant).sort((a, b) => sum(b) - sum(a)).slice(main[0].giant ? 0 : 1), fits = s.filter(g => sum(g) <= all * share * 1.2), g = fits.filter(g => main.some(x => x !== g && x.l[0].key === g.l[0].key)).sort((a, b) => sum(b) / b.l.length - sum(a) / a.l.length || a.l.length - b.l.length)[0]/* one of a class that fights beside it, whose place it can take */ || fits[0] || s[s.length - 1];g.role = 'reserve'; }
+ const rank = {line: 0, reserve: 1, reconf: 2, air: 3, screen: 4, raid: 5, recon: 6, escort: 7, train: 8};out.sort((a, b) => rank[a.role] - rank[b.role] || !!b.giant - !!a.giant || sum(b) - sum(a));
  // A screen goes with the carriers first, then with the line, each with another as far as they reach.
- const wards = [...out.filter(g => g.role === 'air'), ...out.filter(g => g.role === 'line')];let s = 0;for (const g of out) if (g.role === 'screen' && wards.length) g.with = out.indexOf(wards[s++ % wards.length]);
- return out.map(g => ({role: g.role, ids: g.l.map(r => r.id), ...(g.with != null ? {with: g.with} : {}), ...(g.mixed && new Set(g.l.map(r => r.key)).size > 1 ? {mixed: g.mixed} : {})}));
+ const wards = [...out.filter(g => g.giant), ...out.filter(g => g.role === 'air' && !g.giant), ...out.filter(g => g.role === 'line' && !g.giant)];let s = 0;for (const g of out) if (g.role === 'screen' && wards.length) g.with = out.indexOf(wards[s++ % wards.length]);
+ return out.map(g => ({role: g.role, ids: g.l.map(r => r.id), ...(g.giant ? {giant: true} : {}), ...(g.with != null ? {with: g.with} : {}), ...(g.mixed && new Set(g.l.map(r => r.key)).size > 1 ? {mixed: g.mixed} : {})}));
 }
 // The groups in the order they are written down, four to a combined group: the line, its screen, more of the line and the reserve, then what is left.
-function groupOrder4(l, role = x => x.role) { const left = l.slice(), out = [], first = k => { const i = left.findIndex(x => role(x) === k);return i < 0 ? null : left.splice(i, 1)[0]; };while (left.length) for (const ks of [['line'], ['screen'], ['line', 'air'], ['reserve', 'air', 'reconf', 'raid', 'recon', 'escort', 'train']]) { let x = null;for (const k of ks) if (!x) x = first(k);if (x ||= left.shift()) out.push(x); }return out; }
+function groupOrder4(l, role = x => x.role) {
+ const left = l.slice(), out = [], first = (k, big) => { let i = left.findIndex(x => role(x) === k && !!x.giant === !!big);if (i < 0) i = left.findIndex(x => role(x) === k);return i < 0 ? null : left.splice(i, 1)[0]; };
+ while (left.length) for (const [n, ks] of [['line', 'air'], ['screen'], ['line', 'air'], ['reserve', 'line', 'air', 'reconf', 'raid', 'recon', 'escort', 'train']].entries()) { let x = null;if (n === 0 && left.some(x => x.giant)) x = left.splice(left.findIndex(x => x.giant), 1)[0];if (n === 3 && !left.some(x => x.giant && out.length)) ks.splice(1, 1);for (const k of ks) if (!x) x = first(k);if (!x && left.length) x = left.splice(Math.max(0, left.findIndex(x => !x.giant)), 1)[0];if (x) out.push(x); }return out;
+}
 const GROUP_FORM = Object.freeze({raid: 'column', recon: 'column', train: 'column', escort: 'column', reserve: 'wedge', air: 'abreast', screen: 'abreast'});
 // The mark of a group the game made up (t.made = {for, sig}): as long as it is as it was made. Anything the player changes in it (a ship, its role, its formation, its name) makes it his own, and it is not taken apart again.
 const tgSig = t => [t.role || '', t.formation || '', t.customName ? t.name : '', ...(t.ships || []).map(s => s.id)].join('|');

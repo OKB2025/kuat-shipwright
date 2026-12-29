@@ -11,7 +11,7 @@ const deal=(l,o)=>J(R.dealGroups(l,o)).map(g=>({...g,k:g.ids.map(id=>id.replace(
 for(const f of NAVIES)test(`${f}: an auto fleet has one class to a group, and every ship of it is in one, whatever the mission`,()=>{
  for(const scale of ['standard','large'])for(const st of ['attack','control','defend']){
   const l=GROUPS(`voyAutoOrbat('${f}','${scale}',R.rng(7),{stance:'${st}'})`),at=`${f} ${scale} ${st}`;
-  assert.ok(l.length>1,at);for(const g of l){assert.equal(new Set(g.k).size,1,`${at}: ${g.name} ${g.k}`);assert.ok(g.k.length>1&&g.k.length<=8,`${at}: ${g.name} has ${g.k.length}`);assert.equal(g.made,st,at);assert.ok(R.TF_ROLES[g.role]);}
+  assert.ok(l.length>1,at);for(const g of l){assert.equal(new Set(g.k).size,1,`${at}: ${g.name} ${g.k}`);assert.ok(g.k[0]==='lucrehulk'?g.k.length===1:g.k.length>1&&g.k.length<=(['line','reserve'].includes(g.role)?4:8),`${at}: ${g.role} ${g.k}`);assert.equal(g.made,st,at);assert.ok(R.TF_ROLES[g.role]);}
   const ids=l.flatMap(g=>g.ids);assert.equal(new Set(ids).size,ids.length,at);assert.ok(l.some(g=>g.role==='line'),at);
   if(st!=='attack')assert.ok(!l.some(g=>g.role==='raid'),`${at}: nobody raids`);
  }
@@ -68,7 +68,7 @@ test('the staff gives a screen a group to keep by, and a ship moved by the playe
  const q=world(),g=mine(q)[0];R.splitGroup(q,g.id,[g.units[1]]);assert.equal(g.made,undefined);
 });
 test('a campaign fleet starts with whole groups of several jobs, and its groups are the game\'s own in its battles',()=>{
- for(const f of NAVIES){const l=GROUPS(`msStartFleet('${f}')`);assert.ok(l.length>=5&&l.length<=8,`${f}: ${l.length} groups`);assert.ok(new Set(l.map(g=>g.role)).size>=3,`${f}: ${l.map(g=>g.role)}`);assert.ok(new Set(l.flatMap(g=>g.k)).size>=2,f);assert.ok(l.every(g=>g.made==='attack'&&new Set(g.k).size===1));}
+ for(const f of NAVIES){const l=GROUPS(`msStartFleet('${f}')`);assert.ok(l.length>=5&&l.length<=8,`${f}: ${l.length} groups`);assert.ok(new Set(l.map(g=>g.role)).size>=3,`${f}: ${l.map(g=>g.role)}`);if(f==='cis')assert.ok(l.some(g=>g.k[0]==='lucrehulk'));assert.ok(new Set(l.flatMap(g=>g.k)).size>=2,f);assert.ok(l.every(g=>g.made==='attack'&&new Set(g.k).size===1));}
  run(`globalThis.ob=msStartFleet('empire');globalThis.gone=voyObTgs(ob)[0];msRemoveShip({},{t:gone,sh:gone.ships[1]})`);assert.equal(app('R.tgMade(gone)'),'attack','a ship lost in battle does not make it the player\'s');
 });
 test('groups in different systems, or kept back from the sortie, are not mixed',()=>{
@@ -111,4 +111,15 @@ test('the squadrons told off to look for the enemy fly as a wing of their own, a
 test('scouts that are out looking for the enemy stay the group they are when the mission changes',()=>{
  const w=world(),g=mine(w).find(g=>g.role==='recon'),k=g.units.slice();for(const id of k)w.units.get(id).pos[0]+=80000;
  R.orderStance(w,0,{kind:'defend'});sound(w);assert.deepEqual(J(w.groups.get(g.id).units),J(k));assert.equal(w.groups.get(g.id).role,'recon');assert.equal(g.made,'defend');assert.ok(mine(w).every(x=>x.made==='defend'));assert.equal(w.sides[0].regroup,null);
+});
+test('what the user said of the classes: the Acclamator carries and lands, the Proclamator escorts, Imperials go in fours, a Lucrehulk is the middle of a Separatist fleet',()=>{
+ for(const [scale,o] of [['standard',''],['large',''],['decisive',''],['standard',',target:30000']])for(const st of ['attack','control','defend']){
+  const of=f=>GROUPS(`voyAutoOrbat('${f}','${scale}',R.rng(7),{stance:'${st}'${o}})`),rep=of('republic'),emp=of('empire'),cis=of('cis'),at=`${scale}${o} ${st}`;
+  for(const g of rep){if(g.k.includes('acclamator'))assert.equal(g.role,'train',at);if(g.k.includes('proclamator'))assert.ok(['screen','escort'].includes(g.role),`${at}: ${g.role}`);}
+  if(scale==='decisive')assert.ok(rep.some(g=>g.k.includes('acclamator'))&&rep.some(g=>g.k.includes('proclamator')));
+  const imp=emp.filter(g=>g.k.includes('imperial'));assert.ok(imp.length>=1&&imp.length<=4&&imp.every(g=>g.k.length>=2&&g.k.length<=4),`${at}: ${imp.map(g=>g.k.length)}`);
+  const l=cis.filter(g=>g.k.includes('lucrehulk'));assert.ok(l.length>=1&&l.every(g=>g.role==='line'),at);assert.ok(cis.length>l.length+1,'others round it');
+ }
+ assert.deepEqual([C.EXAMPLE_DOCTRINES.acclamator.roles[0],C.EXAMPLE_DOCTRINES.proclamator.roles[0]],['transport','escort']);
+ const g=R.groupOrder4([{role:'line',giant:true,n:1},{role:'line',giant:true,n:2},{role:'line',n:3},{role:'line',n:4},{role:'screen',n:5},{role:'screen',n:6},{role:'reserve',n:7},{role:'raid',n:8}]).map(x=>x.n);assert.deepEqual([g[0],g[4]],[1,2],'one to a combined group');
 });

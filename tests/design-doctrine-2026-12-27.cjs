@@ -122,15 +122,16 @@ function screen(){
  run(app.slice(a,app.indexOf('\n}\n',a)+3)+app.slice(b,e)+'\nvoyDoctrineApply();',c);return c;
 }
 const jp=/[぀-ヿ㐀-鿿]/;
+// (2026-12-30 a CR90 in place of the Gozanti, which comes with a use of its own now: a transport)
 test('the screen lists every bundled design; a choice is kept on the device, reaches the designs in use, and can be taken back',()=>{
  const c=screen(),html=()=>run('voyDoctrineHTML()',c);
  assert.equal((html().match(/class="doc-row/g)||[]).length,run('voyExampleDesigns().length',c));assert.match(html().replace(/<\/?span>/g,''),/ライン・デストロイヤー · ハンター／ウイング／ライン/);
- run("for(const d of voyExampleDesigns())voy.designs.set(d.key,d);voyDoctrineClick({voy:'docpick:gozanti'});",c);assert.match(html(),/data-docset="role" data-dock="escort" aria-pressed="false"/);
+ run("for(const d of voyExampleDesigns())voy.designs.set(d.key,d);voyDoctrineClick({voy:'docpick:cr90'});",c);assert.match(html(),/data-docset="role" data-dock="escort" aria-pressed="false"/);
  run("voyDoctrineClick({docset:'role',dock:'transport'});voyDoctrineClick({docset:'role',dock:'escort'});voyDoctrineClick({docset:'type',dock:'gunboat'});",c);
- assert.deepEqual(plain(run("voy.designs.get('gozanti').info.doctrine",c)),{type:'gunboat',roles:['transport','escort']});assert.equal(run("voy.designs.get('gozanti').doctrineSet",c),true);
- assert.deepEqual(JSON.parse(c.store['yard.doctrines.v1']),{gozanti:{type:'gunboat',roles:['transport','escort']}});assert.match(html(),/トランスポート<small>主<\/small>/);
+ assert.deepEqual(plain(run("voy.designs.get('cr90').info.doctrine",c)),{type:'gunboat',roles:['transport','escort']});assert.equal(run("voy.designs.get('cr90').doctrineSet",c),true);
+ assert.deepEqual(JSON.parse(c.store['yard.doctrines.v1']),{cr90:{type:'gunboat',roles:['transport','escort']}});assert.match(html(),/トランスポート<small>主<\/small>/);
  run("voyDoctrineClick({docset:'role',dock:'transport'});",c);assert.match(html(),/エスコート<small>主<\/small>/);
- run("voyDoctrineClick({voy:'docreset'});",c);assert.equal(run("'doctrine' in voy.designs.get('gozanti').info",c),false);assert.deepEqual(JSON.parse(c.store['yard.doctrines.v1']),{});
+ run("voyDoctrineClick({voy:'docreset'});",c);assert.equal(run("'doctrine' in voy.designs.get('cr90').info",c),false);assert.deepEqual(JSON.parse(c.store['yard.doctrines.v1']),{});
  // all taken off a ship that comes with one: nothing chosen, and that is kept
  run("voyDoctrineClick({voy:'docpick:victory'});voyDoctrineClick({docset:'role',dock:'line'});voyDoctrineClick({docset:'type',dock:'lightDestroyer'});",c);assert.deepEqual(JSON.parse(c.store['yard.doctrines.v1']),{victory:{}});assert.equal(run("voyDoctrineOf('victory')",c),null);
 });

@@ -15281,6 +15281,8 @@ Object.assign(root.KS_EN.terms,{
  "艦隊の護衛": "Fleet Screen",
  "補給線護衛任務群": "Supply Line Escort Task Force",
  "キャリア任務群": "Carrier Task Force",
+ "輸送揚陸任務群": "Transport and Landing Task Force",
+ "輸送と揚陸": "Transport and Landing",
  "任務に合わせて組む": "Group for the Mission",
  "同じ級の艦を、任務ごとの群にまとめます": "Ships of one class go together, grouped for the mission",
  "自分で編成した群は、そのまま残します": "Task forces you made stay as they are",
