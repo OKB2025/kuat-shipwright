@@ -15027,11 +15027,11 @@ Object.assign(root.KS_EN.terms,{
  "車体の耐久": "Hull strength",
  "続けて撃てる砲火": "Sustained fire",
  "蓄電を使った時": "With the stored charge",
- "ミサイルと魚雷の斉射": "One salvo of missiles and torpedoes",
+ "1分のミサイルと魚雷": "Missiles and torpedoes in a minute",
  "{0} TT/秒を{1}秒": "{0} TT/s for {1} s",
  "{0} TT/分": "{0} TT/min",
  "{0} TT/秒": "{0} TT/s",
- "{0} kt/秒": "{0} kt/s",
+ "{0} MT/秒": "{0} MT/s",
  "{0} 度/秒": "{0}°/s",
  "減らない": "No limit",
  "作例の真ん中（{0}、{1}隻）": "Median of the examples ({0}, {1})",
@@ -15053,8 +15053,8 @@ Object.assign(root.KS_EN.terms,{
  "リパルサー・装輪": "Repulsor and wheeled",
  "基地・宇宙港": "Stations and ports",
  "輸送艇": "Transports",
- "反応炉の出力から艦内設備の分を引き、残りを全部砲で撃つ量の60秒分に、ミサイルと魚雷の斉射1回を足した値です。": "Sixty seconds of all the reactor's output left after the ship's systems, fired by the guns, and one salvo of missiles and torpedoes.",
- "シールドは反応炉の出力の10秒分です。装甲は外板と集中防御を足した厚さに、板の密度を掛けた値です。2つの位置の平均です。": "The shield is ten seconds of the reactor's output. The armor is the plating and the citadel together, by the density of the plate. The mean of the two places.",
+ "反応炉の出力から艦内設備の分を引き、残りを砲で撃ち続けた60秒分（砲の数と冷却が足りる所まで）に、1分に撃てるミサイルと魚雷を足した値です。": "Sixty seconds of the fire kept up on the reactor's output left after the ship's systems (as far as the guns and the cooling allow), and the missiles and torpedoes that go out in a minute.",
+ "シールドは反応炉の出力の10秒分です。装甲は外板と集中防御を足した厚さに、それぞれの板の密度を掛けた値です。2つの位置の平均です。": "The shield is ten seconds of the reactor's output. The armor is the plating and the citadel together, by the density of the plate. The mean of the two places.",
  "推力の上限で出せる加速と、艦の向きを変える速さです。2つの位置の平均です。": "The acceleration at full thrust and how fast the ship turns. The mean of the two places.",
  "格納区画に入る機数（TIE/LNの大きさで数える）と、標準の航空隊が甲板と発着口から1分に出られる数です。2つの位置の平均です。": "The craft the hangars hold (counted in TIE/LNs) and how many of the usual air wing leave by the decks and hatches in a minute. The mean of the two places.",
  "点防御の砲を全部合わせた、1秒あたりの火力です。": "All the point-defense guns together, a second.",
@@ -15069,6 +15069,6 @@ Object.assign(root.KS_EN.terms,{
  "平地で出せる最高の速さです。": "Its top speed on level ground.",
  "シールドの容量と、機体の頑丈さです。2つの位置の平均です。": "The shield's capacity and how sturdy the craft is. The mean of the two places.",
  "正面装甲と車体の耐久です。2つの位置の平均です。": "Front armor and hull strength. The mean of the two places.",
- "全部の武装を続けて撃った時に、1秒に与える損害です。": "The damage a second with every weapon firing."
+ "全部の武装を1分撃ち続けた時の、1秒あたりの損害です（ミサイルは積んでいる数まで）。": "The damage a second over a minute with every weapon firing (missiles as many as are carried)."
  });
 })(typeof window!=='undefined'?window:globalThis);
