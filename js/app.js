@@ -18250,7 +18250,7 @@ function voyNote(text, sys) { const t = voy.w?.time || 0; if (voy.notes.some(n =
 // ---------- 2026-12-28 対戦部屋: a fleet battle with a friend, by turns (user「Cloudflareの登録ができた」, docs/online-rooms-2026-12-28.md) ----------
 // The battle by turns is js/room.js (loaded when a room is first opened), the place the two devices meet at server/online-rooms/. Here: the rooms this device is in, what goes to the server and what comes back, the two fleets
 // made into one battle, and the screens. What comes from the server was written by the other player: his fleet goes through the checks of a challenge, a battle state through RoomPlay.load, and no text of it is put on the page as it is.
-const ROOM_SERVER = '';/* the address of the server, once it is put up; without one the rooms are not offered (tests give their own: window.__ksRooms) */
+const ROOM_SERVER = 'https://ks-rooms.kuat-shipwright.workers.dev';/* the address of the server (server/online-rooms); without one the rooms are not offered (tests give their own: window.__ksRooms) */
 const roomServer = () => (typeof window !== 'undefined' && window.__ksRooms || ROOM_SERVER).replace(/\/$/, '');
 const ROOM_KEY = 'yard.rooms.v1', ROOM_TURNS = [5, 10, 20, 40], ROOM_STAND = 120000/* m between the two fleets at the start ★ ours: from where a battle opens (some 59 km) it was over in 17-61 s, from here it takes the fleets half a minute longer to meet (measured 2026-12-28) */, ROOM_WAITS = [[1, '1時間'], [24, '1日'], [72, '3日'], [0, 'ずっと待つ']];
 const room = {cur: null/* the room on the screen: {code, key, seat, seen} */, view: null, game: null/* {code, b: RoomPlay.Battle} */, ws: null, busy: '', err: '', step: 0, at: 0, tab: 'list', turn: 10, wait: 24, code: '', fail: 0};

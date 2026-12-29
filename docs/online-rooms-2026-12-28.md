@@ -81,8 +81,10 @@
 
 確かめていないこと：iPhone の実機、本物の Cloudflare、Safari と Chrome の間の一致（計算は #377 でそろえてあるが、2台の実機では未確認）。
 
-## 置く時の手順
+## 置いた記録と、置き直す手順
 
-1. `server/online-rooms/` を Cloudflare に置く（`wrangler.toml` のとおり。無料のプランのまま。SQLite の Durable Objects を使う）。
-2. 置いた番地（`https://ks-rooms.….workers.dev`）を `js/app.js` の `ROOM_SERVER` に入れる。空の間は、画面に対戦部屋は出ない。
+2026-12-29 23:20（日本時間）、本人の「置く」の後に、Cloudflare の API から `ks-rooms` を置いた。番地は `https://ks-rooms.kuat-shipwright.workers.dev`（アカウントの workers.dev の名前は `kuat-shipwright` にした）。置いた中身は `server/online-rooms/worker.js` と同じ（SHA-256 が一致）、結び付け `ROOM`・`GATE`（SQLite）、`ORIGINS`、プレビューの番地は無効、と API で確かめた。**本物のサーバーに2台でつなぐ試しは、まだ**（作業をした環境から、この番地への通信が許されていないため）。
+
+1. `server/online-rooms/worker.js` を直したら、同じ名前で置き直す（`wrangler.toml` のとおり。無料のプランのまま。移行 `v1` は済んでいるので、2度目からは付けない）。
+2. 番地は `js/app.js` の `ROOM_SERVER`。空にすると、画面から対戦部屋が消える。
 3. `node scripts/update-asset-manifest.cjs`。
