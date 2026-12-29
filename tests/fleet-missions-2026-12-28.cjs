@@ -135,10 +135,10 @@ test('a ring with a move in it goes round no faster than its moves, and a change
  const {w}=near3();run(w,3);const f=R.flowOf([['far',['all_sides','strike_all']]]),id=k=>Object.keys(f.nodes).find(i=>f.nodes[i].k===k);f.nodes[id('strike_all')].out.next=id('all_sides');R.setStance(w,0,{doctrine:{...R.stanceInfo(w,0).doctrine,flow:f}});run(w,60);const p=plays(w);assert.ok(p.length>=1&&p.length<=3,p.join());
  doc(w,[['far',['screen?']],['guns',[]]]);run(w,3);assert.equal(w.battles.get(5).flow[0].st!=='run',true);
 });
-test('until he is found the main body stands still: only the light groups and the scouts look; with neither nor craft the lightest goes after a minute, and nobody waits for ever',()=>{
+test('until he is found the main body stands still: only the light groups and the scouts look; with neither nor craft the lightest goes after five minutes',()=>{
  const blind=b=>{for(const u of b.w.units.values())if(u.side===1)u.warp={};},at=(b,n)=>mid(b.w,b.g(n));
  let b=battle({A:[['victory'],['arquitens_546']],B:[['munificent']],d:200,air:false});blind(b);let a=at(b,'A1'),c=at(b,'A2');run(b.w,40);assert.ok(flat(a,at(b,'A1'))<2,'the main body stays');assert.ok(flat(c,at(b,'A2'))>2,'the light one looks');assert.equal(R.missionNow(b.g('A1')).now,'敵の場所を待つ');
- b=battle({A:[['imperial2'],['victory']],B:[['munificent']],d:200,air:false});blind(b);a=at(b,'A1');c=at(b,'A2');run(b.w,45);assert.ok(flat(c,at(b,'A2'))<2);run(b.w,60);assert.ok(flat(a,at(b,'A1'))<2);assert.ok(flat(c,at(b,'A2'))>2,'the lightest');
+ b=battle({A:[['imperial2'],['victory']],B:[['munificent']],d:200,air:false});blind(b);a=at(b,'A1');c=at(b,'A2');run(b.w,285);assert.ok(flat(c,at(b,'A2'))<2);run(b.w,60);assert.ok(flat(a,at(b,'A1'))<2);assert.ok(flat(c,at(b,'A2'))>2,'the lightest');
 });
 test('a group says in a few words why it does what it does',()=>{
  const {w}=near3();run(w,8);const q=R.stanceInfo(w,0).groups;assert.ok(q.every(g=>typeof g.cue==='string'&&g.cue.length<=14));assert.ok(q.some(g=>g.cue));
