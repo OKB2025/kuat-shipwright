@@ -35273,7 +35273,7 @@ function layTile(m, I, J) {
  for (let c = 0; c < n * n; c++) { const k = (c >> 5) * X + (c & 31), a = H[k], b = H[k + 1], d = H[k + X], e = H[k + X + 1];
   slope[c] = Math.atan(hyp(Math.max(Math.abs(b - a), Math.abs(e - d)), Math.max(Math.abs(d - a), Math.abs(e - b))) / s) / RAD;deep[c] = Math.max(0, W[k] - a, W[k + 1] - b, W[k + X] - d, W[k + X + 1] - e);mid[c] = (a + b + d + e) / 4;const gx = b + e - a - d, gy = d + e - a - b, g = hyp(gx, gy);if (g > 0) { fall[2 * c] = gx / g;fall[2 * c + 1] = gy / g; } }
  for (let r = 0; r < n / 2; r++) for (let c = 0; c < n / 2; c++) { const p = 2 * r * n + 2 * c, q = [p, p + 1, p + n, p + n + 1], x = (x0 / 2 + c + .5) * m.cell, y = (y0 / 2 + r + .5) * m.cell, i = r * n / 2 + c;let wood = m.wood(x, y);
-  if (wood && m.clear.some(z => hyp(z[0] - x, z[1] - y) < 165)) wood = false;/* about an objective the ground is open */
+  if (wood && m.clear.some(z => hyp(z[0] - x, z[1] - y) < z[2])) wood = false;/* about an objective and where one comes down the ground is open */
   if (wood && land.stand) { const g = land.stand(x, y);if (g) { (gap ||= new Float32Array(n * n).fill(99));(see ||= new Float32Array(t.length).fill(100))[i] = g.sight;(tall ||= new Float32Array(t.length).fill(WOOD_M))[i] = g.tall * .8;for (const k of q) gap[k] = g.gap; } }
   t[i] = q.filter(k => deep[k] > LAND.manWade).length > 1 ? 3 : q.filter(k => slope[k] > LAND.climb).length > 1 ? 2 : wood ? 1 : 0;if (gap && t[i] !== 1) for (const k of q) gap[k] = 99; }
  for (const z of m.blocks) blockTile(z, x0, y0, slope);
@@ -35418,7 +35418,7 @@ function freePlaces(m, seed) {
  // Where the land has no such places, those that are missing go to wherever one can stand near by, and the map says so.
  m.poor = best?.n !== 4;best ||= {O: null, ax: [0, 1], at: (back, x) => [FAR.o[0] + x, FAR.o[1] + back]};const spot = (z, p) => z ? navMid(z.c) : ringTo(p, c => vAt(K, c) > 0 && (!best.O || linked(K, best.O.c, c)), 120) || (best.O ? navMid(best.O.c) : [...p]);
  const o = spot(best.O, FAR.o), a = spot(best.A, best.at(-.35 * P.space, -.94 * P.space)), z = spot(best.B, best.at(-.35 * P.space, .94 * P.space)), goal = P.goal ?? 2, side = [a, z], pos = [0, 1, 2].map(i => i === goal ? o : side.shift());
- m.objectives = pos.map((p, i) => ({id: i, name: '目標' + 'ABC'[i], pos: p, owner: null, prog: 0, by: null}));m.lz = spot(best.lz, best.at(P.land, 0));m.ring = Math.max(OBJ_RADIUS, P.wide * .6);turnAxis(m);m.clear = pos.map(p => [...p]);anewAt(m, pos, 165);
+ m.objectives = pos.map((p, i) => ({id: i, name: '目標' + 'ABC'[i], pos: p, owner: null, prog: 0, by: null}));m.lz = spot(best.lz, best.at(P.land, 0));m.ring = Math.max(OBJ_RADIUS, P.wide * .6);turnAxis(m);m.clear = [...pos.map(p => [...p, 165]), [...m.lz, 350]];anewAt(m, pos, 165);anewAt(m, [m.lz], 350);
 }
 // The tiles about these places are laid anew when they are next asked for.
 function anewAt(m, l, r) { const old = new Set();for (const p of l) for (const [i, j] of [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]]) old.add(tileKey(navOf(p[0] + i * r, p[1] + j * r)));for (const k of old) m.tiles.delete(k);m.lastK = -1;for (const K of m.goers.values()) { for (const k of old) K.tiles.delete(k);K.flows.clear();K.ways.clear();K.nets.clear();K.links.clear();K.lastK = -1; } }
@@ -35825,6 +35825,8 @@ function wayOn(b, u) {
  const way = wayTo(b, u, fitTo(goer(b, u), to, u.pos));return way?.length ? [u.pos, ...way] : null;
 }
 // The squares (LAND.step wide, 60 in a row) this unit can get to from where it is: 1, else 0.
+// How steep the ground may be for a unit (degrees) and how deep the water (m).
+const legsOf = (b, u) => { inField(b.map);const K = goer(b, u);return {climb: K.climb, wade: K.wade}; };
 function canGo(b, u, at = null/* on a field without an edge: may it be there? */) { if (MAP.free) { const K = goer(b, u);return at ? vAt(K, navOf(at[0], at[1])) > 0 : null; }const K = goer(b, u), z = K.comp[navOf(u.pos[0], u.pos[1])] || 0;K.can ||= new Map();let a = K.can.get(z);if (!a) K.can.set(z, a = Uint8Array.from(K.comp, c => c > 0 && (!z || c === z) ? 1 : 0));return a; }
 // The battalion a platoon goes with (u.bn), changed until its first vehicle is down: one of its regiment that is here, or null for the regiment itself.
 function attach(b, id, bn) { const u = b.units.find(x => x.id === id), s = u?.src;if (!u?.line || !s || b.phase !== 'deploy' && (u.landed || u.n > 0) || bn !== null && !b.units.some(x => x.side === u.side && x.src?.tag === s.tag && x.src.ri === s.ri && x.src.bi === bn)) return false;u.bn = bn;return true; }
@@ -36249,9 +36251,11 @@ function rankTick(b, sd, dt) {
   if (L.state === 'volley') { if (d > RANK.fire + 25 && b.time - L.t > 6) { L.state = 'march';L.t = b.time; }else if (!L.stand && b.time - L.t > RANK.halt && d > RANK.close && stood >= RANK.lost) { L.state = 'march';L.t = b.time;L.on = d; } }
   else if (d <= RANK.fire && !(L.on > 0 && d > Math.max(RANK.close, L.on - 60))) { L.state = 'volley';L.t = b.time;L.on = 0; }
   if (who) L.h = angleOff(L.h + clamp(angleOff(Math.atan2(who.pos[1] - L.at[1], who.pos[0] - L.at[0]) - L.h), -.03 * dt, .03 * dt));
-  if (L.state !== 'march' || L.stand || stood < RANK.lost) continue;
+  // Its objective is contested: it goes for the nearest of the others there, also one that stands in defence; that one goes back to its place after it.
+  const o = b.map.objectives[L.obj], foe = MAP.free && b.open ? rivalAt(b, o, sd.id, L.at) : null, back = L.stand && !foe && L.home && hyp(L.home[0] - L.at[0], L.home[1] - L.at[1]) > 60;if (L.stand && foe) L.home ||= [...L.at];
+  if (L.state !== 'march' || L.stand && !foe && !back || stood < RANK.lost) continue;
   // It goes on as fast as those that keep their places can, along the way to the objective.
-  const o = b.map.objectives[L.obj], K = goer(b, own[0]), to = L.x ? behindOf(sd, o.pos, 0, L.x * .3) : o.pos, g = navOf(to[0], to[1]);if (L.to !== g || !L.path) { L.to = g;const q = L.x ? fitTo(K, to, L.at) : to;L.path = wayTo(b, {go: K, pos: L.at}, q) || [q]; }
+  const K = goer(b, own[0]), to = foe ? foe.pos : back ? L.home : L.x ? behindOf(sd, o.pos, 0, L.x * .3) : o.pos, g = navOf(to[0], to[1]);if (L.to !== g || !L.path) { L.to = g;const q = L.x || foe || back ? fitTo(K, to, L.at) : to;L.path = wayTo(b, {go: K, pos: L.at}, q) || [q]; }
   let lag = 0;for (const u of front) { const p = rankAt(b, u);lag += Math.min(120, hyp(p[0] - u.pos[0], p[1] - u.pos[1])); }lag /= Math.max(1, front.length);let go = RANK.pace * Math.max(0, 1 - lag / 50) * dt * (vAt(K, navOf(L.at[0], L.at[1])) || .5);
   walkLine(L, go, dt, !who);
  }
@@ -37694,6 +37698,14 @@ function airTick(b) {
   b.fx.push({t: b.time, at: [...a.at], k: 'air', side: a.side});
  }
 }
+// 2026-12-30 The enemy who stands within an objective's ring, so that nobody holds it, and is nearest to p (null: none).
+function rivalAt(b, o, side, p) {
+ let e = null, bd = Infinity;if (o.by !== 'contested') return null;for (const x of b.units) { if (x.side === side || !onField(x) || hyp(x.pos[0] - o.pos[0], x.pos[1] - o.pos[1]) >= ringOf(b.map)) continue;const d = hyp(x.pos[0] - p[0], x.pos[1] - p[1]);if (d < bd) { bd = d;e = x; } }return e;
+}
+// Those who have come to a contested objective and see nobody go for the nearest of its other holders: in a ring as wide as this one two sides stood for hours without a shot.
+function clearOut(b, sd, mine) {
+ for (const u of mine) { if (u.order.type !== 'capture' || u.fixed || u.hq || u.kind === 'fort' || REAR.has(dutyOf(u)) || u.kind === 'veh' && aboardOf(b, u).length && u.apc) continue;const o = b.map.objectives[u.order.obj];if (!o || hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]) > 1.3 * ringOf(b.map)) continue;const e = rivalAt(b, o, sd.id, u.pos);if (e) setOn(u, e); }
+}
 function objectivesTick(b, dt) {
  for (const o of b.map.objectives) {
   const here = [0, 0];for (const u of b.units) if (onField(u) && hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]) < ringOf(b.map)) here[u.side] += unitValue(u);
@@ -37740,10 +37752,10 @@ function resultText(b) { const r = b.result;return r ? `${b.sides[r.winner].name
 function think(b, sd) {
  const mine = b.units.filter(u => u.side === sd.id && onField(u) && u.kind !== 'fort' && !u.fixed && !u.sky && !u.lift/* on its way to a craft (pickUp) */ && (sd.ai || !u.byHand) && (!b.depth || led(b, u))/* 2026-12-28 those its command posts reach, and whose turn it is to fight */), objs = b.map.objectives, vis = b.units.filter(e => sd.vis.has(e.id) && onField(e) && !e.P?.blade/* 2026-12-27 nobody is sent after one person */);
  // 2026-12-27 Taken by surprise: those that are not at the place that is struck stay where they are for a while (they fire at what they see).
- if (b.surprise && sd.role === 'defend') { if (b.alarm == null && vis.length) { b.alarm = b.time;logB(b, `${sd.name}：奇襲を受けた`, sd.id); }if (b.alarm == null || b.time < b.alarm + b.surprise) { const g = goalOf(b);for (let i = mine.length - 1; i >= 0; i--) { const u = mine[i];if (hyp(u.pos[0] - g.pos[0], u.pos[1] - g.pos[1]) > 450) { if (u.order.type !== 'hold') halt(u);mine.splice(i, 1); } } } }
+ if (b.surprise && sd.role === 'defend') { if (b.alarm == null && vis.length) { b.alarm = b.time;logB(b, `${sd.name}：奇襲を受けた`, sd.id); }if (b.alarm == null || b.time < b.alarm + b.surprise) { const g = goalOf(b);for (let i = mine.length - 1; i >= 0; i--) { const u = mine[i];if (hyp(u.pos[0] - g.pos[0], u.pos[1] - g.pos[1]) > Math.max(450, MAP.free ? ringOf(b.map) : 0)) { if (u.order.type !== 'hold') halt(u);mine.splice(i, 1); } } } }
  if (b.map.land) { const guns = mine.filter(artillery);if (guns.length && guns.length < mine.length) { leadGuns(b, sd, guns);for (const u of guns) mine.splice(mine.indexOf(u), 1); } }
- if (b.map.land && sd.way) lead(b, sd, mine, vis);
- else if (b.map.land) thinkLand(b, sd, mine, vis);
+ if (b.map.land && sd.way) { lead(b, sd, mine, vis);if (MAP.free) clearOut(b, sd, mine); }
+ else if (b.map.land) { thinkLand(b, sd, mine, vis);if (MAP.free) clearOut(b, sd, mine); }
  else if (sd.role === 'attack') {
   // One objective at a time for the whole force: the one not yet held nearest the force's centre.
   const todo = objs.filter(o => o.owner !== sd.id), cx = mine.reduce((n, u) => n + u.pos[0], 0) / Math.max(1, mine.length), cy = mine.reduce((n, u) => n + u.pos[1], 0) / Math.max(1, mine.length);
@@ -38058,7 +38070,7 @@ const landingAt = (w, sys) => (w.landings || []).filter(L => L.sys === sys).slic
 const onField_ = f => typeof f !== 'function' ? f : function (x, ...a) { const m = x?.map?.W ? x.map : x?.W && x?.t ? x : null;if (m) inField(m);return f(x, ...a); };
 const ALL = {VD_FORMAT, VD_VERSION, PLATFORMS, DRIVES, BODY_FORMS, MOUNTS, VWEAPONS, VD_LIMITS, VD_K, EXAMPLE_KEYS, normalizeVehicleDesign, groundWeapon, vehicleStats, exampleDesign, vehicleKey, registerVehicleDesign, vehicleProfile,
  recordsFor, FIRES, firesOf, prepare, fireAt, firesLeft, LOB, lobWay, artillery, artilleryOf, heaviest, landable, dutyOf, MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
- gunsStep, lobFire, DEPTH, TASKS, depthForces, depthOf, depthOrder, depthUnit, DRILL_STEPS, drillConfig, campaignDrill, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, SWIFT, aside, FLIGHT, SHIP_DOWN, shipLift, shipCraft, shipSpot, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, wholeOf, BIRD, birdLoads, birdOf, birdsOf, SQUAD, DRILL, makeArmy, clashConfig, armyFor, SITES, WAVE, HOP, MEN_NAME, MISSIONS, MARCH, companies, DEEP, RANK, RAID, JEDI, INFANTRY, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyWays, skyLanders, landerAt, AIR, FLAK, CORPS, standby, groundAt, skyFree, airOf, byAir, SKYFIRE, SKY_GUARD, CRAFT_WAY, craftWay, skyGun, skyRole, skyMarks, skyRow, skyShot, skyRate, skyHeavy, fieldOf, skyView, skySweep, skyLine, skyMuzzle, garrisonLeft, SUPPORT, supportOver, supportShip, skyThere, skyPlace, skyField, skyPost, skyDuty, holdFor, landNow, setYield, holdLanding, bombard, shipGone, shipAway};
+ gunsStep, lobFire, DEPTH, TASKS, depthForces, depthOf, depthOrder, depthUnit, DRILL_STEPS, drillConfig, campaignDrill, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, SWIFT, aside, FLIGHT, SHIP_DOWN, shipLift, shipCraft, shipSpot, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, wholeOf, BIRD, birdLoads, birdOf, birdsOf, SQUAD, DRILL, makeArmy, clashConfig, armyFor, SITES, WAVE, HOP, MEN_NAME, MISSIONS, MARCH, companies, DEEP, RANK, RAID, JEDI, INFANTRY, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, legsOf, reinforce, skyWays, skyLanders, landerAt, AIR, FLAK, CORPS, standby, groundAt, skyFree, airOf, byAir, SKYFIRE, SKY_GUARD, CRAFT_WAY, craftWay, skyGun, skyRole, skyMarks, skyRow, skyShot, skyRate, skyHeavy, fieldOf, skyView, skySweep, skyLine, skyMuzzle, garrisonLeft, SUPPORT, supportOver, supportShip, skyThere, skyPlace, skyField, skyPost, skyDuty, holdFor, landNow, setYield, holdLanding, bombard, shipGone, shipAway};
 for (const k of Object.keys(ALL)) if (k !== 'makeMap' && k !== 'createBattle') ALL[k] = onField_(ALL[k]);
 ALL.makeMap = (seed, kind, biome, lie) => { inField(null);return makeMap(seed, kind, biome, lie); };ALL.whereOf = whereOf;ALL.groundOf = groundOf;ALL.placeOf = placeOf;ALL.terrainShares = terrainShares;ALL.FIELD = FIELD;return ALL;
 })();
