@@ -137,12 +137,12 @@
   },
   "arquitens_546": {
    "combat": {
-    "sha256": "c55bc20f0624a4a3e38ebad403359fa76f7fd8ed2f42ed87ea269d2f4cf944eb"
+    "sha256": "41b6148cb22b55db91394c46d900fdd4e11c970ada3b602deff7b0dff038db9c"
    },
    "design": {
-    "sha256": "b806e023ca35f4b42f65eedee261ed95c856b7499b23f23d99d9107dd854090f",
-    "jsonSha256": "df4b24d42db67c44afb98b485a2ffe7da8fcd8d869f3834b468861e6bf36eb8b",
-    "blueprintSha256": "34f92e9dd9c8d88209eda0d889face8db7dcab1854f54ad69da215c404cb2355"
+    "sha256": "815c57e5289ce9536ccaefcad4d4fa78b3f90c24130f807a4424860a88b0a7ce",
+    "jsonSha256": "5ddb940800ea22201f2650e07043d8ebdd8c3c14c27f74d36b9c003e4b3f5296",
+    "blueprintSha256": "00968ae191100f2610b85d29c23c33e58dee92f62212d1db936c54e9b6caa26e"
    },
    "listing": {
     "name": "Arquitens-class Command Cruiser (Type 546)",
@@ -946,16 +946,16 @@
   },
   "dominator": {
    "combat": {
-    "sha256": "8ed2d06ec75af9dda21dfc1eca47f45fd941fba2f6da58be83cc614f52be1707"
+    "sha256": "da9e07e603044ff922f851a5f80ac12bcaa0d72d70317b54a468abd4435f4896"
    },
    "design": {
-    "sha256": "8e19375b5e5eb1e8c29e9e9758ab8ef8184a47b6a98674caccf92265c4a26b49",
-    "jsonSha256": "10a4c12d61c7c5a2dfd647b804e467480a07720bfe13db62303b6db946fdfea9",
-    "blueprintSha256": "f2daba626d7e80ca2bf3e212c769aa075a1535bdbd7924519106c8fb3c72d170"
+    "sha256": "be0481b9489f04527cf2de8716a3ed7fce488c070f785f7149b820a75c80d85e",
+    "jsonSha256": "43aaa60e7aa509acedf019246d08cb7cf4a4ca0a6ffcdc56cd8f21781a1a1a2a",
+    "blueprintSha256": "154d0597e5e299596f02fb4299d97579287db59bd7aabc8fd7cf148a86cc156a"
    },
    "prepared": {
-    "sha256": "4711b87f3947a895c8e47ca13a0a56caa588c86be4b9d7a13d6dd0a8537f4d5c",
-    "jsonSha256": "295128c1f0ac428e6e995bb17dfc3e19f8f679746e26829d51b3a8a4aa7fd4da"
+    "sha256": "bfd70bc9dda524d448c4638a154655c884cf852462336cc8952040a6d53cc52b",
+    "jsonSha256": "3864fd31d91be4c3d1debdfdad58d4327b7ef22c135b47731e9a305c4e46e9ea"
    },
    "listing": {
     "name": "ドミネーター級スター・デストロイヤー",
@@ -3170,11 +3170,11 @@
   "acclamator": "59db06e1d67a17cc",
   "allegiance": "ccbbedc7039799ab",
   "aril_freighter": "851dcf0e411425ab",
-  "arquitens_546": "3258626d954fcb93",
-  "arquitens_republic": "a4ec81fcc6ecc770",
+  "arquitens_546": "8d2e138c040836d8",
+  "arquitens_republic": "c29770c0baf840d0",
   "brahatok": "7a096b91e2a60533",
   "bulk_freighter": "6236ae3351e9faa5",
-  "c9979_lander": "4fb27497901f645e",
+  "c9979_lander": "de8ac56b81a131d8",
   "cargo_spaceship": "f16d1562703b4121",
   "charger_c70": "a8bf6baaef9c27a0",
   "chi_dropship": "bd4ead46ff294633",
@@ -3183,7 +3183,7 @@
   "consular": "a3fe0a448778d8df",
   "container_transport": "d48a619c756ff480",
   "cr90": "df69203f04d96c27",
-  "dominator": "f19f1b3d679603b4",
+  "dominator": "e160349b80eea62a",
   "dp20": "faf0d2cab941060d",
   "dreadnaught": "1ec4bea5cec3c1fc",
   "dreadnaught_vwing": "bd37788b3b41af56",
@@ -3207,7 +3207,7 @@
   "kuat_harbor_tier_l": "6d61803fd58c6f4a",
   "kuat_harbor_tier_m": "2cb4cfe998f73584",
   "kuat_harbor_tier_xl": "80aaca78b7ed4edb",
-  "kuat_ring_gate": "bbf85245d0ee5aa6",
+  "kuat_ring_gate": "929d5917c18e276c",
   "lucrehulk": "9b09506f1622ac8a",
   "marauder": "9356ed722b488e86",
   "mc70": "10b3a6db402f5826",
