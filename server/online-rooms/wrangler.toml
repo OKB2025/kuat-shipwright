@@ -1,0 +1,21 @@
+# 対戦部屋のサーバー（docs/online-rooms-2026-12-28.md）。鍵や合言葉はここに書かない。
+name = "ks-rooms"
+main = "worker.js"
+compatibility_date = "2026-07-30"
+workers_dev = true
+preview_urls = false
+
+[vars]
+ORIGINS = "https://okb2025.github.io"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[durable_objects.bindings]]
+name = "GATE"
+class_name = "Gate"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room", "Gate"]
