@@ -4299,7 +4299,7 @@ root.KS_EN={
   "<b>「命令」</b>を押すと、3D視点の上に<b>艦隊指揮</b>の窓が開きます。3D視点は動いたままで、画面の艦をタップして選び、窓のボタンで命令します。窓の<b>「作戦マップ」</b>を押すと宙域全体の地図に替わり、<b>「閉じる」</b>で窓を閉じます。窓を閉じている間も、画面の艦や番号札から直接命令できます。": "Press <b>“Orders”</b> to open the <b>Fleet Command</b> window over the 3D view. The view keeps running: tap a ship on the screen to select it and give orders with the buttons of the window. <b>“Operations Map”</b> in the window switches to the map of the whole sector, and <b>“Close”</b> closes the window. With the window closed you can also command straight from the ships and the numbered tags on the screen.",
   "部隊は画面の右端の<b>番号札</b>か、艦をタップして選びます（1回目でその<b>任務群</b>、2回目でその<b>艦</b>）。選んだまま<b>敵艦</b>（位置を確定していない敵は<b>「敵 未確認」</b>の印）をタップすると攻撃し、<b>何もない所</b>をタップすると艦隊がその向きへ変針して進みます（押している間、進路の線と上下の角度が出ます。艦隊から離れた上のほうは上昇、下のほうは下降、視点を横へ倒すともっと急な向きも選べます）。右下のボタンで自動交戦・待機・陣形・護衛・発艦を命じます。出力配分や照準部位は<b>「その他」</b>にあります。味方艦が射線上にいると主砲は撃てず、艦どうしがぶつかると損傷します。": "Select a force with its <b>numbered tag</b> at the right edge or by tapping a ship (the first tap takes its <b>task group</b>, the second the <b>ship</b>). Then tap an <b>enemy ship</b> to attack it (one whose position is not fixed is marked <b>“Enemy, unconfirmed”</b>), or an <b>empty place</b> to turn the fleet that way (while you press, a line shows the course and how far up or down it leads; well above the fleet it climbs, well below it dives, and with the view tilted to the side steeper courses are in reach). The buttons at the lower right order engaging at will, holding, formations, escorting and launching. Power and aim are under <b>“Other”</b>. Main guns hold fire while a friendly ship is in the way, and ships that collide are damaged.",
   "敵を攻撃する": "Attack the Enemy",
-  "「閉じる」を押して戦場に戻る": "Press “Close” to return to the battle",
+  "「×」を押して戦場に戻る": "Press × to return to the battle",
   "飛行隊の番号札を押す": "Press the squadrons' numbered tag",
   "番号札を押して部隊を選ぶ": "Press a numbered tag to select a force",
   "視点を引くか回して、狙う敵艦（赤い印）を画面に入れてタップします。": "Pull the view back or turn it to bring the enemy ship (red mark) onto the screen, then tap it.",
@@ -13139,7 +13139,7 @@ Object.assign(root.KS_EN.terms,{"充電区画の最大出力": "Charging Zones F
   "この引き金で撃つ砲はありません。": "No gun is on this trigger.",
   "タップした面に半分沈めて据える円形の関節です。外側の面に置いた構造物が、この関節と一緒に動きます。その先にまた関節と構造物を置いて、地面まで届く脚を 2 本以上組むと、地上の公試で歩きます。向きは置いた後に回転で変えます。支えられる重さ・使う電力はまだ計算しません。": "A round joint, set half sunk into the tapped surface. A structure set on its outer face moves with it. Add more joints and structures beyond it; with two or more legs that reach the ground the vehicle walks in the ground trial. Turn it with the rotate tool after placing it. The weight it carries and its power use are not calculated yet.",
   "タップした面に据える円い台です。上に置いた部品や砲が、左右と上下に一緒に向きます。砲を 1 門ずつ動かす台にも、首にも使えます。動く範囲は、置いた後に「旋回台の動き」で決めます。支えられる重さ・使う電力はまだ計算しません。": "A round mount set on the tapped surface. The parts and guns set on it turn with it, left and right, up and down. Use it to aim guns one by one, or as a neck. Set how far it turns in \"Mount Motion\" after placing it. The weight it carries and its power use are not calculated yet.",
-  "正面（機首方向）に向けて取り付けます。旋回台に載せると、台と一緒に左右・上下へ向きます。1発あたりの威力は口径（内径）で、射程は砲身の長さで決まります。砲身の外径は口径 ÷ 0.75 です。追尾ノズルはロックオンした標的へ数度だけ向きを変えて当てますが、毎秒1発より速く撃てません。そのままのノズルは連射できますが、速くするほど命中率が下がり、電力・ガス・発熱が増えます。": "It is mounted facing forward. On a traverse mount it turns with the mount, left and right, up and down. The bore (inside diameter) sets the power of each shot and the length of the barrel sets the range; the tube is the bore ÷ 0.75 across. A tracking nozzle turns the bolt a few degrees onto a locked target but cannot fire faster than once a second. A plain nozzle can fire faster, but the faster it fires the less it hits and the more power, gas and heat it takes.",
+  "初めは正面（機首方向）を向きます。「砲の向き」で、置く前も後も回せます。旋回台に載せると、台と一緒に左右・上下へ向きます。1発あたりの威力は口径（内径）で、射程は砲身の長さで決まります。砲身の外径は口径 ÷ 0.75 です。追尾ノズルはロックオンした標的へ数度だけ向きを変えて当てますが、毎秒1発より速く撃てません。そのままのノズルは連射できますが、速くするほど命中率が下がり、電力・ガス・発熱が増えます。": "It faces forward at first; \"Gun Direction\" turns it, before or after it is placed. On a traverse mount it turns with the mount, left and right, up and down. The bore (inside diameter) sets the power of each shot and the length of the barrel sets the range; the tube is the bore ÷ 0.75 across. A tracking nozzle turns the bolt a few degrees onto a locked target but cannot fire faster than once a second. A plain nozzle can fire faster, but the faster it fires the less it hits and the more power, gas and heat it takes.",
   "ノズルがあるため、脚では歩かず、ノズルで進みます。": "It has nozzles, so it moves on them and does not walk.",
   "ノズルがないため公試には出られません。脚で歩く公試は、「車両」として作った設計で行えます。": "No nozzles, so no trial. A trial on legs is open to designs begun as a \"Vehicle\".",
   "ノズルがないため公試には出られません。車輪で走る公試は、「車両」として作った設計で行えます。": "No nozzles, so no trial. A trial on wheels is open to designs begun as a \"Vehicle\".",
@@ -14655,7 +14655,7 @@ Object.assign(root.KS_EN.terms,{
  "充電の量を減らすと、弾は遅くなりますが、使う電力、発熱、反動が減ります。100% が砲身の耐えられる限度です。": "A smaller charge makes the shell slower, and lowers the power used, the heat and the recoil. 100% is the most the barrel can take.",
  "口径、砲身、充電、間隔、砲弾は、上の「砲身と砲弾」で変えます。": "Bore, barrel, charge, time between shots and shells are set above, in “Barrel and Shells”.",
  "撃ち方の細かい設定（照射の長さ、照射の間隔）は、設置した砲を選んで「撃ち方」で変えられます。": "To change how it fires (burn time, time between burns), select the placed gun and open “How It Fires”.",
- "正面（機首方向）に向けて取り付けます。旋回台に載せると、台と一緒に左右・上下へ向きます。": "It is mounted facing forward. On a rotating mount it turns and elevates with the mount.",
+ "初めは正面（機首方向）を向きます。「砲の向き」で、置く前も後も回せます。旋回台に載せると、台と一緒に左右・上下へ向きます。": "It faces forward at first; \"Gun Direction\" turns it, before or after it is placed. On a rotating mount it turns and elevates with the mount.",
  "{0}%（1発 {1}）": "{0}% ({1} per shot)",
  "1発 {0}": "{0} per shot",
  "{0} 発・{1}": "{0} rounds, {1}",
@@ -15318,5 +15318,33 @@ Object.assign(root.KS_EN.terms,{
  "クワット軍港・係留リング（中型艦）": "Kuat Naval Harbor, Mooring Ring (Medium Ships)",
  "クワット軍港・係留リング（最大級）": "Kuat Naval Harbor, Mooring Ring (Greatest Ships)",
  "宇宙港・宇宙ステーション": "Spaceport / Space Station"
+ });
+})(typeof window!=='undefined'?window:globalThis);
+// 2026-12-29 guns turned like a turret, before and after they are placed, and guns on a turntable (docs/gun-turntable-2026-12-29.md)
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "旋回台つき": "On a Turntable",
+ "旋回台に載せる": "Put on a Turntable",
+ "砲を旋回台に載せる": "Put the Gun on a Turntable",
+ "砲と旋回台": "Gun on a Turntable",
+ "砲と旋回台を配置": "Place a Gun on a Turntable",
+ "載せ方": "Mounting",
+ "固定": "Fixed",
+ "砲の向き": "Gun Direction",
+ "右前": "Ahead right",
+ "左前": "Ahead left",
+ "上下角": "Elevation",
+ "回る範囲": "Range",
+ "左へ回す": "Turn left",
+ "右へ回す": "Turn right",
+ "置く前の向き（度）": "Direction before placing (degrees)",
+ "旋回台に載せると、砲塔のように台が左右、砲身が上下に回って狙います。台の大きさは砲に合わせます。": "On a turntable it aims like a turret: the table turns left and right, the barrel up and down. The table is sized to the gun.",
+ "旋回台に載っています。台が左右に、砲身が上下に回って狙います。": "It stands on a turntable: the table turns left and right, the barrel up and down, to take aim.",
+ "取付面の上で、砲を砲塔のように左右・上下へ回します。左右対称に置く砲は、反対側が鏡映しに向きます。": "Turns the gun on its mounting surface like a turret, left, right, up and down. With symmetry on, the gun on the other side points as in a mirror.",
+ "狙う相手がいない時の向きです。左右対称に置く砲は、反対側が鏡映しに向きます。": "The direction it rests in when it has no target. With symmetry on, the gun on the other side points as in a mirror.",
+ "砲の旋回台": "Gun Turntable",
+ "砲架（右）": "Gun Cheek (right)",
+ "砲架（左）": "Gun Cheek (left)",
+ "砲の俯仰軸": "Gun Elevation Axis",
+ "砲の揺架": "Gun Cradle"
  });
 })(typeof window!=='undefined'?window:globalThis);
