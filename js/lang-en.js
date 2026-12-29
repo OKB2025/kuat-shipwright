@@ -12924,7 +12924,7 @@ Object.assign(root.KS_EN.messages,{
  "電源に接続されていないノズルが {0} 基あります。": "{0} nozzles are not connected to a power source.",
  "電源に接続されていないエンジンが {0} 基あります（推力に寄与しません）。「接続する電源」を選び直してください。": "{0} engines are not connected to a power source and give no thrust. Choose \"Power Source\" again.",
  "充電区画（箱・構造物）が {0} 個ありますが、「区画化しない」設計では働きません。部品の「充電区画」に置き換えるか、区画割の「内部の扱い」で「甲板で区画化する」を選んでください。": "{0} charging zones (boxes or structures) do nothing in a design without zones. Replace them with the \"Charging zone\" part, or choose \"Decks and zones\" under Interior in the zone window.",
- "充電区画の部品が {0} 個ありますが、「甲板で区画化する」設計では電力を蓄えません。「充電区画（箱）」に置き換えてください。": "{0} \"Charging zone\" parts store no power in a design with decks and zones. Replace them with charging zone boxes.",
+ "充電区画の部品が {0} 個ありますが、「甲板で区画化する」設計では電力を蓄えません。構造物の「構造物の区画」で「充電区画」を選んでください。": "{0} \"Charging zone\" parts store no power in a design with decks and zones. Choose \"Charging Zone\" under \"Structure Zone\" on a structure.",
  "区画の箱が船内にかかっていません。船体か構造物の中に置いてください。": "The zone box does not reach into the ship. Place it inside the hull or a structure.",
  "主砲給電のための蓄電区画。1 m³ に 0.05 TT を蓄え、余った電力で充電されます。区画割・箱・甲板で作ります。反応炉のない設計では電源（バッテリー）になり、全出力で 1 時間分の電力を全ての設備へ送ります。": "A storage zone that feeds the main guns. It stores 0.05 TT per m³ and charges from spare power. Make it in Zones, with a box or on the decks. In a design without a reactor it is the power source (battery) and supplies everything aboard for one hour at full output.",
  "区画割の充電区画と同じ働きをする箱。置いた範囲のうち船内の部分が、1 つの充電区画になります（区画割より優先）。中に置いた部品の扱いや中身の規則は、区画割の充電区画と同じです。箱そのものには質量・費用・乗員・占有がありません。反応炉のない設計では電源（バッテリー）になります。": "A box that works as the zone editor's charging zone. The part of it inside the ship becomes one charging zone (it takes precedence over the zone partition). Parts placed in it and what it holds follow the same rules as a charging zone of the partition. The box itself has no mass, price, crew or occupied room. In a design without a reactor it is the power source (battery).",
@@ -16128,5 +16128,12 @@ Object.assign(root.KS_EN.terms,{
  "砲架（左）": "Gun Cheek (left)",
  "砲の俯仰軸": "Gun Elevation Axis",
  "砲の揺架": "Gun Cradle"
+ });
+})(typeof window!=='undefined'?window:globalThis);
+// <zone-by-structure-2026-12-30> the zone boxes' entries in the parts list lead to the structure's own zone
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "艦の構造物に付ける設定です。押すと「構造物の区画」へ案内します。": "A setting of the ship's structures. Opens \"Structure Zone\".",
+ "「構造物の区画」で「{0}」を選んでください": "Choose \"{0}\" under \"Structure Zone\"",
+ "艦の構造物をタップして「編集」を開き、「構造物の区画」で「{0}」を選んでください。船体の一部だけにするときは、中に小さな構造物を置いてから選びます": "Tap a structure of the ship, open \"Edit\" and choose \"{0}\" under \"Structure Zone\". For only a part of the hull, first put a smaller structure inside it"
  });
 })(typeof window!=='undefined'?window:globalThis);
