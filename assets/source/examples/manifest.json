@@ -45,9 +45,9 @@
   },
   "arquitens_546": {
    "file": "assets/source/examples/arquitens_546.json.gz",
-   "gzip_sha256": "e4f87a9809c2ea204f121f0b6ef4556ca727e7f52f42f23a2d5a6ec2bdf72aad",
-   "source_sha256": "864d08947e1b1d6bcb10279db336afe61dceee4b3f72920e5b8fbc938c63052f",
-   "source_bytes": 308191
+   "gzip_sha256": "6f92ae8b90ac6820b021fb5c1371960d4a928434268f8977d46062027c074501",
+   "source_sha256": "8d9662d3635263626f1aef0e0c30fb6e0d6006e3a63546f27731d5dda027c578",
+   "source_bytes": 309668
   },
   "at_act": {
    "file": "assets/source/examples/at_act.json.gz",

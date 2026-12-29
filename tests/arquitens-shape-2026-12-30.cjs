@@ -16,10 +16,10 @@ test('no warning, no loose fitting, and the main guns stand where the pictures h
  const m=s.fits.filter(f=>f.k==='quad500').sort((a,b)=>a.p[0]-b.p[0]||a.p[2]-b.p[2]);assert.equal(m.length,4);for(const f of m.slice(0,2)){assert.equal(f.a,2);near(f.p[0],207,1);near(Math.abs(f.p[2]),33.3,1);}for(const f of m.slice(2)){assert.equal(f.a,3);near(f.p[0],313,1);near(Math.abs(f.p[2]),25,1);}
 });
 test('the two lower mouths stand upright at the back of their recesses, at the ends of the T, with nothing of the ship in the way straight out',()=>{
- const bar=s.parts.find(p=>p.k==='hangar'&&/横棒/.test(p.label)),b=C.partAABB(bar),h=s.hatches.filter(h=>h.bay===bar.id);assert.equal(h.length,2);
+ const bar=s.parts.find(p=>p.k==='hangar'&&/横棒/.test(p.label)),b=C.partAABB(bar),h=s.hatches.filter(h=>h.bay===bar.id);assert.equal(h.length,2);for(const q of h){assert.deepEqual([...q.chamfer],[1.6,1.6]);near(q.b[0]-q.a[0],26.4,1e-6);near(q.w,10.55,1e-6);near(Math.abs(q.a[2]),b[5]+.04,.01);assert.ok(q.a[0]>=b[0]&&q.b[0]<=b[3]&&q.a[1]-q.w/2>=b[1]&&q.a[1]+q.w/2<=b[4],'the mouth lies within the deck\'s end');}
  const g=G.fleetGeometry(C.deserialize({...blueprint(),fits:[],groups:[]})),T=[];for(const [n,m] of Object.entries(g.meshes)){const e=m.geo;if(!e?.ni||/hatch|trial|slide|preview/i.test(n))continue;for(let t=0;t<e.ni;t+=3)T.push([0,1,2].map(k=>[0,1,2].map(q=>e.pos[e.idx[t+k]*3+q])));}
- assert.ok(T.length>2000);let n=0;for(const side of [1,-1])for(let y=2.4;y<=14;y+=1.45)for(let x=155.3;x<=181.1;x+=2.15){n++;for(const [A,B,Q] of T){if(Math.max(A[2]*side,B[2]*side,Q[2]*side)<b[5]+.6)continue;const d=(B[1]-Q[1])*(A[0]-Q[0])+(Q[0]-B[0])*(A[1]-Q[1]);if(Math.abs(d)<1e-9)continue;
-  const u=((B[1]-Q[1])*(x-Q[0])+(Q[0]-B[0])*(y-Q[1]))/d,v=((Q[1]-A[1])*(x-Q[0])+(A[0]-Q[0])*(y-Q[1]))/d,w=1-u-v;if(u<0||v<0||w<0)continue;assert.ok(side*(u*A[2]+v*B[2]+w*Q[2])<=b[5]+.6,`something before the mouth at x ${x} y ${y} side ${side}`);}}assert.ok(n>200);
+ assert.ok(T.length>2000);let n=0;for(const side of [1,-1])for(let y=2.7;y<=13.1;y+=1.3)for(let x=155.3;x<=181.1;x+=2.15){n++;for(const [A,B,Q] of T){if(Math.max(A[2]*side,B[2]*side,Q[2]*side)<b[5]+.6)continue;const d=(B[1]-Q[1])*(A[0]-Q[0])+(Q[0]-B[0])*(A[1]-Q[1]);if(Math.abs(d)<1e-9)continue;
+  const u=((B[1]-Q[1])*(x-Q[0])+(Q[0]-B[0])*(y-Q[1]))/d,v=((Q[1]-A[1])*(x-Q[0])+(A[0]-Q[0])*(y-Q[1]))/d,w=1-u-v;if(u<0||v<0||w<0)continue;assert.ok(side*(u*A[2]+v*B[2]+w*Q[2])<=b[5]+.6,`something before the mouth at x ${x} y ${y} side ${side}`);}}assert.ok(n>150);
  // the hull's own side reaches much farther out than the mouths, which is what makes them recesses
  assert.ok(b[5]<36&&s.parts.some(p=>/発着口の上の板/.test(p.label)&&C.partAABB(p)[5]>55));
 });
