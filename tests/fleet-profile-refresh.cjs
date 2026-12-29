@@ -63,7 +63,7 @@ test('actual fleet asset cache discards a rejected stale response and all aliase
 test('custom battle waits for selected profiles and cannot enter a world after refresh failure',async()=>{
  for(const fail of [false,true]){
   const {run}=setup();run(`const sc={sides:[{fleet:{ctgs:[{tgs:[{id:'chosen',ships:[{key:'venator',carried:[{key:'dreadnaught'}]}]},{id:'omitted',ships:[{key:'unused'}]}]}]},sel:{omitted:false}}]};
-   const voyScenarioOf=()=>sc,voyCraftPricesBlocked=()=>false,voyOnHit=()=>{},voyShow=()=>{},voyNote=()=>{},voyDraftSave=()=>{},voyCan3D=()=>false,voyWarm=()=>{},voyFormStore=()=>[];
+   const voyScenarioOf=()=>sc,voyCraftPricesBlocked=()=>false,voyOnHit=()=>{},voyShow=()=>{},voyNote=()=>{},voyDraftSave=()=>{},voyCan3D=()=>false,voyWarm=()=>{},voyFormStore=()=>[],fleetDocOf=()=>null;
    R.scenarioWorld=(s,designs)=>{worlds.push(designs);return{units:new Map(),ctgs:new Map(),sector:{name:'Test'}};};`);
   run(section('async function voyStartBattle()','// The 3D models of every design in the battle'));run('const launch=voyStartBattle()');assert.equal(run('worlds.length'),0);
   if(fail)run("replies[0].reject(new Error('failed'))");else{run("replies[0].resolve(ready('venator'))");await flush();run("replies[1].resolve(ready('dreadnaught'))");}
@@ -75,7 +75,7 @@ test('custom battle waits for selected profiles and cannot enter a world after r
 test('current profiles enter the custom battle synchronously without a worker or loading overlay',async()=>{
  const {run}=setup();run(`voyDesign('venator').p.profileVersion=2;
   const sc={sides:[{fleet:{ctgs:[{tgs:[{id:'chosen',ships:[{key:'venator'},{key:'manual'}]}]}]},sel:{}}]};
-  const voyScenarioOf=()=>sc,voyCraftPricesBlocked=()=>false,voyOnHit=()=>{},voyShow=()=>{},voyNote=()=>{},voyDraftSave=()=>{},voyCan3D=()=>false,voyWarm=()=>{},voyFormStore=()=>[];
+  const voyScenarioOf=()=>sc,voyCraftPricesBlocked=()=>false,voyOnHit=()=>{},voyShow=()=>{},voyNote=()=>{},voyDraftSave=()=>{},voyCan3D=()=>false,voyWarm=()=>{},voyFormStore=()=>[],fleetDocOf=()=>null;
   R.scenarioWorld=(s,designs)=>{worlds.push(designs);return{units:new Map(),ctgs:new Map(),sector:{name:'Test'}};};`);
  run(section('async function voyStartBattle()','// The 3D models of every design in the battle'));run('const launch=voyStartBattle()');
  assert.equal(run('worlds.length'),1,'a current/manual fleet must not pause on a resolved promise');assert.equal(run('requests.length'),0);assert.equal(run('busy'),0);await run('launch');
@@ -125,7 +125,7 @@ test('actual asset cache rejects a compact physical-worker reply without caching
 test('custom battle refreshes compact supply-kit profiles before future convoys can enter combat',async()=>{
  const {run}=setup();run(`voyDesign('venator').p.profileVersion=2;Object.assign(voyDesign('unused').p,{profileVersion:2,catalogOnly:true});
  const sc={sides:[{faction:'empire',fleet:{ctgs:[{tgs:[{id:'chosen',ships:[{key:'venator'}]}]}]},sel:{}}]};
- const voyScenarioOf=()=>sc,voyCraftPricesBlocked=()=>false,voyOnHit=()=>{},voyShow=()=>{},voyNote=()=>{},voyDraftSave=()=>{},voyCan3D=()=>false,voyWarm=()=>{},voyFormStore=()=>[];
+ const voyScenarioOf=()=>sc,voyCraftPricesBlocked=()=>false,voyOnHit=()=>{},voyShow=()=>{},voyNote=()=>{},voyDraftSave=()=>{},voyCan3D=()=>false,voyWarm=()=>{},voyFormStore=()=>[],fleetDocOf=()=>null;
  R.convoyKit=()=>({ships:['unused'],escorts:[]});R.scenarioWorld=(s,designs)=>{worlds.push(designs);return{units:new Map(),ctgs:new Map(),sector:{name:'Test'}};};`);
  run(section('async function voyStartBattle()','// The 3D models of every design in the battle'));run('const launch=voyStartBattle()');assert.equal(run('worlds.length'),0);assert.deepEqual(plain(run('requests')),['unused']);
  run("replies[0].resolve(ready('unused'))");await run('launch');assert.equal(run('worlds.length'),1);assert.equal(run("worlds[0].find(d=>d.key==='unused').p.catalogOnly"),undefined);assert.equal(run('worlds[0].some(d=>d.p.catalogOnly)'),false,'catalogue descriptors never enter the combat world');
