@@ -3647,7 +3647,7 @@ function bar(frac, cls) { return `<span class="bar ${cls || ''}"><em style="widt
 // 2026-12-28 (user「性能の六角形のグラフは今のシステムに即してないのでは？」, 「この形で作る」; docs/stat-hexagon-2026-12-28.md) Six axes made of the figures the battle reads (the design's battle profile, its craft or its
 // ground record), each placed among the examples of the same kind: their median is the middle ring, the best of them the rim. An axis of two figures is the mean of their two places. It replaces the scores of before the
 // reactor-fed guns, the shield by output and the counted decks. Small craft and vehicles have axes of their own.
-const HEX={sel:0,cmp:'',pools:null,launch:new Map()/* key: craft out in the first minute, undefined: not counted yet */,asked:new Set(),own:{sig:'',out:undefined},rec:{no:0,p:null,cls:'',r:null}/* the design's figures, kept while its profile is the same */};
+const HEX={sel:0,cmp:'',pools:null,launch:new Map()/* key: craft out in the first minute, undefined: not counted yet */,asked:new Set(),failed:new Map(),own:{sig:''},rec:{no:0,p:null,cls:'',r:null}/* the design's figures, kept while its profile is the same */};
 const HEX_AXES={
  ship:[['火力',['fire']],['防御',['shield','arm']],['機動',['accel','turn']],['航空',['cap','launch']],['対空',['aa']],['継戦',['last']]],
  fighter:[['空戦',['gun']],['防御',['cshield','sturdy']],['速力',['speed','caccel']],['旋回',['turn']],['対艦',['ord']],['継戦',['last']]],
@@ -3686,7 +3686,7 @@ function hexSpread(list){const a=list.filter(x=>x>0&&Number.isFinite(x)).sort((x
 // Where a figure stands among them, 0-1: by how many times it is the median, over at least HEX_LEAST times (figures that hardly differ are not pulled apart). The weakest is at .1, none at all at 0.
 const HEX_LEAST=Math.log(1.5)/* ★ */;
 function hexPlace(x,s){if(!(x>0))return 0;if(!(s.med>0))return .5;return x>=s.med?x===Infinity?1:Math.min(1,.5+.5*Math.log(x/s.med)/Math.max(HEX_LEAST,Math.log(s.max/s.med))):.5-.4*Math.min(1,Math.log(s.med/x)/Math.max(HEX_LEAST,Math.log(s.med/s.min)));}
-function hexValues(axes,r,spread){return axes.map(([,figs])=>{const k=figs.filter(f=>r[f]!=null&&spread[f]);return k.length?k.reduce((n,f)=>n+hexPlace(r[f],spread[f]),0)/k.length:0;});}
+function hexValues(axes,r,spread){return axes.map(([,figs])=>{const k=figs.filter(f=>r[f]!=null&&(spread[f]?.n||f!=='launch'));return k.length?k.reduce((n,f)=>n+hexPlace(r[f],spread[f]),0)/k.length:0;});}
 // The design in the editor: {fam, kind, r}, or null while its battle figures are being worked out.
 function hexOwn(){
  if(typeof eng==='undefined'||!eng.profile||eng.profileGen!==eng.statsGen||!S||!ship)return null;const p=eng.profile,cls=ship.shipClass||'';if(HEX.rec.p===p&&HEX.rec.cls===cls)return HEX.rec.r;let r=null;
@@ -3702,7 +3702,7 @@ function hexGroup(own){
 }
 // The craft out in the first minute, counted by the fleet battle's own launching (Rts.launchMinute) in the Worker; the hexagon is drawn again when they are all there.
 function hexLaunches(own,list){
- const need=[],ask=(key,own)=>{if(HEX.asked.has(key))return;HEX.asked.add(key);need.push(YardEngineClient.request('launches',own?{record:own}:{key}).then(m=>{HEX.launch.set(key,m.out??null);},()=>{HEX.launch.set(key,null);/* the Worker failed: the axis goes by the craft it holds */}));},ownKey='own:'+HEX.rec.no;
+ const need=[],ask=(key,own)=>{if(HEX.asked.has(key))return;HEX.asked.add(key);need.push(YardEngineClient.request('launches',own?{record:own}:{key}).then(m=>{HEX.launch.set(key,m.out??null);},()=>{const n=(HEX.failed.get(key)||0)+1;HEX.failed.set(key,n);if(n<3)HEX.asked.delete(key);/* the Worker was started again: asked anew at the next drawing */else HEX.launch.set(key,null);/* the axis goes by the craft it holds */}));},ownKey='own:'+HEX.rec.no;
  if(HEX.own.sig!==ownKey){HEX.launch.delete(HEX.own.sig);HEX.asked.delete(HEX.own.sig);HEX.own={sig:ownKey};}
  if(typeof YardEngineClient==='undefined')return undefined;
  if(own.r.cap>0)ask(ownKey,{info:R.designInfo(S,eng.profile),p:eng.profile,faction:C.DESIGN_FACTIONS?.[ship.faction]&&ship.faction!=='any'&&ship.faction!=='civil'?ship.faction:'empire'});else HEX.launch.set(ownKey,0);
@@ -3738,7 +3738,7 @@ function hexDetailHTML(m){
  return `<div class="hx-detail"><h5>${name}<span>${place}</span></h5>${figs.map(row).join('')}${more}<p>${how}</p></div>`;
 }
 function hexInner(){
- const m=hexModel();if(!m)return '<p class="muted hx-wait">六角形の数字を計算しています…</p>';if(HEX.sel>=m.axes.length)HEX.sel=0;
+ const m=hexModel();if(!m)return `<p class="muted hx-wait">${typeof eng!=='undefined'&&(eng.error||eng.statsGen===eng.gen&&eng.gen>0&&!eng.waiting)?'六角形の数字を計算できませんでした。設計の点検を見てください。':'六角形の数字を計算しています…'}</p>`;if(HEX.sel>=m.axes.length)HEX.sel=0;
  return `<div>${hexSVG(m,false)}${hexSVG(m,true)}<div class="hx-legend"><span><i class="own"></i>この設計</span><span><i class="mid"></i>作例の真ん中（${m.kind}、${m.n}${m.unit}）</span>${m.cmp?`<span><i class="other"></i>${esc(m.cmp.name)}</span>`:''}</div></div>${hexCompareHTML(m)}${hexDetailHTML(m)}`;
 }
 const hexHTML=()=>`<div class="hx">${hexInner()}</div>`;
@@ -3749,7 +3749,7 @@ function hexPick(e){
  if('hexClear' in a.dataset)HEX.cmp='';else HEX.sel=+a.dataset.hexAxis;const box=a.closest('.hx');hexRefresh();if('hexAxis' in a.dataset)[...box?.querySelectorAll(`[data-hex-axis="${HEX.sel}"]`)||[]].find(n=>n.getClientRects().length)?.focus({preventScroll:true});
 }
 document.addEventListener('click',hexPick);document.addEventListener('keydown',hexPick);
-document.addEventListener('change',e=>{if(e.target?.dataset&&'hexCompare' in e.target.dataset){HEX.cmp=e.target.value;hexRefresh();}});
+document.addEventListener('change',e=>{if(e.target?.dataset&&'hexCompare' in e.target.dataset){const box=e.target.closest('.hx');HEX.cmp=e.target.value;hexRefresh();box?.querySelector('[data-hex-compare]')?.focus({preventScroll:true});}});
 function designAccelerationG(S){const rated=S?.propulsion?.ratedAccelMps2??S?.ratedAccelMps2,limit=S?.propulsion?.accelerationLimitMps2??S?.maximumAccelMps2,a=Number.isFinite(rated)&&Number.isFinite(limit)?Math.min(rated,limit):Number.isFinite(limit)?limit:rated;return Number.isFinite(a)?Math.max(0,a)/C.G0:Math.max(0,S?.accelG||0);}
 // Basic specifications describe installed equipment at its independent rating.
 // The original worker statistics remain the source for actual operating loads.

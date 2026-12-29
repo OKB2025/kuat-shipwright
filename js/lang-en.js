@@ -15009,6 +15009,7 @@ Object.assign(root.KS_EN.terms,{
  "機動": "Agility",
  "旋回": "Turning",
  "性能の六角形": "Performance hexagon",
+ "六角形の数字を計算できませんでした。設計の点検を見てください。": "The hexagon's figures could not be worked out. See the design's inspection.",
  "六角形の数字を計算しています…": "Working out the hexagon's figures…",
  "数えています…": "counting…",
  "継戦": "Endurance",
