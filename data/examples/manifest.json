@@ -16,7 +16,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "46740f658a5f38a30b00e200f21ba746ec04148cb479289c5d85511f6317d7be"
+    "sha256": "e9d02e6f74a84a48d6c1e891d613edd2d43928b8e575bdc4f0df71111ba2c6fb"
    }
   },
   "a_wing_remodel": {
@@ -214,8 +214,8 @@
     "sha256": "2c05c9ce9120e1eaf0a64d440d7115ba35e5008de7d68cc4576d79c9b8546257"
    },
    "battle": {
-    "sha256": "1c154ea79af685898f1eb11511bf1df7ac4a55a03972541804eccdcd8353e748",
-    "jsonSha256": "d9e2dc994c17da6fd4fc633fdb399829fbe83da33886cee512354ab3720cf285"
+    "sha256": "9e472181c3f9416376d53cbf2f976a78976ba66aea3441f95944f3991b9b72e0",
+    "jsonSha256": "3eb9d33bc7fcb37f9dd9793387a8fe51a9cb00cfbc4300328bb5522ec8c4f994"
    }
   },
   "at_at": {
@@ -302,8 +302,8 @@
     "sha256": "3cb51ec09b905b975d48dc6229a7f618d2a0448c51f14e52fe80fc1d3b9b170a"
    },
    "battle": {
-    "sha256": "659c3efa38a278cb5044b7d07f02406db00a809d3e7b2419b447b6b77f40b111",
-    "jsonSha256": "042883fd4efcea251d25a962605ea27fe207907a7df4215a3249ed1dbee8310b"
+    "sha256": "cf3d9ea240f03d1e9e43951bfbfe99eec7ec97f1d7858576901d2b78b9fe5981",
+    "jsonSha256": "fdf1b840cbf0e3ab6ae5c3fc8e279b02bd1e5c0e5086af0ecd5efe7a781e5a03"
    }
   },
   "at_se": {
@@ -390,8 +390,8 @@
     "sha256": "7558349ce6f28d968a2d8aeaebe0810a45aa381361d1acc2c9bf6184391428f1"
    },
    "battle": {
-    "sha256": "17f0955c304ac324e59d89dec970dd6a9c6867e6790e942ac8f5d29303ea76f4",
-    "jsonSha256": "fbdc797eef137b37e0c6957de5c3929135e14c003f7b2872470bceb1a87a359f"
+    "sha256": "153f4c4a035863823e9fa3b01c155edc204d95f52b69f4fc2514d6cce87840a6",
+    "jsonSha256": "31fa4f7f8eed304825cd0f11f49768d66f016037a7c5ea183df6a1284bc136dc"
    }
   },
   "at_sw": {
@@ -478,8 +478,8 @@
     "sha256": "368b17721806cf221011c528f017c39b98ca74dc80975889bca99dae98a7adff"
    },
    "battle": {
-    "sha256": "bf1d38638a42eeb6cbdc9246d2b564c6525c2d158e4ae2f5d3a42c4cf76caabe",
-    "jsonSha256": "ab630134b92e041a5c09e69c9cac9efd6eaa06589f075d6e0d5730a0733b8c1b"
+    "sha256": "c7bb7bc306602ef17b1e7d95380a1aa9c6646e937c940f0ea4b956ca7a0881bf",
+    "jsonSha256": "23d0de252f55356e941d4adeb1eb1a07df6b0328fe683f25787c7fa5557032e0"
    }
   },
   "blade_wing": {
@@ -600,8 +600,8 @@
     "sha256": "e6f67f9605e4049413e5af4513bd042c7b6a1b2bdfc370d617b9aabcc9a60b38"
    },
    "battle": {
-    "sha256": "9bff9c13e2a7e56eb3ad5636e10fe65dd35f08a5ce80d7c363d33236b0f1f531",
-    "jsonSha256": "927fc3b4f1f4ff83859f766c365c1e02929e4a8402dbf7474c5f96ed73eaa143"
+    "sha256": "7bb94589b1ce3662fa0fe4fe3ae00f0a14490d720a32e1af12d2065126f47117",
+    "jsonSha256": "35bf875ed8d08fd1691123f6b9d996f1913531ae9fb297ede38f17c61116c4e5"
    }
   },
   "broadsword_mavr_rail": {
@@ -804,8 +804,8 @@
     "sha256": "541f20b415c6bc1060c65055834a5c5598b7c3e5bfafe95117e0c8737a4741d0"
    },
    "battle": {
-    "sha256": "f0432c8a63e4f2d0ef0850c292a40ead93a8d7645aed86a4933f1e51cae13420",
-    "jsonSha256": "cd69345eef2238689488090ffa71686e3bafa8fe1769d5929a54f0ee3693420c"
+    "sha256": "76dc82c6223ae06172d58e398758d68cd51082dcab865a49e46098bb36dd6a02",
+    "jsonSha256": "95be89027ff18f86685a8eba563d9b33ab5c50135c27f35fde6278c027f119d2"
    }
   },
   "chi_dropship": {
@@ -1017,7 +1017,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "398497330d3824a5d35d232f920f76fa434a320775b0237037bcf46e2b27d75d"
+    "sha256": "34d7a7f79d035cba8fcfa00e8c606c583b1999d12f0e25aaaf787c632fcfeb04"
    }
   },
   "droid_tri_fighter": {
@@ -1280,8 +1280,8 @@
     "sha256": "7b6d5ad754502aed4c192f58c197f4c0e11413c642446b1b58cc7c44449fd712"
    },
    "battle": {
-    "sha256": "9b57476b940bb69fd6b3f5aa2ad24d22a41e76ff7a7b45bce0b9bd1f4cd1253c",
-    "jsonSha256": "865280c990c452b3149d3c9df71bed89190ed874c5b34af0460171837a3c785c"
+    "sha256": "6ed61ae2fc8f42831025566f788557d3a1b0d3f8ac1518d2346608aedccd5fbf",
+    "jsonSha256": "4d05bd3adb8010ad8ff53fffdd6599cbb3a376a3f95f7d4f4cfee7c8f0130943"
    }
   },
   "hammerhead": {
@@ -1559,8 +1559,8 @@
     "sha256": "f3ccb3170a07803130252c104bbfefcf0f93b0f668cf4d978b595a5ff1f81b03"
    },
    "battle": {
-    "sha256": "cd39cf6461bbe2ebadc95c8aefc9a0d94ec06d19d3a0f466ca15f115b5981d96",
-    "jsonSha256": "5eb6e8ded47918ea243797f8080f5c9e3c0183e816e0ac503fcb0196c96e99a2"
+    "sha256": "835e0ae2606497b14a9440e57ec00d0a6ec0d18f012930dc3502423ccbf3e1de",
+    "jsonSha256": "9435c43e08b3c5f11e1f012e0b4af0a4d80bf0acf3526787bb2a7392d847e911"
    }
   },
   "jtype327": {
@@ -2046,7 +2046,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "224a5c0deafee0502b2212710dbe3fc3bb53122a07c60f06ad7551a9c64d9641"
+    "sha256": "ac92329abd8992d5ebf5facd39d5bbd5e8023ff712288da7ebbf274d508f12db"
    }
   },
   "og_9": {
@@ -2258,8 +2258,8 @@
     "sha256": "b7766f2ac93697e0f27f54fca3a5fd89a9d3380b46b8dc76d63bc10364c5b2a4"
    },
    "battle": {
-    "sha256": "219e5e9545009b260bbc73bb090120c69cf9c412a31895ce861f69ffcb5fcb34",
-    "jsonSha256": "989a12536797a17c65930cf394538a9cb31babb189c1c342f9b79465aa2066f3"
+    "sha256": "6160118708c3c31dca7e91e38a3a117b8a15dbf780bb3387d10068a3eca00411",
+    "jsonSha256": "26ced7a38693c0c58b7e50bd9eeda0a4650f2b04f0fca9e9d08a7e055bda8bf6"
    }
   },
   "scythe_havr": {
@@ -2436,8 +2436,8 @@
     "sha256": "4874b1650283eea110e04e432ff6f02a9fe7fae5c83ab7214b6c28f7a2e82fff"
    },
    "battle": {
-    "sha256": "efd0eba3fc8a4cc685fd05bbf2b69d3396018f4ce6c28854daf696fd11e82a0d",
-    "jsonSha256": "a64fbbc94353878766f30b499f1855da95ff1c18872682dc4e0d71a016619516"
+    "sha256": "542b7b9ca59b4a9e4f0f4b74adb2f95684092239a0023447b14f9c7c387cc161",
+    "jsonSha256": "6281378ff51738d9044f2a93bc1637d15752e79b6e82bfa59c0230fc68c04e97"
    }
   },
   "st70": {
@@ -2721,7 +2721,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "11d9a0add6beb1ddbcb82811f1d711845fbf98f08d71ca82f2f184b2deb76c3e"
+    "sha256": "21a8977f8299039333246174c260cfb10e33efa8a22e921d4251be88e27211be"
    }
   },
   "vcx100": {
@@ -2873,7 +2873,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "370fea43cb6957ee6f94208c042e730da3d84d91152f2880d20c91be06f4ce9b"
+    "sha256": "a13e013b500faedb0f3a0142f0d42c672e194c13bdf242e085b165ad55d2c967"
    }
   },
   "yt1300": {
