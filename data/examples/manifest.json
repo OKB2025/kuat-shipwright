@@ -1942,12 +1942,12 @@
   },
   "proclamator": {
    "combat": {
-    "sha256": "2557708239dc55dc2168c3e04e2f4e14a96e14c437003a137dd5bd408d5398d1"
+    "sha256": "dea54a7cc16bfff5912f5300480b5ec230e2cb7ec3ca7a8571252af405d69f22"
    },
    "design": {
-    "sha256": "bf288ae4a5231408087cb1f993e768c5f06f292605898d8a9c3277479013d3ff",
-    "jsonSha256": "94f4a5c6e5cd26644fe024d4b77436c2f1eba0370a852e600e3f6667cfb6b9f8",
-    "blueprintSha256": "62902b5f8757a8f5b3d20e3eaa6bbf50a7e3c66e00ce80cba5b91e9850fc150f"
+    "sha256": "5f23bb88d1f6043852117830dbc4de04c2b8c26398f7bddd15f0bbd3d62a4c15",
+    "jsonSha256": "1bbbdf1feb0977e1fe90275f888406ed7641d23c7e5ee6ad74cac7df7b8da3b8",
+    "blueprintSha256": "f3395385d23dc31e740ebf5867088b9512c05c5d72a71a506892e9d142073490"
    },
    "listing": {
     "name": "Proclamator-class Star Frigate",
