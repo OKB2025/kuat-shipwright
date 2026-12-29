@@ -19003,8 +19003,8 @@ function voyOpsSide() {
 function voyReconHTML() {
  const w = voy.w, S = w.sector.systems, sd = w.sides?.[0], on = !!sd?.recon?.on;if (!sd || w.sensors === false || S.length < 2 || w.result) return '';
  const name = id => esc(S[id]?.name || ''), rows = [];
- for (const g of w.groups.values()) if (g.side === 0 && g.role === 'recon' && !g.convoy && voyLive(g)) rows.push(`<li><b>${esc(g.name)}</b><small>${esc(voyTgStatus(g))}</small></li>`);
- for (const x of w.wings.values()) if (x.side === 0 && x.raid?.recon) rows.push(`<li><b>${esc(voyWingShort(x))} 偵察機</b><small>${x.raid.phase === 'strike' && !x.raid.recall ? `${name(x.raid.to)}を捜索中` : ['launch', 'out'].includes(x.raid.phase) ? `${name(x.raid.to)}へ向かっている` : '母艦へ帰還中'}</small></li>`);
+ for (const g of w.groups.values()) if (g.side === 0 && g.role === 'recon' && !g.convoy && voyLive(g)) rows.push(`<li><b>${esc(g.name)}</b> <small>${esc(voyTgStatus(g))}</small></li>`);
+ for (const x of w.wings.values()) if (x.side === 0 && x.raid?.recon) rows.push(`<li><b>${esc(voyWingShort(x))} 偵察機</b> <small>${x.raid.phase === 'strike' && !x.raid.recall ? `${name(x.raid.to)}を捜索中` : ['launch', 'out'].includes(x.raid.phase) ? `${name(x.raid.to)}へ向かっている` : '母艦へ帰還中'}</small></li>`);
  return `<div class="vs-card vs-list" data-vrecon><h3>偵察</h3><p class="vs-sub">${on ? '敵を探しています。見つけた隊は、報告して離れます。' : '偵察の任務群と艦載機が、星系を順に探します。主力は動きません。'}</p>${on && rows.length ? `<ul>${rows.join('')}</ul>` : ''}<div class="vs-acts"><button type="button" class="btn sm ${on ? 'ghost' : ''}" data-vact="${on ? 'reconoff' : 'recon'}">${on ? '偵察をやめる' : '偵察を出す'}</button></div></div>`;
 }
 // v26 Supply convoys for a task group: those on their way (what is coming and when), the request button (with the

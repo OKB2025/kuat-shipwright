@@ -6393,6 +6393,8 @@ root.KS_EN={
   "敵を探しています。見つけた隊は、報告して離れます。": "Looking for the enemy. Whoever finds them reports and comes away.",
   "偵察の任務群と艦載機が、星系を順に探します。主力は動きません。": "Scouting task groups and craft search one system after another. The main body stays where it is.",
   "偵察を出す": "Send Out Scouts",
+  "{0}：偵察機 {1} 隊の帰りを待って出発": "{0}: Leaving once {1} scout flights are back",
+  "{0}の偵察機が戻らず、喪失と判断（{1} 機）": "Scout craft of {0} have not returned and are given up for lost ({1} craft)",
   "偵察をやめる": "Stop Scouting",
   "{0} 偵察機": "{0} scout craft",
   "{0}を捜索中": "Searching {0}",
