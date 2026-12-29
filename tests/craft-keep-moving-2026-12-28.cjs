@@ -25,7 +25,7 @@ test('beside a carrier under way they keep pace with it; when it sets off or sto
 });
 test('squadrons that wait for others to come out or to land do not stand, and all come aboard',()=>{
  for(const [ship,craft,n] of [['venator',V19,6],['imperial',TIE,6]]){const {w,u,S}=world(ship,craft,n);order(w,{type:'escort',target:u.id});let form=0,slow=0;
-  assert.ok(run(w,200,()=>{for(const s of S)if(s.state==='out'&&!s.ops&&w.wings.get(s.wing).phase==='form'){form++;if(V(s)<50)slow++;}return S.every(s=>s.state==='out'&&!s.ops);}),'all out');assert.ok(form>40);assert.ok(slow<.1*form/* a second at the mouth, clear of the hull */,`${ship}: stood ${slow} of ${form}`);run(w,40);
+  assert.ok(run(w,200,()=>{for(const s of S)if(s.state==='out'&&!s.ops&&w.wings.get(s.wing).phase==='form'){form++;if(V(s)<50)slow++;}return S.every(s=>s.state==='out'&&!s.ops);}),'all out');assert.ok(form>8/* 2026-12-28 (expectation changed; user「発艦速度をもっと上げて」): 40 before; the rest are out in a few seconds, so fewer are seen waiting for them (docs/launch-rate-2026-12-28.md) */,`${ship}: ${form}`);assert.ok(slow<.1*form/* a second at the mouth, clear of the hull */,`${ship}: stood ${slow} of ${form}`);run(w,40);
   order(w,{type:'standby'});const held=new Map();let round=0;assert.ok(run(w,240,()=>{for(const s of S){if(s.state!=='return')continue;if(s.ops?.k==='hold')held.set(s.id,(held.get(s.id)||0)+.25);else if(!s.ops&&s.landHold?.at!=null&&!s.landHold.go){round++;assert.ok(V(s)>100,`${V(s)}`);}}return S.every(s=>s.state==='docked');}),'all home');
   assert.ok(round>40,'some wait on the circle');assert.ok(Math.max(...held.values())<=16,`${ship}: at the gate ${[...held.values()]} s`);assert.equal(S.reduce((a,s)=>a+s.n,0),12*n);}
 });
