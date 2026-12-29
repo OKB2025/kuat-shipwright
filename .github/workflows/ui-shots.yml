@@ -16,12 +16,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [groundLand, groundPort, othersLand, othersPort]
+        group: [foldLand, foldPort, fleetLand, fleetPort]
         browser: [chromium]
         ver: [before, after]
-        include:
-          - {group: groundLand, browser: webkit, ver: before}
-          - {group: groundLand, browser: webkit, ver: after}
     steps:
       - uses: actions/checkout@v7
         with:
