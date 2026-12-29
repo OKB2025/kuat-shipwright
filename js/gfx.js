@@ -2871,6 +2871,8 @@ function thriftyGL(gl) {
   put('enableVertexAttribArray', l => { on[l] = true; }); put('disableVertexAttribArray', l => { on[l] = false; });
   const arrays = () => { for (let l = 0; l < on.length; l++) { const x = !!on[l]; if (x === !!live[l]) continue; live[l] = x; x ? enableA(l) : disableA(l); } };
   const drawA = own('drawArrays'), drawE = own('drawElements'); put('drawArrays', (m, a, n) => { arrays(); drawA(m, a, n); }); put('drawElements', (m, n, t, o) => { arrays(); drawE(m, n, t, o); });
+  // The same for what an extension draws: many of one thing at once (trees, soldiers, plates). Its arrays are switched on by the calls above, so they have to be the real ones by then.
+  const getExtension = own('getExtension'); put('getExtension', name => { const X = getExtension(name); if (X && !X._thrift) for (const n of ['drawArraysInstancedANGLE', 'drawElementsInstancedANGLE']) if (typeof X[n] === 'function') { const f = X[n].bind(X); X[n] = (...a) => { arrays(); f(...a); }; X._thrift = true; } return X; });
   // Textures: the unit is changed only when something is really bound on it or done to what it holds.
   const activeTexture = own('activeTexture'), bindTexture = own('bindTexture'), deleteTexture = own('deleteTexture'), there = () => { if (want !== undefined && want !== unit) { unit = want; activeTexture(want); } };
   put('activeTexture', u => { want = u; });
