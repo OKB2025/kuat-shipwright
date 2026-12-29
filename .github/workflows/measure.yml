@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: measure-recon-first
+  group: measure-recon-first-2
   cancel-in-progress: true
 jobs:
   fight:
@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: 22
       - run: |
-          D=$PWD; if [ ${{ matrix.ver }} = before ]; then git fetch -q --depth 1 origin 007868eaed152b5c9b370bf710f324288f683ab5 && git worktree add -q ../before FETCH_HEAD && D=$(realpath ../before); fi
+          D=$PWD; if [ ${{ matrix.ver }} = before ]; then git fetch -q --depth 1 origin 67352daa60737d96e7f02dbbdaf423fbf2ac845f && git worktree add -q ../before FETCH_HEAD && D=$(realpath ../before); fi
           R=(kuat corellia geonosis sullust); K=(ei-cis ei-reb rep-cis rep-reb); s=${{ matrix.seed }}
           for i in 0 1 2 3; do r=${R[$(((i+s-1)%4))]}; k=${K[$i]}; n=${r}_${s}_${k}; (WALL=4000000 REC=/tmp/$n.rec node .github/measure/strat2.cjs $D $r $s $k 14400 > /tmp/$n.json 2>/tmp/$n.err; echo "done $n") & done; wait
           for f in /tmp/*_*.json; do n=$(basename $f .json); echo "@@RES ${{ matrix.ver }} $n $(cat $f)"; tail -c 600 /tmp/$n.err; gzip -9c /tmp/$n.rec | base64 -w 6000 | awk -v n=$n -v v=${{ matrix.ver }} '{print "@@REC " v " " n " " NR " " $0}'; done
