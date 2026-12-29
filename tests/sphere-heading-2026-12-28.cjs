@@ -66,7 +66,7 @@ test('right over a planet\'s shield, or as low as a course goes, a tap downward 
  b.w.skyShields=null;const P=R.sysPlanet(b.w,b.sys);assert.equal(plain(R.aimHeld(b.w,b.sys,[P.center[0],P.center[1]+P.radius+R.CLIMB.floor+500,P.center[2]],down)).bar,'ground');
 });
 test('down from high over a planet\'s shield: the bows come level on the way at full speed, and no ship sinks on into the shield',()=>{
- const b=world({form:'wedge'}),g=b.g[0];b.mine.forEach((u,i)=>{u.pos=[-i*3000,150000,0];});R.orderGroup(b.w,g.id,{type:'hold',turn:'auto'});b.run(60);for(const u of b.mine)delete u.lastBump;b.w.skyShields={[b.sys]:{...plain(C.planetShieldNew({side:0,sources:[{id:'x',kind:'ground',name:'x'}]})),y:-400}};
+ const b=world({form:'wedge'}),g=b.g[0];b.mine.forEach((u,i)=>{u.pos=[-i*3000,250000,0];});R.orderGroup(b.w,g.id,{type:'hold',turn:'auto'});b.run(60);for(const u of b.mine)delete u.lastBump;b.w.skyShields={[b.sys]:{...plain(C.planetShieldNew({side:0,sources:[{id:'x',kind:'ground',name:'x'}]})),y:-400}};
  R.orderGroup(b.w,g.id,{type:'course',hdg:0,climb:-50*deg});let low=Infinity,slow=Infinity,steep=0;b.run(170,t=>{for(const u of b.mine){low=Math.min(low,u.pos[1]+400);steep=Math.min(steep,u.climb||0);if(t>110)slow=Math.min(slow,C.len(u.velocity));}});
  assert.ok(low>1000,'nearest to the shield '+low);assert.ok(low<20000,'it did come down '+low);assert.ok(steep<-.4,'bows down on the way '+steep);assert.ok(slow>4000,'and keeps its speed '+slow);assert.ok(!b.mine.some(u=>u.lastBump));
 });
