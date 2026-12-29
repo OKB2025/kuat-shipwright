@@ -7,7 +7,7 @@ for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/c
 run(`const C=Core,R=Rts,CRAFT_OPEN=true,esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),fLen=n=>n+' m',num=String,ja=String,LS={get:k=>store.get(k)??null,set:(k,v)=>{store.set(k,v);return true;}},voyFacName=k=>R.FACTIONS[k]?.name||k,unpack=async d=>JSON.parse(d);
  let ship=null,fleet={source:'imperial',saves:[]};const voy={saves:[],designs:new Map(),setup:null},voyEdFac=()=>'republic',voyEnUI=()=>false;`);
 const section=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,a);run(app.slice(i,j));};
-section('const EXAMPLES = Object.entries(','const titleState =');section('function titleLoadHTML()','// Patrol:');section('function fleetOptions(','function fleetRoster()');section('function voyEmbarkedSources()','async function voyRefreshEmbarkedSources');section('function voyEmbarkedDesignOptions(','function voyNextSquadNumbers(');
+section('const EXAMPLES = Object.entries(','const titleState =');section('const winHead =','\n')/* 2026-12-29 the head of the title's pages */;section('function titleLoadHTML()','// Patrol:');section('function fleetOptions(','function fleetRoster()');section('function voyEmbarkedSources()','async function voyRefreshEmbarkedSources');section('function voyEmbarkedDesignOptions(','function voyNextSquadNumbers(');
 const count=(html,re)=>(html.match(re)||[]).length,listings=run('JSON.stringify(Object.fromEntries(Object.entries(YardFleetData.blueprints).filter(([,b])=>b.listing).map(([k,b])=>[k,b.listing])))'),L=JSON.parse(listings);
 const reset=()=>{store.clear();run('foldState=null;ship=null;');};
 // the headings a design is under, read off the page
