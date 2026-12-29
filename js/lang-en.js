@@ -15007,6 +15007,9 @@ Object.assign(root.KS_EN.terms,{
  "{0}には、この戦い方に向く開けた平地がありません。下の地形の演習場で戦います。": "{0} has no open level ground suited to this kind of battle. It will be fought on a training ground of the terrain below.",
  // <fleet-missions-2026-12-28> The fleet's mission, its doctrine and the action cards (docs/fleet-missions-2026-12-28.md).
  "出さない": "Never",
+ "{0}は{1}後に着く。敵は{2}へ向かっている": "{0} arrives in {1}. The enemy is heading for {2}",
+ "{0}は{1}後に着く。敵に近いのは{2}": "{0} arrives in {1}. Nearest to the enemy: {2}",
+ "目標が見えなくなった": "The target was lost from sight",
  "予備。戦力の{0}%": "The reserve: {0}% of the strength",
  "艦載機で戦う": "Fights with its craft",
  "一番強い群": "The strongest group",
@@ -15221,7 +15224,6 @@ Object.assign(root.KS_EN.terms,{
  "攻撃隊 {0}機が帰る途中。敵まで {1} km": "{0} craft are on their way back, the enemy {1} km off",
  "敵のキャリア {0} を見分けた": "Enemy carrier {0} identified",
  "見えている敵の航空機は {0}機だけ": "Only {0} enemy craft in sight",
- "{0}は{1}後に着く。敵は{2}へ向いている": "{0} arrives in {1}. The enemy faces {2}",
  "敵の横 {0} km に出る": "Comes out {0} km to his side",
  "敵の後ろ {0} km に出る": "Comes out {0} km behind him",
  "{0}が、着くまで持ちこたえる必要がある": "{0} has to hold out until then",
