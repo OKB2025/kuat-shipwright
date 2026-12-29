@@ -141,6 +141,12 @@ test('until he is found the main body stands still: only the light groups and th
  let b=battle({A:[['victory'],['arquitens_546']],B:[['munificent']],d:200,air:false});blind(b);let a=at(b,'A1'),c=at(b,'A2');run(b.w,40);assert.ok(flat(a,at(b,'A1'))<2,'the main body stays');assert.ok(flat(c,at(b,'A2'))>2,'the light one looks');assert.equal(R.missionNow(b.g('A1')).now,'敵の場所を待つ');
  b=battle({A:[['imperial2'],['victory']],B:[['munificent']],d:200,air:false});blind(b);a=at(b,'A1');c=at(b,'A2');run(b.w,285);assert.ok(flat(c,at(b,'A2'))<2);run(b.w,60);assert.ok(flat(a,at(b,'A1'))<2);assert.ok(flat(c,at(b,'A2'))>2,'the lightest');
 });
+test('the reserve keeps behind its own front, not on its way to the enemy alone; groups that hold a place hold it during the strikes too, and fight where they are when he is upon them',()=>{
+ const b=battle({A:[['imperial2'],['victory'],['vindicator']],B:[['providence'],['munificent']],d:140,s:[{staff:true,stance:{kind:'defend'}},{staff:true}]}),{w}=b;R.setStance(w,0,{kind:'defend',doctrine:{reserve:40}});run(w,20);const g=b0(w).find(g=>R.missionNow(g)?.kind==='wait');assert.ok(g);
+ run(w,60);const c=mid(w,g),front=b0(w).filter(h=>h!==g).map(h=>mid(w,h)[0]);if(R.missionNow(g)?.kind==='wait')assert.ok(c[0]<Math.max(...front)+8000,JSON.stringify([c[0],front]));
+ assert.ok(b0(w).filter(h=>R.missionNow(h)?.kind==='keep').every(h=>R.missionNow(h).state!=='wait'));
+ const q=battle({A:[['victory']],B:[['munificent']],d:14,s:[{staff:true},{staff:true}]});R.setAct(q.w,0,q.g('A1').id,{kind:'keep',to:{point:[300000,0,0]}});run(q.w,4);assert.equal(q.g('A1').auto.type,'attack');
+});
 test('a group says in a few words why it does what it does',()=>{
  const {w}=near3();run(w,8);const q=R.stanceInfo(w,0).groups;assert.ok(q.every(g=>typeof g.cue==='string'&&g.cue.length<=14));assert.ok(q.some(g=>g.cue));
  const g=b0(w)[0];R.setAct(w,0,g.id,'fire');assert.equal(R.stanceInfo(w,0).groups.find(x=>x.gid===g.id).cue,'');
