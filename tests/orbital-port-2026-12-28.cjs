@@ -49,7 +49,7 @@ test('a big ship waits for one that lies across its way, and in a fight none lea
 });
 
 test('the height field: finer for a design of many kilometres, as it was for every other',()=>{
- assert.ok(port.hf.nx>100&&port.len/port.hf.nx<110);for(const [k,d] of Object.entries(D.designs))if(k!==KEY&&d.p.hf)assert.equal(d.p.hf.nx,48,k);
+ assert.ok(port.hf.nx>100&&port.len/port.hf.nx<110);for(const [k,d] of Object.entries(D.designs))if(k!==KEY&&d.p.hf){if(k==='kuat_harbor_tier_l'||k==='kuat_harbor_tier_xl'){assert.ok(d.p.hf.nx>48&&d.p.len/d.p.hf.nx<110,k);continue;}/* 2026-12-28 the two wider mooring rings of Kuat's harbour are over 6 km too */assert.equal(d.p.hf.nx,48,k);}
  const g=D.designs.golan_m3185.p;for(const b of g.berths)assert.ok(b.top.st<8,'its steps are of its whole height');
 });
 
