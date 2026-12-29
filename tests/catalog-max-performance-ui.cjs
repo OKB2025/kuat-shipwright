@@ -8,6 +8,7 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),app
 function setup(){
  const c=vm.createContext({console,navigator:{language:'en-US'}}),manifest=JSON.parse(fs.readFileSync(path.join(root,'index.html'),'utf8').match(/window\.KS_FILES=(\{[^\n]+\});/)[1]);
  for(const f of [...manifest.data,manifest.core,'js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),c,{filename:f});const run=code=>vm.runInContext(code,c);
+ c.document={addEventListener(){},querySelectorAll:()=>[]};/* 2026-12-28 the hexagon listens */
  run(`const C=Core;let ship=C.newShip({L:80,W:50,H:30,plan:'rect',sec:'rect'},'Underpowered catalogue');ship.parts=[{id:1,k:'gen',c:[60,15,0],d:1},{id:2,k:'engineCore',c:[30,15,0],d:4,length:8,dir:[-1,0,0],reactor:1,ratedInputW:1e20,propulsionModelVersion:1,driveProfileId:'standard',machineryGradeId:'dense'},{id:3,k:'engine',c:[1,15,0],d:2,nozzleLength:2,dir:[-1,0,0],machineryId:2,propulsionModelVersion:1},{id:4,k:'shield',c:[45,15,8],d:4},{id:9,k:'inertial',c:[68,15,12],d:8},{id:10,k:'integrity',c:[68,15,-12],d:8},{id:11,k:'fuel',c:[60,15,-3],d:.3}];ship.fits=[{id:5,k:'twin40',p:[50,30,0],a:2,ped:0},{id:6,k:'ion',p:[40,30,0],a:2,ped:0},{id:7,k:'pd',p:[30,30,0],a:2,ped:0},{id:8,k:'twin40',p:[20,30,0],a:2,float:true}];ship.links=[{kind:'power',from:'p1',to:'p2',cap:1e20}];ship.nextId=9;let S=C.computeStats(ship);const st={tab:'mod'},elements={statstrip:{innerHTML:''},pinfo:{innerHTML:''}},$=q=>elements[q.slice(1)]||null,renderInspBar=()=>{},renderSelStrip=()=>{},selItem=()=>null,armMode=()=>false,esc=String,num=(n,d=0)=>Number(n).toFixed(d),ja=String,sci=String,fLen=v=>v+' m',fMass=v=>v+' t',fW=v=>v+' W',fG=v=>Math.round(v)+' G',fTT=v=>v+' TT',fPct=v=>Math.round(v*100)+'%',fCr=v=>v+' cr',rgb=()=>'',inspectionHTML=()=>'',craftCombatHTML=()=>'',craftSystemsHTML=()=>'',bandRatesHTML=()=>'',skinFacesHTML=()=>'',referenceAircraftSettingHTML=()=>'';`);
  for(const [start,end]of [['function renderStrip()','// v22 Store stations'],['function renderPanelInfo()','function '],['function referenceStatsHTML()','// Fire per second']]){const a=app.indexOf(start),b=app.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);run(app.slice(a,b));}
  return run;
@@ -33,6 +34,9 @@ test('catalogue acceleration respects both rated and structural limits and the e
  for(const text of ['最大加速','シールド容量','反応炉出力の 10 秒分（発生器の大きさによらない）','再充填の熱','充填の 12%','発生器が小さいほど熱い · 余裕の 0.50 倍','定格推力・構造強度・慣性制御の上限','艦隊戦（健全時）','加速','艦内設備・冷却へ給電した残りで機関を全開にしたとき','艦のカタログ最大性能','カタログ最大性能。各装置を個別に最大出力で使用した値です。同時運転時は給電・伝達・冷却の制限を受けます。'])assert.doesNotMatch(run('KSI18n.t('+JSON.stringify(text)+')'),/[\u3040-\u30ff\u3400-\u9fff]/,text);
 });
 
-test('catalogue radar durability is independent of actual COMBAT thrust',()=>{
- const run=setup(),expected=plain(run('scores(S)'));run('S.aThrust=1e99;S.thrustG=1e99;S.accelG=1e99');assert.deepEqual(plain(run('scores(S)')),expected);assert.equal(run('S.aThrust'),1e99);
+// 2026-12-28 expectation changed (user「性能の六角形のグラフは今のシステムに即してないのでは？」, 「この形で作る」): scores(S) and its axis 耐久 are gone; the hexagon reads the design's battle profile (tests/stat-hexagon-2026-12-28.cjs). What this
+// test kept, that the figures shown do not follow the thrust the editor happens to run at, is checked on the hexagon's own.
+test('the performance hexagon reads the battle profile, not the thrust the editor runs at',()=>{
+ const run=setup();assert.match(run('hexHTML()'),/計算しています/,'no profile yet: no figures are made up');run(`const eng={profile:C.fleetProfile(S,ship.name,ship),profileGen:1,statsGen:1},R=Rts,YardEngineClient={request:()=>new Promise(()=>{})};`);
+ const expected=plain(run('hexModel().mine'));run('S.aThrust=1e99;S.thrustG=1e99;S.accelG=1e99;HEX.rec.p=null;');assert.deepEqual(plain(run('hexModel().mine')),expected);
 });
