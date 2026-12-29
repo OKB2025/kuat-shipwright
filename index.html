@@ -996,7 +996,7 @@ html[lang="en"] .th-sw{font-size:9px;letter-spacing:-.04em}
 .voy-card h3{margin:0;font:700 14px var(--font-ui);color:var(--fg)}
 .voy-card-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .voy-row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
-.voy-row label,.voy-add label{display:grid;gap:3px;font-size:12px;color:var(--muted)}
+.voy-row label,.voy-add label{display:grid;gap:4px;min-width:0;max-width:100%;font-size:12px;color:var(--muted)}
 .voy select,.voy input[type=number]{min-height:44px;border-radius:11px;border:1px solid var(--line-2);background:var(--panel-2);color:var(--fg);padding:4px 10px;font:600 13px var(--font-ui);max-width:100%}
 .voy input[type=number]{width:5.8em}
 .vbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;font-size:12px;align-items:center}
@@ -1043,10 +1043,10 @@ html[lang="en"] .th-sw{font-size:9px;letter-spacing:-.04em}
 /* v24 formation editor (FORM-006〜008): a panel in the side panel's place */
 .voy-fed{z-index:45}.fed .fed-cv{width:100%;display:block;border:1px solid var(--hud-line);border-radius:8px;background:rgba(4,18,28,.55);touch-action:none;cursor:pointer}
 .fed-num{display:flex;flex-wrap:wrap;gap:4px 8px}.fed-num label,.fed-name,.fed-base{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--hud-dim)}
-.fed-num input{width:58px}.fed-name input{flex:1;min-width:0}.fed .note.bad{color:#ffb29e}.fed-view{display:flex}.fed-view button{flex:1}
-.fed-json{width:100%;box-sizing:border-box;font:12px ui-monospace,monospace;background:rgba(0,0,0,.35);color:inherit;border:1px solid var(--hud-line);border-radius:6px}
+.fed-num input{width:70px}.fed-name input{flex:1;min-width:0}.fed input,.fed select{min-height:44px;box-sizing:border-box;padding:4px 10px;border:1px solid var(--line-2);border-radius:11px;background:var(--panel-2);color:var(--fg);font:600 13px var(--font-ui)}.fed .note.bad{color:#ffb29e}.fed-view{display:flex}.fed-view button{flex:1}
+.fed-json{width:100%;box-sizing:border-box;padding:8px 10px;font:12px ui-monospace,monospace;background:var(--panel-2);color:inherit;border:1px solid var(--line-2);border-radius:11px}
 .vs-card{background:var(--hud-bg);border:1px solid var(--hud-line);border-radius:12px;padding:10px 12px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:grid;gap:6px;min-width:0}
-.vs-card h3{margin:0;font:700 14px var(--font-ui)}.vs-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.vs-head span{font-size:12px;color:var(--muted)}
+.vs-card h3{margin:0;font:700 14px var(--font-ui)}.vs-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.vs-head span{font-size:12px;color:var(--muted)}.vs-head:has(>button){align-items:center}.vs-head svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .vs-where{margin:0;font-size:12.5px}.vs-sub{margin:0;font-size:12px;color:var(--hud-dim)}.vs-sub.bad{color:#ffb29e}.vs-card p{margin:0}.vs-card .foe{color:#ffb29e;font-size:12px}
 .vs-hint{margin:0;font-size:12px;color:#ffd59a;background:rgba(255,160,60,.1);border:1px solid rgba(255,184,90,.4);border-radius:8px;padding:5px 8px;display:flex;gap:8px;align-items:center;justify-content:space-between}
 .vs-acts{display:flex;flex-wrap:wrap;gap:6px}.vs-acts .vs-n{align-self:center;min-width:3.2em;text-align:center;font-variant-numeric:tabular-nums}.vs-acts .btn.on{border-color:var(--accent);color:#ffc36e;background:var(--accent-soft)}
@@ -1217,8 +1217,8 @@ html[lang="en"] .ob-ord{flex-wrap:wrap}
 
 /* Phones held sideways: tighter gaps on the fleet pages; letters and buttons keep their size. */
 @container ks (orientation:landscape) and (max-height:500px){
- .voy-hud{gap:4px 6px;padding-block:max(4px,var(--sa-top,0px)) 4px}.vh-l b{font-size:14px}.vh-l span,.vh-clock span{display:none}.vh-clock b{font-size:13px}
- .voy-side{width:clamp(280px,40cqw,350px)}.vs-card{padding:9px 10px;gap:6px}
+ .voy-hud{gap:4px 7px;padding-block:max(4px,var(--sa-top,0px)) 4px}.vh-l{display:flex}.vh-speed{gap:0;border:1px solid var(--line-2);border-radius:12px;background:rgba(12,19,24,.9);overflow:hidden}.vh-speed.seg button{min-width:32px;padding:0 5px;border:0;border-radius:0;background:none;font-size:12px}.vh-speed.seg button[aria-pressed=true]{background:var(--accent-soft)}.vh-maps button,.vh-r .btn{padding-inline:9px;font-size:12.5px}.vh-maps{gap:4px}.vh-r{gap:4px}.vh-l b{font-size:14px}.vh-l span,.vh-clock span{display:none}.vh-clock b{font-size:13px}
+ .voy-side{width:clamp(280px,40cqw,350px)}@container ks (max-width:740px){.voy:not(.over3d) .voy-side{top:106px}}.vs-card{padding:9px 10px;gap:6px}
  .voy-log{max-width:calc(100% - clamp(280px,40cqw,350px) - 48px);bottom:max(4px,var(--sa-bottom,0px))}.voy-log p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.voy-log p:nth-child(n+3){display:none}
  .voy-setupscreen{padding-block:max(6px,var(--sa-top,0px)) 18px}.voy-setup{gap:8px}.voy-card{padding:10px 12px}
  .voy-sheet{padding:8px}.voy-sheet-card{max-height:calc(100cqh - 16px)}
