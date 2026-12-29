@@ -3294,7 +3294,7 @@ const CRAFT_DUTIES=Object.freeze({fighter:'スペース・スペリオリティ'
 const VEHICLE_DUTIES=Object.freeze({assault:'アサルト・ビークル',tank:'バトル・タンク',artillery:'アーティラリー',trooper:'トループ・キャリア',scout:'スカウト・ビークル',antiair:'アンチエア・ビークル',service:'サポート・ビークル'});
 const CAPITAL_TYPES=new Set(['battleship','battlecruiser','heavyCruiser','mediumCruiser','lightCruiser','heavyDestroyer','lineDestroyer','lightDestroyer']);
 // The bundled ships as the sheet has them (its rows of the same class); one it does not list has none. A design file with a doctrine of its own goes by that.
-const EXAMPLE_DOCTRINES=Object.freeze(Object.fromEntries(Object.entries({
+const EXAMPLE_DOCTRINES=Object.freeze({...Object.fromEntries(Object.entries({
  allegiance:'heavyDestroyer hunter wing line',imperial:'lineDestroyer hunter wing line',imperial2:'lineDestroyer hunter wing line',tector:'heavyDestroyer hunter wing line',procursator:'lightDestroyer hunter wing line',victory:'lightDestroyer line',
  dreadnaught:'mediumFrigate line',dreadnaught_vwing:'mediumFrigate line',venator:'lightDestroyer hunter carrier',lucrehulk:'mediumCruiser wing line',providence:'lightDestroyer hunter carrier',recusant:'lightDestroyer line siege',munificent:'heavyFrigate line siege',
  // the nine ships of the user's files (2026-12-27, a change of their own: a key without its ship is not looked up)
@@ -3305,7 +3305,9 @@ const EXAMPLE_DOCTRINES=Object.freeze(Object.fromEntries(Object.entries({
  immobilizer418:'heavyFrigate interdictor',vindicator:'heavyFrigate utility',enforcer:'heavyFrigate utility',
  // the interdictor on the Imperial's hull (docs/dominator-2026-12-28.md)
  dominator:'lineDestroyer hunter interdictor'
-}).map(([k,v])=>{const [type,...roles]=v.split(' ');return [k,Object.freeze({type,roles:Object.freeze(roles)})];})));
+}).map(([k,v])=>{const [type,...roles]=v.split(' ');return [k,Object.freeze({type,roles:Object.freeze(roles)})];})),
+ // 2026-12-30 the New Republic's vehicles, as the user's own files have it (docs/new-republic-vehicles-2026-12-30.md)
+ ...Object.fromEntries(Object.entries({t2_b:'tank',t2_apc:'trooper',t2c_laser:'artillery',t2c_railgun:'artillery',b2_heavy_gun:'artillery'}).map(([k,duty])=>[k,Object.freeze({duty})]))});
 function cleanDoctrine(d){
  if(!d||typeof d!=='object'||Array.isArray(d))return null;const o={};
  if(typeof d.type==='string'&&Object.hasOwn(SHIP_TYPES,d.type))o.type=d.type;
@@ -10139,7 +10141,7 @@ const VEHICLE_TYPES=Object.freeze({
  tx130:{name:'TX-130 ファイター・タンク',side:'republic',dims:[9,6.5,3],crew:2,approx:true},
  juggernaut:{name:'A6 ジャガーノート',side:'republic',dims:[49.4,13.5,30.6],crew:2,troops:50,approx:true},
  t47:{name:'T-47 エアスピーダー',side:'rebel',dims:[5.3,4.4,2.3],crew:2,approx:true},
- t2b:{name:'T2-B リパルサー・タンク',side:'rebel',dims:[7.5,6,3.4],crew:2,approx:true}
+ t2b:{name:'T2-B リパルサー・タンク',side:'rebel',dims:[9.08,4.04,3.11],crew:3}/* 2026-12-30 as the user's design has it (it was an estimate: 7.5 × 6 × 3.4 m, a crew of 2; docs/new-republic-vehicles-2026-12-30.md) */
 });
 // Old rows carry only a name and a size; the name usually tells the type.
 const CRAFT_HINTS=[[/ラムダ/,'lambda'],[/センチネル/,'sentinel'],[/降下バージ/,'barge'],[/LAAT\/c/i,'laatc'],[/LAAT/i,'laat'],[/C-9979/i,'c9979']];
@@ -10392,7 +10394,13 @@ const VEHICLE_LOADS=Object.freeze({
  hag:{code:'HAG',dims:[31.05,20.38,11.75],massT:7568.7,gasM3:1.6016},
  hag_m:{code:'HAG-M',dims:[10.38,7.79,4.76],massT:573.9,gasM3:0},
  j_1:{code:'J-1',dims:[13.46,9.5,6.48],massT:434,gasM3:0.18547},
- chariot_lavr_apc:{code:'Chariot LAVr (APC)',dims:[11.85,5.3,3.23],massT:451.9,gasM3:0.12,seats:11}/* docs/chariot-apc-2026-12-28.md */
+ chariot_lavr_apc:{code:'Chariot LAVr (APC)',dims:[11.85,5.3,3.23],massT:451.9,gasM3:0.12,seats:11}/* docs/chariot-apc-2026-12-28.md */,
+ // 2026-12-30 the New Republic's (docs/new-republic-vehicles-2026-12-30.md)
+ t2_b:{code:'T2-B',type:'t2b',dims:[9.08,4.04,3.11],massT:263,gasM3:0.1344},
+ t2_apc:{code:'T2',dims:[9.42,4.04,3.16],massT:259,gasM3:0.1152,seats:10},
+ t2c_laser:{code:'T2C Self-propelled Gun (Laser)',dims:[11.5,4.04,3.98],massT:312.2,gasM3:0.1344},
+ t2c_railgun:{code:'T2C Self-propelled Gun (Railgun)',dims:[11.75,4.04,3.98],massT:303.8,gasM3:0.1344},
+ b2_heavy_gun:{code:'B2 Heavy Gun',dims:[20,5.74,4.42],massT:940.7,gasM3:0.37296}
 });
 const VEHICLE_LOAD_CODES=Object.keys(VEHICLE_LOADS).sort((a,b)=>VEHICLE_LOADS[b].code.length-VEHICLE_LOADS[a].code.length),VEHICLE_LOAD_BY_TYPE=Object.freeze(Object.fromEntries(Object.entries(VEHICLE_LOADS).filter(([,v])=>v.type).map(([k,v])=>[v.type,k])));
 // The bundled design a vehicle of this name or type is, or null. The code stands in the name as a word of its own (AT-ST/A before AT-ST).
@@ -27904,7 +27912,7 @@ const VEHICLES = {
  atte: {name: 'AT-TE', side: 'republic', size: 2, crew: 7, note: '全地形対応戦術攻撃兵器'},
  juggernaut: {name: 'A6 ジャガーノート', side: 'republic', size: 6, crew: 2, note: 'ターボ・タンク'},
  t47: {name: 'T-47 エアスピーダー', side: 'rebel', size: .6, crew: 2, note: 'スノースピーダー'},
- t2b: {name: 'T2-B リパルサー・タンク', side: 'rebel', size: 1.4, crew: 2, note: 'リパルサー式の戦車'},
+ t2b: {name: 'T2-B リパルサー・タンク', side: 'rebel', size: 1.4, crew: 3, note: 'リパルサー式の戦車'},
  aat: {name: 'AAT 装甲強襲戦車', side: 'cis', size: 2, crew: 4, note: '装甲強襲戦車'},
  mtt: {name: 'MTT 兵員輸送車', side: 'cis', size: 6, crew: 2, note: '大型兵員輸送車'},
  speeder: {name: '74-Z スピーダー・バイク', side: 'any', size: .1, crew: 1, note: '偵察用'}
@@ -27928,7 +27936,8 @@ const COMPANY_TYPES = {infantry: '歩兵中隊', armor: '機甲中隊', walker: 
 const STORM_REGIMENT = {name: 'ストームトルーパー連隊', companies: ['infantry', 'infantry', 'walker', 'recon'], vehicles: {walker: {atat: 1, atst: 1}, recon: {speeder: 6, atst: 1}}};
 const REGIMENT_TEMPLATES = {
  empire: {name: '帝国陸軍連隊', companies: ['infantry', 'infantry', 'armor', 'recon'], vehicles: {armor: {dv_scythe_havr: 1, dv_sabre_tank: 1}, recon: {speeder: 6, dv_chariot_lavr_turret: 1}}},
- rebel: {name: '新共和国軍歩兵連隊', companies: ['infantry', 'infantry', 'armor', 'recon'], vehicles: {armor: {t2b: 2}, recon: {t47: 2, speeder: 4}}},
+ // 2026-12-30 (docs/new-republic-vehicles-2026-12-30.md) With the user's T2s: carriers for the infantry, T2-Bs with the armour. The T-47, of which there is no design, is in no regiment any more; whoever has saved one keeps it.
+ rebel: {name: '新共和国軍リパルサー連隊', companies: ['infantry', 'infantry', 'armor', 'recon'], vehicles: {infantry: {dv_t2_apc: 1}, armor: {t2b: 2}, recon: {speeder: 4, dv_t2_apc: 1}}},
  republic: {name: 'クローン・トルーパー連隊', companies: ['infantry', 'infantry', 'armor', 'walker'], vehicles: {armor: {tx130: 2}, walker: {atte: 1}}},
  // 2026-12-27 (stage C; user「3つともおすすめで」: half as many companies again, each vehicle as strong as its design) Six companies to a battalion, and in a garrison as many more (garrisonOf).
  cis: {name: 'バトル・ドロイド連隊', companies: ['infantry', 'infantry', 'armor', 'armor', 'infantry', 'armor'], vehicles: {armor: {aat: 2}}}
@@ -34811,7 +34820,7 @@ const PROFILE_CACHE = new Map();
 // the design's figures and is drawn as it. What it takes in a hold stays the type's. {ref, name, g: the design's record (Core.groundRecord)}, or null.
 // 2026-12-27 A bundled design made as one type of the table stands for that type alone (a crab droid is no dwarf spider, though as tall as one with its aerial); a type that has such a design goes by no other.
 // 2026-12-27 (stage C, docs/ground-hover-2026-12-27.md) A type that walks on no legs goes by its own design alone, never by one that is only like it.
-const OWN_TYPE = Object.freeze({at_at: 'atat', at_st: 'atst', aat: 'aat', mtt: 'mtt', ig_227: 'ig227', tx_130: 'tx130', barc_speeder: 'barc', at_te: 'atte', at_rt: 'atrt', at_ap: 'atap', av_7: 'av7', spha_t: 'spha', og_9: 'og9', lm_432: 'lm432', dsd1: 'dsd1', havw_a6: 'juggernaut'});
+const OWN_TYPE = Object.freeze({at_at: 'atat', at_st: 'atst', aat: 'aat', mtt: 'mtt', ig_227: 'ig227', tx_130: 'tx130', barc_speeder: 'barc', at_te: 'atte', at_rt: 'atrt', at_ap: 'atap', av_7: 'av7', spha_t: 'spha', og_9: 'og9', lm_432: 'lm432', dsd1: 'dsd1', havw_a6: 'juggernaut', t2_b: 't2b'/* 2026-12-30 */});
 // The bundled design made as this type, whatever it goes on. In a ship's hatch it stands there by its design too
 // (Rts.hatchDesign; 2026-12-27, user「地上部隊の編成に入ってる場合、そのように地上車両を展開して使用することができるという感じにして」).
 const ownDesign = key => { const x = R.VEHICLES[key] && Object.values(R.VEHICLES).find(x => x.ground && Object.hasOwn(OWN_TYPE, x.ref) && OWN_TYPE[x.ref] === key);return x ? {ref: x.ref, name: x.name, g: x.ground} : null; };
@@ -35469,6 +35478,7 @@ const SQUAD = Object.freeze({men: 10, stay: 2, platoon: 3});
 // 2026-12-28 (user「共和国はむしろ一個分隊あたり一機のLAAT/iでもいいかも」「3個分隊なら1個小隊で」; docs/republic-platoon-gunships-2026-12-28.md) A platoon of clones, three squads of nine, has a gunship of its own (a battle group with `birds`): men: a platoon. Smaller teams of one battalion that make up no more than a platoon share one.
 // was: the men of a team before: a platoon counts for so much of one where only so many units find room on the field (RULES.maxUnits).
 const BIRD = Object.freeze({men: 27, was: 36});
+const T2_LOAD = 10/* 2026-12-30 the men a T2 seats besides its crew of three */;
 const SQUAD_CAR = 'dv_chariot_lavr_apc'/* docs/chariot-apc-2026-12-28.md: a crew of 3 and 11 seats */;
 const ARMIES = {
  // 2026-12-27 (user「ウォーカーのストームトルーパー部隊は強力な要塞などに守られた宇宙港インフラや惑星シールド発生装置、軌道砲を撃破する強襲部隊／リパルサーの陸軍部隊は惑星でその後の戦闘を行う」「編成に関してはPDFの内容を参考に」; docs/army-doctrine-2026-12-27.md):
@@ -35505,14 +35515,20 @@ const ARMIES = {
   ['空挺大隊', [['第1空挺中隊', 108, BIRD.men, 'ranger', {}], ['第2空挺中隊', 108, BIRD.men, 'ranger', {}], ['第3空挺中隊', 108, BIRD.men, 'ranger', {}], ['火力支援中隊', 72, BIRD.men, 'ranger', {av7: 4}]]],
   ['配属部隊', [['コマンドー偵察小隊', 48, 12, 'commando', {barc: 4, atrt: 4}], ['機甲中隊', 0, 0, null, {tx130: 10}], ['重ウォーカー隊', 0, 0, null, {atte: 2}]]],
   ['大隊本部', [['ジェダイ指揮官', 1, 0, 'jedi', {}], ['本部小隊', 24, 0, 'ranger', {}, true]]]]},
- // 2026-12-29 (user「新共和国はそもそもまだ地上車両が居ないのでは？」; docs/real-landing-craft-2026-12-29.md) Men on foot alone until the New Republic has vehicles of its own: it fought with the Empire's walkers before. ★ A battalion of its regiment (four companies, 576 men) in teams of 36, which come in U-wings.
- rebel: {base: 'rebel', way: 'raid', name: '新共和国歩兵大隊', air: 6, battalions: [
+ // 2026-12-30 (the user's five vehicles; docs/new-republic-vehicles-2026-12-30.md) Three companies whose squads ride in T2s, each with two platoons of T2-Bs, and four T2Cs with lasers behind them as the reserve against tanks (Ground companies: 'at' is the strongest of the fire support, so the T2-Bs stay with the companies); the T2Cs with railguns are the division's, the B2s the corps'. All ★.
+ // Its squads are ten men besides the carrier's crew of three (the last figure of `squads`): the T2 has seats for them.
+ rebel: {base: 'rebel', way: 'deep', name: '新共和国リパルサー大隊', air: 6, groups: 2/* its vehicles weigh half of the Empire's: two battalions stand against one of his, as two regiments of the Separatists do */, fires: Object.freeze([['regiment', 'dv_t2c_railgun', 4, 10], ['division', 'dv_t2c_railgun', 6, 10], ['corps', 'dv_b2_heavy_gun', 2, 12]]), battalions: [
+  ['戦闘中隊', [1, 2, 3].map(i => [`第${i}機械化中隊`, 9 * T2_LOAD, 0, null, {dv_t2_apc: 9, t2b: 8}, false, 0, [9, 'dv_t2_apc', T2_LOAD]])],
+  ['火力支援', [['対戦車砲中隊', 0, 0, null, {dv_t2c_laser: 4}]]],
+  ['大隊本部', [['本部中隊', 30, 0, null, {dv_t2_apc: 3}, true]]]]},
+ // 2026-12-29 (docs/real-landing-craft-2026-12-29.md) Its men on foot alone, who come in U-wings. ★ Four companies, 576 men, in teams of 36.
+ rebelFoot: {base: 'rebel', way: 'raid', name: '新共和国歩兵大隊', air: 6, battalions: [
   ['歩兵大隊', [['第1歩兵中隊', 144, 36, null, {}], ['第2歩兵中隊', 144, 36, null, {}], ['第3歩兵中隊', 144, 36, null, {}], ['第4歩兵中隊', 108, 36, null, {}]]],
   ['大隊本部', [['本部小隊', 36, 0, null, {}, true]]]]}
 };
 // The same without its Jedi, for whoever would rather have the clones alone.
 ARMIES.republicClones = {...ARMIES.republic, name: '空中強襲大隊戦闘団（ジェダイなし）', battalions: ARMIES.republic.battalions.map(([n, cs]) => [n, cs.filter(c => c[3] !== 'jedi')])};Object.freeze(ARMIES);
-const squadsOf = c => { const out = [], q = c.squads, on = SQUAD.men - SQUAD.stay;if (q) for (let k = Math.min(q.n, Math.floor(c.vehicles?.[q.car] || 0)), n = Math.floor(c.troops || 0); k > 0 && n > 0; k--, n -= on) out.push(Math.min(on, n));return out; }/* the men on foot of the squads that have a carrier; the others of the company form teams as ever */;
+const squadsOf = c => { const out = [], q = c.squads, on = q?.on || SQUAD.men - SQUAD.stay;if (q) for (let k = Math.min(q.n, Math.floor(c.vehicles?.[q.car] || 0)), n = Math.floor(c.troops || 0); k > 0 && n > 0; k--, n -= on) out.push(Math.min(on, n));return out; }/* the men on foot of the squads that have a carrier; the others of the company form teams as ever */;
 // The strength of a battle group as it is given: with its crews where it is `crewed`, else those on foot.
 const wholeOf = key => (ARMIES[key]?.battalions || []).reduce((n, [, cs]) => n + cs.reduce((m, c) => m + c[1], 0), 0);
 const teamsOf = (c, n = Math.floor(c.troops)) => { const t = Math.floor(c.team || 0);if (!(t > 0) || n <= t) return [n];const out = [];for (let k = n; k > 0; k -= t) out.push(Math.min(t, k));return out; };
@@ -35528,8 +35544,8 @@ const landable = (faction, key) => R.landingCraftFor({}, faction, [{battalions: 
 function pieces(faction, n) { const l = artilleryOf(faction).filter(k => landable(faction, k)), out = {};for (let i = 0; l.length && i < n; i++) out[l[i % l.length]] = (out[l[i % l.length]] || 0) + 1;return out; }
 function makeArmy(faction, key = null, name = null) {
  let A = armyOf(faction, key);if (!A) return null;if (A.battalions.some(([, cs]) => cs.some(c => c[6]))) A = {...A, battalions: A.battalions.map(([n, cs]) => [n, cs.map(c => c[6] ? [c[0], c[1], c[2], c[3], {...c[4], ...pieces(A.base, c[6])}, c[5]] : c).filter(c => c[1] > 0 || Object.keys(c[4]).length)]).filter(([, cs]) => cs.length)};
- const foot = (n, vehicles, q) => A.crewed ? Math.max(0, n - Object.entries(vehicles).reduce((m, [k, c]) => m + c * (R.VEHICLES[k]?.crew || 0), 0) + (q ? q[0] * ((R.VEHICLES[q[1]]?.crew || 0) - SQUAD.stay) : 0)) : n;
- return {name: name || A.name, faction, army: A.way, battalions: A.battalions.map(([n, cs]) => ({name: n, companies: cs.map(([m, all, team, men, vehicles, hq, , q]) => { const troops = foot(all, vehicles, q);return {type: troops ? 'infantry' : 'armor', name: m, troops, vehicles: {...vehicles}, ...(team ? {team} : {}), ...(men ? {men} : {}), ...(hq ? {hq: true} : {}), ...(q ? {squads: {n: q[0], car: q[1]}} : {}), ...(A.birds && troops ? {bird: true} : {})}; })}))};
+ const foot = (n, vehicles, q) => A.crewed ? Math.max(0, n - Object.entries(vehicles).reduce((m, [k, c]) => m + c * (R.VEHICLES[k]?.crew || 0), 0) + (q && !q[2]/* a crew of its own is no part of the squad */ ? q[0] * ((R.VEHICLES[q[1]]?.crew || 0) - SQUAD.stay) : 0)) : n;
+ return {name: name || A.name, faction, army: A.way, battalions: A.battalions.map(([n, cs]) => ({name: n, companies: cs.map(([m, all, team, men, vehicles, hq, , q]) => { const troops = foot(all, vehicles, q);return {type: troops ? 'infantry' : 'armor', name: m, troops, vehicles: {...vehicles}, ...(team ? {team} : {}), ...(men ? {men} : {}), ...(hq ? {hq: true} : {}), ...(q ? {squads: {n: q[0], car: q[1], ...(q[2] ? {on: q[2]} : {})}} : {}), ...(A.birds && troops ? {bird: true} : {})}; })}))};
 }
 // ---------- the kinds of battle (2026-12-27, user「強襲や斬首作戦では共和国が強く、通常の正面戦闘では帝国が強く／平地での単純な押し込み、物量はCIS」; docs/ground-missions-2026-12-27.md) ----------
 // cfg.mission: one of these, or none (a landing for the three objectives, as ever). craft: the attacker comes down in landing craft, else both sides stand on the ground when it begins; guard: the share of its battle group that the defender has;
@@ -35643,7 +35659,7 @@ const theirs = (b, v, cars) => v?.apc && cars?.length ? b.units.filter(u => u.ca
 function downWith(b, v, cars) { for (const u of theirs(b, v, cars)) { u.n = u.pending;u.pending = u.aboard = u.back = 0;u.hp = u.kept > 0 ? u.kept : u.hpEach;u.kept = 0;u.landed = true;u.path = null;u.pathTo = null;u.heading = v.heading;board(b, u, v); } }
 const squadOf = (b, v) => { const ids = new Set(v.line.map(q => q.id));return b.units.filter(u => u.side === v.side && u.car && u.n > 0 && u.landed && ids.has(u.car)); };
 // Seats of a platoon that others may take: in a carrier only those whose own squad is gone.
-const seatsLeft = (b, v) => { if (!v.apc) return seatsOf(v) * v.n - aboardOf(b, v).reduce((n, u) => n + u.n, 0);const own = new Set(b.units.filter(u => u.car && u.side === v.side && u.n + u.pending > 0).map(u => u.car));return (SQUAD.men - SQUAD.stay)/* the leader's place too */ * v.line.filter(q => !own.has(q.id)).length - aboardOf(b, v).reduce((n, u) => n + (u.car ? 0 : u.n), 0); };
+const seatsLeft = (b, v) => { if (!v.apc) return seatsOf(v) * v.n - aboardOf(b, v).reduce((n, u) => n + u.n, 0);const own = new Set(b.units.filter(u => u.car && u.side === v.side && u.n + u.pending > 0).map(u => u.car));return (v.squad || SQUAD.men - SQUAD.stay)/* the leader's place too */ * v.line.filter(q => !own.has(q.id)).length - aboardOf(b, v).reduce((n, u) => n + (u.car ? 0 : u.n), 0); };
 const seatsOf = v => v.kind === 'veh' ? vehSeats(v) : 0, aboardOf = (b, v) => b.units.filter(u => u.in === v.id && u.n > 0);
 function board(b, u, v) { u.in = v.id;u.order = {type: 'hold'};u.moving = false;u.dig = 0;u.path = null;const c = carOf(b, u)?.q;u.pos = c?.x != null ? [c.x, c.y] : [...v.pos];b.rides = true; }
 function alight(b, u) { const v = b.units.find(x => x.id === u.in), c = u.car && carOf(b, u)?.q;u.in = null;if (u.car) { u.path = null;u.pathTo = null;if (c?.x != null) { const r = bodyOf(carOf(b, u).v) + 5;u.heading = c.h;u.pos = fitTo(goer(b, u), [c.x - Math.cos(c.h) * r, c.y - Math.sin(c.h) * r], [c.x, c.y]); }u.order = {type: 'hold'};return; }/* a squad gets out behind its own */u.path = null;u.pathTo = null;const at = v?.pos || u.pos, k = +u.id.slice(1) % 5 - 2, h = (v?.heading ?? u.heading) + Math.PI / 2;u.pos = fitTo(goer(b, u), [at[0] + Math.cos(h) * k * 22, at[1] + Math.sin(h) * k * 22], at);u.order = {type: 'hold'};u.heading = v?.heading ?? u.heading; }
@@ -35912,11 +35928,11 @@ function firesOf(A, down, role, only = null) { return (A.fires || []).filter(([l
 // a company asks to be relieved; fit: with which it is ready again; near: m at which the relief is there, late: s it is waited for. strong, weak: how a side stands, by the enemy it sees; fell: the strength of those in front, of what they were, at which the reserve goes in between equals; grave: when stronger. self: m within which trains and posts defend themselves; they take no part in the fight. lull: s without a shot after which the trains come up to those in front. lost: s outnumbered after which the computer gives the field up, clear: m from the enemy at which a company is away, off: with so much of them away the withdrawal is done, gone: with less than this share of its strength left.
 const TASKS = Object.freeze(['fight', 'reserve', 'escort']);
 const DEPTH = Object.freeze({share: Object.freeze({empire: Object.freeze([.3, .1]), republic: Object.freeze([.2, .1]), cis: Object.freeze([.4, .1]), any: Object.freeze([.3, .1])}),
- trains: Object.freeze({empire: Object.freeze(['dv_at_act', 12]), empireArmy: Object.freeze(['dv_chariot_lavr_apc', 8]), empireEarly: Object.freeze(['dv_chariot_lavr_apc', 8]), republic: Object.freeze(['dv_hcvw_a6', 8]), cis: Object.freeze(['dv_mtt', 8])}), post: Object.freeze({empire: 'dv_chariot_lavr', republic: 'dv_hcvw_a6', cis: 'dv_mtt'}),
+ trains: Object.freeze({empire: Object.freeze(['dv_at_act', 12]), empireArmy: Object.freeze(['dv_chariot_lavr_apc', 8]), empireEarly: Object.freeze(['dv_chariot_lavr_apc', 8]), republic: Object.freeze(['dv_hcvw_a6', 8]), cis: Object.freeze(['dv_mtt', 8]), rebel: Object.freeze(['dv_t2_apc', 8]), rebelFoot: null/* no vehicles */}), post: Object.freeze({empire: 'dv_chariot_lavr', republic: 'dv_hcvw_a6', cis: 'dv_mtt', rebel: 'dv_t2_apc'}),
  back: 1000, cpBack: 700, far: 1500, hours: 3600, idle: .1, load: 2, fill: 180, mend: 600, by: 260, calm: 20, depot: 8000, over: 300, worn: .5, dry: .2, low: .3, fit: .9, near: 260, late: 300, strong: 1.5, weak: .7, fell: .98, grave: .9, many: 16, self: 500, lull: 45, lost: 30, clear: 1500, gone: .7, off: .7});
 // The trains and the regiment's post for a side's forces (specs as forcesFromRegiments gives them), army: the key in ARMIES (null: by the faction).
 function depthForces(forces, faction, army = null) {
- const base = R.factionBase(faction), none = base === 'rebel'/* 2026-12-29 it has no vehicles */, [key, n] = DEPTH.trains[army] || DEPTH.trains[base] || (none ? [] : DEPTH.trains.empire), post = DEPTH.post[base] || (none ? null : DEPTH.post.empire), bs = [...new Set((forces || []).map(q => q.src?.ri).filter(x => x != null))], out = [];if (!key || !vehicleProfile(key)) return out;
+ const base = R.factionBase(faction), none = Object.hasOwn(DEPTH.trains, army || '') && !DEPTH.trains[army]/* 2026-12-30 men on foot */, [key, n] = none ? [] : DEPTH.trains[army] || DEPTH.trains[base] || DEPTH.trains.empire, post = DEPTH.post[base] || DEPTH.post.empire, bs = [...new Set((forces || []).map(q => q.src?.ri).filter(x => x != null))], out = [];if (!key || !vehicleProfile(key)) return out;
  for (const ri of bs.length ? bs : [0]) out.push({kind: 'veh', key, n, train: ri, name: `第${ri + 1}段列`});if (vehicleProfile(post)) out.push({kind: 'veh', key: post, n: 1, cp: true, name: '連隊指揮所'});return out;
 }
 const bnOf = u => u.train ?? u.srcs0?.ri ?? u.src?.ri ?? 0, teamKey = (u, big) => { const s = u.srcs0 || u.src;return s ? big ? `${s.ri}/${s.bi}` : `${s.ri}/${s.bi}/${s.ci}` : null; }, short = (us, big) => { const l = us.map(u => u.name.split(' · ')), q = !big && l.find((x, i) => x.length > 2 && us[i].kind === 'inf');return q ? q[2].split(' 第')[0] : l[0][1] || l[0][0]; };
@@ -36088,7 +36104,7 @@ function forcesFromRegiments(regiments, faction, tag = null) {
   const sq = squadsOf(c), rest = Math.floor(c.troops || 0) - sq.reduce((n, m) => n + m, 0);for (const [i, m] of sq.entries()) out.push({kind: 'inf', name: `${nm} 第${i + 1}分隊`, troops: m, droid, src, ...(c.men ? {men: c.men} : {}), sq: c.squads.car, ...army});
   if (rest > 0) for (const [i, m] of teamsOf(c, rest).entries()) out.push({kind: 'inf', name: c.team > 0 && rest > c.team ? `${nm} 第${i + 1}${c.bird && c.team === BIRD.men ? '小隊' : '隊'}` : nm, troops: m, droid, src, ...(c.bird ? {bird: true, ...(c.team === BIRD.men ? {part: Math.min(1, m / BIRD.was)} : {})} : {}), ...(c.men ? {men: c.men} : {}), ...(hq && !Object.keys(c.vehicles || {}).length ? {hq: true} : {}), ...army});
   for (const [k, n0] of Object.entries(c.vehicles || {})) { if (!(n0 > 0)) continue; if (!R.VEHICLES[k] && c.vdesigns?.[k]) registerVehicleDesign(c.vdesigns[k]); if (!R.VEHICLES[k]) continue; let n = Math.floor(n0);
-   while (n > 0) { const k2 = Math.min(PLATOON, n);out.push({kind: 'veh', name: `${nm} · ${R.VEHICLES[k].name}`, key: k, n: k2, src, ...(hq ? {hq: true} : {}), ...(c.squads?.car === k ? {apc: true} : {}), ...army}); n -= k2; } }
+   while (n > 0) { const k2 = Math.min(PLATOON, n);out.push({kind: 'veh', name: `${nm} · ${R.VEHICLES[k].name}`, key: k, n: k2, src, ...(hq ? {hq: true} : {}), ...(c.squads?.car === k ? {apc: true, ...(c.squads.on ? {squad: c.squads.on} : {})} : {}), ...army}); n -= k2; } }
  })));
  return out;
 }
@@ -36120,7 +36136,7 @@ function fortress(faction, pop, fort) {
 }
 // What is left of a garrison that threw a landing back, as it stands for the next one: the dead stay dead.
 function garrisonLeft(b, side) {
- return b.units.filter(u => u.side === side && u.n > 0).map(u => ({kind: u.kind, name: u.name, obj: u.home, ...(u.hq ? {hq: true} : {}), ...(u.kind === 'inf' ? {troops: u.n, droid: u.droid, ...(u.men ? {men: u.men} : {}), ...(u.sq ? {sq: u.sq} : {})} : u.kind === 'veh' ? {key: u.key, n: u.n, ...(u.apc ? {apc: true} : {})} : {...(u.key === 'keep' ? {key: 'keep', ...(u.guns ? {guns: u.guns} : {})} : u.key !== 'fort' ? {key: u.key, ...(u.site ? {site: u.site} : {})} : {}), ...(u.ring ? {ring: u.ring} : {}), hp: u.hp})}));
+ return b.units.filter(u => u.side === side && u.n > 0).map(u => ({kind: u.kind, name: u.name, obj: u.home, ...(u.hq ? {hq: true} : {}), ...(u.kind === 'inf' ? {troops: u.n, droid: u.droid, ...(u.men ? {men: u.men} : {}), ...(u.sq ? {sq: u.sq} : {})} : u.kind === 'veh' ? {key: u.key, n: u.n, ...(u.apc ? {apc: true, ...(u.squad ? {squad: u.squad} : {})} : {})} : {...(u.key === 'keep' ? {key: 'keep', ...(u.guns ? {guns: u.guns} : {})} : u.key !== 'fort' ? {key: u.key, ...(u.site ? {site: u.site} : {})} : {}), ...(u.ring ? {ring: u.ring} : {}), hp: u.hp})}));
 }
 
 // ---------- the battle ----------
@@ -36221,7 +36237,7 @@ function makeUnit(b, sd, spec) {
  else return null;
  if (b.map.land && u.kind === 'veh') { u.wait = Array.from({length: u.n0}, (_, i) => ({id: 'c' + (b.nextCar = (b.nextCar || 0) + 1), src: spec.srcs ? spec.srcs[i] : u.src, e: spec.ents?.[i], x: null, y: null, h: 0, ok: true, l: null}));u.line = [];u.gone = [];u.form = newForm();const p = b.built.get(u.prof.ref);if (p && p.guns.length === u.prof.weapons.length) u.body = p;if (spec.bn !== undefined) u.bn = spec.bn; }
  if (sd.role === 'defend' || !sd.lift) { u.n = u.n0; u.pending = 0; if (u.line) u.line.push(...u.wait.splice(0)); }
- if (spec.hq) u.hq = true;if (spec.second) u.second = true;if (b.map.land && spec.sq && u.kind === 'inf') u.sq = spec.sq;if (spec.bird && u.kind === 'inf' && sd.lift?.craft) u.flies = true;if (spec.part > 0 && u.kind === 'inf') u.part = Math.min(1, spec.part);if (b.map.land && spec.apc && u.line) u.apc = true;b.units.push(u);return u;
+ if (spec.hq) u.hq = true;if (spec.second) u.second = true;if (b.map.land && spec.sq && u.kind === 'inf') u.sq = spec.sq;if (spec.bird && u.kind === 'inf' && sd.lift?.craft) u.flies = true;if (spec.part > 0 && u.kind === 'inf') u.part = Math.min(1, spec.part);if (b.map.land && spec.apc && u.line) { u.apc = true;if (spec.squad > 0) u.squad = spec.squad/* 2026-12-30 the men of a squad it carries, where they are not the Empire's eight */; }b.units.push(u);return u;
 }
 function place(b, u, p) { if (b.map.land) { u.pos = fitTo(goer(b, u), p, b.map.objectives[u.home ?? 0].pos); return; } u.pos = [clamp(p[0], 10, MAP.W - 10), clamp(p[1], 10, MAP.H - 10)]; if (!passable(b, u, u.pos)) { for (let k = 1; k < 12; k++) { const q = [u.pos[0] + 60 * k * Math.cos(k), u.pos[1] + 60 * k * Math.sin(k)]; if (q[0] > 0 && q[0] < MAP.W && q[1] > 0 && q[1] < MAP.H && passable(b, u, q)) { u.pos = q; break; } } } }
 function lzPoint(b, sd, k) { const y0 = MAP.H - LZ_ROWS * MAP.cell + 60, a = (k * 0.618034) % 1, r = (k * 0.381966 + .2) % 1;return [clamp(sd.lz + (a - .5) * 700, 30, MAP.W - 30), y0 + r * (LZ_ROWS * MAP.cell - 120)]; }
@@ -36690,9 +36706,11 @@ const FLIGHT = Object.freeze({view: 40, away: 30, ramp: 8, file: .25, ready: 60,
 const SHIP_DOWN = Object.freeze({lane: 12, after: 45, view: 60, descent: 420, stay: 45, away: 60, back: 420, keep: 420});
 const shipLift = u => { const q = u?.p?.landing;if (!q?.ok || !q.ramps?.length || !q.carry || !q.legs?.length) return null;let troops = 0, size = 0;for (const r of u.ground || []) { const t = R.regimentTotals(r);troops += t.troops;for (const [k, n] of Object.entries(t.vehicles)) if (R.VEHICLES[k]?.dims && C.boxFits(R.VEHICLES[k].dims, q.carry.box)) size += n * R.VEHICLES[k].size; }return troops > 0 || size > 0 ? {troops, size, box: q.carry.box} : null; };
 // 2026-12-29 (user「アクラメイターがあるじゃん」; docs/real-landing-craft-2026-12-29.md) An exercise has no fleet: the ship of the faction's that lands by itself and has these vehicles aboard, for those that none of its landing craft takes. The smallest that takes them all, else the one that takes the most.
+// 2026-12-30 The New Republic's vehicles come down in an Acclamator too, the Republic's old ship (the same words of the user's; docs/new-republic-vehicles-2026-12-30.md).
+const LENT_SHIPS = Object.freeze({rebel: Object.freeze(['acclamator'])});
 function landingShip(faction, keys) {
  const base = R.factionBase(faction), all = typeof YardFleetData !== 'undefined' && YardFleetData?.designs || {};let best = null;
- for (const [k, d] of Object.entries(all)) { if (d.faction !== base) continue;const box = d.p?.landing?.carry?.box, only = box ? keys.filter(v => R.VEHICLES[v]?.dims && C.boxFits(R.VEHICLES[v].dims, box) && C.boxFits(landDims(v) || R.VEHICLES[v].dims, box)) : [];if (!only.length) continue;
+ for (const [k, d] of Object.entries(all)) { if (d.faction !== base && !LENT_SHIPS[base]?.includes(k)) continue;const box = d.p?.landing?.carry?.box, only = box ? keys.filter(v => R.VEHICLES[v]?.dims && C.boxFits(R.VEHICLES[v].dims, box) && C.boxFits(landDims(v) || R.VEHICLES[v].dims, box)) : [];if (!only.length) continue;
   const c = shipCraft({p: d.p, name: d.name, ground: [{battalions: [{companies: [{troops: 0, vehicles: Object.fromEntries(only.map(v => [v, 1]))}]}]}]}, {exercise: k}, k);if (c && (!best || only.length > best.only.length || only.length === best.only.length && d.p.len < best.dims[0])) best = {...c, only}; }
  return best;
 }
