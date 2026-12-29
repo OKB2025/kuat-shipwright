@@ -94,6 +94,31 @@ test('every word of the page has an English form',()=>{
  const own=new Set(plain(run('[...PW.groups.values()].map(g=>g.name)')));assert.deepEqual([...words].filter(t=>jp.test(t)&&!own.has(t)).map(t=>[t,KSI18n.english(t)]).filter(([,e])=>jp.test(e)),[]);
  assert.match(css,/\.opr-dp canvas\{touch-action:none/);assert.match(app,/data-voy="begin:search"/);
 });
-test('they fight by themselves: guns open well inside ten minutes with nobody at the controls',()=>{
- const w=world({dist:200000}),d0=least(w);let t=null;while(w.time<600&&t==null&&!w.result){R.step(w,1);if([...w.units.values()].some(u=>u.firingAt))t=w.time;}assert.ok(t!=null&&t<600,`guns at ${t}`);assert.ok(least(w)<d0);
+test('they meet and open fire by themselves, with nobody at the controls',()=>{
+ const w=world({dist:200000}),d0=least(w);let t=null;while(w.time<600&&t==null&&!w.result){R.step(w,1);if([...w.units.values()].some(u=>u.firingAt))t=w.time;}assert.ok(t!=null,'the guns spoke');assert.ok(least(w)<d0);
+});
+// The line of battle (user 2026-12-30「陣形が崩れてめちゃくちゃになりすぎでは」): n groups of two against one ship.
+const line=(n,field={dist:80000,sides:[{form:'crane'},{form:'staff'}]})=>{const tg=(id,d,k)=>({tag:id,name:id,ships:Array.from({length:k},(_,i)=>({design:d,name:id+i,air:[],ground:[],troops:0,landers:[]}))});
+ return R.createWorld({region:'kuat',seed:7,designs:DES,...(field?{field}:{}),sides:['empire','cis'].map(faction=>({faction,ai:false,staff:true})),fleets:[{ctgs:[{name:'甲',tgs:Array.from({length:n},(_,i)=>tg('a'+i,'procursator',2))}]},{ctgs:[{name:'乙',tgs:[tg('b1','munificent',1)]}]}]});};
+const middles=w=>Object.fromEntries([...w.groups.values()].filter(g=>g.side===0).map(g=>{const u=g.units.map(i=>w.units.get(i)).filter(R.alive);return [g.id,[0,2].map(j=>u.reduce((n,x)=>n+x.pos[j],0)/u.length)];}));
+const breadth=c=>{const v=Object.values(c),m=[0,1].map(j=>v.reduce((n,x)=>n+x[j],0)/v.length);return Math.sqrt(v.reduce((n,x)=>n+(x[0]-m[0])**2+(x[1]-m[1])**2,0)/v.length);};
+test('the fleet keeps its form into the gun fight: the groups do not run together round one enemy',()=>{
+ const w=line(8),b0=breadth(middles(w));let fired=false,near=Infinity;while(w.time<60&&!w.result){R.step(w,.5);near=Math.min(near,least(w));if(ships(w,0).some(u=>u.firingAt))fired=true;const b=breadth(middles(w))/b0;assert.ok(b>.85&&b<1.4,`${w.time} s: ${b.toFixed(2)} of the breadth it began with`);}
+ assert.ok(fired&&near<20000,'and it did close and fire');const was=w.sides[0].line.was;assert.ok(Object.keys(was).length>=5);
+ for(const g of w.groups.values())if(was[g.id]){const u=g.tf.ref,p=was[g.id];assert.ok(Math.hypot(u[0]-p[0],u[2]-p[2])<4000,`${g.name} is in its place`);}
+});
+test('a group under the players own order leaves the line, and the second rank closes the gap',()=>{
+ const w=line(8),L=w.sides[0].line;for(let i=0;i<8;i++)R.step(w,.5);const first=Object.keys(L.slot).filter(id=>L.slot[id][0]>-R.FIELD.rank*.6),second=Object.keys(L.slot).filter(id=>!first.includes(id));assert.ok(first.length&&second.length,'two ranks');
+ const g=w.groups.get(first[0]),place=plain(L.slot[g.id]);g.order={type:'hold'};R.step(w,.5);assert.ok(!(g.id in L.was),'not held');while(w.time<30&&!w.result)R.step(w,.5);
+ const taker=Object.keys(L.slot).find(id=>JSON.stringify(plain(L.slot[id]))===JSON.stringify(place));assert.ok(second.includes(taker),'the nearest of the second rank stands there');
+});
+test('the line is the same on every run, and there is none in a battle that begins with a search',()=>{
+ const run=()=>{const w=line(5);while(w.time<40&&!w.result)R.step(w,.5);return JSON.stringify([...w.units.values()].map(u=>[u.pos,u.yaw]));};assert.equal(run(),run());assert.ok(!line(5,null).sides[0].line);
+});
+test('the line does not carry off a group on the players own mission, nor wait for one that cannot move, nor run into the enemys front rank',()=>{
+ const w=line(5),L=w.sides[0].line;for(let i=0;i<6;i++)R.step(w,1);const gs=[...w.groups.values()].filter(g=>g.side===0),[a,b]=gs.filter(g=>g.id in L.was);assert.ok(a&&b);
+ const p=a.tf.ref,to=[p[0]+8000,0,p[2]+30000],d0=Math.hypot(to[0]-p[0],to[2]-p[2]);assert.ok(R.orderMission(w,a.id,{kind:'keep',to:{point:to}}).ok);for(const id of b.units){const u=w.units.get(id);u.p={...u.p,maxSpeed:0};}
+ const front=()=>L.ref[0]*Math.cos(L.hdg)+L.ref[2]*Math.sin(L.hdg),f0=front();while(w.time<40&&!w.result)R.step(w,1);
+ assert.ok(!(a.id in L.was),'on its own');assert.ok(Math.hypot(to[0]-a.tf.ref[0],to[2]-a.tf.ref[2])<d0-5000,'it goes where the player sent it');assert.ok(front()>f0+8000,'the others go on');
+ const foe=ships(w,1)[0];if(foe)for(const id in L.was){const q=L.was[id];assert.ok(Math.hypot(q[0]-foe.pos[0],q[2]-foe.pos[2])>700,'no place inside him');}
 });
