@@ -5762,7 +5762,7 @@ function designUIPanel(){
  if(!active&&typeof motionPanelSync==='function')motionPanelSync(false);/* 2026-12-24 */
  if(!active){designUIEditFooter(false);designUIInfoPanel();return;}
  const title=$('#designDrawerTitle');if(title)title.textContent=layout==='list'?'設置一覧':layout==='zones'?'区画割':layout==='decks'?'甲板':layout==='planned'?'想定搭載':layout==='gunsys'?'システム設計':layout==='performance'?'性能':layout==='edit'?'配置済み部品の編集':'新規配置';
- const close=$('#dock .design-drawer-head [data-design-action="close"]');if(close){const editing=layout==='edit';/* 2c closing the edit window applies the edit; 取消（破棄） is in the footer */close.textContent=T(layout==='new'?'取消':editing?'閉じる（適用）':'閉じる');close.setAttribute('aria-label',T(layout==='new'?'取消':editing?'閉じる（変更を適用）':'パネルを閉じる'));}
+ const close=$('#dock .design-drawer-head [data-design-action="close"]');if(close){const editing=layout==='edit';/* 2c closing the edit window applies the edit; 取消（破棄） is in the footer */close.textContent=T(layout==='new'?'取消':editing?'閉じる（適用）':'閉じる');close.classList.toggle('x',layout!=='new'&&!editing);if(close.classList.contains('x'))close.innerHTML=deckIcon('close');close.setAttribute('aria-label',T(layout==='new'?'取消':editing?'閉じる（変更を適用）':'パネルを閉じる'));}
  $$('#designMenu [data-design-space]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.designSpace===designUI.space)));
  $$('#designMenu [data-design-open]').forEach(b=>b.setAttribute('aria-pressed',String(designUI.drawer&&b.dataset.designOpen===layout)));
  const panel=$('#panel');for(const q of panel.querySelectorAll(':scope > [data-design-settings]'))q.replaceWith(...q.childNodes);
