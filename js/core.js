@@ -29749,20 +29749,21 @@ const DOCTRINE_PICKS = Object.freeze({
  reach: Object.freeze({far: '遠くから撃つ', best: '効く所で撃つ', close: '乱戦を好む'}), lead: Object.freeze({guns: '砲撃', both: '両方', air: '艦載機'}), loss: Object.freeze({shy: '嫌う', normal: 'ふつう', hard: 'いとわない'}),
  reserve: Object.freeze({0: 'なし', 20: '2割', 30: '3割', 40: '4割'}), chase: Object.freeze({no: '追わない', some: '少し追う', far: 'どこまでも'}), scout: Object.freeze({thin: '薄く', normal: 'ふつう', thick: '厚く'})});
 const FLEET_DOCTRINES = Object.freeze({
- empire: Object.freeze({name: '砲列で押す', reach: 'best', lead: 'guns', loss: 'normal', reserve: 30, chase: 'some', scout: 'normal', first: Object.freeze(['cross_t', 'push_reserve', 'waves', 'spoil']), never: Object.freeze([])}),
- republic: Object.freeze({name: '強襲で崩す', reach: 'close', lead: 'both', loss: 'normal', reserve: 20, chase: 'far', scout: 'normal', first: Object.freeze(['melee', 'flank', 'slow_down', 'all_sides']), never: Object.freeze([])}),
- cis: Object.freeze({name: '数の波で押す', reach: 'best', lead: 'guns', loss: 'hard', reserve: 40, chase: 'some', scout: 'normal', first: Object.freeze(['waves', 'split_fire', 'flank', 'decoy']), never: Object.freeze([])}),
- rebel: Object.freeze({name: '当てて離れる', reach: 'far', lead: 'air', loss: 'shy', reserve: 20, chase: 'no', scout: 'thick', first: Object.freeze(['torpedo_first', 'all_sides', 'defeat_detail', 'rear_guard']), never: Object.freeze([])}),
- any: Object.freeze({name: '標準', reach: 'best', lead: 'both', loss: 'normal', reserve: 30, chase: 'some', scout: 'normal', first: Object.freeze([]), never: Object.freeze([])})});
+ empire: Object.freeze({name: '砲列で押す', reach: 'best', lead: 'guns', loss: 'normal', reserve: 30, chase: 'some', scout: 'normal'}),
+ republic: Object.freeze({name: '強襲で崩す', reach: 'close', lead: 'both', loss: 'normal', reserve: 20, chase: 'far', scout: 'normal'}),
+ cis: Object.freeze({name: '数の波で押す', reach: 'best', lead: 'guns', loss: 'hard', reserve: 40, chase: 'some', scout: 'normal'}),
+ rebel: Object.freeze({name: '当てて離れる', reach: 'far', lead: 'air', loss: 'shy', reserve: 20, chase: 'no', scout: 'thick'}),
+ any: Object.freeze({name: '標準', reach: 'best', lead: 'both', loss: 'normal', reserve: 30, chase: 'some', scout: 'normal'})});
 // All ★: airN, bothN: craft a side must have for its strikes to go in before its guns (with craft first, with both), airS: s at the most, lookS: s they listen for him first, airFar: m the enemy must be off at first; shown: cards at once, passS, playS: s for which a card passed, or played, stays away; think: s the enemy's headquarters takes over a card, gapS: and lets go by between two; cardS: s a card's move lasts at the most; far: m from the centre at which a fleet with craft enough comes out of hyperspace, by what its doctrine puts first (one that fights from afar: as with its craft first);
 // soonS: s within which an arrival can still be sent round, flankM: how far to the side; sepM: m between groups that cannot help each other; clusterM: ships nearer than that are one group to the eye.
-const STAFF = {spare: 1.2, leave: Object.freeze({shy: .6, normal: .45, hard: .3}), airN: 24, bothN: 72, airS: 420, lookS: 40, airFar: 110000, shown: 3, passS: 180, playS: 240, think: 6, gapS: 20, cardS: 150, far: Object.freeze({air: 320000, both: 200000}), soonS: 300, flankM: 34000, sepM: 70000, clusterM: 25000};
+const STAFF = {spare: 1.2, leave: Object.freeze({shy: .6, normal: .45, hard: .3}), airN: 24, bothN: 72, airS: 420, lookS: 40, airFar: 110000, passS: 180, playS: 240, cardS: 150, far: Object.freeze({air: 320000, both: 200000}), soonS: 300, flankM: 34000, sepM: 70000, clusterM: 25000};
 const LOSS_LIMIT = Object.freeze({shy: 'light', normal: 'half', hard: 'last'}), REACH_OF = Object.freeze({far: 'edge', best: 'best', close: 'best'});
 // A fleet's doctrine: the pieces the player chose, the rest from his faction's.
 function cleanFleetDoctrine(d, faction = null) {
- const P = FLEET_DOCTRINES[faction] || FLEET_DOCTRINES[factionBase(faction)] || FLEET_DOCTRINES.any, o = {v: 1, name: typeof d?.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 24) : P.name}, keys = l => Array.isArray(l) ? [...new Set(l.filter(k => Object.hasOwn(ACTION_CARDS, k)))] : null;if (typeof d?.id === 'string') o.id = d.id.slice(0, 40);
+ const P = FLEET_DOCTRINES[faction] || FLEET_DOCTRINES[factionBase(faction)] || FLEET_DOCTRINES.any, o = {v: 1, name: typeof d?.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 24) : P.name};if (typeof d?.id === 'string') o.id = d.id.slice(0, 40);
  for (const k of Object.keys(DOCTRINE_PICKS)) o[k] = d && Object.hasOwn(DOCTRINE_PICKS[k], String(d[k])) ? k === 'reserve' ? +d[k] : d[k] : P[k];
- o.never = keys(d?.never) || [...P.never];o.first = (keys(d?.first) || [...P.first]).filter(k => !o.never.includes(k)).slice(0, 5);return o;
+ const old = Array.isArray(d?.first) ? [...new Set(d.first.filter(k => Object.hasOwn(ACTION_CARDS, k) && !(d.never || []).includes(k)))].slice(0, 5) : [];
+ o.flow = cleanFlow(d?.flow) || (old.length ? flowFromFirst(old) : flowSample(faction));return o;
 }
 const fleetDoctrineOf = (w, side) => { const sd = w.sides[side];return sd.fleetDoctrine ||= cleanFleetDoctrine(null, sd.faction); };
 function orderStance(w, side, s, from = 'player') {
@@ -29833,7 +29834,7 @@ function stancesOf(w, side) {
 }
 function setStance(w, side, s) {
  const sd = w.sides[side];if (!sd) return {ok: false, why: '艦隊がありません'};if (sd.ai) return {ok: false, why: '命令できません'};if (!sd.staff) return {ok: false, why: 'この戦いでは艦隊の任務を使いません'};
- if (s?.doctrine) sd.fleetDoctrine = cleanFleetDoctrine(s.doctrine, sd.faction);if (s && Object.hasOwn(s, 'arrive')) { if (s.arrive != null && !(s.arrive > 0 && Number.isFinite(s.arrive))) return {ok: false, why: '出る場所を選んでください'};sd.arriveM = s.arrive == null ? null : clamp(s.arrive, 30000, 400000); }
+ if (s?.doctrine) { const was = JSON.stringify(sd.fleetDoctrine?.flow);sd.fleetDoctrine = cleanFleetDoctrine(s.doctrine, sd.faction);if (JSON.stringify(sd.fleetDoctrine.flow) !== was) for (const B of w.battles.values()) { if (B.flow) delete B.flow[side];if (B.cards?.[side]) B.cards[side].length = 0; } }if (s && Object.hasOwn(s, 'arrive')) { if (s.arrive != null && !(s.arrive > 0 && Number.isFinite(s.arrive))) return {ok: false, why: '出る場所を選んでください'};sd.arriveM = s.arrive == null ? null : clamp(s.arrive, 30000, 400000); }
  if (s?.kind && !orderStance(w, side, s)) return {ok: false, why: 'その任務はありません'};for (const B of w.battles.values()) if (B.staff?.[side]) B.staff[side].sig = null;return {ok: true};
 }
 // Before the first contact nothing is dealt out yet. For the plan the player looks at then: what his staff would give each group now, by its doctrine and its ships alone (nothing of the enemy is in it). Worked out again when the mission, its object, the doctrine or the groups change. Map group id -> {m, why}.
@@ -29844,11 +29845,22 @@ function plannedMissions(w, side) {
   for (const [gid, l] of draftMissions(F)) { const m = l[0], r = rows.find(x => x.g.id === gid);out.set(gid, {m, why: m.kind === 'wait' ? `予備。戦力の${Math.round(r.s / all * 100)}%` : m.kind === 'keep' && m.stand ? '艦載機で戦う' : m.kind === 'rush' ? '一番強い群' : m.kind === 'scout' ? '偵察の役割' : ''}); } }
  plannedCache.set(sd, {key, out});return out;
 }
+// Why a card is played, in the few words that fit on a group's tag and in the list after the battle.
+const CARD_CUE = Object.freeze({strike_all: '敵はまだ砲の外', hold_fighters: '敵の攻撃隊が来る', recover_off: '機体が戻って来る', carriers_first: '敵空母を見つけた', all_sides: '敵の守りが薄い', flank: '増援が着く', melee: '敵が離れ始めた', cross_t: '敵がまっすぐ来る', defeat_detail: '敵が分かれた', split_fire: '敵が固まっている', cut_off: '敵が逃げる', slow_down: '敵が逃げる', torpedo_first: 'まだ撃たれていない', push_reserve: '押し切れる', waves: '前の群が疲れた', decoy: '敵が守っている', turn_back: '正面が固い', spoil: '敵が集まる前', scout_first: '敵の場所が不明', rear_guard: '劣勢', charge_cover: '味方が危ない', delay: '敵が強い', screen: '守る艦が危ない'});
+const RELIEF_CUE = Object.freeze({in: '', next: '味方と交代する', out: '損害か補給のため', wait: '予備', cover: '味方の撤退を助ける', leave: '劣勢'});
+// One group's reason in a few words: what it is doing it for. '' where there is nothing to say.
+function groupCue(w, g, m) {
+ const R = reliefOn(w, g)?.st;if (R && R !== 'wait' && RELIEF_CUE[R]) return RELIEF_CUE[R];if (!m) return '';
+ if (m.from === 'card') return CARD_CUE[m.card] || '';if (m.from === 'player') return '';
+ if (m.state === 'wait') return {fires: '味方の砲撃を待つ', falls: '目標が倒れるのを待つ', loss: '味方の損害を待つ', near: '敵を待つ', hand: '合図を待つ'}[m.start.on] || '';
+ const air = airPhase(w, g.side, g.sys);if (m.kind === 'keep') return m.stand ? '艦載機で戦う' : m.now === '目標へ移動中' ? '場所へ移動中' : '場所を守る';
+ return m.kind === 'wait' ? '予備' : m.kind === 'back' ? '損害が多い' : m.kind === 'ward' ? '味方を守る' : m.kind === 'scout' ? '敵を探す' : air ? '攻撃隊を待つ' : m.last != null ? '敵を見つけた' : '敵を探す';
+}
 // What the player reads of a mission: a group held out of the guns waits, whatever the staff calls it.
 const missionShown = m => m.kind === 'keep' && m.stand ? 'wait' : m.kind;
 function stanceInfo(w, side) {
  const sd = w.sides[side];if (!sd?.staff) return null;const st = sd.stance || {kind: 'attack', to: null}, name = t => !t ? null : t.unit != null ? known(w, side, w.units.get(t.unit), 5) ? w.units.get(t.unit).name : '見分けていない艦' : t.group != null ? w.groups.get(t.group)?.name : '指定の場所';
- return {kind: st.kind, name: STANCES[st.kind].name, to: st.to, toName: name(st.to), from: st.from || null, doctrine: fleetDoctrineOf(w, side), arrive: sd.arriveM ?? null, groups: [...w.groups.values()].filter(g => g.side === side && !g.convoy && fightersOf(w, g).length).map(g => { const plan = missionNow(g) ? null : plannedMissions(w, side).get(g.id), m = missionNow(g) || plan?.m, hand = !leftToItself(w, g), k = m && missionShown(m);return {gid: g.id, act: hand ? null : k || null, name: hand ? '手動' : m ? MISSIONS[k].name : '任せる', to: m?.to || null, now: hand ? '' : m?.now || '', why: hand ? '' : plan?.why || m?.why || '', state: hand ? 'hand' : plan ? 'plan' : m?.state || null, byHand: hand || m?.from === 'player', card: m?.from === 'card', left: groupLeft(w, g, false)}; })};
+ return {kind: st.kind, name: STANCES[st.kind].name, to: st.to, toName: name(st.to), from: st.from || null, doctrine: fleetDoctrineOf(w, side), arrive: sd.arriveM ?? null, groups: [...w.groups.values()].filter(g => g.side === side && !g.convoy && fightersOf(w, g).length).map(g => { const plan = missionNow(g) ? null : plannedMissions(w, side).get(g.id), m = missionNow(g) || plan?.m, hand = !leftToItself(w, g), k = m && missionShown(m);return {gid: g.id, act: hand ? null : k || null, name: hand ? '手動' : m ? MISSIONS[k].name : '任せる', to: m?.to || null, now: hand ? '' : m?.now || '', why: hand ? '' : plan?.why || m?.why || '', cue: hand || plan ? '' : groupCue(w, g, m), state: hand ? 'hand' : plan ? 'plan' : m?.state || null, byHand: hand || m?.from === 'player', card: m?.from === 'card', left: groupLeft(w, g, false)}; })};
 }
 // A group taken in hand by the player with one of the eight actions; null gives it back to the staff.
 function setAct(w, side, gid, act) { const g = w.groups.get(gid);if (!g || g.side !== side || w.sides[side].ai) return {ok: false, why: '命令できません'};if (act == null) { orderMission(w, gid, null);g.order = {type: 'auto'};g.holdPos = null;for (const id of g.units) { const u = w.units.get(id);if (u && alive(u) && u.order.type !== 'dock') { u.order = {...u.order, type: 'group'};for (const k of ['target', 'point', 'hdg', 'climb']) delete u.order[k]; } }const B = w.battles.get(g.sys);if (B?.staff?.[side]) B.staff[side].sig = null;return {ok: true}; }return orderMission(w, gid, typeof act === 'string' ? {kind: act} : act); }
@@ -29869,7 +29881,7 @@ function staffTick(w, sys, us) {
   if (P.sig !== sig && !(w.time - P.t < 2)) { P.sig = sig;P.t = w.time;for (const [id, l] of draftMissions(F)) { const g = w.groups.get(id), m = missionNow(g);if (m && (m.from === 'card' || sameMission(m, cleanMission(l[0], 'draft')))) continue;orderMission(w, id, l, 'draft'); } }
   // All its groups have lost what they were to bear: the staff breaks off the battle, the player's as well as the enemy's (user 12-29「基本は作戦に従い自動で動くようになるはず」), and where there is no way out they fight to the end.
   if (F.foes.length && F.back.length && F.back.length === F.rows.length) { P.spent ??= w.time;if (w.time - P.spent > 90) for (const r of F.back) orderMission(w, r.g.id, {kind: 'fire', limit: 'last', ttl: 900}, 'card');else if (!(P.fled ||= safeSystem(w, sd.id, sys) == null)) { withdraw(w, sys, sd.id, F.back.map(r => r.g));for (const r of F.back) if (r.g.relief) r.g.relief.byStaff = true; } } else if (!F.back.length) P.spent = null;
-  cardTick(F);
+  flowTick(F);
  }
 }
 // A fleet whose doctrine sends its craft in first comes out of hyperspace far from a system where its side knows of an enemy, so that there is a way for them to fly before the guns speak. A stop the player has chosen stands.
@@ -29924,18 +29936,139 @@ function flankPlace(w, g, sys, e, fix) {
  for (const [x, y] of [[1, 0], [-1, 0], [.8, -.6], [-.8, -.6], [.8, .6], [-.8, .6]]) { const offset = off + x * STAFF.flankM, stop = t + y * STAFF.flankM, line = arrivalLine(w, g.side, sys, dir, offset, 2500);if (stop < line.min || stop > line.edge) continue;const p = add(scale(dir, stop), right, line.lat), deg = Math.acos(clamp(dot(norm([p[0] - e[0], 0, p[2] - e[2]]), bear), -1, 1)) * 180 / Math.PI;if (deg >= 60 && (!best || deg > best.deg)) best = {offset, stop, p, deg, off: len(sub([p[0], 0, p[2]], [e[0], 0, e[2]])), from: add(p, scale(dir, 60000))}; }
  return best;
 }
-function cardTick(F) {
- const {w, side, B, doc} = F, C1 = (B.cards ||= {})[side] ||= [], gone = (B.passed ||= {})[side] ||= {}, now = [];if (!F.foes.length && !F.coming.length && F.rows.length < 2) { C1.length = 0;return; }
- for (const [key, K] of Object.entries(ACTION_CARDS)) { if (!K.arena.includes('space') || doc.never.includes(key) || gone[key] > w.time) continue;const r = K.look(F);if (!r) continue;const i = doc.first.indexOf(key);now.push({key, r, score: (K.kinds.includes(F.kind) ? 1 : .5) * (i >= 0 ? 2 - i * .1 : 1) * (C1.some(c => c.key === key) ? 1.2 : 1)}); }
- now.sort((a, b) => b.score - a.score);const keep = now.slice(0, STAFF.shown).map(({key, r, score}) => { const K = ACTION_CARDS[key], old = C1.find(c => c.key === key);return {id: old?.id || 'c' + (w.nextId++), key, name: K.name, does: K.does, gids: r.gids, why: r.why, gain: r.gain, risk: r.risk, lines: r.lines, ...(r.left > 0 ? {left: r.left, span: old?.span || r.left} : {}), t0: old?.t0 ?? w.time, score}; });
- C1.splice(0, C1.length, ...keep);
- if (F.sd.ai) { const c = C1.find(c => w.time - c.t0 >= STAFF.think && (c.key !== 'rear_guard' || B.force?.[side]?.st === 'weak'/* when it gives up a battle is its strategy's own (reliefTick) */));if (c && !((B.playedAt ||= {})[side] > w.time - STAFF.gapS)) playCard(w, side, c.id); }
+// ---------- 2026-12-29 a fleet's doctrine as a flowchart ----------
+// user「フローチャートの形でドクトリンを組めるといい」, 「ただ基本は作戦に従い自動で動くようになるはず」, 「戦闘中にフローチャートを出す必要はあるのか？」. Three kinds of box: a situation (when), a fork (if: yes, no) and a move (do: an action card, another mission of the fleet, or 'staff': what draftMissions deals out). The staff follows it, the player's as well as the enemy's; nothing of it is shown in the battle but a group's reason and the cards of the boxes that ask.
+// flow: {v: 1, order: [ids of the situations, the first that fits is followed], nodes: {id: {t: 'when' | 'if' | 'do', k, v?: the number of a fork, ask?: true, late?: 'skip', out: {next | yes, no | next, fail: id}}}}.
+// It never stands still: where no situation fits, where a line ends and where a move cannot be made, the staff's own dealing-out goes on, and the situation is looked at again. It never runs round: a ring of lines is taken only if there is a move in it (flowRing), and no box is passed twice in one tick.
+const FLOW = {askS: 30, holdS: 20, againS: 6, airS: 30, nodes: 60};
+const FLOW_WHENS = Object.freeze({
+ unseen: Object.freeze({name: 'まだ敵を見つけていない', is: F => !F.foes.length}),
+ far: Object.freeze({name: '見つけた。砲の外', is: F => F.foes.length > 0 && !flowMet(F)}),
+ guns: Object.freeze({name: '砲戦が始まった', is: F => F.foes.length > 0 && flowMet(F)}),
+ leaving: Object.freeze({name: '敵が離れていく', is: F => flowLeaves(F, true)}),
+ weak: Object.freeze({name: 'こちらが劣勢', is: F => F.ratio != null && F.ratio < 1 / 1.4}),
+ strong: Object.freeze({name: 'こちらが優勢', is: F => F.ratio != null && F.ratio > 1.4}),
+ place: Object.freeze({name: '守る場所に敵が来た', is: F => { if (F.kind === 'attack' || !F.foes.length) return false;const g = F.sd.stance?.to?.group, P = F.sd.stance?.to?.point || (g != null ? midOf(fightersOf(F.w, F.w.groups.get(g)).map(u => u.pos)) : null) || (F.kind === 'control' ? [0, 0, 0] : midOf(F.rows.map(r => r.c)));return !!P && F.foes.some(f => flat(f.p, P) < 45000); }}),
+ coming: Object.freeze({name: '増援が着く前', is: F => F.coming.length > 0})});
+const flowMet = F => F.near < RULES.range || F.rows.some(r => r.firing || r.hit);
+const flowLeaves = (F, all) => { const l = F.front.length ? F.front : F.rows;return l.length > 0 && F.cl.length > 0 && F.cl[all ? 'every' : 'some'](c => c.v && l.every(r => drawsOff(c, r.c) > 60)); };
+const flowFront = F => F.rows.filter(x => !F.wait.includes(x) && !F.back.includes(x)), flowMean = l => { const k = l.filter(Number.isFinite);return k.length ? k.reduce((n, x) => n + x, 0) / k.length : null; };
+// The questions a fork asks: only of what the side sees. What it does not know is answered 'no'. n: its number {v, min, max, step, unit, of: '以上' | '以下' | '以内'}.
+const num = (v, min, max, step, unit, of) => Object.freeze({v, min, max, step, unit, of});
+const FLOW_IFS = Object.freeze({
+ leaving: Object.freeze({name: '敵が離れ始めた？', is: F => flowLeaves(F, false)}),
+ ratio: Object.freeze({name: '戦力は敵の何倍？', n: num(1, .4, 3, .1, '倍', '以上'), is: (F, v) => F.ratio != null && F.ratio >= v - 1e-9}),
+ near: Object.freeze({name: '敵は近い？', n: num(60, 10, 300, 10, ' km', '以内'), is: (F, v) => F.near <= v * 1000}),
+ split: Object.freeze({name: '敵が分かれている？', is: F => F.cl.length > 1}),
+ column: Object.freeze({name: '敵が縦に並んで来る？', is: F => !!F.cl[0]?.v && F.cl[0].l.length > 1 && (() => { const c = F.cl[0];if (len(c.v) < 100) return false;const d = norm([c.v[0], 0, c.v[2]]), a = Math.max(...c.l.map(f => Math.abs(dot(sub(f.p, c.c), d)))), b = Math.max(...c.l.map(f => Math.abs(dot(sub(f.p, c.c), [-d[2], 0, d[0]]))));return a > b * 2; })()}),
+ big: Object.freeze({name: '敵の大型艦は？', n: num(2, 1, 12, 1, '隻', '以下'), is: (F, v) => F.cl.length > 0 && F.cl.some(c => c.big) && F.cl.reduce((n, c) => n + c.big, 0) <= v}),
+ carrier: Object.freeze({name: '敵のキャリアを見分けた？', is: F => F.foes.some(f => contactStage(F.w, F.side, f.u) >= 5 && has(f.u, 'carrier'))}),
+ craft: Object.freeze({name: '攻撃隊を出せる？', n: num(24, 12, 600, 12, '機', '以上'), is: (F, v) => F.air.in >= v && F.air.bombers >= 12}),
+ raid: Object.freeze({name: '敵の攻撃隊が来る？', n: num(24, 12, 600, 12, '機', '以上'), is: (F, v) => F.air.theirs.filter(a => F.rows.some(r => len(sub(a.c, r.c)) < 150000)).reduce((n, a) => n + a.n, 0) >= v}),
+ reserve: Object.freeze({name: '予備はいる？', is: F => fitWait(F).length > 0}),
+ front: Object.freeze({name: '前の群が弱った？', n: num(60, 10, 90, 10, '%', '以下'), is: (F, v) => { const l = flowFront(F), t = F.B.top?.[F.side];return l.length > 0 && t > 0 && gunsOf(l.flatMap(r => r.l)) <= t * v / 100; }}),
+ shield: Object.freeze({name: '前のシールドが減った？', n: num(40, 10, 90, 10, '%', '以下'), is: (F, v) => { const m = flowMean(flowFront(F).flatMap(r => r.l).filter(u => u.shieldMax > 0).map(shieldFrac));return m != null && m <= v / 100; }}),
+ coming: Object.freeze({name: '増援が着く？', n: num(5, 1, 5, 1, '分', '以内'), is: (F, v) => F.coming.some(a => a.eta <= v * 60)}),
+ hurt: Object.freeze({name: '大型艦が集中して撃たれている？', is: F => F.rows.some(r => !r.light && r.hit && (fieldsOf(F.w, r.g) < .5 || groupLeft(F.w, r.g, false) < .7))}),
+ groups: Object.freeze({name: '動ける群は？', n: num(3, 1, 12, 1, '群', '以上'), is: (F, v) => F.free.length >= v}),
+ time: Object.freeze({name: '戦い始めて何分？', n: num(5, 1, 60, 1, '分', '以上'), is: (F, v) => F.w.time - F.B.t0 >= v * 60})});
+// What a move may be besides the action cards.
+const FLOW_DOES = Object.freeze({staff: Object.freeze({name: '副官に任せる', does: '射撃や予備を、副官が割り振る'}), attack: Object.freeze({name: '攻撃に変える', does: '見つけた敵の艦隊を破る'}), control: Object.freeze({name: '制圧に変える', does: '場所を押さえ、敵を退かせる'}), defend: Object.freeze({name: '防御に変える', does: '味方と場所を守る'})});
+const FLOW_PORTS = Object.freeze({when: Object.freeze(['next']), if: Object.freeze(['yes', 'no']), do: Object.freeze(['next', 'fail'])});
+const flowKeys = t => t === 'when' ? FLOW_WHENS : t === 'if' ? FLOW_IFS : t === 'do' ? {...FLOW_DOES, ...ACTION_CARDS} : {};
+const flowDoName = k => (FLOW_DOES[k] || ACTION_CARDS[k])?.name || '';
+// Whether a line from `from` to `to` would close a ring without a move in it (one that would be run round for nothing).
+function flowRing(flow, from, to) {
+ const N = flow.nodes, seen = new Set(), todo = [to];if (N[from]?.t === 'do') return false;while (todo.length) { const id = todo.pop();if (id === from) return true;if (seen.has(id) || !N[id] || N[id].t === 'do') continue;seen.add(id);todo.push(...Object.values(N[id].out || {})); }return false;
+}
+// {ok, why, flow}: one line set (to null: taken away) in a copy.
+function flowLink(flow, from, port, to) {
+ const a = flow?.nodes[from], b = to == null ? null : flow.nodes[to], no = why => ({ok: false, why, flow});if (!a || !FLOW_PORTS[a.t].includes(port) || to != null && !b) return no('その箱はありません');
+ if (b?.t === 'when') return no('「状況」の箱へは線をつなげません。状況は上から順に見ます');if (from === to) return no('同じ箱へは戻せません');
+ if (b && flowRing(flow, from, to)) return no('分かれ道だけで一回りすると、何もしないまま回り続けます。間に「動き」の箱を入れてください');
+ const out = {...a.out};if (to == null) delete out[port];else out[port] = to;return {ok: true, why: '', flow: {...flow, nodes: {...flow.nodes, [from]: {...a, out}}}};
+}
+// The boxes a battle can come to.
+function flowReach(flow) { const on = new Set(), todo = [...flow.order];while (todo.length) { const id = todo.pop();if (on.has(id) || !flow.nodes[id]) continue;on.add(id);todo.push(...Object.values(flow.nodes[id].out || {})); }return on; }
+const flowLoose = flow => { const on = flowReach(flow);return Object.keys(flow.nodes).filter(id => !on.has(id)); };
+// Read from a store or a file: whatever is in it, a flowchart that can be followed comes out, or null.
+function cleanFlow(f) {
+ if (!f || typeof f !== 'object' || !f.nodes || typeof f.nodes !== 'object') return null;const o = {v: 1, order: [], nodes: {}};
+ for (const [id, n] of Object.entries(f.nodes).slice(0, FLOW.nodes)) { if (!/^[a-z0-9_]{1,12}$/i.test(id) || !n || !Object.hasOwn(FLOW_PORTS, n.t) || !Object.hasOwn(flowKeys(n.t), n.k)) continue;const q = o.nodes[id] = {t: n.t, k: n.k, out: {}}, N = n.t === 'if' && FLOW_IFS[n.k].n;if (N) q.v = Number.isFinite(+n.v) && n.v !== null ? clamp(+n.v, N.min, N.max) : N.v;if (n.t === 'do' && n.ask && n.k !== 'staff') { q.ask = true;if (n.late === 'skip') q.late = 'skip'; } }
+ o.order = [...new Set(Array.isArray(f.order) ? f.order : [])].filter(id => o.nodes[id]?.t === 'when');for (const id of Object.keys(o.nodes)) if (o.nodes[id].t === 'when' && !o.order.includes(id)) o.order.push(id);
+ let out = o;for (const id of Object.keys(o.nodes)) for (const port of FLOW_PORTS[o.nodes[id].t]) { const to = f.nodes[id].out?.[port];if (typeof to === 'string') out = flowLink(out, id, port, to).flow; }
+ return out;
+}
+// Written short: situations as {k, go: chain}; a chain is a list of boxes, a fork the last of it: ['craft', v, yes chain, no chain]; a card that asks 'key?'.
+function flowOf(list) {
+ const nodes = {}, order = [];let n = 0;const add = q => { const id = 'n' + ++n;nodes[id] = {out: {}, ...q};return id; };
+ const chain = l => { let first = null, last = null;for (const x of l || []) { const id = Array.isArray(x) ? add({t: 'if', k: x[0], ...(FLOW_IFS[x[0]].n ? {v: x[1] ?? FLOW_IFS[x[0]].n.v} : {})}) : add({t: 'do', k: x.replace('?', ''), ...(x.endsWith('?') ? {ask: true} : {})});if (last) nodes[last].out.next = id;else first = id;last = id;if (Array.isArray(x)) { const y = chain(x[2]), z = chain(x[3]);if (y) nodes[id].out.yes = y;if (z) nodes[id].out.no = z;break; } }return first; };
+ for (const [k, l] of list) { const id = add({t: 'when', k});order.push(id);const c = chain(l);if (c) nodes[id].out.next = c; }
+ return {v: 1, order, nodes};
+}
+// The samples, one a faction (its way of fighting, FLEET_DOCTRINES): what a player starts from, and what the enemy's headquarters follows.
+const FLOW_SAMPLES = {
+ empire: () => flowOf([
+  ['unseen', ['scout_first']],
+  ['far', [['craft', 48, ['carriers_first', 'all_sides'], [['raid', 24, ['hold_fighters']]]]]],
+  ['guns', [['column', 0, ['cross_t'], [['front', 60, ['push_reserve', 'waves'], [['split', 0, ['defeat_detail'], ['screen']]]]]]]]]),
+ republic: () => flowOf([
+  ['unseen', ['scout_first']],
+  ['far', [['craft', 24, ['strike_all', ['coming', 5, ['flank?']]], ['staff']]]],
+  ['guns', [['leaving', 0, [['ratio', 1, ['melee?']]], [['front', 60, ['push_reserve'], [['hurt', 0, ['charge_cover'], ['staff']]]]]]]]]),
+ cis: () => flowOf([
+  ['unseen', ['scout_first']],
+  ['far', [['craft', 48, ['strike_all', 'carriers_first'], ['staff']]]],
+  ['guns', [['shield', 40, ['waves', 'push_reserve'], [['big', 2, ['split_fire'], [['split', 0, ['defeat_detail'], ['staff']]]]]]]]]),
+ rebel: () => flowOf([
+  ['unseen', ['scout_first']],
+  ['weak', [['time', 3, ['rear_guard'], ['all_sides', 'torpedo_first']]]],
+  ['far', [['craft', 24, ['all_sides', 'torpedo_first'], ['torpedo_first']]]],
+  ['guns', [['split', 0, ['defeat_detail'], [['near', 40, ['recover_off'], ['staff']]]]]]]),
+ any: () => flowOf([
+  ['unseen', ['scout_first']],
+  ['far', [['craft', 24, ['strike_all'], ['staff']]]],
+  ['guns', [['front', 60, ['push_reserve'], ['staff']]]]])};
+const flowSample = faction => (FLOW_SAMPLES[faction] || FLOW_SAMPLES[factionBase(faction)] || FLOW_SAMPLES.any)();
+// A doctrine saved before it was a flowchart: the cards it named first, one after the other once the guns speak.
+const flowFromFirst = l => flowOf([['unseen', ['scout_first']], ['guns', l.map(k => k + '?')]]);
+// ---- following it ----
+// S (B.flow[side]): {when, at: the box, st: 'run' | 'ask' | 'end', t, sw: last change of situation, way: [[id, port]]: since the situation or the last move}.
+function flowTick(F) {
+ const {w, side, B, sys} = F, flow = F.doc.flow, N = flow.nodes, cards = (B.cards ||= {})[side] ||= [], S = (B.flow ||= {})[side] ||= {when: null, at: null, st: 'end', t: w.time, sw: -1e9, way: []};
+ const fits = flow.order.find(id => FLOW_WHENS[N[id].k].is(F)) ?? null, turn = fits !== S.when && (S.st === 'end' || flow.order.indexOf(fits) < flow.order.indexOf(S.when) && fits != null || S.when != null && !FLOW_WHENS[N[S.when]?.k]?.is(F));
+ if (!N[S.at] && S.at != null) { S.at = null;S.st = 'end';cards.length = 0; }/* the doctrine was changed meanwhile */
+ let go = null;
+ if (turn && w.time - S.sw >= FLOW.holdS) { S.when = fits;S.sw = w.time;S.way = [];cards.length = 0;S.st = 'end';go = N[fits]?.out.next ?? null;if (go == null) { S.at = fits;S.t = w.time;return; } }
+ else if (S.st === 'ask') { const c = cards[0], n = N[S.at], r = c && ACTION_CARDS[n.k]?.look(F);if (c && r && w.time < S.t + FLOW.askS) { Object.assign(c, {gids: r.gids, why: r.why, gain: r.gain, risk: r.risk, lines: r.lines, left: S.t + FLOW.askS - w.time});return; }
+  cards.length = 0;if (c && r && n.late !== 'skip') { flowDo(F, S, r, 'late');return; }if (c && r) (B.passed ||= {})[side] = {...B.passed?.[side], [n.k]: w.time + STAFF.passS};go = n.out.fail ?? n.out.next ?? null;S.way.push([S.at, 'fail']);if (go == null) { S.st = 'end';S.t = w.time;return; } }
+ else if (S.st === 'run') { const k = N[S.at].k, busy = (S.gids || []).some(id => { const m = missionNow(w.groups.get(id));return m?.from === 'card' && m.card === k && m.ttl > 0; });if (w.time - S.t < FLOW.airS || busy && w.time - S.t < STAFF.cardS) return;go = N[S.at].out.next ?? null;S.way = [];if (go == null) { S.st = 'end';S.t = w.time;return; } }
+ else { if (S.when == null || w.time - S.t < FLOW.againS) return;S.way = [];go = N[S.when]?.out.next ?? null;if (go == null) return; }
+ const been = new Set();
+ while (go != null && N[go] && !been.has(go)) {
+  been.add(go);const id = go, n = N[id];S.at = id;
+  if (n.t === 'if') { const p = FLOW_IFS[n.k].is(F, n.v) ? 'yes' : 'no';S.way.push([id, p]);go = n.out[p] ?? null;continue; }
+  if (n.k === 'staff') { S.way.push([id, 'next']);go = n.out.next ?? null;continue; }
+  if (FLOW_DOES[n.k]) { if (F.sd.stance?.kind !== n.k && !(F.sd.stance?.from === 'player' && F.sd.stance.t0 > B.t0)/* what he chose in the battle itself stands */) { orderStance(w, side, {kind: n.k}, F.sd.ai ? 'ai' : 'flow');F.kind = n.k;flowNote(F, S, n.k, 'auto'); }S.way.push([id, 'next']);go = n.out.next ?? null;continue; }
+  const gone = B.passed?.[side]?.[n.k] > w.time, r = gone || F.sd.ai && n.k === 'rear_guard' && B.force?.[side]?.st !== 'weak'/* when it gives up a battle is its strategy's own (reliefTick) */ ? null : ACTION_CARDS[n.k].look(F);
+  if (!r) { S.way.push([id, 'fail']);go = n.out.fail ?? n.out.next ?? null;continue; }
+  if (n.ask && !F.sd.ai) { const K = ACTION_CARDS[n.k];cards.splice(0, cards.length, {id: 'c' + (w.nextId++), key: n.k, name: K.name, does: K.does, gids: r.gids, why: r.why, gain: r.gain, risk: r.risk, lines: r.lines, left: FLOW.askS, span: FLOW.askS, late: n.late === 'skip' ? 'skip' : 'do', t0: w.time, score: 1});S.st = 'ask';S.t = w.time;return; }
+  flowDo(F, S, r, 'auto');return;
+ }
+ S.st = 'end';S.t = w.time;
+}
+// The way it came, for the list after the battle: [[id, port]] with the boxes' names, so that a doctrine changed later does not change what was.
+function flowNote(F, S, key, how) { if (F.sd.ai) return;const N = F.doc.flow.nodes, l = F.w.staffLog ||= [];if (l.length < 200) l.push({t: F.w.time, sys: F.sys, when: S.when != null ? FLOW_WHENS[N[S.when]?.k]?.name || '' : '', way: S.way.filter(([id]) => N[id]?.t === 'if').map(([id, p]) => [flowIfText(N[id]), p === 'yes']), key, name: flowDoName(key), how, ids: [S.when, ...S.way.map(x => x[0]), S.at]}); }
+const flowIfText = n => { const K = FLOW_IFS[n.k];return !K ? '' : K.n ? `${K.name}（${n.v}${K.n.unit}${K.n.of}）` : K.name; };
+function flowDo(F, S, r, how) {
+ const {w, side, sys, B} = F, k = F.doc.flow.nodes[S.at].k;((B.passed ||= {})[side] ||= {})[k] = w.time + STAFF.playS;r.act();for (const id of r.gids) for (const m of w.groups.get(id)?.missions || []) if (m.from === 'card') m.card = k;
+ S.st = 'run';S.t = w.time;S.gids = r.gids;(B.playedAt ||= {})[side] = w.time;(B.played ||= []).push({t: w.time, side, key: k, gids: r.gids});flowNote(F, S, k, how);event(w, `アクションカード：${ACTION_CARDS[k].name}`, {side, sys, card: k, ...(F.sd.ai ? {ai: true} : {})});stir(w, sys);
 }
 const cardsOf = (w, side, sys = null) => { for (const [k, B] of w.battles) if ((sys == null || k === sys) && B.cards?.[side]?.length) return B.cards[side];return []; };
 function findCard(w, side, id) { for (const [sys, B] of w.battles) { const c = B.cards?.[side]?.find(c => c.id === id);if (c) return {sys, B, c}; }return null; }
-// Played: judged once more by what is seen now, then its missions are given.
-function playCard(w, side, id) { const q = findCard(w, side, id);if (!q) return false;const {sys, B, c} = q, r = ACTION_CARDS[c.key].look(staffFacts(w, side, sys, systemUnits(w, sys)));((B.passed ||= {})[side] ||= {})[c.key] = w.time + STAFF.playS;B.cards[side] = B.cards[side].filter(x => x !== c);if (!r) return false;r.act();(B.playedAt ||= {})[side] = w.time;(B.played ||= []).push({t: w.time, side, key: c.key, gids: r.gids});event(w, `アクションカード：${c.name}`, {side, sys, card: c.key, ...(w.sides[side].ai ? {ai: true} : {})});stir(w, sys);return true; }
-function passCard(w, side, id) { const q = findCard(w, side, id);if (!q) return false;((q.B.passed ||= {})[side] ||= {})[q.c.key] = w.time + STAFF.passS;q.B.cards[side] = q.B.cards[side].filter(x => x !== q.c);return true; }
+// The player's answer. Played: judged once more by what is seen now, then its missions are given. Passed: on by the line for a move that cannot be made.
+function playCard(w, side, id) { const q = findCard(w, side, id);if (!q) return false;const {sys, B, c} = q, F = staffFacts(w, side, sys, systemUnits(w, sys)), r = ACTION_CARDS[c.key].look(F), S = B.flow?.[side];B.cards[side].length = 0;if (!S || F.doc.flow.nodes[S.at]?.k !== c.key) return false;if (!r) { S.st = 'end';S.t = w.time;return false; }flowDo(F, S, r, 'ask');return true; }
+function passCard(w, side, id) { const q = findCard(w, side, id);if (!q) return false;const {sys, B, c} = q, S = B.flow?.[side];((B.passed ||= {})[side] ||= {})[c.key] = w.time + STAFF.passS;if (S?.st === 'ask') S.t = -1e9;/* the next tick goes on from it */B.cards[side].length = 0;void sys;return true; }
 function groupOrder(w, g) {
  if (!g) return {type: 'hold'};{const back = g.relief ? reliefOrder(w, g) : null;if (back) return back;}const o = g.order.type === 'auto' ? (g.auto || {type: 'hold'}) : g.order;
  // 2026-12-23 a group closing in on an enemy raises its shields first; one left to itself looks round before it heads in (arrivalLook, groupReadying)
@@ -34554,7 +34687,7 @@ function campaignRecord(w) {
 return {CADRE_KINDS, cadreCopy, cadreSig, normalizeCadre, putShipCadre, dropShipCadre, cadreRows, cadreShips, putCadreTg, syncShipCadres, syncCadres, freeCadres, CHALLENGE_FORMAT, CHALLENGE_VERSION, CHALLENGE_MAX, challengeOf, challengeHead, challengeDesigns, challengeIn, guestGround, groundKeysNow, tracMoves, huntTarget, dutyPosts, exampleCraftKeys, setVehicleDuty, rolesOf, DUTY, setCraftDuty, shipConduct, withDoctrine, shipDuty, servesCapital, registerDesignVehicle, landingCraftFor, craftKeyNow, storedDesignsOut, storedDesignsIn, vehicleKeyNow, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, sceneParent, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary,jumpEstimate,normalizeJumpNavigation,convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, CAMPAIGN_STAGE_INFO, CAMPAIGN_OPENING, campaignMap, campaignNew, normalizeCampaign, campaignAdvance, campaignWorld, campaignReported, campaignStand, campaignCharge, campaignBegin, campaignRecord, CAMPAIGN_BUILD, campaignOdds, campaignAssess, campaignBreaks, CAMPAIGN_DOCK, campaignBase, campaignSupplied, campaignOrderBuild, campaignDeliver, CAMPAIGN_PATROL, campaignRoute, campaignUnknown, campaignMeet, campaignHail, campaignAnswer, campaignWatch, CAMPAIGN_REFIT, campaignShips, campaignRefitPrice, campaignSendRefit, campaignJoin, campaignYardDone, campaignYardReturn, campaignRootMark, campaignRootChange, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, STORM_REGIMENT, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES,
   rocksOf, rockCover, rockSystems, rockClear, rockCollide, rockSteer, craftSteer,
  stowBays, shipStow, stir, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, isGateStation, gateGroups, gateRole, skyShieldInit, skyShieldGround, skyShieldLose, skyShieldTick, skyShieldPasses, skyShieldGate, skyShieldWall, skyShieldHold, skyShieldInfo, skyShieldY, orderGate, mooringFor, mooringTaken, mooringStep, mooringTick, depotStart, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
- MISSION, MISSIONS, MISSION_CUES, missionNow, missionBar, cleanMission, orderMission, cueMission, missionStep, groupLeft, foundFoes, STANCES, DOCTRINE_PICKS, FLEET_DOCTRINES, STAFF, ACTION_CARDS, cleanFleetDoctrine, fleetDoctrineOf, orderStance, stances: stancesOf, setStance, stanceInfo, setAct, staffFacts, staffTick, draftMissions, cards: cardsOf, playCard, passCard, flankPlace, foeClusters, DIVIDE, divideFleet, aiGuards, supplyHarass, RELIEF, reliefTick, reliefOn, orderRelief, guards, advise, takeAdvice, forceOf, runWay, withdraw, groupStores, shipSpent, gasShare, jumpShare, rearSafe, supplyFront, guardAt, detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, LANE_WAY, systemLanes, systemLane, lanePoint, lanePath, laneOff, pathEnters, wellWanted, wellAimOf, jumpOffLane, wellStation, wellCastLane, departureWell, departureWellWarning, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
+ MISSION, MISSIONS, MISSION_CUES, missionNow, missionBar, cleanMission, orderMission, cueMission, missionStep, groupLeft, foundFoes, STANCES, DOCTRINE_PICKS, FLEET_DOCTRINES, STAFF, ACTION_CARDS, FLOW, FLOW_WHENS, FLOW_IFS, FLOW_DOES, FLOW_PORTS, flowKeys, flowDoName, flowIfText, flowLink, flowLoose, flowSample, flowOf, cleanFlow, flowTick, cleanFleetDoctrine, fleetDoctrineOf, orderStance, stances: stancesOf, setStance, stanceInfo, setAct, staffFacts, staffTick, draftMissions, cards: cardsOf, playCard, passCard, flankPlace, foeClusters, DIVIDE, divideFleet, aiGuards, supplyHarass, RELIEF, reliefTick, reliefOn, orderRelief, guards, advise, takeAdvice, forceOf, runWay, withdraw, groupStores, shipSpent, gasShare, jumpShare, rearSafe, supplyFront, guardAt, detect, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, LANE_WAY, systemLanes, systemLane, lanePoint, lanePath, laneOff, pathEnters, wellWanted, wellAimOf, jumpOffLane, wellStation, wellCastLane, departureWell, departureWellWarning, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
  orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, tractorReach, tractorOk, registerDesignCraft, registerPlannedCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
  squadFireArc,sceneOf,squadLaserEnergy,squadWeaponEnergy,strafeLand,STRAFE_LAND,strafeGasShare,runAim,craftLaserArcs,ctgFormationInfo,steer,squadPropulsion,craftPowerOf,
  craftFormation, AIR_FIGHT, squadPlaces, launchRail, mouthWay, wayAt, gateDist, defaultAir, troopRoom, defaultGround, makeRegiment, regimentTotals, fleetGroundRows, airTotals, airWingPeople, battleTick, sectorGal, sideBearing, sideStarts,

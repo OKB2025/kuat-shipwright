@@ -59,11 +59,21 @@ test('before the first contact the plan shows what the staff would give each gro
  const a=acts();assert.ok(a.every(x=>x[0]&&x[3]==='plan'));const n=a.filter(x=>x[0]==='wait');assert.ok(n.length>=1);assert.match(n[0][2],/^予備。戦力の\d+%$/);assert.ok([...w.groups.values()].every(g=>!g.missions),'nothing is given yet');
  R.setStance(w,0,{kind:'control',doctrine:{reserve:0}});const c=acts();assert.ok(c.every(x=>x[0]==='keep'),JSON.stringify(c));
 });
-test('a doctrine is made of the player\'s choices and his faction\'s, and never holds more than it may',()=>{
- const e=R.cleanFleetDoctrine(null,'empire'),n=R.cleanFleetDoctrine(null,'rebel');assert.equal(e.reach,'best');assert.equal(e.reserve,30);assert.equal(n.reach,'far');assert.equal(n.lead,'air');
- const d=R.cleanFleetDoctrine({name:'  近くで決める  ',reach:'close',reserve:'40',loss:'nonsense',first:['melee','melee','no such','flank','waves','spoil','delay','screen'],never:['flank']},'empire');
- assert.equal(d.name,'近くで決める');assert.equal(d.reach,'close');assert.equal(d.reserve,40);assert.equal(d.loss,'normal');assert.deepEqual(J(d.first),['melee','waves','spoil','delay','screen']);assert.deepEqual(J(d.never),['flank']);
- for(const f of Object.keys(R.FLEET_DOCTRINES))for(const k of [...R.FLEET_DOCTRINES[f].first,...R.FLEET_DOCTRINES[f].never])assert.ok(R.ACTION_CARDS[k],f+' '+k);
+test('a doctrine is made of the player\'s choices and his faction\'s; one saved before it was a flowchart keeps the cards it named first',()=>{
+ const e=R.cleanFleetDoctrine(null,'empire'),n=R.cleanFleetDoctrine(null,'rebel');assert.equal(e.reach,'best');assert.equal(e.reserve,30);assert.equal(n.reach,'far');assert.equal(n.lead,'air');assert.deepEqual(J(e.flow),J(R.flowSample('empire')));
+ const d=R.cleanFleetDoctrine({name:'  近くで決める  ',reach:'close',reserve:'40',loss:'nonsense',first:['melee','melee','no such','flank','waves'],never:['flank']},'empire');
+ assert.equal(d.name,'近くで決める');assert.equal(d.reach,'close');assert.equal(d.reserve,40);assert.equal(d.loss,'normal');assert.deepEqual(Object.values(J(d.flow.nodes)).filter(x=>x.t==='do').map(x=>[x.k,!!x.ask]),[['scout_first',false],['melee',true],['waves',true]]);
+});
+test('every sample is a flowchart that can be followed: nothing loose, no ring of forks, all of it known, and it comes back the same from a store',()=>{
+ for(const f of [...Object.keys(R.FLEET_DOCTRINES),'newrepublic']){const s=R.flowSample(f);assert.deepEqual(J(R.cleanFlow(J(s))),J(s),f);assert.deepEqual(J(R.flowLoose(s)),[],f);assert.ok(s.order.length>=3);for(const n of Object.values(s.nodes)){assert.ok(R.flowKeys(n.t)[n.k],n.k);for(const [p,to] of Object.entries(n.out)){assert.ok(R.FLOW_PORTS[n.t].includes(p));assert.ok(s.nodes[to]);}}}
+ for(const K of Object.values(R.FLOW_IFS))if(K.n)assert.ok(K.n.min<=K.n.v&&K.n.v<=K.n.max&&K.n.step>0);
+});
+test('lines: a ring of forks alone is refused with the reason, one with a move in it is taken; none goes to a situation; what a file holds is made harmless',()=>{
+ let f={v:1,order:['a'],nodes:{a:{t:'when',k:'guns',out:{next:'b'}},b:{t:'if',k:'ratio',v:1,out:{}},c:{t:'if',k:'split',out:{}},d:{t:'do',k:'melee',out:{}}}};
+ let r=R.flowLink(f,'b','no','c');assert.ok(r.ok);f=r.flow;r=R.flowLink(f,'c','no','b');assert.equal(r.ok,false);assert.match(r.why,/「動き」の箱/);assert.deepEqual(J(r.flow),J(f));r=R.flowLink(f,'c','yes','d');assert.ok(r.ok);r=R.flowLink(r.flow,'d','next','b');assert.ok(r.ok);f=r.flow;
+ assert.equal(R.flowLink(f,'d','next','a').ok,false);assert.equal(R.flowLink(f,'d','yes','b').ok,false);assert.equal(R.flowLink(f,'d','next','d').ok,false);assert.equal(R.flowLink(f,'c','yes',null).flow.nodes.c.out.yes,undefined);assert.deepEqual(J(R.flowLoose(R.flowLink(f,'c','yes',null).flow)),['d']);
+ assert.equal(R.cleanFlow(null),null);const bad=R.cleanFlow({order:['x','a','a'],nodes:{a:{t:'when',k:'far',out:{next:'b'}},b:{t:'if',k:'ratio',v:1e9,out:{yes:'c',no:'zz'}},c:{t:'if',k:'split',out:{yes:'b'}},d:{t:'do',k:'__proto__'},e:{t:'when',k:'guns'},'<b>':{t:'do',k:'melee'}}});
+ assert.deepEqual(J(bad),{v:1,order:['a','e'],nodes:{a:{t:'when',k:'far',out:{next:'b'}},b:{t:'if',k:'ratio',out:{yes:'c'},v:3},c:{t:'if',k:'split',out:{}},e:{t:'when',k:'guns',out:{}}}});
 });
 // ---- the 23 cards: each once where it should show, and once where it should not ----
 const CASES={
@@ -97,12 +107,37 @@ for(const [key,[yes,no]] of Object.entries(CASES))test(`card ${key}: shown when 
  const sig=()=>JSON.stringify([[...b.w.groups.values()].map(g=>[g.missions?.map(m=>[m.kind,m.from,m.to]),g.relief?.st,g.arrive]),b.w.sides[0].airAim]),was=sig();r.act();assert.notEqual(sig(),was);
  assert.equal(no().look(key),null,'shown without its conditions');
 });
-test('no more than three cards at once, in the order of the doctrine; one passed stays away, one never wanted does not come; the player is asked, the enemy\'s headquarters plays',()=>{
- const b=battle({A:[['venator'],['victory'],['vindicator']],B:[['munificent'],['providence']],fa:'republic',d:150,ai:[false,true]}),{w}=b;for(let i=0;i<4;i++)R.step(w,1);
- const c=R.cards(w,0);assert.ok(c.length>0&&c.length<=3,String(c.length));for(let i=1;i<c.length;i++)assert.ok(c[i-1].score>=c[i].score);assert.equal((w.battles.get(5).played||[]).filter(p=>p.side===0).length,0,'nothing is played for the player');
- const k=c[0].key;assert.equal(R.passCard(w,0,c[0].id),true);R.step(w,2.5);assert.ok(!R.cards(w,0).some(x=>x.key===k));
- R.setStance(w,0,{doctrine:{...R.stanceInfo(w,0).doctrine,never:Object.keys(R.ACTION_CARDS)}});R.step(w,2.5);assert.equal(R.cards(w,0).length,0);
- for(let i=0;i<14&&!(w.battles.get(5)?.played||[]).some(p=>p.side===1);i++)R.step(w,1);assert.ok(w.battles.get(5).played.some(p=>p.side===1));
+const doc=(w,list,more={})=>R.setStance(w,0,{doctrine:{...R.stanceInfo(w,0).doctrine,...more,flow:R.flowOf(list)}}),plays=(w,side=0)=>J((w.battles.get(5)?.played||[]).filter(p=>p.side===side).map(p=>p.key)),run=(w,n)=>{for(let i=0;i<n;i++)R.step(w,1);};
+const near3=(o={})=>battle({A:[['venator'],['victory'],['vindicator']],B:[['munificent'],['providence']],fa:'republic',d:150,...o});
+test('a box that is not set to ask is done by itself, for the player as for the enemy; one that asks shows its one card and nothing is played till he answers',()=>{
+ let b=near3(),w=b.w;run(w,3);doc(w,[['far',['all_sides']]]);run(w,8);assert.deepEqual(plays(w),['all_sides']);assert.equal(R.cards(w,0).length,0);assert.equal(w.staffLog.length,1);assert.equal(w.staffLog[0].how,'auto');assert.equal(w.staffLog[0].when,'見つけた。砲の外');
+ b=near3();w=b.w;run(w,3);doc(w,[['far',['all_sides?','strike_all']]]);run(w,8);let c=R.cards(w,0);assert.deepEqual([...c].map(x=>x.key),['all_sides']);assert.ok(c[0].left>0&&c[0].left<=30);assert.deepEqual(plays(w),[]);assert.equal(R.playCard(w,0,c[0].id),true);assert.deepEqual(plays(w),['all_sides']);assert.equal(R.cards(w,0).length,0);assert.equal(w.staffLog[0].how,'ask');
+ b=near3();w=b.w;run(w,3);doc(w,[['far',['all_sides?','strike_all']]]);run(w,8);assert.equal(R.passCard(w,0,R.cards(w,0)[0].id),true);run(w,4);assert.deepEqual(plays(w),['strike_all'],'passed: on to the next');
+ run(w,20);assert.ok(plays(w,1).length>0,'the enemy\'s headquarters follows its own');assert.ok(!w.staffLog.some(x=>x.key!=='strike_all'),'his moves are not told');
+});
+test('no answer in thirty seconds: done, or passed over where the box says so',()=>{
+ for(const late of ['do','skip']){const {w}=near3();run(w,3);const f=R.flowOf([['far',['all_sides?']]]);if(late==='skip')f.nodes[Object.keys(f.nodes).find(k=>f.nodes[k].t==='do')].late='skip';R.setStance(w,0,{doctrine:{...R.stanceInfo(w,0).doctrine,flow:f}});run(w,6);assert.equal(R.cards(w,0).length,1);run(w,20);assert.deepEqual(plays(w),[]);run(w,14);assert.deepEqual(plays(w),late==='do'?['all_sides']:[]);assert.equal(R.cards(w,0).length,0);}
+});
+test('forks go by what is seen, what is not known is no; a move that cannot be made goes by its own line, else on; an empty flowchart leaves everything to the staff',()=>{
+ let {w}=near3();run(w,3);doc(w,[['far',[['craft',12,['all_sides'],['strike_all']]]]]);run(w,8);assert.deepEqual(plays(w),['all_sides']);assert.deepEqual(J(w.staffLog[0].way),[['攻撃隊を出せる？（12機以上）',true]]);
+ w=near3().w;run(w,3);doc(w,[['far',[['time',60,['all_sides'],['strike_all']]]]]);run(w,8);assert.deepEqual(plays(w),['strike_all']);
+ w=near3().w;run(w,3);doc(w,[['far',['cut_off','strike_all']]]);run(w,8);assert.deepEqual(plays(w),['strike_all'],'on from what cannot be done');
+ w=near3().w;run(w,3);const f=R.flowOf([['far',['cut_off','strike_all']],['guns',['all_sides']]]),id=k=>Object.keys(f.nodes).find(i=>f.nodes[i].k===k);f.nodes[id('cut_off')].out.fail=id('all_sides');R.setStance(w,0,{doctrine:{...R.stanceInfo(w,0).doctrine,flow:f}});run(w,8);assert.deepEqual(plays(w),['all_sides'],'by its own line');
+ w=near3().w;run(w,3);doc(w,[['far',[]]]);run(w,30);assert.deepEqual(plays(w),[]);assert.ok(b0(w).every(g=>R.missionNow(g)?.from==='draft'));
+});
+const b0=w=>[...w.groups.values()].filter(g=>g.side===0&&g.sys===5);
+test('the first situation that fits is followed, and one above it takes over; a box can turn the fleet to defending, but not against what the player chose in the battle',()=>{
+ let {w}=near3();run(w,3);doc(w,[['coming',['strike_all']],['far',['defend']]]);run(w,8);assert.equal(R.stanceInfo(w,0).kind,'defend');assert.equal(R.stanceInfo(w,0).from,'flow');assert.deepEqual(plays(w),[]);
+ w=near3().w;run(w,3);R.setStance(w,0,{kind:'attack'});doc(w,[['far',['defend']]]);run(w,8);assert.equal(R.stanceInfo(w,0).kind,'attack');
+ w=near3({d:70}).w;run(w,3);doc(w,[['guns',['defend']],['far',['control']]]);run(w,8);assert.equal(R.stanceInfo(w,0).kind,'control');for(let i=0;i<150&&R.stanceInfo(w,0).kind!=='defend';i++)R.step(w,1);assert.equal(R.stanceInfo(w,0).kind,'defend','the guns speak: the one above');
+});
+test('a ring with a move in it goes round no faster than its moves, and a changed flowchart is followed from its start',()=>{
+ const {w}=near3();run(w,3);const f=R.flowOf([['far',['all_sides','strike_all']]]),id=k=>Object.keys(f.nodes).find(i=>f.nodes[i].k===k);f.nodes[id('strike_all')].out.next=id('all_sides');R.setStance(w,0,{doctrine:{...R.stanceInfo(w,0).doctrine,flow:f}});run(w,60);const p=plays(w);assert.ok(p.length>=1&&p.length<=3,p.join());
+ doc(w,[['far',['screen?']],['guns',[]]]);run(w,3);assert.equal(w.battles.get(5).flow[0].st!=='run',true);
+});
+test('a group says in a few words why it does what it does',()=>{
+ const {w}=near3();run(w,8);const q=R.stanceInfo(w,0).groups;assert.ok(q.every(g=>typeof g.cue==='string'&&g.cue.length<=14));assert.ok(q.some(g=>g.cue));
+ const g=b0(w)[0];R.setAct(w,0,g.id,'fire');assert.equal(R.stanceInfo(w,0).groups.find(x=>x.gid===g.id).cue,'');
 });
 test('another place, doctrine or object reaches the groups at once; an object out of action gives way to the others',()=>{
  const b=battle({A:[['imperial2'],['victory'],['tector']],B:[['munificent'],['recusant']],ai:[false,true],d:200}),{w}=b,m=n=>b.g(n).missions[0],at=()=>b.gs(0).map(g=>R.missionNow(g)).filter(m=>m.kind==='keep').map(m=>m.to.point);
