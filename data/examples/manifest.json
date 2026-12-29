@@ -2369,9 +2369,9 @@
   },
   "t2_apc": {
    "design": {
-    "sha256": "36f5b49a3e968ec10a0934081576442e13389063174d5af5cbc41d3048ced131",
-    "jsonSha256": "924f259d8f930a89b25486c400f39710e1a82398127d2edd0997f66a86c02be2",
-    "blueprintSha256": "bf754cd726273091002b2ad8d38b09ce12a33d64d3b85141505d8c455edde7cf"
+    "sha256": "5083b628bd7b4dcce8f67a72b964192b39df5467baf70eaa2da55ec10a11d3fa",
+    "jsonSha256": "1e668f764185dc3a3a2d19e451c8eda298673a47e13557cb79e8fd1247bab4a9",
+    "blueprintSha256": "77bdd82c0542b7881b06604791345b768cfff1b1e40b19a5809c1fca5a8db27c"
    },
    "listing": {
     "name": "T2 Armored Personnel Carrier",
@@ -2382,11 +2382,11 @@
     "vehicle": true
    },
    "ground": {
-    "sha256": "a7270a206cd6240e4e3e646543c06a6654f31957c05fbf70249488f499bc87db"
+    "sha256": "071089f2a0c409b61bab6badbc8ec0ae20efaec3cfaef60c7e0c9dd007c16ac4"
    },
    "battle": {
-    "sha256": "59ffa95b40233106904f1fc741cf4b5daa7e88d29c78b5cfc46eacad7aa625ff",
-    "jsonSha256": "002351243e60217f385a5bc55c418a6081e78f6a45f3d8f4f370df2d46f5facd"
+    "sha256": "89a83d176d6388521d6d6b9898ae088d44df7c92fb95c2064c8877d6f85a2d97",
+    "jsonSha256": "5e3847ea26b87a9dd959be379dd86a83dd9805ceffd94a613ff8569226aa036e"
    }
   },
   "t2_b": {

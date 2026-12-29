@@ -3,12 +3,12 @@
 'use strict';
 const {test} = require('node:test'), assert = require('node:assert/strict'), crypto = require('node:crypto'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), zlib = require('node:zlib');
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), read = f => fs.readFileSync(path.join(root, f), 'utf8'), gz = f => zlib.gunzipSync(fs.readFileSync(path.join(root, f))).toString(), plain = v => JSON.parse(JSON.stringify(v));
-const cx = vm.createContext({console, structuredClone, performance});for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js']) vm.runInContext(read(f), cx, {filename: f});
-const {C, R, G, D} = vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData})', cx), FLAT = {at: () => [0, null]}, KEYS = ['t2_b', 't2_apc', 't2c_laser', 't2c_railgun', 'b2_heavy_gun'], DUTY = {t2_b: 'tank', t2_apc: 'trooper', t2c_laser: 'artillery', t2c_railgun: 'artillery', b2_heavy_gun: 'artillery'};
+const cx = vm.createContext({console, structuredClone, performance});for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js', 'js/gfx.js']) vm.runInContext(read(f), cx, {filename: f});
+const {C, R, G, D, X} = vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData,X:Gfx})', cx), FLAT = {at: () => [0, null]}, KEYS = ['t2_b', 't2_apc', 't2c_laser', 't2c_railgun', 'b2_heavy_gun'], DUTY = {t2_b: 'tank', t2_apc: 'trooper', t2c_laser: 'artillery', t2c_railgun: 'artillery', b2_heavy_gun: 'artillery'};
 const count = l => { const n = {};for (const q of l) if (q.kind === 'veh') n[q.key] = (n[q.key] || 0) + q.n;return n; }, rec = k => D.blueprints[k].ground;
 
-test('the files are the user\'s, byte for byte, and every piece of them is in the bundled design', () => {
- const list = JSON.parse(read('assets/source/examples/manifest.json')).designs, sha = {t2_b: 169, t2_apc: 162, t2c_laser: 197, t2c_railgun: 206, b2_heavy_gun: 250};
+test('the files are the user\'s, byte for byte (the T2\'s but for its door), and every piece of them is in the bundled design', () => {
+ const list = JSON.parse(read('assets/source/examples/manifest.json')).designs, sha = {t2_b: 169, t2_apc: 163/* 162 of the user's, and the room behind its rear door (2026-12-30, the user: 「フラップドアで降りれるように修正すればいいのでは？」) */, t2c_laser: 197, t2c_railgun: 206, b2_heavy_gun: 250};
  for (const k of KEYS) { const raw = zlib.gunzipSync(fs.readFileSync(path.join(root, list[k].file)));assert.equal(crypto.createHash('sha256').update(raw).digest('hex'), list[k].source_sha256, k);
   const src = JSON.parse(raw), out = JSON.parse(gz(`data/examples/${k}/design.json.gz`));assert.equal(src.parts.length, sha[k]);assert.deepEqual(out.parts.map(p => p.id), src.parts.map(p => p.id), k);
   for (const [i, p] of src.parts.entries()) for (const [j, v] of (p.c || []).entries()) assert.ok(Math.abs(v - out.parts[i].c[j]) < 1e-6, `${k} ${p.id} stands where it stood`);
@@ -46,4 +46,23 @@ test('in a battle the T2Cs with lasers are the reserve against tanks, the T2-Bs 
  const b = G.createBattle(G.clashConfig('rebel', 'empire', {seed: 3, kind: 6, land: FLAT, mission: 'front'}));G.start(b);for (let i = 0; i < 20; i++) G.step(b, 1);
  const own = b.units.filter(u => u.side === 0 && u.kind === 'veh'), ech = k => [...new Set(own.filter(u => u.key === k && !u.hq).map(u => u.ech))];assert.deepEqual(ech('dv_t2c_laser'), ['at']);assert.ok(own.some(u => u.key === 't2b') && !ech('t2b').some(e => e === 'at' || e === 'back'));
  assert.ok(own.filter(u => u.apc).every(u => u.squad === 10));assert.ok(b.units.filter(u => u.side === 1 && u.apc).every(u => u.squad === undefined), 'the Empire counts eight, as ever');
+});
+test('the T2\'s rear door is a flap door: its men can get out by it, nobody more is needed to work it, and what swings is the door as it was drawn', () => {
+ const s = C.deserialize(JSON.parse(gz('data/examples/t2_apc/design.json.gz'))), S = C.computeStats(s), h = s.hatches[0], b = C.openingBounds(s, h);assert.equal(s.hatches.length, 1);assert.deepEqual([h.face, h.door], ['aft', 'flap']);
+ assert.equal(S.troopRamp, true);assert.ok(!S.warnings.some(w => w.code === 'troop-ramp' || w.lv !== 'info'), JSON.stringify(S.warnings.map(w => w.code)));assert.deepEqual([S.crew, S.seatTroops], [3, 10]);
+ assert.ok(b[4] - b[1] > .9 && b[5] - b[2] > 1.3 && C.hatchLeafM2(h) < C.HAND_DOOR_M2, `${b}`);
+ const leaf = C.slidingHatchPanels(s, h)[0], of = new Map(leaf.by), id = t => s.parts.find(p => p.label === t).id;assert.equal(leaf.by.reduce((n, q) => n + q[1], 0), leaf.tris.length / 9);for (const t of ['乗降扉・扉板', '乗降扉・板の押し筋', '乗降扉・窓と取っ手']) assert.ok(of.get(id(t)) > 0, t + ' swings with it');
+ const geo = X.fleetGeometry(s), g = geo.meshes.struct.geo, door = geo.meshes[geo.doors.find(d => d.flap).name].geo, inside = q => [0, 1, 2].every(a => q[a] > b[a] + .01 && q[a] < b[a + 3] - .01);let left = 0, dark = 0;
+ for (let i = 0;i < g.ni;i += 3) if (inside([0, 1, 2].map(a => [0, 1, 2].reduce((n, j) => n + g.pos[g.idx[i + j] * 3 + a], 0) / 3))) left++;assert.equal(left, 0, 'nothing of the door stays in its opening');
+ for (let i = 0;i < door.n;i++) if (door.col[i * 4] === 0x13 && door.col[i * 4 + 1] === 0x14) dark++;assert.ok(dark > 0, 'its windows are as dark as they were');for (let i = 0;i < door.n;i++) assert.ok(door.pos[i * 3] > b[0] - .02 && door.pos[i * 3] < b[3] + .02, 'and it is no thicker than it is built');
+ // A ship's hatch and a larger one keep their hands.
+ assert.ok(C.hatchLeafM2({a: [0, 0, 0], b: [2, 0, 0], w: 1}) > C.HAND_DOOR_M2);
+});
+test('in the picture of the battle the door swings down before the men are seen, they go out over it to the ground, and it shuts behind them', () => {
+ const flight = require('./helpers/walker-trial.cjs')(root), {run, x, trial} = flight, app = read('js/app.js'), cut = (a, b) => { const i = app.indexOf(a), j = app.indexOf(b, i + a.length);assert.ok(i >= 0 && j > i, a);return app.slice(i, j) + '\n'; };
+ x.J = gz('data/examples/t2_apc/design.json.gz');run(`var gs={assets:new Map(),cars:new Map(),b:{units:[]}},GS={},gsWalkers=0;` + cut('// 2026-12-30 (user「フラップドアで降りれるように修正すればいいのでは？」, docs/new-republic', '// The landing craft a unit comes out of just now:') + `var design=Core.deserialize(JSON.parse(J));gs.assets.set('t2_apc',{design,geometry:Gfx.fleetGeometry(design)});var own={x:100,y:50,h:0,car:{id:'c1'},g:{u:{apc:true,prof:{ref:'t2_apc'}},dims:[9.42,4.04,3.16]}};gs.cars.set('c1',own);`);
+ trial.t = 10;run('var men=[0,1,2,3].map(i=>({man:"line",wait:Math.floor(i/2)*.6}));men.forEach((f,i)=>gsByDoor(own,f,i))');const men = run('men'), own = run('own');
+ for (const f of men) { assert.equal(f.inside, true);assert.ok(f.wait >= 1.2, 'after the door');assert.ok(f.x < 100 - 3 && f.x > 100 - 6 && Math.abs(f.y - 50) < .7, `at the back of it: ${f.x}, ${f.y}`);assert.ok(Math.abs(Math.cos(f.h) + 1) < 1e-9);assert.ok(f.from.high > .8 && f.from.high < 1.5 && f.from.foot > f.from.sill, 'over the leaf, then down'); }
+ const step = dt => { trial.t += dt;x.dt = dt;run('gsDoors(dt)');return own.door; };let t = 0;while (step(.1) < 1 && t < 5) t += .1;assert.ok(t > .9 && t < 1.4, `open in ${t} s`);for (let i = 0;i < 80;i++) step(.1);assert.equal(own.door, 0, 'and shut again');
+ run(`gs.b.units.push({car:'c1',in:null,n:10,order:{type:'mount'},pos:[92,50]})`);for (let i = 0;i < 20;i++) step(.1);assert.equal(own.door, 1, 'it is open for those who come back');
 });

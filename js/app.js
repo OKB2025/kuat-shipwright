@@ -23787,8 +23787,21 @@ let gsIds = 0;
 function gsNew(g, i, out, car = null) {
  const u = g.u, s = g.army ? gsRank(g, i) : gsSlot(u, i, g.dims), c = Math.cos(g.h), d = Math.sin(g.h), at = out ? out.place(gs.outs = (gs.outs || 0) + 1, g.dims) : car ? [car.x, car.y] : [g.at[0] + s[0] * c - s[1] * d, g.at[1] + s[0] * d + s[1] * c], f = {id: ++gsIds, g, x: at[0], y: at[1], h: out ? out.h : car ? car.h : g.h, v: 0, ph: Math.random() * 6.28, jx: gsRnd(-1.6, 1.6), jy: gsRnd(-1.6, 1.6), fall: 0, fade: 1, up: null, hy: null, seed: Math.random(), wait: out && u.kind === 'inf' ? Math.random() * 2 : 0};
  if (g.army) gsEnlist(g, f, i); if (out?.L) f.from = out.L;
- const own = !out && u.car && gs.cars.get(u.car); if (own && Math.hypot(own.x - f.x, own.y - f.y) < 60) { const D = own.g.dims, e = own.h + Math.PI, w = (i % 2 ? 1 : -1) * D[1] * .2; f.x = own.x + Math.cos(e) * D[0] * .5 - Math.sin(e) * w; f.y = own.y + Math.sin(e) * D[0] * .5 + Math.cos(e) * w; f.wait = Math.floor(i / 2) * .6; }/* 2026-12-28 out of the back of its carrier, two by two */
+ const own = !out && u.car && gs.cars.get(u.car); if (own && Math.hypot(own.x - f.x, own.y - f.y) < 60) { const D = own.g.dims, e = own.h + Math.PI, w = (i % 2 ? 1 : -1) * D[1] * .2; f.x = own.x + Math.cos(e) * D[0] * .5 - Math.sin(e) * w; f.y = own.y + Math.sin(e) * D[0] * .5 + Math.cos(e) * w; f.wait = Math.floor(i / 2) * .6; gsByDoor(own, f, i); }/* 2026-12-28 out of the back of its carrier, two by two; 2026-12-30 once its door is down */
  return f;
+}
+// 2026-12-30 (user「フラップドアで降りれるように修正すればいいのでは？」, docs/new-republic-vehicles-2026-12-30.md) The flap door of a squad's carrier swings down for its men, stays down until the last of them is out, and for those who come back to get in.
+// ★ swing: s it takes, stay: s it stays down behind the last man, near: m from its back at which those who mount find it open, step: m of ground the men take from the leaf's end down.
+const GS_DOOR = {swing: 1.2, stay: 2.5, near: 14, step: .9};
+// The way out by it: over the leaf, then down to the ground (as a landing craft's ramp, gsRampAt); nobody is seen before the door is down.
+function gsByDoor(own, f, i) {
+ const A = gs.assets.get(own.g.u.prof?.ref), G = A?.geometry, k0 = G?.doors?.find(d => d.flap)?.hatchId, d = k0 != null && A.design?.hatches?.find(h => h.id === k0); if (!d) return; own.out = Math.max(own.out || 0, trial.t + f.wait + GS_DOOR.swing + GS_DOOR.stay); if (!f.man) return;
+ const c = Math.cos(own.h), s = Math.sin(own.h), x = (d.a[0] + d.b[0]) / 2 - G.center[0], z = (d.a[2] + d.b[2]) / 2 - G.center[2], h = own.h + Math.atan2(d.n[2], d.n[0]), wide = Math.hypot(...d.a.map((v, k) => v - d.b[k])), at = [own.x + x * c - z * s, own.y + x * s + z * c], b = (i % 2 ? 1 : -1) * wide * .22;
+ f.from = {l: {at: [own.x, own.y], dims: [1], t3: Infinity}, at, h, sill: d.w * .85, foot: d.w * .85 + GS_DOOR.step, high: d.a[1] - d.w / 2 - G.bounds[1] + .25, wide}; f.x = at[0] + Math.cos(h) * .15 - Math.sin(h) * b; f.y = at[1] + Math.sin(h) * .15 + Math.cos(h) * b; f.h = h; f.inside = true; f.wait += GS_DOOR.swing;
+}
+function gsDoors(dt) {
+ const come = gs.b.units.filter(u => u.car && !u.in && u.n > 0 && u.order.type === 'mount');
+ for (const f of gs.cars.values()) { if (!f.g.u.apc) continue; const D = f.g.dims[0] / 2, x = f.x - Math.cos(f.h) * D, y = f.y - Math.sin(f.h) * D, on = f.car.gone == null && (trial.t < (f.out || 0) || come.some(u => u.car === f.car.id && Math.hypot(u.pos[0] - x, u.pos[1] - y) < GS_DOOR.near)); f.door = C.clamp((f.door || 0) + (on ? dt : -dt) / GS_DOOR.swing, 0, 1); }
 }
 // The landing craft a unit comes out of just now: its men and vehicles start in its hold and walk down the ramp.
 function gsExit(u, at = null) {
@@ -24119,6 +24132,7 @@ function gsFelled(g) {
 // What the eye sees of the field: men behind it or well beside the picture are not handed over.
 function gsMusterSight(eye) { const v = view.canvas; return {eye, VP: view.matrices().VP, focal: v.height / (2 * Math.tan((view.cam.fov || .72) / 2)), dt: Math.max(0, gs.dt || 0)}; }
 function gsManPut(f, g, V) {
+ if (f.inside) { if (f.wait > 0) return; f.inside = false; }/* 2026-12-30 its carrier's door is not down yet */
  const P0 = gsAt(f.x, f.y, f.hy ?? 0), d = tv.len(tv.sub(P0, V.eye)), far = d > 620; if (gsSpeck(P0, d, 1.9 * GS.men[gsPhone() ? 1 : 0], g)) return; gsBear(f, V.dt); const q = tv.sub(P0, trial.P), m = V.VP, w = m[3] * q[0] + m[7] * q[1] + m[11] * q[2] + m[15], e = w + 6; if (f.hy != null && (w < -3 || Math.abs(m[0] * q[0] + m[4] * q[1] + m[8] * q[2] + m[12]) > e * 1.1 || Math.abs(m[1] * q[0] + m[5] * q[1] + m[9] * q[2] + m[13]) > e * 1.1)) return;
  if (f.hy == null || f.far !== far || far && gs.moved || Math.abs(f.x - f.sx) + Math.abs(f.y - f.sy) > .15 || f.from || d < 260 && !f.N) { f.far = far; f.sx = f.x; f.sy = f.y; let h = gsGround(f.x, f.y, far); const r = f.from ? gsRampAt(f.from, f.x, f.y) : null; f.N = null; if (r != null && r > h) h = r; else if (d < 260) { const s = .6; f.N = tv.norm([(gsGround(f.x - s, f.y) - gsGround(f.x + s, f.y)) / (2 * s), 1, (gsGround(f.x, f.y - s) - gsGround(f.x, f.y + s)) / (2 * s)]); } f.hy = h; }
  const P = gsAt(f.x, f.y, f.hy), up = tv.norm(P), l = f.lv = Gfx.soldierLevel(f.man, d, V.focal, f.lv, gs.coarse), fac = gsFac(gs.b.sides[g.u.side].faction); gsPut(f.man + ':' + l, P, [Math.cos(f.h), 0, Math.sin(f.h)], f.N || up, [Gfx.SOLDIERS[f.man].size * (.97 + .06 * f.seed), f.el, f.top == null ? 0 : Gfx.poseHips(f.row) - Gfx.poseHips(f.top)], g.u.men === 'commando' ? GS_COMMANDO_MARK : GS_MARK[fac] || [.60, .60, .55], f.row, f.was ?? f.row, f.part < 0 ? -f.mix : f.part > 0 && f.mix > 0 ? 1 + f.mix : f.mix, f.top == null ? 0 : f.top + 1, f.fade);
@@ -24165,6 +24179,7 @@ function gsFigures() {
  };
  for (const g of gs.figs.values()) { if (hide(g.u)) continue; for (const f of g.list) { if (f.walk) units.push({key: f.asset.key, id: 'g' + f.id, links: trialRigLinks(f.rig), pos: tv.sub(f.P, trial.P), rot: f.R, foils: undefined, turrets: f.turrets.flatMap(trialTurretDrawParts), glow: 0, hatchOpen: 0, dead: false, stretch: 1}); else if (!gsSitePut(f, g, eye, units)) put(f, g); } } for (const f of gs.dead) put(f, f.g);
  for (const o of b.map.objectives) { const P = gsAt(o.pos[0], o.pos[1], gsGround(o.pos[0], o.pos[1], tv.len(tv.sub(gsAt(o.pos[0], o.pos[1], 0), eye)) > 620)); gsPut('mast', P, [1, 0, 0], tv.norm(P), [3, 16, 3], o.owner === 0 ? [.3, .72, .86] : o.owner === 1 ? [.9, .35, .3] : [.8, .8, .8], trial.t); }
+ gsDoors(trial.frameS || 0); for (const f of gs.cars.values()) if (f.door > 0) { const q = units.find(q => q.id === 'g' + f.id); if (q) q.hatchOpen = f.door; }/* 2026-12-30 */
  gsScenery(eye); units.push(...gsLanders(gs.dt), ...gsFlights()); const l = Object.entries(gs.buf).filter(([, B]) => B.n > 0); view.setFigures(l.filter(([m]) => !m.includes(':')).map(([m, B]) => ({m, n: B.n, d: B.d}))); if (gs.soldiers) view.setSoldiers(l.filter(([m]) => m.includes(':')).map(([m, B]) => ({m: m.slice(0, -2), l: +m.slice(-1), n: B.n, d: B.d}))); return units;
 }
 // 2026-12-28 What stands in the woods of each country of a planet's map (World.BIOMES): m: the figure, n: how many to a square, S: its least size and what chance adds (m), c: its colour and what chance adds.
