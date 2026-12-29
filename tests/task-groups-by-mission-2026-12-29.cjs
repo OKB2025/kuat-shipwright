@@ -48,8 +48,8 @@ function world(d=null,o={}){
  const deals=R.dealGroups(Object.entries({imperial:5,victory:4,procursator:4,gladiator:4,arquitens_546:4,vindicator:4}).flatMap(([k,n])=>Array.from({length:n},(_,i)=>{const u=C.fleetUnit('x',k,J(data.designs[k].p),0);return {...R.groupRow({key:k,p:data.designs[k].p,info:R.withDoctrine(data.designs[k].info,C.EXAMPLE_DOCTRINES[k])}),id:k+'.'+i,str:R.unitStrength(u)};})),{stance:'attack',reserve:30});
  const designs=['imperial','victory','procursator','gladiator','arquitens_546','vindicator','munificent'].map(k=>({...J(data.designs[k]),key:k,info:R.withDoctrine(J(data.designs[k].info),C.EXAMPLE_DOCTRINES[k])}));
  const w=R.createWorld({seed:3,region:'kuat',designs,convoyMode:false,sensors:false,sides:[{faction:'empire',ai:false,staff:true},{faction:'cis',ai:true,staff:true}],fleets:[
-  {ctgs:[{name:'A',tgs:deals.map((g,i)=>({name:'A'+i,role:g.role,made:i===o.own?undefined:'attack',deploy:{sys:5},ships:g.ids.map(id=>({design:id.split('.')[0],name:id,air:[]}))}))}]},{ctgs:[{name:'B',tgs:[{name:'B1',deploy:{sys:d==null?9:5},ships:[{design:'munificent',name:'m',air:[]}]}]}]}]});
- R.step(w,.25);if(d!=null){for(const u of w.units.values()){delete u.warp;u.sys=5;if(u.side===0)u.pos=[u.pos[0]*.01,0,u.pos[2]*.01];else u.pos=[d*1000,0,0];u.velocity=[0,0,0];}for(const B of w.battles.values())delete B.air;}
+  {ctgs:[{name:'A',tgs:deals.map((g,i)=>({name:'A'+i,role:g.role,made:i===o.own?undefined:'attack',deploy:{sys:5},ships:g.ids.map(id=>({design:id.split('.')[0],name:id,air:[]}))}))}]},{ctgs:[{name:'B',tgs:[{name:'B1',deploy:{sys:d==null?9:5},ships:Array.from({length:o.foes||1},(_,i)=>({design:'munificent',name:'m'+i,air:[]}))}]}]}]});
+ R.step(w,.25);if(d!=null){for(const u of w.units.values()){delete u.warp;u.sys=5;if(u.side===0)u.pos=[u.pos[0]*.01,0,u.pos[2]*.01];else u.pos=[d*1000,0,(+u.name.slice(1)||0)*2500];u.velocity=[0,0,0];}for(const B of w.battles.values())delete B.air;}
  return w;
 }
 const mine=w=>[...w.groups.values()].filter(g=>g.side===0&&g.units.length),kinds=(w,g)=>g.units.map(i=>w.units.get(i).design),sound=w=>{const ids=mine(w).flatMap(g=>g.units);assert.equal(ids.length,25);assert.equal(new Set(ids).size,25);for(const g of mine(w)){assert.ok(g.units.includes(g.flag));for(const id of g.units)assert.equal(w.units.get(id).group,g.id);assert.ok([...w.ctgs.values()].filter(c=>c.tgs.includes(g.id)).length===1,'in one combined group');}};
@@ -84,4 +84,19 @@ test('on the map: the group told to be guarded stays whole; a formation ordered 
  const w=world(),g=mine(w).find(g=>g.role==='line'&&g.units.length===5)||mine(w)[0],k=g.units.slice();assert.equal(R.orderStance(w,0,{kind:'defend',to:{group:g.id}}),true);sound(w);assert.deepEqual(J(w.groups.get(g.id).units),J(k));
  const q=world(),h=mine(q)[0];R.orderGroup(q,h.id,{formation:'ring'});assert.equal(h.made,undefined);R.orderStance(q,0,{kind:'defend'});assert.equal(q.groups.get(h.id).formation,'ring');
  const v=world(60);R.orderStance(v,0,{kind:'defend'});assert.equal(v.sides[0].regroup,'busy');for(const u of v.units.values()){delete u.firingAt;delete u.underFire;if(u.side===1){u.sys=9;u.pos=[0,0,0];v.groups.get(u.group).sys=9;}}for(let i=0;i<30&&v.sides[0].regroup;i++)R.step(v,1);assert.equal(v.sides[0].regroup,null);assert.ok(mine(v).every(g=>g.made==='defend'));
+});
+test('a reserve faster than the line does not pass it: it comes up only as long as it is behind',()=>{
+ const w=world(90,{foes:8}),line=mine(w).filter(g=>g.role==='line'),res=mine(w).find(g=>g.role==='reserve');assert.ok(line.length&&res);
+ const at=(g,x)=>{for(const id of g.units){const u=w.units.get(id);u.pos=[x,0,u.pos[2]];u.velocity=[0,0,0];}},tick=()=>{w.timers.tac=0;R.step(w,.25);};for(let i=0;i<3;i++)tick();for(const g of line)at(g,0);
+ at(res,-40000);tick();assert.equal(res.relief.st,'wait');assert.equal(res.relief.go,true,'far behind it comes up');at(res,5000);tick();assert.equal(res.relief.go,false,'ahead of the line it stands');at(res,-8000);tick();assert.equal(res.relief.go,false,'close behind it too');
+});
+test('every fleet has ships of its own to look for the enemy: small ones, never a ship of the line',()=>{
+ for(const f of NAVIES)for(const [scale,target] of [['standard',0],['large',0],['standard',10000],['standard',30000]])for(const st of ['attack','control','defend']){
+  const l=app(`voyObTgs(voyAutoOrbat('${f}','${scale}',R.rng(7),{stance:'${st}',target:${target}||undefined})).map(t=>({role:t.role,n:t.ships.length,k:t.ships[0].src,big:R.servesCapital(voyShipDesign(t.ships[0]).info),len:voyShipDesign(t.ships[0]).info.len}))`),rec=l.filter(g=>g.role==='recon'),at=`${f} ${scale} ${target} ${st}`;
+  assert.ok(rec.length>=1,at+': '+l.map(g=>g.role));assert.ok(rec.every(g=>!g.big&&g.n<=4),at);if(f!=='cis')assert.ok(rec.every(g=>g.len<500),at);assert.ok(!l.some(g=>g.role==='reconf'),at);
+  if(st==='defend'&&l.reduce((n,g)=>n+g.n,0)>=20)assert.ok(rec.length>=2,at);
+ }
+ const line={type:null,roles:['line']},cap=n=>row('A',n,{big:true,doctrine:line}),fr=n=>row('f',n,{len:800,doctrine:line});
+ assert.deepEqual(deal([...cap(4),...fr(2)],{stance:'attack'}).filter(g=>g.role==='recon').map(g=>g.k),[['f','f']],'the smallest that are not capital ships are spared');
+ assert.equal(deal(fr(4),{stance:'attack'}).find(g=>g.role==='recon').ids.length,2);assert.equal(deal(cap(6),{stance:'attack'}).some(g=>g.role==='recon'),false,'capital ships never');
 });
