@@ -36,6 +36,6 @@ test('actual R/F keyboard events retain pitch direction and W/S retain throttle 
  for(const [code,sign] of[['KeyW',1],['KeyS',-1]]){const{run}=setup();run(`key('keydown','${code}');trialStep(.05)`);assert.equal(Math.sign(run('trial.throttle-.373')),sign);near(run('trialStickInput().y'),0);run(`key('keyup','${code}')`);assert.equal(run('trial.keys.size'),0);}
 });
 test('joystick top and bottom labels and accessible instructions match push and pull in both languages',()=>{
- const hud=fn('trialHudHTML');assert.match(hud,/<span class="lab up">下げ<\/span><span class="lab down">上げ<\/span>/);assert.match(hud,/上へ押すと機首下げ、下へ引くと機首上げ。離すと水平に戻る。/);assert.match(hud,/左右で舵、上へ押すと艦首下げ、下へ引くと艦首上げ。離すと回転が止まる。/);
- const{run}=setup();for(const f of['js/lang-en.js','js/i18n.js'])run(fs.readFileSync(path.join(root,f),'utf8'));run("window.KSI18n.setLanguage('en')");for(const s of['操縦桿','舵','左右に倒すと、機体を傾けて曲がる。上へ押すと機首下げ、下へ引くと機首上げ。離すと水平に戻る。','左右で舵、上へ押すと艦首下げ、下へ引くと艦首上げ。離すと回転が止まる。'])assert.doesNotMatch(run(`window.KSI18n.t(${JSON.stringify(s)})`),/[\u3040-\u30ff\u4e00-\u9fff]/,s);
+ const hud=fn('trialHudHTML');assert.match(hud,/<span class="lab up">下げ<\/span><span class="lab down">上げ<\/span>/);assert.match(hud,/左右でロール、上へ押すと機首下げ、下へ引くと機首上げ。/)/* 2026-12-30 (user「右、左をロール、そしてラダーペダルを入れる形に操作を変えたい」) */;assert.match(hud,/左右で舵、上へ押すと艦首下げ、下へ引くと艦首上げ。離すと回転が止まる。/);
+ const{run}=setup();for(const f of['js/lang-en.js','js/i18n.js'])run(fs.readFileSync(path.join(root,f),'utf8'));run("window.KSI18n.setLanguage('en')");for(const s of['操縦桿','舵','左右でロール、上へ押すと機首下げ、下へ引くと機首上げ。機体を傾けて引くと曲がる。離すと傾きはそのまま残る。','左右で舵、上へ押すと艦首下げ、下へ引くと艦首上げ。離すと回転が止まる。'])assert.doesNotMatch(run(`window.KSI18n.t(${JSON.stringify(s)})`),/[\u3040-\u30ff\u4e00-\u9fff]/,s);
 });

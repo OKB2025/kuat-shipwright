@@ -342,7 +342,7 @@ function apiStatus() {
 const DEFAULT_TABLE = [
   ['左スティック', '移動・操舵（機体種別に応じる）', '仮想カーソル・選択対象の移動'], ['右スティック', 'カメラ', '3Dビュー回転'],
   ['A/×', '決定・選択（操艦中は射撃）', '配置・選択確定'], ['B/○', '戻る（操艦中は射撃2）', 'キャンセル'], ['X/□', '近い目標/アクション', '選択の追加・解除'],
-  ['Y/△', '次の目標（操艦中）', '移動/回転/編集モード切替'], ['L1/R1', '次の武装/射撃2かミサイル（操艦中）', '設備・カテゴリ切替'], ['L2/R2', '拡大/射撃（操艦中）', 'ズームアウト/イン'],
+  ['Y/△', '次の目標（操艦中）', '移動/回転/編集モード切替'], ['L1/R1', '次の武装/射撃2かミサイル（操艦中。航空機は左右のラダーペダル、ミサイルは A、次の武装は L3）', '設備・カテゴリ切替'], ['L2/R2', '拡大/射撃（操艦中）', 'ズームアウト/イン'],
   ['十字キー', '上下でスロットルの段、左で水平、右でロールかSフォイル（地上は上でアクセルの固定）', 'フォーカス・数値微調整'], ['Start', 'ポーズ/メニュー', 'メニュー'], ['Back', '一時停止（操艦中）', '外観・透視の切替'], ['Back＋Start', 'ゲームパッド診断', 'ゲームパッド診断']];
 function el(tag, cls, text) { const e = D.createElement(tag);if (cls) e.className = cls;if (text != null) e.textContent = text;return e; }
 function openDiag() {
@@ -2120,9 +2120,12 @@ function sendEngineUpdate() {
   eng.scheduled = false;
   if (!eng.ready || dragSnap || !ship || ship._deferredPreparation || eng.sentGen === eng.gen) return;
   eng.waiting = true; eng.sentGen = eng.gen;
-  const msg = {type: 'update', designId: ship.saveId, gen: eng.gen, reset: eng.reset, state: engineShipState(ship), ...(ship._structuralRecord?{structuralRecord: ship._structuralRecord}:{}),...(ship._armoredRecord?{armoredRecord: ship._armoredRecord}:{})/* 2026-11-28 the closed-door armoured area, beside the state as the structures' material */, what: [...eng.what], view: {coded: st.coded, deferSurfaces: true, structureFirst: true, plates: st.view === 'xray'/* 2026-12-24 #205 */}};
+  const msg = {type: 'update', designId: ship.saveId, gen: eng.gen, reset: eng.reset, state: engineShipState(ship), ...(ship._structuralRecord?{structuralRecord: ship._structuralRecord}:{}),...(ship._armoredRecord?{armoredRecord: ship._armoredRecord}:{})/* 2026-11-28 the closed-door armoured area, beside the state as the structures' material */, what: [...eng.what], view: {coded: st.coded, deferSurfaces: true, structureFirst: true, plates: st.view === 'xray'/* 2026-12-24 #205 */, wire: YardEngineClient.mode === 'worker'/* 2026-12-28 answers without what is already here (YardWire) */}};
+  if (eng.keptGen === eng.gen) msg.kept = true;/* what is on the screen did not come from the Worker's last answer */
+  if (eng.settledGen === eng.gen) Object.assign(msg, {stats: false, info: S?.info || null}/* and which parts overlap, for their color */);/* 2026-12-28 an undo whose figures are on the screen: the Worker brings its copy in line, no more */
   eng.platesAsked = msg.view.plates ? eng.gen : -1;
   eng.what.clear(); eng.reset = false;
+  (eng.sentStates ||= new Map()).set(msg.gen, msg.state); while (eng.sentStates.size > 3) eng.sentStates.delete(eng.sentStates.keys().next().value);/* 2026-12-28 for the answer that names its source (authoringGeometry) */
   YardEngineClient.post(msg);
 }
 function engineShipState(s) { return JSON.stringify({...s,...(s.surfaces?{surfaces:{...s.surfaces,legacyArmor:s.surfaces.legacyArmor??(s.surfaces.armorOnly===1?undefined/* 2026-12-22 (review): such a record without a thickness of its own follows the hull plating's slider; written out here it came back from the engine and froze the faces at that thickness */:s.armor?.hull??0)}}:{}),armoredMaterial:undefined,structuralMaterial:undefined/* 2026-11-27 the structures' material record goes beside the state (msg.structuralRecord), never in it: the state is compared as public JSON (regression review) */,saveId:undefined},(key,value)=>key.startsWith('_')?undefined:value); }
@@ -2149,6 +2152,7 @@ function uploadStored() {
 function applyGeometry(msg, guard) {
   const source=ship,entries=Object.entries(msg.geos||{}).filter(([,g])=>g),clock=()=>typeof performance!=='undefined'?performance.now():Date.now();
   const large=entries.length>8||entries.reduce((n,[,g])=>n+(g.pos?.byteLength||0)+(g.idx?.byteLength||0),0)>2e6;
+  const sameMesh=(a,b)=>a===b||!!a&&!!b&&Object.keys(b).every(q=>a[q]===b[q])&&Object.keys(a).length===Object.keys(b).length;/* its arrays are the ones that were sent before (YardWire) */
   let index=0,settled=false;if(large)eng.uploading=(eng.uploading||0)+1;
   const settle=ok=>{if(!settled){settled=true;if(large)eng.uploading=Math.max(0,(eng.uploading||0)-1);engineStatus();}return ok;};
   const valid=()=>ship===source&&(msg.gen==null||msg.gen===eng.gen)&&(!guard||guard());
@@ -2166,7 +2170,7 @@ function applyGeometry(msg, guard) {
   const upload=()=>{
     if(!valid())return settle(false);
     const began=clock();
-    do{const[k,g]=entries[index++]||[];if(g){meshStore.geos[k]=g;if(view){if(k==='decals')view.setDecalImages?.(ship?.decalImages);view.upload(k,g);}}}while(index<entries.length&&(!large||clock()-began<6));
+    do{const[k,g]=entries[index++]||[];if(g){meshStore.geos[k]=g;if(view&&!(view.meshes?.[k]?.count&&sameMesh(view.meshes[k]._from,g))/* 2026-12-28 the same mesh as is on the screen */){if(k==='decals')view.setDecalImages?.(ship?.decalImages);view.upload(k,g);if(view.meshes?.[k])view.meshes[k]._from=g;}}}while(index<entries.length&&(!large||clock()-began<6));
     if(index<entries.length)return new Promise(resolve=>setTimeout(()=>resolve(upload()),0));
     return finish();
   };
@@ -2181,21 +2185,30 @@ function liveScale() {
   if (s.every(v => Math.abs(v - 1) < 1e-6)) return null;
   const out = {}; for (const k of HULL_MESHES) out[k] = s; return out;
 }
+// 2026-12-28 The design as the engine left it, from the items it changed (engine.js statePatch): the others are the editor's own objects, which need no comparing.
+function shipFinder(){const maps={};return (list,id)=>list==='ship'?ship:((maps[list]||(maps[list]=new Map((ship[list]||[]).map(q=>[q.id,q])))).get(id)||null);}
+function patchedState(patch){
+  patch=structuredClone(patch);/* 2026-12-28 (review) it becomes the design's own and is edited; the piece it came in serves later answers (YardWire) */
+  const out={nextId:patch.nextId,...(Object.hasOwn(patch,'surfaces')?{surfaces:patch.surfaces}:{})};
+  for(const list of ['parts','fits','hatches']){const own=ship[list]||[],q=patch[list];if(!q){out[list]=own;continue;}const old=new Map(own.map(it=>[it.id,it])),made=new Map(q.changed.map(it=>[it.id,it]));out[list]=q.ids.map(id=>made.get(id)||old.get(id)).filter(Boolean);}
+  return out;
+}
 // Derived state from the engine (mounts, bay openings, clipped and merged rooms)
 // is adopted only when the design has not changed since the request.
 function adoptEngineState(msg) {
-  const source=ship,serial=adoptEngineState.serial=(adoptEngineState.serial||0)+1,clock=()=>typeof performance!=='undefined'?performance.now():Date.now(),started=clock(),src=JSON.parse(msg.state),c=msg.caches;
+  const source=ship,serial=adoptEngineState.serial=(adoptEngineState.serial||0)+1,clock=()=>typeof performance!=='undefined'?performance.now():Date.now(),started=clock(),c=msg.caches;
   if(!c)return false;
+  const src=msg.patch?patchedState(msg.patch):JSON.parse(msg.state);
   const valid=()=>ship===source&&eng.gen===msg.gen&&!dragSnap&&serial===adoptEngineState.serial;
   const lists={},patches=[],ids={};
   // Prepare public changes against existing identities without changing the
   // live design. Input can advance the generation between preparation slices.
   for(const list of ['parts','fits','hatches']){
     const old=new Map((source[list]||[]).map(it=>[it.id,it]));
-    lists[list]=(src[list]||[]).map(it=>{const current=old.get(it.id);if(!current)return it;if(C.publicJSON(current)!==C.publicJSON(it))patches.push({list,current,next:it});return current;});
+    lists[list]=(src[list]||[]).map(it=>{const current=old.get(it.id);if(!current)return it;if(it!==current&&(msg.patch||C.publicJSON(current)!==C.publicJSON(it)))patches.push({list,current,next:it});return current;});
     ids[list]=new Map(lists[list].map(it=>[it.id,it]));
   }
-  const surfaceChanged=Object.hasOwn(src,'surfaces')&&C.publicJSON(source.surfaces)!==C.publicJSON(src.surfaces),publicPrepared=clock();
+  const surfaceChanged=msg.patch?Object.hasOwn(msg.patch,'surfaces'):Object.hasOwn(src,'surfaces')&&C.publicJSON(source.surfaces)!==C.publicJSON(src.surfaces),publicPrepared=clock();
   // Phase A1: record every authored field the design engine changed (only the changed, added and removed
   // items are compared again). Adoption itself is unchanged in this phase.
   // Recording is a diagnostic: off by default (on a large ship the comparison costs tens of ms on the main thread
@@ -2214,17 +2227,18 @@ function adoptEngineState(msg) {
     if(Array.isArray(v)&&v.every(x=>!x||typeof x!=='object'))return;
     frames.push({v,iterator:v instanceof Map?v.entries():null,keys:Array.isArray(v)?null:Object.keys(v),i:0});
   };
-  visit(c);let slices=0,largestSliceMs=0;
+  if(!msg.$marks)visit(c);let slices=0,largestSliceMs=0;
   const commit=()=>{
     if(!valid())return false;
     // The geometry and the surface answer of one generation both adopt: the second sees no part change, so the
     // records of one generation are joined, not replaced.
     if(recordDrift){const designId=msg.designId??ship?.saveId??null,prev=eng.authoredDrift?.gen===msg.gen&&eng.authoredDrift?.designId===designId?eng.authoredDrift:null,seen=new Set((prev?.items||[]).map(d=>d.list+'#'+d.id+'#'+d.kind)),items=(prev?.items||[]).concat((driftItems||[]).filter(d=>!seen.has(d.list+'#'+d.id+'#'+d.kind))),error=driftError||prev?.error||null;eng.authoredDrift=error?{gen:msg.gen,designId,items,error}:{gen:msg.gen,designId,items};}
-    const began=clock();
+    const began=clock();if(msg.$marks)YardWire.relink(msg.$marks,(list,id)=>ref({$r:list,id}));/* the pieces an earlier answer brought too: an item may have been made anew since */
     for(const {current,next}of patches){for(const k of Object.keys(current))if(k[0]!=='_')delete current[k];for(const[k,v]of Object.entries(next))if(k[0]!=='_')current[k]=v;}
     for(const list of Object.keys(lists))source[list]=lists[list];
     if(surfaceChanged)source.surfaces=src.surfaces;
     if(Number.isFinite(src.nextId))source.nextId=Math.max(source.nextId,src.nextId);
+    {const at=msg.patch?msg.patch.deckCuts:C.heightCuts?.(src)?.map(n=>n.at),own=at&&C.heightCuts(source);if(own?.length===at?.length&&own)own.forEach((n,i)=>{n.at=at[i];});}/* 2026-12-28 the height partitions stand on the decks the Worker found (snapDecksAfterEdit) */
     for(const k of Object.keys(source))if(k[0]==='_'&&k!=='_client')delete source[k];
     Object.assign(source,c.ship);source._editorSnapshot=c.editor||null;source._editorSnapshotGen=msg.gen;
     for(const list of ['parts','fits','hatches'])for(const it of source[list]){for(const k of Object.keys(it))if(k[0]==='_')delete it[k];const x=c.items[list][it.id];if(x)Object.assign(it,x);}
@@ -2270,7 +2284,7 @@ function retainGeometry(msg) {
   for (const key of ['glow', 'grid', 'ranges', 'fitRanges', 'districts', 'bounds', 'dims']) if (msg[key] !== undefined) pending[key] = msg[key];
 }
 function onEngineGeometry(msg) {
-  eng.waiting=false;
+  eng.waiting=false;if(msg.$bytes!==undefined)noteBytes(msg);
   if(msg.gen<eng.gen||dragSnap)retainGeometry(msg);
   else if(msg.gen===eng.gen&&meshStore.pendingGeometry){const pending=meshStore.pendingGeometry;meshStore.pendingGeometry=null;msg={...pending,...msg,geos:{...pending.geos,...msg.geos}};}
   const ready=applied=>{
@@ -2280,7 +2294,7 @@ function onEngineGeometry(msg) {
     const statsGeometry=meshStore.pendingStatsGeometry;if(statsGeometry?.gen===msg.gen){meshStore.pendingStatsGeometry=null;applyGeometry(statsGeometry);}
     const surfaces=meshStore.pendingSurfaceGeometry;if(surfaces?.gen===msg.gen)meshStore.pendingSurfaceGeometry=null;
     const state=surfaces?.gen===msg.gen?surfaces:msg;
-    if(state.state){const adopted=adoptEngineState(state),finish=ok=>{if(!ok&&dragSnap&&msg.gen===eng.gen)retainGeometry(msg);finishEngineAdoption(state,ok);};if(adopted&&typeof adopted.then==='function')return adopted.then(finish);finish(adopted);}
+    if(state.state||state.patch){const adopted=adoptEngineState(state),finish=ok=>{if(!ok&&dragSnap&&msg.gen===eng.gen)retainGeometry(msg);finishEngineAdoption(state,ok);};if(adopted&&typeof adopted.then==='function')return adopted.then(finish);finish(adopted);}
     engineStatus();
   };
   let completion;
@@ -2318,7 +2332,9 @@ function onEngineStructureGeometry(msg) {
   const applied=applyGeometry({gen:msg.gen,geos:msg.geos,ranges},()=>current()&&!dragSnap);
   return applied&&typeof applied.then==='function'?applied.then(done):done(applied);
 }
+function noteBytes(msg){if(eng.genBytes?.gen!==msg.gen)eng.genBytes={gen:msg.gen,n:0};eng.genBytes.n+=msg.$bytes;}/* what the answers of a generation brought anew (resultsNow) */
 function onEngineSurfaceGeometry(msg) {
+  if(msg.$bytes!==undefined)noteBytes(msg);
   if(!ship||msg.gen!==eng.gen)return;
   if(dragSnap||msg.gen!==eng.geoGen){meshStore.pendingSurfaceGeometry=msg;return;}
   const completesGeometry=eng.adoptedGen<msg.gen,adopted=adoptEngineState(msg),finish=applied=>{if(!applied&&dragSnap&&msg.gen===eng.gen)meshStore.pendingSurfaceGeometry=msg;if(completesGeometry)finishEngineAdoption(msg,applied);else if(applied){if(st.plateFace)plateFaceShow(st.plateFace.id,st.plateFace.face);refreshDerivedPanel();engineStatus();}};
@@ -2338,6 +2354,7 @@ function deckHeatFollow(){
 }
 var deckHeatBase=null/* the figures before the follow-up began, so the edit's change toast compares the user's edit with its settled result */;
 function onEngineStats(msg) {
+  if(msg.$bytes!==undefined)noteBytes(msg);
   if (dragSnap || msg.gen < eng.gen) return;
   if(msg.geos&&msg.gen>=eng.geoGen){if(msg.gen>eng.geoGen)meshStore.pendingStatsGeometry=msg;else applyGeometry(msg);}
   if (msg.gen < eng.statsGen) return;
@@ -2356,6 +2373,7 @@ function onEngineStats(msg) {
   updateAviationUI();if(typeof refreshZoneOverlay==='function')refreshZoneOverlay();
   if (JSON.stringify(S?.ungrounded || null) !== JSON.stringify(prevS?.ungrounded || null)) refreshOverlay();
   if (msg.gen === eng.gen) {
+    if (msg.deckHeatM3 !== undefined && ship) { if (msg.deckHeatM3 > 0) ship.deckHeatM3 = msg.deckHeatM3; else delete ship.deckHeatM3; }/* 2026-12-28 settled by the Worker in the same pass (Core.statsWork) */
     if (deckHeatFollow()) return;
     if (typeof pendingSave !== 'undefined' && pendingSave) completePendingSave();
     {const before=deckHeatBase||prevS;deckHeatBase=null;if (before && eng.label && !eng.quiet && msg.gen >= eng.labelGen) toastDiff(eng.label, before, S);}
@@ -2529,9 +2547,9 @@ function loadLayout(){
  Object.assign(load,{w,h,gap});el.style.setProperty('--ls-w',w+'px');el.style.setProperty('--ls-h',h+'px');el.style.setProperty('--ls-gap',gap+'px');
 }
 function loadTip(){const t=$('#lsTip');if(!t)return;load.tip=(load.tip+1)%LOAD_TIPS.length;t.textContent='ヒント：'+LOAD_TIPS[load.tip];}
-function loadFrame(it){const f=document.createElement('div');f.className='ls-frame';const img=new Image();img.alt='';img.decoding='async';img.src=it.src;f.append(img);const c=document.createElement('span');c.className='ls-cap';c.textContent=it.cap;f.append(c);return f;}
+function loadFrame(it){const f=document.createElement('div');f.className='ls-frame';let img;if(it.cv){/* 2026-12-28 a painted still is shown as it was painted; turning six of them into JPEG text held the page for 0.7 s before every first wait */img=document.createElement('canvas');img.width=it.cv.width;img.height=it.cv.height;img.getContext('2d').drawImage(it.cv,0,0);}else{img=new Image();img.alt='';img.decoding='async';img.src=it.src;}f.append(img);const c=document.createElement('span');c.className='ls-cap';c.textContent=it.cap;f.append(c);return f;}
 function loadFill(){
- const own=shots.list.map(s=>({src:s.u,cap:s.c})),painted=paintedStills().slice();for(let i=painted.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[painted[i],painted[j]]=[painted[j],painted[i]];}
+ const own=shots.list.map(s=>({src:s.u,cap:s.c})),painted=own.length>=4?[]:paintedStills().slice();for(let i=painted.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[painted[i],painted[j]]=[painted[j],painted[i]];}
  load.pool=own.length>=4?own:own.concat(painted);load.n=0;
  const strip=$('#lsStrip');strip.innerHTML='';for(let i=0;i<7;i++)strip.append(loadFrame(load.pool[load.n++%load.pool.length]));loadPlace(false);
 }
@@ -2572,7 +2590,7 @@ function shotTick(now){
 // group, a battle, the sector map and a hull plan, painted once per visit.
 function paintedStills(){
  if(shots.painted)return shots.painted;const out=[];let seed=(Date.now()%100000)+7;const R=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
- const mk=(fn,cap)=>{try{const c=document.createElement('canvas');c.width=480;c.height=270;const g=localCanvas(c.getContext('2d'));fn(g,480,270,R);out.push({src:c.toDataURL('image/jpeg',.82),cap});}catch(e){}};
+ const mk=(fn,cap)=>{try{const c=document.createElement('canvas');c.width=480;c.height=270;const g=localCanvas(c.getContext('2d'));fn(g,480,270,R);out.push({cv:c,cap});}catch(e){}};
  mk(paintOrbit,'記録 · クワット軌道');mk(paintHyper,'記録 · ハイパースペース');mk(paintFleet,'記録 · 第1合同任務群');mk(paintBattle,'記録 · 交戦');mk(paintMap,'作戦図 · クワット宙域');mk(paintPlan,'設計局 · 船体図');
  shots.painted=out;return out;
 }
@@ -2726,6 +2744,7 @@ function setShip(s, opts) {
   if(opts?.newDesign||st.tab==='hull')selectInitialHull();
   eng.profile = null; eng.profileGen = -1;
   // Loading another design remains undoable. The engine starts from scratch.
+  if (typeof keptResults !== 'undefined') keptResults.clear();/* 2026-12-28 */
   eng.designGen = eng.gen + 1; eng.reset = true; eng.fitOnGeometry = true; eng.keepCam = !!(opts && opts.keepCam);
   meshStore.geos = {}; meshStore.ranges = null; meshStore.bounds = null; meshStore.dims = null; meshStore.districts = null; view?.dropDistricts?.(view); meshStore.pendingGeometry = null; meshStore.pendingSurfaceGeometry = null; meshStore.plates = null; if (view) { if (view.lines?.armorPlates) view.lines.armorPlates.count = 0; for (const k of Object.keys(view.meshes || {})) if (view.meshes[k]) view.meshes[k].count = 0; }
   if(!s._deferredPreparation){showBusyOverlay(opts?.busyText,true);touch('all');if(view)previewDraft();}
@@ -2739,10 +2758,11 @@ function prepareDeferredDraft() {
 }
 function snap(portable=false) {
   if (!ship.saveId) ship.saveId = newSaveId();
-  if(portable)return JSON.stringify({...typeof designUISavedDesign==='function'?designUISavedDesign():C.serialize(ship),_historySaveId:ship.saveId});
+  const plain=portable&&typeof designUISavedDesign==='function'&&designUISavedDesign('plain')===true;/* 2026-12-28 written once, not written, read and written again */
+  if(portable&&!plain)return JSON.stringify({...typeof designUISavedDesign==='function'?designUISavedDesign():C.serialize(ship),_historySaveId:ship.saveId});
   // History is the same public authoring state sent to the worker. Restoring
   // it uses the normal loader; pending exports keep this editable source too.
-  const state=JSON.stringify({...ship,...(ship.surfaces?{surfaces:{...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??(ship.surfaces.armorOnly===1?undefined/* as engineShipState */:ship.armor?.hull??0)}}:{}),format:'starship-yard',v:3},(key,value)=>key.startsWith('_')?undefined:value);
+  const state=JSON.stringify({...ship,...(ship.surfaces?{surfaces:{...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??(ship.surfaces.armorOnly===1?undefined/* as engineShipState */:ship.armor?.hull??0)}}:{}),format:'starship-yard',v:3,...(plain?{saveId:undefined}:{})},(key,value)=>key.startsWith('_')?undefined:value);
   return state.slice(0,-1)+',"_historySaveId":'+JSON.stringify(ship.saveId)+'}';
 }
 function newSaveId() {
@@ -2750,8 +2770,11 @@ function newSaveId() {
 }
 function restore(json) {
   // Undo keeps the editor's objects (and their caches) and patches the design.
-  const before = view ? JSON.parse(JSON.stringify(ship,(key,value)=>key.startsWith('_')?undefined:value)) : null;
-  const state = JSON.parse(json), s = C.deserialize(state,{deferPlacementGeometry:true,history:true}), src = JSON.parse(JSON.stringify(s,(key,value)=>key.startsWith('_')?undefined:value));
+  const kept = typeof keptResults !== 'undefined' ? keptResults.get(json) : null, before = view && !kept ? JSON.parse(JSON.stringify(ship,(key,value)=>key.startsWith('_')?undefined:value)) : null;
+  const state = JSON.parse(json);let src;
+  // 2026-12-28: a step of this session whose results are kept is the design as it stood then; the loader's repairs, half of the wait after 元に戻す, have nothing to find in it.
+  if (kept) { src = {...state}; delete src._historySaveId; for (const k of ['format', 'v'])/* written by snap */ if (Object.hasOwn(ship, k)) src[k] = ship[k]; else delete src[k]; }
+  else src = JSON.parse(JSON.stringify(C.deserialize(state,{deferPlacementGeometry:true,history:true}),(key,value)=>key.startsWith('_')?undefined:value));
   delete src.deckMigration; /* 2026-12-17 #135 regression review round 6: the load's notice record is setShip's, not the edited design's */
   delete src.consolidatedParts; /* 2026-12-05 save-format review: the load's conversion record is for setShip's notice, not a field of the edited design */
   src.saveId = state._historySaveId || newSaveId();
@@ -2759,7 +2782,7 @@ function restore(json) {
   const nameChanged = ship.name !== src.name;
   C.patchShip(ship, src); ship._client = true; reconcileSolidCutter();
   const sel = st.sel; st.sel = sel && findSel(sel) ? sel : null; st.hatchA = null;
-  touch('all'); if(before)previewHistory(before); hideInspect(); if (nameChanged) updateName(); renderPanel(); scheduleStats(60); updateUndo(); autosave();
+  touch('all'); scheduleStats(60); if (!(kept && showKept(kept)) && before) previewHistory(before); hideInspect(); if (nameChanged) updateName(); renderPanel(); updateUndo(); autosave();
 }
 // 2026-12-04 Parts that belong to another part (the ISD-72x dome's local field generator) are brought in line with their owner after every edit:
 // mutate, the end of a drag, and each step of a live edit (regression review: drags and sliders do not pass through mutate). Returns whether anything changed.
@@ -2771,32 +2794,83 @@ function syncOwnedParts(){
 }
 function mutate(label, fn, what, opts) {
   if(typeof shpSettle==='function')shpSettle();
-  const before = snap();
+  const before = snap(), had = typeof resultsNow === 'function' ? resultsNow() : null, decks = typeof deckBoxesText === 'function' ? deckBoxesText() : undefined;
   let res;
-  try { res = fn();if(typeof applyPlacementRepeat==='function')applyPlacementRepeat(before);if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit()&&what&&what!=='all')what='all'/* regression review 2026-12-16: a box the snap moved needs the whole preview redrawn */;if(typeof syncOwnedParts==='function'&&syncOwnedParts()&&snap()===before&&res==null)res='局点シールド発生器は ISD-72x に付いています。ISD-72x を動かすと一緒に動きます';/* 2026-12-04 the ISD-72x's own local field generator comes, moves and goes with its dome */ } catch (e) { if(st.repeatRollback===before){C.patchShip(ship,C.deserialize(JSON.parse(before),{deferPlacementGeometry:true}));ship._client=true;st.repeatRollback=null;st.sel=null;}console.error(e); sndUI('ui_error'); toast(esc(e.message||'操作できませんでした')); return false; }
+  try { res = fn();if(typeof applyPlacementRepeat==='function')applyPlacementRepeat(before);if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit(decks)&&what&&what!=='all')what='all'/* regression review 2026-12-16: a box the snap moved needs the whole preview redrawn */;if(typeof syncOwnedParts==='function'&&syncOwnedParts()&&snap()===before&&res==null)res='局点シールド発生器は ISD-72x に付いています。ISD-72x を動かすと一緒に動きます';/* 2026-12-04 the ISD-72x's own local field generator comes, moves and goes with its dome */ } catch (e) { if(st.repeatRollback===before){C.patchShip(ship,C.deserialize(JSON.parse(before),{deferPlacementGeometry:true}));ship._client=true;st.repeatRollback=null;st.sel=null;}console.error(e); sndUI('ui_error'); toast(esc(e.message||'操作できませんでした')); return false; }
   if (snap() === before) { if (!(opts && opts.silent)) toast(typeof res === 'string' ? res : '変化はありません'); return false; }
   sndEdit(label);
 
-  undoStack.push(before); if (undoStack.length > 60 && (typeof designUIEditSession!=='function'||!designUIEditSession())) undoStack.shift(); redoStack.length = 0;
+  undoStack.push(before); if (had) keepResults(before, had); if (undoStack.length > 60 && (typeof designUIEditSession!=='function'||!designUIEditSession())) undoStack.shift(); redoStack.length = 0;
   lastOp = label; touch(what || 'all'); scheduleStats(opts && opts.quiet ? -1 : 60); updateUndo(); autosave();
   return res == null ? true : res;
 }
 /* 2026-12-16 #135 (user「格納・貯蔵・運用は複数甲板を跨ぐ区画」): a pasted, moved or mirrored hangar or storage box, operations deck or height partition lands on the deck boundaries in the same undo step as the edit (the Worker snaps its own copy as well, so the editor would otherwise show the box off the decks) */
-function snapDecksAfterEdit(){try{if(ship&&ship.parts.some(p=>C.deckSnapPart(p))/* only a design with deck-snapped boxes measures its decks after an edit (test immediate-placement-no-main-geometry) */&&C.shipZoning?.(ship)==='decks'&&C.snapDeckParts(ship)){ship._cache=null;delete ship._interiorKey;return true;}}catch(e){}return false;}
-function beginDrag(label) { if (!dragSnap) { dragSnap = snap(); dragLabel = label; } }
+// 2026-12-28 (user「パーツ1つ設置したり設定弄る度に3〜5秒くらい固まるのはなぜ？」): the deck boundaries come from a survey of the whole ship's inside, 0.6 s for an Imperial, and it was made anew here after every structure placed or
+// changed. Here only an edit of those boxes and partitions themselves lands on the decks at once; where the ship's shape moved the decks under them, the Worker's answer to the edit brings them along.
+function deckBoxesText(){return JSON.stringify([(ship?.parts||[]).filter(p=>C.zoneBoxKind?.(p)||C.deckSnapPart?.(p)),ship?.zones,ship?.zoning],(k,v)=>k[0]==='_'?undefined:v);}
+function snapDecksAfterEdit(before){try{if(before!==undefined&&before===deckBoxesText())return false;if(ship&&ship.parts.some(p=>C.deckSnapPart(p))/* only a design with deck-snapped boxes measures its decks after an edit (test immediate-placement-no-main-geometry) */&&C.shipZoning?.(ship)==='decks'&&C.snapDeckParts(ship)){ship._cache=null;delete ship._interiorKey;return true;}}catch(e){}return false;}
+// 2026-12-28 (user「一つ動かして戻るを押したら計算がキャンセルされて元に戻るようにして」): what had been worked out for a design is kept beside the undo step that brings it back: its meshes, the caches of its parts, its figures. 元に戻す
+// and やり直し show that at once and the Worker drops what it was at; it then brings its own copy in line behind (view.settled: no figures are worked out again). Only references are held; an answer brings new only what
+// changed (YardWire), so a step weighs what its edit changed. The oldest go once the kept ones weigh more than KEPT_BYTES together.
+const KEPT_BYTES = 96e6, KEPT_STEPS = 12, keptResults = new Map();
+const privatesOf = o => { const out = {}; for (const k of Object.keys(o)) if (k[0] === '_') out[k] = o[k]; return out; };
+function resultsNow() {
+  if (!ship?._client || !ship._geoProxy?.surfaces || eng.error || eng.uploading || !eng.gen || eng.adoptedGen !== eng.gen || eng.geoGen !== eng.gen || meshStore.pendingGeometry || live.active || C.placementDraftStatus?.(ship)?.pending?.length) return null;
+  const kept = {ship: privatesOf(ship), items: {}, mesh: {...meshStore, geos: {...meshStore.geos}}, bytes: eng.genBytes?.gen === eng.gen ? eng.genBytes.n : 16e6, S: null};
+  for (const k of ['pendingGeometry', 'pendingSurfaceGeometry', 'pendingStatsGeometry', 'pendingPlacementResolution', 'plates']) delete kept.mesh[k];
+  for (const list of ['parts', 'fits', 'hatches']) kept.items[list] = new Map((ship[list] || []).map(o => [o.id, {o, own: privatesOf(o)}]));
+  if (S && eng.statsGen === eng.gen) Object.assign(kept, {S, profile: eng.profile, interior: eng.interior, statsMs: eng.statsMs, deckHeatM3: ship.deckHeatM3 || 0});
+  return kept;
+}
+function keepResults(step, kept) {
+  if (!kept) return; keptResults.delete(step); keptResults.set(step, kept);
+  let sum = 0; for (const q of keptResults.values()) sum += q.bytes;
+  for (const [k, q] of keptResults) { if (keptResults.size <= 1 || keptResults.size <= KEPT_STEPS && sum <= KEPT_BYTES) break; keptResults.delete(k); sum -= q.bytes; }
+}
+// The design has been put back to a step (restore, after touch): its kept results are shown as the answers of this generation. False: there are none, the Worker works it out.
+function showKept(kept) {
+  if (!kept || !ship?._client) return false;
+  for (const list of ['parts', 'fits', 'hatches']) { const at = kept.items[list]; if ((ship[list] || []).length !== at.size || (ship[list] || []).some(o => !at.has(o.id))) return false; }
+  for (const list of ['parts', 'fits', 'hatches']) ship[list] = (ship[list] || []).map(now => {
+    const {o, own} = kept.items[list].get(now.id);/* the very item its caches speak of; one that had been removed was read from the step as a new one */
+    for (const k of Object.keys(o)) if (k[0] === '_' || o !== now) delete o[k];
+    if (o !== now) for (const k of Object.keys(now)) if (k[0] !== '_') o[k] = now[k];
+    return Object.assign(o, own);
+  });
+  for (const k of Object.keys(ship)) if (k[0] === '_') delete ship[k];
+  Object.assign(ship, kept.ship); ship._client = true; ship._editorSnapshotGen = eng.gen;
+  editorPartsRevision++; const context = currentEditorGeometryContext(); ship._editorGeometryContext = context;
+  for (const p of ship.parts) {
+    if (C.isHullStructure?.(p) && p._hullShip) { p._hullShip = {...p._hullShip, hull: p.hullProfile, _hullData: p.hullData};/* the kept view looks at the profile as it was edited since; the step's is this one */ hydrateEditorHull(p); }
+    p._editorGeometryContext = context;
+  }
+  if (kept.S && kept.deckHeatM3 > 0) ship.deckHeatM3 = kept.deckHeatM3;
+  if (live.active || live.queued) clearPreview();
+  const {geos, ...rest} = kept.mesh;
+  for (const k of Object.keys(meshStore.geos)) if (!geos[k] && k !== 'armorPlates') { delete meshStore.geos[k]; if (view?.meshes?.[k]) { view.meshes[k].count = 0; view.meshes[k]._from = null; } }
+  eng.geoGen = eng.structGen = eng.fullGeoGen = eng.adoptedGen = eng.gen; eng.genBytes = {gen: eng.gen, n: kept.bytes};
+  meshStore.pendingGeometry = null; applyGeometry({gen: eng.gen, geos, ...Object.fromEntries(['glow', 'grid', 'ranges', 'fitRanges', 'districts', 'bounds', 'dims'].filter(k => rest[k] !== undefined).map(k => [k, rest[k]]))});
+  editorMountCache = null; editorBounds.ship = null; editorCraft.ship = null;
+  if (kept.S) onEngineStats({gen: eng.gen, stats: kept.S, profile: kept.profile, interior: kept.interior, statsMs: kept.statsMs, kept: true});
+  eng.keptGen = eng.gen; eng.settledGen = kept.S && eng.statsGen === eng.gen ? eng.gen : 0;/* sendEngineUpdate: these figures stand */
+  finishEngineAdoption({gen: eng.gen}, true); requestDraw(); return true;
+}
+let dragResults = null, dragDecks;
+function beginDrag(label) { if (!dragSnap) { if (typeof resultsNow === 'function') { dragResults = resultsNow(); dragDecks = deckBoxesText(); } dragSnap = snap(); dragLabel = label; } }
 function endDrag() {
   if (!dragSnap) return;
   if(typeof syncOwnedParts==='function'&&syncOwnedParts())touch('all');
-  if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit())touch('all');
-  if (snap() !== dragSnap) { undoStack.push(dragSnap); if (undoStack.length > 60 && (typeof designUIEditSession!=='function'||!designUIEditSession())) undoStack.shift(); redoStack.length = 0; lastOp = dragLabel; scheduleStats(30); updateUndo(); autosave(); }
-  dragSnap = null;
+  if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit(typeof dragDecks!=='undefined'?dragDecks:undefined))touch('all');
+  if (snap() !== dragSnap) { undoStack.push(dragSnap); if (typeof dragResults !== 'undefined' && dragResults) keepResults(dragSnap, dragResults); if (undoStack.length > 60 && (typeof designUIEditSession!=='function'||!designUIEditSession())) undoStack.shift(); redoStack.length = 0; lastOp = dragLabel; scheduleStats(30); updateUndo(); autosave(); }
+  dragSnap = null; if (typeof dragResults !== 'undefined') dragResults = null;
   const surface = meshStore.pendingSurfaceGeometry; meshStore.pendingSurfaceGeometry = null;
   if (surface) onEngineSurfaceGeometry(surface);
   const resolution=meshStore.pendingPlacementResolution;meshStore.pendingPlacementResolution=null;if(resolution)onEnginePlacementResolution(resolution);
   kickEngine();
 }
-function undo() { if(typeof shpSettle==='function')shpSettle();if(typeof designUIEditSession==='function'&&designUIEditSession()){endDrag();if(undoStack.length<=designUIEditSession().undo.length)return;} if (!undoStack.length) return; redoStack.push(snap()); lastOp = '元に戻す'; restore(undoStack.pop()); }
-function redo() { if(typeof shpSettle==='function')shpSettle();if (!redoStack.length) return; undoStack.push(snap()); lastOp = 'やり直し'; restore(redoStack.pop()); }
+function undo() { if(typeof shpSettle==='function')shpSettle();if(typeof designUIEditSession==='function'&&designUIEditSession()){endDrag();if(undoStack.length<=designUIEditSession().undo.length)return;} if (!undoStack.length) return; if (typeof stepAside === 'function') stepAside(redoStack); else redoStack.push(snap()); lastOp = '元に戻す'; restore(undoStack.pop()); }
+function redo() { if(typeof shpSettle==='function')shpSettle();if (!redoStack.length) return; if (typeof stepAside === 'function') stepAside(undoStack); else undoStack.push(snap()); lastOp = 'やり直し'; restore(redoStack.pop()); }
+function stepAside(stack) { const had = resultsNow(), now = snap(); stack.push(now); keepResults(now, had); }
 function updateUndo() { const session=typeof designUIEditSession==='function'?designUIEditSession():null;$('#btnUndo').disabled = !undoStack.length||!!session&&undoStack.length<=session.undo.length; $('#btnRedo').disabled = !redoStack.length; }
 function updateName() { const el = $('#shipName'); el.textContent = ship.name; el.setAttribute('aria-label', T('艦名と設計図')); }
 // Performance figures arrive from the engine after each edit settles.
@@ -2847,9 +2921,13 @@ function editorPartGeometryKey(p){const {label,airRole,aviationSurfaces,troopSea
 function editorGeometryContext(s){const bays=new Set((s.hatches||[]).map(h=>h.bay));return editorPublicKey([s.hull,s.hullSkin,s.hullBands,s.reference,s.cuts,s.subs,s.trenches,s.solidCuts,s.hatches,(s.parts||[]).filter(p=>bays.has(p.id)),(s.fits||[]).filter(f=>C.isShipLauncher?.(f)&&f.launcherEmbedded!==false||C.assetLauncherSunk?.(f))]);}
 const editorContext={ship:null,gen:-1,revision:-1,key:''};
 function currentEditorGeometryContext(){if(editorContext.ship!==ship||editorContext.gen!==eng.gen||editorContext.revision!==editorPartsRevision){Object.assign(editorContext,{ship,gen:eng.gen,revision:editorPartsRevision,key:editorGeometryContext(ship)});}return editorContext.key;}
+// 2026-12-28 (review): the page's own view of a hull structure's cache. What came from the Worker is kept there and here for later answers and undo steps (YardWire, keptResults), so it is never tied to the live
+// profile itself: a slider that writes into the profile would have changed it, and the hull was "not ready" after 元に戻す.
+const ownHullViews=new WeakMap();
 function hydrateEditorHull(p){
- const local=p?._hullShip;if(!C.isHullStructure?.(p)||!local)return false;
+ let local=p?._hullShip;if(!C.isHullStructure?.(p)||!local)return false;
  if(editorPublicKey(local.hull)!==editorPublicKey(p.hullProfile)||editorPublicKey(local._hullData)!==editorPublicKey(p.hullData))return false;
+ if(ownHullViews.get(local)!==p){p._hullShip=local={...local};ownHullViews.set(local,p);}
  local.hull=local._hullProfile=p.hullProfile;local._hullData=p.hullData;
  for(const k of ['cuts','trenches','solidCuts','subs','hatches'])Object.defineProperty(local,k,{enumerable:true,configurable:true,get:()=>p.hullData[k]||(p.hullData[k]=[]),set:v=>{p.hullData[k]=v;}});
  for(const k of ['hullSkin','hullBands','paint'/* 2026-12-11 'detail' retired: the sub-hull shows the standard detail */,'reference'])Object.defineProperty(local,k,{enumerable:true,configurable:true,get:()=>p.hullData[k],set:v=>{if(v==null)delete p.hullData[k];else p.hullData[k]=v;}});
@@ -2928,11 +3006,11 @@ function resolveEditorCacheReferences(c){
  const fix=v=>{if(!v||typeof v!=='object'||ArrayBuffer.isView(v)||seen.has(v))return;seen.add(v);if(Object.prototype.toString.call(v)==='[object Map]'){for(const[k,x]of v){if(x?.$r)v.set(k,ref(x));else fix(x);}return;}for(const k of Object.keys(v)){const x=v[k];if(x?.$r)v[k]=ref(x);else fix(x);}};fix(c);return c;
 }
 function onEngineAuthoringGeometry(msg){
- if(!ship||msg.gen<(eng.designGen||0)||msg.gen>eng.gen||!msg.sourceState||!msg.caches)return false;
- let src;try{src=JSON.parse(msg.sourceState);}catch(e){return false;}
- const context=currentEditorGeometryContext();if(editorGeometryContext(src)!==context)return false;
- const originals=new Map((src.parts||[]).map(p=>[p.id,p])),c=resolveEditorCacheReferences(msg.caches);
- for(const p of ship.parts){const cache=c.items?.parts?.[p.id],source=originals.get(p.id);if(!cache||!source||editorPublicKey(source)!==editorPublicKey(p))continue;Object.assign(p,cache);p._solidCutShip=ship;if(C.isHullStructure?.(p)&&!hydrateEditorHull(p))continue;p._editorGeometryContext=context;const q=requestedPart(p);Object.assign(q,cache);q._solidCutShip=ship;if(C.isHullStructure?.(q)&&!copyEditorHullCache(p,q))continue;const record=requestedParts.records.get(p.id);if(record)record.geometryContext=context;}
+ if(!ship||msg.gen<(eng.designGen||0)||msg.gen>eng.gen||!msg.caches)return false;
+ const now=msg.gen===eng.gen,sourceState=msg.sourceState??eng.sentStates?.get(msg.gen);if(!sourceState)return false;let src;try{src=now?ship:JSON.parse(sourceState);}catch(e){return false;}/* 2026-12-28 the design of this very edit needs no comparing with itself */
+ const context=currentEditorGeometryContext();if(!now&&editorGeometryContext(src)!==context)return false;
+ const originals=new Map((src.parts||[]).map(p=>[p.id,p])),c=msg.$marks?(YardWire.relink(msg.$marks,shipFinder()),msg.caches):resolveEditorCacheReferences(msg.caches);
+ for(const p of ship.parts){const cache=c.items?.parts?.[p.id],source=originals.get(p.id);if(!cache||!source||source!==p&&editorPublicKey(source)!==editorPublicKey(p))continue;Object.assign(p,cache);p._solidCutShip=ship;if(C.isHullStructure?.(p)&&!hydrateEditorHull(p))continue;p._editorGeometryContext=context;const q=requestedPart(p);Object.assign(q,cache);q._solidCutShip=ship;if(C.isHullStructure?.(q)&&!copyEditorHullCache(p,q))continue;const record=requestedParts.records.get(p.id);if(record)record.geometryContext=context;}
  if(c.geoProxy){ship._geoProxy={...ship._geoProxy,...c.geoProxy};if(ship._editorGeometryContext!==context){delete ship._geoProxy.surfaces;delete ship._geoProxy.surfacePartitions;}ship._editorGeometryContext=context;}
  editorMountCache=null;editorBounds.ship=null;editorCraft.ship=null;dirty.overlay=true;requestDraw();return true;
 }
@@ -3224,6 +3302,8 @@ function refreshOverlay() {
     ls.part(shape(it), cy); const tw = twinOfItem('parts', it); if (tw) ls.part(shape(tw), [105, 195, 220, 140]);
     const vt = it.vt != null ? ship.parts.find(q => q.id === it.vt) : null; if (vt) { ls.part(shape(vt), [105, 195, 220, 140]); const vtw = twinOfItem('parts', vt); if (vtw) ls.part(shape(vtw), [105, 195, 220, 100]); }
   }
+  // 2026-12-28 a part put down that turned out not to stand there (designFaultBar).
+  if (fleet.mode === 'design') for (const t of C.placementDraftStatus?.(ship)?.failed || []) { const q = selFind(t.list, t.id); if (q) t.list === 'parts' ? ls.part(shape(q), [255, 86, 76, 255]) : ls.fit(q, [255, 86, 76, 255], ship); }
   // Parts that touch neither the hull nor anything connected to it are outlined in red.
   if (S?.ungrounded && fleet.mode === 'design') { const red = [255, 86, 76, 255], gp = new Set(S.ungrounded.parts), gf = new Set(S.ungrounded.fits); for (const p of ship.parts) if (gp.has(p.id)) ls.part(shape(p), red); for (const f of ship.fits) if (gf.has(f.id)) ls.box(C.fitAABB(f), red); }
   if(typeof designUI!=='undefined'&&designUI.drawer&&designUI.parentId!=null){const parent=designParent(designUI.parentId);if(parent?.c)ls.part(shape(parent),[240,170,70,220]);}
@@ -3643,29 +3723,113 @@ function launcherVolleyTT(S,design=(typeof ship!=='undefined'?ship:null)){if(!S|
 function gunVolleyTT(S){return S?.allGunVolleyTT??((S?.alphaTot||0)+(S?.ionTot||0));}
 function totalVolleyTT(S){return gunVolleyTT(S)+launcherVolleyTT(S);}
 function bar(frac, cls) { return `<span class="bar ${cls || ''}"><em style="width:${Math.max(0, Math.min(100, frac * 100)).toFixed(1)}%"></em></span>`; }
-function radar(S) {
-  const sc = scores(S), n = 6, R = 62, cx = 90, cy = 82;
-  const pt = (k, r) => [cx + Math.sin(k / n * Math.PI * 2) * r, cy - Math.cos(k / n * Math.PI * 2) * r];
-  let grid = '';
-  for (const f of [0.33, 0.66, 1]) grid += `<polygon points="${sc.map((_, k) => pt(k, R * f).join(',')).join(' ')}" class="rg"/>`;
-  const axes = sc.map((_, k) => { const p = pt(k, R); return `<line x1="${cx}" y1="${cy}" x2="${p[0]}" y2="${p[1]}" class="rg"/>`; }).join('');
-  const poly = sc.map((s, k) => pt(k, R * Math.max(0.04, s.v / 100)).join(',')).join(' ');
-  const labels = sc.map((s, k) => { const p = pt(k, R + 13); return `<text x="${p[0]}" y="${p[1] + 4}" text-anchor="middle" class="rl">${s.k}</text>`; }).join('');
-  return `<svg class="radar" viewBox="0 0 180 168" role="img" aria-label="性能レーダー">${grid}${axes}<polygon points="${poly}" class="rp"/>${labels}</svg>`;
+// ---------- the performance hexagon ----------
+// 2026-12-28 (user「性能の六角形のグラフは今のシステムに即してないのでは？」, 「この形で作る」; docs/stat-hexagon-2026-12-28.md) Six axes made of the figures the battle reads (the design's battle profile, its craft or its
+// ground record), each placed among the examples of the same kind: their median is the middle ring, the best of them the rim. An axis of two figures is the mean of their two places. It replaces the scores of before the
+// reactor-fed guns, the shield by output and the counted decks. Small craft and vehicles have axes of their own.
+const HEX={sel:0,cmp:'',pools:null,launch:new Map()/* key: craft out in the first minute, undefined: not counted yet */,asked:new Set(),failed:new Map(),own:{sig:''},rec:{no:0,p:null,cls:'',r:null}/* the design's figures, kept while its profile is the same */};
+const HEX_AXES={
+ ship:[['火力',['fire']],['防御',['shield','arm']],['機動',['accel','turn']],['航空',['cap','launch']],['対空',['aa']],['継戦',['last']]],
+ fighter:[['空戦',['gun']],['防御',['cshield','sturdy']],['速力',['speed','caccel']],['旋回',['turn']],['対艦',['ord']],['継戦',['last']]],
+ transport:[['空戦',['gun']],['防御',['cshield','sturdy']],['速力',['speed','caccel']],['旋回',['turn']],['輸送',['troops']],['継戦',['last']]],
+ vehicle:[['火力',['hit']],['防御',['front','hp']],['速度',['pace']],['輸送',['troops']],['射程',['range']],['貫通',['pen']]]};
+const hexN=v=>v>=100?Math.round(v).toLocaleString('en-US'):v>=10?v.toFixed(1):v>=1?v.toFixed(2):v>=.001?String(+v.toPrecision(2)):v.toExponential(1),hexI=v=>Math.round(v).toLocaleString('en-US'),hexT=s=>!Number.isFinite(s)?'減らない':s>=5400?`${(s/3600).toFixed(1)} 時間`:s>=100?`${+(s/60).toFixed(1)} 分`:`${Math.round(s)} 秒`;
+const HEX_FIG={
+ fire:['1分に撃ち込める量',v=>`${hexN(v)} TT/分`],shield:['シールドの容量',v=>`${hexN(v)} TT`],arm:['重要区画までの装甲',v=>`${hexN(v)} t/m²`],accel:['最大加速',v=>`${hexI(v/C.FLEET_RULES.accelScale/C.G0)} G`],turn:['旋回',v=>`${v.toFixed(1)} 度/秒`],
+ cap:['積める機数（TIE/LN換算）',v=>`${hexI(v)} 機`],launch:['1分に発艦できる数',v=>`${hexI(v)} 機`],aa:['点防御の火力',v=>`${hexN(v)} TT/秒`],last:['全力で戦える時間',hexT],
+ gun:['レーザーの火力',v=>`${hexN(v)} MT/秒`],cshield:['シールドの容量',v=>`${hexI(v)} MT`],sturdy:['機体の頑丈さ',v=>v.toFixed(2)],speed:['最高速度',v=>`${hexI(v)} m/s`],caccel:['最大加速',v=>`${hexI(v)} G`],ord:['積む弾の威力',v=>`${hexI(v)} MT`],troops:['乗せられる兵員',v=>`${hexI(v)} 名`],
+ hit:['1秒に与える損害',v=>`${hexI(v)} /秒`],front:['正面装甲',v=>`${hexI(v)} cm`],hp:['車体の耐久',hexI],pace:['最高速度',v=>`${v>=10?hexI(v*3.6):(v*3.6).toFixed(1)} km/h`],range:['射程',v=>`${(v/1000).toFixed(1)} km`],pen:['貫通',v=>`${hexI(v)} cm`]};
+const HEX_HOW={火力:'反応炉の出力から艦内設備の分を引き、残りを砲で撃ち続けた60秒分（砲の数と冷却が足りる所まで）に、1分に撃てるミサイルと魚雷を足した値です。',防御:'シールドは反応炉の出力の10秒分です。装甲は外板と集中防御を足した厚さに、それぞれの板の密度を掛けた値です。2つの位置の平均です。',機動:'推力の上限で出せる加速と、艦の向きを変える速さです。2つの位置の平均です。',航空:'格納区画に入る機数（TIE/LNの大きさで数える）と、標準の航空隊が甲板と発着口から1分に出られる数です。2つの位置の平均です。',対空:'点防御の砲を全部合わせた、1秒あたりの火力です。',継戦:'全力で撃ち続けた時に、レーザーガスと燃料のどちらかが先に切れるまでの時間です。',
+ 空戦:'レーザーを全部合わせた、1秒あたりの火力です。',速力:'積む物を積んだ時の最高速度と加速です。2つの位置の平均です。',旋回:'機首の向きを変える速さです。',対艦:'魚雷、ミサイル、爆弾を全部合わせた威力です。',輸送:'乗せられる兵員の数です。',射程:'いちばん遠くへ届く砲の射程です。',貫通:'いちばん貫く砲が抜ける装甲の厚さです。',速度:'平地で出せる最高の速さです。',
+ craft防御:'シールドの容量と、機体の頑丈さです。2つの位置の平均です。',vehicle防御:'正面装甲と車体の耐久です。2つの位置の平均です。',vehicle火力:'全部の武装を1分撃ち続けた時の、1秒あたりの損害です（ミサイルは積んでいる数まで）。'};
+// The figures of one ship, craft or vehicle. A figure it has not is 0; Infinity: it does not run out; undefined: not known yet.
+function hexShip(p,hangarCap){
+ const gun=p.gunRateBest>0?p.gunRateBest:p.ionRateBest||0,sy=p.systems||{},gas=sy.laserGasSeconds!=null&&gun>0?sy.laserGasSeconds*((sy.gasTTs||0)+(sy.railTTs||0))/gun/* by what is really fired (spendLaserGas), not by the guns' rating, which many a reactor cannot feed */:Infinity,W=C.profileReactorRatedW(p),fuel=p.fuel?.capacityKnown&&W>0?C.fuelFullPowerSeconds(p.fuel.capacityJ,W):Infinity;
+ let A=0,T=0;(p.zA||[]).forEach((a,z)=>{A+=a;T+=a*(p.zT?.[z]||0);});const msl=(p.modules||[]).reduce((n,m)=>n+(m.k==='launcher'?(m.tt||0)*Math.min(m.ammo0??m.stock??0,(m.salvo||1)*Math.ceil(60/(m.cycle||20))):0),0);/* the rounds its launchers have, as far as they go out in a minute (p.msl is a figure for 20 s that counts more than are carried) */
+ return {fire:60*gun+msl,sustained:gun,salvo:msl,shield:p.shieldBuffer||0,arm:(A>0?T/A:0)*(p.armorDens||7.8)+(p.citadel?.t||0)*(p.citadel?.dens||p.armorDens||7.8),accel:p.accel||0,turn:(p.turnRate||0)*180/Math.PI,cap:Math.floor((hangarCap||0)/Math.max(.05,C.stowSize(C.DECK_REF_CRAFT_DIMS))),aa:p.aa||0,last:gun>0||W>0?Math.min(gas??Infinity,fuel??Infinity):0,range:Math.max(0,...Object.values(p.gunBandRules||{}).flat().map(r=>r?.rangeM||0))};
 }
-function scores(S) {
-  S=catalogStats(S);
-  const cl = (v) => Math.max(0, Math.min(100, v));
-  const fpd = S.mass > 0 ? (S.alphaBest + launcherVolleyTT(S)) / (S.mass / 1e6) : 0;
-  return [
-    {k: '火力', v: cl(100 * (1 - Math.exp(-fpd / 100)))},
-    {k: '防御', v: cl(40 * Math.min(1, (S.shieldCapacity || 0) / (C.SHIELD_FIELD.capacityS * C.ISD_W) / 1.5)/* 2026-12-11 (physics review): the shield's capacity against an ISD's (ten seconds of 1e25 W); was shieldPct, the retired area × target strength */ + 35 * Math.min(1, S.armorHull / 1.5) + 25 * S.protectedFrac)},
-    {k: '速力', v: cl(100 * Math.min(1, S.accelG / C.THRUST_SCALE /* 2026-12-09 #97 D: the bar keeps its scale from before the thrust was doubled */ / 4000))},
-    {k: '航空', v: cl(100 * Math.min(1, (S.cls.hangarFrac || 0) / 0.3))},
-    {k: 'ジャンプ', v: S.hyperClass ? cl(100 * (6 - S.hyperClass) / 5.5) : 0},
-    {k: '耐久', v: cl(60 + 40 * (1 - S.vuln))/* 2026-12-05 the longitudinal strength is abolished; its term is the full 60 it gave a hull that was not held back */},
-  ];
+function hexCraft(c,p){
+ const s=c.systems||{},gas=s.gasTTs>0?s.laserGasSeconds??Infinity:Infinity,fuel=p?.fuel?.capacityKnown?C.fuelFullPowerSeconds(p.fuel.capacityJ,C.profileReactorRatedW(p)):Infinity;
+ return {gun:(s.gasTTs||0)*1e6,cshield:(p?.shieldBuffer||0)*1e6,sturdy:c.armor||0,speed:c.speedLoaded||0,caccel:c.accelLoaded||0,turn:(p?.turnRate||0)*180/Math.PI,ord:C.craftOrdnance({stations:c.stations,load:c.load},c.load).reduce((n,x)=>n+x.n*x.tt,0)*1e6,troops:c.carry?.troops||0,last:Math.min(gas??Infinity,fuel??Infinity)};
 }
+function hexVehicle(g){const most=f=>Math.max(0,...g.guns.map(f));return {hit:g.guns.reduce((n,q)=>n+q.dmg*(q.bolts||1)*q.n*Math.min(60/q.cycle,q.ammo??q.rounds??Infinity)/60,0)/* over a minute: a tube has the rounds it holds */,front:g.armor?.front||0,hp:g.hp||0,pace:Math.max(g.speed||0,g.hover||0),troops:g.seats||0,range:most(q=>q.range||0),pen:most(q=>q.pen||0)};}
+const hexName=(key,name)=>typeof kanaName==='function'?kanaName(key,name):name;
+const hexCraftKind=role=>role==='transport'?'輸送艇':role==='bomber'?'爆撃機':'戦闘機';
+// The examples by kind: {ship: [{key, name, kind, r}], craft, vehicle}. A ship in another navy's colours is the same ship and counts once; stations and ports are a kind of their own.
+function hexPools(){
+ if(HEX.pools)return HEX.pools;const D=typeof YardFleetData!=='undefined'&&YardFleetData||{},P={ship:[],craft:[],vehicle:[]},seen=new Set();
+ for(const [key,d] of Object.entries(D.designs||{})){if(!d?.p||!d.info)continue;const p=d.p,same=[p.len,p.hp,p.gunRateBest,p.accel].map(v=>(+v||0).toPrecision(5)).join(),twin=seen.has(same);seen.add(same);P.ship.push({key,name:hexName(key,d.name||p.name),kind:p.cls?.station?'基地・宇宙港':C.shipClassFor(p.len).name,r:hexShip(p,d.info.hangarCap),...(twin?{twin}:{})});}
+ for(const [key,b] of Object.entries(D.blueprints||{})){const c=b?.craft?.craft;if(c)P.craft.push({key,name:hexName(key,b.listing?.name||b.craft.name),kind:hexCraftKind(c.role),r:hexCraft(c,c.powerProfile)});if(b?.ground)P.vehicle.push({key,name:hexName(key,b.listing?.name||key),kind:b.ground.legs?'ウォーカー':'リパルサー・装輪',r:hexVehicle(b.ground)});}
+ return HEX.pools=P;
+}
+function hexSpread(list){const a=list.filter(x=>x>0&&Number.isFinite(x)).sort((x,y)=>x-y),n=a.length;return n?{n,min:a[0],max:a[n-1],med:n%2?a[n>>1]:(a[n/2-1]+a[n/2])/2}:{n:0,min:0,max:0,med:0};}
+// Where a figure stands among them, 0-1: by how many times it is the median, over at least HEX_LEAST times (figures that hardly differ are not pulled apart). The weakest is at .1, none at all at 0.
+const HEX_LEAST=Math.log(1.5)/* ★ */;
+function hexPlace(x,s){if(!(x>0))return 0;if(!(s.med>0))return .5;return x>=s.med?x===Infinity?1:Math.min(1,.5+.5*Math.log(x/s.med)/Math.max(HEX_LEAST,Math.log(s.max/s.med))):.5-.4*Math.min(1,Math.log(s.med/x)/Math.max(HEX_LEAST,Math.log(s.med/s.min)));}
+function hexValues(axes,r,spread){return axes.map(([,figs])=>{const k=figs.filter(f=>r[f]!=null&&(spread[f]?.n||f!=='launch'));return k.length?k.reduce((n,f)=>n+hexPlace(r[f],spread[f]),0)/k.length:0;});}
+// The design in the editor: {fam, kind, r}, or null while its battle figures are being worked out.
+function hexOwn(){
+ if(typeof eng==='undefined'||!eng.profile||eng.profileGen!==eng.statsGen||!S||!ship)return null;const p=eng.profile,cls=ship.shipClass||'';if(HEX.rec.p===p&&HEX.rec.cls===cls)return HEX.rec.r;let r=null;
+ try{if(p.cls?.ground&&!p.cls.station||C.shipClassOf(ship).id==='vehicle'){const g=C.groundRecord(ship,S,p);if(g)r={fam:'vehicle',pool:'vehicle',kind:g.legs?'ウォーカー':'リパルサー・装輪',r:hexVehicle(g)};}
+  else if(C.isCraft(ship)){const c=C.craftCombat(ship,S,{summaryOnly:true});if(c)r={fam:c.role==='transport'?'transport':'fighter',pool:'craft',kind:hexCraftKind(c.role),r:hexCraft(c,p)};}
+  else r={fam:'ship',pool:'ship',kind:p.cls?.station?'基地・宇宙港':C.shipClassFor(S.hullLen,ship.shipClass).name,r:hexShip(p,S.aviation?.capacity)};}catch(e){console.warn('hexagon',e);}
+ HEX.rec={no:(HEX.rec.no||0)+1,p,cls,r};return r;
+}
+// The kind it is measured with: its own, or where fewer than three examples are of that kind, the kind of the nearest length that has them.
+function hexGroup(own){
+ const pool=hexPools()[own.pool],of=k=>pool.filter(e=>e.kind===k&&!e.twin),g=of(own.kind);if(g.length>=3||own.pool!=='ship')return {kind:own.kind,list:g};
+ const names=C.SHIP_CLASSES.filter(c=>!c.station&&!c.craft).map(c=>c.name),L=S.hullLen,at=Math.max(0,names.indexOf(C.shipClassFor(L).name));for(let d=1;d<names.length;d++)for(const i of [at-d,at+d]){const l=names[i]?of(names[i]):[];if(l.length>=3)return {kind:names[i],list:l};}return {kind:own.kind,list:g};
+}
+// The craft out in the first minute, counted by the fleet battle's own launching (Rts.launchMinute) in the Worker; the hexagon is drawn again when they are all there.
+function hexLaunches(own,list){
+ const need=[],ask=(key,own)=>{if(HEX.asked.has(key))return;HEX.asked.add(key);need.push(YardEngineClient.request('launches',own?{record:own}:{key}).then(m=>{HEX.launch.set(key,m.out??null);},()=>{const n=(HEX.failed.get(key)||0)+1;HEX.failed.set(key,n);if(n<3)HEX.asked.delete(key);/* the Worker was started again: asked anew at the next drawing */else HEX.launch.set(key,null);/* the axis goes by the craft it holds */}));},ownKey='own:'+HEX.rec.no;
+ if(HEX.own.sig!==ownKey){HEX.launch.delete(HEX.own.sig);HEX.asked.delete(HEX.own.sig);HEX.own={sig:ownKey};}
+ if(typeof YardEngineClient==='undefined')return undefined;
+ if(own.r.cap>0)ask(ownKey,{info:R.designInfo(S,eng.profile),p:eng.profile,faction:C.DESIGN_FACTIONS?.[ship.faction]&&ship.faction!=='any'&&ship.faction!=='civil'?ship.faction:'empire'});else HEX.launch.set(ownKey,0);
+ for(const e of list)if(e.r.cap>0)ask(e.key);else HEX.launch.set(e.key,0);
+ if(need.length)Promise.all(need).then(()=>hexRefresh(true));
+ const known=[ownKey,...list.map(e=>e.key)].every(k=>HEX.launch.has(k));return known?k=>HEX.launch.get(k===''?ownKey:k):undefined;
+}
+function hexModel(){
+ const own=hexOwn();if(!own)return null;const {kind,list}=hexGroup(own),axes=HEX_AXES[own.fam],cmp=HEX.cmp?hexPools()[own.pool].find(e=>e.key===HEX.cmp)||null:null;let mine=own.r,rows=list,other=cmp?.r;
+ if(own.fam==='ship'){const n=hexLaunches(own,cmp&&!list.includes(cmp)?[...list,cmp]:list);mine={...own.r,launch:n?n(''):undefined};rows=list.map(e=>({...e,r:{...e.r,launch:n?n(e.key):undefined}}));if(cmp)other={...cmp.r,launch:n?n(cmp.key):undefined};}
+ const spread={};for(const [,figs] of axes)for(const f of figs)spread[f]=hexSpread(rows.map(e=>e.r[f]));const unit={ship:'隻',craft:'機',vehicle:'両'}[own.pool];
+ return {fam:own.fam,pool:own.pool,kind,n:list.length,unit,axes,mine,rows,spread,v:hexValues(axes,mine,spread),cmp:cmp?{key:cmp.key,name:cmp.name,r:other,v:hexValues(axes,other,spread)}:null};
+}
+const hexFig=(f,x)=>x===undefined?'数えています…':x===null?'—':x>0?HEX_FIG[f][1](x):'なし';
+// low: for a panel that shows some 200 px (a phone on its side): the names above and below stand beside their figures.
+function hexSVG(m,low){
+ const W=low?297:250,R=66,cx=W/2,fs=13,fv=12,top=low?fs+9:fs+fv+10,H=2*R+2*top+(low?2:14),cy=H/2+(low?-1:-1),pt=(k,r)=>[cx+Math.sin(k/6*Math.PI*2)*r,cy-Math.cos(k/6*Math.PI*2)*r],poly=v=>v.map((x,k)=>pt(k,R*Math.max(.03,x)).map(q=>q.toFixed(1)).join(',')).join(' '),wide=t=>[...t].reduce((n,c)=>n+(c.charCodeAt(0)>255?1:.6),0);
+ let s=[.25,.75,1].map(f=>`<polygon class="hx-g" points="${poly(Array(6).fill(f))}"/>`).join('')+[0,1,2].map(k=>{const a=pt(k,R),b=pt(k+3,R);return `<line class="hx-g" x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`;}).join('');
+ s+=`<polygon class="hx-mid" points="${poly(Array(6).fill(.5))}"/>${m.cmp?`<polygon class="hx-other" points="${poly(m.cmp.v)}"/>`:''}<polygon class="hx-own" points="${poly(m.v)}"/>`;
+ const dx=R*.866+6,side=[[cx,0,'middle'],[cx+dx,-1,'start'],[cx+dx,1,'start'],[cx,0,'middle'],[cx-dx,1,'end'],[cx-dx,-1,'end']];
+ m.axes.forEach(([name,figs],k)=>{const val=hexFig(figs[0],m.mine[figs[0]]),pole=k%3===0,one=low&&pole,[x,s0,anchor]=side[k],w=one?wide(name)*fs+wide(val)*fv+18:Math.max(wide(name)*fs,wide(val)*fv)+12,h=one?fs+8:fs+fv+10,y=pole?k?cy+R+fs+(low?3:5):cy-R-(one?6:fv+9):cy+s0*R*.5+(s0<0?-6:4),x0=anchor==='middle'?x-w/2:anchor==='start'?x-6:x-w+6;
+  s+=`<g class="hx-ax${k===HEX.sel?' on':''}" data-hex-axis="${k}" role="button" tabindex="0" aria-pressed="${k===HEX.sel}" aria-label="${esc(name)}"><rect class="hx-hit" x="${x0.toFixed(1)}" y="${(y-fs-9).toFixed(1)}" width="${w.toFixed(1)}" height="${h+14}"/><rect class="hx-sel" x="${Math.max(1,Math.min(W-w-1,x0)).toFixed(1)}" y="${(y-fs-1).toFixed(1)}" width="${w.toFixed(1)}" height="${h}" rx="8"/>${one?`<text x="${(cx-w/2+6).toFixed(1)}" y="${y.toFixed(1)}" class="hx-k">${name}</text><text x="${(cx+w/2-6).toFixed(1)}" y="${y.toFixed(1)}" text-anchor="end" class="hx-v">${val}</text>`:`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" class="hx-k">${name}</text><text x="${x.toFixed(1)}" y="${(y+fv+3).toFixed(1)}" text-anchor="${anchor}" class="hx-v">${val}</text>`}</g>`;});
+ return `<svg class="hx-svg ${low?'hx-low':'hx-tall'}" viewBox="0 0 ${W} ${H}" role="group" aria-label="性能の六角形">${s}</svg>`;
+}
+function hexCompareHTML(m){
+ const what={ship:'艦',craft:'機体',vehicle:'車両'}[m.pool],groups=new Map([[m.kind,[]]]);for(const e of hexPools()[m.pool]){if(!groups.has(e.kind))groups.set(e.kind,[]);groups.get(e.kind).push(e);}
+ return `<div class="hx-pick${m.cmp?' on':''}"><select data-hex-compare aria-label="比べる${what}"><option value="">比べる${what}を選ぶ</option>${[...groups].map(([k,l])=>`<optgroup label="${esc(k)}">${l.map(e=>`<option value="${esc(e.key)}"${m.cmp?.key===e.key?' selected':''}>${esc(e.name)}</option>`).join('')}</optgroup>`).join('')}</select>${m.cmp?'<button type="button" class="btn sm ghost" data-hex-clear>やめる</button>':''}</div>`;
+}
+function hexDetailHTML(m){
+ const [name,figs]=m.axes[HEX.sel],how=HEX_HOW[(m.pool==='ship'?'':m.pool)+name]||HEX_HOW[name],x=m.mine[figs[0]],s=m.spread[figs[0]],rank=x>0?1+m.rows.filter(e=>e.r[figs[0]]>x*1.0001).length:0,place=!rank||!s.n?'':rank<=m.n?`作例${m.n}${m.unit}の中で${rank}番目`:`作例${m.n}${m.unit}のどれよりも下`;
+ const row=f=>{const [label,fmt]=HEX_FIG[f],q=m.spread[f];return `<div class="hx-row"><small>${label}</small><b>${hexFig(f,m.mine[f])}</b>${q.med>0?`<span>真ん中 ${fmt(q.med)}</span>`:''}${m.cmp?`<span class="hx-c">${esc(m.cmp.name)} ${hexFig(f,m.cmp.r[f])}</span>`:''}</div>`;},one=(l,v)=>`<div class="hx-row one"><small>${l}</small><b>${v}</b></div>`;let more='';
+ if(m.fam==='ship'&&name==='火力'&&m.mine.sustained>0){const B=S?.mainCharge&&!S.storeRun?C.gunBurst?.(ship,S):null;more=one('続けて撃てる砲火',`${hexN(m.mine.sustained)} TT/秒`)+(B?.ok?one('蓄電を使った時',`${hexN(B.tt)} TT/秒を${Math.round(B.s)}秒`):'')+(m.mine.salvo>0?one('1分のミサイルと魚雷',`${hexN(m.mine.salvo)} TT`):'')+(m.mine.range>0?one('射程',`${(m.mine.range/1000).toFixed(1)} km`):'');}
+ return `<div class="hx-detail"><h5>${name}<span>${place}</span></h5>${figs.map(row).join('')}${more}<p>${how}</p></div>`;
+}
+function hexInner(){
+ const m=hexModel();if(!m)return `<p class="muted hx-wait">${typeof eng!=='undefined'&&(eng.error||eng.statsGen===eng.gen&&eng.gen>0&&!eng.waiting)?'六角形の数字を計算できませんでした。設計の点検を見てください。':'六角形の数字を計算しています…'}</p>`;if(HEX.sel>=m.axes.length)HEX.sel=0;
+ return `<div>${hexSVG(m,false)}${hexSVG(m,true)}<div class="hx-legend"><span><i class="own"></i>この設計</span><span><i class="mid"></i>作例の真ん中（${m.kind}、${m.n}${m.unit}）</span>${m.cmp?`<span><i class="other"></i>${esc(m.cmp.name)}</span>`:''}</div></div>${hexCompareHTML(m)}${hexDetailHTML(m)}`;
+}
+const hexHTML=()=>`<div class="hx">${hexInner()}</div>`;
+// The figures alone where the list of ships is open: drawing it again would shut it.
+function hexRefresh(figures=false){for(const n of document.querySelectorAll('.hx')){const pick=figures&&n.querySelector('[data-hex-compare]')===document.activeElement?n.children[1]:null;if(!pick){n.innerHTML=hexInner();continue;}const t=document.createElement('div');t.innerHTML=hexInner();if(t.children.length!==3)continue;n.children[0].replaceWith(t.children[0]);n.children[2].replaceWith(t.children[1]);}}
+function hexPick(e){
+ const a=e.target.closest?.('[data-hex-axis],[data-hex-clear]');if(!a||e.type==='keydown'&&(!('hexAxis' in a.dataset)||e.key!=='Enter'&&e.key!==' '))return;e.preventDefault();
+ if('hexClear' in a.dataset)HEX.cmp='';else HEX.sel=+a.dataset.hexAxis;const box=a.closest('.hx');hexRefresh();if('hexAxis' in a.dataset)[...box?.querySelectorAll(`[data-hex-axis="${HEX.sel}"]`)||[]].find(n=>n.getClientRects().length)?.focus({preventScroll:true});
+}
+document.addEventListener('click',hexPick);document.addEventListener('keydown',hexPick);
+document.addEventListener('change',e=>{if(e.target?.dataset&&'hexCompare' in e.target.dataset){const box=e.target.closest('.hx');HEX.cmp=e.target.value;hexRefresh();box?.querySelector('[data-hex-compare]')?.focus({preventScroll:true});}});
 function designAccelerationG(S){const rated=S?.propulsion?.ratedAccelMps2??S?.ratedAccelMps2,limit=S?.propulsion?.accelerationLimitMps2??S?.maximumAccelMps2,a=Number.isFinite(rated)&&Number.isFinite(limit)?Math.min(rated,limit):Number.isFinite(limit)?limit:rated;return Number.isFinite(a)?Math.max(0,a)/C.G0:Math.max(0,S?.accelG||0);}
 // Basic specifications describe installed equipment at its independent rating.
 // The original worker statistics remain the source for actual operating loads.
@@ -3689,14 +3853,13 @@ function specHTML(S, opt = {}) {
   const rest = Math.max(0, 1 - comp.reduce((a, b) => a + b[1], 0));
   const warnHTML = S.warnings.length ? S.warnings.map(inspectionHTML).join('') : '<li class="w-ok">大きな問題はありません。</li>';
   return `
-  <div class="spec-head">
-    <div class="spec-cls"><span class="role">${esc(S.cls.roleText||S.cls.role)}</span><span class="clsname">${esc(C.shipClassFor(S.hullLen, ship.shipClass).name)}</span><small class="firepower-class">火力区分 ${esc(S.cls.name)}</small></div>
-    ${radar(S)}
-  </div>
+  <div class="spec-head"><b class="clsname">${esc(C.shipClassFor(S.hullLen, ship.shipClass).name)}</b><small class="role">${esc(S.cls.roleText||S.cls.role)}</small></div>
+  ${hexHTML()}
   <p class="note catalog-basis">カタログ最大性能。各装置を個別に最大出力で使用した値です。同時運転時は給電・伝達・冷却の制限を受けます。</p>
   <dl class="kv" data-catalog-specs>
     <div><dt>全長×全幅×全高</dt><dd>${fLen(S.dims[0])} × ${fLen(S.dims[1])} × ${fLen(S.dims[2])}</dd></div>
     <div><dt>質量</dt><dd>${fMass(S.mass)}<small>装甲 ${fMass(S.armorMass)}</small></dd></div>
+    <div><dt>火力区分</dt><dd class="firepower-class">${esc(S.cls.name)}</dd></div>
     <div><dt>主機出力</dt><dd>${fW(S.power)}<small>ISD比 ×${S.xISD.toFixed(2)}</small></dd></div>
     <div><dt>${launcherVolleyTT(S)>0?(S.superweapons?.length?'一斉射（通常砲・ミサイル・魚雷・公称）':'一斉射（全砲・ミサイル・魚雷・公称）'):(S.superweapons?.length?'一斉射（通常砲・公称）':'一斉射（全砲・公称）')}</dt><dd>${fTT(totalVolleyTT(S))}<small>${launcherVolleyTT(S)>0?`砲 ${fTT(gunVolleyTT(S))}・ミサイル／魚雷 ${fTT(launcherVolleyTT(S))}・`:''}通常砲の主射界 ${fTT(S.alphaBest)}</small></dd></div>
     ${superweaponCatalogHTML(S)}
@@ -5451,7 +5614,7 @@ const designUI={space:'exterior',category:'structure',drawer:false,details:false
 const DESIGN_MODE_NAMES={horizontal:'水平配置',vertical:'垂直配置',surface:'面配置',clip:'構造物範囲での切り取り','preserve-volume':'容積を保って配置',direct:'通常配置'};
 function designUIEditSession(){const q=designUI.editSession;return q?.source===ship?q:null;}
 function designUIEditDirty(){const q=designUIEditSession();return !!q&&snap()!==q.before;}
-function designUISavedDesign(){if(typeof shpSettle==='function')shpSettle();const q=designUIEditSession();if(q)return structuredClone(q.design);if(typeof S!=='undefined'&&!S||C.placementDraftStatus?.(ship)?.ready===false||typeof eng!=='undefined'&&(eng.adoptedGen<eng.gen||eng.statsGen<eng.gen))return JSON.parse(JSON.stringify({...ship,...(ship.surfaces?{surfaces:{...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??(ship.surfaces.armorOnly===1?undefined/* as engineShipState */:ship.armor?.hull??0)}}:{}),format:'starship-yard',v:3,saveId:undefined},(key,value)=>key.startsWith('_')?undefined:value));return C.serialize(ship);}
+function designUISavedDesign(ask){if(typeof shpSettle==='function')shpSettle();const q=designUIEditSession(),away=!!(typeof S!=='undefined'&&!S||C.placementDraftStatus?.(ship)?.ready===false||typeof eng!=='undefined'&&(eng.adoptedGen<eng.gen||eng.statsGen<eng.gen));if(ask==='plain')return !q&&away;/* the design as it stands, nothing worked out of it (snap) */if(q)return structuredClone(q.design);if(away)return JSON.parse(JSON.stringify({...ship,...(ship.surfaces?{surfaces:{...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??(ship.surfaces.armorOnly===1?undefined/* as engineShipState */:ship.armor?.hull??0)}}:{}),format:'starship-yard',v:3,saveId:undefined},(key,value)=>key.startsWith('_')?undefined:value));return C.serialize(ship);}
 function designUIEditBegin(){
  if(designUI.editRestoring||designUIEditSession()||!designUI.drawer||designUI.details||designUI.context==='battery'/* a battery is applied on its own through the Worker (batterySubmit) */||st.tab!=='edit'&&!designUI.context||designUI.layout&&designUI.layout!=='edit'||!st.sel||!designEntityEditable(st.sel.list,selItem()))return;
  const design=structuredClone(designUISavedDesign()),before=snap();designUI.editSession={source:ship,before,design,length:autosaveShipLength(),selected:{...st.sel},initialSelected:{...st.sel},undo:undoStack.slice(),redo:redoStack.slice()};
@@ -5888,7 +6051,7 @@ function toggleDesignMetrics(){const open=!designMetricsOpen();st.metricsOpen=op
 function designUIMetrics(){
  designUIInfoPanel();
  const el=$('#designMetrics');if(!el)return;
- const stage=designUIPlacementStage(),pending=!eng.ready||eng.statsGen<eng.gen||stage.pending.length>0,failed=!!eng.error||stage.failed.length>0;
+ const stage=designUIPlacementStage();if(typeof designFaultBar==='function')designFaultBar(stage);const pending=!eng.ready||eng.statsGen<eng.gen||stage.pending.length>0,failed=!!eng.error||stage.failed.length>0;
  el.dataset.state=failed?'failed':pending?'pending':'current';
  const M=S?catalogStats(S):null;
  const thermal=C.heatReadoutRates?.(S?.heat),heatTitle=T('各設備の計算済み負荷条件における最大発熱の合計です。'),rejectionTitle=T('艦内の熱エネルギー変換装置や主翼の放出面など、排熱設備の定格能力の合計です。実際の排熱量は、熱の種類や輸送経路によって変わります。');
@@ -5897,6 +6060,23 @@ function designUIMetrics(){
  if(!open){el.innerHTML=head;return;}
  const gen=S?.generation??(typeof ship!=='undefined'&&ship?C.shipGeneration(ship):0);/* 2026-12-27 */
  el.innerHTML=`${head}<div><dt>${T('全長')}</dt><dd>${S?.dims?fLen(S.dims[0]):'—'}</dd></div>${gen?`<div data-design-metric="generation"><dt>${T('艦の世代')}</dt><dd title="${esc(techGenName(gen))}">${T(`第${gen}世代`)}</dd></div>`:''}<div><dt>${T('質量')}</dt><dd>${S?fMass(S.mass):'—'}</dd></div><div><dt>${T('出力')}</dt><dd>${M?fW(M.power):'—'}</dd></div><div><dt>${T('最大加速')}</dt><dd>${M?fG(M.accelG):'—'}</dd></div><div data-design-metric="equipment-heat"><dt title="${esc(heatTitle)}" aria-label="${esc(T('設備の最大発熱量'))}">${T('設備の最大発熱量')}</dt><dd>${thermal?.equipmentMaxHeatW!=null?fW(thermal.equipmentMaxHeatW):'—'}</dd></div><div data-design-metric="rejection-capacity"><dt title="${esc(rejectionTitle)}" aria-label="${esc(T('排熱能力'))}">${T('排熱能力')}</dt><dd>${thermal?.rejectionCapacityW!=null?fW(thermal.rejectionCapacityW):'—'}</dd></div>`/* 2026-12-07 Q-20: the compact combat power-split bar is gone with the estimate */;
+}
+// 2026-12-28 (user「先に置いて計算はバックグランドで動かすようにして」): a part is put down before it is worked out. One that turns out not to stand there stays where it is, outlined in red (refreshOverlay), and this bar names it with the
+// reason: 直す selects it; 元に戻す takes back the edit that put it there or moved it, when that was the last one; after other edits only the part itself is taken off (外す). Saving and launching keep their rules.
+const designFault={shut:'',key:'',html:''};
+function designFaultText(item,list){return (list==='fits'?T(C.FITS[item.k]?.name||item.k):T(C.partLabel(item)))+' #'+item.id+'：'+T(C.placementFailureRecord?.(item)?.error||item._placementFailureMessage||'配置の計算で問題が見つかりました。位置や接続を修正してください。');}
+function designFaultLast(item,list){const step=undoStack[undoStack.length-1];if(!step)return false;try{const was=JSON.parse(step)[list]?.find(q=>q.id===item.id);return !was||C.placementPendingInputKey(was)!==C.placementPendingInputKey(item);}catch(e){return false;}}
+function designFaultBar(stage){
+ const el=$('#designFaultBar');if(!el)return;const rows=(stage.failed||[]).map(t=>({list:t.list,item:selFind(t.list,t.id)})).filter(r=>r.item),session=designUIEditSession(),on=rows.length>0&&fleet.mode==='design'&&!trial.on&&!session&&!titleVisible();
+ const key=on?rows.map(r=>r.list+r.item.id+r.item.placement?.validationSourceKey).join():'';if(!on||designFault.shut===key){el.hidden=true;designFault.key='';return;}el.hidden=false;const at=key+'|'+undoStack.length;if(designFault.key===at)return;designFault.key=at;
+ const {list,item}=rows[0],back=designFaultLast(item,list);
+ el.innerHTML=`<p role="alert">${esc(designFaultText(item,list))}${rows.length>1?esc(T(`（ほか ${rows.length-1} 個）`)):''}</p><div class="design-fault-actions"><button type="button" class="btn primary" data-design-fault="fix">${esc(T('直す'))}</button><button type="button" class="btn" data-design-fault="${back?'undo':'drop'}">${esc(T(back?'元に戻す':'外す'))}</button><button type="button" class="btn ghost" data-design-fault="shut" aria-label="${esc(T('この知らせを閉じる'))}">×</button></div>`;
+}
+function designFaultPress(what){
+ const t=designUIPlacementStage().failed.find(t=>selFind(t.list,t.id));if(!t)return;
+ if(what==='shut'){designFault.shut=designUIPlacementStage().failed.map(t=>[t,selFind(t.list,t.id)]).filter(r=>r[1]).map(([t,q])=>t.list+q.id+q.placement?.validationSourceKey).join();designUIMetrics();return;}
+ if(what==='undo'){designUICancel();undo();return;}
+ dsIssuePick({targets:[t]});if(what==='drop')editDelete();
 }
 function designUISchedulePreview(){
  cancelAnimationFrame(designUI.previewFrame);designUI.previewFrame=requestAnimationFrame(()=>{
@@ -6036,7 +6216,7 @@ function designUIPlaceDraft(rows,request,list){
   if(made.some(item=>item.landingEquipment||C.CRAFT_SYSTEM_KEYS?.includes(item.k)))ship.systemsVersion=1;
   /* 2026-12-16 #135 (user「格納・貯蔵・運用は複数甲板を跨ぐ区画」): a new operations deck stands on the decks (a saved one keeps its height until its deck fields are set) */
   if(list==='parts'&&made.some(item=>item.k==='hangar')&&C.shipZoning(ship)==='decks')for(const item of made)if(item.k==='hangar'&&Array.isArray(item.room)&&!Number.isInteger(item.deckSpan)){const f=C.deckFitOf(ship,item);if(f)Object.assign(item,f);}
-  if(list==='parts')try{C.snapDeckParts(ship);}catch(e){}
+  if(list==='parts'&&made.some(item=>C.zoneBoxKind?.(item)||C.deckSnapPart?.(item))/* 2026-12-28 as deckBoxesText */)try{C.snapDeckParts(ship);}catch(e){}
  },list);}finally{designUI.committing=false;}
  if(!ok)return false;
  if(list==='parts'&&typeof rememberEngineCore==='function')for(const item of made)if(item.k==='engineCore')rememberEngineCore(item);
@@ -6080,7 +6260,7 @@ function onEnginePlacementResolution(msg){
  }
  live.derivedRevision=(live.derivedRevision||0)+1;
  for(const list of ['parts','fits'])if(changed[list].length)queuePreview(list,changed[list]);
- designUIBar();designUIMetrics();designUIEditStatus();renderInspBar();autosave();requestDraw();return true;
+ designUIBar();designUIMetrics();designUIEditStatus();renderInspBar();if(accepted.some(row=>row.error))refreshOverlay();/* 2026-12-28 in red */autosave();requestDraw();return true;
 }
 
 // Each tap owns a transaction. A stamp rebases against all earlier accepted
@@ -6186,8 +6366,9 @@ function designUIConfirm(){
 function bindDesignUI(){
  $('#btnTrialQuick')?.addEventListener('click',()=>designUITrialStart());
  const viewport=$('#viewport'),dock=$('#dock');if(!viewport||!dock)return;
- viewport.insertAdjacentHTML('beforeend','<aside id="designInfoWindow" data-design-info class="design-info" hidden aria-label="部品情報"></aside><aside class="design-readouts" id="designReadouts" aria-label="艦艇の諸元と点検"><dl class="design-metrics" id="designMetrics" aria-label="艦艇の主要諸元"></dl><section id="designInspection" class="design-inspection"></section></aside><div class="design-placement-bar" id="designPlacementBar" hidden></div><div class="design-motion-bar" id="designMotionBar" role="group" aria-label="動きを見る" hidden></div>');
+ viewport.insertAdjacentHTML('beforeend','<aside id="designInfoWindow" data-design-info class="design-info" hidden aria-label="部品情報"></aside><aside class="design-readouts" id="designReadouts" aria-label="艦艇の諸元と点検"><dl class="design-metrics" id="designMetrics" aria-label="艦艇の主要諸元"></dl><section id="designInspection" class="design-inspection"></section></aside><div class="design-placement-bar" id="designPlacementBar" hidden></div><div class="design-fault-bar" id="designFaultBar" hidden></div><div class="design-motion-bar" id="designMotionBar" role="group" aria-label="動きを見る" hidden></div>');
  const inspection=$('#inspBar');if(inspection)$('#designInspection').append(inspection);
+ $('#designFaultBar')?.addEventListener?.('click',e=>{const b=e.target.closest?.('[data-design-fault]');if(b)designFaultPress(b.dataset.designFault);});
  $('#designMetrics')?.addEventListener('click',e=>{if(e.target.closest?.('[data-dmtoggle]'))toggleDesignMetrics();});
  document.querySelector('.main').insertAdjacentHTML('beforeend','<nav class="design-menu" id="designMenu" aria-label="艦艇設計"><div class="seg" role="group" aria-label="配置する空間"><button type="button" data-design-space="exterior" aria-pressed="true">外装</button><button type="button" data-design-space="interior" aria-pressed="false">内装</button></div><button type="button" class="btn" data-design-open="new">新規配置</button><button type="button" class="btn ghost" data-design-open="list">設置一覧</button><button type="button" class="btn ghost" data-design-open="zones">区画割</button><button type="button" class="btn ghost" data-design-open="decks">甲板</button><button type="button" class="btn ghost" data-design-open="planned">想定搭載</button><button type="button" class="btn ghost" data-design-open="gunsys">システム設計</button><button type="button" class="btn ghost" data-design-open="performance">性能</button></nav>');
  dock.insertAdjacentHTML('beforeend','<div class="design-edit-footer" id="designEditFooter" data-design-edit-footer hidden></div>');
@@ -7137,7 +7318,7 @@ function start(hot) {
     window.claude.hot.snapshot(() => ({design: ship ? designUISavedDesign() : null, ui: {tab: st.tab, part: st.part, partTool: st.partTool, mirror: st.mirror, view: st.view, coded: st.coded, fit: st.fit, equipmentId:st.equipmentId,group:st.group,ped: st.ped,batteryCaliber:st.batteryCaliber,batteryGuns:st.batteryGuns}}));
   }
   Store.init();
-  window.__yard = {veObject: () => veObject(), designUI, designUIOpen: w => designUIOpen(w), designUIArm: () => designUIArm(), designUIClose: k => designUIClose(k), tool: () => tool(), get ship() { return ship; }, editorAuthoringReady: () => !!ship && ship.parts.filter(p=>C.isHullStructure(p)).every(editorHullReady), get stats() { return S; }, get retryTimer() { return renderRetryTimer; }, kickLoop: () => requestAnimationFrame(loop), st, draw: requestDraw, renderPanel: () => renderPanel(), fleet, fleetSetMode, renderHealth, restoreRenderer, view: () => view, setShip, C, pick, onTap, touch, eng, openExample, title: titleApi, meshStore, trial, trialCommand, trialStep: dt => trialStep(dt), trialCamera: dt => trialCamera(dt), trialStart: o => trialStart(o), trialJump: k => trialJump(k), spaceBattleLaunch: () => spaceBattleLaunch(), spaceStep: dt => spaceStep(dt), fleetAsset: k => fleetAsset(k), SYSTEMS, JUMP, shape: {state: shp, model: () => shpModel(), world: shpWorld, rings: () => shpRings()}};
+  window.__yard = {rooms: {room, voy, tick: s => voyTick(s)}, veObject: () => veObject(), designUI, designUIOpen: w => designUIOpen(w), designUIArm: () => designUIArm(), designUIClose: k => designUIClose(k), tool: () => tool(), get ship() { return ship; }, editorAuthoringReady: () => !!ship && ship.parts.filter(p=>C.isHullStructure(p)).every(editorHullReady), get stats() { return S; }, get retryTimer() { return renderRetryTimer; }, kickLoop: () => requestAnimationFrame(loop), st, draw: requestDraw, renderPanel: () => renderPanel(), fleet, fleetSetMode, renderHealth, restoreRenderer, view: () => view, setShip, C, pick, onTap, touch, eng, openExample, title: titleApi, meshStore, trial, trialCommand, trialStep: dt => trialStep(dt), trialCamera: dt => trialCamera(dt), trialStart: o => trialStart(o), trialJump: k => trialJump(k), spaceBattleLaunch: () => spaceBattleLaunch(), spaceStep: dt => spaceStep(dt), fleetAsset: k => fleetAsset(k), SYSTEMS, JUMP, shape: {state: shp, model: () => shpModel(), world: shpWorld, rings: () => shpRings()}};
   const boot = window.KSBoot, draft = readDraft(hot);
   const engineStart = YardEngineClient.start(boot ? null : collectSources(), boot ? {workerReady: boot.workerReady} : {});
   // 2026-11-27 (the trial of an Imperial or Venator dropped back to the title on an iPhone): measured in the browser, the background
@@ -10057,7 +10238,7 @@ const GUN_MODES={
  free:{name:'自由照準',short:'自由',note:'照準線の先、または照準に捉えた目標を狙います'},
  enemy:{name:'敵方固定',short:'敵固定',note:'視点を動かしても、捉えた目標（なければ最寄りの敵）を追い続けます'},
  home:{name:'初期位置固定',short:'初期位置',note:'砲塔を初期位置に戻して固定します。射撃は砲身の向きへ'}};
-const trial={on:false,gunMode:'free',gunTarget:null,paused:false,busy:false,asset:null,p:null,P:[0,0,0],V:[0,0,0],R:[1,0,0,0,1,0,0,0,1],w:[0,0,0],tele:1,throttle:0,rudder:0,sideWay:0,sideUse:0,sideHold:0,drive:null,pedal:null,pad:null,level:false,t:0,last:0,hud:0,vf:0,thrust:0,camMode:'ship',camF:null,rec:null,dust:null,warn:'',designCamera:null,
+const trial={on:false,gunMode:'free',gunTarget:null,paused:false,busy:false,asset:null,p:null,P:[0,0,0],V:[0,0,0],R:[1,0,0,0,1,0,0,0,1],w:[0,0,0],tele:1,throttle:0,rudder:0,drive:null,pedal:null,pad:null,level:false,t:0,last:0,hud:0,vf:0,thrust:0,camMode:'ship',camF:null,rec:null,dust:null,warn:'',designCamera:null,
  stick:{x:0,y:0},keyStick:{x:0,y:0},keys:new Set(),fire:false,fireKey:false,fireTap:0,turrets:[],launchers:[],bolts:[],missiles:[],fx:[],wrecks:[],targets:[],gun:null,rays:{busy:false,last:0},aim:null,lead:null,power:null,mslOrder:false,energy:null,powerMode:'propulsion',engF:0,thrustWant:0,sysKey:'coruscant',mode:'trial',vbolts:[],jump:null,navigation:null,flash:0,hitFlash:0,battle:null,battlePlan:null,fire2:false,fireKey2:false,weapon:null,rig:null,walk:null};
 const tv={dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len:a=>Math.hypot(a[0],a[1],a[2]),norm:a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l];},add:(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],scale:(a,k)=>[a[0]*k,a[1]*k,a[2]*k],sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]]};
 function trialRot(v,axis,ang){const c=Math.cos(ang),s=Math.sin(ang),d=tv.dot(axis,v),x=tv.cross(axis,v);return [v[0]*c+x[0]*s+axis[0]*d*(1-c),v[1]*c+x[1]*s+axis[1]*d*(1-c),v[2]*c+x[2]*s+axis[2]*d*(1-c)];}
@@ -10260,7 +10441,7 @@ function trialCruiseHTML(u){
 function trialReset(){
  const flown=trial.fly?trialFlyRestore():false;if(flown)setTimeout(()=>{if(trial.on)trialHudRemount();},0);
  trial.sky=null;trial.skyNow=undefined;trial.skySide=0;trial.skyIn=false;trial.skyHits=null;trial.resetGen=(trial.resetGen||0)+1;trial.planetBlast=null;trial.planetGone=null;
- if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{paused:false,noLock:false,gunPassed:null,noThrust:null,controlBrake:false,controlSpeed:null,recoilAt:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,sideWay:0,sideUse:0,sideHold:0,helm:null,course:null,banked:false,rollStick:false,zoom:false,zoomK:0,freeLook:null,watch:null,targetSeen:null,askedAt:null,skyTap:null,drive:null,pedal:null,pad:null,level:false,t:0,last:0,scrapeT:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],dying:[],puffs:[],shocks:[],blasts:[],booms:[],wounds:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null,air0:0,low:false,fell:0,land:null,chart:null,ruins:null,cityThru:null,field:trial.ground?{u:pose.P[0],v:pose.P[2],r:trialFieldR()}:null});if(typeof wreckSweep==='function')wreckSweep();if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
+ if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{controlBrake:false,controlSpeed:null,paused:false,noLock:false,gunPassed:null,noThrust:null,recoilAt:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,helm:null,course:null,feet:null,keyFeet:0,padFeet:0,rollStick:false,zoom:false,zoomK:0,freeLook:null,watch:null,targetSeen:null,askedAt:null,skyTap:null,drive:null,pedal:null,pad:null,level:false,t:0,last:0,scrapeT:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],dying:[],puffs:[],shocks:[],blasts:[],booms:[],wounds:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null,air0:0,low:false,fell:0,land:null,chart:null,ruins:null,cityThru:null,field:trial.ground?{u:pose.P[0],v:pose.P[2],r:trialFieldR()}:null});if(typeof wreckSweep==='function')wreckSweep();if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
  trial.rec={top:0,accel:null,run:null,turn:null,turnSpeed:0};trial.gun={shots:0,hits:0,kills:0,missiles:0};for(const l of trial.launchers){l.reload=0;l.queue=0;l.next=0;if(l.ammo0!=null)l.ammo=l.ammo0;}
  // The charging banks start full; their size is one volley per gun (more where a gun stores extra salvos).
  const bank=trial.p.wCap||trial.turrets.reduce((n,t)=>n+t.power*t.cycle*t.charge/TT_J,0);trial.energy={E:bank,cap:bank};trial.engF=0;trial.thrustWant=0;trial.mainThrustShare=0;trial.steeringWant=0;trial.turnUse=0;trial.power=null;trial.propulsion=null;
@@ -10752,7 +10933,7 @@ async function trialStart(opts={}){
  requestAnimationFrame(()=>{requestDraw();});loadHideSoon();
 }
 function trialStop(){
- if(!trial.on)return;if(trial.battle?.me)delete trial.battle.me.trackId;/* regression review 2026-12-04 */if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.sky=null;trial.skyNow=undefined;trial.hitcam=null;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;if(typeof trialWeaponSwitchBack==='function')trialWeaponSwitchBack();trial.rig=trial.walk=trial.weapon=trial.weaponSets=trial.weaponSwitch=null;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};trial.helm=trial.course=trial.watch=trial.freeLook=trial.targetSeen=null;trial.zoom=false;trial.zoomK=0;if(document.pointerLockElement)document.exitPointerLock?.();
+ if(!trial.on)return;if(trial.battle?.me)delete trial.battle.me.trackId;/* regression review 2026-12-04 */if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.sky=null;trial.skyNow=undefined;trial.hitcam=null;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;if(typeof trialWeaponSwitchBack==='function')trialWeaponSwitchBack();trial.rig=trial.walk=trial.weapon=trial.weaponSets=trial.weaponSwitch=null;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};trial.feet=null;trial.keyFeet=trial.padFeet=0;trial.helm=trial.course=trial.watch=trial.freeLook=trial.targetSeen=null;trial.zoom=false;trial.zoomK=0;if(document.pointerLockElement)document.exitPointerLock?.();
  document.body.classList.remove('trial-on');const hud=$('#trialHud');hud.hidden=true;hud.innerHTML='';hud.classList.remove('spectate');if(view)view.renderScale=1;
  if(view){if(trial.designCamera){view.cam=trial.designCamera.cam;view.off=trial.designCamera.off;}delete view.cam.frame;delete view.cam.far;delete view.cam.near;}
  trial.modelSeq=(trial.modelSeq||0)+1;try{YardEngineClient.post({type:'trialEnd'});}catch(e){}
@@ -10790,12 +10971,8 @@ function trialRateBase(p,craft){
 }
 function trialMaxRates(){if(trial.walk)return [0,trial.walk.w.turn,0];const p=trial.p,b=trialRateBase(p,trial.craft),k=Math.min(1,Math.abs(trial.vf)/Math.max(1,p.maxSpeed)),sf=trial.craft?.75+.25*k:.45+.55*k;return [b.roll,b.yaw*sf,b.pitch*sf];}
 // Touch stick and held keys: the larger deflection on each axis wins.
-// 2026-12-28 (user「スラスターによる横移動もできるようにしたら…」; docs/side-thrust-2026-12-28.md) A ship pushed sideways on its manoeuvring thrusters while a button or a key is held, its bow kept: -1 to port, 1 to starboard. Let go, the thrusters take that way off again (C.sideStep). trial.sideWay: m/s to starboard now.
-function trialSideInput(){if(trial.ground||trial.craft||trial.walk||trial.land||trial.spectate)return 0;const k=c=>trial.keys?.has(c)?1:0;return C.clamp((trial.sideHold||0)+k('Period')-k('Comma'),-1,1);}
-function trialSideStep(unit,starboard,dt,share=1,want=trialSideInput()){
- if(!unit||unit.out||unit.dead||trial.ground||trial.craft||!want&&!trial.sideWay){trial.sideWay=0;return null;}
- const had=C.sideLeft({sideV:trial.sideWay},trial.V,starboard),q=C.sideStep(unit,had,want*1e6/* as fast as they push it */,dt,share/* what the turn leaves of them */);trial.sideWay=Math.abs(q.v)>.05?q.v:0;return {had,...q};
-}
+// 2026-12-30 (user「右、左をロール、そしてラダーペダルを入れる形に操作を変えたい」; docs/control-ui-2026-12-28.md): a craft's stick to the side rolls it, and its nose goes left and right by the two pedals: a finger on them (trial.feet), Q and E, or L1 and R1; the most of these counts. −1 left to 1 right.
+function trialFeetInput(){const f=trial.feet,k=x=>Number.isFinite(x)?x:0;return !trial.craft||trial.ground?0:C.clamp([f?k(f.r)-k(f.l):0,k(trial.keyFeet),k(trial.padFeet)].reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a),-1,1);}
 function trialStickInput(){const a=trial.stick,b=trial.keyStick,pick=(x,y)=>Math.abs(x)>=Math.abs(y)?x:y;return {x:C.clamp(pick(a.x,b.x),-1,1),y:C.clamp(pick(a.y,b.y),-1,1)};}
 function trialSystemsUnit(){
  if(trial.battle?.me)return trial.battle.me;
@@ -10822,14 +10999,9 @@ function trialLauncherPowered(l){
 function trialPropulsionMotion(unit=trialSystemsUnit()){
  return unit&&typeof C.propulsionMotion==='function'?C.propulsionMotion(unit):{acc0:0,acc:0,turn:0};
 }
-function trialThrottleCommand(){return trial.still?0/* #181 */:trial.drive&&trial.ground?C.clamp(trial.throttle||0,-1,1)/* 2026-12-26 by the pedals: backwards too */:Number.isFinite(trial.throttle)?C.clamp(trial.throttle,trial.ground?0:-1/* 2026-12-28 under 0: reverse thrust */,1):C.clamp(Number(TRIAL_TELEGRAPH[trial.tele]?.[1])||0,-.25,1);}
-// 2026-12-28 (user「逆噴射の後退ができるようにして」; docs/reverse-thrust-2026-12-28.md): under 0 the engines push the ship astern, with the thrust it is braked with (the same as ahead: propulsionTargetAcceleration has one figure for every direction).
-// from: the throttle at the beginning of this touch, key press or trigger pull. One of them never goes through 0: it stops there, and the next one goes on to the other side, so nobody backs off by pulling the lever down to stop.
-function trialSetThrottle(value,from=0){if(!Number.isFinite(value))return;trial.throttle=C.clamp(value,trial.ground||from>0?0:-1,from<0?0:1);}
-function trialThrottleKeys(dt){if(!(dt>0)||!trial.keys)return;const up=trial.keys.has('KeyW')||trial.keys.has('ArrowUp'),down=trial.keys.has('KeyS')||trial.keys.has('ArrowDown'),pad=trial.pad?.thr||0/* the gamepad's triggers, held */,go=up!==down?up?1:-1:up?0:pad,dir=Math.sign(go);if(!dir){trial.thrHold=null;return;}if(trial.thrHold?.dir!==dir)trial.thrHold={dir,from:trialThrottleCommand()};trialSetThrottle(trialThrottleCommand()+go*.35*dt,trial.thrHold.from);}
-// The lever: 0 to 100 ahead over its upper two thirds, astern over the lower third (its -50 is full astern), so that ahead keeps its fineness on a phone.
-const TRIAL_LEVER_ASTERN=50,trialLeverOf=t=>t<0?t*TRIAL_LEVER_ASTERN:t*100;
-const trialThrottleText=t=>`${t<0?'後退':'前進'} ${Math.round(Math.abs(t)*100)}%`;
+function trialThrottleCommand(){return trial.still?0/* #181 */:trial.drive&&trial.ground?C.clamp(trial.throttle||0,-1,1)/* 2026-12-26 by the pedals: backwards too */:Number.isFinite(trial.throttle)?C.clamp(trial.throttle,0,1):C.clamp(Number(TRIAL_TELEGRAPH[trial.tele]?.[1])||0,-.25,1);}
+function trialSetThrottle(value){if(!Number.isFinite(value))return;trial.throttle=C.clamp(value,0,1);}
+function trialThrottleKeys(dt){if(!(dt>0)||!trial.keys)return;const up=trial.keys.has('KeyW')||trial.keys.has('ArrowUp'),down=trial.keys.has('KeyS')||trial.keys.has('ArrowDown');if(up!==down)trialSetThrottle(trialThrottleCommand()+(up?1:-1)*.35*dt);}
 // 2026-12-26 (user「地上兵器はスロットル、ブレーキ、ハンドルにした方がいいかも」「スロットルではなくアクセル」; docs/ground-controls-2026-12-26.md): a vehicle that moves on the ground is driven by an accelerator, a brake and a wheel. The pedals move
 // trial.throttle and the wheel trial.rudder, which the drives obeyed before: the pace of legs and wheels, the thrust of nozzles. trial.pedal, trial.pad: what the fingers and the gamepad hold down now (go, brake: 0 to 1, steer: -1 left to 1 right; null: not touched).
 // trial.drive is there from the first touch on: {steer, back: the brake was put down again at a stand and drives backwards, held: it is down}. ★ lock: seconds from straight on to full lock by a key. still: slower than this share of its pace (m/s with nozzles) it counts as standing.
@@ -10882,8 +11054,8 @@ function trialStep(dt){
  if(Math.abs(stick.x)>.05||Math.abs(stick.y)>.05)trial.level=false;
  // A craft's stick is shaped (gentle near the centre) so its fast rates still allow fine aim.
  const sh=v=>cr?v*(.35+.65*v*v):v,tau=trialRateBase(p,cr).tau,lg=Math.min(cr?3:.9,.9/tau);/* 2026-12-26 no quicker than the ship can stop at the level */
- const turns=cr&&!trial.ground&&typeof trialBankTurn==='function',want=blocked?[0,0,0]:[sh(turns?trial.keyStick.x:stick.x)*max[0],(typeof trialHelm==='function'?trialHelm():trial.rudder/2)*max[1],sh(stick.y)*max[2]];
- if(turns&&!blocked)trialBankTurn(want,a,max,sh(trialTurnInput()),lg);if(trial.course&&!blocked)trialCourseStep(want,a,max,lg,tv.dot(trial.V,a.f)/Math.max(1,tv.len(trial.P)));/* 2026-12-28 */
+ const want=blocked?[0,0,0]:[sh(stick.x)*max[0],C.clamp((typeof trialHelm==='function'?trialHelm():trial.rudder/2)+(typeof trialFeetInput==='function'?sh(trialFeetInput()):0),-1,1)*max[1],sh(stick.y)*max[2]];
+ if(trial.course&&!blocked)trialCourseStep(want,a,max,lg,tv.dot(trial.V,a.f)/Math.max(1,tv.len(trial.P)));/* 2026-12-28 */
  if(trial.level&&!blocked){const sink=tv.dot(trial.V,a.f)/Math.max(1,tv.len(trial.P));/* 2026-12-26 the horizon turns away under a ship that runs on (its way ahead over the distance to the centre, rad/s): the level is held against it, or near its top speed the ship hung a quarter of a degree high and the levelling never came to its end */want[0]=C.clamp(-a.bank*lg,-max[0],max[0]);want[2]=C.clamp(-a.pitch*lg-sink,-max[2]||-.01,max[2]||.01);if(Math.abs(a.bank)<.003&&Math.abs(a.pitch)<.003&&Math.abs(trial.w[0])<.003&&Math.abs(trial.w[2]+sink)<.003){trial.level=false;trial.w[0]=trial.w[2]=0;}}
  // 2026-12-26 (user「回転したらそのままではなく逆方向の力をかけて慣性でそのまま回らないように(FBY的な)」): the turn is flown by wire. The controls order a rate; the thrusters work with their full force (from rest to the full rate in
  // tau) until the ship has it, against the turn too as soon as the controls are let go, and ease off only within `near` of the full rate ★. Their force was asked for in the measure of what was still missing, and the rate then closed in
@@ -10893,24 +11065,20 @@ function trialStep(dt){
  // RCS can use the same paid propulsion budget without lighting the main drive.
  const planned=trialPropulsionMotion(),command=blocked?0:trialThrottleCommand(),main=Math.abs(command),steering=C.clamp(Math.max(...want.map((v,i)=>Math.abs(v-trial.w[i])/Math.max(.001,max[i])))/near,0,1),fed=activeUnit&&typeof C.attitudeFed==='function'?C.attitudeFed(activeUnit):0,total=fed>0?main/* 2026-12-26 the thrusters turn it on their own supply (turnUse): the engines are asked for nothing more (they ran at full for it, for nothing: physics review) */:Math.max(main,steering);
  trial.steeringWant=steering;trial.turnUse=blocked?0:C.clamp(Math.max(steering,...trial.w.map((v,i)=>Math.abs(v)/Math.max(.001,max[i]))),0,1);/* 2026-12-05 the manoeuvring thrusters draw while the ship turns or is asked to */trial.mainThrustShare=planned.acc0>0&&total>0?main/total:0;trial.thrustWant=planned.acc0>0?total:0;if(trial.controlBrake&&planned.acc0>0&&!blocked){trial.mainThrustShare=1;trial.thrustWant=1;}/* 2026-12-09 #97 braking to the controlled speed: the engines at their rating, whatever the lever says */
-  if(trial.sideUse)trial.turnUse=C.clamp(trial.turnUse+trial.sideUse,0,1);/* 2026-12-28 what the push to the side took in the last step */
  if(trial.walk)trial.steeringWant=trial.turnUse=trial.mainThrustShare=trial.thrustWant=0;/* 2026-12-24 on foot neither the engines nor the thrusters are asked for anything */
  const unit=trialSystemsUnit();if(unit)unit.mainThrustShare=trial.mainThrustShare;if(typeof trialStowUpdate==='function')trialStowUpdate(unit);/* (as trialSystemsUnit elsewhere: harnesses that run the step alone have no HUD part) */
  trialGunnery(dt);if(trial.sway)trialRockStep(dt);
  const disabled=!!(unit?.out||unit?.dead);if(disabled){trial.w=[0,0,0];trial.turnUse=0;trial.mainThrustShare=0;trial.thrustWant=0;}
  if(trial.walk){trialWalkMove(dt,disabled);return;}
- if(trial.landFold&&typeof trialLandFolds==='function')trialLandFolds(dt);if(trial.land&&typeof trialLandMove==='function'&&trialLandMove(dt,disabled)){trial.sideWay=trial.sideUse=0;return;}/* 2026-12-27 it comes down, stands on its legs or rises */
+ if(trial.landFold&&typeof trialLandFolds==='function')trialLandFolds(dt);if(trial.land&&typeof trialLandMove==='function'&&trialLandMove(dt,disabled))return;/* 2026-12-27 it comes down, stands on its legs or rises */
  const motion=trialPropulsionMotion(),control=Math.max(motion.turn>0?C.clamp(motion.turn,0,1):0,unit&&!disabled?fed:0)/* 2026-12-26 the thrusters have their own supply: it is theirs whatever the lever and the heat control leave the engines; without a working engine a ship does not turn, as before */;for(let i=0;i<3;i++){const most=Math.abs(max[i])*dt/tau*control,gap=want[i]-trial.w[i];trial.w[i]=control>0&&Math.abs(gap)<=Math.max(most,Math.abs(max[i])*1e-3)?want[i]:trial.w[i]+Math.sign(gap)*most;}
  // roll about forward, yaw (positive = starboard) about -up, pitch about starboard
  const om=tv.add(tv.add(tv.scale(a.f,trial.w[0]),a.u,-trial.w[1]),a.r,trial.w[2]),mag=tv.len(om);
  if(mag>1e-9){const ax=tv.scale(om,1/mag),ang=mag*dt;trial.R=trialFrame(trialRot(a.f,ax,ang),trialRot(a.u,ax,ang));}
  // The shared integrator applies finite paid thrust and mass-dependent drag.
- const f=trialCol(trial.R,0);if(!trial.ground&&command<0)trial.astern=true;else if(trial.ground||!(tv.dot(trial.V,f)<0))trial.astern=false;/* 2026-12-28 backing on purpose, until that way is off it, whatever the throttle does meanwhile */
- const starboard=trialCol(trial.R,2),side=typeof trialSideStep==='function'?trialSideStep(unit,starboard,dt,1-(trial.steeringWant||0)):null,V0=side?.had?tv.add(trial.V,starboard,-side.had):trial.V;trial.sideUse=side?.use||0;
- const lift=unit&&!trialSys().noBody?C.liftStep(unit,dt):1/* 2026-12-02 with no body there is no lift to lose (physics review: the flown ship was shot down after 180 s without power) *//* v30 stepped every step, so it comes back with the power (reviews 2026-11-19) */,acceleration=unit?.out?trialSys().noBody?[0,0,0]:tv.scale(C.planetGravity({center:[0,0,0],radius:trialSys().planet.radius},trial.P),1-lift)/* v30 the planet's gravity, as far as the lift has faded */:trialControlAccel(unit,tv.scale(f,Math.sign(command)*Math.max(0,motion.acc)*trial.mainThrustShare),motion,dt)/* 2026-12-09 #97 the controlled speed, stowed */,falling=!trialSys().noBody&&!!unit?.out&&lift<1&&!!C.liftPowerless?.(unit),vFall=falling?tv.add(trial.V,acceleration,dt):null,next=falling?{velocity:vFall,displacement:tv.scale(vFall,dt)}/* user decision 2026-11-19「他の艦に合わせる」: a hull without power falls freely as its lift fades, without the resistance that bounds a ship under way, as C.planetFall has it for every other ship */:C.integratePropulsionMotion(unit,V0,acceleration,dt,{astern:!!trial.astern,forward:trial.drive&&trial.ground&&(trial.drive.back||trial.vf<-1e-6)?tv.scale(f,-1)/* 2026-12-26 driven backwards, its way follows the stern: along the bow it was turned about and ran forward */:f});
+ const f=trialCol(trial.R,0),lift=unit&&!trialSys().noBody?C.liftStep(unit,dt):1/* 2026-12-02 with no body there is no lift to lose (physics review: the flown ship was shot down after 180 s without power) *//* v30 stepped every step, so it comes back with the power (reviews 2026-11-19) */,acceleration=unit?.out?trialSys().noBody?[0,0,0]:tv.scale(C.planetGravity({center:[0,0,0],radius:trialSys().planet.radius},trial.P),1-lift)/* v30 the planet's gravity, as far as the lift has faded */:trialControlAccel(unit,tv.scale(f,Math.sign(command)*Math.max(0,motion.acc)*trial.mainThrustShare),motion,dt)/* 2026-12-09 #97 the controlled speed, stowed */,falling=!trialSys().noBody&&!!unit?.out&&lift<1&&!!C.liftPowerless?.(unit),vFall=falling?tv.add(trial.V,acceleration,dt):null,next=falling?{velocity:vFall,displacement:tv.scale(vFall,dt)}/* user decision 2026-11-19「他の艦に合わせる」: a hull without power falls freely as its lift fades, without the resistance that bounds a ship under way, as C.planetFall has it for every other ship */:C.integratePropulsionMotion(unit,trial.V,acceleration,dt,{forward:trial.drive&&trial.ground&&(trial.drive.back||trial.vf<-1e-6)?tv.scale(f,-1)/* 2026-12-26 driven backwards, its way follows the stern: along the bow it was turned about and ran forward */:f});
  // v24 Turning, speeding up and braking throw the batteries' aim off (C.AIM_MODEL), read on the next gunnery step.
  if(C.aimMotion)trial.aimMotion=C.aimMotion(Math.max(...[0,1,2].map(i=>Math.abs(trial.w[i])/Math.max(1e-6,max[i]||0))),motion.acc0>0?tv.len(acceleration)/motion.acc0:0);
- if(side){next.velocity=tv.add(next.velocity,starboard,side.v);next.displacement=tv.add(next.displacement,starboard,side.gone);}
  trial.V=next.velocity;trial.P=tv.add(trial.P,next.displacement);trial.t+=dt;
  if(unit?.inAir&&!unit.out&&typeof C.airTurnKeep==='function')trial.V=tv.scale(trial.V,C.airTurnKeep(unit,Math.hypot(trial.w[1],trial.w[2])*dt));
 trial.thrust=trialMainOutput(unit);trial.engF=trial.thrust;
@@ -11533,8 +11701,10 @@ function trialAdaptScale(real){
 // Brackets over the target buoys and, in a battle, over every other ship (with
 // its shield bar: damage is by module, so no hull bar), as in a naval HUD; off-screen ones are hidden.
 const shipShort=n=>String(n||'').split('｜')[0];
+// Where the instruments lie on the page, asked once in a run of the page: what is moved within them does not move them, but asking after it had the browser lay the whole page out again (2026-12-29).
+function trialHudRect(hud){if(hud._at)return hud._at;const r=hud.getBoundingClientRect();if(typeof queueMicrotask==='function'){hud._at=r;queueMicrotask(()=>{hud._at=null;});}return r;}
 function trialMarkers(){
- const hud=$('#trialHud'),box=hud?.querySelector('.th-tmarks');if(!box||!view)return;const rect=view.canvas.getBoundingClientRect(),hr=hud.getBoundingClientRect(),eye=view.eye(),B=trial.battle,items=[],seen=new Set();
+ const hud=$('#trialHud'),box=hud?.querySelector('.th-tmarks');if(!box||!view)return;const rect=view.canvas.getBoundingClientRect(),hr=trialHudRect(hud),eye=view.eye(),B=trial.battle,items=[],seen=new Set();
  if(trial.jump?.phase!=='tunnel'&&!trial.jump?.follow){
   for(const t of trial.targets)if(t.alive&&!t.ship)items.push({id:'d'+t.id,pos:t.pos,cls:'',t});
   if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null&&trial.specCam!=='fleet'/* 2026-12-28 the fleet view follows nobody: every ship has its mark */||B.spectate&&B.rts&&(u.warp&&u.warp.t<0||!u.team&&B.arrive?.get(u.id)?.t<.9)/* not out of hyperspace yet, or still coming in (spaceDrawUnits): nothing stands at its place */)continue;if(B.rts&&!voy3DSeen(u)/* Q-4 2026-12-07: flying too, not only watching */){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
@@ -11611,18 +11781,19 @@ function hitcamDraw(g,W,H,p,rec,k,o={}){
  // Title left, source right when both fit; otherwise the source takes a second
  // line, or on a card too short for that, both share one line, each cut with an
  // ellipsis (long ship names).
- const tw=Math.max(1,W-16),title=o.title||'被弾リプレイ',sub=o.sub||'',crowded=!!sub&&g.measureText(title).width+fz+g.measureText(sub).width>tw,twoLines=crowded&&H-(fz*2+15)-(fz*2+16)>=48;
+ // 2026-12-30 (user「邪魔、右上に移して」; docs/control-ui-2026-12-28.md) small: the card over the picture of a flight. Its lines are few and none lies on another: no names beside the parts (the worst hurt one is named below), the source on the left hand side of nothing.
+ const small=H<170,tw=Math.max(1,W-16),title=o.title||'被弾リプレイ',sub=small?'':o.sub||'',crowded=!!sub&&g.measureText(title).width+fz+g.measureText(sub).width>tw,twoLines=crowded&&H-(fz*2+15)-(fz*2+16)>=48;
  if(twoLines){g.fillStyle='#9fd6ff';g.fillText(hitcamFit(g,title,tw),8,6);g.fillStyle='#c9d3da';g.fillText(hitcamFit(g,sub,tw),8,fz+9);}
  else{const t1=crowded?hitcamFit(g,title,Math.max(tw*.55,tw-fz-g.measureText(sub).width)):title;g.fillStyle='#9fd6ff';g.fillText(t1,8,6);
   if(sub){g.fillStyle='#c9d3da';g.textAlign='right';g.fillText(crowded?hitcamFit(g,sub,Math.max(0,tw-fz-g.measureText(t1).width)):sub,W-8,6);g.textAlign='left';}}
  // The drawing area keeps a minimum size so a short card never gives a negative box.
- const top=fz+12+(twoLines?fz+3:0),bot=fz*2+16,bw=Math.max(16,W-24),bh=Math.max(16,H-top-bot),asp=mk?mk.w/mk.h:(view==='top'?2.4:4),box=bw/bh>asp?{w:bh*asp,h:bh}:{w:bw,h:bw/asp};box.x=(W-box.w)/2;box.y=top+(bh-box.h)/2;
+ const top=fz+12+(twoLines?fz+3:0),bot=fz*2+(small?11:16),bw=Math.max(16,W-24),bh=Math.max(16,H-top-bot),asp=mk?mk.w/mk.h:(view==='top'?2.4:4),box=bw/bh>asp?{w:bh*asp,h:bh}:{w:bw,h:bw/asp};box.x=(W-box.w)/2;box.y=top+(bh-box.h)/2;
  const cuts=p.sectionCuts||[.2,.4,.6,.8],si=rec.sec,a0=si>0?cuts[si-1]:0,a1=si<cuts.length?cuts[si]:1;
  // Hull silhouette, the struck section lit.
  g.save();g.imageSmoothingEnabled=true;if(mk){g.globalAlpha=.55;g.drawImage(mk.cv,box.x,box.y,box.w,box.h);g.globalAlpha=1;g.save();g.beginPath();g.rect(box.x+a0*box.w,box.y-2,(a1-a0)*box.w,box.h+4);g.clip();g.globalAlpha=.55;g.drawImage(mk.cv,box.x,box.y,box.w,box.h);g.restore();}
  else{g.fillStyle='rgba(110,176,220,.35)';g.beginPath();g.ellipse(box.x+box.w/2,box.y+box.h/2,box.w/2,box.h/2,0,0,Math.PI*2);g.fill();}g.restore();
  g.strokeStyle='rgba(150,200,230,.22)';g.setLineDash([3,4]);for(const c of cuts){const x=box.x+c*box.w;g.beginPath();g.moveTo(x,box.y-3);g.lineTo(x,box.y+box.h+3);g.stroke();}g.setLineDash([]);
- g.fillStyle='rgba(160,200,225,.6)';g.font=`600 ${fz*.85}px `+font.split('px ')[1];g.fillText('艦首 ▶',box.x+box.w-fz*3.3,box.y+box.h+3);g.font=font;
+ if(!small){g.fillStyle='rgba(160,200,225,.6)';g.font=`600 ${fz*.85}px `+font.split('px ')[1];g.fillText('艦首 ▶',box.x+box.w-fz*3.3,box.y+box.h+3);g.font=font;}
  const P=(at,y,z)=>[box.x+at*box.w,view==='top'?box.y+(z+1)/2*box.h:box.y+(1-(y+1)/2)*box.h];
  // Every module faintly; the struck section's brighter.
  const mods=p.modules||[],hitIdx=new Map(rec.path.map((s,n)=>[s.i,n]));
@@ -11647,18 +11818,21 @@ function hitcamDraw(g,W,H,p,rec,k,o={}){
  rec.path.forEach((s,n)=>{acc+=segs[n]||0;const reached=tot>0?kRun*tot>=acc-1e-6:k>.4,m=mods[s.i]||{},[x,y]=P(s.at,s.y,s.z),r=Math.max(3,Math.min(12,(m.r||.006)*box.w)),wrecked=s.after<=0&&s.before>0;
   g.fillStyle=HITCAM_COL[s.k]||HITCAM_COL.other;g.globalAlpha=reached?1:.7;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();g.globalAlpha=1;
   if(reached){g.strokeStyle=wrecked?'#ff3b30':'#ffb347';g.lineWidth=2;g.beginPath();g.arc(x,y,r+2.5,0,Math.PI*2);g.stroke();if(wrecked){g.beginPath();g.moveTo(x-r,y-r);g.lineTo(x+r,y+r);g.moveTo(x+r,y-r);g.lineTo(x-r,y+r);g.stroke();}
-   labels.push({x,y,r,text:`${s.name} ${wrecked?'破壊':s.before<=0?'（既に破壊）':Math.round(s.before*100)+'→'+Math.round(Math.max(0,s.after)*100)+'%'}`,bad:wrecked});}});
+   labels.push({x,y,r,text:`${s.name} ${hitcamHurt(s)}`,bad:wrecked,worth:s.before<=0?-1:s.before-Math.max(0,s.after)});}});
  // fire and detonation at the end
  if(kEnd>0){const last=pts[pts.length-1];if(rec.boom){const R=10+kEnd*Math.max(30,box.h*.45);g.strokeStyle=`rgba(255,200,120,${1-kEnd})`;g.lineWidth=3;g.beginPath();g.arc(last[0],last[1],R,0,Math.PI*2);g.stroke();}
   if(rec.fire||rec.boom){const t=performance.now()/120;for(let q=0;q<3;q++){const x=last[0]+(q-1)*7,h=9+4*Math.sin(t+q*2);g.fillStyle=q===1?'#ffd25a':'#ff7a2e';g.beginPath();g.moveTo(x-4,last[1]+4);g.quadraticCurveTo(x-5,last[1]-h*.4,x,last[1]-h);g.quadraticCurveTo(x+5,last[1]-h*.4,x+4,last[1]+4);g.closePath();g.fill();}}}
- // labels beside their modules, kept apart
- g.font=`600 ${fz*.92}px `+font.split('px ')[1];const used=[];
- for(const L of labels){const w=textWidthEst(L.text,fz*.92)+6;let lx=L.x+L.r+5,ly=L.y-fz*.5;if(lx+w>W-4)lx=L.x-L.r-5-w;for(const u of used)if(lx<u[2]&&lx+w>u[0]&&ly<u[3]&&ly+fz>u[1])ly=u[3]+1;used.push([lx,ly,lx+w,ly+fz]);g.fillStyle='rgba(6,11,16,.75)';g.fillRect(lx-2,ly-1,w,fz+2);g.fillStyle=L.bad?'#ff8a7a':'#ffd7a0';g.fillText(L.text,lx+1,ly);}
+ // labels beside their modules, kept apart: the worst hurt first, and those there is no room for above the caption are left out
+ g.font=`600 ${fz*.92}px `+font.split('px ')[1];const used=[],floor=H-bot;
+ if(!small)for(const L of labels.sort((a,b)=>b.worth-a.worth)){const w=textWidthEst(L.text,fz*.92)+6;let lx=L.x+L.r+5,ly=Math.max(top,Math.min(floor-fz-2,L.y-fz*.5));if(lx+w>W-4)lx=L.x-L.r-5-w;const over=()=>used.find(u=>lx<u[2]&&lx+w>u[0]&&ly<u[3]&&ly+fz>u[1]);for(let n=0,u;n<8&&(u=over());n++)ly=u[3]+1;if(ly+fz>floor||over())continue;used.push([lx,ly,lx+w,ly+fz]);g.fillStyle='rgba(6,11,16,.75)';g.fillRect(lx-2,ly-1,w,fz+2);g.fillStyle=L.bad?'#ff8a7a':'#ffd7a0';g.fillText(L.text,lx+1,ly);}
  // caption
  g.font=font;g.fillStyle='#dfe7ec';const pen=rec.path.length>0,face=C.COMBAT_FACE[f]||'',secN=C.SECTION_NAMES[si]||'';
- g.fillText(`${face} ${secN}　装甲 ${(+rec.thick||0).toFixed(2)} m${k>=.18?(pen?' → 貫通':' → 非貫通'):''}`,8,H-bot+4);
- if(kEnd>0||k>.6){const lost=[...rec.path,...(rec.plates||[])/* 2026-12-24 #205 the plates inside, after the modules */].filter(s=>s.after<=0&&s.before>0).map(s=>s.name),tail=[lost.length?lost.slice(0,2).join('・')+' 破壊':rec.path.length?'損傷':'',rec.boom?{reactor:'炉心誘爆',fuel:'反応物誘爆',magazine:'弾薬庫誘爆'}[rec.boom]||'誘爆':'',rec.fire?'火災発生':''].filter(Boolean).join(' · ');g.fillStyle=rec.boom||lost.length?'#ff9f8a':'#c9d3da';g.fillText(tail||'区画構造に損傷',8,H-bot+4+fz+3);}
+ const thick=+rec.thick||0,met=thick>=.005?`　装甲 ${thick.toFixed(2)} m`:''/* no plating there: nothing to say of it */,out=k>=.18?pen?' → 貫通':' → 非貫通':'',said=`${face} ${secN}${met}${out}`;g.fillText(g.measureText(said).width<=tw?said:hitcamFit(g,`${face} ${secN}${out}`,tw),8,H-bot+4);
+ if(kEnd>0||k>.6){const lost=[...rec.path,...(rec.plates||[])/* 2026-12-24 #205 the plates inside, after the modules */].filter(s=>s.after<=0&&s.before>0).map(s=>s.name),tail=[lost.length?lost.slice(0,2).join('・')+' 破壊':rec.path.length?hitcamWorst(rec.path):'',rec.boom?{reactor:'炉心誘爆',fuel:'反応物誘爆',magazine:'弾薬庫誘爆'}[rec.boom]||'誘爆':'',rec.fire?'火災発生':''].filter(Boolean).join(' · ');g.fillStyle=rec.boom||lost.length?'#ff9f8a':'#c9d3da';g.fillText(hitcamFit(g,tail||'区画構造に損傷',tw),8,H-bot+4+fz+3);}
 }
+// What a part has left after the hit. A hit that takes less than half a thousandth of it is told as such: 「100→100%」 said nothing (the records keep three places).
+function hitcamHurt(s){if(s.after<=0&&s.before>0)return '破壊';if(s.before<=0)return '（既に破壊）';const a=s.before*100,b=Math.max(0,s.after)*100,f=x=>a-b<1.5?x.toFixed(1):String(Math.round(x));return a-b<.05?'わずかに損傷':`${f(a)}→${f(b)}%`;}
+function hitcamWorst(path){const s=path.reduce((m,q)=>q.before-q.after>m.before-m.after?q:m);return `${s.name} ${hitcamHurt(s)}${path.length>1?` ほか${path.length-1}`:''}`;}
 // Queue of replays for the 3D view: what the piloted (or followed) ship takes
 // and deals. Notable hits (a module wrecked, a fire, a detonation) go first;
 // the rest only when nothing has been shown for a while.
@@ -11759,9 +11933,9 @@ function trialHudHTML(){
  <div class="th-card th-figures" id="thOwn" hidden><dl class="th-read th-att">${cell('方位','head','090°')}${cell('ピッチ','pitch','0.0°')}${cell('ロール','bank','0.0°')}${cell('大気','air','0%',' data-th-air hidden')}${cell('巡航推力','aircruise','0%',' data-th-air hidden title="この推力で、ここでの最高速度の9割に届きます。それ以上の推力は、旋回や上昇で失う速さを取り戻すのに効きます。"')}</dl>
  <div class="th-meters"><div class="th-load" data-th-load role="meter" aria-label="炉心負荷" aria-valuemin="0" aria-valuemax="150" aria-valuenow="0" title="炉心負荷（使用中の電力÷現在の発電可能出力・全反応炉）"><div class="th-load-bar"><i data-th="loadbar"></i><b class="th-load-full"></b></div><small data-th="load">炉心 —</small></div><div class="th-load th-heatg" data-th-heat role="meter" aria-label="蓄熱" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="th-load-bar"><i data-th="heatbar"></i></div><small data-th="heat">蓄熱 —</small></div></div>
  <div class="th-gstat" data-th="gunstat"></div>${trial.mode==='battle'||trial.pat?'<div class="th-self" data-th="self"></div>':''}</div>
- ${lever(`<div class="th-lever" data-th-lever><div class="slot" aria-hidden="true"><i class="real" data-th="speedbar"></i><i class="fill" data-th="leverfill"></i><i class="grip" data-th="grip"></i></div><div class="stops" data-th="stops" aria-hidden="true"></div><input type="range" data-th-throttle min="${trial.ground?0:-TRIAL_LEVER_ASTERN}" max="100" step="0.1" value="${trialLeverOf(trialThrottleCommand())}" aria-label="${trial.ground?'スロットル出力（0%から100%）':'スロットル（下の端は後退）'}" aria-valuetext="${trialThrottleText(trialThrottleCommand())}" orient="vertical"><b class="th-dmid" data-th="tele">出力0%</b></div>`)}
- ${air(`<div class="th-stick" data-th-stick role="slider" aria-label="${craft?'操縦桿':'舵'}" aria-description="${craft?'左右に倒すと、機体を傾けて曲がる。上へ押すと機首下げ、下へ引くと機首上げ。離すと水平に戻る。':'左右で舵、上へ押すと艦首下げ、下へ引くと艦首上げ。離すと回転が止まる。'}" title="${craft?'左右に倒すと、機体を傾けて曲がる。上へ押すと機首下げ、下へ引くと機首上げ。離すと水平に戻る。':'左右で舵、上へ押すと艦首下げ、下へ引くと艦首上げ。離すと回転が止まる。'}" aria-valuetext="中立"><span class="lab up">下げ</span><span class="lab down">上げ</span><span class="lab left">${craft?'左':'取舵'}</span><span class="lab right">${craft?'右':'面舵'}</span><i class="knob"></i></div>
- <div class="th-above">${craft?'':`<div class="th-side" title="押している間、向きを変えずに横へ寄る（, と .）"><button type="button" data-th-side="-1" aria-label="左へ横移動">◀</button><b data-th="side">横移動</b><button type="button" data-th-side="1" aria-label="右へ横移動">▶</button></div>`}<button type="button" class="th-ic th-level" data-trial-cmd="neutral" aria-keyshortcuts="Z X" title="水平に戻し、舵を中央に戻す（Z・X）">${trialIcon('level')}<span>水平</span></button>${craft?trialFoilButtonHTML():`<button type="button" class="th-ic th-roll" data-trial-cmd="rollstick" data-th="rollbtn" aria-pressed="false" title="押すと、操縦桿の左右が艦のロールに替わる。もう一度押すと舵に戻る（Q・E）">${trialIcon('turn')}<span>ロール</span></button>`}</div>`)}${lever(`<div class="th-rudder"><div class="th-gauge" data-th-row="rudder" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><i class="ord"></i><i class="act"></i></div><b class="th-order" data-th="rudder">${trialRudderText()}</b></div>`)}
+ ${lever(`<div class="th-lever" data-th-lever><div class="slot" aria-hidden="true"><i class="real" data-th="speedbar"></i><i class="fill" data-th="leverfill"></i><i class="grip" data-th="grip"></i></div><div class="stops" data-th="stops" aria-hidden="true"></div><input type="range" data-th-throttle min="0" max="100" step="0.1" value="${trialThrottleCommand()*100}" aria-label="スロットル出力（0%から100%）" orient="vertical"><b class="th-dmid" data-th="tele">出力0%</b></div>`)}
+ ${air(`<div class="th-stick" data-th-stick role="slider" aria-label="${craft?'操縦桿':'舵'}" aria-description="${craft?'左右でロール、上へ押すと機首下げ、下へ引くと機首上げ。機体を傾けて引くと曲がる。離すと傾きはそのまま残る。':'左右で舵、上へ押すと艦首下げ、下へ引くと艦首上げ。離すと回転が止まる。'}" title="${craft?'左右でロール、上へ押すと機首下げ、下へ引くと機首上げ。機体を傾けて引くと曲がる。離すと傾きはそのまま残る。':'左右で舵、上へ押すと艦首下げ、下へ引くと艦首上げ。離すと回転が止まる。'}" aria-valuetext="中立"><span class="lab up">下げ</span><span class="lab down">上げ</span><span class="lab left">${craft?'左<br>ロール':'取舵'}</span><span class="lab right">${craft?'右<br>ロール':'面舵'}</span><i class="knob"></i></div>
+ <div class="th-above"><button type="button" class="th-ic th-level" data-trial-cmd="neutral" aria-keyshortcuts="Z X" title="水平に戻し、舵を中央に戻す（Z・X）">${trialIcon('level')}<span>水平</span></button>${craft?trialFoilButtonHTML():`<button type="button" class="th-ic th-roll" data-trial-cmd="rollstick" data-th="rollbtn" aria-pressed="false" title="押すと、操縦桿の左右が艦のロールに替わる。もう一度押すと舵に戻る（Q・E）">${trialIcon('turn')}<span>ロール</span></button>`}</div>${craft?`<div class="th-feet" data-th-feet title="ラダーペダル：機首を左右へ向ける（Q・E）。上を押すほど深く踏む"><button type="button" class="th-foot" data-th-foot="l" aria-label="左のラダーペダル"><i></i><span>左<br>ペダル</span></button><button type="button" class="th-foot" data-th-foot="r" aria-label="右のラダーペダル"><i></i><span>右<br>ペダル</span></button></div>`:''}`)}${lever(`<div class="th-rudder"><div class="th-gauge" data-th-row="rudder" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><i class="ord"></i><i class="act"></i></div><b class="th-order" data-th="rudder">${trialRudderText()}</b></div>`)}
  ${drive?`<div class="th-drive"><button type="button" class="th-pedal go" data-th-go title="アクセル（W）。上まで押すと固定" aria-label="アクセル（上まですべらせると固定）">アクセル<small data-th="golock">上まで押すと固定</small></button><div class="th-handle" data-th-handle role="slider" tabindex="0" aria-label="ハンドル" aria-description="左右に動かすと曲がり、離すと直進に戻る。上へずらすとアクセル、下へずらすとブレーキ。" title="左右に動かすと曲がり、離すと直進に戻る（A・D）" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" aria-valuetext="直進"><svg class="knob" viewBox="-24 -24 48 48" aria-hidden="true"><circle r="19"/><circle class="hub" r="6"/><path d="M-18.6 -2H-6M18.6 -2H6M0 6V19"/></svg></div><button type="button" class="th-pedal brake" data-th-brake title="止まってからもう一度押すと後退（S）" aria-label="ブレーキ（止まってからもう一度押すと後退）">ブレーキ<small data-th="brake">停止中に押すと後退</small></button></div>`:''}
  <div class="th-tags" data-th="tags"></div>${many?'<div class="th-card th-menu th-weapons" id="thWeapons" hidden></div>':''}
  <button type="button" class="th-fire" data-th-fire aria-label="射撃">${trialIcon('fire')}射撃${many?'<em data-th="fire1"></em>':''}</button>${second?`<button type="button" class="th-fire th-fire2" data-th-fire2 aria-label="第2の引き金">${trialIcon('fire')}射撃2<em data-th="fire2"></em></button>`:''}
@@ -11772,27 +11946,25 @@ function trialHudHTML(){
 }
 function trialKeyRows({drive,craft,still,walk,sea,second,many}){
  const fly=!drive&&!still&&!walk,sw=trialSwKinds().length;
- return [...(drive?[[['W','S'],'アクセル、ブレーキ'],[['A','D'],'ハンドル']]:fly?[[['W','S'],'スロットル'],[['A','D'],craft?'左右に曲がる':'舵'],[['R','F'],'上げ下げ'],[['Q','E'],'ロール'],[['Z'],'水平']]:[]),[['マウス'],'照準'],[['左クリック'],'射撃'],...(second?[[['U'],'射撃2']]:[]),[['右クリック'],'拡大'],[['Tab'],'目標'],[['M'],'ミサイル'],...(many?[[['1','2','Y'],'武装を選ぶ']]:[]),...(sw?[[['B'],'超兵器']]:[]),...(craft&&typeof trialHasFoils==='function'&&trialHasFoils()?[[['O'],'Sフォイル']]:[]),...(sea&&!craft&&fly?[[[',','.'],'横移動'],[['P'],'照準の向きへ進路']]:[]),[['G'],'主砲の照準方式'],...(sea?[[['J'],'星図']]:[]),[['V'],'視点'],[['K'],'一時停止']];
+ return [...(drive?[[['W','S'],'アクセル、ブレーキ'],[['A','D'],'ハンドル']]:fly?[[['W','S'],'スロットル'],[['A','D'],craft?'ロール':'舵'],[['R','F'],'上げ下げ'],[['Q','E'],craft?'ラダーペダル':'ロール'],[['Z'],'水平']]:[]),[['マウス'],'照準'],[['左クリック'],'射撃'],...(second?[[['U'],'射撃2']]:[]),[['右クリック'],'拡大'],[['Tab'],'目標'],[['M'],'ミサイル'],...(many?[[['1','2','Y'],'武装を選ぶ']]:[]),...(sw?[[['B'],'超兵器']]:[]),...(craft&&typeof trialHasFoils==='function'&&trialHasFoils()?[[['O'],'Sフォイル']]:[]),...(sea&&!craft&&fly?[[['P'],'照準の向きへ進路']]:[]),[['G'],'主砲の照準方式'],...(sea?[[['J'],'星図']]:[]),[['V'],'視点'],[['K'],'一時停止']];
 }
 function trialBindHud(hud){
  const throttle=hud.querySelector('[data-th-throttle]');
- let from=0;/* 2026-12-28 the throttle as this key press began: one of them does not go through 0 (trialSetThrottle) */
- for(const event of ['pointerdown','pointermove','pointerup','pointercancel','keydown'])throttle?.addEventListener(event,e=>{e.stopPropagation();if(event==='pointerdown'||event==='keydown'&&!e.repeat)from=trialThrottleCommand();});
- throttle?.addEventListener('input',e=>{const v=e.currentTarget.valueAsNumber;trialSetThrottle(v<0?v/-Number(e.currentTarget.min)/* the lower end is full astern */:v/100,from);trialHudUpdate(true);});
+ for(const event of ['pointerdown','pointermove','pointerup','pointercancel','keydown'])throttle?.addEventListener(event,e=>e.stopPropagation());
+ throttle?.addEventListener('input',e=>{trialSetThrottle(e.currentTarget.valueAsNumber/100);trialHudUpdate(true);});
  if(typeof trialBindDrive==='function')trialBindDrive(hud);if(typeof trialBindThumbs==='function')trialBindThumbs(hud);
  const stick=hud.querySelector('[data-th-stick]'),knob=stick?.querySelector('.knob'),fire=hud.querySelector('[data-th-fire]');
- // Aircraft joystick: pushing forward lowers the nose; pulling back raises it. 2026-12-28 to the sides it banks a craft into a turn (trialBankTurn) and puts a ship's rudder over (trial.helm), or rolls the ship with 「ロール」 on.
+ // Aircraft joystick: pushing forward lowers the nose; pulling back raises it. 2026-12-30 to the sides it rolls a craft and puts a ship's rudder over (trial.helm), or rolls the ship with 「ロール」 on.
  let sid=null;const move=e=>{const r=stick.getBoundingClientRect(),R=r.width/2,dx=(e.clientX-r.left-R)/R,dy=(e.clientY-r.top-R)/R,l=Math.hypot(dx,dy),k=l>1?1/l:1,helm=!trial.craft&&!trial.rollStick;trial.stick={x:helm?0:dx*k,y:dy*k};trial.helm=helm?dx*k:null;if(helm&&Math.abs(dx*k)>.05)trial.rudder=0;knob.style.transform=`translate(${(dx*k*R*.62).toFixed(1)}px,${(dy*k*R*.62).toFixed(1)}px)`;};
  const end=()=>{sid=null;trial.stick={x:0,y:0};trial.helm=null;knob.style.transform='';stick.classList.remove('on');};
  stick?.addEventListener('pointerdown',e=>{e.preventDefault();sid=e.pointerId;stick.setPointerCapture(e.pointerId);stick.classList.add('on');move(e);});
  stick?.addEventListener('pointermove',e=>{if(e.pointerId===sid)move(e);});
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])stick?.addEventListener(ev,e=>{if(e.pointerId===sid)end();});
+ if(typeof trialBindFeet==='function')trialBindFeet(hud);
  // The thumb that fires also aims: slid on the button, it moves the view, so that a target can be followed without letting the trigger go.
  const trigger=(b,k)=>{let at=null;b?.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);trial[k]=true;at=[e.clientX,e.clientY];b.classList.add('on');});b?.addEventListener('pointermove',e=>{if(!at||!trial[k]||typeof trialLookBy!=='function')return;trialLookBy(e.clientX-at[0],e.clientY-at[1]);at=[e.clientX,e.clientY];});
   for(const ev of ['pointerup','pointercancel','lostpointercapture'])b?.addEventListener(ev,()=>{trial[k]=false;at=null;b.classList.remove('on');});b?.addEventListener('contextmenu',e=>e.preventDefault());};
- trigger(fire,'fire');trigger(hud.querySelector('[data-th-fire2]'),'fire2');
- for(const b of hud.querySelectorAll?.('[data-th-side]')||[]){const way=+b.dataset.thSide;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);trial.sideHold=way;b.classList.add('on');});for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>{if(trial.sideHold===way)trial.sideHold=0;b.classList.remove('on');});b.addEventListener('contextmenu',e=>e.preventDefault());}
- if(typeof trialWeaponHud==='function')trialWeaponHud();
+ trigger(fire,'fire');trigger(hud.querySelector('[data-th-fire2]'),'fire2');if(typeof trialWeaponHud==='function')trialWeaponHud();
 }
 // The wheel and the pedals under the left thumb. The thumb's place on the wheel is its angle; let go, it comes back to straight on. 2026-12-28 The thumb slides from the wheel up onto the accelerator or down onto the brake and
 // steers on meanwhile; from a pedal it steers by how far it is slid to the side. Slid out over the top of the accelerator, that stays down (pedal.lock) until it is pressed again or the brake is.
@@ -11805,6 +11977,14 @@ function trialBindDrive(hud){
   b?.addEventListener('pointermove',e=>{if(e.pointerId!==on)return;const r=b.getBoundingClientRect(),over=k==='go'&&e.clientY<r.top-6;if(over)was=false;hold({steer:steer((e.clientX-x0)/(r.width*.45)),...(k==='go'?{lock:!was&&(over||!!trial.pedal?.lock)}:{})});});
   for(const ev of ['pointerup','pointercancel','lostpointercapture'])b?.addEventListener(ev,e=>{if(e.pointerId!==on)return;on=null;hold({[k]:0,steer:null});});b?.addEventListener('contextmenu',e=>e.preventDefault());}
 }
+// 2026-12-30 The two rudder pedals of a craft. How far one is down is where the finger lies on it, the upper end all the way; a finger may slide from one to the other, and with one on each the deeper wins by the difference.
+function trialBindFeet(hud){
+ const box=hud.querySelector('[data-th-feet]');if(!box)return;const on=new Map(),set=()=>{const f={l:0,r:0};for(const q of on.values())f[q.side]=Math.max(f[q.side],q.k);trial.feet=on.size?f:null;trialFeetHud(hud);};
+ const at=e=>{const r=box.getBoundingClientRect();on.set(e.pointerId,{side:e.clientX<r.left+r.width/2?'l':'r',k:C.clamp(TRIAL_HAND.foot+(1-TRIAL_HAND.foot)*(1-(e.clientY-r.top-8)/Math.max(1,r.height-16)),TRIAL_HAND.foot,1)});set();};
+ box.addEventListener('pointerdown',e=>{e.preventDefault();box.setPointerCapture(e.pointerId);at(e);});box.addEventListener('pointermove',e=>{if(on.has(e.pointerId))at(e);});
+ for(const ev of ['pointerup','pointercancel','lostpointercapture'])box.addEventListener(ev,e=>{if(on.delete(e.pointerId))set();});box.addEventListener('contextmenu',e=>e.preventDefault());
+}
+function trialFeetHud(hud){const f=trialFeetInput(),set=(side,k)=>{const b=hud.querySelector(`[data-th-foot="${side}"]`);if(!b)return;const v=k.toFixed(2);if(b._k!==v){b._k=v;b.style.setProperty('--k',v);b.classList.toggle('on',k>.02);}};set('l',Math.max(0,-f));set('r',Math.max(0,f));}
 // What they show: the wheel turned as far as it is, keys and gamepad too, and whether the brake drives backwards.
 function trialDriveHud(hud){
  const bar=hud.querySelector('[data-th-handle]');if(!bar)return;const d=trial.drive,q=trialPedals(),s=q.hand?q.steer:d?.steer||0,n=String(Math.round(s*100));
@@ -11812,19 +11992,9 @@ function trialDriveHud(hud){
  const go=hud.querySelector('[data-th-go]'),brake=hud.querySelector('[data-th-brake]'),word=brake?.querySelector('[data-th="brake"]'),still=Math.abs(trial.vf)<.3,text=d?.back?'後退中':'停止中に押すと後退',lock=!!trial.pedal?.lock,gl=go?.querySelector('[data-th="golock"]'),gt=lock?'固定中・押すと解除':'上まで押すと固定';go?.classList.toggle('on',q.go>.05);go?.classList.toggle('lock',lock);if(gl&&sourceText(gl)!==gt)gl.textContent=gt;brake?.classList.toggle('on',q.brake>.05);brake?.classList.toggle('back',!!d?.back);brake?.classList.toggle('ready',still&&!d?.held);if(word&&sourceText(word)!==text)word.textContent=text;
 }
 // ---- 2026-12-28 flown with two thumbs: what the stick, the lever and the view do ----
-// ★ ours. bank: a full stick to the side leans a craft over so far (rad); steep: nearer the vertical than this the stick rolls it as before (a bank has no meaning there); course: within this of its course (rad) a ship is on it; zoom: how much larger
+// ★ ours. foot: how far a pedal is down at its lower end, where a finger just rests on it (its upper end is all the way); course: within this of its course (rad) a ship is on it; zoom: how much larger
 // 「拡大」 shows; look: radians the view turns for a pixel the finger slides (at 「拡大」 as much less); hold: ms until a press is a long one; again: ms between the two taps that set a course.
-const TRIAL_HAND={bank:75*Math.PI/180,steep:70*Math.PI/180,course:.004,zoom:3,look:.0045,hold:320,again:340};
-// A craft's stick to the side, x (−1 left to 1 right): it leans over by as much and turns with the lean, in height: pitch and yaw share the turn as the bank has it. Let go, it comes back upright. want: the rates asked for (trialStep), changed here.
-function trialBankTurn(want,a,max,x,lg){
- if(!trial.craft||trial.ground)return;const s=Math.sign(x),h=Math.abs(x),free=Math.abs(a.pitch)>TRIAL_HAND.steep;
- if(h<=.05){if(!trial.banked||want[0])return;if(free){trial.banked=false;return;}want[0]=C.clamp(-a.bank*lg,-max[0],max[0]);if(Math.abs(a.bank)<.01&&Math.abs(trial.w[0])<.05){trial.banked=false;want[0]=0;}return;}
- trial.banked=true;trial.level=false;if(free){want[0]=C.clamp(want[0]+x*max[0],-max[0],max[0]);return;}
- const lean=s*h*TRIAL_HAND.bank,sb=Math.sin(a.bank),cb=Math.cos(a.bank),cp=Math.cos(a.pitch),W=h*Math.min(max[2]/Math.max(.05,Math.abs(sb)),max[1]/Math.max(.05,Math.abs(cb)))*C.clamp(s*a.bank/Math.abs(lean)+.1,0,1)*s;
- want[0]=C.clamp((lean-a.bank)*lg-W*Math.sin(a.pitch),-max[0],max[0]);want[1]=C.clamp(want[1]+W*cb*cp,-max[1],max[1]);want[2]=C.clamp(want[2]+W*sb*cp,-max[2],max[2]);
-}
-// The turn asked of a craft: the stick, or A and D while they are held.
-function trialTurnInput(){const k=trial.keys,x=(k?.has('KeyD')||k?.has('ArrowRight')?1:0)-(k?.has('KeyA')||k?.has('ArrowLeft')?1:0);return Math.abs(trial.stick.x)>=Math.abs(x)?trial.stick.x:x;}
+const TRIAL_HAND={foot:.25,course:.004,zoom:3,look:.0045,hold:320,again:340};
 const trialHelm=()=>Number.isFinite(trial.helm)?trial.helm:(trial.rudder||0)/2;
 // A course given to a ship (a double tap on the sky, P for where the sight points): heading and climb in radians against its own horizon; it turns there by itself, upright, and any touch of the helm takes it back.
 function trialCourseSet(dir){
@@ -11900,7 +12070,7 @@ function trialTagsHud(hud){
  // Made anew only when other weapons stand there: a button under the finger stays the same one while its figures change.
  const key=JSON.stringify(show.map(x=>x.more?['more',x.more]:[x.i,x.name,many]));
  if(box.dataset.made!==key||box.childElementCount!==show.length){box.dataset.made=key;setHTML(box,show.map(x=>x.more?`<button type="button" class="th-tag more" data-trial-cmd="weapons" aria-controls="thWeapons" aria-expanded="false"><b>武装の一覧</b><small>ほか ${x.more}</small></button>`:`<button type="button" class="th-tag" ${many?`data-trial-cmd="weapon:${x.i}"`:'disabled'} aria-pressed="false"><b>${esc(x.name)}</b><small></small><i></i></button>`).join(''));}
- show.forEach((x,j)=>{const b=box.children[j],set=(k,v)=>{if(b.getAttribute(k)!==v)b.setAttribute(k,v);};if(x.more){set('aria-expanded',String(!($('#thWeapons')?.hidden??true)));return;}const [text,k,cls]=what(x),small=b.querySelector('small'),c='th-tag '+cls;if(b.className!==c)b.className=c;set('aria-pressed',String(x.i===on));if(sourceText(small)!==text)small.textContent=text;b.querySelector('i').style.setProperty('--k',k.toFixed(2));});
+ show.forEach((x,j)=>{const b=box.children[j];if(!b)return;const set=(k,v)=>{if(b.getAttribute(k)!==v)b.setAttribute(k,v);};if(x.more){set('aria-expanded',String(!($('#thWeapons')?.hidden??true)));return;}const [text,k,cls]=what(x),small=b.querySelector('small'),c='th-tag '+cls;if(b.className!==c)b.className=c;set('aria-pressed',String(x.i===on));if(sourceText(small)!==text)small.textContent=text;b.querySelector('i').style.setProperty('--k',k.toFixed(2));});
 }
 // The own ship seen from above: the side its shield stands on, its turret, three bars; and beside it only what wants care.
 function trialOwnHud(hud){
@@ -11945,8 +12115,8 @@ function trialOwnOpen(){if(trial.ownOpen==null)trial.ownOpen=(window.innerWidth|
 function trialOwnShow(on){trial.ownOpen=on;const p=$('#thOwn'),b=document.querySelector('[data-trial-cmd="own"]');if(p)p.hidden=!on;b?.setAttribute('aria-expanded',String(on));}
 function trialBindThumbs(hud){
  const lever=hud.querySelector('[data-th-lever]'),look=hud.querySelector('[data-th-look]'),tgt=hud.querySelector('[data-th-target]');trialOwnShow(trialOwnOpen());trialKeysBegin();
- if(lever){let id=null,from=0;/* 2026-12-28 one touch stops at 0, the next goes on astern */const set=e=>{const r=lever.getBoundingClientRect(),pad=10,k=C.clamp(1-(e.clientY-r.top-pad)/Math.max(1,r.height-2*pad),0,1);let v=trialLeverValue(k);for(const [q] of trialLeverStops())if(Math.abs(trialLeverAt(q)-k)<.035)v=q;/* ★ it catches on its stops */trialSetThrottle(v,from);trialHudUpdate(true);};
-  lever.addEventListener('pointerdown',e=>{if(id!=null||e.target.matches?.('input'))return;from=trialThrottleCommand();e.preventDefault();id=e.pointerId;lever.setPointerCapture(id);lever.classList.add('on');set(e);});lever.addEventListener('pointermove',e=>{if(e.pointerId===id)set(e);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])lever.addEventListener(ev,e=>{if(e.pointerId===id){id=null;lever.classList.remove('on');}});}
+ if(lever){let id=null;const set=e=>{const r=lever.getBoundingClientRect(),pad=10,k=C.clamp(1-(e.clientY-r.top-pad)/Math.max(1,r.height-2*pad),0,1);let v=trialLeverValue(k);for(const [q] of trialLeverStops())if(Math.abs(trialLeverAt(q)-k)<.035)v=q;/* ★ it catches on its stops */trialSetThrottle(v);trialHudUpdate(true);};
+  lever.addEventListener('pointerdown',e=>{if(id!=null||e.target.matches?.('input'))return;e.preventDefault();id=e.pointerId;lever.setPointerCapture(id);lever.classList.add('on');set(e);});lever.addEventListener('pointermove',e=>{if(e.pointerId===id)set(e);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])lever.addEventListener(ev,e=>{if(e.pointerId===id){id=null;lever.classList.remove('on');}});}
  if(look){let at=null,far=false;look.addEventListener('pointerdown',e=>{look.setPointerCapture(e.pointerId);at=[e.clientX,e.clientY];far=false;});look.addEventListener('pointermove',e=>{if(!at)return;if(!far&&Math.hypot(e.clientX-at[0],e.clientY-at[1])<8)return;if(!far){far=true;trialFreeLook(true);}trialLookBy(e.clientX-at[0],e.clientY-at[1],1.6);at=[e.clientX,e.clientY];});
   for(const ev of ['pointerup','pointercancel','lostpointercapture'])look.addEventListener(ev,()=>{at=null;if(far)trialFreeLook(false);});look.addEventListener('click',e=>{if(far){far=false;e.preventDefault();e.stopPropagation();}});}
  if(tgt){let timer=0,long=false;const up=()=>{clearTimeout(timer);timer=0;trialWatch(false);tgt.classList.remove('hold');};tgt.addEventListener('pointerdown',e=>{e.preventDefault();tgt.setPointerCapture(e.pointerId);long=false;clearTimeout(timer);timer=setTimeout(()=>{long=true;trialWatch(true);tgt.classList.add('hold');},TRIAL_HAND.hold);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])tgt.addEventListener(ev,up);tgt.addEventListener('click',()=>{if(long){long=false;return;}trialTargetNext();trialHudUpdate(true);});tgt.addEventListener('contextmenu',e=>e.preventDefault());}
@@ -12007,14 +12177,14 @@ function trialHudUpdate(full){
  const rp=q('records');if(rp)rp.hidden=!trialRecordsOn();set('recbtn',trialRecordsOn()?'記録を隠す':'記録を表示');set('swarcbtn',trial.swArc===false?'超兵器の射界を表示':'超兵器の射界を隠す');
  const w=q('warn');if(w){const txt=trialPropulsionWarning()||trialCraftSystemsWarning()||trial.warn||(trial.controlBrake?trial.controlSpeed>=trialTopSpeed(trialSystemsUnit())*(1-1e-9)?'最高速度まで減速中':'管制速度まで減速中':'')/* 2026-12-09 #97 the governor's notice, after every warning of the step (the atmosphere, the edge, a friend in the line of fire, a patrol alert): trial.warn is cleared each step and the others test it, so set there it either never showed or hid them (browser check, regression review) */||(trial.level?'姿勢を水平に戻しています…':'')/* 2026-12-28 why the guns do not bear is told under the sight (trialWhyNot) */;w.hidden=!txt;if(sourceText(w) !== String(txt))w.textContent=txt;}
  const bar=q('speedbar');if(bar)bar.style.height=((trial.walk?Math.abs(trial.walk.w.go):trialMainOutput())*100).toFixed(1)+'%';
- const throttle=trialThrottleCommand(),lever=hud.querySelector('[data-th-throttle]');if(lever&&Number(lever.value)!==trialLeverOf(throttle))lever.value=String(trialLeverOf(throttle));if(lever){const text=trialThrottleText(throttle);if(lever.getAttribute('aria-valuetext')!==text)lever.setAttribute('aria-valuetext',text);}
- const row=hud.querySelector('[data-th-row="rudder"]');if(row){row.querySelector('.ord').style.left=((trialHelm()+1)*50).toFixed(1)+'%';row.querySelector('.act').style.left=(C.clamp(trial.w[1]/(max[1]||1),-1,1)*50+50).toFixed(1)+'%';}set('rudder',trialRudderText());const sw=trial.sideWay||0;set('side',Math.abs(sw)<.5?'横移動':`${sw<0?'左':'右'} ${Math.round(Math.abs(sw))} m/s`);
+ const throttle=trialThrottleCommand(),lever=hud.querySelector('[data-th-throttle]');if(lever&&Number(lever.value)!==throttle*100)lever.value=String(throttle*100);
+ const row=hud.querySelector('[data-th-row="rudder"]');if(row){row.querySelector('.ord').style.left=((C.clamp(trialHelm()+trialFeetInput(),-1,1)+1)*50).toFixed(1)+'%';row.querySelector('.act').style.left=(C.clamp(trial.w[1]/(max[1]||1),-1,1)*50+50).toFixed(1)+'%';}set('rudder',trialRudderText());if(trial.craft)trialFeetHud(hud);
  const aim=trial.aim,held=trial.heldLock;if(held&&held!==aim?.lock)set('range',`${GUN_MODES.enemy.name} · ${held.ship&&!trial.ground?'敵艦':'標的'} ${trialDistText(tv.len(tv.sub(held.pos,trial.P)))}`);else set('range',aim?(aim.lock?(aim.lock.ship&&!trial.ground?'敵艦 ':aim.lock.kind==='craft'?(trial.battle?'敵機 ':'標的機 '):'標的 '):'')+trialDistText(aim.dist)+trialAirLossText(aim.dist):'—');hud.querySelector('.th-reticle')?.classList.toggle('lock',!!aim?.lock);
  const all=trial.turrets,every=trial.weapon==null||typeof trialGunPulled!=='function'||trialWeaponChosen()?.gun===false,ts=all.filter(t=>!t.pd&&(every||trialGunPulled(t,true,false))&&!(typeof trialGunAuto==='function'&&trialGunAuto(t))/* 2026-12-24 the guns of the weapon chosen (every gun of a craft while a launcher is; a ship's fire by themselves then) */),pdl=all.filter(t=>t.pd&&!t.dead),pdOn=pdl.filter(t=>t.pdTarget).length,pdFire=pdl.filter(t=>t.firing).length,autos=typeof trialGunAuto==='function'?all.filter(t=>!t.dead&&trialGunAuto(t)):[],ready=ts.filter(t=>t.ready).length,loaded=ts.filter(t=>t.ready&&t.reload<=0).length,blocked=ts.filter(t=>t.arc&&t.clearDir&&!t.clear).length,out=ts.filter(t=>!t.arc).length,turning=ts.length-ready-blocked-out;
  const pw=trial.power,en=trial.energy,ef=en&&en.cap>0?Math.min(1,en.E/en.cap)/* 2026-12-27 firing guns hold more than a volley for a moment */:0,load=pw?.load||0,nochg=ts.filter(t=>t.charge<=0).length,starved=ts.filter(t=>t.ready&&t.reload<=0&&en&&en.E<trialShotEnergyTT(t)*(t.costK??1)).length,fireable=Math.max(0,loaded-starved),thrust=pw?.engF??0;
  trialLoadMeter(hud,pw);
  // The throttle readout under the lever, with the thrust limit when the reactor cannot feed the whole order.
- if(trial.ground&&!trial.still){const t=trial.walk?trial.walk.w.go:trialThrottleCommand();trialDriveHud(hud);set('tele',Math.abs(trial.vf)<.05&&Math.abs(t)<.005?'停止':trial.vf<-.05?'後退':trial.drive?.held?'制動':trial.walk?`${Math.round(t*100)}%`:`推力 ${Math.round(Math.max(0,t)*100)}%`);}else{const t=trialThrottleCommand();set('tele',(t<0?'後退 ':'')+(Math.abs(t)*100).toFixed(1)+'%'+(thrust<.98&&Math.abs(t)>0?` · 推力 ${Math.round(thrust*100)}%`:''));}
+ if(trial.ground&&!trial.still){const t=trial.walk?trial.walk.w.go:trialThrottleCommand();trialDriveHud(hud);set('tele',Math.abs(trial.vf)<.05&&Math.abs(t)<.005?'停止':trial.vf<-.05?'後退':trial.drive?.held?'制動':trial.walk?`${Math.round(t*100)}%`:`推力 ${Math.round(Math.max(0,t)*100)}%`);}else{const t=trialThrottleCommand();set('tele',(t<0?'後進 ':'')+(Math.abs(t)*100).toFixed(1)+'%'+(thrust<.98&&Math.abs(t)>0?` · 推力 ${Math.round(thrust*100)}%`:''));}
  const gs=q('gunstat');if(gs){
   const it=(cls,l,v)=>`<span class="${cls}"><em>${l}</em> ${v}</span>`,eCls=ef<.25?'ng':ef<.6?'wait':'ok',lCls=load>=1.15?'ng':load>=.95?'wait':'ok';
   const html=(ts.length?it('ok','● 射撃可',fireable)+it('wait','● 装填・旋回',Math.max(0,ready-loaded+turning-nochg))+(starved?it('wait','● 充電待ち',starved):'')+it('ng','● 遮蔽・射界外',blocked+out)+(nochg?it('ng','● 充電装置なし',nochg):''):autos.length?'':'<span class="ng">主砲なし</span>')+(autos.length?it(autos.some(t=>t.autoFoe)?'wait':'ok','● 自動射撃',`${autos.filter(t=>t.firing).length}/${autos.length}`):'')+(pdl.length?(C.automaticPointDefenseEnabled(trialSystemsUnit())===false?it('wait','● 点防御（自動迎撃 OFF・待機）','OFF')/* 2026-12-07 Q-3: OFF, the point defence stands idle (high-effort review of J12-a: it showed ready) */:it(pdOn?'wait':'ok','● 点防御',pdOn?`射撃 ${pdFire}/${pdl.length}`:pdl.length)):'')+it(eCls,'⚡ 兵装エネルギー',Math.round(ef*100)+'%')+trialCraftSystemsHTML()+trialFuelHTML();
@@ -12103,7 +12273,7 @@ function trialCommand(cmd){
  if(trial.still&&/^(tele|idle|rudder|level$|center$|neutral$)/.test(cmd))return;
  if(cmd==='weapons'){trialWeaponList();return;}if(cmd==='wnext'){trialWeaponNext();return;}if(cmd.startsWith('weapon:')){const c=trialWeaponChoices()[+cmd.slice(7)];if(c)trialWeaponPick(c[0]);return;}if(trial.weaponSwitch&&cmd===trial.weaponSwitch.kind+'-toggle')trial.weaponSwitch=null;/* 2026-12-24 */
  if(trial.walk&&(cmd==='level'||cmd==='neutral')){trial.rudder=0;return;}
- if(cmd==='tele+'||cmd==='tele-'){const dir=cmd==='tele+'?1:-1,from=trialThrottleCommand();if(trial.thrHold?.dir!==dir)trial.thrHold={dir,from};trialSetThrottle(from+dir*.01,trial.thrHold.from);}
+ if(cmd==='tele+')trialSetThrottle(trialThrottleCommand()+.01);else if(cmd==='tele-')trialSetThrottle(trialThrottleCommand()-.01);
  else if(cmd==='idle')trialSetThrottle(0);
  else if(cmd==='pd-auto')trialSetDefense(!trialDefenseEnabled());
  else if(cmd==='skygate')trialGateTap();
@@ -12792,7 +12962,7 @@ function escortsStep(dt){
    if(next.blocked){escortsDropLost()/* one lost earlier in this loop goes now, not into a battle started before the next frame (physics review) */;trialCancelJump(true);return;}e.V=next.velocity;e.pos=tv.add(e.pos,done?tv.scale(e.V,dt)/* 2026-12-10 #97: runs on with the flown ship */:next.complete?tv.add(next.displacement,tv.scale(e.V,rest)):next.displacement);e.f=j.dir.slice();e.R=trialFrame(e.f,trialCol(trial.R,1));e.lvl=C.engineLevel(unit);e.stretch=1+Math.min(12,tv.len(e.V)/SUBLIGHT*12);
   }escortsDropLost();return;}
  }
- const up0=tv.norm(trial.P),preparing=j&&!trialJumpCommitted(),bow=trialCol(trial.R,0),backing=!!trial.astern&&tv.dot(trial.V,bow)<0;/* 2026-12-28 they back off with it, their bows where its bow is */
+ const up0=tv.norm(trial.P),preparing=j&&!trialJumpCommitted();
  for(const e of es){
   if(preparing){e.gone=false;e.stretch=1;e.burstV0=null;}
   const want=tv.add(trial.P,trialApply(trial.R,e.slot)),err=tv.sub(want,e.pos),d=tv.len(err),vmax=C.cruising(trialSystemsUnit())/* 2026-12-22 #184 */?j&&!(trial.controlSpeed>0)?Infinity/* 2026-12-23 the flagship runs up to its jump with the control lifted (trialControlAccel): the escorts run with it */:C.normalTopSpeed(e)||Infinity/* cruising with the flagship: its MGLT in normal travel */:Number.isFinite(e.p.maxSpeed)&&e.p.maxSpeed>0?e.p.maxSpeed:Infinity;
@@ -12800,10 +12970,10 @@ function escortsStep(dt){
   let goal=tv.add(trial.V,err,Math.min(.35,1/(1+d/4000)));const gl=tv.len(goal);if(gl>vmax)goal=tv.scale(goal,vmax/gl);
   // Clear of the flagship and of each other.
   for(const o of [{pos:trial.P,L:trial.p.len},...es.filter(x=>x!==e).map(x=>({pos:x.pos,L:x.p.len}))]){const r=tv.sub(e.pos,o.pos),l=tv.len(r),min=(e.p.len+o.L)*.62;if(l<min&&l>1)goal=tv.add(goal,r,(min-l)/l*.6);}
-  const unit=escortSystemsUnit(e);{const me=trialSystemsUnit();if(unit&&!C.craftUnit(unit))C.shieldStowSet(unit,!!(me?.stowed&&!unit.out&&!unit.dead))/* 2026-12-07 through Core: stowing switches the field off, deploying refills it */;if(unit)C.cruiseSet(unit,C.cruising(me)&&!unit.out&&!unit.dead)/* 2026-12-22 #184 the holding force too */;}/* stage 2: an escort outside a battle keeps the flagship's state, so it is not left behind */const planned=C.propulsionMotion(unit),required=C.propulsionTargetAcceleration(unit,e.V,goal,dt),need=tv.len(required),motion=escortPowerStep(e,dt,planned.acc0>0?C.clamp(need/planned.acc0,0,1):0),acceleration=unit.out?tv.scale(tv.norm(e.pos),-C.HULL_FALL.g):need>0?tv.scale(required,Math.min(1,Math.max(0,motion.acc)/need)):[0,0,0],astern=backing&&tv.dot(e.V,bow)<0,next=C.integratePropulsionMotion(unit,e.V,acceleration,dt,{forward:e.f||trialCol(e.R,0),astern});
+  const unit=escortSystemsUnit(e);{const me=trialSystemsUnit();if(unit&&!C.craftUnit(unit))C.shieldStowSet(unit,!!(me?.stowed&&!unit.out&&!unit.dead))/* 2026-12-07 through Core: stowing switches the field off, deploying refills it */;if(unit)C.cruiseSet(unit,C.cruising(me)&&!unit.out&&!unit.dead)/* 2026-12-22 #184 the holding force too */;}/* stage 2: an escort outside a battle keeps the flagship's state, so it is not left behind */const planned=C.propulsionMotion(unit),required=C.propulsionTargetAcceleration(unit,e.V,goal,dt),need=tv.len(required),motion=escortPowerStep(e,dt,planned.acc0>0?C.clamp(need/planned.acc0,0,1):0),acceleration=unit.out?tv.scale(tv.norm(e.pos),-C.HULL_FALL.g):need>0?tv.scale(required,Math.min(1,Math.max(0,motion.acc)/need)):[0,0,0],next=C.integratePropulsionMotion(unit,e.V,acceleration,dt,{forward:e.f||trialCol(e.R,0)});
   e.V=next.velocity;e.pos=tv.add(e.pos,next.displacement);
   // The bow follows the way it moves (the flagship's heading when it is nearly still), turning at its own rate.
-  const sp=tv.len(e.V);e.lvl=motion.acc>0?C.engineLevel(unit):0;const tf=sp>25&&!astern?tv.norm(e.V):trialCol(trial.R,0),k=(1-Math.exp(-dt*Math.max(0,(e.p.turnRate||0)*6)))*motion.turn;e.f=tv.norm(tv.add(e.f,tv.sub(tf,e.f),k));
+  const sp=tv.len(e.V);e.lvl=motion.acc>0?C.engineLevel(unit):0;const tf=sp>25?tv.norm(e.V):trialCol(trial.R,0),k=(1-Math.exp(-dt*Math.max(0,(e.p.turnRate||0)*6)))*motion.turn;e.f=tv.norm(tv.add(e.f,tv.sub(tf,e.f),k));
   if(motion.turn>0)e.R=trialFrame(e.f,tv.add(tv.scale(up0,.85),trialCol(trial.R,1),.15));
  }
  escortsDropLost();/* the same frame, before the jump step reads them */
@@ -13218,7 +13388,7 @@ const trialSpawnJumping=()=>!!trial.jump;
 function trialHudRemount(){const hud=$('#trialHud');if(!hud||!trial.on||trial.spectate)return;
  // The controls being held belong to the elements that go away: their release would never arrive.
  /* 2026-11-26 the spawn card stays open over a remount: the trial's targets arrive a few seconds into the flight and remount the HUD, which closed a card the player had just opened (its buttons went away under the finger) */const spawnOpen=!!$('#thSpawn')&&!$('#thSpawn').hidden,slingOpen=!!$('#thSling')&&!$('#thSling').hidden,weaponsOpen=!!$('#thWeapons')&&!$('#thWeapons').hidden/* 2026-12-24 and so does the weapon list */;
- trial.stick={x:0,y:0};trial.helm=null;trial.watch=null;if(trial.freeLook)trialFreeLook(false);trial.pedal=null;trial.sideHold=0;trial.fire=trial.fire2=false;hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);if(spawnOpen){const c=$('#thSpawn');if(c){c.hidden=false;trialSpawnRender();}}if(slingOpen&&typeof trialSlingCan==='function'&&trialSlingCan()){const c=$('#thSling');if(c){c.hidden=false;trialSlingRender();}}if(weaponsOpen)trialWeaponList(true);}
+ trial.stick={x:0,y:0};trial.helm=null;trial.watch=null;if(trial.freeLook)trialFreeLook(false);trial.pedal=null;trial.feet=null;trial.fire=trial.fire2=false;hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);if(spawnOpen){const c=$('#thSpawn');if(c){c.hidden=false;trialSpawnRender();}}if(slingOpen&&typeof trialSlingCan==='function'&&trialSlingCan()){const c=$('#thSling');if(c){c.hidden=false;trialSlingRender();}}if(weaponsOpen)trialWeaponList(true);}
 function trialSandboxEnd(){const put=!!trial.battle?.b?.units?.some(u=>u.trialSpawned||u.wing)/* ships or craft put out */;trial.mode='trial';trial.battlePlan=null;trial.hitcam=null;trialReset();trialHudRemount();toast(put?'追加した艦や機体を除き、公試を最初からやり直しました':'公試を再開始しました');}
 // A stationary target holds still and fires nothing: guns, launchers, superweapons (which Core fires and turns the
 // bow for unless order.sw is false) and automatic point defence.
@@ -13356,9 +13526,9 @@ function trialFlyAdopt(a,u,kept=null){
   trial.launchers=(a.geometry.launchers||[]).map(l=>({...l,reload:0,queue:0,next:0}));}
  if(view)view.loadFleet(a.key,a.geometry);/* a redraw rebuild keeps only the flown ship's model */
  const bank=a.p.wCap||trial.turrets.reduce((n,t)=>n+t.power*t.cycle*t.charge/TT_J,0);
- Object.assign(trial,{P:spaceWorld(u),V:spaceVel(u),R:spaceRotU(B.E,u),w:[0,0,0],rudder:0,sideWay:u.sideV||0,sideHold:0,level:false,vf:0,thrust:0,camF:null,warn:'',aim:null,lead:null,mslOrder:false,gunTarget:null,heldLock:null,fire:false,fireKey:false,stick:{x:0,y:0},keyStick:{x:0,y:0},helm:null,course:null,banked:false,rollStick:false,zoom:false,targetSeen:null,gunPassed:null,
+ Object.assign(trial,{P:spaceWorld(u),V:spaceVel(u),R:spaceRotU(B.E,u),w:[0,0,0],rudder:0,level:false,vf:0,thrust:0,camF:null,warn:'',aim:null,lead:null,mslOrder:false,gunTarget:null,heldLock:null,fire:false,fireKey:false,stick:{x:0,y:0},keyStick:{x:0,y:0},helm:null,course:null,feet:null,keyFeet:0,padFeet:0,rollStick:false,zoom:false,targetSeen:null,gunPassed:null,
   energy:{E:Math.min(bank,Number.isFinite(u.energy)?u.energy:bank),cap:bank},engF:0,thrustWant:0,mainThrustShare:0,steeringWant:0,turnUse:0,power:null,propulsion:null,systemsUnit:null,swSelect:'all',swSolo:null,surfaceTurretPoses:new Map(),fire2:false,fireKey2:false,land:null,landFold:null});if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
- {const back=!!u.astern&&tv.dot(trial.V,trialCol(trial.R,0))<0;trial.astern=back;trial.throttle=(back?-1:1)*C.clamp(tv.len(trial.V)/Math.max(1,a.p.maxSpeed),0,1);}/* 2026-12-28 one that is backing off goes on backing off */
+ trial.throttle=C.clamp(tv.len(trial.V)/Math.max(1,a.p.maxSpeed),0,1);
  u.manual=true;delete u.pass;delete u.trialParked;delete u.clampIn;u.order={...u.order,power:trial.powerMode,volley:trial.volley==='salvo'?'salvo':'stream'};B.me=u;if(typeof trialWeaponKeep==='function')trialWeaponKeep();if(kept?.turrets)trialPilotFiringOrder(true);/* its guns kept the turns of what was chosen in it then */B.modIndex=new Map((a.p.modules||[]).map((m,i)=>[m.fit,i]).filter(([f])=>f!=null));
  if(view){const asp=(view.canvas.clientWidth||900)/(view.canvas.clientHeight||600),r=trialCamRange((Math.max(L*1.35,(trial.walk?.w.h||0)*5)/* 2026-12-24 a walker's legs are in the picture too */+260*trialCamPad(L))*Math.max(1,.95/asp));if(trial.camMode==='cockpit')trial.chaseR=r;else view.cam.r=r;}
  for(const t of trial.turrets){const i=B.modIndex.get(t.id);t.dead=i!=null&&u.mods[i]<=0;}for(const l of trial.launchers){const i=B.modIndex.get(l.id);l.dead=i!=null&&u.mods[i]<=0;}
@@ -13594,7 +13764,7 @@ function spaceDockStep(dt){
 // the result, or across a placement by anything but flight, is not); none is made in a hyperspace burst, whose stop or cancel puts the
 // ship back by placement (Opus/high review 2026-12-07 F-1, F-3, F-4).
 function spaceSweepMark(t){const me=trial.battle?.me;if(!me)return;spaceSync();me.sweepFrom=Array.isArray(me.pos)&&!me.hyperBurst&&Number.isFinite(t)?{pos:me.pos.slice(),velocity:(me.velocity||[0,0,0]).slice(),t}:null;}
-function spaceSync(){const B=trial.battle,me=B.me,loc=w=>trialApplyT(B.E,w);me.pos=loc(tv.sub(trial.P,B.O));me.velocity=loc(trial.V);const f=loc(trialCol(trial.R,0));me.yaw=Math.atan2(f[2],f[0]);me.swFrame={origin:me.pos.slice(),axes:[0,1,2].map(i=>loc(trialCol(trial.R,i)))};me.order={...me.order,power:trial.powerMode};if(trial.astern)me.astern=true;else delete me.astern;if(B.rts&&trial.sideWay)me.sideV=trial.sideWay;else delete me.sideV;/* 2026-12-28 so that it goes on astern when the player leaves its helm */}
+function spaceSync(){const B=trial.battle,me=B.me,loc=w=>trialApplyT(B.E,w);me.pos=loc(tv.sub(trial.P,B.O));me.velocity=loc(trial.V);const f=loc(trialCol(trial.R,0));me.yaw=Math.atan2(f[2],f[0]);me.swFrame={origin:me.pos.slice(),axes:[0,1,2].map(i=>loc(trialCol(trial.R,i)))};me.order={...me.order,power:trial.powerMode};}
 // v21.1 The flagship's escorts guard it (order 'escort': between it and the threat, firing first on whoever fires
 // on it, screening its bridge) unless the player frees them to attack (T / 随伴艦 button: trial.escortFree).
 function trialEscortMode(free){trial.escortFree=free==null?!trial.escortFree:!!free;const B=trial.battle;if(B)spaceOrders(B.b);toast(trial.escortFree?'随伴艦：自由攻撃 — 近い敵から攻撃します':'随伴艦：護衛 — 旗艦と敵のあいだに入り、旗艦を狙う敵を優先して撃ちます');}
@@ -13745,6 +13915,8 @@ const flightAssets=()=>[trial.asset,...[...(trial.fly?.assets?.values()||[])].ma
 const wreckGeometry=key=>flightAsset(key)?.geometry||null;
 function wreckReady(){
  if(!view)return;
+ // 2026-12-29 What the first shot at each type of ship asks for (Core warmHull), a piece at a time with a few pictures between: 26 ships opening fire stood still for half a second.
+ const now=performance.now();if(now-(trial.hullWarm||0)>70)for(const u of trial.battle?.b?.units||[])if(!u.dead&&C.warmHull?.(u.p)){trial.hullWarm=now;return;}
  // First what is waiting to come apart, when it is near enough to be seen (after the battle too).
  const w=(trial.wrecks||[]).find(q=>q.wait&&tv.len(tv.sub(q.pos,trial.P))<Math.max(6e4,q.L*60));if(w){const g=w.wait.g;if(!wreckPlan(g,false,4)){if(!g._breaking)w.wait=null;return;}trial.wrecks=trial.wrecks.filter(q=>q!==w);wreckKeep(w.wait.run(w));wreckSweep();return;}
  const B=trial.battle;if(!B?.b?.units)return;if(!trial.wreckWarm){trial.wreckWarm=true;view.wreckProgram?.();}
@@ -15046,7 +15218,9 @@ async function spaceBattleLaunch(){
 function trialSetPower(){trial.powerMode='balanced';toast('給電優先順：シールド・艦内設備 → 兵装 → 航行');/* 2026-12-16 J12-c-0 第2弾 (user, asked which order: 「全部「兵装が先」」): a craft too (was engines before lasers, CRAFT_FLIGHT_POWER_POLICY) */}
 const TRIAL_KEYS={KeyO:'foil',KeyT:'escort',KeyB:'sw',KeyN:'swnext',KeyC:'volley',KeyG:'gunmode',KeyH:'shot',KeyK:'pause',KeyM:'missile',KeyL:'mslaim',KeyW:'tele+',ArrowUp:'tele+',KeyS:'tele-',ArrowDown:'tele-',KeyA:'rudder-',ArrowLeft:'rudder-',KeyD:'rudder+',ArrowRight:'rudder+',KeyZ:'level',KeyX:'center',KeyV:'cam',KeyJ:'map',KeyY:'wnext',Tab:'target',KeyP:'course',Escape:'exit'};
 const TRIAL_HOLD={KeyR:['y',1],KeyF:['y',-1],KeyQ:['x',-1],KeyE:['x',1]};
-function trialKeyStick(){const s={x:0,y:0};for(const k of trial.keys){const h=TRIAL_HOLD[k];if(h)s[h[0]]+=h[1];}trial.keyStick={x:C.clamp(s.x,-1,1),y:C.clamp(s.y,-1,1)};}
+function trialKeyStick(){const s={x:0,y:0};for(const k of trial.keys){const h=TRIAL_HOLD[k];if(h)s[h[0]]+=h[1];}
+ if(trial.craft&&!trial.ground){const on=(...c)=>c.some(k=>trial.keys.has(k))?1:0;trial.keyFeet=s.x;s.x=on('KeyD','ArrowRight')-on('KeyA','ArrowLeft');}else trial.keyFeet=0;/* 2026-12-30 a craft: A and D roll it, Q and E are its pedals */
+ trial.keyStick={x:C.clamp(s.x,-1,1),y:C.clamp(s.y,-1,1)};}
 function bindTrial(){
  document.addEventListener('click',e=>{const b=e.target.closest('[data-trial],[data-trial-cmd]');const m=$('#thMenu');if(m&&!m.hidden&&!e.target.closest('#thMenu,[data-trial-cmd="menu"]')){m.hidden=true;document.querySelector('[data-trial-cmd="menu"]')?.setAttribute('aria-expanded','false');}const pm=$('#thPower');if(pm&&!pm.hidden&&!e.target.closest('#thPower,[data-trial-cmd="power"]')){pm.hidden=true;document.querySelector('[data-trial-cmd="power"]')?.setAttribute('aria-expanded','false');}const mp=$('#thMap');if(mp&&!mp.hidden&&!e.target.closest('#thMap,[data-trial-cmd="map"]'))trialMapShow(false);const wl=$('#thWeapons');if(wl&&!wl.hidden&&!e.target.closest('[data-trial-cmd="weapons"]')&&(!e.target.closest('#thWeapons')||e.target.closest('.th-wrow')))setTimeout(()=>trialWeaponList(false),0);if(!b||b.disabled)return;if(b.dataset.trial==='start'){e.preventDefault();trialStart();return;}if(b.dataset.trialCmd){e.preventDefault();const inMenu=!!b.closest('#thMenu')&&!b.matches('.th-gmode,[data-trial-cmd="thumbs"],[data-trial-cmd="mute"]')/* 2026-12-28 a switch is pressed and looked at: the menu stays */;trialCommand(b.dataset.trialCmd);if(inMenu&&m){m.hidden=true;document.querySelector('[data-trial-cmd="menu"]')?.setAttribute('aria-expanded','false');}}});
  window.addEventListener('keydown',e=>{if(!trial.on||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -15057,15 +15231,14 @@ function bindTrial(){
   if(e.target.closest?.('[data-foil-control]')&&['Space','Enter'].includes(e.code))return;
   if(trial.spectate){if(!e.target.matches?.('input,textarea,select')&&voySpectateKey(e)){e.preventDefault();e.stopImmediatePropagation();}return;}
   if(typeof trialKeysSeen==='function'){trialKeysSeen();if(TRIAL_KEYS[e.code]||TRIAL_HOLD[e.code]||e.code==='Space')trial.touched=false;}
-  if(['KeyW','KeyS','ArrowUp','ArrowDown'].includes(e.code)||(trial.ground&&!trial.still||trial.craft)&&['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)/* 2026-12-26 the wheel, 2026-12-28 and a craft's turn: as long as it is held */){e.preventDefault();e.stopImmediatePropagation();trial.keys.add(e.code);return;}
+  if(['KeyW','KeyS','ArrowUp','ArrowDown'].includes(e.code)||(trial.ground&&!trial.still||trial.craft)&&['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)/* 2026-12-26 the wheel, 2026-12-30 and a craft's roll: as long as it is held */){e.preventDefault();e.stopImmediatePropagation();trial.keys.add(e.code);if(trial.craft)trialKeyStick();return;}
   if(TRIAL_HOLD[e.code]){e.preventDefault();e.stopImmediatePropagation();trial.keys.add(e.code);trialKeyStick();return;}
-  if((e.code==='Comma'||e.code==='Period')&&!trial.ground&&!trial.craft){e.preventDefault();e.stopImmediatePropagation();trial.keys.add(e.code);return;}/* 2026-12-28 sideways, as long as it is held */
   if(e.code==='Space'){e.preventDefault();e.stopImmediatePropagation();trial.fireKey=true;return;}
   if(e.code==='KeyU'){e.preventDefault();e.stopImmediatePropagation();trial.fireKey2=trialSecondTrigger();return;}/* 2026-12-24 the second trigger */
   if(/^Digit[0-9]$/.test(e.code)&&!trial.spectate){const i=+e.code.slice(5);if(i<trialWeaponChoices().length&&trialWeaponMany()){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)trialCommand('weapon:'+i);}return;}
   const cmd=TRIAL_KEYS[e.code];if(!cmd||e.code==='Tab'&&(e.shiftKey||typeof padHudMenu==='function'&&padHudMenu()))return;/* in an open card Tab goes from button to button */if(e.code==='Escape'&&typeof trialEscape==='function'&&trialEscape()){e.preventDefault();e.stopImmediatePropagation();return;}e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)trialCommand(cmd);},true);
- window.addEventListener('keyup',e=>{if(!trial.on)return;trial.keys.delete(e.code);if(TRIAL_HOLD[e.code])trialKeyStick();if(e.code==='Space')trial.fireKey=false;if(e.code==='KeyU')trial.fireKey2=false;},true);
- window.addEventListener('blur',()=>{trial.keys.clear();trial.pedal=null;trial.helm=null;trial.sideHold=0;trialKeyStick();trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;});
+ window.addEventListener('keyup',e=>{if(!trial.on)return;trial.keys.delete(e.code);if(TRIAL_HOLD[e.code]||trial.craft)trialKeyStick();if(e.code==='Space')trial.fireKey=false;if(e.code==='KeyU')trial.fireKey2=false;},true);
+ window.addEventListener('blur',()=>{trial.keys.clear();trial.pedal=null;trial.feet=null;trial.helm=null;trialKeyStick();trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;});
  window.addEventListener('blur',()=>{if(!trial.on)return;trial.zoom=false;trial.watch=null;if(trial.freeLook)trialFreeLook(false);});/* 2026-12-28 nor does the view stay enlarged or turned away */
  document.addEventListener('visibilitychange',()=>{trial.last=0;});
  if(typeof trialBindMouse==='function')trialBindMouse();
@@ -15179,7 +15352,7 @@ async function fleetAssetLoad(source,opts={}){
  else if(Rts.CRAFT[source]?.blueprint){payload={design:Rts.CRAFT[source].blueprint};}
  else if(source.startsWith('save:')){
   let vs=null;try{vs=voy.saves;}catch(e){}
-  let rec=findSave(fleet.saves,source)||findSave(vs,source);
+  let rec=findSave(fleet.saves,source)||findSave(vs,source)||(typeof roomRec==='function'?roomRec(source):null)/* 2026-12-28 a design of the battle by turns, held in memory only */;
   if(!rec){try{const all=await Store.list();fleet.saves=all;rec=findSave(all,source);}catch(e){}}
   if(!rec)throw new Error('保存艦が見つかりません');
   key='save:'+rec.id+'-'+rec.savedAt;if(source!==key)alias=source;
@@ -16831,11 +17004,14 @@ const PAD_HOST = {
       if (a === 'cancel') { if (menu) { if (menu.id === 'thMap') trialMapShow(false); else if (menu.id === 'thWeapons') trialWeaponList(false); else if (menu.id) padClose(menu); else menu.hidden = true; } else if (!repeat) trial.fire2 = typeof trialSecondTrigger !== 'function' || trialSecondTrigger();/* 2026-12-24 B: the second trigger */ return true; }
       // 2026-12-28 The same for all that is flown: R2 fires, L2 shows larger, R1 the second trigger or a missile, L1 the next weapon, Y the next target; the cross works the throttle. On the ground the left stick is the pedals too (analog).
       if (trialDriveOn() && ['up', 'down', 'left', 'right'].includes(a)) { if (a === 'left' || a === 'right') padIn.turn = a === 'left' ? -1 : 1; else if (!repeat) trial.pedal = {...(trial.pedal || {}), lock: a === 'up'}; return true; }
-      if (a === 'confirm' || a === 'trigR') { if (!repeat) trial.fire = true; return true; }
+      if (a === 'trigR' || a === 'confirm' && !(trial.craft && !trial.ground)) { if (!repeat) trial.fire = true; return true; }
       if (a === 'trigL') { trial.zoom = true; return true; }
+      // 2026-12-30 a craft's pedals are L1 and R1; a missile is on A, the next weapon on the left stick's press
+      if (trial.craft && !trial.ground && (a === 'prev' || a === 'next')) { padIn.foot = a === 'prev' ? -1 : 1; trial.padFeet = padIn.foot; return true; }
+      if (trial.craft && !trial.ground && a === 'confirm') { if (!repeat) trialCommand('missile'); return true; }
       if (a === 'next' && typeof trialSecondTrigger === 'function' && trialSecondTrigger()) { if (!repeat) trial.fire2 = true; return true; }
       if (repeat && !['up', 'down'].includes(a)) return true;
-      const cmd = {up: 'lever+', down: 'lever-', left: 'neutral', right: trial.craft ? 'foil' : 'rollstick', prev: 'wnext', next: 'missile', mode: 'target', menu: 'menu', l3: 'missile', r3: 'cam', select: 'pause'}[a];
+      const cmd = {up: 'lever+', down: 'lever-', left: 'neutral', right: trial.craft ? 'foil' : 'rollstick', prev: 'wnext', next: 'missile', mode: 'target', menu: 'menu', l3: trial.craft && !trial.ground ? 'wnext' : 'missile', r3: 'cam', select: 'pause'}[a];
       if (a === 'action') { padTarget(0); return true; }
       if (cmd) { trialCommand(cmd); return true; }
       return false;
@@ -16886,6 +17062,7 @@ const PAD_HOST = {
   release(a, ctx) {
     if (a === 'confirm' && ctx === 'pilot') { trial.fire = false; return !padHudMenu(); }
     if (a === 'trigR' && ctx === 'pilot') { trial.fire = false; return true; }
+    if ((a === 'prev' || a === 'next') && padIn.foot) { if (padIn.foot === (a === 'prev' ? -1 : 1)) trial.padFeet = padIn.foot = 0; return ctx === 'pilot'; }
     if (a === 'trigL' && ctx === 'pilot') { trial.zoom = false; return true; }
     if ((a === 'cancel' || a === 'next') && ctx === 'pilot') { trial.fire2 = false; return true; }
     if ((a === 'left' || a === 'right') && padIn.turn) { padIn.turn = 0; return false; }
@@ -17790,7 +17967,7 @@ function voyScenarioHTML(s) {
   return `<section class="voy-card sc-side"><h3>${i ? '敵軍' : '自軍'} · ${esc(R.FACTIONS[f].name)}</h3>
   <div class="voy-row"><label>指揮<select disabled aria-label="指揮"><option>${i ? 'AI' : 'プレイヤー'}</option></select></label>${i ? `<label>AIの方針<select data-scai="${i}.strategy">${Object.entries(R.AI_STRATEGY).map(([k, v]) => `<option value="${k}" ${ai.strategy === k ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>` : ''}<label>航空ドクトリン<select data-scai="${i}.air">${Object.entries(R.AIR_DOCTRINES).map(([k, v]) => `<option value="${k}" ${ai.air === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label><label>開始星系<select data-scstart="${i}">${sysOpts(s.start[i])}</select></label></div>
   <div class="sc-dep">${tgs.map(t => { const d = dep[t.id] || {}; return `<div class="sc-tg" data-sctg="${i}:${t.id}"><b>${voyNameHTML(t)}</b><label>星系<select data-scdep="sys">${sysOpts(d.sys ?? null)}</select></label><label>方位<input type="number" data-scdep="heading" min="0" max="359" step="15" value="${d.heading ?? ''}" placeholder="自動" aria-label="方位（度）"></label><label>速度<input type="number" data-scdep="speed" min="0" max="5000" step="50" value="${d.speed || ''}" placeholder="0" aria-label="速度（m/s）"></label></div>`; }).join('') || '<p class="muted">出撃する任務群がありません。</p>'}</div></section>`; };
- return `${voyChallengeHTML(s)}<section class="voy-card voy-wide"><div class="voy-card-head"><h3>シナリオ</h3><div class="voy-row"><input class="sc-name" data-scname maxlength="60" value="${esc(s.name || '')}" placeholder="シナリオの名前" aria-label="シナリオの名前"><button type="button" class="btn sm" data-voy="scsave">保存</button></div></div>
+ return `${typeof roomCardHTML === 'function' ? roomCardHTML() : ''}${voyChallengeHTML(s)}<section class="voy-card voy-wide"><div class="voy-card-head"><h3>シナリオ</h3><div class="voy-row"><input class="sc-name" data-scname maxlength="60" value="${esc(s.name || '')}" placeholder="シナリオの名前" aria-label="シナリオの名前"><button type="button" class="btn sm" data-voy="scsave">保存</button></div></div>
   ${lib.length ? `<div class="voy-row"><select data-scpick aria-label="保存したシナリオ">${lib.map(r => `<option value="${esc(r.id)}">${esc(r.name)}（${esc(new Date(r.at || 0).toLocaleDateString(I18N?.locale || 'ja-JP'))}）</option>`).join('')}</select><button type="button" class="btn sm" data-voy="scload">読み込む</button><button type="button" class="btn sm ghost" data-voy="scdel">削除</button></div>` : '<p class="muted">保存したシナリオはありません。</p>'}
   <div class="voy-row"><button type="button" class="btn sm ghost" data-voy="scexport">JSON を書き出す</button><button type="button" class="btn sm ghost" data-voy="sccopy">JSON をコピー</button><label class="btn sm ghost sc-file">JSON ファイルを読み込む<input type="file" accept=".json,application/json" data-scfile hidden></label></div>
   <details class="sc-paste"><summary>JSON を貼り付けて読み込む</summary><textarea data-scpaste rows="4" aria-label="シナリオの JSON"></textarea><button type="button" class="btn sm" data-voy="scpaste">読み込む</button></details>
@@ -18447,6 +18624,244 @@ function voyPrewarmSetup() {
 async function voyWarm(keys) { const lead = voy.warmFirst || [];for (const k of [...new Set([...lead, ...keys])]) { if (!voy.w) return; try { await fleetAsset(k, LITE); } catch (e) { console.warn('model not ready', k, e.message); } } }
 function voyNote(text, sys) { const t = voy.w?.time || 0; if (voy.notes.some(n => n.text === text && t - n.t < 30)) return; voy.notes.unshift({t, text, sys}); voy.notes = voy.notes.slice(0, 6); voyRenderLog(); }
 
+// ---------- 2026-12-28 対戦部屋: a fleet battle with a friend, by turns (user「Cloudflareの登録ができた」, docs/online-rooms-2026-12-28.md) ----------
+// The battle by turns is js/room.js (loaded when a room is first opened), the place the two devices meet at server/online-rooms/. Here: the rooms this device is in, what goes to the server and what comes back, the two fleets
+// made into one battle, and the screens. What comes from the server was written by the other player: his fleet goes through the checks of a challenge, a battle state through RoomPlay.load, and no text of it is put on the page as it is.
+const ROOM_SERVER = 'https://ks-rooms.kuat-shipwright.workers.dev';/* the address of the server (server/online-rooms); without one the rooms are not offered (tests give their own: window.__ksRooms) */
+const roomServer = () => (typeof window !== 'undefined' && window.__ksRooms || ROOM_SERVER).replace(/\/$/, '');
+const ROOM_KEY = 'yard.rooms.v1', ROOM_TURNS = [5, 10, 20, 40], ROOM_STAND = 120000/* m between the two fleets at the start ★ ours: from where a battle opens (some 59 km) it was over in 17-61 s, from here it takes the fleets half a minute longer to meet (measured 2026-12-28) */, ROOM_WAITS = [[1, '1時間'], [24, '1日'], [72, '3日'], [0, 'ずっと待つ']];
+const room = {cur: null/* the room on the screen: {code, key, seat, seen} */, view: null, game: null/* {code, b: RoomPlay.Battle} */, ws: null, busy: '', err: '', step: 0, at: 0, tab: 'list', turn: 10, wait: 24, code: '', fail: 0};
+const ROOM_WHY = {many: '今日はもう部屋を作れないか、合言葉の間違いが多すぎます。明日もう一度試してください', full: '部屋がいっぱいです。しばらくしてからもう一度試してください', room: '部屋が見つかりません。合言葉を確かめてください。使われなくなった部屋は消えます', taken: 'この部屋にはもう2人います', key: 'この端末は、この部屋の席を持っていません', large: '艦隊が大きすぎて部屋に出せません。艦か自作の設計を減らしてください', fast: '通信が多すぎます。少し待ってください', early: 'まだ待つ時間が残っています', turn: 'ターンが進んでいます', begun: 'もう始まっています', over: 'この戦いは終わっています', net: '対戦部屋につながりません。電波を確かめてください', version: '友だちのゲームと版が違います。ページを読み込み直してください', state: '部屋の戦況を読めません'};
+class RoomError extends Error { constructor(why, status = 0) { super(ROOM_WHY[why] || '対戦部屋でエラーが起きました'); this.why = why; this.status = status; } }
+function roomList() { try { return JSON.parse(LS.get(ROOM_KEY) || '[]').filter(r => r && /^[A-HJ-NP-Z2-9]{12}$/.test(r.code) && /^[0-9a-f]{48}$/.test(r.key) && (r.seat === 0 || r.seat === 1)).slice(0, 20); } catch (e) { return []; } }
+function roomKeep(r) { const l = roomList().filter(x => x.code !== r.code);l.unshift({code: r.code, key: r.key, seat: r.seat, seen: r.seen || 0, at: Date.now(), said: r.said || ''});LS.set(ROOM_KEY, JSON.stringify(l.slice(0, 20))); }
+function roomForget(code) { LS.set(ROOM_KEY, JSON.stringify(roomList().filter(x => x.code !== code))); }
+const roomWord = c => String(c).replace(/(.{4})(?=.)/g, '$1-'), roomClean = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const roomBuild = () => String(window.KS_FILES?.hashes?.['js/core.js'] || '').slice(0, 12);
+// One request. A line that is down is tried again by the caller's own next step, never in a loop of its own.
+async function roomAsk(method, path, {body, headers = {}, key = room.cur?.key, raw = false} = {}) {
+ const stop = new AbortController(), t = setTimeout(() => stop.abort(), 45000);let r;
+ try { r = await fetch(`${roomServer()}/rooms${path}`, {method, body, signal: stop.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', headers: {...(key ? {authorization: 'Bearer ' + key} : {}), ...headers}});if (raw && r.ok) return await r.text();const o = await r.json();if (!r.ok) throw new RoomError(o?.why, r.status);return o; }
+ catch (e) { throw e instanceof RoomError ? e : new RoomError('net'); } finally { clearTimeout(t); }
+}
+const roomPath = (p = '') => `/${room.cur.code}${p}`;
+let roomPlayLoad = null;
+function roomPlay() { return roomPlayLoad ||= typeof RoomPlay !== 'undefined' ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script');s.src = window.KS_ROOM_SRC || 'js/room.js';s.onload = ok;s.onerror = () => { roomPlayLoad = null;no(new RoomError('net')); };document.head.appendChild(s); }); }
+
+// ---- the two fleets made into one battle, the same on both devices ----
+// Designs of a player's own go by what is in them, so that both devices call them the same; they stay in memory and are not put among the friend's saved designs.
+const roomRecs = new Map(), roomRec = src => { const m = /^save:(room[0-9a-z]+)(?:-\d+)?$/.exec(String(src || '')); return m && roomRecs.get(m[1]) || null; };
+async function roomSide(text) {
+ const env = JSON.parse(text);if (!env || typeof env !== 'object' || typeof env.file !== 'string') throw new RoomError('state');
+ const head = R.challengeHead(env.file), raw = JSON.parse(await unpackCapped(head.data, R.CHALLENGE_MAX.text)), ready = new Map();
+ for (const d of R.challengeDesigns(raw)) {
+  try { const t = await unpackCapped(d.data, R.CHALLENGE_MAX.designText), id = 'room' + t.length.toString(36) + 'x' + fleetHash(t) + fleetHash(t.slice(t.length >> 1) + t.length);if (!roomRecs.has(id)) roomRecs.set(id, await voyDesignRecord({...d, id, savedAt: 1}, t));ready.set(d.ref, `save:${id}-1`); }
+  catch (e) { console.warn('room design refused', d.ref, e?.message); }
+ }
+ const ch = R.challengeIn(raw, sh => { const m = /^save:(d\d{1,3})$/.exec(sh.src);if (m) { const k = ready.get(m[1]); return k ? {src: k, key: k} : null; } return voyExampleKey(sh.src) ? {src: sh.src, key: voyExampleKey(sh.key) ? sh.key : sh.src} : null; });
+ const doctrine = {};if (env.doctrine && typeof env.doctrine === 'object') for (const [k, v] of Object.entries(env.doctrine).slice(0, 200)) if (voyExampleKey(k)) doctrine[k] = C.cleanDoctrine(v);
+ return {...ch, doctrine, region: typeof env.region === 'string' && Object.hasOwn(R.REGIONS, env.region) ? env.region : null};
+}
+// What this player sends: his fleet as a challenge, and what he uses the game's own ships as.
+async function roomFleetText(s) {
+ const x = await voyChallengeExport(s), doctrine = {};for (const t of voySortieTgs(s)) for (const sh of t.ships) for (const q of [sh, ...(sh.carried || [])]) { const k = String(q.src || q.key).split('#')[0];if (voyExampleKey(k)) { const d = voyDoctrineOf(k);if (d) doctrine[k] = d; } }
+ return {...x, text: JSON.stringify({v: 1, file: x.text, doctrine, region: s.region})};
+}
+async function roomWorld(texts, code) {
+ voyEnsureExamples();const sd = [await roomSide(texts[0]), await roomSide(texts[1])], rows = sd.flatMap(x => x.fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.flatMap(sh => [sh, ...(sh.carried || [])]))));
+ for (const k of new Set(rows.map(sh => sh.key))) if (roomRec(k)) await voyPrepare(k);
+ const keys = [...new Set([...voyProfileKeys(rows), ...voyConvoyProfileKeys(sd)])];if (voyProfilesStale(keys) && !await voyRequireProfiles(keys)) throw new RoomError('state');
+ // (what the craft and vehicles of the game are used as is the game's own choice here, not either player's)
+ for (const [ref, key] of Object.entries(R.exampleCraftKeys)) R.setCraftDuty(key, C.EXAMPLE_DOCTRINES[ref]?.duty);for (const v of Object.keys(R.VEHICLES)) if (v.startsWith('dv_')) R.setVehicleDuty(v, C.EXAMPLE_DOCTRINES[v.slice(3)]?.duty);
+ const seed = parseInt(RoomPlay.hash(code).slice(0, 7), 16) + 1, region = sd[0].region || 'kuat', at = R.makeSector(region, seed).routes[0].nodes, start = at[at.length >> 1], designs = [...new Set(voy.designs.values())].filter(d => !d.p?.catalogOnly).map(d => { const info = d.src === 'example' ? R.withDoctrine(d.info, null) : d.info;return {key: d.key, name: d.name, p: d.p, info, alt: sd.map(x => { const o = d.src === 'example' && x.doctrine[d.base || d.key];return o ? R.withDoctrine(info, o) : null; })}; });
+ const w = R.scenarioWorld({region, seed, victory: {breakAt: .25, timeLimit: 1800}, sides: sd.map(x => ({faction: x.faction, control: 'player', strategy: x.ai.strategy, air: x.ai.air, start, fleet: x.fleet}))}, designs, voyShipDesign, {formations: sd.flatMap(x => x.formations)});
+ for (const u of w.units.values()) { const o = w.designs.get(u.design)?.alt?.[u.side];if (o) u.info = o; }
+ roomApart(w);w.duel = true;w.rand = RoomPlay.chance(seed);return w;
+}
+
+// The two fleets drawn away from each other along the line between them, both by the same way.
+function roomApart(w) {
+ const l = [0, 1].map(i => [...w.units.values()].filter(u => u.side === i && u.sys != null)), c = l.map(us => [0, 2].map(k => us.reduce((n, u) => n + u.pos[k], 0) / Math.max(1, us.length))), dx = c[1][0] - c[0][0], dz = c[1][1] - c[0][1], d = Math.hypot(dx, dz);
+ if (!l[0].length || !l[1].length || !(d > 1) || d >= ROOM_STAND) return;const m = (ROOM_STAND - d) / 2 / d;l.forEach((us, i) => { for (const u of us) u.pos = [u.pos[0] + (i ? dx : -dx) * m, u.pos[1], u.pos[2] + (i ? dz : -dz) * m]; });
+}
+
+// ---- a room on the screen ----
+function roomFail(e) { console.warn('room', e?.why || e);room.busy = '';room.err = e instanceof RoomError ? e.message : /[ぁ-ん]/.test(e?.message || '') ? e.message : ROOM_WHY.state;if (e?.why === 'room' && room.cur) { roomForget(room.cur.code);roomClose();room.err = ROOM_WHY.room; } roomDraw(); }
+async function roomDo(what, f) { if (room.busy) return;const r = room.cur, here = () => room.cur === r;room.busy = what;room.err = '';roomDraw();try { await f();if (here()) room.busy = ''; } catch (e) { if (here()) roomFail(e);return; } roomDraw(); }
+// A request whose answer is the room as it stands now: taken up once the wait it came out of has ended, if that room is still the one on the screen.
+async function roomSay(method, path, o) { const r = room.cur, v = await roomAsk(method, roomPath(path), o);setTimeout(() => roomTake(v, r));return v; }
+// (two answers may overtake each other on the way: the room's own clock tells which is the newer)
+function roomSet(v) { if (room.view && v.now < room.view.now) return false;room.off = (v.now || Date.now()) - Date.now();room.view = v;return true; }
+function roomTake(v, r = room.cur) { if (!v || typeof v !== 'object' || !r || room.cur !== r) return;if (v.gone) { roomFail(new RoomError('room'));return; } if (!roomSet(v)) return;room.fail = 0;room.err = '';roomDraw();roomGo(); }
+async function roomOpen(r) {
+ roomClose();room.cur = {...r};room.tab = 'room';room.err = '';
+ await roomDo('部屋を開いています', async () => { const v = await roomAsk('GET', roomPath());roomKeep(room.cur);roomListen();room.view = v; });if (room.view) roomTake(room.view);
+}
+// The live line: the room says that something changed. It is opened again after it drops, more and more slowly; without it the room is asked now and then.
+function roomListen() {
+ clearTimeout(room.again);const r = room.cur;if (!r || room.ws) return;let ws;try { ws = new WebSocket(roomServer().replace(/^http/, 'ws') + `/rooms/${r.code}/live`, ['ks-room', r.key]); } catch (e) { return; }
+ room.ws = ws;ws.onmessage = e => { if (room.cur !== r || e.data === 'pong') return;try { roomTake(JSON.parse(e.data)); } catch (x) { /* no message of the room's */ } };
+ ws.onclose = () => { if (room.ws !== ws) return;room.ws = null;if (room.cur !== r) return;room.again = setTimeout(async () => { if (room.cur !== r) return;if (document.hidden) { room.again = setTimeout(roomListen, 5000);return; } try { roomTake(await roomAsk('GET', roomPath()), r); } catch (e) { if (room.cur !== r) return;if (e.why === 'room' || e.why === 'key') { roomFail(e);return; } } roomListen(); }, Math.min(60000, 2000 * 2 ** Math.min(5, room.fail++))); };
+}
+function roomClose() { clearTimeout(room.again);const ws = room.ws;room.ws = null;try { ws?.close(); } catch (e) { /* closed */ } roomLeaveBattle();room.cur = room.view = null;room.busy = '';room.tab = 'list';roomDraw(); }
+// Leaving the battle's screen: the room stays, and the battle is found there again.
+function roomLeaveBattle() { const g = room.game;room.game = null;room.play = false;/* (it opens again when the player goes back to it, not when the friend has moved) */if (!g) return;g.b.hush();voyDoctrineApply();if (voy.w === g.b.w) { voyStop3D();voy.orders = false, voyOver3D(false);voy.w = null;voy.result = null; } }
+
+// The next thing to be done with the room as it stands; called whenever something changed, and never twice at once.
+async function roomGo() {
+ if (room.going) { room.anew = true;return; } room.going = true;
+ try { do { room.anew = false;const r = room.cur;try { await roomNext(); } catch (e) { if (r && room.cur === r) roomFail(e); else console.warn('room left', e?.message); } } while (room.anew); } finally { room.going = false; }
+}
+// The battle made ready from the two fleets. False when the player has gone elsewhere meanwhile: then nothing of it stays.
+async function roomStart(r, v) {
+ const here = () => room.cur === r && room.play, busy = room.busy = '戦場を用意しています';roomDraw();
+ try {
+  await roomPlay();if (!here()) return false;const texts = await Promise.all([0, 1].map(i => roomAsk('GET', roomPath('/fleet/' + i), {raw: true})));if (!here()) return false;const w = await roomWorld(texts, r.code);if (!here()) return false;
+  const b = new RoomPlay.Battle(w, r.seat, v.cfg.turn);room.game = {code: r.code, b, start: b.kept.text, first: true};voy.lastSpeed = 1;return true;
+ } finally { if (!room.game) voyDoctrineApply();if (room.cur === r && room.busy === busy) room.busy = ''; }
+}
+async function roomNext() {
+ const v = room.view, r = room.cur;if (!v || !r || !v.fleets[0] || !v.fleets[1] || !room.play) { roomDraw();return; }
+ if (!room.game && !await roomStart(r, v)) return;
+ const g = room.game, b = g.b, here = () => room.game === g;if (b.mode === 'run' || g.closing) return;let watch = null;
+ // A turn that has run here and is not in the room yet (the line was down): handed in now, never run a second time.
+ if (b.n > v.t && !v.result) { await roomHand(g);room.anew = true;return; }
+ if (b.n < v.t) {
+  // The turn before is watched where it is still kept and has not been seen; else the battle is taken up where it stands.
+  const n = v.t - 1, seen = r.seen >= v.t;if (!seen && (b.n === n || n === 0 || v.has.includes(n))) { if (b.n !== n) { const t = await roomState(n);if (!here()) return;b.take(n, t); } watch = await roomOrders(n).catch(() => null);if (!here()) return; }
+  if (!watch) { const t = await roomState(v.t);if (!here()) return;b.take(v.t, t);r.seen = v.t;roomKeep(r); }
+ }
+ if (!watch && b.n === v.t && v.ready && !v.result) { watch = await roomOrders(v.t);if (!here()) return; }
+ if (watch) b.run(watch);
+ else if (v.result || b.w.result) { b.still();b.show(); }
+ else if (b.mode !== 'plan') b.plan(roomDraft(b.n));
+ b.locked = !!v.mine;b.onOrder = () => { if (here()) roomDraft(b.n, b.list); };b.onRefuse = why => { const t = Date.now();if (t - (room.told || 0) > 2500) { room.told = t;toast(why); } };b.listen();roomScene(b.w);if (watch) voy.speed = voy.lastSpeed || 1;roomDraw();
+}
+// A battle state travels packed (a sixth of its length), and is what its sender said it is, or it is not taken.
+async function roomState(n) {
+ if (n === 0) return room.game.start;const v = room.view, t = JSON.parse(await unpackCapped(await roomAsk('GET', roomPath('/state/' + n), {raw: true}), 6e7));if (typeof t !== 'string' || v.last?.t === n && RoomPlay.hash(t) !== v.last.hash) throw new RoomError('state');return t;
+}
+const roomOrders = async n => { const l = JSON.parse(await roomAsk('GET', roomPath('/orders/' + n), {raw: true}));if (!Array.isArray(l) || l.length !== 2) throw new RoomError('state');return l; };
+// The orders given so far this turn, kept on this device: a page that closes loses none.
+function roomDraft(n, put) { const k = 'yard.room.draft', id = room.cur.code + ':' + n;if (put) { LS.set(k, JSON.stringify({id, list: put}));return put; } try { const o = JSON.parse(LS.get(k) || 'null');return o?.id === id && Array.isArray(o.list) ? o.list : []; } catch (e) { return []; } }
+// The battle on the screen: opened the first time, and opened anew when it was read back from the room (its ships are other objects then).
+function roomScene(w) {
+ if (w.onHit !== voyOnHit) w.onHit = voyOnHit;if (!room.game.first && voy.w === w) { voyRenderHud();voyRenderSide();return; }
+ const again = !room.game.first;room.game.first = false;room.game.on = w;if (voy3D()) voyStop3D();if (!voy.open) voyOpen('setup');
+ voy.w = w;voy.speed = 0;voy.seenEv = w.events.at(-1)?.n || 0;voy.notes = [];voy.cmd = null;voy.result = null;voy.resultDismissed = false;
+ if (!again) { voy.sel = {group: null, ctg: null, sys: null, dest: null, units: [], wing: null, foe: null};voy.ops.fitted = false;voy.tac = {sys: null, c: [0, 0], mpp: 300, fitted: false};const first = [...w.ctgs.values()].find(c => c.side === 0);if (first) voy.sel.ctg = first.id; }
+ if (room.sheet) roomSheet(false);voyShow('ops');if (voyCan3D()) voyEnter3D();
+}
+// One frame of a battle by turns: it runs while a turn is carried out, and stands still else.
+function roomSim(real, speed) {
+ const b = room.game.b, w = b.w;if (voy.w !== w) return;/* (about to be shown) */if (b.mode !== 'run') { voy.eff = 0;if (speed > 0) { voy.speed = 0;if (b.mode === 'plan') toast('両方の命令がそろうと、時間が進みます'); } return; }
+ if (speed > 0 && real > 0) { const t0 = performance.now(), n = b.step(real * speed, voy.tickCap || 4), ms = performance.now() - t0;if (n > 0) voy.tickMs = voy.tickMs ? voy.tickMs * .8 + ms / n * .2 : ms / n;voy.tickCap = C.clamp(Math.floor(VOY_SIM_MS / Math.max(.02, voy.tickMs || 1)), 1, 40);voy.eff = speed; }
+ if (b.over && !room.game.closing) { roomTurnDone(); }
+ const s = Math.ceil(b.end - w.time);if (s !== room.step) { room.step = s;roomBar(); }
+}
+// The turn has run here: the first of the two devices to say so opens the next one. Should the other have come to something else, his (the first) counts, and this battle is read back from it.
+async function roomTurnDone() {
+ const g = room.game, r = room.cur, b = g.b;g.closing = true;g.done = b.done();b.show();voy.speed = 0;r.seen = g.done.n;roomKeep(r);
+ try { await roomHand(g); } catch (e) { if (room.game === g) roomFail(e); } finally { g.closing = false; }
+ if (room.game === g && !room.err) roomGo();
+}
+async function roomHand(g) {
+ const d = g.done, b = g.b, here = () => room.game === g;if (!d || d.n !== b.n) throw new RoomError('state');
+ if (room.view.t < d.n && !room.view.result) {
+  let v;try { v = (await roomAsk('PUT', roomPath('/state/' + d.n), {body: await pack(d.text), headers: {'x-hash': d.hash, 'x-build': roomBuild(), 'x-result': d.result == null ? '' : String(d.result)}})).room; }
+  catch (e) { if (e.why !== 'turn' || !here()) throw e;v = await roomAsk('GET', roomPath()); }/* (given up by the friend meanwhile) */
+  if (!here()) return;roomSet(v);
+ }
+ const v = room.view;if (v.last?.t !== d.n || v.last.hash === d.hash) return;
+ console.warn('room: the turn came out otherwise here', d.n, v.last.build, roomBuild());room.apart = (room.apart || 0) + 1;const t = await roomState(d.n);if (!here()) return;b.take(d.n, t);b.show();roomScene(b.w);
+}
+function roomSend() { const b = room.game?.b;if (!b || b.mode !== 'plan' || room.view.mine) return;roomDo('命令を送っています', () => roomSay('PUT', '/orders/' + b.n, {body: JSON.stringify(b.list)})); }
+function roomBack() { const b = room.game?.b;if (!b || !room.view.mine) return;roomDo('命令を戻しています', () => roomSay('DELETE', '/orders/' + b.n)); }
+const roomOn = w => !!room.game && (w === room.game.b.w || w === room.game.on);
+// Nothing may be told the ships now: a turn is running, or the orders are in.
+function roomLocked() { const b = room.game?.b;if (!b || !roomOn(voy.w) || b.mode === 'plan' && !b.locked) return false;b.onRefuse?.(b.locked && b.mode === 'plan' ? RoomPlay.SET : RoomPlay.NOW);return true; }
+
+// ---- the screens ----
+const roomLink = (code, more = '') => location.origin + location.pathname + '#room=' + code + more;
+function roomSaid(v) {
+ if (!v) return '';if (v.result) return v.result.winner < 0 ? '引き分け' : v.result.winner === v.seat ? v.result.why === 'left' ? '友だちが降りました。勝利です' : '勝利' : v.result.why === 'left' ? '降りました。敗北です' : '敗北';
+ if (!v.friend) return '友だちが入るのを待っています';if (!v.fleets[0]) return '艦隊を出してください';if (!v.fleets[1]) return '友だちの艦隊を待っています';if (v.ready) return '両軍の命令がそろいました';return v.mine ? '友だちの命令を待っています' : v.theirs ? 'あなたの番です。友だちはもう命令を出しました' : '命令を出してください';
+}
+function roomCardHTML() {
+ if (!roomServer()) return '';const l = roomList();
+ return `<section class="voy-card voy-wide"><h3>対戦部屋（友だちと交代で指す）</h3><div class="voy-row"><button type="button" class="btn sm" data-room="new">部屋を作る</button><button type="button" class="btn sm ghost" data-room="enter">合言葉で入る</button>${l.length ? '<button type="button" class="btn sm ghost" data-room="list">入っている部屋</button>' : ''}</div>
+  <p class="note">互いの艦隊を同じ星系で戦わせます。命令は両方が出し終えるまで相手に見えません。1ターンずつ進むので、友だちがいない間に命令を出しておけます。登録は要りません。</p></section>`;
+}
+function roomSheetHTML() {
+ const v = room.view, r = room.cur, busy = room.busy ? `<p class="note" role="status">${esc(room.busy)}…</p>` : '', err = room.err ? `<p class="note bad" role="alert">${esc(room.err)}</p>` : '', dis = room.busy ? 'disabled' : '', close = '<button type="button" class="btn ghost sm" data-room="shut">閉じる</button>';
+ const seg = (name, k, list, now) => `<div class="room-set"><span>${name}</span><div class="seg" role="group" aria-label="${name}">${list.map(([x, t]) => `<button type="button" data-room="${k}:${x}" aria-pressed="${x === now}">${t}</button>`).join('')}</div></div>`;
+ if (room.tab === 'new') return `<header><h3>部屋を作る</h3>${close}</header>${seg('1ターンの長さ', 'turn', ROOM_TURNS.map(n => [n, n + '秒']), room.turn)}${seg('友だちを待つ時間', 'wait', ROOM_WAITS, room.wait)}<p class="note">友だちがこの時間を過ぎても命令を出さなければ、待たずに進められます。友だちの艦は、前の命令のまま戦います。</p>${err}${busy}<div class="vs-acts"><button type="button" class="btn primary" data-room="make" ${dis}>作る</button></div>`;
+ if (room.tab === 'enter') return `<header><h3>合言葉で入る</h3>${close}</header><label class="room-code"><span>友だちから届いた合言葉</span><input data-roomcode value="${esc(room.code)}" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKLM"></label>${err}${busy}<div class="vs-acts"><button type="button" class="btn primary" data-room="join" ${dis}>入る</button></div>`;
+ if (room.tab === 'list' || !r) { const l = roomList();return `<header><h3>入っている部屋</h3>${close}</header>${err}<div class="room-list">${l.map(x => `<button type="button" class="btn" data-room="open:${x.code}"><b data-l10n-skip translate="no">${roomWord(x.code)}</b><small>${x.said ? esc(x.said) : ''}</small></button>`).join('') || '<p class="muted">入っている部屋はありません。</p>'}</div><div class="vs-acts"><button type="button" class="btn sm" data-room="new">部屋を作る</button><button type="button" class="btn sm ghost" data-room="enter">合言葉で入る</button></div>`; }
+ const s = voy.setup, ships = s && !voy.msn ? voySortieShips(s).length : 0, on = v && v.fleets[0] && v.fleets[1];
+ const share = v && !v.friend ? `<div class="room-share"><b data-l10n-skip translate="no">${roomWord(r.code)}</b><button type="button" class="btn sm" data-room="copy">招待のリンクをコピー</button></div><p class="note">このリンクか合言葉を友だちに送ってください。先に開いた1人だけが入れます。</p>` : '';
+ const fleetRow = !v || on ? '' : `<ul class="room-two"><li class="${v.fleets[0] ? 'ok' : ''}"><span>あなたの艦隊</span><b>${v.fleets[0] ? '出しました' : 'まだ'}</b></li><li class="${v.fleets[1] ? 'ok' : ''}"><span>友だちの艦隊</span><b>${v.fleets[1] ? '出しました' : v.friend ? 'まだ' : '友だちを待っています'}</b></li></ul><p class="note">${ships ? `今の編成：${esc(R.FACTIONS[s.own].name)} ${ships} 隻。相手の艦隊は、両方が出すまで見えません。` : '出撃させる艦がありません。艦隊編成で艦を入れてください。'}</p>`;
+ const acts = !v ? '' : on ? `<button type="button" class="btn primary" data-room="play" ${dis}>${v.result ? '最後の戦場を見る' : v.t ? '戦場へ戻る' : '戦いを始める'}</button>` : `<button type="button" class="btn ${v.fleets[0] ? '' : 'primary'}" data-room="fleet" ${ships ? dis : 'disabled'}>${v.fleets[0] ? '今の編成に出し直す' : 'この艦隊で戦う'}</button><button type="button" class="btn ghost" data-room="orbat">編成を直す</button>`;
+ return `<header><h3>対戦部屋</h3>${close}</header><p class="room-now">${on && !v.result ? `<span>第${v.t + 1}ターン</span>` : ''}<b>${esc(roomSaid(v))}</b></p>${share}${fleetRow}${v ? `<p class="note">1ターン ${v.cfg.turn}秒 · 待つ時間 ${ROOM_WAITS.find(x => x[0] === v.cfg.wait)?.[1] || ''}</p>` : ''}${err}${busy}<div class="vs-acts">${acts}</div>
+  ${v ? `<details class="room-more"><summary>ほかの端末で続ける・部屋を出る</summary><p class="note">別の端末やブラウザーで続けるときは、このリンクを自分に送って開きます。このリンクを開いた人はあなたの席で指せるので、友だちには渡さないでください。</p><div class="voy-row"><button type="button" class="btn sm" data-room="mykey">自分の席のリンクをコピー</button><button type="button" class="btn sm ghost" data-room="leave">${on && !v.result ? 'この戦いを降りる（敗北）' : v.seat && !on ? '部屋を出る' : '部屋を消す'}</button></div></details>` : ''}`;
+}
+function roomEl(id, cls) { let e = document.getElementById(id);if (!e) { e = document.createElement('div');e.id = id;e.className = cls;e.hidden = true;($('#app') || document.body).appendChild(e); } return e; }
+function roomSheet(on = true) { room.sheet = on;const e = roomEl('roomSheet', 'room-sheet');e.hidden = !on;if (on) roomDraw(); }
+function roomBar() {
+ const v = room.view, g = room.game, e = roomEl('roomBar', 'room-bar'), show = !!g && !!v && voy.w === g.b.w && !voy.loading && document.getElementById('voySheet')?.hidden !== false/* (under the result, or the question whether to leave) */;if (e.hidden === show) e.hidden = !show;document.body.classList.toggle('room-on', show);if (!show) return;
+ const b = g.b, run = b.mode === 'run', n = (run ? b.n : v.t) + 1, wait = v.skipAt ? v.skipAt - (Date.now() + (room.off || 0)) : null, left = wait > 36e5 ? `あと${Math.ceil(wait / 36e5)}時間` : `あと${Math.max(1, Math.ceil(wait / 6e4))}分`;
+ const said = room.busy ? esc(room.busy) + '…' : run ? `実行中 残り${Math.max(0, Math.ceil(b.end - b.w.time))}秒` : esc(roomSaid(v)), act = v.result && !run ? '' : run ? '' : v.mine ? `${wait != null && wait <= 0 ? '<button type="button" class="btn sm primary" data-room="skip">待たずに進める</button>' : ''}${v.ready ? '' : '<button type="button" class="btn sm" data-room="back">命令を直す</button>'}` : `<button type="button" class="btn sm primary" data-room="send" ${room.busy ? 'disabled' : ''}>命令を確定</button>`;
+ const h = `${v.result && !run ? '' : `<b>第${n}ターン</b>`}<span>${said}</span>${v.mine && !run && !v.ready && !v.result && wait > 0 ? `<small>${left}で、待たずに進められます</small>` : ''}${room.err ? `<small class="bad">${esc(room.err)}</small>` : ''}${act}${room.err ? '<button type="button" class="btn sm" data-room="retry">つなぎ直す</button>' : ''}<button type="button" class="btn sm ghost" data-room="show">部屋</button>`;
+ if (e.dataset.html !== h) { e.innerHTML = h;e.dataset.html = h; }
+}
+function roomDraw() {
+ if (room.cur && room.view) { const said = roomSaid(room.view);if (room.cur.said !== said) { room.cur.said = said;roomKeep(room.cur); } }
+ roomBar();const e = document.getElementById('roomSheet');if (e && room.sheet) { const at = document.activeElement?.dataset?.roomcode != null, open = !!e.querySelector('.room-more[open]');e.innerHTML = `<div class="room-card" role="dialog" aria-label="対戦部屋">${roomSheetHTML()}</div>`;if (at) e.querySelector('[data-roomcode]')?.focus();if (open) { const d = e.querySelector('.room-more');if (d) d.open = true; } }
+ if (voy.open && voy.screen === 'setup' && voy.setup?.tab === 'scenario' && !room.sheet && !voy.w) { const c = document.querySelector('[data-room="new"]');if (c && !!roomList().length !== !!document.querySelector('#voySetup [data-room="list"]')) voyRenderSetup(); }
+}
+const roomCopy = (t, said) => navigator.clipboard?.writeText(t).then(() => toast(said), () => { prompt('コピーして送ってください', t); });
+// How the rooms in the list stand now: those used last, one after the other.
+async function roomsAsk() {
+ for (const r of roomList().slice(0, 6)) {
+  try { const v = await roomAsk('GET', '/' + r.code, {key: r.key}), l = roomList(), x = l.find(q => q.code === r.code);if (x) { x.said = roomSaid(v);LS.set(ROOM_KEY, JSON.stringify(l)); } } catch (e) { if (e.why === 'room' || e.why === 'key') roomForget(r.code); else return; }
+  if (room.tab !== 'list' || !room.sheet) return;roomDraw();
+ }
+}
+async function roomPress(d, b) {
+ const i = d.indexOf(':'), k = i < 0 ? d : d.slice(0, i), a = i < 0 ? '' : d.slice(i + 1), s = voy.setup;
+ if (k === 'new' || k === 'enter' || k === 'list') { room.tab = k;room.err = '';roomSheet();if (k === 'list') roomsAsk(); }
+ else if (k === 'shut') roomSheet(false);
+ else if (k === 'show') { room.tab = 'room';roomSheet(); }
+ else if (k === 'turn') { room.turn = +a;roomDraw(); }
+ else if (k === 'wait') { room.wait = +a;roomDraw(); }
+ else if (k === 'make') { let o;await roomDo('部屋を作っています', async () => { o = await roomAsk('POST', '', {key: null, body: JSON.stringify({turn: room.turn, wait: room.wait})}); });if (o) { roomKeep({...o, said: roomSaid(o.room)});await roomOpen({code: o.code, key: o.key, seat: o.seat, seen: 0}); } }
+ else if (k === 'join') { const code = roomClean(room.code), have = roomList().find(x => x.code === code);if (have) { await roomOpen(have);return; } if (!/^[A-HJ-NP-Z2-9]{12}$/.test(code)) { room.err = '合言葉は12文字です。もう一度確かめてください';roomDraw();return; } let o;await roomDo('部屋に入っています', async () => { o = await roomAsk('POST', `/${code}/join`, {key: null}); });if (o) { room.code = '';roomKeep({...o, said: roomSaid(o.room)});await roomOpen({code: o.code, key: o.key, seat: o.seat, seen: 0}); } }
+ else if (k === 'open') { const r = roomList().find(x => x.code === a);if (r) await roomOpen(r); }
+ else if (k === 'copy') roomCopy(roomLink(room.cur.code), '招待のリンクをコピーしました');
+ else if (k === 'mykey') roomCopy(roomLink(room.cur.code, `.${room.cur.seat}.${room.cur.key}`), '自分の席のリンクをコピーしました');
+ else if (k === 'orbat') { roomSheet(false);if (!voy.open || voy.screen !== 'setup') voyOpen('setup', 'orbat'); else { s.tab = 'orbat';s.side = 0;voyRenderSetup(); } }
+ else if (k === 'fleet') await roomDo('艦隊を送っています', async () => { const x = await roomFleetText(s);if (x.left) toast(`設計が見つからない艦 ${x.left} 隻は入っていません`);await roomSay('PUT', '/fleet', {body: x.text}); });
+ else if (k === 'play') { room.play = true;room.err = '';if (room.game) roomSheet(false);roomGo().catch(roomFail); }
+ else if (k === 'send') roomSend();
+ else if (k === 'back') roomBack();
+ else if (k === 'skip') roomDo('進めています', () => roomSay('POST', '/skip'));
+ else if (k === 'retry') { room.err = '';room.fail = 0;{ const r = room.cur;try { roomTake(await roomAsk('GET', roomPath()), r); } catch (e) { if (room.cur === r) roomFail(e);return; } } roomListen(); }
+ else if (k === 'leave') { if (!b.dataset.sure) { b.dataset.sure = '1';b.textContent = 'もう一度押すと決まります';return; } await roomDo('部屋を出ています', async () => { const r = room.cur, o = await roomAsk('POST', roomPath('/leave'));if (o.gone) { roomForget(r.code);if (room.cur === r) { roomClose();roomSheet(); } } else roomTake(o, r); }); }
+}
+// A link a friend sent (#room=合言葉), or one of the player's own seat (合言葉.席.鍵). It is taken off the address at once: the key is not left where a picture of the screen shows it.
+function roomFromAddress() {
+ const m = /^#room=([A-HJ-NP-Z2-9]{12})(?:\.([01])\.([0-9a-f]{48}))?$/.exec(location.hash);if (!m || !roomServer()) return false;history.replaceState(null, '', location.pathname + location.search);
+ if (m[3]) roomKeep({code: m[1], key: m[3], seat: +m[2], seen: 0});const r = roomList().find(x => x.code === m[1]);if (typeof hideTitle === 'function') hideTitle();voyOpen('setup', 'scenario');if (r) { roomSheet();roomOpen(r); } else { room.code = roomWord(m[1]);room.tab = 'enter';roomSheet(); } return true;
+}
+function bindRoom() {
+ document.addEventListener('click', e => { const b = e.target.closest?.('[data-room]');if (!b || b.disabled) return;e.preventDefault();e.stopPropagation();roomPress(b.dataset.room, b).catch(roomFail); }, true);
+ document.addEventListener('input', e => { if (e.target.dataset?.roomcode != null) room.code = e.target.value; });
+ window.addEventListener('hashchange', roomFromAddress);
+ document.addEventListener('visibilitychange', () => { if (!document.hidden && room.cur && !room.ws) { room.fail = 0;roomListen(); } });
+ setInterval(() => { if (room.game) roomBar(); }, 500);
+ if (location.hash.startsWith('#room=')) setTimeout(roomFromAddress, 0);
+}
+
 // ---------- the clock and the main loop ----------
 function voyLoop(now) {
  const w = voy.w;if (!w || !voy.open || ['setup', 'units'].includes(voy.screen)) { voy.last = now; return; }
@@ -18467,6 +18882,7 @@ function voyTick(real) {
 // battle makes ticks dear, the clock runs slower than asked (shown in the HUD).
 const VOY_SIM_MS = 14;
 function voySim(w, real, speed) {
+ if (typeof roomOn === 'function' && roomOn(w)) { roomSim(real, speed); return; }/* 2026-12-28 a battle by turns runs only while a turn is carried out */
  if (!(speed > 0) || w.result || !(real > 0)) { voy.eff = speed; return; }
  const t0 = performance.now(), g0 = w.time, n = R.step(w, real * speed, voy.tickCap || 8), ms = performance.now() - t0;
  if (n > 0) voy.tickMs = voy.tickMs ? voy.tickMs * .9 + ms / n * .1 : ms / n;
@@ -19373,7 +19789,7 @@ function voySwHTML(list) {
  return `<div class="vs-tr"><p class="vs-sub">超兵器</p>${rows}<div class="vs-acts"><button type="button" class="btn sm${hold===false?' on':''}" data-vsw="free">全門を自由発射</button><button type="button" class="btn sm${hold===true?' on':''}" data-vsw="hold">全門を発射待機</button><button type="button" class="btn sm" data-vsw="all">全門を発射</button></div><p class="note">各砲を個別に発射できます。合成ビームは砲軸上へ10秒間照射するため、艦そのものを向けて照準します。イオン砲はそれぞれの舷側射界を使います。給電炉の過負荷は共有します。</p></div>`;
 }
 function voySwAction(command,list){
- const all=command==='free'||command==='hold';if(all){for(const u of list){C.superweaponSetAuto(u,null,command==='free');R.orderUnit(voy.w,u.id,{sw:command==='free'});}return;}
+ const all=command==='free'||command==='hold';if(typeof roomLocked==='function'&&roomLocked())return;if(!all&&typeof roomOn==='function'&&roomOn(voy.w)){toast('対戦部屋では「自由射撃」と「射撃中止」だけを使えます');return;}if(all){for(const u of list){C.superweaponSetAuto(u,null,command==='free');R.orderUnit(voy.w,u.id,{sw:command==='free'});}return;}
  if(command==='all'){for(const u of list)C.superweaponCommand(u,null,{free:true});return;}
  const [kind,id,index]=command.split(':'),u=list.find(u=>String(u.id)===decodeURIComponent(id||'')),i=Number(index);if(!u||!trialSwIndexes(u,i).length)return;
  if(kind==='auto'){const enabled=u.order.sw===false||!!u.sw[i]?.hold;if(enabled&&u.order.sw===false)C.superweaponSetAuto(u,null,false);C.superweaponSetAuto(u,{indexes:[i]},enabled);if(enabled)R.orderUnit(voy.w,u.id,{sw:true});}
@@ -19548,8 +19964,9 @@ function voyGo(where) {
 }
 function voyConfirmQuit() {
  if (voy.camp) { campMenu(); return; }
+ const inRoom = typeof roomOn === 'function' && roomOn(voy.w);
  const el = $('#voySheet');el.hidden = false;
- el.innerHTML = `<div class="voy-sheet-card small" role="dialog" aria-label="艦隊戦を終える"><h3>艦隊戦を終えますか？</h3><p class="note">戦況は保存されません。</p><div class="vs-acts"><button type="button" class="btn" data-vq="setup">編成画面へ</button><button type="button" class="btn" data-vq="title">任務マップへ</button><button type="button" class="btn ghost" data-vq="no">続ける</button></div></div>`;
+ el.innerHTML = `<div class="voy-sheet-card small" role="dialog" aria-label="艦隊戦を終える"><h3>${inRoom ? '戦場から離れますか？' : '艦隊戦を終えますか？'}</h3><p class="note">${inRoom ? '戦いは対戦部屋に残ります。シナリオの画面の「入っている部屋」から、また続けられます。' : '戦況は保存されません。'}</p><div class="vs-acts"><button type="button" class="btn" data-vq="setup">編成画面へ</button><button type="button" class="btn" data-vq="title">任務マップへ</button><button type="button" class="btn ghost" data-vq="no">続ける</button></div></div>`;
  if (voy.msn) msBattleSheet(el, false);
 }
 // Orders to whatever is selected on the tactical map: ships, a task group or a combined task group.
@@ -19601,9 +20018,9 @@ function voySidebarClick(e) {
  const b = e.target.closest('button,input[type=checkbox]');if (!b) return;const d = b.dataset, w = voy.w;if (!w) return;
  if (d.vspeed != null) { voy.speed = +d.vspeed; if (voy.speed) voy.lastSpeed = voy.speed; voyRenderHud(); return; }
  if (d.vgo) { voyGo(d.vgo); return; }
- if (d.vq) { $('#voySheet').hidden = true; if (d.vq === 'setup' || d.vq === 'title') { voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; if (typeof gsKept !== 'undefined') gsKept.clear(); } if (d.vq === 'setup') voyShow('setup'); else if (d.vq === 'title') { voyClose(); showTitle('missions'); } return; }
+ if (d.vq) { $('#voySheet').hidden = true; if (d.vq === 'setup' || d.vq === 'title') { if (typeof roomOn === 'function' && roomOn(w)) roomLeaveBattle(); voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; if (typeof gsKept !== 'undefined') gsKept.clear(); } if (d.vq === 'setup') voyShow('setup'); else if (d.vq === 'title') { voyClose(); showTitle('missions'); } return; }
  if (d.vresult?.startsWith('land')) { const [a, id] = d.vresult.split(':');if (a === 'land') voyLandingAct('land', w.groups.get(id));else { const L = w.landings.find(L => L.id === id); if (L) voyLandingShow(L); } return; }
- if (d.vresult) { $('#voySheet').hidden = true; if (d.vresult === 'setup' || d.vresult === 'title') { voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; voy.result = null; if (typeof gsKept !== 'undefined') gsKept.clear(); } if (d.vresult === 'setup') voyShow('setup'); else if (d.vresult === 'title') { voyClose(); showTitle('missions'); } else { voy.resultDismissed = true; if (voy3D()) voyOrdersClose(); } return; }
+ if (d.vresult) { $('#voySheet').hidden = true; if (d.vresult === 'setup' || d.vresult === 'title') { if (typeof roomOn === 'function' && roomOn(w)) roomLeaveBattle(); voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; voy.result = null; if (typeof gsKept !== 'undefined') gsKept.clear(); } if (d.vresult === 'setup') voyShow('setup'); else if (d.vresult === 'title') { voyClose(); showTitle('missions'); } else { voy.resultDismissed = true; if (voy3D()) voyOrdersClose(); } return; }
  if (d.vctg) { voySelect({ctg: d.vctg}); const g = voyCtgGroups(w.ctgs.get(d.vctg))[0]; if (g && voy.screen === 'ops') voyCenterOps(R.groupMapPos(w, g)); voyRenderSide(); return; }
  if (d.vgroup) { voySelect({group: d.vgroup}); const g = w.groups.get(d.vgroup); if (g && voy.screen === 'ops') voyCenterOps(R.groupMapPos(w, g)); else if (g) { const gd = w.units.get(g.flag); if (gd && gd.sys === voy.tac.sys) voyCenterTac(gd.pos, false); } voyRenderSide(); return; }
  if (d.varr != null) { const g = w.groups.get(voy.sel.group), dest = voy.sel.dest ?? g?.navigation?.final; if (!g || dest == null) return; const a = {...(g.arrive && (g.arrive.dest == null || g.arrive.dest === dest) ? g.arrive : {}), dest}, i = d.varr.indexOf(':'), k = d.varr.slice(0, i), v = d.varr.slice(i + 1);
@@ -19630,7 +20047,7 @@ function voySidebarClick(e) {
   const g = voySelGroup(), c = g ? null : voySelCtg();
   if ((d.vact === 'land' || d.vact === 'landview') && g) { voyLandingAct(d.vact, g); return; }
   if (d.vact === 'pickdest') { voy.cmd = voy.cmd?.type === 'jump' ? null : {type: 'jump'}; voyRenderSide(); return; }
-  if (d.vact === 'nodest') { if(g?.navigation?.waiting)g.navigation=null;voy.sel.dest = null; voy.cmd = null; voyRenderSide(); return; }
+  if (d.vact === 'nodest') { if(g?.navigation?.waiting&&!(typeof roomOn==='function'&&roomOn(w)))g.navigation=null;voy.sel.dest = null; voy.cmd = null; voyRenderSide(); return; }
   if (d.vact === 'jump' && g) { const dest = voy.sel.dest??g.navigation?.final, r = R.orderJump(w, g.id, dest); toast(r.ok ? r.deferred ? `${esc(g.name)}：${esc(w.sector.systems[dest].name)}へ（${voyJumpWaitText(r)}）` : `${esc(g.name)}：${esc(w.sector.systems[r.next].name)}へジャンプ（今回の停止まで ${voyClock(r.eta)}）` : esc(r.why)); voy.sel.dest = null; voy.cmd = null; voyRenderSide(); return; }
   if ((d.vact === 'ctgjump' || d.vact === 'ctgjump1') && c) { const dest = voy.sel.dest, r = R.orderCtgJump(w, c.id, dest, d.vact === 'ctgjump'); toast(r.ok ? `${esc(c.name)}：${esc(w.sector.systems[dest].name)}へ（全任務群の到着まで ${voyClock(r.eta)}）` : esc(r.why)); voy.sel.dest = null; voy.cmd = null; voyRenderSide(); return; }
   if (d.vact === 'cancel') { let late = false; for (const h of g ? [g] : voyCtgGroups(c)) { if (R.cancelJump(w, h.id) === false) late = true; else h.waitJump = null; } if (late) toast('艦が順にジャンプしている最中のため中止できません'); voyRenderSide(); return; }
@@ -19858,7 +20275,7 @@ function voy3DOrderLayer() {
  const on = !!(trial.on && trial.spectate && trial.rts && view && voy.w && !trial.jump?.follow && trial.battle && !trial.battle.left);
  if (!on) { if (c && !c.hidden) c.hidden = true; return; }
  if (!c) { c = document.createElement('canvas'); c.className = 'th-ord'; c.setAttribute('aria-hidden', 'true'); Object.assign(c.style, {position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none'}); hud.insertBefore(c, hud.firstChild); }
- c.hidden = false;const hr = hud.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1), W = Math.max(1, Math.round(hr.width)), H = Math.max(1, Math.round(hr.height));
+ c.hidden = false;const hr = trialHudRect(hud), d = Math.min(2, window.devicePixelRatio || 1), W = Math.max(1, Math.round(hr.width)), H = Math.max(1, Math.round(hr.height));
  if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); }
  const ctx = c.getContext('2d');ctx.setTransform(d, 0, 0, d, 0, 0);ctx.clearRect(0, 0, W, H);
  const w = voy.w, ts = (voy.screen === 'tac' || typeof deckOn === 'function' && deckOn()) && voy.tac?.sys === trial.rts.sys ? voyTacSel() : {kind: null}/* the selection is the command panel's, of this system; the guides below are drawn with or without it */, us = R.systemUnits(w, trial.rts.sys).filter(u => !R.pendingWarp(u)), byId = new Map(us.map(u => [u.id, u]));
@@ -20173,6 +20590,7 @@ function bindDeck() {
 // missiles and squadrons come back at it. The rest of the world keeps running
 // on the same clock, at real speed while flying.
 async function voyPilot(id) {
+ if (typeof roomOn === 'function' && roomOn(voy.w)) { toast('対戦部屋では操艦できません。命令で動かします'); return; }
  if (voy.camp && camp.stage === 'mock' && !voy.w.exercise) { toast('操艦は演習が始まってからできます'); return; }
  const w = voy.w, u = w.units.get(id);if (!u || !R.alive(u) || u.out || u.sys == null) { toast('この艦は操艦できません'); return; }
  if(u.jump||u.hyperBurst){toast('発進準備中の艦は操艦できません。準備を取り消すか、3D視点で追尾してください。');return;}
@@ -20208,7 +20626,7 @@ function voyPilotInit() {
  // the ship keeps its position and heading: forward = its bearing in the battle.
  const up = tv.norm(trial.P), f0 = trialCol(trial.R, 0), E = trialFrame(f0, up), fw = trialApply(E, [Math.cos(me.yaw), 0, Math.sin(me.yaw)]);
  const O = voyAnchor(E, me);trial.P = tv.add(O, trialApply(E, me.pos));trial.R = trialFrame(voyLevel(fw, trial.P, trialCol(E, 1)), tv.norm(trial.P));
- trial.V = trialApply(E, me.velocity || [0, 0, 0]);trial.vf = tv.dot(trial.V, trialCol(trial.R, 0));trial.astern = !!me.astern && trial.vf < 0;trial.sideWay = me.sideV || 0;
+ trial.V = trialApply(E, me.velocity || [0, 0, 0]);trial.vf = tv.dot(trial.V, trialCol(trial.R, 0));
  const B = {rts: true, O, E, acc: 0, extra: new Map(), seen: w.battles.get(sys)?.log.at(-1)?.n || 0, result: null, orderT: 0, me, plan: null, ticker: [], kills: 0, disabled: 0, cined: true, hadBattle: w.battles.has(sys), arrive: new Map(), ghosts: [],
   modIndex: new Map((me.p.modules || []).map((m, i) => [m.fit, i]).filter(([f]) => f != null)), b: {get units() { return R.systemUnits(w, sys); }, get time() { return w.time; }, get ionBolts() { return (w.ionBolts || []).filter(b => b.sys === sys); }}};
  trial.battle = B;trial.targets = [];trial.vbolts = [];trial.hatchBeams = null;trial.foeCraft = [];trial.foeMissiles = [];trial.ownCraft = [];spaceRefresh();
@@ -22242,7 +22660,7 @@ function bindUnits() {
  $('#voyage').addEventListener('change', e => { const k = e.target.dataset.fmset; if (k && vfm.edit?.u.kind === 'tg') { vfm.edit.u.body[k] = e.target.value; voyUnitsRender(); } });
  document.addEventListener('keydown', e => { if (e.key === 'Escape' && voy.open && voy.screen === 'units' && !e.target.closest?.('#foldPick')) { e.preventDefault(); if (!$('#voySheet').hidden) $('#voySheet').hidden = true; else voyUnitsBack(); } });
 }
-function bindVoyage() { bindUnits(); voyDraftLoad().then(d => { if (!voy.setup) voy.draft = d; });voyStorePrime(); voyBindSetup(); voyBindMap(); document.addEventListener('click', e => { const hb = e.target.closest('[data-vhit],[data-vhitplay],[data-vhitclose]'); if (hb) { if (hb.dataset.vhit) { const [id, i] = hb.dataset.vhit.split(':'); voyHitReplay(id, +i); } else if ('vhitplay' in hb.dataset && voy.replay) voy.replay.t0 = performance.now(); else { $('#voySheet').hidden = true; voy.replay = null; } return; } if (trial.spectate) { const sb = e.target.closest('[data-spec]'); if (sb) { voySpectateCmd(sb.dataset.spec); return; } const mk = e.target.closest('.th-tmark'); if (mk?.dataset.tmark?.startsWith('u')) { if (deckOn()) { deckSync(); if (deck.pop) deck.pop = null; else deckUnit(voy.w.units.get(mk.dataset.tmark.slice(1))); deckRender(); return; }/* 2026-12-28 the command deck */ if (voy.orders && voy.over3d) { voy3DTapUnit(voy.w.units.get(mk.dataset.tmark.slice(1))); return; }/* 2026-12-02 with the command window open a ship's mark picks it (or names it the target of the order in hand) */ voySpectateCmd('follow:' + mk.dataset.tmark.slice(1)); return; } if (mk?.dataset.tmark?.startsWith('q')) { if (voy.orders && voy.over3d) return; if (deckOn() && voy.cmd?.type === 'cap') { deckTap(e.clientX, e.clientY); return; } voySpectateCmd('sq:' + mk.dataset.tmark.slice(1)); return; } } const b = e.target.closest('[data-voyopen]'); if (b) { e.preventDefault(); voyOpenWithCurrent(); } }); bindDeck();window.__voy = {voy, R, fed, deck: {state: deck, tap: deckTap, press: deckPress, unit: deckUnit, point: deckPoint, hit: deckHit, render: deckRender, tags: deckTags}, sbox: {of: voyScenarioOf, apply: voyApplyScenario, exportJSON: voyScenarioExport, importJSON: voyScenarioImport, render: voyRenderSetup, start: voyStartBattle, camp: {slots: campSlots, save: campSave}}, open: voyOpen, pilot: voyPilot, go: voyGo, spectate: voySpectate, step: voySpectateStep, pilotStep: voyPilotStep, tap: voyMapTap, follow: voySpectateSwitch, tut: voyTutStart, vtut, vtutGo, load: {show: loadShow, hide: loadHide, shots}, boardFx: (w, sys, dt) => voyBoardFx(w, sys, dt), fxStep: (dt, n = 1) => { for (let i = 0; i < n; i++) { trialWrecksStep(dt); trialFxStep(dt); } }}; }
+function bindVoyage() { bindUnits(); voyDraftLoad().then(d => { if (!voy.setup) voy.draft = d; });voyStorePrime(); voyBindSetup(); voyBindMap(); bindRoom(); document.addEventListener('click', e => { const hb = e.target.closest('[data-vhit],[data-vhitplay],[data-vhitclose]'); if (hb) { if (hb.dataset.vhit) { const [id, i] = hb.dataset.vhit.split(':'); voyHitReplay(id, +i); } else if ('vhitplay' in hb.dataset && voy.replay) voy.replay.t0 = performance.now(); else { $('#voySheet').hidden = true; voy.replay = null; } return; } if (trial.spectate) { const sb = e.target.closest('[data-spec]'); if (sb) { voySpectateCmd(sb.dataset.spec); return; } const mk = e.target.closest('.th-tmark'); if (mk?.dataset.tmark?.startsWith('u')) { if (deckOn()) { deckSync(); if (deck.pop) deck.pop = null; else deckUnit(voy.w.units.get(mk.dataset.tmark.slice(1))); deckRender(); return; }/* 2026-12-28 the command deck */ if (voy.orders && voy.over3d) { voy3DTapUnit(voy.w.units.get(mk.dataset.tmark.slice(1))); return; }/* 2026-12-02 with the command window open a ship's mark picks it (or names it the target of the order in hand) */ voySpectateCmd('follow:' + mk.dataset.tmark.slice(1)); return; } if (mk?.dataset.tmark?.startsWith('q')) { if (voy.orders && voy.over3d) return; if (deckOn() && voy.cmd?.type === 'cap') { deckTap(e.clientX, e.clientY); return; } voySpectateCmd('sq:' + mk.dataset.tmark.slice(1)); return; } } const b = e.target.closest('[data-voyopen]'); if (b) { e.preventDefault(); voyOpenWithCurrent(); } }); bindDeck();window.__voy = {voy, R, fed, deck: {state: deck, tap: deckTap, press: deckPress, unit: deckUnit, point: deckPoint, hit: deckHit, render: deckRender, tags: deckTags}, sbox: {of: voyScenarioOf, apply: voyApplyScenario, exportJSON: voyScenarioExport, importJSON: voyScenarioImport, render: voyRenderSetup, start: voyStartBattle, camp: {slots: campSlots, save: campSave}}, open: voyOpen, pilot: voyPilot, go: voyGo, spectate: voySpectate, step: voySpectateStep, pilotStep: voyPilotStep, tap: voyMapTap, follow: voySpectateSwitch, tut: voyTutStart, vtut, vtutGo, load: {show: loadShow, hide: loadHide, shots}, boardFx: (w, sys, dt) => voyBoardFx(w, sys, dt), fxStep: (dt, n = 1) => { for (let i = 0; i < n; i++) { trialWrecksStep(dt); trialFxStep(dt); } }}; }
 
 // ============================================================
 // v23 任務 (mission): one fleet of the player's navy kept from one
@@ -23051,7 +23469,7 @@ function campJumpFocus(field = voy.w.campaign.field, what = '演習宙域') {
 }
 function campJump(to = voy.w.campaign.field, say = '演習宙域へ発進します') { const g = campOwnGroup();R.campaignCharge(voy.w);const r = R.orderJump(voy.w, g.id, to);toast(r.ok ? say : esc(r.why));return r.ok; }
 const CAMP_HELM_STEPS = (stop, field) => [
- {title: '速力を上げる', text: '左の<b>スロットル</b>を上げると艦が進みます。キーボードでは<b>W</b>で上げて<b>S</b>で下げます。大きな艦は止まるのにも時間がかかります。まず前へ進めてください。', done: () => !campHelming() || (trial.vf || 0) > 120, auto: () => trialSetThrottle(1), adv: true,
+ {title: '速力を上げる', text: '左の<b>スロットル</b>を上げると艦が進みます。キーボードでは<b>W</b>で上げて<b>S</b>で下げます。大きな艦は止まるのにも時間がかかります。まず前へ進めてください。', done: () => !campHelming() || Math.abs(trial.vf || 0) > 120, auto: () => trialSetThrottle(1), adv: true,
   focus: () => ({sel: '#trialHud [data-th-throttle]', hint: 'スロットルを上げる'})},
  {title: '舵を切る', text: '左の丸い<b>舵</b>を左右に倒すと艦が曲がり、離すと回転が止まります。キーボードでは<b>A</b>と<b>D</b>で、舵は切ったまま残るので<b>X</b>で中央に戻します。ドレッドノート級は舷側にいちばん多くの砲を向けられます。', enter: () => { const u = campFlag(); camp.yaw = u?.yaw || 0; }, done: () => { const u = campFlag(); return !campHelming() || !u || Math.abs(Math.atan2(Math.sin(u.yaw - camp.yaw), Math.cos(u.yaw - camp.yaw))) > .25; }, auto: () => { trialCommand('rudder+'); trialCommand('rudder+'); }, adv: true,
   focus: () => trialByKeys() ? null : ({sel: '#trialHud [data-th-stick]', hint: '左右に倒す'})},
@@ -24790,7 +25208,7 @@ function voyLandingHTML(g) {
 // The player's own ground battle (he is its side 0): his landing, or in a siege the garrison he defends with.
 const voyLandingMine = L => L.own != null ? L.own === 0 : L.side === 0;
 function voyLandingAct(a, g) {
- const w = voy.w;if (!w || !g) return;
+ const w = voy.w;if (!w || !g) return;if (typeof roomOn === 'function' && roomOn(w)) { toast('対戦部屋では揚陸できません'); return; }
  if (a === 'land') { GV.lcK = null; const r = GD.orderLanding(w, g.id, {live: true, assist: true}); if (!r.ok) toast(esc(GD.LANDING_WHY[r.why] || '揚陸できません')); else if (r.landing && !r.landing.done) { toast(`${esc(w.sector.systems[g.sys].name)}へ揚陸作戦を開始しました`); voyLandingShow(r.landing); } voyRenderSide(); return; }
  if (a === 'landview') { const L = GD.landingAt(w, g.sys); if (L) voyLandingShow(L); }
 }
