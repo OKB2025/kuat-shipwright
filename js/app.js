@@ -31,7 +31,7 @@ const BUTTON_ACTIONS = ['confirm', 'cancel', 'action', 'mode', 'prev', 'next', '
 const AXIS_ACTIONS = ['moveX', 'moveY', 'lookX', 'lookY'];
 // Labels shown in the diagnostics / remap screen (Japanese keys; English in 60_lang_en.js).
 const LABEL = {confirm: '決定（A/×）', cancel: '戻る・取消（B/○）', action: '選択の追加・解除／目標（X/□）', mode: 'モード切替（Y/△）',
-  prev: '前へ（L1）', next: '次へ（R1）', trigL: '縮小・減速（L2）', trigR: '拡大・加速（R2）', select: 'セレクト（Back）', menu: 'メニュー（Start）',
+  prev: '前へ（L1）', next: '次へ（R1）', trigL: '縮小・操艦中は拡大（L2）', trigR: '拡大・操艦中は射撃（R2）', select: 'セレクト（Back）', menu: 'メニュー（Start）',
   l3: '左スティック押し込み（L3）', r3: '右スティック押し込み（R3）', up: '十字キー上', down: '十字キー下', left: '十字キー左', right: '十字キー右', home: 'ホーム',
   moveX: '左スティック 左右', moveY: '左スティック 上下', lookX: '右スティック 左右', lookY: '右スティック 上下'};
 // What the remap wizard asks the player to do for an axis (the direction that reads as +1).
@@ -341,9 +341,9 @@ function apiStatus() {
 }
 const DEFAULT_TABLE = [
   ['左スティック', '移動・操舵（機体種別に応じる）', '仮想カーソル・選択対象の移動'], ['右スティック', 'カメラ', '3Dビュー回転'],
-  ['A/×', '決定・選択（操艦中は射撃）', '配置・選択確定'], ['B/○', '戻る（操艦中は射撃2）', 'キャンセル'], ['X/□', '目標/アクション', '選択の追加・解除'],
-  ['Y/△', '操作モード切替', '移動/回転/編集モード切替'], ['L1/R1', '目標・編隊切替', '設備・カテゴリ切替'], ['L2/R2', '減速/加速', 'ズームアウト/イン'],
-  ['十字キー', '戦術命令/UI移動', 'フォーカス・数値微調整'], ['Start', 'ポーズ/メニュー', 'メニュー'], ['Back', '次の武装（操艦中）', '外観・透視の切替'], ['Back＋Start', 'ゲームパッド診断', 'ゲームパッド診断']];
+  ['A/×', '決定・選択（操艦中は射撃）', '配置・選択確定'], ['B/○', '戻る（操艦中は射撃2）', 'キャンセル'], ['X/□', '近い目標/アクション', '選択の追加・解除'],
+  ['Y/△', '次の目標（操艦中）', '移動/回転/編集モード切替'], ['L1/R1', '次の武装/射撃2かミサイル（操艦中）', '設備・カテゴリ切替'], ['L2/R2', '拡大/射撃（操艦中）', 'ズームアウト/イン'],
+  ['十字キー', '上下でスロットルの段、左で水平、右でロールかSフォイル（地上は上でアクセルの固定）', 'フォーカス・数値微調整'], ['Start', 'ポーズ/メニュー', 'メニュー'], ['Back', '一時停止（操艦中）', '外観・透視の切替'], ['Back＋Start', 'ゲームパッド診断', 'ゲームパッド診断']];
 function el(tag, cls, text) { const e = D.createElement(tag);if (cls) e.className = cls;if (text != null) e.textContent = text;return e; }
 function openDiag() {
   if (!S.diag) {
@@ -4897,6 +4897,7 @@ function attachControls(canvas) {
     canvas.setPointerCapture(e.pointerId);
     ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
     if (trial.on || shot.on) {   // trial flights and screenshots: drag only looks around, pinch only zooms
+      if (typeof trialMouseHeld === 'function' && trialMouseHeld(e)) { ptrs.delete(e.pointerId);return; }/* 2026-12-28 the mouse is the sight's */
       if (ptrs.size === 1) { start = {x: e.clientX, y: e.clientY, t: performance.now(), other: e.button > 0 && !!trial.spectate}; last = {x: e.clientX, y: e.clientY}; moved = false; mode = e.button && trial.spectate && trial.specCam === 'fleet' ? 'pan' : 'trialPending'; }
       else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = {d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2}; mode = 'pinch'; }
       return;
@@ -4919,6 +4920,7 @@ function attachControls(canvas) {
     }
   });
   canvas.addEventListener('pointermove', e => {
+    if (trial.on && typeof trialMouse === 'function' && trialMouse(e, 'move')) return;
     if(typeof shpHand==='function'&&!ptrs.size&&shpHand(e,'move'))return;
     if (!ptrs.has(e.pointerId)) { if (e.pointerType === 'mouse') onHover(e.clientX, e.clientY); return; }
     previewInput(true);
@@ -4939,7 +4941,8 @@ function attachControls(canvas) {
     if(mode === 'shape'){if(shp.drag)shp.drag.free=e.ctrlKey||e.metaKey;shpDragMove(e.clientX,e.clientY);last={x:e.clientX,y:e.clientY};return;}
     if(mode === 'item'){dragItemMove(e.clientX,e.clientY);last={x:e.clientX,y:e.clientY};return;}
     if ((mode === 'pending' || mode === 'trialPending') && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 7) { mode = 'rotate'; moved = true; clearHover(); }
-    if (mode === 'rotate') {
+    if (mode === 'rotate' && trial.on && !trial.spectate && !shot.on) trialLookBy(dx, dy);/* 2026-12-28 half as quick as over a design: this drag aims */
+    else if (mode === 'rotate') {
       view.cam.th += dx * 0.009; view.cam.ph = Math.max(0.0006, Math.min(Math.PI - 0.02, view.cam.ph - dy * 0.009)); requestDraw();
     } else if (mode === 'pan') { if (trial.on && trial.spectate && trial.specCam === 'fleet') deckPan(last.x, last.y, e.clientX, e.clientY); else pan(dx, dy); requestDraw(); moved = true; }
     last = {x: e.clientX, y: e.clientY};
@@ -4958,7 +4961,7 @@ function attachControls(canvas) {
     if (mode === 'pending' && ptrs.size === 0 && !moved && performance.now() - start.t < 900) onTap(e.clientX, e.clientY, start.add, e.pointerType);
     // v23 Shift + click (no drag) adds to or removes from the selection; Shift + drag still pans.
     if (mode === 'pan' && ptrs.size === 0 && start?.add && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 7 && performance.now() - start.t < 900) onTap(e.clientX, e.clientY, true);
-    if (mode === 'trialPending' && ptrs.size === 0 && !start.other && performance.now() - start.t < 600 && !shot.on) { if (voy.orders && voy.over3d && trial.rts) voy3DTap(e.clientX, e.clientY); else if (trial.spectate && trial.rts) deckTap(e.clientX, e.clientY); else trialCommand('fireTap'); }
+    if (mode === 'trialPending' && ptrs.size === 0 && !start.other && performance.now() - start.t < 600 && !shot.on) { if (voy.orders && voy.over3d && trial.rts) voy3DTap(e.clientX, e.clientY); else if (trial.spectate && trial.rts) deckTap(e.clientX, e.clientY); else trialSkyTap(e.clientX, e.clientY, e.pointerType); }
     if (ptrs.size === 0) { mode = null; pinch = null; if (e.pointerType !== 'mouse') clearHover(); }   // a touch preview (designUI.touchPreview) stays drawn by refreshOverlay
     else if (ptrs.size === 1) { const p = [...ptrs.values()][0]; last = {x: p.x, y: p.y}; mode = 'rotate'; moved = true; }
   };
@@ -9987,7 +9990,7 @@ const SHOT_SCALES=[1,2,4];
 const shot={on:false,timer:0,scale:SHOT_SCALES.includes(Number(LS.get('yard.shotQuality')))?Number(LS.get('yard.shotQuality')):2,busy:false,status:''};
 function shotSet(on){
  on=!!on;if(shot.on===on)return;shot.on=on;document.body.classList.toggle('shot-mode',on);const bar=$('#shotBar');
- if(on){hideInspect();clearHover();if(!trial.on){st.sel=null;st.hatchA=null;refreshOverlay();}if(bar)bar.hidden=false;shot.status='';shotBarRender();shotWake();toast('画質を選んで「PNGで保存」を押すと、高解像度の画像を保存できます（H・Esc で戻る）。');}
+ if(on){if(typeof trialMouseFree==='function')trialMouseFree();hideInspect();clearHover();if(!trial.on){st.sel=null;st.hatchA=null;refreshOverlay();}if(bar)bar.hidden=false;shot.status='';shotBarRender();shotWake();toast('画質を選んで「PNGで保存」を押すと、高解像度の画像を保存できます（H・Esc で戻る）。');}
  else{if(bar){bar.hidden=true;bar.classList.remove('idle');}clearTimeout(shot.timer);if(trial.paused)trialPause(false);if(!trial.on)renderPanel();}
  const b=$('#btnShot');if(b)b.setAttribute('aria-pressed',String(on));setTimeout(()=>requestDraw(),30);
 }
@@ -10028,7 +10031,7 @@ async function shotSavePNG(){
  }catch(e){console.error('Screenshot export failed',e);shot.status='画像を保存できませんでした。画質を下げて再試行してください。';toast(shot.status);}
  finally{shot.busy=false;if(shot.on){shotBarRender();shotWake();}requestDraw();}
 }
-function trialPause(on){trial.paused=on==null?!trial.paused:!!on;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;trial.last=0;shotBarRender();if(!shot.on)toast(trial.paused?'一時停止（K で再開）':'再開');}
+function trialPause(on){trial.paused=on==null?!trial.paused:!!on;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;trial.last=0;shotBarRender();if(!shot.on)toast(trial.paused?'一時停止（もう一度押すと再開）':'再開');}
 function bindShot(){
  $('#btnShot')?.addEventListener('click',()=>shotSet(!shot.on));
  $('#shotBar')?.addEventListener('click',e=>{const b=e.target.closest('[data-shot]');if(!b)return;e.preventDefault();if(b.dataset.shot==='pause')trialPause();else if(b.dataset.shot==='foil')trialCommand('foil');else if(b.dataset.shot==='save')shotSavePNG();else shotSet(false);shotWake();});
@@ -10043,7 +10046,7 @@ function bindShot(){
 
 const TRIAL_TELEGRAPH=[['後進 25%',-.25],['出力0%',0],['25%',.25],['50%',.5],['75%',.75],['100%',1]];
 const TRIAL_RUDDER=['取舵一杯','取舵','舵中央','面舵','面舵一杯'],TRIAL_STEER=['左いっぱい','左','直進','右','右いっぱい'];/* #181 a vehicle's */
-const trialRudderText=()=>(trial.ground?TRIAL_STEER:TRIAL_RUDDER)[Math.round(trial.rudder||0)+2];/* a wheel turned by hand stands between them */
+const trialRudderText=()=>(trial.ground?TRIAL_STEER:TRIAL_RUDDER)[Math.round(Number.isFinite(trial.helm)?trial.helm*2:trial.rudder||0)+2];/* a wheel or a stick turned by hand stands between them */
 // The orbit centre floats above the ship and the default view is nearly level,
 // so the reticle (screen centre) looks at the horizon with the ship below it.
 const TRIAL_CAM_PH=1.54,TRIAL_CAM_LIFT=.2;
@@ -10257,7 +10260,7 @@ function trialCruiseHTML(u){
 function trialReset(){
  const flown=trial.fly?trialFlyRestore():false;if(flown)setTimeout(()=>{if(trial.on)trialHudRemount();},0);
  trial.sky=null;trial.skyNow=undefined;trial.skySide=0;trial.skyIn=false;trial.skyHits=null;trial.resetGen=(trial.resetGen||0)+1;trial.planetBlast=null;trial.planetGone=null;
- if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{controlBrake:false,controlSpeed:null,recoilAt:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,drive:null,pedal:null,pad:null,level:false,t:0,last:0,scrapeT:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],dying:[],puffs:[],shocks:[],blasts:[],booms:[],wounds:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null,air0:0,low:false,fell:0,land:null,chart:null,ruins:null,cityThru:null,field:trial.ground?{u:pose.P[0],v:pose.P[2],r:trialFieldR()}:null});if(typeof wreckSweep==='function')wreckSweep();if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
+ if(trial.cine)spaceCineEnd();const pose=trialInitialPose(trialSys());Object.assign(trial,{controlBrake:false,controlSpeed:null,paused:false,noLock:false,gunPassed:null,noThrust:null,recoilAt:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,helm:null,course:null,banked:false,rollStick:false,zoom:false,zoomK:0,freeLook:null,watch:null,targetSeen:null,askedAt:null,skyTap:null,drive:null,pedal:null,pad:null,level:false,t:0,last:0,scrapeT:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],dying:[],puffs:[],shocks:[],blasts:[],booms:[],wounds:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null,air0:0,low:false,fell:0,land:null,chart:null,ruins:null,cityThru:null,field:trial.ground?{u:pose.P[0],v:pose.P[2],r:trialFieldR()}:null});if(typeof wreckSweep==='function')wreckSweep();if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
  trial.rec={top:0,accel:null,run:null,turn:null,turnSpeed:0};trial.gun={shots:0,hits:0,kills:0,missiles:0};for(const l of trial.launchers){l.reload=0;l.queue=0;l.next=0;if(l.ammo0!=null)l.ammo=l.ammo0;}
  // The charging banks start full; their size is one volley per gun (more where a gun stores extra salvos).
  const bank=trial.p.wCap||trial.turrets.reduce((n,t)=>n+t.power*t.cycle*t.charge/TT_J,0);trial.energy={E:bank,cap:bank};trial.engF=0;trial.thrustWant=0;trial.mainThrustShare=0;trial.steeringWant=0;trial.turnUse=0;trial.power=null;trial.propulsion=null;
@@ -10749,7 +10752,7 @@ async function trialStart(opts={}){
  requestAnimationFrame(()=>{requestDraw();});loadHideSoon();
 }
 function trialStop(){
- if(!trial.on)return;if(trial.battle?.me)delete trial.battle.me.trackId;/* regression review 2026-12-04 */if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.sky=null;trial.skyNow=undefined;trial.hitcam=null;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;if(typeof trialWeaponSwitchBack==='function')trialWeaponSwitchBack();trial.rig=trial.walk=trial.weapon=trial.weaponSets=trial.weaponSwitch=null;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};
+ if(!trial.on)return;if(trial.battle?.me)delete trial.battle.me.trackId;/* regression review 2026-12-04 */if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.sky=null;trial.skyNow=undefined;trial.hitcam=null;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;if(typeof trialWeaponSwitchBack==='function')trialWeaponSwitchBack();trial.rig=trial.walk=trial.weapon=trial.weaponSets=trial.weaponSwitch=null;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};trial.helm=trial.course=trial.watch=trial.freeLook=trial.targetSeen=null;trial.zoom=false;trial.zoomK=0;if(document.pointerLockElement)document.exitPointerLock?.();
  document.body.classList.remove('trial-on');const hud=$('#trialHud');hud.hidden=true;hud.innerHTML='';hud.classList.remove('spectate');if(view)view.renderScale=1;
  if(view){if(trial.designCamera){view.cam=trial.designCamera.cam;view.off=trial.designCamera.off;}delete view.cam.frame;delete view.cam.far;delete view.cam.near;}
  trial.modelSeq=(trial.modelSeq||0)+1;try{YardEngineClient.post({type:'trialEnd'});}catch(e){}
@@ -10824,7 +10827,8 @@ const TRIAL_DRIVE=Object.freeze({lock:.22,still:{pace:.02,jet:.3},roll:.4,walk:{
 const trialDriveOn=()=>!!(trial.ground&&!trial.still);
 function trialPedals(){
  const k=trial.keys,on=(...c)=>c.some(x=>k?.has(x))?1:0,p=trial.pedal||{},g=trial.pad||{},key=on('KeyD','ArrowRight')-on('KeyA','ArrowLeft'),hand=p.steer??(Math.abs(g.steer||0)>.02?g.steer:null);
- return {go:C.clamp(Math.max(on('KeyW','ArrowUp'),p.go||0,g.go||0),0,1),brake:C.clamp(Math.max(on('KeyS','ArrowDown'),p.brake||0,g.brake||0),0,1),steer:C.clamp(key||(hand??(g.turn||0)),-1,1),hand:!key&&hand!=null};
+ const brake=C.clamp(Math.max(on('KeyS','ArrowDown'),p.brake||0,g.brake||0),0,1);if(brake>.05&&p.lock)p.lock=false;/* 2026-12-28 held on (「上まで押すと固定」) until any brake */
+ return {go:C.clamp(Math.max(on('KeyW','ArrowUp'),p.lock?1:p.go||0,g.go||0),0,1),brake,steer:C.clamp(key||(hand??(g.turn||0)),-1,1),hand:!key&&hand!=null};
 }
 function trialDriveStep(dt){
  if(!trialDriveOn())return false;if(!(dt>0))return true;const q=trialPedals(),W=TRIAL_DRIVE;if(!trial.drive){if(!(q.go>0||q.brake>0||q.steer))return true;trial.drive={steer:0,back:false,held:false};}
@@ -10849,7 +10853,13 @@ function trialMainOutput(unit=trialSystemsUnit()){
 }
 function trialPropulsionWarning(){
  const unit=trialSystemsUnit();if(unit?.ht?.online===false)return '熱停止中：冷却・復旧を待っています';
- return !trial.walk/* 2026-12-24 */&&Math.abs(trialThrottleCommand())>0&&trial.power&&!(trialMainOutput(unit)>0)?'推進出力が得られません。機関と出力配分を確認してください。':'';
+ return !trial.walk/* 2026-12-24 */&&Math.abs(trialThrottleCommand())>0&&trial.power&&!(trialMainOutput(unit)>0)?trialNoThrust(unit):(trial.noThrust=null,'');
+}
+// 2026-12-28 No thrust: the engines cannot run (said at once), or they can and the guns take the whole plant, which come before them in the fixed order (docs/control-ui-2026-12-28.md). A volley's refill passes unsaid; one that goes on (★ 3 s) is said as
+// what it is. Without either (the step after the lever was moved) nothing is said for a second.
+function trialNoThrust(unit){
+ if(trial.noThrust==null||trial.noThrust>trial.t)trial.noThrust=trial.t;const runs=trialPropulsionMotion(unit).acc0>0&&C.powerFactor(unit,'engine')>0&&C.powerFactor(unit,'reactor')>0&&C.heatLim(unit,'engine')>0&&!unit?.dead&&!unit?.out,s=trial.t-trial.noThrust;
+ if(runs&&trial.power.got?.weapons>0)return s<3?'':'出力を砲の充電へ回しています。その間は推力が出ません。';return runs&&s<1?'':'推進出力が得られません。機関と出力配分を確認してください。';
 }
 function trialStep(dt){
  if(!(dt>0)||!Number.isFinite(dt))return;
@@ -10861,7 +10871,8 @@ function trialStep(dt){
  if(Math.abs(stick.x)>.05||Math.abs(stick.y)>.05)trial.level=false;
  // A craft's stick is shaped (gentle near the centre) so its fast rates still allow fine aim.
  const sh=v=>cr?v*(.35+.65*v*v):v,tau=trialRateBase(p,cr).tau,lg=Math.min(cr?3:.9,.9/tau);/* 2026-12-26 no quicker than the ship can stop at the level */
- const want=blocked?[0,0,0]:[sh(stick.x)*max[0],trial.rudder/2*max[1],sh(stick.y)*max[2]];
+ const turns=cr&&!trial.ground&&typeof trialBankTurn==='function',want=blocked?[0,0,0]:[sh(turns?trial.keyStick.x:stick.x)*max[0],(typeof trialHelm==='function'?trialHelm():trial.rudder/2)*max[1],sh(stick.y)*max[2]];
+ if(turns&&!blocked)trialBankTurn(want,a,max,sh(trialTurnInput()),lg);if(trial.course&&!blocked)trialCourseStep(want,a,max,lg,tv.dot(trial.V,a.f)/Math.max(1,tv.len(trial.P)));/* 2026-12-28 */
  if(trial.level&&!blocked){const sink=tv.dot(trial.V,a.f)/Math.max(1,tv.len(trial.P));/* 2026-12-26 the horizon turns away under a ship that runs on (its way ahead over the distance to the centre, rad/s): the level is held against it, or near its top speed the ship hung a quarter of a degree high and the levelling never came to its end */want[0]=C.clamp(-a.bank*lg,-max[0],max[0]);want[2]=C.clamp(-a.pitch*lg-sink,-max[2]||-.01,max[2]||.01);if(Math.abs(a.bank)<.003&&Math.abs(a.pitch)<.003&&Math.abs(trial.w[0])<.003&&Math.abs(trial.w[2]+sink)<.003){trial.level=false;trial.w[0]=trial.w[2]=0;}}
  // 2026-12-26 (user「回転したらそのままではなく逆方向の力をかけて慣性でそのまま回らないように(FBY的な)」): the turn is flown by wire. The controls order a rate; the thrusters work with their full force (from rest to the full rate in
  // tau) until the ship has it, against the turn too as soon as the controls are let go, and ease off only within `near` of the full rate ★. Their force was asked for in the measure of what was still missing, and the rate then closed in
@@ -10900,7 +10911,7 @@ trial.thrust=trialMainOutput(unit);trial.engF=trial.thrust;
  const d=trial.dust,H=d.H,mv=tv.scale(trial.V,dt);for(let i=0;i<d.pos.length;i+=3)for(let j=0;j<3;j++){let x=d.pos[i+j]-mv[j];if(x>H)x-=2*H*Math.ceil((x-H)/(2*H));else if(x<-H)x+=2*H*Math.ceil((-H-x)/(2*H));d.pos[i+j]=x;}
  const r=trial.rec,vmax=trial.controlSpeed>0?trial.controlSpeed:p.maxSpeed;/* 2026-12-23 #184: in normal travel full speed is what the ship is held to there (it was the battle's, a fifteenth of it) */r.top=Math.max(r.top,trial.vf);
  const cruise=!!unit&&C.cruising(unit);if(trialThrottleCommand()>=.999&&!r.run&&trial.vf<.02*vmax)r.run={t0:trial.t,cruise};if(r.run&&(trialThrottleCommand()<.999||r.run.cruise!==cruise/* 2026-12-23 the holding force came on or off: another full speed */))r.run=null;if(r.run&&trial.vf>=.98*vmax){r.accel=trial.t-r.run.t0;r.run=null;}
- if(Math.abs(trial.rudder)===2&&Math.abs(trial.vf)>.05*vmax&&Math.abs(Math.abs(trial.w[1])-max[1])<.03*max[1]){r.turn=2*Math.abs(trial.vf)/Math.abs(trial.w[1]);r.turnSpeed=trial.vf;}
+ if(Math.abs(typeof trialHelm==='function'?trialHelm():trial.rudder/2)>.99&&Math.abs(trial.vf)>.05*vmax&&Math.abs(Math.abs(trial.w[1])-max[1])<.03*max[1]){r.turn=2*Math.abs(trial.vf)/Math.abs(trial.w[1]);r.turnSpeed=trial.vf;}
 }
 // ---- gunnery ----
 function authoredTurretPose(g,yaw=0,elevation=0,X=null){
@@ -10924,7 +10935,7 @@ const trialLimits=t=>t.trenchAggregate&&!t.pilot?{yaw:(C.TRENCH_BATTERY_ARC?.yaw
 // The guns still fire where the player aims; bolts and missiles still strike it (trial.targets keeps it).
 function trialUnseenFoe(t){const B=trial.battle,u=t?.unit;return !!(B?.rts&&t.ship&&u&&!t.ally&&!voy3DSeen(u));}
 function trialAim(){
- if(!view)return null;const eye=view.eye(),dir=tv.norm(tv.sub(view.cam.target,eye));let dist=Math.max(TRIAL_GUN.aim,trial.p.len*1.5),lock=null,best=Infinity;
+ if(!view)return null;const {eye,dir}=typeof trialSight==='function'?trialSight():{eye:view.eye(),dir:tv.norm(tv.sub(view.cam.target,view.eye()))};let dist=Math.max(TRIAL_GUN.aim,trial.p.len*1.5),lock=null,best=Infinity;
  for(const t of trial.targets){if(!t.alive||t.ally||trialUnseenFoe(t))continue;const v=tv.sub(tv.sub(t.pos,trial.P),eye),d=tv.len(v),ang=Math.acos(C.clamp(tv.dot(v,dir)/d,-1,1)),cone=Math.atan((t.radius||trial.asset.geometry.targetRadius*1.6)/d)+.006;if(ang<cone&&ang<best){best=ang;lock=t;dist=d;}}
  // A manually aimed ship can track hostile craft and missiles too. The guns
  // still require the trigger and their own range, traverse and energy budget.
@@ -10961,6 +10972,7 @@ function trialIntercept(d,u,s){const a=tv.dot(u,u)-s*s,b=2*tv.dot(d,u),c=tv.dot(
 // The enemy a fixed battery stays on: the target under the reticle when there
 // is one, else the last one held while it lives, else the nearest enemy.
 function trialGunTarget(lk){
+ {const q=trial.gunPassed;if(q){if(lk&&(lk===q||lk.id!=null&&lk.id===q.id&&lk.kind===q.kind))lk=null;/* 2026-12-28 「目標」 chose another while this one is in the sight: it counts again once the sight has left it */else trial.gunPassed=null;}}
  if(lk)trial.gunTarget=trial.gunSighted=lk;const g=trial.gunTarget;if(g?.alive&&!g.ally&&!trialUnseenFoe(g)/* Q-4: a held ship the side loses its fix on is let go */){if(trial.targets.includes(g))return g;for(const list of [trial.drones,trial.foeCraft,trial.foeMissiles]){const live=list?.find(t=>t===g||g.id!=null&&t.id===g.id&&t.kind===g.kind);if(live?.alive&&!live.ally){if(trial.gunSighted===g)trial.gunSighted=live;trial.gunTarget=live;return live;}}}
  let best=null,d=Infinity;for(const t of trial.targets){if(!t.alive||t.ally||trialUnseenFoe(t))continue;const x=tv.len(tv.sub(t.pos,trial.P));if(x<d){d=x;best=t;}}
  trial.gunTarget=best;trial.gunSighted=null;/* 2026-12-25 (review): from here on it is the page's choice, though it be the craft the player had fixed on before (lost from sight and found again, or the controls handed over and back) */return best;
@@ -11402,32 +11414,6 @@ function trialSolidBars(solid,glow,beams=[],standing=null){
  for(const e of glow){const c=tv.sub(e.pos,P),E=tv.sub(c,eye),p=tv.add(c,E,-.2*e.size/Math.max(1,tv.len(E)))/* a little toward the eye: the edge of the barrel does not cut into it */,k=Math.min(1,e.life/e.max*1.4);bars.push({a:p,b:p,ra:e.size*.5,rb:e.size*.5,ka:k,kb:k,col:e.col});}
  view.setBars?.('trialBars',bars);
 }
-// The turret status runs along the bottom edge between the throttle pad and the
-// fire buttons. When it is too long for that band it switches to short labels,
-// then wraps onto two lines; only where no band is wide enough (a phone held
-// upright) does it go above the pad, and never into the middle of the screen,
-// where it would cover the reticle: then it moves under the top bar instead.
-let trialGunsLaidAt=0;
-function trialGunsLayout(hud,gn,force){
- const now=performance.now();if(!force&&now-trialGunsLaidAt<400)return;trialGunsLaidAt=now;
- // Measure translated labels before the observer's asynchronous update.
- window.KSI18n?.localize(hud);
- const hr=hud.getBoundingClientRect(),box=s=>{const e=hud.querySelector(s);if(!e||e.hidden)return null;const r=e.getBoundingClientRect();return r.width?r:null;};
- // 2026-11-13 layout (user request): helm column at the left edge (throttle, gauges, rudder below), stick and
- // fire buttons at the right, menu buttons at the top right, the fire-control status small along the bottom edge.
- const left=box('.th-left'),right=[box('.th-fire'),box('.th-fire2'),box('.th-msl'),box('.th-sw'),box('.th-swmode')].filter(Boolean),keys=box('.th-keys'),top=box('.th-top'),actions=box('.th-actions'),stick=box('.th-stick')||box('.th-pedals'),handle=box('.th-handle')/* 2026-12-26 a vehicle's wheel, at the lower left */;if(!hr.width)return;
- // Own-ship damage reports sit on the right, between the menu buttons and the stick.
- const self=hud.querySelector('.th-self');if(self&&!self.hidden&&!trial.spectate){const y=(actions?actions.bottom:top?top.bottom:hr.top+60)+6,limit=stick?stick.top-8:hr.top+hr.height/2;Object.assign(self.style,{top:(y-hr.top)+'px',transform:'none',maxHeight:Math.max(48,limit-y)+'px'});}
- const edge=parseFloat(getComputedStyle(hud).getPropertyValue('--th-gb'))||8,band=36,
-  lo=(handle?handle.right:left&&left.bottom>hr.bottom-edge-band?left.right:hr.left)+10,hi=(right.length?Math.min(...right.map(r=>r.left)):hr.right)-10,gap=Math.max(0,hi-lo);
- const fit=(compact,wrap)=>{gn.classList.toggle('compact',compact);Object.assign(gn.style,{width:wrap?Math.floor(wrap)+'px':'auto',maxWidth:'none',whiteSpace:wrap?'normal':'nowrap',flexWrap:wrap?'wrap':'nowrap'});return {w:gn.offsetWidth,h:gn.offsetHeight};};
- // On an upright phone the wheel and the buttons fill the bottom: the status goes over the wheel.
- if(handle&&gap<170){const w=(stick?stick.left:hr.right)-hr.left-20;let m=fit(true,0);if(m.w>w)m=fit(true,w);Object.assign(gn.style,{top:'auto',left:(10+m.w/2).toFixed(0)+'px',bottom:(hr.bottom-Math.min(handle.top,box('.th-mslaim')?.top??Infinity)+6).toFixed(0)+'px'});return;}
- let m=fit(true,0);if(m.w>gap)m=fit(true,Math.max(160,gap));
- const x=C.clamp(hr.left+hr.width/2,lo+m.w/2,Math.max(lo+m.w/2,hi-m.w/2));let bottom=edge;
- if(keys&&keys.left<x+m.w/2&&keys.right>x-m.w/2)bottom=hr.bottom-keys.top+6;
- Object.assign(gn.style,{top:'auto',left:(x-hr.left).toFixed(0)+'px',bottom:bottom.toFixed(0)+'px'});
-}
 // v21.3 The views of a flight: 追従 (the chase camera turns with the ship),
 // 操縦席／艦橋 (from the cockpit of a craft or the bridge of a ship) and 水平
 // (the chase camera keeps to the local horizon).
@@ -11459,14 +11445,14 @@ function trialCamera(dt){
  // While coasting out of the system and in the tunnel the camera keeps the frame it had.
  // The cockpit is fixed to the airframe; the chase camera stays close behind a craft's quick turns.
  if(!trial.camF||eye)trial.camF=[...F];else if(trialFast()||trial.jump?.phase==='tunnel'||(trial.spectate&&(trial.specCam==='free'||trial.specCam==='fleet'))){}else{const k=1-Math.exp(-dt*(trial.craft&&trial.camMode==='ship'?12:4)),x=tv.add(trialCol(trial.camF,0),tv.add(trialCol(F,0),trialCol(trial.camF,0),-1),k),y=tv.add(trialCol(trial.camF,1),tv.add(trialCol(F,1),trialCol(trial.camF,1),-1),k);trial.camF=trialFrame(x,y);}
- const c=view.cam;c.frame=trial.camF;c.ortho=false;
+ const c=view.cam;c.frame=trial.camF;c.ortho=false;if(typeof trialViewStep==='function'&&!trial.spectate)trialViewStep(c,dt);
  // Joining a battle: the view turns once toward the nearest enemy.
  if(trial.lookAt){const t=trial.lookAt;trial.lookAt=null;const d=tv.norm(tv.sub(spaceWorld(t),trial.P)),loc=trialApplyT(trial.camF,d);c.ph=Math.acos(C.clamp(-loc[1],-1,1));c.th=Math.atan2(-loc[2],-loc[0]);}
  if(typeof camp!=='undefined'&&camp.fly){campCamera(c,dt);return;}/* PLAN-019 the shuttle's window */
  // From the cockpit the eye stays put and a drag turns the head: the orbit centre is put ahead of the eye.
  if(eye){c.r=TRIAL_EYE_R;c.ph=C.clamp(c.ph,.12,2.9);c.near=eye.near;c.far=Math.max(90000,trial.p.len*30);const s=Math.sin(c.ph);c.target=tv.sub(eye.pos,trialApply(trial.camF,[c.r*s*Math.cos(c.th),c.r*Math.cos(c.ph),c.r*s*Math.sin(c.th)]));return;}
  if(c.near){delete c.near;if(c.r===TRIAL_EYE_R&&trial.chaseR)c.r=trial.chaseR;}
- c.r=trialCamRange(c.r);c.ph=C.clamp(c.ph,.12,2.9);c.far=Math.max(90000,trial.p.len*30);const up=trialCol(trial.camF,1);c.target=tv.scale(up,c.r*TRIAL_CAM_LIFT);if(trial.walk)c.target=tv.add(c.target,trial.walk.calm);
+ c.r=trialCamRange(c.r);c.ph=C.clamp(c.ph,.12,2.9);c.far=Math.max(90000,trial.p.len*30);const up=trialCol(trial.camF,1);c.target=tv.scale(up,c.r*TRIAL_CAM_LIFT);if(trial.walk)c.target=tv.add(c.target,trial.walk.calm);if(typeof trialZoomNear==='function')trialZoomNear(c);
  if(trial.ground||trial.low){const e=tv.add(trial.P,view.eye()),v=tv.norm(e),low=trialSys().planet.radius+(typeof trialLandAt==='function'?trialLandAt(e):0)+C.clamp(trial.p.len*.05,.5,5)-tv.len(e);if(low>0)c.target=tv.add(c.target,v,low);}/* #181 the eye stays above the ground: the view is raised, not turned */
  if(typeof trialYardEye==='function')trialYardEye(c);
  if(typeof trialPortEye==='function')trialPortEye(c);
@@ -11519,7 +11505,7 @@ function trialLoop(now){
  if(view.draw({motion:trialMotion(dt),fleet:trial.spectate?spaceDrawUnits():[unit,...escortsDraw(),...spaceDrawUnits(),...patrolDraw()],mode:'trial',lod:!!trial.battle||!!trial.pat?.port,blast:(typeof fxBlastLight==='function'?fxBlastLight():null)||(typeof trialSkyLight==='function'?trialSkyLight():null),planet:hk>=1||trialSys().noBody?null:trialPlanet(),bodies:hk>=1?null:trialSceneBodies(),skyShield:hk>=1||typeof trialSkyView!=='function'?null:trialSkyView(),rocks:hk>=1||typeof rockView!=='function'?null:rockView()/* 2026-12-27 */,hyper,sky,noDust:trialFast()||tunnel||!!trial.ground||trial.air0>.01,ground:trial.landUV?trialPlaceView():trial.ground?{P:trial.P,R:trialSys().planet.radius,sun:trialSys().sun,clear:trial.field,ruins:trial.ruins,now:trial.t}:hk>=1||typeof trialAirView!=='function'?null:trialAirView()/* #181; 2026-12-25 */,globe:trial.landUV||trial.ground||hk>=1||typeof trialAirView!=='function'?null:trialAirView(true),...(trial.rts&&hk<1&&typeof landView==='function'?landView():null)/* what fights on the ground under the ships */})!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
  trialAdaptScale(real);if(dt>0)shotTick(now);
  const hud=$('#trialHud'),fl=hud?.querySelector('[data-th="flash"]'),hf=hud?.querySelector('[data-th="hit"]');if(fl)fl.style.opacity=trial.flash.toFixed(3);if(hf)hf.style.opacity=(trial.hitFlash*.8).toFixed(3);
- trialMarkers();try{voy3DOrderLayer();}catch(e){console.error(e);}/* the guides are not the renderer: their failure does not stop the view */trialCockpitHud();if(trial.battle)hitcamStep(now);
+ trialMarkers();try{voy3DOrderLayer();}catch(e){console.error(e);}/* the guides are not the renderer: their failure does not stop the view */trialCockpitHud();trialWayHud();if(trial.battle)hitcamStep(now);
  if(now-trial.hud>120){trial.hud=now;if(trial.spectate)voySpectateHudUpdate();else trialHudUpdate();}
  if(trial.pat&&trial.hud===now)patrolHud();
 }
@@ -11716,7 +11702,7 @@ function trialJumpReadinessText(r=trialJumpReadiness()){const j=trial.jump;if(j&
 function trialFlightReadouts(hud){
  const unit=trialSystemsUnit(),heat=C.heatStatus(unit),el=hud.querySelector('[data-th="heat"]');if(el){const ok=heat&&Number.isFinite(heat.qJ)&&heat.capacityJ>0,frac=ok?C.clamp(heat.qJ/heat.capacityJ,0,1):0,text=ok?`蓄熱 ${Math.round(frac*100)}%`:'蓄熱 —',full=storedHeatText(heat);if(sourceText(el)!==text)el.textContent=text;el.dataset.heatJ=String(heat?.qJ??'');el.dataset.capacityJ=String(heat?.capacityJ??'');
   // The gauge beside the reactor-load meter: the bar is the stored heat's share of the ship's capacity, the full figures are its title.
-  const g=hud.querySelector('[data-th-heat]'),bar=hud.querySelector('[data-th="heatbar"]');if(g){g.title=full;g.setAttribute('aria-valuenow',String(Math.round(frac*100)));g.dataset.level=!ok?'none':frac>=.9?'ng':frac>=.7?'wait':'ok';}if(bar)bar.style.height=(frac*100).toFixed(1)+'%';}
+  const g=hud.querySelector('[data-th-heat]'),bar=hud.querySelector('[data-th="heatbar"]');if(g){g.title=full;g.setAttribute('aria-valuenow',String(Math.round(frac*100)));g.dataset.level=!ok?'none':frac>=.9?'ng':frac>=.7?'wait':'ok';}if(bar)bar.style.setProperty('--k',(frac*100).toFixed(1)+'%');}
  {const b=hud.querySelector('[data-th="skygate"]'),g=b&&trialGateOf();if(b){b.hidden=!g;if(g){const t=trialGateText(g);if(sourceText(b)!==t)b.textContent=t;b.setAttribute('aria-pressed',String(g.open>=1));}}}
  const pd=hud.querySelector('[data-trial-cmd="pd-auto"]'),enabled=trialDefenseEnabled();if(pd){pd.setAttribute('aria-pressed',String(enabled));const text=enabled?'自動迎撃 ON':'自動迎撃 OFF';if(sourceText(pd)!==text)pd.textContent=text;}
  const readiness=trialJumpReadiness();for(const target of hud.querySelectorAll('[data-th="jump-ready"],[data-jump-readiness]')){const text=trialJumpReadinessText(readiness);if(sourceText(target)!==text)target.textContent=text;target.dataset.ready=String(!!readiness?.ready);}
@@ -11732,68 +11718,252 @@ function trialMissileStateOf(launchers){/* 2026-12-24 also of the launchers of o
  const next=powered.reduce((a,l)=>!a||wait(l)<wait(a)?l:a,null);
  return {text:`${Math.ceil(wait(next))} 秒`,fill:C.clamp(1-wait(next)/Math.max(.001,next.cycle||20),0,1),ready:false};
 }
+// 2026-12-28 (user「地上兵器や艦船、航空機の操作UIも他のゲームなどを参考に作り直して」, 「1 操縦桿」; docs/control-ui-2026-12-28.md): the left thumb moves the craft, the right one aims and fires, whatever is flown. Before, the stick (on the ground the
+// accelerator) and the trigger were both under the right thumb. What is pressed once in a while (switches, records, the way out) is in the menu at the top left, the figures in the window of the own ship at the right.
+const TRIAL_ICON={menu:'M4 7h16M4 12h16M4 17h16',pause:'M9 5v14M15 5v14',eye:'M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6zM12 9.4a2.6 2.6 0 1 0 .01 0',map:'M12 3a9 9 0 1 0 .01 0M3 12h18M12 3c4 5 4 13 0 18M12 3c-4 5-4 13 0 18',zoom:'M10.5 4a6.5 6.5 0 1 0 .01 0M15.4 15.4L21 21M10.5 7.6v5.8M7.6 10.5h5.8',lock:'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M12 10.5a1.5 1.5 0 1 0 .01 0',level:'M3 12h6l3 3 3-3h6',turn:'M4 14a8 8 0 0 1 16 0M20 14l-3-2M20 14l2-3',fire:'M12 3v5M12 16v5M3 12h5M16 12h5M12 9.5a2.5 2.5 0 1 0 .01 0',msl:'M5 19l3-7 8-8 4-1-1 4-8 8-6 4zM8 12l-3 1M12 16l-1 3'};
+const trialIcon=k=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${TRIAL_ICON[k]}"/></svg>`;
+const trialKind=()=>trial.ground?trial.still?'still':'drive':trial.craft?'craft':'ship';
 function trialHudHTML(){
- const G=!!trial.ground,still=!!trial.still,walk=!!trial.walk,sea=x=>G?'':x,moving=x=>still?'':x,drive=!!G&&!still,fly=x=>still||walk?'':x,air=x=>drive?'':fly(x),lever=x=>drive?'':moving(x),own=typeof trialWeaponSets==='function',second=own&&trialWeaponSets().some(s=>s.second),many=own&&trialWeaponMany();/* #181 on the ground: no orbit, star map or other ships; a vehicle that cannot move has no helm */
- return `<div class="th-canopy" aria-hidden="true"></div><div class="th-top"><div class="th-card th-bar"><div class="th-id"><b>${esc(trial.p?.name||ship?.name||'設計艦')}</b><small><span data-th="where">${trialWhere()}</span> <span data-th="clock">T+0:00</span></small></div>
- <dl class="th-read">${moving(`<div><dt>${G?'速度':'速力'}</dt><dd data-th="speed">0</dd></div>`)}<div><dt>方位</dt><dd data-th="head">090°</dd></div><div><dt>${!G?'高度':trial.walk?'傾き':'地面から'}</dt><dd data-th="alt">160 km</dd></div><div data-th-air hidden><dt>大気</dt><dd data-th="air">0%</dd></div><div data-th-air hidden title="この推力で、ここでの最高速度の9割に届きます。それ以上の推力は、旋回や上昇で失う速さを取り戻すのに効きます。"><dt>巡航推力</dt><dd data-th="aircruise">0%</dd></div><div class="th-att"><dt>ピッチ</dt><dd data-th="pitch">0.0°</dd></div><div class="th-att"><dt>ロール</dt><dd data-th="bank">0.0°</dd></div></dl></div>
- <div class="th-actions">${trialFoilButtonHTML()}${typeof trialLandButtonHTML==='function'?trialLandButtonHTML():''}${typeof trialGateButtonHTML==='function'?trialGateButtonHTML():''}${trial.rts||G?'':'<button type="button" class="th-btn th-mapbtn" data-trial-cmd="map" aria-expanded="false" aria-controls="thMap" aria-label="星図とハイパードライブ">星図</button>'}<button type="button" class="th-btn th-cambtn" data-trial-cmd="cam" aria-label="視点の切り替え（V）" title="視点の切り替え（V）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg><span data-th="camq">${trialCamName(trial.camMode)}</span></button><button type="button" class="th-btn snd-btn" data-trial-cmd="mute" data-sound-toggle aria-pressed="false" aria-label="音を切る"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="snd-wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="snd-x" d="M16 9l5 6M21 9l-5 6"/></svg></button><button type="button" class="th-btn th-more" data-trial-cmd="menu" aria-expanded="false" aria-controls="thMenu" aria-label="その他の操作">⋯</button>
- <button type="button" class="th-btn th-exit" data-trial-cmd="exit">${trial.rts?'操艦終了':trial.mode==='battle'&&!trialSandbox()?'戦闘終了':trial.returnTo==='title'?'帰還':'公試終了'}</button>
- <div class="th-card th-menu th-map" id="thMap" hidden></div>
- <div class="th-card th-menu" id="thMenu" hidden><button type="button" class="th-btn" data-trial-cmd="cam" data-th="cam">視点 ${trialCamName(trial.camMode)}</button><button type="button" class="th-btn" data-trial-cmd="gunmode" data-th="gunmenu">主砲 ${GUN_MODES[trial.gunMode||'free'].name} <kbd>G</kbd></button><button type="button" class="th-btn" data-trial-cmd="shot">スクリーンショット <kbd>H</kbd></button>${fly('<button type="button" class="th-btn" data-trial-cmd="level">水平復帰 <kbd>Z</kbd></button>')}${lever('<button type="button" class="th-btn" data-trial-cmd="center">舵中央 <kbd>X</kbd></button>')}<button type="button" class="th-btn" data-trial-cmd="records" data-th="recbtn">記録を表示</button><button type="button" class="th-btn" data-trial-cmd="reset">再開始</button>${trial.ground&&typeof trialPlaceCan==='function'&&trialPlaceCan()?`<button type="button" class="th-btn" data-trial-cmd="place" data-th="placebtn">場所 ${trialSys().name}</button>`:''}${!trialStartFree()?'':`<button type="button" class="th-btn" data-trial-cmd="start" data-th="startbtn">開始位置 ${trialStartOpt().name}</button>`}${trialCanSpawn()?'<button type="button" class="th-btn" data-trial-cmd="spawn" aria-controls="thSpawn">艦を出す</button>':''}${typeof trialSlingCan==='function'&&trialSlingCan()?'<button type="button" class="th-btn" data-trial-cmd="sling" aria-controls="thSling">吊り荷</button>':''}${trialWingCan()?'<button type="button" class="th-btn" data-trial-cmd="wing-launch">小型機を発艦</button>':''}${trialWingCan()||typeof trialSlingCan==='function'&&trialSlingCan()?'<button type="button" class="th-btn" data-trial-cmd="wing-attack">小型機：攻撃</button><button type="button" class="th-btn" data-trial-cmd="wing-recall">小型機：帰還</button><button type="button" class="th-btn" data-trial-cmd="wing-fly">小型機を操縦</button>':''}${trialFlyingCraft()?'<button type="button" class="th-btn" data-trial-cmd="wing-home">母艦の操縦に戻る</button>':''}</div>
- <div class="th-card th-menu th-spawn" id="thSpawn" hidden></div><div class="th-card th-menu th-spawn" id="thSling" hidden></div></div></div>
+ const G=!!trial.ground,still=!!trial.still,walk=!!trial.walk,sea=x=>G?'':x,moving=x=>still?'':x,drive=!!G&&!still,fly=x=>still||walk?'':x,air=x=>drive?'':fly(x),lever=x=>drive?'':moving(x),own=typeof trialWeaponSets==='function',second=own&&trialWeaponSets().some(s=>s.second),many=own&&trialWeaponMany(),kind=trialKind(),craft=kind==='craft',cell=(dt,k,v='—',a='')=>`<div${a}><dt>${dt}</dt><dd data-th="${k}">${v}</dd></div>`,cmd=(c,t,a='')=>`<button type="button" class="th-btn" data-trial-cmd="${c}"${a}>${t}</button>`;/* #181 on the ground: no orbit, star map or other ships; a vehicle that cannot move has no helm */
+ const gate=typeof trialGateButtonHTML==='function'?trialGateButtonHTML():'',land=typeof trialLandButtonHTML==='function'?trialLandButtonHTML():'';
+ return `<div class="th-canopy" aria-hidden="true"></div>
+ <div class="th-corner"><button type="button" class="th-ic th-more" data-trial-cmd="menu" aria-expanded="false" aria-controls="thMenu" aria-label="その他の操作">${trialIcon('menu')}</button><button type="button" class="th-ic th-pause" data-trial-cmd="pause" data-th="pausebtn" aria-pressed="false" aria-label="一時停止" title="一時停止（K）">${trialIcon('pause')}</button></div>
+ <dl class="th-bar th-read">${moving(cell(G?'速度':'速力','speed','0'))}${cell(!G?'高度':trial.walk?'傾き':'地面から','alt',G?'':'160 km')}${craft?`${typeof trialHasFoils==='function'&&trialHasFoils()?cell('Sフォイル','foilnow'):''}`:G?cell('砲塔','turretnow'):cell('停止力','holdnow')}</dl>
+ <div class="th-actions">${land}${gate}${trial.rts||G?'':`<button type="button" class="th-ic th-mapbtn" data-trial-cmd="map" aria-expanded="false" aria-controls="thMap" aria-label="星図とハイパードライブ">${trialIcon('map')}<span>星図</span></button>`}<button type="button" class="th-ic th-cambtn" data-trial-cmd="cam" data-th-look aria-label="視点の切り替え（V）。押したまますべらせると、照準を動かさずに見回す" title="視点の切り替え（V）。押したまますべらせると、照準を動かさずに見回します">${trialIcon('eye')}<span data-th="camq">${trialCamName(trial.camMode)}</span></button>
+ <div class="th-card th-menu th-map" id="thMap" hidden></div><div class="th-card th-menu th-spawn" id="thSpawn" hidden></div><div class="th-card th-menu th-spawn" id="thSling" hidden></div></div>
+ <div class="th-card th-menu th-sheet" id="thMenu" hidden><div class="th-id"><b>${esc(trial.p?.name||ship?.name||'設計艦')}</b><small><span data-th="where">${trialWhere()}</span> <span data-th="clock">T+0:00</span></small></div>
+ <p class="th-mhead">砲とシールド</p>${trialGunSwitchButtons()}<button type="button" class="th-gmode" data-trial-cmd="pd-auto" aria-pressed="${trialDefenseEnabled()}" aria-label="点防御の自動迎撃">${trialDefenseEnabled()?'自動迎撃 ON':'自動迎撃 OFF'}</button><button type="button" class="th-gmode" data-trial-cmd="gunmode" data-th="gunmode" title="主砲の照準方式（G で切替）">主砲 ${GUN_MODES[trial.gunMode||'free'].name}</button><button type="button" class="th-gmode" data-trial-cmd="volley" data-th="volley" title="射撃の型（C で切替）">${C.VOLLEY.name[trial.volley==='salvo'?'salvo':'stream']}</button><button type="button" class="th-gmode" data-trial-cmd="mslaim" data-th="mslaim" title="ミサイルの照準（L）" ${trial.launchers.length?'':'hidden'}>ミサイル ${TRIAL_MSL_AIM_NAME[trial.mslAim||'auto']}</button><button type="button" class="th-gmode" data-trial-cmd="escort" data-th="escort" hidden title="随伴艦の行動（T で切替）">随伴艦 護衛</button>
+ <p class="th-mhead">操縦と画面</p>${fly(cmd('level','水平復帰 <kbd>Z</kbd>'))}${lever(cmd('center','舵中央 <kbd>X</kbd>'))}${lever(cmd('idle','出力0%'))}${cmd('cam',`視点 ${trialCamName(trial.camMode)}`,' data-th="cam"')}${cmd('shot','スクリーンショット <kbd>H</kbd>')}<button type="button" class="th-btn snd-btn" data-trial-cmd="mute" data-sound-toggle aria-pressed="false" aria-label="音を切る"><span>音</span><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="snd-wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="snd-x" d="M16 9l5 6M21 9l-5 6"/></svg></button>${cmd('records','記録を表示',' data-th="recbtn"')}${cmd('thumbs','指のボタン',' data-th="thumbs"')}${cmd('reset','再開始')}${trial.ground&&typeof trialPlaceCan==='function'&&trialPlaceCan()?cmd('place',`場所 ${trialSys().name}`,' data-th="placebtn"'):''}${!trialStartFree()?'':cmd('start',`開始位置 ${trialStartOpt().name}`,' data-th="startbtn"')}${trialCanSpawn()?cmd('spawn','艦を出す',' aria-controls="thSpawn"'):''}${typeof trialSlingCan==='function'&&trialSlingCan()?cmd('sling','吊り荷',' aria-controls="thSling"'):''}${trialWingCan()?cmd('wing-launch','小型機を発艦'):''}${trialWingCan()||typeof trialSlingCan==='function'&&trialSlingCan()?cmd('wing-attack','小型機：攻撃')+cmd('wing-recall','小型機：帰還')+cmd('wing-fly','小型機を操縦'):''}${trialFlyingCraft()?cmd('wing-home','母艦の操縦に戻る'):''}
+ <button type="button" class="th-btn th-exit" data-trial-cmd="exit">${trial.rts?'操艦終了':trial.mode==='battle'&&!trialSandbox()?'戦闘終了':trial.returnTo==='title'?'帰還':'公試終了'}</button></div>
  <div class="th-flash" data-th="flash" aria-hidden="true"></div>${trial.mode==='battle'||trial.pat?'<div class="th-cine" aria-hidden="true"><i class="bar top"></i><i class="bar bot"></i><b>敵艦隊　ハイパースペースより出現</b></div>':''}<div class="th-hit" data-th="hit" aria-hidden="true"></div>
- ${still?`<p class="th-still" data-th="still">${trialStillText()}</p>`:''}<p class="th-records" data-th="records"></p><p class="th-warn" data-th="warn" hidden></p><p class="th-hyper" data-th="hyper" hidden aria-live="polite"></p>
- ${trial.mode==='battle'||trial.pat?'<div class="th-card th-self" data-th="self"></div><div class="th-hitcam" data-th="hitcam" hidden><canvas></canvas></div>':''}<div class="th-result" data-th="result" hidden></div>
- <i class="th-nose" data-th="nose" hidden aria-hidden="true"></i>
- <div class="th-reticle" aria-hidden="true"><i class="h"></i><i class="v"></i><b data-th="range">20.0 km</b></div>
- <div class="th-guns" data-th="guns" aria-live="off">${trialGunSwitchButtons()}<button type="button" class="th-gmode" data-trial-cmd="pd-auto" aria-pressed="${trialDefenseEnabled()}" aria-label="点防御の自動迎撃">${trialDefenseEnabled()?'自動迎撃 ON':'自動迎撃 OFF'}</button><button type="button" class="th-gmode" data-trial-cmd="gunmode" data-th="gunmode" title="主砲の照準方式（G で切替）"><em class="l">主砲 ${GUN_MODES[trial.gunMode||'free'].name}</em><em class="s">${GUN_MODES[trial.gunMode||'free'].short}</em></button><button type="button" class="th-gmode th-vol" data-trial-cmd="volley" data-th="volley" title="射撃の型（C で切替）"><em class="l">${C.VOLLEY.name[trial.volley==='salvo'?'salvo':'stream']}</em><em class="s">${trial.volley==='salvo'?'斉射':'連続'}</em></button><button type="button" class="th-gmode th-vol" data-trial-cmd="escort" data-th="escort" hidden title="随伴艦の行動（T で切替）"><em class="l">随伴艦 護衛</em><em class="s">護衛</em></button><span class="th-gstat" data-th="gunstat"></span></div><div class="th-tmarks" aria-hidden="true"></div>
- <div class="th-left" data-th-left><div class="th-card th-pad${still?' still':drive?' drive':''}">${lever(`<label class="th-throttle-control"><span>スロットル</span><input type="range" data-th-throttle min="0" max="100" step="0.1" value="${trialThrottleCommand()*100}" aria-label="スロットル出力（0%から100%）" orient="vertical"><button type="button" class="th-btn" data-trial-cmd="idle">出力0%</button></label>`)}${moving(`<div class="th-tele-bar" aria-hidden="true"><i data-th="speedbar"></i></div>`)}<div class="th-load" data-th-load role="meter" aria-label="炉心負荷" aria-valuemin="0" aria-valuemax="150" aria-valuenow="0" title="炉心負荷（使用中の電力÷現在の発電可能出力・全反応炉）"><div class="th-load-bar"><i data-th="loadbar"></i><b class="th-load-full"></b></div><small data-th="load">炉心 —</small></div><div class="th-load th-heatg" data-th-heat role="meter" aria-label="蓄熱" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="th-load-bar"><i data-th="heatbar"></i></div><small data-th="heat">蓄熱 —</small></div>${moving(`<b class="th-dmid" data-th="tele">${drive?'停止':'出力0%'}</b>`)}</div>
- ${lever(`<div class="th-card th-rudderbar" data-th-rudderbar><button type="button" class="th-arrow left" data-trial-cmd="rudder-" aria-label="取舵">◀</button><div class="th-rudder"><div class="th-gauge" data-th-row="rudder" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><i class="ord"></i><i class="act"></i></div><b class="th-order" data-th="rudder">${trialRudderText()}</b></div><button type="button" class="th-arrow right" data-trial-cmd="rudder+" aria-label="面舵">▶</button></div>`)}</div>
- ${drive?`<div class="th-handle" data-th-handle role="slider" tabindex="0" aria-label="ハンドル" aria-description="左右に動かすと曲がり、離すと直進に戻る。" title="左右に動かすと曲がり、離すと直進に戻る（A・D）" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" aria-valuetext="直進"><i class="turn" aria-hidden="true"></i><svg class="knob" viewBox="-24 -24 48 48" aria-hidden="true"><circle r="19"/><circle class="hub" r="6"/><path d="M-18.6 -2H-6M18.6 -2H6M0 6V19"/></svg></div>
- <div class="th-pedals"><button type="button" class="th-pedal brake" data-th-brake title="止まってからもう一度押すと後退（S）" aria-label="ブレーキ（止まってからもう一度押すと後退）">ブレーキ<small data-th="brake">停止中に押すと後退</small></button><button type="button" class="th-pedal go" data-th-go title="アクセル（W）">アクセル</button></div>`:''}
- ${air(`<div class="th-stick" data-th-stick role="slider" aria-label="操縦桿（ピッチとロール）" aria-description="上へ押すと機首下げ、下へ引くと機首上げ。左右はロール、離すと中立。" title="上へ押すと機首下げ、下へ引くと機首上げ。左右はロール、離すと中立。" aria-valuetext="中立"><span class="lab up">下げ</span><span class="lab down">上げ</span><span class="lab left">左</span><span class="lab right">右</span><i class="knob"></i></div>
- <button type="button" class="th-btn th-level" data-trial-cmd="neutral" aria-keyshortcuts="Z X" title="水平に戻し、舵を中央に戻す（Z・X）">水平・舵中央</button>`)}
- <button type="button" class="th-fire" data-th-fire aria-label="射撃">射撃${many?'<em data-th="fire1"></em>':''}<small>Space</small></button>${second?'<button type="button" class="th-fire th-fire2" data-th-fire2 aria-label="第2の引き金">射撃2<em data-th="fire2"></em><small>U</small></button>':''}
- ${many?'<button type="button" class="th-wsel" data-trial-cmd="weapons" aria-expanded="false" aria-controls="thWeapons" title="射撃ボタンで撃つ武装を選ぶ（Y で次へ）"><span>武装</span><b data-th="weapon"></b></button><div class="th-card th-menu th-weapons" id="thWeapons" hidden></div>':''}
- <button type="button" class="th-msl" data-trial-cmd="missile" data-th="msl" aria-label="ミサイル発射" ${trial.launchers.length?'':'disabled'}>ミサイル<small data-th="mslstate">${trialMissileHudState().text}</small></button><button type="button" class="th-mslaim" data-trial-cmd="mslaim" data-th="mslaim" title="ミサイルの照準（L）" aria-label="ミサイルの照準を切り替え" ${trial.launchers.length?'':'hidden'}>${TRIAL_MSL_AIM_NAME[trial.mslAim||'auto']}</button>
+ <div class="th-lines">${still?`<p class="th-still" data-th="still">${trialStillText()}</p>`:''}<p class="th-records" data-th="records"></p><p class="th-warn" data-th="warn" hidden></p><p class="th-hyper" data-th="hyper" hidden aria-live="polite"></p></div>
+ ${trial.mode==='battle'||trial.pat?'<div class="th-hitcam" data-th="hitcam" hidden><canvas></canvas></div>':''}<div class="th-result" data-th="result" hidden></div>
+ <div class="th-tmarks" aria-hidden="true"></div><i class="th-nose" data-th="nose" hidden aria-hidden="true"></i><b class="th-way bow" data-th="bow" hidden aria-hidden="true"><i></i><em>${craft?'機首':'艦首'}</em></b><b class="th-way drift" data-th="drift" hidden aria-hidden="true"><i></i><em></em></b><b class="th-way course" data-th="course" hidden aria-hidden="true"><i></i><em></em></b><i class="th-lead" data-th="lead" hidden aria-hidden="true"></i>
+ <div class="th-reticle" aria-hidden="true"><i class="h"></i><i class="v"></i><b data-th="range">20.0 km</b></div><button type="button" class="th-why" data-th="why" hidden></button>
+ <button type="button" class="th-own" data-trial-cmd="own" aria-expanded="false" aria-controls="thOwn" aria-label="${G?'自車':craft?'自機':'自艦'}の状態を開く"><svg viewBox="-24 -24 48 48" aria-hidden="true"><path class="arc" data-th="ownarc" d="M-20.7 -3.6A21 21 0 0 1 20.7 -3.6"/>${G?'<rect class="hull" x="-7" y="-11" width="14" height="22" rx="3"/><g data-th="ownturret"><circle class="gun" r="5"/><path class="gun" d="M0 0V-17"/></g>':craft?'<path class="hull" d="M0 -13l3 11 10 6v4l-10 -2 -3 6 -3 -6 -10 2v-4l10 -6z"/>':'<path class="hull" d="M0 -14l9 25h-18z"/>'}</svg><span class="th-bars" data-th="ownbars"></span></button><div class="th-chips" data-th="chips" aria-live="polite"></div>
+ <div class="th-card th-figures" id="thOwn" hidden><dl class="th-read th-att">${cell('方位','head','090°')}${cell('ピッチ','pitch','0.0°')}${cell('ロール','bank','0.0°')}${cell('大気','air','0%',' data-th-air hidden')}${cell('巡航推力','aircruise','0%',' data-th-air hidden title="この推力で、ここでの最高速度の9割に届きます。それ以上の推力は、旋回や上昇で失う速さを取り戻すのに効きます。"')}</dl>
+ <div class="th-meters"><div class="th-load" data-th-load role="meter" aria-label="炉心負荷" aria-valuemin="0" aria-valuemax="150" aria-valuenow="0" title="炉心負荷（使用中の電力÷現在の発電可能出力・全反応炉）"><div class="th-load-bar"><i data-th="loadbar"></i><b class="th-load-full"></b></div><small data-th="load">炉心 —</small></div><div class="th-load th-heatg" data-th-heat role="meter" aria-label="蓄熱" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="th-load-bar"><i data-th="heatbar"></i></div><small data-th="heat">蓄熱 —</small></div></div>
+ <div class="th-gstat" data-th="gunstat"></div>${trial.mode==='battle'||trial.pat?'<div class="th-self" data-th="self"></div>':''}</div>
+ ${lever(`<div class="th-lever" data-th-lever><div class="slot" aria-hidden="true"><i class="real" data-th="speedbar"></i><i class="fill" data-th="leverfill"></i><i class="grip" data-th="grip"></i></div><div class="stops" data-th="stops" aria-hidden="true"></div><input type="range" data-th-throttle min="0" max="100" step="0.1" value="${trialThrottleCommand()*100}" aria-label="スロットル出力（0%から100%）" orient="vertical"><b class="th-dmid" data-th="tele">出力0%</b></div>`)}
+ ${air(`<div class="th-stick" data-th-stick role="slider" aria-label="${craft?'操縦桿':'舵'}" aria-description="${craft?'左右に倒すと、機体を傾けて曲がる。上へ押すと機首下げ、下へ引くと機首上げ。離すと水平に戻る。':'左右で舵、上へ押すと艦首下げ、下へ引くと艦首上げ。離すと回転が止まる。'}" title="${craft?'左右に倒すと、機体を傾けて曲がる。上へ押すと機首下げ、下へ引くと機首上げ。離すと水平に戻る。':'左右で舵、上へ押すと艦首下げ、下へ引くと艦首上げ。離すと回転が止まる。'}" aria-valuetext="中立"><span class="lab up">下げ</span><span class="lab down">上げ</span><span class="lab left">${craft?'左':'取舵'}</span><span class="lab right">${craft?'右':'面舵'}</span><i class="knob"></i></div>
+ <div class="th-above"><button type="button" class="th-ic th-level" data-trial-cmd="neutral" aria-keyshortcuts="Z X" title="水平に戻し、舵を中央に戻す（Z・X）">${trialIcon('level')}<span>水平</span></button>${craft?trialFoilButtonHTML():`<button type="button" class="th-ic th-roll" data-trial-cmd="rollstick" data-th="rollbtn" aria-pressed="false" title="押すと、操縦桿の左右が艦のロールに替わる。もう一度押すと舵に戻る（Q・E）">${trialIcon('turn')}<span>ロール</span></button>`}</div>`)}${lever(`<div class="th-rudder"><div class="th-gauge" data-th-row="rudder" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><i class="ord"></i><i class="act"></i></div><b class="th-order" data-th="rudder">${trialRudderText()}</b></div>`)}
+ ${drive?`<div class="th-drive"><button type="button" class="th-pedal go" data-th-go title="アクセル（W）。上まで押すと固定" aria-label="アクセル（上まですべらせると固定）">アクセル<small data-th="golock">上まで押すと固定</small></button><div class="th-handle" data-th-handle role="slider" tabindex="0" aria-label="ハンドル" aria-description="左右に動かすと曲がり、離すと直進に戻る。上へずらすとアクセル、下へずらすとブレーキ。" title="左右に動かすと曲がり、離すと直進に戻る（A・D）" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" aria-valuetext="直進"><svg class="knob" viewBox="-24 -24 48 48" aria-hidden="true"><circle r="19"/><circle class="hub" r="6"/><path d="M-18.6 -2H-6M18.6 -2H6M0 6V19"/></svg></div><button type="button" class="th-pedal brake" data-th-brake title="止まってからもう一度押すと後退（S）" aria-label="ブレーキ（止まってからもう一度押すと後退）">ブレーキ<small data-th="brake">停止中に押すと後退</small></button></div>`:''}
+ <div class="th-tags" data-th="tags"></div>${many?'<div class="th-card th-menu th-weapons" id="thWeapons" hidden></div>':''}
+ <button type="button" class="th-fire" data-th-fire aria-label="射撃">${trialIcon('fire')}射撃${many?'<em data-th="fire1"></em>':''}</button>${second?`<button type="button" class="th-fire th-fire2" data-th-fire2 aria-label="第2の引き金">${trialIcon('fire')}射撃2<em data-th="fire2"></em></button>`:''}
+ <button type="button" class="th-msl" data-trial-cmd="missile" data-th="msl" aria-label="ミサイル発射" ${trial.launchers.length?'':'hidden'}>${trialIcon('msl')}ミサイル<small data-th="mslstate">${trialMissileHudState().text}</small></button>
+ <button type="button" class="th-rb th-zoom" data-trial-cmd="zoom" data-th="zoom" aria-pressed="false" title="拡大">${trialIcon('zoom')}<span>拡大</span></button><button type="button" class="th-rb th-target" data-th-target aria-label="目標（押すと次の敵、押し続けると敵の方を見る）" title="目標（Tab）。押し続けると敵の方を見ます">${trialIcon('lock')}<span>目標</span></button><button type="button" class="th-free" data-trial-cmd="gun:free" data-th="free" hidden>固定を解く</button>
  ${trialSwKinds().length?`<button type="button" class="th-sw" data-trial-cmd="sw" data-th="sw" aria-label="超兵器発射">超兵器<small data-th="swstate">充電</small></button>${(trial.p?.sw?.length||0)>1?`<button type="button" class="th-swmode" data-trial-cmd="swnext" data-th="swmode" aria-label="発射する超兵器を選択">全門</button>`:''}<p class="th-swinfo${trialSwKinds().includes('sbeam')?'':' low'}" data-th="swinfo" aria-live="off" hidden></p>`:''}
- <i class="th-lead" data-th="lead" hidden aria-hidden="true"></i>
- <p class="th-keys">${drive?'W アクセル · S ブレーキ（止まってから押すと後退） · A/D ハンドル · ':''}${air('W/S スロットル · A/D 舵 · ')}${fly('R/F 上げ下げ · Q/E ロール · ')}Space 射撃${second?' · U 射撃2':''}${many?' · Y 武装を選ぶ':''} · C 斉射/連続${sea(' · T 随伴艦')} · M ミサイル · L ミサイル照準${trialSwKinds().length?' · B 超兵器'+((trial.p?.sw?.length||0)>1?' · N 発射する砲を選択':''):''}${trialHasFoils()?' · O Sフォイル':''} · G 主砲照準${sea(' · J 星図')} · H スクリーンショット${fly(' · Z 水平復帰')}${lever(' · X 舵中央')} · V 視点 · ドラッグで照準 · ホイールで距離</p>`;
+ <button type="button" class="th-keyq" data-trial-cmd="keys" data-th="keyq" aria-controls="thKeys" aria-label="キーの説明を開く">キー</button><dl class="th-keys" id="thKeys" data-th="keys">${trialKeyRows({drive,craft,still,walk,sea:!G,second,many}).map(([k,t])=>`<div><dt>${k.map(x=>`<kbd>${x}</kbd>`).join('')}</dt><dd>${t}</dd></div>`).join('')}</dl>`;
+}
+function trialKeyRows({drive,craft,still,walk,sea,second,many}){
+ const fly=!drive&&!still&&!walk,sw=trialSwKinds().length;
+ return [...(drive?[[['W','S'],'アクセル、ブレーキ'],[['A','D'],'ハンドル']]:fly?[[['W','S'],'スロットル'],[['A','D'],craft?'左右に曲がる':'舵'],[['R','F'],'上げ下げ'],[['Q','E'],'ロール'],[['Z'],'水平']]:[]),[['マウス'],'照準'],[['左クリック'],'射撃'],...(second?[[['U'],'射撃2']]:[]),[['右クリック'],'拡大'],[['Tab'],'目標'],[['M'],'ミサイル'],...(many?[[['1','2','Y'],'武装を選ぶ']]:[]),...(sw?[[['B'],'超兵器']]:[]),...(craft&&typeof trialHasFoils==='function'&&trialHasFoils()?[[['O'],'Sフォイル']]:[]),...(sea&&!craft&&fly?[[['P'],'照準の向きへ進路']]:[]),[['G'],'主砲の照準方式'],...(sea?[[['J'],'星図']]:[]),[['V'],'視点'],[['K'],'一時停止']];
 }
 function trialBindHud(hud){
  const throttle=hud.querySelector('[data-th-throttle]');
  for(const event of ['pointerdown','pointermove','pointerup','pointercancel','keydown'])throttle?.addEventListener(event,e=>e.stopPropagation());
  throttle?.addEventListener('input',e=>{trialSetThrottle(e.currentTarget.valueAsNumber/100);trialHudUpdate(true);});
- if(typeof trialBindDrive==='function')trialBindDrive(hud);
+ if(typeof trialBindDrive==='function')trialBindDrive(hud);if(typeof trialBindThumbs==='function')trialBindThumbs(hud);
  const stick=hud.querySelector('[data-th-stick]'),knob=stick?.querySelector('.knob'),fire=hud.querySelector('[data-th-fire]');
- // Aircraft joystick: pushing forward lowers the nose; pulling back raises it.
- let sid=null;const move=e=>{const r=stick.getBoundingClientRect(),R=r.width/2,dx=(e.clientX-r.left-R)/R,dy=(e.clientY-r.top-R)/R,l=Math.hypot(dx,dy),k=l>1?1/l:1;trial.stick={x:dx*k,y:dy*k};knob.style.transform=`translate(${(dx*k*R*.62).toFixed(1)}px,${(dy*k*R*.62).toFixed(1)}px)`;};
- const end=()=>{sid=null;trial.stick={x:0,y:0};knob.style.transform='';stick.classList.remove('on');};
+ // Aircraft joystick: pushing forward lowers the nose; pulling back raises it. 2026-12-28 to the sides it banks a craft into a turn (trialBankTurn) and puts a ship's rudder over (trial.helm), or rolls the ship with 「ロール」 on.
+ let sid=null;const move=e=>{const r=stick.getBoundingClientRect(),R=r.width/2,dx=(e.clientX-r.left-R)/R,dy=(e.clientY-r.top-R)/R,l=Math.hypot(dx,dy),k=l>1?1/l:1,helm=!trial.craft&&!trial.rollStick;trial.stick={x:helm?0:dx*k,y:dy*k};trial.helm=helm?dx*k:null;if(helm&&Math.abs(dx*k)>.05)trial.rudder=0;knob.style.transform=`translate(${(dx*k*R*.62).toFixed(1)}px,${(dy*k*R*.62).toFixed(1)}px)`;};
+ const end=()=>{sid=null;trial.stick={x:0,y:0};trial.helm=null;knob.style.transform='';stick.classList.remove('on');};
  stick?.addEventListener('pointerdown',e=>{e.preventDefault();sid=e.pointerId;stick.setPointerCapture(e.pointerId);stick.classList.add('on');move(e);});
  stick?.addEventListener('pointermove',e=>{if(e.pointerId===sid)move(e);});
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])stick?.addEventListener(ev,e=>{if(e.pointerId===sid)end();});
- fire?.addEventListener('pointerdown',e=>{e.preventDefault();fire.setPointerCapture(e.pointerId);trial.fire=true;fire.classList.add('on');});
- for(const ev of ['pointerup','pointercancel','lostpointercapture'])fire?.addEventListener(ev,()=>{trial.fire=false;fire.classList.remove('on');});
- fire?.addEventListener('contextmenu',e=>e.preventDefault());
- const fire2=hud.querySelector('[data-th-fire2]');fire2?.addEventListener('pointerdown',e=>{e.preventDefault();fire2.setPointerCapture(e.pointerId);trial.fire2=true;fire2.classList.add('on');});
- for(const ev of ['pointerup','pointercancel','lostpointercapture'])fire2?.addEventListener(ev,()=>{trial.fire2=false;fire2.classList.remove('on');});
- fire2?.addEventListener('contextmenu',e=>e.preventDefault());if(typeof trialWeaponHud==='function')trialWeaponHud();
+ // The thumb that fires also aims: slid on the button, it moves the view, so that a target can be followed without letting the trigger go.
+ const trigger=(b,k)=>{let at=null;b?.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);trial[k]=true;at=[e.clientX,e.clientY];b.classList.add('on');});b?.addEventListener('pointermove',e=>{if(!at||!trial[k]||typeof trialLookBy!=='function')return;trialLookBy(e.clientX-at[0],e.clientY-at[1]);at=[e.clientX,e.clientY];});
+  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b?.addEventListener(ev,()=>{trial[k]=false;at=null;b.classList.remove('on');});b?.addEventListener('contextmenu',e=>e.preventDefault());};
+ trigger(fire,'fire');trigger(hud.querySelector('[data-th-fire2]'),'fire2');if(typeof trialWeaponHud==='function')trialWeaponHud();
 }
-// The wheel and the pedals under the fingers. The thumb's place on the bar is the wheel's angle; let go, it comes back to straight on.
+// The wheel and the pedals under the left thumb. The thumb's place on the wheel is its angle; let go, it comes back to straight on. 2026-12-28 The thumb slides from the wheel up onto the accelerator or down onto the brake and
+// steers on meanwhile; from a pedal it steers by how far it is slid to the side. Slid out over the top of the accelerator, that stays down (pedal.lock) until it is pressed again or the brake is.
 function trialBindDrive(hud){
- const hold=o=>{trial.pedal={...(trial.pedal||{}),...o};},bar=hud.querySelector('[data-th-handle]');
- let id=null;const move=e=>{const r=bar.getBoundingClientRect(),x=C.clamp((e.clientX-r.left-r.width/2)/(r.width*.36),-1,1);hold({steer:Math.abs(x)<.06?0:x});trialDriveHud(hud);},end=e=>{if(e.pointerId!==id)return;id=null;hold({steer:null});bar.classList.remove('on');};
+ const hold=o=>{trial.pedal={...(trial.pedal||{}),...o};if(typeof trialDriveHud==='function')trialDriveHud(hud);},bar=hud.querySelector('[data-th-handle]'),go=hud.querySelector('[data-th-go]'),brake=hud.querySelector('[data-th-brake]'),steer=x=>Math.abs(x)<.08?0:C.clamp(x,-1,1);
+ let id=null;const move=e=>{const r=bar.getBoundingClientRect(),y=e.clientY,o={steer:steer((e.clientX-r.left-r.width/2)/(r.width*.42))};if(Number.isFinite(y)&&r.height){o.go=y<r.top-4?1:0;o.brake=y>r.top+r.height+4?1:0;if(o.brake)o.lock=false;}hold(o);},end=e=>{if(e.pointerId!==id)return;id=null;hold({steer:null,go:0,brake:0});bar.classList.remove('on');};
  bar?.addEventListener('pointerdown',e=>{if(id!=null)return;e.preventDefault();id=e.pointerId;bar.setPointerCapture(id);bar.classList.add('on');move(e);});bar?.addEventListener('pointermove',e=>{if(e.pointerId===id)move(e);});
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])bar?.addEventListener(ev,end);bar?.addEventListener('contextmenu',e=>e.preventDefault());
- for(const k of ['go','brake']){const b=hud.querySelector(`[data-th-${k}]`);let on=null;b?.addEventListener('pointerdown',e=>{if(on!=null)return;e.preventDefault();on=e.pointerId;b.setPointerCapture(on);hold({[k]:1});b.classList.add('on');});
-  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b?.addEventListener(ev,e=>{if(e.pointerId!==on)return;on=null;hold({[k]:0});b.classList.remove('on');});b?.addEventListener('contextmenu',e=>e.preventDefault());}
+ for(const [k,b] of [['go',go],['brake',brake]]){let on=null,x0=0,was=false;b?.addEventListener('pointerdown',e=>{if(on!=null)return;e.preventDefault();on=e.pointerId;x0=e.clientX;was=!!trial.pedal?.lock;b.setPointerCapture(on);hold({[k]:1,lock:false});});
+  b?.addEventListener('pointermove',e=>{if(e.pointerId!==on)return;const r=b.getBoundingClientRect(),over=k==='go'&&e.clientY<r.top-6;if(over)was=false;hold({steer:steer((e.clientX-x0)/(r.width*.45)),...(k==='go'?{lock:!was&&(over||!!trial.pedal?.lock)}:{})});});
+  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b?.addEventListener(ev,e=>{if(e.pointerId!==on)return;on=null;hold({[k]:0,steer:null});});b?.addEventListener('contextmenu',e=>e.preventDefault());}
 }
 // What they show: the wheel turned as far as it is, keys and gamepad too, and whether the brake drives backwards.
 function trialDriveHud(hud){
  const bar=hud.querySelector('[data-th-handle]');if(!bar)return;const d=trial.drive,q=trialPedals(),s=q.hand?q.steer:d?.steer||0,n=String(Math.round(s*100));
  if(bar.getAttribute('aria-valuenow')!==n){bar.setAttribute('aria-valuenow',n);bar.setAttribute('aria-valuetext',n==='0'?'直進':`${s<0?'左':'右'} ${Math.abs(+n)}%`);bar.style.setProperty('--turn',s.toFixed(3));}
- const go=hud.querySelector('[data-th-go]'),brake=hud.querySelector('[data-th-brake]'),word=brake?.querySelector('[data-th="brake"]'),still=Math.abs(trial.vf)<.3,text=d?.back?'後退中':'停止中に押すと後退';go?.classList.toggle('on',q.go>.05);brake?.classList.toggle('on',q.brake>.05);brake?.classList.toggle('back',!!d?.back);brake?.classList.toggle('ready',still&&!d?.held);if(word&&sourceText(word)!==text)word.textContent=text;
+ const go=hud.querySelector('[data-th-go]'),brake=hud.querySelector('[data-th-brake]'),word=brake?.querySelector('[data-th="brake"]'),still=Math.abs(trial.vf)<.3,text=d?.back?'後退中':'停止中に押すと後退',lock=!!trial.pedal?.lock,gl=go?.querySelector('[data-th="golock"]'),gt=lock?'固定中・押すと解除':'上まで押すと固定';go?.classList.toggle('on',q.go>.05);go?.classList.toggle('lock',lock);if(gl&&sourceText(gl)!==gt)gl.textContent=gt;brake?.classList.toggle('on',q.brake>.05);brake?.classList.toggle('back',!!d?.back);brake?.classList.toggle('ready',still&&!d?.held);if(word&&sourceText(word)!==text)word.textContent=text;
 }
+// ---- 2026-12-28 flown with two thumbs: what the stick, the lever and the view do ----
+// ★ ours. bank: a full stick to the side leans a craft over so far (rad); steep: nearer the vertical than this the stick rolls it as before (a bank has no meaning there); course: within this of its course (rad) a ship is on it; zoom: how much larger
+// 「拡大」 shows; look: radians the view turns for a pixel the finger slides (at 「拡大」 as much less); hold: ms until a press is a long one; again: ms between the two taps that set a course.
+const TRIAL_HAND={bank:75*Math.PI/180,steep:70*Math.PI/180,course:.004,zoom:3,look:.0045,hold:320,again:340};
+// A craft's stick to the side, x (−1 left to 1 right): it leans over by as much and turns with the lean, in height: pitch and yaw share the turn as the bank has it. Let go, it comes back upright. want: the rates asked for (trialStep), changed here.
+function trialBankTurn(want,a,max,x,lg){
+ if(!trial.craft||trial.ground)return;const s=Math.sign(x),h=Math.abs(x),free=Math.abs(a.pitch)>TRIAL_HAND.steep;
+ if(h<=.05){if(!trial.banked||want[0])return;if(free){trial.banked=false;return;}want[0]=C.clamp(-a.bank*lg,-max[0],max[0]);if(Math.abs(a.bank)<.01&&Math.abs(trial.w[0])<.05){trial.banked=false;want[0]=0;}return;}
+ trial.banked=true;trial.level=false;if(free){want[0]=C.clamp(want[0]+x*max[0],-max[0],max[0]);return;}
+ const lean=s*h*TRIAL_HAND.bank,sb=Math.sin(a.bank),cb=Math.cos(a.bank),cp=Math.cos(a.pitch),W=h*Math.min(max[2]/Math.max(.05,Math.abs(sb)),max[1]/Math.max(.05,Math.abs(cb)))*C.clamp(s*a.bank/Math.abs(lean)+.1,0,1)*s;
+ want[0]=C.clamp((lean-a.bank)*lg-W*Math.sin(a.pitch),-max[0],max[0]);want[1]=C.clamp(want[1]+W*cb*cp,-max[1],max[1]);want[2]=C.clamp(want[2]+W*sb*cp,-max[2],max[2]);
+}
+// The turn asked of a craft: the stick, or A and D while they are held.
+function trialTurnInput(){const k=trial.keys,x=(k?.has('KeyD')||k?.has('ArrowRight')?1:0)-(k?.has('KeyA')||k?.has('ArrowLeft')?1:0);return Math.abs(trial.stick.x)>=Math.abs(x)?trial.stick.x:x;}
+const trialHelm=()=>Number.isFinite(trial.helm)?trial.helm:(trial.rudder||0)/2;
+// A course given to a ship (a double tap on the sky, P for where the sight points): heading and climb in radians against its own horizon; it turns there by itself, upright, and any touch of the helm takes it back.
+function trialCourseSet(dir){
+ if(trial.craft||trial.ground||trial.jump||trialSystemsUnit()?.out||trialSystemsUnit()?.dead)return false;const a=trialAttitude(),d=tv.norm(dir),north=tv.add([0,0,-1],a.up,a.up[2]),n=tv.len(north)>1e-6?tv.norm(north):[1,0,0],e=tv.cross(n,a.up);
+ trial.course={hdg:Math.atan2(tv.dot(d,e),tv.dot(d,n)),climb:C.clamp(Math.asin(C.clamp(tv.dot(d,a.up),-1,1)),-1.3,1.3)};trial.rudder=0;trial.level=false;return true;
+}
+function trialCourseDir(q=trial.course){const up=tv.norm(trial.P),north=tv.add([0,0,-1],up,up[2]),n=tv.len(north)>1e-6?tv.norm(north):[1,0,0],e=tv.cross(n,up),c=Math.cos(q.climb);return tv.add(tv.add(tv.scale(n,c*Math.cos(q.hdg)),e,c*Math.sin(q.hdg)),up,Math.sin(q.climb));}
+const trialCourseOff=a=>[trialWrap(trial.course.hdg-a.heading*Math.PI/180),trial.course.climb-a.pitch];
+function trialCourseStep(want,a,max,lg,sink=0){
+ const q=trial.course;if(!q)return;if(trial.craft){trial.course=null;return;}const s=trialStickInput();if(trial.jump||trial.level||Math.abs(trialHelm())>.05||Math.abs(s.x)>.05||Math.abs(s.y)>.05){trial.course=null;return;}
+ const [y,p]=trialCourseOff(a),to=(v,m)=>C.clamp(v,-m||-.01,m||.01);want[0]=to(-a.bank*lg,max[0]);want[1]=to(y*lg,max[1]);want[2]=to(p*lg-sink,max[2]);
+ if(Math.max(Math.abs(y),Math.abs(p))<TRIAL_HAND.course&&Math.abs(trial.w[1])<.003&&Math.abs(trial.w[2]+sink)<.003){trial.course=null;toast('進路に乗りました');}
+}
+// The lever: its stops, from the bottom up. least: how far it goes below 「停止」 (0: not at all).
+const trialThrottleLeast=()=>typeof trialLeverOf==='function'&&!trial.ground?-1:0;/* with the reverse thrust (docs/reverse-thrust-2026-12-28.md): full astern */
+function trialLeverStops(){
+ const low=trialThrottleLeast();if(!trial.craft)return [[1,'全速'],[.75,'3/4'],[.5,'1/2'],[.25,'1/4'],[0,'停止'],...(low<0?[[low,'後退','back']]:[])];
+ const u=trialSystemsUnit(),k=trial.air0>0&&u&&!u.out&&!u.dead&&typeof C.airCruiseThrust==='function'?C.airCruiseThrust(u):0;return [[1,'全速'],...(k>.03&&k<.9?[[k,'巡航','cruise']]:[[.5,'1/2']]),[0,'0'],...(low<0?[[low,'後退','back']]:[])];
+}
+const TRIAL_LEVER_ZERO=.25;/* ★ the part of the lever below 「停止」, where there is one */
+const trialLeverAt=v=>{const low=trialThrottleLeast(),z=low<0?TRIAL_LEVER_ZERO:0;return v<0?low<0?z*(1-v/low):0:z+(1-z)*v;},trialLeverValue=k=>{const low=trialThrottleLeast(),z=low<0?TRIAL_LEVER_ZERO:0;return C.clamp(k<z&&z>0?low*(1-k/z):(k-z)/(1-z),low,1);};
+// The view turns by a finger's or a mouse's way (pixels), finer while 「拡大」 is on.
+function trialLookBy(dx,dy,k=1){if(!view)return;const g=TRIAL_HAND.look*k*(view.cam.fov||.72)/.72;view.cam.th+=dx*g;view.cam.ph=C.clamp(view.cam.ph-dy*g,.0006,Math.PI-.02);if(typeof requestDraw==='function')requestDraw();}
+// Looking about with 「視点」 held: the guns stay on what the sight was on. The line of sight (from, along) as it was then, or as the view has it.
+function trialSight(){
+ const eye=view.eye(),q=trial.freeLook;if(!q)return {eye,dir:tv.norm(tv.sub(view.cam.target,eye))};
+ const s=Math.sin(q.ph),dir=tv.scale(trialApply(trial.camF,[s*Math.cos(q.th),Math.cos(q.ph),s*Math.sin(q.th)]),-1),seat=trialCockpitEye();return {eye:seat?seat.pos:tv.add(view.cam.target,dir,-view.cam.r),dir};
+}
+function trialFreeLook(on){if(!view||!!trial.freeLook===!!on)return;if(on)trial.freeLook={th:view.cam.th,ph:view.cam.ph};else{view.cam.th=trial.freeLook.th;view.cam.ph=trial.freeLook.ph;trial.freeLook=null;}$('#trialHud')?.classList.toggle('looking',!!on);}
+// 「目標」: each press fixes the guns on the next enemy, the nearest first, and after the last one frees them again.
+function trialTargetList(){return (trial.targets||[]).filter(t=>t.alive&&!t.ally&&!trialUnseenFoe(t)).sort((a,b)=>tv.len(tv.sub(a.pos,trial.P))-tv.len(tv.sub(b.pos,trial.P)));}
+function trialTargetNext(){
+ const ts=trialTargetList();if(!ts.length){toast('目標がありません');return;}const seen=trial.targetSeen||(trial.targetSeen=new Set()),now=trial.gunMode==='enemy'&&trial.gunTarget;if(!now)seen.clear();
+ const t=ts.find(t=>!seen.has(t)&&t!==now);if(!t){seen.clear();trialCommand('gun:free');return;}
+ const at=trial.aim?.lock;trial.gunPassed=at&&at!==t?at:null;trial.gunMode='enemy';trial.gunTarget=trial.gunSighted=t;seen.add(t);toast(`目標：${esc(trialTargetName(t))}（${trialDistText(tv.len(tv.sub(t.pos,trial.P)))}）`);
+}
+const trialTargetName=t=>t.unit?.name?shipShort(t.unit.name):t.name||t.label||'標的';
+// What the view turns to while 「目標」 is held: the one the guns are fixed on, else the one in the sight, else the nearest.
+function trialWatch(on){trial.watch=on?(trial.gunMode==='enemy'&&trial.gunTarget?.alive?trial.gunTarget:trial.aim?.lock)||trialTargetList()[0]||null:null;}
+function trialViewStep(c,dt){
+ // Called by trialCamera with the camera it is about to set: 「目標」 held, and the larger picture. In it the own ship is not drawn before the target: the picture begins past it.
+ if(trial.watch?.alive&&trial.camF){const seat=trialCockpitEye(),from=seat?seat.pos:tv.scale(trialCol(trial.camF,1),c.r*TRIAL_CAM_LIFT),d=tv.norm(tv.sub(tv.sub(trial.watch.pos,trial.P),from)),l=trialApplyT(trial.camF,d),ph=Math.acos(C.clamp(-l[1],-1,1)),th=Math.atan2(-l[2],-l[0]),k=1-Math.exp(-dt*9);c.ph+=(ph-c.ph)*k;c.th+=trialWrap(th-c.th)*k;}
+ const want=trial.zoom&&!trial.cine?1:0,z=trial.zoomK||0;trial.zoomK=want>z?Math.min(want,z+dt*7):Math.max(want,z-dt*7);c.fov=2*Math.atan(Math.tan(.36)/(1+(TRIAL_HAND.zoom-1)*trial.zoomK));
+}
+function trialZoomNear(c){
+ if(!(trial.zoomK>.5)||trial.spectate||!trial.camF)return;const s=Math.sin(c.ph),d=trialApplyT(trial.R,trialApply(trial.camF,[s*Math.cos(c.th),Math.cos(c.ph),s*Math.sin(c.th)])),p=trial.p||{},half=trial.craft?Math.hypot(p.len||0,p.width||0,p.height||0)*.65/* its guns and wings stand out of its box as it leans */:(Math.abs(d[0])*(p.len||0)+Math.abs(d[1])*(p.height||0)+Math.abs(d[2])*(p.width||0))/2,lock=trial.aim?.lock,to=lock?tv.len(tv.sub(lock.pos,trial.P))-(lock.radius||0):Infinity;
+ c.near=Math.min(c.r+Math.max(3,half*1.1),Math.max(1,c.r+to*.8));
+}
+// Why the guns under the trigger do not fire now: {text, cmd: what a press on the line does}, or null when they can, or when nobody asks (no target in the sight and no trigger pulled).
+function trialWhyNot(){
+ const u=trialSystemsUnit(),lock=trial.heldLock||trial.aim?.lock,asked=trial.fire||trial.fireKey||trial.fire2||trial.fireKey2;if(asked)trial.askedAt=trial.t;if(trial.jump||trial.freeLook||u?.dead||u?.out||trial.battle?.result||!lock&&!(trial.t-(trial.askedAt??-9)<1.5))return null;
+ const s=trialWeaponChosen();if(s&&!s.gun){const q=trialMissileStateOf(s.items);return q.ready||q.text==='発射中'?null:{text:q.text==='残弾なし'?`${s.name}：残弾なし`:q.text==='給電停止'?`${s.name}：給電が止まっています`:`${s.name}：再装填中 ${q.text}`};}
+ const all=(trial.turrets||[]).filter(t=>!t.pd&&trialGunPulled(t,true,false)&&!trialGunAuto(t)),ts=all.filter(t=>!t.dead);if(!all.length)return null;if(!ts.length)return {text:'この砲はすべて壊れています'};
+ if(trial.gunMode==='home')return {text:'砲を固定中：押すと解除',cmd:'gun:free'};
+ const off=ts.find(t=>!trialGunOrdered(t));if(off&&ts.every(t=>!trialGunOrdered(t))){const k=trialSwitchKind(off);return {text:`${{laser:'ターボレーザー',ion:'イオン砲',heavy:'艦首砲'}[k]} OFF：押すと入れる`,cmd:k+'-toggle'};}
+ if(ts.every(trialRecoilGun)&&u&&C.cruising(u))return C.holdingState(u)==='braking'?{text:'減速中：停止力が入ると撃てます'}:{text:'停止力 OFF：押すと入れる',cmd:'holding-toggle'};
+ const en=trial.energy,cells=t=>!!(t.composite||t.rule?.beam?.feed)/* they do not fire out of the ship's store */,dry=t=>!cells(t)&&(t.starved||en&&en.E<trialShotEnergyTT(t)*(t.costK??1)),reach=t=>t.reach||TRIAL_GUN.range,far=lock?tv.len(tv.sub(lock.pos,trial.P))-(lock.radius||0):0;
+ if(ts.some(t=>t.ready&&!t.held&&!(t.rechargeT>0)&&(t.reload<=0||t.reload<2&&!dry(t))&&!dry(t)))return null;
+ if(ts.some(t=>{const d=trial.t-(t.shotAt??-9);return d>=0&&d<1.2;}))return null;/* between two shots of steady fire there is nothing to explain */
+ const shells=t=>{const m=t.rule?.rail&&u?.p?.shellGuns?.find(r=>r.id===t.id);return !m||!(typeof C.shellsLeft==='function')||C.shellsLeft(u,m)>0;},power=t=>!u||typeof C.powerFactor!=='function'||C.powerFactor(u,'weapon',trial.battle?.modIndex?.get(t.id)??u.p?.modules?.findIndex(m=>m.fit===t.id))>0;
+ const why=t=>t.held?'friend':t.far?'far':!t.arc?'arc':t.clearDir&&!t.clear?'hull':t.gasStarved?'gas':!shells(t)?'shells':!(t.charge>0)?'cell':!power(t)?'power':u&&C.heatLim?.(u,'weapon')===0?'heat':t.rechargeT>0?'cartridge':!t.aimed?'turn':dry(t)?'dry':t.reload>0?'load':'wait',n=new Map();for(const t of ts){const k=why(t);n.set(k,(n.get(k)||0)+1);}
+ const k=[...n].sort((a,b)=>b[1]-a[1])[0][0],G=!!trial.ground,least=Math.min(...ts.map(t=>t.reload>0?t.reload:Infinity));
+ return {friend:{text:'味方が射線にいます'},far:{text:`射程外：あと ${trialDistText(Math.max(0,far-Math.max(...ts.map(reach))))}`},arc:{text:trial.still?'射界の外です':G?'射界の外：車体の向きを変える':trial.craft?'射界の外：機首を敵へ向ける':'射界の外：艦首を下げるかロール'},hull:{text:G?'自分の車体が射線をふさいでいます':trial.craft?'自分の機体が射線をふさいでいます':'自分の船体が射線をふさいでいます'},gas:{text:'レーザーガス切れ：帰還して補給'},cell:{text:'砲の充電装置がありません'},power:{text:'砲へ電力が届いていません'},heat:{text:'過熱：砲が止まっています'},shells:{text:'弾切れ'},cartridge:{text:trial.craft?'カートリッジを交換中':'砲を充填中'},wait:{text:'発射の準備中'},turn:{text:trial.craft?'照準へ向けています':'砲塔を回しています'},dry:{text:`砲を充電中 ${en?.cap>0?Math.round(C.clamp(en.E/en.cap,0,1)*100)+'%':''}`},load:{text:Number.isFinite(least)?`装填中 あと ${Math.max(1,Math.ceil(least))} 秒`:'装填中'}}[k];
+}
+// The weapons beside the own ship: the chosen one (orange) and the others, each with how many of its guns can fire. Three at most, two on a phone; the rest behind 「ほか」 (the list of before).
+function trialTagsHud(hud){
+ const box=hud.querySelector('[data-th="tags"]');if(!box||typeof trialWeaponSets!=='function')return;const sets=trialWeaponSets(),c=trialWeaponChoices(),many=trialWeaponMany(),W=hud.clientWidth||900,H=hud.clientHeight||600,most=W<900||H<500?2:4,on=Math.max(0,c.findIndex(([k])=>k===trial.weapon));if(!sets.length){setHTML(box,'');return;}
+ let show=(many?c:c.slice(0,1)).map((x,i)=>({k:x[0],name:x[1],i}));if(show.length>most){const cur=show[on],rest=show.slice(0,most-1);show=[...(rest.includes(cur)?show.slice(0,most-1):[...rest.slice(0,most-2),cur]),{more:c.length-(most-1)}];}
+ const what=x=>{const s=sets.find(s=>s.key===x.k),items=(s?s.items:sets.filter(s=>s.gun).flatMap(s=>s.items)).filter(t=>!t.dead);
+  if(s&&!s.gun){const q=trialMissileStateOf(items);return [q.text,q.fill,q.ready?'ok':'wait'];}
+  if(items.length&&items.every(trialGunAuto)){const n=items.filter(t=>t.firing).length;return [`自動 ${n}/${items.length}`,n/items.length,'ok'];}
+  const ok=items.filter(t=>t.ready&&t.reload<=0&&!t.starved).length,k=items.length?ok/items.length:0;return [items.length?!trialGunOrdered(items[0])&&s?'スイッチ OFF':`射撃可 ${ok}/${items.length}`:'破壊',k,k>=.5?'ok':k>0?'wait':'ng'];};
+ // Made anew only when other weapons stand there: a button under the finger stays the same one while its figures change.
+ const key=JSON.stringify(show.map(x=>x.more?['more',x.more]:[x.i,x.name,many]));
+ if(box.dataset.made!==key||box.childElementCount!==show.length){box.dataset.made=key;setHTML(box,show.map(x=>x.more?`<button type="button" class="th-tag more" data-trial-cmd="weapons" aria-controls="thWeapons" aria-expanded="false"><b>武装の一覧</b><small>ほか ${x.more}</small></button>`:`<button type="button" class="th-tag" ${many?`data-trial-cmd="weapon:${x.i}"`:'disabled'} aria-pressed="false"><b>${esc(x.name)}</b><small></small><i></i></button>`).join(''));}
+ show.forEach((x,j)=>{const b=box.children[j];if(!b)return;const set=(k,v)=>{if(b.getAttribute(k)!==v)b.setAttribute(k,v);};if(x.more){set('aria-expanded',String(!($('#thWeapons')?.hidden??true)));return;}const [text,k,cls]=what(x),small=b.querySelector('small'),c='th-tag '+cls;if(b.className!==c)b.className=c;set('aria-pressed',String(x.i===on));if(sourceText(small)!==text)small.textContent=text;b.querySelector('i').style.setProperty('--k',k.toFixed(2));});
+}
+// The own ship seen from above: the side its shield stands on, its turret, three bars; and beside it only what wants care.
+function trialOwnHud(hud){
+ const u=trialSystemsUnit(),el=k=>hud.querySelector(`[data-th="${k}"]`),box=el('ownbars');if(!u||!box)return;const pc=x=>Math.round(C.clamp(x||0,0,1)*100),bar=(name,k,cls)=>`<span class="${cls}${k<.35?' low':k<.7?' mid':''}"><em>${name}</em><i><u style="width:${pc(k)}%"></u></i></span>`;
+ const heat=C.heatStatus(u),hot=heat?.capacityJ>0&&Number.isFinite(heat.qJ)?C.clamp(heat.qJ/heat.capacityJ,0,1):0,fuel=typeof C.shipFuelGauge==='function'?C.shipFuelGauge(u):null,cr=crewShare(u),sh=u.shieldMax>0?C.clamp(u.shield/u.shieldMax,0,1):null;
+ setHTML(box,(sh==null?'':bar('シールド',sh,'sh'))+bar('装甲',u.armor??1,'ar')+(trial.craft&&fuel?.reactorW>0?bar('燃料',fuel.share,'fu'):cr!=null&&!trial.craft?bar('乗員',cr,'cr'):`<span class="he${hot>=.9?' low':hot>=.7?' mid':''}"><em>蓄熱</em><i><u style="width:${pc(hot)}%"></u></i></span>`));
+ const arc=el('ownarc');if(arc){const f=u.shieldFace,B=trial.battle,up=sh>0&&!C.shieldStowed(u),d=Array.isArray(f)?trialApplyT(trial.R,B?.E?trialApply(B.E,f):f):[1,0,0];arc.style.opacity=up?(.35+.65*sh).toFixed(2):'0';arc.style.transform=`rotate(${(Math.atan2(d[2],d[0])*180/Math.PI).toFixed(0)}deg)`;}
+ const g=el('ownturret'),t=(trial.turrets||[]).find(t=>!t.dead&&!t.pd&&!t.pilot)||(trial.turrets||[]).find(t=>!t.dead&&!t.pd),way=t?.bd?Math.atan2(t.bd[2],t.bd[0])*180/Math.PI:0;if(g)g.style.transform=`rotate(${way.toFixed(0)}deg)`;
+ const put=(k,v,cls)=>{const e=el(k);if(!e)return;if(sourceText(e)!==v)e.textContent=v;if(cls!=null&&e.className!==cls)e.className=cls;};
+ put('turretnow',Math.abs(way)<1.5?'正面':`${way<0?'左':'右'} ${Math.abs(way).toFixed(0)}°`);{const h=C.holdingState(u);put('holdnow',{cruise:'切',braking:'減速中',holding:'入'}[h],h==='holding'?'ok':h==='braking'?'wait':'');}
+ if(el('foilnow')){const open=trialFoilTarget(),q=u&&trialFoilUnit()?.fo,d=q?.d?.length?q.d.reduce((a,b)=>a+b,0)/q.d.length:open?1:0;put('foilnow',d>.99?'開':d<.01?'閉':'動作中',d>.99?'ok':d<.01?'':'wait');}
+ const chips=trial.course&&trial.courseText?[['on',trial.courseText]]:[],load=trial.power?.load||0,r=trial.systemsRuntime;if(hot>=.9)chips.push(['ng','過熱']);else if(hot>=.7)chips.push(['wait',`蓄熱 ${pc(hot)}%`]);if(load>=1.15)chips.push(['wait',`電力不足 ${Math.round(load*100)}%`]);if(fuel?.reactorW>0&&fuel.share<.2)chips.push([fuel.leftJ<=0?'ng':'wait',fuel.leftJ<=0?'燃料切れ':`燃料 ${pc(fuel.share)}%`]);if(r?.gasSeconds===0)chips.push(['ng','レーザーガス切れ']);if(r?.lifeSeconds===0)chips.push(['ng','物資切れ']);if(C.shieldStowed(u)&&u.shieldMax>0&&trial.battle&&!trial.battlePlan?.targets)chips.push(['','シールド収納中']);if(u.fire?.some?.(f=>f>0))chips.push(['ng','火災']);
+ setHTML(el('chips'),chips.map(([c,t])=>`<span class="${c}">${t}</span>`).join(''));
+}
+function trialLeverHud(hud){
+ const box=hud.querySelector('[data-th-lever]');if(!box)return;const v=trialThrottleCommand(),k=trialLeverAt(v),z=trialLeverAt(0),pc=x=>(x*100).toFixed(1)+'%',el=q=>box.querySelector(`[data-th="${q}"]`),g=el('grip'),f=el('leverfill');
+ if(g)g.style.bottom=pc(k);if(f){f.style.bottom=pc(Math.min(k,z));f.style.height=pc(Math.abs(k-z));f.classList.toggle('back',v<0);}setHTML(el('stops'),trialLeverStops().map(([q,l,c])=>`<span class="${c||''}" style="bottom:${pc(trialLeverAt(q))}">${l}</span>`).join(''));
+}
+// Where the bow points, where the ship really goes, and the course it is turning to, drawn over the view. All three stand far away (the direction alone counts).
+function trialWayHud(){
+ const hud=$('#trialHud');if(!hud||!view||trial.spectate)return;const hr=hud.getBoundingClientRect(),eye=view.eye(),W=hr.width,H=hr.height,el=k=>hud.querySelector(`[data-th="${k}"]`),fwd=trialCol(trial.R,0),v=tv.len(trial.V),fast=!!trial.jump&&trial.jump.phase!=='spool',free=!trial.ground&&!trial.still&&!fast;
+ const deep=(view.cam.far||9e4)*.5/* past the far plane nothing is on the picture */,at=d=>{const p=view.project(tv.add(eye,d,deep));return p&&p[2]>-1&&p[2]<1&&p[0]>hr.left+8&&p[0]<hr.right-8&&p[1]>hr.top+8&&p[1]<hr.bottom-8?[p[0]-hr.left,p[1]-hr.top]:null;},near=(a,b,x,y)=>!!a&&!!b&&Math.abs(a[0]-b[0])<x&&Math.abs(a[1]-b[1])<y,
+  // Each mark's word stands on its side away from the sight; bare: the mark alone, where another one's word is.
+  put=(k,q,text,bare=false)=>{const e=el(k);if(!e)return;if(e.hidden===!!q)e.hidden=!q;if(!q)return;e.style.transform=`translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`;const cls=`th-way ${k}${q[0]>=W/2?' r':''}${q[1]<H/2?' up':''}${bare?' bare':''}`;if(e.className!==cls)e.className=cls;const m=e.querySelector('em');if(m&&text!=null&&sourceText(m)!==text)m.textContent=text;};
+ const mid=q=>q&&Math.hypot(q[0]-W/2,q[1]-H/2)<34/* inside the sight its word would stand on the aim */;let b=free&&el('nose')?.hidden!==false?at(fwd):null;if(mid(b)&&!trial.zoom)b=null;
+ const go=v>Math.max(1,(trial.p?.maxSpeed||0)*.01)?tv.scale(trial.V,1/v):null,off=go?Math.acos(C.clamp(tv.dot(go,fwd),-1,1)):0,l=go?trialApplyT(trial.R,go):null;const run=free&&go&&off>.02?at(go):null,c=trial.course,aim=c?at(trialCourseDir()):null;put('bow',b,null,near(b,run,110,36)||near(b,aim,50,46));put('drift',run,l?(()=>{const y=Math.round(Math.atan2(l[2],l[0])*180/Math.PI);return l[0]<0?'流れ 後ろ':Math.abs(y)>=3?`流れ ${y<0?'左':'右'}へ${Math.abs(y)}°`:'流れ';})():'',near(run,aim,110,40));
+ if(!c){put('course',null);trial.courseText='';return;}const a=trialAttitude(),max=trialMaxRates(),[y,p]=trialCourseOff(a),d=x=>Math.round(Math.abs(x)*180/Math.PI),s=Math.max(Math.abs(y)/(max[1]||1e-3),Math.abs(p)/(max[2]||1e-3));trial.courseText=`進路 ${d(y)?`${y<0?'左':'右'}${d(y)}°`:''}${d(p)?` ${p<0?'下げ':'上げ'} ${d(p)}°`:''}${s>=1?`・あと ${trialDurText(Math.ceil(s))}`:''}`;put('course',aim,'進路')/* how far and how long is beside the own ship */;
+}
+// The rest of what the buttons show; called with trialHudUpdate.
+function trialThumbsHud(hud){
+ trialLeverHud(hud);trialTagsHud(hud);trialOwnHud(hud);const el=k=>hud.querySelector(`[data-th="${k}"]`),why=trialWhyNot(),w=el('why');if(w){if(w.hidden!==!why)w.hidden=!why;if(why){if(sourceText(w)!==why.text)w.textContent=why.text;w.disabled=!why.cmd;if(why.cmd)w.dataset.trialCmd=why.cmd;else delete w.dataset.trialCmd;}}
+ const press=(k,on)=>{const e=el(k);if(e&&e.getAttribute('aria-pressed')!==String(!!on))e.setAttribute('aria-pressed',String(!!on));};press('zoom',trial.zoom);press('rollbtn',trial.rollStick);press('pausebtn',trial.paused);
+ const fixed=trial.gunMode==='enemy',f=el('free');if(f)f.hidden=!fixed;hud.querySelector('[data-th-target]')?.classList.toggle('on',fixed||!!trial.aim?.lock);
+ const ts=(trial.turrets||[]).filter(t=>!t.dead&&!t.pd&&trialGunPulled(t,true,false)&&!trialGunAuto(t)),k=ts.length?ts.filter(t=>t.ready&&t.reload<=0&&!t.starved).length/ts.length:0,b=hud.querySelector('[data-th-fire]');if(b){b.style.setProperty('--fill',k.toFixed(2));b.classList.toggle('off',!!why);}
+ const keys=trialByKeys();if(hud.classList.contains('keys')!==keys)hud.classList.toggle('keys',keys);const t=el('thumbs'),text='指のボタン '+({auto:'自動',on:'出す',off:'隠す'}[trialThumbs()]);if(t&&sourceText(t)!==text)t.textContent=text;const h=hud.classList.contains('nokeys');if(h!==!!trial.keysShut)hud.classList.toggle('nokeys',!!trial.keysShut);
+}
+// Flown by keys and mouse, the buttons for the thumbs are not shown: by what the player used last, a finger or not, unless the menu says otherwise.
+const TRIAL_THUMBS='yard.thumbs';
+function trialThumbs(){if(!trial.thumbs){let v=null;try{v=LS.get(TRIAL_THUMBS);}catch(e){}trial.thumbs=['auto','on','off'].includes(v)?v:'auto';}return trial.thumbs;}
+function trialByKeys(){const t=trialThumbs();return t==='off'||t==='auto'&&!(trial.touched??(typeof matchMedia==='function'&&!matchMedia('(hover:hover) and (pointer:fine)').matches));}
+function trialOwnOpen(){if(trial.ownOpen==null)trial.ownOpen=(window.innerWidth||0)>=1000;return trial.ownOpen;}
+function trialOwnShow(on){trial.ownOpen=on;const p=$('#thOwn'),b=document.querySelector('[data-trial-cmd="own"]');if(p)p.hidden=!on;b?.setAttribute('aria-expanded',String(on));}
+function trialBindThumbs(hud){
+ const lever=hud.querySelector('[data-th-lever]'),look=hud.querySelector('[data-th-look]'),tgt=hud.querySelector('[data-th-target]');trialOwnShow(trialOwnOpen());trialKeysBegin();
+ if(lever){let id=null;const set=e=>{const r=lever.getBoundingClientRect(),pad=10,k=C.clamp(1-(e.clientY-r.top-pad)/Math.max(1,r.height-2*pad),0,1);let v=trialLeverValue(k);for(const [q] of trialLeverStops())if(Math.abs(trialLeverAt(q)-k)<.035)v=q;/* ★ it catches on its stops */trialSetThrottle(v);trialHudUpdate(true);};
+  lever.addEventListener('pointerdown',e=>{if(id!=null||e.target.matches?.('input'))return;e.preventDefault();id=e.pointerId;lever.setPointerCapture(id);lever.classList.add('on');set(e);});lever.addEventListener('pointermove',e=>{if(e.pointerId===id)set(e);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])lever.addEventListener(ev,e=>{if(e.pointerId===id){id=null;lever.classList.remove('on');}});}
+ if(look){let at=null,far=false;look.addEventListener('pointerdown',e=>{look.setPointerCapture(e.pointerId);at=[e.clientX,e.clientY];far=false;});look.addEventListener('pointermove',e=>{if(!at)return;if(!far&&Math.hypot(e.clientX-at[0],e.clientY-at[1])<8)return;if(!far){far=true;trialFreeLook(true);}trialLookBy(e.clientX-at[0],e.clientY-at[1],1.6);at=[e.clientX,e.clientY];});
+  for(const ev of ['pointerup','pointercancel','lostpointercapture'])look.addEventListener(ev,()=>{at=null;if(far)trialFreeLook(false);});look.addEventListener('click',e=>{if(far){far=false;e.preventDefault();e.stopPropagation();}});}
+ if(tgt){let timer=0,long=false;const up=()=>{clearTimeout(timer);timer=0;trialWatch(false);tgt.classList.remove('hold');};tgt.addEventListener('pointerdown',e=>{e.preventDefault();tgt.setPointerCapture(e.pointerId);long=false;clearTimeout(timer);timer=setTimeout(()=>{long=true;trialWatch(true);tgt.classList.add('hold');},TRIAL_HAND.hold);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])tgt.addEventListener(ev,up);tgt.addEventListener('click',()=>{if(long){long=false;return;}trialTargetNext();trialHudUpdate(true);});tgt.addEventListener('contextmenu',e=>e.preventDefault());}
+}
+// Two quick taps on the sky give a ship a course that way; one alone does nothing under a finger. A click of the mouse takes hold of it: from then on its way aims, the left button fires, the right one shows the picture larger, and Esc gives the
+// pointer back. Where the browser refuses that, a click fires and a drag aims, as before.
+function trialSkyTap(x,y,type){
+ if(type==='mouse'){const cv=$('#cv');trialKeysSeen();if(trial.noLock||typeof cv?.requestPointerLock!=='function'){trialCommand('fireTap');return;}try{cv.requestPointerLock()?.catch?.(trialMouseRefused);}catch(e){trialMouseRefused();}return;}
+ const now=performance.now(),q=trial.skyTap;trial.skyTap={x,y,t:now};if(!q||now-q.t>TRIAL_HAND.again||Math.hypot(x-q.x,y-q.y)>40)return;trial.skyTap=null;if(trial.craft||trial.ground)return;const r=view?.ray(x,y);if(r)trialCourseOrder(r.d);
+}
+function trialCourseOrder(d){if(trialCourseSet(d))toast('進路を変えます。舵に触れると取り消します');}
+const trialMouseOn=()=>trial.on&&!trial.spectate&&!shot.on&&document.pointerLockElement===$('#cv');
+const trialMouseHeld=e=>trial.on&&!trial.spectate&&!shot.on&&e.pointerType==='mouse'&&(trialMouseOn()||e.button===2);
+function trialMouse(e,kind){
+ if(kind==='move'){if(!trialMouseOn())return false;trialLookBy(e.movementX||0,e.movementY||0,.5);return true;}
+ if(e.button===2)trial.zoom=kind==='down'&&trial.on&&!trial.spectate;else if(e.button===0&&(kind==='up'?trial.mouseFire:trialMouseOn()))trial.fire=trial.mouseFire=kind==='down';return true;
+}
+// Browsers refuse the mouse for about a second after Esc gave it back: that is no reason to do without it from then on.
+function trialMouseRefused(){if(!(performance.now()-(trial.unlockedAt??-1e9)<2000))trial.noLock=true;}
+// Something to click has opened: the mouse is given back.
+function trialMouseFree(){if(document.pointerLockElement)document.exitPointerLock?.();}
+function trialBindMouse(){
+ const cv=$('#cv');cv?.addEventListener?.('mousedown',e=>{if(trialMouseOn()||trial.on&&e.button===2)trialMouse(e,'down');});window.addEventListener('mouseup',e=>{if(trial.on)trialMouse(e,'up');});
+ document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)return;trial.unlockedAt=performance.now();if(trial.mouseFire)trial.fire=trial.mouseFire=false;});document.addEventListener('pointerlockerror',trialMouseRefused);
+ document.addEventListener('pointerdown',e=>{if(e.pointerType)trial.touched=e.pointerType!=='mouse';},true);
+}
+// Esc shuts what is open, or has just given the mouse back; only then does it end the flight.
+function trialEscape(){
+ for(const [id,cmd] of [['thMenu','menu'],['thWeapons','weapons'],['thMap','map'],['thSpawn','spawn-close'],['thSling','sling-close']]){const m=document.getElementById(id);if(m&&!m.hidden){trialCommand(cmd);if(!m.hidden)m.hidden=true;return true;}}
+ return trial.unlockedAt>0&&performance.now()-trial.unlockedAt<900;
+}
+// The table of the keys stands there until the first of them is used (user 2026-12-27「操作する時にヘルプの窓が閉じて見やすくなるようにして」), and from then on, in later flights too, behind its button.
+const TRIAL_KEYS_SEEN='yard.keysSeen';
+function trialKeysSeen(){if(trial.keysShut==null){let v=null;try{v=LS.get(TRIAL_KEYS_SEEN);if(!v)LS.set(TRIAL_KEYS_SEEN,'1');}catch(e){}}if(trial.keysShut==null)trial.keysShut=true;}
+function trialKeysBegin(){if(trial.keysShut==null){try{if(LS.get(TRIAL_KEYS_SEEN))trial.keysShut=true;}catch(e){}}}
 // 4c The reactor load next to the throttle: power in use ÷ the generation currently available from all reactors
 // (aux included, after damage, heat and fuel limits) (trial.power.load, the figure the
 // 炉心負荷 status already shows). The bar fills to 150%; the mark is 100%. Power order stays fixed.
@@ -11801,7 +11971,7 @@ function trialLoadMeter(hud,pw){
  const box=hud?.querySelector?.('[data-th-load]');if(!box)return;
  // With no reactor output (power lost: P is 0 and load reads 0) there is no load to show: 「—」, not 0 %.
  const load=Number.isFinite(pw?.load)&&pw.P>0?Math.max(0,pw.load):null,pct=load==null?null:Math.round(load*100),level=load==null?'none':load>=1.15?'ng':load>=.95?'wait':'ok';
- const bar=box.querySelector('[data-th="loadbar"]');if(bar)bar.style.height=(load==null?0:Math.min(load,1.5)/1.5*100).toFixed(1)+'%';
+ const bar=box.querySelector('[data-th="loadbar"]');if(bar){const k=(load==null?0:Math.min(load,1.5)/1.5*100).toFixed(1)+'%';bar.style.height=k;bar.style.setProperty?.('--k',k);}
  if(box.dataset.level!==level)box.dataset.level=level;const v=String(Math.min(150,pct??0));if(box.getAttribute('aria-valuenow')!==v)box.setAttribute('aria-valuenow',v);
  const store=pw?.store===true/* 2026-12-23 #192: no reactor aboard, the charging zones' output */,label=box.querySelector('[data-th="load"]'),text=store?pct==null?'電源 —':`電源 ${pct}%`:pct==null?'炉心 —':`炉心 ${pct}%`;if(label&&sourceText(label)!==text)label.textContent=text;
  if(pw&&store!==(box.dataset.plant==='store')){box.dataset.plant=store?'store':'reactor';box.setAttribute('aria-label',store?'電源の負荷':'炉心負荷');box.setAttribute('title',store?'電源の負荷（使用中の電力÷充電区画の出力）':'炉心負荷（使用中の電力÷現在の発電可能出力・全反応炉）');}
@@ -11817,32 +11987,27 @@ function trialHudUpdate(full){
  const s=Math.floor(trial.t);set('clock',`T+${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`);set('cam','視点 '+trialCamName(trial.camMode));set('camq',trialCamName(trial.camMode));
  const r=trial.rec,g=trial.gun;const B=trial.battle;if(B&&!B.plan?.targets){const foes=B.b.units.filter(u=>u.team===1&&!u.sortie/* 2026-12-18 #127 ships, not their craft */),up=foes.filter(u=>!u.dead&&!C.outOfAction(u)&&!u.absent).length,last=B.ticker[B.ticker.length-1];set('records',`戦況　敵 ${up}/${foes.length} 隻 · 撃沈 ${foes.filter(u=>u.dead).length} · 戦闘不能 ${foes.filter(u=>!u.dead&&u.out).length} · 無力化 ${foes.filter(shipNeutral).length} · 射撃 ${num(g.shots)} 発 / 命中 ${num(Math.round(g.hits))}${last?' ｜ '+last.text:''}`);}else set('records',`公試記録　${trial.still?'':`${trial.ground?'最高速度':'最高速力'} ${trial.walk?trialWalkText(r.top):trialSpeedText(r.top)} · 0→全速 ${r.accel==null?(r.run?'計測中…':'—'):Math.round(r.accel)+' 秒'} · ${trial.ground?'旋回径':'全舵旋回径'} ${r.turn==null?'—':trial.walk?trialDistText(r.turn):(r.turn/1000).toFixed(1)+' km'} · `}射撃 ${num(g.shots)} 発${g.missiles?` · ミサイル ${num(g.missiles)} 発`:''} / 命中 ${num(Math.round(g.hits))} / 撃破 ${g.kills}${g.pdKills?` · 点防御 撃墜 ${g.pdKills}`:''}${trialSwRecord()}`);
  const rp=q('records');if(rp)rp.hidden=!trialRecordsOn();set('recbtn',trialRecordsOn()?'記録を隠す':'記録を表示');set('swarcbtn',trial.swArc===false?'超兵器の射界を表示':'超兵器の射界を隠す');
- const w=q('warn');if(w){const hint=trialArcHint(),txt=trialPropulsionWarning()||trialCraftSystemsWarning()||trial.warn||(trial.controlBrake?trial.controlSpeed>=trialTopSpeed(trialSystemsUnit())*(1-1e-9)?'最高速度まで減速中':'管制速度まで減速中':'')/* 2026-12-09 #97 the governor's notice, after every warning of the step (the atmosphere, the edge, a friend in the line of fire, a patrol alert): trial.warn is cleared each step and the others test it, so set there it either never showed or hid them (browser check, regression review) */||(trial.level?'姿勢を水平に戻しています…':'')||hint;w.hidden=!txt;if(sourceText(w) !== String(txt))w.textContent=txt;}
+ const w=q('warn');if(w){const txt=trialPropulsionWarning()||trialCraftSystemsWarning()||trial.warn||(trial.controlBrake?trial.controlSpeed>=trialTopSpeed(trialSystemsUnit())*(1-1e-9)?'最高速度まで減速中':'管制速度まで減速中':'')/* 2026-12-09 #97 the governor's notice, after every warning of the step (the atmosphere, the edge, a friend in the line of fire, a patrol alert): trial.warn is cleared each step and the others test it, so set there it either never showed or hid them (browser check, regression review) */||(trial.level?'姿勢を水平に戻しています…':'')/* 2026-12-28 why the guns do not bear is told under the sight (trialWhyNot) */;w.hidden=!txt;if(sourceText(w) !== String(txt))w.textContent=txt;}
  const bar=q('speedbar');if(bar)bar.style.height=((trial.walk?Math.abs(trial.walk.w.go):trialMainOutput())*100).toFixed(1)+'%';
  const throttle=trialThrottleCommand(),lever=hud.querySelector('[data-th-throttle]');if(lever&&Number(lever.value)!==throttle*100)lever.value=String(throttle*100);
- const row=hud.querySelector('[data-th-row="rudder"]');if(row){row.querySelector('.ord').style.left=((trial.rudder+2)/4*100)+'%';row.querySelector('.act').style.left=(C.clamp(trial.w[1]/(max[1]||1),-1,1)*50+50).toFixed(1)+'%';}set('rudder',trialRudderText());
+ const row=hud.querySelector('[data-th-row="rudder"]');if(row){row.querySelector('.ord').style.left=((trialHelm()+1)*50).toFixed(1)+'%';row.querySelector('.act').style.left=(C.clamp(trial.w[1]/(max[1]||1),-1,1)*50+50).toFixed(1)+'%';}set('rudder',trialRudderText());
  const aim=trial.aim,held=trial.heldLock;if(held&&held!==aim?.lock)set('range',`${GUN_MODES.enemy.name} · ${held.ship&&!trial.ground?'敵艦':'標的'} ${trialDistText(tv.len(tv.sub(held.pos,trial.P)))}`);else set('range',aim?(aim.lock?(aim.lock.ship&&!trial.ground?'敵艦 ':aim.lock.kind==='craft'?(trial.battle?'敵機 ':'標的機 '):'標的 '):'')+trialDistText(aim.dist)+trialAirLossText(aim.dist):'—');hud.querySelector('.th-reticle')?.classList.toggle('lock',!!aim?.lock);
  const all=trial.turrets,every=trial.weapon==null||typeof trialGunPulled!=='function'||trialWeaponChosen()?.gun===false,ts=all.filter(t=>!t.pd&&(every||trialGunPulled(t,true,false))&&!(typeof trialGunAuto==='function'&&trialGunAuto(t))/* 2026-12-24 the guns of the weapon chosen (every gun of a craft while a launcher is; a ship's fire by themselves then) */),pdl=all.filter(t=>t.pd&&!t.dead),pdOn=pdl.filter(t=>t.pdTarget).length,pdFire=pdl.filter(t=>t.firing).length,autos=typeof trialGunAuto==='function'?all.filter(t=>!t.dead&&trialGunAuto(t)):[],ready=ts.filter(t=>t.ready).length,loaded=ts.filter(t=>t.ready&&t.reload<=0).length,blocked=ts.filter(t=>t.arc&&t.clearDir&&!t.clear).length,out=ts.filter(t=>!t.arc).length,turning=ts.length-ready-blocked-out;
  const pw=trial.power,en=trial.energy,ef=en&&en.cap>0?Math.min(1,en.E/en.cap)/* 2026-12-27 firing guns hold more than a volley for a moment */:0,load=pw?.load||0,nochg=ts.filter(t=>t.charge<=0).length,starved=ts.filter(t=>t.ready&&t.reload<=0&&en&&en.E<trialShotEnergyTT(t)*(t.costK??1)).length,fireable=Math.max(0,loaded-starved),thrust=pw?.engF??0;
  trialLoadMeter(hud,pw);
  // The throttle readout under the lever, with the thrust limit when the reactor cannot feed the whole order.
  if(trial.ground&&!trial.still){const t=trial.walk?trial.walk.w.go:trialThrottleCommand();trialDriveHud(hud);set('tele',Math.abs(trial.vf)<.05&&Math.abs(t)<.005?'停止':trial.vf<-.05?'後退':trial.drive?.held?'制動':trial.walk?`${Math.round(t*100)}%`:`推力 ${Math.round(Math.max(0,t)*100)}%`);}else{const t=trialThrottleCommand();set('tele',(t<0?'後進 ':'')+(Math.abs(t)*100).toFixed(1)+'%'+(thrust<.98&&Math.abs(t)>0?` · 推力 ${Math.round(thrust*100)}%`:''));}
- const gn=q('guns'),gs=q('gunstat');if(gn&&gs){
-  // Each figure carries a full and a short label; the layout picks which shows.
-  const it=(cls,l,sh,v)=>`<span class="${cls}"><em class="l">${l}</em><em class="s">${sh}</em> ${v}</span>`,eCls=ef<.25?'ng':ef<.6?'wait':'ok',lCls=load>=1.15?'ng':load>=.95?'wait':'ok';
-  const html=(ts.length?it('ok','● 射撃可','射撃可',fireable)+it('wait','● 装填・旋回','装填',Math.max(0,ready-loaded+turning-nochg))+(starved?it('wait','● 充電待ち','充電',starved):'')+it('ng','● 遮蔽・射界外','射界外',blocked+out)+(nochg?it('ng','● 充電装置なし','充電なし',nochg):''):autos.length?'':'<span class="ng">主砲なし</span>')+(autos.length?it(autos.some(t=>t.autoFoe)?'wait':'ok','● 自動射撃','自動',`${autos.filter(t=>t.firing).length}/${autos.length}`):'')+(pdl.length?(C.automaticPointDefenseEnabled(trialSystemsUnit())===false?it('wait','● 点防御（自動迎撃 OFF・待機）','点防御','OFF')/* 2026-12-07 Q-3: OFF, the point defence stands idle (high-effort review of J12-a: it showed ready) */:it(pdOn?'wait':'ok','● 点防御','点防御',pdOn?`射撃 ${pdFire}/${pdl.length}`:pdl.length)):'')+it(eCls,'⚡ 兵装エネルギー','⚡',Math.round(ef*100)+'%')+trialCraftSystemsHTML()+trialFuelHTML();
-  const grew=gs._sourceHTML?.length!==html.length;setHTML(gs,html);const gm=q('gunmode'),M=GUN_MODES[trial.gunMode||'free'],gl=`<em class="l">主砲 ${M.name}</em><em class="s">${M.short}</em>`;if(gm)setHTML(gm,gl);gm?.classList.toggle('on',(trial.gunMode||'free')!=='free');const vb=q('volley'),vs=trial.volley==='salvo',vl=`<em class="l">${vs?'斉射':'連続射撃'}</em><em class="s">${vs?'斉射':'連続'}</em>`;if(vb)setHTML(vb,vl);vb?.classList.toggle('on',vs);
+ const gs=q('gunstat');if(gs){
+  const it=(cls,l,v)=>`<span class="${cls}"><em>${l}</em> ${v}</span>`,eCls=ef<.25?'ng':ef<.6?'wait':'ok',lCls=load>=1.15?'ng':load>=.95?'wait':'ok';
+  const html=(ts.length?it('ok','● 射撃可',fireable)+it('wait','● 装填・旋回',Math.max(0,ready-loaded+turning-nochg))+(starved?it('wait','● 充電待ち',starved):'')+it('ng','● 遮蔽・射界外',blocked+out)+(nochg?it('ng','● 充電装置なし',nochg):''):autos.length?'':'<span class="ng">主砲なし</span>')+(autos.length?it(autos.some(t=>t.autoFoe)?'wait':'ok','● 自動射撃',`${autos.filter(t=>t.firing).length}/${autos.length}`):'')+(pdl.length?(C.automaticPointDefenseEnabled(trialSystemsUnit())===false?it('wait','● 点防御（自動迎撃 OFF・待機）','OFF')/* 2026-12-07 Q-3: OFF, the point defence stands idle (high-effort review of J12-a: it showed ready) */:it(pdOn?'wait':'ok','● 点防御',pdOn?`射撃 ${pdFire}/${pdl.length}`:pdl.length)):'')+it(eCls,'⚡ 兵装エネルギー',Math.round(ef*100)+'%')+trialCraftSystemsHTML()+trialFuelHTML();
+  setHTML(gs,html);const gm=q('gunmode'),M=GUN_MODES[trial.gunMode||'free'],gl=`主砲 ${M.name}`;if(gm)setHTML(gm,gl);gm?.classList.toggle('on',(trial.gunMode||'free')!=='free');const vb=q('volley'),vs=trial.volley==='salvo',vl=vs?'斉射':'連続射撃';if(vb)setHTML(vb,vl);vb?.classList.toggle('on',vs);
   // v21.1 Escorts' behaviour (shown in a battle with escorts of ours).
-  const eb=q('escort'),B=trial.battle,hasEsc=!!(B&&!trial.rts&&B.me&&B.b.units.some(u=>!u.manual&&!u.sortie&&u.team===B.me.team&&!u.dead&&!u.absent));if(eb){if(eb.hidden===hasEsc)eb.hidden=!hasEsc;const ef=!!trial.escortFree,el=`<em class="l">随伴艦 ${ef?'自由攻撃':'護衛'}</em><em class="s">${ef?'攻撃':'護衛'}</em>`;setHTML(eb,el);eb.classList.toggle('on',!ef);}
-  trialGunsLayout(hud,gn,grew);}
- trialSwHud(q,set);
+  const eb=q('escort'),B=trial.battle,hasEsc=!!(B&&!trial.rts&&B.me&&B.b.units.some(u=>!u.manual&&!u.sortie&&u.team===B.me.team&&!u.dead&&!u.absent));if(eb){if(eb.hidden===hasEsc)eb.hidden=!hasEsc;const ef=!!trial.escortFree,el=`随伴艦 ${ef?'自由攻撃':'護衛'}`;setHTML(eb,el);eb.classList.toggle('on',!ef);}}
+ if(typeof trialThumbsHud==='function')trialThumbsHud(hud);trialSwHud(q,set);
  const ml=q('msl');if(ml){const m=trialMissileHudState();ml.style.setProperty('--fill',m.fill.toFixed(3));set('mslstate',m.text);ml.classList.toggle('ready',m.ready);}
  const ld=q('lead');if(ld){const p=trial.lead&&view?view.project(trial.lead):null,hr=hud.getBoundingClientRect(),ok=p&&p[2]>-1&&p[2]<1;ld.hidden=!ok;if(ok)ld.style.transform=`translate(${(p[0]-hr.left).toFixed(1)}px,${(p[1]-hr.top).toFixed(1)}px) rotate(45deg)`;}
- const st=hud.querySelector('[data-th-stick]'),si=trialStickInput();if(st){const txt=Math.abs(si.x)<.05&&Math.abs(si.y)<.05?'中立':`${si.y>0?'上げ':'下げ'} ${Math.round(Math.abs(si.y)*100)}% · ${si.x>0?'右':'左'}ロール ${Math.round(Math.abs(si.x)*100)}%`;if(st.getAttribute('aria-valuetext')!==txt)st.setAttribute('aria-valuetext',txt);}
+ const st=hud.querySelector('[data-th-stick]'),sq=trialStickInput(),si=trial.helm!=null?{x:trial.helm,y:sq.y}:sq,side=trial.craft?'':trial.helm!=null?'舵':'ロール';if(st){const txt=Math.abs(si.x)<.05&&Math.abs(si.y)<.05?'中立':`${si.y>0?'上げ':'下げ'} ${Math.round(Math.abs(si.y)*100)}% · ${si.x>0?'右':'左'}${side} ${Math.round(Math.abs(si.x)*100)}%`;if(st.getAttribute('aria-valuetext')!==txt)st.setAttribute('aria-valuetext',txt);}
 }
-// In a battle, a locked enemy that most guns cannot reach gets a hint: the
-// batteries bear when the target is above the deck, so pitch or roll toward it.
-function trialArcHint(){const B=trial.battle,ts=trial.turrets,lk=trial.aim?.lock;if(!B||B.result||!lk?.ship||!ts.length||trial.jump)return '';const every=trial.weapon==null||trialWeaponChosen()?.gun===false,live=ts.filter(t=>!t.dead&&!t.pd&&(every||trialGunPulled(t,true,false))&&!trialGunAuto(t)),bad=live.filter(t=>!t.arc||t.arc&&t.clearDir&&!t.clear).length;return live.length&&bad>=live.length*.7?trial.ground?trial.still?'主砲の射界外です':'主砲の射界外 — 車体の向きを変えてください':'主砲の射界外 — 艦首を下げるか、艦をロールさせて、甲板を敵艦に向けてください':'';}
 function trialWhere(){const s=trialSys();if(trial.ground)return `公試 · ${s.name} 地上`;if(trial.jump?.phase==='tunnel')return 'ハイパースペース';return (trial.mode==='battle'&&!trial.battlePlan?.sandbox?'艦隊戦':trial.returnTo==='title'?'パトロール':'公試')+' · '+s.name+(s.planet.ring&&!(trial.air0>.001)?'軌道 · '+(s.planet.ringName||'造船リング'):trial.rts?'星系':s.noBody?'深宇宙':trialOrbitName(s));}
 // 2026-12-02 The orbit layer the ship is in (R.SPACE.layers, by altitude over the surface): a trial begun far out no longer reads "low orbit".
 function trialOrbitName(s){if(trial.air0>.001)return ' 大気圏内';/* 2026-12-25 from about 58 km down (Core AIR.holdShare) */const L=Rts.SPACE.layers,P=trial.P,h=Array.isArray(P)&&s.planet?.radius>0?Math.hypot(P[0],P[1],P[2])-s.planet.radius:0;return (L.find(l=>h<l.top)||L[0]).name;}/* (a system with no radius given, or no ship placed yet, reads low orbit, as before) */
@@ -11886,7 +12051,7 @@ function surfaceRuntimeHTML(u){
  return html.length?`<div class="surface-runtime" data-surface-runtime>${html.join('')}</div>`:'';
 }
 function trialSelfUpdate(hud){
- const el=hud.querySelector('[data-th="self"]'),B=trial.battle,me=B?.me||trial.systemsUnit;if(!el)return;if(!me){if(el.innerHTML)el.innerHTML='';el.hidden=true;return;}el.hidden=false;
+ if($('#thOwn')?.hidden&&!trial.spectate)return;/* 2026-12-28 its window is shut */const el=hud.querySelector('[data-th="self"]'),B=trial.battle,me=B?.me||trial.systemsUnit;if(!el)return;if(!me){if(el.innerHTML)el.innerHTML='';el.hidden=true;return;}el.hidden=false;
  const pc=x=>Math.round(C.clamp(x,0,1)*100),sh=me.shieldMax>0?me.shield/me.shieldMax:0,bar=(lab,f,cls)=>`<div class="ts-row"><span>${lab}</span><i class="${cls}"><em style="width:${pc(f)}%"></em></i><small>${pc(f)}%</small></div>`;
  const lost=(me.mods||[]).map((h,i)=>h<=0?trial.p.modules?.[i]:null).filter(m=>m&&m.k!=='hull').concat(typeof C.lostPlates==='function'?C.lostPlates(me):[]/* 2026-12-24 #205 the armour plates, after the modules */),lostTxt=lost.length?'損傷 '+[...new Set(lost.map(m=>m.name))].slice(0,3).join('・')+(lost.length>3?` ほか`:''):'損傷なし';
  const allies=(B?.b.units||[]).filter(u=>u.team===0&&!u.manual&&!u.sortie/* 2026-12-18 #127 */),log=(B?.ticker||[]).slice(-3).reverse();
@@ -11934,6 +12099,14 @@ function trialCommand(cmd){
  else if(cmd==='level')trial.level=true;
  else if(cmd==='center'){trial.rudder=0;trial.level=false;}
  else if(cmd==='neutral'){trial.rudder=0;trial.level=true;}
+ else if(cmd==='zoom')trial.zoom=!trial.zoom;
+ else if(cmd==='target')trialTargetNext();
+ else if(cmd==='course'){if(trial.craft||trial.ground){toast('進路を置けるのは艦だけです');return;}if(trial.aim)trialCourseOrder(trial.aim.dir);}
+ else if(cmd==='rollstick'){trial.rollStick=!trial.rollStick;trial.helm=null;}
+ else if(cmd==='lever+'||cmd==='lever-'){const v=trialThrottleCommand(),up=cmd==='lever+',l=trialLeverStops().map(([q])=>q).sort((a,b)=>a-b);trialSetThrottle((up?l.find(q=>q>v+.005):l.reverse().find(q=>q<v-.005))??(up?1:trialThrottleLeast()));}
+ else if(cmd==='own'){trialOwnShow(!trialOwnOpen());trialHudUpdate(true);return;}
+ else if(cmd==='keys'){trial.keysShut=!trial.keysShut;}
+ else if(cmd==='thumbs'){const l=['auto','on','off'];trial.thumbs=l[(l.indexOf(trialThumbs())+1)%3];try{LS.set(TRIAL_THUMBS,trial.thumbs);}catch(e){}}
  else if(cmd==='cam'){trialSetCam(TRIAL_CAMS[(TRIAL_CAMS.indexOf(trial.camMode)+1)%TRIAL_CAMS.length]);toast('視点：'+trialCamName(trial.camMode));}
  else if(cmd==='reset'){if(trial.rts){toast('艦隊戦の途中では再開始できません');return;}if(trialSandbox()){trialSandboxEnd();return;}trialReset();}
  else if(cmd==='start'){if(!trialStartFree()){toast('戦闘の途中では開始位置を変えられません');return;}const l=trialStarts(),i=l.indexOf(trialStartOpt());trial.start=l[(i+1)%l.length].k;if(trialSandbox())trialSandboxEnd();else{trialReset();trialHudRemount();}const alt=trialStartAltitude(trialSys());toast('開始位置：'+trialStartOpt().name+(alt?`（高度 ${alt<1e4?alt/1000:num(Math.round(alt/1000))} km）`:''));}
@@ -11948,12 +12121,12 @@ function trialCommand(cmd){
  else if(cmd==='records'){trial.showRecords=!trialRecordsOn();}
  else if(cmd==='volley'){trialVolley();}
  else if(cmd==='escort'){trialEscortMode();}
- else if(cmd==='gunmode'||cmd.startsWith('gun:')){const ks=Object.keys(GUN_MODES),k=cmd==='gunmode'?ks[(ks.indexOf(trial.gunMode||'free')+1)%ks.length]:cmd.slice(4);if(!GUN_MODES[k])return;trial.gunMode=k;trial.gunTarget=trial.gunSighted=null;const M=GUN_MODES[k];toast(`主砲：${M.name} — ${M.note}`);const mb=document.querySelector('[data-th="gunmenu"]');if(mb)mb.innerHTML=`主砲 ${M.name} <kbd>G</kbd>`;}
+ else if(cmd==='gunmode'||cmd.startsWith('gun:')){const ks=Object.keys(GUN_MODES),k=cmd==='gunmode'?ks[(ks.indexOf(trial.gunMode||'free')+1)%ks.length]:cmd.slice(4);if(!GUN_MODES[k])return;trial.gunMode=k;trial.gunTarget=trial.gunSighted=null;const M=GUN_MODES[k];toast(`主砲：${M.name} — ${M.note}`);}
  else if(cmd==='shot'){shotSet(!shot.on);return;}
  else if(cmd==='mute'){sndToggle();return;}
  else if(cmd==='pause'){trialPause();return;}
  else if(cmd==='missile'){if(!trial.launchers.length){toast('ミサイル発射管がありません');return;}if(typeof trialCompositeOn==='function'&&trialCompositeOn()){toast('合成レーザーを撃っている間は、ミサイルを撃てません。');return;}trial.mslOrder=true;trial.mslAgain=false;}
- else if(cmd==='mslaim'){const i=(TRIAL_MSL_AIM.indexOf(trial.mslAim||'auto')+1)%TRIAL_MSL_AIM.length;trial.mslAim=TRIAL_MSL_AIM[i];toast('ミサイルの照準：'+TRIAL_MSL_AIM_NAME[trial.mslAim]);const b=$('#trialHud [data-th="mslaim"]');if(b)b.textContent=TRIAL_MSL_AIM_NAME[trial.mslAim];}
+ else if(cmd==='mslaim'){const i=(TRIAL_MSL_AIM.indexOf(trial.mslAim||'auto')+1)%TRIAL_MSL_AIM.length;trial.mslAim=TRIAL_MSL_AIM[i];toast('ミサイルの照準：'+TRIAL_MSL_AIM_NAME[trial.mslAim]);const b=$('#trialHud [data-th="mslaim"]');if(b)b.textContent='ミサイル '+TRIAL_MSL_AIM_NAME[trial.mslAim];}
  else if(cmd==='sw')trialSwFire();
  else if(cmd==='swmode'||cmd==='swnext')trialSwMode();
  else if(cmd.startsWith('swselect:'))trialSwSelect(cmd.slice(9));
@@ -12959,7 +13132,7 @@ function trialMapSide(){
  return h+gmLegendHTML()+gmListHTML('data-gm-pick');}
 function trialMapPick(key){const st=GMAP.trial;if(!st||!SYSTEMS[key])return;st.sel=key===st.cur?null:key;gmMark('trial');gmLayout('trial');const side=$('#thMapSide');if(side)side.innerHTML=trialMapSide();}
 function trialMapShow(on){
- const m=$('#thMap');if(!m)return;if(on==null)on=m.hidden;
+ const m=$('#thMap');if(!m)return;if(on==null)on=m.hidden;if(on&&typeof trialMouseFree==='function')trialMouseFree();
  // (the card sits over the whole flight view, outside the bar it is declared in)
  const hud=$('#trialHud');if(hud&&m.parentElement!==hud)hud.appendChild(m);
  if(on){m.innerHTML=trialMapHTML();m.hidden=false;const st=GMAP.trial;st.onPick=trialMapPick;
@@ -13027,7 +13200,7 @@ const trialSpawnJumping=()=>!!trial.jump;
 function trialHudRemount(){const hud=$('#trialHud');if(!hud||!trial.on||trial.spectate)return;
  // The controls being held belong to the elements that go away: their release would never arrive.
  /* 2026-11-26 the spawn card stays open over a remount: the trial's targets arrive a few seconds into the flight and remount the HUD, which closed a card the player had just opened (its buttons went away under the finger) */const spawnOpen=!!$('#thSpawn')&&!$('#thSpawn').hidden,slingOpen=!!$('#thSling')&&!$('#thSling').hidden,weaponsOpen=!!$('#thWeapons')&&!$('#thWeapons').hidden/* 2026-12-24 and so does the weapon list */;
- trial.stick={x:0,y:0};trial.pedal=null;trial.fire=trial.fire2=false;hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);if(spawnOpen){const c=$('#thSpawn');if(c){c.hidden=false;trialSpawnRender();}}if(slingOpen&&typeof trialSlingCan==='function'&&trialSlingCan()){const c=$('#thSling');if(c){c.hidden=false;trialSlingRender();}}if(weaponsOpen)trialWeaponList(true);}
+ trial.stick={x:0,y:0};trial.helm=null;trial.watch=null;if(trial.freeLook)trialFreeLook(false);trial.pedal=null;trial.fire=trial.fire2=false;hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);if(spawnOpen){const c=$('#thSpawn');if(c){c.hidden=false;trialSpawnRender();}}if(slingOpen&&typeof trialSlingCan==='function'&&trialSlingCan()){const c=$('#thSling');if(c){c.hidden=false;trialSlingRender();}}if(weaponsOpen)trialWeaponList(true);}
 function trialSandboxEnd(){const put=!!trial.battle?.b?.units?.some(u=>u.trialSpawned||u.wing)/* ships or craft put out */;trial.mode='trial';trial.battlePlan=null;trial.hitcam=null;trialReset();trialHudRemount();toast(put?'追加した艦や機体を除き、公試を最初からやり直しました':'公試を再開始しました');}
 // A stationary target holds still and fires nothing: guns, launchers, superweapons (which Core fires and turns the
 // bow for unless order.sw is false) and automatic point defence.
@@ -13165,7 +13338,7 @@ function trialFlyAdopt(a,u,kept=null){
   trial.launchers=(a.geometry.launchers||[]).map(l=>({...l,reload:0,queue:0,next:0}));}
  if(view)view.loadFleet(a.key,a.geometry);/* a redraw rebuild keeps only the flown ship's model */
  const bank=a.p.wCap||trial.turrets.reduce((n,t)=>n+t.power*t.cycle*t.charge/TT_J,0);
- Object.assign(trial,{P:spaceWorld(u),V:spaceVel(u),R:spaceRotU(B.E,u),w:[0,0,0],rudder:0,level:false,vf:0,thrust:0,camF:null,warn:'',aim:null,lead:null,mslOrder:false,gunTarget:null,heldLock:null,fire:false,fireKey:false,stick:{x:0,y:0},keyStick:{x:0,y:0},
+ Object.assign(trial,{P:spaceWorld(u),V:spaceVel(u),R:spaceRotU(B.E,u),w:[0,0,0],rudder:0,level:false,vf:0,thrust:0,camF:null,warn:'',aim:null,lead:null,mslOrder:false,gunTarget:null,heldLock:null,fire:false,fireKey:false,stick:{x:0,y:0},keyStick:{x:0,y:0},helm:null,course:null,banked:false,rollStick:false,zoom:false,targetSeen:null,gunPassed:null,
   energy:{E:Math.min(bank,Number.isFinite(u.energy)?u.energy:bank),cap:bank},engF:0,thrustWant:0,mainThrustShare:0,steeringWant:0,turnUse:0,power:null,propulsion:null,systemsUnit:null,swSelect:'all',swSolo:null,surfaceTurretPoses:new Map(),fire2:false,fireKey2:false,land:null,landFold:null});if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
  trial.throttle=C.clamp(tv.len(trial.V)/Math.max(1,a.p.maxSpeed),0,1);
  u.manual=true;delete u.pass;delete u.trialParked;delete u.clampIn;u.order={...u.order,power:trial.powerMode,volley:trial.volley==='salvo'?'salvo':'stream'};B.me=u;if(typeof trialWeaponKeep==='function')trialWeaponKeep();if(kept?.turrets)trialPilotFiringOrder(true);/* its guns kept the turns of what was chosen in it then */B.modIndex=new Map((a.p.modules||[]).map((m,i)=>[m.fit,i]).filter(([f])=>f!=null));
@@ -14821,7 +14994,7 @@ function spaceDrawUnits(){
  return out;
 }
 function spaceShowResult(){
- const B=trial.battle,el=$('#trialHud')?.querySelector('[data-th="result"]');if(!B||!el||!B.result)return;const r=B.result,me=B.me,fate={reactor:'炉心誘爆',fuel:'反応物誘爆',magazine:'弾薬庫誘爆',hull:'船体破断',fall:'リパルサーリフト喪失'};
+ const B=trial.battle,el=$('#trialHud')?.querySelector('[data-th="result"]');if(!B||!el||!B.result)return;if(typeof trialMouseFree==='function')trialMouseFree();const r=B.result,me=B.me,fate={reactor:'炉心誘爆',fuel:'反応物誘爆',magazine:'弾薬庫誘爆',hull:'船体破断',fall:'リパルサーリフト喪失'};
  const title=r.kind==='win'?'勝利':r.kind==='withdrew'?'離脱':'敗北',sub=r.kind==='win'?'敵艦隊を撃破しました':r.kind==='withdrew'?`${SYSTEMS[r.dest]?.name||''}へ戦域を離脱しました`:r.kind==='sunk'?`旗艦撃沈（${fate[r.fate]||'船体破断'}）`:r.why==='standoff'?'膠着：双方とも行動できる艦がありません':`旗艦戦闘不能（${r.why||''}）`;
  const foes=B.b.units.filter(u=>u.team===1&&!u.sortie),allies=B.b.units.filter(u=>u.team===0&&!u.manual&&!u.sortie)/* 2026-12-18 #127 ships, not their craft */;
  const rts=!!B.rts,crew=crewShare(me),sub2=rts&&r.kind==='win'?'この星系の戦闘は終わりました':rts&&r.kind==='withdrew'?'敵はこの星系から退きました':sub;
@@ -14853,11 +15026,11 @@ async function spaceBattleLaunch(){
  await fleetSetMode('design');await trialStart({design:asset.design,battle:plan,system:fleet.system||'coruscant',returnTo:'tactical'});
 }
 function trialSetPower(){trial.powerMode='balanced';toast('給電優先順：シールド・艦内設備 → 兵装 → 航行');/* 2026-12-16 J12-c-0 第2弾 (user, asked which order: 「全部「兵装が先」」): a craft too (was engines before lasers, CRAFT_FLIGHT_POWER_POLICY) */}
-const TRIAL_KEYS={KeyO:'foil',KeyT:'escort',KeyB:'sw',KeyN:'swnext',KeyC:'volley',KeyG:'gunmode',KeyH:'shot',KeyK:'pause',KeyM:'missile',KeyL:'mslaim',KeyW:'tele+',ArrowUp:'tele+',KeyS:'tele-',ArrowDown:'tele-',KeyA:'rudder-',ArrowLeft:'rudder-',KeyD:'rudder+',ArrowRight:'rudder+',KeyZ:'level',KeyX:'center',KeyV:'cam',KeyJ:'map',KeyY:'wnext',Escape:'exit'};
+const TRIAL_KEYS={KeyO:'foil',KeyT:'escort',KeyB:'sw',KeyN:'swnext',KeyC:'volley',KeyG:'gunmode',KeyH:'shot',KeyK:'pause',KeyM:'missile',KeyL:'mslaim',KeyW:'tele+',ArrowUp:'tele+',KeyS:'tele-',ArrowDown:'tele-',KeyA:'rudder-',ArrowLeft:'rudder-',KeyD:'rudder+',ArrowRight:'rudder+',KeyZ:'level',KeyX:'center',KeyV:'cam',KeyJ:'map',KeyY:'wnext',Tab:'target',KeyP:'course',Escape:'exit'};
 const TRIAL_HOLD={KeyR:['y',1],KeyF:['y',-1],KeyQ:['x',-1],KeyE:['x',1]};
 function trialKeyStick(){const s={x:0,y:0};for(const k of trial.keys){const h=TRIAL_HOLD[k];if(h)s[h[0]]+=h[1];}trial.keyStick={x:C.clamp(s.x,-1,1),y:C.clamp(s.y,-1,1)};}
 function bindTrial(){
- document.addEventListener('click',e=>{const b=e.target.closest('[data-trial],[data-trial-cmd]');const m=$('#thMenu');if(m&&!m.hidden&&!e.target.closest('#thMenu,[data-trial-cmd="menu"]')){m.hidden=true;document.querySelector('[data-trial-cmd="menu"]')?.setAttribute('aria-expanded','false');}const pm=$('#thPower');if(pm&&!pm.hidden&&!e.target.closest('#thPower,[data-trial-cmd="power"]')){pm.hidden=true;document.querySelector('[data-trial-cmd="power"]')?.setAttribute('aria-expanded','false');}const mp=$('#thMap');if(mp&&!mp.hidden&&!e.target.closest('#thMap,[data-trial-cmd="map"]'))trialMapShow(false);const wl=$('#thWeapons');if(wl&&!wl.hidden&&!e.target.closest('[data-trial-cmd="weapons"]')&&(!e.target.closest('#thWeapons')||e.target.closest('.th-wrow')))setTimeout(()=>trialWeaponList(false),0);if(!b||b.disabled)return;if(b.dataset.trial==='start'){e.preventDefault();trialStart();return;}if(b.dataset.trialCmd){e.preventDefault();const inMenu=!!b.closest('#thMenu');trialCommand(b.dataset.trialCmd);if(inMenu&&m){m.hidden=true;document.querySelector('[data-trial-cmd="menu"]')?.setAttribute('aria-expanded','false');}}});
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-trial],[data-trial-cmd]');const m=$('#thMenu');if(m&&!m.hidden&&!e.target.closest('#thMenu,[data-trial-cmd="menu"]')){m.hidden=true;document.querySelector('[data-trial-cmd="menu"]')?.setAttribute('aria-expanded','false');}const pm=$('#thPower');if(pm&&!pm.hidden&&!e.target.closest('#thPower,[data-trial-cmd="power"]')){pm.hidden=true;document.querySelector('[data-trial-cmd="power"]')?.setAttribute('aria-expanded','false');}const mp=$('#thMap');if(mp&&!mp.hidden&&!e.target.closest('#thMap,[data-trial-cmd="map"]'))trialMapShow(false);const wl=$('#thWeapons');if(wl&&!wl.hidden&&!e.target.closest('[data-trial-cmd="weapons"]')&&(!e.target.closest('#thWeapons')||e.target.closest('.th-wrow')))setTimeout(()=>trialWeaponList(false),0);if(!b||b.disabled)return;if(b.dataset.trial==='start'){e.preventDefault();trialStart();return;}if(b.dataset.trialCmd){e.preventDefault();const inMenu=!!b.closest('#thMenu')&&!b.matches('.th-gmode,[data-trial-cmd="thumbs"],[data-trial-cmd="mute"]')/* 2026-12-28 a switch is pressed and looked at: the menu stays */;trialCommand(b.dataset.trialCmd);if(inMenu&&m){m.hidden=true;document.querySelector('[data-trial-cmd="menu"]')?.setAttribute('aria-expanded','false');}}});
  window.addEventListener('keydown',e=>{if(!trial.on||e.ctrlKey||e.metaKey||e.altKey)return;
   // The maps over a fleet battle's 3D view take the keys.
   if(trial.spectate&&voy.orders)return;
@@ -14865,15 +15038,18 @@ function bindTrial(){
   if(e.target.closest?.('#shotBar')||e.target.isContentEditable||e.target.matches?.('input,textarea,select')&&!(e.target.matches?.('[data-th-throttle]')&&['KeyW','KeyS'].includes(e.code)))return;
   if(e.target.closest?.('[data-foil-control]')&&['Space','Enter'].includes(e.code))return;
   if(trial.spectate){if(!e.target.matches?.('input,textarea,select')&&voySpectateKey(e)){e.preventDefault();e.stopImmediatePropagation();}return;}
-  if(['KeyW','KeyS','ArrowUp','ArrowDown'].includes(e.code)||trial.ground&&!trial.still&&['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)/* 2026-12-26 the wheel: as long as it is held */){e.preventDefault();e.stopImmediatePropagation();trial.keys.add(e.code);return;}
+  if(typeof trialKeysSeen==='function'){trialKeysSeen();if(TRIAL_KEYS[e.code]||TRIAL_HOLD[e.code]||e.code==='Space')trial.touched=false;}
+  if(['KeyW','KeyS','ArrowUp','ArrowDown'].includes(e.code)||(trial.ground&&!trial.still||trial.craft)&&['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)/* 2026-12-26 the wheel, 2026-12-28 and a craft's turn: as long as it is held */){e.preventDefault();e.stopImmediatePropagation();trial.keys.add(e.code);return;}
   if(TRIAL_HOLD[e.code]){e.preventDefault();e.stopImmediatePropagation();trial.keys.add(e.code);trialKeyStick();return;}
   if(e.code==='Space'){e.preventDefault();e.stopImmediatePropagation();trial.fireKey=true;return;}
   if(e.code==='KeyU'){e.preventDefault();e.stopImmediatePropagation();trial.fireKey2=trialSecondTrigger();return;}/* 2026-12-24 the second trigger */
   if(/^Digit[0-9]$/.test(e.code)&&!trial.spectate){const i=+e.code.slice(5);if(i<trialWeaponChoices().length&&trialWeaponMany()){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)trialCommand('weapon:'+i);}return;}
-  const cmd=TRIAL_KEYS[e.code];if(!cmd)return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)trialCommand(cmd);},true);
+  const cmd=TRIAL_KEYS[e.code];if(!cmd||e.code==='Tab'&&(e.shiftKey||typeof padHudMenu==='function'&&padHudMenu()))return;/* in an open card Tab goes from button to button */if(e.code==='Escape'&&typeof trialEscape==='function'&&trialEscape()){e.preventDefault();e.stopImmediatePropagation();return;}e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)trialCommand(cmd);},true);
  window.addEventListener('keyup',e=>{if(!trial.on)return;trial.keys.delete(e.code);if(TRIAL_HOLD[e.code])trialKeyStick();if(e.code==='Space')trial.fireKey=false;if(e.code==='KeyU')trial.fireKey2=false;},true);
- window.addEventListener('blur',()=>{trial.keys.clear();trial.pedal=null;trialKeyStick();trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;});
+ window.addEventListener('blur',()=>{trial.keys.clear();trial.pedal=null;trial.helm=null;trialKeyStick();trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;});
+ window.addEventListener('blur',()=>{if(!trial.on)return;trial.zoom=false;trial.watch=null;if(trial.freeLook)trialFreeLook(false);});/* 2026-12-28 nor does the view stay enlarged or turned away */
  document.addEventListener('visibilitychange',()=>{trial.last=0;});
+ if(typeof trialBindMouse==='function')trialBindMouse();
 }
 function updateAviationUI(){
  if(!ship||fleet.mode!=='design'||!['mod','edit'].includes(st.tab))return;
@@ -16634,12 +16810,15 @@ const PAD_HOST = {
       const menu = padHudMenu();
       if (menu && ['confirm', 'up', 'down', 'left', 'right'].includes(a)) return false;   // the focus ring works the open menu
       if (a === 'cancel') { if (menu) { if (menu.id === 'thMap') trialMapShow(false); else if (menu.id === 'thWeapons') trialWeaponList(false); else if (menu.id) padClose(menu); else menu.hidden = true; } else if (!repeat) trial.fire2 = typeof trialSecondTrigger !== 'function' || trialSecondTrigger();/* 2026-12-24 B: the second trigger */ return true; }
-      if (trialDriveOn() && ['left', 'right', 'trigL', 'trigR'].includes(a)) { if (a === 'left' || a === 'right') padIn.turn = a === 'left' ? -1 : 1; return true; }   // 2026-12-26 on the ground: the wheel and the pedals (analog)
-      const cmd = {up: 'level', down: 'center', left: 'rudder-', right: 'rudder+', trigL: 'tele-', trigR: 'tele+', mode: 'gunmode', menu: 'menu', l3: 'missile', r3: 'cam', select: 'wnext'/* 2026-12-24 the next weapon */}[a];
-      if (a === 'confirm') { if (!repeat) trial.fire = true; return true; }
+      // 2026-12-28 The same for all that is flown: R2 fires, L2 shows larger, R1 the second trigger or a missile, L1 the next weapon, Y the next target; the cross works the throttle. On the ground the left stick is the pedals too (analog).
+      if (trialDriveOn() && ['up', 'down', 'left', 'right'].includes(a)) { if (a === 'left' || a === 'right') padIn.turn = a === 'left' ? -1 : 1; else if (!repeat) trial.pedal = {...(trial.pedal || {}), lock: a === 'up'}; return true; }
+      if (a === 'confirm' || a === 'trigR') { if (!repeat) trial.fire = true; return true; }
+      if (a === 'trigL') { trial.zoom = true; return true; }
+      if (a === 'next' && typeof trialSecondTrigger === 'function' && trialSecondTrigger()) { if (!repeat) trial.fire2 = true; return true; }
+      if (repeat && !['up', 'down'].includes(a)) return true;
+      const cmd = {up: 'lever+', down: 'lever-', left: 'neutral', right: trial.craft ? 'foil' : 'rollstick', prev: 'wnext', next: 'missile', mode: 'target', menu: 'menu', l3: 'missile', r3: 'cam', select: 'pause'}[a];
       if (a === 'action') { padTarget(0); return true; }
-      if (a === 'prev' || a === 'next') { padTarget(a === 'next' ? 1 : -1); return true; }
-      if (cmd) { if (!repeat || /^rudder/.test(cmd)) trialCommand(cmd); return true; }
+      if (cmd) { trialCommand(cmd); return true; }
       return false;
     }
     if (ctx === 'spectate') {
@@ -16687,7 +16866,9 @@ const PAD_HOST = {
   },
   release(a, ctx) {
     if (a === 'confirm' && ctx === 'pilot') { trial.fire = false; return !padHudMenu(); }
-    if (a === 'cancel' && ctx === 'pilot') { trial.fire2 = false; return true; }
+    if (a === 'trigR' && ctx === 'pilot') { trial.fire = false; return true; }
+    if (a === 'trigL' && ctx === 'pilot') { trial.zoom = false; return true; }
+    if ((a === 'cancel' || a === 'next') && ctx === 'pilot') { trial.fire2 = false; return true; }
     if ((a === 'left' || a === 'right') && padIn.turn) { padIn.turn = 0; return false; }
     return false;
   },
@@ -16696,13 +16877,13 @@ const PAD_HOST = {
     if (ctx === 'pilot') {
       // Left stick = the touch stick (roll and pitch, same command); the pad lets go of it at rest so touch still works.
       const x = ax.moveX, y = -ax.moveY;
-      if (trialDriveOn()) { trial.pad = {go: btn.trigR || 0, brake: btn.trigL || 0, steer: x, turn: padIn.turn || 0}; } else
-      if (x || y) { trial.stick = {x: C.clamp(x, -1, 1), y: C.clamp(y, -1, 1)}; padIn.stick = true; } else if (padIn.stick) { trial.stick = {x: 0, y: 0}; padIn.stick = false; }
-      padLook(ax, dt, 0);
+      if (trialDriveOn()) { trial.pad = {go: C.clamp(y * -1.4, 0, 1), brake: C.clamp(y * 1.4, 0, 1), steer: x, turn: padIn.turn || 0}; } else
+      if (x || y) { const helm = !trial.craft && !trial.rollStick; trial.stick = {x: helm ? 0 : C.clamp(x, -1, 1), y: C.clamp(y, -1, 1)}; trial.helm = helm ? C.clamp(x, -1, 1) : null; if (helm && Math.abs(x) > .05) trial.rudder = 0; padIn.stick = true; } else if (padIn.stick) { trial.stick = {x: 0, y: 0}; trial.helm = null; padIn.stick = false; }
+      { const k = trial.zoomK ? 1 / (1 + (TRIAL_HAND.zoom - 1) * trial.zoomK) : 1; padLook({lookX: ax.lookX * k, lookY: ax.lookY * k}, dt, 0); }
       if ((trial.hitFlash || 0) > padIn.hit + .15) KSInput.rumble(Math.min(1, trial.hitFlash), 160);padIn.hit = trial.hitFlash || 0;
       return {move: true, look: true, trig: true};
     }
-    if (padIn.stick) { trial.stick = {x: 0, y: 0}; padIn.stick = false; }
+    if (padIn.stick) { trial.stick = {x: 0, y: 0}; trial.helm = null; padIn.stick = false; }
     trial.pad = null;
     if (ctx === 'spectate') { padLook(ax, dt, padTrig(btn, .35)); return {look: true, trig: true}; }
     if (ctx === 'design') { padLook(ax, dt, padTrig(btn, .35)); return {look: true, trig: true}; }
@@ -23109,10 +23290,10 @@ function campJump(to = voy.w.campaign.field, say = '演習宙域へ発進しま�
 const CAMP_HELM_STEPS = (stop, field) => [
  {title: '速力を上げる', text: '左の<b>スロットル</b>を上げると艦が進みます。キーボードでは<b>W</b>で上げて<b>S</b>で下げます。大きな艦は止まるのにも時間がかかります。まず前へ進めてください。', done: () => !campHelming() || Math.abs(trial.vf || 0) > 120, auto: () => trialSetThrottle(1), adv: true,
   focus: () => ({sel: '#trialHud [data-th-throttle]', hint: 'スロットルを上げる'})},
- {title: '舵を切る', text: '<b>◀ ▶</b>（キーボードでは<b>A</b>と<b>D</b>）で舵を切ります。舵は切ったまま残るので曲がり終えたら<b>「水平・舵中央」</b>で戻します。ドレッドノート級は舷側にいちばん多くの砲を向けられます。', enter: () => { const u = campFlag(); camp.yaw = u?.yaw || 0; }, done: () => { const u = campFlag(); return !campHelming() || !u || Math.abs(Math.atan2(Math.sin(u.yaw - camp.yaw), Math.cos(u.yaw - camp.yaw))) > .25; }, auto: () => { trialCommand('rudder+'); trialCommand('rudder+'); }, adv: true,
-  focus: () => ({sel: '#trialHud [data-trial-cmd="rudder+"]', hint: '舵を切る'})},
- {title: '艦橋から艦隊へ', text: '旗艦の動きはつかめました。<b>「操艦終了」</b>を押すと艦隊を見る視点に戻ります。操艦をやめた艦は任務群の命令で動きます。', done: () => !campHelming() && !voy.loading, auto: () => trialCommand('exit'), adv: true,
-  focus: () => campHelming() ? {sel: '#trialHud [data-trial-cmd=exit]', hint: '「操艦終了」を押す'} : null},
+ {title: '舵を切る', text: '左の丸い<b>舵</b>を左右に倒すと艦が曲がり、離すと回転が止まります。キーボードでは<b>A</b>と<b>D</b>で、舵は切ったまま残るので<b>X</b>で中央に戻します。ドレッドノート級は舷側にいちばん多くの砲を向けられます。', enter: () => { const u = campFlag(); camp.yaw = u?.yaw || 0; }, done: () => { const u = campFlag(); return !campHelming() || !u || Math.abs(Math.atan2(Math.sin(u.yaw - camp.yaw), Math.cos(u.yaw - camp.yaw))) > .25; }, auto: () => { trialCommand('rudder+'); trialCommand('rudder+'); }, adv: true,
+  focus: () => trialByKeys() ? null : ({sel: '#trialHud [data-th-stick]', hint: '左右に倒す'})},
+ {title: '艦橋から艦隊へ', text: '旗艦の動きはつかめました。左上のメニューの<b>「操艦終了」</b>を押すと艦隊を見る視点に戻ります。操艦をやめた艦は任務群の命令で動きます。', done: () => !campHelming() && !voy.loading, auto: () => trialCommand('exit'), adv: true,
+  focus: () => !campHelming() ? null : $('#thMenu')?.hidden ? {sel: '#trialHud .th-more', hint: 'メニューを開く'} : {sel: '#trialHud [data-trial-cmd=exit]', hint: '「操艦終了」を押す'}},
  {title: '星系図を開く', text: '第55任務群との模擬戦が数時間後に控えています。<b>「命令」</b>を押して窓を開き<b>「作戦マップ」</b>で星系図に切り替えてください。', done: () => voy.screen === 'ops' && (!!voy.orders || !voy3D()), auto: () => { if (!voy.orders && voy3D()) voyOrdersOpen(); voyGo('ops'); }, adv: true,
   focus: () => vtutMaps('ops')},
  {title: '主要幹線と支線', text: `太い線が<b>主要幹線</b>です。速く飛べるうえ途中の星系に止まりません。細い線の<b>支線</b>は速さが半分で星系ごとに止まります。演習宙域の<b>${field}</b>へは幹線で<b>${stop}</b>まで行きそこから支線に入ります。`, done: () => true},
@@ -23274,7 +23455,7 @@ function campTick() {
 
 // ---- the result, and the menu of a campaign under way ----
 function campSheet(html, label = '') {
- let el = $('#campSheet');if (!html) { if (el) el.hidden = true; return; }if (!el) { el = document.createElement('div'); el.id = 'campSheet'; el.className = 'voy-sheet camp-sheet'; document.body.appendChild(el); }
+ let el = $('#campSheet');if (!html) { if (el) el.hidden = true; return; }if (typeof trialMouseFree === 'function') trialMouseFree();if (!el) { el = document.createElement('div'); el.id = 'campSheet'; el.className = 'voy-sheet camp-sheet'; document.body.appendChild(el); }
  el.hidden = false;el.innerHTML = `<div class="voy-sheet-card small" role="dialog" aria-modal="true" aria-label="${esc(label)}">${html}</div>`;el.querySelector('.btn.primary')?.focus?.({preventScroll: true});
 }
 function campMenu() {
