@@ -61,7 +61,7 @@ test('small ships run in with their guns silent, and fire from where the holding
   const {w, a: [a], z: [z]} = battle(['raider_ii'], ['raider_ii']);let first = null, fired = 0, close = Infinity, was = null;
   R.tick(w, .25);for (const s of w.sides) s.brain.scouts = [];/* the computer makes scouts of single small ships, and since #431 a scout that is locked runs off instead of fighting */
   run(w, 60, () => { const d = dist(a, z);close = Math.min(close, d); if (a.gunFiredTT > 0) { fired++; first ||= was; } was = {d, v: len(a.velocity)}; });
-  assert.ok(first && first.d < C.fleetReach(a.p) * 1.05 && first.v / C.deployedDrag(a.p) > (first.d - 2000) * .8, JSON.stringify(first)); assert.ok(fired > 20); assert.ok(close < 1500, `${close} m`);
+  assert.ok(first && first.d < C.fleetReach(a.p, {spread: true}/* 2026-12-29 R: fleetReach is the end of the fire now */) * 1.05 && first.v / C.deployedDrag(a.p) > (first.d - 2000) * .8, JSON.stringify(first)); assert.ok(fired > 20); assert.ok(close < 1500, `${close} m`);
 });
 
 test('all round the enemy, or beside it already, the stronger side presses on; ships far off do not count', () => {
@@ -74,7 +74,7 @@ test('all round the enemy, or beside it already, the stronger side presses on; s
 
 test('a ship ordered to attack comes up until its own guns land, with its friends in the fight already', () => {
   const {a, z} = battle(['venator', 'venator', 'venator', 'venator'], ['imperial2', 'imperial2']);z.forEach((u, i) => { u.pos = [0, 0, i * 3000]; });a.forEach((u, i) => { u.pos = [i ? 9000 : 40000, 0, i * 2000]; });
-  const d = C.fleetGroupRange([a[0]], z, {damage: .7, allies: a.slice(1), mark: z[0].pos});assert.ok(d < C.fleetReach(a[0].p) * 1.06, `${d}`);
+  const d = C.fleetGroupRange([a[0]], z, {damage: .7, allies: a.slice(1), mark: z[0].pos});assert.ok(d < C.fleetReach(a[0].p, {spread: true}) * 1.06, `${d}`);
 });
 
 test('what a design lands is what its guns land on one bearing', () => {
@@ -101,7 +101,7 @@ test('a place that is good only as long as the enemy comes no nearer is not take
 
 test('what the judgement counts a design to land is what it lands when it stands there', () => {
   for (const k of ['imperial2', 'venator', 'lucrehulk', 'munificent']) { const {a, z} = battle([k], ['venator'], 9), u = a[0], t = z[0];
-    for (const km of [4, 7, 9, 9.8, 10.2, 11]) { u.pos = [-km * 1000, 0, 0];t.pos = [0, 0, 0];const d = C.fleetFireDistance(u, t), F = C.fleetFire(u, t, d), fed = Math.min(1, .9 * u.p.grid.P / TT / Math.max(1e-9, F.cost)), real = F.gun * F.gunHit * fed, said = C.bandFirePair(u.p, d, {target: t.p, stands: true}).land;
+    for (const km of [4, 7, 9, 9.8, 10.2, 11]) { u.pos = [-km * 1000, 0, 0];t.pos = [0, 0, 0];const d = C.fleetFireDistance(u, t), F = C.fleetFire(u, t, d), fed = Math.min(1, .9 * u.p.grid.P / TT / Math.max(1e-9, F.cost)), real = F.gun * F.gunHit * fed, said = C.bandFirePair(u.p, d, {target: t.p, stands: true, far: true/* 2026-12-29 past R too, where the guns fire now and the choice of the distance does not count it */}).land;
       assert.ok(Math.abs(said - real) <= Math.max(1, .15 * real), `${k} at ${km} km: ${said} against ${real}`); } }
 });
 
