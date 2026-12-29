@@ -51,17 +51,18 @@ test('in the menu\'s battle what lands goes on halving every R, past R as before
 // a ship whose guns are judged one by one (the trial's battle): a long gun and a short one, both to the bow
 const gun=(id,rangeM,extra={})=>({id,module:0,power:1e21,capacity:1,gun:1,ion:0,boltTT:1,band:'long',arcs:[1,1,1,1,1,1],muzzle:[0,0,0],center:[0,0,0],normal:[1,0,0],rule:{kind:'turbolaser',rangeM,holdM:0,fadeM:rangeM/Math.LN2,boltMps:rangeM/5},...extra});
 function mounted(mounts,at){const p={len:1600,width:900,height:300,modules:[{k:'weapon'}],grid:{P:1e24},surface:{mounts,patches:[],shell:[]}},u={id:1,p,pos:[0,0,0],yaw:0,mods:[1],velocity:[0,0,0]},t={id:2,p:{...p,surface:undefined},pos:[at,0,0],yaw:0,mods:[1],velocity:[0,0,0]};return {u,t};}
-test('while a gun of the ship has the enemy within its own R, those beyond theirs leave it the plant',()=>{
- const M=()=>[gun(1,18000),gun(2,9000)],gates=at=>M().map((x,i,m)=>{const {u,t}=mounted(m.map((y,j)=>j===i?y:{...y,gun:1e-9}),at);return C.surfaceFleetFire(u,t,at).cost>.5;});
- assert.deepEqual(gates(8000),[true,true]);assert.deepEqual(gates(14000),[true,false]);assert.deepEqual(gates(40000),[false,false]);
- const m=[gun(2,9000)],{u,t}=mounted(m,12000);assert.ok(C.surfaceFleetFire(u,t,12000).cost>.5,'alone it fires on');
- const pair=[gun(2,9000),gun(3,9000)],p=mounted(pair,9800),cost=()=>C.surfaceFleetFire(p.u,p.t,9800).cost;assert.ok(Math.abs(cost()-2)<1e-9,`just past R every one of them fires: ${cost()}`);
+test('the guns that have the enemy within their own R leave none to the others once they ask for half the plant; else every gun worth it fires',()=>{
+ const cost=(m,at,P=1e24)=>{const {u,t}=mounted(m,at);u.p.grid.P=P;C.gunsFarAnew();return C.surfaceFleetFire(u,t,at).cost;},is=(v,n)=>assert.ok(Math.abs(v-n)<1e-9,`${v}, not ${n}`),M=()=>[gun(1,18000),gun(2,9000)],small=1.5*C.TT;
+ is(cost(M(),8000,small),2);is(cost(M(),12000,small),1);is(cost(M(),12000),2);is(cost(M(),40000),0);
+ is(cost([gun(2,9000)],12000,small),1);is(cost([gun(2,9000),gun(3,9000)],9800,small),2);is(cost([gun(2,9000)],16000,small),0);
+ // coming in, a ship whose bow guns are within R first does not fall silent: the others fire on
+ is(cost([gun(1,9000,{muzzle:[900,0,0],center:[900,0,0]}),gun(2,9000),gun(3,9000)],9500),3);
  // what was answered in one step is not kept for the next, though neither ship has moved
- const two=[gun(1,18000),gun(2,9000)],v=mounted(two,12000),short=()=>C.surfaceFleetFire(v.u,v.t,12000).cost;assert.ok(Math.abs(short()-1)<1e-9);two[0].gun=0;C.gunsFarAnew();assert.ok(Math.abs(short()-1)<1e-9&&C.gunsFar(v.u,v.t,two[1]),'the long gun gone, the short one takes over');
+ const two=M(),v=mounted(two,12000);v.u.p.grid.P=small;C.gunsFarAnew();assert.equal(C.gunsFar(v.u,v.t,two[1]),false);two[0].gun=0;C.gunsFarAnew();assert.equal(C.gunsFar(v.u,v.t,two[1]),true,'the long gun gone, the short one takes over');
 });
-test('of the guns of one band only those within their own R count, till the ship is past the R of all',()=>{
- const row=(rangeM,w)=>({w,kind:'turbolaser',holdM:0,rangeM,fadeM:rangeM/Math.LN2,boltMps:rangeM/5}),rows=[row(9000,1),row(12000,1)];
- assert.ok(near(C.gunRulesShare(rows,10000),2**(-10/12)/2,1e-9));assert.ok(near(C.gunRulesShare(rows,8000),(2**(-8/9)+2**(-8/12))/2,1e-9));assert.ok(near(C.gunRulesShare(rows,13000,0,true),(2**(-13/9)+2**(-13/12))/2,1e-9));
+test('no design fires more a little past the R of its guns than a little inside it',()=>{
+ for(const k of ['imperial2','imperial','venator','cr90','munificent','providence','tector']){const {a:[u],z:[t]}=battle([k],['imperial2'],9000),R0=C.fleetReach(u.p,{spread:true}),P=u.p.grid.P/C.TT;let was=Infinity;
+  for(let d=R0*.6;d<R0*1.4;d+=200){const q=C.fleetFire({...u,pos:[0,0,0],yaw:0},{...t,pos:[d,0,0],yaw:Math.PI/2},d),l=(q.gun*q.gunHit+q.ion*q.ionHit)*(q.cost>0?Math.min(1,P/q.cost):0);assert.ok(l<=was*1.1,`${k} at ${Math.round(d)} m: ${l} after ${was}`);was=Math.min(was,l);}}
 });
 test('there a round that hits past R lands less and strikes the plating as a smaller one',()=>{
  const m=[gun(2,9000)],F=d=>{const {u,t}=mounted(m,d);return C.surfaceFleetFire(u,t,d);};assert.equal(F(8000).farKeep,1);assert.ok(Math.abs(F(12000).farKeep-2**(-1/3))<1e-6,`${F(12000).farKeep}`);
