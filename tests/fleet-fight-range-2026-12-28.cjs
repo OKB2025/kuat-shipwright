@@ -143,5 +143,5 @@ test('a group out of laser gas goes back for more: out of reach first, then its 
   const {w, z, a} = battle(['venator'], ['venator'], 9), g = w.groups.get(a[0].group);R.tick(w, .25);a[0].laserGas = 0;a[0].ammo = a[0].ammo.map(() => 0);
   run(w, 20);assert.ok(w.events.some(e => e.side === 0 && /給油のため後方へ下がる|が撤退を開始/.test(e.text)), `it says so: ${w.events.map(e => e.text).join(' / ')}`);/* 2026-12-29 by the rule of the relief of groups (isDry, #450), which does the same */
   const from = [...z[0].pos];assert.ok(!g.spool, 'it does not stand and charge its drive before the enemy');
-  run(w, 130/* it has to come about first */);assert.ok(a[0].dead || len(sub(a[0].pos, from)) > 12000, `${len(sub(a[0].pos, from))} m off`);
+  run(w, 130/* it has to come about first */);assert.ok(a[0].dead || a[0].out/* 2026-12-30 at 9 km she may be shot powerless on the way */ || len(sub(a[0].pos, from)) > 12000, `${len(sub(a[0].pos, from))} m off`);
 });

@@ -297,7 +297,7 @@ async function run(page) {
   });
   assert.deepEqual(saved.planned, initial.planned); assert.deepEqual(saved.hull, shrunk.hull);
   const generation = await page.evaluate(() => window.__yard.eng.gen);
-  await page.locator(`#saves [data-load="${saved.id}"]`).click();
+  await page.locator(`#saves [data-design-open="save:${saved.id}"]`).click();
   await page.waitForFunction(old => window.__yard.eng.gen > old, generation); await latest(page);
   const reopened = await snapshot(page); assert.deepEqual(reopened.planned, initial.planned); assert.deepEqual(reopened.placementBounds, initial.placementBounds);
   assert.deepEqual(reopened.parts, beforeSave.parts); assert.deepEqual(reopened.fits, beforeSave.fits); vector(reopened.actualDimensions, beforeSave.actualDimensions);

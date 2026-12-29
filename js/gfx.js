@@ -1144,11 +1144,13 @@ if(uBurnN>0.5){vec3 eyeM=vS+(uEyeQ.xyz-vQ)*uEyeQ.w,go=vS-eyeM;float far=length(g
 vec3 n=normalize(vN),ns=normalize(vNS);vec2 materialUV=vUv;
 bool equipmentPlain=vCol.a>248.5/255.0&&vCol.a<249.5/255.0;
 bool equipmentTexture=vCol.a>249.5/255.0&&vCol.a<250.5/255.0;
-bool armorSurface=vCol.a>250.5/255.0&&vCol.a<251.5/255.0;
+// 246 (2026-12-30): the same plating where nobody lives behind it (an engine's casing, a container, a wing's edge): never a window.
+bool bareArmor=vCol.a>245.5/255.0&&vCol.a<246.5/255.0;
+bool armorSurface=bareArmor||(vCol.a>250.5/255.0&&vCol.a<251.5/255.0);
 bool plainSurface=vCol.a>251.5/255.0&&vCol.a<252.5/255.0;
 // 247: equipment in the structures' skin (2026-12-17, user「白いところは構造物と同じスキンでそのまま色も変えられるように」).
 // Equipment (247, 249, 250) never shows ports or lit windows (user「武装やレーダー系には窓を書かないようにして」).
-bool equipmentSkin=vCol.a>246.5/255.0&&vCol.a<247.5/255.0;bool noWindow=equipmentPlain||equipmentTexture||equipmentSkin;
+bool equipmentSkin=vCol.a>246.5/255.0&&vCol.a<247.5/255.0;bool noWindow=equipmentPlain||equipmentTexture||equipmentSkin||bareArmor;
 // Deck/sloped panels retain ship X/Z alignment. A wall uses a truly
 // horizontal tangent and absolute height, consistently across triangles.
 vec2 armorP=vS.xz;if(abs(ns.y)<abs(ns.x)||abs(ns.y)<abs(ns.z))armorP=vec2(dot(vS.xz,normalize(vec2(ns.z,-ns.x))),vS.y);
@@ -4402,12 +4404,16 @@ function v3MeshParts(ship,opt){
 }
 function v3MeshPartsSettled(ship,opt){
   const out={struct:new Geo(2048),plate:new Geo(1024),gen:new Geo(4096),shield:new Geo(2048),hyper:new Geo(2048),interior:new Geo(2048),engine:new Geo(2048),plant:new Geo(2048),nozzle:new Geo(512),hangar:new Geo(2048),thruster:new Geo(256)/* 2026-12-08 #81: the face thrusters, drawn see-through */},glow=[];
-  const ranges={},glowRanges={};
+  const ranges={},glowRanges={},rounds=engineRounds(ship);
   for(const p of [...ship.parts,...C.enginePaths(ship),...C.hypermatterFeedLines(ship).parts/* 2026-12-10 #104 the feed pipes */,...C.weaponCapacitors(ship),...C.missileCells(ship),...C.commandCompartments(ship)]){
-    const before=geoMarks(out),start=glow.length;meshOnePart(out,p,ship,opt,glow);markRanges(ranges,p.id,before,out);if(glow.length>start)glowRanges[p.id]=[start,glow.length-start];
+    const before=geoMarks(out),start=glow.length;meshWindowedPart(out,p,ship,opt,glow,rounds);markRanges(ranges,p.id,before,out);if(glow.length>start)glowRanges[p.id]=[start,glow.length-start];
   }
   /* 2026-12-07 (user「乗員は乗員区画に入るのでこの表示、計算機能はおかしいのでは」): the green points of every free cell (opt.habitation, 「空き容積を透視」) are gone: people live in the crew zones, which the see-through view draws */
   return {g:out,glow,ranges,glowRanges};
+}
+function meshWindowedPart(out,p,ship,opt,glow,rounds){
+  const a=out.struct.n,b=out.plate.n;meshOnePart(out,p,ship,opt,glow);
+  if(!opt.coded&&(out.struct.n>a||out.plate.n>b)&&windowlessPart(ship,p,rounds,opt.preview?out.struct.pos.slice(a*3,out.struct.n*3)/* a draft on the page: the triangles just written, and no question to the hull */:null)){const plain=p.k!=='engine';windowlessRange(out.struct,a,plain);windowlessRange(out.plate,b,plain);}
 }
 // One part into the group meshes (shared by the full build and the live preview).
 function meshOnePart(out,p,ship,opt,glow){
@@ -4430,7 +4436,8 @@ function meshOnePart(out,p,ship,opt,glow){
       return;
     }
     if(p._placementGeometry&&C.isShapePart(p)){
-      const T=opt.preview?C.structTriangles(p):equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p)),target=p.plate?out.plate:out.struct,tone=opt.coded?d.col:p.paint?hex(p.paint):p.plate?(ship.paint==='dark'?PLATE_DARK:ship.paint==='cis'?PLATE_CIS:PLATE_PAINT):(ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT);
+      /* 2026-12-30 a baked hull too: the cap its hatch's cut ends on stood inside the deck and hid it (hullBayCapFilter, as for a hull not baked) */
+      const T0=opt.preview?C.structTriangles(p):equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p)),T=!opt.preview&&C.isHullStructure?.(p)?renderHullTriangles(ship,Float32Array.from(T0),p):T0,target=p.plate?out.plate:out.struct,tone=opt.coded?d.col:p.paint?hex(p.paint):p.plate?(ship.paint==='dark'?PLATE_DARK:ship.paint==='cis'?PLATE_CIS:PLATE_PAINT):(ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT);
       const v0=target.n;hullTriangleMesh(target,T,tone,opt.preview?36:64,opt.preview?251:255);if(p.k==='strut'&&!opt.coded)bareRange(target,v0);if(p.bands)structureBands(p,target,T);return;
     }
     if(C.isHullStructure?.(p)&&p.hullData?.hullSkin?.enabled&&C.hullStructureGeometry(ship,p).referenceSkin)return;
@@ -4546,7 +4553,7 @@ function structureBayWallFilter(ship){
  const walls=[];for(const h of ship.hatches||[]){if(!h.portal||h.hullOwner)continue;const bay=ship.parts.find(p=>p.id===h.bay&&p.k==='hangar'),b=bay&&C.openingBounds(ship,h);if(b)walls.push({b,bay});}
  if(!walls.length)return null;
  return tri=>{const q=[Array.from(tri.slice(0,3)),Array.from(tri.slice(3,6)),Array.from(tri.slice(6,9))],c=[0,1,2].map(a=>(q[0][a]+q[1][a]+q[2][a])/3);
-  return walls.some(({b,bay})=>c.every((v,a)=>v>=b[a]-.001&&v<=b[a+3]+.001)&&[0,1,2].some(a=>[b[a],b[a+3]].some(plane=>q.every(v=>Math.abs(v[a]-plane)<.001)&&C.inPart(bay,c.map((v,k)=>k===a?v+.05:v))&&C.inPart(bay,c.map((v,k)=>k===a?v-.05:v)))));};
+  return walls.some(({b,bay})=>c.every((v,a)=>v>=b[a]-.001&&v<=b[a+3]+.001)&&([0,1,2].some(a=>[b[a],b[a+3]].some(plane=>q.every(v=>Math.abs(v[a]-plane)<.001)&&C.inPart(bay,c.map((v,k)=>k===a?v+.05:v))&&C.inPart(bay,c.map((v,k)=>k===a?v-.05:v))))||C.openingChamfered(b)&&C.openingPlanes(b).slice(6).some(({n,d})=>q.every(v=>Math.abs(C.dot(n,v)-d)<.001)&&C.inPart(bay,C.add(c,C.mul(n,.05)))&&C.inPart(bay,C.sub(c,C.mul(n,.05))))));};
 }
 function renderStructureTriangles(ship,T){const skip=structureBayWallFilter(ship);if(!skip)return T;const out=[];for(let i=0;i+8<T.length;i+=9){const tri=T.slice(i,i+9);if(!skip(tri))for(const v of tri)out.push(v);}return out.length===T.length?T:Float32Array.from(out);}
 function meshHull(ship){
@@ -4573,15 +4580,23 @@ function meshHull(ship){
   }
   if(!ship.solidCuts?.length&&!equipment.length)plateDetail(ship,g);return g;
 }
+// 2026-12-30 What a mouth with cut corners leaves of the room's wall there: four plates just behind the skin (a room's own wall may stand out before it), seen from inside.
+function mouthCornerPlates(ship,h,b){
+  const {axis,longAxis:l,widthAxis:u}=C.hatchAxes(h),O=C.openingOutline(b),out=[],behind=C.mul(h.n,-1.4/* the field's point lies .9 before the skin */);
+  for(const [i,j] of [[0,1],[2,3],[4,5],[6,7]]){const P=O[i],Q=O[j],mid=(b[u]+b[u+3])/2,ends=[P,Q].map(q=>Math.min(Math.abs(q[0]-b[l]),Math.abs(q[0]-b[l+3]))),end=ends[0]<ends[1]?P:Q,side=end===P?Q:P,K=[end[0],side[1]+(C.openingHalf(b,end[0],u)-C.openingHalf(b,side[0],u))*Math.sign(side[1]-mid)];
+    const q=[P,Q,K].map(([x,v])=>C.openingFieldPoint(ship,h,x,v));if(!q.every(Boolean))continue;const t=q.map(v=>C.add(v,behind)),n=C.cross(C.sub(t[1],t[0]),C.sub(t[2],t[0]));if(Math.abs(n[axis])<1e-9)continue;out.push(...(C.dot(n,h.n)>0?t:[t[0],t[2],t[1]]).flat());}
+  return out;
+}
 function roomMesh(ship,p,g,col){
   if(p.placement?.pendingGeometry||p.placement?.validationFailed){triangleMesh(g,C.structTriangles(C.roomShape(p)),col,36);return;}
-  let T=p._clip?.tris||C.structTriangles(C.roomShape(p));const T0=T;for(const h of ship.hatches.filter(h=>h.bay===p.id)){const b=C.openingBounds(ship,h);if(b)T=C.subtractBoxMesh(T,b);}
+  let T=p._clip?.tris||C.structTriangles(C.roomShape(p));const T0=T,corners=[];for(const h of ship.hatches.filter(h=>h.bay===p.id)){const b=C.openingBounds(ship,h);if(b){T=C.subtractBoxMesh(T,C.openingSquare(b));if(C.openingChamfered(b))corners.push(...mouthCornerPlates(ship,h,b));}}
   let front=T,back=T;
   if(ship.hatches.some(h=>h.bay===p.id&&h.hullOwner)){
     // The clipped room and its owning hull share aperture walls. Retain the
     // room's inward face while the hull supplies the coincident outer face.
     const a=[],b=[];for(let i=0;i<T.length;i+=9){const tri=T.subarray(i,i+9),q=[Array.from(tri.slice(0,3)),Array.from(tri.slice(3,6)),Array.from(tri.slice(6,9))],n=C.norm(C.cross(C.sub(q[1],q[0]),C.sub(q[2],q[0]))),at=[0,1,2].map(k=>(q[0][k]+q[1][k]+q[2][k])/3),plus=C.inHull(ship,C.add(at,C.mul(n,.025))),minus=C.inHull(ship,C.sub(at,C.mul(n,.025)));if(plus||!minus)for(const v of tri)a.push(v);if(minus||!plus)for(const v of tri)b.push(v);}front=Float32Array.from(a);back=Float32Array.from(b);
   }
+  if(corners.length){const b=new Float32Array(back.length+corners.length);b.set(back);b.set(corners,back.length);back=b;}
   triangleMesh(g,front,col,36);
   // Interior surfaces remain visible through a mouth, with a deck beneath the opening.
   const rev=Float32Array.from(back);for(let i=0;i<rev.length;i+=9)for(let j=0;j<3;j++){const a=rev[i+3+j];rev[i+3+j]=rev[i+6+j];rev[i+6+j]=a;}
@@ -5185,7 +5200,8 @@ function thinArmorLights(ship,key){
  if(baseline>.3&&!ship.surfaces?.patches?.some(p=>p.functionMode==='equipment'||thin(p.armor?.thickness))&&!ship.parts?.some(p=>p.faceArmor&&Object.values(p.faceArmor).some(v=>thin(v&&typeof v==='object'?v.t:v))/* 2026-12-22 #186 a structure keeps the plating of its faces itself */))return [];
  key=key||surfaceVisualKey(ship);const found=THIN_ARMOR_LIGHT_CACHE.get(key);if(found)return found;
  const out=[],parts=ship.parts||[],blockers=[],hostCounts=new Map(),hostFaces=new Map();
- const patches=C.surfacePatches(ship).filter(patch=>{const host=patch._part||parts.find(p=>'p'+p.id===patch.host),config=patch.config||C.surfaceConfig(ship,patch.id),t=config.functionMode==='equipment'?0:config.armor?.thickness??baseline,visible=(patch.host==='hull'||isStructuralPart(host)&&host.k!=='strut'/* 2026-12-27 nobody lives in a landing leg */)&&patch.exposed&&(patch.exposedArea??patch.area)>0&&t>=0&&t<=.3;if(visible){const id=host?.id??'hull';hostFaces.set(id,(hostFaces.get(id)||0)+1);}return visible;}).sort((a,b)=>a.id.localeCompare(b.id)),faceBudget=Math.max(1,Math.floor(640/Math.max(1,patches.length)));
+ const rounds=engineRounds(ship),bareHosts=new Map(),bare=p=>{let v=bareHosts.get(p);if(v===undefined)bareHosts.set(p,v=windowlessPart(ship,p,rounds));return v;};
+ const patches=C.surfacePatches(ship).filter(patch=>{const host=patch._part||parts.find(p=>'p'+p.id===patch.host),config=patch.config||C.surfaceConfig(ship,patch.id),t=config.functionMode==='equipment'?0:config.armor?.thickness??baseline,visible=(patch.host==='hull'||isStructuralPart(host)&&host.k!=='strut'/* 2026-12-27 nobody lives in a landing leg */&&!bare(host)/* nor in an engine's casing or a container */)&&patch.exposed&&(patch.exposedArea??patch.area)>0&&t>=0&&t<=.3;if(visible){const id=host?.id??'hull';hostFaces.set(id,(hostFaces.get(id)||0)+1);}return visible;}).sort((a,b)=>a.id.localeCompare(b.id)),faceBudget=Math.max(1,Math.floor(640/Math.max(1,patches.length)));
  for(const p of parts)if(!C.isShapePart(p)&&!p.surfaceUnplaced&&!p.surfacePatch){const b=C.partAABB(p);if(b?.every(Number.isFinite))blockers.push({b});}
  for(const f of surfaceRenderFits(ship))if(!f.surfaceUnplaced){const b=C.fitAABB(f);if(b?.every(Number.isFinite))blockers.push({b});}
  for(const h of ship.hatches||[]){const b=C.openingBounds(ship,h);if(b?.every(Number.isFinite))blockers.push({b});}
@@ -5329,8 +5345,8 @@ function meshPartsHeld(ship,opt){
 const STRUCTURE_GROUPS=Object.freeze(['struct','plate','refStruct']),STRUCTURE_WRITERS=new Set(['engine','sensor','cockpit','astromech']);
 function meshStructures(ship,opt={}){
   const run=()=>{
-    const out={struct:new Geo(2048),plate:new Geo(1024),gen:new Geo(64),shield:new Geo(64),hyper:new Geo(64),interior:new Geo(64),engine:new Geo(64),plant:new Geo(64),nozzle:new Geo(64),hangar:new Geo(64)},glow=[],ranges={};
-    for(const p of ship.parts){if(!C.isShapePart(p)&&!STRUCTURE_WRITERS.has(p.k))continue;const before=geoMarks(out);meshOnePart(out,p,ship,opt,glow);markRanges(ranges,p.id,before,out);}
+    const rounds=engineRounds(ship),out={struct:new Geo(2048),plate:new Geo(1024),gen:new Geo(64),shield:new Geo(64),hyper:new Geo(64),interior:new Geo(64),engine:new Geo(64),plant:new Geo(64),nozzle:new Geo(64),hangar:new Geo(64)},glow=[],ranges={};
+    for(const p of ship.parts){if(!C.isShapePart(p)&&!STRUCTURE_WRITERS.has(p.k))continue;const before=geoMarks(out);meshWindowedPart(out,p,ship,opt,glow,rounds);markRanges(ranges,p.id,before,out);}
     const result={g:out,glow,ranges};Object.assign(result.g,meshReferenceParts(ship,result.ranges));structureDetails(ship,result);routeBuriedApparatus(ship,result);
     const g={},kept={};for(const k of STRUCTURE_GROUPS)g[k]=result.g[k];
     for(const [id,list] of Object.entries(result.ranges)){const r=list.filter(([k])=>STRUCTURE_GROUPS.includes(k));if(r.length)kept[id]=r;}
@@ -5340,10 +5356,10 @@ function meshStructures(ship,opt={}){
   return C.withHullCacheScope?C.withHullCacheScope(run):run();
 }
 function structureDetails(ship,result){
-  const g=result.g.struct,detail=ship.detail??1,managed=ship.surfaces?.armorOnly!==1&&ship.surfaces?.patches?.some(p=>p.functionMode==='equipment')?C.surfacePatches(ship).filter(p=>p.config?.functionMode==='equipment'):[];
+  const rounds=engineRounds(ship),g=result.g.struct,detail=ship.detail??1,managed=ship.surfaces?.armorOnly!==1&&ship.surfaces?.patches?.some(p=>p.functionMode==='equipment')?C.surfacePatches(ship).filter(p=>p.config?.functionMode==='equipment'):[];
   if(detail){
     // Deck edging and repeating stiffeners make scale legible; the editor controls their pitch.
-    for(const p of ship.parts.filter(isStructuralPart)){const before=g.ni;try{structDetailFor(p);}finally{const n=g.ni-before;if(n>0)(result.ranges[p.id]||(result.ranges[p.id]=[])).push(['struct',before,n]);}}
+    for(const p of ship.parts.filter(isStructuralPart)){const before=g.ni,v0=g.n;try{structDetailFor(p);if(g.n>v0&&windowlessPart(ship,p,rounds))windowlessRange(g,v0);}finally{const n=g.ni-before;if(n>0)(result.ranges[p.id]||(result.ranges[p.id]=[])).push(['struct',before,n]);}}
     function structDetailFor(p){
       if(launcherRecessHost(ship,'p'+p.id))return;
       if(ship.solidCuts?.some(c=>ship.hull.assembly||c.structures))return;
@@ -5418,15 +5434,18 @@ function meshHatchesOf(ship){
     const b=C.openingBounds(ship,h);if(!b)continue;
     const {axis,longAxis:l,widthAxis:u}=C.hatchAxes(h),step=Math.max(1,Math.ceil((b[l+3]-b[l])/16)),g=out.open,open=h.open??1;
     const sample=(x,v)=>C.openingFieldPoint(ship,h,x,v),edges=[b[u],b[u+3]],own=doorCol(h),rimW=own?2*doorScale(b):2,col=own?own.map(v=>Math.round(v*.7)):ship.paint==='republic'?[138,47,54]:[173,178,179];
+    const cornered=C.openingChamfered(b);
+    // 2026-12-30 a mouth with cut corners has its frame all round it.
+    if(cornered){const O=C.openingOutline(b),out2=outlineGrown(O,rimW);for(const [p0,p1,q1,q0] of outlineStrips(O,out2,16)){const ps=[sample(...q0),sample(...q1),sample(...p1),sample(...p0)];if(ps.every(Boolean))quad(g,ps,h.n,UV_WHITE,col,255);}}
     for(let i=0;i<step;i++){
       const x0=C.lerp(b[l],b[l+3],i/step),x1=C.lerp(b[l],b[l+3],(i+1)/step);
-      for(let side=0;side<2;side++){
+      for(let side=0;side<2&&!cornered;side++){
         const mid=(b[u]+b[u+3])/2,sg=side?1:-1,e0=mid+sg*C.openingHalf(b,x0,u),e1=mid+sg*C.openingHalf(b,x1,u),rim=sg*rimW;
         const ps=[sample(x0,e0+rim),sample(x1,e1+rim),sample(x1,e1),sample(x0,e0)];if(ps.every(Boolean))quad(g,ps,h.n,UV_WHITE,col,255);
 
       }
       // Landing deck centerline and bay-side guidance lamps, located down inside the mouth.
-      if(axis===1&&h.n[1]>0){const zmid=(b[2]+b[5])/2,y=b[1]+.5;boxSolid(g,[x0,y,zmid-.4],[x1-2,y+.18,zmid+.4],[218,183,94],8);for(const z of [zmid-C.openingHalf(b,x0)+2,zmid+C.openingHalf(b,x0)-2])boxSolid(g,[x0+2,y,z-.4],[x0+3,y+.7,z+.4],[140,206,214],2);}
+      if(axis===1&&h.n[1]>0){const zmid=(b[2]+b[5])/2,y=b[1]+.5;boxSolid(g,[x0,y,zmid-.4],[x1-2,y+.18,zmid+.4],[218,183,94],8);for(const z of [zmid-C.openingEdge(b,x0)+2,zmid+C.openingEdge(b,x0)-2])boxSolid(g,[x0+2,y,z-.4],[x0+3,y+.7,z+.4],[140,206,214],2);}
     }
     if(h.k==='ray'&&open>0&&(!h._doorDetached||h._rayOnly))meshRayField(out.ray,ship,h,b,open);
     if(C.isSlidingHatch(ship,h)&&!h._doorDetached)for(const panel of C.slidingHatchPanels(ship,h))appendGeo(out.open,meshSlidingHatchPanel(ship,h,panel,open));
@@ -5438,19 +5457,34 @@ function meshHatchesOf(ship){
 // shader can light the emitter edge; the halo (vertex alpha 0) is a strip on the
 // plating around the mouth with uv.x = 0 at the edge and 1 at its outer border.
 const RAY_FIELD_COL=[150,205,255],RAY_HALO_COL=[110,180,255];
+// 2026-12-30 The outline of a mouth with cut corners (Core.openingOutline: [along, across], in order round it), w metres further out; and the strips between two such
+// outlines, each side cut into lengths of at most `most` metres: [inner a, inner b, outer b, outer a].
+function outlineGrown(O,w){
+  const n=O.length,m=O.reduce((a,q)=>[a[0]+q[0]/n,a[1]+q[1]/n],[0,0]),L=O.map((p,i)=>{const q=O[(i+1)%n],d=Math.hypot(q[0]-p[0],q[1]-p[1])||1;let a=(q[1]-p[1])/d,b=-(q[0]-p[0])/d;if(a*(m[0]-p[0])+b*(m[1]-p[1])>0){a=-a;b=-b;}return [a,b,a*p[0]+b*p[1]+w];});
+  return O.map((p,i)=>{const e=L[(i+n-1)%n],f=L[i],D=e[0]*f[1]-e[1]*f[0];return Math.abs(D)<1e-9?[p[0]+f[0]*w,p[1]+f[1]*w]:[(e[2]*f[1]-e[1]*f[2])/D,(e[0]*f[2]-e[2]*f[0])/D];});
+}
+function outlineStrips(O,P,most){
+  const out=[],at=(a,b,t)=>[C.lerp(a[0],b[0],t),C.lerp(a[1],b[1],t)];
+  for(let i=0;i<O.length;i++){const j=(i+1)%O.length,k=Math.max(1,Math.ceil(Math.hypot(P[j][0]-P[i][0],P[j][1]-P[i][1])/most));for(let s=0;s<k;s++)out.push([at(O[i],O[j],s/k),at(O[i],O[j],(s+1)/k),at(P[i],P[j],(s+1)/k),at(P[i],P[j],s/k)]);}
+  return out;
+}
 function meshRayField(g,ship,h,b,open){
   const {longAxis:l,widthAxis:u}=C.hatchAxes(h),x0=b[l],x1=b[l+3],len=x1-x0;if(!(len>0))return;
-  const mid=(b[u]+b[u+3])/2,slide=C.slidingHatchSpec(ship,h),full=x=>C.openingHalf(b,x,u),half=x=>slide&&!slide.swapped&&!slide.flap?Math.min(full(x),slide.travel*open):full(x)*open/* #87 a door that parts along the other axis, or a flap, narrows the field evenly while it moves */;
-  const R=C.clamp(Math.min(len,2*Math.max(full(x0),full(x1)))*.1,2.5,12),r=Math.min(R,len/2),sample=(x,v)=>C.openingFieldPoint(ship,h,x,v),inset=h._rayInset||0;
+  const mid=(b[u]+b[u+3])/2,slide=C.slidingHatchSpec(ship,h),cornered=C.openingChamfered(b),full=x=>C.openingEdge(b,x,u),half=x=>slide&&!slide.swapped&&!slide.flap?Math.min(full(x),slide.travel*open):full(x)*open/* #87 a door that parts along the other axis, or a flap, narrows the field evenly while it moves */;
+  const R=C.clamp(Math.min(len,2*Math.max(C.openingHalf(b,x0,u),C.openingHalf(b,x1,u)))*.1,2.5,12),r=Math.min(R,len/2),sample=(x,v)=>C.openingFieldPoint(ship,h,x,v),inset=h._rayInset||0;
   const xs=[x0,x0+r],inner=len-2*r,n=Math.ceil(inner/16);for(let i=1;i<n;i++)xs.push(x0+r+inner*i/n);if(inner>1e-6)xs.push(x1-r);xs.push(x1);
+  // 2026-12-30 cut corners: the field turns where they end, and its lit edge runs along them too (the distance from the slanted side, not only from the ends and the long sides)
+  if(cornered){for(const x of [x0+b[8],x1-b[8]])if(xs.every(v=>Math.abs(v-x)>1e-3))xs.push(x);xs.sort((a,c)=>a-c);}
+  const slants=cornered?C.openingPlanes(b).slice(6).map(({n,d})=>(x,v)=>d-n[l]*x-n[u]*v):null;
   const put=(ps,ts,col,a)=>{if(ps.every(Boolean))quad(g,ps,h.n,ts.map(t=>[C.clamp(t,0,1),0]),col,a);};
   // Field: four columns across (edge, one rim width in, mirrored) at every station.
-  const rows=xs.map(x=>{const hw=half(x),rr=Math.min(R,hw),dx=Math.min(x-x0,x1-x),vs=[-hw,-hw+rr,hw-rr,hw],dv=[0,rr,rr,0];return vs.map((v,j)=>{const p=sample(x,mid+v);return {p:p&&inset?C.sub(p,C.mul(h.n,inset)):p,t:Math.min(dx,dv[j])/R};});});
+  const rows=xs.map(x=>{const hw=half(x),rr=Math.min(R,hw),dx=Math.min(x-x0,x1-x),vs=[-hw,-hw+rr,hw-rr,hw],dv=[0,rr,rr,0];return vs.map((v,j)=>{const p=sample(x,mid+v);return {p:p&&inset?C.sub(p,C.mul(h.n,inset)):p,t:(slants?Math.max(0,Math.min(dx,dv[j],...slants.map(f=>f(x,mid+v)))):Math.min(dx,dv[j]))/R};});});
   for(let i=0;i+1<rows.length;i++)for(let j=0;j<3;j++){const q=[rows[i][j],rows[i+1][j],rows[i+1][j+1],rows[i][j+1]];put(q.map(o=>o.p),q.map(o=>o.t),RAY_FIELD_COL,255);}
   // Halo on the plating along both sides, across both ends and round the corners.
   // A strip that would bridge a step in the plating is left out.
   const W=C.clamp(R*1.6,4,20),rim=(x,v)=>C.openingRimPoint(ship,h,x,v),axis=C.hatchAxes(h).axis;
   const halo=(ps,ts)=>{if(!ps.every(Boolean))return;const lo=Math.min(...ps.map(p=>p[axis])),hi=Math.max(...ps.map(p=>p[axis]));if(hi-lo<=W*.9)quad(g,ps,h.n,ts.map(t=>[t,0]),RAY_HALO_COL,0);};
+  if(cornered){const O=C.openingOutline(b);for(const [p0,p1,q1,q0] of outlineStrips(O,outlineGrown(O,W),16))halo([rim(...p0),rim(...p1),rim(...q1),rim(...q0)],[0,0,1,1]);return;}
   for(const s of [-1,1]){
     for(let i=0;i+1<xs.length;i++){const xa=xs[i],xb=xs[i+1],ea=mid+s*full(xa),eb=mid+s*full(xb);halo([rim(xa,ea),rim(xb,eb),rim(xb,eb+s*W),rim(xa,ea+s*W)],[0,0,1,1]);}
     const x=s<0?x0:x1,hw=full(x),m=Math.max(1,Math.ceil(2*hw/16));
@@ -5778,6 +5812,51 @@ function appendReference(g,id,point,filter,color=WHITE,cuts=[],skinPatches=[],sh
 // Equipment drawn among the structures (sensors, radar, fire control): its own texture and colours, but never ports or lit windows.
 // 2026-12-27 A landing leg: plated as the hull, in its own colour, without windows.
 function bareRange(g,start){for(let i=start;i<g.n;i++){g.uv[i*2]=TURRET_PAINT_UV[0];g.uv[i*2+1]=TURRET_PAINT_UV[1];g.col[i*4+3]=247;}}
+// 2026-12-30 (user「直してマージ」: the windows on engines, cargo containers and wing edges go) Walls nobody lives behind show no lit windows and no
+// ports, in every design: an engine's casing (engineCasingPart), a cargo container, what is lower than a person can stand in (NO_ROOM_M) and a thin
+// wing or fin. The hull itself keeps its windows. Vertex byte 246 is the hull's own plating (251) without windows.
+const NO_ROOM_M=2.5,CARGO_NAME=/コンテナ\s*[0-9０-９-]*\s*(?:[・（の]|$)|\bcontainers?\s*[0-9-]*$/i,THIN_WING=/翼|ひれ|フィン|fin\b|wing/i,ENGINE_CASE=/主機|エンジン|ナセル|(機関|推進)(筒|ポッド)|engine|nacelle/i;
+// The cargo containers: structures set to hold a storage zone (the parts list's 貨物コンテナ is one, whatever it is renamed to), what wholly dresses
+// them (doors, frames, plates within 1 m of their boxes; a storage block over 30 m wide is a piece of the hull), and, with no zone set, what is named a container or
+// a part of one (コンテナ・枠, コンテナの縁; not コンテナ管制室): the GR-75's rows are three meshes, and a zone would change what the ship carries.
+const cargoBoxPart=p=>isStructuralPart(p)&&!C.isHullStructure?.(p)&&(p.zoneFill==='storage'&&!(Math.min(p.s?.[0],p.s?.[1])>30)||(!p.zoneFill||['none','empty'].includes(p.zoneFill))&&CARGO_NAME.test(p.label||''));
+const CARGO_BOXES=new WeakMap();
+function cargoBoxes(ship,rounds){const old=CARGO_BOXES.get(rounds);if(old)return old;const out=[];for(const p of ship?.parts||[])if(p.zoneFill==='storage'&&cargoBoxPart(p)){const b=C.partAABB(p);if(b?.every(Number.isFinite))out.push(b);}CARGO_BOXES.set(rounds,out);return out;}
+function dressesCargo(T,boxes){
+ if(!boxes.length)return false;let last=0;
+ for(let i=0;i<T.length;i+=9){let hit=false;for(let j=0;j<boxes.length&&!hit;j++){const n=(last+j)%boxes.length,b=boxes[n];hit=true;for(let q=0;q<9&&hit;q++){const a=q%3,v=T[i+q];hit=v>=b[a]-1&&v<=b[a+3]+1;}if(hit)last=n;}if(!hit)return false;}
+ return true;
+}
+// Every engine as the round it blows through: centre, the way ahead, width. Two bells side by side in one nacelle (100 m or less) also count as one, as wide as both.
+function engineRounds(ship){
+ const E=[],reach=d=>Math.min(.95*d,.5*d+35);for(const p of ship?.parts||[])if(p.k==='engine'&&p.c&&p.d>0&&!p.surfaceUnplaced)E.push({c:p.c,f:C.mul(C.norm(p.dir||[-1,0,0]),-1),d:p.d,b:p.d,r:reach(p.d)});
+ for(let i=0,n=E.length;i<n;i++)for(let j=i+1;j<n;j++){const a=E[i],b=E[j],l=C.len(C.sub(a.c,b.c));if(l>1.2*Math.max(a.d,b.d)||C.dot(a.f,b.f)<.98)continue;const d=l+(a.d+b.d)/2;if(d>100)continue;E.push({c:C.mul(C.add(a.c,b.c),.5),f:a.f,d,b:Math.max(a.d,b.d),r:reach(d)});}
+ return E;
+}
+// A structure every face of which lies round an engine's axis (within .95 of the bell's width and 35 m of its rim, beyond which there are decks; casings, necks and rings measure .5 to .92; one
+// mesh may dress the engines of both sides) and that begins at the engine. A pod runs up to 12 widths ahead. An engine set in the ship's own hull has
+// for its casing only what goes all the way round it, up to 3.5 widths ahead: a step or a plate beside or over it there is the hull's. A part named after an engine is its casing wherever
+// along the axis it stands, so long as it keeps to that round.
+function engineCasingPart(ship,T,rounds,named=false){
+ if(!rounds.length)return false;let first=Infinity;const used=rounds.map(()=>null),along=[0,0,0];
+ for(let i=0;i<T.length;i+=9){let hit=-1;
+  for(let j=0;j<rounds.length&&hit<0;j++){const e=rounds[j];let k=0;for(;k<3;k++){const q=i+k*3,x=T[q]-e.c[0],y=T[q+1]-e.c[1],z=T[q+2]-e.c[2],a=x*e.f[0]+y*e.f[1]+z*e.f[2];if(a>12*e.d||a<-2*e.d||x*x+y*y+z*z-a*a>e.r**2)break;along[k]=a;}if(k===3)hit=j;}
+  if(hit<0)return false;const e=rounds[hit],lo=Math.min(...along),hi=Math.max(...along),u=used[hit]||={lo,hi,box:[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]};
+  first=Math.min(first,lo/e.b);u.lo=Math.min(u.lo,lo);u.hi=Math.max(u.hi,hi);for(let q=0;q<9;q++){const v=T[i+q],n=q%3;if(v<u.box[n])u.box[n]=v;if(v>u.box[n+3])u.box[n+3]=v;}}
+ return named||first<=3.5&&rounds.every((e,j)=>{const u=used[j];if(!u)return true;const at=a=>!!ship&&C.inHull(ship,C.add(e.c,C.mul(e.f,a)));
+  if(u.hi>3.5*e.b&&at(u.hi))return false;if(!at((u.lo+u.hi)/2))return true;
+  const o=[0,1,2].map(n=>(u.box[n]+u.box[n+3])/2-e.c[n]),a=C.dot(o,e.f);return C.len(C.sub(o,C.mul(e.f,a)))<=.3*e.d;});
+}
+function windowlessPart(ship,p,rounds=engineRounds(ship),draft=null){
+ if(p?.k==='engine')return true;if(p?.k==='wing')return Math.min(...(p.s||[9]))<NO_ROOM_M;
+ if(!p||!isStructuralPart(p)||C.isHullStructure?.(p))return false;
+ if(cargoBoxPart(p))return true;
+ if(THIN_WING.test(p.label||'')&&p.s&&Math.min(...p.s)<NO_ROOM_M)return true;
+ const T=draft||C.structTriangles(p);if(!T?.length)return false;
+ let y0=Infinity,y1=-Infinity;for(let i=1;i<T.length;i+=3){if(T[i]<y0)y0=T[i];if(T[i]>y1)y1=T[i];}
+ return y1-y0<NO_ROOM_M||!draft&&dressesCargo(T,cargoBoxes(ship,rounds))||engineCasingPart(draft?null:ship,T,rounds,ENGINE_CASE.test(p.label||''));
+}
+function windowlessRange(g,start,plain=true){for(let i=start;i<g.n;i++){const k=i*4+3;if(g.col[k]===251)g.col[k]=246;else if(plain&&g.col[k]===255)g.col[k]=250;}}
 function noWindowRange(g,start){for(let i=start;i<g.n;i++){const k=i*4+3;if(g.col[k]!==247&&g.col[k]!==249)g.col[k]=250;}}
 function applyPaletteCodes(g,start,a,tone){
  const pal=(a.palette||[]).map(hex);
@@ -5839,7 +5918,7 @@ function appendEngineSplit(outside,inside,ship,p){
  for(let side=0;side<2;side++){const verts=polys[side],data={pos:Float32Array.from(verts.flatMap(v=>v.slice(1,4))),uv:Float32Array.from(verts.flatMap(v=>v.slice(4))),idx:Uint32Array.from(verts.map((v,i)=>i))};indexedReference(side?inside:outside,data,refTone(d.skinAsset));}
 }
 function meshReferenceParts(ship,ranges,only,opt={}){
- const refStruct=new Geo(16),refEngine=new Geo(16),refPlant=new Geo(16),out={refStruct,refEngine,refPlant};
+ const refStruct=new Geo(16),refEngine=new Geo(16),refPlant=new Geo(16),out={refStruct,refEngine,refPlant},rounds=engineRounds(ship);
  const one=(p,a)=>{
   if(p.k==='engine'){if(opt.preview){const d=C.engineSkinMesh(p);if(d)indexedReference(refEngine,d,refTone(d.skinAsset));}else appendEngineSplit(refEngine,refPlant,ship,p);return;}
   if(isStructuralPart(p)&&!opt.preview&&ship.solidCuts?.some(c=>ship.hull.assembly||c.structures)){p._solidCutShip=ship;hullTriangleMesh(refStruct,equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p)),(p.paint?hex(p.paint):[205,211,216]).map(v=>Math.round(v/2)),40);return;}
@@ -5848,7 +5927,7 @@ function meshReferenceParts(ship,ranges,only,opt={}){
   appendReference(refStruct,p.skinAsset,v=>{const x=v[0]*size[0]*scale,y=v[1]*size[1]*scale,z=v[2]*size[2]*scale;return rigid?C.worldStruct(p,[x,y,z]):C.add(p.c,[x*Math.cos(r)-z*Math.sin(r),y,x*Math.sin(r)+z*Math.cos(r)]);});
   if(p.k==='sensor'||C.FITS[p.k]||p.fireControl)noWindowRange(refStruct,v0);
  };
- for(const p of only||ship.parts){if(p._placementGeometry&&C.isShapePart(p))continue;if(C.isHullStructure?.(p)){const data=p.hullData?.hullSkin?.enabled?C.hullStructureGeometry(ship,p).referenceSkin:null;if(data){const before=geoMarks(out);indexedReference(refStruct,data,refTone(data.asset||p.hullData.hullSkin.asset,p.paint?hex(p.paint):WHITE)/* 2026-11-27 the hull structure's paint colour, as a structure's */);if(ranges)markRanges(ranges,p.id,before,out);}continue;}const a=meshAsset((p.k==='engine'?C.engineAppearance(p):p)?.skinAsset);if(!a||isStructuralPart(p)&&a.plainMetal)continue;const before=geoMarks(out);one(p,a);if(p.paint&&!isStructuralPart(p))for(const k in out)tintFitRange(out[k],before[k]||0,p);/* 2026-11-22 equipment drawn from a reference model takes its own colour */if(ranges)markRanges(ranges,p.id,before,out);}
+ for(const p of only||ship.parts){if(p._placementGeometry&&C.isShapePart(p))continue;if(C.isHullStructure?.(p)){const data=p.hullData?.hullSkin?.enabled?C.hullStructureGeometry(ship,p).referenceSkin:null;if(data){const before=geoMarks(out);indexedReference(refStruct,data,refTone(data.asset||p.hullData.hullSkin.asset,p.paint?hex(p.paint):WHITE)/* 2026-11-27 the hull structure's paint colour, as a structure's */);if(ranges)markRanges(ranges,p.id,before,out);}continue;}const a=meshAsset((p.k==='engine'?C.engineAppearance(p):p)?.skinAsset);if(!a||isStructuralPart(p)&&a.plainMetal)continue;const before=geoMarks(out),v0=refStruct.n;one(p,a);if(refStruct.n>v0&&!opt.preview&&windowlessPart(ship,p,rounds))windowlessRange(refStruct,v0);if(p.paint&&!isStructuralPart(p))for(const k in out)tintFitRange(out[k],before[k]||0,p);/* 2026-11-22 equipment drawn from a reference model takes its own colour */if(ranges)markRanges(ranges,p.id,before,out);}
  return {refStruct,refEngine,refPlant};
 }
 function meshReferenceFits(ship,ranges,only){
@@ -5883,7 +5962,7 @@ function buildPreviewMeshes(ship,parts,fits,opt={}){
  // outlines until the engine returns the clipped solid, in every view mode.
  // Surface-role volumes are diagnostic too, even when backed by an adapter.
  const plain=parts.filter(p=>(p.placement?.pendingGeometry||p.placement?.validationFailed||p.k==='engineCore'||!C.isInternal(p))&&!(p.surfaceRole&&p.surfaceRole!=='weapons'&&p.surfacePatch)).map(p=>(opt.requestedPart||previewRequestedPart)(p));
- for(const p of plain)meshOnePart(out,p,ship,{coded:!!opt.coded,preview:true},glow);
+ const rounds=opt.coded?[]:engineRounds(ship);for(const p of plain)meshWindowedPart(out,p,ship,{coded:!!opt.coded,preview:true},glow,rounds);
  const engines=new Set(plain.filter(p=>p.k==='engine'&&!p.placement?.pendingGeometry&&!p.placement?.validationFailed).map(p=>p.id));
  if(engines.size){const replacements=new Map(plain.map(p=>[p.id,p])),model={...ship,parts:ship.parts.map(p=>replacements.get(p.id)||p)};for(const p of plain)if(!model.parts.some(q=>q.id===p.id))model.parts.push(p);for(const p of C.engineMachineryPaths(model))if(engines.has(p.nozzle))meshOnePart(out,p,model,{coded:!!opt.coded,preview:true},glow);}
  if(opt.coded)for(let i=3;i<g.n*4;i+=4)if(g.col[i]===251)g.col[i]=255;
@@ -8037,6 +8116,6 @@ Renderer.prototype.drawSoldiers = function (m, opt, shade) {
 };
 // ---------- end of soldiers ----------
 
-return {linkSpans, thriftyGL, standGeometry, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landOwners, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, landRead, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTints, GLOBE, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose};
+return {linkSpans, windowlessPart, engineRounds, thriftyGL, standGeometry, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, LAND, YARD, yardOf, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landOwners, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, landRead, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTints, GLOBE, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose};
 })();
 
