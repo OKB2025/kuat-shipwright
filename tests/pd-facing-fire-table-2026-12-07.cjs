@@ -88,7 +88,7 @@ test('M-4 facing share: point defence fires at a salvo the share of its guns tha
 test('Q-9: the spread is the guns\' own, the eye range only ends where a row fires',()=>{
  const p=byEye(profile('armed')),open=copy(p);for(const rows of Object.values(open.gunBandRules))for(const r of rows)delete r.eyeM;
  near(C.bandFireAt(p,1500),C.bandFireAt(open,1500),1e-12,'inside the eye range');assert.equal(C.bandFireAt(p,2500),0);assert.ok(C.bandFireAt(open,2500)>0);
- assert.equal(C.fleetReach(p),Math.max(2000,...p.ionRules.map(r=>r.rangeM)));assert.ok(C.fleetReach(p,{spread:true})>=C.fleetReach(open));
+ assert.equal(C.fleetReach(p),Math.max(2000,...p.ionRules.map(r=>r.rangeM)));assert.equal(C.fleetReach(p,{spread:true}),C.fleetReach(open,{spread:true}));assert.ok(C.fleetReach(p,{flight:true})>=C.fleetReach(open)/* 2026-12-29 (expectation changed; user「ターボレーザーが実際に届いてる距離まで射程を広げて」, docs/turbolaser-reach-2026-12-29.md): the bolts fly on past the range the spread goes by */);
  const eyeOnly=copy(p);eyeOnly.ionArcs=[0,0,0,0,0,0];assert.equal(C.fleetReach(eyeOnly),2000);assert.ok(C.fleetReach(eyeOnly,{spread:true})>2000);
 });
 
