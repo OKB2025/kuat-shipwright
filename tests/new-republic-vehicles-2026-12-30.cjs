@@ -66,3 +66,7 @@ test('in the picture of the battle the door swings down before the men are seen,
  const step = dt => { trial.t += dt;x.dt = dt;run('gsDoors(dt)');return own.door; };let t = 0;while (step(.1) < 1 && t < 5) t += .1;assert.ok(t > .9 && t < 1.4, `open in ${t} s`);for (let i = 0;i < 80;i++) step(.1);assert.equal(own.door, 0, 'and shut again');
  run(`gs.b.units.push({car:'c1',in:null,n:10,order:{type:'mount'},pos:[92,50]})`);for (let i = 0;i < 20;i++) step(.1);assert.equal(own.door, 1, 'it is open for those who come back');
 });
+test('the men who ride in carriers are drawn as their own side\'s: the New Republic\'s partisans, the Imperial Army\'s line', () => {
+ const app = read('js/app.js'), i = app.indexOf('const gsArmy = '), run = side => vm.runInNewContext(`const GS_ARMY={},gs={b:{sides:[{faction:side,role:'attack'}]}},gsFac=f=>f;${app.slice(i, app.indexOf('\n', i))};gsArmy({side:0,sq:'x'})`, {side});
+ assert.equal(run('rebel'), 'partisan');assert.equal(run('empire'), 'line');assert.equal(run('republic'), 'ranger');
+});
