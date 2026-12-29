@@ -20,7 +20,7 @@ test('stronger: the reserve stays behind with its guns silent, and goes in when 
  us(f0)[0].dead=true;us(f0)[0].status='dead';tick(w);assert.equal(R.reliefOn(w,r).st,'in');assert.ok(w.events.some(e=>/予備を投入$/.test(e.text)));assert.equal(R.reliefOn(w,f1),null);
 });
 test('between equals the reserve comes up to just outside the guns with its shields raised, and goes in once the lines are in fire and the shields of ours give way',()=>{
- const {w,G,us}=field({a:3,b:3,roles:['line','line','reserve'],gap:30000});sure(w);const [f0,f1,r]=G(0),front=[f0,f1].flatMap(us),B=w.battles.get(8);tick(w);assert.equal(force(w),'even');assert.equal(R.reliefOn(w,r).st,'wait');assert.equal(r.relief.go,true,'it comes up');
+ const {w,G,us}=field({a:3,b:3,roles:['line','line','reserve'],gap:30000});sure(w);const [f0,f1,r]=G(0),front=[f0,f1].flatMap(us),B=w.battles.get(8);for(const u of us(r))u.pos=[-6000,0,u.pos[2]];/* 6 km behind the others: abreast of them, as it was, it has come as far as it comes (#470) and centimetres decide */tick(w);assert.equal(force(w),'even');assert.equal(R.reliefOn(w,r).st,'wait');assert.equal(r.relief.go,true,'it comes up');
  for(const u of us(r))u.pos=[12000,0,u.pos[2]];tick(w);assert.equal(r.relief.go,false,'18 km off it stands');assert.equal(R.reliefOn(w,r).st,'wait');
  for(const u of front){u.shield=u.shieldMax;delete u.stowed;u.firingAt=us(G(1)[0])[0].id;}tick(w);assert.equal(R.reliefOn(w,r).st,'wait','not yet');for(const u of front)u.shield=u.shieldMax*.5;tick(w);assert.equal(R.reliefOn(w,r).st,'in');assert.ok(front.every(u=>u.raised===B.t0));
 });
