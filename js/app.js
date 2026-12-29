@@ -16879,6 +16879,7 @@ function voyDoctrineClick(d) {
 // 2026-12-28 The 艦隊 column: how the player's fleets fight (docs/fleet-missions-2026-12-28.md): the staff deals out the missions by it, and the action cards come in its order.
 const FLEETDOC_KEY = 'yard.fleetdoctrine.v1';
 // {list: [doctrines the player made], use: {faction: id}}. The four of the factions are there without being kept.
+const voyFleetDoctrines = () => fleetDocStore().list;// the player's own, for the plan before a battle
 function fleetDocStore() { if (voy.fdocs) return voy.fdocs;let o = {};try { o = JSON.parse(LS.get(FLEETDOC_KEY) || '{}') || {}; } catch (e) { /* unreadable: as if none was made */ }return voy.fdocs = {list: (Array.isArray(o.list) ? o.list : []).slice(0, 24).filter(d => d && typeof d.id === 'string').map(d => R.cleanFleetDoctrine(d)), use: o.use && typeof o.use === 'object' ? {...o.use} : {}}; }
 function fleetDocSave() { if (!LS.set(FLEETDOC_KEY, JSON.stringify(fleetDocStore()))) toast('このブラウザでは保存できません。閉じるまでは選んだ通りに戦います'); }
 const fleetDocPresets = () => ['empire', 'republic', 'cis', 'rebel'].map(f => ({...R.cleanFleetDoctrine(null, f), id: 'std:' + f, faction: f}));

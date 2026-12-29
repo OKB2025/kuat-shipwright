@@ -54,6 +54,11 @@ test('the staff deals out: a reserve, craft held outside the guns, a rush where 
  q=draft({A,B},{kind:'control',to:{point:[10000,0,0]}});const keep=Object.values(q.m).filter(m=>m.kind==='keep');assert.ok(keep.length>=2);assert.deepEqual(J(keep[0].to.point),[10000,0,0]);
  q=draft({A,B},{kind:'defend'});assert.ok(Object.values(q.m).filter(m=>m.kind==='keep').length>=2);
 });
+test('before the first contact the plan shows what the staff would give each group, by the doctrine and the ships alone',()=>{
+ const b=battle({A:[['imperial2'],['victory'],['tector'],['vindicator']],B:[['munificent']],ai:[false,true]}),{w}=b;w.battles.clear();for(const g of w.groups.values())delete g.missions;const acts=()=>J(R.stanceInfo(w,0).groups.map(g=>[g.act,g.name,g.why,g.state]));
+ const a=acts();assert.ok(a.every(x=>x[0]&&x[3]==='plan'));const n=a.filter(x=>x[0]==='wait');assert.ok(n.length>=1);assert.match(n[0][2],/^予備。戦力の\d+%$/);assert.ok([...w.groups.values()].every(g=>!g.missions),'nothing is given yet');
+ R.setStance(w,0,{kind:'control',doctrine:{reserve:0}});const c=acts();assert.ok(c.every(x=>x[0]==='keep'),JSON.stringify(c));
+});
 test('a doctrine is made of the player\'s choices and his faction\'s, and never holds more than it may',()=>{
  const e=R.cleanFleetDoctrine(null,'empire'),n=R.cleanFleetDoctrine(null,'rebel');assert.equal(e.reach,'best');assert.equal(e.reserve,30);assert.equal(n.reach,'far');assert.equal(n.lead,'air');
  const d=R.cleanFleetDoctrine({name:'  近くで決める  ',reach:'close',reserve:'40',loss:'nonsense',first:['melee','melee','no such','flank','waves','spoil','delay','screen'],never:['flank']},'empire');
