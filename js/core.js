@@ -32346,7 +32346,7 @@ function supplyLines(w) {
 }
 const supplyFront = (sp, sys) => sp?.front?.get(sys) || null;
 // The line that a ship draws on where it is: that of its system, or in a battle, in the rear, the one that comes up to it.
-const lineFor = (w, sp, u) => engaged(w, u.side, u.sys) ? rearSafe(w, u) ? sp.front?.get(u.sys) || sensorsOn(w) && sp.lines.get(u.sys)/* found since the lines were drawn */ || null : null : trainsKeepOff(w, u) ? null/* an enemy at hand, found or not */ : sp.lines.get(u.sys) || sensorsOn(w) && sp.front?.get(u.sys)/* known to be here, not found yet */ || null;
+const lineFor = (w, sp, u) => engaged(w, u.side, u.sys) ? rearSafe(w, u) ? sp.front?.get(u.sys) || null : null : trainsKeepOff(w, u) ? null/* an enemy at hand, found or not */ : sp.lines.get(u.sys) || sensorsOn(w) && sp.front?.get(u.sys)/* known to be here, not found yet */ || null;
 const supplyAt = (w, side, sys) => w.sides[side]?.supply?.lines.get(sys)?.eff || 0;
 // What a ship lacks, in tonnes of materiel, by kind.
 function supplyNeeds(w, u, ln) {
