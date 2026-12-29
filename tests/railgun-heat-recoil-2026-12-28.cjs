@@ -48,7 +48,7 @@ test('a barrel raised high sends the push into the ground, and the weak charge o
  const D=Math.PI/180;assert.equal(C.kickShare(1,0,true),1);assert.ok(C.kickShare(1,45*D,true)<.4&&C.kickShare(1,65*D,true)<1e-9&&C.kickShare(1,73*D,true)===0);assert.ok(C.kickShare(1,65*D,false)>.4,'under way nothing holds it');rel(C.kickShare(.5,0,true),.5);
  const c=C.shellCharge(5311,824/5311);assert.ok(c.e<.03&&c.h<.001);assert.deepEqual(plain(C.shellCharge(5311,1)),{e:1,h:1});
  // Whatever design it is: a railcannon on a mount that looks up 60° or more throws, any other does not, and a howitzer has a rule of its own.
- const f={k:'claser',boreM:.36,barrelM:7.2,fire:{mode:'rail'}},q=C.shellThrow(f,60);assert.ok(q.mps<900&&q.lob.rangeM>6e4&&q.lob.nearM<1500);assert.equal(C.shellThrow(f,59),null);assert.equal(C.shellThrow({...f,fire:{mode:'howitzer'}},80),null);
+ const f={k:'claser',boreM:.36,barrelM:7.2,fire:{mode:'rail'}},q=C.shellThrow(f,60);assert.ok(q.mps>5000&&q.lob.rangeM>1e6&&q.lob.nearM<2500);/* 2026-12-30 any charge up to the full one (docs/railgun-reach-2026-12-30.md) */assert.equal(C.shellThrow(f,59),null);assert.equal(C.shellThrow({...f,fire:{mode:'howitzer'}},80),null);
  for(const k of ['hag','hag_m'])assert.ok(record(k).guns.some(q=>q.lob&&q.mps>5000&&q.at[0][5]>=65),k);
 });
 
