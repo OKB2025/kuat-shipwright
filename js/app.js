@@ -17480,7 +17480,7 @@ function voyNextName(f, used, rand = Math.random) {
 // forces (任務群) of four to eight ships; every ship has a name. The orders of
 // battle are kept in this browser, one per navy, and the fleet battle sends out
 // the task forces chosen from it.
-const ORBAT_KEY = 'yard.orbat.v1', TG_MIN = 4, TG_MAX = 8;
+const ORBAT_KEY = 'yard.orbat.v1', TG_MIN = 2/* 2026-12-29 (was 4) ships of one class, not a small fleet: three Tectors are a task group */, TG_MAX = 8;
 // Store each embarked blueprint once, even when several squadrons use the same design.
 function voyOrbatJSON(data){
  const designs={},factions={};
@@ -17628,12 +17628,13 @@ function voyShipDemand(sh, faction) {
 function voyShipsTotals(ships) { const t = {people: 0, supply: 0, ships: 0}; for (const sh of ships) { const x = voyShipDemand(sh); t.people += x.people; t.supply += x.supply; t.ships++; } return t; }
 function voyShipsStrength(ships) { let n = 0; for (const sh of ships) { const d = voyShipDesign(sh); if (!d) continue; const u = C.fleetUnit('x', d.key, d.p, 0); n += R.unitStrength(u) + R.airTotals(sh.air).fight * 4; for (const c of sh.carried || []) { const d2 = voyShipDesign(c); if (d2) n += R.unitStrength(C.fleetUnit('x', d2.key, d2.p, 0)); } } return n; }
 // Fleet allowances: total crew (with pilots and troops) and materials. No limit on the number of ships.
+// 2026-12-29 more materials than there were: a ship draws the stores of its planned load now (an Imperial 730,000 t, a Lucrehulk 15.6 million), and 標準 had not room for one Star Destroyer. What limits a fleet is its people.
 const VOY_SCALES = {
- small: {name: '小規模', people: 110000, supply: 140000},
- standard: {name: '標準', people: 260000, supply: 330000},
- large: {name: '大規模', people: 560000, supply: 700000},
+ small: {name: '小規模', people: 110000, supply: 3000000},
+ standard: {name: '標準', people: 260000, supply: 20000000},
+ large: {name: '大規模', people: 560000, supply: 40000000},
  // A fleet built round a super star destroyer: the Executor's own crew is in the millions.
- decisive: {name: '決戦（超大型艦を含む）', people: 9000000, supply: 9000000, dread: true}
+ decisive: {name: '決戦（超大型艦を含む）', people: 9000000, supply: 200000000, dread: true}
 };
 const VOY_SHIP_CAP = 60;   // ships a side (user decision 2026-10-29: 60 at most; was 120)
 // 2026-12-11 the Dreadnought example: the Empire and the Republic (user「派閥は共和国と帝国で」; was Empire, Rebellion and Republic).
@@ -17690,26 +17691,29 @@ const voyRival = f => R.isCustomFaction(f) || !VOY_RIVAL[f] ? R.rivalOf(f) : VOY
 const VOY_FLEET_DOCTRINE = {
  // 2026-12-24 #209 (user「作例はこれを使って」): the classes of the new examples; one-off ships (the Invisible Hand) stay out as before
  // 2026-12-27 (user「作例に加える」) the nine new designs: the Empire's big ships close with the Secutor, its smaller ones go with the escorts, and the New Republic has its first ships
- empire: {caps: ['imperial', 'victory', 'procursator', 'imperial', 'tector', 'onager', 'imperial', 'allegiance', 'secutor'], escorts: ['imperial', 'dreadnaught', 'arquitens_546', 'procursator', 'gladiator', 'kontos', 'ton_falk', 'vindicator', 'enforcer'/* 2026-12-27 (user「イモビライザーの実装に合わせてヴィンディケイターやエンフォーサーなども追加して」) */, 'dreadnaught', 'gozanti'], perTg: 4},
+ empire: {caps: ['imperial', 'victory', 'procursator', 'imperial', 'tector', 'onager', 'imperial', 'allegiance', 'secutor'], escorts: ['imperial', 'dreadnaught', 'arquitens_546', 'procursator', 'gladiator', 'kontos', 'ton_falk', 'vindicator', 'enforcer'/* 2026-12-27 (user「イモビライザーの実装に合わせてヴィンディケイターやエンフォーサーなども追加して」) */, 'dreadnaught', 'gozanti'], mix: 3},
  // 2026-12-27 (user「共和国カラーリングのテクターとインペリアルI(インペレーター級として)」「ヴィクトリーもアーキテンスも共和国側にも追加」「セキューターも共和国カラーで追加」): the Venator stays the mainstay, the heavy ships join in turn
- republic: {caps: ['venator', 'venator', 'imperator', 'victory_republic', 'acclamator', 'venator', 'tector_republic', 'venator', 'secutor_republic'], escorts: ['arquitens_republic', 'provocator'/* user「プロヴォケイターは共和国艦として扱う」 */, 'proclamator'/* 2026-12-28 user「プロクラメイターは共和国艦」 */, 'arquitens', 'reptransport', 'charger_c70'/* 2026-12-27 of the user's small ships, as the three at the end of the Alliance's list */, 'arquitens_republic', 'dreadnaught_vwing']},
- cis: {caps: ['providence', 'recusant', 'providence', 'lucrehulk'], escorts: ['munificent', 'munificent', 'recusant', 'munificent']},
+ republic: {caps: ['venator', 'venator', 'imperator', 'victory_republic', 'venator', 'tector_republic', 'venator', 'secutor_republic'], escorts: ['arquitens_republic', 'provocator'/* user「プロヴォケイターは共和国艦として扱う」 */, 'proclamator'/* 2026-12-28 user「プロクラメイターは共和国艦」 */, 'arquitens', 'reptransport', 'charger_c70'/* 2026-12-27 of the user's small ships, as the three at the end of the Alliance's list */, 'arquitens_republic', 'dreadnaught_vwing']},
+ cis: {mix: 2, caps: ['lucrehulk'/* 2026-12-30 user「通商連合はルクレハルクどこ行った」: the middle of the fleet, the others round it */, 'recusant', 'providence', 'recusant'], escorts: ['munificent', 'munificent', 'recusant', 'munificent']},
  rebel: {caps: ['mc80home', 'mc75', 'republic_sd', 'nebula', 'mc80liberty'], escorts: ['nebulonb', 'cr90', 'hammerhead', 'dp20', 'cr90', 'gr75', 'brahatok', 'mc30c']}
 };
-// v26 Task forces by mission role (R.TF_ROLES): after two battle-line task forces the fleet adds, in the faction's
-// order, a reconnaissance, a raiding, an escort and a reconnaissance-in-force task force made up as below (classes the
-// navy has), and then battle line again. The Alliance puts raiders first; big ships stay with the battle line.
+// v26 Task forces by mission role (R.TF_ROLES). 2026-12-29 (user「任務群は任務によって変わるべきで「小艦隊」では無いので同じ艦種が集まるのでは？」, docs/task-groups-by-mission-2026-12-29.md): each is ships of ONE class, the next of those listed for its job; seq is the order the groups are
+// put into service, four to a combined group: the scouts first (2026-12-30 user「そもそも探すのに主力艦を仕向けるのは軍事運用上間違ってる」「そのために任務群の変更が必要」: every fleet has a group of small fast ships to look for the enemy), the line and what goes with it. The line's classes are caps above and the ships of escorts that fight in the line; the classes listed for no job here go to the screens in turn.
 const VOY_ROLE_TF = {
- empire: {seq: ['line', 'line', 'recon', 'raid', 'reserve', 'escort', 'line', 'reconf'], recon: ['arquitens_546', 'gozanti', 'gozanti', 'arquitens_546'], raid: ['arquitens_546', 'arquitens_546', 'arquitens_546', 'gozanti'], escort: ['arquitens_546', 'gozanti', 'arquitens_546', 'gozanti'], reconf: ['imperial', 'arquitens_546', 'arquitens_546', 'arquitens_546', 'gozanti']},
- republic: {seq: ['line', 'line', 'recon', 'raid', 'reserve', 'escort', 'line', 'reconf'], recon: ['arquitens_republic', 'arquitens_republic', 'arquitens_republic', 'arquitens_republic'], raid: ['acclamator', 'arquitens_republic', 'acclamator', 'arquitens_republic'], escort: ['arquitens_republic', 'dreadnaught_vwing', 'arquitens_republic', 'dreadnaught_vwing'], reconf: ['venator', 'acclamator', 'arquitens_republic', 'arquitens_republic']},
- cis: {seq: ['line', 'line', 'raid', 'recon', 'reserve', 'escort', 'line', 'reconf'], recon: ['munificent', 'munificent', 'munificent', 'munificent'], raid: ['munificent', 'munificent', 'munificent', 'munificent'], escort: ['munificent', 'recusant', 'munificent', 'munificent'], reconf: ['recusant', 'recusant', 'munificent', 'munificent']},
- rebel: {seq: ['line', 'line', 'raid', 'recon', 'raid', 'escort', 'reserve', 'reconf'], recon: ['cr90', 'hammerhead', 'cr90', 'hammerhead'], raid: ['mc30c', 'mc30c', 'cr90', 'cr90'], escort: ['nebulonb', 'cr90', 'nebulonb', 'cr90'], reconf: ['mc75', 'mc30c', 'mc30c', 'nebulonb']}
+ empire: {seq: ['recon', 'line', 'screen', 'line', 'reserve', 'line', 'raid', 'escort', 'line', 'recon', 'screen', 'train', 'air'], screen: ['gladiator', 'arquitens_546'], recon: ['raider_ii', 'vigil', 'arquitens_546'], raid: ['vindicator', 'enforcer', 'kontos'], escort: ['arquitens_546'], air: ['ton_falk'], train: ['gozanti']},
+ republic: {seq: ['recon', 'line', 'screen', 'line', 'reserve', 'line', 'train', 'raid', 'escort', 'line', 'recon', 'screen', 'line'], screen: ['proclamator', 'arquitens_republic'], recon: ['charger_c70', 'arquitens_republic'], raid: ['arquitens_republic'], escort: ['arquitens_republic'], train: ['acclamator']/* user「アクラメイターは護衛艦ではない。輸送と揚陸艦」 */},
+ cis: {seq: ['line', 'line', 'line', 'reserve', 'line', 'raid', 'escort', 'line', 'line', 'air']/* no small ship to look for the enemy: its droid fighters do (R.markScoutAir) */, screen: ['munificent'], raid: ['munificent'], escort: ['munificent']},
+ rebel: {seq: ['recon', 'line', 'screen', 'line', 'reserve', 'raid', 'line', 'escort', 'line', 'recon', 'screen', 'raid', 'train'], screen: ['nebulon_b', 'dp20'], recon: ['cr90', 'hammerhead'], raid: ['mc30c', 'dp20'], escort: ['nebulon_b', 'brahatok'], train: ['gr75']}
 };
+const VOY_SEQ_REST = ['line', 'screen', 'line', 'line'], VOY_JOBS = ['screen', 'recon', 'raid', 'escort', 'air', 'train'], VOY_CTG = 4/* task groups to a combined group */, VOY_GIANT = 3000/* m */, VOY_SETS = 4/* 2026-12-30 user「インペリアル級は居ても4隻セットで2〜4では？」: no more than four groups of one class of the line, as long as there is another */;
+// A design as R.dealGroups reads it. stock: by the use the game's own ships come with, not the player's.
+const voyGroupRow = (d, air = [], stock = false) => R.groupRow({key: d.base || d.key, p: d.p, craft: (air || []).reduce((n, q) => n + (['fighter', 'bomber'].includes(R.CRAFT[q.craft]?.role) ? q.n || 0 : 0), 0), info: stock ? {...d.info, doctrine: C.EXAMPLE_DOCTRINES[d.base || d.key]} : d.info});
 function voyAutoOrbat(faction, scale, rand = Math.random, opt = {}) {
  // (a made faction with no designs of its own sails its base's; the player's saved designs join as the examples do)
  const cap = VOY_SCALES[scale] || VOY_SCALES.standard, pool = opt.stock ? voyStockDesigns().filter(voyMoves)/* 2026-12-28 編成 */ : voyPool().filter(voyMoves), mine = pool.filter(d => voyServes(d, faction)), mb = mine.length ? mine : pool.filter(d => voyServes(d, R.factionBase(faction))), use = mb.length ? mb : pool;
  const memo = new Map(), str = d => { if (!memo.has(d.key)) memo.set(d.key, R.unitStrength(C.fleetUnit('x', d.key, d.p, 0))); return memo.get(d.key); };
- const load = d => voyAutoLoad(d, faction), people = d => voyShipDemand({key: d.key, ...load(d)}).people;
+ // 2026-12-30 The one great ship a fleet is put round (a Lucrehulk) sails with as much of her craft as the fleet has room for: her crew and theirs up to 45 per cent of the allowance, her strength up to half of what is to be matched.
+ const giants = new Map(), load = d => { if (!(d.info.len >= VOY_GIANT)) return voyAutoLoad(d, faction);if (!giants.has(d.key)) { const l = voyAutoLoad(d, faction), worth = a => str(d) + R.airTotals(a).fight * 4, crew = a => voyShipDemand({key: d.key, ...l, air: a}).people;let n = l.air.length;while (n > 0 && (opt.target ? worth(l.air.slice(0, n)) > opt.target * .5 : crew(l.air.slice(0, n)) > cap.people * .45)) n = Math.floor(n * .9);giants.set(d.key, {...l, air: l.air.slice(0, n)}); }const l = giants.get(d.key);return {...l, air: l.air.map(q => ({...q}))}; }, share = d => d.info.len >= VOY_GIANT ? opt.target ? Infinity : cap.people * .5 : cap.people * .3, people = d => voyShipDemand({key: d.key, ...load(d)}).people;
  // 2026-12-27 A design whose use the player chose goes where that says (voyDoctrinePlace), one without as before.
  const place = new Map(use.map(d => [d, voyDoctrinePlace(d)])), isLine = d => place.get(d) ? place.get(d) === 'line' : R.servesCapital(d.info), fights = use.filter(d => d.info.len < 5000 && place.get(d) !== 'aux');
  const normal = fights.length ? fights : use.filter(d => d.info.len < 5000), best = Math.max(0, ...normal.map(str)), supers = cap.dread ? use.filter(d => d.info.len >= 5000 && place.get(d) !== 'aux').sort((a, b) => b.info.len - a.info.len) : [];
@@ -17725,39 +17729,73 @@ function voyAutoOrbat(faction, scale, rand = Math.random, opt = {}) {
  if (doc) { const listed = voyDocKeys(doc), at = (ks, side) => pick(ks).filter(d => !place.get(d) || place.get(d) === side), own = normal.filter(d => d.saveId ? !listed.includes('save:' + d.saveId) : !!place.get(d) && !at(isLine(d) ? doc.caps : doc.escorts, isLine(d) ? 'line' : 'escort').includes(d));
   // (each list's first class leads, then the player's designs, then the rest: so that they sail even in a small fleet)
   const mix = (a, b) => a.length ? [a[0], ...b, ...a.slice(1)] : b;
-  const c2 = mix(at(doc.caps, 'line'), own.filter(isLine)).filter(d => d.info.len < 5000 && people(d) <= cap.people * .3), e2 = mix(at(doc.escorts, 'escort'), own.filter(d => !isLine(d)));
+  const c2 = mix(at(doc.caps, 'line'), own.filter(isLine)).filter(d => d.info.len < 5000 && people(d) <= share(d)), e2 = mix(at(doc.escorts, 'escort'), own.filter(d => !isLine(d)));
   if (c2.length) caps.splice(0, caps.length, ...c2); if (e2.length) escs = e2; }
  // 2026-12-27 A navy left without a line only because the player chose its big ships for something else has none to wait for (below).
- const away = !caps.length && use.some(d => place.get(d) && place.get(d) !== 'line' && d.info.capital && d.info.len < 5000 && people(d) <= cap.people * .3);
+ const away = !caps.length && use.some(d => place.get(d) && place.get(d) !== 'line' && d.info.capital && d.info.len < 5000 && people(d) <= share(d));
  const limit = opt.target ? VOY_SHIP_CAP : Math.min(VOY_SHIP_CAP, opt.cap || 72);
  const ships = [], tgs = [], used = new Set(), tot = {people: 0, supply: 0, str: 0};let ci = 0, ei = 0, done = false;
  const take = d0 => { const d = voyFactionDesign(d0, faction), sh = {id: '', src: d.saveId ? 'save:' + d.saveId : d.key, key: d.key, name: '', ...load(d)}, x = voyShipDemand(sh);
   if (ships.length >= limit) return null;
   if (!opt.target && (tot.people + x.people > cap.people || tot.supply + x.supply > cap.supply)) return null;
   sh.name = voyNextName(faction, used, rand);used.add(sh.name);ships.push(sh);tot.people += x.people;tot.supply += x.supply;tot.str += str(d) + R.airTotals(sh.air).fight * 4;return sh; };
- const roles = [];
- for (let k = 0; k < 60 && !done; k++) {
-  let plan = k === 0 ? supers.slice() : [];
-  const RT = VOY_ROLE_TF[faction], seq = RT?.seq[k] || 'line', held = seq === 'reserve'/* 2026-12-28 made up as the line is, and held behind it */, role0 = held ? 'line' : seq, tpl = role0 !== 'line' ? [...(role0 === 'raid' ? normal.filter(d => place.get(d) && !isLine(d) && d.info.doctrine.roles?.includes('hunter')).slice(0, 2) : []), ...pick(RT[role0]).filter(d => place.get(d) !== 'aux')] : [], role = tpl.length >= 2 ? role0 : 'line';
-  if (role !== 'line') plan = tpl.slice(); else {
-  for (let i = 0; i < (caps.length ? 2 : 0); i++) plan.push(caps[ci++ % caps.length]);
-  // (the Empire lines up its big ships: more Star Destroyers to a group, fewer small escorts)
-  if (VOY_FLEET_DOCTRINE[faction]?.perTg) for (let i = 2; i < VOY_FLEET_DOCTRINE[faction].perTg && caps.length; i++) plan.push(caps[ci++ % caps.length]);
-  while (plan.length < 6 && (escs.length || caps.length)) plan.push(escs.length ? escs[ei++ % escs.length] : caps[ci++ % caps.length]);
+ const roles = [], G = {...(R.GROUPING[opt.stance] || R.GROUPING.attack), ...(R.groupLine(faction) ? {line: R.groupLine(faction)} : {})}, RT = VOY_ROLE_TF[faction] || VOY_ROLE_TF[R.factionBase(faction)] || {}, kind = new Map(), kindOf = d => { if (!kind.has(d)) kind.set(d, voyGroupRow(d, load(d).air, !!opt.stock));return kind.get(d); };
+ // 2026-12-29 What each job is done with. The line: its ships and the ships among the escorts that fight in the line, in turn; the rest by the lists of VOY_ROLE_TF, what is on none of them with the screens.
+ const uniq = l => l.filter((d, i) => l.indexOf(d) === i), inLine = d => !place.get(d) ? kindOf(d).main : place.get(d) === 'line', fit = l => uniq(l).filter(d => place.get(d) !== 'aux' && (opt.target || people(d) <= share(d))), e2 = uniq(escs).filter(d => !caps.includes(d)), jobs = {}, listed = new Set();
+ for (const j of VOY_JOBS) { jobs[j] = fit(pick(RT[j])).filter(d => !place.get(d) || (place.get(d) === 'line') === (j === 'air'));for (const d of jobs[j]) listed.add(d); }
+ const heavy = [], fightsIn = d => place.get(d) === 'line' || !kindOf(d).air && (!listed.has(d) || kindOf(d).roles.some(k => ['line', 'siege'].includes(k)));{ const a = caps.filter(fightsIn), b = escs.filter(d => !caps.includes(d) && inLine(d) && fightsIn(d)), n = Math.max(1, doc?.mix || 1)/* how many groups of its big ships stand in the line for one of its frigates */;for (let i = 0; i < a.length || i < b.length * n; i++) { if (a[i]) heavy.push(a[i]);if (i % n === n - 1 && b[(i + 1) / n - 1]) heavy.push(b[(i + 1) / n - 1]); } }
+ const rest = e2.filter(d => !inLine(d) && !listed.has(d) && !kindOf(d).train);if (rest.length) jobs.screen = uniq([...jobs.screen, ...rest]);jobs.line = heavy;const hunters = e2.filter(d => place.get(d) && !isLine(d) && d.info.doctrine.roles?.includes('hunter'));if (hunters.length) jobs.raid = uniq([...hunters, ...jobs.raid]);
+ const worth = d => str(d) + R.airTotals(load(d).air).fight * 4, sizeOf = (j, d) => j === 'recon' ? G.recon : ['screen', 'raid', 'escort'].includes(j) ? G.light : d.info.len >= VOY_GIANT ? 1 : d.info.len >= 2000 ? 2 : Math.min(G.line, Math.max(4, R.groupLine(faction)));
+ // The groups, one class each, until the allowance or the strength asked for is reached. Where no ship of the line can be had any more the fleet is complete with what goes beside it; a navy with none at all sails its light ships.
+ const turn = new Map(), nextOf = (list, job) => { const all = list.length === (jobs[job] || []).length ? list : (jobs[job] || list).filter(d => list.includes(d)), i = turn.has(job) ? turn.get(job) + 1 : 0;turn.set(job, i);return (all.length ? all : list)[i % (all.length || list.length)]; };
+ let dry = 0;if (cap.dread) jobs.line = uniq([...caps.filter(d => heavy.includes(d)), ...heavy])/* a great fleet has every class of the navy */;const seq = RT.seq || VOY_SEQ_REST, noLine = !heavy.length;
+ if (supers.length) { const tg = supers.map(take).filter(Boolean);if (tg.length) { tgs.push(tg);roles.push('line'); } }
+ for (let k = 0; k < 60 && !done && !(tgs.length >= opt.groups); k++) {
+  const role = seq[k] || VOY_SEQ_REST[(k - seq.length) % VOY_SEQ_REST.length];if (role === 'train' && opt.target && !opt.stock) continue;/* a fleet made up to match another's strength has no transports to guard */const job = role === 'reserve' ? 'line' : role;let list = role === 'reserve' && heavy.length ? [use.find(d => d.key === tgs.find((t, i) => roles[i] === 'line' && !(voyDesign(t[0].key).info.len >= VOY_GIANT))?.[0].src) || heavy[0]]/* the same class as the first of the line: it takes the place of any of them */ : jobs[job] || [];if (noLine && job === 'line') list = jobs.screen.length ? jobs.screen : e2.length ? e2 : normal;if (!list.length) { if (noLine || job !== 'line') continue;break; }
+  if (job === 'line' && !noLine) { const every = list, few = list.filter(d => tgs.filter(t => t[0].src === d.key).length < VOY_SETS);if (few.length) list = few;const g = tgs.filter(t => voyDesign(t[0].key).info.len >= VOY_GIANT).length;if (g >= (opt.target ? Math.max(1, Math.floor(opt.target / 60000)) : cap.people >= 5e6 ? 2 : 1)) { const small = d => !(d.info.len >= VOY_GIANT), l = list.filter(small), m = l.length ? l : every.filter(small);if (m.length) list = m; } }
+  // (the next class of the list of which two at least can be had; to match a strength, first one of which there is room for three)
+  if (opt.target && role === 'line' && !roles.includes('line') && list.length > 1) { const room = list.filter(d => worth(d) * (d.info.len >= VOY_GIANT ? 1 : 3) <= opt.target * 1.1);if (room.length) list = room; }
+  else if (opt.target && role !== 'reserve') { const room = list.filter(d => worth(d) * (d.info.len >= VOY_GIANT ? 1 : 2) <= opt.target * 1.1 - tot.str);if (room.length) list = room; }
+  let tg = [];for (let t = 0; t < list.length && !tg.length && !done; t++) {
+   const d = role === 'reserve' && !noLine ? list[0] : nextOf(list, job), n = sizeOf(noLine && job === 'line' ? 'screen' : job, d), got = [];
+   for (let i = 0; i < n; i++) { if (opt.target && tot.str >= opt.target * .96) { done = true;break; }if (opt.target && ships.length && tot.str + worth(d) > opt.target * 1.1) break;/* one so strong would put the whole fleet past what was asked for */const sh = take(d);if (!sh) break;got.push(sh); }
+   if (got.length < Math.min(2, n) && !done && t + 1 < list.length) for (const sh of got) { ships.splice(ships.indexOf(sh), 1);const x = voyShipDemand(sh);tot.people -= x.people;tot.supply -= x.supply;tot.str -= str(d) + R.airTotals(sh.air).fight * 4;used.delete(sh.name); } else tg = got;
   }
-  const tg = [];for (const d of plan) { if (opt.target && tot.str >= opt.target) { done = true; break; } const sh = take(d); if (sh) tg.push(sh); }
-  // (a big-ship navy forms no group of escorts alone: when its line ships no longer fit, the fleet is complete)
-  if (role === 'line' && VOY_FLEET_DOCTRINE[faction]?.perTg && !away && tg.length && !tg.some(sh => caps.some(d => voyFactionDesign(d, faction).key === sh.key))) { for (const sh of tg) { ships.splice(ships.indexOf(sh), 1); tot.people -= voyShipDemand(sh).people; tot.supply -= voyShipDemand(sh).supply; } break; }
-  if (!tg.length) break;tgs.push(tg);roles.push(held ? 'reserve' : role);if (opt.target && tot.str >= opt.target) done = true;
+  if (!tg.length) { if (job === 'line' && ++dry > 1 || noLine && ++dry > 3 || ships.length >= limit) break;continue; }
+  tgs.push(tg);roles.push(noLine && role === 'reserve' ? 'line' : role);if (dry && tgs.length % VOY_CTG === 0) break;
  }
- if (!ships.length && use.length) { const d = use.slice().sort((a, b) => people(a) - people(b))[0], sh = {id: '', src: d.key, key: d.key, name: voyNextName(faction, used, rand), ...load(d)}; ships.push(sh); tgs.push([sh]); }
- // A last group of fewer than four ships joins the one before it where there is room.
- if (tgs.length > 1 && tgs[tgs.length - 1].length < TG_MIN) { const last = tgs[tgs.length - 1], prev = tgs[tgs.length - 2]; if (prev.length + last.length <= TG_MAX) { prev.push(...tgs.pop()); roles.pop(); } else while (last.length < TG_MIN && prev.length > TG_MIN) last.unshift(prev.pop()); }
+ if (!ships.length && use.length) { const d = use.slice().sort((a, b) => people(a) - people(b))[0], sh = {id: '', src: d.key, key: d.key, name: voyNextName(faction, used, rand), ...load(d)}; ships.push(sh); tgs.push([sh]); roles.push('line'); }
+ // A class that came to one ship only stays at home: a group in service already gets another of its own class for it, where that comes near enough to what is still wanting.
+ for (let i = tgs.length - 1; i > 0; i--) if (tgs[i].length === 1 && !(voyDesign(tgs[i][0].key).info.len >= VOY_GIANT)) {
+  const sh = tgs[i][0], own = tgs.find((t, j) => j !== i && t.length < (roles[j] === 'line' || roles[j] === 'reserve' ? 4 : TG_MAX) && t[0].src === sh.src);if (own) { own.push(...tgs.splice(i, 1)[0]);roles.splice(i, 1);continue; }
+  const v = str(voyDesign(sh.key)) + R.airTotals(sh.air).fight * 4, x = voyShipDemand(sh);tgs.splice(i, 1);roles.splice(i, 1);ships.splice(ships.indexOf(sh), 1);used.delete(sh.name);tot.people -= x.people;tot.supply -= x.supply;tot.str -= v;if (!opt.target) continue;
+  for (let n = 0; n < TG_MAX && opt.target - tot.str > opt.target * .05; n++) { const want = opt.target - tot.str, t = tgs.filter((t, j) => t.length < (roles[j] === 'line' || roles[j] === 'reserve' ? 4 : TG_MAX) && !(voyDesign(t[0].key).info.len >= VOY_GIANT) && str(voyDesign(t[0].key)) <= want * 1.3).sort((a, b) => str(voyDesign(b[0].key)) - str(voyDesign(a[0].key)))[0], d = t && use.find(d => d.key === t[0].src || !!d.saveId && 'save:' + d.saveId === t[0].src), y = d && take(d);if (!y) break;t.push(y); }
+ }
  const ob = {ctgs: [], next: 1};
- tgs.forEach((t, i) => { const c0 = Math.floor(i / 3); if (!ob.ctgs[c0]) ob.ctgs[c0] = {id: voyUid(ob), name: `第${c0 + 1}合同任務群`, tgs: []}; const c = ob.ctgs[c0];
+ tgs.forEach((t, i) => { const c0 = Math.floor(i / VOY_CTG); if (!ob.ctgs[c0]) ob.ctgs[c0] = {id: voyUid(ob), name: `第${c0 + 1}合同任務群`, tgs: []}; const c = ob.ctgs[c0];
   t.sort((a, b) => voyDesign(b.key).info.len - voyDesign(a.key).info.len);
-  c.tgs.push({id: voyUid(ob), name: `第${c0 + 1}${c.tgs.length + 1}任務群`, formation: roles[i] === 'raid' || roles[i] === 'recon' ? 'column' : ['abreast', 'wedge', 'column'][c.tgs.length % 3], role: roles[i] || 'line', ships: t.map(sh => ({...sh, id: voyUid(ob)}))}); });
+  c.tgs.push(R.markMade({id: voyUid(ob), name: `第${c0 + 1}${c.tgs.length + 1}任務群`, formation: R.GROUP_FORM[roles[i]] || ['abreast', 'wedge'][c.tgs.length % 4 >> 1], role: roles[i] || 'line', ships: t.map(sh => ({...sh, id: voyUid(ob)}))}, opt.stance || 'attack')); });
+ // The ships are there; which goes with which is settled by the mission alone, as it is whenever it changes (R.dealGroups).
+ voyRegroup(ob, opt.stance || 'attack', faction, {all: true, reserve: opt.stock ? R.cleanFleetDoctrine(null, faction).reserve : undefined, stock: !!opt.stock});
  return ob;
+}
+// 2026-12-29 The groups the game made up are taken apart and made anew for another mission (R.dealGroups); those the player made or changed (R.tgMade: null) stay as they are, unless he asks for all. How many groups there are now, 0 when there was nothing to do.
+const voyObStance = ob => { const l = voyObTgs(ob).map(R.tgMade).filter(Boolean);return l.find(k => l.every(x => x === k)) || l[0] || null; };
+// o: {all, reserve, stock} (the share held back, the use the game's own ships come with); part: t => a key, groups of different keys are not mixed (in different systems, one going and one not); put(t, old): a new group beside an old one.
+function voyRegroup(ob, stance, fac, o = {}) {
+ const all = o.all, every = voyObTgs(ob).filter(t => t.ships.length && (all || R.tgMade(t)));
+ if (o.part) { const by = new Map();for (const t of every) { const k = o.part(t);if (!by.has(k)) by.set(k, []);by.get(k).push(t); }let n = 0;for (const l of by.values()) n += voyRegroup(ob, stance, fac, {...o, part: null, only: new Set(l.map(t => t.id))});return n; }
+ const pool = o.only ? every.filter(t => o.only.has(t.id)) : every, ships = pool.flatMap(t => t.ships);if (!R.GROUPING[stance] || !ships.length || ships.some(sh => !voyShipDesign(sh))) return 0;
+ const by = new Map(ships.map(sh => [sh.id, sh])), deals = R.dealGroups(ships.map(sh => { const d = voyShipDesign(sh);return {...voyGroupRow(d, sh.air, o.stock), id: sh.id, key: String(d.base || d.key).split('#')[0], str: R.unitStrength(C.fleetUnit('x', d.key, d.p, 0))}; }), {stance, reserve: o.reserve ?? fleetDocOf(fac).reserve, line: R.groupLine(fac)});
+ // (a group keeps its number and its place on the map with most of its ships)
+ const left = pool.slice(), out = R.groupOrder4(deals).map(d => { const g = left.map(t => ({t, n: t.ships.filter(sh => d.ids.includes(sh.id)).length})).filter(x => x.n).sort((a, b) => b.n - a.n)[0]?.t;if (g) left.splice(left.indexOf(g), 1);return {d, t: g}; }), home = ob.ctgs.filter(c => c.tgs.some(t => pool.includes(t)));
+ for (const c of home) c.tgs = c.tgs.filter(t => !pool.includes(t));const names = new Set(voyObTgs(ob).map(t => t.name));for (const x of out) if (x.t?.customName) names.add(x.t.name);
+ out.forEach(({d, t}, i) => {
+  const no = Math.floor(i / VOY_CTG);if (!home[no]) { const c = {id: voyUid(ob), name: `第${ob.ctgs.length + 1}合同任務群`, tgs: []};ob.ctgs.push(c);home[no] = c; }const c = home[no], cn = ob.ctgs.indexOf(c) + 1;let n = 1;while (names.has(`第${cn}${n}任務群`)) n++;const name = t?.customName ? t.name : `第${cn}${n}任務群`;names.add(name);
+  const x = {...(t || {id: voyUid(ob)}), name, role: d.role, formation: R.GROUP_FORM[d.role] || (i % 2 ? 'wedge' : 'abreast'), ships: d.ids.map(id => by.get(id))};delete x.cadre;delete x.made;c.tgs.push(R.markMade(x, stance));if (!t) o.put?.(x, pool[0]);
+ });
+ R.markScoutAir(ships, {stance, alone: !deals.some(d => d.role === 'recon')});/* 2026-12-30 */
+ ob.ctgs = ob.ctgs.filter(c => c.tgs.length || !home.includes(c));return out.length;
 }
 // The opponent first offered: the usual rival, unless its whole navy (as many ships as
 // the battle can carry) still falls well short of our fleet; then the next that can match it.
@@ -17944,10 +17982,16 @@ function voyOrbQuickHTML(s, ob) {
  const pic = (d, x) => d?.src === 'example' || exampleOf(x?.src || x?.key || d?.key) ? shipPic(exampleOf(x?.src) ? x.src : exampleOf(x?.key) ? x.key : d.key) : '';
  const act = sh && now ? `<div class="obq-act" data-tg="${sh.t.id}" data-ship="${sh.sh.id}"><b>${voyNameHTML(sh.sh)}</b>${sh.t.ships[0] === sh.sh ? '<i>旗艦</i>' : '<button type="button" class="btn sm" data-ob="lead">旗艦に</button>'}<button type="button" class="btn sm" data-ob="shipdup">もう1隻</button><button type="button" class="btn sm" data-ob="air">航空</button><button type="button" class="btn sm" data-ob="ground">陸戦</button><button type="button" class="btn sm" data-ob="shipdel">外す</button></div>` : '';
  return `<section class="obq voy-wide"><div class="obq-pool"><div class="obq-h"><b>押すと右の部隊に入る</b><button type="button" class="btn sm ghost" data-obq="all" aria-pressed="${obq.all}">全陣営</button></div><div class="obq-grid">${pool.map(d => `<button type="button" class="gal-card" data-obq="add:${esc(d.saveId ? 'save:' + d.saveId : d.key)}">${pic(d)}<span><b${d.saveId ? ' data-l10n-skip' : ''}>${esc(voyShort(d.name))}</b><small>${fLen(d.info.len)}</small></span></button>`).join('') || '<p class="muted">この陣営の艦がありません。</p>'}</div></div>
- <div class="obq-tgs">${ob.ctgs.map(c => c.tgs.map(t => `<div class="obq-tg${t === now ? ' on' : ''}" data-ctg="${c.id}"><button type="button" class="obq-pick" data-obq="tg:${t.id}" aria-pressed="${t === now}"><b>${voyNameHTML(t)}</b><small>${t.ships.length} / ${TG_MAX} 隻</small></button><div class="obq-row">${t.ships.map((x, i) => `<button type="button" class="obq-ship${sh?.sh === x ? ' on' : ''}" data-obq="ship:${x.id}" title="${esc(voyDisplayName(x))}">${pic(voyShipDesign(x), x)}<small${i ? '' : ' class="flag"'}>${i ? '' : '旗 '}${esc(voyShort(voyShipDesign(x)?.name || '準備中…'))}</small></button>`).join('') + obq.wait.filter(x => x.t === t.id).map(x => `<span class="obq-ship wait">${exampleOf(x.key) ? shipPic(x.key) : ''}<small>準備中…</small></span>`).join('') || '<span class="muted">左の艦を押すと入ります</span>'}</div>${sh?.t === t ? act : ''}</div>`).join('') + `<div data-ctg="${c.id}"><button type="button" class="btn obq-new" data-ob="tgadd">＋ 任務群を追加</button></div>`).join('') + (ob.ctgs.length ? fmB('add1:' + voyEdSide(s), fmIc('plus', 17) + '編成から足す') : '') || '<button type="button" class="btn obq-new" data-voy="ctgadd">＋ 合同任務群を追加</button>'}</div></section>`;
+ <div class="obq-tgs">${voyDealHTML(ob)}${ob.ctgs.map(c => c.tgs.map(t => `<div class="obq-tg${t === now ? ' on' : ''}" data-ctg="${c.id}"><button type="button" class="obq-pick" data-obq="tg:${t.id}" aria-pressed="${t === now}"><b>${voyNameHTML(t)}</b><small>${t.role ? `<span>${esc(R.TF_ROLES[t.role] || '')}</span> · ` : ''}<span>${t.ships.length} / ${TG_MAX} 隻</span>${(n => n ? ` · <span>偵察機 ${n}機</span>` : '')(t.ships.reduce((n, x) => n + (x.air || []).reduce((n, q) => n + (q.scout ? q.n : 0), 0), 0))}${R.tgMade(t) ? '' : ' · <span>自分で編成</span>'}</small></button><div class="obq-row">${t.ships.map((x, i) => `<button type="button" class="obq-ship${sh?.sh === x ? ' on' : ''}" data-obq="ship:${x.id}" title="${esc(voyDisplayName(x))}">${pic(voyShipDesign(x), x)}<small${i ? '' : ' class="flag"'}>${i ? '' : '旗 '}${esc(voyShort(voyShipDesign(x)?.name || '準備中…'))}</small></button>`).join('') + obq.wait.filter(x => x.t === t.id).map(x => `<span class="obq-ship wait">${exampleOf(x.key) ? shipPic(x.key) : ''}<small>準備中…</small></span>`).join('') || '<span class="muted">左の艦を押すと入ります</span>'}</div>${sh?.t === t ? act : ''}</div>`).join('') + `<div data-ctg="${c.id}"><button type="button" class="btn obq-new" data-ob="tgadd">＋ 任務群を追加</button></div>`).join('') + (ob.ctgs.length ? fmB('add1:' + voyEdSide(s), fmIc('plus', 17) + '編成から足す') : '') || '<button type="button" class="btn obq-new" data-voy="ctgadd">＋ 合同任務群を追加</button>'}</div></section>`;
+}
+// The mission the groups are made for: a press makes the game's own groups anew.
+function voyDealHTML(ob) {
+ const tgs = voyObTgs(ob).filter(t => t.ships.length), made = tgs.filter(R.tgMade), now = voyObStance(ob);if (!tgs.length) return '';
+ return `<div class="obq-deal"><p><b>任務に合わせて組む</b><small>${made.length === tgs.length ? '同じ級の艦を、任務ごとの群にまとめます' : made.length ? '自分で編成した群は、そのまま残します' : '自分で編成した群だけです。組み替えません'}</small></p><div class="seg" role="group" aria-label="任務に合わせて組む">${Object.entries(R.STANCES).map(([k, x]) => `<button type="button" data-obq="deal:${k}" aria-pressed="${now === k}"${made.length ? '' : ' disabled'}>${x.name}</button>`).join('')}</div>${made.length < tgs.length ? '<button type="button" class="btn sm ghost" data-obq="dealall">全部の艦を組み直す</button>' : ''}</div>`;
 }
 function voyOrbQuickPress(k) {
  const s = voy.setup, ob = voyEdOb(s), i = k.indexOf(':'), a = i < 0 ? k : k.slice(0, i), v = k.slice(i + 1), t = voyObTgs(ob).find(x => x.id === obq.tg);
+ if (a === 'deal' || a === 'dealall') { if (obq.wait.length) { toast('艦の準備が終わってから組み直せます');return; }if (a === 'dealall' && !obq.sure) { obq.sure = true;toast('自分で編成した群も組み替えます。もう一度押すと実行します');return; }obq.sure = false;const kind = a === 'deal' ? v : voyObStance(ob) || 'attack', sel = voySideSel(s, voyEdSide(s)) || {}, n = voyRegroup(ob, kind, voyEdFac(s), {all: a === 'dealall', part: t => (sel[t.id] === false ? 'x' : '') + (voy.msn ? msAt(MS, t.id) : ''), put: (t, old) => { if (sel[old.id] === false) sel[t.id] = false;if (voy.msn && MS.at?.[old.id]) MS.at[t.id] = MS.at[old.id]; }});if (n) { obq.tg = obq.ship = null;toast(`「${R.STANCES[kind].name}」に合わせて${n}群に組みました`);voyObChanged(); }return; }obq.sure = false;
  if (a === 'all') { obq.all = !obq.all; obq.top = obq.left = 0; } else if (a === 'tg') { obq.tg = v; obq.ship = null; } else if (a === 'ship') { const f = voyFindShip(v); obq.ship = obq.ship === v ? null : v; if (f) obq.tg = f.t.id; }
  else if (a === 'add') { if (!t) return; if (t.ships.length + obq.wait.filter(x => x.t === t.id).length >= TG_MAX) { toast(`任務群は${TG_MAX}隻までです`); return; } const w = {t: t.id, key: v}; obq.ship = null; obq.wait.push(w); const done = () => { const i = obq.wait.indexOf(w); if (i >= 0) obq.wait.splice(i, 1); if (voy.open && voy.screen === 'setup' && voy.setup === s) voyRenderSetup(); }; voyObAddShip(t, v).then(done, e => { console.error(e); toast('艦を準備できません：' + esc(e.message || e)); done(); }); }
  voyRenderSetup();
@@ -18603,7 +18647,7 @@ const facNew = () => 'u_' + Date.now().toString(36) + Math.floor(Math.random() *
 // The voyage's own tables for a made faction: its fleet doctrine (the design lists お任せ draws from).
 function voyFactionInstall(raw) {
  const d = R.registerFaction(raw);if (!d) return null;
- VOY_FLEET_DOCTRINE[d.id] = {caps: d.fleet.caps.slice(), escorts: d.fleet.escorts.slice(), recon: d.fleet.recon.slice(), ...(d.fleet.perTg ? {perTg: d.fleet.perTg} : {}), custom: true};
+ VOY_FLEET_DOCTRINE[d.id] = {caps: d.fleet.caps.slice(), escorts: d.fleet.escorts.slice(), recon: d.fleet.recon.slice(), ...(d.fleet.perTg ? {perTg: d.fleet.perTg} : {}), mix: VOY_FLEET_DOCTRINE[R.factionBase(d.id)]?.mix, custom: true};
  // (task forces by role, VOY_ROLE_TF: the base's sequence, raiders and escorts, with the faction's own recon list as its
  // reconnaissance task forces; the strategic AI's temper and convoys follow the base in Rts, factionBase)
  { const b = VOY_ROLE_TF[d.base]; if (b) VOY_ROLE_TF[d.id] = {...JSON.parse(JSON.stringify(b)), ...(d.fleet.recon.length ? {recon: d.fleet.recon.slice()} : {})}; else delete VOY_ROLE_TF[d.id]; }
@@ -18659,8 +18703,8 @@ function voyFactionHTML(s) {
    <div class="voy-row"><label>AIの方針<select data-fx="strategy">${Object.entries(R.AI_STRATEGY).map(([k, v]) => `<option value="${k}" ${d.strategy === k ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label><label>航空ドクトリン<select data-fx="air"><option value="standard" ${d.air === 'standard' ? 'selected' : ''}>${esc(R.AIR_DOCTRINES.standard)}</option><option value="strip" ${d.air === 'strip' ? 'selected' : ''}>${esc(R.AIR_DOCTRINES.strip)}</option></select></label><label>艦名<select data-fx="names">${Object.entries(FAC_NAME_POOLS).map(([k, v]) => `<option value="${k}" ${d.names === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label></div>
    <p class="note">元にする陣営は、表のない部分（砲火の色・砲声・ドロイドの格納）にも使われます。</p></section>
   <section class="voy-card voy-wide fac-card"><h3>艦隊の編成（お任せ編成）</h3>${FAC_LISTS.map(([k, name]) => `<p class="field-label">${esc(name)}</p>${chips(k)}`).join('')}
-   <div class="voy-row"><label>任務群あたりの主力艦<select data-fx="perTg"><option value="0" ${!d.fleet.perTg ? 'selected' : ''}>2隻（標準）</option>${[3, 4, 5, 6].map(n => `<option value="${n}" ${d.fleet.perTg === n ? 'selected' : ''}>${n}隻</option>`).join('')}</select></label></div>
-   <p class="note">お任せ編成では、戦列任務群ごとに「任務群あたりの主力艦」で指定した隻数を目安に、一覧の順に主力艦を選びます。残りの枠には護衛艦を優先して配備します。任務群の役割（戦列・偵察・襲撃・護衛・威力偵察）の順番と襲撃・護衛の艦級は元にする陣営のものを使い、偵察任務群はこの陣営の偵察の一覧から作ります。この陣営に所属させた自作の設計（全陣営の設計も）は、例の艦と同じく一覧とお任せ編成に加わります。</p></section>
+   <div class="voy-row"><label>任務群あたりの主力艦<select data-fx="perTg"><option value="0" ${!d.fleet.perTg ? 'selected' : ''}>任務に合わせる（標準）</option>${[3, 4, 5, 6].map(n => `<option value="${n}" ${d.fleet.perTg === n ? 'selected' : ''}>${n}隻</option>`).join('')}</select></label></div>
+   <p class="note">お任せ編成では、1つの任務群に1つの級の艦を集めます。主力の任務群は「任務群あたりの主力艦」の隻数を目安に、一覧の順に級を選びます。護衛艦の一覧の級は、艦隊の護衛などの任務群になります。任務群の役割の順番と、襲撃・補給線の護衛に使う級は元にする陣営のものを使い、偵察任務群はこの陣営の偵察の一覧から作ります。この陣営に所属させた自作の設計（全陣営の設計も）は、例の艦と同じく一覧とお任せ編成に加わります。</p></section>
   <section class="voy-card fac-card"><h3>艦載機</h3><div class="voy-row fac-craft">${[0, 1, 2, 3, 4, 5].map(i => foldPick(`<select data-fxcraft="${i}" aria-label="飛行隊 ${i + 1}"><option value="">—</option>${voyCraftOptions(([k, c]) => `<option value="${k}" ${d.craft[i] === k ? 'selected' : ''}>${esc(c.name)}</option>`, d.base)}</select>`)).join('')}</div><p class="note">キャリアに搭載する機種を飛行隊ごとに選びます。1個飛行隊は6個中隊です。艦の設計で搭載機が指定されている場合は、その指定を優先します。</p></section>
   <section class="voy-card fac-card"><h3>地上部隊</h3><div class="voy-row"><label>連隊の名前<input data-fx="gname" maxlength="30" value="${esc(d.ground.name)}"></label></div><div class="voy-row">${d.ground.companies.map((t, i) => `<select data-fxco="${i}" aria-label="${'ABCDEF'[i]}中隊">${Object.entries(R.COMPANY_TYPES).map(([k, v]) => `<option value="${k}" ${t === k ? 'selected' : ''}>${'ABCDEF'[i]}：${esc(v)}</option>`).join('')}</select>`).join('')}</div>
    ${types.map(t => `<p class="field-label">${esc(R.COMPANY_TYPES[t])}の車両</p>${vehChips(t)}`).join('')}</section>
@@ -18757,7 +18801,7 @@ async function voyStartBattle() {
  if(voy.setup!==s)return;
  if(R.scenarioCosts(sc,voyShipDesign).some(c=>c.over)){toast('再計算した艦隊費用が上限を超えています。編成を変更してください');voyRenderSetup();return;}
  const designs = [...new Set(voy.designs.values())].filter(d=>!d.p?.catalogOnly).map(d => ({key: d.key, name: d.name, p: d.p, info: d.info}));
- voy.w = R.scenarioWorld(sc, designs, voyShipDesign, {formations: voyFormStore(), staff: [fleetDocOf(s.own), null]/* 2026-12-28 both sides are led by missions; the enemy by its faction's doctrine */});voy.w.onHit = voyOnHit;
+ voy.w = R.scenarioWorld(sc, designs, voyShipDesign, {formations: voyFormStore(), stance: [voyObStance(voySideOb(s, 0)), null]/* 2026-12-29 the mission its groups were made for */, staff: [fleetDocOf(s.own), null]/* 2026-12-28 both sides are led by missions; the enemy by its faction's doctrine */});voy.w.onHit = voyOnHit;
  // v26 with the supply ships and escorts the sides' convoys may bring in (their models are warmed with the fleet's)
  const kit = sd => R.convoyKit(sd.faction), convoyKeys = (voy.w.sides || []).flatMap(sd => kit(sd) ? [...kit(sd).ships, ...kit(sd).escorts, kit(sd).big].filter(x => x && voy.w.designs?.has(x)) : []);
  const keys = [...new Set([...voy.w.units.values()].map(u => u.design).concat(convoyKeys))];
@@ -22735,7 +22779,7 @@ window.addEventListener('ks-language-change',()=>{
 });
 // ---------- 2026-12-28 編成: task groups, air wings and ground forces made on their own (user「ここで任務群の編成や航空隊の編成、地上部隊の編成を作り」「いまあるスターウォーズの各陣営のものは元々作っておく」「艦隊戦はこれらを組み合わせてる感じ」「1 反映する」) ----------
 // docs/formations-sandbox-2026-12-28.md. The data and the links to what uses a unit are R's (normalizeCadre, syncCadres). The four navies' own (標準) are made here from the tables the fleets of お任せ are made from, so they follow them; they are only copied, never changed.
-const CADRE_KEY = 'yard.cadres.v1', CADRE_MAX = 200, CADRE_AIR = {n: 12, squads: 6}, CADRE_ROLE = {line: '主力', recon: '偵察', raid: '襲撃', escort: '護衛', reconf: '強行偵察'};
+const CADRE_KEY = 'yard.cadres.v1', CADRE_MAX = 200, CADRE_AIR = {n: 12, squads: 6}, CADRE_ROLE = {line: '主力', screen: '護衛', air: 'キャリア', train: '輸送揚陸', recon: '偵察', raid: '襲撃', escort: '補給線護衛', reconf: '強行偵察'};
 // The names in katakana (user's screens「カタカナで」), by the example's key; in English the game's own names stand.
 const KANA_NAMES = {
  lucrehulk: 'ルクレハルク級', invisible_hand: 'インヴィジブル・ハンド', recusant: 'レキュザント級', providence: 'プロヴィデンス級', munificent: 'ミュニフィセント級', c9979_lander: 'C-9979上陸艇', munificent_container: 'ミュニフィセント級コンテナ型', container_transport: 'コンテナ輸送船', freighter_spacecraft: '貨物船', bulk_freighter: 'バルク貨物船', aril_freighter: 'アリル貨物船', cargo_spaceship: '貨物宇宙船',
@@ -22766,8 +22810,8 @@ function voyStdCadres(f) {
  const memo = f + (R.isCustomFaction(f) ? JSON.stringify(R.factionDef(f)) : ''); if (cadreStd.has(memo)) return cadreStd.get(memo);
  voyEnsureExamples(); const out = [], base = R.factionBase(f), add = (kind, key, name, body) => { const u = R.normalizeCadre({id: `std:${f}:${kind}:${key}`, kind, name, faction: f, body}); if (u && (kind === 'tg' ? u.body.ships : u.body).length) out.push({...u, std: true}); };
  // task groups: those of the navy's own fleets, one of each make
- const tgs = voyObTgs(voyAutoOrbat(f, 'large', R.rng(7), {target: 1e12, stock: true})).filter(t => t.ships.length >= TG_MIN), seen = new Set(), by = {}; for (const t of tgs) { const k = t.ships.map(sh => sh.src).sort().join(); if (seen.has(k)) continue; seen.add(k); (by[t.role || 'line'] ||= []).push(t); }
- for (const [r, name] of Object.entries(CADRE_ROLE)) (by[r] || []).slice(0, r === 'line' ? 4 : 2).forEach((t, i, all) => add('tg', r + (i + 1), `${name}任務群${all.length > 1 ? ' ' + (i + 1) : ''}`, t));
+ const tgs = voyObTgs(voyAutoOrbat(f, 'large', R.rng(7), {target: 1e12, stock: true})).filter(t => t.ships.length >= TG_MIN), seen = new Set(), by = {}; for (const t of tgs) { const k = [t.role, ...t.ships.map(sh => sh.src)].join(); if (seen.has(k)) continue; seen.add(k); (by[t.role || 'line'] ||= []).push(t); }
+ for (const [r, name] of Object.entries(CADRE_ROLE)) (by[r] || []).slice(0, r === 'line' ? 4 : 2).forEach((t, i, all) => add('tg', r + '-' + (i + 1)/* 2026-12-29 new keys: a fleet kept with one of the mixed groups of before keeps its ships */, `${name}任務群${all.length > 1 ? ' ' + (i + 1) : ''}`, t));
  // ground forces: its armies' battle groups and its regiment
  const forces = [...GD.armiesOf(f).filter(k => GD.ARMIES[k].base === base).map(k => [k, GD.makeArmy(f, k)]), ['regiment', R.makeRegiment(f, (R.REGIMENT_TEMPLATES[f] || R.REGIMENT_TEMPLATES[base])?.name, R.REGIMENT_TEMPLATES[f] || R.REGIMENT_TEMPLATES[base])], ...(base === 'empire' ? [['storm', R.makeRegiment(f, R.STORM_REGIMENT.name, R.STORM_REGIMENT)]] : [])].filter(x => x[1]);
  // air wings of six squadrons, from the craft it flies
@@ -22830,7 +22874,7 @@ function voyFoeByHand(s) {
 function voyCadreJoin(s, side, u) {
  if (!voy.msn && (side ? voyFoeTgs(s).flatMap(t => t.ships) : voySortieShips(s)).length + u.body.ships.length > VOY_SHIP_CAP) { toast(`${side ? '敵' : '自軍'}は${VOY_SHIP_CAP}隻までです。先に任務群を外してください`); return null; }
  if (side) voyFoeByHand(s);
- const ob = voySideOb(s, side), f = side ? s.foe : s.own, c = ob.ctgs.find(c => c.tgs.length < 3) || (ob.ctgs.push({id: voyUid(ob), name: `第${ob.ctgs.length + 1}合同任務群`, tgs: []}), ob.ctgs[ob.ctgs.length - 1]), t = {id: voyUid(ob), name: u.name, formation: u.body.formation, ships: []}, used = new Set(voyObShips(ob).map(x => x.name));
+ const ob = voySideOb(s, side), f = side ? s.foe : s.own, c = ob.ctgs.find(c => c.tgs.length < VOY_CTG) || (ob.ctgs.push({id: voyUid(ob), name: `第${ob.ctgs.length + 1}合同任務群`, tgs: []}), ob.ctgs[ob.ctgs.length - 1]), t = {id: voyUid(ob), name: u.name, formation: u.body.formation, ships: []}, used = new Set(voyObShips(ob).map(x => x.name));
  R.putCadreTg(t, u, {uid: () => voyUid(ob), name: () => { const n = voyNextName(f, used); used.add(n); return n; }}); if (voy.msn) R.freeCadres({ctgs: [{tgs: [t]}]}); c.tgs.push(t);
  if (!voy.msn) voyCadreScale(s); voyEnsureDesigns(ob); return t;
 }
@@ -23121,10 +23165,10 @@ function msTrimOb(ob, maxTgs = Infinity, maxShips = Infinity) {
  let n = 0, k = 0;for (const c of ob.ctgs) c.tgs = c.tgs.filter(t => { if (k >= maxTgs || n && n + t.ships.length > maxShips) return false; n += t.ships.length; k++; return true; });
  ob.ctgs = ob.ctgs.filter(c => c.tgs.length);return ob;
 }
-// The starting fleet: the navy's task groups as お任せ makes them up (two line ships and their escorts each, with
+// The starting fleet: the navy's task groups as お任せ makes them up (one class each: the line, its screen, a reserve and a group to scout or raid, with
 // the class's canon air wing and troops), startTgs of them — the same size for every navy, not cut by the allowance
 // of crews and stores that balances the custom battle.
-function msStartFleet(faction) { return msTrimOb(voyAutoOrbat(faction, 'standard', Math.random, {target: 1e12}), MS_RULES.startTgs); }
+function msStartFleet(faction) { return voyAutoOrbat(faction, 'standard', Math.random, {target: 1e12, groups: MS_RULES.startTgs}); }
 // The mission is kept in this browser compressed (pack: 'z1:' deflate, or 'j1:' JSON where the browser cannot
 // compress): a Separatist fleet's droid regiments alone come to megabytes of JSON. Reading it back is asynchronous, so
 // the title's 続きから waits for it (msLoad returns null until then and the title is drawn again when it is in).
@@ -23196,7 +23240,7 @@ const msSizeK = len => C.clamp(Math.sqrt((len || 300) / 1000), .5, 2.5);
 const msAt = (st, tgId) => st.at[tgId] || st.home;
 const msSysName = k => Galaxy.BY[k]?.name || SYSTEMS[k]?.name || k || '';
 function msFindShip(st, id) { for (const c of st.ob.ctgs) for (const t of c.tgs) for (const sh of t.ships) if (sh.id === id) return {c, t, sh}; return null; }
-function msRemoveShip(st, f) { const i = f.t.ships.indexOf(f.sh); if (i >= 0) f.t.ships.splice(i, 1); }
+function msRemoveShip(st, f) { const i = f.t.ships.indexOf(f.sh), made = R.tgMade(f.t); if (i >= 0) f.t.ships.splice(i, 1); if (made) R.markMade(f.t, made);/* 2026-12-29 a loss is no change of the player's */ }
 const msReadyShips = t => t.ships.filter(sh => !sh.dock && voyShipDesign(sh));
 // A group sails at the pace of its slowest hyperdrive (a ship without one is carried along at class 2).
 function msHyper(ships) { const hs = ships.map(sh => voyShipDesign(sh)?.info?.hyper).filter(v => v > 0); return hs.length ? Math.max(...hs) : 2; }
@@ -24284,14 +24328,14 @@ async function msBattleGo() {
  hideTitle();voy.saves = await Store.list().catch(() => voy.saves || []);
  // The ships ready now sail (one whose repair ends on the way stays behind); the clock runs on by the longest passage
  // (the enemy fleet waits for them).
- const pick = new Set(tgs.map(t => t.id)), obF = {ctgs: st.ob.ctgs.map(c => ({id: c.id, name: c.name, tgs: c.tgs.map(t => ({id: t.id, name: t.name, formation: t.formation, ...(t.role ? {role: t.role} : {}), ships: pick.has(t.id) ? t.ships.filter(sh => !sh.dock && voyShipDesign(sh)) : []}))}))};
+ const pick = new Set(tgs.map(t => t.id)), obF = {ctgs: st.ob.ctgs.map(c => ({id: c.id, name: c.name, tgs: c.tgs.map(t => ({id: t.id, name: t.name, formation: t.formation, ...(t.role ? {role: t.role} : {}), made: R.tgMade(t), ships: pick.has(t.id) ? t.ships.filter(sh => !sh.dock && voyShipDesign(sh)) : []}))}))};for (const t of voyObTgs(obF)) if (t.made) R.markMade(t, t.made);/* 2026-12-29 (a ship in dock does not make the group the player's own) */const stance0 = voyObStance({ctgs: [{tgs: voyObTgs(obF).filter(t => t.ships.length)}]});
  msAdvance(st, eta, f.id);for (const t of tgs){st.at[t.id] = f.sys;if(st.navigation)delete st.navigation[t.id];}
  const sortie = voyObTgs(obF).filter(t => pick.has(t.id) && t.ships.length);
  const own = voyBattleOrbat(obF, sortie, st.faction), enemy = voyBattleOrbat(foeOb, voyObTgs(foeOb), f.faction);
  const keys = [...new Set([own, enemy].flatMap(o => o.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.flatMap(x => [x.design, ...(x.carried || []).map(y => y.design)])))))], designs = keys.map(voyDesign).filter(Boolean).map(d => ({key: d.key, name: d.name, p: d.p, info: d.info}));
  const seed = (Math.random() * 1e6) | 0, sector = R.makeSector(f.sys, seed), ownStart = from !== f.sys ? msOwnStart(sector, msWayDir(f.sys, from)) : null;
  if (ownStart != null) sector.starts = {...(sector.starts || {}), [st.faction]: ownStart};
- const w = R.createWorld({sector, seed, region: f.sys, era: st.era, designs, sides: [{faction: st.faction, ai: false, staff: true, fleetDoctrine: fleetDocOf(st.faction)}, {faction: f.faction, ai: true, staff: true}], fleets: [own, enemy]});w.onHit = voyOnHit;
+ const w = R.createWorld({sector, seed, region: f.sys, era: st.era, designs, sides: [{faction: st.faction, ai: false, staff: true, fleetDoctrine: fleetDocOf(st.faction), ...(stance0 ? {stance: {kind: stance0}} : {})}, {faction: f.faction, ai: true, staff: true}], fleets: [own, enemy]});w.onHit = voyOnHit;
  msUI.battle = {foe: f.id, sys: f.sys, map: msTagUnits(w, obF, sortie), tgs: [...pick], eta, foeName: msFoeName(f)};
  st.active = {kind: 'battle', foe: f.id, tgs: [...pick], t: st.t};msSave();
  voy.w = w;voy.speed = 4;voy.seenEv = 0;voy.notes = [];voy.sel = {group: null, ctg: null, sys: null, dest: null, units: [], wing: null, foe: null};voy.cmd = null;voy.ops.fitted = false;voy.tac = {sys: null, c: [0, 0], mpp: 300, fitted: false};voy.result = null;voy.resultDismissed = false;
