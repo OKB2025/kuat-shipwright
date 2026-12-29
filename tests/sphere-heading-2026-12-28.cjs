@@ -96,8 +96,14 @@ test('a jump: the bows come level before the drives burst, the ships come out le
  assert.equal(burst,3);assert.ok(steep<=5.1*deg,'bow at the burst '+steep/deg);for(let i=0;i<6000&&g.sys!==dest;i++)R.tick(b.w,1);assert.equal(g.sys,dest,'arrived');assert.equal(g.order.type,'auto');for(const u of b.mine)assert.equal(u.climb,undefined);
 });
 test('turned about while it climbs, every ship keeps its place in space',()=>{
- for(const turn of ['auto','simul']){const b=formed({own:['venator','venator','venator','venator','venator'],form:'wedge',turn}),g=b.g[0];R.orderGroup(b.w,g.id,{type:'course',hdg:0,climb:45*deg});b.run(110);const at=()=>b.mine.map(u=>C.sub(g.tf.dest[u.id],g.tf.dest[g.flag]));const p=at();
+ for(const turn of ['simul']){const b=formed({own:['venator','venator','venator','venator','venator'],form:'wedge',turn}),g=b.g[0];R.orderGroup(b.w,g.id,{type:'course',hdg:0,climb:45*deg});b.run(110);const at=()=>b.mine.map(u=>C.sub(g.tf.dest[u.id],g.tf.dest[g.flag]));const p=at();
   R.orderGroup(b.w,g.id,{type:'course',hdg:Math.PI*.98,climb:45*deg});R.tick(b.w,.25);const q=at();assert.ok(Math.cos(g.tf.hdg)<0,'about at once');for(let i=0;i<p.length;i++)assert.ok(C.len(C.sub(p[i],q[i]))<200,`${turn}: the station of ship ${i} moved ${C.len(C.sub(p[i],q[i])).toFixed(0)} m`);b.run(60);assert.ok(!b.mine.some(u=>u.lastBump));}
+});
+// 2026-12-29 left to itself (auto) and with no fight on, a formation under way swings round without stopping (docs/idle-cruise-2026-12-28.md, the user's rule): so it does with its bow up, too
+test('left to itself, a climbing formation swings round under way: it keeps its slope and its places and nobody stops',()=>{
+ const b=formed({own:['venator','venator','venator','venator','venator'],form:'wedge',turn:'auto'}),g=b.g[0];R.orderGroup(b.w,g.id,{type:'course',hdg:0,climb:45*deg});b.run(110);R.orderGroup(b.w,g.id,{type:'course',hdg:Math.PI*.98,climb:45*deg});
+ let slow=Infinity,out=0;for(let i=0;i<150;i++){b.run(1);near(g.tf.climb,45*deg,.02);for(const u of b.mine){slow=Math.min(slow,C.len(u.velocity));near(u.climb,45*deg,.1);}const st=b.mine.map(u=>C.len(C.sub(C.sub(u.pos,g.tf.dest[u.id]),C.sub(b.mine[0].pos,g.tf.dest[b.mine[0].id]))));out=Math.max(out,...st);}
+ near(g.tf.hdg,Math.PI*.98,.02);assert.ok(slow>1000,'slowest '+slow.toFixed(0)+' m/s');assert.ok(out<1500,'out of place by '+out.toFixed(0)+' m');assert.ok(!b.mine.some(u=>u.lastBump));
 });
 test('a ship left by itself with its bow up comes level before its system goes to rest',()=>{
  const b=formed({own:['venator']}),u=b.mine[0];R.orderUnit(b.w,u.id,{type:'course',hdg:0,climb:80*deg});b.run(70);assert.ok(u.climb>1.2);R.orderUnit(b.w,u.id,{type:'hold'});b.run(200);assert.ok(!u.climb,'bow '+(u.climb||0)/deg);
