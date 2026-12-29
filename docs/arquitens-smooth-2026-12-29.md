@@ -50,8 +50,10 @@
 - partConstraints：PASS。通常の構造物だけで、新しい部品は無い。
 - referenceShape：546 型の原本の STL は無い（UNVERIFIED）。`assets/source/arquitens.stl`（軽巡洋艦）と見比べて、輪郭と大きな段が残る事を絵で確かめた。首の両側の小さいひだは STL にもあるが、ユーザーの指示で外した。
 - physicalValidity：上の表。
-- evidenceValidity：絵はゲームの形のデータから描いたもの。
+- evidenceValidity：前後の絵は、ゲームの形のデータから描いた物と、GitHub の Chromium で撮ったゲームの画面（枝 `shots/arquitens`）。iPhone は未確認。
 
 ## 試験
 
 `nine-ships-2026-12-27` の部品数を 560 → 159 に変えた。
+
+作例の一覧の写真（`pic.webp`）は帝国、共和国とも、直した形で撮り直した。
