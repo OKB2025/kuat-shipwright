@@ -450,6 +450,7 @@ body.title-open.title-ship .topbar, body.title-open.title-ship .mode-switch, bod
 /* 2026-12-30 The 3D view takes the whole window behind the title and behind a ground battle, whatever the screen it was opened from had set aside for its own windows (the design screen's shelf kept the left third, and the
    ground was drawn beside it: user「半分何故か隠れてる」). Hence !important: what a screen says of .viewport is for that screen. */
 body:is(.title-open.title-ship, .gnd-3d) .viewport { position: fixed !important; inset: 0 !important; z-index: 0; }
+body:is(.title-open.title-ship, .gnd-3d) .viewport::after { display: none; }/* the glow of the design screen while a part is in hand */
 /* What is written over the ground can be read through no mark of the field. */
 body.gnd-3d .gnd-banner { background: rgba(8, 14, 19, .96); }
 body.title-open.title-ship .title { background: linear-gradient(90deg, var(--title-sky-b) 0, var(--title-veil) 34%, transparent 62%); }

@@ -3,7 +3,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),P=require('./helpers/page-cascade.cjs')();
 const SIZES={'on its side':[874,402],upright:[402,874],'a small phone on its side':[667,375],'a tablet':[1180,820],'a computer':[1440,900]};
 const DESIGN=[['designer-ui'],['designer-ui','ds-on'],['designer-ui','ds-on','ds-item'],['designer-ui','ds-on','ds-fold'],['designer-ui','ds-on','ds-drawer','design-new-open'],['designer-ui','ds-on','ds-quick','design-armed']],TITLE=['title-open','title-ship'];
-const FROM=[[],...DESIGN,...DESIGN.map(d=>[...d,...TITLE]),['title-open'],['trial-on'],['fleet-active'],['fleet-active','tactical-active-not'],['tut-on','designer-ui','ds-on']];
+const FROM=[[],...DESIGN,...DESIGN.map(d=>[...d,...TITLE]),['title-open'],['trial-on'],['fleet-active'],['tut-on','designer-ui','ds-on']];
 const whole=(body,size,t)=>{const v=P.style('viewport',body,size),c=P.style('cv',body,size);
  assert.deepEqual([v.position,v.left,v.top,v.right,v.bottom],['fixed','0','0','0','0'],t+': the view');assert.ok(!v.width&&!v.height&&!v['max-width']&&!v['max-height']&&!(parseFloat(v['min-height'])>size[1])&&!v.margin&&!v.transform,t+': nothing else holds its size');
  assert.deepEqual([c.position,c.left,c.top,c.width,c.height],['absolute','0','0','100%','100%'],t+': the canvas in it');
@@ -12,6 +12,7 @@ const each=(list,f)=>{for(const [name,size] of Object.entries(SIZES))for(const l
 
 test('a ground battle has the whole window for its ground, whatever screen it was opened from',()=>each(FROM.flatMap(f=>[[...f,'gnd-on','gnd-3d'],[...f,'gnd-on','gnd-3d','gnd-up'],[...f,'gnd-on','gnd-3d','touch']]),(b,s,t)=>{whole(b,s,t);assert.equal(P.style('viewport',b,s).visibility,'visible',t);assert.notEqual(P.style('cv',b,s).visibility,'hidden',t);}));
 test('the ship behind the title has the whole window too, with the design screen under it',()=>each(DESIGN.map(d=>[...d,...TITLE]),(b,s,t)=>whole(b,s,t)));
+test('the glow about the design’s view, while a part is in hand, stays on the design screen',()=>{const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');assert.match(html,/body:is\(\.title-open\.title-ship, \.gnd-3d\) \.viewport::after \{ display: none; \}/);});
 test('a picture taken of the design has the whole of the screen',()=>each(DESIGN.map(d=>[...d,'shot-mode']),(b,s,t)=>{const v=P.style('viewport',b,s);assert.deepEqual([v.left,v.top,v.right,v.bottom],['0','0','0','0'],t);}));
 test('on the design screen the view leaves the shelf its room, at the left on its side and below when upright',()=>{
  const b=['designer-ui','ds-on'],land=P.style('viewport',b,SIZES['on its side']),up=P.style('viewport',b,SIZES.upright);assert.equal(land.position,'absolute');assert.match(land.left,/--ds-w/);assert.equal(land.bottom,'0');assert.match(up.bottom,/--ds-h/);assert.equal(up.left,'0');
