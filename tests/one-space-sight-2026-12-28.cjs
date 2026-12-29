@@ -2,7 +2,7 @@
 const {test} = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), context = vm.createContext({console, structuredClone, performance, navigator: {language: 'ja'}});
 for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, {filename: f});
-const {C, R, G, D} = vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData.designs})', context), K = R.exampleCraftKeys;
+const {C, R, G, D} = vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData.designs})', context), K = {...R.exampleCraftKeys, walker_landing_craft: require('./helpers/test-lander.cjs')(R)/* 2026-12-29 the game's own is gone; the tests keep its figures */};
 const design = k => ({key: k, name: k, faction: D[k].faction, p: C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p, k)), info: D[k].info});
 function force(faction, n) { const out = [];while (n > 0) { const r = R.makeRegiment(faction, `第${out.length + 1}連隊`);r.battalions = r.battalions.map(b => ({...b, companies: b.companies.filter(() => n-- > 0)})).filter(b => b.companies.length);out.push(r); }return out; }
 const ship = (key, name, o = {}) => ({design: key, name, air: o.air || [], ground: o.ground || [], troops: 0, landers: []});
@@ -31,7 +31,7 @@ test('ships over the field see vehicles that move in the open, and nothing of wh
  const w = world([ship('procursator', 'P', {ground: force('empire', 8), air: [{craft: K.walker_landing_craft, n: 4}]})], [ship('munificent', 'M')]), M = unit(w, 'M'), p = unit(w, 'P'), L = G.orderLanding(w, p.group).landing, b = L.b;M.pos = [9e5, 0, 0];M.out = '電源喪失';G.landNow(b, 0);R.step(w, .25);
  for (let i = 0; i < 12; i++) R.step(w, .25);assert.deepEqual([...b.above], [true, false]);const foes = b.units.filter(u => u.side === 1 && u.kind === 'veh' && u.n > 0), men = b.units.filter(u => u.side === 1 && u.kind === 'inf' && u.n > 0);assert.ok(foes.length > 0);
  const far = b.units.filter(u => u.side === 0 && u.n > 0).length;assert.equal(far, 0, 'nobody is down yet');const seen = b.sides[0].vis;assert.ok(men.every(u => !seen.has(u.id)));assert.ok(foes.filter(u => !u.moving).every(u => !seen.has(u.id)));
- const v = foes[0];let saw = false;for (let i = 0; i < 40 && !saw; i++) { v.moving = true;v.order = {type: 'move', to: [v.pos[0] + 400, v.pos[1]]};R.step(w, .25);saw = b.sides[0].vis.has(v.id); }assert.ok(saw, 'one on the move');
+ const v = foes.find(u => b.map.t[Math.floor(u.pos[1] / 100) * (b.map.W / 100) + Math.floor(u.pos[0] / 100)] !== 1);assert.ok(v, 'one that stands in the open');let saw = false;for (let i = 0; i < 40 && !saw; i++) { v.moving = true;v.order = {type: 'move', to: [v.pos[0] + 400, v.pos[1]]};R.step(w, .25);saw = b.sides[0].vis.has(v.id); }assert.ok(saw, 'one on the move');
  const P = R.sysPlanet(w, p.sys);p.pos = at(P, 60, 2e5);for (let i = 0; i < 8; i++) { p.pos = at(P, 60, 2e5);R.step(w, .25); }assert.equal(b.above[0], false);
 });
 test('ships behind the planet take no place of those that see: with a dozen of them nearer than those that do, a side sees as well as without', () => {

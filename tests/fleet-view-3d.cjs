@@ -23,7 +23,7 @@ test('a tap in the view with a move in hand: the point of the battle plane under
  const tv={sub:(a,b)=>a.map((x,i)=>x-b[i]),add:(a,b)=>a.map((x,i)=>x+b[i])};
  const mk=(dir,JUMP=null,sys=0)=>{const cx=vm.createContext({JUMP,tv,calls,toast:t=>calls.push(['toast',t]),trial:{battle:{spectate:true,E:null,O:[0,-1000,0]},P:[0,0,0],rts:{sys:0},jump:JUMP},view:{project:()=>[0,0,5],ray:()=>({o:[100,0,50],d:dir})},
    voy:{w:{},screen:'tac',tac:{sys},cmd:{type:'move'},sel:{units:[],wing:null}},R:{systemUnits:()=>[],alive:()=>true,pendingWarp:()=>false},trialApplyT:(E,v)=>v,trialApply:(E,v)=>v,spaceWorld:u=>u.pos,voyContactPos:()=>null,
-   voy3DTapUnit:()=>false,voy3DSeen:()=>true,spaceWorldPos:p=>p,voyApplyMove:p=>calls.push(['move',p]),voyRenderSide:()=>{}});vm.runInContext(src,cx);vm.runInContext('voy3DTap(10,10)',cx);return cx;};
+   voy3DTapUnit:()=>false,voy3DSeen:()=>true,spaceWorldPos:p=>p,voyApplyMove:p=>calls.push(['move',p]),voyRenderSide:()=>{},deck:{c0:null,off:[0,0]},voyHeightRef:()=>0});vm.runInContext(fn('deckPoint')+'\n'+src,cx);vm.runInContext('voy3DTap(10,10)',cx);return cx;};
  const a=mk([0,-1,0]);assert.equal(JSON.stringify(calls.pop()),JSON.stringify(['move',[100,0,50]]),'straight down: the point under the eye, on the plane y = 0 of the battle (the eye is 1,000 m over it)');assert.equal(a.voy.cmd,null);
  const b=mk([1,-.01,0]);assert.equal(calls.pop()[0],'toast');assert.equal(b.voy.cmd.type,'move','the order stays in hand');
  {const n=calls.length;mk([0,-1,0],{follow:true});mk([0,-1,0],null,7);assert.equal(calls.length,n,'nothing is placed while the followed ship rides through hyperspace, or when the panel is another system\'s (regression review)');}

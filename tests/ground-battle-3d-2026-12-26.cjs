@@ -43,6 +43,16 @@ test('a vehicle that stands for a design walks on that design’s own legs, each
  for(let i=0;i<400;i++){run('gsMove(.1)');far=Math.max(far,Math.hypot(f.x-a[0],f.y-a[1]));}
  assert.ok(far>20,'it has gone '+far+' m');assert.ok(Math.hypot(f.x-u.pos[0],f.y-u.pos[1])<40,'and is where its unit is');x.f=f;const h=C.len(f.walk.G)-flight.RADIUS-run('gsGround(f.x,f.y)');assert.ok(Math.abs(h)<2,'its body stays over the level the feet reach: '+h);assert.ok(f.P.every(Number.isFinite)&&f.R.every(Number.isFinite));assert.equal(trial.walk,'mine');trial.walk=null;run('gsClose()');
 });
+// 2026-12-30 user「レールガン等砲身と旋回台を砲塔のように回転させれるようにしてほしい」: a vehicle on repulsors, which has no legs, is its own design too when near, and its turntables follow what it fires at.
+test('a vehicle on repulsors whose guns stand on turntables hangs over the ground as its own design, and its turntables turn to what it fires at',()=>{
+ const s=C.deserialize(JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(root,'data/examples/sabre_tank/design.json.gz'))))),geo=G.fleetGeometry(s,{trial:true}),mounts=geo.rig.links.map((l,i)=>l.kind==='mount'?i:-1).filter(i=>i>=0);assert.ok(mounts.length&&!C.Motion.walker(geo.rig),'turntables, no legs');
+ x.asset={key:'gs:sabre',geometry:geo,p:null};const b=x.b=battle(8);run('GD.start(b);gsOpen(b);gsCount()');const u=b.units.find(q=>q.side===0&&q.kind==='veh'),foe=b.units.find(q=>q.side===1&&q.kind!=='fort'),B=geo.bounds;u.prof={...u.prof,ref:'sabre',dims:[B[3]-B[0],B[5]-B[2],B[4]-B[1]]};run('gs').assets.set('sabre',x.asset);u.pos=[1500,1100];u.target=foe.id;x.foe=foe;
+ const g=run('gs').figs.get(u.id);for(const f of g.list){f.x=1500;f.y=1100;f.hy=null;}run('gs.focus=[1500,1100];gsCamera(.02);gsNearest()');const f=x.f=g.list[0];assert.ok(f.rig&&!f.walk&&f.P&&f.R,'its own design');
+ const yaw=()=>mounts.map(i=>f.rig.state[i]?.yaw||0),seen=[];for(const a of [1.2,-1.2]){for(let i=0;i<150;i++){const F=run('gs').figs.get(foe.id);foe.pos=[f.x+260*Math.cos(f.h+a),f.y+260*Math.sin(f.h+a)];for(const q of F?.list||[]){q.x=foe.pos[0];q.y=foe.pos[1];}run('gsHover(f,.1);gsAim(f,.1)');}seen.push(yaw());}
+ assert.ok(mounts.some((_,i)=>Math.abs(seen[0][i]-seen[1][i])>.8),'they follow it from one side to the other: '+JSON.stringify(seen));
+ const low=C.len(f.P)-flight.RADIUS-run('gsGround(f.x,f.y)')-(geo.center[1]-B[1]);assert.ok(low>.1&&low<2,'over the ground, not in it: '+low);
+ run('gs.dt=0;gsFigures()');const units=run('gsFigures()').filter(q=>q.id==='g'+f.id);assert.equal(units.length,1,'drawn once, as the design');assert.ok(units[0].links?.length);run('gsClose()');
+});
 // 2026-12-26 user「航空機の編隊をまとめるのと同じ仕組みが車両、ウォーカーの小隊に使えないか」 (docs/ground-platoon-2026-12-26.md)
 test('on the real land every vehicle of a platoon is drawn where the battle has it, with few pictures a second as with many, through a change of formation and a loss',()=>{
  const s=settled(C,smallWalker(C).s);x.asset={key:'gs:small',geometry:G.fleetGeometry(s),p:null};run(`for(const k of ['trialFxStep','trialWrecksStep','trialRuinsStep','trialPuffStep','fxGreatStep','fxHitStep','wreckReady','fxBlastLight','trialPlanet','trialPlaceView','trialAdaptScale','trialRenderSets'])globalThis[k]??=()=>null;for(const k of ['spaceWreckDraw','deathDraw'])globalThis[k]??=()=>[];`);view.draw=()=>true;view.fleetCache.set('gs:small',{bounds:[-4,-2,-3,4,4,3]});

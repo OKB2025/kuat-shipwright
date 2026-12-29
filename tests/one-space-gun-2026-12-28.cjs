@@ -3,7 +3,7 @@ const {test} = require('node:test'), assert = require('node:assert/strict'), fs 
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), context = vm.createContext({console, structuredClone, performance, navigator: {language: 'en-US'}});
 for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, {filename: f});
 const {C, R, G, S, Rocks, D} = vm.runInContext('({C:Core,R:Rts,G:Ground,S:Globe,Rocks,D:YardFleetData.designs})', context), plain = v => JSON.parse(JSON.stringify(v));
-const row = k => ({key: k, name: k, faction: D[k].faction, p: C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p, k)), info: D[k].info}), WLC = R.exampleCraftKeys.walker_landing_craft;
+const row = k => ({key: k, name: k, faction: D[k].faction, p: C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p, k)), info: D[k].info}), WLC = require('./helpers/test-lander.cjs')(R)/* 2026-12-29 the game's own is gone; the tests keep its figures */;
 function force(faction, n) { const out = [];while (n > 0) { const r = R.makeRegiment(faction, `第${out.length + 1}連隊`);r.battalions = r.battalions.map(b => ({...b, companies: b.companies.filter(() => n-- > 0)})).filter(b => b.companies.length);out.push(r); }return out; }
 const ship = (design, name, o = {}) => ({design, name, air: o.air || [], ground: o.ground || [], troops: 0, landers: []}), fleet = (l, n) => ({ctgs: l.length ? [{name: n, tgs: [{name: n, ships: l}]}] : []}), troops = name => ship('procursator', name, {ground: force('empire', 8), air: [{craft: WLC, n: 4}]});
 const world = (a, b, o = {}) => { const w = R.createWorld({region: 'kuat', seed: o.seed ?? 7, designs: [...new Set([...a, ...b].map(s => s.design))].map(row), siege: o.siege || {attacker: 0, fort: 1}, sides: [{faction: 'empire', ai: false}, {faction: 'cis', ai: false}], fleets: [fleet(a, '甲'), fleet(b, '乙')]});for (const u of w.units.values()) delete u.warp;return w; };
@@ -51,4 +51,13 @@ test('the ships of a siege fire at the ground from where they are: every shot of
 test('the stronghold of the generator is near the fortress, on dry land', () => {
  for (const seed of [7, 8, 9]) { const w = world([troops('A')], [ship('munificent', 'M')], {seed, siege: {attacker: 0, fort: 1, shield: true}}), A = unit(w, 'A'), M = unit(w, 'M');M.sys = w.groups.get(M.group).sys = (w.siege.sys + 1) % w.sector.systems.length;w.skyShields[w.siege.sys].broken = {t: 0};w.skyShields[w.siege.sys].tt = 0;const r = G.orderLanding(w, A.group, {live: true, goal: 'shield'});assert.ok(r.ok, r.why);assert.ok(r.landing.gen);
   const p = S.at(r.landing.place, 1500, 1000, 0);assert.ok(Math.hypot(p[0], p[2]) > 2e4 && Math.hypot(p[0], p[2]) < 1.9e5, String(p)); }
+});
+test('2026-12-29 a ship that is as good as over the field fires from where it comes to rest, as it lies; one well to the side goes to its place first', () => {
+ const run = x => { const w = world([troops('P'), ship('imperial2', 'I')], [ship('munificent', 'M')]), [P, I, M] = ['P', 'I', 'M'].map(n => unit(w, n));M.pos = [9e5, 0, 0];M.out = '電源喪失';I.pos = [x, 0, 6000];I.velocity = [0, 0, 0];I.yaw = 2;const from = I.pos.slice();G.orderLanding(w, P.group);
+  for (let i = 0; i < 4 * 8 && !I.fireMission; i++) R.step(w, .25);assert.ok(I.fireMission, 'sent to fire');return {off: Math.hypot(I.fireMission.post[0] - from[0], I.fireMission.post[2] - from[2]), turn: Math.abs(I.fireMission.yaw - 2)}; };
+ const near = run(12000), far = run(80000);assert.ok(near.off < 3000 && near.turn < .1, JSON.stringify(near));assert.ok(far.off > 20000, JSON.stringify(far));
+});
+test('2026-12-29 two ships over the field get places apart from each other, also when both lie close together', () => {
+ const w = world([troops('P'), ship('imperial2', 'I'), ship('imperial2', 'J')], [ship('munificent', 'M')]), [P, I, J, M] = ['P', 'I', 'J', 'M'].map(n => unit(w, n));M.pos = [9e5, 0, 0];M.out = '電源喪失';P.pos = [40000, 0, 0];I.pos = [0, 0, 0];J.pos = [300, 0, 0];for (const u of [P, I, J]) u.velocity = [0, 0, 0];
+ G.orderLanding(w, P.group);for (let i = 0; i < 4 * 8; i++) R.step(w, .25);const l = [P, I, J].map(u => u.fireMission?.post).filter(Boolean);assert.equal(l.length, 3);for (let i = 0; i < 3; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(l[i][0] - l[j][0], l[i][2] - l[j][2]) > 2000, JSON.stringify(l));
 });

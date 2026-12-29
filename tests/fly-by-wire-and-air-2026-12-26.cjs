@@ -10,7 +10,7 @@ const line=a=>{const i=app.indexOf('\n'+a)+1;assert.ok(i>0,a);return app.slice(i
 run(`const C=Core,TT_J=C.TT,trial={},tv={add:(a,b,k=1)=>a.map((n,i)=>n+b[i]*k),sub:C.sub,scale:C.mul,dot:C.dot,len:C.len,norm:C.norm,cross:C.cross},toast=()=>{},$=()=>null;
  const trialCol=(r,i)=>r.slice(i*3,i*3+3),trialFrame=(f,u)=>{const F=C.norm(f),r=C.norm(C.cross(F,u));return [...F,...C.cross(r,F),...r];},trialSys=()=>({planet:{radius:${GROUND}},floor:0}),trialControlAccel=(u,a)=>a,trialSpaceHold=()=>false,trialFoilStep=()=>{},trialCraftSystemsStep=()=>{},trialGunnery=dt=>trialPowerStep(dt,0),trialAirStep=u=>C.airMark(u,{center:[0,0,0],radius:${GROUND}},trial.P);
  const trialRot=(v,a,t)=>C.add(C.add(C.mul(v,Math.cos(t)),C.mul(C.cross(a,v),Math.sin(t))),C.mul(a,C.dot(a,v)*(1-Math.cos(t))));`);
-run(line('const TRIAL_TELEGRAPH=')+cut('function trialAttitude(){','function trialSystemsUnit(){')+cut('function trialSystemsUnit(){','// ---- gunnery ----')+cut('function trialPowerStep(dt,want){','\nconst TT_J=C.TT;'));
+run(line('const TRIAL_TELEGRAPH=')+line('const trialUp=')/* 2026-12-29 up is the ring's own at its harbour */+cut('function trialAttitude(){','function trialSystemsUnit(){')+cut('function trialSystemsUnit(){','// ---- gunnery ----')+cut('function trialPowerStep(dt,want){','\nconst TT_J=C.TT;'));
 const trial=run('trial'),rates=()=>run('trialMaxRates()'),DT=1/30;
 function fly(key,{height=3e5,throttle=0,speed=0}={}){
  const p=profile(key),u=C.fleetUnit('t','t',p,0);u._profile=p;C.heatInit(u);
@@ -100,7 +100,7 @@ test('the strategic map\'s step for one craft in a fight is the fleet battle\'s,
 // (same review; the fault is older) An X-wing's jump takes 38 times what its tank holds, and the charge took every watt left over: a craft that only held its place lay dark after three to four minutes.
 test('without a jump ordered nothing is charged for one that the tank cannot fill; with one ordered, or with the fuel for it, it charges as before',()=>{
  const hold=(key,s)=>{const u=C.fleetUnit(key,key,JSON.parse(JSON.stringify(profile(key))),0),z=C.fleetUnit('z','z',JSON.parse(JSON.stringify(profile('tie_ln_remodel'))),1);z.pos=[0,0,9e6];for(const x of [u,z])x.order={...x.order,type:'hold',fire:false};const b=C.fleetBattle([u,z],true);for(let t=0;t<s;t+=1)C.fleetTick(b,1,{});return u;};
- let u=hold('x_wing_remodel',300);assert.ok(C.hyperUnitNeedJ(u)>10*u.fuelState.capacityJ);assert.ok(!u.out&&C.shipFuelGauge(u).share>.8,'an X-wing that holds its place for five minutes: '+C.shipFuelGauge(u).share);assert.equal(u.hyperE||0,0);
+ let u=hold('x_wing_remodel',300);assert.ok(C.hyperUnitNeedJ(u)>1.5*u.fuelState.capacityJ)/* 2026-12-30 (expectation changed; docs/hyper-charge-weight-2026-12-30.md): 1.66 tanks, was 39.6 */;assert.ok(!u.out&&C.shipFuelGauge(u).share>.8,'an X-wing that holds its place for five minutes: '+C.shipFuelGauge(u).share);assert.equal(u.hyperE||0,0);
  u=hold('imperial',60);assert.ok(C.hyperUnitNeedJ(u)<u.fuelState.capacityJ&&u.hyperE>0&&u.pw.hyper>0,'an Imperial has the fuel and charges');
  const one=no=>{const q=C.fleetUnit('q','q',JSON.parse(JSON.stringify(profile('x_wing_remodel'))),0);C.heatInit(q);if(no!=null)q.noJump=no;return C.hyperChargeStep(q,1e15,0,1);};assert.equal(one(true),0);assert.ok(one(false)>0);assert.ok(one()>0,'nobody has said: as before');
  for(const jump of [null,{phase:'spool',t:0}]){const q=fly('x_wing_remodel');trial.jump=jump;run('trialPowerStep(1/30,0)');assert.equal(q.noJump,!jump);assert.equal(q.pw.hyper>0,!!jump,'the flown craft');trial.jump=null;}

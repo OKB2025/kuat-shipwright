@@ -12,7 +12,7 @@ async function enterForeground(page){const before=foreground;let release;foregro
 async function exampleMenu(page){
  await page.waitForFunction(()=>window.__yard?.eng.ready,null,{timeout:120000});
  await page.locator('.tbig[data-title-mode="sandbox"]').click();await page.locator('.tbig[data-title-mode="design"]').click();await page.locator('[data-title="load"]').click();
- const button=page.locator('[data-title-example="arquitens"]');await button.waitFor();return {button,text:await button.innerText()};
+ const button=page.locator('[data-design-open="arquitens"]');await button.waitFor();return {button,text:await button.innerText()};
 }
 async function settleDraw(page){await page.evaluate(async()=>{window.__yard.draw();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});}
 async function latest(page){await page.waitForFunction(()=>{const Y=window.__yard;return Y.stats&&Y.eng.geoGen>=Y.eng.gen&&Y.eng.statsGen>=Y.eng.gen&&Y.eng.adoptedGen>=Y.eng.gen&&document.querySelector('#engineStatus')?.hidden;},null,{timeout:360000});}
