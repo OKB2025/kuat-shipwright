@@ -9,7 +9,7 @@ test('every navy has its own units from the start, made from the tables the flee
  for (const f of NAVIES) {
   const u = J(`voyStdCadres('${f}').map(u => ({id: u.id, kind: u.kind, name: u.name, std: u.std, n: (u.body.ships || u.body).length}))`);
   for (const k of ['tg', 'air', 'ground']) assert.ok(u.some(x => x.kind === k && x.n > 0), f + ' ' + k); assert.ok(u.every(x => x.std)); assert.equal(new Set(u.map(x => x.id)).size, u.length); assert.equal(new Set(u.map(x => x.kind + x.name)).size, u.length, 'no name twice');
-  assert.ok(u.filter(x => x.kind === 'tg').every(x => x.n >= 4 && x.n <= 8), 'task groups of a fleet battle');
+  assert.ok(u.filter(x => x.kind === 'tg').every(x => x.n >= 2 && x.n <= 8), 'task groups of a fleet battle'/* 2026-12-29 (was 4 to 8): a task group is ships of one class for one job, no longer a small fleet; docs/task-groups-by-mission-2026-12-29.md */);
   for (const [k, n] of J(`GD.armiesOf('${f}').filter(k => GD.ARMIES[k].base === '${f}').map(k => [k, R.regimentTotals(GD.makeArmy('${f}', k))])`)) assert.deepEqual(J(`R.regimentTotals(voyCadreGet('std:${f}:ground:${k}').body[0])`), n, 'the army as the ground battle has it');
   assert.ok(J(`voyCadreGet('std:${f}:air:mixed').body.map(q => q.craft)`).every(k => J(`R.CRAFT_MIX['${f}']`).includes(k)));
  }
@@ -21,8 +21,10 @@ test('the standard units do not follow the player\'s own choices or designs', ()
  try { assert.deepEqual(J(`voyStdCadres('empire').map(u => R.cadreSig(u.kind, u.body))`), before); } finally { run('voyDoctrineOf = keepDoc; voyDoctrineStore = keepStore; cadreStd.clear(); 1'); }
 });
 
+// (2026-12-29: the scouting group these two copied is three ships now; the screen is the group of four. The group of the wing below was a mixed one the Empire no longer has.)
+// (2026-12-29: the scouting group copied below has three ships now; the screen is the group of four. The reconnaissance in force of the wing on its way was a mixed group the Empire no longer has.)
 test('a unit changed later changes the fleet battle that uses it; the ships keep their names', () => {
- fresh(); run(`globalThis.u1 = voyCadreSave({...cadreCopyOf(voyCadreGet('std:empire:tg:recon1')), id: 'u1', name: '第1打撃群'}).unit; globalThis.t1 = voyCadreJoin(voy.setup, 0, u1); 1`);
+ fresh(); run(`globalThis.u1 = voyCadreSave({...cadreCopyOf(voyCadreGet('std:empire:tg:screen1')), id: 'u1', name: '第1打撃群'}).unit; globalThis.t1 = voyCadreJoin(voy.setup, 0, u1); 1`);
  const was = J('t1.ships.map(x => [x.id, x.name, x.src])'); assert.equal(was.length, 4); assert.equal(J('t1.name'), '第1打撃群'); assert.ok(was.every(x => x[1]));
  run(`globalThis.u2 = JSON.parse(JSON.stringify(u1)); u2.name = '第1打撃隊'; u2.body.formation = 'wedge'; u2.body.ships.push({src: 'victory', key: 'victory', air: [], ground: [], carried: []}); globalThis.n = voyCadreSave(u2).n; 1`);
  assert.equal(run('n'), 1); assert.equal(J('t1.ships.length'), 5); assert.equal(J('t1.name'), '第1打撃隊'); assert.equal(J('t1.formation'), 'wedge'); assert.deepEqual(J('t1.ships.slice(0, 4).map(x => [x.id, x.name, x.src])'), was); assert.ok(J('t1.ships[4].name') && J('t1.ships[4].id'));
@@ -30,7 +32,7 @@ test('a unit changed later changes the fleet battle that uses it; the ships keep
 });
 
 test('a group changed by hand in the battle keeps what was done there; a deleted unit leaves its ships', () => {
- fresh(); run(`voyCadreSave({...cadreCopyOf(voyCadreGet('std:empire:tg:recon1')), id: 'u1'}); globalThis.a = voyCadreJoin(voy.setup, 0, voyCadreGet('u1')); globalThis.b = voyCadreJoin(voy.setup, 0, voyCadreGet('u1')); a.ships.pop(); globalThis.w = JSON.parse(JSON.stringify(voyCadreGet('u1'))); w.body.ships.splice(0, 2); voyCadreSave(w); 1`);
+ fresh(); run(`voyCadreSave({...cadreCopyOf(voyCadreGet('std:empire:tg:screen1')), id: 'u1'}); globalThis.a = voyCadreJoin(voy.setup, 0, voyCadreGet('u1')); globalThis.b = voyCadreJoin(voy.setup, 0, voyCadreGet('u1')); a.ships.pop(); globalThis.w = JSON.parse(JSON.stringify(voyCadreGet('u1'))); w.body.ships.splice(0, 2); voyCadreSave(w); 1`);
  assert.equal(J('a.ships.length'), 3); assert.equal(J('a.cadre || null'), null); assert.equal(J('b.ships.length'), 2); assert.equal(J('b.cadre.id'), 'u1');
  run(`voyCadreDrop('u1')`); assert.equal(J('b.ships.length'), 2); assert.equal(J('b.cadre || null'), null); assert.equal(J('voyCadreList().length'), 0);
 });
@@ -61,9 +63,9 @@ test('the enemy made by itself becomes one edited by hand, with what it had, and
 });
 
 test('the links are saved with the fleets and the scenario; a file for somebody else and a mission have the content alone', () => {
- fresh(); run(`globalThis.t1 = voyCadreJoin(voy.setup, 0, voyCadreGet('std:empire:tg:recon1')); 1`);
- assert.equal(J(`voyScenarioOf(voy.setup).sides[0].fleet.ctgs[0].tgs[0].cadre.id`), 'std:empire:tg:recon1');
- const back = J(`(() => { const d = {version: 1, factions: {empire: voy.setup.ownOb}}; return voyRestoreEmbarked(JSON.parse(voyOrbatJSON(d))).factions.empire.ctgs[0].tgs[0].cadre; })()`); assert.equal(back.id, 'std:empire:tg:recon1');
+ fresh(); run(`globalThis.t1 = voyCadreJoin(voy.setup, 0, voyCadreGet('std:empire:tg:screen1')); 1`);
+ assert.equal(J(`voyScenarioOf(voy.setup).sides[0].fleet.ctgs[0].tgs[0].cadre.id`), 'std:empire:tg:screen1');
+ const back = J(`(() => { const d = {version: 1, factions: {empire: voy.setup.ownOb}}; return voyRestoreEmbarked(JSON.parse(voyOrbatJSON(d))).factions.empire.ctgs[0].tgs[0].cadre; })()`); assert.equal(back.id, 'std:empire:tg:screen1');
  assert.ok(!/"cadres?"|"u":/.test(run('voyScenarioExport(voy.setup)')));
  run(`globalThis.ob = JSON.parse(JSON.stringify(voy.setup.ownOb)); R.putShipCadre(ob.ctgs[0].tgs[0].ships[0], voyCadreGet('std:empire:air:cap')); R.freeCadres(ob); 1`); assert.ok(!/"cadres?"|"u":/.test(run('JSON.stringify(ob)')));
 });
@@ -79,18 +81,18 @@ test('writing a file, or leaving a unit out, takes nothing from the fleet that i
  const n = J('sh.cadres.length'); run('voyScenarioExport(voy.setup)'); assert.equal(J('sh.ground.every(r => r.u > 0)'), true); run('delete t1.cadre; voyCadreSync()'); assert.equal(J('sh.cadres.length'), n);
  run(`t1.cadre = {id: 'g1', name: 'ひみつの名前', from: 'a', sig: 'b'}; 1`); const body = run(`JSON.stringify(R.challengeOf({name: 'x', faction: 'empire', ai: voy.setup.ai[0], formations: [], fleet: voy.setup.ownOb, designs: [], game: {}}))`); assert.ok(!/"cadres?":|ひみつの名前".*"from"/.test(body)); assert.equal(J('sh.cadres.length'), n);
  // a ship named by the player is not thrown away with ×
- run(`t1.ships.length = 1; delete t1.cadre; globalThis.t2 = voyCadreJoin(voy.setup, 0, voyCadreGet('std:empire:tg:recon1')); t2.ships[0].customName = true; t2.ships[0].name = '私の艦'; voyRenderSetup = () => {}; voyDraftSave = () => {}; 1`); await run(`voyJoinPress('out:0:' + t2.id)`);
+ run(`t1.ships.length = 1; delete t1.cadre; globalThis.t2 = voyCadreJoin(voy.setup, 0, voyCadreGet('std:empire:tg:screen1')); t2.ships[0].customName = true; t2.ships[0].name = '私の艦'; voyRenderSetup = () => {}; voyDraftSave = () => {}; 1`); await run(`voyJoinPress('out:0:' + t2.id)`);
  assert.equal(J(`voyObTgs(voy.setup.ownOb).some(t => t.id === t2.id)`), true); assert.equal(J('voy.setup.sel[t2.id]'), false);
 });
 
 test('at most 60 ships a side, and an enemy made by hand before is kept in the saved fleets', () => {
  fresh(); run(`globalThis.told = []; toast = x => told.push(x); voy.store[FLEETLIB_KEY] = {version: 1, list: []}; for (let i = 0; i < 20; i++) voyCadreJoin(voy.setup, 0, voyCadreGet('std:cis:tg:line1')); 1`);
  assert.ok(J('voySortieShips(voy.setup).length') <= 60); assert.match(J('told[0]'), /60隻まで/);
- fresh(); run(`voy.setup.foeOb = voyAutoOrbat('rebel', 'small', R.rng(2)); globalThis.k = voyObShips(voy.setup.foeOb).length; globalThis.w = voyFoeTgs(voy.setup)[0].id; voyCadreJoin(voy.setup, 0, voyCadreGet('std:empire:tg:recon1')); voyFoeByHand(voy.setup); 1`); assert.equal(J('voyLibRead(FLEETLIB_KEY).length'), 1); assert.equal(J('voyLibRead(FLEETLIB_KEY)[0].n'), J('k')); assert.equal(J('voy.setup.foeMode'), 'manual');
+ fresh(); run(`voy.setup.foeOb = voyAutoOrbat('rebel', 'small', R.rng(2)); globalThis.k = voyObShips(voy.setup.foeOb).length; globalThis.w = voyFoeTgs(voy.setup)[0].id; voyCadreJoin(voy.setup, 0, voyCadreGet('std:empire:tg:screen1')); voyFoeByHand(voy.setup); 1`); assert.equal(J('voyLibRead(FLEETLIB_KEY).length'), 1); assert.equal(J('voyLibRead(FLEETLIB_KEY)[0].n'), J('k')); assert.equal(J('voy.setup.foeMode'), 'manual');
 });
 
 test('a wing on its way to another ship stays where it was until that ship is chosen', async () => {
- fresh(); run(`voyUnitsRender = () => {}; vfm.kind = 'tg'; vfm.fac = 'empire'; voyUnitsEdit(cadreCopyOf(voyCadreGet('std:empire:tg:reconf1'))); 1`); const press = k => run(`voyUnitsPress(${JSON.stringify(k)})`), n = i => J(`vfm.edit.u.body.ships[${i}].air.reduce((n, q) => n + q.n, 0)`);
+ fresh(); run(`voyUnitsRender = () => {}; vfm.kind = 'tg'; vfm.fac = 'empire'; voyUnitsEdit(cadreCopyOf(voyCadreGet('std:empire:tg:line2'))); 1`); const press = k => run(`voyUnitsPress(${JSON.stringify(k)})`), n = i => J(`vfm.edit.u.body.ships[${i}].air.reduce((n, q) => n + q.n, 0)`);
  await press('ship:1'); const a = n(1), b = n(0); await press('load:std:empire:air:mixed'); assert.equal(n(1), a + 72); await press('move:air'); assert.equal(n(1), a + 72); await press('putx'); assert.equal(n(1), a + 72); assert.equal(J('vfm.edit.ship'), 1);
  await press('move:air'); await press('ship:0'); assert.equal(n(1), a); assert.equal(n(0), b + 72); run('vfm.edit = null; 1');
 });
@@ -111,7 +113,7 @@ test('the screens draw for every kind and navy, and a press does what it says', 
  const press = k => run(`voyUnitsPress(${JSON.stringify(k)})`); await press('kind:air'); await press('fac:empire'); await press('pick:std:empire:air:mixed'); await press('copy'); await press('sq:2'); await press('n:-'); await press('save');
  assert.equal(J('voyCadreList().length'), 1); assert.equal(J('voyCadreList()[0].body[2].n'), 11); assert.equal(J(`voyCadreGet('std:empire:air:mixed').body[2].n`), 12);
  await press('edit'); await press('sqdel'); await press('back'); assert.ok(run('!!vfm.edit'), 'asked before it is thrown away'); await press('back'); assert.ok(run('!vfm.edit')); assert.equal(J('voyCadreList()[0].body.length'), 6);
- await press('kind:tg'); await press('pick:std:empire:tg:reconf1'); await press('copy'); await press('ship:1'); await press('load:' + J('voyCadreList()[0].id')); assert.match(run('lastHTML'), /機が入りません/); await press('cut:air'); assert.doesNotMatch(run('lastHTML'), /機が入りません/); await press('save'); assert.equal(J('voyCadreList().length'), 2);
+ await press('kind:tg'); await press('pick:std:empire:tg:line2'); await press('copy'); await press('ship:1'); await press('load:' + J('voyCadreList()[0].id')); assert.match(run('lastHTML'), /機が入りません/); await press('cut:air'); assert.doesNotMatch(run('lastHTML'), /機が入りません/); await press('save'); assert.equal(J('voyCadreList().length'), 2);
  await press('kind:ground'); await press('new'); await press('men:+'); await press('veh:atst:+'); await press('coadd'); await press('save'); const g = J(`voyCadreList().find(u => u.kind === 'ground').body[0].battalions[0].companies`); assert.equal(g.length, 2); assert.equal(g[1].vehicles.atst, 1); assert.equal(g[1].troops, 153);
 });
 

@@ -147,7 +147,8 @@ test('in English no Japanese is left on the screen but the names of designs',()=
 });
 test('お任せ編成 of a navy whose ships were all chosen as escorts still fills a fleet, and by default is as the faction\'s lists have it',()=>{
  const c=screen(),end=app.indexOf('\n}\n',app.indexOf('\nfunction voyAutoOrbat('))+3,cut=(a,b)=>app.slice(app.indexOf(a),b<0?undefined:app.indexOf(b,app.indexOf(a)));
- run(cut('const VOY_SHARED','const voySaveKey')+'const voyPool=()=>voyExampleDesigns(),voyMoves=()=>true;'+cut('const VOY_SCALES','const VOY_SHARED')+cut('const VOY_FLEET_DOCTRINE','const VOY_ROLE_TF')+cut('const VOY_ROLE_TF','function voyAutoOrbat(')+cut('function voyDoctrinePlace(','\n}\n')+'\n}\n'+app.slice(app.indexOf('\nfunction voyAutoOrbat('),end)+`
+ run(cut('const VOY_SHARED','const voySaveKey')+'const voyPool=()=>voyExampleDesigns(),voyMoves=()=>true;'+cut('const VOY_SCALES','const VOY_SHARED')+cut('const VOY_FLEET_DOCTRINE','const VOY_ROLE_TF')+cut('const VOY_ROLE_TF','function voyAutoOrbat(')+cut('function voyDoctrinePlace(','\n}\n')+'\n}\n'+app.slice(app.indexOf('\nfunction voyAutoOrbat('),end)+cut('const voyObStance','// The opponent first offered')/* 2026-12-29 it deals its ships out by mission: docs/task-groups-by-mission-2026-12-29.md */+`
+  const voyObTgs=ob=>ob.ctgs.flatMap(c=>c.tgs),voyShipDesign=sh=>voyDesign(sh.key);
   const TG_MIN=4,TG_MAX=8,voyUid=o=>'o'+o.next++,voyNextName=(f,u)=>'n'+u.size,voyAutoLoad=()=>({air:[],ground:[]}),voyShipDemand=sh=>({people:D[sh.key].info.crew,supply:0}),voyFactionDesign=d=>d,voyDesign=k=>voyExampleDesigns().find(d=>d.key===k);
   const keys=(f,s)=>voyAutoOrbat(f,s,()=>.5,{cap:48}).ctgs.flatMap(x=>x.tgs.flatMap(t=>t.ships.map(q=>q.key)));`,c);
  const was=plain(run("keys('empire','decisive')",c)),small=plain(run("keys('empire','small')",c));assert.ok(was.length>8);assert.ok(was.some(k=>/^imperial/.test(k)),String(was));

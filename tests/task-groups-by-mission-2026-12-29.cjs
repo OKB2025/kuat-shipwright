@@ -1,0 +1,69 @@
+'use strict';
+// Task groups made for the fleet's mission, ships of one class to a group (docs/task-groups-by-mission-2026-12-29.md).
+const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path');
+const root=path.join(__dirname,'..'),{C,R,data}=require('../scripts/update-ship-examples.cjs').loadRuntime(root),J=v=>JSON.parse(JSON.stringify(v));
+const {run}=require('./helpers/trial-page.cjs')(root),app=s=>JSON.parse(run(`JSON.stringify(${s})`)),NAVIES=['empire','republic','cis','rebel'];
+run(`voy.store[CADRE_KEY]={version:1,list:[]};voyStoreSave=(k,o)=>{voy.store[k]=o;return Promise.resolve(true);};voyEnsureExamples();`);
+const GROUPS=o=>app(`voyObTgs(${o}).map(t=>({role:t.role,made:R.tgMade(t),form:t.formation,k:t.ships.map(s=>s.src),ids:t.ships.map(s=>s.id),name:t.name}))`);
+const row=(key,n,o={})=>Array.from({length:n},(_,i)=>({id:key+i,key,p:{len:o.len||1000,maxSpeed:o.top||3,gunBest:o.gun??500,msl:0,ionBest:0},info:{len:o.len||1000,hyper:o.hyper||2,capital:!!o.big,doctrine:o.doctrine||null},craft:o.craft||0,str:o.str??1000}));
+const deal=(l,o)=>J(R.dealGroups(l,o)).map(g=>({...g,k:g.ids.map(id=>id.replace(/\d+$/,''))}));
+
+for(const f of NAVIES)test(`${f}: an auto fleet has one class to a group, and every ship of it is in one, whatever the mission`,()=>{
+ for(const scale of ['standard','large'])for(const st of ['attack','control','defend']){
+  const l=GROUPS(`voyAutoOrbat('${f}','${scale}',R.rng(7),{stance:'${st}'})`),at=`${f} ${scale} ${st}`;
+  assert.ok(l.length>1,at);for(const g of l){assert.equal(new Set(g.k).size,1,`${at}: ${g.name} ${g.k}`);assert.ok(g.k.length>1&&g.k.length<=8,`${at}: ${g.name} has ${g.k.length}`);assert.equal(g.made,st,at);assert.ok(R.TF_ROLES[g.role]);}
+  const ids=l.flatMap(g=>g.ids);assert.equal(new Set(ids).size,ids.length,at);assert.ok(l.some(g=>g.role==='line'),at);
+  if(st!=='attack')assert.ok(!l.some(g=>g.role==='raid'),`${at}: nobody raids`);
+ }
+});
+test('the same ships, dealt out anew for another mission: none lost, none added, and the groups differ',()=>{
+ for(const f of NAVIES){run(`globalThis.ob=voyAutoOrbat('${f}','large',R.rng(7),{stance:'attack'})`);const a=GROUPS('ob'),n=app(`voyRegroup(ob,'defend','${f}')`),d=GROUPS('ob');
+  assert.equal(n,d.length);assert.deepEqual(d.flatMap(g=>g.ids).sort(),a.flatMap(g=>g.ids).sort(),f);assert.notDeepEqual(d.map(g=>[g.role,...g.k]),a.map(g=>[g.role,...g.k]),f);assert.equal(app('voyObStance(ob)'),'defend');
+  assert.ok(d.filter(g=>g.role==='recon').length>=a.filter(g=>g.role==='recon').length);assert.equal(new Set(d.map(g=>g.name)).size,d.length,'no two of one name');
+  app(`voyRegroup(ob,'attack','${f}')`);assert.deepEqual(GROUPS('ob').map(g=>[g.role,...g.k]).sort(),a.map(g=>[g.role,...g.k]).sort(),`${f}: and back again`);}
+});
+test('a group the player made or changed is his: it is left alone, also after it was saved, unless he asks for all',()=>{
+ run(`globalThis.ob=voyAutoOrbat('empire','large',R.rng(7));{const l=voyObTgs(ob);l[0].ships.push(l[1].ships.pop());l[2].role='raid';l[3].name='楓の隊';l[3].customName=true;}`);
+ const a=GROUPS('ob');assert.deepEqual(a.slice(0,5).map(g=>g.made),[null,null,null,null,'attack']);
+ assert.deepEqual(app(`voyObTgs(R.normalizeFleet?R.normalizeFleet(ob):ob).map(R.tgMade)`),a.map(g=>g.made),'kept when it is saved and read');
+ app(`voyRegroup(ob,'defend','empire')`);const d=GROUPS('ob');for(const g of a.slice(0,4))assert.ok(d.some(x=>x.name===g.name&&x.role===g.role&&x.ids.join()===g.ids.join()),g.name);
+ app(`voyRegroup(ob,'defend','empire',{all:true})`);assert.ok(GROUPS('ob').every(g=>g.made==='defend'&&new Set(g.k).size===1));assert.ok(GROUPS('ob').some(g=>g.name==='楓の隊'),'the name he gave stays');
+});
+test('where classes mix: ships alone in their class go together or to the nearest in kind; an interdictor goes with a screen',()=>{
+ const line={type:null,roles:['line']},esc={type:null,roles:['escort']};
+ const a=deal([...row('a',4,{doctrine:line}),...row('b',1,{doctrine:line,len:950}),...row('e',4,{doctrine:esc,len:300,gun:20}),...row('i',1,{doctrine:{type:null,roles:['interdictor']},len:600})],{stance:'attack',reserve:0});
+ assert.equal(a.flatMap(g=>g.ids).length,10);assert.ok(a.every(g=>g.ids.length>1));const l=a.find(g=>g.k.includes('b'));assert.equal(l.role,'line');assert.equal(l.mixed,'few');const s=a.find(g=>g.k.includes('i'));assert.equal(s.role,'screen');assert.equal(s.mixed,'cover');assert.equal(a[s.with].role,'line','a screen knows the group it goes with');
+ assert.ok(a.filter(g=>!g.mixed).every(g=>new Set(g.k).size===1));
+});
+test('no light ship is left over, and a fleet of light ships alone still has a line',()=>{
+ const esc={type:null,roles:['escort']};for(const n of [1,2,3,5,9,23]){const l=[...row('L',4,{doctrine:{type:null,roles:['line']}}),...row('e',n,{doctrine:esc,len:300,gun:20})],g=deal(l,{stance:'control',reserve:30});assert.equal(g.flatMap(x=>x.ids).length,4+n);assert.ok(g.every(x=>x.ids.length<=8));}
+ assert.ok(deal(row('e',6,{doctrine:esc,len:300,gun:20}),{stance:'attack'}).some(g=>g.role==='line'));assert.deepEqual(deal([],{}),[]);
+});
+test('a made faction\'s own number of ships to a line group is kept to',()=>{
+ const l=row('a',12,{big:true,doctrine:{type:null,roles:['line']}});assert.deepEqual(deal(l,{stance:'attack',reserve:0,line:6}).map(g=>g.ids.length),[6,6]);assert.deepEqual(deal(l,{stance:'attack',reserve:0}).map(g=>g.ids.length),[4,4,4]);assert.equal(R.groupLine('empire'),0);
+});
+
+// A world with one empire fleet as the game made it, the enemy d km off (or none in the system).
+function world(d=null,o={}){
+ const deals=R.dealGroups(Object.entries({imperial:5,victory:4,procursator:4,gladiator:4,arquitens_546:4,vindicator:4}).flatMap(([k,n])=>Array.from({length:n},(_,i)=>{const u=C.fleetUnit('x',k,J(data.designs[k].p),0);return {...R.groupRow({key:k,p:data.designs[k].p,info:R.withDoctrine(data.designs[k].info,C.EXAMPLE_DOCTRINES[k])}),id:k+'.'+i,str:R.unitStrength(u)};})),{stance:'attack',reserve:30});
+ const designs=['imperial','victory','procursator','gladiator','arquitens_546','vindicator','munificent'].map(k=>({...J(data.designs[k]),key:k,info:R.withDoctrine(J(data.designs[k].info),C.EXAMPLE_DOCTRINES[k])}));
+ const w=R.createWorld({seed:3,region:'kuat',designs,convoyMode:false,sensors:false,sides:[{faction:'empire',ai:false,staff:true},{faction:'cis',ai:true,staff:true}],fleets:[
+  {ctgs:[{name:'A',tgs:deals.map((g,i)=>({name:'A'+i,role:g.role,made:i===o.own?undefined:'attack',deploy:{sys:5},ships:g.ids.map(id=>({design:id.split('.')[0],name:id,air:[]}))}))}]},{ctgs:[{name:'B',tgs:[{name:'B1',deploy:{sys:d==null?9:5},ships:[{design:'munificent',name:'m',air:[]}]}]}]}]});
+ R.step(w,.25);if(d!=null){for(const u of w.units.values()){delete u.warp;u.sys=5;if(u.side===0)u.pos=[u.pos[0]*.01,0,u.pos[2]*.01];else u.pos=[d*1000,0,0];u.velocity=[0,0,0];}for(const B of w.battles.values())delete B.air;}
+ return w;
+}
+const mine=w=>[...w.groups.values()].filter(g=>g.side===0&&g.units.length),kinds=(w,g)=>g.units.map(i=>w.units.get(i).design),sound=w=>{const ids=mine(w).flatMap(g=>g.units);assert.equal(ids.length,25);assert.equal(new Set(ids).size,25);for(const g of mine(w)){assert.ok(g.units.includes(g.flag));for(const id of g.units)assert.equal(w.units.get(id).group,g.id);assert.ok([...w.ctgs.values()].filter(c=>c.tgs.includes(g.id)).length===1,'in one combined group');}};
+test('on the map: a new mission makes the groups anew; one the player made is left as it is',()=>{
+ const w=world();sound(w);const n=mine(w).length;assert.equal(R.orderStance(w,0,{kind:'defend'}),true);sound(w);assert.ok(mine(w).every(g=>g.made==='defend'&&new Set(kinds(w,g)).size===1));assert.notEqual(mine(w).length,n);assert.ok(!mine(w).some(g=>g.role==='raid'));
+ for(let i=0;i<40;i++)R.step(w,1);sound(w);
+ const q=world(null,{own:0}),own=mine(q).find(g=>!g.made),was=own.units.slice();R.orderStance(q,0,{kind:'defend'});sound(q);assert.deepEqual(J(q.groups.get(own.id).units),J(was));
+});
+test('on the map: with the enemy near it waits, and is done when he is gone; a group under the player\'s orders keeps its ships',()=>{
+ const w=world(60),was=JSON.stringify(mine(w).map(g=>g.units));R.orderStance(w,0,{kind:'defend'});assert.equal(JSON.stringify(mine(w).map(g=>g.units)),was);assert.equal(w.sides[0].regroup,'busy');
+ for(const u of w.units.values())if(u.side===1){u.sys=9;u.pos=[0,0,0];w.groups.get(u.group).sys=9;}for(const u of w.units.values())if(u.side===0){delete u.firingAt;delete u.underFire;}R.regroup(w,0);sound(w);assert.ok(mine(w).every(g=>g.made==='defend'));assert.equal(w.sides[0].regroup,null);
+ const q=world(),g=mine(q)[0],k=g.units.slice();R.orderGroup(q,g.id,{type:'hold'});R.orderStance(q,0,{kind:'defend'});sound(q);assert.deepEqual(J(q.groups.get(g.id).units),J(k));
+});
+test('the staff gives a screen a group to keep by, and a ship moved by the player takes the group out of the game\'s hands',()=>{
+ const w=world(150);for(let i=0;i<30;i++)R.step(w,1);const s=mine(w).filter(g=>g.role==='screen');assert.ok(s.length);for(const g of s){const m=g.missions?.[0];assert.equal(m?.kind,'ward');assert.ok(w.groups.get(m.to.group)&&m.to.group!==g.id);}
+ const q=world(),g=mine(q)[0];R.splitGroup(q,g.id,[g.units[1]]);assert.equal(g.made,undefined);
+});
