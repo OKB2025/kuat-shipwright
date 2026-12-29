@@ -1,0 +1,30 @@
+# 艦隊戦を何十回か回して前後を比べるだけの一時の手順。ゲームには入れない（main へは出さない）。
+name: 艦隊戦の比べ（一時）
+on:
+  push:
+    branches: ['measure/**']
+permissions:
+  contents: read
+concurrency:
+  group: measure-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  battles:
+    name: 戦い ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: |
+          export ROOT="$PWD"
+          while read -r l; do node .github/measure/bat.cjs $l; done < .github/measure/args | awk 'NR%8==${{ matrix.part }}' > /tmp/jobs
+          xargs -d '\n' -P 4 -I{} timeout 260 node .github/measure/one.cjs {} < /tmp/jobs
