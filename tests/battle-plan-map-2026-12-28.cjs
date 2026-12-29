@@ -4,7 +4,7 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),rea
 for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js','js/lang-en.js','js/i18n.js'])vm.runInContext(read(f),cx,{filename:f});
 const {C,R,G,D,KSI18n}=vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData.designs,KSI18n})',cx),plain=x=>JSON.parse(JSON.stringify(x));
 const source=(a0,b0)=>{const a=app.indexOf(a0),b=app.indexOf(b0,a+a0.length);assert.ok(a>=0&&b>a,a0);return app.slice(a,b);},line=a0=>source(a0,'\n')+'\n';
-const PLANSRC=source("// ---------- the plan's map",'// ---------- flying a ship of a battle ----------'),WLC=R.exampleCraftKeys.walker_landing_craft,design=k=>({key:k,name:k,faction:D[k].faction,p:C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p,k)),info:D[k].info});
+const PLANSRC=source("// ---------- the plan's map",'// ---------- flying a ship of a battle ----------'),WLC=require('./helpers/test-lander.cjs')(R)/* 2026-12-29 the game's Walker Landing Craft is gone; the tests keep its figures */,design=k=>({key:k,name:k,faction:D[k].faction,p:C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p,k)),info:D[k].info});
 // A siege of ours (attacker 0) or against us, with troops down; both battles are real.
 function siege({attacker=0,seconds=0,shield=false}={}){
  const ship=(key,name,o={})=>({design:key,name,air:o.air||[],ground:o.ground||[],troops:0,landers:[]}),fleet=(l,n)=>({ctgs:[{name:n,tgs:[{name:n+'群',ships:l}]}]}),come=[ship('procursator','P',{ground:[R.makeRegiment('empire','第1連隊')],air:[{craft:WLC,n:6}]})],hold=[ship('munificent','M')],f=['empire','cis'],l=[fleet(come,'甲'),fleet(hold,'乙')];if(attacker){f.reverse();l.reverse();}
