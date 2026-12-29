@@ -82,3 +82,20 @@ test('the picture of a squadron\'s craft: its turntable follows what it fires at
  // A craft without a turntable is drawn as before.
  assert.equal(run('craftMountStep({},{geometry:{rig:null}},.1)'),null);
 });
+
+test('a gun in a set keeps its mark straight ahead, so a copy turned round turns gun and table alike',()=>{
+ for(const id of ['gunTrack','gunRail']){
+  const s=vehicle();s.fits=[];const f={...small(),...(id==='gunRail'?gun(id):{})},r=put(s,f,[4,3.2,0],[0,1,0]),g=s.fits.find(q=>q.id===r.fits[0].id);assert.equal(g.turned,true);vec(C.fitFrameOf(g).fw,[1,0,0]);
+  const S=C.deserialize(JSON.parse(JSON.stringify(C.serialize(s)))),k=S.fits.find(q=>q.id===g.id);assert.equal(k.turned,true);C.turnGunSet(S,k,90);C.turnGunSet(S,k,-90);assert.equal(k.turned,true);near(C.gunSetLine(C.gunSetOf(S,k),k).yaw,0,.02);
+ }
+});
+
+test('a set follows its gun only while it is as it was made: a gun moved in its cradle stays there, an edit of another kind moves nothing',()=>{
+ const s=vehicle(),r=put(s,small(),[4,3.2,0],[0,1,0]),g=s.fits.find(q=>q.id===r.fits[0].id),was=[...g.p],go=C.gunSetFollow(s,g);assert.ok(go);assert.equal(go().length,0);assert.deepEqual([...g.p],was);
+ g.p=[was[0]+.5,was[1],was[2]];assert.equal(C.gunSetFollow(s,g),null);g.p=was.slice();const next=C.gunSetFollow(s,g);g.barrelM=2;assert.ok(next().length===5);
+});
+
+test('a turned gun put on another face keeps its angles there',()=>{
+ const f={k:'claser',boreM:.1,barrelM:1.4,a:2,n:[0,1,0],p:[0,0,0]};C.setGunLine(f,90,0);const was={...f};f.a=4;f.n=[0,0,1];C.gunCarryLine(f,was);const l=C.gunLine(f);near(l.yaw,90,.02);near(l.pitch,0,.02);
+ const plain_={...f,turned:undefined,frameForward:[0,1,0]};C.gunCarryLine(plain_,was);assert.deepEqual([...plain_.frameForward],[0,1,0]);
+});

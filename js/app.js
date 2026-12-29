@@ -2773,7 +2773,7 @@ function mutate(label, fn, what, opts) {
   if(typeof shpSettle==='function')shpSettle();
   const before = snap();
   let res;
-  try { res = fn();if(typeof applyPlacementRepeat==='function')applyPlacementRepeat(before);if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit()&&what&&what!=='all')what='all'/* regression review 2026-12-16: a box the snap moved needs the whole preview redrawn */;if(typeof syncOwnedParts==='function'&&syncOwnedParts()&&snap()===before&&res==null)res='局点シールド発生器は ISD-72x に付いています。ISD-72x を動かすと一緒に動きます';/* 2026-12-04 the ISD-72x's own local field generator comes, moves and goes with its dome */ } catch (e) { if(st.repeatRollback===before){C.patchShip(ship,C.deserialize(JSON.parse(before),{deferPlacementGeometry:true}));ship._client=true;st.repeatRollback=null;st.sel=null;}console.error(e); sndUI('ui_error'); toast(esc(e.message||'操作できませんでした')); return false; }
+  try { res = fn();if(typeof applyPlacementRepeat==='function')applyPlacementRepeat(before);if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit()&&what&&what!=='all')what='all'/* regression review 2026-12-16: a box the snap moved needs the whole preview redrawn */;if(typeof syncOwnedParts==='function'&&syncOwnedParts()&&snap()===before&&res==null)res='局点シールド発生器は ISD-72x に付いています。ISD-72x を動かすと一緒に動きます';/* 2026-12-04 the ISD-72x's own local field generator comes, moves and goes with its dome */ } catch (e) { if(opts?.whole/* 2026-12-29 all of it or nothing */||st.repeatRollback===before){C.patchShip(ship,C.deserialize(JSON.parse(before),{deferPlacementGeometry:true}));ship._client=true;st.repeatRollback=null;st.sel=null;}console.error(e); sndUI('ui_error'); toast(esc(e.message||'操作できませんでした')); return false; }
   if (snap() === before) { if (!(opts && opts.silent)) toast(typeof res === 'string' ? res : '変化はありません'); return false; }
   sndEdit(label);
 
@@ -3272,7 +3272,7 @@ function onHover(px,py){
   hoverTimer=setTimeout(()=>{
     hoverTimer=0;if(queuedHover!==request)return;queuedHover=null;
     if(ship!==request.source||eng.gen!==request.gen||tool()!==request.tool||live.pointerActive||dragSnap)return;
-    const hit=pick(px,py,{parts:['select','multi','unpart','edit','unany'].includes(t),fits:['unfit','adjust','inspect','fit','multi','edit','unany'].includes(t)});if(t==='fit'&&typeof designUI!=='undefined')designUI.lastHit=hit?.p&&!hit.fit?{source:ship,hit}:null;/* 2026-12-29 dsHeadingPreview */hoverLines=ghostFor(hit);refreshOverlay();
+    const hit=pick(px,py,{parts:['select','multi','unpart','edit','unany'].includes(t),fits:['unfit','adjust','inspect','fit','multi','edit','unany'].includes(t)});if(t==='fit'&&typeof designUI!=='undefined'&&designUI.lastStamp)designUI.lastStamp.left=true;if(t==='fit'&&typeof designUI!=='undefined')designUI.lastHit=hit?.p&&!hit.fit?{source:ship,hit}:null;/* 2026-12-29 dsHeadingPreview */hoverLines=ghostFor(hit);refreshOverlay();
   },80);
 }
 function clearHover(){cancelQueuedHover();hoverLines=null;refreshOverlay();}
@@ -4695,7 +4695,7 @@ function dragItemMove(px, py) {
 // A moved fitting has no parent: the structure it was added to (host, local frame and the direct-placement
 // metadata of the anchored model) is dropped, and Core mounts it on whatever hull or structure surface is there.
 // Keeping the placement metadata without its host made mountFit report 'parent-missing' (float) on every move.
-function seatFit(g, q, m) { g.p = q.slice(); g.n = C.norm(m); if (g.mountAxis == null) g.a = C.AXES.reduce((i, x, j) => C.dot(x, g.n) > C.dot(C.AXES[i], g.n) ? j : i, 0); const tl = g.mountAxis == null && !g.localMount && weaponTiltMode(g.k,fitMountMode(g)) ? C.fitTilt(g.n) : null; if (tl) g.tilt = tl; else delete g.tilt; for (const k of ['local', 'localNormal', 'localForward', 'host', 'placement', '_fitPlacementError', '_placementFailure']) delete g[k]; try { C.mountFit(editorMountShip(), g); } catch (e) { g.float = true; } }
+function seatFit(g, q, m) { const was=g.turned?{...g}:null;g.p = q.slice(); g.n = C.norm(m); if (g.mountAxis == null) g.a = C.AXES.reduce((i, x, j) => C.dot(x, g.n) > C.dot(C.AXES[i], g.n) ? j : i, 0); const tl = g.mountAxis == null && !g.localMount && weaponTiltMode(g.k,fitMountMode(g)) ? C.fitTilt(g.n) : null; if (tl) g.tilt = tl; else delete g.tilt; for (const k of ['local', 'localNormal', 'localForward', 'host', 'placement', '_fitPlacementError', '_placementFailure']) delete g[k]; if(was)C.gunCarryLine(g,was);/* 2026-12-29 */ try { C.mountFit(editorMountShip(), g); } catch (e) { g.float = true; } }
 // The mount mode a placed fitting moves with. A saved mode wins; otherwise it is read from the fitting itself
 // (a tilted gun follows faces, an upright one stays upright), not from the current placement toolbar.
 function fitMountMode(f) {
@@ -5018,7 +5018,7 @@ function syncFitTwin(from, to, link) {
 }
 function editSel(fn) {   // live edit of the selected part/fit (and its mirrored twins)
   const it = selItem(); if (!it||typeof designEntityEditable==='function'&&!designEntityEditable(st.sel.list,it)) return;
-  if (st.sel.list === 'fits') { const links = fitLinks(it), sets = [it, ...links.map(l => l.fit)].map(f => C.gunSetFollow?.(ship, f)).filter(Boolean)/* 2026-12-29 a turntable follows its gun's barrel */; fn(it); C.enforceEquipment(it); refreshFitSupport(it); for (const l of links) syncFitTwin(it, l.fit, l);if(sets.length){const parts=sets.flatMap(go=>go());queuePreview('parts',parts);touch('parts');} queuePreview('fits', [it, ...links.map(l => l.fit)]); return; }
+  if (st.sel.list === 'fits') { const links = fitLinks(it), sets = [it, ...links.map(l => l.fit)].map(f => C.gunSetFollow?.(ship, f)).filter(Boolean)/* 2026-12-29 a turntable follows its gun's barrel */; fn(it); C.enforceEquipment(it); refreshFitSupport(it); for (const l of links) syncFitTwin(it, l.fit, l);if(sets.length){const parts=sets.flatMap(go=>go());if(parts.length){queuePreview('parts',parts);touch('parts');}} queuePreview('fits', [it, ...links.map(l => l.fit)]); return; }
   const list = st.sel.list, find = (id) => id == null ? null : ship[list].find(q => q.id === id), tw = st.mirror ? twinOfItem(list, it) : null;
   fn(it);C.enforceEquipment(it);
   if (tw) {
@@ -5073,7 +5073,7 @@ function carryToPlace() {
   } else {
     st.fit = it.k;
     if(C.FITS[it.k].cat==='w')st.weaponMount=it.mountMode||((it.localMount&&!it.tilt)?'trench':it.tilt?'auto':it.a===3?'bottom':it.a===2?'top':'auto');
-    st.ped = fitPedestalAllowed(it) ? it.ped || 0 : 0; st.pedShape = fitPedestalAllowed(it) ? it.pedShape || 'round' : 'round'; st.pedSize = fitPedestalAllowed(it) ? it.pedSize || 1 : 1;st.gunYaw=C.fitCanRotate(it)?it.assetYaw||0:0;{const l=typeof gunLineOf==='function'?gunLineOf(it):{yaw:0,pitch:0};st.lineYaw=l.yaw;st.linePitch=l.pitch;}st.gunSize=C.gunSizeOf?.(it)||1;st.gunPitch=ballTurretCanPitch(it)?C.ballTurretPitch(it):0;st.launchPitch=launcherCanPitch(it)?C.launcherPitch(it):0;if(C.isShipLauncher?.(it)){const q=C.shipLauncherConfig(it);st.launcherCols=q.cols;st.launcherRows=q.rows;st.launchYaw=q.yaw;st.launcherEmbedded=q.embedded;st.launchRoll=q.roll||0;st.launcherHeavy=q.heavy;st.launcherColSpacing=q.colSpacing??C.HEAVY_LAUNCHER.cell;st.launcherRowSpacing=q.rowSpacing??C.HEAVY_LAUNCHER.cell;st.round=it.round==='msl'?'msl':'torp';}
+    st.ped = fitPedestalAllowed(it) ? it.ped || 0 : 0; st.pedShape = fitPedestalAllowed(it) ? it.pedShape || 'round' : 'round'; st.pedSize = fitPedestalAllowed(it) ? it.pedSize || 1 : 1;st.gunYaw=C.fitCanRotate(it)?it.assetYaw||0:0;{const l=typeof gunLineOf==='function'?gunLineOf(it):{yaw:0,pitch:0};st.lineYaw=l.yaw;st.linePitch=l.pitch;if(C.gunCanMount?.(it))st.gunMount=!!C.gunSetOf(ship,it);}st.gunSize=C.gunSizeOf?.(it)||1;st.gunPitch=ballTurretCanPitch(it)?C.ballTurretPitch(it):0;st.launchPitch=launcherCanPitch(it)?C.launcherPitch(it):0;if(C.isShipLauncher?.(it)){const q=C.shipLauncherConfig(it);st.launcherCols=q.cols;st.launcherRows=q.rows;st.launchYaw=q.yaw;st.launcherEmbedded=q.embedded;st.launchRoll=q.roll||0;st.launcherHeavy=q.heavy;st.launcherColSpacing=q.colSpacing??C.HEAVY_LAUNCHER.cell;st.launcherRowSpacing=q.rowSpacing??C.HEAVY_LAUNCHER.cell;st.round=it.round==='msl'?'msl':'torp';}
   }
   st.sel = null; toast(`${esc(list === 'parts' ? C.partLabel(it) : C.FITS[it.k].name)} を同じ設定で設置できます`);
 }
@@ -6252,7 +6252,7 @@ function dsFound(q){
 // A picked picture stays in the hand: each tap on the ship puts one more there, on touch too (undo is one press away). Another press on the picture, 「やめる」 or Esc lets go.
 function dsPick(type,key){
  const held=designUI.quick&&dsCurrentKey()===`${type}:${key}`;designUIEditApply({close:true});designUICancel();if(held){st.tab='edit';renderPanel();return;}
- designUI.info=null;designUI.drawer=false;designUI.layout=null;designUI.context=null;designUI.mode=null;designUI.replaceId=null;designUI.replaceList=null;selClear();xfReset();st.lineYaw=st.linePitch=0;/* 2026-12-29 a newly picked gun looks ahead */palettePick(type,key);dsArm();
+ designUI.info=null;designUI.drawer=false;designUI.layout=null;designUI.context=null;designUI.mode=null;designUI.replaceId=null;designUI.replaceList=null;selClear();xfReset();st.lineYaw=st.linePitch=st.gunYaw=0;/* 2026-12-29 a newly picked gun or turret looks ahead */palettePick(type,key);dsArm();
 }
 function dsArm(){if(st.tab==='edit')return false;designUI.quick={was:!!designUI.continuous};designUI.continuous=true;designUIArm();shelfSync();return designUI.armed;}
 function dsFix(){// 「直す」: the part that was put there last
@@ -6318,12 +6318,13 @@ function dsHeadingHTML(){
  return set+`<div class="ds-heading" role="group"><span>${esc(T('向き'))}</span><button type="button" data-ds-heading-by="-15" aria-label="${esc(T('左へ回す'))}">−</button><input type="range" data-ds-heading min="-180" max="180" step="5" value="${v}" aria-label="${esc(T('置く前の向き（度）'))}"><button type="button" data-ds-heading-by="15" aria-label="${esc(T('右へ回す'))}">＋</button><output>${v}°</output></div>`;
 }
 // The gun put on last, while 「付けました」 stands: a finger has no pointer to show a preview at, so the heading set then turns that one (and is the next one's).
-function dsStampedGun(){const l=designUI.lastStamp;return l?.source===ship&&l.list==='fits'?ship.fits.find(f=>f.id===l.ids[0]&&f.k===curFit())||null:null;}
+function dsStampedGun(){const l=designUI.lastStamp;return l?.source===ship&&!l.left/* a mouse has gone on to another place: the next one is meant */&&l.list==='fits'?ship.fits.find(f=>f.id===l.ids[0]&&f.k===curFit())||null:null;}
 function dsHeading(v,done=false){
- v=((v+540)%360)-180;const gun=!!C.gunCanPoint?.(curFit()),last=dsStampedGun();if(gun)changeGunLine({yaw:v},'new');else{st.gunYaw=v;updateHint();}
+ if(Math.abs(v)>180)v=((v+540)%360+360)%360-180;const gun=!!C.gunCanPoint?.(curFit()),last=dsStampedGun();if(gun)changeGunLine({yaw:v},'new');else{st.gunYaw=v;updateHint();}
  if(last){const sel=st.sel;st.sel={list:'fits',id:last.id};try{if(gun)changeGunLine({yaw:v});else{beginDrag('砲塔の向き');editSel(f=>{f.assetYaw=v;});touch('fits');scheduleStats(350);}}finally{st.sel=sel;}if(done&&dragSnap)endDrag();}
  const box=$('#dsHint .ds-heading'),r=box?.querySelector('input'),o=box?.querySelector('output');if(r)r.value=v;if(o)o.textContent=`${Math.round(v)}°`;dsHeadingPreview();
 }
+function dsHeadingEnd(){dshelf.sliding=false;if(dragSnap&&['砲の向き','砲塔の向き'].includes(dragLabel))endDrag();}
 function dsHeadingPreview(){
  const c=$('#cv')?.getBoundingClientRect();if(!c||!view)return;if(dsStampedGun()){hoverLines=null;refreshOverlay();requestDraw();return;}const at=designUI.lastHit?.source===ship?designUI.lastHit.hit:null,hit=at||pick(c.left+c.width/2,c.top+c.height/2,tapWant('fit'));let ls=null;try{ls=hit?.p?ghostFor(hit):null;}catch(e){ls=null;}
  if(ls){hoverLines=ls;refreshOverlay();}requestDraw();
@@ -6351,7 +6352,7 @@ function shelfSync(){
  if(!q){const cur=designUI.quick&&designUI.armed?dsCurrentKey():null;for(const c of body.querySelectorAll('[data-ds-pick]'))c.setAttribute('aria-pressed',String(c.dataset.dsPick===cur));dsThumbs();}
  for(const b of $$('#dsNav [data-ds-nav]')){const k=b.dataset.dsNav;b.setAttribute('aria-pressed',String(k==='parts'?!open&&!fold:k==='more'?dshelf.pop==='more':open&&designUI.layout===k));}
  $('#dsXray').setAttribute('aria-pressed',String(st.view==='xray'));$('#dsMirror').setAttribute('aria-pressed',String(!!st.mirror));
- setHTML($('#dsFacts'),dsFactsHTML());const hint=$('#dsHint'),h=dsHintHTML();hint.hidden=!h;if(!h||!dshelf.sliding)setHTML(hint,h);/* its slider stays the same one while a finger holds it */if(!h)dshelf.sliding=false;
+ setHTML($('#dsFacts'),dsFactsHTML());const hint=$('#dsHint'),h=dsHintHTML();hint.hidden=!h;if(!h||!dshelf.sliding)setHTML(hint,h);/* its slider stays the same one while a finger holds it */if(!h&&dshelf.sliding)dsHeadingEnd();
  const pop=$('#dsPop'),html=dsPopHTML();pop.hidden=!html;pop.dataset.pop=dshelf.pop||'';setHTML(pop,html);for(const b of $$('[data-ds-popper]'))b.setAttribute('aria-expanded',String(dshelf.pop===b.dataset.dsPopper));
  dsGizmo();
 }
@@ -6479,7 +6480,8 @@ function bindShelf(){
  body.addEventListener('input',e=>{const t=e.target;if('dsFind'in t.dataset){st.palQuery=t.value;const at=t.selectionStart;shelfSync();const n=$('[data-ds-find]');n?.focus();n?.setSelectionRange?.(at,at);}else if('dsRange'in t.dataset){dshelf.drag=dshelf.drag||{range:true};dsValue(t,false);}});
  body.addEventListener('change',e=>{const t=e.target;if('dsType'in t.dataset){designUI.weaponType=t.value;designUI.weaponOutput='all';shelfSync();return;}if('dsRange'in t.dataset||'dsNum'in t.dataset){dshelf.drag=null;const at=t.matches('[data-ds-range]')?'[data-ds-range]':'[data-ds-num]',kept=document.activeElement===t&&!window.matchMedia?.('(pointer: coarse)').matches;dsValue(t,true);t.blur?.();shelfSync();if(kept)$('#dsBody '+at)?.focus({preventScroll:true});}});
  for(const k of ['pointerup','pointercancel','touchend','touchcancel'])window.addEventListener(k,()=>{if(dshelf.drag?.range)setTimeout(()=>{if(!dshelf.drag?.range)return;const t=$('#dsBody [data-ds-range]');dshelf.drag=null;if(t)dsValue(t,true);shelfSync();},60);},true);/* a slider let go without a change event */
- $('#dsHint').addEventListener('input',e=>{if('dsHeading'in e.target.dataset){dshelf.sliding=true;dsHeading(+e.target.value);}});$('#dsHint').addEventListener('change',e=>{if(!('dsHeading'in e.target.dataset))return;dshelf.sliding=false;if(dragSnap)endDrag();shelfSync();});
+ $('#dsHint').addEventListener('input',e=>{if('dsHeading'in e.target.dataset){dshelf.sliding=true;dsHeading(+e.target.value);}});$('#dsHint').addEventListener('change',e=>{if('dsHeading'in e.target.dataset){dsHeadingEnd();shelfSync();}});
+ for(const k of ['pointerup','pointercancel','touchend','touchcancel'])window.addEventListener(k,()=>{if(dshelf.sliding)setTimeout(()=>{if(dshelf.sliding){dsHeadingEnd();shelfSync();}},60);},true);/* a slider let go without a change event */
  $('#dsHint').addEventListener('click',e=>{if(e.target.closest('[data-ds-mount]')){e.preventDefault();e.stopPropagation();st.gunMount=!gunMountOn();updateHint();shelfSync();dsHeadingPreview();return;}
   const b=e.target.closest('[data-ds-heading-by]');if(!b)return;e.preventDefault();e.stopPropagation();dsHeading(+$('#dsHint [data-ds-heading]').value+ +b.dataset.dsHeadingBy,true);});
  const g=$('#dsGizmo');g.addEventListener('pointerdown',dsArrowDown);g.addEventListener('pointermove',dsArrowMove);g.addEventListener('pointerup',e=>dsArrowEnd(e,false));g.addEventListener('pointercancel',e=>dsArrowEnd(e,true));
@@ -8762,7 +8764,7 @@ function gunSetDraft(hit){const f=designUIFitDraft(hit),n=weaponPlacementNormal(
 function placeGunSet(hit){
  const {f,n,q,reach}=gunSetDraft(hit),fw=C.fitFrameOf(q.fit).fw,made=[];
  const put=(p,n,fw)=>{const tpl=C.gunTurntableTemplate(f,n,fw);if(typeof techGenFresh==='function')for(const x of tpl.parts)techGenFresh('parts',x,null);const r=C.assemblyPlace(ship,tpl,p,{mirror:!!st.mirror&&Math.abs(p[2])>reach});if(r.error)throw new Error(r.error);made.push(r);for(const g of r.fits){if(g.float&&!g._onLoose)throw new Error('取り付ける面が見つかりません');const clash=C.fitClash({fits:ship.fits.filter(x=>!r.fits.includes(x))},g);if(clash)throw new Error(clash);}};
- const ok=withPlacementSeedAnchor(hit.p,()=>mutate('砲と旋回台を配置',()=>{put(hit.p.slice(),n,fw);if(st.vmirror){const v=C.vmirrorPoint(ship,hit.p);if(Math.abs(v[1]-hit.p[1])>2*reach)put(v,[n[0],-n[1],n[2]],[fw[0],-fw[1],fw[2]]);}},'all'));
+ const ok=withPlacementSeedAnchor(hit.p,()=>mutate('砲と旋回台を配置',()=>{put(hit.p.slice(),n,fw);if(st.vmirror){const v=C.vmirrorPoint(ship,hit.p);if(Math.abs(v[1]-hit.p[1])>2*reach)put(v,[n[0],-n[1],n[2]],[fw[0],-fw[1],fw[2]]);}},'all',{whole:true}));
  if(ok===false||!made.length)return false;const parts=made.flatMap(r=>r.parts),fits=made.flatMap(r=>r.fits);
  designUI.pending=null;designUI.lastStamp={source:ship,list:'fits',ids:fits.map(x=>x.id),request:{hit},gen:eng.gen};showPreview({parts,fits});hoverLines=null;
  if(!designUI.continuous){st.multi={parts:new Set(parts.map(p=>p.id)),fits:new Set(fits.map(x=>x.id))};st.sel={list:'fits',id:fits[0].id};}
@@ -8770,10 +8772,13 @@ function placeGunSet(hit){
 }
 // A gun that stands bolted down is set on a turntable where it is, with its twin; its settings stay.
 function mountPlacedGun(){
- const f=st.sel?.list==='fits'?selItem():null;if(!C.gunCanMount?.(f)||C.gunSetOf(ship,f))return false;const twin=st.fitPairEdit!==false?fitLinks(f).filter(l=>l.z&&!l.y).map(l=>l.fit)[0]:null,copy=publicCopy(f),n=C.norm(f.tilt||f.n||C.AXES[f.a]),fw=C.fitFrameOf(f).fw;let r=null;
- const ok=mutate('砲を旋回台に載せる',()=>{for(const g of [f,twin])if(g)C.removeItem(ship,'fits',g.id,false);for(const g of ship.fits){if(g.tw===f.id||g.tw===twin?.id)delete g.tw;if(g.vt===f.id||g.vt===twin?.id)delete g.vt;}
-  const tpl=C.gunTurntableTemplate(copy,n,fw);if(typeof techGenFresh==='function')for(const x of tpl.parts)techGenFresh('parts',x,null);r=C.assemblyPlace(ship,tpl,copy.p,{mirror:!!twin});if(r.error)throw new Error(r.error);if(r.fits.some(g=>g.float&&!g._onLoose))throw new Error('取り付ける面が見つかりません');},'all');
- if(ok===false||!r)return false;st.multi={parts:new Set(r.parts.map(p=>p.id)),fits:new Set(r.fits.map(g=>g.id))};st.sel={list:'fits',id:r.fits[0].id};showPreview({parts:r.parts,fits:r.fits});renderPanel();return true;
+ const f=st.sel?.list==='fits'?selItem():null;if(!C.gunCanMount?.(f)||C.gunSetOf(ship,f))return false;const links=fitLinks(f),of=q=>links.find(l=>!!l.z===q[0]&&!!l.y===q[1])?.fit||null,pairs=[[f,of([true,false])],[of([false,true]),of([true,true])]].map(q=>q[0]?q:[q[1],null]).filter(q=>q[0]&&!C.gunSetOf(ship,q[0]));
+ const from=pairs.map(([g,twin])=>({ids:[g,twin].filter(Boolean).map(q=>q.id),at:g.p.slice(),twin:!!twin,copy:publicCopy(g),n:C.norm(g.tilt||g.n||C.AXES[g.a]),fw:C.fitFrameOf(g).fw})),gone=new Set(from.flatMap(q=>q.ids)),made={parts:[],fits:[]};
+ const ok=mutate('砲を旋回台に載せる',()=>{const lines=structuredClone(ship.links||[]),to=new Map();for(const id of gone)C.removeItem(ship,'fits',id,false);for(const g of ship.fits)for(const k of ['tw','vt'])if(gone.has(g[k]))delete g[k];
+  for(const q of from){const tpl=C.gunTurntableTemplate(q.copy,q.n,q.fw);if(typeof techGenFresh==='function')for(const x of tpl.parts)techGenFresh('parts',x,null);const r=C.assemblyPlace(ship,tpl,q.at,{mirror:q.twin});if(r.error)throw new Error(r.error);if(r.fits.some(g=>g.float&&!g._onLoose))throw new Error('取り付ける面が見つかりません');q.ids.forEach((id,i)=>{if(r.fits[i])to.set('f'+id,'f'+r.fits[i].id);});made.parts.push(...r.parts);made.fits.push(...r.fits);}
+  // The lines of current and heat its designer drew go to the same gun.
+  for(const l of lines)if(to.has(l.from)||to.has(l.to))(ship.links||=[]).push({...l,from:to.get(l.from)||l.from,to:to.get(l.to)||l.to});},'all',{whole:true});
+ if(ok===false||!made.fits.length)return false;st.multi={parts:new Set(made.parts.map(p=>p.id)),fits:new Set(made.fits.map(g=>g.id))};st.sel={list:'fits',id:made.fits[0].id};showPreview(made);renderPanel();return true;
 }
 const GUN_LINE_STEPS=[[0,'前'],[45,'右前'],[90,'右'],[180,'後ろ'],[-90,'左'],[-45,'左前']];
 function gunLineControls(f=null){
@@ -9692,7 +9697,7 @@ function xfFitForward(f){if(C.isBallTurret?.(f)&&!C.isSurfaceBattery?.(f)){const
 function xfFitOut(f,p,n,fw=null){
  const o=publicCopy(f);if(o.mountMode==='top'||o.mountMode==='bottom')o.mountMode=Math.hypot(n[0],n[2])<1e-7?(n[1]<0?'bottom':'top'):'auto';seatFit(o,p,n);
  if(fw&&C.fitCanRotate(o)){const fr=C.fitFrameOf({...o,assetYaw:0,assetPitch:0}),x=C.dot(fw,fr.fw),z=C.dot(fw,fr.rt),flat=Math.hypot(x,z);if(flat>1e-8){const yaw=Math.atan2(z,x)*180/Math.PI,delta=((yaw-(f.assetYaw||0)+540)%360)-180;if(Math.abs(delta)>1e-7)o.assetYaw=r6(yaw);}if(C.isBallTurret?.(o)&&!C.isSurfaceBattery?.(o)){const pitch=Math.atan2(C.dot(fw,fr.up),flat)*180/Math.PI;if(Math.abs(pitch-C.ballTurretPitch(f))>1e-7)o.assetPitch=r6(C.clamp(pitch,-90,90));C.normalizeFitMount(o);}}
- else if(fw&&C.gunCanPoint?.(o))C.pointGun(o,fw);/* 2026-12-29 */
+ else if(fw&&C.gunCanPoint?.(o))C.pointGun(o,fw,!!C.gunSetOf?.(ship,f));/* 2026-12-29 */
  return o;
 }
 // The rows of one operation: each item with its new state. T(unit, driver) gives the point map and the turn.

@@ -46,5 +46,5 @@ test('the figures and the battle know where a turned gun looks',()=>{
 });
 
 test('the page offers the heading before and after placing, and a picked gun starts straight ahead',()=>{
- for(const s of ["id=f?'line':'newLine'",'data-ds-heading','aimDraftGun(p)','st.lineYaw=st.linePitch=0;/* 2026-12-29'])assert.ok(app.includes(s),s);
+ for(const s of ["id=f?'line':'newLine'",'data-ds-heading','aimDraftGun(p)','st.lineYaw=st.linePitch=st.gunYaw=0;/* 2026-12-29'])assert.ok(app.includes(s),s);
 });
