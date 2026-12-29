@@ -528,7 +528,7 @@ test('D/a: the rules of thumb for turning, agility, roles and the air rating fol
  near(C.designTurnRate({},400,1500),.11*Math.sqrt(1500/3000)*Math.sqrt(1600/400),'a 400 m ship at 1,500 G turns by today\'s 1,500 G, not 1,500 / THRUST_SCALE')/* 2026-12-10 #102 (expectation changed): was 1,500 × THRUST_SCALE (3,000 G at scale 2); at 6.1184 that is 9,178 G, over the turn rate's cap (.24) */;near(C.sublightMGLT(3000*TS),2.57*Math.pow(3000,.42)/3/* 2026-12-22 #169: the rule of thumb keeps the third of 2026-12-10 #102; MOTION_RESISTANCE itself no longer has a deployedK */,'the assumed MGLT keeps its scale, a third for the deployed resistance (2026-12-10 #102, physics review)');
  const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
  assert.doesNotMatch(core,/S\.accelG >= 3000\*THRUST_SCALE/);assert.doesNotMatch(core,/S\.accelG>=4000\*THRUST_SCALE/);assert.doesNotMatch(core,/Math\.max\(1,G\/THRUST_SCALE/);assert.doesNotMatch(core,/agility: clamp\(S\.accelG \/ THRUST_SCALE/);assert.doesNotMatch(app,/Math\.max\(1,g\/C\.THRUST_SCALE/);
- assert.match(core,/2070\*Math\.pow\(G\/THRUST_SCALE/);assert.match(app,/S\.accelG \/ C\.THRUST_SCALE/);
+ assert.match(core,/2070\*Math\.pow\(G\/THRUST_SCALE/);assert.doesNotMatch(app,/accelG\s*\/\s*C\.THRUST_SCALE/)/* 2026-12-29 (expectation changed; user 「性能の六角形のグラフは今のシステムに即してないのでは？」): the design screen's speed bar on the old scale is gone, its hexagon shows the figures the battle reads (docs/stat-hexagon-2026-12-28.md) */;
 });
 
 test('D: a craft record saved before the doubling keeps the speed its G gave, a record saved after is marked; the corner speed follows the thrust (#97 a)',()=>{
