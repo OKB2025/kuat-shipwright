@@ -6519,6 +6519,7 @@ root.KS_EN={
   "ヴィンディケイター級とエンフォーサー級の作例も、作者の許可を得て、サイトに掲載された画像をもとに作っています。": "The Vindicator-class and Enforcer-class examples are also modelled from pictures on the site, with the author's permission.",
   "プロクラメイター級の作例も、作者の許可を得て、サイトに掲載された画像をもとに作っています。": "The Proclamator-class example is also modelled from pictures on the site, with the author's permission.",
   "MC70スター・クルーザーの作例も、作者の許可を得て、サイトに掲載された画像をもとに作っています。": "The MC70 Star Cruiser example is also modelled from pictures on the site, with the author's permission.",
+  "アーキテンス級の作例も、作者の許可を得て、サイトに掲載された画像をもとに作り直しています。": "The Arquitens-class example has also been remade from pictures on the site, with the author's permission.",
   "リパブリック級の格納庫も、作者の許可を得て、サイトに掲載された画像をもとに作り直しています。": "The hangar of the Republic-class example has also been remade from pictures on the site, with the author's permission.",
   "ドミネーター級の作例も、作者の許可を得て、サイトに掲載された画像をもとに作っています。": "The Dominator-class example is also modelled from pictures on the site, with the author's permission.",
   "コンペラー級とインペラー級の作例も、作者の許可を得て、サイトに掲載された画像をもとに作っています。": "The Compellor-class and Impellor-class examples are also modelled from pictures on the site, with the author's permission.",

@@ -21,9 +21,9 @@
   },
   "acclamator": {
    "file": "assets/source/examples/acclamator.json.gz",
-   "gzip_sha256": "1d3e577d2e5d186370e8dbc6c2d3740fb3c8642f07bbb9f12d874dab7424bf7e",
-   "source_sha256": "60d65a36d23000afbbcb003d26025ac30d0f41884a05e11cf2ef592b705dca2a",
-   "source_bytes": 298288
+   "gzip_sha256": "6c9352df51902193c0024c4893c96cdab861d63615a78082c4669361231f5964",
+   "source_sha256": "4c3d191b94464b36914b9bf5f5bc9a0894d0f08161cc0eae3eaf1dbb67ac0b54",
+   "source_bytes": 298294
   },
   "allegiance": {
    "file": "assets/source/examples/allegiance.json.gz",
@@ -45,9 +45,9 @@
   },
   "arquitens_546": {
    "file": "assets/source/examples/arquitens_546.json.gz",
-   "gzip_sha256": "9303baed2718fad5bebde59911b9592f69d929d2ce581c443455c4efb04ababe",
-   "source_sha256": "5115acee430051254bb3cebfda252308b23b9f26fddb0d1d040bb8c1a2710cdf",
-   "source_bytes": 207609
+   "gzip_sha256": "f23902c4e8983fc5133800bcf46b2f7b7f264a37467102a78c277be89f4a4792",
+   "source_sha256": "9159a81e19e36d070f74abc3809bae6b4c2cf2ed639f9da5d1dbd13efb312b82",
+   "source_bytes": 321333
   },
   "at_act": {
    "file": "assets/source/examples/at_act.json.gz",
