@@ -237,20 +237,20 @@ test('a legacy combined acceleration remains only an upper bound on real powered
  delete p.accel;near(C.legacyPropulsionProfile(p,1000).accelerationLimitMps2,fullAcceleration);for(const invalid of [NaN,Infinity,-1]){p.accel=invalid;assert.equal(C.legacyPropulsionProfile(p,1000),null);}
 });
 
-test('stationary turning keeps requesting engine power until the heading is reached', () => {
+test('stationary turning is the work of the manoeuvring thrusters, on their own supply, until the heading is reached', () => {
   const u=unit();u.yaw=1;u.order={...u.order,type:'move',point:[0,0,0]};
   const b=C.fleetBattle([u],false);let yaw=u.yaw;
-  for(let i=0;i<4;i++){C.fleetTick(b,.25,{collide:false});assert.ok(u.yaw<yaw);assert.ok(u.propulsion.actualInputW>0);yaw=u.yaw;}
+  for(let i=0;i<4;i++){C.fleetTick(b,.25,{collide:false});assert.ok(u.yaw<yaw);assert.ok(u.turnUse>0);if(i>1&&C.shipTurnFed(u)!=null)assert.equal(u.maneuver,0,'2026-12-28: as the ship flown in the trial since 2026-12-26, its engines are not asked for it');yaw=u.yaw;}
   assert.deepEqual(plain(u.velocity),[0,0,0]);
   const r=unit();r.yaw=1;r.sys=0;r.side=0;r.info={mass:1000};r.order={...r.order,type:'move',point:[0,0,0]};
-  const w={time:10,units:new Map([[r.id,r]]),groups:new Map(),ctgs:new Map(),battles:new Map(),sides:[],sensors:false};
+  const w={time:10,units:new Map([[r.id,r]]),groups:new Map(),ctgs:new Map(),battles:new Map(),sides:[],sensors:false,idleCruise:false};
   yaw=r.yaw;for(let i=0;i<4;i++){R.peaceTick(w,0,.25);assert.ok(r.yaw<yaw);yaw=r.yaw;w.time+=.25;}
 });
 
 test('a disabled peaceful unit integrates mass resistance and planetary gravity once', () => {
   const u=unit();u.sys=0;u.side=0;u.info={mass:1000};u.out='電源喪失';
   u.velocity=[.001,0,.002];u.yaw=.7;u.mods[0]=0;
-  const w={time:10,rand:()=>.5,units:new Map([[u.id,u]]),groups:new Map(),ctgs:new Map(),battles:new Map(),sides:[],sensors:false};
+  const w={time:10,rand:()=>.5,units:new Map([[u.id,u]]),groups:new Map(),ctgs:new Map(),battles:new Map(),sides:[],sensors:false,idleCruise:false};
   const position=u.pos.slice();for(let i=0;i<4;i++){R.peaceTick(w,0,.25);w.time+=.25;}
   const expected=freeFallSteps(w,0,[.001,0,.002],position,.25,4);nearVector(u.pos,expected.pos);nearVector(u.velocity,expected.v);assert.equal(u.yaw,.7);
 });

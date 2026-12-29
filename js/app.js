@@ -2120,9 +2120,12 @@ function sendEngineUpdate() {
   eng.scheduled = false;
   if (!eng.ready || dragSnap || !ship || ship._deferredPreparation || eng.sentGen === eng.gen) return;
   eng.waiting = true; eng.sentGen = eng.gen;
-  const msg = {type: 'update', designId: ship.saveId, gen: eng.gen, reset: eng.reset, state: engineShipState(ship), ...(ship._structuralRecord?{structuralRecord: ship._structuralRecord}:{}),...(ship._armoredRecord?{armoredRecord: ship._armoredRecord}:{})/* 2026-11-28 the closed-door armoured area, beside the state as the structures' material */, what: [...eng.what], view: {coded: st.coded, deferSurfaces: true, structureFirst: true, plates: st.view === 'xray'/* 2026-12-24 #205 */}};
+  const msg = {type: 'update', designId: ship.saveId, gen: eng.gen, reset: eng.reset, state: engineShipState(ship), ...(ship._structuralRecord?{structuralRecord: ship._structuralRecord}:{}),...(ship._armoredRecord?{armoredRecord: ship._armoredRecord}:{})/* 2026-11-28 the closed-door armoured area, beside the state as the structures' material */, what: [...eng.what], view: {coded: st.coded, deferSurfaces: true, structureFirst: true, plates: st.view === 'xray'/* 2026-12-24 #205 */, wire: YardEngineClient.mode === 'worker'/* 2026-12-28 answers without what is already here (YardWire) */}};
+  if (eng.keptGen === eng.gen) msg.kept = true;/* what is on the screen did not come from the Worker's last answer */
+  if (eng.settledGen === eng.gen) Object.assign(msg, {stats: false, info: S?.info || null}/* and which parts overlap, for their color */);/* 2026-12-28 an undo whose figures are on the screen: the Worker brings its copy in line, no more */
   eng.platesAsked = msg.view.plates ? eng.gen : -1;
   eng.what.clear(); eng.reset = false;
+  (eng.sentStates ||= new Map()).set(msg.gen, msg.state); while (eng.sentStates.size > 3) eng.sentStates.delete(eng.sentStates.keys().next().value);/* 2026-12-28 for the answer that names its source (authoringGeometry) */
   YardEngineClient.post(msg);
 }
 function engineShipState(s) { return JSON.stringify({...s,...(s.surfaces?{surfaces:{...s.surfaces,legacyArmor:s.surfaces.legacyArmor??(s.surfaces.armorOnly===1?undefined/* 2026-12-22 (review): such a record without a thickness of its own follows the hull plating's slider; written out here it came back from the engine and froze the faces at that thickness */:s.armor?.hull??0)}}:{}),armoredMaterial:undefined,structuralMaterial:undefined/* 2026-11-27 the structures' material record goes beside the state (msg.structuralRecord), never in it: the state is compared as public JSON (regression review) */,saveId:undefined},(key,value)=>key.startsWith('_')?undefined:value); }
@@ -2149,6 +2152,7 @@ function uploadStored() {
 function applyGeometry(msg, guard) {
   const source=ship,entries=Object.entries(msg.geos||{}).filter(([,g])=>g),clock=()=>typeof performance!=='undefined'?performance.now():Date.now();
   const large=entries.length>8||entries.reduce((n,[,g])=>n+(g.pos?.byteLength||0)+(g.idx?.byteLength||0),0)>2e6;
+  const sameMesh=(a,b)=>a===b||!!a&&!!b&&Object.keys(b).every(q=>a[q]===b[q])&&Object.keys(a).length===Object.keys(b).length;/* its arrays are the ones that were sent before (YardWire) */
   let index=0,settled=false;if(large)eng.uploading=(eng.uploading||0)+1;
   const settle=ok=>{if(!settled){settled=true;if(large)eng.uploading=Math.max(0,(eng.uploading||0)-1);engineStatus();}return ok;};
   const valid=()=>ship===source&&(msg.gen==null||msg.gen===eng.gen)&&(!guard||guard());
@@ -2166,7 +2170,7 @@ function applyGeometry(msg, guard) {
   const upload=()=>{
     if(!valid())return settle(false);
     const began=clock();
-    do{const[k,g]=entries[index++]||[];if(g){meshStore.geos[k]=g;if(view){if(k==='decals')view.setDecalImages?.(ship?.decalImages);view.upload(k,g);}}}while(index<entries.length&&(!large||clock()-began<6));
+    do{const[k,g]=entries[index++]||[];if(g){meshStore.geos[k]=g;if(view&&!(view.meshes?.[k]?.count&&sameMesh(view.meshes[k]._from,g))/* 2026-12-28 the same mesh as is on the screen */){if(k==='decals')view.setDecalImages?.(ship?.decalImages);view.upload(k,g);if(view.meshes?.[k])view.meshes[k]._from=g;}}}while(index<entries.length&&(!large||clock()-began<6));
     if(index<entries.length)return new Promise(resolve=>setTimeout(()=>resolve(upload()),0));
     return finish();
   };
@@ -2181,21 +2185,30 @@ function liveScale() {
   if (s.every(v => Math.abs(v - 1) < 1e-6)) return null;
   const out = {}; for (const k of HULL_MESHES) out[k] = s; return out;
 }
+// 2026-12-28 The design as the engine left it, from the items it changed (engine.js statePatch): the others are the editor's own objects, which need no comparing.
+function shipFinder(){const maps={};return (list,id)=>list==='ship'?ship:((maps[list]||(maps[list]=new Map((ship[list]||[]).map(q=>[q.id,q])))).get(id)||null);}
+function patchedState(patch){
+  patch=structuredClone(patch);/* 2026-12-28 (review) it becomes the design's own and is edited; the piece it came in serves later answers (YardWire) */
+  const out={nextId:patch.nextId,...(Object.hasOwn(patch,'surfaces')?{surfaces:patch.surfaces}:{})};
+  for(const list of ['parts','fits','hatches']){const own=ship[list]||[],q=patch[list];if(!q){out[list]=own;continue;}const old=new Map(own.map(it=>[it.id,it])),made=new Map(q.changed.map(it=>[it.id,it]));out[list]=q.ids.map(id=>made.get(id)||old.get(id)).filter(Boolean);}
+  return out;
+}
 // Derived state from the engine (mounts, bay openings, clipped and merged rooms)
 // is adopted only when the design has not changed since the request.
 function adoptEngineState(msg) {
-  const source=ship,serial=adoptEngineState.serial=(adoptEngineState.serial||0)+1,clock=()=>typeof performance!=='undefined'?performance.now():Date.now(),started=clock(),src=JSON.parse(msg.state),c=msg.caches;
+  const source=ship,serial=adoptEngineState.serial=(adoptEngineState.serial||0)+1,clock=()=>typeof performance!=='undefined'?performance.now():Date.now(),started=clock(),c=msg.caches;
   if(!c)return false;
+  const src=msg.patch?patchedState(msg.patch):JSON.parse(msg.state);
   const valid=()=>ship===source&&eng.gen===msg.gen&&!dragSnap&&serial===adoptEngineState.serial;
   const lists={},patches=[],ids={};
   // Prepare public changes against existing identities without changing the
   // live design. Input can advance the generation between preparation slices.
   for(const list of ['parts','fits','hatches']){
     const old=new Map((source[list]||[]).map(it=>[it.id,it]));
-    lists[list]=(src[list]||[]).map(it=>{const current=old.get(it.id);if(!current)return it;if(C.publicJSON(current)!==C.publicJSON(it))patches.push({list,current,next:it});return current;});
+    lists[list]=(src[list]||[]).map(it=>{const current=old.get(it.id);if(!current)return it;if(it!==current&&(msg.patch||C.publicJSON(current)!==C.publicJSON(it)))patches.push({list,current,next:it});return current;});
     ids[list]=new Map(lists[list].map(it=>[it.id,it]));
   }
-  const surfaceChanged=Object.hasOwn(src,'surfaces')&&C.publicJSON(source.surfaces)!==C.publicJSON(src.surfaces),publicPrepared=clock();
+  const surfaceChanged=msg.patch?Object.hasOwn(msg.patch,'surfaces'):Object.hasOwn(src,'surfaces')&&C.publicJSON(source.surfaces)!==C.publicJSON(src.surfaces),publicPrepared=clock();
   // Phase A1: record every authored field the design engine changed (only the changed, added and removed
   // items are compared again). Adoption itself is unchanged in this phase.
   // Recording is a diagnostic: off by default (on a large ship the comparison costs tens of ms on the main thread
@@ -2214,17 +2227,18 @@ function adoptEngineState(msg) {
     if(Array.isArray(v)&&v.every(x=>!x||typeof x!=='object'))return;
     frames.push({v,iterator:v instanceof Map?v.entries():null,keys:Array.isArray(v)?null:Object.keys(v),i:0});
   };
-  visit(c);let slices=0,largestSliceMs=0;
+  if(!msg.$marks)visit(c);let slices=0,largestSliceMs=0;
   const commit=()=>{
     if(!valid())return false;
     // The geometry and the surface answer of one generation both adopt: the second sees no part change, so the
     // records of one generation are joined, not replaced.
     if(recordDrift){const designId=msg.designId??ship?.saveId??null,prev=eng.authoredDrift?.gen===msg.gen&&eng.authoredDrift?.designId===designId?eng.authoredDrift:null,seen=new Set((prev?.items||[]).map(d=>d.list+'#'+d.id+'#'+d.kind)),items=(prev?.items||[]).concat((driftItems||[]).filter(d=>!seen.has(d.list+'#'+d.id+'#'+d.kind))),error=driftError||prev?.error||null;eng.authoredDrift=error?{gen:msg.gen,designId,items,error}:{gen:msg.gen,designId,items};}
-    const began=clock();
+    const began=clock();if(msg.$marks)YardWire.relink(msg.$marks,(list,id)=>ref({$r:list,id}));/* the pieces an earlier answer brought too: an item may have been made anew since */
     for(const {current,next}of patches){for(const k of Object.keys(current))if(k[0]!=='_')delete current[k];for(const[k,v]of Object.entries(next))if(k[0]!=='_')current[k]=v;}
     for(const list of Object.keys(lists))source[list]=lists[list];
     if(surfaceChanged)source.surfaces=src.surfaces;
     if(Number.isFinite(src.nextId))source.nextId=Math.max(source.nextId,src.nextId);
+    {const at=msg.patch?msg.patch.deckCuts:C.heightCuts?.(src)?.map(n=>n.at),own=at&&C.heightCuts(source);if(own?.length===at?.length&&own)own.forEach((n,i)=>{n.at=at[i];});}/* 2026-12-28 the height partitions stand on the decks the Worker found (snapDecksAfterEdit) */
     for(const k of Object.keys(source))if(k[0]==='_'&&k!=='_client')delete source[k];
     Object.assign(source,c.ship);source._editorSnapshot=c.editor||null;source._editorSnapshotGen=msg.gen;
     for(const list of ['parts','fits','hatches'])for(const it of source[list]){for(const k of Object.keys(it))if(k[0]==='_')delete it[k];const x=c.items[list][it.id];if(x)Object.assign(it,x);}
@@ -2270,7 +2284,7 @@ function retainGeometry(msg) {
   for (const key of ['glow', 'grid', 'ranges', 'fitRanges', 'districts', 'bounds', 'dims']) if (msg[key] !== undefined) pending[key] = msg[key];
 }
 function onEngineGeometry(msg) {
-  eng.waiting=false;
+  eng.waiting=false;if(msg.$bytes!==undefined)noteBytes(msg);
   if(msg.gen<eng.gen||dragSnap)retainGeometry(msg);
   else if(msg.gen===eng.gen&&meshStore.pendingGeometry){const pending=meshStore.pendingGeometry;meshStore.pendingGeometry=null;msg={...pending,...msg,geos:{...pending.geos,...msg.geos}};}
   const ready=applied=>{
@@ -2280,7 +2294,7 @@ function onEngineGeometry(msg) {
     const statsGeometry=meshStore.pendingStatsGeometry;if(statsGeometry?.gen===msg.gen){meshStore.pendingStatsGeometry=null;applyGeometry(statsGeometry);}
     const surfaces=meshStore.pendingSurfaceGeometry;if(surfaces?.gen===msg.gen)meshStore.pendingSurfaceGeometry=null;
     const state=surfaces?.gen===msg.gen?surfaces:msg;
-    if(state.state){const adopted=adoptEngineState(state),finish=ok=>{if(!ok&&dragSnap&&msg.gen===eng.gen)retainGeometry(msg);finishEngineAdoption(state,ok);};if(adopted&&typeof adopted.then==='function')return adopted.then(finish);finish(adopted);}
+    if(state.state||state.patch){const adopted=adoptEngineState(state),finish=ok=>{if(!ok&&dragSnap&&msg.gen===eng.gen)retainGeometry(msg);finishEngineAdoption(state,ok);};if(adopted&&typeof adopted.then==='function')return adopted.then(finish);finish(adopted);}
     engineStatus();
   };
   let completion;
@@ -2318,7 +2332,9 @@ function onEngineStructureGeometry(msg) {
   const applied=applyGeometry({gen:msg.gen,geos:msg.geos,ranges},()=>current()&&!dragSnap);
   return applied&&typeof applied.then==='function'?applied.then(done):done(applied);
 }
+function noteBytes(msg){if(eng.genBytes?.gen!==msg.gen)eng.genBytes={gen:msg.gen,n:0};eng.genBytes.n+=msg.$bytes;}/* what the answers of a generation brought anew (resultsNow) */
 function onEngineSurfaceGeometry(msg) {
+  if(msg.$bytes!==undefined)noteBytes(msg);
   if(!ship||msg.gen!==eng.gen)return;
   if(dragSnap||msg.gen!==eng.geoGen){meshStore.pendingSurfaceGeometry=msg;return;}
   const completesGeometry=eng.adoptedGen<msg.gen,adopted=adoptEngineState(msg),finish=applied=>{if(!applied&&dragSnap&&msg.gen===eng.gen)meshStore.pendingSurfaceGeometry=msg;if(completesGeometry)finishEngineAdoption(msg,applied);else if(applied){if(st.plateFace)plateFaceShow(st.plateFace.id,st.plateFace.face);refreshDerivedPanel();engineStatus();}};
@@ -2338,6 +2354,7 @@ function deckHeatFollow(){
 }
 var deckHeatBase=null/* the figures before the follow-up began, so the edit's change toast compares the user's edit with its settled result */;
 function onEngineStats(msg) {
+  if(msg.$bytes!==undefined)noteBytes(msg);
   if (dragSnap || msg.gen < eng.gen) return;
   if(msg.geos&&msg.gen>=eng.geoGen){if(msg.gen>eng.geoGen)meshStore.pendingStatsGeometry=msg;else applyGeometry(msg);}
   if (msg.gen < eng.statsGen) return;
@@ -2356,6 +2373,7 @@ function onEngineStats(msg) {
   updateAviationUI();if(typeof refreshZoneOverlay==='function')refreshZoneOverlay();
   if (JSON.stringify(S?.ungrounded || null) !== JSON.stringify(prevS?.ungrounded || null)) refreshOverlay();
   if (msg.gen === eng.gen) {
+    if (msg.deckHeatM3 !== undefined && ship) { if (msg.deckHeatM3 > 0) ship.deckHeatM3 = msg.deckHeatM3; else delete ship.deckHeatM3; }/* 2026-12-28 settled by the Worker in the same pass (Core.statsWork) */
     if (deckHeatFollow()) return;
     if (typeof pendingSave !== 'undefined' && pendingSave) completePendingSave();
     {const before=deckHeatBase||prevS;deckHeatBase=null;if (before && eng.label && !eng.quiet && msg.gen >= eng.labelGen) toastDiff(eng.label, before, S);}
@@ -2529,9 +2547,9 @@ function loadLayout(){
  Object.assign(load,{w,h,gap});el.style.setProperty('--ls-w',w+'px');el.style.setProperty('--ls-h',h+'px');el.style.setProperty('--ls-gap',gap+'px');
 }
 function loadTip(){const t=$('#lsTip');if(!t)return;load.tip=(load.tip+1)%LOAD_TIPS.length;t.textContent='ヒント：'+LOAD_TIPS[load.tip];}
-function loadFrame(it){const f=document.createElement('div');f.className='ls-frame';const img=new Image();img.alt='';img.decoding='async';img.src=it.src;f.append(img);const c=document.createElement('span');c.className='ls-cap';c.textContent=it.cap;f.append(c);return f;}
+function loadFrame(it){const f=document.createElement('div');f.className='ls-frame';let img;if(it.cv){/* 2026-12-28 a painted still is shown as it was painted; turning six of them into JPEG text held the page for 0.7 s before every first wait */img=document.createElement('canvas');img.width=it.cv.width;img.height=it.cv.height;img.getContext('2d').drawImage(it.cv,0,0);}else{img=new Image();img.alt='';img.decoding='async';img.src=it.src;}f.append(img);const c=document.createElement('span');c.className='ls-cap';c.textContent=it.cap;f.append(c);return f;}
 function loadFill(){
- const own=shots.list.map(s=>({src:s.u,cap:s.c})),painted=paintedStills().slice();for(let i=painted.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[painted[i],painted[j]]=[painted[j],painted[i]];}
+ const own=shots.list.map(s=>({src:s.u,cap:s.c})),painted=own.length>=4?[]:paintedStills().slice();for(let i=painted.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[painted[i],painted[j]]=[painted[j],painted[i]];}
  load.pool=own.length>=4?own:own.concat(painted);load.n=0;
  const strip=$('#lsStrip');strip.innerHTML='';for(let i=0;i<7;i++)strip.append(loadFrame(load.pool[load.n++%load.pool.length]));loadPlace(false);
 }
@@ -2572,7 +2590,7 @@ function shotTick(now){
 // group, a battle, the sector map and a hull plan, painted once per visit.
 function paintedStills(){
  if(shots.painted)return shots.painted;const out=[];let seed=(Date.now()%100000)+7;const R=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
- const mk=(fn,cap)=>{try{const c=document.createElement('canvas');c.width=480;c.height=270;const g=localCanvas(c.getContext('2d'));fn(g,480,270,R);out.push({src:c.toDataURL('image/jpeg',.82),cap});}catch(e){}};
+ const mk=(fn,cap)=>{try{const c=document.createElement('canvas');c.width=480;c.height=270;const g=localCanvas(c.getContext('2d'));fn(g,480,270,R);out.push({cv:c,cap});}catch(e){}};
  mk(paintOrbit,'記録 · クワット軌道');mk(paintHyper,'記録 · ハイパースペース');mk(paintFleet,'記録 · 第1合同任務群');mk(paintBattle,'記録 · 交戦');mk(paintMap,'作戦図 · クワット宙域');mk(paintPlan,'設計局 · 船体図');
  shots.painted=out;return out;
 }
@@ -2726,6 +2744,7 @@ function setShip(s, opts) {
   if(opts?.newDesign||st.tab==='hull')selectInitialHull();
   eng.profile = null; eng.profileGen = -1;
   // Loading another design remains undoable. The engine starts from scratch.
+  if (typeof keptResults !== 'undefined') keptResults.clear();/* 2026-12-28 */
   eng.designGen = eng.gen + 1; eng.reset = true; eng.fitOnGeometry = true; eng.keepCam = !!(opts && opts.keepCam);
   meshStore.geos = {}; meshStore.ranges = null; meshStore.bounds = null; meshStore.dims = null; meshStore.districts = null; view?.dropDistricts?.(view); meshStore.pendingGeometry = null; meshStore.pendingSurfaceGeometry = null; meshStore.plates = null; if (view) { if (view.lines?.armorPlates) view.lines.armorPlates.count = 0; for (const k of Object.keys(view.meshes || {})) if (view.meshes[k]) view.meshes[k].count = 0; }
   if(!s._deferredPreparation){showBusyOverlay(opts?.busyText,true);touch('all');if(view)previewDraft();}
@@ -2739,10 +2758,11 @@ function prepareDeferredDraft() {
 }
 function snap(portable=false) {
   if (!ship.saveId) ship.saveId = newSaveId();
-  if(portable)return JSON.stringify({...typeof designUISavedDesign==='function'?designUISavedDesign():C.serialize(ship),_historySaveId:ship.saveId});
+  const plain=portable&&typeof designUISavedDesign==='function'&&designUISavedDesign('plain')===true;/* 2026-12-28 written once, not written, read and written again */
+  if(portable&&!plain)return JSON.stringify({...typeof designUISavedDesign==='function'?designUISavedDesign():C.serialize(ship),_historySaveId:ship.saveId});
   // History is the same public authoring state sent to the worker. Restoring
   // it uses the normal loader; pending exports keep this editable source too.
-  const state=JSON.stringify({...ship,...(ship.surfaces?{surfaces:{...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??(ship.surfaces.armorOnly===1?undefined/* as engineShipState */:ship.armor?.hull??0)}}:{}),format:'starship-yard',v:3},(key,value)=>key.startsWith('_')?undefined:value);
+  const state=JSON.stringify({...ship,...(ship.surfaces?{surfaces:{...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??(ship.surfaces.armorOnly===1?undefined/* as engineShipState */:ship.armor?.hull??0)}}:{}),format:'starship-yard',v:3,...(plain?{saveId:undefined}:{})},(key,value)=>key.startsWith('_')?undefined:value);
   return state.slice(0,-1)+',"_historySaveId":'+JSON.stringify(ship.saveId)+'}';
 }
 function newSaveId() {
@@ -2750,8 +2770,11 @@ function newSaveId() {
 }
 function restore(json) {
   // Undo keeps the editor's objects (and their caches) and patches the design.
-  const before = view ? JSON.parse(JSON.stringify(ship,(key,value)=>key.startsWith('_')?undefined:value)) : null;
-  const state = JSON.parse(json), s = C.deserialize(state,{deferPlacementGeometry:true,history:true}), src = JSON.parse(JSON.stringify(s,(key,value)=>key.startsWith('_')?undefined:value));
+  const kept = typeof keptResults !== 'undefined' ? keptResults.get(json) : null, before = view && !kept ? JSON.parse(JSON.stringify(ship,(key,value)=>key.startsWith('_')?undefined:value)) : null;
+  const state = JSON.parse(json);let src;
+  // 2026-12-28: a step of this session whose results are kept is the design as it stood then; the loader's repairs, half of the wait after 元に戻す, have nothing to find in it.
+  if (kept) { src = {...state}; delete src._historySaveId; for (const k of ['format', 'v'])/* written by snap */ if (Object.hasOwn(ship, k)) src[k] = ship[k]; else delete src[k]; }
+  else src = JSON.parse(JSON.stringify(C.deserialize(state,{deferPlacementGeometry:true,history:true}),(key,value)=>key.startsWith('_')?undefined:value));
   delete src.deckMigration; /* 2026-12-17 #135 regression review round 6: the load's notice record is setShip's, not the edited design's */
   delete src.consolidatedParts; /* 2026-12-05 save-format review: the load's conversion record is for setShip's notice, not a field of the edited design */
   src.saveId = state._historySaveId || newSaveId();
@@ -2759,7 +2782,7 @@ function restore(json) {
   const nameChanged = ship.name !== src.name;
   C.patchShip(ship, src); ship._client = true; reconcileSolidCutter();
   const sel = st.sel; st.sel = sel && findSel(sel) ? sel : null; st.hatchA = null;
-  touch('all'); if(before)previewHistory(before); hideInspect(); if (nameChanged) updateName(); renderPanel(); scheduleStats(60); updateUndo(); autosave();
+  touch('all'); scheduleStats(60); if (!(kept && showKept(kept)) && before) previewHistory(before); hideInspect(); if (nameChanged) updateName(); renderPanel(); updateUndo(); autosave();
 }
 // 2026-12-04 Parts that belong to another part (the ISD-72x dome's local field generator) are brought in line with their owner after every edit:
 // mutate, the end of a drag, and each step of a live edit (regression review: drags and sliders do not pass through mutate). Returns whether anything changed.
@@ -2771,32 +2794,83 @@ function syncOwnedParts(){
 }
 function mutate(label, fn, what, opts) {
   if(typeof shpSettle==='function')shpSettle();
-  const before = snap();
+  const before = snap(), had = typeof resultsNow === 'function' ? resultsNow() : null, decks = typeof deckBoxesText === 'function' ? deckBoxesText() : undefined;
   let res;
-  try { res = fn();if(typeof applyPlacementRepeat==='function')applyPlacementRepeat(before);if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit()&&what&&what!=='all')what='all'/* regression review 2026-12-16: a box the snap moved needs the whole preview redrawn */;if(typeof syncOwnedParts==='function'&&syncOwnedParts()&&snap()===before&&res==null)res='局点シールド発生器は ISD-72x に付いています。ISD-72x を動かすと一緒に動きます';/* 2026-12-04 the ISD-72x's own local field generator comes, moves and goes with its dome */ } catch (e) { if(st.repeatRollback===before){C.patchShip(ship,C.deserialize(JSON.parse(before),{deferPlacementGeometry:true}));ship._client=true;st.repeatRollback=null;st.sel=null;}console.error(e); sndUI('ui_error'); toast(esc(e.message||'操作できませんでした')); return false; }
+  try { res = fn();if(typeof applyPlacementRepeat==='function')applyPlacementRepeat(before);if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit(decks)&&what&&what!=='all')what='all'/* regression review 2026-12-16: a box the snap moved needs the whole preview redrawn */;if(typeof syncOwnedParts==='function'&&syncOwnedParts()&&snap()===before&&res==null)res='局点シールド発生器は ISD-72x に付いています。ISD-72x を動かすと一緒に動きます';/* 2026-12-04 the ISD-72x's own local field generator comes, moves and goes with its dome */ } catch (e) { if(st.repeatRollback===before){C.patchShip(ship,C.deserialize(JSON.parse(before),{deferPlacementGeometry:true}));ship._client=true;st.repeatRollback=null;st.sel=null;}console.error(e); sndUI('ui_error'); toast(esc(e.message||'操作できませんでした')); return false; }
   if (snap() === before) { if (!(opts && opts.silent)) toast(typeof res === 'string' ? res : '変化はありません'); return false; }
   sndEdit(label);
 
-  undoStack.push(before); if (undoStack.length > 60 && (typeof designUIEditSession!=='function'||!designUIEditSession())) undoStack.shift(); redoStack.length = 0;
+  undoStack.push(before); if (had) keepResults(before, had); if (undoStack.length > 60 && (typeof designUIEditSession!=='function'||!designUIEditSession())) undoStack.shift(); redoStack.length = 0;
   lastOp = label; touch(what || 'all'); scheduleStats(opts && opts.quiet ? -1 : 60); updateUndo(); autosave();
   return res == null ? true : res;
 }
 /* 2026-12-16 #135 (user「格納・貯蔵・運用は複数甲板を跨ぐ区画」): a pasted, moved or mirrored hangar or storage box, operations deck or height partition lands on the deck boundaries in the same undo step as the edit (the Worker snaps its own copy as well, so the editor would otherwise show the box off the decks) */
-function snapDecksAfterEdit(){try{if(ship&&ship.parts.some(p=>C.deckSnapPart(p))/* only a design with deck-snapped boxes measures its decks after an edit (test immediate-placement-no-main-geometry) */&&C.shipZoning?.(ship)==='decks'&&C.snapDeckParts(ship)){ship._cache=null;delete ship._interiorKey;return true;}}catch(e){}return false;}
-function beginDrag(label) { if (!dragSnap) { dragSnap = snap(); dragLabel = label; } }
+// 2026-12-28 (user「パーツ1つ設置したり設定弄る度に3〜5秒くらい固まるのはなぜ？」): the deck boundaries come from a survey of the whole ship's inside, 0.6 s for an Imperial, and it was made anew here after every structure placed or
+// changed. Here only an edit of those boxes and partitions themselves lands on the decks at once; where the ship's shape moved the decks under them, the Worker's answer to the edit brings them along.
+function deckBoxesText(){return JSON.stringify([(ship?.parts||[]).filter(p=>C.zoneBoxKind?.(p)||C.deckSnapPart?.(p)),ship?.zones,ship?.zoning],(k,v)=>k[0]==='_'?undefined:v);}
+function snapDecksAfterEdit(before){try{if(before!==undefined&&before===deckBoxesText())return false;if(ship&&ship.parts.some(p=>C.deckSnapPart(p))/* only a design with deck-snapped boxes measures its decks after an edit (test immediate-placement-no-main-geometry) */&&C.shipZoning?.(ship)==='decks'&&C.snapDeckParts(ship)){ship._cache=null;delete ship._interiorKey;return true;}}catch(e){}return false;}
+// 2026-12-28 (user「一つ動かして戻るを押したら計算がキャンセルされて元に戻るようにして」): what had been worked out for a design is kept beside the undo step that brings it back: its meshes, the caches of its parts, its figures. 元に戻す
+// and やり直し show that at once and the Worker drops what it was at; it then brings its own copy in line behind (view.settled: no figures are worked out again). Only references are held; an answer brings new only what
+// changed (YardWire), so a step weighs what its edit changed. The oldest go once the kept ones weigh more than KEPT_BYTES together.
+const KEPT_BYTES = 96e6, KEPT_STEPS = 12, keptResults = new Map();
+const privatesOf = o => { const out = {}; for (const k of Object.keys(o)) if (k[0] === '_') out[k] = o[k]; return out; };
+function resultsNow() {
+  if (!ship?._client || !ship._geoProxy?.surfaces || eng.error || eng.uploading || !eng.gen || eng.adoptedGen !== eng.gen || eng.geoGen !== eng.gen || meshStore.pendingGeometry || live.active || C.placementDraftStatus?.(ship)?.pending?.length) return null;
+  const kept = {ship: privatesOf(ship), items: {}, mesh: {...meshStore, geos: {...meshStore.geos}}, bytes: eng.genBytes?.gen === eng.gen ? eng.genBytes.n : 16e6, S: null};
+  for (const k of ['pendingGeometry', 'pendingSurfaceGeometry', 'pendingStatsGeometry', 'pendingPlacementResolution', 'plates']) delete kept.mesh[k];
+  for (const list of ['parts', 'fits', 'hatches']) kept.items[list] = new Map((ship[list] || []).map(o => [o.id, {o, own: privatesOf(o)}]));
+  if (S && eng.statsGen === eng.gen) Object.assign(kept, {S, profile: eng.profile, interior: eng.interior, statsMs: eng.statsMs, deckHeatM3: ship.deckHeatM3 || 0});
+  return kept;
+}
+function keepResults(step, kept) {
+  if (!kept) return; keptResults.delete(step); keptResults.set(step, kept);
+  let sum = 0; for (const q of keptResults.values()) sum += q.bytes;
+  for (const [k, q] of keptResults) { if (keptResults.size <= 1 || keptResults.size <= KEPT_STEPS && sum <= KEPT_BYTES) break; keptResults.delete(k); sum -= q.bytes; }
+}
+// The design has been put back to a step (restore, after touch): its kept results are shown as the answers of this generation. False: there are none, the Worker works it out.
+function showKept(kept) {
+  if (!kept || !ship?._client) return false;
+  for (const list of ['parts', 'fits', 'hatches']) { const at = kept.items[list]; if ((ship[list] || []).length !== at.size || (ship[list] || []).some(o => !at.has(o.id))) return false; }
+  for (const list of ['parts', 'fits', 'hatches']) ship[list] = (ship[list] || []).map(now => {
+    const {o, own} = kept.items[list].get(now.id);/* the very item its caches speak of; one that had been removed was read from the step as a new one */
+    for (const k of Object.keys(o)) if (k[0] === '_' || o !== now) delete o[k];
+    if (o !== now) for (const k of Object.keys(now)) if (k[0] !== '_') o[k] = now[k];
+    return Object.assign(o, own);
+  });
+  for (const k of Object.keys(ship)) if (k[0] === '_') delete ship[k];
+  Object.assign(ship, kept.ship); ship._client = true; ship._editorSnapshotGen = eng.gen;
+  editorPartsRevision++; const context = currentEditorGeometryContext(); ship._editorGeometryContext = context;
+  for (const p of ship.parts) {
+    if (C.isHullStructure?.(p) && p._hullShip) { p._hullShip = {...p._hullShip, hull: p.hullProfile, _hullData: p.hullData};/* the kept view looks at the profile as it was edited since; the step's is this one */ hydrateEditorHull(p); }
+    p._editorGeometryContext = context;
+  }
+  if (kept.S && kept.deckHeatM3 > 0) ship.deckHeatM3 = kept.deckHeatM3;
+  if (live.active || live.queued) clearPreview();
+  const {geos, ...rest} = kept.mesh;
+  for (const k of Object.keys(meshStore.geos)) if (!geos[k] && k !== 'armorPlates') { delete meshStore.geos[k]; if (view?.meshes?.[k]) { view.meshes[k].count = 0; view.meshes[k]._from = null; } }
+  eng.geoGen = eng.structGen = eng.fullGeoGen = eng.adoptedGen = eng.gen; eng.genBytes = {gen: eng.gen, n: kept.bytes};
+  meshStore.pendingGeometry = null; applyGeometry({gen: eng.gen, geos, ...Object.fromEntries(['glow', 'grid', 'ranges', 'fitRanges', 'districts', 'bounds', 'dims'].filter(k => rest[k] !== undefined).map(k => [k, rest[k]]))});
+  editorMountCache = null; editorBounds.ship = null; editorCraft.ship = null;
+  if (kept.S) onEngineStats({gen: eng.gen, stats: kept.S, profile: kept.profile, interior: kept.interior, statsMs: kept.statsMs, kept: true});
+  eng.keptGen = eng.gen; eng.settledGen = kept.S && eng.statsGen === eng.gen ? eng.gen : 0;/* sendEngineUpdate: these figures stand */
+  finishEngineAdoption({gen: eng.gen}, true); requestDraw(); return true;
+}
+let dragResults = null, dragDecks;
+function beginDrag(label) { if (!dragSnap) { if (typeof resultsNow === 'function') { dragResults = resultsNow(); dragDecks = deckBoxesText(); } dragSnap = snap(); dragLabel = label; } }
 function endDrag() {
   if (!dragSnap) return;
   if(typeof syncOwnedParts==='function'&&syncOwnedParts())touch('all');
-  if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit())touch('all');
-  if (snap() !== dragSnap) { undoStack.push(dragSnap); if (undoStack.length > 60 && (typeof designUIEditSession!=='function'||!designUIEditSession())) undoStack.shift(); redoStack.length = 0; lastOp = dragLabel; scheduleStats(30); updateUndo(); autosave(); }
-  dragSnap = null;
+  if(typeof snapDecksAfterEdit==='function'&&snapDecksAfterEdit(typeof dragDecks!=='undefined'?dragDecks:undefined))touch('all');
+  if (snap() !== dragSnap) { undoStack.push(dragSnap); if (typeof dragResults !== 'undefined' && dragResults) keepResults(dragSnap, dragResults); if (undoStack.length > 60 && (typeof designUIEditSession!=='function'||!designUIEditSession())) undoStack.shift(); redoStack.length = 0; lastOp = dragLabel; scheduleStats(30); updateUndo(); autosave(); }
+  dragSnap = null; if (typeof dragResults !== 'undefined') dragResults = null;
   const surface = meshStore.pendingSurfaceGeometry; meshStore.pendingSurfaceGeometry = null;
   if (surface) onEngineSurfaceGeometry(surface);
   const resolution=meshStore.pendingPlacementResolution;meshStore.pendingPlacementResolution=null;if(resolution)onEnginePlacementResolution(resolution);
   kickEngine();
 }
-function undo() { if(typeof shpSettle==='function')shpSettle();if(typeof designUIEditSession==='function'&&designUIEditSession()){endDrag();if(undoStack.length<=designUIEditSession().undo.length)return;} if (!undoStack.length) return; redoStack.push(snap()); lastOp = '元に戻す'; restore(undoStack.pop()); }
-function redo() { if(typeof shpSettle==='function')shpSettle();if (!redoStack.length) return; undoStack.push(snap()); lastOp = 'やり直し'; restore(redoStack.pop()); }
+function undo() { if(typeof shpSettle==='function')shpSettle();if(typeof designUIEditSession==='function'&&designUIEditSession()){endDrag();if(undoStack.length<=designUIEditSession().undo.length)return;} if (!undoStack.length) return; if (typeof stepAside === 'function') stepAside(redoStack); else redoStack.push(snap()); lastOp = '元に戻す'; restore(undoStack.pop()); }
+function redo() { if(typeof shpSettle==='function')shpSettle();if (!redoStack.length) return; if (typeof stepAside === 'function') stepAside(undoStack); else undoStack.push(snap()); lastOp = 'やり直し'; restore(redoStack.pop()); }
+function stepAside(stack) { const had = resultsNow(), now = snap(); stack.push(now); keepResults(now, had); }
 function updateUndo() { const session=typeof designUIEditSession==='function'?designUIEditSession():null;$('#btnUndo').disabled = !undoStack.length||!!session&&undoStack.length<=session.undo.length; $('#btnRedo').disabled = !redoStack.length; }
 function updateName() { const el = $('#shipName'); el.textContent = ship.name; el.setAttribute('aria-label', T('艦名と設計図')); }
 // Performance figures arrive from the engine after each edit settles.
@@ -2847,9 +2921,13 @@ function editorPartGeometryKey(p){const {label,airRole,aviationSurfaces,troopSea
 function editorGeometryContext(s){const bays=new Set((s.hatches||[]).map(h=>h.bay));return editorPublicKey([s.hull,s.hullSkin,s.hullBands,s.reference,s.cuts,s.subs,s.trenches,s.solidCuts,s.hatches,(s.parts||[]).filter(p=>bays.has(p.id)),(s.fits||[]).filter(f=>C.isShipLauncher?.(f)&&f.launcherEmbedded!==false||C.assetLauncherSunk?.(f))]);}
 const editorContext={ship:null,gen:-1,revision:-1,key:''};
 function currentEditorGeometryContext(){if(editorContext.ship!==ship||editorContext.gen!==eng.gen||editorContext.revision!==editorPartsRevision){Object.assign(editorContext,{ship,gen:eng.gen,revision:editorPartsRevision,key:editorGeometryContext(ship)});}return editorContext.key;}
+// 2026-12-28 (review): the page's own view of a hull structure's cache. What came from the Worker is kept there and here for later answers and undo steps (YardWire, keptResults), so it is never tied to the live
+// profile itself: a slider that writes into the profile would have changed it, and the hull was "not ready" after 元に戻す.
+const ownHullViews=new WeakMap();
 function hydrateEditorHull(p){
- const local=p?._hullShip;if(!C.isHullStructure?.(p)||!local)return false;
+ let local=p?._hullShip;if(!C.isHullStructure?.(p)||!local)return false;
  if(editorPublicKey(local.hull)!==editorPublicKey(p.hullProfile)||editorPublicKey(local._hullData)!==editorPublicKey(p.hullData))return false;
+ if(ownHullViews.get(local)!==p){p._hullShip=local={...local};ownHullViews.set(local,p);}
  local.hull=local._hullProfile=p.hullProfile;local._hullData=p.hullData;
  for(const k of ['cuts','trenches','solidCuts','subs','hatches'])Object.defineProperty(local,k,{enumerable:true,configurable:true,get:()=>p.hullData[k]||(p.hullData[k]=[]),set:v=>{p.hullData[k]=v;}});
  for(const k of ['hullSkin','hullBands','paint'/* 2026-12-11 'detail' retired: the sub-hull shows the standard detail */,'reference'])Object.defineProperty(local,k,{enumerable:true,configurable:true,get:()=>p.hullData[k],set:v=>{if(v==null)delete p.hullData[k];else p.hullData[k]=v;}});
@@ -2928,11 +3006,11 @@ function resolveEditorCacheReferences(c){
  const fix=v=>{if(!v||typeof v!=='object'||ArrayBuffer.isView(v)||seen.has(v))return;seen.add(v);if(Object.prototype.toString.call(v)==='[object Map]'){for(const[k,x]of v){if(x?.$r)v.set(k,ref(x));else fix(x);}return;}for(const k of Object.keys(v)){const x=v[k];if(x?.$r)v[k]=ref(x);else fix(x);}};fix(c);return c;
 }
 function onEngineAuthoringGeometry(msg){
- if(!ship||msg.gen<(eng.designGen||0)||msg.gen>eng.gen||!msg.sourceState||!msg.caches)return false;
- let src;try{src=JSON.parse(msg.sourceState);}catch(e){return false;}
- const context=currentEditorGeometryContext();if(editorGeometryContext(src)!==context)return false;
- const originals=new Map((src.parts||[]).map(p=>[p.id,p])),c=resolveEditorCacheReferences(msg.caches);
- for(const p of ship.parts){const cache=c.items?.parts?.[p.id],source=originals.get(p.id);if(!cache||!source||editorPublicKey(source)!==editorPublicKey(p))continue;Object.assign(p,cache);p._solidCutShip=ship;if(C.isHullStructure?.(p)&&!hydrateEditorHull(p))continue;p._editorGeometryContext=context;const q=requestedPart(p);Object.assign(q,cache);q._solidCutShip=ship;if(C.isHullStructure?.(q)&&!copyEditorHullCache(p,q))continue;const record=requestedParts.records.get(p.id);if(record)record.geometryContext=context;}
+ if(!ship||msg.gen<(eng.designGen||0)||msg.gen>eng.gen||!msg.caches)return false;
+ const now=msg.gen===eng.gen,sourceState=msg.sourceState??eng.sentStates?.get(msg.gen);if(!sourceState)return false;let src;try{src=now?ship:JSON.parse(sourceState);}catch(e){return false;}/* 2026-12-28 the design of this very edit needs no comparing with itself */
+ const context=currentEditorGeometryContext();if(!now&&editorGeometryContext(src)!==context)return false;
+ const originals=new Map((src.parts||[]).map(p=>[p.id,p])),c=msg.$marks?(YardWire.relink(msg.$marks,shipFinder()),msg.caches):resolveEditorCacheReferences(msg.caches);
+ for(const p of ship.parts){const cache=c.items?.parts?.[p.id],source=originals.get(p.id);if(!cache||!source||source!==p&&editorPublicKey(source)!==editorPublicKey(p))continue;Object.assign(p,cache);p._solidCutShip=ship;if(C.isHullStructure?.(p)&&!hydrateEditorHull(p))continue;p._editorGeometryContext=context;const q=requestedPart(p);Object.assign(q,cache);q._solidCutShip=ship;if(C.isHullStructure?.(q)&&!copyEditorHullCache(p,q))continue;const record=requestedParts.records.get(p.id);if(record)record.geometryContext=context;}
  if(c.geoProxy){ship._geoProxy={...ship._geoProxy,...c.geoProxy};if(ship._editorGeometryContext!==context){delete ship._geoProxy.surfaces;delete ship._geoProxy.surfacePartitions;}ship._editorGeometryContext=context;}
  editorMountCache=null;editorBounds.ship=null;editorCraft.ship=null;dirty.overlay=true;requestDraw();return true;
 }
@@ -3228,6 +3306,8 @@ function refreshOverlay() {
     ls.part(shape(it), cy); const tw = twinOfItem('parts', it); if (tw) ls.part(shape(tw), [105, 195, 220, 140]);
     const vt = it.vt != null ? ship.parts.find(q => q.id === it.vt) : null; if (vt) { ls.part(shape(vt), [105, 195, 220, 140]); const vtw = twinOfItem('parts', vt); if (vtw) ls.part(shape(vtw), [105, 195, 220, 100]); }
   }
+  // 2026-12-28 a part put down that turned out not to stand there (designFaultBar).
+  if (fleet.mode === 'design') for (const t of C.placementDraftStatus?.(ship)?.failed || []) { const q = selFind(t.list, t.id); if (q) t.list === 'parts' ? ls.part(shape(q), [255, 86, 76, 255]) : ls.fit(q, [255, 86, 76, 255], ship); }
   // Parts that touch neither the hull nor anything connected to it are outlined in red.
   if (S?.ungrounded && fleet.mode === 'design') { const red = [255, 86, 76, 255], gp = new Set(S.ungrounded.parts), gf = new Set(S.ungrounded.fits); for (const p of ship.parts) if (gp.has(p.id)) ls.part(shape(p), red); for (const f of ship.fits) if (gf.has(f.id)) ls.box(C.fitAABB(f), red); }
   if(typeof designUI!=='undefined'&&designUI.drawer&&designUI.parentId!=null){const parent=designParent(designUI.parentId);if(parent?.c)ls.part(shape(parent),[240,170,70,220]);}
@@ -3647,29 +3727,113 @@ function launcherVolleyTT(S,design=(typeof ship!=='undefined'?ship:null)){if(!S|
 function gunVolleyTT(S){return S?.allGunVolleyTT??((S?.alphaTot||0)+(S?.ionTot||0));}
 function totalVolleyTT(S){return gunVolleyTT(S)+launcherVolleyTT(S);}
 function bar(frac, cls) { return `<span class="bar ${cls || ''}"><em style="width:${Math.max(0, Math.min(100, frac * 100)).toFixed(1)}%"></em></span>`; }
-function radar(S) {
-  const sc = scores(S), n = 6, R = 62, cx = 90, cy = 82;
-  const pt = (k, r) => [cx + Math.sin(k / n * Math.PI * 2) * r, cy - Math.cos(k / n * Math.PI * 2) * r];
-  let grid = '';
-  for (const f of [0.33, 0.66, 1]) grid += `<polygon points="${sc.map((_, k) => pt(k, R * f).join(',')).join(' ')}" class="rg"/>`;
-  const axes = sc.map((_, k) => { const p = pt(k, R); return `<line x1="${cx}" y1="${cy}" x2="${p[0]}" y2="${p[1]}" class="rg"/>`; }).join('');
-  const poly = sc.map((s, k) => pt(k, R * Math.max(0.04, s.v / 100)).join(',')).join(' ');
-  const labels = sc.map((s, k) => { const p = pt(k, R + 13); return `<text x="${p[0]}" y="${p[1] + 4}" text-anchor="middle" class="rl">${s.k}</text>`; }).join('');
-  return `<svg class="radar" viewBox="0 0 180 168" role="img" aria-label="性能レーダー">${grid}${axes}<polygon points="${poly}" class="rp"/>${labels}</svg>`;
+// ---------- the performance hexagon ----------
+// 2026-12-28 (user「性能の六角形のグラフは今のシステムに即してないのでは？」, 「この形で作る」; docs/stat-hexagon-2026-12-28.md) Six axes made of the figures the battle reads (the design's battle profile, its craft or its
+// ground record), each placed among the examples of the same kind: their median is the middle ring, the best of them the rim. An axis of two figures is the mean of their two places. It replaces the scores of before the
+// reactor-fed guns, the shield by output and the counted decks. Small craft and vehicles have axes of their own.
+const HEX={sel:0,cmp:'',pools:null,launch:new Map()/* key: craft out in the first minute, undefined: not counted yet */,asked:new Set(),failed:new Map(),own:{sig:''},rec:{no:0,p:null,cls:'',r:null}/* the design's figures, kept while its profile is the same */};
+const HEX_AXES={
+ ship:[['火力',['fire']],['防御',['shield','arm']],['機動',['accel','turn']],['航空',['cap','launch']],['対空',['aa']],['継戦',['last']]],
+ fighter:[['空戦',['gun']],['防御',['cshield','sturdy']],['速力',['speed','caccel']],['旋回',['turn']],['対艦',['ord']],['継戦',['last']]],
+ transport:[['空戦',['gun']],['防御',['cshield','sturdy']],['速力',['speed','caccel']],['旋回',['turn']],['輸送',['troops']],['継戦',['last']]],
+ vehicle:[['火力',['hit']],['防御',['front','hp']],['速度',['pace']],['輸送',['troops']],['射程',['range']],['貫通',['pen']]]};
+const hexN=v=>v>=100?Math.round(v).toLocaleString('en-US'):v>=10?v.toFixed(1):v>=1?v.toFixed(2):v>=.001?String(+v.toPrecision(2)):v.toExponential(1),hexI=v=>Math.round(v).toLocaleString('en-US'),hexT=s=>!Number.isFinite(s)?'減らない':s>=5400?`${(s/3600).toFixed(1)} 時間`:s>=100?`${+(s/60).toFixed(1)} 分`:`${Math.round(s)} 秒`;
+const HEX_FIG={
+ fire:['1分に撃ち込める量',v=>`${hexN(v)} TT/分`],shield:['シールドの容量',v=>`${hexN(v)} TT`],arm:['重要区画までの装甲',v=>`${hexN(v)} t/m²`],accel:['最大加速',v=>`${hexI(v/C.FLEET_RULES.accelScale/C.G0)} G`],turn:['旋回',v=>`${v.toFixed(1)} 度/秒`],
+ cap:['積める機数（TIE/LN換算）',v=>`${hexI(v)} 機`],launch:['1分に発艦できる数',v=>`${hexI(v)} 機`],aa:['点防御の火力',v=>`${hexN(v)} TT/秒`],last:['全力で戦える時間',hexT],
+ gun:['レーザーの火力',v=>`${hexN(v)} MT/秒`],cshield:['シールドの容量',v=>`${hexI(v)} MT`],sturdy:['機体の頑丈さ',v=>v.toFixed(2)],speed:['最高速度',v=>`${hexI(v)} m/s`],caccel:['最大加速',v=>`${hexI(v)} G`],ord:['積む弾の威力',v=>`${hexI(v)} MT`],troops:['乗せられる兵員',v=>`${hexI(v)} 名`],
+ hit:['1秒に与える損害',v=>`${hexI(v)} /秒`],front:['正面装甲',v=>`${hexI(v)} cm`],hp:['車体の耐久',hexI],pace:['最高速度',v=>`${v>=10?hexI(v*3.6):(v*3.6).toFixed(1)} km/h`],range:['射程',v=>`${(v/1000).toFixed(1)} km`],pen:['貫通',v=>`${hexI(v)} cm`]};
+const HEX_HOW={火力:'反応炉の出力から艦内設備の分を引き、残りを砲で撃ち続けた60秒分（砲の数と冷却が足りる所まで）に、1分に撃てるミサイルと魚雷を足した値です。',防御:'シールドは反応炉の出力の10秒分です。装甲は外板と集中防御を足した厚さに、それぞれの板の密度を掛けた値です。2つの位置の平均です。',機動:'推力の上限で出せる加速と、艦の向きを変える速さです。2つの位置の平均です。',航空:'格納区画に入る機数（TIE/LNの大きさで数える）と、標準の航空隊が甲板と発着口から1分に出られる数です。2つの位置の平均です。',対空:'点防御の砲を全部合わせた、1秒あたりの火力です。',継戦:'全力で撃ち続けた時に、レーザーガスと燃料のどちらかが先に切れるまでの時間です。',
+ 空戦:'レーザーを全部合わせた、1秒あたりの火力です。',速力:'積む物を積んだ時の最高速度と加速です。2つの位置の平均です。',旋回:'機首の向きを変える速さです。',対艦:'魚雷、ミサイル、爆弾を全部合わせた威力です。',輸送:'乗せられる兵員の数です。',射程:'いちばん遠くへ届く砲の射程です。',貫通:'いちばん貫く砲が抜ける装甲の厚さです。',速度:'平地で出せる最高の速さです。',
+ craft防御:'シールドの容量と、機体の頑丈さです。2つの位置の平均です。',vehicle防御:'正面装甲と車体の耐久です。2つの位置の平均です。',vehicle火力:'全部の武装を1分撃ち続けた時の、1秒あたりの損害です（ミサイルは積んでいる数まで）。'};
+// The figures of one ship, craft or vehicle. A figure it has not is 0; Infinity: it does not run out; undefined: not known yet.
+function hexShip(p,hangarCap){
+ const gun=p.gunRateBest>0?p.gunRateBest:p.ionRateBest||0,sy=p.systems||{},gas=sy.laserGasSeconds!=null&&gun>0?sy.laserGasSeconds*((sy.gasTTs||0)+(sy.railTTs||0))/gun/* by what is really fired (spendLaserGas), not by the guns' rating, which many a reactor cannot feed */:Infinity,W=C.profileReactorRatedW(p),fuel=p.fuel?.capacityKnown&&W>0?C.fuelFullPowerSeconds(p.fuel.capacityJ,W):Infinity;
+ let A=0,T=0;(p.zA||[]).forEach((a,z)=>{A+=a;T+=a*(p.zT?.[z]||0);});const msl=(p.modules||[]).reduce((n,m)=>n+(m.k==='launcher'?(m.tt||0)*Math.min(m.ammo0??m.stock??0,(m.salvo||1)*Math.ceil(60/(m.cycle||20))):0),0);/* the rounds its launchers have, as far as they go out in a minute (p.msl is a figure for 20 s that counts more than are carried) */
+ return {fire:60*gun+msl,sustained:gun,salvo:msl,shield:p.shieldBuffer||0,arm:(A>0?T/A:0)*(p.armorDens||7.8)+(p.citadel?.t||0)*(p.citadel?.dens||p.armorDens||7.8),accel:p.accel||0,turn:(p.turnRate||0)*180/Math.PI,cap:Math.floor((hangarCap||0)/Math.max(.05,C.stowSize(C.DECK_REF_CRAFT_DIMS))),aa:p.aa||0,last:gun>0||W>0?Math.min(gas??Infinity,fuel??Infinity):0,range:Math.max(0,...Object.values(p.gunBandRules||{}).flat().map(r=>r?.rangeM||0))};
 }
-function scores(S) {
-  S=catalogStats(S);
-  const cl = (v) => Math.max(0, Math.min(100, v));
-  const fpd = S.mass > 0 ? (S.alphaBest + launcherVolleyTT(S)) / (S.mass / 1e6) : 0;
-  return [
-    {k: '火力', v: cl(100 * (1 - Math.exp(-fpd / 100)))},
-    {k: '防御', v: cl(40 * Math.min(1, (S.shieldCapacity || 0) / (C.SHIELD_FIELD.capacityS * C.ISD_W) / 1.5)/* 2026-12-11 (physics review): the shield's capacity against an ISD's (ten seconds of 1e25 W); was shieldPct, the retired area × target strength */ + 35 * Math.min(1, S.armorHull / 1.5) + 25 * S.protectedFrac)},
-    {k: '速力', v: cl(100 * Math.min(1, S.accelG / C.THRUST_SCALE /* 2026-12-09 #97 D: the bar keeps its scale from before the thrust was doubled */ / 4000))},
-    {k: '航空', v: cl(100 * Math.min(1, (S.cls.hangarFrac || 0) / 0.3))},
-    {k: 'ジャンプ', v: S.hyperClass ? cl(100 * (6 - S.hyperClass) / 5.5) : 0},
-    {k: '耐久', v: cl(60 + 40 * (1 - S.vuln))/* 2026-12-05 the longitudinal strength is abolished; its term is the full 60 it gave a hull that was not held back */},
-  ];
+function hexCraft(c,p){
+ const s=c.systems||{},gas=s.gasTTs>0?s.laserGasSeconds??Infinity:Infinity,fuel=p?.fuel?.capacityKnown?C.fuelFullPowerSeconds(p.fuel.capacityJ,C.profileReactorRatedW(p)):Infinity;
+ return {gun:(s.gasTTs||0)*1e6,cshield:(p?.shieldBuffer||0)*1e6,sturdy:c.armor||0,speed:c.speedLoaded||0,caccel:c.accelLoaded||0,turn:(p?.turnRate||0)*180/Math.PI,ord:C.craftOrdnance({stations:c.stations,load:c.load},c.load).reduce((n,x)=>n+x.n*x.tt,0)*1e6,troops:c.carry?.troops||0,last:Math.min(gas??Infinity,fuel??Infinity)};
 }
+function hexVehicle(g){const most=f=>Math.max(0,...g.guns.map(f));return {hit:g.guns.reduce((n,q)=>n+q.dmg*(q.bolts||1)*q.n*Math.min(60/q.cycle,q.ammo??q.rounds??Infinity)/60,0)/* over a minute: a tube has the rounds it holds */,front:g.armor?.front||0,hp:g.hp||0,pace:Math.max(g.speed||0,g.hover||0),troops:g.seats||0,range:most(q=>q.range||0),pen:most(q=>q.pen||0)};}
+const hexName=(key,name)=>typeof kanaName==='function'?kanaName(key,name):name;
+const hexCraftKind=role=>role==='transport'?'輸送艇':role==='bomber'?'爆撃機':'戦闘機';
+// The examples by kind: {ship: [{key, name, kind, r}], craft, vehicle}. A ship in another navy's colours is the same ship and counts once; stations and ports are a kind of their own.
+function hexPools(){
+ if(HEX.pools)return HEX.pools;const D=typeof YardFleetData!=='undefined'&&YardFleetData||{},P={ship:[],craft:[],vehicle:[]},seen=new Set();
+ for(const [key,d] of Object.entries(D.designs||{})){if(!d?.p||!d.info)continue;const p=d.p,same=[p.len,p.hp,p.gunRateBest,p.accel].map(v=>(+v||0).toPrecision(5)).join(),twin=seen.has(same);seen.add(same);P.ship.push({key,name:hexName(key,d.name||p.name),kind:p.cls?.station?'基地・宇宙港':C.shipClassFor(p.len).name,r:hexShip(p,d.info.hangarCap),...(twin?{twin}:{})});}
+ for(const [key,b] of Object.entries(D.blueprints||{})){const c=b?.craft?.craft;if(c)P.craft.push({key,name:hexName(key,b.listing?.name||b.craft.name),kind:hexCraftKind(c.role),r:hexCraft(c,c.powerProfile)});if(b?.ground)P.vehicle.push({key,name:hexName(key,b.listing?.name||key),kind:b.ground.legs?'ウォーカー':'リパルサー・装輪',r:hexVehicle(b.ground)});}
+ return HEX.pools=P;
+}
+function hexSpread(list){const a=list.filter(x=>x>0&&Number.isFinite(x)).sort((x,y)=>x-y),n=a.length;return n?{n,min:a[0],max:a[n-1],med:n%2?a[n>>1]:(a[n/2-1]+a[n/2])/2}:{n:0,min:0,max:0,med:0};}
+// Where a figure stands among them, 0-1: by how many times it is the median, over at least HEX_LEAST times (figures that hardly differ are not pulled apart). The weakest is at .1, none at all at 0.
+const HEX_LEAST=Math.log(1.5)/* ★ */;
+function hexPlace(x,s){if(!(x>0))return 0;if(!(s.med>0))return .5;return x>=s.med?x===Infinity?1:Math.min(1,.5+.5*Math.log(x/s.med)/Math.max(HEX_LEAST,Math.log(s.max/s.med))):.5-.4*Math.min(1,Math.log(s.med/x)/Math.max(HEX_LEAST,Math.log(s.med/s.min)));}
+function hexValues(axes,r,spread){return axes.map(([,figs])=>{const k=figs.filter(f=>r[f]!=null&&(spread[f]?.n||f!=='launch'));return k.length?k.reduce((n,f)=>n+hexPlace(r[f],spread[f]),0)/k.length:0;});}
+// The design in the editor: {fam, kind, r}, or null while its battle figures are being worked out.
+function hexOwn(){
+ if(typeof eng==='undefined'||!eng.profile||eng.profileGen!==eng.statsGen||!S||!ship)return null;const p=eng.profile,cls=ship.shipClass||'';if(HEX.rec.p===p&&HEX.rec.cls===cls)return HEX.rec.r;let r=null;
+ try{if(p.cls?.ground&&!p.cls.station||C.shipClassOf(ship).id==='vehicle'){const g=C.groundRecord(ship,S,p);if(g)r={fam:'vehicle',pool:'vehicle',kind:g.legs?'ウォーカー':'リパルサー・装輪',r:hexVehicle(g)};}
+  else if(C.isCraft(ship)){const c=C.craftCombat(ship,S,{summaryOnly:true});if(c)r={fam:c.role==='transport'?'transport':'fighter',pool:'craft',kind:hexCraftKind(c.role),r:hexCraft(c,p)};}
+  else r={fam:'ship',pool:'ship',kind:p.cls?.station?'基地・宇宙港':C.shipClassFor(S.hullLen,ship.shipClass).name,r:hexShip(p,S.aviation?.capacity)};}catch(e){console.warn('hexagon',e);}
+ HEX.rec={no:(HEX.rec.no||0)+1,p,cls,r};return r;
+}
+// The kind it is measured with: its own, or where fewer than three examples are of that kind, the kind of the nearest length that has them.
+function hexGroup(own){
+ const pool=hexPools()[own.pool],of=k=>pool.filter(e=>e.kind===k&&!e.twin),g=of(own.kind);if(g.length>=3||own.pool!=='ship')return {kind:own.kind,list:g};
+ const names=C.SHIP_CLASSES.filter(c=>!c.station&&!c.craft).map(c=>c.name),L=S.hullLen,at=Math.max(0,names.indexOf(C.shipClassFor(L).name));for(let d=1;d<names.length;d++)for(const i of [at-d,at+d]){const l=names[i]?of(names[i]):[];if(l.length>=3)return {kind:names[i],list:l};}return {kind:own.kind,list:g};
+}
+// The craft out in the first minute, counted by the fleet battle's own launching (Rts.launchMinute) in the Worker; the hexagon is drawn again when they are all there.
+function hexLaunches(own,list){
+ const need=[],ask=(key,own)=>{if(HEX.asked.has(key))return;HEX.asked.add(key);need.push(YardEngineClient.request('launches',own?{record:own}:{key}).then(m=>{HEX.launch.set(key,m.out??null);},()=>{const n=(HEX.failed.get(key)||0)+1;HEX.failed.set(key,n);if(n<3)HEX.asked.delete(key);/* the Worker was started again: asked anew at the next drawing */else HEX.launch.set(key,null);/* the axis goes by the craft it holds */}));},ownKey='own:'+HEX.rec.no;
+ if(HEX.own.sig!==ownKey){HEX.launch.delete(HEX.own.sig);HEX.asked.delete(HEX.own.sig);HEX.own={sig:ownKey};}
+ if(typeof YardEngineClient==='undefined')return undefined;
+ if(own.r.cap>0)ask(ownKey,{info:R.designInfo(S,eng.profile),p:eng.profile,faction:C.DESIGN_FACTIONS?.[ship.faction]&&ship.faction!=='any'&&ship.faction!=='civil'?ship.faction:'empire'});else HEX.launch.set(ownKey,0);
+ for(const e of list)if(e.r.cap>0)ask(e.key);else HEX.launch.set(e.key,0);
+ if(need.length)Promise.all(need).then(()=>hexRefresh(true));
+ const known=[ownKey,...list.map(e=>e.key)].every(k=>HEX.launch.has(k));return known?k=>HEX.launch.get(k===''?ownKey:k):undefined;
+}
+function hexModel(){
+ const own=hexOwn();if(!own)return null;const {kind,list}=hexGroup(own),axes=HEX_AXES[own.fam],cmp=HEX.cmp?hexPools()[own.pool].find(e=>e.key===HEX.cmp)||null:null;let mine=own.r,rows=list,other=cmp?.r;
+ if(own.fam==='ship'){const n=hexLaunches(own,cmp&&!list.includes(cmp)?[...list,cmp]:list);mine={...own.r,launch:n?n(''):undefined};rows=list.map(e=>({...e,r:{...e.r,launch:n?n(e.key):undefined}}));if(cmp)other={...cmp.r,launch:n?n(cmp.key):undefined};}
+ const spread={};for(const [,figs] of axes)for(const f of figs)spread[f]=hexSpread(rows.map(e=>e.r[f]));const unit={ship:'隻',craft:'機',vehicle:'両'}[own.pool];
+ return {fam:own.fam,pool:own.pool,kind,n:list.length,unit,axes,mine,rows,spread,v:hexValues(axes,mine,spread),cmp:cmp?{key:cmp.key,name:cmp.name,r:other,v:hexValues(axes,other,spread)}:null};
+}
+const hexFig=(f,x)=>x===undefined?'数えています…':x===null?'—':x>0?HEX_FIG[f][1](x):'なし';
+// low: for a panel that shows some 200 px (a phone on its side): the names above and below stand beside their figures.
+function hexSVG(m,low){
+ const W=low?297:250,R=66,cx=W/2,fs=13,fv=12,top=low?fs+9:fs+fv+10,H=2*R+2*top+(low?2:14),cy=H/2+(low?-1:-1),pt=(k,r)=>[cx+Math.sin(k/6*Math.PI*2)*r,cy-Math.cos(k/6*Math.PI*2)*r],poly=v=>v.map((x,k)=>pt(k,R*Math.max(.03,x)).map(q=>q.toFixed(1)).join(',')).join(' '),wide=t=>[...t].reduce((n,c)=>n+(c.charCodeAt(0)>255?1:.6),0);
+ let s=[.25,.75,1].map(f=>`<polygon class="hx-g" points="${poly(Array(6).fill(f))}"/>`).join('')+[0,1,2].map(k=>{const a=pt(k,R),b=pt(k+3,R);return `<line class="hx-g" x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`;}).join('');
+ s+=`<polygon class="hx-mid" points="${poly(Array(6).fill(.5))}"/>${m.cmp?`<polygon class="hx-other" points="${poly(m.cmp.v)}"/>`:''}<polygon class="hx-own" points="${poly(m.v)}"/>`;
+ const dx=R*.866+6,side=[[cx,0,'middle'],[cx+dx,-1,'start'],[cx+dx,1,'start'],[cx,0,'middle'],[cx-dx,1,'end'],[cx-dx,-1,'end']];
+ m.axes.forEach(([name,figs],k)=>{const val=hexFig(figs[0],m.mine[figs[0]]),pole=k%3===0,one=low&&pole,[x,s0,anchor]=side[k],w=one?wide(name)*fs+wide(val)*fv+18:Math.max(wide(name)*fs,wide(val)*fv)+12,h=one?fs+8:fs+fv+10,y=pole?k?cy+R+fs+(low?3:5):cy-R-(one?6:fv+9):cy+s0*R*.5+(s0<0?-6:4),x0=anchor==='middle'?x-w/2:anchor==='start'?x-6:x-w+6;
+  s+=`<g class="hx-ax${k===HEX.sel?' on':''}" data-hex-axis="${k}" role="button" tabindex="0" aria-pressed="${k===HEX.sel}" aria-label="${esc(name)}"><rect class="hx-hit" x="${x0.toFixed(1)}" y="${(y-fs-9).toFixed(1)}" width="${w.toFixed(1)}" height="${h+14}"/><rect class="hx-sel" x="${Math.max(1,Math.min(W-w-1,x0)).toFixed(1)}" y="${(y-fs-1).toFixed(1)}" width="${w.toFixed(1)}" height="${h}" rx="8"/>${one?`<text x="${(cx-w/2+6).toFixed(1)}" y="${y.toFixed(1)}" class="hx-k">${name}</text><text x="${(cx+w/2-6).toFixed(1)}" y="${y.toFixed(1)}" text-anchor="end" class="hx-v">${val}</text>`:`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" class="hx-k">${name}</text><text x="${x.toFixed(1)}" y="${(y+fv+3).toFixed(1)}" text-anchor="${anchor}" class="hx-v">${val}</text>`}</g>`;});
+ return `<svg class="hx-svg ${low?'hx-low':'hx-tall'}" viewBox="0 0 ${W} ${H}" role="group" aria-label="性能の六角形">${s}</svg>`;
+}
+function hexCompareHTML(m){
+ const what={ship:'艦',craft:'機体',vehicle:'車両'}[m.pool],groups=new Map([[m.kind,[]]]);for(const e of hexPools()[m.pool]){if(!groups.has(e.kind))groups.set(e.kind,[]);groups.get(e.kind).push(e);}
+ return `<div class="hx-pick${m.cmp?' on':''}"><select data-hex-compare aria-label="比べる${what}"><option value="">比べる${what}を選ぶ</option>${[...groups].map(([k,l])=>`<optgroup label="${esc(k)}">${l.map(e=>`<option value="${esc(e.key)}"${m.cmp?.key===e.key?' selected':''}>${esc(e.name)}</option>`).join('')}</optgroup>`).join('')}</select>${m.cmp?'<button type="button" class="btn sm ghost" data-hex-clear>やめる</button>':''}</div>`;
+}
+function hexDetailHTML(m){
+ const [name,figs]=m.axes[HEX.sel],how=HEX_HOW[(m.pool==='ship'?'':m.pool)+name]||HEX_HOW[name],x=m.mine[figs[0]],s=m.spread[figs[0]],rank=x>0?1+m.rows.filter(e=>e.r[figs[0]]>x*1.0001).length:0,place=!rank||!s.n?'':rank<=m.n?`作例${m.n}${m.unit}の中で${rank}番目`:`作例${m.n}${m.unit}のどれよりも下`;
+ const row=f=>{const [label,fmt]=HEX_FIG[f],q=m.spread[f];return `<div class="hx-row"><small>${label}</small><b>${hexFig(f,m.mine[f])}</b>${q.med>0?`<span>真ん中 ${fmt(q.med)}</span>`:''}${m.cmp?`<span class="hx-c">${esc(m.cmp.name)} ${hexFig(f,m.cmp.r[f])}</span>`:''}</div>`;},one=(l,v)=>`<div class="hx-row one"><small>${l}</small><b>${v}</b></div>`;let more='';
+ if(m.fam==='ship'&&name==='火力'&&m.mine.sustained>0){const B=S?.mainCharge&&!S.storeRun?C.gunBurst?.(ship,S):null;more=one('続けて撃てる砲火',`${hexN(m.mine.sustained)} TT/秒`)+(B?.ok?one('蓄電を使った時',`${hexN(B.tt)} TT/秒を${Math.round(B.s)}秒`):'')+(m.mine.salvo>0?one('1分のミサイルと魚雷',`${hexN(m.mine.salvo)} TT`):'')+(m.mine.range>0?one('射程',`${(m.mine.range/1000).toFixed(1)} km`):'');}
+ return `<div class="hx-detail"><h5>${name}<span>${place}</span></h5>${figs.map(row).join('')}${more}<p>${how}</p></div>`;
+}
+function hexInner(){
+ const m=hexModel();if(!m)return `<p class="muted hx-wait">${typeof eng!=='undefined'&&(eng.error||eng.statsGen===eng.gen&&eng.gen>0&&!eng.waiting)?'六角形の数字を計算できませんでした。設計の点検を見てください。':'六角形の数字を計算しています…'}</p>`;if(HEX.sel>=m.axes.length)HEX.sel=0;
+ return `<div>${hexSVG(m,false)}${hexSVG(m,true)}<div class="hx-legend"><span><i class="own"></i>この設計</span><span><i class="mid"></i>作例の真ん中（${m.kind}、${m.n}${m.unit}）</span>${m.cmp?`<span><i class="other"></i>${esc(m.cmp.name)}</span>`:''}</div></div>${hexCompareHTML(m)}${hexDetailHTML(m)}`;
+}
+const hexHTML=()=>`<div class="hx">${hexInner()}</div>`;
+// The figures alone where the list of ships is open: drawing it again would shut it.
+function hexRefresh(figures=false){for(const n of document.querySelectorAll('.hx')){const pick=figures&&n.querySelector('[data-hex-compare]')===document.activeElement?n.children[1]:null;if(!pick){n.innerHTML=hexInner();continue;}const t=document.createElement('div');t.innerHTML=hexInner();if(t.children.length!==3)continue;n.children[0].replaceWith(t.children[0]);n.children[2].replaceWith(t.children[1]);}}
+function hexPick(e){
+ const a=e.target.closest?.('[data-hex-axis],[data-hex-clear]');if(!a||e.type==='keydown'&&(!('hexAxis' in a.dataset)||e.key!=='Enter'&&e.key!==' '))return;e.preventDefault();
+ if('hexClear' in a.dataset)HEX.cmp='';else HEX.sel=+a.dataset.hexAxis;const box=a.closest('.hx');hexRefresh();if('hexAxis' in a.dataset)[...box?.querySelectorAll(`[data-hex-axis="${HEX.sel}"]`)||[]].find(n=>n.getClientRects().length)?.focus({preventScroll:true});
+}
+document.addEventListener('click',hexPick);document.addEventListener('keydown',hexPick);
+document.addEventListener('change',e=>{if(e.target?.dataset&&'hexCompare' in e.target.dataset){const box=e.target.closest('.hx');HEX.cmp=e.target.value;hexRefresh();box?.querySelector('[data-hex-compare]')?.focus({preventScroll:true});}});
 function designAccelerationG(S){const rated=S?.propulsion?.ratedAccelMps2??S?.ratedAccelMps2,limit=S?.propulsion?.accelerationLimitMps2??S?.maximumAccelMps2,a=Number.isFinite(rated)&&Number.isFinite(limit)?Math.min(rated,limit):Number.isFinite(limit)?limit:rated;return Number.isFinite(a)?Math.max(0,a)/C.G0:Math.max(0,S?.accelG||0);}
 // Basic specifications describe installed equipment at its independent rating.
 // The original worker statistics remain the source for actual operating loads.
@@ -3693,14 +3857,13 @@ function specHTML(S, opt = {}) {
   const rest = Math.max(0, 1 - comp.reduce((a, b) => a + b[1], 0));
   const warnHTML = S.warnings.length ? S.warnings.map(inspectionHTML).join('') : '<li class="w-ok">大きな問題はありません。</li>';
   return `
-  <div class="spec-head">
-    <div class="spec-cls"><span class="role">${esc(S.cls.roleText||S.cls.role)}</span><span class="clsname">${esc(C.shipClassFor(S.hullLen, ship.shipClass).name)}</span><small class="firepower-class">火力区分 ${esc(S.cls.name)}</small></div>
-    ${radar(S)}
-  </div>
+  <div class="spec-head"><b class="clsname">${esc(C.shipClassFor(S.hullLen, ship.shipClass).name)}</b><small class="role">${esc(S.cls.roleText||S.cls.role)}</small></div>
+  ${hexHTML()}
   <p class="note catalog-basis">カタログ最大性能。各装置を個別に最大出力で使用した値です。同時運転時は給電・伝達・冷却の制限を受けます。</p>
   <dl class="kv" data-catalog-specs>
     <div><dt>全長×全幅×全高</dt><dd>${fLen(S.dims[0])} × ${fLen(S.dims[1])} × ${fLen(S.dims[2])}</dd></div>
     <div><dt>質量</dt><dd>${fMass(S.mass)}<small>装甲 ${fMass(S.armorMass)}</small></dd></div>
+    <div><dt>火力区分</dt><dd class="firepower-class">${esc(S.cls.name)}</dd></div>
     <div><dt>主機出力</dt><dd>${fW(S.power)}<small>ISD比 ×${S.xISD.toFixed(2)}</small></dd></div>
     <div><dt>${launcherVolleyTT(S)>0?(S.superweapons?.length?'一斉射（通常砲・ミサイル・魚雷・公称）':'一斉射（全砲・ミサイル・魚雷・公称）'):(S.superweapons?.length?'一斉射（通常砲・公称）':'一斉射（全砲・公称）')}</dt><dd>${fTT(totalVolleyTT(S))}<small>${launcherVolleyTT(S)>0?`砲 ${fTT(gunVolleyTT(S))}・ミサイル／魚雷 ${fTT(launcherVolleyTT(S))}・`:''}通常砲の主射界 ${fTT(S.alphaBest)}</small></dd></div>
     ${superweaponCatalogHTML(S)}
@@ -5455,7 +5618,7 @@ const designUI={space:'exterior',category:'structure',drawer:false,details:false
 const DESIGN_MODE_NAMES={horizontal:'水平配置',vertical:'垂直配置',surface:'面配置',clip:'構造物範囲での切り取り','preserve-volume':'容積を保って配置',direct:'通常配置'};
 function designUIEditSession(){const q=designUI.editSession;return q?.source===ship?q:null;}
 function designUIEditDirty(){const q=designUIEditSession();return !!q&&snap()!==q.before;}
-function designUISavedDesign(){if(typeof shpSettle==='function')shpSettle();const q=designUIEditSession();if(q)return structuredClone(q.design);if(typeof S!=='undefined'&&!S||C.placementDraftStatus?.(ship)?.ready===false||typeof eng!=='undefined'&&(eng.adoptedGen<eng.gen||eng.statsGen<eng.gen))return JSON.parse(JSON.stringify({...ship,...(ship.surfaces?{surfaces:{...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??(ship.surfaces.armorOnly===1?undefined/* as engineShipState */:ship.armor?.hull??0)}}:{}),format:'starship-yard',v:3,saveId:undefined},(key,value)=>key.startsWith('_')?undefined:value));return C.serialize(ship);}
+function designUISavedDesign(ask){if(typeof shpSettle==='function')shpSettle();const q=designUIEditSession(),away=!!(typeof S!=='undefined'&&!S||C.placementDraftStatus?.(ship)?.ready===false||typeof eng!=='undefined'&&(eng.adoptedGen<eng.gen||eng.statsGen<eng.gen));if(ask==='plain')return !q&&away;/* the design as it stands, nothing worked out of it (snap) */if(q)return structuredClone(q.design);if(away)return JSON.parse(JSON.stringify({...ship,...(ship.surfaces?{surfaces:{...ship.surfaces,legacyArmor:ship.surfaces.legacyArmor??(ship.surfaces.armorOnly===1?undefined/* as engineShipState */:ship.armor?.hull??0)}}:{}),format:'starship-yard',v:3,saveId:undefined},(key,value)=>key.startsWith('_')?undefined:value));return C.serialize(ship);}
 function designUIEditBegin(){
  if(designUI.editRestoring||designUIEditSession()||!designUI.drawer||designUI.details||designUI.context==='battery'/* a battery is applied on its own through the Worker (batterySubmit) */||st.tab!=='edit'&&!designUI.context||designUI.layout&&designUI.layout!=='edit'||!st.sel||!designEntityEditable(st.sel.list,selItem()))return;
  const design=structuredClone(designUISavedDesign()),before=snap();designUI.editSession={source:ship,before,design,length:autosaveShipLength(),selected:{...st.sel},initialSelected:{...st.sel},undo:undoStack.slice(),redo:redoStack.slice()};
@@ -5892,7 +6055,7 @@ function toggleDesignMetrics(){const open=!designMetricsOpen();st.metricsOpen=op
 function designUIMetrics(){
  designUIInfoPanel();
  const el=$('#designMetrics');if(!el)return;
- const stage=designUIPlacementStage(),pending=!eng.ready||eng.statsGen<eng.gen||stage.pending.length>0,failed=!!eng.error||stage.failed.length>0;
+ const stage=designUIPlacementStage();if(typeof designFaultBar==='function')designFaultBar(stage);const pending=!eng.ready||eng.statsGen<eng.gen||stage.pending.length>0,failed=!!eng.error||stage.failed.length>0;
  el.dataset.state=failed?'failed':pending?'pending':'current';
  const M=S?catalogStats(S):null;
  const thermal=C.heatReadoutRates?.(S?.heat),heatTitle=T('各設備の計算済み負荷条件における最大発熱の合計です。'),rejectionTitle=T('艦内の熱エネルギー変換装置や主翼の放出面など、排熱設備の定格能力の合計です。実際の排熱量は、熱の種類や輸送経路によって変わります。');
@@ -5901,6 +6064,23 @@ function designUIMetrics(){
  if(!open){el.innerHTML=head;return;}
  const gen=S?.generation??(typeof ship!=='undefined'&&ship?C.shipGeneration(ship):0);/* 2026-12-27 */
  el.innerHTML=`${head}<div><dt>${T('全長')}</dt><dd>${S?.dims?fLen(S.dims[0]):'—'}</dd></div>${gen?`<div data-design-metric="generation"><dt>${T('艦の世代')}</dt><dd title="${esc(techGenName(gen))}">${T(`第${gen}世代`)}</dd></div>`:''}<div><dt>${T('質量')}</dt><dd>${S?fMass(S.mass):'—'}</dd></div><div><dt>${T('出力')}</dt><dd>${M?fW(M.power):'—'}</dd></div><div><dt>${T('最大加速')}</dt><dd>${M?fG(M.accelG):'—'}</dd></div><div data-design-metric="equipment-heat"><dt title="${esc(heatTitle)}" aria-label="${esc(T('設備の最大発熱量'))}">${T('設備の最大発熱量')}</dt><dd>${thermal?.equipmentMaxHeatW!=null?fW(thermal.equipmentMaxHeatW):'—'}</dd></div><div data-design-metric="rejection-capacity"><dt title="${esc(rejectionTitle)}" aria-label="${esc(T('排熱能力'))}">${T('排熱能力')}</dt><dd>${thermal?.rejectionCapacityW!=null?fW(thermal.rejectionCapacityW):'—'}</dd></div>`/* 2026-12-07 Q-20: the compact combat power-split bar is gone with the estimate */;
+}
+// 2026-12-28 (user「先に置いて計算はバックグランドで動かすようにして」): a part is put down before it is worked out. One that turns out not to stand there stays where it is, outlined in red (refreshOverlay), and this bar names it with the
+// reason: 直す selects it; 元に戻す takes back the edit that put it there or moved it, when that was the last one; after other edits only the part itself is taken off (外す). Saving and launching keep their rules.
+const designFault={shut:'',key:'',html:''};
+function designFaultText(item,list){return (list==='fits'?T(C.FITS[item.k]?.name||item.k):T(C.partLabel(item)))+' #'+item.id+'：'+T(C.placementFailureRecord?.(item)?.error||item._placementFailureMessage||'配置の計算で問題が見つかりました。位置や接続を修正してください。');}
+function designFaultLast(item,list){const step=undoStack[undoStack.length-1];if(!step)return false;try{const was=JSON.parse(step)[list]?.find(q=>q.id===item.id);return !was||C.placementPendingInputKey(was)!==C.placementPendingInputKey(item);}catch(e){return false;}}
+function designFaultBar(stage){
+ const el=$('#designFaultBar');if(!el)return;const rows=(stage.failed||[]).map(t=>({list:t.list,item:selFind(t.list,t.id)})).filter(r=>r.item),session=designUIEditSession(),on=rows.length>0&&fleet.mode==='design'&&!trial.on&&!session&&!titleVisible();
+ const key=on?rows.map(r=>r.list+r.item.id+r.item.placement?.validationSourceKey).join():'';if(!on||designFault.shut===key){el.hidden=true;designFault.key='';return;}el.hidden=false;const at=key+'|'+undoStack.length;if(designFault.key===at)return;designFault.key=at;
+ const {list,item}=rows[0],back=designFaultLast(item,list);
+ el.innerHTML=`<p role="alert">${esc(designFaultText(item,list))}${rows.length>1?esc(T(`（ほか ${rows.length-1} 個）`)):''}</p><div class="design-fault-actions"><button type="button" class="btn primary" data-design-fault="fix">${esc(T('直す'))}</button><button type="button" class="btn" data-design-fault="${back?'undo':'drop'}">${esc(T(back?'元に戻す':'外す'))}</button><button type="button" class="btn ghost" data-design-fault="shut" aria-label="${esc(T('この知らせを閉じる'))}">×</button></div>`;
+}
+function designFaultPress(what){
+ const t=designUIPlacementStage().failed.find(t=>selFind(t.list,t.id));if(!t)return;
+ if(what==='shut'){designFault.shut=designUIPlacementStage().failed.map(t=>[t,selFind(t.list,t.id)]).filter(r=>r[1]).map(([t,q])=>t.list+q.id+q.placement?.validationSourceKey).join();designUIMetrics();return;}
+ if(what==='undo'){designUICancel();undo();return;}
+ dsIssuePick({targets:[t]});if(what==='drop')editDelete();
 }
 function designUISchedulePreview(){
  cancelAnimationFrame(designUI.previewFrame);designUI.previewFrame=requestAnimationFrame(()=>{
@@ -6041,7 +6221,7 @@ function designUIPlaceDraft(rows,request,list){
   if(made.some(item=>item.landingEquipment||C.CRAFT_SYSTEM_KEYS?.includes(item.k)))ship.systemsVersion=1;
   /* 2026-12-16 #135 (user「格納・貯蔵・運用は複数甲板を跨ぐ区画」): a new operations deck stands on the decks (a saved one keeps its height until its deck fields are set) */
   if(list==='parts'&&made.some(item=>item.k==='hangar')&&C.shipZoning(ship)==='decks')for(const item of made)if(item.k==='hangar'&&Array.isArray(item.room)&&!Number.isInteger(item.deckSpan)){const f=C.deckFitOf(ship,item);if(f)Object.assign(item,f);}
-  if(list==='parts')try{C.snapDeckParts(ship);}catch(e){}
+  if(list==='parts'&&made.some(item=>C.zoneBoxKind?.(item)||C.deckSnapPart?.(item))/* 2026-12-28 as deckBoxesText */)try{C.snapDeckParts(ship);}catch(e){}
  },list);}finally{designUI.committing=false;}
  if(!ok)return false;
  if(list==='parts'&&typeof rememberEngineCore==='function')for(const item of made)if(item.k==='engineCore')rememberEngineCore(item);
@@ -6085,7 +6265,7 @@ function onEnginePlacementResolution(msg){
  }
  live.derivedRevision=(live.derivedRevision||0)+1;
  for(const list of ['parts','fits'])if(changed[list].length)queuePreview(list,changed[list]);
- designUIBar();designUIMetrics();designUIEditStatus();renderInspBar();autosave();requestDraw();return true;
+ designUIBar();designUIMetrics();designUIEditStatus();renderInspBar();if(accepted.some(row=>row.error))refreshOverlay();/* 2026-12-28 in red */autosave();requestDraw();return true;
 }
 
 // Each tap owns a transaction. A stamp rebases against all earlier accepted
@@ -6191,8 +6371,9 @@ function designUIConfirm(){
 function bindDesignUI(){
  $('#btnTrialQuick')?.addEventListener('click',()=>designUITrialStart());
  const viewport=$('#viewport'),dock=$('#dock');if(!viewport||!dock)return;
- viewport.insertAdjacentHTML('beforeend','<aside id="designInfoWindow" data-design-info class="design-info" hidden aria-label="部品情報"></aside><aside class="design-readouts" id="designReadouts" aria-label="艦艇の諸元と点検"><dl class="design-metrics" id="designMetrics" aria-label="艦艇の主要諸元"></dl><section id="designInspection" class="design-inspection"></section></aside><div class="design-placement-bar" id="designPlacementBar" hidden></div><div class="design-motion-bar" id="designMotionBar" role="group" aria-label="動きを見る" hidden></div>');
+ viewport.insertAdjacentHTML('beforeend','<aside id="designInfoWindow" data-design-info class="design-info" hidden aria-label="部品情報"></aside><aside class="design-readouts" id="designReadouts" aria-label="艦艇の諸元と点検"><dl class="design-metrics" id="designMetrics" aria-label="艦艇の主要諸元"></dl><section id="designInspection" class="design-inspection"></section></aside><div class="design-placement-bar" id="designPlacementBar" hidden></div><div class="design-fault-bar" id="designFaultBar" hidden></div><div class="design-motion-bar" id="designMotionBar" role="group" aria-label="動きを見る" hidden></div>');
  const inspection=$('#inspBar');if(inspection)$('#designInspection').append(inspection);
+ $('#designFaultBar')?.addEventListener?.('click',e=>{const b=e.target.closest?.('[data-design-fault]');if(b)designFaultPress(b.dataset.designFault);});
  $('#designMetrics')?.addEventListener('click',e=>{if(e.target.closest?.('[data-dmtoggle]'))toggleDesignMetrics();});
  document.querySelector('.main').insertAdjacentHTML('beforeend','<nav class="design-menu" id="designMenu" aria-label="艦艇設計"><div class="seg" role="group" aria-label="配置する空間"><button type="button" data-design-space="exterior" aria-pressed="true">外装</button><button type="button" data-design-space="interior" aria-pressed="false">内装</button></div><button type="button" class="btn" data-design-open="new">新規配置</button><button type="button" class="btn ghost" data-design-open="list">設置一覧</button><button type="button" class="btn ghost" data-design-open="zones">区画割</button><button type="button" class="btn ghost" data-design-open="decks">甲板</button><button type="button" class="btn ghost" data-design-open="planned">想定搭載</button><button type="button" class="btn ghost" data-design-open="gunsys">システム設計</button><button type="button" class="btn ghost" data-design-open="performance">性能</button></nav>');
  dock.insertAdjacentHTML('beforeend','<div class="design-edit-footer" id="designEditFooter" data-design-edit-footer hidden></div>');
@@ -7164,7 +7345,7 @@ function start(hot) {
     window.claude.hot.snapshot(() => ({design: ship ? designUISavedDesign() : null, ui: {tab: st.tab, part: st.part, partTool: st.partTool, mirror: st.mirror, view: st.view, coded: st.coded, fit: st.fit, equipmentId:st.equipmentId,group:st.group,ped: st.ped,batteryCaliber:st.batteryCaliber,batteryGuns:st.batteryGuns}}));
   }
   Store.init();
-  window.__yard = {veObject: () => veObject(), designUI, designUIOpen: w => designUIOpen(w), designUIArm: () => designUIArm(), designUIClose: k => designUIClose(k), tool: () => tool(), get ship() { return ship; }, editorAuthoringReady: () => !!ship && ship.parts.filter(p=>C.isHullStructure(p)).every(editorHullReady), get stats() { return S; }, get retryTimer() { return renderRetryTimer; }, kickLoop: () => requestAnimationFrame(loop), st, draw: requestDraw, renderPanel: () => renderPanel(), fleet, fleetSetMode, renderHealth, restoreRenderer, view: () => view, setShip, C, pick, onTap, touch, eng, openExample, title: titleApi, meshStore, trial, trialCommand, trialStep: dt => trialStep(dt), trialCamera: dt => trialCamera(dt), trialStart: o => trialStart(o), trialJump: k => trialJump(k), spaceBattleLaunch: () => spaceBattleLaunch(), spaceStep: dt => spaceStep(dt), fleetAsset: k => fleetAsset(k), SYSTEMS, JUMP, shape: {state: shp, model: () => shpModel(), world: shpWorld, rings: () => shpRings()}};
+  window.__yard = {rooms: {room, voy, tick: s => voyTick(s)}, veObject: () => veObject(), designUI, designUIOpen: w => designUIOpen(w), designUIArm: () => designUIArm(), designUIClose: k => designUIClose(k), tool: () => tool(), get ship() { return ship; }, editorAuthoringReady: () => !!ship && ship.parts.filter(p=>C.isHullStructure(p)).every(editorHullReady), get stats() { return S; }, get retryTimer() { return renderRetryTimer; }, kickLoop: () => requestAnimationFrame(loop), st, draw: requestDraw, renderPanel: () => renderPanel(), fleet, fleetSetMode, renderHealth, restoreRenderer, view: () => view, setShip, C, pick, onTap, touch, eng, openExample, title: titleApi, meshStore, trial, trialCommand, trialStep: dt => trialStep(dt), trialCamera: dt => trialCamera(dt), trialStart: o => trialStart(o), trialJump: k => trialJump(k), spaceBattleLaunch: () => spaceBattleLaunch(), spaceStep: dt => spaceStep(dt), fleetAsset: k => fleetAsset(k), SYSTEMS, JUMP, shape: {state: shp, model: () => shpModel(), world: shpWorld, rings: () => shpRings()}};
   const boot = window.KSBoot, draft = readDraft(hot);
   const engineStart = YardEngineClient.start(boot ? null : collectSources(), boot ? {workerReady: boot.workerReady} : {});
   // 2026-11-27 (the trial of an Imperial or Venator dropped back to the title on an iPhone): measured in the browser, the background
@@ -11592,8 +11773,10 @@ function trialAdaptScale(real){
 // Brackets over the target buoys and, in a battle, over every other ship (with
 // its shield bar: damage is by module, so no hull bar), as in a naval HUD; off-screen ones are hidden.
 const shipShort=n=>String(n||'').split('｜')[0];
+// Where the instruments lie on the page, asked once in a run of the page: what is moved within them does not move them, but asking after it had the browser lay the whole page out again (2026-12-29).
+function trialHudRect(hud){if(hud._at)return hud._at;const r=hud.getBoundingClientRect();if(typeof queueMicrotask==='function'){hud._at=r;queueMicrotask(()=>{hud._at=null;});}return r;}
 function trialMarkers(){
- const hud=$('#trialHud'),box=hud?.querySelector('.th-tmarks');if(!box||!view)return;const rect=view.canvas.getBoundingClientRect(),hr=hud.getBoundingClientRect(),eye=view.eye(),B=trial.battle,items=[],seen=new Set();
+ const hud=$('#trialHud'),box=hud?.querySelector('.th-tmarks');if(!box||!view)return;const rect=view.canvas.getBoundingClientRect(),hr=trialHudRect(hud),eye=view.eye(),B=trial.battle,items=[],seen=new Set();
  if(trial.jump?.phase!=='tunnel'&&!trial.jump?.follow){
   for(const t of trial.targets)if(t.alive&&!t.ship)items.push({id:'d'+t.id,pos:t.pos,cls:'',t});
   if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null&&trial.specCam!=='fleet'/* 2026-12-28 the fleet view follows nobody: every ship has its mark */||B.spectate&&B.rts&&(u.warp&&u.warp.t<0||!u.team&&B.arrive?.get(u.id)?.t<.9)/* not out of hyperspace yet, or still coming in (spaceDrawUnits): nothing stands at its place */)continue;if(B.rts&&!voy3DSeen(u)/* Q-4 2026-12-07: flying too, not only watching */){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
@@ -13801,6 +13984,8 @@ const flightAssets=()=>[trial.asset,...[...(trial.fly?.assets?.values()||[])].ma
 const wreckGeometry=key=>flightAsset(key)?.geometry||null;
 function wreckReady(){
  if(!view)return;
+ // 2026-12-29 What the first shot at each type of ship asks for (Core warmHull), a piece at a time with a few pictures between: 26 ships opening fire stood still for half a second.
+ const now=performance.now();if(now-(trial.hullWarm||0)>70)for(const u of trial.battle?.b?.units||[])if(!u.dead&&C.warmHull?.(u.p)){trial.hullWarm=now;return;}
  // First what is waiting to come apart, when it is near enough to be seen (after the battle too).
  const w=(trial.wrecks||[]).find(q=>q.wait&&tv.len(tv.sub(q.pos,trial.P))<Math.max(6e4,q.L*60));if(w){const g=w.wait.g;if(!wreckPlan(g,false,4)){if(!g._breaking)w.wait=null;return;}trial.wrecks=trial.wrecks.filter(q=>q!==w);wreckKeep(w.wait.run(w));wreckSweep();return;}
  const B=trial.battle;if(!B?.b?.units)return;if(!trial.wreckWarm){trial.wreckWarm=true;view.wreckProgram?.();}
@@ -15234,7 +15419,7 @@ async function fleetAssetLoad(source,opts={}){
  else if(Rts.CRAFT[source]?.blueprint){payload={design:Rts.CRAFT[source].blueprint};}
  else if(source.startsWith('save:')){
   let vs=null;try{vs=voy.saves;}catch(e){}
-  let rec=findSave(fleet.saves,source)||findSave(vs,source);
+  let rec=findSave(fleet.saves,source)||findSave(vs,source)||(typeof roomRec==='function'?roomRec(source):null)/* 2026-12-28 a design of the battle by turns, held in memory only */;
   if(!rec){try{const all=await Store.list();fleet.saves=all;rec=findSave(all,source);}catch(e){}}
   if(!rec)throw new Error('保存艦が見つかりません');
   key='save:'+rec.id+'-'+rec.savedAt;if(source!==key)alias=source;
@@ -17845,7 +18030,7 @@ function voyScenarioHTML(s) {
   return `<section class="voy-card sc-side"><h3>${i ? '敵軍' : '自軍'} · ${esc(R.FACTIONS[f].name)}</h3>
   <div class="voy-row"><label>指揮<select disabled aria-label="指揮"><option>${i ? 'AI' : 'プレイヤー'}</option></select></label>${i ? `<label>AIの方針<select data-scai="${i}.strategy">${Object.entries(R.AI_STRATEGY).map(([k, v]) => `<option value="${k}" ${ai.strategy === k ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>` : ''}<label>航空ドクトリン<select data-scai="${i}.air">${Object.entries(R.AIR_DOCTRINES).map(([k, v]) => `<option value="${k}" ${ai.air === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label><label>開始星系<select data-scstart="${i}">${sysOpts(s.start[i])}</select></label></div>
   <div class="sc-dep">${tgs.map(t => { const d = dep[t.id] || {}; return `<div class="sc-tg" data-sctg="${i}:${t.id}"><b>${voyNameHTML(t)}</b><label>星系<select data-scdep="sys">${sysOpts(d.sys ?? null)}</select></label><label>方位<input type="number" data-scdep="heading" min="0" max="359" step="15" value="${d.heading ?? ''}" placeholder="自動" aria-label="方位（度）"></label><label>速度<input type="number" data-scdep="speed" min="0" max="5000" step="50" value="${d.speed || ''}" placeholder="0" aria-label="速度（m/s）"></label></div>`; }).join('') || '<p class="muted">出撃する任務群がありません。</p>'}</div></section>`; };
- return `${voyChallengeHTML(s)}<section class="voy-card voy-wide"><div class="voy-card-head"><h3>シナリオ</h3><div class="voy-row"><input class="sc-name" data-scname maxlength="60" value="${esc(s.name || '')}" placeholder="シナリオの名前" aria-label="シナリオの名前"><button type="button" class="btn sm" data-voy="scsave">保存</button></div></div>
+ return `${typeof roomCardHTML === 'function' ? roomCardHTML() : ''}${voyChallengeHTML(s)}<section class="voy-card voy-wide"><div class="voy-card-head"><h3>シナリオ</h3><div class="voy-row"><input class="sc-name" data-scname maxlength="60" value="${esc(s.name || '')}" placeholder="シナリオの名前" aria-label="シナリオの名前"><button type="button" class="btn sm" data-voy="scsave">保存</button></div></div>
   ${lib.length ? `<div class="voy-row"><select data-scpick aria-label="保存したシナリオ">${lib.map(r => `<option value="${esc(r.id)}">${esc(r.name)}（${esc(new Date(r.at || 0).toLocaleDateString(I18N?.locale || 'ja-JP'))}）</option>`).join('')}</select><button type="button" class="btn sm" data-voy="scload">読み込む</button><button type="button" class="btn sm ghost" data-voy="scdel">削除</button></div>` : '<p class="muted">保存したシナリオはありません。</p>'}
   <div class="voy-row"><button type="button" class="btn sm ghost" data-voy="scexport">JSON を書き出す</button><button type="button" class="btn sm ghost" data-voy="sccopy">JSON をコピー</button><label class="btn sm ghost sc-file">JSON ファイルを読み込む<input type="file" accept=".json,application/json" data-scfile hidden></label></div>
   <details class="sc-paste"><summary>JSON を貼り付けて読み込む</summary><textarea data-scpaste rows="4" aria-label="シナリオの JSON"></textarea><button type="button" class="btn sm" data-voy="scpaste">読み込む</button></details>
@@ -18502,6 +18687,244 @@ function voyPrewarmSetup() {
 async function voyWarm(keys) { const lead = voy.warmFirst || [];for (const k of [...new Set([...lead, ...keys])]) { if (!voy.w) return; try { await fleetAsset(k, LITE); } catch (e) { console.warn('model not ready', k, e.message); } } }
 function voyNote(text, sys) { const t = voy.w?.time || 0; if (voy.notes.some(n => n.text === text && t - n.t < 30)) return; voy.notes.unshift({t, text, sys}); voy.notes = voy.notes.slice(0, 6); voyRenderLog(); }
 
+// ---------- 2026-12-28 対戦部屋: a fleet battle with a friend, by turns (user「Cloudflareの登録ができた」, docs/online-rooms-2026-12-28.md) ----------
+// The battle by turns is js/room.js (loaded when a room is first opened), the place the two devices meet at server/online-rooms/. Here: the rooms this device is in, what goes to the server and what comes back, the two fleets
+// made into one battle, and the screens. What comes from the server was written by the other player: his fleet goes through the checks of a challenge, a battle state through RoomPlay.load, and no text of it is put on the page as it is.
+const ROOM_SERVER = 'https://ks-rooms.kuat-shipwright.workers.dev';/* the address of the server (server/online-rooms); without one the rooms are not offered (tests give their own: window.__ksRooms) */
+const roomServer = () => (typeof window !== 'undefined' && window.__ksRooms || ROOM_SERVER).replace(/\/$/, '');
+const ROOM_KEY = 'yard.rooms.v1', ROOM_TURNS = [5, 10, 20, 40], ROOM_STAND = 120000/* m between the two fleets at the start ★ ours: from where a battle opens (some 59 km) it was over in 17-61 s, from here it takes the fleets half a minute longer to meet (measured 2026-12-28) */, ROOM_WAITS = [[1, '1時間'], [24, '1日'], [72, '3日'], [0, 'ずっと待つ']];
+const room = {cur: null/* the room on the screen: {code, key, seat, seen} */, view: null, game: null/* {code, b: RoomPlay.Battle} */, ws: null, busy: '', err: '', step: 0, at: 0, tab: 'list', turn: 10, wait: 24, code: '', fail: 0};
+const ROOM_WHY = {many: '今日はもう部屋を作れないか、合言葉の間違いが多すぎます。明日もう一度試してください', full: '部屋がいっぱいです。しばらくしてからもう一度試してください', room: '部屋が見つかりません。合言葉を確かめてください。使われなくなった部屋は消えます', taken: 'この部屋にはもう2人います', key: 'この端末は、この部屋の席を持っていません', large: '艦隊が大きすぎて部屋に出せません。艦か自作の設計を減らしてください', fast: '通信が多すぎます。少し待ってください', early: 'まだ待つ時間が残っています', turn: 'ターンが進んでいます', begun: 'もう始まっています', over: 'この戦いは終わっています', net: '対戦部屋につながりません。電波を確かめてください', version: '友だちのゲームと版が違います。ページを読み込み直してください', state: '部屋の戦況を読めません'};
+class RoomError extends Error { constructor(why, status = 0) { super(ROOM_WHY[why] || '対戦部屋でエラーが起きました'); this.why = why; this.status = status; } }
+function roomList() { try { return JSON.parse(LS.get(ROOM_KEY) || '[]').filter(r => r && /^[A-HJ-NP-Z2-9]{12}$/.test(r.code) && /^[0-9a-f]{48}$/.test(r.key) && (r.seat === 0 || r.seat === 1)).slice(0, 20); } catch (e) { return []; } }
+function roomKeep(r) { const l = roomList().filter(x => x.code !== r.code);l.unshift({code: r.code, key: r.key, seat: r.seat, seen: r.seen || 0, at: Date.now(), said: r.said || ''});LS.set(ROOM_KEY, JSON.stringify(l.slice(0, 20))); }
+function roomForget(code) { LS.set(ROOM_KEY, JSON.stringify(roomList().filter(x => x.code !== code))); }
+const roomWord = c => String(c).replace(/(.{4})(?=.)/g, '$1-'), roomClean = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const roomBuild = () => String(window.KS_FILES?.hashes?.['js/core.js'] || '').slice(0, 12);
+// One request. A line that is down is tried again by the caller's own next step, never in a loop of its own.
+async function roomAsk(method, path, {body, headers = {}, key = room.cur?.key, raw = false} = {}) {
+ const stop = new AbortController(), t = setTimeout(() => stop.abort(), 45000);let r;
+ try { r = await fetch(`${roomServer()}/rooms${path}`, {method, body, signal: stop.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', headers: {...(key ? {authorization: 'Bearer ' + key} : {}), ...headers}});if (raw && r.ok) return await r.text();const o = await r.json();if (!r.ok) throw new RoomError(o?.why, r.status);return o; }
+ catch (e) { throw e instanceof RoomError ? e : new RoomError('net'); } finally { clearTimeout(t); }
+}
+const roomPath = (p = '') => `/${room.cur.code}${p}`;
+let roomPlayLoad = null;
+function roomPlay() { return roomPlayLoad ||= typeof RoomPlay !== 'undefined' ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script');s.src = window.KS_ROOM_SRC || 'js/room.js';s.onload = ok;s.onerror = () => { roomPlayLoad = null;no(new RoomError('net')); };document.head.appendChild(s); }); }
+
+// ---- the two fleets made into one battle, the same on both devices ----
+// Designs of a player's own go by what is in them, so that both devices call them the same; they stay in memory and are not put among the friend's saved designs.
+const roomRecs = new Map(), roomRec = src => { const m = /^save:(room[0-9a-z]+)(?:-\d+)?$/.exec(String(src || '')); return m && roomRecs.get(m[1]) || null; };
+async function roomSide(text) {
+ const env = JSON.parse(text);if (!env || typeof env !== 'object' || typeof env.file !== 'string') throw new RoomError('state');
+ const head = R.challengeHead(env.file), raw = JSON.parse(await unpackCapped(head.data, R.CHALLENGE_MAX.text)), ready = new Map();
+ for (const d of R.challengeDesigns(raw)) {
+  try { const t = await unpackCapped(d.data, R.CHALLENGE_MAX.designText), id = 'room' + t.length.toString(36) + 'x' + fleetHash(t) + fleetHash(t.slice(t.length >> 1) + t.length);if (!roomRecs.has(id)) roomRecs.set(id, await voyDesignRecord({...d, id, savedAt: 1}, t));ready.set(d.ref, `save:${id}-1`); }
+  catch (e) { console.warn('room design refused', d.ref, e?.message); }
+ }
+ const ch = R.challengeIn(raw, sh => { const m = /^save:(d\d{1,3})$/.exec(sh.src);if (m) { const k = ready.get(m[1]); return k ? {src: k, key: k} : null; } return voyExampleKey(sh.src) ? {src: sh.src, key: voyExampleKey(sh.key) ? sh.key : sh.src} : null; });
+ const doctrine = {};if (env.doctrine && typeof env.doctrine === 'object') for (const [k, v] of Object.entries(env.doctrine).slice(0, 200)) if (voyExampleKey(k)) doctrine[k] = C.cleanDoctrine(v);
+ return {...ch, doctrine, region: typeof env.region === 'string' && Object.hasOwn(R.REGIONS, env.region) ? env.region : null};
+}
+// What this player sends: his fleet as a challenge, and what he uses the game's own ships as.
+async function roomFleetText(s) {
+ const x = await voyChallengeExport(s), doctrine = {};for (const t of voySortieTgs(s)) for (const sh of t.ships) for (const q of [sh, ...(sh.carried || [])]) { const k = String(q.src || q.key).split('#')[0];if (voyExampleKey(k)) { const d = voyDoctrineOf(k);if (d) doctrine[k] = d; } }
+ return {...x, text: JSON.stringify({v: 1, file: x.text, doctrine, region: s.region})};
+}
+async function roomWorld(texts, code) {
+ voyEnsureExamples();const sd = [await roomSide(texts[0]), await roomSide(texts[1])], rows = sd.flatMap(x => x.fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.flatMap(sh => [sh, ...(sh.carried || [])]))));
+ for (const k of new Set(rows.map(sh => sh.key))) if (roomRec(k)) await voyPrepare(k);
+ const keys = [...new Set([...voyProfileKeys(rows), ...voyConvoyProfileKeys(sd)])];if (voyProfilesStale(keys) && !await voyRequireProfiles(keys)) throw new RoomError('state');
+ // (what the craft and vehicles of the game are used as is the game's own choice here, not either player's)
+ for (const [ref, key] of Object.entries(R.exampleCraftKeys)) R.setCraftDuty(key, C.EXAMPLE_DOCTRINES[ref]?.duty);for (const v of Object.keys(R.VEHICLES)) if (v.startsWith('dv_')) R.setVehicleDuty(v, C.EXAMPLE_DOCTRINES[v.slice(3)]?.duty);
+ const seed = parseInt(RoomPlay.hash(code).slice(0, 7), 16) + 1, region = sd[0].region || 'kuat', at = R.makeSector(region, seed).routes[0].nodes, start = at[at.length >> 1], designs = [...new Set(voy.designs.values())].filter(d => !d.p?.catalogOnly).map(d => { const info = d.src === 'example' ? R.withDoctrine(d.info, null) : d.info;return {key: d.key, name: d.name, p: d.p, info, alt: sd.map(x => { const o = d.src === 'example' && x.doctrine[d.base || d.key];return o ? R.withDoctrine(info, o) : null; })}; });
+ const w = R.scenarioWorld({region, seed, victory: {breakAt: .25, timeLimit: 1800}, sides: sd.map(x => ({faction: x.faction, control: 'player', strategy: x.ai.strategy, air: x.ai.air, start, fleet: x.fleet}))}, designs, voyShipDesign, {formations: sd.flatMap(x => x.formations)});
+ for (const u of w.units.values()) { const o = w.designs.get(u.design)?.alt?.[u.side];if (o) u.info = o; }
+ roomApart(w);w.duel = true;w.rand = RoomPlay.chance(seed);return w;
+}
+
+// The two fleets drawn away from each other along the line between them, both by the same way.
+function roomApart(w) {
+ const l = [0, 1].map(i => [...w.units.values()].filter(u => u.side === i && u.sys != null)), c = l.map(us => [0, 2].map(k => us.reduce((n, u) => n + u.pos[k], 0) / Math.max(1, us.length))), dx = c[1][0] - c[0][0], dz = c[1][1] - c[0][1], d = Math.hypot(dx, dz);
+ if (!l[0].length || !l[1].length || !(d > 1) || d >= ROOM_STAND) return;const m = (ROOM_STAND - d) / 2 / d;l.forEach((us, i) => { for (const u of us) u.pos = [u.pos[0] + (i ? dx : -dx) * m, u.pos[1], u.pos[2] + (i ? dz : -dz) * m]; });
+}
+
+// ---- a room on the screen ----
+function roomFail(e) { console.warn('room', e?.why || e);room.busy = '';room.err = e instanceof RoomError ? e.message : /[ぁ-ん]/.test(e?.message || '') ? e.message : ROOM_WHY.state;if (e?.why === 'room' && room.cur) { roomForget(room.cur.code);roomClose();room.err = ROOM_WHY.room; } roomDraw(); }
+async function roomDo(what, f) { if (room.busy) return;const r = room.cur, here = () => room.cur === r;room.busy = what;room.err = '';roomDraw();try { await f();if (here()) room.busy = ''; } catch (e) { if (here()) roomFail(e);return; } roomDraw(); }
+// A request whose answer is the room as it stands now: taken up once the wait it came out of has ended, if that room is still the one on the screen.
+async function roomSay(method, path, o) { const r = room.cur, v = await roomAsk(method, roomPath(path), o);setTimeout(() => roomTake(v, r));return v; }
+// (two answers may overtake each other on the way: the room's own clock tells which is the newer)
+function roomSet(v) { if (room.view && v.now < room.view.now) return false;room.off = (v.now || Date.now()) - Date.now();room.view = v;return true; }
+function roomTake(v, r = room.cur) { if (!v || typeof v !== 'object' || !r || room.cur !== r) return;if (v.gone) { roomFail(new RoomError('room'));return; } if (!roomSet(v)) return;room.fail = 0;room.err = '';roomDraw();roomGo(); }
+async function roomOpen(r) {
+ roomClose();room.cur = {...r};room.tab = 'room';room.err = '';
+ await roomDo('部屋を開いています', async () => { const v = await roomAsk('GET', roomPath());roomKeep(room.cur);roomListen();room.view = v; });if (room.view) roomTake(room.view);
+}
+// The live line: the room says that something changed. It is opened again after it drops, more and more slowly; without it the room is asked now and then.
+function roomListen() {
+ clearTimeout(room.again);const r = room.cur;if (!r || room.ws) return;let ws;try { ws = new WebSocket(roomServer().replace(/^http/, 'ws') + `/rooms/${r.code}/live`, ['ks-room', r.key]); } catch (e) { return; }
+ room.ws = ws;ws.onmessage = e => { if (room.cur !== r || e.data === 'pong') return;try { roomTake(JSON.parse(e.data)); } catch (x) { /* no message of the room's */ } };
+ ws.onclose = () => { if (room.ws !== ws) return;room.ws = null;if (room.cur !== r) return;room.again = setTimeout(async () => { if (room.cur !== r) return;if (document.hidden) { room.again = setTimeout(roomListen, 5000);return; } try { roomTake(await roomAsk('GET', roomPath()), r); } catch (e) { if (room.cur !== r) return;if (e.why === 'room' || e.why === 'key') { roomFail(e);return; } } roomListen(); }, Math.min(60000, 2000 * 2 ** Math.min(5, room.fail++))); };
+}
+function roomClose() { clearTimeout(room.again);const ws = room.ws;room.ws = null;try { ws?.close(); } catch (e) { /* closed */ } roomLeaveBattle();room.cur = room.view = null;room.busy = '';room.tab = 'list';roomDraw(); }
+// Leaving the battle's screen: the room stays, and the battle is found there again.
+function roomLeaveBattle() { const g = room.game;room.game = null;room.play = false;/* (it opens again when the player goes back to it, not when the friend has moved) */if (!g) return;g.b.hush();voyDoctrineApply();if (voy.w === g.b.w) { voyStop3D();voy.orders = false, voyOver3D(false);voy.w = null;voy.result = null; } }
+
+// The next thing to be done with the room as it stands; called whenever something changed, and never twice at once.
+async function roomGo() {
+ if (room.going) { room.anew = true;return; } room.going = true;
+ try { do { room.anew = false;const r = room.cur;try { await roomNext(); } catch (e) { if (r && room.cur === r) roomFail(e); else console.warn('room left', e?.message); } } while (room.anew); } finally { room.going = false; }
+}
+// The battle made ready from the two fleets. False when the player has gone elsewhere meanwhile: then nothing of it stays.
+async function roomStart(r, v) {
+ const here = () => room.cur === r && room.play, busy = room.busy = '戦場を用意しています';roomDraw();
+ try {
+  await roomPlay();if (!here()) return false;const texts = await Promise.all([0, 1].map(i => roomAsk('GET', roomPath('/fleet/' + i), {raw: true})));if (!here()) return false;const w = await roomWorld(texts, r.code);if (!here()) return false;
+  const b = new RoomPlay.Battle(w, r.seat, v.cfg.turn);room.game = {code: r.code, b, start: b.kept.text, first: true};voy.lastSpeed = 1;return true;
+ } finally { if (!room.game) voyDoctrineApply();if (room.cur === r && room.busy === busy) room.busy = ''; }
+}
+async function roomNext() {
+ const v = room.view, r = room.cur;if (!v || !r || !v.fleets[0] || !v.fleets[1] || !room.play) { roomDraw();return; }
+ if (!room.game && !await roomStart(r, v)) return;
+ const g = room.game, b = g.b, here = () => room.game === g;if (b.mode === 'run' || g.closing) return;let watch = null;
+ // A turn that has run here and is not in the room yet (the line was down): handed in now, never run a second time.
+ if (b.n > v.t && !v.result) { await roomHand(g);room.anew = true;return; }
+ if (b.n < v.t) {
+  // The turn before is watched where it is still kept and has not been seen; else the battle is taken up where it stands.
+  const n = v.t - 1, seen = r.seen >= v.t;if (!seen && (b.n === n || n === 0 || v.has.includes(n))) { if (b.n !== n) { const t = await roomState(n);if (!here()) return;b.take(n, t); } watch = await roomOrders(n).catch(() => null);if (!here()) return; }
+  if (!watch) { const t = await roomState(v.t);if (!here()) return;b.take(v.t, t);r.seen = v.t;roomKeep(r); }
+ }
+ if (!watch && b.n === v.t && v.ready && !v.result) { watch = await roomOrders(v.t);if (!here()) return; }
+ if (watch) b.run(watch);
+ else if (v.result || b.w.result) { b.still();b.show(); }
+ else if (b.mode !== 'plan') b.plan(roomDraft(b.n));
+ b.locked = !!v.mine;b.onOrder = () => { if (here()) roomDraft(b.n, b.list); };b.onRefuse = why => { const t = Date.now();if (t - (room.told || 0) > 2500) { room.told = t;toast(why); } };b.listen();roomScene(b.w);if (watch) voy.speed = voy.lastSpeed || 1;roomDraw();
+}
+// A battle state travels packed (a sixth of its length), and is what its sender said it is, or it is not taken.
+async function roomState(n) {
+ if (n === 0) return room.game.start;const v = room.view, t = JSON.parse(await unpackCapped(await roomAsk('GET', roomPath('/state/' + n), {raw: true}), 6e7));if (typeof t !== 'string' || v.last?.t === n && RoomPlay.hash(t) !== v.last.hash) throw new RoomError('state');return t;
+}
+const roomOrders = async n => { const l = JSON.parse(await roomAsk('GET', roomPath('/orders/' + n), {raw: true}));if (!Array.isArray(l) || l.length !== 2) throw new RoomError('state');return l; };
+// The orders given so far this turn, kept on this device: a page that closes loses none.
+function roomDraft(n, put) { const k = 'yard.room.draft', id = room.cur.code + ':' + n;if (put) { LS.set(k, JSON.stringify({id, list: put}));return put; } try { const o = JSON.parse(LS.get(k) || 'null');return o?.id === id && Array.isArray(o.list) ? o.list : []; } catch (e) { return []; } }
+// The battle on the screen: opened the first time, and opened anew when it was read back from the room (its ships are other objects then).
+function roomScene(w) {
+ if (w.onHit !== voyOnHit) w.onHit = voyOnHit;if (!room.game.first && voy.w === w) { voyRenderHud();voyRenderSide();return; }
+ const again = !room.game.first;room.game.first = false;room.game.on = w;if (voy3D()) voyStop3D();if (!voy.open) voyOpen('setup');
+ voy.w = w;voy.speed = 0;voy.seenEv = w.events.at(-1)?.n || 0;voy.notes = [];voy.cmd = null;voy.result = null;voy.resultDismissed = false;
+ if (!again) { voy.sel = {group: null, ctg: null, sys: null, dest: null, units: [], wing: null, foe: null};voy.ops.fitted = false;voy.tac = {sys: null, c: [0, 0], mpp: 300, fitted: false};const first = [...w.ctgs.values()].find(c => c.side === 0);if (first) voy.sel.ctg = first.id; }
+ if (room.sheet) roomSheet(false);voyShow('ops');if (voyCan3D()) voyEnter3D();
+}
+// One frame of a battle by turns: it runs while a turn is carried out, and stands still else.
+function roomSim(real, speed) {
+ const b = room.game.b, w = b.w;if (voy.w !== w) return;/* (about to be shown) */if (b.mode !== 'run') { voy.eff = 0;if (speed > 0) { voy.speed = 0;if (b.mode === 'plan') toast('両方の命令がそろうと、時間が進みます'); } return; }
+ if (speed > 0 && real > 0) { const t0 = performance.now(), n = b.step(real * speed, voy.tickCap || 4), ms = performance.now() - t0;if (n > 0) voy.tickMs = voy.tickMs ? voy.tickMs * .8 + ms / n * .2 : ms / n;voy.tickCap = C.clamp(Math.floor(VOY_SIM_MS / Math.max(.02, voy.tickMs || 1)), 1, 40);voy.eff = speed; }
+ if (b.over && !room.game.closing) { roomTurnDone(); }
+ const s = Math.ceil(b.end - w.time);if (s !== room.step) { room.step = s;roomBar(); }
+}
+// The turn has run here: the first of the two devices to say so opens the next one. Should the other have come to something else, his (the first) counts, and this battle is read back from it.
+async function roomTurnDone() {
+ const g = room.game, r = room.cur, b = g.b;g.closing = true;g.done = b.done();b.show();voy.speed = 0;r.seen = g.done.n;roomKeep(r);
+ try { await roomHand(g); } catch (e) { if (room.game === g) roomFail(e); } finally { g.closing = false; }
+ if (room.game === g && !room.err) roomGo();
+}
+async function roomHand(g) {
+ const d = g.done, b = g.b, here = () => room.game === g;if (!d || d.n !== b.n) throw new RoomError('state');
+ if (room.view.t < d.n && !room.view.result) {
+  let v;try { v = (await roomAsk('PUT', roomPath('/state/' + d.n), {body: await pack(d.text), headers: {'x-hash': d.hash, 'x-build': roomBuild(), 'x-result': d.result == null ? '' : String(d.result)}})).room; }
+  catch (e) { if (e.why !== 'turn' || !here()) throw e;v = await roomAsk('GET', roomPath()); }/* (given up by the friend meanwhile) */
+  if (!here()) return;roomSet(v);
+ }
+ const v = room.view;if (v.last?.t !== d.n || v.last.hash === d.hash) return;
+ console.warn('room: the turn came out otherwise here', d.n, v.last.build, roomBuild());room.apart = (room.apart || 0) + 1;const t = await roomState(d.n);if (!here()) return;b.take(d.n, t);b.show();roomScene(b.w);
+}
+function roomSend() { const b = room.game?.b;if (!b || b.mode !== 'plan' || room.view.mine) return;roomDo('命令を送っています', () => roomSay('PUT', '/orders/' + b.n, {body: JSON.stringify(b.list)})); }
+function roomBack() { const b = room.game?.b;if (!b || !room.view.mine) return;roomDo('命令を戻しています', () => roomSay('DELETE', '/orders/' + b.n)); }
+const roomOn = w => !!room.game && (w === room.game.b.w || w === room.game.on);
+// Nothing may be told the ships now: a turn is running, or the orders are in.
+function roomLocked() { const b = room.game?.b;if (!b || !roomOn(voy.w) || b.mode === 'plan' && !b.locked) return false;b.onRefuse?.(b.locked && b.mode === 'plan' ? RoomPlay.SET : RoomPlay.NOW);return true; }
+
+// ---- the screens ----
+const roomLink = (code, more = '') => location.origin + location.pathname + '#room=' + code + more;
+function roomSaid(v) {
+ if (!v) return '';if (v.result) return v.result.winner < 0 ? '引き分け' : v.result.winner === v.seat ? v.result.why === 'left' ? '友だちが降りました。勝利です' : '勝利' : v.result.why === 'left' ? '降りました。敗北です' : '敗北';
+ if (!v.friend) return '友だちが入るのを待っています';if (!v.fleets[0]) return '艦隊を出してください';if (!v.fleets[1]) return '友だちの艦隊を待っています';if (v.ready) return '両軍の命令がそろいました';return v.mine ? '友だちの命令を待っています' : v.theirs ? 'あなたの番です。友だちはもう命令を出しました' : '命令を出してください';
+}
+function roomCardHTML() {
+ if (!roomServer()) return '';const l = roomList();
+ return `<section class="voy-card voy-wide"><h3>対戦部屋（友だちと交代で指す）</h3><div class="voy-row"><button type="button" class="btn sm" data-room="new">部屋を作る</button><button type="button" class="btn sm ghost" data-room="enter">合言葉で入る</button>${l.length ? '<button type="button" class="btn sm ghost" data-room="list">入っている部屋</button>' : ''}</div>
+  <p class="note">互いの艦隊を同じ星系で戦わせます。命令は両方が出し終えるまで相手に見えません。1ターンずつ進むので、友だちがいない間に命令を出しておけます。登録は要りません。</p></section>`;
+}
+function roomSheetHTML() {
+ const v = room.view, r = room.cur, busy = room.busy ? `<p class="note" role="status">${esc(room.busy)}…</p>` : '', err = room.err ? `<p class="note bad" role="alert">${esc(room.err)}</p>` : '', dis = room.busy ? 'disabled' : '', close = '<button type="button" class="btn ghost sm" data-room="shut">閉じる</button>';
+ const seg = (name, k, list, now) => `<div class="room-set"><span>${name}</span><div class="seg" role="group" aria-label="${name}">${list.map(([x, t]) => `<button type="button" data-room="${k}:${x}" aria-pressed="${x === now}">${t}</button>`).join('')}</div></div>`;
+ if (room.tab === 'new') return `<header><h3>部屋を作る</h3>${close}</header>${seg('1ターンの長さ', 'turn', ROOM_TURNS.map(n => [n, n + '秒']), room.turn)}${seg('友だちを待つ時間', 'wait', ROOM_WAITS, room.wait)}<p class="note">友だちがこの時間を過ぎても命令を出さなければ、待たずに進められます。友だちの艦は、前の命令のまま戦います。</p>${err}${busy}<div class="vs-acts"><button type="button" class="btn primary" data-room="make" ${dis}>作る</button></div>`;
+ if (room.tab === 'enter') return `<header><h3>合言葉で入る</h3>${close}</header><label class="room-code"><span>友だちから届いた合言葉</span><input data-roomcode value="${esc(room.code)}" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKLM"></label>${err}${busy}<div class="vs-acts"><button type="button" class="btn primary" data-room="join" ${dis}>入る</button></div>`;
+ if (room.tab === 'list' || !r) { const l = roomList();return `<header><h3>入っている部屋</h3>${close}</header>${err}<div class="room-list">${l.map(x => `<button type="button" class="btn" data-room="open:${x.code}"><b data-l10n-skip translate="no">${roomWord(x.code)}</b><small>${x.said ? esc(x.said) : ''}</small></button>`).join('') || '<p class="muted">入っている部屋はありません。</p>'}</div><div class="vs-acts"><button type="button" class="btn sm" data-room="new">部屋を作る</button><button type="button" class="btn sm ghost" data-room="enter">合言葉で入る</button></div>`; }
+ const s = voy.setup, ships = s && !voy.msn ? voySortieShips(s).length : 0, on = v && v.fleets[0] && v.fleets[1];
+ const share = v && !v.friend ? `<div class="room-share"><b data-l10n-skip translate="no">${roomWord(r.code)}</b><button type="button" class="btn sm" data-room="copy">招待のリンクをコピー</button></div><p class="note">このリンクか合言葉を友だちに送ってください。先に開いた1人だけが入れます。</p>` : '';
+ const fleetRow = !v || on ? '' : `<ul class="room-two"><li class="${v.fleets[0] ? 'ok' : ''}"><span>あなたの艦隊</span><b>${v.fleets[0] ? '出しました' : 'まだ'}</b></li><li class="${v.fleets[1] ? 'ok' : ''}"><span>友だちの艦隊</span><b>${v.fleets[1] ? '出しました' : v.friend ? 'まだ' : '友だちを待っています'}</b></li></ul><p class="note">${ships ? `今の編成：${esc(R.FACTIONS[s.own].name)} ${ships} 隻。相手の艦隊は、両方が出すまで見えません。` : '出撃させる艦がありません。艦隊編成で艦を入れてください。'}</p>`;
+ const acts = !v ? '' : on ? `<button type="button" class="btn primary" data-room="play" ${dis}>${v.result ? '最後の戦場を見る' : v.t ? '戦場へ戻る' : '戦いを始める'}</button>` : `<button type="button" class="btn ${v.fleets[0] ? '' : 'primary'}" data-room="fleet" ${ships ? dis : 'disabled'}>${v.fleets[0] ? '今の編成に出し直す' : 'この艦隊で戦う'}</button><button type="button" class="btn ghost" data-room="orbat">編成を直す</button>`;
+ return `<header><h3>対戦部屋</h3>${close}</header><p class="room-now">${on && !v.result ? `<span>第${v.t + 1}ターン</span>` : ''}<b>${esc(roomSaid(v))}</b></p>${share}${fleetRow}${v ? `<p class="note">1ターン ${v.cfg.turn}秒 · 待つ時間 ${ROOM_WAITS.find(x => x[0] === v.cfg.wait)?.[1] || ''}</p>` : ''}${err}${busy}<div class="vs-acts">${acts}</div>
+  ${v ? `<details class="room-more"><summary>ほかの端末で続ける・部屋を出る</summary><p class="note">別の端末やブラウザーで続けるときは、このリンクを自分に送って開きます。このリンクを開いた人はあなたの席で指せるので、友だちには渡さないでください。</p><div class="voy-row"><button type="button" class="btn sm" data-room="mykey">自分の席のリンクをコピー</button><button type="button" class="btn sm ghost" data-room="leave">${on && !v.result ? 'この戦いを降りる（敗北）' : v.seat && !on ? '部屋を出る' : '部屋を消す'}</button></div></details>` : ''}`;
+}
+function roomEl(id, cls) { let e = document.getElementById(id);if (!e) { e = document.createElement('div');e.id = id;e.className = cls;e.hidden = true;($('#app') || document.body).appendChild(e); } return e; }
+function roomSheet(on = true) { room.sheet = on;const e = roomEl('roomSheet', 'room-sheet');e.hidden = !on;if (on) roomDraw(); }
+function roomBar() {
+ const v = room.view, g = room.game, e = roomEl('roomBar', 'room-bar'), show = !!g && !!v && voy.w === g.b.w && !voy.loading && document.getElementById('voySheet')?.hidden !== false/* (under the result, or the question whether to leave) */;if (e.hidden === show) e.hidden = !show;document.body.classList.toggle('room-on', show);if (!show) return;
+ const b = g.b, run = b.mode === 'run', n = (run ? b.n : v.t) + 1, wait = v.skipAt ? v.skipAt - (Date.now() + (room.off || 0)) : null, left = wait > 36e5 ? `あと${Math.ceil(wait / 36e5)}時間` : `あと${Math.max(1, Math.ceil(wait / 6e4))}分`;
+ const said = room.busy ? esc(room.busy) + '…' : run ? `実行中 残り${Math.max(0, Math.ceil(b.end - b.w.time))}秒` : esc(roomSaid(v)), act = v.result && !run ? '' : run ? '' : v.mine ? `${wait != null && wait <= 0 ? '<button type="button" class="btn sm primary" data-room="skip">待たずに進める</button>' : ''}${v.ready ? '' : '<button type="button" class="btn sm" data-room="back">命令を直す</button>'}` : `<button type="button" class="btn sm primary" data-room="send" ${room.busy ? 'disabled' : ''}>命令を確定</button>`;
+ const h = `${v.result && !run ? '' : `<b>第${n}ターン</b>`}<span>${said}</span>${v.mine && !run && !v.ready && !v.result && wait > 0 ? `<small>${left}で、待たずに進められます</small>` : ''}${room.err ? `<small class="bad">${esc(room.err)}</small>` : ''}${act}${room.err ? '<button type="button" class="btn sm" data-room="retry">つなぎ直す</button>' : ''}<button type="button" class="btn sm ghost" data-room="show">部屋</button>`;
+ if (e.dataset.html !== h) { e.innerHTML = h;e.dataset.html = h; }
+}
+function roomDraw() {
+ if (room.cur && room.view) { const said = roomSaid(room.view);if (room.cur.said !== said) { room.cur.said = said;roomKeep(room.cur); } }
+ roomBar();const e = document.getElementById('roomSheet');if (e && room.sheet) { const at = document.activeElement?.dataset?.roomcode != null, open = !!e.querySelector('.room-more[open]');e.innerHTML = `<div class="room-card" role="dialog" aria-label="対戦部屋">${roomSheetHTML()}</div>`;if (at) e.querySelector('[data-roomcode]')?.focus();if (open) { const d = e.querySelector('.room-more');if (d) d.open = true; } }
+ if (voy.open && voy.screen === 'setup' && voy.setup?.tab === 'scenario' && !room.sheet && !voy.w) { const c = document.querySelector('[data-room="new"]');if (c && !!roomList().length !== !!document.querySelector('#voySetup [data-room="list"]')) voyRenderSetup(); }
+}
+const roomCopy = (t, said) => navigator.clipboard?.writeText(t).then(() => toast(said), () => { prompt('コピーして送ってください', t); });
+// How the rooms in the list stand now: those used last, one after the other.
+async function roomsAsk() {
+ for (const r of roomList().slice(0, 6)) {
+  try { const v = await roomAsk('GET', '/' + r.code, {key: r.key}), l = roomList(), x = l.find(q => q.code === r.code);if (x) { x.said = roomSaid(v);LS.set(ROOM_KEY, JSON.stringify(l)); } } catch (e) { if (e.why === 'room' || e.why === 'key') roomForget(r.code); else return; }
+  if (room.tab !== 'list' || !room.sheet) return;roomDraw();
+ }
+}
+async function roomPress(d, b) {
+ const i = d.indexOf(':'), k = i < 0 ? d : d.slice(0, i), a = i < 0 ? '' : d.slice(i + 1), s = voy.setup;
+ if (k === 'new' || k === 'enter' || k === 'list') { room.tab = k;room.err = '';roomSheet();if (k === 'list') roomsAsk(); }
+ else if (k === 'shut') roomSheet(false);
+ else if (k === 'show') { room.tab = 'room';roomSheet(); }
+ else if (k === 'turn') { room.turn = +a;roomDraw(); }
+ else if (k === 'wait') { room.wait = +a;roomDraw(); }
+ else if (k === 'make') { let o;await roomDo('部屋を作っています', async () => { o = await roomAsk('POST', '', {key: null, body: JSON.stringify({turn: room.turn, wait: room.wait})}); });if (o) { roomKeep({...o, said: roomSaid(o.room)});await roomOpen({code: o.code, key: o.key, seat: o.seat, seen: 0}); } }
+ else if (k === 'join') { const code = roomClean(room.code), have = roomList().find(x => x.code === code);if (have) { await roomOpen(have);return; } if (!/^[A-HJ-NP-Z2-9]{12}$/.test(code)) { room.err = '合言葉は12文字です。もう一度確かめてください';roomDraw();return; } let o;await roomDo('部屋に入っています', async () => { o = await roomAsk('POST', `/${code}/join`, {key: null}); });if (o) { room.code = '';roomKeep({...o, said: roomSaid(o.room)});await roomOpen({code: o.code, key: o.key, seat: o.seat, seen: 0}); } }
+ else if (k === 'open') { const r = roomList().find(x => x.code === a);if (r) await roomOpen(r); }
+ else if (k === 'copy') roomCopy(roomLink(room.cur.code), '招待のリンクをコピーしました');
+ else if (k === 'mykey') roomCopy(roomLink(room.cur.code, `.${room.cur.seat}.${room.cur.key}`), '自分の席のリンクをコピーしました');
+ else if (k === 'orbat') { roomSheet(false);if (!voy.open || voy.screen !== 'setup') voyOpen('setup', 'orbat'); else { s.tab = 'orbat';s.side = 0;voyRenderSetup(); } }
+ else if (k === 'fleet') await roomDo('艦隊を送っています', async () => { const x = await roomFleetText(s);if (x.left) toast(`設計が見つからない艦 ${x.left} 隻は入っていません`);await roomSay('PUT', '/fleet', {body: x.text}); });
+ else if (k === 'play') { room.play = true;room.err = '';if (room.game) roomSheet(false);roomGo().catch(roomFail); }
+ else if (k === 'send') roomSend();
+ else if (k === 'back') roomBack();
+ else if (k === 'skip') roomDo('進めています', () => roomSay('POST', '/skip'));
+ else if (k === 'retry') { room.err = '';room.fail = 0;{ const r = room.cur;try { roomTake(await roomAsk('GET', roomPath()), r); } catch (e) { if (room.cur === r) roomFail(e);return; } } roomListen(); }
+ else if (k === 'leave') { if (!b.dataset.sure) { b.dataset.sure = '1';b.textContent = 'もう一度押すと決まります';return; } await roomDo('部屋を出ています', async () => { const r = room.cur, o = await roomAsk('POST', roomPath('/leave'));if (o.gone) { roomForget(r.code);if (room.cur === r) { roomClose();roomSheet(); } } else roomTake(o, r); }); }
+}
+// A link a friend sent (#room=合言葉), or one of the player's own seat (合言葉.席.鍵). It is taken off the address at once: the key is not left where a picture of the screen shows it.
+function roomFromAddress() {
+ const m = /^#room=([A-HJ-NP-Z2-9]{12})(?:\.([01])\.([0-9a-f]{48}))?$/.exec(location.hash);if (!m || !roomServer()) return false;history.replaceState(null, '', location.pathname + location.search);
+ if (m[3]) roomKeep({code: m[1], key: m[3], seat: +m[2], seen: 0});const r = roomList().find(x => x.code === m[1]);if (typeof hideTitle === 'function') hideTitle();voyOpen('setup', 'scenario');if (r) { roomSheet();roomOpen(r); } else { room.code = roomWord(m[1]);room.tab = 'enter';roomSheet(); } return true;
+}
+function bindRoom() {
+ document.addEventListener('click', e => { const b = e.target.closest?.('[data-room]');if (!b || b.disabled) return;e.preventDefault();e.stopPropagation();roomPress(b.dataset.room, b).catch(roomFail); }, true);
+ document.addEventListener('input', e => { if (e.target.dataset?.roomcode != null) room.code = e.target.value; });
+ window.addEventListener('hashchange', roomFromAddress);
+ document.addEventListener('visibilitychange', () => { if (!document.hidden && room.cur && !room.ws) { room.fail = 0;roomListen(); } });
+ setInterval(() => { if (room.game) roomBar(); }, 500);
+ if (location.hash.startsWith('#room=')) setTimeout(roomFromAddress, 0);
+}
+
 // ---------- the clock and the main loop ----------
 function voyLoop(now) {
  const w = voy.w;if (!w || !voy.open || ['setup', 'units'].includes(voy.screen)) { voy.last = now; return; }
@@ -18522,6 +18945,7 @@ function voyTick(real) {
 // battle makes ticks dear, the clock runs slower than asked (shown in the HUD).
 const VOY_SIM_MS = 14;
 function voySim(w, real, speed) {
+ if (typeof roomOn === 'function' && roomOn(w)) { roomSim(real, speed); return; }/* 2026-12-28 a battle by turns runs only while a turn is carried out */
  if (!(speed > 0) || w.result || !(real > 0)) { voy.eff = speed; return; }
  const t0 = performance.now(), g0 = w.time, n = R.step(w, real * speed, voy.tickCap || 8), ms = performance.now() - t0;
  if (n > 0) voy.tickMs = voy.tickMs ? voy.tickMs * .9 + ms / n * .1 : ms / n;
@@ -18927,7 +19351,7 @@ const voyTargetText = (prefix, u, html) => voyKnown(u) ? voyStateName(prefix, u?
 function voyOrderText(o,html=false) { if (o.type === 'course') return `進路 ${Math.round(((o.hdg * 180 / Math.PI) % 360 + 360) % 360)}°`; return o.type === 'attack' ? voyTargetText('攻撃：',voy.w.units.get(o.target),html) : o.type === 'escort' ? voyStateName('護衛：',voy.w.units.get(o.target)?.name || '—',html) : o.type === 'dock' ? voyStateName(o.berth == null ? '入渠：' : o.held ? '係留中：' : '係留へ：',voy.w.units.get(o.target)?.name || '—',html) : VOY_ORDER[o.type] || ''; }
 // why a group told to attack, or left to itself, stands (Core groupOrder's ready)
 const VOY_READY = {shield: '（シールドを張ってから接近）', look: '（到着後の索敵中）'};
-function voyGroupOrderText(g,html=false) { const w = voy.w, o = g.order, wait = VOY_READY[g.sys != null && !g.transit ? R.groupOrder(w, g).ready : ''] || ''; if (o.type === 'auto') { const t = g.auto?.target && w.units.get(g.auto.target); return (t?voyTargetText('自動交戦：',t,html):'自動交戦') + wait; } return voyOrderText(o,html) + wait; }
+function voyGroupOrderText(g,html=false) { const w = voy.w, o = g.order, wait = VOY_READY[g.sys != null && !g.transit ? R.groupOrder(w, g).ready : ''] || ''; if (o.type === 'auto') { const t = g.auto?.target && w.units.get(g.auto.target); return (t?voyTargetText('自動交戦：',t,html):'自動交戦') + (wait || (g.loiter && !t ? '（持ち場を巡航中）' : '')); } return voyOrderText(o,html) + (wait || (g.loiter ? '（到着・巡航中）' : '')); }
 function voyUnitState(u,html=false) {
  const w = voy.w, cap = u.captured ? '拿捕艦 · ' : '';
  if (u.dead) return '撃沈';
@@ -19428,7 +19852,7 @@ function voySwHTML(list) {
  return `<div class="vs-tr"><p class="vs-sub">超兵器</p>${rows}<div class="vs-acts"><button type="button" class="btn sm${hold===false?' on':''}" data-vsw="free">全門を自由発射</button><button type="button" class="btn sm${hold===true?' on':''}" data-vsw="hold">全門を発射待機</button><button type="button" class="btn sm" data-vsw="all">全門を発射</button></div><p class="note">各砲を個別に発射できます。合成ビームは砲軸上へ10秒間照射するため、艦そのものを向けて照準します。イオン砲はそれぞれの舷側射界を使います。給電炉の過負荷は共有します。</p></div>`;
 }
 function voySwAction(command,list){
- const all=command==='free'||command==='hold';if(all){for(const u of list){C.superweaponSetAuto(u,null,command==='free');R.orderUnit(voy.w,u.id,{sw:command==='free'});}return;}
+ const all=command==='free'||command==='hold';if(typeof roomLocked==='function'&&roomLocked())return;if(!all&&typeof roomOn==='function'&&roomOn(voy.w)){toast('対戦部屋では「自由射撃」と「射撃中止」だけを使えます');return;}if(all){for(const u of list){C.superweaponSetAuto(u,null,command==='free');R.orderUnit(voy.w,u.id,{sw:command==='free'});}return;}
  if(command==='all'){for(const u of list)C.superweaponCommand(u,null,{free:true});return;}
  const [kind,id,index]=command.split(':'),u=list.find(u=>String(u.id)===decodeURIComponent(id||'')),i=Number(index);if(!u||!trialSwIndexes(u,i).length)return;
  if(kind==='auto'){const enabled=u.order.sw===false||!!u.sw[i]?.hold;if(enabled&&u.order.sw===false)C.superweaponSetAuto(u,null,false);C.superweaponSetAuto(u,{indexes:[i]},enabled);if(enabled)R.orderUnit(voy.w,u.id,{sw:true});}
@@ -19603,8 +20027,9 @@ function voyGo(where) {
 }
 function voyConfirmQuit() {
  if (voy.camp) { campMenu(); return; }
+ const inRoom = typeof roomOn === 'function' && roomOn(voy.w);
  const el = $('#voySheet');el.hidden = false;
- el.innerHTML = `<div class="voy-sheet-card small" role="dialog" aria-label="艦隊戦を終える"><h3>艦隊戦を終えますか？</h3><p class="note">戦況は保存されません。</p><div class="vs-acts"><button type="button" class="btn" data-vq="setup">編成画面へ</button><button type="button" class="btn" data-vq="title">任務マップへ</button><button type="button" class="btn ghost" data-vq="no">続ける</button></div></div>`;
+ el.innerHTML = `<div class="voy-sheet-card small" role="dialog" aria-label="艦隊戦を終える"><h3>${inRoom ? '戦場から離れますか？' : '艦隊戦を終えますか？'}</h3><p class="note">${inRoom ? '戦いは対戦部屋に残ります。シナリオの画面の「入っている部屋」から、また続けられます。' : '戦況は保存されません。'}</p><div class="vs-acts"><button type="button" class="btn" data-vq="setup">編成画面へ</button><button type="button" class="btn" data-vq="title">任務マップへ</button><button type="button" class="btn ghost" data-vq="no">続ける</button></div></div>`;
  if (voy.msn) msBattleSheet(el, false);
 }
 // Orders to whatever is selected on the tactical map: ships, a task group or a combined task group.
@@ -19656,9 +20081,9 @@ function voySidebarClick(e) {
  const b = e.target.closest('button,input[type=checkbox]');if (!b) return;const d = b.dataset, w = voy.w;if (!w) return;
  if (d.vspeed != null) { voy.speed = +d.vspeed; if (voy.speed) voy.lastSpeed = voy.speed; voyRenderHud(); return; }
  if (d.vgo) { voyGo(d.vgo); return; }
- if (d.vq) { $('#voySheet').hidden = true; if (d.vq === 'setup' || d.vq === 'title') { voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; if (typeof gsKept !== 'undefined') gsKept.clear(); } if (d.vq === 'setup') voyShow('setup'); else if (d.vq === 'title') { voyClose(); showTitle('missions'); } return; }
+ if (d.vq) { $('#voySheet').hidden = true; if (d.vq === 'setup' || d.vq === 'title') { if (typeof roomOn === 'function' && roomOn(w)) roomLeaveBattle(); voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; if (typeof gsKept !== 'undefined') gsKept.clear(); } if (d.vq === 'setup') voyShow('setup'); else if (d.vq === 'title') { voyClose(); showTitle('missions'); } return; }
  if (d.vresult?.startsWith('land')) { const [a, id] = d.vresult.split(':');if (a === 'land') voyLandingAct('land', w.groups.get(id));else { const L = w.landings.find(L => L.id === id); if (L) voyLandingShow(L); } return; }
- if (d.vresult) { $('#voySheet').hidden = true; if (d.vresult === 'setup' || d.vresult === 'title') { voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; voy.result = null; if (typeof gsKept !== 'undefined') gsKept.clear(); } if (d.vresult === 'setup') voyShow('setup'); else if (d.vresult === 'title') { voyClose(); showTitle('missions'); } else { voy.resultDismissed = true; if (voy3D()) voyOrdersClose(); } return; }
+ if (d.vresult) { $('#voySheet').hidden = true; if (d.vresult === 'setup' || d.vresult === 'title') { if (typeof roomOn === 'function' && roomOn(w)) roomLeaveBattle(); voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; voy.result = null; if (typeof gsKept !== 'undefined') gsKept.clear(); } if (d.vresult === 'setup') voyShow('setup'); else if (d.vresult === 'title') { voyClose(); showTitle('missions'); } else { voy.resultDismissed = true; if (voy3D()) voyOrdersClose(); } return; }
  if (d.vctg) { voySelect({ctg: d.vctg}); const g = voyCtgGroups(w.ctgs.get(d.vctg))[0]; if (g && voy.screen === 'ops') voyCenterOps(R.groupMapPos(w, g)); voyRenderSide(); return; }
  if (d.vgroup) { voySelect({group: d.vgroup}); const g = w.groups.get(d.vgroup); if (g && voy.screen === 'ops') voyCenterOps(R.groupMapPos(w, g)); else if (g) { const gd = w.units.get(g.flag); if (gd && gd.sys === voy.tac.sys) voyCenterTac(gd.pos, false); } voyRenderSide(); return; }
  if (d.varr != null) { const g = w.groups.get(voy.sel.group), dest = voy.sel.dest ?? g?.navigation?.final; if (!g || dest == null) return; const a = {...(g.arrive && (g.arrive.dest == null || g.arrive.dest === dest) ? g.arrive : {}), dest}, i = d.varr.indexOf(':'), k = d.varr.slice(0, i), v = d.varr.slice(i + 1);
@@ -19685,7 +20110,7 @@ function voySidebarClick(e) {
   const g = voySelGroup(), c = g ? null : voySelCtg();
   if ((d.vact === 'land' || d.vact === 'landview') && g) { voyLandingAct(d.vact, g); return; }
   if (d.vact === 'pickdest') { voy.cmd = voy.cmd?.type === 'jump' ? null : {type: 'jump'}; voyRenderSide(); return; }
-  if (d.vact === 'nodest') { if(g?.navigation?.waiting)g.navigation=null;voy.sel.dest = null; voy.cmd = null; voyRenderSide(); return; }
+  if (d.vact === 'nodest') { if(g?.navigation?.waiting&&!(typeof roomOn==='function'&&roomOn(w)))g.navigation=null;voy.sel.dest = null; voy.cmd = null; voyRenderSide(); return; }
   if (d.vact === 'jump' && g) { const dest = voy.sel.dest??g.navigation?.final, r = R.orderJump(w, g.id, dest); toast(r.ok ? r.deferred ? `${esc(g.name)}：${esc(w.sector.systems[dest].name)}へ（${voyJumpWaitText(r)}）` : `${esc(g.name)}：${esc(w.sector.systems[r.next].name)}へジャンプ（今回の停止まで ${voyClock(r.eta)}）` : esc(r.why)); voy.sel.dest = null; voy.cmd = null; voyRenderSide(); return; }
   if ((d.vact === 'ctgjump' || d.vact === 'ctgjump1') && c) { const dest = voy.sel.dest, r = R.orderCtgJump(w, c.id, dest, d.vact === 'ctgjump'); toast(r.ok ? `${esc(c.name)}：${esc(w.sector.systems[dest].name)}へ（全任務群の到着まで ${voyClock(r.eta)}）` : esc(r.why)); voy.sel.dest = null; voy.cmd = null; voyRenderSide(); return; }
   if (d.vact === 'cancel') { let late = false; for (const h of g ? [g] : voyCtgGroups(c)) { if (R.cancelJump(w, h.id) === false) late = true; else h.waitJump = null; } if (late) toast('艦が順にジャンプしている最中のため中止できません'); voyRenderSide(); return; }
@@ -19913,7 +20338,7 @@ function voy3DOrderLayer() {
  const on = !!(trial.on && trial.spectate && trial.rts && view && voy.w && !trial.jump?.follow && trial.battle && !trial.battle.left);
  if (!on) { if (c && !c.hidden) c.hidden = true; return; }
  if (!c) { c = document.createElement('canvas'); c.className = 'th-ord'; c.setAttribute('aria-hidden', 'true'); Object.assign(c.style, {position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none'}); hud.insertBefore(c, hud.firstChild); }
- c.hidden = false;const hr = hud.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1), W = Math.max(1, Math.round(hr.width)), H = Math.max(1, Math.round(hr.height));
+ c.hidden = false;const hr = trialHudRect(hud), d = Math.min(2, window.devicePixelRatio || 1), W = Math.max(1, Math.round(hr.width)), H = Math.max(1, Math.round(hr.height));
  if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); }
  const ctx = c.getContext('2d');ctx.setTransform(d, 0, 0, d, 0, 0);ctx.clearRect(0, 0, W, H);
  const w = voy.w, ts = (voy.screen === 'tac' || typeof deckOn === 'function' && deckOn()) && voy.tac?.sys === trial.rts.sys ? voyTacSel() : {kind: null}/* the selection is the command panel's, of this system; the guides below are drawn with or without it */, us = R.systemUnits(w, trial.rts.sys).filter(u => !R.pendingWarp(u)), byId = new Map(us.map(u => [u.id, u]));
@@ -20228,6 +20653,7 @@ function bindDeck() {
 // missiles and squadrons come back at it. The rest of the world keeps running
 // on the same clock, at real speed while flying.
 async function voyPilot(id) {
+ if (typeof roomOn === 'function' && roomOn(voy.w)) { toast('対戦部屋では操艦できません。命令で動かします'); return; }
  if (voy.camp && camp.stage === 'mock' && !voy.w.exercise) { toast('操艦は演習が始まってからできます'); return; }
  const w = voy.w, u = w.units.get(id);if (!u || !R.alive(u) || u.out || u.sys == null) { toast('この艦は操艦できません'); return; }
  if(u.jump||u.hyperBurst){toast('発進準備中の艦は操艦できません。準備を取り消すか、3D視点で追尾してください。');return;}
@@ -22312,7 +22738,7 @@ function bindUnits() {
  $('#voyage').addEventListener('change', e => { const k = e.target.dataset.fmset; if (k && vfm.edit?.u.kind === 'tg') { vfm.edit.u.body[k] = e.target.value; voyUnitsRender(); } });
  document.addEventListener('keydown', e => { if (e.key === 'Escape' && voy.open && voy.screen === 'units' && !e.target.closest?.('#foldPick')) { e.preventDefault(); if (!$('#voySheet').hidden) $('#voySheet').hidden = true; else voyUnitsBack(); } });
 }
-function bindVoyage() { bindUnits(); voyDraftLoad().then(d => { if (!voy.setup) voy.draft = d; });voyStorePrime(); voyBindSetup(); voyBindMap(); document.addEventListener('click', e => { const hb = e.target.closest('[data-vhit],[data-vhitplay],[data-vhitclose]'); if (hb) { if (hb.dataset.vhit) { const [id, i] = hb.dataset.vhit.split(':'); voyHitReplay(id, +i); } else if ('vhitplay' in hb.dataset && voy.replay) voy.replay.t0 = performance.now(); else { $('#voySheet').hidden = true; voy.replay = null; } return; } if (trial.spectate) { const sb = e.target.closest('[data-spec]'); if (sb) { voySpectateCmd(sb.dataset.spec); return; } const mk = e.target.closest('.th-tmark'); if (mk?.dataset.tmark?.startsWith('u')) { if (deckOn()) { deckSync(); if (deck.pop) deck.pop = null; else deckUnit(voy.w.units.get(mk.dataset.tmark.slice(1))); deckRender(); return; }/* 2026-12-28 the command deck */ if (voy.orders && voy.over3d) { voy3DTapUnit(voy.w.units.get(mk.dataset.tmark.slice(1))); return; }/* 2026-12-02 with the command window open a ship's mark picks it (or names it the target of the order in hand) */ voySpectateCmd('follow:' + mk.dataset.tmark.slice(1)); return; } if (mk?.dataset.tmark?.startsWith('q')) { if (voy.orders && voy.over3d) return; if (deckOn() && voy.cmd?.type === 'cap') { deckTap(e.clientX, e.clientY); return; } voySpectateCmd('sq:' + mk.dataset.tmark.slice(1)); return; } } const b = e.target.closest('[data-voyopen]'); if (b) { e.preventDefault(); voyOpenWithCurrent(); } }); bindDeck();window.__voy = {voy, R, fed, deck: {state: deck, tap: deckTap, press: deckPress, unit: deckUnit, point: deckPoint, hit: deckHit, render: deckRender, tags: deckTags}, sbox: {of: voyScenarioOf, apply: voyApplyScenario, exportJSON: voyScenarioExport, importJSON: voyScenarioImport, render: voyRenderSetup, start: voyStartBattle, camp: {slots: campSlots, save: campSave}}, open: voyOpen, pilot: voyPilot, go: voyGo, spectate: voySpectate, step: voySpectateStep, pilotStep: voyPilotStep, tap: voyMapTap, follow: voySpectateSwitch, tut: voyTutStart, vtut, vtutGo, load: {show: loadShow, hide: loadHide, shots}, boardFx: (w, sys, dt) => voyBoardFx(w, sys, dt), fxStep: (dt, n = 1) => { for (let i = 0; i < n; i++) { trialWrecksStep(dt); trialFxStep(dt); } }}; }
+function bindVoyage() { bindUnits(); voyDraftLoad().then(d => { if (!voy.setup) voy.draft = d; });voyStorePrime(); voyBindSetup(); voyBindMap(); bindRoom(); document.addEventListener('click', e => { const hb = e.target.closest('[data-vhit],[data-vhitplay],[data-vhitclose]'); if (hb) { if (hb.dataset.vhit) { const [id, i] = hb.dataset.vhit.split(':'); voyHitReplay(id, +i); } else if ('vhitplay' in hb.dataset && voy.replay) voy.replay.t0 = performance.now(); else { $('#voySheet').hidden = true; voy.replay = null; } return; } if (trial.spectate) { const sb = e.target.closest('[data-spec]'); if (sb) { voySpectateCmd(sb.dataset.spec); return; } const mk = e.target.closest('.th-tmark'); if (mk?.dataset.tmark?.startsWith('u')) { if (deckOn()) { deckSync(); if (deck.pop) deck.pop = null; else deckUnit(voy.w.units.get(mk.dataset.tmark.slice(1))); deckRender(); return; }/* 2026-12-28 the command deck */ if (voy.orders && voy.over3d) { voy3DTapUnit(voy.w.units.get(mk.dataset.tmark.slice(1))); return; }/* 2026-12-02 with the command window open a ship's mark picks it (or names it the target of the order in hand) */ voySpectateCmd('follow:' + mk.dataset.tmark.slice(1)); return; } if (mk?.dataset.tmark?.startsWith('q')) { if (voy.orders && voy.over3d) return; if (deckOn() && voy.cmd?.type === 'cap') { deckTap(e.clientX, e.clientY); return; } voySpectateCmd('sq:' + mk.dataset.tmark.slice(1)); return; } } const b = e.target.closest('[data-voyopen]'); if (b) { e.preventDefault(); voyOpenWithCurrent(); } }); bindDeck();window.__voy = {voy, R, fed, deck: {state: deck, tap: deckTap, press: deckPress, unit: deckUnit, point: deckPoint, hit: deckHit, render: deckRender, tags: deckTags}, sbox: {of: voyScenarioOf, apply: voyApplyScenario, exportJSON: voyScenarioExport, importJSON: voyScenarioImport, render: voyRenderSetup, start: voyStartBattle, camp: {slots: campSlots, save: campSave}}, open: voyOpen, pilot: voyPilot, go: voyGo, spectate: voySpectate, step: voySpectateStep, pilotStep: voyPilotStep, tap: voyMapTap, follow: voySpectateSwitch, tut: voyTutStart, vtut, vtutGo, load: {show: loadShow, hide: loadHide, shots}, boardFx: (w, sys, dt) => voyBoardFx(w, sys, dt), fxStep: (dt, n = 1) => { for (let i = 0; i < n; i++) { trialWrecksStep(dt); trialFxStep(dt); } }}; }
 
 // ============================================================
 // v23 任務 (mission): one fleet of the player's navy kept from one
@@ -24860,7 +25286,7 @@ function voyLandingHTML(g) {
 // The player's own ground battle (he is its side 0): his landing, or in a siege the garrison he defends with.
 const voyLandingMine = L => L.own != null ? L.own === 0 : L.side === 0;
 function voyLandingAct(a, g) {
- const w = voy.w;if (!w || !g) return;
+ const w = voy.w;if (!w || !g) return;if (typeof roomOn === 'function' && roomOn(w)) { toast('対戦部屋では揚陸できません'); return; }
  if (a === 'land') { GV.lcK = null; const r = GD.orderLanding(w, g.id, {live: true, assist: true}); if (!r.ok) toast(esc(GD.LANDING_WHY[r.why] || '揚陸できません')); else if (r.landing && !r.landing.done) { toast(`${esc(w.sector.systems[g.sys].name)}へ揚陸作戦を開始しました`); voyLandingShow(r.landing); } voyRenderSide(); return; }
  if (a === 'landview') { const L = GD.landingAt(w, g.sys); if (L) voyLandingShow(L); }
 }
