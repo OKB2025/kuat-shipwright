@@ -78,7 +78,7 @@ test('lines: a ring of forks alone is refused with the reason, one with a move i
 // ---- the 23 cards: each once where it should show, and once where it should not ----
 const CASES={
  strike_all:[()=>battle({A:[['venator']],B:[['munificent']],fa:'republic',d:200}),()=>battle({A:[['venator']],B:[['munificent']],fa:'republic',d:40})],
- hold_fighters:[()=>{const b=battle({A:[['venator']],B:[['providence']],fa:'republic',d:200});let n=0;for(const s of b.w.squads.values())if(s.side===1&&n<16){s.state='out';s.ops=null;s.sys=5;s.pos=[-60000,0,0];s.vel=[-1000,0,0];n++;}return b;},()=>battle({A:[['venator']],B:[['providence']],fa:'republic',d:200})],
+ hold_fighters:[()=>{const b=battle({A:[['venator']],B:[['providence']],fa:'republic',d:200});let n=0;for(const s of b.w.squads.values())if(s.side===1&&n<60){s.state='out';s.ops=null;s.sys=5;s.pos=[-60000,0,0];s.vel=[-1000,0,0];n++;}return b;},()=>battle({A:[['venator']],B:[['providence']],fa:'republic',d:200})],
  recover_off:[()=>{const b=battle({A:[['venator'],['victory']],B:[['munificent']],fa:'republic',d:70,s:[{staff:true,fleetDoctrine:{lead:'guns'}},{staff:true}]});let n=0;for(const s of b.w.squads.values())if(s.side===0&&n<3&&s.home===b.u('venator-A00').id){s.state='return';n++;}return b;},()=>battle({A:[['venator'],['victory']],B:[['munificent']],fa:'republic',d:70})],
  carriers_first:[()=>battle({A:[['venator']],B:[['munificent'],['providence']],fa:'republic',d:100}),()=>battle({A:[['venator']],B:[['munificent'],['munificent']],fa:'republic',d:100})],
  all_sides:[()=>battle({A:[['venator']],B:[['munificent']],fa:'republic',d:100}),()=>battle({A:[['victory']],B:[['munificent']],d:100,air:false})],
