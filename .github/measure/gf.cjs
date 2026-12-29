@@ -1,0 +1,14 @@
+const root=process.env.ROOT||'/home/claude/fm',fs=require('fs'),path=require('path'),vm=require('vm');
+const context=vm.createContext({console,structuredClone,performance,navigator:{language:'en-US'}});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),context,{filename:f});
+const {C,R,G,D}=vm.runInContext('({C:Core,R:Rts,G:Ground,D:YardFleetData.designs})',context);
+const design=k=>({key:k,name:k,faction:D[k].faction,p:C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p,k)),info:D[k].info});
+const ship=(k,f,gr)=>({design:k,name:k,...(g=>({ground:g,air:R.defaultAir(D[k].info,f,undefined,g)}))(gr?R.defaultGround(D[k].info,f):[])});
+function world(A,B,o={}){const fl=(l,f,n,gr)=>({ctgs:[{name:n,tgs:l.map((q,i)=>({name:n+(i+1),ships:q.map((k,j)=>({...ship(k,f,gr),name:k+n+i+j}))}))}]}),keys=[...new Set([...A,...B].flat())];
+ const w=R.createWorld({region:'kuat',seed:o.seed??7,designs:keys.map(design),siege:{attacker:0,fort:1},sensors:o.sensors,sides:[{faction:o.fa||'empire',ai:!!o.aiA,staff:o.staff!==false},{faction:o.fb||'cis',ai:true,staff:o.staff!==false}],fleets:[fl(A,o.fa||'empire','甲',true),fl(B,o.fb||'cis','乙',false)]});
+ const y=o.y??0;for(const u of w.units.values())delete u.warp;const S=w.siege.sys;for(const side of [0,1]){const gs=[...w.groups.values()].filter(g=>g.side===side);gs.forEach((g,j)=>{g.sys=S;g.tf=null;g.holdPos=null;g.inbound=null;g.units.forEach((id,i)=>{const u=w.units.get(id);u.sys=S;u.pos=[(side?1:0)*(o.d||150)*1000,y,(j-(gs.length-1)/2)*8000+i*2500];u.yaw=side?Math.PI:0;u.velocity=[0,0,0];});});}
+ return {w,gs:s=>[...w.groups.values()].filter(g=>g.side===s)};}
+module.exports={C,R,G,D,world};
+if(require.main===module){const {w,gs}=world([['imperial2','imperial2'],['victory'],['procursator']],[['munificent','recusant']],{d:+process.argv[2]||150});const S=w.siege.sys,sh=w.skyShields?.[S];console.log('sys',S,'held',w.sector.systems[S].held,'shield',sh?C.planetShieldState(sh):null);
+ R.step(w,1);for(const g of gs(0))console.log(g.name,R.missionBar(w,g,'land'),G.landingCheck(w,g.id).ok,G.landingCheck(w,g.id).why||'');
+ const g=gs(0).find(g=>G.landingCheck(w,g.id).ok);if(g)console.log('land',G.orderLanding(w,g.id,{live:true,assist:true}).ok);
+ for(let t=0;t<(+process.argv[3]||240);t++){R.step(w,1);if(t%20===0){const L=w.landings?.[0];console.log(Math.round(w.time),'near',Math.round((w.battles.get(S)?.near?.[0]||0)/1e3),gs(0).map(g=>{const m=R.missionNow(g);return g.name+':'+(m?m.kind+'/'+m.now+'/'+m.why:'-')+' fm'+g.units.filter(i=>R.missionOn(w.units.get(i))).length+'('+g.units.map(i=>R.missionState(w.units.get(i))||'').join()+')';}).join(' | '),L?'L'+Math.round(L.b.time)+(L.done?'done':''):'',w.result?JSON.stringify(w.result):'');if(w.result)break;}}}
