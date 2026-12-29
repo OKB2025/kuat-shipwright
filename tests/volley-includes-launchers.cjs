@@ -20,5 +20,5 @@ test('craft: launcher value is a 20-second rate and is not added',()=>{
  assert.ok(C.isCraft(ship));assert.equal(h.launcherVolleyTT(S),0);assert.equal(h.totalVolleyTT(S),h.gunVolleyTT(S));
 });
 test('performance-tab sites use the total',()=>{
- for(const s of ['<i>一斉射</i><b>${fTT(totalVolleyTT(M))}','一斉射 ${fTT(totalVolleyTT(M))}','<dd>${fTT(totalVolleyTT(S))}','(S.alphaBest + launcherVolleyTT(S))'])assert.ok(app.includes(s),s);
+ for(const s of ['<i>一斉射</i><b>${fTT(totalVolleyTT(M))}','一斉射 ${fTT(totalVolleyTT(M))}','<dd>${fTT(totalVolleyTT(S))}']/* 2026-12-29 (expectation changed; user 「性能の六角形のグラフは今のシステムに即してないのでは？」): the old chart's score of a volley by the ship's mass is gone with it (docs/stat-hexagon-2026-12-28.md) */)assert.ok(app.includes(s),s);
 });

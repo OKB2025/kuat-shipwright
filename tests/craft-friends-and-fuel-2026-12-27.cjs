@@ -17,7 +17,7 @@ const fuel=s=>C.shipFuelGauge(s.drive).share;
 for(const [name,ship,craft,N,sq,opt] of [['three Providences, 432 craft','providence',VULTURE,3,12,{}],['three Lucrehulks, 432 craft','lucrehulk',VULTURE,3,12,{}],['three Venators in a turn','venator',ARC,3,4,{turn:-.6}],['three Imperial I in a turn','imperial',TIE,3,4,{turn:-.9}]])
  test(`${name}: none is lost to a ship of its own side, out, in formation or home`,()=>{
   const {w,us,S}=world(ship,wing(craft,sq),N,opt),n=flown(S),clear=()=>{for(const s of S)if((s.state==='out'||s.state==='return')&&!s.ops)for(const u of us)assert.ok(!inHull(u,s.pos),`${s.id} in ${u.name}`);};
-  go(w);run(w,45,clear);assert.ok(S.every(s=>s.state==='out'),'all out');assert.equal(flown(S),n,'going out');recall(w);assert.ok(run(w,300,()=>{clear();return home(S);}),'all home: '+S.filter(s=>s.state!=='docked').map(s=>s.id+s.state));assert.equal(flown(S),n,'coming home');});
+  go(w);run(w,45,clear);assert.ok(S.every(s=>s.state==='out'),'all out');assert.equal(flown(S),n,'going out');recall(w);assert.ok(run(w,420/* 2026-12-28 was 300: the ships lie a little otherwise since they turn on their thrusters (docs/idle-cruise-2026-12-28.md), and the last squadron waits longer for its turn */,()=>{clear();return home(S);}),'all home: '+S.filter(s=>s.state!=='docked').map(s=>s.id+s.state));assert.equal(flown(S),n,'coming home');});
 test('a mouth that a neighbour stands before has a way out past it, clear of both; one with a free view goes out as before',()=>{
  const {w,us,S}=world('providence',wing(VULTURE,4),3);go(w);run(w,3);let bent=0;
  for(const u of us)R.mouthsOf(u).forEach((m,i)=>{const way=R.mouthWay(u,m),alone=R.mouthWay({p:u.p},m);assert.equal(alone,null);if(!way)return;bent++;assert.equal(R.launchRail(u,m).exit,way.L);
