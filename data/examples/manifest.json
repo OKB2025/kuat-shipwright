@@ -1866,6 +1866,27 @@
     "jsonSha256": "2974334c70cf982655dd2399d079f6dabbc5c5e84094a72bfe23c5d3eddb5192"
    }
   },
+  "lucrehulk_transport": {
+   "combat": {
+    "sha256": "1b29881701dd4a04ed6517f5c0920ba18c611f8996e36d1a44bdc812a540fa3a"
+   },
+   "design": {
+    "sha256": "33f9936c1daed399a35df55847039bdd8edb5ac1b62debc339460ed43aeb525d",
+    "jsonSha256": "6859278284927e657841fd60de3c86222a78a2efeeeb5b06b8e4aaca75c6d820",
+    "blueprintSha256": "0859ee0f9bda18f7907ee005fdf8ae4379331cce5dbed12d298964b843ea10f2"
+   },
+   "prepared": {
+    "sha256": "0f345182d2edfe21909b09c5cd4042b923a7f3b37c1774fa96950078b9b3933d",
+    "jsonSha256": "790407855ebcbb3db2cf2f948b48b05e56797c811022919f552aa0e498d30321"
+   },
+   "listing": {
+    "name": "Lucrehulk-class LH-3210 Transport",
+    "faction": "cis",
+    "len": 3170,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
   "marauder": {
    "combat": {
     "sha256": "6ef53629716c08a92837501c7bae39999b36a5c469d185d9e971fd11a2b23fed"

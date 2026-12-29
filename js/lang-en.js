@@ -12798,6 +12798,8 @@ Object.assign(root.KS_EN.messages,{
  "想定搭載：数値": "Planned load: figures",
  "想定搭載：部隊の種類": "Planned load: unit kind",
  "想定搭載：数": "Planned load: number",
+ "想定搭載：車両の席に畳む": "Planned load: folded in vehicle seats",
+ "車両の席に畳んで積む": "Folded in the vehicles' seats",
  "想定搭載：車両の名前": "Planned load: vehicle name",
  "想定搭載：車両の質量": "Planned load: vehicle mass",
  "想定搭載：台数": "Planned load: vehicle count",

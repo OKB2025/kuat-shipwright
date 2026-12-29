@@ -3435,7 +3435,7 @@ const CAPITAL_TYPES=new Set(['battleship','battlecruiser','heavyCruiser','medium
 // The bundled ships as the sheet has them (its rows of the same class); one it does not list has none. A design file with a doctrine of its own goes by that.
 const EXAMPLE_DOCTRINES=Object.freeze(Object.fromEntries(Object.entries({
  allegiance:'heavyDestroyer hunter wing line',imperial:'lineDestroyer hunter wing line',imperial2:'lineDestroyer hunter wing line',tector:'heavyDestroyer hunter wing line',procursator:'lightDestroyer hunter wing line',victory:'lightDestroyer line',
- dreadnaught:'mediumFrigate line',dreadnaught_vwing:'mediumFrigate line',venator:'lightDestroyer hunter carrier',lucrehulk:'mediumCruiser wing line',providence:'lightDestroyer hunter carrier',recusant:'lightDestroyer line siege',munificent:'heavyFrigate line siege',
+ dreadnaught:'mediumFrigate line',dreadnaught_vwing:'mediumFrigate line',venator:'lightDestroyer hunter carrier',lucrehulk:'mediumCruiser wing line',lucrehulk_transport:'mediumCruiser transport carrier'/* 2026-12-28 (docs/lucrehulk-transport-2026-12-28.md) */,providence:'lightDestroyer hunter carrier',recusant:'lightDestroyer line siege',munificent:'heavyFrigate line siege',
  // the nine ships of the user's files (2026-12-27, a change of their own: a key without its ship is not looked up)
  secutor:'heavyDestroyer hunter carrier',gladiator:'mediumFrigate escort line carrier',provocator:'heavyFrigate line',arquitens_546:'lightFrigate utility',ton_falk:'mediumFrigate carrier',republic_sd:'lineDestroyer hunter wing line',nebula:'lightDestroyer line',kontos:'mediumFrigate utility',proclamator:'heavyFrigate line',
  // the same ships in the Republic's colours (docs/republic-colors-2026-12-27.md)
@@ -10302,7 +10302,7 @@ function normalizeGroundForces(rows){
   const kind=Object.hasOwn(GROUND_KINDS,r.kind)?r.kind:'troops',size=kind!=='vehicle'?1:Number.isFinite(r.size)?Math.round(clamp(r.size,GROUND_LIMITS.minSize,GROUND_LIMITS.maxSize)*100)/100:1;
   const count=Number.isFinite(r.count)?Math.floor(clamp(r.count,0,GROUND_LIMITS.maxCount)):0;
   const name=(typeof r.name==='string'?r.name:'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,GROUND_LIMITS.nameLength)||({troops:'歩兵部隊 ',droids:'ドロイド部隊 ',vehicle:'車両隊 '})[kind]+(i+1);
-  if(kind!=='vehicle'){const heavy=cleanGroundHeavy(r.heavy);return heavy.length?{id,name,kind,size,count,heavy}:{id,name,kind,size,count};}
+  if(kind!=='vehicle'){const heavy=cleanGroundHeavy(r.heavy);return heavy.length?{id,name,kind,size,count,...(kind==='droids'&&r.folded===true?{folded:true}/* 2026-12-28 (user「車両に詰め込めばいいのでは？」) they travel folded in the seats of the row's vehicles (foldedDroids) */:{}),heavy}:{id,name,kind,size,count};}
   // v20 vehicles ride in the hangars: a type, or a box (old rows: their size in 600 m³ units).
   const type=Object.hasOwn(VEHICLE_TYPES,r.type)?r.type:(r.type===undefined&&!cleanDims(r.dims)?hintType(VEHICLE_HINTS,name):null);
   const was=Object.hasOwn(FORMER_VEHICLE_TYPES,r.type||'')?r.type:type;if(Object.hasOwn(FORMER_VEHICLE_TYPES,was||'')){const q=VEHICLE_LOADS[FORMER_VEHICLE_TYPES[was]],dims=q.dims.slice();return {id,name:q.code/* by its name it is weighed and landed as that design (vehicleLoadKey) */,kind,dims,size:vehicleStowSize(dims),count};}
@@ -10321,8 +10321,10 @@ function cleanGroundHeavy(list){
   const m=Number.isFinite(h.massT)?h.massT:design?.craft?.mass;if(Number.isFinite(m)&&m>=0&&Number.isFinite(Math.round(m*1e6)))o.massT=Math.round(m*1e6)/1e6/* no cap: an air row's design mass has none (physics review 2026-12-17) */;if(Number.isFinite(h.troops)&&h.troops>0)o.troops=Math.floor(clamp(h.troops,0,GROUND_LIMITS.maxCount))/* troops the vehicle carries (a converted catalogue vehicle's) */;if(design)o.design=design;return o;}).filter(Boolean);
 }
 // The rows the loading rules read: a unit's heavy equipment becomes vehicle rows of their own (id "<unit>~h<k>", unit = the unit's id).
+// 2026-12-28 The droids of a planned row that travel in the seats of its own vehicles: they ask no room of the ship.
+function foldedDroids(r){return r?.kind==='droids'&&r.folded===true?Math.min(r.count,(r.heavy||[]).reduce((n,h)=>n+h.count*(h.troops||0),0)):0;}
 function expandGroundForces(rows){
- const out=[];for(const r of normalizeGroundForces(rows)){if(!r.heavy){out.push(r);continue;}const {heavy,...u}=r;out.push(u);
+ const out=[];for(const r of normalizeGroundForces(rows)){if(!r.heavy){out.push(r);continue;}const {heavy,folded,...u}=r,inVehicles=foldedDroids(r);if(inVehicles)u.inVehicles=inVehicles;out.push(u);
   heavy.forEach((h,k)=>out.push({id:r.id+'~h'+(k+1),name:h.name,kind:'vehicle',dims:h.dims.slice(),size:vehicleStowSize(h.dims),count:h.count,unit:r.id,...(Number.isFinite(h.massT)?{massT:h.massT}:{}),...(h.troops?{troops:h.troops}:{}),...(h.design?{design:h.design}:{})}));}
  return out;
 }
@@ -10330,14 +10332,14 @@ function groundStatus(ship,S){
  const rows=expandGroundForces(ship.plannedGround??ship.groundForces)/* 2026-12-11 #112 a design's planned load, or the rows of a manifest given as groundForces (a design keeps none: clearDesignLoadouts) */,K=S?.personVolume||personVolume(ship.hull?.L),room=Math.max(0,S?.plannedTroopVolume??S?.troopVolume??0)/* 2026-12-11 #112 the troop space the planned air wing leaves */,seats=Math.max(0,S?.seatTroops||0)/* 2026-12-05 phase B (physics review): a troop bay's seats carry one soldier or one droid each (seatCrew), the living volume the rest — the same count as S.troopCapacity and S.droidCapacity */,stowed=new Map(((S?.plannedAviation||S?.aviation)?.vehicles||[]).map(r=>[r.id,r])),veh=((S?.plannedAviation||S?.aviation)?.vehicleSize||0)+((S?.plannedAviation||S?.aviation)?.freeSize||0),used={troops:0,droids:0,vehicle:0};
  let left=room,seatsLeft=seats,usedV=0/* the volume asked of the living space; the seated ask none */;
  // Soldiers take the seats first (a droid in store asks 5 m³, a soldier the living space of one person), whatever the order of the rows (physics review 2026-12-05).
- const seatOf=new Map();for(const r of rows)if(r.kind==='troops'){const n=Math.min(r.count,seatsLeft);seatOf.set(r.id,n);seatsLeft-=n;}for(const r of rows)if(r.kind==='droids'){const n=Math.min(r.count,seatsLeft);seatOf.set(r.id,n);seatsLeft-=n;}
+ const seatOf=new Map();for(const r of rows)if(r.kind==='troops'){const n=Math.min(r.count,seatsLeft);seatOf.set(r.id,n);seatsLeft-=n;}for(const r of rows)if(r.kind==='droids'){const n=Math.min(r.count-(r.inVehicles||0),seatsLeft);seatOf.set(r.id,n);seatsLeft-=n;}
  const out=rows.map(r=>{let fit;used[r.kind]+=r.kind==='vehicle'?r.size*r.count:r.count;
   if(r.kind==='vehicle'){const q=stowed.get(r.id);fit=q?.embarked??0;return {...r,embarked:fit,unembarked:r.count-fit,loaded:q?.loaded||0,stowed:q?.stowed||0,landable:!!q?.landable,tooLarge:!!q?.tooLarge,dims:q?.dims||groundDims(r)};}
-  else{const per=r.kind==='droids'?DROID_STORE_M3:K,seated=seatOf.get(r.id)||0,inRoom=Math.min(r.count-seated,Math.max(0,Math.floor((left+1e-6)/per)));left-=inRoom*per;fit=seated+inRoom;usedV+=(r.count-seated)*per;}
+  else{const per=r.kind==='droids'?DROID_STORE_M3:K,seated=(seatOf.get(r.id)||0)+(r.inVehicles||0),inRoom=Math.min(r.count-seated,Math.max(0,Math.floor((left+1e-6)/per)));left-=inRoom*per;fit=seated+inRoom;usedV+=(r.count-seated)*per;}
   return {...r,embarked:fit,unembarked:r.count-fit};});
  const sum=(k,f)=>out.filter(r=>r.kind===k).reduce((n,r)=>n+r[f],0);
  return {rows:out,personVolume:K,droidVolume:DROID_STORE_M3,space:{used:usedV,capacity:room,left:Math.max(0,left)},
-  troops:{used:used.troops,capacity:seats+Math.floor(room/K+1e-9),embarked:sum('troops','embarked')},droids:{used:used.droids,capacity:seats+Math.floor(room/DROID_STORE_M3+1e-9),embarked:sum('droids','embarked')},
+  troops:{used:used.troops,capacity:seats+Math.floor(room/K+1e-9),embarked:sum('troops','embarked')},droids:{used:used.droids,capacity:seats+rows.reduce((n,r)=>n+(r.inVehicles||0),0)+Math.floor(room/DROID_STORE_M3+1e-9),embarked:sum('droids','embarked')},
   vehicles:{used:used.vehicle,capacity:veh,count:sum('vehicle','count'),embarked:sum('vehicle','embarked'),loaded:sum('vehicle','loaded')},lift:(S?.plannedAviation||S?.aviation)?.lift||{troops:0,troopsInVehicles:0,vehicleSize:0,loadedSize:0,boxes:[],transports:[],vehicles:0,vehicleBox:null}};
 }
 // Craft types taken out of the catalogue: rows that name one are dropped when a complement is read (user decision
@@ -22098,7 +22100,7 @@ function deckCrewQuarters(ship,need,habitable){
 // What the crew needs on the decks: the ship's crew, the planned air wing and its support, the planned troops (each with its share of mess and
 // recreation), raised by the share the conduits take (S.habitableVolume = the allotted room less the conduits' share of it).
 function deckCrewNeed(ship,S,lostVolume,interiorVolume){/* lostVolume: the conduits' and (#170) the plating's */
- const oV=officerVolume(),rV=personVolume(),air=airWingHeadcount(plannedAirRows(ship)),troops=normalizeGroundForces(ship.plannedGround).filter(r=>r.kind==='troops').reduce((n,r)=>n+r.count,0),droids=normalizeGroundForces(ship.plannedGround).filter(r=>r.kind==='droids').reduce((n,r)=>n+r.count,0)/* physics review 2026-12-16: the planned droids are stored in the troop space (groundStatus, DROID_STORE_M3 each), which the decks now give out only on demand */,man=CREW_PROFILES.manual;
+ const oV=officerVolume(),rV=personVolume(),air=airWingHeadcount(plannedAirRows(ship)),troops=normalizeGroundForces(ship.plannedGround).filter(r=>r.kind==='troops').reduce((n,r)=>n+r.count,0),droids=normalizeGroundForces(ship.plannedGround).filter(r=>r.kind==='droids').reduce((n,r)=>n+r.count-foldedDroids(r),0)/* physics review 2026-12-16: the planned droids are stored in the troop space (groundStatus, DROID_STORE_M3 each), which the decks now give out only on demand */,man=CREW_PROFILES.manual;
  /* 2026-12-16 #135 physics review round 4: the planned troops (then droids) a troop deck seats are housed there (groundStatus seats them first), so the decks build quarters for the rest only */
  const seatsLeft0=troopSeatCount(ship,S),seatedT=Math.min(troops,seatsLeft0),seatedD=Math.min(droids,seatsLeft0-seatedT);
  const support=(air.total+troops)*man.support,supportOfficers=support*man.officers.support,crew=Math.max(0,S.crew||0),crewO=Math.min(crew,Math.max(0,S.crewOfficers||0));
@@ -28895,7 +28897,7 @@ function createWorld(opts) {
     let flag = null;for (const e of t.ships || []) { const d = w.designs.get(e.design); if (!d) continue; const u = makeUnit(w, i, d, e.name, g.id); g.units.push(u.id);if (e.flag && !flag) flag = u.id; u.sys = g.sys; u.troops = e.troops || 0; u.ground = e.ground || null; if (e.landers?.length) u.landers = e.landers; for (const q of e.air || []) addSquad(w, u, q); for (const c of e.carried || []) carry.push([u, c]); }
     if (!g.units.length) { w.groups.delete(g.id); return; }
     // The flagship the order of battle names (its first ship in the editor), else the largest.
-    ctg.tgs.push(g.id);g.flag = flag || g.units.slice().sort((a, b) => w.units.get(b).p.len - w.units.get(a).p.len)[0];g.units.sort((a, b) => (b === g.flag) - (a === g.flag));
+    ctg.tgs.push(g.id);g.flag = flag || g.units.slice().sort((a, b) => (shipConduct(w.units.get(a)) === 'flee') - (shipConduct(w.units.get(b)) === 'flee')/* 2026-12-28 a transport leads none that fights, however long it is */ || w.units.get(b).p.len - w.units.get(a).p.len)[0];g.units.sort((a, b) => (b === g.flag) - (a === g.flag));
     deployGroup(w, g, null);/* 2026-12-28 beside every group of its side that stands there, not only those of its own combined group: the first of each stood in the same place, and ships were broken by one another before the battle began */
     // Small ships carried in a hangar ride docked until their carrier launches them.
     for (const [u, c] of carry) { const d = w.designs.get(c.design); if (!d) continue; const x = makeUnit(w, i, d, c.name, g.id); x.carrier = u.id; x.status = 'carried'; x.sys = u.sys; x.pos = [...u.pos]; x.yaw = u.yaw; x.autoLaunch = true; }
@@ -29331,6 +29333,8 @@ function normalizeFormation(t) {
  return {id, version: 1, name: String(t.name || '自作陣形').slice(0, 40), slots};
 }
 // A ship's role and size class for slot matching (provisional thresholds).
+// 2026-12-28 Who leads when the flagship is gone: the first that can fight, a transport only where there is no other.
+const nextFlag = (w, g) => { const ok = g.units.filter(x => fighting(w.units.get(x)));return ok.find(x => shipConduct(w.units.get(x)) !== 'flee') || ok[0] || g.units[0] || null; };
 const shipSize = u => (u.p.len || 0) >= 1000 ? 'large' : (u.p.len || 0) >= 300 ? 'medium' : 'small';
 // 2026-12-27 (docs/design-doctrine-2026-12-27.md) What the player chose the ship to be used as (Core.cleanDoctrine, on its design's info), or null: then every rule here goes by the design, as before.
 const NO_ROLES = Object.freeze([]), shipDuty = u => { const d = u?.info?.doctrine;return d && (d.type || d.roles?.length) ? d : null; }, rolesOf = u => shipDuty(u)?.roles || NO_ROLES;
@@ -34206,7 +34210,7 @@ function orderDetach(w, id) {
  const h = makeGroup(w, g.side, g.name.replace(/（分離）$/, '') + '（分離）', g.sys);h.units = [id];h.ctg = null/* out of the joint group: its jump orders do not wait for a ship that cannot come about */;h.formation = g.formation;h.turnMode = g.turnMode;h.speed = g.speed;g.units = g.units.filter(x => x !== id);u.group = h.id;h.flag = id;
  u.jump = null;/* (physics review 2026-12-10) it no longer takes part in the jump: back under orders */
  const sp = g.spool;if (sp?.seq) { const k = sp.seq.indexOf(id);if (k >= 0) { sp.seq = sp.seq.filter(x => x !== id);if (k < sp.left) sp.left--; } }
- if (g.flag === id) g.flag = g.units.find(x => fighting(w.units.get(x))) || g.units[0] || null;
+ if (g.flag === id) g.flag = nextFlag(w, g);
  g.spool.readiness = {...g.spool.readiness, units: (g.spool.readiness?.units || []).filter(x => x.id !== id)};
  event(w, `${g.name}：針路を合わせられない ${u.name} を分離`, {side: g.side, sys: g.sys});
  return {ok: true, group: h.id};
@@ -34229,7 +34233,7 @@ const rearSeconds = u => Math.round(900 + 2700 * clamp(1 - unitStruct(u) + (u.se
 function orderRecover(w, id) {
  const u = w.units.get(id), why = recoverCheck(w, u);if (why) return {ok: false, why};
  const from = u.sys, g = w.groups.get(u.group), dur = rearSeconds(u);
- if (g) { g.units = g.units.filter(x => x !== u.id); if (g.flag === u.id) g.flag = g.units.find(x => fighting(w.units.get(x))) || g.units[0] || null; }
+ if (g) { g.units = g.units.filter(x => x !== u.id); if (g.flag === u.id) g.flag = nextFlag(w, g); }
  if (u.towedBy) { const t = w.units.get(u.towedBy); if (t) releaseTractor(w, t); u.towedBy = null; }
  u.status = 'rear';u.rear = {from, at: w.time, back: w.time + dur, group: g?.name || ''};u.sys = null;u.group = null;u.velocity = [0, 0, 0];u.fall = null;u.supplyNeed = null;
  for (const sid of u.squads) { const q = w.squads.get(sid); if (q && q.state === 'docked') q.sys = null; }
@@ -34691,7 +34695,7 @@ function aiDisperse(w, side, A, P) {
  const bySys = new Map();for (const u of pool) { let a = bySys.get(u.sys); if (!a) bySys.set(u.sys, a = []); a.push(u); }
  for (const list of bySys.values()) for (let i = 0; i < list.length; i += P.raidSize) {
   const part = list.slice(i, i + P.raidSize), lead = part[0], h = makeGroup(w, side, `${lead.name} 襲撃隊`, lead.sys);
-  for (const u of part) { const g = w.groups.get(u.group); if (g) { g.units = g.units.filter(x => x !== u.id); if (g.flag === u.id) g.flag = g.units.find(x => fighting(w.units.get(x))) || g.units[0] || null; } h.units.push(u.id); u.group = h.id; }
+  for (const u of part) { const g = w.groups.get(u.group); if (g) { g.units = g.units.filter(x => x !== u.id); if (g.flag === u.id) g.flag = nextFlag(w, g); } h.units.push(u.id); u.group = h.id; }
   h.flag = lead.id;h.formation = 'column';A.raiders.push(h.id);
  }
  for (const g of gs) if (!g.units.length) { w.groups.delete(g.id); A.main = A.main.filter(x => x !== g.id); A.det = A.det.filter(x => x !== g.id); }
@@ -38488,10 +38492,11 @@ function landingSpot(b, sd, dims, busy, near = null/* 2026-12-26 a team is set d
    const a = face(x, y);if (busy.some(q => ahead(q.at, q.heading, q.dims, [x, y], r) || ahead([x, y], a, dims, q.at, hyp(q.dims[0], q.dims[1]) / 2)) || !ground(x, y, a, LAND.level) || b.units.some(u => onField(u) && hyp(u.pos[0] - x, u.pos[1] - y) < r + 8)) continue;best = {s, i, at: [x, y], heading: a}; }
   if (best) { delete best.i;return best; }
  }
+ const taken = busy.map(q => [q.at[0], q.at[1], r + hyp(q.dims[0], q.dims[1]) / 2 + FLIGHT.margin]);
  for (const [wide, high, steep] of [[350, y0 + 20, LAND.level], [900, y0 - 250, LAND.level], [3000, y0 - 250, LAND.climb], [3000, 0, LAND.climb]]) {
-  for (let y = high; y <= MAP.H - 20; y += 25) for (let x = Math.max(20, sd.lz - wide); x <= Math.min(MAP.W - 20, sd.lz + wide); x += 25) {
-   let s = Math.abs(x - sd.lz) + Math.abs(y - (m.lz ? m.lz[1] : y0 + 120)) * .7;if (best && s >= best.s) continue;if (K) for (const o of ob) if (los(b, o.pos, [x, y], 6, 9)) s += 200;if (best && s >= best.s || busy.some(q => hyp(q.at[0] - x, q.at[1] - y) < r + hyp(q.dims[0], q.dims[1]) / 2 + FLIGHT.margin)) continue;
-   const a = face(x, y);if (busy.some(q => ahead(q.at, q.heading, q.dims, [x, y], r) || ahead([x, y], a, dims, q.at, hyp(q.dims[0], q.dims[1]) / 2)) || !ground(x, y, a, steep) || b.units.some(u => onField(u) && (hyp(u.pos[0] - x, u.pos[1] - y) < r + 8 || u.line?.some(c => hyp(c.x - x, c.y - y) < r + 8 + bodyOf(u))))) continue;best = {s, at: [x, y], heading: a}; }
+  for (let y = high; y <= MAP.H - 20; y += 25) { const row = taken.filter(q => Math.abs(q[1] - y) < q[2])/* 2026-12-28 those that can stand in the way on this row: 88 landers looked over the whole country for a place in 3 to 4 s at one go */;for (let x = Math.max(20, sd.lz - wide); x <= Math.min(MAP.W - 20, sd.lz + wide); x += 25) {
+   let s = Math.abs(x - sd.lz) + Math.abs(y - (m.lz ? m.lz[1] : y0 + 120)) * .7;if (best && s >= best.s || row.some(q => Math.abs(q[0] - x) < q[2] && hyp(q[0] - x, q[1] - y) < q[2])) continue;if (K) for (const o of ob) if (los(b, o.pos, [x, y], 6, 9)) s += 200;if (best && s >= best.s) continue;
+   const a = face(x, y);if (busy.some(q => ahead(q.at, q.heading, q.dims, [x, y], r) || ahead([x, y], a, dims, q.at, hyp(q.dims[0], q.dims[1]) / 2)) || !ground(x, y, a, steep) || b.units.some(u => onField(u) && (hyp(u.pos[0] - x, u.pos[1] - y) < r + 8 || u.line?.some(c => hyp(c.x - x, c.y - y) < r + 8 + bodyOf(u))))) continue;best = {s, at: [x, y], heading: a}; } }
   if (best) return best;
  }
  return null;
@@ -38521,11 +38526,12 @@ function flightTick(b, sd) {
  // The next wave: whatever is free and has something to bring.
  pairBirds(b, sd);const no = c => sd.lift.craft.indexOf(c), owned = c => b.units.some(u => u.side === sd.id && u.bird === no(c) && u.n + u.pending > 0);
  const here = id => !sd.away || !sd.away.has(id)/* 2026-12-26 a siege: its ship is over the planet */, free = sd.lift.craft.filter(c => c.lost == null && T >= c.back - FLIGHT.view && here(c.src?.unit) && !(c.stand && sd.shipsDown === false)), late = b.units.some(u => u.side === sd.id && u.second && aloft(u) > 0) && baseWait(b, sd), wait = b.units.filter(u => u.side === sd.id && aloft(u) > 0 && !(late && u.second) && here(u.src?.tag) && !tucked(b, u));if (free.length && b.mission && MISSIONS[b.mission].hop && sd.way === 'raid' && T % 5 < 1) { const fly = free.filter(c => !c.stand && !wait.some(u => u.bird != null && u.bird === no(c))), own = fly.filter(owned)/* 2026-12-28 those of platoons that are down take their own up again */, others = own.length ? fly.filter(c => !own.includes(c)) : fly, W = wait.filter(u => u.bird == null).length, n = W ? Math.max(0, others.length - W) : others.length;if (n || own.length) hopTick(b, sd, [...own, ...(n ? others.slice(-n) : [])], mine.filter(L => L.lost == null)); }for (let i = free.length - 1; i >= 0; i--) if (free[i].back === Infinity) free.splice(i, 1);if (!free.length || !wait.length) return;
- const holds = free.map(c => ({c, S: c.size, N: c.hung || Infinity/* 2026-12-27 vehicles under its clamps */, Q: c.troops, V: 0, run: 0, men: 0, cars: 0, cargo: new Map(), lanes: c.stand ? Math.max(1, Math.floor(c.stand.ramps.reduce((n, r) => n + r.wide, 0) / SHIP_DOWN.lane)) : 1})), put = (h, u, m) => { h.cargo.set(u, (h.cargo.get(u) || 0) + m);const s = outTime(u, m) / h.lanes;if (u.kind === 'inf' && h.c.doors > 1) h.men += s / h.c.doors;else h.cars += s;h.run = Math.max(h.men, h.cars);u.aboard = (u.aboard || 0) + m; };
+ const hold = c => ({c, S: c.size, N: c.hung || Infinity/* 2026-12-27 vehicles under its clamps */, Q: c.troops, V: 0, run: 0, men: 0, cars: 0, cargo: new Map(), lanes: c.stand ? Math.max(1, Math.floor(c.stand.ramps.reduce((n, r) => n + r.wide, 0) / SHIP_DOWN.lane)) : 1}), put = (h, u, m) => { h.cargo.set(u, (h.cargo.get(u) || 0) + m);const s = outTime(u, m) / h.lanes;if (u.kind === 'inf' && h.c.doors > 1) h.men += s / h.c.doors;else h.cars += s;h.run = Math.max(h.men, h.cars);u.aboard = (u.aboard || 0) + m; };
  // Vehicles and companies take turns, so that neither waits for all of the other, the largest vehicles first; each goes to the craft that has the least to let out so far (the tightest hold of those),
  // so the wave is down as soon as may be and one craft lost is not the whole force. Men fill the deck and the seats of the vehicles on it.
  // 2026-12-28 A platoon that has a craft of its own goes in that and in no other, and nobody else goes with it.
- const alone = (h, us) => { for (const u of us) { const m = Math.min(aloft(u), h.Q, h.c.seat ? Math.floor(h.S / h.c.seat + 1e-9) : Infinity);if (!(m > 0)) continue;h.Q -= m;if (h.c.seat) h.S = Math.max(0, h.S - m * h.c.seat);put(h, u, m); }h.S = h.N = h.Q = 0; }, crews = [];
+ const alone = (h, us) => { for (const u of us) { const m = Math.min(aloft(u), h.Q, h.c.seat ? Math.floor(h.S / h.c.seat + 1e-9) : Infinity);if (!(m > 0)) continue;h.Q -= m;if (h.c.seat) h.S = Math.max(0, h.S - m * h.c.seat);put(h, u, m); }h.S = h.N = h.Q = 0; };
+ const load = holds => { const crews = [];
  if (wait.some(u => u.load != null)) {
   for (const h of holds) { const us = wait.filter(u => u.bird != null && u.bird === no(h.c));if (us.length) alone(h, us.filter(u => u.load === us[0].load));else if (birdFit(h.c)) crews.push(h); }
   // Loads without a craft, in the free ones; one in four of these is left for the vehicles that go in no other.
@@ -38538,10 +38544,16 @@ function flightTick(b, sd) {
   if (v) { const sz = x => Math.min(roomIn(x.c.box, v), x.c.size), own = x => x.c.hung && takesVeh(x.c, v) && R.madeFor(x.c.box, v.prof.ref ? v.prof.dims : typeDims(v)), kept = holds.some(x => x.c.hung && !own(x)) && sd.lift.craft.some(c => c.lost == null && !c.gone && here(c.src?.unit) && own({c}))/* 2026-12-30 it waits for the craft whose clamps are made for it, as long as there are any over the planet */;while (aloft(v) > 0) { let h = null;for (const x of holds) if (x.N > 0 && !(kept && x.c.hung && !own(x)) && takesVeh(x.c, v) && x.S + 1e-9 >= sz(x) && (!h || x.run < h.run - 1e-9 || x.run < h.run + 1e-9 && x.S < h.S)) h = x;if (!h) break;h.S = Math.max(0, h.S - sz(h));h.N--;h.V += v.apc ? 0 : vehSeats(v);put(h, v, 1); } }
   if (f) while (aloft(f) > 0) { let h = null, r = 0;for (const x of holds) { const n = ownShip(x.c, f) ? room(x) : 0;if (n > 0 && (!h || Math.min(n, aloft(f)) > r || Math.min(n, aloft(f)) === r && x.run < h.run)) { h = x; r = Math.min(n, aloft(f)); } }if (!h) break;const inside = Math.min(r, h.V), d = r - inside;h.V -= inside;h.Q -= d;if (h.c.seat) h.S = Math.max(0, h.S - d * h.c.seat);put(h, f, r); }
   if (i === vs.length - 1 && is.length < vs.length) for (const f of is) while (aloft(f) > 0) { const h = holds.filter(x => x.V > 0 && ownShip(x.c, f)).sort((p, q) => q.V - p.V)[0];if (!h) break;const r = Math.min(h.V, aloft(f));h.V -= r;put(h, f, r); }/* and the seats of the vehicles loaded after the last company */
+ } return holds.filter(h => h.cargo.size).sort((p, q) => q.c.dims[0] * q.c.dims[1] - p.c.dims[0] * p.c.dims[1]); };
+ const busy = mine.filter(L => L.lost == null), wave = sd.waves && T - sd.sent < 90 ? sd.waves/* those free a little later belong to it */ : (sd.waves || 0) + 1, memo = new Map();let go = load(free.map(hold)), k = 0, spots = null;
+ // 2026-12-28 (docs/lucrehulk-transport-2026-12-28.md) More craft than there are places to set down: what is to come is loaded again on those that have one. It was spread over all of them, and those that came down were nearly empty: 88 C-9979 brought less in a wave than 28.
+ if (sd.way !== 'raid' && !go.some(h => h.c.stand) && !wait.some(u => u.load != null)/* platoons with a craft of their own go in that one */) {
+  const B = busy.slice(), full = new Set();spots = new Map();
+  for (const {c} of go) { const key = c.dims.join(), s = full.has(key) ? null : landingSpot(b, sd, c.dims, B);if (s) { spots.set(c, s);B.push({at: s.at, heading: s.heading, dims: c.dims}); }else full.add(key); }
+  if (spots.size && spots.size < go.length) { for (const h of go) { for (const [u, m] of h.cargo) u.aboard -= m;if (!spots.has(h.c)) h.c.back = T + FLIGHT.view + 10; }go = load([...spots.keys()].map(hold)); }
  }
- const busy = mine.filter(L => L.lost == null), go = holds.filter(h => h.cargo.size).sort((p, q) => q.c.dims[0] * q.c.dims[1] - p.c.dims[0] * p.c.dims[1]), wave = sd.waves && T - sd.sent < 90 ? sd.waves/* those free a little later belong to it */ : (sd.waves || 0) + 1, memo = new Map();let k = 0;
  for (const h of go) {
-  const c = h.c, s = c.stand ? shipSpot(b, sd, c, busy) : landingSpot(b, sd, c.dims, busy, sd.way === 'raid' ? insertAt(b, sd) : null, memo);if (!s) { for (const [u, m] of h.cargo) u.aboard -= m;c.back = T + FLIGHT.view + 10;if (c.stand) shipWaits(b, sd, c, busy);continue; }
+  const c = h.c, s = spots ? spots.get(c) : c.stand ? shipSpot(b, sd, c, busy) : landingSpot(b, sd, c.dims, busy, sd.way === 'raid' ? insertAt(b, sd) : null, memo);if (!s) { for (const [u, m] of h.cargo) u.aboard -= m;c.back = T + FLIGHT.view + 10;if (c.stand) shipWaits(b, sd, c, busy);continue; }
   if (s.exits) { const n = Math.max(1, Math.floor(s.exits.reduce((n, e) => n + e.wide, 0) / SHIP_DOWN.lane));h.run *= h.lanes / n;h.lanes = n; }/* only the ramps that lead somewhere there */
   const doors = c.doors > 1 ? c.doors : 0/* 2026-12-27 its men have doors of their own: they come out beside the vehicles, so many files at once */, t1 = Math.max(T + FLIGHT.view, c.trips ? c.back + h.run/* loading takes as long as letting out */ : 0) + (c.stand ? SHIP_DOWN.after : 0) + k * Math.min(4, 60 / go.length), t2 = t1 + FLIGHT.ramp * (c.stand ? 1.5 : 1);let t = t2, tm = t2;
   const cargo = [...h.cargo].sort((p, q) => (q[0].kind === 'veh') - (p[0].kind === 'veh')).map(([u, m]) => { if (doors && u.kind === 'inf') { const a = tm;tm += outTime(u, m) / doors;return {u: u.id, m, out: 0, a, e: tm}; }const a = t;t += outTime(u, m) / h.lanes;return {u: u.id, m, out: 0, a, e: t, ...(s.exits ? {x: h.x = ((h.x ?? -1) + 1) % s.exits.length} : {})}; });t = Math.max(t, tm);
