@@ -684,16 +684,16 @@
   },
   "c9979_lander": {
    "combat": {
-    "sha256": "e5afa2f2e3ad2498fe8a75edb4477e62e1f0ae484776cc135968aee6209bd8f7"
+    "sha256": "d829c90fc1410eafce4b79cc4d17e4e25abf524dcc11fc4abe25e63173fc2385"
    },
    "design": {
-    "sha256": "88309b5b2fa03c0f452282a92700cf52545789c5a535d515e99ca0c007b9de1a",
-    "jsonSha256": "80f1f4411d5fcd667222fa884aab39d90da7d1d4d35455b20cf7b351f8827670",
-    "blueprintSha256": "2ffc58734a9031e7601d89c953eeac8ef14663cb917fbe3840157126758f5a79"
+    "sha256": "aeb611a88dcc97e2bb5c274fbc4433e92ea6adf858ae742a362be0398dfe68dd",
+    "jsonSha256": "6dc6e6e8ec34d3c7bbae3d8a918da89eb4140eb2de84614aa30a6e9714ed6206",
+    "blueprintSha256": "af3b65effb7f8d66651f38c463e32a3e46970ac7771b0123f0a0efbf6fdc8e47"
    },
    "prepared": {
-    "sha256": "9fc7467d0026c876bbb6e26c580f59110cba5d88db2f01cf451d26cab226fb35",
-    "jsonSha256": "f56a78ca71d058f5f25589efff4351aca4a73f972f5d3f7e0ea99de7ded70d5d"
+    "sha256": "fd5830829257434a172982fa9fca99b6766b4b492c535a72f20556dfb3142822",
+    "jsonSha256": "54ff7096db7de7a531346e6d5e4daa0a72a367e3471fde0f4e22ca387e435c91"
    },
    "listing": {
     "name": "C-9979 上陸艇",
@@ -1740,12 +1740,12 @@
   },
   "kuat_ring_gate": {
    "combat": {
-    "sha256": "aab966b0cee365a587888b82efe16cb1ac1eaaad0895eb133f826539fa8bf33f"
+    "sha256": "6e58a4568f872a76a44ef3f0dc02b95c15fdfab7f04d95501a4735f4bdf0c7e6"
    },
    "design": {
-    "sha256": "81e63a8959d8f03b1dab5f8212608199bc3117326c1b4b94b2a4a1a64b7fd48c",
-    "jsonSha256": "d16446e82937fb7f3242c3c86cd16f97360184d0c62cf40fc20fa43a4068bda0",
-    "blueprintSha256": "d9da89c88ae830adddb4a1f88263e64916fdb5bc0198275d49bbf1c3b271e08d"
+    "sha256": "2e15cb8ad8f862ff1360aaa83b6f432babcbf7511c3d906da9e13fbe8f3769fe",
+    "jsonSha256": "99706c62070b4a496397f7affb3090a6a1495ff937af1bbff6bfb78ea5593150",
+    "blueprintSha256": "68f8e0bc3b27e03d23c816c54bfdc8245e30076c8283109d5ae65307c8f770b2"
    },
    "listing": {
     "name": "造船リングのシールドゲート",

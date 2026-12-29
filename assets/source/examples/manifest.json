@@ -201,9 +201,9 @@
   },
   "c9979_lander": {
    "file": "assets/source/examples/c9979_lander.json.gz",
-   "gzip_sha256": "b26245ccf7cf33ca80e9ee74f19cb3d93355b445718aacd76d2184200f4cc085",
-   "source_sha256": "87be0554453e94b9e94d5096b470b26f52661c7d914822163e4ce437002c59b5",
-   "source_bytes": 474153
+   "gzip_sha256": "06f914a14dde07d143d8e86e40a5777cc0fc99b0c3fff5547e8ef51827e90fed",
+   "source_sha256": "71c29833ff8d8e166901a3d5f76b1b7d7c2dc6cab0a57f885359d8b1e9363f68",
+   "source_bytes": 475137
   },
   "cargo_spaceship": {
    "file": "assets/source/examples/cargo_spaceship.json.gz",
@@ -531,9 +531,9 @@
   },
   "kuat_ring_gate": {
    "file": "assets/source/examples/kuat_ring_gate.json.gz",
-   "gzip_sha256": "86ccc31aec490c5148257131e5b298fb7a8055164d0ca457fec400fc87d30758",
-   "source_sha256": "aec617f142c91f08bf6d577385654c0d5a0f649927e841fbf4f8b6aec3425a03",
-   "source_bytes": 553331
+   "gzip_sha256": "e9a402225b348fe591104f7500d526cb4b1ef917bb9fde0f2baa689f6fcc96e2",
+   "source_sha256": "47a218d9d74d75621c7c7cf039de916f5ced308aabf7c71dd656a5383092fee6",
+   "source_bytes": 553330
   },
   "laat_c_carrier": {
    "file": "assets/source/examples/laat_c_carrier.json.gz",
