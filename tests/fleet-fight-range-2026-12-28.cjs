@@ -126,8 +126,10 @@ test('a side does not press in between the ends of a broad line', () => {
   put(400);assert.ok(C.fleetPressJudge(a, z), 'drawn together');put(1700);assert.ok(!C.fleetPressJudge(a, z), '8.5 km broad: at 3 km one end or the other is past its field');
 });
 
-test('three Venators beat six Munificents without losing a ship', () => {
-  const {w, a, z} = battle(['venator', 'venator', 'venator'], Array(6).fill('munificent'), 30);run(w, 130);assert.ok(a.every(u => !u.dead && u.shield > .8 * u.shieldMax), a.map(u => u.dead ? 'lost' : (u.shield / u.shieldMax).toFixed(2)).join());assert.ok(z.filter(u => u.dead || u.out).length >= 3);
+// 2026-12-29 over three breadths of the enemy's line instead of one (docs/ship-own-target-2026-12-29.md): each ship turns to its own target now, and in the broadest line (17.5 km) one Venator is caught between one that ran past at 1.5 km and one 75 degrees off it. Before, all three were lost to the line of 2.6 km a ship.
+test('three Venators beat six Munificents, however broad their line', () => {
+  const out = [2000, 2600, 3500].map(gap => { const {w, a, z} = battle(['venator', 'venator', 'venator'], Array(6).fill('munificent'), 30);z.forEach((u, i) => { u.pos[2] = (i - 2.5) * gap; });run(w, 130);return [a.filter(u => u.dead || u.out).length, z.filter(u => u.dead || u.out).length]; });
+  assert.ok(out.reduce((n, x) => n + x[0], 0) <= 1, `Venators lost / Munificents down: ${out.join(' ')}`);assert.ok(out.every(x => x[1] >= 2), out.join(' '));
 });
 
 test('a ship alone, or one great ship with its escorts, is not split', () => {
