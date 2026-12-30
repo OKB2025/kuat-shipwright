@@ -3111,9 +3111,9 @@
   },
   "tie_reaper": {
    "design": {
-    "sha256": "7aa891f4b3df7b0dcc705bb73ddd9fb008377f0ff1ffb3377ca8623ebbedac66",
-    "jsonSha256": "f0517e70ec744f1767b9577424f9c9e537a273f0cf5eea404b31f88754ff1f60",
-    "blueprintSha256": "6e5b57c8e536c3b5ab803735db1bf32b9e1f56e47c6f431241ea2c0ecd0c32f3"
+    "sha256": "bff2d6917f5c58aa356ee863ec9937796249faeed2418286061a55beb5cd1b2a",
+    "jsonSha256": "a9bfc6828745fc62f8cf282452cd308c70c782e3ea3925fa332a01a62894b39c",
+    "blueprintSha256": "6e808a9f3b4246bb319568e7a2e41197c20f80dc92f873cf29fd37d49a238285"
    },
    "listing": {
     "name": "TIEリーパー（TIE/rp 強襲揚陸艇）",
@@ -3123,7 +3123,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "71392feaa3648ee0cbb551bc8ecf23a94153b824839983c8dc0315c06b587d2c"
+    "sha256": "55cab3e436341a6561f2c6ffbce9aec7ef3d61def624bc9c3c59aa5f80ec0fe4"
    }
   },
   "tie_sa": {
@@ -3459,9 +3459,9 @@
   },
   "zeta_cargo_shuttle": {
    "design": {
-    "sha256": "ee3938e1e22aefed0884196a08337ac4d136b76ea21d9614632dac43b2d7fae2",
-    "jsonSha256": "cf3d3d9510fde08b30b56259c2f1fcd9ca23ef662e85026190a414bdc2083c71",
-    "blueprintSha256": "2e2ff2d0ea04aaccee05587f62952885c97e6b67bc895d042550ec743f73c0a4"
+    "sha256": "459067754c1ecc95e9302d13f2d5de0051b1cdc31399442f81c6788347308ef1",
+    "jsonSha256": "a4766f701371e18a067a776545233a1d87ace26c714663907aa9777c0b929d1d",
+    "blueprintSha256": "c346d1fa76776d94dfd6aedccf45435cb3a1634ab59f5beb47021233e7e99b36"
    },
    "listing": {
     "name": "ゼータ級重貨物シャトル（ゼータ級貨物シャトル）",
@@ -3471,7 +3471,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "9c9dd79d02463d5aa93e37854eaab1c802f58e2c5c36e0285ad63c0897625956"
+    "sha256": "ae45149dd5ab42bc03f9d752c57e9bdcf6d57af4a1b7b05f2d9f51f935505260"
    }
   },
   "zeta_carryall": {
