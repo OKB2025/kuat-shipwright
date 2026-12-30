@@ -1,0 +1,22 @@
+// The result of a fleet battle and of a planet assault: pictures only, never into main.
+const pw=require('playwright'),url=process.argv[2],PORT=process.env.KIND==='port',T0=Date.now(),say=(...a)=>console.log(`[${((Date.now()-T0)/1000).toFixed(0)}s]`,...a);
+const out=(n,b)=>{const s=b.toString('base64'),N=6000;for(let i=0,k=0;i<s.length;i+=N,k++)console.log(`@@PIC ${n} ${k} ${Math.ceil(s.length/N)} ${s.slice(i,i+N)}`);say('pic',n,b.length);};
+(async()=>{
+ const browser=await pw.chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']});let bad=0;
+ for(const kind of ['fleet','siege'])try{
+  const c=await browser.newContext({viewport:PORT?{width:402,height:874}:{width:874,height:402},deviceScaleFactor:2,isMobile:true,hasTouch:true,locale:'ja-JP',timezoneId:'Asia/Tokyo'}),page=await c.newPage(),wait=ms=>page.waitForTimeout(ms),ev=s=>page.evaluate(s=>window.__ev(s),s),until=async(s,ms,n)=>{const t=Date.now();while(!(await ev(s))){if(Date.now()-t>ms)throw Error('too long: '+n);await wait(300);}},shot=async n=>out(kind+'-'+n,await page.screenshot({type:'jpeg',quality:86,timeout:120000}));
+  page.on('pageerror',e=>say('PAGEERROR',e.stack.slice(0,500)));
+  await page.addInitScript(p=>addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent=p?'html:root{--sa-top:59px!important;--sa-bottom:34px!important}':'html:root{--sa-left:62px!important;--sa-right:62px!important;--sa-top:0px!important;--sa-bottom:20px!important}';document.head.appendChild(s);}),PORT);
+  await page.goto(url);await page.waitForFunction(()=>{const s=document.querySelector('#splash'),b=s?.querySelector('.splash-start');return !s||s.classList.contains('out')||b&&!b.hidden;},null,{timeout:240000,polling:200});await page.evaluate(()=>document.querySelector('.splash-start')?.click());await page.waitForFunction(()=>window.__yard?.eng?.ready&&window.__ev,null,{timeout:240000,polling:200});await wait(1500);
+  await ev(`(()=>{window.KSPreload?.stop?.();hideTitle();voyOpen('setup');voyEnsureExamples();const s=voy.setup=voyNewSetup();Object.assign(s,{seed:5,seedFixed:true,region:'naboo',siege:null,own:'republic',foe:'cis'});${kind==='siege'?"s.siege=R.normalizeSiege({attacker:0,planet:'fondor'});":''}voyOb(s.own);voySetupFix(s);voyRenderSetup?.();window.__started=voyStartBattle().then(()=>'began',e=>{console.error('START '+e.stack);});})()`);
+  await until("OPR.open||voy.w?.time>0",240000,'the plan');await wait(1000);if(await ev("OPR.open")){await ev("oprPress('start')");await until("!OPR.open",60000,'start');}await wait(9000);
+  await ev("(()=>{voy.speed=0;if(voy3D()&&!voy.orders)voyOrdersOpen('ops');const w=voy.w,g=[...w.groups.values()].find(g=>g.side===0&&g.units.some(id=>w.units.get(id)?.ground?.length))||[...w.groups.values()].find(g=>g.side===0);window.__g=g.id;voy.sel={...voy.sel,group:g.id,ctg:null,sys:null,dest:null,units:[]};voy.side=true;voyRenderSide();})()");await wait(1500);
+  // the fleet's part is over: the enemy's ships are gone (the battle's own way of ending is not under test)
+  if(kind==='siege'){await ev("(()=>{for(const u of voy.w.units.values())if(u.side===1&&!u.p?.cls?.base){u.dead=true;u.out=true;}GV.lcK=null;voyRenderSide();document.querySelector('#voySide [data-vact=\"land\"]')?.scrollIntoView({block:'center'});})()");await wait(1200);}
+  say(kind,'CARD',await ev("JSON.stringify([!!voy.w.siege,[...document.querySelectorAll('#voySide [data-vact^=\"land\"]')].map(b=>b.textContent),voyLandingHTML(voy.w.groups.get(window.__g)).replace(/<[^>]+>/g,'|')])"));await shot('1-card');
+  await ev(`(()=>{const w=voy.w;for(const u of w.units.values())if(u.side===1&&!u.p?.cls?.base){u.dead=true;u.out=true;}w.result={winner:0,time:w.time||1242,reason:'${kind==='siege'?'taken':'break'}'};voy.resultDismissed=false;voyShowResult();})()`);await wait(1500);
+  say(kind,'RESULT',await ev("JSON.stringify([document.querySelector('#voySheet').innerText.replace(/\\n+/g,' / '),[...document.querySelectorAll('#voySheet button')].map(b=>b.textContent)])"));await shot('2-result');
+  await ev("(()=>{const e=document.querySelector('#voySheet .voy-sheet-card');for(let x=e;x;x=x.parentElement)x.scrollTop=9999;})()");await wait(400);await shot('3-end');await c.close();
+ }catch(e){bad++;say('FAILED',kind,String(e.stack).slice(0,500));}
+ say('DONE bad',bad);await browser.close();
+})().catch(e=>{say('ERROR',e.stack);process.exit(1);});

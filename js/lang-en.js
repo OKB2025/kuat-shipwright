@@ -4807,8 +4807,6 @@ root.KS_EN={
  "{0}へ揚陸作戦を開始（{1}、陸戦兵力 {2} 名）": "Landing on {0} begun ({1}, {2} troops)",
  "{0}の地上戦：{1}（{2}・損害 {3} 名）": "{0} ground battle: {1} ({2}; {3} lost)",
  "{0}の地上戦：{1}": "{0} ground battle: {1}",
- "{0}の地上戦へ": "To the ground battle on {0}",
- "{0}へ揚陸（陸戦兵力 {1} 名）": "Land on {0} ({1} troops)",
  // 2026-12-26 the siege (the page)
  "戦いの形": "Kind of battle",
  "惑星攻略戦（自軍が攻撃）": "Planetary Siege (we attack)",
@@ -4915,7 +4913,6 @@ root.KS_EN={
  "敵が揚陸能力を失い、惑星の防衛に成功しました。 経過 {0}": "The enemy landing force is destroyed; the planet is held. Elapsed {0}",
  "制限時間までに要塞を落とせませんでした。 経過 {0}": "The fortress did not fall in time. Elapsed {0}",
  "制限時間まで惑星を守り切りました。 経過 {0}": "The planet was held until time ran out. Elapsed {0}",
- "制宙権を得ました。地上へ降りられます。": "Space superiority won. Ground forces can land.",
  "地上戦の指揮へ": "Command the Ground Battle",
  "艦隊へ戻る": "Back to the Fleet",
  "AIに任せる": "Leave to the AI",
