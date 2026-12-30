@@ -13514,7 +13514,7 @@ function gmSkyPaint(cv,vb,W,H,dense){
  const g=cv.getContext?.('2d');if(!g)return false;const d=dense||Math.min(2,window.devicePixelRatio||1),pw=Math.max(1,Math.round(W*d)),ph=Math.max(1,Math.round(H*d));if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph;}
  const k=W/vb[2];g.setTransform(d,0,0,d,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle='#050811';g.fillRect(0,0,W,H);
  // Deep in, the picture is no more than a wash of colour: it sinks back, and without the picture its table of light gives the same.
- const deep=gmFar(k*.45);g.globalAlpha=(1-.42*Math.max(0,Math.min(1,(k-5)/16)))*(.26+.74*deep);
+ const deep=gmFar(k*.45);g.globalAlpha=(1-.42*Math.max(0,Math.min(1,(k-5)/16)))*(.18+.82*deep);
  if(!GM_PIC.ok&&deep<.5&&GM_PIC.lum){const [l,b]=gmSkyAt(vb[0]+vb[2]/2,vb[1]+vb[3]/2),q=l*120;g.fillStyle=`rgb(${Math.round(q*(1-b*.7)+4)},${Math.round(q+6)},${Math.round(q*(1+b*.7)+12)})`;g.fillRect(0,0,W,H);}
  if(GM_PIC.ok&&GM_PIC.img){g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   // Only the part in view is handed over (whole source pixels, so that its edges do not swim while it moves).
@@ -13858,7 +13858,7 @@ function diveStart(S,sysId){
   me.t=setTimeout(me.end,DIVE.ms+80);for(const [n,a,b] of [[S.name,.02,.70],[(S.systems[sysId]||S.systems[0]).name,.76,1.2]]){const c=document.createElement('div');c.className='gm-dive-n';c.textContent=T(n);el.appendChild(c);c.animate([[0,0],[a,0],[Math.min(1,a+.08),1],[Math.min(1,b-.08),1],[Math.min(1,b),b>1?1:0],[1,b>1?1:0]].map(([offset,opacity])=>({offset,opacity})),{duration:DIVE.ms,fill:'both'});}
   const ms=DIVE.ms,p0=L[0].ppu,p1=L[L.length-1].ppu,span=Math.log(p1/p0),at=ppu=>Math.log(ppu/p0)/span,N=36;
   // The eye's zoom goes evenly; each picture is held while it is stretched between a sixth and six times its size.
-  L.forEach((l,i)=>{const from=i?at(l.ppu*.22):0,full=i?at(l.ppu*.62):0,frames=[];for(let k=0;k<=N;k++){const t=k/N,e=gmDiveEase(t),z=p0*Math.exp(span*e)/l.ppu;frames.push({offset:t,transform:`scale(${z.toFixed(5)})`,opacity:i?C.clamp((e-from)/Math.max(1e-3,full-from),0,1).toFixed(3):1});}
+  L.forEach((l,i)=>{const from=i?at(l.ppu*.22):0,full=i?at(l.ppu*.62):0,out=at(p1*.5)/* the area is gone when the world stands there */,frames=[];for(let k=0;k<=N;k++){const t=k/N,e=gmDiveEase(t),z=p0*Math.exp(span*e)/l.ppu;frames.push({offset:t,transform:`scale(${z.toFixed(5)})`,opacity:((i?C.clamp((e-from)/Math.max(1e-3,full-from),0,1):1)*(i===L.length-2?1-C.clamp((e-out)/(1-out)*1.25,0,1):1)).toFixed(3)});}
    el.appendChild(l.c);l.c.style.zIndex=i;l.c.animate(frames,{duration:ms,fill:'both',easing:'linear'});
    const next=L[i+1];if(next&&at(next.ppu*1.5)<1){let t=0;while(t<1&&gmDiveEase(t)<at(next.ppu*1.5))t+=.01;setTimeout(()=>{l.c.width=l.c.height=0;l.c.remove();},t*ms+60);}});};
  el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();me.end();});
