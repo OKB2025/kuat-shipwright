@@ -1,0 +1,34 @@
+// The landing places of a siege, pictured (temporary, not part of the game). GROUP=land|port|desk|en|film node sg.cjs URL
+const pw=require('playwright'),url=process.argv[2],group=process.env.GROUP||'land',T0=Date.now(),say=(...a)=>console.log(`[${((Date.now()-T0)/1000).toFixed(0)}s]`,...a);
+const SIZE={land:{width:874,height:402},en:{width:874,height:402},port:{width:402,height:874},desk:{width:1280,height:720},film:{width:1280,height:720}}[group],desk=SIZE.width===1280;
+(async()=>{
+ const browser=await pw.chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']}),context=await browser.newContext({viewport:SIZE,deviceScaleFactor:desk?1:1.5,isMobile:!desk,hasTouch:!desk,locale:'ja-JP'}),page=await context.newPage();
+ await page.addInitScript(({en,desk,port})=>{if(en)try{localStorage.setItem('yard.language','en');}catch(e){}const css=desk?'':port?'html:root{--sa-top:62px!important;--sa-bottom:34px!important;--sa-left:0px!important;--sa-right:0px!important} html:root.ks-rot{--sa-left:62px!important;--sa-right:34px!important;--sa-top:0px!important;--sa-bottom:0px!important}':'html:root{--sa-left:62px!important;--sa-right:62px!important;--sa-top:0px!important;--sa-bottom:20px!important}';addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent=css;document.head.appendChild(s);});},{en:group==='en',desk,port:group==='port'});
+ page.on('pageerror',e=>say('PAGEERROR',e.message.slice(0,300)));await page.goto(url);
+ const until=(f,ms=60000,a=null)=>page.waitForFunction(f,a,{timeout:ms,polling:400}),wait=ms=>page.waitForTimeout(ms),ev=(f,a)=>page.evaluate(([s,a])=>window.__gd('('+s+')')(a),[f.toString(),a]);
+ const shot=async(n,q=62)=>{const s=(await page.screenshot({type:'jpeg',quality:q,timeout:90000})).toString('base64'),N=6000;for(let i=0,k=0;i<s.length;i+=N,k++)console.log(`@@PIC ${group}-${n} ${k} ${Math.ceil(s.length/N)} ${s.slice(i,i+N)}`);};
+ await until(()=>{const s=document.querySelector('#splash'),b=s?.querySelector('.splash-start');return !s||s.classList.contains('out')||b&&!b.hidden;},240000);await page.evaluate(()=>document.querySelector('.splash-start')?.click());await until(()=>window.__yard?.eng?.ready,180000);await wait(1200);
+ say('world',await ev(()=>{const C=Core,D=YardFleetData.designs,design=k=>({key:k,name:k,faction:D[k].faction,p:C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p,k)),info:D[k].info});
+  const key=e=>Object.keys(R.CRAFT).find(k=>R.CRAFT[k].example===e),men=n=>Array.from({length:n},(_,i)=>R.makeRegiment('empire',`第${i+1}連隊`,{...R.STORM_REGIMENT})),ship=(key_,name,g)=>({design:key_,name,air:[{craft:key('theta_barge'),n:4},{craft:key('zeta_carryall'),n:4},{craft:key('gamma_transport'),n:4}].filter(q=>q.craft),ground:g||[],troops:0,landers:[]});
+  const come=[ship('imperial2','キメラ',men(2)),ship('imperial2','アヴェンジャー',men(1)),ship('imperial2','ストームホーク',men(1))];
+  const w=R.createWorld({region:'kuat',seed:7,designs:['imperial2','munificent'].map(design),siege:{attacker:0,fort:2},sides:['empire','cis'].map((faction,i)=>({faction,ai:!!i})),fleets:[{ctgs:come.map((s,i)=>({name:`第${i+1}任務部隊`,tgs:[{name:`第${i+1}任務群`,ships:[s]}]}))},{ctgs:[{name:'乙',tgs:[{name:'乙群',ships:[{design:'munificent',name:'M',air:[],ground:[],troops:0,landers:[]}]}]}]}]});
+  for(const u of w.units.values())delete u.warp;let i=0;for(const g of w.groups.values())if(g.side===0){g.transit=null;g.sys=w.siege.sys;for(const id of g.units){const u=w.units.get(id);u.sys=w.siege.sys;u.pos=[i*4e5,0,i*1.5e5];i++;}}else for(const id of g.units){w.units.get(id).sys=null;}
+  hideTitle();voy.w=w;voy.open=true;voy.speed=0;voy.setup=voyNewSetup();document.querySelector('#voyage').hidden=false;try{voyShow('ops');}catch(e){return 'show '+e.message;}return JSON.stringify([sgCan(w),sgShips(w).length,w.siege.sys,w.sector.systems[w.siege.sys].name]);}));
+ const settle=async()=>{await page.waitForFunction(()=>window.__gd('SG.step>=SG_STEPS.length'),null,{timeout:60000}).catch(()=>say('not painted'));await wait(200);};
+ const over=async n=>say('OVER',n,await page.evaluate(()=>JSON.stringify([...document.querySelectorAll('.sg *')].filter(e=>e.scrollWidth>e.clientWidth+2&&e.clientWidth>0&&!e.closest('svg,select')).map(e=>e.className+':'+e.textContent.trim().slice(0,20)+' '+e.scrollWidth+'>'+e.clientWidth).slice(0,8))));
+ const small=async()=>say('SMALL',await page.evaluate(()=>JSON.stringify([...document.querySelectorAll('.sg button')].map(e=>[e.textContent.trim().slice(0,12)||e.getAttribute('aria-label'),e.getBoundingClientRect()]).filter(q=>q[1].width&&Math.min(q[1].width,q[1].height)<40).map(q=>q[0]+' '+Math.round(q[1].width)+'x'+Math.round(q[1].height)))));
+ const press=async(x,y)=>{if(desk)await page.mouse.click(x,y);else await page.touchscreen.tap(x,y);await wait(400);};
+ const adv=s=>ev(s=>{const w=voy.w;for(let i=0;i<s/2;i++){w.time+=2;R.groundHooks.landing(w,2);}voy.sgK=null;sgSay();voyRenderHud();},s);
+ if(group!=='film'){
+  await wait(1500);await shot('0-ops');await ev(()=>{sgOpen();});await settle();await shot('1-open');await over('1');await small();
+  say('TAKE',await ev(()=>{const cv=$('#sgCv'),b=cv.getBoundingClientRect(),e=[...document.querySelectorAll('#sgPins button')].find(e=>!e.hidden),r=e?.getBoundingClientRect();return JSON.stringify([b.x,b.y,b.width,b.height,r&&[r.x+r.width/2,r.y+r.height/2],[...document.querySelectorAll('#sgPins button')].filter(e=>!e.hidden).length]);}));
+  const at=JSON.parse(await ev(()=>{const e=[...document.querySelectorAll('#sgPins button')].find(e=>!e.hidden),r=e?.getBoundingClientRect(),b=$('#sgCv').getBoundingClientRect();return JSON.stringify({p:r&&[r.x+r.width/2,r.y+r.height/2],b:[b.x,b.y,b.width,b.height],rot:!!window.KSRotate?.on,f:window.KSRotate?.flipped});}));
+  const phys=([x,y])=>at.rot?(at.f?[y,SIZE.height-x]:[SIZE.width-y,x]):[x,y];
+  if(at.p){await press(...phys(at.p));say('PIN',await ev(()=>JSON.stringify([SG.pins.findIndex(q=>sgSame(q.n,SG.n)),SG.look?.why,SG.look?.name])));await settle();await shot('2-pin');await over('2');}
+  await press(...phys([at.b[0]+at.b[2]*.62,at.b[1]+at.b[3]*.3]));say('FREE',await ev(()=>JSON.stringify([SG.n,SG.look?.why,SG.look?.name,SG.look?.d])));await settle();await shot('3-free');
+  await ev(()=>{sgPress('fort');sgPress('in');});await settle();await shot('4-fort');
+  await ev(()=>{SG.off=new Set(sgRegs(voy.w).slice(2).map(r=>r.key));sgSay();sgGo();});for(let i=0;i<14;i++){await adv(300);if(await ev(()=>!!voy.w.siege.far?.known))break;}say('FAR',await ev(()=>JSON.stringify([voy.w.time,voy.w.siege.far?.known,voy.w.siege.far?.shots])));
+  await ev(()=>{SG.off=new Set();sgPress('far');});await settle();await shot('5-battery');await over('5');
+ }
+ await browser.close();say('done');
+})().catch(e=>{console.error(e);process.exit(1);});
