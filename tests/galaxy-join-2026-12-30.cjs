@@ -31,3 +31,10 @@ test('the operations map shows of the enemy only what is known, and never loads 
  const far=cut('function opsFarMark(','\n// ');assert.ok(far.includes('me=w.sides[0]')&&far.includes('of me.contacts.values()'));assert.ok(/for\(const g of w\.groups\.values\(\)\)if\(g\.side===0/.test(far));assert.ok(!/side===1|sides\[1\]/.test(far));
  const f=cut('function opsThrough(','function tacThrough(');assert.ok(f.includes('if(voy3D())'));assert.ok(f.includes('voy.tac2D=true'));
 });
+test('with a panel over the map, the galaxy and a chosen world stand in the middle of what is left free',()=>{
+ const cx=vm.createContext({Math,Object,Set,GM_BOX:[22,4,196,212],GM_SIDE:106});vm.runInContext(cut('const gmPad=st=>','function gmFilter(')+cut('function gmFit(st){','\n')+';this.f={gmFit,gmAim};',cx);const {gmFit,gmAim}=cx.f;
+ const st={cw:844,ch:390,pad:{r:330,t:50}},at=(v,x,y)=>{const s=Math.max(174/st.cw,208/st.ch)/v.z;return [(x-v.cx)/s+st.cw/2,(y-v.cy)/s+st.ch/2];};
+ const v=gmFit(st),[x0,y0]=at(v,22,4),[x1,y1]=at(v,196,212);assert.ok(x0>=-1&&x1<=515&&y0>=49&&y1<=391,[x0,y0,x1,y1].join());
+ const [x,y]=at(gmAim(st,60,70,5),60,70);assert.ok(Math.abs(x-(844-330)/2)<1e-6&&Math.abs(y-(50+340/2))<1e-6);
+ assert.deepEqual({...gmFit({cw:300,ch:390})},{z:1,cx:109,cy:108},'without a panel as before');
+});
