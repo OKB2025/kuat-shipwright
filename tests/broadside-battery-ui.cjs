@@ -5,7 +5,7 @@ const C=vm.runInContext('Core',cx),plain=v=>JSON.parse(JSON.stringify(v));
 function setup(){const context=vm.createContext({console,C}),run=s=>vm.runInContext(s,context),section=(start,end)=>{const a=app.indexOf(start),b=app.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);run(app.slice(a,b));};run(`let ship=C.newShip({L:300,W:160,H:100}),st={fit:'monCal34',fitTool:'place',weaponMount:'auto',sel:null},view=null;const curFit=()=>st.fit,toast=()=>{},renderPanel=()=>{},syncHud=()=>{},requestDraw=()=>{};`);section('const PART_KEYS =','const partOffered =');section('function chooseWeaponMount(','function aviationNumbers(');return run;}
 
 test('designer offers each new spherical gun once and omits retired windows and small ion guns',()=>{
- const run=setup(),keys=plain(run('weaponKeys()'));for(const key of ['monCalPD','monCal34','monCal80','monCal200','monCal200Triple','monCal150Ion','quad1Rapid','pd'])assert.equal(keys.filter(k=>k===key).length,1,key);
+ const run=setup(),keys=plain(run('weaponKeys()'));for(const key of ['monCalPD','monCal34','monCal70','monCal80','monCal200','monCal200Triple','monCal150Ion','quad1Rapid','pd'])assert.equal(keys.filter(k=>k===key).length,1,key);
  for(const key of ['broadsideBattery','ionL','casemate40','casemateMid','casemateLight','casemateIon','casemateIonL'])assert.equal(keys.includes(key),false,key);
 });
 

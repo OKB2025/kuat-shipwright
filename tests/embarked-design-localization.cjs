@@ -7,7 +7,7 @@ function translatedHTML(html){
  for(const text of html.split(/<[^>]*>/))if(text.trim())translated(text);
  for(const m of html.matchAll(/(?:label|title|aria-label)="([^"]*)"/g))translated(m[1]);
 }
-run(`const C=Core,R=Rts,esc=s=>String(s),num=s=>String(s),fCr=s=>s+' cr';
+run(`const LocalExamples={sha:()=>'',at:()=>'here'},C=Core,R=Rts,esc=s=>String(s),num=s=>String(s),fCr=s=>s+' cr';
  const ship={name:'設計艦'},voy={saves:[{id:'my-save',name:'Xウイング'}],sel:{wing:'wing'}},voySqLoadHTML=()=>'',voyWingOrderText=()=> '待機',voyWingFollowText=()=>'',voyWingStateText=x=>R.WING_PHASE[x.phase]||'';
 `);
 const a=app.indexOf('function voyEmbarkedSources()'),b=app.indexOf('// ---- the order of battle of one ship',a);
@@ -36,7 +36,7 @@ test('air group, wing and squadron headings stay distinct and retain their numbe
 });
 
 test('actual assignment guidance explains snapshots, hierarchy and hangar limits in English',()=>{
- const notes=Array.from(app.matchAll(/<p class="note">([^<`\n]+)<\/p>/g),m=>m[1]).filter(text=>/^(飛行団 →|「設計した機体・小型艦」から|格納区画に入っても、出入口)/.test(text));
+ const notes=Array.from(app.matchAll(/<p class="note">([^<`\n]+)<\/p>/g),m=>m[1]).filter(text=>/^(飛行団 →|自分で保存した設計を追加すると|格納区画に入っても、出入口)/.test(text));
  assert.equal(notes.length,3,'all three assignment guidance paragraphs are tested');
  const outputs=notes.map(translated);
  assert.match(outputs[0],/air groups, wings, and squadrons/i);
