@@ -8,7 +8,7 @@ function setup(){const c=vm.createContext({console});vm.runInContext(`
  const ship={parts:[{id:1,k:'cockpit',seats:1},{id:2,k:'laserGas'}]},st={sel:{list:'parts',id:1}},history=[];
  const selItem=()=>ship.parts[0],editSel=fn=>fn(selItem()),mutate=(label,fn)=>{history.push(JSON.stringify(ship));fn();},renderPanel=()=>{};
  const R={craftPrice:()=>({source:'blueprint',total:12000,build:11000,crew:1000,by:{power:11000,crew:1000}})};
- `,c);vm.runInContext(section('const CRAFT_SYSTEM_KEYS=','function renderSpecTargets()'),c);vm.runInContext(section('function voyCraftPriceHTML(','function voySquadronsHTML('),c);return code=>vm.runInContext(code,c);}
+ `,c);vm.runInContext(section('const CRAFT_SYSTEM_KEYS=','function renderSpecTargets()'),c);return code=>vm.runInContext(code,c);}
 test('systems card exposes endurance and equipment without claiming a TIE has a hyperdrive',()=>{
  const run=setup(),html=run(`craftSystemsHTML({craftSystems:{managed:true,crew:1,suitSeats:1,lifeSupportHours:4,ejectionSeats:1,targetRatio:1,maneuverRatio:1,laserGasSeconds:600,power:12,landingReady:true,landingSupport:14.3,navReady:true}})`);
  assert.match(html,/4\.0 時間/);assert.match(html,/600\.0 秒の連続射撃/);assert.match(html,/ハイパードライブなし/);assert.match(html,/乗員物資/);assert.doesNotMatch(html,/宇宙服で運用|生命維持/);/* 2026-12-08 #82 (user「生命維持装置は…廃止」「「生命維持」の概念は乗員物資と燃料による制限に切り替わる」): was /宇宙服で運用/; with no life-support device there is nothing a suit does without, and the row reads 乗員物資 */assert.doesNotMatch(html,/NaN|undefined/);
@@ -21,9 +21,4 @@ test('cockpit seats and suit edits persist through the normal undo transaction',
  run('editCockpitEquipment({dataset:{cockpitSuit:""},checked:false})');assert.equal(run('selItem().suit'),undefined);
  assert.equal(run('JSON.parse(history[0]).parts[0].suit'),undefined);
 });
-test('price details distinguish measured blueprints, saved designs and equipment estimates',()=>{
- const run=setup();/* 2026-12-20 #163 C expectation changed (user「機種表と航空機の価格表の後始末も進めて」): the catalogue's measured-blueprint prices left with the price catalogue, so no price has source 'blueprint' and its label 標準設計図から計算 is gone. Was: [['blueprint','標準設計図から計算'],…]. */for(const [source,label]of [['snapshot','保存時の設計から計算'],['estimate','設備構成からの推定']]){
-  run(`R.craftPrice=()=>({source:${JSON.stringify(source)},total:12000,build:11000,crew:1000,by:{power:11000,crew:1000}})`);
-  const html=run('voyCraftPriceHTML({craft:"xwing"})');assert.match(html,new RegExp(label));assert.match(html,/12000 cr/);assert.match(html,/動力/);assert.match(html,/乗員/);
- }
-});
+// 2026-12-30 (user「航空隊の編成や地上部隊は数を入れるのではなく部隊単位で入れる」; docs/battle-prep-2026-12-30.md): the price of a squadron by itself left the preparation with the squadron's own row; a ship's cost with its craft is still told (voyShipCostHTML).

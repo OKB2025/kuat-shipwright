@@ -27,3 +27,9 @@ test('it goes into the scenario and the battle: name and way of fighting; withou
   const w = J(`(()=>{const o=[];for(const era of ['alliance','newrep',null]){const sc=R.normalizeScenario({region:'kuat',seed:3,sides:[{faction:'empire'},{faction:'rebel',era}]}),q=R.createWorld({seed:3,sides:sc.sides.map((s,i)=>({faction:s.faction,era:s.era,ai:!!i,staff:true}))});o.push([sc.sides[1].era||null,sc.sides[0].era||null,q.sides[1].name,R.fleetDoctrineOf(q,1).name]);}return o;})()`);
   assert.deepEqual(w, [['alliance', null, '反乱同盟', '当てて離れる'], ['newrep', null, '新共和国', '艦隊と航空で押す'], [null, null, '新共和国', '当てて離れる']]);
 });
+test('the eras are buttons under the navies of a side; a press makes the fleet of that era', () => {
+  run(`voy.msn=null;voy.orbat={version:1,factions:{}};voy.setup=voyNewSetup();voy.setup.own='empire';voy.setup.foe='rebel';voySetupFix(voy.setup);voyRenderSetup=()=>{};voyDraftSave=()=>{};voyEnsureDesigns=()=>{};`);/* the page is not drawn here and no design prepared */
+  assert.equal(run(`voyEraHTML('empire')`), '');const h = run(`voyEraHTML('rebel')`);assert.match(h, /data-vpr="era:rebel:alliance" aria-pressed="false"/);assert.match(h, /data-vpr="era:rebel:newrep" aria-pressed="true"/);
+  run(`voy.foeOb={k:'old',ob:null};voySetEra(voy.setup,'rebel','alliance');`);assert.equal(run('voy.setup.era.rebel'), 'alliance');assert.equal(run('R.FACTIONS.rebel.name'), '反乱同盟');assert.equal(run('voy.foeOb'), null);
+  run(`voy.setup.era={};voySetupFix(voy.setup);`);
+});
