@@ -78,6 +78,15 @@ test('slaves jump with their master or not at all',()=>{
  const r=R.orderJump(w,own[1].id,dest);assert.equal(r.ok,false);assert.match(r.why,/親/);
  const ok=R.orderJump(w,own[0].id,dest);assert.ok(ok.ok,ok.why);assert.ok(own[0].spool&&own[0].units.length===2);assert.ok(own[1].spool,'a group of his slaves alone goes with him');assert.ok(!own[2].spool,'one with other ships in it does not');
 });
+test('his group gone first, the group of slaves keeps his order and comes after him; after the arrival it is tied to him alone again',()=>{
+ const {w,own,by}=world([['master','slave'],['slave','slave']],{gap:4000000});assert.ok(R.orderJump(w,own[0].id,7).ok);const h=own[1],late=h.units.map(id=>w.units.get(id));assert.ok(h.spool);
+ let gone=null,here=null;for(let t=0;t<900&&!here;t+=.25){if(!gone)for(const u of late)u.hyperE=0;/* its drives are not charged until he has left */else if(w.time>gone+5)for(const u of late)if(u.sys===8)u.hyperE=1e40;R.tick(w,.25);if(!gone&&own[0].sys==null){gone=w.time;assert.equal(h.sys,8);}if(gone&&h.sys===8)assert.ok(late.every(u=>!u.unled),'at '+w.time);if(gone&&h.sys!=null&&h.sys!==8)here=w.time;}
+ assert.ok(gone,'the master left');assert.ok(here,'the slaves came after him');assert.equal(h.sys,own[0].sys);R.tick(w,.25);assert.ok(late.every(u=>u.sys===h.sys));assert.equal(h.circuitFollow,undefined);
+});
+test('a wrecked compartment kills only those at its posts that no circuit holds',()=>{
+ const lost=key=>{const {w,own,us}=world([[key]],{designs:[]}),u=us(own[0])[0],i=u.p.modules.findIndex(m=>m.crew>500),was=u.crew;C.combatModuleDamage({rand:()=>.5,out(){},ev(){}},u,i,1e12,1,'fire');return [was-u.crew,u.p.modules[i].crew,u.p.crewNeed/(u.p.crewNeed+(u.p.circuitCrew||0))];};
+ const [dead,posts,share]=lost('slave');assert.ok(Math.abs(dead-posts*.7*share)<1,`${dead} of ${posts}`);
+});
 test('a master lost while they make ready: the others go, his slaves stay',()=>{
  const {w,own,by,run}=world([['master','slave','munificent']],{gap:4000000});assert.ok(R.orderJump(w,own[0].id,7).ok);run(1);sink(w,by('master00'));run(.5);
  assert.equal(own[0].units.map(id=>w.units.get(id)).filter(u=>!u.dead).map(u=>u.name).join(),'munificent02');assert.ok(own[0].spool);assert.ok(by('slave01').unled);assert.notEqual(by('slave01').group,own[0].id);
@@ -103,6 +112,7 @@ test('a droid crew: the same posts, two in a hundred people, no quarters for the
  assert.equal(C.deserialize(J(C.serialize(b))).crewKind,'droid');assert.equal('crewKind' in J(C.serialize(a)),false);assert.ok((B.habit??1)>=(A.habit??1),"more room for each of the people");
  for(const k of Object.keys(data.designs))assert.ok(!data.blueprints?.[k]?.crewKind,k+': the shipped designs keep their people until the user chooses');
 });
+test('no slave in a fleet the game puts together itself',()=>{const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),f=app.slice(app.indexOf('function voyAutoOrbat('),app.indexOf('function voyAutoOrbat(')+900);assert.equal((f.match(/circuitNeedsMaster/g)||[]).length,2);});
 test('the screens: the setup, the sortie and the missions all ask for the master',()=>{
  const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.ok((app.match(/voyCircuitWhy\(/g)||[]).length>=5);for(const s of ['data-circuit-id','data-circuit-role','data-crew-kind'])assert.ok(app.includes(s),s);
 });
