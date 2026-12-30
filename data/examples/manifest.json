@@ -1090,16 +1090,16 @@
   },
   "dreadnaught_katana": {
    "combat": {
-    "sha256": "608ecca50ae32096df0fbd33f8ba528657b8bd4e525e2ebe83cd9a990da038dc"
+    "sha256": "52cbc0f809289e60d3d7c852ecce058bcb31d9ac18768e8b159518912f9a705d"
    },
    "design": {
-    "sha256": "c3590077c18bd439cf13c812b3e9dba04b6999861b5f37a36708adc3d5c49453",
-    "jsonSha256": "dca01fb814a12cbccfc1534c0e4debb36c24437c798175859889d5a92cc437af",
-    "blueprintSha256": "00bbc36776b30d7d3179608080c988376cec61ee05da4a29504618ca5177dcfb"
+    "sha256": "dce1291484ca1b7ab232b8eac6bb25389cb6b15e9cc136a803fc43626d6efeef",
+    "jsonSha256": "6473f68529c7ff379fccf4bf2c0258f3ef43f4e2a52e1846e81270208b53e59f",
+    "blueprintSha256": "a36edaf77bad82d0c861ceaf0347afb80071cb4139f8ed4aa8d38cb48199637e"
    },
    "prepared": {
-    "sha256": "3962d973de35b632900fd0aa87ca99e4cb42bdf9087a113abdf4a720ffa7b615",
-    "jsonSha256": "863ad79392369d872359e4f79e315c270c9a3e85e7e8b526ed06e48543eae259"
+    "sha256": "2ce0033f551d0acb72abe7b53055a4414d1db4e7b85323ab2c81e462bd1b70f2",
+    "jsonSha256": "efb2b94ec17d9144dec2e2650e8e1bd277b989c2214400d5fe2950a19108a8d1"
    },
    "listing": {
     "name": "Dreadnought-class Heavy Cruiser (Katana Fleet)",
@@ -1782,16 +1782,16 @@
   },
   "katana": {
    "combat": {
-    "sha256": "45cbc253eace254afa188cdc548f19d08fa73207feb9ab4508ea1d5e10400531"
+    "sha256": "842cb9ee898a34e284861cc281cf33c409368d3bc7e3207edfb10eca1d4c05cc"
    },
    "design": {
-    "sha256": "02a373c9da04926d4c5b440218d68b87e69ad07d0fc82828d676e8589824c869",
-    "jsonSha256": "95c45cfe0fa39fa150bb483e4ea258c1d97703f8a22f04bbe91bed29b7c0511e",
-    "blueprintSha256": "87d4eec685607e6a71edc92ae744a9005c3289fdb295c0391b0e4870de7bab76"
+    "sha256": "02383b479b603963ab97777561993198b904f3545543faf21a80fef9433b5e14",
+    "jsonSha256": "336fdd0ad183cc062e263c726aecf8bc2277f626171904f3913675ca278c65b4",
+    "blueprintSha256": "5d531cdc763d7a02f0ba183124a33759fe1d7fc0dbe3521fea9f8b8b8f8d7ea7"
    },
    "prepared": {
-    "sha256": "ee51902a7118479fb01863b6a77d63fffb395037212020855eb44d4bc4a11e65",
-    "jsonSha256": "4cc70074c3cb4e1f3b70483285258e88cf09561cc8b716c20c3d8e5e5aaf968a"
+    "sha256": "7b316fbbeacd49b9b930e4b56d81add59fa7c2d0e25781d1df16497d180fd28a",
+    "jsonSha256": "c980e5d06cee3d27ba3204663a3d05df885422edbe208ee5211511bef2966047"
    },
    "listing": {
     "name": "Katana (Dreadnought-class, Katana Fleet Flagship)",

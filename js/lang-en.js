@@ -17469,6 +17469,8 @@ Object.assign(root.KS_EN.messages,{
  // 2026-12-31 docs/slave-circuit-2026-12-31.md
  "従属回路": "Slave Circuit",
  "艦と艦を結び、乗員の持ち場の大半をまとめて受け持つ装置。世代で仕組みが変わります。第1・第2世代は「親」と「子」：容積 2 m³ ごとに 1 名分を持ち場の 86% まで受け持ちますが、子の艦は同じIDの親が近くにいないと動けず、単艦では出撃できません。第3世代からは親がなく、同じIDの艦どうしが対等に網を作ります：容積 5 m³ ごとに 1 名分を 95% まで受け持ち、最後の 1 隻になっても自分で戦い続けます。": "Ties ships together and runs most of their crew posts from one computer. How it works depends on its generation. Generations 1 and 2 have a master and slaves: each 2 m³ takes over one post, up to 86% of them, but a slave cannot act without a master of the same ID near by and cannot sail alone. From generation 3 there is no master, and ships of one ID form a network of equals: each 5 m³ takes over one post, up to 95%, and even the last ship left fights on by itself.",
+ "回路のID": "Circuit ID",
+ "役目": "Role",
  "古い世代：親と子 · 受け持てる持ち場 {0} 名分 · 消費電力 {1}": "Older generation: master and slaves · Replaces {0} crew · Power {1}",
  "新しい世代：親のない網 · 受け持てる持ち場 {0} 名分 · 消費電力 {1}": "Newer generation: a network without a master · Replaces {0} crew · Power {1}",
  "古い世代：親と子": "Older generation: master and slaves",
