@@ -7528,7 +7528,7 @@ function titleHoloShow() {
   const box = $('#titleHolo'), v = box?.querySelector('video'), F = window.KSFilm; if (!box || !v || !F) return;
   if (!titleVisible()) { F.stop(v); titleHolo.key = null; box.hidden = true; return; } if (!F.entered) { F.after(titleHoloShow); return; }
   const at = titleHolo.key ? null : `data/title/holo/${titleHolo.key = titleHoloPick()}`; box.hidden = !!titleState.panel;
-  if (at) { box.style.backgroundImage = `url("${at}.webp")`; box.dataset.ship = titleHolo.key; if (!box.hidden) F.play(v, at); } else if (box.hidden) v.pause?.(); else if (v.firstChild) F.resume(v); else F.play(v, `data/title/holo/${titleHolo.key}`);
+  if (at) { box.style.backgroundImage = `url("${at}.webp")`; box.dataset.ship = titleHolo.key; if (!box.hidden) F.play(v, at); } else if (box.hidden) F.stop(v)/* a window lies over it, and a design may be opened from there: its memory is given back first */; else if (v.firstChild) F.resume(v); else F.play(v, `data/title/holo/${titleHolo.key}`);
 }
 function showTitle(panel) {
   const t = $('#title'); if (!t) return;
