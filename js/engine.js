@@ -1843,8 +1843,8 @@ function post(msg, transfer) {
 // after another (makeShip above) and one design at a time: none of them lives on, and the Worker of the design screen goes on with its own ship.
 let heavy = null, making = Promise.resolve();
 const MAKE_BOX = 'ks-handover-2';
-async function makeApart(payload, pace) {
-  const kept = await request('fleet', {...payload, slim: true, keptOnly: true}); if (kept.src !== 'none') return kept;
+async function makeApart({lean, ...payload}, pace) {
+  const kept = await request('fleet', {...payload, ...(lean ? {lean} : {slim: true})/* lean: from the ship on the design screen, and nothing is kept of it; what is made here is kept, for the Worker that stays takes it from the device */, keptOnly: true}); if (kept.src !== 'none') return kept;
   const boot = () => { const factory = globalThis.KSBoot?.createBackgroundWorker; return factory ? factory.call(globalThis.KSBoot) : bootWorker(sources); }, key = Math.random().toString(36).slice(2) + Date.now().toString(36), gen = 1;
   let w = await boot(), id = 0, lost = false;
   const say = (m, types, ms) => new Promise((resolve, reject) => {

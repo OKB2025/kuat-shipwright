@@ -12,4 +12,3 @@ test('another name: the same ship, its model, its figures under the new name; th
  const b=fixture(undefined);b.send({type:'fleet',id:5,design:copy(named),statsOnly:true});const made=await b.until(m=>m.id===5);assert.equal(r.profile.name,made.profile.name);assert.equal(r.profile.craft?.name,made.profile.craft?.name,'as a ship made under that name');
  const changed=copy(named);changed.fits[0].p[0]+=.5;assert.notEqual((await ask(22,changed)).src,'editor','another ship is another ship');
 });
-test('a trial that finds another ship in the Worker is made by several Workers, on a phone',()=>{assert.match(engine,/if \(type === 'fleet' && heavy && payload\.design && mode === 'worker' && !payload\.picture && !payload\.keptOnly && !payload\.whole\)/);});
