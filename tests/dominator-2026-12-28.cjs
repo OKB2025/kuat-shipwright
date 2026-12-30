@@ -27,7 +27,7 @@ test('four spheres of the shared projector, one to a globe, and the widest well 
 test('opened as the game opens it every gun keeps its seat, and the stored figures carry no bad warning',()=>{
  const w=P.displayStats.warnings;assert.ok(Array.isArray(w),'the warnings are stored');assert.deepEqual(copy(w.filter(x=>x.lv==='bad'||x.lv==='warn')),[]);
  const stored=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',KEY,'design.json.gz'))));assert.deepEqual((stored.fits||stored.design?.fits).filter(f=>f.float).map(f=>f.id),[]);near(P.displayStats.allGunVolleyTT,3240,1,'all its guns fire, TT');
- assert.ok(read('index.html').includes('ドミネーター級の作例も、作者の許可を得て'),'credited');assert.ok(read('js/lang-en.js').includes('"'+d.name+'":'),'its name in English');
+ assert.match(read('index.html'),/data-credit="ships-fractalsponge"[^\n]*ドミネーター級/,'credited');assert.ok(read('js/lang-en.js').includes('"'+d.name+'":'),'its name in English');
 });
 test('in the menu\'s fleet battle it reaches a lane from the middle of the system and pulls out what passes, where the 418 does not reach',()=>{
  for(const [key,hit] of [[KEY,true],['immobilizer418',false]]){

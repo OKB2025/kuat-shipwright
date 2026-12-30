@@ -128,6 +128,7 @@ function installScreenshotKeyboard(f,mode){
   source=app.slice(begin,finish+'},true);'.length);
   f.run(app.match(/const TRIAL_KEYS=.*?;/)[0]);
   f.run(app.match(/const TRIAL_HOLD=.*?;/)[0]);
+  f.run('globalThis.OPR={open:false}');/* 2026-12-30 the plan before a battle has keys of its own (js/app.js OPR): shut here */
   f.run(`const commands=[];trial.keys=new Set();trial.spectate=false;trial.tele=1;
     function trialKeyStick(){}function voySpectateKey(){return false;}
     function trialCommand(cmd){commands.push(cmd);if(cmd==='tele+')trial.tele++;if(cmd==='tele-')trial.tele--;}`);

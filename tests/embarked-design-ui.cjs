@@ -11,7 +11,7 @@ function harness(){
  const sh={air:[]},setup={editing:'carrier'},voy={setup,saves:records.slice(),sel:{wing:null}},fleet={saves:[],assets:new Map()},Store={list:async()=>records};
  const R={RULES:{maxSquadSize:72},ROLE_NAME:{fighter:'戦闘機',transport:'輸送機'},CRAFT:{tie_ln:{name:'TIE',role:'fighter',cost:12}},registerDesignCraft:d=>{const k='custom-'+d.name;R.CRAFT[k]={name:d.name,role:'fighter',design:true,snapshot:d};return k;},craftCost:k=>R.CRAFT[k]?.cost||1,WING_PHASE:{docked:'待機'}};
  const C={DESIGN_FACTIONS:{any:'全陣営'},clamp:(n,lo,hi)=>Math.max(lo,Math.min(n,hi)),designCraftSnapshot:(design,stats,ref)=>({ref,name:design.name,dims:[12,8,4],craft:{role:'fighter',speed:1200,aa:1,strike:12,armor:1},blueprint:design})};
- const voyFindShip=id=>id==='carrier'?{sh}:null,voyOrbatSheet=()=>renders++,voyObChanged=()=>saves++,toast=t=>messages.push(t),voyWingOrderText=()=> '待機';
+ const LocalExamples={sha:()=>'',at:()=>'here'};/* 2026-12-30 every design says whether it is on the device */const voyFindShip=id=>id==='carrier'?{sh}:null,voyOrbatSheet=()=>renders++,voyObChanged=()=>saves++,toast=t=>messages.push(t),voyWingOrderText=()=> '待機';
  const fleetAsset=async source=>{assetCalls.push(source);if(assetJob)return await assetJob;return {design:{name:source},stats:{}};};
  const eventListeners={},eventRoot={addEventListener:(name,fn)=>eventListeners[name]=fn},$=()=>eventRoot,voyEdOb=()=>({});
  `,c);
@@ -24,7 +24,7 @@ function harness(){
 }
 
 test('embark catalog offers every saved class plus the current design without preparing assets',()=>{
- const h=harness(),options=h.run('voyEmbarkedDesignOptions(null)');
+ const h=harness(),options=h.run('voyCraftOptions(()=>"",null,voyOwnCraft())+voyEmbarkedDesignOptions(null)');/* 2026-12-30 the saved ones stand in the one list of craft */
  assert.match(options,/dsn:save:fighter/);assert.match(options,/dsn:save:corvette/);assert.match(options,/dsn:current/);
  assert.equal(h.run('assetCalls.length'),0);
 });
