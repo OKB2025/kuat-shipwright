@@ -741,6 +741,7 @@ async function goOn(gen) {
 // What of the skin is open to view is the longest part of the shapes and lets go of the most: it is found first, a stretch at a time, and the shapes are made and sent by the next Worker, or the page would take them in on top of all of it.
 async function skinPass(job, t0, more) {
   more.f = more.f && await more.f; if (!Object.values(more.d.flags).some(Boolean)) return true;
+  if (!apartFrom && await passApart(job, 'skin', t0, more, 1)) return false;/* its rooms were long work already (952 guns against them: 40 s) */
   if (!apartFrom && !(job.apartMs >= 0) && job.state.length >= SKIN_REST_TEXT) { await new Promise(r => setTimeout(r, Math.max(SKIN_REST, job.pace?.rest || 0))); if (queue.some(j => j.type === 'update')) { supersede(job); return false; } }
   for (let whole = false; !whole;) {
     C.syncCompartments(ship); whole = C.withDesignHeld(ship, () => C.surveySkin(ship, job.skinMs ?? (apartFrom ? Math.max(SKIN_FIRST, paceOf(job) * .7 - worked()) : SKIN_FIRST), job.skinMs == null && !!apartFrom)); await phaseYield();
