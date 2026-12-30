@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       max-parallel: 5
       matrix:
-        group: [land, port]
+        group: [take0, take1, take2, take3, take4]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -32,4 +32,4 @@ jobs:
           (python3 -m http.server --directory $D 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
           sleep 1
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules" GROUP=${{ matrix.group }} PIC_LOG=1
-          case $GROUP in take*) node scripts/ship-pictures.cjs --out out --take all --part ${GROUP#take}/4;; *) node .github/ui-shots/flow.cjs http://127.0.0.1:8765/;; esac
+          case $GROUP in take*) node scripts/ship-pictures.cjs --out out --take aat,aril_freighter,at_ar,at_rt,at_st_a,broadsword_mavr,broadsword_mavr_rail,c9979_lander,cr90,dreadnaught_vwing,enforcer,gladiator,hag,hcvw_a6,ig_227,imperial2,jtype327,kontos,lambda_shuttle,marauder,munificent,nebulon_b_imperial,procursator,recusant,scythe_havr,sheathipede_shuttle,spha_t,tector,tie_in_remodel,trade_light_freighter,v_wing_remodel,vigil,yt1300,arquitens_republic,victory_republic --part ${GROUP#take}/5;; *) node .github/ui-shots/flow.cjs http://127.0.0.1:8765/;; esac
