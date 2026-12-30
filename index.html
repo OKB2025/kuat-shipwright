@@ -1768,15 +1768,17 @@ const run = (src) => { const s = document.createElement('script'); s.textContent
 // a phone play sound, so the title music can begin with it. Automated browsers skip it (tests and screenshots see
 // the menu at once) unless the address asks for it with ?splash.
 // ---------- the films of the first screens (2026-12-30, docs/title-film-2026-12-30.md) ----------
-// play: base + '-av1.mp4' (smaller) where the device's own circuit decodes it, else base + '.mp4' (decoding AV1 by calculation took some 800 MB more in a test browser), muted and without end; shown (class on) once it runs. The still picture under it stays where a film should not run (less motion, less
+// play: base + '-av1.mp4' (smaller) where the device's own circuit decodes it, else base + '.mp4' (decoding AV1 by calculation took several hundred MB more in a test browser), muted and without end; shown (class on) once it runs. The still picture under it stays where a film should not run (less motion, less
 // data asked for) or may not (a phone that saves power). stop gives back what it holds. entered: the title screen has been left for the menu; after(f): f is called then.
 window.KSFilm = (() => {
   let av1 = false; try { navigator.mediaCapabilities?.decodingInfo({type: 'file', video: {contentType: 'video/mp4; codecs="av01.0.05M.10"', width: 1280, height: 720, bitrate: 700000, framerate: 24}}).then(r => { av1 = !!(r.supported && r.smooth && r.powerEfficient); }, () => {}); } catch (e) {}
   const now = new Set(), wait = new Set(), calm = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !!navigator.connection?.saveData;
   const run = v => { try { const p = v.play(); p?.catch?.(e => { if (e?.name === 'NotAllowedError') stop(v); }); } catch (e) {} };
-  function stop(v) { if (!v) return; now.delete(v); v.classList?.remove('on'); if (!v.firstChild) return; try { v.pause(); v.replaceChildren(); v.removeAttribute('src'); v.load(); } catch (e) {} }
+  let next = null;/* one film is decoded at a time: a second one waits until the first is stopped */
+  function stop(v) { if (!v) return; if (next?.[0] === v) next = null; now.delete(v); free(v); if (next && !now.size) { const n = next; next = null; play(...n); } }
+  function free(v) { v.classList?.remove('on'); if (!v.firstChild) return; try { v.pause(); v.replaceChildren(); v.removeAttribute('src'); v.load(); } catch (e) {} }
   function play(v, base) {
-    if (!v?.canPlayType || calm()) return false; stop(v); v.muted = v.defaultMuted = v.loop = v.playsInline = true;
+    if (!v?.canPlayType || calm()) return false; for (const o of now) if (o !== v && o.isConnected) { next = [v, base]; return true; } now.clear(); free(v); v.muted = v.defaultMuted = v.loop = v.playsInline = true;
     for (const [end, codec] of [...(av1 ? [['-av1.mp4', 'av01.0.05M.10']] : []), ['.mp4', 'avc1.640020']]) { const s = document.createElement('source'); s.type = `video/mp4; codecs="${codec}"`; s.src = base + end; v.appendChild(s); }
     if (!v._ksFilm) { v._ksFilm = true; v.addEventListener('playing', () => v.classList.add('on')); } now.add(v); v.load(); run(v); return true;
   }
