@@ -39,7 +39,9 @@ const FLEETS=`designs:['procursator','munificent'].map(k=>({key:k,name:k,faction
 const setup=`voySetup0={own:'empire',foe:'rebel',seed:77,region:'kuat',sel:{},siege:null,rocks:null,field:Rts.normalizeField({})}`;
 test('what is chosen goes into the battle, and only that',()=>{
  run(`var ${setup};mm.mode='fleet';mm.kind='yard';mm.era='cw';mm.fleetSys='fondor';mm.own='republic';mm.role='def'`);
- let s=run('ppApply(voySetup0)');assert.equal(s.region,'fondor');assert.deepEqual([s.own,s.foe,s.siege,s.rocks],['republic','cis',null,null]);assert.equal(s.field.world,true);
+ let s=run('ppApply(voySetup0)');assert.equal(s.region,'fondor');assert.deepEqual([s.own,s.foe,s.rocks],['republic','cis',null]);assert.equal(s.field.world,true);
+ // 2026-12-31 where docks stand by themselves the yard itself is fought for, with the first of its aims until another is chosen (docs/yard-targets-2026-12-30.md); before: s.siege null
+ assert.deepEqual([s.siege.yard,s.siege.attacker,s.siege.base??null],['raze',1,null]);s=run("mm.goal='berth';ppApply(voySetup0)");assert.equal(s.siege.yard,'berth');assert.equal(run("mm.goal='';mm.fleetSys='sluisvan';ppApply(voySetup0).siege"),null,'a yard without such docks: an ordinary battle over it');run("mm.fleetSys='fondor';ppApply(voySetup0)");
  // the battle is fought at the world itself (before: at the middle of its main route, a neighbour more often than not)
  assert.equal(run(`{const w=Rts.createWorld({region:'fondor',seed:77,field:voySetup0.field,sides:[{faction:'republic'},{faction:'cis'}],${FLEETS}});w.sector.systems[w.field.sys].gal}`),'fondor');
  s=run("mm.kind='rocks';mm.fleetSys='geonosis';ppApply(voySetup0)");assert.equal(s.rocks.where,'belt');s=run("mm.kind='';mm.fleetSys='naboo';ppApply(voySetup0)");assert.equal(s.rocks,null,'the rocks this page put there go again');
