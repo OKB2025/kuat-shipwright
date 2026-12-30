@@ -2810,6 +2810,7 @@ function newSaveId() {
   return 'ship-' + (globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)));
 }
 function restore(json) {
+  if (typeof stepText === 'function') json = stepText(json);
   // Undo keeps the editor's objects (and their caches) and patches the design.
   const kept = typeof keptResults !== 'undefined' ? keptResults.get(json) : null, before = view && !kept ? JSON.parse(JSON.stringify(ship,(key,value)=>key.startsWith('_')?undefined:value)) : null;
   const state = JSON.parse(json);let src;
@@ -2865,8 +2866,8 @@ function resultsNow() {
 }
 function keepResults(step, kept) {
   if (!kept) return; keptResults.delete(step); keptResults.set(step, kept);
-  let sum = 0; for (const q of keptResults.values()) sum += q.bytes;
-  const phone = heavyPage(); for (const [k, q] of keptResults) { if (keptResults.size <= (phone ? 0 : 1) || keptResults.size <= KEPT_STEPS && sum <= (phone ? KEPT_PHONE : KEPT_BYTES)) break; keptResults.delete(k); sum -= q.bytes; }
+  const phone = heavyPage(), weight = (k, q) => q.bytes + (phone ? k.length * 2 : 0)/* 2026-12-30 the step's own text, held as the key */; let sum = 0; for (const [k, q] of keptResults) sum += weight(k, q);
+  for (const [k, q] of keptResults) { if (keptResults.size <= (phone ? 0 : 1) || keptResults.size <= KEPT_STEPS && sum <= (phone ? KEPT_PHONE : KEPT_BYTES)) break; keptResults.delete(k); sum -= weight(k, q); }
 }
 // The design has been put back to a step (restore, after touch): its kept results are shown as the answers of this generation. False: there are none, the Worker works it out.
 function showKept(kept) {
@@ -2912,8 +2913,28 @@ function endDrag() {
 function undo() { if(typeof shpSettle==='function')shpSettle();if(typeof designUIEditSession==='function'&&designUIEditSession()){endDrag();if(undoStack.length<=designUIEditSession().undo.length)return;} if (!undoStack.length) return; if (typeof stepAside === 'function') stepAside(redoStack); else redoStack.push(snap()); lastOp = '元に戻す'; const step = undoStack.pop(); if (typeof dsMarkUndone === 'function') dsMarkUndone(); restore(step); }
 function redo() { if(typeof shpSettle==='function')shpSettle();if (!redoStack.length) return; const clean = typeof dsDirty === 'function' && !dsDirty(); if (typeof stepAside === 'function') stepAside(undoStack); else undoStack.push(snap()); lastOp = 'やり直し'; const step = redoStack.pop(); if (typeof dsMarkRedone === 'function') dsMarkRedone(clean); restore(step); }
 function stepAside(stack) { const had = resultsNow(), now = snap(); stack.push(now); keepResults(now, had); }
+// 2026-12-30 (docs/undo-weight-2026-12-30.md) Every step is the whole design as text: 2.6 MB for an MC-70 (two bytes a letter as soon as one of them is Japanese), 150 MB for the 60 steps that are kept. All but the last STEP_WHOLE of a stack are therefore put
+// by as what is different from the step before (to: that one; a, b: how many letters at its beginning and at its end are the same; own: what stands between them, as bytes, for a piece cut out of a text would keep the whole of it), or, every STEP_CHAIN
+// steps and where little is the same, as the whole text in bytes. stepText gives the text of either.
+const STEP_WHOLE = 2, STEP_CHAIN = 8, STEP_LEAST = 50000/* letters: a small design's steps stay as they are */;
+let stepLast = null;/* the step put by last, with its text: the next one is compared with it */
+function stepText(step) {
+  if (typeof step === 'string' || !step) return step; const chain = [], read = new TextDecoder(); let q = step; for (; typeof q !== 'string' && q.to; q = q.to) chain.push(q);
+  let text = typeof q === 'string' ? q : read.decode(q.own); while (chain.length) { const p = chain.pop(); text = text.slice(0, p.a) + read.decode(p.own) + text.slice(text.length - p.b); } return text;
+}
+function stepPacked(text, before) {
+  const pair = c => c >= 0xd800 && c < 0xe000/* half a letter: it is not cut there */; let q = null;
+  if (before && (before.depth || 0) < STEP_CHAIN) {
+    const was = stepLast?.step === before ? stepLast.text : stepText(before), n = Math.min(was.length, text.length); let a = 0, b = 0;
+    while (a < n && was.charCodeAt(a) === text.charCodeAt(a)) a++; while (b < n - a && was.charCodeAt(was.length - 1 - b) === text.charCodeAt(text.length - 1 - b)) b++;
+    while (a > 0 && pair(text.charCodeAt(a - 1))) a--; while (b > 0 && pair(text.charCodeAt(text.length - b))) b--;
+    if (text.length - a - b < text.length / 3) q = {to: before, a, b, own: new TextEncoder().encode(text.slice(a, text.length - b)), depth: (before.depth || 0) + 1};
+  }
+  q ||= {own: new TextEncoder().encode(text), depth: 0}; if (stepText(q) !== text) return text; stepLast = {step: q, text}; return q;
+}
+function stepsPack(stack) { if (typeof TextEncoder === 'undefined') return; for (let i = 0; i < stack.length - STEP_WHOLE; i++) if (typeof stack[i] === 'string' && stack[i].length >= STEP_LEAST) stack[i] = stepPacked(stack[i], typeof stack[i - 1] === 'object' ? stack[i - 1] : null); }
 function undoTrim() { const step = undoStack.shift(); if (typeof dsMarkTrimmed === 'function') dsMarkTrimmed(step); }
-function updateUndo() { if (typeof dsMarkButton === 'function') dsMarkButton(); const session=typeof designUIEditSession==='function'?designUIEditSession():null;$('#btnUndo').disabled = !undoStack.length||!!session&&undoStack.length<=session.undo.length; $('#btnRedo').disabled = !redoStack.length; }
+function updateUndo() { if (typeof stepsPack === 'function') { stepsPack(undoStack); stepsPack(redoStack); if (!undoStack.length && !redoStack.length) stepLast = null; } if (typeof dsMarkButton === 'function') dsMarkButton(); const session=typeof designUIEditSession==='function'?designUIEditSession():null;$('#btnUndo').disabled = !undoStack.length||!!session&&undoStack.length<=session.undo.length; $('#btnRedo').disabled = !redoStack.length; }
 function updateName() { const el = $('#shipName'); el.textContent = ship.name; el.setAttribute('aria-label', T('艦名と設計図')); }
 // Performance figures arrive from the engine after each edit settles.
 function scheduleStats(delay) {
@@ -6177,7 +6198,7 @@ function designUIMetrics(){
 // reason: 直す selects it; 元に戻す takes back the edit that put it there or moved it, when that was the last one; after other edits only the part itself is taken off (外す). Saving and launching keep their rules.
 const designFault={shut:'',key:'',html:''};
 function designFaultText(item,list){return (list==='fits'?T(C.FITS[item.k]?.name||item.k):T(C.partLabel(item)))+' #'+item.id+'：'+T(C.placementFailureRecord?.(item)?.error||item._placementFailureMessage||'配置の計算で問題が見つかりました。位置や接続を修正してください。');}
-function designFaultLast(item,list){const step=undoStack[undoStack.length-1];if(!step)return false;try{const was=JSON.parse(step)[list]?.find(q=>q.id===item.id);return !was||C.placementPendingInputKey(was)!==C.placementPendingInputKey(item);}catch(e){return false;}}
+function designFaultLast(item,list){const step=undoStack[undoStack.length-1];if(!step)return false;try{const was=JSON.parse(typeof stepText==='function'?stepText(step):step)[list]?.find(q=>q.id===item.id);return !was||C.placementPendingInputKey(was)!==C.placementPendingInputKey(item);}catch(e){return false;}}
 function designFaultBar(stage){
  const el=$('#designFaultBar');if(!el)return;const rows=(stage.failed||[]).map(t=>({list:t.list,item:selFind(t.list,t.id)})).filter(r=>r.item),session=designUIEditSession(),on=rows.length>0&&fleet.mode==='design'&&!trial.on&&!session&&!titleVisible();
  const key=on?rows.map(r=>r.list+r.item.id+r.item.placement?.validationSourceKey).join():'';if(!on||designFault.shut===key){el.hidden=true;designFault.key='';return;}el.hidden=false;const at=key+'|'+undoStack.length;if(designFault.key===at)return;designFault.key=at;
@@ -6594,7 +6615,7 @@ function dsItemHTML(q){
 function dsMarkSync(q){
  if(!q){dshelf.mark=null;return;}/* closed, or a window over it: what is done there is not the part's */
  const ids=[q.list+q.it.id,...['parts','fits'].flatMap(l=>[...(st.multi?.[l]||[])].map(id=>l+id))],m=dshelf.mark,came=dshelf.came;dshelf.came=null;if(m&&m.ship===ship&&m.ids.some(id=>ids.includes(id))){m.ids=ids;if(m.at>undoStack.length)m.at=undoStack.length;return;}
- let at=undoStack.length;if(came){const has=s=>!s.endsWith(`"_historySaveId":${JSON.stringify(ship.saveId)}}`)/* the design that was open before this one */||new RegExp(`"id":${q.it.id}[,}]`).test(s),far=came==='put'?0:at-1;/* a gun put on may have been turned since, by its heading */for(let i=at-1;i>=Math.max(0,far);i--)if(!has(undoStack[i])){at=i;break;}}
+ let at=undoStack.length;if(came){const has=s=>!s.endsWith(`"_historySaveId":${JSON.stringify(ship.saveId)}}`)/* the design that was open before this one */||new RegExp(`"id":${q.it.id}[,}]`).test(s),far=came==='put'?0:at-1;/* a gun put on may have been turned since, by its heading */for(let i=at-1;i>=Math.max(0,far);i--)if(!has(typeof stepText==='function'?stepText(undoStack[i]):undoStack[i])){at=i;break;}}
  dshelf.mark={ship,ids,at,past:0,before:null,made:at<undoStack.length};
 }
 // The part now open is one that was put on or copied a moment ago.
