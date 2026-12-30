@@ -32,6 +32,6 @@ test('from a design to all of its family, the saved ones and the examples togeth
 });
 test('in 艦の設定 a design is put beside another, or taken out, and what stands beside it is said',()=>{
  saves([row('m','私のインペリアル',{family:'ex:isd'}),row('n','一人')]);run("var s=C.newShip(Object.assign({},C.HULLS.wedge),'試し');s.saveId='m';s.family='ex:isd';ship=s;");
- let h=run('familyEditorHTML()');assert.match(h,/data-yardfamilyout/);assert.match(h,/＋5</);assert.ok(!/value="imperial"/.test(h),'not offered again');assert.ok(/value="save:n"/.test(h)&&/value="venator"/.test(h)&&!/value="tie_sa"/.test(h));assert.match(h,/data-yardoneoff="0" aria-pressed="true"/);
+ let h=run('familyEditorHTML()');assert.match(h,/data-yardfamilyout/);assert.match(h,/＋6</);assert.ok(!/value="imperial"/.test(h),'not offered again');assert.ok(/value="save:n"/.test(h)&&/value="venator"/.test(h)&&!/value="tie_sa"/.test(h));assert.match(h,/data-yardoneoff="0" aria-pressed="true"/);
  run("ship.family='f:1';ship.oneOff=true");h=run('familyEditorHTML()');assert.ok(!/yardfamilyout/.test(h));assert.match(h,/data-yardoneoff="1" aria-pressed="true"/);
 });
