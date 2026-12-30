@@ -10,7 +10,7 @@ const own = (b, side) => b.units.filter(u => u.side === side && u.n > 0 && u.lan
 test('the battalion has the vehicles and men it had: two companies of infantry with the heavy tanks, a third that follows, and the fast tanks by themselves', () => {
  const r = G.makeArmy('empire', 'empireArmy'), C = r.battalions.flatMap(b => b.companies), n = {};for (const c of C) for (const [k, m] of Object.entries(c.vehicles)) n[k] = (n[k] || 0) + m;
  assert.equal(G.wholeOf('empireArmy'), 554);assert.deepEqual([n.dv_scythe_havr, n.dv_sabre_tank, n.dv_broadsword_mavr, n.dv_chariot_lavr_turret, n.dv_chariot_lavr_apc], [8, 12, 24, 18, 18]);
- const by = k => C.find(c => c.name === k);assert.deepEqual(plain(by('第1戦闘中隊').vehicles), plain(by('第2戦闘中隊').vehicles));assert.ok(by('第1戦闘中隊').vehicles.dv_scythe_havr === 4 && by('第1戦闘中隊').squads && !by('第3戦闘中隊').vehicles.dv_scythe_havr && by('第3戦闘中隊').squads);
+ const by = k => C.find(c => c.name === k);assert.deepEqual(plain(by('第1突撃中隊').vehicles), plain(by('第2突撃中隊').vehicles));assert.ok(by('第1突撃中隊').vehicles.dv_scythe_havr === 4 && by('第1突撃中隊').squads && !by('第3突撃中隊').vehicles.dv_scythe_havr && by('第3突撃中隊').squads);
  const q = by('快速戦車中隊');assert.deepEqual(plain(q.vehicles), {dv_sabre_tank: 12, dv_chariot_lavr_turret: 6});assert.equal(q.troops, 0);assert.equal(q.task, 'reserve');assert.ok(C.every(c => c === q || !c.task));
 });
 test('the fast tanks wait behind those in front until an objective is taken, then go through the gap at what lies behind', () => {

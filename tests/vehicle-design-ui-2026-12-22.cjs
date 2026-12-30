@@ -59,5 +59,5 @@ test('an automatic fleet leaves out a vehicle that cannot move, and no ship',()=
  const run=vm.createContext({});vm.runInContext(section('const voyMoves =','\n')+';this.f=voyMoves',run);
  for(const [d,want] of [[{vehicle:true,p:{accel:0}},false],[{vehicle:true,p:{accel:.2}},true],[{p:{accel:0}},true],[{p:{accel:0,cls:{station:true}}},false],[{p:{accel:1,cls:{station:true}}},true]/* 2026-12-27 a station that stays where it is */,[{p:{accel:9}},true],[{},true]])assert.equal(run.f(d),want,JSON.stringify(d));
  assert.equal(app.split('voyPool().filter(voyMoves)').length,3,'both pickers use it');assert.match(app,/shipClass === 'vehicle' \? \{vehicle: true\}/);
- assert.equal((app.match(/craft\?\.speed===0/g)||[]).length,2,'a squadron refuses what has no speed at all, not what rounds to 0 G');
+ /* 2026-12-30 (docs/battle-prep-2026-12-30.md) the design's own load and the 編成 menu's squadrons: the editor inside the battle's preparation is gone */assert.equal((app.match(/craft\?\.speed ?=== ?0/g)||[]).length,2,'a squadron refuses what has no speed at all, not what rounds to 0 G');
 });
