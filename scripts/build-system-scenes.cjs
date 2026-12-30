@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds the compact scene table of the 84 map systems (SYSTEM_SCENES in js/core.js) from the user's table
+// Builds the compact scene table of the map systems (SYSTEM_SCENES in js/core.js) from the user's table of the first 84 and more-worlds.json
 // assets/source/star-systems-atlas/KUAT_SHIPWRIGHT_Star_Systems_84_JA.json.gz (docs/space-hyperspace-spec-2026-11-30.md §3).
 // For each system: the series read (the table's defaultProfile), the scene mode, the body the battle is centred on, its parent
 // (a moon's planet or gas giant), the bodies that orbit the centre (its moons), the background bodies and the landmarks.
@@ -12,8 +12,11 @@ const manifest = JSON.parse(fs.readFileSync(path.join(root, 'assets/source/star-
 const raw = zlib.gunzipSync(fs.readFileSync(file));
 if (crypto.createHash('sha256').update(raw).digest('hex') !== manifest.source_sha256) throw new Error('the table does not match its manifest hash');
 const table = JSON.parse(raw), out = {};
+// 2026-12-30 The worlds put on the map after the user's table was made (docs/clone-wars-worlds-2026-12-30.md), in the same form.
+const more = JSON.parse(fs.readFileSync(path.join(root, 'assets/source/star-systems-atlas/more-worlds.json'), 'utf8')).systems;
+for (const key of Object.keys(more)) if (Object.hasOwn(table.systems, key)) throw new Error(key + ': the user\'s table has it already');
 const body = o => o && {id: o.id, name: o.nameJa || o.nameEn, en: o.nameEn, type: o.type, ...(o.diameterKm > 0 ? {diameterKm: o.diameterKm} : {})};
-for (const [key, s] of Object.entries(table.systems)) {
+for (const [key, s] of Object.entries({...table.systems, ...more})) {
   const series = s.defaultProfile, p = s.profiles[series], scene = p?.scene;
   if (!p || !scene) throw new Error(key + ': no default profile scene');
   const by = new Map(p.objects.map(o => [o.id, o])), focus = by.get(scene.focusId) || null;

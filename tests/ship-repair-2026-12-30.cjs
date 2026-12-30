@@ -39,7 +39,7 @@ test('the damage goes with the ship into the next battle, and a changed design k
  const x=R.mendApply(unit('raider_ii'),{...rec,sec:[1,1],n:3});assert.ok(x.sec.every(q=>q.s<q.max)&&x.mods.every(q=>q===1));
 });
 test('a power’s yards: its home port and the shipyard worlds that are its own; ships queue for the slips',()=>{
- const Y=R.mendYards('empire','gcw','coruscant');assert.ok(Y.some(y=>y.key==='fondor'&&y.slips===8&&y.rate===1)&&Y.some(y=>y.key==='coruscant'));assert.deepEqual(J(R.mendYards('cis','cw','saleucami')).map(y=>y.key),['saleucami']);
+ const Y=R.mendYards('empire','gcw','coruscant');assert.ok(Y.some(y=>y.key==='fondor'&&y.slips===8&&y.rate===1)&&Y.some(y=>y.key==='coruscant'));assert.deepEqual(J(R.mendYards('cis','cw','saleucami').find(y=>y.key==='saleucami')),{key:'saleucami',...J(R.MEND.home)});
  const one=[{key:'a',slips:1,rate:1}],p=R.mendBook(one,[],0,.5,1000),q=R.mendBook(one,[{at:'a',until:p.until}],0,.5,1000);assert.equal(q.from,p.until);assert.equal(q.until,2*p.until);assert.equal(R.mendBook([...one,{key:'b',slips:1,rate:.75}],[{at:'a',until:p.until}],0,.5,1000).at,'b');
 });
 // The mission's side (js/app.js): the ship as it comes home, the slips, the clock.
