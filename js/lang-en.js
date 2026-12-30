@@ -13516,6 +13516,8 @@ Object.assign(root.KS_EN.terms,{
  "装甲大隊": "Armor Battalion",
  "砲兵": "Artillery",
  "連隊砲兵隊": "Regimental Artillery Battery",
+ "旅団砲兵 第1小隊": "Brigade Artillery, 1st Platoon",
+ "旅団砲兵 第2小隊": "Brigade Artillery, 2nd Platoon",
  "装甲強襲戦車隊": "Assault Tank Troop",
  "ヘイルファイア隊": "Hailfire Troop",
  "ホーミング・スパイダー隊": "Homing Spider Troop",
