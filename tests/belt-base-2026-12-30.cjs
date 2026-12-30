@@ -117,3 +117,13 @@ test('a battle without a base has nothing of it', () => {
 test('what the battle says of it is translated', () => {
  for (const s of ['移乗部隊を送る', '小惑星帯の基地', '攻める相手', '奪う', '壊す', '送り込みを止める', '基地の落とし方', '兵を乗せた艦が基地から遠すぎます']) assert.doesNotMatch(T(s), /[ぁ-んァ-ヶ一-龠]/, s);
 });
+
+test('the ring is drawn with rocks up to the battle\'s own, and leaves their place to them', () => {
+ const gfx = fs.readFileSync(path.join(root, 'js/gfx.js'), 'utf8'), app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8'), fs1 = /const FS_BELT = `([\s\S]*?)`;/.exec(gfx)[1];
+ // the squares are turned by true angles, and the renderer has the same ones as the program: side by side, their sides and their ways
+ const ways = [...fs1.matchAll(/stones\(y,V,Z,uAt\[(\d)\],vec2\((-?[\d.]+),(-?[\d.]+)\),e1,e2,rd,L,([\d.]+),([\d.]+),([\d.]+)/g)].map(m => m.slice(1).map(Number)), own = vm.runInNewContext(/const BELT_SQUARES = (\[\[.*?\]\]);/.exec(gfx)[1]);assert.equal(ways.length, own.length);assert.match(fs1, new RegExp(`uniform vec4 uAt\\[${own.length}\\]`));
+ for (const [i, x, y, side, r0, r1] of ways) { assert.ok(Math.abs(Math.hypot(x, y) - 1) < 1e-6, `${x} ${y}`);assert.deepEqual([side, x, y], [...own[i]]);assert.ok(r0 < r1 && 1.17 * r1 < .46, 'a rock stands wholly over its square'); }
+ assert.match(fs1, /uniform vec4 uHole/);assert.match(gfx, /gl\.uniform4f\(p\.u\.uHole/);assert.match(app, /hole:\[tv\.sub\(trial\.battle\.O,trial\.P\),Rocks\.RULES\.R\]/);assert.ok(K.RULES.R > 0);
+ // the rims are smoothed only where rocks are in the picture
+ assert.match(gfx, /gl\.uniform1f\(u\.uRim, opt\.rocks && this\.rocksDrawn \? 1 : 0\)/);
+});
