@@ -1754,7 +1754,7 @@ void main(){
    float far=max(0.02,2.7*(1.0-exp(-uT/9.0))),br=smoothstep(far,far*0.80,r+far*(0.30*(v2(g*2.9/max(0.5,far)*2.5+uQ)-0.5)+0.26*(v2(g*8.0+uQ)-0.5)+0.22*(v2(g*21.0)-0.5)));
    if(br>0.0){float fine=1.0-smoothstep(0.02,0.12,foot);vec2 wg=g+0.16*vec2(v2(g*2.6+uQ)-0.5,v2(g*2.6+uQ+9.0)-0.5),pl=plates(wg*3.6+uQ),lp=lsun.xz*0.05;float out0=smoothstep(far*0.35,far*0.95,r),ck=(1.0-smoothstep(0.0,0.03+0.10*v2(g*7.0),pl.x))*mix(0.35,1.0,out0);
     float ra=v2(vec2(atan(g.y,g.x)*9.0,r*2.2)+uQ),l1=0.55*lumps(wg*7.0+uQ)+0.45*lumps(wg*19.0),l2=0.55*lumps((wg+lp)*7.0+uQ)+0.45*lumps((wg+lp)*19.0),rl=clamp((l1-l2)*2.0,-0.70,0.9);
-    vec3 gr=mix(vec3(0.27,0.20,0.17),vec3(0.80,0.68,0.59),clamp(l1*1.25-0.15+0.5*(ra-0.5)+0.25*(v2(wg*40.0)-0.5)*fine,0.0,1.0))*lit*(0.85+rl);gr*=1.0-0.82*ck;
+    vec3 gr=mix(vec3(0.27,0.20,0.17),vec3(0.82,0.67,0.55),clamp(l1*1.25-0.15+0.5*(ra-0.5)+0.25*(v2(wg*40.0)-0.5)*fine,0.0,1.0))*lit*(0.85+rl);gr*=1.0-0.82*ck;
     float lava=smoothstep(0.75,0.20,r)*(0.35+0.9*v2(g*9.0))*(0.45+0.55*exp(-uT/300.0));gr+=mix(vec3(0.95,0.17,0.02),vec3(1.0,0.62,0.22),clamp(lava-0.45,0.0,1.0))*lava*1.7;gr*=1.0-0.75*day*(1.0-exp(-sw*0.8))*step(0.75,r);
     float ba=br*0.96;c=mix(c,gr,ba/max(1e-4,ba+a*(1.0-ba)*0.35));a=ba+a*(1.0-ba);}}
   // The murk itself: rubble and cooled drops in billows with a lit and a dark side; the open mantle shines through from below, red and without an outline.
@@ -1769,7 +1769,7 @@ void main(){
   float fg=(1.5*exp(-uT/0.5)*exp(-th/(uK*3.0))+0.34*exp(-uT/11.0)*exp(-th/(uK*1.8)))*edge;c=c*a+vec3(1.0,0.62,0.30)*fg*0.55;a=max(a,min(1.0,fg*0.45));
   acc+=c*(1.0-al);al+=a*(1.0-al);}
  // The flash, small and short, and the light of the ball.
- if(uT<60.0){vec3 fc=uN*(1.0+0.07*uK),of=o-fc;float tb=max(0.0,-dot(of,rd));if(tb<tp+0.2*uK){vec3 m=of+rd*tb;float r2=dot(m,m)/(uK*uK),fl=2.6*exp(-uT/0.35)*exp(-r2*9.0)+0.7*exp(-uT/0.5)*exp(-r2*1.6),ball=1.5*exp(-r2*110.0)*exp(-uT/8.0)+0.26*exp(-r2*8.0)*exp(-uT/9.0);
+ if(uT<60.0){vec3 fc=uN*(1.0+0.07*uK),of=o-fc;float tb=max(0.0,-dot(of,rd));if(tb<tp+0.2*uK){vec3 m=of+rd*tb;float r2=dot(m,m)/(uK*uK),fl=2.4*exp(-uT/0.28)*exp(-r2*22.0)+0.45*exp(-uT/0.4)*exp(-r2*3.2),ball=1.5*exp(-r2*110.0)*exp(-uT/8.0)+0.26*exp(-r2*8.0)*exp(-uT/9.0);
    vec3 e=mix(vec3(1.0,0.60,0.28),vec3(1.0,0.96,0.86),clamp(fl+ball*0.6,0.0,1.0))*(fl+ball);float ea=clamp(max(e.r,max(e.g,e.b)),0.0,1.0);acc=acc*(1.0-ea*0.5)+e;al=max(al,ea);}}
  if(al<0.003)discard;vec3 col=acc/max(al,1e-3);col=1.0-exp(-col*1.35);if(uVeil>0.0){gl_FragColor=vec4(col*al*uVeil,1.0);return;}gl_FragColor=vec4(col,al);}
 `;
