@@ -12592,12 +12592,14 @@ function haltLook(){
  let near=null,nd=3e4;for(const e of R.systemUnits(q.w,q.sys)){if(e.side===u.side||C.craftUnit(e)||!R.fighting(e)||!voy3DSeen(e))continue;const d=C.len(e.pos.map((x,i)=>x-u.pos[i]));if(d<nd){nd=d;near=e;}}
  if(near){B.haltSeen=u.id+':'+u.emergencyStop;trial.lookAt={...near,pos:near.pos.slice(),past:true,own:R.systemUnits(q.w,q.sys).filter(e=>e.side===u.side&&e!==u&&!C.craftUnit(e)&&R.alive(e))};}
 }
-// How far to the side the eye goes for that look (rad): he stands right of the middle (the reports and the hit card are on the left), unless one of the ship's own fleet, there already or about to come out, stands between.
+// How far to the side the eye goes for that look (rad): he stands right of the middle (the reports and the hit card are on the left), unless one of the ship's own fleet, there already or about to come out, stands before
+// him: then the nearest side from which none does, or the one from which they cover him least.
 function haltSide(t,c){
- const at=x=>trialApplyT(trial.camF,tv.sub(spaceWorld(x),trial.P)),foe=at(t),th=Math.atan2(-foe[2],-foe[0]),own=(t.own||[]).map(q=>({p:at(q),r:(q.p?.len||0)*.42}));
- for(const k of [.2,.45,.7,-.35,-.6,1,-.9]){const a=th-k,eye=[c.r*Math.sin(c.ph)*Math.cos(a),c.r*Math.cos(c.ph),c.r*Math.sin(c.ph)*Math.sin(a)],way=tv.sub(foe,eye),L=tv.len(way),d=tv.norm(way);
-  if(own.every(q=>{const v=tv.sub(q.p,eye),s=C.clamp(tv.dot(v,d),0,L);return tv.len(tv.sub(v,tv.scale(d,s)))>q.r;}))return k;}
- return .2;
+ const at=x=>trialApplyT(trial.camF,tv.sub(spaceWorld(x),trial.P)),foe=at(t),L=t.p?.len||0,th=Math.atan2(-foe[2],-foe[0]),own=(t.own||[]).map(q=>({p:at(q),L:q.p?.len||0}));let best=.2,least=-Infinity;
+ for(const k of [.2,.45,.7,-.35,-.6,1,-.9,1.3]){const a=th-k,eye=[c.r*Math.sin(c.ph)*Math.cos(a),c.r*Math.cos(c.ph),c.r*Math.sin(c.ph)*Math.sin(a)],f=tv.sub(foe,eye),fd=tv.len(f);
+  const free=own.reduce((m,q)=>{const v=tv.sub(q.p,eye),d=tv.len(v);if(d>fd+L)return m;/* behind him */return Math.min(m,Math.acos(C.clamp(tv.dot(v,f)/Math.max(1,d*fd),-1,1))-Math.atan2(q.L*.45,d)-Math.atan2(L*.35,fd));},Infinity);
+  if(free>=0)return k;if(free>least){least=free;best=k;}}
+ return best;
 }
 function trialCamera(dt){
  if(trial.opening?.end)Object.assign(view.cam,trial.opening.end);/* 2026-12-30 while a battle opens the usual view is worked out as ever, and the eye is then set on its way there (openingEye) */

@@ -1003,3 +1003,4 @@ html body.designer-ui.ds-on.ds-page #dock.design-open>#panel{display:block;posit
 .va-forms{position:absolute;z-index:2;right:max(12px,var(--sa-right,0px));bottom:calc(max(10px,var(--sa-bottom,0px)) + 54px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:min(400px,calc(100% - 24px));max-height:62%;overflow-y:auto;box-sizing:border-box;padding:8px;border:1px solid var(--line-2);border-radius:14px;background:#0b1218}.va-forms .fm-b{overflow:hidden;text-overflow:ellipsis;font-size:13px}
 .vs-arr{display:flex;flex-wrap:wrap;gap:2px 0;margin:2px 0 6px;font:700 13px/1.45 var(--font-ui)}.vs-arr span+span::before{content:"・"}
 @container ks (max-width:700px){.varr{grid-template:"top" auto "face" minmax(0,1.6fr) "side" minmax(0,1fr) "steps" 56px "acts" 46px / minmax(0,1fr)}.va-top{flex-wrap:wrap}.va-top .fm-seg{flex:1 0 100%}}
+.vs-jump .note.warn b{color:var(--warn)}
