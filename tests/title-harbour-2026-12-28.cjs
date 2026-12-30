@@ -24,8 +24,8 @@ test('the picture is moved over the screen without looking askew', () => {
   for (const p of [[0, 0, 0], [200, 40, -100], [-300, -80, 60]]) { const a = at(null, p), b = at([.4, -.2], p); assert.ok(Math.abs(b[0] - a[0] - .4) < 1e-4 && Math.abs(b[1] - a[1] + .2) < 1e-4); }
 });
 
-test('the hologram and its turn stop where reduced motion is asked for', () => {
-  assert.match(app, /holo:\{t:now\/1000,still:titleStill\(\)\}/); assert.match(app, /if \(!titleStill\(\)\) view\.cam\.th \+=/);
+// (2026-12-30 the hologram is a film now: tests/title-film-2026-12-30.cjs; Renderer.drawHolo records it)
+test('the recorded hologram can stand still', () => {
   assert.match(read('js/gfx.js'), /const t = opt\.holo\.still \? 0/);
 });
 
