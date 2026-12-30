@@ -7675,7 +7675,7 @@ const shipPic = (key, cls = '') => String(key).startsWith('save:') ? designPics.
 // They are kept on this device beside the saves, in a store of their own: a save never waits for its picture and never fails with it.
 const PIC = {W: 320, H: 160, th: .74, ph: 1.13, fx: .92, fy: .88/* how much of the picture the ship fills */, data: 300000, fits: 300, parts: 600, long: 100/* m: above it none with armour over its hull, nor with more data or fittings than */, far: 200000, guns: 50/* : such a save is not made only for its picture. Measured in the iPhone's kind of browser, docs/ship-pictures-2026-12-30.md */, wait: 90000, rest: 12000, again: 80, tries: 60/* a picture with pieces still to be made is drawn again, so often */};
 const designPics = {
-  map: new Map()/* id → {id, at: the save's time, u: the picture, '' where it could not be made} */, db: null, want: null, job: null, timer: null, rest: 0/* until then nothing is made: a Worker that has ended gives its memory back some seconds later */, tried: new Set(), warned: false, loaded: false,
+  map: new Map()/* id → {id, at: the save's time, u: the picture, '' where it could not be made} */, db: null, want: null, job: null, timer: null, due: false, rest: 0/* until then nothing is made: a Worker that has ended gives its memory back some seconds later */, tried: new Set(), warned: false, loaded: false,
   open() {
     return this.db ||= new Promise(res => { try { if (typeof indexedDB === 'undefined') return res(null); const q = indexedDB.open('ks-pics', 1); q.onupgradeneeded = () => q.result.createObjectStore('pics', {keyPath: 'id'}); q.onsuccess = () => res(q.result); q.onerror = q.onblocked = () => res(null); } catch (e) { res(null); } });
   },
@@ -7714,14 +7714,14 @@ const designPics = {
   listed: () => titleVisible() && titleState.panel === 'examples' && !document.hidden,
   idle: () => !!view && renderHealth.mode === 'webgl' && !renderHealth.lost && !trial.on && !trial.busy && !eng.waiting && !eng.uploading && !(ship && !ship._deferredPreparation && (eng.geoGen < eng.gen || eng.statsGen < eng.gen) && !eng.error),
   // (while one is being made the preparation of the other ships waits: two Workers never build side by side)
-  get busy() { return !!this.job || this.rest > performance.now(); },
+  get busy() { return !!this.job || this.due/* one is waiting for its turn: without this the preparation started again just before it, each time */ || this.rest > performance.now(); },
   pump() {
-    clearTimeout(this.timer); if (!this.listed()) { this.stop(); return; } this.timer = setTimeout(() => this.pump(), 400); if (this.busy || !this.loaded || !this.idle() || !window.KSBoot?.createBackgroundWorker) return;
-    const r = listedSaves.find(r => !r.provisional && !exampleOf(r.example) && r.here && !this.fresh(r.id, r.savedAt) && !this.tried.has(r.id + '@' + r.savedAt)); if (!r) return;
+    clearTimeout(this.timer); if (!this.listed()) { this.stop(); return; } this.timer = setTimeout(() => this.pump(), 400); if (this.job || this.rest > performance.now() || !this.loaded || !this.idle() || !window.KSBoot?.createBackgroundWorker) return;
+    const r = listedSaves.find(r => !r.provisional && !exampleOf(r.example) && r.here && !this.fresh(r.id, r.savedAt) && !this.tried.has(r.id + '@' + r.savedAt)); this.due = !!r; if (!r) return;
     if (window.KSPreload?.state?.phase === 'preparing') { window.KSPreload.interrupt(); this.rest = performance.now() + PIC.rest; return; }
     this.tried.add(r.id + '@' + r.savedAt); const job = this.job = {worker: null, off: false}; this.make(r, job).catch(e => console.warn('picture not made', r.name, e?.message)).finally(() => { job.worker?.terminate(); try { sessionStorage.removeItem('yard.picture'); } catch (e) {} if (this.job === job) this.job = null; if (job.made) this.rest = performance.now() + PIC.rest; if (job.off) this.tried.delete(r.id + '@' + r.savedAt); });
   },
-  stop() { const j = this.job; if (j) { j.off = true; j.worker?.terminate(); j.end?.(new Error('left')); } },
+  stop() { this.due = false; const j = this.job; if (j) { j.off = true; j.worker?.terminate(); j.end?.(new Error('left')); } },
   heavy: (data, d, len = 0) => data.length > PIC.data || len > PIC.long && (data.length > PIC.far || !!d?.surfaces || (d?.fits?.length || 0) > PIC.guns) || (d?.fits?.length || 0) > PIC.fits || (d?.parts?.length || 0) > PIC.parts,
   async make(r, job) {
     const rec = Store.local === 'idb' && !Store.db ? await LocalDB.get('saves', r.id) : await Store.find(r.id); if (!rec?.data || this.heavy(rec.data, null, r.len)) return;
