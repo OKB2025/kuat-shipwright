@@ -1,8 +1,8 @@
 # 画面の写真を撮るだけの一時の手順。ゲームには入れない（main へは出さない）。
-name: 画面の写真（一時、LAATの降下）
+name: 画面の写真（一時、LAATの帰り道）
 on:
   push:
-    branches: ['shots/laat-descent']
+    branches: ['shots/laat-landing']
 permissions:
   contents: read
 jobs:
@@ -24,7 +24,7 @@ jobs:
       - run: |
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps chromium
       - run: |
-          cd g && if [ "${{ matrix.g }}" = after ]; then git -c user.name=x -c user.email=x@x merge -q -X theirs origin/claude/ground-hits-seen-2026-12-31 -m film; fi && sed -i 's/window\.__yard = {/window.__gd=s=>eval(s);window.__yard = {/' js/app.js && grep -c 'window.__gd=s' js/app.js && node scripts/update-asset-manifest.cjs | tail -1 && cd ..
+          cd g && if [ "${{ matrix.g }}" = after ]; then git -c user.name=x -c user.email=x@x merge -q -X theirs origin/claude/republic-landing-2026-12-31 -m film; fi && sed -i 's/window\.__yard = {/window.__gd=s=>eval(s);window.__yard = {/' js/app.js && grep -c 'window.__gd=s' js/app.js && node scripts/update-asset-manifest.cjs | tail -1 && cd ..
           (python3 -m http.server --directory g 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
           sleep 1
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" GROUP=${{ matrix.g }} node s/.github/ui-shots/laat.cjs http://127.0.0.1:8765/
