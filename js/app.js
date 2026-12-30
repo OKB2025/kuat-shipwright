@@ -13588,13 +13588,13 @@ const GM_TINT=['255,206,160','255,238,216','226,236,255','168,200,255'];
 function gmGlow(){
  if(GM_PIC.sprites)return GM_PIC.sprites;return GM_PIC.sprites=GM_TINT.map(t=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d'),q=g.createRadialGradient(16,16,0,16,16,16);q.addColorStop(0,'rgba(255,255,255,1)');q.addColorStop(.12,`rgba(${t},.9)`);q.addColorStop(.32,`rgba(${t},.22)`);q.addColorStop(1,`rgba(${t},0)`);g.fillStyle=q;g.fillRect(0,0,32,32);return c;});}
 // Draws the sky for a view: vb [x, y, w, h] in map units over a canvas of W × H css pixels.
-function gmSkyPaint(cv,vb,W,H,dense){
+function gmSkyPaint(cv,vb,W,H,dense,bare){
  const g=cv.getContext?.('2d');if(!g)return false;const d=dense||Math.min(2,window.devicePixelRatio||1),pw=Math.max(1,Math.round(W*d)),ph=Math.max(1,Math.round(H*d));if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph;}
- const k=W/vb[2];g.setTransform(d,0,0,d,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle='#050811';g.fillRect(0,0,W,H);
+ const k=W/vb[2];g.setTransform(d,0,0,d,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';if(!bare){g.fillStyle='#050811';g.fillRect(0,0,W,H);}else g.clearRect(0,0,W,H);/* bare: the stars alone */
  // Deep in, the picture is no more than a wash of colour: it sinks back, and without the picture its table of light gives the same.
  const deep=gmFar(k*.45);g.globalAlpha=(1-.42*Math.max(0,Math.min(1,(k-5)/16)))*(.18+.82*deep);
- if(!GM_PIC.ok&&deep<.5&&GM_PIC.lum){const [l,b]=gmSkyAt(vb[0]+vb[2]/2,vb[1]+vb[3]/2),q=l*120;g.fillStyle=`rgb(${Math.round(q*(1-b*.7)+4)},${Math.round(q+6)},${Math.round(q*(1+b*.7)+12)})`;g.fillRect(0,0,W,H);}
- if(GM_PIC.ok&&GM_PIC.img){g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+ if(!bare&&!GM_PIC.ok&&deep<.5&&GM_PIC.lum){const [l,b]=gmSkyAt(vb[0]+vb[2]/2,vb[1]+vb[3]/2),q=l*120;g.fillStyle=`rgb(${Math.round(q*(1-b*.7)+4)},${Math.round(q+6)},${Math.round(q*(1+b*.7)+12)})`;g.fillRect(0,0,W,H);}
+ if(!bare&&GM_PIC.ok&&GM_PIC.img){g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   // Only the part in view is handed over (whole source pixels, so that its edges do not swim while it moves).
   const n=GM_PIC.img.naturalWidth,u=n/GM_PIC.w,x0=Math.max(0,Math.floor((vb[0]-GM_PIC.x)*u)-1),y0=Math.max(0,Math.floor((vb[1]-GM_PIC.y)*u)-1),x1=Math.min(n,Math.ceil((vb[0]+vb[2]-GM_PIC.x)*u)+1),y1=Math.min(n,Math.ceil((vb[1]+vb[3]-GM_PIC.y)*u)+1);
   if(x1>x0&&y1>y0)g.drawImage(GM_PIC.img,x0,y0,x1-x0,y1-y0,(GM_PIC.x+x0/u-vb[0])*k,(GM_PIC.y+y0/u-vb[1])*k,(x1-x0)/u*k,(y1-y0)/u*k);}
@@ -13915,12 +13915,13 @@ function opsThrough(f,x,y,W,H){
 function tacThrough(f){const t=voy.tac;if(f>=1){t.push=1;return;}t.push=(t.push||1)*f;if(t.push>.7||voy.over3d)return;t.push=1;const s=voy.w.sector.systems[t.sys];voyGo('ops');if(s&&voy.screen==='ops'){const c=$('#voyMap'),W=c.clientWidth,H=c.clientHeight;voyOpsFit(W,H);const to={c:voy.ops.c,k:voy.ops.k,auto:true};voy.ops.k=12;voy.ops.c=[...s.pos];opsGlide(to,900);}}
 
 // ---- the battle begins: from the galaxy down to the battlefield ----
-// Four pictures drawn once at screen size (the galaxy, the stars round the area, the area, the world), then only stretched and faded by the browser's own animator: it runs on while the page is busy with the
-// battle, so that nothing waits for it. Each is given back as soon as the next covers it. A tap ends it.
+// Pictures drawn once at screen size: the galaxy itself, and over it, on clear ground, the lanes and worlds of the galaxy, those round the area, the area's own, and the world. The browser's own animator then
+// only stretches and fades them: it runs on while the page is busy with the battle, so that nothing waits for it. No picture has a ground of its own but the galaxy, which sinks into the dark as a whole: the
+// stars and lanes carry the eye over. Each is given back as soon as it is gone. A tap ends it.
 const DIVE={ms:2500,el:null};
 function diveLayers(S,sysId,W,H){
  const a=gmAreaAt(S);if(!a)return null;const d=Math.min(1.25,window.devicePixelRatio||1),sys=S.systems[sysId]||S.systems[0],at=[a.x+sys.pos[0]*a.u,a.y+sys.pos[1]*a.u],full=Math.min(W/174,H/208)*1.15,near=Math.min(W,H)*.86/a.w;
- const make=(ppu,draw,full0)=>{const c=document.createElement('canvas');c.width=Math.round(W*d);c.height=Math.round(H*d);const vb=[at[0]-W/2/ppu,at[1]-H/2/ppu,W/ppu,H/ppu];gmSkyPaint(c,vb,W,H,d);const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);draw(g,p=>[(p[0]-vb[0])*ppu,(p[1]-vb[1])*ppu],ppu);if(!full0){g.globalCompositeOperation='destination-in';for(const [x1,y1] of [[W,0],[0,H]]){const e=g.createLinearGradient(0,0,x1,y1);for(const [t,v] of [[0,0],[.06,.12],[.14,.6],[.22,1],[.78,1],[.86,.6],[.94,.12],[1,0]])e.addColorStop(t,`rgba(0,0,0,${v})`);g.fillStyle=e;g.fillRect(0,0,W,H);}g.globalCompositeOperation='source-over';}/* its edge melts into the picture round it */return {c,ppu};};
+ const make=(ppu,draw,kind='')=>{const c=document.createElement('canvas');c.width=Math.round(W*d);c.height=Math.round(H*d);const vb=[at[0]-W/2/ppu,at[1]-H/2/ppu,W/ppu,H/ppu];if(kind==='wide')c.getContext('2d').clearRect(0,0,1,1);else gmSkyPaint(c,vb,W,H,d,kind!=='sky');const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);draw?.(g,p=>[(p[0]-vb[0])*ppu,(p[1]-vb[1])*ppu],ppu);if(!kind){g.globalCompositeOperation='destination-in';for(const [x1,y1] of [[W,0],[0,H]]){const e=g.createLinearGradient(0,0,x1,y1);for(const [t,v] of [[0,0],[.06,.12],[.14,.6],[.22,1],[.78,1],[.86,.6],[.94,.12],[1,0]])e.addColorStop(t,`rgba(0,0,0,${v})`);g.fillStyle=e;g.fillRect(0,0,W,H);}g.globalCompositeOperation='source-over';}/* its edge melts into the picture round it */return {c,ppu,kind};};
  const galaxy=()=>(g,P,ppu)=>{const Q=p=>P(gmP(p)),f=gmThin(ppu*GM_U);for(const e of Galaxy.EDGES)if(!e.route)gmLight(g,gmLine2D(gmLegLine(e,e.a),Q),1/f,GM_LANE_L);for(const r of Galaxy.ROUTES)gmLight(g,gmLine2D(gmRouteLine(r).pts,Q),1/f,GM_ROUTE_L);for(const s of Galaxy.SYSTEMS){const [x,y]=P(gmP(s.at));if(x<0||y<0||x>W||y>H)continue;{const z=f<.7?((s.tier||3)===1?.8:.6):1;g.save();g.translate(x,y);g.scale(z,z);gmStarDraw(g,0,0,GM_REG_COL[s.region]||'#cfd8e0',(s.tier||3)===1?2:f<.7?0:1);g.restore();}}
   const [x,y]=P([a.x,a.y]),w=Math.max(16,a.w*ppu),m=(w-a.w*ppu)/2;g.strokeStyle=VC.battle;g.lineWidth=2;g.strokeRect(x-m,y-m,w,w);};
  const area=(g,P,ppu)=>{const p=q=>[a.x+q[0]*a.u,a.y+q[1]*a.u],o=P([a.x,a.y]);g.strokeStyle='rgba(120,170,200,.3)';g.lineWidth=1;g.strokeRect(o[0],o[1],a.w*ppu,a.w*ppu);for(const e of S.edges)if(e.kind==='branch')gmLight(g,gmLine2D([S.systems[e.a],S.systems[e.b]].map(s=>p(s.pos)),P),1,GM_LANE_L);for(const r of S.routes)if(r.nodes.length)gmLight(g,gmLine2D([r.pts[0],...r.nodes.map(i=>S.systems[i].pos),r.pts[r.pts.length-1]].map(p),P),1,GM_ROUTE_L);
@@ -13930,7 +13931,7 @@ function diveLayers(S,sysId,W,H){
   q=g.createRadialGradient(x,y,r*.96,x,y,r*1.09);q.addColorStop(0,`rgba(${c2},.5)`);q.addColorStop(1,`rgba(${c2},0)`);g.fillStyle=q;g.beginPath();g.arc(x,y,r*1.09,0,7);g.fill();
   g.save();g.beginPath();g.arc(x,y,r,0,7);g.clip();g.fillStyle=`rgb(${c1})`;g.fillRect(x-r,y-r,2*r,2*r);let h=Galaxy.hash(sys.name);const rnd=()=>{h=Math.imul(h^h>>>15,2246822519)+0x9E3779B9>>>0;return h/4294967296;};for(let i=0;i<46;i++){const bx=x+(rnd()*2-1)*r,by=y+(rnd()*2-1)*r,br=r*(.06+.2*rnd());g.save();g.translate(bx,by);g.scale(1.9,.42);const z=g.createRadialGradient(0,0,0,0,0,br);z.addColorStop(0,`rgba(${i&1?c2:'8,10,16'},.30)`);z.addColorStop(1,`rgba(${i&1?c2:'8,10,16'},0)`);g.fillStyle=z;g.fillRect(-br,-br,2*br,2*br);g.restore();}
   q=g.createRadialGradient(x-r*.62,y-r*.42,r*.1,x-r*.3,y-r*.2,r*1.45);q.addColorStop(0,'rgba(255,248,230,.20)');q.addColorStop(.45,'rgba(0,0,0,.10)');q.addColorStop(.8,'rgba(2,4,9,.80)');q.addColorStop(1,'rgba(2,4,9,.96)');g.fillStyle=q;g.fillRect(x-r,y-r,2*r,2*r);g.restore();};
- return [make(full,galaxy(),true),make(Math.sqrt(full*near)*.8,galaxy()),make(near,area),make(near*14,world)];}
+ return [make(full,null,'sky'),make(full,galaxy(),'wide'),make(Math.sqrt(full*near)*.8,galaxy()),make(near,area),make(near*14,world)];}
 const DIVE_WORLD={0:['92,86,80','255,196,120'],1:['70,104,92','170,214,240'],2:['46,92,120','170,214,255'],3:['176,132,92','255,214,160'],4:['168,192,210','226,242,255'],5:['112,96,84','214,190,160'],6:['190,146,92','255,220,160'],7:['28,74,122','150,205,255'],8:['48,92,58','170,224,190'],9:['74,34,26','255,132,72']};
 // Starts it and answers {ready(fn): fn once it is over, over, end()}; null where there is nothing to show or the device asks for less motion.
 function diveStart(S,sysId){
@@ -13939,10 +13940,12 @@ function diveStart(S,sysId){
  const run=()=>{if(me.over||me.ran)return;me.ran=true;clearTimeout(me.t);let L;try{L=diveLayers(S,sysId,W,H);}catch(e){console.warn('dive',e);L=null;}gmSkyOn.delete(run);gmPicDrop();if(!L){me.end();return;}
   me.t=setTimeout(me.end,DIVE.ms+80);for(const [n,a,b] of [[S.name,.02,.70],[(S.systems[sysId]||S.systems[0]).name,.76,1.2]]){const c=document.createElement('div');c.className='gm-dive-n';c.textContent=T(n);el.appendChild(c);c.animate([[0,0],[a,0],[Math.min(1,a+.08),1],[Math.min(1,b-.08),1],[Math.min(1,b),b>1?1:0],[1,b>1?1:0]].map(([offset,opacity])=>({offset,opacity})),{duration:DIVE.ms,fill:'both'});}
   const ms=DIVE.ms,p0=L[0].ppu,p1=L[L.length-1].ppu,span=Math.log(p1/p0),at=ppu=>Math.log(ppu/p0)/span,N=36;
-  // The eye's zoom goes evenly; each picture is held while it is stretched between a sixth and six times its size.
-  L.forEach((l,i)=>{const from=i?at(l.ppu*.22):0,full=i?at(l.ppu*.62):0,last=i>=L.length-2,gone=last?[at(p1*.5),1]:[at(L[i+1].ppu*1.8),at(L[i+1].ppu*2.1)]/* covered by the next, it goes by itself: a busy page may be late to take it away */,frames=[];for(let k=0;k<=N;k++){const t=k/N,e=gmDiveEase(t),z=p0*Math.exp(span*e)/l.ppu;frames.push({offset:t,transform:`scale(${z.toFixed(5)})`,opacity:((i?C.clamp((e-from)/Math.max(1e-3,full-from),0,1):1)*(i<L.length-1?1-C.clamp((e-gone[0])/(gone[1]-gone[0])*1.25,0,1):1)).toFixed(3)});}
-   el.appendChild(l.c);l.c.style.zIndex=i;l.c.animate(frames,{duration:ms,fill:'both',easing:'linear'});
-   if(!last){let t=0;while(t<1&&gmDiveEase(t)<gone[1])t+=.01;setTimeout(()=>{l.c.width=l.c.height=0;l.c.remove();},t*ms+60);}});};
+  // The eye's zoom goes evenly. Each picture comes while it is small and goes while the next opens out of it (in, out: shares of the way).
+  const ramp=(e,a,b)=>C.clamp((e-a)/Math.max(1e-3,b-a),0,1),keys=f=>Array.from({length:N+1},(_,k)=>({offset:k/N,...f(gmDiveEase(k/N))})),nears=L.map(l=>l.ppu).filter(q=>q>p0);
+  const dark=document.createElement('div');dark.className='gm-dive-d';el.appendChild(dark);dark.animate(keys(e=>({opacity:ramp(e,at(nears[0]*.35),at(nears[1]*.45)).toFixed(3)})),{duration:ms,fill:'both',easing:'linear'});
+  L.forEach((l,i)=>{const next=L.slice(i+1).find(q=>q.ppu>l.ppu),come=l.ppu>p0?[at(l.ppu*.16),at(l.ppu*.7)]:null,go=l.kind==='sky'?[at(nears[1]*.45),at(nears[1]*.5)]:next?[at(next.ppu*.35),at(next.ppu*1.15)]:null;
+   el.appendChild(l.c);l.c.style.zIndex=l.kind==='sky'?0:i+1;l.c.animate(keys(e=>({transform:`scale(${(p0*Math.exp(span*e)/l.ppu).toFixed(5)})`,opacity:((come?ramp(e,...come):1)*(go?1-ramp(e,...go):1)).toFixed(3)})),{duration:ms,fill:'both',easing:'linear'});
+   if(go&&go[1]<1){let t=0;while(t<1&&gmDiveEase(t)<go[1])t+=.01;setTimeout(()=>{l.c.width=l.c.height=0;l.c.remove();},t*ms+60);}});};
  el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();me.end();});
  gmSkyOn.add(run);gmPicLoad()?.then?.(()=>{},()=>{});if(GM_PIC.ok)run();else me.t=setTimeout(run,450);/* the picture is slow to come: without it */return me;}
 const gmDiveEase=t=>{const a=.2,v=1/(1-a);return t<a?v*t*t/(2*a):t<1-a?v*(t-a/2):1-v*(1-t)**2/(2*a);};   // starts and stops softly, even in between
