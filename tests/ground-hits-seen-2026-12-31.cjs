@@ -46,3 +46,9 @@ test('one shot down burns, falls and lies where it came down; it no longer goes 
  assert.ok(L.down.hit, 'it reaches the ground');assert.ok(hs.length > 20, `it takes a while: ${hs.length * .05} s from ${h0} m`);assert.ok(hs.at(-1) < h0 - 15);const kinds = run('log').map(p => p[0]);assert.equal(kinds.filter(k => k === 'fxGreat').length, 1);assert.ok(kinds.indexOf('fxGreat') > kinds.indexOf('fxPuff'), 'the great blast is at the ground');assert.ok(kinds.filter(k => k === 'fxPuff').length > 20);
  const P = [...L.P];for (let i = 0; i < 20; i++) { trial.t += 1;gs.time += 1;run('gsLanders(.05)'); }assert.ok(C.len(C.sub(P, L.P)) < .01, 'it lies there');assert.equal(L.gone, undefined);trial.t += 60;run('gsLanders(.05)');assert.equal(L.gone, true);run('gsClose()');
 });
+
+test('a great beam bursts on the craft it meets: once a packet, on its field or on its hull', () => {
+ const {gs, l, L} = scene(), w = run('GD.craftWay')(l, gs.time, () => 0), z = w.z + 3;gs.sweeps = null;x.s9 = {t: gs.time, k: 'sweep', side: 1, u: x.u9.id, w: 0, a: [1500, 200, 2], s: 2, pts: [null, [w.x, w.y, z, 1], [w.x, w.y, z, 2], [w.x + 90, w.y, z, 0]]};
+ run('log.length=0;gsSweepOn(s9)');const looks = [];for (let i = 0; i < 12; i++) { gs.time += .19;run('log.length=0;gsSweeps()');for (const p of run('log')) if (p[0] === 'fxHit') looks.push(p[1].look); }
+ assert.deepEqual(looks, ['shield', 'hull']);assert.equal(L.sore?.length, 1);run('gsClose()');
+});
