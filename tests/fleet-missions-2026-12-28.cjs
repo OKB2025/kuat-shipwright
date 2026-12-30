@@ -158,7 +158,7 @@ test('another place, doctrine or object reaches the groups at once; an object ou
  const t=b.u('munificent-B00');R.setStance(w,0,{kind:'attack',to:{unit:t.id}});R.step(w,2.5);assert.ok(b.gs(0).some(g=>g.missions[0].to?.unit===t.id));t.out='x';t.dead=true;R.step(w,4.5);assert.equal(R.stanceInfo(w,0).to,null);assert.ok(b.gs(0).every(g=>R.missionNow(g)));void m;
 });
 test('the strikes\' time runs out though contact is lost; the staff takes a group back when the player\'s mission is done; the reserve goes in when nobody is left in front',()=>{
- const b=battle({A:[['venator'],['victory']],B:[['munificent']],fa:'republic',d:300,ai:[false,false],s:[{staff:true,fleetDoctrine:{lead:'air'}},{}]}),{w}=b;R.orderGroup(w,b.g('B1').id,{type:'hold'});R.step(w,2.5);const A=w.battles.get(5).air[0];assert.equal(A.on,true);A.t0-=1000;for(const u of w.units.values())if(u.side===1)u.warp={};R.step(w,2.5);assert.equal(A.on,false);
+ const b=battle({A:[['venator'],['victory']],B:[['munificent']],fa:'republic',d:190/* 2026-12-30 within the reach of its craft: from further off they wait aboard */,ai:[false,false],s:[{staff:true,fleetDoctrine:{lead:'air'}},{}]}),{w}=b;R.orderGroup(w,b.g('B1').id,{type:'hold'});R.step(w,2.5);const A=w.battles.get(5).air[0];assert.equal(A.on,true);A.t0-=1000;for(const u of w.units.values())if(u.side===1)u.warp={};R.step(w,2.5);assert.equal(A.on,false);
  const c=battle({A:[['victory'],['tector']],B:[['munificent'],['recusant']],ai:[false,true],d:90});R.step(c.w,2.5);const t=c.u('munificent-B00');assert.equal(R.setAct(c.w,0,c.g('A1').id,{kind:'fire',to:{unit:t.id}}).ok,true);R.step(c.w,2.5);assert.equal(R.stanceInfo(c.w,0).groups.find(g=>g.gid===c.g('A1').id).byHand,true);t.out='x';t.dead=true;R.step(c.w,4.5);assert.equal(R.missionNow(c.g('A1'))?.from,'draft');
  const q=battle({A:[['tector'],['victory'],['imperial2']],B:[['munificent']],ai:[false,true],d:90});R.step(q.w,2.5);const wait=q.gs(0).find(g=>g.missions[0].kind==='wait');assert.ok(wait);for(const g of q.gs(0))if(g!==wait)g.missions=[{...g.missions[0],kind:'back',was:'fire',state:'go'}];R.step(q.w,2.5);assert.equal(wait.missions[0].kind,'fire');
 });
@@ -183,7 +183,7 @@ test('what a side has not found is in none of its cards, facts or targets',()=>{
  for(const [k,K] of Object.entries(R.ACTION_CARDS)){const r=K.look(F);if(r)assert.equal(k,'scout_first');}
 });
 test('craft first: from a far contact the ships of a side with craft enough stay outside the guns until the strikes are back; another goes straight in',()=>{
- const run=(lead)=>{const b=battle({A:[['venator'],['victory']],B:[['munificent']],fa:'republic',d:300,ai:[true,false],s:[{staff:true,fleetDoctrine:{lead}},{}]});R.orderGroup(b.w,b.g('B1').id,{type:'hold'});for(let i=0;i<40;i++)R.step(b.w,1);return b;};
+ const run=(lead)=>{const b=battle({A:[['venator'],['victory']],B:[['munificent']],fa:'republic',d:190/* 2026-12-30 as above */,ai:[true,false],s:[{staff:true,fleetDoctrine:{lead}},{}]});R.orderGroup(b.w,b.g('B1').id,{type:'hold'});for(let i=0;i<40;i++)R.step(b.w,1);return b;};
  const a=run('air'),g=run('guns');assert.equal(a.w.battles.get(5).air[0].on,true);assert.equal(g.w.battles.get(5).air[0].on,false);
  const near=b=>Math.min(...b.gs(0).map(x=>flat(mid(b.w,x),mid(b.w,b.g('B1')))));assert.ok(near(a)>120,`${near(a)}`);assert.ok(near(g)<near(a)-10,`${near(g)} ${near(a)}`);
 });

@@ -33466,7 +33466,7 @@ function aiPress(w, sys, us) {
  const b = w.battles.get(sys), was = (b && (b.press || (b.press = {}))) || {};
  for (const side of new Set(us.map(u => u.side))) {
   if (!w.sides[side]?.ai) { for (const u of us) if (u.side === side && u.press) u.press = false;/* e.g. a prize taken from the AI */ continue; }
-  const own = us.filter(u => u.side === side && fighting(u)), foes = us.filter(u => u.side !== side && contactStage(w, side, u) >= 2 && seenFighting(w, side, u)).map(u => asSeen(w, side, u, us))/* 2026-12-27 what is not identified, by its own ship of that size */, go = C.fleetPressJudge(own, foes, !!was[side], {damage: RULES.damage});
+  const own = us.filter(u => u.side === side && fighting(u)), foes = us.filter(u => u.side !== side && contactStage(w, side, u) >= 2 && seenFighting(w, side, u)).map(u => asSeen(w, side, u, us))/* 2026-12-27 what is not identified, by its own ship of that size */, go = C.fleetPressJudge(own, foes, !!was[side], {damage: RULES.damage}) && (was[side] || own.some(u => foes.some(f => len(sub(f.pos, u.pos)) < STAFF.airFar)))/* 2026-12-30 not for a scout seen hundreds of km away: the side darted forward and stopped again with every contact won and lost, and its ships ran into each other */;
   const on = go && !keepsOff(w, side, sys);if (on !== !!was[side]) blog(w, sys, on ? '決戦を挑む：至近距離へ詰める' : '距離を取って砲撃に戻る', own[0]);
   was[side] = on;for (const u of us) if (u.side === side && !C.bridgeLost(u)) u.press = on && !u.manual;
  }
