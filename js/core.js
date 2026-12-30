@@ -3655,6 +3655,8 @@ function craneLength(p){const q=craneForm(p.arm).size,s=[p.s[0],p.s[2],p.s[1]],i
 function craneSize(arm,length){const q=craneForm(arm).size;return [q[0]*length,q[2]*length,q[1]*length];}
 // The point of its foot on the face, and its joints, where the part stands.
 function craneAt(p){const F=craneForm(p.arm),L=craneLength(p),at=q=>worldStruct(p,mul(sub(q,F.mid),L));return {foot:at([0,0,0]),joints:F.joints.map(at),hand:at(F.joints.at(-1)),n:structFrame(p).up.slice(),length:L,thick:F.arm.slim*L};}
+// Points all over the sole of its foot: what holds it is there (a bar of a lattice lies under a part of it).
+function craneSole(p){const F=craneForm(p.arm),L=craneLength(p),d=F.arm.slim,out=[];for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++)out.push(worldStruct(p,mul(sub([i/4*d*1.08,0,j/4*d*.83],F.mid),L)));return out;}
 // Another arm (links, bend, lean, slim) or length on the same foot. thick: its thickness in m.
 function craneShape(p,q={}){
  const o={...normalizeArm(p.arm)},L0=craneLength(p),foot=craneAt(p).foot,L=clamp(q.length??L0,...CRANE.length);for(const k of ['links','bend','lean','slim'])if(q[k]!=null)o[k]=q[k];if(q.thick!=null)o.slim=q.thick/L;else if(q.length!=null&&q.slim==null)o.slim=o.slim*L0/L;
@@ -23258,7 +23260,7 @@ function groundingStatsRaw(ship,S){
  const extent=raw.size?Math.max(all[3]-all[0],all[4]-all[1],all[5]-all[2]):0,tol=clamp(Math.max(ship.hull.L,extent)*.001,1.5,6);
  const box=new Map(),samples=new Map();
  for(const [id,b] of raw)box.set(id,[b[0]-tol,b[1]-tol,b[2]-tol,b[3]+tol,b[4]+tol,b[5]+tol]);
- const sm=p=>{let a=samples.get(p.id);if(!a){try{a=p.k==='engine'?engineMountSamples(ship,p):surfSamples(p,tol);}catch(e){a=[];}if(p.k!=='engine'&&a.length>180){const k=a.length/180;a=Array.from({length:180},(_,i)=>a[Math.floor(i*k)]);}samples.set(p.id,a);}return a;};
+ const sm=p=>{let a=samples.get(p.id);if(!a){try{a=p.k==='engine'?engineMountSamples(ship,p):p.k==='crane'?craneSole(p)/* 2026-12-30 */:surfSamples(p,tol);}catch(e){a=[];}if(p.k!=='engine'&&a.length>180){const k=a.length/180;a=Array.from({length:180},(_,i)=>a[Math.floor(i*k)]);}samples.set(p.id,a);}return a;};
  const safeIn=(p,q)=>{try{return inPart(p,q);}catch(e){return false;}};
  // Hull mesh corners inside a part's padded box catch contact along edges and
  // stern faces that sparse surface samples can step over.
