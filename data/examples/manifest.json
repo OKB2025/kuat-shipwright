@@ -1610,7 +1610,7 @@
   },
   "imperial2_new_republic": {
    "combat": {
-    "sha256": "081a499a048f2909f837915a9685db7d8817143e7a241b4a79a4b308b3e1c3d2"
+    "sha256": "86e69b8f93ed7521d7e235311ef23acfcfafcc582e9fe34f449aae625748c41d"
    },
    "design": {
     "sha256": "c234d2f24bb42c97dce31e4ddd23b81341d2bb69c17516a614314ae850d99293",
@@ -3772,7 +3772,7 @@
   "dp20": "24b21446e66d48b9",
   "dreadnaught": "bd0435fadff03d5e",
   "dreadnaught_vwing": "517c8f632646b2b1",
-  "enforcer": "04c814ce00a8a2ce",
+  "enforcer": "01e6b122961860ec",
   "freighter_spacecraft": "4afd51b5454173cc",
   "gladiator": "939d5fc98bb8f045",
   "golan_m3185": "4af3c66e357ffdaf",
