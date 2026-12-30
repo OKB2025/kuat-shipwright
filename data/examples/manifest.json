@@ -3083,16 +3083,16 @@
   },
   "turbulent": {
    "combat": {
-    "sha256": "3875258619aaecf8f66040d304c2f2ad02ba920af1943516f1c70382ea638292"
+    "sha256": "fe34dce3e332b059ff6134e42abb8b967d966fb10955ae72e1fbe7f8a43ea26e"
    },
    "design": {
-    "sha256": "8f9367a5b33de3bfd389d7c45aef78d129938000f87ebf92310e470c00d97c20",
-    "jsonSha256": "86eb7796635b18bf1aa16bfe164fa6f28fa04f7d119ffd190b3fe5c517293ece",
-    "blueprintSha256": "68e11c0b21374744c3700e1d20f59b4406508af6ed3c015f3b39a6bd5ad5c34e"
+    "sha256": "4e11e951ca1b7fbeb4c75f3229461a57da7933cf7ecf6e73c22e91aa7ba0fb8b",
+    "jsonSha256": "a19895e8f4e3327a873a0bf106408b65ffb93f226a348c417d83735b6c1a6692",
+    "blueprintSha256": "edab55130605d0277a1c08481503b03307f2f0820a02a886b23589a3eb181cbe"
    },
    "prepared": {
-    "sha256": "c35b5cb5ddc08987fc574f13ada6f99a3dd69cb1a3e1cf8d6c885d13ff4738b2",
-    "jsonSha256": "a0d80b45ff9b3fe100597a3b149aaeb03f2acf33252c1ca25b6c43738f286620"
+    "sha256": "2b62689eacaa1f366aa62266852543d09fdd34af21f471669b6f45b4e6b1beb5",
+    "jsonSha256": "d47cb7160bec2df1ad670dc58de6263fb22c92a44df473eadc9a459df1d042b2"
    },
    "listing": {
     "name": "タービュレント級スター・デストロイヤー",
