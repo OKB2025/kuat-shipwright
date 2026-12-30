@@ -11,7 +11,7 @@ function setup(){
  const num=(v,d=0)=>Number(v).toFixed(d),esc=String,rgb=v=>v.join(','),fmtM=v=>v+' m',fPct=v=>Math.round(v*100)+'%',fW=v=>v+' W',fMass=v=>v+' t',deg=v=>v+'°';
  const activeEquipment=()=>null,craftDesign=()=>C.isCraft(ship),selItem=()=>ship.parts.find(p=>p.id===st.sel?.id),editSel=fn=>fn(selItem());
  const panel={addEventListener:(type,fn)=>(listeners[type]||=[]).push(fn)},$=s=>s==='#panel'?panel:null;
- const snap=()=>JSON.stringify(C.serialize(ship)),restore=s=>{ship=C.deserialize(JSON.parse(s));},sndEdit=()=>{},sndUI=()=>{},toast=()=>{},touch=()=>{},kickEngine=()=>{engineKicks++;},scheduleStats=()=>{},updateUndo=()=>{},autosave=()=>{},rememberPick=()=>{},renderPanel=()=>{},updateHint=()=>{};
+ const snap=()=>JSON.stringify(C.serialize(ship)),restore=s=>{ship=C.deserialize(JSON.parse(s));},sndEdit=()=>{},sndUI=()=>{},toast=()=>{},touch=()=>{},kickEngine=()=>{engineKicks++;},scheduleStats=()=>{},updateUndo=()=>{},autosave=()=>{},rememberPick=()=>{},zoneEntry=()=>false/* 2026-12-30 the zone boxes' entries */,renderPanel=()=>{},updateHint=()=>{};
  const blockedHullControl=()=>false,editCockpitEquipment=()=>{},cockpitEquipmentHTML=()=>'';
  const veOpen=target=>{st.ve.target=target;};
  const surfaceControls=()=>'<div data-test-orientation></div>',foilPivotControls=()=>'<div data-test-pivot></div>',foilDiagramSVG=()=>'<svg></svg>',basePartEditor=()=>'',structureControls=()=>'<div data-test-structure-materials></div>',structureFaceArmorControls=()=>'',structureZoneFillHTML=()=>''/* 2026-12-07 #89b: the structure zone select, a new helper v3PartEditor calls (not under test here) */,engineControls=()=>'',sensorBandControls=()=>'',superweaponControls=()=>'';

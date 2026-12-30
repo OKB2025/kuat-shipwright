@@ -22,5 +22,5 @@ test('where whole decks lie in the ship the box takes them, as before; told to, 
 test('no box of a bundled craft stands out of it',()=>{
  const dir=path.join(root,'data/examples');let n=0;for(const key of fs.readdirSync(dir)){const f=path.join(dir,key,'design.json.gz');if(!fs.existsSync(f)||fs.existsSync(path.join(dir,key,'combat.json')))continue;const j=JSON.parse(zlib.gunzipSync(fs.readFileSync(f)));if(!j.parts.some(p=>C.ZONE_BOX_PARTS[p.k]))continue;
   const s=C.deserialize(j);C.syncCompartments(s);for(const p of s.parts)if(C.ZONE_BOX_PARTS[p.k]){n++;const v=C.boxOutsideShare(s,p);assert.ok(v<=.1,`${key} ${p.label} ${(v*100).toFixed(0)}%`);}}
- assert.ok(n>=7,String(n));
+ assert.equal(n,0,'2026-12-30: they were seven or more; the bundled designs hold no zone box any more, their holds are structures (user「移して箱も置けなくする」, docs/zone-by-structure-2026-12-30.md)');
 });
