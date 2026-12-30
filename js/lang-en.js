@@ -13910,7 +13910,7 @@ Object.assign(root.KS_EN.terms,{
  "公試では、右上の「標的あり」を押すと標的が消え、「標的なし」を押すと戻ります。": "On a trial, press “Targets on” at the top right to clear the targets and “Targets off” to bring them back.",
  "ハイパードライブを余剰電力で満充電すると、ドライブが自動で光速の50%まで加速してから突入します。通常航行の速度は問いません。": "Once spare power has fully charged the hyperdrive, it accelerates the ship to 50% of light speed by itself and enters hyperspace. The ordinary flight speed does not matter.",
  "「目標」を押すと、次の敵に切り替わります。押し続けると、敵のいる方を見ます。": "Press “Target” for the next enemy. Hold it to look toward the enemy.",
- "「シールド収納」が「自動」の時は、敵がいない間シールドを収納し、敵を探知すると張ります。": "With “Shield Stow” on Auto, the shields are stowed while no enemy is about and come up when one is detected.",
+ "「シールド収納」が「自動」の時は、敵がいない間シールドを収納し、敵を探知すると張ります。": "With “Shields Stow” on Auto, the shields are stowed while no enemy is about and come up when one is detected.",
  "左上のメニューで「自動迎撃」をオンにすると、点防御砲が敵機とミサイルを自動で迎撃します。": "With “Auto Interception” on in the top-left menu, point defense fires at enemy craft and missiles automatically.",
  "艦をタップすると、1回目でその任務群、2回目でその艦を選びます。": "Tap a ship once to select its task force, and again to select the ship itself.",
  "任務群を選んで敵艦をタップすると攻撃し、何もない所をタップすると、その向きへ変針します。": "With a task force selected, tap an enemy ship to attack it, or tap empty space to turn that way.",
