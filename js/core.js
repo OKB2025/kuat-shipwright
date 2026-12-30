@@ -37824,7 +37824,7 @@ function normalizeCadre(u) {
  if (u.kind === 'air') return {...base, body: cadreBare((Array.isArray(u.body) ? u.body : []).slice(0, 120).map(q => normalizeSquadRow(q)).filter(Boolean))};
  if (u.kind === 'ground') return {...base, body: cadreBare(fleetGroundRows({ground: Array.isArray(u.body) ? u.body.slice(0, 12) : []}))};
  const t = normalizeFleet({ctgs: [{tgs: [{...(u.body && typeof u.body === 'object' ? u.body : {}), name: base.name}]}]}).ctgs[0].tgs[0];
- return {...base, body: {formation: t.formation, ...(t.role ? {role: t.role} : {}), ships: t.ships.map(({id, name, customName, ...sh}) => ({...sh, ...(customName ? {name, customName} : {})}))}};
+ return {...base, body: {formation: t.formation, ...(t.role ? {role: t.role} : {}), ...(t.flotilla ? {flotilla: t.flotilla} : {}), ships: t.ships.map(({id, name, customName, ...sh}) => ({...sh, ...(customName ? {name, customName} : {})}))}};
 }
 const slotRows = (sh, L) => (L.kind === 'air' ? sh.air : sh.ground) || [];
 const cadreRows = (sh, L) => slotRows(sh, L).filter(q => q.u === L.slot);
@@ -37851,7 +37851,7 @@ function putShipCadre(sh, unit, {slot = 0, cut = false, fit = null} = {}) {
 }
 // The ships of a task group unit for an order of battle: a ship of the same class that was there stays, with its name.
 function cadreShips(unit, {uid, name, old = []}) { const left = [...old], used = new Set(old.map(x => x.name)), fresh = () => { let n = name(); for (let i = 0; i < 40 && used.has(n); i++) n = name(); used.add(n); return n; }; return cadreCopy(unit.body.ships).map(sh => { const i = left.findIndex(x => (x.src || x.key) === (sh.src || sh.key)), o = i < 0 ? null : left.splice(i, 1)[0]; return {...sh, id: o?.id || uid(), ...(sh.customName ? {} : o ? {name: o.name, ...(o.customName ? {customName: true} : {})} : {name: fresh()})}; }); }
-function putCadreTg(t, unit, how) { t.ships = cadreShips(unit, {...how, old: t.ships}); if (!t.cadre || t.name === t.cadre.name) { t.name = unit.name; delete t.customName; } t.formation = unit.body.formation; if (unit.body.role) t.role = unit.body.role; else delete t.role; const s = cadreSig('tg', t); t.cadre = {id: unit.id, name: unit.name, from: s, sig: s}; return t; }
+function putCadreTg(t, unit, how) { t.ships = cadreShips(unit, {...how, old: t.ships}); if (!t.cadre || t.name === t.cadre.name) { t.name = unit.name; delete t.customName; } t.formation = unit.body.formation; if (unit.body.role) t.role = unit.body.role; else delete t.role; if (unit.body.flotilla) t.flotilla = unit.body.flotilla; else delete t.flotilla; const s = cadreSig('tg', t); t.cadre = {id: unit.id, name: unit.name, from: s, sig: s}; return t; }
 // Every link of these ships. get(id) → unit or null. → {changed, freed}
 function syncShipCadres(ships, get, fit = null) {
  const n = {changed: 0, freed: 0};

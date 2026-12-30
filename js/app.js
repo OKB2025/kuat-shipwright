@@ -20184,6 +20184,11 @@ async function voyObAddShip(t, src) {
  const d = voyFactionDesign(await voyPrepare(src), f), used = new Set(voyObShips(ob).map(x => x.name));if (t.ships.length >= TG_MAX) { toast(`任務群は${TG_MAX}隻までです`); return; }/* several quick presses may be waiting for their ships */
  t.ships.push({id: voyUid(ob), src: d.base ? d.key : src, key: d.key, name: voyNextName(f, used), ...voyPlannedLoad(d, f),troops:0});voyObChanged();
 }
+// A flotilla as a group of the navy's own designs (null where one of them is not to be had).
+function voyFltGroup(f, F, used = new Set(), rand = R.rng(5)) {
+ const ships = [];for (const [k, n] of Object.entries(F.ships)) { const d0 = voyDesign(k);if (!d0) return null;const d = voyFactionDesign(d0, f);for (let i = 0; i < n; i++) { const name = voyNextName(f, used, rand);used.add(name);ships.push({id: '', src: d.base ? d.key : k, key: d.key, name, ...voyAutoLoad(d, f)}); } }
+ const role = R.FLOTILLAS[F.kind].role;return {formation: R.GROUP_FORM[role] || 'abreast', role, flotilla: F.kind, ships};
+}
 // A flotilla whole into a combined group.
 async function voyObAddFlotilla(c, F) {
  const s = voy.setup, ob = voyEdOb(s), f = voyEdFac(s), used = new Set(voyObShips(ob).map(x => x.name)), ships = [];
@@ -25519,8 +25524,9 @@ function voyStdCadres(f) {
  const memo = f + (R.isCustomFaction(f) ? JSON.stringify(R.factionDef(f)) : ''); if (cadreStd.has(memo)) return cadreStd.get(memo);
  voyEnsureExamples(); const out = [], base = R.factionBase(f), add = (kind, key, name, body) => { const u = R.normalizeCadre({id: `std:${f}:${kind}:${key}`, kind, name, faction: f, body}); if (u && (kind === 'tg' ? u.body.ships : u.body).length) out.push({...u, std: true}); };
  // task groups: those of the navy's own fleets, one of each make
- const tgs = voyObTgs(voyAutoOrbat(f, 'large', R.rng(7), {target: 1e12, stock: true})).filter(t => t.ships.length >= TG_MIN), seen = new Set(), by = {}; for (const t of tgs) { const k = [t.role, ...t.ships.map(sh => sh.src)].join(); if (seen.has(k)) continue; seen.add(k); (by[t.role || 'line'] ||= []).push(t); }
- for (const [r, name] of Object.entries(CADRE_ROLE)) (by[r] || []).slice(0, r === 'line' ? 4 : 2).forEach((t, i, all) => add('tg', r + '-' + (i + 1)/* 2026-12-29 new keys: a fleet kept with one of the mixed groups of before keeps its ships */, `${name}任務群${all.length > 1 ? ' ' + (i + 1) : ''}`, t));
+ const tgs = voyObTgs(voyAutoOrbat(f, 'large', R.rng(7), {target: 1e12, stock: true, flotillas: false})).filter(t => t.ships.length >= TG_MIN), seen = new Set(), by = {}; for (const t of tgs) { const k = [t.role, ...t.ships.map(sh => sh.src)].join(); if (seen.has(k)) continue; seen.add(k); (by[t.role || 'line'] ||= []).push(t); }
+ for (const [r, name] of Object.entries(CADRE_ROLE)) (by[r] || []).slice(0, r === 'line' ? 4 : 2).forEach((t, i, all) => add('tg', r + '-' + (i + 1)/* 2026-12-29 new keys: a fleet kept with one of the mixed groups of before keeps its ships */, `${r === 'line' ? name + R.GROUP_NAMES.line : R.GROUP_NAMES[r]}${all.length > 1 ? ' ' + (i + 1) : ''}`, t));
+ for (const [i, F] of voyFlotillas(f).entries()) { const t = voyFltGroup(f, F), same = voyFlotillas(f).filter(x => x.kind === F.kind); if (t) add('tg', 'flt-' + F.id, R.FLOTILLAS[F.kind].name + (same.length > 1 ? ' ' + (same.indexOf(F) + 1) : ''), t); }/* 2026-12-30 the flotillas */
  // ground forces: its armies' battle groups and its regiment
  const forces = [...GD.armiesOf(f).filter(k => GD.ARMIES[k].base === base).map(k => [k, GD.makeArmy(f, k)]), ['regiment', R.makeRegiment(f, (R.REGIMENT_TEMPLATES[f] || R.REGIMENT_TEMPLATES[base])?.name, R.REGIMENT_TEMPLATES[f] || R.REGIMENT_TEMPLATES[base])], ...(base === 'empire' ? [['storm', R.makeRegiment(f, R.STORM_REGIMENT.name, R.STORM_REGIMENT)]] : [])].filter(x => x[1]);
  // air wings of six squadrons, from the craft it flies
