@@ -10,8 +10,10 @@ test('ten ships in the list with their sides, every gun a gun of the list and se
  for(const k of KEYS){const d=design(k),row=data.designs[k];assert.equal(row.faction,k==='dh_omni'?'cis':'rebel',k);const t=C.deserialize(J(d)),n={};for(const f of t.fits){assert.ok(!f.float,`${k} ${f.id}`);n[f.k]=(n[f.k]||0)+1;}for(const [g,m]of Object.entries(SHIPS[k]))assert.equal(n[g],m,`${k} ${g}`);assert.ok(row.p.gunBest>0,k+' has fire');
   for(const q of d.parts)if(!['struct','hangar'].includes(q.k)&&C.PARTS[q.k]?.power)assert.ok(q.techGen>=1,`${k} ${q.label}`);}
 });
-test('the fleets sail them: the Mon Calamari ships of the line one class after the other, the Separatists\' support vessel in the train',()=>{
- const app=read('js/app.js'),D=app.slice(app.indexOf('const VOY_FLEET_DOCTRINE = {'),app.indexOf('const VOY_SEQ_REST')),line=D.split('\n').find(l=>l.startsWith(' rebel: {caps:'));for(const k of KEYS.filter(k=>k!=='dh_omni'))assert.ok(line.includes(`'${k}'`),k);assert.match(D,/ cis: \{seq: .*train: \['dh_omni'\]/);
+test('for the player\'s own fleets only for now (user「艦と兵装だけ先にマージ」): no automatic fleet and no patrol\'s enemy has one of them',()=>{
+ const {run}=require(path.join(root,'tests/helpers/trial-page.cjs'))(root),app=s=>JSON.parse(run(`JSON.stringify(${s})`));run(`voy.store[CADRE_KEY]={version:1,list:[]};voyStoreSave=(k,o)=>{voy.store[k]=o;return Promise.resolve(true);};voyEnsureExamples();`);
+ for(const k of KEYS)assert.ok(app(`voy.designs.has('${k}')`),k+' can be picked');const foes=app('Object.values(PATROL_FOES).flat()');for(const k of KEYS)assert.ok(!foes.includes(k),k);
+ for(const f of ['rebel','cis'])for(const scale of app('Object.keys(VOY_SCALES)')){const l=app(`voyObTgs(voyAutoOrbat('${f}','${scale}',R.rng(7),{stance:'attack'})).flatMap(t=>t.ships.map(s=>s.src))`);assert.ok(l.length,scale);assert.deepEqual(l.filter(k=>KEYS.includes(k)),[],`${f} ${scale}`);}
 });
 test('MC75C: one flight deck from the port opening to the starboard one (user「MC-75Cの運用甲板は貫通させて」)',()=>{
  const d=design('mc75c'),t=C.deserialize(J(d)),S=C.computeStats(t);assert.deepEqual(d.hatches.map(h=>h.face).sort(),['port','stbd']);const bay=t.parts.find(p=>p.k==='hangar'&&/貫通/.test(p.label));assert.ok(bay);assert.ok(d.hatches.every(h=>h.bay===bay.id),'both open on it');assert.equal(S.info[bay.id].doors.length,2);
