@@ -22,7 +22,7 @@ test('a ship docks through a hangar mouth it fits; the mouth and bay turn with t
 });
 test('a ship ordered to dock flies in through the mouth, docks, rides with its host, is resupplied, and leaves on a new order',()=>{
  const h=host(),g=guest();g.pos=[9000,0,1500];g.yaw=Math.PI;
- g.energy=0;g.crew=Math.round((g.p.crewMax||g.crew)*.5);for(const x of g.sec)x.s=x.max*.4;g.mods=g.mods.map((v,i)=>g.p.modules[i].k==='hull'?v:.5);
+ g.energy=0;g.crew=Math.round((g.p.crewMax||g.crew)*.5);for(const x of g.sec)x.s=x.max*.4;const mods0=g.mods=g.mods.map((v,i)=>g.p.modules[i].k==='hull'?v:.9);
  const f=C.shipFuelState(g),fuelCap=f.capacityKnown;if(fuelCap){f.fuelEnergyJ=f.capacityJ*.6;f.remainingKg=(f.capacityJ-f.fuelEnergyJ)/f.specificEnergyJPerKg;}
  assert.ok(C.dockNeed(g)>=C.DOCK.want,'a worn ship wants a dock: '+C.dockNeed(g));
  g.order={...g.order,type:'dock',target:'h'};const B=C.fleetBattle([h,g],false);B.seed=3;
@@ -31,8 +31,8 @@ test('a ship ordered to dock flies in through the mouth, docks, rides with its h
  assert.equal(C.dockState(h,g).inside,true,'it is inside the bay');
  const hp0=hullOf(g),e0=g.energy;g.hyperE=0;for(let t=0;t<240;t+=.25)C.fleetTick(B,.25,{});
  assert.ok(C.hyperCharged(g)>=1-Math.exp(-240/C.DOCK.refillS)-1e-6,'the host charges the hyperdrive at the dock refill rate at least (「燃料・充電」): '+C.hyperCharged(g));
- assert.ok(g.energy>e0&&g.energy>=g.p.wCap*.8,'weapon energy refilled (its stores grow back with the weapon modules being repaired): '+g.energy/g.p.wCap);assert.ok(hullOf(g)>hp0,'hull repaired');
- assert.ok(g.mods.every((v,i)=>g.p.modules[i].k==='hull'||v>1-.5*Math.exp(-240/C.DOCK.repairS)-.01),'modules repaired at the dock repair rate');assert.ok(g.crew>=(g.p.crewMax??g.p.crewNeed)*.9,'crew made up');
+ assert.ok(g.energy>e0&&g.energy>=g.p.wCap*.8,'weapon energy refilled: '+g.energy/g.p.wCap);assert.equal(hullOf(g),hp0,'the hull of a ship is not mended in the hours of a battle');/* 2026-12-30 (user「せいぜい数日で応急処置ができるくらいが関の山では？」, docs/ship-repair-2026-12-30.md): only craft are mended between sorties */
+ assert.deepEqual([...g.mods],[...mods0],'nor are its machines');assert.ok(g.crew>=(g.p.crewMax??g.p.crewNeed)*.9,'crew made up');
  if(fuelCap)assert.ok(C.shipFuelState(g).fuelEnergyJ<f.capacityJ*.1,'fuel refilled');
  assert.ok(C.dockNeed(g)<C.DOCK.want,'no longer wants a dock');
  h.order={...h.order,type:'move',point:[h.pos[0]-50000,0,0]};for(let t=0;t<20;t+=.25)C.fleetTick(B,.25,{});

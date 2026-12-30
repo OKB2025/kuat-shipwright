@@ -28,7 +28,7 @@ test('the second echelon keeps its distance and goes through a worn company, whi
  const b = army('cis', 'maneuver', 15), sd = b.sides[0];while (!sd.off || b.time < 200) G.step(b, 1);const C = G.companies(b, sd), D = Math.min(M.most, M.deep * 4000);assert.equal(Math.round(D), 760);
  const y = e => mean(veh(b).filter(u => u.ech === e && !u.apc))[1];while (b.time < 300) G.step(b, 1);assert.ok(y(1) - y(0) > 300, `${Math.round(y(1) - y(0))} m behind`);
  // The first company loses most of its vehicles.
- const kill = c => { for (const u of veh(b).filter(u => u.co === c.id && !u.apc).slice(1)) { u.n = 0;u.line.length = 0;u.wait.length = 0; } };const first = C.find(c => c.e === 0);sd.went = -1e9;kill(first);const t = b.time;while (first.e === 0 && b.time < t + 20 && !b.result) G.step(b, 1);
+ const kill = c => { for (const u of veh(b).filter(u => u.co === c.id && !u.apc).sort((p, q) => p.n * p.hpEach - q.n * q.hpEach)/* 2026-12-30 its lightest platoon is left: the third company has no heavy tanks any more (docs/ground-echelons-2026-12-30.md) */.slice(1)) { u.n = 0;u.line.length = 0;u.wait.length = 0; } };const first = C.find(c => c.e === 0);sd.went = -1e9;kill(first);const t = b.time;while (first.e === 0 && b.time < t + 20 && !b.result) G.step(b, 1);
  assert.equal(first.e, 1, 'it is relieved');assert.equal(C.filter(c => c.e === 0).length, 2);assert.ok(b.log.some(l => /と交代して前へ出る/.test(l.text)));
  // Then the other two as well: the reserve is all there is.
  for (const c of C.filter(c => c.e === 0)) kill(c);sd.went = -1e9;const t2 = b.time;while (!sd.resOut && b.time < t2 + 20 && !b.result) G.step(b, 1);assert.ok(sd.resOut || b.result, 'the reserve goes in');

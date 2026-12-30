@@ -93,8 +93,10 @@ test('what rounding leaves of a step whose hits all have their points is not spr
 test('two ships with one profile and a module list each keep a table each',()=>{
  const a=unit(),b=unit();b.p={...b.p,modules:b.p.modules.slice()};assert.equal(a.p.surface.patches,b.p.surface.patches);const A=C.combatPlates(a.p),B=C.combatPlates(b.p);assert.equal(C.combatPlates(a.p),A,'not made again when the other has been asked');assert.equal(C.combatPlates(b.p),B);
 });
-test('the dock mends the plates by the modules\' rule, and the zones with them',()=>{
- const u=unit(),dt=60,r=1-Math.exp(-dt/C.DOCK.repairS);shoot(u,'p4','top',100);shoot(u,'p4','port',1);shoot(u,'p1','top',1);const holed=zoneLeft(u,2,4),was=plain(u.surfaceArmor);assert.ok(holed<.6);
+const craft=u=>{u.p={...u.p,cls:{...u.p.cls,craft:true}};return u;};/* 2026-12-30 (user「せいぜい数日で応急処置ができるくらいが関の山では？」, docs/ship-repair-2026-12-30.md): only craft are mended between sorties */
+test('the dock mends a craft\'s plates by the modules\' rule, and the zones with them; a ship\'s it leaves',()=>{
+ {const s=unit();shoot(s,'p4','port',1);const was=plain(s.surfaceArmor);C.dockResupplyStep(s,600);assert.deepEqual(plain(s.surfaceArmor),was);}
+ const u=craft(unit()),dt=60,r=1-Math.exp(-dt/C.DOCK.repairS);shoot(u,'p4','top',100);shoot(u,'p4','port',1);shoot(u,'p1','top',1);const holed=zoneLeft(u,2,4),was=plain(u.surfaceArmor);assert.ok(holed<.6);
  u.secLost=[0];C.dockResupplyStep(u,dt);assert.ok(zoneLeft(u,2,4)>holed+.2,'the zone rises, also after the next tick');const worn=was['p4:port:2'].integrity,lost=was['p1:top:0'].integrity;assert.equal(was['p4:top:2'].integrity,0);assert.ok(worn<1&&lost<1);
  near(u.surfaceArmor['p4:top:2'].integrity,HALF+C.PEN.destroyed*Math.max(.02,r));near(u.surfaceArmor['p4:port:2'].integrity,worn+(1-worn)*r);assert.equal(u.surfaceArmor['p1:top:0'].integrity,lost,'nobody mends a lost section');
  for(let i=0;i<400;i++)C.dockResupplyStep(u,dt);near(zoneLeft(u,2,4),1,1e-6,'the zone is whole again');near(zoneLeft(u,2,3),1,1e-6);assert.equal(C.lostPlates(u).length,0);
@@ -108,7 +110,7 @@ test('the plan\'s plates are not worn by the copy that is executed',()=>{
  hit(u);const keep=plain({...u,p:0}),copy={...u,...C.combatClone(u)};for(let i=0;i<3;i++)hit(copy);const after=plain({...u,p:0});for(const k of ['surfaceArmor','partWall','citBox','citWall'])assert.deepEqual(after[k],keep[k],k);
 });
 test('the map\'s supply line: worn plates are mended anywhere, destroyed ones at home, as the modules are',()=>{
- const w={squads:new Map()},home={home:true},u=Object.assign(unit(),{squads:[],supplyBase:1e6}),T=C.combatPlates(u.p),need=ln=>{C.surfaceArmorSync(u)/* as every tick does */;return R.supplyNeeds(w,u,ln);},K=1e6*R.SUPPLY.repair*.3/T.area;for(const ln of [null,home]){const nd=need(ln);assert.equal(nd.plate,0);assert.equal(nd.plateLost,0);}
+ const w={squads:new Map()},home={home:true},u=Object.assign(craft(unit()),{squads:[],supplyBase:1e6}),T=C.combatPlates(u.p),need=ln=>{C.surfaceArmorSync(u)/* as every tick does */;return R.supplyNeeds(w,u,ln);},K=1e6*R.SUPPLY.repair*.3/T.area;for(const ln of [null,home]){const nd=need(ln);assert.equal(nd.plate,0);assert.equal(nd.plateLost,0);}
  shoot(u,'p4','top',100);shoot(u,'p4','port',1);const was=plain(u.surfaceArmor),area=id=>T.byId.get(id).area,all=Object.keys(was),worn=all.filter(id=>was[id].integrity>0),gone=all.filter(id=>!(was[id].integrity>0));assert.ok(gone.includes('p4:top:2')&&worn.includes('p4:port:2'));
  const field=need(null),yard=need(home);near(field.plate,worn.reduce((n,id)=>n+(1-was[id].integrity)*area(id),0)*K,1e-9,'the share gone, by area');assert.equal(field.plateLost,0,'away from home nobody replaces a destroyed plate');near(yard.plate,field.plate);near(yard.plateLost,gone.reduce((n,id)=>n+C.PEN.destroyed*area(id),0)*K,1e-9,'it lacks the half that is gone');
  near(yard.total-field.total,yard.plateLost+yard.parts+yard.crew,1e-6,'and the total counts it');
@@ -131,7 +133,7 @@ test('a design without a surface record: its zones are the plates',()=>{
  const u=C.fleetUnit('t','t',p,0);u.pos=[0,0,0];const c=ctx(),E=.01,hit=()=>{const o=C.combatIncoming();o.direct=o.shotE=E;o.shotN=1e4;o.by.x=E;o.from=[0,1e4,0];o.face[4]=E;o.zw=new Array(30).fill(0);o.zw[z]=E;C.combatResolve(c,u,o,.25,C.fleetSystems(u));return u.zi[z];};
  let last=1,shots=0;while(last>0&&shots<40){const now=hit();assert.ok(now===0||now>HALF,'no plate is left with less than half of it: '+now);last=now;shots++;}assert.equal(last,0);assert.equal(c.events.filter(x=>x==='中央区画 上面の装甲板 破壊').length,1);assert.deepEqual(Array.from(C.lostPlates(u),r=>r.id),['zone:'+z]);
  const T=C.combatPlates(p),Z=C.combatZones(p,5);assert.equal(T.rows.some(r=>r.what==='face'),false);assert.equal(T.zones.length,30);near(T.zones[z].vol,Z.A[z]*Z.T[z]);assert.equal(T.zones[z].name,'中央区画 上面の装甲板');
- hit();assert.equal(c.events.filter(x=>x==='中央区画 上面の装甲板 破壊').length,1);const r=1-Math.exp(-60/C.DOCK.repairS);u.secLost=[];C.dockResupplyStep(u,60);near(u.zi[z],HALF+C.PEN.destroyed*Math.max(.02,r));
+ hit();assert.equal(c.events.filter(x=>x==='中央区画 上面の装甲板 破壊').length,1);const r=1-Math.exp(-60/C.DOCK.repairS);u.secLost=[];craft(u);C.dockResupplyStep(u,60);near(u.zi[z],HALF+C.PEN.destroyed*Math.max(.02,r));
  const t=C.fleetUnit('t','t',p,0);t.shield=0;C.swPulse(ctx(),{pos:[0,1e4,0]},t,1);assert.equal(t.zi[z],0);
 });
 
