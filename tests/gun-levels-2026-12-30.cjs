@@ -116,13 +116,32 @@ test('the pieces of a broken ship are drawn with its guns: a whole one with its 
  // whole, lost or not, and what hangs on it by joints alone
  for(const [u,n]of [[unit,21],[{...unit,only:[-1,0]},21],[{...unit,only:[0]},0],[{...unit,wreck:false},21],[{...unit,turrets:[]},21],[{...unit,wreck:false,turrets:[]}/* a ship that dies, as the game draws it before it parts */,21],[{...unit,wreck:false,turrets:[],only:[0]},0]])assert.equal(guns(draw([u])).length,n,JSON.stringify(u));
  // where the fire eats a piece away, and where the air heats it, its guns are drawn as its hull is: each with its own piece still, and all of them
- for(const more of [{piece:{gone:.4}},{piece:{},hot:{d:[1,0,0],k:.6}}]){const got={};B.pieces.forEach((q,i)=>{if(!q)return;for(const [n,p]of guns(draw([{...unit,...more,piece:{B,i,heat:.5,...more.piece}}]))){assert.equal(p,i,n);(got[name(n)]||(got[name(n)]=new Set())).add(i);}});for(const g of F.guns)assert.deepEqual([...got[g.mesh]],B.lists[g.mesh]?plain(B.pieces).flatMap((q,i)=>q?[i]:[]):[B.guns[g.mesh]],g.mesh);}
+ const melt=board({a:F},{wreckProgram:()=>({})});
+ for(const more of [{piece:{gone:.4}},{piece:{},hot:{d:[1,0,0],k:.6}}]){const got={};B.pieces.forEach((q,i)=>{if(!q)return;for(const [n,p]of guns(melt([{...unit,...more,piece:{B,i,heat:.5,...more.piece}}]))){assert.equal(p,i,n);(got[name(n)]||(got[name(n)]=new Set())).add(i);}});for(const g of F.guns)assert.deepEqual([...got[g.mesh]],B.lists[g.mesh]?plain(B.pieces).flatMap((q,i)=>q?[i]:[]):[B.guns[g.mesh]],g.mesh);}
  {const how=[],hull=board({a:F},{wreckProgram:()=>({}),drawMesh(n){if(/^gun/.test(n))how.push(!!this.hurt);}}),at=u=>{how.length=0;hull([u]);return how.slice();},near={...unit,pos:[0,0,-20]};assert.deepEqual(at(near),Array(21).fill(false),'a hull that lies still');assert.deepEqual(at({...near,hot:{d:[1,0,0],k:.6}}),Array(21).fill(true),'one that comes down through the air');}
  // the renderer without WebGL shares them out in the same way
  const seen=[],r=new G.CompatRenderer({width:80,height:60,getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){},drawImage(){},clearRect(){},fillRect(){},save(){},restore(){}}),style:{},clientWidth:80,clientHeight:60});
  r.loadFleet('a',F);const whole=new Map(F.guns.map(g=>[r.fleetCache.get('a').meshes[g.mesh].geo,g.mesh])),part=new Map([...whole].map(([g,n])=>[g.pos,n]));r.rasterMesh=(g,name)=>{const n=g&&part.get(g.pos);if(n)seen.push([n,whole.has(g)]);};r.cam={...r.cam,target:[0,0,0],r:900};
  const all={};B.pieces.forEach((q,i)=>{if(!q)return;seen.length=0;r.draw({fleet:[{...unit,rot:[1,0,0,0,1,0,0,0,1],piece:{B,i,heat:.5}}]});for(const [n,w]of seen)(all[n]||(all[n]=new Set())).add(i+(w?' whole':''));});
  for(const g of F.guns){const l=B.lists[g.mesh];assert.deepEqual([...all[g.mesh]],l?plain(l.runs).flatMap((r,i)=>r[1]||r[3]?[String(i)]:[]):[B.guns[g.mesh]+' whole'],g.mesh);}
+});
+test('a gun that never turns looks as the hull under it does: the program of wrecks draws those that it cuts, eats or heats, the rest are drawn many at a time with its soot',()=>{
+ const F=G.fleetGeometry(row()),B=G.breakUp(F,G.wreckParts(F)),A={...F,shared:true,meshes:Object.fromEntries(Object.entries(F.meshes).map(([n,m])=>[n,m.stand?{...m,shape:m.geo.shape,count:m.geo.ni,bb:m.stand.box}:m]))},all=F.guns.map(g=>g.mesh);
+ // → for each gun: who draws it ('hull': the program of wrecks, 'many', 'one': the plain program) and with whose soot
+ const look=(u,more={})=>{const got={},put=(r,n,by)=>{const k=n.replace(/^gun(Far|Min)?_/,'gun_');if(!/^(gun|tur)/.test(n))return;assert.equal(got[k],undefined,k+' is drawn once');got[k]=by+(r.soot?' '+plain(r.soot).join():'');};let r=null;
+  const many={sets:[],put(mm,n){put(r,n,'many');},run(){}};board({a:A},{gunBatch:()=>many,wreckProgram:()=>({}),drawMesh(n){r=this;put(this,n,this.piece||this.hurt?'hull':'one');},setLights(){r=this;},...more})([{key:'a',pos:[0,0,-20],rot:null,char:.4,...u}]);return got;};
+ const each=f=>Object.fromEntries(all.map(n=>[n,f(n)])),hole=(g,open)=>({p:g.pivot,r:1.5,open,k:1,heat:0,n:[0,1,0]}),b=F.bounds,own=[0,1,2].map(i=>(b[i]+b[i+3])/2).concat(2/Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])).join();
+ assert.deepEqual(look({}),each(()=>'many'),'a ship with nothing wrong');assert.deepEqual(look({burns:[hole(F.guns[4],0)]}),each(()=>'many'),'one with a black mark and no hole');
+ // a hole opens under one of them: it is cut as the plating is and not lost as a whole, whether or not the ship has parted from its engines yet
+ for(const more of [{},{wreck:true},{turrets:[]}]){const got=look({burns:[hole(F.guns[4],1)],...more});assert.deepEqual(got,each(n=>n===F.guns[4].mesh?'hull':'many '+own),JSON.stringify(more));}
+ assert.deepEqual(look({burns:[hole(F.guns[4],1)],pos:[0,0,-20000]}).constructor,Object);assert.ok(!Object.values(look({burns:[hole(F.guns[4],1)],pos:[0,0,-9000]})).some(v=>v.startsWith('hull')),'from where no hole can be seen');
+ // the pieces; and what turns on them has the plain look, as ever
+ const turning=[{mesh:'tur_x',pivot:[0,0,0],rot:[1,0,0,0,1,0,0,0,1]}];let torn=0,whole=0;
+ B.pieces.forEach((q,i)=>{if(!q)return;const u={wreck:true,piece:{B,i,heat:.5},turrets:turning},here=all.filter(n=>B.lists[n]||B.guns[n]===i),want=f=>({...Object.fromEntries(here.map(n=>[n,f(n)])),tur_x:'one'}),cut=want(n=>B.lists[n]?'hull':'many '+plain(B.O).join());torn+=here.filter(n=>B.lists[n]).length;whole+=here.filter(n=>!B.lists[n]).length;
+  assert.deepEqual(look(u),cut);for(const more of [{piece:{...u.piece,gone:.2}},{hot:{d:[1,0,0],k:.5}}])assert.deepEqual(look({...u,...more}),want(()=>'hull'),'eaten or heated');
+  assert.deepEqual(look(u,{gunBatch:()=>null}),want(()=>'hull'),'a device that draws them one by one');
+  const plainly=look(u,{wreckProgram:()=>null});assert.deepEqual(plainly,want(n=>B.lists[n]?'hull':'many'),'no program of wrecks: no soot of it');assert.deepEqual(look({...u,piece:{...u.piece,gone:.6}},{wreckProgram:()=>null}),want(()=>'hull'),'and a piece that is gone at once takes its guns with it');});
+ assert.ok(torn>0&&whole>0);
 });
 test('on a ship drawn out by its jump a gun keeps the model until what the coarser one is off by, drawn out as well, cannot be seen',()=>{
  const F=G.fleetGeometry(guns()),draw=board({a:F},{cam:{fov:.72,target:[0,0,0],r:1e-3,th:.6,ph:1.1}}),focal=1000/(2*Math.tan(.36)),g=F.guns[0],d=Math.sqrt(g.lod.errorM*g.lod.min.errorM)*focal/.5/* between the two coarser levels */;

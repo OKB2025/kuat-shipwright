@@ -1097,14 +1097,21 @@ vec2 shipLights(vec3 ns){
  float r=max(1.0,mpp*1.15);float dd=length(vec2(u,v)-ctr);float far=pb*(1.0-smoothstep(r*0.45,r,dd))*smoothstep(0.5,1.6,mpp)*(1.0-smoothstep(7.0,12.0,mpp))*wall;
  return vec2(on*box*2.4+far*2.0,box*(1.0-on));
 }
+#if defined(WRECK)||defined(GUNS)
+vec3 h33(vec3 p){p=fract(p*vec3(0.1031,0.1030,0.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
+vec3 wn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
+ return mix(mix(mix(h33(i),h33(i+vec3(1,0,0)),f.x),mix(h33(i+vec3(0,1,0)),h33(i+vec3(1,1,0)),f.x),f.y),mix(mix(h33(i+vec3(0,0,1)),h33(i+vec3(1,0,1)),f.x),mix(h33(i+vec3(0,1,1)),h33(i+vec3(1,1,1)),f.x),f.y),f.z)-0.5;}
+// the soot of a wreck lies in patches; q: the place in shares of the ship's half length about its middle
+float sootPatch(vec3 q){return smoothstep(-0.10,0.20,wn(q*3.1+7.0).x+0.55*wn(q*11.0+3.0).y);}
+#endif
+#ifdef GUNS
+uniform vec4 uSoot;// 2026-12-30 guns that stand still on a hull which the program of wrecks draws have its soot: that hull's uCellO; w 0: none
+#endif
 #ifdef WRECK
 // 2026-12-25 A piece of a broken ship. The ship is parted into cells: a point belongs to the seed nearest to it once the place itself has been pushed about by noise, so that the two sides of a tear are the same line seen
 // from either piece. All in shares of the ship's half length about its middle (uCellO). uCell: 1 where the tear runs through what is drawn (0: wholly inside), how far it wanders, how far its glow reaches, the time.
 // uSeed0: this piece's own seed, w: how hot its edges are; uSeeds: first, where it has several, all of its own (w -1; 2026-12-28 a face of heavy armour is one piece whatever its shape), then the others, w: 1/(2 × the distance to ours); 0: no more. uEyeQ: the eye in the same measure, w: metres to one of it.
 uniform float uGone;/* 2026-12-28 how much of it the fire has eaten, 0…1 */uniform vec4 uKeep;/* a fragment: only what lies about this place, w: 1/how far; 0: the whole piece */uniform vec4 uCell;uniform vec4 uSeed0;uniform vec4 uSeeds[16];uniform vec4 uEyeQ;uniform vec4 uHot;/* a hull that comes down through the air: the way it goes, w: how it glows */uniform vec3 uBurnD[8];/* the way out of the hull at each mark */varying vec3 vQ;
-vec3 h33(vec3 p){p=fract(p*vec3(0.1031,0.1030,0.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
-vec3 wn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
- return mix(mix(mix(h33(i),h33(i+vec3(1,0,0)),f.x),mix(h33(i+vec3(0,1,0)),h33(i+vec3(1,1,0)),f.x),f.y),mix(mix(h33(i+vec3(0,0,1)),h33(i+vec3(1,0,1)),f.x),mix(h33(i+vec3(0,1,1)),h33(i+vec3(1,1,1)),f.x),f.y),f.z)-0.5;}
 // the long wander of the tear, its teeth, and the plates and frames it runs along; no longer than uCell.y in all
 vec3 torn(vec3 q){return q+uCell.y*(1.05*wn(q*6.0+31.0)+0.42*wn(q*23.0+57.0)+0.40*(h33(floor(q*vec3(38.0,60.0,38.0))+91.0)-0.5));}
 // how far inside this piece's cell a place is (the distance to the nearest plane midway to another seed)
@@ -1206,12 +1213,15 @@ if(uSeam.w>0.0){float sd=min(abs(vS.x-uSeam.x),abs(vS.x-uSeam.y)),g=uSeam.w*(1.0
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 if(!gl_FrontFacing&&uBack<0.5){vec4 cut=cutaway(vQ,uPix.y>0.0?uPix.y:length(uEye-vW)*uPix.x);c=mix(c*0.35,cut.rgb,cut.a);}
 #endif
-if(uChar>0.0){float so=smoothstep(-0.10,0.20,wn(vQ*3.1+7.0).x+0.55*wn(vQ*11.0+3.0).y);c*=1.0-uChar*(0.10+0.72*max(so,0.9*(1.0-smoothstep(0.0,0.13,cellE))));}/* soot in patches, and along the tears */
+if(uChar>0.0){float so=sootPatch(vQ);c*=1.0-uChar*(0.10+0.72*max(so,0.9*(1.0-smoothstep(0.0,0.13,cellE))));}/* soot in patches, and along the tears */
 if(cellE<9.0){float w=uCell.z,k=wn(vQ*47.0).x+0.5,e=cellE/w-0.5*k;c*=0.12+0.88*smoothstep(0.2,3.2,e+1.2*k);float g=uSeed0.w*(1.0-smoothstep(0.0,1.0,e));c+=glowing(g*(0.75+0.5*k))*g*1.5;}
 if(rim<0.45){float k=wn(vQ*47.0).x+0.5,e=rim/0.45,q=e+0.35*k-0.12;c*=0.06+0.94*smoothstep(0.15,1.1,q);c+=glowing(rimHot*(1.0-smoothstep(0.0,0.42,q))*(0.7+0.5*k))*rimHot*1.3;}/* burnt and hot along the edge */
 if(wall.a>0.5){c=wall.rgb;soot=vec2(0.0);}
 if(uHot.w>0.0){float f=0.5+0.5*dot(n,uHot.xyz),k=wn(vQ*17.0).x+0.5;c+=glowing(uHot.w*(0.15+0.95*pow(max(f,0.0),2.5))*(0.75+0.5*k))*uHot.w*0.8;}
 if(eaten<0.12){float e=eaten/0.12,g=uSeed0.w*(1.0-e);c*=0.10+0.90*e;c+=glowing(g)*g*1.6;}
+#endif
+#ifdef GUNS
+if(uSoot.w>0.0&&uChar>0.0)c*=1.0-uChar*(0.10+0.72*sootPatch((vS-uSoot.xyz)*uSoot.w));
 #endif
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 if(uBlast.w>0.0){vec3 bl=uBlast.xyz-vW;float b2=dot(bl,bl);c+=base*uBlastC*(0.18+0.82*max(dot(n,bl)/sqrt(b2+1.0),0.0))*uBlast.w/(b2+0.06*uBlast.w);}/* 2026-12-25 the light of a blast: as strong as the sun at the distance √w */
@@ -3868,7 +3878,7 @@ class Renderer {
   // 2026-12-30 What draws many guns of one shape at once (GunBatch), made with the first model that has such guns; null where the device cannot: they are then drawn one by one.
   gunBatch() {
     if (this.guns !== undefined) return this.guns; this.guns = null; const gl = this.gl; if (this.inst === undefined) this.inst = gl.getExtension?.('ANGLE_instanced_arrays') || null; if (!this.inst || !(gl.getParameter(gl.MAX_VERTEX_ATTRIBS) >= 10)) return null;
-    const head = '#define GUNS\n'; try { this.pguns = compile(gl, head + VS_MESH, this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define ARMOR_DERIVATIVES\n' + FS_MESH : FS_MESH); this.guns = new GunBatch(this); } catch (e) { console.error(e); this.pguns = null; }
+    const head = '#define GUNS\n'; try { this.pguns = compile(gl, head + VS_MESH, this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define ARMOR_DERIVATIVES\n' + head + FS_MESH : head + FS_MESH); this.guns = new GunBatch(this); } catch (e) { console.error(e); this.pguns = null; }
     return this.guns;
   }
   // A ship broken into pieces: for each mesh one index list more, sorted by piece, over the same vertices. B: breakUp's plan; kept until dropBreak.
@@ -4197,7 +4207,7 @@ class Renderer {
     const drive=source==='nozzle'||source==='refEngine',tint=drive?this.engineTint:null;gl.uniform4fv(p.u.uEmiTint,tint?[tint[0]/255,tint[1]/255,tint[2]/255,1]:[1,1,1,0]);
     gl.uniform1f(p.u.uEmi, (emi == null ? 1 : emi) * (MESH_EMI[name] == null ? 1 : MESH_EMI[name]) * (drive ? (this.engineK ?? 1) : 1));
     gl.uniform3fv(p.u.uClip, this.clip || [1e9, 1e9, 1e9]); gl.uniform3fv(p.u.uClipLo, this.clipLo || [-1e9, -1e9, -1e9]); gl.uniform1f(p.u.uClipOn, this.clip || this.clipLo ? 1 : 0); gl.uniform1f(p.u.uBack, BACK_OWN.has(source)||/^(tur|gun)(Far|Min)?(Base|Body)?_/.test(source)/* 2026-12-17 every turret group (fixed base, housing, elevating group) and their distant-view meshes light their back faces as the editor's fittings mesh does (regression review: turBase_/turBody_ were drawn with the dark back colour) */ ? 1 : 0);
-    gl.uniform4fv(p.u.uSeam, this.seam || [0, 0, 1, 0]); gl.uniform1f(p.u.uChar, this.char || 0); { const b = this.blast; gl.uniform4fv(p.u.uBlast, b ? [...b.p, b.r * b.r] : [0, 0, 0, 0]); if (b) gl.uniform3fv(p.u.uBlastC, b.col); }
+    gl.uniform4fv(p.u.uSeam, this.seam || [0, 0, 1, 0]); gl.uniform1f(p.u.uChar, this.char || 0); if (p.u.uSoot) gl.uniform4fv(p.u.uSoot, this.soot || NO_SOOT); { const b = this.blast; gl.uniform4fv(p.u.uBlast, b ? [...b.p, b.r * b.r] : [0, 0, 0, 0]); if (b) gl.uniform3fv(p.u.uBlastC, b.col); }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx.a); gl.uniform1i(p.u.uTex, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tx.e); gl.uniform1i(p.u.uEmiTex, 1);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.tex.armor?.a||tx.a); gl.uniform1i(p.u.uArmorTex, 3);
@@ -4850,10 +4860,12 @@ void main(){vec4 s=texture2D(uT,vP);vec3 c=s.rgb*s.rgb;float r=n1(gl_FragCoord.x
 // Rotation as a 4×4 matrix (column-major 3×3 in).
 const mat4Of = R => [R[0], R[1], R[2], 0, R[3], R[4], R[5], 0, R[6], R[7], R[8], 0, 0, 0, 0, 1];
 // The marks of a unit ({p, r, k, heat} on the model as built) as the shader takes them.
-const NO_SEEDS = new Float32Array(64);
+const NO_SEEDS = new Float32Array(64), NO_SOOT = [0, 0, 0, 0];
 const BURN_AT = new Float32Array(32), BURN_K = new Float32Array(32), BURN_D = new Float32Array(24), BURNS = {at: BURN_AT, k: BURN_K, d: BURN_D, open: false};
 function burnUniforms(list) { if (!list?.length) return null; BURN_AT.fill(0); BURN_K.fill(0); BURN_D.fill(0); BURNS.open = false; for (let i = 0; i < Math.min(8, list.length); i++) { const b = list[i], o = b.open > .02 ? b.open : 0; BURN_AT.set(b.p, i * 4); BURN_AT[i * 4 + 3] = b.r; BURN_K.set([b.k, b.heat || 0, o, b.fire || 0], i * 4); if (o) { BURN_D.set(b.n || [0, 1, 0], i * 3); BURNS.open = true; } } return BURNS; }
 // Whether a gun stood where there is a hole now.
+// Whether a hole comes so near to a box (of a mesh, in the ship's frame) that the program of wrecks cuts or blackens something in it: that looks as far as twice the hole's measure.
+const holeAt = (list, b) => !!b && !!list?.some(q => q.open > .02 && Math.hypot(...[0, 1, 2].map(i => Math.max(b[i] - q.p[i], 0, q.p[i] - b[i + 3]))) < q.r * q.open * 2);
 const holed = (list, p) => !!list?.some(b => b.open > .02 && Math.hypot(p[0] - b.p[0], p[1] - b.p[1], p[2] - b.p[2]) < b.r * b.open * .95);
 // How far a unit goes against the followed one while the shutter is open, or null when that is under half a pixel (or not known: u.vel).
 function unitStreak(X, u, L, dist, focal) {
@@ -7869,13 +7881,23 @@ class GunBatch{
 function drawFleetGuns(r,m,a,u,R,center,list,maps=false){
  if(!list.length)return;const tile=r.shTile,keep={off:r.off,modelCenter:r.modelCenter,modelRot:r.modelRot},eye=r.eye(),focal=r.canvas.height/(2*Math.tan((r.cam.fov||.72)/2)),many=a.shared&&!r.unitScl?r.gunBatch?.():null,of=n=>(a.turrets||[]).find(q=>q.mesh===n||q.bodyMesh===n||q.baseMesh===n);
  for(const t of list){
-  if(holed(u.burns,t.pivot))continue;const X=t.still&&r.unitScl/* a ship drawn out by its jump: these go with it */,c=X?keep.modelCenter:center,shift=[t.pivot[0]*(X?X[0]:1)-c[0],t.pivot[1]-c[1],t.pivot[2]-c[2]],q=mat3Point(R,shift),at=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]],name=turretFarMesh(a,t.mesh,Math.hypot(at[0]-eye[0],at[1]-eye[1],at[2]-eye[2]),X?focal*Math.max(...X):focal);if(name===null)continue;
+  if(!t.still&&holed(u.burns,t.pivot))continue;const X=t.still&&r.unitScl/* a ship drawn out by its jump: these go with it */,c=X?keep.modelCenter:center,shift=[t.pivot[0]*(X?X[0]:1)-c[0],t.pivot[1]-c[1],t.pivot[2]-c[2]],q=mat3Point(R,shift),at=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]],name=turretFarMesh(a,t.mesh,Math.hypot(at[0]-eye[0],at[1]-eye[1],at[2]-eye[2]),X?focal*Math.max(...X):focal);if(name===null)continue;
   if(X)Object.assign(r,keep);else{r.off=at;r.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;r.modelRot=mat3Mul(R,t.rot);}
   if(maps&&(tile?.linkM||tile?.foilM)){const g=of(t.mesh),M=tile.linkM?tile.linkM[g?.link]:tile.foilM[g?.foilId];r.shTile=M?{...tile,M}:tile;}
   const mm=many&&r.meshes[name];if(!mm?.shape||r.hidden?.[name]){r.drawMesh(name,m,1);continue;}if(mm.count&&!meshOutsideView(r,mm,m))many.put(mm,name,r.shTile,t.rot,r.modelCenter,shift);
  }
  r.off=u.pos;r.modelRot=R;if(many?.sets.length){r.gl.useProgram(r.pguns.p);many.run(r.pguns,s=>{r.many=s;r.shTile=s.tile;try{r.drawSpans(s.name,m,1);}finally{r.many=null;}});}
  r.shTile=tile;Object.assign(r,keep);
+}
+// The guns that never turn are a part of the hull under them. Where the program of wrecks draws that hull (its pieces; one with holes in it, or heated by the air), it draws these guns too, each by itself, as far as it does more to them
+// than blacken them: those that a tear runs through or a hole reaches, and all of them where the fire eats the piece or the air heats it. The rest go with those of other places, with the same soot (uSoot). list: those of this piece or hull.
+function drawStillGuns(r,m,a,u,R,center,list,maps=false){
+ if(!list.length)return;const W=r.piece,O=W?(r.wreckProgram()?W.B.O:null):r.hurt,all=W?.gone>0||O&&(u.hot||!(a.shared&&r.gunBatch?.())),eye=r.eye(),focal=r.canvas.height/(2*Math.tan((r.cam.fov||.72)/2)),rest=[];
+ for(const t of list){
+  if(!all&&!W?.B.lists[t.mesh]&&!(O&&holeAt(u.burns,r.meshes[t.mesh]?.bb))){rest.push(t);continue;}
+  const q=mat3Point(R,t.pivot.map((v,i)=>v-center[i]));if(turretFarMesh(a,t.mesh,Math.hypot(...q.map((v,i)=>u.pos[i]+v-eye[i])),focal)!==null)r.drawMesh(t.mesh,m,1);
+ }
+ r.piece=null;r.hurt=null;r.soot=O;try{drawFleetGuns(r,m,a,u,R,center,rest,maps);}finally{r.soot=null;}
 }
 Renderer.prototype.drawFleet=function(m,opt){
  const gl=this.gl,old=this.meshes,off=this.off,shields=[],specks=[],farPlane=this._fleetFar>0?this._fleetFar:fleetFarPlane(this,opt.fleet)/* draw() has it for this frame; a direct call computes it */,speckFar=farPlane*.9;gl.disable(gl.BLEND);gl.depthMask(true);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);this.clip=null;
@@ -7907,11 +7929,11 @@ Renderer.prototype.drawFleet=function(m,opt){
    if(!lod){gl.disable(gl.CULL_FACE);for(const name of foil.meshes)if(['fits','refFits'].includes(foil.kinds?.[name]||MESH_SOURCE[name]))this.drawMesh(name,m,1);gl.enable(gl.CULL_FACE);}
    this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;this.unitScl=scale;this.linkSet=K;this.shTile=tile;
   }
-  if(lod||u.wreck){if(u.wreck&&!lod){gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);const W=u.piece,still=stillTurrets(a).filter(t=>W?W.B.lists[t.mesh]||W.B.guns?.[t.mesh]===W.i:!u.only||u.only.includes(-1)),burnt=W?W.gone>0||u.hot:u.hot&&this.hurt,own=t=>burnt||W&&W.B.lists[t.mesh],plain=still.filter(t=>!own(t));for(const t of still)if(own(t)&&!holed(u.burns,t.pivot)&&turretFarMesh(a,t.mesh,dist,focal)!==null)this.drawMesh(t.mesh,m,1);/* 2026-12-30 a gun that stands still is torn, eaten by the fire and heated by the air as the hull under it */this.linkSet=null;this.piece=null;this.hurt=null;/* 2026-12-25 the turrets that stood on this piece go with it */drawFleetGuns(this,m,a,u,R,center,[...(u.turrets||[]),...plain]);if(!u.piece&&!u.clip&&(!u.only||u.only.includes(-1)))for(const door of a.doors||[]){this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;this.drawMesh(door.name,m,1,0);}/* a hull that goes down whole keeps its hatches, shut */this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}this.linkSet=null;this.piece=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.hurt=null;this.unitMove=null;gl.enable(gl.CULL_FACE);continue;}
+  if(lod||u.wreck){if(u.wreck&&!lod){gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);const W=u.piece;this.linkSet=null;drawStillGuns(this,m,a,u,R,center,stillTurrets(a).filter(t=>W?W.B.lists[t.mesh]||W.B.guns?.[t.mesh]===W.i:!u.only||u.only.includes(-1)));this.piece=null;this.hurt=null;/* 2026-12-25 the turrets that stood on this piece go with it */drawFleetGuns(this,m,a,u,R,center,u.turrets||[]);if(!u.piece&&!u.clip&&(!u.only||u.only.includes(-1)))for(const door of a.doors||[]){this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;this.drawMesh(door.name,m,1,0);}/* a hull that goes down whole keeps its hatches, shut */this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}this.linkSet=null;this.piece=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.hurt=null;this.unitMove=null;gl.enable(gl.CULL_FACE);continue;}
   for(const door of a.doors||[]){const delta=[0,0,0],opening=fleetHatchOpening(u,door,opt.mode);if(door.flap&&opening>0){const F=flapPose({rot:R,off:u.pos,center},door.flap,opening),tile=this.shTile;this.off=F.off;this.modelCenter=F.center;this.modelRot=F.rot;if(tile?.M)this.shTile={...tile,M:M4.mul(tile.M,F.T)};this.drawMesh(door.name,m,1,0);this.shTile=tile;this.modelCenter=center;this.modelRot=u.rot||null;continue;}delta[door.axis]=door.side*door.travel*opening;const q=rv(delta);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.drawMesh(door.name,m,1,0);}this.off=u.pos;
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);this.drawMesh('hatchOpen',m,1);gl.disable(gl.POLYGON_OFFSET_FILL);shields.push({u,a,names:['hatchRay',...(a.rays||[]).filter(r=>fleetHatchOpening(u,r,opt.mode)>0).map(r=>r.name)]});gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);
   this.linkSet=null;/* a turret comes with its whole pose */
-  if(!lod){this.hurt=null;drawFleetGuns(this,m,a,u,R,a.center,sx<1.02?fleetTurretList(a,u):stillTurrets(a),true);}
+  if(!lod){const cut=!!this.hurt,guns=sx<1.02?fleetTurretList(a,u):stillTurrets(a);if(cut)drawStillGuns(this,m,a,u,R,a.center,guns.filter(t=>t.still),true);this.hurt=null;drawFleetGuns(this,m,a,u,R,a.center,cut?guns.filter(t=>!t.still):guns,true);}
   this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.hurt=null;this.unitMove=null;
   this.shTile=null;for(const t of u.targets||[]){this.off=t.pos;this.modelCenter=[0,0,0];this.modelRot=t.rot||MAT3_I;this.drawMesh('trialTarget',m,1);}
   gl.enable(gl.CULL_FACE);
