@@ -3565,6 +3565,8 @@ const EXAMPLE_DOCTRINES=Object.freeze({...Object.fromEntries(Object.entries({
  proclamator:'heavyFrigate escort line',acclamator:'heavyFrigate transport',gozanti:'lightCorvette transport',gr75:'lightCorvette transport',
  // 2026-12-30 the user's Mon Calamari ships and the DH-Omni (docs/mon-cal-ships-2026-12-30.md)
  mc80home:'lineDestroyer hunter wing line',mc75:'lightDestroyer line',mc75a:'lightDestroyer hunter line',mc75b:'lightDestroyer line utility',mc75c:'lightDestroyer line carrier',mc75d:'lightDestroyer line siege',mc80_liberty_winged:'lineDestroyer hunter line',mc80_liberty_wingless:'lineDestroyer hunter line',mc90:'lineDestroyer hunter wing line',dh_omni:'heavyFrigate transport support',
+ // 2026-12-31 the user's Starhawk (docs/starhawk-battleship-2026-12-31.md): three times an Imperial II's power and mass, its guns and 84 craft for the line of battle
+ starhawk:'battleship line',
  // the same ships in the Republic's colours (docs/republic-colors-2026-12-27.md)
  imperator:'lineDestroyer hunter wing line',tector_republic:'heavyDestroyer hunter wing line',victory_republic:'lightDestroyer line',secutor_republic:'heavyDestroyer hunter carrier',arquitens_republic:'lightFrigate utility',
  // the three ships of one 600 m hull (docs/vindicator-enforcer-2026-12-27.md)
