@@ -20591,7 +20591,7 @@ function roomRead(t) {
  const s = String(t || '').normalize('NFKC').replace(/%23/g, '#').replace(/%3D/gi, '=').replace(/%2E/gi, '.'), W = '[A-HJ-NP-Z2-9]{4}', C = `(${W}-?${W}-?${W})(?![A-Z0-9])`, find = (re, f = 'i') => new RegExp(re, f).exec(s);
  const link = find(`(?:^|[^A-Z0-9])room=${C}(?:\\.([01])(?:\\.([0-9a-f]*))?)?`) || find(`(?:^|[^A-Z0-9])${C}\\.([01])(?![A-Z0-9])(?:\\.([0-9a-f]*))?`);
  if (link) { const code = roomClean(link[1]);return link[2] == null ? {code} : link[3]?.length === 48 ? {code, seat: +link[2], key: link[3].toLowerCase()} : {cut: true}; }
- if (find('(?:^|[^A-Z0-9])room(?:=|$)|#room')) return {cut: true};const all = roomClean(s);if (new RegExp(`^${W}${W}${W}$`).test(all)) return {code: all};
+ if (find('(?:^|[^A-Z0-9])room=|#room')) return {cut: true};const all = roomClean(s);if (new RegExp(`^${W}${W}${W}$`).test(all)) return {code: all};
  const dash = '\\s*[-\u2010-\u2015\u2212\u30fc]\\s*', m = find(`(?:^|[^A-Z0-9])(${W}${dash}${W}${dash}${W})(?![A-Z0-9])`) || find(`(?:^|[^A-Za-z0-9])(${W}\\s?${W}\\s?${W})(?![A-Za-z0-9])`, '');return m ? {code: roomClean(m[1])} : {};
 }
 const roomBuild = () => String(window.KS_FILES?.hashes?.['js/core.js'] || '').slice(0, 12);
