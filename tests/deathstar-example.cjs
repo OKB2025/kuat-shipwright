@@ -4,10 +4,12 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),crypto=require('node:crypto'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{run}=require('./helpers/trial-page.cjs')(root),KEYS=['deathstar','deathstar_guns'];
 const gz=f=>zlib.gunzipSync(fs.readFileSync(path.join(root,f)));
-// The record of the bundled craft they carry is brought up to date with the other examples' (build-user-examples.cjs --carried); the rest is the text the user sent.
-test('the designs are what the user sent, but for the record of the craft they carry',()=>{
- const sent={deathstar:'9296e33728b719771c390071359d3a8df983755efe3742f070ec7be29fee8aab',deathstar_guns:'b9093aac9e22c36bd3c30ffb45298f7fd2cf0f9a47636b3899c51a146e6f5f83'};
- for(const k of KEYS){const {plannedAir,...rest}=JSON.parse(gz(`assets/source/examples/${k}.json.gz`));assert.equal(crypto.createHash('sha256').update(JSON.stringify(rest)).digest('hex'),sent[k],k);assert.ok(plannedAir.length>0,k);}
+// The record of the bundled craft they carry is brought up to date with the other examples' (build-user-examples.cjs --carried), and the 26 boxes of storage and hangars inside became structures that hold the room
+// (scripts/zone-boxes-to-structures.cjs, no bundled design holds a zone box since 2026-12-30), which makes the record of the structures' material anew; the rest is the text the user sent.
+test('the designs are what the user sent, but for the record of the craft they carry and the rooms made structures',()=>{
+ const sent={deathstar:'951fb5f865f72090d697fcfb4e1f9c1e53fa8f66b26d96176d4e106d0cd738fc',deathstar_guns:'b34719a53bc66cff43980eb16aedba0ba7387520091bae33379b719507e04705'},rooms=new Set([37,38,39,40,...Array.from({length:22},(_,i)=>44+4*i)]);
+ for(const k of KEYS){const {plannedAir,structuralMaterial,...d}=JSON.parse(gz(`assets/source/examples/${k}.json.gz`)),of=d.parts.filter(p=>rooms.has(p.id)),rest={...d,parts:d.parts.filter(p=>!rooms.has(p.id))};
+  assert.equal(crypto.createHash('sha256').update(JSON.stringify(rest)).digest('hex'),sent[k],k);assert.ok(plannedAir.length>0,k);assert.equal(of.length,26,k);assert.ok(of.every(p=>p.k==='struct'),k);}
 });
 test('they are battle stations of the Empire, 160 km across, whose superlaser gives 53 ZT',()=>{
  for(const k of KEYS){const d=run(`(({name,faction,cls,p,info})=>({name,faction,cls,len:info.len,station:!!p.cls.station,sw:p.sw.map(w=>[w.k,w.Emax,w.d])}))(YardFleetData.designs.${k})`);assert.equal(d.faction,'empire',k);assert.equal(d.cls,'バトルステーション',k);assert.ok(Math.abs(d.len-160000)<2000,k+' '+d.len);assert.equal(d.station,true);assert.equal(d.sw.length,1);assert.equal(d.sw[0][0],'slaser');assert.ok(Math.abs(d.sw[0][1]-5.3e10)<1e6,k+' '+d.sw[0][1]);}
