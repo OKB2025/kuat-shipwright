@@ -37444,8 +37444,9 @@ const LANDING_LOAD = Object.freeze({waves: 3, slung: 1/* those that hang vehicle
 // 2026-12-30 (user「ATATはシータ級を使えばいい」; docs/storm-first-2026-12-30.md) Clamps made to the measure of a vehicle come first for it: the Theta barge's for the AT-AT.
 const madeFor = (box, dims) => dims[0] * dims[1] * dims[2] >= LANDING_LOAD.fill * box[0] * box[1] * box[2];
 // 2026-12-30 (Core.TROOP_CRAFT) Out of these craft (keys) those that the game lands a faction with: where its men have a craft of their own and it is among them, no other that carries men.
+// 2026-12-30 The freighters and the others of ONE_OFF_CRAFT are no landing craft of a navy either: with the doors of the HWK-290 working (#570) it carried five, and the New Republic landed from it instead of the U-wing.
 const troopCraft = faction => exampleCraftKeys[C.TROOP_CRAFT[factionBase(faction)] || ''] || null;
-function troopLanders(faction, keys) { const own = troopCraft(faction);return own && keys.includes(own) ? keys.filter(k => k === own || !(C.craftLift(k)?.troops > 0)) : keys; }
+function troopLanders(faction, keys) { const own = troopCraft(faction);keys = keys.filter(k => !ONE_OFF_CRAFT.has(CRAFT[k]?.example));return own && keys.includes(own) ? keys.filter(k => k === own || !(C.craftLift(k)?.troops > 0)) : keys; }
 function hangarRoom(info) { return info?.stow ? info.stow.bays.reduce((n, b) => n + b.cap, 0) : Math.floor(info?.slotCap || 0); }
 function landingCraftFor(info, faction, ground, room = hangarRoom(info)) {
  const vt = {};let men = 0;for (const r of ground || []) { const t = regimentTotals(r);men += t.troops;for (const [k, n] of Object.entries(t.vehicles)) if (VEHICLES[k]?.dims && n > 0) vt[k] = (vt[k] || 0) + n; }
