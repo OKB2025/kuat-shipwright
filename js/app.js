@@ -7739,8 +7739,8 @@ const designPics = {
     finally { view.pruneFleet(new Set([...view.fleetCache?.keys() || []].filter(k => k !== key))); if (ship) requestDraw(); else if (view.gl) { view.gl.clearColor(0, 0, 0, 0); view.gl.clear(view.gl.COLOR_BUFFER_BIT); }/* nothing else is drawn there */ }
   },
 };
-addEventListener('pagehide', () => { designPics.stop(); try { sessionStorage.removeItem('yard.picture'); } catch (e) {} });
-document.addEventListener?.('visibilitychange', () => { if (document.hidden) designPics.stop(); else designPics.pump(); });
+globalThis.addEventListener?.('pagehide', () => { designPics.stop(); try { sessionStorage.removeItem('yard.picture'); } catch (e) {} });
+globalThis.document?.addEventListener?.('visibilitychange', () => { if (document.hidden) designPics.stop(); else designPics.pump(); });
 // One picture (the examples' are taken with it too, by scripts/ship-pictures.cjs): the finished ship from ahead and to one side, whole. key: a model that was loaded for it; without one, the ship on the design screen.
 // It is drawn over the view's own canvas, whose next frame puts the view back. A device that cannot write webp gives jpeg. '' where there is nothing to be seen, null where it cannot be taken just now (the view is lost, or squares of a great ship's surface are still to be made).
 function designPicture(key) {
