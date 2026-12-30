@@ -17462,6 +17462,7 @@ Object.assign(root.KS_EN.messages,{
  "攻撃側の艦隊が戦闘力を失い、攻略に失敗しました。": "The attacking fleet is broken; the siege has failed.",
  "揚陸能力を失い、惑星の攻略に失敗しました。": "No troops are left to land; the siege has failed.",
  "制限時間までに要塞を落とせませんでした。": "The fortress did not fall in time.",
- "制限時間までに惑星を焼き切れませんでした。": "The planet was not burned in time."
+ "制限時間までに惑星を焼き切れませんでした。": "The planet was not burned in time.",
+ "艦隊なし": "No fleet"
 });
 })(typeof window!=='undefined'?window:globalThis);

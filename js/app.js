@@ -22385,7 +22385,7 @@ const rsPage = q => `<div class="rs" role="dialog" aria-label="${q.label}"><head
 function voyResultSide(w, i) {
  const us = [...w.units.values()].filter(u => (u.origSide ?? u.side) === i), all = [...w.squads.values()].filter(s => s.side === i), sq = all.filter(s => !R.homeOf(w, s.home)?.base), bs = all.filter(s => R.homeOf(w, s.home)?.base)/* 2026-12-28 a base's craft are no ship's */;
  const state = u => u.dead ? '撃沈' : u.captured ? '拿捕された' : u.out ? '戦闘不能' : shipNeutral(u) ? '無力化' : '', of = k => us.filter(u => state(u) === k).length, sum = l => [Math.round(l.reduce((n, s) => n + s.n, 0)), l.reduce((n, s) => n + s.n0, 0)], air = sum(sq), base = sum(bs), down = of('撃沈') + of('拿捕された');
- return {name: w.sides[i].name, sub: `${us.length}隻中${down}隻を失う${air[1] ? ` · 艦載機 ${num(air[0])} / ${num(air[1])}` : ''}`, tiles: us.map(u => rsShip({name: u.name || voyDesign(u.design)?.name || '', pic: shipPic(u.design), gone: !!(u.dead || u.captured), state: state(u)})),
+ return {name: w.sides[i].name, sub: !us.length ? '艦隊なし' : `${us.length}隻中${down}隻を失う${air[1] ? ` · 艦載機 ${num(air[0])} / ${num(air[1])}` : ''}`, tiles: us.map(u => rsShip({name: u.name || voyDesign(u.design)?.name || '', pic: shipPic(u.design), gone: !!(u.dead || u.captured), state: state(u)})),
   notes: [...['拿捕された', '戦闘不能', '無力化'].filter(of).map(k => `${k} ${of(k)}`), ...(w.sides[i].captured ? [`敵艦を拿捕 ${w.sides[i].captured}`] : []), voyCraftTally(w, i, us, sq).replace(/^（|）$/g, '').replace(/）（/g, ' · '), ...(base[1] ? [`基地航空隊 ${num(base[0])} / ${num(base[1])}`, voyCraftTally(w, i, [], bs).replace(/^（|）$/g, '').replace(/）（/g, ' · ')] : [])].filter(Boolean)};
 }
 function voyShowResult() {
@@ -28638,7 +28638,7 @@ async function msAssaultGo(st, sys, L) {
  for (const e of msUI.battle.map) { const u = w.units.get(e.uid);e.troops = msTroops(u?.ground);e.landers = (u?.landers || []).map(c => c.n); }
  msFightOpen(st, w);voyGroundWarm();
  // As in the sandbox the plan is drawn first; back out of it and nothing has happened.
- const go = typeof oprOpen === 'function' ? await oprOpen(w) : true;if (voy.w !== w) return;if (!go) { msUI.battle = null;voy.w = null;voyClose();showTitle('msn');return; }
+ let go = true;if (typeof oprOpen === 'function') { const done = oprOpen(w);if (OPR.open && OPR.land) { OPR.tab = 'move';oprRender(); }/* no fleet is there to fight: the ground first */go = await done; }if (voy.w !== w) return;if (!go) { msUI.battle = null;voy.w = null;voyClose();showTitle('msn');return; }
  st.active = {kind: 'battle', landing: sys, tgs: [...pick], t: st.t};msSave();msFightShow(w, keys, `任務：${msSysName(sys)}の攻略戦。上空に敵艦はいません。艦砲射撃で守備を叩き、陸戦隊を降ろして要塞を落としてください。`);
 }
 const msTroops = ground => (ground || []).reduce((n, r) => n + R.regimentTotals(r).troops, 0);
