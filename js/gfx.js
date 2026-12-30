@@ -1721,10 +1721,12 @@ vec2 plates(vec2 x){vec2 i=floor(x),f=fract(x);float a=9.0,b=9.0,id=0.0;for(int 
 float lumps(vec2 x){vec2 i=floor(x),f=fract(x);float a=9.0;for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec2 g=vec2(float(z),float(y)),r=g+vec2(h2(i+g),h2(i+g+17.0))-f;float kz=h2(i+g+41.0);a=min(a,dot(r,r)*(0.55+3.2*kz*kz));}return 1.0-min(1.0,a*1.15);}
 #if STEPS > 50
 #define WAVE 18
-#define EXTRA 96\n#define SHADE 6
+#define EXTRA 96
+#define SHADE 6
 #else
 #define WAVE 8
-#define EXTRA 60\n#define SHADE 3
+#define EXTRA 60
+#define SHADE 3
 #endif
 ${STRIKE_PLUME}// The same with its small parts. It is torn as it flies: threads along the way of the flight, finer and finer beside the whole, and between them it opens. n: the threads here, hot: what still glows.
 float mass(vec3 q,out float n,out float hot,out float s){n=0.5;hot=0.0;s=9.0;if(q.y<-0.03)return 0.0;float a,e1,e2;vec3 d;float t=tt(),m=left(vel(q),a,s,d,e1,e2);if(m<0.004)return 0.0;
