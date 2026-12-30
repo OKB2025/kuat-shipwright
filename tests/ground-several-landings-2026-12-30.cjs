@@ -65,7 +65,7 @@ test('what is said of a place before: how far, how long the craft need, when hel
 test('the globe is on the page, for whoever attacks', () => {
  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');assert.match(app, /if \(where === 'globe'\) \{ sgOpen\(\); return; \}/);assert.match(app, /if \(c === 'globe'\) \{ sgOpen\(\); return; \}/);assert.match(app, /const sgCan = w => [^;]*w\.siege\.attacker === 0/);
  const block = app.slice(app.indexOf('// ---------- the globe of a siege'), app.indexOf('// 2026-12-28 Base Delta Zero (R.orderBdz)')), said = new Set();for (const m of block.matchAll(/'([^'<>\n]*[ぁ-んァ-ヶ一-龠][^'<>\n]*)'|aria-label="([^"$]*[ぁ-んァ-ヶ一-龠][^"$]*)"|>([^<>$`]*[ぁ-んァ-ヶ一-龠][^<>$`]*)</g)) { const t = m[1] || m[2] || m[3];if (!/[?;=]/.test(t)) said.add(t); }assert.ok(said.size > 10, String(said.size));
- for (const t of [...said, 'ベルオスの降下地点', '要塞から 940 km', '最初の揚陸艇は約6分で着く', '要塞の援軍が来るなら、上陸から約28分後', '上空の 2 隻が艦砲で支援できる', '9,216 名を降ろす', 'ここへ降ろす', '降下地点を選ぶ ▸', '降下地点 ▸']) { const e = I.t(t);assert.ok(!/[ぁ-んァ-ヶ一-龠]/.test(e), `${t} → ${e}`); }
+ for (const t of [...said, 'ベルオスの降下地点', '要塞から 940 km', '最初の揚陸艇は約6分で着く', '要塞の援軍が来るなら、上陸から約28分後', '上空の 2 隻が艦砲で支援できる', '9,216 名を降ろす', 'ここへ降ろす', '降下地点 ▸']) { const e = I.t(t);assert.ok(!/[ぁ-んァ-ヶ一-龠]/.test(e), `${t} → ${e}`); }
 });
 test('the globe is a page like the ground exercise\'s: the same frame, the same pins, the same land; nothing of it runs before the page is there', () => {
  const {run} = require('./helpers/trial-page.cjs')(root), J = s => JSON.parse(run(`JSON.stringify(${s})`)), app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');

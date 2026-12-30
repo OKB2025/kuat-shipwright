@@ -15174,7 +15174,6 @@ Object.assign(root.KS_EN.terms,{
  "{0}のシールド発生装置へ降下を始めました。上空に敵艦がいるため、揚陸艇が撃たれます": "Landing at the shield generator of {0} has begun. Enemy ships overhead will fire on the landing craft",
  "{0}の降下地点": "Landing places on {0}",
  "降下地点を選ぶ": "Choose a landing place",
- "降下地点を選ぶ ▸": "Choose where to land ▸",
  "降下地点 ▸": "Landing places ▸",
  "惑星儀。引いて回し、降りる場所を押す": "The planet. Drag to turn it, tap the place to land",
  "降ろせる連隊が残っていない": "No regiment is left to land",
