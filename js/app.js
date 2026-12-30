@@ -21641,7 +21641,7 @@ function voyFedDraw() {
  for (let a = Math.floor(a0 - 2); a <= a1 + 2; a++) { ctx.moveTo(X(a), 0); ctx.lineTo(X(a), H); }
  for (let b = Math.floor(b0 - 2); b <= b1 + 2; b++) { ctx.moveTo(0, Y(b)); ctx.lineTo(W, Y(b)); }ctx.stroke();
  ctx.strokeStyle = 'rgba(143,220,255,.4)';ctx.beginPath();ctx.moveTo(X(0), 0);ctx.lineTo(X(0), H);ctx.moveTo(0, Y(0));ctx.lineTo(W, Y(0));ctx.stroke();
- ctx.fillStyle = 'rgba(143,220,255,.7)';ctx.font = '600 12px system-ui,sans-serif';ctx.fillText(side ? '前方 →' : '↑ 前方', side ? W - 58 : X(0) + 6, side ? Y(0) - 6 : 72);ctx.fillText(side ? '↑ 上' : '右舷 →', side ? X(0) + 6 : W - 58, side ? 72 : Y(0) - 6);
+ ctx.fillStyle = 'rgba(143,220,255,.7)';ctx.font = '600 12px system-ui,sans-serif';ctx.fillText(side ? '前方 →' : '↑ 前方', side ? W - 58 : X(0) + 6, side ? Y(0) - 6 : 72);if (!side) ctx.textAlign = 'right';ctx.fillText(side ? '↑ 上' : '右舷 →', side ? X(0) + 6 : W - 8, side ? 72 : Y(0) - 6);ctx.textAlign = 'left';
  const close = new Set((fed.chk?.close || []).flatMap(c => [c.a, c.b]));
  t.slots.forEach((s, i) => {
   const [a, b] = P(s), x = X(a), y = Y(b), on = fed.sel.has(i), flag = s.role === 'flag', r = 13;
