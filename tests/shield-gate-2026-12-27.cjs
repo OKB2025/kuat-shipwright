@@ -155,20 +155,20 @@ test('the devices have generations as other parts have: a projector of the first
 test('the rocks of an asteroid field lie on it or above it, a shoved one is held by it, and without a shield they stay where they were', () => {
  const make = (st, rocks = {where: 'all', density: 'dense'}) => R.createWorld({region: 'kuat', seed: 7, designs: [design('procursator'), st], rocks, siege: {attacker: 0, fort: 1}, sides: [{faction: 'empire', ai: false}, {faction: 'cis', ai: false}], fleets: [{ctgs: [{name: '甲', tgs: [{name: '甲群', ships: [ship('procursator', 'A')]}]}]}, {ctgs: [{name: '乙', tgs: [{name: '乙群', ships: [ship('gate', 'G')]}]}]}]});
  // put out with the ships: all of it above
- const w = make(station()), g = unit(w, 'G'), F = R.rocksOf(w, g.sys), wall = R.skyShieldWall(w, g.sys);assert.ok(F.left > 1000);assert.ok(wall);assert.ok(F.list.every(k => k.pos[1] - k.r >= wall.y - 1e-6));
+ const w = make(station()), g = unit(w, 'G'), F = R.rocksOf(w, g.sys), wall = R.skyShieldWall(w, g.sys);assert.ok(F.left > 1000);assert.ok(wall);assert.ok(F.list.every(k => C.planetShieldGap(wall, k.pos) - k.r >= -1e-6));
  // one goes up among rocks that are there: those that reach through it are lifted onto it, the others stay where they were
  const v = make(station({...RING, cover: false})), n = unit(v, 'G').sys;assert.equal(R.skyShieldWall(v, n), null);v._rocks = new Map([[n, Rocks.field({rocks: [{pos: [20000, -4500, 0], r: 2000}, {pos: [0, -1000, 20000], r: 900}, {pos: [-20000, -8000, 0], r: 300}]})]]);
- assert.ok(R.skyShieldGround(v, n, 1, {id: 'x', name: '発生装置'}));const y = R.skyShieldWall(v, n).y;assert.deepEqual(plain(R.rocksOf(v, n).list.map(k => k.pos)), [[20000, y + 2000, 0], [0, -1000, 20000], [-20000, y + 300, 0]]);
+ assert.ok(R.skyShieldGround(v, n, 1, {id: 'x', name: '発生装置'}));{ const W = R.skyShieldWall(v, n), l = R.rocksOf(v, n).list, y = W.y;assert.deepEqual(plain(l[1].pos), [0, -1000, 20000]);/* 2026-12-28: onto the ball the shield is, some 30 m lower at 20 km than over the middle, and along its own way up */near(C.planetShieldGap(W, l[0].pos), 2000, 1e-3);near(C.planetShieldGap(W, l[2].pos), 300, 1e-3);[[20000, y + 2000, 0], null, [-20000, y + 300, 0]].forEach((p, i) => { if (p) assert.ok(C.len(C.sub(l[i].pos, p)) < 60); }); }
  // a rock lying on it, struck from behind and above: it is shoved on along the shield, and not through it
  settle(w);const a = unit(w, 'A'), h = C.hullHalf(a.p), k = Rocks.unit({id: 'x', r: 200, pos: [9000, wall.y + 200, 0]}).rock;w.rockOpt = {where: 'all', density: 'sparse'};w._rocks = new Map([[g.sys, Rocks.field({rocks: [{pos: k.pos, r: k.r}, {pos: [-40000, 0, 0], r: 2300}/* (a field looks for its rocks as low as its largest reaches) */]})]]);const one = R.rocksOf(w, g.sys).list[0];
  a.sys = g.sys;w.groups.get(a.group).sys = g.sys;a.manual = false;a.pos = [8900 - h[0], wall.y + 250 + h[1], 0]/* its lower fore edge, above the rock's middle and behind it */;a.velocity = [8, 0, 0];let least = Infinity, moved = false;const was = one.pos.slice();
- for (let i = 0; i < 12; i++) { R.tick(w, .25);least = Math.min(least, one.pos[1] - one.r);moved ||= one.pos[0] > was[0] + .5; }
- assert.ok(moved, 'it was shoved');assert.ok(least >= wall.y - 1e-6, String(least));
+ for (let i = 0; i < 12; i++) { R.tick(w, .25);least = Math.min(least, C.planetShieldGap(wall, one.pos) - one.r);moved ||= one.pos[0] > was[0] + .5; }
+ assert.ok(moved, 'it was shoved');assert.ok(least >= -1e-6, String(least));
 });
 test('craft are held on it, and the mouth is where the design has it', () => {
  const w = settle(world([ship('venator', 'V', {air: [{craft: 'arc170', n: 12}]})], [ship('gate', '門')])), sys = w.siege.sys, V = unit(w, 'V');R.step(w, 1);
  const wall = R.skyShieldWall(w, sys), s = {id: 'sq', sys, side: 0, home: V.id, n: 3, state: 'out', pos: [30000, -6500, 0], vel: [0, -300, 0], ind: [{pos: [30000, -7000, 0], vel: [0, -300, 0]}]};w.squads.set('sq', s);R.skyShieldHold(w, sys, wall, []);
- assert.deepEqual([s.pos[1], s.vel[1], s.ind[0].pos[1]], [-C.GATE.below, 0, -C.GATE.below]);
+ for (const p of [s.pos, s.ind[0].pos]) { near(C.planetShieldGap(wall, p), 0, 1e-6);assert.ok(p[1] < -C.GATE.below && p[1] > -C.GATE.below - 120, '30 km off, the ball lies some 70 m lower'); }near(C.dot(s.vel, C.planetShieldUp(wall, s.pos)), 0, 1e-9);assert.ok(Math.hypot(...s.vel) < 3, 'what went into it is gone');
  const off = settle(world([ship('munificent', 'M')], [ship('gate', '門')], {st: station({...RING, gate: {...RING.gate, at: [300, 0, 120]}})})), u = unit(off, '門');u.yaw = Math.PI / 2;const g = R.skyShieldWall(off, u.sys).gates[0];near(g.x, -120, 1e-6);near(g.z, 300, 1e-6);
  // a mouth that looks aside, or no power for it: none
  for (const st of [{...RING, gate: {...RING.gate, ax: 0}}, {...RING, why: ['power']}]) { const z = settle(world([ship('munificent', 'M')], [ship('gate', '門')], {st: station(st)}));assert.equal(z.skyShields?.[z.siege.sys].gates.length ?? 0, 0); }
