@@ -106,5 +106,6 @@ test('every word of the page has its English',()=>{
  const r=fresh(null,'en-US'),jp=/[\u3040-\u30ff\u3400-\u9fff]/;const words=new Set(r("[...PP_TILES.flatMap(t=>[t[1],t[2]]),...Object.values(PP_KINDS).map(k=>k[0]),...PP_MODES.map(m=>m[1])]"));
  const src=cut('const MM_KEY=','\n// ---------- space battle ----------').replace(/\/\/[^\n]*/g,'').replace(/\/\*[^]*?\*\//g,'');for(const m of src.matchAll(/>([^<>${}`']*[\u3040-\u30ff\u3400-\u9fff][^<>${}`']*)</g))words.add(m[1].trim());for(const m of src.matchAll(/(?:aria-label|placeholder)="([^"$]+)"/g))words.add(m[1]);
  for(const t of ['地図','一覧','攻める','守る','自軍','攻略できる星','すべての星','地表なし','惑星なし','衛星 3','衛星なし','岩の環','民間船の往来 高 · 敵の出現 低','ここから出発','ここで戦う','7か所','クローン戦争の戦域','クワットから出発','不明'])words.add(t);
+ for(const t of r("[...Object.values(World.BIOMES).map(b=>b.name),...Galaxy.SYSTEMS.flatMap(s=>[ppFact(s.key).ring,s.note,s.short,s.name]).filter(Boolean),'側']"))words.add(t);
  const left=[...words].filter(w=>jp.test(r(`T(${JSON.stringify(w)})`)));assert.deepEqual(left,[]);
 });
