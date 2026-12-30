@@ -4898,7 +4898,7 @@ async function loadSaved(id) {
   } catch (e) { hideBusyOverlay(); toast('開けませんでした：' + esc(e.message || '')); if (!ship || ship._deferredPreparation) showTitle('load'); }
 }
 async function exportDesign() {
-  const json = JSON.stringify({...typeof designUISavedDesign==='function'?designUISavedDesign():C.serialize(ship), family: shipFamily()});
+  const json = JSON.stringify({...typeof designUISavedDesign==='function'?designUISavedDesign():C.serialize(ship), ...(typeof shipFamily==='function' ? {family: shipFamily()} : {})});
   const fname = (ship.name || 'ship').replace(/[\\/:*?"<>|]/g, '_') + '.json';
   let dl = null;
   try { if (window.claude && window.claude.use) dl = await window.claude.use('downloads'); } catch (e) { dl = null; }
