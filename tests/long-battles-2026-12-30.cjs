@@ -20,10 +20,10 @@ test('two even lines of Venators stand and fire for ten minutes, and nobody is l
   assert.equal(down(b.us(0)) + down(b.us(1)), 0);assert.ok(near > 5000, `they never came nearer than ${near | 0} m`);assert.ok(fired / 2400 > .8, `${(fired / 24).toFixed(0)} % of the time in fire`);
 });
 
-test('the fire of a ship is what its gas gives for an hour; all it has at an enemy whose field gives way or who is near, and when the player orders an attack', () => {
+test('the fire of a ship is what its gas gives for an hour; all it has at an enemy whose field is all but gone, not at one who is merely near, and when the player orders an attack', () => {
   const b = battle([['venator']], [['venator']], 40), [a] = b.us(0), [z] = b.us(1);run(b.w, 60);const g = a.p.systems.laserGasSeconds;assert.ok(a.firingAt === z.id, 'they fire');assert.ok(Math.abs(a.steady - g / L.loadS) < 1e-9, `${a.steady}`);
-  z.shield = z.shieldMax * .5;R.tick(b.w, .25);assert.equal(a.steady, 1, 'its field is half gone');z.shield = z.shieldMax;R.tick(b.w, .25);assert.ok(a.steady < 1);
-  const at = [...z.pos];z.pos = [a.pos[0] + 4500 * Math.sign(at[0] - a.pos[0]), at[1], a.pos[2]];R.tick(b.w, .25);assert.equal(a.steady, 1, 'he is near');
+  const at = [...z.pos];z.pos = [a.pos[0] + 4500 * Math.sign(at[0] - a.pos[0]), at[1], a.pos[2]];R.tick(b.w, .25);assert.ok(a.steady < 1, 'he is near: that alone is no reason (docs/pursuit-2026-12-30.md)');z.pos = at;
+  z.shield = z.shieldMax * .2;R.tick(b.w, .25);assert.equal(a.steady, 1, 'a field nearly gone: at once');z.shield = z.shieldMax;R.tick(b.w, .25);assert.ok(a.steady < 1);z.shield = z.shieldMax * .5;run(b.w, 3);assert.equal(a.steady, 1, 'its field is half gone and the own is whole: the side can win now');
   const c = battle([['venator']], [['venator']], 40, {ai: [false, true]}), [p] = c.us(0), [q] = c.us(1);run(c.w, 60);assert.ok(p.steady < 1, 'the player\'s own, left to itself');R.orderGroup(c.w, c.G(0)[0].id, {type: 'attack', target: q.id});run(c.w, 5);assert.ok(p.firingAt === q.id && p.steady === 1, 'sent at him');
   for (const k of ['imperial2', 'venator', 'munificent', 'providence']) { const u = battle([[k]], [['venator']]).us(0)[0], s = u.p.systems.laserGasSeconds;assert.ok(Math.max(L.least, Math.min(1, s / L.loadS)) <= .6, `${k}: ${s}`); }
 });

@@ -61,7 +61,7 @@ test('small ships run in with their guns silent, and fire from where the holding
   const {w, a: [a], z: [z]} = battle(['raider_ii'], ['raider_ii']);let first = null, fired = 0, close = Infinity, was = null;
   R.tick(w, .25);for (const s of w.sides) s.brain.scouts = [];/* the computer makes scouts of single small ships, and since #431 a scout that is locked runs off instead of fighting */
   run(w, 60, () => { const d = dist(a, z);close = Math.min(close, d); if (a.gunFiredTT > 0) { fired++; first ||= was; } was = {d, v: len(a.velocity)}; });
-  assert.ok(first && first.d < C.fleetReach(a.p, {spread: true}/* 2026-12-29 R: fleetReach is the end of the fire now */) * 1.05 && first.v / C.deployedDrag(a.p) > (first.d - 2000) * .8, JSON.stringify(first)); assert.ok(fired > 20); assert.ok(close < 1500, `${close} m`);
+  assert.ok(first && first.d < C.fleetReach(a.p, {spread: true}/* 2026-12-29 R: fleetReach is the end of the fire now */) * 1.05 && first.v / C.deployedDrag(a.p) > (first.d - 2000) * .8, JSON.stringify(first)); assert.ok(fired > 4/* 2026-12-30 in a long exchange it fires a tenth of the time, all it has at once (PURSUE.pulseS); > 20 before */, `${fired}`); assert.ok(close < 1500, `${close} m`);
 });
 
 test('all round the enemy, or beside it already, the stronger side presses on; ships far off do not count', () => {
