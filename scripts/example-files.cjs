@@ -35,13 +35,17 @@
 //                                       the screen, by key: {name, short}, in English in both languages of the game. The design files keep the names they were handed over
 //                                       with; assembled() puts these in the list, the catalogue rows and what is laid over an opened design (docs/example-names-2026-12-30.md)
 //
+//   data/examples/<key>/model.bin.gz    catalogue rows (2026-12-31): the finished 3D model (js/engine.js packModel), written by scripts/example-shapes.cjs together with the ship's print
+//   data/examples/models.json           2026-12-31 by key: the SHA-256 of that file and the print it belongs to. A model whose print is no longer the ship's is not
+//                                       named in data/fleet.js (nor one of a vehicle or a landing craft, `picture`, whose design is another now: `of`): the game then makes the model itself (docs/battle-opening-memory-2026-12-31.md)
+//
 //   node scripts/example-files.cjs --assemble   rebuild data/fleet.js from data/examples
 //   node scripts/example-files.cjs --check      verify data/fleet.js and the files agree
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib'),vm=require('node:vm');
 const DIRECTORY='data/examples',MANIFEST=DIRECTORY+'/manifest.json',FLEET='data/fleet.js';
 const sha=value=>crypto.createHash('sha256').update(value).digest('hex');
 const stable=value=>JSON.stringify(value,(key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(name=>[name,item[name]])):item);
-const designPath=key=>DIRECTORY+'/'+key+'/design.json.gz',combatPath=key=>DIRECTORY+'/'+key+'/combat.json',preparedPath=key=>DIRECTORY+'/'+key+'/prepared.json.gz',craftPath=key=>DIRECTORY+'/'+key+'/craft.json',groundPath=key=>DIRECTORY+'/'+key+'/ground.json',battlePath=key=>DIRECTORY+'/'+key+'/battle.json.gz';
+const designPath=key=>DIRECTORY+'/'+key+'/design.json.gz',combatPath=key=>DIRECTORY+'/'+key+'/combat.json',preparedPath=key=>DIRECTORY+'/'+key+'/prepared.json.gz',craftPath=key=>DIRECTORY+'/'+key+'/craft.json',groundPath=key=>DIRECTORY+'/'+key+'/ground.json',battlePath=key=>DIRECTORY+'/'+key+'/battle.json.gz',modelPath=key=>DIRECTORY+'/'+key+'/model.bin.gz';
 // The combat file holds the row without the design's location (the manifest and the assembly add it).
 // sourceSha256 is dropped as well: rows are not tied to source-file hashes.
 function combatRow(row){const {sourceSha256,preparedBlueprint,preparedFigures,...model}=row.model||{};return {...row,model};}
@@ -50,6 +54,10 @@ function combatBytes(row){return JSON.stringify(combatRow(row))+'\n';}
 function designBytes(raw){return zlib.gzipSync(raw,{level:9,mtime:0});}
 function readManifest(root){const file=path.join(root,MANIFEST);return fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{schemaVersion:2,built:null,ships:{}};}
 function writeManifest(root,manifest){const ships=Object.fromEntries(Object.keys(manifest.ships).sort().map(k=>[k,manifest.ships[k]]));fs.mkdirSync(path.join(root,DIRECTORY),{recursive:true});fs.writeFileSync(path.join(root,MANIFEST),JSON.stringify({...manifest,schemaVersion:2,ships},null,1)+'\n');}
+const modelsPath=root=>path.join(root,DIRECTORY,'models.json');
+function readModels(root){const f=modelsPath(root);return fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')):{};}
+function writeModels(root,models){fs.writeFileSync(modelsPath(root),JSON.stringify(Object.fromEntries(Object.keys(models).sort().map(k=>[k,models[k]])),null,1)+'\n');}
+function modelRows(root,shapes,ships){const out={};for(const [key,m] of Object.entries(readModels(root))){if(m.picture?m.of!==ships[key]?.design?.blueprintSha256:m.shape!==shapes[key])continue;if(sha(fs.readFileSync(path.join(root,modelPath(key))))!==m.sha256)throw Error('Model file does not match the list: '+key);out[key]={url:modelPath(key),sha256:m.sha256,...(m.picture?{picture:true}:{shape:m.shape})};}return out;}
 function writeIfChanged(file,bytes){const old=fs.existsSync(file)?fs.readFileSync(file):null;if(old&&Buffer.compare(old,Buffer.from(bytes))===0)return false;fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);return true;}
 // Store one example's freshly generated results. Returns which sides changed; an unchanged side is
 // left exactly as it is (file and manifest entry).
@@ -112,7 +120,7 @@ function assembled(root){
  }
  nameExamples(root,manifest,designs,blueprints);
  // 2026-12-28 the prints of the ships' models (scripts/example-shapes.cjs): a device keeps a model while its print stands (js/engine.js, docs/kept-models-2026-12-28.md).
- return {version:2,designs,blueprints,built:manifest.built,shapes:manifest.shapes||{}};
+ return {version:2,designs,blueprints,built:manifest.built,shapes:manifest.shapes||{},models:modelRows(root,manifest.shapes||{},manifest.ships)};
 }
 const namesPath=root=>path.join(root,DIRECTORY,'names.json');
 function readNames(root){const f=namesPath(root);return fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')):{};}
@@ -130,7 +138,7 @@ function expandVariants(data){for(const [k,v] of Object.entries(data.designs))if
 function fleetSource(data){return '// Fleet profiles and saved designs of the examples, assembled by scripts/example-files.cjs from data/examples.\nconst YardFleetData='+JSON.stringify(data)+';\n('+expandVariants+')(YardFleetData);\n';}
 function assemble(root){const data=assembled(root),bytes=fleetSource(data);return writeIfChanged(path.join(root,FLEET),bytes);}
 function check(root){const data=assembled(root),current=fs.readFileSync(path.join(root,FLEET),'utf8');return current===fleetSource(data);}
-module.exports={readNames,DIRECTORY,MANIFEST,FLEET,sha,stable,designPath,combatPath,preparedPath,craftPath,groundPath,battlePath,combatRow,readManifest,writeManifest,storeShip,assembled,assemble,check,loadFleet};
+module.exports={readNames,modelPath,readModels,writeModels,DIRECTORY,MANIFEST,FLEET,sha,stable,designPath,combatPath,preparedPath,craftPath,groundPath,battlePath,combatRow,readManifest,writeManifest,storeShip,assembled,assemble,check,loadFleet};
 if(require.main===module){
  const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),arg=process.argv[2];
  try{
