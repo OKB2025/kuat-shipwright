@@ -27503,7 +27503,12 @@ const POWERS = {
 const TERR_CW = {cell: .25, rle: '.78|.78|.39n4.35|.35n10.33|.34n13.31|.33n16.29|.32n19.27|.32n21.25|.31n31.16|.30n3sn31.13|.30ns4n31.12|.29n2s5n32.10|.29ns6n20s2n11.9|.28ns8n18s3rn11.8|.28nr2s6n7s3n7s4n12.8|.28nr3s8n2s15n14.7|.27n2r4s23n16.6|.27n3r4s21n11s2n4.6|.27n4r3s9r2s10n10s4n4.5|.26n4r9s2r6s8n10s5n3.5|.26n3r7n6r6s7n7sns7n3.4|.25n3r9nrn7r3s5n5s13n2.4|.25n2r17n4r2s3n6s6c2s3n4.4|.25n2r19n3r5n4s5c4s3n4.4|.24n2r22n2r4s8c5s3n4.4|.23n4r27s8c5s3n5.3|.23n4r27s8c4s4n5.3|.22n5r30srs3c2s5n6.3|.21n7r27nr3s9n7.3|.21n8r26n2r3s6h4n5.3|.21n8r27n2r2s3c3h5n4.3|.21n8r27n3rs2c3h10.3|.21n7r29n2s3c3h10.3|.21n7r27s7c3h10.3|.21n8rn3r23s4c3h12.3|.21n12r23s3c4h12.3|.20n13r23s2c5h12.3|.20n12r22s4c2h14n.3|.20n12r22sc4h15n.3|.20n12r21s2cs2h16n.3|.20n11r21s2c2s2h16n.3|.20n10r21s3c2s2h16n.3|.20n9r21s3c3s2h16n.3|.20n8r21s3c4s2h16n.3|.20n8r21c7sch17.3|.20n8r20c7r3h17.3|.20n9r20c7r2c2h15.3|.20n10r19c7hr3c2h13.3|.20n6r3nr22c4hr4ch13.3|.20n6r35ch13.3|.20n6r35c2h11.4|.20n6r35c3h10.4|.19n8r35c3h9.4|.19n9r11s4r5s3r11c3h9.4|.19n10r9s5r6s2r6s2n2rc3h9.4|.19n6rn3r10s3r7s4r3s3n2r3c2h8.4|.18n5r6nr8s4r9s3r2s4nr5ch7.4|.18n4r5n2rn2r6s4r9s9r5sch6.5|.18n4r6n3r6s6r9s7nr5ch7.5|.18n4r15s7r2sr7s4n2r3c2h8.5|.18n4r18s7r8s3nr4h9n.5|.17n6r18s4r10n3r4ch9.6|.17rn6r17s3r11n2r5ch8n.6|.17rn6r17s2r16nc3h8n.6|.18n7r16s2r2n2r10n3c2h8n.7|.19n7r15s8r2nrn8h8n2.7|.20n7r15s6n3rn10h6n2.8|.21n7rn2r10ns6n16h3n3.8|.21n10r11s6n17hn3.9|.21n9r12s6n20.10|.22n8r2n8rs6n20.11|.23n17s7n18.13|.23n16s7n18.14|.24n14s6n18.16|.24n13s6n16.19|.25n11s7n12.23|.26n14s3n10.25|.27n24.27|.27n22.29|.28n19.31|.29n17.32|.31n13.34|.33n9.36|.36n.41'};
 const TERR_CODE = {n: 'neutral', r: 'republic', s: 'cis', h: 'hutt', c: 'contested'}, CODE_OF = {republic: 'r', cis: 's', hutt: 'h', contested: 'c', neutral: 'n'};
 let terrRows = null;
-const terrGrid = () => terrRows || (terrRows = TERR_CW.rle.split('|').map(r => { let o = ''; r.replace(/([.nrshc])(\d*)/g, (m, c, n) => { o += c.repeat(+n || 1); return ''; }); return o; }));
+// 2026-12-30 Worlds that kept to the Republic deep in the Separatists' space (ALLEGIANCE): the cells about them are the Republic's too, so that the map does not show a Republic world on Separatist ground.
+const TERR_LOYAL = ['eriadu', 'dantooine', 'lianna'];
+const terrGrid = () => { if (terrRows) return terrRows;
+ const rows = TERR_CW.rle.split('|').map(r => { let o = ''; r.replace(/([.nrshc])(\d*)/g, (m, c, n) => { o += c.repeat(+n || 1); return ''; }); return [...o]; });
+ for (const k of TERR_LOYAL) { const [i, j] = BY[k].at.map(x => Math.floor(x / TERR_CW.cell));for (let dj = -1; dj < 2; dj++) for (let di = -1; di < 2; di++) if (rows[j + dj]?.[i + di] === 's') rows[j + dj][i + di] = 'r'; }
+ return terrRows = rows.map(r => r.join('')); };
 const terrCell = (i, j) => terrGrid()[j]?.[i] || '.';
 const inPoly = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
 // Who held a point of the galaxy in an era: 'republic' / 'cis' / 'hutt' / 'contested' / 'neutral' in the Clone Wars,
@@ -27515,12 +27520,14 @@ function territoryAt(era, at) {
  return bandAt(at) >= 7 ? null : 'empire';
 }
 // Systems whose side the raster cannot tell (off it, on a front a cell wide, or held against the map's colour).
+// 2026-12-30 (user「エリアドゥはクローン戦争では共和国側では？」; docs/world-allegiance-2026-12-30.md) every system compared with what is written of it: the last line of cw, and gcw.
 const ALLEGIANCE = {
  cw: {coruscant: 'republic', kamino: 'republic', rishi: 'republic', kaliida: 'republic', naboo: 'republic', anaxes: 'republic', kashyyyk: 'republic',
   geonosis: 'cis', raxus: 'cis', serenno: 'cis', catoneimoidia: 'cis', muunilinst: 'cis', mygeeto: 'cis', hypori: 'cis', umbara: 'cis', utapau: 'cis', mustafar: 'cis', felucia: 'cis', saleucami: 'cis', zygerria: 'cis',
   christophsis: 'contested', ryloth: 'contested', quell: 'contested', ringovinda: 'contested', jabiim: 'contested',
-  mandalore: 'neutral', toydaria: 'neutral', florrum: 'neutral', dathomir: 'neutral', nalhutta: 'hutt', teth: 'hutt', tatooine: 'hutt'},
- gcw: {kamino: 'empire', exegol: null, csilla: null}};
+  mandalore: 'neutral', toydaria: 'neutral', florrum: 'neutral', dathomir: 'neutral', nalhutta: 'hutt', teth: 'hutt', tatooine: 'hutt',
+  eriadu: 'republic', dantooine: 'republic', lianna: 'republic', moncala: 'republic', ferrix: 'republic', ruusan: 'cis', takodana: 'neutral', bakura: 'neutral', dagobah: 'neutral', yavin: 'neutral', crait: 'neutral', ajankloss: 'neutral'},
+ gcw: {kamino: 'empire', exegol: null, csilla: null, lothal: 'rebel', bespin: 'neutral', takodana: 'neutral', hoth: 'neutral', dagobah: 'neutral', crait: 'neutral', dqar: 'neutral', ajankloss: 'neutral'}};
 function allegiance(era, key) { const s = BY[key];if (!s) return null; for (const [id, c] of Object.entries(CUSTOM)) if (c.home === key && c.eras.includes(era)) return id; const o = ALLEGIANCE[era] || {}; return key in o ? o[key] : territoryAt(era, s.at); }
 // The direction (a unit vector in grid coordinates, y down) from a point toward a faction's own space in an era: where
 // its ships come from when nothing else says (a fleet at the start of a battle, ships back from the yards). In the
