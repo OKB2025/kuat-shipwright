@@ -871,6 +871,12 @@
    "source_sha256": "03b8cc65cff1e46aa81d969c3702b42d58dbd15f123b841ad03ed647e32733ee",
    "source_bytes": 137556
   },
+  "starhawk": {
+   "file": "assets/source/examples/starhawk.json.gz",
+   "gzip_sha256": "4710129c542fc93e85c6bb4849bffeeca8900790fa93d38abac720dec42cb497",
+   "source_sha256": "59893285f3490022906f6248beee0527f9e49905fa978c49fdd744a9800f68bb",
+   "source_bytes": 1677586
+  },
   "starspeeder_1000": {
    "file": "assets/source/examples/starspeeder_1000.json.gz",
    "gzip_sha256": "7388d92838cf469586114e4d0bf874f2c06983efb7cdbcb720e0368f5c5174e7",
@@ -981,9 +987,9 @@
   },
   "turbulent": {
    "file": "assets/source/examples/turbulent.json.gz",
-   "gzip_sha256": "f6bd61e266932f3a5abfea43bd2ac56419909763e3ffcd791ec0a7dde1bc9f45",
-   "source_sha256": "ecd6534e00095c11735447938e634260b1972153b0eeab13d5557a24ea3dc62e",
-   "source_bytes": 829335
+   "gzip_sha256": "bef87863210dca72bc76af988cec815ea8dd74506586f71e9ef30c7eb3fdf9c4",
+   "source_sha256": "143d8525b968ec01e0b11ffa92aa8caf15b50d1914d629fcb39cc6e1cda5140b",
+   "source_bytes": 829481
   },
   "tx_130": {
    "file": "assets/source/examples/tx_130.json.gz",

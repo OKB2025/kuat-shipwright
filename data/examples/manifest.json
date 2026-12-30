@@ -2862,6 +2862,27 @@
     "sha256": "026ec622a86ba048dd2b4111e521a8447c010e3fd6521d134f6f2ea05d5aa443"
    }
   },
+  "starhawk": {
+   "combat": {
+    "sha256": "e5faf5d5ade0ae87d388055b68265e51b387b094afea9f6d997b90d2eaf8b3f0"
+   },
+   "design": {
+    "sha256": "221fd58c705cf54cb4670cef9533f0e221d1a590acff56d482e83f9fccbf18bd",
+    "jsonSha256": "6469011470f26ca9567209a206ae3af89cdbf7aba67d771441f0b358dc5ed876",
+    "blueprintSha256": "251c0424c9e093f19b4f0c70e8cc5d15ceb5d04e2d7c1f7f4d50557ebe8b34ad"
+   },
+   "prepared": {
+    "sha256": "08ee72a25b6da2cfbcf4c364694fde76e5f175695fbba1bd8084cd3a89ba1ab2",
+    "jsonSha256": "308d5bce2b867bfc4a6d9fe555728154f2d6277ca151b668f9589786dc560f49"
+   },
+   "listing": {
+    "name": "Starhawk-class Battleship Mark I",
+    "faction": "rebel",
+    "len": 2407.018,
+    "cls": "バトルクルーザー",
+    "craft": false
+   }
+  },
   "starspeeder_1000": {
    "design": {
     "sha256": "db9b61f151db0424ecc9243ffd1a8d57234826f3d6ace2cc69c44df49d564731",
@@ -3197,7 +3218,7 @@
   },
   "turbulent": {
    "combat": {
-    "sha256": "fe34dce3e332b059ff6134e42abb8b967d966fb10955ae72e1fbe7f8a43ea26e"
+    "sha256": "496d93b4037e8f88885e5a80022c3db22fc727f639ae358745e93fb809e095cc"
    },
    "design": {
     "sha256": "4e11e951ca1b7fbeb4c75f3229461a57da7933cf7ecf6e73c22e91aa7ba0fb8b",
@@ -3205,8 +3226,8 @@
     "blueprintSha256": "edab55130605d0277a1c08481503b03307f2f0820a02a886b23589a3eb181cbe"
    },
    "prepared": {
-    "sha256": "2b62689eacaa1f366aa62266852543d09fdd34af21f471669b6f45b4e6b1beb5",
-    "jsonSha256": "d47cb7160bec2df1ad670dc58de6263fb22c92a44df473eadc9a459df1d042b2"
+    "sha256": "e85ad11a9678d48c4b07bac4be6a199100f23aabb4d0abf84de289def4bb0b39",
+    "jsonSha256": "ea6074fcd91cd0a768beebac93acefe8ffaf6012680ebd3f86d1246529c71989"
    },
    "listing": {
     "name": "タービュレント級スター・デストロイヤー",
@@ -3848,6 +3869,7 @@
   "sea_shipyard": "1d52cfeb4a3e134c",
   "secutor": "41e3e7d14d29d1ac",
   "secutor_republic": "04e0745ba4d9521c",
+  "starhawk": "6893311c1a5c599d",
   "tector": "65f1e70e24a51f0a",
   "tector_republic": "094e5673e22883fd",
   "ton_falk": "78ed2a646081e8e3",
