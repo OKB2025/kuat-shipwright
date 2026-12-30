@@ -53,7 +53,7 @@ test('the code of screens that no longer open is gone',()=>{
  for(const k of ['voyPilotBusy','voyBusy','voyShipRows','voyCarriedEditHTML','fleetOrderText','spec-orders'])assert.ok(!app.includes(k)&&!page.includes(k),k);
 });
 test('2026-12-30 the pages of the menu and the list of ships go back by the same arrow; no arrow is typed as a letter',()=>{
- const html=read('index.html'),app=read('js/app.js'),css=read('js/design-ui.css'),back=[...html.matchAll(/<button[^>]*class="tmenu tback"[^>]*>(.*?)<\/button>/g)].map(m=>m[1]);assert.equal(back.length,5);
+ const html=read('index.html'),app=read('js/app.js'),css=read('js/design-ui.css'),back=[...html.matchAll(/<button[^>]*class="tmenu tback"[^>]*>(.*?)<\/button>/g)].map(m=>m[1]);assert.equal(back.length,4)/* 2026-12-30 was 5: the campaign has no list between (docs/campaign-screens-2026-12-30.md) */;
  for(const b of back){assert.match(b,/<path d="M15 5l-7 7 7 7"\/>/);assert.doesNotMatch(b,/←/);}
  const head=html.slice(html.indexOf('<header class="gal-head">'));assert.match(head.slice(0,400),/<path d="M15 5l-7 7 7 7"\/>/);assert.match(css,/\.gal-seg button\[aria-pressed=true\]\{background:var\(--accent-soft\);border-color:var\(--accent\)/);
 });
