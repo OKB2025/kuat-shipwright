@@ -17470,6 +17470,25 @@ Object.assign(root.KS_EN.messages,{
  "揚陸能力を失い、惑星の攻略に失敗しました。": "No troops are left to land; the siege has failed.",
  "制限時間までに要塞を落とせませんでした。": "The fortress did not fall in time.",
  "制限時間までに惑星を焼き切れませんでした。": "The planet was not burned in time.",
- "艦隊なし": "No fleet"
+ "艦隊なし": "No fleet",
+ // 2026-12-31 the combined task group of 編成 (docs/formations-ctg-2026-12-31.md)
+ "{0} / {1}個任務群": "{0} / {1} Task Forces",
+ "{0}個任務群": "{0} Task Forces",
+ "1個任務群": "1 Task Force",
+ "＋ 合同任務群を追加": "+ Combined Task Force",
+ "合同任務群、任務群、航空隊、地上部隊を作る": "Make Combined Task Forces, Task Forces, air wings and ground forces",
+ "組み直す・保存": "Rebuild / save",
+ "予備任務群": "Reserve Task Force",
+ "押すと選んだ任務群に入る": "Press to add to the lit group",
+ "艦を押すと入ります": "Press a ship to add it",
+ "全体の陣形": "Formation of the whole",
+ "もう1つ": "One more",
+ "押すと任務群が入ります": "Press a Task Force to add it",
+ "新しい任務群": "New Task Force",
+ "任務群がありません。任務群を押すと入ります。": "No Task Forces yet. Press one to add it.",
+ "この合同任務群を外す": "Remove this Combined Task Force",
+ "任務群を1つ以上入れてください": "Add at least one Task Force",
+ "合同任務群は{0}個任務群までです": "A Combined Task Force holds up to {0} Task Forces",
+ "合同任務群は{0}隻までです": "A Combined Task Force holds up to {0} ships"
 });
 })(typeof window!=='undefined'?window:globalThis);
