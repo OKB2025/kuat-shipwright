@@ -35,3 +35,6 @@ test('the card names the fortress; 「揚陸作戦」 opens the assault and 「�
  const q=js(`const st=mission('geonosis');let made=[],auto=0,went=[];const o=[gdBattle,GD.autoResolve,msAssaultGo];gdBattle=(cfg,opt)=>{made.push([cfg.sides.map(s=>s.role),opt.title]);return {sides:[{lift:{}}]};};GD.autoResolve=()=>{auto++;};msAssaultGo=(a,sys)=>{went.push(sys);};try{const h=msLandingHTML(st,'geonosis');msLandingGo('geonosis',false);const n=made.length;msLandingGo('geonosis',true);return {h,n,made,auto,went};}finally{[gdBattle,GD.autoResolve,msAssaultGo]=o;}`);
  assert.match(q.h,/の守備隊 · 要塞/);assert.match(q.h,/data-msn="land:geonosis"/);assert.match(q.h,/data-msn="landauto:geonosis"/);assert.deepEqual(q.went,['geonosis']);assert.equal(q.n,0);assert.equal(q.made.length,1);assert.equal(q.auto,1);
 });
+test('every navy can land from its first fleet: one whose standard ships carry no troops sails with some',()=>{
+ for(const [f,at] of [['empire','lothal'],['republic','geonosis'],['cis','kamino'],['rebel','kuat']]){const q=js(`const st=mission('${at}','${f}'),L=msLandingInfo(st,'${at}');return {can:L.can,troops:L.troops,lift:msLandingForces(st,L).lift.troops,craft:voyObTgs(st.ob).slice(0,2).flatMap(t=>t.ships).every(s=>!voyShipDesign(s)?.info?.hangarCap||(s.air||[]).length>0)};`);assert.equal(q.can,true,f);assert.ok(q.troops>1500,f+' '+q.troops);assert.ok(q.lift>0,f);}
+});

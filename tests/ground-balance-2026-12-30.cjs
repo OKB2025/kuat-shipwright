@@ -16,3 +16,10 @@ test('two platoons of AT-APs stand at the place the Republic holds against a lan
 test('they get through the armour of a walker', () => {
  const at = G.vehicleProfile('atap').weapons[0], armour = G.vehicleProfile('atat').armor;assert.ok(at.pen > armour.front, `${at.pen} against ${armour.front}`);
 });
+
+test('a line of droids goes on without those who can get no nearer to their places (2026-12-31)', () => {
+ const b = G.createBattle(cfg('cis', 'empire', undefined));b.sides[0].ai = true;G.start(b);while (b.time < 700) G.step(b, 1);
+ const lines = b.sides[0].lines, own = i => b.units.filter(u => u.side === 0 && u.n > 0 && u.rank && u.slot?.l === i), i = lines.findIndex((l, i) => l.state === 'march' && l.path && own(i).length > 3), L = lines[i];assert.ok(L);
+ const held = own(i).map(u => [u, [...u.pos]]), from = [...L.at];for (let k = 0; k < 200; k++) { G.step(b, 1);for (const [u, p] of held) { u.pos[0] = p[0];u.pos[1] = p[1];u.moving = false;u.path = null; } }
+ assert.ok(Math.hypot(L.at[0] - from[0], L.at[1] - from[1]) > 150, 'before, it stood at 42 m');
+});
